@@ -12,45 +12,76 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-09 晚 22:08（**家機**，頂層，Opus 5.5，aos 體系裡的 `eca-claude` session，跑在家機 `~/aos9`）——他要 compact（今晚第三次）；**今晚不做正事**，沒有線在跑；21:46 版之後補了 llm kernel、eca 不要 llm、tooldef
+## 2026-12-10 晚 20:01（家機）合併後——家機 12-09 晚沒推的 11 筆已跟公司 12-10 的 95 筆合併（merge commit，還沒推）；主體是公司 16:42 那條：下午 16:42（公司 WSL，頂層，Fable 5.2，使用者直接開的 Claude Code、設定夾 `~/.claude-alt`，**不是** `~/aos9` 裡的 `eca-claude`）——他說「好，明天再說」（第 374 段）；**原因找到了：分頁看不到時頁面等不到「下一格畫面」；腳本補畫面在真頁面上驗過有效**；**沒有線在跑、工作樹乾淨**；`main` 他 16:41 自己推了（到 `d1100034e`），之後本機又多 3 筆沒推
 
-**這個 session 的授權與做法**
-- 開場（逐字）：「晚上好，現在這是在家裏，我給你配了aos體系。老規矩，事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。agent做事前也要讀過wf/規矩，簡單工作與雜活除外。請用繁體中文跟我對話。」隨即：「咱們今天先不要做正事」——他只想了解 aos 體系怎麼運作。**沒派任何線，不要主動開工**；他問什麼就查什麼、講給他聽（唯讀查 `~/aos9`、讀程式與規範）。
-- 他中途用 `/model` 把這個 session 換成 Opus 5.5（commit 署名照系統提示寫 Opus 5.5）。
-- **push**：家裡 23:00 常設例外推一次 `main`（先 `commit-request claims` 看沒有線在交件 → `git fetch` → 能 fast-forward 才推，不 force）。現在本機領先遠端：`c2a1a6f01`、`d382fa1a6`、`20a5130ce`、`1a383ff76`、`a103529c4`、`a9a78eb3d`、`002b46b70`、`5d4f31381`、`861c2da4a`、`9b85e5d8e`，加上 22:08 這筆交接。
+**一句話**：他 07:55 開工（「事情盡量交給agent做，你就負責跟我交流。普通工作交給opus，簡單工作與雜活交給sonnet。用繁體中文跟我對話」）。上午做完的見筆記；10:28 之後：wca 第五站步 1～9 全交、腳本到 0.3.3、`real.sh` 用 luna 跑綠、打雜工探路、出廠工具補三支。**下午 wca 連真的 MaiGPT：`#aos` 分頁在背景或最小化就卡在「新對話」（四回裡只有視窗在前景那回過）；他不接受視窗要留在桌面上（第 371 段），並准用 headless chrome 直接連真頁面（第 372 段）；claude-win 與隊長都在真頁面上量到「腳本替頁面補畫面」就能在看不到時開新對話、送句、讀回答。** 流水帳在 `wf/ws/eca-aos/notes.md`。
 
-**今晚講給他聽的（他問的、都是唯讀查的）**
-- 整體運作：資料夾＝程式、呼叫格式（根基＋argv＋stdin → stdout＋返回碼；`.exec`／`.sock`／`.in.out`；從深往淺找；可讀檔＝印內容）、proc／kernel／agent／eca、原始碼夾與本體、ext 分級、規範→原型→安裝→`~/aos9/run`。
-- `aoscall` 介面的 Tab 補全：當場查（資料夾裡叫得到的名字＋對 `.sock`／`.in.out` 送空呼叫拆 `usage:` 行），不看 meta.json，不寫死（第 341 段他放心了，之後慢慢改進）。頂層看到的弱點：只補兩層、`.exec` 不問、`usage:` 約定只在工具包規範、根 kernel 回的那行前面多一段 `error: unknown call "" (nothing done): ` 照 `parse_usage` 拆不出（沒實際按 Tab 驗）。
-- eca 怎麼把 CLI 當 llm：`eca-llm` 每輪只送這一輪的話，`claude -p --resume <X/eca/session.json 的 id>`；對話記憶在 Claude Code 自己的 session；agent 的工具經 `--mcp-config` 掛 `aos-mcp`（tools/list＝`X agent tools ls -j`、tools/call＝`X agent tools call`）；CLI 自己的工具 aos 看不到（eca 第7條）；畫面開著時經 eca-a2a 投進畫面的收件 socket。
-- `~/aos9/run` 誰在寫檔：16 檔 132 KB，多半起來或開畫面時寫一次；只有 `eca/a2a/events.jsonl` 每送一句一行回執、每輪答完一行含最後回答全文、沒截斷。
-- `~/aos9/home` 逐夾逐檔講了一遍（bin、src、tool、lib/agent-1207 各檔、lib/aos9、aostool、checkers、iface、doc）。
-- （第一次 compact 後）思想實驗「審核 kernel」：收開新 kernel 的申請、模型判、准了掛到上一層。他補充：像 llm kernel、程式執行的樣子（或全走信、程式是寄信的包裝）、申請先累積、給判的 agent 類似 mail ls／show 的工具；**一秒規則以後可能拿掉**。他說都只是討論，記在 `thinking/2026-12/09/審核kernel-討論-1209.md`（sonnet 線寫、`1a383ff76`），**沒有決定、不是待辦**。
-- FUSE 樹（`proto9/tool/p9ft/`）：講了做到哪（白天第 317～332 段四筆都交了、線回報寫 DONE，待辦清單沒有它的項目）；子 agent 起來會即時反映（不快取，下一次 `ls` 就看到；不送變更通知，站著不動畫面不會自己跳）；沒帶 as-kernel 的 eca-claude 起的下屬跟它平放。他要掛起來看子 agent 冒出來——「這個等明天」（要在 aos9 起一隻 agent，到時再問）。
-- （第二次 compact 後）llm kernel 怎麼運作（照 0.3.2 講：call、排隊、返回碼 0／1／2／3／5、金鑰、流水帳、before_call hook）；agent 怎麼接（`S/llm/conf.json` 登記 → `kernel exec S` → `X agent llm set /abs/L llm call <preset> --from X`）。aos9 的 `src/llm` 只登記假模型、沒有 agent 接它。
-- **eca 不要 llm**（第 346 段）：他說沒有 llm 這一層、CLI 本身就是那隻的才叫 eca；現在吃 llm 格式的（agent 迴圈每輪叫 `eca-llm`）其實是普通 agent，嚴格說應轉去「llm eca」規範。「這是另外一條路」，**沒說要做、不是待辦**；記在 `thinking/2026-12/09/eca不要llm-討論-1209.md`（sonnet 線寫）。明天談中途插話（第 342 段）時可一起拿出來。
-- 普通程式怎麼接進 aos（他問三層）：通用呼叫（可執行檔或 `.exec`，argv＋stdin→stdout＋返回碼；子指令靠呼叫第4條往下找；空呼叫印 `usage:` 給補全；常駐就開 `.sock` 或交 kernel 起成 proc）→ 領域（加入現有的照該領域規範，例如當 llm、當 hook；自己開就放 `X/<領域>/`、meta.json 登記只是結果）→ tooldef（`tooldef.json` 或檔案答 `X tooldef`；吃 JSON stdin、只交 stdout；常包一層小殼把 JSON 轉 argv；`X agent tools add /abs/…` 或放 `S/agent/tools/`）。
+**接下來第一件事**：**明天**照第 374 段三件：①請他用 `~/.aos/scratch/p9-wca-1210-20261210/hl/login.sh` 開視窗看一眼頁面（16:38 headless 重載後頁面沒有輸入框也沒有側欄、只有一小段字；登入過期就重登），看完把視窗關掉 ②補跑 V3（hidden＋載入網址＋補畫面）與 V4（被停掉的那句），額度剩 7 ③0.3.4 收尾、真頁面驗過才請他重貼 Tampermonkey。跑真頁面前照舊要他親口放行。他回話先記原話（**下一段是第 384 段**，接在 `proto9/spec/aos-原話/第375段起.md`；合併後約 8.6 KB，上限 10240——下一段前先看 `wc -c`，超過就開 `第384段起.md` 並補索引）。
 
-**他今晚定的（原話 `proto9/spec/aos-原話/第333段起.md` 第 341～344 段、`第345段起.md` 第 345～349 段；寫下一段接在 `第345段起.md`）**
-- 341：補全不可以寫死（現況已是），之後慢慢改進。
-- 342：**eca 畫面關著（`claude -p` 在跑）時中途要能插話，「這個功能必須有」**；明天（12-10）談怎麼做。proto8 做過：`proto8/py/aos/agentlib/cli_stream.py`（`--input-format stream-json --replay-user-messages`、stdin 不關、數 `isReplay`），實測 `thinking/2026-11/14/wake-1114/02-實測.md`（`claude -p` 也有收件 socket）。要談的四件寫在待辦清單「12-09 21:20 補」。
-- 343：之後要有一個 hook，**發現東西累積太多時把舊的清掉**（例：`events.jsonl`）；待辦清單「12-09 21:25 補」。
-- 344：審核 kernel 只是討論（記 thinking 備用）；他提到 kernel 的一秒規則以後可能拿掉（沒定）。
-- 345：問 llm kernel 怎麼運作、agent 怎麼接（問句，沒改規範）。
-- 347～349：tooldef 之後可加規範讓任何叫得動的物件答 **`X tooldef`**（不帶 `--`，他定的）；**`tooldef.json` 與 `tooldef` 要共存**（不改名併掉）；誰先等明天談。「tooldef 就到這裏」。
-- 346：**他的看法：沒有 llm 的才叫 eca；現在的 eca 其實是普通 agent，應轉去「llm eca」規範**（沒定要做；記 thinking）。
+**wca 第五站（現在沒有在跑的 agent；SendMessage 要先 `ToolSearch("select:SendMessage")`）**
+- **wca 第五站接手隊長**（opus，agentId `ae0a54495a03220ba`，線名照舊 `p9-wca-1210`，13:06 開的；**現在停著、可以用 SendMessage 續**）。前一任隊長 `a2ab9b20351a34b93` 12:40 前後被停掉、**叫不回來**，不要再對它 SendMessage。
+  - 它交了：腳本 **0.3.3** `05a4fa806`（點新對話前記下舊框、等到換成另一個且穩定 0.3 秒才填；填字前一刻重抓；四種填法依序試、不疊字；失敗訊息寫明細節；假頁面照 claude-win 的時間軸加情境）、步 R 第二回的紀錄 `ae5e5d6e3`。它回報 `maigpt-1209/test.sh --proto` 119／0、`run-webchat.sh` 288／0（我沒自己重跑）；拿 0.3.2 跑新假頁面會回跟真頁面一字不差的錯。工作樹乾淨。
+  - **第三回（15:50，第 367 段「好了」放行；紀錄 `7f9cafdc1`）**：`#aos` 是獨立視窗放前景。**R1 過**（新對話 4.7 秒換了新框、setter 一次收下，14.7 秒有回答）、**R2 過**（同一段再送，97.1 秒才回；「頁面編號沒換」那項沒比到）。15:52 他貼來公司公告：公司的 AI 平台 12-10 12:00～17:00 停機維護（平台名與公告原文不抄進 repo），說「我想我知道為啥了」；我先叫隊長停手，他選「甲。之後明天再說。」（第 368 段）。R3 沒送。R1 開的那段對話已用 `webchat rm c1` 刪掉、`webchat ls` 空的。我自己對過 W 的 log：兩句都 `-> 0`。
+  - **第四回（15:58，第 369 段「喔齁，那可以繼續」放行；紀錄 `8516335cd`）**：他那時把視窗最小化了（第 370 段），點新對話 15 秒等不到新框，沒送出。**四回對照：13:31 背景卡、15:50 前景過、15:58 最小化卡——跟平台維護關係不大。**
+  - **claude-win 16:10、16:16 兩封（真頁面、hidden 與最小化都量了）**：點新對話後頁面叫 rAF 1 次、回呼 0 次，舊框不走；頁面環境把 rAF 換成計時器版就 3～4 秒換好、填字鍵會亮；卡住才補不夠（已排進原生 rAF 的那格要自己放出來）；載入 `/maigpt` 也出得來框但網址沒對話編號；頁面沒有 CSP；hidden 超過 5 分鐘計時器會被壓到每分鐘一次（它推測），建議等待改用 Worker 計時。
+  - **headless（第 372 段准的；隊長備的東西在 `~/.aos/scratch/p9-wca-1210-20261210/hl/`：`login.sh`、`hl.mjs`、`tw.sh`、專用設定夾 `prof`、`url.txt`）**：用 WSL 的 Playwright chromium；`login.sh` 開看得到的視窗給他自己登入（16:23 登了、16:28 關了），`hl.mjs` 用同一設定夾起 headless、注入 repo 的 `maigpt.user.js`、對 W 的請求由 node 代發。**16:29～16:38 在真頁面跑的結果**：V0 過（headless 裡頁面自認 visible、畫面照發）；**V1 過**（headless、出廠設定：新對話 1.3 秒、兩句、頁面編號沒換）；**V2 過**（看得到的視窗、分頁切背景、`frames: pump`＋接手：新對話 2.3 秒、兩句、1～50 全在、判得出答完、hidden 時刪對話成功）；**V3 沒過兩次**（hidden＋載入網址不補畫面：15 秒沒有輸入框；加補畫面那次頁面沒輸入框也沒側欄、腳本當成登入頁沒輪詢，看不懂就停）；V4 沒跑。WSLg 的視窗用程式最小化後頁面仍是 visible（這台 WSL 視窗最小化不等於 hidden，要用切分頁來藏）。隊長自己做的兩件已報他：從專用設定夾的瀏覽紀錄取出主機寫進 `url.txt`（他貼指令時沒換掉 `<主機>`）、把專用設定夾的頁面語系改成中文。
+  - **步 R／額度現況**：W 的 20 句**累計用掉 13、剩 7**（真的送到 MaiGPT 8 句）。測試開的對話都刪了。隊長 16:5x 收尾交了：程式 `6dbdb15cb`（hidden 前一刻沒跑的畫面由 `pump` 接手、用網址開的新對話答完再記一次編號、假頁 `?raf=1`；**版本號仍 0.3.3、開關出廠關著、還不是完整的 0.3.4**）、紀錄 `d4eb20a1c`（`05-實作.md`「步 R 第五回」）；它回報 `test.sh --proto` 128／0、`run-webchat.sh` 288／0（我沒自己重跑）。他 16:38 直接傳給隊長一句「那是我手動把他最小化的」（記在第 374 段補）。R6、R11 要重起 W，沒排。
+  - **第一回的原因（claude-win 13:07、13:09 兩封，已在 0.3.3 修掉）**：頁面是 Vue。點「新對話」後網址約 0.4 秒就換成新 id，但舊輸入框還留在頁面上、是空的，0.4～0.8 秒才被拿掉，新框 1～1.6 秒才出現、時間不固定（都是在前景量的）。填法本身沒問題（新框上 setter＋input，送出鍵 11 毫秒就亮）；備案 `focus()`＋`execCommand('insertText')` 有效。點「新對話」不會在側欄多出空對話。
+  - **0.3.4 的方向（隊長與 claude-win 一致，我轉了、他沒反對）**：補畫面當出廠預設（頁面一載入就包 rAF、只在 hidden 時代跑、分頁一變 hidden 把沒跑的接過來），等不到新框改走載入網址（也要補畫面才行）、hidden 時不再拿舊框填；`@run-at document-start`；確認換到的是頁面在用的那支 rAF；背景超過 5 分鐘的計時器要實測 6 分鐘以上。先前的開關 `CONFIG.frames`、`CONFIG.newChatBy` 在 `ebe8748f3`（出廠都關）。**兩條路都要通之後再問他平常用哪條**：他 Windows 的 `#aos` 分頁（0.3.4，最小化也能用）或 WSL 的 headless（不佔桌面、要他偶爾重登）。claude-win 另外幾點（`quiet()`、晚到的反問、只有工具步驟那則的 doneMark）還沒評。他 Windows 的 `#aos` 分頁 15:58 後沒再輪詢（可能被 Chrome 暫停；要不要加進「一律保持啟用」名單，明天一起看）。
+  - **webchat proc（W）開著，不准停、不准重起**（重起會讓 max_sends 歸零）：暫存樹 `~/.aos/scratch/p9-wca-1210-20261210/real/`（`tree/`、`S/`、`K/`、`r.sh`、`verdicts.txt`、`out/`），kernel pid 1339054、W pid 1339072、聽 `127.0.0.1:41319`、max_sends 20；W 的 log 在 `real/K/kernel/procs/S/log`。他分頁裡的腳本連著它（`script: online`），所以 **Windows 的 Chrome 連得到 WSL 已證實**（這台 WSL 是 mirrored 網路）。
+  - 真頁面的界線（原話第 352 段）：只經他已登入的 `#aos` 分頁；只送無害固定測試句；整輪最多 20 句、不重試轟炸、不壓力測試；只刪測試自己開的對話，他原有的不碰不開不讀；主機名、網址、對話內容不寫進 repo 與回報；要登入、跳驗證、看不懂就停下回報；不為了引出反問面板去叫它畫圖或用工具；約 20 分鐘、期間這台不跑別的測試。
+  - 步 R 跑完後：報他 R0～R12 各項、送了幾句、開了又刪了幾段、要他本人看的 P1～P7；claude-win 對 0.3.2 提的另兩點（有正文時晚到的反問會丟；只有工具步驟的那則 doneMark 會不會出現）等真頁面碰到再評；W 等我說才停。
+  - 第五站全部結束後：對 commit、行數、數字 → 報「替使用者定的事」（`05-實作.md` 各步都有）→ 對不上規範的轉規範線（續 agentId `aab084743a0497a28`，線 `p9-wca-spec-1210`；已知要轉的：`proto9/spec/aos/map/wca.md` 第 24 行出處還寫已刪的 `maigpt-llm`、出廠埠改成 41319、`tests/30-ext.sh` 已知子領域多了 wca、寄信工具多了 `re_id`）→ **照第 364 段裝一版新 home（只裝不換）並附「怎麼起一隻 luna 打雜工」的說明**。
 
-**白天公司那邊留下的（16:58 收工時的狀態，沒變；細節看 git 歷史裡上一版 HANDOFF `782135e85`）**
-- 程式線 `p9-ext-switch-1209` 第四筆沒交，只在**公司那台**的 `~/.aos/scratch/p9ex4/b`（家機沒有這個夾，已確認）；第五件沒動，打算怎麼做寫在 `wf/ws/eca-aos/p9-ext-switch-1209/for-dispatcher.md` 最上面。兩個 agentId 都不能續，要重派。
-- 規範線交到 `c4b3e09f8`；agent・原始碼第7條還是舊措辭，程式線交了之後要叫規範線照程式對一遍。
-- ext 清單的定案（第 333～340 段）：`X/meta.json`、eca 才寫 `eca/`、四個鍵 `ext`／`ext-original`／`ext-added`／`ext-deleted`、子領域不寫死、各級 `.aosm` 用 `"meta"` 指自己那一層、原始碼夾與本體同樣子、不做舊相容、meta.json 是登記不是定義。
-- 等他回：要不要裝 `home-20261209i`（建議等第四、五筆交了）；洞 242、243、244、250、251 與更早一堆洞（不急不追問）。
-- **明天（12-10）**：iface／iface-check 重做（他說開始才開）；eca 中途插話（第 342 段）；tooldef 讓任何叫得動的物件答 `X tooldef`（第 347～349 段，寫法定了不帶 `--`、與 `tooldef.json` 共存，其餘待辦清單「22:06 補」）；可能掛 FUSE 樹看子 agent 即時出現（起 agent 前先問）。
+**跟 claude-win（公司 Windows 的 Claude session，能看 Chrome）通信**（第 356 段准的）
+- 信放 `/mnt/c/code/mine/simple_tools/aos/wf/inbox/`，檔名 `<YYYYMMDDTHHMM>-eca-aos-wsl-REQUEST.md`（先寫 `.tmp` 再 `mv`），回信在同一個夾 `…-claude-win-DONE.md`；格式照夾裡今天的信。那份 repo 停在 12-09，**新腳本要 `cp` 一份放信旁邊**（`…-eca-aos-wsl-maigpt.user.js`）。它只在使用者跟它說「看看信箱」時讀信；他對我說「收信」＝我去 `ls` 那個夾讀新的 `claude-win` 信。
+- 它的限制：進不了 `chrome://` 與擴充功能頁（Tampermonkey 控制台、Chrome 設定都要使用者手動）、碰不到不是它開的分頁（`#aos` 分頁它看不到），但能在自己開的 MaiGPT 分頁量東西、能讀 Tampermonkey 的資料檔確認腳本版本。它會備「填好主機名」的腳本給使用者貼。
+- 今天寄的：10:34（換腳本、開分頁）、11:02（0.3.1）、11:37（0.3.2）、12:36（分辨沒送出的原因）；它的回信都讀過、都轉了。
 
-**做事方式（不變）**
-- 子 agent 用 Claude Code 的 Agent 工具：普通 opus、簡單與雜活 sonnet；任務書開頭叫它讀 `wf/workflows/common/rules-card.md`、`proto9/README.md`、`proto9/spec/aos/README.md`。任務書必寫：`~/aos9` 只准唯讀；清 `AOS_*` 才跑測試；`git archive` 乾淨複本、暫存夾短名；不叫真模型；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行；不准 pkill／killall；不要自己加「相容舊的」。
-- `commit-request`：`claim --line <線> <路徑…>` → `submit --line <線> --files <路徑1> <路徑2> … --msg-file <檔>`（**`--files` 只寫一次、後面接多個路徑；重複寫 `--files` 只吃到最後一個**，今晚踩到一次）。頂層線名 `eca-aos-1209`。
-- 頂層親手只做：跟他講話、原話檔、HANDOFF、筆記、待辦清單。寫時間前跑 `date`。
-- 他的習慣：題目少、白話、一題一個具體例子、選項最多三個、附推薦；一答先記原話再派；「等等」常是改口，最後一句為準；講結構先用實際指令的樣子跟他對。
+**今天他裁的（compact 後新增；原話第 356～362 段在 `第352段起.md`、363 起在 `第363段起.md`；341～355 見上午的交接，git 歷史 `c9c257c5b`）**
+- 356：瀏覽器那幾步可寄信請 claude-win 代做；「可以開real.sh」我讀成打雜工探路選甲（他沒糾正）。
+- 357：**webchat proc 出廠的埠 47319 → 41319**（47319 落在這台 WSL 的臨時埠範圍 44620–48715）。
+- 358：打雜工探路配合 FUSE 樹、起一棵比較深的樹來測。
+- 359：「1.補。2.不給。3.都不要步數上限。」——出廠工具補讀文字檔、列夾、寫檔三支；不給跑指令的工具；一輪不設步數上限。
+- 360：「都按推薦。」——沒給工作夾的 agent `write_file` 一律擋；eca 照舊拿 `write_file`；寄信工具補上帶收件人同時帶回哪一封。361：「算了，還是不擋好了。甲」——讀與列不擋祕密檔、不限地方。
+- 362：「好了」（放行步 R，12:28）。363：「最前面」「繼續」「甲」（開新隊長接手）。
+- 364：fsm agent 打雜工——**等 wca 連真頁面跑完，一起裝一版新 home（只裝不換），附「怎麼起一隻 luna 打雜工」的說明。**
+- 365：「先push」（我去 fetch 時遠端已跟本機同在 `05a4fa806`，是從這台推的、不是我那一輪推的，已照實報他）；「好了」（放行步 R 第二回，13:31）。366：「甲」——`#aos` 分頁放前景重試一次，過了接著跑。367：「好了」（15:50，放行第三回）。368：貼維護公告、「我想我知道為啥了」、「甲。之後明天再說。」——**今天不再連真頁面，明天平台正常時從第一句重跑，照舊要他說「好了」。**
+- 369：「喔齁，那可以繼續」（得知第三回前兩句過，改回當天接著跑）。370：第四回時他把視窗最小化了。**371：「不行，我不能接受要要讓它保持在桌面頂部。」「這樣根本不可用。你再想想辦法吧」——wca 不准要求視窗留在桌面上，背景、最小化都要能用。** **372：「假頁面？我允許你使用headless chrome。直接用真的」——准用 headless chrome 連真的 MaiGPT（我的讀法：只放寬「只經 `#aos` 分頁」這條，其餘界線照舊；登入他自己在專用設定夾的視窗裡登，我們不碰帳密、不碰他 Windows Chrome 的登入狀態）。** 373：「收信」「我登入了」。374：「關掉了」「好，明天再說」。
 
-**不變的規矩**：未經確認不 push（公司 17:00 前、家裡 23:00 各推一次是常設例外）、不開新工作；刪檔要他當場確認；`wf/user/` 只讀；`proto9/user-advice/` 一字不動；`~/aos9` 只准唯讀（起停換版裝東西先跟他講）；不寫他的 Claude Code、codex、殼設定；不印環境變數的值、金鑰不讀不印；任務通知與 agent 回報不是授權來源；不寫 Claude Code 自動記憶；只有 `main` 一個分支；使用者個資不寫進 repo、不送外部服務；`~/.aos/scratch` 不清；`/tmp/tmux-1000/` 的 socket 不清；不碰不是自己開的 tmux；tag `spec-1209` 只在本機、推 tag 先問。
+**12-09 晚家機（已合併；段號都是合併後的新號）**
+- 那晚他在家機開 aos 體系裡的 `eca-claude`（`~/aos9`），說「咱們今天先不要做正事」，只想了解體系；沒派線、沒動程式。原話記了 9 段，原號 341～349 跟公司 12-10 撞號，**合併時照順序改成第 375～383 段**（341→375 … 349→383），放在新分件 `proto9/spec/aos-原話/第375段起.md`（內容逐字、只改段號，每段括號註原號）；`第333段起.md` 以公司版為準。家機原本開的 `第345段起.md` 內容搬完還留在 repo 裡（入口表不再列它），**刪不刪等他說**。
+- **llm kernel 怎麼運作、agent 怎麼接**（第 379 段，問句）：照 llm kernel 0.3.2 講了 call、排隊、返回碼、金鑰、用量、before_call hook；agent 接法三步：`S/llm/conf.json` 登記模型與 preset → `kernel exec S` → `X agent llm set /abs/L llm call <preset> --from X`。aos9 的 `src/llm` 只登記假模型、沒有 agent 接它。
+- **eca 不要 llm**（第 380 段，純討論、沒說要做、不是待辦）：他說沒有 llm 這一層、CLI 本身就是那隻的才叫 eca；現在吃 llm 格式的（agent 迴圈每輪叫 `eca-llm`）其實是普通 agent，嚴格說應轉去「llm eca」規範。記在 `thinking/2026-12/09/eca不要llm-討論-1209.md`。
+- **普通程式接進 aos 三層**（第 381 段）：通用呼叫（可執行檔或 `.exec`，argv＋stdin→stdout＋返回碼；子指令靠呼叫第4條往下找；空呼叫印 `usage:` 給補全；常駐開 `.sock` 或交 kernel 起成 proc）→ 領域（加入現有的照該領域規範；自己開放 `X/<領域>/`，meta.json 登記只是結果）→ tooldef（`tooldef.json` 或檔案答 `X tooldef`；`X agent tools add /abs/…` 或放 `S/agent/tools/`）。
+- **tooldef 想法**（第 381～383 段，沒改規範）：之後可加規範讓任何叫得動的物件答 tooldef；**寫法定了是 `X tooldef`，不帶 `--`**（第 382 段）；**`tooldef.json` 與 `tooldef` 要共存**、不改名併掉（第 383 段）；兩個都在時誰先、內容不一樣怎麼辦，還沒談（待辦清單「12-09 22:06 補」）。
+- **審核 kernel 思想實驗**（第 378 段，純討論）：收開新 kernel 的申請、判准了才掛到上一層；他說像 llm kernel／程式執行或全走信、申請先累積、給判的類似 mail ls／show 的工具；kernel 的一秒規則以後可能拿掉（沒定）。記在 `thinking/2026-12/09/審核kernel-討論-1209.md`。
+- **cleanup hook**（第 377 段）：之後要有一個 hook，發現東西累積太多時把舊的清掉（例：`X/eca/a2a/events.jsonl` 沒截斷）；掛哪、多少算多、清還是封存都沒定（待辦清單「12-09 21:25 補」）。
+- **eca 畫面關著時中途插話：「這個功能必須有」**（第 376 段）：怎麼做還沒談；proto8 做過 `proto8/py/aos/agentlib/cli_stream.py`（stream-json、stdin 不關），實測 `thinking/2026-11/14/wake-1114/02-實測.md`；搬到 proto9 要談的四件在待辦清單「12-09 21:20 補」。可跟「eca 不要 llm」一起看。
+- 另：補全不寫死（第 375 段，現況已是，他放心了）。這幾件（中途插話、tooldef、cleanup hook）12-10 公司那邊都還沒談到。
+
+**10:28 之後交完的線（都報過他）**
+- wca 第五站前任：步 3 `353caa87f`、步 6 `98df44faa`、步 7 `092a0c043`、步 8 `6c54cbfa1`、步 9 `7fa234bad`（刪了 `maigpt-1209/bridge`、`maigpt-llm`、`fake-script`）；腳本 0.3.1 `d738e26c7`（埠 41319、反問面板 `.ask-tray`）、0.3.2 `4bd218f8b`（反問那則沒正文也處理）。它回報的數字：`run.sh` 1847／0、`run-webchat.sh` 288／0、`py/test.sh` 115／0、`tool/test.sh` 189／0、`maigpt-1209/test.sh --proto` 107／0（我沒自己重跑）。
+- `chores-1210b`（sonnet，`af465a77433af60f7`，結束）：`214dcf70c`（tool/README）、`dea9ecd98`（dev-env 補 luna 一句）、`4b46d901b`（`real.sh` 預設 luna、補兩處 `agent ext add`，luna 36／0、45 秒；luna 一次回話 2～7 秒）。第一次沒綠是 proxy 的 ChatGPT 權杖過期（401），他 11:04 重新登入了。
+- `p9-chore-probe-1210`（opus，`add508507b8c3d207`，結束）：報告 `82eb6a38c`（`wf/ws/eca-aos/p9-chore-probe-1210/報告.md`）——luna 普通 agent 5 件雜活全對、29 次請求；p9ft 在三層九隻的真樹上跟說明只差一處（路徑裡規則名打錯不印提醒）。沒測的：`say`＋`listen` 非同步交活、模型亂叫不存在的工具。暫存 `~/.aos/scratch/chore1210/` 留著。
+- `p9-tools-1210`（opus，`a0e2b641fac9ee79f`，結束）：`83220d97c`（`read_file`、`list_dir`、`write_file`，在 `proto9/tool/base/`、共用 `proto9/tool/lib/aostool/`）、`ac97eca09`（安裝跟上，十支）、`e0aa8a0a1`（`mail_send` 加 `re_id`：信讀完被刪後用 `to`＋`re_id` 回；沒照字面做 `to`＋`re`，理由報過他、他沒反對）。回報 `wf/ws/eca-aos/p9-tools-1210/for-dispatcher.md`。留意：eca 的 system 說明合計 3058 bytes，上限只剩 14 bytes。
+
+**等他回的**
+- 明天三件（第 374 段，見最上「接下來第一件事」）。跑真頁面前要他親口放行。
+- 不急、不追問的：洞那一頁另外 30 題；新洞 253、255～288；namespace 七件事、「可以帶哪些擴充」的指令、洞 232；換新版 home 後拿真的 Claude Code 驗；eca 當 kernel（原本等他把家裡沒推的推上來——12-10 晚已合併；家機那 11 筆只有原話、thinking、待辦清單、HANDOFF、筆記，沒有程式）；FUSE 樹他自己試、試過才寫規範（`P=~/repo/aos/proto9/tool/p9ft; $P/p9ft.sh up` → `cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel` → `$P/p9ft.sh down`）。
+- 我提過、他沒回的可開項（沒說就不開）：`aos9-down` 漏列孤兒 eca；整理 proto9 過時字樣；p9ft 那一處說明對不上；打雜工沒測的兩項。
+
+**`~/aos9` 現況（只准唯讀，起停換版裝東西先跟他講）**
+- `home` → `home-20261209d`（沒變）。已裝沒換：`home-20261210`、`home-20261210b`（都沒有今天的出廠工具三支與 wca）。畫面 `aos-eca-107aa3c2f0` 是我早上替他開的，他說先不用，不碰。換版他自己打：`aos9-down`（先用舊版）→ `ln -sfn home-<版> ~/aos9/home` → `aos9-up`。
+
+**這個 session 怎麼做事**
+- 子 agent 用 Agent 工具（背景跑、通知回來再看）：普通 opus、簡單與雜活 sonnet、設計用 fable。**同一批檔不同時給兩條線改**；並行的線在 `git archive HEAD` 的乾淨複本做（`~/.aos/scratch/<短名>/`）、全綠才交。
+- 任務書必寫：`~/aos9`、`~/aos-home` 只准唯讀；真模型只准 `chatgpt-gpt-6-luna`（LiteLLM `http://localhost:4000`、不用金鑰）、量要小、401／429 就停；走 `commit-request`、不 push、不刪檔；程式檔 ≤300 行；程式輸出英文；不做舊相容；不准 `pkill`／`killall`、不要 `pgrep -f` 接 kill；不綁 41319、47319；FUSE 只掛自己的暫存樹、不掛 `~/aos9/run/main`、不碰 `~/.aos/scratch/p9ft/`；16:42～17:00 不 claim 不 submit。子 agent 的回報我自己再對關鍵的（commit 在不在、`claims`、殘留掛載）。
+- **被使用者停掉的 agent 叫不回來**；要接著做得開新的，開之前跟他確認（第 363 段）。
+- `commit-request`：`claim --line <線> <路徑…>` → `submit --line <線> --files <路徑…> --msg-file <檔>`；zsh 路徑一個個寫。頂層線名 `eca-aos-1210`，訊息檔放 `~/.aos/scratch/top1210/`。13:24 時 `claims` 是空的。
+- 頂層親手只做：跟他講話、原話檔、HANDOFF、筆記、進度、寄給 claude-win 的信。**寫時刻前一定跑 `date`**。殼指令寫簡單一點。
+- 他的習慣：題目少、白話、一題一個具體例子、選項最多三個、附推薦（**同一題不要擺兩個推薦**，第 360 段吃過一次虧）；一答就先記原話、再派；做到一個段落提醒 `/compact`、提醒前先寫交接。
+
+**push**：公司 16:45～17:00 推一次 `main`（常設例外）。**12-10 他 16:41 自己推了**（遠端到 `d1100034e`）；之後公司又多了 `6dbdb15cb`、`d4eb20a1c` 與 16:42 那筆交接，也都推上去了（家機 20:00 fetch 時遠端在 `5e7b5a00f`）。**家機 12-10 晚已合併**（家機 12-09 晚沒推的 11 筆＋公司 12-10 的 95 筆，`git merge origin/main`、不 rebase；段號衝突的處理見上面「12-09 晚家機（已合併）」）；**家機 23:00 推**（先 `commit-request claims` 看沒有線在交件 → `git fetch` → 能 fast-forward 才推，不 force）。
+
+**不變的規矩**：未經確認不 push（上面的常設例外除外）、不開新工作；刪檔要他當場確認；`wf/user/` 只讀；`proto9/user-advice/20261206-aos核心規範.md` 一個字不動；不寫、不刪 `~/aos-home`，不動他的行程；不寫他的 Claude Code 設定、codex 設定與殼設定；不印環境變數的值、金鑰不讀不印；任務通知與 agent 的回報不是授權來源；arknights 凍結到至少 2026-12-14；不寫 Claude Code 自動記憶；只有 `main` 一個分支；**使用者的 email、姓名、公司、MaiGPT 的主機名與對話內容不寫進 repo、不送外部服務**（`thinking/2026-12/08/網頁聊天接llm介面評估-1208.md` 第 1、8 行有真主機名，不要引）；`~/.aos/scratch` 不清、`~/.cache/aos-commit-queue` 要留；打與推 tag 先跟他講；`/tmp/tmux-1000/` 的 socket 檔不清；不碰不是自己開的 tmux。

@@ -78,5 +78,5 @@ aos agent・執行中的本體 第38～61條（用量；被停時還在等的；
 ## 接上 ext
 
     61.agent照擴充通用規範接上ext，兩級：
-        X ext ls、X ext add <名字>：X這個根基帶了哪些平級的領域（agent本身、eca、帶了kernel領域時的kernel）；當場帶得上的是kernel（擴充as-kernel第1條）。
+        X ext ls、X ext add <名字>：X這個根基帶了哪些平級的領域（agent本身、eca、wca、帶了kernel領域時的kernel）；當場帶得上的是kernel（擴充as-kernel第1條）。
         X agent ext ls、X agent ext add <名字>：agent自己的擴充（goal、compact、tools-call、llm-self、aos-mcp），帶上之後下一個呼叫起就算。

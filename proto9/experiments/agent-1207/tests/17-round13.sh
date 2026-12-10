@@ -229,6 +229,8 @@ wait $QA; QAR=$?; wait $QB; QBR=$?
 c "17.13 ... the ones being sent are answered first (0)" bash -c '[ "$0" = 0 -a "$1" = 0 ] && grep -q "echo: slow 2" "$2" && grep -q "echo: slow 2" "$3"' "$QAR" "$QBR" "$W/s17.a" "$W/s17.b"
 c "17.13 ... then L ends: kernel ls -l says stopped, its .sock taken away" waitfor 'lsl "$K" "lk${TAB}stopped${TAB}$LS" && [ ! -e "$L17/.sock" ]' 200
 c "17.13 ... its log: stopping, stopped" bash -c 'grep -qE "^$1 llm: stopping$" "$0/log" && grep -qE "^$1 llm: stopped$" "$0/log"' "$L17" "$TS"
+c "17.13 ... L/llm/status taken away with L/state (paragraph 343: who writes it takes it away)" bash -c '[ ! -e "$0/llm/status" ] && [ ! -e "$0/state" ]' "$L17"
+xt "17.13 ... L llm status -> 127 (nothing answers: not an old 'stopping')" 127 '' "$C" "$L17" llm status
 xt "17.14 kernel start <L> -> 0" 0 '' "$C" "$K" kernel start lk
 waitfor '[ -S "$L17/.sock" ]' 200
 xt "17.14 llm kernel hook: the hooks are still on after a restart" 0 "^before_call${TAB}lhook${TAB}notify${TAB}$W/h/lhook$" "$C" "$L17" llm hook ls -a
@@ -241,6 +243,7 @@ wait $QA; QAR=$?
 c "17.15 ... the model's side is cut: the caller gets 'stopping', 1 (with the trailer), within the 5 s" bash -c '[ "$0" = 1 ] && grep -qx "llm kernel $1: stopping" "$2" && [ $(( $(date +%s) - $3 )) -le 6 ]' "$QAR" "$L17" "$W/s17.k" "$T17"      # 規範沒寫，原型取的（洞 140）
 c "17.15 ... its ledger line says rc 1" grep -q '"from": "k1".*"rc": 1}' "$LG"
 c "17.15 ... its fake-llm (--max-tokens 4242) is not left running" bash -c '! pgrep -f "$0/fake-llm --max-tokens 4242" > /dev/null' "$ME"
+c "17.15 ... ended by the kill, L/llm/status is taken away too" waitfor '[ ! -e "$L17/.sock" ] && [ ! -e "$L17/llm/status" ]' 200
 "$C" "$K" kernel start lk > /dev/null; waitfor '[ -S "$L17/.sock" ]' 200
 
 # an llm that answers 3 is covered by section 20 (20.7)

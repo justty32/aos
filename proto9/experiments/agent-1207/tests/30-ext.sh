@@ -1,5 +1,5 @@
-# tests/30-ext.sh: run.sh section 30 (12-09, user paragraphs 299, 313, 314, line p9-ext-switch-1209): which extensions an agent carries -- S/.aosm points "agent" (and "eca") at a meta, its "ext" lists them; a source with an empty list, one with as-kernel only, one with a name not known, no meta at all, a meta that is not JSON; the list is read on the first start and kept across kernel kill / start like llm and system. Sourced by run.sh in order. Not a script of its own.
-echo; echo "# 30. extensions: S/.aosm -> meta \"ext\" (X's own: kernel; agent: goal, compact, tools-call, llm-self; eca: eca-a2a)"
+# tests/30-ext.sh: run.sh section 30 (12-09, user paragraphs 299, 313, 314, 338, 339, line p9-ext-switch-1209): which extensions an agent carries -- a meta a level, each found by that level's own .aosm "meta" (S/.aosm: X's own, S/agent/.aosm: agent's), its "ext" lists them; a source with an empty list, one with as-kernel only, one with a name not known, no meta at all, a meta that is not JSON; the list is read on the first start and kept across kernel kill / start like llm and system. Sourced by run.sh in order. Not a script of its own.
+echo; echo "# 30. extensions: each level's .aosm -> its meta \"ext\" (X's own: agent, eca, kernel; agent: goal, compact, tools-call, llm-self; eca: eca-a2a)"
 
 cat > "$W/t/kenv" <<'EOF'
 #!/bin/sh
@@ -10,12 +10,12 @@ fi
 cat >/dev/null; echo "kernel=${AOS_KERNEL:-none}"
 EOF
 chmod +x "$W/t/kenv"
-mk30() {   # mk30 <folder> <the agent meta's JSON, or "" for no .aosm key> [X's own meta, e.g. {"ext": ["kernel"]}]: a source folder with fake-llm and the tool kenv
+mk30() {   # mk30 <folder> <the agent meta's JSON, or "" for no S/agent/.aosm> [X's own meta, e.g. {"ext": ["agent", "kernel"]}]: a source folder with fake-llm and the tool kenv
   mkdir -p "$1/agent/tools"; ln -s "$ME/agent-src" "$1/.exec"; echo "$ME/fake-llm" > "$1/agent/llm"
   ln -s "$W/t/kenv" "$1/agent/tools/kenv"; ln -s "$ME/tools/echo" "$1/agent/tools/echo"
-  if [ -n "$2" ]; then echo '{"lookup": "shallow", "agent": "agent/meta.json"}' > "$1/.aosm"; printf '%s\n' "$2" > "$1/agent/meta.json"
+  if [ -n "${3-}" ]; then echo '{"lookup": "shallow", "meta": "meta.json"}' > "$1/.aosm"; printf '%s\n' "$3" > "$1/meta.json"
   else echo '{"lookup": "shallow"}' > "$1/.aosm"; fi
-  [ -z "${3-}" ] || { python3 -c 'import json, sys; p = sys.argv[1] + "/.aosm"; d = json.load(open(p)); d["meta"] = "meta.json"; json.dump(d, open(p, "w"))' "$1"; printf '%s\n' "$3" > "$1/meta.json"; }
+  [ -z "$2" ] || { echo '{"meta": "meta.json"}' > "$1/agent/.aosm"; printf '%s\n' "$2" > "$1/agent/meta.json"; }
 }
 up30() { newagent "$1"; X30=$P; I30=$ID; waitfor '[ -S "$X30/.sock" ] && [ "$(ast "$X30")" = idle ]' 200; }
 
@@ -42,7 +42,7 @@ xt "30.4 ... X kernel ls -> 2 again" E2 'no kernel' "$C" "$X30" kernel ls
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 
 # --- a kernel too (X's own meta: kernel; paragraphs 313, 314), no agent extension ---
-mk30 "$W/s30k" '{"ext": []}' '{"ext": ["kernel"]}'; up30 "$W/s30k"
+mk30 "$W/s30k" '{"ext": []}' '{"ext": ["agent", "kernel"]}'; up30 "$W/s30k"
 xt "30.5 meta.json ext [kernel]: X kernel ls -> 0" 0 '' "$C" "$X30" kernel ls
 xt "30.5 ... X/kernel ls -> 0 (the cut by path)" 0 '' "$C" "$X30/kernel" ls
 c "30.5 ... X/kernel/procs/ is there" [ -d "$X30/kernel/procs" ]
@@ -63,8 +63,8 @@ c "30.6 ... the subagent woke with it" waitfor '[ "$(ast "$SUB30")" = idle ]' 20
 mk30 "$W/s30u" '{"ext": ["goal", "as-kernel", "nosuch"]}' '{"ext": ["kernel", "other"]}'; up30 "$W/s30u"
 c "30.7 agent ext [goal, as-kernel, nosuch], meta.json [kernel, other]: it starts all the same" [ "$(ast "$X30")" = idle ]
 xt "30.7 ... agent status: a warning line for nosuch" 0 '^warning: "nosuch" in the agent ext list is not known here' "$C" "$X30" agent status
-c "30.7 ... as-kernel in the agent's list is not known any more (kernel is X's own now)" has 'warning: "as-kernel" in the agent ext list is not known here (known: goal, compact, tools-call, llm-self, aos-mcp); left out'
-c "30.7 ... and one for other in X's own list" has 'warning: "other" in the top-level ext list is not known here (known: kernel, agent, eca); left out'
+c "30.7 ... as-kernel in the agent's list is not known any more (kernel is X's own now)" has 'warning: "as-kernel" in the agent ext list is not known here (known: goal, compact, tools-call, llm-self, aos-mcp); not taken on'
+c "30.7 ... and one for other in X's own list" has 'warning: "other" in the top-level ext list is not known here (known: kernel, agent, eca, wca); not taken on'
 xt "30.7 ... kernel on: X kernel ls -> 0; goal on" 0 '' "$C" "$X30" kernel ls
 xt "30.7 ... agent goal -> 0" 0 '' "$C" "$X30" agent goal
 c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: "nosuch" in the agent ext list' "$X30/log"
@@ -72,7 +72,7 @@ c "30.7 ... X/log has the warning from the start" grep -q 'agent: warning: "nosu
 
 # --- no meta; a meta that is not JSON ---
 mk30 "$W/s30n" ''; up30 "$W/s30n"
-xt "30.8 no \"agent\" in .aosm: none carried (X kernel ls -> 2)" E2 'no kernel' "$C" "$X30" kernel ls
+xt "30.8 no S/agent/.aosm, no top meta: none carried (X kernel ls -> 2)" E2 'no kernel' "$C" "$X30" kernel ls
 xt "30.8 ... and no warning" 0 '' "$C" "$X30" agent status; c "30.8 ... (one line)" [ "$(lines)" = 1 ]
 "$C" "$K" kernel rm --kill "$I30" > /dev/null
 mk30 "$W/s30b" 'not json'; up30 "$W/s30b"
@@ -92,7 +92,7 @@ xt "30.10 ... rm + exec again: the new list (goal -> 2)" E2 'extension goal' "$C
 
 # --- eca-a2a: eca-llm's own --a2a-unlisted, put in by the agent when its source does not list it ---
 x python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import ecalib as E; o = E.own_opts(["--a2a-unlisted", "--model", "x"], "claude"); print(o[0]["a2a"], o[0]["off"], o[1])' "$ME"
-t "30.11 eca-llm --a2a-unlisted: eca-a2a off, the reason says so, the flag not handed to the CLI" 0 "^False the source does not list eca-a2a .* \\['--model', 'x'\\]\$"
-x python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent; a = agent.Agent(None, ""); a.llm = [sys.argv[1] + "/eca-llm", "claude", "--model", "x"]; print(a.llm_argv()[1:3]); a.eca_exts = ["eca-a2a"]; print(a.llm_argv()[1:3])' "$ME"
+t "30.11 eca-llm --a2a-unlisted: eca-a2a off, the reason says so, the flag not handed to the CLI" 0 "^False its eca ext list has no eca-a2a .* \\['--model', 'x'\\]\$"
+x python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import agent; a = agent.Agent(None, ""); a.llm = [sys.argv[1] + "/eca-llm", "claude", "--model", "x"]; print(a.llm_argv()[1:3]); a.extl["eca"] = ["eca-a2a"]; print(a.llm_argv()[1:3])' "$ME"
 t "30.11 an eca whose source does not list eca-a2a calls eca-llm claude --a2a-unlisted ...; listed: as set" 0 "^\\['claude', '--a2a-unlisted'\\]
 \\['claude', '--model'\\]\$"

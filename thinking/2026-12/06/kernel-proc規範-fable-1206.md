@@ -1,6 +1,6 @@
 使用者 12-06 親手寫的 aos kernel 規範 v0.1.0～0.1.2 與 aos proc 規範 v0.1.0：「要不要把一堆 .in/.out/.sock 合成一個 ctl」怎麼選、規範裡的洞與修法、怎麼寫成 aos 介面、quad-1206 要改哪些（線 kernel-spec-fable-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜現行規格：[proto9/spec/README.md](../../../proto9/spec/README.md)（第 12～18 條）、[iface.md](../../../proto9/spec/iface.md)（規則 3 在 §4.3）、[tool.md](../../../proto9/archive/spec/tool.md)｜實驗：[quad-1206](../../../proto9/archive/experiments/quad-1206/README.md)｜同日：[argon](aos樹即lua-argon-1206.md)、[neon](aos樹即lua-neon-1206.md)
+← [2026-12-06](README.md)｜現行規格：[proto9/spec/README.md](../../../proto9/spec/README.md)（第 12～18 條）、[iface.md](../../../proto9/archive/spec/iface.md)（規則 3 在 §4.3）、[tool.md](../../../proto9/archive/spec/tool.md)｜實驗：[quad-1206](../../../proto9/archive/experiments/quad-1206/README.md)｜同日：[argon](aos樹即lua-argon-1206.md)、[neon](aos樹即lua-neon-1206.md)
 
 # kernel／proc 規範草稿：socket 要不要合、洞在哪、怎麼寫成介面
 
@@ -221,7 +221,7 @@
 
 ## 三、怎麼把這兩份規範寫成 aos 介面
 
-原則：能用規則 5（比佈局）就用規則 5；葉子用現成的 schema-check 寫法（[iface.md §9](../../../proto9/spec/iface.md)，例如 `mode` 那十個字說「是檔、能執行」）；「二選一」「至少一種」用只有入口的組合介面（quad 的 `quad-running` 已經是這種）；`.aosm` 只在每份介面頂層放一份 `description`。
+原則：能用規則 5（比佈局）就用規則 5；葉子用現成的 schema-check 寫法（[iface.md §9](../../../proto9/archive/spec/iface.md)，例如 `mode` 那十個字說「是檔、能執行」）；「二選一」「至少一種」用只有入口的組合介面（quad 的 `quad-running` 已經是這種）；`.aosm` 只在每份介面頂層放一份 `description`。
 
 ### 3.1 拆成小介面（對應第 6 題乙）
 

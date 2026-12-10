@@ -23,13 +23,12 @@ export PATH=$AOS_HOME/bin:$PATH
 ```
 $AOS_HOME/
 ├── bin/       人會打的指令，全是連到 lib/ 的相對連結：
-│              kernel aoscall layout-check llm-kernel aos-mcp eca-llm aos9-up aos9-down
-│              schema-check iface-check iface-ls iface-test（檢查器）aos-directive（有的話）
+│              kernel aoscall layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm aos9-up aos9-down
+│              iface-check（檢查器）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
-│   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、real.sh、eca.sh、defs、tools）
-│   ├── checkers/     proto9/py 的 schema-check、iface-check、iface-ls、iface-test、iface_lib.py、tool_lib.py、
-│   │                 proto8 編出來的 aos-directive（有的話）
+│   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、webchat、webchat-llm、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、run-webchat.sh、real.sh、eca.sh、defs、tools）
+│   ├── checkers/     proto9/py 的 iface-check 與它的模組（ifacecall.py、ifacejudge.py、ifacekind.py、ifacelayout.py）、kinds/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
 │   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
 ├── src/
@@ -37,16 +36,18 @@ $AOS_HOME/
 │   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）
 │   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude --dangerously-skip-permissions：功能全開、什麼都不問〔第十七輪〕，模型用 Claude Code 自己的預設、
 │   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md ＋筆記那一行）、
-│   │                 agent/tools/（連到 tool/base 七支）、agent/hooks/new_mail/notify/mail_notify、notes_path；
-│   │                 .aosm 指到 agent/meta.json（五個 agent 擴充），沒有 "meta"（第 300、313 段：不是 kernel，`aoscall X ext add kernel` 當場變成）與 eca/meta.json（eca-a2a）
+│   │                 agent/tools/（連到 tool/base 十支）、agent/hooks/new_mail/notify/mail_notify、notes_path；
+│   │                 每一級一個 .aosm（"meta"）：meta.json（agent、eca；沒有 kernel，第 300、313 段：`aoscall X ext add kernel` 當場變成）、agent/meta.json（五個 agent 擴充）、eca/meta.json（eca-a2a）
 │   ├── kernel/       原型的 defs/kernel（12-09 第 297 段）：.exec → 樹裡的 kernel、.aosm；`aoscall K kernel exec $AOS_HOME/src/kernel` 在 K 底下起一個 kernel（掛在上一層底下，跟著睡、跟著醒）
 │   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 派下屬時用它（請管它的 kernel 起，跟它平放；doc/agent.md；洞 174）
 │   ├── human/        原型的 defs/human（12-09 第 303、304、307 段）：你自己當一隻 agent。.exec、agent/llm（樹裡的 human-llm --mode ack：沒有模型，ask 馬上回一句固定的英文）、
-│   │                 agent/system.md 一句、.aosm 指到 agent/meta.json（ext 只列 llm-self）；不掛新信通知。小幫手 lib/agent-1207/hu（看等著的、答、切模式）
-│   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
+│   │                 agent/system.md 一句、每一級一個 .aosm（"meta"）：meta.json（agent）、agent/meta.json（ext 只列 llm-self）；不掛新信通知。小幫手 lib/agent-1207/hu（看等著的、答、切模式）
+│   ├── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
+│   └── webchat-maigpt/ webchat proc 的原始碼夾（12-10，線 p9-wca-1210）：.exec → 樹裡的 webchat、.aosm shallow、webchat/conf.json（`{"port": 41319, "limit": 300000, "running": 1, "gap": 2, "timeout": 240, "token_file": null, "max_sends": null, "features": ["rm"]}`；不含任何網址，網址只在使用者自己那份油猴腳本的 `@match`；埠 41319 不在這台 WSL 的隨機埠範圍裡）。`aoscall $K kernel exec $AOS_HOME/src/webchat-maigpt` 起一隻 W；頁面那半見 [maigpt-1209](../experiments/maigpt-1209/README.md)
+│   （另外 defs/ 裡的 `webchat-fake`、`wca-fake`〔12-10 的測試用夾，.exec 與工具連結同樣改指到樹裡〕也一起進 src/）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
-├── tool/base/        最小工具包七支：now json_get json_ls index_view mail_send mail_ls mail_show（proto9/tool/base）
-├── iface/            proto9/iface（tooldef、tool、tools、tools-cases）
+├── tool/base/        最小工具包十支：now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file（proto9/tool/base；後三支 12-10 加，write_file 只寫 cwd 底下）
+├── iface/            proto9/iface（tooldef、tools）
 └── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）
 ```
 
@@ -97,14 +98,14 @@ hu wait; hu answer m2 答案                          # 看等著的、答（問
 
 ## 驗收
 
-`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`$AOS_HOME/iface/tool`、`iface/tools` 量一支合的與一支不合的工具（洞 162）；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 七支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 七支、叫 now／json_get／mail_ls、`aos-mcp` 列七支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down；第 7 節（`test-human.sh`，12-09 第 303、304、307 段）：`src/human` 起得來、alice 寄信它 `mail ls`／`show` 讀得到、沒掛通知（對話是空的）、它回信與主動寄信 alice 收得到、別人 ask 拿到那句固定的話、`hu mode park` 後 ask 回 3、`hu wait` 看得到、`hu answer` 後 `listen` 拿到答案、`ctl cancel` 掉的下次 `hu wait` 清掉、停了再起信與模式與擱著的都在、`hu mode ack` 切回。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
+`proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`bin/iface-check` 列種類、拿 `iface/tooldef`、`iface/tools` 量工具，alice 起來後照種類判 agent、eca、kernel；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 十支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 十支、叫 now／json_get／mail_ls、`aos-mcp` 列十支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down；第 7 節（`test-human.sh`，12-09 第 303、304、307 段）：`src/human` 起得來、alice 寄信它 `mail ls`／`show` 讀得到、沒掛通知（對話是空的）、它回信與主動寄信 alice 收得到、別人 ask 拿到那句固定的話、`hu mode park` 後 ask 回 3、`hu wait` 看得到、`hu answer` 後 `listen` 拿到答案、`ctl cancel` 掉的下次 `hu wait` 清掉、停了再起信與模式與擱著的都在、`hu mode ack` 切回。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
 
 **先知道（第十七輪，使用者第 266、267 段）**：`src/eca-claude`（與 `eca-claude-sub`）裡的 Claude Code 跟你平常直接開的一樣，各種功能都有（內建工具全開、你帳號上的 MCP 與 claude.ai 連接器照樣在、子 agent、SendMessage），而且帶 `--dangerously-skip-permissions`：**這隻 agent 做任何事都不會問人，連沒人看著時也是**（從 `agent ask`、mail、別的 agent 投進來的話也一樣）。不要的話，把 `agent/llm` 那行的 `--dangerously-skip-permissions` 換成你要的權限旗標（`aoscall $X agent llm set …`）。
 
 他本人要做的（原型不替你做，因為要寫你的 `~/.claude*`）：
-- 第一次在某個夾開畫面時，Claude Code 會問信不信任這個夾（洞 185）；第一次用 `--dangerously-skip-permissions` 的帳號可能另跳一個要你確認的警告。兩種都是 `tmux attach -t <名字>` 進去自己按一次；沒按之前畫面裡的 hook 不跑，從外面問的話投不進去，照 eca 第6條擋下（關掉畫面後那輪會自己重跑）。12-09 第十七輪在這台機器上用預設帳號實測：沒跳這個警告，也沒被政策擋（洞 199）。
+- 第一次在某個夾開畫面時，Claude Code 會問信不信任這個夾（洞 185）；第一次用 `--dangerously-skip-permissions` 的帳號可能另跳一個要你確認的警告。兩種都是 `aoscall <根基> eca open -a`（下面第 3 步的 `aoscall $X eca open -a`）接上畫面自己按一次，按完 `Ctrl-]` 再按 `d` 離開，畫面不關；沒按之前畫面裡的 hook 不跑，從外面問的話投不進去，照 eca 第6條擋下（關掉畫面後那輪會自己重跑）。12-09 第十七輪在這台機器上用預設帳號實測：沒跳這個警告，也沒被政策擋（洞 199）。
 - 公司的機器若用政策關掉這個模式，Claude Code 會拒絕或不理這個旗標；原型不會自己換別的權限做法，看到的訊息請帶回來定。
 
 先做：殼設定裡 proto8 那段（`~/.zshrc` 第 120～126 行、`~/.bashrc` 第 127～133 行）已經拿掉——不然 eca 裡 Claude Code 的 Bash 讀殼設定時 PATH 會被換成 proto8 的（計劃第八節第 3、4 條）。
@@ -126,7 +127,7 @@ export PATH="$AOS_HOME/bin:$PATH"
 # 3. 開一個新視窗，起（eca 在 ~/repo/aos 工作；AOS9_CWD 只有第一次起用得到）
 AOS9_CWD=~/repo/aos aos9-up          # 印 kernel main is up、started the eca、kernel ls -l 一行 running
 X=~/aos9/run/main/kernel/procs/eca-claude
-aoscall $X agent tools ls            # 七支
+aoscall $X agent tools ls            # 十支
 aoscall $X eca open                  # 最後一行是畫面名字，前一行 attach: tmux -L <名字> attach -t <名字>（整行貼上就接上；更簡單：aoscall $X eca open -a，開完直接接上）；第一次會問信不信任這個夾，答了 /mcp 才看得到 aos
 aoscall $X agent ask '一句話'         # 不開畫面也答，跟畫面是同一段對話
 # 畫面開著時也答：話投進畫面裡的 Claude Code（擴充 eca-a2a，第十七輪起預設開著）；不要的話在 agent/llm 的 claude 後面寫 --no-a2a
@@ -148,7 +149,7 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 - 第 6 步自己定的與留著的洞：[洞170起-第6步](../../thinking/2026-12/09/洞170起-第6步.md)（171 tmux 伺服器會留著、172 關機後由 `aos9-up` 叫回來、173 話裡有 `--` 要先加 `--`（第十五輪原型改成話照原樣收）、174 下屬拿到頂層的筆記路徑（第十五輪多裝 `src/eca-claude-sub`）、175 eca 的模型與權限旗標、176 畫面第一次要答信任、177 收信提醒的字）。
 - ~~`iface/tool` 找不到 `tool_lib.py`（洞 162）~~：12-09 修了，照自己的位置先找 `../lib/checkers/`、再找 `../py/`。
 - 真的 CLI（Claude Code、codex、pi）不在 `test.sh` 裡測；要測用原型的 `eca.sh`（在 repo 裡跑）。
-- `aos-directive` 是 proto8 編出來的執行檔，有就複製、沒有就只印一句提醒（`schema-check` 的 `$ref`、`$env` 會改去 `PATH` 找）。
+- 12-10 起只裝 `iface-check`：`schema-check`、`iface-ls`、`iface-test` 與 `iface/tool` 照使用者第 342 段③甲進了 `proto9/archive/`，只有 schema-check 用的 proto8 `aos-directive` 也不再抄。
 - ~~`src/llm/llm/conf.json` 寫的是裝的時候的絕對路徑，整棵搬走後這個示範模型會壞（洞 161）~~：第十五輪 llm kernel 照 0.3.2 第1條收相對路徑，出廠的改寫相對的，`test.sh` 4.10 測整棵複製到別處。
 - 沒有「升級」：目的夾不是空的就拒絕；要換就整棵刪掉重裝（第12條允許整棵換掉）。
 - 沒有 `--uninstall`、沒有裝進系統（`/usr/local`）的選項。

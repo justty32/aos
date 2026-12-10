@@ -8,13 +8,13 @@ proto9＝照 `spec/aos/` 規範做的 aos 第九版：規範、照規範的原�
 
 | 東西 | 是什麼 |
 |---|---|
-| [spec/](spec/README.md) | 規範入口：現行規範全文在 [spec/aos/](spec/aos/README.md)，使用者對規範說的原話在 [spec/aos-原話.md](spec/aos-原話.md)；`spec/iface.md` 是檢查器照著做的舊介面細則 |
+| [spec/](spec/README.md) | 規範入口：現行規範全文在 [spec/aos/](spec/aos/README.md)，使用者對規範說的原話在 [spec/aos-原話.md](spec/aos-原話.md)；舊的介面細則 `spec/iface.md` 12-10 進了 [archive/spec/](archive/spec/iface.md) |
 | [experiments/agent-1207/](experiments/agent-1207/README.md) | 照規範 tag `spec-1209` 做的 agent 原型：kernel、agent、llm kernel、eca、aos mcp |
-| [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | MaiGPT 網頁聊天接進 llm kernel 的最小版（`maigpt-llm` 照 llm 介面 0.1.0 做） |
+| [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身與 wca 在 agent-1207） |
 | [install/](install/README.md) | 安裝程式：把 agent-1207、檢查器、工具包、介面照 `spec/aos/home.md` 抄成一棵 `$AOS_HOME` |
-| [tool/](tool/README.md) | 最小工具包：七支工具，照 tooldef 包好 |
-| [py/](py/README.md) | 只剩 6 支介面檢查器（安裝程式還在用）；等照現行規範重做完再進 archive |
-| [iface/](iface/README.md) | aos 自己的介面檔（`tooldef` 與 12-06 舊格式的 `tool`、`tools`），安裝時整夾抄進 `$AOS_HOME/iface/` |
+| [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
+| [py/](py/README.md) | 介面檢查程式 `iface-check`（12-10 照現行規範 iface-check 0.2.1 重做，含 kind；舊的附屬工具進了 archive） |
+| [iface/](iface/README.md) | aos 自己的介面（`tooldef`、`tools`），安裝時整夾抄進 `$AOS_HOME/iface/` |
 | [user-advice/](user-advice/) | 使用者的規範原稿與口述稿（他的地盤，一字不動） |
 | [archive/](archive/README.md) | 舊的實驗、實作與舊規範，照原相對路徑擺，不再維護；索引在它的 README |
 

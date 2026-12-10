@@ -18,7 +18,7 @@ class CallsMixin:
             self.save()
 
     def handle1(self, argv, stdin, out):
-        usage = 'usage: ctl stop | state | status | src | log | cwd [set <abs>] | ext ls|add ... | kernel ... | agent ... | eca ... (an eca)'
+        usage = 'usage: ctl stop | state | status | src | log | cwd [set <abs>] | ext ls|add ... | kernel ... | agent ... | eca ... (an eca) | wca ... (a wca)'
         if not argv:
             raise L.UsageError(usage)
         head, rest = argv[0], argv[1:]
@@ -50,8 +50,8 @@ class CallsMixin:
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
         if head == 'ext':        # X ext: the domains on X (user 12-09 paragraphs 313, 314; extdom.py, agentext.ext_plug)
             return self.ext_call('X', rest, out)
-        if head == 'eca' and rest[:1] == ['ext'] and self.eca_cli() is not None:     # X eca ext: eca-a2a
-            return self.ext_call('eca', rest[1:], out)
+        if rest[:1] == ['ext'] and self.ext_here(head):     # X <subdomain> ext (registered in agentext.DOMS)
+            return self.ext_call(head, rest[1:], out)
         if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here (agent rule 27)
             if self.kernel is None:
                 raise L.UsageError(self.ext_missing('kernel'))
@@ -72,6 +72,7 @@ class CallsMixin:
             return self.h_agent(rest, stdin, out)
         if head == 'eca':          # eca rules 1-4: the screen, for an agent whose llm is eca-llm (agenteca.py)
             return self.h_eca(rest, stdin, out)
+        if head == 'wca': return self.h_wca(rest, stdin, out)      # wca rules 4, 7: conv, new (agentwca.py)
         raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # proc rule 6
 
     def h_agent(self, argv, stdin, out):

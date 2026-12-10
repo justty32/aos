@@ -9,7 +9,7 @@
 - 每個檔只放現在的全文與來源段號。以前的樣子、改了什麼，看 git 歷史與 tag，這夾裡不記。
 - 改條文的那個 commit 連檔頭的版號一起升；拆成分件的系列，版號在入口，改分件時同一個 commit 升入口的版號。commit 訊息寫依據的原話段號。
 - 條號不重排；拿掉的條留空號（寫「（已拿掉）」），新的條加在後面。
-- `map/` 只放出處（每一條出自 UA 哪版哪條或原話第幾段、檔頭「需要」列了誰各因為哪一條）與還開著的拿不準。新加一條，在那個檔的出處表加一列；改既有的條不動 `map/`。拿不準的他裁了，就把那一項刪掉。`map/` 不記各版改了什麼、字動了哪些。
+- `map/` 只放出處（每一條出自 UA 哪版哪條或原話第幾段、檔頭「需要」列了誰各因為哪一條）與還開著的拿不準。新加一條，在那個檔的出處表加一列；改既有的條，也可以在出處表加一列，記這次依據的原話段號（他的原話與頂層的讀法分開寫），但不記哪天改了什麼這種過程（使用者第 341 段（12-10）選甲）。拿不準的他裁了，就把那一項刪掉。`map/` 不記各版改了什麼、字動了哪些。
 - 使用者的原話只放原話那一處（[../aos-原話.md](../aos-原話.md) 與它的分件）；規範檔與 `map/` 不抄他的原文，只寫段號。
 - 引用：系列名英文結尾的空一格（例如「mail 第4條」），中文結尾的不空（例如「agent・執行中的本體第14條」「hook介面第3條」）；指基礎通用規範的呼叫格式寫「基礎通用規範・呼叫第N條」；指整個系列寫「<系列>規範」（例如「timer規範」）；同一系列好幾條，系列名只寫一次（例如「proc 第11、14條」）。
 - 擴充的短名字只用英文小寫、數字、`-`，同一個夾裡不重複；取名前先看下面的一覽。
@@ -20,7 +20,7 @@
 
 呼叫格式沒有自己的檔：它併進了 [base.md](base.md)（aos 基礎通用規範）的「二、通則：呼叫」，所有領域都要守。
 
-介面通用規範以本夾的 [iface.md](iface.md) 為準；根層的 [iface.md](../iface.md) 只剩程式照著做、本夾還沒寫到的細則，不算規定（舊的 [obey.md](../../archive/spec/obey.md) 已進 `proto9/archive/spec/`）；規定以本夾為準。
+介面通用規範以本夾的 [iface.md](iface.md) 為準；舊的細則 [iface.md](../../archive/spec/iface.md) 12-10 照使用者第 342 段④丙整份進了 `proto9/archive/spec/`，不算規定（舊的 [obey.md](../../archive/spec/obey.md) 已進 `proto9/archive/spec/`）；規定以本夾為準。
 
 基礎通用規範：
 
@@ -28,25 +28,27 @@
 |---|---|---|---|
 | [base.md](base.md) | aos 基礎通用規範 | 0.4.1 | 不需要別人（所有領域都要遵守的一整份，只分版本、不拆擴充） |
 
-主線（15 個）：
+主線（17 個）：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
-| [kernel.md](kernel.md) | kernel | 0.5.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
+| [kernel.md](kernel.md) | kernel | 0.5.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.5.0 | 基礎通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
-| [agent-src.md](agent-src.md) | agent・原始碼 | 0.4.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.6.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
+| [agent-src.md](agent-src.md) | agent・原始碼 | 0.4.2 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.6.1 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.2.0 |
 | [timer.md](timer.md) | agent 的子領域 timer | 0.2.1 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [mail.md](mail.md) | agent 的子領域 mail | 0.3.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.4.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.4.0 | 基礎通用規範 ≥ 0.1.0 |
 | [hook.md](hook.md) | hook介面 | 0.1.0 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0 |
-| [llm.md](llm.md) | llm介面 | 0.1.1 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
-| [eca.md](eca.md) | eca agent | 0.14.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
-| [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.2 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
+| [llm.md](llm.md) | llm介面 | 0.1.2 | 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
+| [eca.md](eca.md) | eca agent | 0.14.3 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
+| [webchat.md](webchat.md) | webchat介面 | 0.1.0 | 基礎通用規範 ≥ 0.4.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [wca.md](wca.md) | wca agent | 0.1.0 | 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.1.0、webchat介面 ≥ 0.1.0；擴充 compact、llm-self 各 ≥ 0.1.0 |
+| [llm-kernel.md](llm-kernel.md) | llm kernel | 0.3.3 | 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.1.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.0 | 基礎通用規範 ≥ 0.1.0 |
-| [ext-common.md](ext-common.md) | 擴充通用規範 | 0.7.0 | 基礎通用規範 ≥ 0.4.0 |
-| [iface-check.md](iface-check.md) | 介面檢查程式 | 0.2.1 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
-| [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.0 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
+| [ext-common.md](ext-common.md) | 擴充通用規範 | 0.8.0 | 基礎通用規範 ≥ 0.4.0 |
+| [iface-check.md](iface-check.md) | 介面檢查程式 | 0.3.0 | 基礎通用規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、擴充通用規範 ≥ 0.6.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
+| [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.1 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是呼叫格式上的規範） |
 
 工具包（1 個；給人用的，不是呼叫規則本身，別的實作不必有）：
 
@@ -94,8 +96,10 @@ eca、agent 本體主線、llm介面 ← 擴充 eca-a2a
 基礎通用規範、proc、agent 本體主線、kernel、hook介面 ← timer（子領域）
 基礎通用規範、proc、agent 本體主線、kernel ← mail（子領域）
 基礎通用規範、擴充通用規範、agent 本體主線、llm介面＋擴充 goal、compact、tools-call、llm-self、aos-mcp ← eca
+基礎通用規範、proc、hook介面 ← webchat介面
+基礎通用規範、擴充通用規範、agent 本體主線、proc、llm介面、webchat介面＋擴充 compact、llm-self ← wca
 基礎通用規範、proc、hook介面、llm介面、kernel ← llm kernel
-基礎通用規範、介面通用規範、proc、kernel ← 介面檢查程式
+基礎通用規範、介面通用規範、擴充通用規範、proc、kernel ← 介面檢查程式
 kernel、tooldef ← 安裝佈局
 基礎通用規範、proc ← aoscall介面（工具包）
 ```

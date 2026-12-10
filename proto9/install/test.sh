@@ -43,11 +43,10 @@ OUT=$("$HERE/install" --notes some/where/notes.md "$H2" 2>&1); rc=$?
   && ok "1.4 install --notes some/where/notes.md -> 0; src/eca-claude/notes_path and the system text name it" || no "1.4 install --notes" "rc=$rc: $OUT"
 [ ! -e "$H2/src/eca-claude-sub/notes_path" ] && ! grep -q '^Your notes' "$H2/src/eca-claude-sub/agent/system.md" \
   && ok "1.4b ... src/eca-claude-sub has no notes_path and no notes line (hole 174)" || no "1.4b eca-claude-sub without notes"
-
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"
-for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm schema-check iface-check iface-ls iface-test aos9-up aos9-down; do
+for x in kernel aoscall layout-check llm-kernel aos-mcp eca-llm iface-check webchat webchat-llm aos9-up aos9-down; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
@@ -55,9 +54,10 @@ c "2.5 no .py module in bin/ (libraries go to lib/, rule 8)" bash -c '! ls "$0"/
 c "2.6 src/alice: a source folder kernel exec can start (.exec runs) (rules 4, 9)" test -x "$H/src/alice/.exec"
 c "2.6b src/kernel: a kernel's source folder (.exec -> lib/agent-1207/kernel; user 12-09 paragraph 297)" bash -c '[ -x "$0/src/kernel/.exec" ] && [ "$(realpath "$0/src/kernel/.exec")" = "$(realpath "$0/lib/agent-1207/kernel")" ]' "$H"
 c "2.7 src/llm: the llm kernel's source folder (.exec + llm/conf.json)" test -x "$H/src/llm/.exec" -a -f "$H/src/llm/llm/conf.json"
+c "2.7b src/webchat-maigpt: .exec -> lib/agent-1207/webchat, .aosm shallow, webchat/conf.json is JSON with port 41319 and no address (no 'http')" bash -c '[ "$(realpath "$0/src/webchat-maigpt/.exec")" = "$(realpath "$0/lib/agent-1207/webchat")" ] && [ -x "$0/src/webchat-maigpt/.exec" ] && [ "$(cat "$0/src/webchat-maigpt/.aosm")" = "{\"lookup\": \"shallow\"}" ] && python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))[\"port\"] == 41319 else 1)" "$0/src/webchat-maigpt/webchat/conf.json" && ! grep -q http "$0/src/webchat-maigpt/webchat/conf.json"' "$H"
 c "2.8 tool/<pack>/<tool>: tool/demo/echo and tool/demo/add/tooldef.json (rules 5, 10)" test -x "$H/tool/demo/echo" -a -f "$H/tool/demo/add/tooldef.json"
 c "2.9 no 'packs' anywhere (rule 10)" bash -c '[ -z "$(find "$0" -name packs)" ]' "$H"
-c "2.10 iface/tool and iface/tools (rule 6)" test -x "$H/iface/tool" -a -x "$H/iface/tools"
+c "2.10 iface/tooldef and iface/tools (rule 6)" test -x "$H/iface/tooldef" -a -x "$H/iface/tools"
 c "2.11 doc/README.md (rule 7)" test -s "$H/doc/README.md"
 c "2.12 every link stays inside the tree (copied, not linked back to the repo)" bash -c 'find "$0" -type l | while read -r l; do case "$(realpath -m "$l")" in "$0"/*) ;; *) echo "$l"; exit 1;; esac; done | grep -q . && exit 1; exit 0' "$H"
 c "2.13 every link resolves" bash -c '[ -z "$(find "$0" -xtype l)" ]' "$H"
@@ -67,8 +67,8 @@ c "2.16 src/eca: an eca's source folder: .exec runs, agent/llm is the tree's own
   bash -c '[ -x "$0/src/eca/.exec" ] && read -r f r < "$0/src/eca/agent/llm" && case "$f" in /*) false;; esac && [ "$(realpath -m "$0/src/eca/agent/$f")" = "$0/lib/agent-1207/eca-llm" ] && [ -x "$0/src/eca/agent/$f" ]' "$H"
 
 # step 6: the base tool pack, the eca source folder, doc/agent.md, aos9-up/down
-TOOLS="index_view json_get json_ls mail_ls mail_send mail_show now"
-c "2.17 tool/base/ holds the seven base tools, lib/aostool/ their module (home.md rules 3, 5)" \
+TOOLS="index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file"
+c "2.17 tool/base/ holds the ten base tools, lib/aostool/ their module (home.md rules 3, 5)" \
   bash -c '[ "$(ls "$0/tool/base" | tr "\n" " ")" = "$1 " ] && [ -f "$0/lib/aostool/__init__.py" ]' "$H" "$TOOLS"
 for t in $TOOLS; do
   OUT=$("$H/iface/tooldef" "$H/tool/base/$t" 2>&1); rc=$?
@@ -79,20 +79,20 @@ c "2.19 src/eca-claude: .exec runs; agent/llm is the tree's eca-llm on claude (r
   bash -c '[ -x "$0/.exec" ] && read -r f c r < "$0/agent/llm" && case "$f" in /*) false;; esac && [ "$c" = claude ] && [ "$(realpath -m "$0/agent/$f")" = "$1/lib/agent-1207/eca-llm" ]' "$E" "$H"
 c "2.19b ... its flags: --dangerously-skip-permissions only, no --tools/--permission-mode/--allowedTools (round 17, the user's parts 266-267)" \
   bash -c 'read -r f c r < "$0/agent/llm" && [ "$r" = --dangerously-skip-permissions ]' "$E"
-c "2.20 src/eca-claude/agent/tools: the seven base tools, links into tool/base" \
-  bash -c 'for t in $2; do [ "$(realpath "$0/agent/tools/$t")" = "$1/tool/base/$t" ] || exit 1; done; [ "$(ls "$0/agent/tools" | wc -l)" = 7 ]' "$E" "$H" "$TOOLS"
+c "2.20 src/eca-claude/agent/tools: the ten base tools, links into tool/base" \
+  bash -c 'for t in $2; do [ "$(realpath "$0/agent/tools/$t")" = "$1/tool/base/$t" ] || exit 1; done; [ "$(ls "$0/agent/tools" | wc -l)" = 10 ]' "$E" "$H" "$TOOLS"
 c "2.21 src/eca-claude: new_mail notify hook mail_notify; notes_path wf/ws/eca-aos/notes.md (the default)" \
   bash -c '[ "$(realpath "$0/agent/hooks/new_mail/notify/mail_notify")" = "$1/lib/agent-1207/builtin/mail_notify" ] && [ "$(cat "$0/notes_path")" = wf/ws/eca-aos/notes.md ]' "$E" "$H"
 c "2.22 the eca's system text plus doc/agent.md: 3 KB at most together (plan R5)" \
   bash -c '[ $(( $(wc -c < "$0/agent/system.md") + $(wc -c < "$1/doc/agent.md") )) -le 3072 ]' "$E" "$H"
 c "2.24 src/eca-claude-sub (hole 174): .exec runs, the same llm line, tools and hook as src/eca-claude; no notes_path, no notes line" \
-  bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 7 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
+  bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 10 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
 c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel 0.3.2 rule 1, hole 161) to lib/agent-1207/fake-llm" \
   python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
 c "2.26 every src/*/.aosm says lookup shallow (round 15, aos-原話 part 255; it may point at metas too, part 299)" \
   python3 -c 'import glob, json, os, sys; d = sorted(glob.glob(sys.argv[1] + "/src/*/")); sys.exit(0 if d and all(os.path.isfile(x + ".aosm") and json.load(open(x + ".aosm")).get("lookup") == "shallow" for x in d) else 1)' "$H"
-c "2.26b the agents in src/ carry what every agent carried before: alice and eca are kernels too (meta.json: kernel), the two eca-claude ones not (user 12-09 paragraphs 299, 300, 313, 314); agent/meta.json, eca/meta.json" \
-  python3 -c 'import json, sys; A = ["goal", "compact", "tools-call", "llm-self", "aos-mcp"]; r = sys.argv[1] + "/src/"; m = lambda s: json.load(open(r + s + "/.aosm")); ok = all(m(s).get("agent") == "agent/meta.json" and sorted(json.load(open(r + s + "/agent/meta.json"))["ext"]) == sorted(A) and json.load(open(r + s + "/eca/meta.json"))["ext"] == ["eca-a2a"] for s in ("alice", "eca", "eca-claude", "eca-claude-sub")); ok = ok and all(m(s).get("meta") == "meta.json" and json.load(open(r + s + "/meta.json"))["ext"] == ["kernel"] for s in ("alice", "eca")) and not any("meta" in m(s) for s in ("eca-claude", "eca-claude-sub")); sys.exit(0 if ok and "agent" not in m("kernel") else 1)' "$H"
+c "2.26b what the agents in src/ carry, a meta a level, each found by its own .aosm \"meta\" (ext-common rule 5; user 12-09 paragraphs 299, 300, 338, 339): the top lists agent, eca (an eca), kernel (alice, eca; not the two eca-claude ones); agent/, eca/ their extensions" \
+  python3 -c 'import json, sys; A = sorted(["goal", "compact", "tools-call", "llm-self", "aos-mcp"]); r = sys.argv[1] + "/src/"; j = lambda p: json.load(open(r + p)); T = {"alice": ["agent", "kernel"], "eca": ["agent", "eca", "kernel"], "eca-claude": ["agent", "eca"], "eca-claude-sub": ["agent", "eca"]}; ok = all(j(s + "/.aosm") == {"lookup": "shallow", "meta": "meta.json"} and j(s + "/meta.json")["ext"] == t and j(s + "/agent/.aosm") == j(s + "/eca/.aosm") == {"meta": "meta.json"} and sorted(j(s + "/agent/meta.json")["ext"]) == A and j(s + "/eca/meta.json")["ext"] == ["eca-a2a"] for s, t in T.items()); sys.exit(0 if ok and "meta" not in j("kernel/.aosm") else 1)' "$H"
 c "2.27 lib/agent-1207/ has aoscallsh.py and aoscall-shell.zsh (a bare aoscall on a terminal: a child zsh, aoscall-shell-1209); zsh -n passes where zsh is" \
   bash -c '[ -f "$0/aoscallsh.py" ] && [ -f "$0/aoscall-shell.zsh" ] && { ! command -v zsh >/dev/null || zsh -n "$0/aoscall-shell.zsh"; }' "$H/lib/agent-1207"
 for x in aos9-up aos9-down; do
@@ -103,21 +103,19 @@ done
 
 export AOS_HOME=$H
 export PATH=$H/bin:/usr/bin:/bin
-cd "$R" || exit 2
-echo; echo "# 3. the checkers from bin/ (rule 2)"
-for x in schema-check iface-check iface-ls iface-test; do c "3.1 $x --help -> 0" "$x" --help; done
-OUT=$(iface-ls "$H/iface/tools" 2>&1); rc=$?
-[ $rc = 0 ] && ok "3.2 iface-ls \$AOS_HOME/iface/tools -> 0" || no "3.2 iface-ls \$AOS_HOME/iface/tools -> 0" "rc=$rc: $(printf '%s' "$OUT" | head -2)"
-# hole 162: iface/tool found tool_lib.py at ../py (only there in the repo); the installed copy has it in lib/checkers/
-mkdir -p "$R/tt" && printf '#!/bin/sh\necho hi\n' > "$R/tt/hi" && chmod +x "$R/tt/hi" \
-  && printf '{"name": "hi", "description": "Say hi.", "inputSchema": {"type": "object", "properties": {}}}\n' > "$R/tt/hi.json" \
-  && printf '#!/bin/sh\n' > "$R/tt/bad" && chmod +x "$R/tt/bad"
-OUT=$("$H/iface/tool" "$R/tt/hi" 2>&1); rc=$?
-[ $rc = 0 ] && [ -z "$OUT" ] && ok "3.3 \$AOS_HOME/iface/tool <a tool that fits> -> 0, nothing printed (hole 162: finds lib/checkers/tool_lib.py)" || no "3.3 iface/tool from the tree (hole 162)" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
-OUT=$("$H/iface/tool" "$R/tt/bad" 2>&1); rc=$?
-[ $rc = 1 ] && printf '%s\n' "$OUT" | grep -q "^$R/tt/bad.json: " && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.4 ... a tool without T.json -> 1, one 'path: reason' line, no Traceback" || no "3.4 iface/tool on a tool that does not fit -> 1" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+cd "$R" || exit 2; echo; echo "# 3. the checkers from bin/ (rule 2)"
+c "3.1 iface-check --help -> 0" iface-check --help
+OUT=$(iface-check iface kind ls 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "agent eca kernel wca webchat " ] && ok "3.2 iface-check iface kind ls: agent, eca, kernel, wca, webchat (lib/checkers/kinds/)" || no "3.2 iface-check iface kind ls" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$(iface-check iface check "$H/iface/tooldef" "$H/tool/base/now" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "3.3 iface-check iface check \$AOS_HOME/iface/tooldef tool/base/now -> ok" || no "3.3 iface-check iface/tooldef tool/base/now" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+mkdir -p "$R/tt" && printf '#!/bin/sh\necho hi\n' > "$R/tt/hi" && chmod +x "$R/tt/hi" && printf '#!/bin/sh\n' > "$R/tt/bad" && chmod +x "$R/tt/bad"
 OUT=$("$H/iface/tools" "$R/tt" 2>&1); rc=$?
-[ $rc = 1 ] && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.5 \$AOS_HOME/iface/tools <the folder> -> 1 (it runs iface/tool next to it; bad does not fit)" || no "3.5 iface/tools from the tree" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+[ $rc = 1 ] && ! printf '%s' "$OUT" | grep -q Traceback && ok "3.4 \$AOS_HOME/iface/tools <a folder of tools that do not fit> -> 1 (it runs iface/tooldef next to it)" || no "3.4 iface/tools from the tree" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$(iface-check iface check "$H/iface/tools" "$H/tool/base" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "3.5 iface-check iface check \$AOS_HOME/iface/tools \$AOS_HOME/tool/base -> ok" || no "3.5 iface-check iface check iface/tools tool/base" "rc=$rc: $(printf '%s' "$OUT" | head -3)"
+OUT=$(iface-check iface check "$H/iface/tooldef" tool/base/now 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s' "$OUT" | grep -q '^error: .*not an absolute path' && ok "3.6 ... a relative target -> 2, error: on stdout (iface-check rule 1)" || no "3.6 iface-check with a relative target" "rc=$rc: $OUT"
 
 BEFORE=$(snap)
 echo; echo "# 4. run from the installed copy only (AOS_HOME=$H; running things under $R, rule 11)"
@@ -128,6 +126,12 @@ OUT=$(aoscall "$K" kernel exec "$H/src/alice" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1)" = alice ] && ok "4.2 aoscall K kernel exec \$AOS_HOME/src/alice -> 0, alice" || no "4.2 kernel exec src/alice" "rc=$rc: $OUT"
 A=$K/kernel/procs/alice
 waitfor '[ -S "$A/.sock" ] && [ -S "$A/agent/.sock" ]' 300 && ok "4.3 alice is up (its .sock under K, not under AOS_HOME)" || no "4.3 alice is up"
+OUT=$(iface-check iface check agent "$A" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.3b iface-check iface check agent <alice> -> ok (registered in its meta.json)" || no "4.3b iface-check agent alice" "rc=$rc: $OUT"
+OUT=$(iface-check iface check eca "$A" 2>&1); rc=$?
+[ $rc = 1 ] && printf '%s' "$OUT" | grep -q "^$A: not of kind eca (\`eca ext ls\` answered exit" && ok "4.3c ... eca <alice> -> 1 (not registered; asked alice eca ext ls over its .sock)" || no "4.3c iface-check eca alice" "rc=$rc: $OUT"
+OUT=$(iface-check iface check kernel "$K" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.3d ... kernel <K> -> ok" || no "4.3d iface-check kernel K" "rc=$rc: $OUT"
 OUT=$(aoscall "$A" agent ask 'use add {"a": 2, "b": 3}' 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s' "$OUT" | grep -q 'tool results: 5' && ok "4.4 agent ask 'use add {a:2,b:3}' (fake model, tool from tool/demo) -> 'tool results: 5'" || no "4.4 agent ask" "rc=$rc: $OUT"
 OUT=$(aoscall "$A" agent ask hi 2>&1); rc=$?
@@ -207,7 +211,7 @@ printf '%s\n' "$OUT" | grep -qxF "aos9-up: its screen: aoscall $X eca open -a" \
 OUT=$(aoscall "$X" cwd 2>&1)
 [ "$OUT" = "$W" ] && ok "6.2 the eca's cwd is AOS9_CWD" || no "6.2 the eca's cwd" "$OUT"
 OUT=$(aoscall "$X" agent tools ls 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "$TOOLS " ] && ok "6.3 X agent tools ls: the seven base tools" || no "6.3 tools ls" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "$TOOLS " ] && ok "6.3 X agent tools ls: the ten base tools" || no "6.3 tools ls" "rc=$rc: $OUT"
 OUT=$(echo '{}' | aoscall "$X" agent tools call now 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s' "$OUT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$' && ok "6.4 tools call now -> a UTC time" || no "6.4 tools call now" "rc=$rc: $OUT"
 printf '{"a": {"b": [1, 2]}}\n' > "$W/j.json"
@@ -222,7 +226,7 @@ OUT=$(printf '%s\n' '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params
 import json, sys
 r = {m["id"]: m for m in map(json.loads, sys.stdin) if "id" in m}
 names = " ".join(sorted(t["name"] for t in r[2]["result"]["tools"]))
-sys.exit(0 if names == sys.argv[1] and not r[3]["result"]["isError"] else 1)' "$TOOLS" && ok "6.7 aos-mcp X: tools/list = the seven, tools/call now -> not an error" || no "6.7 aos-mcp on the eca" "rc=$rc: $(printf '%s' "$OUT" | head -c 300)"
+sys.exit(0 if names == sys.argv[1] and not r[3]["result"]["isError"] else 1)' "$TOOLS" && ok "6.7 aos-mcp X: tools/list = the ten, tools/call now -> not an error" || no "6.7 aos-mcp on the eca" "rc=$rc: $(printf '%s' "$OUT" | head -c 300)"
 OUT=$(aos9-up 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-up: kernel main is up already' && [ "$(aoscall "$R9/main" kernel ls | wc -l)" = 1 ] \
   && ok "6.8 aos9-up again -> 0, 'up already', still one eca" || no "6.8 aos9-up again" "rc=$rc: $OUT"
@@ -258,13 +262,14 @@ OUT=$(aos9-up 2>&1); rc=$?
   && waitfor '( for x in "$X" "$XS" "$XA"; do [ "$(aoscall "$x" state 2>/dev/null)" = running ] || exit 1; done )' 200 \
   && ok "6.13 aos9-up after the cut-off -> 0: each kernel itself starts again the eca, its subagent and the alt eca (paragraph 295)" || no "6.13 aos9-up after a cut-off" "rc=$rc: $OUT"
 c "6.14 ... each answers state: running" bash -c 'for x in "$@"; do [ "$(aoscall "$x" state)" = running ] || exit 1; done' "$X" "$XS" "$XA"
-waitfor '[ "$(aoscall "$X" agent status)" = idle ] && aoscall "$X" agent history ls | grep -q "while you were down"' 200 \
-  && ok "6.15 the letter put while it was down came in (new_mail: the eca was told and answered)" || no "6.15 the letter came in" "$(aoscall "$X" agent history ls 2>&1 | tail -2)"
+waitfor '[ "$(aoscall "$X" agent status | head -1)" = idle ] && aoscall "$X" agent history ls | grep -q "while you were down"' 200 \
+  && ok "6.15 the letter put while it was down came in (new_mail: the eca was told and answered; status line 1: its llm is the fake one, so line 2 warns its list has eca)" || no "6.15 the letter came in" "$(aoscall "$X" agent history ls 2>&1 | tail -2)"
 OUT=$(aoscall "$X" log 2>&1)
 ! printf '%s' "$OUT" | grep -q Traceback && ok "6.16 no Traceback in the eca's log" || no "6.16 Traceback in the log"
 tmux -L "$SX" new-session -d -s "$SX" sleep 300; tmux new-session -d -s usermark sleep 300   # a stand-in screen; a "user's" tmux
 GX=$(dirname "$X")/ghost; mkdir -p "$GX"; SG=aos-eca-$(printf '%s' "$GX" | sha1sum | cut -c1-10)   # a screen nobody closes (no agent)
-tmux -L "$SG" new-session -d -s "$SG" sleep 300
+tmux -L "$SG" new-session -d -s "$SG" sleep 300; tmux -L "$SG" new-session -d -s more sleep 300   # two sessions: the whole server must end
+SXP=$(tmux -L "$SX" display-message -p '#{pid}'); SGP=$(tmux -L "$SG" display-message -p '#{pid}')   # the two servers' processes
 OUT=$(aos9-down 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel main stopped' && printf '%s\n' "$OUT" | grep -q '^aos9-down: kernel alt stopped' \
   && ok "6.17 aos9-down -> 0: kernels main and alt stopped" || no "6.17 aos9-down" "rc=$rc: $OUT"
@@ -272,6 +277,8 @@ printf '%s\n' "$OUT" | grep -q "^aos9-down: the screen $SX closed with its eca" 
   && ok "6.17b ... the eca closed its own screen as it stopped (paragraph 294; its tmux server gone); the other (default) tmux server untouched" || no "6.17b screen server" "$OUT"
 printf '%s\n' "$OUT" | grep -q "^aos9-down: closed a screen left over: $SG" && ! tmux -L "$SG" has-session 2>/dev/null \
   && ok "6.17c ... a screen left over (no eca to close it) closed by aos9-down, said apart" || no "6.17c left-over screen" "$OUT"
+[ -n "$SXP" ] && [ -n "$SGP" ] && waitfor '! kill -0 "$SXP" 2>/dev/null && ! kill -0 "$SGP" 2>/dev/null' 50 \
+  && ok "6.17d ... both screens' tmux server processes ended (not only their sessions; the left-over socket files may stay, paragraph 316)" || no "6.17d server processes" "pids $SXP $SGP"
 tmux kill-server 2>/dev/null     # the stand-in "user's" server, in this test's TMUX_TMPDIR
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "6.18 ... no process left with the scratch folder in its command line" || no "6.18 processes left" "$(pgrep -af -- "$W")"
 c "6.19 ... the registries say sleeping (the eca and its subagent in main, the eca in alt)" \

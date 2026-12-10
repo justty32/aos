@@ -1,6 +1,6 @@
 使用者 12-06 晚「讓 agent tool 基於我們這套介面」該怎麼讀、一支 tool 長什麼樣、agent 怎麼找／量／叫／給模型看、會碰到什麼、要他裁哪幾題（線 tool-iface-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/spec/iface.md)｜上一份：[只留aosm-1206](只留aosm-1206.md)
+← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/archive/spec/iface.md)｜上一份：[只留aosm-1206](只留aosm-1206.md)
 
 # agent 的 tool 基於介面
 

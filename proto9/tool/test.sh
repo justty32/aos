@@ -1,5 +1,5 @@
 #!/bin/bash
-# test.sh: checks the minimal tool pack (proto9/tool: base/ seven tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
+# test.sh: checks the minimal tool pack (proto9/tool: base/ ten tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), the three file tools (test-files.sh, section 4f), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
 # usage: proto9/tool/test.sh PROTO [PACK [SCRATCH]] > out.txt 2>&1
 #   PROTO   a folder holding the agent-1207 prototype (kernel, aoscall, agent-src, fake-llm), e.g. a `git archive` copy of it
 #   PACK    the pack (holds base/ and lib/); default: the folder this script is in. PACK/../py/iface-check and
@@ -19,10 +19,10 @@ for x in kernel aoscall agent-src fake-llm; do
 done
 [ -d "$PACK/base" ] && [ -f "$PACK/lib/aostool/__init__.py" ] || { echo "error: test.sh: $PACK has no base/ and lib/aostool/"; exit 2; }
 mkdir -p "$SCR" || exit 2
-W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
+W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") && W=$(cd "$W" && pwd) || exit 2     # absolute: iface-check takes absolute paths only
 nocli_scratch tool/test.sh "$W" || { rmdir "$W"; exit 2; }
 echo "scratch: $W"
-TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show"
+TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file"
 C=$PROTO/aoscall
 PASS=0; FAIL=0; KPID=
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
@@ -52,7 +52,7 @@ done
 BEFORE=$(snap)
 
 echo; echo "# 2. the tool folders (tooldef 0.2.0 rule 1)"
-c "2.1 base/ holds the seven tools and nothing else" bash -c '[ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = "index_view json_get json_ls mail_ls mail_send mail_show now " ]' "$TP/base"
+c "2.1 base/ holds the ten tools and nothing else" bash -c '[ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file " ]' "$TP/base"
 for t in $TOOLS; do
   c "2.2 $t/.exec is an executable file (a folder is called through .exec, base call rule 2)" test -f "$TP/base/$t/.exec" -a -x "$TP/base/$t/.exec"
   OUT=$(python3 -I - "$TP/base/$t/tooldef.json" "$t" <<'EOF' 2>&1
@@ -70,11 +70,11 @@ assert all(k in s.get("properties", {}) for k in s.get("required", [])), "a requ
 EOF
   ) && ok "2.3 $t/tooldef.json: name, a short one-line description, inputSchema type object" || no "2.3 $t/tooldef.json" "$OUT"
 done
-# the interface check: proto9/py/iface-check with the tooldef interface proto9/iface/tooldef, both next to the pack
+# the interface check: proto9/py/iface-check (iface-check iface check IFACE TARGET) with the tooldef interface proto9/iface/tooldef, both next to the pack
 IC=$(dirname "$PACK")/py/iface-check; IF=$(dirname "$PACK")/iface/tooldef
 if [ -x "$IC" ] && [ -x "$IF" ]; then
   for t in $TOOLS; do
-    OUT=$("$IC" "$IF" "$TP/base/$t" 2>&1); RC=$?
+    OUT=$("$IC" iface check "$IF" "$TP/base/$t" 2>&1); RC=$?
     want "2.4 $t fits the tooldef interface (iface-check iface/tooldef)" 0 '^ok$'
   done
   BAD=$W/bad
@@ -82,10 +82,10 @@ if [ -x "$IC" ] && [ -x "$IF" ]; then
   printf '{"description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/no-name/tooldef.json"
   printf '{"name": "x", "description": "d", "inputSchema": "object"}\n' > "$BAD/schema-str/tooldef.json"
   mkdir -p "$BAD/no-entry" && cp "$TP/base/now/tooldef.json" "$BAD/no-entry/"
-  OUT=$("$IC" "$IF" "$BAD/no-tooldef" 2>&1); RC=$?; want "2.5 a fake tool without tooldef.json does not fit" 1 'no-tooldef/tooldef.json: missing$'
-  OUT=$("$IC" "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
-  OUT=$("$IC" "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
-  OUT=$("$IC" "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
+  OUT=$("$IC" iface check "$IF" "$BAD/no-tooldef" 2>&1); RC=$?; want "2.5 a fake tool without tooldef.json does not fit" 1 'no-tooldef/tooldef.json: missing$'
+  OUT=$("$IC" iface check "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
+  OUT=$("$IC" iface check "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
+  OUT=$("$IC" iface check "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
   # tooldef 0.3.0 rule 1 (round 15): name only letters, digits, _ and -, 1-64; description may be ""; a plain text file
   # without the x bit is no tool; `X tooldef` is read from stdout only (stderr apart)
   for b in name-space name-65 name-han desc-empty; do mkdir -p "$BAD/$b"; printf '#!/bin/sh\ncat\n' > "$BAD/$b/.exec"; chmod +x "$BAD/$b/.exec"; done
@@ -93,14 +93,14 @@ if [ -x "$IC" ] && [ -x "$IF" ]; then
   printf '{"name": "%s", "description": "d", "inputSchema": {"type": "object"}}\n' "$(printf 'a%.0s' $(seq 1 65))" > "$BAD/name-65/tooldef.json"
   printf '{"name": "工具", "description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/name-han/tooldef.json"
   printf '{"name": "Ok_name-64", "description": "", "inputSchema": {"type": "object"}}\n' > "$BAD/desc-empty/tooldef.json"
-  OUT=$("$IC" "$IF" "$BAD/name-space" 2>&1); RC=$?; want "2.9 tooldef 0.3.0: a name with a blank does not fit" 1 'name-space/tooldef.json: "name" is "two words", want 1-64 of'
-  OUT=$("$IC" "$IF" "$BAD/name-65" 2>&1); RC=$?; want "2.10 ... a name of 65 letters does not fit" 1 'name-65/tooldef.json: "name" '
-  OUT=$("$IC" "$IF" "$BAD/name-han" 2>&1); RC=$?; want "2.11 ... a name in Chinese does not fit" 1 'name-han/tooldef.json: "name" '
-  OUT=$("$IC" "$IF" "$BAD/desc-empty" 2>&1); RC=$?; want "2.12 ... an empty description fits (name Ok_name-64)" 0 '^ok$'
+  OUT=$("$IC" iface check "$IF" "$BAD/name-space" 2>&1); RC=$?; want "2.9 tooldef 0.3.0: a name with a blank does not fit" 1 'name-space/tooldef.json: "name" is "two words", want 1-64 of'
+  OUT=$("$IC" iface check "$IF" "$BAD/name-65" 2>&1); RC=$?; want "2.10 ... a name of 65 letters does not fit" 1 'name-65/tooldef.json: "name" '
+  OUT=$("$IC" iface check "$IF" "$BAD/name-han" 2>&1); RC=$?; want "2.11 ... a name in Chinese does not fit" 1 'name-han/tooldef.json: "name" '
+  OUT=$("$IC" iface check "$IF" "$BAD/desc-empty" 2>&1); RC=$?; want "2.12 ... an empty description fits (name Ok_name-64)" 0 '^ok$'
   printf 'just some notes\n' > "$BAD/notes.txt"
-  OUT=$("$IC" "$IF" "$BAD/notes.txt" 2>&1); RC=$?; want "2.13 ... a plain text file without the x bit is no tool" 1 'notes.txt: a plain file without the x bit'
+  OUT=$("$IC" iface check "$IF" "$BAD/notes.txt" 2>&1); RC=$?; want "2.13 ... a plain text file without the x bit is no tool" 1 'notes.txt: a plain file without the x bit'
   printf '#!/bin/sh\n[ "$1" = tooldef ] || exit 1\necho "noise on stderr" >&2\necho '"'"'{"name": "loud", "description": "d", "inputSchema": {"type": "object"}}'"'"'\n' > "$BAD/loud"; chmod +x "$BAD/loud"
-  OUT=$("$IC" "$IF" "$BAD/loud" 2>&1); RC=$?; want "2.14 ... a file tool that says things on stderr: X tooldef is read from stdout only, so it fits" 0 '^ok$'
+  OUT=$("$IC" iface check "$IF" "$BAD/loud" 2>&1); RC=$?; want "2.14 ... a file tool that says things on stderr: X tooldef is read from stdout only, so it fits" 0 '^ok$'
 else
   no "2.4 the tooldef interface" "$IC or $IF is not there (they are looked for next to the pack: PACK/../py, PACK/../iface)"
 fi
@@ -140,6 +140,8 @@ for t in mail_send mail_ls mail_show; do
 done
 r mail_send '{"status": "DONE", "title": "t"}'; want "3.25 mail_send without to or re -> exit 1, error: ArgumentsBad" 1 '^mail_send: error: ArgumentsBad give to'
 r mail_send '{"to": "/x", "status": "MAYBE", "title": "t"}'; want "3.26 mail_send with a status not in the six -> exit 1" 1 '^mail_send: error: ArgumentsBad status must be one of'
+r mail_send '{"re": 1, "re_id": 2, "status": "DONE", "title": "t"}'; want "3.26b mail_send with re and re_id -> exit 1, error: ArgumentsBad not both" 1 '^mail_send: error: ArgumentsBad give re .* or re_id .*not both$'
+r mail_send '{"re_id": 2, "status": "DONE", "title": "t"}'; want "3.26c mail_send re_id without to -> exit 1, says to give to (the from: line)" 1 '^mail_send: error: ArgumentsBad re_id needs to as well'
 H=$W/home; mkdir -p "$H/tool" "$H/lib" && cp -R "$TP/base" "$H/tool/" && cp -R "$TP/lib/aostool" "$H/lib/"
 OUT=$(printf '{}' | "$H/tool/base/now/.exec" 2>&1); RC=$?
 want "3.27 in the installed layout (\$AOS_HOME/tool/base/<tool>, \$AOS_HOME/lib/aostool; home.md rules 3, 5) the tools find lib/" 0 "$TIME"
@@ -156,8 +158,10 @@ for a in alice bob; do
   mkdir -p "$W/defs/$a/agent/tools"
   ln -s "$PROTO/agent-src" "$W/defs/$a/.exec"
   echo "$PROTO/fake-llm --model t" > "$W/defs/$a/agent/llm"
-  # they carry tools-call (the tests below call tools from outside; user 12-09 paragraph 299: S/.aosm -> meta "ext")
-  echo '{"agent": "agent/meta.json"}' > "$W/defs/$a/.aosm"; echo '{"ext": ["tools-call"]}' > "$W/defs/$a/agent/meta.json"
+  # they carry tools-call (the tests below call tools from outside): a meta a level, each found by its own .aosm "meta"
+  # (ext-common rule 5; user 12-09 paragraphs 299, 338, 339): the top lists agent, agent/ lists tools-call
+  for l in "" /agent; do echo '{"meta": "meta.json"}' > "$W/defs/$a$l/.aosm"; done
+  echo '{"ext": ["agent"]}' > "$W/defs/$a/meta.json"; echo '{"ext": ["tools-call"]}' > "$W/defs/$a/agent/meta.json"
 done
 for t in $TOOLS; do ln -s "$TP/base/$t" "$W/defs/alice/agent/tools/$t"; done      # alice: the tools in its source folder
 OUT=$("$C" "$K" kernel exec --cwd "$D" "$W/defs/alice" 2>&1); A=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
@@ -165,12 +169,12 @@ OUT2=$("$C" "$K" kernel exec "$W/defs/bob" 2>&1); B=$K/kernel/procs/$(printf '%s
 waitfor '[ -S "$A/.sock" ] && [ -S "$B/.sock" ]' 300 && ok "4.2 alice (cwd = the data folder) and bob are up" || no "4.2 alice and bob are up" "$OUT / $OUT2"
 [ ${#A} -gt 108 ] && ok "4.3 the agents' roots are longer than 108 bytes (${#A})" || no "4.3 long roots" "${#A}"
 RC=0; for t in $TOOLS; do o=$("$C" "$B" agent tools add "$TP/base/$t" 2>&1) || { RC=$?; OUT=$o; }; done
-want "4.4 bob: agent tools add <abs path> for each of the seven -> 0" 0 ''
+want "4.4 bob: agent tools add <abs path> for each of the ten -> 0" 0 ''
 for P in "$A" "$B"; do
   n=$(basename "$P")
   OUT=$("$C" "$P" agent tools ls -j 2>&1); RC=$?
   GOT=$(printf '%s\n' "$OUT" | python3 -I -c 'import json, sys; print(" ".join(sorted(json.loads(l)["name"] for l in sys.stdin if l.strip())))' 2>&1)
-  [ $RC = 0 ] && [ "$GOT" = "index_view json_get json_ls mail_ls mail_send mail_show now" ] && ok "4.5 $n: agent tools ls -j -> the seven" || no "4.5 $n: tools ls -j" "rc=$RC: $GOT"
+  [ $RC = 0 ] && [ "$GOT" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file" ] && ok "4.5 $n: agent tools ls -j -> the ten" || no "4.5 $n: tools ls -j" "rc=$RC: $GOT"
   DESC=$(printf '%s\n' "$OUT" | grep '"name": "now"' | python3 -I -c 'import json, sys; print(json.loads(sys.stdin.read())["description"])' 2>&1)
   [ "$DESC" = "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["description"])' "$TP/base/now/tooldef.json")" ] \
     && ok "4.6 $n: the description sent to the model is the tooldef's" || no "4.6 $n: description" "$DESC"
@@ -225,6 +229,25 @@ pc "$A" llm .. llm call; [ "$RC" != 0 ] && ! printf '%s' "$OUT" | grep -q 'llm/c
 pc "$A" state; want "4.36 ... call(A, state): the readable A/state comes last, alice answers (running)" 0 '^running$'
 pc "$W/nobody" agent mail ls; want "4.37 ... nothing there -> NotRunning (the mail tools say AgentDown)" 99 '^NotRunning: nothing to call'
 
+# replying to a letter already read and gone (user 12-10 paragraph 360; mail rule 7's way: --to, and "re" in the -j JSON)
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"REQUEST\", \"title\": \"read and gone\", \"keep\": true}"; GN=$(printf '%s\n' "$OUT" | tail -1)
+want "4.38 alice: mail_send REQUEST to bob, kept (its number there is the letter's id)" 0 '^[0-9]+$'
+BG=$("$C" "$B" agent mail ls 2>&1 | grep 'read and gone$' | cut -f1)
+tc "$B" mail_show "{\"n\": $BG}"; want "4.39 bob: mail_show it without keep -> shows its id: and from: lines (then it is gone)" 0 "^id: $GN$"
+printf '%s\n' "$OUT" | grep -q "^from: $A$" && ok "4.40 ... and from: alice" || no "4.40 from line" "$OUT"
+tc "$B" mail_send "{\"re\": $BG, \"status\": \"DONE\", \"title\": \"late\"}"
+want "4.41 bob: mail_send re to the gone letter -> 4, and a line telling the model to give to and re_id" 4 '^mail_send: a letter read without keep is gone: to answer it, give "to" \(its "from:" line\) and "re_id"' 
+tc "$B" mail_send "{\"to\": \"$A\", \"re_id\": $GN, \"status\": \"DONE\", \"title\": \"answered gone\"}"; want "4.42 bob: mail_send to + re_id -> 0" 0 '^[0-9]+$'
+RG=$("$C" "$A" agent mail ls 2>&1 | grep 'answered gone$' | cut -f1)
+tc "$A" mail_show "{\"n\": $RG}"; want "4.43 alice gets it with re = her letter, and sees which one it answers" 0 "^re letter: #$GN read and gone$"
+printf '%s\n' "$OUT" | grep -q "^re: $GN$" && ok "4.44 ... re: $GN" || no "4.44 re line" "$OUT"
+tc "$B" mail_send "{\"to\": \"$A\", \"re\": 999, \"status\": \"DONE\", \"title\": \"t\"}"; want "4.45 mail_send to + re with a number not there -> 4, the same hint" 4 '^mail_send: a letter read without keep is gone'
+OUT=$("$C" "$B" agent ask "use mail_send {\"to\": \"$A\", \"re_id\": $GN, \"status\": \"FAILED\", \"title\": \"model re_id\"}" 2>&1); RC=$?
+want "4.46 the model calls mail_send with to + re_id" 0 'tool results: [0-9]+'
+tc "$A" mail_ls '{"new": true}'; want "4.47 alice got the model's reply" 0 "	FAILED	$B	[^	]+	model re_id$"
+
+. "$PACK/test-files.sh"      # 4f: read_file, list_dir, write_file (by hand, then through alice, bob and the fake model)
+
 echo; echo "# 5. stop"
 for p in "$A" "$B"; do "$C" "$K" kernel kill "$(basename "$p")" >/dev/null 2>&1; done
 kill "$KPID" 2>/dev/null
@@ -238,4 +261,10 @@ BUGS=$(grep -rh '^Traceback' "$W" --include='*log' --include='*.out' 2>/dev/null
 [ -z "$BUGS" ] && ok "5.4 no Traceback in the logs" || no "5.4 no Traceback in the logs" "$BUGS"
 
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
-[ "$FAIL" = 0 ]
+
+# 6. p9ft, the FUSE tree (p9ft/test.sh): its own count, indented, not in the TOTAL above
+echo; echo "# 6. p9ft (p9ft/test.sh; counted on its own)"
+if [ -x "$PACK/p9ft/test.sh" ]; then
+  "$PACK/p9ft/test.sh" "$W/p9ft" "$PROTO" 2>&1 | sed 's/^/  /'; P9RC=${PIPESTATUS[0]}
+else echo "  SKIP: no $PACK/p9ft/test.sh"; P9RC=0; fi
+[ "$FAIL" = 0 ] && [ "$P9RC" = 0 ]

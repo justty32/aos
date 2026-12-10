@@ -1,6 +1,6 @@
 使用者 12-06 晚「一個同時實作 agent、proc、tool、kernel 四種介面的 agent，再拿來搭配組合」的施工書：四個介面的現況與缺口、四合一 agent 的兩棵樹、三種主劇本加九種追加組合、邊緣狀況、五刀施工順序、三題待裁（線 quad-plan-1206，fable，只讀只想，沒改程式）。
 
-← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/spec/iface.md)、[proto9/spec/README.md](../../../proto9/spec/README.md)（第 13～21 條）｜上一份：[agent-tool基於介面-1206](agent-tool基於介面-1206.md)
+← [2026-12-06](README.md)｜規範：[proto9/spec/iface.md](../../../proto9/archive/spec/iface.md)、[proto9/spec/README.md](../../../proto9/spec/README.md)（第 13～21 條）｜上一份：[agent-tool基於介面-1206](agent-tool基於介面-1206.md)
 
 # 四合一 agent：同時是 agent、proc、tool、kernel
 

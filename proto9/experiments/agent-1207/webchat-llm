@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+# webchat-llm: the llm of a wca (wca 0.1.0 rules 1-3, 9, 11, 12), a webchat adapter -- `webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"[, "round"]} on stdin, {"text", "calls"[, "warnings"]} on stdout): pastes the whole conversation into a new conversation on the webchat proc W (webchat interface), reads the page's reply, and takes the conversation off again (--keep leaves it). This file does the one-shot kind (no AOS_AGENT_SELF, or no "round" on stdin: the compact trip); a wca's call goes on in its own conversation (wcllmconv: X/wca/conv.json, only the new messages, exit 6 over the page limit). Exit 0 answered, 1 not answered, try later (reason in English on stdout), 2 a bad call, 5 needs a person or cannot fit, 6 over the page limit: compact first (a wca only).
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import wcllmcall as C      # noqa: E402
+import wcllmconv as CV     # noqa: E402
+import wcllmtext as T      # noqa: E402
+
+NAME = 'webchat-llm'
+TOTAL = 240.0              # -t: the total budget of one call, shared by every call on W (the agent's llm limit is 300)
+
+
+def fail(rc, msg):
+    sys.stdout.write(f'{NAME}: {msg}\n')
+    return rc
+
+
+def answer_once(req, args, budget):
+    """A new conversation, the whole paste, the answer, then rm (unless --keep). -> (rc, reply dict or message)."""
+    rc, lim = C.page_limit(args.w, budget)
+    if rc:
+        return rc, lim
+    try:
+        prompt, warn = T.fit(req, lim)
+    except T.TooBig as e:
+        return 5, str(e)
+    warnings = []
+    if warn:      # in the reply only: the agent joins an llm's stderr to its stdout, and logs the warnings itself
+        warnings.append(warn)
+    rc, conv, text = C.send_new(args.w, prompt, args.model, args.effort, budget)
+    if rc:
+        return rc, text
+    if not args.keep:
+        bad = C.rm(args.w, conv, budget)
+        if bad:
+            warnings.append(bad)
+    out, calls = T.read_calls(text, req.get('tools'))
+    reply = {'text': out, 'calls': calls}
+    if warnings:
+        reply['warnings'] = warnings
+    return 0, reply
+
+
+def answer_conv(req, args, budget):
+    """A wca's call (AOS_AGENT_SELF and a round): go on in the conversation X/wca/conv.json names (wcllmconv)."""
+    return CV.answer(req, args, budget, os.environ['AOS_AGENT_SELF'])
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog=NAME, add_help=True)
+    ap.add_argument('w')
+    ap.add_argument('--model')
+    ap.add_argument('--effort')
+    ap.add_argument('-t', type=float, default=TOTAL)
+    ap.add_argument('--keep', action='store_true')
+    try:
+        args = ap.parse_args(argv)
+        if args.t <= 0:
+            raise SystemExit(2)
+    except SystemExit as e:
+        if e.code == 0:
+            return 0
+        return fail(2, f'bad argv: {" ".join(argv)} (usage: {NAME} <W> [--model M] [--effort E] [-t S] [--keep])')
+    budget = C.Budget(args.t)
+    try:
+        req = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+        T.check(req)
+    except (ValueError, UnicodeDecodeError) as e:
+        return fail(2, f'bad stdin: {e}')
+    once = not os.environ.get('AOS_AGENT_SELF') or 'round' not in req
+    rc, res = (answer_once if once else answer_conv)(req, args, budget)
+    if rc:
+        return fail(rc, res)
+    sys.stdout.write(json.dumps(res, ensure_ascii=False) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

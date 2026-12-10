@@ -1,9 +1,9 @@
-scratch: /home/guanyu/.aos/scratch/agent-1207/real-20261208-155510-G59k
-model: chatgpt-gpt-6-sol
-PASS 0 the proxy lists chatgpt-gpt-6-sol
+scratch: $HOME/.aos/scratch/agent-1207/real-20261210-110639-szsX
+model: chatgpt-gpt-6-luna
+PASS 0 the proxy lists chatgpt-gpt-6-luna
 PASS 1 kernel exec the source folder (absolute path) -> 0 (the exit code comes back in the trailer)
-PASS 1 ... its llm is llm/litellm --model chatgpt-gpt-6-sol
-     asked in 5 s; answer: 1111111111111111110
+PASS 1 ... its llm is llm/litellm --model chatgpt-gpt-6-luna
+     asked in 4 s; answer: 1111111111111111110
 PASS 2 ask answered (exit 0)
 PASS 2 the answer has 1111111111111111110 (commas and spaces ignored)
 PASS 3 the history has the assistant's add call
@@ -15,46 +15,46 @@ PASS 3 ... and the tool entry: add, ok, the sum
        4	assistant	1111111111111111110
 PASS 3 the done event (a notify hook) says "tools": 1 and the hook got AOS_HOOK_EVENT=done
 PASS 4 status: idle, no warnings
-     failed ask (0 s): llm failed: litellm: cannot reach http://127.0.0.1:46705/v1/chat/completions: [Errno 111] Connection refused
+     failed ask (0 s): llm failed: litellm: cannot reach http://127.0.0.1:47041/v1/chat/completions: [Errno 111] Connection refused
 PASS 4b llm unreachable -> ask (no -k) ends at once with 3 (taken, do not send again): line 1 'llm failed: litellm: cannot reach ...'
 PASS 4b ... the English after it: the id (m2) stays, listen <id>; the last line is the id
-     asked in 5 s; answer: 8888888
+     asked in 7 s; answer: 8888888
 PASS 4b llm back: the next sentence takes the failed one along; the answer has 8888888
 PASS 4b ... listen m2 gets that same answer (exit 0)
 PASS 4b status: idle, nothing waiting
 PASS 4c kernel kill -> 0; ls -l: stopped
 PASS 4c kernel start -> 0; the history is the same (9 lines)
-     asked in 2 s; answer: 1111111111111111110
+     asked in 4 s; answer: 1111111111111111110
 PASS 4c ... the model still knows the first sum (1111111111111111110)
-PASS 4c layout-check on the kernel and its agent: ok (call format v0.0.10 rule 9)
+PASS 4c layout-check on the kernel and its agent: ok (base spec 0.2.0 call rule 9)
 PASS 4d tools-call rules 1-2: X agent tools call add (no model) -> 0, the tool's stdout: 42
 PASS 4d ... not in the history (tools-call rule 3)
-     asked in 3 s; answer: 1234
+     asked in 7 s; answer: 1234
 PASS 4d agent rule 35: ask --from /some/agent/root -> answered (litellm leaves from, round, ids out: llm rule 6)
 PASS 4d ... the history keeps from (agent rule 37) and the answer's ids (rule 33)
-     the ask while stopped (exit 3): agent stopped. The message (id m6) is kept: it will be answered after the agent is started again. Use "/home/guanyu/.aos/scratch/agent-1207/real-20261208-155510-G59k/K/kernel/procs/calc agent listen m6" to get the answer then. m6 
+     the ask while stopped (exit 3): agent stopped. The message (id m6) is kept: it will be answered after the agent is started again. Use "$HOME/.aos/scratch/agent-1207/real-20261210-110639-szsX/K/kernel/procs/calc agent listen m6" to get the answer then. m6 
 PASS 4d agent rule 44: kernel kill while the model works -> the waiting ask ends with 3, 'agent stopped. The message (id ...) is kept', the last line its id
-     asked in 6 s; answer: 15
+     asked in 7 s; answer: 11, then 15
 PASS 4d agent rules 26, 34: started again, the next message takes it along; listen m6 -> 0
-     tokens -j: {"last": {"in": 2059, "out": 64, "cached": 1920}, "total": {"calls": 10, "known": 10, "in": 19059, "out": 282}}
+     tokens -j: {"last": {"in": 2059, "out": 9, "cached": 0}, "total": {"calls": 10, "known": 10, "in": 19059, "out": 215}}
 PASS 4e agent rules 38-40: after real calls, tokens -j has numbers (last in > 0, total known > 0)
-     compact in 6 s (22 entries before): compacted 19 entries into 1, kept 3
+     compact in 7 s (22 entries before): compacted 19 entries into 1, kept 3
 PASS 4e compact rules 2-4: compact -k 2 -> 0, 'compacted N entries into 1, kept K' (K 2, or more when the cut moves back to keep a call with its tool result)
-     the summary: {"role": "user", "text": "(summary of 19 earlier entries, compacted 2026-12-08T07:55:41Z)\nThe add tool returned:\n- 987654321987654321 + 123456789123456789 = 1111111111111111110\n- 1234567 + 7654321 = 8888888\n- 1000 + 234 = 1234\n- 5 + 6 = 11\n\nThe user asked to add 5 + 6, then 7 + 8, one call at a time. The first call is complete; 7 + 8 still needs an add-tool call. For additions, use the add 
+     the summary: {"role": "user", "text": "(summary of 19 earlier entries, compacted 2026-12-10T03:07:16Z)\nThe user asked for these additions; all completed results:\n- 987654321987654321 + 123456789123456789 = 1111111111111111110\n- 1234567 + 7654321 = 8888888\n- 1000 + 234 = 1234\n- 5 + 6 = 11\n\nThe user then asked to add 7 and 8, one call at a time. That addition is still pending."}
 PASS 4e ... the history: the summary first, then the 3 kept
-     asked in 4 s; answer: Your first sum was 987654321987654321 + 123456789123456789, and the result was 1111111111111111110.
+     asked in 3 s; answer: 987654321987654321 + 123456789123456789 = 1111111111111111110
 PASS 4e ... the model still answers after it (exit 0; the number is printed above, not checked: a summary may drop it)
 PASS 6 llm kernel: kernel exec its source folder -> 0; llm models lists sol
-     llm call in 2 s: {"text": "pong", "usage": {"in": 1642, "out": 5, "cached": 1408}}
+     llm call in 2 s: {"text": "pong", "usage": {"in": 1642, "out": 5, "cached": 0}}
 PASS 6 llm kernel rule 3: L llm call --model sol -> 0, {"text"} with pong, "usage" from the proxy (rule 11)
 PASS 6 llm kernel rule 12: its ledger line (from real-sh, model sol, in > 0, rc 0)
      the agent asked through L in 1 s; answer: pong
 PASS 6 an agent whose llm is 'L llm call talk --from <it>' asks through L -> 0, pong
-     llm tokens: sol /home/guanyu/.aos/scratch/agent-1207/real-20261208-155510-G59k/K/kernel/procs/alice 1 1703 5|sol real-sh 1 1642 5|total - 2 3345 10
+     llm tokens: sol $HOME/.aos/scratch/agent-1207/real-20261210-110639-szsX/K/kernel/procs/alice 1 1703 5|sol real-sh 1 1642 5|total - 2 3345 10
 PASS 6 llm kernel rule 13: llm tokens has the agent's line and a total
 PASS 5 the kernel ended on SIGTERM
 PASS 5 ... and its agent with it
 PASS 5 no process left behind
      pgrep -af "<scratch>|<this folder>/" (but real.sh): nothing
 
-TOTAL: 36 PASS, 0 FAIL (39 s; model chatgpt-gpt-6-sol; scratch /home/guanyu/.aos/scratch/agent-1207/real-20261208-155510-G59k)
+TOTAL: 36 PASS, 0 FAIL (45 s; model chatgpt-gpt-6-luna; scratch $HOME/.aos/scratch/agent-1207/real-20261210-110639-szsX)

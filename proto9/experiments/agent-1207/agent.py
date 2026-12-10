@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype -- this file is the Agent class (its state, status, warnings, what it keeps across a restart), run (a running agent) and ask_once (a one-shot), the parts are mixins in agent*.py: agenttalk, agentround, agenttools, agenthook, agentusage, agentctl, agentcompact, agentgoal, agentcalls (the calls), agentmail, agentext (which extensions it carries: S/.aosm -> meta "ext", user 12-09 paragraph 299); with agentbase (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer proc) (spec-1208: agent.md 0.2.1 -- talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped, usage (tokens, the event llm), timer (rules 51-55: the timer proc is ./timerproc) and mail (rules 56-60, mail 0.2.1: agentmail.py, X/agent/mail/.exec = ./mail-exec); extensions goal, tools-call and compact; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent"), PROC/ext/.sock (X ext: the domains on X, extdom) and, when X ext has kernel, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json (the timer proc keeps its list in PROC/agent/timer/list.json); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
+# agent.py: the running agent of the agent-1207 prototype -- this file is the Agent class (its state, status, warnings, what it keeps across a restart), run (a running agent) and ask_once (a one-shot), the parts are mixins in agent*.py: agenttalk, agentround, agenttools, agenthook, agentusage, agentctl, agentcompact, agentgoal, agentcalls (the calls), agentmail, agenteca and agentwca (an eca, a wca), agentext (which extensions it carries: each level's .aosm -> its meta "ext", taken on, then registered in its own meta.json; user 12-09 paragraphs 299, 337-340); with agentbase (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer proc) (spec-1208: agent.md 0.2.1 -- talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped, usage (tokens, the event llm), timer (rules 51-55: the timer proc is ./timerproc) and mail (rules 56-60, mail 0.2.1: agentmail.py, X/agent/mail/.exec = ./mail-exec); extensions goal, tools-call and compact; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent"), PROC/ext/.sock (X ext: the domains on X, extdom) and, when it is a kernel too, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json (the timer proc keeps its list in PROC/agent/timer/list.json); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
 import collections, copy, json, os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -6,7 +6,7 @@ import aoslib as L
 import kernlib
 import agentmail
 import agentcalls, agentcompact, agentctl, agentgoal, agenthook, agentround, agenttalk, agenttools, agentusage
-import agenteca, agentext
+import agenteca, agentext, agentwca
 from agentbase import (ASK_TIMEOUT, HOOK_ENV, LOG, MAIL_EXEC, MAX_WARNINGS, PROC_ENV, SELF_ENV, TAKEN, TIMED_OUT,
                        drop_files, from_check, log, read_text, write_file)     # agent-src reads some of these off agent
 from agentsrc import hook_lines, load_source, tool_get, tool_jsons, tool_lines     # agent-src reads some of these off agent
@@ -16,7 +16,7 @@ from agenttimer import TimerLink
 
 class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttools.ToolsMixin,
             agentusage.UsageMixin, agentctl.CtlMixin, agentcompact.CompactMixin, agentgoal.GoalMixin,
-            agentcalls.CallsMixin, agentmail.MailMixin, agenteca.EcaMixin, agentext.ExtMixin):
+            agentcalls.CallsMixin, agentmail.MailMixin, agenteca.EcaMixin, agentwca.WcaMixin, agentext.ExtMixin):
     def __init__(self, proc=None, src=''):
         # v0.1.4 gives AOS_AGENT_SELF to tools only; one inherited from whoever started us (e.g. this is a one-shot
         # `S agent ask` run inside another agent's tool) must not reach our hooks, llm or tools. One agent per process.
@@ -36,7 +36,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
                                   # hooks and llm run (None = the caller's, a one-shot)
         self.cwd_set = None       # one given by "cwd set" (kept across a restart, so it wins then)
         self.kernel = None        # X ext add kernel: a kernel for its subagents too (PROC/kernel/), agentext
-        self.doms, self.exts, self.eca_exts = [], [], []     # X ext, X agent ext, X eca ext (12-09 paras 299-314; kept)
+        self.extl = {}       # X ext, X <subdomain> ext: {level: what it took on} (agentext; 12-09 paras 299-340; registered in meta.json)
         self.inbox, self.answers, self.known = [], {}, set()
         self.round = None
         self.stalled = None       # v0.1.3: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
@@ -69,8 +69,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.update_state()
 
     def apply_source(self, d):
-        self.llm, self.system, self.doms = list(d['llm']), d['system'], list(d['doms'])
-        self.exts, self.eca_exts = list(d['ext']), list(d['eca_ext'])
+        self.llm, self.system, self.extl = list(d['llm']), d['system'], {k: list(v) for k, v in d['ext'].items()}
         self.history = copy.deepcopy(d['history'])
         self.tools, self.descs = dict(d['tools']), {}
         self.hooks = copy.deepcopy(d['hooks'])
@@ -232,9 +231,9 @@ def run(S, proc):
     if restored:
         a.cwd = a.cwd_set or a.cwd
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
-    a.ext_load()                 # the ext lists: X/ext, X/agent, X/eca meta.json (agentext; 12-09 paragraphs 299, 321-323)
+    a.ext_load()                 # takes on what the lists say (kernel too), registers it: X/meta.json, X/<subdomain>/meta.json (agentext)
+    a.wca_after_start()          # wca rule 17: a wca without compact says so (agentwca)
     a.update_state()
-    a.kernel_open()              # only when X ext has kernel (agentext)
     place_mail_exec(proc)
     a.timer = TimerLink(a)       # started after started (agent rule 53); a timer call before that waits for it
     sp, asp = os.path.join(proc, '.sock'), os.path.join(ad, '.sock')

@@ -39,6 +39,7 @@ aos kernel 第18～34條（停了再起（proto8的三對裡，start、sleep／w
     30.exec起的proc一結束（自己停的、被kill或sleep收掉的、kernel停時收掉的、當掉的、被別人SIGKILL的），kernel就把它本體X上留下的呼叫入口拿掉（基礎通用規範・呼叫第3條）：
         X/.sock、X/.in、X/.out；X/<名字>.sock、X/<名字>.in、X/<名字>.out；X/<名字>/.sock、X/<名字>/.in、X/<名字>/.out。只看這兩層，X/kernel/procs 底下的（它起的proc的）不碰。
         連同它的X/state（proc 第2條：結束了的proc不留X/state）；這個是普通檔，照拿。
+        領域自己的狀態檔（例如X/agent/status、L/llm/status）kernel不拿：誰寫的誰收，正常停時它自己拿掉；被SIGKILL之類留下的不管。X/state不在，就別信領域的狀態檔。
         只拿真的是sock、FIFO的；普通檔、資料夾、連結不碰。
         時機：proc是kernel起的子行程，結束時kernel馬上知道；先收拾，再記stopped或sleeping（第19條）。kill、sleep照第3條等它結束（最多5秒）再收拾，收拾完才回。
         正常停的proc已經自己拿掉，kernel找不到就算了，不算錯。

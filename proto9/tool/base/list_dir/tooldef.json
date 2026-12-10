@@ -1,0 +1,30 @@
+{
+ "name": "list_dir",
+ "description": "List a folder, one line each: name TAB file/folder/link TAB size or link target.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "the folder, default \".\" (the cwd)"
+   },
+   "depth": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 10,
+    "description": "levels to list, default 1"
+   },
+   "offset": {
+    "type": "integer",
+    "minimum": 0,
+    "description": "first one to show"
+   },
+   "limit": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "most to show, default 200"
+   }
+  },
+  "additionalProperties": false
+ }
+}

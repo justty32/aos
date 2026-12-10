@@ -59,13 +59,15 @@
       "since": "2026-12-08"
     },
     "proto9-next": {
-      "title": "proto9／aos9：沒排進 12-09 的待辦（之後在 aos 體系裡做）",
+      "title": "proto9／aos9：還沒排的待辦（12-10 更新）",
       "status": "open",
       "flow": "",
-      "what": "12-09 傳統 session 收尾時留下的：規範的洞 185／186／188／199～201、iface 與 iface-check 重做、namespace kernel、eca 當 kernel、「人怎麼當一隻 agent」、aos9-down 後 tmux 伺服器還留著、aoscall 介面的尾巴（條文草稿等他看、AOS_CALL_PREFER 前綴、沒在跑的 agent 補不出子指令）、搬 thinking 與整理 proto9 留下的過時字樣。使用者 12-09 第 278、285 段：這些之後在 aos 體系裡做。",
-      "next": "他在 aos 體系裡挑；等他的小題列在 HANDOFF",
+      "what": "12-10 已做完：iface 與 iface-check 重做（線 p9-iface-redo-1210）、aos9-down 後 tmux 伺服器還留著（HEAD 早已修，補測試）、aoscall 的 AOS_CALL_PREFER 前綴（已改名）、「人怎麼當一隻 agent」（12-09）。還開著：規範的洞（洞那一頁 wf/ws/eca-aos/p9-holes-1210/題目.md 35 題，他只答了 1、2、3、5、17；另有新洞 253、255～260 與舊的 185／186／188／199～201）；namespace kernel（七件事等他談）；「可以帶哪些擴充」的指令與洞 232（等他談）；eca 當 kernel（他 12-09 晚在家做了些沒 push，放著）；aoscall 介面條文草稿等他看、停著的 agent 補不出子指令（洞 204，他說先放著）；搬 thinking 與整理 proto9 留下的過時字樣；wca（website chat agent，線 p9-wca-1210，正規流程，第三站設計中，設計出來先給他看）；換到 home-20261210b 後拿真的 Claude Code 驗 e 版以後的新行為。",
+      "next": "wca 設計回來先給他看；他挑要談的題；現況在 ws/eca-aos/notes.md",
       "see": [
         "[待辦清單](ws/eca-aos/原型下一輪-待辦清單.md)",
+        "[筆記](ws/eca-aos/notes.md)",
+        "[洞那一頁](ws/eca-aos/p9-holes-1210/題目.md)",
         "[HANDOFF](HANDOFF.md)"
       ],
       "since": "2026-12-09"

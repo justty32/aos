@@ -1,6 +1,6 @@
-這份是 aos llm介面的現在全文：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；agent・執行中的本體、llm kernel、eca都照它，出處看 [map/llm.md](map/llm.md)。
+這份是 aos llm介面的現在全文：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；agent・執行中的本體、llm kernel、eca、wca都照它，出處看 [map/llm.md](map/llm.md)。
 
-aos llm介面 0.1.1（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；承繼基礎通用規範的呼叫，加上問模型的stdin、stdout與返回碼）：
+aos llm介面 0.1.2（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；承繼基礎通用規範的呼叫，加上問模型的stdin、stdout與返回碼）：
 
 ## llm 是什麼、誰照這份
 
@@ -11,6 +11,7 @@ aos llm介面 0.1.1（需要 基礎通用規範 ≥ 0.1.0、tooldef ≥ 0.2.0；
             agent・執行中的本體：它用的模型（X agent llm 印的那個）就是一個llm，它是叫的人（agent・執行中的本體第14條）。
             llm kernel：它的 llm call 就是一個llm（llm kernel 開頭的「定位」、第3條）。
             eca：eca的llm（X agent llm印的那個）是一支CLI轉接，照這份被叫（eca 第5條）。
+            wca：wca的llm（X agent llm印的那個）是一支webchat轉接，照這份被叫（wca 第1條）。
 
 ## stdin、stdout
 

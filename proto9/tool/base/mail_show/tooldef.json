@@ -1,6 +1,6 @@
 {
  "name": "mail_show",
- "description": "Show letter n. It is gone after reading unless keep is true.",
+ "description": "Show letter n. It is gone after reading unless keep is true; to reply later, note its from: and id: lines.",
  "inputSchema": {
   "type": "object",
   "properties": {

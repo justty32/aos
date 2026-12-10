@@ -44,8 +44,11 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第10條（eca 被停時畫面跟著關、正在答照停、再起不開畫面、被畫面擋下的輪再起時照第2條重跑） | 第 292 段（eca 的停比較特殊）、第 294 段（停時畫面跟著關；第 293 段的乙作廢）；照原型 `agenteca.py` 的 `screen_stop_start`、`screen_after_start`（`tests/25-stopclose.sh`）寫。被停的那幾種借agent・執行中的本體第44條的說法，所以檔頭不必多列kernel；「例如被SIGKILL收掉」是原型的現況，AI 寫成例子 |
 | 第11條（帶哪些 eca 的擴充寫在 `.aosm` 的 `"eca"` 指到的 meta） | 第 299 段（他舉的例就是 `"eca": "eca/meta.json"`）；照原型 `agentext.py`、`ecalib.py`（commit 136d13810）。一個領域一份 meta 第 314 段定了（洞 215 已裁）；第11條改成接上擴充通用規範的 X eca ext，第 313～315 段 |
 | 第11條第二、三行改寫（S/eca/.aosm 指 eca 那一級的 meta；eca 算不算最上層領域暫定） | 第 338 段（各級自己的 .aosm）；「S/eca/.aosm」是照他講 agent 那一級的例子類推；洞 248 在 [ext-common.md](ext-common.md)。程式還是舊寫法 |
-| 第9條改寫（最上層清單寫了 eca 才算 eca）、第11條第三行 | 第 339 段（eca 跟 agent 同一套認法；洞 248 已裁）；原型看 llm 是不是 eca-llm 那條認法不再是規範，程式線正在改；清單與 llm 對不上記成洞 250（[ext-common.md](ext-common.md)） |
-| 第9條再改寫（要它起來就是 eca 就寫進原始碼夾最上層清單；是不是 eca 以實際為準、本體清單是登記） | 「寫進最上層清單」出自第 339 段；「以實際為準、清單是登記」是頂層照第 340 段理順的讀法（洞 251，在 [ext-common.md](ext-common.md)）。程式線正在改 |
+| 第9條改寫（最上層清單寫了 eca 才算 eca）、第11條第三行 | 第 339 段（eca 跟 agent 同一套認法；洞 248 已裁）；原型看 llm 是不是 eca-llm 那條認法不再是規範；清單與 llm 對不上記成洞 250（[ext-common.md](ext-common.md)） |
+| 第9條再改寫（要它起來就是 eca 就寫進原始碼夾最上層清單；是不是 eca 以實際為準、本體清單是登記） | 「寫進最上層清單」出自第 339 段；「以實際為準、清單是登記」是頂層照第 340 段理順的讀法（洞 251，在 [ext-common.md](ext-common.md)）。原型（commit 499453fd9）照頂層讀法做：是不是 eca 看 llm，清單寫了 eca 不會讓它變成 eca；跟第 339 段字面的出入見洞 250 |
+| 第9條第一行（是不是 eca 以實際為準；llm 是 CLI 轉接、清單沒寫 eca 的也算、起來後照實際登記）、第二行與第11條第三行「暫定」只留在清單那半句 | 第 340 段、第 342 段（12-10，他對這個例子選「按推薦」）；第9條第二行「要它起來就寫進清單、本體清單是登記」照舊暫定（洞 251），第四行清單寫了 eca、llm 卻不是 CLI 轉接照舊暫定（洞 250） |
+| 第9條第二行與第11條第三行拿掉暫定、第9條第四行（清單寫了 eca、llm 卻不是 CLI 轉接：不算 eca、不登記、警告一行） | 第 343 段（12-10，五題都按推薦）：洞 251 甲（原始碼夾的清單＝起來時要帶哪些、本體那份＝登記、看實際）、洞 250 甲（不算、不登記、警告一行）。警告的字與寫在哪（agent status、X/log）照原型 `agentext.py`（commit 499453fd9，`tests/34-ext-register.sh` 34.1），不進條文 |
+| 第一行「eca（external coding agent）」（全名） | 第 350 段（eca＝external coding agent）。只補全名，條文的意思沒動 |
 
 ## 拿不準的
 
@@ -62,5 +65,5 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ## 檔頭的需要
 
-- 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；擴充通用規範（第11條 X eca ext，第 315 段）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（出處 第 207 段；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
+- 列了誰、因為哪一條：基礎通用規範（UA 版頭依呼叫格式）；擴充通用規範（第11條 X eca ext，第 315 段；第9條引了擴充通用規範第7條，那條 0.7.0 才有，所以 ≥ 0.7.0）；agent・執行中的本體（開頭「eca承繼agent規範」、第6條）；llm介面（第5條「照llm介面第3～5條被叫」）；擴充 goal、compact、tools-call、llm-self（出處 第 207 段；條文裡第5條引擴充tools-call第1條、第8條寫「（擴充llm-self）」，goal、compact 條文沒引，照第 207 段列）；擴充aos-mcp（第5條「經 aos mcp（擴充aos-mcp）叫」，理由見 [ext-aos-mcp.md](ext-aos-mcp.md)「拿不準的」第 1 項）。
 - 沒列的引用：agent・原始碼（第11條「agent的擴充寫在agent那一級的（agent・原始碼第7條）」是指路）；擴充eca-a2a（第6條「見擴充eca-a2a」是指路、說明，不算需要；第 256 段照推薦先不列成每隻 eca 都要會的）。

@@ -5,7 +5,7 @@ cd "$(dirname "$0")" || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
 ME=$PWD; C=$ME/aoscall; T0=$(date +%s)
-MODEL=${1:-chatgpt-gpt-6-sol}
+MODEL=${1:-chatgpt-gpt-6-luna}
 BASE=${REAL_BASE:-http://localhost:4000}     # the LiteLLM proxy (REAL_BASE only to try the SKIP path)
 if ! curl -sf -m 5 "$BASE/v1/models" > /dev/null 2>&1; then
   echo "SKIP: no LiteLLM proxy at $BASE (curl $BASE/v1/models failed)"
@@ -79,6 +79,7 @@ ST=$("$C" "$P" agent status 2>&1)
 c "4b status: idle, nothing waiting" [ "$ST" = idle ]
 
 # 4c. round 9: stopped procs are kept (kernel v0.1.4); start runs it again on the same root with its history (agent v0.1.9)
+"$C" "$P" agent ext add compact > /dev/null 2>&1
 NH=$("$C" "$P" agent history ls -a 2>&1 | wc -l)
 OUT=$("$C" "$K" kernel kill "$ID" 2>&1); RC=$?
 c "4c kernel kill -> 0; ls -l: stopped" bash -c '[ "$1" = 0 ] && "$2" "$3" kernel ls -l | grep -qx "$0"' "$ID	stopped	$S" "$RC" "$C" "$K"
@@ -92,6 +93,7 @@ OUT=$("$ME/layout-check" "$K" 2>&1); RC=$?
 c "4c layout-check on the kernel and its agent: ok (base spec 0.2.0 call rule 9)" [ "$RC" = 0 -a "$OUT" = ok ]
 
 # 4d. round 11 (spec-1208): tools call (extension tools-call), --from (agent rules 35-37), ask -> 3 when the agent is stopped (agent rule 44)
+"$C" "$P" agent ext add tools-call > /dev/null 2>&1
 OUT=$(printf '{"a": 40, "b": 2}' | "$C" "$P" agent tools call add 2>&1); RC=$?
 c "4d tools-call rules 1-2: X agent tools call add (no model) -> 0, the tool's stdout: 42" [ "$RC" = 0 -a "$(printf '%s' "$OUT" | tr -d ' \n')" = 42 ]
 NH=$("$C" "$P" agent history ls -a 2>&1 | wc -l)

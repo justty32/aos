@@ -97,8 +97,10 @@ def drop(d):
 
 
 def run_case(ic, flags, a, root, rel):
-    """iface-check A ROOT/REL: (exit code, its output with ROOT/ cut off)."""
-    r = subprocess.run([ic] + flags + ["--", a, os.path.join(root, rel)], stdin=subprocess.DEVNULL,
+    """iface-check iface check A ROOT/REL: (exit code, its output with ROOT/ cut off)."""
+    flags = ["--timeout=" + f[7:] if f.startswith("--wait=") else f for f in flags]   # iface-check 0.2.1: one deadline
+    r = subprocess.run([ic, "iface", "check"] + flags + ["--", os.path.abspath(a), os.path.join(root, rel)],
+                       stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = r.stdout.decode("utf-8", "replace").replace(root.rstrip("/") + "/", "")
     return r.returncode, text

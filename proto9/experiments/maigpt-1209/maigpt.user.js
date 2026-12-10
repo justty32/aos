@@ -1,14 +1,13 @@
-// maigpt.user.js: the Tampermonkey script for the MaiGPT tab -- asks the bridge (127.0.0.1) for questions by long poll, opens a new chat (picks the model and thinking effort if set), types the question, waits for the answer's finished mark, sends the text back, and deletes that chat only if told to; everything about how the page looks is in the CONFIG block below (filled from the real page on 12-09, see 真頁面DOM-1209.md).
+// maigpt.user.js: the Tampermonkey script for the MaiGPT tab, the page half of a webchat proc W (04a "跟分頁的協定", line p9-wca-1210) -- asks W (127.0.0.1) for jobs by long poll; a send opens a new chat (the model and thinking effort the job names) or opens the chat it names by its address (the tab reloads and takes the same job again), types the message, waits for the answer's finished mark and sends the text back with the chat's id; an rm deletes a chat, only one this script opened (kept in GM storage); errors go back with a code (notsent, sent, gone, human); everything about how the page looks is in the CONFIG block below (filled from the real page on 12-09, see 真頁面DOM-1209.md).
 // ==UserScript==
-// @name         aos MaiGPT bridge
+// @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.2.0
-// @description  Answers aos questions in the MaiGPT tab that was first opened with #aos at the end of its address (via the bridge on 127.0.0.1).
+// @version      0.3.3
+// @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @grant        GM_registerMenuCommand
 // @connect      127.0.0.1
 // @connect      localhost
 // @run-at       document-idle
@@ -25,13 +24,11 @@
   // A "target" is: a CSS selector string; or {text: 'visible text', tag?: 'button', within?: 'css'} (the smallest
   // element, of that tag if given, whose text is exactly that); or a function (doc) => element; or null = not used.
   const CONFIG = {
-    bridge: 'http://127.0.0.1:47319',   // the bridge (WSL); Windows reaches WSL's 127.0.0.1 by localhost forwarding
-    token: '1',                         // sent as X-Aos-Bridge; put the token here if the bridge runs with --token-file
+    webchat: 'http://127.0.0.1:41319',  // the webchat proc W (WSL); Chrome on Windows reaches WSL's 127.0.0.1 (WSL networking mirrored, or NAT with localhost forwarding)
+    token: '1',                         // sent as X-Aos-Bridge; put the token here if W's conf.json names a token_file
     tabMarker: '#aos',                  // a tab first opened with this at the end of its address works for aos (remembered per tab)
-    keepChats: true,                    // keep the chats aos made (the Tampermonkey menu flips it; kept per browser)
-    model: null,                        // e.g. 'Claude Sonnet 5.5': picked in each new chat before the first message, by the
-                                        // start of the choice's text; null = leave the model the page has
-    effort: null,                       // thinking effort: '預設' | '關閉' | '低' | '中' | '高' (models tagged 思考 only); null = leave it
+    // the model and thinking effort come with each job (webchat new / send --model, --effort): a model is picked by the
+    // start of the choice's text; an effort is one of '預設' | '關閉' | '低' | '中' | '高' (models tagged 思考 only)
     maxChars: 300000,                   // the most characters sent in one message (as textarea.value.length counts them); longer =
                                         // not sent, failed. 300000 set by the user on 12-09 (300000 went through fine there,
                                         // more was not tried); null = no limit. The box's maxlength and a read-back are checked anyway.
@@ -57,6 +54,7 @@
       return bs.sort((x, y) => up(x) - up(y))[0];
     }],
     chatId() { return new URLSearchParams(location.search).get('conversation'); },   // this chat's id (from the address)
+    chatUrl(loc, id) { return loc.origin + loc.pathname + '?conversation=' + encodeURIComponent(id); },   // opens chat id (12-09: a chat opened from the side list has this address, no inboxId, and works)
     offPage(loc) { return /\/chats\/?$/.test(loc.pathname); },   // the all-chats page (/maigpt/chats): go back before a question
     homeUrl(loc) { return loc.origin + '/maigpt'; },
 
@@ -67,7 +65,7 @@
     effortOption: '.thinking-effort-popover button.thinking-opt',
     effortLabel(el) { const l = el.querySelector('.thinking-opt__label'); return ((l || el).textContent || '').trim(); },
 
-    deleteChat: {                       // used only when "keep chats" is off; null = never delete (logged)
+    deleteChat: {                       // used by W's rm, only for chats this script opened; null = rm fails (notsent)
       item: '#maigpt-recent-section .conversation-item',   // one per chat in the side list
       current: '.bg-gray-200\\/60',                         // the class the open chat's item has
       menu: 'button[aria-label="更多操作"]',                 // inside the item (hidden until hover; a script click works)
@@ -79,21 +77,33 @@
     },
     // NOT SEEN: the login page; guessed as "neither the input box nor the side list is there"
     loginMark: (d) => (!d.querySelector('textarea[name="text"]') && !d.querySelector('#maigpt-recent-section') ? d.body : null),
-    errorBox: null,                     // NOT SEEN: where an error (too fast, too long) shows; null = not looked for
-    choicePanel: null,                  // NOT SEEN on the real page: the panel where MaiGPT asks back; null = not looked for
-    choiceSkip: [{ text: '略過' }],      // steps that close that panel
+    errorBox: null,                     // a box where an error shows; null = not looked for (12-09: the one error seen was the answer's own text, no box, no class: errorTexts)
+    choicePanel: '.ask-tray',           // the panel where MaiGPT asks back (seen 12-09 on GPT, drawing a picture: it takes the input box's place); null = not looked for
+    choiceSkip: ['.ask-tray__skip-btn'], // steps that close that panel (its button 略過)
 
     sentMs: 10000,                      // the sent message must show up as a new question within this after sending
     slowMsPer1000: 300,                 // plus this per 1000 chars (12-09: the page froze ~45 s on a 300000-char message);
-                                        // also added to startMs and told to the bridge, so a frozen page is not taken for gone
+                                        // also added to startMs and told to W, so a frozen page is not taken for gone
     startMs: 30000,                     // an answer must show up within this after sending
     endMs: 5000,                        // no stop button and no finished mark for this long = the answer ended unfinished
-    graceMs: 15000,                     // the script gives up this long after the bridge's limit (if the bridge cannot say stop)
+    graceMs: 15000,                     // the script gives up this long after W's limit (if W cannot say stop)
     readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
+    settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
+    openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
     stepMs: 400,                        // pause between clicks
+    // A tab nobody can see (in the background, its window minimised) gets no animation frames from Chrome, and the page
+    // (Vue) takes each step of a swap -- the old input box going, the new one coming -- on the next frame: so after
+    // 新對話 it hangs (12-10, 13:31 and 15:58). NOT DECIDED which of these the real page needs (claude-win's 12-10 B, C):
+    // frames: null = the page's requestAnimationFrame left alone; 'pump' = while the tab is hidden, the frames the page
+    // asks for are run by the script at each of its own waits (every 250-500 ms, timed by W, so not slowed down);
+    // 'timer' = run by a setTimeout (which Chrome slows to once a second in a hidden tab).
+    frames: null,
+    // newChat: 'click' = the 新對話 button (above); 'address' = the tab loads homeUrl (a whole new page, no swap) and W
+    // hands the job back ("resumed"), as for a chat opened by its address
+    newChatBy: 'click',
 
-    // put the question into the input box: Vue listens for input events, so the native setter plus an input event
-    // (the script then checks that the send button became clickable)
+    // put the question into the input box: Vue listens for input events, so the native setter plus an input event.
+    // Used to empty the box too. (12-10: works on the real page, the button lights in ~11 ms; without the input event it does not)
     setInput(el, text) {
       el.focus();
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -101,12 +111,50 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     },
+    // the ways to type the question, tried in this order until the send button becomes clickable; the box is emptied
+    // and checked empty before each way, so the text is never in it twice. A way that throws is skipped.
+    fills: {
+      setter(el, text) { CONFIG.setInput(el, text); },
+      // the browser types it (its input events are trusted, as a person's are); select() first: it replaces, never adds
+      insertText(el, text) {
+        el.focus(); el.select();
+        if (!document.execCommand('insertText', false, text)) throw new Error('execCommand said no');
+      },
+      // the events a person's typing makes, around the native setter
+      events(el, text) {
+        el.focus(); el.click();
+        el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Process' }));
+        el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+        el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
+        const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+        el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+        el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Process' }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      // the setter and the event taken from the page's own window (unsafeWindow), for a script run in a sandbox;
+      // skipped where unsafeWindow is this window. (No <script> put into the page: its CSP is not known.)
+      page(el, text) {
+        const P = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;   // eslint-disable-line no-undef
+        if (P === window) throw new Error('skipped, unsafeWindow is this window');
+        el.focus();
+        const proto = el.tagName === 'TEXTAREA' ? P.HTMLTextAreaElement.prototype : P.HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
+        el.dispatchEvent(new P.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      },
+    },
+    fillOrder: ['setter', 'insertText', 'events', 'page'],
     // the text now in the input box (to see whether someone is typing there)
     inputText(el) { return el.isContentEditable ? el.innerText : el.value; },
     // the answer text from its answerText element (rendered markdown, as shown)
     readAnswer(el) { return el.innerText; },
     // the text of the ask-back panel (its question and options), added after the answer
-    readChoice(el) { return el.innerText; },
+    readChoice(el) {     // the question, then the options
+      const q = el.querySelector('.ask-tray__label');
+      if (!q) return el.innerText;
+      return q.innerText + '\n' + Array.from(el.querySelectorAll('.ask-tray__pill')).map((o) => '- ' + o.innerText).join('\n');
+    },
     // is the newest answer finished? s = {stopShown, doneShown, text}
     isDone(s) { return s.doneShown && !s.stopShown; },
   };
@@ -124,22 +172,14 @@
   let mine = location.href.endsWith(CONFIG.tabMarker);
   try { mine = mine || sessionStorage.getItem('aos-maigpt-tab') === '1'; } catch (e) { /* as above */ }
 
-  // ----- keep chats or not (the menu) -----
-  const keepChats = () => GM_getValue('keepChats', CONFIG.keepChats);   // eslint-disable-line no-undef
-  if (typeof GM_registerMenuCommand === 'function') {   // eslint-disable-line no-undef
-    GM_registerMenuCommand('aos: keep / delete the chats aos makes', () => {   // eslint-disable-line no-undef
-      GM_setValue('keepChats', !keepChats());   // eslint-disable-line no-undef
-      W.alert(`aos: the chats aos makes are now ${keepChats() ? 'KEPT' : 'DELETED after each answer'}`);
-    });
-  }
   if (!mine) return;
 
-  // ----- talking to the bridge -----
+  // ----- talking to W -----
   function http(method, path, body, timeoutMs) {
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({   // eslint-disable-line no-undef
         method,
-        url: CONFIG.bridge + path,
+        url: CONFIG.webchat + path,
         headers: { 'Content-Type': 'application/json', 'X-Aos-Bridge': CONFIG.token },
         data: body == null ? undefined : JSON.stringify(body),
         timeout: timeoutMs,
@@ -148,8 +188,8 @@
           try { json = r.responseText ? JSON.parse(r.responseText) : null; } catch (e) { json = null; }
           resolve({ status: r.status, json });
         },
-        onerror: () => reject(new Error('bridge not reachable')),
-        ontimeout: () => reject(new Error('bridge timed out')),
+        onerror: () => reject(new Error('W not reachable')),
+        ontimeout: () => reject(new Error('W timed out')),
       });
     });
   }
@@ -158,22 +198,60 @@
     console.log('[aos-maigpt] ' + line);   // never the question or the answer, only lengths
     http('POST', '/script/log', { line }, 5000).catch(() => {});
   }
-  // A pause driven by the bridge (it holds the request ms milliseconds): a background tab's timers are slowed down by
-  // Chrome, network replies are not. With a question it is also the heartbeat; the reply says whether to stop.
+  // A pause driven by W (it holds the request ms milliseconds): a background tab's timers are slowed down by Chrome,
+  // network replies are not. With a job it is also the heartbeat (its phase: opening, typing, sent; the chat's id once
+  // known); the reply says whether to stop.
   let job = null;
   let chars = 0;
+  const beatBody = (extra) => (job ? Object.assign({ id: job.id, phase: job.phase, chars }, CONFIG.chatId() ? { conv: CONFIG.chatId() } : {}, extra) : {});
   async function pause(ms) {
     try {
-      const r = await http('POST', '/script/beat?ms=' + ms, job ? { id: job.id, chars } : {}, ms + 10000);
+      const r = await http('POST', '/script/beat?ms=' + ms, beatBody(), ms + 10000);
       return (r.json && r.json.cancel) ? (r.json.why || 'cancelled') : null;
     } catch (e) {
       await localSleep(ms);
       return null;
+    } finally {
+      runFrames();
     }
   }
-  // tell the bridge the page may freeze for up to s seconds (typing or sending a long message)
+
+  // ----- animation frames for a tab nobody can see (CONFIG.frames) -----
+  // The page's requestAnimationFrame (looked up by the page each time it is called) is put in front of: while the tab
+  // is visible it is the browser's own; while hidden the callbacks wait here and are run by runFrames (at each pause,
+  // or by a timer), and all of them as soon as the tab shows again. Set on the page's own window (unsafeWindow).
+  const frames = { q: [], n: 0, timer: null };
+  function runFrames() {
+    if (frames.timer) { clearTimeout(frames.timer); frames.timer = null; }
+    if (!frames.q.length) return;
+    const due = frames.q; frames.q = [];   // frames asked for while these run wait for the next round
+    const now = W.performance.now();
+    for (const f of due) { try { f.cb(now); } catch (e) { console.error(e); } }
+  }
+  if (CONFIG.frames) {
+    const raf = W.requestAnimationFrame.bind(W); const caf = W.cancelAnimationFrame.bind(W);
+    const native = new Map();   // asked for while visible and not run yet: id -> {cb, nid}
+    const later = () => { if (CONFIG.frames === 'timer' && !frames.timer && frames.q.length) frames.timer = setTimeout(runFrames, 16); };
+    W.requestAnimationFrame = function (cb) {
+      const id = -(++frames.n);
+      if (doc.visibilityState === 'visible') native.set(id, { cb, nid: raf((t) => { native.delete(id); cb(t); }) });
+      else { frames.q.push({ id, cb }); later(); }
+      return id;
+    };
+    W.cancelAnimationFrame = function (id) {
+      const n = native.get(id);
+      if (n) { caf(n.nid); native.delete(id); } else frames.q = frames.q.filter((f) => f.id !== id);
+    };
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.visibilityState === 'visible') { runFrames(); return; }
+      // a frame asked for just before the tab was hidden would never come (12-10, claude-win): taken over here
+      for (const [id, n] of native) { caf(n.nid); frames.q.push({ id, cb: n.cb }); }
+      native.clear(); later();
+    });
+  }
+  // tell W the page may freeze for up to s seconds (typing or sending a long message); also says the phase now
   async function quiet(s) {
-    try { await http('POST', '/script/beat?ms=0', job ? { id: job.id, chars, quiet: Math.ceil(s) } : {}, 10000); } catch (e) { /* the bridge's own rule then */ }
+    try { await http('POST', '/script/beat?ms=0', beatBody({ quiet: Math.ceil(s) }), 10000); } catch (e) { /* W's own rule then */ }
   }
   // the first truthy fn() within ms, else null
   async function waitFor(fn, ms) {
@@ -230,17 +308,41 @@
     return shown(e) && (e.innerText || '').trim() ? e.innerText.trim().slice(0, 500) : null;
   }
 
-  // opens a new chat; returns its id from the address (null if the address has none)
+  // the input box shown on the page (a hidden one with the same selector does not count)
+  const inputBox = () => find(CONFIG.input, true).find(shown) || null;
+  // the shown send button; with more than one, the one nearest to the input box
+  function sendBtn(inp) {
+    const all = find(CONFIG.sendButton, true).filter(shown);
+    if (all.length < 2 || !inp) return all[0] || null;
+    const near = (b) => { let n = 0; for (let a = inp.parentElement; a; a = a.parentElement, n++) if (a.contains(b)) return n; return 1e9; };
+    return all.sort((x, y) => near(x) - near(y))[0];
+  }
+
+  // opens a new chat; returns its id from the address (null if the address has none). After the click the real page
+  // keeps the old box (empty, still on the page) for 0.4-1 s, shows none for a moment, then draws a new one (12-10,
+  // claude-win): so the box must be another element than the one before the click, empty, and the same for settleMs.
+  // If the old one is still there after readyMs it is taken (a page that keeps it); typeQuestion types again if it goes.
   async function openNewChat() {
     const before = CONFIG.chatId();
+    const old = inputBox();
+    const t0 = Date.now();
     await clickSteps(CONFIG.newChat, 'newChat');
-    const ready = await waitFor(() => {
-      const inp = find(CONFIG.input);
-      return inp && !CONFIG.inputText(inp).trim() && find(CONFIG.answer, true).length === 0;
-    }, CONFIG.readyMs);
-    if (!ready) throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat`);
+    let cur = null; let since = 0;
+    const fresh = (inp) => {
+      if (!inp || CONFIG.inputText(inp).trim() || find(CONFIG.answer, true).length) { cur = null; return null; }
+      if (inp !== cur) { cur = inp; since = Date.now(); }
+      return Date.now() - since >= CONFIG.settleMs ? inp : null;
+    };
+    let ready = await waitFor(() => { const i = inputBox(); return fresh(i && i !== old ? i : null); }, CONFIG.readyMs);
+    if (!ready && shown(old) && !CONFIG.inputText(old).trim() && !find(CONFIG.answer, true).length) ready = old;
+    if (!ready) {
+      throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat (the old input box ` +
+        `${!old ? 'was not there' : !old.isConnected ? 'went' : shown(old) ? 'is still shown' : 'is not shown'}; answers on the page ` +
+        `${find(CONFIG.answer, true).length}; ${typingFacts(inputBox())}; page frames ${CONFIG.frames || 'left alone'})`);
+    }
+    job.boxNote = `new chat ready in ${((Date.now() - t0) / 1000).toFixed(1)} s, its input box ${!old ? 'drawn' : old === ready ? 'the same as before' : 'drawn anew'}`;
     const id = await waitFor(() => { const i = CONFIG.chatId(); return i && i !== before ? i : null; }, 3000);
-    if (!id) log('the new chat has no new conversation id in the address (it will not be deleted)');
+    if (!id) log('the new chat has no new conversation id in the address (W cannot open it again or delete it)');
     return id;
   }
 
@@ -249,8 +351,7 @@
     const a = flat(t); const b = flat(m);
     return a.startsWith(b) && !/^[A-Za-z0-9.]/.test(a.slice(b.length));
   }
-  async function pickModel() {
-    const m = CONFIG.model;
+  async function pickModel(m) {
     if (m == null) return;
     const trig = await waitFor(() => find(CONFIG.modelButton), 5000);
     if (!trig) throw new Error('the model button is not on the page (settings "modelButton")');
@@ -271,8 +372,7 @@
     if (!ok) throw new Error(`could not switch the model to "${m}" (the page still shows "${CONFIG.modelNow(find(CONFIG.modelButton) || trig)}"); not sent`);
     log(`model set to ${m}`);
   }
-  async function pickEffort() {
-    const e = CONFIG.effort;
+  async function pickEffort(e) {
     if (e == null) return;
     // it may show up late (seen 12-09), so wait for it
     const trig = await waitFor(() => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; }, CONFIG.readyMs);
@@ -321,32 +421,82 @@
     log('deep research tag removed before sending');
   }
 
+  // the send button's state, for the checks and the messages
+  const btnState = (b) => (!b ? 'missing' : b.disabled ? 'disabled' : b.getAttribute('aria-disabled') === 'true' ? 'aria-disabled' : 'enabled');
+  // where the script runs and what the page looks like, for a failure message (no text from the page)
+  function typingFacts(inp) {
+    const g = typeof GM_info !== 'undefined' ? GM_info : null;   // eslint-disable-line no-undef
+    const ins = find(CONFIG.input, true); const bs = find(CONFIG.sendButton, true);
+    return `tab ${doc.visibilityState}, window focus ${doc.hasFocus() ? 'yes' : 'no'}; ` +
+      `input boxes ${ins.filter(shown).length} shown of ${ins.length}` + (inp && inp.disabled ? ', the box disabled' : '') + (inp && inp.readOnly ? ', the box read-only' : '') +
+      `; send buttons ${bs.filter(shown).length} shown of ${bs.length}; ` +
+      (g ? `${g.scriptHandler || '?'} ${g.version || '?'}, sandbox ${g.sandboxMode || '?'}, inject into ${g.injectInto || '?'}` : 'no GM_info') +
+      `, unsafeWindow ${W === window ? 'is' : 'is not'} this window`;
+  }
+
   // types the question and checks that the page took all of it (nothing cut) and the send button became clickable;
-  // on any doubt the box is emptied and nothing is sent
-  async function typeQuestion(text, slow) {
-    const inp = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
-    if (!inp) throw new Error('the input box is not on the page (settings "input")');
-    const clear = () => { try { CONFIG.setInput(inp, ''); } catch (e) { /* leave it */ } };
-    if (inp.maxLength > 0 && text.length > inp.maxLength) {
-      throw new Error(`input too long: ${text.length} chars, limit ${inp.maxLength} (the input box's maxlength); not sent`);
+  // returns that button. The box is found again just before each try (the page may have drawn a new one); a way the
+  // page does not take is undone (the box emptied and checked empty) before the next; on any doubt nothing is sent.
+  async function typeQuestion(text, slow, q) {
+    const box = () => waitFor(inputBox, CONFIG.readyMs);
+    const first = await box();
+    if (!first) throw new Error('the input box is not on the page (settings "input")');
+    if (first.maxLength > 0 && text.length > first.maxLength) {
+      throw new Error(`input too long: ${text.length} chars, limit ${first.maxLength} (the input box's maxlength); not sent`);
     }
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
-    CONFIG.setInput(inp, text);
-    const back = CONFIG.inputText(inp) || '';
-    if (back.length !== text.length) {
-      clear();
-      throw new Error(`input too long: ${text.length} chars, but the input box kept ${back.length} (cut by the page); not sent`);
+    const tried = [];
+    const sofar = () => (tried.length ? tried.join('; ') : 'nothing yet');
+    let inp = first;
+    for (const way of CONFIG.fillOrder) {
+      for (let again = 0; again < 2; again++) {   // once more with the same way if the page drew a new box meanwhile
+        inp = await box();
+        if (!inp) throw new Error(`the input box went off the page while typing (tried ${sofar()})`);
+        const had = CONFIG.inputText(inp) || '';
+        if (had !== '') {
+          // the page may carry the text over into a new box; anything else is a person's text: left alone
+          if (had !== text || !tried.length) throw new Error(`the input box is not empty before typing with ${way}; nothing sent (tried ${sofar()})`);
+          await empty(inp);
+        }
+        try {
+          CONFIG.fills[way](inp, text);
+        } catch (e) {
+          tried.push(`${way}: ${e.message}`);
+          await empty(inp);
+          break;
+        }
+        const back = (CONFIG.inputText(inp) || '').length;
+        if (back > 0 && back < text.length) {
+          await empty(inp);
+          throw new Error(`input too long: ${text.length} chars, but the input box kept ${back} (cut by the page); not sent`);
+        }
+        let btn = null;
+        const took = () => inp.isConnected && CONFIG.inputText(inp) === text && btnState(btn = sendBtn(inp)) === 'enabled';
+        // taken = the button lit, and still so a moment later (the page did not draw the box anew in between)
+        let ok = back === text.length && !!await waitFor(took, 3000 + slow);
+        if (ok) { await pause(CONFIG.stepMs); ok = took(); }
+        if (ok) {
+          log(`job ${q.id}: typed with ${way}` + (job.boxNote ? `; ${job.boxNote}` : '') + (tried.length ? `; tried before: ${sofar()}` : ''));
+          return btn;
+        }
+        tried.push(`${way}: read back ${back} of ${text.length} chars, box ${inp.isConnected ? 'still on the page' : 'replaced by a new one'}, ` +
+          `send button ${btnState(sendBtn(inputBox()))}`);
+        await empty(inp);
+        if (inp.isConnected) break;
+        log(`job ${q.id}: the input box was replaced while typing with ${way}; typing again`);
+      }
     }
-    const btn = await waitFor(() => {
-      const b = find(CONFIG.sendButton);
-      return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
-    }, 3000 + slow);
-    if (btn) return btn;
-    const had = !!find(CONFIG.sendButton);
-    clear();
-    throw new Error(had
-      ? 'the send button stayed disabled after typing: the page did not take the text (see CONFIG.setInput)'
-      : 'the send button is not on the page (settings "sendButton")');
+    throw new Error(`the send button stayed disabled after typing: the page did not take the text (tried ${sofar()}; ` +
+      `${typingFacts(inp)}` + (job.boxNote ? `; ${job.boxNote}` : '') + '; see CONFIG.fills)');
+  }
+  // empties the input box (and the shown one, if the page drew a new one); stops the job if text is left in it
+  async function empty(inp) {
+    for (const el of [inp, inputBox()]) {
+      if (!el || !el.isConnected || (CONFIG.inputText(el) || '') === '') continue;
+      try { CONFIG.setInput(el, ''); } catch (e) { /* the next way */ }
+      if ((CONFIG.inputText(el) || '') !== '') { try { el.focus(); el.select(); doc.execCommand('delete'); } catch (e) { /* checked below */ } }
+      if ((CONFIG.inputText(el) || '') !== '') throw new Error('the input box could not be emptied after a try that failed; left as it is, nothing sent');
+    }
   }
 
   // MaiGPT may ask back with a panel of options: its text goes after the answer, and the panel is closed (skipped).
@@ -355,49 +505,116 @@
     const p = find(CONFIG.choicePanel);
     if (!shown(p)) return '';
     const t = (CONFIG.readChoice(p) || '').trim();
-    try { await clickSteps(CONFIG.choiceSkip, 'choiceSkip'); } catch (e) { log(`question ${q.id}: ask-back panel not closed: ${e.message}`); }
-    log(`question ${q.id}: MaiGPT asked back with a panel (${t.length} chars), added to the answer`);
-    return t ? '\n\n[MaiGPT asks back]\n' + t : '';
+    try { await clickSteps(CONFIG.choiceSkip, 'choiceSkip'); } catch (e) { log(`job ${q.id}: ask-back panel not closed: ${e.message}`); }
+    log(`job ${q.id}: MaiGPT asked back with a panel (${t.length} chars), added to the answer`);
+    return '\n\n[MaiGPT asks back]\n' + (t || '(a panel was shown, but no text was read from it: settings "readChoice")');
   }
 
-  async function work(q) {
-    const prompt = q.prompt.replace(/\r\n?/g, '\n');   // a textarea keeps \n only
+  // an error that tells W what happened (04a: notsent -> 1, sent -> 3, gone -> 4, human -> 5); a plain Error counts as
+  // sent once the message went out, else notsent
+  function fail(code, msg) { const e = new Error(msg); e.code = code; return e; }
+  // the chats this script opened (their ids from the address), kept in GM storage: rm deletes only these
+  const myChats = () => GM_getValue('aosConvs', []);   // eslint-disable-line no-undef
+  function remember(id) {
+    const l = myChats();
+    if (id && !l.includes(id)) { l.push(id); GM_setValue('aosConvs', l); }   // eslint-disable-line no-undef
+  }
+  function forgetChat(id) { GM_setValue('aosConvs', myChats().filter((x) => x !== id)); }   // eslint-disable-line no-undef
+
+  // before anything is done to the page: it must be a chat page with an empty input box and no answer being written
+  // (a person typing there is not overwritten, nor taken away by opening another chat)
+  async function pageFree(q) {
+    if (CONFIG.offPage(location)) return;
+    // an ask-back panel left from before (shown after the last answer was taken, or a job that failed) hides the input box
+    if (CONFIG.choicePanel != null && shown(find(CONFIG.choicePanel))) {
+      try { await clickSteps(CONFIG.choiceSkip, 'choiceSkip'); log(`job ${q.id}: an ask-back panel left from before was closed`); } catch (e) { /* the input check below says so */ }
+    }
+    const inp = await waitFor(() => inputBox() || find(CONFIG.input), CONFIG.readyMs);   // the shown one, else a hidden one
+    if (!inp) {
+      if (await loggedOut()) throw fail('human', 'login expired: the MaiGPT tab shows the login page (log in again in that tab)');
+      throw fail('human', `the input box is not on the page after ${CONFIG.readyMs / 1000} s: a screen the script does not know (settings "input")`);
+    }
+    if (CONFIG.inputText(inp).trim()) throw fail('notsent', 'the input box already has text in it (someone typing in the aos tab?); left as it is');
+    if (shown(find(CONFIG.stopButton))) throw fail('notsent', `an answer is still being written in the aos tab; job ${q.id} not started`);
+  }
+
+  // the tab must show the chat q.conv. If it shows another one, go there by its address: the page reloads and W hands
+  // this job back ("resumed"); returns false then. Once there, the address must still name it and its earlier
+  // messages must show, else it is gone (deleted, cleared by the platform, cannot be opened).
+  async function openChat(q) {
+    if (!q.resumed && CONFIG.chatId() !== q.conv) {
+      job.phase = 'opening';
+      await quiet(60);
+      log(`job ${q.id}: opening a chat by its address (the tab reloads)`);
+      location.assign(CONFIG.chatUrl(location, q.conv));
+      return false;
+    }
+    const ok = await waitFor(() => CONFIG.chatId() === q.conv && find(CONFIG.question, true).length > 0, CONFIG.openedMs);
+    if (ok) return true;
+    if (await loggedOut()) throw fail('human', 'login expired: the MaiGPT tab shows the login page (log in again in that tab)');
+    throw fail('gone', `the chat did not open: ${CONFIG.chatId() === q.conv ? 'no earlier messages showed up' : 'the address went elsewhere'} within ${CONFIG.openedMs / 1000} s`);
+  }
+
+  // CONFIG.newChatBy 'address': the tab loads homeUrl (the page reloads, W hands this job back "resumed"); back here,
+  // the new page must show an empty input box and no answers
+  async function newChatByAddress(q) {
+    if (!q.resumed) {
+      job.phase = 'opening';
+      await quiet(60);
+      log(`job ${q.id}: opening a new chat by the address (the tab reloads)`);
+      location.assign(CONFIG.homeUrl(location));
+      return false;
+    }
+    const t0 = Date.now();
+    const ready = await waitFor(() => { const i = inputBox(); return i && !CONFIG.inputText(i).trim() && !find(CONFIG.answer, true).length ? i : null; }, CONFIG.readyMs);
+    if (!ready) {
+      throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after loading the address (answers on the page ` +
+        `${find(CONFIG.answer, true).length}; ${typingFacts(inputBox())})`);
+    }
+    job.boxNote = `new chat by its address, ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+    return true;
+  }
+
+  async function sendJob(q) {
+    const prompt = q.text.replace(/\r\n?/g, '\n');   // a textarea keeps \n only
     if (CONFIG.maxChars != null && prompt.length > CONFIG.maxChars) {
-      throw new Error(`input too long: ${prompt.length} chars, limit ${CONFIG.maxChars} (CONFIG.maxChars); not sent`);
+      throw fail('notsent', `input too long: ${prompt.length} chars, limit ${CONFIG.maxChars} (CONFIG.maxChars); not sent`);
     }
-    if (CONFIG.offPage(location)) {
-      log(`question ${q.id}: the tab is on the all-chats page; opening a new chat from the side list`);
+    if (CONFIG.offPage(location)) log(`job ${q.id}: the tab is on the all-chats page; going on from the side list`);
+    if (!q.resumed) await pageFree(q);   // a reopened chat is checked after it shows (a deleted one may have no input box)
+    if (q.conv == null && CONFIG.newChatBy === 'address') {
+      if (!await newChatByAddress(q)) return null;
+      await pickModel(q.model);
+      await pickEffort(q.effort);
+    } else if (q.conv == null) {
+      await openNewChat();
+      await pickModel(q.model);
+      await pickEffort(q.effort);
     } else {
-      const now = await waitFor(() => find(CONFIG.input), CONFIG.readyMs);
-      if (!now) {
-        if (await loggedOut()) throw new Error('login expired: the MaiGPT tab shows the login page (log in again in that tab)');
-        throw new Error(`the input box is not on the page after ${CONFIG.readyMs / 1000} s (settings "input"); is the tab on the chat page?`);
-      }
-      if (CONFIG.inputText(now).trim()) throw new Error('the input box already has text in it (someone typing in the aos tab?); left as it is');
-      if (shown(find(CONFIG.stopButton))) throw new Error('an answer is still being written in the aos tab; not started');
+      if (!await openChat(q)) return null;
+      await pageFree(q);
     }
-    job.chat = await openNewChat();
-    await pickModel();
-    await pickEffort();
     await dropResearch();
+    job.phase = 'typing';
     const slow = Math.round(prompt.length / 1000 * CONFIG.slowMsPer1000);
-    const btn = await typeQuestion(prompt, slow);
-    await pause(CONFIG.stepMs);
+    const btn = await typeQuestion(prompt, slow, q);   // it paused stepMs after the button lit
     const before = find(CONFIG.answer, true).length;
     const asked = find(CONFIG.question, true).length;
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
-    btn.click();
+    (btn.isConnected ? btn : sendBtn(inputBox()) || btn).click();   // the page may have drawn the button anew meanwhile
     job.sent = true;
-    log(`question ${q.id}: sent, ${prompt.length} chars`);
+    job.phase = 'sent';
+    log(`job ${q.id}: sent, ${prompt.length} chars`);
     const t0 = Date.now();
     if (!await waitFor(() => find(CONFIG.question, true).length > asked, CONFIG.sentMs + slow)) {
       const err = pageError();
-      const inp = find(CONFIG.input);
+      const inp = inputBox();
       if (inp && CONFIG.inputText(inp)) { try { CONFIG.setInput(inp, ''); } catch (e) { /* leave it */ } }   // not left full for the next one
-      throw new Error(`the page did not take the message: no new question showed up within ${Math.round((CONFIG.sentMs + slow) / 1000)} s after sending ` +
+      throw fail('notsent', `the page did not take the message: no new question showed up within ${Math.round((CONFIG.sentMs + slow) / 1000)} s after sending ` +
         `(${prompt.length} chars; too long for the page?)` + (err ? '; MaiGPT said: ' + err : ''));
     }
-    // counted from when the tab got the question, like the bridge's own limit
+    if (q.conv == null) remember(CONFIG.chatId());
+    // counted from when the tab got the job, like W's own limit
     const limit = Math.max(1000, (q.timeout || 180) * 1000 + CONFIG.graceMs);
     let endedAt = null;
     for (;;) {
@@ -405,16 +622,16 @@
       const stop = find(CONFIG.stopButton);
       const stopShown = shown(stop);
       if (why) {
-        if (stopShown) { stop.click(); log(`question ${q.id}: stop clicked (${why})`); }
-        throw new Error('cancelled by the bridge: ' + why);
+        if (stopShown) { stop.click(); log(`job ${q.id}: stop clicked (${why})`); }
+        throw new Error('stopped as W said: ' + why);
       }
       if (Date.now() - job.t0 > limit) {
-        if (stopShown) { stop.click(); log(`question ${q.id}: stop clicked (own limit)`); }
+        if (stopShown) { stop.click(); log(`job ${q.id}: stop clicked (own limit)`); }
         throw new Error(`no finished answer in ${Math.round(limit / 1000)} s (the script's own limit)`);
       }
       const err = pageError();
       if (err) throw new Error('MaiGPT said: ' + err);
-      if (await loggedOut()) throw new Error('login expired: the MaiGPT tab went to the login page (log in again in that tab)');
+      if (await loggedOut()) throw new Error('login expired after the message was sent: the MaiGPT tab went to the login page (log in again in that tab)');
       const items = find(CONFIG.answer, true);
       if (items.length <= before) {
         if (!stopShown && Date.now() - t0 > CONFIG.startMs + slow) throw new Error(`no answer showed up in ${Math.round((CONFIG.startMs + slow) / 1000)} s after sending`);
@@ -426,12 +643,17 @@
       chars = text.length;
       const doneShown = !!last.querySelector(CONFIG.doneMark);
       if (CONFIG.isDone({ stopShown, doneShown, text })) {
-        if (!text.trim()) throw new Error('the answer finished with no text in it (settings "answerText"?)');
         const said = text.trim();
         if ((CONFIG.errorTexts || []).some((e) => e && said.startsWith(e))) {
           throw new Error('page returned its error message: ' + said.split('\n')[0].slice(0, 200));
         }
-        return text.trim() + await askedBack(q);
+        // an answer that only asks back (12-09, GPT drawing: no text, only a tool step, and the panel in the input
+        // box's place) is still an answer: wait a moment for the panel when there is no text
+        if (!said && CONFIG.choicePanel != null) await waitFor(() => (shown(find(CONFIG.choicePanel)) ? true : null), 2000);
+        const asked = await askedBack(q);
+        if (!said && !asked) throw new Error('the answer finished with no text in it (settings "answerText"?)');
+        if (q.conv == null) remember(CONFIG.chatId());   // again: a chat opened by the address may get its id only after the first message
+        return { text: (said + asked).trim(), conv: CONFIG.chatId() };
       }
       if (stopShown || doneShown) { endedAt = null; continue; }
       if (endedAt == null) endedAt = Date.now();
@@ -441,7 +663,7 @@
     }
   }
 
-  // ----- deleting the chat this question made (only that one) -----
+  // ----- deleting a chat (W's rm; only one this script opened) -----
   const hasId = (e, id) => [e, ...e.querySelectorAll('*')].some((x) => Array.from(x.attributes).some((a) => a.value.includes(id)));
   function chatItem(D, id) {
     const items = find(D.item, true);
@@ -477,42 +699,60 @@
     }
     log(ok ? 'chat deleted' : 'chat deleted (no confirm box showed up)');
   }
-  async function deleteChat(id) {
-    if (!CONFIG.deleteChat) { log('chat kept although "keep chats" is off: no deleteChat settings'); return; }
+  // W's rm: only a chat this script opened; it is opened first (by its address) so the side list's item is the open one
+  async function rmJob(q) {
+    if (!myChats().includes(q.conv)) throw fail('notsent', 'not a chat this script opened');
+    if (!CONFIG.deleteChat) throw fail('notsent', 'the script has no deleteChat settings');
+    if (!q.resumed) await pageFree(q);
     try {
-      await deleteSteps(CONFIG.deleteChat, id);
+      if (!await openChat(q)) return null;
+    } catch (e) {
+      if (e.code !== 'gone') throw e;
+      forgetChat(q.conv);
+      log(`job ${q.id}: the chat to delete is not there any more`);
+      return { ok: true };
+    }
+    try {
+      await deleteSteps(CONFIG.deleteChat, q.conv);
     } catch (e) {
       escape();
-      log('chat not deleted: ' + e.message);
+      throw fail('notsent', 'chat not deleted: ' + e.message);
     }
+    forgetChat(q.conv);
+    return { ok: true };
   }
 
+  let leaving = false;   // the tab is reloading to open a chat: no answer, no more polling here
   async function handle(q) {
-    job = { id: q.id, sent: false, chat: null, t0: Date.now() };
+    job = { id: q.id, sent: false, phase: q.resumed ? 'opening' : null, t0: Date.now() };
     chars = 0;
     const t0 = Date.now();
     let res;
     try {
-      res = { id: q.id, text: await work(q) };
+      const r = q.op === 'rm' ? await rmJob(q) : await sendJob(q);
+      if (r === null) { leaving = true; return; }
+      res = Object.assign({ id: q.id }, r);
     } catch (e) {
-      res = { id: q.id, error: e.message || String(e) };
+      res = { id: q.id, error: e.message || String(e), code: e.code || (job.sent ? 'sent' : 'notsent') };
+      if (job.sent && CONFIG.chatId()) res.conv = CONFIG.chatId();
     }
-    const { sent, chat } = job;
     job = null;
-    try { await http('POST', '/script/answer', res, 15000); } catch (e) { /* the bridge times it out */ }
-    log(`question ${q.id}: ${res.text != null ? 'answered, ' + res.text.length + ' chars' : 'failed: ' + res.error} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-    if (sent && !keepChats()) await deleteChat(chat);
+    try { await http('POST', '/script/answer', res, 15000); } catch (e) { /* W times it out */ }
+    const what = res.error != null ? `failed (${res.code}): ${res.error}` : res.text != null ? `answered, ${res.text.length} chars` : 'done';
+    log(`job ${q.id} (${q.op}): ${what} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   }
 
   async function loop() {
-    log(`up in this tab; keep chats: ${keepChats() ? 'yes' : 'no'}`);
-    for (;;) {
+    log('up in this tab');
+    while (!leaving) {
       if (CONFIG.offPage(location)) {   // the all-chats page has no input box: back to the chat page (a reload; the tab stays the aos tab)
         log('on the all-chats page; going back to the chat page');
         await localSleep(300);
         location.assign(CONFIG.homeUrl(location));
         return;
       }
+      // a person is needed (the login page): no polling, so W shows offline with the reason it was last told
+      if (CONFIG.loginMark != null && shown(find(CONFIG.loginMark))) { await localSleep(5000); continue; }
       let r;
       try {
         r = await http('GET', '/script/next?wait=25', null, 40000);

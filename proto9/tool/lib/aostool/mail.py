@@ -1,5 +1,8 @@
 """mail：mail_send、mail_ls、mail_show 三支薄殼共用的部分——把工具的參數 JSON 轉成 `$AOS_AGENT_SELF agent mail send|ls|show …`（mail 0.2.2 第7、8條），回覆原樣印出、返回碼原樣交回。
 
+回信兩種（12-10 使用者第 360 段：修 mail_send 帶不了「收件人＋回哪一封」）：re＝信箱裡還在的那封的號碼（--re，可再加 to 改寄別處）；
+那封讀完不在了，照 mail 第7條的退路：to＋re_id（那封的 "id"，mail_show 印的 id: 那行），"re" 放進 -j 的 JSON。--re 因為信不在而失敗時，多印一行告訴模型改用這個。
+
 自己是哪隻 agent 靠 env 的 AOS_AGENT_SELF（agent・執行中的本體第17條：agent 叫工具時會給）；沒有就不叫。
 寄件人一律是信箱的主人（mail 第1條），所以這幾支不收「寄件人」。標題放進 -j 的 JSON（第十七輪以前 argv 不能帶空白；基礎通用規範 0.4.0 第3條a 起可以帶，這裡照舊走 -j）。"""
 import json
@@ -15,11 +18,18 @@ def argv_of(op, a):
         to = a.get("to")
         if to is not None and not to.startswith("/"):
             toolio.die("ArgumentsBad", "to must be an absolute path (the root of an agent)")
+        if "re" in a and "re_id" in a:
+            toolio.die("ArgumentsBad", "give re (a letter still in your mailbox) or re_id (one that is gone), not both")
+        if "re_id" in a and to is None:
+            toolio.die("ArgumentsBad", 're_id needs to as well: the root of the agent you answer (the "from:" line '
+                       "mail_show printed)")
         if to is None and "re" not in a:
             toolio.die("ArgumentsBad", "give to (the root of an agent) or re (the number of a letter you got)")
         argv = ["send", "--status", a["status"]] + (["--to", to] if to else []) + \
             (["--re", str(a["re"])] if "re" in a else []) + (["--keep"] if a.get("keep") else []) + ["-j"]
         body = {"title": a["title"]}
+        if "re_id" in a:                  # mail 第7條的退路：那封讀完不在了，--to 寄、"re" 放進 -j 的 JSON
+            body["re"] = a["re_id"]
         if a.get("text"):
             body["text"] = a["text"]
         return argv, json.dumps(body, ensure_ascii=False).encode()
@@ -43,6 +53,9 @@ def main(op, here):
         toolio.die("AgentDown", "the agent %s is not running: %s" % (me, e))
     except OSError as e:
         toolio.die("CallFailed", "calling %s: %s" % (me, getattr(e, "strerror", None) or e))
+    if op == "send" and rc != 0 and "re" in a and b"no received letter" in out:
+        out = out.rstrip(b"\n") + (b'\nmail_send: a letter read without keep is gone: to answer it, give "to" (its "from:" '
+                                   b'line) and "re_id" (its "id:" line), as mail_show printed them, instead of "re"\n')
     if op == "ls" and rc == 0 and not out.strip():
         out = b"[no letters]\n"                   # 信箱空的時候 mail ls 什麼都不印；給模型一句，免得它以為沒跑
     sys.stdout.buffer.write(out)

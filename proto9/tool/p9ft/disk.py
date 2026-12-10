@@ -1,0 +1,140 @@
+# disk.py: how p9ft reads the real aos tree -- following links by hand so nothing ever leads back into its own mount, the procs under a kernel, a node's registration and whether it fits an interface; reads only, calls nothing.
+"""Why by hand: p9ft answers its mount on one thread. Had it asked the OS to follow a link that leads into that mount
+(`kernel add $PWD` run inside it stores such a link), the OS would ask p9ft and p9ft would wait on itself forever. So
+real() follows every link step by step and looks at each step's text before touching it: a step that is the mount
+point or inside it ends the walk (None), nothing there is ever looked at. Every path read below goes through real().
+
+Fits (user paragraph 354: registration first, then the folder, nothing called):
+    registered: X/.aosm is a JSON object whose "meta" (a string) points to X's meta (relative to X or absolute), a JSON
+        object whose "ext" list holds the name (ext-common rules 5-7). Same meaning as registered() in
+        proto9/py/ifacekind.py; written again here so p9ft needs nothing outside its folder and reads through real().
+    not registered (no .aosm, not readable, not JSON, "meta" not a string, not listed): by the folder --
+        kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
+        any other name N: X/N is a folder (base call rule 9: a domain's calls live in X/<domain>/)."""
+import json, os, stat
+
+MAXLINKS = 40           # as the OS: more links than this on one path is a loop (ELOOP)
+JSON_MAX = 1 << 20      # as ifacekind: a meta over 1 MiB is not read
+FILE_MAX = 1 << 16      # @state is served from memory: at most this much of it
+
+
+class Disk:
+    def __init__(self, mnt=None, log=None):
+        """mnt: our mount point; its real path is taken here, before mounting (after it, that would ask ourselves)."""
+        self.mnt = os.path.realpath(mnt) if mnt else None
+        self.log, self.warned = log, set()
+
+    def inside(self, p):
+        m = self.mnt
+        return m is not None and (p == m or p.startswith(m + '/'))
+
+    def real(self, path, base='/'):
+        """path (absolute, or relative to base: a real path already) with every link followed; None when the walk
+        reaches our mount or goes round. A step that is not there ends the walk: the rest is kept as written (it cannot
+        be there either, so looking at it later just fails)."""
+        todo = [c for c in path.split('/') if c][::-1]
+        cur, links = ('/' if path.startswith('/') else base), 0
+        while todo:
+            c = todo.pop()
+            if c == '.':
+                continue
+            if c == '..':
+                cur = os.path.dirname(cur)
+                continue
+            nxt = os.path.join(cur, c)
+            if self.inside(nxt):
+                return None
+            try:
+                st = os.lstat(nxt)
+            except OSError:
+                return os.path.join(nxt, *todo[::-1])
+            if not stat.S_ISLNK(st.st_mode):
+                cur = nxt
+                continue
+            links += 1
+            try:
+                t = os.readlink(nxt)
+            except OSError:
+                return None
+            if links > MAXLINKS:
+                return None
+            if t.startswith('/'):
+                cur = '/'
+            todo.extend([x for x in t.split('/') if x][::-1])
+        return cur
+
+    def isdir(self, rx, rel):
+        r = self.real(rel, rx)
+        return r is not None and os.path.isdir(r)
+
+    def lexists(self, rx, name):
+        """Is there anything (a link too) named name in the real folder rx?"""
+        return os.path.lexists(os.path.join(rx, name))
+
+    def procs(self, rx):
+        """[(id, real path)] of the procs under the kernel at rx (sorted by id): the folders in rx/kernel/procs, links
+        followed. Left out: names starting with "." or "@", anything that is not a folder (a plain file, a link to
+        nothing), and a link leading into our own mount (logged once)."""
+        d = self.real('kernel/procs', rx)
+        if d is None:
+            return []
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            return []
+        out = []
+        for n in names:
+            if n.startswith(('.', '@')):
+                continue
+            r = self.real(n, d)
+            if r is None:
+                if (d, n) not in self.warned and self.log:
+                    self.warned.add((d, n))
+                    self.log(f'warning: left out {os.path.join(d, n)}: it leads into this mount ({self.mnt}) or goes round')
+                continue
+            if os.path.isdir(r):
+                out.append((n, r))
+        return out
+
+    def read(self, path, limit, base='/'):
+        """The bytes of a plain file (at most limit + 1 of them), or None (not there, not a plain file, into the mount)."""
+        r = self.real(path, base)
+        if r is None:
+            return None
+        try:
+            if not stat.S_ISREG(os.stat(r).st_mode):      # a FIFO is never opened
+                return None
+            with open(r, 'rb') as fh:
+                return fh.read(limit + 1)
+        except OSError:
+            return None
+
+    def read_json(self, path, base):
+        raw = self.read(path, JSON_MAX, base)
+        if raw is None or len(raw) > JSON_MAX:
+            return None
+        try:
+            d = json.loads(raw.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return d if isinstance(d, dict) else None
+
+    def registered(self, rx, name):
+        """Is name in the "ext" list of the meta that rx/.aosm points to? False when anything on the way is not there."""
+        m = self.read_json('.aosm', rx)
+        meta = m.get('meta') if m else None
+        if not isinstance(meta, str) or not meta:
+            return False
+        d = self.read_json(meta, rx)
+        lst = d.get('ext') if d else None
+        return isinstance(lst, list) and name in lst
+
+    def fits(self, rx, iface):
+        if self.registered(rx, iface):
+            return True
+        return self.isdir(rx, 'kernel/procs' if iface == 'kernel' else iface)
+
+    def keep(self, rx, rule):
+        """rule = (have, nohave): fits every one in have and none in nohave."""
+        have, nohave = rule
+        return all(self.fits(rx, i) for i in have) and not any(self.fits(rx, i) for i in nohave)

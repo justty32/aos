@@ -1,16 +1,20 @@
 {
  "name": "mail_send",
- "description": "Send a letter. Give to (another agent's root path), or re (the number of a letter you got) to reply to its sender.",
+ "description": "Send a letter, or reply: re = a letter still in your mailbox; one already gone: to = its from, re_id = its id.",
  "inputSchema": {
   "type": "object",
   "properties": {
    "to": {
     "type": "string",
-    "description": "absolute root path of the agent"
+    "description": "absolute root path of the agent to send to"
    },
    "re": {
     "type": "integer",
-    "description": "number of the letter you answer"
+    "description": "number of a letter you got that is still in your mailbox (not read, or kept); the reply goes to its sender"
+   },
+   "re_id": {
+    "type": "integer",
+    "description": "for a letter you read and is gone: its id (the id: line mail_show printed); give to = its from: line"
    },
    "status": {
     "type": "string",

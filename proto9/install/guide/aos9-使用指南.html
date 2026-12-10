@@ -239,7 +239,7 @@ svg .mono{font-family:var(--mono)}
   <text class="tl mid" x="297" y="333" style="font-size:13px">MCP 伺服器 aos</text>
   <path class="ar" d="M360,328 H380"/>
   <rect class="b" x="382" y="306" width="94" height="44" rx="6"/>
-  <text class="tl mid" x="429" y="333" style="font-size:13px">七支工具</text>
+  <text class="tl mid" x="429" y="333" style="font-size:13px">十支工具</text>
   <text class="ts" x="234" y="372">工具在 <tspan class="mono">$AOS_HOME/tool/base/</tspan></text>
   <!-- 下屬 -->
   <rect class="bo" x="600" y="196" width="130" height="120" rx="8"/>
@@ -291,7 +291,7 @@ svg .mono{font-family:var(--mono)}
   <li>畫面是一個 tmux session，名字是 <code>aos-eca-</code> 加上根路徑 sha1 的前 10 碼。</li>
   <li>它開在自己的一台 tmux 伺服器上，伺服器也叫這個名字（<code>tmux -L aos-eca-…</code>），不在你平常那台。一個畫面一台，下屬的畫面也各自一台。</li>
   <li>那台的前綴鍵改成 <kbd>Ctrl</kbd>-<kbd>]</kbd>（你平常那台不受影響）。</li>
-  <li>畫面裡跑的是 <code>claude --dangerously-skip-permissions</code>，MCP 伺服器 <code>aos</code> 給它七支工具。</li>
+  <li>畫面裡跑的是 <code>claude --dangerously-skip-permissions</code>，MCP 伺服器 <code>aos</code> 給它十支工具。</li>
 </ul>
 </div></details>
 
@@ -758,7 +758,7 @@ aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" ru
 <details><summary>信怎麼寄、收到時長什麼樣</summary><div class="d">
 <p>下屬做完用工具 <code>mail_send</code> 寄信回報。欄位：</p>
 <ul>
-  <li><code>to</code>：對方的根；或 <code>re</code>：回某封信的號碼。</li>
+  <li><code>to</code>：對方的根；或 <code>re</code>：回某封信的號碼（信還留在信箱裡時）。那封讀完已經不見了，就給 <code>to</code>（它的寄件人）加 <code>re_id</code>（它的 id）。</li>
   <li><code>status</code>：只能是 REQUEST、PROGRESS、DONE、BLOCKED、NEEDS-USER、FAILED。</li>
   <li><code>title</code>：一行；<code>text</code>：內文。</li>
 </ul>
@@ -771,30 +771,36 @@ aoscall "$K" kernel kill "$id"            # stop it (kept: kernel start "$id" ru
 <pre class="msg">&lt;根&gt; is not running; the letter will be read when it starts.</pre>
 </div></details>
 
-<h3>七支工具</h3>
-<p>這七支是給 agent 用的，你不用直接打。</p>
+<h3>十支工具</h3>
+<p>這十支是給 agent 用的，你不用直接打。後三支（讀文字檔、列夾、寫檔）是 12-10 加的；<code>write_file</code> 只寫得進 agent 的 cwd 底下，讀與列不限地方。</p>
 <div class="tw"><table>
 <thead><tr><th>工具</th><th>一句話</th></tr></thead>
 <tbody>
 <tr><td class="k"><code>index_view</code></td><td>照索引看一個夾或檔，一行一項。</td></tr>
 <tr><td class="k"><code>json_get</code></td><td>拿檔裡某個位置的值，印成一行 JSON；也讀 .md。</td></tr>
 <tr><td class="k"><code>json_ls</code></td><td>列出某個位置底下的鍵；也讀 .md。</td></tr>
+<tr><td class="k"><code>list_dir</code></td><td>列一個夾：名字、是檔還是夾還是連結、大小或連結指到哪。</td></tr>
 <tr><td class="k"><code>mail_ls</code></td><td>列出自己的信。</td></tr>
-<tr><td class="k"><code>mail_send</code></td><td>寄信，或回某一封信。</td></tr>
+<tr><td class="k"><code>mail_send</code></td><td>寄信，或回某一封信（信還在用 re；讀完不見了用 to＋re_id）。</td></tr>
 <tr><td class="k"><code>mail_show</code></td><td>看第 n 封信；讀完就刪，除非 keep。</td></tr>
 <tr><td class="k"><code>now</code></td><td>現在時間（UTC，也可以要當地時間）。</td></tr>
+<tr><td class="k"><code>read_file</code></td><td>原樣印一個文字檔；大的分段讀，最後一行告訴它下次從第幾行接。</td></tr>
+<tr><td class="k"><code>write_file</code></td><td>寫檔，只准寫在 cwd 底下；預設不蓋掉已經有的檔（要蓋或接在後面另外說）。</td></tr>
 </tbody></table></div>
 
 <details><summary>工具說明的原文（agent tools ls 的輸出）</summary><div class="d">
-<p>七支都在 <code>$AOS_HOME/tool/base/</code>，經 MCP 伺服器 <code>aos</code> 給 Claude Code 用。</p>
+<p>十支都在 <code>$AOS_HOME/tool/base/</code>，經 MCP 伺服器 <code>aos</code> 給 Claude Code 用。</p>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">agent tools ls 的輸出</span></div>
 <pre>index_view	Show a folder, FILE or FILE#/POINTER through its index (_index.json): KEY TAB description per entry.
 json_get	The value at FILE#/POINTER as one line of JSON (FILE alone = the whole file). Also reads .md: headings are keys.
 json_ls	List the keys or indexes at FILE#/POINTER, one per line. Also reads .md: headings are keys.
+list_dir	List a folder, one line each: name TAB file/folder/link TAB size or link target.
 mail_ls	List your letters: number, in/out, new/seen, status, other agent, time, title.
-mail_send	Send a letter. Give to (another agent's root path), or re (the number of a letter you got) to reply to its sender.
-mail_show	Show letter n. It is gone after reading unless keep is true.
-now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time with offset and weekday.</pre></div>
+mail_send	Send a letter, or reply: re = a letter still in your mailbox; one already gone: to = its from, re_id = its id.
+mail_show	Show letter n. It is gone after reading unless keep is true; to reply later, note its from: and id: lines.
+now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time with offset and weekday.
+read_file	Print a text file as it is. A big one comes a part at a time: a last line [more] says the next "start".
+write_file	Write text to a file under the cwd (only there). Makes missing folders. mode: new (default), replace, append.</pre></div>
 </div></details>
 
 <details><summary>加一支工具</summary><div class="d">
@@ -917,7 +923,7 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
   <text class="tm" x="64" y="150">bin/</text><text class="ts" x="300" y="150">人打的指令：kernel aoscall aos9-up aos9-down …</text>
   <text class="tm" x="64" y="174">lib/</text><text class="ts" x="300" y="174">程式本體</text>
   <text class="tm" x="64" y="198">src/</text><text class="ts" x="300" y="198">能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ …</text>
-  <text class="tm" x="64" y="222">tool/</text><text class="ts" x="300" y="222">base/（七支工具）</text>
+  <text class="tm" x="64" y="222">tool/</text><text class="ts" x="300" y="222">base/（十支工具）</text>
   <text class="tm" x="64" y="246">doc/</text><text class="ts" x="300" y="246">README.md agent.md agent-1207.md home.md</text>
   <text class="tm tb" x="40" y="270">run/</text><text class="tl tb" x="300" y="270">跑起來的東西（對話、信、log），換版不動它</text>
   <text class="tm" x="64" y="294">main.pid</text>
@@ -942,11 +948,11 @@ now	Current time in UTC (2026-12-09T08:00:00Z); local: true gives local time wit
 ├── home-&lt;舊日期&gt;/              舊版（留著可退回；每裝一版多一個夾）
 ├── home-&lt;日期&gt;/                現在這版
 │   ├── bin/    人打的指令：kernel aoscall aos9-up aos9-down aos-mcp eca-llm llm-kernel layout-check
-│   │           schema-check iface-check iface-ls iface-test aos-directive（13 支，全是連到 lib/ 的連結）
+│   │           iface-check（9 支，全是連到 lib/ 的連結）
 │   ├── lib/    程式本體：agent-1207/ checkers/ aostool/ aos9/
 │   ├── src/    能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ eca/ alice/ llm/
-│   ├── tool/   base/（七支工具）demo/（echo fail notool add sleep）
-│   ├── iface/  介面定義（tooldef tool tools tools-cases）
+│   ├── tool/   base/（十支工具）demo/（echo fail notool add sleep）
+│   ├── iface/  介面定義（tooldef tools）
 │   └── doc/    README.md agent.md agent-1207.md home.md
 └── run/                         跑起來的東西（對話、信、log）——換版不動它
     ├── main.pid
@@ -1288,18 +1294,20 @@ echo&#9;Say the text back.</pre></div>
   <li><code>aoscall $X agent ext ls</code>：agent 自己的擴充（goal、compact、tools-call、llm-self、aos-mcp）。</li>
   <li><code>aoscall $X eca ext ls</code>：eca 的擴充（eca-a2a），只有 eca 收。</li>
 </ul>
-<p>原始碼夾裡怎麼寫：<code>.aosm</code> 只指路，清單寫在它指到的那份 meta 的 <code>"ext"</code>。</p>
-<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json", "agent": "agent/meta.json"}' &gt; $D/.aosm
-echo '{"ext": ["kernel"]}' &gt; $D/meta.json
+<p>原始碼夾裡怎麼寫：每一級自己一個 <code>.aosm</code>，用 <code>"meta"</code> 指那一級的 meta，清單寫在那份 meta 的 <code>"ext"</code>。</p>
+<div class="cmd np"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json"}' &gt; $D/.aosm
+echo '{"ext": ["agent", "kernel"]}' &gt; $D/meta.json
+echo '{"meta": "meta.json"}' &gt; $D/agent/.aosm
 echo '{"ext": ["goal"]}' &gt; $D/agent/meta.json</code></pre><button class="cp" type="button">複製</button></div>
 <ul>
-  <li>路徑從原始碼夾算（也可以寫絕對的）。最上層的 <code>meta.json</code> 只寫額外多帶的平級領域（目前只有 <code>kernel</code>），agent 本來就有、不用寫。eca 的寫 <code>"eca": "eca/meta.json"</code>，那份裡 <code>{"ext": ["eca-a2a"]}</code>。</li>
-  <li><b>沒寫就不帶</b>：<code>.aosm</code> 沒有那個鍵、指到的檔不在、裡面沒有 <code>"ext"</code>，都是一個也不帶。上面做出來的 dan 就是這樣：不是 kernel，也沒有 goal。</li>
+  <li>路徑從那一級的夾算（也可以寫絕對的）。最上層的 <code>meta.json</code> 寫這隻有哪些領域：<code>agent</code>、<code>eca</code>（llm 是 <code>eca-llm</code> 的）、<code>kernel</code>。eca 那一級寫在 <code>$D/eca/.aosm</code>（<code>{"meta": "meta.json"}</code>）與 <code>$D/eca/meta.json</code>（<code>{"ext": ["eca-a2a"]}</code>）。</li>
+  <li><b>沒寫就不帶</b>：那一級沒有 <code>.aosm</code>、沒有 <code>"meta"</code>、指到的檔不在、裡面沒有 <code>"ext"</code>，那一級都是一個也不帶。上面做出來的 dan 就是這樣：不是 kernel，也沒有 goal。</li>
+  <li><b>清單是「要帶哪些」，有沒有看實際</b>：agent 一直在；eca 看 llm 是不是 <code>eca-llm</code>；kernel 要真的起來了才算。最上層寫了 <code>eca</code>、llm 卻不是 <code>eca-llm</code>，照樣起，<code>agent status</code> 多一行 <code>warning: "eca" is in the top-level ext list but it is not there …</code>。</li>
   <li><b>跑著也能帶上</b>，不用重起、對話不丟：<div class="cmd"><pre><code>aoscall $X ext add kernel</code></pre><button class="cp" type="button">複製</button></div>當場就是 kernel（<code>aoscall $X kernel ls</code> 叫得到）；<code>aoscall $X agent ext add goal</code>、<code>aoscall $X eca ext add eca-a2a</code> 同理。帶上的記在它自己那份裡，停了再起還在；原始碼夾不會被改。拿掉（rm）還沒有。</li>
-  <li><b>它自己那份在哪</b>：跑起來的那隻每一級一份 <code>meta.json</code>：<code>$X/ext/meta.json</code>（kernel 這類平級領域）、<code>$X/agent/meta.json</code>、<code>$X/eca/meta.json</code>。裡面 <code>"ext"</code> 是一開始有的（第一次起來時從原始碼夾抄的），<code>"ext-added"</code> 是後來 <code>ext add</code> 的，<code>"ext-deleted"</code> 是拿掉的（現在沒有指令寫它，要拿掉就停著時自己寫進去）。例如 <code>{"ext": ["goal", "compact"], "ext-added": ["tools-call"]}</code>。停著時改這份、再起就照新的帶。</li>
+  <li><b>它自己那份在哪</b>：跑起來的那隻每一級一份 <code>meta.json</code>（旁邊一個 <code>.aosm</code> 指著它），記的是實際帶上的：<code>$X/meta.json</code>（agent、eca、kernel 這些平級領域）、<code>$X/agent/meta.json</code>、<code>$X/eca/meta.json</code>（是 eca 才有）。裡面 <code>"ext"</code> 是現在帶的全部，<code>"ext-original"</code> 是一開始有的（第一次起來時從原始碼夾抄的），<code>"ext-added"</code> 是後來 <code>ext add</code> 的，<code>"ext-deleted"</code> 是拿掉的（現在沒有指令寫它）。例如 <code>{"ext": ["goal", "compact", "tools-call"], "ext-original": ["goal", "compact"], "ext-added": ["tools-call"]}</code>。停著時改 <code>"ext"</code>、再起就照新的帶（帶不上的不記）。跑著時改這些檔沒有作用。</li>
   <li>沒帶的叫了回 2：<code>aoscall $X kernel ls</code> 印 <code>this agent is no kernel …</code>；<code>agent goal</code>、<code>agent compact</code>、<code>agent tools call</code> 印 <code>… does not carry the extension …</code>。</li>
   <li>不是 kernel 的 agent：它的工具拿到的 <code>AOS_KERNEL</code> 是管它的那個 kernel，要起別的 agent 就請那個 kernel 起，起出來跟它平放。附的 <code>eca-claude</code>、<code>eca-claude-sub</code> 就是這樣（跟它說「請你成為 kernel 吧」，它會自己跑 <code>ext add kernel</code>）；<code>alice</code>、<code>eca</code> 是 kernel。</li>
-  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: "…" in the source's … ext list is not known here</code>，<code>$X/log</code> 也有；<code>ext ls</code> 照實列、後面標 <code>not-known</code>。</li>
+  <li>清單裡寫了認不得的名字：照樣起，<code>agent status</code> 多一行 <code>warning: "…" in the … ext list is not known here …; not taken on</code>，<code>$X/log</code> 也有；那個名字沒帶上，<code>ext ls</code> 不列。</li>
   <li>原始碼夾的清單只在第一次起來（<code>kernel exec</code>）時讀，之後 <code>kernel kill</code>／<code>start</code> 都用它自己記的。</li>
 </ul>
 </div></details>
@@ -1339,7 +1347,7 @@ fi
 python3 -c 'import json, sys; print(json.load(sys.stdin)["text"].upper())'</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>chmod +x $D/agent/tools/shout</code></pre><button class="cp" type="button">複製</button></div>
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">驗、用</span><button class="cp" type="button">複製指令</button></div>
-<pre><span class="p">$ </span><span class="c">iface-check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
+<pre><span class="p">$ </span><span class="c">iface-check iface check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
 ok
 <span class="p">$ </span><span class="c">aoscall $D agent tools ls</span>
 shout&#9;Say the text back in capitals.
@@ -1353,8 +1361,8 @@ tool results: HELLO</pre></div>
 </div></details>
 
 <details><summary>.aosm 要不要寫</summary><div class="d">
-<p>附的夾都有一個 <code>.aosm</code>，內容 <code>{"lookup": "shallow"}</code>。自己做的不寫，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個一行文字檔，回 126、印一行 <code>error: aoscall: cannot run …: Exec format error</code>。照抄一份比較保險：</p>
-<div class="cmd"><pre><code>echo '{"lookup": "shallow"}' &gt; $D/.aosm</code></pre><button class="cp" type="button">複製</button></div>
+<p>附的夾最上層都有一個 <code>.aosm</code>，有 <code>"lookup": "shallow"</code>（agent 的夾還有指清單的 <code>"meta"</code>，見上面「帶哪些擴充」）。自己做的不寫 <code>lookup</code>，一般也一樣能用。只有 <code>agent/llm</code> 被設成有執行權時才有差：沒寫的話 <code>aoscall $D agent llm</code> 會去執行那個一行文字檔，回 126、印一行 <code>error: aoscall: cannot run …: Exec format error</code>。照抄一份比較保險：</p>
+<div class="cmd"><pre><code>echo '{"lookup": "shallow", "meta": "meta.json"}' &gt; $D/.aosm</code></pre><button class="cp" type="button">複製</button></div>
 </div></details>
 
 <h3>kernel 底下再起一個 kernel</h3>

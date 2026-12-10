@@ -1,14 +1,18 @@
-# fuselow.py: a tiny read-only FUSE server in plain Python (no libfuse): mounts through fusermount3, speaks the /dev/fuse protocol, serves dirs and symlinks from a callback.
-"""Mount: fd = mount(mnt) (fusermount3 hands over the /dev/fuse fd on a socketpair, with auto_unmount so a killed server
-still gets unmounted). serve(fd, fs) answers requests until the mount goes away. fs has one method:
-    fs.entries(path) -> dict name -> ('dir', None) | ('link', target)   or None when path is not a dir (any more)
+# fuselow.py: a tiny read-only FUSE server in plain Python (no libfuse): mounts through fusermount3, speaks the /dev/fuse protocol, serves dirs, symlinks and small read-only files from a callback.
+"""Mount: fd = mount(mnt) (fusermount3 hands over the /dev/fuse fd on a socketpair; no auto_unmount: a forked
+watchdog() takes the mount away when the server dies). Server(fd, fs).serve() answers requests until the mount goes
+away. fs has three methods:
+    fs.entries(path) -> dict name -> ('dir', None) | ('link', target) | ('file', key)   or None when path is not a dir
     fs.lookup(path, name) -> the same for one name (may find names entries() does not list)
-path is a tuple of names from the mount root (() is the root). Nothing is cached: every entry and attr is valid 0 s."""
+    fs.read(key) -> the bytes of a file entry, or None when it is gone
+path is a tuple of names from the mount root (() is the root). The kernel keeps nothing: every entry and attr is valid
+0 s (fs may keep things itself). Files are opened direct_io: their bytes are read once at open, size read fresh."""
 import errno, fcntl, os, socket, stat, struct, subprocess, time
 
 LOOKUP, FORGET, GETATTR, READLINK, OPEN, READ, STATFS, RELEASE = 1, 2, 3, 5, 14, 15, 17, 18
 GETXATTR, LISTXATTR, FLUSH, INIT, OPENDIR, READDIR, RELEASEDIR = 22, 23, 25, 26, 27, 28, 29
 ACCESS, INTERRUPT, DESTROY, BATCH_FORGET = 34, 36, 38, 42
+FOPEN_DIRECT_IO = 1
 WRITE_OPS = {4, 6, 8, 9, 10, 11, 12, 13, 16, 21, 24, 35, 43, 45}   # setattr symlink mknod mkdir unlink rmdir rename link write setxattr removexattr create fallocate rename2
 NO_REPLY = {FORGET, BATCH_FORGET, INTERRUPT}
 IN_HDR = struct.Struct('<IIQQIIIHH')      # len opcode unique nodeid uid gid pid total_extlen padding (40 bytes)
@@ -93,6 +97,7 @@ class Server:
         self.ids = {(): 1}            # path -> nodeid (never forgotten: a prototype; ids stay stable while mounted)
         self.paths = {1: ()}
         self.dirs = {}                # fh -> list of (name, type, ino) snapshot taken at opendir
+        self.files = {}               # fh -> bytes of a file, read at open
         self.nfh = 1
         self.t0 = int(time.time())
 
@@ -112,6 +117,8 @@ class Server:
     def attr(self, ino, kind):
         if kind[0] == 'dir':
             mode, size, nlink = stat.S_IFDIR | 0o555, 0, 2
+        elif kind[0] == 'file':
+            mode, size, nlink = stat.S_IFREG | 0o444, len(self.fs.read(kind[1]) or b''), 1
         else:
             mode, size, nlink = stat.S_IFLNK | 0o777, len(kind[1].encode()), 1
         t = self.t0
@@ -157,7 +164,7 @@ class Server:
                 return self.reply(unique, err=errno.ENOENT)
             lst = [('.', 4, nid), ('..', 4, 1)]
             for n, k in ents.items():
-                lst.append((n, 4 if k[0] == 'dir' else 10, self.nodeid(path + (n,))))
+                lst.append((n, {'dir': 4, 'file': 8}.get(k[0], 10), self.nodeid(path + (n,))))
             fh, self.nfh = self.nfh, self.nfh + 1
             self.dirs[fh] = lst
             return self.reply(unique, struct.pack('<QII', fh, 0, 0))
@@ -184,7 +191,24 @@ class Server:
             mask = struct.unpack_from('<I', data)[0]
             return self.reply(unique, err=errno.EROFS if mask & 2 else 0)
         if op == OPEN:
-            return self.reply(unique, err=errno.EISDIR if self.what(path) == ('dir', None) else errno.ENOENT)
+            kind = self.what(path)
+            if kind is None or kind[0] != 'file':
+                return self.reply(unique, err=errno.EISDIR if kind == ('dir', None) else errno.ENOENT)
+            if struct.unpack_from('<I', data)[0] & os.O_ACCMODE != os.O_RDONLY:
+                return self.reply(unique, err=errno.EROFS)
+            b = self.fs.read(kind[1])
+            if b is None:
+                return self.reply(unique, err=errno.ENOENT)
+            fh, self.nfh = self.nfh, self.nfh + 1
+            self.files[fh] = b
+            return self.reply(unique, struct.pack('<QII', fh, FOPEN_DIRECT_IO, 0))
+        if op == READ:
+            fh, off, size = struct.unpack_from('<QQI', data)
+            b = self.files.get(fh)
+            return self.reply(unique, err=errno.EBADF) if b is None else self.reply(unique, b[off:off + size])
+        if op == RELEASE:
+            self.files.pop(struct.unpack_from('<Q', data)[0], None)
+            return self.reply(unique)
         if op in (GETXATTR, LISTXATTR):
             return self.reply(unique, err=errno.ENOSYS)
         return self.reply(unique, err=errno.ENOSYS)

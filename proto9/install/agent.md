@@ -15,9 +15,9 @@ Talk to any aos thing with `aoscall <root> <words...>` (stdin goes along; the ex
 
 ## Mail
 
-Use the tools: `mail_send` (`to`: the other agent's root, or `re`: the number of a letter you got; `status`: REQUEST,
-PROGRESS, DONE, BLOCKED, NEEDS-USER or FAILED; `title`; `text`), `mail_ls`, `mail_show` (`n`; the letter is gone after
-reading unless `keep`). New mail comes to you as a line starting with `[mail]`.
+Tools: `mail_send` (`to`: an agent's root, or `re`: a letter you still have; one read and gone: `to` its from,
+`re_id` its id; `status`: REQUEST, PROGRESS, DONE, BLOCKED, NEEDS-USER or FAILED; `title`; `text`), `mail_ls`,
+`mail_show` (`n`; gone after reading unless `keep`). New mail comes as a line starting with `[mail]`.
 
 ## An agent under you
 

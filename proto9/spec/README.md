@@ -6,6 +6,6 @@ proto9 的規範：現行的全文在 aos/，使用者對規範說的原話在 a
 |---|---|
 | 現行規範（各領域全文、版號、誰需要誰、寫法規矩） | [aos/](aos/README.md) |
 | 使用者對規範說的原話（第 216 段起） | [aos-原話.md](aos-原話.md)；第 215 段以前在 [UA](../user-advice/20261207-aos呼叫格式.md)（已凍結） |
-| proto9/py 的檢查器照著做、aos/ 還沒寫到的細則（不算規定） | [iface.md](iface.md)（介面檢查程式的細則、schema-check 的格式） |
+| 舊的介面檢查程式細則與 schema-check 的格式（12-10 照使用者第 342 段④丙整份進 archive，不算規定，沒有程式照它做） | [archive/spec/iface.md](../archive/spec/iface.md) |
 | 一整組版本的 tag | `spec-1208`、`spec-1209`，表在 [aos/README.md](aos/README.md) 的「tag」一節 |
 | 12-01～12-06 的舊規範 | `concept.md`、`tool.md`、`obey.md` 原樣在 [archive/spec/](../archive/spec/)；舊的第 1～43 條（原本寫在這份入口裡）原文在 [archive/spec/README.md](../archive/spec/README.md) |

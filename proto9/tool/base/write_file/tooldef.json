@@ -1,0 +1,31 @@
+{
+ "name": "write_file",
+ "description": "Write text to a file under the cwd (only there). Makes missing folders. mode: new (default), replace, append.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "path": {
+    "type": "string",
+    "description": "the file, under the cwd (relative, or absolute under it)"
+   },
+   "content": {
+    "type": "string",
+    "description": "the text to write"
+   },
+   "mode": {
+    "type": "string",
+    "enum": [
+     "new",
+     "replace",
+     "append"
+    ],
+    "description": "new = fail if it is there (default); replace = write over it; append = add to its end"
+   }
+  },
+  "required": [
+   "path",
+   "content"
+  ],
+  "additionalProperties": false
+ }
+}

@@ -23,6 +23,8 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | v0.1.1 第5條 金鑰與每台機器自己的設定 | 第13條 | |
 | 使用者第 250 段（洞 160、162） | 第3條第二行（lib/<名>/） | |
 | 使用者第 250 段（洞 160） | 第14條（「安裝」節） | |
+| 使用者第 342 段③甲（只留 iface-check，iface-ls、iface-test、schema-check 送 archive、規範拿掉那三個名字） | 第2條 | 例子只剩 iface-check；照線 p9-iface-redo-1210 第三筆 `4d8656f1e`（`install` 只裝 iface-check） |
+| （跟著第 342 段③甲） | 第6條的例子 | `iface/tool` 靠的程式庫照③甲進了 archive，`iface/tool` 一起搬到 `proto9/archive/iface/`（`4d8656f1e`）；例子換成還在的 `iface/tooldef`、`iface/tools` |
 
 新檔每一條的來處（倒查用）：1＝v0.1.1 第1條；2～7＝v0.1.0 前六行；8、9＝v0.1.1 第2、3條；10＝v0.1.0 第8行；11＝v0.1.0 第7行；12、13＝v0.1.1 第4、5條；第3條第二行、第14條＝使用者第 250 段。共 14 條。
 
@@ -35,5 +37,5 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 列了誰、因為哪一條（兩個都拿不準、偏列）：
   - tooldef：第5條「$AOS_HOME/tool/：出廠的工具包，一包一個夾：tool/<包>/<工具>/（每支合tooldef介面）」。
   - kernel：第9條「src/放能被kernel exec起的原始碼夾」；第1條「kernel exec照env往下傳」。
-- 沒列的引用：沒有別的。第2、6條提到的 iface-check、iface/tool 是指令名、夾名的例子。
+- 沒列的引用：沒有別的。第2、6條提到的 iface-check、iface/tooldef、iface/tools 是指令名、夾名的例子。
 - 拿不準：這份自己寫「不是呼叫格式上的規範」，講的是裝完的佈局；第5、9條是「放什麼」的要求，要照 tooldef、kernel 才判得出一個東西該不該放進那個夾，所以照「偏列」列了。把這兩條當成說明、照舊不列，也說得通。

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-# llm-kernel: the llm kernel L of the agent-1207 prototype (spec-1208 llm-kernel.md, now llm kernel 0.3.0, on proc.md, hook.md, llm.md and the base spec's call rules) -- the `.exec` of a source folder S (S/.exec is a symlink to this file; S/llm/conf.json is its list of models and presets, the way to register them here, read at each start): run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and L/llm/.sock; the proc's calls (ctl stop, state, log) and "llm models|presets|status|call|queue|tokens|hook ...". A call goes through: its argv and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" sending at once, first come first sent), then the model -- another llm (a root and its argv; the key in its env) or an OpenAI chat completions URL asked by L itself (the key in the Authorization header). Exit codes: 0 answered, 1 not answered (the model failed, L stopping), 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: read from a 0600 file outside any root or from L's own env, never in argv, stdin, stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends (but a bad call) adds one JSON line to L/llm/ledger/<UTC date>; "llm tokens" adds them up. The proc's state (L/state): running, stopping; the llm kernel's own status ("llm status" = "llm state", the readable file L/llm/status, llm kernel 0.3.0): idle, busy, stopping; log lines "<time> llm: ..." on stderr (L/log), never the conversation. The parts are mixins: llmkconf (models, presets, reading a call), llmksend (the model, the ledger), llmkhook (hooks), with the shared constants in llmkbase (split 12-09, the 300-line limit).
+# llm-kernel: the llm kernel L of the agent-1207 prototype (spec-1208 llm-kernel.md, now llm kernel 0.3.0, on proc.md, hook.md, llm.md and the base spec's call rules) -- the `.exec` of a source folder S (S/.exec is a symlink to this file; S/llm/conf.json is its list of models and presets, the way to register them here, read at each start): run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and L/llm/.sock; the proc's calls (ctl stop, state, log) and "llm models|presets|status|call|queue|tokens|hook ...". A call goes through: its argv and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" sending at once, first come first sent), then the model -- another llm (a root and its argv; the key in its env) or an OpenAI chat completions URL asked by L itself (the key in the Authorization header). Exit codes: 0 answered, 1 not answered (the model failed, L stopping), 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: read from a 0600 file outside any root or from L's own env, never in argv, stdin, stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends (but a bad call) adds one JSON line to L/llm/ledger/<UTC date>; "llm tokens" adds them up. The proc's state (L/state): running, stopping; the llm kernel's own status ("llm status" = "llm state", the readable file L/llm/status, llm kernel 0.3.0): idle, busy, stopping, taken away when L ends (user 12-10 paragraph 343: who writes it takes it away); log lines "<time> llm: ..." on stderr (L/log), never the conversation. The parts are mixins: llmkconf (models, presets, reading a call), llmksend (the model, the ledger), prochook (hooks, shared with webchat), with the shared constants in llmkbase (split 12-09, the 300-line limit).
 import json, os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import aoslib as L
 import proclib as P
-from llmkbase import LIMIT, KILL_GRACE, DAY_RE, USAGE, Bad, utc_day
+from llmkbase import EVENTS, LIMIT, KILL_GRACE, DAY_RE, USAGE, Bad, utc_day
 from llmkconf import ConfMixin
-from llmkhook import HookMixin
+from prochook import HookMixin
 from llmksend import SendMixin
 
 
@@ -24,9 +24,8 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         self.n = 0
         self.children = set()
         self.ledger_lock = threading.Lock()
-        self.hooks = {}              # event -> {name: {"target", "blockable", "timeout"}} (kept in L/llm/hooks.json)
-        self.hookq, self.hook_worker, self.hook_busy = [], None, False
-        self.llm_status = None       # what L/llm/status holds now (idle|busy|stopping)
+        self.hook_setup('llm', EVENTS, os.path.join(self.dir, 'hooks.json'), 'llm kernel')   # L/llm/hooks.json
+        self.llm_status = None       # what L/llm/status holds now (idle|busy|stopping); 'ended' once it is taken away
 
     # ----- the calls of the llm domain -----
     def dom(self, argv, stdin, out):
@@ -89,7 +88,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         written); the proc's L/state holds only running / stopping (proclib)."""
         with self.cv:
             s = self.status_now()
-            if s != self.llm_status:
+            if s != self.llm_status and self.llm_status != 'ended':
                 self.llm_status = s
                 P.write_file(os.path.join(self.dir, 'status'), s + '\n')
 
@@ -110,7 +109,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         if self.stopping:            # rule 4: new ones while stopping: "stopping", 1
             self.ledger(row, t0, None, 1)
             return P.reply(out, 1, self.fail_text('stopping'))
-        blocked = self.gate({'llm': self.root, 'from': frm, 'preset': preset, 'model': model, 'args': merged})
+        blocked = self.gate('before_call', {'llm': self.root, 'from': frm, 'preset': preset, 'model': model, 'args': merged})
         if blocked:                  # rule 17: 5, not queued; in the ledger with rc 5
             self.ledger(row, t0, None, 5)
             return P.reply(out, 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}'))
@@ -183,6 +182,16 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         self.log(f'up: {self.root} (src {self.src}; {len(self.models)} models, {len(self.presets)} presets, '
                  f'at most {self.limit} at once)')
 
+    def down(self):
+        """Ended (its sockets gone): L/llm/status goes too, as an agent takes X/agent/status away -- the one who wrote a
+        domain's status file takes it away (user 12-10 paragraph 343, holes 213, 214); one left by a kill -9 stays."""
+        with self.cv:
+            self.llm_status = 'ended'
+        try:
+            os.unlink(os.path.join(self.dir, 'status'))
+        except OSError:
+            pass
+
     def stopping_now(self):
         with self.cv:
             self.cv.notify_all()        # the waiting ones answer "stopping"
@@ -206,11 +215,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         with self.cv:
             while self.q:
                 self.cv.wait(0.1)
-        end = time.time() + 2            # let the notify hooks run out (at most 2 s), then end what still runs
-        with self.cv:
-            while (self.hookq or self.hook_busy) and time.time() < end:
-                self.cv.wait(0.1)
-            self.hookq.clear()
+        self.hook_drain()                # let the notify hooks run out (at most 2 s), then end what still runs
         for p in list(self.children):
             L.killpg(p)
 

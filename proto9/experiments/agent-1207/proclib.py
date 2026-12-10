@@ -18,7 +18,7 @@ def reply(out, rc, text):
     front, unless the text already says whose it is, as the llm kernel's "llm kernel <L>: ..."); 3 is not a failure."""
     if text and not text.endswith('\n'):
         text += '\n'
-    if rc and rc != 3 and text and not text.startswith(('llm kernel ', L.ERR)):
+    if rc and rc != 3 and text and not text.startswith(('llm kernel ', 'webchat ', L.ERR)):
         text = L.ERR + text
     if text:
         out.write(text)
