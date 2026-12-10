@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.1.0, on proc.md, hook.md and the base spec's call rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat new|send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such conversation, 5 a person is needed. W/webchat/status: offline (second line: why), idle, busy, stopping -- taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/convs.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a conversation (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcconv (conversations and send), wcpage (the tab).
+# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.1.0, on proc.md, hook.md and the base spec's call rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat new|send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such conversation, 5 a person is needed. W/webchat/status: offline (second line: why), idle, busy, stopping -- taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/convs.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a conversation (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcconv (conversations and send), wcpage (the tab), prochook (hooks, shared with the llm kernel).
 import os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -10,9 +10,10 @@ import wcconf
 from wcbase import FEATURES, USAGE, Bad
 from wcconv import ConvMixin
 from wcpage import PageMixin
+from prochook import HookMixin
 
 
-class WebchatProc(ConvMixin, PageMixin, P.Proc):
+class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
     DOMAIN = 'webchat'
 
     def __init__(self, root, src, conf):
@@ -20,6 +21,10 @@ class WebchatProc(ConvMixin, PageMixin, P.Proc):
         self.src, self.conf = src, conf
         self.token = wcconf.read_token(conf)
         self.nsends = 0           # sends taken into the queue since W started (max_sends)
+        self.children = set()     # what a hook call started (killed when W ends)
+        self.hook_setup('webchat', ['before_send'], os.path.join(self.dir, 'hooks.json'), 'webchat proc')   # W/webchat/hooks.json
+        if 'hook' in conf['features']:
+            self.hooks_load()
         self.wstatus = None       # what W/webchat/status holds now; 'ended' once it is taken away
 
     def fail_text(self, msg):
@@ -44,8 +49,11 @@ class WebchatProc(ConvMixin, PageMixin, P.Proc):
             return self.c_ls(rest, out)
         if sub == 'rm':
             return self.c_rm(rest, out)
-        if sub in ('models', 'hook'):
+        if sub == 'models':
             raise Bad(f'this webchat proc has no {sub} (it does not offer it; see "webchat features")')
+        if sub == 'hook':
+            self.feature('hook', 'hook')
+            return self.h_hook(rest, out)
         if sub == 'forget':
             return self.c_forget(rest, out)
         if sub == 'queue' and not rest:
@@ -120,6 +128,9 @@ class WebchatProc(ConvMixin, PageMixin, P.Proc):
         with self.cv:
             while time.time() < end and any(j.cancel and not j.told and j.given_at for j in self.jobs.values()):
                 self.cv.wait(0.1)
+        self.hook_drain()
+        for p in list(self.children):
+            L.killpg(p)
 
     def down(self):
         self.page_down()

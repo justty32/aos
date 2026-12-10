@@ -1,31 +1,39 @@
-# llmkhook.py: the llm kernel's hooks (hook.md; llm kernel rules 15-19; from llm-kernel, 12-09: the 300-line limit) -- L/llm/hooks.json, llm hook ls|add|rm, the blockable before_call gate and the notify queue.
-import json, os, threading
+# prochook.py: the hooks of a proc's own domain (hook.md; llm kernel rules 15-19, webchat rule 12; from llmkhook.py of the llm kernel, 12-09) -- a mixin for a P.Proc that is given its domain, its events and its file at set-up (hook_setup): "<domain> hook ls|add|rm", the blockable gate and the notify queue.
+import json, os, re, threading, time
 
 import aoslib as L
 import proclib as P
-from llmkbase import EVENTS, EVENT_RE, HOOK_TIMEOUT
+
+EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
+HOOK_TIMEOUT = 60              # hook rules 8, 9
 
 
 class HookMixin:
-    """The hooks of the llm domain (a mixin of llm-kernel's LLMKernel)."""
+    """The hooks of a proc's domain (a mixin; self.cv, self.end, self.log, self.fail_text and self.children are the proc's)."""
 
-    # ----- hooks (hook.md; llm kernel rules 15-19) -----
+    def hook_setup(self, domain, events, path, what):
+        """domain: what the calls start with ("llm"); events: the only events there are; path: the hooks file;
+        what: how the events' owner is called in the message that lists them ("llm kernel")."""
+        self.hdomain, self.hevents, self.hpath, self.hwhat = domain, list(events), path, what
+        self.hooks = {}              # event -> {name: {"target", "blockable", "timeout"}} (kept in self.hpath)
+        self.hookq, self.hook_worker, self.hook_busy = [], None, False
+
     def hooks_load(self):
         try:
-            with open(os.path.join(self.dir, 'hooks.json'), encoding='utf-8') as fh:
+            with open(self.hpath, encoding='utf-8') as fh:
                 d = json.load(fh)
-            self.hooks = {ev: dict(hs) for ev, hs in d.items() if ev in EVENTS and isinstance(hs, dict)}
+            self.hooks = {ev: dict(hs) for ev, hs in d.items() if ev in self.hevents and isinstance(hs, dict)}
         except (OSError, ValueError, AttributeError):
             self.hooks = {}
 
     def hooks_save(self):
-        P.write_file(os.path.join(self.dir, 'hooks.json'), json.dumps(self.hooks, ensure_ascii=False))
+        P.write_file(self.hpath, json.dumps(self.hooks, ensure_ascii=False))
 
     def h_hook(self, argv, out):
         if not argv:
-            raise L.UsageError('usage: llm hook ls [-a] | llm hook <event> add|rm|ls ...')
+            raise L.UsageError(f'usage: {self.hdomain} hook ls [-a] | {self.hdomain} hook <event> add|rm|ls ...')
         if argv[0] == 'ls':
-            p = L.AP('llm hook ls')
+            p = L.AP(f'{self.hdomain} hook ls')
             p.add_argument('-a', '--all', action='store_true')
             a = p.parse_args(argv[1:])
             with self.cv:
@@ -34,24 +42,24 @@ class HookMixin:
         ev, rest = argv[0], argv[1:]
         if not EVENT_RE.match(ev):
             return P.reply(out, 2, self.fail_text(f'bad event id "{ev}": only letters, digits, _ and - (hook rule 3)'))
-        if ev not in EVENTS:          # rule 15: one event only
-            return P.reply(out, 1, self.fail_text(f'no event "{ev}" here; the events of the llm kernel are: '
-                                                  f'{" ".join(EVENTS)}'))
+        if ev not in self.hevents:          # llm kernel rule 15: only the events it names
+            return P.reply(out, 1, self.fail_text(f'no event "{ev}" here; the events of the {self.hwhat} are: '
+                                                  f'{" ".join(self.hevents)}'))
         if not rest:
-            raise L.UsageError(f'usage: llm hook {ev} add|rm|ls ...')
+            raise L.UsageError(f'usage: {self.hdomain} hook {ev} add|rm|ls ...')
         sub, rest = rest[0], rest[1:]
         if sub == 'ls' and not rest:
             with self.cv:
                 out.write(hook_lines(self.hooks, event=ev))
             return 0
         if sub == 'add':
-            p = L.AP(f'llm hook {ev} add')
+            p = L.AP(f'{self.hdomain} hook {ev} add')
             p.add_argument('-b', '--blockable', action='store_true')
             p.add_argument('-t', '--timeout', type=float, default=HOOK_TIMEOUT)
             p.add_argument('--name')
             p.add_argument('target')
             a = p.parse_args(rest)
-            bad = L.path_check(f'llm hook {ev} add', a.target, 'a hook is a root, a unix path (give an absolute one)')
+            bad = L.path_check(f'{self.hdomain} hook {ev} add', a.target, 'a hook is a root, a unix path (give an absolute one)')
             if bad:
                 return P.reply(out, bad[0], self.fail_text(bad[1]))
             if a.timeout <= 0:
@@ -82,26 +90,26 @@ class HookMixin:
                 self.hooks_save()
             self.log(f'hook {rest[0]} taken off {ev}')
             return 0
-        raise L.UsageError(f'usage: llm hook {ev} add [-b] [-t S] [--name N] <target> | rm <name> | ls')
+        raise L.UsageError(f'usage: {self.hdomain} hook {ev} add [-b] [-t S] [--name N] <target> | rm <name> | ls')
 
-    def call_hook(self, n, h, ev):
+    def call_hook(self, event, n, h, ev):
         ns = {}
         rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children,
-                                 env=dict(os.environ, AOS_HOOK_EVENT='before_call'), nostart=ns)
-        if 'why' in ns:     # hook rule 12, llm kernel rule 19: let it through; one English warning line in L/log
-            self.log(f'before_call hook {n} could not be started ({ns["why"]}); let the call through')
+                                 env=dict(os.environ, AOS_HOOK_EVENT=event), nostart=ns)
+        if 'why' in ns:     # hook rule 12, llm kernel rule 19, webchat rule 12: let it through; one English warning line in L/log
+            self.log(f'{event} hook {n} could not be started ({ns["why"]}); let the call through')
             return None
         return rc, out
 
-    def gate(self, data):
-        """rule 15: before_call -- the notify hooks queued (one line, hook rule 8), then the blockable ones in ls order:
+    def gate(self, event, data):
+        """llm kernel rule 15: the event -- the notify hooks queued (one line, hook rule 8), then the blockable ones in ls order:
         the first non-0 (a crash or a timeout too) blocks (hook rules 9-11). -> (name, reason) or None."""
         ev = json.dumps(data, ensure_ascii=False).encode()
         with self.cv:
-            hs = list(self.hooks.get('before_call', {}).items())
+            hs = list(self.hooks.get(event, {}).items())
             for n, h in hs:
                 if not h['blockable']:
-                    self.hookq.append((n, dict(h), ev))
+                    self.hookq.append((event, n, dict(h), ev))
             if self.hookq and self.hook_worker is None:
                 self.hook_worker = threading.Thread(target=self.hook_loop, daemon=True)
                 self.hook_worker.start()
@@ -109,7 +117,7 @@ class HookMixin:
         for n, h in hs:
             if not h['blockable']:
                 continue
-            res = self.call_hook(n, h, ev)
+            res = self.call_hook(event, n, h, ev)
             if res is None:
                 continue
             rc, out = res
@@ -126,9 +134,17 @@ class HookMixin:
                     if self.end.is_set():
                         return
                     self.cv.wait(0.5)
-                n, h, ev = self.hookq.pop(0)
+                event, n, h, ev = self.hookq.pop(0)
                 self.hook_busy = True
-            self.call_hook(n, h, ev)
+            self.call_hook(event, n, h, ev)
+
+    def hook_drain(self):
+        """At the end: let the notify hooks run out (at most 2 s), then drop what is left."""
+        end = time.time() + 2
+        with self.cv:
+            while (self.hookq or self.hook_busy) and time.time() < end:
+                self.cv.wait(0.1)
+            self.hookq.clear()
 
 
 def hook_lines(hooks, all_=False, event=None):

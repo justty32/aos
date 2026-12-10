@@ -117,14 +117,15 @@ class ConvMixin:
             raise Bad(f'the message is {n} characters, over the limit of {lim} (see "webchat limit"); nothing sent')
         timeout = got.get('timeout', self.conf['timeout'])
         with self.cv:
-            if cid is not None and cid not in self.convs['convs']:
-                return self.sent(out, t0, cid, frm, n, 4, f'no conversation {cid}', got)
-            if self.stopping:
-                return self.sent(out, t0, cid, frm, n, 1, 'stopping', got)
-            why = self.offline_why()
-            if why:
-                return self.sent(out, t0, cid, frm, n, 5 if self.human else 1, f'offline: {why}', got)
-            refused = self.before_queue(cid, frm, n)
+            refused = self.refuse_early(cid)
+        if refused:
+            return self.sent(out, t0, cid, frm, n, refused[0], refused[1], got)
+        if 'hook' in self.conf['features']:           # webchat rule 12: asked outside cv (a hook may take a while)
+            blocked = self.gate('before_send', {'webchat': self.root, 'from': frm, 'conv': cid, 'chars': n})
+            if blocked:                               # 5, not queued, not counted in max_sends
+                return self.sent(out, t0, cid, frm, n, 5, f'blocked by before_send hook {blocked[0]}: {blocked[1]}', got)
+        with self.cv:
+            refused = self.refuse_early(cid) or self.before_queue(cid, frm, n)
             if refused:
                 return self.sent(out, t0, cid, frm, n, refused[0], refused[1], got)
             c = self.convs['convs'].get(cid) if cid else None
@@ -144,9 +145,20 @@ class ConvMixin:
             cid = self.keep(job, r)
         return self.sent(out, t0, cid, frm, n, r['rc'], r['text'], got)
 
+    def refuse_early(self, cid):
+        """cv held: a send that cannot go on at all -> (rc, reason) or None (checked before the hook, and again after it)."""
+        if cid is not None and cid not in self.convs['convs']:
+            return 4, f'no conversation {cid}'
+        if self.stopping:
+            return 1, 'stopping'
+        why = self.offline_why()
+        if why:
+            return 5 if self.human else 1, f'offline: {why}'
+        return None
+
     def before_queue(self, cid, frm, n):
-        """cv held: a refusal before the queue -> (rc, reason) or None. The checks in order (step 3 adds the
-        before_send hook before the budget); the budget counts a send only when it is let through."""
+        """cv held: a refusal before the queue -> (rc, reason) or None. (The before_send hook was asked just before,
+        in c_send, so before the budget); the budget counts a send only when it is let through."""
         cap = self.conf['max_sends']
         if cap is not None and self.nsends >= cap:
             return 1, f'send budget used up (max_sends {cap}: this W takes no more sends; nothing sent)'
