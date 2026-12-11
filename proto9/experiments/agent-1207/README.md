@@ -115,8 +115,6 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | `aosargs.py` | 請求的字：會丟例外的 argparse（`UsageError`、`AP`）、話跟旗標（`parse_words`）、第3條a 的第一行（`argv_line`、`read_argv_line`）、`err_text`、`one_line`、絕對路徑檢查 `path_check` |
 | `aoslog.py` | proc 的 log：log 行、`X/log` 修剪、開 log、`X log` 的尾巴 |
 | `aospath.py` | 12-11：找旁邊的 `proto9/aos/`（`../aos` 或 `../../aos`）放進 `sys.path`，給 `AOS_DIR`、`AOS_BIN`；E 的模組要用 `aoswire`、`aosreq`、`aosmt` 都先 import 它 |
-| `aosfind.py` | 舊的（12-11 起沒有人用，等使用者點頭刪）：長 socket 路徑、怎麼叫、往下找 |
-| `aostrail.py` | 舊的（12-11 起沒有人用，等使用者點頭刪）：收尾 `\0exit N\n` 呼叫端這邊；現在在 `proto9/aos/` 的 `aoswire`、`aosreq` |
 | `aoscaller.py` | 呼叫端的一次呼叫：跑 `.exec`（`run_capture`：逾時、取消、「起不來」）、發請求（`req_capture`，交給 `proto9/aos/` 的 `aosreq`） |
 | `aosserve.py` | `.sock` 收的那邊：讀第一行、跑 handler、送收尾；停止收新連線、結束進行中的呼叫並等它們 |
 | `aosdata.py` | 找檔規則與 role JSON、JSON Schema 小子集（`validate`）、讀 tooldef（`read_tooldef`、`TOOL_NAME`） |
@@ -191,7 +189,6 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | `tests/34-ext-register.sh` | 第 34 節（12-09 第 337～340 段）：清單是登記的結果：清單寫了 eca 但 llm 不是 `eca-llm` 不登記、一行 warning；`add kernel` 建不起來時什麼都不登記；跑著時手改 `X/meta.json` 不改變實際；`eca-llm` 但清單沒寫 eca 照實登記；換回普通 llm 再起，eca 進 `ext-deleted` |
 | `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
 | `tests/fake-page` | 12-10：假分頁：照 W 的協定長輪詢、記憶體裡有很多段對話（p1、p2…），模式（echo、slow、notsent、sent、gone、human、vanish、calls…）從檔裡讀、測試中途可以改；測試的每一節都用它 |
-| `tests/shell.sh`、`tests/shell_pty.py` | 舊版特殊模式（不帶參數進的 zsh）的測試（12-11 已搬到 `proto9/aos/tests/`，這份等使用者點頭刪），自己開 pty、不用終端機，要 zsh；單獨跑 `tests/shell.sh [原型夾]`，`run.sh` 第 23 節也跑它 |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
 | `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
 

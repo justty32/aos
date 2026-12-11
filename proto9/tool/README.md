@@ -36,7 +36,6 @@ proto9/tool/
 │   ├── mdpath.py、refpath.py   照抄 proto8，程式沒改；12-10 mdpath.py 把一行一行的小零件（圍欄、標題、清單、表格）拆到 mdblock.py
 │   ├── fsguard.py   read_file、list_dir、write_file 共用：限時 15 秒、錯誤、種類名、找不到時指最近一個在的夾
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
-│   ├── call.py      叫一次、拆收尾（自己執行、.sock、.in/.out；長路徑走 /proc/self/fd）
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
 ├── test.sh
