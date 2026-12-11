@@ -2,6 +2,7 @@
 """Not a program: imported by iface-check (same folder). Nothing here names a kind: the kinds are the files
 kinds/NAME.json (NAME: lowercase letters, digits, -; not check, rules, timeout). A kind file is a JSON object:
   "how":        one English sentence for `kind ls` (what is looked at before any call, when nothing is called);
+  "via":        how each call goes: "req" (aos req: a request to the running target) or "exec" (aos exec: run it);
   "calls":      the calls it may make, each a list of words after the root (at least one word, no blanks);
   "ext":        optional: the name it is registered under in the target's top-level meta "ext" list;
   "first-line": optional: the first lines of the last call's stdout that count as this kind.
@@ -16,7 +17,7 @@ import ifacecall
 
 NAME = re.compile(r"[a-z0-9-]+\Z")
 NOT_NAMES = ("check", "rules", "timeout")
-KEYS = ("how", "calls", "ext", "first-line")
+KEYS = ("how", "via", "calls", "ext", "first-line")
 
 
 def folder(): return os.path.join(os.path.dirname(os.path.realpath(__file__)), "kinds")
@@ -42,7 +43,7 @@ def read_kind(p):
     if first is not None and (not isinstance(first, list) or not all(isinstance(x, str) for x in first) or not calls):
         raise Broken('%s: "first-line" must be a list of strings, and wants "calls"' % p)
     if not calls and ext is None: raise Broken('%s: neither "ext" nor "calls": nothing to tell it by' % p)
-    return {"how": how, "calls": [" ".join(c) for c in calls], "ext": ext, "first": first}
+    return {"how": how, "via": d.get("via"), "calls": [" ".join(c) for c in calls], "ext": ext, "first": first}
 
 
 def kinds():
@@ -86,8 +87,10 @@ def tell(name, k, target, judge, readonly):
     if not k["calls"]:
         judge.lines.append("%s: not of kind %s (not registered: its meta's \"ext\" does not list %s)" % (target, name, k["ext"]))
         return NOFIT
+    send = {"req": ifacecall.call, "exec": ifacecall.run}.get(k["via"])
+    if send is None: raise Broken('kind %s: "via" must be "req" or "exec"' % name)
     for i, c in enumerate(k["calls"]):
-        got = ifacecall.call(target, c.split(" "), judge)
+        got = send(target, c.split(" "), judge)
         if got is None:
             judge.lines.append("%s: not of kind %s (not registered, and nothing there answers `%s`)" % (target, name, c))
             return NOFIT

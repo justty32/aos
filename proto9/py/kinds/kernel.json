@@ -1,5 +1,6 @@
 {
-  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: kernel in that meta's \"ext\" list is a kernel, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) calls TARGET kernel ls: exit 0 is a kernel; nothing there answering it or another exit is not.",
+  "via": "req",
+  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: kernel in that meta's \"ext\" list is a kernel, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) sends the request \"kernel ls\" to TARGET: exit 0 is a kernel; nothing there answering it or another exit is not.",
   "ext": "kernel",
   "calls": [["kernel", "ls"]]
 }

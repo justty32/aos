@@ -27,8 +27,8 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   A bad one (or one naming an interface in both have and nohave) is simply not there.
   While mounted: p9ft --ctl MOUNTPOINT view [NAME[=IFACE],..] | unview NAME,..   (lists / sets / removes top
   folders; talks to MOUNTPOINT.ctl, the control socket next to the mount point)
-  To call a proc from inside its node folder: aoscall . agent say "hi"; a shell function for that:
-    say(){ aoscall . agent say "$*"; }
+  To call a proc from inside its node folder: aos req . agent say "hi"; a shell function for that:
+    say(){ aos req . agent say "$*"; }
   Stuck? fusermount3 -u MOUNTPOINT   (add -z when a shell still sits inside)'''
 
 

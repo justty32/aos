@@ -9,7 +9,7 @@ on the way here (a link back up: `kernel add` can make one) is not shown again, 
 A node folder holds its child nodes, plus
     @real  -> the real place (a link; cd there -- from there on it is the real body: what you write there is written)
     @state    a read-only copy of the real X/state when it is there (cat @state: running / stopping; gone = stopped)
-    .sock  -> the real X/.sock when it is there (so `aoscall . agent say hi` works from inside the node folder)
+    .sock  -> the real X/.sock when it is there (so `aos req . agent say hi` works from inside the node folder)
 Each node's list is kept for ttl seconds (0: read every time): a change on the disk shows at most ttl seconds later."""
 import os, threading, time
 

@@ -1,20 +1,20 @@
 #!/bin/bash
 # test.sh: checks the minimal tool pack (proto9/tool: base/ ten tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), the three file tools (test-files.sh, section 4f), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
 # usage: proto9/tool/test.sh PROTO [PACK [SCRATCH]] > out.txt 2>&1
-#   PROTO   a folder holding the agent-1207 prototype (kernel, aoscall, agent-src, fake-llm), e.g. a `git archive` copy of it
+#   PROTO   a folder holding the agent-1207 prototype (kernel, agent-src, fake-llm), e.g. a `git archive` copy of it
 #   PACK    the pack (holds base/ and lib/); default: the folder this script is in. PACK/../py/iface-check and
 #           PACK/../iface/tooldef are used for section 2 (as in the repo: proto9/tool, proto9/py, proto9/iface)
 #   SCRATCH where to make test-<time>-XXXX/ (left in place); default: ~/.aos/scratch/tool
 # Needs no network and no real model; starts one kernel and kills only what it started.
 [ -n "${TOOL_TEST_CAPPED:-}" ] || TOOL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
-for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done      # also AOS_HOME
 umask 022
 . "$(dirname "$(realpath "$0")")/../experiments/agent-1207/tests/nocli.sh" && nocli_path tool/test.sh || exit 2     # no real claude, codex or pi on PATH
 if [ $# -lt 1 ] || [ $# -gt 3 ]; then echo "usage: test.sh PROTO [PACK [SCRATCH]]"; exit 2; fi
 PROTO=$(cd "$1" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $1"; exit 2; }
 PACK=$(cd "${2:-$(dirname "$(realpath "$0")")}" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $2"; exit 2; }
 SCR=${3:-$HOME/.aos/scratch/tool}
-for x in kernel aoscall agent-src fake-llm; do
+for x in kernel agent-src fake-llm; do
   [ -x "$PROTO/$x" ] || { echo "error: test.sh: $PROTO/$x is missing (PROTO must be the agent-1207 prototype)"; exit 2; }
 done
 [ -d "$PACK/base" ] && [ -f "$PACK/lib/aostool/__init__.py" ] || { echo "error: test.sh: $PACK has no base/ and lib/aostool/"; exit 2; }
@@ -23,7 +23,10 @@ W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") && W=$(cd "$W" && pwd) ||
 nocli_scratch tool/test.sh "$W" || { rmdir "$W"; exit 2; }
 echo "scratch: $W"
 TOOLS="now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file"
-C=$PROTO/aoscall
+AOSD=$(cd "$PACK/../aos" 2>/dev/null && pwd) || { echo "error: test.sh: no $PACK/../aos (the aos command)"; exit 2; }
+export PATH=$AOSD:$PATH
+mkdir -p "$W/bin"
+printf '#!/bin/sh\nexec "%s" req "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/rq"; chmod +x "$W/bin/rq"; C=$W/bin/rq
 PASS=0; FAIL=0; KPID=
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
 no() { FAIL=$((FAIL+1)); echo "FAIL $1${2:+ -- $2}"; }
@@ -150,7 +153,7 @@ OUT=$(printf '{}' | "$W/nolib/base/now/.exec" 2>&1); RC=$?
 want "3.28 without lib/aostool in a folder above -> exit 1, error: ModuleMissing" 1 '^now: error: ModuleMissing '
 
 echo; echo "# 4. on running agents (the prototype; fake model)"
-# a long kernel root, so the agents' .sock paths pass the 108-byte limit of unix sockets (call.py goes through /proc/self/fd)
+# a long kernel root, so the agents' .sock paths pass the 108-byte limit of unix sockets (aos req goes through /proc/self/fd)
 K=$W/$(printf 'k%.0s' $(seq 1 60))/K; mkdir -p "$(dirname "$K")"
 "$PROTO/kernel" "$K" > "$W/kernel.out" 2>&1 & KPID=$!
 waitfor '[ -S "$K/.sock" ]' 300 && ok "4.1 kernel K is up" || no "4.1 kernel K is up" "$(head -3 "$W/kernel.out")"
@@ -214,20 +217,10 @@ OUT=$("$C" "$A" agent ask "use mail_send {\"to\": \"$B\", \"status\": \"PROGRESS
 want "4.31 the model calls mail_send" 0 'tool results: [0-9]+'
 tc "$B" mail_ls '{"new": true}'; want "4.32 bob got the model's letter, from alice" 0 "	PROGRESS	$A	[^	]+	from the model$"
 
-# lib/aostool/call.py finds what to call by base spec 0.3.0 call rule 4 (deep first; round 15): a domain grown in
-# alice's own folder is reached; ".." is not walked; a plain file comes last
-pc() { OUT=$(printf '' | python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from aostool import call
-try:
-    rc, out = call.call(sys.argv[2], sys.argv[3:])
-except call.NotRunning as e:
-    print("NotRunning: %s" % e); sys.exit(99)
-sys.stdout.write(out.decode()); sys.exit(rc)' "$TP/lib" "$@" 2>&1); RC=$?; }
-mkdir -p "$A/llm" && printf '#!/bin/sh\necho "llm/call of alice got: $*"\n' > "$A/llm/call" && chmod +x "$A/llm/call"
-pc "$A" llm call hi; want "4.33 call.py (rule 4, deep first): alice grows \$A/llm/call; call(A, llm call hi) reaches it" 0 '^llm/call of alice got: hi$'
-pc "$A/llm" call hi; want "4.34 ... call(A/llm, call hi) is the same" 0 '^llm/call of alice got: hi$'
-pc "$A" llm .. llm call; [ "$RC" != 0 ] && ! printf '%s' "$OUT" | grep -q 'llm/call of' && ok "4.35 ... '..' is not walked: call(A, llm .. llm call) goes to alice itself (not a path), rc $RC" || no "4.35 .. not walked" "rc=$RC: $OUT"
-pc "$A" state; want "4.36 ... call(A, state): the readable A/state comes last, alice answers (running)" 0 '^running$'
-pc "$W/nobody" agent mail ls; want "4.37 ... nothing there -> NotRunning (the mail tools say AgentDown)" 99 '^NotRunning: nothing to call'
+# no aos to call: neither $AOS_HOME/bin/aos nor aos on PATH -> the mail tools say AosMissing
+NOAOS=$W/noaos; mkdir -p "$NOAOS"; ln -s "$(command -v python3)" "$NOAOS/python3"
+OUT=$(cd "$D" && printf '{}' | env -i PATH="$NOAOS" AOS_AGENT_SELF="$A" "$TP/base/mail_ls/.exec" 2>&1); RC=$?
+want "4.33 no AOS_HOME and no aos on PATH: mail_ls -> AosMissing" 1 '^mail_ls: error: AosMissing '
 
 # replying to a letter already read and gone (user 12-10 paragraph 360; mail rule 7's way: --to, and "re" in the -j JSON)
 tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"REQUEST\", \"title\": \"read and gone\", \"keep\": true}"; GN=$(printf '%s\n' "$OUT" | tail -1)

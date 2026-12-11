@@ -55,17 +55,18 @@ class Judge:
         raise Broken("timed out: waited %gs in all, still waiting for %s (checking %s)" % (self.seconds, who, target))
 
     # ---- running one checker -----------------------------------------------------------------------------------
-    def run(self, argv, target):
+    def run(self, argv, target, want_err=False):
         """Run argv inside the deadline, stdin empty, stderr dropped: (exit code or the OSError from starting it,
-        stdout as text). Past the deadline its whole group is taken down and the check cannot be told (rule 3)."""
+        stdout as text); with want_err stderr is caught and given as a third item (text; "" when it did not start). Past the deadline its whole group is taken down and the check cannot be told (rule 3)."""
         left = self.deadline - time.monotonic()
         if left <= 0: self.late(argv[0], target)
-        try: p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        try: p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE if want_err else subprocess.DEVNULL,
                                   start_new_session=True, env=self.env)
-        except OSError as e: return e, ""
+        except OSError as e: return (e, "", "") if want_err else (e, "")
         RUNNING.append(p.pid)
         try:
-            so, _ = p.communicate(timeout=left)
+            so, se = p.communicate(timeout=left)
         except subprocess.TimeoutExpired:
             kill_group(p.pid)
             try: p.communicate(timeout=1)
@@ -73,7 +74,8 @@ class Judge:
             p.wait()
             self.late(argv[0], target)
         finally: RUNNING.remove(p.pid)
-        return p.returncode, (so or b"").decode("utf-8", "replace")
+        out = (so or b"").decode("utf-8", "replace")
+        return (p.returncode, out, (se or b"").decode("utf-8", "replace")) if want_err else (p.returncode, out)
 
     def verdict(self, r, so, target, a):
         if isinstance(r, OSError): why = "cannot run: %s" % r.strerror

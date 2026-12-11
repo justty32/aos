@@ -7,9 +7,11 @@
 寄件人一律是信箱的主人（mail 第1條），所以這幾支不收「寄件人」。標題放進 -j 的 JSON（第十七輪以前 argv 不能帶空白；基礎通用規範 0.4.0 第3條a 起可以帶，這裡照舊走 -j）。"""
 import json
 import os
+import shutil
+import subprocess
 import sys
 
-from aostool import call, toolio
+from aostool import toolio
 
 
 def argv_of(op, a):
@@ -39,6 +41,16 @@ def argv_of(op, a):
     return ["show"] + (["--keep"] if a.get("keep") else []) + [str(a["n"])], b""
 
 
+def _aos():
+    """The aos command: $AOS_HOME/bin/aos when it is executable, else aos on PATH, else None."""
+    home = os.environ.get("AOS_HOME", "")
+    if home:
+        p = os.path.join(home, "bin", "aos")
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return shutil.which("aos")
+
+
 def main(op, here):
     """mail_<op> 的 .exec 叫這裡；here＝工具自己的夾。"""
     toolio.start("mail_" + op)
@@ -47,17 +59,26 @@ def main(op, here):
     me = os.environ.get("AOS_AGENT_SELF", "")
     if not me.startswith("/"):
         toolio.die("SelfMissing", "AOS_AGENT_SELF is not set (an agent sets it when it runs its tools)")
+    aos = _aos()
+    if aos is None:
+        toolio.die("AosMissing", "no aos: neither $AOS_HOME/bin/aos nor aos on PATH")
     try:
-        rc, out = call.call(me, ["agent", "mail"] + argv, data)
-    except call.NotRunning as e:
-        toolio.die("AgentDown", "the agent %s is not running: %s" % (me, e))
+        p = subprocess.run([aos, "req", me, "agent", "mail"] + argv, input=data, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=120)
+    except subprocess.TimeoutExpired:
+        toolio.die("CallFailed", "timed out after 120 s")
     except OSError as e:
         toolio.die("CallFailed", "calling %s: %s" % (me, getattr(e, "strerror", None) or e))
+    rc, out = p.returncode, p.stdout
+    if rc in (126, 127):                       # aos itself could not reach the agent: its stderr line starts with "aos: "
+        for line in p.stderr.decode("utf-8", "replace").splitlines():
+            if line.startswith("aos: "):
+                toolio.die("AgentDown", line[5:])
     if op == "send" and rc != 0 and "re" in a and b"no received letter" in out:
         out = out.rstrip(b"\n") + (b'\nmail_send: a letter read without keep is gone: to answer it, give "to" (its "from:" '
                                    b'line) and "re_id" (its "id:" line), as mail_show printed them, instead of "re"\n')
     if op == "ls" and rc == 0 and not out.strip():
         out = b"[no letters]\n"                   # 信箱空的時候 mail ls 什麼都不印；給模型一句，免得它以為沒跑
-    sys.stdout.buffer.write(out)
+    sys.stdout.buffer.write(out + p.stderr)
     sys.stdout.flush()
     sys.exit(rc)

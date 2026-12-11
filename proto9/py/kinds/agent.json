@@ -1,5 +1,6 @@
 {
-  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: agent in that meta's \"ext\" list is an agent, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) calls TARGET agent status: exit 0 with a first line of idle, busy, paused or stopping is an agent; nothing there answering it, another exit or another first line is not.",
+  "via": "req",
+  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: agent in that meta's \"ext\" list is an agent, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) sends the request \"agent status\" to TARGET: exit 0 with a first line of idle, busy, paused or stopping is an agent; nothing there answering it, another exit or another first line is not.",
   "ext": "agent",
   "calls": [["agent", "status"]],
   "first-line": ["idle", "busy", "paused", "stopping"]

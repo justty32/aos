@@ -42,7 +42,7 @@ cd ~/.aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號�
 - 每個節點夾裡：子節點、`@state`（真的 `X/state` 的**唯讀副本**，`cat @state` 看 running；停了就沒有）、`.sock`（藏著，連到真的 `X/.sock`）、`@real`（連到真的位置）。
 - **`@real` 是讓你過去真的位置的：`cd @real` 之後就是真的本體，在那裡寫就是真的寫。** 掛載本身是唯讀的（`mkdir`、`touch`、`echo x > @state` 都被拒）。
 - **繞圈**：連結指回路上已經走過的節點（例如 `lp/kernel/procs/back → lp`）不列，`find` 停得下來。同一個真位置在同一個夾裡只出現一次。
-- **連結指進掛載本身**（在掛載裡的節點夾打 `aoscall K kernel add $PWD` 就會有）：不列，log 記一行 warning；整個掛載不會卡住。
+- **連結指進掛載本身**（在掛載裡的節點夾打 `aos req K kernel add $PWD` 就會有）：不列，log 記一行 warning；整個掛載不會卡住。
 
 ## 多久看得到變化
 
@@ -50,10 +50,10 @@ cd ~/.aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號�
 
 ## 在節點夾裡叫那隻 proc
 
-站在節點夾裡打 `aoscall . agent say "hi"`（`.sock` 會把呼叫帶到那隻 proc）。想少打字，可以自己把這個函式貼進殼設定（`~/.zshrc`、`~/.bashrc`），p9ft 不替你改：
+站在節點夾裡打 `aos req . agent say "hi"`（`.sock` 會把呼叫帶到那隻 proc）。想少打字，可以自己把這個函式貼進殼設定（`~/.zshrc`、`~/.bashrc`），p9ft 不替你改：
 
 ```sh
-say(){ aoscall . agent say "$*"; }
+say(){ aos req . agent say "$*"; }
 ```
 
 之後在節點夾裡打 `say hello, how are you` 就行。光打 `say`、不用任何設定就能用的做法沒有做。

@@ -20,14 +20,15 @@ if [ -n "${2:-}" ]; then
 else
   P=$S/repo/proto9/experiments/agent-1207 PY=$S/repo/proto9/py
   if REPO=$(git -C "$HERE" rev-parse --show-toplevel 2> /dev/null); then
-    git -C "$REPO" archive HEAD proto9/experiments/agent-1207 proto9/py | tar -x -C "$S/repo"
+    git -C "$REPO" archive HEAD proto9/experiments/agent-1207 proto9/py proto9/aos | tar -x -C "$S/repo"
   else
     cp -r "$HERE/../../experiments/agent-1207" "$S/repo/proto9/experiments/" && { [ ! -d "$HERE/../../py" ] || cp -r "$HERE/../../py" "$S/repo/proto9/"; }
   fi
 fi
 . "$P/tests/nocli.sh"
 nocli_path test.sh || exit 2
-export PATH=$P:$PATH        # kernel, aoscall
+AOSD=$(cd "$P/../../aos" 2> /dev/null && pwd) || { echo "error: no $P/../../aos (the aos command)"; exit 2; }
+export PATH=$AOSD:$P:$PATH        # aos, kernel
 K=$S/K M=$S/tmnt PASS=0 FAIL=0 KPID= FPID=
 ROOT=$K
 ok() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS: $1"; else FAIL=$((FAIL + 1)); echo "FAIL: $1"; fi; }
@@ -52,7 +53,7 @@ for n in workman-1 lead-a helper-1; do ln -s "$P/defs/alice" "$S/defs/$n"; done 
 for n in workman-2 boss; do ln -s "$P/defs/human" "$S/defs/$n"; done                  # human does not: an agent only
 kernel "$K" > /dev/null 2>&1 & KPID=$!
 for _ in $(seq 50); do [ -S "$K/.sock" ] && break; sleep 0.1; done
-X() { T aoscall "$@" > /dev/null 2>&1; }
+X() { T aos req "$@" > /dev/null 2>&1; }
 X "$K" kernel exec "$S/defs/department-a"; X "$K" kernel exec "$S/defs/boss"
 D=$K/kernel/procs/department-a
 for _ in $(seq 50); do [ -S "$D/kernel/.sock" ] && break; sleep 0.1; done
@@ -86,10 +87,10 @@ ok "read-only: mkdir refused" "! mkdir $M/normals/x 2> /dev/null"
 ok "read-only: a file cannot be made" "! touch $M/normals/x 2> /dev/null"
 
 echo "== calling from inside a node folder (.sock link)"
-show "cd $M/normals/department-a/group-1/workman-1 && aoscall . agent say 'hello, how are you'; echo exit \$?"
-ok "aoscall . agent ask from inside the node" "(cd $M/normals/department-a/group-1/workman-1 && T aoscall . agent ask 'hi there') | grep -q ."
-ok "aoscall . kernel ls from a kernel node" "[ \"\$(cd $M/normals/department-a && T aoscall . kernel ls | sort | tr '\n' ' ')\" = 'group-1 lead-a ' ]"
-ok "aoscall . state" "[ \"\$(cd $M/agents/boss && T aoscall . state)\" = running ]"
+show "cd $M/normals/department-a/group-1/workman-1 && aos req . agent say 'hello, how are you'; echo exit \$?"
+ok "aos req . agent ask from inside the node" "(cd $M/normals/department-a/group-1/workman-1 && T aos req . agent ask 'hi there') | grep -q ."
+ok "aos req . kernel ls from a kernel node" "[ \"\$(cd $M/normals/department-a && T aos req . kernel ls | sort | tr '\n' ' ')\" = 'group-1 lead-a ' ]"
+ok "cat ./@state" "[ \"\$(cd $M/agents/boss && T cat ./@state)\" = running ]"
 
 echo "== reads after a change (within the 1 s cache)"
 X "$G" kernel exec "$P/defs/alice"

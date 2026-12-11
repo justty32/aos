@@ -1,5 +1,6 @@
 {
-  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: eca in that meta's \"ext\" list is an eca agent, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) calls TARGET eca ext ls: exit 0 is an eca agent; nothing there answering it or another exit is not.",
+  "via": "req",
+  "how": "Looks at TARGET/.aosm and the meta its \"meta\" points to: eca in that meta's \"ext\" list is an eca agent, nothing called. Otherwise (no .aosm, no meta, not readable, not listed) sends the request \"eca ext ls\" to TARGET: exit 0 is an eca agent; nothing there answering it or another exit is not.",
   "ext": "eca",
   "calls": [["eca", "ext", "ls"]]
 }

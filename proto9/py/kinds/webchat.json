@@ -1,5 +1,6 @@
 {
-  "how": "Calls TARGET webchat status: exit 0 with a first line of offline, idle, busy or stopping is a webchat proc; nothing there answering it, another exit or another first line is not.",
+  "via": "req",
+  "how": "Sends the request \"webchat status\" to TARGET: exit 0 with a first line of offline, idle, busy or stopping is a webchat proc; nothing there answering it, another exit or another first line is not.",
   "calls": [["webchat", "status"]],
   "first-line": ["offline", "idle", "busy", "stopping"]
 }

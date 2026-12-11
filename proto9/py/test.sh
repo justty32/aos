@@ -17,6 +17,7 @@ ic() { OUT=$(HOME="$W/home" "$HERE/iface-check" "$@" 2>"$W/stderr"); RC=$?; ERR=
 want() { if [ "$RC" = "$2" ] && printf '%s\n' "$OUT" | grep -Eq -- "$3" && [ -z "$ERR" ]; then ok "$1"
          else no "$1" "rc=$RC (want $2): $OUT${ERR:+ / stderr: $ERR}"; fi; }
 x() { printf '#!/bin/sh\n%s\n' "$2" > "$1" && chmod +x "$1"; }   # x FILE SHELL-LINE: a small checker
+PATH=$HERE/../aos:$PATH; export PATH
 cd "$W" || exit 2
 T=$W/t; mkdir -p "$T"; echo hi > "$T/f"; mkdir -p "$T/d"
 
@@ -140,6 +141,31 @@ want "7.25 a meta path starting with \$AOS_HOME/" 0 '^ok$'
 rm -f "$L/meta.json"; printf '{"description": "x", "meta": {"other": "y"}}' > "$L/.aosm"; ic iface check "$L" "$TL"; want "7.26 other keys in .aosm and \"meta\": read, nothing changes" 0 '^ok$'
 
 echo "# 8. rules, readonly, kind (rules 7-9)"
+# fake DIR [FIRST-LINE]: DIR with a .sock answering agent status and webchat status with FIRST-LINE (default idle), kernel ls with nothing (a small server, FK); it notes each request in DIR.called
+FK=$W/fk.py; PIDS=
+cat > "$FK" <<'PYEOF'
+import socket, sys, time
+p, first, log = sys.argv[1], sys.argv[2], sys.argv[3]
+s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(4)
+open(p + ".up", "w").close()
+while True:
+    c, _ = s.accept(); line = b""
+    while not line.endswith(b"\n"):
+        b = c.recv(4096)
+        if not b: break
+        line += b
+    cmd = line.decode().strip()
+    with open(log, "a") as fh: fh.write(cmd + "\n")
+    if first == "SLEEP": time.sleep(5)
+    if cmd in ("agent status", "webchat status"): r = first + "\nsecond line\n\0exit 0\n"
+    elif cmd == "kernel ls": r = "\0exit 0\n"
+    else: r = "unknown call: " + cmd + "\n\0exit 1\n"
+    try: c.sendall(r.encode())
+    except OSError: pass
+    c.close()
+PYEOF
+fake() { mkdir -p "$1"; python3 "$FK" "$1/.sock" "${2:-idle}" "$1.called" & PIDS="$PIDS $!"
+  for _ in $(seq 50); do [ -e "$1/.sock.up" ] && break; sleep 0.1; done; }
 ic iface rules; want "8.1 rules: readonly and kind, NAME TAB ACTIONS TAB words" 0 $'^readonly\tls,add,rm\t'
 DEF=$'agent status\neca ext ls\nkernel ls\nwca ext ls\nwebchat status'
 ic iface readonly ls; [ $RC = 0 ] && [ "$OUT" = "$DEF" ] && ok "8.2 readonly ls at first: the calls the kinds make" || no "8.2" "$OUT"
@@ -157,8 +183,8 @@ ic iface check nokind "$T/f"; want "8.13 a kind not on kind ls -> 2, lists the k
 
 WK=$W/wk; mkdir -p "$WK/w"; x "$WK/w/.exec" "echo called > \"$WK/w.called\""; printf '{"meta": "meta.json"}' > "$WK/w/.aosm"; printf '{"ext": ["wca"]}' > "$WK/w/meta.json"
 ic iface check wca "$WK/w"; [ "$RC" = 0 ] && [ "$OUT" = ok ] && [ ! -e "$WK/w.called" ] && ok "8.14 wca listed in the meta's ext -> ok, nothing called" || no "8.14" "rc=$RC $OUT $(ls "$WK")"
-x "$WK/wc" 'case "$*" in "webchat status") echo idle;; *) exit 1;; esac'; ic iface check webchat "$WK/wc"; want "8.15 webchat status answering idle -> webchat, ok" 0 '^ok$'
-x "$WK/wr" 'case "$*" in "webchat status") echo running;; *) exit 1;; esac'; ic iface check webchat "$WK/wr"; want "8.16 webchat status answering running -> 1, not of kind webchat" 1 "not of kind webchat .*'running'"
+fake "$WK/wc" idle; ic iface check webchat "$WK/wc"; want "8.15 webchat status answering idle -> webchat, ok" 0 '^ok$'
+fake "$WK/wr" running; ic iface check webchat "$WK/wr"; want "8.16 webchat status answering running -> 1, not of kind webchat" 1 "not of kind webchat .*'running'"
 
 echo "# 9. the interfaces next door (proto9/iface) through iface-check"
 IF=$(cd "$HERE/../iface" 2>/dev/null && pwd)
