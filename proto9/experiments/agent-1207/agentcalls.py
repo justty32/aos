@@ -1,8 +1,8 @@
-# agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock -- the proc's own (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, and "agent ..." dispatched to the parts, with "agent history ..."; a mixin of agent.Agent.
-import copy, json, os
+# agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock -- the proc's own (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, and "agent ..." dispatched to the parts, a mixin of agent.Agent.
+import os
 
 import aoslib as L
-from agentbase import ASK_TIMEOUT, COMPACT_KEEP, from_check, not_absolute, parse_range, read_file, read_text, reply
+from agentbase import ASK_TIMEOUT, COMPACT_KEEP, from_check, not_absolute, read_file, read_text, reply
 
 
 class CallsMixin:
@@ -84,6 +84,7 @@ class CallsMixin:
             p = L.AP(f'agent {sub}')
             p.add_argument('--queue', action='store_true')
             p.add_argument('--from', dest='frm')     # agent rule 35: who said it (an absolute root; not checked)
+            p.add_argument('--image', action='append', default=[])     # agent rule 62: a picture, an absolute path; can be given again
             if sub == 'ask':
                 p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
                 p.add_argument('-k', '--keep-waiting', action='store_true')    # rule 14: do not end when the round stops
@@ -99,12 +100,17 @@ class CallsMixin:
                 return reply(out, *from_check(a.frm))
             frm = os.path.normpath(a.frm) if a.frm else None
             text = read_text(a.text, stdin)
-            if not text.strip():
+            if not text.strip() and not a.image:      # agent rule 62: with a picture the words can be none
                 raise L.UsageError(f'agent {sub}: empty message (give it in argv or on stdin)')
+            media = []
+            if a.image:      # taken in before the message is: one that is not right = the message is not taken (exit 2)
+                rc, media = self.media_take(a.image)
+                if rc:
+                    return reply(out, rc, media)
             if sub == 'ask':
-                rc, ans = self.ask(text, a.queue, a.timeout, a.keep_waiting, frm)
+                rc, ans = self.ask(text, a.queue, a.timeout, a.keep_waiting, frm, media)
                 return reply(out, rc, ans)
-            return reply(out, *self.say(text, a.queue, frm=frm))
+            return reply(out, *self.say(text, a.queue, frm=frm, media=media))
         if sub == 'listen':
             if len(rest) != 1:
                 raise L.UsageError('usage: agent listen <id>')
@@ -208,89 +214,3 @@ class CallsMixin:
                 raise L.UsageError('usage: agent emit <event>   (the content on stdin)')
             return reply(out, *self.emit(rest[0], stdin.read()))
         raise L.UsageError(f'agent: unknown command "{sub}"')
-
-    def h_history(self, argv, stdin, out):
-        if not argv:
-            raise L.UsageError('usage: agent history ls|append|rm|set|summarize ...')
-        sub, rest = argv[0], argv[1:]
-        if sub == 'ls':
-            p = L.AP('agent history ls')
-            p.add_argument('range', nargs='?')
-            p.add_argument('-a', '--all', action='store_true')
-            p.add_argument('-n', type=int)
-            p.add_argument('-l', '--long', action='store_true')
-            p.add_argument('-j', '--json', action='store_true')
-            p.add_argument('--tools', choices=['skip', 'brief', 'full'], default='brief')
-            a = p.parse_args(rest)
-            with self.cv:
-                h = copy.deepcopy(self.history)
-            if a.range:
-                idx = parse_range(a.range, len(h))
-            elif a.all:
-                idx = list(range(len(h)))
-            else:
-                k = 20 if a.n is None else max(a.n, 0)
-                idx = list(range(max(len(h) - k, 0), len(h)))
-            for i in idx:
-                e = h[i]
-                calls = e.get('calls') or []
-                if a.tools == 'skip' and (e['role'] == 'tool' or (calls and not e.get('text'))):
-                    continue
-                if a.json:
-                    if a.tools == 'skip':
-                        e.pop('calls', None)
-                    out.write(json.dumps(e, ensure_ascii=False) + '\n')
-                    continue
-                t = e.get('text', '')
-                if e['role'] == 'tool' and a.tools == 'brief':
-                    t = f'{e.get("name") or e.get("id")}: {"ok" if e.get("ok", True) else "failed"}'
-                elif calls and a.tools == 'brief':
-                    t = (t + ' ' if t else '') + '[call ' + ', '.join(str(c.get('name')) for c in calls) + ']'
-                elif calls and a.tools == 'full':
-                    t = (t + ' ' if t else '') + 'calls=' + json.dumps(calls, ensure_ascii=False)
-                t = t.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
-                if not a.long and len(t) > 200:
-                    t = t[:200] + '...'
-                role = e['role'] + (f' (from {e["from"]})' if e.get('from') else '')     # agent rule 37 (the form is ours)
-                out.write(f'{i + 1}\t{role}\t{t}\n')
-            return 0
-        if sub == 'append':
-            p = L.AP('agent history append')
-            p.add_argument('--role', choices=['user', 'assistant', 'tool'], default='user')
-            p.add_argument('--id', default='')
-            a = p.parse_args(rest)
-            e = {'role': a.role, 'text': stdin.read().decode('utf-8', 'replace').rstrip('\n')}
-            if a.role == 'tool':
-                e['id'] = a.id
-            with self.cv:
-                self.history.append(e)
-                out.write(f'{len(self.history)}\n')
-            return 0
-        if sub == 'rm':
-            if len(rest) != 1:
-                raise L.UsageError('usage: agent history rm <range>')
-            with self.cv:
-                idx = parse_range(rest[0], len(self.history))
-                del self.history[idx[0]:idx[-1] + 1]
-            return 0
-        if sub == 'set':
-            if len(rest) != 1:
-                raise L.UsageError('usage: agent history set <n>')
-            text = stdin.read().decode('utf-8', 'replace').rstrip('\n')
-            with self.cv:
-                i = parse_range(rest[0], len(self.history))
-                if len(i) != 1:
-                    raise L.UsageError('agent history set takes one line number')
-                self.history[i[0]]['text'] = text
-            return 0
-        if sub == 'summarize':
-            p = L.AP('agent history summarize')
-            p.add_argument('--role', choices=['user', 'assistant'], default='user')
-            p.add_argument('range')
-            a = p.parse_args(rest)
-            text = stdin.read().decode('utf-8', 'replace').rstrip('\n')
-            with self.cv:
-                idx = parse_range(a.range, len(self.history))
-                self.history[idx[0]:idx[-1] + 1] = [{'role': a.role, 'text': text}]
-            return 0
-        raise L.UsageError(f'agent history: unknown command "{sub}"')

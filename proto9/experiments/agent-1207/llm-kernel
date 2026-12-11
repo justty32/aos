@@ -104,6 +104,10 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
                 raise Bad('stdin is not JSON (it is {"system", "history", "tools"})')
             if not isinstance(req, dict):
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
+            if 'image' not in self.models[model]['media']:      # only "history" is looked at: a round's pictures are in it too
+                for n, e in enumerate(req.get('history') or [], 1):
+                    if isinstance(e, dict) and e.get('media'):
+                        raise Bad(f'model "{model}" does not accept images (history entry {n})')
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # rule 12: a bad call is not in the ledger
         row = {'from': frm, 'preset': preset, 'model': model}

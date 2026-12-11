@@ -62,6 +62,9 @@ class ConfMixin:
         flags = m.get('flags', [k for k, _ in FLAGS.values()])
         if not isinstance(flags, list) or any(f not in [k for k, _ in FLAGS.values()] for f in flags):
             return f'"flags" lists some of {", ".join(k for k, _ in FLAGS.values())}'
+        media = m.get('media', [])
+        if not isinstance(media, list) or any(x != 'image' for x in media):
+            return '"media" is a list; the only kind is "image" (["image"] = the model takes pictures)'
         key = None
         if m.get('key_file') is not None:      # rule 6: a file outside any root, 0600
             kf = m['key_file']
@@ -83,7 +86,7 @@ class ConfMixin:
             if key is None:
                 return f'its key is to come from ${m["key_env"]}, which is not set'
         self.models[name] = {'name': name, 'about': str(m.get('about', '')).replace('\t', ' ').replace('\n', ' '),
-                             'llm': m.get('llm'), 'openai': m.get('openai'), 'flags': flags,
+                             'llm': m.get('llm'), 'openai': m.get('openai'), 'flags': flags, 'media': media,
                              'efforts': m.get('efforts'), 'key_to_env': str(m.get('key_to_env') or KEY_TO_ENV),
                              'timeout': m.get('timeout') if isinstance(m.get('timeout'), (int, float)) else MODEL_TIMEOUT}
         if key:

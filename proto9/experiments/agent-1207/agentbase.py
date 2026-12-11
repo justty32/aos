@@ -29,6 +29,8 @@ MAIL_EXEC = os.path.join(HERE, 'mail-exec')       # agent rule 57: X/agent/mail/
 TIMER_WAIT = 15        # ours: a timer command waits at most 15 s for the timer proc to be up (agent rule 53)
 TIMER_TRIES = 3        # agent rule 54: three failed starts in a row and it is not started again
 TIMER_FAILED_START = 5     # ours: a timer proc that ends before it says it is up, or within 5 s, did not come up
+MEDIA_MAX_BYTES = 5 << 20     # agent rule 62 (the limits are ours): one picture at most 5 MiB ...
+MEDIA_MAX_COUNT = 8           # ... and at most 8 pictures in one message
 COMPACT_KEEP = 6       # compact rule 2: the last K entries stay (6 by default)
 COMPACT_ASK = ('Write a summary of the conversation above. It will replace those entries in the history, so keep what is '
                'needed to go on: facts, decisions, names, file paths, numbers, and what is still to be done. Reply with the '
@@ -191,3 +193,15 @@ def drop_files(*paths):
             os.unlink(p)
         except OSError:
             pass
+
+
+def place_mail_exec(proc):
+    """agent rule 57: X/agent/mail/.exec (a link to ./mail-exec), so a letter goes in while it is stopped (mail rule 4)."""
+    d = os.path.join(proc, 'agent', 'mail')
+    os.makedirs(d, exist_ok=True)
+    e = os.path.join(d, '.exec')
+    if os.path.islink(e) and os.readlink(e) == MAIL_EXEC:
+        return
+    if os.path.lexists(e):
+        os.unlink(e)
+    os.symlink(MAIL_EXEC, e)

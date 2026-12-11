@@ -11,7 +11,7 @@ S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))   
 os.environ.pop('AOS_OBJ', None)
 os.environ.pop('AOS_OP', None)
 USAGE = ('usage: AOS_PROC_SELF=<absolute proc root> S   (no argv: what kernel exec does)\n'
-         '       S agent ask [--queue] [--from <abs>] [-t S] [-k] [text...]\n'
+         '       S agent ask [--queue] [--from <abs>] [--image <abs>]... [-t S] [-k] [text...]\n'
          '       S agent llm | system | tools ls [-j] | tools get <name> | hook ls [-a] | hook <event> ls\n')
 
 
@@ -39,20 +39,21 @@ def main(argv):
         p.add_argument('--queue', action='store_true')
         p.add_argument('-t', '--timeout', type=float, default=A.ASK_TIMEOUT)
         p.add_argument('--from', dest='frm')     # agent rule 35: kept with the message
+        p.add_argument('--image', action='append', default=[])    # agent rule 62; a one-shot keeps the copies until the ask is over
         p.add_argument('-k', '--keep-waiting', action='store_true')   # taken for the same argv as a running ask; a one-shot
         p.add_argument('text', nargs='*')                              # has no next round, so a failed llm call fails at once
         a = L.parse_words(p, rest)     # hole 179 (choice a): flags among or after the words too
         if a.timeout <= 0:
             raise L.UsageError('agent ask: -t must be more than 0 seconds')
         text = A.read_text(a.text, sys.stdin.buffer if not a.text else None)
-        if not text.strip():
+        if not text.strip() and not a.image:
             raise L.UsageError('agent ask: empty message (give it in argv or on stdin)')
         if a.frm is not None and A.from_check(a.frm):
             rc, msg = A.from_check(a.frm)
             sys.stdout.write(L.err_text(msg))
             return rc
         warn(A.load_source(S))
-        rc, ans = A.ask_once(S, text, a.queue, a.timeout, os.path.normpath(a.frm) if a.frm else None)
+        rc, ans = A.ask_once(S, text, a.queue, a.timeout, os.path.normpath(a.frm) if a.frm else None, a.image)
         sys.stdout.write(L.err_text(ans) if rc else ans + '\n')
         return rc
     d = A.load_source(S)

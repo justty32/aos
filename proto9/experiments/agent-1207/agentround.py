@@ -72,6 +72,8 @@ class RoundMixin:
         e = {'role': 'user', 'text': m['text']}
         if m.get('from'):
             e['from'] = m['from']
+        if m.get('media'):      # agent rule 63
+            e['media'] = copy.deepcopy(m['media'])
         self.add(r, e)
         r['entries'][m['id']] = e
 
@@ -120,7 +122,8 @@ class RoundMixin:
                 rnd = []
                 for i in r['ids']:
                     e = r['entries'].get(i) or {}
-                    rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {})})
+                    rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {}),
+                                **({'media': e['media']} if e.get('media') else {})})
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
             ns = {}
             t0 = time.time()

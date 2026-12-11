@@ -1,12 +1,43 @@
-# oailib.py: the llm interface (llm.md: stdin {"system", "history", "tools"}, stdout {"text", "calls"}, extra "usage") <-> OpenAI chat completions, shared by llm/litellm (the agent's adapter to the local LiteLLM proxy) and llm-kernel (a model the llm kernel asks itself, llm kernel rule 1): to_messages, to_tools, from_reply.
-import json, re
+# oailib.py: the llm interface (llm.md: stdin {"system", "history", "tools"}, stdout {"text", "calls"}, extra "usage") <-> OpenAI chat completions, shared by llm/litellm (the agent's adapter to the local LiteLLM proxy) and llm-kernel (a model the llm kernel asks itself, llm kernel rule 1): to_messages (a user entry with "media" becomes words + data-URL pictures; MediaError when one cannot go), to_tools, from_reply.
+import base64, json, re
 
+MIMES = ('image/png', 'image/jpeg', 'image/gif', 'image/webp')       # the four kinds of picture (agent rule 62)
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')       # what OpenAI takes as a function name
+
+
+class MediaError(Exception):
+    """A picture that cannot go out: n = the history entry (counted from 1, as "history ls" shows it), why = which one and why."""
+
+    def __init__(self, n, why):
+        super().__init__(f'history entry {n}: {why}')
+        self.n, self.why = n, why
+
+
+def user_content(n, e, text):
+    """The content of a user entry that carries media: the words (when there are any), then each picture as a data URL."""
+    media = e['media']
+    if not isinstance(media, list) or not media:
+        raise MediaError(n, '"media" is not a list of pictures')
+    parts = [{'type': 'text', 'text': text}] if text else []
+    for k, it in enumerate(media, 1):
+        who = f'picture {k}' + (f' ({it["name"]})' if isinstance(it, dict) and it.get('name') else '')
+        if not isinstance(it, dict) or it.get('type') != 'image' or not isinstance(it.get('path'), str):
+            raise MediaError(n, f'{who} is not an image item')
+        if it.get('mime') not in MIMES:
+            raise MediaError(n, f'{who} has mime {it.get("mime")!r}, not one of {", ".join(MIMES)}')
+        try:
+            with open(it['path'], 'rb') as fh:
+                data = fh.read()
+        except OSError as ex:
+            raise MediaError(n, f'{who} cannot be read ({type(ex).__name__}: {ex.strerror or ex})')
+        parts.append({'type': 'image_url', 'image_url': {'url': f'data:{it["mime"]};base64,' + base64.b64encode(data).decode()}})
+    return parts
 
 
 def to_messages(req):
     """Our minimal format -> OpenAI chat messages. A tool entry with no matching call before it becomes a user line;
-    a call with no result after it gets a "(no result)" tool message (OpenAI refuses either one as is)."""
+    a call with no result after it gets a "(no result)" tool message (OpenAI refuses either one as is). A user entry with
+    "media" gets a content list (words, then pictures); a picture that cannot go (or media on another role) raises MediaError."""
     msgs = []
     if req.get('system'):
         msgs.append({'role': 'system', 'content': req['system']})
@@ -17,8 +48,10 @@ def to_messages(req):
         for cid in open_calls:
             msgs.append({'role': 'tool', 'tool_call_id': cid, 'content': '(no result)'})
         open_calls.clear()
-    for e in hist:
+    for n, e in enumerate(hist, 1):
         role, text = e.get('role'), e.get('text') or ''
+        if e.get('media') and role != 'user':
+            raise MediaError(n, f'a {role or "?"} entry carries pictures (only a user entry can)')
         if role == 'tool' and e.get('id') in open_calls:
             open_calls.remove(e['id'])
             msgs.append({'role': 'tool', 'tool_call_id': e['id'], 'content': text})
@@ -40,7 +73,7 @@ def to_messages(req):
         elif role == 'tool':
             msgs.append({'role': 'user', 'content': f'[tool result {e.get("name") or e.get("id") or ""}]: {text}'})
         else:
-            msgs.append({'role': 'user', 'content': text})
+            msgs.append({'role': 'user', 'content': user_content(n, e, text) if e.get('media') else text})
     close_calls()
     return msgs
 

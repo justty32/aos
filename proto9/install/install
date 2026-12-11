@@ -116,7 +116,7 @@ done
 mkdir -p "$D/src/llm/llm" && ln -s ../../lib/$LIBNAME/llm-kernel "$D/src/llm/.exec" || die "make src/llm failed"
 cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
 {"models": [
-  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["../../../lib/$LIBNAME/fake-llm"], "flags": []}
+  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["../../../lib/$LIBNAME/fake-llm"], "flags": [], "media": ["image"]}
  ],
  "presets": []}
 EOF

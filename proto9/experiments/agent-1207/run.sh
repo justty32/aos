@@ -67,6 +67,7 @@ PASS=0; FAIL=0
 . "$ME/tests/32-ext-meta.sh"
 . "$ME/tests/33-ext-subdomain.sh"
 . "$ME/tests/34-ext-register.sh"
+. "$ME/tests/34b-media.sh"
 . "$ME/tests/13-end.sh"
 
 echo

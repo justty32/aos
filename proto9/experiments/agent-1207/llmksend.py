@@ -48,7 +48,11 @@ class SendMixin:
         """rule 1: L asks the upstream itself (OpenAI chat completions); the key, when there is one, in the Authorization
         header only. HTTP errors (429 "too fast" too) are 1; L does not try again (rule 5)."""
         name, o = m['name'], m['openai']
-        body = {'model': o['model'], 'messages': O.to_messages(req)}
+        try:
+            msgs = O.to_messages(req)
+        except O.MediaError as e:
+            return 1, self.fail_text(f'model "{name}": cannot send the picture of history entry {e.n}: {e.why}')
+        body = {'model': o['model'], 'messages': msgs}
         tools = O.to_tools(req.get('tools'))
         if tools:
             body['tools'] = tools

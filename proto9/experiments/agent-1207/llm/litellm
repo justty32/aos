@@ -38,7 +38,11 @@ def main():
         fail(f'stdin is not JSON: {e}', 2)
     if not isinstance(req, dict):
         fail('stdin must be {"system", "history", "tools"}', 2)
-    body = {'model': a.model, 'messages': O.to_messages(req)}
+    try:
+        msgs = O.to_messages(req)
+    except O.MediaError as e:
+        fail(f'cannot send the picture of history entry {e.n}: {e.why}')
+    body = {'model': a.model, 'messages': msgs}
     tools = O.to_tools(req.get('tools'))
     if tools:
         body['tools'] = tools

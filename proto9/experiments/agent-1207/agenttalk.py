@@ -9,12 +9,22 @@ class TalkMixin:
     """say, listen, ask, chat (agent rules 1-6, 14, 30, 35-37, 43-50): a mixin of agent.Agent."""
 
     # ----- talking (agent rules 1-6, 14, 30, 35-37, 43-50) -----
-    def say(self, text, queue=False, box=None, frm=None):
+    def say(self, text, queue=False, box=None, frm=None, media=None):
+        """media: the pictures given with it (agent rule 62), already copied and held (agentmedia): the hold is let go when
+        it is in the inbox, turned away or withdrawn."""
+        try:
+            return self.say1(text, queue, box, frm, media)
+        finally:
+            self.media_release(media)
+
+    def say1(self, text, queue, box, frm, media):
         """box (from ask -t): box['abort'] set = the ask gave up while the before_received hooks ran, so do not take it in;
         box['mid'] is set the moment it is taken in. frm: --from (agent rule 35), kept with the message (rule 37)."""
         if self.stopping:
             return 1, 'agent is stopping'
         fd = {'from': frm} if frm else {}
+        if media:      # agent rule 63: the events and the inbox carry the pictures too
+            fd['media'] = media
         blocked = self.gate('before_received', {'text': text, 'queue': queue, **fd})
         if blocked is not None:     # say "taken" = past the blockable before_received hooks (user-advice 12-07)
             return 1, f'not taken: the before_received hook "{blocked[0]}" blocked it: {blocked[1]}'
@@ -51,7 +61,7 @@ class TalkMixin:
                 self.cv.wait(left)
             return self.answers[mid]
 
-    def ask(self, text, queue=False, timeout=ASK_TIMEOUT, keep=False, frm=None):
+    def ask(self, text, queue=False, timeout=ASK_TIMEOUT, keep=False, frm=None, media=None):
         """agent rule 2: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet
         (exit 124), else exit 3 (taken: do not send it again; the last line is its id). Rule 14: when the round it is in
         stops (llm failed / before_llm blocked) it ends at once with exit 3 ("llm failed|blocked: ...", the message stays);
@@ -59,7 +69,7 @@ class TalkMixin:
         instead. Rule 44: when the agent is stopped, exit 3 at once (kept; -k too)."""
         end = time.time() + timeout
         box = {}
-        th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box, frm)), daemon=True)
+        th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box, frm, media)), daemon=True)
         th.start()
         th.join(max(end - time.time(), 0))
         with self.cv:
