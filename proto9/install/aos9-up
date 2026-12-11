@@ -22,18 +22,17 @@ case "$RUN" in /*) ;; *) echo "error: aos9-up: AOS9_RUN must be absolute"; exit 
 CWD=${AOS9_CWD:-$HOME}
 [ -d "$CWD" ] || { echo "error: aos9-up: AOS9_CWD $CWD is not a folder"; exit 2; }
 ECA=$AOS_HOME/src/eca-claude
-CALL=$AOS_HOME/bin/aoscall
+CALL=$AOS_HOME/bin/aos
 mkdir -p "$RUN" || { echo "error: aos9-up: cannot make $RUN"; exit 1; }
 BAD=0
 
 # up ROOT: does ROOT answer "state" with running (5 s at most)?
-up() { [ "$(timeout -k 1 5 "$CALL" "$1" state </dev/null 2>/dev/null | head -n 1)" = running ]; }
+up() { [ "$(timeout -k 1 5 "$CALL" req "$1" state </dev/null 2>/dev/null | head -n 1)" = running ]; }
 # waitup ROOT: up within 15 s
 waitup() { local i=0; while [ $i -lt 75 ]; do up "$1" && return 0; sleep 0.2; i=$((i+1)); done; return 1; }
-# kcall ROOT ARGV...: aoscall ROOT ARGV (30 s cap), again while it says it cannot connect (exit 126) for up to 10 s:
-# since base spec 0.3.0 call rule 4 (deep first) "K kernel start" goes to K/kernel/start.sock, and after a cut-off
-# that is the dead kernel's socket until the new kernel has bound it again (it binds K/.sock first; round 15)
-kcall() { local i=0 rc; while :; do out=$(timeout -k 1 30 "$CALL" "$@" </dev/null 2>&1); rc=$?
+# kcall ROOT ARGV...: aos req ROOT ARGV (30 s cap), again while it says it cannot connect (exit 126) for up to 10 s:
+# after a cut-off K/.sock can be the dead kernel's socket until the new kernel has bound it again (round 15)
+kcall() { local i=0 rc; while :; do out=$(timeout -k 1 30 "$CALL" req "$@" </dev/null 2>&1); rc=$?
   [ $rc = 126 ] && [ $i -lt 50 ] || return $rc; sleep 0.2; i=$((i+1)); done; }
 names=main
 for f in "$RUN"/*.env; do
@@ -76,7 +75,7 @@ for n in $names; do
       id=$(printf '%s\n' "$out" | tail -n 1)
       echo "aos9-up: started the eca: $K/kernel/procs/$id (cwd $CWD)"
       # one line to paste: opens its screen (or finds it open) and puts this terminal on it (eca open -a; detach: Ctrl-] d)
-      echo "aos9-up: its screen: aoscall $K/kernel/procs/$id eca open -a"
+      echo "aos9-up: its screen: aos exec $K/kernel/procs/$id/eca open -a"
     else
       echo "aos9-up: error: kernel exec $ECA failed: $(printf '%s' "$out" | tail -n 1)"; BAD=1
     fi
@@ -86,6 +85,6 @@ done
 for n in $names; do
   up "$RUN/$n" || continue
   echo "--- kernel $n ($RUN/$n): kernel ls -l"
-  timeout -k 1 10 "$CALL" "$RUN/$n" kernel ls -l </dev/null 2>&1
+  timeout -k 1 10 "$CALL" req "$RUN/$n" kernel ls -l </dev/null 2>&1
 done
 exit $BAD

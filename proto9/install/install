@@ -18,6 +18,7 @@ P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never c
 PY=$REPO/proto9/py                           # the checkers
 IF=$REPO/proto9/iface
 TP=$REPO/proto9/tool                         # the base tool pack
+AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
 IN=$REPO/proto9/install                      # this folder: the eca's system text, doc/agent.md, aos9-up, aos9-down
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
@@ -44,7 +45,7 @@ case "$D" in *[[:space:]]*) die "$D has white space in it; AOS_HOME cannot (home
 [ -d "$P" ] || die "the prototype is not at $P"
 
 L=$D/lib/$LIBNAME
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" "$D/lib/aos9" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" "$D/lib/aos9" "$D/lib/aos" || die "mkdir failed"
 
 # lib/agent-1207: the programs and the Python modules, plus builtin/ and llm/ (found by their place next to the programs).
 # Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs, the last outputs, __pycache__.
@@ -55,6 +56,10 @@ for f in "$P"/*; do
   esac
   cp -a "$f" "$L/" || die "copy $b failed"
 done
+
+# lib/aos: the aos command (proto9/aos) without its tests; bin/aos links to it.
+cp -a "$AOSD/." "$D/lib/aos/" && rm -rf "$D/lib/aos/tests" "$D/lib/aos/test.sh" && find "$D/lib/aos" -name __pycache__ -prune -exec rm -rf {} + \
+  || die "copy aos failed"
 
 # lib/checkers: the checker of proto9/py, iface-check, with the modules it imports and its kinds/ (one file a kind).
 for f in iface-check ifacecall.py ifacejudge.py ifacekind.py ifacelayout.py kinds; do
@@ -153,18 +158,12 @@ mkdir -p "$D/src/webchat-maigpt/webchat" && ln -s ../../lib/$LIBNAME/webchat "$D
 echo '{"port": 41319, "limit": 300000, "running": 1, "gap": 2, "timeout": 240, "token_file": null, "max_sends": null, "features": ["rm"]}' \
   > "$D/src/webchat-maigpt/webchat/conf.json" || die "write webchat-maigpt conf.json failed"
 
-# .aosm with {"lookup": "shallow"} in each source folder made here (round 15; the user, aos-原話 part 255: a definition
-# folder whose files are named like its subcommands is the implementation's business): "S agent llm" is answered by
-# S/.exec, not by a deeper S/agent/llm. The ones from defs/ bring their own .aosm.
-for s in llm webchat-maigpt; do
-  echo '{"lookup": "shallow"}' > "$D/src/$s/.aosm" || die "write src/$s/.aosm failed"
-done
-# The two ecas also say what they carry, a meta a level, each found by that level's own .aosm "meta" (ext-common rule 5;
+# The two ecas say what they carry, a meta a level, each found by that level's own .aosm "meta" (ext-common rule 5;
 # user 12-09 paragraphs 299, 338, 339): the top one lists the domains to take on, agent and eca -- no kernel (paragraph
 # 300), so an eca is no kernel until "X ext add kernel": what it starts goes under the kernel over it; agent/ lists all
 # that every agent carried before, eca/ lists eca-a2a.
 for s in eca-claude eca-claude-sub; do
-  echo '{"lookup": "shallow", "meta": "meta.json"}' > "$D/src/$s/.aosm" \
+  echo '{"meta": "meta.json"}' > "$D/src/$s/.aosm" \
     && echo '{"ext": ["agent", "eca"]}' > "$D/src/$s/meta.json" \
     && echo '{"meta": "meta.json"}' > "$D/src/$s/agent/.aosm" \
     && echo '{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp"]}' > "$D/src/$s/agent/meta.json" \
@@ -178,9 +177,10 @@ for c in aos9-up aos9-down; do
 done
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-for c in kernel aoscall layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm; do
+for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
+ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 ln -s ../lib/checkers/iface-check "$D/bin/iface-check" || die "link bin/iface-check failed"
 for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 

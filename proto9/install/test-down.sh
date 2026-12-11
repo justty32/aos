@@ -14,10 +14,10 @@ cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; }
 trap cleanup EXIT
 has() { case " $1 " in *" $2 "*) return 0;; esac; return 1; }     # has LIST PID: PID is a word of LIST
 
-# a fake AOS_HOME (its aoscall says nothing: every kernel is down) and a run folder with kernel main and main2
+# a fake AOS_HOME (its aos says nothing: every kernel is down) and a run folder with kernel main and main2
 H=$W/home RUN=$W/run; K=$RUN/main
 mkdir -p "$H/bin" "$K/kernel/procs/eca" "${K}2/kernel/procs/x" "$W/tmux" || exit 2
-printf '#!/bin/sh\nexit 1\n' > "$H/bin/aoscall"; chmod +x "$H/bin/aoscall"
+printf '#!/bin/sh\nexit 1\n' > "$H/bin/aos"; chmod +x "$H/bin/aos"
 export AOS_HOME=$H AOS9_RUN=$RUN TMUX_TMPDIR=$W/tmux; unset TMUX
 start() { "$@" & PIDS="$PIDS $!"; }
 start env AOS_PROC_SELF="$K/kernel/procs/eca" sleep 300; ORPH=$!                  # the eca left by a killed kernel: no K in argv
