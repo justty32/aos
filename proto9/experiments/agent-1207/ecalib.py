@@ -135,12 +135,13 @@ def screen_open(root):
     return p.returncode == 0
 
 
-def turn_argv(cli, flags, root, sid, system, last_file=None):
+def turn_argv(cli, flags, root, sid, system, last_file=None, add_dirs=()):
     """One turn without a screen (the llm path). -> (argv, the prompt goes on stdin?, the session id to keep or None).
-    sid '' = a new conversation (claude and pi: we name it; codex names its own thread, read back from its events)."""
+    sid '' = a new conversation (claude and pi: we name it; codex names its own thread, read back from its events).
+    add_dirs: the folders of this round's pictures; claude is let read them (--add-dir, eca rule 5), none: no flag."""
     keep = None
     if cli == 'claude':
-        argv = ['claude', '-p', '--output-format', 'json'] + flags
+        argv = ['claude', '-p', '--output-format', 'json'] + flags + (['--add-dir'] + list(add_dirs) if add_dirs else [])
         if root:
             if sid:
                 argv += ['--resume', sid]
@@ -177,7 +178,10 @@ def screen_argv(cli, flags, root, sid, system):
     id to keep or None). codex with no conversation yet: a new one that the llm path does not know (codex names it)."""
     keep = None
     if cli == 'claude':
-        argv = ['claude'] + flags
+        # the pictures of the agent are read from its own folder (eca rule 5); the flag takes many values, a flag follows
+        media = os.path.join(root, 'agent', 'media')
+        os.makedirs(media, exist_ok=True)
+        argv = ['claude'] + flags + ['--add-dir', media]
         if sid:
             argv += ['--resume', sid]
         else:

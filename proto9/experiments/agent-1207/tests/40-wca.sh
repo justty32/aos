@@ -65,6 +65,16 @@ n40=$(grep -c '"ev": "rm"' "$W/fp40.log")
 xt "40.14 S agent ask (one-shot) -> 0, a new page" 0 '^turn 1 on p' "$CX" "$W/s40a" agent ask ONCE40A
 xt "40.14 ... again -> 0, another new page" 0 '^turn 1 on p' "$CX" "$W/s40a" agent ask ONCE40B
 c "40.14 ... both taken off after the answer; the source has no wca/conv.json" bash -c '[ "$(grep -c "\"ev\": \"rm\"" "$0")" = "$(( $1 + 2 ))" ] && [ ! -e "$2/wca/conv.json" ]' "$W/fp40.log" "$n40" "$W/s40a"
+# ----- 15: pictures (step 5 of p9-media-impl-1211, wca rule 1: a webchat page takes none) -----
+printf '\x89PNG\r\n\x1a\nnot really a picture' > "$W/pic40.png"; J40=$(grep -c '"ev": "job"' "$W/fp40.log")
+IN='{"system": "", "history": [{"role": "user", "text": "a"}, {"role": "assistant", "text": "b"}, {"role": "user", "text": "look", "media": [{"type": "image", "mime": "image/png", "path": "/x/p.png", "name": "p.png", "bytes": 3}]}], "tools": []}' xt "40.15 webchat-llm: a history entry with a picture -> 5, says entry 3" 5 '^webchat-llm: webchat does not accept images \(history entry 3\)$' "$ME/webchat-llm" "$W40"
+c "40.15 ... nothing went to the page" [ "$(grep -c '"ev": "job"' "$W/fp40.log")" = "$J40" ]
+x "$C" "$XA" agent ask --image "$W/pic40.png" see this; t "40.15 a wca ask --image -> 3 (the llm failed), the first line says why" T '^llm failed: webchat-llm: webchat does not accept images \(history entry [0-9]+\)$'; I15=$(printf '%s\n' "$OUT" | tail -1)
+N15=$(printf '%s\n' "$OUT" | head -1 | grep -o 'entry [0-9]*' | cut -c7-)
+x "$C" "$XA" agent history ls -a
+c "40.15 ... the entry number is the line of history ls with the picture (so history rm N takes it)" bash -c 'printf "%s\n" "$0" | grep -qE "^$1$2user$2\[image png [0-9]+B pic40.png\] see this$"' "$OUT" "$N15" "$TAB"
+c "40.15 ... no job went to the page, no forced compact" bash -c '[ "$(grep -c "\"ev\": \"job\"" "$0")" = "$1" ] && ! grep -q "forced compact" "$2/log"' "$W/fp40.log" "$J40" "$XA"
+xt "40.15 ... ctl cancel <id> -> 0" 0 '' "$C" "$XA" agent ctl cancel "$I15"
 "$C" "$K" kernel rm --kill "$IA" > /dev/null
 
 # ----- 9, 10: over the page limit -----

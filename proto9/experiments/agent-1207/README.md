@@ -77,6 +77,7 @@ W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/web
 export PATH=$PWD/../../aos:$PATH                    # aos 指令在 proto9/aos/
 aos req /tmp/K kernel exec "$(realpath defs/alice)" # 印 alice（只收絕對路徑；--cwd <絕對路徑> 可選）
 aos req /tmp/K/kernel/procs/alice agent ask 'use add {"a": 2, "b": 3}'
+aos req /tmp/K/kernel/procs/alice agent ask --image "$(realpath a.png)" '這是什麼'   # 12-11 給圖：只收絕對路徑，可重複；腦不收圖回 3（見下）
 aos read /tmp/K/kernel/procs/alice/agent/status     # 可讀檔：印出 agent 的狀態
 aos req /tmp/K kernel ls -l                       # alice TAB running TAB …/defs/alice
 aos req /tmp/K kernel kill alice; aos req /tmp/K kernel start alice   # 停了留著、再起接著原 history
@@ -135,12 +136,15 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | `extdom.py` | 12-09（第 309～314 段）：ext 自己一份，不靠 agent：`read_ext` 讀原始碼夾某一級的 `.aosm` 指到的清單；本體的那份 meta.json（`meta_path`、`read_meta`、`carried`、`enlist`、`write_meta` 連同那一級的 `.aosm`，第 321～323、338～340 段）；`ExtList` 是一級的一份清單（`ext ls`、`ext add <名字>`：先帶上、成功才登記；本來就有的、認得但不能當場帶上的、帶上時要做的事由擁有者登記；也開 `X/ext/.sock`）。agent（三級）與單純的 kernel 都用它 |
 | `agentext.py` | 12-09（第 336 段起）：子領域的登記表 `DOMS`、`register`（agent、eca 各一筆；`read_levels` 照它讀原始碼夾）。12-09（第 299 段）：帶哪些擴充：`read_ext` 讀 `S/.aosm` 指到的 meta 的 `"ext"`；`ExtMixin` 的 `has_ext`、沒帶時的回覆、as-kernel 的開與收（`kernel_open` 等，要時才建 `X/kernel/`）、工具的 `AOS_KERNEL`、eca 的 `--a2a-unlisted`；第 309～314 段：三級清單接到 `extdom`（`ext_plug`、`ext_call`），`X ext add kernel` 當場帶上（`kernel_take_on`：建、開 sock，不重起）；第 321～323、340 段：`ext_load` 起來時照本體的 meta.json（沒有就照原始碼夾）去帶，帶上了的才登記 |
 | `agentcalls.py` | 收到的呼叫怎麼分：proc 自己的（`ctl stop`、`state`、`src`、`log`、`cwd`）、`kernel …` 交給 kernlib（帶 as-kernel 的）、`agent …` 分給各部分、`agent history …` |
+| `agentmedia.py` | 12-11 給圖（agent 第62～66條）：`--image` 的檢查（絕對路徑、看檔頭認 png／jpeg／gif／webp、每張 ≤ 5 MiB、一句最多 8 張）、把圖存進 agent 自己的夾、history 與 round 項的 `media`、不被指到的圖檔清掉；一次性 ask 的圖放暫存夾、問完刪 |
+| `agenthist.py` | 12-11：`agent history ls|append|rm …` 從 `agentcalls.py` 搬出來（為了壓行數）；`ls` 印 `[image png 97B red.png] 原本的話`，`append --image` 只收 user |
 | `agentmail.py` | mail 0.2.2 agent 這邊：`MailMixin`（put、send、ls、show、rm、new_mail） |
 | `mailspool.py` | 12-09 從 `agentmail.py` 拆出來：信的檢查（mail 第2～4條）、spool、「X 沒在跑」的英文；`agentmail.py` 與 `mail-exec` 共用 |
 | `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
 | `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完 |
+| `ecamedia.py` | 12-11 eca 收圖（eca 第5條、eca-a2a 第8條，原話第 415 段）：`eca-llm` 把這一輪的圖寫成 `[aos image i/n] 路徑 (mime, "原檔名")` 幾行接在那句話後面、再一行請 CLI 自己讀；送前查檔（查不過回 2）、`--add-dir` 的夾、`permission_denials` 判斷、錯誤訊息的 `history entry N` |
 | `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`） |
 | `agenttimer.py` | agent 這邊的 timer：`TimerLink` 起 `./timerproc`、用 JSON 行講話、當掉再開、把 `agent timer …` 交給它 |
 | `timercmds.py` | 12-09 從 `timerproc` 拆出來：timer proc 的 `agent timer add|rm|ls`（`TimerCmds`，`timerproc` 的 `Timers` 的 mixin）與讀時間（D、T、本地時間、格點） |
@@ -187,6 +191,8 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | `tests/32-ext-meta.sh` | 第 32 節（12-09 第 321～323、333、335 段）：清單在本體的 `X/meta.json`、`X/agent/meta.json`、`X/eca/meta.json`（`ext`、`ext-original`、`ext-added`、`ext-deleted`）：第一次起來抄原始碼夾、不是 eca 沒有 `X/eca/`、`add` 寫檔、`save.json` 沒有清單、停著手改 `ext` 再起算數、加回被刪的、沒有 `ext` 鍵時用另外三個算、認不得的不登記、寫壞的不覆寫、`X/meta.json` 裡別的鍵留著、換成 eca 起來才寫 `X/eca/meta.json`、單純的 kernel 不存檔 |
 | `tests/33-ext-subdomain.sh` | 第 33 節（12-09 第 336 段）：子領域登記在一處：原始碼夾自己的 `.exec` 先 `agentext.register('fake', …)` 再跑 `agent-src`，別處不改，就有 `X ext ls` 列 fake、`X fake ext ls|add`、`X/fake/meta.json`、停了再起還在；沒登記的回 2 |
 | `tests/34-ext-register.sh` | 第 34 節（12-09 第 337～340 段）：清單是登記的結果：清單寫了 eca 但 llm 不是 `eca-llm` 不登記、一行 warning；`add kernel` 建不起來時什麼都不登記；跑著時手改 `X/meta.json` 不改變實際；`eca-llm` 但清單沒寫 eca 照實登記；換回普通 llm 再起，eca 進 `ext-deleted` |
+| `tests/34b-media.sh` | 第 34b 節（12-11 給圖，線 p9-media-impl-1211）：`--image` 的檢查與錯誤字樣（都回 2）、存與清、history ls／append、腦不收圖（ask 回 3、`llm failed: …`、`ctl cancel`／換腦後 `ctl retry`）、一次性 ask、fake-llm 的圖記號；34b.17～20：litellm 與 llm kernel 帶圖（data URL、沒登記回 2） |
+| `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
 | `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
 | `tests/fake-page` | 12-10：假分頁：照 W 的協定長輪詢、記憶體裡有很多段對話（p1、p2…），模式（echo、slow、notsent、sent、gone、human、vanish、calls…）從檔裡讀、測試中途可以改；測試的每一節都用它 |
 | `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
@@ -227,6 +233,7 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | [llm-kernel](../../spec/aos/llm-kernel.md) 0.3.2（忙閒搬進 `L/llm/status`，第十四輪；`conf.json` 的相對路徑，第十五輪） | `llm-kernel`、`proclib.py`、`oailib.py` | 17.1～17.15、20.10；real.sh 6 | 第 6 條「從 L 的 env 讀金鑰」做了沒測（要另起一個帶金鑰 env 的 kernel，第 10 條又說別這樣做）；第 10 條是提醒；第 4 條「整個斷線」只認 `.sock` 進來的（L 不開 `.in/.out`） |
 | [webchat介面](../../spec/aos/webchat.md) 0.1.0（12-10，線 p9-wca-1210） | `webchat`、`wcbase.py`、`wcconf.py`、`wcconv.py`、`wcpage.py`、`prochook.py` | 35～37 | 第11條的 `model`、`effort` 只在假頁面驗；真頁面的選模型留給使用者（第五站界線） |
 | [wca](../../spec/aos/wca.md) 0.1.0（12-10） | `webchat-llm`、`wcllm*.py`、`agentwca.py` | 38～40 | 真模型照不照工具約定、超過上限的真頁面反應：實機驗證（見 [maigpt-1209](../maigpt-1209/README.md)）才看得到 |
+| **給圖（12-11，原話第 412、414、415 段，線 p9-media-impl-1211）**：[agent](../../spec/aos/agent.md) 0.8.0 第62～66條；[llm](../../spec/aos/llm.md) 0.3.0 第8條；[llm-kernel](../../spec/aos/llm-kernel.md) 0.5.0；[ext/compact](../../spec/aos/ext/compact.md) 0.2.1；[eca](../../spec/aos/eca.md) 0.16.0、[ext/eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.4.0；[wca](../../spec/aos/wca.md) 0.2.0（上面各列寫的版號是當時的，給圖這一版看這一列） | agent：`agentmedia.py`、`agenthist.py`、`agenttalk.py`、`agentround.py`、`agent-src`；llm：`oailib.py`、`llm/litellm`、`llmksend.py`、`fake-llm`；llm kernel：`llmkconf.py`（模型在 conf.json 登記 `"media": ["image"]` 才送得出圖，沒登記回 2；出廠 `fake` 有）、`llm-kernel`；eca 的轉接 `eca-llm`＋`ecamedia.py`：收圖（第 415 段：把圖的路徑寫進那句話、Claude Code 自己讀；codex、pi 回 2）；wca 的轉接 `webchat-llm`：回 5 | 34b、21.14～21.20、40.15 | chat 不收圖；luna 實機 3 次對（左半 Blue、右半 Green、經 llm kernel Red），haiku 實機見各輪紀錄 |
 
 每一條怎麼做、哪一項測的，第十一輪、第十二輪的逐條寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十一輪」「第十二輪」兩節；規範沒寫、原型自己取的，`tests/` 裡註「規範沒寫，原型取的（洞 N）」。
 

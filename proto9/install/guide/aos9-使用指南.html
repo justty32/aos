@@ -666,6 +666,9 @@ Enter to confirm · Esc to cancel</pre>
 <div class="cmd"><pre><code>aos req $X agent say '一句話'</code></pre><button class="cp" type="button">複製</button></div>
 <p class="note">不等，印這句話的 id（例如 <code>m3</code>）。之後用下面這條拿答案：</p>
 <div class="cmd"><pre><code>aos req $X agent listen m3</code></pre><button class="cp" type="button">複製</button></div>
+<p>要給它看圖，加 <code>--image</code>（絕對路徑，可重複）：</p>
+<div class="cmd"><pre><code>aos req $X agent ask --image "$(realpath a.png)" '這是什麼'</code></pre><button class="cp" type="button">複製</button></div>
+<p class="note">支援 png、jpeg、gif、webp；每張最多 5 MiB、一句最多 8 張；有附圖時話可以空著。<code>--image</code> 只用在 ask、say（chat 不收）。eca 收到圖，是把圖的路徑寫在那句話後面、由 Claude Code 自己去讀（畫面開著也一樣）。</p>
 <p><b>要人批准的事，你要自己在畫面上打。</b></p>
 
 <details><summary>ask 的返回碼（0、3、124）</summary><div class="d">
@@ -674,6 +677,16 @@ Enter to confirm · Esc to cancel</pre>
   <li>3：已收下但還沒答完。最後一行是 id，不要重送，之後 <code>agent listen &lt;id&gt;</code>。</li>
   <li>124：逾時且撤回（沒收下，可以再問）。</li>
 </ul>
+</div></details>
+
+<details><summary>腦不收圖時怎麼辦</summary><div class="d">
+<p>ask 會回 3，第一行是 <code>llm failed: …does not accept images</code>，最後一行是 id；你的話和圖都還留著。兩種做法：</p>
+<ul>
+  <li>用 <code>aos req $X agent ctl cancel &lt;id&gt;</code> 把那一句拿掉。</li>
+  <li>換一個收圖的腦（<code>agent llm set …</code>）後，用 <code>aos req $X agent ctl retry</code> 再跑。</li>
+</ul>
+<p>收圖的：eca（只有 Claude Code；codex、pi 這版不收）、<code>litellm</code>、llm kernel 底下在 <code>conf.json</code> 登記了 <code>"media": ["image"]</code> 的模型（出廠的 <code>fake</code> 有）。wca 這版不收。eca 那邊圖檔不見了也是 ask 回 3，原因寫 <code>cannot hand over an image</code>。</p>
+<p>一次性的 <code>aos exec &lt;原始碼夾&gt; agent ask --image …</code>，圖只留到問完。</p>
 </div></details>
 
 <details><summary>畫面開著時從外面問，會怎樣</summary><div class="d">

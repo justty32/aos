@@ -19,6 +19,15 @@ def fail(rc, msg):
     return rc
 
 
+def image_entry(req):
+    """The first history entry (from 1, llm interface rule 8) that carries a picture, or 0: a webchat page takes none (wca rule 1)."""
+    h = req.get('history') if isinstance(req, dict) else None
+    for n, m in enumerate(h if isinstance(h, list) else [], 1):
+        if isinstance(m, dict) and m.get('media'):
+            return n
+    return 0
+
+
 def answer_once(req, args, budget):
     """A new conversation, the whole paste, the answer, then rm (unless --keep). -> (rc, reply dict or message)."""
     rc, lim = C.page_limit(args.w, budget)
@@ -68,6 +77,9 @@ def main(argv):
     budget = C.Budget(args.t)
     try:
         req = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+        n = image_entry(req)
+        if n:      # 5: needs a person or cannot fit (llm interface rule 8: not sent at all, not dropped quietly)
+            return fail(5, f'webchat does not accept images (history entry {n})')
         T.check(req)
     except (ValueError, UnicodeDecodeError) as e:
         return fail(2, f'bad stdin: {e}')

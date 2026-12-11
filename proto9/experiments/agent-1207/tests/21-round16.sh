@@ -19,7 +19,12 @@ def note(f, line):
 if '-p' in argv:
     prompt = sys.stdin.read()
     note('ran.log', 'p ' + prompt.replace('\n', ' '))
-    print(json.dumps({'type': 'result', 'is_error': False, 'result': 'cli -p: ' + prompt}))
+    note('ran-argv.log', json.dumps(argv))
+    open(os.path.join(D, 'last-stdin'), 'w').write(prompt)
+    res = {'type': 'result', 'is_error': False, 'result': 'cli -p: ' + prompt}
+    if os.path.exists(os.path.join(D, 'denials')):      # step 5: a refusal Claude Code tells in its JSON
+        res['permission_denials'] = json.load(open(os.path.join(D, 'denials')))
+    print(json.dumps(res))
     sys.exit(0)
 note('screen-argv.log', ' '.join(argv))
 note('screen-env.log', 'self=%s kernel=%s' % (os.environ.get('AOS_AGENT_SELF', 'none'), os.environ.get('AOS_KERNEL', 'none')))
@@ -73,6 +78,7 @@ def take(conn):
         b = busy[0]
     for n, body, _ in msgs:
         note('got.log', '%s|%s|%s' % (n, body, 'busy' if b else 'idle'))
+        note('gotj.log', json.dumps([n, body]))
     if m[0] == 'noack':
         return
     if m[0] == 'lateack':
@@ -219,6 +225,7 @@ x "$C" "$X21E" agent ask blocked then killed; IK21=$(printf '%s\n' "$OUT" | tail
 t "21.10 ask while open: blocked, 3" T 'the eca screen is open'
 tmux -L "$SN21" kill-session -t "=$SN21"
 xt "21.10 hole 180: the screen killed with tmux (not eca close): the round runs by itself within a few s" 0 '^cli -p: blocked then killed$' "$C" "$X21E" agent listen "$IK21"
+. "$ME/tests/21b-media.sh"      # pictures (step 5 of p9-media-impl-1211), same kernel and agent
 "$C" "$K21" kernel rm --kill "$I21" > /dev/null
 
 # --- hole 179 (choice a): a word starting with - is a flag wherever it is; after -- all is words; one quoted argument is one word ---

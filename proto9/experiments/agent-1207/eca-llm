@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
@@ -8,6 +8,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import ecalib as E     # noqa: E402
+import ecamedia as M   # noqa: E402
 
 TAIL = 8               # lines of the CLI's own output kept in a failure
 
@@ -17,42 +18,6 @@ def fail(rc, msg):
     return rc
 
 
-def prompt_of(req):
-    """This round's sentences (agent rule 29 "round"; with --from, rule 37); without "round", the user lines after the
-    last assistant line."""
-    rnd = req.get('round')
-    items = rnd if isinstance(rnd, list) and rnd else None
-    if items is None:
-        items = []
-        for h in req.get('history') or []:
-            if isinstance(h, dict) and h.get('role') == 'assistant':
-                items = []
-            elif isinstance(h, dict) and h.get('role') == 'user':
-                items.append(h)
-    out = []
-    for i in items:
-        if not isinstance(i, dict):
-            continue
-        t = str(i.get('text', ''))
-        out.append(f'[from {i["from"]}] {t}' if i.get('from') else t)
-    return '\n\n'.join(out)
-
-
-def round_items(req):
-    """This round's sentences as [{"text", "from"?}] (agent rule 29 "round"; without it, the user lines after the last
-    assistant line, as prompt_of)."""
-    rnd = req.get('round')
-    items = rnd if isinstance(rnd, list) and rnd else None
-    if items is None:
-        items = []
-        for h in req.get('history') or []:
-            if isinstance(h, dict) and h.get('role') == 'assistant':
-                items = []
-            elif isinstance(h, dict) and h.get('role') == 'user':
-                items.append(h)
-    return [i for i in items if isinstance(i, dict) and str(i.get('text', '')).strip()]
-
-
 def into_screen(cli, req, root, wait):
     """eca-a2a 0.2.0 (round 16): the screen is open and the extension is carried: put this round's sentences into the
     screen's CLI (rule 1) and answer with its turn (rule 5); what cannot go in is blocked as eca rule 6 says (rule 7)."""
@@ -60,13 +25,13 @@ def into_screen(cli, req, root, wait):
     name = E.screen_name(root)
     head = f'the eca screen is open (tmux session {name})'
     then = 'close it (X eca close: the round then runs again by itself, hole 180)'
-    items = round_items(req)
+    items = M.round_items(req)
     if cli not in A.HAS_INBOX:
         return fail(1, f'{head} and {cli} has no inbox to put the words into (eca-a2a rule 7: blocked); {then}')
     if A.slashed(items):
         return fail(1, f'{head} and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type '
                        f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
-    rc, text = A.run(root, items, wait, lambda: E.screen_open(root))
+    rc, text = A.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root))
     if rc == 0:
         sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')
         return 0
@@ -94,9 +59,12 @@ def main(argv):
         return fail(2, f'stdin is not JSON ({e})')
     if not isinstance(req, dict):
         return fail(2, 'stdin is not a JSON object')
-    text = prompt_of(req)
+    text = M.prompt_of(req)
     if not text.strip():
-        return fail(2, 'nothing to say: no sentence in this round')
+        return fail(2, 'nothing to say: no sentence and no picture in this round')
+    bad = M.check(req, cli)          # eca rule 5: every picture can be handed over, before the screen is looked at
+    if bad:
+        return fail(2, bad)
     root = os.environ.get(E.SELF_ENV, '')
     root = root if root.startswith('/') and os.path.isdir(root) else ''
     if root and E.screen_open(root):
@@ -113,7 +81,7 @@ def main(argv):
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
     try:
-        cmd, on_stdin, keep = E.turn_argv(cli, flags, root, sid, req.get('system') or '', last)
+        cmd, on_stdin, keep = E.turn_argv(cli, flags, root, sid, req.get('system') or '', last, M.dirs_of(req))
         if keep and root:
             E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
         if not on_stdin:
@@ -139,6 +107,10 @@ def main(argv):
             if p.returncode != 0 or not isinstance(d, dict) or d.get('is_error'):
                 why = d.get('result') if isinstance(d, dict) else tail(err or out)
                 return fail(1, f'claude exited {p.returncode}: {str(why)[:1500]}')
+            lost = M.denied(req, d)      # the CLI was not allowed to read a picture of this round (not always told)
+            if lost:
+                n = M.entry_of(req, lost.get('path'))
+                return fail(1, 'claude was not allowed to read an image' + (f' (history entry {n})' if n else ''))
             reply = {'text': str(d.get('result') or '')}
             u = d.get('usage')
             if isinstance(u, dict) and isinstance(u.get('input_tokens'), int):
