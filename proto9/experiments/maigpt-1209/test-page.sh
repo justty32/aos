@@ -147,6 +147,33 @@ wc send the box is drawn anew after the quiet call; t "2.39h redraw: the box is 
 c "2.39h ... W/log says it typed again (after the quiet call)" [ "$(nlog 'after the quiet call')" -gt "$N0" ]
 done_with
 c "2.39i the Worker timer: every up line says timers by worker (none by the fallback)" bash -c "grep -q 'script: up in this tab; timers by worker' '$WC/log' && ! grep -q 'timers by setTimeout' '$WC/log'"
+# 2.40: the stop button stays a while after a stop (12-11 real page: an rm 0.05 s after the stop was refused with "still being written")
+fresh S0 '{stopGoneMs: 0, busyWaitMs: 0}' '&stoplinger=3000'
+wc new; X0=$OUT
+wc send --conv "$X0" -t 3 SLOW; t "2.40a (reproduction: both waits 0) a stopped answer, stop button kept 3 s by the page: 3" 3 ''
+wc rm "$X0"; t "2.40a ... the rm right after is refused: 1, an answer is still being written (what the real page did)" 1 'still being written in the aos tab \(the stop button stayed 0 s\); job [0-9]+ not started$'
+c "2.40a ... W/log: the stop button was still shown 0 s after stop was clicked" grep -q 'script: job [0-9]*: the stop button was still shown 0 s after stop was clicked' "$WC/log"
+done_with
+fresh S1 '{}' '&stoplinger=3000'
+wc new; X1=$OUT
+wc send --conv "$X1" -t 3 SLOW; t "2.40b (as shipped: stopGoneMs 10 s, busyWaitMs 5 s) same page, a stopped answer: 3" 3 ''
+wc rm "$X1"; t "2.40b ... the rm right after goes through: 0" 0 ''
+c "2.40b ... W/log: the stop button went N s after stop was clicked" waitfor "grep -q 'script: job [0-9]*: the stop button went [0-9.]* s after stop was clicked' '$WC/log'" 150
+wc new; X2=$OUT
+wc send --conv "$X2" -t 3 SLOW; t "2.40c a stopped answer again: 3" 3 ''
+wc send --conv "$X2" the next one; t "2.40c ... the next send right after goes through: 0 (turn 2 of that chat)" 0 '^turn 2 on f[0-9]+: you said 12 chars'
+done_with
+fresh S2 '{}' '&stoplinger=20000'
+wc new; X3=$OUT
+wc send --conv "$X3" -t 3 SLOW; t "2.40d stop button kept 20 s (longer than stopGoneMs): the job is still reported after the 10 s: 3" 3 ''
+c "2.40d ... W/log: the stop button was still shown 10 s after stop was clicked (W answers 3 at its limit; the line comes when the script's wait is over)" waitfor "grep -q 'script: job [0-9]*: the stop button was still shown 10 s after stop was clicked' '$WC/log'" 150
+wc rm "$X3"; t "2.40d ... the next job waits its 5 s (busyWaitMs), the button is still there: 1, says it stayed 5 s" 1 'still being written in the aos tab \(the stop button stayed 5 s\); job [0-9]+ not started$'
+done_with
+fresh S3 '{}' '&selfbusy=1'
+T0=$(date +%s); wc send hello; T1=$(( $(date +%s) - T0 ))
+t "2.40e the page is writing an answer of its own (stop button up for minutes): 1, still being written, not sent" 1 'an answer is still being written in the aos tab \(the stop button stayed 5 s\)'
+c "2.40e ... (took $T1 s from sending the job to the 1; at most 8)" [ "$T1" -le 8 ]
+done_with
 fresh L5 '{readChoice: () => ""}'
 wc send ASK BACK EMPTY no words; t "2.31e (0.3.3) a panel whose words cannot be read (readChoice finds none): 0, says a panel was there" 0 'a panel was shown, but no text was read from it'
 done_with

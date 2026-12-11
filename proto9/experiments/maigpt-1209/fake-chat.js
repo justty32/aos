@@ -26,7 +26,7 @@ const S = {
 const msgs = $('#msgs');
 const P = new URLSearchParams(location.search);
 const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, block: +P.get('block') || 0, lateeffort: +P.get('lateeffort') || 0, freeze: +P.get('freeze') || 0,
-  staybox: +P.get('staybox') || 0, trusted: !!P.get('trusted'), deaf: !!P.get('deaf'), redraw: +P.get('redraw') || 0 };
+  staybox: +P.get('staybox') || 0, trusted: !!P.get('trusted'), deaf: !!P.get('deaf'), redraw: +P.get('redraw') || 0, linger: window.__fakeLinger || 0 };
 S.research = P.get('research');
 // hidden=1 is played by fake-env.js (first in <head>: the browser's fake, before any other code)
 LIM.hidden = !!window.__fakeHidden;
@@ -237,10 +237,10 @@ function sent(text) {
   }, 600);
 }
 function stopNow(note) {
-  NET.clear(S.timer); S.timer = null; S.busy = false; S.btn = 'none'; paint();
+  NET.clear(S.timer); S.timer = null; S.busy = false; S.btn = LIM.linger ? 'stop' : 'none'; paint();   // stoplinger=ms: the stop button stays
   const bodies = msgs.querySelectorAll('.message-agent .message-content-with-citations p');
   if (note && bodies.length) bodies[bodies.length - 1].textContent += note;
-  setTimeout(() => { S.btn = 'send'; paint(); }, 300);
+  setTimeout(() => { S.btn = 'send'; paint(); }, LIM.linger || 300);
 }
 function finish(a, said, c, reply) {
   NET.clear(S.timer); S.timer = null; S.busy = false;
@@ -278,6 +278,7 @@ if (P.get('decoy')) {                   // decoy=1: a hidden textarea and a disa
   document.body.prepend(el('<textarea name="text" style="display:none"></textarea>'), el('<button type="button" class="ant-btn ant-btn-circle ant-btn-primary" disabled>?</button>'));
 }
 paint();
+if (P.get('selfbusy')) setTimeout(() => sent('SLOW selfbusy'), 300);   // selfbusy=1: as if someone sent a slow question in this tab: the stop button is up for a long time
 if (P.get('view') === 'chats') showChats(true); else drawBox(1000);
 if (window.__fakeInject && window.__fakeLate) {   // late=1: the userscript after the page's own code (else fake-env.js put it in first)
   for (const src of ['gm-shim.js', 'maigpt.test.user.js']) {

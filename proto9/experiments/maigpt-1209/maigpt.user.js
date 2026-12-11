@@ -87,6 +87,8 @@
     startMs: 30000,                     // an answer must show up within this after sending
     endMs: 5000,                        // no stop button and no finished mark for this long = the answer ended unfinished
     graceMs: 15000,                     // the script gives up this long after W's limit (if W cannot say stop)
+    stopGoneMs: 10000,                  // after the script clicked stop, it waits up to this long for the stop button to go before it reports the job (12-11: the real page keeps it a while)
+    busyWaitMs: 5000,                   // a job that finds the stop button shown waits up to this long for it to go before it fails with notsent
     readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
     settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
@@ -568,7 +570,22 @@
       throw fail('human', `the input box is not on the page after ${CONFIG.readyMs / 1000} s: a screen the script does not know (settings "input")`);
     }
     if (CONFIG.inputText(inp).trim()) throw fail('notsent', 'the input box already has text in it (someone typing in the aos tab?); left as it is');
-    if (shown(find(CONFIG.stopButton))) throw fail('notsent', `an answer is still being written in the aos tab; job ${q.id} not started`);
+    if (shown(find(CONFIG.stopButton))) {
+      // the stop button may be the leftover of a stop clicked a moment ago (the real page keeps it until the server is done)
+      const t = Date.now();
+      if (await waitFor(() => !shown(find(CONFIG.stopButton)), CONFIG.busyWaitMs)) log(`job ${q.id}: the stop button was shown at the start and went after ${((Date.now() - t) / 1000).toFixed(1)} s`);
+      else throw fail('notsent', `an answer is still being written in the aos tab (the stop button stayed ${CONFIG.busyWaitMs / 1000} s); job ${q.id} not started`);
+    }
+  }
+
+  // after the script clicked stop: the real page keeps the stop button for a while (12-11: an rm 0.05 s later was refused),
+  // so the job is reported only when it is gone (at most CONFIG.stopGoneMs; then as it was)
+  async function stopClicked(q, stop) {
+    stop.click();
+    const t = Date.now();
+    const gone = await waitFor(() => !shown(find(CONFIG.stopButton)), CONFIG.stopGoneMs);
+    const s = ((Date.now() - t) / 1000).toFixed(1);
+    log(gone ? `job ${q.id}: the stop button went ${s} s after stop was clicked` : `job ${q.id}: the stop button was still shown ${CONFIG.stopGoneMs / 1000} s after stop was clicked`);
   }
 
   // the tab must show the chat q.conv. If it shows another one, go there by its address: the page reloads and W hands
@@ -667,11 +684,11 @@
       const stop = find(CONFIG.stopButton);
       const stopShown = shown(stop);
       if (why) {
-        if (stopShown) { stop.click(); log(`job ${q.id}: stop clicked (${why})`); }
+        if (stopShown) { log(`job ${q.id}: stop clicked (${why})`); await stopClicked(q, stop); }
         throw new Error('stopped as W said: ' + why);
       }
       if (Date.now() - job.t0 > limit) {
-        if (stopShown) { stop.click(); log(`job ${q.id}: stop clicked (own limit)`); }
+        if (stopShown) { log(`job ${q.id}: stop clicked (own limit)`); await stopClicked(q, stop); }
         throw new Error(`no finished answer in ${Math.round(limit / 1000)} s (the script's own limit)`);
       }
       const err = pageError();

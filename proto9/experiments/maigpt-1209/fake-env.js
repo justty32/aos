@@ -27,6 +27,9 @@
     const add = (f, ms, every) => { const id = ++n; cbs.set(id, { f, every }); w.postMessage({ id, ms, every }); return id; };
     window.__fakeNet = { timeout: (f, ms) => add(f, ms, false), interval: (f, ms) => add(f, ms, true), clear(id) { cbs.delete(id); w.postMessage({ id, stop: true }); } };
   }
+  // stoplinger=ms (kept in this tab): after a stop the stop button stays that long before the send button is back (the real page, 12-11)
+  if (P.get('stoplinger')) sessionStorage.setItem('fake-stoplinger', P.get('stoplinger'));
+  window.__fakeLinger = +sessionStorage.getItem('fake-stoplinger') || 0;
   // late=1 (kept in this tab): the userscript comes after the page's own code, not before it
   if (P.get('late')) sessionStorage.setItem('fake-late', '1');
   window.__fakeLate = sessionStorage.getItem('fake-late') === '1';
