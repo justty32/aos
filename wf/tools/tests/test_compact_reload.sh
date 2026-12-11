@@ -1,5 +1,5 @@
 #!/bin/bash
-# test_compact_reload.sh — 在 repo 外的暫存夾搭一棵小樹測 compact_reload.sh：HANDOFF 空時印 progress open 條目（一般字串、$ref、壞 $ref）、頂層照貼 HANDOFF 第一條、subagent 不貼 HANDOFF／progress 改指向 $AOS_STACK/notes_path、wf/user 只印還沒讀的檔名（另搭一棵 git 樹）、proto9 的 agent（假的 AOS_AGENT_SELF、假的 aoscall）從原始碼夾的 notes_path 找筆記、AOS_KERNEL 是 agent 才算下屬、問不到或卡住也照常結束；不碰來源 repo
+# test_compact_reload.sh — 在 repo 外的暫存夾搭一棵小樹測 compact_reload.sh：HANDOFF 空時印 progress open 條目（一般字串、$ref、壞 $ref）、頂層照貼 HANDOFF 第一條、subagent 不貼 HANDOFF／progress 改指向 $AOS_STACK/notes_path、wf/user 只印還沒讀的檔名（另搭一棵 git 樹）、proto9 的 agent（假的 AOS_AGENT_SELF、假的 aos）從原始碼夾的 notes_path 找筆記、AOS_KERNEL 是 agent 才算下屬、問不到或卡住也照常結束；不碰來源 repo
 # 用法：test_compact_reload.sh <repo 外的暫存夾>   每次開一個新的 run-<時間> 子夾，不刪任何東西
 set -u
 [ -n "${BASH_VERSION:-}" ] || { echo "not bash" >&2; exit 1; }
@@ -162,27 +162,29 @@ OUT_G5="$RUN/out-user-sub.txt"
 grun AOS_PARENT_STACK=/x/parent AOS_STACK="$S2" AOS_WS="$G" > "$OUT_G5" 2>&1
 check "subagent: seen record lives next to its notes" grep -qxF -- "No seen record at $G/wf/ws/eca-aos/kid/user-seen.json (or it has no \"commit\"); look with: git log --name-only -- wf/user" "$OUT_G5"
 
-# proto9 的 agent：假的 aoscall（記下 stdin、照樣自己執行對方）、假的 agent（回 src）、假的 kernel（是不是 agent）
+# proto9 的 agent：假的 aos（記下 stdin、照樣自己執行對方）、假的 agent（回 src）、假的 kernel（是不是 agent）
 B9="$RUN/bin9"; H9="$RUN/home9"; SRC9="$RUN/src9"
 mkdir -p "$B9" "$H9/bin" "$SRC9" "$RUN/stdin9" || exit 1
-cat > "$B9/aoscall" <<EOF
+cat > "$B9/aos" <<EOF
 #!/bin/sh
+[ "\$1" = req ] || exit 2
+shift
 r=\$1; shift
 cat > "$RUN/stdin9/\$\$"
 exec "\$r" "\$@"
 EOF
-cp -p "$B9/aoscall" "$H9/bin/aoscall"
+cp -p "$B9/aos" "$H9/bin/aos"
 mk9() { printf '#!/bin/sh\n%s\n' "$2" > "$1" && chmod +x "$1"; }
 mk9 "$RUN/agent9" "[ \"\$1\" = src ] && { echo 'a line before'; echo '$SRC9'; exit 0; }; echo 'error: unknown call'; exit 1"
 mk9 "$RUN/agent9-nosrc" "[ \"\$1\" = src ] && { echo; exit 0; }; exit 1"
 mk9 "$RUN/agent9-slow" "sleep 30"
 mk9 "$RUN/kernel9" "echo 'error: kernel: unknown call'; exit 1"
 mk9 "$RUN/kernel9-agent" "[ \"\$1 \$2\" = 'agent status' ] && { echo idle; exit 0; }; exit 1"
-chmod +x "$B9/aoscall" "$H9/bin/aoscall" || exit 1
+chmod +x "$B9/aos" "$H9/bin/aos" || exit 1
 printf 'wf/ws/p9/notes.md\n' > "$SRC9/notes_path"
 NOTE9="Your own notes are $T/wf/ws/p9/notes.md; read them now, before anything else."
-# PATH 裡拿掉真的 aoscall（裝過 proto9 的機器會有），結果才不看機器
-NOAC=$(printf '%s\n' "$PATH" | tr ':' '\n' | while read -r d; do [ -n "$d" ] && [ ! -x "$d/aoscall" ] && printf '%s:' "$d"; done)
+# PATH 裡拿掉真的 aos（裝過 proto9 的機器會有），結果才不看機器
+NOAC=$(printf '%s\n' "$PATH" | tr ':' '\n' | while read -r d; do [ -n "$d" ] && [ ! -x "$d/aos" ] && printf '%s:' "$d"; done)
 NOAC=${NOAC%:}
 run9() { printf '{"source":"compact"}\n' | run PATH="$B9:$NOAC" "$@"; }
 
@@ -193,7 +195,7 @@ check "proto9 top level: HANDOFF first entry pasted" grep -qxF -- '上層的祕�
 check "proto9 top level: notes section names the agent" grep -qxF -- "===== your own notes (you are the aos agent $RUN/agent9) =====" "$OUT_P1"
 check "proto9 top level: relative notes_path joined to the repo root" grep -qxF -- "$NOTE9" "$OUT_P1"
 check "proto9 top level: no subagent sentence" bash -c "! grep -qF 'not yours' '$OUT_P1'"
-check "proto9: aoscall got no stdin (the hook's JSON stays out)" bash -c "[ -n \"\$(ls '$RUN/stdin9')\" ] && ! find '$RUN/stdin9' -type f -size +0 | grep -q ."
+check "proto9: aos got no stdin (the hook's JSON stays out)" bash -c "[ -n \"\$(ls '$RUN/stdin9')\" ] && ! find '$RUN/stdin9' -type f -size +0 | grep -q ."
 STRIP9="$RUN/out-p9-top-stripped.txt"
 awk '
     { line[NR] = $0 }
@@ -241,12 +243,18 @@ check "proto9: empty src → system text" grep -qxF -- "$GENERIC9" "$OUT_P8"
 
 OUT_P9="$RUN/out-p9-home.txt"
 printf '' | run PATH="$NOAC" AOS_HOME="$H9" AOS_AGENT_SELF="$RUN/agent9" > "$OUT_P9" 2>&1
-check "proto9: aoscall found in \$AOS_HOME/bin when not on PATH" grep -qxF -- "$NOTE9" "$OUT_P9"
+check "proto9: aos found in \$AOS_HOME/bin when not on PATH" grep -qxF -- "$NOTE9" "$OUT_P9"
 
-OUT_P10="$RUN/out-p9-noaoscall.txt"
+# $AOS_HOME/bin/aos 先於 PATH 上的 aos：PATH 上放一支一律失敗的 aos
+BX="$RUN/binx"; mkdir -p "$BX" && mk9 "$BX/aos" "exit 1"
+OUT_P9B="$RUN/out-p9-home-first.txt"
+printf '' | run PATH="$BX:$NOAC" AOS_HOME="$H9" AOS_AGENT_SELF="$RUN/agent9" > "$OUT_P9B" 2>&1
+check "proto9: \$AOS_HOME/bin/aos wins over aos on PATH" grep -qxF -- "$NOTE9" "$OUT_P9B"
+
+OUT_P10="$RUN/out-p9-noaos.txt"
 printf '' | run PATH="$NOAC" AOS_AGENT_SELF="$RUN/agent9" AOS_KERNEL="$RUN/kernel9-agent" > "$OUT_P10" 2>&1
-check "proto9 without aoscall: exit 0" test $? = 0
-check "proto9 without aoscall: system text, HANDOFF pasted" bash -c "grep -qxF -- '$GENERIC9' '$OUT_P10' && grep -qxF -- '上層的祕密內文。' '$OUT_P10'"
+check "proto9 without aos: exit 0" test $? = 0
+check "proto9 without aos: system text, HANDOFF pasted" bash -c "grep -qxF -- '$GENERIC9' '$OUT_P10' && grep -qxF -- '上層的祕密內文。' '$OUT_P10'"
 
 OUT_P11="$RUN/out-p9-slow.txt"
 t0=$(date +%s)
