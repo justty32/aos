@@ -1,18 +1,22 @@
 這份是 aos eca agent 規範現在的全文：eca（external coding agent），一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.14.3（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.15.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
-    切法：X eca <子指令>。
+    在哪裡收請求：只有X（字以eca開頭）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
 
 ## 畫面
 
     1.open：把畫面開起來（已經開著就不重開）。畫面開在它自己的一台tmux伺服器，伺服器的名字就是畫面的名字（不是使用者平常那台）。
         stdout最後一行爲畫面的名字xxx，用 tmux -L xxx attach -t xxx 接上。
-        -a／--attach：開完把叫的人的終端機接上畫面。接上是呼叫端做的事（agent那邊沒有終端機）：
-            呼叫端的stdin、stdout都是終端機時，把-a拿掉照常叫open，拿stdout最後一行的畫面名xxx接上（人已經在tmux裡也照接）；
+        不帶-a的open是對X發請求（X eca open）。
+        -a／--attach：開完把叫的人的終端機接上畫面。接上只有在叫的人這邊做得到（agent那邊沒有終端機），所以open -a不是請求，是跑eca本體附的程式（請求規範第11條說的包裝）：
+            本體裡擺 X/eca/.exec（X/eca 的exec的metatable）。叫的人跑它，argv是 open -a（X/eca open -a，基礎通用規範・操作第6條）。
+            叫的人的stdin、stdout都是終端機時，它對X發請求 eca open，拿stdout最後一行的畫面名xxx，在叫的人的終端機接上（人已經在tmux裡也照接）；
                 open失敗時返回碼是它的、不接；接上之後返回碼是接畫面那支的。
-            呼叫端不在終端機上時，-a照樣送到agent：返回碼非0，stdout一句英文說明只有在終端機上叫才接得上，畫面不開。
+            叫的人的stdin、stdout不都是終端機：返回碼非0，stdout一句英文說明只有在終端機上跑才接得上，畫面不開。
+            它只收 open -a（--attach）；別的字返回碼非0，stdout印用法，請人改成對X發請求（X eca …）。
+            對X發請求帶-a（X eca open -a）：返回碼非0，stdout一句英文說明要在終端機上跑 X/eca open -a 才接得上，畫面不開。
     2.close：關掉畫面（連那一台tmux伺服器整個收掉），對話保留。正在回答時拒絕關，返回碼非0。
         畫面不在了之後，畫面開著時照第6條擋下而停著的輪，自動照 X agent ctl retry 重跑（agent・執行中的本體第31條）；別的原因停著的、擱著的（agent・執行中的本體第30條）不管。close不等重跑做完，返回碼只看畫面關掉了沒有。
         畫面不在了＝第6條的「畫面開著」不成立了：close關的，或不是close（那台tmux被關掉、CLI自己結束）都算。不是close關的，多久發現、怎麼發現，是實作。
@@ -26,7 +30,7 @@ aos eca agent 0.14.3（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 
 ## llm：CLI 轉接
 
     5.eca的llm（X agent llm印的那個）是一支CLI轉接：照llm介面第3～5條被叫，把這一次交給CLI（例如Claude Code）做完才回。
-        CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 aos mcp（擴充aos-mcp）叫，它再經 X agent tools call（擴充tools-call第1條）叫。
+        CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 aos-mcp（擴充aos-mcp）叫，它再經 X agent tools call（擴充tools-call第1條）叫。
     6.畫面（第1條的open）裡跑的就是這支CLI，跟llm那條路是同一個對話。畫面關著時，話照樣要答（say、ask照agent規範）。
         怎麼接同一個對話、轉接怎麼對上history，是實作。
         畫面開著時，llm那條路直接擋掉，不另起CLI：返回碼非0（不用3，llm介面第5條），stdout一句英文說明畫面開著。agent那邊就是一次沒問成（agent・執行中的本體第14條：那一輪停下、話留著）；信照樣收進信箱。

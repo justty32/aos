@@ -18,7 +18,7 @@ aos kernel 第18～34條（停了再起（proto8的三對裡，start、sleep／w
         照樣起之前先確認那隻舊的不在了：同一個根基上舊的還活著，就不起第二隻、也不收掉舊的，那一步算失敗（記sleeping，kernel的log記一句英文）；
             之後對它start、wake，舊的還活著時一樣失敗（返回碼非0，stdout用英文說明）。怎麼確認舊的在不在是實作。
     25.start、sleep、wake只管exec起的：對add進來的返回碼非0（它的起停不歸kernel管）。對正在跑的start、wake，對已經停的sleep，返回碼非0。失敗時stdout用英文說明。
-    26.名單與狀態存在哪是實作（照基礎通用規範・呼叫第9條，放在X/kernel/底下）。
+    26.名單與狀態存在哪是實作（照請求規範第9條，放在X/kernel/底下）。
 
 ## log
 
@@ -30,13 +30,13 @@ aos kernel 第18～34條（停了再起（proto8的三對裡，start、sleep／w
         第27條一起來就結束時附的「log最後幾行（最多20行）」，只取這次分隔行之後的；照舊原樣附給人看。
         kernel只管根基頂層的 X/log；X/logs/ 不碰（不修剪、不寫分隔行，proc 第17條）。proc結束時kernel不往它的log寫結束行（怎麼結束的看 ls -l 與kernel自己的log）。
     29.kernel自己的log放kernel自己的 K/log（K是kernel的根基）：kernel要記就往自己的stderr印，照proc 第11、12條接到 K/log（被別人exec起的由起它的那一方接好；最上層的kernel自己把stdout、stderr接到 K/log）。
-        基礎通用規範・呼叫第9條「kernel自己的log放 X/kernel/log…等以後log的規範出來，才允許放 X/log」說的就是這條：log併進proc規範（proc 第9～18條），kernel自己的log放 X/log。
+        log併進proc規範（proc 第9～18條），kernel自己的log放 X/log。
         agent同時是kernel時（擴充as-kernel第1條）只有一份 X/log；kernel那部分的行首寫 kernel:（照proc 第14條，<時間> kernel: <一句話>）。
         最上層的kernel（沒有人起它的）也是一個proc，答proc的必答呼叫（proc 第1、2、4條：ctl stop、state（status）、log）。
 
 ## 收拾死掉的proc留下的.sock
 
-    30.exec起的proc一結束（自己停的、被kill或sleep收掉的、kernel停時收掉的、當掉的、被別人SIGKILL的），kernel就把它本體X上留下的呼叫入口拿掉（基礎通用規範・呼叫第3條）：
+    30.exec起的proc一結束（自己停的、被kill或sleep收掉的、kernel停時收掉的、當掉的、被別人SIGKILL的），kernel就把它本體X上留下的收請求的入口拿掉（請求規範第3條）：
         X/.sock、X/.in、X/.out；X/<名字>.sock、X/<名字>.in、X/<名字>.out；X/<名字>/.sock、X/<名字>/.in、X/<名字>/.out。只看這兩層，X/kernel/procs 底下的（它起的proc的）不碰。
         連同它的X/state（proc 第2條：結束了的proc不留X/state）；這個是普通檔，照拿。
         領域自己的狀態檔（例如X/agent/status、L/llm/status）kernel不拿：誰寫的誰收，正常停時它自己拿掉；被SIGKILL之類留下的不管。X/state不在，就別信領域的狀態檔。

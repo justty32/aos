@@ -1,7 +1,7 @@
 這份是 aos kernel 規範現在的全文。
 
-aos kernel 0.5.1（需要 基礎通用規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲kernel）：
-    切法：X kernel <子指令>、X/kernel <子指令>、X/kernel/<子指令> 都叫得到（基礎通用規範・呼叫第4條）。
+aos kernel 0.6.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0；領域爲kernel）：
+    在哪幾個路徑收請求（請求規範第4條）：X（字以kernel開頭：X kernel <子指令>）、X/kernel（去掉kernel：X/kernel <子指令>）、X/kernel/<子指令>（再去掉子指令，例如 X/kernel/kill <proc id>）；最後這種只有exec、kill、add、rm、ls、start、sleep、wake八個，procs要用 X kernel procs 或 X/kernel procs。
 
 ## 分件
 

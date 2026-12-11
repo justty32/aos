@@ -1,8 +1,8 @@
 這份是 aos wca agent 規範的現在全文：wca＝webchat agent，一隻腦在網頁聊天頁面上的agent，承繼agent規範，把webchat proc上的一段對話當llm接口用；出處看 [map/wca.md](map/wca.md)。
 
-aos wca agent 0.1.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.1.0、webchat介面 ≥ 0.1.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
+aos wca agent 0.1.1（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.1.0、webchat介面 ≥ 0.1.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
     這是一隻腦在網頁聊天頁面上的agent：它問模型，就是往一隻webchat proc（W）上自己的那一段對話送一句、等頁面答完。
-    切法：X wca <子指令>。wca自己的東西放 X/wca/ 底下。
+    在哪裡收請求：只有X（字以wca開頭）。wca自己的東西放 X/wca/ 底下。
     wca承繼agent規範：agent規範每一條在wca上照舊，不換讀法；只有第10條是agent・執行中的本體第16條（不自動重試）的例外，那裡寫明。這份只加wca自己的。
     agent該做的（收話、記history、狀態、hook、信、timer、叫工具）都在aos這邊做，頁面只負責一輪出字。前文留在頁面那邊、aos看不到頁面記得的全部，是wca接受的前提。
     wca不是eca（external coding agent）：沒有畫面、沒有CLI；頁面叫不到aos的工具，工具由轉接把頁面回的字讀成calls（第3條）。
@@ -11,9 +11,9 @@ aos wca agent 0.1.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 �
 
     1.wca的llm（X agent llm印的那個）是一支webchat轉接（webchat-llm）：照llm介面第3～5條被叫，把這一次交給W上的一段對話（webchat介面第5條的send），頁面答完才回。
         X agent llm 印的是：轉接的路徑、W的絕對路徑、帶的參數（例如 --model）。換W、換模型就是 X agent llm set 同一支轉接換參數（agent・執行中的本體第14條）。
-        轉接是自己執行的（基礎通用規範・呼叫第2條），直接叫W，不經llm kernel；往頁面送話的排隊由W管（webchat介面第8條），要擋誰能用，hook掛在W（webchat介面第12條）。
+        轉接是一支程式（agent跑它，基礎通用規範・操作第6條），它直接對W發請求，不經llm kernel；往頁面送話的排隊由W管（webchat介面第8條），要擋誰能用，hook掛在W（webchat介面第12條）。
     2.轉接從env的 AOS_AGENT_SELF 知道自己替哪隻agent做事（擴充llm-self），照它找到這隻wca對著的那一段對話（第4條）。
-        沒有AOS_AGENT_SELF時（沒帶擴充llm-self、原始碼的一次性 agent ask、轉接被擺在llm kernel後面〔擴充llm-self第1條：交給對方執行拿不到env〕）：轉接不知道替誰做事，每次都開一段新的對話、整段貼（第6條），不接著誰；答完就把那一段刪掉（同第8條），轉接帶 --keep 的才留。
+        沒有AOS_AGENT_SELF時（沒帶擴充llm-self、原始碼的一次性 agent ask、轉接被擺在llm kernel後面〔請求過不去env，請求規範第7條〕）：轉接不知道替誰做事，每次都開一段新的對話、整段貼（第6條），不接著誰；答完就把那一段刪掉（同第8條），轉接帶 --keep 的才留。
             這是可以用的另一種做法，不是wca主要的；這樣用的agent不算wca（第15條；這一句暫定，洞 283）。
     3.工具（這條暫定，洞 284）：頁面叫不到aos的工具（走不了擴充aos-mcp）。轉接把stdin的tools寫成一段說明，跟整段貼一起貼給頁面（第6條），約好頁面要叫工具時回一段固定格式的字。
         轉接讀得出來，就回 {"text", "calls"}（llm介面第4條），calls的id由轉接編；讀不出來的，整段當最後的回答。
@@ -62,7 +62,7 @@ aos wca agent 0.1.0（需要 基礎通用規範 ≥ 0.1.0、擴充通用規範 �
 ## 轉接的返回碼
 
     12.轉接照llm介面第5條：0表示回了；非0表示這次沒問成，原因在stdout（英文）。非0再分（agent的llm_failed事件帶得到這個數，agent・執行中的本體第16條；這幾個數暫定，洞 287）：
-            1：晚點再試可能會好。webchat介面第6條的1（沒送進去），與3（送進去了沒拿到回答；下一次照第5條換一段）；W叫不動、沒收尾也算。
+            1：晚點再試可能會好。webchat介面第6條的1（沒送進去），與3（送進去了沒拿到回答；下一次照第5條換一段）；對W發請求連不上、沒收尾也算。
             2：叫法不對（轉接的argv、stdin不對）。
             5：再試也沒用，要人來（webchat介面第6條的5；第11條放不下）。
             6：要送的超過上限，要先壓（第10條）。

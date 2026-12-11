@@ -10,6 +10,8 @@
 | [proc.md](proc.md) | [../proc.md](../proc.md) |
 | [agent-src.md](agent-src.md) | [../agent-src.md](../agent-src.md) |
 | [base.md](base.md) | [../base.md](../base.md) |
+| [req.md](req.md) | [../req.md](../req.md) |
+| [aos-cmd.md](aos-cmd.md) | [../aos-cmd.md](../aos-cmd.md) |
 | [agent.md](agent.md) | [../agent.md](../agent.md) |
 | [timer.md](timer.md) | [../timer.md](../timer.md) |
 | [mail.md](mail.md) | [../mail.md](../mail.md) |
@@ -25,7 +27,7 @@
 | [iface-check.md](iface-check.md) | [../iface-check.md](../iface-check.md) |
 | [home.md](home.md) | [../home.md](../home.md) |
 | [ext-common.md](ext-common.md) | [../ext-common.md](../ext-common.md) |
-| [tool-shell.md](tool-shell.md) | [../tool-shell.md](../tool-shell.md) |
+| [tool-shell.md](tool-shell.md)（只記拿掉的依據段號） | [../tool-shell.md](../tool-shell.md)（已拿掉，給人用的指令改成 [../aos-cmd.md](../aos-cmd.md)） |
 | [agent.md](agent.md)（併在一起） | [../ext/goal.md](../ext/goal.md) |
 | [agent.md](agent.md)（併在一起） | [../ext/compact.md](../ext/compact.md) |
 | [agent.md](agent.md)（併在一起） | [../ext/tools-call.md](../ext/tools-call.md) |

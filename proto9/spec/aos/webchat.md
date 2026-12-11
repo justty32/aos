@@ -1,15 +1,15 @@
 這份是 aos webchat介面的現在全文：把一個網頁聊天頁面包成一隻可呼叫的 proc——開一段對話、送一句等它答完、列出、刪掉、看排隊與上限；wca 照它，出處看 [map/webchat.md](map/webchat.md)。
 
-aos webchat介面 0.1.0（需要 基礎通用規範 ≥ 0.4.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0；領域爲webchat；承繼基礎通用規範的呼叫，加上對話、送一句與返回碼）：
+aos webchat介面 0.1.1（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0；領域爲webchat；承繼請求規範的請求，加上對話、送一句與返回碼）：
 
 ## 定位
 
     webchat：一個網頁聊天頁面（在瀏覽器裡登入好、人平常用手打字的那種），包成一隻可呼叫的proc，叫webchat proc。以下根基寫成W。
         一隻webchat proc＝一個站、一個登入好的帳號（這一句暫定，洞 270）。要接哪一個站、怎麼操作那個頁面（開幾個分頁、怎麼認答完、怎麼跟瀏覽器接上），由那隻webchat proc自己轉換（同llm介面第1條）；這份只定叫的人與webchat proc之間怎麼講話。
-        W本身叫得動（.sock）；state（status）、log、ctl stop照proc規範。
+        W本身收請求（.sock）；state（status）、log、ctl stop照proc規範。
         webchat proc管的是「往頁面送話」：頁面同時答不了幾句，所以送話在W排隊（第8條）。
         對話的前文留在頁面那邊（平台那邊），W不存對話內容；叫的人看不到頁面記得的全部，這是用這份介面要接受的前提。
-        切法：W webchat <子指令>、W/webchat <子指令>。W自己的檔都放 W/webchat/ 底下（基礎通用規範・呼叫第9條）。
+        在哪幾個路徑收請求：W（字以webchat開頭）、W/webchat（字去掉webchat）。W自己的檔都放 W/webchat/ 底下（請求規範第9條）。
         log照proc 第10～18條：W自己記的行寫成 <時間> webchat: …；不記對話內容（話與回答），只記長度與時間（「只記長度與時間」暫定，洞 270）。
 
 ## 對話

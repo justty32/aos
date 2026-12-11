@@ -4,17 +4,16 @@ aos proc 第1～8條（ctl stop、state、src；ctl pause、ctl resume 與 cwd�
 ## ctl stop、state、src
 
     1.ctl stop：讓自身停止。返回碼0表示成功。
-    2.state：X/state是一個可讀檔案，直接讀取，內容即爲目前的狀態。照基礎通用規範・呼叫第4條，X state 呼叫也就是印出它。
+    2.state：X/state是一個可讀檔案，直接讀取，內容即爲目前的狀態。
       第一行是 running、stopping 其中一個（開始停之後是stopping）；後面怎麼寫不管。
       status視同state，兩個名字是同一個東西，用哪個都可以。
-      X本身爲檔案時沒有X/state可讀，改用 X state 呼叫，stdout即爲狀態。
-      proc結束了（停完、被收掉）就拿掉自己的X/state，不留一個寫著stopping的舊檔；所以對結束了的proc叫 X state 叫不到（返回碼非0）。
+      X本身是sock檔時沒有X/state可讀，改對X發請求 X state，stdout即爲狀態。
+      proc結束了（停完、被收掉）就拿掉自己的X/state，不留一個寫著stopping的舊檔；所以結束了的proc讀不到X/state，對它發請求 X state 也得不到（返回碼非0）。
         來不及拿的（例如被SIGKILL收掉），由起它的kernel收拾（kernel 第30條）；沒有人起它的（最上層的kernel），留下的照舊留著。
     3.src：stdout的最後一行爲啓動此proc所用的原始碼或原始定義位置。不限於unix路徑，也可爲空值。此項爲可選，未實現即代表沒有原始碼。
-    4.X本身叫得動的proc（有.sock、.exec，或.in/.out），自己也要收 state（status）與 log 兩個呼叫：X state 的stdout就是 X/state 的內容，X log 的照第16條。
+    4.有sock的proc（X收請求：有.sock，或.in/.out，請求規範第3條），也要收 state（status）與 log 兩個請求：X state 的stdout就是 X/state 的內容，X log 的照第16條。
         沒有X/log（第9條：不提供）時，X log 返回碼非0，stdout用英文說明。
-        基礎通用規範・呼叫第4條叫不動的可讀檔最後才算：X本身叫得動，X state 就交給X，走不到「印出X/state」；第2條的「照基礎通用規範・呼叫第4條，X state 呼叫也就是印出它」，對這種proc要靠這條才成立。
-    5.ctl stop（或被kernel kill讓它自己停時，kernel 第3條）：停之前先回完手上的呼叫，每個都送完收尾（基礎通用規範・呼叫第6條），不讓發起端拿到沒收尾的125。
+    5.ctl stop（或被kernel kill讓它自己停時，kernel 第3條）：停之前先回完手上的呼叫，每個都送完收尾（請求規範第6條），不讓發起端拿到沒收尾的125。
         還在等、一時答不了的呼叫（例如agent的listen），照各領域的說法馬上回一個結果再停（例如agent回 agent stopped、返回碼1，見agent・執行中的本體第43條）。
         開始停之後不收新的呼叫；各領域的規範另有說的照它（例如llm kernel 第4條）。回完要多久是實作；kernel kill最多給5秒。
     6.不認得的呼叫（含不帶argv，與自己沒做的可選項）：返回碼非0，stdout用英文說明，不做任何事。
@@ -26,5 +25,5 @@ aos proc 第1～8條（ctl stop、state、src；ctl pause、ctl resume 與 cwd�
         跟第1條的ctl stop（讓自身停止）不同。把停掉的再起來歸kernel（kernel 第22條的start；sleep／wake也歸kernel）。
         agent規範的 X agent ctl pause／resume 照舊，跟這兩個各管各的。
     8.cwd（可選）：stdout爲它目前的cwd（絕對路徑）。
-      cwd set <絕對路徑>：換掉；之後它自己執行的東西在新的cwd底下跑。只收絕對路徑（照kernel 第9條認）；不存在或不是資料夾，返回碼非0，stdout用英文說明。
+      cwd set <絕對路徑>：換掉；之後它跑（exec）的東西在新的cwd底下跑。只收絕對路徑（照kernel 第9條認）；不存在或不是資料夾，返回碼非0，stdout用英文說明。
         起來時的cwd照kernel 第5條（exec --cwd，沒給是本體夾）；各領域規範可以再定。

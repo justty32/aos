@@ -1,6 +1,6 @@
 這份是 aos 安裝佈局（$AOS_HOME）現在的全文。
 
-aos安裝佈局（$AOS_HOME）0.3.1（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.0；照sudo apt裝完的樣子；不是呼叫格式上的規範）：
+aos安裝佈局（$AOS_HOME）0.3.2（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.0；照sudo apt裝完的樣子；不是基礎操作或請求上的規範）：
 
 ## env
 
@@ -8,7 +8,7 @@ aos安裝佈局（$AOS_HOME）0.3.1（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.
 
 ## 各夾放什麼
 
-    2.$AOS_HOME/bin/：人會打的指令，包括 iface-check 這類檢查器。
+    2.$AOS_HOME/bin/：人會打的指令，例如 aos，也包括 iface-check 這類檢查器。
     3.$AOS_HOME/lib/：程式庫。
         工具、介面檔要用的程式庫放 $AOS_HOME/lib/<名>/；怎麼找是實作。
     4.$AOS_HOME/src/：出廠的原始碼（定義），例如 src/agent。

@@ -41,7 +41,7 @@ aos agent・執行中的本體 第19～25條（hook 與事件）。
             0，stdout是 {"args": {...}}：放行，這次呼叫的參數整份換成它。
             0但stdout是別的（不是JSON物件、有 "args" 以外的鍵、"args" 不是物件）：放行，照進這支hook之前的參數，當成它沒改；風險由掛hook的人自己承擔。
                 agent往自己的stderr印一行英文警告（照proc 第11、14條進 X/log），例如 <時間> agent: before_tool hook <名字> printed something other than {"args": {...}}; ignored it。不告訴模型。
-                自己執行的hook，stderr預設混進stdout（基礎通用規範・呼叫第7條）：放行時印了字、或stderr有東西，這支的改寫就不算數。要印別的東西，自己導開。
+                agent跑hook時，把hook的stderr跟stdout接在一起（這是agent自己的規定）：放行時印了字、或stderr有東西，這支的改寫就不算數。要印別的東西，自己導開。
         同一個事件上好幾支-b（照hook介面第10條一支接一支，任何一支擋下就停）：後一支拿到的 "args" 是前一支改過的。
             排在前面的hook只看到它之前改過的那一份，後面的hook可以把參數改成它本來會擋的樣子。要看最後那一份，就最後掛（調順序就rm再add）。
             只通知的hook照舊：事件一發生就排進去，拿到的是改之前的。
