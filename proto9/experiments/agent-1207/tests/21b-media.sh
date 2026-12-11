@@ -63,11 +63,11 @@ printf '[{"tool_name": "Read", "tool_input": {"file_path": "/etc/other"}}, {"too
 IN="$PIN21" xt "21.17 ... a refusal of another file, or of another tool: not ours -> 0" 0 '"text": "cli -p: ' "$ec21" claude
 rm -f "$E21/denials"
 
-# --- the screen open: the pictures go in the message too (eca-a2a rule 8); argv has --add-dir ---
+# --- the screen open: the pictures go in the message too (eca-a2a rule 8); argv lets Read the media folder ---
 mode21 normal
 xt "21.18 eca open (eca-a2a on)" 0 '' "$C" "$X21E" eca open
 N0=$(grep -c . "$E21/ran.log")
-c "21.18 ... the screen's claude got --add-dir <X/agent/media> (the folder is made)" waitfor 'grep -q -- "--add-dir $MD21 --" "$E21/screen-argv.log" && [ -d "$MD21" ]' 200
+c "21.18 ... the screen's claude got --allowedTools Read(/<X/agent/media>/**) and no --add-dir (the folder is made)" waitfor 'grep -qF -- "--allowedTools Read(/$MD21/**) --" "$E21/screen-argv.log" && ! grep -q -- "--add-dir" "$E21/screen-argv.log" && [ -d "$MD21" ]' 200
 waitfor 'tail -1 "$EV21" | grep -q "\"ev\": \"start\""' 200
 HX='"history": [{"role": "user", "text": "look", "from": "alice", "media": [{'"$IMG21"', "path": "'"$R21"'", "name": "red.png"}]}, {"role": "user", "text": "", "media": [{'"$IMG21"', "path": "'"$B21"'", "name": "b.png"}]}]'
 RX='"round": [{"id": "m1", "text": "look", "from": "alice", "media": [{'"$IMG21"', "path": "'"$R21"'", "name": "red.png"}]}, {"id": "m2", "text": "", "media": [{'"$IMG21"', "path": "'"$B21"'", "name": "b.png"}]}]'

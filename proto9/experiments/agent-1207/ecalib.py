@@ -178,10 +178,11 @@ def screen_argv(cli, flags, root, sid, system):
     id to keep or None). codex with no conversation yet: a new one that the llm path does not know (codex names it)."""
     keep = None
     if cli == 'claude':
-        # the pictures of the agent are read from its own folder (eca rule 5); the flag takes many values, a flag follows
+        # the pictures of the agent are read from its own folder (eca rule 5): a Read rule, not --add-dir (in the screen
+        # --add-dir stops on a question whether to trust that folder, seen 12-11 with 2.1.345); "//" = an absolute path
         media = os.path.join(root, 'agent', 'media')
         os.makedirs(media, exist_ok=True)
-        argv = ['claude'] + flags + ['--add-dir', media]
+        argv = ['claude'] + flags + ['--allowedTools', f'Read(/{media}/**)']
         if sid:
             argv += ['--resume', sid]
         else:

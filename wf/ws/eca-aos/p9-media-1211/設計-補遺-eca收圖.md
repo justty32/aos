@@ -93,4 +93,4 @@ haiku（都不帶跳過權限的旗標）：
 - 施工提示（fable 壓字數拿掉的，補回）：`prompt_of`、`round_items` 併成一支，每句出一塊；`--add-dir` 不成立時的備案是 `--allowedTools` 加讀那個夾，備案也不成就停手回報。
 - 錯誤訊息的 `history entry N`：round 項沒有行號，照二-4 用 path 對回 history（檔名是內容雜湊，同一張圖在兩則就報後面那則）；只有一則帶那張圖時，測試要驗 N 等於 `history ls` 的行號（從 1 算；計劃定-10：N 可直接拿去 `history rm N`）；同一張圖在兩則才不驗 N。
 - haiku 第 3 次（畫面）要裝起一隻有 eca-a2a 的 eca 與 tmux；裝不起來或卡提示就收掉、不硬試，那次不算失敗，報「畫面路沒實測」。
-
+- 實測改（12-11 16:25，haiku）：畫面那條路帶 `--add-dir` 時，Claude Code 一開就問「要不要信任這個夾」，會卡住（沒答、收掉）。改走備案：畫面改帶 `--allowedTools Read(//<本體>/agent/media/**)`，重試後不再問，也讀得到圖。`-p` 那條路照舊帶 `--add-dir`（不問信任，實測讀得到）。
