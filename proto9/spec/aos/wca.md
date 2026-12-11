@@ -1,6 +1,6 @@
 這份是 aos wca agent 規範的現在全文：wca＝webchat agent，一隻腦在網頁聊天頁面上的agent，承繼agent規範，把webchat proc上的一段對話當llm接口用；出處看 [map/wca.md](map/wca.md)。
 
-aos wca agent 0.1.1（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.1.0、webchat介面 ≥ 0.1.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
+aos wca agent 0.2.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.1.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
     這是一隻腦在網頁聊天頁面上的agent：它問模型，就是往一隻webchat proc（W）上自己的那一段對話送一句、等頁面答完。
     在哪裡收請求：只有X（字以wca開頭）。wca自己的東西放 X/wca/ 底下。
     wca承繼agent規範：agent規範每一條在wca上照舊，不換讀法；只有第10條是agent・執行中的本體第16條（不自動重試）的例外，那裡寫明。這份只加wca自己的。
@@ -12,6 +12,7 @@ aos wca agent 0.1.1（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1
     1.wca的llm（X agent llm印的那個）是一支webchat轉接（webchat-llm）：照llm介面第3～5條被叫，把這一次交給W上的一段對話（webchat介面第5條的send），頁面答完才回。
         X agent llm 印的是：轉接的路徑、W的絕對路徑、帶的參數（例如 --model）。換W、換模型就是 X agent llm set 同一支轉接換參數（agent・執行中的本體第14條）。
         轉接是一支程式（agent跑它，基礎通用規範・操作第6條），它直接對W發請求，不經llm kernel；往頁面送話的排隊由W管（webchat介面第8條），要擋誰能用，hook掛在W（webchat介面第12條）。
+        webchat轉接這版不收圖（webchat介面是純文字）：stdin的history裡有帶 "media"（llm介面第3條）的一則，就照llm介面第8條不送，回第12條的5（再試也沒用），不回6（不觸發第10條的強制壓）。
     2.轉接從env的 AOS_AGENT_SELF 知道自己替哪隻agent做事（擴充llm-self），照它找到這隻wca對著的那一段對話（第4條）。
         沒有AOS_AGENT_SELF時（沒帶擴充llm-self、原始碼的一次性 agent ask、轉接被擺在llm kernel後面〔請求過不去env，請求規範第7條〕）：轉接不知道替誰做事，每次都開一段新的對話、整段貼（第6條），不接著誰；答完就把那一段刪掉（同第8條），轉接帶 --keep 的才留。
             這是可以用的另一種做法，不是wca主要的；這樣用的agent不算wca（第15條；這一句暫定，洞 283）。

@@ -1,6 +1,6 @@
 這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
-aos agent 擴充 compact 0.2.0（需要 agent・執行中的本體 ≥ 0.4.0、proc ≥ 0.2.0）：
+aos agent 擴充 compact 0.2.1（需要 agent・執行中的本體 ≥ 0.8.0、proc ≥ 0.2.0）：
     compact：對話太長時，把前面一大段換成一則摘要。跟goal（擴充goal第1條）一樣是語法糖：ctl pause（agent・執行中的本體第7條）＋問一次自己的llm（agent・執行中的本體第14條）＋history summarize（agent・執行中的本體第13條）＋ctl resume（agent・執行中的本體第7條），再用emit（agent・執行中的本體第20條）發事件，沒有另外的機制。system不動。
         X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
             指示寫在argv後面時，跟旗標怎麼分照agent・執行中的本體第1條（指示就是那條說的話）。
@@ -16,9 +16,11 @@ aos agent 擴充 compact 0.2.0（需要 agent・執行中的本體 ≥ 0.4.0、p
         3.寫摘要：問一次它自己的llm（X agent llm印的那個，帶著llm set記下的參數），照agent・執行中的本體第14條：
                 stdin {"system": 它的system, "history": [要換掉的那一段..., 最後一則user：請它寫摘要的英文說明＋指示], "tools": []}
             不帶agent・執行中的本體第29條的 "round"（這不是一輪），也不另加記號：llm看到的就是一次普通的呼叫。最後那則請求不進history。
+            要換掉的那一段照原樣送，帶圖的則照樣帶 "media"（agent・執行中的本體第63條）；llm不收圖，就是第6條的沒問成，history不改。
             這次跟它平常問模型走同一條路：照樣發before_llm（-b擋得下）、llm_failed，事件JSON多帶 "compact": true。
         4.換：照agent・執行中的本體第13條的history summarize，把那一段換成一則 {"role": "user", "text": "(summary of N earlier entries, compacted <時間>)\n<摘要>"}。
             第一行是固定的英文，看得出這是摘要；不另加鍵。時間照proc 第14條，寫成 2026-12-07T15:02:11Z。
+            摘要是純文字：換掉的那幾則帶的圖照agent・執行中的本體第64條不留；留下來的最後K則，圖照舊。
             換掉的原文不留（agent・執行中的本體第13條「被rm、set、summarize換掉的內容不留」）。
             換之前再讀一次那一段：跟問模型時不一樣（被history rm、set，或ctl cancel拿掉了一輪…），不換，算第6條的失敗。
                 這是先比再換：比完到換之間又被改，照agent・執行中的本體第13條「改到一半接不上，自己處理」。

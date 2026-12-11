@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：eca（external coding agent），一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.15.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.16.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     在哪裡收請求：只有X（字以eca開頭）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -31,6 +31,9 @@ aos eca agent 0.15.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.
 
     5.eca的llm（X agent llm印的那個）是一支CLI轉接：照llm介面第3～5條被叫，把這一次交給CLI（例如Claude Code）做完才回。
         CLI自己叫工具，所以回覆不帶calls，text是CLI這次最後的回答。stdin的tools那幾支，CLI要用時經 aos-mcp（擴充aos-mcp）叫，它再經 X agent tools call（擴充tools-call第1條）叫。
+        CLI轉接這版不收圖：這一輪要交給CLI的話帶 "media"（llm介面第3條），就照llm介面第8條不交，返回碼2，stdout一句英文說明這支llm不收圖。
+          這一步在看畫面開著沒（第6條）之前：畫面開著或關著都一樣，不算第6條的擋掉，畫面關了也不照第2條自動重跑。
+          之後收圖的做法已定：把圖的檔案路徑交給CLI，由它自己讀（第 414 段）；這版還沒做。
     6.畫面（第1條的open）裡跑的就是這支CLI，跟llm那條路是同一個對話。畫面關著時，話照樣要答（say、ask照agent規範）。
         怎麼接同一個對話、轉接怎麼對上history，是實作。
         畫面開著時，llm那條路直接擋掉，不另起CLI：返回碼非0（不用3，llm介面第5條），stdout一句英文說明畫面開著。agent那邊就是一次沒問成（agent・執行中的本體第14條：那一輪停下、話留著）；信照樣收進信箱。
