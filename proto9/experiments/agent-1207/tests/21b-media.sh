@@ -23,6 +23,15 @@ import json,sys
 a=json.loads(open(sys.argv[1]).read().splitlines()[-1]); p=json.loads(open(sys.argv[2]).read())
 i=a.index("--add-dir"); assert a[i+1] == sys.argv[3] and a[i+2].startswith("--")
 del a[i:i+2]; sys.exit(0 if a == p else 1)' "$E21/ran-argv.log" "$E21/argv-plain.json" "$MD21"
+# the llm line of the shipped eca-claude carries --dangerously-skip-permissions: the argv keeps it and still has --add-dir
+# (whether the real CLI then reads the picture is not checked here: no real claude in run.sh)
+xt "21.14b llm line with --dangerously-skip-permissions" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude --a2a-wait 2 --dangerously-skip-permissions
+xt "21.14b ask --image -> 0" 0 '^cli -p: 什麼顏色$' "$C" "$X21E" agent ask --image "$R21" 什麼顏色
+c "21.14b ... argv: the flag kept, then --add-dir <X/agent/media> with a flag after it" python3 -c '
+import json,sys
+a=json.loads(open(sys.argv[1]).read().splitlines()[-1])
+i=a.index("--add-dir"); sys.exit(0 if "--dangerously-skip-permissions" in a[:i] and a[i+1] == sys.argv[2] and a[i+2].startswith("--") else 1)' "$E21/ran-argv.log" "$MD21"
+xt "21.14b (the llm line back)" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude --a2a-wait 2
 N0=$(grep -c . "$E21/ran.log")
 # two sentences in one round: the first from alice with two pictures, the second words only
 HX='"history": [{"role": "user", "text": "q1", "from": "alice", "media": [{'"$IMG21"', "path": "'"$R21"'", "name": "red.png"}, {'"$IMG21"', "path": "'"$B21"'", "name": "b.png"}]}, {"role": "user", "text": "q2"}]'
