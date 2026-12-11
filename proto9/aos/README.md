@@ -1,0 +1,15 @@
+proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`、`aos which`、特殊模式）的程式與它自己的測試（線 p9-impl-1211，12-11）。
+
+# proto9/aos
+
+`aos` 指令：用路徑找 metatable 的七個基礎操作（stat、read、write、create、remove、wstat、exec）、發請求（`aos req`）、只找不跑的 `aos which`。規範在 `proto9/spec/aos/aos-cmd.md`。特殊模式（不帶參數的 `aos`）第 4 步才做，現在回 2。
+
+- `aos`：入口（分派、`req`、`which`、用法、出錯的收尾）。
+- `aoswire.py`：請求的線上格式（第一行的引號、收尾 `\0exit N\n`）。
+- `aosreq.py`：發請求（`.sock`、`.in`／`.out`）。
+- `aosmt.py`：`AOS_MTPP` 前綴、metatable 候選與查找、防遞迴、exec 目標。
+- `aosops.py`：七個操作的 plan（只找）與 main（找了再跑）。
+- `test.sh`：測試的開頭、共用函式與總數；各組在 `tests/NN-*.sh`。
+- `tests/sockfix.py`：測試用的 `.sock` server（echo、rc3、notrailer）。
+
+跑測試（不需要 kernel）：`bash proto9/aos/test.sh`，最後一行 `TOTAL: n PASS, m FAIL`。暫存在 `~/.aos/scratch/aos-test/run-<時間>-XXXX`。

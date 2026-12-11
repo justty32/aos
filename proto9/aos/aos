@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+# aos: the entry of the aos command -- stat ls read cat write create touch mkdir remove rm wstat mv exec (aosops), req (aosreq), which (find only); a bare `aos` on a terminal is the interactive mode (step 4).
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aosmt
+import aosops
+import aosreq
+from aoswire import one_line
+
+USAGE = """usage: aos SUBCOMMAND [ARGS...]
+  aos stat [OPTIONS] [X]                   stat (metatable of X, a folder)
+  aos ls [OPTIONS] [X]                     read (metatable of X, a folder)
+  aos read X | aos cat X...                read (a file: its content; a folder: ls)
+  aos write X                              write (stdin becomes the content)
+  aos create [-d] P | aos touch P | aos mkdir P
+                                           create (metatable of P's folder)
+  aos remove [OPTIONS] P | aos rm [OPTIONS] P
+                                           remove (metatable of P's folder)
+  aos wstat P name=NEW | aos wstat P mode=OCTAL
+                                           wstat (metatable of P's folder)
+  aos mv A B                               rename in one folder = wstat; else mv
+  aos exec X [ARGV...]                     run X (a program, or a folder with an exec metatable)
+  aos req X [WORDS...]                     send one request to X (stdin goes to X)
+  aos which [-a] SUBCOMMAND [ARGS...]      say which metatable would run (0 found, 1 default), run nothing
+  aos which --any DIR                      0 when DIR has a metatable of any operation, else 1
+  aos -h | aos help                        this text
+  aos                                      on a terminal: the interactive mode"""
+
+OPWORDS = tuple(aosops.BASE)
+
+
+def say(s):
+    sys.stdout.flush()
+    sys.stderr.write('aos: ' + s + '\n')
+    sys.stderr.flush()
+
+
+def usage(why=None, rc=2):
+    if why:
+        say(why)
+    sys.stderr.write(USAGE + '\n')
+    sys.stderr.flush()
+    return rc
+
+
+def excepthook(kind, e, tb):
+    if issubclass(kind, KeyboardInterrupt):
+        os._exit(130)
+    if issubclass(kind, BrokenPipeError):
+        os._exit(141)
+    say('%s: %s' % (kind.__name__, one_line(str(e))))
+    os._exit(1)
+
+
+sys.excepthook = excepthook
+
+
+def check_mtpp(env):
+    """The one place a refused AOS_MTPP segment is said (rc 2), for every operation and for which."""
+    try:
+        aosmt.prefixes(env)
+    except aosmt.MtppError as e:
+        say('%s; nothing done' % aosmt.mtpp_msg(e.segment))
+        return 2
+    return 0
+
+
+def do_req(args):
+    if not args:
+        return usage('req needs X')
+    closed = []
+
+    def write(b):
+        if closed:
+            return
+        try:
+            sys.stdout.buffer.write(b)
+            sys.stdout.buffer.flush()
+        except BrokenPipeError:
+            closed.append(True)
+    sys.stdout.flush()
+    rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=say)
+    os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
+
+
+# ---- which ----
+
+def _labels(op, args):
+    """[(label, args of one plan)] : one per path (several paths: each on its own)."""
+    if op in ('exec', 'wstat', 'mv'):
+        return [(' '.join(args[:2] if op != 'exec' else args[:1]), args)]
+    opts, paths = aosops.split_args(args)
+    if not paths and op in ('stat', 'ls'):
+        paths = ['.']
+    if not paths:
+        return [('', args)]
+    return [(p, opts + ['--', p]) for p in paths]
+
+
+def _has_mt(p, env):
+    return any(aosmt.find_mt(d, o, env) for d, o in p['searched'])
+
+
+def which_one(op, label, args, flag_a, env):
+    p = aosops.plan(op, args, env)
+    k = p['kind']
+    if k == 'refuse' and not p['searched'] and p['code'] == 2:
+        say(p['msg'])
+        return 2
+    if flag_a:
+        for d, mop in p['searched']:
+            for f in aosmt.candidates(d, mop, env):
+                print('%s %s' % (f, 'yes' if aosmt.usable(f) else 'no'))
+    elif k == 'mt':
+        print('%s %s: %s' % (op, label, os.path.abspath(p['file'])))
+    elif k == 'refuse':
+        print('%s %s: refused (%s)' % (op, label, p['msg']))
+    else:
+        name = p['argv'][0] if k == 'cmd' else p['name']
+        print('%s %s: default (%s)' % (op, label, name))
+    return 0 if k == 'mt' or (k == 'refuse' and _has_mt(p, env)) else 1
+
+
+def do_which(args, env):
+    if args[:1] == ['--any']:
+        if len(args) != 2:
+            return usage('which --any needs one folder')
+        rc = check_mtpp(env)
+        return rc or (0 if any(aosmt.find_mt(args[1], o, env) for o in aosmt.OPS) else 1)
+    flag_a = args[:1] == ['-a']
+    args = args[1:] if flag_a else args
+    if not args or args[0] not in OPWORDS:
+        return usage('which needs a subcommand word: ' + ' '.join(OPWORDS))
+    rc = check_mtpp(env)
+    if rc:
+        return rc
+    op, rest = args[0], args[1:]
+    out = 1
+    for label, a in _labels(op, rest):
+        r = which_one(op, label, a, flag_a, env)
+        if r == 2:
+            return 2
+        out = min(out, r)
+    sys.stdout.flush()
+    return out
+
+
+def main(argv):
+    env = dict(os.environ)
+    if not argv:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            # step 4 replaces the next two lines with aosshell.enter()
+            say('the interactive mode is not built yet')
+            return 2
+        return usage('no subcommand')
+    w, args = argv[0], argv[1:]
+    if w in ('-h', '--help', 'help'):
+        return usage(rc=0)
+    if w == 'req':
+        return do_req(args)
+    if w == 'which':
+        return do_which(args, env)
+    if w in OPWORDS:
+        rc = check_mtpp(env)
+        return rc or aosops.main(w, args, env)
+    return usage('unknown subcommand: ' + w)
+
+
+if __name__ == '__main__':
+    rc = main(sys.argv[1:])
+    sys.stdout.flush()
+    sys.exit(rc or 0)

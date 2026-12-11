@@ -1,0 +1,257 @@
+# aosreq.py: sending one request (request spec) -- find where X takes requests (.sock or .in/.out), then stream (output goes to write) or capture (all at once, with a timeout and a cancel).
+import os, select, socket, stat, threading, time
+
+from aoswire import NO_TRAILER, Untrail, argv_line, no_trailer_text, split_trailer
+
+
+def unix_addr(path, op):
+    """op(addr) for a unix socket path (bind or connect). An AF_UNIX path holds at most 107 bytes, and roots nest
+    (K/kernel/procs/<id>/kernel/procs/<id>/...); a longer one goes through /proc/self/fd/<the folder's fd>/<name> (Linux).
+    A signal caught while it binds (EINTR: Python does not retry bind) tries again (a SIGTERM to an agent starting up)."""
+    while True:
+        try:
+            return addr_once(path, op)
+        except InterruptedError:
+            continue
+
+
+def addr_once(path, op):
+    if len(path.encode()) < 100:
+        return op(path)
+    fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        return op(f'/proc/self/fd/{fd}/{os.path.basename(path)}')
+    finally:
+        os.close(fd)
+
+
+def is_sock(p):
+    try:
+        return stat.S_ISSOCK(os.stat(p).st_mode)
+    except OSError:
+        return False
+
+
+def is_fifo(p):
+    try:
+        return stat.S_ISFIFO(os.stat(p).st_mode)
+    except OSError:
+        return False
+
+
+def find(x):
+    """Where X takes requests: ('sock', path) | ('inout', base) | None. Order: X itself a socket, X/.sock, X.sock, then
+    X/.in with X/.out (base X/.), then X.in with X.out (base X.), both FIFOs."""
+    x = os.path.abspath(x)
+    for p in (x, os.path.join(x, '.sock'), x + '.sock'):
+        if is_sock(p):
+            return ('sock', p)
+    for base in (os.path.join(x, '.'), x + '.'):
+        if is_fifo(base + 'in') and is_fifo(base + 'out'):
+            return ('inout', base)
+    return None
+
+
+def _no_target(x):
+    return f'{x} takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests'
+
+
+def _not_running(x, e):
+    return f'{x} is not running (cannot connect: {e.strerror or e})'
+
+
+def _read1(f):
+    return f.read1(65536) if hasattr(f, 'read1') else f.read(65536)
+
+
+def inout_call(base, argv, data, end=None, cancel=None):
+    """Write the argv line + stdin to BASE+"in" and close it (closing = the end of the input), then read the reply from
+    BASE+"out" until the server closes it (after its trailer). BASE is "N/." or "N." (both FIFOs). Gives up at end
+    (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s -> OSError. Returns the raw reply."""
+    def expired():
+        return (end is not None and time.time() > end) or (cancel is not None and cancel.is_set())
+    t5 = time.time() + 5
+    while True:
+        try:
+            wfd = os.open(base + 'in', os.O_WRONLY | os.O_NONBLOCK)    # ENXIO until the server has .in open
+            break
+        except OSError as e:
+            if e.errno != 6 or time.time() > t5:
+                raise
+            if expired():
+                raise TimeoutError(base + 'in')
+            time.sleep(0.02)
+    try:
+        os.set_blocking(wfd, True)
+        os.write(wfd, argv_line(argv) + data)      # the first line: blanks quoted back
+    finally:
+        os.close(wfd)
+    box = {}
+
+    def opener():
+        try:
+            box['fd'] = os.open(base + 'out', os.O_RDONLY)     # blocks until the server opens .out to reply
+        except OSError as e:
+            box['err'] = e
+    th = threading.Thread(target=opener, daemon=True)
+    th.start()
+    while th.is_alive():
+        th.join(0.05)
+        if th.is_alive() and expired():
+            try:      # unstick our own blocked open: be its writer for a moment
+                os.close(os.open(base + 'out', os.O_WRONLY | os.O_NONBLOCK))
+            except OSError:
+                pass
+            th.join(1)
+            if 'fd' in box:
+                os.close(box['fd'])
+            raise TimeoutError(base + 'out')
+    if 'err' in box:
+        raise box['err']
+    fd, chunks = box['fd'], []
+    try:
+        while True:
+            if expired():
+                raise TimeoutError(base + 'out')
+            r, _, _ = select.select([fd], [], [], 0.05)
+            if not r:
+                continue
+            b = os.read(fd, 65536)
+            if not b:
+                break
+            chunks.append(b)
+    finally:
+        os.close(fd)
+    return b''.join(chunks)
+
+
+def _tell(s, last, write, note):
+    """A failure of the request itself (127, 126, 125): the English s, no prefix. To note(s) when given, else written to
+    write as an "error: " line (on a line of its own when the output so far did not end with a newline)."""
+    if note is not None:
+        note(s)
+    else:
+        write((('\n' if last not in (b'', b'\n') else '') + 'error: ' + s + '\n').encode())
+
+
+def stream(x, argv, in_file, write, note=None):
+    """One request, streaming both ways (stdin from in_file, output to write). Returns the exit code: the N of the
+    reply's trailer, which is stripped; 127 = X takes no requests, 126 = cannot connect, 125 = the reply ended with no
+    trailer. For 127, 126, 125 see _tell: the one-line English goes to note, or to write when there is no note."""
+    t = find(x)
+    if t is None:
+        _tell(_no_target(x), b'', write, note)
+        return 127
+    kind, target = t
+    u = Untrail(write, target, x)
+    if kind == 'inout':
+        data = in_file.read() if in_file is not None else b''
+        try:
+            u.feed(inout_call(target, argv, data))
+        except (OSError, TimeoutError) as e:
+            _tell(_not_running(x, e), b'', write, note)
+            return 126
+    else:
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            c.settimeout(5)
+            unix_addr(target, c.connect)
+            c.settimeout(None)
+            c.sendall(argv_line(argv))      # an argument with a blank goes as a JSON string
+        except OSError as e:
+            c.close()
+            _tell(_not_running(x, e), b'', write, note)
+            return 126
+
+        def pump():
+            try:
+                while in_file is not None:
+                    b = _read1(in_file)
+                    if not b:
+                        break
+                    c.sendall(b)
+            except (OSError, ValueError):
+                pass
+            try:
+                c.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+        threading.Thread(target=pump, daemon=True).start()
+        while True:
+            try:
+                b = c.recv(65536)
+            except OSError:
+                b = b''
+            if not b:
+                break
+            u.feed(b)
+        c.close()
+    body, n = split_trailer(u.buf)
+    if body:
+        write(body)
+        u.last = body[-1:]
+    if n is not None:
+        return n
+    _tell(no_trailer_text(target, False, x).rstrip('\n'), u.last, write, note)
+    return NO_TRAILER
+
+
+def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False):
+    """One request with all of stdin given and all output collected: (exit code, text). The code is the N of the reply's
+    trailer (stripped), 125 with an English "error: " line when there is none, 127 / 126 likewise (X takes no requests /
+    cannot connect). 124 = timed out, 130 = cancelled. partial: on a timeout or a cancel, give what had come so far."""
+    t = find(x)
+    if t is None:
+        return 127, 'error: ' + _no_target(x) + '\n'
+    kind, target = t
+    end = time.time() + timeout if timeout else None
+
+    def expired():
+        return (cancel is not None and cancel.is_set()) or (end is not None and time.time() > end)
+
+    def why():
+        if cancel is not None and cancel.is_set():
+            return 130, 'cancelled\n'
+        return 124, f'timed out after {timeout:g} s\n'
+    if kind == 'inout':
+        try:
+            raw = inout_call(target, argv, data, end, cancel)
+        except TimeoutError:
+            return why()
+        except OSError as e:
+            return 126, 'error: ' + _not_running(x, e) + '\n'
+    else:
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            c.settimeout(5)
+            unix_addr(target, c.connect)
+            c.sendall(argv_line(argv) + data)
+            c.shutdown(socket.SHUT_WR)
+        except OSError as e:
+            c.close()
+            return 126, 'error: ' + _not_running(x, e) + '\n'
+        c.settimeout(0.05)
+        chunks = []
+        while True:
+            if expired():
+                c.close()
+                if partial:
+                    return why()[0], split_trailer(b''.join(chunks))[0].decode('utf-8', 'replace')
+                return why()
+            try:
+                b = c.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                b = b''
+            if not b:
+                break
+            chunks.append(b)
+        c.close()
+        raw = b''.join(chunks)
+    body, n = split_trailer(raw)
+    text = body.decode('utf-8', 'replace')
+    if n is not None:
+        return n, text
+    return NO_TRAILER, text + ('\n' if text and not text.endswith('\n') else '') + 'error: ' + \
+        no_trailer_text(target, False, x)
