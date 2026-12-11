@@ -34,5 +34,8 @@ startsock() { local a p; python3 "$A/tests/sockfix.py" "$@" & PIDS+=($!); for a 
 waitsock() { local i; for i in $(seq 100); do [ -S "$1" ] && return 0; sleep 0.05; done; return 1; }
 
 for f in "$A"/tests/[0-9][0-9]-*.sh; do . "$f"; done
+SH=$(bash "$A/tests/shell.sh" 2>&1); echo "$SH" | grep -v '^TOTAL:'
+sp=$(sed -n 's/^TOTAL: \([0-9]*\) PASS, \([0-9]*\) FAIL.*/\1/p' <<<"$SH"); sf=$(sed -n 's/^TOTAL: \([0-9]*\) PASS, \([0-9]*\) FAIL.*/\2/p' <<<"$SH")
+PASS=$((PASS+${sp:-0})); FAIL=$((FAIL+${sf:-1}))     # shell.sh has its own numbering (S.n) and its own total
 echo "TOTAL: $PASS PASS, $FAIL FAIL"
 [ "$FAIL" = 0 ]

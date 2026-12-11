@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos: the entry of the aos command -- stat ls read cat write create touch mkdir remove rm wstat mv exec (aosops), req (aosreq), which (find only); a bare `aos` on a terminal is the interactive mode (step 4).
+# aos: the entry of the aos command -- stat ls read cat write create touch mkdir remove rm wstat mv exec (aosops), req (aosreq), which (find only); a bare `aos` on a terminal is the interactive mode (aosshell).
 import os
 import sys
 
@@ -152,9 +152,8 @@ def main(argv):
     env = dict(os.environ)
     if not argv:
         if sys.stdin.isatty() and sys.stdout.isatty():
-            # step 4 replaces the next two lines with aosshell.enter()
-            say('the interactive mode is not built yet')
-            return 2
+            import aosshell
+            aosshell.enter()
         return usage('no subcommand')
     w, args = argv[0], argv[1:]
     if w in ('-h', '--help', 'help'):
