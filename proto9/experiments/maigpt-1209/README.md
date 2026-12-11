@@ -45,8 +45,8 @@ proto9/experiments/maigpt-1209/test.sh <新的空夾> --proto <git archive 抄�
 
    ```sh
    K=~/.aos/run/K                       # 他的 kernel 根；沒有就 kernel $K & 先起一個
-   aoscall $K kernel exec $AOS_HOME/src/webchat-maigpt       # 印 W 的名字，W＝$K/kernel/procs/<名字>
-   aoscall $W webchat status                                  # offline（第二行：no tab is polling）；腳本接上後變 idle
+   aos req $K kernel exec $AOS_HOME/src/webchat-maigpt       # 印 W 的名字，W＝$K/kernel/procs/<名字>
+   aos req $W webchat status                                  # offline（第二行：no tab is polling）；腳本接上後變 idle
    ```
 
    埠出廠是 **41319**（`conf.json` 的 `port`）。不要用 47319：它落在這台 WSL 的隨機埠範圍（44620～48715）裡，mirrored 網路下會被別的連線臨時佔掉（使用者 12-10 第 357 段）。要換埠就改自己那份 `conf.json`（先 `cp -r $AOS_HOME/src/webchat-maigpt` 到 `$AOS_HOME` 外面再改），腳本的 `CONFIG.webchat` 跟著改。
@@ -55,8 +55,8 @@ proto9/experiments/maigpt-1209/test.sh <新的空夾> --proto <git archive 抄�
 4. 開一個 MaiGPT 分頁，網址是 `https://<主機>/maigpt#aos`（**第一次開時**後面要有 `#aos`；之後點「新對話」網址會變、`#aos` 會不見，沒關係，腳本記在這個分頁裡，重新整理也還認得）、釘選；設定 →「效能」→「一律保持這些網站處於活動狀態」加這個網站。他自己用另開分頁（沒帶 `#aos` 開的分頁腳本不動）。注意：用 Chrome「複製分頁」複製 aos 分頁，新分頁也會被當成 aos 分頁。
 5. **看接上了沒**，兩步，缺一不可：
    - **U3（Windows 通不通）**：在 **Windows 的 Chrome** 網址列打 `http://127.0.0.1:41319/status`。該看到一行 JSON 錯誤 `{"error": "missing or wrong X-Aos-Bridge header"}`（403）。看到這行＝Windows 的 Chrome 連得到 WSL 的 127.0.0.1；打不開、連線被拒＝不通。這台 WSL 用的是 **mirrored 網路**（Windows 與 WSL 共用 127.0.0.1），理論上通；**通不通要實測，沒人試過**。在 WSL 裡 `curl` 只證明 WSL 自己連得到自己。
-   - 腳本接上：WSL 裡 `aoscall $W webchat status` 印 `idle`（腳本來要事做了才會）。
-6. 叫它：`aoscall $W webchat send -t 120 '只回一個字：好'`（開新對話、送一句、印回答、對話留著，最後印那段的 id）；`aoscall $W webchat ls`、`aoscall $W webchat rm c1`。起一隻 wca、讓 agent 用它：原始碼夾範本在 [agent-1207 的 README](../agent-1207/README.md)（`agent/llm` 寫 `webchat-llm <W 的絕對路徑>`）。要再擋失手：`aoscall $W webchat hook before_send add -b <hook 檔>`，hook 檔可用 `only-from-hook`（`cp only-from-hook ~/wc-hook && echo <那隻 agent 的名字> > ~/wc-hook.allow`）。
+   - 腳本接上：WSL 裡 `aos req $W webchat status` 印 `idle`（腳本來要事做了才會）。
+6. 叫它：`aos req $W webchat send -t 120 '只回一個字：好'`（開新對話、送一句、印回答、對話留著，最後印那段的 id）；`aos req $W webchat ls`、`aos req $W webchat rm c1`。起一隻 wca、讓 agent 用它：原始碼夾範本在 [agent-1207 的 README](../agent-1207/README.md)（`agent/llm` 寫 `webchat-llm <W 的絕對路徑>`）。要再擋失手：`aos req $W webchat hook before_send add -b <hook 檔>`，hook 檔可用 `only-from-hook`（`cp only-from-hook ~/wc-hook && echo <那隻 agent 的名字> > ~/wc-hook.allow`）。
 
 不想一開始就碰公司網站，可以先試 WSL 連不連得到：`python3 -m http.server --bind 127.0.0.1 8800 -d proto9/experiments/maigpt-1209`，Tampermonkey 另建一份腳本、整份貼 `maigpt.user.js`，`@match` 改成 `http://127.0.0.1:8800/fake-chat.html*`，`CONFIG` 底下（`// ==/CONFIG==` 那行後面）貼上 `fake-config.js` 的內容、把 `WEBCHAT-PORT` 換成 41319、`TEST-OVERRIDES` 換成 `{}`；開 `http://127.0.0.1:8800/fake-chat.html#aos`，照第 5 步看。
 
