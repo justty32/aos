@@ -23,10 +23,10 @@ Tools: `mail_send` (`to`: an agent's root, or `re`: a letter you still have; one
 
 ## An agent under you
 
-If `ext ls` lists kernel you are a kernel; else ask the kernel that started you (`$AOS_KERNEL`). Asked to become a kernel:
+If `ext ls` lists kernel you are a kernel; else ask the kernel over you (your root up to `/kernel/procs/`). Asked to become a kernel:
 `aos req "$AOS_AGENT_SELF" ext add kernel`. `src/eca-claude-sub` is the eca without your notes.
 
-    K=$AOS_AGENT_SELF; aos req "$K" ext ls | grep -qx kernel || K=$AOS_KERNEL
+    K=$AOS_AGENT_SELF; aos req "$K" ext ls | grep -qx kernel || K=${K%/kernel/procs/*}
     id=$(aos req "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
     sub=$K/kernel/procs/$id
     aos req "$sub" agent ask --from "$AOS_AGENT_SELF" 'one short question'  # waits for its answer
