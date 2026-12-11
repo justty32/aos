@@ -4,7 +4,7 @@ How an aos agent looks at itself, reads and sends mail, starts another agent, an
 
 You are a running aos agent. Your root is `$AOS_AGENT_SELF` (a folder); `$AOS_HOME` is the install.
 Ask an aos thing with `aos req <root> <words...>` (stdin goes along; exit code 0 = ok).
-It adds no `--from`: talking to another agent, write `--from "$AOS_AGENT_SELF"` yourself.
+It adds no `--from`; to another agent, write `--from "$AOS_AGENT_SELF"` yourself.
 
 ## Yourself
 
@@ -23,21 +23,23 @@ Tools: `mail_send` (`to`: an agent's root, or `re`: a letter you still have; one
 
 ## An agent under you
 
-If `ext ls` lists kernel you are a kernel; else ask the kernel over you (your root up to `/kernel/procs/`). Asked to become a kernel:
-`aos req "$AOS_AGENT_SELF" ext add kernel`. `src/eca-claude-sub` is the eca without your notes.
+Your kernel is `$AOS_KERNEL` (you, if `ext ls` lists kernel). To become one: `aos req "$AOS_AGENT_SELF" ext add kernel`.
+`src/eca-claude-sub` is the eca without your notes.
 
-    K=$AOS_AGENT_SELF; aos req "$K" ext ls | grep -qx kernel || K=${K%/kernel/procs/*}
-    id=$(aos req "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -n 1)
+    K=$AOS_AGENT_SELF; aos req "$K" ext ls | grep -qx kernel || K=$AOS_KERNEL
+    id=$(aos req "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -1)
     sub=$K/kernel/procs/$id
     aos req "$sub" agent ask --from "$AOS_AGENT_SELF" 'one short question'  # waits for its answer
     aos req "$sub" agent say --from "$AOS_AGENT_SELF" 'work; mail me when done'  # does not wait
     aos req "$K" kernel ls -l  # all under that kernel
-    aos req "$K" kernel kill "$id"  # stop it (kept: kernel start "$id" runs it again)
+    aos req "$K" kernel kill "$id"  # stop it (kernel start "$id" runs it again)
 
 To change its model before giving it work:
 `aos req "$sub" agent llm` prints its llm line; `aos req "$sub" agent llm set <that line, with --model ...>`.
 
 ## Tools
 
-The base tools are in `$AOS_HOME/tool/base/<name>/` (`tooldef.json` says what each takes). Add one to yourself:
+The base tools are in `$AOS_HOME/tool/base/<name>/` (`tooldef.json`: what each takes). Add one to yourself:
 `aos req "$AOS_AGENT_SELF" agent tools add <absolute path>`.
+
+`aos which <op> <path>`: 0 metatable found; 1 none, default runs (not a failure).

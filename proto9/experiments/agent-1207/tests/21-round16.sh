@@ -22,6 +22,7 @@ if '-p' in argv:
     print(json.dumps({'type': 'result', 'is_error': False, 'result': 'cli -p: ' + prompt}))
     sys.exit(0)
 note('screen-argv.log', ' '.join(argv))
+note('screen-env.log', 'self=%s kernel=%s' % (os.environ.get('AOS_AGENT_SELF', 'none'), os.environ.get('AOS_KERNEL', 'none')))
 hooks = {}
 if '--settings' in argv:
     hooks = json.load(open(argv[argv.index('--settings') + 1])).get('hooks', {})

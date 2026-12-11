@@ -16,6 +16,7 @@ start25() { waitfor 'lsl "$K25" "$I25${TAB}stopped${TAB}$S"' 200; "$C" "$K25" ke
 
 xt "25.1 (eca open)" 0 "^$SN25\$" "$C" "$X25" eca open
 CP25=$(cli25)
+c "25.1 ... the screen's claude got AOS_AGENT_SELF and AOS_KERNEL (12-11: the same as the tools; itself here, it carries kernel)" waitfor 'grep -qx "self=$X25 kernel=$X25" "$E21/screen-env.log"' 200
 x "$C" "$X25" agent ask blocked by the screen; IB25=$(printf '%s\n' "$OUT" | tail -1)
 t "25.1 ask while the screen is open: blocked, 3 (the round waits)" T 'the eca screen is open'
 xt "25.2 X ctl stop -> 0" 0 '' "$C" "$X25" ctl stop

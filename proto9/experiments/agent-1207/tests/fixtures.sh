@@ -219,6 +219,12 @@ chmod +x "$W"/h/* "$W/t/touch" "$W/t/dump" "$W/t/emitter" "$W/t/selfenv" "$W/err
 "$ME/kernel" "$K" > "$W/kernel.log" 2>&1 & KP=$!; BG+=("$KP")
 waitfor '[ -S "$K/.sock" ]' || { echo "kernel did not come up"; exit 1; }
 ln -s "$K/.sock" "$W/both/.sock"; ln -s "$K/.sock" "$W/iosock/.sock"
+# llmenv: an llm that answers with the AOS_AGENT_SELF and AOS_KERNEL it got
+cat > "$W/llmenv" <<'EOF'
+#!/bin/sh
+cat > /dev/null; printf '{"text": "self=%s kernel=%s"}\n' "${AOS_AGENT_SELF:-none}" "${AOS_KERNEL:-none}"
+EOF
+chmod +x "$W/llmenv"
 newagent() { x "$C" "$K" kernel exec "${1:-$S}"; ID=$(printf '%s\n' "$OUT" | tail -1); P=$K/kernel/procs/$ID; }
 # sockprog SOCK: a one-line shell $W/sp/<same file name> that sends the request words to SOCK (aos req); prints its path.
 # A hook, tool or llm is registered as a program, so a .sock is registered through a shell like this one.

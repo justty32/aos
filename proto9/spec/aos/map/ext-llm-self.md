@@ -11,6 +11,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第1條「agent跑llm時（0.2.0 以前寫「呼叫」），env也多一個 AOS_AGENT_SELF=這隻的根基（絕對路徑）」 | **使用者**（第 193 段「agent叫llm或tool時給AOS_AGENT_SELF這件事」）。他說的是「llm或tool」；叫工具時給，本體 v0.1.4 本來就有，這個擴充實際多的是叫 llm 時也給（eca 06 檔尾補記） |
 | 第1條「跟叫工具時給的是同一個（〔→agent：本體 v0.1.4〕）」 | AI 補（對到本體 v0.1.4「叫工具時，env多一個 AOS_AGENT_SELF=這隻的根基（絕對路徑）」，值的寫法照抄） |
 | 第2條全條（0.2.0 改寫：「llm那支程式有 AOS_AGENT_SELF；…要帶from，就自己寫 --from」） | 第 394 段③乙之後 llm 一律是 agent 跑的程式，一定拿得到這個 env；agent・執行中的本體第36條改成沒人替人補（設計第七節第 1 條），所以第2條從「那句裡的llm不算、自動帶上」改成「llm 自己寫 --from」，照設計 2.6 ext/llm-self。原本的第1條第二行（交給對方執行的llm拿不到env、這個擴充管不到）也照設計 2.6 拿掉：不會再有交給對方執行的llm |
+| 第1條第二行「還多一個 AOS_KERNEL=管它的kernel的根基…跟它的工具拿到的是同一個；沒有kernel管它時不給」（0.3.0） | **使用者**（第 405 段：eca 的 Claude Code 自己的 Bash 也要拿到 AOS_KERNEL，答帶隊題目選甲）。起因是 12-11 真 eca 試跑照 doc/agent.md 打 `aos req "$AOS_KERNEL" state` 拿到空值；「跟工具的同一個」「自己是kernel時是自己」「沒有就不給」照原型 `agentext.py` 的 kernel_env，是帶隊寫的 |
 | 擴充名 `llm-self`、版號 0.1.0 | AI 取的（提案 03 第二節；新擴充從 0.1.0 起） |
 
 ## 拿不準的
@@ -21,5 +22,5 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ## 檔頭的需要
 
-- 列了誰：agent・執行中的本體（第1條「跟叫工具時給的是同一個（第17條）」、第2條「agent・執行中的本體第36條」）。
+- 列了誰：agent・執行中的本體（第1條「跟叫工具時給的是同一個（第17條）」、第2條「agent・執行中的本體第36條」）；kernel（第1條第二行引 kernel 第4條，0.3.0 加；AOS_KERNEL 從 kernel 0.2.0 就有）。
 - 沒列的引用：沒有（0.2.0 拿掉了第1條第二行，原本引的基礎通用規範・呼叫第7條跟著沒了）。

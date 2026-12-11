@@ -28,6 +28,12 @@ xt "30.1 ... X/kernel/ls -> 127" 127 '' "$C" "$X30/kernel/ls"
 c "30.1 ... no X/kernel/ folder at all" [ ! -e "$X30/kernel" ]
 xt "30.2 ... its tool gets AOS_KERNEL = the kernel over it ($K)" 0 "^tool results: kernel=$K\$" "$C" "$X30" agent ask 'use kenv {}'
 xt "30.2 ... the llm gets no AOS_AGENT_SELF (llm-self not carried)" 0 '^self=none$' "$C" "$X30" agent ask show self
+"$C" "$X30" agent llm set "$W/llmenv" > /dev/null
+xt "30.2 ... nor AOS_KERNEL (llm-self not carried), though its tool gets it" 0 '^self=none kernel=none$' "$C" "$X30" agent ask env
+mk30 "$W/s30l" '{"ext": ["llm-self"]}'; newagent "$W/s30l"; X30L=$P; I30L=$ID; waitfor '[ -S "$X30L/.sock" ] && [ "$(ast "$X30L")" = idle ]' 200
+"$C" "$X30L" agent llm set "$W/llmenv" > /dev/null
+xt "30.2 llm-self but no kernel of its own: the llm gets AOS_KERNEL = the kernel over it ($K), as its tool" 0 "^self=$X30L kernel=$K\$" "$C" "$X30L" agent ask env
+"$C" "$K" kernel rm --kill "$I30L" > /dev/null
 xt "30.3 ... agent goal -> 2 (goal not carried)" E2 'does not carry the extension goal' "$C" "$X30" agent goal
 xt "30.3 ... agent goal set -> 2, nothing set" E2 'does not carry the extension goal' "$C" "$X30" agent goal set do it
 xt "30.3 ... agent compact -> 2" E2 'does not carry the extension compact' "$C" "$X30" agent compact

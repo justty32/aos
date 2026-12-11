@@ -21,5 +21,7 @@ c "18.2 ... nothing is added any more: no from" waitfor '"$C" "$T18" agent histo
 "$C" "$A18" agent llm set "$W/llmsay" "$T18" /elsewhere/agent > /dev/null
 xt "18.2 ... the llm writes its own --from (it answers)" 0 "^self=$A18\$" "$C" "$A18" agent ask hello again
 c "18.2 ... that --from is kept as it is" waitfor '"$C" "$T18" agent history ls 2>/dev/null | grep -q "user (from /elsewhere/agent)${TAB}said by the llm (/elsewhere/agent)"' 200
+"$C" "$A18" agent llm set "$W/llmenv" > /dev/null
+xt "18.3 擴充llm-self 第1條 (12-11): the llm also gets AOS_KERNEL, the same as its tools: itself here (it carries kernel; 30.2 has one that does not)" 0 "^self=$A18 kernel=$A18\$" "$C" "$A18" agent ask env
 # not tested: an llm over .sock or .in/.out gets no env (rule 1's second sentence: not ours to give); the compact extension's llm call gets it the same way (same function)
 

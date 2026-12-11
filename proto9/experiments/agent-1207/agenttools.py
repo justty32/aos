@@ -68,12 +68,13 @@ class ToolsMixin:
         return env
 
     def llm_env(self):
-        """extension llm-self 0.1.0 rule 1: the llm gets AOS_AGENT_SELF too (the same as the tools, agent rule 17; not
-        AOS_KERNEL). Only when the llm is run
+        """extension llm-self 0.1.0 rule 1: the llm gets AOS_AGENT_SELF and AOS_KERNEL too (the same as the tools,
+        agent rule 17; AOS_KERNEL: kernel_env, none when no kernel manages it). Only when the llm is run
         (exec): over .sock or .in/.out env does not cross (request rule 7)."""
         env = dict(os.environ)
         if self.proc and self.has_ext('llm-self'):     # only with the extension (user 12-09 paragraph 299)
             env[SELF_ENV] = self.proc
+            env.update(self.kernel_env())
         return env
 
     def run_tool(self, r, c):

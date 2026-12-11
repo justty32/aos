@@ -71,7 +71,7 @@
 | [ext/goal.md](ext/goal.md) | goal | 0.2.0 | agent・執行中的本體 ≥ 0.4.0 |
 | [ext/compact.md](ext/compact.md) | compact | 0.2.0 | agent・執行中的本體 ≥ 0.4.0、proc ≥ 0.2.0 |
 | [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
-| [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.2.0 | agent・執行中的本體 ≥ 0.2.0 |
+| [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.3.0 | agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [ext/as-kernel.md](ext/as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.2.1 | 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.1.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
 | [ext/aos-mcp.md](ext/aos-mcp.md) | aos-mcp | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、擴充tools-call ≥ 0.1.0 |
 | [ext/eca-a2a.md](ext/eca-a2a.md) | eca-a2a | 0.3.1 | eca agent ≥ 0.6.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.1.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
@@ -92,7 +92,8 @@
 基礎通用規範、proc ← hook介面
 基礎通用規範、請求規範、tooldef ← llm介面
 基礎通用規範、請求規範、擴充通用規範、proc、kernel、tooldef、hook介面、llm介面、agent・原始碼、timer、mail ← agent 本體主線
-agent 本體主線 ← 擴充 goal、llm-self
+agent 本體主線 ← 擴充 goal
+agent 本體主線、kernel ← 擴充 llm-self
 agent 本體主線、proc ← 擴充 compact、tools-call
 請求規範、擴充通用規範、agent 本體主線、kernel、proc ← as-kernel（X這一級的kernel領域）
 agent 本體主線、擴充 tools-call ← 擴充 aos-mcp（除了這行，擴充彼此不需要）

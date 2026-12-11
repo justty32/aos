@@ -10,6 +10,7 @@ import time
 import aoslib as L
 import ecaa2a as A2A
 import ecalib as E
+import kernlib
 from agentbase import log, reply
 
 PEEKABLE = ('status', 'usage')
@@ -132,13 +133,12 @@ class EcaMixin:
         if keep:
             E.write_session(self.proc, kind, keep)     # eca rule 6: the llm path goes on with this conversation
         # the pane's env is the tmux server's, not ours (a server someone else started keeps its own): the names that
-        # pick the CLI's account and the aos tree go over as ours, set or unset (step 6, hole 170)
-        envs, unset = [], []
-        for v in SCREEN_ENV:
-            if v in os.environ:
-                envs += ['-e', f'{v}={os.environ[v]}']
-            else:
-                unset += ['-u', v]
+        # pick the CLI's account and the aos tree go over as ours, set or unset (step 6, hole 170); AOS_KERNEL as the
+        # tools get it (llm-self 0.3.0 rule 1), not ours
+        env = {v: os.environ.get(v) for v in SCREEN_ENV}
+        env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
+        envs = [a for v, val in env.items() if val is not None for a in ('-e', f'{v}={val}')]
+        unset = [a for v, val in env.items() if val is None for a in ('-u', v)]
         cmd = ' '.join(shlex.quote(a) for a in (['env'] + unset if unset else []) + argv)
         rc, msg = tmux(self.root(), 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
                        '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
