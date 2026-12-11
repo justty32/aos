@@ -360,6 +360,7 @@ aos9-down: kernel main stopped: ~/aos9/run/main</pre></div>
 
 <details><summary>AOS9_CWD 是什麼、要不要每次都帶</summary><div class="d">
 <p>它決定 eca-claude 的工作夾。只有 kernel 第一次起（還沒起過任何 agent）時用到，之後不看。只有 <code>aos9-up</code> 讀它。</p>
+<p>沒設時是 <code>$HOME</code>。<b>這個夾 Claude Code 還沒信任過的話</b>，eca 的畫面第一次開會停在「信任這個資料夾？」：進畫面（<code>eca open -a</code>）答一次；在那之前，外面問話、寄信都進不去。</p>
 </div></details>
 
 <details><summary>重複打、停過再起，各印什麼</summary><div class="d">

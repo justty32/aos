@@ -6,13 +6,15 @@
 # env:   AOS_HOME   the install (required; home.md rule 1)
 #        AOS9_RUN   where the kernels run (home.md rule 11); default: the folder next to AOS_HOME named run
 #        AOS9_CWD   the eca's cwd, used only when a kernel starts for the first time; default: $HOME
+#                   If Claude Code has not trusted that folder yet, the eca's screen stops at its trust question the
+#                   first time it opens: open it (eca open -a) and answer once; until then asks and mail do not get in.
 # kernels: "main" always, at $AOS9_RUN/main; one more for each $AOS9_RUN/<name>.env (lines NAME=value, put in that
 #          kernel's env as they are, e.g. CLAUDE_CONFIG_DIR=/home/me/.claude-alt; main.env is main's). Values are never
 #          printed.
 # first start of a kernel (it has never run a proc): kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude.
 # exit: 0 all up, 1 something did not come up (said on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-up: no arguments (see aos9-up --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-up: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-up: AOS_HOME must be absolute"; exit 2;; esac
@@ -76,6 +78,7 @@ for n in $names; do
       echo "aos9-up: started the eca: $K/kernel/procs/$id (cwd $CWD)"
       # one line to paste: opens its screen (or finds it open) and puts this terminal on it (eca open -a; detach: Ctrl-] d)
       echo "aos9-up: its screen: aos exec $K/kernel/procs/$id/eca open -a"
+      echo "aos9-up: if Claude Code has not trusted $CWD yet, the screen first waits at its trust question: answer it there once (asks and mail wait until then)"
     else
       echo "aos9-up: error: kernel exec $ECA failed: $(printf '%s' "$out" | tail -n 1)"; BAD=1
     fi
