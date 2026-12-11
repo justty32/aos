@@ -30,6 +30,9 @@ const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, bloc
 S.research = P.get('research');
 // hidden=1 is played by fake-env.js (first in <head>: the browser's fake, before any other code)
 LIM.hidden = !!window.__fakeHidden;
+// idlate=ms (kept in this tab): a new chat's address gets its id ms later than it would (-1: never; fake-chat-side.js newAddress)
+if (P.get('idlate')) sessionStorage.setItem('fake-idlate', P.get('idlate'));
+LIM.idlate = +(sessionStorage.getItem('fake-idlate') || 0);
 // the answer's timing: the page's own timers, or (net=1, fake-env.js) a Worker's, as network events would come
 const NET = window.__fakeNet || { timeout: (f, ms) => setTimeout(f, ms), interval: (f, ms) => setInterval(f, ms), clear: (id) => clearInterval(id) };
 // raf=1 (kept in this tab): the same swap on the browser's own frames, nothing faked (for a tab the browser really hides)
@@ -184,7 +187,7 @@ function send() {
   sent(text);
 }
 function sent(text) {
-  if (!S.cur) { S.cur = { id: newId(), title: null, msgs: [] }; setAddress(S.cur.id); }
+  if (!S.cur) { S.cur = { id: newId(), title: null, msgs: [] }; newAddress(S.cur.id, 0); }
   const c = S.cur;
   if (!c.msgs.length) { c.title = text.split('\n')[0].slice(0, 20); DB.convs.unshift(c); }
   c.msgs.push({ r: 'u', t: text }); save();
@@ -209,6 +212,7 @@ function sent(text) {
   if (said.includes('SORRY')) reply = '很抱歉，系統暫時無法處理您的請求。請稍後再試。\nSorry, the system is temporarily unable to process your request. Please try again later.';
   if (S.research) reply = 'DEEP RESEARCH PLAN (1 of 7 sub-questions). 是否要依照此研究計畫進行？';
   if (said.includes('ECHO ALL')) reply = said;
+  if (said.includes('LIST CHATS')) reply = 'chats: ' + DB.convs.map((x) => x.id).join(' ');   // the side list's chats, for tests
   if (said.includes('WHICH MODEL')) reply = 'model: ' + S.model + ', effort: ' + (thinks() ? S.effort : '-');
   if (said.includes('WHERE')) reply = 'address: ' + location.search + location.hash;
   if (said.includes('HOW MANY CHATS')) reply = 'chats in the side list: ' + DB.convs.map((x) => x.id).sort().join(' ');

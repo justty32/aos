@@ -174,6 +174,50 @@ T0=$(date +%s); wc send hello; T1=$(( $(date +%s) - T0 ))
 t "2.40e the page is writing an answer of its own (stop button up for minutes): 1, still being written, not sent" 1 'an answer is still being written in the aos tab \(the stop button stayed 5 s\)'
 c "2.40e ... (took $T1 s from sending the job to the 1; at most 8)" [ "$T1" -le 8 ]
 done_with
+# 2.41: a new chat whose address has no conversation id yet when the answer is in (12-11 real page, newChatBy 'address':
+# W took it for a chat never on the page, and its rm said 0 with the chat still there); fake ?idlate=ms (-1: never)
+jc() { printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["conv"])' 2>/dev/null; }
+jf() { printf '%s' "$OUT" | grep -oE 'on f[0-9]+' | head -1 | cut -c4-; }      # the page's id of the chat that answered (the fake says it)
+wpage() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["convs"].get(sys.argv[2], {}).get("page"))' "$WC/webchat/convs.json" "$1"; }
+onpage() { printf '%s\n' "$OUT" | grep -qE "^chats:.* $1( |\$)"; }            # after "wc send LIST CHATS": is the page's chat $1 there
+fresh I1 "{newChatBy: 'address', idWaitMs: 2000}" '&idlate=-1'
+wc send -j hello; t "2.41a 'address', the id never comes: the answer comes back, 0" 0 '"text": "turn 1 on f[0-9]+'
+A1=$(jc); F1=$(jf)
+c "2.41a ... W/log: no id within 2 s after the answer, it may stay on the page" grep -q 'script: job [0-9]*: no conversation id showed in the address within 2 s after the answer' "$WC/log"
+c "2.41a ... W keeps it with the page id aos-no-id (not none: none means never on the page)" [ "$(wpage "$A1")" = aos-no-id ]
+wc rm "$A1"; t "2.41a ... its rm: 1, not 0; says the chat may still be on the page" 1 'cannot open it to delete it: the chat may still be on the page'
+c "2.41a ... W still has it (webchat forget takes it off)" [ "$(wpage "$A1")" = aos-no-id ]
+wc send --conv "$A1" again; t "2.41a ... a send to it: 1, cannot open it again, not sent" 1 'cannot open it again .*not sent'
+wc send LIST CHATS; t "2.41a ... (the page's chats)" 0 '^chats:'
+c "2.41a ... the chat is still on the page ($F1)" onpage "$F1"
+done_with
+fresh I2 "{newChatBy: 'address'}" '&idlate=3000'
+wc send -j hello; t "2.41b 'address', the id comes 3 s after the first message (after the answer): 0" 0 '"text": "turn 1 on f[0-9]+'
+A2=$(jc); F2=$(jf)
+c "2.41b ... W/log: the id showed N s after the answer" grep -q "script: job [0-9]*: the new chat's id showed in the address [0-9.]* s after the answer" "$WC/log"
+c "2.41b ... W has the page's id ($F2)" [ "$(wpage "$A2")" = "$F2" ]
+wc rm "$A2"; t "2.41b ... its rm: 0" 0 ''
+wc send LIST CHATS; t "2.41b ... (the page's chats)" 0 '^chats:'
+c "2.41b ... it is off the page" bash -c "! printf '%s\n' '$OUT' | grep -qE '^chats:.* $F2( |\$)'"
+done_with
+fresh I3 '{idWaitMs: 2000}' '&idlate=-1&seed=1&conversation=f1'
+wc send -j hello; t "2.41c 'click', the tab shows a chat the script did not open (f1), the new one's id never comes: 0" 0 '"text": "turn 1 on f[0-9]+'
+A3=$(jc)
+c "2.41c ... W is not given f1 (still in the address) but aos-no-id" [ "$(wpage "$A3")" = aos-no-id ]
+wc rm "$A3"; t "2.41c ... its rm: 1, the chat may still be on the page" 1 'the chat may still be on the page'
+wc send LIST CHATS; t "2.41c ... (the page's chats)" 0 '^chats:'
+c "2.41c ... f1 is still on the page" onpage f1
+done_with
+fresh I4 '{}' '&idlate=5000'
+wc send -j first; FA=$(jf)
+wc send -j second; t "2.41d 'click', the id comes 5 s after 新對話 (the address names the chat before till then): 0" 0 '"text": "turn 1 on f[0-9]+'
+A4=$(jc); F4=$(jf)
+c "2.41d ... W has the new chat's id ($F4), not the one before ($FA)" bash -c "[ '$(wpage "$A4")' = '$F4' ] && [ '$F4' != '$FA' ] && [ -n '$FA' ]"
+wc rm "$A4"; t "2.41d ... its rm: 0" 0 ''
+wc send LIST CHATS; t "2.41d ... (the page's chats)" 0 '^chats:'
+c "2.41d ... the chat before ($FA) is still on the page" onpage "$FA"
+c "2.41d ... the new one is off it" bash -c "! printf '%s\n' '$OUT' | grep -qE '^chats:.* $F4( |\$)'"
+done_with
 fresh L5 '{readChoice: () => ""}'
 wc send ASK BACK EMPTY no words; t "2.31e (0.3.3) a panel whose words cannot be read (readChoice finds none): 0, says a panel was there" 0 'a panel was shown, but no text was read from it'
 done_with

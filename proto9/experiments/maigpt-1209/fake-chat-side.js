@@ -20,7 +20,7 @@ document.querySelector('#side > button').addEventListener('click', () => {   // 
   leaveChats();
   S.cur = { id: newId(), title: null, msgs: [] };      // in the side list only from its first message
   const id = S.cur.id;                  // the address: at once (0.4 s with staybox, as measured 12-10); the #aos is gone
-  if (LIM.staybox || LIM.raf) setTimeout(() => setAddress(id), 400); else setAddress(id);
+  newAddress(id, LIM.staybox || LIM.raf ? 400 : 0);
   S.draft = '';
   if (LIM.raf) {                        // hidden=1 or raf=1: the old box (dead at once) and the messages go, then the new box comes, each a frame later
     const o = $('#box'); if (o) o.dead = true;
@@ -85,3 +85,11 @@ function confirmDelete(c) {
   document.body.appendChild(m);
 }
 
+// a new chat's address: after ms, or idlate (fake-chat.js) later; idlate -1: never (12-11: a chat opened by the address on the
+// real page had no id in its address when the answer was in)
+function newAddress(id, ms) {
+  if (LIM.idlate < 0) return;
+  const late = (ms || 0) + LIM.idlate;
+  if (!late) { setAddress(id); return; }
+  NET.timeout(() => { if (S.cur && S.cur.id === id) setAddress(id); }, late);
+}

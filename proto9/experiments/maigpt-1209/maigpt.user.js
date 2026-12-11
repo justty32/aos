@@ -89,6 +89,9 @@
     graceMs: 15000,                     // the script gives up this long after W's limit (if W cannot say stop)
     stopGoneMs: 10000,                  // after the script clicked stop, it waits up to this long for the stop button to go before it reports the job (12-11: the real page keeps it a while)
     busyWaitMs: 5000,                   // a job that finds the stop button shown waits up to this long for it to go before it fails with notsent
+    idWaitMs: 10000,                    // a new chat whose address has no conversation id yet when the answer is in: wait up to this long for it
+                                        // (12-11: 'address' on the real page had none at the answer); none by then = W is told the chat has
+                                        // no id (NOID), and W's rm of it then fails: the chat may still be on the page
     readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
     settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
@@ -228,7 +231,14 @@
   // known); the reply says whether to stop.
   let job = null;
   let chars = 0;
-  const beatBody = (extra) => (job ? Object.assign({ id: job.id, phase: job.phase, chars }, CONFIG.chatId() ? { conv: CONFIG.chatId() } : {}, extra) : {});
+  // the page's id of the job's chat, as far as it is known (told to W with each beat and the answer). Only an id that is
+  // this chat's: for a new chat an id the address got after the job began (12-11: before that the address may still
+  // name the chat shown before, or none); a new chat already sent with no id yet is NOID (W then never takes it for
+  // a chat that was never on the page)
+  const NOID = 'aos-no-id';
+  const newId = () => { const i = CONFIG.chatId(); return i && job && i !== job.before ? i : null; };
+  const jobConv = () => (!job ? null : job.fresh ? newId() || (job.sent ? NOID : null) : CONFIG.chatId() === job.conv ? job.conv : null);
+  const beatBody = (extra) => (job ? Object.assign({ id: job.id, phase: job.phase, chars }, jobConv() ? { conv: jobConv() } : {}, extra) : {});
   async function pause(ms) {
     try {
       const r = await http('POST', '/script/beat?ms=' + ms, beatBody(), ms + 10000);
@@ -377,7 +387,7 @@
     }
     job.boxNote = `new chat ready in ${((Date.now() - t0) / 1000).toFixed(1)} s, its input box ${!old ? 'drawn' : old === ready ? 'the same as before' : 'drawn anew'}`;
     const id = await waitFor(() => { const i = CONFIG.chatId(); return i && i !== before ? i : null; }, 3000);
-    if (!id) log('the new chat has no new conversation id in the address (W cannot open it again or delete it)');
+    if (!id) log('the new chat has no new conversation id in the address yet (looked for again when the answer is in)');
     return id;
   }
 
@@ -630,6 +640,10 @@
     if (CONFIG.maxChars != null && prompt.length > CONFIG.maxChars) {
       throw fail('notsent', `input too long: ${prompt.length} chars, limit ${CONFIG.maxChars} (CONFIG.maxChars); not sent`);
     }
+    if (q.conv === NOID) {
+      throw fail('notsent', 'the page never showed this chat\'s conversation id in the address, so aos cannot open it again ' +
+        '(it may still be on the page); not sent');
+    }
     if (CONFIG.offPage(location)) log(`job ${q.id}: the tab is on the all-chats page; going on from the side list`);
     if (!q.resumed) await pageFree(q);   // a reopened chat is checked after it shows (a deleted one may have no input box)
     if (q.conv == null && CONFIG.newChatBy === 'address') {
@@ -675,7 +689,7 @@
       throw fail('notsent', `the page did not take the message: no new question showed up within ${Math.round((CONFIG.sentMs + slow) / 1000)} s after sending ` +
         `(${prompt.length} chars; too long for the page?)` + (err ? '; MaiGPT said: ' + err : ''));
     }
-    if (q.conv == null) remember(CONFIG.chatId());
+    if (job.fresh) remember(newId());
     // counted from when the tab got the job, like W's own limit
     const limit = Math.max(1000, (q.timeout || 180) * 1000 + CONFIG.graceMs);
     let endedAt = null;
@@ -714,8 +728,16 @@
         if (!said && CONFIG.choicePanel != null) await waitFor(() => (shown(find(CONFIG.choicePanel)) ? true : null), 2000);
         const asked = await askedBack(q);
         if (!said && !asked) throw new Error('the answer finished with no text in it (settings "answerText"?)');
-        if (q.conv == null) remember(CONFIG.chatId());   // again: a chat opened by the address may get its id only after the first message
-        return { text: (said + asked).trim(), conv: CONFIG.chatId() };
+        // a new chat's id: the address may get it only after the first message, or later still (12-11, 'address' on the real page)
+        let conv = job.fresh ? newId() : CONFIG.chatId();
+        if (job.fresh && !conv) {
+          const t1 = Date.now();
+          conv = await waitFor(newId, CONFIG.idWaitMs);
+          log(conv ? `job ${q.id}: the new chat's id showed in the address ${((Date.now() - t1) / 1000).toFixed(1)} s after the answer`
+            : `job ${q.id}: no conversation id showed in the address within ${CONFIG.idWaitMs / 1000} s after the answer: W is told this chat has none, so aos cannot open or delete it (it may stay on the page)`);
+        }
+        if (job.fresh) remember(conv);
+        return { text: (said + asked).trim(), conv: conv || NOID };
       }
       if (stopShown || doneShown) { endedAt = null; continue; }
       if (endedAt == null) endedAt = Date.now();
@@ -763,6 +785,10 @@
   }
   // W's rm: only a chat this script opened; it is opened first (by its address) so the side list's item is the open one
   async function rmJob(q) {
+    if (q.conv === NOID) {
+      throw fail('notsent', 'the page never showed this chat\'s conversation id in the address, so aos cannot open it to delete it: ' +
+        'the chat may still be on the page (delete it there by hand, then "webchat forget" it)');
+    }
     if (!myChats().includes(q.conv)) throw fail('notsent', 'not a chat this script opened');
     if (!CONFIG.deleteChat) throw fail('notsent', 'the script has no deleteChat settings');
     if (!q.resumed) await pageFree(q);
@@ -786,7 +812,8 @@
 
   let leaving = false;   // the tab is reloading to open a chat: no answer, no more polling here
   async function handle(q) {
-    job = { id: q.id, sent: false, phase: q.resumed ? 'opening' : null, t0: Date.now() };
+    job = { id: q.id, sent: false, phase: q.resumed ? 'opening' : null, t0: Date.now(), conv: q.conv,
+      fresh: q.op === 'send' && q.conv == null, before: CONFIG.chatId() };   // before: the chat the address names now (not this job's, if new)
     chars = 0;
     const t0 = Date.now();
     let res;
@@ -796,7 +823,8 @@
       res = Object.assign({ id: q.id }, r);
     } catch (e) {
       res = { id: q.id, error: e.message || String(e), code: e.code || (job.sent ? 'sent' : 'notsent') };
-      if (job.sent && CONFIG.chatId()) res.conv = CONFIG.chatId();
+      if (job.sent && jobConv()) res.conv = jobConv();
+      if (job.fresh && newId()) remember(newId());
     }
     job = null;
     try { await http('POST', '/script/answer', res, 15000); } catch (e) { /* W times it out */ }
