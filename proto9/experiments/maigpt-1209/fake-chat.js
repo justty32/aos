@@ -26,25 +26,19 @@ const S = {
 const msgs = $('#msgs');
 const P = new URLSearchParams(location.search);
 const LIM = { maxlength: +P.get('maxlength') || 0, cut: +P.get('cut') || 0, block: +P.get('block') || 0, lateeffort: +P.get('lateeffort') || 0, freeze: +P.get('freeze') || 0,
-  staybox: +P.get('staybox') || 0, trusted: !!P.get('trusted'), deaf: !!P.get('deaf') };
+  staybox: +P.get('staybox') || 0, trusted: !!P.get('trusted'), deaf: !!P.get('deaf'), redraw: +P.get('redraw') || 0 };
 S.research = P.get('research');
-// hidden=1 (kept in this tab over reloads): a tab nobody can see (in the background, its window minimised), as Chrome
-// has it: visibilityState hidden, no focus, and requestAnimationFrame callbacks never run (the page's frame() looks
-// requestAnimationFrame up each time, so a script may put its own in front); 新對話's swap waits for frames there
-if (P.get('hidden')) sessionStorage.setItem('fake-hidden', '1');
-LIM.hidden = sessionStorage.getItem('fake-hidden') === '1';
-if (LIM.hidden) {
-  Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });
-  Object.defineProperty(document, 'hidden', { get: () => true });
-  document.hasFocus = () => false;
-  let n = 0;
-  window.requestAnimationFrame = () => ++n;   // asked for, never run
-  window.cancelAnimationFrame = () => {};
-}
+// hidden=1 is played by fake-env.js (first in <head>: the browser's fake, before any other code)
+LIM.hidden = !!window.__fakeHidden;
+// the answer's timing: the page's own timers, or (net=1, fake-env.js) a Worker's, as network events would come
+const NET = window.__fakeNet || { timeout: (f, ms) => setTimeout(f, ms), interval: (f, ms) => setInterval(f, ms), clear: (id) => clearInterval(id) };
 // raf=1 (kept in this tab): the same swap on the browser's own frames, nothing faked (for a tab the browser really hides)
 if (P.get('raf')) sessionStorage.setItem('fake-raf', '1');
 LIM.raf = LIM.hidden || sessionStorage.getItem('fake-raf') === '1';
-const frame = (cb) => requestAnimationFrame(() => requestAnimationFrame(cb));   // as Vue's <Transition> waits
+// window.__fakeFrames: how many frames this page asked for and how many ran (for measuring what a script does to them)
+window.__fakeFrames = { asked: 0, ran: 0 };
+const frame1 = (cb) => { window.__fakeFrames.asked++; requestAnimationFrame((t) => { window.__fakeFrames.ran++; cb(t); }); };   // looked up at call time
+const frame = (cb) => frame1(() => frame1(cb));   // as Vue's <Transition> waits
 // the input part: a new one each time it is drawn, and drawn a moment late (on load and after 新對話), as on the real page
 function dropBox() { const b = $('#box'); if (b) b.remove(); }
 // staybox=ms (the real page's timeline, measured 12-10): after 新對話 the address changes at 0.4 s, the old box stays
@@ -66,6 +60,13 @@ function drawBox(later) {
       S.draft = t.value; paint();
     });
     $('main').appendChild(b);
+    if (LIM.redraw && !LIM.redrawn) {   // redraw=ms: ms after the first text typed, the box is swapped for a new empty one (as 12-10, claude-win, saw after the quiet call)
+      t.addEventListener('input', () => {
+        if (LIM.redrawn || !t.value) return;
+        LIM.redrawn = true;
+        setTimeout(() => { S.draft = ''; const o = $('#box'); if (o) o.remove(); drawBox(0); }, LIM.redraw);
+      });
+    }
     S.effortAt = Date.now() + LIM.lateeffort;
     if (LIM.lateeffort) setTimeout(paint, LIM.lateeffort + 10);
     paint();
@@ -194,7 +195,7 @@ function sent(text) {
   msgs.appendChild(u);
   const said = text;
   S.busy = true; S.btn = 'none'; paint();
-  setTimeout(() => { if (S.busy) { S.btn = 'stop'; paint(); } }, 200);      // the gap: neither button there
+  NET.timeout(() => { if (S.busy) { S.btn = 'stop'; paint(); } }, 200);      // the gap: neither button there
   if (said.includes('TOO FAST')) {
     setTimeout(() => { msgs.appendChild(el('<div class="fake-error">請求太頻繁，請稍後再試 (429)</div>')); S.busy = false; S.btn = 'send'; paint(); }, 500);
     return;
@@ -220,11 +221,11 @@ function sent(text) {
   const body = el('<div class="message-content-with-citations"></div>');
   if (reply) a.appendChild(body);       // ASK BACK EMPTY: only a tool step, no text part (as seen 12-09)
   else a.appendChild(el('<div class="tool-step">已使用工具</div>'));
-  setTimeout(() => {
+  NET.timeout(() => {
     if (!S.busy) return;
     msgs.appendChild(a);
     let k = 0;
-    S.timer = setInterval(() => {
+    S.timer = NET.interval(() => {
       k += step;
       // the renderer is rebuilt on every tick (a long answer may be redrawn while it is written)
       const r = el('<div class="markstream-vue markdown-renderer stream-markdown"><p class="paragraph-node" typewriter="true"></p></div>');
@@ -236,13 +237,13 @@ function sent(text) {
   }, 600);
 }
 function stopNow(note) {
-  clearInterval(S.timer); S.timer = null; S.busy = false; S.btn = 'none'; paint();
+  NET.clear(S.timer); S.timer = null; S.busy = false; S.btn = 'none'; paint();
   const bodies = msgs.querySelectorAll('.message-agent .message-content-with-citations p');
   if (note && bodies.length) bodies[bodies.length - 1].textContent += note;
   setTimeout(() => { S.btn = 'send'; paint(); }, 300);
 }
 function finish(a, said, c, reply) {
-  clearInterval(S.timer); S.timer = null; S.busy = false;
+  NET.clear(S.timer); S.timer = null; S.busy = false;
   c.msgs.push({ r: 'a', t: reply }); save();
   S.btn = 'none';                       // the stop button goes and the row shows up at the same moment
   a.appendChild(el('<span class="time">10:00</span>'));
@@ -278,11 +279,10 @@ if (P.get('decoy')) {                   // decoy=1: a hidden textarea and a disa
 }
 paint();
 if (P.get('view') === 'chats') showChats(true); else drawBox(1000);
-if (P.get('inject') === '1') sessionStorage.setItem('fake-inject', '1');
-if (sessionStorage.getItem('fake-inject') === '1') {
+if (window.__fakeInject && window.__fakeLate) {   // late=1: the userscript after the page's own code (else fake-env.js put it in first)
   for (const src of ['gm-shim.js', 'maigpt.test.user.js']) {
-    const s = document.createElement('script');
-    s.src = src; s.async = false;
-    document.body.appendChild(s);
+    const e = document.createElement('script');
+    e.src = src; e.async = false;
+    document.body.appendChild(e);
   }
 }

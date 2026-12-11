@@ -106,26 +106,47 @@ done_with
 fresh L7 '{}' '&decoy=1'
 wc send hidden box and a lookalike button first; t "2.31g (0.3.3) a hidden box and a disabled lookalike send button first in the page: the shown ones are used, 0" 0 'you said 39 chars'
 done_with
-# 2.39: a tab nobody can see (hidden=1: no animation frames, 新對話's swap waits for them), 12-10 13:31 and 15:58
-fresh H1 '{}' '&hidden=1'
-wc send a hidden tab; t "2.39a (13:31 again) hidden, frames left alone: the old box stays (taken after readyMs, dead): 1, says the tab is hidden" 1 'the send button stayed disabled after typing: .*tab hidden, window focus no; .*its input box the same as before'
+# 2.39: a tab nobody can see (hidden=1: no animation frames, 新對話's swap waits for them), 12-10 13:31 and 15:58; 0.3.4 ships frames 'pump'
+nlog() { grep -c "$1" "$WC/log"; }
+fresh H1 '{frames: null}' '&hidden=1'
+T0=$(nlog 'script: job [0-9]*: typed with')
+wc send a hidden tab; t "2.39a frames null (the page's requestAnimationFrame left alone), hidden: the old box is not used: 1 (notsent), says tab hidden and page frames left alone" 1 'no empty new chat within 5 s after clicking newChat \(the old input box is still shown; answers on the page 0; tab hidden, window focus no; .*; page frames left alone; the tab is hidden, so the old box was not used\)$'
+c "2.39a ... and nothing was typed into the old box (no 'typed with' in W/log)" [ "$(nlog 'script: job [0-9]*: typed with')" = "$T0" ]
+c "2.39a ... W/log says frames were left alone" grep -q "script: up in this tab; timers by worker; page frames left alone" "$WC/log"
 done_with
-fresh H2 '{}' '&hidden=1&seed=1&conversation=f1'
-wc send a hidden tab showing a chat; t "2.39b (15:58 again) ... the tab showed a chat with answers, they stay too: 1, no empty new chat, with the tab's facts" 1 'no empty new chat within 5 s after clicking newChat \(the old input box is still shown; answers on the page 1; tab hidden, window focus no; input boxes 1 shown of 1; .*; page frames left alone\)$'
+fresh H2 '{frames: null}' '&hidden=1&seed=1&conversation=f1'
+T0=$(nlog 'script: job [0-9]*: typed with')
+wc send a hidden tab showing a chat; t "2.39b ... the tab showed a chat with answers: 1, no empty new chat, with the tab's facts" 1 'no empty new chat within 5 s after clicking newChat \(the old input box is still shown; answers on the page 1; tab hidden, window focus no; input boxes 1 shown of 1; .*; page frames left alone; the tab is hidden, so the old box was not used\)$'
+c "2.39b ... nothing typed" [ "$(nlog 'script: job [0-9]*: typed with')" = "$T0" ]
 done_with
-fresh H3 "{frames: 'pump'}" '&hidden=1&seed=1&conversation=f1'
-wc send -j pumped frames; U=$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["conv"])'); t "2.39c frames 'pump': the script runs the page's frames at its waits, 新對話 goes through in the hidden tab: 0" 0 'you said 13 chars'
+fresh H3 '{}' '&hidden=1&seed=1&conversation=f1'
+wc send -j pumped frames; U=$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["conv"])'); t "2.39c as shipped (frames 'pump', document-start), hidden, a chat with answers shown: 新對話 goes through: 0" 0 'you said 13 chars'
 c "2.39c ... W/log: typed into the box drawn anew" grep -q 'script: job [0-9]*: typed with setter; new chat ready in [0-9.]* s, its input box drawn anew$' "$WC/log"
+c "2.39c ... W/log: up line says the page's requestAnimationFrame is ours: yes, and the 5 s check too" bash -c "grep -q \"script: up in this tab; timers by worker; page frames pump, the page's requestAnimationFrame is ours: yes\" '$WC/log' && grep -q \"script: 5 s after load: page frames pump, the page's requestAnimationFrame is ours: yes\" '$WC/log'"
 wc send --conv "$U" the same chat; t "2.39c ... the same chat again: 0" 0 'you said 13 chars'
 done_with
-fresh H4 "{frames: 'timer'}" '&hidden=1'
-wc send timer frames; t "2.39d frames 'timer': 0" 0 'you said 12 chars'
+fresh H4 '{}' '&hidden=1'
+wc send hidden at the start; t "2.39d as shipped, hidden, an empty page: 新對話 (frames 4 times by the script's pump, between the jobs by the Worker's tick): 0" 0 'you said 19 chars'
 done_with
 fresh H5 "{newChatBy: 'address'}" '&hidden=1&seed=1&conversation=f1'
-wc send by the address; t "2.39e newChatBy 'address': the tab loads a new chat page and W hands the job back: 0" 0 'you said 14 chars'
+wc send by the address; t "2.39e newChatBy 'address' (frames as shipped): the tab loads a new chat page and W hands the job back: 0" 0 'you said 14 chars'
 c "2.39e ... W/log: reloaded, then typed into the new page's box" bash -c "grep -q 'opening a new chat by the address (the tab reloads)' '$WC/log' && grep -q 'typed with setter; new chat by its address, ready in' '$WC/log'"
 wc send by the address again; t "2.39e ... and again (a second reload): 0" 0 'you said 20 chars'
 done_with
+fresh H6 '{frames: null, readyMs: 1500}' '&staybox=4000'
+wc send visible, frames null; t "2.39f frames null in a visible tab: the old box is still the way out (taken after readyMs), the old behaviour: 0" 0 'you said 20 chars'
+c "2.39f ... W/log: typed, its input box the same as before" grep -q 'script: job [0-9]*: typed with setter; new chat ready in [0-9.]* s, its input box the same as before' "$WC/log"
+done_with
+fresh H7 '{}' '&late=1'
+wc send a script that comes after the page; t "2.39g late=1 (the script loads at the end of <body>, as before), visible, as shipped: 0" 0 'you said 34 chars'
+c "2.39g ... W/log says, truthfully, whether the page's requestAnimationFrame is ours (the fake page looks it up at each call: yes)" grep -q "script: up in this tab; timers by worker; page frames pump, the page's requestAnimationFrame is ours: yes" "$WC/log"
+done_with
+fresh H8 '{}' '&redraw=250&quietdelay=500'
+N0=$(nlog 'after the quiet call')
+wc send the box is drawn anew after the quiet call; t "2.39h redraw: the box is swapped for an empty one while the quiet call is out: typed again, sent, 0" 0 'you said 42 chars, ends .*quiet call$'
+c "2.39h ... W/log says it typed again (after the quiet call)" [ "$(nlog 'after the quiet call')" -gt "$N0" ]
+done_with
+c "2.39i the Worker timer: every up line says timers by worker (none by the fallback)" bash -c "grep -q 'script: up in this tab; timers by worker' '$WC/log' && ! grep -q 'timers by setTimeout' '$WC/log'"
 fresh L5 '{readChoice: () => ""}'
 wc send ASK BACK EMPTY no words; t "2.31e (0.3.3) a panel whose words cannot be read (readChoice finds none): 0, says a panel was there" 0 'a panel was shown, but no text was read from it'
 done_with

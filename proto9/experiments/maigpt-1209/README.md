@@ -19,10 +19,10 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 
 | 檔 | 做什麼 |
 |---|---|
-| `maigpt.user.js` | Tampermonkey 腳本（0.3.3）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
+| `maigpt.user.js` | Tampermonkey 腳本（0.3.4）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
 | `真頁面DOM-1209.md` | 真頁面 12-09 的 HTML 事實（選擇器、答完的記號、網址、刪對話、模型、上傳檔案），頁面改版時拿來對 |
 | `only-from-hook` | 可選的 before_call／before_send 擋人 hook：`--from` 不在 `<hook 檔>.allow` 裡就擋 |
-| `fake-chat.html`、`fake-chat.js`、`fake-chat-side.js`、`fake-config.js`、`gm-shim.js` | 測試用：照真頁面結構做的假聊天頁（選擇器跟真的一樣；有側欄、新對話、所有對話頁、刪除選單、反問面板）、測試時疊在 `CONFIG` 上的幾格（W 的埠、短一點的等待）、在無頭瀏覽器裡代替 Tampermonkey 的幾個函式 |
+| `fake-chat.html`、`fake-env.js`（`<head>` 最前面：假瀏覽器那層，並在腳本該跑的時間點插入腳本）、`fake-chat.js`、`fake-chat-side.js`、`fake-config.js`、`gm-shim.js` | 測試用：照真頁面結構做的假聊天頁（選擇器跟真的一樣；有側欄、新對話、所有對話頁、刪除選單、反問面板）、測試時疊在 `CONFIG` 上的幾格（W 的埠、短一點的等待）、在無頭瀏覽器裡代替 Tampermonkey 的幾個函式 |
 | `test.sh`、`test-page.sh` | 一鍵測試，見下面 |
 
 ## 怎麼試
@@ -116,7 +116,17 @@ proto9/experiments/maigpt-1209/test.sh <新的空夾> --proto <git archive 抄�
 - 送出去的字是 W 給的整段（`webchat-llm` 攤平：第一行 `[aos]`，側欄看得出是 aos 開的，接 `[system]`、各則訊息、工具說明）；腳本只填字、不改字。接著同一段時只送新的幾則（前文留在頁面上）。
 - **開同一段**：用網址 `?conversation=<id>` 打開，等 `openedMs` 內看到前面的訊息，看不到就當這段不在了（gone，W 回 4）。腳本記下自己開過的頁面編號（GM 儲存），`rm` 只刪這些、而且**只靠網址的 `conversation=<id>` 認**，不看側欄第幾列、不看標題：側欄裡（有某段的屬性帶著這個 id 就用那段，沒有就用標成「開著」的那唯一一段）才刪，否則不刪；刪完等「刪除成功」提示或那個元素不在，最多 10 秒。他會同時在用，側欄不是只有腳本在動，所以不數側欄有幾段。
 - **填字**（0.3.3）：點「新對話」後，真頁面的舊輸入框（空的、還在頁面上）會留 0.4～1 秒，接著一段沒有輸入框，再畫一個新的（12-10 claude-win 量的）；所以要等到畫面上的輸入框**不是點之前那個元素**、是空的、維持 `settleMs`（0.3 秒）才填，不靠固定等幾毫秒（舊框過了 `readyMs` 還在才用它）。填字前一刻重找畫面上的那個輸入框；填完等送出鍵亮（同名的元素有好幾個時，只看畫面上看得到的、離輸入框最近的那顆）。沒亮就清空、確認是空的，照 `CONFIG.fillOrder` 換下一種：原生 setter＋`input` → `execCommand('insertText')`（瀏覽器自己打，事件是 trusted）→ 人打字會有的那串事件 → 用頁面自己的 `unsafeWindow` 做 setter＋事件（腳本沒被隔離時跳過）。輸入框中途被換成新的，同一種再填一次。一律不疊字；都不成回 notsent，訊息列出每種讀回幾個字、輸入框還在不在、送出鍵狀態、分頁前景背景、有沒有焦點、畫面上有幾個輸入框與送出鍵、腳本跑在哪（`GM_info`）。成功時 W/log 記一行用的是哪一種。
-- **分頁看不到時**（還沒定案，版本號沒升）：12-10 四回實機裡，分頁在背景（13:31）、視窗最小化（15:58）兩回點「新對話」後換不出新輸入框，前景兩回換得出。推測頁面（Vue）換框的每一步等「下一格畫面」（`requestAnimationFrame`），Chrome 不給看不到的分頁畫面。先做了兩個開關，出廠都是關的，等 claude-win 量完（12-10 那封的 B、C）再定哪個當預設：`CONFIG.frames`：`'pump'` 是分頁 hidden 時，頁面要的畫面由腳本在每次等待時代跑（等待由 W 計時，不被放慢）；`'timer'` 是用 setTimeout 代跑（hidden 時 Chrome 一秒才給一次）。`CONFIG.newChatBy`：`'address'` 是不點鈕，讓分頁載入 `homeUrl` 整頁重來，W 把工作交回來（resumed）再填字。`'pump'` 也接手分頁變 hidden 前一刻已向瀏覽器要、還沒跑的那幾格（claude-win 12-10 量到：不接手，那一格永遠不來）；12-10 傍晚在真頁面用看得到的 Chromium 視窗、分頁切到背景驗過：新對話 2.3 秒、回答照常出字、答完判得出、刪對話也成。`'address'` 在 hidden 時整頁載入也要補畫面，單用不夠（同一天驗到）；用網址開的新對話送出第一句後才有編號，所以答完時再記一次。點新對話等不到框時，失敗訊息也列出舊框還在不在、頁面上幾則回答、分頁前景背景、有沒有焦點。假頁加了 `?hidden=1`（沒有畫面的分頁），測試 2.39 在上面重現兩種失敗、驗兩個開關。
+- **分頁看不到時**（0.3.4）：**0.3.4 還沒在真頁面驗過；Tampermonkey 重貼要等真頁面驗過。** 還沒在真頁面驗的項目：① `@run-at document-start` 在 Tampermonkey 裡真的早於頁面自己的程式、包 rAF 那層裝得上；② Worker 在 Tampermonkey 裡建得起來（`Blob` URL，頁面沒 CSP，但沙盒模式看不到；建不起時退回 setTimeout，W/log 有 `timers by setTimeout`）；③ 包到的 rAF 是頁面真的在用的（W/log 的 `the page's requestAnimationFrame is ours: yes|no`，開頁後與 load 後 5 秒各一行）；④ hidden 6 分鐘以上（Chrome 把層層套的計時器壓到每分鐘一次後，Worker 計時與補畫面的節拍還正常）；⑤ 工作之間（長輪詢期間）hidden 時的補畫面節拍（約每 250 ms，Worker 計時）；⑥ hidden 時不拿舊框（新框等不到就回 notsent，不打進失效的舊框）；⑦ `sendJob` 在 `quiet()` 之後、按送出之前的重查（輸入框值等於 prompt、送出鍵 enabled；不成就再填一次、還不成回 notsent）；⑧ `newChatBy: 'address'` 模式。
+  現況：12-10 四回實機（分頁在背景 13:31、視窗最小化 15:58 兩回點「新對話」後換不出新輸入框，前景兩回換得出）。真頁面（Vue + ant-design-vue）換輸入框那段靠 `requestAnimationFrame`，Chrome 不給 hidden 分頁畫面，新框永遠不來、失效的舊框一直掛著。12-10 傍晚 V2 在真頁面驗過：把 rAF 換成自己代跑的版本，hidden 時新對話 2.3 秒、回答照常出字、答完判得出、刪對話也成。0.3.4 照這個做成出廠：
+  - `CONFIG.frames` 出廠 `'pump'`（只有 `'pump'` 與 `null`；`null` = 不碰頁面的 rAF；舊的 `'timer'` 拿掉）。看得到時照用瀏覽器的 rAF；hidden 時頁面要的畫面排進腳本自己的佇列，由腳本代跑；變 hidden 那一刻已向瀏覽器要、還沒跑的那幾格取消原生的、接進自己的佇列；變回 visible 全部跑掉。
+  - `@run-at document-start`：判定是 #aos 分頁後立刻包 rAF，早於頁面自己的程式；要 DOM 的（`loop()` 等）等到 `DOMContentLoaded`（`readyState` 不是 `loading`）才開始。
+  - 計時用 Worker（`Blob` URL 建的）：`localSleep` 由 Worker 的 `setTimeout` 回訊，不受背景分頁壓慢（hidden 的 `setTimeout` 每秒最多一次，hidden 超過 5 分鐘、層層套的壓到每分鐘一次；Worker 裡不受此限）。建不起 Worker 退回 `setTimeout` 並在 W/log 說一次。`pause()` 照舊是 W 拿住的請求，結束時照舊 `runFrames`。
+  - 沒工作時也有節拍：hidden 且佇列有東西時，由 Worker 計時約每 250 ms 跑一次 `runFrames`（含工作之間的長輪詢期間）；佇列空就不排。
+  - hidden 時不拿舊框：`openNewChat` 等不到新框，只有 `visibilityState === 'visible'` 才退回用舊框；hidden 直接回 notsent，訊息帶 tab hidden、page frames 的模式與包到的 rAF 是否是我們的。
+  - 確認包到的是頁面真的在用的 rAF：DOMContentLoaded 後（`up in this tab` 那行）與 load 後約 5 秒各檢查一次 `W.requestAnimationFrame === 我們裝的那個`，寫進 W/log；`frames: null` 時寫 `page frames left alone`。
+  - `sendJob` 在 `quiet()` 之後、按送出之前再查一次輸入框（重抓）與送出鍵；不成立再填一次，還不成立回 notsent（此時還沒送出）。
+  - `CONFIG.newChatBy: 'address'` 仍是開關（不點鈕，讓分頁載入 `homeUrl`，W 把工作交回來 resumed 再填字），**出廠仍是 `'click'`**：12-10 真頁面 V3（address）兩次沒過、原因不明；載入網址開的新對話在送第一句前沒有編號。假頁加了 `?hidden=1`（沒有畫面的分頁）、`?late=1`（腳本比頁面晚）、`?redraw=ms`（quiet 之後框被換掉）、`window.__fakeFrames = {asked, ran}`；測試 2.39a–i 驗上面各點。
+  - 假頁面上真的切到背景 6.5 分鐘（12-11，看得到的 Chromium、分頁擋在另一頁後面；同頁一條 setTimeout 鏈最後一分鐘的間隔 60 秒，表示 Chrome 的長時間背景壓制已生效）：沒工作時頁面要一格畫面 251 ms 就跑到；接著送一句，新對話 2.5 秒、整句 4.1 秒答完、刪對話成。假頁要加 `?net=1`（答案出字由 Worker 計時，像真頁面的網路事件）；不加時是假頁自己的計時器被壓到每分鐘一次、答不完，不是腳本的事。
 - MaiGPT 反問的面板：把它的問題與選項接在回答後面（`[MaiGPT asks back]` 一段），再按「略過」關掉。
 - `only-from-hook` 的名單放在「hook 檔名＋`.allow`」，一行一個名字；沒寫 `--from`（記成 `-`）也擋。
 

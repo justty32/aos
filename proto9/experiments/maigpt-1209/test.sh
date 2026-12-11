@@ -44,7 +44,7 @@ else
   printf '#!/bin/sh\nexec "%s" exec "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/ex"
   chmod +x "$W/bin/rq" "$W/bin/ex"; C=$W/bin/rq; CX=$W/bin/ex
   K=$W/K; S=$W/S
-  WEB=$W/web; mkdir -p "$WEB"; cp "$ME"/fake-chat.html "$ME"/fake-chat.js "$ME"/fake-chat-side.js "$ME"/gm-shim.js "$WEB/"
+  WEB=$W/web; mkdir -p "$WEB"; cp "$ME"/fake-chat.html "$ME"/fake-chat.js "$ME"/fake-chat-side.js "$ME"/fake-env.js "$ME"/gm-shim.js "$WEB/"
   python3 -I -c '
 import functools, http.server, sys
 class H(http.server.SimpleHTTPRequestHandler):
@@ -96,6 +96,9 @@ open(out, "w", encoding="utf-8").write(s2)' "$ME/maigpt.user.js" "$ME/fake-confi
   c "2.0 ... with only fake-config.js laid over it" grep -q '^  Object.assign(CONFIG, {$' "$WEB/maigpt.test.user.js"
   c "2.0 the script's header: @match https://MAIGPT-HOST-FILL-ME/maigpt* and @noframes" \
     bash -c "grep -q '^// @match        https://MAIGPT-HOST-FILL-ME/maigpt\*$' '$ME/maigpt.user.js' && grep -q '^// @noframes' '$ME/maigpt.user.js'"
+  c "2.0 the script's header: @version 0.3.4 and @run-at document-start" \
+    bash -c "grep -q '^// @version      0.3.4$' '$ME/maigpt.user.js' && grep -q '^// @run-at       document-start$' '$ME/maigpt.user.js'"
+  c "2.0 the shipped frames setting is 'pump'" grep -q "^    frames: 'pump'," "$ME/maigpt.user.js"
   wc status; t "2.0 (setup) no tab yet: W says offline" 0 '^offline$'
   browser A 'inject=1&seed=1'
   c "2.1 the script in the #aos tab starts polling: W's status is idle" waitfor '[ "$(st1)" = idle ]' 150

@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.3
+// @version      0.3.4
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -10,7 +10,7 @@
 // @grant        GM_setValue
 // @connect      127.0.0.1
 // @connect      localhost
-// @run-at       document-idle
+// @run-at       document-start
 // @noframes
 // ==/UserScript==
 
@@ -93,13 +93,15 @@
     stepMs: 400,                        // pause between clicks
     // A tab nobody can see (in the background, its window minimised) gets no animation frames from Chrome, and the page
     // (Vue) takes each step of a swap -- the old input box going, the new one coming -- on the next frame: so after
-    // 新對話 it hangs (12-10, 13:31 and 15:58). NOT DECIDED which of these the real page needs (claude-win's 12-10 B, C):
-    // frames: null = the page's requestAnimationFrame left alone; 'pump' = while the tab is hidden, the frames the page
-    // asks for are run by the script at each of its own waits (every 250-500 ms, timed by W, so not slowed down);
-    // 'timer' = run by a setTimeout (which Chrome slows to once a second in a hidden tab).
-    frames: null,
-    // newChat: 'click' = the 新對話 button (above); 'address' = the tab loads homeUrl (a whole new page, no swap) and W
-    // hands the job back ("resumed"), as for a chat opened by its address
+    // 新對話 it hangs (12-10, 13:31 and 15:58). frames: 'pump' (shipped) = the page's requestAnimationFrame is put in
+    // front of at document-start: while the tab is visible the browser's own is used; while hidden the frames the
+    // page asks for wait in the script's own queue and are run by it (at each of its waits, and every ~250 ms by a
+    // timer in a Worker, which Chrome does not slow down); the ones already asked for when the tab turns hidden are
+    // taken over; all that wait run when it shows again. null = the page's requestAnimationFrame left alone.
+    frames: 'pump',
+    // newChat: 'click' = the 新對話 button (above; shipped: 12-10 on the real page 'address' failed twice for a reason
+    // not known, and a chat opened by the address has no number before its first message); 'address' = the tab loads
+    // homeUrl (a whole new page, no swap) and W hands the job back ("resumed"), as for a chat opened by its address
     newChatBy: 'click',
 
     // put the question into the input box: Vue listens for input events, so the native setter plus an input event.
@@ -193,7 +195,28 @@
       });
     });
   }
-  const localSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // A timer that a background tab does not slow down: a Worker (made from a Blob) does the setTimeout, the page asks
+  // by postMessage and gets the id back. Where no Worker can be made (a page's CSP, say) a plain setTimeout is used.
+  const timers = { by: 'setTimeout (fallback)', w: null, n: 0, wait: new Map(), noted: false };
+  function timersFail(why) {
+    timers.w = null; timers.by = 'setTimeout (fallback)';
+    for (const [, w] of timers.wait) setTimeout(w.f, w.ms);
+    timers.wait.clear();
+    if (!timers.noted) { timers.noted = true; timers.why = why; log(`timers by setTimeout, no Worker timer (${why}); a hidden tab slows them down`); }
+  }
+  try {
+    const url = URL.createObjectURL(new Blob(['onmessage = (e) => { setTimeout(() => postMessage(e.data.id), e.data.ms); };'], { type: 'text/javascript' }));
+    timers.w = new Worker(url);
+    timers.by = 'worker';
+    timers.w.onmessage = (e) => { const w = timers.wait.get(e.data); if (w) { timers.wait.delete(e.data); w.f(); } };
+    timers.w.onerror = (e) => timersFail('the Worker failed: ' + ((e && e.message) || 'error'));
+  } catch (e) { timers.why = e.message || String(e); timers.by = 'setTimeout (fallback)'; }
+  const localSleep = (ms) => new Promise((r) => {
+    if (!timers.w) { setTimeout(r, ms); return; }
+    const id = ++timers.n;
+    timers.wait.set(id, { f: r, ms });
+    try { timers.w.postMessage({ id, ms }); } catch (e) { timers.wait.delete(id); timersFail(e.message || String(e)); setTimeout(r, ms); }
+  });
   function log(line) {
     console.log('[aos-maigpt] ' + line);   // never the question or the answer, only lengths
     http('POST', '/script/log', { line }, 5000).catch(() => {});
@@ -217,25 +240,33 @@
   }
 
   // ----- animation frames for a tab nobody can see (CONFIG.frames) -----
-  // The page's requestAnimationFrame (looked up by the page each time it is called) is put in front of: while the tab
-  // is visible it is the browser's own; while hidden the callbacks wait here and are run by runFrames (at each pause,
-  // or by a timer), and all of them as soon as the tab shows again. Set on the page's own window (unsafeWindow).
-  const frames = { q: [], n: 0, timer: null };
-  function runFrames() {
-    if (frames.timer) { clearTimeout(frames.timer); frames.timer = null; }
-    if (!frames.q.length) return;
-    const due = frames.q; frames.q = [];   // frames asked for while these run wait for the next round
-    const now = W.performance.now();
-    for (const f of due) { try { f.cb(now); } catch (e) { console.error(e); } }
+  // The page's requestAnimationFrame (looked up by the page each time it is called) is put in front of, as soon as the
+  // script loads (document-start, before the page's own code): while the tab is visible it is the browser's own; while
+  // hidden the callbacks wait here and are run by runFrames (at each pause, and by a Worker timer every ~250 ms while
+  // any wait), and all of them as soon as the tab shows again. Set on the page's own window (unsafeWindow).
+  const frames = { q: [], n: 0, ticking: false, ours: null };
+  const oursNow = () => (CONFIG.frames ? (frames.ours && W.requestAnimationFrame === frames.ours ? 'yes' : 'no') : null);
+  const framesFact = () => (CONFIG.frames ? `page frames ${CONFIG.frames}, the page's requestAnimationFrame is ours: ${oursNow()}` : 'page frames left alone');
+  function tick() {   // while hidden and something waits: run the frames about every 250 ms, timed by the Worker
+    if (frames.ticking || !frames.q.length || doc.visibilityState === 'visible') return;
+    frames.ticking = true;
+    localSleep(250).then(() => { frames.ticking = false; runFrames(); });
   }
-  if (CONFIG.frames) {
+  function runFrames() {
+    if (frames.q.length) {
+      const due = frames.q; frames.q = [];   // frames asked for while these run wait for the next round
+      const now = W.performance.now();
+      for (const f of due) { try { f.cb(now); } catch (e) { console.error(e); } }
+    }
+    tick();
+  }
+  if (CONFIG.frames === 'pump') {
     const raf = W.requestAnimationFrame.bind(W); const caf = W.cancelAnimationFrame.bind(W);
     const native = new Map();   // asked for while visible and not run yet: id -> {cb, nid}
-    const later = () => { if (CONFIG.frames === 'timer' && !frames.timer && frames.q.length) frames.timer = setTimeout(runFrames, 16); };
-    W.requestAnimationFrame = function (cb) {
+    frames.ours = W.requestAnimationFrame = function (cb) {
       const id = -(++frames.n);
       if (doc.visibilityState === 'visible') native.set(id, { cb, nid: raf((t) => { native.delete(id); cb(t); }) });
-      else { frames.q.push({ id, cb }); later(); }
+      else { frames.q.push({ id, cb }); tick(); }
       return id;
     };
     W.cancelAnimationFrame = function (id) {
@@ -246,7 +277,7 @@
       if (doc.visibilityState === 'visible') { runFrames(); return; }
       // a frame asked for just before the tab was hidden would never come (12-10, claude-win): taken over here
       for (const [id, n] of native) { caf(n.nid); frames.q.push({ id, cb: n.cb }); }
-      native.clear(); later();
+      native.clear(); tick();
     });
   }
   // tell W the page may freeze for up to s seconds (typing or sending a long message); also says the phase now
@@ -334,11 +365,13 @@
       return Date.now() - since >= CONFIG.settleMs ? inp : null;
     };
     let ready = await waitFor(() => { const i = inputBox(); return fresh(i && i !== old ? i : null); }, CONFIG.readyMs);
-    if (!ready && shown(old) && !CONFIG.inputText(old).trim() && !find(CONFIG.answer, true).length) ready = old;
+    // the old box is a way out only in a tab that can be seen; in a hidden one it is dead (12-10), so nothing is typed into it
+    if (!ready && doc.visibilityState === 'visible' && shown(old) && !CONFIG.inputText(old).trim() && !find(CONFIG.answer, true).length) ready = old;
     if (!ready) {
       throw new Error(`no empty new chat within ${CONFIG.readyMs / 1000} s after clicking newChat (the old input box ` +
         `${!old ? 'was not there' : !old.isConnected ? 'went' : shown(old) ? 'is still shown' : 'is not shown'}; answers on the page ` +
-        `${find(CONFIG.answer, true).length}; ${typingFacts(inputBox())}; page frames ${CONFIG.frames || 'left alone'})`);
+        `${find(CONFIG.answer, true).length}; ${typingFacts(inputBox())}; ${framesFact()}` +
+        `${doc.visibilityState === 'visible' ? '' : '; the tab is hidden, so the old box was not used'})`);
     }
     job.boxNote = `new chat ready in ${((Date.now() - t0) / 1000).toFixed(1)} s, its input box ${!old ? 'drawn' : old === ready ? 'the same as before' : 'drawn anew'}`;
     const id = await waitFor(() => { const i = CONFIG.chatId(); return i && i !== before ? i : null; }, 3000);
@@ -597,10 +630,22 @@
     await dropResearch();
     job.phase = 'typing';
     const slow = Math.round(prompt.length / 1000 * CONFIG.slowMsPer1000);
-    const btn = await typeQuestion(prompt, slow, q);   // it paused stepMs after the button lit
+    let btn = await typeQuestion(prompt, slow, q);   // it paused stepMs after the button lit
     const before = find(CONFIG.answer, true).length;
     const asked = find(CONFIG.question, true).length;
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
+    // the quiet call took a moment: the page may have drawn the box anew meanwhile (12-10, claude-win). Before sending the
+    // box (found again) must hold the text and the send button must be clickable; if not, type once more, then give up.
+    const ready = () => { const i = inputBox(); return !!i && CONFIG.inputText(i) === prompt && btnState(sendBtn(i)) === 'enabled'; };
+    if (!ready()) {
+      log(`job ${q.id}: after the quiet call the input box does not hold the text or the send button is ${btnState(sendBtn(inputBox()))}; typing again`);
+      const had = inputBox();
+      if (had && CONFIG.inputText(had)) await empty(had);
+      btn = await typeQuestion(prompt, slow, q);
+      if (!ready()) {
+        throw fail('notsent', `the input box did not hold the text before sending (${typingFacts(inputBox())}); not sent`);
+      }
+    }
     (btn.isConnected ? btn : sendBtn(inputBox()) || btn).click();   // the page may have drawn the button anew meanwhile
     job.sent = true;
     job.phase = 'sent';
@@ -742,8 +787,19 @@
     log(`job ${q.id} (${q.op}): ${what} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   }
 
+  // the page's requestAnimationFrame must be the one this script put in (checked after the page's own code ran): the
+  // log says so after DOMContentLoaded and 5 s after load
+  function watchFrames() {
+    if (!CONFIG.frames) return;
+    const later = async () => {
+      await localSleep(5000);
+      log(`5 s after load: ${framesFact()}`);
+    };
+    if (doc.readyState === 'complete') later(); else W.addEventListener('load', later, { once: true });
+  }
   async function loop() {
-    log('up in this tab');
+    log(`up in this tab; timers by ${timers.by}${timers.why ? ' (' + timers.why + ')' : ''}; ${framesFact()}`);
+    watchFrames();
     while (!leaving) {
       if (CONFIG.offPage(location)) {   // the all-chats page has no input box: back to the chat page (a reload; the tab stays the aos tab)
         log('on the all-chats page; going back to the chat page');
@@ -764,5 +820,7 @@
       else if (r.status !== 204) await localSleep(3000);
     }
   }
-  loop();
+  // everything that needs the page's DOM waits until it is there (the script runs at document-start)
+  if (doc.readyState !== 'loading') loop();
+  else doc.addEventListener('DOMContentLoaded', loop, { once: true });
 }());
