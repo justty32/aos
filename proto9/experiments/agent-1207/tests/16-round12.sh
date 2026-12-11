@@ -138,7 +138,7 @@ IN='changed meanwhile' x "$C" "$PK2" agent history set 1
 c "16.2 compact rule 4: the history changed while it was asked (history set) -> 1, not replaced" waitfor 'grep -qx "rc=1" "$W/cmp2.out" && grep -q "compact failed: the history changed" "$W/cmp2.out"' 100
 c "16.2 ... (only the set is in)" hj "$PK2" 'len(L) == 8 and L[0]["text"] == "changed meanwhile"'
 ("$C" "$PK2" agent compact -k 0 sumslow 2 > "$W/cmp3.out"; echo "rc=$?" >> "$W/cmp3.out") & CP=$!
-waitfor '"$C" "$PK2" agent status | grep -qx compacting'; pkill -f "aoscall $PK2 agent compact"
+waitfor '"$C" "$PK2" agent status | grep -qx compacting'; pkill -f "aos req $PK2 agent compact"
 c "16.2 compact rule 6: the caller went away half way -> it is done all the same" waitfor 'hj "$PK2" "len(L) == 1 and L[0][\"text\"].startswith(\"(summary of 8 earlier entries\")"' 100
 wait "$CP" 2>/dev/null
 for i in 1 2 3; do "$C" "$PK2" agent ask "g$i" >/dev/null; done

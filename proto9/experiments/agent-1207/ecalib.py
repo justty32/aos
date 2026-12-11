@@ -8,6 +8,7 @@ import uuid
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 AOS_MCP = os.path.join(HERE, 'aos-mcp')
+ECA_ATTACH = os.path.join(HERE, 'eca-attach')       # X/eca/.exec is a symlink to this (eca rule 1, -a)
 CLIS = ('claude', 'codex', 'pi')
 SELF_ENV = 'AOS_AGENT_SELF'
 A2A_WAIT = 30.0       # eca-a2a rule 3: T, 30 s unless --a2a-wait says otherwise
@@ -19,6 +20,11 @@ SCREEN_MARK = 'the eca screen'
 def eca_dir(root):
     d = os.path.join(root, 'eca')
     os.makedirs(d, exist_ok=True)
+    e = os.path.join(d, '.exec')
+    if not (os.path.islink(e) and os.readlink(e) == ECA_ATTACH):
+        if os.path.lexists(e):
+            os.unlink(e)
+        os.symlink(ECA_ATTACH, e)
     return d
 
 
@@ -102,7 +108,7 @@ SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-]', ';', 'set-option', '-g', 'pr
 
 def attach(name):
     """Put the person's terminal on the screen NAME (session NAME on the server tmux -L NAME) and never return: the one
-    piece "aoscall X eca open -a" uses (user 12-09 paragraphs 288-290). The prefix is set
+    piece "aos exec X/eca open -a" uses (user 12-09 paragraphs 288-290). The prefix is set
     again (a screen opened before it was set at open); inside tmux ($TMUX set) it attaches nested, TMUX cleared for this
     one command. The exit code is tmux attach's (0 after a detach); 127 when tmux cannot be run."""
     subprocess.run(['tmux', '-L', name] + list(SCREEN_KEYS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

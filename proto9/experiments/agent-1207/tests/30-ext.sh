@@ -13,8 +13,8 @@ chmod +x "$W/t/kenv"
 mk30() {   # mk30 <folder> <the agent meta's JSON, or "" for no S/agent/.aosm> [X's own meta, e.g. {"ext": ["agent", "kernel"]}]: a source folder with fake-llm and the tool kenv
   mkdir -p "$1/agent/tools"; ln -s "$ME/agent-src" "$1/.exec"; echo "$ME/fake-llm" > "$1/agent/llm"
   ln -s "$W/t/kenv" "$1/agent/tools/kenv"; ln -s "$ME/tools/echo" "$1/agent/tools/echo"
-  if [ -n "${3-}" ]; then echo '{"lookup": "shallow", "meta": "meta.json"}' > "$1/.aosm"; printf '%s\n' "$3" > "$1/meta.json"
-  else echo '{"lookup": "shallow"}' > "$1/.aosm"; fi
+  if [ -n "${3-}" ]; then echo '{"meta": "meta.json"}' > "$1/.aosm"; printf '%s\n' "$3" > "$1/meta.json"
+  else echo '{}' > "$1/.aosm"; fi
   [ -z "$2" ] || { echo '{"meta": "meta.json"}' > "$1/agent/.aosm"; printf '%s\n' "$2" > "$1/agent/meta.json"; }
 }
 up30() { newagent "$1"; X30=$P; I30=$ID; waitfor '[ -S "$X30/.sock" ] && [ "$(ast "$X30")" = idle ]' 200; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# timerproc: the timer proc of a running agent (spec-1208 timer.md, timer 0.2.0; agent rules 51-55) -- `timerproc X`, started by the agent X (not by a kernel: not in any kernel's procs, no ctl, state or log of its own). Talks with the agent on its stdin and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc", "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, agent rule 52). At the time it calls the target through aoscall (so a call handed over gets --from X, agent rule 36, and a self-executed one runs in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>: timer rule 4); its stdin is the agent's pipe: when that ends (the agent stopped, or is gone: agent rules 53, 55) it ends the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only failures, skips, missed ones and its own start and stop (timer rule 7). The commands (add, rm, ls) and the times they read are in timercmds.py (split off 12-09, the 300-line limit).
+# timerproc: the timer proc of a running agent (spec-1208 timer.md, timer 0.2.0; agent rules 51-55) -- `timerproc X`, started by the agent X (not by a kernel: not in any kernel's procs, no ctl, state or log of its own). Talks with the agent on its stdin and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc", "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, agent rule 52). At the time it runs the target (timer rule 2; it runs in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>: timer rule 4); its stdin is the agent's pipe: when that ends (the agent stopped, or is gone: agent rules 53, 55) it ends the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only failures, skips, missed ones and its own start and stop (timer rule 7). The commands (add, rm, ls) and the times they read are in timercmds.py (split off 12-09, the 300-line limit).
 import base64, json, os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -7,7 +7,6 @@ sys.path.insert(0, HERE)
 import aoslib as L
 from timercmds import TimerCmds, local, next_on_grid
 
-AOSCALL = os.path.join(HERE, 'aoscall')
 LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed (timer rule 5)
 TICK = 1.0              # it looks at the clock at least once a second (timer rule 4: at most 1 s late; and a clock set forward is seen)
 TAIL = 5                # timer_failed "output": the last 5 lines
@@ -120,8 +119,8 @@ class Timers(TimerCmds):
         with self.cv:
             cwd = self.cwd
         argv = [t['target']] + list(t['argv'])
-        rc, out = L.call_capture(AOSCALL, argv, base64.b64decode(t['stdin']), timeout=t['timeout'], cancel=self.quit,
-                                 env=env, cwd=cwd if os.path.isdir(cwd) else None)
+        rc, out = L.run_capture(t['target'], list(t['argv']), base64.b64decode(t['stdin']), timeout=t['timeout'], cancel=self.quit,
+                                env=env, cwd=cwd if os.path.isdir(cwd) else None)
         with self.cv:
             self.running.discard(name)
             if name in self.timers:

@@ -1,9 +1,9 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, agent rule 27) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's call rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: the registry, serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (kernold.py: is a proc of an earlier run still there).
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, agent rule 27) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: the registry, serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (kernold.py: is a proc of an earlier run still there).
 import json, os, signal, subprocess, threading, time
 
 import aoslib as L
 import kernold
-from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
+from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mixin); USAGE: `kernel` prints it too
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
 KILL_WAIT = 5          # user-advice 12-07: kill waits 5 s after SIGTERM before SIGKILL
@@ -57,7 +57,7 @@ def tail_lines(path, start, n=TAIL):
 
 class Kernel(KernelCalls):
     """One kernel rooted at K: everything of its own is under K/kernel/ (the recommended "wrapped in subdomains" layout,
-    base spec 0.2.0 call rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen"}."""
+    request rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen"}."""
 
     def __init__(self, root):
         self.K = os.path.abspath(root)
@@ -160,10 +160,10 @@ class Kernel(KernelCalls):
         with self.lock:
             e = self.procs[pid_]
             proc = os.path.join(self.pdir, pid_)
-            m = L.method(e['target'])
-            if not m or m[0] != 'exec':
+            m, why = exec_of(e['target'])
+            if not m:
                 e['status'] = 'stopped'
-                return 1, f'cannot start {e["target"]}: it cannot be self-executed (no executable, no .exec)'
+                return 1, NOT_RUN.format(t=e['target']) + why
             old = kernold.still_there(proc, e.get('pid'), PROC_ENV)
             if old:     # user 12-09 paragraph 295: never two on one root; the old one is not ours to kill (kernel rule 32)
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
@@ -172,9 +172,10 @@ class Kernel(KernelCalls):
             # kernel rule 28, proc rules 12-13: open PROC/log (appending, 0600), trim it, write the separator, join it
             with L.open_proc_log(lp, 'kernel', e['target']) as lf:
                 mark = lf.tell()      # this start's lines begin here (kernel rule 28: the tail of a failure is from here)
-                env = dict(os.environ, **{PROC_ENV: proc, KERNEL_ENV: self.K})
+                env = L.exec_env(dict(os.environ, **{PROC_ENV: proc, KERNEL_ENV: self.K}), m[1])
+                env.pop('AOS_MT_BUSY', None)
                 try:
-                    p = subprocess.Popen([m[1]], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
+                    p = subprocess.Popen([m[0]], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
                                          cwd=e['cwd'] or proc, env=env, start_new_session=True)
                 except OSError as x:
                     e['status'] = 'stopped'
@@ -232,7 +233,7 @@ class Kernel(KernelCalls):
 
     def stop_added(self, e):
         """An added proc is not ours (no PID): ask it to ctl stop. -> (0 or 1, English)."""
-        rc, out = L.call_capture(e['target'], ['ctl', 'stop'], b'', timeout=10)
+        rc, out = L.req_capture(e['target'], ['ctl', 'stop'], b'', timeout=10)
         if rc == L.NO_TRAILER:      # v0.0.9 rule 6: no trailer = it did not answer in full
             out = 'it did not answer in full: ' + out
         return (1 if rc else 0), out

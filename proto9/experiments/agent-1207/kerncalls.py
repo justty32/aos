@@ -2,6 +2,17 @@
 import os, shutil
 
 import aoslib as L
+from aosreq import find
+
+NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
+
+
+def exec_of(target):
+    """(m, why): m = L.exec_target(target, os.environ) = (file, obj) or None; why = the English tail when AOS_MTPP is bad."""
+    try:
+        return L.exec_target(target, os.environ), ''
+    except L.MtppError:
+        return None, ': ' + L.cannot_run_why(target, os.environ)
 
 USAGE = ('usage: kernel exec [--cwd <abs>] <target> | kill <id> | add <target> | rm [--kill] <id> | ls [-l] | start <id> | '
          'sleep <id> | wake <id> | procs <id> <argv...>')
@@ -35,9 +46,9 @@ class KernelCalls:
                 if not os.path.isdir(cwd):
                     return self.fail(out, f'kernel exec --cwd: {cwd} is not a folder')
             target = os.path.normpath(a.target)
-            m = L.method(target)
-            if not m or m[0] != 'exec':
-                return self.fail(out, f'cannot start {target}: it cannot be self-executed (no executable, no .exec)')
+            m, why = exec_of(target)
+            if not m:
+                return self.fail(out, NOT_RUN.format(t=target) + why)
             with self.lock:
                 pid_ = self.new_id(os.path.basename(target.rstrip('/')))
                 os.makedirs(os.path.join(self.pdir, pid_))
@@ -67,8 +78,8 @@ class KernelCalls:
             if bad:
                 return self.fail(out, bad[1], bad[0])
             target = os.path.normpath(rest[0])
-            if not L.method(target):
-                return self.fail(out, f'cannot add {target}: nothing to call there (not an aos proc)')
+            if not find(target):
+                return self.fail(out, f'cannot add {target}: it takes no requests (no .sock, no .in/.out)')
             with self.lock:
                 pid_ = self.new_id(os.path.basename(target.rstrip('/')))
                 self.procs[pid_] = {'kind': 'add', 'target': target, 'cwd': None, 'status': 'running', 'popen': None,
@@ -98,8 +109,8 @@ class KernelCalls:
                 raise L.UsageError('usage: kernel procs <id> <argv...>')
             if not self.get(rest[0]):      # v0.1.2: no such proc -> 127 (as "nothing to call there")
                 return self.fail(out, f'no proc "{rest[0]}"', 127)
-            # kernel rule 13 + call rule 6: call_stream strips the proc's trailer and gives its N; serve sends ours
-            rc = L.call_stream(os.path.join(self.pdir, rest[0]), rest[1:], stdin, out.write)
+            # kernel rule 13 + request rule 6: req_stream strips the proc's trailer and gives its N; serve sends ours
+            rc = L.req_stream(os.path.join(self.pdir, rest[0]), rest[1:], stdin, out.write)
             e = self.get(rest[0]) or {}
             if rc == 127 and e.get('kind') == 'exec' and e.get('status') in ('stopped', 'sleeping'):
                 out.write(f'({rest[0]} is {e["status"]}: nothing of it answers now; "kernel start {rest[0]}" runs it '

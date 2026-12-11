@@ -5,12 +5,14 @@
 #   hu answer <id> <text>   answer the parked round that has message <id> (the asker's listen, or ask -k, gets it)
 #   hu cancel <id>          drop that round (agent ctl cancel) and take it off the desk
 #   hu mode ack|park        ack: every say/ask gets a fixed line at once; park: it waits on the desk for your answer
-# Reading and sending mail is plain aoscall: aoscall $X agent mail ls / show --keep <n> / send --re <n> | --to <root>.
+# Reading and sending mail is plain aos req: aos req $X agent mail ls / show --keep <n> / send --re <n> | --to <root>.
 set -e
 [ "${1:-}" = -x ] && { X=$2; shift 2; }
 [ -n "${X:-}" ] || { echo "hu: set X to the agent's root (or hu -x <root> ...)"; exit 2; }
 D=$X/human-desk
 LIB=$(dirname "$(realpath "$0")")
+E=$LIB
+AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
 cmd=${1:-}; [ $# -gt 0 ] && shift
 # key <id>: the desk entry (ids joined with +) that has message <id>
 key() { [ -d "$D/pending" ] && (cd "$D/pending" && ls | sed -n "s/\.json\$//; /\(^\|+\)$1\(+\|\$\)/p" | head -1); }
@@ -19,7 +21,7 @@ case $cmd in
   wait)
     # a round dropped with a bare "agent ctl cancel" (not hu cancel) is no longer parked: take it off the desk first
     # (only when the status could be read: a stopped agent keeps its parked rounds)
-    st=$(aoscall "$X" agent status 2>/dev/null) || st=
+    st=$("$AOS" req "$X" agent status 2>/dev/null) || st=
     parked=$(printf '%s\n' "$st" | sed -n 's/^parked: \([^(]*\) (.*/\1/p' | tr '\n' ' ')
     for f in "$D"/pending/*.json; do
       [ -e "$f" ] || continue
@@ -29,19 +31,19 @@ case $cmd in
         *) if [ -n "$st" ]; then off "$k" cancelled; else echo "talk: $k"; cat "$f"; fi;;
       esac
     done
-    aoscall "$X" agent mail ls --new </dev/null ;;
+    "$AOS" req "$X" agent mail ls --new </dev/null ;;
   answer)
     [ $# -ge 2 ] || { echo "hu: usage: hu answer <id> <text>"; exit 2; }
     id=$1; shift; k=$(key "$id")
     [ -n "$k" ] || { echo "hu: no round with $id on the desk ($D/pending)"; exit 1; }
     mkdir -p "$D/answer"; printf '%s\n' "$*" > "$D/answer/$k"
-    aoscall "$X" agent ctl retry "$id" ;;
+    "$AOS" req "$X" agent ctl retry "$id" ;;
   cancel)
     [ $# = 1 ] || { echo "hu: usage: hu cancel <id>"; exit 2; }
-    k=$(key "$1"); aoscall "$X" agent ctl cancel "$1"
+    k=$(key "$1"); "$AOS" req "$X" agent ctl cancel "$1"
     [ -z "$k" ] || off "$k" cancelled ;;
   mode)
     case "${1:-}" in ack|park) ;; *) echo "hu: usage: hu mode ack|park"; exit 2;; esac
-    aoscall "$X" agent llm set "$LIB/human-llm" --mode "$1" ;;
+    "$AOS" req "$X" agent llm set "$LIB/human-llm" --mode "$1" ;;
   *) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

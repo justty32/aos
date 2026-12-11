@@ -126,12 +126,14 @@ def inout_call(base, argv, data, end=None, cancel=None):
 
 
 def _tell(s, last, write, note):
-    """A failure of the request itself (127, 126, 125): the English s, no prefix. To note(s) when given, else written to
-    write as an "error: " line (on a line of its own when the output so far did not end with a newline)."""
+    """A failure of the request itself (127, 126, 125): the English s, no prefix, on a line of its own (request spec
+    rule 6): when the output so far did not end with a newline, a newline goes first. To note(s, first) when given (aos:
+    stderr), else written to write as an "error: " line."""
+    first = '\n' if last not in (b'', b'\n') else ''
     if note is not None:
-        note(s)
+        note(s, first)
     else:
-        write((('\n' if last not in (b'', b'\n') else '') + 'error: ' + s + '\n').encode())
+        write((first + 'error: ' + s + '\n').encode())
 
 
 def stream(x, argv, in_file, write, note=None):

@@ -56,7 +56,7 @@ class HookMixin:
         not there, cannot be executed, or nobody answers its socket): then the agent logs one English warning line and
         lets it through, blockable or not."""
         ns = {}
-        rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event),
+        rc, out = L.run_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event),
                                  cwd=self.cwd, nostart=ns)
         if 'why' in ns:
             log(f'{event} hook {n} could not be started ({ns["why"]}); let it through')
@@ -158,7 +158,7 @@ class HookMixin:
             if bad:
                 return reply(out, *bad)
             path = os.path.normpath(a.target)
-            if not L.resolve(path, []):
+            if not L.runnable(path):
                 return reply(out, 1, f'cannot call {path}')
             name = a.name or os.path.basename(path)
             with self.cv:

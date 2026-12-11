@@ -2,9 +2,9 @@
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
 no() { FAIL=$((FAIL+1)); echo "FAIL $1"; [ -n "$2" ] && printf '     %s\n' "$2"; }
 x() { { OUT=$(printf '%s' "${IN-}" | timeout -k 2 "${CAP:-20}" "$@" 2>&1); RC=$?; } 2>/dev/null; }   # run one command (capped); stdin = $IN (a NUL in its output is dropped quietly)
-iserr() { case "$OUT" in "error: "*) return 0;; esac; return 1; }        # stdout line 1 starts with "error: "
-# t NAME WANT ERE. WANT: 0 = success (exit 0, line 1 not "error: "); E = failed (exit non-0 and not 3; line 1 "error: ",
-# our habit); E<n> = failed with exit n (line 1 "error: "); T = taken, not done (agent v0.1.0 #5: exit 3, no "error: ");
+iserr() { case "$OUT" in "error: "*|"aos: "*) return 0;; esac; return 1; }        # line 1 starts with "error: " or (a failure of aos itself) "aos: "
+# t NAME WANT ERE. WANT: 0 = success (exit 0, line 1 not "error: "); E = failed (exit non-0 and not 3; line 1 "error: " or "aos: ",
+# our habit); E<n> = failed with exit n (line 1 "error: " or "aos: "); T = taken, not done (agent v0.1.0 #5: exit 3, no "error: ");
 # <n> = exit n only. Since call format v0.0.9 the exit code comes back over .sock and .in/.out too (the trailer).
 t() { local w=$2 good=1
   case "$w" in

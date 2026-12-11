@@ -82,7 +82,7 @@ cat > "$W/addsleep" <<EOF
 #!/bin/sh
 # addsleep: a tool for section 19: adds ./tools/sleep to the agent that runs it (AOS_AGENT_SELF), as a CLI would after its own say "tools add"
 if [ "\$1" = tooldef ]; then echo '{"name": "addsleep", "description": "Adds the sleep tool.", "inputSchema": {"type": "object"}}'; exit 0; fi
-cat > /dev/null; "$ME/aoscall" "\$AOS_AGENT_SELF" agent tools add "$ME/tools/sleep"
+cat > /dev/null; "$AOSD/aos" req "\$AOS_AGENT_SELF" agent tools add "$ME/tools/sleep"
 EOF
 chmod +x "$W/addsleep"; "$C" "$N19" agent tools add "$W/addsleep" > /dev/null
 x "$W/mcpc" "$ME/aos-mcp" "$N19" -- "$INIT" wait:1 "$LIST" wait:2 "$(call 3 addsleep '{}')" wait:3 sleep:0.3 \

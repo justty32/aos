@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+# eca-attach: X/eca/.exec of an eca agent -- `aos exec X/eca open -a` (or --attach) opens the agent's screen ("eca open", a request) and puts this terminal on it (ecalib.attach); the agent behind the socket has no terminal, so attaching is the caller's (eca rule 1, request spec rule 11: a wrapper that only does what must be done on the caller's side).
+import os, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import aoslib as L
+from aosmt import obj_of_self
+
+
+def find_x():
+    """-> X, the agent's root: the folder over the object the aos command ran this for (AOS_OBJ is X/eca, when it is
+    ours), else two folders up from X/eca/.exec."""
+    obj = obj_of_self(sys.argv[0])
+    root = os.path.dirname(obj) if obj is not None else os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
+    os.environ.pop('AOS_OBJ', None)
+    os.environ.pop('AOS_OP', None)
+    return root
+
+
+def main():
+    X = find_x()
+    if sys.argv[1:] not in (['open', '-a'], ['open', '--attach']):
+        print('usage: aos exec <X>/eca open -a   (other eca commands are requests: aos req <X> eca ...)')
+        return 2
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print('eca open -a attaches this terminal: run it on one (or open the screen with: aos req <X> eca open)')
+        return 2
+    rc, text = L.req_capture(X, ['eca', 'open'])
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    lines = text.splitlines()
+    name = lines[-1].strip() if lines else ''
+    if rc in (126, 127):
+        print(f'the agent at {X} is not running, or not there: no screen to open')
+    if rc != 0:
+        return rc
+    if not name.startswith('aos-eca-'):
+        print(f'error: eca open did not end with a screen name (got {name[:80]!r}); not attaching')
+        return 1
+    import ecalib
+    ecalib.attach(name)          # does not return
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

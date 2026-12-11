@@ -30,7 +30,7 @@ cat > "$LS/llm/conf.json" <<EOF
   {"name": "small", "about": "the fake model, temperature only", "llm": ["$ME/fake-llm"], "flags": ["temperature"]},
   {"name": "keyed", "about": "a model that shows its key", "llm": ["$W/keyecho"], "key_file": "$W/keys/echo.key", "flags": []},
   {"name": "web", "about": "an OpenAI-style upstream L asks itself", "openai": {"url": "$OAI17", "model": "upstream-real-name-7"}, "key_file": "$W/keys/oai.key", "flags": ["temperature", "max_tokens"]},
-  {"name": "sock", "about": "an llm over .sock", "llm": ["$W/sk/llm-ok.sock"], "key_file": "$W/keys/fast.key", "flags": []},
+  {"name": "sock", "about": "an llm over .sock", "llm": ["$(sockprog "$W/sk/llm-ok.sock")"], "key_file": "$W/keys/fast.key", "flags": []},
   {"name": "gone", "about": "an llm that is not there", "llm": ["$W/no-such-llm"], "flags": []},
   {"name": "openkey", "about": "its key file is 644", "llm": ["$ME/fake-llm"], "key_file": "$W/keys/open.key"}
  ],
@@ -56,9 +56,9 @@ xt "17.1 ... a call L does not know -> 2, nothing done (proc rule 6)" 2 'unknown
 xt "17.1 ... llm with no command -> 2, the first line 'llm kernel <L>: ' (llm kernel rule 5)" 2 "^llm kernel $L17: no command" "$C" "$L17" llm
 xt "17.2 llm kernel 第1條: llm models: one a line, name TAB a sentence (no default model; the upstream's real name not shown)" 0 "^fast${TAB}the fake model \\(quick\\)$" "$C" "$L17" llm models
 c "17.2 ... 6 models (openkey left out), in the order of the list; upstream-real-name-7 not in it" bash -c '[ "$(printf "%s\n" "$0" | cut -f1 | tr "\n" " ")" = "fast small keyed web sock gone " ] && ! printf "%s" "$0" | grep -q upstream-real' "$OUT"
-c "17.2 ... the readable file L/llm/models is the same" bash -c '[ "$("$0" "$1/llm/models")" = "$2" ]' "$C" "$L17" "$OUT"
+c "17.2 ... the readable file L/llm/models is the same" bash -c '[ "$(cat "$1/llm/models")" = "$2" ]' "$C" "$L17" "$OUT"
 xt "17.3 llm kernel 第2條: llm presets: preset TAB model TAB its flags as argv" 0 "^quick${TAB}fast${TAB}--temperature 0\\.2 --effort high$" "$C" "$L17" llm presets
-c "17.3 ... smallp too, -x not (a preset name does not start with -); L/llm/presets is the same" bash -c 'printf "%s\n" "$0" | grep -qx "smallp${1}small${1}--temperature 0.5" && [ "$(printf "%s\n" "$0" | wc -l)" = 2 ] && [ "$("$2" "$3/llm/presets")" = "$0" ]' "$OUT" "$TAB" "$C" "$L17"
+c "17.3 ... smallp too, -x not (a preset name does not start with -); L/llm/presets is the same" bash -c 'printf "%s\n" "$0" | grep -qx "smallp${1}small${1}--temperature 0.5" && [ "$(printf "%s\n" "$0" | wc -l)" = 2 ] && [ "$(cat "$3/llm/presets")" = "$0" ]' "$OUT" "$TAB" "$C" "$L17"
 
 # --- llm call (rule 3) ---
 IN=$(req 'show args') xt "17.4 llm kernel 第3條: llm call <preset>: the model gets the preset's flags" 0 '^\{"text": "args=--temperature 0\.2 --effort high"' "$C" "$L17" llm call quick --from tester
@@ -195,7 +195,7 @@ xt "17.11 hook介面第12條: a blockable hook that cannot be started ..." 0 '^v
 rm "$W/h/vanish"
 N0=$(wc -l < "$LG")
 IN=$(req hi) xt "17.11 llm kernel 第19條: ... its file gone: the call goes through (not blocked)" 0 'echo: hi' "$C" "$L17" llm call --model fast --from vanisher
-c "17.11 ... one English warning line in L/log: '<time> llm: before_call hook vanish could not be started (...); let the call through'" grep -qE "^$TS llm: before_call hook vanish could not be started \\($W/h/vanish: no such file\\); let the call through$" "$L17/log"
+c "17.11 ... one English warning line in L/log: '<time> llm: before_call hook vanish could not be started (...); let the call through'" grep -qE "^$TS llm: before_call hook vanish could not be started \\($W/h/vanish: no such file or folder\\); let the call through$" "$L17/log"
 c "17.11 ... the ledger as usual (rc 0)" bash -c '[ "$(wc -l < "$0")" = $(($1 + 1)) ] && tail -1 "$0" | grep -q "\"from\": \"vanisher\".*\"rc\": 0}"' "$LG" "$N0"
 xt "17.11 hook介面第5條: hook before_call rm <name>" 0 '' "$C" "$L17" llm hook before_call rm vanish
 xt "17.11 ... rm a name that is not there -> non-0" 1 'no hook "vanish"' "$C" "$L17" llm hook before_call rm vanish
@@ -204,12 +204,12 @@ xt "17.11 ... two left: hook ls 'before_call TAB 2'" 0 "^before_call${TAB}2\$" "
 
 # --- an agent whose llm is L (rule 3: X agent llm set /abs/L llm call <preset> --from <its name>) ---
 newagent; P17=$P
-xt "17.12 llm kernel 第3條: X agent llm set <L> llm call quick --from <X>" 0 '' "$C" "$P17" agent llm set "$L17" llm call quick --from "$P17"
+xt "17.12 llm kernel 第3條: X agent llm set aos req <L> llm call quick --from <X>" 0 '' "$C" "$P17" agent llm set "$AOSD/aos" req "$L17" llm call quick --from "$P17"
 xt "17.12 ... the agent asks through L (llm介面: L's call is an llm)" 0 '^echo: through the kernel$' "$C" "$P17" agent ask through the kernel
 c "17.12 ... L's ledger has the call under the agent's name" grep -q "\"from\": \"$P17\", \"preset\": \"quick\", \"model\": \"fast\"" "$LG"
 xt "17.12 ... and the usage L passed on reached the agent (agent tokens)" 0 "^last${TAB}[1-9]" "$C" "$P17" agent tokens
 xt "17.12 ... L's 3 reaches the agent as 3: the round is parked (agent rule 30)" 3 'fake-llm: taken, no answer yet \(park\)' "$C" "$P17" agent ask park
-xt "17.12 ... L's 5 (blocked by mallory's hook) is a failed llm call for the agent" 0 '' "$C" "$P17" agent llm set "$L17" llm call --model fast --from mallory
+xt "17.12 ... L's 5 (blocked by mallory's hook) is a failed llm call for the agent" 0 '' "$C" "$P17" agent llm set "$AOSD/aos" req "$L17" llm call --model fast --from mallory
 xt "17.12 ... (the ask ends with 3: the round stopped, llm failed with L's reason)" 3 'blocked by before_call hook no-mallory' "$C" "$P17" agent ask hi again      # 規範沒寫，原型取的（洞 144）
 "$C" "$P17" agent ctl cancel > /dev/null 2>&1
 

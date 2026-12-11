@@ -5,9 +5,14 @@ cd "$(dirname "$0")" || exit 2
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 unset CLAUDE_CONFIG_DIR       # Claude Code on its default account (~/.claude), as the user asked (part 219)
 export PYTHONDONTWRITEBYTECODE=1
-ME=$PWD; C=$ME/aoscall; S=$ME/defs/alice; T0=$(date +%s)
+ME=$PWD; S=$ME/defs/alice; T0=$(date +%s)
 SCR=$HOME/.aos/scratch/agent-1207; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/eca-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2     # new and empty; left in place on purpose
+AOSD=$(cd "$ME/../../aos" && pwd); export PATH=$AOSD:$PATH      # the aos command (proto9/aos); rq = aos req, ex = aos exec, errors merged into stdout
+mkdir -p "$W/bin"
+printf '#!/bin/sh\nexec "%s" req "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/rq"
+printf '#!/bin/sh\nexec "%s" exec "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/ex"
+chmod +x "$W/bin/rq" "$W/bin/ex"; C=$W/bin/rq; CX=$W/bin/ex
 echo "scratch: $W"
 unset TMUX; export TMUX_TMPDIR=$W/tmux; mkdir -p "$TMUX_TMPDIR"     # a tmux server of our own (round 16), not the user's
 K=$W/K; KP=; SCREENS=(); A2ACWD=

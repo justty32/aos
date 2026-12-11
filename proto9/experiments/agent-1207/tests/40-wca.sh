@@ -62,8 +62,8 @@ c "40.12 X/log has none of the test sentences" bash -c '! grep -q -e ASK40ONE -e
 
 # ----- 14: the one-shot S agent ask -----
 n40=$(grep -c '"ev": "rm"' "$W/fp40.log")
-xt "40.14 S agent ask (one-shot) -> 0, a new page" 0 '^turn 1 on p' "$C" "$W/s40a" agent ask ONCE40A
-xt "40.14 ... again -> 0, another new page" 0 '^turn 1 on p' "$C" "$W/s40a" agent ask ONCE40B
+xt "40.14 S agent ask (one-shot) -> 0, a new page" 0 '^turn 1 on p' "$CX" "$W/s40a" agent ask ONCE40A
+xt "40.14 ... again -> 0, another new page" 0 '^turn 1 on p' "$CX" "$W/s40a" agent ask ONCE40B
 c "40.14 ... both taken off after the answer; the source has no wca/conv.json" bash -c '[ "$(grep -c "\"ev\": \"rm\"" "$0")" = "$(( $1 + 2 ))" ] && [ ! -e "$2/wca/conv.json" ]' "$W/fp40.log" "$n40" "$W/s40a"
 "$C" "$K" kernel rm --kill "$IA" > /dev/null
 

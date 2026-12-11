@@ -1,8 +1,8 @@
 # tests/22-round17.sh: run.sh section 22 (round 17: base spec 0.4.0 call rule 3a -- the caller writes an argument with a blank, a newline or a leading ", or an empty one, as a JSON string; the side that receives reads it back; a first line that is not well formed is not run) -- self-exec, .sock, .in/.out, kernel procs and the agent all get the same argv; the three kinds of bad line; the old way (no quotes) as before; the tool pack's call.py; and 22.7: eca-a2a on by default (the user's part 263: no --a2a needed, --no-a2a turns it off, off when the CLI's flags have their own --settings, --a2a still taken; codex has none) with section 21's stand-in Claude Code. Sourced by run.sh in order (uses $C, $K, $S, $W, newagent); not a script of its own.
 echo; echo "# 22. round 17: base spec 0.4.0 call rule 3a: arguments with blanks over .sock and .in/.out; eca-a2a on by default"
-R17=$W/r17; mkdir -p "$R17/ex" "$R17/srv" "$R17/io" "$R17/tree/my dir"
+R17=$W/r17; mkdir -p "$R17/ex" "$R17/srv" "$R17/io"
 printf '#!/usr/bin/env python3\nimport json, sys\nprint(json.dumps(sys.argv[1:], ensure_ascii=False))\n' > "$R17/ex/.exec"
-cp "$R17/ex/.exec" "$R17/tree/my dir/.exec"; chmod +x "$R17/ex/.exec" "$R17/tree/my dir/.exec"
+chmod +x "$R17/ex/.exec"
 cat > "$R17/argvsrv.py" <<'PYEOF'
 # argvsrv.py: round 17 test servers on the prototype's own pair (aoslib): SOCK served by aoslib.serve, BASE+"in"/"out"
 # read with aoslib.read_argv_line; both answer the argv they got as one JSON line (then "stdin=<it>" when there is
@@ -58,18 +58,17 @@ PYEOF
 python3 -B "$R17/argvsrv.py" "$ME" "$R17/srv/.sock" "$R17/io/." "$R17/calls" > "$R17/argvsrv.log" 2>&1 & ASP=$!; BG+=("$ASP")
 waitfor '[ -S "$R17/srv/.sock" ] && [ -p "$R17/io/.in" ] && [ -p "$R17/io/.out" ]' 200
 x "$C" "$K" kernel add "$R17/srv"; KS17=$(printf '%s\n' "$OUT" | tail -1)
-x "$C" "$K" kernel add "$R17/ex"; KE17=$(printf '%s\n' "$OUT" | tail -1)
-c "22.0 the test servers are up; the kernel has them added ($KS17, $KE17)" [ -S "$R17/srv/.sock" -a -n "$KS17" -a -n "$KE17" ]
+xt "22.0 kernel add takes only what takes requests: a folder with only .exec is refused" E 'takes no requests' "$C" "$K" kernel add "$R17/ex"
+c "22.0 the test servers are up; the kernel has them added ($KS17)" [ -S "$R17/srv/.sock" -a -n "$KS17" ]
 
 J() { python3 -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "$@"; }
 # same NAME ARGS...: the same argv arrives self-executed, over .sock, over .in/.out, and through "kernel procs" (the
 # kernel's .sock forwards it to the .sock one and to the self-executed one: rule 3a "the same as it got")
 same() { local n=$1 want; shift; want=$(J "$@")
-  x "$C" "$R17/ex" "$@"; [ "$RC" = 0 ] && [ "$OUT" = "$want" ] && ok "$n: self-exec" || no "$n: self-exec" "rc=$RC want $want got $OUT"
+  x "$CX" "$R17/ex" "$@"; [ "$RC" = 0 ] && [ "$OUT" = "$want" ] && ok "$n: self-exec" || no "$n: self-exec" "rc=$RC want $want got $OUT"
   x "$C" "$R17/srv" "$@"; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | head -1)" = "$want" ] && ok "$n: .sock" || no "$n: .sock" "rc=$RC want $want got $OUT"
   x "$C" "$R17/io" "$@"; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | head -1)" = "$want" ] && ok "$n: .in/.out" || no "$n: .in/.out" "rc=$RC want $want got $OUT"
-  x "$C" "$K/.sock" kernel procs "$KS17" "$@"; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | head -1)" = "$want" ] && ok "$n: kernel procs -> .sock" || no "$n: kernel procs -> .sock" "rc=$RC want $want got $OUT"
-  x "$C" "$K/.sock" kernel procs "$KE17" "$@"; [ "$RC" = 0 ] && [ "$OUT" = "$want" ] && ok "$n: kernel procs -> self-exec" || no "$n: kernel procs -> self-exec" "rc=$RC want $want got $OUT"; }
+  x "$C" "$K/.sock" kernel procs "$KS17" "$@"; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | head -1)" = "$want" ] && ok "$n: kernel procs -> .sock" || no "$n: kernel procs -> .sock" "rc=$RC want $want got $OUT"; }
 
 # --- 22.1 the cases of rule 3a: each arrives as it was given, every way ---
 same "22.1 a blank: X agent ask \"hi hello\" (the user's example)" agent ask "hi hello"
@@ -108,7 +107,7 @@ c "22.3 ours: a raw TAB inside a quoted argument is not a JSON string -> 2" rawc
 # --- 22.4 the agent: a quoted sentence over .sock == one-shot (self-exec); a bad line changes nothing ---
 newagent; A22=$P; waitfor '[ -S "$A22/.sock" ]' 200
 xt "22.4 agent ask \"hi  hello\" over .sock (the running agent) -> the words as given, two blanks kept" 0 '^echo: hi  hello$' "$C" "$A22" agent ask "hi  hello"
-xt "22.4 ... one-shot S agent ask \"hi  hello\" (self-exec) -> the same" 0 '^echo: hi  hello$' "$C" "$S" agent ask "hi  hello"
+xt "22.4 ... one-shot S agent ask \"hi  hello\" (self-exec) -> the same" 0 '^echo: hi  hello$' "$CX" "$S" agent ask "hi  hello"
 xt "22.4 agent ask \"fix the -t bug\" over .sock -> one argument, -t is a word (hole 179 with rule 3a)" 0 '^echo: fix the -t bug$' "$C" "$A22" agent ask "fix the -t bug"
 xt "22.4 ... through kernel procs (the kernel forwards the same argv)" 0 '^echo: fix the -t bug$' "$C" "$K/.sock" kernel procs "$ID" agent ask "fix the -t bug"
 xt "22.4 agent ask hi hello (two words, the old way) -> as before" 0 '^echo: hi hello$' "$C" "$A22" agent ask hi hello
@@ -122,17 +121,6 @@ c "22.4 a bad line to the agent's .sock: agent say \"unclosed -> 2" rawchk "$A22
 c "22.4 ... not run: the history did not change" cmp -s "$R17/h0.txt" "$R17/h1.txt"
 xt "22.4 agent tools add --desc \"says it back\" over .sock -> one argument" 0 '^echo22$' "$C" "$A22" agent tools add --name echo22 --desc "says it back" "$ME/tools/echo"
 xt "22.4 ... ls" 0 "^echo22${TAB}says it back\$" "$C" "$A22" agent tools ls
-
-# --- 22.5 rule 4 with a name that has a blank (ours: a plain name may have one) ---
-xt "22.5 going down over a name with a blank: tree \"my dir\" \"a b\" -> my dir/.exec gets [\"a b\"]" 0 '^\["a b"\]$' "$C" "$R17/tree" "my dir" "a b"
-
-# --- 22.6 the tool pack (proto9/tool/lib/aostool/call.py) writes the same line ---
-TL=$(cd "$ME/../../tool/lib" 2>/dev/null && pwd)
-x python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from aostool import call; rc, b = call.call(sys.argv[2], sys.argv[3:]); sys.stdout.write(b.decode()); sys.exit(rc)' "$TL" "$R17/srv" "a b" "" '"q' $'x\ny' 'a"b'
-c "22.6 aostool call over .sock: the same argv" [ "$RC" = 0 -a "$(printf '%s\n' "$OUT" | head -1)" = "$(J "a b" "" '"q' $'x\ny' 'a"b')" ]
-x python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from aostool import call; rc, b = call.call(sys.argv[2], sys.argv[3:]); sys.stdout.write(b.decode()); sys.exit(rc)' "$TL" "$R17/io" "a b" "" '中 文'
-c "22.6 aostool call over .in/.out: the same argv" [ "$RC" = 0 -a "$(printf '%s\n' "$OUT" | head -1)" = "$(J "a b" "" '中 文')" ]
-c "22.6 ... the line written is aoslib's (one pair of rules)" python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]); import aoslib as L; from aostool import call; a = ["a b", "", "\"q", "x\ny", "a\"b", "中 文", "t\tb", "b\\s"]; sys.exit(0 if L.argv_line(a) == call.argv_line(a) else 1)' "$ME" "$TL"
 
 # --- 22.7 eca-a2a on by default (round 17, the user's part 263), with section 21's stand-in Claude Code ---
 mode21 normal
@@ -181,6 +169,6 @@ c "22.7 ... (4 lines)" [ "$RC" = 0 -a "$(lines)" = 4 ]
 kill "$K22P" 2>/dev/null; waitfor '! kill -0 $K22P 2>/dev/null' 200
 c "22.7 the stand-in screens are gone" bash -c '! pgrep -f "$0/bin/claude" > /dev/null' "$E21"
 
-"$C" "$K" kernel rm "$KS17" > /dev/null; "$C" "$K" kernel rm "$KE17" > /dev/null
+"$C" "$K" kernel rm "$KS17" > /dev/null
 "$C" "$K" kernel rm --kill "$ID" > /dev/null
 kill "$ASP" 2>/dev/null; wait "$ASP" 2>/dev/null

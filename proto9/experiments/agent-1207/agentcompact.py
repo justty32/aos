@@ -69,7 +69,7 @@ class CompactMixin:
             return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'
         ns = {}
         t0 = time.time()
-        rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
+        rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
                                  cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns,
                                  env=self.llm_env())
         sec = round(time.time() - t0, 3)

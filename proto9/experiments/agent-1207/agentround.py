@@ -124,7 +124,7 @@ class RoundMixin:
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
             ns = {}
             t0 = time.time()
-            rc, out = L.call_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
+            rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
                                      cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns,
                                      env=self.llm_env())
             sec = round(time.time() - t0, 3)

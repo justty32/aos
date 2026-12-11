@@ -94,6 +94,7 @@ rem; rem; t "12.10 goal set -n 5 -m 2: two reminders by hand" 0 '^m[0-9]+$'
 rem; t "12.10 ... a third: the most in all is reached, it pauses and says so" 0 '^m[0-9]+$'
 xt "12.10 ... status paused" 0 '^status: paused$' "$C" "$PG" agent goal
 c "12.10 ... the pause sentence (in all)" waitfor '"$C" "$PG" agent history ls -a | grep -q "goal paused after 2 reminders in all (the most set): in all"'
+waitfor '[ "$(first "$PG/agent/status")" = idle ]' 200      # the round of the pause sentence ends first (the aos command starts slower than the old caller)
 IN='again' xt "12.10 goal set starts it again" 0 '' "$C" "$PG" agent goal set
 xt "12.10 ... and hangs the done hook again" 0 "^goal_remind${TAB}notify" "$C" "$PG" agent hook done ls
 "$C" "$PG" agent hook done rm goal_remind
@@ -104,4 +105,4 @@ t "12.10 remind with a message queued: nothing said" 0 'not reminded: 1 message\
 wait "$SP"; waitfor '[ "$(first "$PG/agent/status")" = idle ]' 200
 xt "12.10 ... reminders still 0" 0 '^reminders: 0$' "$C" "$PG" agent goal
 "$C" "$PG" agent goal clear
-IN='{}' xt "12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1" 1 'no AOS_AGENT_SELF' "$C" "$ME/builtin/goal_done"
+IN='{}' xt "12.11 goal_done run by itself (no AOS_AGENT_SELF) -> 1" 1 'no AOS_AGENT_SELF' "$CX" "$ME/builtin/goal_done"

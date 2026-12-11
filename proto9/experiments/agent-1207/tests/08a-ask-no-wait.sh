@@ -15,7 +15,7 @@ sleep 1
 c "8.9 ... but ask -k does not fail: still waiting 1 s later" [ ! -s "$W/k.out" ]
 "$C" "$P7" agent llm set "$ME/fake-llm"
 xt "8.9 llm fixed; the next sentence takes both along: one answer" 0 '^echo: first fails \| kept one \| wake up$' "$C" "$P7" agent ask -t 5 wake up
-c "8.9 ... and the ask -k gets that answer (aoscall 0)" waitfor 'grep -q "^rc=0$" "$W/k.out" && [ "$(head -1 "$W/k.out")" = "echo: first fails | kept one | wake up" ]'
+c "8.9 ... and the ask -k gets that answer (aos req 0)" waitfor 'grep -q "^rc=0$" "$W/k.out" && [ "$(head -1 "$W/k.out")" = "echo: first fails | kept one | wake up" ]'
 xt "8.9 ... listen <id> of the ask that failed at once answers it too" 0 '^echo: first fails \| kept one \| wake up$' "$C" "$P7" agent listen "$I1"
 x "$C" "$P7" agent history ls -a
 c "8.9 ... the history: the three user lines, then the one answer" [ "$(printf '%s\n' "$OUT" | cut -f2- | tr '\n\t' '| ')" = "user first fails|user kept one|user wake up|assistant echo: first fails | kept one | wake up|" ]

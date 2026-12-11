@@ -105,14 +105,14 @@ cp "$W/h/always-no" "$W/h/gone-b"; cp "$W/h/log-ev" "$W/h/gone-n"; cp "$W/h/alwa
 "$C" "$PH" agent hook before_received add -b "$W/h/noexec-b" >/dev/null
 rm "$W/h/gone-b" "$W/h/gone-n"; chmod -x "$W/h/noexec-b"
 xt "15.4 hook rule 12: blockable hooks that cannot be started (removed; not executable) let it through" 0 '^m1$' "$C" "$PH" agent say through
-c "15.4 ... a warning line each in X/log: '<time> agent: before_received hook gone-b could not be started (...: no such file); let it through'" waitfor 'grep -qE "^$TS agent: before_received hook gone-b could not be started \\($W/h/gone-b: no such file\\); let it through\$" "$PH/log" && grep -qE "^$TS agent: before_received hook noexec-b could not be started \\($W/h/noexec-b: not executable and not a socket\\); let it through\$" "$PH/log"'
-c "15.4 ... a notify hook that cannot be started: the same line" waitfor 'grep -qE "^$TS agent: received hook gone-n could not be started \\($W/h/gone-n: no such file\\); let it through\$" "$PH/log"'
+c "15.4 ... a warning line each in X/log: '<time> agent: before_received hook gone-b could not be started (...: no such file); let it through'" waitfor 'grep -qE "^$TS agent: before_received hook gone-b could not be started \\($W/h/gone-b: no such file or folder\\); let it through\$" "$PH/log" && grep -qE "^$TS agent: before_received hook noexec-b could not be started \\($W/h/noexec-b is not executable \\(to see what is in it: aos read $W/h/noexec-b\\)\\); let it through\$" "$PH/log"'
+c "15.4 ... a notify hook that cannot be started: the same line" waitfor 'grep -qE "^$TS agent: received hook gone-n could not be started \\($W/h/gone-n: no such file or folder\\); let it through\$" "$PH/log"'
 "$C" "$PH" agent hook before_received add -b "$W/h/deny-word" >/dev/null
 xt "15.4 ... the next blockable one runs and can still block (hook rule 12, rule 10)" E1 'deny-word' "$C" "$PH" agent say forbidden word
 python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$W/h/dead.sock"
-"$C" "$PH" agent hook before_llm add -b "$W/h/dead.sock" >/dev/null 2>&1 || true
-"$C" "$PH" agent hook before_tool add -b --name deadb "$W/h/dead.sock" >/dev/null 2>&1 || true
-xt "15.4 ... a socket nobody answers (connection refused) lets it through too" 0 '^echo: ' "$C" "$PH" agent ask hello there
-c "15.4 ... (logged: before_llm hook dead.sock could not be started)" grep -qE "agent: before_llm hook dead.sock could not be started \\($W/h/dead.sock: " "$PH/log"
+"$C" "$PH" agent hook before_llm add -b "$(sockprog "$W/h/dead.sock")" >/dev/null 2>&1 || true
+"$C" "$PH" agent hook before_tool add -b --name deadb "$(sockprog "$W/h/dead.sock")" >/dev/null 2>&1 || true
+xt "15.4 ... a hook whose request finds nobody listening (aos req: 126) ran and failed, so it blocks (hook rule 9)" 3 '' "$C" "$PH" agent ask hello there
+"$C" "$PH" agent hook before_llm rm dead.sock >/dev/null || true; "$C" "$PH" agent hook before_tool rm deadb >/dev/null || true; "$C" "$PH" agent ctl cancel >/dev/null || true
 c "15.4 hook rule 12: a hook that ran and failed still blocks (rule 9): crash on before_llm" bash -c '"$0" "$1" agent hook before_llm add -b "$2" >/dev/null && "$0" "$1" agent ask hi >/dev/null; r=$?; "$0" "$1" agent hook before_llm rm crash >/dev/null; [ "$r" = 3 ]' "$C" "$PH" "$W/h/crash"
 "$C" "$PH" agent ctl cancel >/dev/null

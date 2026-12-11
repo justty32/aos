@@ -7,10 +7,15 @@ for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 [ -z "$(env | grep '^AOS_')" ] || { echo "run-webchat.sh: AOS_ variables left" >&2; exit 2; }
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
-ME=$PWD; C=$ME/aoscall; T0=$(date +%s)
+ME=$PWD; T0=$(date +%s)
 SCR=${RUN_WEBCHAT_SCRATCH:-$HOME/.aos/scratch/agent-1207-webchat}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/wc-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2     # new and empty; left in place on purpose
 nocli_scratch run-webchat.sh "$W" || { rmdir "$W"; exit 2; }
+AOSD=$(cd "$ME/../../aos" && pwd); export PATH=$AOSD:$PATH      # the aos command (proto9/aos); rq = aos req, ex = aos exec, errors merged into stdout
+mkdir -p "$W/bin"
+printf '#!/bin/sh\nexec "%s" req "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/rq"
+printf '#!/bin/sh\nexec "%s" exec "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/ex"
+chmod +x "$W/bin/rq" "$W/bin/ex"; C=$W/bin/rq; CX=$W/bin/ex
 echo "scratch: $W"
 K=$W/K; BG=()
 cleanup() { for p in "${BG[@]}"; do kill "$p" 2>/dev/null; done; wait 2>/dev/null; }
@@ -24,7 +29,7 @@ PASS=0; FAIL=0
 waitfor '[ -S "$K/.sock" ]' || { echo "kernel did not come up"; exit 1; }
 
 # wcsrc DIR CONF-JSON: a source folder of a webchat proc (its .exec links to ./webchat)
-wcsrc() { mkdir -p "$1/webchat"; ln -sfn "$ME/webchat" "$1/.exec"; echo '{"lookup": "shallow"}' > "$1/.aosm"; printf '%s\n' "$2" > "$1/webchat/conf.json"; }
+wcsrc() { mkdir -p "$1/webchat"; ln -sfn "$ME/webchat" "$1/.exec"; printf '%s\n' "$2" > "$1/webchat/conf.json"; }
 # wcup SRC: kernel exec SRC -> $WC (its root), waits for its .sock and port file
 wcup() { x "$C" "$K" kernel exec "$1"; WC=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1); waitfor '[ -S "$WC/.sock" ] && [ -s "$WC/webchat/port" ]' 200; }
 # wcstart ID: kernel start ID (a stopped one) -> waits for its .sock again

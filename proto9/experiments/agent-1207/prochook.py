@@ -65,7 +65,7 @@ class HookMixin:
             if a.timeout <= 0:
                 return P.reply(out, 2, self.fail_text('-t is more than 0 seconds'))
             path = os.path.normpath(a.target)
-            if not L.resolve(path, []):
+            if not L.runnable(path):
                 return P.reply(out, 1, self.fail_text(f'cannot call {path}'))
             name = a.name or os.path.basename(path)
             if not EVENT_RE.match(name):
@@ -94,7 +94,7 @@ class HookMixin:
 
     def call_hook(self, event, n, h, ev):
         ns = {}
-        rc, out = L.call_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children,
+        rc, out = L.run_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children,
                                  env=dict(os.environ, AOS_HOOK_EVENT=event), nostart=ns)
         if 'why' in ns:     # hook rule 12, llm kernel rule 19, webchat rule 12: let it through; one English warning line in L/log
             self.log(f'{event} hook {n} could not be started ({ns["why"]}); let the call through')

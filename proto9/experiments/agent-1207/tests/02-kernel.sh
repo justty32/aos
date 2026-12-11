@@ -3,7 +3,7 @@ echo; echo "# 2. kernel v0.1.0-0.1.2"
 s0=$(date +%s%N); x "$C" "$K" kernel exec "$S"; s1=$(date +%s%N); ID=$(printf '%s\n' "$OUT" | tail -1); P=$K/kernel/procs/$ID
 t "2.1 exec <S> -> 0, last line is the proc id" 0 '^alice'
 c "2.1 ... stdout is just the id (nothing else printed on success)" [ "$(lines)" = 1 ]
-c "2.1 exec answered within 1 s ($(( (s1-s0)/1000000 )) ms, aoscall start included)" [ $(( (s1-s0)/1000000 )) -lt 1000 ]
+c "2.1 exec answered within 1 s ($(( (s1-s0)/1000000 )) ms, aos req start included)" [ $(( (s1-s0)/1000000 )) -lt 1000 ]
 c "2.1 the id is a new one (not $A0)" [ "$ID" != "$A0" ]
 APID=$(procof "$K/kernel/procs/$ID")
 c "2.1 the agent runs with AOS_PROC_SELF = PROC = K/kernel/procs/<id> (pid $APID)" [ -n "$APID" ]
@@ -42,14 +42,14 @@ xt "2.2 ls lists both, one per line" 0 "^$ID\$" "$C" "$K" kernel ls
 c "2.2 ... ls lists the stopped ones too (kept); ls -l: two running" [ "$("$C" "$K" kernel ls -l | grep -c "${TAB}running${TAB}")" = 2 ]
 xt "2.3 procs <id> <argv> calls the proc's body" 0 '^echo: hi there$' "$C" "$K" kernel procs "$ID" agent ask hi there
 xt "2.3 X/kernel/procs/<id> is the body, usable as a root" 0 '^echo: direct$' "$C" "$P" agent ask direct
-xt "2.3 X/kernel/procs <id> ...: procs cannot be called, so down to procs/<id> (the body)" 0 '^echo: via$' "$C" "$K/kernel/procs" "$ID" agent ask via
+xt "2.3 X/kernel/procs <id> ...: the kernel serves procs" 0 '^echo: via$' "$C" "$K/kernel" procs "$ID" agent ask via
 xt "2.3 procs passes the proc's exit code on (v0.1.2): agent listen nosuch -> 1" E1 '^error: unknown id "nosuch"$' "$C" "$K" kernel procs "$ID" agent listen nosuch
 c "2.3 ... the proc's trailer is swapped for the kernel's: one trailer in the raw reply" rawchk "$K/.sock" "kernel procs $ID agent listen nosuch" 'b == b"error: unknown id \"nosuch\"\n\0exit 1\n"'
 xt "2.3 ... a readable file through procs: state -> 0" 0 '^running$' "$C" "$K" kernel procs "$ID" state
 xt "2.3 procs on an id the kernel does not have -> 127 (v0.1.2)" E127 '^error: kernel .*/K: no proc "nosuch"$' "$C" "$K" kernel procs nosuch agent status
 xt "2.3 a proc that answers with no trailer (added: W/sk/notr, a .sock that cuts its reply)" 0 '^notr$' "$C" "$K" kernel add "$W/sk/notr"
 xt "2.3 ... procs notr state -> 125, the note names the proc's root and its log" 125 "^half a reply\$" "$C" "$K" kernel procs notr state
-c "2.3 ... (the note: see its log, \"K/kernel/procs/notr log\": the root the kernel called)" bash -c 'printf "%s\n" "$0" | grep -qF "see its log (\"$1 log\""' "$OUT" "$K/kernel/procs/notr"
+c "2.3 ... (the note: see its log: aos req K/kernel/procs/notr log: the root the kernel called)" bash -c 'printf "%s\n" "$0" | grep -qF "see its log: aos req $1 log"' "$OUT" "$K/kernel/procs/notr"
 c "2.3 ... the kernel's raw reply has one trailer: 125" rawchk "$K/.sock" 'kernel procs notr state' 'b.endswith(b"\0exit 125\n") and b.count(b"\0") == 1'
 xt "2.3 ... rm --kill notr: it asks ctl stop, gets no trailer -> did not stop (1)" E1 '^error: kernel .*: notr did not stop: it did not answer in full: half a reply' "$C" "$K" kernel rm --kill notr
 x "$C" "$K" kernel ls; c "2.3 ... and it is out of the kernel's hands anyway" [ -z "$(printf '%s\n' "$OUT" | grep -x notr)" ]

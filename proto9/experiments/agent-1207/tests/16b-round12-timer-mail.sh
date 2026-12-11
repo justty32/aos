@@ -58,10 +58,10 @@ c "16.3 ... its own start: '<time> timer: started (0 timer(s))'" grep -qE "^$TS 
 xt "16.3 timer rule 4: a call that has not ended when the next time comes: that time is skipped" 0 '^t10$' "$C" "$PT" agent timer add --every 1 -- "$W/tick" 0 2.5      # 規範沒寫，原型取的（洞 116）
 c "16.3 ... ('t10 skipped' in the log)" waitfor 'grep -qE "^$TS timer: t10 skipped: its last call has not ended\$" "$PT/log"' 100
 "$C" "$PT" agent timer rm t10
-xt "16.3 timer rule 4 / agent rule 36: the target X agent say (no --from) gets --from X (the agent the timer is in)" 0 '^t11$' "$C" "$PT" agent timer add --after 1 -- "$PT" agent say said by the timer
-c "16.3 ... (in the history with from)" waitfor "hj '$PT' 'any(e.get(\"text\") == \"said by the timer\" and e.get(\"from\") == \"$PT\" for e in L)'" 60
+xt "16.3 timer rule 4: no --from is added (the target is aos req X agent say)" 0 '^t11$' "$C" "$PT" agent timer add --after 1 -- "$AOSD/aos" req "$PT" agent say said by the timer
+c "16.3 ... (in the history, with no from)" waitfor "hj '$PT' 'any(e.get(\"text\") == \"said by the timer\" and e.get(\"from\") is None for e in L)'" 60
 "$C" "$PT" agent ctl pause >/dev/null
-xt "16.3 timer rule 8: paused: the timer calls all the same (say -> waits for the next round)" 0 '^t12$' "$C" "$PT" agent timer add --after 1 -- "$PT" agent say while paused
+xt "16.3 timer rule 8: paused: the timer calls all the same (say -> waits for the next round)" 0 '^t12$' "$C" "$PT" agent timer add --after 1 -- "$AOSD/aos" req "$PT" agent say while paused
 c "16.3 ... (t12 called: off the list; the agent still paused)" waitfor '[ -z "$("$C" "$PT" agent timer ls)" ] && [ "$(ast "$PT")" = paused ]' 60
 "$C" "$PT" agent ctl resume >/dev/null
 c "16.3 ... answered after resume" waitfor "hj '$PT' 'any(e.get(\"text\") == \"echo: while paused\" for e in L)'" 60
@@ -96,7 +96,7 @@ cat > "$SSTT/agent/hooks/started/notify/add-timer" <<EOF
 #!/bin/sh
 # add-timer: started hook: adds a timer right away (agent rule 53: the timer is opened after started; the call waits for it)
 a=\$(python3 -c 'import json,sys; print(json.load(sys.stdin)["agent"])')
-"$ME/aoscall" "\$a" agent timer add --name from-started --every 1d -- /bin/true < /dev/null > "$W/tstart.out"; echo "rc=\$?" >> "$W/tstart.out"
+"$AOSD/aos" req "\$a" agent timer add --name from-started --every 1d -- /bin/true < /dev/null > "$W/tstart.out"; echo "rc=\$?" >> "$W/tstart.out"
 EOF
 chmod +x "$SSTT/agent/hooks/started/notify/add-timer"
 newagent "$SSTT"; PTS=$P
@@ -126,18 +126,18 @@ c "16.4 agent rule 57: X/agent/mail/.exec is there (a link to ./mail-exec)" [ -L
 xt "16.4 agent rule 59: the source's default notify hook on new_mail is mail_notify" 0 "^mail_notify${TAB}notify${TAB}$S/agent/hooks/new_mail/notify/mail_notify\$" "$C" "$MB" agent hook new_mail ls
 xt "16.4 mail rule 8: ls with no letter -> 0, nothing" 0 '' "$C" "$MB" agent mail ls
 LET='{"id": 7, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-08T01:02:03Z", "status": "REQUEST", "title": "a put by hand", "text": "body", "extra": [1, 2]}'
-IN=$LET xt "16.4 mail rule 4: put a letter (JSON on stdin) -> 0, nothing on stdout (\"to\", \"from\" not checked: rule 1, 4)" 0 '' "$C" "$MB" agent mail put
+IN=$LET xt "16.4 mail rule 4: put a letter (JSON on stdin) -> 0, nothing on stdout (\"to\", \"from\" not checked: rule 1, 4)" 0 '' "$CX" "$MB/agent/mail" put
 c "16.4 ... (nothing printed)" [ -z "$OUT" ]
 xt "16.4 mail rule 8: ls: n TAB in TAB new TAB status TAB from TAB at TAB title" 0 "^1${TAB}in${TAB}new${TAB}REQUEST${TAB}/some/sender${TAB}2026-12-08T01:02:03Z${TAB}a put by hand\$" "$C" "$MB" agent mail ls
 c "16.4 mail rule 9: the event new_mail {\"agent\", \"letters\": [{\"n\", \"from\", \"status\", \"title\"}]}" waitfor "je 'any(ev == \"new_mail\" and e == {\"agent\": \"$MB\", \"letters\": [{\"n\": 1, \"from\": \"/some/sender\", \"status\": \"REQUEST\", \"title\": \"a put by hand\"}]} for ev, e in L)'"      # 規範沒寫，原型取的（洞 127）
 c "16.4 mail rule 9 / agent rule 59: mail_notify says it to the agent itself, --from itself" waitfor "hj '$MB' 'any(e.get(\"from\") == \"$MB\" and e.get(\"text\") == \"[mail] 1 new: #1 REQUEST from /some/sender: a put by hand. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.\" for e in L)'" 100
-IN='not json' xt "16.4 mail rule 4: put that is not JSON -> 1, said why; not taken" E1 'not taken: not JSON' "$C" "$MB" agent mail put
-IN='[1]' xt "16.4 ... not a JSON object -> 1" E1 'not a JSON object' "$C" "$MB" agent mail put
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE"}' xt "16.4 ... no title -> 1" E1 'no "title"' "$C" "$MB" agent mail put      # 規範沒寫，原型取的（洞 122）
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "MAYBE", "title": "t"}' xt "16.4 ... a status not of the six -> 1" E1 'not one of the six' "$C" "$MB" agent mail put
+IN='not json' xt "16.4 mail rule 4: put that is not JSON -> 1, said why; not taken" E1 'not taken: not JSON' "$CX" "$MB/agent/mail" put
+IN='[1]' xt "16.4 ... not a JSON object -> 1" E1 'not a JSON object' "$CX" "$MB/agent/mail" put
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE"}' xt "16.4 ... no title -> 1" E1 'no "title"' "$CX" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 122）
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "MAYBE", "title": "t"}' xt "16.4 ... a status not of the six -> 1" E1 'not one of the six' "$CX" "$MB/agent/mail" put
 xt "16.4 ... (still one letter)" 0 '' "$C" "$MB" agent mail ls
 c "16.4 ... (one line)" [ "$(lines)" = 1 ]
-IN=$LET xt "16.4 agent rule 56: put also as X/agent/mail put (the .exec hands it to the running agent)" 0 '' "$C" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 121）
+IN=$LET xt "16.4 agent rule 56: put also as X/agent/mail put (the .exec hands it to the running agent)" 0 '' "$CX" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 121）
 xt "16.4 ... (letter 2)" 0 "^2${TAB}in${TAB}new${TAB}" "$C" "$MB" agent mail ls
 IN=$'Please look\nfirst line\nsecond line' xt "16.4 mail rule 7: send --to (stdin: the title line, then the text) --keep -> 0, the last line its number" 0 '^1$' "$C" "$MA" agent mail send --to "$MB" --status REQUEST --keep
 xt "16.4 mail rules 1, 2: the receiver has it: from = the sender's root, id = its number there, at UTC" 0 "^3${TAB}in${TAB}new${TAB}REQUEST${TAB}$MA${TAB}$TS${TAB}Please look\$" "$C" "$MB" agent mail ls -n 1
@@ -191,9 +191,10 @@ x "$C" "$MB" agent mail ls -a; MBLS=$OUT
 xt "16.4 mail rule 4: send to a stopped agent: 0, put's English line, then the number" 0 "^$MB is not running; the letter will be read when it starts\\.\$" "$C" "$MA" agent mail send --to "$MB" --status PROGRESS while you sleep
 c "16.4 ... (the last line the number)" bash -c '[ "$(printf "%s\n" "$0" | tail -1 | grep -cE "^[0-9]+$")" = 1 ]' "$OUT"
 c "16.4 ... the .exec put it in the spool (one file)" [ "$(ls "$MB/agent/mail/spool" | wc -l)" = 1 ]
-xt "16.4 mail rule 4: other mail commands need it running: ls -> 1, said in English" E1 'is not running, so "mail ls" cannot be done now' "$C" "$MB" agent mail ls
-IN='[2]' xt "16.4 ... a bad letter is refused by the .exec too -> 1" E1 'not a JSON object' "$C" "$MB/agent/mail" put
-for i in 1 2 3 4 5; do IN="{\"id\": $i, \"from\": \"/s$i\", \"to\": \"$MB\", \"at\": \"2026-12-08T00:00:0${i}Z\", \"status\": \"REQUEST\", \"title\": \"batch $i\"}" x "$C" "$MB" agent mail put; done
+xt "16.4 mail rule 4: the delivery program takes only put: ls -> 2, usage" 2 'usage:' "$CX" "$MB/agent/mail" ls
+xt "16.4 ... aos req MB agent mail ls to a stopped agent -> 127" E127 'takes no requests now' "$C" "$MB" agent mail ls
+IN='[2]' xt "16.4 ... a bad letter is refused by the .exec too -> 1" E1 'not a JSON object' "$CX" "$MB/agent/mail" put
+for i in 1 2 3 4 5; do IN="{\"id\": $i, \"from\": \"/s$i\", \"to\": \"$MB\", \"at\": \"2026-12-08T00:00:0${i}Z\", \"status\": \"REQUEST\", \"title\": \"batch $i\"}" x "$CX" "$MB/agent/mail" put; done
 echo 'not a letter' > "$MB/agent/mail/spool/00000000000000000001-junk.json"
 : > "$W/hooklog16"; "$C" "$K" kernel start "$IMB"; waitfor '[ -S "$MB/.sock" ]'
 c "16.4 agent rule 58: started again: the 6 letters put while it was stopped are in, numbered" waitfor '[ "$("$C" "$MB" agent mail ls -a --new | wc -l)" -ge 6 ]'
@@ -207,7 +208,7 @@ xt "16.4 mail rule 9: mail_notify can be taken away (hook new_mail rm mail_notif
 "$C" "$MB" agent hook status add --name slow "$W/h/slow-notify" >/dev/null
 MBP=$(procof "$MB"); "$C" "$MB" ctl stop >/dev/null
 c "16.4 agent rule 60: ctl stop: X/.sock and X/agent/.sock are gone while it still ends its work" bash -c '[ ! -e "$0/.sock" -a ! -e "$0/agent/.sock" ] && kill -0 "$1" 2>/dev/null' "$MB" "$MBP"
-IN='{"id": 1, "from": "/late", "to": "/x", "at": "2026-12-08T00:00:00Z", "status": "DONE", "title": "late one"}' xt "16.4 ... a put meanwhile goes to the .exec (the spool)" 0 'is not running; the letter will be read when it starts' "$C" "$MB" agent mail put
+IN='{"id": 1, "from": "/late", "to": "/x", "at": "2026-12-08T00:00:00Z", "status": "DONE", "title": "late one"}' xt "16.4 ... a put meanwhile goes to the .exec (the spool)" 0 'is not running; the letter will be read when it starts' "$CX" "$MB/agent/mail" put
 waitfor 'gone "$MBP"' 100; "$C" "$K" kernel start "$IMB" >/dev/null; waitfor '[ -S "$MB/.sock" ]'
 xt "16.4 ... and is read when it starts" 0 "${TAB}late one\$" "$C" "$MB" agent mail ls -n 1
 xt "16.4 layout-check: mail and timer are under X/agent/ (ok)" 0 '^ok$' "$ME/layout-check" "$MB" "$PT"

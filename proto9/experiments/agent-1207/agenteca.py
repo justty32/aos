@@ -90,9 +90,9 @@ class EcaMixin:
             raise L.UsageError(USAGE)
         sub, rest = argv[0], argv[1:]
         if sub == 'open':
-            if rest in (['-a'], ['--attach']):     # eca rule 1: aoscall on a terminal takes -a off and attaches itself; this came from a caller that cannot
-                return reply(out, 2, f'open -a attaches only from a terminal: "aoscall <root> eca open -a" run on '
-                                     f'one does it (the caller attaches, not the agent); nothing opened. Open it '
+            if rest in (['-a'], ['--attach']):     # eca rule 1: eca-attach (aos exec X/eca open -a) on a terminal attaches itself; this came from a caller that cannot
+                return reply(out, 2, f'open -a attaches only from a terminal: run "aos exec <root>/eca open -a" on one '
+                                     f'(the caller attaches, not the agent); nothing opened. Open it '
                                      f'with "eca open", then run "{E.attach_cmd(self.root())}"')
             if rest:
                 raise L.UsageError(USAGE)

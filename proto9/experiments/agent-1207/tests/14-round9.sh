@@ -109,7 +109,7 @@ xt "14.5 after kill and start: the cwd set is kept (it beats the --cwd it was st
 SC=$W/src-cwd; mkdir -p "$SC/agent"; ln -s "$ME/agent-src" "$SC/.exec"; echo "$ME/fake-llm" > "$SC/agent/llm"; echo "$W/wd3" > "$SC/agent/cwd"
 newagent "$SC"; PSC=$P
 xt "14.5 a leftover S/agent/cwd is not read (source v0.1.5): no --cwd -> PROC" 0 "^$PSC\$" "$C" "$PSC" cwd
-xt "14.5 ... and S agent cwd is no source call any more -> 2" E2 'usage' "$C" "$SC" agent cwd
+xt "14.5 ... and S agent cwd is no source call any more -> 2" E2 'usage' "$CX" "$SC" agent cwd
 printf '#!/bin/sh\n# pwdhook: notify hook: notes the cwd it runs in\ncat >/dev/null; pwd > "%s/pwdhook.out"\n' "$W" > "$W/h/pwdhook"
 printf '#!/bin/sh\n# pwdllm: llm: notes the cwd it runs in, then is the fake llm\npwd > "%s/pwdllm.out"; exec "%s/fake-llm" "$@"\n' "$W" "$ME" > "$W/pwdllm"
 chmod +x "$W/h/pwdhook" "$W/pwdllm"
@@ -188,18 +188,18 @@ exec 8>&-
 # wrappers strip the trailer and pass N on (user-advice 12-07); the root is itself a socket file
 cat > "$W/t/wrapfail" <<EOF
 #!/bin/sh
-# wrapfail: tool (one file) that wraps a .sock tool with aoscall (which strips the trailer and exits with its N)
+# wrapfail: tool (one file) that wraps a .sock tool with aos req (which strips the trailer and exits with its N)
 if [ "\$1" = tooldef ]; then
   echo '{"name": "wrapfail", "description": "Wraps tool-fail.sock.", "inputSchema": {"type": "object"}}'; exit 0
 fi
-exec "$ME/aoscall" "$W/sk/tool-fail"
+exec "$AOSD/aos" req "$W/sk/tool-fail"
 EOF
 chmod +x "$W/t/wrapfail"
 "$W/t/wrapfail" < /dev/null > "$W/wrap.out"; R=$?
-c "14.12 a wrapper that calls a .sock with aoscall: exit 1 (the trailer's N), no NUL in what it prints" python3 -c 'import sys; b=open(sys.argv[2],"rb").read(); sys.exit(0 if sys.argv[1] == "1" and b == b"nope\n" else 1)' "$R" "$W/wrap.out"
+c "14.12 a wrapper that calls a .sock with aos req: exit 1 (the trailer's N), no NUL in what it prints" python3 -c 'import sys; b=open(sys.argv[2],"rb").read(); sys.exit(0 if sys.argv[1] == "1" and b == b"nope\n" else 1)' "$R" "$W/wrap.out"
 "$C" "$PX" agent tools add "$W/t/wrapfail" >/dev/null
 xt "14.12 ... as a tool: the call failed (ok false)" 0 '^tool results: error \(exit 1\): nope$' "$C" "$PX" agent ask 'use wrapfail {}'
-c "14.12 ... our own wrappers (builtin/) go through aoscall; none uses nc or socat" bash -c 'grep -q aoscall "$0/builtin/goal_remind" && grep -q aoscall "$0/builtin/goal_done" && ! cat "$0"/builtin/* "$0"/tools/echo "$0"/tools/fail "$0"/tools/notool "$0"/tools/*/.exec | grep -qE "(^|[^a-z])(nc|socat) "' "$ME"
+c "14.12 ... our own wrappers (builtin/) go through aos req; none uses nc or socat" bash -c 'grep -q "aos" "$0/builtin/goal_remind" && grep -q "aos.*req" "$0/builtin/goal_done" && ! cat "$0"/builtin/* "$0"/tools/echo "$0"/tools/fail "$0"/tools/notool "$0"/tools/*/.exec | grep -qE "(^|[^a-z])(nc|socat) "' "$ME"
 xt "14.13 a root that is itself a socket file, no trailer -> 125; no log path made up (user-advice 12-07)" 125 'the root is itself a socket file, so there is no <root>/log to point at' "$C" "$W/sk/fix.sock" none
 c "14.13 ... (no 'see its log')" bash -c '! printf "%s\n" "$0" | grep -q "see its log"' "$OUT"
 
@@ -207,7 +207,7 @@ c "14.13 ... (no 'see its log')" bash -c '! printf "%s\n" "$0" | grep -q "see it
 xt "14.14 layout-check K -> ok, 0 (the kernel and every proc root it keeps)" 0 '^ok$' "$ME/layout-check" "$K"
 xt "14.14 layout-check an agent root -> ok" 0 '^ok$' "$ME/layout-check" "$P14"
 mkdir -p "$W/badroot/dom"; touch "$W/badroot/state" "$W/badroot/notes.txt"; ln -s dom "$W/badroot/link"
-xt "14.14 a root with a stray file and a link at the top -> 0, a note for each (base spec 0.2.0 call rule 9: a recommendation; layout-check only notes, not an error)" 0 "^note: $W/badroot/link: a link at the top level of $W/badroot; the recommended layout keeps only .*best moved into $W/badroot/<domain>/ \\(base spec 0.2.0 call rule 9; a recommendation, not an error\\)\$" "$ME/layout-check" "$W/badroot"
+xt "14.14 a root with a stray file and a link at the top -> 0, a note for each (base spec 0.2.0 call rule 9: a recommendation; layout-check only notes, not an error)" 0 "^note: $W/badroot/link: a link at the top level of $W/badroot; the recommended layout keeps only .*best moved into $W/badroot/<domain>/ \\(request spec rule 9; a recommendation, not an error\\)\$" "$ME/layout-check" "$W/badroot"
 c "14.14 ... one line each, both starting with note: (state and the folder dom are fine), notes.txt named" [ "$(lines)" = 2 -a "$(printf '%s\n' "$OUT" | grep -c '^note: ')" = 2 -a "$(printf '%s\n' "$OUT" | grep -c 'notes.txt: a file at the top level')" = 1 ]
 xt "14.14 no root -> 2" E2 'usage: layout-check' "$ME/layout-check"
 xt "14.14 a root that is not there -> 2" E2 'is not there' "$ME/layout-check" "$W/nosuch"

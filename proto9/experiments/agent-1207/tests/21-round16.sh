@@ -193,7 +193,7 @@ xt "21.9 ... peek status: the fifth line a2a: off (--no-a2a) (round 17)" 0 '^a2a
 c "21.9 ... (5 lines)" [ "$(lines)" = 5 ]
 x "$C" "$X21E" agent ask blocked first; IB21=$(printf '%s\n' "$OUT" | tail -1)
 t "21.9 ... ask while the screen is open: blocked (eca 0.4.0 rule 6), 3; it does not say ctl retry any more" T 'the eca screen is open .*runs again by itself'
-IN='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail 21", "text": "body"}' xt "21.9 ... a letter comes in (its notice joins the stopped round, blocked too)" 0 '' "$C" "$X21E" agent mail put
+IN='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail 21", "text": "body"}' xt "21.9 ... a letter comes in (its notice joins the stopped round, blocked too)" 0 '' "$CX" "$X21E/agent/mail" put
 c "21.9 ... (waiting: 2 ids)" waitfor '"$C" "$X21E" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
 : > "$E21/ran.log"
 xt "21.9 hole 180 (choice a): eca close -> 0" 0 '' "$C" "$X21E" eca close
@@ -224,7 +224,7 @@ xt "21.10 hole 180: the screen killed with tmux (not eca close): the round runs 
 newagent; A21=$P; waitfor '[ -S "$A21/.sock" ]' 200
 T1=$(date +%s%N)
 xt "21.11 hole 179: agent ask hi -t 5 -> the words are hi (and -t 5 the timeout)" 0 '^echo: hi$' "$C" "$A21" agent ask hi -t 5
-xt "21.11 ... one-shot S agent ask \"fix the -t bug\" (one argument, S runs itself) -> the words as they are" 0 '^echo: fix the -t bug$' "$C" "$S" agent ask "fix the -t bug"
+xt "21.11 ... one-shot S agent ask \"fix the -t bug\" (one argument, S runs itself) -> the words as they are" 0 '^echo: fix the -t bug$' "$CX" "$S" agent ask "fix the -t bug"
 # round 17 (base spec 0.4.0 call rule 3a, the user's paragraph 262): over a .sock the caller puts the double quotes back,
 # so one quoted argument is one argument there too (round 16 got 2 here: the line was split on blanks)
 xt "21.11 ... the running agent (over .sock): agent ask \"fix the -t bug\" -> the words as they are (round 17: rule 3a)" 0 '^echo: fix the -t bug$' "$C" "$A21" agent ask "fix the -t bug"
@@ -236,13 +236,13 @@ xt "21.11 ... agent ask hi --model haiku -> 2 (a flag ask does not know)" E2 'un
 xt "21.11 ... say note --queue -> the words note, --queue a flag" 0 '^m[0-9]+$' "$C" "$A21" agent say note --queue
 SQ21=$(printf '%s\n' "$OUT" | tail -1)
 xt "21.11 ... (its answer: echo: note)" 0 '^echo: note$' "$C" "$A21" agent listen "$SQ21"
-xt "21.11 ... aoscall: a --from after the words counts as given (not added)" 0 '^echo: hi$' env AOS_AGENT_SELF=/some/self "$C" "$A21" agent ask hi --from /given/one
+xt "21.11 ... a --from after the words counts as given" 0 '^echo: hi$' env AOS_AGENT_SELF=/some/self "$C" "$A21" agent ask hi --from /given/one
 "$C" "$A21" agent history ls > "$W/h21.txt" 2>&1
 c "21.11 ... (in the history: from /given/one)" grep -q "user (from /given/one)${TAB}hi" "$W/h21.txt"
-xt "21.11 ... aoscall: --from only after -- is words: --from \$AOS_AGENT_SELF is added" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A21" agent ask -- tell --from x
+xt "21.11 ... --from only after -- is words: nothing is added any more" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A21" agent ask -- tell --from x
 "$C" "$A21" agent history ls > "$W/h21.txt" 2>&1
-c "21.11 ... (in the history: from /some/self, the words as they are)" grep -q "user (from /some/self)${TAB}tell --from x" "$W/h21.txt"
-xt "21.11 ... one-shot S agent ask hi -t 5 -> hi too" 0 '^echo: hi$' "$C" "$S" agent ask hi -t 5
+c "21.11 ... (in the history: the words as they are; no from)" bash -c 'grep -q "tell --from x" "$0" && ! grep -q "(from /some/self)" "$0"' "$W/h21.txt"
+xt "21.11 ... one-shot S agent ask hi -t 5 -> hi too" 0 '^echo: hi$' "$CX" "$S" agent ask hi -t 5
 # the same rule for the other subcommands that take words (goal set, mail send, compact): goal set here
 newagent; G21=$P; IG21=$ID; waitfor '[ -S "$G21/.sock" ]' 200
 xt "21.11 ... goal set keep going -n 2 now -> 0 (a flag among the words)" 0 '' "$C" "$G21" agent goal set keep going -n 2 now

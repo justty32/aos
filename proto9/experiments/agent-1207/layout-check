@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# layout-check: the base spec 0.2.0 call rule 9 (a recommendation: "the top level of a root is best wrapped in subdomains"; a root laid out otherwise is not wrong, layout-check only notes it) -- `layout-check ROOT...`: the recommended top level of a root holds only the call format's entries (.sock .in .out .exec .iface .aosm) and the proc's (state log src; status, ctl, cwd laid out as files or folders; logs and a log with an extension, proc rule 17); everything else is recommended to go in a domain folder X/<domain>/. Also looks at the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to look at). Prints one "note: ..." line per entry off the recommended layout and still exits 0; all as recommended: prints "ok", exits 0; 2 = usage or a root that is not there.
+# layout-check: the request spec rule 9 (a recommendation: "the top level of a root is best wrapped in subdomains"; a root laid out otherwise is not wrong, layout-check only notes it) -- `layout-check ROOT...`: the recommended top level of a root holds only the request format's entries (.sock .in .out .exec .iface .aosm and the metatable files .stat .ls .read .write .create .remove .wstat) and the proc's (state log src; status, ctl, cwd laid out as files or folders; logs and a log with an extension, proc rule 17); everything else is recommended to go in a domain folder X/<domain>/. Also looks at the roots of the procs a kernel keeps (X/kernel/procs/<id>, real folders; an added one is a link and not ours to look at). Prints one "note: ..." line per entry off the recommended layout and still exits 0; all as recommended: prints "ok", exits 0; 2 = usage or a root that is not there.
 import os, sys
 
-CALL = ('.sock', '.in', '.out', '.exec', '.iface', '.aosm')
-PROC = ('state', 'log', 'src', 'status', 'ctl', 'cwd', 'logs')     # base spec 0.2.0 call rule 9 (recommended) + proc rule 17 (logs, log.<ext>)
+CALL = ('.sock', '.in', '.out', '.exec', '.iface', '.aosm', '.stat', '.ls', '.read', '.write', '.create', '.remove', '.wstat')     # request format + metatable files (request spec rule 9)
+PROC = ('state', 'log', 'src', 'status', 'ctl', 'cwd', 'logs')     # request spec rule 9 (recommended) + proc rule 17 (logs, log.<ext>)
 EXT = ('meta.json',)    # X's own ext list, ext-common rule 6: the user put it at X/meta.json (12-09 paragraph 333)
 
 
@@ -23,7 +23,7 @@ def check(root, notes):
         kind = 'a link' if os.path.islink(p) else 'a folder' if os.path.isdir(p) else 'a file'
         notes.append(f'note: {p}: {kind} at the top level of {root}; the recommended layout keeps only {" ".join(CALL)} '
                      f'(call format), {" ".join(PROC)} (proc), {" ".join(EXT)} (ext) and domain folders there: it is best moved into {root}/<domain>/ '
-                     f'(base spec 0.2.0 call rule 9; a recommendation, not an error)')
+                     f'(request spec rule 9; a recommendation, not an error)')
     pd = os.path.join(root, 'kernel', 'procs')
     if os.path.isdir(pd):
         for n in sorted(os.listdir(pd)):
@@ -33,7 +33,7 @@ def check(root, notes):
 
 
 if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-    print('error: usage: layout-check ROOT...   (notes what is off the layout recommended by base spec 0.2.0 call rule 9, '
+    print('error: usage: layout-check ROOT...   (notes what is off the layout recommended by request spec rule 9, '
           'one "note:" line each, or prints "ok"; exits 0 either way)')
     sys.exit(2)
 notes = []

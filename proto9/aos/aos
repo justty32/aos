@@ -32,9 +32,9 @@ USAGE = """usage: aos SUBCOMMAND [ARGS...]
 OPWORDS = tuple(aosops.BASE)
 
 
-def say(s):
+def say(s, first=''):
     sys.stdout.flush()
-    sys.stderr.write('aos: ' + s + '\n')
+    sys.stderr.write(first + 'aos: ' + s + '\n')
     sys.stderr.flush()
 
 

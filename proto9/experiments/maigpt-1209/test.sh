@@ -38,7 +38,12 @@ elif [ "$HL" = none ] || [ ! -x "$HL" ]; then
   echo "SKIP 2.* no headless Chromium found (give --headless <chrome-headless-shell>)"
 else
   echo "     headless: $HL"
-  C=$PROTO/aoscall; K=$W/K; S=$W/S
+  AOSD=$(cd "$PROTO/../../aos" && pwd); export PATH=$AOSD:$PATH      # the aos command; rq = aos req, ex = aos exec, errors merged into stdout
+  mkdir -p "$W/bin"
+  printf '#!/bin/sh\nexec "%s" req "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/rq"
+  printf '#!/bin/sh\nexec "%s" exec "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/ex"
+  chmod +x "$W/bin/rq" "$W/bin/ex"; C=$W/bin/rq; CX=$W/bin/ex
+  K=$W/K; S=$W/S
   WEB=$W/web; mkdir -p "$WEB"; cp "$ME"/fake-chat.html "$ME"/fake-chat.js "$ME"/fake-chat-side.js "$ME"/gm-shim.js "$WEB/"
   python3 -I -c '
 import functools, http.server, sys
@@ -51,7 +56,7 @@ s.serve_forever()' "$WEB" "$W/web.port" & WS_PID=$!; BG+=("$WS_PID")
   # the webchat proc W: the source folder S (its .exec links to the prototype's webchat), a kernel, kernel exec S.
   # Its port is fixed (a free one picked now): W is stopped and started once below and the script keeps the one address.
   PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-  mkdir -p "$S/webchat"; ln -sfn "$PROTO/webchat" "$S/.exec"; echo '{"lookup": "shallow"}' > "$S/.aosm"
+  mkdir -p "$S/webchat"; ln -sfn "$PROTO/webchat" "$S/.exec"
   echo '{"port": '$PORT', "limit": null, "running": 1, "gap": 0, "timeout": 60, "features": ["rm", "model", "effort"], "gone": 3}' > "$S/webchat/conf.json"
   "$PROTO/kernel" "$K" > "$W/kernel.log" 2>&1 & KP=$!; BG+=("$KP")
   waitfor "[ -S '$K/.sock' ]" 100
@@ -143,7 +148,7 @@ if [ -z "$PROTO" ] || [ "$HL" = none ] || [ ! -x "$HL" ]; then
   echo "SKIP 3.* (as section 2)"
 else
   K=$W/K3; S=$W/S3; PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-  mkdir -p "$S/webchat"; ln -sfn "$PROTO/webchat" "$S/.exec"; echo '{"lookup": "shallow"}' > "$S/.aosm"
+  mkdir -p "$S/webchat"; ln -sfn "$PROTO/webchat" "$S/.exec"
   echo '{"port": '$PORT', "limit": null, "running": 1, "gap": 0, "timeout": 60, "features": ["rm"], "gone": 3}' > "$S/webchat/conf.json"
   "$PROTO/kernel" "$K" > "$W/kernel3.log" 2>&1 & KP=$!; BG+=("$KP")
   waitfor "[ -S '$K/.sock' ]" 100
@@ -164,7 +169,7 @@ else
   F2=$(printf '%s\n' "$OUT" | grep -o 'on f[0-9]*' | cut -c4-)
   x "$C" "$X" agent ask HOW MANY CHATS; t "3.4 ... the old chat was taken off the side list, the new one is there" 0 "^chats in the side list: "
   c "3.4 ... (the list: $OUT)" bash -c "printf '%s\n' '$OUT' | grep -qw '$F2' && ! printf '%s\n' '$OUT' | grep -qw '$F1'"
-  x "$C" "$A" agent ask one-shot words; t "3.5 the one-shot S agent ask -> 0: a chat of its own" 0 '^turn 1 on f[0-9]+: '
+  x "$CX" "$A" agent ask one-shot words; t "3.5 the one-shot S agent ask -> 0: a chat of its own" 0 '^turn 1 on f[0-9]+: '
   F3=$(printf '%s\n' "$OUT" | grep -o 'on f[0-9]*' | cut -c4-)
   x "$C" "$X" agent ask HOW MANY CHATS; t "3.5 ... (the side list again)" 0 "^chats in the side list: "
   c "3.5 ... the one-shot's chat was taken off after the answer (the list: $OUT)" bash -c "[ '$F3' != '$F2' ] && printf '%s\n' '$OUT' | grep -qw '$F2' && ! printf '%s\n' '$OUT' | grep -qw '$F3'"

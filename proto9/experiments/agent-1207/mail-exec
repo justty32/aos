@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# mail-exec: the X/agent/mail/.exec of a running agent (spec-1208 mail.md rule 4, agent rule 57; X/agent/mail/.exec is a symlink to this file, put there by the agent when it first starts) -- run by whoever calls, never by X: when X's agent answers on X/agent/.sock, the call goes there ("X/agent/mail put" while X runs: rule 4 finds this .exec first); when it does not (X stopped or asleep: X/.sock and X/agent/.sock are gone), `put` checks the letter on stdin (mail rule 4) and puts it in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line), any other mail command exits 1 saying X is not running. No log (proc rule 11: the caller runs it); a failure says why in English on stdout ("error: " in front, our habit); nothing on stderr.
+# mail-exec: the X/agent/mail/.exec of a running agent (spec-1208 mail.md rule 4, agent rule 57; X/agent/mail/.exec is a symlink to this file, put there by the agent when it first starts) -- run by whoever calls, never by X; it takes only `put` (anything else: usage, exit 2; other mail commands are requests: aos req X agent mail ...). When X's agent answers on X/agent/.sock, the letter goes there as the request "mail put"; when it does not (X stopped or asleep: X/.sock and X/agent/.sock are gone), it checks the letter on stdin (mail rule 4) and puts it in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). No log (proc rule 11: the caller runs it); a failure says why in English on stdout ("error: " in front, our habit); nothing on stderr.
 import os, socket, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -12,7 +12,7 @@ ASOCK = os.path.join(X, 'agent', '.sock')
 
 
 def running():
-    """X's agent answers on X/agent/.sock (a socket that refuses = nobody there: base spec, call rule 3)."""
+    """X's agent answers on X/agent/.sock (a socket that refuses = nobody there: request spec rule 3)."""
     if not L.is_sock(ASOCK):
         return False
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -27,32 +27,24 @@ def running():
 
 
 def main(argv):
-    if running():      # a self-executing wrapper (base spec, call rule 6): strip X's trailer, its N is ours
+    if argv != ['put']:
+        sys.stdout.write(f'usage: {X}/agent/mail/.exec put   (the letter on stdin; mail rule 4). Other mail commands are '
+                         f'requests to the agent: aos req {X} agent mail ...\n')
+        return 2
+    if running():      # hand it to the agent on its .sock; the reply's trailer is stripped, its N is ours
         def write(b):
             sys.stdout.buffer.write(b)
             sys.stdout.buffer.flush()
-        rc = L.call_stream(ASOCK, ['mail'] + argv, sys.stdin.buffer, write)
-        os._exit(rc)     # as aoscall: do not wait for the stdin pump thread (a stdin left open made python abort, 134)
-    if argv[:1] == ['put']:
-        if len(argv) != 1:
-            sys.stdout.write(L.err_text('usage: mail put   (the letter, a JSON object, on stdin)'))
-            return 2
-        letter, why = M.check_letter(sys.stdin.buffer.read())
-        if why:
-            sys.stdout.write(L.err_text(f'mail put: not taken: {why}'))
-            return 1
-        import json
-        M.spool_put(X, json.dumps(letter, ensure_ascii=False).encode())
-        print(M.not_running_text(X))
-        return 0
-    if not argv or argv[0] not in ('put', 'send', 'ls', 'show', 'rm'):
-        sys.stdout.write(L.err_text(f'unknown call "mail {" ".join(argv)}" (nothing done); usage: mail put | send | ls | '
-                                    'show | rm ...'))
-        return 2
-    sys.stdout.write(L.err_text(f'{X} is not running, so "mail {argv[0]}" cannot be done now (only put works while it '
-                                f'is stopped or asleep: the letter waits for it). Start it first ("kernel start" or '
-                                '"kernel wake" on the kernel that runs it).'))
-    return 1
+        rc = L.req_stream(ASOCK, ['mail', 'put'], sys.stdin.buffer, write)
+        os._exit(rc)     # do not wait for the stdin pump thread (a stdin left open made python abort, 134)
+    letter, why = M.check_letter(sys.stdin.buffer.read())
+    if why:
+        sys.stdout.write(L.err_text(f'mail put: not taken: {why}'))
+        return 1
+    import json
+    M.spool_put(X, json.dumps(letter, ensure_ascii=False).encode())
+    print(M.not_running_text(X))
+    return 0
 
 
 if __name__ == '__main__':

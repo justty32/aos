@@ -69,8 +69,8 @@ class ToolsMixin:
 
     def llm_env(self):
         """extension llm-self 0.1.0 rule 1: the llm gets AOS_AGENT_SELF too (the same as the tools, agent rule 17; not
-        AOS_KERNEL); so a say/ask/chat it sends through aoscall without --from gets --from this agent (rule 2, agent rule
-        36). Only when the llm is self-executed: over .sock or .in/.out env does not cross (base call rule 7)."""
+        AOS_KERNEL). Only when the llm is run
+        (exec): over .sock or .in/.out env does not cross (request rule 7)."""
         env = dict(os.environ)
         if self.proc and self.has_ext('llm-self'):     # only with the extension (user 12-09 paragraph 299)
             env[SELF_ENV] = self.proc
@@ -96,7 +96,7 @@ class ToolsMixin:
             return f'blocked: {blocked[1]}', False
         t0 = time.time()
         err = tempfile.TemporaryFile()
-        rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
+        rc, out = L.run_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
                                  cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd, stderr=err)
         stderr_away(name, err)
         sec = round(time.time() - t0, 3)
@@ -146,7 +146,7 @@ class ToolsMixin:
             ns = {}
             t0 = time.time()
             err = tempfile.TemporaryFile()
-            rc, out = L.call_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
+            rc, out = L.run_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
                                      cancel=ev, env=self.tool_env(), procs=self.children, cwd=self.cwd, nostart=ns,
                                      partial=True, stderr=err)
             stderr_away(name, err)

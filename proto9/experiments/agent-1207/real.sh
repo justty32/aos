@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 2
 [ -n "$REAL_SH_CAPPED" ] || REAL_SH_CAPPED=1 exec timeout -k 10 300 "$0" "$@"   # the whole run is capped at 300 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 export PYTHONDONTWRITEBYTECODE=1
-ME=$PWD; C=$ME/aoscall; T0=$(date +%s)
+ME=$PWD; T0=$(date +%s)
 MODEL=${1:-chatgpt-gpt-6-luna}
 BASE=${REAL_BASE:-http://localhost:4000}     # the LiteLLM proxy (REAL_BASE only to try the SKIP path)
 if ! curl -sf -m 5 "$BASE/v1/models" > /dev/null 2>&1; then
@@ -13,6 +13,11 @@ if ! curl -sf -m 5 "$BASE/v1/models" > /dev/null 2>&1; then
 fi
 SCR=$HOME/.aos/scratch/agent-1207; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/real-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2     # new and empty; left in place on purpose
+AOSD=$(cd "$ME/../../aos" && pwd); export PATH=$AOSD:$PATH      # the aos command (proto9/aos); rq = aos req, ex = aos exec, errors merged into stdout
+mkdir -p "$W/bin"
+printf '#!/bin/sh\nexec "%s" req "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/rq"
+printf '#!/bin/sh\nexec "%s" exec "$@" 2>&1\n' "$AOSD/aos" > "$W/bin/ex"
+chmod +x "$W/bin/rq" "$W/bin/ex"; C=$W/bin/rq; CX=$W/bin/ex
 echo "scratch: $W"; echo "model: $MODEL"
 K=$W/K; KP=
 cleanup() { [ -n "$KP" ] && kill "$KP" 2>/dev/null; wait 2>/dev/null; }
@@ -146,7 +151,7 @@ c "6 llm kernel rule 3: L llm call --model sol -> 0, {\"text\"} with pong, \"usa
 c "6 llm kernel rule 12: its ledger line (from real-sh, model sol, in > 0, rc 0)" python3 -c 'import json,sys; L=[json.loads(l) for l in open(sys.argv[1])]; assert any(d["from"] == "real-sh" and d["model"] == "sol" and d["in"] > 0 and d["rc"] == 0 for d in L), L' "$LK/llm/ledger/$(date -u +%F)"
 OUT=$("$C" "$K" kernel exec "$ME/defs/alice" 2>&1); PA=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
 waitfor '[ -S "$PA/.sock" ]' 200
-"$C" "$PA" agent llm set "$LK" llm call talk --from "$PA" > /dev/null 2>&1
+"$C" "$PA" agent llm set "$AOSD/aos" req "$LK" llm call talk --from "$PA" > /dev/null 2>&1
 s0=$(date +%s); ANS=$("$C" "$PA" agent ask -t 120 "Reply with exactly the word pong, nothing else." 2>&1); RC=$?
 echo "     the agent asked through L in $(( $(date +%s) - s0 )) s; answer: $(printf '%s' "$ANS" | head -c 200 | tr '\n' ' ')"
 c "6 an agent whose llm is 'L llm call talk --from <it>' asks through L -> 0, pong" bash -c '[ "$0" = 0 ] && printf "%s" "$1" | grep -qi pong' "$RC" "$ANS"

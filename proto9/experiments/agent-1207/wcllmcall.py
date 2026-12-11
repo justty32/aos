@@ -2,7 +2,7 @@
 import json
 import time
 
-from aoscaller import call_capture
+from aoscaller import req_capture
 
 RM_CAP = 15
 
@@ -21,7 +21,7 @@ def call(w, argv, data, budget, cap=None):
     if t <= 0:
         return 1, 'no time left in the total budget (-t)'
     try:
-        rc, text = call_capture(w, argv, data, timeout=t)
+        rc, text = req_capture(w, argv, data, timeout=t)
     except Exception as e:      # the call machinery itself broke
         return 1, f'cannot call {w}: {type(e).__name__}'
     if rc in (124, 125, 126, 127) or rc < 0:

@@ -14,4 +14,6 @@ print(a)
 print("[mail] %d new: %s%s. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>." % (len(ls), "; ".join(items), more))') || exit 0
 agent=$(printf '%s\n' "$line" | head -1)
 [ -n "$agent" ] || exit 0
-printf '%s\n' "$line" | sed 1d | exec "$(dirname "$(dirname "$(realpath "$0")")")/aoscall" "$agent" agent say --from "$agent"
+E=$(dirname "$(dirname "$(realpath "$0")")")
+AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+printf '%s\n' "$line" | sed 1d | exec "$AOS" req "$agent" agent say --from "$agent"

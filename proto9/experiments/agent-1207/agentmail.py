@@ -257,8 +257,9 @@ class MailMixin:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it, rule 7)
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
         letter.update(extra)
-        rc, said = L.call_capture(to, ['agent', 'mail', 'put'], json.dumps(letter, ensure_ascii=False).encode(),
-                                  timeout=PUT_TIMEOUT, procs=self.children, cwd=self.cwd)
+        rc, said = L.run_capture(os.path.join(to, 'agent', 'mail', '.exec'), ['put'],
+                                  json.dumps(letter, ensure_ascii=False).encode(), timeout=PUT_TIMEOUT,
+                                  procs=self.children, cwd=self.cwd)
         if rc != 0:
             L.logline('mail', f'letter {n} to {to} was not taken (exit {rc})')     # proc rule 15: no title, no text
             said = said.rstrip('\n')

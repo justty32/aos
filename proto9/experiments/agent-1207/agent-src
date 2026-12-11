@@ -6,7 +6,10 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 import agent as A
 
-S = os.path.dirname(os.path.abspath(sys.argv[0]))   # argv[0] is S/.exec: do not follow the symlink
+from aosmt import obj_of_self
+S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))   # else argv[0] is S/.exec: do not follow the symlink
+os.environ.pop('AOS_OBJ', None)
+os.environ.pop('AOS_OP', None)
 USAGE = ('usage: AOS_PROC_SELF=<absolute proc root> S   (no argv: what kernel exec does)\n'
          '       S agent ask [--queue] [--from <abs>] [-t S] [-k] [text...]\n'
          '       S agent llm | system | tools ls [-j] | tools get <name> | hook ls [-a] | hook <event> ls\n')
@@ -35,7 +38,7 @@ def main(argv):
         p = L.AP('agent ask')
         p.add_argument('--queue', action='store_true')
         p.add_argument('-t', '--timeout', type=float, default=A.ASK_TIMEOUT)
-        p.add_argument('--from', dest='frm')     # agent rule 35 (aoscall adds it from AOS_AGENT_SELF, rule 36); kept with the message
+        p.add_argument('--from', dest='frm')     # agent rule 35: kept with the message
         p.add_argument('-k', '--keep-waiting', action='store_true')   # taken for the same argv as a running ask; a one-shot
         p.add_argument('text', nargs='*')                              # has no next round, so a failed llm call fails at once
         a = L.parse_words(p, rest)     # hole 179 (choice a): flags among or after the words too

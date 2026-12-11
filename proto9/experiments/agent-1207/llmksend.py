@@ -31,7 +31,7 @@ class SendMixin:
             if name in self.keys:
                 env[m['key_to_env']] = self.keys[name]      # rule 9: a self-executed model gets the key in its env
             ns = {}
-            rc, text = L.call_capture(m['llm'][0], argv, raw, timeout=m['timeout'], cancel=cancel, env=env,
+            rc, text = L.run_capture(m['llm'][0], argv, raw, timeout=m['timeout'], cancel=cancel, env=env,
                                       procs=self.children, nostart=ns)
             if 'why' in ns:
                 return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')

@@ -1,5 +1,5 @@
-# tests/20-round15.sh: run.sh section 20 (round 15: base spec 0.3.0 call rule 4, the lookup is deep first by default) -- a running agent grows a domain in its own folder (X/llm/call), an executable put in place of X/agent/status answers, a process killed hard with its .sock left is "cannot connect" (not its old file); sourced by run.sh in order (the kernel $K, newagent). Not a script of its own.
-echo; echo "# 20. round 15: the lookup is deep first (base spec 0.3.0 call rule 4)"
+# tests/20-round15.sh: run.sh section 20 (round 15: base spec 0.3.0 call rule 4) -- a running agent grows a domain in its own folder (X/llm/call), an executable put in place of X/agent/status answers, a process killed hard with its .sock left is "cannot connect" (not its old file); sourced by run.sh in order (the kernel $K, newagent). Not a script of its own.
+echo; echo "# 20. round 15: explicit paths (base spec 0.3.0 call rule 4 became the request spec)"
 
 # --- a running agent X grows X/llm/call in its own folder (user 12-09 paragraphs 246, 247, 252) ---
 newagent; X20=$P; I20=$ID
@@ -8,25 +8,22 @@ xt "20.1 before: X llm call hi goes to X's process, which does not know llm -> 2
 mkdir -p "$X20/llm"
 printf '#!/bin/sh\n# call: grown in a running agent'"'"'s own folder (base spec 0.3.0 rule 4): prints what it got and where it runs\necho "llm/call got: $*"\n' > "$X20/llm/call"
 chmod +x "$X20/llm/call"
-xt "20.1 X adds X/llm/call (an executable) to its own folder: X llm call hi -> X/llm/call answers (deep first)" 0 '^llm/call got: hi$' "$C" "$X20" llm call hi
-xt "20.1 ... X/llm call hi -> the same" 0 '^llm/call got: hi$' "$C" "$X20/llm" call hi
-xt "20.1 ... X/llm/call hi -> the same" 0 '^llm/call got: hi$' "$C" "$X20/llm/call" hi
+xt "20.1 X adds X/llm/call (an executable) to its own folder: aos exec X/llm/call hi -> it answers" 0 '^llm/call got: hi$' "$CX" "$X20/llm/call" hi
 xt "20.1 ... X's own calls still go to its process: X agent status -> idle (X/agent/status is a plain file, it counts last)" 0 '^idle$' "$C" "$X20" agent status
 xt "20.1 ... X state -> running (X/.sock answers; X/state counts last)" 0 '^running$' "$C" "$X20" state
 xt "20.1 ... X log -> X's process answers (proc rule 16; X/log counts last)" 0 "agent: up" "$C" "$X20" log
-xt "20.2 X stopped (kernel kill): X llm call hi still runs X/llm/call (in the caller's process)" 0 '' "$C" "$K" kernel kill "$I20"
-xt "20.2 ... X llm call hi -> llm/call got: hi" 0 '^llm/call got: hi$' "$C" "$X20" llm call hi
+xt "20.2 X stopped (kernel kill): X/llm/call is still there" 0 '' "$C" "$K" kernel kill "$I20"
+xt "20.2 ... aos exec X/llm/call hi -> llm/call got: hi" 0 '^llm/call got: hi$' "$CX" "$X20/llm/call" hi
 xt "20.2 ... X state -> 127 (X/.sock was taken away and, since user 12-09 paragraph 297, X/state too)" 127 '' "$C" "$X20" state
 xt "20.3 X started again (kernel start): X/llm/call is still there" 0 '' "$C" "$K" kernel start "$I20"
 waitfor '[ -S "$X20/.sock" ] && [ -S "$X20/agent/.sock" ]' 200
-xt "20.3 ... X llm call hi -> llm/call got: hi" 0 '^llm/call got: hi$' "$C" "$X20" llm call hi
+xt "20.3 ... aos exec X/llm/call hi -> llm/call got: hi" 0 '^llm/call got: hi$' "$CX" "$X20/llm/call" hi
 xt "20.3 ... X agent status -> idle (its process)" 0 '^idle$' "$C" "$X20" agent status
 # an executable in place of X/agent/status: it answers X agent status (rule 4: who can write the folder can replace a sub-command)
 mv "$X20/agent/status" "$W/status20.keep"
 printf '#!/bin/sh\necho "replaced status: $*"\n' > "$X20/agent/status"; chmod +x "$X20/agent/status"
-xt "20.4 X/agent/status replaced by an executable: X agent status -> it answers, not the agent (base spec 0.3.0 rule 4, .exec nothing apart)" 0 '^replaced status: $' "$C" "$X20" agent status
-xt "20.4 ... X/agent status -> it too" 0 '^replaced status: $' "$C" "$X20/agent" status
-xt "20.4 ... X agent status -j -> it gets -j" 0 '^replaced status: -j$' "$C" "$X20" agent status -j
+xt "20.4 X/agent/status replaced by an executable: aos exec X/agent/status -> it answers" 0 '^replaced status: $' "$CX" "$X20/agent/status"
+xt "20.4 ... aos exec X/agent/status -j -> it gets -j" 0 '^replaced status: -j$' "$CX" "$X20/agent/status" -j
 rm -f "$X20/agent/status"; mv "$W/status20.keep" "$X20/agent/status"
 xt "20.4 ... put back as the plain file: X agent status -> the agent again" 0 '^idle$' "$C" "$X20" agent status
 xt "20.4 ... (stop X: rm --kill)" 0 '' "$C" "$K" kernel rm --kill "$I20"
@@ -47,7 +44,7 @@ xt "20.5 ... X21 state -> 126 cannot connect (X21/.sock is callable, so X21/stat
 xt "20.5 ... X21 agent status -> 126 cannot connect (X21/agent/.sock), not the old 'idle'" E126 'connect' "$C" "$X21" agent status
 xt "20.5 ... K20 kernel ls -> 126 too" E126 'connect' "$C" "$K20" kernel ls
 rm -f "$X21/.sock" "$X21/agent/.sock" "$X21"/kernel/*.sock "$X21/kernel/.sock" "$K20/.sock" "$K20"/kernel/*.sock "$K20/kernel/.sock"
-xt "20.5 ... with the .sock files taken away by hand: X21 state prints the file (what the proc wrote last)" 0 '^running$' "$C" "$X21" state
+xt "20.5 ... with the .sock files taken away by hand: X21/state is a plain file, cat prints it" 0 '^running$' cat "$X21/state"
 
 # --- an llm that answers 3 (taken, no answer yet), then fails, then answers (agent rules 14, 30, 31: a parked round, retry
 # while the llm fails, more words join it) ---
@@ -84,9 +81,9 @@ xt "20.8 ... a flag after the first word is a flag (hole 179; round 15 took it a
 xt "20.8 ... say too, after --" 0 '^m[0-9]+$' "$C" "$A20" agent say -- note --queue is a word
 SD20=$(printf '%s\n' "$OUT" | tail -1)
 xt "20.8 ... (its answer)" 0 '^echo: note --queue is a word$' "$C" "$A20" agent listen "$SD20"
-xt "20.8 ... aoscall adds --from when a --from is only in the words after -- (agent rule 36)" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A20" agent ask -- tell --from x
+xt "20.8 ... a --from that is only in the words after -- is not a --from (agent rule 36: nothing is added any more)" 0 '^echo: tell --from x$' env AOS_AGENT_SELF=/some/self "$C" "$A20" agent ask -- tell --from x
 "$C" "$A20" agent history ls > "$W/h20.txt" 2>&1
-c "20.8 ... (in the history: from /some/self, the words as they are)" grep -q "user (from /some/self)${TAB}tell --from x" "$W/h20.txt"
+c "20.8 ... (in the history: the words as they are; nothing is added any more: no from)" bash -c 'grep -q "tell --from x" "$0" && ! grep -q "(from /some/self)" "$0"' "$W/h20.txt"
 
 # --- eca 0.4.0 rule 6: while the screen is open, the llm path is blocked (no CLI started), non-0 not 3 ---
 mkdir -p "$W/eca20/bin"
@@ -118,7 +115,7 @@ c "20.9 ... no CLI started" [ ! -s "$W/eca20/ran.log" ]
 waitfor '"$C" "$E20" agent status | grep -q "^waiting: "' 200
 xt "20.9 ... the words are kept (waiting: <id>)" 0 '^waiting: ' "$C" "$E20" agent status
 LET20='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail while the screen is open", "text": "body"}'
-IN=$LET20 xt "20.9 ... mail still goes into the mailbox (put -> 0)" 0 '' "$C" "$E20" agent mail put
+IN=$LET20 xt "20.9 ... mail still goes into the mailbox (put -> 0)" 0 '' "$CX" "$E20/agent/mail" put
 xt "20.9 ... (mail ls lists it)" 0 'mail while the screen is open' "$C" "$E20" agent mail ls
 c "20.9 ... the new-mail notice (the source's notify hook says it) goes with the stopped round and is blocked too: waiting: 2 ids" waitfor '"$C" "$E20" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
 tmux -L "$SN20" kill-session -t "=$SN20"

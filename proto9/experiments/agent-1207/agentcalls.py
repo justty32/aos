@@ -164,7 +164,7 @@ class CallsMixin:
                 if bad:
                     return reply(out, *bad)
                 path = os.path.normpath(rest[1])
-                if not L.resolve(path, []):
+                if not L.runnable(path):
                     return reply(out, 1, f'cannot call {path}')
                 with self.cv:
                     self.llm = [path] + rest[2:]

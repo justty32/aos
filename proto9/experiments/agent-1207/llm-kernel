@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# llm-kernel: the llm kernel L of the agent-1207 prototype (spec-1208 llm-kernel.md, now llm kernel 0.3.0, on proc.md, hook.md, llm.md and the base spec's call rules) -- the `.exec` of a source folder S (S/.exec is a symlink to this file; S/llm/conf.json is its list of models and presets, the way to register them here, read at each start): run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and L/llm/.sock; the proc's calls (ctl stop, state, log) and "llm models|presets|status|call|queue|tokens|hook ...". A call goes through: its argv and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" sending at once, first come first sent), then the model -- another llm (a root and its argv; the key in its env) or an OpenAI chat completions URL asked by L itself (the key in the Authorization header). Exit codes: 0 answered, 1 not answered (the model failed, L stopping), 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: read from a 0600 file outside any root or from L's own env, never in argv, stdin, stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends (but a bad call) adds one JSON line to L/llm/ledger/<UTC date>; "llm tokens" adds them up. The proc's state (L/state): running, stopping; the llm kernel's own status ("llm status" = "llm state", the readable file L/llm/status, llm kernel 0.3.0): idle, busy, stopping, taken away when L ends (user 12-10 paragraph 343: who writes it takes it away); log lines "<time> llm: ..." on stderr (L/log), never the conversation. The parts are mixins: llmkconf (models, presets, reading a call), llmksend (the model, the ledger), prochook (hooks, shared with webchat), with the shared constants in llmkbase (split 12-09, the 300-line limit).
+# llm-kernel: the llm kernel L of the agent-1207 prototype (spec-1208 llm-kernel.md, now llm kernel 0.3.0, on proc.md, hook.md, llm.md and the base spec's operation and request rules) -- the `.exec` of a source folder S (S/.exec is a symlink to this file; S/llm/conf.json is its list of models and presets, the way to register them here, read at each start): run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and L/llm/.sock; the proc's calls (ctl stop, state, log) and "llm models|presets|status|call|queue|tokens|hook ...". A call goes through: its argv and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" sending at once, first come first sent), then the model -- another llm (a root and its argv; the key in its env) or an OpenAI chat completions URL asked by L itself (the key in the Authorization header). Exit codes: 0 answered, 1 not answered (the model failed, L stopping), 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: read from a 0600 file outside any root or from L's own env, never in argv, stdin, stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends (but a bad call) adds one JSON line to L/llm/ledger/<UTC date>; "llm tokens" adds them up. The proc's state (L/state): running, stopping; the llm kernel's own status ("llm status" = "llm state", the readable file L/llm/status, llm kernel 0.3.0): idle, busy, stopping, taken away when L ends (user 12-10 paragraph 343: who writes it takes it away); log lines "<time> llm: ..." on stderr (L/log), never the conversation. The parts are mixins: llmkconf (models, presets, reading a call), llmksend (the model, the ledger), prochook (hooks, shared with webchat), with the shared constants in llmkbase (split 12-09, the 300-line limit).
 import json, os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import aoslib as L
+from aosmt import obj_of_self
 import proclib as P
 from llmkbase import EVENTS, LIMIT, KILL_GRACE, DAY_RE, USAGE, Bad, utc_day
 from llmkconf import ConfMixin
@@ -221,7 +222,9 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
 
 
 def main(argv):
-    S = os.path.dirname(os.path.abspath(sys.argv[0]))      # S/.exec: do not follow the symlink
+    S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))      # else S/.exec: do not follow the symlink
+    os.environ.pop('AOS_OBJ', None)
+    os.environ.pop('AOS_OP', None)
     root = os.environ.get(P.PROC_ENV, '')
     if argv or not root.startswith('/'):
         sys.stdout.write(L.err_text(f'llm-kernel: run me as the .exec of a source folder S (S/llm/conf.json lists the '

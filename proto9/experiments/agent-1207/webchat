@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.1.0, on proc.md, hook.md and the base spec's call rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat new|send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such conversation, 5 a person is needed. W/webchat/status: offline (second line: why), idle, busy, stopping -- taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/convs.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a conversation (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcconv (conversations and send), wcpage (the tab), prochook (hooks, shared with the llm kernel).
+# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.1.0, on proc.md, hook.md and the base spec's operation and request rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat new|send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such conversation, 5 a person is needed. W/webchat/status: offline (second line: why), idle, busy, stopping -- taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/convs.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a conversation (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcconv (conversations and send), wcpage (the tab), prochook (hooks, shared with the llm kernel).
 import os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import aoslib as L
+from aosmt import obj_of_self
 import proclib as P
 import wcconf
 from wcbase import FEATURES, USAGE, Bad
@@ -144,7 +145,9 @@ class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
 
 
 def main(argv):
-    S = os.path.dirname(os.path.abspath(sys.argv[0]))      # S/.exec: do not follow the link
+    S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))      # else S/.exec: do not follow the link
+    os.environ.pop('AOS_OBJ', None)
+    os.environ.pop('AOS_OP', None)
     root = os.environ.get(P.PROC_ENV, '')
     if argv or not root.startswith('/'):
         sys.stdout.write(L.err_text(f'webchat: run me as the .exec of a source folder S (S/webchat/conf.json holds the '

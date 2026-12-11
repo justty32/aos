@@ -1,8 +1,9 @@
 # aosdata.py: reading what a source folder and a tool hold (from aoslib.py, 12-09) -- the find-a-file rule and role JSON (agent source), a small JSON Schema subset (validate), tooldef reading (read_tooldef, TOOL_NAME).
 import json, os, re, subprocess
 
-from aoscaller import call_capture
-from aosfind import method
+import aospath
+from aoscaller import run_capture
+from aosmt import runnable
 
 
 # ---------- agent source v0.1.3: find-a-file rule, role JSON ----------
@@ -115,17 +116,17 @@ def read_tooldef(target, timeout=10):
     """tooldef 0.3.0 rule 1. Folder: X/tooldef.json and X itself callable. File: callable (a plain file that cannot
     be run is no tool), `X tooldef` prints the JSON on stdout (stderr apart). Raises ValueError."""
     if os.path.isdir(target):
-        if not method(target):
-            raise ValueError(f'{target}: folder has no .exec or .sock (cannot be called)')
+        if not runnable(target):
+            raise ValueError(f'{target}: folder has no exec metatable (cannot be run)')
         try:
             with open(os.path.join(target, 'tooldef.json'), encoding='utf-8') as fh:
                 td = json.load(fh)
         except (OSError, ValueError) as e:
             raise ValueError(f'{target}/tooldef.json: {e}')
     else:
-        if not method(target):
-            raise ValueError(f'{target}: not executable and not a socket')
-        rc, out = call_capture(target, ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only (0.3.0)
+        if not runnable(target):
+            raise ValueError(f'{target}: not executable (cannot be run)')
+        rc, out = run_capture(target, ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only (0.3.0)
         if rc != 0:
             raise ValueError(f'`{target} tooldef` exited {rc}: {out.strip()[:200]}')
         try:

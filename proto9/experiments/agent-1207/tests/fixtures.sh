@@ -45,7 +45,7 @@ cat > "$W/t/emitter" <<EOF
 if [ "\$1" = tooldef ]; then
   echo '{"name": "emitter", "description": "Emit from_tool.", "inputSchema": {"type": "object"}}'; exit 0
 fi
-cat >/dev/null; printf '{"from": "tool"}' | "$ME/aoscall" "\$AOS_AGENT_SELF" agent emit from_tool && echo emitted
+cat >/dev/null; printf '{"from": "tool"}' | "$AOSD/aos" req "\$AOS_AGENT_SELF" agent emit from_tool && echo emitted
 EOF
 cat > "$W/t/selfenv" <<'EOF'
 #!/bin/sh
@@ -96,9 +96,7 @@ s = HTTPServer(('127.0.0.1', 0), H)
 open(os.path.join(D, 'oai.port.tmp'), 'w').write(str(s.server_address[1])); os.replace(os.path.join(D, 'oai.port.tmp'), os.path.join(D, 'oai.port'))
 s.serve_forever()
 EOF
-mkdir -p "$W/look/sub" "$W/deep/sub" "$W/badaosm/sub" "$W/shallow/sub"
-for d in look deep badaosm shallow; do printf '#!/bin/sh\necho "%s-exec: $*"\n' "$d" > "$W/$d/.exec"; printf '#!/bin/sh\necho "sub-exec: $*"\n' > "$W/$d/sub/.exec"; echo "notes text" > "$W/$d/notes"; chmod +x "$W/$d/.exec" "$W/$d/sub/.exec"; done
-echo '{"lookup": "deep"}' > "$W/deep/.aosm"; echo 'not json' > "$W/badaosm/.aosm"; echo '{"lookup": "shallow"}' > "$W/shallow/.aosm"
+mkdir -p "$W/look/sub"; d=look; printf '#!/bin/sh\necho "%s-exec: $*"\n' "$d" > "$W/$d/.exec"; printf '#!/bin/sh\necho "sub-exec: $*"\n' > "$W/$d/sub/.exec"; chmod +x "$W/$d/.exec" "$W/$d/sub/.exec"
 cat > "$W/ioserver.py" <<'PYEOF'
 # ioserver.py: serves BASE+"in" / BASE+"out" (call format 3b, two FIFOs): reads one request until the writer closes .in,
 # replies "io argv=[line 1] stdin=[the rest]" on .out, then the trailer "\0exit 0\n" (v0.0.9 rule 6; not with MODE
@@ -222,3 +220,6 @@ chmod +x "$W"/h/* "$W/t/touch" "$W/t/dump" "$W/t/emitter" "$W/t/selfenv" "$W/err
 waitfor '[ -S "$K/.sock" ]' || { echo "kernel did not come up"; exit 1; }
 ln -s "$K/.sock" "$W/both/.sock"; ln -s "$K/.sock" "$W/iosock/.sock"
 newagent() { x "$C" "$K" kernel exec "${1:-$S}"; ID=$(printf '%s\n' "$OUT" | tail -1); P=$K/kernel/procs/$ID; }
+# sockprog SOCK: a one-line shell $W/sp/<same file name> that sends the request words to SOCK (aos req); prints its path.
+# A hook, tool or llm is registered as a program, so a .sock is registered through a shell like this one.
+sockprog() { local p=$W/sp/$(basename "$1"); mkdir -p "$W/sp"; printf '#!/bin/sh\nexec "%s/aos" req "%s" "$@"\n' "$AOSD" "$1" > "$p"; chmod +x "$p"; printf '%s\n' "$p"; }

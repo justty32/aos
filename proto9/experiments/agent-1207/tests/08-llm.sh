@@ -50,8 +50,8 @@ xt "8.3 ... the waiting ones are cancelled with it" E '^error: cancelled$' "$C" 
 x "$C" "$P7" agent history ls -a
 c "8.3 ... and their lines leave the history too ($((NX - 2)) lines)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = "$1" ] && ! printf "%s\n" "$0" | grep -qE "anything|then cancelled|rides along"' "$OUT" "$((NX - 2))"
 SF=$W/src-fail; mkdir -p "$SF/agent"; ln -s "$ME/agent-src" "$SF/.exec"; echo "$ME/fake-llm --fail" > "$SF/agent/llm"
-s0=$(date +%s%N); x "$C" "$SF" agent ask hi; MS=$(ms $s0)
+s0=$(date +%s%N); x "$CX" "$SF" agent ask hi; MS=$(ms $s0)
 t "8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no next sentence can come; ours)" E1 '^error: llm failed: fake-llm: told to fail'
 c "8.3 ... ($MS ms)" [ "$MS" -lt 3000 ]
-x "$C" "$SF" agent ask -k hi
+x "$CX" "$SF" agent ask -k hi
 t "8.3 ... -k too: a one-shot has no next round, so it still fails at once (ours)" E1 '^error: llm failed: fake-llm: told to fail'

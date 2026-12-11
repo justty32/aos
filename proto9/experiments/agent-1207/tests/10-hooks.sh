@@ -94,24 +94,24 @@ xt "10.7 a tool is called with its args only (no \"agent\")" 0 '^tool results: d
 c "10.7 ... its stdin was exactly the args" [ "$(cat "$W/t/dump.out")" = '{"k": 1}' ]
 SH=$W/src-h; mkdir -p "$SH/agent/hooks/received/notify"; ln -s "$ME/agent-src" "$SH/.exec"; echo "$ME/fake-llm" > "$SH/agent/llm"
 ln -s "$W/h/log-ev" "$SH/agent/hooks/received/notify/log-ev"; : > "$W/hooklog"
-xt "10.7 a one-shot S agent ask fires hooks too" 0 '^echo: once$' "$C" "$SH" agent ask once
+xt "10.7 a one-shot S agent ask fires hooks too" 0 '^echo: once$' "$CX" "$SH" agent ask once
 c "10.7 ... with \"agent\": null (a one-shot has no root; our choice)" waitfor 'jl "[e[\"agent\"] for e in L if e.get(\"event\") == \"received\" and e.get(\"text\") == \"once\"] == [None]"'
 newagent; PS=$P
-"$C" "$PS" agent hook before_received add -b "$W/sk/hook-deny.sock" >/dev/null
+"$C" "$PS" agent hook before_received add -b "$(sockprog "$W/sk/hook-deny.sock")" >/dev/null
 xt "10.10 a blockable hook over .sock: trailer 1 blocks, its reply is the reason (v0.1.5 over .sock)" E1 '^error: not taken: the before_received hook "hook-deny\.sock" blocked it: deny from sock$' "$C" "$PS" agent say anything
-"$C" "$PS" agent hook before_received rm hook-deny.sock; "$C" "$PS" agent hook before_received add -b "$W/sk/hook-pass.sock" >/dev/null
+"$C" "$PS" agent hook before_received rm hook-deny.sock; "$C" "$PS" agent hook before_received add -b "$(sockprog "$W/sk/hook-pass.sock")" >/dev/null
 xt "10.10 ... trailer 0 lets it through" 0 '^m[0-9]+$' "$C" "$PS" agent say anything
-"$C" "$PS" agent hook before_received rm hook-pass.sock; "$C" "$PS" agent hook before_received add -b "$W/sk/hook-crash.sock" >/dev/null
-xt "10.10 ... a .sock hook that closes with nothing (no trailer: 125) blocks too, the note is the reason" E1 '^error: not taken: the before_received hook "hook-crash\.sock" blocked it: error: the reply from .*hook-crash\.sock ended without its closing' "$C" "$PS" agent say anything
+"$C" "$PS" agent hook before_received rm hook-pass.sock; "$C" "$PS" agent hook before_received add -b "$(sockprog "$W/sk/hook-crash.sock")" >/dev/null
+xt "10.10 ... a .sock hook that closes with nothing (no trailer: 125) blocks too, the note is the reason" E1 '^error: not taken: the before_received hook "hook-crash\.sock" blocked it: aos: the reply from .*hook-crash\.sock ended without its closing' "$C" "$PS" agent say anything
 "$C" "$PS" agent hook before_received rm hook-crash.sock
-"$C" "$PS" agent llm set "$W/sk/llm-fail.sock"; x "$C" "$PS" agent ask hi; IS=$(idof)
+"$C" "$PS" agent llm set "$(sockprog "$W/sk/llm-fail.sock")"; x "$C" "$PS" agent ask hi; IS=$(idof)
 t "10.10 an llm over .sock with trailer 1: not asked (v0.1.3 over .sock) -> ask 3, the reason as it is (two lines)" T '^llm failed: sock llm down$'
 c "10.10 ... line 2 is the reason's second line; the last line is the id ($IS)" [ "$(printf '%s\n' "$OUT" | sed -n 2p)" = 'second line' ] && lastis "$IS"
 xt "10.10 ... the status waiting: line puts the reason on one line" 0 "^waiting: $IS \(their round stopped: llm failed: sock llm down second line;" "$C" "$PS" agent status
-"$C" "$PS" agent llm set "$W/sk/llm-ok.sock"
+"$C" "$PS" agent llm set "$(sockprog "$W/sk/llm-ok.sock")"
 xt "10.10 ... an llm over .sock with trailer 0 answers (and takes the stopped one along)" 0 '^from the sock llm$' "$C" "$PS" agent ask -t 5 again
 xt "10.10 ... listen on the stopped one gets it too" 0 '^from the sock llm$' "$C" "$PS" agent listen "$IS"
 "$C" "$PS" ctl stop >/dev/null
-SO=$W/src-sockllm; mkdir -p "$SO/agent"; ln -s "$ME/agent-src" "$SO/.exec"; echo "$W/sk/llm-fail.sock" > "$SO/agent/llm"
-xt "10.10 a one-shot S agent ask whose llm fails: 1 (never 3), the reason on one line" E1 '^error: llm failed: sock llm down second line$' "$C" "$SO" agent ask hi
+SO=$W/src-sockllm; mkdir -p "$SO/agent"; ln -s "$ME/agent-src" "$SO/.exec"; echo "$(sockprog "$W/sk/llm-fail.sock")" > "$SO/agent/llm"
+xt "10.10 a one-shot S agent ask whose llm fails: 1 (never 3), the reason on one line" E1 '^error: llm failed: sock llm down second line$' "$CX" "$SO" agent ask hi
 c "10.10 ... (one line)" [ "$(lines)" = 1 ]

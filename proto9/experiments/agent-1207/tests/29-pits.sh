@@ -1,4 +1,4 @@
-# tests/29-pits.sh: run.sh section 29 (12-09, user paragraph 297, line p9-kernlib-split-1209): three pits a first-time user fell into -- a proc that ended leaves no X/state (nor X/agent/status) saying it is still there, so "X state" is not answered (127); a tool or hook link to nothing in a source folder is warned about (S commands on stderr, the running agent in its status and log); aoscall on a file with the execute bit that is no program says one line, no traceback. Sourced by run.sh in order. Not a script of its own.
+# tests/29-pits.sh: run.sh section 29 (12-09, user paragraph 297, line p9-kernlib-split-1209): three pits a first-time user fell into -- a proc that ended leaves no X/state (nor X/agent/status) saying it is still there, so "X state" is not answered (127); a tool or hook link to nothing in a source folder is warned about (S commands on stderr, the running agent in its status and log); aos on a file with the execute bit that is no program says one line, no traceback. Sourced by run.sh in order. Not a script of its own.
 echo; echo "# 29. pits: a stopped proc's state, broken links in a source, a text file with the execute bit"
 
 # --- an ended proc's state ---
@@ -39,7 +39,7 @@ c "29.5 ... (the hook one too)" has "warning: source hook $S29/agent/hooks/done/
 c "29.5 ... X/log has them from the start" eval 'grep -q "agent: warning: source tool skipped: .*gone: a link to nothing" "$X29/log" && grep -q "agent: warning: source hook .*gonehook: a link to nothing" "$X29/log"'
 "$C" "$K" kernel rm --kill "$I29" > /dev/null
 
-# --- aoscall on a text file with the execute bit ---
+# --- aos exec on a text file with the execute bit ---
 printf 'just text\n' > "$W/text29"; chmod +x "$W/text29"
-xt "29.6 aoscall <a text file with the execute bit> -> 126, one line in English" 126 "^error: aoscall: cannot run $W/text29: Exec format error" "$C" "$W/text29"
+xt "29.6 aos exec <a text file with the execute bit> -> 126, one line in English" 126 "^aos: cannot run $W/text29: Exec format error" "$CX" "$W/text29"
 c "29.6 ... no Python traceback, one line" eval '! printf "%s\n" "$OUT" | grep -q Traceback && [ "$(lines)" = 1 ]'

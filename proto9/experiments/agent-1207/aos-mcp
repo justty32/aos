@@ -11,7 +11,9 @@ NAME = 'aos-mcp'
 TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef 0.3.0 rule 1: a name the agent gives that is not this is left out
 PROTOCOL = '2025-06-18'          # answered when the client names no version
 HERE = os.path.dirname(os.path.realpath(__file__))
-AOSCALL = os.path.join(HERE, 'aoscall')
+sys.path.insert(0, HERE)
+import aoslib as L
+AOS = L.AOS_BIN
 USAGE = ('usage: aos-mcp [X]   (X: the root of a running agent, an absolute path; none: $AOS_AGENT_SELF) -- '
          'serves X\'s tools (X agent tools ls -j / X agent tools call) as MCP tools over stdio')
 
@@ -38,12 +40,12 @@ class Server:
 
     # ----- the agent -----
     def run(self, argv, stdin=b'', job=None):
-        """aoscall X <argv> -> (exit code, stdout text). A job gets the process, so a cancel can close it."""
+        """aos req X <argv> -> (exit code, stdout text). A job gets the process, so a cancel can close it."""
         try:
-            p = subprocess.Popen([AOSCALL, self.root] + argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            p = subprocess.Popen([AOS, 'req', self.root] + argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT)
         except OSError as e:
-            return 127, f'{NAME}: cannot run {AOSCALL}: {e}\n'
+            return 127, f'{NAME}: cannot run {AOS}: {e}\n'
         if job is not None:
             with self.jobs_lock:
                 job['proc'] = p
@@ -148,7 +150,7 @@ class Server:
             job['cancelled'] = True
             p = job['proc']
         if p is not None and p.poll() is None:
-            p.terminate()        # aoscall ends: the connection closes whole (tools-call rule 4)
+            p.terminate()        # aos req ends: the connection closes whole (tools-call rule 4)
 
     def serve(self):
         for line in sys.stdin:

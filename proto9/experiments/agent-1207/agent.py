@@ -6,7 +6,7 @@ import aoslib as L
 import kernlib
 import agentmail
 import agentcalls, agentcompact, agentctl, agentgoal, agenthook, agentround, agenttalk, agenttools, agentusage
-import agenteca, agentext, agentwca
+import agenteca, agentext, agentwca, ecalib
 from agentbase import (ASK_TIMEOUT, HOOK_ENV, LOG, MAIL_EXEC, MAX_WARNINGS, PROC_ENV, SELF_ENV, TAKEN, TIMED_OUT,
                        drop_files, from_check, log, read_text, write_file)     # agent-src reads some of these off agent
 from agentsrc import hook_lines, load_source, tool_get, tool_jsons, tool_lines     # agent-src reads some of these off agent
@@ -206,7 +206,7 @@ def place_mail_exec(proc):
 def run(S, proc):
     """`S/.exec` with no argv and AOS_PROC_SELF=PROC (kernel v0.1.0): become a running agent with S's defaults (and what
     it had when it last stopped, PROC/agent/save.json: kernel start / wake, agent v0.1.9), serving PROC/.sock (all argv),
-    PROC/agent/.sock (argv after "agent", so PROC/agent is a root too: rule 4 looks down only) and, as a kernel for its
+    PROC/agent/.sock (argv after "agent", so PROC/agent is a root too) and, as a kernel for its
     subagents (agent v0.1.10), PROC/kernel/; writing PROC/state (the proc's), PROC/agent/status (the agent's) and its own
     log PROC/log, until ctl stop or SIGTERM. cwd (proc v0.1.2; the agent has none of its own, running body v0.1.13): a
     "cwd set" kept from before (v0.1.9) > the cwd it was started in (kernel exec --cwd, else PROC: kernel v0.1.5)."""
@@ -218,7 +218,7 @@ def run(S, proc):
     LOG['on'] = True
     write_file(os.path.join(proc, 'state'), 'running\n', ad)
     sl = os.path.join(proc, 'status')
-    if os.path.islink(sl):       # rounds 1-8 kept a link PROC/status -> state; the top level holds proc entries only now (the recommended layout, base spec 0.2.0 call rule 9)
+    if os.path.islink(sl):       # rounds 1-8 kept a link PROC/status -> state; the top level holds proc entries only now (the recommended layout, request spec rule 9)
         os.unlink(sl)
     if not os.path.lexists(os.path.join(ad, 'state')):      # agent: state = status
         os.symlink('status', os.path.join(ad, 'state'))
@@ -235,6 +235,8 @@ def run(S, proc):
     a.wca_after_start()          # wca rule 17: a wca without compact says so (agentwca)
     a.update_state()
     place_mail_exec(proc)
+    if a.eca_cli() is not None:      # an eca agent has its attach program X/eca/.exec from the start (eca rule 1, -a)
+        ecalib.eca_dir(proc)
     a.timer = TimerLink(a)       # started after started (agent rule 53); a timer call before that waits for it
     sp, asp = os.path.join(proc, '.sock'), os.path.join(ad, '.sock')
 
@@ -269,7 +271,7 @@ def run(S, proc):
     a.timer.join(5)
     # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
     # the subagents go to sleep with it (they wake when it starts again)
-    L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away (call rule 3)
+    L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away (request spec rule 3)
     a.kernel_down()
     a.wait_hooks(2)
     a.screen_stop_wait(5)    # eca (user 12-09 paragraph 294): its screen closes with it (started by stop())

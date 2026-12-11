@@ -7,4 +7,6 @@ try:
 except Exception:
     pass')
 [ -n "$1" ] || exit 0
-exec "$(dirname "$(dirname "$(realpath "$0")")")/aoscall" "$1" agent goal remind --tools "${2:-0}" </dev/null
+E=$(dirname "$(dirname "$(realpath "$0")")")
+AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+exec "$AOS" req "$1" agent goal remind --tools "${2:-0}" </dev/null

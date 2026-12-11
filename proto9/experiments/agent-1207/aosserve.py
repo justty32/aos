@@ -1,10 +1,11 @@
 # aosserve.py: the server side of a .sock (from aoslib.py, 12-09) -- read the first line (rule 3a), run the handler, send the trailer (rule 6); stop listening, end the calls in flight and wait for them.
 import os, socket, threading, time
 
-from aosargs import BAD_LINE_RC, LineError, UsageError, bad_line_text, err_text, read_argv_line
-from aosfind import unix_addr
+import aospath
+from aosargs import UsageError
+from aoswire import BAD_LINE_RC, LineError, bad_line_text, err_text, read_argv_line, trailer
+from aosreq import unix_addr
 from aoslog import logline
-from aostrail import trailer
 
 
 # ---------- server side of .sock ----------

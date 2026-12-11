@@ -20,7 +20,7 @@ c "15.5 ... no automatic retry: the llm was asked once for that round (one llm_f
 "$C" "$PH" agent tools add --name echo2 --desc - "$ME/tools/echo" <<< 'An echo with my own words.' >/dev/null
 xt "15.5 agent rule 18: tools ls -j: one tooldef JSON a line, as sent to the model" 0 '^\{"name": "echo2", "description": "An echo with my own words\.", "inputSchema": ' "$C" "$PH" agent tools ls -j
 c "15.5 ... every line is a tooldef (name, description, inputSchema)" python3 -c 'import json,sys; L=[json.loads(l) for l in sys.argv[1].splitlines()]; assert L and all(set(t) == {"name","description","inputSchema"} for t in L), L; assert {t["name"] for t in L} == {"echo","add","echo2"}' "$OUT"
-xt "15.5 ... S agent tools ls -j (agent rule 18)" 0 '^\{"name": "add", ' "$C" "$S" agent tools ls -j
+xt "15.5 ... S agent tools ls -j (agent rule 18)" 0 '^\{"name": "add", ' "$CX" "$S" agent tools ls -j
 c "15.5 ... (two lines: add, echo)" [ "$(lines)" = 2 ]
 for ev in started parked llm; do xt "15.5 agent rules 19-21, 30, 41: emit $ev -> 1 (a built-in name)" E1 "cannot emit \"$ev\": the 12 built-in events" "$C" "$PH" agent emit "$ev"; done
 xt "15.5 ... hook on llm (rule 41; the usage section is round 12): it can be hung (the agent does not fire it yet)" 0 '' "$C" "$PH" agent hook llm add "$W/h/log-ev"
@@ -40,7 +40,7 @@ c "15.5 ... and on every start again (kernel start): init false" waitfor '[ "$(s
 "$C" "$K" kernel sleep "$IST"; echo 'not json' > "$PST/agent/save.json"; "$C" "$K" kernel wake "$IST"
 c "15.5 ... wake with nothing readable kept: from the source again, init true" waitfor '[ "$(sed -n 3p "$W/started.log" | grep -c "\"init\": true")" = 1 ]'
 c "15.5 ... (the hook can call back: the agent answers it)" bash -c '"$0" "$1" agent status | head -1 | grep -qx idle' "$C" "$PST"
-: > "$W/started.log"; "$C" "$SST" agent ask one-shot >/dev/null
+: > "$W/started.log"; "$CX" "$SST" agent ask one-shot >/dev/null
 c "15.5 ... a one-shot S agent ask fires no started (agent rule 21)" [ ! -s "$W/started.log" ]
 
 # before_tool -b can change the args (agent rules 22-25)
@@ -148,20 +148,20 @@ printf 'show from\n' | "$C" "$PF" agent chat --from /chat/root > "$W/chatfrom.ou
 c "15.5 ... chat --from: for every line it reads" [ "$(cat "$W/chatfrom.out")" = "from=/chat/root" ]
 cat > "$W/t/sayto" <<EOF
 #!/bin/sh
-# sayto: tool (one file): says its "text" to the agent in $W/sayto.target with aoscall (which adds --from \$AOS_AGENT_SELF)
+# sayto: tool (one file): says its "text" to the agent in $W/sayto.target with aos req; the tool gives --from \$AOS_AGENT_SELF itself
 if [ "\$1" = tooldef ]; then
   echo '{"name": "sayto", "description": "Say to another agent.", "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}}'; exit 0
 fi
-t=\$(python3 -c 'import json,sys; print(json.load(sys.stdin)["text"])'); "$ME/aoscall" "\$(cat $W/sayto.target)" agent ask "\$t"
+t=\$(python3 -c 'import json,sys; print(json.load(sys.stdin)["text"])'); "$AOSD/aos" req "\$(cat $W/sayto.target)" agent ask --from "\$AOS_AGENT_SELF" "\$t"
 EOF
 chmod +x "$W/t/sayto"; echo "$PF" > "$W/sayto.target"
 "$C" "$PB" agent tools add "$W/t/sayto" >/dev/null
-xt "15.5 agent rule 36: a tool of agent B asks agent F (aoscall, no --from)" 0 '^tool results: from=' "$C" "$PB" agent ask 'use sayto {"text": "show from"}'
-c "15.5 ... aoscall added --from \$AOS_AGENT_SELF: F saw B as the sender" has "tool results: from=$PB"
+xt "15.5 agent rule 36: a tool of agent B asks agent F (aos req; the tool gives --from itself)" 0 '^tool results: from=' "$C" "$PB" agent ask 'use sayto {"text": "show from"}'
+c "15.5 ... the tool gives --from \$AOS_AGENT_SELF itself: F saw B as the sender" has "tool results: from=$PB"
 x env AOS_AGENT_SELF=/me/myself "$C" "$PF" agent ask --from /given/one hi; x "$C" "$PF" agent history ls -n 2
 c "15.5 ... a --from given is kept as it is" bash -c 'printf "%s\n" "$0" | grep -q "(from /given/one)"' "$OUT"
 x env AOS_AGENT_SELF=/me/myself "$C" "$PF/agent" ask hi; x "$C" "$PF" agent history ls -n 2
-c "15.5 ... the cut X/agent say gets it too" bash -c 'printf "%s\n" "$0" | grep -q "(from /me/myself)"' "$OUT"
+c "15.5 ... nothing is added any more (X/agent ask with AOS_AGENT_SELF set): no from" bash -c '! printf "%s\n" "$0" | grep -q "(from /me/myself)"' "$OUT"
 
 # stopped while callers wait (agent rules 26, 43-50)
 newagent; PW=$P; IW=$ID
@@ -218,16 +218,16 @@ c "15.6 ... done's tools does not count them (0 tool calls in that round)" waitf
 ( "$C" "$PT" agent tools call sleep <<< '{"seconds": 25}' > "$W/tc2.out"; echo "rc=$?" >> "$W/tc2.out" ) & TCP=$!
 waitfor '[ -n "$(pgrep -f "$ME/tools/sleep/.exec")" ]'
 TSP=$(pgrep -f "$ME/tools/sleep/.exec" | head -1)
-pkill -f "aoscall $PT agent tools call sleep"
+pkill -f "aos req $PT agent tools call sleep"
 c "15.6 tools-call rule 4: the caller closed the connection -> the agent stops the tool" waitfor 'gone "$TSP"' 100
 c "15.6 ... and still fires the event tool (not ok)" waitfor "jl 'any(e.get(\"event\") == \"tool\" and e.get(\"name\") == \"sleep\" and e.get(\"ok\") is False for e in L)'"
 ( "$C" "$PT" agent tools call sleep <<< '{"seconds": 25}' > "$W/tc3.out"; echo "rc=$?" >> "$W/tc3.out" ) &
 waitfor '[ -n "$(pgrep -f "$ME/tools/sleep/.exec")" ]'
 xt "15.6 tools-call rule 3: ctl stop with a tools call running -> 0" 0 '' "$C" "$PT" ctl stop
 c "15.6 ... the call ends with 4 and a line in English (the agent stopped the tool), trailer and all (not 125)" waitfor 'grep -q "^rc=4$" "$W/tc3.out" && grep -q "^tools call: the agent stopped the tool (the agent is stopping); it may have done part of it\.$" "$W/tc3.out"' 100
-xt "15.6 tools-call rule 8: S agent tools call -> 2 (a source runs no tools)" E2 'an agent source is read-only and runs no tools' "$C" "$S" agent tools call echo
+xt "15.6 tools-call rule 8: S agent tools call -> 2 (a source runs no tools)" E2 'an agent source is read-only and runs no tools' "$CX" "$S" agent tools call echo
 
 # agent source 0.2.0
-xt "15.7 agent source rule 2: an unknown call -> 2, nothing done" E2 'unknown call \(nothing done\)' "$C" "$S" agent frobnicate
-xt "15.7 ... S frobnicate (not agent) -> 2" E2 'usage' "$C" "$S" frobnicate
-xt "15.7 ... S agent system set (read-only) -> 2" E2 'read-only' "$C" "$S" agent system set
+xt "15.7 agent source rule 2: an unknown call -> 2, nothing done" E2 'unknown call \(nothing done\)' "$CX" "$S" agent frobnicate
+xt "15.7 ... S frobnicate (not agent) -> 2" E2 'usage' "$CX" "$S" frobnicate
+xt "15.7 ... S agent system set (read-only) -> 2" E2 'read-only' "$CX" "$S" agent system set

@@ -25,4 +25,4 @@ x "$C" "$PM" agent hook ls; c "11.5 ... nothing hung there" [ -z "$(printf '%s\n
 xt "11.6 the agent's own tool can emit (through AOS_AGENT_SELF)" 0 '^tool results: emitted$' "$C" "$PM" agent ask 'use emitter {}'
 c "11.6 ... the hook got it" waitfor 'grep -qx "{\"from\": \"tool\"}" "$W/hooklog"'
 mkdir -p "$F/agent/hooks/my_ev/notify"; ln -s "$W/h/log-ev" "$F/agent/hooks/my_ev/notify/log-ev"
-xt "11.7 a source folder can hook a new event too" 0 "^my_ev${TAB}log-ev${TAB}notify" "$C" "$F" agent hook ls -a
+xt "11.7 a source folder can hook a new event too" 0 "^my_ev${TAB}log-ev${TAB}notify" "$CX" "$F" agent hook ls -a
