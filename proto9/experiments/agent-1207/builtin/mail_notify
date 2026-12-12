@@ -1,6 +1,6 @@
 #!/bin/sh
 # mail_notify: the notify hook on new_mail that an agent source has by default (mail rule 9, agent rule 59): says one line to the agent itself: "[mail] N new: #n STATUS from <short name> (<the whole root>) [topic]: <title>; ... [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each), --from the letters' sender when they all have one (mail 0.5.0), else the event's "agent" (a hook has no AOS_AGENT_SELF, agent rule 36).
-line=$(python3 -c 'import json, os, sys
+line=$(python3 -c 'import json, os, sys, unicodedata
 try:
     e = json.load(sys.stdin)
 except Exception:
@@ -25,10 +25,13 @@ def short(r):
 def who(f):
     f = " ".join(str(f if f is not None else "").split())
     return "%s (%s)" % (short(f), f) if f.startswith("/") else f
+def flat(s):
+    """mail 0.7.0 rule 9: a control character (a TAB in a letter taken before) as a blank, blanks run together."""
+    return " ".join("".join(" " if unicodedata.category(c) == "Cc" else c for c in str(s)).split())
 def item(l):
     t = l.get("topic")
-    top = " [%s]" % " ".join(t.split()) if isinstance(t, str) and t.strip() else ""
-    return "#%s %s from %s%s: %s" % (l.get("n"), l.get("status"), who(l.get("from")), top, " ".join(str(l.get("title", "")).split()))
+    top = " [%s]" % flat(t) if isinstance(t, str) and flat(t) else ""
+    return "#%s %s from %s%s: %s" % (l.get("n"), l.get("status"), who(l.get("from")), top, flat(l.get("title", "")))
 def part(xs, more):
     s = "; ".join(item(l) for l in xs[:5])
     return s + (" (and %d more: %s)" % (len(xs) - 5, more) if len(xs) > 5 else "")

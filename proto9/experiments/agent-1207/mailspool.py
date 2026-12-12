@@ -1,4 +1,4 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic check send uses too (mail 0.5.0 rules 2, 7; 0.6.0: no control characters), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
+# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail 0.5.0 rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
 import json, os, time, unicodedata
 
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
@@ -19,8 +19,22 @@ def topic_why(t, ctl=True):
     if len(t) > TOPIC_MAX:
         return f'the topic is longer than {TOPIC_MAX} characters (mail rule 2)'
     if ctl and any(is_ctl(c) for c in t):
-        return 'the topic has a TAB or another control character (it must be one line of plain text: mail rule 2)'
+        return f'the topic {CTL_WHY}'
     return None
+
+
+CTL_WHY = 'has a TAB or another control character (it must be one line of plain text: mail rule 2)'
+
+
+def title_ctl_why(t):
+    """mail 0.7.0 rule 2: "title" (one line, not empty, checked apart) with a TAB or another control character -> why."""
+    return f'the title {CTL_WHY}' if isinstance(t, str) and any(is_ctl(c) for c in t) else None
+
+
+def plain(t):
+    """mail 0.7.0 rule 8: a title as ls and mail_notify print it: a control character (in a letter taken before 0.7.0)
+    printed as a blank, so the columns stay as they are; not a string -> as str() prints it."""
+    return ''.join(' ' if is_ctl(c) else c for c in t) if isinstance(t, str) else str(t)
 
 
 def topic_shown(t):
@@ -28,7 +42,7 @@ def topic_shown(t):
     taken before 0.6.0) is printed as a blank, so the columns stay as they are."""
     if topic_why(t, ctl=False):
         return None
-    return ''.join(' ' if is_ctl(c) else c for c in t)
+    return plain(t)
 
 
 def spool_dir(X):
@@ -38,7 +52,8 @@ def spool_dir(X):
 def check_letter(raw, new=True):
     """mail rule 4 (put's check): readable as a JSON object, has every key rule 2 says it must, status one of the six.
     "to" is not compared. Ours on top (the rule-2 shape, so ls stays one line a letter): "title" a string, one line, not
-    empty. new=False: a letter put before (the spool), its "topic" not checked again for control characters (mail 0.6.0).
+    empty. new=False: a letter put before (the spool), its "title" and "topic" not checked again for control characters
+    (mail 0.6.0, 0.7.0 rule 4).
     -> (letter, None) or (None, English why it is refused)."""
     if isinstance(raw, bytes):
         try:
@@ -60,6 +75,8 @@ def check_letter(raw, new=True):
     t = d['title']
     if not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t:
         return None, 'the title is not one line of text (it must be one line, not empty: mail rule 2)'
+    if new and title_ctl_why(t):      # mail 0.7.0 rule 4; a letter put before (the spool) is not checked again
+        return None, title_ctl_why(t)
     if 'topic' in d:      # mail 0.5.0 rule 4: a letter without one is taken as before
         why = topic_why(d['topic'], ctl=new)
         if why:

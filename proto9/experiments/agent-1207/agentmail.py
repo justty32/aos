@@ -1,8 +1,8 @@
-# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, taking in the spool, the new_mail event; the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
+# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start; 0.6.0, 0.7.0: no control characters in the topic, the title), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, taking in the spool, the new_mail event; the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
 import json, os, re
 
 import aoslib as L
-from mailspool import STATUSES, check_letter, spool_files, topic_shown, topic_why
+from mailspool import STATUSES, check_letter, plain, spool_files, title_ctl_why, topic_shown, topic_why
 
 PUT_TIMEOUT = 30        # ours (no spec): send waits at most 30 s for the receiver's put
 
@@ -35,7 +35,7 @@ class MailMixin:
                     raw = fh.read()
             except OSError:
                 continue
-            letter, why = check_letter(raw, new=False)      # put before: taken as the .exec took it (mail 0.6.0)
+            letter, why = check_letter(raw, new=False)      # put before: taken as the .exec took it (mail 0.6.0, 0.7.0 rule 4)
             try:
                 os.unlink(path)
             except OSError:
@@ -195,7 +195,7 @@ class MailMixin:
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
             top = topic_shown(l.get('topic'))      # mail 0.5.0 rule 8: a column more, when it has one (0.6.0: TAB -> blank)
             top = '' if top is None else f'\t{top}'
-            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{l.get("title")}{top}\n'
+            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{plain(l.get("title"))}{top}\n'      # 0.7.0: TAB -> blank
         out.write(s)
         return 0
 
@@ -253,6 +253,8 @@ class MailMixin:
         if not one_line_ok(title):
             return self.mail_reply(out, 1, 'mail send: no title (one line, not empty: the first line of stdin, the words '
                                            'after the options, or "title" in the -j JSON); nothing sent')
+        if title_ctl_why(title.strip()):      # mail 0.7.0 rules 2, 7
+            return self.mail_reply(out, 1, f'mail send: {title_ctl_why(title.strip())}; nothing sent')
         if a.topic is not None:
             extra['topic'] = a.topic
         if 'topic' in extra and topic_why(extra['topic']):      # mail 0.5.0 rules 2, 7

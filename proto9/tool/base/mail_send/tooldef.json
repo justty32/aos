@@ -30,7 +30,8 @@
    "title": {
     "type": "string",
     "minLength": 1,
-    "description": "one line"
+    "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+    "description": "one line, no TAB or other control character"
    },
    "text": {
     "type": "string"

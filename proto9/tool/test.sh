@@ -253,6 +253,8 @@ tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"DONE\", \"title\": \"t\", \"to
 tc "$B" mail_ls '{"all": true}'; NB=$(printf '%s\n' "$OUT" | grep -c .)
 tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"DONE\", \"title\": \"t\", \"topic\": \"a\\tb\"}"; [ "$RC" != 0 ] && printf '%s\n' "$OUT" | grep -q 'topic has a TAB or another control character.*nothing sent' && ok "4.55 mail_send with a TAB in the topic -> not sent, rc $RC, the mailbox's why" || no "4.55 TAB topic" "rc=$RC: $OUT"
 tc "$B" mail_ls '{"all": true}'; [ "$(printf '%s\n' "$OUT" | grep -c .)" = "$NB" ] && ok "4.56 ... bob got nothing more ($NB letters)" || no "4.56 TAB topic got" "want $NB: $OUT"
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"DONE\", \"title\": \"a\\tb\"}"; [ "$RC" != 0 ] && printf '%s\n' "$OUT" | grep -q 'title has a TAB or another control character.*nothing sent' && ok "4.57 mail_send with a TAB in the title -> not sent, rc $RC, the mailbox's why (mail 0.7.0)" || no "4.57 TAB title" "rc=$RC: $OUT"
+tc "$B" mail_ls '{"all": true}'; [ "$(printf '%s\n' "$OUT" | grep -c .)" = "$NB" ] && ok "4.58 ... bob got nothing more ($NB letters)" || no "4.58 TAB title got" "want $NB: $OUT"
 
 . "$PACK/test-files.sh"      # 4f: read_file, list_dir, write_file (by hand, then through alice, bob and the fake model)
 
