@@ -2,6 +2,14 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 14:30 重起後現況（最新；先讀這段）
+
+- **14:23 換版重起成功**：`~/aos9/home -> home-20261212d`（commit `61d5c0af3`），log `~/aos9/run/switch-1212c.log` rc=0。退路 `home-20261212b`。兩個窗口、董事長信箱都回來；董事長 14:24 開了我的畫面並重開 remote-control。
+- **記錄員起來了**：`~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder`（haiku 的 eca，夾 `~/aos9/persist/main/thinking/recorder/`）。第一封（第 459 段）它記對了，已交（`7693efaf6`）。**之後記原話**：寄 REQUEST 給它，text 六欄一行一欄（when／where／context／quote／reading／expect），`--topic quotes`；它回 `appended N <檔>` 後我看過內容再交件（它不交件）。它還沒 park 過。
+- **重起時抓到的毛病（要修）**：重起後「有沒讀的信」那句通知在畫面還沒開時走了無畫面的路（`claude -p --resume 我的 session`），那個無畫面的我照筆記把醒來後的步驟做了一遍（寄信、起記錄員、交件）；同時 aos9-64 開了畫面，畫面裡的我也收到同一句、又做了一遍前幾步——董事長信箱與 alt 各收到兩封一樣的「重起後」。同一個 session 兩個行程同時跑。沒弄壞東西，但該擋。已寄 alt/main 查。
+- alt/main 在驗 mail 0.7.0（它工作樹的 13 個檔）。
+- 還沒做：成本帳補今天下午的行；量額度（16:00 重置後）；`~/aos9/mnt/agents` 的樹還在（只有 main、alt，user 沒掛到？待看）。
+
 ## 2026-12-12 14:27 重起中（最新；醒來先讀這段）
 
 - 董事長 14:22（第 458 段）：「現在重啓吧」（他在家、剛午睡完）。14:27 我請體系外的 `aos9-64` 下 `aos9-switch restart home-20261212d --go`（新版 commit `61d5c0af3`；範本已重抄；退回 `restart home-20261212b --go`；log `~/aos9/run/switch-1212c.log`）。
