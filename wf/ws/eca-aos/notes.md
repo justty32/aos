@@ -38,7 +38,7 @@
 ## 現況（2026-12-12 08:00，家機 Manjaro；細節以 `wf/HANDOFF.md` 最上面為準）
 
 - 我是 `~/aos9` 裡的 `eca-claude`（Claude Code，Fable 5.2），工作夾 `~/repo/aos`；`~/aos9/home` → `home-20261211b`（有給圖的版本），他 12-12 早上起著在用。上面「我是誰、在哪」是公司那台 11-23 寫的，家機不適用。
-- 在跑：線 `p9-extrm-impl-1212`（opus 帶 sonnet，`ext rm` 實作；圖紙 `wf/ws/eca-aos/p9-extrm-1211/`，進度檔 `wf/ws/eca-aos/p9-extrm-impl-1212/進度.md`）。講好：不 push、不動 `~/aos9`、不叫真模型、不加可帶名單。
+- 在跑：沒有。`ext rm` 已交（`fa38ff163`、`53f00253c`、`96d7fb07e`）；`~/aos9/home` 12-12 換到 `home-20261212`（見下面流水帳最後一條）。另有 kernel `alt`（`~/aos9/run/alt`，`.claude-alt` 帳號）的 `eca-claude`。
 - 原話記到第 423 段（`proto9/spec/aos-原話/第423段起.md`）；下一段是第 424 段，寫前先 `date` 與 `wc -c`。12-11 晚閒聊的四段原話還只在 `notes/2026-12-11.md`，編不編成第 424 段起等他說。
 - 工作樹兩樣不是我弄的、交不交等他說：`proto9/experiments/agent-1207/ecalib.py`（12-11 21:50 改）、`proto9/experiments/pack-1129/`（沒進版控）。
 - 等他一句話：上面兩樣；家機清理（`~/.aos/scratch` 9.1 GB、`~/aos-home.old-1122/`，刪檔要他本人說）。
@@ -50,3 +50,5 @@
 
 - 07:51　他 `/clear` 後：「早上好，新的一天，這是在家裏。來看看有啥要做的」。沒有信、`wf/inbox` 空、本機與 `origin/main` 同步、沒有線在跑。我列了可開的（`ext rm`）、要他一句話的、等他談的；建議先開 `ext rm`。
 - 07:58　他：「開吧。」→ 派線 `p9-extrm-impl-1212`（opus 帶隊）。同時把 12-09 晚～12-11 的流水帳搬進 `notes/2026-12-10.md`、`notes/2026-12-11.md`，現況一節改寫。
+- 08:05　他：「都做。對了，幫我掛一個eca-claude-alt」。① `ecalib.py` 交 `a98e523df`；`pack-1129/` 沒交——裡面只剩兩個編出來的執行檔（`drop`、`gate`），原始碼 12-09 已搬 `proto9/archive/experiments/pack-1129/`、那邊的 `.gitignore` 本來就忽略這兩個，建議刪、等他說。② 原話第 424～427 段＋`thinking/2026-12/11/程式即機率編譯器-閒聊-1211.md`（sonnet 線 `p9-words-1212`，`dda79e128`）。③ 家機 `~/.aos/scratch` 實際只有 296M（不是 9.1G）、`~/aos-home.old-1122` 不存在；刪了 11-21、12-05、12-06、12-10 的舊夾，留 `install`、`agent-1207`、今天實作線的兩夾；`top-1121-ownerplan/…/L1/letter.json` 刪不掉（權限）。④ alt：寫 `~/aos9/run/alt.env`（`CLAUDE_CONFIG_DIR=~/.claude-alt`）後 `AOS9_CWD=~/repo/aos aos9-up` → kernel `alt` 與 `~/aos9/run/alt/kernel/procs/eca-claude` 起來了；問一句回「login reached its time limit」——`.claude-alt` 登入過期，要他自己 `claude auth login`；測試那句已 `ctl cancel`。
+- 08:25　`ext rm` 線 `p9-extrm-impl-1212` 交完（`fa38ff163`、`53f00253c`、`96d7fb07e`；它報 run.sh 2030／1〔27.6 改動前就有〕、其餘五套 0 失敗；一次性 agent 走不到 ext、不影響設計）。alt 那隻他登入後問答通了。他：「裝，並更新」「直接重啓」→ 裝 `~/aos9/home-20261212`（從 `96d7fb07e`），用分離的腳本做 aos9-down → 連結改指 `home-20261212` → aos9-up（紀錄 `~/aos9/run/switch-1212.log`）；這會關掉我自己的畫面，重起後他要 `aos exec ~/aos9/run/main/kernel/procs/eca-claude/eca open -a` 再進來。**壓縮或重起後先看那份 log 確認兩個 kernel 都起來了**；退回：`aos9-down; ln -sfn home-20261211b ~/aos9/home; aos9-up`。還等他：`pack-1129/` 刪不刪。
