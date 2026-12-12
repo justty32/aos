@@ -27,7 +27,7 @@ for s in ("open","等使用者","暫停","凍結"):
 ## 任務書（照抄，填〔〕）
 
 ```text
-你戴「管家」帽子。先讀 wf/workflows/common/rules-card.md 與 wf/company/帽子/管家.md「總表放哪」。
+你戴「管家」帽子。先讀 wf/workflows/common/rules-card.md 與 wf/company/hats/steward.md「總表放哪」。
 不 commit、不 git add。可寫：〔ops 檔路徑，例 wf/ws/main/temp/progress-ops.json〕，以及這次點名的文件：〔檔名，沒有就寫「無，只讀」〕。其他只讀；wf/user/ 與原話檔不碰。
 這次要做：〔例：收 HANDOFF 與三份 notes 裡開著的事／核對某幾份文件〕。
 1. 讀 wf/progress.json 的 open，再讀〔要掃的檔〕，找出開著但 progress 沒有的事。

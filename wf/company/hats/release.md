@@ -21,7 +21,7 @@
 ## 任務書（照抄，填〔〕）
 
 ```text
-你戴「發佈」帽子。先讀 wf/workflows/common/rules-card.md 與 wf/company/帽子/發佈.md。
+你戴「發佈」帽子。先讀 wf/workflows/common/rules-card.md 與 wf/company/hats/release.md。
 董事長本人說的原話：〔照抄，含時間〕。只做他說到的那幾步：〔裝／換連結＋重起／重抄範本〕。
 不 commit、不 git add、不改 repo；不刪任何舊 home、舊範本（要刪另外問）。可寫：~/aos9/home-〔新版名〕、~/aos9/run/switch-〔MMDD〕*.sh、~/.aos/scratch/release-〔MMDD〕/。
 要裝的 commit：〔雜湊〕；品管帽子對這個 commit 的結果：〔數字〕。

@@ -6,7 +6,7 @@
 
 來源：「428」＝[原話](../../proto9/spec/aos-原話/第423段起.md)第 428 段；定案附檔名；**〔補〕＝擬稿時自己補的，他還沒逐條看**；「實測」＝12-12 家機查的。
 
-職務做成「帽子」（任務書範本＋檢查表，有活才派子 agent 戴）：[帽子](帽子/README.md)；先開品管、管家、發佈、財務四頂（438）。
+職務做成「帽子」（任務書範本＋檢查表，有活才派子 agent 戴）：[帽子](hats/README.md)；先開品管、管家、發佈、財務四頂（438）。
 
 ## 0. 現在開著的（12-12 10:50 家機）
 
@@ -21,7 +21,8 @@
 - 稱呼（第 435 段）：他是董事長；兩個成員是他的祕書（窗口），簡稱 main/main、alt/main；兩個畫面他都會開，兩個祕書之間用信交流。
 - 兩個 kernel 合看的樹（唯讀，FUSE）：`~/aos9/mnt/agents/tree/{main,alt}/…`，例如 `~/aos9/mnt/agents/tree/alt/repo-aos/main`；節點夾裡 `@real` 連到真的根、`aos req . agent …` 可直接叫那隻。起停：`P9FT_MNT=~/aos9/mnt/agents ~/repo/aos/proto9/tool/p9ft/p9ft.sh up --root ~/aos9/mnt/root --view tree`（`down`、`status` 同前綴）；`~/aos9/mnt/root/kernel/procs/` 是兩個連結 `main`、`alt`。重開機後要再 `up` 一次。
 - alt 那隻的範本 12-12 11:12 搬到 `~/aos9/run/src-alt/main`（id 取範本夾名，所以另開一夾才能也叫 `main`）；下一條講的 `src/alt` 已不在。兩份範本的工具、信件通知、`agent/llm` 都改成經 `~/aos9/home` 的絕對路徑（原本的相對連結指到不存在的地方）。
-- **董事長的信箱**（第 439 段）：kernel `~/aos9/run/user`（`user.env` 是空檔，`aos9-up` 會跟著起；12-12 11:34 起）底下的 `main`，根 `~/aos9/run/user/kernel/procs/main`，範本 `~/aos9/run/src-user/main`（抄 `home/src/human`，路徑改成經 `~/aos9/home` 的絕對路徑）。沒有模型、不會主動提醒有新信。他自己看信、回信：`X=~/aos9/run/user/kernel/procs/main`；`aos req $X agent mail ls --new`、`aos req $X agent mail show --keep <n>`、`echo 內文 | aos req $X agent mail send --re <n> --status DONE 標題`。樹上是 `~/aos9/mnt/agents/tree/user/main`。從這個信箱寄出的信算不算他本人的授權還沒定，沒定之前不算。
+- **董事長的信箱**（第 439 段）：kernel `~/aos9/run/user`（`user.env` 是空檔，`aos9-up` 會跟著起；12-12 11:34 起）底下的 `main`，根 `~/aos9/run/user/kernel/procs/main`，範本 `~/aos9/run/src-user/main`（抄 `home/src/human`，路徑改成經 `~/aos9/home` 的絕對路徑）。沒有模型、不會主動提醒有新信。他自己看信、回信：`X=~/aos9/run/user/kernel/procs/main`；`aos req $X agent mail ls --new`、`aos req $X agent mail show --keep <n>`、`echo 內文 | aos req $X agent mail send --re <n> --status DONE 標題`。樹上是 `~/aos9/mnt/agents/tree/user/main`。從這個信箱寄出的信算他本人的授權；只有 main/main、alt/main 兩個窗口可以寄信給它，其他 agent 靠 namespace（還沒做）或 prompt 擋（第 440 段）。
+- **資產庫**（第 440 段「放~/aos9/persist底下，main和alt各佔一塊地方，比如~/aos9/persist/main/repo-aos/」）：`~/aos9/persist/main/repo-aos/`、`~/aos9/persist/alt/repo-aos/`（12-12 建）；成本帳放這裡，不進 git。
 - 範本夾在 `~/aos9/run/src/`：`repo-aos`（＝`src/kernel`）、`main` 與 `alt`（＝`src/eca-claude`，筆記路徑各改成 `wf/ws/main/notes.md`、`wf/ws/alt/notes.md`）；名字就是掛上去的 id。換 `~/aos9/home` 版本時 `main` 那份的 `agent/`、`eca/` 是抄來的，不會跟著新版走，要重抄。
 - 公司 cwd 現在就是 `~/repo/aos`（第 8 節第 1 題原本定的「`~/aos9/run/<公司>/` 底下另開一夾」隨 `co-*` 一起拿掉了）；交棒單放哪等真的要交棒再定。repo 副本不開。
 - 下面第 2 節差異表、第 8 節狀態表裡跟這一節不合的，以這一節為準。
@@ -42,7 +43,7 @@
 | 地方 | 放什麼 | 來源 |
 |---|---|---|
 | 本體 | kernel、agent 的狀態、log、信 | 428：`~/aos9/run` |
-| 資產庫 | 公司自己的筆記、成本帳、交棒單〔補〕 | 428：目前先跟本體放一起 |
+| 資產庫 | 成本帳等公司自己的東西：`~/aos9/persist/<main 或 alt>/repo-aos/`（440）；筆記、交棒單在 repo 的 `wf/ws/` | 428；440 |
 | 工作地方 | 產品，也就是 `~/repo/aos`（或它的副本，見 Q5） | 428：寫在手冊裡 |
 
 公司有自己的 cwd，不是 `~/repo/aos`；repo 像外接硬碟（428）。

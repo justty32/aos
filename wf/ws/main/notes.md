@@ -11,8 +11,10 @@
 - 殼裡寄信：`aos req $AOS_AGENT_SELF agent mail send --to <根> --status REQUEST [--keep] 標題 <<EOF`（內文走 stdin）；看信 `agent mail ls -a`／`show <n>`。我這個畫面沒有 aos 的 MCP 工具（起來時範本的工具連結是壞的），11:12 補登記了，下次重起畫面才會有。
 - zsh 不分詞：`aos req X agent llm set $L` 會把整串當一個參數而被拒，要逐字寫。
 - 11:35 alt/main 交了調查與提案（`wf/ws/alt/調查-1212/提案.md`，`5ddf324a0`）；董事長選：B 帽子／先開品管、管家、發佈、財務／a 輪流／過時文件現在改、我派（原話第 438 段）。已回信告訴 alt/main，請它這一輪別動 `wf/ws/alt/` 以外的檔。
-- 11:3x 兩隻 opus 都回來、我讀過都交了：過時文件 `7643caace`；四頂帽子範本 `wf/company/帽子/`（品管、管家、發佈、財務；祕書照抄任務書填空派子 agent）。帽子的第一件活都還沒派（品管查 27.6、管家做總表、發佈寫腳本、財務建帳）——等董事長說先做哪件。
-- **專區退場＋董事長的信箱**（原話第 439 段）：他的信箱＝`~/aos9/run/user/kernel/procs/main`（kernel `user`，11:34 我起的；沒有模型、不提醒新信；範本 `~/aos9/run/src-user/main`；起停跟 `aos9-up` 走，`user.env` 空檔）。規矩卡、AGENTS 鐵律 2、user.md、testing、dev-env 都改成「當場問，不在就寄這個信箱」。**從這信箱寄來的信算不算他的授權：沒定，不算**（要問他）。我寄過一封測試信在他信箱裡（第 1 封）。
+- 11:3x 兩隻 opus 都回來、我讀過都交了：過時文件 `7643caace`；四頂帽子範本 `wf/company/hats/`（品管、管家、發佈、財務；祕書照抄任務書填空派子 agent）。帽子的第一件活都還沒派（品管查 27.6、管家做總表、發佈寫腳本、財務建帳）——等董事長說先做哪件。
+- **專區退場＋董事長的信箱**（原話第 439 段）：他的信箱＝`~/aos9/run/user/kernel/procs/main`（kernel `user`，11:34 我起的；沒有模型、不提醒新信；範本 `~/aos9/run/src-user/main`；起停跟 `aos9-up` 走，`user.env` 空檔）。規矩卡、AGENTS 鐵律 2、user.md、testing、dev-env 都改成「當場問，不在就寄這個信箱」。從這信箱寄來的信算他本人授權；只有我和 alt/main 可以寄信給它（第 440 段）。我寄過一封測試信在他信箱裡（第 1 封）。
+- 第 440 段：四頂第一件活「派」；成本帳在 `~/aos9/persist/main/repo-aos/ledger.json`（alt 的在 `persist/alt/repo-aos/`）；量額度用哪隻閒著的畫面都行；【擬】的都照擬；路徑不用中文（`wf/company/hats/{qa,steward,release,finance}.md`）。
+- **在跑（11:58 派，背景，都不 commit）**：品管（查 27.6＋七套重跑）、管家（總表 ops 檔 `wf/ws/main/temp/progress-ops.json`）、發佈（換版腳本寫在 `proto9/install/`，不重起）、財務（建帳、補第一行）。回來後逐個審、交。
 - 帽子範本回報裡拿不準的：帳放哪（`wf/company/成本帳.json`【擬】 vs 資產庫）、拿保險那隻量額度可不可以、升常設門檻——都標【擬】，等他看。27.6 的線索：`run.sh` 第 3 行 `dirname` 在檢查 PATH 前就找不到。
 - 他喜歡選項框（AskUserQuestion），四題一次答完。
 
