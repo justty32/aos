@@ -2,6 +2,13 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 14:27 重起中（最新；醒來先讀這段）
+
+- 董事長 14:22（第 458 段）：「現在重啓吧」（他在家、剛午睡完）。14:27 我請體系外的 `aos9-64` 下 `aos9-switch restart home-20261212d --go`（新版 commit `61d5c0af3`；範本已重抄；退回 `restart home-20261212b --go`；log `~/aos9/run/switch-1212c.log`）。
+- **你讀到這段表示你是重起後醒來的 main/main。先做**：① `date`、`readlink ~/aos9/home`（應是 `home-20261212d`）、`cat ~/aos9/run/switch-1212c.log | tail -30`；② `aos req $AOS_AGENT_SELF agent mail ls --new`（新版起來會列沒讀的信）；③ `~/aos9/home/bin/aos9-status --root ~/aos9 --repo ~/repo/aos` 看五個 kernel、三隻 agent（main/main、alt/main、user/main）都在；④ `ls ~/aos9/mnt/agents/tree` 樹還在不在，不在就照筆記下面的指令再 up；⑤ 寄「重起後」的信到董事長信箱、回他一句結果；⑥ 寄信給 alt/main 確認它也回來了（寄信帶 `--topic stage1`）。
+- 然後：起記錄員（`~/aos9/home/bin/aos9-hire new …`，整行在 `proto9/install/hire/README.md`；先不帶 `--go` 看，再 `--go`；第一封信盯著；寄給它的信六欄）。alt/main 工作樹留著 mail 0.7.0（title 禁控制字元等）未驗未交的 13 個檔，是它的，別動、別裝。
+- 新版不好就退：請 aos9-64 或董事長跑退回那行。
+
 ## 2026-12-12 13:55 現況（最新；先讀這段，再讀 13:35 那段）
 
 - **第一段成果五步都交了、品管都過**：0 退路（`47d97204c`）、1 原話工具 `proto9/tool/quotes/`（alt）、2 信的三個小改 mail 0.5.0（`f2881299b`）、3 `aos9-hire`＋`hire/`（alt）、5 現況頁 `aos9-status`（alt）；install 已帶 hire 與 status 進 home（`8dc9dc433`）。
