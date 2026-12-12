@@ -146,6 +146,24 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 
 出事退回：`aos9-down`（停不乾淨就照它列的 pid 看）→ 殼設定那兩行拿掉 → 開新視窗；`~/aos9` 整夾要不要刪你自己定（裡面 `run/` 是對話與信，Claude 的對話本身在 `~/.claude/projects/-home-guanyu-repo-aos/`）。換新版：`install` 到新的日期夾 → `aos9-down` → `ln -sfn` 換連結 → `aos9-up`；退回舊版一樣只換連結。
 
+## 換版：aos9-switch
+
+12-12 發佈帽子的第一件活（[release.md](../../wf/company/hats/release.md)「現在的做法」第 1～5 步）：把換版寫成一支腳本，一步一步分開做，`--help` 有全文。根 `ROOT`（`AOS9_ROOT` 或 `--root`，預設 `~/aos9`）、run 夾（`AOS9_RUN`／`--run`，預設 `ROOT/run`）、repo（`AOS9_REPO`／`--repo`，預設這支所在的 repo）都換得掉；`--dry-run` 只說會做什麼，什麼都不寫、不起。
+
+```sh
+aos9-switch install [--commit C] [--notes 路徑]     # git archive C（預設 HEAD）的 proto9 到暫存夾，跑它的 install 裝成 ROOT/home-<今天>，被占了就往後取 b、c…
+aos9-switch mark <範本夾> <src 名> [<筆記路徑>]      # 每份範本只做一次：在範本夾旁邊寫 <範本夾>.from
+aos9-switch templates [--from-home 夾]              # 照每個 .from 從 夾/src/<src 名>（預設 ROOT/home）重抄範本，舊的改名 <範本夾>.old-<時間>
+aos9-switch restart home-<版> [--write|--go]        # 換連結＋重起的分離腳本：預設只印出來；--write 寫成 RUN/switch-<MMDD>[b…].sh；--go 寫好並用 setsid 分離啟動，輸出進同名 .log
+aos9-switch all [--commit C] [--write|--go]         # install → templates（從新裝的那份）→ restart 到新版
+```
+
+- **範本怎麼記**：成員範本（例如 `run/src/main`、`run/src-alt/main`、`run/src-user/main`、`run/src/repo-aos`）是從 `home/src/<某夾>` 抄來再改幾處的。12-12 實際 diff 過，只差三種：`notes_path` 與 `agent/system.md` 那行「Your notes: …」換成各自的筆記路徑；`agent/llm` 第一個字與所有連結改成經 `ROOT/home` 的絕對路徑（換連結時跟著走）。所以每份範本旁邊放一個小檔 `<範本夾>.from`（兩行：`from <src 名>`、`notes <筆記路徑>`，沒有筆記就只有第一行），`templates` 掃 `RUN/*/*.from`，不寫死名單。小檔放旁邊、不放範本夾裡面：舊的那份改名後不會被當成範本再抄一次，也不在 agent 的原始碼夾裡多放東西。
+- **重抄時**：整夾 `cp -a`，指進那份 home 的連結與 llm 路徑改經 `ROOT/home`，給了筆記就改 `notes_path` 與那一行；連結在那份 home 裡找不到東西就印 warning；新的換上去以後印出它跟舊的那份差在哪（`diff -r`）。舊的那份留著，不刪。
+- **重起腳本**：照 `run/switch-1212b.sh`：清掉 `AOS_HOME` 以外的 `AOS_*`、`cd /`、`sleep 3`，用現在的版本 `aos9-down`，`ln -sfn` 換連結（換不了就照舊的起回來），`aos9-up`，最後列每個成員 kernel 的 `kernel ls -l`。印出啟動那一行與退回那一行（退回＝同一支 `restart <舊版> --go`）。**沒給 `--go` 不停任何東西。**
+
+`proto9/install/test-switch.sh`（另跑）：自己做一個暫存 git repo（兩個 commit 加一個沒 commit 的改動）、在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<時間>-XXXX/a` 當假的 aos9 根，不碰 `~/aos9`：裝兩次取名往後排、只裝進 commit 的東西、`--dry-run` 的取名；`mark`／`templates` 做出來的範本只差那三種、改過的地方留著、舊的那份留著且不被當範本；`--dry-run` 什麼都沒寫；用暫存根真的 `aos9-up` 起 kernel 與一個從範本起的成員，`restart` 印出與 `--write` 都沒停東西，`--go` 真的換到另一版、成員回來，印出的退回那行再換回來，最後 `aos9-down` 沒留行程。12-12 跑 38 項 PASS、0 FAIL（約 15 秒，不連網、不叫模型）。家機跑之前照 [qa 帽子](../../wf/company/hats/qa.md) 用拿掉 codex 的連結夾當 PATH、`LC_ALL=C`。
+
 ## 還沒做的
 
 - 第 6 步自己定的與留著的洞：[洞170起-第6步](../../thinking/2026-12/09/洞170起-第6步.md)（171 tmux 伺服器會留著、172 關機後由 `aos9-up` 叫回來、173 話裡有 `--` 要先加 `--`（第十五輪原型改成話照原樣收）、174 下屬拿到頂層的筆記路徑（第十五輪多裝 `src/eca-claude-sub`）、175 eca 的模型與權限旗標、176 畫面第一次要答信任、177 收信提醒的字）。

@@ -1,0 +1,251 @@
+#!/bin/bash
+# aos9-switch: puts a new version of proto9 in place under an aos9 root, one step at a time (the release hat's steps,
+# wf/company/hats/release.md): installs it from a commit as ROOT/home-<YYYYMMDD>[b,c...], copies the member templates
+# again from it, and makes the script that stops the kernels, points ROOT/home at it and starts them again.
+# usage: aos9-switch [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
+#   install [--commit C] [--notes PATH]  git archive C (default HEAD) proto9 of the repo into a temporary folder, then
+#            its install [--notes PATH] into ROOT/home-<today>, or home-<today>b, c... when that name is taken
+#   mark <template> <src> [<notes>]  writes <template>.from: the template RUN/<dir>/<name> is a copy of
+#            ROOT/home/src/<src>, with <notes> as its notes path (once a template; templates finds it by this file)
+#   templates [--from-home DIR]  copies each marked template (RUN/*/<name>.from) again from DIR/src/<src> (default
+#            DIR: ROOT/home): links and the llm path of agent/llm made absolute through ROOT/home, the notes path put in
+#            notes_path and the "Your notes:" line of agent/system.md; the old copy is kept as <template>.old-<time>[b...]
+#   restart <home-name> [--write|--go]  the switch script RUN/switch-<MMDD>[b,c...].sh (aos9-down, ln -sfn <home-name>
+#            ROOT/home, aos9-up, then kernel ls -l of each kernel one level down): printed with the line that starts
+#            it and the line that goes back; --write writes it; --go writes it and starts it detached (setsid), its
+#            output in the .log beside it. Without --go nothing is stopped.
+#   all [--commit C] [--notes PATH] [--write|--go]  install, then templates from the new home, then restart onto it
+# env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (default the repo this script is in),
+#      AOS9_CWD (the eca's cwd when a kernel starts for the first time, written into the switch script; default the repo)
+# --dry-run: says what each step would do; writes nothing, starts nothing.
+# exit: 0 done, 1 a step failed (an "error:" line on stdout), 2 bad use.
+set -u
+umask 022
+HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd) || exit 1
+SELF=$HERE/aos9-switch
+die() { echo "error: aos9-switch: $1"; exit "${2:-1}"; }
+say() { echo "aos9-switch: $*"; }
+case "${1:-}" in -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+ROOT=${AOS9_ROOT:-$HOME/aos9}; RUN=${AOS9_RUN:-}; REPO=${AOS9_REPO:-}; DRY=; PLANNED=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root|--run|--repo) [ $# -ge 2 ] || die "$1 takes a folder" 2
+       case "$1" in --root) ROOT=$2;; --run) RUN=$2;; --repo) REPO=$2;; esac; shift 2;;
+    --dry-run) DRY=1; shift;;
+    -*) die "unknown option $1 (see aos9-switch --help)" 2;;
+    *) break;;
+  esac
+done
+[ $# -ge 1 ] || die "no step given: install, mark, templates, restart or all (see aos9-switch --help)" 2
+STEP=$1; shift
+[ -n "$REPO" ] || REPO=$(cd "$HERE/../.." && pwd)
+[ -n "$RUN" ] || RUN=$ROOT/run
+CWD=${AOS9_CWD:-$REPO}
+for p in "$ROOT" "$RUN" "$REPO" "$CWD"; do
+  case "$p" in /*) ;; *) die "$p: the root, run, repo and cwd must be absolute paths" 2;; esac
+  case "$p" in *[[:space:]]*) die "$p: no white space in the root, run, repo or cwd" 2;; esac
+done
+ROOT=${ROOT%/}; RUN=${RUN%/}; LINK=$ROOT/home
+LETTERS=". b c d e f g h i j k l m n o p q r s t u v w x y z"    # "." = no letter
+# free BASE SUFFIX: the first of BASE<letter>SUFFIX ("" then b...z) that does not exist yet
+free() { local l n; for l in $LETTERS; do [ "$l" = . ] && l=; n=$1$l$2; [ -e "$n" ] || [ -L "$n" ] || { echo "$n"; return 0; }; done; return 1; }
+
+s_install() {   # sets NEW (the new home's name)
+  local commit=HEAD notes= hash dest tmp out rc
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --commit|--notes) [ $# -ge 2 ] || die "$1 takes a value" 2
+        case "$1" in --commit) commit=$2;; *) notes=$2;; esac; shift 2;;
+      *) die "install: unknown argument $1" 2;;
+    esac
+  done
+  case "$notes" in *$'\n'*) die "--notes takes one line" 2;; esac
+  [ -d "$ROOT" ] || die "$ROOT is not a folder (the aos9 root)" 2
+  git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || die "$REPO is not a git repository" 2
+  hash=$(git -C "$REPO" rev-parse --verify -q "$commit^{commit}") || die "no commit $commit in $REPO" 2
+  dest=$(free "$ROOT/home-$(date +%Y%m%d)" "") || die "home-$(date +%Y%m%d) to home-$(date +%Y%m%d)z are all taken in $ROOT"
+  NEW=$(basename "$dest"); PLANNED=$NEW
+  if [ -n "$DRY" ]; then
+    say "would install commit $hash into $dest (git archive $hash proto9 into a temporary folder, then its proto9/install/install${notes:+ --notes $notes} $dest)"
+    return 0
+  fi
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/aos9-switch-XXXXXX") || die "cannot make a temporary folder"
+  ( set -o pipefail; git -C "$REPO" archive "$hash" proto9 | tar -x -C "$tmp" ) || { rm -rf "$tmp"; die "git archive $hash proto9 failed"; }
+  if [ -n "$notes" ]; then out=$("$tmp/proto9/install/install" --notes "$notes" "$dest" 2>&1); rc=$?
+  else out=$("$tmp/proto9/install/install" "$dest" 2>&1); rc=$?; fi
+  rm -rf "$tmp"
+  [ $rc = 0 ] || { printf '%s\n' "$out"; die "install into $dest failed (exit $rc; what it made is left there)"; }
+  say "installed $dest from commit $hash"
+}
+
+s_mark() {
+  [ $# -ge 2 ] && [ $# -le 3 ] || die "usage: aos9-switch mark <template> <src> [<notes>]" 2
+  local t=${1%/} src=$2 notes=${3:-} rest body
+  case "$t" in "$RUN"/[!.]*/[!.]*) ;; *) die "$t: a template is a folder $RUN/<dir>/<name>" 2;; esac
+  case "${t#"$RUN"/}" in */*/*) die "$t: a template is a folder $RUN/<dir>/<name>" 2;; esac
+  case "$src" in ''|*/*|.*) die "$src: <src> is the name of a folder in $LINK/src" 2;; esac
+  case "$notes" in *$'\n'*) die "<notes> takes one line" 2;; esac
+  [ -d "$LINK/src/$src" ] || die "no $LINK/src/$src" 2
+  body="from $src"; [ -n "$notes" ] && body="$body"$'\n'"notes $notes"
+  if [ -n "$DRY" ]; then say "would write $t.from: $(printf '%s' "$body" | tr '\n' ';')"; return 0; fi
+  mkdir -p "$(dirname "$t")" && printf '%s\n' "$body" > "$t.from" || die "cannot write $t.from"
+  say "wrote $t.from ($(printf '%s' "$body" | tr '\n' ';'))"
+}
+
+# recopy T S NOTES: make template T a fresh copy of source folder S (in the home FH), the old one kept; 1 = failed
+recopy() {
+  local t=$1 S=$2 notes=$3 stamp new old ln tg abs lf first rest was d p
+  err() { echo "error: aos9-switch: $t: $1"; [ -n "${new:-}" ] && rm -rf "$new"; return 1; }
+  stamp=$(date +%Y%m%d-%H%M%S); new=
+  old=$(free "$t.old-$stamp" "") || err "$t.old-$stamp to ...z are all there" || return 1
+  if [ -e "$t" ] || [ -L "$t" ]; then { [ -d "$t" ] && [ ! -L "$t" ]; } || err "is not a folder" || return 1; fi
+  if [ -n "$notes" ] && [ ! -f "$S/notes_path" ] && ! { [ -n "$DRY" ] && [ ! -d "$S" ]; }; then
+    err "$S has no notes_path: no place for the notes $notes" || return 1
+  fi
+  if [ -n "$DRY" ]; then
+    say "would copy $t again from $S (links and agent/llm through $LINK${notes:+; notes $notes})$([ -e "$t" ] && echo "; the old copy kept as $old")"
+    return 0
+  fi
+  new=$(free "$t.new-$stamp" "") || err "$t.new-$stamp to ...z are all there" || return 1
+  cp -a "$S" "$new" || err "cp -a $S failed" || return 1
+  # links: one into the home becomes the same place through ROOT/home (absolute), so a switch of the link moves it too
+  while IFS= read -r -d '' ln; do
+    tg=$(readlink "$ln")
+    case "$tg" in /*) abs=$tg;; *) abs=$(realpath -m -s "$S/$(dirname "${ln#"$new"/}")/$tg");; esac
+    case "$abs" in "$FH"/*) rm -f "$ln" && ln -s "$LINK/${abs#"$FH"/}" "$ln" || err "relink $ln failed" || return 1;; esac
+  done < <(find "$new" -type l -print0)
+  lf=$new/agent/llm      # its first word, the llm program, likewise (a relative one is from S/agent)
+  if [ -f "$lf" ] && [ ! -L "$lf" ]; then
+    read -r first rest < "$lf"
+    case "$first" in ''|/*) abs=$first;; *) abs=$(realpath -m -s "$S/agent/$first");; esac
+    case "$abs" in
+      "$FH"/*) { printf '%s%s\n' "$LINK/${abs#"$FH"/}" "${rest:+ $rest}"; tail -n +2 "$S/agent/llm"; } > "$lf.tmp" \
+                 && mv "$lf.tmp" "$lf" || err "rewrite $lf failed" || return 1;;
+    esac
+  fi
+  if [ -n "$notes" ]; then  # the notes: notes_path, and the line install wrote with the source's own notes path
+    was=$(head -n 1 "$S/notes_path")
+    printf '%s\n' "$notes" > "$new/notes_path" || err "write notes_path failed" || return 1
+    A="Your notes: $was " B="Your notes: $notes " awk 'index($0, ENVIRON["A"]) == 1 { $0 = ENVIRON["B"] substr($0, length(ENVIRON["A"]) + 1); n++ } { print } END { exit n ? 0 : 1 }' \
+      "$S/agent/system.md" > "$new/agent/system.md.tmp" && mv "$new/agent/system.md.tmp" "$new/agent/system.md" \
+      || err "no line starting \"Your notes: $was \" in $S/agent/system.md" || return 1
+  fi
+  while IFS= read -r -d '' ln; do   # say a link that leads nowhere in the home it was copied from
+    tg=$(readlink "$ln"); case "$tg" in "$LINK"/*) p=$FH/${tg#"$LINK"/};; /*) p=$tg;; *) p=$(dirname "$ln")/$tg;; esac
+    [ -e "$p" ] || say "warning: $t: ${ln#"$new"/} -> $tg: nothing there in $FH"
+  done < <(find "$new" -type l -print0)
+  if [ -e "$t" ]; then mv "$t" "$old" || err "mv $t $old failed" || return 1; fi
+  if ! mv "$new" "$t"; then [ -e "$old" ] && mv "$old" "$t"; err "mv $new $t failed"; return 1; fi
+  new=
+  if [ -e "$old" ]; then
+    say "copied $t again from $S; the old copy is $old"
+    d=$(diff -r --no-dereference "$old" "$t" 2>&1)
+    if [ -n "$d" ]; then say "  how the new copy differs from the old one (diff -r old new):"; printf '%s\n' "$d" | sed 's/^/    /'
+    else say "  the same as the old copy"; fi
+  else
+    say "made $t from $S (there was none)"
+  fi
+}
+
+s_templates() {
+  local fh=$LINK m t src notes n=0 bad=0
+  while [ $# -gt 0 ]; do
+    case "$1" in --from-home) [ $# -ge 2 ] || die "--from-home takes a folder" 2; fh=$2; shift 2;;
+      *) die "templates: unknown argument $1" 2;; esac
+  done
+  if [ -n "$DRY" ] && [ ! -e "$fh" ]; then FH=$fh; else FH=$(realpath -e "$fh" 2>/dev/null) || die "no $fh" 2; fi
+  for m in "$RUN"/*/*.from; do
+    [ -f "$m" ] || continue
+    n=$((n+1)); t=${m%.from}
+    src=$(sed -n 's/^from //p' "$m" | head -n 1); notes=$(sed -n 's/^notes //p' "$m" | head -n 1)
+    case "$src" in ''|*/*|.*) echo "error: aos9-switch: $m: no line \"from <src>\""; bad=1; continue;; esac
+    if [ ! -d "$FH/src/$src" ] && ! { [ -n "$DRY" ] && [ ! -e "$FH" ]; }; then
+      echo "error: aos9-switch: $m: no $FH/src/$src"; bad=1; continue
+    fi
+    recopy "$t" "$FH/src/$src" "$notes" || bad=1
+  done
+  [ $n -gt 0 ] || say "no template is marked ($RUN/*/<name>.from); nothing copied (aos9-switch mark <template> <src> [<notes>])"
+  return $bad
+}
+
+s_restart() {
+  local name= mode=print was sh log start back body
+  while [ $# -gt 0 ]; do
+    case "$1" in --write) mode=write; shift;; --go) mode=go; shift;; -*) die "restart: unknown option $1" 2;;
+      *) [ -z "$name" ] || die "restart takes one <home-name>" 2; name=$1; shift;; esac
+  done
+  case "$name" in home-?*) ;; *) die "restart: <home-name> is home-<something>, a folder in $ROOT" 2;; esac
+  case "$name" in */*) die "restart: <home-name> is home-<something>, a folder in $ROOT" 2;; esac
+  if ! { [ -n "$DRY" ] && [ "$name" = "$PLANNED" ]; }; then
+    [ -d "$ROOT/$name" ] && [ ! -L "$ROOT/$name" ] || die "no folder $ROOT/$name" 2
+    [ -x "$ROOT/$name/bin/aos9-up" ] && [ -x "$ROOT/$name/bin/aos9-down" ] || die "$ROOT/$name has no bin/aos9-up and bin/aos9-down: not an install" 2
+  fi
+  [ -L "$LINK" ] || die "$LINK is not a link (the switch only changes where it points)" 2
+  was=$(readlink "$LINK")
+  sh=$(free "$RUN/switch-$(date +%m%d)" .sh) || die "switch-$(date +%m%d).sh to ...z.sh are all taken in $RUN"
+  log=${sh%.sh}.log
+  start="setsid -f bash $sh > $log 2>&1 < /dev/null"
+  back="$SELF --root $ROOT --run $RUN restart $was --go"
+  q() { printf '%q' "$1"; }
+  body=$(cat <<EOF
+#!/bin/bash
+# one-off, made by aos9-switch $(date '+%Y-%m-%d %H:%M'): stop the kernels under $RUN with the version running now
+# ($was), point $LINK at $name, start them again. Start it detached: $start
+# back: $back
+export AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD")
+export PATH=\$AOS_HOME/bin:\$PATH
+for v in \$(env | sed -n 's/^\(AOS_[A-Za-z0-9_]*\)=.*/\1/p'); do [ "\$v" = AOS_HOME ] || unset "\$v"; done
+cd / || exit 1; sleep 3
+date; echo "== down (home -> \$(readlink "\$AOS_HOME"))"; "\$AOS_HOME/bin/aos9-down"; echo "rc=\$?"
+if [ -L "\$AOS_HOME" ] && ln -sfn $(q "$name") "\$AOS_HOME"; then echo "== home -> \$(readlink "\$AOS_HOME")"
+else echo "error: could not point \$AOS_HOME at $(q "$name"); starting what it points at: \$(readlink "\$AOS_HOME")"; fi
+echo "== up"; "\$AOS_HOME/bin/aos9-up"; echo "rc=\$?"
+echo "== the kernels one level down (members)"
+for r in "\$AOS9_RUN"/*/kernel/procs/*/kernel/registry.json; do
+  [ -f "\$r" ] || continue; m=\${r%/kernel/registry.json}
+  echo "--- \$m: kernel ls -l"; timeout -k 1 10 "\$AOS_HOME/bin/aos" req "\$m" kernel ls -l </dev/null 2>&1
+done
+date; echo "== done"
+EOF
+)
+  if [ -n "$DRY" ]; then
+    case $mode in print) say "would print the switch script $sh (from $was to $name)";;
+      write) say "would write $sh (from $was to $name)";; go) say "would write $sh (from $was to $name) and start it: $start";; esac
+    return 0
+  fi
+  if [ $mode = print ]; then
+    say "the switch script, not written (--write writes it, --go writes and starts it): $sh"
+    printf '%s\n' "$body"
+  else
+    [ -d "$RUN" ] || die "$RUN is not a folder"
+    printf '%s\n' "$body" > "$sh" && chmod 755 "$sh" || die "cannot write $sh"
+    say "wrote $sh (from $was to $name)"
+  fi
+  if [ $mode = go ]; then
+    command -v setsid >/dev/null 2>&1 || die "no setsid on PATH; start it yourself: $start"
+    local envs=() v
+    for v in $(env | sed -n 's/^\(AOS_[A-Za-z0-9_]*\)=.*/\1/p'); do envs+=(-u "$v"); done
+    ( cd / && setsid -f env "${envs[@]}" bash "$sh" > "$log" 2>&1 < /dev/null ) || die "setsid -f bash $sh failed"
+    say "started $sh detached (setsid); it stops every kernel under $RUN in 3 s; its output: $log"
+  else
+    say "start: $start"
+  fi
+  say "back: $back"
+}
+
+case "$STEP" in
+  install) s_install "$@";;
+  mark) s_mark "$@";;
+  templates) FH=; s_templates "$@" || exit 1;;
+  restart) s_restart "$@";;
+  all)
+    ia=(); ra=()
+    while [ $# -gt 0 ]; do
+      case "$1" in --commit|--notes) [ $# -ge 2 ] || die "$1 takes a value" 2; ia+=("$1" "$2"); shift 2;;
+        --write|--go) ra+=("$1"); shift;; *) die "all: unknown argument $1" 2;; esac
+    done
+    NEW=; s_install "${ia[@]}"
+    s_templates --from-home "$ROOT/$NEW" || die "templates failed; nothing restarted (the new home $ROOT/$NEW is there)"
+    s_restart "$NEW" "${ra[@]}";;
+  *) die "unknown step $STEP: install, mark, templates, restart or all (see aos9-switch --help)" 2;;
+esac

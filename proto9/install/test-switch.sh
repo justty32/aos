@@ -1,0 +1,173 @@
+#!/bin/bash
+# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, mark and templates (the changed places and the old copy kept), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root (and back), all without a model CLI.
+# usage: proto9/install/test-switch.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<time>-XXXX/ (left in place)
+# The repo it installs from is a scratch git repo made from this proto9 (git archive HEAD when this is a checkout, else
+# a copy), so it runs from a git archive copy too. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when
+# nothing failed.
+[ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
+for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD TMUX
+export LC_ALL=C
+umask 022
+HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
+. "$HERE/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test-switch.sh || exit 2   # no real claude, codex or pi on PATH
+SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
+W=$(mktemp -d "$SCR/sw-$(date +%m%d-%H%M%S)-XXXX") || exit 2
+A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
+nocli_scratch install/test-switch.sh "$RUN" || exit 2
+case "$(realpath -m "$A")" in "$(realpath -m "$HOME/aos9")"|"$(realpath -m "$HOME/aos9")"/*) echo "refused: the scratch root is ~/aos9"; exit 2;; esac
+echo "scratch: $W"
+mkdir -p "$RUN" "$W/tmp" "$W/tmux" "$W/repo" || exit 2
+export AOS9_ROOT=$A AOS9_REPO=$W/repo AOS9_CWD=$W TMPDIR=$W/tmp TMUX_TMPDIR=$W/tmux
+SW=$HERE/aos9-switch
+D=$(date +%Y%m%d); MD=$(date +%m%d)
+PASS=0; FAIL=0
+ok() { PASS=$((PASS+1)); echo "PASS $1"; }
+no() { FAIL=$((FAIL+1)); echo "FAIL $1${2:+ -- $2}"; }
+waitfor() { local i=0; while [ $i -lt "$2" ]; do eval "$1" && return 0; sleep 0.1; i=$((i+1)); done; return 1; }
+down() { [ -x "$A/home/bin/aos9-down" ] && AOS_HOME=$A/home AOS9_RUN=$RUN "$A/home/bin/aos9-down"; }
+cleanup() {
+  [ -n "$(pgrep -f -- "$W")" ] && down >/dev/null 2>&1
+  for s in "$W"/tmux/tmux-*/*; do [ -S "$s" ] && tmux -S "$s" kill-server 2>/dev/null; done; wait 2>/dev/null
+}
+trap cleanup EXIT
+snap() { find "$A" "$W/tmp" -printf '%P %y %m %s %T@ %l\n' | sort; }
+G() { git -C "$W/repo" -c user.name=test -c user.email=test@invalid "$@"; }
+
+# the scratch repo: two commits, then a change not committed (git archive must leave it out)
+if git -C "$HERE" rev-parse --git-dir >/dev/null 2>&1; then git -C "$(git -C "$HERE" rev-parse --show-toplevel)" archive HEAD proto9 | tar -x -C "$W/repo"
+else cp -a "$(cd "$HERE/.." && pwd)" "$W/repo/proto9"; fi
+[ -x "$W/repo/proto9/install/install" ] || { echo "no proto9/install/install in the scratch repo"; exit 2; }
+G init -q && G add -A && G commit -qm one && echo COMMITTED-MARK >> "$W/repo/proto9/install/README.md" && G commit -qam two \
+  && echo UNCOMMITTED-MARK >> "$W/repo/proto9/install/README.md" || { echo "cannot make the scratch repo"; exit 2; }
+C1=$(G rev-parse HEAD~1); C2=$(G rev-parse HEAD)
+
+echo "# 1. install"
+OUT=$("$SW" install 2>&1); rc=$?
+H1=home-$D; H2=home-${D}b
+[ $rc = 0 ] && [ -x "$A/$H1/bin/aos9-up" ] && printf '%s\n' "$OUT" | grep -qx "aos9-switch: installed $A/$H1 from commit $C2" \
+  && ok "1.1 install -> 0: $H1 (today's date), from HEAD of the repo, said with the full hash" || no "1.1 install" "rc=$rc: $OUT"
+grep -q COMMITTED-MARK "$A/$H1/doc/README.md" && ! grep -q UNCOMMITTED-MARK "$A/$H1/doc/README.md" \
+  && ok "1.2 ... from git archive: the committed change is in, the one not committed is not" || no "1.2 git archive"
+[ -z "$(ls -A "$W/tmp")" ] && ok "1.3 ... the temporary copy is gone" || no "1.3 temporary copy" "$(ls -A "$W/tmp")"
+OUT=$("$SW" install 2>&1); rc=$?
+[ $rc = 0 ] && [ -x "$A/$H2/bin/aos9-up" ] && ok "1.4 install again the same day -> $H2" || no "1.4 second install" "rc=$rc: $OUT"
+mkdir "$A/home-${D}c"; ln -s nowhere "$A/home-${D}d"
+OUT=$("$SW" --dry-run install --commit HEAD~1 --notes x/n.md 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: would install commit $C1 into $A/home-${D}e .*install --notes x/n.md $A/home-${D}e)$" \
+  && ok "1.5 --dry-run install --commit HEAD~1: names $C1 and home-${D}e (c taken by a folder, d by a link)" || no "1.5 dry-run names" "rc=$rc: $OUT"
+OUT=$("$SW" install --commit no-such-commit 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q '^error: aos9-switch: no commit no-such-commit' && ok "1.6 install --commit <none> -> 2, an error line" || no "1.6 bad commit" "rc=$rc: $OUT"
+rmdir "$A/home-${D}c"; rm "$A/home-${D}d"
+OUT=$(AOS9_ROOT=$W/none "$SW" install 2>&1); rc=$?
+[ $rc = 2 ] && ok "1.7 a root that is not there -> 2" || no "1.7 no root" "rc=$rc: $OUT"
+OUT=$("$SW" --root rel/dir install 2>&1); rc=$?
+[ $rc = 2 ] && ok "1.8 a relative --root -> 2" || no "1.8 relative root" "rc=$rc: $OUT"
+
+echo; echo "# 2. mark and templates"
+ln -s "$H1" "$A/home"
+OUT=$("$SW" mark "$RUN/src/main" eca-claude wf/ws/main/notes.md 2>&1) && "$SW" mark "$RUN/src-user/main" human >/dev/null 2>&1 \
+  && "$SW" mark "$RUN/src/repo-aos" kernel >/dev/null 2>&1 && "$SW" mark "$RUN/src-sub/main" eca-claude-sub >/dev/null 2>&1
+[ $? = 0 ] && [ "$(cat "$RUN/src/main.from")" = "from eca-claude
+notes wf/ws/main/notes.md" ] && [ "$(cat "$RUN/src-user/main.from")" = "from human" ] \
+  && ok "2.1 mark -> <template>.from beside it: from <src>, notes <path>" || no "2.1 mark" "$OUT"
+OUT=$("$SW" mark "$RUN/src/x" no-such-src 2>&1); rc=$?; OUT2=$("$SW" mark "$W/elsewhere/x" human 2>&1); rc2=$?
+OUT3=$("$SW" mark "$RUN/main" human 2>&1); rc3=$?
+[ $rc = 2 ] && [ $rc2 = 2 ] && [ $rc3 = 2 ] && [ ! -e "$RUN/src/x.from" ] && ok "2.2 mark: an unknown src, a folder outside RUN/<dir>/<name>, RUN/<name> -> 2, nothing written" \
+  || no "2.2 mark refusals" "$rc $rc2 $rc3: $OUT | $OUT2 | $OUT3"
+OUT=$("$SW" templates 2>&1); rc=$?
+T=$RUN/src/main; E=$A/$H1/src/eca-claude
+[ $rc = 0 ] && [ -d "$T" ] && [ -d "$RUN/src-user/main" ] && [ -d "$RUN/src/repo-aos" ] && [ -d "$RUN/src-sub/main" ] \
+  && printf '%s\n' "$OUT" | grep -q "^aos9-switch: made $T from $E (there was none)" && ok "2.3 templates -> 0: each marked template made (none was there)" || no "2.3 templates first" "rc=$rc: $OUT"
+[ "$(cat "$T/notes_path")" = wf/ws/main/notes.md ] && grep -q '^Your notes: wf/ws/main/notes.md (from the folder you work in' "$T/agent/system.md" \
+  && ! grep -q eca-aos "$T/agent/system.md" && ok "2.4 ... main: notes_path and the \"Your notes:\" line name wf/ws/main/notes.md" || no "2.4 notes" "$(cat "$T/notes_path")"
+[ "$(cat "$T/agent/llm")" = "$A/home/lib/agent-1207/eca-llm claude --dangerously-skip-permissions" ] \
+  && [ "$(cat "$RUN/src-user/main/agent/llm")" = "$A/home/lib/agent-1207/human-llm --mode ack" ] \
+  && ok "2.5 ... agent/llm: the llm path absolute through ROOT/home, its flags kept (eca-claude, human)" || no "2.5 llm" "$(cat "$T/agent/llm")"
+c=0; bad=
+while IFS= read -r -d '' l; do c=$((c+1)); case "$(readlink "$l")" in "$A/home/"*) [ -e "$l" ] || bad="$bad $l";; *) bad="$bad $l";; esac; done \
+  < <(find "$RUN/src" "$RUN/src-user" "$RUN/src-sub" -type l -print0)
+[ $c -ge 25 ] && [ -z "$bad" ] && [ "$(readlink "$T/.exec")" = "$A/home/lib/agent-1207/agent-src" ] && [ "$(readlink "$RUN/src/repo-aos/.exec")" = "$A/home/lib/agent-1207/kernel" ] \
+  && ok "2.6 ... every link ($c) absolute through ROOT/home and resolving (.exec of main: agent-src; of repo-aos: kernel)" || no "2.6 links" "$c:$bad"
+FILES=$(diff -rq --no-dereference "$E" "$T" | grep -v '^Symbolic links .* differ$' | sed "s|^Files $E/.* and $T/\(.*\) differ$|\1|" | sort | tr '\n' ' ')
+[ "$FILES" = "agent/llm agent/system.md notes_path " ] \
+  && ok "2.7 ... main differs from home/src/eca-claude only in its links, agent/llm, agent/system.md, notes_path (what 12-12's copies changed)" || no "2.7 diff" "$FILES"
+[ ! -e "$RUN/src-sub/main/notes_path" ] && ok "2.8 ... a template marked with no notes keeps the source's (eca-claude-sub: none)" || no "2.8 no notes"
+# 12-12's hand-made shape: an old copy with a file of its own; copied again from the other home, links stay through ROOT/home
+echo stale > "$T/STALE"; echo '{"x": 1}' > "$RUN/src/main.from.bak"
+OUT=$("$SW" templates --from-home "$A/$H2" 2>&1); rc=$?
+OLD=$(ls -d "$T".old-* 2>/dev/null | head -n 1)
+[ $rc = 0 ] && [ -n "$OLD" ] && [ -f "$OLD/STALE" ] && [ ! -e "$T/STALE" ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: copied $T again from $A/$H2/src/eca-claude; the old copy is $OLD" \
+  && ok "2.9 templates --from-home <other home> -> 0: the old copy kept as <template>.old-<time> (with its own file), the new one without it" || no "2.9 again" "rc=$rc: $OUT"
+printf '%s\n' "$OUT" | grep -q "^    Only in $OLD: STALE" && printf '%s\n' "$OUT" | grep -q "^aos9-switch:   the same as the old copy" \
+  && ok "2.10 ... says how each new copy differs from the old one (main: STALE; the others: the same)" || no "2.10 diff said" "$OUT"
+[ "$(readlink "$T/.exec")" = "$A/home/lib/agent-1207/agent-src" ] && [ "$(cat "$T/notes_path")" = wf/ws/main/notes.md ] \
+  && [ "$(head -n 1 "$T/agent/llm" | cut -d' ' -f1)" = "$A/home/lib/agent-1207/eca-llm" ] && grep -q '^Your notes: wf/ws/main/notes.md ' "$T/agent/system.md" \
+  && ok "2.11 ... copied from $H2 but its links and llm still go through ROOT/home (not $H2); the notes kept" || no "2.11 through home" "$(readlink "$T/.exec")"
+[ "$(ls -d "$RUN"/*/*.from | wc -l)" = 4 ] && [ -z "$(ls -d "$RUN"/*/*.old-*.old-* 2>/dev/null)" ] && [ "$(ls -d "$RUN"/src*/*.old-* | wc -l)" = 4 ] \
+  && ok "2.12 ... the four marks untouched; the old copies are not taken for templates (one old copy each, none of an old copy)" || no "2.12 marks" "$(ls "$RUN"/*)"
+printf 'from eca-claude-sub\nnotes some/notes.md\n' > "$RUN/src-sub/bad.from"
+OUT=$("$SW" templates 2>&1); rc=$?
+[ $rc = 1 ] && printf '%s\n' "$OUT" | grep -q "^error: aos9-switch: $RUN/src-sub/bad: .*has no notes_path" && [ ! -e "$RUN/src-sub/bad" ] \
+  && [ -z "$(ls -d "$RUN"/*/*.new-* 2>/dev/null)" ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: copied $T again" \
+  && ok "2.13 notes for a source with no notes_path -> 1, that one not made, the others still copied, no half-made copy left" || no "2.13 bad notes" "rc=$rc: $OUT"
+rm "$RUN/src-sub/bad.from"
+
+echo; echo "# 3. --dry-run writes nothing"
+BEFORE=$(snap)
+OUT=$({ "$SW" --dry-run install; "$SW" --dry-run templates; "$SW" --dry-run mark "$RUN/src/y" human; "$SW" --dry-run restart "$H2" --go;
+        "$SW" --dry-run all --go; echo "rc=$?"; } 2>&1)
+AFTER=$(snap)
+[ "$BEFORE" = "$AFTER" ] && ok "3.1 --dry-run install, templates, mark, restart --go, all --go: the root and TMPDIR unchanged" \
+  || no "3.1 dry-run wrote" "$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | head -5)"
+printf '%s\n' "$OUT" | grep -q "^aos9-switch: would copy $T again from " && printf '%s\n' "$OUT" | grep -q "^aos9-switch: would write $RUN/switch-$MD.sh (from $H1 to $H2) and start it: setsid -f bash " \
+  && printf '%s\n' "$OUT" | grep -q "^aos9-switch: would install commit $C2 into $A/home-${D}c " && printf '%s\n' "$OUT" | grep -q "^aos9-switch: would copy $T again from $A/home-${D}c/src/eca-claude" \
+  && printf '%s\n' "$OUT" | grep -q "^aos9-switch: would write $RUN/switch-$MD.sh (from $H1 to home-${D}c) and start it" && printf '%s\n' "$OUT" | grep -qx "rc=0" \
+  && ok "3.2 ... each says what it would do (all: install home-${D}c, templates from it, restart onto it)" || no "3.2 dry-run said" "$OUT"
+
+echo; echo "# 4. restart: a kernel of the scratch root, a member from a template; print and --write stop nothing, --go switches"
+OUT=$(AOS_HOME=$A/home AOS9_RUN=$RUN "$A/home/bin/aos9-up" 2>&1); rc=$?
+K=$RUN/main; AOS=$A/home/bin/aos
+OUT2=$("$AOS" req "$K" kernel exec --cwd "$W" "$RUN/src/repo-aos" 2>&1) && waitfor '[ -S "$K/kernel/procs/repo-aos/kernel/.sock" ] || [ -S "$K/kernel/procs/repo-aos/.sock" ]' 100 \
+  && OUT2=$("$AOS" req "$K/kernel/procs/repo-aos" kernel exec --cwd "$W" "$RUN/src/main" 2>&1)
+M=$K/kernel/procs/repo-aos/kernel/procs/main
+[ $rc = 0 ] && waitfor '[ "$("$AOS" req "$M" state 2>/dev/null)" = running ]' 100 && [ "$("$AOS" req "$M" src 2>&1)" = "$RUN/src/main" ] \
+  && ok "4.1 aos9-up on the scratch root; a kernel from template repo-aos, a member under it from template main (X src = the template)" || no "4.1 up" "rc=$rc: $OUT | $OUT2"
+PID=$(cat "$RUN/main.pid")
+OUT=$("$SW" restart "$H2" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: the switch script, not written .*: $RUN/switch-$MD.sh$" && printf '%s\n' "$OUT" | grep -qx "aos9-switch: start: setsid -f bash $RUN/switch-$MD.sh > $RUN/switch-$MD.log 2>&1 < /dev/null" \
+  && printf '%s\n' "$OUT" | grep -qx "aos9-switch: back: $SW --root $A --run $RUN restart $H1 --go" && printf '%s\n' "$OUT" | grep -qF "ln -sfn $H2 " \
+  && ok "4.2 restart $H2 -> 0: prints the script, the start line (setsid, log) and the back line" || no "4.2 restart print" "rc=$rc: $OUT"
+[ -z "$(ls "$RUN"/switch-* 2>/dev/null)" ] && ok "4.3 ... nothing written" || no "4.3 written" "$(ls "$RUN")"
+OUT=$("$SW" restart "$H2" --write 2>&1); rc=$?; OUT2=$("$SW" restart "$H2" --write 2>&1)
+[ $rc = 0 ] && [ -x "$RUN/switch-$MD.sh" ] && [ -x "$RUN/switch-${MD}b.sh" ] && bash -n "$RUN/switch-$MD.sh" && printf '%s\n' "$OUT2" | grep -q "^aos9-switch: start: setsid -f bash $RUN/switch-${MD}b.sh " \
+  && ok "4.4 restart --write -> 0: switch-$MD.sh written (bash -n ok); again -> switch-${MD}b.sh" || no "4.4 --write" "rc=$rc: $OUT"
+sleep 4    # longer than the script's own wait: a script started by mistake would have stopped the kernel by now
+[ "$(readlink "$A/home")" = "$H1" ] && [ "$(cat "$RUN/main.pid")" = "$PID" ] && kill -0 "$PID" && [ "$("$AOS" req "$K" state 2>&1)" = running ] \
+  && [ "$("$AOS" req "$M" state 2>&1)" = running ] && [ -z "$(ls "$RUN"/*.log 2>/dev/null)" ] \
+  && ok "4.5 ... without --go nothing stopped: the same kernel pid running, the member running, home still -> $H1, no log" || no "4.5 something stopped" "$(readlink "$A/home") $PID"
+pgrep -f "$A/$H1/lib/agent-1207/timerproc" >/dev/null && ! pgrep -f "$A/$H2/lib/" >/dev/null && ok "4.6 ... what runs is $H1's (timerproc)" || no "4.6 which home"
+OUT=$("$SW" restart "$H2" --go 2>&1); rc=$?
+L=$RUN/switch-${MD}c.log
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: started $RUN/switch-${MD}c.sh detached (setsid)" && ok "4.7 restart --go -> 0 at once: switch-${MD}c.sh started detached" || no "4.7 --go" "rc=$rc: $OUT"
+waitfor 'grep -q "^== done" "$L" 2>/dev/null' 900
+[ "$(readlink "$A/home")" = "$H2" ] && grep -q '^aos9-down: kernel main stopped' "$L" && grep -q '^aos9-up: kernel main is up' "$L" && [ "$(grep -c '^rc=0$' "$L")" = 2 ] \
+  && ok "4.8 ... its log: aos9-down stopped kernel main, home -> $H2, aos9-up brought it up, both rc=0" || no "4.8 switch log" "$(cat "$L" 2>&1)"
+[ "$(cat "$RUN/main.pid")" != "$PID" ] && ! kill -0 "$PID" 2>/dev/null && waitfor '[ "$("$AOS" req "$M" state 2>/dev/null)" = running ]' 150 \
+  && grep -q "^main	running	$RUN/src/main$" "$L" && ok "4.9 ... a new kernel; the member running again from its template, listed in the log under 'members'" || no "4.9 after" "$(tail -5 "$L")"
+waitfor 'pgrep -f "$A/$H2/lib/agent-1207/timerproc" >/dev/null && ! pgrep -f "$A/$H1/lib/" >/dev/null' 100 && ok "4.10 ... what runs now is $H2's" || no "4.10 which home" "$(pgrep -af "$A/home-")"
+OUT=$(bash -c "$(printf '%s\n' "$OUT" | sed -n 's/^aos9-switch: back: //p')" 2>&1); rc=$?
+L=$RUN/switch-${MD}d.log
+[ $rc = 0 ] && waitfor 'grep -q "^== done" "$L" 2>/dev/null' 900 && [ "$(readlink "$A/home")" = "$H1" ] && [ "$(grep -c '^rc=0$' "$L")" = 2 ] \
+  && waitfor 'pgrep -f "$A/$H1/lib/agent-1207/timerproc" >/dev/null && ! pgrep -f "$A/$H2/lib/" >/dev/null' 100 \
+  && waitfor '[ "$("$AOS" req "$M" state 2>/dev/null)" = running ]' 150 && ok "4.11 the back line it printed -> home -> $H1 again, $H1's running, the member too" || no "4.11 back" "rc=$rc: $OUT | $(cat "$L" 2>&1)"
+! grep -q Traceback "$RUN"/switch-*.log "$K/log" && ok "4.12 no Traceback in the logs" || no "4.12 Traceback"
+OUT=$(down 2>&1); rc=$?
+[ $rc = 0 ] && waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "4.13 aos9-down -> 0, nothing left with the scratch folder in its command line" || no "4.13 down" "rc=$rc: $OUT $(pgrep -af -- "$W")"
+rm -f "$A/home"; OUT2=$("$SW" restart "$H2" 2>&1); rc2=$?; ln -s "$H1" "$A/home"
+OUT3=$("$SW" restart home-nothere 2>&1); rc3=$?
+[ $rc2 = 2 ] && [ $rc3 = 2 ] && ok "4.14 restart with ROOT/home not a link, or to a home that is not there -> 2" || no "4.14 refusals" "$rc2 $rc3: $OUT2 | $OUT3"
+waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "4.15 nothing of the scratch root left running" || no "4.15 left" "$(pgrep -af -- "$W")"
+
+echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
+[ "$FAIL" = 0 ]

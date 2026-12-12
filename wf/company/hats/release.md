@@ -8,25 +8,27 @@
 
 **什麼時候派**：**只有董事長本人說了才做**，裝、換連結、重起各要他說（12-12 他說的是「裝，並更新」「直接重啓」、「好」）。祕書轉述不算（規矩卡鐵律 2）。
 
-## 現在的做法（12-12 實際做過的）
+## 現在的做法（12-12 起用 `proto9/install/aos9-switch`；用法見 [install README「換版」](../../../proto9/install/README.md)）
 
-1. **裝**：`proto9/install/install [--notes PATH] <dest>`，dest 要是不存在或空的夾，會整棵抄過去、不連回 repo（檔頭）。命名 `~/aos9/home-<YYYYMMDD>`，同一天第二次加 `b`。12-12 從哪個 commit 裝有記（`96d7fb07e`、`437a49fbb`），完整指令沒記下來。【擬】從 `git archive <commit> proto9` 抄出的副本跑 install（install 只用到 `proto9/`，查過），別人還沒交的改動才不會混進去。舊的 home 留著，刪要他說。
-2. **換連結＋重起**：寫一支一次性腳本 `~/aos9/run/switch-<MMDD>[b].sh`，照 `switch-1212b.sh`：設 `AOS_HOME=$HOME/aos9/home`、PATH 加 `~/aos9/home/bin`、`AOS9_CWD=$HOME/repo/aos`，清掉其他 `AOS_*`，`cd /; sleep 3`，然後 `aos9-down` → `ln -sfn home-<新版> ~/aos9/home` → `aos9-up`，輸出寫 `.log`。
-   - 為什麼要分離出去跑：`aos9-down` 會停掉 `~/aos9/run` 底下**每個** kernel（`main`、`alt`），兩個祕書和保險的畫面全關（notes 08:25「這會關掉我自己的畫面」）。12-12 怎麼讓它脫離畫面沒記下來；【擬】`setsid -f bash <腳本> > <log> 2>&1 < /dev/null`。
-3. **驗**：重起後先看 log：每個 kernel 都 `is up`、`kernel ls -l` 都 `running`、連結指到新版。成員在下一層，要另外看：`~/aos9/home/bin/aos req ~/aos9/run/main/kernel/procs/repo-aos kernel ls -l`（`alt` 同）【擬，指令照 `aos9-up` 第 91 行，沒實跑】。
-4. **重抄範本**：成員的範本 `~/aos9/run/src/main`、`~/aos9/run/src-alt/main` 的 `agent/`、`eca/` 等是抄來的，不跟新版走（手冊第 0 節）。實測它們跟 `~/aos9/home/src/eca-claude` 只差：`notes_path` 與 `agent/system.md` 第 5 行的筆記路徑（`wf/ws/main/notes.md`／`wf/ws/alt/notes.md`）、`agent/llm` 與所有連結改成經 `~/aos9/home` 的絕對路徑。**換版時重抄還沒實際做過**；成員醒來會不會重讀範本，沒查到。
-   - 12-12 11:34 多了第三個 kernel `user`（董事長的信箱，範本 `~/aos9/run/src-user/main`，抄 `home/src/human`；手冊第 0 節）：`aos9-down`／`aos9-up` 會一起停、一起起，重起後也要看它 running，換版時這份範本一樣要重抄。
-5. **退回**：`aos9-down; ln -sfn home-<舊版> ~/aos9/home; aos9-up`（notes 08:25、08:50 條）。
+腳本在 repo 裡、不在裝出來的 home 裡。每一步可單獨做、都能加 `--dry-run`；沒給 `--go` 不會停任何東西。
+
+1. **裝**：`aos9-switch install [--commit C]`——用 `git archive` 取那個 commit 的 `proto9`（別人還沒交的改動不會混進去），裝成 `~/aos9/home-<YYYYMMDD>`，名字被占就往後取 b、c；會印出完整的 commit 雜湊。舊的 home 留著，刪要他說。
+2. **重抄範本**：`aos9-switch templates [--from-home 新 home]`。範本有四份：`~/aos9/run/src/main`、`src-alt/main`（抄自 `src/eca-claude`，差在筆記路徑與經 `~/aos9/home` 的絕對路徑）、`src-user/main`（抄自 `src/human`）、`src/repo-aos`（抄自 `src/kernel`）。每份旁邊要先有一個 `<範本夾>.from` 小檔（`aos9-switch mark <範本夾> <src名> [<筆記路徑>]`，**一份做一次，12-12 還沒做**）；舊的那份改名 `.old-<時間>` 留著。已經跑過的成員重起時 `save.json` 會蓋過範本的 llm、system、tools、hooks，所以重抄只影響擴充清單與以後新起的。範本裡手改過的東西會被抄掉（只在它印的 diff 看得到）。
+3. **換連結＋重起**：`aos9-switch restart home-<版> --write` 寫出 `~/aos9/run/switch-<MMDD>.sh` 並印啟動那一行與退回那一行；`--go` 才真的用 setsid 分離啟動、輸出進 `.log`。`aos9-down` 會停掉 `~/aos9/run` 底下**每個** kernel（`main`、`alt`、`user`），兩個祕書、保險、董事長信箱全停，所以一定要分離跑。
+4. **驗**：重起後讀 log：每個 kernel `is up`、連結指到新版、最後列出的每個下一層 kernel 的 `kernel ls -l` 都 `running`（含 `user` 底下的 `main`）。
+5. **退回**：`aos9-switch restart home-<舊版> --go`（別直接在畫面上打 `aos9-down`，會把自己關掉）。
+
+還沒定、等董事長【擬】：`all` 的順序是「裝 → 從新版重抄範本 → 重起」（先抄，成員重起時就讀到新範本；代價是抄完到換連結之間連結還指舊版）；`aos9-down` 回 1（有東西沒停乾淨）時現在照 12-12 的做法仍會換連結再起。沒測到的：從祕書的 tmux 畫面裡 `--go`、畫面被關掉時腳本活不活得下來（測試是從普通的殼啟動；38 項全過，`proto9/install/test-switch.sh`）。
 
 ## 任務書（照抄，填〔〕）
 
 ```text
 你戴「發佈」帽子。先讀 wf/workflows/common/rules-card.md 與 wf/company/hats/release.md。
 董事長本人說的原話：〔照抄，含時間〕。只做他說到的那幾步：〔裝／換連結＋重起／重抄範本〕。
-不 commit、不 git add、不改 repo；不刪任何舊 home、舊範本（要刪另外問）。可寫：~/aos9/home-〔新版名〕、~/aos9/run/switch-〔MMDD〕*.sh、~/.aos/scratch/release-〔MMDD〕/。
+不 commit、不 git add、不改 repo；不刪任何舊 home、舊範本（要刪另外問）。可寫：~/aos9/home-〔新版名〕、~/aos9/run/switch-〔MMDD〕*.sh、~/aos9/run/src*/ 底下範本的重抄（舊份改名留著）與 .from 小檔、~/.aos/scratch/release-〔MMDD〕/。
 要裝的 commit：〔雜湊〕；品管帽子對這個 commit 的結果：〔數字〕。
 裝好後列 bin/ 確認有新東西〔例：eca-usage〕。
-要重起的話：寫好分離腳本，**不要自己啟動**——它會關掉祕書和你自己。把腳本路徑、啟動那一行、退回那一行交給祕書。
+用 ~/repo/aos/proto9/install/aos9-switch 做（install／templates／restart --write）。要重起的話只到 `restart <版> --write`，**不要 --go、不要自己啟動**——它會關掉祕書和你自己。把腳本路徑、啟動那一行、退回那一行交給祕書。
 回報第一行：DONE 或 BLOCKED，加一句結論。接著：新 home 路徑、從哪個 commit、腳本路徑、啟動與退回指令。最後附檢查表逐條打勾。
 ```
 
@@ -41,6 +43,6 @@
 - [ ] 啟動與退回兩行都交給祕書
 - [ ] 重起後：log 裡每個 kernel 都 up、`~/aos9/home` 指新版、兩個成員都 running
 
-## 第一件活（提案第 3 節）
+## 第一件活——12-12 做完
 
-把上面第 1～5 步寫成一支腳本（裝、換連結、重起、重抄兩份範本、留 log、印退回指令），放 `proto9/install/` 【擬】，照程式慣例要有測試。提案同一格還有「替程式編版本號」，董事長沒另外說，先不做【擬】。
+換版腳本 `proto9/install/aos9-switch` 與測試 `test-switch.sh`（38 過 0 錯）12-12 寫好。下一件：董事長說要換版時，先替四份範本各做一次 `mark`，再照上面走。提案同一格的「替程式編版本號」董事長沒另外說，先不做【擬】。
