@@ -1,16 +1,27 @@
 #!/usr/bin/env python3
-# mail_gate: a notify hook that can stand in for mail_notify (task 004, layer 1: no change to the agent itself). Hang the
-# same file on two events of one agent; it tells them apart by AOS_HOOK_EVENT:
+# mail_gate: a notify hook that can stand in for mail_notify (task 004, layers 1 and 2: no change to the agent itself). Hang
+# the same file on three events of one agent; it tells them apart by AOS_HOOK_EVENT:
 #   new_mail: each letter goes through the rules file (first rule that matches wins, else "default", else hold):
 #     drop = never told (the letter stays in the mailbox, mail ls shows it); now = told at once;
-#     hold = told at once when the agent is idle, else kept for the summary below.
+#     hold = told at once when the agent is free (below), else kept for the summary below.
 #     What is told at once is said in exactly mail_notify's words (only the letters told).
-#     The "unread" of the event at start goes to the summary (said at once when the agent is idle, or when one of them is
-#     "now"; else at the next idle).
-#   status: when the agent turns idle ("to": "idle", and its status still says idle), mail ls --new -a -j; the letters
-#     not dropped and not told yet are said in one line: "[mail] N unread: #n ...; #m .... Read: mail show <n>";
-#     nothing when there is none. A letter read meanwhile is not in --new, so it is never told.
-# "Idle" is line 1 of <agent>/agent/status (idle|busy|paused|stopping): anything but idle holds (an eca's round is busy).
+#     The "unread" of the event at start goes to the summary (said at once when the agent is free, or when one of them
+#     is "now"; else at the next idle).
+#   status: when the agent turns idle ("to": "idle", and it is free now); eca_stop: emitted by eca-a2a-hook when the
+#     Claude Code in the eca screen ends a turn (Stop, StopFailure), whatever started it (a person typing in the screen,
+#     or a round of the agent put in by eca-a2a); when the agent is free then: mail ls --new -a -j; the letters not
+#     dropped and not told yet are said in one line: "[mail] N unread: #n ...; #m .... Read: mail show <n>"; nothing when
+#     there is none. A letter read meanwhile is not in --new, so it is never told.
+# "Free" = line 1 of <agent>/agent/status is idle (busy, paused, stopping hold; an eca's round is busy) and no turn of the
+# CLI in the eca screen is running: <agent>/eca/busy (written by eca-a2a-hook at UserPromptSubmit, removed at Stop,
+# StopFailure and SessionStart) is there, not older than BUSY_MAX_S, the screen is still open (tmux), and the CLI's
+# conversation does not end with "[Request interrupted by user..." after it (an Esc in the screen: no Stop is run).
+# "hold_when_context_over": N in the rules file (task 004 layer 2): before hold letters are told (at once or in a
+# summary), the agent's context is looked at; over N tokens they are kept (now letters are told all the same), looked at
+# again at the next summary, and one English line "<time> mail_gate: context ... held ..." goes to <agent>/log (once per
+# set of letters held). The context: an eca on claude (X/eca/session.json): the last assistant message of Claude Code's
+# conversation file (<CLAUDE_CONFIG_DIR or ~/.claude>/projects/*/<session>.jsonl, read from its end only), its usage
+# input + cache read + cache write; else "agent tokens -j": last.ctx, or (not an eca) last.in. Not known = not over.
 # Which letters were told is kept in <agent>/agent/mail-gate-told.json (so a summary never repeats one, and the round a
 # summary starts does not summarize it again); at start the "unread" ones are taken out of it, so they are told again.
 # Rules file: $AOS_MAIL_GATE_RULES, else <agent source>/agent/mail-gate.json (the source from "<agent> src", proc rule 3).
@@ -18,10 +29,10 @@
 # "<time> mail_gate: ..." in <agent>/log (once per new problem). Format:
 #   {"rules": [{"from": "*/thinking-recorder", "status": "DONE", "topic": "quotes", "do": "drop"},
 #              {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"}, {"title": "urgent*", "do": "now"}],
-#    "default": "hold"}
+#    "default": "hold", "hold_when_context_over": 150000}
 #   from, title: a glob (fnmatch, case kept) on the whole value; status, topic: a string or a list of strings, equal to one.
 # Says to the agent with "aos req <agent> agent say --from ..." like mail_notify; exits 0 when there is nothing to say.
-import fnmatch, json, os, subprocess, sys, time, unicodedata
+import calendar, fnmatch, glob, json, os, subprocess, sys, time, unicodedata
 
 HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 AOS = os.path.join(HERE, '..', 'aos', 'aos')
@@ -32,6 +43,11 @@ DOS = ('drop', 'now', 'hold')
 FIELDS = ('from', 'status', 'topic', 'title')
 TOLD_FILE = 'mail-gate-told.json'
 TOLD_MAX = 2000
+CTX_KEY = 'hold_when_context_over'
+BUSY_FILE = 'busy'            # <agent>/eca/busy: eca-a2a-hook's mark of a turn running in the screen (ecaa2a.BUSY)
+BUSY_MAX_S = 3 * 3600         # an older mark is a CLI that died or hung in a turn: not busy
+TAIL_BYTES = (256 << 10, 4 << 20)     # how much of the conversation file's end is read (the second when the first is not enough)
+INTERRUPTED = '[Request interrupted by user'
 READ = 'Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.'
 
 
@@ -106,6 +122,175 @@ def idle(agent):
         return True
 
 
+def whole(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def screen_open(agent):
+    """The eca screen of this agent is still there (ecalib.screen_open: its own tmux server); True when that cannot be
+    asked (the mark then counts until BUSY_MAX_S)."""
+    try:
+        sys.path.insert(0, HERE)
+        import ecalib
+        return ecalib.screen_open(agent)
+    except Exception:      # noqa: BLE001 -- a check that cannot run must not stop the hook
+        return True
+
+
+def iso_s(t):
+    """Claude Code's "2026-12-12T07:23:05.026Z" -> seconds since the epoch, or None."""
+    try:
+        s = str(t)
+        frac = s[19:].rstrip('Z')
+        return calendar.timegm(time.strptime(s[:19], '%Y-%m-%dT%H:%M:%S')) + (float(frac) if frac[:1] == '.' else 0)
+    except (ValueError, TypeError):
+        return None
+
+
+def conversation(agent):
+    """The file of the Claude Code conversation this eca goes on with (X/eca/session.json, eca rule 6):
+    <CLAUDE_CONFIG_DIR or ~/.claude>/projects/<the folder it ran in>/<session>.jsonl (the newest if more), or None."""
+    try:
+        with open(os.path.join(agent, 'eca', 'session.json')) as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    sid = d.get('session') if isinstance(d, dict) and d.get('cli') == 'claude' else None
+    if not isinstance(sid, str) or not sid or '/' in sid:
+        return None
+    conf = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
+    fs = glob.glob(os.path.join(glob.escape(conf), 'projects', '*', glob.escape(sid) + '.jsonl'))
+    try:
+        return max(fs, key=os.path.getmtime) if fs else None
+    except OSError:
+        return None
+
+
+def tail_entries(path, size):
+    """The JSON objects of the last size bytes of the file, last first (a line cut at the start is left out).
+    -> (entries, the whole file was read)."""
+    try:
+        with open(path, 'rb') as fh:
+            fh.seek(0, 2)
+            end = fh.tell()
+            fh.seek(max(0, end - size))
+            data = fh.read(size)
+    except OSError:
+        return [], True
+    lines = data.split(b'\n')
+    if end > size:
+        lines = lines[1:]
+    out = []
+    for line in reversed(lines):
+        if not line.strip():
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            out.append(d)
+    return out, end <= size
+
+
+def scan(path, look):
+    """look(entry) -> a result or None (go on), over the conversation's entries last first, from the file's end only
+    (TAIL_BYTES). -> the first result, or None."""
+    for size in TAIL_BYTES:
+        es, whole_file = tail_entries(path, size)
+        for e in es:
+            r = look(e)
+            if r is not None:
+                return r
+        if whole_file:
+            break
+    return None
+
+
+def main_turn(e):
+    """A user or assistant entry of the main conversation (not a subagent's)."""
+    return e.get('type') in ('user', 'assistant') and not e.get('isSidechain') and isinstance(e.get('message'), dict)
+
+
+def interrupted_after(agent, at):
+    """The conversation's last user or assistant entry is "[Request interrupted by user...]", written at or after at
+    (an Esc in the screen ends the turn and Claude Code runs no Stop hook for it)."""
+    path = conversation(agent)
+    if not path:
+        return False
+
+    def look(e):
+        if not main_turn(e):
+            return None
+        if e['type'] != 'user':
+            return False
+        c = e['message'].get('content')
+        texts = [c] if isinstance(c, str) else [x.get('text') for x in c if isinstance(x, dict)] if isinstance(c, list) else []
+        t = iso_s(e.get('timestamp'))
+        return any(isinstance(x, str) and x.startswith(INTERRUPTED) for x in texts) and t is not None and t >= at
+    return scan(path, look) is True
+
+
+def screen_busy(agent):
+    """A turn of the CLI in the eca screen is running (see the head of this file)."""
+    p = os.path.join(agent, 'eca', BUSY_FILE)
+    try:
+        at = os.stat(p).st_mtime
+    except OSError:
+        return False
+    try:
+        with open(p) as fh:
+            v = json.load(fh).get('at')
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            at = v
+    except (OSError, ValueError, AttributeError):
+        pass
+    if time.time() - at > BUSY_MAX_S:
+        return False
+    if not screen_open(agent):
+        return False
+    return not interrupted_after(agent, at)
+
+
+def free(agent):
+    """Told at once: the agent is idle and no turn runs in its eca screen."""
+    return idle(agent) and not screen_busy(agent)
+
+
+# ---------- the context (task 004 layer 2) ----------
+def context(agent):
+    """-> the tokens of the agent's context now, or None (not known)."""
+    path = conversation(agent)
+    if path:
+        def look(e):
+            if e.get('type') == 'system' and e.get('subtype') == 'compact_boundary':
+                return -1          # compacted after the last answer: not known until the next one
+            if not main_turn(e) or e['type'] != 'assistant' or e.get('isApiErrorMessage'):
+                return None
+            u = e['message'].get('usage')
+            if not isinstance(u, dict):
+                return None
+            n = sum(u.get(k) for k in ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens')
+                    if whole(u.get(k)))
+            return n if n > 0 else None
+        n = scan(path, look)
+        if n is not None:
+            return n if n >= 0 else None
+    rc, out = req(agent, ['agent', 'tokens', '-j'])
+    try:
+        last = json.loads(out.strip().splitlines()[-1]).get('last') if rc == 0 else None
+    except (ValueError, IndexError, AttributeError):
+        last = None
+    if not isinstance(last, dict):
+        return None
+    if whole(last.get('ctx')):
+        return last['ctx']
+    # an eca's "in" adds up every API round trip of a turn (far bigger than the context): not used
+    if not os.path.isdir(os.path.join(agent, 'eca')) and whole(last.get('in')):
+        return last['in']
+    return None
+
+
 def log(agent, msg):
     line = '%s mail_gate: %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), msg)
     try:
@@ -125,9 +310,11 @@ def load_state(agent):
         with open(os.path.join(agent, 'agent', TOLD_FILE)) as fh:
             d = json.load(fh)
         told = {n for n in d.get('told', []) if isinstance(n, int)}
-        return {'told': told, 'complaint': d.get('complaint') if isinstance(d.get('complaint'), str) else None}
+        held = [n for n in d.get('ctxheld', []) if isinstance(n, int)]
+        return {'told': told, 'complaint': d.get('complaint') if isinstance(d.get('complaint'), str) else None,
+                'ctxheld': held}
     except (OSError, ValueError, AttributeError, TypeError):
-        return {'told': set(), 'complaint': None}
+        return {'told': set(), 'complaint': None, 'ctxheld': []}
 
 
 def save_state(agent, st):
@@ -136,7 +323,7 @@ def save_state(agent, st):
     try:
         tmp = p + '.tmp'
         with open(tmp, 'w') as fh:
-            json.dump({'told': told, 'complaint': st['complaint']}, fh)
+            json.dump({'told': told, 'complaint': st['complaint'], 'ctxheld': st['ctxheld']}, fh)
         os.replace(tmp, p)
     except OSError:
         pass
@@ -155,12 +342,16 @@ def rules_path(agent):
 
 
 def check_rules(d):
-    """-> (rules, default) or raises ValueError with what is wrong."""
+    """-> (rules, default, the context line or None) or raises ValueError with what is wrong."""
     if not isinstance(d, dict):
         raise ValueError('not a JSON object')
-    extra = set(d) - {'rules', 'default'}
+    extra = set(d) - {'rules', 'default', CTX_KEY}
     if extra:
-        raise ValueError('unknown key(s) %s (only "rules", "default")' % ', '.join(sorted(map(json.dumps, extra))))
+        raise ValueError('unknown key(s) %s (only "rules", "default", "%s")'
+                         % (', '.join(sorted(map(json.dumps, extra))), CTX_KEY))
+    limit = d.get(CTX_KEY)
+    if limit is not None and not (whole(limit) and limit > 0):
+        raise ValueError('"%s" is not a whole number of tokens above 0' % CTX_KEY)
     default = d.get('default', 'hold')
     if default not in DOS:
         raise ValueError('"default" is not one of "drop", "now", "hold"')
@@ -182,14 +373,15 @@ def check_rules(d):
             if k in r and not (isinstance(r[k], str) or
                                (isinstance(r[k], list) and all(isinstance(x, str) for x in r[k]))):
                 raise ValueError('rule %d: "%s" is not a string or a list of strings' % (i, k))
-    return rules, default
+    return rules, default, limit
 
 
 def load_rules(agent, st):
-    """-> (rules, default); none, unreadable or wrong -> ([], "hold"), the problem logged once."""
+    """-> (rules, default, context line or None); none, unreadable or wrong -> ([], "hold", None), the problem logged
+    once."""
     p, named = rules_path(agent)
     problem = None
-    res = [], 'hold'
+    res = [], 'hold', None
     if p is not None:
         if not os.path.isabs(p):
             p = os.path.abspath(p)
@@ -234,9 +426,30 @@ def decide(rules, default, l):
     return default
 
 
-# ---------- the two events ----------
-def summary(agent, rules, default, st):
-    """Say one line of the unread letters not dropped and not told yet; nothing when there is none."""
+# ---------- the events ----------
+def ctx_hold(agent, st, xs, cfg, ctx=None):
+    """hold_when_context_over: -> the letters of xs to tell now; the hold ones are kept when the context is over the
+    line (one line in X/log for each new set of letters kept). ctx: the context already looked at, if it was."""
+    rules, default, limit = cfg
+    hold = [l for l in xs if decide(rules, default, l) == 'hold']
+    n = None
+    if limit and hold:
+        n = context(agent) if ctx is None else ctx
+    if n is None or n <= limit:
+        st['ctxheld'] = []
+        return xs
+    ns = sorted(l['n'] for l in hold if isinstance(l.get('n'), int))
+    if ns != st['ctxheld']:
+        log(agent, 'context %d tokens is over %s %d: %d letter(s) held until it is not (%s); "now" letters are told '
+                   'all the same' % (n, CTX_KEY, limit, len(ns), ' '.join('#%d' % x for x in ns)))
+    st['ctxheld'] = ns
+    return [l for l in xs if l not in hold]
+
+
+def summary(agent, cfg, st, ctx=None):
+    """Say one line of the unread letters not dropped and not told yet (not the hold ones while the context is over
+    the line); nothing when there is none."""
+    rules, default, _ = cfg
     rc, out = req(agent, ['agent', 'mail', 'ls', '--new', '-a', '-j'])
     if rc != 0:
         log(agent, 'mail ls --new failed (exit %d); no summary this time' % rc)
@@ -251,6 +464,7 @@ def summary(agent, rules, default, st):
             new.append(l)
     st['told'] &= {l['n'] for l in new}      # read ones are gone from --new: forget them
     xs = [l for l in new if l['n'] not in st['told'] and decide(rules, default, l) != 'drop']
+    xs = ctx_hold(agent, st, xs, cfg, ctx)
     if not xs:
         return
     text = '[mail] %d unread: %s. Read: mail show <n>' % (len(xs), part(xs, 'mail ls --new'))
@@ -259,31 +473,40 @@ def summary(agent, rules, default, st):
 
 
 def on_new_mail(agent, e, st):
-    rules, default = load_rules(agent, st)
+    cfg = load_rules(agent, st)
+    rules, default, limit = cfg
     ls = [l for l in e.get('letters') or [] if isinstance(l, dict)]
     un = [l for l in e.get('unread') or [] if isinstance(l, dict)]
     st['told'] -= {l.get('n') for l in un}       # at start: what was not read before is told again
-    free = idle(agent)
+    now = free(agent)
     tell = []
     for l in ls:
         if l.get('n') in st['told']:
             continue
         d = decide(rules, default, l)
-        if d == 'now' or (d == 'hold' and free):
+        if d == 'now' or (d == 'hold' and now):
             tell.append(l)
+    ctx, kept = None, False
+    if limit and any(decide(rules, default, l) == 'hold' for l in tell):
+        ctx = context(agent)
+        if ctx is not None and ctx > limit:      # the hold ones wait; summary() below logs them
+            tell = [l for l in tell if decide(rules, default, l) != 'hold']
+            kept = True
     if tell:
         text = '[mail] %d new: %s. %s' % (len(tell), part(tell, 'mail ls --new'), READ)
         if say(agent, sender(agent, tell), text) == 0:
             st['told'] |= {l.get('n') for l in tell}
-    if un and (free or any(decide(rules, default, l) == 'now' for l in un)):
-        summary(agent, rules, default, st)
+    if kept or (un and (now or any(decide(rules, default, l) == 'now' for l in un))):
+        summary(agent, cfg, st, ctx)
 
 
-def on_status(agent, e, st):
-    if e.get('to') != 'idle' or not idle(agent):
+def on_idle(agent, e, st):
+    """status ("to": "idle") and eca_stop: the summary when the agent is free now."""
+    if (os.environ.get('AOS_HOOK_EVENT') or e.get('event')) == 'status' and e.get('to') != 'idle':
         return
-    rules, default = load_rules(agent, st)
-    summary(agent, rules, default, st)
+    if not free(agent):
+        return
+    summary(agent, load_rules(agent, st), st)
 
 
 def main():
@@ -300,8 +523,8 @@ def main():
     st = load_state(agent)
     if ev == 'new_mail':
         on_new_mail(agent, e, st)
-    elif ev == 'status':
-        on_status(agent, e, st)
+    elif ev in ('status', 'eca_stop'):
+        on_idle(agent, e, st)
     else:
         return 0
     save_state(agent, st)

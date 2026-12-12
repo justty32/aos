@@ -16,7 +16,10 @@ EVENTS = 'events.jsonl'
 SETTINGS = 'settings.json'
 SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen without eca-a2a (the session hook only)
 SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
-HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop')
+# StopFailure (a turn ended by an API error; Claude Code runs no Stop then): only the busy mark below is taken off for it
+HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure')
+BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>}; task 004)
+STOP_EVENT = 'eca_stop'       # emitted on the agent (agent emit) when the screen's CLI ends a turn (Stop, StopFailure)
 CONNECT_S = 3
 POLL_S = 0.1
 SCREEN_EVERY_S = 1.0           # how often the wait asks tmux whether the screen is still there
@@ -34,17 +37,37 @@ def a2a_dir(root):
 
 
 def reset(root):
-    """eca open: what an earlier screen left (its socket, its receipts) does not count."""
-    try:
-        os.remove(os.path.join(a2a_dir(root), EVENTS))
-    except OSError:
-        pass
+    """eca open: what an earlier screen left (its socket, its receipts, its busy mark) does not count."""
+    for f in (os.path.join(a2a_dir(root), EVENTS), os.path.join(root, 'eca', BUSY)):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
+
+def mark_busy(root, on):
+    """Task 004 (builtin/mail_gate): X/eca/busy while a turn of the screen's CLI runs -- put at its UserPromptSubmit
+    ({"at": now}), taken off at its Stop, StopFailure and SessionStart. A turn ended by an Esc runs no hook: the mark
+    stays until the next turn; mail_gate reads that from the conversation, and an older mark than 3 h counts for none."""
+    f = os.path.join(root, 'eca', BUSY)
+    if not on:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+        return
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    tmp = f + '.tmp'
+    with open(tmp, 'w') as fh:
+        json.dump({'at': round(time.time(), 3)}, fh)
+        fh.write('\n')
+    os.replace(tmp, f)
 
 
 def write_settings(root):
     """The settings the screen's Claude Code is started with (--settings <this file>; nothing of the user's own settings
     is written): crossSessionInbound accept (a message from outside is taken in, not held for a person to approve) and
-    the three hooks that tell us its inbox, the receipts and the answers. -> the file's path."""
+    the hooks that tell us its inbox, the receipts and the answers, and (task 004) when a turn runs. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root)
     hooks = {ev: [{'hooks': [{'type': 'command', 'command': cmd}]}] for ev in HOOK_EVENTS}
     f = os.path.join(a2a_dir(root), SETTINGS)

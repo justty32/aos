@@ -1,11 +1,35 @@
 #!/usr/bin/env python3
-# eca-a2a-hook: the Claude Code hook of an eca screen opened with eca-a2a (round 16; put in by the --settings file eca open writes) -- `eca-a2a-hook X`, the hook's JSON on stdin: SessionStart keeps the CLI's session id in X/eca/session.json (eca rule 6: a /clear in the screen starts another id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox socket (CLAUDE_CODE_MESSAGING_SOCKET), UserPromptSubmit a receipt when the prompt is one of our envelopes, Stop the turn's last answer; one JSON line each into X/eca/a2a/events.jsonl. Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a hook must never break the CLI).
+# eca-a2a-hook: the Claude Code hook of an eca screen opened with eca-a2a (round 16; put in by the --settings file eca open writes) -- `eca-a2a-hook X`, the hook's JSON on stdin: SessionStart keeps the CLI's session id in X/eca/session.json (eca rule 6: a /clear in the screen starts another id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox socket (CLAUDE_CODE_MESSAGING_SOCKET), UserPromptSubmit a receipt when the prompt is one of our envelopes, Stop the turn's last answer; one JSON line each into X/eca/a2a/events.jsonl. Task 004 (builtin/mail_gate): UserPromptSubmit puts the mark X/eca/busy (not for a prompt starting with "/": a command of the CLI may run no Stop), Stop, StopFailure and SessionStart take it off, and at Stop and StopFailure the event eca_stop {"event", "agent": X, "hook"} is emitted on the agent (aos req X agent emit eca_stop; it is not waited for by the agent, and a failure is ignored). Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a hook must never break the CLI).
 import json
 import os
+import subprocess
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+AOS = os.path.join(HERE, '..', 'aos', 'aos')
+if not os.access(AOS, os.X_OK):
+    AOS = os.path.join(HERE, '..', '..', 'aos', 'aos')
+AOS = os.path.normpath(AOS)
+EMIT_S = 10
+
+
+def mark(A, root, on):
+    try:
+        A.mark_busy(root, on)
+    except OSError:
+        pass
+
+
+def emit_stop(A, root, ev):
+    """The turn ended: tell the agent's hooks (builtin/mail_gate says the letters it held meanwhile)."""
+    data = json.dumps({'event': A.STOP_EVENT, 'agent': root, 'hook': ev}).encode()
+    try:
+        subprocess.run([AOS, 'req', root, 'agent', 'emit', A.STOP_EVENT], input=data, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=EMIT_S)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def main(argv):
@@ -19,6 +43,7 @@ def main(argv):
     ev = p.get('hook_event_name')
     row = {'at': round(time.time(), 3)}
     if ev == 'SessionStart':
+        mark(A, argv[0], False)      # a CLI just started: no turn of it is running
         # eca rule 6: the conversation the screen is on now is the one the next open and the llm path go on with (a
         # /clear or /resume in the screen starts another id: user 12-12, the next open went back to the old one)
         sid = p.get('session_id')
@@ -30,13 +55,20 @@ def main(argv):
         row.update(ev='start', socket=os.environ.get('CLAUDE_CODE_MESSAGING_SOCKET', ''), session=p.get('session_id'),
                    source=p.get('source'))
     elif ev == 'UserPromptSubmit':
-        row.update(ev='prompt', ack=A.ack_id(p.get('prompt')))
-    elif ev == 'Stop':
+        prompt = p.get('prompt')
+        if not (isinstance(prompt, str) and prompt.lstrip().startswith('/')):
+            mark(A, argv[0], True)
+        row.update(ev='prompt', ack=A.ack_id(prompt))
+    elif ev in ('Stop', 'StopFailure'):
+        mark(A, argv[0], False)      # before the stop line: eca-llm's round ends on it, and the agent is free then
         text = p.get('last_assistant_message')
         row.update(ev='stop', text=text if isinstance(text, str) else '')
     else:
         return
     if only:
+        return
+    if ev == 'StopFailure':          # no answer: eca-a2a's events are left as before
+        emit_stop(A, argv[0], ev)
         return
     line = (json.dumps(row, ensure_ascii=False) + '\n').encode('utf-8')
     fd = os.open(os.path.join(A.a2a_dir(argv[0]), A.EVENTS), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -44,6 +76,8 @@ def main(argv):
         os.write(fd, line)
     finally:
         os.close(fd)
+    if ev == 'Stop':
+        emit_stop(A, argv[0], ev)
 
 
 if __name__ == '__main__':
