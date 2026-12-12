@@ -2,6 +2,15 @@
 
 ← [地盤](README.md)
 
+## 12-12 15:14 第二次換版重起中（壓縮或重起後先讀這段，**先查做過沒再動手**）
+
+- 新版 `~/aos9/home-20261212e`（commit `7042efce7`）：A、B（eca open 不跟畫面外那輪同時跑、eca 上限 10800 秒）、quotes 擋重複、普通積木新 prompt、信的門房 `builtin/mail_gate`。退路 `home-20261212d`。
+- 已做：install、`templates --from-home`（四份重抄；**它把記錄員範本 `run/src/thinking-recorder` 的 system.md 與 llm 蓋成通用版，我已從 `.old-20261212-151331` 還原**——毛病要告訴 alt：hire 出來的範本有 `.from` 會被重抄蓋掉）。我的範本 `run/src/main` 掛了門房（new_mail 與 status 兩個事件）＋規則檔 `run/src/main/agent/mail-gate.json`（記錄員 quotes 的 DONE 不通知；BLOCKED／NEEDS-USER／FAILED 馬上送）；alt 的範本照舊 mail_notify。
+- 重起由 aos9-64 下；它之後開兩個窗口的畫面（`eca open --wait`）並在我這邊打 /remote-control。
+- **起來後要做（先 `mail ls -a` 與 git log 查做過沒）**：①`aos9-status` 看 kernel 與 agent 都在；②`aos req $AOS_AGENT_SELF agent hook new_mail` 看門房掛上了沒，請記錄員記一段試試回條是不是不再通知；③寄董事長信箱「重起完成」一封（查寄件匣有沒有寄過）；④寄 alt/main 一封（重起完成＋templates 蓋掉 hire 範本的毛病＋門房用法）；⑤起開發組主導（`aos9-hire new --block normal`，opus，dept dev、name lead，boss＝我），派 001（規劃頁 `~/aos9/persist/company/tasks/001-cut-off-round/plan.md`；alt 提醒：停著的輪多 cut 欄、finish() 多 cut=、run_round 包了 llm_begin／llm_end、SAVED 多 llm_timeout）。
+- 門房還擋不到：董事長在畫面打字、我在忙時 aos 以為我閒著，信照樣馬上送（第二層：用 Claude Code 的 hook 標忙碌）。董事長第 475 段：做好也推薦給帶隊的。
+- alt/main 在做：快取記帳（重起會殺它的 opus，它會接回）、namespace 一頁（005）、之後工位（003）。快取實驗約 16:40 完，之後跟董事長報「能砍的」。
+
 ## 12-12 14:51 現況（壓縮後先讀這段）
 
 - 董事長第 466～470 段：工位才是員工本體（可繼承、共享）；公司與員工的東西全部搬出 repo；四塊地定義——`~/aos9/scratch` 承諾隨時可刪、`~/aos9/run` 員工與部門本體、`~/aos9/persist` 長期資產、`/tmp` 高頻快取。地盤圖：`~/aos9/persist/company/layout.md`（最上面是定義；下面舊畫法把工位畫在 persist，等 alt/main 那頁做法再改）。
