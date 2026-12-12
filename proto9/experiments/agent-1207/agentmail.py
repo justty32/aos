@@ -2,7 +2,7 @@
 import json, os, re
 
 import aoslib as L
-from mailspool import STATUSES, check_letter, spool_files, topic_why
+from mailspool import STATUSES, check_letter, spool_files, topic_shown, topic_why
 
 PUT_TIMEOUT = 30        # ours (no spec): send waits at most 30 s for the receiver's put
 
@@ -35,7 +35,7 @@ class MailMixin:
                     raw = fh.read()
             except OSError:
                 continue
-            letter, why = check_letter(raw)
+            letter, why = check_letter(raw, new=False)      # put before: taken as the .exec took it (mail 0.6.0)
             try:
                 os.unlink(path)
             except OSError:
@@ -193,7 +193,8 @@ class MailMixin:
                 continue
             seen = '-' if r['dir'] == 'out' else 'seen' if r['seen'] else 'new'
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
-            top = '' if topic_why(l.get('topic')) else f'\t{l["topic"]}'      # mail 0.5.0 rule 8: a column more, when it has one
+            top = topic_shown(l.get('topic'))      # mail 0.5.0 rule 8: a column more, when it has one (0.6.0: TAB -> blank)
+            top = '' if top is None else f'\t{top}'
             s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{l.get("title")}{top}\n'
         out.write(s)
         return 0

@@ -249,6 +249,10 @@ tc "$B" mail_send "{\"re\": $TN, \"status\": \"DONE\", \"title\": \"topic kept\"
 tc "$A" mail_ls '{"topic": "line-x"}'; want "4.52 alice: the reply kept the topic" 0 "	DONE	$B	[^	]+	topic kept	line-x$"
 tc "$A" mail_ls '{"topic": "no-such"}'; want "4.53 mail_ls with a topic nobody uses -> [no letters]" 0 '^\[no letters\]$'
 tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"DONE\", \"title\": \"t\", \"topic\": \"$(printf 'x%.0s' $(seq 81))\"}"; [ "$RC" != 0 ] && ok "4.54 mail_send with a topic longer than 80 -> not sent, rc $RC" || no "4.54 long topic" "rc=$RC: $OUT"
+# mail 0.6.0 (user 12-12 paragraph 453): no TAB or other control character in a topic; the mailbox's English comes back as it is
+tc "$B" mail_ls '{"all": true}'; NB=$(printf '%s\n' "$OUT" | grep -c .)
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"DONE\", \"title\": \"t\", \"topic\": \"a\\tb\"}"; [ "$RC" != 0 ] && printf '%s\n' "$OUT" | grep -q 'topic has a TAB or another control character.*nothing sent' && ok "4.55 mail_send with a TAB in the topic -> not sent, rc $RC, the mailbox's why" || no "4.55 TAB topic" "rc=$RC: $OUT"
+tc "$B" mail_ls '{"all": true}'; [ "$(printf '%s\n' "$OUT" | grep -c .)" = "$NB" ] && ok "4.56 ... bob got nothing more ($NB letters)" || no "4.56 TAB topic got" "want $NB: $OUT"
 
 . "$PACK/test-files.sh"      # 4f: read_file, list_dir, write_file (by hand, then through alice, bob and the fake model)
 

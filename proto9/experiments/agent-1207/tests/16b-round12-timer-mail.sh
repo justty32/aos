@@ -206,6 +206,11 @@ IN='{"title": "t", "topic": "x"}' xt "16.4 mail 0.5.0 rule 7: --topic and \"topi
 xt "16.4 ... --topic longer than 80 characters -> 1" E1 'longer than 80' "$C" "$MA" agent mail send --to "$MB" --status DONE --topic "$(printf 'x%.0s' $(seq 81))" t
 IN='{"title": "t", "topic": "a\nb"}' xt "16.4 ... a topic of two lines in the JSON -> 1" E1 'topic is not one line' "$C" "$MA" agent mail send -j --to "$MB" --status DONE
 IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": ""}' xt "16.4 mail 0.5.0 rule 4: put checks the topic too (empty -> 1)" E1 'topic is not one line' "$CX" "$MB/agent/mail" put
+# mail 0.6.0 (user 12-12 paragraph 453): no TAB or other control character in a topic (ls is TAB-separated)
+xt "16.4 mail 0.6.0 rule 7: --topic with a TAB -> 1, nothing sent" E1 'topic has a TAB or another control character.*nothing sent' "$C" "$MA" agent mail send --to "$MB" --status DONE --topic "$(printf 'a\tb')" t
+IN='{"title": "t", "topic": "a\u001bb"}' xt "16.4 ... another control character (ESC) in the -j JSON -> 1" E1 'topic has a TAB or another control character' "$C" "$MA" agent mail send -j --to "$MB" --status DONE
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": "a\tb"}' xt "16.4 mail 0.6.0 rule 4: put refuses a topic with a TAB -> 1" E1 'not taken: the topic has a TAB or another control character' "$CX" "$MB/agent/mail" put
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": "a\u007fb"}' xt "16.4 ... another control character (DEL) -> 1" E1 'topic has a TAB or another control character' "$CX" "$MB/agent/mail" put
 # stopped: put falls to the .exec (mail rule 4, agent rules 57, 58)
 x "$C" "$MB" agent mail ls -a; MBLS=$OUT
 "$C" "$K" kernel kill "$IMB"
@@ -246,3 +251,14 @@ NMC=$(grep -c "^new_mail .*\"agent\": \"$MC\"" "$W/hooklog16"); NSC=$(grep -c "^
 "$C" "$K" kernel kill "$IMC" >/dev/null; waitfor 'lsl "$K" "$IMC${TAB}stopped${TAB}$S"' 100; "$C" "$K" kernel start "$IMC" >/dev/null; waitfor '[ -S "$MC/.sock" ]'
 waitfor '[ "$(grep -c "^started .*\"agent\": \"$MC\"" "$W/hooklog16")" -gt "$NSC" ]' 100; x "$C" "$MC" agent mail ls
 c "16.4 ... all seen: up again, no new_mail" [ "$(grep -c "^new_mail .*\"agent\": \"$MC\"" "$W/hooklog16")" = "$NMC" ]
+# mail 0.6.0: a letter put before 0.6.0 with a TAB in its topic (made by hand in the spool while stopped) is not checked again:
+# taken in, ls keeps its 8 columns (the TAB printed as a blank), show works
+"$C" "$K" kernel kill "$IMC" >/dev/null; waitfor 'lsl "$K" "$IMC${TAB}stopped${TAB}$S"' 100
+mkdir -p "$MC/agent/mail/spool"; printf '%s\n' '{"id": 9, "from": "/old/sender", "to": "'"$MC"'", "at": "2026-12-01T00:00:00Z", "status": "DONE", "title": "old one", "topic": "x\ty"}' > "$MC/agent/mail/spool/00000000000000000002-old.json"
+"$C" "$K" kernel start "$IMC" >/dev/null; waitfor '[ -S "$MC/.sock" ]'
+xt "16.4 mail 0.6.0 rule 8: an old letter with a TAB in its topic is taken; ls prints the TAB as a blank" 0 "^[0-9]+${TAB}in${TAB}new${TAB}DONE${TAB}/old/sender${TAB}2026-12-01T00:00:00Z${TAB}old one${TAB}x y\$" "$C" "$MC" agent mail ls -n 1
+c "16.4 ... (8 columns, as any letter with a topic)" [ "$(printf '%s\n' "$OUT" | awk -F'\t' '{print NF}')" = 8 ]
+NO=$(printf '%s\n' "$OUT" | cut -f1)
+xt "16.4 ... show works (the topic as it was got)" 0 "^topic: x${TAB}y\$" "$C" "$MC" agent mail show --keep "$NO"
+xt "16.4 ... a reply to it (--re, --to): sent, its topic not taken over" 0 '^[0-9]+$' "$C" "$MC" agent mail send --re "$NO" --to "$MB" --status DONE old reply
+xt "16.4 ... (got without a topic: 7 columns)" 0 "${TAB}DONE${TAB}$MC${TAB}$TS${TAB}old reply\$" "$C" "$MB" agent mail ls -n 1

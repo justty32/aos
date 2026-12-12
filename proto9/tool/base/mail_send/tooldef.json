@@ -39,7 +39,8 @@
     "type": "string",
     "minLength": 1,
     "maxLength": 80,
-    "description": "which matter this letter is about: a short tag, one line (e.g. dept-1212); a reply with re keeps the topic of the letter it answers"
+    "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+    "description": "which matter this letter is about: a short tag, one line, no TAB or other control character (e.g. dept-1212); a reply with re keeps the topic of the letter it answers"
    },
    "keep": {
     "type": "boolean",
