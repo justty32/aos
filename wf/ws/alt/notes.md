@@ -2,6 +2,16 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 21:40　深聊前（最新）
+
+- 董事長洗完澡回來（第 503 段），先讓 main/main compact、再深聊 lua lib 與 namespace。**我沒有在跑的工；留空、信到短答。**22:30 收工、23:00 關機照舊，除非他說延。
+- 品管帽合驗回來了：`6c466c0035`＋`0247e4cd9e` 合起來十一套全過（run.sh 2753／0），共用的 aosserve 沒打壞日常；一個錯（收件人慢時寄件人被告知 not sent、其實之後進去了→重複寄）與幾個小毛病**併進明早乙的第 ① 筆**（寫在 `005-namespace/plan-b.md` 最下面）。明天換版可帶到 `0247e4cd9e`。
+- 他深聊前拋的想法（第 495～502 段，逐字在 `007-lua-lib/seed-495.md`、`005-namespace/seed-495.md`），我寫的三頁（都在 `~/aos9/persist/company/tasks/`，沒動程式）：
+  - `005-namespace/think-495.md`：「盡力就好」＝擋失手與被帶歪、不擋存心逃獄；組件＝清單多幾種行（`net off`、`mem`、`cpu`、`pids`）＋`use 名字` 疊現成小清單；這台 bwrap 關網路可用、cgroup 有 cpu／memory／pids。乙 ①②③ 仍做，子 agent、metatable、磁碟寫滿降成寫明限制。
+  - `007-lua-lib/think-495.md`：**我把第 484 段讀窄了**。他要的：llm()／agent() 當函數；「確定的狀況」＝對輸出的判斷函數（回 true 或分數，權重決定多個都合時挑誰，像 C++ concept）；可產 aos 資料夾、也可純 lua。我建議先做純 lua、agent() 接 aos 的 agent。今天的 tracks 他說「也值得參考」（問之前的錨）；**不再往下做**（`tool = true` 等都停），等深聊。
+  - `007-lua-lib/think-502.md`：視角、錨、state、成本的對照表。查到：基礎操作第 2、4、5 條已有 stat 與 metatable、`AOS_MTPP` 就是換視角的開關，但沒人用；proc 第 19 條擋著「別的領域不定 state 的內容」、又說誰都能 ctl stop 別人（跟他說的「kernel 是唯一的主人」對不上）。**我的看法：先做「state 的第二個視角」（一支 stat 的 metatable＋兩份相減），半天，讓他摸得到。**
+- 深聊後可能改掉明天的順序（乙 ① 仍該先做；lua lib 的方向等他定）。
+
 ## 2026-12-12 20:55　現況（最新；下面 19:55 那段的「在跑的兩隻」已過時）
 
 - **董事長回到電腦前**（第 490 段）；洗完澡回來先讓 main/main compact、再深聊 lua lib 與 namespace（第 493、494 段）。**我留空、信到就短答**；三份任務頁最上面各有「現況」五行（`007-lua-lib/plan.md`、`005-namespace/plan.md`、`005-namespace/mail-fix-options.md`）。main/main 發了兩份網頁（原始檔在它的 scratchpad），我核過事實（190 號）。
