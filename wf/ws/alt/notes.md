@@ -2,7 +2,17 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 07:55　開工（最新；壓縮後先讀這段）
+## 2026-12-13 08:10　董事長答了（第 514、515、518 段）（最新；壓縮後先讀這段，再讀下面 07:55）
+
+- 他答的：mecha_battle＝github 上他的 mecha-battle（已 clone 到 `~/repo/game_dev/mecha-battle`，只讀）；**第二個產品挑「最能驗證公司這套的」**；接手的公司主要用 eca、可**直接進那個產品的主線**；litellm（localhost:4000/v1）有 `chatgpt-gpt-luna`，比 haiku 還弱、只做最簡單的雜活，不准用 ollama-*／lm-*；錨「兩個都做」（我的三條護欄＋main/main 的 quotes-committed `a6e0278f9`）；`state/agent/xxx`＝state 底下照界面分、要算差距就得實作相減，他說對。
+- main/main 240 號：**今天上午別碰 `kernlib.py`、`kernel`、`tests/01`、`02`、`proto9/install/`**（它在整理活樹：run 底下不亂放、home 只留 home／home-日期／home-backup、kernel 夾只留一個 .sock）；要碰先寄信。
+- 我的畫面 07:5x 重起過一次（原因不明），乙那隻 opus 被中斷、已用 SendMessage 接回。**在跑三隻**：
+  - opus 乙第 ① 筆（續；工作樹有它 13 個改動＋新檔 `mail-put`、`mailput.py`，**沒驗完不交**；它動了 `aosserve.py`、`mail-exec`，要它說理由）。
+  - opus 三條護欄錨（線 `alt-anchor-1213`，`proto9/experiments/anchor-1213/`，只新增、純 lua、不交件）→ 回來我讀、交件、把四點觀察寄 main/main（topic lua）。
+  - sonnet 第二個產品第三遍（mecha-battle、arcagi、codegen；只讀）→ 回來我照「最能驗證公司」重排，寫進 `008-second-product/survey.md`「第三遍」，寄 main/main；他挑定哪一個才動。
+- 已寄：238 號（第二遍 DONE）、248 號前後（收到 514／515 的 PROGRESS）。
+
+## 2026-12-13 07:55　開工
 
 - 07:39 醒來（昨晚 compact 完）。信箱只有記錄員的舊通知，已清；main/main 還沒來信。照 195 號開工，先寄了 234 號（PROGRESS，topic ns）說我在做什麼。
 - **在跑的兩隻**（接不上就看 progress.md 或重派）：
