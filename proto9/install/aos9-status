@@ -1,0 +1,800 @@
+#!/usr/bin/env python3
+# aos9-status: prints one plain-text page of what an aos9 root looks like now (version, the tree of kernels and procs, employees, slots, the person's mail, cost, the repo, what changed since the last look), reading files only.
+# usage: aos9-status [--root DIR] [--run DIR] [--repo DIR] [-l|--long] [-j|--json] [--mark]
+#   Reads files only: it sends no request to any kernel or agent and writes nothing, so it works while the kernels
+#   are down and takes no connection. The one exception is --mark (below).
+#   Sections, each with a title line; one with nothing in it prints "(none)" or "(not recorded)":
+#     version    where ROOT/home leads, that home's doc/installed-from, the other ROOT/home-* to go back to
+#     tree       each kernel RUN/<name> (one with a kernel/ folder) and every proc under it, nested kernels and agents
+#                that are kernels too (down to 6 levels): id, kind (kernel, eca, agent, agent+kernel, human, llm,
+#                webchat, ?), state (running, sleeping, stopped; "running?" when the registry says running but its
+#                pid is gone), model (--model of its llm), unread letters, screen (eca only: open when its tmux
+#                socket is there). From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
+#                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
+#     employees  each ROOT/persist/<kernel>/<dept>/<name>/: its status line, notes.md size (over 2 KB marked),
+#                files in cabinet/, how long since status changed
+#     slots      each ROOT/persist/<kernel>/slots.jsonl: open lines (the last line of a root is not "closed", as
+#                aos9-hire slots counts), parked ones, and each open line
+#     mail to the person   the mailboxes under RUN/user/kernel/procs/: unread letters, how long the oldest waits, one
+#                line each (from, status, title, time); the text of a letter is never printed
+#     cost       the last 3 rows of each ROOT/persist/<kernel>/repo-aos/ledger.json (wf-table/1)
+#     repo       (when --repo is given or the script sits in a git work tree) HEAD, the last commits, changes not
+#                committed, commits ahead of upstream; read-only git, 5 s at most each
+#     since last look   what changed after the time in ROOT/persist/status-seen: procs whose state changed, new
+#                employees, new homes, new letters to the person, new commits
+#   -l, --long   every line (by default the page is kept within 60 lines; cut sections say how many lines are left)
+#   -j, --json   the same data as one JSON object
+#   --mark       after printing, writes the time now (and what it saw) into ROOT/persist/status-seen: the only file
+#                this script ever writes, and only with --mark
+# env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (default: the git work tree this script is
+#      in, if any); TMUX_TMPDIR (where the eca screens' tmux sockets are, as for tmux itself; default /tmp)
+# A section it cannot read prints "(unreadable: <why>)" and the others go on.
+# exit: 0 printed (also when a section was unreadable), 2 bad use.
+import datetime
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+MAX_DEPTH = 6
+SHORT_LINES = 60
+NOTES_MAX = 2048
+GIT_TIMEOUT = 5
+# lines a section keeps by default (its title not counted); the sum plus the titles stays within SHORT_LINES
+CAPS = {'version': 5, 'tree': 12, 'employees': 6, 'slots': 5, 'mail to the person': 4, 'cost': 8, 'repo': 4,
+        'since last look': 5}
+SEEN = 'status-seen'
+
+
+class Bad(Exception):
+    pass
+
+
+def usage_text():
+    out = []
+    with open(os.path.realpath(__file__), encoding='utf-8') as fh:
+        for i, line in enumerate(fh):
+            if i == 0:
+                continue
+            if not line.startswith('#'):
+                break
+            out.append(line[2:] if line.startswith('# ') else line[1:])
+    return ''.join(out)
+
+
+# ----- small helpers -----
+def clean(s, n=None):
+    """One line of printable text, cut to n characters."""
+    s = re.sub(r'[\x00-\x1f\x7f]', ' ', str(s)).strip()
+    if n and len(s) > n:
+        s = s[:n - 3] + '...'
+    return s
+
+
+def age(sec):
+    if sec is None:
+        return '?'
+    sec = max(0, int(sec))
+    for unit, n in (('d', 86400), ('h', 3600), ('m', 60)):
+        if sec >= n:
+            return f'{sec // n}{unit}'
+    return f'{sec}s'
+
+
+def parse_at(s):
+    """ISO time (2026-12-12T05:29:23Z or with an offset) -> epoch seconds, or None."""
+    if not isinstance(s, str) or not s:
+        return None
+    try:
+        d = datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=datetime.timezone.utc)
+    return d.timestamp()
+
+
+def local(ts):
+    return datetime.datetime.fromtimestamp(ts).strftime('%m-%d %H:%M') if ts is not None else '?'
+
+
+def mtime(p):
+    try:
+        return os.stat(p).st_mtime
+    except OSError:
+        return None
+
+
+def read_json(p):
+    with open(p, encoding='utf-8') as fh:
+        return json.load(fh)
+
+
+def first_line(p):
+    try:
+        with open(p, encoding='utf-8', errors='replace') as fh:
+            return fh.readline().strip()
+    except OSError:
+        return None
+
+
+def pid_alive(pid):
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+    try:
+        with open(f'/proc/{pid}/stat') as fh:
+            return fh.read().rsplit(')', 1)[1].split()[0] != 'Z'
+    except (OSError, IndexError):
+        return False
+
+
+def short_root(p, n=3):
+    parts = [x for x in str(p).split('/') if x]
+    return '/'.join(parts[-n:]) if parts else str(p)
+
+
+def table(rows):
+    """Rows of strings -> lines with the columns padded (the last one not)."""
+    if not rows:
+        return []
+    w = [0] * max(len(r) for r in rows)
+    for r in rows:
+        for i, c in enumerate(r[:-1]):
+            w[i] = max(w[i], len(c))
+    return ['  '.join(c.ljust(w[i]) if i < len(r) - 1 else c for i, c in enumerate(r)).rstrip() for r in rows]
+
+
+def listdir(p):
+    try:
+        return sorted(os.listdir(p))
+    except FileNotFoundError:
+        return []
+
+
+# ----- version -----
+def s_version(c):
+    home = os.path.join(c.root, 'home')
+    d = {'home': None, 'link': None, 'installed_from': None, 'others': []}
+    if os.path.islink(home):
+        d['link'] = os.readlink(home)
+        d['home'] = os.path.realpath(home)
+    elif os.path.isdir(home):
+        d['home'] = home
+    if d['home']:
+        f = os.path.join(d['home'], 'doc', 'installed-from')
+        if os.path.isfile(f):
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                d['installed_from'] = [clean(x, 120) for x in fh.read().splitlines()[:3]]
+    cur = os.path.basename(d['home']) if d['home'] else None
+    for n in listdir(c.root):
+        p = os.path.join(c.root, n)
+        if n.startswith('home-') and os.path.isdir(p) and not os.path.islink(p) and n != cur:
+            d['others'].append(n)
+    lines = []
+    if d['link'] is not None:
+        lines.append(f'home -> {d["link"]}' + ('' if os.path.isdir(home) else '  (broken link)'))
+    elif d['home']:
+        lines.append('home is a folder, not a link')
+    else:
+        lines.append('home: (none)')
+    lines += d['installed_from'] if d['installed_from'] else ['installed-from: (not recorded)']
+    lines.append('can go back to: ' + ', '.join(d['others']) if d['others'] else '(no other home to go back to)')
+    return d, lines
+
+
+# ----- tree -----
+def llm_of(root, target):
+    """The proc's llm argv: what it saved (PROC/agent/save.json), else its source folder's agent/llm line."""
+    try:
+        v = read_json(os.path.join(root, 'agent', 'save.json')).get('llm')
+        if isinstance(v, list) and v:
+            return [str(x) for x in v]
+    except (OSError, ValueError, AttributeError):
+        pass
+    if isinstance(target, str) and target:
+        line = first_line(os.path.join(target, 'agent', 'llm'))
+        if line:
+            return line.split()
+    return None
+
+
+def model_of(llm):
+    for i, w in enumerate(llm or []):
+        if w == '--model' and i + 1 < len(llm):
+            return llm[i + 1]
+        if w.startswith('--model='):
+            return w.split('=', 1)[1]
+    return ''
+
+
+def ext_of(root):
+    try:
+        v = read_json(os.path.join(root, 'meta.json')).get('ext')
+        return [str(x) for x in v] if isinstance(v, list) else []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def kind_of(root, target, llm, ext):
+    first = os.path.basename(llm[0]) if llm else ''
+    is_kernel = os.path.isdir(os.path.join(root, 'kernel'))
+    if 'agent' in ext or os.path.isdir(os.path.join(root, 'agent')):
+        if first == 'eca-llm' or 'eca' in ext:
+            k = 'eca'
+        elif first == 'human-llm':
+            k = 'human'
+        else:
+            k = 'agent'
+        return k + '+kernel' if (is_kernel or 'kernel' in ext) else k
+    exe = ''
+    if isinstance(target, str) and target:
+        exe = os.path.basename(os.path.realpath(os.path.join(target, '.exec'))) if os.path.lexists(
+            os.path.join(target, '.exec')) else os.path.basename(target)
+    return {'kernel': 'kernel', 'llm-kernel': 'llm', 'webchat': 'webchat'}.get(exe, 'kernel' if is_kernel else '?')
+
+
+def unread_of(root):
+    """Letters in the mailbox not seen yet (counted in PROC/agent/save.json) plus the ones waiting in the spool."""
+    n = 0
+    try:
+        box = read_json(os.path.join(root, 'agent', 'save.json')).get('mail', {}).get('box', [])
+        n = sum(1 for r in box if isinstance(r, dict) and r.get('dir') == 'in' and not r.get('seen'))
+    except (OSError, ValueError, AttributeError):
+        pass
+    n += sum(1 for x in listdir(os.path.join(root, 'agent', 'mail', 'spool')) if not x.startswith('.'))
+    return n
+
+
+def screen_of(root):
+    """eca screens: tmux -L aos-eca-<sha1(root)[:10]> (ecalib.screen_name); open when its socket file is there."""
+    import hashlib
+    name = 'aos-eca-' + hashlib.sha1(root.encode()).hexdigest()[:10]
+    sock = os.path.join(os.environ.get('TMUX_TMPDIR') or '/tmp', f'tmux-{os.getuid()}', name)
+    try:
+        return 'open' if stat.S_ISSOCK(os.stat(sock).st_mode) else 'closed'
+    except OSError:
+        return 'closed'
+
+
+def walk_kernel(K, depth, out, nodes):
+    """The procs of the kernel rooted at K (from K/kernel/registry.json), and below them, as nodes."""
+    reg = os.path.join(K, 'kernel', 'registry.json')
+    if not os.path.exists(reg):
+        return
+    try:
+        d = read_json(reg)
+        if not isinstance(d, dict):
+            raise ValueError('not a JSON object')
+    except (OSError, ValueError) as e:
+        out.append({'depth': depth, 'unreadable': f'{reg}: {clean(e, 80)}'})
+        return
+    for i, e in d.items():
+        if not isinstance(e, dict):
+            out.append({'depth': depth, 'unreadable': f'{reg}: entry {clean(i, 40)} is not an object'})
+            continue
+        root = os.path.join(K, 'kernel', 'procs', i)
+        st = e.get('status') or '?'
+        if e.get('kind') == 'add':
+            st = 'added'
+        elif st == 'running' and not pid_alive(e.get('pid')):
+            st = 'running?'
+        target = e.get('target')
+        llm = llm_of(root, target)
+        ext = ext_of(root)
+        kind = kind_of(root, target, llm, ext)
+        node = {'depth': depth, 'id': i, 'root': root, 'kind': kind, 'state': st, 'model': model_of(llm),
+                'unread': unread_of(root) if os.path.isdir(os.path.join(root, 'agent')) else None,
+                'screen': screen_of(root) if kind.startswith('eca') else None, 'target': target,
+                'changed': max([x for x in (mtime(reg), mtime(os.path.join(root, 'state'))) if x] or [0])}
+        out.append(node)
+        nodes.append(node)
+        if os.path.isdir(os.path.join(root, 'kernel')):
+            if depth + 1 > MAX_DEPTH:
+                out.append({'depth': depth + 1, 'unreadable': f'deeper than {MAX_DEPTH} levels: not shown'})
+            else:
+                walk_kernel(root, depth + 1, out, nodes)
+
+
+def s_tree(c):
+    out, nodes = [], []
+    for n in listdir(c.run):
+        K = os.path.join(c.run, n)
+        if not os.path.isdir(os.path.join(K, 'kernel')):
+            continue
+        st = first_line(os.path.join(K, 'state'))
+        pidf = os.path.join(c.run, f'{n}.pid')
+        pid = None
+        if os.path.isfile(pidf):
+            try:
+                pid = int(first_line(pidf) or '')
+            except ValueError:
+                pid = None
+        if st == 'running':
+            st = 'running' if (pid is None and not os.path.isfile(pidf)) or pid_alive(pid) else 'running?'
+        else:
+            st = 'stopped'
+        node = {'depth': 0, 'id': n, 'root': K, 'kind': 'kernel', 'state': st, 'model': '', 'unread': None,
+                'screen': None, 'changed': mtime(os.path.join(K, 'state')) or mtime(os.path.join(K, 'kernel')) or 0}
+        out.append(node)
+        nodes.append(node)
+        walk_kernel(K, 1, out, nodes)
+    rows = []
+    for x in out:
+        if 'unreadable' in x:
+            rows.append(['  ' * x['depth'] + f'(unreadable: {x["unreadable"]})'])
+            continue
+        r = ['  ' * x['depth'] + x['id'], x['kind'], x['state'], x['model'] or '-',
+             '' if x['unread'] is None else f'mail {x["unread"]}']
+        if x['screen']:
+            r.append(f'screen {x["screen"]}')
+        rows.append(r)
+    lines = []
+    plain = [r for r in rows if len(r) > 1]
+    padded = table(plain)
+    it = iter(padded)
+    for r in rows:
+        lines.append(r[0] if len(r) == 1 else next(it))
+    data = [{k: v for k, v in x.items() if k not in ('changed',)} for x in out]
+    return {'procs': data}, (lines or ['(none)']), nodes
+
+
+# ----- employees -----
+def employee_dirs(c):
+    base = os.path.join(c.root, 'persist')
+    res = []
+    for k in listdir(base):
+        kd = os.path.join(base, k)
+        if not os.path.isdir(kd):
+            continue
+        for dept in listdir(kd):
+            dd = os.path.join(kd, dept)
+            if not os.path.isdir(dd):
+                continue
+            for name in listdir(dd):
+                f = os.path.join(dd, name)
+                if os.path.isdir(f) and (os.path.isfile(os.path.join(f, 'status'))
+                                         or os.path.isfile(os.path.join(f, 'notes.md'))):
+                    res.append((k, dept, name, f))
+    return res
+
+
+def s_employees(c):
+    now = time.time()
+    data, rows = [], []
+    for k, dept, name, f in employee_dirs(c):
+        sp = os.path.join(f, 'status')
+        line = first_line(sp)
+        nb = os.path.getsize(os.path.join(f, 'notes.md')) if os.path.isfile(os.path.join(f, 'notes.md')) else None
+        cab = os.path.join(f, 'cabinet')
+        nc = sum(1 for _, _, fs in os.walk(cab) for _ in fs) if os.path.isdir(cab) else None
+        mt = mtime(sp)
+        e = {'kernel': k, 'dept': dept, 'name': name, 'folder': f, 'status': clean(line, 100) if line else None,
+             'notes_bytes': nb, 'notes_over_2kb': nb is not None and nb > NOTES_MAX, 'cabinet_files': nc,
+             'status_age_s': None if mt is None else int(now - mt)}
+        data.append(e)
+        rows.append([k, f'{dept}/{name}', 'notes -' if nb is None else f'notes {nb}B' + (' over 2KB' if nb > NOTES_MAX
+                                                                                          else ''),
+                     f'cabinet {"-" if nc is None else nc}', age(e['status_age_s']) if mt else '-',
+                     e['status'] or '(no status)'])
+    return data, (table(rows) or ['(none)'])
+
+
+# ----- slots (the algorithm of aos9-hire: read_slots and open_rows, copied from proto9/install/aos9-hire) -----
+def read_slots(path):
+    """aos9-hire read_slots, plus a count of the lines that are not JSON objects (skipped, as aos9-hire skips them)."""
+    rows, bad = [], 0
+    with open(path, encoding='utf-8') as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                bad += 1
+                continue
+            if isinstance(d, dict):
+                rows.append(d)
+            else:
+                bad += 1
+    return rows, bad
+
+
+def open_rows(rows):
+    """aos9-hire open_rows: the last line of each root, when it is not closed, in the order the roots first came."""
+    last, order = {}, []
+    for r in rows:
+        k = r.get('root')
+        if k not in last:
+            order.append(k)
+        last[k] = r
+    return [last[k] for k in order if last[k].get('state') != 'closed']
+
+
+def s_slots(c):
+    now = time.time()
+    base = os.path.join(c.root, 'persist')
+    data, lines = {}, []
+    for k in listdir(base):
+        f = os.path.join(base, k, 'slots.jsonl')
+        if not os.path.isfile(f):
+            continue
+        try:
+            rows, bad = read_slots(f)
+        except (OSError, UnicodeDecodeError) as e:
+            data[k] = {'unreadable': clean(e, 80)}
+            lines.append(f'{k}: (unreadable: {clean(e, 80)})')
+            continue
+        op = open_rows(rows)
+        parked = sum(1 for r in op if r.get('state') == 'parked')
+        data[k] = {'open': len(op), 'parked': parked, 'bad_lines': bad, 'rows': op}
+        lines.append(f'{k}: {len(op)} open ({parked} parked)' + (f'; {bad} unreadable line(s) skipped' if bad else ''))
+        t = []
+        for r in op:
+            at = parse_at(r.get('at'))
+            t.append(['  ' + clean(r.get('kind') or '?'), clean(f'{r.get("dept") or "?"}/{r.get("name") or "?"}'),
+                      clean(r.get('model') or '-'), clean(r.get('state') or '?'),
+                      age(now - at) if at else '?'])
+        lines += table(t)
+    return data, (lines or ['(none)'])
+
+
+# ----- the person's mail -----
+def letter_head(l):
+    return {k: l.get(k) for k in ('from', 'status', 'title', 'at') if isinstance(l, dict)}
+
+
+def user_letters(c, every=False):
+    """-> [(mailbox root, [header of each unread letter])] for each agent under RUN/user/kernel/procs/ (every: the seen
+    ones kept in the mailbox too). Each header has "key": the mailbox's root and the letter's number (or spool file)."""
+    base = os.path.join(c.run, 'user', 'kernel', 'procs')
+    res = []
+    for i in listdir(base):
+        root = os.path.join(base, i)
+        if not os.path.isdir(os.path.join(root, 'agent')):
+            continue
+        heads = []
+        sj = os.path.join(root, 'agent', 'save.json')
+        if os.path.isfile(sj):
+            box = read_json(sj).get('mail', {}).get('box', [])
+            for r in box:
+                if isinstance(r, dict) and r.get('dir') == 'in' and (every or not r.get('seen')):
+                    heads.append(dict(letter_head(r.get('letter') or {}), n=r.get('n'),
+                                      key=f'{root}#{r.get("n")}'))
+        sd = os.path.join(root, 'agent', 'mail', 'spool')
+        for n in listdir(sd):
+            if n.startswith('.'):
+                continue
+            try:
+                heads.append(dict(letter_head(read_json(os.path.join(sd, n))), n=None, key=os.path.join(sd, n)))
+            except (OSError, ValueError):
+                heads.append({'from': '?', 'status': '?', 'title': '(a letter it cannot read, in the spool)',
+                              'at': None, 'n': None, 'key': os.path.join(sd, n)})
+        res.append((root, heads))
+    return res
+
+
+def s_mail(c):
+    now = time.time()
+    boxes = user_letters(c)
+    data, lines = [], []
+    for root, heads in boxes:
+        ats = [parse_at(h.get('at')) for h in heads]
+        oldest = min([a for a in ats if a] or [None]) if heads else None
+        data.append({'mailbox': root, 'unread': len(heads), 'oldest_wait_s': None if oldest is None else
+                     int(now - oldest), 'letters': heads})
+        lines.append(f'{short_root(root, 4)}: {len(heads)} unread' +
+                     (f', the oldest waits {age(now - oldest)}' if oldest else ''))
+        t = []
+        for h, a in zip(heads, ats):
+            t.append(['  ' + ('-' if h.get('n') is None else f'#{h["n"]}'), clean(short_root(h.get('from') or '?'), 60),
+                      clean(h.get('status') or '?'), clean(h.get('title') or '', 60), local(a) if a else '?'])
+        lines += table(t)
+    return data, (lines or ['(none)'])
+
+
+# ----- cost -----
+def s_cost(c):
+    base = os.path.join(c.root, 'persist')
+    data, lines = {}, []
+    for k in listdir(base):
+        f = os.path.join(base, k, 'repo-aos', 'ledger.json')
+        if not os.path.isfile(f):
+            continue
+        try:
+            d = read_json(f)
+            cols, rows = d.get('columns') or [], d.get('rows')
+            if not isinstance(rows, list):
+                raise ValueError('no "rows" list')
+        except (OSError, ValueError, AttributeError) as e:
+            data[k] = {'unreadable': clean(e, 80)}
+            lines.append(f'{k}: (unreadable: {clean(e, 80)})')
+            continue
+        last = []
+        for r in rows[-3:]:
+            if isinstance(r, list):
+                r = dict(zip(cols, r))
+            if not isinstance(r, dict):
+                continue
+            last.append({x: r.get(x, '') for x in ('task', 'start_pct', 'end_pct', 'asks')})
+        data[k] = {'rows': len(rows), 'last': last}
+        lines.append(f'{k}: {len(rows)} row(s); the last {len(last)}:' if last else f'{k}: (none)')
+        lines += table([['  ' + clean(x['task'], 50), f'start {clean(x["start_pct"], 20)}',
+                         f'end {clean(x["end_pct"], 20)}', f'asks {clean(x["asks"], 10)}'] for x in last])
+    return data, (lines or ['(none)'])
+
+
+# ----- repo -----
+def git(c, *argv):
+    """Read-only git; -> the output, or None (failed, or no answer in GIT_TIMEOUT s)."""
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS='0', LC_ALL='C')
+    try:
+        p = subprocess.run(['git', '--no-optional-locks', '-C', c.repo, *argv], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=GIT_TIMEOUT, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout.decode('utf-8', 'replace').rstrip('\n') if p.returncode == 0 else None
+
+
+def s_repo(c, long):
+    d = {'path': c.repo}
+    lines = []
+    h = git(c, 'log', '-1', '--format=%h%x09%s')
+    if h is not None:
+        hh, _, t = h.partition('\t')
+        d['head'] = {'hash': hh, 'title': clean(t, 80)}
+        lines.append(f'HEAD {hh} {clean(t, 80)}')
+    d['head_full'] = git(c, 'rev-parse', 'HEAD')
+    lg = git(c, 'log', '-5', '--date=format:%m-%d %H:%M', '--format=%h%x09%ad%x09%s')
+    if lg is not None:
+        d['commits'] = []
+        rows = []
+        for x in lg.splitlines():
+            f = x.split('\t', 2)
+            if len(f) == 3:
+                d['commits'].append({'hash': f[0], 'at': f[1], 'title': clean(f[2], 80)})
+                rows.append(['  ' + f[1], clean(f[2], 80)])
+        lines += table(rows if long else rows[1:3])     # by default the two before HEAD (HEAD is the line above)
+    st = git(c, 'status', '--porcelain')
+    tail = []
+    if st is not None:
+        d['changed_files'] = len([x for x in st.splitlines() if x.strip()])
+        tail.append(f'not committed: {d["changed_files"]} file(s)' if d['changed_files'] else 'nothing uncommitted')
+    if git(c, 'rev-parse', '--abbrev-ref', '@{u}') is not None:
+        a = git(c, 'rev-list', '--count', '@{u}..HEAD')
+        if a is not None:
+            d['ahead'] = int(a)
+            tail.append(f'ahead of upstream: {a}')
+    if tail:
+        lines.append('; '.join(tail))
+    return d, (lines or ['(unreadable: git gave nothing)'])
+
+
+# ----- since last look -----
+def read_seen(c):
+    p = os.path.join(c.root, 'persist', SEEN)
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding='utf-8') as fh:
+        raw = fh.read()
+    try:
+        d = json.loads(raw)
+        if isinstance(d, dict) and isinstance(d.get('at'), (int, float)):
+            return d
+    except ValueError:
+        pass
+    line = raw.strip().splitlines()[0] if raw.strip() else ''
+    try:
+        return {'at': float(line)}
+    except ValueError:
+        t = parse_at(line)
+        if t is None:
+            raise ValueError(f'{p}: neither JSON nor a time')
+        return {'at': t}
+
+
+def s_since(c, seen, nodes, emps, version, repo):
+    at = seen['at']
+    d = {'marked': datetime.datetime.fromtimestamp(at).isoformat(timespec='seconds')}
+    lines = [f'last marked {local(at)} ({age(time.time() - at)} ago)']
+    old = seen.get('procs') if isinstance(seen.get('procs'), dict) else None
+    ch = []
+    for n in nodes:
+        if old is not None:
+            if n['root'] not in old:
+                ch.append(f'{short_root(n["root"], 2)}: new, {n["state"]}')
+            elif old[n['root']] != n['state']:
+                ch.append(f'{short_root(n["root"], 2)}: {old[n["root"]]} -> {n["state"]}')
+        elif n.get('changed', 0) > at:
+            ch.append(f'{short_root(n["root"], 2)}: now {n["state"]} (its files changed)')
+    if old is not None:
+        now_roots = {n['root'] for n in nodes}
+        ch += [f'{short_root(r, 2)}: gone (was {s})' for r, s in old.items() if r not in now_roots]
+    d['procs'] = ch
+    lines.append('procs changed: ' + ('; '.join(ch) if ch else '(none)'))
+    oe = seen.get('employees')
+    ne = [f'{e[1]}/{e[2]}' + (f' ({e[0]})' if e[0] != 'main' else '') for e in emps
+          if (f'{e[0]}/{e[1]}/{e[2]}' not in oe if isinstance(oe, list) else (mtime(e[3]) or 0) > at)]
+    d['employees'] = ne
+    lines.append('new employees: ' + (', '.join(ne) if ne else '(none)'))
+    oh = seen.get('homes')
+    nh = [h for h in (version or {}).get('others', []) + ([os.path.basename(version['home'])] if version and
+                                                           version.get('home') else [])
+          if (h not in oh if isinstance(oh, list) else (mtime(os.path.join(c.root, h)) or 0) > at)]
+    d['homes'] = nh
+    ol = seen.get('letters')
+    try:
+        mail_new = sum(1 for _, heads in user_letters(c, True) for h in heads
+                       if (h['key'] not in ol if isinstance(ol, list) else (parse_at(h.get('at')) or 0) >= int(at)))
+    except (OSError, ValueError, AttributeError):
+        mail_new = None
+    d['mail_new'] = mail_new
+    lines.append('new homes: ' + (', '.join(nh) if nh else '(none)') +
+                 f'; new letters to the person: {"?" if mail_new is None else mail_new}')
+    if repo is not None:
+        n = None
+        if seen.get('head'):
+            v = git(c, 'rev-list', '--count', f'{seen["head"]}..HEAD')
+            n = int(v) if v is not None else None
+        if n is None:
+            v = git(c, 'rev-list', '--count', f'--since={int(at)}', 'HEAD')
+            n = int(v) if v is not None else None
+        d['commits_new'] = n
+        if n is not None:
+            lines.append(f'new commits: {n}')
+    return d, lines
+
+
+def write_seen(c, nodes, emps, version, repo):
+    base = os.path.join(c.root, 'persist')
+    os.makedirs(base, exist_ok=True)
+    now = time.time()
+    d = {'at': now, 'at_text': datetime.datetime.fromtimestamp(now).astimezone().isoformat(timespec='seconds'),
+         'procs': {n['root']: n['state'] for n in nodes},
+         'employees': [f'{e[0]}/{e[1]}/{e[2]}' for e in emps],
+         'homes': ((version or {}).get('others', []) + ([os.path.basename(version['home'])] if version and
+                                                        version.get('home') else [])),
+         'head': (repo or {}).get('head_full')}
+    try:
+        d['letters'] = [h['key'] for _, heads in user_letters(c, True) for h in heads]
+    except (OSError, ValueError, AttributeError):
+        pass
+    # written in place (no temp file and rename), so nothing but this one file changes, not even its folder's time
+    with open(os.path.join(base, SEEN), 'w', encoding='utf-8') as fh:
+        fh.write(json.dumps(d) + '\n')
+
+
+# ----- the page -----
+class Ctx:
+    def __init__(self, root, run, repo):
+        self.root, self.run, self.repo = root, run, repo
+
+
+def guard(fn, *a):
+    """-> (data, lines, error): one section; any failure becomes its one unreadable line."""
+    try:
+        r = fn(*a)
+        return r[0], r[1], None
+    except Exception as e:      # a broken file, a permission: that section only
+        why = clean(f'{type(e).__name__}: {e}', 120)
+        return None, [f'(unreadable: {why})'], why
+
+
+def main(argv):
+    root = os.environ.get('AOS9_ROOT') or os.path.join(os.path.expanduser('~'), 'aos9')
+    run = os.environ.get('AOS9_RUN') or ''
+    repo = os.environ.get('AOS9_REPO') or ''
+    long = js = mark = False
+    i = 0
+    while i < len(argv):
+        f = argv[i]
+        if f in ('-h', '--help'):
+            sys.stdout.write(usage_text())
+            return 0
+        if f in ('--root', '--run', '--repo'):
+            if i + 1 >= len(argv) or not argv[i + 1]:
+                raise Bad(f'{f} needs a folder')
+            v = argv[i + 1]
+            if f == '--root':
+                root = v
+            elif f == '--run':
+                run = v
+            else:
+                repo = v
+            i += 2
+            continue
+        if f in ('-l', '--long'):
+            long = True
+        elif f in ('-j', '--json'):
+            js = True
+        elif f == '--mark':
+            mark = True
+        else:
+            raise Bad(f'unknown argument {f} (see aos9-status -h)')
+        i += 1
+    if not repo:
+        top = os.path.dirname(os.path.dirname(HERE))
+        if os.path.exists(os.path.join(top, '.git')):
+            repo = top
+    root = root.rstrip('/') or '/'
+    run = (run or os.path.join(root, 'run')).rstrip('/')
+    for p in (root, run) + ((repo,) if repo else ()):
+        if not p.startswith('/'):
+            raise Bad(f'{p}: the root, run and repo are absolute paths')
+    if not os.path.isdir(root):
+        raise Bad(f'{root} is not a folder (the aos9 root)')
+    if repo and not os.path.isdir(repo):
+        raise Bad(f'--repo {repo} is not a folder')
+    c = Ctx(root, run, repo or None)
+
+    secs = []      # (title, data, lines)
+    vd, vl, _ = guard(s_version, c)
+    secs.append(('version', vd, vl))
+    nodes = []
+    try:
+        td, tl, nodes = s_tree(c)
+    except Exception as e:
+        td, tl = None, [f'(unreadable: {clean(f"{type(e).__name__}: {e}", 120)})']
+    secs.append(('tree', td, tl))
+    ed, el, _ = guard(s_employees, c)
+    secs.append(('employees', ed, el))
+    secs.append(('slots',) + guard(s_slots, c)[:2])
+    secs.append(('mail to the person',) + guard(s_mail, c)[:2])
+    secs.append(('cost',) + guard(s_cost, c)[:2])
+    rd = None
+    if c.repo:
+        rd, rl, _ = guard(s_repo, c, long)
+        secs.append(('repo', rd, rl))
+    try:
+        emps = employee_dirs(c)
+    except Exception:
+        emps = []
+    try:
+        seen = read_seen(c)
+        if seen is None:
+            sd, sl = None, ['(never marked: run with --mark)']
+        else:
+            sd, sl = s_since(c, seen, nodes, emps, vd, rd)
+    except Exception as e:
+        sd, sl = None, [f'(unreadable: {clean(f"{type(e).__name__}: {e}", 120)})']
+    secs.append(('since last look', sd, sl))
+
+    if js:
+        obj = {'root': root, 'run': run, 'at': datetime.datetime.now().astimezone().isoformat(timespec='seconds')}
+        for title, data, lines in secs:
+            key = title.replace(' ', '_')
+            obj[key] = data if data is not None else {'unreadable': lines[0][13:-1] if lines else ''}
+        if not c.repo:
+            obj['repo'] = None
+        print(json.dumps(obj, ensure_ascii=False, indent=1))
+    else:
+        heads = {'tree': 'tree (id, kind, state, model, unread mail, screen)',
+                 'employees': 'employees (kernel, dept/name, notes.md, cabinet files, status age, status)',
+                 'slots': 'slots (kind, dept/name, model, state, open for)',
+                 'mail to the person': 'mail to the person (no., from, status, title, time)',
+                 'cost': 'cost (task, start_pct, end_pct, asks)'}
+        out = [f'aos9 status: {root} at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M")} (read only)']
+        for title, _, lines in secs:
+            if not long and len(lines) > CAPS[title]:
+                left = len(lines) - CAPS[title] + 1
+                lines = lines[:CAPS[title] - 1] + [f'... {left} more line(s): aos9-status --long']
+            out.append(f'== {heads.get(title, title)}')
+            out += ['  ' + x for x in lines]
+        sys.stdout.write('\n'.join(out) + '\n')
+    if mark:
+        try:
+            write_seen(c, nodes, emps, vd, rd)
+        except OSError as e:
+            print(f'aos9-status: warning: --mark: {clean(e, 120)}')
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Bad as e:
+        print(f'error: aos9-status: {e}')
+        sys.exit(2)
