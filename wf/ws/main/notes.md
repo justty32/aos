@@ -2,6 +2,16 @@
 
 ← [地盤](README.md)
 
+## 12-12 18:01 現況（壓縮後先讀這段；下面 16:3x 那段是更早的）
+
+- **alt 帳號用量上限到了**（alt/main 17:39 來信 #201；哪種上限、幾點回來不知道）。它的四隻：收信入口已交 `5bd5dc58a`（沒品管重打）；工位修正 18 點、lua 底層、tracks-llm 被切斷。alt/main 的接法在 `wf/ws/alt/notes.md`（commit 95a1e9b93）。
+- **我接了 lua lib 兩件**（17:59 留信 #206 給 alt：醒來不要再續這兩隻）：main 帳號兩隻 opus 在跑——底層產生器（`proto9/tool/lualib/`，暫存 `~/.aos/scratch/main-lua-1212/`）、挑軌跡的程式（`agent-1207/tracks-llm`＋`tests/41-tracks.sh`，暫存 `~/.aos/scratch/main-tracks-1212/`）。**回來後**：讀 diff → 對兩邊的 format-notes.md → run.sh 加 41 那一行 → 交件 → 派 sonnet 品管帽 → 報董事長；tracks 擴充條文草稿之後派 opus 寫。
+- **工位修正我不接**：18 點清單只在 alt 派工的話裡；工作樹 `proto9/install/{aos9-hire,test-hire.sh,test-status.sh,test-switch.sh}` 是它沒交的改動，不碰、不交、不換版。
+- lua lib 的來龍去脈：第 483～488 段；任務夾 `~/aos9/persist/company/tasks/007-lua-lib/`（plan.md、survey.md、later.md）。他定的三題：權重兩種都做用開關切（預設優先級）、每次問模型前都挑、LLM 也是一條有權重的軌跡。之後（不急，later.md）：不同視角（＝aos ls 或 fuse 工具看到的樣子）下寫軌跡再生成、相應的 gdb。
+- namespace：兩個洞的補法都交了（7841a751f、5bd5dc58a），**還沒重打、仍不能用在員工身上**；條文草稿等 alt。
+- 網頁匯報已給他：https://claude.ai/artifact/A3YRjDCZdU2pPjLoYGr6V6（15:13～16:47 的事；他說不急）。
+- 今晚收工照下面那段（22:30 起）。原話已交到第 488 段（b3d36c5f4）。
+
 ## 12-12 16:32 現況（壓縮後先讀這段）
 
 - **006 規範整理主體完成、總驗過**（董事長第 479 段，期限 22:00）。進度全在 `~/aos9/persist/company/tasks/006-spec-refactor/plan.md`；待董事長裁 15 題在同夾 `undecided.md`（還沒給他看全文；他回來有時間時呈，可做成一題一卡）。commit：d9a025ac4、1d5c76462、96832f6cc、8adb003af、8fbe17892、79f96c5b8、2d04765d7、e5e55201f、fb5c7b7f7。**還沒給董事長最後匯報（500 字內）**——這段寫完就報。
