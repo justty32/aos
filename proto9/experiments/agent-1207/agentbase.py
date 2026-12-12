@@ -1,5 +1,5 @@
 # agentbase.py: what every part of the running agent (agent.py and its agent*.py mixins) shares -- the constants (built-in events, env names, exit codes, timeouts, the timer, mail and compact settings), the process log, the event id checks, the English texts of ask/stop, --from, and small helpers (reply with the exit code, ranges, read/write a file).
-import os, re
+import errno, os, re
 
 import aoslib as L
 
@@ -175,7 +175,13 @@ def write_file(path, text, tmpdir=None):
     tmp = os.path.join(tmpdir or os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
     with open(tmp, 'w') as fh:
         fh.write(text)
-    os.replace(tmp, path)
+    try:
+        os.replace(tmp, path)
+    except OSError as e:      # shut in by a namespace, PROC/agent is a mount of its own (kernns.mail_guard): next to it
+        os.unlink(tmp)
+        if e.errno != errno.EXDEV or not tmpdir:
+            raise
+        write_file(path, text)
 
 
 def read_file(path):
@@ -203,6 +209,9 @@ def place_mail_exec(proc):
     e = os.path.join(d, '.exec')
     if os.path.islink(e) and os.readlink(e) == MAIL_EXEC:
         return
-    if os.path.lexists(e):
-        os.unlink(e)
-    os.symlink(MAIL_EXEC, e)
+    try:
+        if os.path.lexists(e):
+            os.unlink(e)
+        os.symlink(MAIL_EXEC, e)
+    except OSError as x:      # shut in by a namespace: the kernel put one there, read-only (kernns.mail_guard)
+        log(f'warning: {e} is left as the kernel put it ({x.strerror or x})')

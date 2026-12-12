@@ -1,4 +1,4 @@
-# kernns.py: a proc shut in by a namespace (user 12-12 paragraphs 300, 301, 476, 477; line alt-ns-1212, step 1: files only) -- when the source folder S of a kernel exec has the list S/kernel/ns ("ro <abs path>", "rw <abs path>", "mail <the root of another agent>", one a line; blank lines and "#" lines allowed), the kernel runs the target in bwrap through ./ns-run (what is given goes to bwrap as fds opened without following a link inside a proc's root: kernfd.py), where only what the list says and what the kernel always adds is there: nothing else can be seen, and writing anywhere else fails (read-only). plan() reads and checks the list and gives the command; no list = None (run as before).
+# kernns.py: a proc shut in by a namespace (user 12-12 paragraphs 300, 301, 476, 477; line alt-ns-1212, step 1: files only) -- when the source folder S of a kernel exec has the list S/kernel/ns ("ro <abs path>", "rw <abs path>", "mail <the root of another agent>", one a line; blank lines and "#" lines allowed), the kernel runs the target in bwrap through ./ns-run (what is given goes to bwrap as fds opened without following a link inside a proc's root: kernfd.py), where only what the list says and what the kernel always adds is there: nothing else can be seen, and writing anywhere else fails (read-only). plan() reads and checks the list and gives the command; no list = None (run as before). Mail (line alt-door-1212): "mail R" gives only R's mail door (R/agent/mail/door read-only, its spool writable), and a shut-in proc's own mail door and agent/mail/.exec -- what its senders, outside, run -- are put there by the kernel before each start and bound over themselves, so it cannot change them (mail_guard).
 import os, shutil, stat, subprocess, sys
 
 import aospath
@@ -153,14 +153,21 @@ def plan(K, proc, cwd, m):
             where = f'{lp} line {n} ("{s}")'
             if kind == 'mail':
                 rfd = opened(p, where, True, 'no such folder (mail takes the root of an agent)')
-                try:
-                    os.stat('.exec', dir_fd=below(rfd, ['agent', 'mail'], where), follow_symlinks=False)
+                try:      # only R's mail door: its .exec and .sock read-only, its spool writable (line alt-door-1212)
+                    dfd = below(rfd, ['agent', 'mail', 'door'], where)
+                    sfd = below(dfd, ['spool'], where)
+                    xst = os.stat('.exec', dir_fd=dfd, follow_symlinks=False)
                 except (FileNotFoundError, NotADirectoryError):
-                    raise NsError(f'{where}: {p} does not look like the root of an agent: it has no agent/mail/.exec (an '
-                                  'agent puts it there when it first starts)')
-                add('ro', below(rfd, ['agent'], where), os.path.join(p, 'agent'), where)   # its agent/.sock (the folder: a new .sock after a restart is there too)
-                add('rw', below(rfd, ['agent', 'mail', 'spool'], where, True), os.path.join(p, 'agent', 'mail', 'spool'),
-                    where)      # a letter while it is not running (mail-exec makes the spool too)
+                    raise NsError(f'{where}: {p} does not look like the root of an agent with a mail door: it has no '
+                                  'agent/mail/door/.exec (a plain file) and agent/mail/door/spool/ (an agent makes them each '
+                                  'time it starts; one started before the mail door has only agent/mail/.exec, which a proc '
+                                  'shut in cannot use: start that agent again)')
+                if not stat.S_ISREG(xst.st_mode):
+                    to = os.readlink('.exec', dir_fd=dfd) if stat.S_ISLNK(xst.st_mode) else None
+                    raise NsError(f'{where}: ' + kernfd.refusal(os.path.join(p, 'agent', 'mail', 'door', '.exec'), xst,
+                                                                'a plain file', to))
+                add('ro', dfd, os.path.join(p, 'agent', 'mail', 'door'), where)    # a new .sock after a restart is there too
+                add('rw', sfd, os.path.join(p, 'agent', 'mail', 'door', 'spool'), where)      # a letter while it is not running
             else:
                 add(kind, opened(p, where), p, where)
         cwd = os.path.normpath(cwd)
@@ -169,6 +176,7 @@ def plan(K, proc, cwd, m):
         add('rw', opened(cwd, f'the cwd {cwd}', True, 'not a folder'), cwd,
             f'the cwd {cwd} (it is always given, writable)')
         binds[rproc] = ['rw', pfd]
+        guards = mail_guard(pfd, proc, below, keep)      # what its mail senders run and write: it cannot change them
         if os.path.normpath(proc) != rproc:
             named.setdefault(rproc, set()).add(os.path.normpath(proc))
         own = [HERE, aospath.AOS_DIR]       # the kernel's own programs (the target is mostly one of them); $AOS_HOME/lib, bin, tool
@@ -207,20 +215,81 @@ def plan(K, proc, cwd, m):
             elif os.path.isdir(p):
                 a += ['--ro-bind', p, p]
         a += ['--dev', '/dev', '--proc', '/proc']
-        order = sorted(binds, key=lambda r: (r.count('/'), r))     # a folder before what is inside it
-        for rp in order:
-            kind, fd = binds[rp]
-            for i, dst in enumerate([rp] + sorted(named.get(rp, ()))):
-                if fd is None:
-                    a += ['--bind' if kind == 'rw' else '--ro-bind', rp, dst]
-                else:      # bwrap closes an fd it bound: one of its own for each place
-                    a += ['--bind-fd' if kind == 'rw' else '--ro-bind-fd', str(keep(os.dup(fd)) if i else fd), dst]
+        places = []        # (where inside, is a guard, kind, fd or None, real path)
+        for rp, (kind, fd) in binds.items():
+            places += [(dst, 0, kind, fd, rp) for dst in [rp] + sorted(named.get(rp, ()))]
+        for g, kind, fd in guards:      # every place the proc's root (or a folder holding the guarded part) is bound at
+            places += [(dst + g[len(rp):], 1, kind, fd, g) for dst, isg, _, _, rp in list(places) if not isg and under(g, rp)]
+        used = set()
+        for dst, _, kind, fd, rp in sorted(places, key=lambda e: (e[0].count('/'), e[1], e[0])):     # a folder first; a guard last
+            if fd is None:
+                a += ['--bind' if kind == 'rw' else '--ro-bind', rp, dst]
+            else:      # bwrap closes an fd it bound: one of its own for each place
+                a += ['--bind-fd' if kind == 'rw' else '--ro-bind-fd', str(keep(os.dup(fd)) if fd in used else fd), dst]
+                used.add(fd)
         a += ['--bind-fd', str(tfd), '/tmp', '--chdir', cwd, '--remount-ro', '/', '--', m[0]]
         return [SHIM] + a, lp, fds
     except BaseException:
         for fd in fds:
             os.close(fd)
         raise
+
+
+# The parts of a shut-in proc's root its mail senders read or run (line alt-door-1212, fix 2): made here, outside, before
+# each start, then bound over themselves inside so the proc cannot change them -- a mountpoint cannot be renamed or
+# deleted, and agent/mail is read-only (no .exec, no door of its own making there). (parts, kind) a folder before what
+# is in it; X/agent stays writable (its save.json, status ...) but cannot be renamed away.
+MAIL_GUARD = ((('agent',), 'rw'), (('agent', 'mail'), 'ro'), (('agent', 'mail', 'spool'), 'rw'),
+              (('agent', 'mail', 'door'), 'rw'), (('agent', 'mail', 'door', 'spool'), 'rw'),
+              (('agent', 'mail', 'door', '.exec'), 'ro'))
+MAIL_EXEC = os.path.join(HERE, 'mail-exec')
+
+
+def mail_guard(pfd, proc, below, keep):
+    """Before a shut-in proc starts (any proc, an agent or not: one that is not could make an agent/mail/door/.exec of
+    its own for a sender to run): X/agent/mail/{spool, door/spool} made if missing, door/.exec written fresh (this
+    kernel's mail door: maildoor.packed()), agent/mail/.exec made the link to this kernel's mail-exec; nothing in X is
+    followed through a link (below: kernfd). -> [(real path, kind, fd)] to bind over themselves (MAIL_GUARD)."""
+    import maildoor
+    where = 'the mail door of the proc'
+    mfd = below(pfd, ['agent', 'mail'], where, True)
+    for parts in (['spool'], ['door', 'spool']):
+        below(mfd, parts, where, True)
+    dfd = below(mfd, ['door'], where)
+    tmp = f'.exec.{os.getpid()}.tmp'
+    try:
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except FileNotFoundError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o755, dir_fd=dfd)
+        try:
+            b = maildoor.packed()
+            while b:
+                b = b[os.write(fd, b):]
+            os.fchmod(fd, 0o755)
+        finally:
+            os.close(fd)
+        os.rename(tmp, '.exec', src_dir_fd=dfd, dst_dir_fd=dfd)      # a file or a link there is replaced
+        st = os.stat('.exec', dir_fd=mfd, follow_symlinks=False)
+        if not (stat.S_ISLNK(st.st_mode) and os.readlink('.exec', dir_fd=mfd) == MAIL_EXEC):
+            if stat.S_ISDIR(st.st_mode):
+                raise IsADirectoryError(f'{proc}/agent/mail/.exec is a folder')
+            os.unlink('.exec', dir_fd=mfd)
+            raise FileNotFoundError
+    except FileNotFoundError:
+        os.symlink(MAIL_EXEC, '.exec', dir_fd=mfd)
+    except OSError as x:
+        raise NsError(f'{where}: cannot make {proc}/agent/mail/door/.exec and agent/mail/.exec ({x}); move what is '
+                      'there away and start it again')
+    out = []
+    for parts, kind in MAIL_GUARD:
+        try:
+            fd = keep(kernfd.walk(pfd, list(parts), False, parts[-1] != '.exec'))
+        except kernfd.LinkError as x:
+            raise NsError(f'{where}: {x}')
+        out.append((kernfd.real(fd), kind, fd))
+    return out
 
 
 def fresh_tmp(nfd, ns):

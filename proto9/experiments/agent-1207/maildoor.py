@@ -49,10 +49,17 @@ def place_door(proc):
         same = False
     if not same or not os.access(e, os.X_OK):
         tmp = os.path.join(d, f'.exec.{os.getpid()}.tmp')
-        with open(tmp, 'wb') as fh:
-            fh.write(want)
-        os.chmod(tmp, 0o755)
-        os.replace(tmp, e)
+        try:
+            with open(tmp, 'wb') as fh:
+                fh.write(want)
+            os.chmod(tmp, 0o755)
+            os.replace(tmp, e)
+        except OSError as x:      # shut in by a namespace: the kernel put its own there, read-only (kernns.mail_guard)
+            L.logline('agent', f'warning: {e} is left as the kernel put it ({x.strerror or x})')
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 class DoorMixin:

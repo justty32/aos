@@ -1,5 +1,5 @@
 # extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). Each level has a .aosm of its own whose "meta" points at that level's meta (a source folder's and a running thing's alike); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>, ext rm <name> (user 12-11 paragraph 417); what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain kernel uses it too.
-import json, os, threading
+import errno, json, os, threading
 
 import aoslib as L
 
@@ -111,7 +111,13 @@ def write_json(p, out, tmpdir=None):
     tmp = os.path.join(tmpdir or os.path.dirname(p), '.' + os.path.basename(p) + '.tmp')
     with open(tmp, 'w', encoding='utf-8') as fh:
         fh.write(json.dumps(out, ensure_ascii=False) + '\n')
-    os.replace(tmp, p)
+    try:
+        os.replace(tmp, p)
+    except OSError as e:      # shut in by a namespace, X/agent is a mount of its own (kernns.mail_guard): next to it
+        os.unlink(tmp)
+        if e.errno != errno.EXDEV or not tmpdir:
+            raise
+        write_json(p, out)
 
 
 def write_meta(p, doc, tmpdir=None):

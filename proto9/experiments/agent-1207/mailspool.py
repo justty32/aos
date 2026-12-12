@@ -103,7 +103,8 @@ def spool_put(X, letter_bytes, d=None):
     os.makedirs(d, exist_ok=True)
     name = f'{time.time_ns():020d}-{os.getpid()}.json'
     tmp = os.path.join(d, '.' + name + '.tmp')
-    with open(tmp, 'wb') as fh:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)     # never through a link put there
+    with os.fdopen(fd, 'wb') as fh:
         fh.write(letter_bytes)
     os.replace(tmp, os.path.join(d, name))
     return os.path.join(d, name)
