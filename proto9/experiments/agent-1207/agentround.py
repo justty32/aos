@@ -2,7 +2,10 @@
 import copy, json, threading, time
 
 import aoslib as L
-from agentbase import LLM_PARKED, LLM_TIMEOUT, log
+from agentbase import ECA_LLM_TIMEOUT, LLM_PARKED, LLM_TIMEOUT, log
+
+# agent rule 67: put in front of the words of a round cut off by the time limit when they go to the model again
+CUT_NOTE = '(the last try at this was cut off after {:g} s; check what is already done before doing it again)'
 
 
 class RoundMixin:
@@ -19,7 +22,8 @@ class RoundMixin:
                 if self.retryq:     # agent rule 31: a round put back by ctl retry goes before the messages not taken in
                     g = self.retryq.pop(0)
                     r = {'ids': list(g['ids']), 'cancel': threading.Event(), 'tools_used': 0, 'added': list(g['added']),
-                         'entries': dict(g['entries']), 'retry': True, 'kind': g.get('kind', 'stalled')}
+                         'entries': dict(g['entries']), 'retry': True, 'kind': g.get('kind', 'stalled'),
+                         'cut': g.get('cut')}
                 else:
                     m = self.inbox.pop(0)
                     r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': [], 'entries': {}}
@@ -27,6 +31,7 @@ class RoundMixin:
                         r['ids'][:0] = self.stalled['ids']
                         r['added'] = list(self.stalled['added'])
                         r['entries'].update(self.stalled['entries'])
+                        r['cut'] = self.stalled.get('cut')     # agent rule 67: it was cut off by the time limit
                         self.stalled = None
                     self.take(r, m)
                 self.round = r
@@ -125,14 +130,27 @@ class RoundMixin:
                     rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {}),
                                 **({'media': e['media']} if e.get('media') else {})})
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
+                if r.get('cut'):
+                    self.cut_note(r, req)
             ns = {}
+            limit = self.llm_limit()
+            self.llm_begin('round')      # eca rule 1: eca open is refused (or waits) while this runs without the screen
             t0 = time.time()
-            rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
-                                     cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns,
-                                     env=self.llm_env())
+            try:
+                rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
+                                         cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns,
+                                         env=self.llm_env())
+            finally:
+                self.llm_end()
             sec = round(time.time() - t0, 3)
             if r['cancel'].is_set() or self.stopping:
                 return self.finish(r, 1, self.halted())
+            if self.timed_out(rc, sec, limit, ns):
+                # agent rule 67: killed at the limit (with all it started): said in X/log, llm_failed says "timeout", the
+                # round stops as rule 14 says and its words go again with the reminder (CUT_NOTE)
+                log(f'llm timed out after {limit:g} s (round {" ".join(r["ids"])}): killed')
+                self.fire('llm_failed', {'exit': rc, 'reason': out.strip(), 'sec': sec, 'timeout': limit})
+                return self.finish(r, 1, f'llm failed: {out.strip()} (killed, with all it started)', stall=True, cut=limit)
             if rc == LLM_PARKED and 'why' not in ns and not self.oneshot:
                 # agent rule 30: taken, no answer yet -> parked; no llm_failed, the event parked (reason = its stdout)
                 self.fire('parked', {'ids': list(r['ids']), 'reason': out})
@@ -181,14 +199,77 @@ class RoundMixin:
                     self.add(r, {'role': 'tool', 'id': c.get('id', '') if isinstance(c, dict) else '',
                                          'name': name, 'ok': ok, 'text': text})
 
-    def finish(self, r, rc, text, stall=False, park=False):
+    def llm_limit(self):
+        """agent rule 67: the seconds one llm call may take -- the one set (agent llm timeout, S/agent/llm-timeout), else
+        an eca's 10800 (eca rule 12: its llm is a CLI adapter, eca rule 9 -- eca_cli), else 300."""
+        with self.cv:
+            t = self.llm_timeout
+        if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0:
+            return t
+        return ECA_LLM_TIMEOUT if self.eca_cli() is not None else LLM_TIMEOUT
+
+    def h_llm_timeout(self, rest, out):
+        """agent rule 67: X agent llm timeout [<seconds> | default] -- print the limit (and where it comes from), set one
+        (kept across a restart: save.json), or go back to the default."""
+        from agentbase import reply
+        if not rest:
+            with self.cv:
+                t = self.llm_timeout
+            eca = self.eca_cli() is not None
+            dflt = ECA_LLM_TIMEOUT if eca else LLM_TIMEOUT
+            if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0:
+                out.write(f'{t:g} s (set; "agent llm timeout default" goes back to {dflt:g} s)\n')
+            else:
+                out.write(f'{dflt:g} s (the default{" of an eca" if eca else ""})\n')
+            return 0
+        if len(rest) == 1 and rest[0] == 'default':
+            with self.cv:
+                self.llm_timeout = None
+            return 0
+        try:
+            v = float(rest[0]) if len(rest) == 1 else 0.0
+        except ValueError:
+            v = 0.0
+        if not 0 < v < float('inf'):
+            return reply(out, 2, 'usage: agent llm timeout [<seconds> | default]   (seconds: a number more than 0)')
+        with self.cv:
+            self.llm_timeout = int(v) if v == int(v) else v
+        return 0
+
+    @staticmethod
+    def timed_out(rc, sec, limit, ns):
+        """run_capture killed the llm at the limit (124 after the limit; an llm that exits 124 by itself earlier is not)."""
+        return rc == 124 and 'why' not in ns and sec >= limit
+
+    def cut_note(self, r, req):
+        """(with self.cv held) agent rule 67: the words of a round cut off by the time limit go to the model again with
+        CUT_NOTE as a line in front of the round's first sentence (the cut one's go first), both in "round" and in its
+        entry of the history sent -- only in what is sent, not in the history kept (it is not something anyone said)."""
+        first = next((i for i in r['ids'] if i in r['entries']), None)
+        if first is None:
+            return
+        note = CUT_NOTE.format(r['cut']) + '\n'
+        e = r['entries'][first]
+        for k, h in enumerate(self.history):
+            if h is e:
+                req['history'][k]['text'] = note + str(req['history'][k].get('text', ''))
+                break
+        for item in req['round']:
+            if item['id'] == first:
+                item['text'] = note + item['text']
+                break
+
+    def finish(self, r, rc, text, stall=False, park=False, cut=None):
         """stall (agent rule 14: the llm call failed, or before_llm blocked it): the round stops and goes back to idle; its
         sentences stay in the history unanswered and go with the next one (listen keeps waiting). park (rule 30: the llm
         exited 3): the same, but the round waits on its own until ctl retry. The agent stopping (rule 26): the round is
-        kept as one that did not go through (it goes with the next message after a restart)."""
+        kept as one that did not go through (it goes with the next message after a restart). cut (agent rule 67): the
+        llm was killed at that many seconds; a round kept keeps the mark (also one carried from before) until answered."""
         cancelled = None
         with self.cv:
             g = {'ids': list(r['ids']), 'added': list(r['added']), 'entries': dict(r['entries'])}
+            if cut or r.get('cut'):
+                g['cut'] = cut or r['cut']
             if rc and self.stopping and not self.oneshot:
                 g['reason'] = 'the agent stopped'
                 self.keep_group(g, 'parked' if r.get('kind') == 'parked' else 'stalled')

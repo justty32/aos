@@ -163,6 +163,8 @@ class CallsMixin:
                 with self.cv:
                     out.write(' '.join(self.llm) + '\n')
                 return 0
+            if rest[0] == 'timeout':        # agent rule 67: how long one llm call may take
+                return self.h_llm_timeout(rest[1:], out)
             if rest[:2] == ['set', '--']:    # "--" before the path is taken and dropped (argparse habit)
                 rest = ['set'] + rest[2:]
             if rest[0] == 'set' and len(rest) >= 2:   # everything after the path is kept as the llm's own argv (not parsed here)
@@ -175,7 +177,7 @@ class CallsMixin:
                 with self.cv:
                     self.llm = [path] + rest[2:]
                 return 0
-            raise L.UsageError('usage: agent llm [set <path> [args...]]')
+            raise L.UsageError('usage: agent llm [set <path> [args...] | timeout [<seconds> | default]]')
         if sub == 'tools':
             return self.h_tools(rest, stdin, out, getattr(out, 'c', None))
         if sub == 'hook':

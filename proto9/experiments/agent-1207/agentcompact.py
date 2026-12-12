@@ -2,7 +2,7 @@
 import copy, json, threading, time
 
 import aoslib as L
-from agentbase import COMPACT_ASK, LLM_PARKED, LLM_TIMEOUT
+from agentbase import COMPACT_ASK, LLM_PARKED, log
 
 
 class CompactMixin:
@@ -68,13 +68,22 @@ class CompactMixin:
         if blocked is not None:
             return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'
         ns = {}
+        limit = self.llm_limit()      # agent rule 67: the same limit as a round's call
+        self.llm_begin('compact')     # eca rule 1: eca-llm runs the CLI for the summary too; no screen opened meanwhile
         t0 = time.time()
-        rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=LLM_TIMEOUT,
-                                 cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns,
-                                 env=self.llm_env())
+        try:
+            rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
+                                     cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns,
+                                     env=self.llm_env())
+        finally:
+            self.llm_end()
         sec = round(time.time() - t0, 3)
         if self.stopping:      # compact rule 6: a ctl stop half way: given up, the history stays
             return 1, 'agent stopped'
+        if self.timed_out(rc, sec, limit, ns):      # agent rule 67 (nothing goes again: compact is not a round)
+            log(f'llm timed out after {limit:g} s (compact): killed')
+            self.fire('llm_failed', {'exit': rc, 'reason': out.strip(), 'sec': sec, 'timeout': limit, 'compact': True})
+            return 1, f'llm failed: {out.strip()} (killed, with all it started)'
         if rc == LLM_PARKED and 'why' not in ns:      # rule 6: not parked, no parked event (it is not a round)
             return 1, f'the llm exited 3 (taken, no answer yet), so there is no summary: {L.one_line(out, 300)}'
         reply_ = None

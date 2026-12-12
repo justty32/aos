@@ -16,7 +16,8 @@ SELF_ENV = 'AOS_AGENT_SELF'   # v0.1.4: put in the env of the tools it calls = t
 PROC_ENV = 'AOS_PROC_SELF'    # kernel v0.1.0: kernel exec runs the target with no argv and this = the proc's root (absolute)
 HOOK_ENV = 'AOS_HOOK_EVENT'   # v0.1.5: put in the env of a hook = the event's name (built-in and emitted alike)
 MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
-LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm / tool: ours (no spec); hook: source v0.1.3, v0.1.5
+LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm: agent rule 67 (the default); tool: ours (no spec); hook: source v0.1.3, v0.1.5
+ECA_LLM_TIMEOUT = 10800    # eca rule 12: an eca's llm (a CLI adapter doing the whole turn) gets 3 hours (user 12-12 paragraph 462)
 LOG = {'on': False}     # a running agent logs into PROC/log (its own file); a one-shot or read-only S command logs nowhere
 ASK_TIMEOUT = 600      # v0.1.0 ask -t default
 GOAL_NUDGES = 3        # v0.1.7 goal set -n default

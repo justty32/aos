@@ -1,6 +1,6 @@
 這份是 aos agent・執行中的本體的現在全文（主線；goal、compact、tools-call、as-kernel 是另外的擴充，在 ext/）；UA 哪條到這裡哪條看 [map/agent.md](map/agent.md)。
 
-aos agent・執行中的本體 0.9.1（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.5.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
+aos agent・執行中的本體 0.10.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.5.0；領域爲agent；本身是一個aos proc，有ctl stop、state、src）：
 
 ## 分件
 
@@ -14,3 +14,4 @@ aos agent・執行中的本體 0.9.1（需要 基礎通用規範 ≥ 0.5.0、請
 | [04-再起-擱著-發話者](agent/04-再起-擱著-發話者.md) | 停了再起、起別的 proc、cwd；擱著與重跑；發話者 --from | 26～37 |
 | [05-用量-被停-timer-mail](agent/05-用量-被停-timer-mail.md) | 用量；被停時還在等的；接上 timer；接上 mail；接上 ext | 38～61 |
 | [06-給圖](agent/06-給圖.md) | 給圖：--image、media、存與清、llm 不收圖 | 62～66 |
+| [07-llm上限](agent/07-llm上限.md) | llm 的上限：問模型一次最多多久、逾時殺掉與再送時的提醒 | 67 |

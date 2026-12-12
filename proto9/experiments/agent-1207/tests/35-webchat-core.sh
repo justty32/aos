@@ -65,7 +65,9 @@ waitfor '[ "$(st1)" = idle ]' 200
 IN='after restart' xt "35.15 ... c1 goes on in the same page conversation" 0 "^turn [0-9]+ on $PG1:" "$C" "$WC" webchat send --conv c1
 xt "35.15 ... a new id is numbered on" 0 "^c$NEXT35\$" "$C" "$WC" webchat new
 c "35.16 W/log: one line a send (<time> webchat: send <id> from <name> <n> chars -> <rc> in <s> s)" grep -qE "^$TS webchat: send c1 from - 13 chars -> 0 in [0-9.]+ s\$" "$WC/log"
-c "35.16 ... no message, answer or page id in W/log" bash -c '! grep -q -e 第一句 -e "after restart" -e "turn [0-9]" -e "p[0-9][0-9]*\\b" "$0/log"' "$WC"
+# the scratch folder's path is taken out of W/log before it is looked at: mktemp's random suffix (wc-...-XXXX) can hold
+# "p<digits>" (e.g. xRp5) and look like a page id of fake-page (p1, p2, ...) where the log names a path (12-12)
+c "35.16 ... no message, answer or page id in W/log" bash -c '! sed "s#$1##g" "$0/log" | grep -q -e 第一句 -e "after restart" -e "turn [0-9]" -e "p[0-9][0-9]*\\b"' "$WC" "$W"
 xt "35.17 a webchat call it does not know -> 2, nothing done" 2 "^webchat $WC: unknown call \"webchat nosuch\"" "$C" "$WC" webchat nosuch
 c "35.17 ... the stderr of webchat calls is empty" bash -c '[ -z "$("$0" "$1" webchat ls 2>&1 >/dev/null)" ] && [ -z "$(printf x | "$0" "$1" webchat send --nope 2>&1 >/dev/null)" ]' "$C" "$WC"
 N35=$(nconv)

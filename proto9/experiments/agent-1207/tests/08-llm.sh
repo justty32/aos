@@ -55,3 +55,49 @@ t "8.3 a one-shot S agent ask whose llm fails -> exit 1 at once, 'error: ' (no n
 c "8.3 ... ($MS ms)" [ "$MS" -lt 3000 ]
 x "$CX" "$SF" agent ask -k hi
 t "8.3 ... -k too: a one-shot has no next round, so it still fails at once (ours)" E1 '^error: llm failed: fake-llm: told to fail'
+
+# 8.13 agent rule 67 (user 12-12 paragraphs 461, 462): the time limit of one llm call -- 300 s by default (an eca's is
+# 10800 s: section 25), agent llm timeout sets it, kept across a restart; a call over it is killed and said in X/log, the
+# round stops as rule 14 says, and its words go again once with a reminder line in front (not kept in the history)
+x "$C" "$K" kernel exec "$S"; I84=$(printf '%s\n' "$OUT" | tail -1); P84=$K/kernel/procs/$I84
+waitfor '[ -S "$P84/.sock" ]' 200
+CUT84='(the last try at this was cut off after 2 s; check what is already done before doing it again)'
+xt "8.13 agent llm timeout: 300 s by default (not an eca)" 0 '^300 s \(the default\)$' "$C" "$P84" agent llm timeout
+xt "8.13 llm timeout 0 -> 2, usage" E2 'usage: agent llm timeout \[<seconds> \| default\]' "$C" "$P84" agent llm timeout 0
+xt "8.13 llm timeout abc -> 2" E2 'usage: agent llm timeout' "$C" "$P84" agent llm timeout abc
+xt "8.13 llm timeout 2 -> 0" 0 '' "$C" "$P84" agent llm timeout 2
+xt "8.13 ... printed: 2 s (set)" 0 '^2 s \(set; "agent llm timeout default" goes back to 300 s\)$' "$C" "$P84" agent llm timeout
+"$C" "$P84" agent hook llm_failed add "$W/h/log-ev" > /dev/null
+s0=$(date +%s%N); x "$C" "$P84" agent ask "slowonce $W/slow84 6 cut here"; MS=$(ms $s0); IC84=$(printf '%s\n' "$OUT" | tail -1)
+t "8.13 a call over the limit is killed at 2 s: the round stops, ask -> 3 'llm failed: timed out after 2 s (killed ...)'" T '^llm failed: timed out after 2 s \(killed, with all it started\)$'
+c "8.13 ... after about 2 s ($MS ms), not the 6 s the llm wanted" [ "$MS" -ge 1900 -a "$MS" -lt 5000 ]
+c "8.13 ... X/log says it: 'llm timed out after 2 s (round $IC84): killed'" waitfor "grep -qE '^$TS agent: llm timed out after 2 s \\(round $IC84\\): killed\$' '$P84/log'" 100
+c "8.13 ... llm_failed: exit 124, \"timeout\": 2 (the limit it was killed at)" waitfor "jl 'any(l.get(\"event\") == \"llm_failed\" and l.get(\"agent\") == \"$P84\" and l.get(\"exit\") == 124 and l.get(\"timeout\") == 2 for l in L)'" 100
+xt "8.13 ... status: its words wait for the next message (agent rule 14)" 0 "^waiting: $IC84 \\(their round stopped: llm failed: timed out after 2 s" "$C" "$P84" agent status
+x "$C" "$P84" agent ask -t 10 next after the cut
+t "8.13 the next message: the cut words go again with the reminder line in front" 0 "^echo: \\(the last try at this was cut off after 2 s; check what is already done before doing it again\\)\$"
+c "8.13 ... once, then the cut words and the new one" bash -c '[ "$(printf "%s\n" "$0" | grep -cF "cut off after")" = 1 ] && printf "%s\n" "$0" | sed -n 2p | grep -qx "slowonce $1/slow84 6 cut here | next after the cut"' "$OUT" "$W"
+x "$C" "$P84" agent history ls -a
+c "8.13 ... the reminder is only in what was sent: the history keeps the words as they were said (no user line has it)" bash -c '! printf "%s\n" "$0" | grep "${1}user${1}" | grep -qF "cut off after" && printf "%s\n" "$0" | grep -q "${1}user${1}slowonce .* 6 cut here$"' "$OUT" "$TAB"
+xt "8.13 ... the round after that has no reminder" 0 '^echo: plain one$' "$C" "$P84" agent ask -t 10 plain one
+xt "8.13 a round that stopped for another reason goes again without it (llmfail)" T '^llm failed: fake-llm: asked to fail' "$C" "$P84" agent ask llmfail once
+"$C" "$P84" agent history set "$("$C" "$P84" agent history ls -a | grep "${TAB}llmfail once$" | cut -f1)" <<< 'was a failure'
+x "$C" "$P84" agent ask -t 10 after a failure
+c "8.13 ... (echo: was a failure | after a failure, no reminder)" bash -c '[ "$0" = "echo: was a failure | after a failure" ]' "$OUT"
+x "$C" "$P84" agent ask "slowonce $W/slow84b 6 cut before a restart"; IR84=$(printf '%s\n' "$OUT" | tail -1)
+t "8.13 cut again (-> 3), then the agent is stopped and started again" T '^llm failed: timed out after 2 s'
+xt "8.13 (kernel kill)" 0 '' "$C" "$K" kernel kill "$I84"
+waitfor 'lsl "$K" "$I84${TAB}stopped${TAB}$S"' 200; "$C" "$K" kernel start "$I84" > /dev/null; waitfor '[ -S "$P84/.sock" ]' 200
+xt "8.13 ... the limit is kept across the restart (save.json): 2 s (set)" 0 '^2 s \(set;' "$C" "$P84" agent llm timeout
+x "$C" "$P84" agent ask -t 10 after the restart
+t "8.13 ... and the cut mark too: the next message still carries the reminder, once" 0 "^echo: \\(the last try at this was cut off after 2 s;"
+c "8.13 ... (once)" [ "$(printf '%s\n' "$OUT" | grep -cF 'cut off after')" = 1 ]
+xt "8.13 ... listen on the cut one gets that answer" 0 '^echo: \(the last try' "$C" "$P84" agent listen "$IR84"
+xt "8.13 llm timeout default -> 0; 300 s again" 0 '' "$C" "$P84" agent llm timeout default
+xt "8.13 ... (printed)" 0 '^300 s \(the default\)$' "$C" "$P84" agent llm timeout
+"$C" "$K" kernel rm --kill "$I84" > /dev/null
+S84=$W/src84; mkdir -p "$S84/agent"; ln -s "$ME/agent-src" "$S84/.exec"; echo "$ME/fake-llm" > "$S84/agent/llm"; echo 42 > "$S84/agent/llm-timeout"
+x "$C" "$K" kernel exec "$S84"; I84=$(printf '%s\n' "$OUT" | tail -1); P84=$K/kernel/procs/$I84
+waitfor '[ -S "$P84/.sock" ]' 200
+xt "8.13 a source can give it: S/agent/llm-timeout (one line, seconds) -> 42 s" 0 '^42 s \(set;' "$C" "$P84" agent llm timeout
+"$C" "$K" kernel rm --kill "$I84" > /dev/null

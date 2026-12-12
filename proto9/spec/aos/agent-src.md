@@ -1,6 +1,6 @@
 這份是 aos agent・原始碼的現在全文（agent 的定義，還沒跑起來的那一份）；UA 哪條到這裡哪條看 [map/agent-src.md](map/agent-src.md)。
 
-aos agent・原始碼 0.5.0（需要 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
+aos agent・原始碼 0.6.0（需要 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0；領域爲agent）：
     這是agent的定義，還沒跑起來。
 
 ## 起成一隻
@@ -22,6 +22,7 @@ aos agent・原始碼 0.5.0（需要 基礎通用規範 ≥ 0.5.0、擴充通用
     4.S爲資料夾時，預設也可以直接擺在 S/agent/ 底下，打開就看得到（S/agent/system 就是直接讀的檔）：
         S/agent/llm：一行，路徑與參數（同 S agent llm 印的）。
         S/agent/system：系統提示文字。
+        S/agent/llm-timeout：一行秒數，問模型一次的上限（agent・執行中的本體第67條）；沒有這個檔就用預設。
         S/agent/tools/：一支工具一個（合tooldef介面的檔案、資料夾或連結）。
         S/agent/hooks/<事件>/notify/、S/agent/hooks/<事件>/blockable/：一個hook一個，放在哪個就是哪一種；逾時一律用預設60秒，要能改以後再說。
       找檔規則（system是第一個用的；一個名字一份內容的，像llm，也照這條）：

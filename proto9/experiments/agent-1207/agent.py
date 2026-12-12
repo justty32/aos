@@ -29,6 +29,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.proc, self.src = proc, src
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
+        self.llm_timeout = None   # agent rule 67: seconds one llm call may take (None = the default: 300, an eca's 10800)
         self.tools, self.hooks = {}, {}
         self.descs = {}           # v0.1.4 tools add --desc: name -> the description sent to the model
         self.goal = None
@@ -71,6 +72,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
 
     def apply_source(self, d):
         self.llm, self.system, self.extl = list(d['llm']), d['system'], {k: list(v) for k, v in d['ext'].items()}
+        self.llm_timeout = d.get('llm_timeout')      # agent rule 67: S/agent/llm-timeout, if the source has one
         self.history = copy.deepcopy(d['history'])
         self.tools, self.descs = dict(d['tools']), {}
         self.hooks = copy.deepcopy(d['hooks'])
@@ -78,21 +80,23 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.update_state()
 
     # ----- kept across a restart (kernel start / wake, agent rules 26, 34): PROC/agent/save.json -----
-    SAVED = ('n', 'llm', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
+    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
         at = {id(e): i for i, e in enumerate(self.history)}
         return {'ids': list(g['ids']), 'added': [at[id(e)] for e in g['added'] if id(e) in at],
                 'entries': {i: at[id(e)] for i, e in g['entries'].items() if id(e) in at},
-                'reason': g.get('reason', ''), 'seq': g.get('seq', 0), 'where': where}
+                'reason': g.get('reason', ''), 'seq': g.get('seq', 0), 'where': where,
+                **({'cut': g['cut']} if g.get('cut') else {})}      # agent rule 67: it was cut off by the time limit
 
     def group_in(self, d):
         h = self.history
         ok = lambda i: isinstance(i, int) and 0 <= i < len(h)
         return {'ids': list(d.get('ids') or []), 'added': [h[i] for i in d.get('added') or [] if ok(i)],
                 'entries': {k: h[i] for k, i in (d.get('entries') or {}).items() if ok(i)},
-                'reason': d.get('reason', ''), 'seq': d.get('seq', 0)}
+                'reason': d.get('reason', ''), 'seq': d.get('seq', 0),
+                **({'cut': d['cut']} if isinstance(d.get('cut'), (int, float)) and d['cut'] > 0 else {})}
 
     def save(self):
         if not self.proc:
@@ -183,6 +187,8 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         st['added'] += [e for e in g['added'] if not any(e is x for x in st['added'])]
         st['entries'].update(g['entries'])
         st['reason'] = g.get('reason') or st['reason']
+        if g.get('cut'):        # agent rule 67: a round cut off by the time limit goes again with the reminder
+            st['cut'] = g['cut']
 
     def warn(self, msg):
         """v0.1.1: a warning goes into status (line 2 on), never into a call's output; the last MAX_WARNINGS distinct ones."""

@@ -35,14 +35,14 @@
 | [req.md](req.md) | 請求規範 | 0.1.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0（承襲自基礎通用規範 0.4.1 的二、通則：呼叫） |
 | [kernel.md](kernel.md) | kernel | 0.6.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0 |
 | [proc.md](proc.md) | proc | 0.6.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
-| [agent-src.md](agent-src.md) | agent・原始碼 | 0.5.0 | 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.9.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.5.0 |
+| [agent-src.md](agent-src.md) | agent・原始碼 | 0.6.0 | 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.10.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.2.0、timer ≥ 0.2.0、mail ≥ 0.5.0 |
 | [timer.md](timer.md) | agent 的子領域 timer | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [mail.md](mail.md) | mail | 0.7.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.7.0、kernel ≥ 0.2.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.5.0 | 基礎通用規範 ≥ 0.5.0 |
 | [hook.md](hook.md) | hook介面 | 0.2.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0 |
 | [llm.md](llm.md) | llm介面 | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
-| [eca.md](eca.md) | eca agent | 0.17.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
+| [eca.md](eca.md) | eca agent | 0.18.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.10.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
 | [webchat.md](webchat.md) | webchat介面 | 0.1.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [wca.md](wca.md) | wca agent | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.1.0；擴充 compact、llm-self 各 ≥ 0.1.0 |
 | [llm-kernel.md](llm-kernel.md) | llm kernel | 0.5.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、kernel ≥ 0.2.0 |

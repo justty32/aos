@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-attach: X/eca/.exec of an eca agent -- `aos exec X/eca open -a` (or --attach) opens the agent's screen ("eca open", a request) and puts this terminal on it (ecalib.attach); the agent behind the socket has no terminal, so attaching is the caller's (eca rule 1, request spec rule 11: a wrapper that only does what must be done on the caller's side).
+# eca-attach: X/eca/.exec of an eca agent -- `aos exec X/eca open -a [--wait [S]]` (or --attach) opens the agent's screen ("eca open", a request) and puts this terminal on it (ecalib.attach); the agent behind the socket has no terminal, so attaching is the caller's (eca rule 1, request spec rule 11: a wrapper that only does what must be done on the caller's side).
 import os, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -20,13 +20,19 @@ def find_x():
 
 def main():
     X = find_x()
-    if sys.argv[1:] not in (['open', '-a'], ['open', '--attach']):
-        print('usage: aos exec <X>/eca open -a   (other eca commands are requests: aos req <X> eca ...)')
+    words = sys.argv[2:] if sys.argv[1:2] == ['open'] else None
+    try:
+        import agenteca      # eca rule 1: -a with --wait [S] (user 12-12 paragraphs 461, 462), passed on to eca open
+        att, wait = agenteca.open_args(words) if words is not None else (False, None)
+    except ValueError:
+        att = False
+    if not att:
+        print('usage: aos exec <X>/eca open -a [--wait [S]]   (other eca commands are requests: aos req <X> eca ...)')
         return 2
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print('eca open -a attaches this terminal: run it on one (or open the screen with: aos req <X> eca open)')
         return 2
-    rc, text = L.req_capture(X, ['eca', 'open'])
+    rc, text = L.req_capture(X, ['eca', 'open'] + ([] if wait is None else ['--wait', f'{wait:g}']))
     sys.stdout.write(text)
     sys.stdout.flush()
     lines = text.splitlines()

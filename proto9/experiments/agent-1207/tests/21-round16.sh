@@ -4,7 +4,7 @@ echo; echo "# 21. round 16: eca-a2a, holes 179-181"
 E21=$W/eca21; mkdir -p "$E21/bin"
 cat > "$E21/bin/claude" <<'EOF'
 #!/usr/bin/env python3
-# claude: a stand-in Claude Code for section 21 (no model; ../clear: a /clear typed in the screen, another session id). -p: the llm path, answers "cli -p: <prompt>". Else a screen: an inbox socket, the hooks of --settings run as Claude Code runs them (SessionStart with CLAUDE_CODE_MESSAGING_SOCKET, UserPromptSubmit per message taken in, Stop with the answer). ../mode: normal | noack | lateack S | die | nohook; ../human holding S: a turn typed in the screen that lasts S s.
+# claude: a stand-in Claude Code for section 21 (no model; ../clear: a /clear typed in the screen, another session id). -p: the llm path, answers "cli -p: <prompt>" (../pslow holding S: after S s, a turn that takes long; section 25). Else a screen: an inbox socket, the hooks of --settings run as Claude Code runs them (SessionStart with CLAUDE_CODE_MESSAGING_SOCKET, UserPromptSubmit per message taken in, Stop with the answer). ../mode: normal | noack | lateack S | die | nohook; ../human holding S: a turn typed in the screen that lasts S s.
 import json, os, re, socket, subprocess, sys, threading, time
 D = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 argv = sys.argv[1:]
@@ -21,6 +21,8 @@ if '-p' in argv:
     note('ran.log', 'p ' + prompt.replace('\n', ' '))
     note('ran-argv.log', json.dumps(argv))
     open(os.path.join(D, 'last-stdin'), 'w').write(prompt)
+    if os.path.exists(os.path.join(D, 'pslow')):      # section 25 (user 12-12 paragraphs 461, 462): a turn that takes long
+        time.sleep(float(open(os.path.join(D, 'pslow')).read() or 1))
     res = {'type': 'result', 'is_error': False, 'result': 'cli -p: ' + prompt}
     if os.path.exists(os.path.join(D, 'denials')):      # step 5: a refusal Claude Code tells in its JSON
         res['permission_denials'] = json.load(open(os.path.join(D, 'denials')))

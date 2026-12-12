@@ -26,6 +26,15 @@ def load_source(S):
         if parts:          # a relative llm path is taken from the folder the llm file is in (S/agent/)
             path = parts[0] if os.path.isabs(parts[0]) else os.path.normpath(os.path.join(ad, parts[0]))
             d['llm'] = [path] + parts[1:]
+    p, raw, _ = L.read_named(ad, 'llm-timeout')      # agent rule 67: one line, the seconds one llm call may take
+    if p:
+        try:
+            v = float(raw.strip().split()[0])
+            if not 0 < v < float('inf'):
+                raise ValueError
+            d['llm_timeout'] = int(v) if v == int(v) else v
+        except (ValueError, IndexError):
+            log(f'source llm-timeout skipped: {p}: not a number of seconds more than 0 ({raw.strip()[:40]!r})')
     _, raw, entries = L.read_named(ad, 'system')
     if entries is not None:   # role JSON: role "system" -> the system text, the others -> the starting history
         d['system'] = '\n'.join(e['text'] for e in entries if e['role'] == 'system')

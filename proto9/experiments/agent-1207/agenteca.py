@@ -1,4 +1,4 @@
-# agenteca.py: the eca's screen (eca rules 1-4, 6; round 16: the screen of eca-a2a, and the rounds it stopped run again when it goes, hole 180; user 12-09 paragraph 294: the screen closes when the eca stops, screen_stop_start): "X eca open [-a] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
+# agenteca.py: the eca's screen (eca rules 1-4, 6; round 16: the screen of eca-a2a, and the rounds it stopped run again when it goes, hole 180; user 12-09 paragraph 294: the screen closes when the eca stops, screen_stop_start; user 12-12 paragraphs 461, 462: no screen opened while a model call runs without it, eca open --wait): "X eca open [-a] [--wait [S]] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
 import hashlib
 import os
 import shlex
@@ -17,7 +17,8 @@ PEEKABLE = ('status', 'usage')
 SCREEN_POLL = 1.0      # hole 180: how often a round the screen stopped looks whether the screen is still there
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours; hole 170)
 SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
-USAGE = 'usage: eca open [-a] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
+USAGE = 'usage: eca open [-a] [--wait [S]] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
+OPEN_WAIT = 600        # eca rule 1 (ours): eca open --wait with no number waits at most 600 s for the model call to end
 
 
 def tmux(root, *argv):
@@ -61,6 +62,26 @@ def end_cli(pids, waits=(5.0, 3.0, 2.0)):
             time.sleep(0.1)
 
 
+def open_args(rest):
+    """eca open's words -> (-a given, seconds to --wait or None); ValueError when they are not [-a] [--wait [S]]."""
+    att, wait, i = False, None, 0
+    while i < len(rest):
+        w = rest[i]
+        if w in ('-a', '--attach') and not att:
+            att = True
+        elif w == '--wait' and wait is None:
+            wait = float(OPEN_WAIT)
+            if i + 1 < len(rest) and rest[i + 1] not in ('-a', '--attach'):
+                wait = float(rest[i + 1])
+                i += 1
+                if not 0 < wait < float('inf'):
+                    raise ValueError(rest[i])
+        else:
+            raise ValueError(w)
+        i += 1
+    return att, wait
+
+
 class EcaMixin:
     """eca 0.2.0 rules 1-4 and 6 (the screen; since round 16 also eca-a2a's --settings and hole 180); rule 5 (the llm) is ./eca-llm. An agent is an eca when its llm is
     eca-llm (ours: no separate mark in the source)."""
@@ -91,13 +112,15 @@ class EcaMixin:
             raise L.UsageError(USAGE)
         sub, rest = argv[0], argv[1:]
         if sub == 'open':
-            if rest in (['-a'], ['--attach']):     # eca rule 1: eca-attach (aos exec X/eca open -a) on a terminal attaches itself; this came from a caller that cannot
+            try:
+                att, wait = open_args(rest)
+            except ValueError:
+                raise L.UsageError(USAGE)
+            if att:     # eca rule 1: eca-attach (aos exec X/eca open -a) on a terminal attaches itself; this came from a caller that cannot
                 return reply(out, 2, f'open -a attaches only from a terminal: run "aos exec <root>/eca open -a" on one '
                                      f'(the caller attaches, not the agent); nothing opened. Open it '
                                      f'with "eca open", then run "{E.attach_cmd(self.root())}"')
-            if rest:
-                raise L.UsageError(USAGE)
-            return self.eca_open(cli, out)
+            return self.eca_open(cli, out, wait)
         if sub == 'close' and not rest:
             return self.eca_close(out)
         if sub == 'watch' and not rest:
@@ -106,9 +129,11 @@ class EcaMixin:
             return self.eca_peek(cli, rest[0], out)
         raise L.UsageError(USAGE)
 
-    def eca_open(self, cli, out):
+    def eca_open(self, cli, out, wait=None):
         """eca rule 1: open the screen (not again when it is open); the last line is its name, the line before it the
-        command that attaches to it (the screen has a tmux server of its own, tmux -L <name>: user 12-09 paragraph 287)."""
+        command that attaches to it (the screen has a tmux server of its own, tmux -L <name>: user 12-09 paragraph 287).
+        Not while a model call runs without the screen (user 12-12 paragraphs 461, 462): refused, or with --wait (wait =
+        seconds) waited for; while it opens, no model call starts (llm_begin), so none can start without it either."""
         name = self.screen_name()
         attach = f'attach: {E.attach_cmd(self.root())}\n'     # ours: how to see it; the last line is the name (rule 1)
         if self.screen_up():
@@ -119,6 +144,69 @@ class EcaMixin:
             return reply(out, 1, 'eca open: tmux is not on PATH')
         if not E.found(kind):
             return reply(out, 1, f'eca open: {kind} is not on PATH')
+        refused = self.screen_claim(wait)
+        if refused:
+            return reply(out, 1, refused)
+        try:
+            if self.screen_up():      # another eca open got there while this one waited
+                out.write(attach + name + '\n')
+                return 0
+            return self.screen_make(kind, flags, name, attach, out)
+        finally:
+            with self.cv:
+                self.screen_opening = False
+                self.cv.notify_all()
+
+    # ----- eca rule 1 (user 12-12 paragraphs 461, 462): a screen and a model call without it never run together -----
+    # What counts: a model call in flight (llm_begin .. llm_end) while the screen is not open. It is a round's call
+    # (agentround) or compact's summary (agentcompact: eca-llm runs the same CLI conversation for it). Not counted:
+    # messages waiting in the inbox with no round running, and a round between two calls (its before_llm hooks, paused,
+    # its tools: an eca's CLI calls its tools itself, inside the call, so for an eca a tool running is a call in flight):
+    # eca-llm looks at the screen when it starts, so a call started after the screen opened goes into the screen
+    # (eca-a2a) or is blocked (eca rule 6), never a second CLI. A call that started while the screen was open (into the
+    # screen) and is still waiting when the screen went (eca rule 2) counts too: refused the same (ours, rare).
+    def llm_begin(self, what):
+        """Before the llm is run (what: 'round' | 'compact'): wait while eca open is opening the screen (seconds at most),
+        then mark the call in flight. Every agent does this; only an eca's open looks at it."""
+        with self.cv:
+            while getattr(self, 'screen_opening', False) and not self.stopping:
+                self.cv.wait(0.5)
+            self.llm_call = {'what': what, 'since': time.time()}
+
+    def llm_end(self):
+        with self.cv:
+            self.llm_call = None
+            self.cv.notify_all()
+
+    def screen_claim(self, wait):
+        """(not with self.cv held) None = the screen may open now (no model call is in flight; none starts until it is
+        open: screen_opening), else why not (English). wait: None = refuse at once; S = wait at most S s (cv.wait gives
+        the lock up while it waits)."""
+        end = None if wait is None else time.time() + wait
+        with self.cv:
+            while True:
+                c = getattr(self, 'llm_call', None)
+                if c is None and not getattr(self, 'screen_opening', False):
+                    self.screen_opening = True
+                    return None
+                if self.stopping:
+                    return 'eca open: the agent is stopping; nothing opened'
+                if c is not None:
+                    what = 'round' if c['what'] == 'round' else 'compact (its summary)'
+                    since = time.strftime('%H:%M:%S', time.localtime(c['since']))
+                    if end is None:
+                        return (f'eca open: a {what} is running without the screen (since {since}); open it when the '
+                                f'{what.split()[0]} is done, or: eca open --wait [S] (waits for it, at most S s, '
+                                f'{OPEN_WAIT} by default). Nothing opened: the screen and that model call would work on '
+                                f'the same conversation at once')
+                    if time.time() >= end:
+                        return (f'eca open --wait: waited {wait:g} s and the {what} is still running without the screen '
+                                f'(since {since}; its model call may take up to {self.llm_limit():g} s); nothing opened. '
+                                f'Wait longer: eca open --wait <seconds>')
+                self.cv.wait(0.5 if end is None else max(0.01, min(0.5, end - time.time())))
+
+    def screen_make(self, kind, flags, name, attach, out):
+        """eca rule 1: start the CLI in a new screen (the conversation kept in X/eca/session.json)."""
         with self.cv:
             system = self.system
         sid = E.read_session(self.proc, kind)
@@ -156,6 +244,7 @@ class EcaMixin:
         log(f'eca: screen open: {name} ({kind}; attach: {E.attach_cmd(self.root())})')
         out.write(attach + f'{name}\n')
         return 0
+
 
     def eca_close(self, out):
         """eca rule 2: close the screen, the conversation kept; refused while it answers."""
