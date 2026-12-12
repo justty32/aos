@@ -16,6 +16,8 @@
   7. 寫時間前先 date。
   我的建議：先做 1（最小、純機械、半天內），做順了再擴成 2。
 
+- 07:4x alt 兩封：**#312 提案**（第一個實作驗證＝三條護欄型的錨，對錄下來的事件邊走邊判；純 lua、不接活的 agent；我回 #313：贊成但等他點頭、先別派、放 experiments）；**#314 第二個產品第二遍**（排名不變 mecha-srpg＞tome4＞skyrim＞rimworld；公司綁死 repo/aos 一定要改的四處：commit-request、hats/README 第 26～29 行、qa.md、規矩卡誰優先；mecha-srpg 的 96 個未交檔是 11-18 AI 改版留下、它寫的團隊是 gpt 系；另兩個可考慮 arcagi、codegen；全文 `008-second-product/survey.md`「第二遍」）。要問他的三題第 3 題多了「用哪家的模型」。
+
 ## 12-12 22:56 **收工、他要 compact**（第 513 段「今天先這樣了，收尾吧，然後我要compact」；他催「快」，只做了必要的）
 
 - 做了：原話交到第 513 段、筆記、每晚 push。**沒做（明天補）**：各員工 wrap up、`aos9-space --append`、清暫存（qa-1212/pathbin 先搬）、成本帳補一行。
