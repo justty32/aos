@@ -7,7 +7,7 @@
 | 檔 | 擴充 | 版號 | 需要 |
 |---|---|---|---|
 | [goal.md](goal.md) | goal | 0.2.0 | agent・執行中的本體 ≥ 0.4.0 |
-| [compact.md](compact.md) | compact | 0.2.1 | agent・執行中的本體 ≥ 0.8.0、proc ≥ 0.2.0 |
+| [compact.md](compact.md) | compact | 0.2.2 | agent・執行中的本體 ≥ 0.11.0、proc ≥ 0.2.0 |
 | [tools-call.md](tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
 | [llm-self.md](llm-self.md) | llm-self | 0.3.0 | agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
 | [as-kernel.md](as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.3.0 | 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
