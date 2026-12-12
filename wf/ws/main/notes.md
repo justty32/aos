@@ -2,6 +2,16 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 11:20（家機，main/main，Fable 5.2）
+
+- 稱呼（原話第 435 段）：他＝董事長；我＝main/main、另一隻＝alt/main（根 `~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main`，11:12 我把它從 `alt` 重掛改名，筆記仍 `wf/ws/alt/notes.md`），兩個都是他的祕書，要互相寄信交流。
+- 共用 `~/repo/aos` 工作樹：**以我為主導、alt/main 配合**（第 437 段）；交件走 commit-request、只點名自己的檔。
+- 樹：`~/aos9/mnt/agents/tree/{main,alt}/…`（p9ft，起停指令在 `wf/company/README.md` 第 0 節；重開機要再 up）。
+- **等 alt/main 回信**：11:13 寄了 REQUEST（我信箱第 1 封 out）——照正規調查流程調查整個 `~/repo/aos`、提公司未來發展提案（軟體開發公司裡誰做什麼）。它 11:16 起在跑。回 DONE 後我讀報告、轉述給董事長。
+- 殼裡寄信：`aos req $AOS_AGENT_SELF agent mail send --to <根> --status REQUEST [--keep] 標題 <<EOF`（內文走 stdin）；看信 `agent mail ls -a`／`show <n>`。我這個畫面沒有 aos 的 MCP 工具（起來時範本的工具連結是壞的），11:12 補登記了，下次重起畫面才會有。
+- zsh 不分詞：`aos req X agent llm set $L` 會把整串當一個參數而被拒，要逐字寫。
+- 還沒交的改動：原話第 435、436 段、手冊第 0 節、這份筆記、`wf/ws/alt/notes.md` 一行（根路徑）。
+
 ## 2026-12-12（家機，aos9 裡新掛的 `main`；這一段是保險那隻 `eca-claude` 替你寫的開場，之後你自己接著寫）
 
 - 你是 12-12 10:49 新起的 eca：根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`，cwd `~/repo/aos`。你上面那個 kernel `repo-aos` 專門處理 `~/repo/aos`（使用者 12-12 第 433 段：「你在main掛一個kernel，這個kernel就是專門處理repo/aos的。然後在這個kernel底下再去掛一個main。」）。下面 12-05 以前的筆記是 proto8 時代那個 `main` 的，當歷史看。

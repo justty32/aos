@@ -11,11 +11,14 @@
 | 公司（他叫的名字） | 在哪 | 成員 | cwd | 帳號 | 筆記 |
 |---|---|---|---|---|---|
 | main | kernel `~/aos9/run/main` 底下掛的 kernel `repo-aos`（`~/aos9/run/main/kernel/procs/repo-aos`，專門處理 `~/repo/aos`） | `repo-aos` 底下的 eca `main`（一人） | `~/repo/aos` | `~/.claude` | [`wf/ws/main/notes.md`](../ws/main/notes.md) |
-| alt | kernel `~/aos9/run/alt` 底下掛的 kernel `repo-aos`（`~/aos9/run/alt/kernel/procs/repo-aos`） | `repo-aos` 底下的 eca `alt`（一人；第 434 段「alt那邊也掛。」） | `~/repo/aos` | `~/.claude-alt` | [`wf/ws/alt/notes.md`](../ws/alt/notes.md) |
+| alt | kernel `~/aos9/run/alt` 底下掛的 kernel `repo-aos`（`~/aos9/run/alt/kernel/procs/repo-aos`） | `repo-aos` 底下的 eca `main`（一人；第 434 段「alt那邊也掛。」；原名 `alt`，第 435、436 段 12-12 11:12 重掛改名） | `~/repo/aos` | `~/.claude-alt` | [`wf/ws/alt/notes.md`](../ws/alt/notes.md) |
 
 - 他 12-12 第 433 段改的：「co-main/co-alt都拿掉吧。main/alt就夠了。然後你在main掛一個kernel，這個kernel就是專門處理repo/aos的。然後在這個kernel底下再去掛一個main。」第 432 段開的 `co-main`、`co-alt` 兩個 kernel 已停掉、刪掉。
-- 進 `main` 的畫面：`aos exec ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main/eca open -a`。進 `alt` 的：`aos exec ~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/alt/eca open -a`。離開畫面：Ctrl-] d。
+- 進 `main` 的畫面：`aos exec ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main/eca open -a`。進 `alt` 的：`aos exec ~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main/eca open -a`。離開畫面：Ctrl-] d。
 - 保險那隻 `eca-claude` 跟 `repo-aos` 同在 kernel `main` 底下、是兄弟；成員 `main` 在 `repo-aos` 這個 kernel 裡，跟保險不同 kernel（432）。但最外層的 kernel `main` 停了，兩邊一起停。
+- 稱呼（第 435 段）：他是董事長；兩個成員是他的祕書（窗口），簡稱 main/main、alt/main；兩個畫面他都會開，兩個祕書之間用信交流。
+- 兩個 kernel 合看的樹（唯讀，FUSE）：`~/aos9/mnt/agents/tree/{main,alt}/…`，例如 `~/aos9/mnt/agents/tree/alt/repo-aos/main`；節點夾裡 `@real` 連到真的根、`aos req . agent …` 可直接叫那隻。起停：`P9FT_MNT=~/aos9/mnt/agents ~/repo/aos/proto9/tool/p9ft/p9ft.sh up --root ~/aos9/mnt/root --view tree`（`down`、`status` 同前綴）；`~/aos9/mnt/root/kernel/procs/` 是兩個連結 `main`、`alt`。重開機後要再 `up` 一次。
+- alt 那隻的範本 12-12 11:12 搬到 `~/aos9/run/src-alt/main`（id 取範本夾名，所以另開一夾才能也叫 `main`）；下一條講的 `src/alt` 已不在。兩份範本的工具、信件通知、`agent/llm` 都改成經 `~/aos9/home` 的絕對路徑（原本的相對連結指到不存在的地方）。
 - 範本夾在 `~/aos9/run/src/`：`repo-aos`（＝`src/kernel`）、`main` 與 `alt`（＝`src/eca-claude`，筆記路徑各改成 `wf/ws/main/notes.md`、`wf/ws/alt/notes.md`）；名字就是掛上去的 id。換 `~/aos9/home` 版本時 `main` 那份的 `agent/`、`eca/` 是抄來的，不會跟著新版走，要重抄。
 - 公司 cwd 現在就是 `~/repo/aos`（第 8 節第 1 題原本定的「`~/aos9/run/<公司>/` 底下另開一夾」隨 `co-*` 一起拿掉了）；交棒單放哪等真的要交棒再定。repo 副本不開。
 - 下面第 2 節差異表、第 8 節狀態表裡跟這一節不合的，以這一節為準。
