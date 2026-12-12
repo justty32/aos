@@ -119,7 +119,7 @@ c "16.3 agent rule 55: the agent is gone (kill -9): its timer proc ends by itsel
 waitfor 'lsl "$K" "$IT${TAB}stopped${TAB}$S"'; "$C" "$K" kernel start "$IT" >/dev/null; waitfor '[ -S "$PT/.sock" ]'
 
 # --- mail 0.2.1 (agent rules 56-60) ---
-newagent; MA=$P; IMA=$ID; newagent; MB=$P; IMB=$ID; newagent; MC=$P
+newagent; MA=$P; IMA=$ID; newagent; MB=$P; IMB=$ID; newagent; MC=$P; IMC=$ID
 for r in "$MA" "$MB" "$MC"; do "$C" "$r" agent hook new_mail add --name log16 "$W/h/log16" >/dev/null; done
 "$C" "$MB" agent hook started add --name log16 "$W/h/log16" >/dev/null
 c "16.4 agent rule 57: X/agent/mail/.exec is there (a link to ./mail-exec)" [ -L "$MB/agent/mail/.exec" -a "$(readlink "$MB/agent/mail/.exec")" = "$ME/mail-exec" ]
@@ -130,7 +130,7 @@ IN=$LET xt "16.4 mail rule 4: put a letter (JSON on stdin) -> 0, nothing on stdo
 c "16.4 ... (nothing printed)" [ -z "$OUT" ]
 xt "16.4 mail rule 8: ls: n TAB in TAB new TAB status TAB from TAB at TAB title" 0 "^1${TAB}in${TAB}new${TAB}REQUEST${TAB}/some/sender${TAB}2026-12-08T01:02:03Z${TAB}a put by hand\$" "$C" "$MB" agent mail ls
 c "16.4 mail rule 9: the event new_mail {\"agent\", \"letters\": [{\"n\", \"from\", \"status\", \"title\"}]}" waitfor "je 'any(ev == \"new_mail\" and e == {\"agent\": \"$MB\", \"letters\": [{\"n\": 1, \"from\": \"/some/sender\", \"status\": \"REQUEST\", \"title\": \"a put by hand\"}]} for ev, e in L)'"      # 規範沒寫，原型取的（洞 127）
-c "16.4 mail rule 9 / agent rule 59: mail_notify says it to the agent itself, --from itself" waitfor "hj '$MB' 'any(e.get(\"from\") == \"$MB\" and e.get(\"text\") == \"[mail] 1 new: #1 REQUEST from /some/sender: a put by hand. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.\" for e in L)'" 100
+c "16.4 mail rule 9 / agent rule 59: mail_notify says it to the agent itself, --from the sender (mail 0.5.0: one sender), the sender's short name and whole root" waitfor "hj '$MB' 'any(e.get(\"from\") == \"/some/sender\" and e.get(\"text\") == \"[mail] 1 new: #1 REQUEST from some/sender (/some/sender): a put by hand. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.\" for e in L)'" 100
 IN='not json' xt "16.4 mail rule 4: put that is not JSON -> 1, said why; not taken" E1 'not taken: not JSON' "$CX" "$MB/agent/mail" put
 IN='[1]' xt "16.4 ... not a JSON object -> 1" E1 'not a JSON object' "$CX" "$MB/agent/mail" put
 IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE"}' xt "16.4 ... no title -> 1" E1 'no "title"' "$CX" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 122）
@@ -185,6 +185,27 @@ c "16.4 ... (n, dir, seen)" python3 -c 'import json,sys; l=json.loads(sys.argv[1
 xt "16.4 mail rule 8: rm <n> -> gone" 0 '' "$C" "$MB" agent mail rm 1
 xt "16.4 ... rm a number that is not there -> 1" E1 'no letter 1' "$C" "$MB" agent mail rm 1      # 規範沒寫，原型取的（洞 126）
 xt "16.4 ... show a number that is not there -> 1" E1 'no letter 1' "$C" "$MB" agent mail show 1
+# mail 0.5.0 (user 12-12 paragraph 451): "topic", which matter a letter is about
+xt "16.4 mail 0.5.0 rule 7: send --topic T --keep -> 0, the number" 0 '^[0-9]+$' "$C" "$MA" agent mail send --to "$MB" --status REQUEST --topic dept-1212 --keep about the matter
+xt "16.4 mail 0.5.0 rule 8: ls: the topic one column more, after the title" 0 "^[0-9]+${TAB}in${TAB}new${TAB}REQUEST${TAB}$MA${TAB}$TS${TAB}about the matter${TAB}dept-1212\$" "$C" "$MB" agent mail ls -n 1
+NT=$(printf '%s\n' "$OUT" | cut -f1)
+xt "16.4 ... (the sender's kept copy has it too)" 0 "^[0-9]+${TAB}out${TAB}-${TAB}REQUEST${TAB}$MB${TAB}$TS${TAB}about the matter${TAB}dept-1212\$" "$C" "$MA" agent mail ls -n 1
+xt "16.4 mail 0.5.0 rule 8: show: a topic: line after the title" 0 '^topic: dept-1212$' "$C" "$MB" agent mail show --keep "$NT"
+c "16.4 mail 0.5.0 rule 9: new_mail carries the topic" waitfor "je 'any(ev == \"new_mail\" and e[\"agent\"] == \"$MB\" and e[\"letters\"][0].get(\"topic\") == \"dept-1212\" for ev, e in L)'"
+c "16.4 mail 0.5.0 rule 9: mail_notify: --from the sender, its short name, the whole root, [topic]" waitfor "hj '$MB' 'any(e.get(\"from\") == \"$MA\" and e.get(\"text\", \"\").startswith(\"[mail] 1 new: #$NT REQUEST from K/$IMA ($MA) [dept-1212]: about the matter. \") for e in L)'" 100
+xt "16.4 mail 0.5.0 rule 7: --re without --topic: the reply keeps the topic" 0 '^[0-9]+$' "$C" "$MB" agent mail send --re "$NT" --status DONE --keep on it
+xt "16.4 ... (the sender got it with the topic)" 0 "${TAB}DONE${TAB}$MB${TAB}$TS${TAB}on it${TAB}dept-1212\$" "$C" "$MA" agent mail ls -n 1
+IN='{"title": "j topic", "topic": "other one"}' xt "16.4 mail 0.5.0 rule 7: -j with \"topic\" in the JSON -> 0" 0 '^[0-9]+$' "$C" "$MA" agent mail send -j --to "$MB" --status PROGRESS
+xt "16.4 mail 0.5.0 rule 8: ls --topic T: only that topic (in and out)" 0 '' "$C" "$MB" agent mail ls -a --topic dept-1212
+c "16.4 ... (two lines, both dept-1212: the one got and the reply kept)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = 2 ] && [ "$(printf "%s\n" "$0" | grep -c "$1dept-1212\$")" = 2 ] && printf "%s\n" "$0" | grep -q "$1in$1" && printf "%s\n" "$0" | grep -q "$1out$1"' "$OUT" "$TAB"
+xt "16.4 ... ls --topic with a blank in it" 0 "${TAB}j topic${TAB}other one\$" "$C" "$MB" agent mail ls --topic 'other one'
+xt "16.4 ... ls --topic nobody uses -> 0, nothing" 0 '' "$C" "$MB" agent mail ls -a --topic no-such
+c "16.4 ... (nothing)" [ -z "$OUT" ]
+xt "16.4 mail 0.5.0 rule 8: a letter without topic: still 7 columns" 0 "^1${TAB}in${TAB}[a-z]+${TAB}DONE${TAB}$MB${TAB}$TS${TAB}ok\$" "$C" "$MC" agent mail ls
+IN='{"title": "t", "topic": "x"}' xt "16.4 mail 0.5.0 rule 7: --topic and \"topic\" in the JSON both -> 1, nothing sent" E1 '"topic" twice' "$C" "$MA" agent mail send -j --to "$MB" --status DONE --topic y
+xt "16.4 ... --topic longer than 80 characters -> 1" E1 'longer than 80' "$C" "$MA" agent mail send --to "$MB" --status DONE --topic "$(printf 'x%.0s' $(seq 81))" t
+IN='{"title": "t", "topic": "a\nb"}' xt "16.4 ... a topic of two lines in the JSON -> 1" E1 'topic is not one line' "$C" "$MA" agent mail send -j --to "$MB" --status DONE
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": ""}' xt "16.4 mail 0.5.0 rule 4: put checks the topic too (empty -> 1)" E1 'topic is not one line' "$CX" "$MB/agent/mail" put
 # stopped: put falls to the .exec (mail rule 4, agent rules 57, 58)
 x "$C" "$MB" agent mail ls -a; MBLS=$OUT
 "$C" "$K" kernel kill "$IMB"
@@ -200,7 +221,10 @@ echo 'not a letter' > "$MB/agent/mail/spool/00000000000000000001-junk.json"
 c "16.4 agent rule 58: started again: the 6 letters put while it was stopped are in, numbered" waitfor '[ "$("$C" "$MB" agent mail ls -a --new | wc -l)" -ge 6 ]'
 c "16.4 mail rule 5: the one it could not read is deleted; one line in the log, the reason only" bash -c 'grep -qE "^$1 mail: deleted a letter it could not read \(not JSON\)\$" "$0/log" && [ -z "$(ls "$0/agent/mail/spool")" ]' "$MB" "$TS"
 c "16.4 mail rule 9 / agent rule 58: one new_mail with the 6, after started" waitfor "je 'len([1 for ev, e in L if e.get(\"agent\") == \"$MB\"]) >= 2 and [ev for ev, e in L if e.get(\"agent\") == \"$MB\"][:2] == [\"started\", \"new_mail\"] and [len(e[\"letters\"]) for ev, e in L if ev == \"new_mail\" and e.get(\"agent\") == \"$MB\"] == [6]'"      # 規範沒寫，原型取的（洞 128）
-c "16.4 mail rule 9: mail_notify lists at most 5" waitfor "hj '$MB' 'any(e.get(\"text\", \"\").startswith(\"[mail] 6 new: \") and e[\"text\"].count(\"#\") == 5 and \"(and 1 more: mail ls --new)\" in e[\"text\"] for e in L)'" 100
+c "16.4 mail rule 9: mail_notify lists at most 5" waitfor "hj '$MB' 'any(e.get(\"text\", \"\").startswith(\"[mail] 6 new: \") and e[\"text\"].split(\"; and \")[0].count(\"#\") == 5 and \"(and 1 more: mail ls --new)\" in e[\"text\"] for e in L)'" 100
+UNR=$(printf '%s\n' "$MBLS" | awk -F'\t' '$2 == "in" && $3 == "new" {printf "%s%s", s, $1; s = ", "}')
+c "16.4 mail 0.5.0 rule 9: the new_mail at start also has \"unread\": the letters not seen before it stopped" je "[[u[\"n\"] for u in e.get(\"unread\", [])] for ev, e in L if ev == \"new_mail\" and e.get(\"agent\") == \"$MB\"] == [[$UNR]] and \"$UNR\" != \"\""
+c "16.4 ... mail_notify tells them too (N unread from before), from the agent itself (more than one sender)" waitfor "hj '$MB' 'any(e.get(\"text\", \"\").startswith(\"[mail] 6 new: \") and \"; and $(printf '%s' "$UNR" | awk -F, '{print NF}') unread from before: \" in e[\"text\"] and e.get(\"from\") == \"$MB\" for e in L)'" 100
 xt "16.4 agent rule 58: the mailbox is kept across the restart (the letters from before, the same numbers)" 0 '' "$C" "$MB" agent mail ls -a
 c "16.4 ... (the old lines are still there)" bash -c 'printf "%s\n" "$1" | while IFS= read -r l; do printf "%s\n" "$0" | grep -qxF -- "$l" || exit 1; done' "$OUT" "$MBLS"
 xt "16.4 mail rule 9: mail_notify can be taken away (hook new_mail rm mail_notify)" 0 '' "$C" "$MB" agent hook new_mail rm mail_notify
@@ -212,3 +236,13 @@ IN='{"id": 1, "from": "/late", "to": "/x", "at": "2026-12-08T00:00:00Z", "status
 waitfor 'gone "$MBP"' 100; "$C" "$K" kernel start "$IMB" >/dev/null; waitfor '[ -S "$MB/.sock" ]'
 xt "16.4 ... and is read when it starts" 0 "${TAB}late one\$" "$C" "$MB" agent mail ls -n 1
 xt "16.4 layout-check: mail and timer are under X/agent/ (ok)" 0 '^ok$' "$ME/layout-check" "$MB" "$PT"
+# mail 0.5.0 rule 9: started again with no new letter but one left unread: told again (user 12-12 paragraph 451)
+"$C" "$MC" agent hook started add --name log16 "$W/h/log16" >/dev/null
+"$C" "$K" kernel kill "$IMC" >/dev/null; waitfor 'lsl "$K" "$IMC${TAB}stopped${TAB}$S"' 100; "$C" "$K" kernel start "$IMC" >/dev/null; waitfor '[ -S "$MC/.sock" ]'
+c "16.4 mail 0.5.0 rule 9: up again, nothing new: one new_mail, \"letters\" empty, \"unread\" the one not seen" waitfor "je 'any(ev == \"new_mail\" and e.get(\"agent\") == \"$MC\" and e[\"letters\"] == [] and [u[\"n\"] for u in e.get(\"unread\", [])] == [1] for ev, e in L)'"
+c "16.4 ... mail_notify: [mail] 1 unread from before: ..., --from its sender" waitfor "hj '$MC' 'any(e.get(\"from\") == \"$MB\" and e.get(\"text\") == \"[mail] 1 unread from before: #1 DONE from K/$IMB ($MB): ok. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.\" for e in L)'" 100
+x "$C" "$MC" agent mail show --keep 1
+NMC=$(grep -c "^new_mail .*\"agent\": \"$MC\"" "$W/hooklog16"); NSC=$(grep -c "^started .*\"agent\": \"$MC\"" "$W/hooklog16")
+"$C" "$K" kernel kill "$IMC" >/dev/null; waitfor 'lsl "$K" "$IMC${TAB}stopped${TAB}$S"' 100; "$C" "$K" kernel start "$IMC" >/dev/null; waitfor '[ -S "$MC/.sock" ]'
+waitfor '[ "$(grep -c "^started .*\"agent\": \"$MC\"" "$W/hooklog16")" -gt "$NSC" ]' 100; x "$C" "$MC" agent mail ls
+c "16.4 ... all seen: up again, no new_mail" [ "$(grep -c "^new_mail .*\"agent\": \"$MC\"" "$W/hooklog16")" = "$NMC" ]

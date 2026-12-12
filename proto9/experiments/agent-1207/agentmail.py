@@ -1,8 +1,8 @@
-# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, taking in the spool, the new_mail event; the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
+# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, taking in the spool, the new_mail event; the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
 import json, os, re
 
 import aoslib as L
-from mailspool import STATUSES, check_letter, spool_files
+from mailspool import STATUSES, check_letter, spool_files, topic_why
 
 PUT_TIMEOUT = 30        # ours (no spec): send waits at most 30 s for the receiver's put
 
@@ -49,27 +49,34 @@ class MailMixin:
             rows.append(row)
         return rows
 
-    def mail_event(self, rows):
+    def mail_unread(self):
+        """mail rule 9 (0.5.0): the received letters not seen yet that are in the mailbox (at start: from before it stopped)."""
+        with self.cv:
+            return [r for r in self.mail['box'] if r['dir'] == 'in' and not r['seen']]
+
+    def mail_event(self, rows, unread=None):
         """mail rule 9: new_mail through emit (not a built-in event): {"agent", "letters": [{"n", "from", "status",
-        "title", "re"}]} -- one event for a batch."""
-        if not rows:
+        "title", "re", "topic"}]} -- one event for a batch; at start also "unread" (0.5.0: what was not seen before it
+        stopped), sent then even with no new letter."""
+        if not rows and not unread:
             return
-        ls = []
-        for r in rows:
+        def item(r):
             l = r['letter']
             d = {'n': r['n'], 'from': l.get('from'), 'status': l.get('status'), 'title': l.get('title')}
-            if 're' in l:
-                d['re'] = l['re']
-            ls.append(d)
-        self.emit('new_mail', json.dumps({'agent': self.proc, 'letters': ls}, ensure_ascii=False).encode())
+            d.update((k, l[k]) for k in ('re', 'topic') if k in l)
+            return d
+        e = {'agent': self.proc, 'letters': [item(r) for r in rows or []]}
+        if unread:
+            e['unread'] = [item(r) for r in unread]
+        self.emit('new_mail', json.dumps(e, ensure_ascii=False).encode())
 
     def mail_row(self, n):
         with self.cv:
             return next((r for r in self.mail['box'] if r['n'] == n), None)
 
     def h_mail(self, argv, stdin, out):
-        usage = ('usage: agent mail put | send [--to <root>] --status S [--re <n>] [--keep] [-j] [title...] | '
-                 'ls [-a|-n K] [--new] [--in|--out] [-j] | show [--keep] [-j] <n> | rm <n>...')
+        usage = ('usage: agent mail put | send [--to <root>] --status S [--re <n>] [--topic T] [--keep] [-j] [title...] | '
+                 'ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j] | show [--keep] [-j] <n> | rm <n>...')
         if not argv:
             raise L.UsageError(usage)
         sub, rest = argv[0], argv[1:]
@@ -117,7 +124,7 @@ class MailMixin:
             if a.json:
                 out.write(json.dumps(l, ensure_ascii=False) + '\n')
                 return 0
-            keys = [k for k in ('id', 'from', 'to', 'at', 'status', 'title', 're', 'reply_to') if k in l]
+            keys = [k for k in ('id', 'from', 'to', 'at', 'status', 'title', 'topic', 're', 'reply_to') if k in l]
             keys += sorted(k for k in l if k not in keys and k != 'text')
             s = f'n: {row["n"]}\ndir: {row["dir"]}\n'
             for k in keys:
@@ -161,10 +168,13 @@ class MailMixin:
         g = p.add_mutually_exclusive_group()
         g.add_argument('--in', dest='inn', action='store_true')
         g.add_argument('--out', action='store_true')
+        p.add_argument('--topic')
         p.add_argument('-j', '--json', action='store_true')
         a = p.parse_args(rest)
         with self.cv:
             rows = [dict(r) for r in self.mail['box']]
+        if a.topic is not None:      # mail 0.5.0 rule 8: only those of that topic (filters first, then the last K)
+            rows = [r for r in rows if r['letter'].get('topic') == a.topic]
         if a.new:
             rows = [r for r in rows if r['dir'] == 'in' and not r['seen']]
         if a.inn:
@@ -183,7 +193,8 @@ class MailMixin:
                 continue
             seen = '-' if r['dir'] == 'out' else 'seen' if r['seen'] else 'new'
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
-            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{l.get("title")}\n'
+            top = '' if topic_why(l.get('topic')) else f'\t{l["topic"]}'      # mail 0.5.0 rule 8: a column more, when it has one
+            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{l.get("title")}{top}\n'
         out.write(s)
         return 0
 
@@ -194,6 +205,7 @@ class MailMixin:
         p.add_argument('--to')
         p.add_argument('--status', required=True)
         p.add_argument('--re')
+        p.add_argument('--topic')
         p.add_argument('--keep', action='store_true')
         p.add_argument('-j', '--json', action='store_true')
         p.add_argument('title', nargs='*')
@@ -225,6 +237,8 @@ class MailMixin:
             if a.re is not None and 're' in extra:
                 return self.mail_reply(out, 1, 'mail send -j: "re" twice (--re and in the JSON); nothing sent')
             title = extra.pop('title', None)
+            if a.topic is not None and 'topic' in extra:
+                return self.mail_reply(out, 1, 'mail send -j: "topic" twice (--topic and in the JSON); nothing sent')
             if 'text' in extra and not isinstance(extra['text'], str):
                 return self.mail_reply(out, 1, 'mail send -j: "text" must be a string; nothing sent')
         elif a.title:
@@ -238,6 +252,10 @@ class MailMixin:
         if not one_line_ok(title):
             return self.mail_reply(out, 1, 'mail send: no title (one line, not empty: the first line of stdin, the words '
                                            'after the options, or "title" in the -j JSON); nothing sent')
+        if a.topic is not None:
+            extra['topic'] = a.topic
+        if 'topic' in extra and topic_why(extra['topic']):      # mail 0.5.0 rules 2, 7
+            return self.mail_reply(out, 1, f'mail send: {topic_why(extra["topic"])}; nothing sent')
         to = os.path.normpath(a.to) if a.to else None
         if a.re is not None:
             n = self.mail_num(a.re)
@@ -248,6 +266,8 @@ class MailMixin:
                                                'that is gone, use --to and put "re" in the -j JSON; nothing sent')
             l = row['letter']
             extra['re'] = l.get('id')
+            if 'topic' not in extra and not topic_why(l.get('topic')):      # mail 0.5.0 rule 7: a reply keeps its topic
+                extra['topic'] = l['topic']
             if to is None:
                 to = l.get('reply_to') or l.get('from')
                 if not isinstance(to, str) or not to.startswith('/'):

@@ -1,6 +1,6 @@
 {
  "name": "mail_ls",
- "description": "List your letters: number, in/out, new/seen, status, other agent, time, title.",
+ "description": "List your letters: number, in/out, new/seen, status, other agent, time, title, and the topic if it has one.",
  "inputSchema": {
   "type": "object",
   "properties": {
@@ -16,6 +16,11 @@
     "type": "integer",
     "minimum": 1,
     "description": "the last n"
+   },
+   "topic": {
+    "type": "string",
+    "minLength": 1,
+    "description": "only the letters with this topic"
    }
   },
   "additionalProperties": false

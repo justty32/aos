@@ -243,11 +243,12 @@ def run(S, proc):
     log(f'up: {proc} (src {S}, cwd {a.cwd})')
     a.kernel_wake()
     # agent rule 58: it can take calls; the letters the .exec put while it was stopped are taken in (numbered) now ...
+    unread = a.mail_unread()     # ... after what was in the box and not seen before it stopped (mail 0.5.0 rule 9: told again)
     rows = a.mail_take_spool()
     # agent rule 21: started -- it can take calls now and the procs it started are awake; before it starts any work.
     # init: true = from the source (first start, or nothing readable kept), false = going on from what it kept.
     a.fire('started', {'init': not restored})
-    a.mail_event(rows)       # ... and told in one new_mail after started (mail rule 9)
+    a.mail_event(rows, unread)       # ... and told in one new_mail after started (mail rule 9), with "unread"
     if rows:
         a.save()
     a.up.set()

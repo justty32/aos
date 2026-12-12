@@ -1,4 +1,4 @@
-"""mail：mail_send、mail_ls、mail_show 三支薄殼共用的部分——把工具的參數 JSON 轉成 `$AOS_AGENT_SELF agent mail send|ls|show …`（mail 0.2.2 第7、8條），回覆原樣印出、返回碼原樣交回。
+"""mail：mail_send、mail_ls、mail_show 三支薄殼共用的部分——把工具的參數 JSON 轉成 `$AOS_AGENT_SELF agent mail send|ls|show …`（mail 0.2.2 第7、8條；0.5.0 起 send 帶 topic、ls 依 topic 篩），回覆原樣印出、返回碼原樣交回。
 
 回信兩種（12-10 使用者第 360 段：修 mail_send 帶不了「收件人＋回哪一封」）：re＝信箱裡還在的那封的號碼（--re，可再加 to 改寄別處）；
 那封讀完不在了，照 mail 第7條的退路：to＋re_id（那封的 "id"，mail_show 印的 id: 那行），"re" 放進 -j 的 JSON。--re 因為信不在而失敗時，多印一行告訴模型改用這個。
@@ -34,10 +34,12 @@ def argv_of(op, a):
             body["re"] = a["re_id"]
         if a.get("text"):
             body["text"] = a["text"]
+        if "topic" in a:                  # mail 0.5.0 第2、7條：哪一件事；用 re 回信不給的，信箱沿用那封的
+            body["topic"] = a["topic"]
         return argv, json.dumps(body, ensure_ascii=False).encode()
     if op == "ls":
         return ["ls"] + (["-a"] if a.get("all") else []) + (["-n", str(a["n"])] if "n" in a else []) + \
-            (["--new"] if a.get("new") else []), b""
+            (["--new"] if a.get("new") else []) + (["--topic", a["topic"]] if "topic" in a else []), b""
     return ["show"] + (["--keep"] if a.get("keep") else []) + [str(a["n"])], b""
 
 

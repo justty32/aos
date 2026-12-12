@@ -1,8 +1,18 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
+# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic check send uses too (mail 0.5.0 rules 2, 7), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
 import json, os, time
 
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
 MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # mail rule 2
+TOPIC_MAX = 80        # mail 0.5.0 rule 2: "topic" is one line, not empty, at most 80 characters
+
+
+def topic_why(t):
+    """mail rule 2 (0.5.0): what is wrong with a "topic", or None when it is fine."""
+    if not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t:
+        return 'the topic is not one line of text (it must be one line, not empty: mail rule 2)'
+    if len(t) > TOPIC_MAX:
+        return f'the topic is longer than {TOPIC_MAX} characters (mail rule 2)'
+    return None
 
 
 def spool_dir(X):
@@ -33,6 +43,10 @@ def check_letter(raw):
     t = d['title']
     if not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t:
         return None, 'the title is not one line of text (it must be one line, not empty: mail rule 2)'
+    if 'topic' in d:      # mail 0.5.0 rule 4: a letter without one is taken as before
+        why = topic_why(d['topic'])
+        if why:
+            return None, why
     return d, None
 
 

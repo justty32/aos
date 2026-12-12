@@ -151,6 +151,9 @@ xt "21.2 ... the history has the round and its answer (agent rule 13)" 0 'assist
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "one"}, {"id": "m2", "text": "two", "from": "/x/y"}]}' xt "21.2 rule 1: a round of two sentences -> two messages, one each (eca-llm called as the llm, AOS_AGENT_SELF)" 0 '"text": "cli: aos-notify: one\\ncli: /x/y: two"' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" claude --a2a --a2a-wait 2
 c "21.2 ... (two lines in the inbox, in order)" bash -c 'tail -2 "$0" | tr "\n" ";" | grep -qx "aos-notify|one|idle;/x/y|two|idle;"' "$E21/got.log"
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "q \"<x>\" &", "from": "a\"b<c>&d"}]}' xt "21.2 ... a from with \" < > & is shown without them; the text as it is" 0 'cli: abcd: q \\"<x>\\" &' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" claude --a2a
+L21=/home/someone/aos9/run/main/kernel/procs/repo-aos/kernel/procs/a-long-agent-name/kernel/procs/main      # 98 characters
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "long one", "from": "'"$L21"'"}]}' xt "21.2 ... a from longer than 64 characters is shown whole, not cut (12-12, user paragraph 451: a mail sender's root)" 0 "cli: $L21: long one" env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" claude --a2a
+c "21.2 ... (the inbox got the whole root as from-name)" grep -qxF "$L21|long one|idle" "$E21/got.log"
 
 # --- rule 4: the CLI busy with a turn typed in the screen: put in at once, answered with that turn ---
 N=$(stops21); echo 2 > "$E21/human"

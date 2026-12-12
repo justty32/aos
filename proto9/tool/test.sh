@@ -240,6 +240,15 @@ tc "$B" mail_send "{\"to\": \"$A\", \"re\": 999, \"status\": \"DONE\", \"title\"
 OUT=$("$C" "$B" agent ask "use mail_send {\"to\": \"$A\", \"re_id\": $GN, \"status\": \"FAILED\", \"title\": \"model re_id\"}" 2>&1); RC=$?
 want "4.46 the model calls mail_send with to + re_id" 0 'tool results: [0-9]+'
 tc "$A" mail_ls '{"new": true}'; want "4.47 alice got the model's reply" 0 "	FAILED	$B	[^	]+	model re_id$"
+# mail 0.5.0 (user 12-12 paragraph 451): topic, which matter a letter is about
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"REQUEST\", \"title\": \"on topic\", \"topic\": \"line-x\"}"; want "4.48 alice: mail_send with a topic -> 0" 0 '^[0-9]+$'
+tc "$B" mail_ls '{"topic": "line-x"}'; want "4.49 bob: mail_ls topic -> only that one, the topic a column after the title" 0 "^[0-9]+	in	new	REQUEST	$A	[^	]+	on topic	line-x$"
+[ "$(printf '%s\n' "$OUT" | grep -c .)" = 1 ] && ok "4.50 ... (one line)" || no "4.50 mail_ls topic one line" "$OUT"
+TN=$(printf '%s\n' "$OUT" | cut -f1)
+tc "$B" mail_send "{\"re\": $TN, \"status\": \"DONE\", \"title\": \"topic kept\"}"; want "4.51 bob: mail_send re to it, no topic -> 0" 0 '^[0-9]+$'
+tc "$A" mail_ls '{"topic": "line-x"}'; want "4.52 alice: the reply kept the topic" 0 "	DONE	$B	[^	]+	topic kept	line-x$"
+tc "$A" mail_ls '{"topic": "no-such"}'; want "4.53 mail_ls with a topic nobody uses -> [no letters]" 0 '^\[no letters\]$'
+tc "$A" mail_send "{\"to\": \"$B\", \"status\": \"DONE\", \"title\": \"t\", \"topic\": \"$(printf 'x%.0s' $(seq 81))\"}"; [ "$RC" != 0 ] && ok "4.54 mail_send with a topic longer than 80 -> not sent, rc $RC" || no "4.54 long topic" "rc=$RC: $OUT"
 
 . "$PACK/test-files.sh"      # 4f: read_file, list_dir, write_file (by hand, then through alice, bob and the fake model)
 

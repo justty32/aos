@@ -20,7 +20,7 @@ HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop')
 CONNECT_S = 3
 POLL_S = 0.1
 SCREEN_EVERY_S = 1.0           # how often the wait asks tmux whether the screen is still there
-NAME_MAX = 64
+NAME_MAX = 1024       # the whole root (64 until 12-12 cut a mail sender's root short, user paragraph 451); a longer one keeps its tail
 # said inside every message: it is not a Claude session that wrote it, so no SendMessage back (proto8 cli_a2a.NOTE)
 NOTE = ('(put into this screen by aos for its agent, not sent by a Claude session: answer in your normal reply; do not '
         'use SendMessage for it)')
@@ -114,8 +114,11 @@ def busy_of(evs, busy=False):
 
 def sender(frm):
     """eca-a2a rule 2: the name shown: the sentence's "from", else aos-notify. What cannot go between the quotes of the
-    envelope (" < > & and control characters) is dropped; at most NAME_MAX characters."""
-    name = ''.join(c for c in str(frm or '') if c not in '"<>&' and ord(c) >= 32 and ord(c) != 127)[:NAME_MAX].strip()
+    envelope (" < > & and control characters) is dropped; a root is shown whole: past NAME_MAX characters only its tail
+    is kept (the end of a root tells which agent), after "..."."""
+    name = ''.join(c for c in str(frm or '') if c not in '"<>&' and ord(c) >= 32 and ord(c) != 127).strip()
+    if len(name) > NAME_MAX:
+        name = '...' + name[len(name) - NAME_MAX + 3:]
     return name or NOTIFY
 
 

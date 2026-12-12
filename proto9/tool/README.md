@@ -14,8 +14,8 @@ proto9 的最小工具包：十支工具（時間、讀 JSON／md、看 index、
 | `json_get` | `檔#/指標` 那一格的值，一行 JSON；太大印 `[too big]`；也讀 .md（標題當鍵） | proto8 `json_get` |
 | `json_ls` | 列 `檔#/指標` 底下的鍵或索引，一行一個；`long` 加型別大小、`depth` 往下幾層 | proto8 `json_ls` |
 | `index_view` | 透過 index（`_index.json` 等）看一個夾或一格：一行「鍵 TAB 說明」 | proto8 `index_view` |
-| `mail_send` | 寄信：`to`（對方 agent 的根，絕對路徑）或 `re`（回信箱裡還在的哪一封）；那封讀完不在了用 `to`＋`re_id`（那封的 id，mail 第7條的退路："re" 放進 -j 的 JSON；12-10 第 360 段）；`status`、`title`、`text`、`keep` | 新寫，接 `$AOS_AGENT_SELF agent mail send … -j` |
-| `mail_ls` | 列自己的信（號碼、in/out、new/seen、status、對方、時間、標題）；`new`、`all`、`n`；空的印 `[no letters]` | 新寫，接 `agent mail ls` |
+| `mail_send` | 寄信：`to`（對方 agent 的根，絕對路徑）或 `re`（回信箱裡還在的哪一封）；那封讀完不在了用 `to`＋`re_id`（那封的 id，mail 第7條的退路："re" 放進 -j 的 JSON；12-10 第 360 段）；`status`、`title`、`text`、`keep`；`topic`（哪一件事，短標記；用 `re` 回信不給就沿用那封的，mail 0.5.0） | 新寫，接 `$AOS_AGENT_SELF agent mail send … -j` |
+| `mail_ls` | 列自己的信（號碼、in/out、new/seen、status、對方、時間、標題，有 topic 的多一欄）；`new`、`all`、`n`、`topic`（只列這件事的）；空的印 `[no letters]` | 新寫，接 `agent mail ls` |
 | `mail_show` | 看第 `n` 封；看完就沒，`keep` 留著 | 新寫，接 `agent mail show` |
 | `read_file` | 原樣印一個文字檔；`start`（第幾行起）、`lines`（幾行）、`max_bytes`（預設 20000、最多 200000）；印不完最後一行 `[more] … next: "start": N` | 12-10 新寫（使用者第 359 段） |
 | `list_dir` | 列一個夾：一行「名字 TAB file／folder／link／fifo… TAB 大小或連結指到哪」；`depth`（最多 10）、`offset`、`limit`（預設 200） | 12-10 新寫 |
