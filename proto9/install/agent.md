@@ -18,7 +18,7 @@ Read the files `$AOS_AGENT_SELF/state`, `.../log`, `.../agent/status` (idle / bu
 ## Mail
 
 Tools: `mail_send` (`to`: an agent's root, or `re`: a letter you still have; one read and gone: `to` its from,
-`re_id` its id; `status`; `title`; `text`; `topic`: which matter, one line without TAB, kept by a reply), `mail_ls`,
+`re_id` its id; `status`; `title`; `text`; `topic`: which matter, kept by a reply), `mail_ls`,
 `mail_show` (`n`; gone after reading unless `keep`). New mail, and at start what you left unread: a `[mail]` line.
 
 ## An agent under you
