@@ -1,0 +1,21 @@
+{
+ "name": "quotes_get",
+ "description": "Print segments of the user's quotes (aos-原話) by number, as they are, with the lines under each.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "n": {
+    "type": "string",
+    "description": "segment numbers: \"448\", \"448 450\", or a range \"448-452\""
+   },
+   "json": {
+    "type": "boolean",
+    "description": "true: a JSON list of {n, file, line, head, quote, readings} instead of the text"
+   }
+  },
+  "required": [
+   "n"
+  ],
+  "additionalProperties": false
+ }
+}

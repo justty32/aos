@@ -1,0 +1,30 @@
+{
+ "name": "quotes_find",
+ "description": "List segments of the user's quotes holding every word. One line each: number, part:line, setting, quote.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "words": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "minItems": 1,
+    "description": "words that must all be there; case is not counted"
+   },
+   "all": {
+    "type": "boolean",
+    "description": "true: search the setting and the lines under each segment too, not only the quote"
+   },
+   "max": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "most lines, default 50; more makes a last line [more]"
+   }
+  },
+  "required": [
+   "words"
+  ],
+  "additionalProperties": false
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "name": "quotes_append",
+ "description": "WRITES the user's quotes files: appends one segment (the next number) to the newest part; may open a new part.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "when": {
+    "type": "string",
+    "description": "date and time, e.g. \"12-12 13:20\"; one line"
+   },
+   "where": {
+    "type": "string",
+    "description": "where he was, e.g. \"家機，main/main 畫面\"; one line"
+   },
+   "context": {
+    "type": "string",
+    "description": "one line: what had just happened; \"他說：\" is added unless it ends with ：（e.g. 他答：）"
+   },
+   "quote": {
+    "type": "string",
+    "description": "his words exactly, one line (a line break is refused: join it yourself)"
+   },
+   "readings": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "minItems": 1,
+    "description": "lines under the segment, e.g. \"→ what it changed\"; start one with two spaces to nest it"
+   },
+   "expect": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "the number you expect it to get; refused if the next number is not this"
+   },
+   "dry_run": {
+    "type": "boolean",
+    "description": "true: print what would be written, write nothing"
+   }
+  },
+  "required": [
+   "when",
+   "quote",
+   "readings"
+  ],
+  "additionalProperties": false
+ }
+}

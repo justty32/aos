@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# quotes: look up, search, list, check and append the user's quotes (proto9/spec/aos-原話.md and aos-原話/第N段起.md) from the command line.
+"""usage: quotes [--root DIR] COMMAND ...
+
+  get N [N2 ...] | N-M [-j]   print those segments as they are (with the lines under them); -j: JSON
+  find WORD [WORD ...] [-a] [-n K]
+                              segments holding every word (case not counted), one a line:
+                              N<TAB>part:line<TAB>time and setting<TAB>quote; -a also searches the
+                              setting and the lines under it; -n K at most K (default 50)
+  ls                          the parts: name, segments, count, bytes; then the total and the newest
+  check                       duplicate, missing or out-of-order numbers, the entry's table against the
+                              parts, navigation lines, parts written past 10240 bytes; exit 1 on a problem
+  append [--dry-run]          add one segment from a JSON object on stdin:
+                              {"when": "12-12 13:20", "where": "...", "context": "...", "quote": "...",
+                               "readings": ["→ ...", ...], "expect": N}; prints "appended N PART"
+
+The quotes are in DIR (holding aos-原話.md and aos-原話/): --root, else $QUOTES_ROOT, else proto9/spec of the
+repo this program is in. append changes those files; committing them is up to you."""
+import argparse
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from aosquotes import store, check, append  # noqa: E402
+
+
+def die(code, reason):
+    print("quotes: error: %s %s" % (code, reason), file=sys.stderr)
+    sys.exit(1)
+
+
+def parser():
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--root", default=argparse.SUPPRESS, help="the folder holding aos-原話.md and aos-原話/")
+    p = argparse.ArgumentParser(prog="quotes", parents=[common], description="Look up, search, list, check and append the user's quotes.",
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    g = sub.add_parser("get", parents=[common], help="print segments by number")
+    g.add_argument("numbers", nargs="+", metavar="N", help="N, or N-M")
+    g.add_argument("-j", action="store_true", help="print JSON: n, file, line, head, quote, readings")
+    f = sub.add_parser("find", parents=[common], help="list segments holding every word")
+    f.add_argument("words", nargs="+", metavar="WORD")
+    f.add_argument("-a", action="store_true", help="also search the setting and the lines under each segment")
+    f.add_argument("-n", type=int, default=50, metavar="K", help="at most K lines (default 50)")
+    sub.add_parser("ls", parents=[common], help="list the parts")
+    sub.add_parser("check", parents=[common], help="check the numbers, the table and the sizes")
+    a = sub.add_parser("append", parents=[common], help="append one segment (JSON on stdin)")
+    a.add_argument("--dry-run", action="store_true", help="print what would be written, write nothing")
+    return p
+
+
+def main():
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    p = parser()
+    args = p.parse_args()
+    if not args.cmd:
+        p.print_usage(sys.stderr)
+        sys.exit(2)
+    try:
+        root = store.find_root(getattr(args, "root", None))
+        if args.cmd == "append":
+            try:
+                a = json.loads(sys.stdin.read())
+            except ValueError as e:
+                die("ArgumentsBad", "stdin is not JSON (%s)" % e)
+            for line in append.append(root, a, args.dry_run):
+                print(line)
+            return 0
+        q = store.Quotes(root)
+        if args.cmd == "get":
+            found, missing = store.get(q, store.parse_numbers(args.numbers))
+            if args.j:
+                print(json.dumps([s.as_json() for s in found], ensure_ascii=False, indent=1))
+            else:
+                sys.stdout.write("".join(s.text() for s in found))
+            if missing:
+                sys.stdout.flush()
+                die("NotFound", store.missing_reason(q, missing))
+        elif args.cmd == "find":
+            if args.n < 1:
+                die("ArgumentsBad", "-n must be at least 1")
+            hits = store.find(q, args.words, args.a)
+            for s in hits[:args.n]:
+                print(store.find_line(s))
+            if len(hits) > args.n:
+                print("[more]")
+        elif args.cmd == "ls":
+            for pt in q.parts:
+                ns = [s.n for s in pt.segments]
+                span = "%d-%d" % (ns[0], ns[-1]) if ns else "-"
+                print("%s\t%s\t%d\t%d" % (pt.name, span, len(ns), pt.size))
+            print("total: %d segments in %d parts, newest %d" % (len(q.segments), len(q.parts), q.newest()))
+        elif args.cmd == "check":
+            probs, notes = check.check(q)
+            for line in probs + notes:
+                print(line)
+            print("%s: %d segments, newest %d, %d problems" % ("bad" if probs else "ok", len(q.segments), q.newest(), len(probs)))
+            return 1 if probs else 0
+    except store.QuotesError as e:
+        die(e.code, e.reason)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
