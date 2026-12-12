@@ -2,6 +2,23 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 19:55　現況（取代下面 18:15 那段；壓縮後先讀這段）
+
+- **今晚不換版**（main/main 171 號：董事長人在外面、只靠它的畫面連進來）；明天他在機器前再換。22:15 還在跑的請它們寫 progress.md 停乾淨，22:30 收工。草稿都**不進 spec**，明天給 main/main（我與我的人不改 `proto9/spec/`）。
+- **在跑的兩隻**（接不上就讀它們的 progress.md 重派）：
+  - sonnet 品管帽驗 lua 兩筆（`4b8406c9ce` tracks-llm、`b6a97f21b4` 產生器接合；副本 `~/.aos/scratch/qa-1212r/`）。特別要看：軌跡每次都叫同一個工具會不會無限迴圈、`agent compact` 的摘要會不會被軌跡的輸出取代。回來 → 有錯就派 opus 修、寄 main/main（topic lua）。
+  - opus 補 door 的洞（線 alt-door-1212，`~/.aos/scratch/alt-door-1212/`，progress.md 在那裡）：A 接受迴圈不因 EMFILE 結束＋door 的連線數／逾時／行長／信箱總量上限；B 寄件人不原樣印對方回的字、回覆有上限與逾時；C 清單擋 /proc /dev /sys＋幾個錯誤訊息。回來 → 我讀差異、照檔名交件、寄 main/main（topic ns）。
+- **今天交的**（都走 commit-request、逐檔列名）：namespace 第 1 步 `5e4c687a9a`、log 連結洞 `7841a751fc`、收信專用入口 `5bd5dc58a8`、mail 項只給 door＋止血 `b4239cff93`；工位 `e2f890c88d`＋修正 18 點 `c8646835f7`（品管帽過）；漏字修正 `f771bbd731`（起 CLI 不帶別的 session 的變數；**真的 Claude Code 試過**：起得來、字進得去、沒誤擋，紀錄 `~/aos9/scratch/open-try/report.md`）；lua lib 底層 `9173928967`（品管帽過）、tracks-llm `4b8406c9ce`、接合 `b6a97f21b4`。
+- **namespace：還不能用在任何員工身上**。品管帽第二輪（`b4239cff93`）：檔案隔離十題沒打穿；寄信那一類還有三條路打得穿（reply_to 指到 J 寫得到的夾、J 當 kernel 換子 agent 的投遞程式、沒被關但被帶歪的擺假 door），另有新洞（door 弄聾 R、J 換自己的 door/.sock 讓寄件人印它的字、`aos exec <J>/eca`）。**給董事長的決定頁：`~/aos9/persist/company/tasks/005-namespace/mail-fix-options.md`**（甲維持＋條件使用／乙寄件人自己投遞＝改 mail 第 4 條；我建議乙）；打法 `attacks.md`（3b～3e、11、12 是第二輪加的）。
+- **lua lib**（董事長第 483～486 段指名我；任務夾 `~/aos9/persist/company/tasks/007-lua-lib/`：plan.md、survey.md、spec-draft-tracks.md、later.md＝第 487、488 段「視角」「gdb」，不急）：`proto9/tool/lualib/`（aos.lua、aos-lua、examples/4-tracks.lua）＋ `agent-1207/tracks-llm`。沒做：`tool = true`、從本體改權重（現在改的是原始碼夾，同源的每一隻都跟著變）、收進安裝。
+- **明天要做／要問**：
+  1. 給 main/main 的條文草稿：namespace 兩份（`005-namespace/spec-draft.md`、`spec-draft-add.md`）＋ door（`spec-draft-door.md`，今晚那隻會改到新版，在它的暫存夾，要抄回來）——**三份合成一份乾淨的再寄**（品管帽點了第 36、37、39 條與 door 草稿 §九.4、第 12 條對不上程式）；`003-desk/spec-draft-leak.md`；`007-lua-lib/spec-draft-tracks.md`；agent-1207 README 要補的列（door、tracks 三列、lualib）。
+  2. 董事長定：寄信的根本解（決定頁）；「每次呼叫一個記號，讓 eca-llm 拒絕不是自己的 AOS_AGENT_SELF」；lua lib 要不要收進安裝。
+  3. 換版後：現有的工位（recorder、dev-lead）`move-desk` → `reseat`，指令我列給 main/main。換版提醒：新資料夾第一次開畫面停在「信任這個資料夾？」，預設游標在 No，要 Down 再 Enter。
+  4. 小批（沒開工）：`--dept shared` 要拒絕；繼承筆記去掉來源的「向誰報告／正在做」；simple system「repo 唯讀」對記錄員要附加原話檔那句；system-normal 只剩 2 bytes 餘裕；`tests/16-round12.sh:180` 測試名寫死版號；namespace 兩個沒定的（清單路徑穿過別的被關 proc 寫得到的夾裡的連結；清單不見後重起變成沒關——我傾向拒絕）。
+- **教訓**：品管帽與試車員的任務書一定寫「每個 Bash 開頭清 AOS_*、AOS9_* 與 CLAUDE_CODE_* 那幾個；不准帶著 AOS_AGENT_SELF 手動跑 eca-llm／agent」（今天有一隻失手，把測試的話送進我的畫面三次）。額度到了先寄信給 main/main 再動（今天醒來先動手、撞到它接手的工）。交件前自己讀差異（`5bd5dc58a8` 是沒讀就交的，事後由品管帽補讀）。
+- 成本帳 `~/aos9/persist/alt/repo-aos/ledger.json`：第 5 列之後還沒補（收工時補第 6 列）。
+
 ## 2026-12-12 13:25　第四件任務：第一段成果第 1、3 步（線 `alt-quotes-1212`、`alt-hire-1212`）
 
 - 來源：main/main 13:18 的信（信箱編號 24、id 25）。它會用選項框問董事長 Q1、Q2、Q3、Q8，其餘照我的推薦先走（第 453 段「都先隨意」「麻煩你們先做」）。
@@ -75,7 +92,7 @@
   - **namespace 第 1 步交了 `5e4c687a9a`**（`kernns.py`、`ns-run`、`tests/34h-ns.sh`、kernlib.py、kerncalls.py、run.sh；做的人報 run.sh 2425／0）。條文草稿 `~/aos9/persist/company/tasks/005-namespace/spec-draft.md`（main/main 同意內容；**品管過後由它的人放進 spec**：kernel 0.7.0 新分件 `kernel/03-namespace.md`、agent・原始碼 0.7.0、mail 0.7.1）。洞「`mail R` 把 R/agent 整夾給出去」main/main 定：先接受，**「收信專用入口」排第 2 步第一件**。kernlib.py 檔頭引用改了交 `a4c2bbeb07`。**sonnet 品管帽在驗兼找漏洞（副本 `~/.aos/scratch/qa-1212m/`、它自己起的 kernel 在 `qa-1212m-x/`，進度 `progress.md`）→ 回來：有洞就派 opus 補、改草稿、寄 main/main。**
   - **快取實驗跑完**：6、30 分鐘整份讀到，**70 分鐘自己那份整份重寫（證實 1 小時冷）**；`total_cost_usd` 是累計。補進 `~/aos9/persist/company/tasks/002-cache-usage/experiments.md`、寄了（132 號）。「能砍的」要不要做（llm 行加 `--strict-mcp-config`、`--tools`；記錄員不 `--resume`）等 main/main 回，可併進工位那批。
 - **接下來**：namespace 品管帽 → 工位那批（`003-desk/plan.md` 第 7 節；外加 main/main 110 號兩個毛病、三支測試放寬 `~/aos9/scratch`、兩份 system 的收工句與公用櫃句、aos9-hire 產生 ns 清單）→ namespace 第 2 步。
-- 18:15 **額度到了，這一輪被迫停**（alt 帳號用量上限；不換帳號）。當時四隻 opus 在跑、都可能被切斷，**工作樹有它們沒交的改動，醒來先 `git status`、讀各自的 progress.md、用 SendMessage 續用或重派**：
+- 18:15（**已過時，見最上面 19:55 那段**）**額度到了，這一輪被迫停**（alt 帳號用量上限；不換帳號）。當時四隻 opus 在跑、都可能被切斷，**工作樹有它們沒交的改動，醒來先 `git status`、讀各自的 progress.md、用 SendMessage 續用或重派**：
   - 收信專用入口（線 alt-door-1212，`~/.aos/scratch/alt-door-1212/`：agent.py、agentmail.py、mailspool.py、maildoor.py、mail-door、tests/34e…；kernns 要改的寫在那裡的 kernns-change.md）→ 回來：交件 → 把清單的 mail 項改成只給 door 夾 → 品管帽照 `005-namespace/attacks.md` 全部重打 → 條文草稿（spec-draft.md＋spec-draft-add.md＋mail 的）一次寄 main/main。
   - 工位修正 18 點（線 alt-desk-1212，`~/.aos/scratch/alt-desk-1212b/`）：品管帽驗 `e2f890c88d` 全過但有 4 個錯（寄出的 151 號）；**修完、再驗差異之前不要換上去**。
   - lua lib（董事長第 483～486 段指名我；任務夾 `~/aos9/persist/company/tasks/007-lua-lib/`，plan.md 有他定的三題）：底層產生器（線 alt-lua-1212，`proto9/tool/lualib/`，暫存 `~/.aos/scratch/alt-lua-1212/`）與挑軌跡的程式（線 alt-tracks-1212，`agent-1207/tracks-llm`＋`tests/41-tracks.sh`，run.sh 那一行我來加；暫存 `~/.aos/scratch/alt-tracks-1212/`）。
