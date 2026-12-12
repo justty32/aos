@@ -75,6 +75,7 @@ PASS=0; FAIL=0
 . "$ME/tests/34g-mail-gate-eca.sh"
 . "$ME/tests/34f-cutoff.sh"
 . "$ME/tests/34h-ns.sh"
+. "$ME/tests/34i-tracks.sh"
 . "$ME/tests/13-end.sh"
 
 echo

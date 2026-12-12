@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+# tracks-llm: an llm stand-in that answers from deterministic tracks (draft extension "tracks" 0.1.0) -- written in an agent's agent/llm line, it is run each time the agent asks its model (llm interface rules 3-5: the request JSON on stdin, one reply {"text", "calls"} on stdout); it reads S/agent/tracks/ afresh on every call (pick, each track's weight, when, when-step, .exec or llm), picks one usable track (priority: the highest weight, ties by name; random: drawn in proportion to the weights with a seed that is logged), runs it, and on a failure takes it out and picks again; "llm" tracks call a real llm (its exit 3 passed on as it is). One line per call in X/agent/tracks.log (X = $AOS_AGENT_SELF, extension llm-self). --ls lists the tracks, --dry-run prints the pick without running it. The rules are in trackslib.py.
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import trackslib as T     # noqa: E402
+
+if __name__ == '__main__':
+    sys.exit(T.main(sys.argv))
