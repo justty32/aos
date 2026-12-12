@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# aos9-hire: starts one employee (a simple aos agent with its own folder, job prompt and model) under a kernel of an aos9 root, and keeps the slots ledger.
+# aos9-hire: starts one employee (a simple or normal aos agent with its own folder, job prompt and model) under a kernel of an aos9 root, and keeps the slots ledger.
 # usage: aos9-hire [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
-#   new --kernel K --under U --dept D --name N --job FILE [--kind eca|fsm] [--model M] [--llm LINE] [--boss B]
-#       [--peer NAME=ROOT]... [--limit N] [--go]
+#   new --kernel K --under U --dept D --name N --job FILE [--kind eca|fsm] [--block simple|normal] [--sub-max N]
+#       [--model M] [--llm LINE] [--boss B] [--peer NAME=ROOT]... [--limit N] [--go]
 #            makes the employee's folder ROOT/persist/K/D/N/ (its cwd: notes.md, cabinet/, status; kept when there),
 #            its own template RUN/src/D-N (kernel main) or RUN/src-K/D-N (any other K) from ROOT/home/src/eca-claude
 #            (eca, the default) or ROOT/home/src/alice (fsm: the ten base tools, no kernel), with agent/system.md made
-#            of hire/system-simple.md and the job file, notes_path, agent/llm (+ --model M, or --llm LINE as it is),
+#            of hire/system-<block>.md and the job file, notes_path, agent/llm (+ --model M, or --llm LINE as it is),
 #            beside it <template>.from (aos9-switch mark's lines) and <template>.hire (one line of JSON: all it was
 #            given), and a line in ROOT/persist/K/slots.jsonl.
 #            U: the root of the kernel (or of an agent that is a kernel) to start it under; K: that kernel's name
@@ -14,8 +14,12 @@
 #            (again for each): an agent the job names (e.g. --peer main/main=<root>); {{PEERS}} in the texts becomes
 #            one line "NAME: ROOT" each. Its root to be, U/kernel/procs/D-N, is written as it is into notes.md,
 #            status and the system text (--go: the root the kernel gave, if another).
+#            --block: simple (the default: one job with its tools and scripts; the repo read only; asks before a
+#            subagent) or normal (a lead: changes the repo files its work order lists, with Claude subagents on
+#            sonnet, at most --sub-max N at once, default 3; never commits; eca only). The block goes into .hire and
+#            the ledger line.
 #            The texts' {{...}}: ROOT, REPO, SELF (its root), BOSS, FOLDER, NOTES, USERBOX, PEERS, NAME, DEPT, KERNEL,
-#            KIND, MAIL_LS, MAIL_SHOW, MAIL_SEND (its mail tools' names: eca mcp__aos__mail_..., fsm mail_...), in
+#            KIND, SUBMAX, MAIL_LS, MAIL_SHOW, MAIL_SEND (its mail tools' names: eca mcp__aos__mail_..., fsm mail_...), in
 #            the job file too; any other {{...}} is left as it is, with a warning.
 #            Without --go: nothing is started; prints the line that starts it. --go: runs it (kernel exec --cwd, or
 #            kernel start when the same employee was there before) and prints its proc id and root. While it runs,
@@ -284,9 +288,9 @@ def peers_text(peers):
 
 
 def system_text(a, job, folder, boss, repo, userbox, self_root):
-    """The system text: hire/system-simple.md (its first line dropped) with the job in it, the {{...}} put in (the
+    """The system text: hire/system-<block>.md (its first line dropped) with the job in it, the {{...}} put in (the
     job's too). Warns of any {{...}} left, and of {{PEERS}} in the job with no --peer."""
-    with open(os.path.join(PARTS, 'system-simple.md'), encoding='utf-8') as fh:
+    with open(os.path.join(PARTS, f'system-{a["block"]}.md'), encoding='utf-8') as fh:
         t = fh.read().split('\n', 1)[1].lstrip('\n')      # the first line says what the file is
     if '{{PEERS}}' in job and not a['peers']:
         warn('the job file uses {{PEERS}} but no --peer was given: it reads "(none given)"')
@@ -295,7 +299,7 @@ def system_text(a, job, folder, boss, repo, userbox, self_root):
     vals = {'NAME': a['name'], 'DEPT': a['dept'], 'KERNEL': a['kernel'], 'KIND': a['kind'],
             'BOSS': boss or '(none given: answer whoever sent you the work)', 'FOLDER': folder,
             'NOTES': os.path.join(folder, 'notes.md'), 'REPO': repo, 'USERBOX': userbox, 'ROOT': a['root_dir'],
-            'SELF': self_root, 'PEERS': peers_text(a['peers']),
+            'SELF': self_root, 'PEERS': peers_text(a['peers']), 'SUBMAX': str(a['sub_max']),
             'MAIL_LS': mt + 'ls', 'MAIL_SHOW': mt + 'show', 'MAIL_SEND': mt + 'send'}
     t = re.sub(r'\{\{([A-Z_]+)\}\}', lambda m: vals.get(m.group(1), m.group(0)), t)
     left = sorted(set(re.findall(r'\{\{[^{}\n]*\}\}', t)))
@@ -372,7 +376,7 @@ def make_template(ctx, a, tdir, folder, sys_text):
 def make_folder(ctx, a, folder, boss, self_root):
     """The employee's folder: notes.md, cabinet/, status -- each only when it is not there (its memory is kept).
     -> the files it made (paths)."""
-    who = f'{a["dept"]}/{a["name"]}, a simple {a["kind"]} employee under kernel {a["kernel"]}'
+    who = f'{a["dept"]}/{a["name"]}, a {a["block"]} {a["kind"]} employee under kernel {a["kernel"]}'
     files = {
         'notes.md': (f'who I am: {who}; my root is {self_root} (also in $AOS_AGENT_SELF)\n'
                      f'who I report to: {boss or "(none given)"}\n'
@@ -425,9 +429,11 @@ def take(args, i, flag):
 
 
 def s_new(ctx, args):
-    a = {'kind': 'eca', 'model': None, 'llm': None, 'boss': None, 'limit': None, 'go': False, 'peers': []}
+    a = {'kind': 'eca', 'block': 'simple', 'sub_max': '3', 'model': None, 'llm': None, 'boss': None, 'limit': None,
+         'go': False, 'peers': []}
     keys = {'--kernel': 'kernel', '--under': 'under', '--dept': 'dept', '--name': 'name', '--job': 'job',
-            '--kind': 'kind', '--model': 'model', '--llm': 'llm', '--boss': 'boss', '--limit': 'limit'}
+            '--kind': 'kind', '--block': 'block', '--sub-max': 'sub_max', '--model': 'model', '--llm': 'llm',
+            '--boss': 'boss', '--limit': 'limit'}
     i = 0
     while i < len(args):
         if args[i] in keys:
@@ -456,6 +462,13 @@ def s_new(ctx, args):
             raise Bad(f'--{k} {a[k]!r}: {NAME_RULE}', 2)
     if a['kind'] not in ('eca', 'fsm'):
         raise Bad(f'--kind {a["kind"]!r}: eca or fsm', 2)
+    if a['block'] not in ('simple', 'normal'):
+        raise Bad(f'--block {a["block"]!r}: simple or normal', 2)
+    if a['block'] == 'normal' and a['kind'] != 'eca':
+        raise Bad('--block normal is eca only (it starts Claude subagents; an fsm has no shell or Claude)', 2)
+    if not a['sub_max'].isdigit() or int(a['sub_max']) < 1:
+        raise Bad(f'--sub-max {a["sub_max"]!r}: a number, 1 or more', 2)
+    a['sub_max'] = int(a['sub_max'])
     for k in ('under', 'boss'):
         v = a.get(k)
         if v is not None and (not v.startswith('/') or re.search(r'\s', v)):
@@ -513,13 +526,14 @@ def s_new(ctx, args):
     sys_text = system_text(a, job_text, folder, a.get('boss') or '', ctx.repo, os.path.join(ctx.run, 'user'), proot)
     from_lines = from_text(a, folder)
     rec = {'at': now(), 'from': 'eca-claude' if a['kind'] == 'eca' else 'alice',
-           'home': os.path.realpath(ctx.home), 'kind': a['kind'], 'model': a['model'], 'llm': None,
+           'home': os.path.realpath(ctx.home), 'kind': a['kind'], 'block': a['block'], 'sub_max': a['sub_max'],
+           'model': a['model'], 'llm': None,
            'kernel': a['kernel'], 'under': under, 'dept': a['dept'], 'name': a['name'], 'boss': a.get('boss'),
            'peers': [f'{n}={r}' for n, r in a['peers']], 'repo': ctx.repo, 'root': proot,
            'job': os.path.realpath(a['job']), 'cwd': folder, 'notes': os.path.join(folder, 'notes.md')}
     made = []
     if ctx.dry:
-        say(f'would make the employee {pid_} ({a["kind"]}{", model " + a["model"] if a["model"] else ""}) under {under}; '
+        say(f'would make the employee {pid_} ({a["block"]} {a["kind"]}{", model " + a["model"] if a["model"] else ""}) under {under}; '
             f'its root to be {proot}')
         make_folder(ctx, a, folder, a.get('boss'), proot)
         say(f'would {"make again" if os.path.isdir(tdir) else "make"} the template {tdir} from {src_of(ctx, a)}')
@@ -542,7 +556,8 @@ def s_new(ctx, args):
             fh.write(json.dumps(rec) + '\n')
         with open(tdir + '.from', 'w', encoding='utf-8') as fh:
             fh.write(from_lines)
-    row = {'at': now(), 'root': proot, 'kind': a['kind'], 'model': a['model'], 'dept': a['dept'], 'name': a['name'],
+    row = {'at': now(), 'root': proot, 'kind': a['kind'], 'block': a['block'], 'model': a['model'], 'dept': a['dept'],
+           'name': a['name'],
            'kernel': a['kernel'], 'by': os.environ.get('AOS_AGENT_SELF') or 'shell', 'state': 'hired'}
 
     if back:

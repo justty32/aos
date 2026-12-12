@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-hire.sh: checks aos9-hire on a scratch aos9 root (never ~/aos9) -- new without --go (the folder, the template, the system text, the ledger, nothing started), --dry-run, the refusals, the memory kept, --go for an eca and an fsm, park, down/up, fire and hiring back, the ledger counts, aos9-switch templates on them (the running ones keep their own), the repo it names, the name rule, --dry-run's list, the real roots in notes.md/status/system, the mail lines per kind, --peer and the job's {{...}}, all without a model CLI.
+# test-hire.sh: checks aos9-hire on a scratch aos9 root (never ~/aos9) -- new without --go (the folder, the template, the system text, the ledger, nothing started), --dry-run, the refusals, the memory kept, --go for an eca and an fsm, park, down/up, fire and hiring back, the ledger counts, aos9-switch templates on them (the running ones keep their own), the repo it names, the name rule, --dry-run's list, the real roots in notes.md/status/system, the mail lines per kind, --peer and the job's {{...}}, --block normal (system-normal.md, --sub-max, the block recorded), all without a model CLI.
 # usage: proto9/install/test-hire.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/h-<time>-XXXX/ (left in place)
 # It installs a home from the proto9 it is in (run it from a git archive copy). Prints PASS/FAIL per item and
 # "TOTAL: N PASS, M FAIL"; exit 0 when nothing failed.
@@ -49,6 +49,7 @@ OUT=$("$HI" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)"
   && ok "0.1 -h -> 0, the header only (ends with the exit line)" || no "0.1 -h" "$OUT"
 S=$HERE/hire/system-simple.md
 [ "$(wc -c < "$S")" -le 2560 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.5 KB, job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
+[ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3072 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3 KB, job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
 
 echo; echo "# 1. new without --go: the folder, the template, the ledger; nothing started"
 P0=$(procs)
@@ -232,6 +233,34 @@ OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec4 --job "$W/job2.
 B=$(snap); r=; for p in "x" "a=rel/p" "a b=/x" "=/x"; do OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.txt" --peer "$p" 2>&1); r="$r $?"; done
 OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.txt" --peer a=/x --peer a=/y 2>&1); r="$r $?"
 [ "$r" = " 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] && ok "8.13 bad --peer (no =, a relative root, white space, no name, a name twice) -> 2, nothing written" || no "8.13 bad peer" "$r"
+
+echo; echo "# 9. --block normal: system-normal.md, --sub-max, the block recorded; simple stays the default"
+JD=$HERE/hire/job-dev-lead.md
+OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead --block normal --sub-max 2 --model opus --job "$JD" --boss "$X" 2>&1); rc=$?
+T6=$RUN/src-k4/dev-lead; F6=$A/persist/k4/dev/lead; R6=$K/kernel/procs/dev-lead
+[ $rc = 0 ] && five "$T6/agent/system.md" && grep -qF 'a "normal" employee of the dev department under kernel k4' "$T6/agent/system.md" \
+  && grep -qF 'claude -p' "$T6/agent/system.md" && ! grep -qF 'Ask your boss before you start a Claude subagent' "$T6/agent/system.md" \
+  && grep -qxF 'goal: what is to be true when done' "$T6/agent/system.md" && grep -qxF "Your root is $R6 (also in \$AOS_AGENT_SELF)." "$T6/agent/system.md" \
+  && grep -qF "never touch $A;" "$T6/agent/system.md" && grep -qF 'mcp__aos__mail_send {"to": "'"$X"'", "status": "REQUEST"' "$T6/agent/system.md" \
+  && ! grep -q '{{' "$T6/agent/system.md" && ! printf '%s\n' "$OUT" | grep -q warning \
+  && ok "9.1 new --block normal -> 0: system.md from system-normal.md (five parts, its own text, the job, the roots), every {{...}} put in, no warning" || no "9.1 normal" "rc=$rc: $OUT"
+[ "$(grep -c 'at most 2 at once' "$T6/agent/system.md")" = 2 ] && ! grep -q 'at most 3' "$T6/agent/system.md" \
+  && ok "9.2 --sub-max 2 put in ({{SUBMAX}}: the system part and the job, at most 2 at once)" || no "9.2 sub-max" "$(grep -n 'at most' "$T6/agent/system.md")"
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); L = [json.loads(l) for l in open(sys.argv[2])]; sys.exit(0 if d["block"] == "normal" and d["sub_max"] == 2 and L[-1]["block"] == "normal" and L[-1]["root"] == sys.argv[3] else 1)' "$T6.hire" "$A/persist/k4/slots.jsonl" "$R6" \
+  && grep -qxF "who I am: dev/lead, a normal eca employee under kernel k4; my root is $R6 (also in \$AOS_AGENT_SELF)" "$F6/notes.md" \
+  && ok "9.3 .hire has block normal and sub_max 2; the ledger line block normal; notes.md: a normal eca employee" || no "9.3 recorded" "$(cat "$T6.hire" "$A/persist/k4/slots.jsonl" "$F6/notes.md" 2>&1)"
+OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead2 --block normal --job "$JD" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(grep -c 'at most 3 at once' "$RUN/src-k4/dev-lead2/agent/system.md")" = 2 ] \
+  && python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); L = [json.loads(l) for l in open(sys.argv[2])]; sys.exit(0 if d["block"] == "simple" and d["sub_max"] == 3 and L[0]["block"] == "simple" else 1)' "$T.hire" "$A/persist/main/slots.jsonl" \
+  && grep -qF 'Ask your boss before you start a Claude subagent.' "$T/agent/system.md" && ! grep -qF 'claude -p' "$T/agent/system.md" \
+  && ok "9.4 no --sub-max: 3; no --block: simple (system-simple.md, .hire and the ledger say simple)" || no "9.4 defaults" "rc=$rc: $OUT | $(cat "$T.hire")"
+B=$(snap); r=; for args in "--block x" "--block" "--block normal --kind fsm" "--block normal --sub-max 0" "--block normal --sub-max two" "--sub-max -1"; do
+  OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead3 --job "$JD" $args 2>&1); r="$r $?"
+  printf '%s\n' "$OUT" | grep -q '^error: aos9-hire: ' || r="$r(no error line: $OUT)"
+done
+OUT=$(hire --dry-run new --kernel k4 --under "$K" --dept dev --name lead3 --job "$JD" --block normal 2>&1); rc=$?
+[ "$r" = " 2 2 2 2 2 2" ] && [ $rc = 0 ] && [ "$(snap)" = "$B" ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make the employee dev-lead3 (normal eca) " \
+  && ok "9.5 --block x, --block with no value, normal with --kind fsm, --sub-max 0, two, -1 -> 2, one error line, nothing written; --dry-run says normal" || no "9.5 bad block" "$r | rc=$rc: $OUT"
 
 echo; echo "# 7. the end"
 ! grep -q Traceback "$R/log" "$R2/log" "$K/log" && ok "7.1 no Traceback in the logs" || no "7.1 Traceback"

@@ -108,7 +108,7 @@ c "2.27 lib/aos/ has aosshell.py and aos-shell.zsh (a bare aos on a terminal: a 
   bash -c '[ -f "$0/aosshell.py" ] && [ -f "$0/aos-shell.zsh" ] && { ! command -v zsh >/dev/null || zsh -n "$0/aos-shell.zsh"; }' "$H/lib/aos"
 c "2.23s bin/aos9-status: a link into lib/aos9/, --help -> 0" bash -c '[ "$(realpath "$0/bin/aos9-status")" = "$0/lib/aos9/aos9-status" ] && "$0/bin/aos9-status" --help > /dev/null' "$H"
 c "2.23h bin/aos9-hire: a link into lib/aos9/, hire/ next to it has the three files, --help -> 0, slots on an empty run -> 0" \
-  bash -c '[ "$(realpath "$0/bin/aos9-hire")" = "$0/lib/aos9/aos9-hire" ] && [ "$(ls "$0/lib/aos9/hire" | tr "\n" " ")" = "README.md job-recorder.md system-simple.md " ] && "$0/bin/aos9-hire" --help > /dev/null' "$H"
+  bash -c '[ "$(realpath "$0/bin/aos9-hire")" = "$0/lib/aos9/aos9-hire" ] && [ "$(ls "$0/lib/aos9/hire" | tr "\n" " ")" = "README.md job-dev-lead.md job-recorder.md system-normal.md system-simple.md " ] && "$0/bin/aos9-hire" --help > /dev/null' "$H"
 for x in aos9-up aos9-down; do
   c "2.23 bin/$x: a link into lib/aos9/, executable" bash -c '[ -L "$0" ] && [ -x "$0" ] && [ "$(realpath "$0")" = "$1/lib/aos9/$2" ]' "$H/bin/$x" "$H" "$x"
   c "2.28 $x --help -> 0, its header only (ends with the exit line, no line of the script itself)" \
