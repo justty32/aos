@@ -52,7 +52,7 @@ $S --root DIR [--scan DIR]          # 別的規範夾（測試用假的）；引
 | | `part-range` | error | 分件第一行「aos … 第a～b條」跟檔裡實際的條號不一樣 |
 | | `allow-unused` | warning | allow-dup.tsv 有一列沒用上 |
 | map（預設全是 warning，`--strict` 才是 error） | `bad-key` | | 「每條的出處」一節的鍵（表的第一欄裡的「第N條」）不是現行的條號 |
-| | `removed-key` | | 鍵是已拿掉的條（寫在範圍中間的不算） |
+| | `removed-key` | | 鍵是已拿掉的條（寫在範圍中間的不算；「每條的出處」底下標題含「已拿掉」的小節不查：那裡記的是拿掉的條去了哪） |
 | | `old-axis` | | 以舊版號為軸：標題或檔名帶版號、表的第一欄叫「UA 版・條」之類 |
 | | `no-source-section` | | 這份的 map 沒有「每條的出處」一節 |
 | | `history-not-frozen` | | map/history/ 的檔開頭沒寫「凍結」 |

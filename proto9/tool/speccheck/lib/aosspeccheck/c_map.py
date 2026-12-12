@@ -90,10 +90,14 @@ def _keys(m, rep, fd, path, sid, body):
                 cand = mf.group(1)
                 cand = cand if cand in m.specs else ("ext/" + cand if "ext/" + cand in m.specs else None)
                 cur = cand or sid
+            if "已拿掉" in t:      # a "### 已拿掉的條" subsection records where removed rules went: its keys are not checked
+                cur = None
         sub[n] = cur
     for tb in tables(body):
         for n, c in tb["rows"]:
             target = sub.get(n, sid)
+            if target is None:
+                continue
             cell = c[0] if c else ""
             spans = [(s, e) for s, e, _, _ in fd.find(cell)]
             u = m.unit_for(target)

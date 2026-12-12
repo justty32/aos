@@ -55,3 +55,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../../user-advice/20
 | 用量（讀 usage、last、total、tokens、llm 事件） | agent.md 第38～42條 | 本體 v0.1.23 |
 
 llm-kernel.md 沒有句子搬進來：它原本就是寫「照 agent 的呼叫llm」，自己的（旗標、preset、名單、金鑰、返回碼 1／2／5、流水帳、`usage`、多的鍵原樣交給後面）都留著。eca.md、user.md 也沒有句子搬進來。
+
+12-12 整理時從 map/llm.md『還開著的』搬來：已過時
+
+5. **llm kernel 還指到 agent 的地方**：切完 llm-kernel.md 本文還有兩個 agent 佔位——第3條「例如〔→agent：本體 v0.1.15 第1條〕的 "round"」（舉例）、第3條「〔→agent：本體 v0.1.16 第2條〕的「發起端補」只管say、ask、chat」（說明為什麼 agent 叫 llm 時沒人補 --from）；另有沒佔位的字「agent這樣接：X agent llm set …」（舉例）、「可以是agent的根基」（舉例）。都是舉例或說明，拿掉也讀得通 llm kernel 自己的規定；檔頭要不要列 agent 由調度者定，這次沒加。
