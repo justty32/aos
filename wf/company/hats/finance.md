@@ -44,6 +44,8 @@
   - `~/.claude-alt`（alt 公司）：`~/aos9/run/alt/kernel/procs/eca-claude`
 - **畫面沒開就量不到**：eca-usage 只對開著的畫面打字，沒開就在 stderr 印 `error: … no screen open …`、退 1（12-12 alt 那次就是這樣；檔頭）。財務帽子不替它開畫面；量不到照任務書第 1 步記。
 
+量額度會在那隻 eca 的畫面上打字，是「活樹不下令」的例外（規矩卡硬規則 1，董事長 12-12 第 440、441 段）：只准 `eca-usage` 對任務書點名的那一隻，別的不做。
+
 ## 任務書（照抄，填〔〕）
 
 ```text
