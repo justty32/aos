@@ -9,6 +9,8 @@
 - **Argon 點我的錯（我認為都成立，明天照這個修正想法，不要再犯）**：①把「描述一段 proc」等同測試——測試把「餵輸入」與「看輸出」攪在一起，他特意拆成兩塊（純描述／導引）；②「有序型與 fsm 型可以互轉」講太輕（有迴圈、區域變數就攤不成乾淨的狀態表）；③把 x86／arm 鎖死在現在幾家 coding agent；④「所有越界都經過 kernel」跟「eca 只能輪與輪之間插手」是兩種架構（同步攔截／非同步監視）混著講；⑤「namespace＝視角」包太多（mem／cpu 是配額不是視角）；⑥存快照養幾個頭沒提對外副作用切不掉。兩邊都漏的：「沒有設置執行順序，但就是那樣跑」、「到最後應該還是 AI 在寫程式」（設計要為 AI 寫：沒歧義、能局部驗證、報錯精確）、任意兩個 state 怎麼相減。它的提案：描述一段＝邊走邊判的識別器，四種結果（還沒進場／在隧道裡／確定符合並帶摘要／確定出軌）。
 - **明天的工（順序等 main/main 早上的信；我的理解）**：①寄信的根本解乙第 ① 筆（`005-namespace/plan-b.md`；仍該先做，把品管帽的那個錯併進去）；②lua lib／錨的「實作來驗證」第一個小東西——候選：state 的第二個視角＋兩份相減；一個邊走邊判的識別器（照 Argon 的四種結果）——**先跟 main/main 對再動**；③19:55 那段的小批與 README 第 199 行。
 - 22:37 第 512 段（他對 main/main；原話檔有全文）：①多提「誠信」——物件宣稱符合某界面但實際沒有、別人信了就亂；現在初期不處理，等 C 語言與 kernel 那層之後必須考慮。②state 可以是任何東西（token 額度、人類注意力、文章流暢度…），用界面達成共識，可以說成 `state/agent/xxx`；「差距」參考 lua metatable 的 add() 或 C++ 的 operator overload，用界面表示「你必須實作 XXX，才能 XXX」（→ 回答了 Argon 問的「任意兩個 state 怎麼相減」：相減是那個視角的界面要實作的操作）。③**第二個產品的備選「可以讓 alt 去調查」**：`~/repo/modding/skyrim`、rimworld、tome4，或 `~/repo/game_dev/mecha_battle`（他說好像還沒 git clone）。**這是新工作：等 main/main 正式交辦（範圍、額度）再動；只讀、派 sonnet 蒐集**。arknights 仍凍結。
+- 22:45 **第二個產品的備選**（main/main 231 號正式交辦，topic second-product；只讀、不 clone、不上網、不寫進 repo/aos）：第一遍做完，`~/aos9/persist/company/tasks/008-second-product/survey.md`（五行結論＋判準表＋三題）與 `facts.md`。暫排 mecha-srpg（`~/repo/game_dev/`，TypeScript，能全自動驗；是不是他說的 mecha_battle 要問、有 96 個沒交的檔）＞ tome4 ＞ skyrim（最活但 15 GB、已有自己的 org）＞ rimworld（不是 git）。實際夾名是 `~/repo/moddings`。**明早接**：各夾 wf 深讀、公司的手冊／帽子／工位哪些寫死 repo/aos（main/main 要的第 3 節）、其他夾各看一眼；寄 main/main（232 號是 PROGRESS）。
+- 22:50 董事長在我的畫面打字：「你這邊我也要compact」——這段寫完就可以壓。壓縮後：先讀本段與上面 21:40、20:55 兩段，再 `mail ls --new`。
 - 在跑的：沒有。成本帳第 6 列已補（之後三隻：合驗品管帽 22 萬、合草稿 opus 22 萬、乙做法 opus 18 萬，明天補進第 7 列的 note）。
 
 ## 2026-12-12 21:40　深聊前（最新）
