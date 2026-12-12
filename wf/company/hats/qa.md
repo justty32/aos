@@ -31,13 +31,15 @@ $T bash $P/aos/test.sh > $B/aos.txt 2>&1           # 沒有執行權限；暫存
 $T $P/tool/test.sh $E $P/tool $B/t > $B/tool.txt 2>&1   # 裡面另跑 p9ft，有自己縮排的 TOTAL
 INSTALL_TEST_SCRATCH=$B/i $T $P/install/test.sh > $B/install.txt 2>&1
 INSTALL_TEST_SCRATCH=$B/i $T $P/install/test-down.sh > $B/down.txt 2>&1
+INSTALL_TEST_SCRATCH=$B/i $T $P/install/test-switch.sh > $B/switch.txt 2>&1
 $T $P/py/test.sh $B/pyw > $B/py.txt 2>&1
 grep -E '^ *TOTAL|^passed' $B/*.txt; grep -E '^ *FAIL' $B/*.txt
 
 暫存夾都指進 qa 夾、名字要短：run 夾的路徑最多 72 bytes，太長會被拒。逾時的那套記「逾時」、砍掉它自己起的行程、繼續下一套。
 每套跑完 `pgrep -af -- $B` 看有沒有留下行程。
+跑四分鐘以上的那套（`run.sh`）放背景跑、等它結束再看結果，不要卡在前景等到工具逾時。
 不修程式。有 FAIL 就看那行下一行的 output，再看 tests/ 裡同號那段，寫出你看到的原因（猜的標「猜」）。
-回報第一行：DONE 或 BLOCKED，加一句結論（例：「七套重跑，2073 過 1 錯，錯的是 27.6，跟做的人報的一樣」）。
+回報第一行：DONE 或 BLOCKED，加一句結論（例：「八套重跑，全過，跟做的人報的一樣」）。
 接著一張表：每套的 TOTAL、跟做的人報的差多少；再列每個 FAIL 的編號、output 一行、你查到的原因。
 最後附下面的檢查表，逐條打勾。
 ```
@@ -46,11 +48,11 @@ grep -E '^ *TOTAL|^passed' $B/*.txt; grep -E '^ *FAIL' $B/*.txt
 
 - [ ] 副本是 `git archive` 抄的，不是在 `~/repo/aos` 裡跑
 - [ ] `AOS_*` 清空、PATH 用連結夾、`LC_ALL=C`
-- [ ] 七套都跑了：`run.sh`、`run-webchat.sh`、`aos/test.sh`、`tool/test.sh`（含 p9ft）、`install/test.sh`、`install/test-down.sh`、`py/test.sh`；沒跑的寫原因
+- [ ] 八套都跑了：`run.sh`、`run-webchat.sh`、`aos/test.sh`、`tool/test.sh`（含 p9ft）、`install/test.sh`、`install/test-down.sh`、`install/test-switch.sh`、`py/test.sh`；沒跑的寫原因
 - [ ] 每套的 TOTAL 都抄了，有差的跟做的人報的對過
 - [ ] 每個 FAIL 都有 output 與原因（或寫「查不出」）
 - [ ] 沒改 repo、沒 commit、沒碰 `~/aos9`
-- [ ] 開工前、收尾各跑一次 `pgrep -af 'kernel|agent-src'`（先濾掉自己那個殼），收尾沒有多出來的行程（規矩卡硬規則 9；`~/aos9` 那幾個本來就在）
+- [ ] 收尾 `pgrep -af -- <副本與 qa 夾的路徑>` 沒有留下行程（規矩卡硬規則 9）。不要拿全機的 `pgrep -af 'kernel|agent-src'` 前後比：`~/aos9` 活著的 agent 的 `eca-a2a-hook`（路徑含 kernel）會隨時冒出又消失，前後一定不一樣（12-12 第二次實跑學到的）
 
 ## 第一件活：查清 27.6——12-12 做完
 
@@ -58,4 +60,4 @@ grep -E '^ *TOTAL|^passed' $B/*.txt; grep -E '^ *FAIL' $B/*.txt
 
 27.6 的原因：測試把 PATH 設成只有一個放假 claude 與 python3 的夾，要看 `run.sh` 印 `run.sh: refused: python3 shares a PATH folder`、exit 2。但 `run.sh` 第 3 行 `cd "$(dirname "$0")" || exit 2` 跑在守門之前，`dirname` 在那個 PATH 裡找不到，於是在第 3 行就 exit 2，守門那行字沒機會印。守門本身沒壞，壞的是這個測試（它從 12-09 寫進來起大概沒過過，這點是猜的）。
 
-改法（都在副本試過；改不改等董事長）：① `run.sh` 第 3 行改成不靠外部指令：`case $0 in */*) cd "${0%/*}" || exit 2;; esac`（`run-webchat.sh` 第 3 行、`tool/test.sh` 第 12 行、`install/test.sh` 第 11 行同樣的弱點可一起改）；② 只改測試：PATH 多給一個只放 `dirname` 連結的夾。
+**12-12 已修於 `50beed97b`**（董事長第 441 段照推薦定，走 ①，五支腳本一起改；alt/main 那線做，品管帽重跑八套全過：`run.sh` 2074／0、`test-switch.sh` 41／0，其餘同上面的數字）。當時列的改法（都在副本試過）：① `run.sh` 第 3 行改成不靠外部指令：`case $0 in */*) cd "${0%/*}" || exit 2;; esac`（`run-webchat.sh` 第 3 行、`tool/test.sh` 第 12 行、`install/test.sh` 第 11 行同樣的弱點可一起改）；② 只改測試：PATH 多給一個只放 `dirname` 連結的夾。
