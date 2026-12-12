@@ -127,7 +127,7 @@ done
 # src/llm: a source folder for the llm kernel (llm-kernel.md: S/.exec -> llm-kernel, S/llm/conf.json). As shipped it
 # lists one example model, the fake model of the prototype, and no key (home.md rule 13): put your own models and key
 # files in a copy of this folder outside AOS_HOME. The fake model's path is relative, from the folder conf.json is in
-# (llm kernel 0.3.2 rule 1), so the tree can be moved (hole 161).
+# (llm kernel rule 1), so the tree can be moved (hole 161).
 mkdir -p "$D/src/llm/llm" && ln -s ../../lib/$LIBNAME/llm-kernel "$D/src/llm/.exec" || die "make src/llm failed"
 cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
 {"models": [

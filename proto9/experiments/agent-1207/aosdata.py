@@ -113,7 +113,7 @@ def validate(v, s, path='$'):
 # ---------- tooldef v0.1.0 ----------
 
 def read_tooldef(target, timeout=10):
-    """tooldef 0.3.0 rule 1. Folder: X/tooldef.json and X itself callable. File: callable (a plain file that cannot
+    """tooldef rule 1. Folder: X/tooldef.json and X itself callable. File: callable (a plain file that cannot
     be run is no tool), `X tooldef` prints the JSON on stdout (stderr apart). Raises ValueError."""
     if os.path.isdir(target):
         if not runnable(target):
@@ -138,9 +138,9 @@ def read_tooldef(target, timeout=10):
         raise ValueError(f'{target}: tooldef needs "name" (string), "description" (string, may be empty), '
                          f'"inputSchema" (object)')
     if not TOOL_NAME.fullmatch(td['name']):
-        raise ValueError(f'{target}: tooldef "name" is 1-64 of A-Z a-z 0-9 _ - (tooldef 0.3.0 rule 1), not '
+        raise ValueError(f'{target}: tooldef "name" is 1-64 of A-Z a-z 0-9 _ - (tooldef rule 1), not '
                          f'{json.dumps(td["name"])[:80]}')
     return td
 
 
-TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef 0.3.0 rule 1
+TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef rule 1

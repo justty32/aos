@@ -12,7 +12,7 @@ xt "15.1 ... K frobnicate -> 2 (proc rule 6)" E2 'unknown call "frobnicate" \(no
 newagent; P15=$P; I15=$ID
 c "15.1 kernel rule 28: PROC/log is opened by the kernel: mode 0600, the separator '<time> kernel: starting <target>' first" bash -c '[ "$(stat -c %a "$0/log")" = 600 ] && head -1 "$0/log" | grep -qE "^$2 kernel: starting $1\$"' "$P15" "$S" "$TS"
 c "15.1 proc rule 14: the agent's own lines: '<time> agent: up: ...'" waitfor 'grep -qE "^$TS agent: up: $P15 " "$P15/log"'
-c "15.1 ... and the kernel part of it (agent rule 27) writes into the same X/log: '<time> kernel: up: ...' (kernel rule 29)" waitfor 'grep -qE "^$TS kernel: up: $P15 " "$P15/log"'
+c "15.1 ... and the kernel part of it (as-kernel rule 1) writes into the same X/log: '<time> kernel: up: ...' (kernel rule 29)" waitfor 'grep -qE "^$TS kernel: up: $P15 " "$P15/log"'
 "$C" "$K" kernel kill "$I15"
 python3 -c 'import sys; f=open(sys.argv[1], "ab"); [f.write(b"junk line %07d ................................................................................\n" % i) for i in range(15000)]' "$P15/log"
 c "15.1 (a log over 1 MiB: $(stat -c %s "$P15/log") bytes)" [ "$(stat -c %s "$P15/log")" -gt 1048576 ]
@@ -91,7 +91,7 @@ xt "15.2 ... no argv -> 2" E2 'usage' "$C" "$W/solo15/.sock"
 "$C" "$W/solo15" agent say the secret words are zebra-quartz-17 >/dev/null; waitfor '[ "$("$C" "$P15" agent status | head -1)" = idle ]'
 "$C" "$P15" agent ask the secret words are zebra-quartz-17 >/dev/null
 c "15.2 proc rule 15: what is said is not in the log" bash -c '! grep -q zebra-quartz "$0/log"' "$P15"
-xt "15.3 base spec call rule 3: ctl stop -> 0" 0 '' "$C" "$W/solo15" ctl stop
+xt "15.3 request spec rule 3: ctl stop -> 0" 0 '' "$C" "$W/solo15" ctl stop
 c "15.3 ... it took away the call entries it had opened: .sock, agent/.sock, kernel/.sock, kernel/exec.sock" waitfor 'gone $SOLO15 && [ ! -e "$W/solo15/.sock" -a ! -e "$W/solo15/agent/.sock" -a ! -e "$W/solo15/kernel/.sock" -a ! -e "$W/solo15/kernel/exec.sock" ]'
 "$ME/kernel" "$W/K15" > /dev/null 2>&1 & K15P=$!; BG+=("$K15P")
 waitfor '[ -S "$W/K15/.sock" ]'

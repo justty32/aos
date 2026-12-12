@@ -1,4 +1,4 @@
-# wcllmconv.py: webchat-llm going on in the same conversation (wca 0.1.0 rules 4, 5, 8, 10, 11; 04b "原型怎麼做") -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/conv.json (which conversation on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else a new conversation, the whole paste, and the old one taken off once the new one answered), only the new messages sent when it does, and over the page limit: exit 6 once a round (the agent compacts and retries), the cut after that.
+# wcllmconv.py: webchat-llm going on in the same conversation (wca rules 4, 5, 8, 10, 11; 04b "原型怎麼做") -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/conv.json (which conversation on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else a new conversation, the whole paste, and the old one taken off once the new one answered), only the new messages sent when it does, and over the page limit: exit 6 once a round (the agent compacts and retries), the cut after that.
 import hashlib
 import json
 import os

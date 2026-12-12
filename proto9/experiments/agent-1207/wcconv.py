@@ -1,4 +1,4 @@
-# wcconv.py: the conversations of a webchat proc W and the calls on them (webchat interface 0.1.0 rules 1-9) -- W/webchat/convs.json (W's own ids c1, c2... and the page's id of each, never shown), new, ls, forget, queue, limit, and send: its argv, the checks (exit 2), offline (1 or 5 at once), stopping, the queue, waiting for the tab (a timeout presses stop: 3; a tab gone mid-answer: 3 after "sent", else 1; the caller hanging up cancels), and what is kept (a new conversation only on 0 or 3; gone -> W forgets it). ConvMixin is a mixin of webchat's WebchatProc.
+# wcconv.py: the conversations of a webchat proc W and the calls on them (webchat interface rules 1-9) -- W/webchat/convs.json (W's own ids c1, c2... and the page's id of each, never shown), new, ls, forget, queue, limit, and send: its argv, the checks (exit 2), offline (1 or 5 at once), stopping, the queue, waiting for the tab (a timeout presses stop: 3; a tab gone mid-answer: 3 after "sent", else 1; the caller hanging up cancels), and what is kept (a new conversation only on 0 or 3; gone -> W forgets it). ConvMixin is a mixin of webchat's WebchatProc.
 import json, os, time
 
 import proclib as P

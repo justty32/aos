@@ -19,7 +19,7 @@ class ConfMixin:
             conf = {}
         if not isinstance(conf, dict):
             conf = {}
-        self.conf_dir = os.path.dirname(path)      # llm kernel 0.3.2 rule 1: a relative path in the list is from its folder
+        self.conf_dir = os.path.dirname(path)      # llm kernel rule 1: a relative path in the list is from its folder
         lim = conf.get('limit', LIMIT)
         self.limit = lim if isinstance(lim, int) and lim >= 1 else LIMIT
         for m in conf.get('models') or []:
@@ -37,7 +37,7 @@ class ConfMixin:
         P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # rule 2: the same as "llm presets"
 
     def from_conf(self, p):
-        """llm kernel 0.3.2 rule 1: a relative path written in S/llm/conf.json is from the folder that file is in."""
+        """llm kernel rule 1: a relative path written in S/llm/conf.json is from the folder that file is in."""
         return p if p.startswith('/') else os.path.normpath(os.path.join(self.conf_dir, p))
 
     def model_in(self, m):

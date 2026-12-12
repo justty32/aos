@@ -192,7 +192,7 @@ class ExtMixin:
             log('warning: ' + w)
             self.warn(w)
 
-    # ----- the kernel domain (was the extension as-kernel, ext/as-kernel.md; without it agent rule 27: no X/kernel, its tools ask the kernel over it) -----
+    # ----- the kernel domain (was the extension as-kernel, ext/as-kernel.md; without it (as-kernel rules 1, 3): no X/kernel, its tools ask the kernel over it) -----
     def kernel_env(self):
         """AOS_KERNEL for its tools: itself when it is a kernel too; else the kernel that manages it (the AOS_KERNEL it was
         started with, kernel rule 4), none when it had none."""

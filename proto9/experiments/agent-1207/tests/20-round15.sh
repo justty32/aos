@@ -1,12 +1,12 @@
-# tests/20-round15.sh: run.sh section 20 (round 15: base spec 0.3.0 call rule 4) -- a running agent grows a domain in its own folder (X/llm/call), an executable put in place of X/agent/status answers, a process killed hard with its .sock left is "cannot connect" (not its old file); sourced by run.sh in order (the kernel $K, newagent). Not a script of its own.
-echo; echo "# 20. round 15: explicit paths (base spec 0.3.0 call rule 4 became the request spec)"
+# tests/20-round15.sh: run.sh section 20 (round 15: the old lookup down, since taken out of the request spec) -- a running agent grows a domain in its own folder (X/llm/call), an executable put in place of X/agent/status answers, a process killed hard with its .sock left is "cannot connect" (not its old file); sourced by run.sh in order (the kernel $K, newagent). Not a script of its own.
+echo; echo "# 20. round 15: explicit paths (the old lookup down, since taken out of the request spec)"
 
 # --- a running agent X grows X/llm/call in its own folder (user 12-09 paragraphs 246, 247, 252) ---
 newagent; X20=$P; I20=$ID
 waitfor '[ -S "$X20/.sock" ] && [ -S "$X20/agent/.sock" ]' 200
 xt "20.1 before: X llm call hi goes to X's process, which does not know llm -> 2" 2 'unknown call' "$C" "$X20" llm call hi
 mkdir -p "$X20/llm"
-printf '#!/bin/sh\n# call: grown in a running agent'"'"'s own folder (base spec 0.3.0 rule 4): prints what it got and where it runs\necho "llm/call got: $*"\n' > "$X20/llm/call"
+printf '#!/bin/sh\n# call: grown in a running agent'"'"'s own folder (the old lookup down, since taken out of the request spec): prints what it got and where it runs\necho "llm/call got: $*"\n' > "$X20/llm/call"
 chmod +x "$X20/llm/call"
 xt "20.1 X adds X/llm/call (an executable) to its own folder: aos exec X/llm/call hi -> it answers" 0 '^llm/call got: hi$' "$CX" "$X20/llm/call" hi
 xt "20.1 ... X's own calls still go to its process: X agent status -> idle (X/agent/status is a plain file, it counts last)" 0 '^idle$' "$C" "$X20" agent status
@@ -85,7 +85,7 @@ xt "20.8 ... a --from that is only in the words after -- is not a --from (agent 
 "$C" "$A20" agent history ls > "$W/h20.txt" 2>&1
 c "20.8 ... (in the history: the words as they are; nothing is added any more: no from)" bash -c 'grep -q "tell --from x" "$0" && ! grep -q "(from /some/self)" "$0"' "$W/h20.txt"
 
-# --- eca 0.4.0 rule 6: while the screen is open, the llm path is blocked (no CLI started), non-0 not 3 ---
+# --- eca rule 6: while the screen is open, the llm path is blocked (no CLI started), non-0 not 3 ---
 mkdir -p "$W/eca20/bin"
 cat > "$W/eca20/bin/claude" <<'EOF'
 #!/bin/sh
@@ -107,7 +107,7 @@ SN20=aos-eca-$(printf '%s' "$E20" | sha1sum | cut -c1-10)
 tmux -L "$SN20" new-session -d -s "$SN20" sleep 300      # the screen of eca rule 1 (same name, on its own server tmux -L <name>; under run.sh's TMUX_TMPDIR)
 xt "20.9 ... peek status: screen open (the same tmux session name, its own server: the whole attach command)" 0 "^screen: open \\(tmux -L $SN20 attach -t $SN20\\)" "$C" "$E20" eca peek status
 : > "$W/eca20/ran.log"
-IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "20.9 eca 0.4.0 rule 6: eca-llm while the screen is open -> 1 (not 3), one English line, says the screen is open" E1 '^error: eca-llm: the eca screen is open' env AOS_AGENT_SELF="$E20" "$W/eca20/eca-llm" claude --no-a2a
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "20.9 eca rule 6: eca-llm while the screen is open -> 1 (not 3), one English line, says the screen is open" E1 '^error: eca-llm: the eca screen is open' env AOS_AGENT_SELF="$E20" "$W/eca20/eca-llm" claude --no-a2a
 c "20.9 ... (one line; no CLI started)" bash -c '[ "$(printf "%s\n" "$0" | grep -c .)" = 1 ] && [ ! -s "$1" ]' "$OUT" "$W/eca20/ran.log"
 x "$C" "$E20" agent ask while the screen is open; IE20=$(printf '%s\n' "$OUT" | tail -1)
 t "20.9 ... agent ask while it is open: one llm call that failed (agent rule 14: the round stops, 3)" T 'llm failed: .*the eca screen is open'
@@ -125,24 +125,24 @@ xt "20.9 ... the CLI answers the stopped round by itself (hole 180): listen <id>
 c "20.9 ... (the CLI ran)" [ -s "$W/eca20/ran.log" ]
 "$C" "$K" kernel rm --kill "$(basename "$E20")" > /dev/null
 
-# --- llm kernel 0.3.2 rule 1: a relative path in S/llm/conf.json is from the folder of that file (hole 161) ---
+# --- llm kernel rule 1: a relative path in S/llm/conf.json is from the folder of that file (hole 161) ---
 LS20=$W/lk20; mkdir -p "$LS20/llm/keys" "$W/fl20"; ln -s "$ME/llm-kernel" "$LS20/.exec"; ln -s "$ME/fake-llm" "$W/fl20/fake-llm"
 printf 'sk-rel-R15\n' > "$LS20/llm/keys/rel.key"; chmod 600 "$LS20/llm/keys/rel.key"
 printf '{"models": [{"name": "rel", "about": "a relative llm and key", "llm": ["../../fl20/fake-llm", "--model", "rel-1"], "key_file": "keys/rel.key", "flags": []}]}\n' > "$LS20/llm/conf.json"
 x "$C" "$K" kernel exec "$LS20"; L20=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
 waitfor '[ -S "$L20/.sock" ]' 200
-xt "20.10 llm kernel 0.3.2 rule 1: the model with a relative llm and key_file is listed" 0 "^rel${TAB}a relative llm and key\$" "$C" "$L20" llm models
+xt "20.10 llm kernel rule 1: the model with a relative llm and key_file is listed" 0 "^rel${TAB}a relative llm and key\$" "$C" "$L20" llm models
 IN='{"system": "", "history": [{"role": "user", "text": "show args"}], "tools": [], "round": [{"id": "m1", "text": "show args"}]}' xt "20.10 ... llm call --model rel: the llm found from the folder of conf.json answers" 0 'args=--model rel-1' "$C" "$L20" llm call --model rel
 "$C" "$K" kernel rm --kill "$(basename "$L20")" > /dev/null
 
-# --- tooldef 0.3.0 rule 1: name 1-64 of A-Z a-z 0-9 _ -, description may be empty, stdout only, a plain file is no tool ---
+# --- tooldef rule 1: name 1-64 of A-Z a-z 0-9 _ -, description may be empty, stdout only, a plain file is no tool ---
 td20() { printf '#!/bin/sh\nif [ "$1" = tooldef ]; then echo "noise on stderr" >&2; printf %%s %s; exit 0; fi\ncat > /dev/null; echo ran\n' "'$2'" > "$W/td20/$1"; chmod +x "$W/td20/$1"; }
 mkdir -p "$W/td20"
 td20 okname '{"name": "ok_name-1", "description": "", "inputSchema": {"type": "object"}}'
 td20 badname '{"name": "bad name", "description": "x", "inputSchema": {"type": "object"}}'
 td20 longname "{\"name\": \"$(printf 'a%.0s' $(seq 65))\", \"description\": \"x\", \"inputSchema\": {\"type\": \"object\"}}"
 printf '{"name": "plain", "description": "x", "inputSchema": {"type": "object"}}\n' > "$W/td20/plain"
-xt "20.11 tooldef 0.3.0 rule 1: tools add a tool whose description is empty and that writes on stderr too -> 0 (stdout only)" 0 '' "$C" "$A20" agent tools add "$W/td20/okname"
+xt "20.11 tooldef rule 1: tools add a tool whose description is empty and that writes on stderr too -> 0 (stdout only)" 0 '' "$C" "$A20" agent tools add "$W/td20/okname"
 xt "20.11 ... it is listed" 0 "^ok_name-1${TAB}" "$C" "$A20" agent tools ls
 xt "20.11 ... a name with a space -> non-0" E 'A-Z a-z 0-9' "$C" "$A20" agent tools add "$W/td20/badname"
 xt "20.11 ... a name of 65 characters -> non-0" E 'A-Z a-z 0-9' "$C" "$A20" agent tools add "$W/td20/longname"

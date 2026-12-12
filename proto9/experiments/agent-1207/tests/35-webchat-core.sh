@@ -1,4 +1,4 @@
-# tests/35-webchat-core.sh: run-webchat.sh section 35 (line p9-wca-1210 step 1: the webchat proc's core, webchat interface 0.1.0 rules 1-10 against tests/fake-page): offline, new, send, the same conversation again, ls, forget, limit, queue, a start again, the log, exit codes 0, 1, 2, 4. Sourced by run-webchat.sh. Not a script of its own.
+# tests/35-webchat-core.sh: run-webchat.sh section 35 (line p9-wca-1210 step 1: the webchat proc's core, webchat interface rules 1-10 against tests/fake-page): offline, new, send, the same conversation again, ls, forget, limit, queue, a start again, the log, exit codes 0, 1, 2, 4. Sourced by run-webchat.sh. Not a script of its own.
 echo; echo "# 35. the webchat proc's core (webchat interface 0.1.0)"
 S35=$W/s35; wcsrc "$S35" '{"port": 0, "limit": 50, "running": 1, "gap": 0, "timeout": 30, "features": ["rm"], "gone": 3}'
 wcup "$S35"; W35=$WC

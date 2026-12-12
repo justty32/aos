@@ -83,7 +83,7 @@ EOF
   c "eca 第6條 ($cli): ... the screen runs the CLI on the same conversation (its command line has the session id, or codex resume)" bash -c 'sid=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))[\"session\"])" "$0/eca/session.json"); waitfor() { for i in $(seq 100); do eval "$1" && return 0; sleep 0.1; done; return 1; }; waitfor "pgrep -af -- \"\$sid\" | grep -q $1"' "$E" "$cli"
   x "$C" "$E" eca peek status
   c "eca 第4條 ($cli): peek status says the screen is open: $(show "$OUT")" bash -c '[ "$0" = 0 ] && printf "%s\n" "$1" | grep -q "^screen: open (tmux -L $2 attach -t $2)"' "$RC" "$OUT" "$NAME"
-  # eca 0.4.0 rule 6 (round 15): while the screen is open the llm path is blocked, no CLI started
+  # eca rule 6 (round 15): while the screen is open the llm path is blocked, no CLI started
   x "$C" "$E" agent ask -t 60 'Reply with only the word blue, nothing else.'; IDB=$(printf '%s\n' "$OUT" | tail -1)
   c "eca 第6條 0.4.0 ($cli): agent ask while the screen is open -> 3 (one llm call that failed: the round stops, the words kept), says the screen is open: $(show "$OUT")" bash -c '[ "$0" = 3 ] && printf "%s" "$1" | grep -q "the eca screen is open"' "$RC" "$OUT"
   if [ "$cli" != claude ]; then

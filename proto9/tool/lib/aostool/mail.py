@@ -1,10 +1,10 @@
-"""mail：mail_send、mail_ls、mail_show 三支薄殼共用的部分——把工具的參數 JSON 轉成 `$AOS_AGENT_SELF agent mail send|ls|show …`（mail 0.2.2 第7、8條；0.5.0 起 send 帶 topic、ls 依 topic 篩），回覆原樣印出、返回碼原樣交回。
+"""mail：mail_send、mail_ls、mail_show 三支薄殼共用的部分——把工具的參數 JSON 轉成 `$AOS_AGENT_SELF agent mail send|ls|show …`（mail 第7、8條；0.5.0 起 send 帶 topic、ls 依 topic 篩），回覆原樣印出、返回碼原樣交回。
 
 回信兩種（12-10 使用者第 360 段：修 mail_send 帶不了「收件人＋回哪一封」）：re＝信箱裡還在的那封的號碼（--re，可再加 to 改寄別處）；
 那封讀完不在了，照 mail 第7條的退路：to＋re_id（那封的 "id"，mail_show 印的 id: 那行），"re" 放進 -j 的 JSON。--re 因為信不在而失敗時，多印一行告訴模型改用這個。
 
 自己是哪隻 agent 靠 env 的 AOS_AGENT_SELF（agent・執行中的本體第17條：agent 叫工具時會給）；沒有就不叫。
-寄件人一律是信箱的主人（mail 第1條），所以這幾支不收「寄件人」。標題放進 -j 的 JSON（第十七輪以前 argv 不能帶空白；基礎通用規範 0.4.0 第3條a 起可以帶，這裡照舊走 -j）。"""
+寄件人一律是信箱的主人（mail 第1條），所以這幾支不收「寄件人」。標題放進 -j 的 JSON（第十七輪以前 argv 不能帶空白；請求規範第3條a 起可以帶，這裡照舊走 -j）。"""
 import json
 import os
 import shutil
@@ -34,7 +34,7 @@ def argv_of(op, a):
             body["re"] = a["re_id"]
         if a.get("text"):
             body["text"] = a["text"]
-        if "topic" in a:                  # mail 0.5.0 第2、7條：哪一件事；用 re 回信不給的，信箱沿用那封的
+        if "topic" in a:                  # mail 第2、7條：哪一件事；用 re 回信不給的，信箱沿用那封的
             body["topic"] = a["topic"]
         return argv, json.dumps(body, ensure_ascii=False).encode()
     if op == "ls":

@@ -43,7 +43,7 @@ xt "9.5 ... the model gets it" 0 '(^| \| )sleep2: Trusted( \||$)' "$C" "$P9" age
 c "9.5 ... without --desc, the tooldef's own as is" bash -c "printf '%s\n' \"\$0\" | grep -qF '| sleep: Wait some seconds. |'" "$OUT"
 IN='Do not trust its own words.' xt "9.5 --desc - reads it from stdin (our own)" 0 '^echo3$' "$C" "$P9" agent tools add --name echo3 --desc - "$ME/tools/echo"
 xt "9.5 ... ls" 0 "^echo3${TAB}Do not trust its own words\.\$" "$C" "$P9" agent tools ls
-# round 17 (base spec 0.4.0 call rule 3a): an argument with a blank goes over .sock as one (until round 16: 2, split)
+# round 17 (request spec rule 3a): an argument with a blank goes over .sock as one (until round 16: 2, split)
 xt "9.5 --desc 'two words' over .sock -> one argument (round 17, rule 3a)" 0 '^echo4$' "$C" "$P9" agent tools add --name echo4 --desc "two words" "$ME/tools/echo"
 xt "9.5 ... ls" 0 "^echo4${TAB}two words\$" "$C" "$P9" agent tools ls
 "$C" "$P9" agent tools rm echo4 > /dev/null

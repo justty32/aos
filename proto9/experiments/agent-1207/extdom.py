@@ -240,7 +240,7 @@ class ExtList:
                 self.after()
 
     def serve(self, root, name):
-        """root/ext/.sock (argv after "ext"), so "X/ext ls" is a cut too (base call rule 4). -> the server."""
+        """root/ext/.sock (argv after "ext"), so "X/ext ls" is a cut too (ext-common rule 1). -> the server."""
         d = os.path.join(root, 'ext')
         os.makedirs(d, exist_ok=True)
         return L.serve(os.path.join(d, '.sock'), lambda argv, stdin, out: self.call(argv, out), name)

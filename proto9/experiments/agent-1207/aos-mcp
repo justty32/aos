@@ -8,7 +8,7 @@ import sys
 import threading
 
 NAME = 'aos-mcp'
-TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef 0.3.0 rule 1: a name the agent gives that is not this is left out
+TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef rule 1: a name the agent gives that is not this is left out
 PROTOCOL = '2025-06-18'          # answered when the client names no version
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)

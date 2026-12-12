@@ -52,7 +52,7 @@ class CallsMixin:
             return self.ext_call('X', rest, out)
         if rest[:1] == ['ext'] and self.ext_here(head):     # X <subdomain> ext (registered in agentext.DOMS)
             return self.ext_call(head, rest[1:], out)
-        if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here (agent rule 27)
+        if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here (as-kernel rule 1)
             if self.kernel is None:
                 raise L.UsageError(self.ext_missing('kernel'))
             return self.kernel.cmd(rest, stdin, out)

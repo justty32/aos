@@ -116,7 +116,7 @@ def main(argv):
     if root and E.screen_open(root):
         if opts['a2a']:
             return into_screen(cli, req, root, opts['wait'])
-        # eca 0.4.0 rule 6: while the screen is open the llm path is blocked, no CLI started; non-0 and not 3 (llm rule
+        # eca rule 6: while the screen is open the llm path is blocked, no CLI started; non-0 and not 3 (llm rule
         # 5): for the agent one llm call that failed (agent rule 14: the round stops, the words kept)
         return fail(1, f'the eca screen is open (tmux session {E.screen_name(root)}): no answer by this path while it is '
                        f'open (eca-a2a is off: {opts["off"]}); close it (X eca close: the round then runs again by '

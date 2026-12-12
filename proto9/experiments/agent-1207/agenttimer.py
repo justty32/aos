@@ -99,7 +99,7 @@ class TimerLink:
 
     def call(self, argv, stdin):
         """Hand "agent timer <argv>" (and its stdin) to the timer proc; its reply and exit code are ours (timer rule 1,
-        base spec call rule 6). -> (exit code, text)."""
+        request spec rule 6). -> (exit code, text)."""
         end = time.time() + TIMER_WAIT
         with self.cv:
             while not (self.ready or self.gave_up or self.quit) and time.time() < end:

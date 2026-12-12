@@ -173,7 +173,7 @@ class MailMixin:
         a = p.parse_args(rest)
         with self.cv:
             rows = [dict(r) for r in self.mail['box']]
-        if a.topic is not None:      # mail 0.5.0 rule 8: only those of that topic (filters first, then the last K)
+        if a.topic is not None:      # mail rule 8: only those of that topic (filters first, then the last K)
             rows = [r for r in rows if r['letter'].get('topic') == a.topic]
         if a.new:
             rows = [r for r in rows if r['dir'] == 'in' and not r['seen']]
@@ -193,7 +193,7 @@ class MailMixin:
                 continue
             seen = '-' if r['dir'] == 'out' else 'seen' if r['seen'] else 'new'
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
-            top = topic_shown(l.get('topic'))      # mail 0.5.0 rule 8: a column more, when it has one (0.6.0: TAB -> blank)
+            top = topic_shown(l.get('topic'))      # mail rule 8: a column more, when it has one (0.6.0: TAB -> blank)
             top = '' if top is None else f'\t{top}'
             s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{plain(l.get("title"))}{top}\n'      # 0.7.0: TAB -> blank
         out.write(s)
@@ -257,7 +257,7 @@ class MailMixin:
             return self.mail_reply(out, 1, f'mail send: {title_ctl_why(title.strip())}; nothing sent')
         if a.topic is not None:
             extra['topic'] = a.topic
-        if 'topic' in extra and topic_why(extra['topic']):      # mail 0.5.0 rules 2, 7
+        if 'topic' in extra and topic_why(extra['topic']):      # mail rules 2, 7
             return self.mail_reply(out, 1, f'mail send: {topic_why(extra["topic"])}; nothing sent')
         to = os.path.normpath(a.to) if a.to else None
         if a.re is not None:
@@ -269,7 +269,7 @@ class MailMixin:
                                                'that is gone, use --to and put "re" in the -j JSON; nothing sent')
             l = row['letter']
             extra['re'] = l.get('id')
-            if 'topic' not in extra and not topic_why(l.get('topic')):      # mail 0.5.0 rule 7: a reply keeps its topic
+            if 'topic' not in extra and not topic_why(l.get('topic')):      # mail rule 7: a reply keeps its topic
                 extra['topic'] = l['topic']
             if to is None:
                 to = l.get('reply_to') or l.get('from')

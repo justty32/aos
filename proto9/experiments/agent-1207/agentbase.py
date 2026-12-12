@@ -171,7 +171,7 @@ def reply(out, rc, text):
 def write_file(path, text, tmpdir=None):
     """Write by a temp file and a rename. tmpdir: where the temp file goes (PROC/state's goes in PROC/agent/, so not even
     for a moment is there anything at the top level but the proc entries the recommended layout keeps there, base spec
-    0.2.0 call rule 9)."""
+    0.2.0 request spec rule 9)."""
     tmp = os.path.join(tmpdir or os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
     with open(tmp, 'w') as fh:
         fh.write(text)

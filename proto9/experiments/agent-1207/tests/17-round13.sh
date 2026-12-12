@@ -49,9 +49,9 @@ xt "17.1 ... L llm status: the first line is idle (nothing sent or waiting; llm 
 c "17.1 ... the readable file L/llm/status is the same, and L llm state (= llm status) too" bash -c '[ "$(cat "$0/llm/status")" = idle ] && [ "$("$1" "$0" llm state)" = idle ]' "$L17" "$C"
 xt "17.1 ... L log: <time> llm: up ... (proc rules 11, 14)" 0 "^$TS llm: up: $L17 " "$C" "$L17" log
 c "17.1 ... a model whose key file is open to others is left out, a preset named -x too (both said in L/log)" bash -c 'grep -q "llm: model .openkey. left out: its key file .* is open to others" "$0/log" && grep -q "llm: preset .-x. left out" "$0/log"' "$L17"      # 規範沒寫，原型取的（洞 134）
-xt "17.1 ... layout-check: L's top holds .sock state log llm/ only (base spec 0.2.0 call rule 9)" 0 '^ok$' "$ME/layout-check" "$L17"
+xt "17.1 ... layout-check: L's top holds .sock state log llm/ only (request spec rule 9)" 0 '^ok$' "$ME/layout-check" "$L17"
 c "17.1 ... (its top: .sock llm log state)" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = ".sock llm log state " ]' "$L17"
-xt "17.1 ... L/llm <sub> is the same call (L/llm/.sock; base spec call rule 4)" 0 '^running 0/2 waiting 0$' "$C" "$L17/llm" queue
+xt "17.1 ... L/llm <sub> is the same call (L/llm/.sock; request spec rule 9)" 0 '^running 0/2 waiting 0$' "$C" "$L17/llm" queue
 xt "17.1 ... a call L does not know -> 2, nothing done (proc rule 6)" 2 'unknown call' "$C" "$L17" agent status
 xt "17.1 ... llm with no command -> 2, the first line 'llm kernel <L>: ' (llm kernel rule 5)" 2 "^llm kernel $L17: no command" "$C" "$L17" llm
 xt "17.2 llm kernel 第1條: llm models: one a line, name TAB a sentence (no default model; the upstream's real name not shown)" 0 "^fast${TAB}the fake model \\(quick\\)$" "$C" "$L17" llm models

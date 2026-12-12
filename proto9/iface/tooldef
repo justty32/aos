@@ -4,7 +4,7 @@
 X fits tooldef 0.4.0 when:
   1. X is a folder: X/tooldef.json is a plain file (a link to one is fine) holding one JSON object (UTF-8), and X can
      be called: X/.exec an executable file, X/.sock a socket, or X/.in and X/.out both FIFOs; or X.sock, or X.in and
-     X.out, next to X (base call rules 2-4; the same reading as "callable" in iface rule 5). Only file types and the x
+     X.out, next to X (request spec rule 3, base・操作 rules 6, 10; the same reading as "callable" in iface rule 5). Only file types and the x
      bit are looked at; nothing in X is run.
      X is an executable file: `X tooldef` (stdin empty, at most 2 seconds) exits 0 and its stdout is one JSON object
      (stdout only: its stderr is kept apart and dropped).
@@ -20,7 +20,7 @@ Answer (iface rule 1): stdout line 1 "ok" and exit 0 = fits; one "path: reason" 
 AOS_AGENT_SELF are left out of its env (iface-check rule 6), its stderr is dropped."""
 import json, os, re, signal, stat, subprocess, sys
 
-NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")     # tooldef 0.4.0 rule 1
+NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")     # tooldef rule 1
 WAIT = 2.0                                     # seconds for `X tooldef` (iface-check waits 3 s in all by default)
 
 
@@ -38,7 +38,7 @@ def kind(p):
 
 
 def folder_callable(x):
-    """base call rules 2-4 for a folder X, by file types and the x bit only."""
+    """request spec rule 3, base・操作 rules 6, 10 for a folder X, by file types and the x bit only."""
     return (kind(x + "/.exec") == "x" or kind(x + "/.sock") == "s"
             or (kind(x + "/.in") == "p" and kind(x + "/.out") == "p")
             or kind(x + ".sock") == "s" or (kind(x + ".in") == "p" and kind(x + ".out") == "p"))
@@ -94,7 +94,7 @@ def shape(where, d):
     """tooldef rule 1, the content: the reasons it is off, one a line."""
     out = []
     if not (isinstance(d.get("name"), str) and NAME.fullmatch(d["name"])):
-        out.append('%s: "name" %s, want 1-64 of A-Z a-z 0-9 _ - (tooldef 0.4.0 rule 1)' % (where, said(d, "name")))
+        out.append('%s: "name" %s, want 1-64 of A-Z a-z 0-9 _ - (tooldef rule 1)' % (where, said(d, "name")))
     if not isinstance(d.get("description"), str):
         out.append('%s: "description" %s, want a string (it may be empty)' % (where, said(d, "description")))
     if not isinstance(d.get("inputSchema"), dict):

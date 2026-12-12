@@ -1,5 +1,5 @@
-# tests/37-webchat-hook.sh: run-webchat.sh section 37 (line p9-wca-1210 step 3: the hooks of the webchat proc, webchat interface 0.1.0 rule 12, hook.md, against tests/fake-page): add, ls, rm, hook ls -a; before_send with -b passing, blocking (5, nothing reaches the page, no max_sends used), the event's four keys, notify hooks, a hook that cannot be started, another event, a stop and start again, and maigpt-1209/only-from-hook. Sourced by run-webchat.sh. Not a script of its own.
-echo; echo "# 37. the webchat proc's hooks (webchat interface 0.1.0 rule 12)"
+# tests/37-webchat-hook.sh: run-webchat.sh section 37 (line p9-wca-1210 step 3: the hooks of the webchat proc, webchat interface rule 12, hook.md, against tests/fake-page): add, ls, rm, hook ls -a; before_send with -b passing, blocking (5, nothing reaches the page, no max_sends used), the event's four keys, notify hooks, a hook that cannot be started, another event, a stop and start again, and maigpt-1209/only-from-hook. Sourced by run-webchat.sh. Not a script of its own.
+echo; echo "# 37. the webchat proc's hooks (webchat interface rule 12)"
 H=$W/h37; mkdir -p "$H"
 printf '#!/bin/sh\n# ok-b: blockable hook that lets it through and prints something (not looked at)\ncat >/dev/null; echo "ignored: not looked at"; exit 0\n' > "$H/ok-b"
 printf '#!/bin/sh\n# no-b: blockable hook that always blocks\ncat >/dev/null; echo "no-b: not now"; exit 1\n' > "$H/no-b"

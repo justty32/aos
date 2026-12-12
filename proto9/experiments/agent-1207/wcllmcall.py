@@ -1,4 +1,4 @@
-# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca 0.1.0 rule 12) -- one total budget (-t) shared by every call, limit, send (a new conversation, the paste once more on a 4), rm (its own 15 s), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5; 124, 125, 126, 127 and anything else 1).
+# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca rule 12) -- one total budget (-t) shared by every call, limit, send (a new conversation, the paste once more on a 4), rm (its own 15 s), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5; 124, 125, 126, 127 and anything else 1).
 import json
 import time
 

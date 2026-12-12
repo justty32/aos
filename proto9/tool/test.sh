@@ -56,10 +56,10 @@ for p in "$PACK" "$(dirname "$(dirname "$PACK")")"; do
 done
 BEFORE=$(snap)
 
-echo; echo "# 2. the tool folders (tooldef 0.2.0 rule 1)"
+echo; echo "# 2. the tool folders (tooldef rule 1)"
 c "2.1 base/ holds the ten tools and nothing else" bash -c '[ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file " ]' "$TP/base"
 for t in $TOOLS; do
-  c "2.2 $t/.exec is an executable file (a folder is called through .exec, base call rule 2)" test -f "$TP/base/$t/.exec" -a -x "$TP/base/$t/.exec"
+  c "2.2 $t/.exec is an executable file (a folder is called through .exec, base・操作 rules 6, 10)" test -f "$TP/base/$t/.exec" -a -x "$TP/base/$t/.exec"
   OUT=$(python3 -I - "$TP/base/$t/tooldef.json" "$t" <<'EOF' 2>&1
 import json, sys
 td = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -91,7 +91,7 @@ if [ -x "$IC" ] && [ -x "$IF" ]; then
   OUT=$("$IC" iface check "$IF" "$BAD/no-name" 2>&1); RC=$?; want "2.6 a fake tool without \"name\" does not fit" 1 'no-name/tooldef.json: "name" is missing'
   OUT=$("$IC" iface check "$IF" "$BAD/schema-str" 2>&1); RC=$?; want "2.7 a fake tool whose inputSchema is a string does not fit" 1 'schema-str/tooldef.json: "inputSchema" is "object", want a JSON object'
   OUT=$("$IC" iface check "$IF" "$BAD/no-entry" 2>&1); RC=$?; want "2.8 a tooldef.json in a folder with no .exec does not fit (not callable)" 1 'no-entry: not callable'
-  # tooldef 0.3.0 rule 1 (round 15): name only letters, digits, _ and -, 1-64; description may be ""; a plain text file
+  # tooldef rule 1 (round 15): name only letters, digits, _ and -, 1-64; description may be ""; a plain text file
   # without the x bit is no tool; `X tooldef` is read from stdout only (stderr apart)
   for b in name-space name-65 name-han desc-empty; do mkdir -p "$BAD/$b"; printf '#!/bin/sh\ncat\n' > "$BAD/$b/.exec"; chmod +x "$BAD/$b/.exec"; done
   printf '{"name": "two words", "description": "d", "inputSchema": {"type": "object"}}\n' > "$BAD/name-space/tooldef.json"

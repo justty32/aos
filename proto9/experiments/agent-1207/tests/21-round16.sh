@@ -192,7 +192,7 @@ c "21.6 ... so the CLI got it twice and answered twice (eca-a2a 'not sure' 7; ho
 # --- rule 7: no inbox told (the hook never ran), codex and pi have none, a bad --a2a-wait ---
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 codex with --a2a while its screen is open -> 1 (not 3): no inbox, so eca-a2a is off (round 17): blocked as eca rule 6" E1 'no answer by this path.*eca-a2a is off: codex has no inbox' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" codex --a2a
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... pi too" E1 'eca-a2a is off: pi has no inbox' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" pi --a2a --model x
-IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... codex without --a2a: the round-15 line (eca 0.4.0 rule 6)" E1 'the eca screen is open \(tmux session [^)]*\): no answer by this path' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" codex
+IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... codex without --a2a: the round-15 line (eca rule 6)" E1 'the eca screen is open \(tmux session [^)]*\): no answer by this path' env AOS_AGENT_SELF="$X21E" "$ME/eca-llm" codex
 IN='{"system": "", "history": [], "tools": [], "round": [{"id": "m1", "text": "hi"}]}' xt "21.7 ... --a2a-wait x -> 2" E2 'a2a-wait wants seconds' "$ME/eca-llm" claude --a2a-wait x
 xt "21.7 (agent ctl cancel: nothing; close the screen)" 0 '' "$C" "$X21E" eca close
 mode21 nohook
@@ -228,7 +228,7 @@ S921=$(sid21)
 xt "21.9 ... peek status: the fifth line a2a: off (--no-a2a) (round 17)" 0 '^a2a: off \(--no-a2a\)$' "$C" "$X21E" eca peek status
 c "21.9 ... (5 lines)" [ "$(lines)" = 5 ]
 x "$C" "$X21E" agent ask blocked first; IB21=$(printf '%s\n' "$OUT" | tail -1)
-t "21.9 ... ask while the screen is open: blocked (eca 0.4.0 rule 6), 3; it does not say ctl retry any more" T 'the eca screen is open .*runs again by itself'
+t "21.9 ... ask while the screen is open: blocked (eca rule 6), 3; it does not say ctl retry any more" T 'the eca screen is open .*runs again by itself'
 IN='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail 21", "text": "body"}' xt "21.9 ... a letter comes in (its notice joins the stopped round, blocked too)" 0 '' "$CX" "$X21E/agent/mail" put
 c "21.9 ... (waiting: 2 ids)" waitfor '"$C" "$X21E" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
 : > "$E21/ran.log"
@@ -263,7 +263,7 @@ newagent; A21=$P; waitfor '[ -S "$A21/.sock" ]' 200
 T1=$(date +%s%N)
 xt "21.11 hole 179: agent ask hi -t 5 -> the words are hi (and -t 5 the timeout)" 0 '^echo: hi$' "$C" "$A21" agent ask hi -t 5
 xt "21.11 ... one-shot S agent ask \"fix the -t bug\" (one argument, S runs itself) -> the words as they are" 0 '^echo: fix the -t bug$' "$CX" "$S" agent ask "fix the -t bug"
-# round 17 (base spec 0.4.0 call rule 3a, the user's paragraph 262): over a .sock the caller puts the double quotes back,
+# round 17 (request spec rule 3a, the user's paragraph 262): over a .sock the caller puts the double quotes back,
 # so one quoted argument is one argument there too (round 16 got 2 here: the line was split on blanks)
 xt "21.11 ... the running agent (over .sock): agent ask \"fix the -t bug\" -> the words as they are (round 17: rule 3a)" 0 '^echo: fix the -t bug$' "$C" "$A21" agent ask "fix the -t bug"
 IN='fix the -t bug' xt "21.11 ... the same words on stdin (agent rule 1) -> as they are" 0 '^echo: fix the -t bug$' "$C" "$A21" agent ask

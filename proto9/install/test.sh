@@ -98,7 +98,7 @@ c "2.22 the eca's system text plus doc/agent.md: 3 KB at most together (plan R5)
   bash -c '[ $(( $(wc -c < "$0/agent/system.md") + $(wc -c < "$1/doc/agent.md") )) -le 3072 ]' "$E" "$H"
 c "2.24 src/eca-claude-sub (hole 174): .exec runs, the same llm line, tools and hook as src/eca-claude; no notes_path, no notes line" \
   bash -c '[ -x "$0-sub/.exec" ] && [ "$(cat "$0-sub/agent/llm")" = "$(cat "$0/agent/llm")" ] && [ "$(ls "$0-sub/agent/tools" | wc -l)" = 10 ] && [ -e "$0-sub/agent/hooks/new_mail/notify/mail_notify" ] && [ ! -e "$0-sub/notes_path" ] && ! grep -q "^Your notes" "$0-sub/agent/system.md"' "$E"
-c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel 0.3.2 rule 1, hole 161) to lib/agent-1207/fake-llm" \
+c "2.25 src/llm/llm/conf.json: the fake model's llm is a relative path (llm kernel rule 1, hole 161) to lib/agent-1207/fake-llm" \
   python3 -c 'import json, os, sys; m = json.load(open(sys.argv[1] + "/src/llm/llm/conf.json"))["models"][0]["llm"][0]; sys.exit(0 if not m.startswith("/") and os.path.realpath(os.path.join(sys.argv[1], "src/llm/llm", m)) == sys.argv[1] + "/lib/agent-1207/fake-llm" else 1)' "$H"
 c "2.26 no src/*/.aosm has a \"lookup\" (no lookup mode any more; it may point at metas, part 299)" \
   python3 -c 'import glob, json, os, sys; d = sorted(glob.glob(sys.argv[1] + "/src/*/")); sys.exit(0 if d and all("lookup" not in json.load(open(x + ".aosm")) for x in d if os.path.isfile(x + ".aosm")) else 1)' "$H"
@@ -152,7 +152,7 @@ OUT=$(aos req "$A" agent ask 'use add {"a": 2, "b": 3}' 2>&1); rc=$?
 OUT=$(aos req "$A" agent ask hi 2>&1); rc=$?
 [ $rc = 0 ] && [ "$OUT" = "echo: hi" ] && ok "4.5 agent ask hi -> 'echo: hi'" || no "4.5 agent ask hi" "rc=$rc: $OUT"
 OUT=$(layout-check "$K" 2>&1); rc=$?
-[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.6 bin/layout-check K -> ok (base spec 0.2.0 call rule 9)" || no "4.6 layout-check K" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$OUT" = ok ] && ok "4.6 bin/layout-check K -> ok (request spec rule 9)" || no "4.6 layout-check K" "rc=$rc: $OUT"
 OUT=$(aos req "$K" kernel exec "$H/src/llm" 2>&1); rc=$?
 LN=$(printf '%s\n' "$OUT" | tail -1); LK=$K/kernel/procs/$LN
 [ $rc = 0 ] && ok "4.7 kernel exec \$AOS_HOME/src/llm -> 0 ($LN)" || no "4.7 kernel exec src/llm" "rc=$rc: $OUT"

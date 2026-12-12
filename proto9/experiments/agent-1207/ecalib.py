@@ -132,7 +132,7 @@ def attach(name):
 
 
 def screen_open(root):
-    """eca 0.4.0 rule 6: the screen of rule 1 is still there (tmux has that session), whether anyone is attached or not."""
+    """eca rule 6: the screen of rule 1 is still there (tmux has that session), whether anyone is attached or not."""
     if not root or not found('tmux'):
         return False
     try:

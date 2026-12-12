@@ -13,7 +13,7 @@ NO_COMPACT = 'wca carries no compact: an over-long turn is cut, not compacted'
 
 
 class WcaMixin:
-    """wca 0.1.0 rules 4, 7, 10, 11, 15, 17 on the agent's side; the rest is ./webchat-llm (wcllm*.py)."""
+    """wca rules 4, 7, 10, 11, 15, 17 on the agent's side; the rest is ./webchat-llm (wcllm*.py)."""
 
     def wca_llm(self):
         """(W, the transfer's other args) when this agent is a wca (rule 15: llm = webchat-llm <W> ..., with llm-self),

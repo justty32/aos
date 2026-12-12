@@ -68,7 +68,7 @@ class ToolsMixin:
         return env
 
     def llm_env(self):
-        """extension llm-self 0.1.0 rule 1: the llm gets AOS_AGENT_SELF and AOS_KERNEL too (the same as the tools,
+        """extension llm-self rule 1: the llm gets AOS_AGENT_SELF and AOS_KERNEL too (the same as the tools,
         agent rule 17; AOS_KERNEL: kernel_env, none when no kernel manages it). Only when the llm is run
         (exec): over .sock or .in/.out env does not cross (request rule 7)."""
         env = dict(os.environ)
@@ -211,7 +211,7 @@ class ToolsMixin:
             bad = not_absolute('agent tools add', a.target)
             if bad:
                 return reply(out, *bad)
-            if a.desc == '-':      # our own (from round 11, when blanks could not ride over .sock; since base 0.4.0 rule 3a they can)
+            if a.desc == '-':      # our own (from round 11, when blanks could not ride over .sock; since request spec rule 3a they can)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
             path = os.path.normpath(a.target)
             try:

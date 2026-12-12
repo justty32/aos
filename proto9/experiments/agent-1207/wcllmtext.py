@@ -1,4 +1,4 @@
-# wcllmtext.py: the text side of webchat-llm (wca 0.1.0 rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note, one header a message, a closing note), reading the page's reply (a ```aos-calls fence -> calls), and cutting to the page's limit, all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note, one header a message, a closing note), reading the page's reply (a ```aos-calls fence -> calls), and cutting to the page's limit, all counted in UTF-16 units.
 import json
 import re
 

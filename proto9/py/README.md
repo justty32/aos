@@ -12,7 +12,7 @@ proto9/py：介面檢查程式 iface-check，照現行規範 iface-check 0.2.1 �
 | `ifacejudge.py` | 判的那半：介面通用規範第 1～5 條，一次 check 共用一個時限，到時整組收掉 |
 | `ifacelayout.py` | 讀的那半：介面夾的 `.aosm`、它指的 iface meta 與 `"layout"`、入口、成員、叫不叫得動（只看型態與執行權） |
 | `ifacekind.py` | 照種類判：先看 target 的登記（`.aosm` 的 `"meta"` 指的 meta.json 的 `"ext"`），沒登記才對 target 叫唯讀呼叫 |
-| `ifacecall.py` | 照種類判時對 target 的那一次呼叫（請求規範第 2～6 條，從呼叫端這邊做） |
+| `ifacecall.py` | 照種類判時對 target 的那一次呼叫（請求規範第3、6條、基礎通用規範・操作第6、10條，從呼叫端這邊做） |
 | `kinds/` | 認得的種類，一種一個 JSON 檔（現在 `agent`、`eca`、`kernel`）；加一種就加一個檔，程式不用改 |
 | `test.sh`、`test-kind.sh` | 測試：`proto9/py/test.sh [工作夾]`，用 `HOME=工作夾/home` 跑，存的設定不碰自己的家目錄 |
 

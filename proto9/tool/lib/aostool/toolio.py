@@ -1,7 +1,7 @@
 """toolio：這包工具共用的開頭——讀 stdin 的參數 JSON、照自己的 tooldef.json 驗、印錯誤行（從 proto8 py/aos/tool_io.py 刪減來的，只留這幾樣）。
 
 跟 proto8 不同的地方：
-- 參數只走 stdin（tooldef 0.2.0 第2條），沒有旗標映射、--help。
+- 參數只走 stdin（tooldef 第2條），沒有旗標映射、--help。
 - 錯誤行只印 stdout（tooldef 第2條：stdout 是給模型看的結果；洞 181 使用者 12-09 定甲：agent 叫工具時只把 stdout 給模型，stderr 不給）。
   沒接住的例外也印一行錯誤到 stdout（start 裝的 excepthook），traceback 照舊去 stderr。
 - 相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent・執行中的本體第28條），不再有 $AOS_WS。

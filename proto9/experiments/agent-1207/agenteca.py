@@ -83,7 +83,7 @@ def open_args(rest):
 
 
 class EcaMixin:
-    """eca 0.2.0 rules 1-4 and 6 (the screen; since round 16 also eca-a2a's --settings and hole 180); rule 5 (the llm) is ./eca-llm. An agent is an eca when its llm is
+    """eca rules 1-4 and 6 (the screen; since round 16 also eca-a2a's --settings and hole 180); rule 5 (the llm) is ./eca-llm. An agent is an eca when its llm is
     eca-llm (ours: no separate mark in the source)."""
 
     def eca_cli(self):
@@ -96,7 +96,7 @@ class EcaMixin:
             return self.ext_a2a(E.a2a_of(list(self.llm)))     # eca-a2a off when the source does not list it
 
     def screen_name(self):
-        return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca 0.4.0 rule 6)
+        return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca rule 6)
 
     def screen_up(self):
         return tmux(self.root(), 'has-session', '-t', '=' + self.screen_name())[0] == 0

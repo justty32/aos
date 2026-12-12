@@ -2,7 +2,7 @@
 echo; echo "# 3. proc v0.1.0"
 newagent; PID_=$(procof "$K/kernel/procs/$ID")
 c "3.2 X/state is a readable file: the proc's state, running" [ "$(cat "$P/state")" = running ]
-c "3.2 there is no X/status file any more (base spec 0.2.0 call rule 9: the recommended top level holds proc entries, state log src)" [ ! -e "$P/status" -a ! -L "$P/status" ]
+c "3.2 there is no X/status file any more (request spec rule 9: the recommended top level holds proc entries, state log src)" [ ! -e "$P/status" -a ! -L "$P/status" ]
 xt "3.2 'X state' as a call: the proc's" 0 '^running$' "$C" "$P" state
 xt "3.2 'X status' as a call" 0 '^running$' "$C" "$P" status
 xt "3.2 the agent's own status is apart (agent v0.1.1): X agent status" 0 '^idle$' "$C" "$P" agent status
@@ -16,7 +16,7 @@ xt "3.1 ... X ctl cancel -> 2 (cancel is the agent's: agent ctl cancel)" E2 'can
 xt "3.1 the agent's ctl has no stop: X agent ctl stop -> error" E2 '^error: usage: agent ctl pause \[-t S\] \| resume \| cancel' "$C" "$P" agent ctl stop
 c "3.1 ... it is still running" [ "$(cat "$P/state")" = running ]
 xt "3.3 src: last line is the source" 0 "^$S\$" "$C" "$P" src
-xt "3.4 proc rule 9 (optional) X/log: a readable file, the proc's log (printed by call rule 4)" 0 "^$TS agent: up: $K/kernel/procs/$ID " cat "$P/log"
+xt "3.4 proc rule 9 (optional) X/log: a readable file, the proc's log (printed by base・操作 rule 3 (read))" 0 "^$TS agent: up: $K/kernel/procs/$ID " cat "$P/log"
 x cat "$P/log"; L1=$OUT
 xt "3.4 ... X log as a call prints its last lines (proc rule 16)" 0 "^$TS agent: up: " "$C" "$P" log
 c "3.4 ... (the end of the same text)" bash -c 'case "$1" in *"$0") exit 0;; esac; exit 1' "$OUT" "$L1"

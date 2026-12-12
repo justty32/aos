@@ -10,7 +10,7 @@ Fits (user paragraph 354: registration first, then the folder, nothing called):
         proto9/py/ifacekind.py; written again here so p9ft needs nothing outside its folder and reads through real().
     not registered (no .aosm, not readable, not JSON, "meta" not a string, not listed): by the folder --
         kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
-        any other name N: X/N is a folder (base call rule 9: a domain's calls live in X/<domain>/)."""
+        any other name N: X/N is a folder (request spec rule 9: a domain's calls live in X/<domain>/)."""
 import json, os, stat
 
 MAXLINKS = 40           # as the OS: more links than this on one path is a loop (ELOOP)

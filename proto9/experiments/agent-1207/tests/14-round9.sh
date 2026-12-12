@@ -134,7 +134,7 @@ xt "14.6 ... the subagent answers (its socket path is over 107 bytes: bound and 
 xt "14.6 ... through the agent: X kernel procs <id> ..." 0 '^echo: via the agent$' "$C" "$P3" kernel procs "$SUB" agent ask via the agent
 xt "14.7 a proc with .sock answers state itself (= the file X/state)" 0 '^running$' "$C" "$PSUB" state
 c "14.7 ... and log (= the file X/log)" eval 'x "$C" "$PSUB" log; [ "$RC" = 0 -a "$OUT" = "$(cat "$PSUB/log")" ]'
-xt "14.8 layout-check on a kernel with an agent and its subagent: ok (base spec 0.2.0 call rule 9)" 0 '^ok$' "$ME/layout-check" "$W/K3"
+xt "14.8 layout-check on a kernel with an agent and its subagent: ok (request spec rule 9)" 0 '^ok$' "$ME/layout-check" "$W/K3"
 c "14.8 ... (the tops: K has .sock ext/ kernel/ log state; the agent .aosm .sock state log meta.json agent/ ext/ kernel/; ext/: 12-09 paragraphs 310-314; meta.json its X ext list: 333, .aosm pointing at it: 339; no eca/, it is no eca: 335)" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = ".sock ext kernel log state " -a "$(ls -A "$1" | tr "\n" " ")" = ".aosm .sock agent ext kernel log meta.json state " ]' "$W/K3" "$P3"
 kill "$K3P"; waitfor '! kill -0 $K3P 2>/dev/null' 300
 c "14.9 the kernel stops (SIGTERM): its agent and the agent's subagent end too" waitfor '[ -z "$(procof "$W/K3/kernel/procs/.*")" ]' 200
@@ -203,11 +203,11 @@ c "14.12 ... our own wrappers (builtin/) go through aos req; none uses nc or soc
 xt "14.13 a root that is itself a socket file, no trailer -> 125; no log path made up (user-advice 12-07)" 125 'the root is itself a socket file, so there is no <root>/log to point at' "$C" "$W/sk/fix.sock" none
 c "14.13 ... (no 'see its log')" bash -c '! printf "%s\n" "$0" | grep -q "see its log"' "$OUT"
 
-# layout-check (base spec 0.2.0 call rule 9, a recommendation)
+# layout-check (request spec rule 9, a recommendation)
 xt "14.14 layout-check K -> ok, 0 (the kernel and every proc root it keeps)" 0 '^ok$' "$ME/layout-check" "$K"
 xt "14.14 layout-check an agent root -> ok" 0 '^ok$' "$ME/layout-check" "$P14"
 mkdir -p "$W/badroot/dom"; touch "$W/badroot/state" "$W/badroot/notes.txt"; ln -s dom "$W/badroot/link"
-xt "14.14 a root with a stray file and a link at the top -> 0, a note for each (base spec 0.2.0 call rule 9: a recommendation; layout-check only notes, not an error)" 0 "^note: $W/badroot/link: a link at the top level of $W/badroot; the recommended layout keeps only .*best moved into $W/badroot/<domain>/ \\(request spec rule 9; a recommendation, not an error\\)\$" "$ME/layout-check" "$W/badroot"
+xt "14.14 a root with a stray file and a link at the top -> 0, a note for each (request spec rule 9: a recommendation; layout-check only notes, not an error)" 0 "^note: $W/badroot/link: a link at the top level of $W/badroot; the recommended layout keeps only .*best moved into $W/badroot/<domain>/ \\(request spec rule 9; a recommendation, not an error\\)\$" "$ME/layout-check" "$W/badroot"
 c "14.14 ... one line each, both starting with note: (state and the folder dom are fine), notes.txt named" [ "$(lines)" = 2 -a "$(printf '%s\n' "$OUT" | grep -c '^note: ')" = 2 -a "$(printf '%s\n' "$OUT" | grep -c 'notes.txt: a file at the top level')" = 1 ]
 xt "14.14 no root -> 2" E2 'usage: layout-check' "$ME/layout-check"
 xt "14.14 a root that is not there -> 2" E2 'is not there' "$ME/layout-check" "$W/nosuch"

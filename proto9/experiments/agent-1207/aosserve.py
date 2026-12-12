@@ -36,7 +36,7 @@ class Server:
 
 def serve(path, handler, name=''):
     """Serve path as a unix socket: first line = argv (read_argv_line: split on white space, a piece starting with " is a
-    JSON string, base spec 0.4.0 call rule 3a), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
+    JSON string, request spec rule 3a), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
     the trailer "\0exit N\n" after the reply (call format v0.0.9 rule 6). A first line that is not well formed is not
     run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text)."""
     if os.path.lexists(path):

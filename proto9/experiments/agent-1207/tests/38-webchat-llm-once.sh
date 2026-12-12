@@ -1,4 +1,4 @@
-# tests/38-webchat-llm-once.sh: run-webchat.sh section 38 (line p9-wca-1210 step 6: webchat-llm, the one-shot kind, wca 0.1.0 rules 1-3, 9, 11, 12 against a webchat proc and tests/fake-page): the paste, rm after the answer, --keep, the tools note and the aos-calls fence, cutting to the page limit, no conv.json, exit codes, -t, UTF-16 counting. Sourced by run-webchat.sh. Not a script of its own.
+# tests/38-webchat-llm-once.sh: run-webchat.sh section 38 (line p9-wca-1210 step 6: webchat-llm, the one-shot kind, wca rules 1-3, 9, 11, 12 against a webchat proc and tests/fake-page): the paste, rm after the answer, --keep, the tools note and the aos-calls fence, cutting to the page limit, no conv.json, exit codes, -t, UTF-16 counting. Sourced by run-webchat.sh. Not a script of its own.
 echo; echo "# 38. webchat-llm, one-shot (wca 0.1.0)"
 WL=$ME/webchat-llm
 # wl [ENV=V...] -- ARGS: webchat-llm with $IN on stdin; OUT = its stdout, RC = its exit code, $W/wl.err = its stderr

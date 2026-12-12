@@ -1,9 +1,9 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail 0.5.0 rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
+# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
 import json, os, time, unicodedata
 
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
 MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # mail rule 2
-TOPIC_MAX = 80        # mail 0.5.0 rule 2: "topic" is one line, not empty, at most 80 characters
+TOPIC_MAX = 80        # mail rule 2: "topic" is one line, not empty, at most 80 characters
 
 
 def is_ctl(c):
@@ -38,7 +38,7 @@ def plain(t):
 
 
 def topic_shown(t):
-    """mail 0.6.0 rule 8: the topic as ls prints it, or None when it has none: a control character (a TAB in a letter
+    """mail rule 8: the topic as ls prints it, or None when it has none: a control character (a TAB in a letter
     taken before 0.6.0) is printed as a blank, so the columns stay as they are."""
     if topic_why(t, ctl=False):
         return None
@@ -77,7 +77,7 @@ def check_letter(raw, new=True):
         return None, 'the title is not one line of text (it must be one line, not empty: mail rule 2)'
     if new and title_ctl_why(t):      # mail 0.7.0 rule 4; a letter put before (the spool) is not checked again
         return None, title_ctl_why(t)
-    if 'topic' in d:      # mail 0.5.0 rule 4: a letter without one is taken as before
+    if 'topic' in d:      # mail rule 4: a letter without one is taken as before
         why = topic_why(d['topic'], ctl=new)
         if why:
             return None, why

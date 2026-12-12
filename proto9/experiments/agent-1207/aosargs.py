@@ -1,4 +1,4 @@
-# aosargs.py: the words of a call (from aoslib.py, 12-09: the 300-line limit; the line format and error text now live in aoswire.py, imported here so `from aosargs import *` still gives them) -- the argparse that raises (UsageError, AP), words and flags (parse_words, agent rule 1), base spec call rule 3a's first line (argv_line, read_argv_line, LineError), the "error: " habit (err_text), one_line, the absolute-path check (path_check).
+# aosargs.py: the words of a call (from aoslib.py, 12-09: the 300-line limit; the line format and error text now live in aoswire.py, imported here so `from aosargs import *` still gives them) -- the argparse that raises (UsageError, AP), words and flags (parse_words, agent rule 1), request spec rule 3a's first line (argv_line, read_argv_line, LineError), the "error: " habit (err_text), one_line, the absolute-path check (path_check).
 import argparse
 
 import aospath
@@ -22,7 +22,7 @@ class AP(argparse.ArgumentParser):
 
 
 def parse_words(p, argv, key='text'):
-    """Words on argv (hole 179, choice a; agent 0.4.0 rule 1; agent say/ask, and the same for every subcommand that
+    """Words on argv (hole 179, choice a; agent rule 1; agent say/ask, and the same for every subcommand that
     takes words: goal set, mail send, compact): a word starting with "-" is a flag wherever it is (a flag with a value
     eats the next word), the other words are the words; after the first "--" all is words. p has a positional key
     (nargs="*"). argparse's parse_intermixed_args does not keep what follows "--" as words (Python 3.12), so that part

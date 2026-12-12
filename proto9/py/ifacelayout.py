@@ -167,7 +167,7 @@ def members(f, skip=None):
     return sorted(got, key=lambda m: m[1])
 
 
-# ---- "callable": only file types and the x bit (iface rule 5 c, base call rules 2-4) ---------------------------
+# ---- "callable": only file types and the x bit (iface rule 5 c, request spec rule 3, base・操作 rules 6, 10) ---------------------------
 def _is(p, test):
     try: return test(os.stat(p).st_mode)
     except OSError: return False
