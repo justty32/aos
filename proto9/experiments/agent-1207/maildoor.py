@@ -1,5 +1,5 @@
 # maildoor.py: the agent's mail door (line alt-door-1212) -- X/agent/mail/door/ holds only what a sender needs: .exec (the delivery program, a zip of ./mail-door and what it imports, a real file: a proc shut in by a namespace sees only this folder), .sock (takes one call, put: one letter; anything else is refused, exit 2, and said in X/log, at most once a minute for the same caller and call) and spool/ (letters put while X is stopped by a sender that sees only the door; X/agent/mail/spool, where they go otherwise, is taken in too). DoorMixin (a mixin of agent.Agent): the door's .sock and taking in the spool; place_door: making the folder when the agent starts.
-import io, os, struct, socket, threading, time, zipfile
+import io, json, os, struct, socket, threading, time, zipfile
 
 import aoslib as L
 import mailspool as M
@@ -11,6 +11,40 @@ PACKED = (('__main__.py', DOOR_PROG), ('mailspool.py', os.path.join(HERE, 'mails
 NOTE_EVERY = 60       # ours: the same refusal (caller, call) is said in X/log at most once in 60 s ...
 NOTE_MAX = 20         # ... and at most 20 lines of the door in X/log in 60 s, all callers together
 ARGV_SHOWN = 100      # ours: the refused call is cut to 100 characters in the log
+DOOR_CONNS = 32       # ours (line alt-door-1212): the door's .sock answers at most 32 calls at once (more: closed unread),
+DOOR_WAIT = 10        # a call's whole request (first line and letter) must come within 10 s,
+DOOR_LINE = 4096      # its first line is at most 4 KiB (a letter's put is 4 bytes),
+DOOR_BODY = 2 * M.MAIL_MAX     # and at most 2 MiB is read after it (one too big is read to here, so its sender hears why)
+BOX_LETTERS = 2000    # ours (line alt-door-1212): a mailbox takes no new letter while it holds 2000 unread ones ...
+BOX_BYTES = 32 << 20  # ... or 32 MiB of unread letters (their JSON); it takes them again once some are read
+
+
+def deliver(to, data, procs=None, cwd=None, timeout=30):
+    """mail rule 4, the sender's side (mail send): run the receiver's delivery program with the letter (data) on
+    stdin -- its door's .exec, else (no door: a receiver from before it) its agent/mail/.exec; a door that is there but
+    cannot be looked at, or fails, is not gone around. What comes back is not believed as it is (line alt-door-1212):
+    the exit code says taken or not; the output is read to M.REPLY_MAX bytes within timeout s, and shown only as one
+    line, cut, labeled as the receiver's (M.said_text) -- unless it is the known "not running" line.
+    -> (exit code, the line to show or ''). Kept in one function: whoever changes how a sender delivers changes this."""
+    prog = os.path.join(door_dir(to), '.exec')
+    try:
+        os.lstat(prog)
+    except (FileNotFoundError, NotADirectoryError):      # no door: a receiver from before it
+        prog = os.path.join(to, 'agent', 'mail', '.exec')
+    except OSError as e:      # there, but not to be looked at (a folder of mode 000, ...): not gone around
+        return 1, (f'cannot look at {prog} ({e.strerror or e}); not tried another way (mail rule 4). Whoever runs '
+                   f'{to} can fix its mail door (its folder must be readable and searchable).')
+    ran = {}
+    rc, said = L.run_capture(prog, ['put'], data, timeout=timeout, procs=procs, cwd=cwd, nostart=ran,
+                             maxout=M.REPLY_MAX)
+    said = said or ''
+    if rc == 0:
+        line = said.strip('\n')
+        return 0, ('' if not line else line if line == M.not_running_text(to) else M.said_text(to, line))
+    if ran or said in (f'timed out after {timeout:g} s\n', f'its output was longer than {M.REPLY_MAX} bytes: stopped, '
+                       'the rest not read\n'):      # run_capture's own words: it could not be run, or it was stopped
+        return rc, said.strip('\n')
+    return rc, M.said_text(to, said)
 
 
 def door_dir(proc):
@@ -65,6 +99,26 @@ def place_door(proc):
 class DoorMixin:
     """The door's .sock and taking in the spool (a mixin of agent.Agent)."""
 
+    def mail_box_use(self):
+        """(with self.cv held) [the unread letters received, the bytes of their JSON] (a size is worked out once)."""
+        sizes = self.__dict__.setdefault('mail_sizes', {})      # n -> the bytes of its JSON
+        use = [0, 0]
+        for r in self.mail['box']:
+            if r['dir'] == 'in' and not r['seen']:
+                if r['n'] not in sizes:
+                    sizes[r['n']] = len(json.dumps(r['letter'], ensure_ascii=False).encode())
+                use[0], use[1] = use[0] + 1, use[1] + sizes[r['n']]
+        return use
+
+    def mail_full_why(self, more=0, use=None):
+        """(with self.cv held) Why the mailbox takes no new letter (more = the size of the one coming), or None: the
+        unread letters received are BOX_LETTERS already, or would be over BOX_BYTES with it."""
+        n, b = use or self.mail_box_use()
+        if n >= BOX_LETTERS or b + more > BOX_BYTES:
+            return (f'the mailbox is full ({n} unread letters, {b} bytes; it keeps at most {BOX_LETTERS} unread letters '
+                    f'or {BOX_BYTES} bytes of them): it takes letters again once some are read')
+        return None
+
     def spool_dirs(self):
         """door/spool (the door's) and X/agent/mail/spool (./mail-exec's, and an older agent's): both read the same way."""
         return [M.door_spool_dir(self.proc), M.spool_dir(self.proc)]
@@ -74,7 +128,19 @@ class DoorMixin:
         nobody vouches for (mailspool.spool_take). One it cannot read is deleted: no number, no event, nobody told; one
         English line in X/log, the reason only (mail rule 5). -> the rows taken in."""
         rows = []
-        for raw, what in M.spool_take(self.spool_dirs()):
+        with self.cv:
+            use = self.mail_box_use()
+            if self.mail_full_why(use=use):      # the mailbox is full: the letters wait in the spool until some are read
+                self.door_note(('full',), 'the mailbox is full: letters left in the spool until some are read')
+                return rows
+        g = M.spool_take(self.spool_dirs())
+        try:
+            return self.mail_take_from(g, rows, use)
+        finally:
+            g.close()
+
+    def mail_take_from(self, g, rows, use):
+        for raw, what in g:
             if raw is None:      # not a plain file, or too big: what it did, one line (the name is not said: anyone may pick it)
                 self.door_note(('spool', what), what)
                 continue
@@ -89,13 +155,20 @@ class DoorMixin:
             with self.cv:
                 row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
                 self.mail['box'].append(row)
+                size = self.mail_sizes[row['n']] = len(json.dumps(letter, ensure_ascii=False).encode())
+                use[0], use[1] = use[0] + 1, use[1] + size
+                full = self.mail_full_why(use=use)
             rows.append(row)
+            if full:      # the rest wait in the spool (taken when some are read: every mail command takes the spool in)
+                self.door_note(('full',), 'the mailbox is full: letters left in the spool until some are read')
+                break
         return rows
 
     def door_serve(self):
         """X/agent/mail/door/.sock (taken away with the others the moment it starts to stop: agent rule 60)."""
         self.door_notes, self.door_lock = {}, threading.Lock()
-        self.srvs.append(L.serve(os.path.join(door_dir(self.proc), '.sock'), self.door_call, 'agent'))
+        lim = L.SockLimits(line_max=DOOR_LINE, wait=DOOR_WAIT, conns=DOOR_CONNS, body_max=DOOR_BODY, whole=True)
+        self.srvs.append(L.serve(os.path.join(door_dir(self.proc), '.sock'), self.door_call, 'agent', lim))
 
     def door_call(self, argv, stdin, out):
         """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put (mail rule 4); nothing else."""
@@ -107,7 +180,7 @@ class DoorMixin:
             return 2
         data = stdin.read(M.MAIL_MAX + 1)
         if len(data) > M.MAIL_MAX:
-            for _ in range(256):      # read on (at most 16 MiB more), so the sender is not cut off before it hears why
+            for _ in range(256):      # read on (to DOOR_BODY: it ends there), so the sender is not cut off before it hears why
                 if not stdin.read(1 << 16):
                     break
             out.write(L.err_text(f'mail put: not taken: {M.too_big_why()}'))

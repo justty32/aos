@@ -2,6 +2,7 @@
 import json, os, re
 
 import aoslib as L
+from maildoor import deliver
 from mailspool import STATUSES, check_letter, plain, title_ctl_why, topic_shown, topic_why
 
 PUT_TIMEOUT = 30        # ours (no spec): send waits at most 30 s for the receiver's put
@@ -61,13 +62,19 @@ class MailMixin:
         if sub == 'put':      # mail rule 4: called by send; takes it in at once (a running agent)
             if rest:
                 raise L.UsageError('usage: agent mail put   (the letter, a JSON object, on stdin)')
-            letter, why = check_letter(stdin.read())
+            raw = stdin.read()
+            letter, why = check_letter(raw)
             if why:
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.mail_event(self.mail_take_spool())
             with self.cv:
-                row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
-                self.mail['box'].append(row)
+                why = self.mail_full_why(len(raw))
+                if not why:
+                    row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
+                    self.mail['box'].append(row)
+            if why:      # one line in X/log (at most once a minute), the sender is told
+                self.door_note(('full',), 'refused a letter: the mailbox is full (it takes letters again once some are read)')
+                return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.save()
             self.mail_event([row])
             return 0
@@ -256,16 +263,10 @@ class MailMixin:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it, rule 7)
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
         letter.update(extra)
-        # the receiver's mail door first (door/.exec: what a proc shut in by a namespace can see), else its .exec (a receiver
-        # from before the door); one that is there but fails is not tried the other way (mail rule 4). maildoor.py.
-        prog = os.path.join(to, 'agent', 'mail', 'door', '.exec')
-        prog = prog if os.path.lexists(prog) else os.path.join(to, 'agent', 'mail', '.exec')
-        rc, said = L.run_capture(prog, ['put'],
-                                  json.dumps(letter, ensure_ascii=False).encode(), timeout=PUT_TIMEOUT,
-                                  procs=self.children, cwd=self.cwd)
+        # the receiver's mail door first, else its .exec; what it says back is shown as its words (maildoor.deliver)
+        rc, said = deliver(to, json.dumps(letter, ensure_ascii=False).encode(), self.children, self.cwd, PUT_TIMEOUT)
         if rc != 0:
             L.logline('mail', f'letter {n} to {to} was not taken (exit {rc})')     # proc rule 15: no title, no text
-            said = said.rstrip('\n')
             if said.startswith(L.ERR):
                 said = said[len(L.ERR):]
             return self.mail_reply(out, rc if rc not in (3, 4) else 1,
@@ -274,6 +275,5 @@ class MailMixin:
         if a.keep:
             with self.cv:
                 self.mail['box'].append({'n': n, 'dir': 'out', 'seen': False, 'letter': letter})
-        said = said.strip('\n')
         out.write((said + '\n' if said else '') + f'{n}\n')
         return 0

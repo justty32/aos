@@ -23,7 +23,12 @@ for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT', 'AOS_KERNEL'):   
     os.environ.pop(v, None)
 os.makedirs(K, exist_ok=True)
 if not started:     # kernel rule 29 / proc rules 12-13: the top kernel joins its own stdout and stderr to K/log
-    L.open_log(os.path.join(K, 'log'), 'kernel', K)
+    try:
+        L.open_log(os.path.join(K, 'log'), 'kernel', K)
+    except (L.LogRefused, OSError) as e:      # a link, a FIFO, a folder, not writable ...: one line, not a traceback
+        print(f'error: kernel: cannot open its log: {e.strerror if isinstance(e, OSError) and e.strerror else e}'
+              + (f' ({e.filename})' if isinstance(e, OSError) and e.filename else ''))
+        sys.exit(1)
 k = kernlib.Kernel(K)
 STATE = os.path.join(K, 'state')
 PROC_USAGE = 'the proc calls here: state | status | log | ctl stop; ext ls'

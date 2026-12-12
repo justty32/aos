@@ -1,5 +1,5 @@
-# aosserve.py: the server side of a .sock (from aoslib.py, 12-09) -- read the first line (rule 3a), run the handler, send the trailer (rule 6); stop listening, end the calls in flight and wait for them.
-import os, socket, threading, time
+# aosserve.py: the server side of a .sock (from aoslib.py, 12-09) -- read the first line (rule 3a; at most so long, within so long: SockLimits), run the handler, send the trailer (rule 6); accept goes on when fds or memory run out; stop listening, end the calls in flight and wait for them.
+import errno, io, os, socket, threading, time
 
 import aospath
 from aosargs import UsageError
@@ -24,6 +24,72 @@ class Out:
             pass
 
 
+LINE_MAX = 4 << 20     # ours (line alt-door-1212): the first line of a request is at most 4 MiB (argv; the largest a
+LINE_WAIT = 60         # program can be given is 2 MiB in all) and comes within 60 s of connecting; else the call is cut off
+ACCEPT_PAUSE = 0.1     # accept failing for want of fds or memory: wait 0.1 s, try again (never stop serving)
+ACCEPT_LATER = (errno.EMFILE, errno.ENFILE, errno.ENOBUFS, errno.ENOMEM, errno.ECONNABORTED)
+NOTE_EVERY = 60        # a server's own trouble (no fds, too many callers) said in the log at most once in 60 s
+
+
+class SockLimits:
+    """What one served socket takes (ours, line alt-door-1212): line_max bytes in the first line and wait s for it;
+    for a socket open to callers nobody vouches for (the mail door) also at most conns calls at once and at most
+    body_max bytes after the first line, all of the request within wait s."""
+    def __init__(self, line_max=LINE_MAX, wait=LINE_WAIT, conns=None, body_max=None, whole=False):
+        self.line_max, self.wait, self.conns, self.body_max, self.whole = line_max, wait, conns, body_max, whole
+
+
+class TooSlow(Exception):
+    """The caller did not send its request within the time it has (SockLimits.wait)."""
+
+
+class _Raw(io.RawIOBase):
+    """The connection as the handler's stdin, read as it comes (never more than asked for): until self.end (a
+    time.monotonic(), None = no limit) and at most self.left bytes (None = no limit; then it reads as ended)."""
+    def __init__(self, c):
+        self._sock, self.end, self.left, self.got = c, None, None, 0
+
+    def readable(self):
+        return True
+
+    def fileno(self):
+        return self._sock.fileno()
+
+    def readinto(self, b):
+        if self.left is not None:
+            if self.left <= 0:
+                return 0
+            b = memoryview(b)[:self.left]
+        if self.end is not None:
+            t = self.end - time.monotonic()
+            if t <= 0:
+                raise TooSlow
+            self._sock.settimeout(t)
+        try:
+            n = self._sock.recv_into(b)
+        except socket.timeout:
+            raise TooSlow from None
+        self.got += n
+        if self.left is not None:
+            self.left -= n
+        return n
+
+
+class _Every:
+    """Say a line at most once in NOTE_EVERY s; the ones left out are counted on the next."""
+    def __init__(self):
+        self.t, self.n, self.lock = None, 0, threading.Lock()
+
+    def say(self, name, line):
+        now = time.monotonic()
+        with self.lock:
+            if self.t is not None and now - self.t < NOTE_EVERY:
+                self.n += 1
+                return
+            self.t, n, self.n = now, self.n, 0
+        logline(name or 'proc', line + (f' ({n} more like it left out)' if n else ''))
+
+
 class Server:
     """A served unix socket: the listening socket and the connections still being answered (stop_serving waits a bit
     for them, so a reply such as the one to "ctl stop" gets its trailer out before the process ends)."""
@@ -34,11 +100,15 @@ class Server:
         self.conns = set()      # the connections being answered
 
 
-def serve(path, handler, name=''):
+def serve(path, handler, name='', limits=None):
     """Serve path as a unix socket: first line = argv (read_argv_line: split on white space, a piece starting with " is a
     JSON string, request spec rule 3a), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
     the trailer "\0exit N\n" after the reply (call format v0.0.9 rule 6). A first line that is not well formed is not
-    run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text)."""
+    run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text).
+    limits (SockLimits; default: the first line only): a first line too long or too slow is cut off, exit 2, not run;
+    over limits.conns calls at once, a new one is closed at once. Accept failing for want of fds or memory (EMFILE,
+    ...) does not stop the server: it says so in the log (at most once a minute) and tries again 0.1 s later."""
+    lim = limits or SockLimits()
     if os.path.lexists(path):
         os.unlink(path)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -46,14 +116,31 @@ def serve(path, handler, name=''):
     s.listen(64)
     srv = Server(path, s)
 
+    trouble, crowd = _Every(), _Every()
+
     def one(c):
         try:
-            f = c.makefile('rb')
+            raw = _Raw(c)
+            f = io.BufferedReader(raw, 65536)
             out = Out(c)
             argv = []
             try:
-                argv = read_argv_line(f.readline().decode('utf-8', 'replace'))     # rule 3a
+                raw.end = time.monotonic() + lim.wait
+                line = f.readline(lim.line_max + 1)      # read as it comes, counted: never more than line_max + 1
+                if not line:      # closed without a word (one looking whether it answers): nothing to run, nobody to tell
+                    return
+                if len(line) > lim.line_max and not line.endswith(b'\n'):
+                    raise LineError(f'the first line is longer than {lim.line_max} bytes (the call is cut off here)')
+                if lim.body_max is not None:      # what may come after the line: what is in f's buffer already counts
+                    raw.left = lim.body_max - (raw.got - len(line))
+                if not lim.whole:
+                    raw.end = None
+                    c.settimeout(None)
+                argv = read_argv_line(line.decode('utf-8', 'replace'))     # rule 3a
                 rc = handler(argv, f, out)
+            except TooSlow:      # too slow to send what it may: nothing more is read from it
+                out.write(err_text(f'the request did not come within {lim.wait:g} s (the call is cut off here)'))
+                rc = 2
             except LineError as e:      # rule 3a: not well formed -> not run, not 0, English on stdout
                 out.write(bad_line_text(str(e)))
                 rc = BAD_LINE_RC
@@ -81,12 +168,33 @@ def serve(path, handler, name=''):
         while True:
             try:
                 c, _ = s.accept()
-            except OSError:
-                return
+            except OSError as e:
+                if e.errno not in ACCEPT_LATER or srv.sock.fileno() < 0:
+                    return      # closed (stop_listening) or broken for good
+                if e.errno != errno.ECONNABORTED:      # out of fds or memory: not for good (the caller holding them goes)
+                    trouble.say(name, f'{path}: cannot take a call now ({e.strerror}); trying again')
+                    time.sleep(ACCEPT_PAUSE)
+                continue
             with srv.cv:
-                srv.busy += 1
-                srv.conns.add(c)
-            threading.Thread(target=one, args=(c,), daemon=True).start()
+                if lim.conns is not None and srv.busy >= lim.conns:
+                    full = True
+                else:
+                    full = False
+                    srv.busy += 1
+                    srv.conns.add(c)
+            if full:      # too many at once: this one is closed unread
+                c.close()
+                crowd.say(name, f'{path}: {lim.conns} calls at once already; closed a new one unread')
+                continue
+            try:
+                threading.Thread(target=one, args=(c,), daemon=True).start()
+            except RuntimeError:      # no thread to be had now: this call is closed, the server goes on
+                c.close()
+                with srv.cv:
+                    srv.busy -= 1
+                    srv.conns.discard(c)
+                    srv.cv.notify_all()
+                trouble.say(name, f'{path}: cannot start a thread for a call now; closed it')
     threading.Thread(target=loop, daemon=True).start()
     return srv
 

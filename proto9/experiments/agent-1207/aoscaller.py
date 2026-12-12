@@ -25,13 +25,14 @@ def req_stream(t, argv, in_file, write):
 
 
 def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None, nostart=None,
-                partial=False, stderr=subprocess.STDOUT):
+                partial=False, stderr=subprocess.STDOUT, maxout=None):
     """Run t (a file, or a folder with an exec metatable) with all of stdin given and all output collected: (exit code,
     text). 127 = t is not there, 126 = cannot be run. 124 = timed out, 130 = cancelled (both kill the process group).
     nostart (a dict): for hooks and the llm, where "could not be started" is its own case (hook rule 12, agent rule 16):
     then nostart['why'] is set (English) -- nothing to run, an exec metatable that is unusable, Popen failed.
     partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled".
-    stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, tooldef 0.3.0)."""
+    stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, tooldef 0.3.0).
+    maxout: at most this many bytes of output are taken; more kills the process group: 1, an English line (ours)."""
     env = env or os.environ
     try:
         found = exec_target(t, env)
@@ -45,10 +46,14 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     f, obj = found
     end = time.time() + timeout if timeout else None
 
+    over = []
+
     def expired():
-        return (cancel is not None and cancel.is_set()) or (end is not None and time.time() > end)
+        return (cancel is not None and cancel.is_set()) or (end is not None and time.time() > end) or bool(over)
 
     def why():
+        if over:
+            return 1, f'its output was longer than {maxout} bytes: stopped, the rest not read\n'
         if cancel is not None and cancel.is_set():
             return 130, 'cancelled\n'
         return 124, f'timed out after {timeout:g} s\n'
@@ -71,7 +76,12 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
             pass
 
     def drain():
+        n = 0
         for b in iter(lambda: p.stdout.read1(65536), b''):
+            n += len(b)
+            if maxout is not None and n > maxout:
+                over.append(1)
+                break
             buf.append(b)
     threading.Thread(target=feed, daemon=True).start()
     td = threading.Thread(target=drain, daemon=True)
@@ -90,6 +100,8 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
                         return why()[0], b''.join(buf).decode('utf-8', 'replace')
                     return why()
         td.join(1)
+        if over:
+            return why()
     finally:
         if procs is not None:
             procs.discard(p)

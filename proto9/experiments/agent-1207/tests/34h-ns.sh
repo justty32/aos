@@ -179,6 +179,16 @@ xt "34h.4c bob mails J, stopped -> 0, into J's spool" 0 'is not running; the let
 c "34h.4c ... no program of J's ran outside (no mark), nothing written through J's link" bash -c '[ -z "$(ls "$0/hidden" | grep pwned)" ] && [ ! -e "$0/rw/00000000000000000001-in.json" ] && ! ls "$0"/rw/*.json > /dev/null 2>&1' "$NS"
 "$C" "$KN" kernel start "$NSI" > /dev/null; waitfor '[ -S "$J/.sock" ]' 200
 c "34h.4c ... J up again (shut in, its door put back by the kernel) takes the letter" waitfor '"$C" "$J" agent mail ls 2>/dev/null | grep -q "while you are shut down"' 200
+# 4d. its own door made mode 000 (round 3): the kernel says which folder and how to fix it (not "internal error"); a
+# sender gets "cannot look at" and does not go around the door through agent/mail/.exec (mail rule 4)
+"$C" "$KN" kernel kill "$NSI" > /dev/null; waitfor 'lsl "$KN" "$NSI${TAB}stopped${TAB}$NSS${TAB}ns" || lsl "$KN" "$NSI${TAB}stopped${TAB}$NSS"' 200
+NSP4D=$(ls "$J/agent/mail/spool" | wc -l); chmod 000 "$JD"
+xt "34h.4d J's door of mode 000: kernel start -> refused, one line: which folder, how to fix" E "the mail door of the proc: .*/agent/mail/door/spool: Permission denied \\(the kernel must be able to open each folder on the way: chmod u\\+rwx it" "$C" "$KN" kernel start "$NSI"
+c "34h.4d ... not an internal error" bash -c '! printf "%s" "$0" | grep -q "internal error"' "$OUT"
+xt "34h.4d ... bob mails J: fails, cannot look at its door, not tried through agent/mail/.exec" E1 "cannot look at $J/agent/mail/door/.exec \\(Permission denied\\); not tried another way" "$C" "$BOB" agent mail send --to "$J" --status REQUEST door shut
+c "34h.4d ... (nothing put in J's agent/mail/spool)" [ "$(ls "$J/agent/mail/spool" | wc -l)" = "$NSP4D" ]
+chmod 755 "$JD"; "$C" "$KN" kernel start "$NSI" > /dev/null; waitfor '[ -S "$J/.sock" ]' 200
+c "34h.4d ... the door back to 755: it starts again" [ -S "$J/.sock" ]
 # still open (fix 2 cannot close it; fix 1 would): a reply goes to the letter's reply_to, and J can write a folder of
 # its list (rw $NS/rw) -- J puts agent/mail/door/.exec there and asks for a reply. Shown, not counted.
 nsrun "mkdir -p $NS/rw/agent/mail/door && cp $EJ $NS/rw/agent/mail/door/.exec && echo planted"
@@ -204,6 +214,18 @@ nsbad notagent "line 1 \\(\"mail $NS/rw\"\\): $NS/rw does not look like the root
 nsbad cwd "the cwd $W \\(it is always given, writable\\): $W holds this kernel's root" "$PYL\n" --cwd "$W"
 trapsrc "$NS/bad-hop" "$PYL\nro $NS/t\n"; ln -sfn "$NS/t/trapper" "$NS/hop/l1"; ln -sfn "$NS/hop/l1" "$NS/bad-hop/.exec"
 xt "34h.5 hop: .exec leads through a link that would not be there -> refused" E "$NS/bad-hop/.exec leads to $NS/hop/l1, which would not be there \\(a link on the way to the program $NS/t/trapper; add \"ro $NS/hop/l1\"" "$C" "$KN" kernel exec "$NS/bad-hop"
+# what the kernel gives itself is not given from a list (line alt-door-1212, round 3): /proc, /dev, /sys and below; a NUL
+nsbad proc "line 1 \\(\"ro /proc\"\\): /proc and what is under it cannot be given from a list: the kernel gives a proc shut in its own /proc" 'ro /proc\n'
+nsbad procsub "line 1 \\(\"ro /proc/1/root\"\\): /proc and what is under it cannot be given" 'ro /proc/1/root\n'
+nsbad dev "line 1 \\(\"rw /dev\"\\): /dev and what is under it cannot be given" 'rw /dev\n'
+nsbad devshm "line 1 \\(\"rw /dev/shm\"\\): /dev and what is under it cannot be given" 'rw /dev/shm\n'
+nsbad sys "line 1 \\(\"ro /sys\"\\): /sys and what is under it cannot be given.*/sys is not given \\(remove the line\\)" 'ro /sys\n'
+ln -sfn /proc/self "$NS/plink"
+nsbad plink "line 1 \\(\"ro $NS/plink\"\\): it leads to /proc/[0-9]+; /proc and what is under it cannot be given" "ro $NS/plink\n"
+nsbad nul "bad-nul/kernel/ns line 1: it has a control character in it \\(a NUL, ...\\): \"ro /usr\\?x\"" 'ro /usr\0x\n'
+mkdir -p "$W/KL"; ln -sfn "$W/elsewhere-log" "$W/KL/log"
+xt "34h.5 a top kernel whose K/log is a link -> 1, one line (not a traceback), nothing written through it" E1 "^error: kernel: cannot open its log: $W/KL/log is a symbolic link" timeout 10 "$ME/kernel" "$W/KL"
+c "34h.5 ... (one line; the link's target not made)" bash -c '[ "$(printf "%s\n" "$0" | wc -l)" = 1 ] && [ ! -e "$1/elsewhere-log" ]' "$OUT" "$W"
 # no bwrap on the kernel's PATH; a bwrap that cannot be used (a stand-in that fails as one without user namespaces does)
 NOBW=$(python3 - "$NS/nobw" <<'EOF'
 import os, sys
@@ -252,7 +274,7 @@ c "34h.7 ... nothing of it left" waitfor '[ -z "$(procof "$NSP(/.*)?")" ]' 100
 # 7. start again: shut in again, /tmp empty again; kill -9 of ns-run takes all of it
 xt "34h.8 kernel start (stopped, shut in) -> 0" 0 '' "$C" "$KN" kernel start "$NSI"
 c "34h.8 ... running, ns" waitfor 'lsl "$KN" "$NSI${TAB}running${TAB}$NSS${TAB}ns"' 100
-c "34h.8 ... K/log: started shut in again (the third time: 34h.4c started it again once)" bash -c '[ "$(grep -c "kernel: $1 started: .*shut in by a namespace" "$0/log")" = 3 ]' "$KN" "$NSI"
+c "34h.8 ... K/log: started shut in again (the fourth time: 34h.4c and 34h.4d started it again once each)" bash -c '[ "$(grep -c "kernel: $1 started: .*shut in by a namespace" "$0/log")" = 4 ]' "$KN" "$NSI"
 nsask '{"op": "ls", "path": "/tmp"}'
 t "34h.8 ... its /tmp is empty again" 0 '^tool results: ls: $'
 nsask "{\"op\": \"read\", \"path\": \"$NS/hidden/f\"}"

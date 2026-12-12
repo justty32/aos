@@ -11,7 +11,12 @@ TMP = os.path.join('ns', 'tmp')            # PROC/ns/tmp: the proc's own /tmp, e
 KINDS = ('ro', 'rw', 'mail')
 SYS_RO = ('/usr', '/etc')                  # read-only for everyone
 SYS_LINKS = ('/bin', '/lib', '/lib64')     # links into /usr on this machine (a folder there is bound read-only instead)
+SYS_OWN = ('/proc', '/dev', '/sys')        # never from a list (line alt-door-1212): the kernel gives its own /proc and /dev
 _bwrap_ok = {}                             # bwrap path -> '' (usable) or why not (the last time it was tried)
+
+
+SYS_WHY = ('the kernel gives a proc shut in its own /proc (its own processes only) and a /dev of its own (null, zero, '
+           'random, tty, ...); /sys is not given (remove the line)')
 
 
 class NsError(Exception):
@@ -40,6 +45,9 @@ def read_list(path):
         s = line.strip()
         if not s or s.startswith('#'):
             continue
+        if any(ord(c) < 32 or ord(c) == 127 for c in s):      # a NUL, an ESC, ...: no path holds one; shown as ?
+            raise NsError(f'{path} line {n}: it has a control character in it (a NUL, ...): "'
+                          + ''.join('?' if ord(c) < 32 or ord(c) == 127 else c for c in s)[:200] + '"')
         where = f'{path} line {n} ("{s}")'
         w = s.split()
         if w[0] not in KINDS:
@@ -53,6 +61,9 @@ def read_list(path):
             raise NsError(f'{where}: the path has ".." in it (write it without)')
         if '$' in p:
             raise NsError(f'{where}: the path has "$" in it ($NAMES are not expanded here: write the whole path)')
+        own = [d for d in SYS_OWN if under(os.path.normpath(p), d)]
+        if own and w[0] != 'mail':
+            raise NsError(f'{where}: {own[0]} and what is under it cannot be given from a list: {SYS_WHY}')
         out.append((n, s, w[0], os.path.normpath(p)))
     return out
 
@@ -129,6 +140,11 @@ def plan(K, proc, cwd, m):
             return keep(kernfd.walk(fd, parts, create))
         except kernfd.LinkError as x:
             raise NsError(f'{where}: {x}')
+        except (FileNotFoundError, NotADirectoryError):
+            raise
+        except OSError as x:      # a folder of mode 000 on the way, ...: which one, and how to fix it
+            raise NsError(f'{where}: {os.path.join(kernfd.real(fd), *parts)}: {x.strerror or x} (the kernel must be able '
+                          'to open each folder on the way: chmod u+rwx it, or move it away and start again)')
 
     def add(kind, fd, p, where):
         rp = kernfd.real(fd)
@@ -169,7 +185,12 @@ def plan(K, proc, cwd, m):
                 add('ro', dfd, os.path.join(p, 'agent', 'mail', 'door'), where)    # a new .sock after a restart is there too
                 add('rw', sfd, os.path.join(p, 'agent', 'mail', 'door', 'spool'), where)      # a letter while it is not running
             else:
-                add(kind, opened(p, where), p, where)
+                fd = opened(p, where)
+                own = [d for d in SYS_OWN if under(kernfd.real(fd), d)]
+                if own:      # a link that leads there
+                    raise NsError(f'{where}: it leads to {kernfd.real(fd)}; {own[0]} and what is under it cannot be given '
+                                  f'from a list: {SYS_WHY}')
+                add(kind, fd, p, where)
         cwd = os.path.normpath(cwd)
         if not os.path.isdir(cwd):
             raise NsError(f'the cwd {cwd} is not a folder')
@@ -288,6 +309,9 @@ def mail_guard(pfd, proc, below, keep):
             fd = keep(kernfd.walk(pfd, list(parts), False, parts[-1] != '.exec'))
         except kernfd.LinkError as x:
             raise NsError(f'{where}: {x}')
+        except OSError as x:
+            raise NsError(f'{where}: {os.path.join(proc, *parts)}: {x.strerror or x} (chmod u+rwx it, or move it away '
+                          'and start again)')
         out.append((kernfd.real(fd), kind, fd))
     return out
 

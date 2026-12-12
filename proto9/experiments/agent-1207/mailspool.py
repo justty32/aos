@@ -5,6 +5,8 @@ STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')   
 MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # mail rule 2
 TOPIC_MAX = 80        # mail rule 2: "topic" is one line, not empty, at most 80 characters
 MAIL_MAX = 1 << 20    # ours (line alt-door-1212): a letter through the door, or a file in the spool, is at most 1 MiB
+SAID_MAX = 200        # ours (line alt-door-1212): what the receiver's side said is shown cut to 200 characters, one line
+REPLY_MAX = 64 << 10  # ... and its reply is read to 64 KiB at most (more: a failure)
 OLD_DOT = 3600        # ours: a name starting with "." in the spool (a temp file) older than this many seconds is taken away
 
 
@@ -201,6 +203,19 @@ def _take_one(n, fd, maxb):
     except OSError:
         pass
     return raw, why
+
+
+def said_text(X, text):
+    """What X's side said (its reply to a put: nobody vouches for it), made fit to show to whoever sent: its first
+    line, without a leading "error: ", cut to SAID_MAX characters, control and format characters (ESC, newlines,
+    bidi marks, ...) as ?, inside a label that says who said it: X said: "..."."""
+    t = text.lstrip('\n').split('\n', 1)[0].rstrip('\r')
+    t = t[len('error: '):] if t.startswith('error: ') else t
+    pre = f'{X} said: "'
+    if t.startswith(pre) and t.endswith('"'):      # already shown so by X's door program: not twice
+        t = t[len(pre):-1]
+    t = ''.join('?' if unicodedata.category(c) in ('Cc', 'Cf', 'Zl', 'Zp') else c for c in t)
+    return pre + (t if len(t) <= SAID_MAX else t[:SAID_MAX] + '...') + '"'
 
 
 def not_running_text(X):

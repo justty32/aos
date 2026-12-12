@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# mail-door: the delivery program of X's mail door (X/agent/mail/door/.exec; line alt-door-1212): X puts a copy of it there when it starts, packed with what it imports (maildoor.place_door: a zip that python runs), so a proc shut in by a namespace that sees only X/agent/mail/door can run it -- run by whoever sends, never by X; it takes only `put` (anything else: usage, exit 2). When X answers on X/agent/mail/door/.sock (a socket that takes nothing but one letter; opened without following a link), the letter goes there; when it does not (X stopped or asleep), it checks the letter (mail rule 4) and puts it in X/agent/mail/spool/ when it can write there (where it always went), else in X/agent/mail/door/spool/ (a sender that sees only the door), for X to take in when it starts (exit 0, one English line). No log (proc rule 11: the caller runs it); a failure says why in English on stdout ("error: " in front); nothing on stderr.
-import json, os, socket, stat, sys
+# mail-door: the delivery program of X's mail door (X/agent/mail/door/.exec; line alt-door-1212): X puts a copy of it there when it starts, packed with what it imports (maildoor.place_door: a zip that python runs), so a proc shut in by a namespace that sees only X/agent/mail/door can run it -- run by whoever sends, never by X; it takes only `put` (anything else: usage, exit 2). When X answers on X/agent/mail/door/.sock (a socket that takes nothing but one letter; opened without following a link), the letter goes there (X's answer is read to 64 KiB within 20 s; what X said is printed only as one line, cut, labeled "X said:"); when it does not (X stopped or asleep), it checks the letter (mail rule 4) and puts it in X/agent/mail/spool/ when it can write there (where it always went), else in X/agent/mail/door/spool/ (a sender that sees only the door), for X to take in when it starts (exit 0, one English line). No log (proc rule 11: the caller runs it); a failure says why in English on stdout ("error: " in front); nothing on stderr.
+import json, os, socket, stat, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # the zip itself, or this folder
 import mailspool as M
@@ -9,6 +9,10 @@ try:
 except ImportError:      # run from the prototype's folder: proto9/aos holds it
     import aospath      # noqa: F401
     import aosreq
+
+from aoswire import argv_line, split_trailer
+REPLY_WAIT = 20      # ours (line alt-door-1212): X has 20 s from the connect to take the letter and answer (a put waits
+                     # while X is still starting; the sender's mail send gives the whole .exec 30 s)
 
 DOOR = os.path.dirname(os.path.abspath(sys.argv[0]))      # X/agent/mail/door (do not follow a link)
 X = os.path.dirname(os.path.dirname(os.path.dirname(DOOR)))
@@ -45,18 +49,55 @@ def running(fd):
         c.close()
 
 
+def hand_over(fd, raw):
+    """Send put and the letter on the door's .sock (fd: opened above); read X's reply: at most M.REPLY_MAX bytes,
+    all of it within REPLY_WAIT s. -> (its exit code, its text, False), or our own failure (rc, English, True): 124
+    no answer in time, 1 a reply too long, 125 a reply with no exit code at its end, 126 not handed over. Prints nothing."""
+    end = time.monotonic() + REPLY_WAIT
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    got = b''
+    try:
+        c.settimeout(5)
+        c.connect(f'/proc/self/fd/{fd}')      # the socket opened above (short: no 107-byte limit either)
+        c.settimeout(max(end - time.monotonic(), 0.01))
+        c.sendall(argv_line(['put']) + raw)
+        c.shutdown(socket.SHUT_WR)
+        while len(got) <= M.REPLY_MAX + 16:      # + its trailer
+            c.settimeout(max(end - time.monotonic(), 0.01))
+            b = c.recv(65536)
+            if not b:
+                break
+            got += b
+        else:
+            return 1, (f'mail put: {X} answered with more than {M.REPLY_MAX} bytes (not read on; the letter may or may '
+                       'not be in)'), True
+    except socket.timeout:
+        return 124, f'mail put: {X} did not answer within {REPLY_WAIT} s (the letter may or may not be in)', True
+    except OSError as e:
+        if not got:
+            return 126, f'mail put: cannot hand the letter to {X} ({e.strerror or e})', True
+    finally:
+        c.close()
+    body, n = split_trailer(got)
+    if n is None:
+        return 125, f'mail put: {X} cut its answer short (no exit code at its end; the letter may or may not be in)', True
+    return n, body.decode('utf-8', 'replace'), False
+
+
 def main(argv):
     if argv != ['put']:
         sys.stdout.write(f'usage: {DOOR}/.exec put   (the letter on stdin; mail rule 4). This door takes letters only.\n')
         return 2
     fd = sock_fd()
-    if fd is not None and running(fd):      # hand it to X on the door's .sock; the reply's trailer is stripped, its N is ours
-        def write(b):
-            sys.stdout.buffer.write(b)
-            sys.stdout.buffer.flush()
-        rc = aosreq.stream(f'/proc/self/fd/{fd}', ['put'], sys.stdin.buffer, write)
-        sys.stdout.flush()
-        os._exit(rc)     # do not wait for the stdin pump thread
+    if fd is not None and running(fd):      # hand it to X on the door's .sock
+        raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)
+        if len(raw) > M.MAIL_MAX:
+            err(f'mail put: not taken: {M.too_big_why()}')
+            return 1
+        rc, text, ours = hand_over(fd, raw)
+        if rc:      # X's words are shown as X's (one line, cut, no control characters), never as they came
+            err(text if ours else M.said_text(X, text))
+        return rc
     raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)
     if len(raw) > M.MAIL_MAX:
         err(f'mail put: not taken: {M.too_big_why()}')
