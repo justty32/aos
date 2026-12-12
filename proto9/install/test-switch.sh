@@ -5,7 +5,7 @@
 # a copy), so it runs from a git archive copy too. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when
 # nothing failed.
 case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash test-switch.sh" gives none)
-[ -L "$H0" ] && { H0=$(realpath "$H0") || exit 2; }     # called through a link: the file it leads to (the only outside command before the guard)
+[ -L "$H0" ] && { H0=$(realpath "$H0" 2> /dev/null) || { echo "${0##*/}: refused: called through a link, and realpath is not on PATH or the link is broken" >&2; exit 2; }; }     # called through a link: the file it leads to (the only outside command before the guard)
 . "${H0%/*}/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test-switch.sh || exit 2   # no real claude, codex or pi on PATH; first, before any outside command
 [ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done

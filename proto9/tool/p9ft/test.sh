@@ -8,8 +8,12 @@ if [ ! -c /dev/fuse ] || ! command -v fusermount3 > /dev/null 2>&1; then
   echo "SKIP: p9ft needs /dev/fuse and fusermount3 (not on this machine); nothing tested"
   echo "TOTAL: 0 PASS, 0 FAIL (skipped)"; exit 0
 fi
+case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash test.sh" gives none)
+[ -L "$H0" ] && { H0=$(realpath "$H0" 2> /dev/null) || { echo "${0##*/}: refused: called through a link, and realpath is not on PATH or the link is broken" >&2; exit 2; }; }
+G0=${H0%/*}/../../experiments/agent-1207/tests/nocli.sh     # the guard, before any outside command when the prototype sits next to this pack (no dirname); again below from the copy that is used
+[ ! -f "$G0" ] || { . "$G0" && nocli_path test.sh || exit 2; }
 for v in $(compgen -e | grep '^AOS_'); do unset "$v"; done
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "${H0%/*}" && pwd)
 S=${1:-$HOME/.aos/scratch/p9ft-test}
 case $S in /*) ;; *) S=$PWD/$S ;; esac
 grep -qF " $S/" /proc/self/mounts && { echo "error: something is still mounted under $S; unmount it first"; exit 2; }

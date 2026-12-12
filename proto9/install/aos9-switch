@@ -206,10 +206,10 @@ date; echo "== down (home -> \$(readlink "\$AOS_HOME"))"; "\$AOS_HOME/bin/aos9-d
 if [ "\$rc" != 0 ]; then   # not all stopped: no switch, nothing started again (user 12-12 paragraph 441)
   echo "error: aos9-down did not stop everything (rc=\$rc; what is left is listed above): \$AOS_HOME not switched, it still points at \$(readlink "\$AOS_HOME"); nothing started again"
   echo '  to clean up: stop what aos9-down listed yourself (kill <pid>), then run it again until it exits 0:'
-  echo '    AOS_HOME=$LINK AOS9_RUN=$RUN $LINK/bin/aos9-down'
+  echo $(q "    AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") $(q "$LINK/bin/aos9-down")")
   echo '  then start again the version it still points at (the kernels that stopped come back with what they ran):'
-  echo '    AOS_HOME=$LINK AOS9_RUN=$RUN AOS9_CWD=$CWD $LINK/bin/aos9-up'
-  echo '  or switch again: $SELF --root $ROOT --run $RUN restart $name --go'
+  echo $(q "    AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD") $(q "$LINK/bin/aos9-up")")
+  echo $(q "  or switch again: $(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") restart $(q "$name") --go")
   date; echo "== stopped, not switched"; exit 1
 fi
 if [ -L "\$AOS_HOME" ] && ln -sfn $(q "$name") "\$AOS_HOME"; then echo "== home -> \$(readlink "\$AOS_HOME")"

@@ -2,6 +2,14 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 13:10 現況（接在 12:30 那段之後發生的；先讀這段再讀下一段）
+
+- alt/main 12:34 回 DONE（`50beed97b`，八套全過）；我照它列的四點改了 `hats/qa.md`（`9b004bab6`），它留的三件小事我做了（五支腳本 realpath 找不到時印拒絕訊息、`p9ft/test.sh` 守門提前、`aos9-switch` 提示行用 `%q`；run.sh 2074／0、test-switch 41／0、p9ft 111／0）。
+- **在等**：alt/main 調查董事長第 443、444 段的想法（照領域分 thinking＋通用規範／kernel／agent／其他五個部門；員工＝run 底下持續的物件；員工 cwd 不在 repo；thinking 部門三層與歸檔→查詢流程），產出在 `wf/ws/alt/dept-1212/`，我信箱第 11、12 封是寄出的請求。回信到了：讀、轉述給董事長、用選項框問它列的題目。
+- 規矩卡卡頭改成實際數字（約 9.3 KB），那題結了。
+- 自動壓縮沒壞：這個畫面窗口 400k，要早點壓得在 `/config` 調小。
+- 跑測試的 PATH：`~/.aos/scratch/qa-1212/pathbin` 放前面、拿掉 `~/aos9*`、`LC_ALL=C`、清掉 `AOS_*`（照 `hats/qa.md`）。
+
 ## 2026-12-12 12:30 現況（compact 前整理；壓縮後先讀這段，比下面 11:20 那段新）
 
 **我是誰**：main/main，根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`，帳號 `~/.claude`（12:05 量：週 89%、Fable 84%，12-12 16:00 重置——省著用）。他＝董事長；alt/main（根 `~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main`，帳號 `~/.claude-alt`）是另一個祕書。共用 `~/repo/aos`，我主導；交件走 `wf/tools/commit-request submit --line main-main-1212 --files … --msg-file …`（attribution：Claude Fable 5.2）。不 push（今天 48 個 commit 沒推，23:00 那次照常設規矩推）。
