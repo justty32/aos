@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+# mail_gate: a notify hook that can stand in for mail_notify (task 004, layer 1: no change to the agent itself). Hang the
+# same file on two events of one agent; it tells them apart by AOS_HOOK_EVENT:
+#   new_mail: each letter goes through the rules file (first rule that matches wins, else "default", else hold):
+#     drop = never told (the letter stays in the mailbox, mail ls shows it); now = told at once;
+#     hold = told at once when the agent is idle, else kept for the summary below.
+#     What is told at once is said in exactly mail_notify's words (only the letters told).
+#     The "unread" of the event at start goes to the summary (said at once when the agent is idle, or when one of them is
+#     "now"; else at the next idle).
+#   status: when the agent turns idle ("to": "idle", and its status still says idle), mail ls --new -a -j; the letters
+#     not dropped and not told yet are said in one line: "[mail] N unread: #n ...; #m .... Read: mail show <n>";
+#     nothing when there is none. A letter read meanwhile is not in --new, so it is never told.
+# "Idle" is line 1 of <agent>/agent/status (idle|busy|paused|stopping): anything but idle holds (an eca's round is busy).
+# Which letters were told is kept in <agent>/agent/mail-gate-told.json (so a summary never repeats one, and the round a
+# summary starts does not summarize it again); at start the "unread" ones are taken out of it, so they are told again.
+# Rules file: $AOS_MAIL_GATE_RULES, else <agent source>/agent/mail-gate.json (the source from "<agent> src", proc rule 3).
+# No rules file = everything hold. A rules file that cannot be read or is not right = no rules file, and one English line
+# "<time> mail_gate: ..." in <agent>/log (once per new problem). Format:
+#   {"rules": [{"from": "*/thinking-recorder", "status": "DONE", "topic": "quotes", "do": "drop"},
+#              {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"}, {"title": "urgent*", "do": "now"}],
+#    "default": "hold"}
+#   from, title: a glob (fnmatch, case kept) on the whole value; status, topic: a string or a list of strings, equal to one.
+# Says to the agent with "aos req <agent> agent say --from ..." like mail_notify; exits 0 when there is nothing to say.
+import fnmatch, json, os, subprocess, sys, time, unicodedata
+
+HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+AOS = os.path.join(HERE, '..', 'aos', 'aos')
+if not os.access(AOS, os.X_OK):
+    AOS = os.path.join(HERE, '..', '..', 'aos', 'aos')
+AOS = os.path.normpath(AOS)
+DOS = ('drop', 'now', 'hold')
+FIELDS = ('from', 'status', 'topic', 'title')
+TOLD_FILE = 'mail-gate-told.json'
+TOLD_MAX = 2000
+READ = 'Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.'
+
+
+# ---------- the words (the same as builtin/mail_notify) ----------
+def short(r):
+    """mail rule 9: the segment before the first kernel/procs, then the one after each kernel/procs; else the last two."""
+    p = [x for x in r.split('/') if x]
+    out, i = [], 0
+    while i < len(p):
+        if p[i] == 'kernel' and i + 1 < len(p) and p[i + 1] == 'procs':
+            if not out and i > 0:
+                out.append(p[i - 1])
+            if i + 2 < len(p):
+                out.append(p[i + 2])
+            i += 3
+        else:
+            i += 1
+    return '/'.join(out or p[-2:])
+
+
+def who(f):
+    f = ' '.join(str(f if f is not None else '').split())
+    return '%s (%s)' % (short(f), f) if f.startswith('/') else f
+
+
+def flat(s):
+    """mail 0.7.0 rule 9: a control character as a blank, blanks run together."""
+    return ' '.join(''.join(' ' if unicodedata.category(c) == 'Cc' else c for c in str(s)).split())
+
+
+def item(l):
+    t = l.get('topic')
+    top = ' [%s]' % flat(t) if isinstance(t, str) and flat(t) else ''
+    return '#%s %s from %s%s: %s' % (l.get('n'), l.get('status'), who(l.get('from')), top, flat(l.get('title', '')))
+
+
+def part(xs, more):
+    s = '; '.join(item(l) for l in xs[:5])
+    return s + (' (and %d more: %s)' % (len(xs) - 5, more) if len(xs) > 5 else '')
+
+
+def sender(agent, xs):
+    """mail_notify's --from: the one sender of all the letters when it is a root, else the agent itself."""
+    froms = {str(l.get('from')) for l in xs}
+    f = froms.pop() if len(froms) == 1 else None
+    return f if isinstance(f, str) and f.startswith('/') and f == ' '.join(f.split()) else agent
+
+
+# ---------- the agent ----------
+def req(agent, argv, data=b''):
+    try:
+        p = subprocess.run([AOS, 'req', agent] + argv, input=data, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+    return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def say(agent, frm, text):
+    rc, _ = req(agent, ['agent', 'say', '--from', frm], (text + '\n').encode())
+    if rc == 2 and frm != agent:     # a sender's root say does not take (as mail_notify): say it --from the agent itself
+        rc, _ = req(agent, ['agent', 'say', '--from', agent], (text + '\n').encode())
+    return rc
+
+
+def idle(agent):
+    """Line 1 of <agent>/agent/status; one that cannot be read counts as idle (better told than held for nothing)."""
+    try:
+        with open(os.path.join(agent, 'agent', 'status')) as fh:
+            return fh.readline().strip() in ('idle', '')
+    except OSError:
+        return True
+
+
+def log(agent, msg):
+    line = '%s mail_gate: %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), msg)
+    try:
+        sys.stderr.write(line)
+    except OSError:
+        pass
+    try:
+        with open(os.path.join(agent, 'log'), 'a') as fh:
+            fh.write(line)
+    except OSError:
+        pass
+
+
+# ---------- what was told ----------
+def load_state(agent):
+    try:
+        with open(os.path.join(agent, 'agent', TOLD_FILE)) as fh:
+            d = json.load(fh)
+        told = {n for n in d.get('told', []) if isinstance(n, int)}
+        return {'told': told, 'complaint': d.get('complaint') if isinstance(d.get('complaint'), str) else None}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {'told': set(), 'complaint': None}
+
+
+def save_state(agent, st):
+    p = os.path.join(agent, 'agent', TOLD_FILE)
+    told = sorted(st['told'])[-TOLD_MAX:]
+    try:
+        tmp = p + '.tmp'
+        with open(tmp, 'w') as fh:
+            json.dump({'told': told, 'complaint': st['complaint']}, fh)
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+# ---------- the rules ----------
+def rules_path(agent):
+    p = os.environ.get('AOS_MAIL_GATE_RULES')
+    if p:
+        return p, True
+    rc, out = req(agent, ['src'])
+    src = out.strip().splitlines()[-1].strip() if rc == 0 and out.strip() else ''
+    if not src.startswith('/') or not os.path.isdir(src):
+        return None, False
+    return os.path.join(src, 'agent', 'mail-gate.json'), False
+
+
+def check_rules(d):
+    """-> (rules, default) or raises ValueError with what is wrong."""
+    if not isinstance(d, dict):
+        raise ValueError('not a JSON object')
+    extra = set(d) - {'rules', 'default'}
+    if extra:
+        raise ValueError('unknown key(s) %s (only "rules", "default")' % ', '.join(sorted(map(json.dumps, extra))))
+    default = d.get('default', 'hold')
+    if default not in DOS:
+        raise ValueError('"default" is not one of "drop", "now", "hold"')
+    rules = d.get('rules', [])
+    if not isinstance(rules, list):
+        raise ValueError('"rules" is not a list')
+    for i, r in enumerate(rules, 1):
+        if not isinstance(r, dict):
+            raise ValueError('rule %d is not a JSON object' % i)
+        extra = set(r) - set(FIELDS) - {'do'}
+        if extra:
+            raise ValueError('rule %d: unknown key(s) %s' % (i, ', '.join(sorted(map(json.dumps, extra)))))
+        if r.get('do') not in DOS:
+            raise ValueError('rule %d: "do" is missing or not one of "drop", "now", "hold"' % i)
+        for k in ('from', 'title'):
+            if k in r and not isinstance(r[k], str):
+                raise ValueError('rule %d: "%s" is not a string (a glob)' % (i, k))
+        for k in ('status', 'topic'):
+            if k in r and not (isinstance(r[k], str) or
+                               (isinstance(r[k], list) and all(isinstance(x, str) for x in r[k]))):
+                raise ValueError('rule %d: "%s" is not a string or a list of strings' % (i, k))
+    return rules, default
+
+
+def load_rules(agent, st):
+    """-> (rules, default); none, unreadable or wrong -> ([], "hold"), the problem logged once."""
+    p, named = rules_path(agent)
+    problem = None
+    res = [], 'hold'
+    if p is not None:
+        if not os.path.isabs(p):
+            p = os.path.abspath(p)
+        try:
+            with open(p) as fh:
+                raw = fh.read()
+        except FileNotFoundError:
+            if named:
+                problem = 'rules file %s (AOS_MAIL_GATE_RULES) is not there; telling every letter as "hold"' % p
+        except OSError as e:
+            problem = 'rules file %s cannot be read (%s); telling every letter as "hold"' % (p, e.strerror or e)
+        else:
+            try:
+                res = check_rules(json.loads(raw))
+            except ValueError as e:      # json.JSONDecodeError is a ValueError
+                problem = 'rules file %s is not right (%s); telling every letter as "hold"' % (p, e)
+    if problem and problem != st['complaint']:
+        log(agent, problem)
+    st['complaint'] = problem
+    return res
+
+
+def match(r, l):
+    for k in FIELDS:
+        if k not in r:
+            continue
+        v = l.get(k)
+        if k in ('from', 'title'):
+            if not isinstance(v, str) or not fnmatch.fnmatchcase(v, r[k]):
+                return False
+        else:
+            want = [r[k]] if isinstance(r[k], str) else r[k]
+            if not isinstance(v, str) or v not in want:
+                return False
+    return True
+
+
+def decide(rules, default, l):
+    for r in rules:
+        if match(r, l):
+            return r['do']
+    return default
+
+
+# ---------- the two events ----------
+def summary(agent, rules, default, st):
+    """Say one line of the unread letters not dropped and not told yet; nothing when there is none."""
+    rc, out = req(agent, ['agent', 'mail', 'ls', '--new', '-a', '-j'])
+    if rc != 0:
+        log(agent, 'mail ls --new failed (exit %d); no summary this time' % rc)
+        return
+    new = []
+    for line in out.splitlines():
+        try:
+            l = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(l, dict) and isinstance(l.get('n'), int):
+            new.append(l)
+    st['told'] &= {l['n'] for l in new}      # read ones are gone from --new: forget them
+    xs = [l for l in new if l['n'] not in st['told'] and decide(rules, default, l) != 'drop']
+    if not xs:
+        return
+    text = '[mail] %d unread: %s. Read: mail show <n>' % (len(xs), part(xs, 'mail ls --new'))
+    if say(agent, sender(agent, xs), text) == 0:
+        st['told'] |= {l['n'] for l in xs}
+
+
+def on_new_mail(agent, e, st):
+    rules, default = load_rules(agent, st)
+    ls = [l for l in e.get('letters') or [] if isinstance(l, dict)]
+    un = [l for l in e.get('unread') or [] if isinstance(l, dict)]
+    st['told'] -= {l.get('n') for l in un}       # at start: what was not read before is told again
+    free = idle(agent)
+    tell = []
+    for l in ls:
+        if l.get('n') in st['told']:
+            continue
+        d = decide(rules, default, l)
+        if d == 'now' or (d == 'hold' and free):
+            tell.append(l)
+    if tell:
+        text = '[mail] %d new: %s. %s' % (len(tell), part(tell, 'mail ls --new'), READ)
+        if say(agent, sender(agent, tell), text) == 0:
+            st['told'] |= {l.get('n') for l in tell}
+    if un and (free or any(decide(rules, default, l) == 'now' for l in un)):
+        summary(agent, rules, default, st)
+
+
+def on_status(agent, e, st):
+    if e.get('to') != 'idle' or not idle(agent):
+        return
+    rules, default = load_rules(agent, st)
+    summary(agent, rules, default, st)
+
+
+def main():
+    try:
+        e = json.load(sys.stdin)
+    except Exception:
+        return 0
+    if not isinstance(e, dict):
+        return 0
+    agent = e.get('agent')
+    if not isinstance(agent, str) or not agent.startswith('/'):
+        return 0
+    ev = os.environ.get('AOS_HOOK_EVENT') or e.get('event') or ''
+    st = load_state(agent)
+    if ev == 'new_mail':
+        on_new_mail(agent, e, st)
+    elif ev == 'status':
+        on_status(agent, e, st)
+    else:
+        return 0
+    save_state(agent, st)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

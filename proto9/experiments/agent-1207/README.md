@@ -87,6 +87,26 @@ aos req /tmp/K kernel kill alice; aos req /tmp/K kernel start alice   # 停了�
 aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 ```
 
+**信的門房 `builtin/mail_gate`**（12-12 原話第 472、473 段，做法頁 004 第一層；不改本體，可取代 `mail_notify`）：同一支掛在 `new_mail` 與 `status` 兩個事件上（看 `AOS_HOOK_EVENT` 分流）。每封信照規則檔判：`drop` 不通知（信照樣在信箱，`mail ls` 看得到）、`now` 馬上說、其餘 `hold`——agent 閒著（`X/agent/status` 第一行是 `idle`）就馬上說，忙著（`busy`、`paused`…；eca 一輪在跑也是 `busy`）就先不說。馬上說的那句跟 `mail_notify` 一字不差（只列這次要說的信）。agent 一轉成 `idle`（`status` 事件的 `"to": "idle"`），就 `agent mail ls --new -a -j`，把還沒讀、不是 `drop`、還沒說過的信說成**一則**：`[mail] N unread: #a …; #b …. Read: mail show <n>`；沒有就不說。忙的時候讀掉的信不在 `--new` 裡，不會出現；說過哪幾封記在 `X/agent/mail-gate-told.json`，所以匯總那一輪結束時不會再說一次。起來時事件帶的 `unread` 從「說過」裡拿掉、走匯總（閒著馬上說）。
+
+```sh
+X=/tmp/K/kernel/procs/alice                        # 一隻跑著的 agent
+aos req $X agent hook new_mail rm mail_notify
+aos req $X agent hook new_mail add "$(realpath builtin/mail_gate)"
+aos req $X agent hook status add "$(realpath builtin/mail_gate)"
+# 範本夾 S：S/agent/hooks/new_mail/notify/mail_gate 與 S/agent/hooks/status/notify/mail_gate 都連到 builtin/mail_gate，拿掉 mail_notify 那條連結
+```
+
+規則檔：先看 env `AOS_MAIL_GATE_RULES`（hook 拿到的是 agent 的 env），沒有就看 agent 原始碼夾的 `S/agent/mail-gate.json`（S 由 `X src` 問來）；沒有檔＝全部 `hold`（只比 `mail_notify` 少吵，不會漏）。檔壞了（不是 JSON、有不認得的鍵、欄位型別不對）＝當成沒有檔，在 `X/log` 留一行 `<時間> mail_gate: rules file … is not right (…); telling every letter as "hold"`（同一個毛病只記一次）。由上往下第一條中的算，都不中用 `"default"`（預設 `hold`）；`from`、`title` 是 glob（fnmatch，分大小寫，比整個值），`status`、`topic` 給字串或字串陣列（等於其中一個）；一條裡寫的欄全中才算中，信沒有那一欄就不中：
+
+```json
+{"rules": [
+  {"from": "*/thinking-recorder", "status": "DONE", "topic": "quotes", "do": "drop"},
+  {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"},
+  {"title": "urgent*", "do": "now"}
+], "default": "hold"}
+```
+
 ## 檔案一覽
 
 給人叫的（入口沒變）：
@@ -175,7 +195,7 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | `defs/kernel/` | 12-09（第 297 段）：kernel 的原始碼夾，`.exec` 連到 `./kernel`、`.aosm` shallow；`kernel exec` 它就在那個 kernel 底下起一個 kernel（不帶參數、根基是 `AOS_PROC_SELF`，log 由上一層開好；上一層 sleep／kill／自己停時它把底下的放去睡再結束，起回來時叫醒）。手動帶參數叫它的 `.exec` 回 2 |
 | `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、kernel）、`agent/meta.json` 全列、`eca/meta.json`（eca-a2a；llm 換成 `eca-llm` 時用）（第 299、313、338～340 段） |
 | `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
-| `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`compact_auto`（llm 的 notify hook，預設不掛） |
+| `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`mail_gate`（可取代 mail_notify，掛 new_mail 與 status，預設不掛；見「怎麼跑」最後）、`compact_auto`（llm 的 notify hook，預設不掛） |
 
 測試：
 
@@ -197,6 +217,7 @@ aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 | `tests/34-ext-register.sh` | 第 34 節（12-09 第 337～340 段）：清單是登記的結果：清單寫了 eca 但 llm 不是 `eca-llm` 不登記、一行 warning；`add kernel` 建不起來時什麼都不登記；跑著時手改 `X/meta.json` 不改變實際；`eca-llm` 但清單沒寫 eca 照實登記；換回普通 llm 再起，eca 進 `ext-deleted` |
 | `tests/34b-media.sh` | 第 34b 節（12-11 給圖，線 p9-media-impl-1211）：`--image` 的檢查與錯誤字樣（都回 2）、存與清、history ls／append、腦不收圖（ask 回 3、`llm failed: …`、`ctl cancel`／換腦後 `ctl retry`）、一次性 ask、fake-llm 的圖記號；34b.17～20：litellm 與 llm kernel 帶圖（data URL、沒登記回 2） |
 | `tests/34c-ext-rm.sh` | 第 34c 節（12-12 補 rm，第 417、418 段，線 p9-extrm-impl-1212）：`X ext rm kernel`（pid 不變、子 agent 記 sleeping、`X/kernel/` 留著沒有 sock、`X kernel ls`／`exec` 回 2、四鍵、`AOS_KERNEL` 回上一層、`ext add kernel` 叫醒、停了再起不是 kernel）、`rm agent`／`eca`／不認得／沒帶的返回碼、goal 連目標清掉、四鍵的 original／added／deleted、停著手改進 `ext` 的也補 deleted、tools-call／compact／llm-self／eca-a2a 的拿掉、meta.json 寫壞、單純的 kernel 與正在停回 1、少名字多名字回 2 |
+| `tests/34e-mail-gate.sh` | 第 34e 節（12-12 原話第 472、473 段，做法頁 004 第一層；不用 41 是因為 `run-webchat.sh` 收 35～49）：`builtin/mail_gate`：沒有規則檔閒著收信＝跟旁邊一隻 `mail_notify` 同一句、同一個 `--from`；忙時三封、一封忙時讀掉→轉閒只有一則匯總列兩封、匯總那一輪結束不再說；沒未讀不說；`drop` 哪則通知都沒有但 `mail ls` 有；`now`（status 陣列、title glob）忙時也馬上說；規則檔不是 JSON、型別不對＝當沒有、`X/log` 各一行、不漏；`S/agent/mail-gate.json` 與範本掛法；再起時 `unread` 走匯總 |
 | `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
 | `tests/22b-usage.sh` | 第 22b 節（12-12，原話第 431 段，`run.sh` 接在第 22 節後面 source）：`eca-usage` 與 `ecausage.parse_usage`：兩窗、三窗含 "Current session"、0%／100%、沒有任何窗；替身 claude 畫面（框、`❯`、raw 讀鍵、`/usage`＋Enter 出面板、Escape 關）上讀到、各種拒絕（沒 agent、不是 eca、codex、畫面沒開、agent 忙、畫面有 esc to interrupt、輸入框有字、eca-a2a 的一輪沒完）都一個鍵沒送、同時有人打字時退回不按 Enter、沒面板與讀不到窗回 4；全節沒有一句送到模型 |
 | `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
