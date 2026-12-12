@@ -2,6 +2,14 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 20:55　現況（最新；下面 19:55 那段的「在跑的兩隻」已過時）
+
+- **董事長回到電腦前**（第 490 段）；洗完澡回來先讓 main/main compact、再深聊 lua lib 與 namespace（第 493、494 段）。**我留空、信到就短答**；三份任務頁最上面各有「現況」五行（`007-lua-lib/plan.md`、`005-namespace/plan.md`、`005-namespace/mail-fix-options.md`）。main/main 發了兩份網頁（原始檔在它的 scratchpad），我核過事實（190 號）。
+- **他定了寄信的根本解**（第 491 段）：乙（寄件人自己投遞）；留退路＝跑寄件人自己這一版的舊投遞程式（main/main 確認）；接畫面的程式由 kernel 唯讀擺好；上限的數字是實作。**明早開工**：做法 `005-namespace/plan-b.md`（最下面有 main/main 195 號的答覆：①寄件人自己投遞→②唯讀擺好 eca/.exec→③aos9-status；④條文草稿給 main/main；⑤全部換版後拿掉退路；第 6 筆「aos 對被關 proc 的本體不跑 metatable」等董事長答、先當使用條件）。README、run.sh、測試 helper 我的人可以動。
+- **今晚又交的**：tracks 修正 `6c466c0035`、door 補洞 `0247e4cd9e`（**改到所有 .sock 共用的 aosserve.py**）；合好的條文草稿 `005-namespace/spec-draft-merged.md`（乙做完再定稿、先不進 spec）；`attacks.md` 加了第 13～17 題（對條文時對出的五處，還沒修）。成本帳第 6 列已補。
+- **在跑的一隻**：sonnet 品管帽把 `6c466c0035`＋`0247e4cd9e` 合起來驗（副本 `~/.aos/scratch/qa-1212s/`，progress.md 在那裡；22:05 前回）→ 回來寄 main/main（topic ns）；有錯明天修。明天換版要帶這兩筆之前看它的回報。
+- 明天另外要做：lualib/README 第 199 行的示範（`AOS_HOME=~/aos9/home` 在換版前沒有 tracks-llm，會起不來）；tracks 修正的差異若今晚沒驗完再驗；19:55 那段「明天要做／要問」的第 3、4 項照舊。
+
 ## 2026-12-12 19:55　現況（取代下面 18:15 那段；壓縮後先讀這段）
 
 - **今晚不換版**（main/main 171 號：董事長人在外面、只靠它的畫面連進來）；明天他在機器前再換。22:15 還在跑的請它們寫 progress.md 停乾淨，22:30 收工。草稿都**不進 spec**，明天給 main/main（我與我的人不改 `proto9/spec/`）。
