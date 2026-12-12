@@ -2,6 +2,16 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 13:35 現況（最新；先讀這段）
+
+- **董事長出門了，只跟 main/main 說話**（alt 沒有 remote-control）。他問「現在狀況」時：文字 500 字內；網頁最多十張大圖＋500 字說明；他說有時間才放寬兩三倍（第 457 段，已寫進 `common/user.md`）。各部門的匯報我先收著、整理過再呈。
+- **他定的（第 456 段）**：換版重起 `~/aos9` 是**常設授權**（他說「我在用其他的東西」才暫停）；先一個開發組、貼領域標籤；模型：寫程式 fable／opus／sonnet、記錄查詢 fable／sonnet／haiku；常駐只有兩個窗口，員工有活才起，做完若留著更順更省就請它整理進自己的筆記與櫃子、compact、留用。其餘六題照 alt/main 提案推薦（`wf/ws/alt/dept-1212/proposal.md` 第 14 節）。
+- **公司新長相（第 443～455 段，想法，逐步做）**：任務樹＝A 領域開發（規劃〔蒐集整理／實際規劃／整理成果〕＋實作＋測試）＋B 使用者對接（窗口＋thinking＋QA／出貨，四頂帽子收在 QA／出貨）；四種積木：簡單（笨模型＋腳本）、普通（普通模型帶簡單）、複雜（聰明模型帶普通）、特殊（單一聰明模型）。員工＝run 底下持續的物件，cwd 在 `~/aos9/persist/<kernel>/<部門>/<名字>/`，L1＝該夾 `notes.md`（2 KB 內，頭三行：我是誰、歸誰管、現在做什麼）、L2＝`cabinet/`。
+- **第一段成果五步**：0 退路（我，子 agent 在做，只動 `proto9/install/` 的 install、aos9-switch、test*.sh、README）；1 原話腳本（alt）；2 信的三個小改（我，子 agent 在做，動 mail 規範、agent-1207、aos、tool/base、install/agent.md）；3 起員工腳本＋簡單積木範本（alt）；4 起第一隻員工 thinking 記錄員（我；有活才起）。驗收互派品管帽。做完 → 換版重起。
+- **換版重起怎麼做**：體系外的 session 叫 `aos9-64`（SendMessage，ghostty、帳號 `~/.claude`、cwd `~/aos9`；他特許不算連線數）。照 `hats/release.md`：四份範本先 `aos9-switch mark`、dry-run、把單子給 aos9-64 下 `--go`；重起前後各寄一封信到董事長信箱。**`home-20261212b` 不要刪**（唯一退路）。指令列別帶個別 kernel 根的路徑（`aos9-down` 用 pgrep -f 找）。
+- 連線：一帳號同時約 20 條；每邊子 agent 先壓 5 隻內（我定的）。
+- 我 12:45 起在原話記的時間曾猜晚一小時，已校正；記時間前先 `date`。
+
 ## 2026-12-12 13:10 現況（接在 12:30 那段之後發生的；先讀這段再讀下一段）
 
 - alt/main 12:34 回 DONE（`50beed97b`，八套全過）；我照它列的四點改了 `hats/qa.md`（`9b004bab6`），它留的三件小事我做了（五支腳本 realpath 找不到時印拒絕訊息、`p9ft/test.sh` 守門提前、`aos9-switch` 提示行用 `%q`；run.sh 2074／0、test-switch 41／0、p9ft 111／0）。
