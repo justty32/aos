@@ -1,0 +1,661 @@
+#!/usr/bin/env python3
+# aos9-hire: starts one employee (a simple aos agent with its own folder, job prompt and model) under a kernel of an aos9 root, and keeps the slots ledger.
+# usage: aos9-hire [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
+#   new --kernel K --under U --dept D --name N --job FILE [--kind eca|fsm] [--model M] [--llm LINE] [--boss B]
+#       [--limit N] [--go]
+#            makes the employee's folder ROOT/persist/K/D/N/ (its cwd: notes.md, cabinet/, status; kept when there),
+#            its own template RUN/src/D-N (kernel main) or RUN/src-K/D-N (any other K) from ROOT/home/src/eca-claude
+#            (eca, the default) or ROOT/home/src/alice (fsm: the ten base tools, no kernel), with agent/system.md made
+#            of hire/system-simple.md and the job file, notes_path, agent/llm (+ --model M, or --llm LINE as it is),
+#            beside it <template>.from (aos9-switch mark's lines) and <template>.hire (one line of JSON: all it was
+#            given), and a line in ROOT/persist/K/slots.jsonl.
+#            U: the root of the kernel (or of an agent that is a kernel) to start it under; K: that kernel's name
+#            (main, alt, ...), used for the folders only. B: the root of the agent it reports to.
+#            Without --go: nothing is started; prints the line that starts it. --go: runs it (kernel exec --cwd, or
+#            kernel start when the same employee was there before) and prints its proc id and root. While it runs,
+#            new without --go makes its template and folder again only (the running one keeps its saved system).
+#            Refused: names other than letters, digits, - and _; a proc D-N under U that is not this employee; U
+#            not a kernel (an agent: "aos req U ext add kernel" first, doc/agent.md). --limit N: a warning when the
+#            kernel's ledger would have more than N open lines; it goes on all the same.
+#   park <root> [--timeout S]    asks the employee to wrap up (progress into notes.md and cabinet/, status "idle,
+#            waiting", answer "done"), then compacts it (fsm: agent compact; eca: says how to do it yourself); the
+#            proc keeps running; a line state "parked" in the ledger
+#   fire <root> [--no-notes] [--timeout S]    the same wrap-up (not with --no-notes), then kernel kill; a line state
+#            "closed". The folders stay: new with the same names brings the same employee back, memory and all.
+#   slots [--kernel K]     the open lines of the ledger (the last line of each root is not "closed"), one a line
+# env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (the repo named in the job prompt; default
+#      the repo this script is in, else ~/repo/aos), AOS_AGENT_SELF (written as "by" in the ledger; none: "shell")
+# --dry-run: says what it would do; writes nothing, starts nothing (it still asks U which procs it has).
+# exit: 0 done, 1 a step failed (an "error:" line on stdout), 2 bad use.
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+PARTS = os.path.join(HERE, 'hire')
+NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')
+BASE_TOOLS = ('now', 'json_get', 'json_ls', 'index_view', 'mail_send', 'mail_ls', 'mail_show', 'read_file',
+              'list_dir', 'write_file')
+WRAP_UP = ('Wrap up (from your boss): write where this job stands into your notes.md (under 2 KB; move older things '
+           'into cabinet/, one file a matter), make your status file the one line "<who you are>: idle, waiting", '
+           'then answer with one line: done')
+
+
+class Bad(Exception):
+    def __init__(self, msg, rc=1):
+        super().__init__(msg)
+        self.rc = rc
+
+
+def say(msg):
+    print(f'aos9-hire: {msg}', flush=True)
+
+
+def warn(msg):
+    print(f'aos9-hire: warning: {msg}', flush=True)
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def usage_text():
+    out = []
+    with open(os.path.realpath(__file__), encoding='utf-8') as fh:
+        for i, line in enumerate(fh):
+            if i == 0:
+                continue
+            if not line.startswith('#'):
+                break
+            out.append(line[2:] if line.startswith('# ') else line[1:])
+    return ''.join(out)
+
+
+class Ctx:
+    def __init__(self, root, run, repo, dry):
+        self.root, self.run, self.repo, self.dry = root, run, repo, dry
+        self.home = os.path.join(root, 'home')
+        self.aos = os.path.join(self.home, 'bin', 'aos')
+
+    def req(self, *argv, timeout=30, stdin=None):
+        """aos req ARGV... -> (exit code, stdout+stderr). 125 = no aos, 124 = timed out."""
+        if not os.access(self.aos, os.X_OK):
+            return 125, f'no aos at {self.aos}'
+        try:
+            p = subprocess.run([self.aos, 'req', *argv], input=(stdin or '').encode(), stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return 124, f'aos req {" ".join(argv[:3])} ...: no answer in {timeout} s'
+        return p.returncode, p.stdout.decode('utf-8', 'replace').rstrip('\n')
+
+    def slots_file(self, kernel):
+        return os.path.join(self.root, 'persist', kernel, 'slots.jsonl')
+
+    def src_dir(self, kernel):
+        return os.path.join(self.run, 'src' if kernel == 'main' else f'src-{kernel}')
+
+
+# ----- the ledger -----
+def read_slots(path):
+    rows = []
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    rows.append(d)
+    except OSError:
+        pass
+    return rows
+
+
+def open_rows(rows):
+    """The last line of each root, when it is not closed, in the order the roots first came."""
+    last, order = {}, []
+    for r in rows:
+        k = r.get('root')
+        if k not in last:
+            order.append(k)
+        last[k] = r
+    return [last[k] for k in order if last[k].get('state') != 'closed']
+
+
+def append_slot(ctx, kernel, row):
+    f = ctx.slots_file(kernel)
+    if ctx.dry:
+        say(f'would add to {f}: {json.dumps(row)}')
+        return
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, 'a', encoding='utf-8') as fh:
+        fh.write(json.dumps(row) + '\n')
+    say(f'ledger {f}: {row["state"]} {row["root"]}')
+
+
+def find_slot(ctx, root):
+    """-> (kernel name, the last row of root) from any ROOT/persist/*/slots.jsonl, or (None, None)."""
+    base = os.path.join(ctx.root, 'persist')
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return None, None
+    for k in names:
+        rows = [r for r in read_slots(os.path.join(base, k, 'slots.jsonl')) if r.get('root') == root]
+        if rows:
+            return k, rows[-1]
+    return None, None
+
+
+# ----- the kernel to start under -----
+def kernel_procs(ctx, under, need_running):
+    """-> {id: (status, target)} of the kernel U. Bad(2) when U is not there, is not a kernel, or (need_running) does
+    not answer."""
+    if not os.path.isdir(under):
+        raise Bad(f'--under {under}: no such folder (the root of a kernel, or of an agent that is a kernel)', 2)
+    rc, out = ctx.req(under, 'kernel', 'ls', '-l')
+    if rc == 0:
+        procs = {}
+        for line in out.splitlines():
+            f = line.split('\t')
+            if f and f[0]:
+                procs[f[0]] = (f[1] if len(f) > 1 else '', f[2] if len(f) > 2 else '')
+        return procs
+    rs, st = ctx.req(under, 'state', timeout=5)
+    if rs == 0 and st.splitlines()[:1] == ['running']:
+        raise Bad(f'--under {under} answers but is not a kernel (kernel ls: exit {rc}). If it is an agent, make it '
+                  f'one first: aos req {under} ext add kernel ($AOS_HOME/doc/agent.md, "An agent under you"); '
+                  f'aos9-hire does not do that for you', 2)
+    reg = os.path.join(under, 'kernel', 'registry.json')
+    if need_running or not os.path.isfile(reg):
+        raise Bad(f'--under {under}: not a running kernel (kernel ls: exit {rc}: {out.splitlines()[-1] if out else ""})', 2)
+    try:
+        with open(reg, encoding='utf-8') as fh:
+            d = json.load(fh)
+        procs = {i: (e.get('status', ''), e.get('target', '')) for i, e in d.items()}
+    except (OSError, ValueError, AttributeError):
+        procs = {}
+    say(f'{under} does not answer; its procs read from {reg}')
+    return procs
+
+
+# ----- the files -----
+def relink_copy(ctx, src, dest):
+    """cp -a src dest, then each link (and agent/llm's first word) into the home made absolute through ROOT/home, so
+    a switch of ROOT/home moves them too (as aos9-switch templates does)."""
+    fh_ = os.path.realpath(ctx.home)
+    real_src = os.path.realpath(src)
+    shutil.copytree(src, dest, symlinks=True)
+    for d, dirs, files in os.walk(dest):
+        for n in dirs + files:
+            p = os.path.join(d, n)
+            if not os.path.islink(p):
+                continue
+            tg = os.readlink(p)
+            rel = os.path.relpath(p, dest)
+            ab = tg if tg.startswith('/') else os.path.normpath(os.path.join(real_src, os.path.dirname(rel), tg))
+            if ab == fh_ or ab.startswith(fh_ + '/'):
+                os.remove(p)
+                os.symlink(os.path.join(ctx.home, os.path.relpath(ab, fh_)), p)
+    lf = os.path.join(dest, 'agent', 'llm')
+    if os.path.isfile(lf) and not os.path.islink(lf):
+        with open(lf, encoding='utf-8') as fh:
+            lines = fh.read().splitlines()
+        words = lines[0].split(' ', 1) if lines else ['']
+        first = words[0]
+        ab = first if first.startswith('/') else os.path.normpath(os.path.join(real_src, 'agent', first))
+        if ab.startswith(fh_ + '/'):
+            lines[0] = os.path.join(ctx.home, os.path.relpath(ab, fh_)) + (' ' + words[1] if len(words) > 1 else '')
+            with open(lf, 'w', encoding='utf-8') as fh:
+                fh.write('\n'.join(lines) + '\n')
+
+
+def llm_line(base, model, line):
+    if line:
+        out = line
+    else:
+        w = base.split()
+        out_w, i = [], 0
+        while i < len(w):
+            if model and w[i] == '--model':
+                i += 2
+                continue
+            if model and w[i].startswith('--model='):
+                i += 1
+                continue
+            out_w.append(w[i])
+            i += 1
+        out = ' '.join(out_w)
+    if model and line and '--model' not in line.split():
+        out += f' --model {model}'
+    elif model and not line:
+        out += f' --model {model}'
+    return out
+
+
+def system_text(a, job, folder, boss, repo, userbox):
+    with open(os.path.join(PARTS, 'system-simple.md'), encoding='utf-8') as fh:
+        t = fh.read().split('\n', 1)[1].lstrip('\n')      # the first line says what the file is
+    t = t.replace('{{JOB}}', job.rstrip('\n'))
+    vals = {'NAME': a['name'], 'DEPT': a['dept'], 'KERNEL': a['kernel'], 'KIND': a['kind'],
+            'BOSS': boss or '(none given: answer whoever sent you the work)', 'FOLDER': folder,
+            'NOTES': os.path.join(folder, 'notes.md'), 'REPO': repo, 'USERBOX': userbox, 'ROOT': a['root_dir']}
+    for k, v in vals.items():
+        t = t.replace('{{' + k + '}}', v)
+    return t
+
+
+def make_template(ctx, a, tdir, folder, job_text):
+    """Builds the template at tdir (into tdir.new-<pid>, then put in place). -> its llm line."""
+    src = os.path.join(ctx.home, 'src', 'eca-claude' if a['kind'] == 'eca' else 'alice')
+    if not os.path.isdir(src):
+        raise Bad(f'no {src} (is {ctx.home} an install?)')
+    new = f'{tdir}.new-{os.getpid()}'
+    shutil.rmtree(new, ignore_errors=True)
+    try:
+        relink_copy(ctx, src, new)
+        ag = os.path.join(new, 'agent')
+        if a['kind'] == 'fsm':
+            # alice is a test agent: its demo tools, its test hook, its kernel and its eca part go; the ten base tools
+            tools = os.path.join(ag, 'tools')
+            shutil.rmtree(tools, ignore_errors=True)
+            os.makedirs(tools)
+            for t in BASE_TOOLS:
+                os.symlink(os.path.join(ctx.home, 'tool', 'base', t), os.path.join(tools, t))
+            shutil.rmtree(os.path.join(ag, 'hooks', 'before_tool'), ignore_errors=True)
+            shutil.rmtree(os.path.join(new, 'eca'), ignore_errors=True)
+            with open(os.path.join(new, 'meta.json'), 'w') as fh:
+                fh.write('{"ext": ["agent"]}\n')
+        for f in os.listdir(ag):
+            if f == 'system' or f.startswith('system.'):
+                os.remove(os.path.join(ag, f))
+        boss = a.get('boss') or ''
+        with open(os.path.join(ag, 'system.md'), 'w', encoding='utf-8') as fh:
+            fh.write(system_text(a, job_text, folder, boss, ctx.repo, os.path.join(ctx.run, 'user')))
+        with open(os.path.join(new, 'notes_path'), 'w') as fh:
+            fh.write(os.path.join(folder, 'notes.md') + '\n')
+        lf = os.path.join(ag, 'llm')
+        with open(lf, encoding='utf-8') as fh:
+            base = fh.read().splitlines()[0]
+        line = llm_line(base, a.get('model'), a.get('llm'))
+        with open(lf, 'w', encoding='utf-8') as fh:
+            fh.write(line + '\n')
+        if os.path.lexists(tdir):
+            shutil.rmtree(tdir)
+        os.rename(new, tdir)
+    except OSError as e:
+        shutil.rmtree(new, ignore_errors=True)
+        raise Bad(f'cannot make the template {tdir}: {e}')
+    return line
+
+
+def make_folder(ctx, a, folder, boss):
+    """The employee's folder: notes.md, cabinet/, status -- each only when it is not there (its memory is kept)."""
+    who = f'{a["dept"]}/{a["name"]}, a simple {a["kind"]} employee under kernel {a["kernel"]}'
+    files = {
+        'notes.md': (f'who I am: {who}; my root is $AOS_AGENT_SELF\n'
+                     f'who I report to: {boss or "(none given)"}\n'
+                     f'what I am doing now: nothing yet (hired {now()})\n'
+                     f'\n'
+                     f'More: {os.path.join(folder, "cabinet")}/ (one file a matter, English file names).\n'
+                     f'This file is at most 2 KB: when it gets longer, move the older things into cabinet/.\n'),
+        'status': f'{a["dept"]}/{a["name"]} ({a["kind"]}, kernel {a["kernel"]}), reports to {boss or "nobody given"}: '
+                  f'hired, waiting for work\n',
+    }
+    done = []
+    if ctx.dry:
+        for n in ('notes.md', 'cabinet/', 'status'):
+            p = os.path.join(folder, n)
+            say(f'would {"keep" if os.path.lexists(p.rstrip("/")) else "make"} {p}')
+        return
+    os.makedirs(os.path.join(folder, 'cabinet'), exist_ok=True)
+    for n, body in files.items():
+        p = os.path.join(folder, n)
+        if os.path.lexists(p):
+            done.append(f'{n} kept')
+            continue
+        with open(p, 'w', encoding='utf-8') as fh:
+            fh.write(body)
+        done.append(f'{n} made')
+    say(f'folder {folder}: {", ".join(done)}, cabinet/ there')
+
+
+# ----- the steps -----
+def take(args, i, flag):
+    if i + 1 >= len(args):
+        raise Bad(f'{flag} takes a value', 2)
+    return args[i + 1]
+
+
+def s_new(ctx, args):
+    a = {'kind': 'eca', 'model': None, 'llm': None, 'boss': None, 'limit': None, 'go': False}
+    keys = {'--kernel': 'kernel', '--under': 'under', '--dept': 'dept', '--name': 'name', '--job': 'job',
+            '--kind': 'kind', '--model': 'model', '--llm': 'llm', '--boss': 'boss', '--limit': 'limit'}
+    i = 0
+    while i < len(args):
+        if args[i] in keys:
+            a[keys[args[i]]] = take(args, i, args[i])
+            i += 2
+        elif args[i] == '--go':
+            a['go'] = True
+            i += 1
+        else:
+            raise Bad(f'new: unknown argument {args[i]} (see aos9-hire -h)', 2)
+    for k in ('kernel', 'under', 'dept', 'name', 'job'):
+        if not a.get(k):
+            raise Bad(f'new needs --{k}', 2)
+    for k in ('kernel', 'dept', 'name'):
+        if not NAME_RE.match(a[k]):
+            raise Bad(f'--{k} {a[k]!r}: only letters, digits, - and _', 2)
+    if a['kind'] not in ('eca', 'fsm'):
+        raise Bad(f'--kind {a["kind"]!r}: eca or fsm', 2)
+    for k in ('under', 'boss'):
+        v = a.get(k)
+        if v is not None and (not v.startswith('/') or re.search(r'\s', v)):
+            raise Bad(f'--{k} {v!r}: an absolute path without white space', 2)
+    for k in ('model', 'llm'):
+        v = a.get(k)
+        if v is not None and (not v.strip() or '\n' in v):
+            raise Bad(f'--{k} takes one line, not empty', 2)
+    if a['limit'] is not None and not a['limit'].isdigit():
+        raise Bad('--limit takes a number', 2)
+    under = os.path.normpath(a['under'])
+    if a.get('boss'):
+        a['boss'] = os.path.normpath(a['boss'])
+        if not os.path.isdir(a['boss']):
+            warn(f'--boss {a["boss"]}: no such folder now')
+    try:
+        with open(a['job'], encoding='utf-8') as fh:
+            job_text = fh.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Bad(f'--job {a["job"]}: cannot read it ({e})', 2)
+    if not job_text.strip():
+        raise Bad(f'--job {a["job"]} is empty', 2)
+    if not os.path.isdir(ctx.home) or not os.access(ctx.aos, os.X_OK):
+        raise Bad(f'{ctx.home} is not an install (no bin/aos)', 2)
+    a['root_dir'] = ctx.root
+
+    pid_ = f'{a["dept"]}-{a["name"]}'
+    tdir = os.path.join(ctx.src_dir(a['kernel']), pid_)
+    folder = os.path.join(ctx.root, 'persist', a['kernel'], a['dept'], a['name'])
+    proot = os.path.join(under, 'kernel', 'procs', pid_)
+    procs = kernel_procs(ctx, under, a['go'] and not ctx.dry)
+    back = False      # the same employee was there before (a proc pid_ from this template): start it again
+    running = False   # ... and it runs now (no --go: only its template and folder are made again)
+    if pid_ in procs or os.path.lexists(proot):
+        st, tg = procs.get(pid_, ('', ''))
+        if os.path.normpath(tg or '/') != tdir:
+            raise Bad(f'{pid_} is taken under {under} (by {tg or "a folder there"}); choose another --name or --dept', 2)
+        if st == 'running' and a['go']:
+            raise Bad(f'{pid_} is running under {under} already (from {tdir}); aos9-hire fire {proot} first', 2)
+        back = st != 'running'
+        running = st == 'running'
+    if os.path.lexists(tdir) and not os.path.isdir(tdir):
+        raise Bad(f'{tdir} is there and is not a folder', 2)
+
+    rows = read_slots(ctx.slots_file(a['kernel']))
+    opened = open_rows(rows)
+    has_open = any(r.get('root') == proot for r in opened)
+    if a['limit'] is not None and not has_open and len(opened) + 1 > int(a['limit']):
+        warn(f'kernel {a["kernel"]} would have {len(opened) + 1} open slots, over --limit {a["limit"]}; going on')
+
+    if ctx.dry:
+        say(f'would make the employee {pid_} ({a["kind"]}{", model " + a["model"] if a["model"] else ""}) under {under}')
+        make_folder(ctx, a, folder, a.get('boss'))
+        say(f'would {"make again" if os.path.isdir(tdir) else "make"} the template {tdir} from {ctx.home}/src/'
+            f'{"eca-claude" if a["kind"] == "eca" else "alice"}, and {tdir}.hire')
+    else:
+        make_folder(ctx, a, folder, a.get('boss'))
+        was = os.path.isdir(tdir)
+        line = make_template(ctx, a, tdir, folder, job_text)
+        say(f'template {tdir} {"made again" if was else "made"}; agent/llm: {line}')
+        if a['kind'] == 'fsm' and os.path.basename(line.split()[0]) == 'fake-llm':
+            warn(f'{pid_} has the fake model ({line}); give it a real one: --llm LINE, or later '
+                 f'aos req {proot} agent llm set ...')
+        rec = {'at': now(), 'from': 'eca-claude' if a['kind'] == 'eca' else 'alice',
+               'home': os.path.realpath(ctx.home), 'kind': a['kind'], 'model': a['model'], 'llm': line,
+               'kernel': a['kernel'], 'under': under, 'dept': a['dept'], 'name': a['name'], 'boss': a.get('boss'),
+               'job': os.path.realpath(a['job']), 'cwd': folder, 'notes': os.path.join(folder, 'notes.md')}
+        with open(tdir + '.hire', 'w', encoding='utf-8') as fh:
+            fh.write(json.dumps(rec) + '\n')
+        # aos9-switch's mark (its header): "from <src>", "notes <path>" -- so its templates step knows this one; an fsm
+        # gets no notes line (alice has no notes_path: templates would refuse it)
+        with open(tdir + '.from', 'w', encoding='utf-8') as fh:
+            fh.write(f'from {rec["from"]}\n' + (f'notes {rec["notes"]}\n' if a['kind'] == 'eca' else ''))
+    row = {'at': now(), 'root': proot, 'kind': a['kind'], 'model': a['model'], 'dept': a['dept'], 'name': a['name'],
+           'kernel': a['kernel'], 'by': os.environ.get('AOS_AGENT_SELF') or 'shell', 'state': 'hired'}
+
+    if back:
+        run_line = f'aos req {under} kernel start {pid_}'
+    else:
+        run_line = f'aos req {under} kernel exec --cwd {folder} {tdir}'
+    if not a['go'] or ctx.dry:
+        if not has_open:
+            append_slot(ctx, a['kernel'], row)
+        if running:
+            say(f'{pid_} is running: only its template and folder were made again; the running one keeps its own '
+                f'system, llm and tools (saved in its root; change them with aos req {proot} agent system set ...)')
+            return 0
+        if back:
+            say(f'{pid_} was here before (stopped): starting it again brings it back with its memory')
+        say(f'{"would start" if ctx.dry and a["go"] else "to start it"}: {run_line}')
+        say(f'to take it back before it starts: rm -r {tdir} {tdir}.from {tdir}.hire {folder} '
+            f'(and aos9-hire fire {proot} for the ledger)')
+        return 0
+    if back:
+        rc, out = ctx.req(under, 'kernel', 'start', pid_)
+        got = pid_ if rc == 0 else None
+    else:
+        rc, out = ctx.req(under, 'kernel', 'exec', '--cwd', folder, tdir)
+        got = out.splitlines()[-1] if rc == 0 and out else None
+    if not got:
+        raise Bad(f'{run_line} failed (exit {rc}): {out}; the folders are made, the ledger not written')
+    row['root'] = os.path.join(under, 'kernel', 'procs', got)
+    if row['root'] != proot or not has_open:
+        append_slot(ctx, a['kernel'], row)
+    say(f'started {got}: {row["root"]} (cwd {folder})')
+    print(got)
+    return 0
+
+
+def kind_of(ctx, root, row):
+    if row and row.get('kind') in ('eca', 'fsm'):
+        return row['kind']
+    rc, out = ctx.req(root, 'ext', 'ls', timeout=10)
+    return 'eca' if rc == 0 and 'eca' in out.split() else 'fsm'
+
+
+def wrap_up(ctx, root, timeout):
+    """Asks the employee to put its progress into its notes (queued after its current round). -> (ok, its answer)."""
+    argv = [root, 'agent', 'ask', '--queue', '-t', str(timeout)]
+    if os.environ.get('AOS_AGENT_SELF'):
+        argv += ['--from', os.environ['AOS_AGENT_SELF']]
+    rc, out = ctx.req(*argv, '--', WRAP_UP, timeout=timeout + 15)
+    return rc == 0, out
+
+
+def proc_args(args, flags):
+    """-> (root, {flag: value}) for park and fire."""
+    root, opt, i = None, {'timeout': '600', 'no-notes': False, 'kernel': None}, 0
+    while i < len(args):
+        f = args[i]
+        if f == '--no-notes' and 'no-notes' in flags:
+            opt['no-notes'] = True
+            i += 1
+        elif f in ('--timeout', '--kernel'):
+            opt[f[2:]] = take(args, i, f)
+            i += 2
+        elif f.startswith('-'):
+            raise Bad(f'unknown option {f} (see aos9-hire -h)', 2)
+        elif root is None:
+            root = f
+            i += 1
+        else:
+            raise Bad('give one employee root', 2)
+    if not root or not root.startswith('/'):
+        raise Bad('give the employee\'s root (absolute): <kernel>/kernel/procs/<dept>-<name>', 2)
+    if not opt['timeout'].isdigit():
+        raise Bad('--timeout takes seconds', 2)
+    if opt['kernel'] and not NAME_RE.match(opt['kernel']):
+        raise Bad('--kernel: only letters, digits, - and _', 2)
+    return os.path.normpath(root), opt
+
+
+def s_park(ctx, args):
+    root, opt = proc_args(args, ())
+    kernel, row = find_slot(ctx, root)
+    kernel = opt['kernel'] or kernel
+    if not kernel:
+        raise Bad(f'{root} is in no ledger (ROOT/persist/*/slots.jsonl); give --kernel K', 2)
+    rc, st = ctx.req(root, 'state', timeout=5)
+    if rc != 0 or st.splitlines()[:1] != ['running']:
+        raise Bad(f'{root} is not running (state: exit {rc}); nothing to park', 2)
+    kind = kind_of(ctx, root, row)
+    if ctx.dry:
+        say(f'would ask {root} to wrap up, then {"agent compact" if kind == "fsm" else "say how to compact it"}, '
+            f'and add a line "parked" to the ledger of kernel {kernel}')
+        return 0
+    ok, ans = wrap_up(ctx, root, int(opt['timeout']))
+    if not ok:
+        raise Bad(f'{root} did not answer the wrap-up: {ans}; not parked')
+    say(f'{root} answered the wrap-up: {ans.splitlines()[-1] if ans else "(nothing)"}')
+    if kind == 'fsm':
+        rc, out = ctx.req(root, 'agent', 'compact', timeout=int(opt['timeout']) + 15)
+        if rc == 0:
+            say(f'compacted: {out.splitlines()[-1] if out else ""}')
+        else:
+            warn(f'agent compact did not run (exit {rc}: {out.splitlines()[-1] if out else ""}); skipped')
+    else:
+        say(f'compact it yourself: open its screen (aos exec {root}/eca open -a) and type /compact there; '
+            f'aos9-hire does not put "/compact" in from outside (eca-a2a rule 8 blocks it while the screen is open, '
+            f'and the round then stays stuck: hole 188)')
+    r = dict(row or {}, at=now(), root=root, by=os.environ.get('AOS_AGENT_SELF') or 'shell', state='parked')
+    r.setdefault('kind', kind)
+    append_slot(ctx, kernel, r)
+    return 0
+
+
+def s_fire(ctx, args):
+    root, opt = proc_args(args, ('no-notes',))
+    kernel, row = find_slot(ctx, root)
+    kernel = opt['kernel'] or kernel
+    if not kernel:
+        raise Bad(f'{root} is in no ledger (ROOT/persist/*/slots.jsonl); give --kernel K', 2)
+    if row and row.get('state') == 'closed':
+        raise Bad(f'{root} is closed in the ledger of kernel {kernel} already', 1)
+    k, pid_ = root.rsplit('/kernel/procs/', 1) if '/kernel/procs/' in root else (None, None)
+    rc, st = ctx.req(root, 'state', timeout=5)
+    running = rc == 0 and st.splitlines()[:1] == ['running']
+    if ctx.dry:
+        say(f'would {"ask " + root + " to wrap up, then " if running and not opt["no-notes"] else ""}'
+            f'{"kernel kill " + str(pid_) + " under " + str(k) + ", " if running else ""}'
+            f'add a line "closed" to the ledger of kernel {kernel}')
+        return 0
+    if running:
+        if not k:
+            raise Bad(f'{root} is not <kernel>/kernel/procs/<id>: cannot tell its kernel', 2)
+        if not opt['no-notes']:
+            ok, ans = wrap_up(ctx, root, int(opt['timeout']))
+            if ok:
+                say(f'{root} answered the wrap-up: {ans.splitlines()[-1] if ans else "(nothing)"}')
+            else:
+                warn(f'{root} did not answer the wrap-up ({ans.splitlines()[-1] if ans else ""}); stopping it all the same')
+        rc, out = ctx.req(k, 'kernel', 'kill', pid_, timeout=30)
+        if rc != 0:
+            raise Bad(f'aos req {k} kernel kill {pid_} failed (exit {rc}: {out}); the ledger not written')
+        say(f'stopped {pid_} under {k}')
+    else:
+        say(f'{root} is not running; only the ledger changes')
+    r = dict(row or {}, at=now(), root=root, by=os.environ.get('AOS_AGENT_SELF') or 'shell', state='closed')
+    append_slot(ctx, kernel, r)
+    if row:
+        d = os.path.join(ctx.root, 'persist', kernel, str(row.get('dept')), str(row.get('name')))
+        say(f'kept: {d} and its template (new with the same names brings it back, memory and all)')
+    return 0
+
+
+def s_slots(ctx, args):
+    kernel = None
+    if args[:1] == ['--kernel'] and len(args) == 2:
+        kernel = args[1]
+    elif args:
+        raise Bad('usage: aos9-hire slots [--kernel K]', 2)
+    base = os.path.join(ctx.root, 'persist')
+    try:
+        names = [kernel] if kernel else sorted(os.listdir(base))
+    except OSError:
+        names = []
+    total = 0
+    lines = []
+    for k in names:
+        for r in open_rows(read_slots(os.path.join(base, k, 'slots.jsonl'))):
+            total += 1
+            lines.append(f'{k}\t{r.get("state")}\t{r.get("kind")}\t{r.get("model") or "-"}\t{r.get("at")}\t'
+                         f'{r.get("by")}\t{r.get("root")}')
+    print(f'{total} open' + (f' (kernel {kernel})' if kernel else ''))
+    for line in lines:
+        print(line)
+    return 0
+
+
+def main(argv):
+    if argv[:1] in (['-h'], ['--help']):
+        sys.stdout.write(usage_text())
+        return 0
+    root = os.environ.get('AOS9_ROOT') or os.path.join(os.path.expanduser('~'), 'aos9')
+    run = os.environ.get('AOS9_RUN') or ''
+    repo = os.environ.get('AOS9_REPO') or ''
+    dry = False
+    rest = []
+    i = 0
+    while i < len(argv):
+        f = argv[i]
+        if f in ('--root', '--run', '--repo'):
+            v = take(argv, i, f)
+            if f == '--root':
+                root = v
+            elif f == '--run':
+                run = v
+            else:
+                repo = v
+            i += 2
+        elif f == '--dry-run':
+            dry = True
+            i += 1
+        elif f in ('-h', '--help'):
+            sys.stdout.write(usage_text())
+            return 0
+        else:
+            rest.append(f)
+            i += 1
+    if not rest:
+        raise Bad('no step given: new, park, fire or slots (see aos9-hire -h)', 2)
+    if not repo:
+        top = os.path.dirname(os.path.dirname(HERE))
+        repo = top if os.path.isdir(os.path.join(top, '.git')) else os.path.join(os.path.expanduser('~'), 'repo', 'aos')
+    root = root.rstrip('/') or '/'
+    run = (run or os.path.join(root, 'run')).rstrip('/')
+    for p in (root, run, repo):
+        if not p.startswith('/') or re.search(r'\s', p):
+            raise Bad(f'{p}: the root, run and repo are absolute paths without white space', 2)
+    if not os.path.isdir(root):
+        raise Bad(f'{root} is not a folder (the aos9 root)', 2)
+    ctx = Ctx(root, run, repo, dry)
+    step, args = rest[0], rest[1:]
+    steps = {'new': s_new, 'park': s_park, 'fire': s_fire, 'slots': s_slots}
+    if step not in steps:
+        raise Bad(f'unknown step {step}: new, park, fire or slots (see aos9-hire -h)', 2)
+    return steps[step](ctx, args)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Bad as e:
+        print(f'error: aos9-hire: {e}')
+        sys.exit(e.rc)

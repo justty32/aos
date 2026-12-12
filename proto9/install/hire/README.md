@@ -1,0 +1,94 @@
+aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡單積木」員工（自己的夾、自己的範本、職務 prompt、連線帳一行）。
+
+# proto9/install/hire：起一隻員工
+
+← [proto9/install](../README.md)｜腳本：[aos9-hire](../aos9-hire)（`aos9-hire -h` 有全文）｜測試：[test-hire.sh](../test-hire.sh)
+
+12-12 第 453 段「第一段成果」第 3 步（線 alt-hire-1212）。不改規範：`kernel exec` 只收 `--cwd` 一個參數，所以在 exec 之前，用這支腳本把這隻員工自己的範本夾與它的夾備好。
+
+**員工不是預設常駐**（董事長 12-12 第 456 段）：常駐的只有兩個窗口；其他員工有活才起（`new --go`），做完若留著更順更省就 `park`（整理筆記、壓縮、留著待命），不要了就 `fire`（整理筆記後停掉）。
+
+## 這夾的檔
+
+- `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2 KB 內。
+- `job-recorder.md`：職務範例，thinking 部門的記錄員（收三欄 → `quotes append` → 回段號給寄件人並轉另一個窗口）。
+
+`--job` 檔的全文原樣放進第 2 段；放進去之後跟其他段一起代換佔位字，所以職務檔裡也可以寫 `{{REPO}}`（repo 的絕對路徑）、`{{FOLDER}}`、`{{NOTES}}`、`{{ROOT}}`、`{{USERBOX}}`。
+
+## 放在哪
+
+| 東西 | 位置 | 誰寫 |
+|---|---|---|
+| 員工的夾＝它的 cwd | `ROOT/persist/<kernel>/<部門>/<名字>/` | 腳本建；之後歸員工 |
+| └ `notes.md` | L1 小筆記本：開頭三行 `who I am:`／`who I report to:`／`what I am doing now:`，再一行指到 `cabinet/`；上限 2 KB，超過把舊的搬進 cabinet | 腳本只在沒有時寫初值，**已有就不碰** |
+| └ `cabinet/` | L2 小櫃子：一件事一個檔、檔名英文 | 員工 |
+| └ `status` | 一行：我是誰、歸誰管、現在在做什麼（`cat` 就看懂） | 腳本寫初值（沒有時），之後員工 |
+| 員工自己的範本夾 | `RUN/src/<部門>-<名字>/`（kernel `main`）、`RUN/src-<kernel>/<部門>-<名字>/`（其他 kernel；照現有 `run/src`、`run/src-alt` 的慣例） | 腳本；每次 `new` 重做 |
+| 範本的來歷 | 範本旁的 `<範本夾>.from`（`aos9-switch` 的格式）與 `<範本夾>.hire`（一行 JSON） | 腳本 |
+| 連線帳 | `ROOT/persist/<kernel>/slots.jsonl` | 腳本；之後子 agent 的 hook 也寫 |
+
+proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs/<部門>-<名字>`。
+
+範本夾的內容：eca 型從 `ROOT/home/src/eca-claude` 抄（`.exec`、`.aosm`、`meta.json`、`agent/`、`eca/` 照舊），fsm 型從 `ROOT/home/src/alice` 抄（拿掉示範工具、測試用的 `before_tool` hook、`eca/` 與 kernel，掛 base 十支）。所有連結與 `agent/llm` 第一個字都改成經 `ROOT/home` 的絕對路徑（跟 `aos9-switch templates` 一樣），換版只換 `ROOT/home` 連結就跟著走。改三處：`agent/system.md`（五段）、`notes_path`（員工夾裡 notes.md 的絕對路徑）、`agent/llm`（有 `--model` 加在後面；`--llm` 給整行）。
+
+### `.from` 與 `.hire`
+
+範本旁兩個小檔：`<範本夾>.from` 照 `aos9-switch mark` 的格式（eca 型兩行 `from eca-claude`、`notes <notes.md 的絕對路徑>`；fsm 型只有 `from alice`，因為 alice 沒有 `notes_path`，記了筆記 `templates` 會拒絕），`<範本夾>.hire` 是一行 JSON，記這次給的全部參數（`at`、`from`、`home`、`kind`、`model`、`llm`、`kernel`、`under`、`dept`、`name`、`boss`、`job`、`cwd`、`notes`）。
+
+寫 `.from` 是因為 `aos9-switch templates` 對「有 `.exec`、沒 `.from`」的範本會報 error、退 1，`all` 就停在重起之前。代價：換版時 `templates` 會照 `.from` 從 home 重抄，員工的範本變回通用的（五段 prompt 與 `--model` 不見，fsm 變回 alice）。**跑著或停著的員工不受影響**：agent 的 system、llm、工具、hook 存在它自己根底下的 `agent/save.json`，再起來時蓋過範本（`test-hire.sh` 第 6 節驗過）；只有 fsm 型再起來時照範本的 meta 帶擴充，會多帶 kernel。換版後要把範本做回來，用 `.hire` 裡的參數再跑一次 `new`（不帶 `--go`；它在跑也行，只重做範本與夾，不動那隻）。
+
+## slots.jsonl
+
+一行一個 JSON，只追加、不改舊行：
+
+    {"at": "2026-12-12T05:29:23Z", "root": "<上層>/kernel/procs/think-rec", "kind": "eca", "model": "haiku",
+     "dept": "think", "name": "rec", "kernel": "main", "by": "shell", "state": "hired"}
+
+- `kind`：`eca`、`fsm`；之後子 agent 的 hook 寫 `subagent`。`by`：`$AOS_AGENT_SELF`，殼裡叫的寫 `shell`。
+- `state`：`hired`（`new`）、`parked`（`park`）、`closed`（`fire`）。同一個 `root` 以最後一行為準；不是 `closed` 的算「開著」（`parked` 也算）。
+- 不帶 `--go` 時 `root` 是將來的根；`--go` 寫的是 kernel 真的回的根。同一個根已經開著時，再 `new` 不多寫一行。
+- 只記不擋：`--limit N` 超過時印一行 warning，照樣做。
+
+## 用法
+
+```sh
+H=~/repo/aos/proto9/install/aos9-hire        # 還沒裝進 home 前，直接從 repo 跑
+# 起 thinking 部門的記錄員，掛在 main 的 repo-aos 底下，上層是 main 的 eca（先不起，看一眼再起）
+$H new --kernel main --under ~/aos9/run/main/kernel/procs/repo-aos --dept thinking --name recorder \
+   --model haiku --job ~/repo/aos/proto9/install/hire/job-recorder.md --boss ~/aos9/run/main/kernel/procs/main
+$H new …同上… --go                            # 真的起：印 proc id 與根
+$H slots                                      # 每個帳上開著幾條、逐行列
+$H park ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder   # 整理筆記、壓縮、留著
+$H fire ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder   # 整理筆記、停掉
+```
+
+`--root`、`--run` 可以指到暫存根（測試用）；`--dry-run` 什麼都不寫，只說會做什麼。名字、部門、kernel 名只准英數與 `-`、`_`。
+
+`--under` 是一隻 agent、還不是 kernel 時，腳本不替它 `ext add kernel`，印 error 退 2：先 `aos req <它> ext add kernel`（`$AOS_HOME/doc/agent.md`「An agent under you」）。
+
+**模型分級**（董事長 12-12 第 456 段；`--model` 照舊由人給，腳本不寫死）：
+
+| 用途 | 聰明 | 普通 | 笨 |
+|---|---|---|---|
+| 寫程式 | fable | opus | sonnet |
+| 記錄、查詢 | fable | sonnet | haiku |
+
+記錄員是記錄查詢的「笨」那一級，所以例子用 `--model haiku`。
+
+## 收尾：park 與 fire
+
+- `park <根> [--timeout S]`：對它 `agent ask --queue`（排在它手上那輪之後）一句固定的英文：把進度整理進 notes.md（2 KB 內）與 cabinet/、status 改成 idle, waiting、回一行 done。回了以後：fsm 型接著 `agent compact`（沒掛 compact 擴充就 warning 跳過）；eca 型**不從外面壓**，印一行 `compact it yourself: …`——畫面開著時投 `/compact` 會被 eca-a2a 第 8 條擋下、那輪卡住（洞 188），所以請人進畫面自己打 `/compact`。帳上加一行 `parked`。不停那隻 proc。沒在跑、沒答：error，不記 parked。
+- `fire <根> [--no-notes] [--timeout S]`：先做同樣的整理（`--no-notes` 跳過；沒答只印 warning，照樣停），再對它的 kernel `kernel kill <id>`，帳上加一行 `closed`。沒在跑的只記帳。
+- **fire 不刪任何東西**：員工夾（notes.md、cabinet/、status）與範本夾都留著。之後同名 `new --go` 就是把同一個人請回來：kernel 名單裡還有那隻（stopped），腳本改用 `kernel start <id>`，對話、信、system 與 llm 都是原來那份，筆記不被覆蓋。
+- 真的要清掉：停了以後，人自己刪這兩個夾（加上範本旁的 `.from`、`.hire`）：`ROOT/persist/<kernel>/<部門>/<名字>/`、`RUN/src[-<kernel>]/<部門>-<名字>/`；kernel 名單那筆用 `aos req <上層> kernel rm <id>`。腳本不刪。
+
+## 已知限制
+
+- **信任**：eca 的 cwd 在 `ROOT/persist/…`，Claude Code 沒信任過那個夾時，第一次開畫面會停在信任詢問（洞 176、185），答之前畫面裡的 hook 不跑、外面的話投不進去。`-p` 那條路（沒開畫面時）不問。腳本不寫任何帳號設定；要人做的一步：用那個 kernel 的帳號，在 `ROOT/persist`（或 `ROOT/persist/<kernel>`）開一次 Claude Code 答「信任」——底下的夾跟著信任（`eca.sh` 記過 `/tmp` 底下同樣的情形）；或第一次 `aos exec <根>/eca open -a` 時答一次。
+- **compact 後先讀 notes.md**：cwd 不在 repo，repo 的 `CLAUDE.md` 與 `.claude/settings.json`（壓縮後重讀）都不載入；現在只靠 system 第 4 段那句話（system 是 `--append-system-prompt` 帶進去的，壓縮後還在）。
+- **eca 從外面壓不了**（見上面 park）。
+- 員工的範本每次 `new` 都重做，但已經起過的那隻（包括 fire 後請回來的）用的是它自己存下的 system 與 llm，不會跟著範本換；要換用 `aos req <根> agent system set`、`agent llm set`。
+- 換版的 `aos9-switch templates` 會把員工範本重抄成通用的（見上面「`.from` 與 `.hire`」）。
+- `--under` 不在跑時（沒給 `--go`）改讀它的 `kernel/registry.json` 判斷撞名；`--go` 一定要它在跑。
+- 只記不擋：連線數超過只印 warning；namespace 沒做，「不碰別人的夾」只靠 prompt（fsm 的 `write_file` 只准寫 cwd 底下是唯一有程式擋的）。
+- 腳本與這夾還沒進 `install`（裝出來的 home 裡沒有）；在那之前從 repo 路徑跑，它照自己所在的位置找 `hire/`。
