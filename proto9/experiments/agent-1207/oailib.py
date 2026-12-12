@@ -92,7 +92,7 @@ def to_tools(tooldefs):
 def from_reply(full, msg):
     """An OpenAI reply (the whole JSON and its choices[0].message) -> one llm reply {"text", "calls"?, "usage"?}: usage
     from prompt_tokens and completion_tokens, plus "cached" when the proxy says how many prompt tokens came from its cache
-    (llm rule 7, agent rule 38, llm kernel rule 11)."""
+    (llm rule 7, agent rule 38, llm kernel rule 11), the same number as "cache_read" too (agent rule 38, 0.11.0)."""
     calls = []
     for i, tc in enumerate(msg.get('tool_calls') or []):
         f = tc.get('function') or {}
@@ -108,6 +108,7 @@ def from_reply(full, msg):
     if isinstance(u, dict) and isinstance(u.get('prompt_tokens'), int) and isinstance(u.get('completion_tokens'), int):
         out['usage'] = {'in': u['prompt_tokens'], 'out': u['completion_tokens']}     # in: whatever OpenAI counts (rule 38)
         c = (u.get('prompt_tokens_details') or {}).get('cached_tokens') if isinstance(u.get('prompt_tokens_details'), dict) else None
-        if isinstance(c, int):
+        if isinstance(c, int):      # the prompt tokens read from the cache: also cache_read (agent rule 39 adds it up)
             out['usage']['cached'] = c
+            out['usage']['cache_read'] = c
     return out

@@ -6,18 +6,26 @@ aos agent・執行中的本體 第38～61條（用量；被停時還在等的；
     38.llm回覆的 "usage"（第15條、llm介面第7條、llm kernel 第11條）：agent讀它。
         不是物件、或in、out不是0以上的整數，當沒帶，不算錯（這則回覆照樣用）。別的鍵（例如 "cached"）原樣留著、不看。
         in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
+        llm知道的話可以多帶下面五個鍵，都是0以上的整數；agent照第39、40條用，不是0以上整數的那個鍵當沒帶（這則usage照樣用）：
+            cache_read：讀快取的輸入；cache_write：寫進快取的輸入；fresh：沒走快取的輸入。
+            calls：這一次裡跟模型來回了幾趟（例如CLI轉接的一次，裡面CLI自己叫工具，來回好幾趟）。
+            ctx：最後那一趟送進去的整份有多大，就是對話現在多大。in可能是每一趟加起來的（例如eca的CLI轉接），比ctx大好幾倍。
         沒帶就是不知道：agent不自己估，不補0。
         用量不放進history的那一則：history ls -j、送給llm的history都跟以前一樣。
     39.agent自己記兩樣：
         last：最近一次問模型的usage，原樣；那一次沒帶就是不知道。
-        total：從這隻agent第一次起來到現在，問成了幾次（返回碼0、回覆讀得懂）、其中幾次帶了usage、in與out各加起來多少。別的鍵不加。
+        total：從這隻agent第一次起來到現在，問成了幾次（返回碼0、回覆讀得懂）、其中幾次帶了usage、in與out各加起來多少。
+            cache_read、cache_write、fresh（第38條）帶了的也各加起來，沒帶的那次不加；一次都沒帶過的不列。別的鍵不加。
         兩樣都存進本體，加進第26條接著用的那一串：停了再起接著算。沒有歸零的指令。
     40.X agent tokens：印兩行。
             last TAB in TAB out
             total TAB 次數 TAB in TAB out
         不知道的寫 -（last不知道；total裡一次usage都沒有）。有幾次沒帶usage，多印第三行 (N calls without usage)。
-        last的in大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
-        -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}。
+        兩行的out後面，第38條那五個鍵知道的再多印，一樣用TAB隔開，不知道的不印：
+            cache read R write W（兩個都不知道就整欄不印）、fresh F；last再多 calls N、ctx N。例如
+            last TAB 242877 TAB 1237 TAB cache read 240326 write 2541 TAB fresh 10 TAB calls 5 TAB ctx 48000
+        last的ctx（沒有ctx才看in）大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
+        -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}；total加過cache_read、cache_write、fresh的，多帶那幾個鍵。
         跟llm kernel 第13條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
         這版只有最近一次與累計；要看更多（例如按天、按模型）以後再開新版。
     41.內建事件 llm：問完一次模型（返回碼0、回覆讀得懂）就發。事件JSON：{"agent", "sec": 花了幾秒（可以有小數）}；回覆有讀得懂的usage（第38條）就多帶 "usage": 原樣；讀不懂的當沒帶，事件也不帶。

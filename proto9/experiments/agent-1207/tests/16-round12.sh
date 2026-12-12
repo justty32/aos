@@ -76,6 +76,22 @@ xt "16.1 agent rule 39: kept across a restart (kernel kill, start): tokens the s
 c "16.1 ... (the same)" [ "$OUT" = "$TOK" ]
 xt "16.1 ... and it counts on from there" 0 '' "$C" "$PU" agent ask 'usage 1 1'
 xt "16.1 ... (7 calls)" 0 "^total${TAB}7${TAB}" "$C" "$PU" agent tokens
+# agent 0.11.0 (user 12-12 paragraphs 464, 465): cache_read, cache_write, fresh, calls, ctx -- kept in last, the first three added up in total, printed by tokens
+xt "16.1b agent rule 38 (0.11.0): a usage with cache_read, cache_write, fresh, calls, ctx -> answered" 0 '^echo: usage 242877 1237' "$C" "$PU" agent ask 'usage 242877 1237 cache_read=240326 cache_write=2541 fresh=10 calls=5 ctx=48000'
+xt "16.1b agent rule 40: tokens prints them after in and out (only those known)" 0 '' "$C" "$PU" agent tokens
+c "16.1b ... last: cache read/write, fresh, calls, ctx; total: cache read/write, fresh (added up from the first call that had them)" [ "$(printf '%s\n' "$OUT" | head -2)" = "$(printf 'last\t242877\t1237\tcache read 240326 write 2541\tfresh 10\tcalls 5\tctx 48000\ntotal\t8\t%s\t%s\tcache read 240326 write 2541\tfresh 10' $(( $(printf '%s\n' "$TOK" | sed -n 2p | cut -f3) + 1 + 242877)) $(( $(printf '%s\n' "$TOK" | sed -n 2p | cut -f4) + 1 + 1237)))" ]
+xt "16.1b ... a call with cache_read only: last shows that, total adds it (write, fresh stay)" 0 '' "$C" "$PU" agent ask 'usage 5 1 cache_read=4'
+x "$C" "$PU" agent tokens
+c "16.1b ... (last 5 1 cache read 4; total cache read 240330 write 2541, fresh 10)" bash -c '[ "$(printf "%s\n" "$0" | sed -n 1p)" = "$(printf "last\t5\t1\tcache read 4")" ] && printf "%s\n" "$0" | sed -n 2p | grep -q "$(printf "\tcache read 240330 write 2541\tfresh 10\$")"' "$OUT"
+xt "16.1b agent rule 40: tokens -j: last as it is, total with cache_read, cache_write, fresh" 0 '' "$C" "$PU" agent tokens -j
+c "16.1b ... (the JSON)" python3 -c 'import json,sys; d=json.loads(sys.argv[1]); t=d["total"]; assert d["last"] == {"in": 5, "out": 1, "cache_read": 4} and (t["calls"], t["cache_read"], t["cache_write"], t["fresh"]) == (9, 240330, 2541, 10), d' "$OUT"
+c "16.1b agent rule 41: the event llm carries the usage as it is (calls, ctx too)" waitfor "je 'any(ev == \"llm\" and e.get(\"usage\", {}).get(\"ctx\") == 48000 and e[\"usage\"].get(\"calls\") == 5 for ev, e in L)'"
+"$C" "$K" kernel kill "$IU"
+python3 -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); [d["usage"].pop(k) for k in ("cache_read", "cache_write", "fresh")]; json.dump(d, open(f, "w"))' "$PU/agent/save.json"
+"$C" "$K" kernel start "$IU"; waitfor '[ -S "$PU/.sock" ]'
+xt "16.1b agent rule 39: a save.json from before 0.11.0 (no cache_read, cache_write, fresh in its usage) is read: tokens as before" 0 "^total${TAB}9${TAB}[0-9]+${TAB}[0-9]+\$" "$C" "$PU" agent tokens
+"$C" "$PU" agent ask 'usage 3 1 fresh=3' > /dev/null
+xt "16.1b ... and it adds on from there (fresh 3 only)" 0 "^total${TAB}10${TAB}[0-9]+${TAB}[0-9]+${TAB}fresh 3\$" "$C" "$PU" agent tokens
 
 # --- extension compact 0.1.0 ---
 newagent; PK=$P; IK=$ID
@@ -160,3 +176,7 @@ c "16.2 ... hung on llm with the line 50 ($PKA/agent/compact_at): below it, noth
 "$C" "$PKA" agent ask 'usage 100 1 over' >/dev/null
 c "16.2 ... a call with in 100 > 50: the hook calls compact (-k 6: 6 kept; 4 replaced, or 3 when it came before the round ended)" waitfor "je 'any(ev == \"compacted\" and e[\"agent\"] == \"$PKA\" and e[\"kept\"] == 6 and e[\"replaced\"] in (3, 4) for ev, e in L)'" 100
 c "16.2 ... once (the summary's own llm event, \"compact\": true, is left alone)" bash -c 'sleep 1; [ "$(grep -c "\"agent\": \"$1\"" "$0")" = 1 ]' "$W/hooklog16" "$PKA"
+x "$C" "$PKA" agent ask 'usage 1000 1 ctx=10 big'
+c "16.2 compact_auto (agent 0.11.0, compact 0.2.2 rule 8): a usage with ctx is judged by ctx: in 1000 but ctx 10 (< 50) -> no compact" bash -c 'sleep 1; [ "$(grep -c "\"agent\": \"$1\"" "$0")" = 1 ]' "$W/hooklog16" "$PKA"
+x "$C" "$PKA" agent ask 'usage 1 1 ctx=100 deep'
+c "16.2 ... in 1 but ctx 100 (> 50) -> compact" waitfor "je 'sum(1 for ev, e in L if ev == \"compacted\" and e[\"agent\"] == \"$PKA\") == 2'" 100

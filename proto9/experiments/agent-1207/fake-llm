@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# fake-llm: a deterministic stand-in model (spec-1208 llm.md: stdin {"system","history","tools"} and the agent's extra "round", stdout {"text","calls"}, exit 3 = taken, no answer yet). When none of the round's sentences is among the user lines since the last assistant and no tool result is there (a parked round run again by ctl retry), it looks at the round's sentences instead; park / parkuntil look at the round's sentences only. "park" exits 3; "parkuntil PATH" exits 3 while PATH is not there; "extrakeys" adds keys to its reply; "show round|from". Looks at the user lines since the last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "slowonce PATH S" sleeps S s when PATH is not there (and makes it first: the next call does not sleep; agent rule 67 tests); "llmfail" exits 1; "badjson" prints junk; "show system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool results: ...". Its own argv (e.g. --model x) is shown with "show args". --fail always fails. --no-media fails when a history entry has a picture (media; llm rule 8), otherwise every picture in the history is read from its file and shown as " [image MIME NB]" after the reply (the summary's too). Usage (llm rule 7, agent rule 38): every reply carries "usage": {"in": <the history's JSON length / 4>, "out": <the text's length / 4, at least 1>}; "usage A B" in the user lines makes it {"in": A, "out": B}; "nousage" leaves it out; "badusage" sends one that is not readable. A request whose last user line starts with compact's "Write a summary of the conversation above" (extension compact rule 3) is answered with "summary of N entries: role:text / ..."; in that line "sumfail" exits 1, "sumpark" exits 3, "sumcalls" answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
+# fake-llm: a deterministic stand-in model (spec-1208 llm.md: stdin {"system","history","tools"} and the agent's extra "round", stdout {"text","calls"}, exit 3 = taken, no answer yet). When none of the round's sentences is among the user lines since the last assistant and no tool result is there (a parked round run again by ctl retry), it looks at the round's sentences instead; park / parkuntil look at the round's sentences only. "park" exits 3; "parkuntil PATH" exits 3 while PATH is not there; "extrakeys" adds keys to its reply; "show round|from". Looks at the user lines since the last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "slowonce PATH S" sleeps S s when PATH is not there (and makes it first: the next call does not sleep; agent rule 67 tests); "llmfail" exits 1; "badjson" prints junk; "show system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool results: ...". Its own argv (e.g. --model x) is shown with "show args". --fail always fails. --no-media fails when a history entry has a picture (media; llm rule 8), otherwise every picture in the history is read from its file and shown as " [image MIME NB]" after the reply (the summary's too). Usage (llm rule 7, agent rule 38): every reply carries "usage": {"in": <the history's JSON length / 4>, "out": <the text's length / 4, at least 1>}; "usage A B" in the user lines makes it {"in": A, "out": B} ("usage A B k=N ..." adds each key k with the number N, e.g. cache_read=9 ctx=5); "nousage" leaves it out; "badusage" sends one that is not readable. A request whose last user line starts with compact's "Write a summary of the conversation above" (extension compact rule 3) is answered with "summary of N entries: role:text / ..."; in that line "sumfail" exits 1, "sumpark" exits 3, "sumcalls" answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
 import json, os, re, sys, time
 
 args = sys.argv[1:]
@@ -33,13 +33,14 @@ if '--no-media' in args:      # an llm that takes no pictures (llm rule 8)
 
 
 def usage_for(text, joined):
-    m = re.search(r'\busage (\d+) (\d+)', joined)
+    m = re.search(r'\busage (\d+) (\d+)((?: [a-z_]+=\d+)*)', joined)
     if 'nousage' in joined:
         return {}
     if 'badusage' in joined:
         return {'usage': {'in': -1, 'out': 'many'}}
     if m:
-        return {'usage': {'in': int(m.group(1)), 'out': int(m.group(2))}}
+        return {'usage': {'in': int(m.group(1)), 'out': int(m.group(2)),
+                          **{k: int(v) for k, v in re.findall(r'([a-z_]+)=(\d+)', m.group(3))}}}
     return {'usage': {'in': len(json.dumps(hist)) // 4, 'out': max(1, len(text) // 4)}}
 
 

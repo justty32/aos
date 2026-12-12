@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：eca（external coding agent），一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.18.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.10.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.19.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.11.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     在哪裡收請求：只有X（字以eca開頭）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -83,4 +83,16 @@ aos eca agent 0.18.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.
     12.eca的llm（CLI轉接，第5條）問一次的上限，預設10800秒（三小時），不是agent・執行中的本體第67條的300秒：CLI在那一次裡自己做完整件事（叫工具、改檔），常常超過幾分鐘。
         是不是eca照第9條（以實際為準：llm是CLI轉接）。要改照agent・執行中的本體第67條（X agent llm timeout、S/agent/llm-timeout），設了的優先。
         逾時照agent・執行中的本體第67條：連CLI整組殺掉、算沒問成、寫log；再送時前面加那行提醒（CLI那邊的對話裡可能已經做了一半，提醒就是叫它先查）。
+        再送時畫面開著、照擴充eca-a2a投進畫面的，投進去的話前面一樣加那行提醒。
         compact問摘要的那一次也用這個上限（同第67條）。
+
+## 用量的紀錄
+
+    13.CLI轉接（第5條）每次拿到CLI回的一包用量（例如Claude Code的 claude -p --output-format json 回的JSON，裡面有usage），就在 X/eca/usage.jsonl 後面加一行（JSON）：
+            {"at": 這次完的時間（UTC，寫成 2026-12-12T07:30:00Z）, "sec": 這次花了幾秒（可以有小數）, "kind": "round" 或 "compact", "cli": CLI回的那包原樣，只拿掉回答本文（Claude Code的 "result"）}
+        kind：問一輪的是round；compact寫摘要那一次（擴充compact第3條，stdin不帶 "round"）是compact。CLI說這次失敗、可是有回用量的，照樣記。
+        CLI沒回這樣一包、或那包裡沒有用量：不記。畫面開著時投進畫面的（擴充eca-a2a）拿不到用量，不記。
+        檔案超過 1 MiB：先把它改名成 X/eca/usage.jsonl.1（原有的 .1 蓋掉，只留一份），再開新的寫這一行。
+        寫不進去不影響這一次：照樣回答，只在 X/log 寫一行警告。
+        CLI轉接回給agent的usage（agent・執行中的本體第38條），知道的帶上 cache_read、cache_write、fresh、calls、ctx；Claude Code的對法是實作。
+        這是給人與現況頁看的帳（例如距上次問模型多久、快取還熱不熱）；agent不讀它。

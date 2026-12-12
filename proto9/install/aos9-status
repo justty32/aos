@@ -21,7 +21,11 @@
 #                From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
 #                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
 #     employees  each ROOT/persist/<kernel>/<dept>/<name>/: its status line, notes.md size (over 2 KB marked),
-#                files in cabinet/, how long since status changed
+#                files in cabinet/, how long since status changed; and, when its proc root is known (the root of the
+#                last line with that dept and name in ROOT/persist/<kernel>/slots.jsonl) and has eca/usage.jsonl (eca
+#                rule 13): from its last line, how long since its last model call ("at", else the file time), warm or
+#                cold (cold: over 3600 s, the 1-hour prompt cache), ctx (the prefix of that call's last API round
+#                trip; - without iterations) and cache (cache read / all input of that call, in %)
 #     connections (slots)   each ROOT/persist/<kernel>/slots.jsonl: open lines (the last line of a root is not
 #                "closed", as aos9-hire slots counts), parked ones, and each open line
 #     mail to the person   the mailboxes under RUN/user/kernel/procs/: unread letters, how long the oldest waits, one
@@ -61,13 +65,15 @@ GIT_TIMEOUT = 5
 # (1 page title + 9 section titles + these 50 = 60)
 CAPS = {'summary': 5, 'version': 4, 'tree': 12, 'employees': 5, 'slots': 5, 'mail to the person': 4, 'cost': 6,
         'repo': 4, 'since last look': 5}
+CACHE_TTL = 3600      # employees: the 1-hour prompt cache of Claude Code (subscription, -p main conversation)
+USAGE_TAIL = 262144   # employees: the bytes read from the end of eca/usage.jsonl for its last line
 TITLES = {
     'summary': 'summary',
     'version': 'version (which install runs now; older homes you can go back to, newer ones not switched to yet)',
     'tree': 'tree (who runs under whom: id, kind, state, model, unread mail, screen; model "default": the CLI '
             'account\'s own)',
-    'employees': 'employees (one folder each: kernel, dept/name, notes.md size, cabinet files, status age, its status '
-                 'line)',
+    'employees': 'employees (one folder each: kernel, dept/name, notes.md size, cabinet files, status age; an eca\'s '
+                 'last model call, its prompt cache warm or cold, ctx, cache read %; its status line)',
     'slots': 'connections (slots: one line per agent or subagent that holds a model connection)',
     'mail to the person': 'mail to the person (letters waiting in your mailbox: no., from, status, title, time; never '
                           'the text)',
@@ -510,9 +516,55 @@ def employee_dirs(c):
     return res
 
 
+def slot_roots(c):
+    """(kernel, dept, name) -> the proc root of the last line with them in ROOT/persist/<kernel>/slots.jsonl."""
+    res = {}
+    base = os.path.join(c.root, 'persist')
+    for k in listdir(base):
+        try:
+            rows, _ = read_slots(os.path.join(base, k, 'slots.jsonl'))
+        except (OSError, UnicodeDecodeError):
+            continue
+        for r in rows:
+            if isinstance(r.get('root'), str) and r['root'].startswith('/'):
+                res[(k, r.get('dept'), r.get('name'))] = r['root']
+    return res
+
+
+def last_usage(root, now):
+    """The last line of ROOT/eca/usage.jsonl (eca rule 13) -> {at, age_s, cache: warm|cold, ctx, cache_pct}, or None."""
+    f = os.path.join(root, 'eca', 'usage.jsonl')
+    try:
+        with open(f, 'rb') as fh:
+            fh.seek(0, 2)
+            n = fh.tell()
+            fh.seek(max(0, n - USAGE_TAIL))
+            tail = fh.read().decode('utf-8', 'replace')
+        d = json.loads([x for x in tail.splitlines() if x.strip()][-1])
+        u = d['cli']['usage']
+        if not isinstance(u, dict):
+            return None
+    except (OSError, ValueError, IndexError, KeyError, TypeError):
+        return None
+    at = parse_at(d.get('at'))
+    at = at if at is not None else mtime(f)
+    w = lambda v: v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
+    fresh, cr, cw = w(u.get('input_tokens')), w(u.get('cache_read_input_tokens')), w(u.get('cache_creation_input_tokens'))
+    its = u.get('iterations')
+    ctx = None
+    if isinstance(its, list) and its and isinstance(its[-1], dict):
+        ctx = sum(w(its[-1].get(x)) for x in ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'))
+    agev = None if at is None else max(0, int(now - at))
+    return {'last_call_at': None if at is None else datetime.datetime.fromtimestamp(at, datetime.timezone.utc)
+            .strftime('%Y-%m-%dT%H:%M:%SZ'), 'last_call_age_s': agev,
+            'cache': None if agev is None else ('cold' if agev > CACHE_TTL else 'warm'), 'ctx': ctx,
+            'cache_pct': round(100 * cr / (fresh + cr + cw)) if fresh + cr + cw else None}
+
+
 def s_employees(c):
     now = time.time()
     data, rows = [], []
+    roots = slot_roots(c)
     for k, dept, name, f in employee_dirs(c):
         sp = os.path.join(f, 'status')
         line = first_line(sp)
@@ -523,11 +575,21 @@ def s_employees(c):
         e = {'kernel': k, 'dept': dept, 'name': name, 'folder': f, 'status': clean(line, 100) if line else None,
              'notes_bytes': nb, 'notes_over_2kb': nb is not None and nb > NOTES_MAX, 'cabinet_files': nc,
              'status_age_s': None if mt is None else int(now - mt)}
+        pr = roots.get((k, dept, name))
+        e['usage'] = last_usage(pr, now) if pr else None
         data.append(e)
+        u = e['usage']
         rows.append([k, f'{dept}/{name}', 'notes -' if nb is None else f'notes {nb}B' + (' over 2KB' if nb > NOTES_MAX
                                                                                           else ''),
-                     f'cabinet {"-" if nc is None else nc}', age(e['status_age_s']) if mt else '-',
-                     e['status'] or '(no status)'])
+                     f'cabinet {"-" if nc is None else nc}', age(e['status_age_s']) if mt else '-']
+                    + ([f'last call {age(u["last_call_age_s"])} ago', u['cache'] or '?',
+                        f'ctx {"-" if u["ctx"] is None else u["ctx"]}',
+                        f'cache {"-" if u["cache_pct"] is None else u["cache_pct"]}%'] if u else [None] * 4)
+                    + [e['status'] or '(no status)'])
+    if any(r[5] is not None for r in rows):      # the usage cells only when one employee has them
+        rows = [[x or '' for x in r] for r in rows]
+    else:
+        rows = [r[:5] + r[9:] for r in rows]
     base = os.path.join(c.root, 'persist')
     return data, (table(rows) or [f'(none: no {base} yet)' if not os.path.isdir(base) else '(none)'])
 

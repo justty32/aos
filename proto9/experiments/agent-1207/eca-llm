@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input + cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input not from the cache), calls (round trips: the CLI's usage.iterations) and ctx (the prefix of the last round trip); and every JSON the CLI gives back with a usage is kept, without its "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to usage.jsonl.1 first; a write that fails is one warning line in X/log, the round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import ecalib as E     # noqa: E402
 import ecamedia as M   # noqa: E402
 
 TAIL = 8               # lines of the CLI's own output kept in a failure
+USAGE_FILE = 'usage.jsonl'      # X/eca/usage.jsonl: every JSON of the CLI with a usage, without "result" (eca rule 13)
+USAGE_MAX = 1 << 20             # over 1 MiB: moved to usage.jsonl.1 (only one kept) before the next line
 
 
 def fail(rc, msg):
@@ -43,6 +46,49 @@ def into_screen(cli, req, root, wait):
 def tail(text):
     lines = [x for x in text.strip().splitlines() if x.strip()]
     return ' | '.join(lines[-TAIL:])[:1500]
+
+
+def num(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
+
+
+def claude_usage(u):
+    """Claude Code's usage -> the reply's "usage" (agent rule 38): in and out as before (in = input + cache read + cache
+    write, every API round trip of the turn added up), plus cache_read, cache_write, fresh; calls and ctx (the prefix of
+    the last round trip: its input + cache read + cache write) only when the CLI gives its iterations."""
+    fresh, cr, cw = num(u.get('input_tokens')), num(u.get('cache_read_input_tokens')), \
+        num(u.get('cache_creation_input_tokens'))
+    r = {'in': fresh + cr + cw, 'out': num(u.get('output_tokens')), 'cache_read': cr, 'cache_write': cw, 'fresh': fresh}
+    its = u.get('iterations')
+    if isinstance(its, list) and its:
+        r['calls'] = len(its)
+        last = its[-1] if isinstance(its[-1], dict) else {}
+        r['ctx'] = num(last.get('input_tokens')) + num(last.get('cache_read_input_tokens')) \
+            + num(last.get('cache_creation_input_tokens'))
+    return r
+
+
+def keep_usage(root, d, sec, kind):
+    """eca rule 13: one line in X/eca/usage.jsonl for a JSON of the CLI that has a usage (its "result", the answer, left
+    out). A write that fails does not fail the call: one warning line in X/log instead."""
+    if not root or not isinstance(d, dict) or not isinstance(d.get('usage'), dict):
+        return
+    line = json.dumps({'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'sec': sec, 'kind': kind,
+                       'cli': {k: v for k, v in d.items() if k != 'result'}}, ensure_ascii=False) + '\n'
+    f = os.path.join(root, 'eca', USAGE_FILE)
+    try:
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        if os.path.isfile(f) and os.path.getsize(f) > USAGE_MAX:
+            os.replace(f, f + '.1')
+        with open(f, 'a', encoding='utf-8') as fh:
+            fh.write(line)
+    except OSError as e:
+        try:      # not on stderr: the agent reads this program's stdout and stderr joined as the reply
+            with open(os.path.join(root, 'log'), 'a', encoding='utf-8') as fh:
+                fh.write(f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())} eca-llm: warning: the usage of this '
+                         f'call was not kept in {f} ({e.strerror or e})\n')
+        except OSError:
+            pass
 
 
 def main(argv):
@@ -87,6 +133,7 @@ def main(argv):
         if not on_stdin:
             cmd = cmd + ['--', text]
         try:
+            t0 = time.time()
             p = subprocess.run(cmd, input=text.encode() if on_stdin else b'', stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE)
             out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
@@ -104,6 +151,9 @@ def main(argv):
                 d = json.loads(out)
             except ValueError:
                 d = None
+            # eca rule 13: kept whether or not the turn went well (a turn that failed may have used tokens too); a round
+            # carries "round" (agent rule 29), compact's call for the summary does not (compact rule 3)
+            keep_usage(root, d, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
             if p.returncode != 0 or not isinstance(d, dict) or d.get('is_error'):
                 why = d.get('result') if isinstance(d, dict) else tail(err or out)
                 return fail(1, f'claude exited {p.returncode}: {str(why)[:1500]}')
@@ -114,9 +164,7 @@ def main(argv):
             reply = {'text': str(d.get('result') or '')}
             u = d.get('usage')
             if isinstance(u, dict) and isinstance(u.get('input_tokens'), int):
-                reply['usage'] = {'in': u['input_tokens'] + int(u.get('cache_read_input_tokens') or 0)
-                                  + int(u.get('cache_creation_input_tokens') or 0),
-                                  'out': int(u.get('output_tokens') or 0)}
+                reply['usage'] = claude_usage(u)
         elif cli == 'codex':
             thread = ''
             for line in out.splitlines():

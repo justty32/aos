@@ -1,6 +1,6 @@
 這份是 aos agent 的擴充 compact 的現在全文：對話太長時把前面一大段換成一則摘要；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
 
-aos agent 擴充 compact 0.2.1（需要 agent・執行中的本體 ≥ 0.8.0、proc ≥ 0.2.0）：
+aos agent 擴充 compact 0.2.2（需要 agent・執行中的本體 ≥ 0.11.0、proc ≥ 0.2.0）：
     compact：對話太長時，把前面一大段換成一則摘要。跟goal（擴充goal第1條）一樣是語法糖：ctl pause（agent・執行中的本體第7條）＋問一次自己的llm（agent・執行中的本體第14條）＋history summarize（agent・執行中的本體第13條）＋ctl resume（agent・執行中的本體第7條），再用emit（agent・執行中的本體第20條）發事件，沒有另外的機制。system不動。
         X agent compact [-k|--keep K] [指示]：壓一次，等做完才回。指示也可以走stdin（同goal set），是給寫摘要的模型看的（例如「檔案路徑與還沒做完的事都要留」）。
             指示寫在argv後面時，跟旗標怎麼分照agent・執行中的本體第1條（指示就是那條說的話）。
@@ -40,6 +40,7 @@ aos agent 擴充 compact 0.2.1（需要 agent・執行中的本體 ≥ 0.8.0、p
                 compact_failed：{"agent", "reason": 原因}
             沒有before_compact：要擋，掛-b在before_llm，看 "compact": true。
         8.規範不做自動壓：要的人自己掛hook（看用量的，見agent・執行中的本體第41條的llm事件）或用timer（timer 第2條）去叫 X agent compact。出廠附一支這樣的hook當語法糖；放哪、門檻怎麼帶、怎麼防重複觸發是實作，不在這份條文。
+            看用量判斷對話多長時，usage有ctx（agent・執行中的本體第38條）就看ctx，沒有才看in：in可能是一次裡每一趟加起來的（例如eca），比對話大好幾倍，會誤觸發。出廠那支照這樣看。
         9.沒有要存進本體的東西：停了再起時（agent・執行中的本體第26條）沒做完的compact不接著做，history照停時的樣子。
         10.（已拿掉）
         11.用量（agent・執行中的本體第39條）：

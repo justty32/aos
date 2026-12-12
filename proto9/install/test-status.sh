@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-status.sh: checks aos9-status on a scratch aos9 root (never ~/aos9) -- an empty root, then one installed and running (version, the tree and its states, unread mail, employees, slots, cost, --json, the 60-line page and --long), read only (and --mark writing persist/status-seen only), since last look, broken files, all without a model CLI.
+# test-status.sh: checks aos9-status on a scratch aos9 root (never ~/aos9) -- an empty root, then one installed and running (version, the tree and its states, unread mail, employees (an eca's prompt cache warm or cold from its eca/usage.jsonl), slots, cost, --json, the 60-line page and --long), read only (and --mark writing persist/status-seen only), since last look, broken files, all without a model CLI.
 # usage: proto9/install/test-status.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/s-<time>-XXXX/ (left in place)
 # It installs a home from the proto9 it is in (run it from a git archive copy). The repo section is checked against
 # STATUS_TEST_REPO (default ~/repo/aos when it is a git work tree; only read-only git is run there). Prints PASS/FAIL
@@ -194,6 +194,29 @@ printf '%s\n' "$E" | grep -qE '^  main +think/rec +notes [0-9]+B over 2KB +cabin
   && printf '%s\n' "$E" | grep -qE '^  main +ops/help +notes [0-9]+B +cabinet 0 +[0-9]+[sm] +ops/help \(fsm, kernel main' \
   && ! printf '%s\n' "$E" | grep 'ops/help' | grep -q 'over 2KB' && [ "$(printf '%s\n' "$E" | wc -l)" = 3 ] \
   && ok "2.5 employees: one line each (3), its status line, notes over 2 KB marked (only that one), cabinet files, status age" || no "2.5 employees" "$E"
+# an eca's prompt cache (eca rule 13: X/eca/usage.jsonl, its last line; the proc root from the slots ledger)
+UF=$K/kernel/procs/think-rec/eca/usage.jsonl
+uline() { python3 -c 'import json, sys, time
+it = [{"input_tokens": 2, "cache_read_input_tokens": 47326, "cache_creation_input_tokens": 672}]
+u = {"input_tokens": 10, "cache_read_input_tokens": 240326, "cache_creation_input_tokens": 2541, "output_tokens": 9, "iterations": it}
+if sys.argv[2] == "noit": del u["iterations"]
+print(json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - int(sys.argv[1]))), "sec": 1.5, "kind": "round", "cli": {"usage": u, "total_cost_usd": 0.1}}))' "$@"; }
+mkdir -p "${UF%/*}" && { uline 7200 it; uline 120 it; } > "$UF"
+E=$(st | sect employees)
+printf '%s\n' "$E" | grep -qE '^  main +think/rec +notes [0-9]+B over 2KB +cabinet 1 +[0-9]+[sm] +last call 2m ago +warm +ctx 48000 +cache 99% +think/rec: reading the quotes, then idle$' \
+  && printf '%s\n' "$E" | grep -E '^  main +ops/help ' | grep -qvE 'last call|warm|cold|ctx' && [ "$(printf '%s\n' "$E" | wc -l)" = 3 ] \
+  && ok "2.5b employees: an eca with eca/usage.jsonl: its last line -> last call 2m ago, warm (within 3600 s), ctx (the last round trip's prefix), cache read 99%; the others none of these" || no "2.5b usage" "$E"
+uline 3700 noit > "$UF"
+E=$(st | sect employees); J=$(st -j)
+printf '%s\n' "$E" | grep -qE '^  main +think/rec .* +last call 1h ago +cold +ctx - +cache 99% +think/rec: ' \
+  && printf '%s\n' "$J" | python3 -c 'import json, sys
+e = {(x["dept"], x["name"]): x for x in json.load(sys.stdin)["employees"]}
+u = e[("think", "rec")]["usage"]
+sys.exit(0 if u["cache"] == "cold" and u["ctx"] is None and u["cache_pct"] == 99 and 3650 < u["last_call_age_s"] < 3800 and u["last_call_at"].endswith("Z") and e[("ops", "help")]["usage"] is None else 1)' \
+  && ok "2.5c over 3600 s since its last call: cold; no iterations: ctx -; -j carries usage {last_call_at, last_call_age_s, cache, ctx, cache_pct} (null for the others)" || no "2.5c cold" "$E"
+rm -f "$UF"
+E=$(st | sect employees)
+! printf '%s\n' "$E" | grep -qE 'last call|warm|cold' && ok "2.5d no usage.jsonl anywhere: no such cells at all" || no "2.5d none" "$E"
 S=$(st | sect connections); H=$(hire slots | head -1)
 n=$(printf '%s\n' "$S" | sed -n 's/^  [a-z0-9_-]*: \([0-9]*\) open.*/\1/p' | awk '{ s += $1 } END { print s + 0 }')
 [ "$H" = "$n open" ] && [ "$n" = 3 ] && printf '%s\n' "$S" | grep -qx '  main: 3 open (0 parked)' && printf '%s\n' "$S" | grep -qE '^    eca +think/rec +haiku +hired +[0-9]+[sm]$' \
