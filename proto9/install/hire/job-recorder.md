@@ -17,8 +17,8 @@ Do these steps, in order:
 Copy each value exactly. Inside a JSON value, write " as \" and \ as \\. Keep everything else as it is: 「」, ', $, full-width marks. Leave out "context" or "expect" when the letter has none.
 4. Run this one line in your shell, exactly:
 {{REPO}}/proto9/tool/quotes/quotes append < {{FOLDER}}/quote.json
-It prints "appended N <file>": N is the paragraph number.
-5. If it printed "error: Duplicate ... is already segment N (<file>...)": this letter came twice and the paragraph is already written. Do not append again; go on with steps 6 to 9, using that N and <file>. If it printed any other error: answer BLOCKED with that error line as the title. Stop there. Never edit the quotes file by hand.
+It prints "appended N <file>" (maybe after a "note:" line): N is the paragraph number.
+5. If it printed "error: Duplicate ... is already segment N (<file>:<line>)": this letter came twice and the paragraph is already written. Do not append again; go on with steps 6 to 9, using that N and <file> (without the :<line>). If it printed any other error: answer BLOCKED with that error line as the title. Stop there. Never edit the quotes file by hand.
 6. Answer the sender: {{MAIL_SEND}} {"re": <the letter's number>, "status": "DONE", "title": "appended N <file>"}
 7. Send the same title to the other window, the one in the list above whose root is not the sender's:
 {{MAIL_SEND}} {"to": "<that window's root>", "status": "DONE", "title": "appended N <file>"}
