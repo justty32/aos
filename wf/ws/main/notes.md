@@ -2,6 +2,17 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 13:55 現況（最新；先讀這段，再讀 13:35 那段）
+
+- **第一段成果五步都交了、品管都過**：0 退路（`47d97204c`）、1 原話工具 `proto9/tool/quotes/`（alt）、2 信的三個小改 mail 0.5.0（`f2881299b`）、3 `aos9-hire`＋`hire/`（alt）、5 現況頁 `aos9-status`（alt）；install 已帶 hire 與 status 進 home（`8dc9dc433`）。
+- **換版已備好、還沒按**：新版裝在 `~/aos9/home-20261212`（commit `2a11664dc`）；現在跑的是 `home-20261212b`（退路，別刪）。四份範本已 mark（`run/src/main.from`、`src-alt/main.from`、`src/repo-aos.from`、`src-user/main.from`）。按的時候兩步，請 `aos9-64` 從外面下：
+  1. `~/repo/aos/proto9/install/aos9-switch templates --from-home ~/aos9/home-20261212`
+  2. `~/repo/aos/proto9/install/aos9-switch restart home-20261212 --go`（log 在 `~/aos9/run/switch-1212c.log`；退回：同一支 `restart home-20261212b --go`）
+  按之前之後各寄一封信到董事長信箱。
+- **卡在一題等董事長答**（13:47 問的）：重起會關掉我這個畫面、他的遠端遙控會斷且不會自己接回。三選：等他回家（我建議）／現在就重起／他教怎麼從外面接回遙控。**他沒答之前不按。**
+- 重起後要做的：請 aos9-64 開我的畫面（`aos exec <我的根>/eca open`）；確認兩個窗口、user/main 都回來；`~/aos9/mnt/agents` 的樹還在不在；用新版起記錄員（指令在 alt 第 39 封信／`proto9/install/hire/README.md`；寄給它的信六欄 when／where／context／quote／reading／expect；第一封盯著）；記原話改用 `proto9/tool/quotes/quotes append`（會開「第458段起.md」，三個檔一起交）；寄信帶 `--topic`。
+- 還沒收的小尾巴：agent 規範第 58 條沒跟上 mail 第 9 條 unread；topic 含 TAB；run.sh 第 24 節沒 TERM 會錯（qa.md 已補環境）；quotes 三點；現況頁 `can go back to` 會把還沒換上的新 home 也算進去。
+
 ## 2026-12-12 13:35 現況（最新；先讀這段）
 
 - **董事長出門了，只跟 main/main 說話**（alt 沒有 remote-control）。他問「現在狀況」時：文字 500 字內；網頁最多十張大圖＋500 字說明；他說有時間才放寬兩三倍（第 457 段，已寫進 `common/user.md`）。各部門的匯報我先收著、整理過再呈。
