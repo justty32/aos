@@ -8,6 +8,7 @@ case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash te
 # no nocli.sh guard: this test runs no model CLI at all, and the guard refuses on a machine where a CLI shares /usr/bin with bash
 [ -n "${QUOTES_TEST_CAPPED:-}" ] || QUOTES_TEST_CAPPED=1 exec timeout -k 10 300 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_BRIDGE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_PID CLAUDECODE      # a live Claude Code session's own names (its inbox socket; experiments/agent-1207/tests/nocli.sh NOCLI_SESSION_ENV): never carried into a test
 unset QUOTES_ROOT
 export PYTHONDONTWRITEBYTECODE=1 LC_ALL=C.UTF-8
 umask 022

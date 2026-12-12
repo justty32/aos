@@ -23,10 +23,11 @@ OPEN_WAIT = 600        # eca rule 1 (ours): eca open --wait with no number waits
 
 
 def tmux(root, *argv):
-    """tmux on the screen's own server (ecalib.tmux_argv: tmux -L <screen name>, never the user's default server)."""
+    """tmux on the screen's own server (ecalib.tmux_argv: tmux -L <screen name>, never the user's default server); the
+    server it starts keeps no Claude Code session's names in its env (E.FOREIGN_ENV)."""
     try:
-        p = subprocess.run(E.tmux_argv(root) + list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, timeout=20)
+        p = subprocess.run(E.tmux_argv(root) + list(argv), env=E.cli_env(), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 127, str(e)
     return p.returncode, p.stdout.decode('utf-8', 'replace')
@@ -247,8 +248,11 @@ class EcaMixin:
         env = {v: os.environ.get(v) for v in SCREEN_ENV}
         env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
         envs = [a for v, val in env.items() if val is not None for a in ('-e', f'{v}={val}')]
-        unset = [a for v, val in env.items() if val is None for a in ('-u', v)]
-        cmd = ' '.join(shlex.quote(a) for a in (['env'] + unset if unset else []) + argv)
+        # and never a Claude Code session's own names (E.FOREIGN_ENV): taken away on the CLI's own command line, the
+        # layer that holds whoever started the tmux server (line alt-leak-1212)
+        unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \
+                [a for v in E.FOREIGN_ENV for a in ('-u', v)]
+        cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + argv)
         rc, msg = tmux(self.root(), 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
                        '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
         if rc != 0:

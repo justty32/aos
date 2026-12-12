@@ -3,6 +3,7 @@
 A=$(cd "$(dirname "$0")" && pwd)
 exec < /dev/null     # no test reads the terminal
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_BRIDGE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_PID CLAUDECODE      # a live Claude Code session's own names (its inbox socket; experiments/agent-1207/tests/nocli.sh NOCLI_SESSION_ENV): never carried into a test
 export PYTHONDONTWRITEBYTECODE=1
 umask 022
 PATH=$A:$PATH

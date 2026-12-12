@@ -29,6 +29,20 @@ def eca_dir(root):
     return d
 
 
+# what a Claude Code session puts in the env of everything it runs, naming that session (its inbox socket and the token
+# for it, its session ids, its pid, "a child of a Claude Code session"): a CLI we start (a screen, a turn without one)
+# is not that session, so it never gets them -- run from under a live session (a test, a person's shell in it), the
+# screen's SessionStart hook would otherwise keep that session's inbox as the screen's and eca-a2a would talk into the
+# live session (line alt-leak-1212). A real Claude Code sets its own; CLAUDE_CONFIG_DIR (the account) is kept.
+FOREIGN_ENV = ('CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ID',
+               'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID', 'CLAUDECODE')
+
+
+def cli_env():
+    """Our env without FOREIGN_ENV: the env a CLI we start gets."""
+    return {k: v for k, v in os.environ.items() if k not in FOREIGN_ENV}
+
+
 def read_session(root, cli):
     """-> the CLI's session id this agent goes on with, or '' (none yet, or one of another CLI)."""
     try:

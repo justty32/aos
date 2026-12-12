@@ -140,15 +140,16 @@ def main(argv):
             cmd = cmd + ['--', text]
         try:
             t0 = time.time()
+            env = E.cli_env()        # not the names of a Claude Code session we may run under (line alt-leak-1212)
             p = subprocess.run(cmd, input=text.encode() if on_stdin else b'', stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE)
+                               stderr=subprocess.PIPE, env=env)
             out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
             if cli == 'claude' and sid and p.returncode != 0 and 'No conversation found' in out + err:
                 # the id was taken when the screen opened and nothing was typed there: no such conversation yet, so
                 # start it under the same id (eca rule 6; hole 165)
                 i = cmd.index('--resume')
                 cmd = cmd[:i] + ['--session-id', sid] + cmd[i + 2:]
-                p = subprocess.run(cmd, input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                p = subprocess.run(cmd, input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
                 out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
         except OSError as e:
             return fail(1, f'cannot run {cli}: {e}')

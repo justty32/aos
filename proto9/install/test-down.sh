@@ -3,6 +3,7 @@
 # usage: proto9/install/test-down.sh     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/down-<time>-XXXX/ (left in place)
 # Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when nothing failed.
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
+unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_BRIDGE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_PID CLAUDECODE      # a live Claude Code session's own names (its inbox socket; experiments/agent-1207/tests/nocli.sh NOCLI_SESSION_ENV): never carried into a test
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
 SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/down-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2

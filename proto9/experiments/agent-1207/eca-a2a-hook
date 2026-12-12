@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-a2a-hook: the Claude Code hook of an eca screen opened with eca-a2a (round 16; put in by the --settings file eca open writes) -- `eca-a2a-hook X`, the hook's JSON on stdin: SessionStart keeps the CLI's session id in X/eca/session.json (eca rule 6: a /clear in the screen starts another id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox socket (CLAUDE_CODE_MESSAGING_SOCKET), UserPromptSubmit a receipt when the prompt is one of our envelopes, Stop the turn's last answer; one JSON line each into X/eca/a2a/events.jsonl. Task 004 (builtin/mail_gate): UserPromptSubmit puts the mark X/eca/busy (not for a prompt starting with "/": a command of the CLI may run no Stop), Stop, StopFailure and SessionStart take it off, and at Stop and StopFailure the event eca_stop {"event", "agent": X, "hook"} is emitted on the agent (aos req X agent emit eca_stop; it is not waited for by the agent, and a failure is ignored). Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a hook must never break the CLI).
+# eca-a2a-hook: the Claude Code hook of an eca screen opened with eca-a2a (round 16; put in by the --settings file eca open writes) -- `eca-a2a-hook X`, the hook's JSON on stdin: SessionStart keeps the CLI's session id in X/eca/session.json (eca rule 6: a /clear in the screen starts another id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox socket (CLAUDE_CODE_MESSAGING_SOCKET; '' when its name says it is another Claude Code's, inherited),UserPromptSubmit a receipt when the prompt is one of our envelopes, Stop the turn's last answer; one JSON line each into X/eca/a2a/events.jsonl. Task 004 (builtin/mail_gate): UserPromptSubmit puts the mark X/eca/busy (not for a prompt starting with "/": a command of the CLI may run no Stop), Stop, StopFailure and SessionStart take it off, and at Stop and StopFailure the event eca_stop {"event", "agent": X, "hook"} is emitted on the agent (aos req X agent emit eca_stop; it is not waited for by the agent, and a failure is ignored). Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a hook must never break the CLI).
 import json
 import os
 import subprocess
@@ -32,6 +32,31 @@ def emit_stop(A, root, ev):
         pass
 
 
+def ancestors():
+    """The pids above this hook (its parent, that one's parent, ... 1), from /proc; None when /proc cannot say."""
+    seen, pid = [], os.getppid()
+    try:
+        while pid > 0 and pid not in seen and len(seen) < 64:
+            seen.append(pid)
+            with open(f'/proc/{pid}/stat') as fh:
+                pid = int(fh.read().rsplit(')', 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+    return seen
+
+
+def own_socket(path):
+    """The inbox socket in our env, if it is the CLI's that runs this hook. Claude Code names its inbox <its pid>.sock
+    (seen with 2.1.346: /run/user/<uid>/cc-socks/<pid>.sock): such a name whose pid is not above this hook is another
+    session's, inherited (a screen started from under a live Claude Code; line alt-leak-1212) -> ''. A name of another
+    shape, or no /proc to look in, is kept as it is (eca open already takes the inherited one away, ecalib.FOREIGN_ENV)."""
+    base = os.path.basename(path)
+    if not (base.endswith('.sock') and base[:-5].isdigit()):
+        return path
+    up = ancestors()
+    return path if up is None or int(base[:-5]) in up else ''
+
+
 def main(argv):
     import ecaa2a as A
     only = argv[1:] == [A.SESSION_ONLY]     # a screen without eca-a2a: the session id only, no events
@@ -52,8 +77,11 @@ def main(argv):
                 A.E.write_session(argv[0], 'claude', sid)
         except OSError:
             pass
-        row.update(ev='start', socket=os.environ.get('CLAUDE_CODE_MESSAGING_SOCKET', ''), session=p.get('session_id'),
-                   source=p.get('source'))
+        sock = os.environ.get('CLAUDE_CODE_MESSAGING_SOCKET', '')
+        mine = own_socket(sock) if sock else ''
+        row.update(ev='start', socket=mine, session=p.get('session_id'), source=p.get('source'))
+        if sock and not mine:
+            row['foreign_socket'] = True     # not kept: not this CLI's (its path is not written)
     elif ev == 'UserPromptSubmit':
         prompt = p.get('prompt')
         if not (isinstance(prompt, str) and prompt.lstrip().startswith('/')):

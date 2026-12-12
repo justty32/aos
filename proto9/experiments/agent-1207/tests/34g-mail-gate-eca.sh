@@ -58,6 +58,13 @@ hk34g '{"hook_event_name": "UserPromptSubmit", "prompt": "again"}'; hk34g '{"hoo
 c "34g.5 ... SessionStart (a CLI started again) takes it off" [ ! -f "$FX34G/eca/busy" ]
 hk34g '{"hook_event_name": "UserPromptSubmit", "prompt": "once more"}'; hk34g '{"hook_event_name": "Stop", "last_assistant_message": "done"}'
 c "34g.5 ... Stop takes it off and writes the stop line" bash -c '[ ! -f "$0/eca/busy" ] && tail -1 "$0/eca/a2a/events.jsonl" | grep -q "\"ev\": \"stop\", \"text\": \"done\""' "$FX34G"
+# line alt-leak-1212: SessionStart keeps the inbox socket only when it is the one of the CLI that runs the hook (Claude
+# Code names it <its pid>.sock); one inherited from a live Claude Code above us is not kept
+SS34G='{"hook_event_name": "SessionStart", "session_id": "s34g", "source": "startup"}'
+c "34g.5b SessionStart, the inbox <pid>.sock of a process not above the hook (a live session's, inherited) -> socket \"\", foreign_socket true, its path not written" bash -c 'sleep 30 & s=$!; printf "%s" "$2" | CLAUDE_CODE_MESSAGING_SOCKET="$1/up-$s/$s.sock" "$0" "$1"; kill $s; tail -1 "$1/eca/a2a/events.jsonl" | grep -q "\"ev\": \"start\", \"socket\": \"\", .*\"foreign_socket\": true" && ! grep -q "up-$s" "$1/eca/a2a/events.jsonl"' "$ME/eca-a2a-hook" "$FX34G" "$SS34G"
+c "34g.5b ... <pid>.sock of a process above the hook (the CLI that runs it) -> kept" bash -c 'printf "%s" "$2" | CLAUDE_CODE_MESSAGING_SOCKET="/run/cc/$$.sock" "$0" "$1"; tail -1 "$1/eca/a2a/events.jsonl" | grep -q "\"ev\": \"start\", \"socket\": \"/run/cc/$$.sock\"" && ! tail -1 "$1/eca/a2a/events.jsonl" | grep -q foreign' "$ME/eca-a2a-hook" "$FX34G" "$SS34G"
+c "34g.5b ... a name of another shape (the stand-in's inbox-<pid>.sock) -> kept as it is" bash -c 'printf "%s" "$2" | CLAUDE_CODE_MESSAGING_SOCKET=/x/inbox-1.sock "$0" "$1"; tail -1 "$1/eca/a2a/events.jsonl" | grep -q "\"ev\": \"start\", \"socket\": \"/x/inbox-1.sock\""' "$ME/eca-a2a-hook" "$FX34G" "$SS34G"
+c "34g.5b ... none in the env -> socket \"\" (no foreign_socket)" bash -c 'printf "%s" "$2" | env -u CLAUDE_CODE_MESSAGING_SOCKET "$0" "$1"; tail -1 "$1/eca/a2a/events.jsonl" | grep -q "\"ev\": \"start\", \"socket\": \"\", \"session\": \"s34g\", \"source\": \"startup\"}"' "$ME/eca-a2a-hook" "$FX34G" "$SS34G"
 
 # --- A: a mark that does not count ---
 waitfor '[ "$(ast "$X34G")" = idle ] && [ ! -f "$BZ34G" ]' 200

@@ -1,10 +1,10 @@
-# tests/21-round16.sh: run.sh section 21 (round 16: the extension eca-a2a 0.2.0 with a stand-in Claude Code that has an inbox socket and runs the hooks of the --settings file it is given -- no model; hole 180: the rounds the open screen stopped run again when it goes; hole 179: flags among and after the words; hole 181: a tool's stderr is not given to the model); sourced by run.sh in order (it starts its own kernel K21 whose PATH has the stand-in claude, in run.sh's own tmux server). Not a script of its own.
+# tests/21-round16.sh: run.sh section 21 (round 16: the extension eca-a2a 0.2.0 with a stand-in Claude Code that has an inbox socket and runs the hooks of the --settings file it is given -- no model; hole 180: the rounds the open screen stopped run again when it goes; hole 179: flags among and after the words; hole 181: a tool's stderr is not given to the model; 21.21, line alt-leak-1212: run from under a live Claude Code, its inbox socket in the env, nothing is said into that inbox); sourced by run.sh in order (it starts its own kernel K21 whose PATH has the stand-in claude, in run.sh's own tmux server). Not a script of its own.
 echo; echo "# 21. round 16: eca-a2a, holes 179-181"
 
 E21=$W/eca21; mkdir -p "$E21/bin"
 cat > "$E21/bin/claude" <<'EOF'
 #!/usr/bin/env python3
-# claude: a stand-in Claude Code for section 21 (no model; ../clear: a /clear typed in the screen, another session id). -p: the llm path, answers "cli -p: <prompt>" (../pslow holding S: after S s, a turn that takes long; section 25). Else a screen: an inbox socket, the hooks of --settings run as Claude Code runs them (SessionStart with CLAUDE_CODE_MESSAGING_SOCKET, UserPromptSubmit per message taken in, Stop with the answer). ../mode: normal | noack | lateack S | die | nohook; ../human holding S: a turn typed in the screen that lasts S s.
+# claude: a stand-in Claude Code for section 21 (no model; ../clear: a /clear typed in the screen, another session id). -p: the llm path, answers "cli -p: <prompt>" (../pslow holding S: after S s, a turn that takes long; section 25). Else a screen: an inbox socket, the hooks of --settings run as Claude Code runs them (SessionStart with CLAUDE_CODE_MESSAGING_SOCKET, UserPromptSubmit per message taken in, Stop with the answer). ../mode: normal | noack | lateack S | die | nohook | inherit (its hooks get no inbox of its own, only the env it was started with: 21.21); ../inherited.log: which of a Claude Code session's names each start got; ../human holding S: a turn typed in the screen that lasts S s.
 import json, os, re, socket, subprocess, sys, threading, time
 D = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 argv = sys.argv[1:]
@@ -16,6 +16,8 @@ def mode():
 def note(f, line):
     with open(os.path.join(D, f), 'a') as fh:
         fh.write(line + '\n')
+FOREIGN = ('CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID', 'CLAUDECODE')
+note('inherited.log', ('p ' if '-p' in argv else 'screen ') + (' '.join(k for k in FOREIGN if k in os.environ) or 'none'))     # 21.21: a Claude Code session's names it got from whoever started it
 if '-p' in argv:
     prompt = sys.stdin.read()
     note('ran.log', 'p ' + prompt.replace('\n', ' '))
@@ -41,8 +43,10 @@ def hook(ev, payload):
     payload = dict(payload, hook_event_name=ev, session_id=sess[0])
     for group in hooks.get(ev, []):
         for h in group.get('hooks', []):
-            subprocess.run(h['command'], shell=True, input=json.dumps(payload).encode(), timeout=20,
-                           env=dict(os.environ, CLAUDE_CODE_MESSAGING_SOCKET=sock))
+            # as Claude Code: its own inbox in the hook's env; mode inherit (21.21): a CLI that sets none, the hook gets
+            # whatever the env it was started with has
+            env = dict(os.environ) if mode()[0] == 'inherit' else dict(os.environ, CLAUDE_CODE_MESSAGING_SOCKET=sock)
+            subprocess.run(h['command'], shell=True, input=json.dumps(payload).encode(), timeout=20, env=env)
 srv = socket.socket(socket.AF_UNIX); srv.bind(sock); srv.listen(8)
 if mode()[0] != 'nohook':
     hook('SessionStart', {'source': 'startup'})
@@ -257,6 +261,61 @@ tmux -L "$SN21" kill-session -t "=$SN21"
 xt "21.10 hole 180: the screen killed with tmux (not eca close): the round runs by itself within a few s" 0 '^cli -p: blocked then killed$' "$C" "$X21E" agent listen "$IK21"
 . "$ME/tests/21b-media.sh"      # pictures (step 5 of p9-media-impl-1211), same kernel and agent
 "$C" "$K21" kernel rm --kill "$I21" > /dev/null
+
+# --- line alt-leak-1212: run from under a live Claude Code (its inbox socket and ids in the env, as a test started in
+# its terminal has them): the screen's CLI and claude -p never get them, nothing is said into that inbox ---
+E21L=$W/leak21; mkdir -p "$E21L/bin" "$E21L/up"; cp "$E21/bin/claude" "$E21L/bin/claude"; echo normal > "$E21L/mode"
+cat > "$E21L/up.py" <<'EOF'
+# up.py DIR: a stand-in for a live Claude Code's inbox -- listens on DIR/<its pid>.sock (the shape Claude Code names it), the path in DIR/path; every connection and its bytes in DIR/bytes
+import os, socket, sys
+d = sys.argv[1]; p = os.path.join(d, '%d.sock' % os.getpid())
+s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(8)
+open(os.path.join(d, 'path'), 'w').write(p)
+while True:
+    c, _ = s.accept()
+    with open(os.path.join(d, 'bytes'), 'ab') as fh:
+        fh.write(b'<connection>')
+        while True:
+            b = c.recv(65536)
+            if not b:
+                break
+            fh.write(b)
+    c.close()
+EOF
+python3 "$E21L/up.py" "$E21L/up" & UP21P=$!; BG+=("$UP21P")
+waitfor '[ -s "$E21L/up/path" ]' 200; UP21=$(cat "$E21L/up/path")
+K21L=$W/K21L
+PATH="$E21L/bin:$PATH" CLAUDE_CODE_MESSAGING_SOCKET="$UP21" CLAUDE_CODE_MESSAGING_TOKEN=upper-token CLAUDE_CODE_SESSION_ID=upper-session \
+  CLAUDE_CODE_BRIDGE_SESSION_ID=upper-bridge CLAUDE_CODE_CHILD_SESSION=1 CLAUDE_PID=$UP21P CLAUDECODE=1 "$ME/kernel" "$K21L" > "$W/kernel21l.log" 2>&1 & K21LP=$!; BG+=("$K21LP")
+waitfor '[ -S "$K21L/.sock" ]' 200
+x "$C" "$K21L" kernel exec "$S"; X21L=$K21L/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+waitfor '[ -S "$X21L/.sock" ]' 200
+EV21L=$X21L/eca/a2a/events.jsonl
+P21L=$(procof "$X21L" | head -1)
+c "21.21 (the agent runs with the live session's inbox socket in its env, as from under a live Claude Code)" bash -c '[ -n "$0" ] && tr "\0" "\n" < /proc/$0/environ | grep -qxF "CLAUDE_CODE_MESSAGING_SOCKET=$1"' "$P21L" "$UP21"
+xt "21.21 ... (agent llm set <eca-llm> claude --a2a --a2a-wait 2)" 0 '' "$C" "$X21L" agent llm set "$ME/eca-llm" claude --a2a --a2a-wait 2
+xt "21.21 eca open -> 0" 0 '' "$C" "$X21L" eca open
+c "21.21 ... the screen's CLI got none of the live session's names (socket, token, ids, pid, CLAUDECODE): eca open takes them away" waitfor 'grep -qx "screen none" "$E21L/inherited.log" 2>/dev/null' 200
+c "21.21 ... the SessionStart hook kept the screen's own inbox" waitfor 'grep -q "\"ev\": \"start\", \"socket\": \"$E21L/inbox-" "$EV21L"' 200
+xt "21.21 ask hello -> the answer of the screen's CLI" 0 '^cli: aos-notify: hello$' "$C" "$X21L" agent ask hello
+c "21.21 ... it went into the screen's own inbox" grep -qx 'aos-notify|hello|idle' "$E21L/got.log"
+c "21.21 ... the live session's inbox got nothing (not one byte, no connection)" [ ! -e "$E21L/up/bytes" ]
+xt "21.21 (eca close)" 0 '' "$C" "$X21L" eca close
+echo inherit > "$E21L/mode"
+xt "21.21 a CLI that sets no inbox of its own (its hook gets the env it was started with): eca open -> 0" 0 '' "$C" "$X21L" eca open
+c "21.21 ... its SessionStart kept no inbox (the live session's socket never reached it)" waitfor '[ "$(grep -c "\"ev\": \"start\"" "$EV21L" 2>/dev/null)" = 1 ] && grep -q "\"ev\": \"start\", \"socket\": \"\"" "$EV21L"' 200
+x "$C" "$X21L" agent ask hello again
+t "21.21 ... ask -> blocked (3): the CLI has told no inbox yet" T 'told no inbox yet'
+xt "21.21 ... (agent ctl cancel)" 0 '' "$C" "$X21L" agent ctl cancel
+xt "21.21 ... (eca close)" 0 '' "$C" "$X21L" eca close
+echo normal > "$E21L/mode"
+xt "21.21 no screen: ask -> claude -p answers" 0 '^cli -p: hello by p$' "$C" "$X21L" agent ask hello by p
+c "21.21 ... claude -p got none of the live session's names (eca-llm takes them away)" grep -qx "p none" "$E21L/inherited.log"
+c "21.21 ... (every CLI started here got none)" [ "$(grep -cv " none\$" "$E21L/inherited.log")" = 0 ]
+"$C" "$K21L" kernel rm --kill "$(basename "$X21L")" > /dev/null
+kill "$K21LP" 2>/dev/null; waitfor '! kill -0 $K21LP 2>/dev/null' 200
+c "21.21 ... at the end still nothing reached the live session's inbox" [ ! -e "$E21L/up/bytes" ]
+kill "$UP21P" 2>/dev/null
 
 # --- hole 179 (choice a): a word starting with - is a flag wherever it is; after -- all is words; one quoted argument is one word ---
 newagent; A21=$P; waitfor '[ -S "$A21/.sock" ]' 200
