@@ -2,11 +2,12 @@
 
 ← [地盤](README.md)
 
-## 12-12 14:55 現況（壓縮後先讀這段）
+## 12-12 14:51 現況（壓縮後先讀這段）
 
 - 董事長第 466～470 段：工位才是員工本體（可繼承、共享）；公司與員工的東西全部搬出 repo；四塊地定義——`~/aos9/scratch` 承諾隨時可刪、`~/aos9/run` 員工與部門本體、`~/aos9/persist` 長期資產、`/tmp` 高頻快取。地盤圖：`~/aos9/persist/company/layout.md`（最上面是定義；下面舊畫法把工位畫在 persist，等 alt/main 那頁做法再改）。
 - 已搬：`wf/company` 從 repo 拿掉（`27dfa4eef`），內容在 `~/aos9/persist/company/handbook/`（手冊、hats/）與 `company/tasks/`（001 規劃頁、002 快取）。品管帽任務書指 `~/aos9/persist/company/handbook/hats/qa.md`。
 - 還沒搬：`wf/ws/main`、`wf/ws/alt`（14:48 的複本在 `~/aos9/persist/<kernel>/repo-aos/main/`，照定義該進 run）。**換版前照舊寫這個檔**；換版時改兩個窗口範本的筆記路徑、rsync、再從 repo 刪（刪是董事長第 468 段說的）。`wf/ws/eca-aos`（proto8 時代的）沒問過，先不動。
+- `/tmp` 的條件（第 471 段）：23:00 他關機、全公司收工；放 /tmp 的只能是收工時能很快搬到 `~/aos9/scratch` 的，或刪了不心疼的。收工步驟要含「/tmp 夾還要的搬到 scratch」。
 - 新任務書的 scratch 寫 `~/aos9/scratch/<任務編號>/`。
 - 兩份 prompt 照品管 13 點改好交了（`fbf8c3f0e`）；快取文件查完（現在在 persist 的 002 夾 docs-research.md）；alt 的快取實驗約 16:40 跑完，之後拿數字跟董事長報「能砍的」再定。
 - 等 alt/main：A、B（交了就排第二次換版重起）→ 記帳 → 工位那一頁做法（換人坐、繼承、共享、工位進 run、離開時哪些 cp 進 persist）。
