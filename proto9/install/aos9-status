@@ -7,8 +7,9 @@
 #   ("(none: no <path> yet)" when the folder or file it reads is not there at all):
 #     summary    four lines or five, in plain words: what runs, what waits for you, which version, whether you can go
 #                back (and employees and open connections, when there are any)
-#     version    where ROOT/home leads, the source commit in that home's doc/installed-from, the other ROOT/home-* to
-#                go back to
+#     version    where ROOT/home leads, the source commit in that home's doc/installed-from, and each other ROOT/home-*:
+#                older (you can go back to it), newer (installed, not switched to yet) or, when it cannot tell, other;
+#                by the installed time in both doc/installed-from, else by both doc/ folder times (never by the names)
 #     tree       each kernel RUN/<name> (one with a kernel/ folder) and every proc under it, nested kernels and agents
 #                that are kernels too (down to 6 levels): id, kind (kernel, eca, agent, agent+kernel, human, llm,
 #                webchat, ?), state (running, sleeping, stopped; "running?" when the registry says running but its
@@ -54,11 +55,11 @@ NOTES_MAX = 2048
 GIT_TIMEOUT = 5
 # lines a section keeps by default (its title not counted); the sum plus the titles stays within SHORT_LINES
 # (1 page title + 9 section titles + these 50 = 60)
-CAPS = {'summary': 5, 'version': 3, 'tree': 12, 'employees': 6, 'slots': 5, 'mail to the person': 4, 'cost': 6,
+CAPS = {'summary': 5, 'version': 4, 'tree': 12, 'employees': 5, 'slots': 5, 'mail to the person': 4, 'cost': 6,
         'repo': 4, 'since last look': 5}
 TITLES = {
     'summary': 'summary',
-    'version': 'version (which install runs now, and which ones you can go back to)',
+    'version': 'version (which install runs now; older homes you can go back to, newer ones not switched to yet)',
     'tree': 'tree (who runs under whom: id, kind, state, model, unread mail, screen; model "default": the CLI '
             'account\'s own)',
     'employees': 'employees (one folder each: kernel, dept/name, notes.md size, cabinet files, status age, its status '
@@ -198,28 +199,59 @@ def listdir(p):
 
 
 # ----- version -----
+def home_source(h):
+    """A home's doc/installed-from -> (its three lines, {commit, dirty, installed, installed_local}) or (None, None)."""
+    f = os.path.join(h, 'doc', 'installed-from')
+    if not os.path.isfile(f):
+        return None, None
+    with open(f, encoding='utf-8', errors='replace') as fh:
+        lines = [clean(x, 120) for x in fh.read().splitlines()[:3]]
+    src = dict((x.split(' ', 1) + [''])[:2] for x in lines if x)
+    t = parse_at(src.get('installed', ''))
+    return lines, {'commit': src.get('commit') or 'unknown', 'dirty': src.get('dirty') or 'unknown',
+                   'installed': src.get('installed') or None, 'installed_local': local(t) if t else None, 'at': t}
+
+
+def folder_time(h):
+    """When a home was installed, from its folders: the time of its doc/ (install writes its files there, the last one
+    doc/installed-from, and nothing writes there afterwards; the final chmod changes no folder time), else of the home
+    folder itself. Note the names (home-20261212b, home-20261212) do not sort by age."""
+    return mtime(os.path.join(h, 'doc')) or mtime(h)
+
+
 def s_version(c):
     home = os.path.join(c.root, 'home')
-    d = {'home': None, 'link': None, 'installed_from': None, 'others': []}
+    d = {'home': None, 'link': None, 'installed_from': None, 'others': [], 'older': [], 'newer': [], 'unknown': [],
+         'other_homes': []}
     if os.path.islink(home):
         d['link'] = os.readlink(home)
         d['home'] = os.path.realpath(home)
     elif os.path.isdir(home):
         d['home'] = home
     if d['home']:
-        f = os.path.join(d['home'], 'doc', 'installed-from')
-        if os.path.isfile(f):
-            with open(f, encoding='utf-8', errors='replace') as fh:
-                d['installed_from'] = [clean(x, 120) for x in fh.read().splitlines()[:3]]
-            src = dict((x.split(' ', 1) + [''])[:2] for x in d['installed_from'] if x)
-            t = parse_at(src.get('installed', ''))
-            d['source'] = {'commit': src.get('commit') or 'unknown', 'dirty': src.get('dirty') or 'unknown',
-                           'installed': src.get('installed') or None, 'installed_local': local(t) if t else None}
+        d['installed_from'], d['source'] = home_source(d['home'])
+        if d.get('source'):
+            d['source'].pop('at', None)
     cur = os.path.basename(d['home']) if d['home'] else None
     for n in listdir(c.root):
         p = os.path.join(c.root, n)
         if n.startswith('home-') and os.path.isdir(p) and not os.path.islink(p) and n != cur:
             d['others'].append(n)
+    # older or newer than the one running: by both installed-from times when both have one, else by both folder times
+    _, cs = home_source(d['home']) if d['home'] else (None, None)
+    for n in d['others']:
+        p = os.path.join(c.root, n)
+        _, s = home_source(p)
+        if cs and cs.get('at') and s and s.get('at'):
+            a, b, by = s['at'], cs['at'], 'installed-from'
+        else:
+            a, b, by = folder_time(p), folder_time(d['home']) if d['home'] else None, 'folder time'
+        kind = 'unknown' if a is None or b is None or a == b else 'older' if a < b else 'newer'
+        d[kind].append(n)
+        e = {'name': n, 'kind': kind, 'by': by, 'commit': s['commit'] if s else None,
+             'dirty': s['dirty'] if s else None, 'installed': s['installed'] if s else None,
+             'installed_local': (s['installed_local'] if s else None) or (local(a) if a else None)}
+        d['other_homes'].append(e)
     lines = []
     if d['link'] is not None:
         lines.append(f'home -> {d["link"]}' + ('' if os.path.isdir(home) else '  (broken link)'))
@@ -228,8 +260,25 @@ def s_version(c):
     else:
         lines.append('home: (none)')
     lines.append(source_text(d) if d['home'] else 'source commit: (none: no home installed)')
-    lines.append(back_text(d))
+    if not d['other_homes']:
+        lines.append(back_text(d))
+    for e in d['other_homes']:
+        lines.append(other_text(e))
     return d, lines
+
+
+def other_text(e):
+    """One line for a home that is not the one running."""
+    if e['commit']:
+        c = e['commit'] if e['commit'] == 'unknown' else e['commit'][:9]
+        src = f'commit {c}, installed {e["installed_local"] or "?"}'
+    else:
+        src = f'commit not recorded, folder time {e["installed_local"] or "?"}'
+    if e['kind'] == 'older':
+        return f'can go back to: {e["name"]} ({src})'
+    if e['kind'] == 'newer':
+        return f'installed, not switched to yet: {e["name"]} ({src})'
+    return f'other home: {e["name"]} ({src}; cannot tell whether it is older or newer)'
 
 
 def source_text(d):
@@ -243,8 +292,12 @@ def source_text(d):
 
 
 def back_text(d):
-    if d['others']:
-        return 'can go back to: ' + ', '.join(d['others'])
+    if d.get('older'):
+        return 'can go back to: ' + ', '.join(d['older'])
+    if d.get('newer'):
+        return 'cannot go back: no older home; newer one installed, not switched to yet: ' + ', '.join(d['newer'])
+    if d.get('unknown'):
+        return 'cannot go back: no home known to be older; other home: ' + ', '.join(d['unknown'])
     return 'cannot go back: this is the only home' if d['home'] else 'cannot go back: no home installed'
 
 
@@ -793,7 +846,9 @@ def s_summary(nodes, tree_ok, mail, version, emps, slots):
         lines.append(back_text(version))
         d['version'] = {'home': os.path.basename(version['home']) if version.get('home') else None,
                         'source': version.get('source')}
-        d['can_go_back_to'] = list(version.get('others', []))
+        d['can_go_back_to'] = list(version.get('older', []))      # the older homes only (a newer one is no way back)
+        d['newer_not_switched_to'] = list(version.get('newer', []))
+        d['other_homes_unknown'] = list(version.get('unknown', []))
     else:
         lines.append('version: unknown (ROOT/home could not be read)')
     ne = len(emps) if isinstance(emps, list) else 0

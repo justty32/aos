@@ -83,7 +83,7 @@ printf '%s\n' "$TT" | grep -qx '== connections (slots: one line per agent or sub
   && ok "1.4 the titles: connections (slots: ...), cost (... quota % ...), every section but summary with a note in brackets; no old terms" || no "1.4 titles" "$TT"
 
 echo; echo "# 1b. version and the three kinds of empty, on a root with homes only (nothing installed for real)"
-V=$W/v; mkdir -p "$V/home-a/doc" "$V/home-b/doc" && ln -s home-a "$V/home" || exit 2
+V=$W/v; mkdir -p "$V/home-a/doc" "$V/home-b/doc" && touch -d "2026-12-01 10:00" "$V/home-b/doc" && ln -s home-a "$V/home" || exit 2
 OUT=$("$ST" --root "$V" 2>&1)
 [ "$(printf '%s\n' "$OUT" | sect version | sed -n 2p)" = "  source commit: not recorded (this home was installed before installs wrote it down)" ] \
   && printf '%s\n' "$OUT" | sect summary | grep -qx '  version: home-a, commit not recorded (installed before installs wrote it down)' \
@@ -105,9 +105,38 @@ chmod 000 "$V/persist"; OUT=$("$ST" --root "$V" 2>&1); rc=$?; chmod 755 "$V/pers
 [ $rc = 0 ] && printf '%s\n' "$OUT" | sect employees | grep -q '^  (unreadable: PermissionError' && printf '%s\n' "$OUT" | sect connections | grep -q '^  (unreadable: PermissionError' \
   && printf '%s\n' "$OUT" | sect summary | grep -q '^  version: home-a' && ok "1b.5 persist it may not read: employees and connections (unreadable: PermissionError ...), the rest printed, exit 0" || no "1b.5 unreadable" "rc=$rc: $OUT"
 
+echo; echo "# 1c. other homes: older (a way back), newer (installed, not switched to yet), or other (cannot tell)"
+G=$W/g; mkdir -p "$G/home-20261212b/doc" "$G/home-20261212/doc" && touch -d "2026-12-12 09:00" "$G/home-20261212b/doc" && ln -s home-20261212b "$G/home" || exit 2
+printf 'commit 59b4442ef0123\ndirty no\ninstalled 2026-12-12T13:50:00+08:00\n' > "$G/home-20261212/doc/installed-from"
+gsum() { "$ST" --root "$G" | sect summary | sed -n 4p; }
+gver() { "$ST" --root "$G" | sect version | sed -n '3,$p'; }
+gj() { "$ST" --root "$G" -j | python3 -c "import json, sys; d = json.load(sys.stdin); print($1)"; }
+[ "$(gver)" = "  installed, not switched to yet: home-20261212 (commit 59b4442ef, installed 12-12 13:50)" ] \
+  && [ "$(gsum)" = "  cannot go back: no older home; newer one installed, not switched to yet: home-20261212" ] \
+  && [ "$(gj 'd["summary"]["can_go_back_to"], d["summary"]["newer_not_switched_to"], d["version"]["other_homes"][0]["by"]')" = "[] ['home-20261212'] folder time" ] \
+  && ok "1c.1 only a newer one (the running home has no installed-from: by folder time; the name sorts after it): installed, not switched to yet; summary cannot go back: no older home ..." || no "1c.1 newer" "$(gver) | $(gsum)"
+printf 'commit 1111111aaaa\ndirty no\ninstalled 2026-12-12T14:30:00+08:00\n' > "$G/home-20261212b/doc/installed-from"
+[ "$(gver)" = "  can go back to: home-20261212 (commit 59b4442ef, installed 12-12 13:50)" ] && [ "$(gsum)" = "  can go back to: home-20261212" ] \
+  && [ "$(gj 'd["summary"]["can_go_back_to"], d["version"]["other_homes"][0]["by"]')" = "['home-20261212'] installed-from" ] \
+  && ok "1c.2 only an older one (both have installed-from: by those times, not by the folders): can go back to it" || no "1c.2 older" "$(gver) | $(gsum)"
+mkdir -p "$G/home-z9/doc" && printf 'commit 2222222bbbb\ndirty yes\ninstalled 2026-12-12T15:00:00+08:00\n' > "$G/home-z9/doc/installed-from"
+V2=$(gver)
+printf '%s\n' "$V2" | grep -qx '  can go back to: home-20261212 (commit 59b4442ef, installed 12-12 13:50)' \
+  && printf '%s\n' "$V2" | grep -qx '  installed, not switched to yet: home-z9 (commit 2222222bb, installed 12-12 15:00)' && [ "$(printf '%s\n' "$V2" | wc -l)" = 2 ] \
+  && [ "$(gsum)" = "  can go back to: home-20261212" ] \
+  && ok "1c.3 both: one line each in version (name, which kind, commit, installed); the summary says the way back" || no "1c.3 both" "$V2 | $(gsum)"
+rm -rf "$G/home-z9" "$G/home-20261212b/doc/installed-from" "$G/home-20261212/doc/installed-from"
+touch -d "2026-12-12 09:00" "$G/home-20261212b/doc" "$G/home-20261212/doc"
+[ "$(gver)" = "  other home: home-20261212 (commit not recorded, folder time 12-12 09:00; cannot tell whether it is older or newer)" ] \
+  && [ "$(gsum)" = "  cannot go back: no home known to be older; other home: home-20261212" ] && [ "$(gj 'd["summary"]["other_homes_unknown"]')" = "['home-20261212']" ] \
+  && ok "1c.4 cannot tell (no installed-from, the same folder time): other home, no guess" || no "1c.4 unknown" "$(gver) | $(gsum)"
+touch -d "2026-12-12 08:00" "$G/home-20261212/doc"
+[ "$(gver)" = "  can go back to: home-20261212 (commit not recorded, folder time 12-12 08:00)" ] \
+  && ok "1c.5 neither has installed-from: by the doc/ folder times, the older one is a way back" || no "1c.5 folder time" "$(gver)"
+
 echo; echo "# 2. installed and running: version, tree, mail, employees, slots, cost, --json"
 "$HERE/install" --commit 1234567abc "$A/home-t" > "$W/install.out" 2>&1 && ln -s home-t "$A/home" || { echo "install failed: $(tail -3 "$W/install.out")"; exit 2; }
-mkdir -p "$A/home-old" || exit 2
+mkdir -p "$A/home-old" && touch -d "2026-12-01 10:00" "$A/home-old" || exit 2
 OUT=$(up 2>&1) || { echo "aos9-up failed: $OUT"; exit 2; }
 AOS=$A/home/bin/aos; K=$RUN/main; X=$K/kernel/procs/eca-claude
 printf 'JOBMARK\n' > "$W/job.txt"
@@ -135,7 +164,7 @@ waitfor '[ "$("$AOS" req "$K/kernel/procs/think-rec" state 2>/dev/null)" = runni
 OUT=$(st 2>&1); rc=$?; printf '%s\n' "$OUT" > "$W/p1.txt"
 v=$(printf '%s\n' "$OUT" | sect version)
 [ $rc = 0 ] && printf '%s\n' "$v" | grep -qx '  home -> home-t' && printf '%s\n' "$v" | grep -qE '^  source commit: 1234567ab \(clean\), installed [0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$' \
-  && printf '%s\n' "$v" | grep -qx '  can go back to: home-old' && [ "$(printf '%s\n' "$v" | wc -l)" = 3 ] \
+  && printf '%s\n' "$v" | grep -qx '  can go back to: home-old (commit not recorded, folder time 12-01 10:00)' && [ "$(printf '%s\n' "$v" | wc -l)" = 3 ] \
   && ok "2.1 version: home -> home-t, source commit 1234567ab (clean), installed <time>; can go back to home-old" || no "2.1 version" "rc=$rc: $v"
 SM=$(printf '%s\n' "$OUT" | sect summary)
 printf '%s\n' "$SM" | sed -n 1p | grep -qx '  running: 2 kernel(s), 5 agent(s) (0 screen(s) open); 0 stopped, 0 sleeping' \
