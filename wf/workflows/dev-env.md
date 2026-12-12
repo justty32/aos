@@ -11,7 +11,7 @@
 
 - proto9：`proto9/install/test.sh` 最後一行 0 FAIL，`~/aos9/home` 連到新裝的那一夾，`aos9-up` 印 `kernel main is up`。
 - proto8：照「流程」走完，[testing「proto8」](testing.md#proto8)的建置指令（`python3 install.py`）回傳 0，`proto8/bin/` 底下有 9 支 C++ 執行檔。
-- 要使用者親自做的（帳號、授權、金鑰）各寄一封到使用者專區（`aos-user send`，見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）。
+- 要使用者親自做的（帳號、授權、金鑰）各當場問或寄一封到他的信箱（見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）。
 
 ## proto9：裝、起停、換版（現在跑的）
 

@@ -6,6 +6,8 @@
 
 來源：「428」＝[原話](../../proto9/spec/aos-原話/第423段起.md)第 428 段；定案附檔名；**〔補〕＝擬稿時自己補的，他還沒逐條看**；「實測」＝12-12 家機查的。
 
+職務做成「帽子」（任務書範本＋檢查表，有活才派子 agent 戴）：[帽子](帽子/README.md)；先開品管、管家、發佈、財務四頂（438）。
+
 ## 0. 現在開著的（12-12 10:50 家機）
 
 | 公司（他叫的名字） | 在哪 | 成員 | cwd | 帳號 | 筆記 |
@@ -19,6 +21,7 @@
 - 稱呼（第 435 段）：他是董事長；兩個成員是他的祕書（窗口），簡稱 main/main、alt/main；兩個畫面他都會開，兩個祕書之間用信交流。
 - 兩個 kernel 合看的樹（唯讀，FUSE）：`~/aos9/mnt/agents/tree/{main,alt}/…`，例如 `~/aos9/mnt/agents/tree/alt/repo-aos/main`；節點夾裡 `@real` 連到真的根、`aos req . agent …` 可直接叫那隻。起停：`P9FT_MNT=~/aos9/mnt/agents ~/repo/aos/proto9/tool/p9ft/p9ft.sh up --root ~/aos9/mnt/root --view tree`（`down`、`status` 同前綴）；`~/aos9/mnt/root/kernel/procs/` 是兩個連結 `main`、`alt`。重開機後要再 `up` 一次。
 - alt 那隻的範本 12-12 11:12 搬到 `~/aos9/run/src-alt/main`（id 取範本夾名，所以另開一夾才能也叫 `main`）；下一條講的 `src/alt` 已不在。兩份範本的工具、信件通知、`agent/llm` 都改成經 `~/aos9/home` 的絕對路徑（原本的相對連結指到不存在的地方）。
+- **董事長的信箱**（第 439 段）：kernel `~/aos9/run/user`（`user.env` 是空檔，`aos9-up` 會跟著起；12-12 11:34 起）底下的 `main`，根 `~/aos9/run/user/kernel/procs/main`，範本 `~/aos9/run/src-user/main`（抄 `home/src/human`，路徑改成經 `~/aos9/home` 的絕對路徑）。沒有模型、不會主動提醒有新信。他自己看信、回信：`X=~/aos9/run/user/kernel/procs/main`；`aos req $X agent mail ls --new`、`aos req $X agent mail show --keep <n>`、`echo 內文 | aos req $X agent mail send --re <n> --status DONE 標題`。樹上是 `~/aos9/mnt/agents/tree/user/main`。從這個信箱寄出的信算不算他本人的授權還沒定，沒定之前不算。
 - 範本夾在 `~/aos9/run/src/`：`repo-aos`（＝`src/kernel`）、`main` 與 `alt`（＝`src/eca-claude`，筆記路徑各改成 `wf/ws/main/notes.md`、`wf/ws/alt/notes.md`）；名字就是掛上去的 id。換 `~/aos9/home` 版本時 `main` 那份的 `agent/`、`eca/` 是抄來的，不會跟著新版走，要重抄。
 - 公司 cwd 現在就是 `~/repo/aos`（第 8 節第 1 題原本定的「`~/aos9/run/<公司>/` 底下另開一夾」隨 `co-*` 一起拿掉了）；交棒單放哪等真的要交棒再定。repo 副本不開。
 - 下面第 2 節差異表、第 8 節狀態表裡跟這一節不合的，以這一節為準。
@@ -171,6 +174,8 @@
 | Q7 交棒單放哪 | a repo 的 `wf/ws/<公司>/`；b 資產庫；c aos 信 | a 跟 git 走，換機也收得到；b、c 只有同台看得到 | a |
 | Q8 手冊正本放哪 | a repo 的 `wf/` 一份共用；b 各資產庫一份 | a 換機自動同步，但產品 repo 裡放了公司的東西；b 四份要各自對齊 | 先用 a 過渡 |
 | Q9 公司問人走哪條 | a 寄信給他（他 12-09 第 251 段：「沒有使用者專區了，我重新強調。對，就是把人類當普通agent」——但 aos9 裡「人」這個 agent 的信箱在哪還沒有）；b 寫進 repo 的 `wf/user`；c 只在他開的畫面上回 | a 要先有人的信箱；b 跟 git 走、他要自己去看；c 他不在畫面上就等 | 不推薦，等他定（頂層改：原稿推薦寄 proto8 的專區，跟第 251 段不合） |
+
+**Q9 定了（12-12 第 439 段）**：使用者專區退場；他的信箱是 `~/aos9/run/user/kernel/procs/main`（kernel `~/aos9/run/user` 底下的 `main`，背後是他本人、沒有模型，純寄信用）。公司問他：他在畫面上就當場問，不在就寄信到那裡。
 
 ## 9. skyrim 那邊現成、可以對照的（頂層補，出處見 [skyrim 調查](../ws/eca-aos/skyrim成本與體制-調查-1212.md)）
 

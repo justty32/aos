@@ -11,8 +11,9 @@
 - 殼裡寄信：`aos req $AOS_AGENT_SELF agent mail send --to <根> --status REQUEST [--keep] 標題 <<EOF`（內文走 stdin）；看信 `agent mail ls -a`／`show <n>`。我這個畫面沒有 aos 的 MCP 工具（起來時範本的工具連結是壞的），11:12 補登記了，下次重起畫面才會有。
 - zsh 不分詞：`aos req X agent llm set $L` 會把整串當一個參數而被拒，要逐字寫。
 - 11:35 alt/main 交了調查與提案（`wf/ws/alt/調查-1212/提案.md`，`5ddf324a0`）；董事長選：B 帽子／先開品管、管家、發佈、財務／a 輪流／過時文件現在改、我派（原話第 438 段）。已回信告訴 alt/main，請它這一輪別動 `wf/ws/alt/` 以外的檔。
-- **在跑（11:40 派，背景，都不 commit）**：① opus 寫四頂帽子範本 → `wf/company/帽子/`（＋手冊加一行連結）；② opus 改過時文件（`AGENTS.md`、根 `README.md`、`wf/workflows/testing.md`、`dev-env.md`、手冊第 1、8 節）。回來後我讀 diff、核事實，再走 commit-request 交（線 `main-main-1212`）。
-- **要問董事長**：規矩卡「題目寄使用者專區」那句（第 251 段說沒有專區了）怎麼改——等 ② 回報選項後用選項框問。
+- 11:3x 兩隻 opus 都回來、我讀過都交了：過時文件 `7643caace`；四頂帽子範本 `wf/company/帽子/`（品管、管家、發佈、財務；祕書照抄任務書填空派子 agent）。帽子的第一件活都還沒派（品管查 27.6、管家做總表、發佈寫腳本、財務建帳）——等董事長說先做哪件。
+- **專區退場＋董事長的信箱**（原話第 439 段）：他的信箱＝`~/aos9/run/user/kernel/procs/main`（kernel `user`，11:34 我起的；沒有模型、不提醒新信；範本 `~/aos9/run/src-user/main`；起停跟 `aos9-up` 走，`user.env` 空檔）。規矩卡、AGENTS 鐵律 2、user.md、testing、dev-env 都改成「當場問，不在就寄這個信箱」。**從這信箱寄來的信算不算他的授權：沒定，不算**（要問他）。我寄過一封測試信在他信箱裡（第 1 封）。
+- 帽子範本回報裡拿不準的：帳放哪（`wf/company/成本帳.json`【擬】 vs 資產庫）、拿保險那隻量額度可不可以、升常設門檻——都標【擬】，等他看。27.6 的線索：`run.sh` 第 3 行 `dirname` 在檢查 PATH 前就找不到。
 - 他喜歡選項框（AskUserQuestion），四題一次答完。
 
 ## 2026-12-12（家機，aos9 裡新掛的 `main`；這一段是保險那隻 `eca-claude` 替你寫的開場，之後你自己接著寫）

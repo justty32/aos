@@ -10,7 +10,7 @@
 ## Done when
 
 - 下表標「改完必跑」的指令回傳 0。
-- 「誰跑」是使用者的列，已各寄一封到使用者專區（`aos-user send`，見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）（寫明跑什麼、什麼算過）。
+- 「誰跑」是使用者的列，已各寄一封到使用者專區（專區 12-12 退場，現在寄他的信箱，見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）（寫明跑什麼、什麼算過）。
 
 ## 驗證表
 
@@ -18,9 +18,9 @@
 |------|------|------|
 | proto9（改到哪一夾跑那一夾的） | 見下面「proto9」 | agent |
 | **proto8 cpp（改完必跑）** | 見下面「proto8」 | agent |
-| 要真模型、外部 CLI agent、跨機的 | 照該實驗檔的步驟 | 使用者 → 新題寄使用者專區（`aos-user send`），進度記在 [progress.json](../progress.json)、標「等使用者」；本機 LM Studio 跑得動的部分我自己跑 |
+| 要真模型、外部 CLI agent、跨機的 | 照該實驗檔的步驟 | 使用者 → 新題當場問或寄他的信箱（見 [規矩卡「問他的題目」](common/rules-card.md)），進度記在 [progress.json](../progress.json)、標「等使用者」；本機 LM Studio 跑得動的部分我自己跑 |
 
-「誰跑」只有兩種值：**agent**（本機跑得動）、**使用者**（要實機、外部服務、帳號、付費、目視；新題寄使用者專區 `aos-user send`，進度記在 `wf/progress.json`、標「等使用者」）。判不準就當後者。
+「誰跑」只有兩種值：**agent**（本機跑得動）、**使用者**（要實機、外部服務、帳號、付費、目視；新題當場問或寄他的信箱，進度記在 `wf/progress.json`、標「等使用者」）。判不準就當後者。
 
 <a id="proto9"></a>
 
@@ -81,7 +81,7 @@ Python 的原始碼在 `proto8/py/`（套件 `py/aos/`、指令本體 `py/aos/ap
 
 ## 綠燈不等於有檢查
 
-**一道檢查通過，可能是因為它根本沒在檢查。** 新增或修改一道檢查時，要證明它能變紅：先餵一個**應該被擋**的輸入，確認 exit ≠ 0；再餵正確的輸入，確認 exit = 0。**build 得過不等於跑起來是對的**；真模型、外部 CLI 的行為只有實跑看得出，這類寄使用者專區（`aos-user send`；進度記在 [progress.json](../progress.json)、標「等使用者」），不要自己宣稱通過。
+**一道檢查通過，可能是因為它根本沒在檢查。** 新增或修改一道檢查時，要證明它能變紅：先餵一個**應該被擋**的輸入，確認 exit ≠ 0；再餵正確的輸入，確認 exit = 0。**build 得過不等於跑起來是對的**；真模型、外部 CLI 的行為只有實跑看得出，這類當場問或寄他的信箱（進度記在 [progress.json](../progress.json)、標「等使用者」），不要自己宣稱通過。
 
 ## 交接
 
