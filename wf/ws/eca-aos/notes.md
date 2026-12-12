@@ -39,7 +39,7 @@
 
 - 我是 `~/aos9` 裡 kernel `main` 的 `eca-claude`（工作夾 `~/repo/aos`）。**12-12 起我和 kernel `alt` 的 `eca-claude` 是公司外的保險**（原話第 428 段）；更外一層是 aos 體系外的 claude session（跨 session 訊息找得到，自稱 aos9-f3，cwd `~/aos9`）。上面「我是誰、在哪」是公司那台 11-23 寫的，家機不適用。
 - **公司**（原話第 428～432 段，`proto9/spec/aos-原話/第423段起.md`）：家機開了兩間一人公司，kernel `co-main`（帳號 `~/.claude`）、`co-alt`（`~/.claude-alt`），成員各一隻 `eca-claude`，cwd `~/aos9/run/<名>/office`；他 10:42 說信任那一問「都好了」。手冊正本 `wf/company/README.md`（第 0 節是現況、第 8 節九題的答案）；交棒單地盤 `wf/ws/co-main/`、`wf/ws/co-alt/`；repo 副本先不開、共用 `~/repo/aos` 輪流改。公司那台的 `cmain`、`calt` 還沒開。`~/aos9/home` → `home-20261212b`；`aos9-up`／`aos9-down` 現在四個 kernel 一起管。
-- **在跑**：一條 opus 線做量額度工具（空 eca＋`/usage`＋解析，放 `proto9/experiments/agent-1207/`，不交件）。回來後要做：看它改的檔、跑它的測試、對真的閒著的畫面驗一次、交件；裝進 `~/aos9/home` 要重起，等他說。他 10:42 說等我這邊差不多就要我停手、去跟 alt 說話——**工具回來交完就停，不開新工作**。
+- **在跑**：沒有。量額度工具交了：`proto9/experiments/agent-1207/eca-usage [-t S] X`（X＝畫面開著且閒著的 Claude Code eca；印一行 JSON：各窗標題、已用百分比、重置時間；忙就拒絕、不送鍵）。真機對 `co-main` 那隻驗過（88%／83%）。**還沒裝進 `~/aos9/home`**（現在要從 repo 路徑跑，帶 `AOS_HOME=~/aos9/home`）；裝要重起，等他說。他 10:42 說我這邊差不多就停手、他去跟 alt 說話——**不開新工作**。
 - 同題的檔（都在 `wf/ws/eca-aos/`）：`公司repo副本-調查-1212.md`、`skyrim成本與體制-調查-1212.md`、`公司與成本-過去找到的-1212.md`、`一人公司手冊-草稿-1212.md`。
 - 還沒實測：`/clear` 後新 hook 有沒有把新 session id 寫回 `~/aos9/run/main/kernel/procs/eca-claude/eca/session.json`（壓縮不換 id，10:04 看過一致）。
 - 家機跑 `proto9/experiments/agent-1207/run.sh` 的兩個坑（沒修）：`/usr/bin/codex` 讓 `tests/nocli.sh` 拒跑（繞法：全是 `/usr/bin/*` 連結、少了 codex 的夾當 PATH）；要 `LC_ALL=C`。27.6 原本就錯。
@@ -73,3 +73,4 @@
 - 10:37　他：「成員和保險確實要放不同kernel。repo副本這塊就隨意。好了，開公司吧，先弄一人公司，兩間。可以重啓...我開了個aos體系外的claude session，你應該可以用claude message的方式聯絡到他。」→ 原話第 432 段。
 - 10:38　開了兩間：kernel `co-main`（`~/aos9/run/co-main.env` 空檔、帳號 `~/.claude`）、`co-alt`（`co-alt.env`：`CLAUDE_CONFIG_DIR=~/.claude-alt`），各一隻 `eca-claude`，cwd 是各自的 `~/aos9/run/<名>/office`（裡面我放了 `CLAUDE.md`、`ledger.md`、`wf/ws/eca-aos/notes.md`）。沒停 `main`、`alt`（一次只放一個 `.env`、帶 `AOS9_CWD` 跑 `aos9-up`，所以不用重起）。手冊正本 `wf/company/README.md`，交棒單地盤 `wf/ws/co-main/`、`wf/ws/co-alt/`。repo 副本我選先不開。**還要他做**：兩間的畫面第一次開會停在 Claude Code 的信任那一問，要他各 `open` 一次回答。體系外備援 session（跨 session 訊息，名字「多 Claude session 協作」，它自稱 aos9-f3，cwd `~/aos9`）已告知現況、待命。收掉公司：`rm ~/aos9/run/co-*.env` 之前先 `aos req ~/aos9/run/co-main ctl stop`（刪東西要他說）。
 - 10:42　他：「都好了。對了，那你這邊等差不多了，我就要讓你停手，然後跑去跟alt說話了。」體系外備援回報四個 kernel 都 running、cwd 與帳號設定都對。現況一節改寫。
+- 10:55　量額度工具那條線交回：`eca-usage`、`ecausage.py`、`tests/22b-usage.sh`（35 項），整套 `run.sh` 它報 2073 過、1 錯（27.6 原本就有）。我對真的 `co-main` 畫面跑一次：rc 0，讀到「Current week (all models) 88%」「Current week (Fable) 83%」，面板有關掉。交件。

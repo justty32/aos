@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# eca-usage: measure how much of the Claude account's quota is used (user 12-12 paragraph 431) -- `eca-usage [-t S] X`, X the root of a running eca whose screen is open on an idle Claude Code (best a spare one that does nothing else): types /usage into the screen, reads the panel's windows, closes it with Escape, and prints one JSON line {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model. Before typing it asks the eca (aos req X eca peek status: the CLI is claude, the agent is idle, the screen is open), the eca-a2a receipts when on (no turn running), and the screen (no "esc to interrupt", an empty input box); any doubt: refused with nothing typed. Exit 0 read; 1 refused, nothing typed; 2 bad usage; 4 typed /usage but no window could be read (Escape sent). Errors: one "error: " line on stderr.
+import argparse
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aoslib as L          # noqa: E402
+import ecaa2a as A2A        # noqa: E402
+import ecausage as U        # noqa: E402
+
+TYPE_GAP = 1.0      # between typing /usage and Enter (the autocomplete list settles; as tried by hand 12-12)
+POLL = 0.5
+WAIT = 15.0         # -t: how long to wait for the panel's windows after Enter
+
+
+def fail(rc, msg):
+    sys.stderr.write(f'error: {msg}\n')
+    return rc
+
+
+def peek(x):
+    """aos req X eca peek status -> (None, {state, cli, screen, a2a}) or (exit code, why)."""
+    rc, text = L.req_capture(x, ['eca', 'peek', 'status'], timeout=20)
+    if rc in (126, 127):
+        return 1, f'no running agent at {x} ({L.one_line(text, 200)})'
+    if rc != 0:
+        return 1, f'{x} is no eca with a screen (eca peek status exited {rc}: {L.one_line(text, 200)})'
+    lines = text.splitlines()
+    st = {'state': lines[0].strip() if lines else ''}
+    for ln in lines[1:]:
+        k, _, v = ln.partition(': ')
+        st[k] = v.strip()
+    return None, st
+
+
+def ready(x, st):
+    """Everything that must hold before a key is typed. -> None or why not (English)."""
+    cli = st.get('cli', '').split()
+    if not cli or cli[0] != 'claude':
+        return f'the screen\'s CLI is {cli[0] if cli else "unknown"}, not Claude Code: /usage is a Claude Code command'
+    if st['state'] != 'idle':
+        return f'the agent is not idle (agent status: {st["state"] or "unknown"}); try when it is'
+    if not st.get('screen', '').startswith('open'):
+        return f'no screen open (open one with: aos req {x} eca open)'
+    if st.get('a2a', '').startswith('on') and A2A.busy_of(A2A.read_events(x)[0]):
+        return 'the CLI in the screen is in a turn (eca-a2a: a prompt taken in, no stop yet); try when it is idle'
+    rc, screen = U.capture(x, True)
+    if rc != 0:
+        return f'cannot read the screen (tmux capture-pane exited {rc})'
+    if U.busy_shown(screen):
+        return f'the CLI in the screen is in a turn ("{U.BUSY_MARK}" on the screen); try when it is idle'
+    box = U.input_state(screen)
+    if box == 'typed':
+        return 'the screen\'s input box has text in it (someone is typing there); nothing typed over it'
+    if box != 'empty':
+        return 'cannot find Claude Code\'s empty input box on the screen (a dialog or a panel open?); attach to look'
+    return None
+
+
+def measure(x, wait):
+    """Type /usage, wait for the windows, Escape. -> (0, windows) or (rc, why)."""
+    if U.keys(x, U.COMMAND, literal=True) != 0:
+        return 4, 'tmux send-keys failed; nothing may have been typed'
+    time.sleep(TYPE_GAP)
+    rc, screen = U.capture(x, True)
+    if rc != 0 or not U.typed_shown(screen):
+        U.keys(x, *['BSpace'] * len(U.COMMAND))      # take back only what was typed; Enter is never pressed
+        return 1, (f'"{U.COMMAND}" did not show alone in the input box after typing it (someone typed at the same '
+                   f'time?); took it back with {len(U.COMMAND)} backspaces, nothing sent')
+    if U.keys(x, 'Enter') != 0:
+        return 4, 'tmux send-keys Enter failed'
+    end, last, wins, text = time.time() + wait, None, [], ''
+    try:
+        while time.time() < end:
+            time.sleep(POLL)
+            rc, text = U.capture(x, False)
+            wins = U.parse_usage(text) if rc == 0 else []
+            if wins and wins == last:      # the same twice in a row: the panel has settled
+                return 0, wins
+            last = wins
+    finally:
+        U.keys(x, 'Escape')          # close the panel (an idle prompt takes one Escape as nothing)
+    if wins:
+        return 0, wins
+    if 'Usage' in text:
+        return 4, f'the panel showed but no usage window ("<title>" / "N% used" / "Resets ...") could be read in {wait:g} s'
+    return 4, f'the usage panel did not show within {wait:g} s after /usage'
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog='eca-usage', description='Read the Claude account\'s used quota from /usage in an '
+                                 'idle eca screen; one JSON line on stdout.')
+    ap.add_argument('-t', type=float, default=WAIT, metavar='S', help=f'wait for the panel this long (default {WAIT:g})')
+    ap.add_argument('x', metavar='X', help='the root of a running eca whose screen is open on an idle Claude Code')
+    a = ap.parse_args(argv)
+    if not a.t > 0:
+        return fail(2, f'-t wants seconds > 0, not {a.t:g}')
+    x = os.path.abspath(a.x)
+    rc, st = peek(x)
+    if rc:
+        return fail(rc, st)
+    why = ready(x, st)
+    if why:
+        return fail(1, why + '; nothing typed')
+    rc, wins = measure(x, a.t)
+    if rc:
+        return fail(rc, wins)
+    print(json.dumps({'at': int(time.time()), 'windows': wins}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

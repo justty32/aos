@@ -1,0 +1,128 @@
+# ecausage.py: what ./eca-usage needs (user 12-12 paragraph 431: measure the account's used quota by typing /usage into an idle eca screen and reading its panel) -- the pure pieces (read the usage windows out of the panel's text; is Claude Code's input box empty; did "/usage" show in it as typed; is a turn running) and the tmux calls on the screen's own server. The input-box reading is proto8's screen_slash.py (Claude Code 2.1.325, 11-16), copied: this prototype stands on its own.
+import re
+import subprocess
+
+import ecalib as E
+
+COMMAND = '/usage'
+BUSY_MARK = 'esc to interrupt'      # Claude Code's spinner line while a turn runs ("... · esc to interrupt)")
+RULE, INPUT_MARK = '─', '❯'
+FOOTER_MAX = 3            # non-empty lines allowed under the box (the mode / hint footer); more = not the live input box
+ESC_TOKEN = re.compile(r'\x1b\[([0-9:;]*)m|\x1b(?:\[[0-9:;<=>?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)|([^\x1b]+)')
+USED = re.compile(r'(\d{1,3}(?:\.\d+)?)\s*%\s*used\b', re.I)
+RESETS = 'Resets'
+
+
+# ----- the panel (Claude Code 2.1.346, seen 12-12: Settings > Usage) -----
+def parse_usage(text):
+    """The usage windows in the text of a /usage panel (capture-pane -p, no escapes): every bar line with "N% used",
+    its title the nearest non-blank line above it (not itself a bar line), its reset the next non-blank line below it
+    when that starts with "Resets" (what follows "Resets", up to " · "; else None). As many windows as there are, in
+    screen order; titles kept as they are written. -> [{"title", "used_pct", "resets"}] ([] when none)."""
+    lines = [ln.rstrip() for ln in text.replace('\xa0', ' ').splitlines()]
+    out = []
+    for i, ln in enumerate(lines):
+        m = USED.search(ln)
+        if not m:
+            continue
+        j = i - 1
+        while j >= 0 and not lines[j].strip():
+            j -= 1
+        if j < 0 or USED.search(lines[j]):
+            continue
+        k = i + 1
+        while k < len(lines) and not lines[k].strip():
+            k += 1
+        resets = None
+        if k < len(lines) and lines[k].strip().startswith(RESETS):
+            resets = lines[k].strip()[len(RESETS):].split(' · ')[0].strip() or None
+        v = float(m.group(1))
+        out.append({'title': lines[j].strip(), 'used_pct': int(v) if v.is_integer() else v, 'resets': resets})
+    return out
+
+
+# ----- the screen before and after typing (capture-pane -p -e: with escapes, so the dim placeholder can be told) -----
+def _dim_after(params, dim):
+    """SGR parameters -> dim state; the colour parameters of 38/48/58 (;5;N or ;2;R;G;B) are skipped, not read as 2."""
+    parts = params.replace(':', ';').split(';') if params else ['0']
+    i = 0
+    while i < len(parts):
+        p = parts[i]
+        if p in ('38', '48', '58'):
+            kind = parts[i + 1] if i + 1 < len(parts) else ''
+            i += 5 if kind == '2' else 3 if kind == '5' else 2
+            continue
+        if p in ('', '0', '22'):
+            dim = False
+        elif p == '2':
+            dim = True
+        i += 1
+    return dim
+
+
+def plain(line, dim_too=True):
+    """One capture-pane -e line without escapes; dim_too=False also drops the dim (SGR 2) runs."""
+    out, dim = [], False
+    for m in ESC_TOKEN.finditer(line):
+        if m.group(2) is not None:
+            if dim_too or not dim:
+                out.append(m.group(2))
+        elif m.group(1) is not None:
+            dim = _dim_after(m.group(1), dim)
+    return ''.join(out)
+
+
+def input_state(screen):
+    """'empty', 'typed' or 'unknown' for Claude Code's input box: the lines between the last two full-width rules, the
+    first starting with the prompt mark; empty = nothing after it but its dim placeholder."""
+    lines = screen.split('\n')
+    rules = [i for i, ln in enumerate(lines) if len(plain(ln).strip()) >= 10 and set(plain(ln).strip()) == {RULE}]
+    if len(rules) < 2 or rules[-1] - rules[-2] < 2:
+        return 'unknown'
+    if len([ln for ln in lines[rules[-1] + 1:] if plain(ln).strip()]) > FOOTER_MAX:
+        return 'unknown'          # an old box further up (a dialog or panel below it)
+    box = lines[rules[-2] + 1:rules[-1]]
+    if not plain(box[0]).startswith(INPUT_MARK):
+        return 'unknown'
+    if len(box) > 1:
+        return 'typed'            # a second line (Shift+Enter, or long text wrapped)
+    typed = plain(box[0], dim_too=False).replace(INPUT_MARK, '', 1)
+    return 'typed' if typed.replace('\xa0', ' ').strip() else 'empty'
+
+
+def busy_shown(screen):
+    """A turn is running: the spinner line's "esc to interrupt" is on the screen."""
+    return BUSY_MARK in plain(screen).lower()
+
+
+def typed_shown(screen, command=COMMAND):
+    """The input box line reads the prompt mark and command and nothing else (the dim parts left out)."""
+    for ln in screen.split('\n'):
+        t = plain(ln, dim_too=False).replace('\xa0', ' ').strip()
+        if t.startswith(INPUT_MARK) and t[len(INPUT_MARK):].strip() == command:
+            return True
+    return False
+
+
+# ----- the screen's own tmux server (ecalib.tmux_argv: tmux -L <screen name>) -----
+def tmux(root, *argv):
+    """-> (exit code, stdout); 127 when tmux cannot be run or hangs."""
+    try:
+        p = subprocess.run(E.tmux_argv(root) + list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return 127, ''
+    return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def pane(root):
+    return '=' + E.screen_name(root) + ':'
+
+
+def capture(root, escapes):
+    """The screen's visible text: with escapes (for the input box), or with wrapped lines joined (for the panel)."""
+    return tmux(root, 'capture-pane', '-p', '-e' if escapes else '-J', '-t', pane(root))
+
+
+def keys(root, *k, literal=False):
+    return tmux(root, 'send-keys', '-t', pane(root), *(['-l', '--'] if literal else []), *k)[0]
