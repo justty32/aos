@@ -18,6 +18,11 @@
 
 - 07:4x alt 兩封：**#312 提案**（第一個實作驗證＝三條護欄型的錨，對錄下來的事件邊走邊判；純 lua、不接活的 agent；我回 #313：贊成但等他點頭、先別派、放 experiments）；**#314 第二個產品第二遍**（排名不變 mecha-srpg＞tome4＞skyrim＞rimworld；公司綁死 repo/aos 一定要改的四處：commit-request、hats/README 第 26～29 行、qa.md、規矩卡誰優先；mecha-srpg 的 96 個未交檔是 11-18 AI 改版留下、它寫的團隊是 gpt 系；另兩個可考慮 arcagi、codegen；全文 `008-second-product/survey.md`「第二遍」）。要問他的三題第 3 題多了「用哪家的模型」。
 
+- **07:45 第 514 段（已交 `17595d7a51`）**：他上線。①活樹整理：run 底下不亂放；`~/aos9` 底下要 home／home-日期／home-backup；kernel 夾只留一個 .sock。②mecha_battle＝github 他帳號的 mecha-battle；第二個產品挑**最能驗證公司這套的**；接手的公司「可以隨意用，主要用eca」，他等一下開 litellm、可用 gpt-luna。
+  - 派了兩隻 opus（背景）：線 `main-ksock-1213`（kernlib 拿掉各子指令 sock，K/kernel/.sock 本來就有；規範不改、回報列該改的字）、線 `main-layout-1213`（只動 proto9/install：run 只留 kernel 根、home 三個名字、搬遷步驟；刪舊版本夾預設不做）。回來：讀差異 → 派 sonnet 品管帽 → 放條文 → **換版（他在場）**。
+  - 寄 alt #317：008 第三遍照「最能驗證公司」重排、可 clone mecha-battle（clone 後只讀）；今天上午別碰 kernlib／kernel／tests 01、02／proto9/install。
+  - 要問他：舊版本夾（home-20261212、b、c、d）可不可以刪；「隨意用」含不含「做到主線」；錨的第一個實作挑哪個（alt 三條護欄／我的第 1 條）；state 讀法。
+
 ## 12-12 22:56 **收工、他要 compact**（第 513 段「今天先這樣了，收尾吧，然後我要compact」；他催「快」，只做了必要的）
 
 - 做了：原話交到第 513 段、筆記、每晚 push。**沒做（明天補）**：各員工 wrap up、`aos9-space --append`、清暫存（qa-1212/pathbin 先搬）、成本帳補一行。
