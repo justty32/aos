@@ -2,6 +2,14 @@
 
 ← [地盤](README.md)
 
+## 12-12 21:38 **剛 compact 完先讀這裡**（他洗完澡回來、下了 compact，接著要深聊 lua lib 與 namespace）
+
+1. 先讀下面那一大段「現況」（今晚所有狀況、他定了什麼、要問他什麼）。
+2. 再讀這三份（依序，都逐字、別改寫他的概念）：`~/aos9/persist/company/tasks/007-lua-lib/seed-495.md`（他第 495～502 段的原話）→ `007-lua-lib/think-502.md`（alt 的深聊準備：對照表、兩個例子、三題、建議先做「state 的第二個視角」）→ `005-namespace/think-495.md`（namespace 組件的想法）。出處：原話第 385 段（`proto9/tool/quotes/quotes get 385`）。
+3. 深聊的做法：他講、我聽；他每一段話先請記錄員逐字記（六欄；**現在的分件是 `proto9/spec/aos-原話/第500段起.md`，交件要連入口 `proto9/spec/aos-原話.md`**）再回；回覆短、白話、先結論；拿不準就問、用選項框；不替他把概念寫成條文。alt/main 留著空，細節寄信問它（它回得快）。
+4. 還沒問他、深聊時要帶到的：think-502 的三題（state 由誰產生、取 state 的時間點誰定、錨的反應能做到多大）；kernel「唯一的主人」跟現行規範不符（任何連得到的人都能下 ctl）；proc 第 19 條要不要鬆開；先做「state 的第二個視角」（半天）可不可以；namespace「盡力就好」的標準與哪些洞降成寫明限制（alt 的提案在現況段）；metatable 那題；lua 純 lua 版（ai.lua）要不要做、今天的 tracks 留著不再往下做。
+5. 收工：原定 22:30 起、23:00 他關機——深聊會延，**問他幾點關機**再排（各員工 wrap up、`aos9-space --append ~/aos9/persist/company/space.jsonl`、清暫存、push；約 210 筆未 push）。兩邊現在都沒有東西在跑。原話已交到第 502 段（`c67002d83`）；第 503 段請記錄員記了。
+
 ## 12-12 20:48 現況（**董事長洗完澡會先叫我 compact，然後深聊 lua lib 與 namespace**——壓縮後先讀這段）
 
 **深聊前先讀（都在 `~/aos9/persist/company/tasks/`，各頁最上面有 alt 寫的五行現況）**：`007-lua-lib/plan.md`、`007-lua-lib/spec-draft-tracks.md`（挑軌跡的規則，我讀過）、`007-lua-lib/later.md`（不同視角、gdb）、`proto9/tool/lualib/README.md`；`005-namespace/plan.md`、`mail-fix-options.md`（決定頁）、`plan-b.md`（乙的做法五筆）、`attacks.md`（打法）、`spec-draft-merged.md`（52 KB，沒整份讀）。給他的兩頁：lua https://claude.ai/artifact/H2Bhbe3ZBD8yh8vJkqUSwH 、namespace https://claude.ai/artifact/TFN9aJqRccUkxv9ZexBRMh （原始檔在 scratchpad 的 lua/、ns/，可能已不在；要改用 edit_version）；下午那頁 https://claude.ai/artifact/A3YRjDCZdU2pPjLoYGr6V6 。
