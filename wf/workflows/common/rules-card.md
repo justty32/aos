@@ -1,4 +1,4 @@
-# 規矩卡：被派出去的 agent 在這個 repo 做事要守的規矩（8 KB 內的濃縮版）
+# 規矩卡：被派出去的 agent 在這個 repo 做事要守的規矩（濃縮版；原訂 8 KB 內，12-12 瘦身後約 9.3 KB）
 
 ← [AGENTS.md](../../../AGENTS.md)｜[user.md](user.md)
 
