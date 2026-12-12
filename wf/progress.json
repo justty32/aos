@@ -71,6 +71,102 @@
         "[HANDOFF](HANDOFF.md)"
       ],
       "since": "2026-12-09"
+    },
+    "hats-first-jobs": {
+      "title": "四頂帽子的第一件活（品管、管家、發佈、財務）",
+      "status": "open",
+      "flow": "",
+      "what": "12-12 第 440 段「2.派。」→ main/main 11:58 派了四條背景線，都不 commit、回來由 main/main 審了再交：品管查 27.6 並重跑 proto9 七套測試；管家做第一份總表（progress 的 ops 檔與 wf/ws/main/temp/steward-1212.md）；發佈把換版寫成 proto9/install/ 裡的腳本（不重起）；財務在 ~/aos9/persist/<main|alt>/repo-aos/ledger.json 建帳、補早上調查那一行。剩：四條回報、審、交；交完刪這條。",
+      "next": "",
+      "see": [
+        "[帽子](company/hats/README.md)",
+        "[main/main 筆記](ws/main/notes.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "wca-real-page": {
+      "title": "wca（網頁聊天 agent）真頁面收尾：等董事長 12-14 在公司",
+      "status": "等使用者",
+      "flow": "",
+      "what": "油猴腳本 maigpt.user.js 0.3.4（含 676f47a01、4afc01253 兩個修正）假頁面全過、真頁面補跑過了大半。12-14（一）在公司要他做：① 手動刪 12-11 13:17 留在頁面上的那段測試對話；② 重貼 Tampermonkey 0.3.4；③ 重貼後重起 41319 的 W 看 log 的 up in this tab 那行（timers by worker、ours: yes），起之前先跟他講。之後再問他平常用 Windows 的 #aos 分頁還是 WSL 的 headless。沒查的：答完後頁面丟的 AxiosError 400。",
+      "next": "",
+      "see": [
+        "[HANDOFF](HANDOFF.md)",
+        "[wca 實作紀錄](ws/eca-aos/p9-wca-1210/05-實作.md)",
+        "[eca-aos 筆記](ws/eca-aos/notes.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "eca-usage-install": {
+      "title": "量額度工具 eca-usage 還沒裝進 ~/aos9/home",
+      "status": "等使用者",
+      "flow": "",
+      "what": "eca-usage（對一個閒著的 Claude Code eca 畫面送 /usage、印一行 JSON 的已用百分比）12-12 10:45 交了、真機驗過；12-12 管家實查 ~/aos9/home（→ home-20261212b）的 bin/ 沒有它，現在要從 repo 的 proto9/experiments/agent-1207/eca-usage 帶 AOS_HOME=~/aos9/home 跑。裝新版要 aos9-down／up 重起，等他說。",
+      "next": "",
+      "see": [
+        "[eca-aos 筆記](ws/eca-aos/notes.md)",
+        "[手冊第 4 節](company/README.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "clear-session-id-check": {
+      "title": "/clear 之後 eca 的 session id 寫回：真機還沒驗",
+      "status": "等使用者",
+      "flow": "",
+      "what": "437a49fbb 讓 eca-a2a-hook 在 SessionStart 把 Claude Code 當下的 session id 寫回 X/eca/session.json，已裝進 home-20261212b；壓縮（不換 id）那條 12-12 10:04 看過對。換 id 的 /clear 那條要等他下次在 eca 畫面裡 /clear，之後看 session.json 是不是新 id、重起後 --resume 接不接得回。不追問，碰到再看。",
+      "next": "",
+      "see": [
+        "[eca-aos 筆記](ws/eca-aos/notes.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "p9-talk-later": {
+      "title": "他說「先記下來」、還沒談的規範題（不追問）",
+      "status": "等使用者",
+      "flow": "",
+      "what": "都只記了、沒說要做：eca 畫面關著時中途插話（第 376 段「這個功能必須有」）；東西累積太多就清舊的 hook（第 377 段）；tooldef.json 與 X tooldef 共存（第 381～383 段）；誠信（第 389 段）；擴充與子領域是同一種東西、timer 要不要進 ext 清單、eca 跑 -p 途中用 a2a 灌話（第 420、421 段）；審核 kernel、eca 不要 llm 層（12-09 晚）；公司成員用什麼模型。namespace、可帶擴充名單、洞那幾批在 proto9-next，不重列。",
+      "next": "",
+      "see": [
+        "[待辦清單](ws/eca-aos/原型下一輪-待辦清單.md)",
+        "[eca-aos 筆記](ws/eca-aos/notes.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "company-cmain-calt": {
+      "title": "公司那台的兩間（cmain、calt）還沒開",
+      "status": "等使用者",
+      "flow": "",
+      "what": "第 428 段說公司那台也會有 cmain、calt；家機 main、alt 12-12 已開。公司那台的本體、帳號、起停在手冊第 2 節都還是「待填」，要不要開、什麼時候開等他說（12-14 在公司時可以問）。",
+      "next": "",
+      "see": [
+        "[手冊](company/README.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "run-sh-home-pitfalls": {
+      "title": "家機跑 proto9 測試的兩個坑沒修",
+      "status": "open",
+      "flow": "",
+      "what": "① /usr/bin/codex 在，run.sh、install/test.sh、tool/test.sh 開頭的 tests/nocli.sh 會把整個 /usr/bin 從 PATH 拿掉而拒跑（繞法：另做一個全是 /usr/bin/* 連結、少了 codex 的夾當 PATH）；② run.sh 要 LC_ALL=C，不然 14.8、17.1 排序錯。測試腳本都沒改；27.6 長期紅另由品管帽在查（hats-first-jobs）。",
+      "next": "",
+      "see": [
+        "[testing「proto9」](workflows/testing.md#proto9)",
+        "[eca-aos 筆記](ws/eca-aos/notes.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "doc-drift-1212": {
+      "title": "12-12 對齊之後仍跟現況對不上的文件",
+      "status": "open",
+      "flow": "",
+      "what": "管家 12-12 核對後還對不上的（只列沒改，派誰改等祕書）：規矩卡九條硬規則第 1、4、5 條仍以 proto8 的 ~/aos-home／.stack／install.py 為活樹，沒寫 ~/aos9；規矩卡「回報」「交件」還寫寄 eca-aos、eca-aos-kb，且 10711 bytes 超過它自稱的 8 KB；手冊第 2 節（公司有自己的 cwd、cwd 待他定）、第 4 節（/usage 量不到、沒有工具）、第 5 節（副本待他定）、第 8 節 Q4「工具在做」、Q9「之後再說」跟第 0 節不合，第 0 節自己說範本 src/alt 還在（實際只剩 src-alt）；AGENTS 開場叫 index_view、json_get、mailbox_peek（家機 PATH 上沒有），也沒有指到 wf/company；根 README 佈局列已刪的 archive/、沒列 thinking/、連到不存在的 wf/INDEX.md；testing、dev-env 寫「當場問或寄他的信箱」，沒講明第 440 段只有兩個窗口可寄、被派的 agent 要回報給窗口；progress 自己的 _description 還寫「有使用者專區的機器，新題照舊寄專區」；HANDOFF 最上面那條停在 12-11 16:40；月索引 thinking/2026-12/README.md 缺 12-06 那列。",
+      "next": "",
+      "see": [
+        "[規矩卡](workflows/common/rules-card.md)",
+        "[手冊](company/README.md)",
+        "[管家帽](company/hats/steward.md)"
+      ],
+      "since": "2026-12-12"
     }
   }
 }
