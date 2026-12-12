@@ -10,7 +10,10 @@
 - **等 alt/main 回信**：11:13 寄了 REQUEST（我信箱第 1 封 out）——照正規調查流程調查整個 `~/repo/aos`、提公司未來發展提案（軟體開發公司裡誰做什麼）。它 11:16 起在跑。回 DONE 後我讀報告、轉述給董事長。
 - 殼裡寄信：`aos req $AOS_AGENT_SELF agent mail send --to <根> --status REQUEST [--keep] 標題 <<EOF`（內文走 stdin）；看信 `agent mail ls -a`／`show <n>`。我這個畫面沒有 aos 的 MCP 工具（起來時範本的工具連結是壞的），11:12 補登記了，下次重起畫面才會有。
 - zsh 不分詞：`aos req X agent llm set $L` 會把整串當一個參數而被拒，要逐字寫。
-- 還沒交的改動：原話第 435、436 段、手冊第 0 節、這份筆記、`wf/ws/alt/notes.md` 一行（根路徑）。
+- 11:35 alt/main 交了調查與提案（`wf/ws/alt/調查-1212/提案.md`，`5ddf324a0`）；董事長選：B 帽子／先開品管、管家、發佈、財務／a 輪流／過時文件現在改、我派（原話第 438 段）。已回信告訴 alt/main，請它這一輪別動 `wf/ws/alt/` 以外的檔。
+- **在跑（11:40 派，背景，都不 commit）**：① opus 寫四頂帽子範本 → `wf/company/帽子/`（＋手冊加一行連結）；② opus 改過時文件（`AGENTS.md`、根 `README.md`、`wf/workflows/testing.md`、`dev-env.md`、手冊第 1、8 節）。回來後我讀 diff、核事實，再走 commit-request 交（線 `main-main-1212`）。
+- **要問董事長**：規矩卡「題目寄使用者專區」那句（第 251 段說沒有專區了）怎麼改——等 ② 回報選項後用選項框問。
+- 他喜歡選項框（AskUserQuestion），四題一次答完。
 
 ## 2026-12-12（家機，aos9 裡新掛的 `main`；這一段是保險那隻 `eca-claude` 替你寫的開場，之後你自己接著寫）
 
