@@ -133,11 +133,14 @@ local function jstr(s)
   return '"' .. s:gsub('[%z\1-\31"\\]', function(c) return ESC[c] or string.format("\\u%04x", c:byte()) end) .. '"'
 end
 
--- a number as text: integers (up to 2^53 for floats) without ".0", others the shortest form that reads back the same
+-- a number as text: integers without ".0", others the shortest form that reads back the same. Beyond -2^53..2^53
+-- refused: lua 5.1 and luajit hold every number as a double, so such integers would not come out the same on every Lua
 local function numtext(n, where)
   if n ~= n or n == math.huge or n == -math.huge then fail(where .. ": JSON has no NaN or infinity") end
-  if math.type and math.type(n) == "integer" then return string.format("%d", n) end
-  if n % 1 == 0 and n >= -2 ^ 53 and n <= 2 ^ 53 then return string.format("%d", n) end
+  if n > 2 ^ 53 or n < -2 ^ 53 then
+    fail(where .. ": " .. string.format("%.17g", n) .. " is beyond 2^53, which lua 5.1 and luajit cannot hold exactly; write it as a string")
+  end
+  if n % 1 == 0 then return string.format("%d", n) end
   for p = 14, 17 do
     local s = string.format("%." .. p .. "g", n)
     if tonumber(s) == n then return s end
@@ -387,7 +390,7 @@ local function basename(p) return (p:gsub("/+$", ""):match("([^/]+)$")) end
 -- (agent-src rules 4, 7). Returns a folder node; a:add(...) adds more, a:track{...} adds a track.
 function M.agent(t)
   if type(t) ~= "table" or kind(t) then fail("aos.agent needs a table") end
-  onekeys(t, set { "name", "system", "llm", "tools", "hooks", "llm_timeout", "domains", "ext", "pick", "runtime" }, "aos.agent")
+  onekeys(t, set { "name", "system", "llm", "tools", "hooks", "llm_timeout", "domains", "ext", "pick", "runtime", "tracks_llm" }, "aos.agent")
   local who = "aos.agent" .. (type(t.name) == "string" and (" " .. t.name) or "")
   if t.name ~= nil and type(t.name) ~= "string" then fail("aos.agent: name must be a string") end
   local rt = M.runtime(t)
@@ -397,7 +400,25 @@ function M.agent(t)
   put(d, nil, M.meta { ext = strlist(t.domains or { "agent" }, who .. ": domains") }, who)
   local ag = newdir()
   d.e.agent = ag
-  if t.ext ~= nil then put(ag, nil, M.meta { ext = strlist(t.ext, who .. ": ext") }, who) end
+  if t.ext ~= nil then
+    d.agent.ext = strlist(t.ext, who .. ": ext")
+    for _, e in ipairs(d.agent.ext) do
+      if e == "tracks" then fail(who .. ": ext: do not list tracks (the agent does not know it and warns; tracks-llm in agent/llm is what makes it)") end
+    end
+  end
+  if t.tracks_llm ~= nil then
+    local o = t.tracks_llm
+    if type(o) ~= "table" or kind(o) then fail(who .. ": tracks_llm must be { seed = N, when_timeout = S, run_timeout = S }") end
+    onekeys(o, set { "seed", "when_timeout", "run_timeout" }, who .. ": tracks_llm")
+    local w = {}
+    if o.seed ~= nil then
+      if type(o.seed) ~= "number" or o.seed % 1 ~= 0 or o.seed < 0 or o.seed > 2 ^ 53 then fail(who .. ": tracks_llm.seed must be a whole number 0..2^53") end
+      w[#w + 1] = "--seed " .. numtext(o.seed, who)
+    end
+    if o.when_timeout ~= nil then w[#w + 1] = "--when-timeout " .. posnum(o.when_timeout, who .. ": tracks_llm.when_timeout") end
+    if o.run_timeout ~= nil then w[#w + 1] = "--run-timeout " .. posnum(o.run_timeout, who .. ": tracks_llm.run_timeout") end
+    d.agent.tlopts = table.concat(w, " ")
+  end
   if t.system ~= nil then
     if type(t.system) ~= "string" then fail(who .. ": system must be a string") end
     ag.e["system.md"] = mkfile(t.system, "0644")
@@ -455,9 +476,9 @@ function M.agent(t)
   return d
 end
 
-local TRACK_KEYS = set { "name", "weight", "when", "when_exec", "run", "llm", "extra" }
+local TRACK_KEYS = set { "name", "weight", "when", "when_exec", "step", "run", "llm", "extra" }
 
--- a:track{ name, weight, when | when_exec, run | llm, extra }: agent/tracks/<name>/ (the picker tracks-llm reads it)
+-- a:track{ name, weight, when | when_exec, step, run | llm, extra }: agent/tracks/<name>/ (the picker tracks-llm reads it)
 function DIR:track(t)
   if not self.agent then fail("track: only an aos.agent folder has tracks") end
   if type(t) ~= "table" or kind(t) then fail("track needs a table") end
@@ -473,6 +494,10 @@ function DIR:track(t)
     td.e.when = mkfile(oneline(t.when, who .. ": when") .. "\n", "0644")
   end
   if t.when_exec ~= nil then td.e.when = prog(t.when_exec, who .. ": when_exec") end
+  if t.step ~= nil then
+    if t.step ~= "first" and t.step ~= "any" then fail(who .. ": step must be \"first\" or \"any\", not " .. tostring(t.step)) end
+    td.e["when-step"] = mkfile(t.step .. "\n", "0644")
+  end
   if (t.run == nil) == (t.llm == nil) then fail(who .. ": give exactly one of run (a program) and llm (one line)") end
   if t.run ~= nil then td.e[".exec"] = prog(t.run, who .. ": run") end
   if t.llm ~= nil then td.e.llm = mkfile(oneline(t.llm, who .. ": llm") .. "\n", "0644") end
@@ -497,7 +522,8 @@ function DIR:track(t)
   return self
 end
 
--- the agent's files that depend on everything added: agent/llm and agent/tracks/pick. Returns a view (the nodes on
+-- the agent's files that depend on everything added: agent/llm, agent/tracks-llm, agent/tracks/pick, agent/.aosm and
+-- agent/meta.json (with tracks the ext list gets llm-self: tracks-llm finds the running agent by AOS_AGENT_SELF). Returns a view (the nodes on
 -- the way copied), so the agent node itself does not change.
 local function finish_agent(d)
   local A = d.agent
@@ -513,16 +539,25 @@ local function finish_agent(d)
       fail(A.who .. ": llm = ... and tracks together: agent/llm is the track picker; put the model in a track, " ..
         "a:track{ name = \"llm\", weight = 1, llm = \"...\" }")
     end
-    if A.runtime:find("%s") then fail(A.who .. ": the runtime path has a space; agent/llm is split at spaces") end
-    line = A.runtime .. "/tracks-llm"
+    line = "tracks-llm" .. ((A.tlopts and A.tlopts ~= "") and (" " .. A.tlopts) or "")
+    put(va, "tracks-llm", M.link(A.runtime .. "/tracks-llm"), A.who .. ": agent")
     local tr = va.e.tracks
     local vt = newdir(); for k, c in pairs(tr.e) do vt.e[k] = c end
     va.e.tracks = vt
     put(vt, "pick", mkfile(A.pick .. "\n", "0644"), A.who .. ": agent/tracks")
   else
     if not A.llm then fail(A.who .. ": llm is missing (one line: the llm program and its arguments)") end
+    if A.tlopts then fail(A.who .. ": tracks_llm given but no track (a:track{...})") end
     line = A.llm
   end
+  local ext = A.ext
+  if hastracks then
+    ext = M.array {}
+    local has = false
+    for i, e in ipairs(A.ext or {}) do ext[i] = e; if e == "llm-self" then has = true end end
+    if not has then ext[#ext + 1] = "llm-self" end
+  end
+  if ext then put(va, nil, M.meta { ext = ext }, A.who .. ": agent") end
   put(va, "llm", mkfile(line .. "\n", "0644"), A.who .. ": agent")
   return v
 end
@@ -647,12 +682,22 @@ function M.build(t, path, opts)
   local replace = false
   if was ~= "none" then
     if not opts.force then fail("aos.build: " .. path .. ": already there (force = true replaces only a folder aos.build made)") end
-    if was ~= "dir" then fail("aos.build: " .. path .. ": already there and not a folder (a " .. was .. "); force does not replace it") end
+    if was ~= "dir" then fail("aos.build: " .. path .. ": already there and not a folder (" .. (was == "link" and "a link" or "a file or other non-folder") .. "); force does not replace it") end
     if probe(p .. "/" .. M.MARKER) ~= "other" then
       fail("aos.build: " .. path .. ": already there and has no " .. M.MARKER .. " (not made by aos.build); not replaced")
     end
     replace = true
   end
+  -- temp folders of this same target left by a build that was killed (kill -9, power cut): removed when older than an
+  -- hour, a real folder (not a link), named exactly .<name>.aos-lua-tmp.NNNNNN (or that + .old), and holding the marker
+  -- file or nothing at all; anything else is left alone
+  local pre = "." .. base:sub(1, 180) .. ".aos-lua-tmp."
+  sh { "for d in " .. q(parent .. "/" .. pre) .. "*; do",
+    "  [ -d \"$d\" ] && [ ! -L \"$d\" ] || continue",
+    "  case ${d##*/} in " .. q(pre) .. "[0-9][0-9][0-9][0-9][0-9][0-9]|" .. q(pre) .. "[0-9][0-9][0-9][0-9][0-9][0-9].old) ;; *) continue;; esac",
+    "  [ -n \"$(find \"$d\" -maxdepth 0 -mmin +60 2>/dev/null)\" ] || continue",
+    "  if { [ -f \"$d/" .. M.MARKER .. "\" ] && [ ! -L \"$d/" .. M.MARKER .. "\" ]; } || [ -z \"$(ls -A \"$d\" 2>/dev/null)\" ]; then rm -rf -- \"$d\"; fi",
+    "done" }
   if not seeded then math.randomseed(os.time() + math.floor((os.clock() * 1000000) % 1000000)); seeded = true end
   local tmp
   for _ = 1, 20 do
@@ -662,6 +707,10 @@ function M.build(t, path, opts)
     if probe(parent) ~= "dir" then break end
   end
   if not tmp then fail("aos.build: " .. path .. ": cannot make a temp folder in " .. parent .. " (not writable?)") end
+  do   -- the marker first, so a temp folder left by a kill is recognised as ours by the next build
+    local f = io.open(tmp .. "/" .. M.MARKER, "wb")
+    if f then f:write(M.MARKER_TEXT); f:close() end
+  end
   local function undo(msg)
     sh { "rm -rf -- " .. q(tmp) }
     fail("aos.build: " .. path .. ": " .. msg)

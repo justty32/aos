@@ -235,7 +235,16 @@ rej "3.63 track: extra over weight" "$TR"' a:track { name = "t", weight = 1, llm
 rej "3.64 track: extra of two lines" "$TR"' a:track { name = "t", weight = 1, llm = "m", extra = { ["when-step"] = "a\nb" } }' 'extra when-step must be one line'
 rej "3.65 track: unknown key" "$TR"' a:track { name = "t", weight = 1, llm = "m", prio = 1 }' 'track: unknown key prio'
 rej "3.66 track on a plain folder" 'aos.dir {}:track { name = "t", weight = 1, llm = "m" }' 'only an aos.agent folder has tracks'
-rej "3.67 tracks with a runtime path with a space" 'local a = aos.agent { runtime = "/r s" }; a:track { name = "t", weight = 1, llm = "m" }; aos.show(a)' 'runtime path has a space'
+rej "3.67 track: step other than first or any" "$TR"' a:track { name = "t", weight = 1, llm = "m", step = "last" }' 'step must be "first" or "any", not last'
+rej "3.68 track: extra over when-step" "$TR"' a:track { name = "t", weight = 1, llm = "m", step = "first", extra = { ["when-step"] = "any" } }' 'extra: when-step is already there'
+rej "3.69 agent: tracks listed in ext" 'aos.agent { runtime = "/r", ext = { "goal", "tracks" } }' 'ext: do not list tracks'
+rej "3.70 agent: tracks_llm without a track" 'aos.show(aos.agent { runtime = "/r", llm = "m", tracks_llm = { seed = 1 } })' 'tracks_llm given but no track'
+rej "3.71 agent: tracks_llm unknown option" 'aos.agent { runtime = "/r", tracks_llm = { sead = 1 } }' 'tracks_llm: unknown key sead'
+rej "3.72 agent: tracks_llm seed not whole" 'aos.agent { runtime = "/r", tracks_llm = { seed = 1.5 } }' 'tracks_llm.seed must be a whole number'
+rej "3.73 agent: tracks_llm run_timeout 0" 'aos.agent { runtime = "/r", tracks_llm = { run_timeout = 0 } }' 'tracks_llm.run_timeout must be a finite positive number'
+rej "3.74 JSON: a number beyond 2^53 (lua 5.1 and luajit cannot hold it exactly)" 'aos.json { 2 ^ 53 + 2 }' 'beyond 2\^53, which lua 5.1 and luajit cannot hold exactly; write it as a string'
+rej "3.75 JSON: 1e300 is beyond 2^53 too" 'aos.json { -1e300 }' 'beyond 2\^53'
+rej "3.76 track: a weight beyond 2^53" "$TR"' a:track { name = "t", weight = 2 ^ 60, llm = "m" }' 'beyond 2\^53'
 
 echo; echo "# 4. [$L] force and the marker file"
 cat > v.lua <<'EOF'
@@ -260,7 +269,7 @@ c "$L: 4.11 ... kept" bash -c '[ "$(cat out-v/v)" = 2 ]'
 lx v.lua out-w 1; ln -s out-w wlink
 lx v.lua wlink 5 force; want "$L: 4.12 force on a link to a built folder -> refused (a link)" 1 'already there and not a folder \(a link\)'
 c "$L: 4.13 ... the link and the folder stay" bash -c '[ -L wlink ] && [ "$(cat out-w/v)" = 1 ]'
-printf 'f' > afile; lx v.lua afile 6 force; want "$L: 4.14 force on a plain file -> refused" 1 'not a folder \(a other\)'
+printf 'f' > afile; lx v.lua afile 6 force; want "$L: 4.14 force on a plain file -> refused" 1 'not a folder \(a file or other non-folder\)'
 c "$L: 4.15 ... the file stays" bash -c '[ "$(cat afile)" = f ]'
 mkdir -p fakemark && printf 'x' > fakemark/x && mkdir fakemark/.aos-lua-built
 lx v.lua fakemark 7 force; want "$L: 4.16 a folder named .aos-lua-built is no marker -> refused" 1 'has no \.aos-lua-built'
@@ -297,7 +306,7 @@ local cases = {
   esc = { s = "q\" b\\ n\n t\t r\r b\b f\f c\1\31 del\127 中 /" },
   nested = { a = { b = { c = { 1, { d = true } } } }, e = false, n = aos.null },
   empties = { obj = {}, arr = aos.array {}, obj2 = aos.object {}, one = aos.array { {} } },
-  nums = { i = 3, f = 3.0, neg = -7, half = 0.5, tenth = 0.1, third = 1 / 3, big = 2 ^ 53, huge = 1e300, tiny = 1e-300 },
+  nums = { i = 3, f = 3.0, neg = -7, half = 0.5, tenth = 0.1, third = 1 / 3, big = 2 ^ 53, bigneg = -2 ^ 53, tiny = 1e-300 },
   order = { b = 1, a = 2, ["B"] = 3, ["a b"] = 4, ["中"] = 5 },
   list = { "x", 2, true, aos.null },
 }
@@ -314,7 +323,7 @@ jcheck js/esc.json 'v["s"] == "q\" b\\ n\n t\t r\r b\b f\f c\x01\x1f del\x7f 中
 c "$L: 6.4 ... the text: \\u0001 \\u001f, lower-case hex" bash -c 'grep -qF "c\\u0001\\u001f del" js/esc.json'
 jcheck js/nested.json 'v == {"a": {"b": {"c": [1, {"d": True}]}}, "e": False, "n": None}' && ok "$L: 6.5 nested objects and lists, true/false, aos.null -> null" || no "$L: 6.5 nested" "$(cat js/nested.json)"
 c "$L: 6.6 an empty table is {}, aos.array{} is [], aos.object{} is {} (exact text)" bash -c '[ "$(cat js/empties.json)" = "{\"arr\": [], \"obj\": {}, \"obj2\": {}, \"one\": [{}]}" ]'
-c "$L: 6.7 numbers: 3 and 3.0 both 3, 0.5, 0.1, 2^53 as an integer, 1e+300, 1e-300 (exact text)" bash -c '[ "$(cat js/nums.json)" = "{\"big\": 9007199254740992, \"f\": 3, \"half\": 0.5, \"huge\": 1e+300, \"i\": 3, \"neg\": -7, \"tenth\": 0.1, \"third\": 0.3333333333333333, \"tiny\": 1e-300}" ]'
+c "$L: 6.7 numbers: 3 and 3.0 both 3, 0.5, 0.1, +-2^53 as integers, 1e-300 (exact text)" bash -c '[ "$(cat js/nums.json)" = "{\"big\": 9007199254740992, \"bigneg\": -9007199254740992, \"f\": 3, \"half\": 0.5, \"i\": 3, \"neg\": -7, \"tenth\": 0.1, \"third\": 0.3333333333333333, \"tiny\": 1e-300}" ]'
 jcheck js/nums.json 'v["third"] == 1/3' && ok "$L: 6.8 1/3 reads back as the same double" || no "$L: 6.8 1/3"
 c "$L: 6.9 keys sorted by bytes (B, a, a b, b, 中); one line, \", \" and \": \"; same as python json.dumps(sort_keys)" bash -c '[ "$(cat js/order.json)" = "$(python3 -I -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1], encoding=\"utf-8\")), sort_keys=True, ensure_ascii=False), end=\"\")" js/order.json)" ] && [ "$(cat js/order.json)" = "{\"B\": 3, \"a\": 2, \"a b\": 4, \"b\": 1, \"中\": 5}" ]'
 c "$L: 6.10 a list: [\"x\", 2, true, null]; no newline at the end of aos.json" bash -c '[ "$(od -An -c js/list.json | tr -d " \n" | tail -c 3)" = "l]" ] || [ "$(tail -c 1 js/list.json)" = "]" ]'
@@ -361,8 +370,19 @@ io.write(aos.show(a))
 aos.build(a, arg[1])
 EOF
 lx tracks.lua S-tracks "$H/lib/agent-1207"; want "$L: 7.11 an agent with four tracks builds" 0 ''
+printf '%s\n' "$OUT" > show-tracks.txt
 T=$D/S-tracks
-c "$L: 7.12 with tracks agent/llm is <runtime>/tracks-llm (the picker), one line" bash -c '[ "$(cat "$0/agent/llm")" = "$1/lib/agent-1207/tracks-llm" ] && [ "$(wc -l < "$0/agent/llm")" = 1 ]' "$T" "$H"
+c "$L: 7.12 with tracks agent/llm is one line tracks-llm, and agent/tracks-llm -> <runtime>/tracks-llm (absolute)" bash -c '[ "$(cat "$0/agent/llm")" = tracks-llm ] && [ "$(wc -l < "$0/agent/llm")" = 1 ] && [ "$(readlink "$0/agent/tracks-llm")" = "$1/lib/agent-1207/tracks-llm" ]' "$T" "$H"
+c "$L: 7.12b ... agent/.aosm + meta.json list llm-self (tracks-llm finds the running agent by AOS_AGENT_SELF); no tracks in it" bash -c '[ "$(cat "$0/agent/meta.json")" = "{\"ext\": [\"llm-self\"]}" ] && [ "$(cat "$0/agent/.aosm")" = "{\"meta\": \"meta.json\"}" ]' "$T"
+lc 'local aos = require "aos"; local a = aos.agent { runtime = "/r", ext = { "goal", "llm-self" }, tracks_llm = { seed = 42, when_timeout = 2.5, run_timeout = 30 } }; a:track { name = "t", weight = 1, llm = "m", step = "first" }; aos.build(a, "S-opts")'
+want "$L: 7.12c tracks_llm options, ext given, step" 0 ''
+c "$L: 7.12d ... agent/llm: tracks-llm --seed 42 --when-timeout 2.5 --run-timeout 30" bash -c '[ "$(cat S-opts/agent/llm)" = "tracks-llm --seed 42 --when-timeout 2.5 --run-timeout 30" ]'
+c "$L: 7.12e ... the ext given keeps its order, llm-self not added twice" bash -c '[ "$(cat S-opts/agent/meta.json)" = "{\"ext\": [\"goal\", \"llm-self\"]}" ]'
+c "$L: 7.12f ... step first -> when-step, one line" bash -c '[ "$(cat S-opts/agent/tracks/t/when-step)" = first ]'
+lc 'local aos = require "aos"; local a = aos.agent { runtime = "/r", ext = { "goal" } }; a:track { name = "t", weight = 1, llm = "m", step = "any" }; aos.build(a, "S-opts2")'
+c "$L: 7.12g ext without llm-self -> llm-self added at the end; step any -> when-step any" bash -c '[ "$(cat S-opts2/agent/meta.json)" = "{\"ext\": [\"goal\", \"llm-self\"]}" ] && [ "$(cat S-opts2/agent/tracks/t/when-step)" = any ]'
+lc 'local aos = require "aos"; aos.build(aos.agent { runtime = "/r", llm = "m" }, "S-nomta")'
+c "$L: 7.12h no tracks and no ext -> no agent/.aosm, no agent/tracks-llm" bash -c '[ ! -e S-nomta/agent/.aosm ] && [ ! -e S-nomta/agent/tracks-llm ] && [ "$(cat S-nomta/agent/llm)" = m ]' 
 c "$L: 7.13 agent/tracks/pick: priority by default" bash -c '[ "$(cat "$0/agent/tracks/pick")" = priority ]' "$T"
 c "$L: 7.14 weights one line each: 9, 2.5, 0, 1" bash -c 'cd "$0/agent/tracks" && [ "$(cat greet/weight report/weight off/weight llm/weight | tr "\n" " ")" = "9 2.5 0 1 " ]' "$T"
 c "$L: 7.15 when as a pattern: a plain file (644), the pattern as line 1" bash -c 'f="$0/agent/tracks/greet/when"; [ "$(cat "$f")" = "^(hi|hello)" ] && [ "$(stat -c %a "$f")" = 644 ]' "$T"
@@ -371,9 +391,11 @@ c "$L: 7.17 no when -> no file (fits always)" bash -c '[ ! -e "$0/agent/tracks/o
 c "$L: 7.18 run -> .exec (aos.exec, aos.copy keeps the x bit, aos.cmd); runs" bash -c 'cd "$0/agent/tracks" && [ "$(greet/.exec)" = greet ] && [ "$(report/.exec)" = copied ] && [ "$(off/.exec)" = off ]' "$T"
 c "$L: 7.19 the llm track: llm one line, no .exec" bash -c '[ "$(cat "$0/agent/tracks/llm/llm")" = "$1/lib/agent-1207/fake-llm --model chaos" ] && [ ! -e "$0/agent/tracks/llm/.exec" ]' "$T" "$H"
 c "$L: 7.20 extra: one-line files in the track folder (when-step first, when-timeout 5)" bash -c '[ "$(cat "$0/agent/tracks/report/when-step")" = first ] && [ "$(cat "$0/agent/tracks/report/when-timeout")" = 5 ]' "$T"
-tree "$T" > tree-tracks.txt; printf '%s\n' "$OUT" > show-tracks.txt
+tree "$T" > tree-tracks.txt
 cmp -s <(grep -v '	copy	' show-tracks.txt) <(grep -v '^agent/tracks/report/\.exec	' tree-tracks.txt) && ok "$L: 7.21 show = build for the tracks agent" || no "$L: 7.21 show = build" "$(diff show-tracks.txt tree-tracks.txt | head -4 | tr '\n' '|')"
-OUT=$("$T/.exec" agent llm 2>&1); RC=$?; want "$L: 7.22 the prototype reads it: S agent llm is the picker" 0 "/lib/agent-1207/tracks-llm\$"
+OUT=$("$T/.exec" agent llm 2>&1); RC=$?; want "$L: 7.22 the prototype reads it: S agent llm is the picker" 0 "^tracks-llm\$"
+OUT=$("$T/agent/tracks-llm" --ls 2>&1); RC=$?; want "$L: 7.22b S/agent/tracks-llm --ls finds S/agent/tracks/ by itself, reads every track" 0 "^tracks: $T/agent/tracks\$"
+printf '%s\n' "$OUT" | grep -q "^report	2.5	exec	program	first	-$" && printf '%s\n' "$OUT" | grep -q "^llm	1	llm	always	any	-$" && printf '%s\n' "$OUT" | grep -q "^greet	9	exec	re ^(hi|hello)	any	-$" && ok "$L: 7.22c ... no problem in any track (weight, kind, when as written)" || no "$L: 7.22c tracks-llm --ls" "$OUT"
 OUT=$("$T/.exec" agent system 2>&1); RC=$?; want "$L: 7.23 ... S agent system" 0 '^s$'
 lx tracks.lua S-random "$H/lib/agent-1207" random; c "$L: 7.24 pick = random -> agent/tracks/pick random" bash -c '[ "$(cat S-random/agent/tracks/pick)" = random ]'
 
@@ -394,6 +416,17 @@ c "$L: 8.12 ... e-dry not made" bash -c '[ ! -e ex/e-dry ]'
 OUT=$("$A" --lua "$L" 2>&1); RC=$?; want "$L: 8.13 aos-lua with no file -> usage, 2" 2 '^usage: aos-lua'
 OUT=$("$A" --lua "$L" --nope x.lua 2>&1); RC=$?; want "$L: 8.14 aos-lua with an unknown option -> 2" 2 'unknown option --nope'
 OUT=$("$A" --lua no-such-lua x.lua 2>&1); RC=$?; want "$L: 8.15 aos-lua --lua with a Lua not there -> 2" 2 'no Lua interpreter no-such-lua'
+OUT=$(cd ex && AOS_HOME=$H "$A" --lua "$L" "$TP/examples/4-tracks.lua" e4 2>&1); RC=$?; want "$L: 8.19 examples/4-tracks.lua (three tracks)" 0 '^agent/tracks-llm	link	'
+OUT=$(cd ex && AOS_HOME=$H "$A" --lua "$L" "$TP/examples/4-tracks.lua" e4r random 42 2>&1); RC=$?; want "$L: 8.20 examples/4-tracks.lua random 42" 0 '^agent/tracks/pick	file	7$'
+c "$L: 8.21 ... agent/llm tracks-llm --seed 42, pick random" bash -c '[ "$(cat ex/e4r/agent/llm)" = "tracks-llm --seed 42" ] && [ "$(cat ex/e4r/agent/tracks/pick)" = random ]'
+# a temp folder left by a killed build: removed by the next build of the same target only when old, ours, and marked or empty
+mkdir -p st && cd st && P0=.out.aos-lua-tmp.
+mkdir "${P0}111111" "${P0}222222" "${P0}333333" "${P0}444444" "${P0}555555.old" ".other.aos-lua-tmp.666666" "${P0}77" && touch "${P0}111111/.aos-lua-built" "${P0}222222/.aos-lua-built" "${P0}555555.old/.aos-lua-built" ".other.aos-lua-tmp.666666/.aos-lua-built" "${P0}77/.aos-lua-built"
+printf x > "${P0}444444/data"; mkdir -p real && ln -s real "${P0}888888"
+touch -d '2 hours ago' "${P0}111111" "${P0}333333" "${P0}444444" "${P0}555555.old" ".other.aos-lua-tmp.666666" "${P0}77" "${P0}888888" real
+cd ..; printf 'local aos = require "aos"; aos.build({ a = "a" }, arg[1])\n' > st.lua; lx st.lua st/out; want "$L: 8.22 a build next to old temp folders of the same target" 0 ''
+c "$L: 8.23 ... removed: older than an hour and marked (also .old), older and empty" bash -c 'cd st && [ ! -e .out.aos-lua-tmp.111111 ] && [ ! -e .out.aos-lua-tmp.555555.old ] && [ ! -e .out.aos-lua-tmp.333333 ]'
+c "$L: 8.24 ... kept: a fresh one, an old one without the marker holding a file, another target's, a name not in the pattern, a link" bash -c 'cd st && [ -d .out.aos-lua-tmp.222222 ] && [ -f .out.aos-lua-tmp.444444/data ] && [ -d .other.aos-lua-tmp.666666 ] && [ -d .out.aos-lua-tmp.77 ] && [ -L .out.aos-lua-tmp.888888 ] && [ -d real ] && [ -f out/a ]'
 printf 'error("plain")\n' > bad.lua; lx bad.lua; want "$L: 8.16 a plain Lua error -> 1, aos-lua: and the message" 1 '^aos-lua: bad\.lua:1: plain'
 printf 'print(arg[0], arg[1], arg[2], select("#", ...))\n' > args.lua; lx args.lua "a b" "-c"; want "$L: 8.17 the file gets its arguments in arg and ..." 0 '^args\.lua	a b	-c	2$'
 c "$L: 8.18 no luac.out or temp file left in the working folder" bash -c '[ ! -e luac.out ] && [ "$(ls -A | grep -c "aos-lua-tmp")" = 0 ]'
@@ -404,7 +437,7 @@ echo; echo "# 9. the same output from every Lua"
 sums() { (cd "$1" && find . -printf '%P %y %m %l\n' | LC_ALL=C sort && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum); }
 F=; for L in $LUAS; do
   if [ -z "$F" ]; then F=$L; continue; fi
-  for o in out-kinds "中文 夾" S-plain S-tracks js ex/e1 ex/e2 ex/e3; do
+  for o in out-kinds "中文 夾" S-plain S-tracks S-opts js ex/e1 ex/e2 ex/e3 ex/e4 ex/e4r; do
     [ "$(sums "$W/$F/$o")" = "$(sums "$W/$L/$o")" ] && ok "9.1 $o: $L wrote the same as $F (names, kinds, modes, link targets, bytes)" || no "9.1 $o: $L differs from $F" "$(diff <(sums "$W/$F/$o") <(sums "$W/$L/$o") | head -3 | tr '\n' '|')"
   done
 done
@@ -423,6 +456,36 @@ OUT=$("$RQ" "$P" agent llm 2>&1); RC=$?; want "10.4 the running one's llm is the
 OUT=$("$RQ" "$P" agent ask 'hello there' 2>&1); RC=$?; want "10.5 agent ask: the fake model answers" 0 '^echo: hello there$'
 OUT=$("$RQ" "$P" agent ask 'use shout {"text": "from the kernel"}' 2>&1); RC=$?; want "10.6 agent ask: the model calls the tool made in Lua" 0 'tool results: .*FROM THE KERNEL'
 "$RQ" "$K" kernel kill "$(basename "$P")" > /dev/null 2>&1
+
+echo; echo "# 11. examples/4-tracks.lua end to end: written in Lua, started by the kernel, answering by weight (tracks-llm)"
+S4=$W/$L/ex/e4
+OUT=$("$RQ" "$K" kernel exec "$S4" 2>&1); X4=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1); XL=$X4/agent/tracks.log
+waitfor '[ -S "$X4/.sock" ]' 300 && ok "11.1 kernel exec the tracks agent -> up" || no "11.1 tracks agent up" "$OUT"
+# lastpick: the track the last line of tracks.log says was picked
+lastpick() { tail -1 "$XL" 2>/dev/null | sed -n 's/.* -> \([^ ]*\) (exit.*/\1/p'; }
+OUT=$("$RQ" "$X4" agent ask 'hi there' 2>&1); RC=$?; want "11.2 'hi there' -> the greet track answers (plain text, wrapped)" 0 '^Hello from the greet track\.$'
+c "11.3 ... tracks.log: call=1, greet usable, report not (its when program said 1), -> greet; the model not asked" bash -c 'tail -1 "$0" | grep -q "call=1 pick=priority step=first round=\"hi there\" tracks=greet:9,llm:1,report:5 usable=greet,llm skipped=report(when: exit 1) -> greet (exit 0"' "$XL"
+OUT=$("$RQ" "$X4" agent ask 'report please' 2>&1); RC=$?; want "11.4 'report please' -> the report track (its program read the request JSON)" 0 "^Report track: you said 'report please'\.\$"
+c "11.5 ... tracks.log: -> report (greet: when no match)" bash -c 'tail -1 "$0" | grep -q "call=2 .*skipped=greet(when: no match) -> report (exit 0"' "$XL"
+OUT=$("$RQ" "$X4" agent ask 'what is up' 2>&1); RC=$?; want "11.6 'what is up' -> no deterministic track fits: the model (fake-llm)" 0 '^echo: what is up$'
+c "11.7 ... tracks.log: usable=llm -> llm" bash -c 'tail -1 "$0" | grep -q "call=3 .*usable=llm skipped=greet(when: no match),report(when: exit 1) -> llm (exit 0"' "$XL"
+echo 0 > "$S4/agent/tracks/greet/weight"
+OUT=$("$RQ" "$X4" agent ask 'hi again' 2>&1); RC=$?; want "11.8 echo 0 > S/agent/tracks/greet/weight, then 'hi again' -> not greet: the model" 0 '^echo: hi again$'
+c "11.9 ... tracks.log: greet:0, skipped greet(weight 0) -> llm" bash -c 'tail -1 "$0" | grep -q "call=4 .*tracks=greet:0,llm:1,report:5 usable=llm skipped=greet(weight 0),report(when: exit 1) -> llm (exit 0"' "$XL"
+echo "  tracks.log of the priority agent:"; sed 's/^/    /' "$XL"
+"$RQ" "$K" kernel kill "$(basename "$X4")" > /dev/null 2>&1
+# random with seed 42: two agents from the same folder, the same six questions -> the same picks
+S4R=$W/$L/ex/e4r; SEQ=
+for n in 1 2; do
+  OUT=$("$RQ" "$K" kernel exec "$S4R" 2>&1); XR=$K/kernel/procs/$(printf '%s\n' "$OUT" | tail -1)
+  waitfor '[ -S "$XR/.sock" ]' 300 || no "11.10 random agent $n up" "$OUT"
+  for q in 'hi report' 'hi report' 'hello report' 'hi report' 'report hi' 'hi report'; do "$RQ" "$XR" agent ask "$q" > /dev/null 2>&1; done
+  S1=$(sed -n 's/.* -> \([^ ]*\) (exit.*/\1/p' "$XR/agent/tracks.log" | tr '\n' ' ')
+  c "11.10 random agent $n: six calls logged with pick=random and a seed" bash -c '[ "$(grep -c "pick=random seed=[0-9]* " "$0")" = 6 ]' "$XR/agent/tracks.log"
+  echo "  random agent $n picked: $S1"
+  [ -z "$SEQ" ] && SEQ=$S1 || { [ "$SEQ" = "$S1" ] && ok "11.11 random, --seed 42: the second agent picked the same sequence ($S1)" || no "11.11 same sequence" "$SEQ / $S1"; }
+  "$RQ" "$K" kernel kill "$(basename "$XR")" > /dev/null 2>&1
+done
 kill "$KPID" 2>/dev/null
 waitfor '! kill -0 "$KPID" 2>/dev/null' 300 && ok "10.7 the kernel ended" || no "10.7 the kernel ended"
 KPID=
