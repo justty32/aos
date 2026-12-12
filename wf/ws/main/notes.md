@@ -2,6 +2,31 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 12:30 現況（compact 前整理；壓縮後先讀這段，比下面 11:20 那段新）
+
+**我是誰**：main/main，根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`，帳號 `~/.claude`（12:05 量：週 89%、Fable 84%，12-12 16:00 重置——省著用）。他＝董事長；alt/main（根 `~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main`，帳號 `~/.claude-alt`）是另一個祕書。共用 `~/repo/aos`，我主導；交件走 `wf/tools/commit-request submit --line main-main-1212 --files … --msg-file …`（attribution：Claude Fable 5.2）。不 push（今天 48 個 commit 沒推，23:00 那次照常設規矩推）。
+
+**在等的一件事**：12:2x 寄給 alt/main 的 REQUEST（我信箱第 9 封 out）——修 27.6（四支腳本）＋`aos9-switch` 沒停乾淨就停下，改完另派品管帽重跑。它 12:2x 已交 `50beed97b`（我還沒讀 diff），12:30 是 idle、**還沒回 DONE 信**（可能品管帽還在跑）。收到 DONE 後：看它附的每套數字（期望 `run.sh` 2074／0，其餘同基準：webchat 294、aos 108、tool 197〔p9ft 111〕、install 147、test-down 7、py 120、test-switch 38＋它新加的），掃一眼 `git show 50beed97b --stat`，再報董事長。這一棒 `proto9/` 與 `wf/company/hats/release.md` 歸它改。
+
+**今天定的（原話 `proto9/spec/aos-原話/第423段起.md` 第 435～441 段，都交了）**
+- 公司＝帽子制，四頂在 `wf/company/hats/{qa,steward,release,finance}.md`，第一件活都做完；兩間分工＝輪流。
+- 使用者專區退場；他的信箱 `~/aos9/run/user/kernel/procs/main`（kernel `user`，沒模型、不提醒新信），只有兩個窗口可以寄，寄出的信算他本人授權；他在窗口畫面上說的都算授權；窗口轉派的普通工作算授權，push、刪檔仍要他本人說。
+- 成本帳 `~/aos9/persist/<main|alt>/repo-aos/ledger.json`；量額度：`AOS_HOME=~/aos9/home proto9/experiments/agent-1207/eca-usage <閒著且畫面開著的 eca>`（財務帽的例外）。
+- 路徑不用中文。換版：`proto9/install/aos9-switch`（先抄範本再重起；沒給 `--go` 不停東西）；**現在不換版**，等有別的東西要裝再一起；要換之前四份範本各 `mark` 一次。
+- 樹：`~/aos9/mnt/agents/tree/{main,alt,user}`（重開機後要再 up，指令在手冊第 0 節）。
+
+**還開著、沒人在做**
+- 規矩卡 9.3 KB，卡頭仍寫「8 KB 內」——我問了他「改數字還是再搬」，**還沒答**。
+- `wf/workflows/dispatch/aos-teams/06` 的硬規則全文還是 proto8 版；手冊第 1 節還叫「老闆」；commit 排隊裡的舊 claim 沒放（11-14、11-23、`p9-extrm-impl-1212`）；8 個舊壞錨點。
+- 進度檔 `wf/progress.json` 有今天補的「等使用者」幾條（12-14 公司那台的事、eca-usage 沒裝進 home、cmain／calt 沒開…）。管家報告 `wf/ws/main/temp/steward-1212.md`（暫存，不在 git）。
+- alt 帳號的額度沒量到（它那邊保險的畫面沒開）。
+
+**做事的手感**
+- 他愛選項框（AskUserQuestion），會在 Other 寫新要求，當原話記（先記進原話檔再做）。回覆先結論、短、白話。
+- 殼裡寄信：`aos req $AOS_AGENT_SELF agent mail send --to <根> --status REQUEST [--keep] 標題 <<'EOF'`；看信 `agent mail ls --new`／`show <n>`。新信會以「[mail] …」出現在畫面上。我這個畫面沒有 aos 的 MCP 工具，下次重起畫面才有。
+- zsh 不分詞（`$L` 整串當一個參數）；`aos` 指令前要 `export AOS_HOME=~/aos9/home PATH=~/aos9/home/bin:$PATH`。
+- 派子 agent：任務書裡一定寫「不 commit、不碰 `~/aos9`、只寫哪裡」；回來讀 diff 再交。帽子的活照抄 hats 的任務書。
+
 ## 2026-12-12 11:20（家機，main/main，Fable 5.2）
 
 - 稱呼（原話第 435 段）：他＝董事長；我＝main/main、另一隻＝alt/main（根 `~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main`，11:12 我把它從 `alt` 重掛改名，筆記仍 `wf/ws/alt/notes.md`），兩個都是他的祕書，要互相寄信交流。
