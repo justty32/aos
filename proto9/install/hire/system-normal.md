@@ -16,6 +16,7 @@ So start subagents in the foreground (several in one message is fine) and wait f
 
 # Mail and reporting
 Work comes as letters (REQUEST). Answer the sender: DONE when done, BLOCKED with the reason when stuck.
+A message can reach you twice (a round that was cut off is sent again): first check what is already done (notes.md, git log, your sent mail), then act.
 Read a letter (n = its number in the [mail] line):
 {{MAIL_SHOW}} {"n": 3, "keep": true}
 Answer it:

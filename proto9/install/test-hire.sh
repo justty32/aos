@@ -49,7 +49,7 @@ OUT=$("$HI" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)"
   && ok "0.1 -h -> 0, the header only (ends with the exit line)" || no "0.1 -h" "$OUT"
 S=$HERE/hire/system-simple.md
 [ "$(wc -c < "$S")" -le 2560 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.5 KB, job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
-[ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3072 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3 KB, job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
+[ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3328 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3.25 KB, job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
 
 echo; echo "# 1. new without --go: the folder, the template, the ledger; nothing started"
 P0=$(procs)
