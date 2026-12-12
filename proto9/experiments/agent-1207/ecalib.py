@@ -1,4 +1,5 @@
 # ecalib.py: what eca-llm (the eca's llm, eca rule 5) and agenteca.py (the screen, eca rules 1-4, 6) share -- the three CLIs (Claude Code, codex, pi): the argv to run one turn without a screen and the argv of the screen, both on the same conversation (eca rule 6: the CLI's session id kept in X/eca/session.json), with aos-mcp attached so the CLI sees the agent's tools (eca rule 5: through X agent tools call).
+import glob
 import subprocess
 import hashlib
 import json
@@ -51,6 +52,13 @@ def write_session(root, cli, sid):
 
 def new_id():
     return str(uuid.uuid4())
+
+
+def claude_saved(sid):
+    """Has Claude Code a saved conversation under this id? It keeps one file per conversation,
+    <its config folder>/projects/<the folder it ran in>/<id>.jsonl, written at the first words (seen with 2.1.345)."""
+    conf = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
+    return bool(glob.glob(os.path.join(glob.escape(conf), 'projects', '*', glob.escape(sid) + '.jsonl')))
 
 
 def mcp_argv(cli, root):
@@ -183,8 +191,12 @@ def screen_argv(cli, flags, root, sid, system):
         media = os.path.join(root, 'agent', 'media')
         os.makedirs(media, exist_ok=True)
         argv = ['claude'] + flags + ['--allowedTools', f'Read(/{media}/**)']
-        if sid:
+        if sid and claude_saved(sid):
             argv += ['--resume', sid]
+        elif sid:
+            # the id is kept but Claude Code saved nothing under it (a screen left before the first words, seen 12-11:
+            # every later --resume died with "No conversation found"): the same id as a new conversation, as eca-llm does
+            argv += ['--session-id', sid]
         else:
             keep = new_id()
             argv += ['--session-id', keep]
