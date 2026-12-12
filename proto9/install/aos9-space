@@ -1,0 +1,792 @@
+#!/usr/bin/env python3
+# aos9-space: prints who takes how much room under an aos9 root (run, persist and scratch on disk, the aos9- folders of /tmp in memory), by place, by department and by employee, reading only.
+# usage: aos9-space [--root DIR] [--run DIR] [--tmp DIR] [--old-scratch DIR|none] [-l|--long] [--top N] [-j|--json]
+#                   [--append FILE]
+#   The cost of a place is the room its files take: disk used (blocks in use, as du counts them; a file with more
+#   than one hard link once), apparent size (the sum of the file sizes, folders not counted, as du --apparent-size)
+#   and the number of files (everything that is not a folder). Links are never followed (a link counts as a file of
+#   its own); a folder on another file system (a mount point) is not entered; a folder it cannot read is printed once
+#   as "unreadable" and the rest goes on. It walks the trees itself (os.scandir), one pass, no du.
+#   Sections, each with a title line that gives its total first, then one line per owner (the largest first):
+#     run        RUN (disk): each kernel RUN/<k>/ (its own files: state, log, ext, sockets; plus RUN/<k>.env, .pid),
+#                each proc root under RUN/<k>/kernel/procs/ and, for a proc that is a kernel too, under its
+#                kernel/procs/ (down to 6 levels; a proc's size leaves out the procs under it), each desk
+#                RUN/<k>/desks/<dept>/<name>/ and department cabinet RUN/<k>/desks/<dept>/shared/, each template
+#                RUN/src/<t> (kernel main) or RUN/src-<k>/<t> (with its <t>.from and <t>.hire; each <t>.old-* copy on
+#                its own line, marked old), any other folder, and (rest): the files left over (switch-*.sh, .log ...)
+#     persist    ROOT/persist (disk): company/handbook, each company/tasks/<task>, company (files), each kernel's
+#                accounts (the files in persist/<k>/ and persist/<k>/<x>/: slots.jsonl, ledger.json ...), each desk
+#                persist/<k>/<dept>/<name>/ (the layout before desks moved to run) and each persist/<k>/<dept>/shared/
+#     scratch    ROOT/scratch (disk): each folder at the first level; for scratch/<k>/ (k a kernel) each folder in it
+#     /tmp       TMP (memory, when TMP is on tmpfs; the title says so when it is not): only the folders whose name
+#                starts with aos9-: aos9-<k>-<dept>-<name>/ (an employee's) and aos9-<task>/ (a task's)
+#     other on disk   not in the four places: each ROOT/home-* (the one ROOT/home leads to marked current), any other
+#                folder or file at the root, and the old scratch (~/.aos/scratch) when it is there
+#     by department, by employee   one line each: disk (what in run, persist and scratch is its) and mem (what in /tmp
+#                is its); (other) is what in those four places is not anyone's (kernels, procs and templates no desk
+#                matches, tasks, company, accounts; and, for employees, the department cabinets). The other on disk
+#                section is in no one's line.
+#     unreadable the folders that could not be read (only when there is one)
+#   Who owns what, from the paths only: a desk <k>/<dept>/<name> (either place), its cabinet <k>/<dept>; a proc root
+#   or template <p> is the employee's whose slots line (ROOT/persist/<k>/slots.jsonl, the last line with that root)
+#   names it, else whose desk has <dept>-<name> = <p>, else (a proc <p> under a kernel proc <m>) the desk <k>/<m>/<p>
+#   or <k>/window/<p>; scratch/<k>/<dept>-<name>/ and /tmp/aos9-<k>-<dept>-<name>/ the desk with that
+#   <dept>-<name> if there is one, else <dept> and <name> split at the first "-".
+#   -l, --long   every line, no text cut (the default: --top lines a section, paths cut to fit)
+#   --top N      the N largest lines in each section (default 10; with --long, all unless --top is given)
+#   -j, --json   all of it as one JSON object instead (every line, whatever --top): version, root, run, tmp, tmp_fs,
+#                tmp_on_disk, old_scratch, at, totals {disk, mem, other, run, persist, scratch, tmp}, sections {run,
+#                persist, scratch, tmp, other: {path, missing, total, entries: [{kind, label, path, owner, disk,
+#                apparent, files, old, current, skipped}]}} (owner: {kernel, dept, name} or null; disk, apparent in
+#                bytes; skipped: mount points not entered), by_department and by_employee ([{kernel, dept, name, disk,
+#                disk_apparent, disk_files, mem, mem_apparent, mem_files}], (other) last with kernel null), unreadable
+#                [{path, why}]
+#   --append FILE   after printing, adds one line of JSON to FILE (made when not there): at, root, totals, and
+#                by_department and by_employee as {"<kernel>/<dept>[/<name>]" or "(other)": {disk, mem}}, for a trend
+#                later. The only file this script ever writes, and only with --append.
+# env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_SPACE_TMP (default /tmp), AOS9_SPACE_OLD_SCRATCH
+#      (default ~/.aos/scratch; none: leave it out)
+# exit: 0 printed (also with unreadable folders), 1 printed but --append could not write, 2 bad use.
+import datetime
+import json
+import os
+import re
+import stat
+import sys
+import unicodedata
+
+MAX_DEPTH = 6
+TOP = 10
+CUT = 64          # columns kept of a path without --long
+SECS = ('run', 'persist', 'scratch', 'tmp', 'other')
+
+
+class Bad(Exception):
+    pass
+
+
+def usage_text():
+    out = []
+    with open(os.path.realpath(__file__), encoding='utf-8') as fh:
+        for i, line in enumerate(fh):
+            if i == 0:
+                continue
+            if not line.startswith('#'):
+                break
+            out.append(line[2:] if line.startswith('# ') else line[1:])
+    return ''.join(out)
+
+
+# ----- small helpers -----
+def dwidth(s):
+    """Display width: a CJK full-width (or wide) character takes 2 columns, a combining mark none."""
+    return sum(0 if unicodedata.combining(ch) else 2 if unicodedata.east_asian_width(ch) in 'WF' else 1 for ch in s)
+
+
+def clean(s, n=None):
+    """One line of printable text; with n, at most n columns: the start kept, "..." in the middle."""
+    s = re.sub(r'[\x00-\x1f\x7f]', '?', str(s))
+    if not n or dwidth(s) <= n:
+        return s
+    head, w = [], 0
+    for ch in s:
+        if w + dwidth(ch) > (n - 3) // 2:
+            break
+        head.append(ch)
+        w += dwidth(ch)
+    tail, w2 = [], 0
+    for ch in reversed(s):
+        if w + w2 + dwidth(ch) > n - 3:
+            break
+        tail.append(ch)
+        w2 += dwidth(ch)
+    return ''.join(head) + '...' + ''.join(reversed(tail))
+
+
+def human(n):
+    """Bytes -> du -h style: 0, 512B, 4.0K, 12M, 1.3G."""
+    if n < 1024:
+        return f'{n}B' if n else '0'
+    for u in 'KMGTP':
+        n /= 1024.0
+        if n < 1024 or u == 'P':
+            return f'{n:.1f}{u}' if n < 10 else f'{n:.0f}{u}'
+
+
+def table(rows):
+    """Rows of strings -> lines with the columns padded (numbers to the right; the last column not padded)."""
+    if not rows:
+        return []
+    w = [0] * max(len(r) for r in rows)
+    for r in rows:
+        for i, c in enumerate(r[:-1]):
+            w[i] = max(w[i], dwidth(c))
+    out = []
+    for r in rows:
+        cells = []
+        for i, c in enumerate(r):
+            pad = ' ' * (w[i] - dwidth(c))
+            cells.append(c if i == len(r) - 1 else (pad + c if i < 3 else c + pad))
+        out.append('  '.join(cells).rstrip())
+    return out
+
+
+def lsdir(p):
+    """The entries of a folder, sorted, as (name, lstat) -> [] when it is not there or not a folder."""
+    try:
+        names = sorted(os.listdir(p))
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        try:
+            out.append((n, os.lstat(os.path.join(p, n))))
+        except OSError:
+            pass
+    return out
+
+
+def isdir(st):
+    return stat.S_ISDIR(st.st_mode)
+
+
+def lexists_dir(p):
+    try:
+        return isdir(os.lstat(p))
+    except OSError:
+        return False
+
+
+# ----- the walk -----
+class Walker:
+    def __init__(self):
+        self.seen = set()         # (dev, ino) of files with more than one hard link, counted once
+        self.unreadable = []      # [(path, why)]
+
+    def size(self, top, dev, exclude=()):
+        """disk, apparent, files, skipped of top (not followed when a link), leaving out the folders in exclude and
+        anything on a device other than dev (None: top's own)."""
+        r = {'disk': 0, 'apparent': 0, 'files': 0, 'skipped': 0}
+        try:
+            st = os.lstat(top)
+        except OSError as e:
+            if not isinstance(e, FileNotFoundError):
+                self.unreadable.append((top, clean(e.strerror or e)))
+            return r
+        if dev is None:
+            dev = st.st_dev
+        if st.st_dev != dev:
+            r['skipped'] += 1
+            return r
+        self._add(r, st)
+        if not isdir(st):
+            return r
+        stack = [top]
+        while stack:
+            d = stack.pop()
+            try:
+                with os.scandir(d) as it:
+                    ents = list(it)
+            except OSError as e:
+                self.unreadable.append((d, clean(e.strerror or type(e).__name__)))
+                continue
+            for e in ents:
+                if e.path in exclude:
+                    continue
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if isdir(st):
+                    if st.st_dev != dev:
+                        r['skipped'] += 1
+                        continue
+                    self._add(r, st)
+                    stack.append(e.path)
+                else:
+                    self._add(r, st)
+        return r
+
+    def _add(self, r, st):
+        if not isdir(st):
+            r['files'] += 1
+            if st.st_nlink > 1:
+                k = (st.st_dev, st.st_ino)
+                if k in self.seen:
+                    return
+                self.seen.add(k)
+        r['disk'] += st.st_blocks * 512
+        if not isdir(st):         # as du --apparent-size (coreutils 9): a folder's own size not counted
+            r['apparent'] += st.st_size
+
+
+def entry(kind, label, path, owner=None, old=False, current=False):
+    return {'kind': kind, 'label': label, 'path': path, 'owner': owner, 'disk': 0, 'apparent': 0, 'files': 0,
+            'old': old, 'current': current, 'skipped': 0, 'tops': []}
+
+
+def measure(w, e, dev):
+    for top, excl in e['tops']:
+        r = w.size(top, dev, excl)
+        for k in ('disk', 'apparent', 'files', 'skipped'):
+            e[k] += r[k]
+
+
+# ----- who owns what -----
+class Owners:
+    def __init__(self, root, run):
+        self.root, self.run = root, run
+        self.kernels = set()
+        for n, st in lsdir(run):
+            if isdir(st) and lexists_dir(os.path.join(run, n, 'kernel')):
+                self.kernels.add(n)
+        for n, st in lsdir(os.path.join(root, 'persist')):
+            if isdir(st) and n != 'company':
+                self.kernels.add(n)
+        self.desks = set()        # (k, dept, name)
+        for k in self.kernels:
+            for base in (os.path.join(run, k, 'desks'), os.path.join(root, 'persist', k)):
+                for d, st in lsdir(base):
+                    if not isdir(st):
+                        continue
+                    for n, st2 in lsdir(os.path.join(base, d)):
+                        if isdir(st2) and n != 'shared':
+                            self.desks.add((k, d, n))
+        self.members = {k: set() for k in self.kernels}     # kernel procs found in the run tree
+        self.slots = {}           # proc root -> (k, dept, name)
+        for k in self.kernels:
+            try:
+                with open(os.path.join(root, 'persist', k, 'slots.jsonl'), encoding='utf-8', errors='replace') as fh:
+                    for line in fh:
+                        try:
+                            d = json.loads(line)
+                        except ValueError:
+                            continue
+                        if isinstance(d, dict) and all(isinstance(d.get(x), str) and d.get(x)
+                                                       for x in ('root', 'dept', 'name')):
+                            self.slots[os.path.normpath(d['root'])] = (d.get('kernel') or k, d['dept'], d['name'])
+            except OSError:
+                pass
+
+    def proc(self, k, pid, member=None, path=None):
+        """The (k, dept, name) a proc root or template pid belongs to, or None."""
+        if path and os.path.normpath(path) in self.slots:
+            return self.slots[os.path.normpath(path)]
+        hit = [x for x in self.desks if x[0] == k and f'{x[1]}-{x[2]}' == pid]
+        if len(hit) == 1:
+            return hit[0]
+        for m in ([member] if member else sorted(self.members.get(k, ()))):
+            for d in (m, 'window'):
+                if (k, d, pid) in self.desks:
+                    return (k, d, pid)
+        return None
+
+    def split(self, k, s):
+        """<dept>-<name> under kernel k -> (k, dept, name), or None when there is no "-"."""
+        hit = [x for x in self.desks if x[0] == k and f'{x[1]}-{x[2]}' == s]
+        if len(hit) == 1:
+            return hit[0]
+        if '-' in s.strip('-'):
+            d, n = s.split('-', 1)
+            if d and n:
+                return (k, d, n)
+        return None
+
+
+def owner_obj(o):
+    if o is None:
+        return None
+    return {'kernel': o[0], 'dept': o[1], 'name': o[2] if len(o) > 2 else None}
+
+
+def owner_str(o):
+    return '-' if o is None else '/'.join(x for x in o if x)
+
+
+# ----- the sections -----
+def s_run(c, w, o):
+    run = c.run
+    ents = []
+    tops = []                 # every top listed, for the rest
+    if not lexists_dir(run):
+        return ents, None
+
+    def procs(k, kroot, ids, depth):
+        """Entries for the procs under kroot/kernel/procs/; returns the folders to leave out of kroot's own size."""
+        pd = os.path.join(kroot, 'kernel', 'procs')
+        excl = []
+        for p, st in lsdir(pd):
+            if not isdir(st):
+                continue
+            pr = os.path.join(pd, p)
+            excl.append(pr)
+            sub = lexists_dir(os.path.join(pr, 'kernel', 'procs'))
+            if sub:
+                o.members.setdefault(k, set()).add(p)
+            ow = o.proc(k, p, ids[-1] if len(ids) > 1 else None, pr)
+            e = entry('proc+k' if sub else 'proc', '/'.join(ids + [p]), pr, ow)
+            inner = procs(k, pr, ids + [p], depth + 1) if sub and depth < MAX_DEPTH else []
+            e['tops'].append((pr, set(inner)))
+            ents.append(e)
+        return excl
+
+    for k in sorted(o.kernels):
+        kr = os.path.join(run, k)
+        if not lexists_dir(kr):
+            continue
+        excl = procs(k, kr, [k], 1)
+        dk = os.path.join(kr, 'desks')
+        for d, st in lsdir(dk):
+            if not isdir(st):
+                continue
+            for n, st2 in lsdir(os.path.join(dk, d)):
+                if not isdir(st2):
+                    continue
+                p = os.path.join(dk, d, n)
+                excl.append(p)
+                e = entry('shared' if n == 'shared' else 'desk', f'{k}/{d}/{n}', p,
+                          (k, d) if n == 'shared' else (k, d, n))
+                e['tops'].append((p, set()))
+                ents.append(e)
+        e = entry('kernel', k, kr)
+        e['tops'].append((kr, set(excl)))
+        for x in (k + '.env', k + '.pid'):
+            if os.path.lexists(os.path.join(run, x)):
+                e['tops'].append((os.path.join(run, x), set()))
+        ents.append(e)
+    # templates: RUN/src (kernel main), RUN/src-<k>
+    srcs = []
+    for sd, st in lsdir(run):
+        if not isdir(st) or not (sd == 'src' or sd.startswith('src-')):
+            continue
+        k = 'main' if sd == 'src' else sd[4:]
+        base = os.path.join(run, sd)
+        groups = {}
+        for t, st2 in lsdir(base):
+            m = re.match(r'^(.*?)\.(old-[^/]*)$', t)
+            if m and isdir(st2):
+                e = entry('template', f'{sd}/{t}', os.path.join(base, t), o.proc(k, m.group(1)), old=True)
+                e['tops'].append((os.path.join(base, t), set()))
+                ents.append(e)
+                continue
+            name = re.sub(r'\.(from|hire)$', '', t) if not isdir(st2) else t
+            groups.setdefault(name, []).append(os.path.join(base, t))
+        for name, ps in groups.items():
+            e = entry('template', f'{sd}/{name}', os.path.join(base, name), o.proc(k, name))
+            e['tops'] += [(p, set()) for p in ps]
+            ents.append(e)
+        tops.append(base)
+        srcs.append(base)
+    for e in ents:
+        tops += [t for t, _ in e['tops']]
+    # any other folder at the top of RUN
+    listed = set(tops)
+    for n, st in lsdir(run):
+        p = os.path.join(run, n)
+        if isdir(st) and p not in listed:
+            e = entry('folder', n, p)
+            e['tops'].append((p, set()))
+            ents.append(e)
+            tops.append(p)
+    # (rest): RUN itself and what is in no line above; the src folders themselves (their entries left out)
+    rest = entry('rest', '(rest)', run)
+    rest['tops'].append((run, set(tops)))
+    for s in srcs:
+        rest['tops'].append((s, set(t for t in tops if os.path.dirname(t) == s)))
+    ents.append(rest)
+    return ents, run
+
+
+def s_persist(c, w, o):
+    base = os.path.join(c.root, 'persist')
+    ents = []
+    if not lexists_dir(base):
+        return ents, None
+    tops = []
+    comp = os.path.join(base, 'company')
+    if lexists_dir(comp):
+        hb = os.path.join(comp, 'handbook')
+        if os.path.lexists(hb):
+            e = entry('handbook', 'company/handbook', hb)
+            e['tops'].append((hb, set()))
+            ents.append(e)
+        td = os.path.join(comp, 'tasks')
+        texcl = []
+        for t, st in lsdir(td):
+            p = os.path.join(td, t)
+            texcl.append(p)
+            e = entry('task', f'company/tasks/{t}', p)
+            e['tops'].append((p, set()))
+            ents.append(e)
+        e = entry('company', 'company (files)', comp)
+        e['tops'].append((comp, set([hb] + texcl)))
+        ents.append(e)
+        tops.append(comp)
+    for k in sorted(o.kernels):
+        kd = os.path.join(base, k)
+        if not lexists_dir(kd):
+            continue
+        desks = set()
+        for x, st in lsdir(kd):
+            p = os.path.join(kd, x)
+            if not isdir(st):
+                continue
+            for n, st2 in lsdir(p):
+                q = os.path.join(p, n)
+                if not isdir(st2):
+                    continue
+                e = entry('shared' if n == 'shared' else 'desk', f'{k}/{x}/{n}', q,
+                          (k, x) if n == 'shared' else (k, x, n))
+                e['tops'].append((q, set()))
+                ents.append(e)
+                desks.add(q)
+        # the accounts: everything in persist/<k>/ that is in no desk (slots.jsonl, <x>/ledger.json ...)
+        acc = entry('accounts', f'{k} (accounts)', kd)
+        acc['tops'].append((kd, desks))
+        ents.append(acc)
+        tops.append(kd)
+    for n, st in lsdir(base):
+        p = os.path.join(base, n)
+        if isdir(st) and p not in tops:
+            e = entry('folder', n, p)
+            e['tops'].append((p, set()))
+            ents.append(e)
+            tops.append(p)
+    rest = entry('rest', '(rest)', base)
+    rest['tops'].append((base, set(tops)))
+    ents.append(rest)
+    return ents, base
+
+
+def s_scratch(c, w, o):
+    base = os.path.join(c.root, 'scratch')
+    ents = []
+    if not lexists_dir(base):
+        return ents, None
+    tops = []
+    for n, st in lsdir(base):
+        p = os.path.join(base, n)
+        if not isdir(st):
+            continue
+        tops.append(p)
+        if n in o.kernels:
+            sub = []
+            for x, st2 in lsdir(p):
+                q = os.path.join(p, x)
+                if isdir(st2):
+                    sub.append(q)
+                    ow = o.split(n, x)
+                    e = entry('employee' if ow else 'folder', f'{n}/{x}', q, ow)
+                    e['tops'].append((q, set()))
+                    ents.append(e)
+            e = entry('folder', f'{n} (files)', p)
+            e['tops'].append((p, set(sub)))
+            ents.append(e)
+            continue
+        e = entry('task' if re.match(r'^\d', n) else 'folder', n, p)
+        e['tops'].append((p, set()))
+        ents.append(e)
+    rest = entry('rest', '(rest)', base)
+    rest['tops'].append((base, set(tops)))
+    ents.append(rest)
+    return ents, base
+
+
+def s_tmp(c, w, o):
+    ents = []
+    if not lexists_dir(c.tmp):
+        return ents, None
+    for n, st in lsdir(c.tmp):
+        if not isdir(st) or not n.startswith('aos9-') or n == 'aos9-':
+            continue
+        p = os.path.join(c.tmp, n)
+        rest = n[5:]
+        ow = None
+        for k in sorted(o.kernels, key=len, reverse=True):
+            if rest.startswith(k + '-'):
+                ow = o.split(k, rest[len(k) + 1:])
+                if ow:
+                    break
+        e = entry('employee' if ow else 'task', rest, p, ow)
+        e['tops'].append((p, set()))
+        ents.append(e)
+    return ents, c.tmp
+
+
+def s_other(c, w, o):
+    ents = []
+    cur = None
+    try:
+        cur = os.path.basename(os.readlink(os.path.join(c.root, 'home')).rstrip('/'))
+    except OSError:
+        pass
+    known = {os.path.join(c.root, x) for x in ('persist', 'scratch', 'home')} | {c.run}
+    tops = []
+    for n, st in lsdir(c.root):
+        p = os.path.join(c.root, n)
+        if p in known:
+            continue
+        if n.startswith('home-') and isdir(st):
+            e = entry('home', n, p, current=(n == cur))
+        else:
+            e = entry('folder' if isdir(st) else 'file', n, p)
+        e['tops'].append((p, set()))
+        ents.append(e)
+        tops.append(p)
+    if c.old and lexists_dir(c.old):
+        e = entry('old scratch', '(old scratch)', c.old)
+        e['tops'].append((c.old, {c.root}))
+        ents.append(e)
+    return ents, c.root
+
+
+def tmp_fs(p):
+    """The file system type of the mount p is on (from /proc/self/mountinfo), or None."""
+    try:
+        rp = os.path.realpath(p)
+        best, fs = '', None
+        with open('/proc/self/mountinfo', encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                f = line.split()
+                if ' - ' not in line or len(f) < 5:
+                    continue
+                mp = f[4].replace('\\040', ' ')
+                if (rp == mp or rp.startswith(mp.rstrip('/') + '/')) and len(mp) >= len(best):
+                    best, fs = mp, line.split(' - ', 1)[1].split()[0]
+        return fs
+    except OSError:
+        return None
+
+
+class Ctx:
+    def __init__(self, root, run, tmp, old):
+        self.root, self.run, self.tmp, self.old = root, run, tmp, old
+
+
+def collect(c):
+    w = Walker()
+    o = Owners(c.root, c.run)
+    secs = {}
+    fns = {'run': s_run, 'persist': s_persist, 'scratch': s_scratch, 'tmp': s_tmp, 'other': s_other}
+    for s in SECS:
+        ents, path = fns[s](c, w, o)
+        dev = None
+        if path:
+            try:
+                dev = os.lstat(path).st_dev
+            except OSError:
+                pass
+        for e in ents:
+            # each home, other root folder and the old scratch may be its own mount: measured on its own device
+            measure(w, e, None if s == 'other' else dev)
+        ents = [e for e in ents if not (e['kind'] == 'rest' and e['files'] == 0 and e['disk'] == 0)]
+        ents.sort(key=lambda e: (-e['disk'], -e['apparent'], e['label']))
+        tot = {k: sum(e[k] for e in ents) for k in ('disk', 'apparent', 'files')}
+        secs[s] = {'path': path or {'run': c.run, 'persist': os.path.join(c.root, 'persist'),
+                                    'scratch': os.path.join(c.root, 'scratch'), 'tmp': c.tmp,
+                                    'other': c.root}[s],
+                   'missing': path is None, 'total': tot, 'entries': ents}
+    # rollups
+    dept, emp = {}, {}
+    zero = lambda: {'disk': 0, 'disk_apparent': 0, 'disk_files': 0, 'mem': 0, 'mem_apparent': 0, 'mem_files': 0}
+    dother, eother = zero(), zero()
+    for s in ('run', 'persist', 'scratch', 'tmp'):
+        m = 'mem' if s == 'tmp' else 'disk'
+        for e in secs[s]['entries']:
+            ow = e['owner']
+            targets = []
+            if ow:
+                targets.append(dept.setdefault(ow[:2], zero()))
+            else:
+                targets.append(dother)
+            if ow and len(ow) > 2:
+                targets.append(emp.setdefault(ow, zero()))
+            else:
+                targets.append(eother)
+            for t in targets:
+                t[m] += e['disk']
+                t[m + '_apparent'] += e['apparent']
+                t[m + '_files'] += e['files']
+
+    def rows(d, other):
+        out = []
+        for k, v in sorted(d.items(), key=lambda kv: (-(kv[1]['disk'] + kv[1]['mem']), kv[0])):
+            out.append(dict({'kernel': k[0], 'dept': k[1], 'name': k[2] if len(k) > 2 else None}, **v))
+        out.append(dict({'kernel': None, 'dept': None, 'name': None}, **other))
+        return out
+    t = {s: secs[s]['total']['disk'] for s in SECS}
+    totals = {'disk': t['run'] + t['persist'] + t['scratch'], 'mem': t['tmp'], 'other': t['other'],
+              'run': t['run'], 'persist': t['persist'], 'scratch': t['scratch'], 'tmp': t['tmp']}
+    fs = tmp_fs(c.tmp) if lexists_dir(c.tmp) else None
+    return {'secs': secs, 'by_department': rows(dept, dother), 'by_employee': rows(emp, eother),
+            'totals': totals, 'unreadable': w.unreadable, 'tmp_fs': fs}
+
+
+def rkey(r):
+    return '(other)' if r['kernel'] is None else '/'.join(x for x in (r['kernel'], r['dept'], r['name']) if x)
+
+
+def as_json(c, d, at):
+    secs = {}
+    for s in SECS:
+        x = d['secs'][s]
+        secs[s] = {'path': x['path'], 'missing': x['missing'], 'total': x['total'],
+                   'entries': [{'kind': e['kind'], 'label': e['label'], 'path': e['path'],
+                                'owner': owner_obj(e['owner']), 'disk': e['disk'], 'apparent': e['apparent'],
+                                'files': e['files'], 'old': e['old'], 'current': e['current'],
+                                'skipped': e['skipped']} for e in x['entries']]}
+    return {'version': 1, 'root': c.root, 'run': c.run, 'tmp': c.tmp, 'tmp_fs': d['tmp_fs'],
+            'tmp_on_disk': d['tmp_fs'] != 'tmpfs', 'old_scratch': c.old, 'at': at, 'totals': d['totals'],
+            'sections': secs, 'by_department': d['by_department'], 'by_employee': d['by_employee'],
+            'unreadable': [{'path': p, 'why': y} for p, y in d['unreadable']]}
+
+
+def as_text(c, d, top, cut):
+    T = d['totals']
+    out = [f'aos9 space: {c.root} at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M")} (read only; disk: blocks '
+           f'in use, as du; apparent: the file sizes)',
+           f'  total: disk {human(T["disk"])} (run {human(T["run"])}, persist {human(T["persist"])}, scratch '
+           f'{human(T["scratch"])}), memory {human(T["mem"])} (/tmp aos9-*), other on disk {human(T["other"])}']
+
+    def rel(p, base):
+        if p == base:
+            return '.'
+        if base and p.startswith(base.rstrip('/') + '/'):
+            p = p[len(base.rstrip('/')) + 1:]
+        return p
+
+    def cutl(lines, n, what):
+        if n is not None and len(lines) > n:
+            return lines[:n] + [f'... {len(lines) - n} more {what}: aos9-space --long (or --top N)']
+        return lines
+
+    fs = d['tmp_fs']
+    names = {'run': 'run (disk)', 'persist': 'persist (disk)', 'scratch': 'scratch (disk)',
+             'tmp': '/tmp (memory: tmpfs; only the aos9-* folders)' if fs == 'tmpfs' else
+             f'/tmp (on disk, not memory: {c.tmp} is on {fs or "an unknown file system"}, not tmpfs; only the '
+             f'aos9-* folders)',
+             'other': 'other on disk (not in the four places: homes, other things at the root, the old scratch)'}
+    for s in SECS:
+        x = d['secs'][s]
+        tt = x['total']
+        out.append(f'== {names[s]}: {human(tt["disk"])} used, apparent {human(tt["apparent"])}, {tt["files"]} '
+                   f'files; {x["path"]}')
+        if x['missing']:
+            out.append(f'  (none: no {x["path"]} yet)')
+            continue
+        if not x['entries']:
+            out.append('  (none)')
+            continue
+        rows = [['used', 'apparent', 'files', 'kind', 'owner', 'path']]
+        for e in x['entries']:
+            tag = ''.join([' (old)' if e['old'] else '', ' (current)' if e['current'] else '',
+                           f' ({e["skipped"]} mount point(s) not entered)' if e['skipped'] else ''])
+            base = x['path'] if s != 'other' or e['kind'] != 'old scratch' else ''
+            rows.append([human(e['disk']), human(e['apparent']), str(e['files']), e['kind'],
+                         clean(owner_str(e['owner']), cut and 28), clean(rel(e['path'], base), cut) + tag])
+        lines = table(rows)
+        out += ['  ' + l for l in [lines[0]] + cutl(lines[1:], top, 'line(s)')]
+    for title, key in (('by department', 'by_department'), ('by employee', 'by_employee')):
+        out.append(f'== {title} (disk: what in run, persist and scratch is its; mem: what in /tmp is its; '
+                   f'(other): no one\'s)')
+        rs = d[key]
+        rows = [['disk', 'mem', 'files', 'who']]
+        body = [[human(r['disk']), human(r['mem']), str(r['disk_files'] + r['mem_files']), rkey(r)] for r in rs]
+        lines = table(rows + body)
+        named = lines[1:-1]
+        out += ['  ' + l for l in [lines[0]] + cutl(named, top, 'line(s)') + [lines[-1]]]
+    if d['unreadable']:
+        out.append(f'== unreadable (folders that could not be read; not counted): {len(d["unreadable"])}')
+        ls = [f'unreadable: {clean(p, cut)} ({y})' for p, y in d['unreadable']]
+        out += ['  ' + l for l in cutl(ls, top, 'line(s)')]
+    return '\n'.join(out) + '\n'
+
+
+def append_line(c, d, at):
+    line = {'at': at, 'root': c.root, 'totals': d['totals'],
+            'by_department': {rkey(r): {'disk': r['disk'], 'mem': r['mem']} for r in d['by_department']},
+            'by_employee': {rkey(r): {'disk': r['disk'], 'mem': r['mem']} for r in d['by_employee']}}
+    return json.dumps(line, ensure_ascii=False, sort_keys=False) + '\n'
+
+
+def main(argv):
+    root = os.environ.get('AOS9_ROOT') or os.path.join(os.path.expanduser('~'), 'aos9')
+    run = os.environ.get('AOS9_RUN') or ''
+    tmp = os.environ.get('AOS9_SPACE_TMP') or '/tmp'
+    old = os.environ.get('AOS9_SPACE_OLD_SCRATCH') or os.path.join(os.path.expanduser('~'), '.aos', 'scratch')
+    long = js = False
+    top = None
+    app = None
+    i = 0
+    while i < len(argv):
+        f = argv[i]
+        if f in ('-h', '--help'):
+            sys.stdout.write(usage_text())
+            return 0
+        if f in ('--root', '--run', '--tmp', '--old-scratch', '--append', '--top'):
+            if i + 1 >= len(argv) or not argv[i + 1]:
+                raise Bad(f'{f} needs ' + ('a number' if f == '--top' else 'a file' if f == '--append' else 'a folder'))
+            v = argv[i + 1]
+            if f == '--root':
+                root = v
+            elif f == '--run':
+                run = v
+            elif f == '--tmp':
+                tmp = v
+            elif f == '--old-scratch':
+                old = v
+            elif f == '--append':
+                app = v
+            else:
+                if not re.fullmatch(r'[0-9]+', v) or int(v) < 1:
+                    raise Bad(f'--top {v}: a whole number, 1 or more')
+                top = int(v)
+            i += 2
+            continue
+        if f in ('-l', '--long'):
+            long = True
+        elif f in ('-j', '--json'):
+            js = True
+        else:
+            raise Bad(f'unknown argument {f} (see aos9-space -h)')
+        i += 1
+    root = os.path.normpath(root)
+    run = os.path.normpath(run or os.path.join(root, 'run'))
+    tmp = os.path.normpath(tmp)
+    old = None if old == 'none' else os.path.normpath(old)
+    for p in (root, run, tmp) + ((old,) if old else ()):
+        if not p.startswith('/'):
+            raise Bad(f'{p}: the root, run, tmp and old scratch are absolute paths')
+    if not os.path.isdir(root):
+        raise Bad(f'{root} is not a folder (the aos9 root)')
+    if app is not None:
+        ad = os.path.dirname(os.path.abspath(app))
+        if not os.path.isdir(ad):
+            raise Bad(f'--append {app}: its folder {ad} is not there')
+        if os.path.isdir(app):
+            raise Bad(f'--append {app} is a folder')
+    if top is None:
+        top = None if long else TOP
+    c = Ctx(root, run, tmp, old)
+    d = collect(c)
+    at = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+    if js:
+        print(json.dumps(as_json(c, d, at), ensure_ascii=False, indent=1))
+    else:
+        sys.stdout.write(as_text(c, d, top, None if long else CUT))
+    if app is not None:
+        try:
+            with open(app, 'a', encoding='utf-8') as fh:
+                fh.write(append_line(c, d, at))
+        except OSError as e:
+            print(f'aos9-space: warning: --append {app}: {clean(e.strerror or e)}', file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Bad as e:
+        print(f'error: aos9-space: {e}')
+        sys.exit(2)

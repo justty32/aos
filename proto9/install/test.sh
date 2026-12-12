@@ -57,7 +57,7 @@ OUT=$("$HERE/install" --commit HEAD "$W/home3" 2>&1); rc=$?
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"
-for x in kernel aos layout-check llm-kernel aos-mcp eca-llm iface-check webchat webchat-llm aos9-up aos9-down aos9-hire aos9-status; do
+for x in kernel aos layout-check llm-kernel aos-mcp eca-llm iface-check webchat webchat-llm aos9-up aos9-down aos9-hire aos9-status aos9-space; do
   c "2.3 bin/$x: a link into lib/, executable (rules 2, 8, 9)" bash -c '[ -L "$0" ] && [ -x "$0" ] && case "$(realpath "$0")" in "$1"/lib/*) true;; *) false;; esac' "$H/bin/$x" "$H"
 done
 c "2.4 bin/ holds only executables (rule 8)" bash -c 'for f in "$0"/bin/*; do [ -f "$f" ] && [ -x "$f" ] || exit 1; done' "$H"
@@ -107,6 +107,7 @@ c "2.26b what the agents in src/ carry, a meta a level, each found by its own .a
 c "2.27 lib/aos/ has aosshell.py and aos-shell.zsh (a bare aos on a terminal: a child zsh); zsh -n passes where zsh is" \
   bash -c '[ -f "$0/aosshell.py" ] && [ -f "$0/aos-shell.zsh" ] && { ! command -v zsh >/dev/null || zsh -n "$0/aos-shell.zsh"; }' "$H/lib/aos"
 c "2.23s bin/aos9-status: a link into lib/aos9/, --help -> 0" bash -c '[ "$(realpath "$0/bin/aos9-status")" = "$0/lib/aos9/aos9-status" ] && "$0/bin/aos9-status" --help > /dev/null' "$H"
+c "2.23p bin/aos9-space: a link into lib/aos9/, --help -> 0" bash -c '[ "$(realpath "$0/bin/aos9-space")" = "$0/lib/aos9/aos9-space" ] && "$0/bin/aos9-space" --help > /dev/null' "$H"
 c "2.23h bin/aos9-hire: a link into lib/aos9/, hire/ next to it has the five files, --help -> 0, slots on an empty run -> 0" \
   bash -c '[ "$(realpath "$0/bin/aos9-hire")" = "$0/lib/aos9/aos9-hire" ] && [ "$(ls "$0/lib/aos9/hire" | tr "\n" " ")" = "README.md job-dev-lead.md job-recorder.md system-normal.md system-simple.md " ] && "$0/bin/aos9-hire" --help > /dev/null' "$H"
 for x in aos9-up aos9-down; do

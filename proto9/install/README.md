@@ -25,14 +25,14 @@ export PATH=$AOS_HOME/bin:$PATH
 ```
 $AOS_HOME/
 ├── bin/       人會打的指令，全是連到 lib/ 的相對連結：
-│              kernel aos layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm aos9-up aos9-down aos9-hire aos9-status
+│              kernel aos layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm aos9-up aos9-down aos9-hire aos9-status aos9-space
 │              iface-check（檢查器）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
 │   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、webchat、webchat-llm、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、run-webchat.sh、real.sh、eca.sh、defs、tools）
 │   ├── checkers/     proto9/py 的 iface-check 與它的模組（ifacecall.py、ifacejudge.py、ifacekind.py、ifacelayout.py）、kinds/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
-│   └── aos9/         aos9-up、aos9-down、aos9-hire、aos9-status（這夾的同名檔；aos9-status 是給人看的現況頁，只讀檔）、hire/（起員工用的範本，說明在 hire/README.md）
+│   └── aos9/         aos9-up、aos9-down、aos9-hire、aos9-status、aos9-space（這夾的同名檔；aos9-status 是給人看的現況頁、aos9-space 列誰佔多少空間，都只讀檔）、hire/（起員工用的範本，說明在 hire/README.md）
 ├── src/
 │   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡；擴充全列，第 299 段）
 │   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）
@@ -67,6 +67,10 @@ $AOS_HOME/
 - `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；每隻 eca 停的時候自己把畫面關掉（12-09 使用者第 294 段；印 `the screen … closed with its eca`）；還開著的（被 `kill -9` 切斷沒來得及關的）`aos9-down` 另外收掉、等裡面的 CLI 結束（印 `closed a screen left over: …`；每個畫面開在它自己的一台 tmux 伺服器上：`tmux -L aos-eca-…`，整台收掉，你平常的 tmux 不碰，第 287 段）；最後看還有沒有那個 kernel 的行程還活著，有就列出、退 1（不替你殺）：命令列帶著 kernel 根的一行；環境變數 `AOS_PROC_SELF` 是那個根或它底下、命令列卻沒有它的另一行（例如 kernel 被 `kill -9` 之後還活著的 eca，它的命令列是 `$AOS_HOME/src/eca-claude/.exec`；aos9-down 自己和叫它的殼不算）。已經停了的不碰。
 
 在終端機直接打 `aos`（不帶參數）會進特殊模式：一個還是你自己的 zsh（先讀你的 zshrc），再蓋上 `ls rm mv mkdir touch stat exec` 的 alias（目標那一夾有 metatable 才交給 `aos`，沒有就照你原本的）與一個字 `req`；提示字前面多 `[aos …]`，這一夾有 metatable 時是 `[aos* …]`。要對一夾發請求打 `req . agent say hi`，不認得的字照 zsh 原本的 command not found；說明在 [aos指令・特殊模式](../spec/aos/aos-cmd.md)。
+
+## 誰佔多少：aos9-space
+
+`aos9-space`（12-12 使用者：「關於各員工/部門，存放於各地方的東西，要記錄一下其占用的空間。/tmp吃mem，其他吃硬碟。這個算是成本。」）只讀檔，印 aos9 根底下誰佔了多少：`run`、`persist`、`scratch`（硬碟）與 `/tmp` 裡名字以 `aos9-` 開頭的夾（記憶體；`/tmp` 不是 tmpfs 時標題會說它其實在硬碟上）各一段，每段先一行總量，再一行一個主人（kernel、每個 proc 根、工位〔`run/<kernel>/desks/<部門>/<名字>/` 與舊的 `persist/<kernel>/<部門>/<名字>/` 都認〕、部門公用櫃、範本〔`.old-*` 標 old〕、公司手冊、每件任務、每個 kernel 的帳、scratch 第一層每夾）；另列各 `home-*`（標出 `home` 指哪個）與舊暫存 `~/.aos/scratch`；最後依部門、依員工各一行 disk／mem，歸不到的算 `(other)`。大小是實際佔用（像 du 的 block）並給 apparent size 與檔案數；不跟連結、不跨檔案系統；讀不到的夾記一行 unreadable。`--json` 給機器讀、`--long` 不截斷、`--top N` 每段只列最大的 N 個（預設 10）；`--append FILE` 把這次的彙總加一行 JSON 進 FILE（帶時間，給之後畫趨勢），只有給了它才寫檔。全文看 `aos9-space --help`。
 
 ## 怎麼起 kernel 與一隻 agent（手動）
 
@@ -104,6 +108,8 @@ hu wait; hu answer m2 答案                          # 看等著的、答（問
 `proto9/install/test.sh > out.txt 2>&1`：裝到 `~/.aos/scratch/install/test-<時間>-XXXX/home`（不刪；另裝一份帶 `--notes` 的 `home2`，看筆記路徑寫進去、`src/eca-claude-sub` 沒有）→ 照 home.md 對各夾、`bin/` 只有指令、連結不出樹、沒有金鑰、樹裡沒有 repo 的路徑 → `AOS_HOME` 指過去、只用裝出來的那一份起 kernel、alice、llm kernel，假模型問兩題；整棵複製到別處後那份的 llm kernel 照樣叫得到 fake（洞 161）；`bin/iface-check` 列種類、拿 `iface/tooldef`、`iface/tools` 量工具，alice 起來後照種類判 agent、eca、kernel；`bin/aos-mcp` 當 MCP 伺服器列 alice 的工具、叫 add；`src/eca` 起得來、`eca peek status`（不起 CLI、不叫模型）→ 停掉 → 比對整棵樹跑前跑後（路徑、型別、權限、大小、修改時間、連結）一樣（第12條）→ 確認沒留行程；第 6 節（第 6 步）：`tool/base` 十支各過 `iface/tooldef`、`src/eca-claude` 的連結與 notes_path、system＋`doc/agent.md` ≤ 3 KB，`aos9-up` 起 kernel 與 eca、`tools ls` 十支、叫 now／json_get／mail_ls、`aos-mcp` 列十支、重複 `aos9-up`、`alt.env` 起第二個 kernel（env 傳得到工具）、eca 底下用 `src/eca-claude-sub` 派一隻（它的 `src` 沒有 notes_path）、`kill -9` 整群＋停機時寄一封信 → `aos9-up` 三隻都回來、信收到了、log 沒 Traceback → `aos9-down` 沒留行程、名單都記 sleeping → 再 up 叫醒、再 down；第 7 節（`test-human.sh`，12-09 第 303、304、307 段）：`src/human` 起得來、alice 寄信它 `mail ls`／`show` 讀得到、沒掛通知（對話是空的）、它回信與主動寄信 alice 收得到、別人 ask 拿到那句固定的話、`hu mode park` 後 ask 回 3、`hu wait` 看得到、`hu answer` 後 `listen` 拿到答案、`ctl cancel` 掉的下次 `hu wait` 清掉、停了再起信與模式與擱著的都在、`hu mode ack` 切回。最後一行 `TOTAL: N PASS, M FAIL`。不連網、不花額度；等待一律輪詢。
 
 `proto9/install/test-down.sh`（另跑，`test.sh` 已到 300 行沒放進去）：假的 run 夾＋幾支帶 `AOS_PROC_SELF` 的 `sleep` 當替身，不起 kernel、不叫模型，看 `aos9-down` 把命令列沒有 kernel 根、環境變數在它底下的行程列出來（不列別的 kernel 的、不重複列、不列自己和叫它的殼），收掉後退 0。暫存夾 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/down-<時間>-XXXX`。
+
+`proto9/install/test-space.sh`（另跑）：在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sp-<時間>-XXXX/` 自己做假的 aos9 根、假的 `/tmp`（`--tmp`）與假的舊暫存（`--old-scratch`），不碰 `~/aos9`、不起 kernel：每類地方都有一份（kernel、成員 kernel 底下的 proc、兩種位置的工位、公用櫃、範本與 `.old-*`、任務、帳、scratch、`aos9-` 夾、home），各段總量對 `du -sx -B1` 與 `find`、誰的歸誰、連結不跟、硬連結只算一次、讀不到的夾、`--json` 欄位、`--top`／`--long`、沒選項不寫檔、`--append` 一次只多一行。12-12 跑 29 項 PASS、0 FAIL。
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
 
