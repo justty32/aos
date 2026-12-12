@@ -102,7 +102,8 @@ class KernelCalls:
                 for i in sorted(self.procs):
                     e = self.procs[i]
                     st = 'added' if e['kind'] == 'add' else e['status']     # kernel rule 21: not read, not called
-                    out.write(f'{i}\t{st}\t{e["target"]}\n' if a.long else i + '\n')
+                    ns = '\tns' if e.get('ns') else ''      # a 4th column "ns": shut in by a namespace (kernns.py)
+                    out.write(f'{i}\t{st}\t{e["target"]}{ns}\n' if a.long else i + '\n')
             return 0
         if sub == 'procs':
             if not rest:

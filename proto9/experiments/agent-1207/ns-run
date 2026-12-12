@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# ns-run: what the kernel runs for a proc shut in by a namespace (kernns.py) -- `ns-run BWRAP [bwrap options...] -- PROGRAM`: starts bwrap in a process group of its own (so the kernel's SIGTERM to this one's group reaches only this one), passes SIGTERM and SIGINT on to the program inside (bwrap's own pid 1 there passes nothing on; the program is pid 2 and handles them as it would outside), and ends with the program's exit code (one killed by a signal: this one ends by the same signal, so the kernel sees it as it would see an unconfined proc). Killed itself (SIGKILL): bwrap --die-with-parent takes everything inside with it. The kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
+import json, os, signal, subprocess, sys, threading, time
+
+KILL_WAIT = 5       # the kernel's own wait (kernel rule 3) when the kernel is gone and cannot do it
+
+
+def children(pid):
+    """The pids whose parent is pid (/proc/<pid>/task/*/children; a scan of /proc when that is missing)."""
+    out = []
+    try:
+        for t in os.listdir(f'/proc/{pid}/task'):
+            with open(f'/proc/{pid}/task/{t}/children') as fh:
+                out += [int(x) for x in fh.read().split()]
+        return out
+    except OSError:
+        pass
+    for d in os.listdir('/proc'):
+        if d.isdigit():
+            try:
+                with open(f'/proc/{d}/stat') as fh:
+                    if int(fh.read().rsplit(')', 1)[1].split()[1]) == pid:
+                        out.append(int(d))
+            except (OSError, ValueError, IndexError):
+                pass
+    return out
+
+
+def main(argv):
+    if '--' not in argv or len(argv) < 3:
+        print('usage: ns-run BWRAP [bwrap options...] -- PROGRAM   (what the kernel runs for a proc shut in by a namespace)')
+        return 2
+    parent = os.getppid()
+    r, w = os.pipe()
+    p = subprocess.Popen([argv[0], '--info-fd', str(w)] + argv[1:], pass_fds=(w,), process_group=0)
+    os.close(w)
+    info = b''
+    while True:     # bwrap writes {"child-pid": N} once the sandbox is there, then closes it (or fails: nothing)
+        b = os.read(r, 4096)
+        if not b:
+            break
+        info += b
+    os.close(r)
+    try:
+        init = int(json.loads(info.decode() or '{}').get('child-pid') or 0)
+    except (ValueError, AttributeError):
+        init = 0
+
+    found = []
+
+    def program():
+        """The program's pid out here: the first child of bwrap's pid 1 inside (init); found once, kept."""
+        end = time.time() + 1
+        while not found and init and time.time() < end and p.poll() is None:
+            c = children(init)
+            if c:
+                found.append(min(c))
+            else:
+                time.sleep(0.01)
+        return found[0] if found else 0
+
+    def pass_on(sig, _f=None):
+        q = program()
+        try:
+            os.kill(q or init or p.pid, sig)
+        except OSError:
+            pass
+
+    program()
+    signal.signal(signal.SIGTERM, pass_on)
+    signal.signal(signal.SIGINT, pass_on)
+
+    def orphan_watch():      # the kernel was killed (kill -9): stop it as kernel rule 3 does, then make sure all of it is gone
+        while p.poll() is None:
+            if os.getppid() != parent:
+                pass_on(signal.SIGTERM)
+                end = time.time() + KILL_WAIT
+                while p.poll() is None and time.time() < end:
+                    time.sleep(0.05)
+                for q in (init, p.pid):
+                    try:
+                        os.kill(q, signal.SIGKILL)
+                    except OSError:
+                        pass
+                return
+            time.sleep(0.2)
+    threading.Thread(target=orphan_watch, daemon=True).start()
+    rc = p.wait()
+    if rc < 0:
+        rc = 128 - rc
+    if 128 < rc < 128 + 65 and rc - 128 not in (signal.SIGSTOP, signal.SIGTSTP):     # the program died of a signal
+        signal.signal(rc - 128, signal.SIG_DFL)
+        os.kill(os.getpid(), rc - 128)
+        time.sleep(1)
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

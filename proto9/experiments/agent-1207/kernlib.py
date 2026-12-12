@@ -3,6 +3,7 @@ import json, os, signal, subprocess, threading, time
 
 import aoslib as L
 import kernold
+import kernns      # a proc shut in by a namespace: S/kernel/ns (line alt-ns-1212)
 from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mixin); USAGE: `kernel` prints it too
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
@@ -87,7 +88,8 @@ class Kernel(KernelCalls):
         with self.lock:      # one writer at a time: they share the temp file
             # pid (ours): of one running now, so a kernel started again after a cut-off can tell it is still alive
             d = {i: dict({k: e[k] for k in ('kind', 'target', 'cwd', 'status')},
-                         pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None)
+                         pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
+                         **({'ns': e['ns']} if e.get('ns') else {}))      # ns: the list it was last started with (shut in)
                  for i, e in self.procs.items()}
             tmp = self.reg + '.tmp'
             with open(tmp, 'w') as fh:
@@ -177,6 +179,10 @@ class Kernel(KernelCalls):
             if old:     # user 12-09 paragraph 295: never two on one root; the old one is not ours to kill (kernel rule 32)
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
                            f'on {proc}; it stays {e["status"]} here (stop the old one, then "kernel start {pid_}")')
+            try:      # S/kernel/ns: shut in by a namespace, or refused with the line of the list and why
+                ns = kernns.plan(self.K, proc, e['cwd'] or proc, m)
+            except kernns.NsError as x:
+                return 1, f'cannot start {e["target"]} shut in by a namespace: {x}'
             lp = os.path.join(proc, 'log')
             # kernel rule 28, proc rules 12-13: open PROC/log (appending, 0600), trim it, write the separator, join it
             with L.open_proc_log(lp, 'kernel', e['target']) as lf:
@@ -184,15 +190,18 @@ class Kernel(KernelCalls):
                 env = L.exec_env(dict(os.environ, **{PROC_ENV: proc, KERNEL_ENV: self.K}), m[1])
                 env.pop('AOS_MT_BUSY', None)
                 try:
-                    p = subprocess.Popen([m[0]], stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
-                                         cwd=e['cwd'] or proc, env=env, start_new_session=True)
+                    p = subprocess.Popen(ns[0] if ns else [m[0]], stdin=subprocess.DEVNULL, stdout=lf,
+                                         stderr=subprocess.STDOUT, cwd=e['cwd'] or proc, env=env, start_new_session=True)
                 except OSError as x:
                     e['status'] = 'stopped'
                     return 1, f'cannot start {e["target"]}: {x}'
             e['popen'], e['status'], e['done'] = p, 'running', threading.Event()
             e.pop('ending', None)
+            e.pop('ns', None)
+            if ns:
+                e['ns'] = ns[1]
         self.save()
-        self.log(f'{pid_} started: {e["target"]} (pid {p.pid})')
+        self.log(f'{pid_} started: {e["target"]} (pid {p.pid}' + (f'; shut in by a namespace: {ns[1]})' if ns else ')'))
         threading.Thread(target=self.watch, args=(pid_, e, p, e['done']), daemon=True).start()
         end = time.time() + 0.8
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(proc, '.sock')):
