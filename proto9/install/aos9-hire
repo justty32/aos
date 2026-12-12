@@ -16,8 +16,8 @@
 #            status and the system text (--go: the root the kernel gave, if another).
 #            --block: simple (the default: one job with its tools and scripts; the repo read only; asks before a
 #            subagent) or normal (a lead: changes the repo files its work order lists, with Claude subagents on
-#            sonnet, at most --sub-max N at once, default 3; never commits; eca only). The block goes into .hire and
-#            the ledger line.
+#            sonnet, at most --sub-max N (1-5) at once, default 3; never commits; eca only). The block goes into
+#            .hire and the ledger line; --sub-max with simple is kept there too, with a note that it is not used.
 #            The texts' {{...}}: ROOT, REPO, SELF (its root), BOSS, FOLDER, NOTES, USERBOX, PEERS, NAME, DEPT, KERNEL,
 #            KIND, SUBMAX, MAIL_LS, MAIL_SHOW, MAIL_SEND (its mail tools' names: eca mcp__aos__mail_..., fsm mail_...), in
 #            the job file too; any other {{...}} is left as it is, with a warning.
@@ -466,9 +466,11 @@ def s_new(ctx, args):
         raise Bad(f'--block {a["block"]!r}: simple or normal', 2)
     if a['block'] == 'normal' and a['kind'] != 'eca':
         raise Bad('--block normal is eca only (it starts Claude subagents; an fsm has no shell or Claude)', 2)
-    if not a['sub_max'].isdigit() or int(a['sub_max']) < 1:
-        raise Bad(f'--sub-max {a["sub_max"]!r}: a number, 1 or more', 2)
+    if not a['sub_max'].isdigit() or not 1 <= int(a['sub_max']) <= 5:
+        raise Bad(f'--sub-max {a["sub_max"]!r}: a number from 1 to 5', 2)
     a['sub_max'] = int(a['sub_max'])
+    if a['block'] == 'simple' and '--sub-max' in args:
+        note(f'--sub-max {a["sub_max"]} is not used by --block simple (kept in .hire only)')
     for k in ('under', 'boss'):
         v = a.get(k)
         if v is not None and (not v.startswith('/') or re.search(r'\s', v)):

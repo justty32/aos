@@ -254,13 +254,20 @@ OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead2 --block normal -
   && python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); L = [json.loads(l) for l in open(sys.argv[2])]; sys.exit(0 if d["block"] == "simple" and d["sub_max"] == 3 and L[0]["block"] == "simple" else 1)' "$T.hire" "$A/persist/main/slots.jsonl" \
   && grep -qF 'Ask your boss before you start a Claude subagent.' "$T/agent/system.md" && ! grep -qF 'claude -p' "$T/agent/system.md" \
   && ok "9.4 no --sub-max: 3; no --block: simple (system-simple.md, .hire and the ledger say simple)" || no "9.4 defaults" "rc=$rc: $OUT | $(cat "$T.hire")"
-B=$(snap); r=; for args in "--block x" "--block" "--block normal --kind fsm" "--block normal --sub-max 0" "--block normal --sub-max two" "--sub-max -1"; do
+B=$(snap); r=; for args in "--block x" "--block" "--block normal --kind fsm" "--block normal --sub-max 0" "--block normal --sub-max two" "--sub-max -1" "--block normal --sub-max 6"; do
   OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead3 --job "$JD" $args 2>&1); r="$r $?"
   printf '%s\n' "$OUT" | grep -q '^error: aos9-hire: ' || r="$r(no error line: $OUT)"
 done
 OUT=$(hire --dry-run new --kernel k4 --under "$K" --dept dev --name lead3 --job "$JD" --block normal 2>&1); rc=$?
-[ "$r" = " 2 2 2 2 2 2" ] && [ $rc = 0 ] && [ "$(snap)" = "$B" ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make the employee dev-lead3 (normal eca) " \
-  && ok "9.5 --block x, --block with no value, normal with --kind fsm, --sub-max 0, two, -1 -> 2, one error line, nothing written; --dry-run says normal" || no "9.5 bad block" "$r | rc=$rc: $OUT"
+[ "$r" = " 2 2 2 2 2 2 2" ] && [ $rc = 0 ] && [ "$(snap)" = "$B" ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make the employee dev-lead3 (normal eca) " \
+  && ok "9.5 --block x, --block with no value, normal with --kind fsm, --sub-max 0, two, -1, 6 -> 2, one error line, nothing written; --dry-run says normal" || no "9.5 bad block" "$r | rc=$rc: $OUT"
+OUT=$(hire --dry-run new --kernel k4 --under "$K" --dept dev --name lead3 --job "$JD" --sub-max 5 2>&1); rc=$?
+O2=$(hire --dry-run new --kernel k4 --under "$K" --dept dev --name lead3 --job "$JD" --block normal --sub-max 5 2>&1); rc2=$?
+[ $rc = 0 ] && [ $rc2 = 0 ] && [ "$(snap)" = "$B" ] && [ "$(printf '%s\n' "$OUT" | grep -c '^note: aos9-hire: --sub-max 5 is not used by --block simple')" = 1 ] && ! printf '%s\n' "$O2" | grep -q 'not used by' \
+  && ok "9.6 --sub-max 5 is the top; with --block simple one note line that it is not used, with normal none" || no "9.6 sub-max note" "rc=$rc: $OUT | rc=$rc2: $O2"
+m=; for w in 'timeout parameter (at most 600000 ms)' 'without run_in_background' 'unless your boss opens your screen' 'uncommitted in the working tree' 'busy with letter' 'AOS9_*' 'each done-when check' 'After each step, write into notes.md' 'end the round with nothing running'; do
+  grep -qF -- "$w" "$T6/agent/system.md" || m="$m [$w]"; done
+[ -z "$m" ] && ok "9.7 the normal system and dev-lead job carry the QA's rules (Bash timeout, Agent tool, resend, busy, AOS9_*, done-when, ...)" || no "9.7 rules missing" "$m"
 
 echo; echo "# 7. the end"
 ! grep -q Traceback "$R/log" "$R2/log" "$K/log" && ok "7.1 no Traceback in the logs" || no "7.1 Traceback"

@@ -11,11 +11,11 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 ## 這夾的檔
 
 - `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2.5 KB 內、短句、祈使句。收發信段有看信、回 DONE、回 BLOCKED 各一行可照抄的工具呼叫；工具名依 `--kind` 代進（eca 型是 Claude Code，agent 的工具經 aos-mcp 掛成 `mcp__aos__mail_show` 這種名字；fsm 型直接叫 `mail_show`），所以展開後的 prompt 只講一種。「被叫收尾」只整理自己的 notes.md、cabinet/、status 並回 done，不停任何 proc（包含自己），停不停由上層決定。
-- `system-normal.md`：普通積木（`--block normal`）的五段，段名與佔位字同上，3.25 KB 內、寫給 opus 讀。差別：一件任務書一件活；只改任務書列出的檔（要多碰先寄信問上層），不 commit、不 git add、不 push、不刪檔，改完回報、上層讀 diff 後交件；可以開 Claude 子 agent（sonnet，同時最多 `{{SUBMAX}}` 隻，每開一隻、每收一隻在 `status` 記現在幾隻在跑），子 agent 的任務書要寫只改哪些檔、測試只在暫存夾跑、不碰 `{{ROOT}}`、不 commit；不碰 `{{ROOT}}`（自己的夾與信件工具除外），測試只在 `~/.aos/scratch/` 底下自己的夾跑。**它沒開畫面、走 `claude -p` 一輪一輪跑，一輪結束時背景的子 agent 與指令會被一起停掉**（alt/main 12-12 實測），所以子 agent 一律前景派、同一輪等全部回來，長測試也前景跑（`timeout -k 10 1200`），背景還有東西時不回信、不結束這一輪。多一行「問上層」的寄信例子（REQUEST，答案以新信回來）。
-- `job-dev-lead.md`：職務範例，開發組的實作主導（普通積木、opus），寫成編號步驟：讀任務書（六欄，見下面「兩種積木怎麼選」）→ 缺欄回 BLOCKED → 記進 notes.md 第三行 → 讀規劃頁與要改的檔 → 不清楚的寄信問上層、不猜 → 分工（自己做或派 sonnet 子 agent，前景、同一輪等回來）→ 改 → 加測試 → 在 `scratch:` 的 `git archive` 副本蓋上改動跑 `tests:` 的套（0 FAIL、不低於基準）→ 沒有東西還在跑時回 DONE（改了哪些檔各一句、各套數字、沒做或拿不準的、開了幾隻子 agent；300 字內）。
+- `system-normal.md`：普通積木（`--block normal`）的五段，段名與佔位字同上，3.25 KB 內、寫給 opus 讀。差別：一件任務書一件活；只改任務書列出的檔（要多碰先寄信問上層），不 commit、不 git add、不 push、不刪檔，改動留在 repo 的工作樹，改完回報、上層用 `git diff` 讀過後交件；可以開 Claude 子 agent（Agent 工具、`model` 給 sonnet、不帶 `run_in_background`，一則訊息裡多個呼叫並行；同時最多 `{{SUBMAX}}` 隻，派一批之前在 `status` 寫 `subagents: N running`、回來後寫 `subagents: 0`），子 agent 的任務書要寫只改哪些檔、測試只在暫存夾跑、不碰 `{{ROOT}}`、不 commit；不碰 `{{ROOT}}`（自己的夾與信件工具除外），測試只在 `~/.aos/scratch/` 底下自己的夾跑。**它平常沒開畫面（上層開了畫面例外）、走 `claude -p` 一輪一輪跑，一輪結束時還在背景的東西會被停掉或把這一輪卡住**（alt/main 12-12 實測；品管帽讀程式：正常結束不殺，但背景握著輸出管線會卡到逾時），所以子 agent 與測試一律前景、同一輪等全部回來；**每個 Bash 呼叫都給 timeout 參數（最多 600000 ms，Claude Code 的上限）**，一套要在十分鐘內跑完，跑不完的分節跑。同一封信可能送兩次（被切斷的那輪重送）：先看 notes.md、能改的檔的 `git status`／`git diff`、寄件匣，做完了只補寄回覆；每做完一步把進度寫進 notes.md，被切斷後記下哪些沒做完再接著做。`status` 一行的格式寫定：`<部門>/<名字>, reports to <上層>; now: <在做什麼>; subagents: <N> running`。多一行「問上層」的寄信例子（REQUEST，答案以新信回來）。
+- `job-dev-lead.md`：職務範例，開發組的實作主導（普通積木、opus），寫成編號步驟，每做完一步把進度寫進 notes.md（哪一步做完、哪些檔改好了、派過哪些子 agent），重送的同一封信才接得上：讀任務書（六欄，見下面「兩種積木怎麼選」；手上已有一件沒做完的，回 BLOCKED「busy with letter <n>」）→ 缺欄回 BLOCKED → 記進 notes.md 第三行與 `status` → 讀規劃頁與要改的檔 → 不清楚的寄信問上層、不猜，問了就把待答的題記進 notes.md、什麼都不留著跑地結束這一輪，等答案的信來再接 → 分工（自己做或派 sonnet 子 agent）→ 改 → 加測試 → 在 `scratch:` 的 `git archive` 副本蓋上改動，清掉 `AOS_*`、`AOS9_*`（任務書另有說的照任務書），只跑 `tests:` 列的套或節（0 FAIL、不低於基準）；整套 `run.sh`（約 10 分鐘上下）不由主導跑，由上層另派品管帽跑 → 沒有東西還在跑時回 DONE（改了哪些檔各一句、各套數字、`done-when:` 逐項回答、沒做或拿不準的、開了幾隻子 agent；300 字內）。
 - `job-recorder.md`：職務範例，thinking 部門的記錄員，寫成給 haiku 照做的編號步驟：窗口來信的欄位（when／where／context／quote／reading／expect）→ 用寫檔工具寫 `quote.json`（不經殼，原話裡的引號、`$`、反斜線不會被吃掉）→ `quotes append < quote.json` → 回段號給寄件人、另一個窗口與上層。要殼跑 `quotes`，所以是 eca 型的職務（fsm 型沒有殼）。
 
-`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{SUBMAX}}`（`--sub-max`，預設 3）、`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{FOLDER}}`、`{{NOTES}}`、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。
+`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{SUBMAX}}`（`--sub-max`，1～5，預設 3）、`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{FOLDER}}`、`{{NOTES}}`、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。
 
 ## 兩種積木怎麼選
 
@@ -26,10 +26,10 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 | 適合 | 一件固定的活，靠腳本、工具照步驟做完（例：記錄員） | 一件要想、要拆的活，自己帶幾隻子 agent 做完（例：開發組的實作主導） |
 | 模型 | 笨的那級（haiku、sonnet） | 普通那級（opus、sonnet）；子 agent 用 sonnet |
 | repo | 唯讀；要改的交給上層 | 只改任務書 `files:` 列的檔；不 commit，上層讀 diff 後交件 |
-| 子 agent | 開之前先問上層 | 自己開，同時最多 `--sub-max`（預設 3）隻，前景派、同一輪等回來 |
+| 子 agent | 開之前先問上層 | 自己開，同時最多 `--sub-max`（1～5，預設 3）隻，前景派、同一輪等回來 |
 | `--kind` | `eca` 或 `fsm` | 只能 `eca`（`fsm` 沒有殼也沒有 Claude 子 agent；給了退 2） |
 
-其餘機制兩種一樣：員工夾、notes.md、cabinet/、status、範本夾、`.from`、`.hire`、`slots.jsonl`、park、fire。`.hire` 與帳上那行多記 `block`（`.hire` 另記 `sub_max`）；notes.md 第一行寫「a simple …」或「a normal … employee」。子 agent 的連線帳要等 hook 寫（還沒有），現在靠員工自己在 `status` 記幾隻在跑。
+其餘機制兩種一樣：員工夾、notes.md、cabinet/、status、範本夾、`.from`、`.hire`、`slots.jsonl`、park、fire。`.hire` 與帳上那行多記 `block`（`.hire` 另記 `sub_max`；`--block simple` 帶了 `--sub-max` 也照記，另印一行 `note:` 說用不到）；notes.md 第一行寫「a simple …」或「a normal … employee」。子 agent 的連線帳要等 hook 寫（還沒有），現在靠員工自己在 `status` 記幾隻在跑。
 
 **任務書六欄**（給普通積木的 REQUEST 信，text 一欄一行 `key: value`；`files:`、`tests:` 可以往下多行，每行 `- ` 開頭）：
 
@@ -38,11 +38,11 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 | `goal:` | 做完時要成立的事 |
 | `plan:` | 規劃頁的絕對路徑 |
 | `files:` | 可以改的檔（repo 裡的路徑）；別的不碰 |
-| `tests:` | 要跑哪幾套與各套的基準數字，例 `- proto9/install/test-hire.sh 49/0` |
+| `tests:` | 要跑哪幾套（或哪幾節）與各套的基準數字，例 `- proto9/install/test-hire.sh 49/0`；**只列十分鐘內跑得完的套或節**（主導每個 Bash 呼叫最多 600 秒）。`proto9/experiments/agent-1207/run.sh` 沒有只跑某幾節的用法（各節共用狀態、照順序 source，單跑一節跑不起來），一整套約 10 分鐘上下，不列進來，由上層另派品管帽跑 |
 | `scratch:` | 暫存夾，`~/.aos/scratch/` 底下 |
 | `done-when:` | 上層驗收看什麼 |
 
-缺一欄或空的，它回 BLOCKED「work order lacks: …」。環境（PATH、`LC_ALL` 等）照品管帽子的寫法寫進 `tests:` 或 `scratch:` 那幾行。
+缺一欄或空的，它回 BLOCKED「work order lacks: …」。環境（PATH、`LC_ALL` 等）照品管帽子的寫法寫進 `tests:` 或 `scratch:` 那幾行；沒寫的，主導跑測試前清掉 `AOS_*`、`AOS9_*`。
 
 ## 放在哪
 
