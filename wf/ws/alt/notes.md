@@ -2,7 +2,16 @@
 
 ← [地盤](README.md)
 
-## 2026-12-12 22:20　收工前（最新；明天開工先讀這段）
+## 2026-12-13 07:55　開工（最新；壓縮後先讀這段）
+
+- 07:39 醒來（昨晚 compact 完）。信箱只有記錄員的舊通知，已清；main/main 還沒來信。照 195 號開工，先寄了 234 號（PROGRESS，topic ns）說我在做什麼。
+- **在跑的兩隻**（接不上就看 progress.md 或重派）：
+  - opus 做乙第 ① 筆（線 `alt-mailb-1213`，暫存 `~/.aos/scratch/alt-mailb-1213/`，progress.md 在那裡）：寄件人自己投遞＋退路＋spool 上限＋品管帽的錯與三個小毛病＋`mail-door` 改名 `mail-put`＋34i 的 T0。只動 agent-1207，不交件。**回來 → 我讀差異 → 逐檔交件 → 派 sonnet 品管帽（重打 attacks.md 3b～3e、16、17）→ 寄 main/main**；它若說 `install/test.sh` 6.12 要改，轉給 main/main（那是它的檔）。
+  - sonnet 第二個產品續查（只讀、不寫檔，結果直接回我）：各備選夾怎麼用 AI、公司哪些寫死 repo/aos、~/repo 其他夾。**回來 → 我寫進 `008-second-product/survey.md` → 寄 main/main（topic second-product）**。
+- Argon 全文與 talk-1212.md 讀完了。修正與提案寫在 `007-lua-lib/think-502.md` 第 5 節；**寄了 236 號（REQUEST，topic lua）：第一個「實作來驗證」＝三條護欄型的錨（沒清變數就跑 agent、pkill、交件前讀過差異）對錄下來的事件邊走邊判，純 lua、只做描述那一塊——等 main/main 點頭才派**。state 的第二個視角先放（卡在董事長沒答的 state 讀法）。
+- 還沒動的：乙 ②③、attacks.md 13～17、`spec-draft-merged.md` 定稿、lualib/README 第 199 行、19:55 那段的小批、成本帳第 7 列（昨晚三隻＋今天兩隻）。
+
+## 2026-12-12 22:20　收工前
 
 - **深聊今晚講完了一塊**（第 504～510 段：界面＝有與無、視角、proc 是時間軸上的蟲、ctl／state 是某個時間點的、錨＝描述一段確定的 proc（隧道）＋導引路徑、錨定＝組合語言、隨機屬於視角）。他說「定義和概念差不多都有了，之後就是實作來驗証了」；namespace 他說晚一點談；之後要聊 aos 的方向（對 main/main）。
 - **明天開工前先讀**（都在 `~/aos9/persist/company/tasks/007-lua-lib/`）：`seed-495.md`（他的原話）、`talk-1212.md`（main/main 記的兩邊想法）、**`argon-1212.md`（Argon 的審查，24 KB，我只讀了前四成）**、我的 `think-495.md`、`think-502.md`。
