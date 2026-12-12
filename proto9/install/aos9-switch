@@ -4,16 +4,23 @@
 # again from it, and makes the script that stops the kernels, points ROOT/home at it and starts them again.
 # usage: aos9-switch [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
 #   install [--commit C] [--notes PATH]  git archive C (default HEAD) proto9 of the repo into a temporary folder, then
-#            its install [--notes PATH] into ROOT/home-<today>, or home-<today>b, c... when that name is taken
+#            its install [--notes PATH] --commit <hash> into ROOT/home-<today>, or home-<today>b, c... when that name is
+#            taken; the home says where it came from in doc/installed-from (commit, dirty no, installed <time>)
 #   mark <template> <src> [<notes>]  writes <template>.from: the template RUN/<dir>/<name> is a copy of
-#            ROOT/home/src/<src>, with <notes> as its notes path (once a template; templates finds it by this file)
+#            ROOT/home/src/<src>, with <notes> as its notes path. Once a template, before the first switch: templates
+#            finds the templates only by this file; one with no .from is never copied again.
 #   templates [--from-home DIR]  copies each marked template (RUN/*/<name>.from) again from DIR/src/<src> (default
 #            DIR: ROOT/home): links and the llm path of agent/llm made absolute through ROOT/home, the notes path put in
 #            notes_path and the "Your notes:" line of agent/system.md; the old copy is kept as <template>.old-<time>[b...]
+#            A folder RUN/<dir>/<name> with a .exec (a source folder kernel exec can start) but no <name>.from is
+#            said in an "error:" line (not copied; mark it) and makes the exit 1 -- the others are still copied; all
+#            then stops before restart. Old copies (<name>.old-*, <name>.new-*) are not templates.
 #   restart <home-name> [--write|--go]  the switch script RUN/switch-<MMDD>[b,c...].sh (aos9-down, ln -sfn <home-name>
 #            ROOT/home, aos9-up, then kernel ls -l of each kernel one level down): printed with the line that starts
 #            it and the line that goes back; --write writes it; --go writes it and starts it detached (setsid), its
-#            output in the .log beside it. Without --go nothing is stopped.
+#            output in the .log beside it. Without --go nothing is stopped. It says what the home running now and
+#            <home-name> were installed from (their doc/installed-from); the back line is the way back to the home
+#            running now, so keep that folder until the new one is known good.
 #            When aos9-down does not stop everything (exit 1, what is left listed), the switch script stops there:
 #            ROOT/home is not changed and nothing is started again (user 12-12 paragraph 441); it prints an "error:"
 #            line saying where ROOT/home still points and how to clean up, and exits 1. Why it does not start the old
@@ -72,16 +79,31 @@ s_install() {   # sets NEW (the new home's name)
   dest=$(free "$ROOT/home-$(date +%Y%m%d)" "") || die "home-$(date +%Y%m%d) to home-$(date +%Y%m%d)z are all taken in $ROOT"
   NEW=$(basename "$dest"); PLANNED=$NEW
   if [ -n "$DRY" ]; then
-    say "would install commit $hash into $dest (git archive $hash proto9 into a temporary folder, then its proto9/install/install${notes:+ --notes $notes} $dest)"
+    say "would install commit $hash into $dest (git archive $hash proto9 into a temporary folder, then its proto9/install/install${notes:+ --notes $notes} --commit $hash $dest)"
     return 0
   fi
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/aos9-switch-XXXXXX") || die "cannot make a temporary folder"
   ( set -o pipefail; git -C "$REPO" archive "$hash" proto9 | tar -x -C "$tmp" ) || { rm -rf "$tmp"; die "git archive $hash proto9 failed"; }
-  if [ -n "$notes" ]; then out=$("$tmp/proto9/install/install" --notes "$notes" "$dest" 2>&1); rc=$?
-  else out=$("$tmp/proto9/install/install" "$dest" 2>&1); rc=$?; fi
+  local args=(); [ -n "$notes" ] && args+=(--notes "$notes")
+  # an install from before 12-12 has no --commit and writes no doc/installed-from: written here after it instead
+  grep -q -- '--commit HASH' "$tmp/proto9/install/install" && args+=(--commit "$hash")
+  out=$("$tmp/proto9/install/install" "${args[@]}" "$dest" 2>&1); rc=$?
   rm -rf "$tmp"
   [ $rc = 0 ] || { printf '%s\n' "$out"; die "install into $dest failed (exit $rc; what it made is left there)"; }
+  if [ ! -f "$dest/doc/installed-from" ]; then
+    printf 'commit %s\ndirty no\ninstalled %s\n' "$hash" "$(date -Iseconds)" > "$dest/doc/installed-from" \
+      || die "installed $dest, but cannot write $dest/doc/installed-from"
+  fi
   say "installed $dest from commit $hash"
+}
+
+# fromof HOME-NAME: what ROOT/HOME-NAME was installed from, in one line (its doc/installed-from)
+fromof() {
+  local h=$1 f; case "$h" in /*) ;; *) h=$ROOT/$h;; esac; f=$h/doc/installed-from
+  if [ -f "$f" ]; then
+    echo "commit $(sed -n 's/^commit //p' "$f" | head -n 1), dirty $(sed -n 's/^dirty //p' "$f" | head -n 1), installed $(sed -n 's/^installed //p' "$f" | head -n 1)"
+  elif [ -d "$h" ]; then echo "no doc/installed-from: commit not known"
+  else echo "not installed yet"; fi
 }
 
 s_mark() {
@@ -170,6 +192,14 @@ s_templates() {
     fi
     recopy "$t" "$FH/src/$src" "$notes" || bad=1
   done
+  # a source folder (it has .exec) in RUN/<dir>/ with no .from beside it: a template nobody marked, said, not copied
+  for t in "$RUN"/*/*/; do
+    t=${t%/}
+    case "${t##*/}" in *.old-*|*.new-*) continue;; esac
+    { [ -e "$t/.exec" ] || [ -L "$t/.exec" ]; } && [ ! -e "$t.from" ] || continue
+    echo "error: aos9-switch: $t has no $t.from: not copied again (it has .exec: a member template?); mark it once: aos9-switch mark $t <src> [<notes>]"
+    bad=1
+  done
   [ $n -gt 0 ] || say "no template is marked ($RUN/*/<name>.from); nothing copied (aos9-switch mark <template> <src> [<notes>])"
   return $bad
 }
@@ -188,6 +218,8 @@ s_restart() {
   fi
   [ -L "$LINK" ] || die "$LINK is not a link (the switch only changes where it points)" 2
   was=$(readlink "$LINK")
+  say "now: $LINK -> $was ($(fromof "$was"))"
+  say "to:  $name ($(fromof "$name"))"
   sh=$(free "$RUN/switch-$(date +%m%d)" .sh) || die "switch-$(date +%m%d).sh to ...z.sh are all taken in $RUN"
   log=${sh%.sh}.log
   start="setsid -f bash $sh > $log 2>&1 < /dev/null"
@@ -213,6 +245,7 @@ if [ "\$rc" != 0 ]; then   # not all stopped: no switch, nothing started again (
   date; echo "== stopped, not switched"; exit 1
 fi
 if [ -L "\$AOS_HOME" ] && ln -sfn $(q "$name") "\$AOS_HOME"; then echo "== home -> \$(readlink "\$AOS_HOME")"
+  sed 's/^/   /' "\$AOS_HOME/doc/installed-from" 2>/dev/null || echo "   (no doc/installed-from in it)"
 else echo "error: could not point \$AOS_HOME at $(q "$name"); starting what it points at: \$(readlink "\$AOS_HOME")"; fi
 echo "== up"; "\$AOS_HOME/bin/aos9-up"; echo "rc=\$?"
 echo "== the kernels one level down (members)"

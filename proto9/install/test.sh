@@ -45,6 +45,15 @@ OUT=$("$HERE/install" --notes some/where/notes.md "$H2" 2>&1); rc=$?
   && ok "1.4 install --notes some/where/notes.md -> 0; src/eca-claude/notes_path and the system text name it" || no "1.4 install --notes" "rc=$rc: $OUT"
 [ ! -e "$H2/src/eca-claude-sub/notes_path" ] && ! grep -q '^Your notes' "$H2/src/eca-claude-sub/agent/system.md" \
   && ok "1.4b ... src/eca-claude-sub has no notes_path and no notes line (hole 174)" || no "1.4b eca-claude-sub without notes"
+# doc/installed-from: the repo's HEAD when this is a checkout of its own, else unknown (a git archive copy)
+RP=$(cd "$HERE/../.." && pwd)
+if [ "$(git -C "$RP" rev-parse --show-toplevel 2>/dev/null)" = "$RP" ]; then WANT="$(git -C "$RP" rev-parse HEAD) "; else WANT="unknown unknown"; fi
+GOT=$(sed -n '1s/^commit //p;2s/^dirty //p' "$H/doc/installed-from" 2>/dev/null | tr '\n' ' ')
+case "$GOT" in "$WANT"*) true;; *) false;; esac && [ "$(wc -l < "$H/doc/installed-from")" = 3 ] && sed -n 3p "$H/doc/installed-from" | grep -q '^installed 20' \
+  && case "$WANT" in unknown*) true;; *) case "$GOT" in *" no "|*" yes ") true;; *) false;; esac;; esac \
+  && ok "1.4c doc/installed-from: commit, dirty, installed (here: ${WANT% })" || no "1.4c doc/installed-from" "want ${WANT}, got: $(cat "$H/doc/installed-from" 2>&1)"
+OUT=$("$HERE/install" --commit HEAD "$W/home3" 2>&1); rc=$?
+[ $rc = 2 ] && [ ! -e "$W/home3" ] && ok "1.4d install --commit <not a hex hash> -> 2, nothing made" || no "1.4d install --commit HEAD" "rc=$rc: $OUT"
 echo; echo "# 2. the layout (home.md)"
 for d in bin lib src tool iface doc; do c "2.1 \$AOS_HOME/$d/ is a folder (rules 2-7)" test -d "$H/$d" -a ! -L "$H/$d"; done
 c "2.2 nothing else at the top" bash -c '[ "$(ls -A "$0" | tr "\n" " ")" = "bin doc iface lib src tool " ]' "$H"

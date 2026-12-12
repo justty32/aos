@@ -9,12 +9,14 @@ aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 那一套加上 
 ## 怎麼裝
 
 ```sh
-proto9/install/install [--notes 路徑] ~/某個新夾   # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動
+proto9/install/install [--notes 路徑] [--commit 雜湊] ~/某個新夾   # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動
 export AOS_HOME=~/某個新夾              # 絕對路徑、不能有空白（home.md 第1條）
 export PATH=$AOS_HOME/bin:$PATH
 ```
 
 這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。`--notes`：eca 的筆記檔（寫進 `src/eca-claude/notes_path` 與它的 system 最後一行；相對路徑從 eca 工作的夾算），預設 `wf/ws/eca-aos/notes.md`（`wf/tools/compact_reload.sh` 頂層沒有 notes_path 時用的就是這一夾）；`src/eca-claude-sub` 不帶它。
+
+**從哪裡裝的記在 `doc/installed-from`**（12-12 起；第 453、456 段「有成果就換版重起」，換版前要知道退回去的那份是哪一版）：三行 `commit <雜湊>`、`dirty <no|yes|unknown>`、`installed <時間，date -Iseconds>`，裝完也印一行 `from: commit …, dirty …`。`--commit 雜湊`：檔案取自那個 commit（`aos9-switch install` 從 `git archive` 的副本裝時給它，`dirty` 就是 `no`）；沒給就問 git：這支所在的 repo 是 git 工作樹時記 `HEAD`，`proto9` 底下有還沒 commit 的改動（含沒追蹤的檔）記 `dirty yes`；不是 git 工作樹（例如 `git archive` 抄出來的）記 `unknown`。不放在 home 根下，因為佈局第 2～7 條只有六個夾（`test.sh` 2.2 查根下沒別的東西）；不寫 repo 的路徑（2.15 查樹裡沒有指回 repo 的路徑）。
 
 全部用**複製**的；樹裡的連結都是相對的、只指向樹裡面，裝完把 repo 拿掉也能跑。裝完整棵去掉別人的寫入權（`chmod -R go-w`），也先把 Python 模組編好（不然第一次跑會在 `lib/` 寫 `__pycache__`，違反第12條）。**不要裝到 `~/aos-home`**（那是使用者正在用的舊 aos）。
 
@@ -48,7 +50,8 @@ $AOS_HOME/
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包十支：now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file（proto9/tool/base；後三支 12-10 加，write_file 只寫 cwd 底下）
 ├── iface/            proto9/iface（tooldef、tools）
-└── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）
+└── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）、
+                      installed-from（從哪個 commit 裝的，見「怎麼裝」）
 ```
 
 跑起來的東西（kernel 的根、agent 的本體、log）一律放在 `$AOS_HOME` 外面（第11條），例如 `~/.aos/`。
@@ -151,19 +154,21 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 12-12 發佈帽子的第一件活（[release.md](../../wf/company/hats/release.md)「現在的做法」第 1～5 步）：把換版寫成一支腳本，一步一步分開做，`--help` 有全文。根 `ROOT`（`AOS9_ROOT` 或 `--root`，預設 `~/aos9`）、run 夾（`AOS9_RUN`／`--run`，預設 `ROOT/run`）、repo（`AOS9_REPO`／`--repo`，預設這支所在的 repo）都換得掉；`--dry-run` 只說會做什麼，什麼都不寫、不起。
 
 ```sh
-aos9-switch install [--commit C] [--notes 路徑]     # git archive C（預設 HEAD）的 proto9 到暫存夾，跑它的 install 裝成 ROOT/home-<今天>，被占了就往後取 b、c…
-aos9-switch mark <範本夾> <src 名> [<筆記路徑>]      # 每份範本只做一次：在範本夾旁邊寫 <範本夾>.from
-aos9-switch templates [--from-home 夾]              # 照每個 .from 從 夾/src/<src 名>（預設 ROOT/home）重抄範本，舊的改名 <範本夾>.old-<時間>
+aos9-switch install [--commit C] [--notes 路徑]     # git archive C（預設 HEAD）的 proto9 到暫存夾，跑它的 install --commit <雜湊> 裝成 ROOT/home-<今天>，被占了就往後取 b、c…；新 home 的 doc/installed-from 記那個 commit
+aos9-switch mark <範本夾> <src 名> [<筆記路徑>]      # 每份範本只做一次，第一次換版前做：在範本夾旁邊寫 <範本夾>.from
+aos9-switch templates [--from-home 夾]              # 照每個 .from 從 夾/src/<src 名>（預設 ROOT/home）重抄範本，舊的改名 <範本夾>.old-<時間>；有 .exec 卻沒 .from 的範本夾印 error、退 1
 aos9-switch restart home-<版> [--write|--go]        # 換連結＋重起的分離腳本：預設只印出來；--write 寫成 RUN/switch-<MMDD>[b…].sh；--go 寫好並用 setsid 分離啟動，輸出進同名 .log
 aos9-switch all [--commit C] [--write|--go]         # install → templates（從新裝的那份）→ restart 到新版
 ```
 
 - **範本怎麼記**：成員範本（例如 `run/src/main`、`run/src-alt/main`、`run/src-user/main`、`run/src/repo-aos`）是從 `home/src/<某夾>` 抄來再改幾處的。12-12 實際 diff 過，只差三種：`notes_path` 與 `agent/system.md` 那行「Your notes: …」換成各自的筆記路徑；`agent/llm` 第一個字與所有連結改成經 `ROOT/home` 的絕對路徑（換連結時跟著走）。所以每份範本旁邊放一個小檔 `<範本夾>.from`（兩行：`from <src 名>`、`notes <筆記路徑>`，沒有筆記就只有第一行），`templates` 掃 `RUN/*/*.from`，不寫死名單。小檔放旁邊、不放範本夾裡面：舊的那份改名後不會被當成範本再抄一次，也不在 agent 的原始碼夾裡多放東西。
+- **換版前對每份成員範本 `mark` 一次**（提案第 9 節：12-12 一份都沒做）。`templates` 只認 `.from`，沒 mark 的範本**不會被重抄**，新版的 system、工具清單、擴充清單都不會進到它。為了不默默跳過：`RUN/<夾>/<名>` 裡有 `.exec`（能被 kernel exec 起的原始碼夾）卻沒有旁邊的 `<名>.from`，`templates` 對它印一行 `error: aos9-switch: <範本夾> has no <範本夾>.from: not copied again …; mark it once: aos9-switch mark <範本夾> <src> [<notes>]`、不動它，有 mark 的照抄，最後退 1；所以 `all` 會在重起前停下（`templates failed; nothing restarted`），新 home 留著。舊的那份（`<名>.old-*`）與抄到一半的（`<名>.new-*`）不算；kernel 的根（`RUN/main` 等）底下沒有這一層的 `.exec`，也不算。一份都沒 mark、也沒有像範本的夾時只說一行 `no template is marked`、退 0。12-12 家機的四份，照 release.md 與 `wf/ws/eca-aos/notes.md` 是（`<src>`／筆記）：`run/src/main`（`eca-claude`／`wf/ws/main/notes.md`）、`run/src/alt` 或 `run/src-alt/main`（`eca-claude`／`wf/ws/alt/notes.md`，兩處文件寫的不一樣，mark 前 `ls` 對一下）、`run/src-user/main`（`human`）、`run/src/repo-aos`（`kernel`）；由 main/main 照董事長的話做，這一頁不替它做。
 - **重抄時**：整夾 `cp -a`，指進那份 home 的連結與 llm 路徑改經 `ROOT/home`，給了筆記就改 `notes_path` 與那一行；連結在那份 home 裡找不到東西就印 warning；新的換上去以後印出它跟舊的那份差在哪（`diff -r`）。舊的那份留著，不刪。
-- **重起腳本**：照 `run/switch-1212b.sh`：清掉 `AOS_HOME` 以外的 `AOS_*`、`cd /`、`sleep 3`，用現在的版本 `aos9-down`，`ln -sfn` 換連結（換不了就照舊的起回來），`aos9-up`，最後列每個成員 kernel 的 `kernel ls -l`。印出啟動那一行與退回那一行（退回＝同一支 `restart <舊版> --go`）。**沒給 `--go` 不停任何東西。**
+- **重起腳本**：照 `run/switch-1212b.sh`：清掉 `AOS_HOME` 以外的 `AOS_*`、`cd /`、`sleep 3`，用現在的版本 `aos9-down`，`ln -sfn` 換連結（換不了就照舊的起回來），`aos9-up`，最後列每個成員 kernel 的 `kernel ls -l`。印出啟動那一行與退回那一行（退回＝同一支 `restart <舊版> --go`）。**沒給 `--go` 不停任何東西。** 開頭兩行 `now: ROOT/home -> <現在的版> (commit …, dirty …, installed …)`、`to:  <新版> (…)` 照兩份 home 的 `doc/installed-from` 說各是哪一版（12-12 以前裝的沒有這檔，說 `commit not known`）；重起腳本換好連結後把新版的 `doc/installed-from` 縮排印進 log。
+- **退路**：退回的目標是**現在跑的那個 home 夾**，所以新版驗過之前別刪它（提案第 9 節：家機 12-12 只剩 `home-20261212b`，`home-20261212` 不知道誰刪的）；退回就是照印出的那行 `restart <舊版> --go`，跟換過去同一套（停、換連結、起），範本不用重抄（連結都經 `ROOT/home`，跟著換）。要裝回某個舊 commit 也行（`install --commit <舊的>`）；12-12 以前的 commit 的 install 不認 `--commit`、也不寫 `doc/installed-from`，`aos9-switch` 看它的 usage 沒有 `--commit HASH` 就不給、裝完自己補寫這檔（這條路沒有測）。
 - **沒停乾淨就停下**（董事長 12-12 第 441 段「都按照推薦。」，推薦是「`aos9-down` 沒停乾淨就停下不換」）：`aos9-down` 退非 0（它列出還活著的行程）時，重起腳本停在那裡：不換連結、新版舊版都不起，印一行 `error: aos9-down did not stop everything …`（連結現在指哪），下面幾行寫怎麼收拾（自己停掉它列的、再跑 `aos9-down` 到退 0；然後 `aos9-up` 起回原來那版，或再跑一次 `restart <新版> --go`），退 1。不把舊版自動起回來：沒停掉的還在跑，旁邊再起 kernel 可能同一隻 agent 跑兩份；停掉的都記成 sleeping，人看過之後一次 `aos9-up` 就全回來。代價：這段期間兩個祕書都停著，要人從普通的殼看 log。
 
-`proto9/install/test-switch.sh`（另跑）：自己做一個暫存 git repo（兩個 commit 加一個沒 commit 的改動）、在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<時間>-XXXX/a` 當假的 aos9 根，不碰 `~/aos9`：裝兩次取名往後排、只裝進 commit 的東西、`--dry-run` 的取名；`mark`／`templates` 做出來的範本只差那三種、改過的地方留著、舊的那份留著且不被當範本；`--dry-run` 什麼都沒寫；用暫存根真的 `aos9-up` 起 kernel 與一個從範本起的成員，`restart` 印出與 `--write` 都沒停東西，`--go` 真的換到另一版、成員回來，印出的退回那行再換回來，最後 `aos9-down` 沒留行程；再用兩份假 home（`aos9-down` 退幾由一個小檔定）測 `aos9-down` 退 1 時重起腳本退 1、印 error、連結沒換、沒跑 `aos9-up`，退 0 時照舊換、起。12-12 跑 41 項 PASS、0 FAIL（約 20 秒，不連網、不叫模型）。家機跑之前照 [qa 帽子](../../wf/company/hats/qa.md) 用拿掉 codex 的連結夾當 PATH、`LC_ALL=C`。
+`proto9/install/test-switch.sh`（另跑）：自己做一個暫存 git repo（兩個 commit 加一個沒 commit 的改動）、在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<時間>-XXXX/a` 當假的 aos9 根，不碰 `~/aos9`：裝兩次取名往後排（第一份從 HEAD、第二份 `--commit HEAD~1`，各自的 `doc/installed-from` 記對 commit、`dirty no`）、只裝進 commit 的東西、`--dry-run` 的取名；直接從工作樹跑 install 記 `dirty yes`、從不是 git 的副本跑記 `unknown`；`mark`／`templates` 做出來的範本只差那三種、改過的地方留著、舊的那份留著且不被當範本；有 `.exec` 卻沒 `.from` 的範本：印 error、不動它、別的照抄、退 1，`all` 停在重起前，mark 之後就照抄；`--dry-run` 什麼都沒寫；用暫存根真的 `aos9-up` 起 kernel 與一個從範本起的成員（kernel 的夾不被當成沒 mark 的範本），`restart` 印出兩份 home 各是哪個 commit、印出與 `--write` 都沒停東西，`--go` 真的換到另一版（另一個 commit）、成員回來、`home/doc/installed-from` 與 log 是那一版的 commit，印出的退回那行再換回第一版、commit 也回來，最後 `aos9-down` 沒留行程；再用兩份假 home（`aos9-down` 退幾由一個小檔定）測 `aos9-down` 退 1 時重起腳本退 1、印 error、連結沒換、沒跑 `aos9-up`，退 0 時照舊換、起。12-12 跑 41 項 PASS、0 FAIL；同日加上退路（來源 commit、沒 mark 的範本）後 50 項 PASS、0 FAIL（約 20 秒，不連網、不叫模型；`test.sh` 149／0、`test-down.sh` 7／0）。家機跑之前照 [qa 帽子](../../wf/company/hats/qa.md) 用拿掉 codex 的連結夾當 PATH、`LC_ALL=C`。
 
 ## 還沒做的
 

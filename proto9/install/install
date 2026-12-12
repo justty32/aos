@@ -5,11 +5,16 @@
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md and
 # the start/stop scripts aos9-up, aos9-down (step 6 of the proto9 takeover plan), and src/eca-claude-sub (the same eca
 # without the notes: the one an eca starts under itself, hole 174).
-# usage: install [--notes PATH] <dest>
+# usage: install [--notes PATH] [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first (home.md rule 12).
 #        --notes: the eca's notes file, written into src/eca-claude/notes_path and its system text (a path from the
 #              folder the eca works in, or absolute; default wf/ws/eca-aos/notes.md). Not in src/eca-claude-sub.
+#        --commit: the commit these files were taken from (aos9-switch gives it: it runs install from a git archive
+#              of that commit, so nothing uncommitted is in). Without it install asks git about the repo it is in:
+#              HEAD, and "dirty yes" when proto9 has changes not committed; not a git checkout -> "unknown".
+#        What it was installed from goes into doc/installed-from, three lines: "commit <hash|unknown>",
+#        "dirty <no|yes|unknown>", "installed <date -Iseconds>" (the way back to a version is the home made from it).
 # exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use.
 set -u
 umask 022
@@ -23,17 +28,20 @@ IN=$REPO/proto9/install                      # this folder: the eca's system tex
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
-case "${1:-}" in -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
-NOTES=wf/ws/eca-aos/notes.md
+case "${1:-}" in -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+NOTES=wf/ws/eca-aos/notes.md; COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
-    --notes) [ $# -ge 3 ] || die "usage: install [--notes PATH] <dest>" 2
+    --notes) [ $# -ge 3 ] || die "usage: install [--notes PATH] [--commit HASH] <dest>" 2
              NOTES=$2; shift 2
              case "$NOTES" in ''|*$'\n'*) die "--notes takes one line, not empty" 2;; esac;;
+    --commit) [ $# -ge 3 ] || die "usage: install [--notes PATH] [--commit HASH] <dest>" 2
+             COMMIT=$2; shift 2
+             case "$COMMIT" in ''|*[!0-9a-f]*) die "--commit takes a commit hash (hex digits)" 2;; esac;;
     *) break;;
   esac
 done
-[ $# -eq 1 ] || die "usage: install [--notes PATH] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
+[ $# -eq 1 ] || die "usage: install [--notes PATH] [--commit HASH] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
 D=$1
 if [ -e "$D" ] || [ -L "$D" ]; then
   [ -d "$D" ] && [ ! -L "$D" ] || die "$D exists and is not a folder; refusing" 2
@@ -43,6 +51,13 @@ mkdir -p "$D" || die "cannot make $D"
 D=$(cd "$D" && pwd) || die "cannot enter $D"
 case "$D" in *[[:space:]]*) die "$D has white space in it; AOS_HOME cannot (home.md rule 1)" 2;; esac
 [ -d "$P" ] || die "the prototype is not at $P"
+# where the files come from (doc/installed-from): the commit given, else this repo's HEAD when it is a git checkout of
+# its own (not a folder inside some other repo), and whether proto9 has changes not committed (untracked files too)
+if [ -n "$COMMIT" ]; then DIRTY=no
+elif command -v git >/dev/null 2>&1 && [ "$(git -C "$REPO" rev-parse --show-toplevel 2>/dev/null)" = "$REPO" ] \
+     && COMMIT=$(git -C "$REPO" rev-parse --verify -q HEAD 2>/dev/null); then
+  if [ -n "$(git -C "$REPO" status --porcelain -- proto9 2>/dev/null)" ]; then DIRTY=yes; else DIRTY=no; fi
+else COMMIT=unknown; DIRTY=unknown; fi
 
 L=$D/lib/$LIBNAME
 mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" "$D/lib/aos9" "$D/lib/aos" || die "mkdir failed"
@@ -188,11 +203,16 @@ for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link b
 cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
   && cp "$REPO/proto9/spec/aos/home.md" "$D/doc/home.md" && cp "$IN/agent.md" "$D/doc/agent.md" || die "copy doc failed"
 
+# doc/installed-from: what this tree was installed from (see the usage above)
+printf 'commit %s\ndirty %s\ninstalled %s\n' "$COMMIT" "$DIRTY" "$(date -Iseconds)" > "$D/doc/installed-from" \
+  || die "write doc/installed-from failed"
+
 # compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12).
 python3 -m compileall -q "$D/lib" >/dev/null || die "compileall failed"
 
 # no write permission left for anyone but the owner; nothing under $D is written by aos itself (home.md rule 12).
 chmod -R go-w "$D" || die "chmod failed"
 echo "installed: $D"
+echo "from: commit $COMMIT, dirty $DIRTY (written in doc/installed-from)"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
 echo "      then aos9-up starts a kernel and the eca (src/eca-claude), aos9-down stops them (doc/README.md)"
