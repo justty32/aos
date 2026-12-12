@@ -83,7 +83,7 @@ proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs
 ```sh
 H=~/aos9/home/bin/aos9-hire                  # 裝好的那份（從 repo 跑也行：~/repo/aos/proto9/install/aos9-hire）
 # 起 thinking 部門的記錄員，掛在 main 的 repo-aos 底下，上層是窗口 main/main，兩個窗口當 peer（先不起，看一眼再起）
-# （窗口的根照 wf/company/README.md：<機器的 kernel>/kernel/procs/repo-aos/kernel/procs/main；--peer 的根寫 $HOME，不寫 ~）
+# （窗口的根照公司手冊 ~/aos9/persist/company/handbook/README.md：<機器的 kernel>/kernel/procs/repo-aos/kernel/procs/main；--peer 的根寫 $HOME，不寫 ~）
 M=$HOME/aos9/run/main/kernel/procs/repo-aos; A=$HOME/aos9/run/alt/kernel/procs/repo-aos
 $H --repo ~/repo/aos new --kernel main --under $M --dept thinking --name recorder \
    --model haiku --job ~/repo/aos/proto9/install/hire/job-recorder.md --boss $M/kernel/procs/main \
