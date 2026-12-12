@@ -109,6 +109,9 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
             gs = ([self.group_out(self.stalled, 'stalled')] if self.stalled else []) + \
                  [self.group_out(g, 'parked') for g in self.parked] + \
                  [self.group_out(g, g.get('kind', 'stalled')) for g in self.retryq]
+            if self.round is not None:      # agent rule 34: the round running now too (kill -9 gives finish() no chance)
+                r = self.round
+                gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
             d.update(groups=gs, known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
             d = json.dumps(d, ensure_ascii=False)
         with self.save_lock:
@@ -135,7 +138,14 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
                 if not g['ids']:
                     continue
                 self.seq = max(self.seq, g['seq'])
-                if gd.get('where') == 'parked':
+                if gd.get('where') == 'running':
+                    # agent rule 26: the round running when it was cut off (kill -9): as if it had stopped normally
+                    # at its last save -- it waits for the next message (a parked one run again is parked again)
+                    g['reason'] = agentround.CUT_OFF
+                    self.keep_group(g, 'parked' if gd.get('kind') == 'parked' else 'stalled')
+                    log(f'the round {" ".join(g["ids"])} was running when the agent was cut off: it waits '
+                        f'({"parked" if gd.get("kind") == "parked" else "for the next message"})')
+                elif gd.get('where') == 'parked':
                     self.parked.append(g)
                 else:
                     self.merge_stalled(g)

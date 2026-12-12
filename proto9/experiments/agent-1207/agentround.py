@@ -6,6 +6,8 @@ from agentbase import ECA_LLM_TIMEOUT, LLM_PARKED, LLM_TIMEOUT, log
 
 # agent rule 67: put in front of the words of a round cut off by the time limit when they go to the model again
 CUT_NOTE = '(the last try at this was cut off after {:g} s; check what is already done before doing it again)'
+# agent rules 26, 34: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
+CUT_OFF = 'the agent was cut off'
 
 
 class RoundMixin:
@@ -36,6 +38,7 @@ class RoundMixin:
                     self.take(r, m)
                 self.round = r
             self.update_state()
+            self.save()     # agent rule 34: on disk from its start (a kill -9 now keeps it: restore makes it a stopped round)
             try:
                 self.run_round(r)
             except Exception as e:
@@ -95,6 +98,7 @@ class RoundMixin:
                 self.update_state()
                 self.cv.wait()
             self.gate_waiting = False
+            took = False
             if absorb and not r.get('retry') and not r['cancel'].is_set():
                 keep = []
                 for m in self.inbox:
@@ -103,8 +107,11 @@ class RoundMixin:
                     else:
                         r['ids'].append(m['id'])
                         self.take(r, m)
+                        took = True
                 self.inbox[:] = keep
         self.update_state()
+        if took:
+            self.save()     # agent rule 34: the sentences taken into the running round are on disk too
         return not (r['cancel'].is_set() or self.stopping)
 
     def run_round(self, r):
@@ -188,6 +195,7 @@ class RoundMixin:
                 self.add(r, entry)
             if not calls:
                 return self.finish(r, 0, entry['text'])
+            self.save()     # agent rule 34: on disk after each step of the round (the reply with its calls, each result)
             for c in calls:
                 if not self.step(r, False):
                     return self.finish(r, 1, self.halted())
@@ -198,6 +206,7 @@ class RoundMixin:
                 with self.cv:
                     self.add(r, {'role': 'tool', 'id': c.get('id', '') if isinstance(c, dict) else '',
                                          'name': name, 'ok': ok, 'text': text})
+                self.save()
 
     def llm_limit(self):
         """agent rule 67: the seconds one llm call may take -- the one set (agent llm timeout, S/agent/llm-timeout), else
