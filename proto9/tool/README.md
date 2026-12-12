@@ -38,6 +38,7 @@ proto9/tool/
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
+├── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ├── test.sh
 └── test-files.sh    test.sh 第 4f 節（那三支），由 test.sh 讀進來跑
 ```
@@ -71,7 +72,7 @@ git archive HEAD proto9/experiments/agent-1207 | tar -x -C "$P"      # 原型的
 proto9/tool/test.sh "$P/proto9/experiments/agent-1207" proto9/tool ~/.aos/scratch/<線名> > out.txt 2>&1
 ```
 
-第一個參數是原型夾（要有 `kernel`、`agent-src`、`fake-llm`；`aos` 指令用工具包旁邊的 `proto9/aos/`）；第二個是工具包（預設＝腳本所在的夾）；第三個是暫存放哪（預設 `~/.aos/scratch/tool`，留著不刪）。不連網、用假模型；整支 300 秒上限；只收自己起的 kernel。最後一行 `TOTAL: N PASS, M FAIL`。
+第一個參數是原型夾（要有 `kernel`、`agent-src`、`fake-llm`；`aos` 指令用工具包旁邊的 `proto9/aos/`）；第二個是工具包（預設＝腳本所在的夾）；第三個是暫存放哪（預設 `~/.aos/scratch/tool`，留著不刪）。不連網、用假模型；整支 300 秒上限；只收自己起的 kernel。最後一行 `TOTAL: N PASS, M FAIL`。第 7 節叫 `lualib/test.sh`（印在縮排裡，它的 PASS／FAIL 加進這個 TOTAL；12-12 線 alt-lua-1212）。
 
 它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；十個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；第 4f 節（`test-files.sh`）是讀檔、列夾、寫檔三支：每種讀法與錯誤、寫檔被擋的每一種逃法（並確認外面什麼都沒多）、限時、經 alice／bob／假模型叫；最後沒留行程、工具包那份沒被寫東西。12-10 加三支後在 `6b709ddc9` 的原型複本上跑：189 PASS、0 FAIL（第 4f 節 67 項）。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒；第十五輪加 2.9～2.14 與 4.33～4.37 後在 `b65c826a9` 的原型複本上跑：113 PASS、0 FAIL。
 

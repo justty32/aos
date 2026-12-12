@@ -1,5 +1,5 @@
 #!/bin/bash
-# test.sh: checks the minimal tool pack (proto9/tool: base/ ten tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), the three file tools (test-files.sh, section 4f), all from a copy of the pack outside the repo. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
+# test.sh: checks the minimal tool pack (proto9/tool: base/ ten tools + lib/aostool) -- each tool folder against tooldef (its own reading, then proto9/py/iface-check with the interface proto9/iface/tooldef, also on a few bad fake tools), each tool run by hand, then on running agents of the agent-1207 prototype (source tools/ and tools add, tools ls -j, tools call each, the fake model calling them, mail between two agents), the three file tools (test-files.sh, section 4f), all from a copy of the pack outside the repo; section 7 runs lualib/test.sh and adds its count. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL".
 # usage: proto9/tool/test.sh PROTO [PACK [SCRATCH]] > out.txt 2>&1
 #   PROTO   a folder holding the agent-1207 prototype (kernel, agent-src, fake-llm), e.g. a `git archive` copy of it
 #   PACK    the pack (holds base/ and lib/); default: the folder this script is in. PACK/../py/iface-check and
@@ -269,6 +269,16 @@ AFTER=$(snap)
   || no "5.3 the pack's copy unchanged" "$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | head -5)"
 BUGS=$(grep -rh '^Traceback' "$W" --include='*log' --include='*.out' 2>/dev/null | head -3)
 [ -z "$BUGS" ] && ok "5.4 no Traceback in the logs" || no "5.4 no Traceback in the logs" "$BUGS"
+
+# 7. lualib (lualib/test.sh: Lua tables -> aos folders): run on its own, indented, its PASS/FAIL added to the TOTAL below.
+# The Luas are found on PATH as left by nocli_path above: a Lua sharing a folder with a model CLI is gone, and lualib's
+# item 0.2 fails if no Lua is left (as python3 is kept on PATH by nocli.sh's NEEDED list, a Lua must be too)
+echo; echo "# 7. lualib (lualib/test.sh; added to the TOTAL)"
+if [ -x "$PACK/lualib/test.sh" ]; then
+  "$PACK/lualib/test.sh" "$PROTO" "$SCR" > "$W/lualib.out" 2>&1; sed 's/^/  /' "$W/lualib.out"
+  LT=$(grep '^TOTAL: ' "$W/lualib.out" | tail -1)
+  if [ -n "$LT" ]; then set -- $LT; PASS=$((PASS+$2)); FAIL=$((FAIL+$4)); else no "7.1 lualib/test.sh printed no TOTAL line"; fi
+else no "7.1 no $PACK/lualib/test.sh"; fi
 
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
 

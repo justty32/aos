@@ -1,0 +1,36 @@
+#!/bin/sh
+# aos-lua: run a Lua file with `require "aos"` found (aos.lua next to this script); --show turns every aos.build into a dry run that prints the tree; --lua picks the interpreter (default the first of lua5.4, lua, luajit, lua5.1).
+usage() {
+  cat <<'EOF'
+usage: aos-lua [--lua INTERPRETER] [--show] FILE.lua [ARGS...]
+  runs FILE.lua with require "aos" found (aos.lua next to this script); ARGS go to the file's arg table
+  --show   every aos.build(t, path) prints the tree it would write and writes nothing (a dry run)
+  --lua    the Lua to use (a name on PATH or a path); default: the first of lua5.4, lua, luajit, lua5.1
+EOF
+}
+case $0 in */*) self=$0;; *) self=$(command -v -- "$0") || self=./$0;; esac
+[ -L "$self" ] && self=$(readlink -f -- "$self")
+here=${self%/*}
+LUA= SHOW=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --lua) [ $# -ge 2 ] || { echo "aos-lua: error: --lua needs an interpreter" >&2; usage >&2; exit 2; }; LUA=$2; shift 2;;
+    --show) SHOW=1; shift;;
+    -h|--help) usage; exit 0;;
+    --) shift; break;;
+    -*) echo "aos-lua: error: unknown option $1" >&2; usage >&2; exit 2;;
+    *) break;;
+  esac
+done
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+FILE=$1; shift
+if [ -z "$LUA" ]; then
+  for l in lua5.4 lua luajit lua5.1; do command -v "$l" >/dev/null 2>&1 && { LUA=$l; break; }; done
+  [ -n "$LUA" ] || { echo "aos-lua: error: no Lua on PATH (tried lua5.4, lua, luajit, lua5.1)" >&2; exit 2; }
+else
+  command -v "$LUA" >/dev/null 2>&1 || { echo "aos-lua: error: no Lua interpreter $LUA" >&2; exit 2; }
+fi
+[ -f "$FILE" ] || { echo "aos-lua: error: no file $FILE" >&2; exit 2; }
+case $FILE in */*) fdir=${FILE%/*};; *) fdir=.;; esac
+case $FILE in -*) FILE=./$FILE;; esac
+exec "$LUA" "$here/aos.lua" --aos-lua-run "$fdir" "$SHOW" "$FILE" "$@"
