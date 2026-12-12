@@ -22,8 +22,8 @@ B=~/.aos/scratch/qa-〔MMDD〕; C=$B/c; mkdir -p $C $B/pathbin
 git -C ~/repo/aos archive 〔雜湊〕 proto9 | tar -x -C $C
 for f in /usr/bin/*; do n=${f##*/}; case $n in claude|codex|pi) continue;; esac; [ -e $B/pathbin/$n ] || ln -s "$f" $B/pathbin/$n; done
 NP=; IFS=:; for d in $PATH; do case $d in $HOME/aos9*) ;; *) NP=$NP:$d;; esac; done; unset IFS   # 活樹的 bin 不留在 PATH 上
-export PATH=$B/pathbin$NP LC_ALL=C
-for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset $v; done
+export PATH=$B/pathbin$NP LC_ALL=C TERM=${TERM:-xterm}   # 沒 TERM 時 run.sh 24.2～24.4（eca open -a 接終端機）會 FAIL：tmux 印 open terminal failed（12-12 用 env -i 起測試時踩到）
+for v in $(env | grep -o '^AOS9\?_[A-Za-z0-9_]*'); do unset $v; done   # AOS_* 與 AOS9_* 都清
 P=$C/proto9; E=$P/experiments/agent-1207; T='timeout -k 10 1200'    # 每套最多 20 分鐘
 RUN_SH_SCRATCH=$B/r nice -n 19 $T $E/run.sh > $B/run.txt 2>&1          # 約 4 分鐘
 RUN_WEBCHAT_SCRATCH=$B/w nice -n 19 $T $E/run-webchat.sh > $B/webchat.txt 2>&1
