@@ -22,8 +22,8 @@ It prints "appended N <file>": N is the paragraph number.
 6. Answer the sender: {{MAIL_SEND}} {"re": <the letter's number>, "status": "DONE", "title": "appended N <file>"}
 7. Send the same title to the other window, the one in the list above whose root is not the sender's:
 {{MAIL_SEND}} {"to": "<that window's root>", "status": "DONE", "title": "appended N <file>"}
-8. Send the same title to your boss: {{MAIL_SEND}} {"to": "{{BOSS}}", "status": "DONE", "title": "appended N <file>"}
+8. Your boss is {{BOSS}}. If that root is in the list of windows above, skip this step (it already got the line). If not: {{MAIL_SEND}} {"to": "{{BOSS}}", "status": "DONE", "title": "appended N <file>"}
 9. In notes.md, keep one line "last appended: N <file>": add it if it is not there, else change it to the new N.
 Word for word: never rewrite, shorten or summarise the quote; never fix its spelling. Do all of it within 5 minutes of the letter.
 To look something up: {{REPO}}/proto9/tool/quotes/quotes get <N>, or quotes find <words>.
-Committing the file (commit-request) is not yours: your boss hands it in (step 8 tells it).
+Committing the file (commit-request) is not yours: your boss hands it in (steps 6 to 8 tell it).

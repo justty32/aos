@@ -1,25 +1,32 @@
 #!/usr/bin/env python3
-# aos9-status: prints one plain-text page of what an aos9 root looks like now (version, the tree of kernels and procs, employees, slots, the person's mail, cost, the repo, what changed since the last look), reading files only.
+# aos9-status: prints one plain-text page of what an aos9 root looks like now (a summary in plain words, version, the tree of kernels and procs, employees, connections (slots), the person's mail, cost, the repo, what changed since the last look), reading files only.
 # usage: aos9-status [--root DIR] [--run DIR] [--repo DIR] [-l|--long] [-j|--json] [--mark]
 #   Reads files only: it sends no request to any kernel or agent and writes nothing, so it works while the kernels
 #   are down and takes no connection. The one exception is --mark (below).
-#   Sections, each with a title line; one with nothing in it prints "(none)" or "(not recorded)":
-#     version    where ROOT/home leads, that home's doc/installed-from, the other ROOT/home-* to go back to
+#   Sections, each with a title line and a short note of what it shows; one with nothing in it prints "(none)"
+#   ("(none: no <path> yet)" when the folder or file it reads is not there at all):
+#     summary    four lines or five, in plain words: what runs, what waits for you, which version, whether you can go
+#                back (and employees and open connections, when there are any)
+#     version    where ROOT/home leads, the source commit in that home's doc/installed-from, the other ROOT/home-* to
+#                go back to
 #     tree       each kernel RUN/<name> (one with a kernel/ folder) and every proc under it, nested kernels and agents
 #                that are kernels too (down to 6 levels): id, kind (kernel, eca, agent, agent+kernel, human, llm,
 #                webchat, ?), state (running, sleeping, stopped; "running?" when the registry says running but its
-#                pid is gone), model (--model of its llm), unread letters, screen (eca only: open when its tmux
+#                pid is gone), model (--model of its llm; "default" when its llm has none: the CLI account's own
+#                default; blank for what has no model), unread letters, screen (eca only: open when its tmux
 #                socket is there). From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
 #                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
 #     employees  each ROOT/persist/<kernel>/<dept>/<name>/: its status line, notes.md size (over 2 KB marked),
 #                files in cabinet/, how long since status changed
-#     slots      each ROOT/persist/<kernel>/slots.jsonl: open lines (the last line of a root is not "closed", as
-#                aos9-hire slots counts), parked ones, and each open line
+#     connections (slots)   each ROOT/persist/<kernel>/slots.jsonl: open lines (the last line of a root is not
+#                "closed", as aos9-hire slots counts), parked ones, and each open line
 #     mail to the person   the mailboxes under RUN/user/kernel/procs/: unread letters, how long the oldest waits, one
 #                line each (from, status, title, time); the text of a letter is never printed
-#     cost       the last 3 rows of each ROOT/persist/<kernel>/repo-aos/ledger.json (wf-table/1)
-#     repo       (when --repo is given or the script sits in a git work tree) HEAD, the last commits, changes not
-#                committed, commits ahead of upstream; read-only git, 5 s at most each
+#     cost       the last 3 rows of each ROOT/persist/<kernel>/repo-aos/ledger.json (wf-table/1): task, quota at
+#                start and at end (only the number with %, else "not measured"), questions asked
+#     repo       (when --repo is given or the script sits in a git work tree) HEAD, the last commits, files changed
+#                and not committed, commits not pushed; read-only git, 5 s at most each
+#   Columns are lined up by display width (a CJK full-width character counts 2); long text is cut with "...".
 #     since last look   what changed after the time in ROOT/persist/status-seen: procs whose state changed, new
 #                employees, new homes, new letters to the person, new commits
 #   -l, --long   every line (by default the page is kept within 60 lines; cut sections say how many lines are left)
@@ -38,6 +45,7 @@ import stat
 import subprocess
 import sys
 import time
+import unicodedata
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 MAX_DEPTH = 6
@@ -45,8 +53,22 @@ SHORT_LINES = 60
 NOTES_MAX = 2048
 GIT_TIMEOUT = 5
 # lines a section keeps by default (its title not counted); the sum plus the titles stays within SHORT_LINES
-CAPS = {'version': 5, 'tree': 12, 'employees': 6, 'slots': 5, 'mail to the person': 4, 'cost': 8, 'repo': 4,
-        'since last look': 5}
+# (1 page title + 9 section titles + these 50 = 60)
+CAPS = {'summary': 5, 'version': 3, 'tree': 12, 'employees': 6, 'slots': 5, 'mail to the person': 4, 'cost': 6,
+        'repo': 4, 'since last look': 5}
+TITLES = {
+    'summary': 'summary',
+    'version': 'version (which install runs now, and which ones you can go back to)',
+    'tree': 'tree (who runs under whom: id, kind, state, model, unread mail, screen; model "default": the CLI '
+            'account\'s own)',
+    'employees': 'employees (one folder each: kernel, dept/name, notes.md size, cabinet files, status age, its status '
+                 'line)',
+    'slots': 'connections (slots: one line per agent or subagent that holds a model connection)',
+    'mail to the person': 'mail to the person (letters waiting in your mailbox: no., from, status, title, time; never '
+                          'the text)',
+    'cost': 'cost (the last tasks in each ledger: quota % at start and at end, questions asked)',
+    'repo': 'repo (what was committed lately, and what is not committed or not pushed)',
+    'since last look': 'since last look (what changed after the last run with --mark)'}
 SEEN = 'status-seen'
 
 
@@ -67,12 +89,31 @@ def usage_text():
 
 
 # ----- small helpers -----
+def dwidth(s):
+    """Display width: a CJK full-width (or wide) character takes 2 columns, a combining mark none."""
+    return sum(0 if unicodedata.combining(ch) else 2 if unicodedata.east_asian_width(ch) in 'WF' else 1 for ch in s)
+
+
 def clean(s, n=None):
-    """One line of printable text, cut to n characters."""
+    """One line of printable text, at most n columns wide: cut between characters (in a run of letters or digits,
+    back at the last space when that is near), with "..." added."""
     s = re.sub(r'[\x00-\x1f\x7f]', ' ', str(s)).strip()
-    if n and len(s) > n:
-        s = s[:n - 3] + '...'
-    return s
+    if not n or dwidth(s) <= n:
+        return s
+    out, w = [], 0
+    for ch in s:
+        cw = dwidth(ch)
+        if w + cw > n - 3:
+            break
+        out.append(ch)
+        w += cw
+    cut = ''.join(out)
+    rest = s[len(cut):]
+    if cut and rest and cut[-1].isascii() and cut[-1].isalnum() and rest[0].isascii() and rest[0].isalnum():
+        sp = cut.rfind(' ')
+        if sp > 0 and len(cut) - sp <= 12:
+            cut = cut[:sp]
+    return cut.rstrip() + '...'
 
 
 def age(sec):
@@ -144,8 +185,9 @@ def table(rows):
     w = [0] * max(len(r) for r in rows)
     for r in rows:
         for i, c in enumerate(r[:-1]):
-            w[i] = max(w[i], len(c))
-    return ['  '.join(c.ljust(w[i]) if i < len(r) - 1 else c for i, c in enumerate(r)).rstrip() for r in rows]
+            w[i] = max(w[i], dwidth(c))
+    return ['  '.join(c + ' ' * (w[i] - dwidth(c)) if i < len(r) - 1 else c for i, c in enumerate(r)).rstrip()
+            for r in rows]
 
 
 def listdir(p):
@@ -169,6 +211,10 @@ def s_version(c):
         if os.path.isfile(f):
             with open(f, encoding='utf-8', errors='replace') as fh:
                 d['installed_from'] = [clean(x, 120) for x in fh.read().splitlines()[:3]]
+            src = dict((x.split(' ', 1) + [''])[:2] for x in d['installed_from'] if x)
+            t = parse_at(src.get('installed', ''))
+            d['source'] = {'commit': src.get('commit') or 'unknown', 'dirty': src.get('dirty') or 'unknown',
+                           'installed': src.get('installed') or None, 'installed_local': local(t) if t else None}
     cur = os.path.basename(d['home']) if d['home'] else None
     for n in listdir(c.root):
         p = os.path.join(c.root, n)
@@ -181,9 +227,25 @@ def s_version(c):
         lines.append('home is a folder, not a link')
     else:
         lines.append('home: (none)')
-    lines += d['installed_from'] if d['installed_from'] else ['installed-from: (not recorded)']
-    lines.append('can go back to: ' + ', '.join(d['others']) if d['others'] else '(no other home to go back to)')
+    lines.append(source_text(d) if d['home'] else 'source commit: (none: no home installed)')
+    lines.append(back_text(d))
     return d, lines
+
+
+def source_text(d):
+    """The home's doc/installed-from in one sentence."""
+    s = d.get('source')
+    if not s:
+        return 'source commit: not recorded (this home was installed before installs wrote it down)'
+    c = s['commit'] if s['commit'] == 'unknown' else s['commit'][:9]
+    dirty = {'no': 'clean', 'yes': 'dirty'}.get(s['dirty'], 'clean or dirty: unknown')
+    return f'source commit: {c} ({dirty}), installed {s["installed_local"] or s["installed"] or "?"}'
+
+
+def back_text(d):
+    if d['others']:
+        return 'can go back to: ' + ', '.join(d['others'])
+    return 'cannot go back: this is the only home' if d['home'] else 'cannot go back: no home installed'
 
 
 # ----- tree -----
@@ -286,7 +348,10 @@ def walk_kernel(K, depth, out, nodes):
         llm = llm_of(root, target)
         ext = ext_of(root)
         kind = kind_of(root, target, llm, ext)
-        node = {'depth': depth, 'id': i, 'root': root, 'kind': kind, 'state': st, 'model': model_of(llm),
+        model = model_of(llm)
+        if not model and llm and kind.split('+')[0] in ('eca', 'agent'):
+            model = 'default'      # no --model: the CLI account's own default model
+        node = {'depth': depth, 'id': i, 'root': root, 'kind': kind, 'state': st, 'model': model,
                 'unread': unread_of(root) if os.path.isdir(os.path.join(root, 'agent')) else None,
                 'screen': screen_of(root) if kind.startswith('eca') else None, 'target': target,
                 'changed': max([x for x in (mtime(reg), mtime(os.path.join(root, 'state'))) if x] or [0])}
@@ -327,7 +392,7 @@ def s_tree(c):
         if 'unreadable' in x:
             rows.append(['  ' * x['depth'] + f'(unreadable: {x["unreadable"]})'])
             continue
-        r = ['  ' * x['depth'] + x['id'], x['kind'], x['state'], x['model'] or '-',
+        r = ['  ' * x['depth'] + x['id'], x['kind'], x['state'], x['model'],
              '' if x['unread'] is None else f'mail {x["unread"]}']
         if x['screen']:
             r.append(f'screen {x["screen"]}')
@@ -380,7 +445,8 @@ def s_employees(c):
                                                                                           else ''),
                      f'cabinet {"-" if nc is None else nc}', age(e['status_age_s']) if mt else '-',
                      e['status'] or '(no status)'])
-    return data, (table(rows) or ['(none)'])
+    base = os.path.join(c.root, 'persist')
+    return data, (table(rows) or [f'(none: no {base} yet)' if not os.path.isdir(base) else '(none)'])
 
 
 # ----- slots (the algorithm of aos9-hire: read_slots and open_rows, copied from proto9/install/aos9-hire) -----
@@ -431,6 +497,9 @@ def s_slots(c):
         op = open_rows(rows)
         parked = sum(1 for r in op if r.get('state') == 'parked')
         data[k] = {'open': len(op), 'parked': parked, 'bad_lines': bad, 'rows': op}
+        if not rows and not bad:
+            lines.append(f'{k}: (none)')
+            continue
         lines.append(f'{k}: {len(op)} open ({parked} parked)' + (f'; {bad} unreadable line(s) skipped' if bad else ''))
         t = []
         for r in op:
@@ -439,7 +508,10 @@ def s_slots(c):
                       clean(r.get('model') or '-'), clean(r.get('state') or '?'),
                       age(now - at) if at else '?'])
         lines += table(t)
-    return data, (lines or ['(none)'])
+    if not lines:
+        lines = [f'(none: no {base} yet)' if not os.path.isdir(base) else
+                 f'(none: no {os.path.join(base, "<kernel>", "slots.jsonl")} yet)']
+    return data, lines
 
 
 # ----- the person's mail -----
@@ -499,7 +571,7 @@ def s_mail(c):
 # ----- cost -----
 def s_cost(c):
     base = os.path.join(c.root, 'persist')
-    data, lines = {}, []
+    data, lines, rows_out = {}, [], []
     for k in listdir(base):
         f = os.path.join(base, k, 'repo-aos', 'ledger.json')
         if not os.path.isfile(f):
@@ -519,12 +591,22 @@ def s_cost(c):
                 r = dict(zip(cols, r))
             if not isinstance(r, dict):
                 continue
-            last.append({x: r.get(x, '') for x in ('task', 'start_pct', 'end_pct', 'asks')})
+            x = {y: r.get(y, '') for y in ('task', 'start_pct', 'end_pct', 'asks')}
+            x['quota_start'], x['quota_end'] = pct(x['start_pct']), pct(x['end_pct'])
+            last.append(x)
         data[k] = {'rows': len(rows), 'last': last}
-        lines.append(f'{k}: {len(rows)} row(s); the last {len(last)}:' if last else f'{k}: (none)')
-        lines += table([['  ' + clean(x['task'], 50), f'start {clean(x["start_pct"], 20)}',
-                         f'end {clean(x["end_pct"], 20)}', f'asks {clean(x["asks"], 10)}'] for x in last])
-    return data, (lines or ['(none)'])
+        if not last:
+            lines.append(f'{k}: (none)')
+        rows_out += [[k, clean(x['task'], 50), f'quota start {x["quota_start"] or "not measured"}',
+                      f'quota end {x["quota_end"] or "not measured"}', f'asks {clean(x["asks"], 10)}'] for x in last]
+    return data, (lines + table(rows_out) or ['(none)'])
+
+
+def pct(v):
+    """A quota cell as people write it ("37%", "週 37%", "沒量到：no screen open") -> "37%", or None (not measured)."""
+    v = str(v if v is not None else '')
+    m = re.search(r'(\d+(?:\.\d+)?)\s*[%％]', v) or re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*', v)
+    return f'{m.group(1)}%' if m else None
 
 
 # ----- repo -----
@@ -562,12 +644,13 @@ def s_repo(c, long):
     tail = []
     if st is not None:
         d['changed_files'] = len([x for x in st.splitlines() if x.strip()])
-        tail.append(f'not committed: {d["changed_files"]} file(s)' if d['changed_files'] else 'nothing uncommitted')
+        tail.append(f'{d["changed_files"]} file(s) changed and not committed' if d['changed_files'] else
+                    'every change committed')
     if git(c, 'rev-parse', '--abbrev-ref', '@{u}') is not None:
         a = git(c, 'rev-list', '--count', '@{u}..HEAD')
         if a is not None:
             d['ahead'] = int(a)
-            tail.append(f'ahead of upstream: {a}')
+            tail.append(f'{a} commit(s) not pushed')
     if tail:
         lines.append('; '.join(tail))
     return d, (lines or ['(unreadable: git gave nothing)'])
@@ -667,6 +750,62 @@ def write_seen(c, nodes, emps, version, repo):
         fh.write(json.dumps(d) + '\n')
 
 
+# ----- summary -----
+def s_summary(nodes, tree_ok, mail, version, emps, slots):
+    """Four lines (five with employees or connections) in plain words, from what the other sections read."""
+    d, lines = {}, []
+    if tree_ok:
+        run = [n for n in nodes if n['state'] == 'running']
+        kern = sum(1 for n in run if n['kind'] in ('kernel', 'llm', 'webchat'))
+        ag = len(run) - kern
+        scr = sum(1 for n in run if n.get('screen') == 'open')
+        stp = sum(1 for n in nodes if n['state'] == 'stopped')
+        slp = sum(1 for n in nodes if n['state'] == 'sleeping')
+        uns = sum(1 for n in nodes if n['state'] == 'running?')
+        d['running'] = {'kernels': kern, 'agents': ag, 'screens_open': scr, 'stopped': stp, 'sleeping': slp,
+                        'unsure': uns}
+        rest = f'{stp} stopped, {slp} sleeping' + (f', {uns} said running but gone' if uns else '')
+        if run:
+            lines.append(f'running: {kern} kernel(s), {ag} agent(s) ({scr} screen(s) open); {rest}')
+        else:
+            lines.append('nothing is running' + (f'; {rest}' if stp or slp or uns else ''))
+    else:
+        lines.append('running: unknown (the tree could not be read)')
+    if isinstance(mail, list):
+        n = sum(m['unread'] for m in mail)
+        old = max([m['oldest_wait_s'] for m in mail if m['oldest_wait_s'] is not None] or [None])
+        d['waiting'] = {'letters': n, 'oldest_wait_s': old if n else None}
+        lines.append(f'waiting for you: {n} letter(s)' + (f', the oldest for {age(old)}' if old is not None else '')
+                     if n else 'nothing waits for you')
+    else:
+        lines.append('waiting for you: unknown (your mailbox could not be read)')
+    if version:
+        if version.get('home'):
+            sr = version.get('source')
+            h = os.path.basename(version['home'])
+            if sr:
+                c = sr['commit'] if sr['commit'] == 'unknown' else sr['commit'][:9]
+                lines.append(f'version: {h}, commit {c} (installed {sr["installed_local"] or sr["installed"] or "?"})')
+            else:
+                lines.append(f'version: {h}, commit not recorded (installed before installs wrote it down)')
+        else:
+            lines.append('version: no home installed')
+        lines.append(back_text(version))
+        d['version'] = {'home': os.path.basename(version['home']) if version.get('home') else None,
+                        'source': version.get('source')}
+        d['can_go_back_to'] = list(version.get('others', []))
+    else:
+        lines.append('version: unknown (ROOT/home could not be read)')
+    ne = len(emps) if isinstance(emps, list) else 0
+    op = sum(v.get('open', 0) for v in (slots or {}).values() if isinstance(v, dict))
+    pk = sum(v.get('parked', 0) for v in (slots or {}).values() if isinstance(v, dict))
+    d.update(employees=ne, parked=pk, connections_open=op)
+    if ne or op:
+        lines.append(f'employees: {ne} ({pk} parked); connections open: {op}')
+    d['lines'] = lines
+    return d, lines
+
+
 # ----- the page -----
 class Ctx:
     def __init__(self, root, run, repo):
@@ -744,6 +883,7 @@ def main(argv):
     secs.append(('slots',) + guard(s_slots, c)[:2])
     secs.append(('mail to the person',) + guard(s_mail, c)[:2])
     secs.append(('cost',) + guard(s_cost, c)[:2])
+    secs.insert(0, ('summary',) + guard(s_summary, nodes, td is not None, secs[4][1], vd, ed, secs[3][1])[:2])
     rd = None
     if c.repo:
         rd, rl, _ = guard(s_repo, c, long)
@@ -771,11 +911,7 @@ def main(argv):
             obj['repo'] = None
         print(json.dumps(obj, ensure_ascii=False, indent=1))
     else:
-        heads = {'tree': 'tree (id, kind, state, model, unread mail, screen)',
-                 'employees': 'employees (kernel, dept/name, notes.md, cabinet files, status age, status)',
-                 'slots': 'slots (kind, dept/name, model, state, open for)',
-                 'mail to the person': 'mail to the person (no., from, status, title, time)',
-                 'cost': 'cost (task, start_pct, end_pct, asks)'}
+        heads = TITLES
         out = [f'aos9 status: {root} at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M")} (read only)']
         for title, _, lines in secs:
             if not long and len(lines) > CAPS[title]:

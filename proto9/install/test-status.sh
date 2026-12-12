@@ -41,7 +41,15 @@ hire() { "$HI" --root "$A" "$@"; }
 st() { "$ST" --root "$A" "$@"; }
 # sect TITLE: the lines of one section of the page on stdin (its title line not included)
 sect() { awk -v t="$1" 'index($0, "== " t) == 1 { on = 1; next } /^== / { on = 0 } on'; }
-TITLES='version|tree (id, kind, state, model, unread mail, screen)|employees (kernel, dept/name, notes.md, cabinet files, status age, status)|slots (kind, dept/name, model, state, open for)|mail to the person (no., from, status, title, time)|cost (task, start_pct, end_pct, asks)|since last look|'
+# names: the first word of each section title, in order
+names() { grep '^== ' | cut -c4- | awk '{ printf "%s|", $1 }'; }
+TITLES='summary|version|tree|employees|connections|mail|cost|since|'
+# colstart WORD: the display width (CJK full-width = 2) before WORD on each line of stdin that has it, one a line
+colstart() { python3 -c 'import sys, unicodedata
+w = lambda s: sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
+for l in sys.stdin.read().splitlines():
+    if sys.argv[1] in l:
+        print(w(l[:l.index(sys.argv[1])]))' "$1"; }
 
 echo "# 0. the parts"
 OUT=$("$ST" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)" = "exit:" ] && ! printf '%s\n' "$OUT" | grep -q '^import ' \
@@ -53,16 +61,49 @@ echo; echo "# 1. an empty root: every section there, (none)-like, exit 0"
 B0=$(find "$W/e" -printf '%P %s %T@\n' | sort)
 OUT=$("$ST" --root "$W/e" 2>&1); rc=$?
 printf '%s\n' "$OUT" > "$W/empty.txt"
-[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep '^== ' | cut -c4- | tr '\n' '|')" = "$TITLES" ] \
-  && ok "1.1 exit 0; the seven sections in order, each with its title (no repo section: none found)" || no "1.1 sections" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | names)" = "$TITLES" ] \
+  && ok "1.1 exit 0; the eight sections in order, summary first (no repo section: none found)" || no "1.1 sections" "rc=$rc: $OUT"
 v=$(printf '%s\n' "$OUT" | sect version)
-printf '%s\n' "$v" | grep -qx '  home: (none)' && printf '%s\n' "$v" | grep -qx '  installed-from: (not recorded)' && printf '%s\n' "$v" | grep -qx '  (no other home to go back to)' \
-  && [ "$(printf '%s\n' "$OUT" | sect 'tree')" = "  (none)" ] && [ "$(printf '%s\n' "$OUT" | sect employees)" = "  (none)" ] \
-  && [ "$(printf '%s\n' "$OUT" | sect slots)" = "  (none)" ] && [ "$(printf '%s\n' "$OUT" | sect 'mail to')" = "  (none)" ] \
+printf '%s\n' "$v" | grep -qx '  home: (none)' && printf '%s\n' "$v" | grep -qx '  source commit: (none: no home installed)' && printf '%s\n' "$v" | grep -qx '  cannot go back: no home installed' \
+  && [ "$(printf '%s\n' "$OUT" | sect 'tree')" = "  (none)" ] && [ "$(printf '%s\n' "$OUT" | sect employees)" = "  (none: no $W/e/persist yet)" ] \
+  && [ "$(printf '%s\n' "$OUT" | sect connections)" = "  (none: no $W/e/persist yet)" ] && [ "$(printf '%s\n' "$OUT" | sect 'mail to')" = "  (none)" ] \
   && [ "$(printf '%s\n' "$OUT" | sect cost)" = "  (none)" ] && [ "$(printf '%s\n' "$OUT" | sect since)" = "  (never marked: run with --mark)" ] \
-  && ok "1.2 each section says (none), (not recorded), (no other home to go back to), (never marked: run with --mark)" || no "1.2 none" "$OUT"
+  && ok "1.2 each section says (none), (none: no <persist> yet), no home installed, (never marked: run with --mark)" || no "1.2 none" "$OUT"
+[ "$(printf '%s\n' "$OUT" | sect summary)" = "  nothing is running
+  nothing waits for you
+  version: no home installed
+  cannot go back: no home installed" ] && ok "1.2b summary of an empty root: nothing is running, nothing waits for you, no home installed (four lines)" || no "1.2b summary empty" "$(printf '%s\n' "$OUT" | sect summary)"
 OUT=$("$ST" --root "$W/e" -j 2>&1); printf '%s\n' "$OUT" | python3 -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if d["tree"]["procs"] == [] and d["employees"] == [] and d["repo"] is None else 1)' \
   && [ "$(find "$W/e" -printf '%P %s %T@\n' | sort)" = "$B0" ] && ok "1.3 -j on it: JSON, empty tree and employees, repo null; the root still empty" || no "1.3 json empty" "$OUT"
+
+TT=$(printf '%s\n' "$(cat "$W/empty.txt")" | grep '^== ')
+printf '%s\n' "$TT" | grep -qx '== connections (slots: one line per agent or subagent that holds a model connection)' \
+  && printf '%s\n' "$TT" | grep -qx '== cost (the last tasks in each ledger: quota % at start and at end, questions asked)' \
+  && [ "$(printf '%s\n' "$TT" | grep -c '^== [a-z]* *[a-z ]*(.\+)$')" = 7 ] && ! grep -qE 'slots \(kind|start_pct|ahead of upstream|installed-from' "$W/empty.txt" \
+  && ok "1.4 the titles: connections (slots: ...), cost (... quota % ...), every section but summary with a note in brackets; no old terms" || no "1.4 titles" "$TT"
+
+echo; echo "# 1b. version and the three kinds of empty, on a root with homes only (nothing installed for real)"
+V=$W/v; mkdir -p "$V/home-a/doc" "$V/home-b/doc" && ln -s home-a "$V/home" || exit 2
+OUT=$("$ST" --root "$V" 2>&1)
+[ "$(printf '%s\n' "$OUT" | sect version | sed -n 2p)" = "  source commit: not recorded (this home was installed before installs wrote it down)" ] \
+  && printf '%s\n' "$OUT" | sect summary | grep -qx '  version: home-a, commit not recorded (installed before installs wrote it down)' \
+  && printf '%s\n' "$OUT" | sect summary | grep -qx '  can go back to: home-b' \
+  && ok "1b.1 no doc/installed-from: source commit not recorded (... before installs wrote it down), in version and summary; can go back to home-b" || no "1b.1 not recorded" "$OUT"
+printf 'commit abcdef0123456789\ndirty yes\ninstalled 2026-12-12T13:40:00+08:00\n' > "$V/home-a/doc/installed-from"; rm -rf "$V/home-b"
+OUT=$("$ST" --root "$V" 2>&1)
+printf '%s\n' "$OUT" | sect version | grep -qE '^  source commit: abcdef012 \(dirty\), installed 12-12 [0-9]{2}:40$' \
+  && printf '%s\n' "$OUT" | sect version | grep -qx '  cannot go back: this is the only home' \
+  && printf '%s\n' "$OUT" | sect summary | grep -qE '^  version: home-a, commit abcdef012 \(installed 12-12 [0-9]{2}:40\)$' \
+  && printf '%s\n' "$OUT" | sect summary | grep -qx '  cannot go back: this is the only home' \
+  && ok "1b.2 installed-from written (dirty yes) and only one home: abcdef012 (dirty), installed 12-12 ..:40; cannot go back: this is the only home" || no "1b.2 recorded" "$OUT"
+mkdir -p "$V/persist"; OUT=$("$ST" --root "$V" 2>&1)
+[ "$(printf '%s\n' "$OUT" | sect employees)" = "  (none)" ] && [ "$(printf '%s\n' "$OUT" | sect connections)" = "  (none: no $V/persist/<kernel>/slots.jsonl yet)" ] \
+  && ok "1b.3 persist there but empty: employees (none); connections (none: no .../<kernel>/slots.jsonl yet)" || no "1b.3 empty persist" "$OUT"
+mkdir -p "$V/persist/main" && : > "$V/persist/main/slots.jsonl"; OUT=$("$ST" --root "$V" 2>&1)
+[ "$(printf '%s\n' "$OUT" | sect connections)" = "  main: (none)" ] && ok "1b.4 an empty slots.jsonl: main: (none)" || no "1b.4 empty slots" "$OUT"
+chmod 000 "$V/persist"; OUT=$("$ST" --root "$V" 2>&1); rc=$?; chmod 755 "$V/persist"
+[ $rc = 0 ] && printf '%s\n' "$OUT" | sect employees | grep -q '^  (unreadable: PermissionError' && printf '%s\n' "$OUT" | sect connections | grep -q '^  (unreadable: PermissionError' \
+  && printf '%s\n' "$OUT" | sect summary | grep -q '^  version: home-a' && ok "1b.5 persist it may not read: employees and connections (unreadable: PermissionError ...), the rest printed, exit 0" || no "1b.5 unreadable" "rc=$rc: $OUT"
 
 echo; echo "# 2. installed and running: version, tree, mail, employees, slots, cost, --json"
 "$HERE/install" --commit 1234567abc "$A/home-t" > "$W/install.out" 2>&1 && ln -s home-t "$A/home" || { echo "install failed: $(tail -3 "$W/install.out")"; exit 2; }
@@ -83,44 +124,62 @@ U=$RUN/user/kernel/procs/main
 waitfor '[ -S "$U/agent/.sock" ]' 100
 echo "SECRET-BODY-ONE" | "$AOS" req "$X" agent mail send --to "$U" --status REQUEST "first question" >/dev/null 2>&1
 echo "SECRET-BODY-TWO" | "$AOS" req "$X" agent mail send --to "$U" --status DONE "second note" >/dev/null 2>&1
-printf '{"contract": "wf-table/1", "columns": ["task", "start_pct", "end_pct", "asks", "note"], "rows": [%s]}\n' \
-  "$(for i in 1 2 3 4 5; do printf '{"task": "task-%s %s", "start_pct": "%s0", "end_pct": "%s5", "asks": "%s", "note": "n"}' "$i" "$(printf 'x%.0s' $(seq 60))" "$i" "$i" "$i"; [ $i -lt 5 ] && printf ', '; done)" \
-  > "$W/ledger.json" && mkdir -p "$A/persist/main/repo-aos" && cp "$W/ledger.json" "$A/persist/main/repo-aos/ledger.json"
+# the ledger: rows 1-3 plain, row 4 a long task in Chinese and cells as people write them, row 5 no % at the start
+python3 -c 'import json, sys
+r = [{"task": f"task-{i} " + "x" * 60, "start_pct": f"{i}0", "end_pct": f"{i}5", "asks": str(i), "note": "n"} for i in (1, 2, 3)]
+r.append({"task": "調查整個 repo、提公司發展提案（alt/main）並且把十一欄的現況頁做出來", "start_pct": "週 37%", "end_pct": "沒量到：no screen open", "asks": "0", "note": ""})
+r.append({"task": "fix the status page", "start_pct": "週(Fable…)", "end_pct": "5h 12% / 週 40%", "asks": "2", "note": ""})
+json.dump({"contract": "wf-table/1", "columns": ["task", "start_pct", "end_pct", "asks", "note"], "rows": r}, open(sys.argv[1], "w"), ensure_ascii=False)' "$W/ledger.json" \
+  && mkdir -p "$A/persist/main/repo-aos" && cp "$W/ledger.json" "$A/persist/main/repo-aos/ledger.json"
 waitfor '[ "$("$AOS" req "$K/kernel/procs/think-rec" state 2>/dev/null)" = running ] && [ "$("$AOS" req "$X/kernel/procs/sub-one" state 2>/dev/null)" = running ]' 100
 OUT=$(st 2>&1); rc=$?; printf '%s\n' "$OUT" > "$W/p1.txt"
 v=$(printf '%s\n' "$OUT" | sect version)
-[ $rc = 0 ] && printf '%s\n' "$v" | grep -qx '  home -> home-t' && printf '%s\n' "$v" | grep -qx '  commit 1234567abc' && printf '%s\n' "$v" | grep -qx '  dirty no' \
-  && printf '%s\n' "$v" | grep -q '^  installed 20' && printf '%s\n' "$v" | grep -qx '  can go back to: home-old' \
-  && ok "2.1 version: home -> home-t, the three lines of installed-from, can go back to home-old" || no "2.1 version" "rc=$rc: $v"
+[ $rc = 0 ] && printf '%s\n' "$v" | grep -qx '  home -> home-t' && printf '%s\n' "$v" | grep -qE '^  source commit: 1234567ab \(clean\), installed [0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$' \
+  && printf '%s\n' "$v" | grep -qx '  can go back to: home-old' && [ "$(printf '%s\n' "$v" | wc -l)" = 3 ] \
+  && ok "2.1 version: home -> home-t, source commit 1234567ab (clean), installed <time>; can go back to home-old" || no "2.1 version" "rc=$rc: $v"
+SM=$(printf '%s\n' "$OUT" | sect summary)
+printf '%s\n' "$SM" | sed -n 1p | grep -qx '  running: 2 kernel(s), 5 agent(s) (0 screen(s) open); 0 stopped, 0 sleeping' \
+  && printf '%s\n' "$SM" | sed -n 2p | grep -qE '^  waiting for you: 2 letter\(s\), the oldest for [0-9]+[sm]$' \
+  && printf '%s\n' "$SM" | sed -n 3p | grep -qE '^  version: home-t, commit 1234567ab \(installed [0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}\)$' \
+  && printf '%s\n' "$SM" | sed -n 4p | grep -qx '  can go back to: home-old' && printf '%s\n' "$SM" | sed -n 5p | grep -qx '  employees: 3 (0 parked); connections open: 3' \
+  && [ "$(printf '%s\n' "$SM" | wc -l)" = 5 ] \
+  && ok "2.1b summary while running: 2 kernels, 5 agents; 2 letters waiting; version with commit; can go back; employees and connections" || no "2.1b summary" "$SM"
 T=$(printf '%s\n' "$OUT" | sect tree)
 printf '%s\n' "$T" > "$W/tree1.txt"
 re() { printf '%s\n' "$T" | grep -qE "$1"; }
-re '^  main +kernel +running +-$' && re '^    eca-claude +eca\+kernel +running +- +mail 0 +screen closed$' && re '^      sub-one +agent +running +alice-1 +mail 0$' \
+re '^  main +kernel +running$' && re '^    eca-claude +eca\+kernel +running +default +mail 0 +screen closed$' && re '^      sub-one +agent +running +alice-1 +mail 0$' \
   && re '^    think-rec +eca +running +haiku +mail 0 +screen closed$' && re '^    ops-help +agent +running +alice-1 +mail 0$' \
-  && re '^  user +kernel +running +-$' && re '^    main +human +running +- +mail 2$' && [ "$(printf '%s\n' "$T" | wc -l)" = 7 ] \
-  && ok "2.2 tree: the two kernels, their procs one level in, sub-one two levels in (under the eca that is a kernel); kinds, states, model haiku, mail 2 for the person" || no "2.2 tree" "$T"
+  && re '^  user +kernel +running$' && re '^    main +human +running +mail 2$' && [ "$(printf '%s\n' "$T" | wc -l)" = 7 ] \
+  && ok "2.2 tree: the two kernels, their procs one level in, sub-one two levels in (under the eca that is a kernel); kinds, states; model haiku, default (no --model), blank for kernels and the human; mail 2 for the person" || no "2.2 tree" "$T"
 M=$(printf '%s\n' "$OUT" | sect 'mail to')
 printf '%s\n' "$M" | grep -qE '^  user/kernel/procs/main: 2 unread, the oldest waits [0-9]+[smh]$' && printf '%s\n' "$M" | grep -qE '^    #1 +kernel/procs/eca-claude +REQUEST +first question +[0-9]{2}-[0-9]{2} ' \
   && printf '%s\n' "$M" | grep -qE '^    #2 +kernel/procs/eca-claude +DONE +second note ' && ! grep -q SECRET-BODY "$W/p1.txt" \
   && ok "2.3 mail to the person: 2 unread, the oldest's wait, one line each (no., from cut to three parts, status, title, time); no letter text" || no "2.3 mail" "$M"
 "$AOS" req "$U" agent mail show 1 >/dev/null 2>&1
-OUT=$(st 2>&1); printf '%s\n' "$OUT" | sect tree | grep -qE '^    main +human +running +- +mail 1$' && printf '%s\n' "$OUT" | sect 'mail to' | grep -q '^  user/kernel/procs/main: 1 unread' \
+OUT=$(st 2>&1); printf '%s\n' "$OUT" | sect tree | grep -qE '^    main +human +running +mail 1$' && printf '%s\n' "$OUT" | sect 'mail to' | grep -q '^  user/kernel/procs/main: 1 unread' \
   && ok "2.4 after the person reads one (mail show 1): mail 1 in the tree and 1 unread" || no "2.4 read one" "$OUT"
 head -c 3000 /dev/zero | tr '\0' 'n' >> "$A/persist/main/think/rec/notes.md"; echo "a matter" > "$A/persist/main/think/rec/cabinet/m.md"
 echo "think/rec: reading the quotes, then idle" > "$A/persist/main/think/rec/status"
 E=$(st | sect employees)
 printf '%s\n' "$E" | grep -qE '^  main +think/rec +notes [0-9]+B over 2KB +cabinet 1 +[0-9]+s +think/rec: reading the quotes, then idle$' \
-  && printf '%s\n' "$E" | grep -qE '^  main +ops/help +notes [0-9]+B +cabinet 0 +[0-9]+[sm] +ops/help \(fsm, kernel main\), reports to ' \
+  && printf '%s\n' "$E" | grep -qE '^  main +ops/help +notes [0-9]+B +cabinet 0 +[0-9]+[sm] +ops/help \(fsm, kernel main' \
   && ! printf '%s\n' "$E" | grep 'ops/help' | grep -q 'over 2KB' && [ "$(printf '%s\n' "$E" | wc -l)" = 3 ] \
   && ok "2.5 employees: one line each (3), its status line, notes over 2 KB marked (only that one), cabinet files, status age" || no "2.5 employees" "$E"
-S=$(st | sect slots); H=$(hire slots | head -1)
+S=$(st | sect connections); H=$(hire slots | head -1)
 n=$(printf '%s\n' "$S" | sed -n 's/^  [a-z0-9_-]*: \([0-9]*\) open.*/\1/p' | awk '{ s += $1 } END { print s + 0 }')
 [ "$H" = "$n open" ] && [ "$n" = 3 ] && printf '%s\n' "$S" | grep -qx '  main: 3 open (0 parked)' && printf '%s\n' "$S" | grep -qE '^    eca +think/rec +haiku +hired +[0-9]+[sm]$' \
-  && ok "2.6 slots: 3 open, the same as aos9-hire slots ($H); one line each (kind, dept/name, model, state, age)" || no "2.6 slots" "$H | $S"
+  && ok "2.6 connections (slots): 3 open, the same as aos9-hire slots ($H); one line each (kind, dept/name, model, state, age)" || no "2.6 slots" "$H | $S"
 C=$(st | sect cost)
-printf '%s\n' "$C" | grep -qx '  main: 5 row(s); the last 3:' && printf '%s\n' "$C" | grep -qE '^    task-3 x+\.\.\. +start 30 +end 35 +asks 3$' \
-  && printf '%s\n' "$C" | grep -q '^    task-5 ' && ! printf '%s\n' "$C" | grep -q 'task-2' && [ "$(printf '%s\n' "$C" | grep '^    task-' | head -1 | awk '{print length($1) + length($2) + 1}')" = 50 ] \
-  && ok "2.7 cost: the last 3 rows of the ledger (task cut to 50, start_pct, end_pct, asks)" || no "2.7 cost" "$C"
+L3=$(printf '%s\n' "$C" | grep 'task-3'); L4=$(printf '%s\n' "$C" | grep '調查'); L5=$(printf '%s\n' "$C" | grep 'fix the status page')
+printf '%s\n' "$L3" | grep -qE '^  main +task-3 x+\.\.\. +quota start 30% +quota end 35% +asks 3$' \
+  && printf '%s\n' "$L4" | grep -qE '\.\.\. +quota start 37% +quota end not measured +asks 0$' \
+  && printf '%s\n' "$L5" | grep -qE '^  main +fix the status page +quota start not measured +quota end 12% +asks 2$' \
+  && ! printf '%s\n' "$C" | grep -q 'task-2' && ! printf '%s\n' "$C" | grep -q '沒量到' && [ "$(printf '%s\n' "$C" | wc -l)" = 3 ] \
+  && ok "2.7 cost: the last 3 rows, one line each: task, quota start/end as a number with % or 'not measured' (never the sentence), asks" || no "2.7 cost" "$C"
+W3=$(printf '%s\n' "$L3" | colstart 'quota start'); W4=$(printf '%s\n' "$L4" | colstart 'quota start'); W5=$(printf '%s\n' "$L5" | colstart 'quota start')
+T3=$(printf '%s\n' "$L3" | sed 's/^  main  //; s/ *quota start.*//' | colstart '...'); T4=$(printf '%s\n' "$L4" | sed 's/^  main  //; s/ *quota start.*//' | colstart '...')
+[ -n "$W3" ] && [ "$W3" = "$W4" ] && [ "$W3" = "$W5" ] && [ "$T3" = 47 ] && [ "$T4" -le 47 ] && [ "$T4" -ge 45 ] \
+  && ok "2.7b display width: the Chinese task is cut to 50 columns (CJK counts 2) and quota start begins at the same column on each row ($W3)" || no "2.7b width" "$W3 $W4 $W5 / $T3 $T4: $C"
 OUT=$(st -j 2>&1)
 printf '%s\n' "$OUT" | python3 -c '
 import json, sys
@@ -129,12 +188,15 @@ ids = {(p["depth"], p.get("id")) for p in d["tree"]["procs"]}
 em = {(e["dept"], e["name"]) for e in d["employees"]}
 ok = {(0, "main"), (0, "user"), (1, "eca-claude"), (2, "sub-one"), (1, "think-rec"), (1, "ops-help")} <= ids and \
      em == {("think", "rec"), ("ops", "help"), ("sub", "one")} and d["slots"]["main"]["open"] == 3 and \
-     d["mail_to_the_person"][0]["unread"] == 1 and d["version"]["link"] == "home-t" and len(d["cost"]["main"]["last"]) == 3
-sys.exit(0 if ok else 1)' && ! printf '%s\n' "$OUT" | grep -q SECRET-BODY && ok "2.8 --json: one JSON object with the same kernels, procs, employees, slots, mail, version, cost; no letter text" || no "2.8 json" "$(printf '%s\n' "$OUT" | head -20)"
+     d["mail_to_the_person"][0]["unread"] == 1 and d["version"]["link"] == "home-t" and len(d["cost"]["main"]["last"]) == 3 and \
+     d["summary"]["running"]["kernels"] == 2 and d["summary"]["waiting"]["letters"] == 1 and d["summary"]["employees"] == 3 and \
+     d["summary"]["connections_open"] == 3 and d["summary"]["can_go_back_to"] == ["home-old"] and len(d["summary"]["lines"]) == 5 and \
+     d["version"]["source"]["commit"] == "1234567abc" and [x["quota_start"] for x in d["cost"]["main"]["last"]] == ["30%", "37%", None]
+sys.exit(0 if ok else 1)' && ! printf '%s\n' "$OUT" | grep -q SECRET-BODY && ok "2.8 --json: one JSON object with the same summary, kernels, procs, employees, slots, mail, version (source), cost (quota_start); no letter text" || no "2.8 json" "$(printf '%s\n' "$OUT" | head -20)"
 if [ -n "$GR" ]; then
   OUT=$(st --repo "$GR" 2>&1); R=$(printf '%s\n' "$OUT" | sect repo)
   printf '%s\n' "$R" | grep -q "^  HEAD $(git -C "$GR" rev-parse --short HEAD) " && [ "$(printf '%s\n' "$R" | grep -c '^    [0-9][0-9]-[0-9][0-9] ')" = 2 ] \
-    && printf '%s\n' "$R" | grep -qE '^  (not committed: [0-9]+ file\(s\)|nothing uncommitted)' \
+    && printf '%s\n' "$R" | grep -qE '^  ([0-9]+ file\(s\) changed and not committed|every change committed)(; [0-9]+ commit\(s\) not pushed)?$' \
     && [ "$(st --repo "$GR" -l | sect repo | grep -c '^    [0-9][0-9]-[0-9][0-9] ')" = 5 ] \
     && ok "2.9 --repo $GR: HEAD, the 2 commits before it (5 with --long), uncommitted count" || no "2.9 repo" "$R"
 else ok "2.9 skipped: no git work tree at STATUS_TEST_REPO"; fi
@@ -145,7 +207,7 @@ st | sect tree | grep -qE '^    ops-help +agent +stopped +alice-1 ' && ok "3.1 k
 mkdir -p "$RUN/ghost/kernel/procs/p1" && echo running > "$RUN/ghost/state" && echo 999999999 > "$RUN/ghost.pid" \
   && printf '{"p1": {"kind": "exec", "target": "/nowhere", "cwd": null, "status": "running", "pid": 999999999}}\n' > "$RUN/ghost/kernel/registry.json"
 T=$(st | sect tree)
-printf '%s\n' "$T" | grep -qE '^  ghost +kernel +running\? ' && printf '%s\n' "$T" | grep -qE '^    p1 +\? +running\? ' \
+printf '%s\n' "$T" | grep -qE '^  ghost +kernel +running\?$' && printf '%s\n' "$T" | grep -qE '^    p1 +\? +running\?$' \
   && ok "3.2 a kernel and a proc said running whose pids are gone: running? (kind ? when it cannot tell)" || no "3.2 running?" "$T"
 rm -rf "$RUN/ghost" "$RUN/ghost.pid"
 for i in $(seq -w 1 30); do mkdir -p "$A/persist/k9/bulk/e$i/cabinet" && echo "bulk/e$i: idle" > "$A/persist/k9/bulk/e$i/status"; done
@@ -171,10 +233,14 @@ echo; echo "# 5. aos9-down: sleeping; printed with nothing running; read only"
 OUT=$(down 2>&1); rc=$?
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50
 T=$(st | sect tree)
-[ $rc = 0 ] && [ -z "$(pgrep -f -- "$W")" ] && printf '%s\n' "$T" | grep -qE '^  main +kernel +stopped ' && printf '%s\n' "$T" | grep -qE '^    eca-claude +eca\+kernel +sleeping ' \
+[ $rc = 0 ] && [ -z "$(pgrep -f -- "$W")" ] && printf '%s\n' "$T" | grep -qE '^  main +kernel +stopped$' && printf '%s\n' "$T" | grep -qE '^    eca-claude +eca\+kernel +sleeping ' \
   && printf '%s\n' "$T" | grep -qE '^      sub-one +agent +sleeping ' && printf '%s\n' "$T" | grep -qE '^    think-rec +eca +sleeping +haiku ' \
-  && printf '%s\n' "$T" | grep -qE '^    main +human +sleeping +- +mail 2$' \
+  && printf '%s\n' "$T" | grep -qE '^    main +human +sleeping +mail 2$' \
   && ok "5.1 after aos9-down (nothing of the scratch running): kernels stopped, their procs sleeping, the person's mail 2" || no "5.1 down" "rc=$rc: $T"
+SM=$(st | sect summary | head -2)
+[ "$SM" = "  nothing is running; 2 stopped, 5 sleeping
+  waiting for you: 2 letter(s), the oldest for $(st -j | python3 -c 'import json, sys; d = json.load(sys.stdin); s = d["summary"]["waiting"]["oldest_wait_s"]; print(f"{s // 60}m" if s >= 60 else f"{s}s")')" ] \
+  && ok "5.1b summary after aos9-down: nothing is running; 2 stopped, 5 sleeping; 2 letters still waiting" || no "5.1b summary down" "$SM"
 B1=$(snap)
 for args in "" "-l" "-j" "--repo ${GR:-$W/e}"; do st $args > /dev/null 2>&1; done
 "$ST" --root "$W/e" > /dev/null 2>&1
@@ -190,16 +256,16 @@ echo "this is not json" >> "$A/persist/main/slots.jsonl"
 echo "{broken" > "$X/kernel/registry.json"
 echo "[1, 2" > "$A/persist/main/repo-aos/ledger.json"
 OUT=$(st 2>&1); rc=$?; printf '%s\n' "$OUT" > "$W/broken.txt"
-S=$(printf '%s\n' "$OUT" | sect slots); T=$(printf '%s\n' "$OUT" | sect tree); C=$(printf '%s\n' "$OUT" | sect cost)
+S=$(printf '%s\n' "$OUT" | sect connections); T=$(printf '%s\n' "$OUT" | sect tree); C=$(printf '%s\n' "$OUT" | sect cost)
 [ $rc = 0 ] && printf '%s\n' "$S" | grep -qx '  main: 4 open (0 parked); 1 unreadable line(s) skipped' \
   && printf '%s\n' "$T" | grep -qE "^      \(unreadable: .*registry.json: " && printf '%s\n' "$T" | grep -qE '^    think-rec +eca ' && ! printf '%s\n' "$T" | grep -q sub-one \
-  && printf '%s\n' "$C" | grep -q '^  main: (unreadable: ' && [ "$(printf '%s\n' "$OUT" | grep '^== ' | cut -c4- | tr '\n' '|')" = "$TITLES" ] \
+  && printf '%s\n' "$C" | grep -q '^  main: (unreadable: ' && [ "$(printf '%s\n' "$OUT" | names)" = "$TITLES" ] \
   && printf '%s\n' "$OUT" | sect employees | grep -q 'think/rec' && ! grep -q Traceback "$W/broken.txt" \
   && ok "6.1 a slots line not JSON (skipped, counted), a broken registry (one unreadable line where its procs were), a broken ledger: exit 0, every section printed" || no "6.1 broken" "rc=$rc: $OUT"
 OUT=$(st -j 2>&1); printf '%s\n' "$OUT" | python3 -c 'import json, sys; json.load(sys.stdin)' && ok "6.2 --json on the broken root: still one JSON object" || no "6.2 json broken" "$(printf '%s\n' "$OUT" | tail -3)"
 chmod 000 "$A/persist/main/slots.jsonl"; OUT=$(st 2>&1); rc=$?; chmod 644 "$A/persist/main/slots.jsonl"
-[ $rc = 0 ] && printf '%s\n' "$OUT" | sect slots | grep -q '^  main: (unreadable: ' && printf '%s\n' "$OUT" | sect employees | grep -q 'think/rec' \
-  && ok "6.3 a slots file it may not read: that line unreadable, the rest printed, exit 0" || no "6.3 permission" "rc=$rc: $(printf '%s\n' "$OUT" | sect slots)"
+[ $rc = 0 ] && printf '%s\n' "$OUT" | sect connections | grep -q '^  main: (unreadable: ' && printf '%s\n' "$OUT" | sect employees | grep -q 'think/rec' \
+  && ok "6.3 a slots file it may not read: that line unreadable, the rest printed, exit 0" || no "6.3 permission" "rc=$rc: $(printf '%s\n' "$OUT" | sect connections)"
 echo "garbage" > "$A/persist/status-seen"; OUT=$(st 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | sect since | grep -q '^  (unreadable: ' && ok "6.4 a status-seen it cannot read: (unreadable: ...), exit 0" || no "6.4 seen broken" "rc=$rc: $(printf '%s\n' "$OUT" | sect since)"
 
