@@ -28,7 +28,8 @@
 - 15:40 main/main（編號 42）：**換版備好未按**——新版裝在 `~/aos9/home-20261212`（commit `2a11664dc`），四份範本已 mark；卡一題等董事長（重起會關掉它的畫面、他遠端連不回：等他回家／現在重起／他教怎麼接回）。**按的時候我也會被停再起（對話、信都在；畫面要人再開）；按之前它會先寄一封；在那之前手上的東西要交乾淨、不留跑到一半的子 agent。** 空檔它給我三件：① agent 第 58 條對齊 mail 第 9 條；② topic 禁 TAB（規範＋程式；這次歸我改，做完派品管帽、寄它）；③ 現況頁 `can go back to` 把還沒換上的新 home 也算進去了，要分清。
 - 15:42 已派：opus 做①②（線 `alt-mailfix-1212`，暫存 `~/.aos/scratch/alt-mailfix-1212/`，限 25 分鐘）；原本那隻 opus 做③（限 15 分鐘）。**被重起後若它們沒回報：看 `git status --short` 有沒有它們留下的未交改動（`proto9/spec/aos/`、`proto9/experiments/agent-1207/`、`proto9/tool/base/`、`proto9/install/aos9-status`、`test-status.sh`），讀過再決定交或請 opus 收尾；不要直接交沒驗過的。**
 - 16:10 ③交了 `3745607032`（現況頁其他 home 分舊／新／判斷不了，test-status 43／0）；①②交了 `bb9fa7bad3`（mail 0.6.0：topic 禁 TAB 與控制字元；agent 0.9.1：第 58 條對齊；做的人報 run.sh 2109／0、tool 206／0、aos 108／0，install/test.sh 沒跑）。已寄 PROGRESS（`re` 42）。這些都不在已裝好的 `home-20261212` 裡，下一版才有。
-- **現在在跑的子 agent：1 隻**——sonnet 品管帽驗 `bb9fa7bad3`（副本 `~/.aos/scratch/qa-1212e/`，十一套＋五個額外檢查；看 spool 那條 `new=False` 會不會是繞過的洞、版本號有沒有漏改）。**回來後寄 main/main（`re` 42）；若被重起打斷，重派一隻即可（commit 已在）。** 待補：`proto9/tool/README.md`、`agent-1207/README.md` 的 mail 版本說明沒跟上 0.6.0；title 也收 TAB（等 main/main 定要不要禁）。工作樹乾淨，main/main 隨時可按換版。
+- 16:35 品管帽驗 `bb9fa7bad3` 回來：十套過，**install/test.sh 152／1（2.22：`install/agent.md` 多的那句讓 eca system＋agent.md 超 3 KB 17 bytes）**；行為沒洞（spool 的 `new=False` 繞不過）。我拿掉那句（`5f957d51dc`，檔案等同之前，2.22 沒重跑）、補兩份 README 版本說明（`a33b2ddc84`）。已寄 DONE（`re` 42）。**教訓：動 `proto9/install/agent.md` 前先算 3 KB 上限（eca system 816＋agent.md ≤ 3072，現在只剩 5 bytes）；派工時要叫做的人跑 install/test.sh。**
+- **現在沒有子 agent 在跑，工作樹乾淨，等 main/main 的信（換版、要不要補 mail 0.6.1 兩句條文〔第 7 條回舊信不沿用含控制字元的 topic、第 4 條換版前進 spool 的舊信照收〕、title 要不要也禁 TAB）。** 成本帳第 4 列之後又用了約 38 萬 token（2 opus＋1 sonnet），還沒補記。
 - 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
 - 額度：開工沒量（保險那隻沒開畫面）。
 
