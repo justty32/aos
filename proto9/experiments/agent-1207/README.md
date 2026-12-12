@@ -94,8 +94,14 @@ X=/tmp/K/kernel/procs/alice                        # 一隻跑著的 agent
 aos req $X agent hook new_mail rm mail_notify
 aos req $X agent hook new_mail add "$(realpath builtin/mail_gate)"
 aos req $X agent hook status add "$(realpath builtin/mail_gate)"
-# 範本夾 S：S/agent/hooks/new_mail/notify/mail_gate 與 S/agent/hooks/status/notify/mail_gate 都連到 builtin/mail_gate，拿掉 mail_notify 那條連結
+aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才用得到（第二層，見下）；別種掛了也無害
+# 範本夾 S：S/agent/hooks/{new_mail,status,eca_stop}/notify/mail_gate 都連到 builtin/mail_gate，拿掉 mail_notify 那條連結
 ```
+
+**第二層（做法頁 004 第二層）**——有畫面的 eca 忙不忙、context 快滿先留信：
+
+- **人在畫面裡打字那一輪也算忙**：「閒」＝`X/agent/status` 第一行是 `idle`，**而且**畫面裡的 Claude Code 沒有一輪在跑。後者看 `X/eca/busy`：`eca-a2a-hook` 在 Claude Code 的 `UserPromptSubmit` 寫（`{"at": <秒>}`；`/` 開頭的指令不寫，那種可能不跑 Stop），`Stop`、`StopFailure`、`SessionStart` 拿掉，`eca open` 時也清掉。記號在、不超過 3 小時、畫面（tmux）還在、而且對話檔最後一筆不是比記號晚的 `[Request interrupted by user…]`（按 Esc 中斷那一輪 Claude Code 不跑 Stop）＝忙。`Stop`、`StopFailure` 時 hook 另外 `aos req X agent emit eca_stop`（內容 `{"event": "eca_stop", "agent": X, "hook": "Stop"}`），掛在 `eca_stop` 的 `mail_gate` 這時若閒就說匯總——所以忙時留著的信等人那一輪結束就合成一則。走 agent 的 emit 而不直接叫 `mail_gate`，是為了跟 `new_mail`、`status` 的 hook 排在同一條線上一個一個跑，記帳的檔不會兩隻同時寫。只有開了 eca-a2a 的畫面有這些 hook（`--no-a2a` 的畫面本來就不把話投進去，不需要）；畫面外的 `claude -p` 不帶這份設定，那一輪本來就是 `busy`。已經開著的畫面要 `eca close` 再 `eca open` 才吃到新設定。
+- **`"hold_when_context_over": N`**（規則檔的鍵，tokens，大於 0 的整數）：本來要馬上說或要進匯總的 `hold` 信，先估 agent 現在的 context；超過 N 就留著（`now` 照樣馬上說），下一次匯總再估一次；`X/log` 記一行 `<時間> mail_gate: context <n> tokens is over hold_when_context_over <N>: <k> letter(s) held until it is not (#a #b); "now" letters are told all the same`（留著的是同一批就不再記）。context 怎麼估：eca（`X/eca/session.json` 是 claude）讀 Claude Code 的對話檔 `<CLAUDE_CONFIG_DIR 或 ~/.claude>/projects/*/<session>.jsonl`，只從檔尾讀（先 256 KiB、不夠再 4 MiB），取最後一筆主對話（不是 subagent 的）assistant 的 `usage`：`input_tokens + cache_read_input_tokens + cache_creation_input_tokens`；那之後有 `compact_boundary`＝剛壓過、不知道。不是 eca 的看 `agent tokens -j` 的 `last.ctx`，沒有就 `last.in`（一次問模型一個來回，就是那次的 context）；eca 的 `last.in` 是一輪所有來回加總、不能用，只看 `ctx`。都不知道＝當沒超過，不會因此漏說。
 
 規則檔：先看 env `AOS_MAIL_GATE_RULES`（hook 拿到的是 agent 的 env），沒有就看 agent 原始碼夾的 `S/agent/mail-gate.json`（S 由 `X src` 問來）；沒有檔＝全部 `hold`（只比 `mail_notify` 少吵，不會漏）。檔壞了（不是 JSON、有不認得的鍵、欄位型別不對）＝當成沒有檔，在 `X/log` 留一行 `<時間> mail_gate: rules file … is not right (…); telling every letter as "hold"`（同一個毛病只記一次）。由上往下第一條中的算，都不中用 `"default"`（預設 `hold`）；`from`、`title` 是 glob（fnmatch，分大小寫，比整個值），`status`、`topic` 給字串或字串陣列（等於其中一個）；一條裡寫的欄全中才算中，信沒有那一欄就不中：
 
@@ -104,7 +110,7 @@ aos req $X agent hook status add "$(realpath builtin/mail_gate)"
   {"from": "*/thinking-recorder", "status": "DONE", "topic": "quotes", "do": "drop"},
   {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"},
   {"title": "urgent*", "do": "now"}
-], "default": "hold"}
+], "default": "hold", "hold_when_context_over": 150000}
 ```
 
 ## 檔案一覽
@@ -195,7 +201,7 @@ aos req $X agent hook status add "$(realpath builtin/mail_gate)"
 | `defs/kernel/` | 12-09（第 297 段）：kernel 的原始碼夾，`.exec` 連到 `./kernel`、`.aosm` shallow；`kernel exec` 它就在那個 kernel 底下起一個 kernel（不帶參數、根基是 `AOS_PROC_SELF`，log 由上一層開好；上一層 sleep／kill／自己停時它把底下的放去睡再結束，起回來時叫醒）。手動帶參數叫它的 `.exec` 回 2 |
 | `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、kernel）、`agent/meta.json` 全列、`eca/meta.json`（eca-a2a；llm 換成 `eca-llm` 時用）（第 299、313、338～340 段） |
 | `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
-| `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`mail_gate`（可取代 mail_notify，掛 new_mail 與 status，預設不掛；見「怎麼跑」最後）、`compact_auto`（llm 的 notify hook，預設不掛） |
+| `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`mail_gate`（可取代 mail_notify，掛 new_mail、status 與 eca_stop，預設不掛；見「怎麼跑」最後）、`compact_auto`（llm 的 notify hook，預設不掛） |
 
 測試：
 
@@ -218,6 +224,7 @@ aos req $X agent hook status add "$(realpath builtin/mail_gate)"
 | `tests/34b-media.sh` | 第 34b 節（12-11 給圖，線 p9-media-impl-1211）：`--image` 的檢查與錯誤字樣（都回 2）、存與清、history ls／append、腦不收圖（ask 回 3、`llm failed: …`、`ctl cancel`／換腦後 `ctl retry`）、一次性 ask、fake-llm 的圖記號；34b.17～20：litellm 與 llm kernel 帶圖（data URL、沒登記回 2） |
 | `tests/34c-ext-rm.sh` | 第 34c 節（12-12 補 rm，第 417、418 段，線 p9-extrm-impl-1212）：`X ext rm kernel`（pid 不變、子 agent 記 sleeping、`X/kernel/` 留著沒有 sock、`X kernel ls`／`exec` 回 2、四鍵、`AOS_KERNEL` 回上一層、`ext add kernel` 叫醒、停了再起不是 kernel）、`rm agent`／`eca`／不認得／沒帶的返回碼、goal 連目標清掉、四鍵的 original／added／deleted、停著手改進 `ext` 的也補 deleted、tools-call／compact／llm-self／eca-a2a 的拿掉、meta.json 寫壞、單純的 kernel 與正在停回 1、少名字多名字回 2 |
 | `tests/34e-mail-gate.sh` | 第 34e 節（12-12 原話第 472、473 段，做法頁 004 第一層；不用 41 是因為 `run-webchat.sh` 收 35～49）：`builtin/mail_gate`：沒有規則檔閒著收信＝跟旁邊一隻 `mail_notify` 同一句、同一個 `--from`；忙時三封、一封忙時讀掉→轉閒只有一則匯總列兩封、匯總那一輪結束不再說；沒未讀不說；`drop` 哪則通知都沒有但 `mail ls` 有；`now`（status 陣列、title glob）忙時也馬上說；規則檔不是 JSON、型別不對＝當沒有、`X/log` 各一行、不漏；`S/agent/mail-gate.json` 與範本掛法；再起時 `unread` 走匯總 |
+| `tests/34g-mail-gate-eca.sh` | 第 34g 節（做法頁 004 第二層；34f 另有人用）：有畫面的 eca（第 21 節的替身 claude，從 `tests/21-round16.sh` 抽出來）——畫面裡人打字那一輪 `X/eca/busy` 在、agent 本身 idle：`hold` 信不說、`now` 信馬上投進畫面；那一輪 Stop 後記號拿掉、`eca_stop` 發出、留著的那封一則匯總、只說一次；a2a 那一輪不留記號；hook 單獨試（`/` 開頭不寫、StopFailure／SessionStart／Stop 拿掉）；超過 3 小時的記號、Esc 中斷過、畫面關了＝不算忙。context：對話檔最後一筆 46002（後面還有約 1 MB 別的行、一筆 subagent 的）超過 40000＝留、`X/log` 一行、`now` 照送、再轉閒同一批不再記、新一筆 1003 後匯總說出；壓過（compact_boundary）、沒有對話檔＝當沒超過；不是 eca 的看 `agent tokens` 的 `last.in`；鍵給 0＝規則檔不對 |
 | `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
 | `tests/22b-usage.sh` | 第 22b 節（12-12，原話第 431 段，`run.sh` 接在第 22 節後面 source）：`eca-usage` 與 `ecausage.parse_usage`：兩窗、三窗含 "Current session"、0%／100%、沒有任何窗；替身 claude 畫面（框、`❯`、raw 讀鍵、`/usage`＋Enter 出面板、Escape 關）上讀到、各種拒絕（沒 agent、不是 eca、codex、畫面沒開、agent 忙、畫面有 esc to interrupt、輸入框有字、eca-a2a 的一輪沒完）都一個鍵沒送、同時有人打字時退回不按 Enter、沒面板與讀不到窗回 4；全節沒有一句送到模型 |
 | `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
@@ -262,6 +269,7 @@ aos req $X agent hook status add "$(realpath builtin/mail_gate)"
 | [wca](../../spec/aos/wca.md) 0.1.0（12-10） | `webchat-llm`、`wcllm*.py`、`agentwca.py` | 38～40 | 真模型照不照工具約定、超過上限的真頁面反應：實機驗證（見 [maigpt-1209](../maigpt-1209/README.md)）才看得到 |
 | **給圖（12-11，原話第 412、414、415 段，線 p9-media-impl-1211）**：[agent](../../spec/aos/agent.md) 0.8.0 第62～66條；[llm](../../spec/aos/llm.md) 0.3.0 第8條；[llm-kernel](../../spec/aos/llm-kernel.md) 0.5.0；[ext/compact](../../spec/aos/ext/compact.md) 0.2.1；[eca](../../spec/aos/eca.md) 0.16.0、[ext/eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.4.0；[wca](../../spec/aos/wca.md) 0.2.0（上面各列寫的版號是當時的，給圖這一版看這一列） | agent：`agentmedia.py`、`agenthist.py`、`agenttalk.py`、`agentround.py`、`agent-src`；llm：`oailib.py`、`llm/litellm`、`llmksend.py`、`fake-llm`；llm kernel：`llmkconf.py`（模型在 conf.json 登記 `"media": ["image"]` 才送得出圖，沒登記回 2；出廠 `fake` 有）、`llm-kernel`；eca 的轉接 `eca-llm`＋`ecamedia.py`：收圖（第 415 段：把圖的路徑寫進那句話、Claude Code 自己讀；codex、pi 回 2）；wca 的轉接 `webchat-llm`：回 5 | 34b、21.14～21.20、40.15 | chat 不收圖；luna 實機 3 次對（左半 Blue、右半 Green、經 llm kernel Red），haiku 實機 3 次對（`-p` 兩次、畫面一次，見各輪紀錄） |
 | **畫面外那一輪（12-12，原話第 461、462 段，線 alt-ecaround-1212）**：[agent](../../spec/aos/agent.md) 0.10.0 第67條（llm 的上限）；[eca](../../spec/aos/eca.md) 0.18.0 第1條（畫面外有一次問模型在跑時不開畫面、`eca open --wait [S]`）、第12條（eca 的上限預設 10800 秒） | 上限：`agentround.py` 的 `llm_limit`、`h_llm_timeout`（`X agent llm timeout [<秒數> \| default]`）、`cut_note`（再送時的提醒行，只在送出去的那份）、`finish` 的 `cut`；`agent.py` 存 `llm_timeout` 與停著的輪的 `cut`；`agentsrc.py` 讀 `S/agent/llm-timeout`；`agentcompact.py` 同一個上限；拒開：`agenteca.py` 的 `screen_claim`、`llm_begin`／`llm_end`（一輪與 compact 那一次都標）、`open_args`；`eca-attach` 收 `open -a --wait [S]` | 8.13、25.8～25.12 | 拒開只看 agent 這邊有沒有一次問模型沒回，不看 CLI 實際在不在跑；畫面開著時起、畫面不在了還沒回的那一次也算在跑（少見，照樣擋）；真的 Claude Code 沒實機試 |
+| **快取用量的帳（12-12，原話第 464、465 段，線 alt-usage-1212）**：[agent](../../spec/aos/agent.md) 0.11.0 第38～40條（usage 多五個鍵 cache_read、cache_write、fresh、calls、ctx；total 加前三個；`agent tokens` 多印）；[eca](../../spec/aos/eca.md) 0.19.0 第13條（`X/eca/usage.jsonl`）、第12條補字；[ext/compact](../../spec/aos/ext/compact.md) 0.2.2 第8條（自動壓先看 ctx） | `eca-llm` 的 `claude_usage`（Claude Code 的 usage 對成五個鍵；calls、ctx 從 `usage.iterations`）、`keep_usage`（一行 `{"at", "sec", "kind", "cli"}`、超過 1 MiB 換成 `.1`、寫不進去在 `X/log` 寫一行警告）；`agentusage.py`（total、`tokens`）；`builtin/compact_auto`（有 ctx 看 ctx）；`oailib.py`（OpenAI 的 `cached_tokens` 也寫成 `cache_read`）；`fake-llm` 的 `usage A B k=N`；現況頁 `proto9/install/aos9-status` 的 employees 段讀員工 proc 根的 `eca/usage.jsonl` 最後一行 | 16.1b、16.2（compact_auto 看 ctx）、22b.U1～U6；`proto9/install/test-status.sh` 2.5b～2.5d | 投進畫面那條路（eca-a2a）拿不到 usage，不記也不帶；codex、pi 的轉接不回 usage；fsm 型只對了 `cache_read`（OpenAI 的 prompt_tokens 含不含寫快取看上游，`fresh` 不算）；真的 Claude Code 沒跑（替身 claude） |
 
 每一條怎麼做、哪一項測的，第十一輪、第十二輪的逐條寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十一輪」「第十二輪」兩節；規範沒寫、原型自己取的，`tests/` 裡註「規範沒寫，原型取的（洞 N）」。
 
