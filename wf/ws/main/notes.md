@@ -2,6 +2,12 @@
 
 ← [地盤](README.md)
 
+## 12-12 22:56 **收工、他要 compact**（第 513 段「今天先這樣了，收尾吧，然後我要compact」；他催「快」，只做了必要的）
+
+- 做了：原話交到第 513 段、筆記、每晚 push。**沒做（明天補）**：各員工 wrap up、`aos9-space --append`、清暫存（qa-1212/pathbin 先搬）、成本帳補一行。
+- 他還沒答：state/agent/xxx 是不是「state 底下照界面分、要算差距就得實作相減」；第二個產品三題（mecha-srpg 是不是 mecha_battle；要最想推進的還是最能驗證公司的；公司可以做到哪）。alt 第一遍在 `~/aos9/persist/company/tasks/008-second-product/survey.md`（暫排 mecha-srpg、tome4；第 3 節明早）。
+- 明天：我列「可換成錨的規矩」清單給他挑第一條；alt 做 namespace 乙＋008 第二遍；其餘見下面各段。
+
 ## 12-12 22:16 **剛 compact 完先讀這裡**（深聊 lua lib 那塊收尾了；他接著要聊「aos 之後的方向」）
 
 1. **他要聊的是 aos 之後的方向**（第 510 段：「定義和概念差不多都有了，之後就是實作來驗証了。然後compact，我要來聊聊aos之後的方向。」）。做法照舊：他講、我聽；每段先請記錄員逐字記（六欄；**現在的分件是 `proto9/spec/aos-原話/第508段起.md`，交件要連入口 `proto9/spec/aos-原話.md`；交前先 `git status --short proto9/spec/`**）、`quotes get N` 核過再回；短、白話、先結論；不替他把概念寫成條文。
