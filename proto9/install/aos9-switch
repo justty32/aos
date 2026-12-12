@@ -1,6 +1,6 @@
 #!/bin/bash
 # aos9-switch: puts a new version of proto9 in place under an aos9 root, one step at a time (the release hat's steps,
-# wf/company/hats/release.md): installs it from a commit as ROOT/home-<YYYYMMDD>[b,c...], copies the member templates
+# ~/aos9/persist/company/handbook/hats/release.md): installs it from a commit as ROOT/home-<YYYYMMDD>[b,c...], copies the member templates
 # again from it, and makes the script that stops the kernels, points ROOT/home at it and starts them again.
 # usage: aos9-switch [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
 #   install [--commit C] [--notes PATH]  git archive C (default HEAD) proto9 of the repo into a temporary folder, then

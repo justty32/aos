@@ -27,7 +27,7 @@ aos9-down                        # 每個 kernel 停下、agent 睡著，下次 
 ```
 
 - 換版：裝到新的日期夾 → `aos9-down` → `ln -sfn` 換連結 → `aos9-up`；退回舊版一樣只換連結。家機 12-12 是 `~/aos9/home` → `home-20261212b`。
-- 跑起來的東西（kernel 的根、對話、信、log）在 `~/aos9/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，見 [wf/company 第 0 節](../company/README.md)。
+- 跑起來的東西（kernel 的根、對話、信、log）在 `~/aos9/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，見 手冊第 0 節 `~/aos9/persist/company/handbook/README.md`。
 - 家機的殼設定（`~/.zshrc`）12-12 只設 `AOS_HOME`、把 `aos` 包成函式，沒把 `$AOS_HOME/bin` 放進 PATH，所以 `aos9-up`／`aos9-down` 要打全路徑 `~/aos9/home/bin/aos9-up`。
 - 公司那台：12-11 的筆記也是用 `~/aos9`（`home-20261211b`），現況沒查。
 - 測試怎麼跑見 [testing「proto9」](testing.md#proto9)。

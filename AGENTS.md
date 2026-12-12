@@ -19,7 +19,7 @@ aos = **「資料夾＝程式」的 AI agent 體系**，現在的開發都在 **
 - **被派來當一條線、或要派隊員／交 commit／回報** → 先讀短卡 [dispatch/aos-teams](wf/workflows/dispatch/aos-teams.md)（現行隊形與流程，細節再進 07）。
 - **要開 agent 團隊、決定各層派哪級模型** → [team-model](wf/workflows/team-model.md)。
 - **這件事歸誰、做完交給誰、有哪些位子** → [wf/org](wf/org/README.md)（使用者 11-23「在wf/開一個org」；proto8 那一代的位子）。
-- **公司手冊、帽子（品管、管家、發佈、財務）、窗口 main/main 與 alt/main** → [wf/company](wf/company/README.md)（12-12 第 438 段）。
+- **公司手冊、帽子（品管、管家、發佈、財務）、窗口 main/main 與 alt/main** → `~/aos9/persist/company/handbook/README.md`（12-12 第 438 段；12-12 第 467、468 段搬出 repo：公司與員工的東西放 `~/aos9/run`、`~/aos9/persist`，地盤圖 `~/aos9/persist/company/layout.md`）。
 - 使用者偏好與確認邊界 → [common/user.md](wf/workflows/common/user.md)。
 - **不寫 Claude Code 自動記憶**（使用者 2026-09-30 定）：值得留下的東西一律寫進 `wf/` 對應的檔，記憶資料夾只留一句指回這裡。
 

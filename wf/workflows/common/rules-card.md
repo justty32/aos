@@ -21,12 +21,12 @@
 - **直接做、不用問**：改 `wf/` 文件、跑唯讀指令、build、開子 agent 隊、做原型讓他試。
 - **一定先問**：push、刪檔、開新工作；方向性裁決（擺選項與後果，他拍板）。
 - **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）；`index_check`、`check_anchors` 不是必跑。
-- **問他的題目**：他在畫面上就當場用選項框問；不在就寄信到他的信箱 `~/aos9/run/user/kernel/procs/main`（使用者專區 12-12 退場，第 439 段）。**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段；寄法在[手冊第 0 節](../../company/README.md)）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
+- **問他的題目**：他在畫面上就當場用選項框問；不在就寄信到他的信箱 `~/aos9/run/user/kernel/procs/main`（使用者專區 12-12 退場，第 439 段）。**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段；寄法在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
 - **`wf/user/` 是使用者的地盤**（11-22）：只讀、叫了才寫，代寫要標記；裡面的檔他隨時會改名或刪，別處不連到裡面的單一檔，引用就抄原文、註明日期與檔名（[user.md](user.md)「wf/user」那列）。
 - **他沒回答的邊緣狀況**：不追問、不列待辦。
 - **proto8 一律當成沒有舊版**：不寫遷移、不做舊格式相容、不留舊名提示。
 - **不寫 Claude Code 自動記憶**：值得留的寫進 `wf/` 對應的檔。
-- **子 agent 模型**：普通工作 opus、簡單與雜活 sonnet、高難度規劃 fable；改寫使用者的概念／規範條文不派 sonnet。派線流程、codex 的對應與原話在 [aos-teams](../dispatch/aos-teams.md) 與 [user.md](user.md)；公司的職務活照 [帽子](../../company/hats/README.md) 派。
+- **子 agent 模型**：普通工作 opus、簡單與雜活 sonnet、高難度規劃 fable；改寫使用者的概念／規範條文不派 sonnet。派線流程、codex 的對應與原話在 [aos-teams](../dispatch/aos-teams.md) 與 [user.md](user.md)；公司的職務活照 帽子 `~/aos9/persist/company/handbook/hats/README.md` 派。
 - **需求不清時先發想**，不急著出計劃、架構、待裁題（[user/03](user/03-討論紀錄與規劃.md#需求不清時先發想不急著規劃2026-11-14-定)）。
 - **arknights 凍結到至少 2026-12-14**：不開線、不碰 `~/code/playground-ak5`。
 - **額度緊時**停下、告訴使用者，不自己換帳號。
@@ -41,7 +41,7 @@
 2. 先清環境：aos 指令與測試一律經 bash 腳本 unset 所有 `AOS_*`。
 3. 暫存樹起在 `~/.aos/scratch/<線名-日期>/`。
 4. 收行程只准兩種（shutdown 自己的 stack，這是 proto8 的、proto9 沒有寫定的對應；kill 自己記的 pid）；禁 `pkill`、`killall`。
-5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：`~/aos9/home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、換連結、重起各要董事長本人說（[發佈帽子](../../company/hats/release.md)）。
+5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：`~/aos9/home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、換連結、重起由窗口照發佈帽子做（`~/aos9/persist/company/handbook/hats/release.md`；12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
 6. 測試在 `git archive` 抄出的乾淨複本上跑。
 7. git：走 `commit-request`；不 `git add -A`／`.`／`stash`／`reset --hard`／`checkout -- .`／`clean -fdx`；只動領地清單上的檔。
 8. 叫真模型只給真的小工作；不編理由、不繞限制。
@@ -68,7 +68,7 @@
 ## 要更多去哪查
 
 - 碰程式 → [conventions](conventions.md)。
-- 公司、帽子、誰派誰 → [wf/company](../../company/README.md)（12-12 第 438 段）；proto8 那一代的位子 → [wf/org](../../org/README.md)。
+- 公司、帽子、誰派誰 → `~/aos9/persist/company/handbook/README.md`（12-12 第 438 段；地盤圖 `~/aos9/persist/company/layout.md`：公司與員工的東西不放 repo，第 467、468 段）；proto8 那一代的位子 → [wf/org](../../org/README.md)。
 - 當線隊長、要派隊員 → [aos-teams](../dispatch/aos-teams.md)（細節 [07](../dispatch/aos-teams/07-預設流程與agent-fsm.md)）。
 - 坑與做法 → [wf/public](../../public/README.md)（先看 [recipes](../../public/recipes.md)）。
 - 鐵律與使用者偏好的原文 → [AGENTS.md](../../../AGENTS.md)、[user.md](user.md) 與 `user/01～03`。

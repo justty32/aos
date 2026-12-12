@@ -151,7 +151,7 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 
 ## 換版：aos9-switch
 
-12-12 發佈帽子的第一件活（[release.md](../../wf/company/hats/release.md)「現在的做法」第 1～5 步）：把換版寫成一支腳本，一步一步分開做，`--help` 有全文。根 `ROOT`（`AOS9_ROOT` 或 `--root`，預設 `~/aos9`）、run 夾（`AOS9_RUN`／`--run`，預設 `ROOT/run`）、repo（`AOS9_REPO`／`--repo`，預設這支所在的 repo）都換得掉；`--dry-run` 只說會做什麼，什麼都不寫、不起。
+12-12 發佈帽子的第一件活（`~/aos9/persist/company/handbook/hats/release.md`「現在的做法」第 1～5 步）：把換版寫成一支腳本，一步一步分開做，`--help` 有全文。根 `ROOT`（`AOS9_ROOT` 或 `--root`，預設 `~/aos9`）、run 夾（`AOS9_RUN`／`--run`，預設 `ROOT/run`）、repo（`AOS9_REPO`／`--repo`，預設這支所在的 repo）都換得掉；`--dry-run` 只說會做什麼，什麼都不寫、不起。
 
 ```sh
 aos9-switch install [--commit C] [--notes 路徑]     # git archive C（預設 HEAD）的 proto9 到暫存夾，跑它的 install --commit <雜湊> 裝成 ROOT/home-<今天>，被占了就往後取 b、c…；新 home 的 doc/installed-from 記那個 commit
