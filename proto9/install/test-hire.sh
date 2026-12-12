@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-hire.sh: checks aos9-hire on a scratch aos9 root (never ~/aos9) -- new without --go (the folder, the template, the system text, the ledger, nothing started), --dry-run, the refusals, the memory kept, --go for an eca and an fsm, park, down/up, fire and hiring back, the ledger counts, aos9-switch templates on them (the running ones keep their own), all without a model CLI.
+# test-hire.sh: checks aos9-hire on a scratch aos9 root (never ~/aos9) -- new without --go (the folder, the template, the system text, the ledger, nothing started), --dry-run, the refusals, the memory kept, --go for an eca and an fsm, park, down/up, fire and hiring back, the ledger counts, aos9-switch templates on them (the running ones keep their own), the repo it names, the name rule, --dry-run's list, the real roots in notes.md/status/system, the mail lines per kind, --peer and the job's {{...}}, all without a model CLI.
 # usage: proto9/install/test-hire.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/h-<time>-XXXX/ (left in place)
 # It installs a home from the proto9 it is in (run it from a git archive copy). Prints PASS/FAIL per item and
 # "TOTAL: N PASS, M FAIL"; exit 0 when nothing failed.
@@ -48,7 +48,7 @@ echo "# 0. the parts"
 OUT=$("$HI" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)" = "exit:" ] && ! printf '%s\n' "$OUT" | grep -q '^import ' \
   && ok "0.1 -h -> 0, the header only (ends with the exit line)" || no "0.1 -h" "$OUT"
 S=$HERE/hire/system-simple.md
-[ "$(wc -c < "$S")" -le 2048 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 1400 ] && ok "0.2 hire/system-simple.md <= 2 KB, job-recorder.md about 1 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
+[ "$(wc -c < "$S")" -le 2560 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.5 KB, job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
 
 echo; echo "# 1. new without --go: the folder, the template, the ledger; nothing started"
 P0=$(procs)
@@ -167,6 +167,71 @@ OUT=$(AOS9_ROOT=$A "$HERE/aos9-switch" templates 2>&1); rc=$?
 OUT=$(hire new --kernel main --under "$K" --dept think --name rec --model haiku --job "$W/job.txt" --boss "$X" 2>&1); rc=$?
 [ $rc = 0 ] && five "$T/agent/system.md" && grep -q -- '--model haiku$' "$T/agent/llm" && printf '%s\n' "$OUT" | grep -q 'is running: only its template and folder were made again' \
   && [ "$("$AOS" req "$R" state)" = running ] && ok "6.3 new again (no --go) while it runs -> 0: the template made again (five parts, --model), nothing started or stopped" || no "6.3 remake" "rc=$rc: $OUT"
+
+echo; echo "# 8. the repo, names, --dry-run's list, real roots, the mail lines, --peer and the job's {{...}}"
+B=$(snap)
+dnew() { "$@" --root "$A" --dry-run new --kernel main --under "$K" --dept think --name dry --job "$W/job.txt" 2>&1; }
+G=$W/g; mkdir -p "$G/proto9/install" "$W/h2/repo/aos" "$W/h3" && cp -a "$HI" "$HERE/hire" "$G/proto9/install/" && git init -q "$G" 2>/dev/null || mkdir -p "$G/.git"
+o1=$(dnew env -u AOS9_REPO HOME="$W/h3" "$G/proto9/install/aos9-hire"); r1=$?
+o2=$(dnew env -u AOS9_REPO HOME="$W/h2" "$A/home/bin/aos9-hire"); r2=$?
+o3=$(dnew env -u AOS9_REPO HOME="$W/h3" "$A/home/bin/aos9-hire"); r3=$?
+o4=$(dnew env HOME="$W/h3" "$A/home/bin/aos9-hire" --repo "$W/given"); r4=$?
+o5=$(dnew "$HI"); r5=$?
+[ $r1 = 0 ] && printf '%s\n' "$o1" | grep -qxF "aos9-hire: repo: $G (the git work tree this script is in)" && ! printf '%s\n' "$o1" | grep -q '^note:' \
+  && ok "8.1 no --repo, no AOS9_REPO, the script in a git work tree: that tree (one line says so, no note)" || no "8.1 repo git" "rc=$r1: $o1"
+[ $r2 = 0 ] && printf '%s\n' "$o2" | grep -qxF "note: aos9-hire: repo not given, using $W/h2/repo/aos" && printf '%s\n' "$o2" | grep -qxF "aos9-hire: repo: $W/h2/repo/aos (~/repo/aos)" \
+  && ok "8.2 ... from the installed home (bin/aos9-hire, no git tree) with ~/repo/aos there: it, and a note line" || no "8.2 repo home" "rc=$r2: $o2"
+[ $r3 = 2 ] && printf '%s\n' "$o3" | grep -q '^error: aos9-hire: repo not given and not found .*give --repo DIR' \
+  && ok "8.3 ... and no ~/repo/aos either: error, exit 2 (give --repo)" || no "8.3 no repo" "rc=$r3: $o3"
+[ $r4 = 0 ] && printf '%s\n' "$o4" | grep -qxF "aos9-hire: repo: $W/given (--repo)" && [ $r5 = 0 ] && printf '%s\n' "$o5" | grep -qxF "aos9-hire: repo: $W/repo (AOS9_REPO)" \
+  && ok "8.4 --repo, AOS9_REPO: used as given, the line says which" || no "8.4 repo given" "$r4: $o4 | $r5: $o5"
+r=; for args in "--kernel main --dept think --name -x" "--kernel main --dept _a --name x" "--kernel -k --dept think --name x" "--kernel main --dept think --name _x" "--kernel main --dept think --name --go"; do
+  OUT=$(hire new --under "$K" --job "$W/job.txt" $args 2>&1); r="$r $?"
+  printf '%s\n' "$OUT" | grep -q '^error: aos9-hire: .*starting with a letter or digit' || r="$r(no error line: $OUT)"
+done
+OUT=$(hire park "$R" --kernel -x 2>&1); r="$r $?"
+[ "$r" = " 2 2 2 2 2 2" ] && ok "8.5 names starting with - or _ (--name -x, --dept _a, --kernel -k, --name _x, --name --go, park --kernel -x) -> 2, one error line" || no "8.5 names" "$r"
+T3=$RUN/src/think-dry; F3=$A/persist/main/think/dry
+OUT=$(hire --dry-run new --kernel main --under "$K" --dept think --name dry --job "$W/job.txt" --model haiku 2>&1); rc=$?
+miss=; for l in "would make $F3/notes.md" "would make $F3/cabinet/" "would make $F3/status" "would make the template $T3 from $A/home/src/eca-claude" \
+  "would write $T3/agent/system.md (" "would write $T3/notes_path: $F3/notes.md" "would write $T3/agent/llm: $A/home/lib/agent-1207/eca-llm claude --dangerously-skip-permissions --model haiku" \
+  "would write $T3.from: from eca-claude | notes $F3/notes.md" "would write $T3.hire: {" "would add to $A/persist/main/slots.jsonl: {"; do
+  printf '%s\n' "$OUT" | grep -qF "aos9-hire: $l" || miss="$miss [$l]"
+done
+[ $rc = 0 ] && [ -z "$miss" ] && [ "$(snap)" = "$B" ] && ok "8.6 --dry-run lists each thing it would write: notes.md, cabinet/, status, the template, system.md, notes_path, llm, .from, .hire, the ledger line; nothing written" || no "8.6 dry list" "rc=$rc missing:$miss"
+grep -qxF "who I am: think/rec, a simple eca employee under kernel main; my root is $R (also in \$AOS_AGENT_SELF)" "$F/notes.md" && grep -qxF "who I report to: $X" "$F/notes.md" \
+  && grep -qxF "My folder: $F" "$F/notes.md" && grep -qF "root $R), reports to $X:" "$F/status" && grep -qxF "Your root is $R (also in \$AOS_AGENT_SELF)." "$T/agent/system.md" \
+  && ! grep -qE 'root is \$AOS_AGENT_SELF *$|root is \$AOS_AGENT_SELF\.' "$F/notes.md" "$F/status" "$T/agent/system.md" \
+  && ok "8.7 notes.md, status, system.md: the root written as a real path ($R; \$AOS_AGENT_SELF only as 'also'), the boss and the folder too" || no "8.7 real roots" "$(head -5 "$F/notes.md"; cat "$F/status"; grep -i 'root is' "$T/agent/system.md")"
+OUT=$(hire new --kind fsm --kernel k3 --under "$K" --dept m --name f --job "$W/job.txt" 2>&1); T4=$RUN/src-k3/m-f
+grep -qxF 'mcp__aos__mail_show {"n": 3, "keep": true}' "$T/agent/system.md" && grep -qxF 'mcp__aos__mail_send {"re": 3, "status": "DONE", "title": "one line: what you did"}' "$T/agent/system.md" \
+  && grep -qF 'mcp__aos__mail_send {"re": 3, "status": "BLOCKED"' "$T/agent/system.md" && grep -qxF 'mail_show {"n": 3, "keep": true}' "$T4/agent/system.md" \
+  && grep -qxF 'mail_send {"re": 3, "status": "DONE", "title": "one line: what you did"}' "$T4/agent/system.md" && grep -qF 'mail_send {"re": 3, "status": "BLOCKED"' "$T4/agent/system.md" \
+  && ! grep -q 'mcp__' "$T4/agent/system.md" && ! grep -q '^mail_s' "$T/agent/system.md" \
+  && ok "8.8 the mail lines (read, DONE, BLOCKED): eca's name the tools mcp__aos__mail_..., fsm's mail_...; each text only one kind" || no "8.8 mail lines" "$OUT | $(grep mail_ "$T/agent/system.md" "$T4/agent/system.md")"
+J=$HERE/hire/job-recorder.md
+OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec2 --job "$J" --boss "$X" --peer main/main=/p/m/main --peer alt/main=/p/a/main 2>&1); rc=$?
+T5=$RUN/src-k3/think-rec2; F5=$A/persist/k3/think/rec2
+[ $rc = 0 ] && grep -qxF 'main/main: /p/m/main' "$T5/agent/system.md" && grep -qxF 'alt/main: /p/a/main' "$T5/agent/system.md" \
+  && grep -qxF "$W/repo/proto9/tool/quotes/quotes append < $F5/quote.json" "$T5/agent/system.md" && grep -qF "mcp__aos__mail_send {\"to\": \"$X\", \"status\": \"DONE\"" "$T5/agent/system.md" \
+  && ! grep -q '{{' "$T5/agent/system.md" && ! printf '%s\n' "$OUT" | grep -q 'warning' \
+  && python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(0 if d["peers"] == ["main/main=/p/m/main", "alt/main=/p/a/main"] and d["root"] == sys.argv[2] else 1)' "$T5.hire" "$K/kernel/procs/think-rec2" \
+  && ok "8.9 job-recorder.md with two --peer: {{PEERS}} one line each, {{REPO}} {{FOLDER}} {{BOSS}} {{MAIL_SEND}} put in, no {{ left, no warning; .hire has peers and root" || no "8.9 peers" "rc=$rc: $OUT"
+QS=$W/qs; mkdir -p "$QS" && cp -a "$HERE/../spec/aos-原話.md" "$HERE/../spec/aos-原話" "$QS/" 2>/dev/null
+L=$(grep '^{"when"' "$T5/agent/system.md"); n0=$(find "$QS" -type f -exec md5sum {} + | sort)
+OUT=$(printf '%s\n' "$L" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); d.pop("expect"); print(json.dumps(d, ensure_ascii=False))' \
+  | "$HERE/../tool/quotes/quotes" append --root "$QS" --dry-run 2>&1); rc=$?
+[ -n "$L" ] && [ $rc = 0 ] && [ "$(find "$QS" -type f -exec md5sum {} + | sort)" = "$n0" ] && ok "8.10 the job's JSON example line (its expect left out) is taken by quotes append (--dry-run on a copy)" || no "8.10 json example" "rc=$rc: $L | $OUT"
+OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec3 --job "$J" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-hire: warning: the job file uses {{PEERS}} but no --peer was given' && grep -qxF '(none given)' "$RUN/src-k3/think-rec3/agent/system.md" \
+  && ok "8.11 job uses {{PEERS}}, no --peer: a warning, it reads (none given)" || no "8.11 no peer" "rc=$rc: $OUT"
+printf 'JOB2 {{FOO}} in {{REPO}}; {{ bar }}\n' > "$W/job2.txt"
+OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec4 --job "$W/job2.txt" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -qF 'aos9-hire: warning: left as they are in the system text (unknown): {{ bar }} {{FOO}}' \
+  && grep -qxF "JOB2 {{FOO}} in $W/repo; {{ bar }}" "$RUN/src-k3/think-rec4/agent/system.md" && ok "8.12 unknown {{...}} in the job: left as they are, a warning; the known ones put in" || no "8.12 unknown" "rc=$rc: $OUT"
+B=$(snap); r=; for p in "x" "a=rel/p" "a b=/x" "=/x"; do OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.txt" --peer "$p" 2>&1); r="$r $?"; done
+OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.txt" --peer a=/x --peer a=/y 2>&1); r="$r $?"
+[ "$r" = " 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] && ok "8.13 bad --peer (no =, a relative root, white space, no name, a name twice) -> 2, nothing written" || no "8.13 bad peer" "$r"
 
 echo; echo "# 7. the end"
 ! grep -q Traceback "$R/log" "$R2/log" "$K/log" && ok "7.1 no Traceback in the logs" || no "7.1 Traceback"

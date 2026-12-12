@@ -10,30 +10,30 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 
 ## 這夾的檔
 
-- `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2 KB 內。
-- `job-recorder.md`：職務範例，thinking 部門的記錄員（收三欄 → `quotes append` → 回段號給寄件人並轉另一個窗口）。
+- `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2.5 KB 內、短句、祈使句。收發信段有看信、回 DONE、回 BLOCKED 各一行可照抄的工具呼叫；工具名依 `--kind` 代進（eca 型是 Claude Code，agent 的工具經 aos-mcp 掛成 `mcp__aos__mail_show` 這種名字；fsm 型直接叫 `mail_show`），所以展開後的 prompt 只講一種。「被叫收尾」只整理自己的 notes.md、cabinet/、status 並回 done，不停任何 proc（包含自己），停不停由上層決定。
+- `job-recorder.md`：職務範例，thinking 部門的記錄員，寫成給 haiku 照做的編號步驟：窗口來信的欄位（when／where／context／quote／reading／expect）→ 用寫檔工具寫 `quote.json`（不經殼，原話裡的引號、`$`、反斜線不會被吃掉）→ `quotes append < quote.json` → 回段號給寄件人、另一個窗口與上層。要殼跑 `quotes`，所以是 eca 型的職務（fsm 型沒有殼）。
 
-`--job` 檔的全文原樣放進第 2 段；放進去之後跟其他段一起代換佔位字，所以職務檔裡也可以寫 `{{REPO}}`（repo 的絕對路徑）、`{{FOLDER}}`、`{{NOTES}}`、`{{ROOT}}`、`{{USERBOX}}`。
+`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{FOLDER}}`、`{{NOTES}}`、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。
 
 ## 放在哪
 
 | 東西 | 位置 | 誰寫 |
 |---|---|---|
 | 員工的夾＝它的 cwd | `ROOT/persist/<kernel>/<部門>/<名字>/` | 腳本建；之後歸員工 |
-| └ `notes.md` | L1 小筆記本：開頭三行 `who I am:`／`who I report to:`／`what I am doing now:`，再一行指到 `cabinet/`；上限 2 KB，超過把舊的搬進 cabinet | 腳本只在沒有時寫初值，**已有就不碰** |
+| └ `notes.md` | L1 小筆記本：開頭三行 `who I am:`（含這隻的根的真路徑）／`who I report to:`（上層的根）／`what I am doing now:`，再兩行寫自己的夾與 `cabinet/`；上限 2 KB，超過把舊的搬進 cabinet | 腳本只在沒有時寫初值，**已有就不碰** |
 | └ `cabinet/` | L2 小櫃子：一件事一個檔、檔名英文 | 員工 |
 | └ `status` | 一行：我是誰、歸誰管、現在在做什麼（`cat` 就看懂） | 腳本寫初值（沒有時），之後員工 |
 | 員工自己的範本夾 | `RUN/src/<部門>-<名字>/`（kernel `main`）、`RUN/src-<kernel>/<部門>-<名字>/`（其他 kernel；照現有 `run/src`、`run/src-alt` 的慣例） | 腳本；每次 `new` 重做 |
 | 範本的來歷 | 範本旁的 `<範本夾>.from`（`aos9-switch` 的格式）與 `<範本夾>.hire`（一行 JSON） | 腳本 |
 | 連線帳 | `ROOT/persist/<kernel>/slots.jsonl` | 腳本；之後子 agent 的 hook 也寫 |
 
-proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs/<部門>-<名字>`。
+proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs/<部門>-<名字>`（kernel 的 `new_id` 照範本夾名取，撞名才加 `-2`；撞名腳本先擋了）。`new` 時就把這個根當真路徑寫進 notes.md、status 與 system；`--go` 後 kernel 給的根若不同，改寫這次新建的那幾個檔與範本並印 warning。
 
 範本夾的內容：eca 型從 `ROOT/home/src/eca-claude` 抄（`.exec`、`.aosm`、`meta.json`、`agent/`、`eca/` 照舊），fsm 型從 `ROOT/home/src/alice` 抄（拿掉示範工具、測試用的 `before_tool` hook、`eca/` 與 kernel，掛 base 十支）。所有連結與 `agent/llm` 第一個字都改成經 `ROOT/home` 的絕對路徑（跟 `aos9-switch templates` 一樣），換版只換 `ROOT/home` 連結就跟著走。改三處：`agent/system.md`（五段）、`notes_path`（員工夾裡 notes.md 的絕對路徑）、`agent/llm`（有 `--model` 加在後面；`--llm` 給整行）。
 
 ### `.from` 與 `.hire`
 
-範本旁兩個小檔：`<範本夾>.from` 照 `aos9-switch mark` 的格式（eca 型兩行 `from eca-claude`、`notes <notes.md 的絕對路徑>`；fsm 型只有 `from alice`，因為 alice 沒有 `notes_path`，記了筆記 `templates` 會拒絕），`<範本夾>.hire` 是一行 JSON，記這次給的全部參數（`at`、`from`、`home`、`kind`、`model`、`llm`、`kernel`、`under`、`dept`、`name`、`boss`、`job`、`cwd`、`notes`）。
+範本旁兩個小檔：`<範本夾>.from` 照 `aos9-switch mark` 的格式（eca 型兩行 `from eca-claude`、`notes <notes.md 的絕對路徑>`；fsm 型只有 `from alice`，因為 alice 沒有 `notes_path`，記了筆記 `templates` 會拒絕），`<範本夾>.hire` 是一行 JSON，記這次給的全部參數（`at`、`from`、`home`、`kind`、`model`、`llm`、`kernel`、`under`、`dept`、`name`、`boss`、`peers`、`repo`、`root`、`job`、`cwd`、`notes`）。
 
 寫 `.from` 是因為 `aos9-switch templates` 對「有 `.exec`、沒 `.from`」的範本會報 error、退 1，`all` 就停在重起之前。代價：換版時 `templates` 會照 `.from` 從 home 重抄，員工的範本變回通用的（五段 prompt 與 `--model` 不見，fsm 變回 alice）。**跑著或停著的員工不受影響**：agent 的 system、llm、工具、hook 存在它自己根底下的 `agent/save.json`，再起來時蓋過範本（`test-hire.sh` 第 6 節驗過）；只有 fsm 型再起來時照範本的 meta 帶擴充，會多帶 kernel。換版後要把範本做回來，用 `.hire` 裡的參數再跑一次 `new`（不帶 `--go`；它在跑也行，只重做範本與夾，不動那隻）。
 
@@ -52,17 +52,22 @@ proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs
 ## 用法
 
 ```sh
-H=~/repo/aos/proto9/install/aos9-hire        # 還沒裝進 home 前，直接從 repo 跑
-# 起 thinking 部門的記錄員，掛在 main 的 repo-aos 底下，上層是 main 的 eca（先不起，看一眼再起）
-$H new --kernel main --under ~/aos9/run/main/kernel/procs/repo-aos --dept thinking --name recorder \
-   --model haiku --job ~/repo/aos/proto9/install/hire/job-recorder.md --boss ~/aos9/run/main/kernel/procs/main
+H=~/aos9/home/bin/aos9-hire                  # 裝好的那份（從 repo 跑也行：~/repo/aos/proto9/install/aos9-hire）
+# 起 thinking 部門的記錄員，掛在 main 的 repo-aos 底下，上層是窗口 main/main，兩個窗口當 peer（先不起，看一眼再起）
+# （窗口的根照 wf/company/README.md：<機器的 kernel>/kernel/procs/repo-aos/kernel/procs/main；--peer 的根寫 $HOME，不寫 ~）
+M=$HOME/aos9/run/main/kernel/procs/repo-aos; A=$HOME/aos9/run/alt/kernel/procs/repo-aos
+$H --repo ~/repo/aos new --kernel main --under $M --dept thinking --name recorder \
+   --model haiku --job ~/repo/aos/proto9/install/hire/job-recorder.md --boss $M/kernel/procs/main \
+   --peer main/main=$M/kernel/procs/main --peer alt/main=$A/kernel/procs/main
 $H new …同上… --go                            # 真的起：印 proc id 與根
 $H slots                                      # 每個帳上開著幾條、逐行列
 $H park ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder   # 整理筆記、壓縮、留著
 $H fire ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder   # 整理筆記、停掉
 ```
 
-`--root`、`--run` 可以指到暫存根（測試用）；`--dry-run` 什麼都不寫，只說會做什麼。名字、部門、kernel 名只准英數與 `-`、`_`。
+`--root`、`--run` 可以指到暫存根（測試用）；`--dry-run` 什麼都不寫，逐樣列出會寫的檔（員工夾三樣、範本、`agent/system.md`、`notes_path`、`agent/llm`、`.from`、`.hire`、連線帳那行）。名字、部門、kernel 名只准英數與 `-`、`_`，而且要英數開頭（`-` 開頭會被當成選項；`_` 開頭在這個 repo 慣例是索引、隱藏用的名字，一併擋）。
+
+repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒給時，腳本所在處是 git 工作樹就用它；不是（從裝出來的 home 跑）而 `~/repo/aos` 在，就用它並印 `note: aos9-hire: repo not given, using …`；都沒有就 error 退 2。`new` 一律印一行 `aos9-hire: repo: <路徑> (<從哪來>)`。錯誤行跟 `aos9-switch`、`aos9-up` 一樣印在 stdout。
 
 `--under` 是一隻 agent、還不是 kernel 時，腳本不替它 `ext add kernel`，印 error 退 2：先 `aos req <它> ext add kernel`（`$AOS_HOME/doc/agent.md`「An agent under you」）。
 
@@ -91,4 +96,4 @@ $H fire ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder   #
 - 換版的 `aos9-switch templates` 會把員工範本重抄成通用的（見上面「`.from` 與 `.hire`」）。
 - `--under` 不在跑時（沒給 `--go`）改讀它的 `kernel/registry.json` 判斷撞名；`--go` 一定要它在跑。
 - 只記不擋：連線數超過只印 warning；namespace 沒做，「不碰別人的夾」只靠 prompt（fsm 的 `write_file` 只准寫 cwd 底下是唯一有程式擋的）。
-- 腳本與這夾還沒進 `install`（裝出來的 home 裡沒有）；在那之前從 repo 路徑跑，它照自己所在的位置找 `hire/`。
+- 裝出來的 home 裡在 `lib/aos9/aos9-hire`、`lib/aos9/hire/`（`bin/aos9-hire` 連過去）；它照自己的真實位置找 `hire/`。
