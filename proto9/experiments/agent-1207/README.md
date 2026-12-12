@@ -129,7 +129,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*`；不讀、不送、不印任何金鑰（轉換的部分第十三輪搬進 `oailib.py`，跟 llm kernel 共用） |
 | `llm-kernel` | llm kernel L：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，模型與 preset 登記在 `S/llm/conf.json`，每次起來讀一次）；`kernel exec S` 起成一隻 proc：`L llm models|presets|status|call|queue|tokens|hook …`、`ctl stop`、`state`、`log`；忙閒（idle／busy／stopping）在 `L llm status`（＝`llm state`）與可讀檔 `L/llm/status`，`L/state` 只有 running／stopping（llm kernel 0.3.0）；模型可以是另一個 llm（根基＋argv，金鑰走 env）或 L 自己問的 OpenAI 式網址（`"openai"`，金鑰只放 Authorization）；12-09 起各部分是 mixin：`llmkconf.py`、`llmksend.py`、`prochook.py`，共用常數在 `llmkbase.py` |
 | `aos-mcp` | 第十四輪：aos mcp，一支 stdio 的 MCP 伺服器，替一隻 agent（參數或 `AOS_AGENT_SELF`）列它自己的工具（`X agent tools ls -j`）、叫它的工具（`X agent tools call`）；取消、清單變了會通知 |
-| `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答；第十七輪起 claude 預設帶 eca-a2a（`--no-a2a` 關） |
+| `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答；第十七輪起 claude 預設帶 eca-a2a（`--no-a2a` 關）；12-12：自己的旗標 `--fresh`（沒畫面時每輪一段新對話、不 `--resume`，id 照樣寫進 `X/eca/session.json`；eca 第14條），帶它的 eca 不壓縮（`agent compact` 退 0 說明 nothing to compact、`builtin/compact_auto` 略過）；回給 agent 的 usage 的 `calls` 改成 `turns`（CLI 的 `num_turns`：`usage.iterations` 只有最後一趟），ctx 照舊 |
 | `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1`；第十六輪加了真的 Claude Code 的 eca-a2a；第十七輪起前半段寫 `--no-a2a`（看沒開 a2a 的畫面），a2a 那段不寫（預設開著） |
 | `eca-a2a-hook` | 第十六輪：eca-a2a 掛在畫面裡 Claude Code 的 hook（`--settings` 給的）：`eca-a2a-hook X`，把收件口、收到了、答完了各記一行到 `X/eca/a2a/events.jsonl`，不印東西、一律返回 0；12-12 起 SessionStart 時也把 Claude Code 當下的 session id 寫回 `X/eca/session.json`（畫面裡 `/clear` 會換 id），沒開 eca-a2a 的畫面用 `eca-a2a-hook X session` 只做這件 |
 | `eca-usage` | 12-12（原話第 431 段）：量 Claude 帳號的已用額度：`eca-usage [-t S] X`（X 是一隻畫面開著、閒著的 Claude Code eca），打 `/usage` 進畫面、讀面板、Escape 關掉，印一行 JSON `{"at", "windows": [{"title", "used_pct", "resets"}]}`；先問 `X eca peek status`、eca-a2a 的事件、看畫面，不確定閒著就拒絕（1，一個鍵都不送）；返回碼與限制在 [自己定的](docs/自己定的.md)「量已用額度」 |
@@ -158,7 +158,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `agentround.py` | 迴圈與一輪：收話、問 llm、跑工具呼叫、結束（答到、停下等下一句、擱著、cancel、agent 停） |
 | `agenttools.py` | 工具：送給模型的 tooldef、跑模型的工具呼叫、擴充 tools-call（`agent tools call`）、`agent tools …` |
 | `agenthook.py` | hook：notify 一列、能擋的 gate、before_tool 換參數、emit、`agent hook …`、停時讓 notify 跑完 |
-| `agentusage.py` | 用量：讀回覆的 `usage`、`last`／`total`、`llm` 事件、`agent tokens` |
+| `agentusage.py` | 用量：讀回覆的 `usage`、`last`／`total`、`llm` 事件、`agent tokens`；12-12：last 印 `turns N`（以前是 `calls N`；舊資料的 `calls` 讀得進來、不印；agent 第38、40條） |
 | `agentctl.py` | 停與 `agent ctl pause|resume|cancel|retry`、丟停下的輪 |
 | `agentcompact.py` | 擴充 compact：`agent compact [-k K] [指示]` |
 | `agentgoal.py` | 擴充 goal：`agent goal …`、提醒 |
@@ -175,7 +175,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完；12-12：沒開 eca-a2a 的畫面的 `--settings`（`X/eca/screen-settings.json`，只掛記 session id 的 hook） |
 | `ecamedia.py` | 12-11 eca 收圖（eca 第5條、eca-a2a 第8條，原話第 415 段）：`eca-llm` 把這一輪的圖寫成 `[aos image i/n] 路徑 (mime, "原檔名")` 幾行接在那句話後面、再一行請 CLI 自己讀；送前查檔（查不過回 2）、`--add-dir` 的夾、`permission_denials` 判斷、錯誤訊息的 `history entry N` |
 | `ecausage.py` | 12-12（原話第 431 段）：`eca-usage` 用的：`parse_usage`（面板的字 → 窗的清單，純函式）、輸入框空不空（`input_state`，照抄 proto8 `screen_slash.py`）、`busy_shown`（`esc to interrupt`）、`typed_shown`、對畫面那台 tmux 的 `capture-pane`／`send-keys` |
-| `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`） |
+| `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`）；12-12：close（與 eca 被停時關畫面）後拿掉 tmux 留下的 socket 檔（`drop_socket`：只拿自己的、沒有伺服器在答的 socket） |
 | `agenttimer.py` | agent 這邊的 timer：`TimerLink` 起 `./timerproc`、用 JSON 行講話、當掉再開、把 `agent timer …` 交給它 |
 | `timercmds.py` | 12-09 從 `timerproc` 拆出來：timer proc 的 `agent timer add|rm|ls`（`TimerCmds`，`timerproc` 的 `Timers` 的 mixin）與讀時間（D、T、本地時間、格點） |
 | `llmkbase.py` | 12-09 從 `llm-kernel` 拆出來：llm kernel 各部分共用的旗標、上限、逾時、usage、`Bad`、`utc_day` |

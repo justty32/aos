@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：eca（external coding agent），一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.19.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.11.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.20.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.12.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     在哪裡收請求：只有X（字以eca開頭）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -94,5 +94,14 @@ aos eca agent 0.19.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.
         CLI沒回這樣一包、或那包裡沒有用量：不記。畫面開著時投進畫面的（擴充eca-a2a）拿不到用量，不記。
         檔案超過 1 MiB：先把它改名成 X/eca/usage.jsonl.1（原有的 .1 蓋掉，只留一份），再開新的寫這一行。
         寫不進去不影響這一次：照樣回答，只在 X/log 寫一行警告。
-        CLI轉接回給agent的usage（agent・執行中的本體第38條），知道的帶上 cache_read、cache_write、fresh、calls、ctx；Claude Code的對法是實作。
+        CLI轉接回給agent的usage（agent・執行中的本體第38條），知道的帶上 cache_read、cache_write、fresh、turns、ctx；Claude Code的對法是實作（它回的usage.iterations只有最後一趟：數它的筆數不是來回幾趟）。
         這是給人與現況頁看的帳（例如距上次問模型多久、快取還熱不熱）；agent不讀它。
+
+## 每一輪一段新對話
+
+    14.CLI轉接可以設成「每一輪一段新對話」（例如 eca-llm 自己的 --fresh）：畫面關著時，每一輪都另起一段新的對話，不接上一輪。
+        新的那段的識別照樣記下來（同第6條）：之後開畫面，畫面接的是最後一輪那一段。
+        畫面開著時照第6條與擴充eca-a2a：話投進畫面裡那一段，這個設定不管。
+        agent這邊照舊：history照記，llm介面不變；它記得什麼只看CLI那一段，所以要跨輪記的東西由agent自己寫進檔（例如工位的notes.md）。
+        怎麼設（轉接自己的旗標或別的）、設了以後 X agent llm 印出來長什麼樣，是實作。
+        帶 --fresh 的eca不壓縮：X agent compact 不問模型、不改history，返回碼0，stdout一行 nothing to compact 開頭、說明這一隻每輪是新對話（擴充compact第2條「不做」的那一種：不發事件，照第5條接著做）。

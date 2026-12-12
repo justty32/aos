@@ -8,7 +8,7 @@ aos agent・執行中的本體 第38～61條（用量；被停時還在等的；
         in含不含走快取的那部分不規定，各家自己處理；agent照llm回的數用。
         llm知道的話可以多帶下面五個鍵，都是0以上的整數；agent照第39、40條用，不是0以上整數的那個鍵當沒帶（這則usage照樣用）：
             cache_read：讀快取的輸入；cache_write：寫進快取的輸入；fresh：沒走快取的輸入。
-            calls：這一次裡跟模型來回了幾趟（例如CLI轉接的一次，裡面CLI自己叫工具，來回好幾趟）。
+            turns：這一次裡跟模型來回了幾趟（例如CLI轉接的一次，裡面CLI自己叫工具，來回好幾趟；Claude Code是它回的JSON頂層的 num_turns）。以前的版本叫calls；llm還帶calls的，當成別的鍵（原樣留著、不看）。
             ctx：最後那一趟送進去的整份有多大，就是對話現在多大。in可能是每一趟加起來的（例如eca的CLI轉接），比ctx大好幾倍。
         沒帶就是不知道：agent不自己估，不補0。
         用量不放進history的那一則：history ls -j、送給llm的history都跟以前一樣。
@@ -22,8 +22,8 @@ aos agent・執行中的本體 第38～61條（用量；被停時還在等的；
             total TAB 次數 TAB in TAB out
         不知道的寫 -（last不知道；total裡一次usage都沒有）。有幾次沒帶usage，多印第三行 (N calls without usage)。
         兩行的out後面，第38條那五個鍵知道的再多印，一樣用TAB隔開，不知道的不印：
-            cache read R write W（兩個都不知道就整欄不印）、fresh F；last再多 calls N、ctx N。例如
-            last TAB 242877 TAB 1237 TAB cache read 240326 write 2541 TAB fresh 10 TAB calls 5 TAB ctx 48000
+            cache read R write W（兩個都不知道就整欄不印）、fresh F；last再多 turns N、ctx N（last裡只有舊的calls的不印它）。例如
+            last TAB 242877 TAB 1237 TAB cache read 240326 write 2541 TAB fresh 10 TAB turns 5 TAB ctx 48000
         last的ctx（沒有ctx才看in）大約就是現在這份對話有多大；total是總共花了多少。兩個不要混用。
         -j：印一行JSON {"last": usage原樣或null, "total": {"calls": N, "known": N, "in": N, "out": N}}；total加過cache_read、cache_write、fresh的，多帶那幾個鍵。
         跟llm kernel 第13條的 L llm tokens 同一個字，不叫usage（eca的peek usage是另一件事）。
