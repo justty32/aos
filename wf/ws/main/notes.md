@@ -2,6 +2,19 @@
 
 ← [地盤](README.md)
 
+## 12-12 15:42 現況（壓縮後先讀這段；下面 15:13 那段的「起來後要做」①～⑤都做完了）
+
+- **最大的一件：006 規範整理，董事長要 22:00 前搞定**（第 479 段）。流程、整理規則、進度：`~/aos9/persist/company/tasks/006-spec-refactor/plan.md`；共用任務書 `brief.md`；盤點 `survey/`。規則＝輕整理：條文與條號不動，整理 map（只認現行條號）、歷史原文搬 `map/history/`、版號只以檔頭為準。
+  - 已派（背景 opus）：kernel 領域、其他領域（mail／llm／wca／webchat）、通用領域（README.md 先不碰，產出 `readme-table.md`）、檢查工具 `proto9/tool/speccheck/`。
+  - **agent 領域還沒派**：等 alt/main 把記帳那隻沒交的八個 spec 檔交掉（信 152）；交了就派（任務書同 brief.md，領域 agent：agent、agent-src、hook、eca、tooldef、tool-shell＋map/agent/、map/eca、hook、tooldef），之後另派一隻改 README.md 總表（照 `readme-table.md`）。
+  - 各隻回來：讀回報與 diff（看條文有沒有被動到：`git diff` 裡條文檔只該有連結／檔頭的變動）→ 跑 speccheck → 交件。第二批（程式與測試裡的舊名、帶舊版號的引用）等 dev-lead、門房第二層、alt 記帳的程式檔都交了再派一隻 opus。20:30 前後請 alt 派品管帽總驗。最後給董事長 500 字內＋一頁前後對照。
+  - 要問董事長的（還沒問到答案）：①今晚做輕整理、條號不重排，可以嗎；②殘檔（`base/02-呼叫.md`、`user.md` 等）刪不刪。待裁清單在任務夾 `undecided-*.md`。
+- 其他在跑：dev-lead（eca，opus，`…/procs/dev-lead`）做 001，改動留工作樹、回 DONE 信後我讀 diff 交件；門房第二層 opus（會動 mail_gate、ecaa2a.py、eca-a2a-hook、測試），回來讀過交件，之後對自己重掛不用（hook 連結指 home，要下次換版才吃到新版）。
+- 已交：aos9-space（`3f92e07f9`）；第 480 段「暫存內的不需我同意」→ 今晚收工先 `aos9-space --append ~/aos9/persist/company/space.jsonl` 再清 `~/.aos/scratch`、`~/aos9/scratch` 裡沒行程在用的（`qa-1212/pathbin` 先搬到 persist/company/ 再清；alt 的 `alt-usage-1212/progress.md` 問過 alt 再清）。
+- alt/main：重起後沒畫面（每封信一輪 -p、子 agent 會被收掉）；已請外面的 session（現在叫「remote-control 設定」）`eca open --wait 1800`，還沒回報。它手上：快取記帳、namespace 第 1 步（董事長第 477 段：今天並行開工、帳號夾共用、漏列直接失敗）、工位 003、快取實驗 16:40 完→我跟董事長報「能砍的」。
+- 今晚：23:00 董事長關機、全公司收工（第 471 段）：22:30 起請各員工 wrap up、/tmp 搬 scratch、每晚 push。
+- 門房第一層已在我身上生效（記錄員 quotes 的 DONE 不通知；信還在信箱，`mail ls --new` 看得到）。給別人掛要用 `agent hook new_mail rm mail_notify／add <G>`、`agent hook status add <G>`，改範本對起過的 agent 沒用。
+
 ## 12-12 15:14 第二次換版重起中（壓縮或重起後先讀這段，**先查做過沒再動手**）
 
 - 新版 `~/aos9/home-20261212e`（commit `7042efce7`）：A、B（eca open 不跟畫面外那輪同時跑、eca 上限 10800 秒）、quotes 擋重複、普通積木新 prompt、信的門房 `builtin/mail_gate`。退路 `home-20261212d`。
