@@ -77,5 +77,9 @@ aos agent・執行中的本體 第38～61條（用量；被停時還在等的；
 ## 接上 ext
 
     61.agent照擴充通用規範接上ext，兩級：
-        X ext ls、X ext add <名字>：X這個根基帶了哪些平級的領域（agent本身、eca、wca、帶了kernel領域時的kernel）；當場帶得上的是kernel（擴充as-kernel第1條）。
-        X agent ext ls、X agent ext add <名字>：agent自己的擴充（goal、compact、tools-call、llm-self、aos-mcp），帶上之後下一個呼叫起就算。
+        X ext ls、X ext add <名字>、X ext rm <名字>：X這個根基帶了哪些平級的領域（agent本身、eca、wca、帶了kernel領域時的kernel）；當場帶得上、拿得掉的是kernel（擴充as-kernel第1、3條）。
+            agent本身、eca、wca拿不掉，返回碼非0：agent就是這個本體；是不是eca、wca以實際為準（擴充通用規範第7條），要它不是，換掉llm。
+        X agent ext ls、X agent ext add <名字>、X agent ext rm <名字>：agent自己的擴充（goal、compact、tools-call、llm-self、aos-mcp），帶上之後下一個呼叫起就算；拿掉之後下一個呼叫起就不算，正在做的那一次（正在壓的compact、正在跑的tools call、正在問的llm）照樣做完。
+            拿掉goal：有目標就先照擴充goal第1條的goal clear（刪掉目標、拿掉它掛的hook與工具），再拿掉；再add回來沒有目標。
+            拿掉compact：只是不能再叫 X agent compact；別人掛來叫它的hook、timer（擴充compact第8條）不替他拿掉。
+            tools-call、llm-self、aos-mcp沒有要收的東西。

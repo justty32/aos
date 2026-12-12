@@ -1,6 +1,6 @@
 這份是 aos eca agent 規範現在的全文：eca（external coding agent），一隻有畫面的 agent，承繼 agent 規範，把畫面裡的 CLI 當 llm 接口用。
 
-aos eca agent 0.16.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
+aos eca agent 0.17.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0；另一份，專門給eca，領域爲eca；承繼agent規範，第一版：把CLI當llm接口用）：
     這是一隻有畫面的agent：畫面是跑在tmux裡的CLI（例如Claude Code），一個畫面開在自己的一台tmux伺服器。
     在哪裡收請求：只有X（字以eca開頭）。
     eca承繼agent規範：agent規範每一條在eca上照舊，不換讀法。這份只加eca自己的。
@@ -64,6 +64,7 @@ aos eca agent 0.16.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.
 
 ## 帶哪些 eca 的擴充
 
-    11.eca那一級照擴充通用規範接上ext：X eca ext ls、X eca ext add <名字> 看與當場帶上eca自己的擴充（例如eca-a2a）。
+    11.eca那一級照擴充通用規範接上ext：X eca ext ls、X eca ext add <名字>、X eca ext rm <名字> 看、當場帶上、當場拿掉eca自己的擴充（例如eca-a2a）。
+        拿掉eca-a2a：下一次問模型起不再投進畫面，畫面開著時照第6條直接擋掉；已經投進去、還在等回答的那一次照樣等到答完。開著的畫面不替他關；再add回來，下一次問模型起又投。
         一開始帶哪些，寫在eca那一級自己的meta：S/eca/.aosm 指出它在哪（擴充通用規範第5條）；列了的才帶，沒列的不帶。agent的擴充寫在agent那一級的（agent・原始碼第7條）。
         要它起來就帶eca，寫進最上層清單（第9條）；是不是eca以實際為準（第9條）。

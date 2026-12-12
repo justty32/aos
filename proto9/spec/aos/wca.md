@@ -1,6 +1,6 @@
 這份是 aos wca agent 規範的現在全文：wca＝webchat agent，一隻腦在網頁聊天頁面上的agent，承繼agent規範，把webchat proc上的一段對話當llm接口用；出處看 [map/wca.md](map/wca.md)。
 
-aos wca agent 0.2.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.7.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.1.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
+aos wca agent 0.3.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.1.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
     這是一隻腦在網頁聊天頁面上的agent：它問模型，就是往一隻webchat proc（W）上自己的那一段對話送一句、等頁面答完。
     在哪裡收請求：只有X（字以wca開頭）。wca自己的東西放 X/wca/ 底下。
     wca承繼agent規範：agent規範每一條在wca上照舊，不換讀法；只有第10條是agent・執行中的本體第16條（不自動重試）的例外，那裡寫明。這份只加wca自己的。
@@ -95,6 +95,7 @@ aos wca agent 0.2.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1
 
 ## 帶哪些 wca 的擴充
 
-    17.wca那一級照擴充通用規範接上ext：X wca ext ls、X wca ext add <名字>。這版wca自己還沒有擴充（ls不印東西）。
+    17.wca那一級照擴充通用規範接上ext：X wca ext ls、X wca ext add <名字>、X wca ext rm <名字>。這版wca自己還沒有擴充（ls不印東西；add、rm什麼名字都不認得）。
         一開始帶哪些，寫在wca那一級自己的meta：S/wca/.aosm 指出它在哪（擴充通用規範第5條）。agent的擴充寫在agent那一級的。
         wca要靠agent的兩個擴充：llm-self（第2、15條）、compact（第10條）。沒帶compact的照第10條不壓直接重跑、照第11條截，起來時警告一行（這一句暫定，洞 278）。
+        跑著時llm-self被拿掉（擴充通用規範第4條），當場就不算wca（第15條）；compact被拿掉，照沒帶的走（第10條）。
