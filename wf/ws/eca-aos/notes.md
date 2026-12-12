@@ -35,7 +35,7 @@
 - [2026-12-10](notes/2026-12-10.md)（15 KB；含 12-09 晚家機那段）
 - [2026-12-11](notes/2026-12-11.md)（11 KB）
 
-## 現況（2026-12-12 09:10，家機 Manjaro；細節以 `wf/HANDOFF.md` 最上面為準）
+## 現況（2026-12-12 10:00，家機 Manjaro；細節以 `wf/HANDOFF.md` 最上面為準）
 
 - 我是 `~/aos9` 裡的 `eca-claude`（Claude Code，Fable 5.2），工作夾 `~/repo/aos`，kernel `main`（`~/aos9/run/main`）；另有 kernel `alt`（`~/aos9/run/alt`，`.claude-alt` 帳號）的 `eca-claude`。`~/aos9/home` → `home-20261212b`（含 `437a49fbb`）。上面「我是誰、在哪」是公司那台 11-23 寫的，家機不適用。
 - 在跑：沒有。工作樹乾淨。今天交的：`ext rm`（`fa38ff163`、`53f00253c`、`96d7fb07e`）、`ecalib.py`（`a98e523df`）、原話第 424～427 段（`dda79e128`）、eca 畫面 session id 跟著 `/clear`（`437a49fbb`）。本機比 `origin/main` 多十來個 commit，今晚 23:00 照常設 push。
@@ -57,4 +57,4 @@
 - 08:30　重起後他 `/clear`：「看一下剛剛做到哪」→ 看了 `switch-1212.log`（兩個 kernel、兩隻 `eca-claude` 都 running）、回了現況。他：「刪。對了，我發現我剛剛對你aos exec eca open -a，開的session是舊的。然後tmux -L xxxx，這個xxx，所謂的server，好像沒有把舊的清掉」。① `proto9/experiments/pack-1129/` 刪了（沒進版控、不用交）。② 查到的：`eca/session.json` 還是 12-11 21:52 寫的 `3fb229d0…`（昨晚閒聊那段）；他在畫面裡 `/clear` 之後 Claude Code 換了新 id（今早那段是 `f6a0d44b…`、現在這段是 `2f722112…`），沒有人把新 id 寫回去，所以重起後 `--resume` 回到昨晚那段。`eca/a2a/events.jsonl` 的 SessionStart 列其實已經記到新 id 與 `source: clear`，只是 `eca-a2a-hook` 沒呼叫 `write_session`。③ tmux server 有清：`aos9-down` 的 log 寫兩個畫面都關了、現在兩個 server 行程是 08:28 新起的；`-L` 後面的名字是 agent 路徑的 sha1 前 10 碼（`ecalib.screen_name`），同一個路徑永遠同名，所以看起來像舊的。修法（hook 在 SessionStart 把 id 寫回 `session.json`；沒開 eca-a2a 的 eca 沒掛 hook、要不要也掛）等他說。
 - 08:45　他：「修」。→ `437a49fbb`：`eca-a2a-hook` 在 SessionStart 把 Claude Code 當下的 session id 寫回 `X/eca/session.json`；沒開 eca-a2a 的 Claude Code 畫面也掛這一個 hook（`X/eca/screen-settings.json`，`eca-a2a-hook X session`），CLI 旗標自帶 `--settings` 的不掛（洞 197）。測試 21.1b、21.9b，22.7 一項跟著改；`run.sh` 2038 過、1 錯（27.6，原本就有）。家機跑 `run.sh` 的兩個坑：`/usr/bin/codex` 在，`nocli.sh` 會把整個 `/usr/bin` 拿掉而拒跑（我用一個全是連結、少了 codex 的夾當 PATH）；`LANG=en_US.UTF-8` 下 14.8、17.1 兩項 `ls -A` 排序會錯，要 `LC_ALL=C`。還沒裝：跑著的 `home-20261212` 沒有這個修正，所以先手動把 main 這隻的 `eca/session.json` 改成現在這段（`2f722112…`）；alt 那隻沒動。裝新 home 並重起等他說。
 - 08:50　他：「好」→ 裝 `~/aos9/home-20261212b`（從 `437a49fbb`），分離的腳本 `~/aos9/run/switch-1212b.sh` 做 aos9-down → 連結改指 `home-20261212b` → aos9-up（紀錄 `~/aos9/run/switch-1212b.log`）。**重起後先看那份 log**；main 這隻應該接回 `2f722112…` 這段對話。退回：`aos9-down; ln -sfn home-20261212 ~/aos9/home; aos9-up`。
-- 09:05　他：「好了」。看 `~/aos9/run/switch-1212b.log`：兩個 kernel、兩隻 `eca-claude` 都 running；`~/aos9/home` → `home-20261212b`；main 的畫面是 `--resume 2f722112…` 開的（接回重起前那段），掛的是新版 hook。他：「整理一下，我要compact」→ 現況一節改寫。
+- 10:00　他：「好了」（重起是 09:01）。看 `~/aos9/run/switch-1212b.log`：兩個 kernel、兩隻 `eca-claude` 都 running；`~/aos9/home` → `home-20261212b`；main 的畫面是 `--resume 2f722112…` 開的（接回重起前那段），掛的是新版 hook。他：「整理一下，我要compact」→ 現況一節改寫。
