@@ -2,6 +2,23 @@
 
 ← [地盤](README.md)
 
+## 12-12 20:48 現況（**董事長洗完澡會先叫我 compact，然後深聊 lua lib 與 namespace**——壓縮後先讀這段）
+
+**深聊前先讀（都在 `~/aos9/persist/company/tasks/`，各頁最上面有 alt 寫的五行現況）**：`007-lua-lib/plan.md`、`007-lua-lib/spec-draft-tracks.md`（挑軌跡的規則，我讀過）、`007-lua-lib/later.md`（不同視角、gdb）、`proto9/tool/lualib/README.md`；`005-namespace/plan.md`、`mail-fix-options.md`（決定頁）、`plan-b.md`（乙的做法五筆）、`attacks.md`（打法）、`spec-draft-merged.md`（52 KB，沒整份讀）。給他的兩頁：lua https://claude.ai/artifact/H2Bhbe3ZBD8yh8vJkqUSwH 、namespace https://claude.ai/artifact/TFN9aJqRccUkxv9ZexBRMh （原始檔在 scratchpad 的 lua/、ns/，可能已不在；要改用 edit_version）；下午那頁 https://claude.ai/artifact/A3YRjDCZdU2pPjLoYGr6V6 。
+
+**lua lib（007，alt 做；第 483～489 段）**：產生器 `917392896`（品管過）、挑軌跡 `4b8406c9c`、接起來 `b6a97f21b`、兩個錯的修正 `6c466c003`（**修正明天要品管帽複驗**）。只用假模型跑過；裝好的 home 裡還沒有 tracks-llm（換版後才能真的問話）。限制：權重改的是原始碼夾（同一份起的每隻都變）；沒放 llm 軌跡的不能 compact；when_exec 拿整包 JSON 要讀 round。**等他定**：收不收進安裝；下一步（軌跡掛成工具／只改某一隻的權重／不同視角＋gdb——視角＝aos ls 或 fuse 工具看到的樣子，第 488 段）；agent 對「模型一直叫工具」要不要加步數上限。條文草稿（擴充 tracks）明天我派 opus 放。
+
+**namespace（005，alt 做）**：**仍不能用在任何員工身上。** 檔案隔離十題沒打穿；寄信那類打得穿。他定了（第 489、491 段）：乙＝寄件人自己投遞、不跑收件人任何程式；過渡期留退路（做法：跑寄件人自己這版的舊投遞程式，不跑收件人夾裡那支——alt 提的、我判斷在他的選擇之內、已當面告訴他）；接畫面＝kernel 把被關員工夾裡可被外面叫的程式唯讀擺好；上限的數字是實作。乙今晚只寫做法（`plan-b.md` 五筆約 12.5 小時），明早 alt 開工。**深聊要告訴他的三件**：①洞要每一隻寄件人都換新版重起才算關、要記版本（不然何時拿掉退路靠記性）；②對被關員工的夾下 aos ls／read／exec 會跑它放的 metatable——乙關不掉，做法是 aos 對被關 proc 的本體不跑 metatable（約 2 小時、改 aos 行為、**要問他**；之前當使用條件：只發請求、被關的不帶子 agent）；③磁碟寫滿要等配額。今晚新對出還沒修的五處在 attacks.md 第 13～17 題。已交：`5e4c687a9`（第 1 步）、`7841a751f`（log 連結洞）、`5bd5dc58a`（door）、`b4239cff9`（止血）、`0247e4cd9`（弄聾／撐爆、不原樣印對方的字、擋 /proc 等；**改到 aosserve.py＝所有 .sock 共用，品管帽 22:05 前回，換版前要看它的回報**）。
+
+**其他**
+- 工位：`e2f890c88`＋修正 `c8646835f`（品管過、可換上去）；條文我放了 `b40b98460`（eca 0.20.0 第14條、agent 0.12.0、compact 0.2.3）。真工位（記錄員、dev-lead）換版後才搬（move-desk → reseat，指令 alt 列）。
+- 測試漏字到活畫面：alt 修了交了（起 CLI 不帶別的 session 的 CLAUDE_CODE_* 變數）；真的 Claude Code 試過開畫面沒問題；`hats/qa.md` 我加了 unset 那一行。**我派人跑測試要先 `unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_SESSION_ID` 並清 AOS_*。**
+- **今晚不換版**（我定的，他沒改）；明天他在場換，要帶：門房第二層、記帳、001、工位、lua、namespace 到那時驗過的。換版注意見下面 16:3x 那段。
+- 明天給他的題：規範整理 15 題（`006-spec-refactor/undecided.md`）；「每次呼叫一個記號」防呆（alt 建議做、半天、改 llm 的規矩）；上面 lua 三題；metatable 那題。
+- alt 帳號是 5 小時用量上限（17:45 到頂、18:00 回）；**誰接哪件先講定再動**（今天我等 15 分鐘就接手、撞了幾分鐘）。
+- **交原話的教訓（今天犯兩次）**：記錄員換新分件時（現在是 `第490段起.md`）要連新檔與入口 `proto9/spec/aos-原話.md` 一起交；交之前先 `git status --short proto9/spec/`。commit-request 回 Unchanged 不等於已交。
+- 收工：原定 22:30 起、23:00 他關機；深聊會不會延看他說。步驟見下面 16:3x 那段（各員工 wrap up、aos9-space --append、清暫存、push）。目前約 200 筆未 push。原話已交到第 493 段（`cc5540f52`），第 494 段請記錄員記了、還沒交。
+
 ## 12-12 18:01 現況（壓縮後先讀這段；下面 16:3x 那段是更早的）
 
 - **alt 帳號用量上限到了**（alt/main 17:39 來信 #201；哪種上限、幾點回來不知道）。它的四隻：收信入口已交 `5bd5dc58a`（沒品管重打）；工位修正 18 點、lua 底層、tracks-llm 被切斷。alt/main 的接法在 `wf/ws/alt/notes.md`（commit 95a1e9b93）。
