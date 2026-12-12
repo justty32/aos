@@ -2,7 +2,7 @@
 
 ← [WORKFLOWS](../WORKFLOWS.md)
 
-改完怎麼確認沒壞。**沒有統一的自動測試**：使用者「感覺proto8/test已經成為我們的負擔了，能夠精簡嗎？我希望能大刪特刪」「激進版，不用說，甚至我希望整個刪掉也OK。」「ctest也可以刪掉吧」「這個鐵律刪掉，不用ctest」——不設 ctest、沒有整批的 `proto8/tests`（盤點：[thinking 11-04 tests-trim](../../thinking/2026-11/04/tests-trim.md)）。統一必跑的只有「**build 得過**」；各處有一些定向測試，改到哪就挑那處既有的定向測試跑（[prefix-fixes 坑-55](../../thinking/2026-11/04/tests-trim.md)）；其餘行為對不對靠手跑。
+改完怎麼確認沒壞。proto9 各夾有自己的測試腳本，見下面「[proto9](#proto9)」（12-12 對齊現況，第 438 段）。proto8 **沒有統一的自動測試**：使用者「感覺proto8/test已經成為我們的負擔了，能夠精簡嗎？我希望能大刪特刪」「激進版，不用說，甚至我希望整個刪掉也OK。」「ctest也可以刪掉吧」「這個鐵律刪掉，不用ctest」——不設 ctest、沒有整批的 `proto8/tests`（盤點：[thinking 11-04 tests-trim](../../thinking/2026-11/04/tests-trim.md)）。統一必跑的只有「**build 得過**」；各處有一些定向測試，改到哪就挑那處既有的定向測試跑（[prefix-fixes 坑-55](../../thinking/2026-11/04/tests-trim.md)）；其餘行為對不對靠手跑。
 
 **何時用**：改完程式要確認沒壞、重構前要記基準。
 **何時不用**：環境還沒裝好、不知道指令哪來 → [dev-env](dev-env.md)；build 紅了要查成因 → 只讀直接查、筆記寫進當天的 thinking（舊的 investigation 工作流 11-17 已封存）。
@@ -16,10 +16,27 @@
 
 | 驗證 | 指令 | 誰跑 |
 |------|------|------|
+| proto9（改到哪一夾跑那一夾的） | 見下面「proto9」 | agent |
 | **proto8 cpp（改完必跑）** | 見下面「proto8」 | agent |
 | 要真模型、外部 CLI agent、跨機的 | 照該實驗檔的步驟 | 使用者 → 新題寄使用者專區（`aos-user send`），進度記在 [progress.json](../progress.json)、標「等使用者」；本機 LM Studio 跑得動的部分我自己跑 |
 
 「誰跑」只有兩種值：**agent**（本機跑得動）、**使用者**（要實機、外部服務、帳號、付費、目視；新題寄使用者專區 `aos-user send`，進度記在 `wf/progress.json`、標「等使用者」）。判不準就當後者。
+
+<a id="proto9"></a>
+
+## proto9
+
+（12-12 對齊現況，第 438 段；指令照各夾 README 與腳本檔頭核過）proto9 是 Python 與 sh，沒有要 build 的；改到哪一夾就跑那一夾的測試。每支都自己清掉 `AOS_*`、用假模型、不連網、不花額度，暫存留在 `~/.aos/scratch/` 底下不刪，最後一行 `TOTAL: N PASS, M FAIL`（`py/test.sh` 印 ok／NO）。
+
+| 改到哪 | 跑什麼 | 備註 |
+|------|------|------|
+| 原型 `proto9/experiments/agent-1207/` | `cd proto9/experiments/agent-1207 && ./run.sh > out.txt 2>&1` | 一定要在那一夾用 `./run.sh` 跑；約 3 分鐘、上限 900 秒；節與節相依，不能只跑一節。webchat 那幾節另跑 `./run-webchat.sh`；接真 CLI 的 `./eca.sh` 花額度，要跑才跑（[原型 README「怎麼跑」](../../proto9/experiments/agent-1207/README.md#怎麼跑)） |
+| 安裝程式 `proto9/install/` | `proto9/install/test.sh > out.txt 2>&1`；`proto9/install/test-down.sh` 另跑 | 裝到暫存夾，只用裝出來的那份起 kernel 與 agent（[install README「驗收」](../../proto9/install/README.md#驗收)） |
+| 工具包 `proto9/tool/` | `proto9/tool/test.sh <原型夾> [工具包] [暫存夾] > out.txt 2>&1` | 原型夾用 `git archive HEAD proto9/experiments/agent-1207` 抄出的乾淨複本（[tool README「怎麼測」](../../proto9/tool/README.md#怎麼測)）；掛樹的 `proto9/tool/p9ft/test.sh` 它最後也會叫，也能單獨跑 |
+| `aos` 指令 `proto9/aos/` | `bash proto9/aos/test.sh` | 不用 kernel |
+| 介面檢查器 `proto9/py/` | `proto9/py/test.sh [工作夾]` | |
+
+**家機的坑（沒修；`wf/ws/eca-aos/notes.md` 12-12）**：`/usr/bin/codex` 在，`run.sh`、`install/test.sh`、`tool/test.sh` 開頭 source 的 `tests/nocli.sh` 會把整個 `/usr/bin` 從 PATH 拿掉而拒跑——繞法是另做一個夾，放 `/usr/bin/*` 的連結但少了 codex，拿它當 PATH；`run.sh` 要加 `LC_ALL=C`，不然 14.8、17.1 會因排序錯；27.6 原本就錯（12-12 08:45 是 2038 過、1 錯）。
 
 <a id="proto8"></a>
 <a id="proto8不在-ctest-裡"></a>
@@ -45,7 +62,7 @@ Python 的原始碼在 `proto8/py/`（套件 `py/aos/`、指令本體 `py/aos/ap
 
 ## 不碰跑著的樹
 
-家機與公司 WSL 兩台的 `~/aos-home` 都有使用者在用的樹，agent 的 Bash 帶著它的 `AOS_*`（[行程與環境](../public/行程與環境.md#agent-的-bash-帶著活樹的-aos_跑測試或-aos-指令前先清清的寫法在-zsh-裡會靜靜失效)）；在這台跑任何測試、手跑任何 aos 指令：
+兩台都有使用者在用的樹（現在是 `~/aos9`；proto8 那一代是 `~/aos-home`，家機的已不在、公司那台沒查；12-12 對齊現況，第 438 段），agent 的 Bash 帶著它的 `AOS_*`（[行程與環境](../public/行程與環境.md#agent-的-bash-帶著活樹的-aos_跑測試或-aos-指令前先清清的寫法在-zsh-裡會靜靜失效)）；在這台跑任何測試、手跑任何 aos 指令：
 
 - **先清環境，用 bash 腳本、不在 zsh 裡清**：把下面存成暫存夾裡的 `clean-env.sh`，一律 `bash clean-env.sh <指令…>` 跑（不 `source`）。zsh 的 `env -u $VARS`、在 zsh `source` bash 寫法的環境檔都等於沒清（11-13 線寅、線申各中一次，檔寫進活樹頂層那格 stack）。
 
@@ -59,7 +76,7 @@ Python 的原始碼在 `proto8/py/`（套件 `py/aos/`、指令本體 `py/aos/ap
 
 - **全套測試、要當基準的那次，在乾淨複本上跑**：`git archive <commit> | tar -x -C ~/.aos/scratch/<線名-日期>/<子夾>`，不在共用的工作樹上跑——別線改到一半的檔會讓結果只反映當下的工作樹，測試寫錯環境時也不會碰到 repo 與活樹。
 - **要起樹就起在 `~/.aos/scratch/<線名-日期>/` 這個獨一無二的暫存夾**（使用者 11-15 裁「4.a」；不放 `~/code`，那是使用者自己的空間），tmux 用 `-S <暫存夾內 socket>`；收行程只收自己記下的（寫法在 [aos-teams/06](dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#任務書必貼的硬規則) 第 4 條）。
-- **跑完核對**：`pgrep -u "$USER" -af aos-daemon` 跟開工前一樣、活樹裡頂層那格 stack 的 `ls` 跟開工前一樣；指令與輸出貼進回報。
+- **跑完核對**：`pgrep -u "$USER" -af aos-daemon` 跟開工前一樣、活樹裡頂層那格 stack 的 `ls` 跟開工前一樣（proto8；proto9 看 `pgrep -af "$HOME/aos9"` 跟開工前一樣）；指令與輸出貼進回報。
 - **測試程式自己也不寫 `pkill -f`**：收自己記下的 pid。
 
 ## 綠燈不等於有檢查

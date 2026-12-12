@@ -1,11 +1,15 @@
 # aos
 
-「資料夾＝程式」的 AI agent 體系。現役本體在 **[proto8/](proto8/README.md)**（第八版原型）：
+「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[proto9/](proto9/README.md)**（第九版：規範、原型、安裝程式；家機實際跑的是它裝出來的 `~/aos9`；12-12 對齊現況，第 438 段）。
+上一版本體是 **[proto8/](proto8/README.md)**（第八版原型，程式 12-04 後沒再改）：
 C／C++ 的基礎層與標準庫（aos-exec、aos-loop、aos-fsm、aos-daemon、aos-llm 等）在 `proto8/cpp/`，
 給人打的指令、腦叫的工具、agent 範本是 Python／sh，概念／規範／慣例條文在 `proto8/docs/`。
 
 ## 建置與安裝
 
+proto9：`proto9/install/install ~/aos9/home-<日期>` 裝成一棵 `$AOS_HOME`（全用複製、裝完不靠 repo），`ln -sfn home-<日期> ~/aos9/home`，殼設定 `export AOS_HOME=~/aos9/home`、`PATH=$AOS_HOME/bin:$PATH`，`aos9-up`／`aos9-down` 起停；全文見 [proto9/install/README.md](proto9/install/README.md)。
+
+proto8（上一版）：
 需要 Python 3.11 以上、支援 C++20 的 g++（10 以上）與 make；不用 CMake、不用 vcpkg（nlohmann json 已收進 `proto8/cpp/third_party/`）。
 在 `proto8/` 跑 `python3 install.py`：查相依、編 `proto8/cpp/`、把指令放進 `proto8/bin/`、標頭放進 `proto8/include/`（兩夾不進 git）；重跑＝重新安裝。
 裝好後先 `export AOS_HOME=<repo>/proto8`（每台一次，例如寫進 `~/.bashrc`），每個視窗再 `source "$AOS_HOME/env.sh"`（清掉 `AOS_HOME` 以外的 `AOS_*`、把 `$AOS_HOME/bin` 放到 PATH 最前；`AOS_HOME` 沒設就報 `EnvBad`、什麼都不改）。
@@ -17,7 +21,8 @@ repo 根沒有 CMake：08～09 月那一代單一執行檔 `aos`（根目錄 CMa
 
 ```
 spec/       aos 的概念與規範（不屬於任何一版原型）
-proto8/     現役本體（程式、條文、討論紀錄；一覽在 proto8/README）
+proto9/     現在的開發：規範、原型、安裝程式、工具包（一覽在 proto9/README）
+proto8/     上一版本體（程式、條文、知識庫；一覽在 proto8/README）
 wf/         分層工作流文件（開發流程用，給 agent 看）
 archive/    封存：舊原型 proto～proto7-2、甲代 aos-v1（11-17 已刪，見 git 歷史 c97d6ade8）
 AGENTS.md   agent 的最頂層入口（CLAUDE.md 指向它）
@@ -27,6 +32,7 @@ AGENTS.md   agent 的最頂層入口（CLAUDE.md 指向它）
 
 | | |
 |---|---|
+| [proto9/README.md](proto9/README.md) | 第九版各夾一覽；規範在 `proto9/spec/` |
 | [proto8/README.md](proto8/README.md) | 各夾一覽、入口（CONCEPTS／NORMS／CONVENTION）、現況 |
 | [proto8/cpp/README.md](proto8/cpp/README.md) | C／C++ 各專案與建置 |
 | [AGENTS.md](AGENTS.md) → [wf/](wf/INDEX.md) | 開發流程（不是給使用者看的）|

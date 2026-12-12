@@ -2,17 +2,37 @@
 
 ← [WORKFLOWS](../WORKFLOWS.md)
 
-這台機器上要能開發需要什麼、怎麼裝、跑什麼指令；外部工具與 env var 也收在這裡。要建的只有 `proto8/cpp/`（C／C++，在 proto8 跑 `python3 install.py`）；各專案的細節在 [proto8/cpp/README](../../proto8/cpp/README.md)，本檔是 agent 照著做的清單。
+這台機器上要能開發需要什麼、怎麼裝、跑什麼指令；外部工具與 env var 也收在這裡。現在跑的是 proto9：不用建，`proto9/install/install` 裝成 `~/aos9`，見下面「proto9」（12-12 對齊現況，第 438 段）。proto8 要建的只有 `proto8/cpp/`（C／C++，在 proto8 跑 `python3 install.py`）；各專案的細節在 [proto8/cpp/README](../../proto8/cpp/README.md)，本檔是 agent 照著做的清單。
 
 **何時用**：fresh clone、換機器、裝不起來、忘了指令、要加一個外部工具或環境變數。
 **何時不用**：驗證／測試怎麼跑 → [testing](testing.md)；程式碼慣例 → [common/conventions](common/conventions.md)。
 
 ## Done when
 
-- 照「流程」走完，[testing「proto8」](testing.md#proto8)的建置指令（`python3 install.py`）回傳 0，`proto8/bin/` 底下有 9 支 C++ 執行檔。
+- proto9：`proto9/install/test.sh` 最後一行 0 FAIL，`~/aos9/home` 連到新裝的那一夾，`aos9-up` 印 `kernel main is up`。
+- proto8：照「流程」走完，[testing「proto8」](testing.md#proto8)的建置指令（`python3 install.py`）回傳 0，`proto8/bin/` 底下有 9 支 C++ 執行檔。
 - 要使用者親自做的（帳號、授權、金鑰）各寄一封到使用者專區（`aos-user send`，見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）。
 
-## 流程（fresh clone 後）
+## proto9：裝、起停、換版（現在跑的）
+
+（12-12 對齊現況，第 438 段；指令照 [proto9/install/README](../../proto9/install/README.md) 與家機 `~/aos9` 核過）proto9 是 Python 與 sh，不用建；用安裝程式整棵複製成一個 `$AOS_HOME`，裝完不靠 repo。
+
+```sh
+cd ~/repo/aos
+proto9/install/install ~/aos9/home-$(date +%Y%m%d)    # 目的夾要不存在或是空的，不然退 2、什麼都不動；同一天第二版家機用 home-<日期>b
+ln -sfn home-$(date +%Y%m%d) ~/aos9/home
+export AOS_HOME="$HOME/aos9/home"; export PATH="$AOS_HOME/bin:$PATH"   # 殼設定，自己加（安裝程式不碰）
+AOS9_CWD=~/repo/aos aos9-up      # 起 kernel main，再替每個 ~/aos9/run/<名>.env 起一個 kernel；AOS9_CWD 只有第一次起用得到
+aos9-down                        # 每個 kernel 停下、agent 睡著，下次 up 叫醒
+```
+
+- 換版：裝到新的日期夾 → `aos9-down` → `ln -sfn` 換連結 → `aos9-up`；退回舊版一樣只換連結。家機 12-12 是 `~/aos9/home` → `home-20261212b`。
+- 跑起來的東西（kernel 的根、對話、信、log）在 `~/aos9/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，見 [wf/company 第 0 節](../company/README.md)。
+- 家機的殼設定（`~/.zshrc`）12-12 只設 `AOS_HOME`、把 `aos` 包成函式，沒把 `$AOS_HOME/bin` 放進 PATH，所以 `aos9-up`／`aos9-down` 要打全路徑 `~/aos9/home/bin/aos9-up`。
+- 公司那台：12-11 的筆記也是用 `~/aos9`（`home-20261211b`），現況沒查。
+- 測試怎麼跑見 [testing「proto9」](testing.md#proto9)。
+
+## 流程（proto8，fresh clone 後）
 
 1. **相依**：在 proto8 跑 `python3 install.py --check`（Python ≥ 3.11、只用標準庫）：必需 g++ ≥ 10、gcc、make、ar，缺了退 1；選配工具（git、tmux、bwrap、s6…）只列表、不擋。11-17 起不用 CMake、vcpkg（nlohmann json 是收進 repo 的單檔 `proto8/cpp/third_party/nlohmann/json.hpp`）。Python 選用模組清單在 `proto8/py/requirements-optional.txt`（現在只有 jsonschema；install.py 只檢查、不 pip）。
 2. 在 proto8 跑 `python3 install.py` 建一次（見 [testing「proto8」](testing.md#proto8)）：填 `proto8/bin/`（9 支 C++ 執行檔＋19 支 Python 指令入口）、`proto8/lib/`（`py/` 的抄本＋C++ 函式庫）與 `proto8/include/`，都不進 git。**執行期只認這三夾**：改了 `py/` 或 `cpp/` 要重跑 `install.py` 才生效（11-18 S3 起；不再「存檔即生效」）。
@@ -42,14 +62,14 @@
 
 ## 跨機、外部工具、模型端點
 
-**Windows 機**：使用者在 Windows 機（`C:\code\mine\simple_tools\aos`）工作時，這台有 WSL Ubuntu，實跑（build、proto8 的程式與試驗場）都在 WSL 那邊做（使用者 10-28：「這台有wsl ubuntu，可能之後都要在那邊做處理」）。WSL 裡的 clone 是 `~/repo/aos`（11-13 起唯一一份；`AOS_HOME` 指它的 `proto8`；樹的 stack 兩台都在 `~/aos-home/.stack/procs/repo-aos`（公司那台 11-24 起、家機 11-24 晚起，repo 裡都已經沒有 `.stack`），每台各有各的，見[每台設定說明書](dev-env/03-換機.md)）。**不要在 `/mnt/c` 底下跑**：那裡每個檔都帶 `+x`，aos-exec 會把 JSON 當可執行檔（N-61）。從 Windows 端經 `\\wsl.localhost\Ubuntu\…` 改檔會把 `+x` 弄掉，改完要在 WSL `chmod +x`。
+**Windows 機**：使用者在 Windows 機（`C:\code\mine\simple_tools\aos`）工作時，這台有 WSL Ubuntu，實跑（build、proto8 的程式與試驗場）都在 WSL 那邊做（使用者 10-28：「這台有wsl ubuntu，可能之後都要在那邊做處理」）。WSL 裡的 clone 是 `~/repo/aos`（11-13 起唯一一份；proto8 那一代 `AOS_HOME` 指它的 `proto8`（12-11 的筆記這台也用 `~/aos9`，現況沒查）；樹的 stack 兩台都在 `~/aos-home/.stack/procs/repo-aos`（公司那台 11-24 起、家機 11-24 晚起，repo 裡都已經沒有 `.stack`），每台各有各的，見[每台設定說明書](dev-env/03-換機.md)）。**不要在 `/mnt/c` 底下跑**：那裡每個檔都帶 `+x`，aos-exec 會把 JSON 當可執行檔（N-61）。從 Windows 端經 `\\wsl.localhost\Ubuntu\…` 改檔會把 `+x` 弄掉，改完要在 WSL `chmod +x`。
 
 <!-- wf-nav -->
 | 分檔 | 涵蓋段落 |
 |---|---|
-| [01-跨機與外部工具](dev-env/01-跨機與外部工具.md) | 跨機 / 離線差異；外部工具與 env var |
+| [01-跨機與外部工具](dev-env/01-跨機與外部工具.md) | 跨機 / 離線差異（樹的部分是 proto8 那一代）；外部工具與 env var |
 | [02-模型端點](dev-env/02-模型端點.md) | 模型端點（2026-09-25 定，10-10 核對） |
-| [03-換機](dev-env/03-換機.md) | 每台怎麼設、怎麼起樹（11-22，11-23 改成 stack 不跟著機器搬）：每台要有什麼、`.zshrc`／`.bashrc` 怎麼寫、起 llm kernel 與 `.stack` 的根、核對、常見錯誤 |
+| [03-換機](dev-env/03-換機.md) | proto8 那一代（`~/aos-home`，家機的已不在）：每台怎麼設、怎麼起樹（11-22，11-23 改成 stack 不跟著機器搬）：每台要有什麼、`.zshrc`／`.bashrc` 怎麼寫、起 llm kernel 與 `.stack` 的根、核對、常見錯誤 |
 
 ## 交接
 
