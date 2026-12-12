@@ -1,0 +1,24 @@
+#!/bin/bash
+# quotes-committed: after handing in a quote, check that segment N really is in git -- the first "anchor" tried on our own
+# rules (user 12-13 paragraphs 512, 515): the rule "commit-request saying Unchanged is not the same as handed in; a new part
+# must go in with the entry file" was broken twice on 12-12. One check after the fact, nothing is changed.
+# usage: quotes-committed N [N2 ...]      exit 0: every N is in HEAD, word for word as in the working tree, and nothing
+#                                         of the quotes is left uncommitted; exit 1: not so (one line each says what)
+set -u
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+top=$(git -C "$here" rev-parse --show-toplevel) || { echo "quotes-committed: error: not in a git repo" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: quotes-committed N [N2 ...]" >&2; exit 2; }
+tmp=$(mktemp -d) || exit 2; trap 'rm -rf "$tmp"' EXIT
+rc=0
+# the quotes as HEAD has them (the entry file and the parts), unpacked beside nothing else
+git -C "$top" -c core.quotepath=off archive HEAD -- proto9/spec/aos-原話.md proto9/spec/aos-原話 2>/dev/null | tar -x -C "$tmp" 2>/dev/null \
+  || { echo "quotes-committed: error: HEAD has no proto9/spec/aos-原話" >&2; exit 2; }
+left=$(git -C "$top" -c core.quotepath=off status --short -- proto9/spec/aos-原話.md proto9/spec/aos-原話)
+if [ -n "$left" ]; then rc=1; echo "NOT-COMMITTED: the quotes have changes git does not hold yet:"; echo "$left" | sed 's/^/    /'; fi
+for n in "$@"; do
+  w=$("$here/quotes" get "$n" 2>&1) || { rc=1; echo "MISSING-HERE: segment $n is not in the working tree: $w"; continue; }
+  h=$("$here/quotes" --root "$tmp/proto9/spec" get "$n" 2>&1) || { rc=1; echo "MISSING-IN-GIT: segment $n is in the working tree but not in HEAD"; continue; }
+  if [ "$w" = "$h" ]; then echo "OK: segment $n is in HEAD ($(git -C "$top" log -1 --format=%h -- proto9/spec/aos-原話.md proto9/spec/aos-原話)), same as the working tree"
+  else rc=1; echo "DIFFERS: segment $n in HEAD is not the same as in the working tree"; fi
+done
+exit $rc
