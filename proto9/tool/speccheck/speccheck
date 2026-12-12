@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+# speccheck: read-only checks over the aos spec folder (proto9/spec/aos); prints one problem a line, exit 1 when there is an error.
+"""usage: speccheck [--root DIR] [--scan DIR] [--only CATS] [--warn CATS] [--strict] [--all] [--json]
+
+Each problem is one line: SEVERITY CODE FILE:LINE MESSAGE (SEVERITY is error or warning), then one
+"summary CATEGORY: ..." line per category and "TOTAL: N errors, M warnings". Exit 0 when there is no
+error (warnings do not count), 1 when there is one, 2 on bad arguments.
+
+categories (all by default; --only and --warn take a comma list of categories or exact codes):
+  versions   the header 'aos <name> x.y.z（需要 ...）' of each spec is the only source of its version: the
+             tables of README.md and ext/README.md (版號 / 最後一版 and 需要 columns), and any other
+             '<name> x.y.z' in the folder (map/history/ left out), must match it
+  needs      every '需要 X ≥ a.b.c' names a spec that is there, not removed, and at least a.b.c;
+             specs that need each other round a cycle are warnings
+  numbering  the rules ('N.' at the rule indent) of each spec run 1, 2, 3 ...; a missing number must be
+             listed as removed; a number twice is an error unless allow-dup.tsv lists it; a part's first
+             line ('第a～b條') says what it holds
+  map        map/<spec>.md keys its 每條的出處 section by current rule numbers; nothing laid out by old
+             versions outside map/history/; map/history/ files say 凍結 at the top; warnings unless --strict
+  links      relative links and #anchors inside the spec folder lead somewhere
+  citations  '<spec> rule N', '<spec> 第N條', '<spec> x.y.z rule N', old names ('call rule N', '呼叫第N條')
+             in the scan folder (programs, tests, docs, specs; not archive/, user-advice/, aos-原話,
+             out.txt, scratch, map/history/): the rule must be there and not removed; an old version,
+             an old name or pre-split numbering ('agent舊第N條') is a warning. Printed short: at most 20
+             lines per code, unless --all
+
+The spec folder: --root, else proto9/spec/aos of the repo this program is in. The scan folder for
+citations: --scan, else two levels above the root when the root is .../spec/aos, else the root."""
+import argparse
+import os
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from aosspeccheck import c_cites, c_links, c_map, c_numbering, c_versions  # noqa: E402
+from aosspeccheck.model import RULE_RE, Model  # noqa: E402
+from aosspeccheck.report import CATEGORIES, Report  # noqa: E402
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="speccheck", description="Read-only checks over the aos spec folder.",
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
+    p.add_argument("--root", help="the spec folder (default: proto9/spec/aos of this repo)")
+    p.add_argument("--scan", help="the folder searched for rule citations (default: see below)")
+    p.add_argument("--only", help="run only these categories (comma list)")
+    p.add_argument("--warn", help="make these categories or codes warnings (comma list)")
+    p.add_argument("--strict", action="store_true", help="map problems are errors, not warnings")
+    p.add_argument("--all", action="store_true", help="print every citation problem, not 20 per code")
+    p.add_argument("--json", action="store_true", help="print JSON instead: root, scan, errors, warnings, counts, issues")
+    p.add_argument("--names", default=os.path.join(HERE, "names.tsv"), help="names, old names and per-part numbering (default: names.tsv here)")
+    p.add_argument("--allow-dup", default=os.path.join(HERE, "allow-dup.tsv"), help="rule numbers allowed twice (default: allow-dup.tsv here)")
+    p.add_argument("--rule-re", default=RULE_RE, help="the regex of a rule line; groups indent and n (default: %(default)s)")
+    p.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="leave out of the citation scan (path relative to the scan folder; repeatable)")
+    return p
+
+
+def split(arg, p):
+    if not arg:
+        return None
+    out = [x.strip() for x in arg.split(",") if x.strip()]
+    for x in out:
+        if x.split(".")[0] not in CATEGORIES:
+            p.error("unknown category %r (one of %s)" % (x, ", ".join(CATEGORIES)))
+    return out
+
+
+def main():
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    p = parser()
+    a = p.parse_args()
+    only = split(a.only, p)
+    if only and any("." in x for x in only):
+        p.error("--only takes categories, not codes")
+    warn = split(a.warn, p)
+    root = os.path.abspath(a.root or os.path.join(HERE, "..", "..", "spec", "aos"))
+    if not os.path.isdir(root):
+        print("speccheck: error: RootMissing no folder %s" % root, file=sys.stderr)
+        return 2
+    if a.scan:
+        scan = os.path.abspath(a.scan)
+    else:
+        rp = os.path.realpath(root)
+        scan = os.path.dirname(os.path.dirname(rp)) if rp.endswith(os.path.join("spec", "aos")) else root
+    if not os.path.isdir(scan):
+        print("speccheck: error: ScanMissing no folder %s" % scan, file=sys.stderr)
+        return 2
+    base = scan if (os.path.realpath(root) + os.sep).startswith(os.path.realpath(scan) + os.sep) else root
+    m = Model(root, a.names, a.allow_dup, a.rule_re)
+    for f, ln, msg in m.config_problems:
+        print("speccheck: warning: %s:%d %s" % (os.path.basename(f), ln, msg), file=sys.stderr)
+    rep = Report(base, only, warn, a.strict)
+    if rep.wants("versions") or rep.wants("map"):
+        c_versions.check_versions(m, rep)
+    if rep.wants("needs"):
+        c_versions.check_needs(m, rep)
+    if rep.wants("numbering"):
+        c_numbering.check(m, rep)
+    if rep.wants("map"):
+        c_map.check(m, rep)
+    if rep.wants("links"):
+        c_links.check(m, rep)
+    if rep.wants("citations"):
+        files, found = c_cites.check(m, rep, scan, a.exclude)
+        rep.notes["citations"] = "%d citations in %d files read" % (found, files)
+    print(rep.json(root, scan) if a.json else rep.text(a.all))
+    return 1 if rep.errors() else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

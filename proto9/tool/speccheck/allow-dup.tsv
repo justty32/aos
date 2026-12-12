@@ -1,0 +1,3 @@
+# allow-dup.tsv: rule numbers that may appear twice in a file. FILE (relative to the spec folder)<TAB>NUMBER<TAB>REASON.
+base/01-概念.md	1	一、概念 is the user's own text, kept word for word (plan 006 rule 1): "aos基礎規範v0.1" numbers 1-2, then the next block numbers 1-2 again
+base/01-概念.md	2	the same: the second block of 一、概念 starts again at 1

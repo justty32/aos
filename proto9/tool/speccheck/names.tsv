@@ -1,0 +1,29 @@
+# names.tsv: names the specs go by besides the ones speccheck reads from the headers and file names, old names, and specs numbered per part.
+# One line each, tab-separated: KIND<TAB>NAME<TAB>TARGET[<TAB>NOTE]. TARGET is a spec id (the file name without .md: agent, req, ext/compact) or a unit id from a unit line.
+#   unit   FILE (relative to the spec folder) numbers its rules on its own, as unit TARGET
+#   alias  NAME means TARGET
+#   old    NAME is an old name of TARGET; a citation with it is a warning that says NOTE (what to call it now)
+# Read from a header on their own: the name after "aos" (also with "aos" when it is written without a blank), the file name, "擴充 <short>" and "extension <short>" for ext/, the last word of "... 擴充 X" and "... 子領域 X".
+
+unit	base/01-概念.md	base・概念
+unit	base/02-操作.md	base・操作
+unit	base/03-版本號.md	base・版本號
+alias	基礎通用規範・概念	base・概念
+alias	基礎通用規範・操作	base・操作
+alias	基礎操作	base・操作
+alias	操作	base・操作
+alias	基礎通用規範・版本號	base・版本號
+alias	版本號	base・版本號
+alias	agent 本體主線	agent
+alias	agent規範・執行中的本體	agent
+alias	request spec	req
+alias	llm interface	llm
+alias	hook interface	hook
+alias	webchat interface	webchat
+alias	llm-kernel	llm-kernel
+
+old	call	req	請求規範 / request spec, same rule numbers
+old	base call	req	請求規範 / request spec, same rule numbers
+old	base spec call	req	請求規範 / request spec, same rule numbers
+old	呼叫	req	請求規範, same rule numbers
+old	基礎通用規範・呼叫	req	請求規範, same rule numbers
