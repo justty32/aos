@@ -38,7 +38,7 @@
 ## 現況（2026-12-12 10:45，家機 Manjaro；細節以 `wf/HANDOFF.md` 最上面為準）
 
 - 我是 `~/aos9` 裡 kernel `main` 的 `eca-claude`（工作夾 `~/repo/aos`）。**12-12 起我和 kernel `alt` 的 `eca-claude` 是公司外的保險**（原話第 428 段）；更外一層是 aos 體系外的 claude session（跨 session 訊息找得到，自稱 aos9-f3，cwd `~/aos9`）。上面「我是誰、在哪」是公司那台 11-23 寫的，家機不適用。
-- **公司**（原話第 428～433 段，`proto9/spec/aos-原話/第423段起.md`）：第 433 段他改了——`co-main`、`co-alt` 拿掉（已停、已刪）；kernel `main` 底下掛了 kernel `repo-aos`（專門處理 `~/repo/aos`），它底下掛 eca `main`（根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`，cwd `~/repo/aos`，筆記 `wf/ws/main/notes.md`，畫面還沒開過）。範本在 `~/aos9/run/src/{repo-aos,main}`（`main` 的 `agent/`、`eca/` 是從 `home-20261212b` 抄的，換版要重抄）。alt 那邊沒掛（他只說 main）。手冊正本 `wf/company/README.md` 第 0 節是現況。公司那台的 `cmain`、`calt` 還沒開。`~/aos9/home` → `home-20261212b`。
+- **公司**（原話第 428～433 段，`proto9/spec/aos-原話/第423段起.md`）：第 433 段他改了——`co-main`、`co-alt` 拿掉（已停、已刪）；kernel `main` 底下掛了 kernel `repo-aos`（專門處理 `~/repo/aos`），它底下掛 eca `main`（根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`，cwd `~/repo/aos`，筆記 `wf/ws/main/notes.md`，畫面還沒開過）。範本在 `~/aos9/run/src/{repo-aos,main}`（`main` 的 `agent/`、`eca/` 是從 `home-20261212b` 抄的，換版要重抄）。alt 那邊 10:53 也掛了（第 434 段）：`~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/alt`，帳號 `~/.claude-alt`，筆記 `wf/ws/alt/notes.md`，範本 `~/aos9/run/src/alt`。手冊正本 `wf/company/README.md` 第 0 節是現況。公司那台的 `cmain`、`calt` 還沒開。`~/aos9/home` → `home-20261212b`。
 - **在跑**：沒有。量額度工具交了：`proto9/experiments/agent-1207/eca-usage [-t S] X`（X＝畫面開著且閒著的 Claude Code eca；印一行 JSON：各窗標題、已用百分比、重置時間；忙就拒絕、不送鍵）。真機對 `co-main` 那隻驗過（88%／83%）。**還沒裝進 `~/aos9/home`**（現在要從 repo 路徑跑，帶 `AOS_HOME=~/aos9/home`）；裝要重起，等他說。他 10:42 說我這邊差不多就停手、他去跟 alt 說話——**不開新工作**。
 - 同題的檔（都在 `wf/ws/eca-aos/`）：`公司repo副本-調查-1212.md`、`skyrim成本與體制-調查-1212.md`、`公司與成本-過去找到的-1212.md`、`一人公司手冊-草稿-1212.md`。
 - 還沒實測：`/clear` 後新 hook 有沒有把新 session id 寫回 `~/aos9/run/main/kernel/procs/eca-claude/eca/session.json`（壓縮不換 id，10:04 看過一致）。
@@ -75,3 +75,4 @@
 - 10:42　他：「都好了。對了，那你這邊等差不多了，我就要讓你停手，然後跑去跟alt說話了。」體系外備援回報四個 kernel 都 running、cwd 與帳號設定都對。現況一節改寫。
 - 10:45　量額度工具那條線交回：`eca-usage`、`ecausage.py`、`tests/22b-usage.sh`（35 項），整套 `run.sh` 它報 2073 過、1 錯（27.6 原本就有）。我對真的 `co-main` 畫面跑一次：rc 0，讀到「Current week (all models) 88%」「Current week (Fable) 83%」，面板有關掉。交件。
 - 10:47　他：「Hmmm，不對，co-main/co-alt都拿掉吧。main/alt就夠了。然後你在main掛一個kernel，這個kernel就是專門處理repo/aos的。然後在這個kernel底下再去掛一個main。對了，告訴我那個fuse腳本怎麽用。」→ 原話第 433 段。`co-*` 兩個 kernel `ctl stop` 後連 `.env`、夾一起刪；repo 裡 `wf/ws/co-main/`、`wf/ws/co-alt/` 刪掉。10:49 掛 `repo-aos`（kernel）與它底下的 `main`（eca），都 running；`wf/ws/main/notes.md` 最上面替它寫了一段開場。fuse 腳本＝`proto9/tool/p9ft/p9ft.sh`，用法回給他了。
+- 10:52　他：「alt那邊也掛。」→ 原話第 434 段；10:53 掛好，兩層都 running，eca 行程帶著 `CLAUDE_CONFIG_DIR=~/.claude-alt`。兩隻成員的畫面都還沒開過。
