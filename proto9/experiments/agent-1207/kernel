@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock; exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill); nobody opened a log for it, so it joins its own stdout and stderr to K/log (kernel rule 29, proc rule 12); with no argv and AOS_PROC_SELF=K (kernel exec of a source folder whose .exec links here, e.g. defs/kernel) it is a proc under another kernel: its log was opened by that one, it is put to sleep and woken with the tree under it (user 12-09 paragraph 297); every reply ends with the trailer "\0exit N\n" (call rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (call rule 3). Also ext (extdom.py, user 12-09 paragraphs 310-314): K ext ls (the domains on K: kernel) on K/.sock and K/ext/.sock; nothing can be taken on.
+# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel") and K/kernel/<sub>.sock; exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill); nobody opened a log for it, so it joins its own stdout and stderr to K/log (kernel rule 29, proc rule 12); with no argv and AOS_PROC_SELF=K (kernel exec of a source folder whose .exec links here, e.g. defs/kernel) it is a proc under another kernel: its log was opened by that one, it is put to sleep and woken with the tree under it (user 12-09 paragraph 297); every reply ends with the trailer "\0exit N\n" (call rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (call rule 3). Also ext (extdom.py, user 12-09 paragraphs 310-314): K ext ls (the domains on K: kernel) on K/.sock and K/ext/.sock; nothing can be taken on or off.
 import os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -28,6 +28,7 @@ k = kernlib.Kernel(K)
 STATE = os.path.join(K, 'state')
 PROC_USAGE = 'the proc calls here: state | status | log | ctl stop; ext ls'
 KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'eca'))     # K ext: the domains on K (12-09 paragraphs 313, 314)
+KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel (ext-common rule 4)
 
 
 def set_state(s):

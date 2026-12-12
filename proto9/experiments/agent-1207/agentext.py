@@ -1,4 +1,4 @@
-# agentext.py: how an agent plugs in ext (extdom.py; user 12-09 paragraphs 299, 309-314, 321-323, 333-340) and what each switch does -- a level for X and one for each subdomain registered in DOMS (agent, eca, wca; one place, paragraph 336). A start takes on what the list says (the source's on the first start of a level, after that the level's own register X/meta.json, X/<subdomain>/meta.json) and registers what it really took on (paragraph 340: the register is the result; what is there is told by what is there): X ext (agent always, eca when its llm is eca-llm, kernel when its kernel part is up), X agent ext (goal, compact, tools-call, llm-self, aos-mcp), X eca ext (eca-a2a, for an eca); ExtMixin (a mixin of agent.Agent): has_ext, the calls, X/ext/.sock, and the switches: kernel (X kernel ..., X/kernel/, AOS_KERNEL for its tools, the procs it started on stop and start; taken on while running: made and served at once), llm-self (AOS_AGENT_SELF for the llm), eca-a2a (eca-llm's own --a2a-unlisted); goal, compact and tools-call are switched where their calls are (agentcalls, agenttools).
+# agentext.py: how an agent plugs in ext (extdom.py; user 12-09 paragraphs 299, 309-314, 321-323, 333-340) and what each switch does -- a level for X and one for each subdomain registered in DOMS (agent, eca, wca; one place, paragraph 336). A start takes on what the list says (the source's on the first start of a level, after that the level's own register X/meta.json, X/<subdomain>/meta.json) and registers what it really took on (paragraph 340: the register is the result; what is there is told by what is there): X ext (agent always, eca when its llm is eca-llm, kernel when its kernel part is up), X agent ext (goal, compact, tools-call, llm-self, aos-mcp), X eca ext (eca-a2a, for an eca); ExtMixin (a mixin of agent.Agent): has_ext, the calls, X/ext/.sock, and the switches: kernel (X kernel ..., X/kernel/, AOS_KERNEL for its tools, the procs it started on stop and start; taken on while running: made and served at once, the ones it put to sleep woken; taken off: stopped at once, its procs put to sleep, X/kernel/ kept), llm-self (AOS_AGENT_SELF for the llm), eca-a2a (eca-llm's own --a2a-unlisted); goal, compact and tools-call are switched where their calls are (agentcalls, agenttools); ext rm (user 12-11 paragraphs 417, 418): agent, eca, wca cannot be taken off, goal is cleared first, and what still needs the one taken off is said in one more line.
 import os
 
 import kernlib
@@ -30,6 +30,10 @@ register('eca', ('eca-a2a',), here=lambda a: a.eca_cli() is not None, absent='it
 register('wca', (), here=lambda a: a.wca_llm() is not None, absent='its llm is not webchat-llm with llm-self')
 TOP = ('kernel',)    # X ext: what can be taken on beside the subdomains (kernel, agentext's own below)
 UNLISTED = '--a2a-unlisted'     # eca-llm's own flag (ours): eca-a2a is not in the source's eca ext list
+WCA_LLM = 'webchat-llm'         # agentwca.LLM_NAME (a wca's llm, wca rule 1)
+FIXED_WHY = {'agent': 'it is this agent itself',     # X ext rm agent|eca|wca (agent rule 61; ext-common rule 7)
+             'eca': 'it is an eca while its llm is eca-llm, as it is; to stop being one, change the llm',
+             'wca': 'it is a wca while its llm is webchat-llm with llm-self; to stop being one, change the llm'}
 CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
 
 
@@ -74,10 +78,33 @@ class ExtMixin:
         top = ExtList('X', TOP, lst('X'), self.cv, can_add, self.save, meta=m.get('X'), fixed=tuple(DOMS),
                       base=lambda: [n for n in DOMS if self.ext_here(n)])
         top.on_add['kernel'] = self.kernel_take_on
+        top.on_rm['kernel'] = self.kernel_take_off         # outside the lock: putting its procs to sleep takes up to 5 s
+        top.why_fixed.update(FIXED_WHY)
         self.extd = {'X': top}
         for n, d in DOMS.items():
             self.extd[n] = ExtList(n, d.known, lst(n), self.cv, can_add, self.save, meta=m.get(n))
+        ag = self.extd['agent']
+        ag.on_rm_locked['goal'] = self.goal_take_off       # under the lock: no goal set between clearing it and the rm
+        ag.notes.update({'tools-call': self.note_tools_call, 'llm-self': self.note_llm_self,
+                         'compact': self.note_compact})
         return self.extd
+
+    # ----- what X agent ext rm says once it is off (ext-common rule 4: not checked, said; user 12-11 paragraph 417) -----
+    def note_tools_call(self):
+        return 'aos-mcp needs tools-call: the calls it makes fail from now on' if self.has_ext('aos-mcp') else ''
+
+    def note_llm_self(self):
+        with self.cv:
+            llm = list(self.llm)
+        if llm and os.path.basename(llm[0]) == WCA_LLM:       # wca rule 15: no llm-self, no wca (wca_llm() says so already)
+            return 'a wca needs llm-self: this agent is no wca from now on ("X wca ..." fails)'
+        if self.eca_cli() is not None:
+            return 'eca-llm needs llm-self: from its next call it gets no AOS_AGENT_SELF (no kept conversation, no tools)'
+        return ''
+
+    def note_compact(self):
+        return ('a wca needs compact for an over-long turn: from now on such a turn is retried without compacting, then cut'
+                if self.wca_llm() is not None else '')
 
     def ext_call(self, level, argv, out):
         """The thin entry: "ext ..." at X, "<subdomain> ext ..." (agentcalls)."""
@@ -97,9 +124,32 @@ class ExtMixin:
             if self.kernel_open():
                 self.kernel_serve()
                 self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
+                self.kernel.wake_all()      # as-kernel rule 3: taken off and back, the ones it put to sleep wake
         except OSError as e:
             return f'its kernel part could not be made ({e})'
         log('ext add: kernel (a kernel from now on)')
+        return ''
+
+    def kernel_take_off(self):
+        """X ext rm kernel (ExtList on_rm, before it is unregistered; as-kernel rule 3, kernel rule 24 "when the kernel
+        stops"): taken off first under the lock (no X kernel ... starts a proc from then on: those go through X/.sock,
+        not X/kernel/), then stopped: X/kernel/*.sock go, the procs it runs go to sleep (up to 5 s); X/kernel/ stays.
+        When stopping it fails it is put back, serving again. -> '' or why not."""
+        with self.cv:
+            k, self.kernel = self.kernel, None
+        if k is None:
+            return ''       # not one (an rm at the same time took it off)
+        try:
+            n = k.shutdown()
+        except OSError as e:
+            with self.cv:
+                k.closed, self.kernel = False, k
+            try:
+                k.serve()
+            except OSError:
+                pass
+            return f'its kernel part could not be stopped ({e})'
+        log(f'ext rm: kernel (no kernel from now on; {n} put to sleep)')
         return ''
 
     def ext_load(self):

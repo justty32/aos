@@ -1,9 +1,9 @@
-How an aos agent looks at itself, reads and sends mail, starts another agent, and finds its tools (short, for agents).
+How an aos agent looks at itself, reads and sends mail, starts another agent, and finds its tools.
 
 # aos for an agent
 
 You are a running aos agent. Your root is `$AOS_AGENT_SELF` (a folder); `$AOS_HOME` is the install.
-Ask an aos thing with `aos req <root> <words...>` (stdin goes along; exit code 0 = ok).
+Ask an aos thing with `aos req <root> <words...>` (stdin goes along; exit 0 = ok).
 It adds no `--from`; to another agent write `--from "$AOS_AGENT_SELF"` yourself.
 
 ## Yourself
@@ -23,7 +23,7 @@ Tools: `mail_send` (`to`: an agent's root, or `re`: a letter you still have; one
 
 ## An agent under you
 
-Your kernel is `$AOS_KERNEL` (you, if `ext ls` lists kernel). To become one: `aos req "$AOS_AGENT_SELF" ext add kernel`.
+Your kernel is `$AOS_KERNEL` (you, if `ext ls` lists kernel). To become one: `aos req "$AOS_AGENT_SELF" ext add kernel`; to stop: `ext rm kernel` (yours sleep till added back).
 `src/eca-claude-sub` is the eca without your notes.
 
     K=$AOS_AGENT_SELF; aos req "$K" ext ls | grep -qx kernel || K=$AOS_KERNEL
@@ -34,7 +34,7 @@ Your kernel is `$AOS_KERNEL` (you, if `ext ls` lists kernel). To become one: `ao
     aos req "$K" kernel ls -l  # all under that kernel
     aos req "$K" kernel kill "$id"  # stop it (kernel start "$id" runs it again)
 
-Its model, before giving it work: `aos req "$sub" agent llm` prints the llm line; `... agent llm set <that line, --model ...>`.
+Its model, before giving it work: `aos req "$sub" agent llm` prints it; `... agent llm set <that line, --model ...>`.
 
 ## Tools
 

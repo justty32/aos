@@ -1,9 +1,10 @@
-# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). Each level has a .aosm of its own whose "meta" points at that level's meta (a source folder's and a running thing's alike); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>; what taking one on does is the owner's, e.g. the agent makes its kernel part for kernel, and only what was taken on is registered). It knows nothing of agents; the plain kernel uses it too.
+# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). Each level has a .aosm of its own whose "meta" points at that level's meta (a source folder's and a running thing's alike); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>, ext rm <name> (user 12-11 paragraph 417); what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain kernel uses it too.
 import json, os, threading
 
 import aoslib as L
 
-USAGE = 'ext ls | ext add <name>   (what the level under it carries; add takes one on now and registers it)'
+USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '
+         'rm takes one off now and registers that)')
 AOSM = {'meta': 'meta.json'}       # a running thing's level: its .aosm points at its own meta.json (ext-common rule 6)
 
 
@@ -41,7 +42,7 @@ def read_ext(d, level):
 # ----- the running thing's own copy, the register (ext-common rules 6, 7; user 12-09 paragraphs 321-323, 335, 340): one
 # meta.json a level, keys "ext" (all it carries now), "ext-original" (what it had on its first start), "ext-added" (taken
 # on later), "ext-deleted" (gone since). Written after a thing is taken on; what is there is told by what is there, not
-# by this file. Where: X's own list in X/meta.json (paragraph 333), a domain's in X/<domain>/meta.json, each with the
+# by this file. Taken off (rm): out of "ext", into "ext-deleted"; "ext-original" and "ext-added" stay as they are. Where: X's own list in X/meta.json (paragraph 333), a domain's in X/<domain>/meta.json, each with the
 # level's .aosm beside it (paragraph 339).
 KEYS = ('ext', 'ext-original', 'ext-added', 'ext-deleted')
 
@@ -141,12 +142,17 @@ class ExtList:
     was taken on (changed in place); base(): what is there anyway, not kept in the list (e.g. "agent" for a running
     agent); fixed: names known here that cannot be taken on while running; lock; on_add: {name: fn() -> '' or why it
     could not be taken on}, run before it is registered; can_add(): '' or why nothing can be added now; after(): run after
-    every call (e.g. save); meta: (path or None, doc[, tmpdir]) of the register (rule 6), written once it was taken on."""
+    every call (e.g. save); meta: (path or None, doc[, tmpdir]) of the register (rule 6), written once it was taken on.
+    Taking off (ext-common rule 4; user 12-11 paragraph 417): on_rm: {name: fn() -> '' or why it could not be taken off},
+    run outside the lock before it is unregistered (one that takes long, e.g. a kernel putting its procs to sleep);
+    on_rm_locked: the same, run under the lock together with unregistering it (nothing can come in between); notes:
+    {name: fn() -> '' or one more line said once it was taken off (who still needs it)}; why_fixed: {name: why it cannot
+    be taken off}, for the fixed and base names (the owner fills it; nothing here knows what they are)."""
 
     def __init__(self, level, known, items, lock=None, can_add=None, after=None, base=None, fixed=(), meta=None):
         self.level, self.known, self.items = level, tuple(known), items
         self.lock = lock or threading.RLock()
-        self.on_add = {}
+        self.on_add, self.on_rm, self.on_rm_locked, self.notes, self.why_fixed = {}, {}, {}, {}, {}
         self.can_add, self.after, self.base, self.fixed = can_add, after, base, tuple(fixed)
         self.meta = meta
 
@@ -181,14 +187,51 @@ class ExtList:
                     write_meta(p, doc, *self.meta[2:])
         return 0, f'carries {name} now'
 
+    def rm(self, name):
+        """-> (rc, text): 0 taken off now and unregistered (into "ext-deleted"), or not carried; 1 cannot be taken off (a
+        fixed or base name), not known here, cannot now (stopping), or taking it off failed (nothing changed). Taken off
+        first, unregistered only once it is off (ext-common rules 4, 7); the source folder is not written."""
+        with self.lock:
+            base = list(self.base()) if self.base else []
+        if name in self.fixed or name in base:
+            why = self.why_fixed.get(name) or 'it is there anyway at this level'
+            return 1, f'ext rm: {name} cannot be taken off ({why}); nothing done'
+        if name not in self.known:
+            return 1, (f'ext rm: "{name}" is not known at this level ({self.level}; known: '
+                       f'{", ".join(self.known + self.fixed) or "none"}); nothing done')
+        with self.lock:
+            if name not in self.items():
+                return 0, f'it does not carry {name}'
+            why = self.can_add() if self.can_add else ''
+        if not why and self.on_rm.get(name):
+            why = self.on_rm[name]()        # take it off first (paragraph 340, the other way round)
+        if why:
+            return 1, f'ext rm: {why}; nothing changed'
+        with self.lock:
+            if self.on_rm_locked.get(name) and name in self.items():
+                why = self.on_rm_locked[name]()
+                if why:
+                    return 1, f'ext rm: {why}; nothing changed'
+            if name in self.items():
+                self.items().remove(name)
+            if self.meta:
+                p, doc = self.meta[:2]
+                enlist(doc, self.names())
+                if name not in names_of(doc.get('ext-deleted')):     # one put into "ext" by hand while it was stopped
+                    doc['ext-deleted'] = names_of(doc.get('ext-deleted')) + [name]
+                if p:
+                    write_meta(p, doc, *self.meta[2:])
+        note = self.notes[name]() if self.notes.get(name) else ''
+        return 0, f'took off {name}' + (f'\n{note}' if note else '')
+
     def call(self, argv, out):
-        """ls | add <name> (argv after "ext")."""
+        """ls | add <name> | rm <name> (argv after "ext")."""
         try:
             if argv == ['ls']:
                 out.write(''.join(n + '\n' for n in self.names()))
                 return 0
-            if len(argv) == 2 and argv[0] == 'add':
-                rc, text = self.add(argv[1])
+            if len(argv) == 2 and argv[0] in ('add', 'rm'):
+                rc, text = (self.add if argv[0] == 'add' else self.rm)(argv[1])
                 out.write(L.err_text(text) if rc else text + '\n')
                 return rc
             raise L.UsageError(f'usage: {self.level + " " if self.level != "X" else ""}{USAGE}')

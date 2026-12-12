@@ -68,6 +68,7 @@ class Kernel(KernelCalls):
         self.lock = threading.RLock()
         self.procs = {}
         self.servers = []
+        self.closed = False      # set by shutdown: no proc starts from then on (one already inside a call is refused too)
         self.load()
 
     def log(self, msg):
@@ -127,8 +128,13 @@ class Kernel(KernelCalls):
 
     def shutdown(self, extra_servers=()):
         """Stop taking calls (let the replies being sent end, at most 1 s), then put every proc we run to sleep (SIGTERM,
-        5 s, SIGKILL; all at once) and mark it sleeping, so the next start wakes it."""
+        5 s, SIGKILL; all at once) and mark it sleeping, so the next start wakes it. No proc starts once this began (a
+        call already in flight is refused); the K/kernel/*.sock entries go with the servers. -> how many were put to
+        sleep."""
+        with self.lock:
+            self.closed = True
         L.stop_serving_all(list(self.servers) + list(extra_servers), 1)
+        self.servers = []
         with self.lock:
             run = [(i, e) for i, e in self.procs.items() if e['kind'] == 'exec' and e['status'] == 'running']
             for _, e in run:
@@ -143,6 +149,7 @@ class Kernel(KernelCalls):
                 e['status'] = 'sleeping'
         self.save()
         self.log('stopped' + (f' ({len(run)} put to sleep)' if run else ''))
+        return len(run)
 
     # ----- running a proc -----
     def new_id(self, base):
@@ -159,6 +166,8 @@ class Kernel(KernelCalls):
         The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. -> (exit code, English)."""
         with self.lock:
             e = self.procs[pid_]
+            if self.closed:
+                return 1, f'{pid_} not started: this kernel is stopping (stopped, or taken off with ext rm kernel)'
             proc = os.path.join(self.pdir, pid_)
             m, why = exec_of(e['target'])
             if not m:

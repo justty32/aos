@@ -49,6 +49,15 @@ class GoalMixin:
                 del self.tools['goal_done']
                 self.descs.pop('goal_done', None)
 
+    def goal_take_off(self):
+        """X agent ext rm goal (agent rule 61; user 12-11 paragraph 418, choice a): a goal there is cleared as goal clear
+        does (the goal, its hook and its tool go), then goal is taken off; added back it has no goal. Run under the lock
+        with unregistering it (ExtList.on_rm_locked), so no goal set comes in between. -> ''."""
+        with self.cv:
+            if self.goal is not None:
+                self.goal_clear()
+        return ''
+
     def goal_remind(self, tools=0):
         """v0.1.7 `goal remind [--tools K]` (the done hook calls it with the event's "tools"; people may too, K = 0):
         K > 0 = progress: the count in a row goes back to 0, and it reminds all the same (user-advice 12-07, part 82: 5th
