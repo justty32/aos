@@ -1,9 +1,11 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spool where the .exec puts a letter while the agent is stopped or asleep (X/agent/mail/spool/, one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58), and the English of "X is not running".
-import json, os, time, unicodedata
+# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spools where the door and the .exec put a letter while the agent is stopped or asleep (X/agent/mail/door/spool/, line alt-door-1212, and X/agent/mail/spool/; one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58, reading them as input nobody vouches for: spool_take), the size limit of a letter through the door, and the English of "X is not running".
+import json, os, stat, time, unicodedata
 
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
 MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # mail rule 2
 TOPIC_MAX = 80        # mail rule 2: "topic" is one line, not empty, at most 80 characters
+MAIL_MAX = 1 << 20    # ours (line alt-door-1212): a letter through the door, or a file in the spool, is at most 1 MiB
+OLD_DOT = 3600        # ours: a name starting with "." in the spool (a temp file) older than this many seconds is taken away
 
 
 def is_ctl(c):
@@ -49,6 +51,14 @@ def spool_dir(X):
     return os.path.join(X, 'agent', 'mail', 'spool')
 
 
+def door_spool_dir(X):
+    return os.path.join(X, 'agent', 'mail', 'door', 'spool')
+
+
+def too_big_why():
+    return f'the letter is larger than {MAIL_MAX} bytes (the limit of a letter through the mail door)'
+
+
 def check_letter(raw, new=True):
     """mail rule 4 (put's check): readable as a JSON object, has every key rule 2 says it must, status one of the six.
     "to" is not compared. Ours on top (the rule-2 shape, so ls stays one line a letter): "title" a string, one line, not
@@ -64,6 +74,8 @@ def check_letter(raw, new=True):
         d = json.loads(raw)
     except ValueError as e:
         return None, f'not JSON ({e})'
+    except RecursionError:      # nested too deep (a sender may write anything into the spool): not a letter
+        return None, 'not JSON (nested too deep)'
     if not isinstance(d, dict):
         return None, 'not a JSON object'
     miss = [k for k in MUST if k not in d]
@@ -84,10 +96,10 @@ def check_letter(raw, new=True):
     return d, None
 
 
-def spool_put(X, letter_bytes):
-    """Put a checked letter into X's spool: a temp file, then a rename (the agent skips names starting with "."); the
-    names sort in the order they came. -> the path."""
-    d = spool_dir(X)
+def spool_put(X, letter_bytes, d=None):
+    """Put a checked letter into X's spool (d, else X/agent/mail/spool): a temp file, then a rename (the agent skips
+    names starting with "."); the names sort in the order they came. -> the path."""
+    d = d or spool_dir(X)
     os.makedirs(d, exist_ok=True)
     name = f'{time.time_ns():020d}-{os.getpid()}.json'
     tmp = os.path.join(d, '.' + name + '.tmp')
@@ -97,12 +109,97 @@ def spool_put(X, letter_bytes):
     return os.path.join(d, name)
 
 
-def spool_files(X):
-    d = spool_dir(X)
+def _kind(mode):
+    for f, k in ((stat.S_ISDIR, 'a folder'), (stat.S_ISLNK, 'a symbolic link'), (stat.S_ISFIFO, 'a FIFO'),
+                 (stat.S_ISSOCK, 'a socket'), (stat.S_ISCHR, 'a device'), (stat.S_ISBLK, 'a device')):
+        if f(mode):
+            return k
+    return 'not a plain file'
+
+
+def spool_take(dirs, maxb=MAIL_MAX):
+    """Take out what is in the spool folders dirs, as input nobody vouches for (a proc shut in by a namespace may write
+    X/agent/mail/door/spool; line alt-door-1212): in the order of the names, all folders together; a name is only used
+    inside its folder (opened through the folder's fd); a link is not followed (O_NOFOLLOW), a FIFO does not block
+    (O_NONBLOCK), only a plain file is read, at most maxb bytes; each entry is taken away once looked at (unlink does
+    not follow a link; a folder is left, it is said once more each time). A name starting with "." is a temp file:
+    left, unless older than OLD_DOT. Yields (bytes, None) for a file read, (None, the English line for X/log) for one
+    that was not."""
+    fds, names = [], []
+    for d in dirs:
+        try:
+            fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError:
+            continue
+        fds.append(fd)
+        try:
+            names += [(n, fd) for n in os.listdir(fd)]
+        except OSError:
+            pass
     try:
-        return [os.path.join(d, n) for n in sorted(os.listdir(d)) if not n.startswith('.')]
+        for n, fd in sorted(names):
+            if n.startswith('.'):
+                try:
+                    st = os.lstat(n, dir_fd=fd)
+                    if not stat.S_ISDIR(st.st_mode) and time.time() - st.st_mtime > OLD_DOT:
+                        os.unlink(n, dir_fd=fd)
+                except OSError:
+                    pass
+                continue
+            got, why = _take_one(n, fd, maxb)
+            if got is None and why is None:
+                continue      # gone meanwhile (someone else took it)
+            yield got, why
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
+def _take_one(n, fd, maxb):
+    try:
+        f = os.open(n, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY, dir_fd=fd)
+    except FileNotFoundError:
+        return None, None
+    except OSError:      # a link (ELOOP), a socket (ENXIO), ...
+        try:
+            kind = _kind(os.lstat(n, dir_fd=fd).st_mode)
+        except OSError:
+            return None, None
+        f = None
+    raw = why = None
+    if f is not None:
+        try:
+            st = os.fstat(f)
+            if not stat.S_ISREG(st.st_mode):
+                kind = _kind(st.st_mode)
+            elif st.st_size > maxb:
+                why = f'deleted a letter it could not read (larger than {maxb} bytes)'
+            else:
+                raw = os.read(f, maxb + 1)
+                while len(raw) <= maxb:
+                    more = os.read(f, maxb + 1 - len(raw))
+                    if not more:
+                        break
+                    raw += more
+                if len(raw) > maxb:
+                    raw, why = None, f'deleted a letter it could not read (larger than {maxb} bytes)'
+        finally:
+            os.close(f)
+    if raw is None and why is None:
+        if kind == 'a folder':
+            try:
+                os.rmdir(n, dir_fd=fd)       # an empty one goes; one with something in it is left (and said again)
+            except OSError:
+                return None, 'spool: left a folder in it (not a letter; not empty, so not taken away)'
+            return None, 'spool: took away an empty folder (not a letter)'
+        why = f'spool: took away {kind} (not a letter; not followed, not read)'
+    try:
+        os.unlink(n, dir_fd=fd)      # the entry itself (a link goes, not what it points to)
+    except FileNotFoundError:
+        return None, None      # someone else took it
     except OSError:
-        return []
+        pass
+    return raw, why
 
 
 def not_running_text(X):

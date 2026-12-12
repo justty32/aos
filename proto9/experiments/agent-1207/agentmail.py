@@ -1,8 +1,8 @@
-# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start; 0.6.0, 0.7.0: no control characters in the topic, the title), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, taking in the spool, the new_mail event; the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
+# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start; 0.6.0, 0.7.0: no control characters in the topic, the title), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, the new_mail event (taking in the spool and the mail door: maildoor.py); the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
 import json, os, re
 
 import aoslib as L
-from mailspool import STATUSES, check_letter, plain, spool_files, title_ctl_why, topic_shown, topic_why
+from mailspool import STATUSES, check_letter, plain, title_ctl_why, topic_shown, topic_why
 
 PUT_TIMEOUT = 30        # ours (no spec): send waits at most 30 s for the receiver's put
 
@@ -24,30 +24,6 @@ class MailMixin:
         n = self.mail['next']
         self.mail['next'] = n + 1
         return n
-
-    def mail_take_spool(self):
-        """agent rule 58: take in what the .exec put in the spool (in the order it came). One it cannot read is deleted:
-        no number, no event, nobody told; one English line in X/log, the reason only (mail rule 5). -> the rows taken in."""
-        rows = []
-        for path in spool_files(self.proc):
-            try:
-                with open(path, 'rb') as fh:
-                    raw = fh.read()
-            except OSError:
-                continue
-            letter, why = check_letter(raw, new=False)      # put before: taken as the .exec took it (mail 0.6.0, 0.7.0 rule 4)
-            try:
-                os.unlink(path)
-            except OSError:
-                continue          # someone else took it
-            if why:
-                L.logline('mail', f'deleted a letter it could not read ({why.split(" (")[0]})')     # the reason only
-                continue
-            with self.cv:
-                row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
-                self.mail['box'].append(row)
-            rows.append(row)
-        return rows
 
     def mail_unread(self):
         """mail rule 9 (0.5.0): the received letters not seen yet that are in the mailbox (at start: from before it stopped)."""
@@ -280,7 +256,11 @@ class MailMixin:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it, rule 7)
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
         letter.update(extra)
-        rc, said = L.run_capture(os.path.join(to, 'agent', 'mail', '.exec'), ['put'],
+        # the receiver's mail door first (door/.exec: what a proc shut in by a namespace can see), else its .exec (a receiver
+        # from before the door); one that is there but fails is not tried the other way (mail rule 4). maildoor.py.
+        prog = os.path.join(to, 'agent', 'mail', 'door', '.exec')
+        prog = prog if os.path.lexists(prog) else os.path.join(to, 'agent', 'mail', '.exec')
+        rc, said = L.run_capture(prog, ['put'],
                                   json.dumps(letter, ensure_ascii=False).encode(), timeout=PUT_TIMEOUT,
                                   procs=self.children, cwd=self.cwd)
         if rc != 0:

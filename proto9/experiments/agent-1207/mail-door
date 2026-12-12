@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+# mail-door: the delivery program of X's mail door (X/agent/mail/door/.exec; line alt-door-1212): X puts a copy of it there when it starts, packed with what it imports (maildoor.place_door: a zip that python runs), so a proc shut in by a namespace that sees only X/agent/mail/door can run it -- run by whoever sends, never by X; it takes only `put` (anything else: usage, exit 2). When X answers on X/agent/mail/door/.sock (a socket that takes nothing but one letter), the letter goes there; when it does not (X stopped or asleep), it checks the letter (mail rule 4) and puts it in X/agent/mail/spool/ when it can write there (where it always went), else in X/agent/mail/door/spool/ (a sender that sees only the door), for X to take in when it starts (exit 0, one English line). No log (proc rule 11: the caller runs it); a failure says why in English on stdout ("error: " in front); nothing on stderr.
+import json, os, socket, sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # the zip itself, or this folder
+import mailspool as M
+try:
+    import aosreq      # packed in the zip next to this one
+except ImportError:      # run from the prototype's folder: proto9/aos holds it
+    import aospath      # noqa: F401
+    import aosreq
+
+DOOR = os.path.dirname(os.path.abspath(sys.argv[0]))      # X/agent/mail/door (do not follow a link)
+X = os.path.dirname(os.path.dirname(os.path.dirname(DOOR)))
+SOCK = os.path.join(DOOR, '.sock')
+
+
+def err(text):
+    sys.stdout.write(text if text.startswith('error: ') else 'error: ' + text + '\n')
+
+
+def running():
+    """X answers on its door's .sock (a socket that refuses = nobody there: request spec rule 3)."""
+    if not aosreq.is_sock(SOCK):
+        return False
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        c.settimeout(2)
+        aosreq.unix_addr(SOCK, c.connect)      # a path over 100 bytes goes through /proc/self/fd (as everywhere)
+        return True
+    except OSError:
+        return False
+    finally:
+        c.close()
+
+
+def main(argv):
+    if argv != ['put']:
+        sys.stdout.write(f'usage: {DOOR}/.exec put   (the letter on stdin; mail rule 4). This door takes letters only.\n')
+        return 2
+    if running():      # hand it to X on the door's .sock; the reply's trailer is stripped, its N is ours
+        def write(b):
+            sys.stdout.buffer.write(b)
+            sys.stdout.buffer.flush()
+        rc = aosreq.stream(DOOR, ['put'], sys.stdin.buffer, write)
+        sys.stdout.flush()
+        os._exit(rc)     # do not wait for the stdin pump thread
+    raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)
+    if len(raw) > M.MAIL_MAX:
+        err(f'mail put: not taken: {M.too_big_why()}')
+        return 1
+    letter, why = M.check_letter(raw)
+    if why:
+        err(f'mail put: not taken: {why}')
+        return 1
+    b = json.dumps(letter, ensure_ascii=False).encode()
+    # where: X/agent/mail/spool when this sender can write it (the same place as ever: ./mail-exec's, a sender not shut
+    # in), else the door's own spool (a sender that sees only the door); X takes in both, read the same way
+    why = f'no spool folder here ({M.door_spool_dir(X)} is not there)'
+    for d in (M.spool_dir(X), M.door_spool_dir(X)):
+        if not os.path.isdir(d):
+            continue
+        try:
+            M.spool_put(X, b, d)
+            break
+        except OSError as e:
+            why = f'cannot put it in {d} ({e.strerror or e})'
+    else:
+        err(f'mail put: not taken: {why}')
+        return 1
+    print(M.not_running_text(X))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
