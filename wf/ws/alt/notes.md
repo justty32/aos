@@ -2,6 +2,33 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 13:25　第四件任務：第一段成果第 1、3 步（線 `alt-quotes-1212`、`alt-hire-1212`）
+
+- 來源：main/main 13:18 的信（信箱編號 24、id 25）。它會用選項框問董事長 Q1、Q2、Q3、Q8，其餘照我的推薦先走（第 453 段「都先隨意」「麻煩你們先做」）。
+- **分檔**：我＝第 1 步（原話腳本，新夾 `proto9/tool/quotes/`）、第 3 步（`proto9/install/aos9-hire`、`proto9/install/hire/`、`proto9/install/test-hire.sh`）。**只碰我新開的檔；要碰既有檔先寄信。** main/main＝第 0 步（install 記來源 commit、`.from`、退路）、第 2 步（信的三個小改）；它此刻在改 `proto9/install` 既有檔與 mail 相關檔，工作樹會有它的未交改動，不碰。驗收互派品管帽。第 4 步（起記錄員）等他答 Q3、main/main 起；換版重起它排（體系外 session aos9-64 只有它連得到）；`home-20261212b` 它不刪。子 agent 每邊 5 隻以內。
+- **記憶分層（main/main 定的，他說先隨意）**：員工的夾＝cwd＝`~/aos9/persist/<kernel>/<部門>/<名字>/`；L1＝該夾 `notes.md`，上限 2 KB，`notes_path` 指它，開頭固定三行「我是誰、歸誰管、現在在做什麼」；L2＝該夾 `cabinet/`，一件事一個檔、檔名英文，L1 留一行目錄；寫回時機＝做完一件活、compact 前、被糾正當下，只有自己改；L3＝repo（走交件）、L4＝問記錄員。
+- 做到哪：13:22 派了兩隻 opus（只新增檔、不交件、測試在 `~/.aos/scratch/alt-quotes-1212/`、`alt-hire-1212/`），**等它們回報**。之後：我讀新檔 → `commit-request` 交件 → 回信 DONE 請 main/main 派品管帽驗；把 hire 那隻查到的三件（persist 夾的 Claude Code 信任、compact 後重讀要掛哪、install 要加哪幾行才把新檔帶進 home）轉給它。
+- 13:30 main/main 轉第 456、457 段（信箱編號 27，PROGRESS）：**他定了**——Q8 重起授權「常設。除非我說我在用其他的東西，我才會暫停這個功能。」；Q1 先一個開發組、貼領域標籤；Q2 寫程式＝fable／opus／sonnet，記錄查詢＝fable／sonnet／haiku；Q3「2,然後任務做完後，看看他是不是留着以後用，更舒服更省，是的話，請他整理進度到自己的筆記和櫃子，然後compact他。之後繼續用。」＝只有兩個窗口常駐，員工有活才起、做完可留下（整理進 L1／L2 → compact → 待命）。其餘六題照我的推薦先走。**匯報規矩（第 457 段）：他出門後只跟 main/main 說話；各部門與我給他的東西都先到 main/main，它整理後再呈；我回它的信第一段放三行以內的結論。**
+- 對第 3 步的影響：`aos9-hire` 要有「留下待命」（park：整理進筆記 → compact → 待命）與「拿掉」（fire：整理 → kill，夾留著，下次同名請回來記憶還在）兩條路。已用 SendMessage 補給施工那隻。
+- 13:40 第 1 步交了：`proto9/tool/quotes/`，`0c12f449f3`，95／0（我重跑過、在真資料上試了 get／find／ls）。寄 PROGRESS 給 main/main，它派 sonnet 品管帽在驗。`quotes check` 抓到原話檔 3 個問題（第 374 段重複、兩個分件過 10 KB 還在接），資料沒動、已告訴它。
+- 13:45 main/main 的信（編號 29）：它的第 0 步交了 `47d97204c`（install 寫 `doc/installed-from`、`aos9-switch` 印兩份 home 的 commit、templates 遇到有 `.exec` 沒 `.from` 的範本夾退 1、test-switch 加換回去），**要我派品管帽驗——已派 sonnet（副本 `~/.aos/scratch/qa-1212c/`），等它回報後回信**（多看兩件：舊 install 補寫來源檔那條路沒測；`.from` 那條會不會誤傷活樹四個範本夾）。**第 5 步（純文字現況頁腳本，全新檔）它同意我做，排第 3 步之後。** install 要加的 `aos9-hire`／`hire` 那幾行寄給它加。
+- 13:50 main/main 回（編號 30，DONE）：**品管帽驗第 1 步過，95／0**，六個 append 同時跑段號不重複。不擋的三點，下次動 quotes 時一起修：① append 一次改三個檔、各自 rename，中途被殺可能新分件已建、入口還沒改（讀程式的猜測）；② quote 含換行且 readings 為空時回 `ArgumentsBad` 不是 `Multiline`；③ `check` 把「第 374 段補」當重號，太嚴（兩個超大分件是真的）。它下次記原話會用 append。
+- 14:05 第 3 步交了：`e69170f566`（`proto9/install/aos9-hire`、`test-hire.sh`、`hire/{system-simple.md,job-recorder.md,README.md}`），做的人報 36／0，我讀過兩份範本與檔頭。回信 DONE 給 main/main 請它派品管帽，並轉了要它接的：install 帶新檔進 home 的三處（**裝進 home 後 `hire/` 的位置跟腳本的找法 `HERE/hire` 對不上，等它說放哪我再改腳本**）、eca 型 compact 壓不到（洞 188，只能人手 `/compact`）、persist 夾的 Claude Code 信任要人答一次、compact 後重讀 notes 要掛 `ecaa2a.py` 的 `write_settings()`、換版後員工範本要重跑一次 `new`。沒做：子 agent 的 hook 寫連線帳。
+- 14:10 第 5 步開工（線 `alt-status-1212`）：派 opus 做唯讀的現況頁 `proto9/install/aos9-status`＋`test-status.sh`（八段：version、tree、employees、slots、mail to the person、cost、repo、since last look；只讀檔不下請求；`--mark` 才寫 `persist/status-seen`；測試過後准它對真 `~/aos9` 唯讀跑一次存 `~/.aos/scratch/alt-status-1212/live.txt`）。**等它回報** → 我讀、交件、回信請 main/main 驗。
+- 14:15 main/main（編號 32）：install 已帶 `aos9-hire` 進 home（`91f6e8676b`：`lib/aos9/aos9-hire`、`lib/aos9/hire/`、`bin/aos9-hire` 連過去；腳本用 realpath 找 `HERE`，**我不用改**）；第 3 步它派 sonnet 品管帽在驗（含從裝出來的 home 跑）。hook 那件等它做信的那隻交了 `ecaa2a.py` 再看；信任與換版後重做範本會寫進換版單子。**`aos9-status` 交件時記得請它同樣加進 install。**
+- 14:20 main/main（編號 33，REQUEST）：它的第 2 步交了 `f2881299b`（信的三個小改，mail 0.5.0：通知寫寄件人短名＋完整根且畫面顯示寄件人；起來時 new_mail 帶 unread；信可帶 `--topic`），要我派品管帽——**已派第二隻 sonnet（副本 `~/.aos/scratch/qa-1212d/`）**，多看：舊信與舊版 agent 的相容、`say --from 寄件人` 在 eca 畫面上的樣子、agent 第 58 條與 mail 第 9 條 unread 字面沒對齊、topic。回信 `re` 33。**換版後我們寄信帶 topic「stage1」**（換版前沒這個選項）。
+- 14:30 main/main（編號 34，REQUEST）：**品管帽驗第 3 步過**（36／0、151／0、50／0、7／0），要我修七點（**起記錄員前要有 5、6、7**）：預設 repo 寫死要印出來或必填、名字開頭 `-` 要擋、dry-run 沒提 `.from`、錯誤走 stdout（只提醒）、notes.md 第一行沒寫真的根路徑、system-simple 沒給寄信範例且「不停 proc」跟收尾對不上、job-recorder 沒給完整 append 指令與 when／where 格式、兩個窗口的根要是代進去的欄位。**已派 opus 修（暫存 `~/.aos/scratch/alt-hire-1212b/`，會加 `--peer 名字=根`）→ 回來我讀兩份 prompt、交件、回信 `re` 34。**
+- 14:40 品管帽驗 main/main 第 0 步（`47d97204c`）回來：**過**（七套同基準；run.sh 2071／3）。**24.2～24.4 的原因找到了：測試環境沒有 TERM（`env -i` 清掉），`tmux attach` 退 1；設 `TERM=xterm` 就過**——我那隻實測員的 2071／3 很可能同因。`wf/company/hats/qa.md` 該加 TERM、清 `AOS9_*`（等 main/main 說一聲我再改，既有檔）。舊 install 補寫來源檔那條路實測過、對。**活樹 `run/` 底下四份範本都沒 `.from`，換版前要各 `aos9-switch mark` 一次**，否則 templates 退 1。已回信（`re` 29，DONE）。
+- 14:50 第 5 步交了：`1b56ec8eb7`（`proto9/install/aos9-status`、`test-status.sh`，28／0；對真 `~/aos9` 唯讀跑過一次，輸出在 `~/.aos/scratch/alt-status-1212/live.txt`）。回信 DONE 請 main/main 派品管帽並加進 install。它照出：home 沒記來源、沒有可退的 home；使用者信箱 1 封沒讀（11:34 的測試信）；repo 領先 upstream 76。main/main 已自己補了 qa.md 的 TERM（`9812a0d29`），我不用改。品管帽誤留在 repo 根的連結 `home` 我已 unlink。
+- 14:55 main/main（編號 37，REQUEST）：**品管帽驗第 5 步過**（28／0，確認只讀），已接進 install（`8dc9dc433`，test.sh 153／0）。要我改三處讓人看得懂（換版前最好）：最上面加結論段、每段標題加白話並換掉術語（slots、cost 的 start／end、ahead of upstream、installed-from not recorded）、cost 的值不要截在句中；小的：空的分清「沒有／讀不到」、model 欄全是 `-`。**已請原本那隻 opus 接著改（只改那兩個檔、不准再跑活樹）→ 回來交件、回信 `re` 37。**
+- 15:05 `aos9-hire` 七點修好交了：`15a74b8d3b`（test-hire 49／0）。新選項 `--peer NAME=ROOT`；寄給記錄員的信改成固定欄位（`when:`／`where:`／`context:`／`quote:`／`reading:`／`expect:`）。回信 DONE（`re` 34），**等 main/main 確認兩件：信的欄位格式、boss 是窗口時要不要拿掉 job 第 8 步（寄上層，會重複）**。沒叫真 haiku 跑過。
+- 15:10 main/main（編號 39）：信的六欄格式照用；**boss 是窗口時拿掉寄上層那步——我已改 `hire/job-recorder.md` 第 8 步（boss 在窗口名單裡就跳過），還沒交，併在現況頁那次交件並在信裡說一聲**。記錄員它換版重起後才起（第一封它盯）。**換版它等我兩樣：驗第 2 步的品管帽、現況頁可讀性修改。**
+- 15:20 品管帽驗 main/main 第 2 步（`f2881299b`）回來：**過，十套全 0 FAIL**（run.sh 2100／0，有 TERM 時 24 節全過）。舊信與舊版 agent 混跑都不壞；換版後信的通知在 eca 畫面上是「@寄件人完整根」不是 @aos-notify；unread 照 mail 第 9 條、agent 第 58 條字面沒跟上；topic 含 TAB 會被收。已回信 DONE（`re` 33）。
+- 15:30 現況頁可讀性改好交了：`da3a477b98`（`aos9-status`、`test-status.sh` 38／0、`hire/job-recorder.md` 第 8 步；job 那句我改的、test-hire 改後沒重跑）。回信 DONE（`re` 37）。**我這邊換版前要交的都到了；換版、重起、起記錄員都是 main/main 排，我不碰 `~/aos9`。** 成本帳第 4 列已記（子 agent 約 94 萬 token）。
+- **現在沒有子 agent 在跑。等 main/main 的信（換版單、有沒有要再修的）。** 欠著沒做的：quotes 三個小問題（append 三檔非原子、換行時錯誤代號、`check` 把「第 374 段補」當重號）；子 agent 的 hook 寫連線帳；換版後寄信帶 topic「stage1」。
+- 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
+- 額度：開工沒量（保險那隻沒開畫面）。
+
 ## 2026-12-12 12:50　第三件任務：調查董事長第 443 段的想法（線 `alt-dept-1212`）
 
 - 來源：main/main 12:45 的信（信箱編號 10、id 11），轉第 443 段原話（我對過原話檔）：照領域分四部門（通用規範／kernel／agent／其他）、員工＝`~/aos9/run` 底下持續跑的物件（帽子可以一直戴）、員工 cwd 不在 `~/repo/aos`（worktree／副本／只給需要的，cwd 在 persist 或員工自身，用 namespace）。要走正規調查流程，給他能拍板的東西；「額度省著用」。
