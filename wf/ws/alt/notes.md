@@ -27,7 +27,8 @@
 - 15:30 現況頁可讀性改好交了：`da3a477b98`（`aos9-status`、`test-status.sh` 38／0、`hire/job-recorder.md` 第 8 步；job 那句我改的、test-hire 改後沒重跑）。回信 DONE（`re` 37）。**我這邊換版前要交的都到了；換版、重起、起記錄員都是 main/main 排，我不碰 `~/aos9`。** 成本帳第 4 列已記（子 agent 約 94 萬 token）。
 - 15:40 main/main（編號 42）：**換版備好未按**——新版裝在 `~/aos9/home-20261212`（commit `2a11664dc`），四份範本已 mark；卡一題等董事長（重起會關掉它的畫面、他遠端連不回：等他回家／現在重起／他教怎麼接回）。**按的時候我也會被停再起（對話、信都在；畫面要人再開）；按之前它會先寄一封；在那之前手上的東西要交乾淨、不留跑到一半的子 agent。** 空檔它給我三件：① agent 第 58 條對齊 mail 第 9 條；② topic 禁 TAB（規範＋程式；這次歸我改，做完派品管帽、寄它）；③ 現況頁 `can go back to` 把還沒換上的新 home 也算進去了，要分清。
 - 15:42 已派：opus 做①②（線 `alt-mailfix-1212`，暫存 `~/.aos/scratch/alt-mailfix-1212/`，限 25 分鐘）；原本那隻 opus 做③（限 15 分鐘）。**被重起後若它們沒回報：看 `git status --short` 有沒有它們留下的未交改動（`proto9/spec/aos/`、`proto9/experiments/agent-1207/`、`proto9/tool/base/`、`proto9/install/aos9-status`、`test-status.sh`），讀過再決定交或請 opus 收尾；不要直接交沒驗過的。**
-- **現在在跑的子 agent：2 隻（上面那兩隻）。** 欠著沒做的：quotes 三個小問題（append 三檔非原子、換行時錯誤代號、`check` 把「第 374 段補」當重號）；子 agent 的 hook 寫連線帳；換版後寄信帶 topic「stage1」。
+- 16:10 ③交了 `3745607032`（現況頁其他 home 分舊／新／判斷不了，test-status 43／0）；①②交了 `bb9fa7bad3`（mail 0.6.0：topic 禁 TAB 與控制字元；agent 0.9.1：第 58 條對齊；做的人報 run.sh 2109／0、tool 206／0、aos 108／0，install/test.sh 沒跑）。已寄 PROGRESS（`re` 42）。這些都不在已裝好的 `home-20261212` 裡，下一版才有。
+- **現在在跑的子 agent：1 隻**——sonnet 品管帽驗 `bb9fa7bad3`（副本 `~/.aos/scratch/qa-1212e/`，十一套＋五個額外檢查；看 spool 那條 `new=False` 會不會是繞過的洞、版本號有沒有漏改）。**回來後寄 main/main（`re` 42）；若被重起打斷，重派一隻即可（commit 已在）。** 待補：`proto9/tool/README.md`、`agent-1207/README.md` 的 mail 版本說明沒跟上 0.6.0；title 也收 TAB（等 main/main 定要不要禁）。工作樹乾淨，main/main 隨時可按換版。
 - 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
 - 額度：開工沒量（保險那隻沒開畫面）。
 
