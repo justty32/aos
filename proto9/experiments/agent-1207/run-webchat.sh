@@ -1,8 +1,9 @@
 #!/bin/bash
 # run-webchat.sh: one-shot check of the webchat side of the agent-1207 prototype (line p9-wca-1210: webchat interface 0.1.0, ./webchat, against tests/fake-page; never a real page, never a real model) -- section 35 the webchat proc's core, and the sections the later steps add (every tests/35-*.sh to 49-*.sh there is, in order). Prints PASS/FAIL per item and a total. The shared functions are tests/lib.sh's; each section is tests/<NN>-<name>.sh, sourced in order (they share their state). usage: ./run-webchat.sh > out.txt 2>&1   (scratch: $RUN_WEBCHAT_SCRATCH, default ~/.aos/scratch/agent-1207-webchat; keep it short: a .sock path is at most 107 bytes)
-cd "$(dirname "$0")" || exit 2
+H0=$0; [ -L "$H0" ] && { H0=$(realpath "$H0") || exit 2; }   # called through a link: the file it leads to (the only outside command before the guard)
+case $H0 in */*) cd "${H0%/*}" || exit 2;; esac     # no dirname: the guard below must speak even when PATH has none
 . tests/nocli.sh; nocli_path run-webchat.sh || exit 2      # no claude, codex or pi on PATH
-[ -n "$RUN_WC_CAPPED" ] || RUN_WC_CAPPED=1 exec timeout -k 10 600 "$0" "$@"   # the whole run is capped at 600 s
+[ -n "$RUN_WC_CAPPED" ] || RUN_WC_CAPPED=1 exec timeout -k 10 600 "$PWD/${H0##*/}" "$@"   # the whole run is capped at 600 s
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 [ -z "$(env | grep '^AOS_')" ] || { echo "run-webchat.sh: AOS_ variables left" >&2; exit 2; }
 export PYTHONDONTWRITEBYTECODE=1

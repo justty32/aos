@@ -6,10 +6,12 @@
 #           PACK/../iface/tooldef are used for section 2 (as in the repo: proto9/tool, proto9/py, proto9/iface)
 #   SCRATCH where to make test-<time>-XXXX/ (left in place); default: ~/.aos/scratch/tool
 # Needs no network and no real model; starts one kernel and kills only what it started.
-[ -n "${TOOL_TEST_CAPPED:-}" ] || TOOL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
+case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash test.sh" gives none)
+[ -L "$H0" ] && { H0=$(realpath "$H0") || exit 2; }     # called through a link: the file it leads to (the only outside command before the guard)
+. "${H0%/*}/../experiments/agent-1207/tests/nocli.sh" && nocli_path tool/test.sh || exit 2     # no real claude, codex or pi on PATH; first, before any outside command (no dirname, no timeout)
+[ -n "${TOOL_TEST_CAPPED:-}" ] || TOOL_TEST_CAPPED=1 exec timeout -k 10 300 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done      # also AOS_HOME
 umask 022
-. "$(dirname "$(realpath "$0")")/../experiments/agent-1207/tests/nocli.sh" && nocli_path tool/test.sh || exit 2     # no real claude, codex or pi on PATH
 if [ $# -lt 1 ] || [ $# -gt 3 ]; then echo "usage: test.sh PROTO [PACK [SCRATCH]]"; exit 2; fi
 PROTO=$(cd "$1" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $1"; exit 2; }
 PACK=$(cd "${2:-$(dirname "$(realpath "$0")")}" 2>/dev/null && pwd) || { echo "error: test.sh: no folder $2"; exit 2; }

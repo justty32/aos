@@ -5,11 +5,13 @@
 # Step 6: also the base tool pack, src/eca-claude, doc/agent.md and aos9-up/aos9-down (start, run again, a cut-off with
 # kill -9 and a letter put in while it is down, stop, wake), all with the fake model.
 # usage: proto9/install/test.sh > out.txt 2>&1      scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/test-<time>-XXXX/ (left in place)
-[ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
+case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash test.sh" gives none)
+[ -L "$H0" ] && { H0=$(realpath "$H0") || exit 2; }     # called through a link: the file it leads to (the only outside command before the guard)
+. "${H0%/*}/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test.sh || exit 2     # no real claude, codex or pi on PATH; first, before any outside command (no dirname, no timeout)
+[ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
-. "$HERE/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test.sh || exit 2     # no real claude, codex or pi on PATH
 SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
 nocli_scratch install/test.sh "$W" || { rmdir "$W"; exit 2; }

@@ -14,6 +14,12 @@
 #            ROOT/home, aos9-up, then kernel ls -l of each kernel one level down): printed with the line that starts
 #            it and the line that goes back; --write writes it; --go writes it and starts it detached (setsid), its
 #            output in the .log beside it. Without --go nothing is stopped.
+#            When aos9-down does not stop everything (exit 1, what is left listed), the switch script stops there:
+#            ROOT/home is not changed and nothing is started again (user 12-12 paragraph 441); it prints an "error:"
+#            line saying where ROOT/home still points and how to clean up, and exits 1. Why it does not start the old
+#            version again: what aos9-down could not stop is still running, and kernels started next to it could run
+#            a second copy of an agent on the same root; the kernels that did stop are recorded sleeping, so one
+#            aos9-up brings them all back once a person has looked at what was left (the error line gives that line).
 #   all [--commit C] [--notes PATH] [--write|--go]  install, then templates from the new home, then restart onto it
 # env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (default the repo this script is in),
 #      AOS9_CWD (the eca's cwd when a kernel starts for the first time, written into the switch script; default the repo)
@@ -25,7 +31,7 @@ HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd) || exit 1
 SELF=$HERE/aos9-switch
 die() { echo "error: aos9-switch: $1"; exit "${2:-1}"; }
 say() { echo "aos9-switch: $*"; }
-case "${1:-}" in -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0;; esac
 ROOT=${AOS9_ROOT:-$HOME/aos9}; RUN=${AOS9_RUN:-}; REPO=${AOS9_REPO:-}; DRY=; PLANNED=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -196,7 +202,16 @@ export AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD")
 export PATH=\$AOS_HOME/bin:\$PATH
 for v in \$(env | sed -n 's/^\(AOS_[A-Za-z0-9_]*\)=.*/\1/p'); do [ "\$v" = AOS_HOME ] || unset "\$v"; done
 cd / || exit 1; sleep 3
-date; echo "== down (home -> \$(readlink "\$AOS_HOME"))"; "\$AOS_HOME/bin/aos9-down"; echo "rc=\$?"
+date; echo "== down (home -> \$(readlink "\$AOS_HOME"))"; "\$AOS_HOME/bin/aos9-down"; rc=\$?; echo "rc=\$rc"
+if [ "\$rc" != 0 ]; then   # not all stopped: no switch, nothing started again (user 12-12 paragraph 441)
+  echo "error: aos9-down did not stop everything (rc=\$rc; what is left is listed above): \$AOS_HOME not switched, it still points at \$(readlink "\$AOS_HOME"); nothing started again"
+  echo '  to clean up: stop what aos9-down listed yourself (kill <pid>), then run it again until it exits 0:'
+  echo '    AOS_HOME=$LINK AOS9_RUN=$RUN $LINK/bin/aos9-down'
+  echo '  then start again the version it still points at (the kernels that stopped come back with what they ran):'
+  echo '    AOS_HOME=$LINK AOS9_RUN=$RUN AOS9_CWD=$CWD $LINK/bin/aos9-up'
+  echo '  or switch again: $SELF --root $ROOT --run $RUN restart $name --go'
+  date; echo "== stopped, not switched"; exit 1
+fi
 if [ -L "\$AOS_HOME" ] && ln -sfn $(q "$name") "\$AOS_HOME"; then echo "== home -> \$(readlink "\$AOS_HOME")"
 else echo "error: could not point \$AOS_HOME at $(q "$name"); starting what it points at: \$(readlink "\$AOS_HOME")"; fi
 echo "== up"; "\$AOS_HOME/bin/aos9-up"; echo "rc=\$?"

@@ -1,16 +1,18 @@
 #!/bin/bash
-# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, mark and templates (the changed places and the old copy kept), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root (and back), all without a model CLI.
+# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, mark and templates (the changed places and the old copy kept), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root (and back), the switch script stops without switching when aos9-down does not stop everything (stand-in homes), all without a model CLI.
 # usage: proto9/install/test-switch.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<time>-XXXX/ (left in place)
 # The repo it installs from is a scratch git repo made from this proto9 (git archive HEAD when this is a checkout, else
 # a copy), so it runs from a git archive copy too. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when
 # nothing failed.
-[ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$0" "$@"
+case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash test-switch.sh" gives none)
+[ -L "$H0" ] && { H0=$(realpath "$H0") || exit 2; }     # called through a link: the file it leads to (the only outside command before the guard)
+. "${H0%/*}/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test-switch.sh || exit 2   # no real claude, codex or pi on PATH; first, before any outside command
+[ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 300 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
 unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD TMUX
 export LC_ALL=C
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
-. "$HERE/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test-switch.sh || exit 2   # no real claude, codex or pi on PATH
 SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/sw-$(date +%m%d-%H%M%S)-XXXX") || exit 2
 A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
@@ -168,6 +170,34 @@ rm -f "$A/home"; OUT2=$("$SW" restart "$H2" 2>&1); rc2=$?; ln -s "$H1" "$A/home"
 OUT3=$("$SW" restart home-nothere 2>&1); rc3=$?
 [ $rc2 = 2 ] && [ $rc3 = 2 ] && ok "4.14 restart with ROOT/home not a link, or to a home that is not there -> 2" || no "4.14 refusals" "$rc2 $rc3: $OUT2 | $OUT3"
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "4.15 nothing of the scratch root left running" || no "4.15 left" "$(pgrep -af -- "$W")"
+
+echo; echo "# 5. the switch script when aos9-down does not stop everything: it stops there (user 12-12 paragraph 441)"
+# stand-in homes: bin/aos9-down exits with what $A/down-rc says, aos9-up and aos only leave a line in $A/calls
+stub() {
+  mkdir -p "$A/$1/bin"
+  printf '#!/bin/sh\necho "down %s" >> "%s/calls"; echo "aos9-down: (stand-in) still running: 999 x"; exit "$(cat "%s/down-rc")"\n' "$1" "$A" "$A" > "$A/$1/bin/aos9-down"
+  printf '#!/bin/sh\necho "up %s" >> "%s/calls"; echo "aos9-up: (stand-in) kernel main is up"\n' "$1" "$A" > "$A/$1/bin/aos9-up"
+  printf '#!/bin/sh\necho "aos %s" >> "%s/calls"\n' "$1" "$A" > "$A/$1/bin/aos"
+  chmod 755 "$A/$1/bin/aos9-down" "$A/$1/bin/aos9-up" "$A/$1/bin/aos"
+}
+# swrun: write the switch script onto home-s2 and run it here, not detached (sets S, L, rc)
+swrun() {
+  S=$("$SW" restart home-s2 --write 2>&1 | sed -n 's/^aos9-switch: wrote \(.*\) (from .*$/\1/p'); L=${S%.sh}.log
+  [ -n "$S" ] && bash "$S" > "$L" 2>&1 < /dev/null; rc=$?
+}
+stub home-s1; stub home-s2; ln -sfn home-s1 "$A/home"; : > "$A/calls"; echo 1 > "$A/down-rc"
+swrun
+[ "$rc" = 1 ] && grep -qx "error: aos9-down did not stop everything (rc=1; what is left is listed above): $A/home not switched, it still points at home-s1; nothing started again" "$L" \
+  && grep -qx "    AOS_HOME=$A/home AOS9_RUN=$RUN AOS9_CWD=$W $A/home/bin/aos9-up" "$L" && grep -qx "  or switch again: $SW --root $A --run $RUN restart home-s2 --go" "$L" \
+  && grep -qx '== stopped, not switched' "$L" && ok "5.1 aos9-down -> 1: the switch script exits 1, an error line (where home points, nothing started), how to clean up" || no "5.1 down failed" "rc=$rc: $(cat "$L" 2>&1)"
+[ "$(readlink "$A/home")" = home-s1 ] && [ "$(cat "$A/calls")" = "down home-s1" ] && ! grep -q '^== up' "$L" \
+  && ok "5.2 ... home still -> home-s1; no aos9-up run, neither the old one nor the new one (only aos9-down was)" || no "5.2 switched or started" "$(readlink "$A/home"): $(cat "$A/calls")"
+: > "$A/calls"; echo 0 > "$A/down-rc"
+swrun
+[ "$rc" = 0 ] && [ "$(readlink "$A/home")" = home-s2 ] && [ "$(grep -v '^aos ' "$A/calls" | tr '\n' ';')" = "down home-s1;up home-s2;" ] \
+  && ! grep -q '^error:' "$L" && [ "$(grep -c '^rc=0$' "$L")" = 2 ] && grep -q '^== done' "$L" \
+  && ok "5.3 aos9-down -> 0: as before: home -> home-s2, then its aos9-up, both rc=0, exit 0" || no "5.3 down ok" "rc=$rc: $(cat "$A/calls") | $(cat "$L" 2>&1)"
+ln -sfn "$H1" "$A/home"
 
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
 [ "$FAIL" = 0 ]
