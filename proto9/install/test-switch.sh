@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, the commit each home says it came from (doc/installed-from), mark and templates (the changed places and the old copy kept, a template with no .from said, a template aos9-hire made remade from its .hire), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root to a home of another commit and back (each home's commit checked after the switch), the switch script stops without switching when aos9-down does not stop everything (stand-in homes), all without a model CLI.
+# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, the commit each home says it came from (doc/installed-from), mark and templates (the changed places and the old copy kept, a template with no .from said, a template aos9-hire made remade from its .hire), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root to a home of another commit and back (each home's commit checked after the switch), the switch script stops without switching when aos9-down does not stop everything (stand-in homes), the guard of the scratch folder (--check-scratch, never ~/aos9), all without a model CLI.
 # usage: proto9/install/test-switch.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<time>-XXXX/ (left in place)
 # The repo it installs from is a scratch git repo made from this proto9 (git archive HEAD when this is a checkout, else
 # a copy), so it runs from a git archive copy too. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when
@@ -13,12 +13,24 @@ unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD TMUX
 export LC_ALL=C
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
-SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
+# scratch_ok DIR: the scratch folder may be anywhere but in the live aos9 (~/aos9 itself, its run, home, home-*, persist,
+# mnt or any other part of it), except inside ~/aos9/scratch/ -- checked on DIR as given and with its links resolved
+scratch_ok() {
+  local l9 r p
+  [ -n "$1" ] && l9=$(realpath -m "$HOME/aos9") && r=$(realpath -m -- "$1") || return 1
+  for p in "$1" "$r"; do
+    case $p in "$HOME"/aos9/scratch/?*|"$l9"/scratch/?*) case /$p/ in */../*|*/./*) ;; *) continue;; esac;; esac
+    case $p in "$HOME"/aos9|"$HOME"/aos9/*|"$l9"|"$l9"/*) return 1;; esac
+  done
+  return 0
+}
+SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}
+if [ "${1:-}" = --check-scratch ]; then scratch_ok "${2:-}" && { echo ok; exit 0; }; echo refused; exit 2; fi   # the guard alone (makes nothing)
+scratch_ok "$SCR" || { echo "refused: the scratch folder $SCR is in the live ~/aos9 (there only ~/aos9/scratch/<a folder> is fine)"; exit 2; }
+mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/sw-$(date +%m%d-%H%M%S)-XXXX") || exit 2
 A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
 nocli_scratch install/test-switch.sh "$RUN" || exit 2
-L9=$(realpath -m "$HOME/aos9")     # the live aos9: itself, its run, home and persist refused; ~/aos9/scratch/... is fine
-case "$(realpath -m "$A")" in "$L9"|"$L9"/run|"$L9"/run/*|"$L9"/home|"$L9"/home/*|"$L9"/persist|"$L9"/persist/*) echo "refused: the scratch root is ~/aos9 or in its run, home or persist"; exit 2;; esac
 echo "scratch: $W"
 mkdir -p "$RUN" "$W/tmp" "$W/tmux" "$W/repo" || exit 2
 export AOS9_ROOT=$A AOS9_REPO=$W/repo AOS9_CWD=$W TMPDIR=$W/tmp TMUX_TMPDIR=$W/tmux
@@ -44,6 +56,18 @@ else cp -a "$(cd "$HERE/.." && pwd)" "$W/repo/proto9"; fi
 G init -q && G add -A && G commit -qm one && echo COMMITTED-MARK >> "$W/repo/proto9/install/README.md" && G commit -qam two \
   && echo UNCOMMITTED-MARK >> "$W/repo/proto9/install/README.md" || { echo "cannot make the scratch repo"; exit 2; }
 C1=$(G rev-parse HEAD~1); C2=$(G rev-parse HEAD)
+
+echo "# 0g. the guard of the scratch folder (--check-scratch DIR: the guard alone; on a stand-in home, never ~/aos9)"
+FH=$W/fh; mkdir -p "$FH/aos9/home-x" "$FH/aos9/scratch" && ln -s home-x "$FH/aos9/home" && ln -s "$FH/aos9/run" "$W/to-run"
+gs() { HOME=$FH "$HERE/test-switch.sh" --check-scratch "$1"; }
+G0=$(find "$FH" "$W/to-run" | sort)
+r=; for p in "$FH/aos9" "$FH/aos9/" "$FH/aos9/home" "$FH/aos9/home/t" "$FH/aos9/home-x/t" "$FH/aos9/run/t" "$FH/aos9/persist/t" "$FH/aos9/mnt" "$FH/aos9/scratch" "$FH/aos9/scratch/../run/t" "$W/to-run/t" ""; do o=$(gs "$p"); r="$r $?$o"; done
+[ "$r" = "$(for _ in $(seq 12); do printf ' 2refused'; done)" ] && ok "0g.1 refused (2): ~/aos9 itself (with and without /), home (a link) and in it, home-x, run, persist, mnt, scratch itself, scratch/../run, a link elsewhere into run, empty" || no "0g.1 refused" "$r"
+r=; for p in "$FH/aos9/scratch/t" "$W/elsewhere" "$FH/.aos/scratch/install"; do o=$(gs "$p"); r="$r $?$o"; done
+[ "$r" = " 0ok 0ok 0ok" ] && ok "0g.2 ok (0): inside ~/aos9/scratch/, elsewhere, the default ~/.aos/scratch/install" || no "0g.2 ok" "$r"
+OUT=$(HOME=$FH INSTALL_TEST_SCRATCH=$FH/aos9/run/x "$HERE/test-switch.sh" 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q '^refused: the scratch folder ' && ok "0g.3 a whole run with INSTALL_TEST_SCRATCH in run -> 2, refused before anything is made" || no "0g.3 refused run" "rc=$rc: $OUT"
+[ "$(find "$FH" "$W/to-run" | sort)" = "$G0" ] && [ ! -e "$W/elsewhere" ] && ok "0g.4 ... nothing made by any of them (no run/, no scratch/t, no elsewhere)" || no "0g.4 made" "$(find "$FH" "$W/elsewhere" 2>&1)"
 
 echo "# 1. install"
 OUT=$("$SW" install 2>&1); rc=$?

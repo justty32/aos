@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-status.sh: checks aos9-status on a scratch aos9 root (never ~/aos9) -- an empty root, then one installed and running (version, the tree and its states, unread mail, desks (RUN/<kernel>/desks: occupant from occupant.json, shared/, desks left at the old place; an eca's prompt cache warm or cold from its eca/usage.jsonl), slots, cost, --json, the 60-line page and --long), read only (and --mark writing persist/status-seen only), since last look, broken files, all without a model CLI.
+# test-status.sh: checks aos9-status on a scratch aos9 root (never ~/aos9) -- an empty root, then one installed and running (version, the tree and its states, unread mail, desks (RUN/<kernel>/desks: occupant from occupant.json, shared/, desks left at the old place (a kernel RUN has, not archive/, occupant.json or a ledger line); an eca's prompt cache warm or cold from its eca/usage.jsonl), slots, cost, --json, the 60-line page and --long), read only (and --mark writing persist/status-seen only), since last look, broken files, all without a model CLI.
 # usage: proto9/install/test-status.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/s-<time>-XXXX/ (left in place)
 # It installs a home from the proto9 it is in (run it from a git archive copy). The repo section is checked against
 # STATUS_TEST_REPO (default ~/repo/aos when it is a git work tree; only read-only git is run there). Prints PASS/FAIL
@@ -14,12 +14,24 @@ unset TMUX
 export LC_ALL=C
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
-SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
+# scratch_ok DIR: the scratch folder may be anywhere but in the live aos9 (~/aos9 itself, its run, home, home-*, persist,
+# mnt or any other part of it), except inside ~/aos9/scratch/ -- checked on DIR as given and with its links resolved
+scratch_ok() {
+  local l9 r p
+  [ -n "$1" ] && l9=$(realpath -m "$HOME/aos9") && r=$(realpath -m -- "$1") || return 1
+  for p in "$1" "$r"; do
+    case $p in "$HOME"/aos9/scratch/?*|"$l9"/scratch/?*) case /$p/ in */../*|*/./*) ;; *) continue;; esac;; esac
+    case $p in "$HOME"/aos9|"$HOME"/aos9/*|"$l9"|"$l9"/*) return 1;; esac
+  done
+  return 0
+}
+SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}
+if [ "${1:-}" = --check-scratch ]; then scratch_ok "${2:-}" && { echo ok; exit 0; }; echo refused; exit 2; fi   # the guard alone (makes nothing)
+scratch_ok "$SCR" || { echo "refused: the scratch folder $SCR is in the live ~/aos9 (there only ~/aos9/scratch/<a folder> is fine)"; exit 2; }
+mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/s-$(date +%H%M%S)-XXXX") || exit 2
 A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
 nocli_scratch install/test-status.sh "$RUN" || exit 2
-L9=$(realpath -m "$HOME/aos9")     # the live aos9: itself, its run, home and persist refused; ~/aos9/scratch/... is fine
-case "$(realpath -m "$A")" in "$L9"|"$L9"/run|"$L9"/run/*|"$L9"/home|"$L9"/home/*|"$L9"/persist|"$L9"/persist/*) echo "refused: the scratch root is ~/aos9 or in its run, home or persist"; exit 2;; esac
 echo "scratch: $W"
 mkdir -p "$RUN" "$W/tmux" "$W/e" || exit 2
 export TMUX_TMPDIR=$W/tmux
@@ -57,6 +69,18 @@ OUT=$("$ST" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)"
   && ok "0.1 -h -> 0, the header only (ends with the exit line)" || no "0.1 -h" "$OUT"
 r=; for args in "--bogus" "--root" "--root rel/x" "--root $W/nope" "-x"; do OUT=$("$ST" $args 2>&1); r="$r $?"; printf '%s\n' "$OUT" | grep -q '^error: aos9-status: ' || r="$r(no error line)"; done
 [ "$r" = " 2 2 2 2 2" ] && ok "0.2 bad use -> 2 with one error line: unknown flag, --root with no folder, relative, missing, -x" || no "0.2 bad use" "$r"
+
+echo; echo "# 0g. the guard of the scratch folder (--check-scratch DIR: the guard alone; on a stand-in home, never ~/aos9)"
+FH=$W/fh; mkdir -p "$FH/aos9/home-x" "$FH/aos9/scratch" && ln -s home-x "$FH/aos9/home" && ln -s "$FH/aos9/run" "$W/to-run"
+gs() { HOME=$FH "$HERE/test-status.sh" --check-scratch "$1"; }
+G0=$(find "$FH" "$W/to-run" | sort)
+r=; for p in "$FH/aos9" "$FH/aos9/" "$FH/aos9/home" "$FH/aos9/home/t" "$FH/aos9/home-x/t" "$FH/aos9/run/t" "$FH/aos9/persist/t" "$FH/aos9/mnt" "$FH/aos9/scratch" "$FH/aos9/scratch/../run/t" "$W/to-run/t" ""; do o=$(gs "$p"); r="$r $?$o"; done
+[ "$r" = "$(for _ in $(seq 12); do printf ' 2refused'; done)" ] && ok "0g.1 refused (2): ~/aos9 itself (with and without /), home (a link) and in it, home-x, run, persist, mnt, scratch itself, scratch/../run, a link elsewhere into run, empty" || no "0g.1 refused" "$r"
+r=; for p in "$FH/aos9/scratch/t" "$W/elsewhere" "$FH/.aos/scratch/install"; do o=$(gs "$p"); r="$r $?$o"; done
+[ "$r" = " 0ok 0ok 0ok" ] && ok "0g.2 ok (0): inside ~/aos9/scratch/, elsewhere, the default ~/.aos/scratch/install" || no "0g.2 ok" "$r"
+OUT=$(HOME=$FH INSTALL_TEST_SCRATCH=$FH/aos9/run/x "$HERE/test-status.sh" 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q '^refused: the scratch folder ' && ok "0g.3 a whole run with INSTALL_TEST_SCRATCH in run -> 2, refused before anything is made" || no "0g.3 refused run" "rc=$rc: $OUT"
+[ "$(find "$FH" "$W/to-run" | sort)" = "$G0" ] && [ ! -e "$W/elsewhere" ] && ok "0g.4 ... nothing made by any of them (no run/, no scratch/t, no elsewhere)" || no "0g.4 made" "$(find "$FH" "$W/elsewhere" 2>&1)"
 
 echo; echo "# 1. an empty root: every section there, (none)-like, exit 0"
 B0=$(find "$W/e" -printf '%P %s %T@\n' | sort)
@@ -226,13 +250,17 @@ rm -f "$UF"
 E=$(st -l | sect desks)
 ! printf '%s\n' "$E" | grep -qE 'last call|warm|cold' && ok "2.5d no usage.jsonl anywhere: no such cells at all" || no "2.5d none" "$E"
 mkdir -p "$DK/qa/gone/cabinet" && printf '{"root": "%s", "kind": "eca", "model": "sonnet", "since": null, "state": "left", "left": "2026-12-12T01:00:00Z"}\n' "$K/kernel/procs/qa-gone" > "$DK/qa/gone/occupant.json"
-mkdir -p "$A/persist/main/old/one" "$A/persist/main/old/moved" && echo "old/one: idle" > "$A/persist/main/old/one/status" && ln -s "$DK/qa/gone" "$A/persist/main/old/linked"
+mkdir -p "$A/persist/main/old/one" "$A/persist/main/old/moved" && echo "old/one: idle" > "$A/persist/main/old/one/status" && echo '{"state": "seated"}' > "$A/persist/main/old/one/occupant.json" && ln -s "$DK/qa/gone" "$A/persist/main/old/linked"
+# not desks: a folder with notes.md only (persist/main/tasks/x), anything under archive/, a "kernel" RUN does not have (company), status only (old/moved)
+mkdir -p "$A/persist/main/tasks/x" "$A/persist/main/archive/a" "$A/persist/company/tasks/x" "$A/persist/main/old/two" && echo n > "$A/persist/main/tasks/x/notes.md" \
+  && echo n > "$A/persist/company/tasks/x/notes.md" && echo '{}' > "$A/persist/company/tasks/x/occupant.json" && echo '{}' > "$A/persist/main/archive/a/occupant.json" && echo "moved: idle" > "$A/persist/main/old/moved/status"
+cp "$A/persist/main/slots.jsonl" "$W/slots.keep" && echo '{"root": "/nowhere/old-two", "dept": "old", "name": "two", "state": "closed"}' >> "$A/persist/main/slots.jsonl"
 E=$(st -l | sect desks); J=$(st -j)
-printf '%s\n' "$E" | sed -n 1p | grep -qx '  note: 1 desk(s) still at the old place (aos9-hire move-desk <kernel> <dept>/<name>): main/old/one' \
+printf '%s\n' "$E" | sed -n 1p | grep -qx '  note: 2 desk(s) still at the old place (aos9-hire move-desk <kernel> <dept>/<name>): main/old/one, main/old/two' \
   && printf '%s\n' "$E" | grep -qE '^  main +qa/gone +occupant sonnet left +- +notes - +cabinet 0 +\(no status\)$' \
-  && [ "$(printf '%s\n' "$J" | python3 -c 'import json, sys; d = json.load(sys.stdin)["desks"]; print(len(d["old_place"]), d["old_place"][0].endswith("/persist/main/old/one"))')" = "1 True" ] \
-  && ok "2.5e a desk whose occupant left: occupant <model> left; a desk still at the old place (persist, a real folder with status): a note line first, -j old_place (a link there or an empty folder is not one)" || no "2.5e left, old place" "$E"
-rm -rf "$DK/qa" "$A/persist/main/old"
+  && [ "$(printf '%s\n' "$J" | python3 -c 'import json, sys; d = json.load(sys.stdin)["desks"]; print(len(d["old_place"]), d["old_place"][0].endswith("/persist/main/old/one"))')" = "2 True" ] \
+  && ok "2.5e a desk whose occupant left: occupant <model> left; desks still at the old place (persist/<a kernel RUN has>/<dept>/<name>, with occupant.json or named in its slots.jsonl): a note line first, -j old_place; not one: a link, status only, notes.md only (tasks/x), archive/, persist/company" || no "2.5e left, old place" "$E"
+rm -rf "$DK/qa" "$A/persist/main/old" "$A/persist/main/tasks" "$A/persist/main/archive" "$A/persist/company"; cp "$W/slots.keep" "$A/persist/main/slots.jsonl"
 S=$(st | sect connections); H=$(hire slots | head -1)
 n=$(printf '%s\n' "$S" | sed -n 's/^  [a-z0-9_-]*: \([0-9]*\) open.*/\1/p' | awk '{ s += $1 } END { print s + 0 }')
 [ "$H" = "$n open" ] && [ "$n" = 3 ] && printf '%s\n' "$S" | grep -qx '  main: 3 open (0 parked)' && printf '%s\n' "$S" | grep -qE '^    eca +think/rec +haiku +hired +[0-9]+[sm]$' \

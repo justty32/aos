@@ -1,5 +1,5 @@
 #!/bin/sh
-# compact_auto: a notify hook on the event llm that calls "X agent compact" when the last call's usage "ctx" (the prefix of its last API round trip; "in" when it has no ctx: an eca's "in" adds up every round trip of the turn, so it is far bigger than the conversation) is over a line (extension compact rule 8: shipped as sugar, not hung by default) -- X = the event's "agent"; the line is the number in X/agent/compact_at (one line), 100000 when there is none; the summary's own call ("compact": true) and a call with no usage are left alone. Not twice at once: compact itself refuses a second one (compact rule 1), and after it the usage is not known until the next call (compact rule 11).
+# compact_auto: a notify hook on the event llm that calls "X agent compact" when the last call's usage "ctx" (the prefix of its last API round trip; "in" when it has no ctx: an eca's "in" adds up every round trip of the turn, so it is far bigger than the conversation) is over a line (extension compact rule 8: shipped as sugar, not hung by default) -- X = the event's "agent"; the line is the number in X/agent/compact_at (one line), 100000 when there is none; the summary's own call ("compact": true), a call with no usage and an eca on eca-llm --fresh (a new conversation every round) are left alone. Not twice at once: compact itself refuses a second one (compact rule 1), and after it the usage is not known until the next call (compact rule 11).
 set -- $(python3 -c 'import json, os, sys
 try:
     e = json.load(sys.stdin)
@@ -18,4 +18,9 @@ if n > line:
 [ -n "$1" ] || exit 0
 E=$(dirname "$(dirname "$(realpath "$0")")")
 AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+# an eca on eca-llm --fresh: every round a new conversation, nothing to compact (its own flags come right after the CLI's name)
+"$AOS" req "$1" agent llm </dev/null 2>/dev/null | python3 -c 'import os, sys
+w = sys.stdin.read().split()
+fresh = len(w) > 2 and os.path.basename(w[0]) == "eca-llm" and "--fresh" in w[2:]
+sys.exit(0 if fresh else 1)' && exit 0
 exec "$AOS" req "$1" agent compact </dev/null

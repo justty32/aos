@@ -14,13 +14,16 @@
 #            {"root", "kind", "model", "since", "state": "seated"}.
 #            eca: the llm line it makes gets --strict-mcp-config (only aos's MCP server, none of the account's) and
 #            --tools LIST (the built-in tools kept, comma-separated; default Bash,Read,Write,Edit, with --block normal
-#            Bash,Read,Write,Edit,Glob,Grep,Agent). --fresh-each: eca-llm --fresh (a new conversation every round with
+#            Bash,Read,Write,Edit,Glob,Grep,Agent; a name not among Bash, Read, Write, Edit, Glob, Grep, Agent, WebFetch,
+#            WebSearch, NotebookEdit, TodoWrite, default: a warning, taken all the same). --fresh-each: eca-llm --fresh (a new conversation every round with
 #            no screen; notes.md is its only memory) and one more sentence in the system text saying so. --tools and
 #            --fresh-each are eca only and not with --llm (put them in your own line).
 #            --from D2/N2 --take F,F...|all: copies the named files of the desk RUN/K/desks/D2/N2 (paths in the desk:
 #            notes.md or under cabinet/; no .., no absolute path, no link; all = notes.md and every file under
 #            cabinet/) into the new desk, and adds the line "inherited from D2/N2: <files>" to its notes.md (a taken
-#            notes.md goes below the new desk's own first lines). One file there already: nothing is copied, exit 2.
+#            notes.md goes below the new desk's own first lines, without its own "who I am" and "My desk" lines; a
+#            "note:" line when notes.md is then over 2 KB). One file there already: nothing is copied, exit 2. A file
+#            name with a comma cannot be named in --take: use all.
 #            The source desk is not changed.
 #            A desk still at the old place ROOT/persist/K/D/N/ with none at the new one: refused (new, fire, reseat);
 #            move it first (move-desk).
@@ -33,7 +36,8 @@
 #            subagent) or normal (a lead: changes the repo files its work order lists, with Claude subagents on
 #            sonnet, at most --sub-max N (1-5) at once, default 3; never commits; eca only). The block goes into
 #            .hire and the ledger line; --sub-max with simple is kept there too, with a note that it is not used.
-#            The texts' {{...}}: ROOT, REPO, SELF (its root), BOSS, DESK (= FOLDER), NOTES, USERBOX, PEERS, NAME, DEPT,
+#            The texts' {{...}}: ROOT, REPO, SELF (its root), BOSS, DESK (= FOLDER), NOTES, SHARED (RUN/K/desks/D/shared,
+#            absolute), USERBOX, PEERS, NAME, DEPT,
 #            KERNEL, KIND, SUBMAX, TMP (/tmp/aos9-K-D-N), SCRATCH (ROOT/scratch/aos9-K-D-N), MAIL_LS, MAIL_SHOW,
 #            MAIL_SEND (its mail tools' names: eca mcp__aos__mail_..., fsm mail_...), in the job file too; a line
 #            {{FRESH}} is the --fresh-each sentence (gone without it); any other {{...}} is left as it is, with a warning.
@@ -41,7 +45,9 @@
 #            kernel start when the same employee was there before) and prints its proc id and root. While it runs,
 #            new without --go makes its template and folder again only (the running one keeps its saved system).
 #            Refused: K, D, N other than letters, digits, - and _, or not starting with a letter or digit (a leading
-#            - reads as an option, a leading _ as a hidden or index name); a proc D-N under U that is not this employee; U
+#            - reads as an option, a leading _ as a hidden or index name), or over 64 characters; N "shared" (the
+#            department's shared cabinet); the same for every name any step takes (--from, reseat, move-desk, fire
+#            --kernel, slots --kernel); a proc D-N under U that is not this employee; U
 #            not a kernel (an agent: "aos req U ext add kernel" first, doc/agent.md). --limit N: a warning when the
 #            kernel's ledger would have more than N open lines; it goes on all the same.
 #   park <root> [--timeout S]    asks the employee to wrap up (progress into notes.md and cabinet/, status "idle,
@@ -55,8 +61,10 @@
 #            --no-notes), 2 kernel kill (when it runs), 3 X/eca/session.json taken away, 4 kernel start, 5 its history
 #            emptied (agent history rm; the mailbox kept), cwd set <desk>, agent system set from its template, with
 #            --model agent llm set (and the template's agent/llm and .hire), 6 the first sentence said (queued):
-#            "You are the new occupant of this desk: read notes.md and cabinet/ first.", 7 occupant.json (model,
-#            since, seated) and a ledger line "reseated". A step that fails says what was done and how to finish.
+#            "You are the new occupant of this desk: read notes.md and cabinet/ first." (letters it had not read
+#            before the stop come in at its start, before this sentence), 7 occupant.json (model, since, seated) and a
+#            ledger line "reseated". A step that fails says what was done and how to finish. A fired desk (occupant.json
+#            "left" or the last ledger line "closed"): refused, exit 2; bring it back with new ... --go first.
 #   move-desk <kernel> <dept>/<name>    moves a desk from the old place ROOT/persist/K/D/N/ to RUN/K/desks/D/N/ (only
 #            while it does not run), leaves a link at the old place (the kernel's list keeps its cwd there: kernel
 #            start still works, and the agent comes up in the real folder), writes occupant.json, makes shared/ and
@@ -71,8 +79,10 @@
 #      none: "shell"). new prints the repo it used.
 # --dry-run: says what it would do, each file it would write; writes nothing, starts nothing (it still asks U which
 #      procs it has).
+# A file that cannot be written or moved: one "error:" line saying the path and what was done or not, exit 1.
 # exit: 0 done, 1 a step failed (an "error:" line on stdout), 2 bad use.
 import datetime
+import errno
 import json
 import os
 import re
@@ -83,8 +93,10 @@ import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PARTS = os.path.join(HERE, 'hire')
-NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]*$')
-NAME_RULE = 'only letters, digits, - and _, starting with a letter or digit'
+NAME_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]*')     # fullmatch only (a $ would let a newline at the end through)
+NAME_MAX = 64
+NAME_RULE = f'only letters, digits, - and _, starting with a letter or digit, at most {NAME_MAX} characters'
+RESERVED = {'name': {'shared': "the department's shared cabinet RUN/K/desks/D/shared/"}}    # names a desk cannot have
 PEER_RE = re.compile(r'^([^\s=]+)=(/\S*)$')
 MAIL_TOOLS = {'eca': 'mcp__aos__mail_', 'fsm': 'mail_'}     # eca: the agent's tools come through aos-mcp (server "aos")
 BASE_TOOLS = ('now', 'json_get', 'json_ls', 'index_view', 'mail_send', 'mail_ls', 'mail_show', 'read_file',
@@ -96,6 +108,24 @@ FIRST = 'You are the new occupant of this desk: read notes.md and cabinet/ first
 FRESH = 'You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.'
 TOOLS = {'simple': 'Bash,Read,Write,Edit', 'normal': 'Bash,Read,Write,Edit,Glob,Grep,Agent'}   # --tools by --block
 TOOLS_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]*(,[A-Za-z][A-Za-z0-9_]*)*$')
+KNOWN_TOOLS = ('Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Agent', 'WebFetch', 'WebSearch', 'NotebookEdit',
+               'TodoWrite', 'default')    # claude --help lists none; a name not here: a warning, taken all the same
+NOTES_MAX = 2048
+
+
+def name_ok(v, what=None):
+    """A kernel, dept or name: NAME_RULE, and (what = 'name') not a reserved word. -> None when fine, else why not."""
+    if not isinstance(v, str) or len(v) > NAME_MAX or not NAME_RE.fullmatch(v):
+        return NAME_RULE
+    if v in RESERVED.get(what, {}):
+        return f'reserved ({RESERVED[what][v]} has that name)'
+    return None
+
+
+def shown(v):
+    """v for an error line: repr, cut at 80 characters."""
+    r = repr(v)
+    return r if len(r) <= 80 else r[:77] + '...'
 
 
 class Bad(Exception):
@@ -201,17 +231,27 @@ def write_occupant(ctx, desk, d):
         say(f'would write {f}: {json.dumps(d)}')
         return
     tmp = f + f'.tmp-{os.getpid()}'
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        fh.write(json.dumps(d) + '\n')
-    os.replace(tmp, f)
+    try:
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            fh.write(json.dumps(d) + '\n')
+        os.replace(tmp, f)
+    except OSError as e:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise Bad(f'cannot write {f}: {e.strerror or e}')
     say(f'occupant {f}: {d.get("state")} {d.get("root")}')
 
 
 def dept_name(v, what):
     """'D/N' -> (D, N); Bad(2) when not two names."""
     p = (v or '').split('/')
-    if len(p) != 2 or not all(NAME_RE.match(x) for x in p):
-        raise Bad(f'{what} {v!r}: <dept>/<name>, each {NAME_RULE}', 2)
+    if len(p) != 2 or name_ok(p[0]) or name_ok(p[1]):
+        raise Bad(f'{what} {shown(v)}: <dept>/<name>, each {NAME_RULE}', 2)
+    why = name_ok(p[1], 'name')
+    if why:
+        raise Bad(f'{what} {shown(v)}: the name {p[1]!r} is {why}', 2)
     return p[0], p[1]
 
 
@@ -282,9 +322,12 @@ def append_slot(ctx, kernel, row):
     if ctx.dry:
         say(f'would add to {f}: {json.dumps(row)}')
         return
-    os.makedirs(os.path.dirname(f), exist_ok=True)
-    with open(f, 'a', encoding='utf-8') as fh:
-        fh.write(json.dumps(row) + '\n')
+    try:
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, 'a', encoding='utf-8') as fh:
+            fh.write(json.dumps(row) + '\n')
+    except OSError as e:
+        raise Bad(f'cannot add the line "{row["state"]}" to the ledger {f}: {e.strerror or e}')
     say(f'ledger {f}: {row["state"]} {row["root"]}')
 
 
@@ -437,7 +480,8 @@ def system_text(a, job, folder, boss, repo, userbox, self_root):
     vals = {'NAME': a['name'], 'DEPT': a['dept'], 'KERNEL': a['kernel'], 'KIND': a['kind'],
             'BOSS': boss or '(none given: answer whoever sent you the work)', 'FOLDER': folder, 'DESK': folder,
             'TMP': f'/tmp/{tmp_name}', 'SCRATCH': os.path.join(a['root_dir'], 'scratch', tmp_name),
-            'NOTES': os.path.join(folder, 'notes.md'), 'REPO': repo, 'USERBOX': userbox, 'ROOT': a['root_dir'],
+            'NOTES': os.path.join(folder, 'notes.md'), 'SHARED': os.path.join(os.path.dirname(folder), 'shared'),
+            'REPO': repo, 'USERBOX': userbox, 'ROOT': a['root_dir'],
             'SELF': self_root, 'PEERS': peers_text(a['peers']), 'SUBMAX': str(a['sub_max']),
             'MAIL_LS': mt + 'ls', 'MAIL_SHOW': mt + 'show', 'MAIL_SEND': mt + 'send'}
     t = re.sub(r'\{\{([A-Z_]+)\}\}', lambda m: vals.get(m.group(1), m.group(0)), t)
@@ -549,6 +593,14 @@ def make_folder(ctx, a, folder, boss, self_root, inherit=None):
             say(f'would copy from {inherit[0]}: {", ".join(inherit[2])}; notes.md gets "inherited from {inherit[1]}: '
                 f'{", ".join(inherit[2])}"')
         return made
+    try:
+        return make_folder1(a, folder, shared, files, done, made, inherit)
+    except OSError as e:
+        raise Bad(f'cannot make the desk {folder}: {e}; done: {", ".join(done) or "nothing"}; nothing started, the '
+                  f'template and the ledger not written')
+
+
+def make_folder1(a, folder, shared, files, done, made, inherit):
     os.makedirs(os.path.join(folder, 'cabinet'), exist_ok=True)
     os.makedirs(shared, exist_ok=True)
     for n, body in files.items():
@@ -566,16 +618,22 @@ def make_folder(ctx, a, folder, boss, self_root, inherit=None):
         line = f'inherited from {label}: {", ".join(paths)}\n'
         extra = ''
         for f in paths:
-            if f == 'notes.md':
+            if f == 'notes.md':      # its own "who I am" and "My desk" lines left out (they are the other desk's)
                 with open(os.path.join(src, f), encoding='utf-8', errors='replace') as fh:
-                    extra = f'\n--- notes.md of {label}, as it was when inherited ---\n' + fh.read()
+                    body = ''.join(x for x in fh.readlines() if not x.startswith(('who I am:', 'My desk:')))
+                extra = f'\n--- notes.md of {label}, as it was when inherited ---\n' + body
                 continue
             d = os.path.join(folder, f)
             os.makedirs(os.path.dirname(d), exist_ok=True)
             shutil.copy2(os.path.join(src, f), d)
+            done.append(f'{f} copied')
         with open(os.path.join(folder, 'notes.md'), 'a', encoding='utf-8') as fh:
             fh.write(line + extra + ('' if not extra or extra.endswith('\n') else '\n'))
         say(f'inherited from {label} ({src}): {", ".join(paths)}')
+        n = os.path.getsize(os.path.join(folder, 'notes.md'))
+        if n > NOTES_MAX:
+            note(f'{folder}/notes.md is {n} bytes now, over 2 KB: tell the employee to move the older things into '
+                 f'cabinet/ (or trim it yourself before it starts)')
     return made
 
 
@@ -632,8 +690,9 @@ def s_new(ctx, args):
         if not a.get(k):
             raise Bad(f'new needs --{k}', 2)
     for k in ('kernel', 'dept', 'name'):
-        if not NAME_RE.match(a[k]):
-            raise Bad(f'--{k} {a[k]!r}: {NAME_RULE}', 2)
+        why = name_ok(a[k], k)
+        if why:
+            raise Bad(f'--{k} {shown(a[k])}: {why}', 2)
     if a['kind'] not in ('eca', 'fsm'):
         raise Bad(f'--kind {a["kind"]!r}: eca or fsm', 2)
     if a['block'] not in ('simple', 'normal'):
@@ -660,6 +719,11 @@ def s_new(ctx, args):
             raise Bad(f'{flag} goes into the llm line aos9-hire makes; with --llm put it into your own line', 2)
     if a['tools'] is not None and not TOOLS_RE.match(a['tools']):
         raise Bad(f'--tools {a["tools"]!r}: tool names, comma-separated, no blanks (e.g. Bash,Read,Write)', 2)
+    if a['tools'] is not None:
+        odd = [x for x in a['tools'].split(',') if x not in KNOWN_TOOLS]
+        if odd:
+            warn(f'--tools: {", ".join(odd)}: not a built-in tool aos9-hire knows ({", ".join(KNOWN_TOOLS[:-1])}); '
+                 f'taken all the same (the CLI may have new ones)')
     if a['kind'] == 'eca' and not a['llm'] and a['tools'] is None:
         a['tools'] = TOOLS[a['block']]
     if (a['from'] is None) != (a['take'] is None):
@@ -757,10 +821,8 @@ def s_new(ctx, args):
             warn(f'{pid_} has the fake model ({line}); give it a real one: --llm LINE, or later '
                  f'aos req {proot} agent llm set ...')
         rec['llm'] = line
-        with open(tdir + '.hire', 'w', encoding='utf-8') as fh:
-            fh.write(json.dumps(rec) + '\n')
-        with open(tdir + '.from', 'w', encoding='utf-8') as fh:
-            fh.write(from_lines)
+        write_marks(tdir, rec, from_lines, 'the desk and the template are made; nothing started, the ledger not '
+                    'written: run new again')
     row = {'at': now(), 'root': proot, 'kind': a['kind'], 'block': a['block'], 'model': a['model'], 'dept': a['dept'],
            'name': a['name'],
            'kernel': a['kernel'], 'by': os.environ.get('AOS_AGENT_SELF') or 'shell', 'state': 'hired'}
@@ -797,10 +859,13 @@ def s_new(ctx, args):
         warn(f'the kernel gave {row["root"]}, not {proot}: written into {", ".join(made) or "no file of the desk"} '
              f'and the template; the running one has the old root in its system text (aos req {row["root"]} agent '
              f'system set ...)')
-    if row['root'] != proot or not has_open:
-        append_slot(ctx, a['kernel'], row)
-    write_occupant(ctx, folder, {'root': row['root'], 'kind': a['kind'], 'model': a['model'], 'since': now(),
-                                 'state': 'seated'})
+    try:
+        if row['root'] != proot or not has_open:
+            append_slot(ctx, a['kernel'], row)
+        write_occupant(ctx, folder, {'root': row['root'], 'kind': a['kind'], 'model': a['model'], 'since': now(),
+                                     'state': 'seated'})
+    except Bad as e:
+        raise Bad(f'{e}; {got} is started ({row["root"]}): write the rest by hand')
     say(f'started {got}: {row["root"]} (cwd {folder})')
     print(got)
     return 0
@@ -827,8 +892,9 @@ def remake(ctx, tdir, rec, model=None):
     if rec['kind'] not in ('eca', 'fsm') or rec['block'] not in ('simple', 'normal'):
         raise Bad(f'{tdir}.hire: kind {rec["kind"]}, block {rec["block"]}: not known')
     for k in ('kernel', 'dept', 'name'):
-        if not NAME_RE.match(rec[k]):
-            raise Bad(f'{tdir}.hire: {k} {rec[k]!r}: {NAME_RULE}')
+        why = name_ok(rec[k], k)
+        if why:
+            raise Bad(f'{tdir}.hire: {k} {shown(rec[k])}: {why}')
     given = bool(rec.get('llm_given'))
     a = {'kind': rec['kind'], 'block': rec['block'], 'sub_max': rec.get('sub_max') or 3,
          'model': model or rec.get('model'), 'llm': rec.get('llm') if given else None, 'kernel': rec['kernel'],
@@ -861,11 +927,18 @@ def remake(ctx, tdir, rec, model=None):
     line = make_template(ctx, a, tdir, folder, sys_text)
     rec = dict(rec, home=os.path.realpath(ctx.src_home), model=a['model'], llm=line, llm_given=given, tools=a['tools'],
                fresh_each=a['fresh_each'], cwd=folder, notes=os.path.join(folder, 'notes.md'), remade=now())
-    with open(tdir + '.hire', 'w', encoding='utf-8') as fh:
-        fh.write(json.dumps(rec) + '\n')
-    with open(tdir + '.from', 'w', encoding='utf-8') as fh:
-        fh.write(from_text(a, folder))
+    write_marks(tdir, rec, from_text(a, folder), 'the template is made again, its .hire and .from may be the old ones')
     return line
+
+
+def write_marks(tdir, rec, from_lines, done):
+    """<template>.hire and <template>.from; Bad saying done when one cannot be written."""
+    for p, body in ((tdir + '.hire', json.dumps(rec) + '\n'), (tdir + '.from', from_lines)):
+        try:
+            with open(p, 'w', encoding='utf-8') as fh:
+                fh.write(body)
+        except OSError as e:
+            raise Bad(f'cannot write {p}: {e.strerror or e}; {done}')
 
 
 def s_remake(ctx, args):
@@ -906,6 +979,18 @@ def wrap_up(ctx, root, timeout):
     return rc == 0, out
 
 
+def unanswered(ans):
+    """A wrap-up that got no answer -> (one line why, taken): the ask's first sentence; taken when its last line is a
+    message id (mN: the wrap-up was taken into the employee's conversation, it stays in its history and it may still
+    answer it), else it was withdrawn or never sent."""
+    lines = [x.strip() for x in (ans or '').splitlines() if x.strip()]
+    taken = bool(lines) and re.fullmatch(r'm\d+', lines[-1]) is not None
+    first = (lines[0] if lines else 'no answer').split('. ')[0][:200]
+    if taken:
+        return f'{first}; the wrap-up is in its history (message {lines[-1]}) and it may still answer it', True
+    return first, False
+
+
 def proc_args(args, flags):
     """-> (root, {flag: value}) for park and fire."""
     root, opt, i = None, {'timeout': '600', 'no-notes': False, 'kernel': None}, 0
@@ -928,8 +1013,8 @@ def proc_args(args, flags):
         raise Bad('give the employee\'s root (absolute): <kernel>/kernel/procs/<dept>-<name>', 2)
     if not opt['timeout'].isdigit():
         raise Bad('--timeout takes seconds', 2)
-    if opt['kernel'] and not NAME_RE.match(opt['kernel']):
-        raise Bad(f'--kernel: {NAME_RULE}', 2)
+    if opt['kernel'] is not None and name_ok(opt['kernel']):
+        raise Bad(f'--kernel {shown(opt["kernel"])}: {NAME_RULE}', 2)
     return os.path.normpath(root), opt
 
 
@@ -949,7 +1034,7 @@ def s_park(ctx, args):
         return 0
     ok, ans = wrap_up(ctx, root, int(opt['timeout']))
     if not ok:
-        raise Bad(f'{root} did not answer the wrap-up: {ans}; not parked')
+        raise Bad(f'{root} did not answer the wrap-up ({unanswered(ans)[0]}); not parked')
     say(f'{root} answered the wrap-up: {ans.splitlines()[-1] if ans else "(nothing)"}')
     if kind == 'fsm':
         rc, out = ctx.req(root, 'agent', 'compact', timeout=int(opt['timeout']) + 15)
@@ -976,7 +1061,7 @@ def s_fire(ctx, args):
     if row and row.get('state') == 'closed':
         raise Bad(f'{root} is closed in the ledger of kernel {kernel} already', 1)
     desk = None
-    if row and all(isinstance(row.get(x), str) and NAME_RE.match(row[x]) for x in ('dept', 'name')):
+    if row and not name_ok(row.get('dept')) and not name_ok(row.get('name'), 'name'):
         desk_left_behind(ctx, kernel, row['dept'], row['name'])
         desk = ctx.desk(kernel, row['dept'], row['name'])
     k, pid_ = root.rsplit('/kernel/procs/', 1) if '/kernel/procs/' in root else (None, None)
@@ -996,7 +1081,7 @@ def s_fire(ctx, args):
             if ok:
                 say(f'{root} answered the wrap-up: {ans.splitlines()[-1] if ans else "(nothing)"}')
             else:
-                warn(f'{root} did not answer the wrap-up ({ans.splitlines()[-1] if ans else ""}); stopping it all the same')
+                warn(f'{root} did not answer the wrap-up ({unanswered(ans)[0]}); stopping it all the same')
         rc, out = ctx.req(k, 'kernel', 'kill', pid_, timeout=30)
         if rc != 0:
             raise Bad(f'aos req {k} kernel kill {pid_} failed (exit {rc}: {out}); the ledger not written')
@@ -1004,12 +1089,16 @@ def s_fire(ctx, args):
     else:
         say(f'{root} is not running; only the ledger changes')
     r = dict(row or {}, at=now(), root=root, by=os.environ.get('AOS_AGENT_SELF') or 'shell', state='closed')
-    append_slot(ctx, kernel, r)
+    try:
+        append_slot(ctx, kernel, r)
+        if desk:
+            occ = read_occupant(desk)
+            if (occ or running) and os.path.isdir(desk):
+                write_occupant(ctx, desk, dict(occ or {'root': root, 'kind': row.get('kind'), 'model': row.get('model'),
+                                                       'since': None}, state='left', left=now()))
+    except Bad as e:
+        raise Bad(f'{e}; {"it is stopped" if running else "it was not running"}: run fire again to finish')
     if desk:
-        occ = read_occupant(desk)
-        if (occ or running) and os.path.isdir(desk):
-            write_occupant(ctx, desk, dict(occ or {'root': root, 'kind': row.get('kind'), 'model': row.get('model'),
-                                                   'since': None}, state='left', left=now()))
         say(f'kept: the desk {desk} and its template (new with the same names brings it back, memory and all)')
     return 0
 
@@ -1032,8 +1121,8 @@ def desk_args(args, flags):
             i += 1
     if len(pos) != 2:
         raise Bad('give <kernel> <dept>/<name>', 2)
-    if not NAME_RE.match(pos[0]):
-        raise Bad(f'<kernel> {pos[0]!r}: {NAME_RULE}', 2)
+    if name_ok(pos[0]):
+        raise Bad(f'<kernel> {shown(pos[0])}: {NAME_RULE}', 2)
     d, n = dept_name(pos[1], '<dept>/<name>')
     if not opt['timeout'].isdigit():
         raise Bad('--timeout takes seconds', 2)
@@ -1076,8 +1165,12 @@ def s_reseat(ctx, args):
     if not os.path.isdir(root):
         raise Bad(f'{root} is not there: nobody to reseat (hire it: aos9-hire new ... --go)', 2)
     tdir = os.path.join(ctx.src_dir(kernel), f'{dept}-{name}')
-    running = is_running(ctx, root)
     occ = read_occupant(desk)
+    if occ.get('state') == 'left' or (row or {}).get('state') == 'closed':
+        raise Bad(f'{dept}/{name} was fired (occupant.json: {occ.get("state") or "-"}, ledger: '
+                  f'{(row or {}).get("state") or "-"}): reseat does not bring it back. Hire it back first: aos9-hire new '
+                  f'--kernel {kernel} --dept {dept} --name {name} ... --go (the same names: the same desk), then reseat', 2)
+    running = is_running(ctx, root)
     model = opt['model'] or occ.get('model') or (row or {}).get('model')
     t = int(opt['timeout'])
     if ctx.dry:
@@ -1095,8 +1188,10 @@ def s_reseat(ctx, args):
     if running and not opt['no-notes']:
         ok, ans = wrap_up(ctx, root, t)
         if not ok:
-            failed(1, f'{root} did not answer the wrap-up ({ans.splitlines()[-1] if ans else ""})',
-                   f'nothing changed; try again, or with --no-notes to go on without its notes')
+            why, taken = unanswered(ans)
+            failed(1, f'{root} did not answer the wrap-up ({why})',
+                   ('it was not stopped and keeps its conversation' if taken else 'nothing changed')
+                   + '; reseat again later, or with --no-notes to go on without its notes')
         say(f'1 {root} answered the wrap-up: {ans.splitlines()[-1] if ans else "(nothing)"}')
         done.append('1 wrap-up')
     if running:
@@ -1145,8 +1240,13 @@ def s_reseat(ctx, args):
                 say(f'5 template {tdir} made again with --model {opt["model"]}: {line}')
             except Bad as e:
                 warn(f'the template {tdir} not made again ({e}); its agent/llm keeps the old model')
-        with open(sysf, 'rb') as fh:
-            rc, out = ctx.req(root, 'agent', 'system', 'set', stdin=fh.read().decode('utf-8', 'replace'), timeout=30)
+        try:
+            with open(sysf, 'rb') as fh:
+                body = fh.read().decode('utf-8', 'replace')
+        except OSError as e:
+            failed(5, f'cannot read {sysf}: {e.strerror or e}', f'aos req {root} agent system set < {sysf}, then say '
+                   f'the first sentence: aos req {root} agent say --queue -- "{FIRST}"')
+        rc, out = ctx.req(root, 'agent', 'system', 'set', stdin=body, timeout=30)
         if rc != 0:
             failed(5, f'agent system set: exit {rc} ({out})', f'aos req {root} agent system set < {sysf}, then say '
                    f'the first sentence: aos req {root} agent say --queue -- "{FIRST}"')
@@ -1165,12 +1265,17 @@ def s_reseat(ctx, args):
     rc, out = ctx.req(root, 'agent', 'say', '--queue', '--', FIRST, timeout=30)
     if rc != 0:
         failed(6, f'agent say: exit {rc} ({out})', f'aos req {root} agent say --queue -- "{FIRST}"')
-    say(f'6 said: {FIRST}')
-    write_occupant(ctx, desk, {'root': root, 'kind': occ.get('kind') or (row or {}).get('kind'), 'model': model,
-                               'since': now(), 'state': 'seated'})
-    r = dict(row or {}, at=now(), root=root, model=model, by=os.environ.get('AOS_AGENT_SELF') or 'shell',
-             state='reseated', dept=dept, name=name, kernel=kernel)
-    append_slot(ctx, kernel, r)
+    say(f'6 said (queued): {FIRST} -- letters it had not read before the stop came in at its start, so its first '
+        f'round may be on those; this sentence comes after them')
+    done.append('6 said')
+    try:
+        write_occupant(ctx, desk, {'root': root, 'kind': occ.get('kind') or (row or {}).get('kind'), 'model': model,
+                                   'since': now(), 'state': 'seated'})
+        r = dict(row or {}, at=now(), root=root, model=model, by=os.environ.get('AOS_AGENT_SELF') or 'shell',
+                 state='reseated', dept=dept, name=name, kernel=kernel)
+        append_slot(ctx, kernel, r)
+    except Bad as e:
+        failed(7, str(e), f'it runs on its new conversation; write {desk}/occupant.json and the ledger line by hand')
     return 0
 
 
@@ -1190,19 +1295,40 @@ def s_move_desk(ctx, args):
         say(f'would move {old} to {new}, link {old} -> {new}, write {new}/occupant.json, make {os.path.dirname(new)}/shared/'
             f'{", make its template again" if os.path.isfile(os.path.join(ctx.src_dir(kernel), dept + "-" + name) + ".hire") else ""}')
         return 0
-    os.makedirs(os.path.dirname(new), exist_ok=True)
+    try:
+        os.makedirs(os.path.dirname(new), exist_ok=True)
+    except OSError as e:
+        raise Bad(f'cannot make {os.path.dirname(new)}: {e.strerror or e}; nothing moved')
     try:
         os.rename(old, new)
-    except OSError:
-        shutil.move(old, new)
-    os.symlink(new, old)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise Bad(f'cannot move {old} to {new}: {e.strerror or e}; nothing moved')
+        try:
+            shutil.move(old, new)
+        except OSError as e2:
+            raise Bad(f'cannot move {old} to {new} (another file system: copied, then removed): {e2}; it stopped half '
+                      f'way: look at both ({new} may hold part of it, {old} what was not removed) and put them together '
+                      f'by hand')
+    try:
+        os.symlink(new, old)
+    except OSError as e:
+        raise Bad(f'moved {old} to {new}, but cannot leave the link at the old place: {e.strerror or e}; make it by hand '
+                  f'(ln -s {new} {old}: the kernel\'s list has its cwd there), then aos9-hire remake '
+                  f'{os.path.join(ctx.src_dir(kernel), dept + "-" + name)}')
     say(f'moved {old} to {new}; {old} is now a link to it')
-    os.makedirs(os.path.join(os.path.dirname(new), 'shared'), exist_ok=True)
+    try:
+        os.makedirs(os.path.join(os.path.dirname(new), 'shared'), exist_ok=True)
+    except OSError as e:
+        warn(f'cannot make {os.path.dirname(new)}/shared/: {e.strerror or e}; going on')
     closed = (row or {}).get('state') == 'closed'
     if root and os.path.isdir(root):
-        write_occupant(ctx, new, {'root': root, 'kind': (row or {}).get('kind'), 'model': (row or {}).get('model'),
-                                  'since': None if closed else (row or {}).get('at'),
-                                  'state': 'left' if closed else 'seated'})
+        try:
+            write_occupant(ctx, new, {'root': root, 'kind': (row or {}).get('kind'), 'model': (row or {}).get('model'),
+                                      'since': None if closed else (row or {}).get('at'),
+                                      'state': 'left' if closed else 'seated'})
+        except Bad as e:
+            warn(f'{e}; going on (the desk is moved)')
     tdir = os.path.join(ctx.src_dir(kernel), f'{dept}-{name}')
     if os.path.isfile(tdir + '.hire'):
         try:
@@ -1223,6 +1349,8 @@ def s_slots(ctx, args):
     kernel = None
     if args[:1] == ['--kernel'] and len(args) == 2:
         kernel = args[1]
+        if name_ok(kernel):
+            raise Bad(f'--kernel {shown(kernel)}: {NAME_RULE}', 2)
     elif args:
         raise Bad('usage: aos9-hire slots [--kernel K]', 2)
     base = os.path.join(ctx.root, 'persist')
@@ -1299,3 +1427,6 @@ if __name__ == '__main__':
     except Bad as e:
         print(f'error: aos9-hire: {e}')
         sys.exit(e.rc)
+    except OSError as e:      # not caught on the way: one line, what was done is in the lines above
+        print(f'error: aos9-hire: {e} (stopped there; what was done before it is said above)')
+        sys.exit(1)

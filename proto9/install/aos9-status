@@ -28,7 +28,8 @@
 #                cold (cold: over 3600 s, the 1-hour prompt cache), ctx (the prefix of that call's last API round
 #                trip; - without iterations) and cache (cache read / all input of that call, in %). Then one line per
 #                department's shared/ (files, bytes). A first line "note: ..." when desks are still at the old place
-#                ROOT/persist/<kernel>/<dept>/<name>/ (aos9-hire move-desk). -j: "desks": {"list": [{kernel, dept,
+#                ROOT/persist/<kernel>/<dept>/<name>/ (aos9-hire move-desk; only a <kernel> RUN has, no archive/, a
+#                folder with occupant.json or named by a line of that kernel's slots.jsonl). -j: "desks": {"list": [{kernel, dept,
 #                name, desk, occupant: {root, model, state, proc_state, since, seated_s} or null, status, notes_bytes,
 #                notes_over_2kb, cabinet_files, status_age_s, usage}], "shared": [{kernel, dept, folder, files,
 #                bytes}], "old_place": [folders]}
@@ -534,22 +535,35 @@ def shared_dirs(c):
 
 
 def old_desks(c):
-    """The desks still at the old place ROOT/persist/<kernel>/<dept>/<name>/ (a real folder with status or notes.md;
-    a link there is one moved already)."""
+    """The desks still at the old place ROOT/persist/<kernel>/<dept>/<name>/: <kernel> a kernel RUN/<kernel>/kernel/ has,
+    <dept> not "archive", a real folder (a link there is one moved already) with occupant.json or with a line of
+    ROOT/persist/<kernel>/slots.jsonl naming that dept and name (other folders with a notes.md are not desks)."""
     base = os.path.join(c.root, 'persist')
     res = []
     for k in listdir(base):
         kd = os.path.join(base, k)
-        if not os.path.isdir(kd):
+        if not os.path.isdir(kd) or not os.path.isdir(os.path.join(c.run, k, 'kernel')):
             continue
+        hired = set()
+        try:
+            with open(os.path.join(kd, 'slots.jsonl'), encoding='utf-8', errors='replace') as fh:
+                for line in fh:
+                    try:
+                        d = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(d, dict) and isinstance(d.get('dept'), str) and isinstance(d.get('name'), str):
+                        hired.add((d['dept'], d['name']))
+        except OSError:
+            pass
         for dept in listdir(kd):
             dd = os.path.join(kd, dept)
-            if not os.path.isdir(dd) or os.path.islink(dd):
+            if dept == 'archive' or not os.path.isdir(dd) or os.path.islink(dd):
                 continue
             for name in listdir(dd):
                 f = os.path.join(dd, name)
-                if os.path.isdir(f) and not os.path.islink(f) and (os.path.isfile(os.path.join(f, 'status'))
-                                                                    or os.path.isfile(os.path.join(f, 'notes.md'))):
+                if os.path.isdir(f) and not os.path.islink(f) and (os.path.isfile(os.path.join(f, 'occupant.json'))
+                                                                    or (dept, name) in hired):
                     res.append(f)
     return res
 

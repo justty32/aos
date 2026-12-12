@@ -12,12 +12,12 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 
 ## 這夾的檔
 
-- `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2.5 KB 內、短句、祈使句。收發信段有看信、回 DONE、回 BLOCKED 各一行可照抄的工具呼叫；工具名依 `--kind` 代進（eca 型是 Claude Code，agent 的工具經 aos-mcp 掛成 `mcp__aos__mail_show` 這種名字；fsm 型直接叫 `mail_show`），所以展開後的 prompt 只講一種。「被叫收尾」只整理自己的 notes.md、cabinet/、status，把 `/tmp/aos9-<kernel>-<部門>-<名字>/` 裡還要的搬到 `~/aos9/scratch/` 同名夾（實際路徑是 `ROOT/scratch/aos9-…`，由腳本填）並在 notes.md 記一行，回 done，不停任何 proc（包含自己），停不停由上層決定。兩份都有公用櫃一句（`../shared/` 可讀可寫、別的工位只讀、跨部門的交給上層）與 /tmp 一句（只用自己那一夾）。
-- `system-normal.md`：普通積木（`--block normal`）的五段，段名與佔位字同上，3.5 KB 內（12-12 為公用櫃與 /tmp 兩句從 3.25 KB 放寬）、寫給 opus 讀。差別：一件任務書一件活；只改任務書列出的檔（要多碰先寄信問上層），不 commit、不 git add、不 push、不刪檔，改動留在 repo 的工作樹，改完回報、上層用 `git diff` 讀過後交件；可以開 Claude 子 agent（Agent 工具、`model` 給 sonnet、不帶 `run_in_background`，一則訊息裡多個呼叫並行；同時最多 `{{SUBMAX}}` 隻，派一批之前在 `status` 寫 `subagents: N running`、回來後寫 `subagents: 0`），子 agent 的任務書要寫只改哪些檔、測試只在暫存夾跑、不碰 `{{ROOT}}`、不 commit；不碰 `{{ROOT}}`（自己的工位、`../shared/`、信件工具與 `{{ROOT}}/scratch/` 底下自己的暫存夾除外），測試只在那個暫存夾跑（`~/aos9/scratch/…`）。**它平常沒開畫面（上層開了畫面例外）、走 `claude -p` 一輪一輪跑，一輪結束時還在背景的東西會被停掉或把這一輪卡住**（alt/main 12-12 實測；品管帽讀程式：正常結束不殺，但背景握著輸出管線會卡到逾時），所以子 agent 與測試一律前景、同一輪等全部回來；**每個 Bash 呼叫都給 timeout 參數（最多 600000 ms，Claude Code 的上限）**，一套要在十分鐘內跑完，跑不完的分節跑。同一封信可能送兩次（被切斷的那輪重送）：先看 notes.md、能改的檔的 `git status`／`git diff`、寄件匣，做完了只補寄回覆；每做完一步把進度寫進 notes.md，被切斷後記下哪些沒做完再接著做。`status` 一行的格式寫定：`<部門>/<名字>, reports to <上層>; now: <在做什麼>; subagents: <N> running`。多一行「問上層」的寄信例子（REQUEST，答案以新信回來）。
+- `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2.5 KB 內、短句、祈使句。收發信段有看信、回 DONE、回 BLOCKED 各一行可照抄的工具呼叫；工具名依 `--kind` 代進（eca 型是 Claude Code，agent 的工具經 aos-mcp 掛成 `mcp__aos__mail_show` 這種名字；fsm 型直接叫 `mail_show`），所以展開後的 prompt 只講一種。「被叫收尾」只整理自己的 notes.md、cabinet/、status，把 `/tmp/aos9-<kernel>-<部門>-<名字>/` 裡還要的**複製**到 `~/aos9/scratch/` 同名夾（實際路徑是 `ROOT/scratch/aos9-…`，由腳本填；simple 版寫明那是工位、公用櫃與自己的 /tmp 夾以外唯一可寫的地方）並在 notes.md 記一行，回 done，不停也不重起任何東西，停不停由上層決定。兩份都有公用櫃一句（`{{SHARED}}/` 絕對路徑、可讀可寫，別的工位不碰；跨部門的經上層）與暫存檔一句（`Temporary files go in {{TMP}}/ (make it); nowhere else in /tmp.`）。simple 版 Never 段：不讀、不寫、不對別的 agent 的工位或根下指令（找別人只用信）；repo 唯讀，要改就寫信向上層說明。12-12 品管帽以「haiku 會怎麼讀」改字（線 alt-desk-1212b）。
+- `system-normal.md`：普通積木（`--block normal`）的五段，段名與佔位字同上，3.5 KB 內（12-12 為公用櫃與 /tmp 兩句從 3.25 KB 放寬）、寫給 opus 讀。差別：一件任務書一件活；只改任務書列出的檔（要多碰先寄信問上層），不 commit、不 git add、不 push、不刪檔，改動留在 repo 的工作樹，改完回報、上層用 `git diff` 讀過後交件；可以開 Claude 子 agent（Agent 工具、`model` 給 sonnet、不帶 `run_in_background`，一則訊息裡多個呼叫並行；同時最多 `{{SUBMAX}}` 隻，派一批之前在 `status` 寫 `subagents: N running`、回來後寫 `subagents: 0`），子 agent 的任務書要寫只改哪些檔、測試只在暫存夾跑、不碰 `{{ROOT}}`、不 commit；不碰 `{{ROOT}}`（自己的工位、`{{SHARED}}/`、信件工具與 `{{ROOT}}/scratch/` 底下自己的暫存夾除外），測試只在那個暫存夾跑（`~/aos9/scratch/…`）。**它平常沒開畫面（上層開了畫面例外）、走 `claude -p` 一輪一輪跑，一輪結束時還在背景的東西會被停掉或把這一輪卡住**（alt/main 12-12 實測；品管帽讀程式：正常結束不殺，但背景握著輸出管線會卡到逾時），所以子 agent 與測試一律前景、同一輪等全部回來；**每個 Bash 呼叫都給 timeout 參數（最多 600000 ms，Claude Code 的上限）**，一套要在十分鐘內跑完，跑不完的分節跑。同一封信可能送兩次（被切斷的那輪重送）：先看 notes.md、能改的檔的 `git status`／`git diff`、寄件匣，做完了只補寄回覆；每做完一步把進度寫進 notes.md，被切斷後記下哪些沒做完再接著做。`status` 一行的格式寫定：`<部門>/<名字>, reports to <上層>; now: <在做什麼>; subagents: <N> running`。多一行「問上層」的寄信例子（REQUEST，答案以新信回來）。
 - `job-dev-lead.md`：職務範例，開發組的實作主導（普通積木、opus），寫成編號步驟，每做完一步把進度寫進 notes.md（哪一步做完、哪些檔改好了、派過哪些子 agent），重送的同一封信才接得上：讀任務書（六欄，見下面「兩種積木怎麼選」；手上已有一件沒做完的，回 BLOCKED「busy with letter <n>」）→ 缺欄回 BLOCKED → 記進 notes.md 第三行與 `status` → 讀規劃頁與要改的檔 → 不清楚的寄信問上層、不猜，問了就把待答的題記進 notes.md、什麼都不留著跑地結束這一輪，等答案的信來再接 → 分工（自己做或派 sonnet 子 agent）→ 改 → 加測試 → 在 `scratch:` 的 `git archive` 副本蓋上改動，清掉 `AOS_*`、`AOS9_*`（任務書另有說的照任務書），只跑 `tests:` 列的套或節（0 FAIL、不低於基準）；整套 `run.sh`（約 10 分鐘上下）不由主導跑，由上層另派品管帽跑 → 沒有東西還在跑時回 DONE（改了哪些檔各一句、各套數字、`done-when:` 逐項回答、沒做或拿不準的、開了幾隻子 agent；300 字內）。
-- `job-recorder.md`：職務範例，thinking 部門的記錄員，寫成給 haiku 照做的編號步驟：窗口來信的欄位（when／where／context／quote／reading／expect）→ 用寫檔工具寫 `quote.json`（不經殼，原話裡的引號、`$`、反斜線不會被吃掉）→ `quotes append < quote.json` → 回段號給寄件人、另一個窗口與上層。要殼跑 `quotes`，所以是 eca 型的職務（fsm 型沒有殼）。
+- `job-recorder.md`：職務範例，thinking 部門的記錄員，寫成給 haiku 照做的編號步驟：窗口來信的欄位（when／where／context／quote／reading／expect）→ 用寫檔工具寫 `quote.json`（不經殼，原話裡的引號、`$`、反斜線不會被吃掉）→ `quotes append < quote.json` → 回段號給寄件人、另一個窗口與上層。要殼跑 `quotes`，所以是 eca 型的職務（fsm 型沒有殼）。system 說 repo 唯讀，職務另寫明 `quotes append` 是它改 repo 的唯一一條路；notes.md 只留 `last appended` 那行與必要的幾行，不記流水帳（12-12 真模型試時它開始每封信加一行 Log）。
 
-`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{SUBMAX}}`（`--sub-max`，1～5，預設 3）、`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{DESK}}`（工位；舊名 `{{FOLDER}}` 照收）、`{{TMP}}`（`/tmp/aos9-<kernel>-<部門>-<名字>`）、`{{SCRATCH}}`（`ROOT/scratch/aos9-<kernel>-<部門>-<名字>`）、`{{NOTES}}`、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。單獨一行的 `{{FRESH}}`：帶 `--fresh-each` 時換成「You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.」，沒帶就整行拿掉。
+`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{SUBMAX}}`（`--sub-max`，1～5，預設 3）、`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{DESK}}`（工位；舊名 `{{FOLDER}}` 照收）、`{{TMP}}`（`/tmp/aos9-<kernel>-<部門>-<名字>`）、`{{SCRATCH}}`（`ROOT/scratch/aos9-<kernel>-<部門>-<名字>`）、`{{NOTES}}`、`{{SHARED}}`（部門公用櫃的絕對路徑 `RUN/<kernel>/desks/<部門>/shared`：`../shared/` 一 cd 就錯，12-12 改）、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。單獨一行的 `{{FRESH}}`：帶 `--fresh-each` 時換成「You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.」，沒帶就整行拿掉。
 
 ## 兩種積木怎麼選
 
@@ -55,7 +55,7 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 | └ `cabinet/` | L2 小櫃子：一件事一個檔、檔名英文 | 員工 |
 | └ `status` | 一行：我是誰、歸誰管、現在在做什麼（`cat` 就看懂） | 腳本寫初值（沒有時），之後員工 |
 | └ `occupant.json` | 現任：`{"root": <proc 根>, "kind": eca\|fsm, "model": <模型或 null>, "since": <UTC ISO>, "state": "seated"\|"left"}`；fire 加 `"left": <UTC ISO>`。沒有這個檔＝空著（`new` 不帶 `--go` 時也是空著） | `new --go` 寫 seated、`fire` 改 left、`reseat` 更新 model 與 since、`move-desk` 寫 |
-| 部門公用櫃 | `RUN/<kernel>/desks/<部門>/shared/`（現任看到的是 `../shared/`）：同部門可讀可寫 | 開工位時順手建空夾，已有不動 |
+| 部門公用櫃 | `RUN/<kernel>/desks/<部門>/shared/`（system 裡用 `{{SHARED}}` 給絕對路徑）：同部門可讀可寫；別人的工位與根不碰（不讀不寫不下指令） | 開工位時順手建空夾，已有不動 |
 | 員工自己的範本夾 | `RUN/src/<部門>-<名字>/`（kernel `main`）、`RUN/src-<kernel>/<部門>-<名字>/`（其他 kernel；照現有 `run/src`、`run/src-alt` 的慣例） | 腳本；每次 `new` 重做 |
 | 範本的來歷 | 範本旁的 `<範本夾>.from`（`aos9-switch` 的格式）與 `<範本夾>.hire`（一行 JSON） | 腳本 |
 | 連線帳 | `ROOT/persist/<kernel>/slots.jsonl` | 腳本；之後子 agent 的 hook 也寫 |
@@ -109,7 +109,7 @@ $H --repo ~/repo/aos new --kernel main --under $M --dept dev --name lead --block
    --model opus --job ~/repo/aos/proto9/install/hire/job-dev-lead.md --boss $M/kernel/procs/main --go
 ```
 
-`--root`、`--run` 可以指到暫存根（測試用）；`--dry-run` 什麼都不寫，逐樣列出會寫的檔（工位三樣與 shared/、範本、`agent/system.md`、`notes_path`、`agent/llm`、`.from`、`.hire`、連線帳那行）。名字、部門、kernel 名只准英數與 `-`、`_`，而且要英數開頭（`-` 開頭會被當成選項；`_` 開頭在這個 repo 慣例是索引、隱藏用的名字，一併擋）。
+`--root`、`--run` 可以指到暫存根（測試用）；`--dry-run` 什麼都不寫，逐樣列出會寫的檔（工位三樣與 shared/、範本、`agent/system.md`、`notes_path`、`agent/llm`、`.from`、`.hire`、連線帳那行）。名字、部門、kernel 名只准英數與 `-`、`_`，而且要英數開頭（`-` 開頭會被當成選項；`_` 開頭在這個 repo 慣例是索引、隱藏用的名字，一併擋），最長 64 字（整串比對，結尾帶換行也擋）；名字不准叫 `shared`（那是部門公用櫃）。`new`、`--from`、`reseat`、`move-desk`、`fire --kernel`、`slots --kernel` 都過同一個檢查，不合退 2、一行 `error:`。碰檔案系統的步驟（建工位、寫範本旁的 `.hire`／`.from`、帳、`occupant.json`、`move-desk` 的建夾／搬／留連結）寫不進去時也是一行 `error:`（說哪個路徑、動了什麼沒動什麼）、退 1，不噴 traceback。
 
 repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒給時，腳本所在處是 git 工作樹就用它；不是（從裝出來的 home 跑）而 `~/repo/aos` 在，就用它並印 `note: aos9-hire: repo not given, using …`；都沒有就 error 退 2。`new` 一律印一行 `aos9-hire: repo: <路徑> (<從哪來>)`。錯誤行跟 `aos9-switch`、`aos9-up` 一樣印在 stdout。
 
@@ -131,7 +131,7 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
     <ROOT/home>/lib/agent-1207/eca-llm claude [--fresh] --dangerously-skip-permissions --strict-mcp-config --tools Bash,Read,Write,Edit --model haiku
 
 - `--strict-mcp-config`：只載 aos 給的 MCP（`eca-llm`／畫面都帶 `--mcp-config <根>/eca/mcp.json --allowedTools mcp__aos`，是 `ecalib.mcp_argv` 加的），不載帳號自己掛的。
-- `--tools <清單>`（逗號分隔，不留空白）：只留這些內建工具；預設 `Bash,Read,Write,Edit`，`--block normal` 預設 `Bash,Read,Write,Edit,Glob,Grep,Agent`（它要開子 agent）。aos 的工具（`mcp__aos__…`）不受影響。記錄員用 `--tools Bash,Read,Write`（見上面例子）。
+- `--tools <清單>`（逗號分隔，不留空白）：只留這些內建工具；預設 `Bash,Read,Write,Edit`，`--block normal` 預設 `Bash,Read,Write,Edit,Glob,Grep,Agent`（它要開子 agent）。aos 的工具（`mcp__aos__…`）不受影響。記錄員用 `--tools Bash,Read,Write`（見上面例子）。名字不在已知內建工具名單（`Bash, Read, Write, Edit, Glob, Grep, Agent, WebFetch, WebSearch, NotebookEdit, TodoWrite`，加上 CLI 認的 `default`；`claude --help` 沒列名單）裡的印一行 warning、照收（CLI 以後會加新工具，不擋死）。
 - 兩條路都帶到：沒畫面時 `eca-llm` 把 llm 行 CLI 名之後的旗標照原樣交給 `claude -p`；開畫面時 `agenteca` 用 `ecalib.split_llm` 拿同一組旗標起 tmux 裡的 `claude`（`eca-llm` 自己的 `--fresh`、`--no-a2a` 等不會交給 claude）。
 - 只有 eca、而且不是 `--llm` 給整行時才加；`--tools`／`--fresh-each` 配 `--kind fsm` 或 `--llm` 退 2（自己寫進那一行）。
 - 已經起過的那隻用的是它自己存下的 llm，改範本蓋不到；要它也換，對它本身 `aos req <根> agent llm set …`，或 `reseat`。
@@ -146,21 +146,21 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
 - `fire <根> [--no-notes] [--timeout S]`：先做同樣的整理（`--no-notes` 跳過；沒答只印 warning，照樣停），再對它的 kernel `kernel kill <id>`，帳上加一行 `closed`，`occupant.json` 改 `left`。沒在跑的只記帳。
 - **fire 不刪任何東西**：工位（notes.md、cabinet/、status）與範本夾都留著。之後同名 `new --go` 就是把同一個人請回來：kernel 名單裡還有那隻（stopped），腳本改用 `kernel start <id>`，**對話**、信、system 與 llm 都是原來那份，筆記不被覆蓋。
 - `reseat <kernel> <部門>/<名字> [--model M] [--no-notes] [--timeout S]`：**換人坐**——同一個工位、同一個 proc 根（信箱地址不變，別人不用改通訊錄），**換一段新對話**。跟「同名再 hire」的差別：再 hire＝把同一段對話請回來；reseat＝新的一段，只靠 notes.md 與 cabinet/ 接手。快取冷了、對話太長時，這比壓縮便宜。步驟（每步印一行，前面是步驟號）：
-  1. 在跑而且沒給 `--no-notes`：送跟 fire 同一段收尾的話，等它答完（沒答：停在這步，什麼都沒動）。
+  1. 在跑而且沒給 `--no-notes`：送跟 fire 同一段收尾的話，等它答完。沒答：停在這步、沒停它也沒換對話；但那段收尾的話若已被收進它的對話（印的原因會說 `the wrap-up is in its history (message mN)`，mN 是那段話的編號），它還留在現任的 history 裡、之後可能照樣回——所以不說「什麼都沒動」。
   2. 在跑：`kernel kill`。
   3. 拿掉 `<根>/eca/session.json`（下一輪就是新對話）。
   4. `kernel start`。
   5. `agent history rm 1-N`（信箱留著）、`cwd set <工位>`（搬過的工位從此記在它自己身上）、`agent system set`（範本現在的 system；給了 `--model` 先照 `.hire` 重做範本）、給了 `--model` 就 `agent llm set`（換掉 `--model`；範本的 llm 行蓋不到已起過的那隻，所以對它本身下；範本的 `agent/llm` 與 `.hire` 也一起改）。
-  6. `agent say --queue -- "You are the new occupant of this desk: read notes.md and cabinet/ first."`
+  6. `agent say --queue -- "You are the new occupant of this desk: read notes.md and cabinet/ first."`。**順序**：停之前沒讀的信，在第 4 步起來時就先進來了（agent 起來時先收信），所以新現任的第一輪可能是那些舊信，這一句排在它們後面；印出來的那行也這樣說。要讓這句先到，reseat 之前先讓它把信讀完；腳本不另做（agent 沒有「先 say 再起」的路，選最簡單可靠的：照實說順序）。
   7. `occupant.json`（model、since、seated）、帳上一行 `reseated`。
-  哪一步失敗印 `error: aos9-hire: reseat stopped at step N: <原因>. Done: <做完的>. To finish: <要下的指令>`，退 1。第 4 步起來之後、第 5 步之前有一小段時間：排著的信可能先跑一輪（新對話，但 history 還沒清）；eca 的 history 不交給 CLI，影響只在 fsm。
+  已 fire 的工位（`occupant.json` 是 `left` 或帳上最後一行 `closed`）不 reseat：退 2，請先 `new … --go`（同名就是同一個工位）把它請回來再 reseat。哪一步失敗印 `error: aos9-hire: reseat stopped at step N: <原因>. Done: <做完的>. To finish: <要下的指令>`，退 1。第 4 步起來之後、第 5 步之前有一小段時間：排著的信可能先跑一輪（新對話，但 history 還沒清）；eca 的 history 不交給 CLI，影響只在 fsm。
 - `move-desk <kernel> <部門>/<名字>`：把舊位置 `ROOT/persist/<kernel>/<部門>/<名字>/` 搬到 `RUN/<kernel>/desks/<部門>/<名字>/`。在跑就退 2（先 `park` 讓它寫筆記，再 `aos req <上層> kernel kill <id>`；舊工位時 `fire` 是被擋的）。搬完：**舊位置留一個連到新位置的連結**、寫 `occupant.json`、建 `shared/`、照 `.hire` 重做範本（notes_path 指新位置），印下一步。為什麼留連結：kernel 名單裡那隻的 cwd 是 `kernel exec --cwd` 時給的舊路徑，kernel 沒有改它的指令；`kernel rm` 對 exec 起的 proc 只有 `--kill`（連根整個刪，對話與信箱都沒了），不能用。留了連結，`kernel start` 照常起得來，agent 起來時的 cwd 是 `getcwd()` 的真路徑＝新工位；之後 `reseat` 再 `cwd set <新工位>`（agent 自己存、再起時優先）。**kernel 名單還列著那隻時別刪那個連結。** Claude Code 的對話紀錄按 cwd 分夾，搬了很可能接不上舊對話（沒實測），所以搬家後接著 `reseat`。
 - `remake <範本> [--from-home DIR]`：只照 `.hire` 重做範本（`aos9-switch templates` 用的；工位、帳、跑著的都不動）。
 - 真的要清掉：停了以後，人自己刪這兩個夾（加上範本旁的 `.from`、`.hire`）：`RUN/<kernel>/desks/<部門>/<名字>/`、`RUN/src[-<kernel>]/<部門>-<名字>/`；kernel 名單那筆用 `aos req <上層> kernel rm --kill <id>`（連根刪）。腳本不刪。**刪工位只有董事長說才做**，刪之前先收進 persist（做法頁第 4 節）。
 
 ## 繼承：`--from <部門>/<名字> --take <檔>[,<檔>…]|all`
 
-開新工位時把同一個 kernel 底下另一個工位點名的檔抄過來：路徑相對來源工位，只准 `notes.md` 與 `cabinet/` 底下的檔；不准 `..`、絕對路徑、連結（路上任何一段是連結都不行）。`all`＝`notes.md` 加 `cabinet/` 底下每個檔。新工位已有同名檔：整個動作退 2，什麼都不抄。抄完新工位的 notes.md 加一行 `inherited from <部門>/<名字>: <檔名們>`；抄的是 `notes.md` 時，它接在新工位自己的開頭幾行（who I am…）與那一行後面，前面一行 `--- notes.md of <部門>/<名字>, as it was when inherited ---`。是複製不是連結：兩邊之後各改各的，來源工位不動。`.hire` 記 `inherited`。
+開新工位時把同一個 kernel 底下另一個工位點名的檔抄過來：路徑相對來源工位，只准 `notes.md` 與 `cabinet/` 底下的檔；不准 `..`、絕對路徑、連結（路上任何一段是連結都不行）。`all`＝`notes.md` 加 `cabinet/` 底下每個檔。新工位已有同名檔：整個動作退 2，什麼都不抄。抄完新工位的 notes.md 加一行 `inherited from <部門>/<名字>: <檔名們>`；抄的是 `notes.md` 時，它接在新工位自己的開頭幾行（who I am…）與那一行後面，前面一行 `--- notes.md of <部門>/<名字>, as it was when inherited ---`；來源 notes.md 自己的 `who I am:`、`My desk:` 兩行不抄（那是來源工位的），其餘照抄。抄完 notes.md 超過 2 KB 時印一行 `note:` 提醒（不擋）。檔名帶逗號的檔沒辦法在 `--take` 點名（逗號是分隔），用 `all`。是複製不是連結：兩邊之後各改各的，來源工位不動。`.hire` 記 `inherited`。
 
 ## 已知限制
 
@@ -171,5 +171,5 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
 - **hook 也一樣**：給已經起過的 agent 換 hook，要對它本身下 `aos req <根> agent hook …`；只改範本夾的 `agent/hooks/` 對起過的那隻沒用（它的 hook 存在自己根底下，12-12 踩過）。
 - 換版的 `aos9-switch templates` 對有 `.hire` 的範本改叫 `aos9-hire remake`，不再重抄成通用的；remake 做不了時原樣留著（見上面「`.from` 與 `.hire`」）。
 - `--under` 不在跑時（沒給 `--go`）改讀它的 `kernel/registry.json` 判斷撞名；`--go` 一定要它在跑。
-- 只記不擋：連線數超過只印 warning；namespace 沒做，「別的工位只讀」只靠 prompt（fsm 的 `write_file` 只准寫 cwd 底下是唯一有程式擋的——所以 fsm 寫不到 `../shared/`，要加「也准寫這幾個夾」的清單才行）。
+- 只記不擋：連線數超過只印 warning；namespace 沒做，「別人的工位不碰」只靠 prompt（fsm 的 `write_file` 只准寫 cwd 底下是唯一有程式擋的——所以 fsm 寫不到 `../shared/`，要加「也准寫這幾個夾」的清單才行）。
 - 裝出來的 home 裡在 `lib/aos9/aos9-hire`、`lib/aos9/hire/`（`bin/aos9-hire` 連過去）；它照自己的真實位置找 `hire/`。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [--fresh] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self; --fresh: a new conversation every round, the newest one's id still kept there) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input + cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input not from the cache), calls (round trips: the CLI's usage.iterations) and ctx (the prefix of the last round trip); and every JSON the CLI gives back with a usage is kept, without its "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to usage.jsonl.1 first; a write that fails is one warning line in X/log, the round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [--fresh] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self; --fresh: a new conversation every round, the newest one's id still kept there) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input + cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input not from the cache), turns (the CLI's num_turns) and ctx (the prefix of the last round trip: the CLI's usage.iterations holds that last one only); and every JSON the CLI gives back with a usage is kept, without its "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to usage.jsonl.1 first; a write that fails is one warning line in X/log, the round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
@@ -52,16 +52,19 @@ def num(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
 
 
-def claude_usage(u):
+def claude_usage(u, turns=None):
     """Claude Code's usage -> the reply's "usage" (agent rule 38): in and out as before (in = input + cache read + cache
-    write, every API round trip of the turn added up), plus cache_read, cache_write, fresh; calls and ctx (the prefix of
-    the last round trip: its input + cache read + cache write) only when the CLI gives its iterations."""
+    write, every API round trip of the turn added up), plus cache_read, cache_write, fresh; turns (the JSON's num_turns,
+    given as turns) only when it is a whole number 0 or more; ctx (the prefix of the last round trip: its input + cache
+    read + cache write) only when the CLI gives its iterations -- which hold the last round trip only (seen 12-12), so
+    their count is not the number of round trips and is not given."""
     fresh, cr, cw = num(u.get('input_tokens')), num(u.get('cache_read_input_tokens')), \
         num(u.get('cache_creation_input_tokens'))
     r = {'in': fresh + cr + cw, 'out': num(u.get('output_tokens')), 'cache_read': cr, 'cache_write': cw, 'fresh': fresh}
+    if isinstance(turns, int) and not isinstance(turns, bool) and turns >= 0:
+        r['turns'] = turns
     its = u.get('iterations')
     if isinstance(its, list) and its:
-        r['calls'] = len(its)
         last = its[-1]
         keys = ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens')
         # ctx only when the last round trip is readable: not known is not 0 (agent rule 38)
@@ -167,7 +170,7 @@ def main(argv):
             reply = {'text': str(d.get('result') or '')}
             u = d.get('usage')
             if isinstance(u, dict) and isinstance(u.get('input_tokens'), int):
-                reply['usage'] = claude_usage(u)
+                reply['usage'] = claude_usage(u, d.get('num_turns'))
         elif cli == 'codex':
             thread = ''
             for line in out.splitlines():

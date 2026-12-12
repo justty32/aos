@@ -3,6 +3,7 @@ import hashlib
 import os
 import shlex
 import signal
+import stat
 import subprocess
 import threading
 import time
@@ -29,6 +30,22 @@ def tmux(root, *argv):
     except (OSError, subprocess.TimeoutExpired) as e:
         return 127, str(e)
     return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def drop_socket(root):
+    """After the screen's tmux server was ended: its socket file ($TMUX_TMPDIR or /tmp, tmux-<uid>/<screen name>) when
+    tmux left it there -- only a socket, ours, with no server answering on it. Nothing else is touched; an error is
+    left as it is (the next eca open makes a new server all the same)."""
+    p = os.path.join(os.environ.get('TMUX_TMPDIR') or '/tmp', f'tmux-{os.getuid()}', E.screen_name(root))
+    try:
+        st = os.lstat(p)
+        if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
+            return
+        if tmux(root, 'list-sessions')[0] == 0:      # a server answers there again: not ours to take away
+            return
+        os.remove(p)
+    except OSError:
+        pass
 
 
 def alive(pid):
@@ -264,13 +281,15 @@ class EcaMixin:
 
     def screen_shut(self, waits=(5.0, 3.0, 2.0)):
         """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
-        server is the screen's own), then the CLI in it waited for (end_cli). (0, '') or (rc, what went wrong)."""
+        server is the screen's own), then the CLI in it waited for (end_cli), then the socket file tmux left taken away
+        (drop_socket). (0, '') or (rc, what went wrong)."""
         rc, pids = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
         pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
         rc, msg = tmux(self.root(), 'kill-server')
         if rc != 0:
             return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
         end_cli(pids, waits)
+        drop_socket(self.root())
         return 0, ''
 
     # ----- user 12-09 paragraph 294: the screen is part of the eca, it closes when the eca stops -----

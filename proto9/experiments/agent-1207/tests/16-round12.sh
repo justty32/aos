@@ -76,16 +76,16 @@ xt "16.1 agent rule 39: kept across a restart (kernel kill, start): tokens the s
 c "16.1 ... (the same)" [ "$OUT" = "$TOK" ]
 xt "16.1 ... and it counts on from there" 0 '' "$C" "$PU" agent ask 'usage 1 1'
 xt "16.1 ... (7 calls)" 0 "^total${TAB}7${TAB}" "$C" "$PU" agent tokens
-# agent 0.11.0 (user 12-12 paragraphs 464, 465): cache_read, cache_write, fresh, calls, ctx -- kept in last, the first three added up in total, printed by tokens
-xt "16.1b agent rule 38 (0.11.0): a usage with cache_read, cache_write, fresh, calls, ctx -> answered" 0 '^echo: usage 242877 1237' "$C" "$PU" agent ask 'usage 242877 1237 cache_read=240326 cache_write=2541 fresh=10 calls=5 ctx=48000'
+# agent 0.11.0 (user 12-12 paragraphs 464, 465): cache_read, cache_write, fresh, turns (was calls), ctx -- kept in last, the first three added up in total, printed by tokens
+xt "16.1b agent rule 38 (0.11.0): a usage with cache_read, cache_write, fresh, turns, ctx -> answered" 0 '^echo: usage 242877 1237' "$C" "$PU" agent ask 'usage 242877 1237 cache_read=240326 cache_write=2541 fresh=10 turns=5 ctx=48000'
 xt "16.1b agent rule 40: tokens prints them after in and out (only those known)" 0 '' "$C" "$PU" agent tokens
-c "16.1b ... last: cache read/write, fresh, calls, ctx; total: cache read/write, fresh (added up from the first call that had them)" [ "$(printf '%s\n' "$OUT" | head -2)" = "$(printf 'last\t242877\t1237\tcache read 240326 write 2541\tfresh 10\tcalls 5\tctx 48000\ntotal\t8\t%s\t%s\tcache read 240326 write 2541\tfresh 10' $(( $(printf '%s\n' "$TOK" | sed -n 2p | cut -f3) + 1 + 242877)) $(( $(printf '%s\n' "$TOK" | sed -n 2p | cut -f4) + 1 + 1237)))" ]
+c "16.1b ... last: cache read/write, fresh, turns, ctx; total: cache read/write, fresh (added up from the first call that had them)" [ "$(printf '%s\n' "$OUT" | head -2)" = "$(printf 'last\t242877\t1237\tcache read 240326 write 2541\tfresh 10\tturns 5\tctx 48000\ntotal\t8\t%s\t%s\tcache read 240326 write 2541\tfresh 10' $(( $(printf '%s\n' "$TOK" | sed -n 2p | cut -f3) + 1 + 242877)) $(( $(printf '%s\n' "$TOK" | sed -n 2p | cut -f4) + 1 + 1237)))" ]
 xt "16.1b ... a call with cache_read only: last shows that, total adds it (write, fresh stay)" 0 '' "$C" "$PU" agent ask 'usage 5 1 cache_read=4'
 x "$C" "$PU" agent tokens
 c "16.1b ... (last 5 1 cache read 4; total cache read 240330 write 2541, fresh 10)" bash -c '[ "$(printf "%s\n" "$0" | sed -n 1p)" = "$(printf "last\t5\t1\tcache read 4")" ] && printf "%s\n" "$0" | sed -n 2p | grep -q "$(printf "\tcache read 240330 write 2541\tfresh 10\$")"' "$OUT"
 xt "16.1b agent rule 40: tokens -j: last as it is, total with cache_read, cache_write, fresh" 0 '' "$C" "$PU" agent tokens -j
 c "16.1b ... (the JSON)" python3 -c 'import json,sys; d=json.loads(sys.argv[1]); t=d["total"]; assert d["last"] == {"in": 5, "out": 1, "cache_read": 4} and (t["calls"], t["cache_read"], t["cache_write"], t["fresh"]) == (9, 240330, 2541, 10), d' "$OUT"
-c "16.1b agent rule 41: the event llm carries the usage as it is (calls, ctx too)" waitfor "je 'any(ev == \"llm\" and e.get(\"usage\", {}).get(\"ctx\") == 48000 and e[\"usage\"].get(\"calls\") == 5 for ev, e in L)'"
+c "16.1b agent rule 41: the event llm carries the usage as it is (turns, ctx too)" waitfor "je 'any(ev == \"llm\" and e.get(\"usage\", {}).get(\"ctx\") == 48000 and e[\"usage\"].get(\"turns\") == 5 for ev, e in L)'"
 "$C" "$K" kernel kill "$IU"
 python3 -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); [d["usage"].pop(k) for k in ("cache_read", "cache_write", "fresh")]; json.dump(d, open(f, "w"))' "$PU/agent/save.json"
 "$C" "$K" kernel start "$IU"; waitfor '[ -S "$PU/.sock" ]'

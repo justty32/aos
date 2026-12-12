@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-hire.sh: checks aos9-hire on a scratch aos9 root (never ~/aos9) -- new without --go (the folder, the template, the system text, the ledger, nothing started), --dry-run, the refusals, the memory kept, --go for an eca and an fsm, park, down/up, fire and hiring back, the ledger counts, aos9-switch templates on them (the running ones keep their own), the repo it names, the name rule, --dry-run's list, the real roots in notes.md/status/system, the mail lines per kind, --peer and the job's {{...}}, --block normal (system-normal.md, --sub-max, the block recorded), desks under RUN/<kernel>/desks with occupant.json and shared/, the old place refused and move-desk, reseat, --from/--take, --tools and --strict-mcp-config on both paths, --fresh-each, the shared and /tmp sentences, all without a model CLI.
+# test-hire.sh: checks aos9-hire on a scratch aos9 root (never ~/aos9) -- new without --go (the folder, the template, the system text, the ledger, nothing started), --dry-run, the refusals, the memory kept, --go for an eca and an fsm, park, down/up, fire and hiring back, the ledger counts, aos9-switch templates on them (the running ones keep their own), the repo it names, the name rule, --dry-run's list, the real roots in notes.md/status/system, the mail lines per kind, --peer and the job's {{...}}, --block normal (system-normal.md, --sub-max, the block recorded), desks under RUN/<kernel>/desks with occupant.json and shared/, the old place refused and move-desk, reseat, --from/--take, --tools and --strict-mcp-config on both paths, --fresh-each, the shared and /tmp sentences, the guard of the scratch folder (--check-scratch, never ~/aos9), names (whole match, 64 at most, shared reserved) in every step, one error line for a file that cannot be written or moved, reseat whose wrap-up gets no answer and of a fired desk, a taken notes.md without the source's own lines and over 2 KB, --tools names not known, the texts read as haiku would (QA 12-12), all without a model CLI.
 # usage: proto9/install/test-hire.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/h-<time>-XXXX/ (left in place)
 # It installs a home from the proto9 it is in (run it from a git archive copy). Prints PASS/FAIL per item and
 # "TOTAL: N PASS, M FAIL"; exit 0 when nothing failed.
@@ -13,12 +13,24 @@ unset TMUX
 export LC_ALL=C
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
-SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit 2
+# scratch_ok DIR: the scratch folder may be anywhere but in the live aos9 (~/aos9 itself, its run, home, home-*, persist,
+# mnt or any other part of it), except inside ~/aos9/scratch/ -- checked on DIR as given and with its links resolved
+scratch_ok() {
+  local l9 r p
+  [ -n "$1" ] && l9=$(realpath -m "$HOME/aos9") && r=$(realpath -m -- "$1") || return 1
+  for p in "$1" "$r"; do
+    case $p in "$HOME"/aos9/scratch/?*|"$l9"/scratch/?*) case /$p/ in */../*|*/./*) ;; *) continue;; esac;; esac
+    case $p in "$HOME"/aos9|"$HOME"/aos9/*|"$l9"|"$l9"/*) return 1;; esac
+  done
+  return 0
+}
+SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}
+if [ "${1:-}" = --check-scratch ]; then scratch_ok "${2:-}" && { echo ok; exit 0; }; echo refused; exit 2; fi   # the guard alone (makes nothing)
+scratch_ok "$SCR" || { echo "refused: the scratch folder $SCR is in the live ~/aos9 (there only ~/aos9/scratch/<a folder> is fine)"; exit 2; }
+mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/h-$(date +%m%d-%H%M%S)-XXXX") || exit 2
 A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
 nocli_scratch install/test-hire.sh "$RUN" || exit 2
-L9=$(realpath -m "$HOME/aos9")     # the live aos9: itself, its run, home and persist refused; ~/aos9/scratch/... is fine
-case "$(realpath -m "$A")" in "$L9"|"$L9"/run|"$L9"/run/*|"$L9"/home|"$L9"/home/*|"$L9"/persist|"$L9"/persist/*) echo "refused: the scratch root is ~/aos9 or in its run, home or persist"; exit 2;; esac
 echo "scratch: $W"
 mkdir -p "$RUN" "$W/tmux" || exit 2
 export TMUX_TMPDIR=$W/tmux AOS9_REPO=$W/repo
@@ -51,6 +63,18 @@ OUT=$("$HI" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)"
 S=$HERE/hire/system-simple.md
 [ "$(wc -c < "$S")" -le 2560 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.5 KB, job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
 [ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3584 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3.5 KB, job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
+
+echo; echo "# 0g. the guard of the scratch folder (--check-scratch DIR: the guard alone; on a stand-in home, never ~/aos9)"
+GH=$W/fh; mkdir -p "$GH/aos9/home-x" "$GH/aos9/scratch" && ln -s home-x "$GH/aos9/home" && ln -s "$GH/aos9/run" "$W/to-run"
+gs() { HOME=$GH "$HERE/test-hire.sh" --check-scratch "$1"; }
+G0=$(find "$GH" "$W/to-run" | sort)
+r=; for p in "$GH/aos9" "$GH/aos9/" "$GH/aos9/home" "$GH/aos9/home/t" "$GH/aos9/home-x/t" "$GH/aos9/run/t" "$GH/aos9/persist/t" "$GH/aos9/mnt" "$GH/aos9/scratch" "$GH/aos9/scratch/../run/t" "$W/to-run/t" ""; do o=$(gs "$p"); r="$r $?$o"; done
+[ "$r" = "$(for _ in $(seq 12); do printf ' 2refused'; done)" ] && ok "0g.1 refused (2): ~/aos9 itself (with and without /), home (a link) and in it, home-x, run, persist, mnt, scratch itself, scratch/../run, a link elsewhere into run, empty" || no "0g.1 refused" "$r"
+r=; for p in "$GH/aos9/scratch/t" "$W/elsewhere" "$GH/.aos/scratch/install"; do o=$(gs "$p"); r="$r $?$o"; done
+[ "$r" = " 0ok 0ok 0ok" ] && ok "0g.2 ok (0): inside ~/aos9/scratch/, elsewhere, the default ~/.aos/scratch/install" || no "0g.2 ok" "$r"
+OUT=$(HOME=$GH INSTALL_TEST_SCRATCH=$GH/aos9/run/x "$HERE/test-hire.sh" 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q '^refused: the scratch folder ' && ok "0g.3 a whole run with INSTALL_TEST_SCRATCH in run -> 2, refused before anything is made" || no "0g.3 refused run" "rc=$rc: $OUT"
+[ "$(find "$GH" "$W/to-run" | sort)" = "$G0" ] && [ ! -e "$W/elsewhere" ] && ok "0g.4 ... nothing made by any of them (no run/, no scratch/t, no elsewhere)" || no "0g.4 made" "$(find "$GH" "$W/elsewhere" 2>&1)"
 
 echo; echo "# 1. new without --go: the folder, the template, the ledger; nothing started"
 P0=$(procs)
@@ -310,14 +334,26 @@ H=$("$AOS" req "$RO" agent history ls 2>&1)
   && [ ! -e "$RO/eca/session.json" ] && ! printf '%s\n' "$H" | grep -q 'Wrap up' && [ "$(printf '%s\n' "$H" | grep -c '	user	You are the new occupant of this desk: read notes.md and cabinet/ first.$')" = 1 ] \
   && "$AOS" req "$RO" agent mail ls 2>/dev/null | grep -q letter-old && [ "$("$AOS" req "$RO" cwd)" = "$FN" ] && "$AOS" req "$RO" agent system | grep -qF "Your cwd is your desk, $FN;" \
   && [ "$(tail -1 "$A/persist/main/slots.jsonl" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d["state"], d["root"])')" = "reseated $RO" ] && OC "$FN" 'd["state"] == "seated"' \
-  && ok "10.6 B: reseat -> 0: wrap-up, stopped, session.json gone, started, history empty but the first sentence (the mailbox kept), cwd the desk, system from the template, a ledger line reseated" || no "10.6 reseat" "rc=$rc: $OUT | $H"
+  && printf '%s\n' "$OUT" | grep -qF "aos9-hire: 6 said (queued): You are the new occupant of this desk: read notes.md and cabinet/ first. -- letters it had not read before the stop came in at its start, so its first round may be on those; this sentence comes after them" \
+  && ok "10.6 B: reseat -> 0: wrap-up, stopped, session.json gone, started, history empty but the first sentence (the mailbox kept), cwd the desk, system from the template, a ledger line reseated; step 6 says unread letters come before the first sentence" || no "10.6 reseat" "rc=$rc: $OUT | $H"
 OUT=$(hire reseat main old/one --model sonnet --no-notes 2>&1); rc=$?
 [ $rc = 0 ] && ! printf '%s\n' "$OUT" | grep -q 'wrap-up' && "$AOS" req "$RO" agent llm | grep -q 'fake-llm --model sonnet$' && grep -q -- '--model sonnet$' "$TO/agent/llm" \
   && python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))["model"] == "sonnet" else 1)' "$TO.hire" && OC "$FN" 'd["model"] == "sonnet"' \
   && ok "10.7 B: reseat --model sonnet --no-notes: no wrap-up; agent llm set on it (--model sonnet), the template's agent/llm and .hire too, occupant.json model sonnet" || no "10.7 reseat model" "rc=$rc: $OUT"
+"$AOS" req "$RO" agent llm set "$A/home/lib/agent-1207/fake-llm" --fail > /dev/null 2>&1; B=$(snap)
+OUT=$(hire reseat main old/one --timeout 20 2>&1); rc=$?
+[ $rc = 1 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^error: aos9-hire: reseat stopped at step 1: ')" = 1 ] \
+  && printf '%s\n' "$OUT" | grep -qE "the wrap-up is in its history \(message m[0-9]+\) and it may still answer it\).*Done: nothing\. To finish: it was not stopped and keeps its conversation; reseat again later, or with --no-notes" \
+  && ! printf '%s\n' "$OUT" | grep -qE 'nothing changed|\(m[0-9]+\)' && [ "$("$AOS" req "$RO" state)" = running ] && [ "$(snap)" = "$B" ] \
+  && ok "10.7b B: reseat whose wrap-up gets no answer (the model fails) -> 1: says the wrap-up is in its history (message mN) and it may answer it, not 'nothing changed'; it still runs, nothing written" || no "10.7b wrap-up unanswered" "rc=$rc: $OUT"
+"$AOS" req "$RO" agent llm set "$A/home/lib/agent-1207/fake-llm" --model sonnet > /dev/null 2>&1
 OUT=$(hire fire "$RO" --no-notes 2>&1); rc=$?
 [ $rc = 0 ] && OC "$FN" 'd["state"] == "left" and d["left"].endswith("Z") and d["model"] == "sonnet"' && [ -f "$FN/notes.md" ] \
   && ok "10.8 A: fire -> occupant.json state left (the desk kept)" || no "10.8 fire left" "rc=$rc: $OUT"
+B=$(snap); OUT=$(hire reseat main old/one --no-notes 2>&1); rc=$?
+[ $rc = 2 ] && printf '%s\n' "$OUT" | grep -qF "error: aos9-hire: old/one was fired (occupant.json: left, ledger: closed): reseat does not bring it back. Hire it back first: aos9-hire new --kernel main --dept old --name one ... --go" \
+  && [ "$(snap)" = "$B" ] && [ "$("$AOS" req "$RO" state 2>/dev/null)" != running ] \
+  && ok "10.8b B: reseat of a fired desk -> 2 (hire it back with new ... --go first); not started, nothing written" || no "10.8b reseat fired" "rc=$rc: $OUT"
 OUT=$(hire new --kernel main --under "$K" --dept old --name two --job "$W/job.txt" 2>&1); OUT=$(hire reseat main old/two 2>&1); rc=$?; O2=$(hire reseat main nope/x 2>&1); rc2=$?
 [ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q 'is not there: nobody to reseat' && [ $rc2 = 2 ] && printf '%s\n' "$O2" | grep -q 'no desk ' \
   && ok "10.9 B: reseat of a desk never started, of no desk -> 2, said why" || no "10.9 reseat refused" "$OUT"
@@ -345,7 +381,13 @@ OUT=$(hire new --kernel main --under "$K" --dept think --name heir3 --job "$W/jo
 F7=$RUN/main/desks/think/heir3
 [ $rc = 0 ] && grep -qxF 'inherited from think/rec: notes.md, cabinet/m.md, cabinet/two.md' "$F7/notes.md" && grep -q '^who I am: think/heir3' "$F7/notes.md" \
   && grep -q '^--- notes.md of think/rec, as it was when inherited ---$' "$F7/notes.md" && grep -q 'my own line: keep me' "$F7/notes.md" && [ -f "$F7/cabinet/two.md" ] \
-  && ok "10.13 C: --take all: notes.md (below the new desk's own lines) and every cabinet file" || no "10.13 all" "rc=$rc: $OUT"
+  && [ "$(grep -c '^who I am: ' "$F7/notes.md")" = 1 ] && [ "$(grep -c '^My desk: ' "$F7/notes.md")" = 1 ] && grep -qxF "My desk: $F7" "$F7/notes.md" && grep -q '^who I report to: ' "$F/notes.md" \
+  && ! printf '%s\n' "$OUT" | grep -q 'over 2 KB' \
+  && ok "10.13 C: --take all: notes.md (below the new desk's own lines, without the source's who I am and My desk lines) and every cabinet file; no 2 KB note" || no "10.13 all" "rc=$rc: $OUT"
+OUT=$(hire new --kernel main --under "$K" --dept think --name big --job "$W/job.txt" 2>&1); head -c 2100 /dev/zero | tr '\0' 'b' >> "$RUN/main/desks/think/big/notes.md"
+OUT=$(hire new --kernel main --under "$K" --dept think --name heir4 --job "$W/job.txt" --from think/big --take notes.md 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -qE "^note: aos9-hire: $RUN/main/desks/think/heir4/notes.md is [0-9]+ bytes now, over 2 KB: " \
+  && ok "10.13b C: a taken notes.md that makes it over 2 KB -> 0 and one note line" || no "10.13b 2 KB note" "rc=$rc: $OUT"
 # D: --tools, --strict-mcp-config; both paths (no screen, the screen) take them
 OUT=$(hire new --kernel k5 --under "$K" --dept think --name rec5 --model haiku --tools Bash,Read,Write --job "$HERE/hire/job-recorder.md" 2>&1); rc=$?
 T8=$RUN/src-k5/think-rec5
@@ -367,6 +409,27 @@ for args in "--kind fsm --tools Bash" "--tools Bash --llm /bin/true" "--tools 'B
   OUT=$(eval hire new --kernel k5 --under "$K" --dept think --name bad --job "$W/job.txt" $args 2>&1); r="$r $?"
 done
 [ "$r" = " 2 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] && ok "10.16 D/E: --tools or --fresh-each with fsm or --llm, a bad list -> 2, nothing written" || no "10.16 refused" "$r"
+OUT=$(hire --dry-run new --kernel k5 --under "$K" --dept think --name tl --job "$W/job.txt" --tools Bash,Foo,Read,WebFetch 2>&1); rc=$?
+O2=$(hire --dry-run new --kernel k5 --under "$K" --dept think --name tl --job "$W/job.txt" --tools Bash,Read,Write,Edit,Glob,Grep,Agent,WebFetch,WebSearch,NotebookEdit,TodoWrite 2>&1); rc2=$?
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^aos9-hire: warning: --tools: Foo: not a built-in tool aos9-hire knows (Bash, Read, Write, Edit, Glob, Grep, Agent, WebFetch, WebSearch, NotebookEdit, TodoWrite); taken all the same')" = 1 ] \
+  && printf '%s\n' "$OUT" | grep -qF -- '--tools Bash,Foo,Read,WebFetch' && [ $rc2 = 0 ] && ! printf '%s\n' "$O2" | grep -q warning \
+  && ok "10.16b D: --tools with a name not known (Foo) -> 0, one warning line, taken as given; the eleven known ones -> no warning" || no "10.16b tools names" "rc=$rc: $OUT | $O2"
+# H: a file that cannot be written or moved: one error line, no Traceback (A3)
+mkdir -p "$A/persist/main/perm/one" && echo "perm's notes" > "$A/persist/main/perm/one/notes.md"
+chmod 555 "$RUN/main/desks"; B=$(snap)
+OUT=$(hire move-desk main perm/one 2>&1); rc=$?; O2=$(hire new --kernel main --under "$K" --dept rodept --name x --job "$W/job.txt" 2>&1); rc2=$?; S2=$(snap)
+chmod 755 "$RUN/main/desks"
+[ $rc = 1 ] && [ "$(printf '%s\n' "$OUT" | grep -c .)" = 1 ] && printf '%s\n' "$OUT" | grep -qxF "error: aos9-hire: cannot make $RUN/main/desks/perm: Permission denied; nothing moved" \
+  && [ $rc2 = 1 ] && printf '%s\n' "$O2" | grep -q "^error: aos9-hire: cannot make the desk $RUN/main/desks/rodept/x: .*Permission denied.*; done: nothing; nothing started, the template and the ledger not written\$" \
+  && ! printf '%s\n' "$OUT$O2" | grep -q Traceback && [ "$S2" = "$B" ] && [ -d "$A/persist/main/perm/one" ] && [ ! -L "$A/persist/main/perm/one" ] \
+  && ok "10.16c H: move-desk and new where RUN/K/desks cannot be written -> 1, one error line (the path, nothing moved / nothing made), no Traceback" || no "10.16c perm desks" "rc=$rc: $OUT | rc=$rc2: $O2"
+chmod 555 "$A/persist/main/perm"; B=$(snap)
+OUT=$(hire move-desk main perm/one 2>&1); rc=$?
+chmod 755 "$A/persist/main/perm"
+[ $rc = 1 ] && printf '%s\n' "$OUT" | grep -qxF "error: aos9-hire: cannot move $A/persist/main/perm/one to $RUN/main/desks/perm/one: Permission denied; nothing moved" \
+  && ! printf '%s\n' "$OUT" | grep -q Traceback && [ -d "$A/persist/main/perm/one" ] && [ ! -e "$RUN/main/desks/perm/one" ] \
+  && ok "10.16d H: move-desk whose old place cannot be changed -> 1, one error line, nothing moved" || no "10.16d perm old" "rc=$rc: $OUT"
+rm -rf "$A/persist/main/perm" "$RUN/main/desks/perm"
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); [d.pop(k) for k in ("tools", "fresh_each", "llm_given")]; d["llm"] = "old line"; json.dump(d, open(sys.argv[1], "w"))' "$T8.hire"
 OUT=$("$HI" --root "$A" remake "$T8" 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^note: aos9-hire: $T8.hire is from before --tools: the default Bash,Read,Write,Edit put in" \
@@ -382,14 +445,40 @@ T9=$RUN/src-k5/think-fresh
   && ok "10.18 E: --fresh-each -> eca-llm claude --fresh (its own flag, not handed to claude) and the sentence in the system text (only with it)" || no "10.18 fresh" "rc=$rc: $(cat "$T9/agent/llm"; grep -n remember "$T9/agent/system.md")"
 # F: the texts
 m=; for t in "$T8/agent/system.md" "$T6/agent/system.md"; do
-  for w in "../shared/ is your department's shared cabinet: " "Other desks are read-only for you. Things for other departments go to your boss." "In /tmp use only /tmp/aos9-k" \
-    "Your cwd is your desk, $RUN/k" "; you are its occupant."; do grep -qF -- "$w" "$t" || m="$m [$t: $w]"; done
+  for w in "Do not touch other desks." "Temporary files go in /tmp/aos9-k" "(make it); nowhere else in /tmp." "Your cwd is your desk, $RUN/k" "; you are its occupant." "Do not stop or restart anything"; do grep -qF -- "$w" "$t" || m="$m [$t: $w]"; done
 done
-grep -qF "move what is still needed from /tmp/aos9-k5-think-rec5/ to $A/scratch/aos9-k5-think-rec5/ and note in notes.md what you moved" "$T8/agent/system.md" || m="$m [simple wrap-up]"
-grep -qF "move what is still needed from /tmp/aos9-k4-dev-lead/ to $A/scratch/aos9-k4-dev-lead/ and note in notes.md what you moved" "$T6/agent/system.md" || m="$m [normal wrap-up]"
+grep -qxF "$RUN/k5/desks/think/shared/ is your department's shared cabinet: read and write it. Do not touch other desks." "$T8/agent/system.md" || m="$m [simple shared: absolute]"
+grep -qF "except your desk, $RUN/k4/desks/dev/shared/, your mail tools" "$T6/agent/system.md" && grep -qF "$RUN/k4/desks/dev/shared/ is your department's shared cabinet" "$T6/agent/system.md" || m="$m [normal shared: absolute]"
+grep -qF "copy what is still needed from /tmp/aos9-k5-think-rec5/ to $A/scratch/aos9-k5-think-rec5/ (besides your desk, $RUN/k5/desks/think/shared/ and /tmp/aos9-k5-think-rec5/, the only place you may write) and note in notes.md what you copied" "$T8/agent/system.md" || m="$m [simple wrap-up]"
+grep -qF "copy what is still needed from /tmp/aos9-k4-dev-lead/ to $A/scratch/aos9-k4-dev-lead/ and note in notes.md what you copied" "$T6/agent/system.md" || m="$m [normal wrap-up]"
+grep -qxF "Read, write or send commands to another agent's desk or root under $A (reach others by mail only)." "$T8/agent/system.md" || m="$m [simple Never]"
+grep -qxF "The repo is $W/repo: read only. For a change to it, describe it in a letter to your boss." "$T8/agent/system.md" || m="$m [simple repo]"
 grep -qF "scratch: your scratch folder, under $A/scratch/" "$T6/agent/system.md" || m="$m [dev-lead scratch]"
 grep -q '\.aos/scratch\|your folder' "$HERE"/hire/*.md && m="$m [old words left: $(grep -l '\.aos/scratch\|your folder' "$HERE"/hire/*.md)]"
-[ -z "$m" ] && ok "10.19 F: both texts: the shared cabinet, other desks read-only, /tmp/aos9-<k>-<d>-<n>/ and at wrap-up into ROOT/scratch/<same>/, desk and occupant; no ~/.aos/scratch or 'your folder' left in hire/" || no "10.19 texts" "$m"
+grep -qiE '\.\./shared|read-only for you|In /tmp use only|you stop nothing|move what is still|Write into another' "$HERE"/hire/system-*.md && m="$m [old sentences left: $(grep -niE '\.\./shared|read-only for you|In /tmp use only|you stop nothing|move what is still|Write into another' "$HERE"/hire/system-*.md)]"
+[ -z "$m" ] && ok "10.19 F: both texts: the shared cabinet by its absolute path ({{SHARED}}), other desks not touched, temporary files in /tmp/aos9-<k>-<d>-<n>/ only, wrap-up copies into ROOT/scratch/<same>/ (the only other place to write), nothing stopped; simple: Never read, write or command another agent's desk or root, a repo change described in a letter; no old sentence left in hire/" || no "10.19 texts" "$m"
+grep -qxF 'It prints "appended N <file>" (maybe after a "note:" line): N is the paragraph number. This one script is the only way you change the repo.' "$T8/agent/system.md" \
+  && grep -qF '9. notes.md keeps one line "last appended: N <file>" (add it, or change it to the new N) and only the few lines you need: no log, no line per letter.' "$T8/agent/system.md" \
+  && ok "10.20 F: job-recorder: quotes append is the one way it changes the repo; notes.md keeps last appended and a few lines, no log" || no "10.20 recorder" "$(grep -n 'appended' "$T8/agent/system.md")"
+# G: names (fullmatch, at most 64, shared reserved) in every step that takes one; errors as one line
+L64=$(printf 'n%.0s' $(seq 64)); L65=${L64}x
+B=$(snap); r=
+bad() { OUT=$("$@" 2>&1); r="$r $?"; [ "$(printf '%s\n' "$OUT" | grep -c '^error: aos9-hire: ')" = 1 ] && ! printf '%s\n' "$OUT" | grep -q Traceback || r="$r($OUT)"; }
+NL=$(printf 'x\n_'); NL=${NL%_}      # x and a newline at the end
+bad hire new --kernel main --under "$K" --dept think --name "$NL" --job "$W/job.txt"
+bad hire new --kernel main --under "$K" --dept think --name "$(printf 'a\nb')" --job "$W/job.txt"
+bad hire new --kernel main --under "$K" --dept think --name shared --job "$W/job.txt"
+bad hire new --kernel main --under "$K" --dept think --name "$L65" --job "$W/job.txt"
+bad hire new --kernel main --under "$K" --dept "$L65" --name ok1 --job "$W/job.txt"
+bad hire new --kernel "$L65" --under "$K" --dept think --name ok1 --job "$W/job.txt"
+OUT=$(hire new --kernel main --under "$K" --dept think --name nl --job "$W/job.txt" --from think/shared --take all 2>&1); r="$r $?"; printf '%s\n' "$OUT" | grep -q "the name 'shared' is reserved" || r="$r(from: $OUT)"
+OUT=$(hire reseat main think/shared 2>&1); r="$r $?"; printf '%s\n' "$OUT" | grep -q "reserved" || r="$r(reseat: $OUT)"
+bad hire move-desk main "think/$L65"
+bad hire fire "$R" --kernel "$(printf 'k\nx')"
+bad hire slots --kernel ../x
+OUT=$(hire --dry-run new --kernel main --under "$K" --dept think --name "$L64" --job "$W/job.txt" 2>&1); r="$r $?"
+[ "$r" = " 2 2 2 2 2 2 2 2 2 2 2 0" ] && [ "$(snap)" = "$B" ] \
+  && ok "10.21 G: --name with a newline inside or at the end, shared, 65 characters, --dept and --kernel of 65; --from think/shared, reseat think/shared, move-desk with 65, fire --kernel with a newline, slots --kernel ../x -> 2, one error line, no Traceback, nothing written; 64 characters -> fine" || no "10.21 names" "$r"
 
 echo; echo "# 7. the end"
 ! grep -q Traceback "$R/log" "$R2/log" "$K/log" && ok "7.1 no Traceback in the logs" || no "7.1 Traceback"

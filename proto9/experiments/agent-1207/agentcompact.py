@@ -1,4 +1,4 @@
-# agentcompact.py: the extension compact 0.1.0 on a running agent: "agent compact [-k K] [instructions]" (pause, ask its llm for a summary, history summarize, resume); a mixin of agent.Agent.
+# agentcompact.py: the extension compact 0.1.0 on a running agent: "agent compact [-k K] [instructions]" (pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh: exit 0, nothing to compact); a mixin of agent.Agent.
 import copy, json, threading, time
 
 import aoslib as L
@@ -44,6 +44,11 @@ class CompactMixin:
             self.save()
 
     def compact1(self, keep, note):
+        import ecalib as E
+        o = E.a2a_of(self.llm_argv())
+        if o and o.get('fresh'):     # eca-llm --fresh: every round is a new conversation, there is none to shorten
+            return 0, ('nothing to compact: its llm is eca-llm --fresh (a new conversation every round; notes.md is its '
+                       'memory), so the history is left as it is')
         with self.cv:
             h = self.history
             open_ = {id(e) for g in self.stopped_groups() + ([self.round] if self.round else []) for e in g['entries'].values()}

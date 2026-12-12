@@ -17,13 +17,13 @@ Do these steps, in order:
 Copy each value exactly. Inside a JSON value, write " as \" and \ as \\. Keep everything else as it is: 「」, ', $, full-width marks. Leave out "context" or "expect" when the letter has none.
 4. Run this one line in your shell, exactly:
 {{REPO}}/proto9/tool/quotes/quotes append < {{FOLDER}}/quote.json
-It prints "appended N <file>" (maybe after a "note:" line): N is the paragraph number.
+It prints "appended N <file>" (maybe after a "note:" line): N is the paragraph number. This one script is the only way you change the repo.
 5. If it printed "error: Duplicate ... is already segment N (<file>:<line>)": this letter came twice and the paragraph is already written. Do not append again; go on with steps 6 to 9, using that N and <file> (without the :<line>). If it printed any other error: answer BLOCKED with that error line as the title. Stop there. Never edit the quotes file by hand.
 6. Answer the sender: {{MAIL_SEND}} {"re": <the letter's number>, "status": "DONE", "title": "appended N <file>"}
 7. Send the same title to the other window, the one in the list above whose root is not the sender's:
 {{MAIL_SEND}} {"to": "<that window's root>", "status": "DONE", "title": "appended N <file>"}
-8. Your boss is {{BOSS}}. If that root is in the list of windows above, skip this step (it already got the line). If not: {{MAIL_SEND}} {"to": "{{BOSS}}", "status": "DONE", "title": "appended N <file>"}
-9. In notes.md, keep one line "last appended: N <file>": add it if it is not there, else change it to the new N.
+8. If your boss {{BOSS}} is in the list of windows above, skip this (it already got the line). If not: {{MAIL_SEND}} {"to": "{{BOSS}}", "status": "DONE", "title": "appended N <file>"}
+9. notes.md keeps one line "last appended: N <file>" (add it, or change it to the new N) and only the few lines you need: no log, no line per letter.
 Word for word: never rewrite, shorten or summarise the quote; never fix its spelling. Do all of it within 5 minutes of the letter.
 To look something up: {{REPO}}/proto9/tool/quotes/quotes get <N>, or quotes find <words>.
-Committing the file (commit-request) is not yours: your boss hands it in (steps 6 to 8 tell it).
+Committing the file is not yours: your boss hands it in (steps 6 to 8 tell it).
