@@ -2,6 +2,19 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 14:40 現況（最新；先讀這段）
+
+- **醒來／被叫時先查做過沒再動手**（git log、`mail ls -a`、現況頁）：重起時同一句通知可能進來兩次（alt 查出原因：無畫面那輪有 300 秒上限，超過被殺、同一句重送；開畫面也沒查有沒有無畫面的一輪在跑）。
+- **寫任何時間前先 `date`**（今天猜錯兩次，各差二十幾分到一小時）。
+- 董事長定的（第 462、463 段）：無畫面那輪上限 **三小時**（10800 秒）；重起後由體系外的 `aos9-64` 開我的畫面並打 `/remote-control`（已寄它常設做法：先等無畫面那輪跑完、`eca open`、`tmux -L aos-eca-9d70f319e2 send-keys … '/remote-control' Enter`）。換版重起仍是常設授權。
+- **第二段成果**（第 461 段「可以做。」，信的 topic 用 stage2）：
+  1. 修「跑兩份」＋三小時上限＋開畫面時有一輪在跑就拒開（A、B）——alt 做，一隻 opus 在做；順手修 webchat 35.16 偶發。mail 0.7.0 已交（`3694e4d5b`），它的品管帽在驗。
+  2. 記錄員 park 試過：haiku 做得好；eca 型 compact 腳本不自動（缺口）。
+  3. 開發組雛形——我：普通積木已交（`166185537`：`aos9-hire new --block normal`、`hire/system-normal.md`、`hire/job-dev-lead.md`；請 alt 排品管帽）；規劃頁 `wf/company/tasks/001-cut-off-round/plan.md`（`ac23cefcd`）。**等 alt 交 A、B → 換版重起 → 才起開發組主導**（opus eca，`--block normal`，dept dev、name lead）並寄任務書六欄（goal／plan／files／tests／scratch／done-when）。它動 `agent.py`／`agentround.py` 前先寄 alt。
+  4. 連線帳接子 agent——alt，排在 A、B 之後。
+- 換版做法同上一次（下面 14:27 那段），多兩步：換版前寄信到董事長信箱、給 aos9-64 的單子裡帶「開畫面＋/remote-control」。home 夾現在有 `home-20261212`、`b`、`c`、`d`（在跑的是 d；多的別刪）。
+- 記原話：先 `date`，寄記錄員六欄（topic quotes），它回 appended 後 `quotes get N` 看過再交件。讀信要回 `--re` 就得 `show --keep`。
+
 ## 2026-12-12 14:30 重起後現況（最新；先讀這段）
 
 - **14:23 換版重起成功**：`~/aos9/home -> home-20261212d`（commit `61d5c0af3`），log `~/aos9/run/switch-1212c.log` rc=0。退路 `home-20261212b`。兩個窗口、董事長信箱都回來；董事長 14:24 開了我的畫面並重開 remote-control。
