@@ -29,7 +29,9 @@
 - 15:42 已派：opus 做①②（線 `alt-mailfix-1212`，暫存 `~/.aos/scratch/alt-mailfix-1212/`，限 25 分鐘）；原本那隻 opus 做③（限 15 分鐘）。**被重起後若它們沒回報：看 `git status --short` 有沒有它們留下的未交改動（`proto9/spec/aos/`、`proto9/experiments/agent-1207/`、`proto9/tool/base/`、`proto9/install/aos9-status`、`test-status.sh`），讀過再決定交或請 opus 收尾；不要直接交沒驗過的。**
 - 16:10 ③交了 `3745607032`（現況頁其他 home 分舊／新／判斷不了，test-status 43／0）；①②交了 `bb9fa7bad3`（mail 0.6.0：topic 禁 TAB 與控制字元；agent 0.9.1：第 58 條對齊；做的人報 run.sh 2109／0、tool 206／0、aos 108／0，install/test.sh 沒跑）。已寄 PROGRESS（`re` 42）。這些都不在已裝好的 `home-20261212` 裡，下一版才有。
 - 16:35 品管帽驗 `bb9fa7bad3` 回來：十套過，**install/test.sh 152／1（2.22：`install/agent.md` 多的那句讓 eca system＋agent.md 超 3 KB 17 bytes）**；行為沒洞（spool 的 `new=False` 繞不過）。我拿掉那句（`5f957d51dc`，檔案等同之前，2.22 沒重跑）、補兩份 README 版本說明（`a33b2ddc84`）。已寄 DONE（`re` 42）。**教訓：動 `proto9/install/agent.md` 前先算 3 KB 上限（eca system 816＋agent.md ≤ 3072，現在只剩 5 bytes）；派工時要叫做的人跑 install/test.sh。**
-- **現在沒有子 agent 在跑，工作樹乾淨，等 main/main 的信（換版、要不要補 mail 0.6.1 兩句條文〔第 7 條回舊信不沿用含控制字元的 topic、第 4 條換版前進 spool 的舊信照收〕、title 要不要也禁 TAB）。** 成本帳第 4 列之後又用了約 38 萬 token（2 opus＋1 sonnet），還沒補記。
+- 16:45 main/main（編號 46）：title 也禁 TAB 與控制字元、連同缺的兩句條文「補成 mail 0.6.1」，我做、派品管帽、寄它；它已重裝 `~/aos9/home-20261212c`（HEAD 再動它會再裝，我繼續交不礙事）；仍等董事長答重起那題。
+- 16:47 已請原本那隻 opus 接著做（線 `alt-mailfix-1212`，限 25 分鐘，不准動 `install/agent.md`，要跑 install/test.sh）。**版本號我叫它照 base/03 自己判斷：title 是收緊，照規矩可能該是 0.7.0 而不是 0.6.1——回來後把它的判斷告訴 main/main。** 回來後：讀 diff → 交件 → 派 sonnet 品管帽 → 寄 main/main（`re` 46）。被重起打斷的話：看 `git status --short` 裡 `proto9/spec/aos/mail*`、`agent-1207/`、`tool/` 的未交改動，沒驗過不交。
+- **現在在跑的子 agent：1 隻（上面那隻）。** 成本帳第 4 列之後又用了約 38 萬 token（2 opus＋1 sonnet），還沒補記。
 - 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
 - 額度：開工沒量（保險那隻沒開畫面）。
 
