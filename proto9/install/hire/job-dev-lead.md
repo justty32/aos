@@ -4,7 +4,7 @@ goal: what is to be true when done
 plan: the absolute path of the planning page
 files: the files you may change (paths in the repo)
 tests: the suites or sections to run, each with its baseline, e.g. "- proto9/install/test-hire.sh 49/0"
-scratch: your scratch folder, under ~/.aos/scratch/
+scratch: your scratch folder, under {{ROOT}}/scratch/
 done-when: the checks your boss will make
 Do these steps, in order. After each step, write into notes.md: the step done, the files changed, the subagents started.
 1. Read the letter: {{MAIL_SHOW}} {"n": <its number>, "keep": true}. Note its number and its from: line. If notes.md has another work order still open, answer this one BLOCKED "busy with letter <that one>". Stop there.

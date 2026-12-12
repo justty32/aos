@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, the commit each home says it came from (doc/installed-from), mark and templates (the changed places and the old copy kept, a template with no .from said), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root to a home of another commit and back (each home's commit checked after the switch), the switch script stops without switching when aos9-down does not stop everything (stand-in homes), all without a model CLI.
+# test-switch.sh: checks aos9-switch on a scratch aos9 root (never ~/aos9) -- install from git archive and the names after it, the commit each home says it came from (doc/installed-from), mark and templates (the changed places and the old copy kept, a template with no .from said, a template aos9-hire made remade from its .hire), --dry-run writes nothing, restart without --go stops nothing, --go really switches a kernel of the scratch root to a home of another commit and back (each home's commit checked after the switch), the switch script stops without switching when aos9-down does not stop everything (stand-in homes), all without a model CLI.
 # usage: proto9/install/test-switch.sh > out.txt 2>&1     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<time>-XXXX/ (left in place)
 # The repo it installs from is a scratch git repo made from this proto9 (git archive HEAD when this is a checkout, else
 # a copy), so it runs from a git archive copy too. Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when
@@ -17,7 +17,8 @@ SCR=${INSTALL_TEST_SCRATCH:-$HOME/.aos/scratch/install}; mkdir -p "$SCR" || exit
 W=$(mktemp -d "$SCR/sw-$(date +%m%d-%H%M%S)-XXXX") || exit 2
 A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
 nocli_scratch install/test-switch.sh "$RUN" || exit 2
-case "$(realpath -m "$A")" in "$(realpath -m "$HOME/aos9")"|"$(realpath -m "$HOME/aos9")"/*) echo "refused: the scratch root is ~/aos9"; exit 2;; esac
+L9=$(realpath -m "$HOME/aos9")     # the live aos9: itself, its run, home and persist refused; ~/aos9/scratch/... is fine
+case "$(realpath -m "$A")" in "$L9"|"$L9"/run|"$L9"/run/*|"$L9"/home|"$L9"/home/*|"$L9"/persist|"$L9"/persist/*) echo "refused: the scratch root is ~/aos9 or in its run, home or persist"; exit 2;; esac
 echo "scratch: $W"
 mkdir -p "$RUN" "$W/tmp" "$W/tmux" "$W/repo" || exit 2
 export AOS9_ROOT=$A AOS9_REPO=$W/repo AOS9_CWD=$W TMPDIR=$W/tmp TMUX_TMPDIR=$W/tmux
@@ -145,6 +146,28 @@ OUT=$("$SW" mark "$RUN/src-alt/main" eca-claude wf/ws/alt/notes.md 2>&1) && OUT=
 [ $rc = 0 ] && ! printf '%s\n' "$OUT" | grep -q '^error:' && [ ! -e "$RUN/src-alt/main/MINE" ] && [ -f "$(ls -d "$RUN"/src-alt/main.old-* | head -n 1)/MINE" ] \
   && [ "$(cat "$RUN/src-alt/main/notes_path")" = wf/ws/alt/notes.md ] \
   && ok "2.16 ... marked once: templates -> 0, copied again (its own file kept in the old copy), notes wf/ws/alt/notes.md" || no "2.16 marked" "rc=$rc: $OUT"
+
+# 12-12: a template aos9-hire made (thinking-recorder: .from to eca-claude and .hire) was copied again as the generic
+# eca-claude (its system.md and llm lost); now templates has aos9-hire remake it from its .hire instead
+[ -e "$A/persist" ] && P0=1 || P0=
+printf 'JOBMARK: the job.\n' > "$W/job.txt"; mkdir -p "$W/k/kernel" && echo '{}' > "$W/k/kernel/registry.json"
+OUT=$("$A/home/bin/aos9-hire" --root "$A" new --kernel main --under "$W/k" --dept thinking --name recorder --model haiku --tools Bash,Read,Write --job "$W/job.txt" 2>&1)
+TR=$RUN/src/thinking-recorder; LR="$A/home/lib/agent-1207/eca-llm claude --dangerously-skip-permissions --strict-mcp-config --tools Bash,Read,Write --model haiku"
+[ "$(cat "$TR/agent/llm" 2>/dev/null)" = "$LR" ] || echo "(2.17 setup: $OUT)"
+OUT=$("$SW" templates --from-home "$A/$H2" 2>&1); rc=$?
+OLDR=$(ls -d "$TR".old-* 2>/dev/null | head -n 1)
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: made $TR again from $TR.hire " && ! printf '%s\n' "$OUT" | grep -q "copied $TR again" \
+  && grep -qx 'JOBMARK: the job.' "$TR/agent/system.md" && grep -qx '# Your memory' "$TR/agent/system.md" && [ "$(cat "$TR/agent/llm")" = "$LR" ] \
+  && [ "$(readlink "$TR/.exec")" = "$A/home/lib/agent-1207/agent-src" ] && grep -qF "\"home\": \"$(realpath "$A/$H2")\"" "$TR.hire" \
+  && [ -n "$OLDR" ] && grep -qx 'JOBMARK: the job.' "$OLDR/agent/system.md" && [ "$(cat "$TR.from")" = "from eca-claude
+notes $RUN/main/desks/thinking/recorder/notes.md" ] \
+  && ok "2.17 a template with .hire (aos9-hire's): templates --from-home <other home> makes it again by aos9-hire remake -- its system text (the job) and llm line (--tools, --model) as hired, links through ROOT/home, the old copy kept; not the generic eca-claude" || no "2.17 hired template" "rc=$rc: $OUT"
+mv "$W/job.txt" "$W/job.gone"; M0=$(find "$TR" -type f -exec md5sum {} + | sort); N0=$(ls -d "$TR".old-* | wc -l)
+OUT=$("$SW" templates 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: warning: $TR: aos9-hire remake failed (exit 1: .*job.*): left as it was" \
+  && [ "$(find "$TR" -type f -exec md5sum {} + | sort)" = "$M0" ] && [ "$(ls -d "$TR".old-* | wc -l)" = "$N0" ] \
+  && ok "2.18 ... its job file gone: remake fails -> left as it was (no generic copy), one warning line, exit 0" || no "2.18 remake fails" "rc=$rc: $OUT"
+rm -rf "$TR" "$TR".* "$RUN/main" "$W/k" "$W/job.gone"; [ -n "$P0" ] || rm -rf "$A/persist"
 
 echo; echo "# 3. --dry-run writes nothing"
 BEFORE=$(snap)

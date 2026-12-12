@@ -228,13 +228,18 @@ def own_opts(flags, cli=None):
     on where the CLI has an inbox (A2A_CLIS); --no-a2a turns it off; --a2a is still taken and changes nothing (the last of
     the two counts); --a2a-wait S sets T of eca-a2a rule 3 (default 30 s). It is off too when the CLI's flags have their
     own --settings (ours, hole 197: theirs is neither merged nor overridden). cli: the CLI's name (None: not looked at).
-    -> ({'a2a': bool, 'wait': float, 'off': why it is off or ''}, the CLI's flags). A bad --a2a-wait value raises
-    ValueError."""
-    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': ''}, 0, False, False
+    --fresh (ours, for aos9-hire --fresh-each): without a screen every round is a new
+    conversation (no --resume; the id of the newest is still kept in X/eca/session.json, so a screen opened later goes on
+    with the last one); the screen itself is one conversation as before.
+    -> ({'a2a': bool, 'wait': float, 'off': why it is off or '', 'fresh': bool}, the CLI's flags). A bad --a2a-wait
+    value raises ValueError."""
+    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False}, 0, False, False
     while i < len(flags):
         f = flags[i]
         if f == '--a2a-unlisted':     # put in by the agent: its source does not list eca-a2a (user 12-09 paragraph 299)
             unlisted, i = True, i + 1
+        elif f == '--fresh':
+            opts['fresh'], i = True, i + 1
         elif f in ('--a2a', '--no-a2a'):
             no = f == '--no-a2a'
             i += 1

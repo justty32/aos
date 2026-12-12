@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos9-status: prints one plain-text page of what an aos9 root looks like now (a summary in plain words, version, the tree of kernels and procs, employees, connections (slots), the person's mail, cost, the repo, what changed since the last look), reading files only.
+# aos9-status: prints one plain-text page of what an aos9 root looks like now (a summary in plain words, version, the tree of kernels and procs, desks, connections (slots), the person's mail, cost, the repo, what changed since the last look), reading files only.
 # usage: aos9-status [--root DIR] [--run DIR] [--repo DIR] [-l|--long] [-j|--json] [--mark] [--no-tmux]
 #   Reads files, and asks tmux one question per eca whose screen socket is there (has-session, 2 s at most; it starts
 #   no tmux server). It sends no request to any kernel or agent and writes nothing, so it works while the kernels are
@@ -7,7 +7,7 @@
 #   Sections, each with a title line and a short note of what it shows; one with nothing in it prints "(none)"
 #   ("(none: no <path> yet)" when the folder or file it reads is not there at all):
 #     summary    four lines or five, in plain words: what runs, what waits for you, which version, whether you can go
-#                back (and employees and open connections, when there are any)
+#                back (and desks and open connections, when there are any)
 #     version    where ROOT/home leads, the source commit in that home's doc/installed-from, and each other ROOT/home-*:
 #                older (you can go back to it), newer (installed, not switched to yet) or, when it cannot tell, other;
 #                by the installed time in both doc/installed-from, else by both doc/ folder times (never by the names)
@@ -20,12 +20,18 @@
 #                tmux cannot be asked: not on PATH, no answer in 2 s, no permission, or --no-tmux).
 #                From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
 #                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
-#     employees  each ROOT/persist/<kernel>/<dept>/<name>/: its status line, notes.md size (over 2 KB marked),
-#                files in cabinet/, how long since status changed; and, when its proc root is known (the root of the
-#                last line with that dept and name in ROOT/persist/<kernel>/slots.jsonl) and has eca/usage.jsonl (eca
+#     desks      each RUN/<kernel>/desks/<dept>/<name>/ (shared/ is not a desk): its occupant from its occupant.json
+#                (model; seated running, seated stopped (the proc's state from the tree or its kernel's registry),
+#                left, or empty when there is no occupant.json; how long since "since"), notes.md size (over 2 KB
+#                marked), files in cabinet/, its status line; and when the occupant's root has eca/usage.jsonl (eca
 #                rule 13): from its last line, how long since its last model call ("at", else the file time), warm or
 #                cold (cold: over 3600 s, the 1-hour prompt cache), ctx (the prefix of that call's last API round
-#                trip; - without iterations) and cache (cache read / all input of that call, in %)
+#                trip; - without iterations) and cache (cache read / all input of that call, in %). Then one line per
+#                department's shared/ (files, bytes). A first line "note: ..." when desks are still at the old place
+#                ROOT/persist/<kernel>/<dept>/<name>/ (aos9-hire move-desk). -j: "desks": {"list": [{kernel, dept,
+#                name, desk, occupant: {root, model, state, proc_state, since, seated_s} or null, status, notes_bytes,
+#                notes_over_2kb, cabinet_files, status_age_s, usage}], "shared": [{kernel, dept, folder, files,
+#                bytes}], "old_place": [folders]}
 #     connections (slots)   each ROOT/persist/<kernel>/slots.jsonl: open lines (the last line of a root is not
 #                "closed", as aos9-hire slots counts), parked ones, and each open line
 #     mail to the person   the mailboxes under RUN/user/kernel/procs/: unread letters, how long the oldest waits, one
@@ -36,7 +42,7 @@
 #                and not committed, commits not pushed; read-only git, 5 s at most each
 #   Columns are lined up by display width (a CJK full-width character counts 2); long text is cut with "...".
 #     since last look   what changed after the time in ROOT/persist/status-seen: procs whose state changed, new
-#                employees, new homes, new letters to the person, new commits
+#                desks, new homes, new letters to the person, new commits
 #   -l, --long   every line (by default the page is kept within 60 lines; cut sections say how many lines are left)
 #   -j, --json   the same data as one JSON object (screen: open, closed or unknown)
 #   --no-tmux    do not ask tmux: a screen whose socket is there is printed as ?
@@ -63,17 +69,18 @@ NOTES_MAX = 2048
 GIT_TIMEOUT = 5
 # lines a section keeps by default (its title not counted); the sum plus the titles stays within SHORT_LINES
 # (1 page title + 9 section titles + these 50 = 60)
-CAPS = {'summary': 5, 'version': 4, 'tree': 12, 'employees': 5, 'slots': 5, 'mail to the person': 4, 'cost': 6,
+CAPS = {'summary': 5, 'version': 4, 'tree': 12, 'desks': 5, 'slots': 5, 'mail to the person': 4, 'cost': 6,
         'repo': 4, 'since last look': 5}
-CACHE_TTL = 3600      # employees: the 1-hour prompt cache of Claude Code (subscription, -p main conversation)
-USAGE_TAIL = 262144   # employees: the bytes read from the end of eca/usage.jsonl for its last line
+CACHE_TTL = 3600      # desks: the 1-hour prompt cache of Claude Code (subscription, -p main conversation)
+USAGE_TAIL = 262144   # desks: the bytes read from the end of eca/usage.jsonl for its last line
 TITLES = {
     'summary': 'summary',
     'version': 'version (which install runs now; older homes you can go back to, newer ones not switched to yet)',
     'tree': 'tree (who runs under whom: id, kind, state, model, unread mail, screen; model "default": the CLI '
             'account\'s own)',
-    'employees': 'employees (one folder each: kernel, dept/name, notes.md size, cabinet files, status age; an eca\'s '
-                 'last model call, its prompt cache warm or cold, ctx, cache read %; its status line)',
+    'desks': 'desks (one each: kernel, dept/name, occupant: model, seated running, seated stopped, left or empty, how '
+             'long seated; notes.md size, cabinet files; an eca\'s last model call, its prompt cache warm or cold, ctx, '
+             'cache read %; its status line; each department\'s shared cabinet: files, size)',
     'slots': 'connections (slots: one line per agent or subagent that holds a model connection)',
     'mail to the person': 'mail to the person (letters waiting in your mailbox: no., from, status, title, time; never '
                           'the text)',
@@ -496,8 +503,39 @@ def s_tree(c):
     return {'procs': data}, (lines or ['(none)']), nodes
 
 
-# ----- employees -----
-def employee_dirs(c):
+# ----- desks -----
+def desk_dirs(c):
+    """(kernel, dept, name, desk) of each RUN/<kernel>/desks/<dept>/<name>/ (shared/ is not a desk)."""
+    res = []
+    for k in listdir(c.run):
+        dd = os.path.join(c.run, k, 'desks')
+        if not os.path.isdir(dd):
+            continue
+        for dept in listdir(dd):
+            if not os.path.isdir(os.path.join(dd, dept)):
+                continue
+            for name in listdir(os.path.join(dd, dept)):
+                f = os.path.join(dd, dept, name)
+                if name != 'shared' and os.path.isdir(f) and not os.path.islink(f):
+                    res.append((k, dept, name, f))
+    return res
+
+
+def shared_dirs(c):
+    """(kernel, dept, folder) of each RUN/<kernel>/desks/<dept>/shared/."""
+    res = []
+    for k in listdir(c.run):
+        dd = os.path.join(c.run, k, 'desks')
+        for dept in listdir(dd) if os.path.isdir(dd) else []:
+            f = os.path.join(dd, dept, 'shared')
+            if os.path.isdir(f):
+                res.append((k, dept, f))
+    return res
+
+
+def old_desks(c):
+    """The desks still at the old place ROOT/persist/<kernel>/<dept>/<name>/ (a real folder with status or notes.md;
+    a link there is one moved already)."""
     base = os.path.join(c.root, 'persist')
     res = []
     for k in listdir(base):
@@ -506,28 +544,13 @@ def employee_dirs(c):
             continue
         for dept in listdir(kd):
             dd = os.path.join(kd, dept)
-            if not os.path.isdir(dd):
+            if not os.path.isdir(dd) or os.path.islink(dd):
                 continue
             for name in listdir(dd):
                 f = os.path.join(dd, name)
-                if os.path.isdir(f) and (os.path.isfile(os.path.join(f, 'status'))
-                                         or os.path.isfile(os.path.join(f, 'notes.md'))):
-                    res.append((k, dept, name, f))
-    return res
-
-
-def slot_roots(c):
-    """(kernel, dept, name) -> the proc root of the last line with them in ROOT/persist/<kernel>/slots.jsonl."""
-    res = {}
-    base = os.path.join(c.root, 'persist')
-    for k in listdir(base):
-        try:
-            rows, _ = read_slots(os.path.join(base, k, 'slots.jsonl'))
-        except (OSError, UnicodeDecodeError):
-            continue
-        for r in rows:
-            if isinstance(r.get('root'), str) and r['root'].startswith('/'):
-                res[(k, r.get('dept'), r.get('name'))] = r['root']
+                if os.path.isdir(f) and not os.path.islink(f) and (os.path.isfile(os.path.join(f, 'status'))
+                                                                    or os.path.isfile(os.path.join(f, 'notes.md'))):
+                    res.append(f)
     return res
 
 
@@ -561,37 +584,89 @@ def last_usage(root, now):
             'cache_pct': round(100 * cr / (fresh + cr + cw)) if fresh + cr + cw else None}
 
 
-def s_employees(c):
+def proc_state(root, nodes):
+    """running, stopped, sleeping, running? (as the tree says), else from the kernel's registry, else None."""
+    for n in nodes or []:
+        if n.get('root') == root:
+            return n.get('state')
+    k, _, i = root.rpartition('/kernel/procs/')
+    try:
+        reg = read_json(os.path.join(k, 'kernel', 'registry.json')) if k else None
+    except (OSError, ValueError):
+        reg = None
+    e = reg.get(i) if isinstance(reg, dict) else None
+    return e.get('status') if isinstance(e, dict) else None
+
+
+def s_desks(c, nodes=None):
     now = time.time()
     data, rows = [], []
-    roots = slot_roots(c)
-    for k, dept, name, f in employee_dirs(c):
+    for k, dept, name, f in desk_dirs(c):
         sp = os.path.join(f, 'status')
         line = first_line(sp)
         nb = os.path.getsize(os.path.join(f, 'notes.md')) if os.path.isfile(os.path.join(f, 'notes.md')) else None
         cab = os.path.join(f, 'cabinet')
         nc = sum(1 for _, _, fs in os.walk(cab) for _ in fs) if os.path.isdir(cab) else None
         mt = mtime(sp)
-        e = {'kernel': k, 'dept': dept, 'name': name, 'folder': f, 'status': clean(line, 100) if line else None,
-             'notes_bytes': nb, 'notes_over_2kb': nb is not None and nb > NOTES_MAX, 'cabinet_files': nc,
+        try:
+            occ = read_json(os.path.join(f, 'occupant.json'))
+        except (OSError, ValueError):      # none (empty desk) or broken: read as empty
+            occ = None
+        occ = occ if isinstance(occ, dict) and isinstance(occ.get('root'), str) else None
+        o = None
+        if occ:
+            st = occ.get('state') if occ.get('state') in ('seated', 'left') else 'seated'
+            ps = proc_state(occ['root'], nodes) if st == 'seated' else None
+            since = parse_at(occ.get('since'))
+            o = {'root': occ['root'], 'model': occ.get('model'), 'state': st, 'proc_state': ps,
+                 'since': occ.get('since'), 'seated_s': None if since is None else max(0, int(now - since))}
+        e = {'kernel': k, 'dept': dept, 'name': name, 'desk': f, 'occupant': o,
+             'status': clean(line, 100) if line else None, 'notes_bytes': nb,
+             'notes_over_2kb': nb is not None and nb > NOTES_MAX, 'cabinet_files': nc,
              'status_age_s': None if mt is None else int(now - mt)}
-        pr = roots.get((k, dept, name))
-        e['usage'] = last_usage(pr, now) if pr else None
+        e['usage'] = last_usage(o['root'], now) if o else None
         data.append(e)
         u = e['usage']
-        rows.append([k, f'{dept}/{name}', 'notes -' if nb is None else f'notes {nb}B' + (' over 2KB' if nb > NOTES_MAX
-                                                                                          else ''),
-                     f'cabinet {"-" if nc is None else nc}', age(e['status_age_s']) if mt else '-']
+        if not o:
+            oc, sat = 'occupant - empty', '-'
+        else:
+            how = 'left' if o['state'] == 'left' else ('seated running' if o['proc_state'] == 'running' else
+                                                       'seated stopped' if o['proc_state'] else 'seated ?')
+            oc = f'occupant {o["model"] or ("default" if occ.get("kind") == "eca" else "-")} {how}'
+            sat = age(o['seated_s']) if o['seated_s'] is not None and o['state'] == 'seated' else '-'
+        rows.append([k, f'{dept}/{name}', oc, sat,
+                     'notes -' if nb is None else f'notes {nb}B' + (' over 2KB' if nb > NOTES_MAX else ''),
+                     f'cabinet {"-" if nc is None else nc}']
                     + ([f'last call {age(u["last_call_age_s"])} ago', u['cache'] or '?',
                         f'ctx {"-" if u["ctx"] is None else u["ctx"]}',
                         f'cache {"-" if u["cache_pct"] is None else u["cache_pct"]}%'] if u else [None] * 4)
                     + [e['status'] or '(no status)'])
-    if any(r[5] is not None for r in rows):      # the usage cells only when one employee has them
+    if any(r[6] is not None for r in rows):      # the usage cells only when one desk has them
         rows = [[x or '' for x in r] for r in rows]
     else:
-        rows = [r[:5] + r[9:] for r in rows]
-    base = os.path.join(c.root, 'persist')
-    return data, (table(rows) or [f'(none: no {base} yet)' if not os.path.isdir(base) else '(none)'])
+        rows = [r[:6] + r[10:] for r in rows]
+    shared = []
+    for k, dept, f in shared_dirs(c):
+        n = b = 0
+        for d, _, fs in os.walk(f):
+            for x in fs:
+                p = os.path.join(d, x)
+                if os.path.isfile(p) and not os.path.islink(p):
+                    n, b = n + 1, b + os.path.getsize(p)
+        shared.append({'kernel': k, 'dept': dept, 'folder': f, 'files': n, 'bytes': b})
+    try:
+        old, why = old_desks(c), None
+    except OSError as e:      # persist it may not read: the desks (in run) are printed all the same
+        old, why = [], clean(f'{type(e).__name__}: {e}', 80)
+    lines = table(rows) + [f'{x["kernel"]}  {x["dept"]}/shared  files {x["files"]}  {x["bytes"]}B' for x in shared]
+    if old:
+        lines.insert(0, f'note: {len(old)} desk(s) still at the old place (aos9-hire move-desk <kernel> <dept>/<name>): '
+                     + ', '.join(os.path.relpath(x, os.path.join(c.root, 'persist')) for x in old))
+    if why:
+        lines.insert(0, f'note: the old place ROOT/persist could not be read ({why})')
+    dd = {'list': data, 'shared': shared, 'old_place': old}
+    return dd, (lines or [f'(none: no {c.run}/<kernel>/desks yet)' if not any(
+        os.path.isdir(os.path.join(c.run, k, 'desks')) for k in listdir(c.run)) else '(none)'])
 
 
 # ----- slots (the algorithm of aos9-hire: read_slots and open_rows, copied from proto9/install/aos9-hire) -----
@@ -843,11 +918,11 @@ def s_since(c, seen, nodes, emps, version, repo):
         ch += [f'{short_root(r, 2)}: gone (was {s})' for r, s in old.items() if r not in now_roots]
     d['procs'] = ch
     lines.append('procs changed: ' + ('; '.join(ch) if ch else '(none)'))
-    oe = seen.get('employees')
+    oe = seen.get('desks')
     ne = [f'{e[1]}/{e[2]}' + (f' ({e[0]})' if e[0] != 'main' else '') for e in emps
           if (f'{e[0]}/{e[1]}/{e[2]}' not in oe if isinstance(oe, list) else (mtime(e[3]) or 0) > at)]
-    d['employees'] = ne
-    lines.append('new employees: ' + (', '.join(ne) if ne else '(none)'))
+    d['desks'] = ne
+    lines.append('new desks: ' + (', '.join(ne) if ne else '(none)'))
     oh = seen.get('homes')
     nh = [h for h in (version or {}).get('others', []) + ([os.path.basename(version['home'])] if version and
                                                            version.get('home') else [])
@@ -882,7 +957,7 @@ def write_seen(c, nodes, emps, version, repo):
     now = time.time()
     d = {'at': now, 'at_text': datetime.datetime.fromtimestamp(now).astimezone().isoformat(timespec='seconds'),
          'procs': {n['root']: n['state'] for n in nodes},
-         'employees': [f'{e[0]}/{e[1]}/{e[2]}' for e in emps],
+         'desks': [f'{e[0]}/{e[1]}/{e[2]}' for e in emps],
          'homes': ((version or {}).get('others', []) + ([os.path.basename(version['home'])] if version and
                                                         version.get('home') else [])),
          'head': (repo or {}).get('head_full')}
@@ -897,7 +972,7 @@ def write_seen(c, nodes, emps, version, repo):
 
 # ----- summary -----
 def s_summary(nodes, tree_ok, mail, version, emps, slots):
-    """Four lines (five with employees or connections) in plain words, from what the other sections read."""
+    """Four lines (five with desks or connections) in plain words, from what the other sections read."""
     d, lines = {}, []
     if tree_ok:
         run = [n for n in nodes if n['state'] == 'running']
@@ -946,12 +1021,12 @@ def s_summary(nodes, tree_ok, mail, version, emps, slots):
         d['other_homes_unknown'] = list(version.get('unknown', []))
     else:
         lines.append('version: unknown (ROOT/home could not be read)')
-    ne = len(emps) if isinstance(emps, list) else 0
+    ne = len(emps.get('list') or []) if isinstance(emps, dict) else 0
     op = sum(v.get('open', 0) for v in (slots or {}).values() if isinstance(v, dict))
     pk = sum(v.get('parked', 0) for v in (slots or {}).values() if isinstance(v, dict))
-    d.update(employees=ne, parked=pk, connections_open=op)
+    d.update(desks=ne, parked=pk, connections_open=op)
     if ne or op:
-        lines.append(f'employees: {ne} ({pk} parked); connections open: {op}')
+        lines.append(f'desks: {ne}; connections open: {op} ({pk} parked)')
     d['lines'] = lines
     return d, lines
 
@@ -1031,8 +1106,8 @@ def main(argv):
     except Exception as e:
         td, tl = None, [f'(unreadable: {clean(f"{type(e).__name__}: {e}", 120)})']
     secs.append(('tree', td, tl))
-    ed, el, _ = guard(s_employees, c)
-    secs.append(('employees', ed, el))
+    ed, el, _ = guard(s_desks, c, nodes)
+    secs.append(('desks', ed, el))
     secs.append(('slots',) + guard(s_slots, c)[:2])
     secs.append(('mail to the person',) + guard(s_mail, c)[:2])
     secs.append(('cost',) + guard(s_cost, c)[:2])
@@ -1042,7 +1117,7 @@ def main(argv):
         rd, rl, _ = guard(s_repo, c, long)
         secs.append(('repo', rd, rl))
     try:
-        emps = employee_dirs(c)
+        emps = desk_dirs(c)
     except Exception:
         emps = []
     try:

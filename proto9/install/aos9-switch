@@ -12,6 +12,9 @@
 #   templates [--from-home DIR]  copies each marked template (RUN/*/<name>.from) again from DIR/src/<src> (default
 #            DIR: ROOT/home): links and the llm path of agent/llm made absolute through ROOT/home, the notes path put in
 #            notes_path and the "Your notes:" line of agent/system.md; the old copy is kept as <template>.old-<time>[b...]
+#            A template with <name>.hire beside it (made by aos9-hire) is not copied but made again by DIR's
+#            aos9-hire remake from that record (the job, model, tools ... as hired; the rest from DIR); when that
+#            cannot be done it is left as it was, with a warning line.
 #            A folder RUN/<dir>/<name> with a .exec (a source folder kernel exec can start) but no <name>.from is
 #            said in an "error:" line (not copied; mark it) and makes the exit 1 -- the others are still copied; all
 #            then stops before restart. Old copies (<name>.old-*, <name>.new-*) are not templates.
@@ -175,6 +178,35 @@ recopy() {
   fi
 }
 
+# remake T: a template aos9-hire made (T.hire beside it) is made again by aos9-hire remake from its record (the job,
+# model, tools ... as hired; the rest from the new home FH), not copied from FH/src (that would make it generic); the old
+# copy kept as with recopy. The aos9-hire of FH is used (its hire/ texts); one without remake, or a remake that fails:
+# the template is left as it was (its content still right), one warning line; not an error
+remake() {
+  local t=$1 stamp old hi out rc d
+  stamp=$(date +%Y%m%d-%H%M%S)
+  old=$(free "$t.old-$stamp" "") || { echo "error: aos9-switch: $t: $t.old-$stamp to ...z are all there"; return 1; }
+  hi=$FH/bin/aos9-hire; [ -x "$hi" ] || hi=$HERE/aos9-hire
+  if [ -n "$DRY" ]; then
+    say "would make $t again with $hi remake (from $t.hire; sources from $FH)$([ -e "$t" ] && echo "; the old copy kept as $old")"
+    return 0
+  fi
+  if ! grep -q 'remake <template>' "$hi" 2>/dev/null; then
+    say "warning: $t has $t.hire but $hi has no remake: left as it was (make it again: aos9-hire remake $t)"; return 0
+  fi
+  [ -e "$t" ] && { cp -a "$t" "$old" || { echo "error: aos9-switch: $t: cp -a to $old failed"; return 1; }; }
+  out=$("$hi" --root "$ROOT" --run "$RUN" remake "$t" --from-home "$FH" 2>&1); rc=$?
+  if [ $rc != 0 ]; then
+    rm -rf "$old"
+    say "warning: $t: aos9-hire remake failed (exit $rc: $(printf '%s\n' "$out" | tail -1)): left as it was"
+    return 0
+  fi
+  say "made $t again from $t.hire ($hi remake); the old copy is $old"
+  d=$(diff -r --no-dereference "$old" "$t" 2>&1)
+  if [ -n "$d" ]; then say "  how the new copy differs from the old one (diff -r old new):"; printf '%s\n' "$d" | sed 's/^/    /'
+  else say "  the same as the old copy"; fi
+}
+
 s_templates() {
   local fh=$LINK m t src notes n=0 bad=0
   while [ $# -gt 0 ]; do
@@ -190,6 +222,7 @@ s_templates() {
     if [ ! -d "$FH/src/$src" ] && ! { [ -n "$DRY" ] && [ ! -e "$FH" ]; }; then
       echo "error: aos9-switch: $m: no $FH/src/$src"; bad=1; continue
     fi
+    if [ -f "$t.hire" ]; then remake "$t" || bad=1; continue; fi
     recopy "$t" "$FH/src/$src" "$notes" || bad=1
   done
   # a source folder (it has .exec) in RUN/<dir>/ with no .from beside it: a template nobody marked, said, not copied

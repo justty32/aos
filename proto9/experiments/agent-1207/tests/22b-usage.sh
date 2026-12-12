@@ -1,4 +1,4 @@
-# tests/22b-usage.sh: run.sh section 22b (12-12, user paragraph 431: ./eca-usage reads the account's used quota from /usage in an idle eca screen) -- the pure reading of the panel (ecausage.parse_usage) on sample texts; then a stand-in Claude Code screen (no model: a box with the prompt mark, keys read raw, /usage + Enter shows the panel from ../panel, Escape closes it, anything else entered is logged as "sent") in a kernel K22B of our own: read, refused before typing (no agent, no eca, codex, closed, the agent busy, the screen busy, words in the box, an eca-a2a turn), and typed but nothing read (no panel, a panel without windows). Also (22b.U, eca rule 13, user 12-12 paragraphs 464, 465): eca-llm keeping every JSON of claude -p with a usage in X/eca/usage.jsonl (round, compact, none without usage, the 1 MiB turn-over, a write that fails), and the reply's usage with cache_read, cache_write, fresh, calls, ctx as agent tokens shows it. Sourced by run.sh in order (uses $C, $S, $W, $ME); not a script of its own.
+# tests/22b-usage.sh: run.sh section 22b (12-12, user paragraph 431: ./eca-usage reads the account's used quota from /usage in an idle eca screen) -- the pure reading of the panel (ecausage.parse_usage) on sample texts; then a stand-in Claude Code screen (no model: a box with the prompt mark, keys read raw, /usage + Enter shows the panel from ../panel, Escape closes it, anything else entered is logged as "sent") in a kernel K22B of our own: read, refused before typing (no agent, no eca, codex, closed, the agent busy, the screen busy, words in the box, an eca-a2a turn), and typed but nothing read (no panel, a panel without windows). Also (22b.F) eca-llm --fresh: a new conversation each round without a screen. Also (22b.U, eca rule 13, user 12-12 paragraphs 464, 465): eca-llm keeping every JSON of claude -p with a usage in X/eca/usage.jsonl (round, compact, none without usage, the 1 MiB turn-over, a write that fails), and the reply's usage with cache_read, cache_write, fresh, calls, ctx as agent tokens shows it. Sourced by run.sh in order (uses $C, $S, $W, $ME); not a script of its own.
 echo; echo "# 22b. eca-usage: the used quota from /usage in an idle eca screen (user 12-12 paragraph 431)"
 
 # --- the pure reading (no screen) ---
@@ -65,6 +65,8 @@ def note(line):
         fh.write(line + '\n')
 if '-p' in sys.argv:
     sys.stdin.read()
+    with open(f('pargv.log'), 'a') as fh:       # section 22b.F reads the conversation flags of each -p turn
+        fh.write(json.dumps(sys.argv[1:]) + '\n')
     if os.path.exists(f('slow')):
         time.sleep(3)
     out = {'type': 'result', 'is_error': False, 'result': 'cli -p: ok'}
@@ -181,6 +183,20 @@ rm -f "$UJ22B" "$UJ22B.1"; mkdir "$UJ22B"
 xt "22b.U6 usage.jsonl cannot be written (it is a folder) -> the round answered all the same" 0 '^cli -p: ok$' "$C" "$X22B" agent ask 'cannot keep it'
 c "22b.U6 ... one warning line in X/log" grep -qE "^$TS eca-llm: warning: the usage of this call was not kept in $UJ22B " "$X22B/log"
 rmdir "$UJ22B"; rm -f "$EU/usagejson"
+
+# --- eca-llm's own --fresh (for aos9-hire --fresh-each): with no screen every round on a new conversation ---
+sess22b() { python3 -c 'import json, sys; a = json.loads(open(sys.argv[1]).read().splitlines()[int(sys.argv[2])]); print(" ".join(a[i] + " " + a[i + 1] for i, w in enumerate(a[:-1]) if w in ("--resume", "--session-id")))' "$EU/pargv.log" "$1"; }
+sid22b() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["session"])' "$X22B/eca/session.json"; }
+"$C" "$X22B" agent ask 'one more on the same conversation' > /dev/null
+c "22b.F (without --fresh: the round goes on with --resume <the id in session.json>)" bash -c '[ "$0" = "--resume $1" ]' "$(sess22b -1)" "$(sid22b)"
+"$C" "$X22B" agent llm set "$ME/eca-llm" claude --fresh --no-a2a > /dev/null
+: > "$EU/pargv.log"
+xt "22b.F eca-llm claude --fresh: a round -> answered" 0 '^cli -p: ok$' "$C" "$X22B" agent ask 'fresh one'
+xt "22b.F ... another round -> answered" 0 '^cli -p: ok$' "$C" "$X22B" agent ask 'fresh two'
+c "22b.F ... each round a new conversation: --session-id, never --resume, two different ids; --fresh not handed to claude" bash -c 'a=$(sed -n 1p "$0"); b=$(sed -n 2p "$0"); case "$a$b" in *--resume*|*--fresh*) exit 1;; esac; [ "$1" != "$2" ] && [ "${1%% *}" = --session-id ] && [ "${2%% *}" = --session-id ]' "$EU/pargv.log" "$(sess22b 0)" "$(sess22b 1)"
+c "22b.F ... session.json keeps the newest id (a screen opened later goes on with the last round)" bash -c '[ "$0" = "--session-id $1" ]' "$(sess22b 1)" "$(sid22b)"
+xt "22b.F ... eca peek status: the CLI's flags without eca-llm's own --fresh" 0 "^cli: claude\$" "$C" "$X22B" eca peek status
+"$C" "$X22B" agent llm set "$ME/eca-llm" claude --no-a2a > /dev/null
 
 
 : > "$EU/slow"
