@@ -62,9 +62,12 @@ def claude_usage(u):
     its = u.get('iterations')
     if isinstance(its, list) and its:
         r['calls'] = len(its)
-        last = its[-1] if isinstance(its[-1], dict) else {}
-        r['ctx'] = num(last.get('input_tokens')) + num(last.get('cache_read_input_tokens')) \
-            + num(last.get('cache_creation_input_tokens'))
+        last = its[-1]
+        keys = ('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens')
+        # ctx only when the last round trip is readable: not known is not 0 (agent rule 38)
+        if isinstance(last, dict) and any(isinstance(last.get(k), int) and not isinstance(last.get(k), bool)
+                                          and last.get(k) >= 0 for k in keys):
+            r['ctx'] = sum(num(last.get(k)) for k in keys)
     return r
 
 
