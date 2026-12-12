@@ -2,18 +2,22 @@
 # quotes: look up, search, list, check and append the user's quotes (proto9/spec/aos-原話.md and aos-原話/第N段起.md) from the command line.
 """usage: quotes [--root DIR] COMMAND ...
 
-  get N [N2 ...] | N-M [-j]   print those segments as they are (with the lines under them); -j: JSON
+  get N [N2 ...] | N-M [-j]   print those segments as they are (with the lines under them, then any supplement
+                              第 N 段補 to them); -j: JSON, a supplement in the segment's "supplements"
   find WORD [WORD ...] [-a] [-n K]
                               segments holding every word (case not counted), one a line:
                               N<TAB>part:line<TAB>time and setting<TAB>quote; -a also searches the
-                              setting and the lines under it; -n K at most K (default 50)
+                              setting and the lines under it; -n K at most K (default 50); a supplement
+                              (第 N 段補) is a line of its own ending in <TAB>[supplement]
   ls                          the parts: name, segments, count, bytes; then the total and the newest
+                              (supplements, 第 N 段補, are not counted as segments)
   check                       duplicate, missing or out-of-order numbers, the entry's table against the
                               parts, navigation lines, parts written past 10240 bytes; exit 1 on a problem
   append [--dry-run]          add one segment from a JSON object on stdin:
                               {"when": "12-12 13:20", "where": "...", "context": "...", "quote": "...",
-                               "readings": ["→ ...", ...], "expect": N}; prints "appended N PART"
-
+                               "readings": ["→ ...", ...], "expect": N, "again": true}; prints "appended N PART";
+                              refused (Duplicate) when one of the newest 20 segments has the same quote and
+                              the same when, unless "again": true
 The quotes are in DIR (holding aos-原話.md and aos-原話/): --root, else $QUOTES_ROOT, else proto9/spec of the
 repo this program is in. append changes those files; committing them is up to you."""
 import argparse
@@ -92,7 +96,8 @@ def main():
                 ns = [s.n for s in pt.segments]
                 span = "%d-%d" % (ns[0], ns[-1]) if ns else "-"
                 print("%s\t%s\t%d\t%d" % (pt.name, span, len(ns), pt.size))
-            print("total: %d segments in %d parts, newest %d" % (len(q.segments), len(q.parts), q.newest()))
+            sup = " (not counting %d supplement%s)" % (len(q.supps), "" if len(q.supps) == 1 else "s") if q.supps else ""
+            print("total: %d segments%s in %d parts, newest %d" % (len(q.segments), sup, len(q.parts), q.newest()))
         elif args.cmd == "check":
             probs, notes = check.check(q)
             for line in probs + notes:

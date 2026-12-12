@@ -1,4 +1,4 @@
-"""check: look over all the quotes for duplicate, missing or out-of-order segment numbers, a table in the entry that does not match the parts, broken navigation lines, and parts written past 10240 bytes; reports, never changes anything."""
+"""check: look over all the quotes for duplicate, missing or out-of-order segment numbers (a 第 N 段補 is a supplement to segment N, not a duplicate), a table in the entry that does not match the parts, broken navigation lines, and parts written past 10240 bytes; reports, never changes anything."""
 import re
 
 from .store import LIMIT, PART_RE
@@ -21,6 +21,8 @@ def check(q):
         if prev is not None and s.n < prev.n:
             probs.append("order: segment %d at %s:%d comes after %d at %s:%d" % (s.n, s.file, s.line, prev.n, prev.file, prev.line))
         prev = s
+    for x in q.orphans:
+        probs.append("supplement: 第 %d 段補 at %s:%d, but there is no segment %d" % (x.n, x.file, x.line, x.n))
     nums = sorted(seen)
     for a, b in zip(nums, nums[1:]):
         if b - a > 1:
@@ -62,9 +64,9 @@ def _size(p, notes):
     if p.size <= LIMIT:
         return []
     late, size = [], len(p.raw.encode("utf-8"))
-    for s in reversed(p.segments):
-        size -= len(s.text().encode("utf-8"))
-        if size > LIMIT:
+    for s in reversed(p.entries):
+        size -= len(s.own_text().encode("utf-8"))
+        if size > LIMIT and not s.supp:
             late.append(s.n)
         else:
             break

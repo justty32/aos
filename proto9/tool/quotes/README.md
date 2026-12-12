@@ -4,7 +4,7 @@
 
 ← [proto9/tool](../README.md)｜原話檔：[aos-原話.md](../../spec/aos-原話.md)｜工具夾規範：[tooldef](../../spec/aos/tooldef.md)
 
-12-12 線 alt-quotes-1212 做的（使用者第 453 段「麻煩你們先做」；[alt/main 提案](../../../wf/ws/alt/dept-1212/proposal.md) 第 15 節第 1 步）。
+12-12 線 alt-quotes-1212 做的（使用者第 453 段「麻煩你們先做」；alt/main 12-12 的提案第 15 節第 1 步（提案是窗口的筆記，不在 repo 裡））。
 
 **`append` 會改原話檔（分件、必要時連入口與上一份分件一起改）。改完照常要走 `wf/tools/commit-request` 交件，這支不替你交。**
 
@@ -26,22 +26,26 @@ proto9/tool/quotes/
 
 ```sh
 Q=~/repo/aos/proto9/tool/quotes/quotes
-$Q get 448                 # 那一段的全文，連底下的 → 行，原樣
+$Q get 448                 # 那一段的全文，連底下的 → 行，原樣；有補記（第 N 段補）就接在後面一起印
 $Q get 448 450 452-455     # 幾段、範圍；找不到的段印一行 error、退 1，其他照印
-$Q get 438 -j              # JSON：n、file、line、head（括號裡的時間情境）、quote、readings
-$Q find 熱更新 kernel       # 同時含這些詞的段（大小寫不分），一行一段：段號 TAB 分件:行 TAB 情境 TAB 原話開頭
+$Q get 438 -j              # JSON：n、file、line、head（括號裡的時間情境）、quote、readings、supplements（補記，同樣的欄位；沒有就是 []）
+$Q find 熱更新 kernel       # 同時含這些詞的段（大小寫不分），一行一段：段號 TAB 分件:行 TAB 情境 TAB 原話開頭；補記自己一行、行尾多一欄 [supplement]
 $Q find -a fuse -n 5       # -a 連情境與 → 行一起找；-n 最多幾筆（預設 50，多了最後一行 [more]）
-$Q ls                      # 分件：檔名、段號範圍、段數、bytes；最後一行總段數與最新段號
-$Q check                   # 重號、跳號、順序、入口表格、導航行、寫超過 10240 bytes 的分件；有問題退 1，不改檔
+$Q ls                      # 分件：檔名、段號範圍、段數、bytes；最後一行總段數與最新段號（補記不算段，有的話括號註明幾則）
+$Q check                   # 重號、跳號、順序、入口表格、導航行、寫超過 10240 bytes 的分件、找不到本段的補記；有問題退 1，不改檔
 echo '{"when": "12-12 13:20", "where": "家機，main/main 畫面", "context": "頂層剛報完 X", "quote": "原話逐字", "readings": ["→ 怎麼讀、改了哪裡"], "expect": 456}' | $Q append --dry-run
 ```
 
+**補記**：`- 第 N 段補（…）「…」` 是事後補上、屬於第 N 段的話（真資料現有一則：第 374 段補，在 `第363段起.md`）。它不是重號、不另算一段：`check` 不報（只有找不到第 N 段時報 `supplement:`），`ls` 不算進段數，`get N` 把它接在第 N 段後面印，`find` 找得到它（行尾 `[supplement]`）。`append` 不寫補記，只寫新段。
+
 `append` 的規矩：
 
-- 段號＝現有最大段號＋1，不能指定；帶 `"expect": N` 時跟算出來的不同就拒絕（退 1），防兩邊同時接。
+- 段號＝現有最大段號＋1，不能指定；帶 `"expect": N` 時跟算出來的不同就拒絕（`ExpectMismatch`，退 1），防兩邊同時接。
+- **擋重複（`Duplicate`）：最新的 20 段裡若有一段的原話與這次的 quote 一字不差（兩邊只去頭尾空白，其餘不動、不做模糊比對），而且那段括號開頭就是這次的 when（同一個時間字串），就拒絕、退 1、什麼都不寫**，錯誤行說已經是第幾段、在哪個分件第幾行。這是防同一封請求被重送（記錄員接完、回信前被切斷）。when 不同就不算重複：「好」「可以」這種短句在不同時間重複說是正常的，照常寫。真要在同一個 when 再記一段一樣的話，JSON 加 `"again": true` 就放行。先查重複、再查 expect（重送的請求 expect 一定對不上，先報 `Duplicate` 才看得出是重送）。
 - 寫成 `- 第 N 段（when，where。context他說：）「quote」`，`readings` 每項一行 `  - <項>`（項以空白開頭就照縮排接在底下，用來寫第二層）。`context` 以「：」結尾（`他答：`、`接第 N 段：`）就照原樣、不加「他說：」。
-- 現有原話全是一行：使用者分幾行打的話，記的人自己接成一行。所以任何欄位裡有換行一律拒絕（`Multiline`），請自己接好再送；when、where、context 的全形括號要成對（它們在段的「（…）」裡）。
-- 寫之前看最新分件：沒超過 10240 bytes 就接在檔尾；超過了就開 `第N段起.md`（頭兩行照現有分件），上一份第 2 行補「｜下一份」，入口表格上一列的「（還在寫）」改成最後一段、下面加一列 `N～（還在寫）`，日期欄填 when 的日期。
+- 現有原話全是一行：使用者分幾行打的話，記的人自己接成一行。所以任何欄位裡有換行一律拒絕（`Multiline`，錯誤行說是哪一欄；先於其他檢查），請自己接好再送；when、where、context 的全形括號要成對（它們在段的「（…）」裡）。
+- 寫之前看最新分件：沒超過 10240 bytes 就接在檔尾；超過了就開 `第N段起.md`（頭兩行照現有分件），入口表格上一列的「（還在寫）」改成最後一段、下面加一列 `N～（還在寫）`，日期欄填 when 的日期，上一份第 2 行補「｜下一份」。
+- 開新分件的三個檔照這個順序各自寫：①新分件 ②入口表格 ③上一份的導航行。中途被殺時，①已在所以 `get`／`find`／`ls` 照常（它們只看分件）、`check` 會報缺的表格列或「下一份」；**下一次 `append` 開頭會先補完**（最新分件不在表格裡就補表格、上一份第 2 行沒有「下一份」就補上），印一行 `note: quotes append: finished an earlier unfinished split (…)` 再照常接段，結果跟沒中斷一樣。這次若被拒（`Duplicate`、`ExpectMismatch`…）就連補完也不寫，留給下一次。
 - 鎖 `aos-原話/` 這個夾（flock，不另開鎖檔）；每個檔寫暫存檔、fsync、rename，不留半截。成功印一行 `appended N <分件檔名>`。
 
 ## 給 agent（工具夾）
@@ -52,11 +56,11 @@ echo '{"when": "12-12 13:20", "where": "家機，main/main 畫面", "context": "
 |---|---|---|
 | `quotes_get` | `n`（字串：`"448"`、`"448 450"`、`"448-452"`）、`json` | `{"n": "448-450"}` |
 | `quotes_find` | `words`（字串陣列）、`all`、`max` | `{"words": ["熱更新"], "max": 10}`；沒有符合的印 `[no match]` |
-| `quotes_append` | `when`、`where`、`context`、`quote`、`readings`、`expect`、`dry_run` | 同上面 CLI 的 JSON |
+| `quotes_append` | `when`、`where`、`context`、`quote`、`readings`、`expect`、`again`、`dry_run` | 同上面 CLI 的 JSON；擋重複的規則同上 |
 
 **`quotes_append` 會寫使用者的原話檔**：只給負責記錄原話的 agent，而且照樣要有人走 commit-request 交件。
 
-錯誤代號：`ArgumentsBad`、`NotFound`、`RootMissing`、`Multiline`、`ExpectMismatch`、`FormatBad`（原話檔本身不合格式，先跑 `quotes check`）、`Busy`（鎖等了 20 秒）、`ToolBad`、`Crashed`。
+錯誤代號：`ArgumentsBad`、`NotFound`、`RootMissing`、`Multiline`、`Duplicate`、`ExpectMismatch`、`FormatBad`（原話檔本身不合格式，先跑 `quotes check`）、`Busy`（鎖等了 20 秒）、`ToolBad`、`Crashed`。
 
 ## 怎麼測
 
@@ -64,4 +68,4 @@ echo '{"when": "12-12 13:20", "where": "家機，main/main 畫面", "context": "
 proto9/tool/quotes/test.sh [SPEC [SCRATCH]] > out.txt 2>&1     # 預設 SPEC＝proto9/spec，SCRATCH＝~/.aos/scratch/alt-quotes-1212
 ```
 
-把工具包與真的原話檔抄進暫存夾，另做一份小的假資料，全部在副本上跑；不起 kernel、agent、模型。最後一行 `TOTAL: N PASS, M FAIL`。12-12 跑：95 PASS、0 FAIL，約 10 秒。
+把工具包與真的原話檔抄進暫存夾，另做一份小的假資料，全部在副本上跑；不起 kernel、agent、模型。最後一行 `TOTAL: N PASS, M FAIL`。12-12 跑：95 PASS、0 FAIL，約 10 秒；同日下午加擋重複、補完中斷的開新分件、Multiline 先查、補記之後：157 PASS、0 FAIL。5.37～5.40 先量真副本最新分件的大小再定預期（接在檔尾或開新分件都對），不依賴真資料現在多大。

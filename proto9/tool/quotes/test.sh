@@ -95,7 +95,7 @@ q "$F" get 4 99; [ "$RC" = 1 ] && printf '%s\n' "$OUT" | grep -q '^- 第 4 段' 
 q "$F" get x; want "2.6 not a number -> ArgumentsBad" 1 '^quotes: error: ArgumentsBad'
 q "$F" get 3 -j; OUT=$(printf '%s' "$OUT" | python3 -c 'import json,sys; d=json.load(sys.stdin)[0]; print(d["n"], d["file"], d["line"], d["head"], d["quote"], "|".join(d["readings"]))')
 [ "$OUT" = "3 第1段起.md 8 12-01 09:10，公司。頂層問（甲／乙）。他答： gamma → x|  - nested" ] && ok "2.7 -j: n, file, line, head (nested parentheses kept), quote, readings" || no "2.7 -j" "$OUT"
-HEADS=$(grep -h '^- 第 [0-9]* 段' "$REAL/$P"/第*段起.md)
+HEADS=$(grep -h '^- 第 [0-9]* 段' "$REAL/$P"/第*段起.md | grep -v '^- 第 [0-9]* 段補')   # 第 N 段補 is a supplement, not a segment (section 11)
 NH=$(printf '%s\n' "$HEADS" | wc -l)
 q "$REAL" ls; [ "$RC" = 0 ] && printf '%s\n' "$OUT" | tail -1 | grep -q "^total: $NH segments" && ok "2.8 real copy: ls counts $NH segments, as many as the heads grep finds" || no "2.8 ls total" "$(printf '%s' "$OUT" | tail -1) vs $NH"
 SUM=$(printf '%s\n' "$OUT" | awk -F'\t' 'NF==4 {s+=$3} END {print s}')
@@ -106,7 +106,7 @@ for n in $NS; do
   printf '%s\n' "$HEADS" | grep -qxF -- "$G" || { BAD=$((BAD+1)); echo "  get $n gave: ${G:0:80}"; }
 done
 [ "$BAD" = 0 ] && ok "2.10 real copy: every segment number gets a segment whose head is one of the real heads ($(printf '%s\n' "$NS" | wc -l) numbers)" || no "2.10 every segment" "$BAD bad"
-q "$REAL" get $NS; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^- 第 [0-9]* 段')" = "$(printf '%s\n' "$NS" | wc -l)" ] && ok "2.11 real copy: all numbers in one get, exit 0" || no "2.11 get all" "rc=$RC"
+q "$REAL" get $NS; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | grep '^- 第 [0-9]* 段' | grep -vc '^- 第 [0-9]* 段補')" = "$(printf '%s\n' "$NS" | wc -l)" ] && ok "2.11 real copy: all numbers in one get, exit 0" || no "2.11 get all" "rc=$RC"
 
 echo; echo "# 3. find"
 q "$F" find apple; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | cut -f1 | tr '\n' ' ')" = "1 2 4 " ] && ok "3.1 one word, case not counted (apple, Apple)" || no "3.1 find apple" "$OUT"
@@ -192,19 +192,24 @@ N1=${R1#appended }; N1=${N1%% *}; N2=${R2#appended }; N2=${N2%% *}
 [ "$(tail -1 "$W/race1.out")" = 0 ] && [ "$(tail -1 "$W/race2.out")" = 0 ] && [ "$N1" != "$N2" ] && [ "$(printf '%s\n%s\n' "$N1" "$N2" | sort -n | tr '\n' ' ')" = "12 13 " ] && ok "5.34 two appends at once: both written, as 12 and 13" || no "5.34 race" "$R1 / $R2"
 q "$A" check; want "5.35 ... and the files are whole (check ok)" 0 '^ok: 13 segments, newest 13, 0 problems$'
 q "$A" get 12-13; [ "$(printf '%s\n' "$OUT" | grep -c '「racer [12]」$')" = 2 ] && ok "5.36 ... both get back" || no "5.36" "$OUT"
-# on the real copy: the newest part is over 10240, so the first append opens a new part; the segment is formatted like the one before
+# on the real copy: the next number goes into the newest part, or into a new part if the newest is over 10240 bytes
+# (measured here, so it holds however long the real quotes have grown); the segment is formatted like the one before
 Rn=$("$TP/quotes" --root "$REAL" ls | tail -1 | sed 's/.*newest //')
+LASTP=$("$TP/quotes" --root "$REAL" ls | tail -2 | head -1 | cut -f1); LASTSZ=$(stat -c %s "$REAL/$P/$LASTP")
+if [ "$LASTSZ" -gt 10240 ]; then EXPP=第$((Rn+1))段起.md; EXPF=$(printf '%s\n' "$P.md" "$P/$LASTP" "$P/$EXPP" | LC_ALL=C sort | tr '\n' ' ')
+else EXPP=$LASTP; EXPF="$P/$LASTP "; fi
 REF=$(grep -h '^- 第 [0-9]* 段（[^（）]*，[^（）]*。[^（）]*他說：）「[^」]*」$' "$REAL/$P"/第*段起.md | tail -1)
 J=$(printf '%s' "$REF" | python3 -c '
 import json, re, sys
 m = re.match(r"^- 第 (\d+) 段（([^，]*)，([^。]*)。(.*)他說：）「(.*)」$", sys.stdin.read())
-print(json.dumps({"when": m.group(2), "where": m.group(3), "context": m.group(4), "quote": m.group(5), "readings": ["→ copied for the test"]}, ensure_ascii=False))')
+print(json.dumps({"when": m.group(2), "where": m.group(3), "context": m.group(4), "quote": m.group(5), "readings": ["→ copied for the test"], "again": True}, ensure_ascii=False))')
 B=$(sums "$REAL")
-qi "$REAL" "$J" append; want "5.37 real copy: append gives $((Rn+1))" 0 "^appended $((Rn+1)) 第$((Rn+1))段起.md$"
+qi "$REAL" "$J" append; want "5.37 real copy: append gives $((Rn+1)) in $EXPP (the newest part $LASTP is $LASTSZ bytes)" 0 "^appended $((Rn+1)) $EXPP$"
 q "$REAL" get $((Rn+1)); [ "$(printf '%s\n' "$OUT" | head -1)" = "$(printf '%s' "$REF" | sed "s/^- 第 [0-9]* 段/- 第 $((Rn+1)) 段/")" ] && ok "5.38 ... its head line is the same as a real one's (from its own when, where, context, quote)" || no "5.38 format" "$(printf '%s' "$OUT" | head -1 | cut -c1-80)"
 q "$REAL" check; NEWP=$(diff <(printf '%s\n' "$REALCHECK" | grep -Ev '^(ok|bad):' | sed 's/[0-9]*//g') <(printf '%s\n' "$OUT" | grep -Ev '^(ok|bad):' | sed 's/[0-9]*//g') | grep '^>')
 [ -z "$NEWP" ] && ok "5.39 ... check finds nothing new after it" || no "5.39 new problems" "$NEWP"
-[ "$(diff <(printf '%s\n' "$B") <(sums "$REAL") | grep -c '^[<>]')" = 5 ] && ok "5.40 ... three files touched: the new part, the one before, the entry" || no "5.40 files touched" "$(diff <(printf '%s\n' "$B") <(sums "$REAL") | grep '^[<>]')"
+CH=$(diff <(printf '%s\n' "$B") <(sums "$REAL") | grep '^[<>]' | awk '{print $NF}' | LC_ALL=C sort -u | tr '\n' ' ')
+[ "$CH" = "$EXPF" ] && ok "5.40 ... the files touched are only: $EXPF" || no "5.40 files touched" "$CH (want $EXPF)"
 
 echo; echo "# 6. tool folders"
 for x in quotes_get quotes_find quotes_append; do
@@ -227,6 +232,89 @@ t "$T" quotes_append '{"when": "12-05 10:01", "readings": ["→ r"]}'; want "6.1
 q "$T" check; want "6.14 check ok after the tool's append" 0 '^ok: 6 segments, newest 6'
 OUT=$(cd "$W" && printf '{"n": "1"}' | "$TP/quotes_get/.exec" 2>/dev/null); RC=$?
 want "6.15 a tool without QUOTES_ROOT, from the copy: RootMissing (never the real files)" 1 '^quotes_get: error: RootMissing'
+
+echo; echo "# 8. append refuses a resent request (Duplicate)"
+D=$W/d; fake "$D"
+JD='{"when": "12-06 10:00", "where": "家機", "quote": "same words", "readings": ["→ r"]}'
+qi "$D" "$JD" append; want "8.1 a new quote: written" 0 '^appended 6 第4段起.md$'
+B=$(sums "$D"); qi "$D" "$JD" append
+want "8.2 the same quote with the same when again: Duplicate, says which segment" 1 '^quotes: error: Duplicate the same quote with the same when is already segment 6 \(第4段起.md:8\); nothing written'
+[ "$B" = "$(sums "$D")" ] && ok "8.3 ... nothing written" || no "8.3 duplicate wrote"
+qi "$D" '{"when": " 12-06 10:00 ", "quote": "  same words\t", "readings": ["→ other"]}' append; want "8.4 white space at both ends of quote and when not counted: still Duplicate" 1 '^quotes: error: Duplicate .* segment 6 '
+qi "$D" '{"when": "12-06 10:00", "where": "家機", "quote": "same  words", "readings": ["→ r"], "expect": 7}' append; want "8.5 a quote not exactly the same (inner space): written, no fuzzy match" 0 '^appended 7 '
+qi "$D" '{"when": "12-06 10:01", "where": "家機", "quote": "same words", "readings": ["→ r"]}' append; want "8.6 the same quote at another when (a short 好 said twice): written" 0 '^appended 8 '
+qi "$D" '{"when": "12-06 10:00", "where": "家機", "quote": "same words", "readings": ["→ r"], "again": true}' append; want "8.7 the same quote and when with again: true: written" 0 '^appended 9 '
+qi "$D" '{"when": "12-06 10:00", "quote": "same words", "readings": ["→ r"], "expect": 6}' append; want "8.8 a resent request with its old expect: Duplicate first, not ExpectMismatch" 1 '^quotes: error: Duplicate .* segment 9 '
+qi "$D" '{"when": "12-06 10:00", "quote": "x", "readings": ["→ r"], "again": "yes"}' append; want "8.9 again not true/false: ArgumentsBad" 1 '^quotes: error: ArgumentsBad again'
+qi "$D" '{"when": "12-06 10:00", "quote": "same words", "readings": ["→ r"]}' append --dry-run; want "8.10 --dry-run says Duplicate too" 1 '^quotes: error: Duplicate '
+for i in $(seq 1 19); do printf '{"when": "12-06 11:%02d", "quote": "filler %s", "readings": ["→ r"]}' "$i" "$i" | "$TP/quotes" --root "$D" append > /dev/null || no "8.x filler $i"; done
+qi "$D" "$JD" append; want "8.11 with segment 9 the 20th newest: still compared (Duplicate of 9)" 1 '^quotes: error: Duplicate .* segment 9 '
+qi "$D" '{"when": "12-06 11:20", "quote": "filler 20", "readings": ["→ r"]}' append; want "8.12 one more filler (29)" 0 '^appended 29 '
+qi "$D" "$JD" append; want "8.13 segments 6 and 9 now older than the newest 20: not compared, written" 0 '^appended 30 '
+q "$D" check; want "8.14 check ok after all that" 0 '^ok: 30 segments, newest 30, 0 problems$'
+T2=$W/t2; fake "$T2"
+t "$T2" quotes_append "$JD"; want "8.15 quotes_append: written" 0 '^appended 6 '
+t "$T2" quotes_append "$JD"; want "8.16 quotes_append: the same again is Duplicate" 1 '^quotes_append: error: Duplicate the same quote with the same when is already segment 6 \(第4段起.md:8\); nothing written'
+t "$T2" quotes_append '{"when": "12-06 10:00", "where": "家機", "quote": "same words", "readings": ["→ r"], "again": true}'; want "8.17 quotes_append: again true writes it" 0 '^appended 7 '
+t "$T2" quotes_append '{"when": "12-06 10:05", "quote": "same words", "readings": ["→ r"]}'; want "8.18 quotes_append: another when writes it" 0 '^appended 8 '
+
+echo; echo "# 9. a split killed half way is finished by the next append"
+S0=$W/s0; fake "$S0"
+qi "$S0" "{\"when\": \"12-06 12:00\", \"quote\": \"big\", \"readings\": [\"→ $BIG\"]}" append; want "9.1 base: 第4段起.md taken over 10240 bytes (segment 6)" 0 '^appended 6 第4段起.md$'
+J1='{"when": "12-07 08:00", "where": "公司", "quote": "opens the part", "readings": ["→ r"]}'
+J2='{"when": "12-07 08:05", "quote": "after it", "readings": ["→ r"]}'
+U=$W/s-whole; cp -R "$S0" "$U"; qi "$U" "$J1" append; want "9.2 without a kill: 7 opens 第7段起.md" 0 '^appended 7 第7段起.md$'
+cp -R "$U" "$W/s-done1"
+qi "$U" "$J2" append; want "9.3 ... and 8 goes into it" 0 '^appended 8 第7段起.md$'
+WHOLE=$(sums "$U")
+# a kill after step 1 (the new part), after steps 1-2 (and the entry), and after steps 1 and 3 (the old order: the part before, not the entry)
+for k in 1 12 13; do
+  K=$W/s-kill$k; cp -R "$S0" "$K"
+  cp "$W/s-done1/$P/第7段起.md" "$K/$P/"
+  case $k in *2*) cp "$W/s-done1/$P.md" "$K/";; esac
+  case $k in *3*) cp "$W/s-done1/$P/第4段起.md" "$K/$P/";; esac
+  q "$K" ls; want "9.4.$k kill after step(s) $k: ls already sees segment 7" 0 '^total: 7 segments in 3 parts, newest 7$'
+  q "$K" get 7; want "9.5.$k ... get 7 works" 0 '「opens the part」$'
+  q "$K" check; want "9.6.$k ... check reports what is missing" 1 '^(table|nav): '
+  qi "$K" "$J1" append; want "9.7.$k ... the resent request is Duplicate (nothing written, not finished yet)" 1 '^quotes: error: Duplicate .* segment 7 '
+  B=$(sums "$K"); qi "$K" "$J2" append --dry-run
+  [ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -q '^note: quotes append: would finish an earlier unfinished split' && [ "$B" = "$(sums "$K")" ] && ok "9.8.$k ... --dry-run says it would finish it, writes nothing" || no "9.8.$k dry-run" "$OUT"
+  qi "$K" "$J2" append
+  [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1)" = "appended 8 第7段起.md" ] && printf '%s\n' "$OUT" | head -1 | grep -q '^note: quotes append: finished an earlier unfinished split (' && ok "9.9.$k ... the next append: a note line, then appended 8 第7段起.md" || no "9.9.$k" "$OUT"
+  [ "$(sums "$K")" = "$WHOLE" ] && ok "9.10.$k ... the files are the same as without the kill" || no "9.10.$k" "$(diff <(printf '%s\n' "$WHOLE") <(sums "$K"))"
+done
+qi "$U" '{"when": "12-07 08:06", "quote": "no note", "readings": ["→ r"]}' append; [ "$OUT" = "appended 9 第7段起.md" ] && ok "9.11 nothing unfinished: no note line" || no "9.11" "$OUT"
+
+echo; echo "# 10. a line break is Multiline before anything else"
+M=$W/m; fake "$M"; B=$(sums "$M")
+qi "$M" '{"when": "x", "quote": "a\nb", "readings": []}' append; want "10.1 a line break in quote and readings empty: Multiline quote" 1 '^quotes: error: Multiline quote holds a line break'
+qi "$M" '{"when": "x", "where": "a\nb"}' append; want "10.2 a line break in where, quote and readings missing: Multiline where" 1 '^quotes: error: Multiline where holds'
+qi "$M" '{"when": "x", "context": "a\rb", "quote": "q", "readings": ["→ r"]}' append; want "10.3 a carriage return in context: Multiline context" 1 '^quotes: error: Multiline context holds'
+qi "$M" '{"when": "a\nb", "quote": "", "readings": ["→ r"]}' append; want "10.4 a line break in when, quote empty: Multiline when" 1 '^quotes: error: Multiline when holds'
+qi "$M" '{"when": "x", "quote": "q", "readings": ["→ ok", "→ a\nb"]}' append; want "10.5 a line break in the second reading: Multiline, says readings[1]" 1 '^quotes: error: Multiline a reading \(readings\[1\]\)'
+t "$M" quotes_append '{"when": "x", "quote": "a\nb", "readings": []}'; want "10.6 quotes_append: the same" 1 '^quotes_append: error: Multiline quote holds'
+[ "$B" = "$(sums "$M")" ] && ok "10.7 none of them wrote anything" || no "10.7 wrote"
+
+echo; echo "# 11. supplements (第 N 段補)"
+NSUP=$(grep -h '^- 第 [0-9]* 段補' "$REAL/$P"/第*段起.md | wc -l)
+L374=$(grep -n '^- 第 374 段補' "$REAL/$P/第363段起.md" | cut -d: -f1)
+[ -n "$L374" ] && ok "11.1 real copy: 第 374 段補 is at 第363段起.md:$L374" || no "11.1 no 第 374 段補 in the real copy"
+q "$REAL" check; printf '%s\n' "$OUT" | grep -q '374' && no "11.2 check still reports 374" "$(printf '%s\n' "$OUT" | grep 374)" || ok "11.2 real copy: check does not report 374 (its 補 is no duplicate)"
+q "$REAL" get 374; H=$(printf '%s\n' "$OUT" | grep -n '^- 第 374 段' | cut -d: -f1 | tr '\n' ' ')
+[ "$RC" = 0 ] && [ "$H" = "1 $(( $(printf '%s\n' "$OUT" | grep -n '^- 第 374 段補' | cut -d: -f1) )) " ] && [ "$(printf '%s\n' "$OUT" | sed -n '/^- 第 374 段補/,$p')" = "$(sed -n "$L374,\$p" "$REAL/$P/第363段起.md" | sed '/^[^ ]/{1!q}' | sed '$!b;/^[^ ]/d')" ] && ok "11.3 get 374: the segment, then its 補 with the lines under it" || no "11.3 get 374" "$(printf '%s\n' "$OUT" | cut -c1-60)"
+q "$REAL" get 374 -j; R=$(printf '%s' "$OUT" | python3 -c 'import json,sys; d=json.load(sys.stdin)[0]; s=d["supplements"]; print(d["n"], len(s), s[0]["n"], s[0]["line"], s[0]["quote"])')
+[ "$R" = "374 1 374 $L374 那是我手動把他最小化的" ] && ok "11.4 get 374 -j: supplements holds the 補 (n, line, quote)" || no "11.4 -j" "$R"
+q "$REAL" get 373 -j; R=$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["supplements"])')
+[ "$R" = "[]" ] && ok "11.5 ... and a segment with none has supplements []" || no "11.5" "$R"
+q "$REAL" find 手動把他最小化; want "11.6 find finds the 補, with [supplement] at the end of its line" 0 "^374	第363段起.md:$L374	.*	那是我手動把他最小化的	\[supplement\]$"
+q "$REAL" ls; want "11.7 ls: 補 not counted as a segment, said in the total" 0 "^total: [0-9]+ segments \(not counting $NSUP supplements?\) in "
+G=$W/g; fake "$G"; printf -- '- 第 2 段補（12-02 11:00，家機。他說：）「later words」\n  - → r\n' >> "$G/$P/第4段起.md"
+q "$G" check; want "11.8 fake: a 補 to segment 2 at the end of the next part: check ok" 0 '^ok: 5 segments, newest 5, 0 problems$'
+q "$G" get 2; [ "$OUT" = "$(sed -n 6,7p "$G/$P/第1段起.md"; tail -2 "$G/$P/第4段起.md")" ] && ok "11.9 ... get 2 prints it after segment 2" || no "11.9" "$OUT"
+q "$G" ls; want "11.10 ... ls: still 5 segments, 1 supplement" 0 '^total: 5 segments \(not counting 1 supplement\) in 2 parts, newest 5$'
+qi "$G" '{"when": "12-02 12:00", "quote": "q", "readings": ["→ r"]}' append; want "11.11 ... append after a 補 gets 6" 0 '^appended 6 第4段起.md$'
+printf -- '- 第 9 段補（x）「orphan」\n  - → r\n' >> "$G/$P/第4段起.md"
+q "$G" check; want "11.12 fake: a 補 with no segment of its number is a problem" 1 '^supplement: 第 9 段補 at 第4段起.md:12, but there is no segment 9$'
 
 echo; echo "# 7. after"
 [ -z "$(find "$TP" -name __pycache__)" ] && ok "7.1 no __pycache__ in the pack's copy" || no "7.1 pycache"

@@ -1,6 +1,6 @@
 {
  "name": "quotes_append",
- "description": "WRITES the user's quotes files: appends one segment (the next number) to the newest part; may open a new part.",
+ "description": "WRITES the user's quotes files: appends one segment (the next number) to the newest part; may open a new part. Refused (Duplicate) if one of the newest 20 segments has the same quote and the same when, unless again is true.",
  "inputSchema": {
   "type": "object",
   "properties": {
@@ -32,6 +32,10 @@
     "type": "integer",
     "minimum": 1,
     "description": "the number you expect it to get; refused if the next number is not this"
+   },
+   "again": {
+    "type": "boolean",
+    "description": "true: write it even if one of the newest 20 segments has the same quote (white space at both ends not counted) and the same when; without it that is refused as Duplicate (a resent request). The same words at another when are never refused"
    },
    "dry_run": {
     "type": "boolean",

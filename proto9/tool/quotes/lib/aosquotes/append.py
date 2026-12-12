@@ -1,14 +1,16 @@
-"""append: add one segment at the end of the newest part, or open a new part when the newest is over 10240 bytes; under a lock on the aos-原話/ folder, each file written to a temporary file and renamed."""
+"""append: add one segment at the end of the newest part, or open a new part when the newest is over 10240 bytes; refuse the same quote with the same when as one of the newest 20 segments (a resent request) unless "again"; finish a split an earlier append left half done; under a lock on the aos-原話/ folder, each file written to a temporary file and renamed."""
 import errno
 import fcntl
 import os
+import re
 import time
 
 from .store import LIMIT, PARTS, PART_RE, Quotes, QuotesError
 from .check import OPEN
 
-FIELDS = {"when": True, "where": False, "context": False, "quote": True, "readings": True, "expect": False}
+FIELDS = {"when": True, "where": False, "context": False, "quote": True, "readings": True, "expect": False, "again": False}
 WAIT = 20                                          # seconds to wait for another append to finish
+RECENT = 20                                        # how many of the newest segments a new one is compared with (Duplicate)
 
 
 def validate(a):
@@ -19,6 +21,14 @@ def validate(a):
     extra = sorted(k for k in a if k not in FIELDS and k != "dry_run")
     if extra:
         raise QuotesError("ArgumentsBad", "unknown key %s (known: %s)" % (", ".join(extra), ", ".join(FIELDS)))
+    for k in ("when", "where", "context", "quote"):  # a line break first: it says the most about what to do
+        v = a.get(k)
+        if isinstance(v, str) and ("\n" in v or "\r" in v):
+            raise QuotesError("Multiline", "%s holds a line break; a segment is one line in the parts (the existing quotes join a multi-line message into one line), so join it yourself, e.g. with a space or ／, and say so in a reading" % k)
+    rs = a.get("readings")
+    for i, r in enumerate(rs if isinstance(rs, list) else []):
+        if isinstance(r, str) and ("\n" in r or "\r" in r):
+            raise QuotesError("Multiline", "a reading (readings[%d]) holds a line break; give each line as its own item of readings (start an item with two spaces to nest it)" % i)
     for k, need in FIELDS.items():
         if need and k not in a:
             raise QuotesError("ArgumentsBad", "missing %s (required)" % k)
@@ -28,17 +38,13 @@ def validate(a):
             raise QuotesError("ArgumentsBad", "%s must be a string" % k)
     if "expect" in a and (not isinstance(a["expect"], int) or isinstance(a["expect"], bool)):
         raise QuotesError("ArgumentsBad", "expect must be an integer")
+    if "again" in a and not isinstance(a["again"], bool):
+        raise QuotesError("ArgumentsBad", "again must be true or false")
     rs = a["readings"]
     if not isinstance(rs, list) or not rs or not all(isinstance(r, str) and r.strip() for r in rs):
         raise QuotesError("ArgumentsBad", "readings must be a list of at least one non-empty string (each one line under the segment, e.g. \"→ what it changed\")")
     if not a["when"].strip() or not a["quote"]:
         raise QuotesError("ArgumentsBad", "when and quote must not be empty")
-    for k in ("when", "where", "context", "quote"):
-        if "\n" in a.get(k, "") or "\r" in a.get(k, ""):
-            raise QuotesError("Multiline", "%s holds a line break; a segment is one line in the parts (the existing quotes join a multi-line message into one line), so join it yourself, e.g. with a space or ／, and say so in a reading" % k)
-    for r in rs:
-        if "\n" in r or "\r" in r:
-            raise QuotesError("Multiline", "a reading holds a line break; give each line as its own item of readings (start an item with two spaces to nest it)")
     head = "%s，%s。%s" % (a["when"], a.get("where", ""), a.get("context", ""))
     depth = 0
     for ch in head:
@@ -100,9 +106,67 @@ def _write(path, text, like=None):
         raise
 
 
+def _date(head):
+    """The date for a new row of the table: the first word of when ("12-04 08:00" -> "12-04")."""
+    return re.split(r"[\s，。]", head.strip(), 1)[0]
+
+
+def _close_and_add(q, rows, prev, end_n, name, start, date):
+    """The entry's text with prev's row closed at end_n (if it says （還在寫）) and a row for name right under it."""
+    li, label, _, rng, pdate = rows[-1]
+    elines = q.entry.split("\n")
+    end = rng[:-len(OPEN)] + str(end_n) if rng.endswith("～" + OPEN) else rng
+    elines[li] = "| [%s](aos-原話/%s) | %s | %s |" % (label, prev.name, end, pdate)
+    elines.insert(li + 1, "| [%s](aos-原話/%s) | %d～%s | %s |" % (name[:-3], name, start, OPEN, date))
+    return "\n".join(elines), end
+
+
+def _add_next(prev, name):
+    """prev's text with ｜下一份 to name added to its line 2."""
+    lines = prev.raw.split("\n")
+    lines[1] += "｜下一份 [%s](%s)" % (name[:-3], name)
+    return "\n".join(lines)
+
+
+def unfinished(q):
+    """An earlier append that opened a new part writes three files, in this order: (1) the new part, (2) the entry's
+    table, (3) 下一份 on line 2 of the part before. Killed in between, (1) is there (get, find, ls already see the
+    segment) and (2) or (3) is missing (check reports it). -> [(path, new text, what)] that finishes it; [] if nothing to."""
+    if len(q.parts) < 2:
+        return []
+    last, prev = q.parts[-1], q.parts[-2]
+    if not last.segments:
+        return []
+    out = []
+    rows = [r for r in q.rows if PART_RE.match(r[2])]
+    if last.name not in [r[2] for r in rows] and rows and rows[-1][2] == prev.name and prev.segments:
+        text, end = _close_and_add(q, rows, prev, prev.segments[-1].n, last.name, last.start, _date(last.segments[0].head))
+        out.append((q.entry_path, text, "closed the row of %s (%s) and added a row for %s in aos-原話.md" % (prev.name, end, last.name)))
+    nav = prev.lines[1] if len(prev.lines) > 1 else ""
+    if nav.startswith("←") and "下一份" not in nav:
+        out.append((prev.path, _add_next(prev, last.name), "added 下一份 to line 2 of %s" % prev.name))
+    return out
+
+
+def duplicate(q, a):
+    """The segment among the newest RECENT whose quote and when are the same as a's (a resent request), or None.
+    Same quote: equal after taking the white space off both ends, nothing else. Same when: its head starts with when."""
+    if a.get("again"):
+        return None
+    quote = a["quote"].strip()
+    for s in sorted(q.segments, key=lambda x: x.n)[-RECENT:][::-1]:
+        if s.quote.strip() == quote and s.when_is(a["when"]):
+            return s
+    return None
+
+
 def plan(q, a):
-    """What an append would write: (n, part name, [(path, new text, what)], segment text)."""
+    """What an append would write: (n, part name, [(path, new text, what)], segment text). The order of the writes
+    is the order unfinished() counts on: the new part, the entry, the part before."""
     n = q.newest() + 1
+    d = duplicate(q, a)
+    if d:
+        raise QuotesError("Duplicate", "the same quote with the same when is already segment %d (%s:%d); nothing written (a resent request? if he really said it again, send it with \"again\": true)" % (d.n, d.file, d.line))
     if "expect" in a and a["expect"] != n:
         raise QuotesError("ExpectMismatch", "expected to write segment %d but the next one is %d (someone appended first?); read it with quotes get %d and try again" % (a["expect"], n, n - 1))
     seg = segment_text(n, a)
@@ -114,46 +178,39 @@ def plan(q, a):
         return n, last.name, [(last.path, text + seg, "append segment %d to %s" % (n, last.name))], seg
     name = "第%d段起.md" % n
     new = "aos 規範原話檔的分件：第 %d 段起。\n← [aos-原話](../aos-原話.md)｜上一份 [%s](%s)\n\n" % (n, last.name[:-3], last.name)
-    lines = last.raw.split("\n")
-    if len(lines) < 2 or not lines[1].startswith("←"):
+    if len(last.lines) < 2 or not last.lines[1].startswith("←"):
         raise QuotesError("FormatBad", "%s line 2 is not a navigation line; cannot add 下一份 to it" % last.name)
-    if "下一份" in lines[1]:
+    if "下一份" in last.lines[1]:
         raise QuotesError("FormatBad", "%s line 2 already has a 下一份 although it is the newest part; run quotes check" % last.name)
-    lines[1] += "｜下一份 [%s](%s)" % (name[:-3], name)
     rows = [r for r in q.rows if PART_RE.match(r[2])]
     if not rows or rows[-1][2] != last.name:
         raise QuotesError("FormatBad", "the last row of the table in aos-原話.md is not %s; run quotes check" % last.name)
-    li, label, _, rng, date = rows[-1]
-    elines = q.entry.split("\n")
-    end = rng
-    if rng.endswith("～" + OPEN):
-        end = rng[:-len(OPEN)] + str(n - 1)
-    elines[li] = "| [%s](aos-原話/%s) | %s | %s |" % (label, last.name, end, date)
-    elines.insert(li + 1, "| [%s](aos-原話/%s) | %d～%s | %s |" % (name[:-3], name, n, OPEN, a["when"].split()[0]))
+    entry, end = _close_and_add(q, rows, last, n - 1, name, n, _date(a["when"]))
     path = os.path.join(q.root, PARTS, name)
     return n, name, [
         (path, new + seg, "create %s (%s is %d bytes, over %d) with segment %d" % (name, last.name, last.size, LIMIT, n)),
-        (last.path, "\n".join(lines), "add 下一份 to line 2 of %s" % last.name),
-        (q.entry_path, "\n".join(elines), "close the row of %s (%s) and add a row for %s in aos-原話.md" % (last.name, end, name)),
+        (q.entry_path, entry, "close the row of %s (%s) and add a row for %s in aos-原話.md" % (last.name, end, name)),
+        (last.path, _add_next(last, name), "add 下一份 to line 2 of %s" % last.name),
     ], seg
 
 
 def append(root, a, dry_run=False):
-    """Append one segment; returns the lines to print (the 'appended N part' line, or with dry_run what would be written)."""
+    """Append one segment; returns the lines to print (the 'appended N part' line, or with dry_run what would be
+    written), after a note line if it first finished a split an earlier append left half done."""
     validate(a)
     fd = _lock(os.path.join(root, PARTS))
     try:
         q = Quotes(root)
+        fix = unfinished(q)
+        if fix:
+            q = Quotes(root, {path: text for path, text, _ in fix})
         n, name, writes, seg = plan(q, a)
+        notes = ["note: quotes append: %s an earlier unfinished split (%s)" % ("would finish" if dry_run else "finished", "; ".join(w[2] for w in fix))] if fix else []
         if dry_run:
-            out = ["would append %d %s" % (n, name)] + ["would %s" % w[2] for w in writes]
+            out = notes + ["would append %d %s" % (n, name)] + ["would %s" % w[2] for w in writes]
             return out + ["--- segment %d:" % n] + seg.rstrip("\n").split("\n")
-        for path, text, _ in writes:
-            if not os.path.exists(path):
-                like = writes[1][0] if len(writes) > 1 else None
-                _write(path, text, like)
-            else:
-                _write(path, text)
-        return ["appended %d %s" % (n, name)]
+        for path, text, _ in fix + writes:
+            _write(path, text, None if os.path.exists(path) else q.parts[-1].path)
+        return notes + ["appended %d %s" % (n, name)]
     finally:
         os.close(fd)
