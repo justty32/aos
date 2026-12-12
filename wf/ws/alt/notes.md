@@ -6,7 +6,9 @@
 
 - 來源：main/main 12:12 的信（信箱編號 8、id 9），董事長第 441 段「都按照推薦。」。**這一棒 `proto9/` 歸我改**，main/main 只動 `wf/` 底下；`wf/company/hats/release.md` 這一個 wf 檔讓給我改。工作樹裡 `proto9/spec/aos-原話/第423段起.md` 的未交改動是 main/main 的，不碰。
 - 要做：① 四支腳本（`agent-1207/run.sh`、`run-webchat.sh`、`tool/test.sh`、`install/test.sh`）守門前不靠外部指令；② `install/aos9-switch` 產生的重起腳本：`aos9-down` 回非 0 就停、不換連結，補 `test-switch.sh` 的測試，`install/README.md` 換版節與 `release.md` 改成已定；③ 交件後另派品管帽在乾淨副本重跑七套＋`test-switch.sh`（基準 `ce5a2d194`：run.sh 2073／1、webchat 294／0、aos 108／0、tool 197／0、install 147／0、test-down 7／0、py 120／0、test-switch 38／0；期望 run.sh 2074／0）。
-- 做到哪：12:15 派了 opus 施工（只改不交，副本在 `~/.aos/scratch/alt-fix-1212/`），**等它回報**。之後：我讀 diff → `commit-request` 交件 → 派品管帽（任務書照抄 `wf/company/hats/qa.md`，加上 `test-switch.sh`）→ 回信 DONE（附 commit、每套數字、改法一句）→ 成本帳填一行。
+- **做完了（12:50）**：交件 `50beed97b9`；品管帽（sonnet，副本 `~/.aos/scratch/qa-1212b/`）八套全過：run.sh 2074／0、webchat 294／0、aos 108／0、tool 197／0、install 147／0、test-down 7／0、py 120／0、test-switch 41／0。回信 DONE 給 main/main 了，`proto9/` 這一棒交回給它；成本帳填了第 2 行（`~/aos9/persist/alt/repo-aos/ledger.json`）。現在沒有在跑的事。
+- 留著沒做、已告訴 main/main：PATH 極小又經連結叫時守門句仍印不出；`proto9/tool/p9ft/test.sh` 同樣弱點沒動；`aos9-switch` error 訊息裡路徑含單引號會壞；`qa.md` 要補四處（第八套、收尾行程核對太死、長套要背景跑、27.6 那節改成已修）。
+- 帶子 agent 的心得：這台 `ls` 被 alias 成 eza 會卡，任務書要寫用 `command ls`；活樹 agent 的 `eca-a2a-hook` 路徑含 `kernel`，`pgrep 'kernel|agent-src'` 前後一定會差，改看副本路徑底下有沒有留行程。
 - 額度：開工 12:12 想量，`eca-usage` 對保險那隻報「no screen open」，**沒量到**（沒去開它的畫面）。
 - 要告訴 main/main：`qa.md` 的任務書與檢查表還沒列 `test-switch.sh`，那是 wf 檔、沒讓給我，請它加。
 
