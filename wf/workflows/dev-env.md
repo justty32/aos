@@ -11,7 +11,7 @@
 
 - proto9：`proto9/install/test.sh` 最後一行 0 FAIL，`~/aos9/home` 連到新裝的那一夾，`aos9-up` 印 `kernel main is up`。
 - proto8：照「流程」走完，[testing「proto8」](testing.md#proto8)的建置指令（`python3 install.py`）回傳 0，`proto8/bin/` 底下有 9 支 C++ 執行檔。
-- 要使用者親自做的（帳號、授權、金鑰）各當場問或寄一封到他的信箱（見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）。
+- 要使用者親自做的（帳號、授權、金鑰）各當場問，或由窗口 main/main、alt/main 寄一封到他的信箱（只有這兩個窗口可以寄，第 440 段；見 [common/user.md](common/user.md)；進度記在 [progress.json](../progress.json)、標「等使用者」）。
 
 ## proto9：裝、起停、換版（現在跑的）
 
@@ -62,7 +62,7 @@ aos9-down                        # 每個 kernel 停下、agent 睡著，下次 
 
 ## 跨機、外部工具、模型端點
 
-**Windows 機**：使用者在 Windows 機（`C:\code\mine\simple_tools\aos`）工作時，這台有 WSL Ubuntu，實跑（build、proto8 的程式與試驗場）都在 WSL 那邊做（使用者 10-28：「這台有wsl ubuntu，可能之後都要在那邊做處理」）。WSL 裡的 clone 是 `~/repo/aos`（11-13 起唯一一份；proto8 那一代 `AOS_HOME` 指它的 `proto8`（12-11 的筆記這台也用 `~/aos9`，現況沒查）；樹的 stack 兩台都在 `~/aos-home/.stack/procs/repo-aos`（公司那台 11-24 起、家機 11-24 晚起，repo 裡都已經沒有 `.stack`），每台各有各的，見[每台設定說明書](dev-env/03-換機.md)）。**不要在 `/mnt/c` 底下跑**：那裡每個檔都帶 `+x`，aos-exec 會把 JSON 當可執行檔（N-61）。從 Windows 端經 `\\wsl.localhost\Ubuntu\…` 改檔會把 `+x` 弄掉，改完要在 WSL `chmod +x`。
+**Windows 機**：使用者在 Windows 機（`C:\code\mine\simple_tools\aos`）工作時，這台有 WSL Ubuntu，實跑（build、proto8 的程式與試驗場）都在 WSL 那邊做（使用者 10-28：「這台有wsl ubuntu，可能之後都要在那邊做處理」）。WSL 裡的 clone 是 `~/repo/aos`（11-13 起唯一一份；proto8 那一代 `AOS_HOME` 指它的 `proto8`（12-11 的筆記這台也用 `~/aos9`，現況沒查）；proto8 那一代樹的 stack 在 `~/aos-home/.stack/procs/repo-aos`（公司那台 11-24 起、家機 11-24 晚起，repo 裡都已經沒有 `.stack`；家機的 `~/aos-home` 已不在，公司那台沒查；12-12 對齊現況，第 438 段），每台各有各的，見[每台設定說明書](dev-env/03-換機.md)）。**不要在 `/mnt/c` 底下跑**：那裡每個檔都帶 `+x`，aos-exec 會把 JSON 當可執行檔（N-61）。從 Windows 端經 `\\wsl.localhost\Ubuntu\…` 改檔會把 `+x` 弄掉，改完要在 WSL `chmod +x`。
 
 <!-- wf-nav -->
 | 分檔 | 涵蓋段落 |

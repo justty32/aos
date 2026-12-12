@@ -1,5 +1,5 @@
 {
-  "_description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（有使用者專區的機器，新題照舊寄專區）。11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。某工作流的條目 flow 填工作流名，不屬任何工作流的留空。",
+  "_description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（新題他在畫面上就當場問，不在就由窗口 main/main、alt/main 寄他的信箱 `~/aos9/run/user/kernel/procs/main`；使用者專區 12-12 退場，第 439、440 段）。11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。某工作流的條目 flow 填工作流名，不屬任何工作流的留空。",
   "_fields": {
     "title": "一句標題",
     "status": "open｜等使用者｜暫停｜凍結",
@@ -11,10 +11,10 @@
   },
   "open": {
     "workspace-stack-alloc": {
-      "title": "_stack 那串收尾：線 8、題 4 已結，換機那套 11-23 退場；剩 home-cleanup 等使用者點頭",
+      "title": "家機舊檔清理：等使用者點頭（_stack 那串的其餘部分 11-23 已結）",
       "status": "等使用者",
       "flow": "",
-      "what": "線 6（家機搬家）、線 7（改現行文件）11-22 已完成。11-23：公司那台已起樹，題 4 使用者定「這台的llm kernel放~/aos-home/llm」，線 8 做完；同天使用者把 stack 改名 `.stack`、讓 git 忽略、不跟著機器搬（「直接變成.stack，然後把它git ignore，就這樣。換機那一套就不用了。」，線 dot-stack-1123），換機 commit 不做了，工具 `wf/tools/stack-commit`、`wf/tools/home-move-1122/` 與 `commit_queue.py` 的 `--stack-commit` 配套 11-23 已刪（使用者「換機工具那幾個檔、幾份 .bak-1123* 備份。 <- 都刪掉。」，線 rm-stack-commit-1123）。11-14 要的正規工作區與 stack 分配由 11-22 的規劃與線 1～5、9 做掉；併來的 rebuild-aos-home 被 11-22 決定 D 蓋過（`~/aos-home` 往後只裝這台的 llm kernel）。剩：併來的 home-cleanup：`~/.aos/scratch`（9.1 GB）、`~/.claude/projects`（2.5 GB）、`~/.cache/aos-*` 四夾、`~/.stack` 舊信箱，使用者 11-18 晚選項框「先不清」，`~/.aos/scratch` 用完怎麼收使用者 11-15 說之後自己定；跟搬家退路 `~/aos-home.old-1122/` 什麼時候刪一起等使用者點頭（刪檔要使用者本人說）",
+      "what": "12-12 家機實查（du、ls）：搬家退路 `~/aos-home.old-1122/` 與 `~/aos-home` 都已不在；`~/.aos/scratch` 414M（12-12 08:05 清過，不再是 9.1G）；還剩 `~/.claude/projects` 3.0G、`~/.cache/aos-*` 六夾（`aos-commit-queue` 是 commit-request 在用，不算，其餘五夾）、`~/.stack` 20K（只剩 11-10 的舊信箱）。刪不刪等使用者本人說（刪檔要他說）；判準照公司那台 11-25 那次（見 next）。來歷：_stack 那串的線 6～9 與題 4 11-22～11-23 已結，換機那套 11-23 退場（線 dot-stack-1123、rm-stack-commit-1123）；home-cleanup 使用者 11-18 晚選「先不清」，`~/.aos/scratch` 用完怎麼收他 11-15 說之後自己定。",
       "next": "使用者 11-25 早（逐字）「一、可以，都可以動手」→ 公司這台 11-25 已清：~/.aos/scratch 刪完成的五夾（ok-fsmwrap、switch-1124、tri-split-1124、tri-split-1124b、eca-aos-kb-1123；正在用的 core／kb／templates 三夾留著），2.8G→1.7G；~/.claude/projects 刪 35 個指向已不存在測試路徑的夾（/mnt/c 與 repo-aos 等真專案留著），1.2G→1.1G；~/.cache/aos-commit-queue 是 commit-request 在用，不刪；~/.stack、~/aos-home.old-1122 這台本來就沒有。家機那份（9.1G 那批與 aos-home.old-1122）等家機時照同一判準清。",
       "see": [
         "[_stack 規劃](../thinking/2026-11/22/工作區與stack-1122/02-規劃.md)",
@@ -37,9 +37,9 @@
     },
     "org-1123": {
       "title": "wf/org 工作室分工 11-23 定案後的尾巴",
-      "status": "open",
+      "status": "凍結",
       "flow": "",
-      "what": "11-23 使用者答七題（1、2、4～7 照推薦，第 3 題改成開 py／cpp 的核心程式位子），`wf/org` 已定稿、舊文件十個檔已對齊。剩：① 打雜工在公司 WSL 掛得起來前的四關（真模型端點、`sol-high` 包名、配給包 `.env` 的 `AOS_LLM_KERNEL`、eca-aos 要先有 `subagent` 與 `agent_def` 工具），打通前蒐集雜活實際由 sonnet 的 Claude 子 agent 做；② `wf/public/`（recipes、活樹旁邊、改文件與知識庫、patch-and-commit、sol-crew、等隊員與讀信、README）、`common/user/03`、`aos-teams/04` 還寫「部長」，沒改；③ 規矩卡 9206 bytes，超過它自己說的 8 KB（改之前 8919），要砍哪些沒定；④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。",
+      "what": "12-12 凍結：公司改成帽子制（第 438 段，見 wf/company），wf/org 的位子（kb、templates、core、frontend）是 proto8 那一代的；③ 規矩卡 12-12 量是 10711 bytes，12-12 對齊現況後仍超過 8 KB（管家 12-12 建議，董事長看過清單說「改」）。以下是凍結前的內容：11-23 使用者答七題（1、2、4～7 照推薦，第 3 題改成開 py／cpp 的核心程式位子），`wf/org` 已定稿、舊文件十個檔已對齊。剩：① 打雜工在公司 WSL 掛得起來前的四關（真模型端點、`sol-high` 包名、配給包 `.env` 的 `AOS_LLM_KERNEL`、eca-aos 要先有 `subagent` 與 `agent_def` 工具），打通前蒐集雜活實際由 sonnet 的 Claude 子 agent 做；② `wf/public/`（recipes、活樹旁邊、改文件與知識庫、patch-and-commit、sol-crew、等隊員與讀信、README）、`common/user/03`、`aos-teams/04` 還寫「部長」，沒改；③ 規矩卡 9206 bytes，超過它自己說的 8 KB（改之前 8919），要砍哪些沒定；④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。",
       "next": "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；④ AGENTS.md、user/01 的斷連結 11-23 晚已拿掉（b51f8745c 等），aos-teams.md 與 07 檔頭的「本夾 archive/」11-24 派 sonnet 改中；① 打雜工 11-23 已在公司機跑通兩次（eca-aos-sol-1、-2，stack 11-24 已刪）。還開著：③ 規矩卡 9206 bytes 超過 8 KB、⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。",
       "see": [
         "[wf/org](org/README.md)",
@@ -49,9 +49,9 @@
     },
     "proto8-tails": {
       "title": "proto8 時期的尾巴 28 條（12-08 收進留底）",
-      "status": "暫停",
+      "status": "凍結",
       "flow": "",
-      "what": "方向轉 proto9 後沒動；回 proto8 時從留底挑回來；含 mine_arena／ops 的回信對象",
+      "what": "12-12 改成凍結（proto8 的程式 12-04 後沒改，方向都在 proto9；管家 12-12 建議，董事長看過清單說「改」）。方向轉 proto9 後沒動；回 proto8 時從留底挑回來；含 mine_arena／ops 的回信對象",
       "next": "",
       "see": [
         "[留底](../thinking/2026-12/08/progress-proto8尾巴留底.md)"
@@ -59,11 +59,11 @@
       "since": "2026-12-08"
     },
     "proto9-next": {
-      "title": "proto9／aos9：還沒排的待辦（12-10 更新）",
+      "title": "proto9／aos9：還沒排的待辦（12-12 更新）",
       "status": "open",
       "flow": "",
-      "what": "12-10 已做完：iface 與 iface-check 重做（線 p9-iface-redo-1210）、aos9-down 後 tmux 伺服器還留著（HEAD 早已修，補測試）、aoscall 的 AOS_CALL_PREFER 前綴（已改名）、「人怎麼當一隻 agent」（12-09）。還開著：規範的洞（洞那一頁 wf/ws/eca-aos/p9-holes-1210/題目.md 35 題，他只答了 1、2、3、5、17；另有新洞 253、255～260 與舊的 185／186／188／199～201）；namespace kernel（七件事等他談）；「可以帶哪些擴充」的指令與洞 232（等他談）；eca 當 kernel（他 12-09 晚在家做了些沒 push，放著）；aoscall 介面條文草稿等他看、停著的 agent 補不出子指令（洞 204，他說先放著）；搬 thinking 與整理 proto9 留下的過時字樣；wca（website chat agent，線 p9-wca-1210，正規流程，第三站設計中，設計出來先給他看）；換到 home-20261210b 後拿真的 Claude Code 驗 e 版以後的新行為。",
-      "next": "wca 設計回來先給他看；他挑要談的題；現況在 ws/eca-aos/notes.md",
+      "what": "12-10 版之後：wca 拆到 wca-real-page；aoscall 12-11 已拿掉（409fc4e0e），它的介面條文草稿與洞 204（停著的 agent 補不出子指令）不再算；12-11 已用真 claude（haiku）驗過 eca 的 tmux 畫面（HANDOFF 12-11 14:5x 那條）；ext rm 12-12 交完（fa38ff163 等）；搬 thinking 12-09 已做（38840c400）。還開著：規範的洞（洞那一頁 wf/ws/eca-aos/p9-holes-1210/題目.md 35 題，他只答了 1、2、3、5、17；另有新洞 253、255～260 與舊的 185／186／188／199～201）；namespace kernel（七件事等他談）；「可以帶哪些擴充」的指令與洞 232（等他談）；eca 當 kernel（他 12-09 晚在家做了些沒 push，放著）；整理 proto9 留下的過時字樣。12-10 已做完的（iface 重做、aos9-down 後 tmux 伺服器、「人怎麼當一隻 agent」）不再列。",
+      "next": "他挑要談的題；現況在 ws/eca-aos/notes.md",
       "see": [
         "[待辦清單](ws/eca-aos/原型下一輪-待辦清單.md)",
         "[筆記](ws/eca-aos/notes.md)",
@@ -71,18 +71,6 @@
         "[HANDOFF](HANDOFF.md)"
       ],
       "since": "2026-12-09"
-    },
-    "hats-first-jobs": {
-      "title": "四頂帽子的第一件活（品管、管家、發佈、財務）",
-      "status": "open",
-      "flow": "",
-      "what": "12-12 第 440 段「2.派。」→ main/main 11:58 派了四條背景線，都不 commit、回來由 main/main 審了再交：品管查 27.6 並重跑 proto9 七套測試；管家做第一份總表（progress 的 ops 檔與 wf/ws/main/temp/steward-1212.md）；發佈把換版寫成 proto9/install/ 裡的腳本（不重起）；財務在 ~/aos9/persist/<main|alt>/repo-aos/ledger.json 建帳、補早上調查那一行。剩：四條回報、審、交；交完刪這條。",
-      "next": "",
-      "see": [
-        "[帽子](company/hats/README.md)",
-        "[main/main 筆記](ws/main/notes.md)"
-      ],
-      "since": "2026-12-12"
     },
     "wca-real-page": {
       "title": "wca（網頁聊天 agent）真頁面收尾：等董事長 12-14 在公司",

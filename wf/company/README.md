@@ -2,7 +2,7 @@
 
 # 一人公司手冊
 
-← [wf](../INDEX.md)｜草稿與來歷：[一人公司手冊-草稿-1212](../ws/eca-aos/一人公司手冊-草稿-1212.md)（12-12 擬；使用者第 431、432 段答了之後搬成這份正本，放 `wf/` 一份共用是第 8 題他照推薦定的）
+← [wf](../WORKFLOWS.md)｜草稿與來歷：[一人公司手冊-草稿-1212](../ws/eca-aos/一人公司手冊-草稿-1212.md)（12-12 擬；使用者第 431、432 段答了之後搬成這份正本，放 `wf/` 一份共用是第 8 題他照推薦定的）
 
 來源：「428」＝[原話](../../proto9/spec/aos-原話/第423段起.md)第 428 段；定案附檔名；**〔補〕＝擬稿時自己補的，他還沒逐條看**；「實測」＝12-12 家機查的。
 
@@ -23,7 +23,7 @@
 - alt 那隻的範本 12-12 11:12 搬到 `~/aos9/run/src-alt/main`（id 取範本夾名，所以另開一夾才能也叫 `main`）；下一條講的 `src/alt` 已不在。兩份範本的工具、信件通知、`agent/llm` 都改成經 `~/aos9/home` 的絕對路徑（原本的相對連結指到不存在的地方）。
 - **董事長的信箱**（第 439 段）：kernel `~/aos9/run/user`（`user.env` 是空檔，`aos9-up` 會跟著起；12-12 11:34 起）底下的 `main`，根 `~/aos9/run/user/kernel/procs/main`，範本 `~/aos9/run/src-user/main`（抄 `home/src/human`，路徑改成經 `~/aos9/home` 的絕對路徑）。沒有模型、不會主動提醒有新信。他自己看信、回信：`X=~/aos9/run/user/kernel/procs/main`；`aos req $X agent mail ls --new`、`aos req $X agent mail show --keep <n>`、`echo 內文 | aos req $X agent mail send --re <n> --status DONE 標題`。樹上是 `~/aos9/mnt/agents/tree/user/main`。從這個信箱寄出的信算他本人的授權；只有 main/main、alt/main 兩個窗口可以寄信給它，其他 agent 靠 namespace（還沒做）或 prompt 擋（第 440 段）。
 - **資產庫**（第 440 段「放~/aos9/persist底下，main和alt各佔一塊地方，比如~/aos9/persist/main/repo-aos/」）：`~/aos9/persist/main/repo-aos/`、`~/aos9/persist/alt/repo-aos/`（12-12 建）；成本帳放這裡，不進 git。
-- 範本夾在 `~/aos9/run/src/`：`repo-aos`（＝`src/kernel`）、`main` 與 `alt`（＝`src/eca-claude`，筆記路徑各改成 `wf/ws/main/notes.md`、`wf/ws/alt/notes.md`）；名字就是掛上去的 id。換 `~/aos9/home` 版本時 `main` 那份的 `agent/`、`eca/` 是抄來的，不會跟著新版走，要重抄。
+- 範本夾在 `~/aos9/run/src/`：`repo-aos`（＝`src/kernel`）、`main`（＝`src/eca-claude`，筆記路徑改成 `wf/ws/main/notes.md`）；alt 的範本在 `~/aos9/run/src-alt/main`（筆記 `wf/ws/alt/notes.md`），董事長信箱的在 `~/aos9/run/src-user/main`；名字就是掛上去的 id。換 `~/aos9/home` 版本時 `main` 那份的 `agent/`、`eca/` 是抄來的，不會跟著新版走，要重抄。
 - 公司 cwd 現在就是 `~/repo/aos`（第 8 節第 1 題原本定的「`~/aos9/run/<公司>/` 底下另開一夾」隨 `co-*` 一起拿掉了）；交棒單放哪等真的要交棒再定。repo 副本不開。
 - 下面第 2 節差異表、第 8 節狀態表裡跟這一節不合的，以這一節為準。
 
@@ -44,16 +44,16 @@
 |---|---|---|
 | 本體 | kernel、agent 的狀態、log、信 | 428：`~/aos9/run` |
 | 資產庫 | 成本帳等公司自己的東西：`~/aos9/persist/<main 或 alt>/repo-aos/`（440）；筆記、交棒單在 repo 的 `wf/ws/` | 428；440 |
-| 工作地方 | 產品，也就是 `~/repo/aos`（或它的副本，見 Q5） | 428：寫在手冊裡 |
+| 工作地方 | 產品，也就是 `~/repo/aos`（現在不開副本，見第 0 節；Q5 定「隨意」，432） | 428：寫在手冊裡 |
 
-公司有自己的 cwd，不是 `~/repo/aos`；repo 像外接硬碟（428）。
+原本說公司有自己的 cwd、repo 像外接硬碟（428）；現在 cwd 就是 `~/repo/aos`（437「你和alt/main，工作目錄都在~/repo/aos」；12-12 對齊現況，見第 0 節）。
 
 | | main | alt | cmain | calt |
 |---|---|---|---|---|
 | 機器 | 家機 | 家機 | 公司 WSL | 公司 WSL |
-| 本體 | `~/aos9/run/main`〔補：讀成同名 kernel 夾〕 | `~/aos9/run/alt` | 待填 | 待填 |
+| 本體 | kernel `~/aos9/run/main` 底下的 kernel `repo-aos`（`~/aos9/run/main/kernel/procs/repo-aos`，433） | `~/aos9/run/alt/kernel/procs/repo-aos`（434） | 待填 | 待填 |
 | 帳號 | `~/.claude`（沒有 `main.env`，用預設，實測） | `~/.claude-alt`（`alt.env`，實測） | 待填 | 待填 |
-| 公司 cwd | 待他定（Q1） | 同左 | 同左 | 同左 |
+| 公司 cwd | `~/repo/aos`（437） | 同左 | 待填 | 待填 |
 | 每天 push | 23:00 | 23:00 | 17:00 前 | 17:00 前 |
 | 起停 | `aos9-up`／`aos9-down` | 同左 | 待填 | 待填 |
 
@@ -74,7 +74,7 @@
 
 ## 4. 成本怎麼記
 
-每個任務記一行，記在資產庫〔補〕：
+每個任務記一行，記在資產庫的 `~/aos9/persist/<main 或 alt>/repo-aos/ledger.json`（440；12-12 兩份都已建，檔裡的欄名是英文，對照與填法見[財務帽子](hats/finance.md)）：
 
 | 任務 | 帳號 | 開工時 5h%／週% | 收工時 5h%／週% | 用掉 | 給的額度 | 問人幾次 | 撞檔（自己解／問人） | 回報字數 |
 |---|---|---|---|---|---|---|---|---|
@@ -87,10 +87,10 @@
 
 | 法子 | 結果 |
 |---|---|
-| Claude Code 的 `/usage` | 人在畫面上打，看得到五小時與每週的百分比；agent 能不能自己叫出來，沒試 |
-| status line 的 `rate_limits` | Claude Code 2.1.80 起，status line 腳本收到 `five_hour`、`seven_day` 的 `used_percentage` 與 `resets_at`（本機 2.1.346 的 changelog）。兩個帳號都沒設 status line（實測），**現在量不到**；要量得設腳本寫進檔（Q4） |
+| Claude Code 的 `/usage` | 人在畫面上打，看得到五小時與每週的百分比；agent 用 `proto9/experiments/agent-1207/eca-usage` 對一隻畫面開著、閒著的 eca 打 `/usage` 讀得出來（12-12 10:45 做好，真機讀到週 88%／83%；還沒裝進 `~/aos9/home`；用法見[財務帽子](hats/finance.md)） |
+| status line 的 `rate_limits` | Claude Code 2.1.80 起，status line 腳本收到 `five_hour`、`seven_day` 的 `used_percentage` 與 `resets_at`（本機 2.1.346 的 changelog）。兩個帳號都沒設 status line（實測），**這條路量不到**；Q4 已改走 `/usage`、不設 status line（431） |
 | `aos req <agent> agent tokens` | 對 `eca-claude` 回 `(2 calls without usage)`（實測）：看不到 Claude Code 的用量 |
-| 11-14 電表原型 | 讀 `~/.claude*/projects` 的紀錄、按 cwd 算 token，不是百分比；腳本夾 `~/code/llmk2-1114/meter/` 已不在（實測）。公司有自己的 cwd 後，可以拿它分出哪間用的 |
+| 11-14 電表原型 | 讀 `~/.claude*/projects` 的紀錄、按 cwd 算 token，不是百分比；腳本夾 `~/code/llmk2-1114/meter/` 已不在（實測）。原本想等公司有自己的 cwd 後拿它分出哪間用的；現在兩間 cwd 都是 `~/repo/aos`（437），這條用不上 |
 
 坑：百分比是整個帳號的。11-14 量過主帳號約 62% 用在 aos 外（`thinking/2026-11/14/llmk2-1114/06-Claude電表原型.md`）；同帳號同時有別的 session 在跑，也會算到公司頭上。
 
@@ -110,7 +110,7 @@
 - 收工時：經 commit-request 全部交進 `main`、放掉 claim、寫交棒單放到下一間拿得到的地方（Q7）。
 - 交棒單：誰交給誰、時間（`date` 看到的）、交出時 `main` 的 commit、做完與沒做完的、改過哪些檔、這次成本帳那一行。
 
-**副本選法對交棒步驟的影響**（待他定，見 Q5；不替他選）
+**副本選法對交棒步驟的影響**（Q5 他定「隨意」，432；現在不開副本、共用 `~/repo/aos`，見第 0 節；下表留著對照）
 
 | 選法 | 開工前多做的 | 收工時多做的 | 家機和公司 WSL 之間交棒 |
 |---|---|---|---|
@@ -155,12 +155,12 @@
 | Q1 | **定：a**，公司 cwd 放 `~/aos9/run/<公司>/` 底下另開一夾（後來被第 0 節取代：cwd 現在是 `~/repo/aos`） |
 | Q2 | **定：成員和保險放不同 kernel**（432「成員和保險確實要放不同kernel。」）；現在成員在 `repo-aos` 這個 kernel 裡，見第 0 節（12-12 對齊現況，第 438 段） |
 | Q3 | **定：a**，開工到收工漲了幾個百分點，各窗加起來算 |
-| Q4 | **改成他講的做法**：開一個空的 eca，要量時對它下 `/usage`、解析畫面上的字；不設 status line、不改帳號設定。工具在做（頂層 12-12 試過：空的 Claude Code 下 `/usage` 抓得到「Current week … N% used」與重置時間） |
+| Q4 | **改成他講的做法**：開一個空的 eca，要量時對它下 `/usage`、解析畫面上的字；不設 status line、不改帳號設定。工具做好了：`proto9/experiments/agent-1207/eca-usage`（12-12 10:45，還沒裝進 `~/aos9/home`；用法見[財務帽子](hats/finance.md)）（頂層 12-12 試過：空的 Claude Code 下 `/usage` 抓得到「Current week … N% used」與重置時間） |
 | Q5 | **定：隨意**（432「repo副本這塊就隨意。」）；現在不開副本、共用 `~/repo/aos`，見第 0 節（12-12 對齊現況，第 438 段） |
 | Q6 | **定：a**，只記回報字數 |
 | Q7 | **定：a**，交棒單放 repo 的 `wf/ws/<公司>/` |
 | Q8 | **定：a**，手冊正本先放 repo 的 `wf/` 一份共用 |
-| Q9 | **之後再說**；一開始是一個窗口 eca，他 `open` 進去跟它說話 |
+| Q9 | **定了（12-12 第 439 段）**：專區退場，問他就當場問或由窗口寄他的信箱，見表下「Q9 定了」（原本 431 是「之後再說」） |
 
 下面是原來的題目表，留著對照。
 
@@ -176,7 +176,7 @@
 | Q8 手冊正本放哪 | a repo 的 `wf/` 一份共用；b 各資產庫一份 | a 換機自動同步，但產品 repo 裡放了公司的東西；b 四份要各自對齊 | 先用 a 過渡 |
 | Q9 公司問人走哪條 | a 寄信給他（他 12-09 第 251 段：「沒有使用者專區了，我重新強調。對，就是把人類當普通agent」——但 aos9 裡「人」這個 agent 的信箱在哪還沒有）；b 寫進 repo 的 `wf/user`；c 只在他開的畫面上回 | a 要先有人的信箱；b 跟 git 走、他要自己去看；c 他不在畫面上就等 | 不推薦，等他定（頂層改：原稿推薦寄 proto8 的專區，跟第 251 段不合） |
 
-**Q9 定了（12-12 第 439 段）**：使用者專區退場；他的信箱是 `~/aos9/run/user/kernel/procs/main`（kernel `~/aos9/run/user` 底下的 `main`，背後是他本人、沒有模型，純寄信用）。公司問他：他在畫面上就當場問，不在就寄信到那裡。
+**Q9 定了（12-12 第 439 段）**：使用者專區退場；他的信箱是 `~/aos9/run/user/kernel/procs/main`（kernel `~/aos9/run/user` 底下的 `main`，背後是他本人、沒有模型，純寄信用）。公司問他：他在畫面上就當場問，不在就寄信到那裡；只有兩個窗口 main/main、alt/main 可以寄給這個信箱，從這個信箱寄出的信算他本人授權（12-12 對齊現況，第 440 段）。
 
 ## 9. skyrim 那邊現成、可以對照的（頂層補，出處見 [skyrim 調查](../ws/eca-aos/skyrim成本與體制-調查-1212.md)）
 

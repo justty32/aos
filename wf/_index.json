@@ -30,7 +30,7 @@
   "description": "progress 條目的大段內文：wf/progress.json 裡寫成 {\"$ref\": \"progress/.md\"} 的 what／next，一條一檔、檔名＝條目鍵"
  },
  "progress.json": {
-  "description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（有使用者專區的機器，新題照舊寄專區）。11-17 瘦身前的全文在 留底（條目裡「留底 N」＝其中第 N 條）。某工作流的條目 flow 填工作流名，不屬任何工作流的留空。"
+  "description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（新題他在畫面上就當場問，不在就由窗口 main/main、alt/main 寄他的信箱 `~/aos9/run/user/kernel/procs/main`；使用者專區 12-12 退…"
  },
  "public": {
   "description": "公用知識庫：所有 agent 可讀可投稿，頂層管；tools/ 放公用小工具",

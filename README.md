@@ -23,8 +23,10 @@ repo 根沒有 CMake：08～09 月那一代單一執行檔 `aos`（根目錄 CMa
 spec/       aos 的概念與規範（不屬於任何一版原型）
 proto9/     現在的開發：規範、原型、安裝程式、工具包（一覽在 proto9/README）
 proto8/     上一版本體（程式、條文、知識庫；一覽在 proto8/README）
+impl_cpp/   使用者 11-09 起手寫重寫的 C++ 實作
+thinking/   討論與調查紀錄（12-09 從 proto8/ 搬到頂層）
+docs/       網站（GitHub Pages）
 wf/         分層工作流文件（開發流程用，給 agent 看）
-archive/    封存：舊原型 proto～proto7-2、甲代 aos-v1（11-17 已刪，見 git 歷史 c97d6ade8）
 AGENTS.md   agent 的最頂層入口（CLAUDE.md 指向它）
 ```
 
@@ -35,7 +37,7 @@ AGENTS.md   agent 的最頂層入口（CLAUDE.md 指向它）
 | [proto9/README.md](proto9/README.md) | 第九版各夾一覽；規範在 `proto9/spec/` |
 | [proto8/README.md](proto8/README.md) | 各夾一覽、入口（CONCEPTS／NORMS／CONVENTION）、現況 |
 | [proto8/cpp/README.md](proto8/cpp/README.md) | C／C++ 各專案與建置 |
-| [AGENTS.md](AGENTS.md) → [wf/](wf/INDEX.md) | 開發流程（不是給使用者看的）|
+| [AGENTS.md](AGENTS.md) → [wf/](wf/WORKFLOWS.md) | 開發流程（不是給使用者看的；`wf/INDEX.md` 11-17 退場）|
 
 ## 授權
 

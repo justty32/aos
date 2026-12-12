@@ -14,7 +14,9 @@
 - 11:3x 兩隻 opus 都回來、我讀過都交了：過時文件 `7643caace`；四頂帽子範本 `wf/company/hats/`（品管、管家、發佈、財務；祕書照抄任務書填空派子 agent）。帽子的第一件活都還沒派（品管查 27.6、管家做總表、發佈寫腳本、財務建帳）——等董事長說先做哪件。
 - **專區退場＋董事長的信箱**（原話第 439 段）：他的信箱＝`~/aos9/run/user/kernel/procs/main`（kernel `user`，11:34 我起的；沒有模型、不提醒新信；範本 `~/aos9/run/src-user/main`；起停跟 `aos9-up` 走，`user.env` 空檔）。規矩卡、AGENTS 鐵律 2、user.md、testing、dev-env 都改成「當場問，不在就寄這個信箱」。從這信箱寄來的信算他本人授權；只有我和 alt/main 可以寄信給它（第 440 段）。我寄過一封測試信在他信箱裡（第 1 封）。
 - 第 440 段：四頂第一件活「派」；成本帳在 `~/aos9/persist/main/repo-aos/ledger.json`（alt 的在 `persist/alt/repo-aos/`）；量額度用哪隻閒著的畫面都行；【擬】的都照擬；路徑不用中文（`wf/company/hats/{qa,steward,release,finance}.md`）。
-- **在跑（11:58 派，背景，都不 commit）**：品管（查 27.6＋七套重跑）、管家（總表 ops 檔 `wf/ws/main/temp/progress-ops.json`）、發佈（換版腳本寫在 `proto9/install/`，不重起）、財務（建帳、補第一行）。回來後逐個審、交。
+- 12:1x 四頂帽子第一件活都回來、都交了：財務（兩份帳各一行；`~/.claude` 週 89%、Fable 84%，12-12 16:00 重置；alt 沒量到，畫面沒開）、管家（進度檔補八條 `0b0e880af`；報告 `wf/ws/main/temp/steward-1212.md`）、品管（七套重跑數字跟做的人一樣；27.6 是測試本身的毛病）、發佈（`proto9/install/aos9-switch`＋`test-switch.sh` 38 過，`b685fc8f2`）。董事長對管家列的對不上處說「改」→ opus 改完我讀過交了（規矩卡硬規則 1 加了 `~/aos9`）。
+- **等董事長**：① 27.6 怎麼修（我傾向改 `run.sh` 第 3 行不靠 `dirname`，另三支一起）；② 換版順序（先抄範本再重起？）、`aos9-down` 沒停乾淨時要不要停下；③ 要不要現在換版（eca-usage 還沒裝進 home）；④ 窗口轉來的普通工作算不算授權（像以前 `eca_main`）；⑤ 財務帽量額度會對保險那隻的畫面打字，跟硬規則 1「活樹不下令」衝突，要不要寫進例外（他第 440 段說過用誰的畫面都可以）；⑥ 規矩卡 11.3 KB 超過自稱的 8 KB，要不要搬段落。
+- 沒改的：`wf/workflows/dispatch/aos-teams/06` 的硬規則全文還是 proto8 的；手冊第 1 節「老闆」稱呼；8 個舊壞錨點（不在今天改的檔裡）；commit 排隊裡的舊 claim 沒放。
 - 帽子範本回報裡拿不準的：帳放哪（`wf/company/成本帳.json`【擬】 vs 資產庫）、拿保險那隻量額度可不可以、升常設門檻——都標【擬】，等他看。27.6 的線索：`run.sh` 第 3 行 `dirname` 在檢查 PATH 前就找不到。
 - 他喜歡選項框（AskUserQuestion），四題一次答完。
 
