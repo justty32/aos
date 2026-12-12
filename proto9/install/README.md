@@ -25,14 +25,14 @@ export PATH=$AOS_HOME/bin:$PATH
 ```
 $AOS_HOME/
 ├── bin/       人會打的指令，全是連到 lib/ 的相對連結：
-│              kernel aos layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm aos9-up aos9-down aos9-hire
+│              kernel aos layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm aos9-up aos9-down aos9-hire aos9-status
 │              iface-check（檢查器）
 ├── lib/
 │   ├── agent-1207/   原型的程式與 Python 模組，維持原本的相對位置（agent-src、timerproc、mail-exec、
 │   │                 fake-llm、eca-llm、aos-mcp、human-llm、hu、webchat、webchat-llm、builtin/、llm/litellm、*.py；不含 tests、docs、run.sh、run-webchat.sh、real.sh、eca.sh、defs、tools）
 │   ├── checkers/     proto9/py 的 iface-check 與它的模組（ifacecall.py、ifacejudge.py、ifacekind.py、ifacelayout.py）、kinds/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
-│   └── aos9/         aos9-up、aos9-down、aos9-hire（這夾的同名檔）、hire/（起員工用的範本，說明在 hire/README.md）
+│   └── aos9/         aos9-up、aos9-down、aos9-hire、aos9-status（這夾的同名檔；aos9-status 是給人看的現況頁，只讀檔）、hire/（起員工用的範本，說明在 hire/README.md）
 ├── src/
 │   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡；擴充全列，第 299 段）
 │   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）

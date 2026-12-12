@@ -187,8 +187,9 @@ for s in eca-claude eca-claude-sub; do
 done
 
 # lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec),
-# and aos9-hire (starts one employee; 12-12) with its hire/ folder next to it (it finds hire/ beside its real path).
-for c in aos9-up aos9-down aos9-hire; do
+# aos9-hire (starts one employee; 12-12) with its hire/ folder next to it (it finds hire/ beside its real path),
+# and aos9-status (the status page for the person: reads files only; 12-12).
+for c in aos9-up aos9-down aos9-hire aos9-status; do
   cp "$IN/$c" "$D/lib/aos9/$c" && chmod 755 "$D/lib/aos9/$c" || die "copy $c failed"
 done
 mkdir -p "$D/lib/aos9/hire" && cp "$IN"/hire/*.md "$D/lib/aos9/hire/" || die "copy hire failed"
@@ -199,7 +200,7 @@ for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm; do
 done
 ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 ln -s ../lib/checkers/iface-check "$D/bin/iface-check" || die "link bin/iface-check failed"
-for c in aos9-up aos9-down aos9-hire; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
+for c in aos9-up aos9-down aos9-hire aos9-status; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
 # doc/: how to use it, and the prototype's README as it was.
 cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
