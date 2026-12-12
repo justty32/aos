@@ -1,4 +1,4 @@
-一人公司手冊（正本）：家機 co-main、co-alt 與公司那台 cmain、calt 四間共用一份，四間的差別放一張表；公司成員開工前先讀。
+一人公司手冊（正本）：家機 main、alt 與公司那台 cmain、calt 四間共用一份，四間的差別放一張表；公司成員開工前先讀。
 
 # 一人公司手冊
 
@@ -6,17 +6,19 @@
 
 來源：「428」＝[原話](../../proto9/spec/aos-原話/第423段起.md)第 428 段；定案附檔名；**〔補〕＝擬稿時自己補的，他還沒逐條看**；「實測」＝12-12 家機查的。
 
-## 0. 現在開著的（12-12 家機）
+## 0. 現在開著的（12-12 10:50 家機）
 
-| 公司（他叫的名字） | kernel | 成員 | 公司 cwd（資產庫） | 帳號 | 交棒單 |
+| 公司（他叫的名字） | 在哪 | 成員 | cwd | 帳號 | 筆記 |
 |---|---|---|---|---|---|
-| main | `~/aos9/run/co-main` | `kernel/procs/eca-claude`（一人） | `~/aos9/run/co-main/office` | `~/.claude` | [`wf/ws/co-main/`](../ws/co-main/README.md) |
-| alt | `~/aos9/run/co-alt` | `kernel/procs/eca-claude`（一人） | `~/aos9/run/co-alt/office` | `~/.claude-alt` | [`wf/ws/co-alt/`](../ws/co-alt/README.md) |
+| main | kernel `~/aos9/run/main` 底下掛的 kernel `repo-aos`（`~/aos9/run/main/kernel/procs/repo-aos`，專門處理 `~/repo/aos`） | `repo-aos` 底下的 eca `main`（一人） | `~/repo/aos` | `~/.claude` | [`wf/ws/main/notes.md`](../ws/main/notes.md) |
+| alt | 還沒掛（kernel `~/aos9/run/alt` 上現在只有保險那隻） | — | — | `~/.claude-alt` | — |
 
-- 公司的 kernel 叫 `co-main`、`co-alt`，因為 `main`、`alt` 這兩個 kernel 名字已經給保險那兩隻 `eca-claude` 用了；成員和保險放不同 kernel（432）。
-- 進公司的畫面：`aos exec ~/aos9/run/co-main/kernel/procs/eca-claude/eca open -a`（alt 那間把 `co-main` 換成 `co-alt`）。離開畫面：Ctrl-] d。
-- repo 副本：先不開，兩間共用 `~/repo/aos` 這一棵、輪流改（432「repo副本這塊就隨意」，頂層選的；要開再說）。
-- 第 8 節九題的狀態表是現行答案；第 2 節差異表裡 main、alt 兩欄的「本體」「公司 cwd」以這一節為準。
+- 他 12-12 第 433 段改的：「co-main/co-alt都拿掉吧。main/alt就夠了。然後你在main掛一個kernel，這個kernel就是專門處理repo/aos的。然後在這個kernel底下再去掛一個main。」第 432 段開的 `co-main`、`co-alt` 兩個 kernel 已停掉、刪掉。
+- 進 `main` 的畫面：`aos exec ~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main/eca open -a`。離開畫面：Ctrl-] d。
+- 保險那隻 `eca-claude` 跟 `repo-aos` 同在 kernel `main` 底下、是兄弟；成員 `main` 在 `repo-aos` 這個 kernel 裡，跟保險不同 kernel（432）。但最外層的 kernel `main` 停了，兩邊一起停。
+- 兩個範本夾在 `~/aos9/run/src/`：`repo-aos`（＝`src/kernel`）、`main`（＝`src/eca-claude`，筆記路徑改成 `wf/ws/main/notes.md`）；名字就是掛上去的 id。換 `~/aos9/home` 版本時 `main` 那份的 `agent/`、`eca/` 是抄來的，不會跟著新版走，要重抄。
+- 公司 cwd 現在就是 `~/repo/aos`（第 8 節第 1 題原本定的「`~/aos9/run/<公司>/` 底下另開一夾」隨 `co-*` 一起拿掉了）；交棒單放哪等真的要交棒再定。repo 副本不開。
+- 下面第 2 節差異表、第 8 節狀態表裡跟這一節不合的，以這一節為準。
 
 ## 1. 公司是什麼、誰是誰
 

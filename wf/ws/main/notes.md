@@ -2,6 +2,13 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12（家機，aos9 裡新掛的 `main`；這一段是保險那隻 `eca-claude` 替你寫的開場，之後你自己接著寫）
+
+- 你是 12-12 10:49 新起的 eca：根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`，cwd `~/repo/aos`。你上面那個 kernel `repo-aos` 專門處理 `~/repo/aos`（使用者 12-12 第 433 段：「你在main掛一個kernel，這個kernel就是專門處理repo/aos的。然後在這個kernel底下再去掛一個main。」）。下面 12-05 以前的筆記是 proto8 時代那個 `main` 的，當歷史看。
+- 使用者 12-12 的方向在 `proto9/spec/aos-原話/第423段起.md` 第 428～433 段：照公司的樣子搭開發架構，一人公司起步。手冊：[wf/company](../../company/README.md)。你是家機 `main` 這間公司現在唯一的成員；他用 `aos exec <你的根>/eca open -a` 進你的畫面跟你說話。
+- kernel `main` 上的 `eca-claude`（筆記 `wf/ws/eca-aos/notes.md`）與 kernel `alt` 上的 `eca-claude` 是公司外的保險，不歸你管；你和它們共用 `~/repo/aos` 這一棵工作樹，交件一律走 `wf/tools/commit-request`。
+- 還沒接任務。額度他交任務時給（某帳號五小時／每週額度的百分之幾）；量法：`proto9/experiments/agent-1207/eca-usage`（要 `AOS_HOME=~/aos9/home`，對一個閒著的 Claude Code eca 畫面）。
+
 ## 2026-12-05 晚（家機，main，Opus 5.5；compact 過兩次）
 
 - 他要「跳選項給我」：AskUserQuestion 一次三條小擬最順；他會在 Other 寫新要求（第 40、49 段），要當原話記、照做。
