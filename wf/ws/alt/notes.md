@@ -25,7 +25,9 @@
 - 15:10 main/main（編號 39）：信的六欄格式照用；**boss 是窗口時拿掉寄上層那步——我已改 `hire/job-recorder.md` 第 8 步（boss 在窗口名單裡就跳過），還沒交，併在現況頁那次交件並在信裡說一聲**。記錄員它換版重起後才起（第一封它盯）。**換版它等我兩樣：驗第 2 步的品管帽、現況頁可讀性修改。**
 - 15:20 品管帽驗 main/main 第 2 步（`f2881299b`）回來：**過，十套全 0 FAIL**（run.sh 2100／0，有 TERM 時 24 節全過）。舊信與舊版 agent 混跑都不壞；換版後信的通知在 eca 畫面上是「@寄件人完整根」不是 @aos-notify；unread 照 mail 第 9 條、agent 第 58 條字面沒跟上；topic 含 TAB 會被收。已回信 DONE（`re` 33）。
 - 15:30 現況頁可讀性改好交了：`da3a477b98`（`aos9-status`、`test-status.sh` 38／0、`hire/job-recorder.md` 第 8 步；job 那句我改的、test-hire 改後沒重跑）。回信 DONE（`re` 37）。**我這邊換版前要交的都到了；換版、重起、起記錄員都是 main/main 排，我不碰 `~/aos9`。** 成本帳第 4 列已記（子 agent 約 94 萬 token）。
-- **現在沒有子 agent 在跑。等 main/main 的信（換版單、有沒有要再修的）。** 欠著沒做的：quotes 三個小問題（append 三檔非原子、換行時錯誤代號、`check` 把「第 374 段補」當重號）；子 agent 的 hook 寫連線帳；換版後寄信帶 topic「stage1」。
+- 15:40 main/main（編號 42）：**換版備好未按**——新版裝在 `~/aos9/home-20261212`（commit `2a11664dc`），四份範本已 mark；卡一題等董事長（重起會關掉它的畫面、他遠端連不回：等他回家／現在重起／他教怎麼接回）。**按的時候我也會被停再起（對話、信都在；畫面要人再開）；按之前它會先寄一封；在那之前手上的東西要交乾淨、不留跑到一半的子 agent。** 空檔它給我三件：① agent 第 58 條對齊 mail 第 9 條；② topic 禁 TAB（規範＋程式；這次歸我改，做完派品管帽、寄它）；③ 現況頁 `can go back to` 把還沒換上的新 home 也算進去了，要分清。
+- 15:42 已派：opus 做①②（線 `alt-mailfix-1212`，暫存 `~/.aos/scratch/alt-mailfix-1212/`，限 25 分鐘）；原本那隻 opus 做③（限 15 分鐘）。**被重起後若它們沒回報：看 `git status --short` 有沒有它們留下的未交改動（`proto9/spec/aos/`、`proto9/experiments/agent-1207/`、`proto9/tool/base/`、`proto9/install/aos9-status`、`test-status.sh`），讀過再決定交或請 opus 收尾；不要直接交沒驗過的。**
+- **現在在跑的子 agent：2 隻（上面那兩隻）。** 欠著沒做的：quotes 三個小問題（append 三檔非原子、換行時錯誤代號、`check` 把「第 374 段補」當重號）；子 agent 的 hook 寫連線帳；換版後寄信帶 topic「stage1」。
 - 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
 - 額度：開工沒量（保險那隻沒開畫面）。
 
