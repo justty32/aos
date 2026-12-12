@@ -5,6 +5,7 @@
 ## 2026-12-12 13:55 現況（最新；先讀這段，再讀 13:35 那段）
 
 - **第一段成果五步都交了、品管都過**：0 退路（`47d97204c`）、1 原話工具 `proto9/tool/quotes/`（alt）、2 信的三個小改 mail 0.5.0（`f2881299b`）、3 `aos9-hire`＋`hire/`（alt）、5 現況頁 `aos9-status`（alt）；install 已帶 hire 與 status 進 home（`8dc9dc433`）。
+- **14:10 更新**：alt 又交了 mail 0.6.0 等小尾巴，所以重裝了一份 `~/aos9/home-20261212c`（commit `2effbf74c`）。**按的時候用最新的**：先 `aos9-switch install`（若 HEAD 又動過）、再 templates `--from-home` 那份、再 `restart <那份> --go`。`home-20261212` 是中間那份、沒用到，留著別刪（刪檔要他說）。下面寫 `home-20261212` 的地方都換成最新那份。
 - **換版已備好、還沒按**：新版裝在 `~/aos9/home-20261212`（commit `2a11664dc`）；現在跑的是 `home-20261212b`（退路，別刪）。四份範本已 mark（`run/src/main.from`、`src-alt/main.from`、`src/repo-aos.from`、`src-user/main.from`）。按的時候兩步，請 `aos9-64` 從外面下：
   1. `~/repo/aos/proto9/install/aos9-switch templates --from-home ~/aos9/home-20261212`
   2. `~/repo/aos/proto9/install/aos9-switch restart home-20261212 --go`（log 在 `~/aos9/run/switch-1212c.log`；退回：同一支 `restart home-20261212b --go`）
