@@ -4,7 +4,7 @@ echo; echo "# 21. round 16: eca-a2a, holes 179-181"
 E21=$W/eca21; mkdir -p "$E21/bin"
 cat > "$E21/bin/claude" <<'EOF'
 #!/usr/bin/env python3
-# claude: a stand-in Claude Code for section 21 (no model). -p: the llm path, answers "cli -p: <prompt>". Else a screen: an inbox socket, the hooks of --settings run as Claude Code runs them (SessionStart with CLAUDE_CODE_MESSAGING_SOCKET, UserPromptSubmit per message taken in, Stop with the answer). ../mode: normal | noack | lateack S | die | nohook; ../human holding S: a turn typed in the screen that lasts S s.
+# claude: a stand-in Claude Code for section 21 (no model; ../clear: a /clear typed in the screen, another session id). -p: the llm path, answers "cli -p: <prompt>". Else a screen: an inbox socket, the hooks of --settings run as Claude Code runs them (SessionStart with CLAUDE_CODE_MESSAGING_SOCKET, UserPromptSubmit per message taken in, Stop with the answer). ../mode: normal | noack | lateack S | die | nohook; ../human holding S: a turn typed in the screen that lasts S s.
 import json, os, re, socket, subprocess, sys, threading, time
 D = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 argv = sys.argv[1:]
@@ -32,8 +32,11 @@ hooks = {}
 if '--settings' in argv:
     hooks = json.load(open(argv[argv.index('--settings') + 1])).get('hooks', {})
 sock = os.path.join(D, 'inbox-%d.sock' % os.getpid())
+# the conversation it is on: the id on its command line (--resume, --session-id), as Claude Code; ../clear = a /clear
+# typed in the screen: another id, SessionStart again with source clear
+sess = [next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a in ('--resume', '--session-id')), 'fake-session')]
 def hook(ev, payload):
-    payload = dict(payload, hook_event_name=ev, session_id='fake-session')
+    payload = dict(payload, hook_event_name=ev, session_id=sess[0])
     for group in hooks.get(ev, []):
         for h in group.get('hooks', []):
             subprocess.run(h['command'], shell=True, input=json.dumps(payload).encode(), timeout=20,
@@ -46,6 +49,13 @@ def answer(m):
     return 'cli: %s: %s' % (m[0], m[1])
 def human():
     while True:
+        f = os.path.join(D, 'clear')
+        if os.path.exists(f):
+            os.remove(f)
+            sess[0] = 'cleared-%d-%d' % (os.getpid(), int(time.time() * 1000))
+            note('cleared.log', sess[0])
+            if mode()[0] != 'nohook':
+                hook('SessionStart', {'source': 'clear'})
         f = os.path.join(D, 'human')
         if os.path.exists(f):
             s = float(open(f).read() or 1); os.remove(f)
@@ -123,6 +133,14 @@ d=json.load(open(sys.argv[1]))
 cmds={e: d["hooks"][e][0]["hooks"][0]["command"] for e in ("SessionStart", "UserPromptSubmit", "Stop")}
 sys.exit(0 if d["crossSessionInbound"] == "accept" and all(c.endswith("eca-a2a-hook " + sys.argv[2]) for c in cmds.values()) else 1)' "$X21E/eca/a2a/settings.json" "$X21E"
 c "21.1 ... the SessionStart hook wrote the CLI's inbox socket into X/eca/a2a/events.jsonl" waitfor 'grep -q "\"ev\": \"start\".*inbox-" "$EV21"' 200
+# user 12-12: after a /clear in the screen the next open went back to the conversation before it
+sid21() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session"])' "$X21E/eca/session.json"; }
+S021=$(sid21)
+c "21.1b eca rule 6 (user 12-12): the screen's CLI runs on the id kept in X/eca/session.json" bash -c '[ -n "$0" ] && grep -qF -- "--session-id $0" "$1"' "$S021" "$E21/screen-argv.log"
+: > "$E21/clear"
+c "21.1b ... a /clear in the screen (SessionStart, source clear, another id): X/eca/session.json keeps the new id" waitfor '[ -s "$E21/cleared.log" ] && [ "$(sid21)" = "$(tail -1 "$E21/cleared.log")" ]' 200
+c "21.1b ... (not the one before; cli still claude)" bash -c '[ "$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d[\"cli\"], d[\"session\"] != sys.argv[2])" "$0/eca/session.json" "$1")" = "claude True" ]' "$X21E" "$S021"
+c "21.1b ... the event is written too (source clear; the inbox as before)" grep -q '"ev": "start".*"source": "clear"' "$EV21"
 
 # --- rules 1, 2, 5: put in, one sentence a message, the sender; the answer is the turn's ---
 xt "21.2 eca-a2a rules 1, 5: ask while the screen is open -> 0, the answer of the CLI's turn in the screen (no CLI -p started)" 0 '^cli: aos-notify: hello there$' "$C" "$X21E" agent ask hello there
@@ -196,6 +214,12 @@ c "21.8 ... (claude -p ran once; no ctl retry was given)" [ "$(grep -c . "$E21/r
 mode21 normal
 xt "21.9 without eca-a2a (round 17: on by default, so --no-a2a): agent llm set <eca-llm> claude --no-a2a" 0 '' "$C" "$X21E" agent llm set "$ME/eca-llm" claude --no-a2a
 xt "21.9 ... eca open" 0 '' "$C" "$X21E" eca open
+c "21.9b (user 12-12) without eca-a2a the screen's claude still gets --settings <X/eca/screen-settings.json>: one SessionStart hook, eca-a2a-hook <X> session, nothing else" bash -c 'for i in $(seq 100); do grep -qF -- "--settings $0/eca/screen-settings.json" "$1/screen-argv.log" && break; sleep 0.1; done; python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if list(d) == [\"hooks\"] and list(d[\"hooks\"]) == [\"SessionStart\"] and d[\"hooks\"][\"SessionStart\"][0][\"hooks\"][0][\"command\"].endswith(\"eca-a2a-hook \" + sys.argv[2] + \" session\") else 1)" "$0/eca/screen-settings.json" "$0"' "$X21E" "$E21"
+NE21=$(grep -c . "$EV21" 2>/dev/null); NC21=$(grep -c . "$E21/cleared.log")
+: > "$E21/clear"
+c "21.9b ... a /clear in that screen: X/eca/session.json keeps the new id" waitfor '[ "$(grep -c . "$E21/cleared.log")" -gt "$NC21" ] && [ "$(sid21)" = "$(tail -1 "$E21/cleared.log")" ]' 200
+c "21.9b ... no event written (no eca-a2a: no X/eca/a2a/events.jsonl line)" [ "$(grep -c . "$EV21" 2>/dev/null)" = "$NE21" ]
+S921=$(sid21)
 xt "21.9 ... peek status: the fifth line a2a: off (--no-a2a) (round 17)" 0 '^a2a: off \(--no-a2a\)$' "$C" "$X21E" eca peek status
 c "21.9 ... (5 lines)" [ "$(lines)" = 5 ]
 x "$C" "$X21E" agent ask blocked first; IB21=$(printf '%s\n' "$OUT" | tail -1)
@@ -211,6 +235,7 @@ mkdir -p "$E21/fail"
 printf '#!/bin/sh\n# eca-llm: a failing llm named eca-llm (so the agent is an eca) for 21.9\ncat > /dev/null; echo "error: failing on purpose"; exit 1\n' > "$E21/fail/eca-llm"; chmod +x "$E21/fail/eca-llm"
 xt "21.9 an eca whose llm fails for another reason" 0 '' "$C" "$X21E" agent llm set "$E21/fail/eca-llm" claude
 xt "21.9 ... (eca open)" 0 '' "$C" "$X21E" eca open
+c "21.9b ... the next screen opens on the conversation after the /clear (its command line has that id), not the one before" waitfor 'grep -qF -- "--session-id $S921" "$E21/screen-argv.log"' 200
 x "$C" "$X21E" agent ask fails otherwise
 t "21.9 ... ask -> 3 (the llm failed: not the screen)" T 'failing on purpose'
 xt "21.9 ... eca close -> 0" 0 '' "$C" "$X21E" eca close

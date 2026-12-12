@@ -146,7 +146,7 @@ xt "22.7 ... peek status: a2a: off (--no-a2a)" 0 '^a2a: off \(--no-a2a\)$' "$C" 
 c "22.7 ... (cli: claude; --no-a2a is eca-llm's own, not the CLI's)" bash -c 'printf "%s\n" "$0" | grep -qx "cli: claude"' "$OUT"
 : > "$E21/screen-argv.log"
 xt "22.7 ... eca open" 0 "^$SN22\$" "$C" "$X22" eca open
-c "22.7 ... the screen got no --settings" bash -c 'waitfor() { local i; for i in $(seq 200); do eval "$1" && return 0; sleep 0.05; done; return 1; }; waitfor "grep -q . $0" && ! grep -q -- --settings "$0"' "$E21/screen-argv.log"
+c "22.7 ... the screen got no --settings of eca-a2a; only X/eca/screen-settings.json, the hook that keeps the session id (user 12-12, 21.9b)" bash -c 'waitfor() { local i; for i in $(seq 200); do eval "$1" && return 0; sleep 0.05; done; return 1; }; waitfor "grep -q . $0" && [ "$(grep -o -- "--settings [^ ]*" "$0")" = "--settings $1/eca/screen-settings.json" ]' "$E21/screen-argv.log" "$X22"
 x "$C" "$X22" agent ask blocked when off; IN22=$(printf '%s\n' "$OUT" | tail -1)
 t "22.7 ... ask while open: blocked as eca rule 6 (3), says eca-a2a is off: --no-a2a" T 'no answer by this path while it is open \(eca-a2a is off: --no-a2a\)'
 xt "22.7 ... eca close -> the round runs again by itself (hole 180), claude -p answers" 0 '' "$C" "$X22" eca close

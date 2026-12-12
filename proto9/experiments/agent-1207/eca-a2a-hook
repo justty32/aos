@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-a2a-hook: the Claude Code hook of an eca screen opened with eca-a2a (round 16; put in by the --settings file eca open writes) -- `eca-a2a-hook X`, the hook's JSON on stdin: SessionStart writes the CLI's inbox socket (CLAUDE_CODE_MESSAGING_SOCKET), UserPromptSubmit a receipt when the prompt is one of our envelopes, Stop the turn's last answer; one JSON line each into X/eca/a2a/events.jsonl. Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a hook must never break the CLI).
+# eca-a2a-hook: the Claude Code hook of an eca screen opened with eca-a2a (round 16; put in by the --settings file eca open writes) -- `eca-a2a-hook X`, the hook's JSON on stdin: SessionStart keeps the CLI's session id in X/eca/session.json (eca rule 6: a /clear in the screen starts another id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox socket (CLAUDE_CODE_MESSAGING_SOCKET), UserPromptSubmit a receipt when the prompt is one of our envelopes, Stop the turn's last answer; one JSON line each into X/eca/a2a/events.jsonl. Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a hook must never break the CLI).
 import json
 import os
 import sys
@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 def main(argv):
     import ecaa2a as A
-    if len(argv) != 1 or not argv[0].startswith('/'):
+    only = argv[1:] == [A.SESSION_ONLY]     # a screen without eca-a2a: the session id only, no events
+    if not argv or not argv[0].startswith('/') or (len(argv) != 1 and not only):
         return
     p = json.loads(sys.stdin.read() or '{}')
     if not isinstance(p, dict):
@@ -18,6 +19,14 @@ def main(argv):
     ev = p.get('hook_event_name')
     row = {'at': round(time.time(), 3)}
     if ev == 'SessionStart':
+        # eca rule 6: the conversation the screen is on now is the one the next open and the llm path go on with (a
+        # /clear or /resume in the screen starts another id: user 12-12, the next open went back to the old one)
+        sid = p.get('session_id')
+        try:
+            if isinstance(sid, str) and sid and A.E.read_session(argv[0], 'claude') != sid:
+                A.E.write_session(argv[0], 'claude', sid)
+        except OSError:
+            pass
         row.update(ev='start', socket=os.environ.get('CLAUDE_CODE_MESSAGING_SOCKET', ''), session=p.get('session_id'),
                    source=p.get('source'))
     elif ev == 'UserPromptSubmit':
@@ -26,6 +35,8 @@ def main(argv):
         text = p.get('last_assistant_message')
         row.update(ev='stop', text=text if isinstance(text, str) else '')
     else:
+        return
+    if only:
         return
     line = (json.dumps(row, ensure_ascii=False) + '\n').encode('utf-8')
     fd = os.open(os.path.join(A.a2a_dir(argv[0]), A.EVENTS), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)

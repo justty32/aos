@@ -129,6 +129,10 @@ class EcaMixin:
             # nothing of the user's own settings is written
             A2A.reset(self.proc)
             flags = flags + ['--settings', A2A.write_settings(self.proc)]
+        elif kind == 'claude' and not any(f == '--settings' or f.startswith('--settings=') for f in flags):
+            # no eca-a2a: still the one hook that keeps the session id (a /clear in the screen starts another one);
+            # not when the CLI's flags have their own --settings (hole 197: theirs is neither merged nor overridden)
+            flags = flags + ['--settings', A2A.write_session_settings(self.proc)]
         argv, keep = E.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
             E.write_session(self.proc, kind, keep)     # eca rule 6: the llm path goes on with this conversation

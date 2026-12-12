@@ -14,6 +14,8 @@ HOOK = os.path.join(HERE, 'eca-a2a-hook')
 NOTIFY = 'aos-notify'          # eca-a2a rule 2: the sender when a sentence has no "from" (user 12-09 paragraph 256)
 EVENTS = 'events.jsonl'
 SETTINGS = 'settings.json'
+SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen without eca-a2a (the session hook only)
+SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
 HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop')
 CONNECT_S = 3
 POLL_S = 0.1
@@ -49,6 +51,20 @@ def write_settings(root):
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
         json.dump({'crossSessionInbound': 'accept', 'hooks': hooks}, fh, indent=1)
+        fh.write('\n')
+    os.replace(tmp, f)
+    return f
+
+
+def write_session_settings(root):
+    """The settings of a Claude Code screen opened without eca-a2a (user 12-12: after /clear in the screen the next open
+    went back to the conversation before it): one SessionStart hook, eca-a2a-hook X session, that keeps the CLI's session
+    id in X/eca/session.json; no inbox, no events. Nothing of the user's own settings is written. -> the file's path."""
+    cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root) + ' ' + SESSION_ONLY
+    f = os.path.join(E.eca_dir(root), SESSION_SETTINGS)
+    tmp = f + '.tmp'
+    with open(tmp, 'w') as fh:
+        json.dump({'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': cmd}]}]}}, fh, indent=1)
         fh.write('\n')
     os.replace(tmp, f)
     return f
