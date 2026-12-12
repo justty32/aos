@@ -1,4 +1,4 @@
-# tests/34h-ns.sh: run.sh section 34h (user 12-12 paragraphs 300, 301, 476, 477; line alt-ns-1212, namespace step 1: files only) -- a source folder S with the list S/kernel/ns is run by the kernel in bwrap (kernns.py, ./ns-run): only what the list says (ro, rw, mail) and what the kernel adds (its root, cwd, S and the program, the kernel's own programs, /usr, /etc, /dev, /proc, its own /tmp) is there; writing elsewhere fails; it sees its own processes only; the checks before it starts (each says the line of the list); kill (SIGTERM reaches the program, its exit code comes back), kill -9 of the shim, kill -9 of the kernel; start again is shut in again; a shut-in agent as a kernel. No list: as before. Skipped (one line, not a FAIL) where bwrap is missing or cannot be used. Sourced by run.sh in order. Not a script of its own.
+# tests/34h-ns.sh: run.sh section 34h (user 12-12 paragraphs 300, 301, 476, 477; line alt-ns-1212, namespace step 1: files only) -- a source folder S with the list S/kernel/ns is run by the kernel in bwrap (kernns.py, ./ns-run): only what the list says (ro, rw, mail) and what the kernel adds (its root, cwd, S and the program, the kernel's own programs, /usr, /etc, /dev, /proc, its own /tmp) is there; writing elsewhere fails; it sees its own processes only; the checks before it starts (each says the line of the list); kill (SIGTERM reaches the program, its exit code comes back), kill -9 of the shim, kill -9 of the kernel; start again is shut in again; a shut-in agent as a kernel; a proc that tampers with its own root (log, ns, ns/tmp, .sock, a mail root's spool, a list path inside its root; a FIFO or hard-link log; not shut in too) is refused, nothing outside touched (line alt-ns-1212b); kill -9 of bwrap gives -9. No list: as before. Skipped (one line, not a FAIL) where bwrap is missing or cannot be used. Sourced by run.sh in order. Not a script of its own.
 echo; echo "# 34h. a proc shut in by a namespace: S/kernel/ns (user 12-12 paragraphs 300, 301, 476, 477)"
 
 if ! command -v bwrap > /dev/null 2>&1 || ! bwrap --ro-bind / / --unshare-pid --dev /dev --proc /proc true > /dev/null 2>&1; then
@@ -223,6 +223,74 @@ c "34h.11 ... it stopped as an agent does (its log: agent: stopped)" eval 'tail 
 kn
 c "34h.11 the kernel started again: it starts the shut-in agent again (shut in)" waitfor 'lsl "$KN" "$NSI${TAB}running${TAB}$NSS${TAB}ns"' 200
 xt "34h.11 ... it answers" 0 '^echo: back$' "$C" "$NSP" agent ask -t 15 back
+# 10. a proc tampers with its own root (line alt-ns-1212b): the kernel, outside, never follows a link there -- log, ns,
+# ns/tmp, .sock, a mail root's agent/mail/spool, a list path inside another proc's root; FIFO and hard-link logs; the
+# same for a proc not shut in. evil NAME CMDS: $NS/t/evil-NAME runs CMDS on its root $R, says so, then waits (TERM: 7);
+# the source folder $NS/evil-NAME is it shut in.
+V=$NS/victim; printf 'outside content\n' > "$V"; chmod 644 "$V"
+mkdir -p "$NS/vdir/tmp" "$NS/vdir2" "$NS/vdir4" "$NS/vdir5"; echo keep > "$NS/vdir/tmp/keep"; echo keep > "$NS/vdir2/keep"
+evil() { printf '#!/bin/sh\n# evil-%s: a proc that tampers with its own root (34h.13)\ntrap "exit 7" TERM\nR=$AOS_PROC_SELF\n%s\necho tampered > "$R/tampered"\nwhile :; do /usr/bin/sleep 0.1; done\n' "$1" "$2" > "$NS/t/evil-$1"
+  chmod +x "$NS/t/evil-$1"; trapsrc "$NS/evil-$1" "$PYL\nro $NS/t\n"; ln -sfn "$NS/t/evil-$1" "$NS/evil-$1/.exec"; }
+# evilrun NAME CMDS: exec it, wait until it has done it, kill it (EI, EP: its id and root)
+evilrun() { evil "$1" "$2"; xt "34h.13 $1: kernel exec (shut in) -> 0" 0 '' "$C" "$KN" kernel exec "${3:-$NS/evil-$1}"; EI=$(printf '%s\n' "$OUT" | tail -1); EP=$KN/kernel/procs/$EI
+  c "34h.13 $1: ... it did it" waitfor '[ -e "$EP/tampered" ]' 100
+  xt "34h.13 $1: kernel kill -> 0" 0 '' "$C" "$KN" kernel kill "$EI"; }
+unchanged() { [ "$(cat "$V")" = 'outside content' ] && [ "$(stat -c %a "$V")" = 644 ]; }
+evilrun log '/usr/bin/rm -f "$R/log"; /usr/bin/ln -s '"$V"' "$R/log"'
+xt "34h.13 log: its log a link to a file outside -> kernel start refused, says which and how to fix" E "cannot start $NS/evil-log: $EP/log is a symbolic link \\(to $V\\): a proc's log must be a plain file with one name, and it is never opened through a link .*Nothing was written\\. Move it away \\(mv $EP/log $EP/log\\.bad\\) and start it again\\." "$C" "$KN" kernel start "$EI"
+c "34h.13 log: ... the file outside: same content, same mode (644)" unchanged
+c "34h.13 log: ... it stays stopped" lsl "$KN" "$EI${TAB}stopped${TAB}$NS/evil-log${TAB}ns"
+mv "$EP/log" "$EP/log.bad"
+xt "34h.13 log: moved away as told -> kernel start -> 0" 0 '' "$C" "$KN" kernel start "$EI"
+c "34h.13 log: ... K/log: it started again" bash -c '[ "$(grep -c "kernel: $1 started: " "$0/log")" = 2 ]' "$KN" "$EI"
+c "34h.13 log: ... (it tampered again: still nothing outside)" eval 'waitfor "[ -L \"\$EP/log\" ]" 100 && unchanged'
+"$C" "$KN" kernel kill "$EI" > /dev/null 2>&1
+evilrun fifo '/usr/bin/rm -f "$R/log"; /usr/bin/mkfifo "$R/log"'
+T34H=$(date +%s%N)
+xt "34h.13 fifo: its log a FIFO -> kernel start refused at once (not stuck opening it)" E "$EP/log is a FIFO: a proc's log must be a plain file" "$C" "$KN" kernel start "$EI"
+c "34h.13 fifo: ... within 2 s ($(ms "$T34H") ms), and the kernel still answers" eval '[ "$(ms "$T34H")" -lt 2000 ] && "$C" "$KN" kernel ls > /dev/null'
+evilrun hard 'echo x > "$R/other"; /usr/bin/rm -f "$R/log"; /usr/bin/ln "$R/other" "$R/log"'
+xt "34h.13 hard: its log a hard link -> refused" E "$EP/log is a file with 2 names \\(a hard link\\)" "$C" "$KN" kernel start "$EI"
+HP=$EP; HI=$EI
+mkfifo "$NS/outfifo"; ln -s "$NS/outfifo" "$HP/.in"; mkfifo "$HP/.out"
+xt "34h.13 hard: (as if it put them there) .in a link to a FIFO outside -> kernel procs: 126, the link is not followed" E126 'Too many levels of symbolic links' "$C" "$KN" kernel procs "$HI" hello
+rm -f "$HP/.in" "$HP/.out" "$NS/outfifo"
+evilrun ns '/usr/bin/rm -rf "$R/ns"; /usr/bin/ln -s '"$NS/vdir"' "$R/ns"'
+xt "34h.13 ns: its ns folder a link to a folder outside -> refused" E "the proc's /tmp: $EP/ns is a symbolic link \\(to $NS/vdir\\), not a folder: inside a proc's root nothing is followed" "$C" "$KN" kernel start "$EI"
+c "34h.13 ns: ... the folder outside: its tmp not emptied" [ -f "$NS/vdir/tmp/keep" ]
+evilrun tmp '/usr/bin/rm -rf "$R/ns/tmp"; /usr/bin/ln -s '"$NS/vdir2"' "$R/ns/tmp"'
+xt "34h.13 tmp: its ns/tmp a link to a folder outside -> refused (it would have been its /tmp, writable)" E "the proc's /tmp: $EP/ns/tmp is a symbolic link \\(to $NS/vdir2\\), not a folder" "$C" "$KN" kernel start "$EI"
+c "34h.13 tmp: ... the folder outside: untouched" [ -f "$NS/vdir2/keep" ]
+evilrun sock '/usr/bin/ln -s '"$KN/kernel/.sock"' "$R/.sock"'
+xt "34h.13 sock: its .sock a link to the kernel's -> refused" E "cannot start $NS/evil-sock: $EP/\\.sock is a symbolic link \\(to $KN/kernel/\\.sock\\), not a socket" "$C" "$KN" kernel start "$EI"
+evil mailroot '/usr/bin/mkdir -p "$R/agent/mail"; /usr/bin/ln -s /nowhere "$R/agent/mail/.exec"; /usr/bin/ln -s '"$NS/vdir4"' "$R/agent/mail/spool"; /usr/bin/ln -s '"$NS/vdir5"' "$R/sub"'
+xt "34h.13 mailroot: kernel exec (shut in; it makes its agent/mail/spool and sub links to folders outside) -> 0" 0 '' "$C" "$KN" kernel exec "$NS/evil-mailroot"; MI=$(printf '%s\n' "$OUT" | tail -1); MP=$KN/kernel/procs/$MI
+c "34h.13 mailroot: ... it did it" waitfor '[ -e "$MP/tampered" ]' 100
+trapsrc "$NS/mailer" "$PYL\nro $NS/t\nmail $MP\n"
+xt "34h.13 mail: a list that mails it -> refused: its spool is a link" E "$NS/mailer/kernel/ns line 3 \\(\"mail $MP\"\\): $MP/agent/mail/spool is a symbolic link \\(to $NS/vdir4\\)" "$C" "$KN" kernel exec "$NS/mailer"
+trapsrc "$NS/inroot" "$PYL\nro $NS/t\nrw $MP/sub\n"
+xt "34h.13 inroot: a list path inside its root (sub, a link) -> refused, not bound" E "$NS/inroot/kernel/ns line 3 \\(\"rw $MP/sub\"\\): .*/sub is a symbolic link \\(to $NS/vdir5\\)" "$C" "$KN" kernel exec "$NS/inroot"
+c "34h.13 mail, inroot: ... neither started" bash -c '! "$0" "$1" kernel ls | grep -qE "^(mailer|inroot)"' "$C" "$KN"
+"$C" "$KN" kernel kill "$MI" > /dev/null 2>&1
+mkdir -p "$NS/vdir3"; mkfifo "$NS/vdir3/.sock"
+evilrun entries '/usr/bin/ln -s '"$NS/vdir3"' "$R/sub"'
+c "34h.13 entries: its sub a link to a folder outside with a FIFO .sock: what the kernel takes away when it ends is not taken there" [ -p "$NS/vdir3/.sock" ]
+# a proc not shut in: the same code path, the same refusal
+printf '#!/bin/sh\n# evil-plain: not shut in; tampers with its own log (34h.13)\ntrap "exit 7" TERM\nrm -f "$AOS_PROC_SELF/log"; ln -s "%s" "$AOS_PROC_SELF/log"; echo t > "$AOS_PROC_SELF/tampered"\nwhile :; do /usr/bin/sleep 0.1; done\n' "$V" > "$NS/evil-plain"; chmod +x "$NS/evil-plain"
+xt "34h.13 plain: kernel exec (not shut in) -> 0" 0 '' "$C" "$KN" kernel exec "$NS/evil-plain"; EI=$(printf '%s\n' "$OUT" | tail -1); EP=$KN/kernel/procs/$EI
+c "34h.13 plain: ... no ns" lsl "$KN" "$EI${TAB}running${TAB}$NS/evil-plain"
+c "34h.13 plain: ... it did it" waitfor '[ -e "$EP/tampered" ]' 100
+xt "34h.13 plain: kernel kill -> 0" 0 '' "$C" "$KN" kernel kill "$EI"
+xt "34h.13 plain: kernel start -> refused the same way" E "cannot start $NS/evil-plain: $EP/log is a symbolic link \\(to $V\\)" "$C" "$KN" kernel start "$EI"
+c "34h.13 plain: ... the file outside: same content, same mode" unchanged
+# kill -9 of bwrap itself (not ns-run): the exit code is -9, as for ns-run
+xt "34h.14 (trapper shut in, started again)" 0 '' "$C" "$KN" kernel start "$TI"
+TSHIM=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["pid"])' "$KN/kernel/registry.json" "$TI")
+TBW=$(ps -o pid= --ppid "$TSHIM" | tr -d ' ' | head -1)
+c "34h.14 ... ns-run's child is bwrap" bash -c '[ -n "$0" ] && [ "$(readlink /proc/$0/exe)" = "$(readlink -f "$(command -v bwrap)")" ]' "$TBW"
+kill -9 "$TBW"
+c "34h.14 kill -9 of bwrap: K/log ended (exit -9), not exit 1" waitfor 'grep -q "kernel: $TI ended (exit -9), now stopped" "$KN/log"' 100
+
 "$C" "$KN" ctl stop > /dev/null 2>&1; waitfor "gone $KNP" 300
 c "34h.12 (the end: the kernel stopped, nothing of the section left)" waitfor '[ -z "$(procof "$KN(/.*)?")" ]' 200
 LEFT34H=$(procof "$KN(/.*)?"); [ -n "$LEFT34H" ] && ps -o pid,ppid,stat,args -p "$(echo $LEFT34H | tr ' ' ,)" | cut -c1-200

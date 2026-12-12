@@ -1,5 +1,5 @@
-# aoslog.py: a proc's log (from aoslib.py, 12-09) -- the log line "<time> <domain>: ..." (proc rules 11, 14), trimming X/log (rule 13), opening it for a proc or a daemon (rule 12), X log's tail (rule 16).
-import os, sys, time
+# aoslog.py: a proc's log (from aoslib.py, 12-09) -- the log line "<time> <domain>: ..." (proc rules 11, 14), trimming X/log (rule 13), opening it for a proc or a daemon (rule 12; never through a link, line alt-ns-1212b), X log's tail (rule 16).
+import fcntl, os, sys, time
 
 
 LOG_MAX, LOG_KEEP, LOG_SHOW_LINES, LOG_SHOW_BYTES = 1 << 20, 64 << 10, 20, 1024     # proc rules 13, 16
@@ -20,32 +20,69 @@ def logline(domain, msg):
         pass
 
 
-def trim_log(path):
-    """proc rule 13: over 1 MiB -> keep only the last 64 KiB, starting at a whole line (in place: the inode stays, so
-    whoever has it open for appending goes on)."""
-    try:
-        if os.path.getsize(path) <= LOG_MAX:
-            return
-        with open(path, 'r+b') as fh:
-            fh.seek(-LOG_KEEP, os.SEEK_END)
-            b = fh.read()
-            i = b.find(b'\n')
-            b = b[i + 1:] if i >= 0 else b''
-            fh.seek(0)
-            fh.write(b)
-            fh.truncate()
-    except OSError:
-        pass
+class LogRefused(Exception):
+    """X/log is not a plain file of its own (a link, a FIFO, a folder, a hard link, ...): it was not opened (English:
+    which path, what it is, how to fix it)."""
+
+
+def trim_fd(fd, size):
+    """proc rule 13: over 1 MiB -> keep only the last 64 KiB, starting at a whole line (in place on the open file fd,
+    not opened for appending yet: the inode stays, so whoever has it open for appending goes on)."""
+    if size <= LOG_MAX:
+        return
+    b = os.pread(fd, LOG_KEEP, size - LOG_KEEP)
+    i = b.find(b'\n')
+    b = b[i + 1:] if i >= 0 else b''
+    os.pwrite(fd, b, 0)
+    os.ftruncate(fd, len(b))
+
+
+def log_refusal(path, how):
+    return LogRefused(f'{path} is {how}: a proc\'s log must be a plain file with one name, and it is never opened '
+                      f'through a link (whoever can write that folder may have put it there to make the one starting '
+                      f'the proc write elsewhere). Nothing was written. Move it away (mv {path} {path}.bad) and start '
+                      f'it again.')
 
 
 def open_proc_log(path, domain, target):
     """proc rules 12, 13: the one who starts a proc opens its X/log (the name with no extension; appending, O_APPEND;
     mode 0600), trims it (rule 13), writes the separator line "<time> <domain>: starting <target>", and gives back the open
-    file (binary; its offset is where this start's lines begin)."""
-    trim_log(path)
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-    os.fchmod(fd, 0o600)
-    f = os.fdopen(fd, 'ab', buffering=0)
+    file (binary; read and write: its offset is where this start's lines begin). X/log itself is never followed (a link
+    there is refused, not written through) and must be a plain file with one name (a FIFO would hang the opener, a hard
+    link is another file's too): else LogRefused, nothing written (line alt-ns-1212b)."""
+    import stat
+    d, n = os.path.split(path)
+    dfd = os.open(d or '.', os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        try:
+            fd = os.open(n, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+        except OSError as e:
+            try:
+                st = os.stat(n, dir_fd=dfd, follow_symlinks=False)
+            except OSError:
+                raise e
+            m = st.st_mode
+            if stat.S_ISLNK(m):
+                raise log_refusal(path, f'a symbolic link (to {os.readlink(n, dir_fd=dfd)})')
+            raise log_refusal(path, 'a folder' if stat.S_ISDIR(m) else 'a socket' if stat.S_ISSOCK(m) else
+                              f'not a plain file ({e.strerror})')
+    finally:
+        os.close(dfd)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise log_refusal(path, 'a FIFO' if stat.S_ISFIFO(st.st_mode) else 'not a plain file')
+        if st.st_nlink != 1:
+            raise log_refusal(path, f'a file with {st.st_nlink} names (a hard link)')
+        trim_fd(fd, st.st_size)
+        fl = fcntl.fcntl(fd, fcntl.F_GETFL)
+        fcntl.fcntl(fd, fcntl.F_SETFL, (fl & ~os.O_NONBLOCK) | os.O_APPEND)
+        os.fchmod(fd, 0o600)
+        os.lseek(fd, 0, os.SEEK_END)
+        f = os.fdopen(fd, 'ab', buffering=0)
+    except BaseException:
+        os.close(fd)
+        raise
     f.write(f'{now_ts()} {domain}: starting {target}\n'.encode())
     return f
 

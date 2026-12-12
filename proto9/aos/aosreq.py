@@ -64,6 +64,13 @@ def _read1(f):
     return f.read1(65536) if hasattr(f, 'read1') else f.read(65536)
 
 
+def fifo_only(fd, path):
+    """.in and .out are opened without following a link (O_NOFOLLOW: ELOOP) and must be FIFOs (whoever can write that folder
+    could have put a link or a file there since find() looked: a request is never written into a file; line alt-ns-1212b)."""
+    if not stat.S_ISFIFO(os.fstat(fd).st_mode):
+        raise OSError(f'{path} is not a FIFO (nothing written to it, nothing read from it)')
+
+
 def inout_call(base, argv, data, end=None, cancel=None):
     """Write the argv line + stdin to BASE+"in" and close it (closing = the end of the input), then read the reply from
     BASE+"out" until the server closes it (after its trailer). BASE is "N/." or "N." (both FIFOs). Gives up at end
@@ -73,7 +80,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
     t5 = time.time() + 5
     while True:
         try:
-            wfd = os.open(base + 'in', os.O_WRONLY | os.O_NONBLOCK)    # ENXIO until the server has .in open
+            wfd = os.open(base + 'in', os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW)    # ENXIO until the server has .in open
             break
         except OSError as e:
             if e.errno != 6 or time.time() > t5:
@@ -82,6 +89,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
                 raise TimeoutError(base + 'in')
             time.sleep(0.02)
     try:
+        fifo_only(wfd, base + 'in')
         os.set_blocking(wfd, True)
         os.write(wfd, argv_line(argv) + data)      # the first line: blanks quoted back
     finally:
@@ -90,7 +98,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
 
     def opener():
         try:
-            box['fd'] = os.open(base + 'out', os.O_RDONLY)     # blocks until the server opens .out to reply
+            box['fd'] = os.open(base + 'out', os.O_RDONLY | os.O_NOFOLLOW)     # blocks until the server opens .out to reply
         except OSError as e:
             box['err'] = e
     th = threading.Thread(target=opener, daemon=True)
@@ -99,7 +107,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
         th.join(0.05)
         if th.is_alive() and expired():
             try:      # unstick our own blocked open: be its writer for a moment
-                os.close(os.open(base + 'out', os.O_WRONLY | os.O_NONBLOCK))
+                os.close(os.open(base + 'out', os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW))
             except OSError:
                 pass
             th.join(1)
@@ -110,6 +118,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
         raise box['err']
     fd, chunks = box['fd'], []
     try:
+        fifo_only(fd, base + 'out')
         while True:
             if expired():
                 raise TimeoutError(base + 'out')

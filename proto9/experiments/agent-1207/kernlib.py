@@ -1,9 +1,10 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: the registry, serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (kernold.py: is a proc of an earlier run still there).
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: the registry, serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (kernold.py: is a proc of an earlier run still there).
 import json, os, signal, subprocess, threading, time
 
 import aoslib as L
 import kernold
 import kernns      # a proc shut in by a namespace: S/kernel/ns (line alt-ns-1212)
+import kernfd      # nothing inside a proc's root is followed (line alt-ns-1212b)
 from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mixin); USAGE: `kernel` prints it too
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
@@ -16,40 +17,50 @@ ENTRY_SUFFIXES = ('.sock', '.in', '.out')
 def cleanup_entries(X):
     """kernel rule 30: take away the call entries a proc that ended left on its root X: X/.sock, X/.in, X/.out;
     X/<name>.sock|.in|.out; X/<name>/.sock|.in|.out -- these two levels only (X/kernel/procs below is not touched), and only
-    what really is a socket or a FIFO (a plain file, a folder, a link stays). Not there = fine. -> what was taken away."""
+    what really is a socket or a FIFO (a plain file, a folder, a link stays). Not there = fine. Through folder fds, never
+    through a link the proc put there (line alt-ns-1212b). -> what was taken away."""
     import stat as _st
     gone = []
 
-    def drop(p):
+    def drop(dfd, n, p):
         try:
-            m = os.lstat(p).st_mode
+            m = os.stat(n, dir_fd=dfd, follow_symlinks=False).st_mode
         except OSError:
             return
         if _st.S_ISSOCK(m) or _st.S_ISFIFO(m):
             try:
-                os.unlink(p)
+                os.unlink(n, dir_fd=dfd)
                 gone.append(p)
             except OSError:
                 pass
     try:
-        names = sorted(os.listdir(X))
+        xfd = os.open(X, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError:
         return gone
-    for n in names:
-        p = os.path.join(X, n)
-        if n in ENTRY_SUFFIXES or (n.endswith(ENTRY_SUFFIXES) and n not in ENTRY_SUFFIXES):
-            drop(p)
-        if os.path.isdir(p) and not os.path.islink(p):
-            for suf in ENTRY_SUFFIXES:
-                drop(os.path.join(p, suf))
+    try:
+        for n in sorted(os.listdir(xfd)):
+            p = os.path.join(X, n)
+            if n in ENTRY_SUFFIXES or (n.endswith(ENTRY_SUFFIXES) and n not in ENTRY_SUFFIXES):
+                drop(xfd, n, p)
+            try:
+                sfd = os.open(n, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=xfd)
+            except OSError:
+                continue      # not a folder, or a link
+            try:
+                for suf in ENTRY_SUFFIXES:
+                    drop(sfd, suf, os.path.join(p, suf))
+            finally:
+                os.close(sfd)
+    finally:
+        os.close(xfd)
     return gone
 
 
-def tail_lines(path, start, n=TAIL):
+def tail_lines(fd, start, n=TAIL):
+    """The last n lines of the log open as fd (this start's: from the offset start) -- from the file the kernel opened,
+    not by its name again (the proc may have put something else there since)."""
     try:
-        with open(path, 'rb') as fh:
-            fh.seek(start)
-            b = fh.read()
+        b = os.pread(fd, max(0, os.fstat(fd).st_size - start), start)
     except OSError:
         return ''
     lines = b.decode('utf-8', 'replace').splitlines()
@@ -175,6 +186,11 @@ class Kernel(KernelCalls):
             if not m:
                 e['status'] = 'stopped'
                 return 1, NOT_RUN.format(t=e['target']) + why
+            if os.path.islink(proc) or not os.path.isdir(proc):      # K/kernel/procs: only the kernel writes there
+                return 1, f'{pid_} not started: its root {proc} is not a folder (a link, or missing)'
+            sp = os.path.join(proc, '.sock')
+            if os.path.islink(sp):     # line alt-ns-1212b: nothing in its root is followed (kernold would connect)
+                return 1, f'cannot start {e["target"]}: ' + kernfd.refusal(sp, os.lstat(sp), 'a socket', os.readlink(sp))
             old = kernold.still_there(proc, e.get('pid'), PROC_ENV)
             if old:     # user 12-09 paragraph 295: never two on one root; the old one is not ours to kill (kernel rule 32)
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
@@ -183,18 +199,31 @@ class Kernel(KernelCalls):
                 ns = kernns.plan(self.K, proc, e['cwd'] or proc, m)
             except kernns.NsError as x:
                 return 1, f'cannot start {e["target"]} shut in by a namespace: {x}'
+            fds = ns[2] if ns else ()
             lp = os.path.join(proc, 'log')
-            # kernel rule 28, proc rules 12-13: open PROC/log (appending, 0600), trim it, write the separator, join it
-            with L.open_proc_log(lp, 'kernel', e['target']) as lf:
-                mark = lf.tell()      # this start's lines begin here (kernel rule 28: the tail of a failure is from here)
-                env = L.exec_env(dict(os.environ, **{PROC_ENV: proc, KERNEL_ENV: self.K}), m[1])
-                env.pop('AOS_MT_BUSY', None)
+            try:
+                # kernel rule 28, proc rules 12-13: open PROC/log (appending, 0600; never through a link), trim it,
+                # write the separator, join it
                 try:
-                    p = subprocess.Popen(ns[0] if ns else [m[0]], stdin=subprocess.DEVNULL, stdout=lf,
-                                         stderr=subprocess.STDOUT, cwd=e['cwd'] or proc, env=env, start_new_session=True)
-                except OSError as x:
-                    e['status'] = 'stopped'
+                    lf = L.open_proc_log(lp, 'kernel', e['target'])
+                except L.LogRefused as x:
                     return 1, f'cannot start {e["target"]}: {x}'
+                with lf:
+                    mark = lf.tell()      # this start's lines begin here (kernel rule 28: the tail of a failure is from here)
+                    tfd = os.dup(lf.fileno())      # its tail, if it ends at once, is read from this file, not by name
+                    env = L.exec_env(dict(os.environ, **{PROC_ENV: proc, KERNEL_ENV: self.K}), m[1])
+                    env.pop('AOS_MT_BUSY', None)
+                    try:
+                        p = subprocess.Popen(ns[0] if ns else [m[0]], stdin=subprocess.DEVNULL, stdout=lf,
+                                             stderr=subprocess.STDOUT, cwd=e['cwd'] or proc, env=env,
+                                             start_new_session=True, pass_fds=fds)
+                    except OSError as x:
+                        os.close(tfd)
+                        e['status'] = 'stopped'
+                        return 1, f'cannot start {e["target"]}: {x}'
+            finally:
+                for fd in fds:
+                    os.close(fd)
             e['popen'], e['status'], e['done'] = p, 'running', threading.Event()
             e.pop('ending', None)
             e.pop('ns', None)
@@ -206,12 +235,15 @@ class Kernel(KernelCalls):
         end = time.time() + 0.8
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(proc, '.sock')):
             time.sleep(0.01)
-        if p.poll() is not None:
-            e['done'].wait(5)
-            t = tail_lines(lp, mark)
-            return 1, (f'{pid_} ended at once (exit {p.returncode}); the last lines of its log ({lp}):\n' +
-                       (t or '(nothing)\n'))
-        return 0, ''
+        try:
+            if p.poll() is not None:
+                e['done'].wait(5)
+                t = tail_lines(tfd, mark)
+                return 1, (f'{pid_} ended at once (exit {p.returncode}); the last lines of its log ({lp}):\n' +
+                           (t or '(nothing)\n'))
+            return 0, ''
+        finally:
+            os.close(tfd)
 
     def watch(self, pid_, e, p, done):
         """The proc ended (on its own, kill, sleep, the kernel stopping, a crash, someone's SIGKILL): first take away the

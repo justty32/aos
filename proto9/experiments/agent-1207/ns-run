@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ns-run: what the kernel runs for a proc shut in by a namespace (kernns.py) -- `ns-run BWRAP [bwrap options...] -- PROGRAM`: starts bwrap in a process group of its own (so the kernel's SIGTERM to this one's group reaches only this one), passes SIGTERM and SIGINT on to the program inside (bwrap's own pid 1 there passes nothing on; the program is pid 2 and handles them as it would outside), and ends with the program's exit code (one killed by a signal: this one ends by the same signal, so the kernel sees it as it would see an unconfined proc). Killed itself (SIGKILL): bwrap --die-with-parent takes everything inside with it. The kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
+# ns-run: what the kernel runs for a proc shut in by a namespace (kernns.py) -- `ns-run BWRAP [bwrap options...] -- PROGRAM`: starts bwrap in a process group of its own (passing it the fds the kernel opened for --bind-fd and --ro-bind-fd) (so the kernel's SIGTERM to this one's group reaches only this one), passes SIGTERM and SIGINT on to the program inside (bwrap's own pid 1 there passes nothing on; the program is pid 2 and handles them as it would outside), and ends with the program's exit code (one killed by a signal: this one ends by the same signal, so the kernel sees it as it would see an unconfined proc). Killed itself (SIGKILL): bwrap --die-with-parent takes everything inside with it. The kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
 import json, os, signal, subprocess, sys, threading, time
 
 KILL_WAIT = 5       # the kernel's own wait (kernel rule 3) when the kernel is gone and cannot do it
@@ -32,7 +32,11 @@ def main(argv):
         return 2
     parent = os.getppid()
     r, w = os.pipe()
-    p = subprocess.Popen([argv[0], '--info-fd', str(w)] + argv[1:], pass_fds=(w,), process_group=0)
+    opts = argv[1:argv.index('--')]      # the fds the kernel opened for bwrap to bind (--bind-fd, --ro-bind-fd FD DEST)
+    fds = tuple(int(opts[i + 1]) for i, o in enumerate(opts[:-1]) if o in ('--bind-fd', '--ro-bind-fd'))
+    p = subprocess.Popen([argv[0], '--info-fd', str(w)] + argv[1:], pass_fds=(w,) + fds, process_group=0)
+    for fd in fds:
+        os.close(fd)
     os.close(w)
     info = b''
     while True:     # bwrap writes {"child-pid": N} once the sandbox is there, then closes it (or fails: nothing)
@@ -89,7 +93,8 @@ def main(argv):
     if rc < 0:
         rc = 128 - rc
     if 128 < rc < 128 + 65 and rc - 128 not in (signal.SIGSTOP, signal.SIGTSTP):     # the program died of a signal
-        signal.signal(rc - 128, signal.SIG_DFL)
+        if rc - 128 != signal.SIGKILL:      # SIGKILL has no handler to put back (signal.signal would raise: exit 1)
+            signal.signal(rc - 128, signal.SIG_DFL)
         os.kill(os.getpid(), rc - 128)
         time.sleep(1)
     return rc
