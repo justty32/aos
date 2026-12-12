@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # aos9-status: prints one plain-text page of what an aos9 root looks like now (a summary in plain words, version, the tree of kernels and procs, employees, connections (slots), the person's mail, cost, the repo, what changed since the last look), reading files only.
-# usage: aos9-status [--root DIR] [--run DIR] [--repo DIR] [-l|--long] [-j|--json] [--mark]
-#   Reads files only: it sends no request to any kernel or agent and writes nothing, so it works while the kernels
-#   are down and takes no connection. The one exception is --mark (below).
+# usage: aos9-status [--root DIR] [--run DIR] [--repo DIR] [-l|--long] [-j|--json] [--mark] [--no-tmux]
+#   Reads files, and asks tmux one question per eca whose screen socket is there (has-session, 2 s at most; it starts
+#   no tmux server). It sends no request to any kernel or agent and writes nothing, so it works while the kernels are
+#   down and takes no connection. The one exception is --mark (below).
 #   Sections, each with a title line and a short note of what it shows; one with nothing in it prints "(none)"
 #   ("(none: no <path> yet)" when the folder or file it reads is not there at all):
 #     summary    four lines or five, in plain words: what runs, what waits for you, which version, whether you can go
@@ -14,8 +15,10 @@
 #                that are kernels too (down to 6 levels): id, kind (kernel, eca, agent, agent+kernel, human, llm,
 #                webchat, ?), state (running, sleeping, stopped; "running?" when the registry says running but its
 #                pid is gone), model (--model of its llm; "default" when its llm has none: the CLI account's own
-#                default; blank for what has no model), unread letters, screen (eca only: open when its tmux
-#                socket is there). From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
+#                default; blank for what has no model), unread letters, screen (eca only: open when tmux says its
+#                session is there; closed when there is no socket or tmux says no; ? when the socket is there but
+#                tmux cannot be asked: not on PATH, no answer in 2 s, no permission, or --no-tmux).
+#                From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
 #                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
 #     employees  each ROOT/persist/<kernel>/<dept>/<name>/: its status line, notes.md size (over 2 KB marked),
 #                files in cabinet/, how long since status changed
@@ -31,7 +34,8 @@
 #     since last look   what changed after the time in ROOT/persist/status-seen: procs whose state changed, new
 #                employees, new homes, new letters to the person, new commits
 #   -l, --long   every line (by default the page is kept within 60 lines; cut sections say how many lines are left)
-#   -j, --json   the same data as one JSON object
+#   -j, --json   the same data as one JSON object (screen: open, closed or unknown)
+#   --no-tmux    do not ask tmux: a screen whose socket is there is printed as ?
 #   --mark       after printing, writes the time now (and what it saw) into ROOT/persist/status-seen: the only file
 #                this script ever writes, and only with --mark
 # env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (default: the git work tree this script is
@@ -364,15 +368,41 @@ def unread_of(root):
     return n
 
 
+ASK_TMUX = True       # --no-tmux: False
+TMUX_TIMEOUT = 2
+
+
 def screen_of(root):
-    """eca screens: tmux -L aos-eca-<sha1(root)[:10]> (ecalib.screen_name); open when its socket file is there."""
+    """An eca's screen -> open, closed or unknown. Its tmux server is tmux -L aos-eca-<sha1(root)[:10]>, the session
+    the same name (ecalib.screen_name), the socket $TMUX_TMPDIR/tmux-<uid>/<name>. No socket file: closed. A socket
+    file: ask as ecalib.screen_open() does, tmux -L <name> has-session -t =<name> (here at most 2 s): 0 -> open. A
+    socket left by a server that is gone (an eca cut off, a restart) answers "no server running" -> closed; tmux
+    neither starts a server for has-session nor removes the socket (tried 12-12: tmux 3.x, a dead socket and a
+    missing one, nothing made). Not on PATH, no answer in time, any other failure (e.g. "Permission denied"):
+    unknown."""
     import hashlib
+    import shutil
     name = 'aos-eca-' + hashlib.sha1(root.encode()).hexdigest()[:10]
     sock = os.path.join(os.environ.get('TMUX_TMPDIR') or '/tmp', f'tmux-{os.getuid()}', name)
     try:
-        return 'open' if stat.S_ISSOCK(os.stat(sock).st_mode) else 'closed'
+        if not stat.S_ISSOCK(os.stat(sock).st_mode):
+            return 'closed'
     except OSError:
         return 'closed'
+    if not ASK_TMUX or not shutil.which('tmux'):
+        return 'unknown'
+    env = {k: v for k, v in os.environ.items() if k != 'TMUX'}
+    try:
+        p = subprocess.run(['tmux', '-L', name, 'has-session', '-t', '=' + name], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=TMUX_TIMEOUT, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return 'unknown'
+    if p.returncode == 0:
+        return 'open'
+    err = p.stderr.decode('utf-8', 'replace').lower()
+    if 'no server running' in err or "can't find session" in err or 'no such file' in err:
+        return 'closed'
+    return 'unknown'
 
 
 def walk_kernel(K, depth, out, nodes):
@@ -448,7 +478,7 @@ def s_tree(c):
         r = ['  ' * x['depth'] + x['id'], x['kind'], x['state'], x['model'],
              '' if x['unread'] is None else f'mail {x["unread"]}']
         if x['screen']:
-            r.append(f'screen {x["screen"]}')
+            r.append('screen ' + {'unknown': '?'}.get(x['screen'], x['screen']))
         rows.append(r)
     lines = []
     plain = [r for r in rows if len(r) > 1]
@@ -812,14 +842,17 @@ def s_summary(nodes, tree_ok, mail, version, emps, slots):
         kern = sum(1 for n in run if n['kind'] in ('kernel', 'llm', 'webchat'))
         ag = len(run) - kern
         scr = sum(1 for n in run if n.get('screen') == 'open')
+        scu = sum(1 for n in run if n.get('screen') == 'unknown')
         stp = sum(1 for n in nodes if n['state'] == 'stopped')
         slp = sum(1 for n in nodes if n['state'] == 'sleeping')
         uns = sum(1 for n in nodes if n['state'] == 'running?')
-        d['running'] = {'kernels': kern, 'agents': ag, 'screens_open': scr, 'stopped': stp, 'sleeping': slp,
+        d['running'] = {'kernels': kern, 'agents': ag, 'screens_open': scr, 'screens_unknown': scu,
+                        'stopped': stp, 'sleeping': slp,
                         'unsure': uns}
         rest = f'{stp} stopped, {slp} sleeping' + (f', {uns} said running but gone' if uns else '')
         if run:
-            lines.append(f'running: {kern} kernel(s), {ag} agent(s) ({scr} screen(s) open); {rest}')
+            unk = f', {scu} unknown' if scu else ''
+            lines.append(f'running: {kern} kernel(s), {ag} agent(s) ({scr} screen(s) open{unk}); {rest}')
         else:
             lines.append('nothing is running' + (f'; {rest}' if stp or slp or uns else ''))
     else:
@@ -878,6 +911,7 @@ def guard(fn, *a):
 
 
 def main(argv):
+    global ASK_TMUX
     root = os.environ.get('AOS9_ROOT') or os.path.join(os.path.expanduser('~'), 'aos9')
     run = os.environ.get('AOS9_RUN') or ''
     repo = os.environ.get('AOS9_REPO') or ''
@@ -906,6 +940,8 @@ def main(argv):
             js = True
         elif f == '--mark':
             mark = True
+        elif f == '--no-tmux':
+            ASK_TMUX = False
         else:
             raise Bad(f'unknown argument {f} (see aos9-status -h)')
         i += 1

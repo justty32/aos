@@ -230,6 +230,32 @@ if [ -n "$GR" ]; then
     && ok "2.9 --repo $GR: HEAD, the 2 commits before it (5 with --long), uncommitted count" || no "2.9 repo" "$R"
 else ok "2.9 skipped: no git work tree at STATUS_TEST_REPO"; fi
 
+echo; echo "# 2c. screens: asking tmux (has-session), a socket left behind, --no-tmux, no tmux on PATH"
+TD=$W/tmux/tmux-$(id -u); mkdir -p "$TD" && chmod 700 "$TD"
+N1=aos-eca-$(printf '%s' "$X" | sha1sum | cut -c1-10); N2=aos-eca-$(printf '%s' "$K/kernel/procs/think-rec" | sha1sum | cut -c1-10)
+python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' "$TD/$N1"    # a socket with no server behind it
+L0=$(command ls -la "$TD"); OUT=$(st 2>&1)
+printf '%s\n' "$OUT" | sect tree | grep -qE '^    eca-claude +eca\+kernel +running +default +mail 0 +screen closed$' && printf '%s\n' "$OUT" | sect summary | grep -q '^  running: 2 kernel(s), 5 agent(s) (0 screen(s) open); ' \
+  && [ -S "$TD/$N1" ] && [ -z "$(pgrep -f -- "tmux -L $N1")" ] && [ "$(command ls -la "$TD")" = "$L0" ] \
+  && ok "2c.1 a socket left with no server behind it: screen closed, 0 open in the summary; asking started no tmux server and made or removed nothing" || no "2c.1 stale socket" "$OUT"
+tmux -L "$N2" new-session -d -s "$N2" sleep 600 || no "2c.2 tmux new-session"
+OUT=$(st 2>&1)
+printf '%s\n' "$OUT" | sect tree | grep -qE '^    think-rec +eca +running +haiku +mail 0 +screen open$' && printf '%s\n' "$OUT" | sect tree | grep -q 'eca-claude .*screen closed$' \
+  && printf '%s\n' "$OUT" | sect summary | grep -q '^  running: 2 kernel(s), 5 agent(s) (1 screen(s) open); ' \
+  && [ "$(st -j | python3 -c 'import json, sys; d = json.load(sys.stdin); s = {p["id"]: p["screen"] for p in d["tree"]["procs"] if p.get("screen")}; print(s["think-rec"], s["eca-claude"], d["summary"]["running"]["screens_open"], d["summary"]["running"]["screens_unknown"])')" = "open closed 1 0" ] \
+  && ok "2c.2 a screen tmux has (session named as eca open names it, on its own server): screen open; summary 1 open; -j open/closed, screens_open 1" || no "2c.2 open" "$OUT"
+OUT=$(st --no-tmux 2>&1)
+printf '%s\n' "$OUT" | sect tree | grep -qE '^    think-rec +eca .*screen \?$' && printf '%s\n' "$OUT" | sect tree | grep -qE '^    eca-claude +eca\+kernel .*screen \?$' \
+  && printf '%s\n' "$OUT" | sect summary | grep -q '^  running: 2 kernel(s), 5 agent(s) (0 screen(s) open, 2 unknown); ' \
+  && [ "$(st --no-tmux -j | python3 -c 'import json, sys; d = json.load(sys.stdin); print(sorted(p["screen"] for p in d["tree"]["procs"] if p.get("screen")), d["summary"]["running"]["screens_unknown"])')" = "['unknown', 'unknown'] 2" ] \
+  && ok "2c.3 --no-tmux: both screens with a socket file are ? (never open); summary 0 open, 2 unknown; -j unknown" || no "2c.3 no-tmux" "$OUT"
+mkdir -p "$W/notmux" && ln -sf "$(command -v python3)" "$W/notmux/python3"
+OUT=$(PATH=$W/notmux "$ST" --root "$A" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | sect tree | grep -qE '^    think-rec +eca .*screen \?$' && [ "$(printf '%s\n' "$OUT" | names)" = "$TITLES" ] \
+  && printf '%s\n' "$OUT" | sect summary | grep -q '(0 screen(s) open, 2 unknown)' \
+  && ok "2c.4 no tmux on PATH: screens with a socket are ?, the whole page printed, exit 0" || no "2c.4 no tmux" "rc=$rc: $OUT"
+tmux -L "$N2" kill-server 2>/dev/null; rm -f "$TD/$N1"
+
 echo; echo "# 3. states: kernel kill, a dead pid, the 60-line page"
 "$AOS" req "$K" kernel kill ops-help >/dev/null 2>&1
 st | sect tree | grep -qE '^    ops-help +agent +stopped +alice-1 ' && ok "3.1 kernel kill ops-help -> stopped in the tree" || no "3.1 stopped" "$(st | sect tree)"
