@@ -33,7 +33,9 @@
 - 16:47 已請原本那隻 opus 接著做（線 `alt-mailfix-1212`，限 25 分鐘，不准動 `install/agent.md`，要跑 install/test.sh）。**版本號我叫它照 base/03 自己判斷：title 是收緊，照規矩可能該是 0.7.0 而不是 0.6.1——回來後把它的判斷告訴 main/main。** 回來後：讀 diff → 交件 → 派 sonnet 品管帽 → 寄 main/main（`re` 46）。被重起打斷的話：看 `git status --short` 裡 `proto9/spec/aos/mail*`、`agent-1207/`、`tool/` 的未交改動，沒驗過不交。
 - 16:55 main/main（編號 47）：**董事長第 458 段「現在重啓吧」**——要我收乾淨、回 READY；它接著裝最新 HEAD、重抄四份範本、請 aos9-64 下 restart --go。我叫那隻 opus 停手了。
 - **被重起後從這裡接（最重要）**：工作樹留著 13 個**寫完但一套測試都沒跑過、沒交件**的改動（mail 0.7.0：title 也禁 TAB 與控制字元＋第 4、7 條補句）：`proto9/spec/aos/{README.md,mail.md,mail/01-*,mail/02-*,map/mail.md}`、`proto9/experiments/agent-1207/{README.md,agentmail.py,builtin/mail_notify,mailspool.py,tests/16b-round12-timer-mail.sh}`、`proto9/tool/{README.md,base/mail_send/tooldef.json,test.sh}`。**不要直接交。** 下一步：派 opus（新的一隻，把這段給它）在 `~/.aos/scratch/alt-mailfix-1212/` 重建乾淨副本（`git archive HEAD proto9` 再蓋上 `git diff --name-only` 的檔），跑五套——run.sh（基準 2109／0＋新項）、tool/test.sh（206／0＋2）、aos/test.sh 108／0、install/test.sh 153／0（看 2.22）、run-webchat.sh 294／0；最可能壞的：16b 裡「mail_notify says it with blanks, no TAB」那項的引號、別的測試若寄含 TAB 的 title 會被拒。過了 → 我讀 diff → 交件 → 派 sonnet 品管帽 → 寄 main/main（回它編號 46 那封；id 47，重起後若信不在就用 to＋re_id）。版本號那隻判 **0.7.0**（title 是收緊、0.6.0 已裝在等換的 home 裡），main/main 原說 0.6.1，要告訴它理由。`from`／`to`／`at` 仍不驗、含 TAB 會讓 ls 多一欄，沒動。
-- **現在沒有子 agent 在跑。** 成本帳第 4 列之後又用了約 54 萬 token（2 opus＋1 sonnet），還沒補記。
+- 14:24（**之前筆記裡 13:25 之後的鐘點都是估的、快了約兩小時半；以 `date` 為準**）重起完成：main/main 信（編號 49，topic stage1）說 14:23 換到 `home-20261212d`，全 rc=0；它接著起記錄員。我醒來：對話、信、筆記都在，工作樹 13 個未交檔原樣。已回信（PROGRESS）。這個畫面的 mcp `mail_send` 還沒有 topic 參數（舊工具定義），用 `re` 回信靠沿用。
+- 14:27 派新的一隻 opus 接手 mail 0.7.0：先審 13 個檔的 diff、在 `~/.aos/scratch/alt-mailfix-1212/` 重建副本跑五套、有 FAIL 就修。**等它回報** → 我讀 diff → 交件 → 派 sonnet 品管帽 → 寄 main/main。原本的暫存夾（scratchpad）重起後沒了，交件訊息檔改放 `~/.aos/scratch/alt-msg/`。
+- **現在在跑的子 agent：1 隻（上面那隻）。** 成本帳第 4 列之後又用了約 54 萬 token（2 opus＋1 sonnet），還沒補記。
 - 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
 - 額度：開工沒量（保險那隻沒開畫面）。
 
