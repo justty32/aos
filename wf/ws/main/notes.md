@@ -2,6 +2,17 @@
 
 ← [地盤](README.md)
 
+## 12-12 16:32 現況（壓縮後先讀這段）
+
+- **006 規範整理主體完成、總驗過**（董事長第 479 段，期限 22:00）。進度全在 `~/aos9/persist/company/tasks/006-spec-refactor/plan.md`；待董事長裁 15 題在同夾 `undecided.md`（還沒給他看全文；他回來有時間時呈，可做成一題一卡）。commit：d9a025ac4、1d5c76462、96832f6cc、8adb003af、8fbe17892、79f96c5b8、2d04765d7、e5e55201f、fb5c7b7f7。**還沒給董事長最後匯報（500 字內）**——這段寫完就報。
+- dev-lead（開發組主導，opus eca）做完 001（09d13e4ac）與 002（e5e55201f），已 wrap up 待命；兩件都乾淨。任務書的 scratch 要寫 `~/.aos/scratch/<編號>`（它的規矩不准碰 ~/aos9）；整套 run.sh 可在任務書明講讓它自己跑一次。
+- namespace 第 1 步 alt 交了程式 5e4c687a9；條文草稿 `~/aos9/persist/company/tasks/005-namespace/spec-draft.md` 我看過同意；洞（mail R 給整個 R/agent）我選先接受、收信專用入口排第 2 步，已告訴董事長。**等 alt 寄「品管過＋草稿定稿」→ 我派 opus 把草稿放進 spec**（kernel/03-namespace.md、kernel 0.7.0、agent-src 0.7.0、mail 0.7.1、map 四節格式、README 表、speccheck 0）。
+- 門房：第一層在我身上生效；第二層已交（c628c9003）要下次換版才吃到，換版後要 `agent hook eca_stop add <mail_gate>`。規則檔 `~/aos9/run/src/main/agent/mail-gate.json`（記錄員 quotes 的 DONE、標題只有 done 的 DONE 不通知）。
+- 快取：記帳 alt 交了（2b87e4b47、13fe5daa8，品管過）；實驗 70 分鐘那次 16:32 跑，alt 會補 experiments.md 寄我 → 我跟董事長報「能砍的」與任期門檻。
+- 下次換版要帶的：門房第二層、記帳、001、namespace 第 1 步、aos9-space、speccheck。今晚不一定換；要換照 15:13 那段的做法（注意：templates 會蓋掉 hire 的範本，換完要還原 thinking-recorder、dev-lead 兩個範本的 system.md 與 llm；外面的 session 現在叫「remote-control 設定」，開畫面用 `eca open --wait`）。
+- 今晚收工（23:00 董事長關機）：22:30 起——各員工 wrap up；`aos9-space --append ~/aos9/persist/company/space.jsonl`；清暫存（第 480 段不用問：`~/.aos/scratch`、`~/aos9/scratch` 沒行程在用的；先把 `~/.aos/scratch/qa-1212/pathbin` 搬到 `~/aos9/persist/company/`，並改 hats/qa.md 的路徑）；每晚 push（常設）；成本帳補一行。
+- 還欠著：工位 003（alt）；兩個窗口筆記搬出 repo（等工位）；`wf/ws/eca-aos` 沒問；speccheck 預設略過 docs/各輪紀錄.md；out.txt 重跑；kernlib.py:1 的舊引用（告訴 alt 了）；alt 沒畫面時的三小時上限會擋開畫面（想辦法）；我的畫面 15:14 開了又不見的原因不明。
+
 ## 12-12 15:42 現況（壓縮後先讀這段；下面 15:13 那段的「起來後要做」①～⑤都做完了）
 
 - **最大的一件：006 規範整理，董事長要 22:00 前搞定**（第 479 段）。流程、整理規則、進度：`~/aos9/persist/company/tasks/006-spec-refactor/plan.md`；共用任務書 `brief.md`；盤點 `survey/`。規則＝輕整理：條文與條號不動，整理 map（只認現行條號）、歷史原文搬 `map/history/`、版號只以檔頭為準。
