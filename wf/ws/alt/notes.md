@@ -38,7 +38,8 @@
 - 14:30 **重起時我也被跑了兩份**：14:24 那句通知先走無畫面那條（`claude -p --resume`），那一輪回了信（我寄出的 50 號）、派了 opus、交了筆記 `23922e1df`；之後畫面被打開，同一句通知又進來。畫面這邊先查 `git log` 與信箱才動，沒重寄沒重派。`-p` 那輪結束時它派的子 agent 被停掉、測試行程成孤兒——我用 SendMessage 把那隻接回來續等同一批測試（`~/.aos/scratch/alt-mailfix-1212/go.sh`），沒起第二份。**教訓：醒來先查做過沒（git log、信箱寄件、pgrep 暫存夾），再動手。**
 - 14:32 main/main 的信：編號 53（請我查「同一個 eca session 被跑兩份」怎麼擋，先只讀調查寄它，要改再分檔）；編號 55（topic stage2，**董事長第 461 段「可以做。」——第二段成果四項**：① 修跑兩份＝我；② 記錄員 park 一次＝它；③ 第一個開發組雛形（opus 主導帶 sonnet，小活＝kill -9 時正在答的那輪丟掉，會動 `agent-1207/agent.py`，它開工前寄我、跟我錯開）＝它；④ 連線帳接子 agent 的 hook＝我，排在①之後）。做完再換版重起一次。信帶 topic `stage2`（我這畫面的 mcp `mail_send` 沒有 topic 參數，用 `re` 回信沿用）。已回信同意（寄出的 57 號），並加第④題：`-p` 那條路一輪結束會把背景子 agent 停掉。記錄員 `thinking-recorder` 已起來，寄來 appended 459～461。
 - **我的順序**：mail 0.7.0（opus 在驗）→ ①只讀調查（14:35 派了 sonnet 蒐集，回來我寫結論與選項寄 main/main，`re` 53）→ 它點頭後改＋品管帽 → ④。
-- **現在在跑的子 agent：2 隻**（opus 驗 mail 0.7.0；sonnet 查跑兩份）。成本帳第 4 列之後又用了約 54 萬 token（2 opus＋1 sonnet），還沒補記。
+- 14:45 「跑兩份」查完、寄 main/main（寄出的 58 號，回它編號 53）：**主因＝無畫面那輪（`claude -p`）有 aos 自設的 300 秒上限（`agentbase.py:19` `LLM_TIMEOUT`），到了 `killpg(SIGKILL)` 整組；停住那輪的話併進下一輪重送（`agentround.py:26-30`），畫面已開就整批投進去，同一個 session 把做到一半的事重做**；`agenteca.py` `eca_open()` 不查有沒有 `-p` 那輪在跑；子 agent 被停也是那一下 killpg。**任何沒開畫面的 eca 員工一輪超過 5 分鐘都會這樣。** 我提的改法：A＝`eca open` 遇到 `-p` 那輪在跑就拒開（`--wait` 等）；B＝eca 的 llm 上限可設、預設放寬（我提 3600 秒，數字是方向題）、重送時加一行「上次被切斷，先查做過沒」；C＝筆記與員工 prompt 寫「先查做過沒再動手」。**等 main/main 回「A、B 照做，上限用 X」再派工**；B 跟它第 3 項（動 `agent.py` `save()`）很近，我先交它再開工。沒查的：`claude -p` 正常結束時會不會停背景子 agent（要用真 claude 試，花額度，沒試）。
+- **現在在跑的子 agent：1 隻**（opus 驗 mail 0.7.0，等五套）。成本帳第 4 列之後又用了約 54 萬 token（2 opus＋1 sonnet），還沒補記。
 - 要記的：實測員副本上 `run.sh` 2071／3（24.2～24.4，`eca open -a` 接終端機），品管帽同日 2074／0，原因沒查；main/main 第 0 步驗收時會請品管帽看一次。
 - 額度：開工沒量（保險那隻沒開畫面）。
 
