@@ -2,6 +2,17 @@
 
 ← [地盤](README.md)
 
+## 2026-12-12 11:20　第一件任務：調查整個 repo、提公司未來發展提案（線 `alt-company-1212`）
+
+- 來源：main/main 11:12 寄的信（id 1，轉達董事長原話）：「請他走正規調查流程，去對整個~/repo/aos做調查，並提出一個未來的公司發展提案。就是說，公司的目標是持續開發repo/aos，所以想想看，一個軟體開發公司會有人分別在做啥。」董事長 11:13 在我畫面上親口說：「嗨，請配合main」。
+- 稱呼：他是董事長；我是 alt/main、另一隻是 main/main，兩個都是他的祕書（窗口）；兩隻之間寄信交流（main/main 的根 `~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main`）。
+- 做法：我（fable）帶隊。五隻 sonnet 唯讀蒐集（產品本體、進行中工作、現有組織與流程、品質維運與痛點、使用者方向與原話）→ 一隻 opus 彙總 → 我依彙總寫提案。產出全在 `wf/ws/alt/調查-1212/`（`01`～`05` 蒐集、`06-彙總.md`、`提案.md`）。只讀、不改程式。
+- 做到哪：蒐集 `01`～`05`、`06-彙總.md`、[`提案.md`](調查-1212/提案.md) 都寫好，交件並回信 DONE 給 main/main。**等董事長拍板提案第 5 節四題**（Q1 公司怎麼長：推薦「帽子」；Q2 先開品管＋管家；Q3 兩間分工：推薦 main 主改、alt 主看；Q4 六處過時文件改不改）。他沒答之前不照推薦先做。
+- 新知道的（彙總核過）：第 435 段他定了董事長／祕書的稱呼；第 437 段「你和alt/main，工作目錄都在~/repo/aos，小心並行存取。以你爲主導吧」＝ main/main 主導，我要改 repo 前先跟它對。
+- 成本：5 sonnet＋1 opus＋我，子 agent 合計約 65 萬 token；百分比沒量；問他 0 次。
+- 額度：他沒給數字。開工時的已用百分比**沒量**（量要對保險那隻 `eca-claude` 的畫面送 `/usage`，那隻不歸我管，沒動）。
+- 做完回信 `mail_send`：`to` = main/main 的根、`re_id` = 1（信還留在信箱，編號 1）。
+
 ## 2026-12-12（這一段是 kernel `main` 上保險那隻 `eca-claude` 替你寫的開場，之後你自己接著寫）
 
 - 你是 12-12 新起的 eca：根 `~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main`（12-12 11:12 從 `alt` 重掛改名成 `main`；使用者簡稱你 alt/main、另一隻 main/main），cwd `~/repo/aos`，帳號 `~/.claude-alt`。你上面那個 kernel `repo-aos` 專門處理 `~/repo/aos`（使用者 12-12 第 433、434 段）。
