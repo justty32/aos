@@ -121,8 +121,8 @@ rm -r "$R/zz"
 # --- in an agent ---
 S41=$TR/S; mkdir -p "$S41/agent/tools" "$S41/agent/tracks"
 ln -s "$ME/agent-src" "$S41/.exec"; echo '{"meta": "meta.json"}' > "$S41/.aosm"; echo '{"ext": ["agent"]}' > "$S41/meta.json"
-echo '{"meta": "meta.json"}' > "$S41/agent/.aosm"; echo '{"ext": ["llm-self"]}' > "$S41/agent/meta.json"
-ln -s "$ME/tracks-llm" "$S41/agent/tracks-llm"; echo tracks-llm > "$S41/agent/llm"; ln -s "$ME/tools/echo" "$S41/agent/tools/echo"
+echo '{"meta": "meta.json"}' > "$S41/agent/.aosm"; echo '{"ext": ["llm-self", "compact"]}' > "$S41/agent/meta.json"
+ln -s "$ME/tracks-llm" "$S41/agent/tracks-llm"; echo 'tracks-llm --max-steps 5' > "$S41/agent/llm"; ln -s "$ME/tools/echo" "$S41/agent/tools/echo"
 T41=$S41/agent/tracks
 mk41 "$T41" greet 9 'cat > /dev/null; echo "greetings from the greet track"'; echo '^hi\b' > "$T41/greet/when"
 mkdir -p "$T41/tooler"; echo 5 > "$T41/tooler/weight"; echo '^tool\b' > "$T41/tooler/when"
@@ -141,7 +141,7 @@ c "34i.8 an agent whose agent/llm is tracks-llm (a link S/agent/tracks-llm, llm-
 xt "34i.8 ask 'hi there': the greet track answers" 0 '^greetings from the greet track$' "$C" "$X41" agent ask 'hi there'
 c "34i.8 ... X/agent/tracks.log: -> greet; fake-llm not called" bash -c 'tail -1 "$1" | grep -q "pick=priority step=first round=\"hi there\".* -> greet (exit 0" && [ ! -s "$2" ]' _ "$XL" "$TR/agent-llm-calls"
 xt "34i.8 ask 'tool please': the tooler track calls echo, then answers with its result (the whole round)" 0 '^the tool said: from the track$' "$C" "$X41" agent ask 'tool please'
-c "34i.8 ... two log lines: step=first -> tooler, step=later -> tooler; fake-llm still not called" bash -c 'tail -2 "$1" | head -1 | grep -q "step=first round=\"tool please\".* -> tooler" && tail -1 "$1" | grep -q "step=later round=\"tool please\".* -> tooler" && [ ! -s "$2" ]' _ "$XL" "$TR/agent-llm-calls"
+c "34i.8 ... two log lines: step=first -> tooler, step=later -> tooler; fake-llm still not called" bash -c 'tail -2 "$1" | head -1 | grep -q "step=first round=\"tool please\".* -> tooler" && tail -1 "$1" | grep -q "step=later steps=1 round=\"tool please\".* -> tooler" && [ ! -s "$2" ]' _ "$XL" "$TR/agent-llm-calls"
 xt "34i.8 ask 'what is up': no when matches but the llm track (always) -> fake-llm" 0 '^echo: what is up$' "$C" "$X41" agent ask 'what is up'
 c "34i.8 ... fake-llm called once (AOS_TRACK=llm); the log: greet(when: no match),tooler(when: no match) -> llm" bash -c '[ "$(cat "$2")" = llm ] && tail -1 "$1" | grep -q "usable=llm skipped=greet(when: no match),tooler(when: no match) -> llm (exit 0"' _ "$XL" "$TR/agent-llm-calls"
 x "$C" "$X41" agent history ls -a -j
@@ -154,3 +154,72 @@ echo 0 > "$T41/greet/weight"
 xt "34i.8 echo 0 > S/agent/tracks/greet/weight: the running agent's next call goes by it -> llm" 0 '^echo: hi again$' "$C" "$X41" agent ask 'hi again'
 c "34i.8 ... X/agent/tracks.count is 5 (one a call)" [ "$(cat "$X41/agent/tracks.count")" = 5 ]
 x "$S41/agent/tracks-llm" --ls; c "34i.8 S/agent/tracks-llm --ls finds S/agent/tracks/ by itself" bash -c 'printf "%s\n" "$1" | grep -qx "tracks: $2" && printf "%s\n" "$1" | grep -qx "greet${3}0${3}exec${3}re ^hi\\\\b${3}any${3}-"' _ "$OUT" "$T41" "$TAB"
+
+# --- a track that calls a tool every time: --max-steps (deterministic tracks only) ---
+mkdir -p "$T41/loop"; echo 7 > "$T41/loop/weight"; echo '^loop\b' > "$T41/loop/when"
+printf '#!/bin/sh\ncat > /dev/null; echo '"'"'{"text": "again", "calls": [{"id": "l1", "name": "echo", "args": {"text": "from loop"}}]}'"'"'\n' > "$T41/loop/.exec"; chmod +x "$T41/loop/.exec"
+: > "$TR/agent-llm-calls"; T0=$(date +%s%N)
+xt "34i.9 a track that calls echo at every step (agent/llm: tracks-llm --max-steps 5): it stops being usable after 5 steps, the llm track ends the round" 0 '^tool results: from loop$' "$C" "$X41" agent ask 'loop now'
+c "34i.9 ... in a few seconds ($(ms "$T0") ms), not a loop" [ "$(ms "$T0")" -lt 10000 ]
+c "34i.9 ... the log: 5 calls -> loop, then loop(max steps: this round already made 5 tool-call steps (--max-steps 5)) -> llm" bash -c '[ "$(tail -6 "$1" | head -5 | grep -c " -> loop (exit 0")" = 5 ] && tail -1 "$1" | grep -q "step=later steps=5 .*loop(max steps: this round already made 5 tool-call steps (--max-steps 5)).* -> llm (exit 0"' _ "$XL"
+S42=$TR/S42; mkdir -p "$S42/agent/tools" "$S42/agent/tracks"
+ln -s "$ME/agent-src" "$S42/.exec"; cp "$S41/.aosm" "$S41/meta.json" "$S42/"; cp "$S41/agent/.aosm" "$S41/agent/meta.json" "$S42/agent/"
+ln -s "$ME/tracks-llm" "$S42/agent/tracks-llm"; echo 'tracks-llm --max-steps 3' > "$S42/agent/llm"; ln -s "$ME/tools/echo" "$S42/agent/tools/echo"
+cp -r "$T41/loop" "$S42/agent/tracks/"; mk41 "$S42/agent/tracks" plain 1 'cat > /dev/null; echo plain answer'; echo '^plain\b' > "$S42/agent/tracks/plain/when"
+newagent "$S42"; X42=$P
+c "34i.9 an agent with no llm track is up" waitfor '[ -S "$X42/.sock" ]'
+xt "34i.9 ... ask 'plain one': the plain track" 0 '^plain answer$' "$C" "$X42" agent ask 'plain one'
+xt "34i.9 ... ask 'plain two'" 0 '^plain answer$' "$C" "$X42" agent ask 'plain two'
+
+# --- a call with no round (compact): llm tracks only ---
+x "$C" "$X42" agent history ls -a -j; H42=$OUT
+xt "34i.10 compact in an agent with no llm track: fails (1), says the call has no round and needs an llm track" E1 'no round \(e\.g\. a compact summary\): only an llm track can answer it.*plain: not usable \(no round\)' "$C" "$X42" agent compact -k 0
+x "$C" "$X42" agent history ls -a -j; c "34i.10 ... the history as it was" [ "$OUT" = "$H42" ]
+c "34i.10 ... the log: round=none, loop(no round), plain(no round) -> none (exit 1)" bash -c 'tail -1 "$1" | grep -q "round=none .*skipped=loop(no round),plain(no round) -> none (exit 1)$"' _ "$X42/agent/tracks.log"
+T0=$(date +%s%N)
+xt "34i.10 ... ask 'loop again' there (--max-steps 3, no llm track): the round stops after 3 steps, ask ends (3) with why" T 'max steps: this round already made 3 tool-call steps' "$C" "$X42" agent ask 'loop again'
+c "34i.10 ... at once ($(ms "$T0") ms); the log says why" bash -c '[ "$2" -lt 10000 ] && tail -1 "$1" | grep -q "steps=3 .*loop(max steps: .* -> none (exit 1)$"' _ "$X42/agent/tracks.log" "$(ms "$T0")"
+: > "$TR/agent-llm-calls"
+xt "34i.10 compact in the agent with an llm track (and greet, tooler, loop: no round): the llm track writes the summary" 0 '^compacted [0-9]+ entries into 1, kept [0-9]+$' "$C" "$X41" agent compact -k 2
+c "34i.10 ... fake-llm wrote it (called once, AOS_TRACK=llm); the log: round=none, the deterministic ones (no round) -> llm" bash -c '[ "$(cat "$2")" = llm ] && tail -1 "$1" | grep -q "round=none .*loop(no round).*tooler(no round) -> llm (exit 0"' _ "$XL" "$TR/agent-llm-calls"
+x "$C" "$X41" agent history ls -a -j; c "34i.10 ... the history starts with fake-llm's summary" bash -c 'printf "%s\n" "$1" | head -1 | grep -q "\"text\": \"(summary of [0-9]* earlier entries, .*)\\\\nsummary of [0-9]* entries: user:hi there / assistant:greetings from the greet track"' _ "$OUT"
+
+# --- small files, weights, patterns, programs that linger, the log ---
+F=$TR/f; mk41 "$F" ok 1 'cat > /dev/null; echo ok'
+for n in fifo und neg big arab; do mk41 "$F" "$n" '' 'echo no'; done
+mkfifo "$F/fifo/weight"; echo 1_0 > "$F/und/weight"; echo -0 > "$F/neg/weight"; echo 1e400 > "$F/big/weight"; printf '\331\243\n' > "$F/arab/weight"
+mk41 "$F" half .5 'echo half'; mk41 "$F" sci 2e0 'echo sci'
+T0=$(date +%s%N); x "$TL" --ls --tracks "$F"
+c "34i.11 a FIFO for a weight does not block (--ls in $(ms "$T0") ms): weight is not a regular file" bash -c '[ "$2" -lt 3000 ] && printf "%s\n" "$1" | grep -q "^fifo.*weight is not a regular file"' _ "$OUT" "$(ms "$T0")"
+c "34i.11 weights: 1_0, -0, the Arabic-Indic 3 are not plain decimals; 1e400 is over 2^53; .5 and 2e0 are fine" bash -c 'for n in und neg arab; do printf "%s\n" "$1" | grep -q "^$n.*weight is not a plain decimal number" || exit 1; done; printf "%s\n" "$1" | grep -q "^big.*weight is over 2^53" && printf "%s\n" "$1" | grep -qx "half${2}0.5${2}exec${2}always${2}any${2}-" && printf "%s\n" "$1" | grep -qx "sci${2}2${2}exec${2}always${2}any${2}-"' _ "$OUT" "$TAB"
+G=$TR/g; mk41 "$G" low 1 'cat > /dev/null; echo low'; mk41 "$G" evil 9 'echo evil'; echo '(a+)+$' > "$G/evil/when"
+T0=$(date +%s%N); tl41 "$G" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab" --when-timeout 1
+t "34i.11 a pattern that runs away ((a+)+\$ on 40 a and a b) is stopped at --when-timeout 1: not usable -> low" 0 '"text": "low"'
+c "34i.11 ... in $(ms "$T0") ms; the log: evil(when error: the pattern ran over 1 s)" bash -c '[ "$2" -lt 4000 ] && tail -1 "$1" | grep -qF "evil(when error: the pattern ran over 1 s)"' _ "$LOG41" "$(ms "$T0")"
+SL1=7.1$$; SL2=8.2$$; SL3=8.3$$      # sleeps no other process on the machine has in its command line
+H=$TR/h; mk41 "$H" bg 1 "cat > /dev/null; sleep $SL1 & echo hi"
+T0=$(date +%s%N); tl41 "$H" "x"
+t "34i.11 a track that leaves 'sleep N &' on its stdout: done when it ends -> hi" 0 '"text": "hi"'
+c "34i.11 ... at once ($(ms "$T0") ms)" [ "$(ms "$T0")" -lt 3000 ]
+c "34i.11 ... and what it left is killed with its group" waitfor '! pgrep -f "sleep $SL1" > /dev/null' 20
+mk41 "$H" bg 1 "cat > /dev/null; sleep $SL2; echo late"
+printf '%s' "$(rq41 x)" | "$TL" --tracks "$H" > /dev/null 2>&1 & TP=$!; BG+=("$TP")
+waitfor 'pgrep -f "sleep $SL2" > /dev/null'; kill -TERM "$TP"; wait "$TP" 2>/dev/null
+c "34i.11 tracks-llm told to stop (SIGTERM) while a track runs: the track's group goes too" waitfor '! pgrep -f "sleep $SL2" > /dev/null' 40
+mk41 "$H" bg 1 "cat > /dev/null; exec sleep $SL3"
+printf '%s' "$(rq41 x)" | "$TL" --tracks "$H" > /dev/null 2>&1 & TP=$!; BG+=("$TP")
+waitfor 'pgrep -f "sleep $SL3" > /dev/null'; kill -KILL "$TP"; wait "$TP" 2>/dev/null
+c "34i.11 ... killed (SIGKILL): the track program itself dies with it (PR_SET_PDEATHSIG)" waitfor '! pgrep -f "sleep $SL3" > /dev/null' 40
+I=$TR/i; mk41 "$I" "$(printf 'e\033x')" 1 'cat > /dev/null; echo fine'
+IN='{"system": "", "history": [{"role": "user", "text": "a\u001b[31mred\u0000\nb"}], "tools": [], "round": [{"id": "m1", "text": "a\u001b[31mred\u0000\nb"}]}' x env AOS_AGENT_SELF="$TR/X" "$TL" --tracks "$I"
+t "34i.11 control characters in the sentence and in a track name" 0 '"text": "fine"'
+c "34i.11 ... the log line has none (each is ?): round=\"a?[31mred? b\", -> e?x" bash -c 'l=$(tail -1 "$1"); ! printf "%s" "$l" | LC_ALL=C grep -q "[[:cntrl:]]" && printf "%s" "$l" | grep -qF "round=\"a?[31mred? b\"" && printf "%s" "$l" | grep -qF " -> e?x (exit 0"' _ "$LOG41"
+J=$TR/j; mkdir -p "$J/model" "$J/empty"; echo 2 > "$J/empty/weight"; echo "$TR/j/empty.llm" > "$J/empty/llm"
+printf '#!/bin/sh\ncat > /dev/null; echo "{}"\n' > "$TR/j/empty.llm"; chmod +x "$TR/j/empty.llm"
+printf '#!/bin/sh\ncat > /dev/null; printf "x%%.0s" $(seq 600); exit 2\n' > "$TR/j/fail.llm"; chmod +x "$TR/j/fail.llm"; echo "$TR/j/fail.llm" > "$J/model/llm"
+tl41 "$J" "x"; t "34i.11 an llm track printing {} is a failure (no text, llm rule 4), the next one; an llm track's exit 2 is a failure too -> exit 1" E1 'empty: failed \(exit 0, .*not a \{"text", "calls"\} reply: \{\}\); model: failed \(exit 2, '
+c "34i.11 ... the failure keeps up to 500 characters of its stdout" bash -c 'n=$(printf "%s" "$1" | grep -o "x\{100,\}" | head -1 | wc -c); [ "$n" -ge 490 ] && [ "$n" -le 501 ]' _ "$OUT"
+echo -5 > "$TR/X/agent/tracks.count"; tl41 "$A" "x"
+c "34i.11 a tracks.count that says -5 is taken as 0: call=1" bash -c 'tail -1 "$1" | grep -q " call=1 " && [ "$(cat "$2")" = 1 ]' _ "$LOG41" "$TR/X/agent/tracks.count"
+tl41 "$TR/nothere2" "x"; t "34i.11 no tracks folder with X known: exit 2" E2 'is not there'
+c "34i.11 ... and a log line for it (exit 2)" bash -c 'tail -1 "$1" | grep -q " -> none (exit 2: the tracks folder .*nothere2 is not there (--tracks))$"' _ "$LOG41"

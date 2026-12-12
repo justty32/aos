@@ -145,7 +145,7 @@ meta.json	file	19
 
 ## 用軌跡寫一隻 agent（五分鐘上手）
 
-您用 lua 寫幾條「軌跡」：每條是一支照規則回答的程式，給一個權重，再寫什麼時候輪得到它；模型也可以是其中一條。agent 每次本來要問模型時，先照權重挑一條合用的軌跡來答；都不合用才輪到權重最低的模型那條。
+您用 lua 寫幾條「軌跡」：每條是一支照規則回答的程式，給一個權重，再寫什麼時候輪得到它；模型也可以是其中一條。agent 每次本來要問模型時，先照權重挑一條合用的軌跡來答。模型也是一條軌跡，照權重排；通常給它最低的權重，確定性的都不合用時才輪到它。
 
 **1. 寫 lua**（`examples/4-tracks.lua`，三條軌跡：greet、report、模型）：
 
@@ -193,7 +193,7 @@ io.write(aos.show(a))
 aos.build(a, arg[1] or "tracks-out")
 ```
 
-**2. 產出夾**（`$AOS_HOME` 是裝好的那一份；不想靠環境變數就在 lua 裡寫 `runtime = "…/lib/agent-1207"`）：
+**2. 產出夾**（`$AOS_HOME` 是裝好的那一份；不想靠環境變數就在 lua 裡寫 `runtime = "…/lib/agent-1207"`；沒裝、在 repo 裡試的時候寫 `runtime = "<repo>/proto9/experiments/agent-1207"`）。`examples/…` 是相對路徑，先 `cd ~/repo/aos/proto9/tool/lualib`；輸出夾的上層（下面的 `~/my`）要先在：aos-lua 不自動建，不在就報錯 `the folder above (…) is not there`：
 
 ```sh
 AOS_HOME=~/aos9/home ~/repo/aos/proto9/tool/lualib/aos-lua examples/4-tracks.lua ~/my/clerk
@@ -225,9 +225,12 @@ agent/tracks-llm	link	/opt/aos/lib/agent-1207/tracks-llm
 meta.json	file	19
 ```
 
-**3. 起來、問話**（K 是一個在跑的 kernel）：
+**3. 起來、問話**（K 是一個在跑的 kernel；`aos` 是 `aos` 指令）：
 
 ```sh
+# the kernel and the aos command -- in the repo (the prototype), or from an install ($AOS_HOME):
+~/repo/aos/proto9/experiments/agent-1207/kernel ~/my/K > ~/my/K.log 2>&1 &   K=~/my/K; alias aos=~/repo/aos/proto9/aos/aos
+"$AOS_HOME"/bin/kernel ~/my/K > ~/my/K.log 2>&1 &                             K=~/my/K; alias aos="$AOS_HOME"/bin/aos
 aos req $K kernel exec ~/my/clerk            # prints the new agent's id; X=$K/kernel/procs/<id>
 aos req $X agent ask 'hi there'              # Hello from the greet track.
 aos req $X agent ask 'report please'         # Report track: you said 'report please'.
@@ -263,6 +266,8 @@ echo 0 > ~/my/clerk/agent/tracks/greet/weight   # 0 = off: 'hi again' now goes t
 - **回答的格式**：軌跡程式印一句純文字，會被包成 `{"text": "…", "calls": []}`（最簡單的軌跡就是 `echo` 一句）；印 `{` 開頭的就要是一則 `{"text", "calls"}`（要叫工具就自己印 calls）；什麼都沒印算出錯。
 - **軌跡程式拿到的**：stdin 是同一包 JSON；環境變數 `AOS_TRACK`（軌跡名）、`AOS_TRACK_DIR`（這條的夾）、`AOS_TRACK_STEP`（`first` 或 `later`：叫過工具之後再問是 later）；cwd 是 agent 的工作夾。
 - **每次都重讀**：pick、weight、when、when-step、llm、.exec 每次問都重讀，寫檔立刻生效。
+- **一條軌跡同一輪最多走 max-steps 步**：確定性的軌跡在一輪裡叫工具叫到 `--max-steps`（預設 20）步就不再合用，換別條（通常是模型那條）；免得一條每次都叫工具的軌跡讓 agent 停不下來。模型那條不受這個限。
+- **壓縮對話（compact）一律交給 llm 那條**：壓縮那次問模型沒有「這一輪的話」，確定性的軌跡不合用；沒有 llm 軌跡的 agent 不能壓縮（compact 失敗、對話不動）。
 - 一隻 agent 要帶擴充 `llm-self` 才有 tracks.log 與計數（lib 會自動列進 `agent/meta.json`）；一次性的 `S agent ask` 不寫 log。
 
 ## 每個函式
@@ -335,6 +340,7 @@ S/agent/tracks/<name>/llm     the chaotic kind: llm = "one line" (like agent/llm
 S/agent/tracks/<name>/<x>     extra = { ["when-step"] = "first", ... }: any one-line file
 ```
 
+- 軌跡的 `llm` 那一行照空白切成程式與參數，沒有引號解析：路徑與參數都不能含空白。
 - name 照檔名規則；同一隻 agent 裡重名拒絕。
 - weight 必須是有限、非負的數（NaN、無限、負數、字串都拒絕）；整數印成整數，其他印成讀回來相同的最短寫法（`2.5`）。
 - `when` 只收字串（正規式，一行）；程式放 `when_exec`；兩個都給拒絕。不靠猜「字串是不是路徑」。
