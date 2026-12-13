@@ -259,12 +259,16 @@ def letter_message(l):
     body = l.get("text", "")
     body = (body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)).strip()
     top = head + "\n" + line2
-    text = top + ("\n\n" + body if body else "")
-    if len(text) > LIMIT:
-        note = "\n\n（全文 %d 字，已截短；回這則問寄件人要全文）" % len(body)
-        text = top + "\n\n" + body[:max(0, LIMIT - len(top) - 2 - len(note))].rstrip() + note
     dec = l.get("decide")
-    opts = [one_line(o, 60) for o in dec if isinstance(o, str) and o.strip()][:8] if isinstance(dec, list) else []
+    every = [one_line(o, 60) for o in dec if isinstance(o, str) and o.strip()] if isinstance(dec, list) else []
+    opts = every[:8]
+    # buttons stop at 8: say in the text how many were left out (not silently dropped)
+    more = "\n\n（還有 %d 個選項沒顯示；回這則問寄件人看全部）" % (len(every) - 8) if len(every) > 8 else ""
+    text = top + ("\n\n" + body if body else "")
+    if len(text) + len(more) > LIMIT:
+        note = "\n\n（全文 %d 字，已截短；回這則問寄件人要全文）" % len(body)
+        text = top + "\n\n" + body[:max(0, LIMIT - len(top) - 2 - len(note) - len(more))].rstrip() + note
+    text += more
     return text, head, opts
 
 

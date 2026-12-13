@@ -136,6 +136,16 @@ chk "inbox: sent letters are not sent again" q 'len(SM) == 0'
 mark; "$TG" --env "$W/env" --state "$W/state-all" inbox --once --all >> "$W/out.txt" 2>> "$W/err.txt"
 chk "inbox --all: the old received ones too (not the sent one)" q 'len(SM) == 3 and all("sent by it" not in c["form"]["text"] for c in SM)'
 
+# 2b. more than 8 decide options: 8 buttons, and the text says how many were left out
+L2=$(cat "$W/fake/ls.jsonl")
+L '{"id":11,"from":"'$SENDER'","to":"'$FROM'","at":"t","status":"REQUEST","title":"many options","text":"pick","decide":["a1","a2","a3","a4","a5","a6","a7","a8","a9","a10","a11"],"n":7,"dir":"in","seen":false}' \
+  '{"id":12,"from":"'$SENDER'","to":"'$FROM'","at":"t","status":"REQUEST","title":"exactly eight","text":"pick","decide":["a1","a2","a3","a4","a5","a6","a7","a8"],"n":8,"dir":"in","seen":false}'
+mark; "$TG" --env "$W/env" --state "$W/state-dec" inbox --once --all >> "$W/out.txt" 2>> "$W/err.txt"
+chk "inbox: 11 decide options -> 8 buttons" q 'len(SM) == 2 and len(json.loads(SM[0]["form"]["reply_markup"])["inline_keyboard"]) == 8'
+chk "inbox: the text says 3 options were not shown" q 'SM[0]["form"]["text"].endswith("（還有 3 個選項沒顯示；回這則問寄件人看全部）")'
+chk "inbox: exactly 8 options -> no such line" q '"沒顯示" not in SM[1]["form"]["text"]'
+printf '%s\n' "$L2" > "$W/fake/ls.jsonl"
+
 # 3. a button on a letter -> mail to its sender with --re, status DONE
 U '[{"update_id":500,"callback_query":{"id":"cq1","data":"m4|2","message":{"message_id":101,"chat":{"id":'$CHAT'}}}}]'
 mark; t poll --once

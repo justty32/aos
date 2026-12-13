@@ -191,7 +191,7 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
     --llm fake                      → alice 的假模型（測試用；印 warning）
 
 三種都沒給：退 2，一行 `error:` 說這三種寫法（以前是一聲不吭接上假模型）。`--llm fake` 只給 fsm、不能配 `--model` 或 `--fresh-each`。代理上有哪些模型：`~/aos9/home/lib/agent-1207/llm/litellm --models`；模型名的白名單（預設 `chatgpt-`、`gpt-`、`deepseek-` 開頭）見原型 README 的「自己接真模型」。12-13 之前用 `--kind fsm --model M` 起的範本，llm 行是 `fake-llm --model M`；`remake`（換版時）會照 `.hire` 改成 litellm 那行。已經起過的那隻用自己存的 llm，換要 `aos req <根> agent llm set …`（`reseat --model` 對 fake-llm 那行只換 `--model`，不會換成 litellm）。
-- 已經起過的那隻用的是它自己存下的 llm，改範本蓋不到；要它也換，對它本身 `aos req <根> agent llm set …`，或 `reseat`。
+- 已經起過的那隻用的是它自己存下的 llm，改範本蓋不到；要它也換，對它本身 `aos req <根> agent llm set …`，或 `reseat`。**系統字（system）換不換得上要看它有沒有畫面**（12-13 實測）：沒畫面、一輪一輪的（fsm，或 eca 帶 `--fresh-each`）`agent system set` 下一輪就生效；有畫面的 eca 用 `--resume` 接同一段對話，系統字只在對話第一次開始時進去一次，`system set` 加重開畫面都**不會生效**，要 `reseat`（開一段新對話；工位與 notes.md、cabinet/ 留著）才換得上。員工已在跑時 `new`（不帶 `--go`）印的那行也是這樣說。
 
 ## 每封信一段新對話：`--fresh-each`
 
@@ -204,7 +204,7 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
 - `park <根> [--timeout S]`：對它 `agent ask --queue`（排在它手上那輪之後）一句固定的英文：把進度整理進 notes.md（2 KB 內）與 cabinet/、status 改成 idle, waiting、回一行 done。回了以後：fsm 型接著 `agent compact`（沒掛 compact 擴充就 warning 跳過）；eca 型**不從外面壓**，印一行 `compact it yourself: …`——畫面開著時投 `/compact` 會被 eca-a2a 第 8 條擋下、那輪卡住（洞 188），所以請人進畫面自己打 `/compact`。帳上加一行 `parked`。不停那隻 proc。沒在跑、沒答：error，不記 parked。
 - `fire <根> [--no-notes] [--timeout S]`：先做同樣的整理（`--no-notes` 跳過；沒答只印 warning，照樣停），再對它的 kernel `kernel kill <id>`，帳上加一行 `closed`，`occupant.json` 改 `left`。沒在跑的只記帳。
 - **fire 不刪任何東西**：工位（notes.md、cabinet/、status）與範本夾都留著。之後同名 `new --go` 就是把同一個人請回來：kernel 名單裡還有那隻（stopped），腳本改用 `kernel start <id>`，**對話**、信、system 與 llm 都是原來那份，筆記不被覆蓋。
-- `reseat <kernel> <部門>/<名字> [--model M] [--no-notes] [--timeout S]`：**換人坐**——同一個工位、同一個 proc 根（信箱地址不變，別人不用改通訊錄），**換一段新對話**。跟「同名再 hire」的差別：再 hire＝把同一段對話請回來；reseat＝新的一段，只靠 notes.md 與 cabinet/ 接手。快取冷了、對話太長時，這比壓縮便宜。步驟（每步印一行，前面是步驟號）：
+- `reseat <kernel> <部門>/<名字> [--model M] [--no-notes] [--timeout S]`：**換人坐**——同一個工位、同一個 proc 根（信箱地址不變，別人不用改通訊錄），**換一段新對話**。跟「同名再 hire」的差別：再 hire＝把同一段對話請回來；reseat＝新的一段，只靠 notes.md 與 cabinet/ 接手。快取冷了、對話太長時，這比壓縮便宜；有畫面的 eca 要換系統字也只有這條路（`system set` 蓋不到接續中的對話），reseat 會換一段新對話、工位與 notes.md、cabinet/ 留著。步驟（每步印一行，前面是步驟號）：
   1. 在跑而且沒給 `--no-notes`：送跟 fire 同一段收尾的話，等它答完。沒答：停在這步、沒停它也沒換對話；但那段收尾的話若已被收進它的對話（印的原因會說 `the wrap-up is in its history (message mN)`，mN 是那段話的編號），它還留在現任的 history 裡、之後可能照樣回——所以不說「什麼都沒動」。
   2. 在跑：`kernel kill`。
   3. 拿掉 `<根>/eca/session.json`（下一輪就是新對話）。
@@ -226,7 +226,7 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
 - **信任**：eca 的 cwd 是工位 `RUN/<kernel>/desks/…`，Claude Code 沒信任過那個夾時，第一次開畫面會停在信任詢問（洞 176、185），答之前畫面裡的 hook 不跑、外面的話投不進去。`-p` 那條路（沒開畫面時）不問。腳本不寫任何帳號設定；要人做的一步：用那個 kernel 的帳號，在 `RUN`（或 `RUN/<kernel>/desks`）開一次 Claude Code 答「信任」——底下的夾跟著信任（`eca.sh` 記過 `/tmp` 底下同樣的情形）；或第一次 `aos exec <根>/eca open -a` 時答一次。
 - **compact 後先讀 notes.md**：cwd 不在 repo，repo 的 `CLAUDE.md` 與 `.claude/settings.json`（壓縮後重讀）都不載入；現在只靠 system 第 4 段那句話（system 是 `--append-system-prompt` 帶進去的，壓縮後還在）。
 - **eca 從外面壓不了**（見上面 park）。
-- 員工的範本每次 `new` 都重做，但已經起過的那隻（包括 fire 後請回來的）用的是它自己存下的 system 與 llm，不會跟著範本換；要換用 `aos req <根> agent system set`、`agent llm set`（或 `reseat`，它會 system set）。
+- 員工的範本每次 `new` 都重做，但已經起過的那隻（包括 fire 後請回來的）用的是它自己存下的 system 與 llm，不會跟著範本換；要換：沒畫面一輪一輪的用 `aos req <根> agent system set`（下一輪生效）、`agent llm set`；**有畫面的 eca 要 `reseat`**（它開新對話、再 system set；對有畫面的只 `system set` 不會生效，見上面 llm 那條）。
 - **hook 也一樣**：給已經起過的 agent 換 hook，要對它本身下 `aos req <根> agent hook …`；只改範本夾的 `agent/hooks/` 對起過的那隻沒用（它的 hook 存在自己根底下，12-12 踩過）。
 - 換版的 `aos9-switch templates` 對有 `.hire` 的範本改叫 `aos9-hire remake`，不再重抄成通用的；remake 做不了時原樣留著（見上面「`.from` 與 `.hire`」）。
 - `--under` 不在跑時（沒給 `--go`）改讀它的 `kernel/registry.json` 判斷撞名；`--go` 一定要它在跑。

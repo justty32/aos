@@ -178,5 +178,65 @@ d = json.load(sys.stdin)
 assert d["verdict"] == "unknown" and d["exit"] == 3 and d["usage"]["readable"] is False and d["usage"]["error"] == "no screen open"
 ' && [ $rc = 3 ] && { pass=$((pass+1)); echo "ok   json unknown"; } || { fail=$((fail+1)); echo "FAIL json unknown: rc=$rc $j"; }
 
+# third round, point 1: a proc root that is missing or unlistable is unknown, not "0 agents, 0 suites, yes"
+usage 10 10
+newproc 1.2 16
+check proc-root-missing 3 "unknown: process table not readable (cannot read $T/no-such-proc: No such file or directory)" --proc-root "$T/no-such-proc"
+: > "$T/a-file"
+check proc-root-not-a-dir 3 "unknown: process table not readable (cannot read $T/a-file" --proc-root "$T/a-file" --what suite
+j=$($CO --proc-root "$T/no-such-proc" --json 2>&1); rc=$?
+echo "$j" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["verdict"] == "unknown" and d["exit"] == 3 and "no-such-proc" in d["proc_error"], d
+' && [ $rc = 3 ] && { pass=$((pass+1)); echo "ok   proc-root json"; } || { fail=$((fail+1)); echo "FAIL proc-root json: rc=$rc $j"; }
+usage 90 10
+check proc-root-missing-but-usage-no 1 "no: 5h window at 90%" --proc-root "$T/no-such-proc"
+usage 10 10
+
+# third round, point 2: only a process really running a suite counts (not an editor, pager or grep that names one)
+newproc 1.2 16
+proc 400 1 400 vim vim test.sh
+proc 401 1 401 less less test-x.sh
+proc 402 1 402 grep grep -n foo run.sh
+proc 403 1 403 sh sh -c "cd /x && ./test.sh"
+proc 404 1 404 cat cat run-all.sh
+check names-only-not-suites 0 "yes: can open 1 more (5h 10%, week 10%, 0 agents, 0 screens, 0 suites" --what suite
+proc 410 1 410 bash bash -x ./run.sh
+check bash-option-then-script 1 "no: 1 test suite(s) running (max 1)" --what suite
+newproc 1.2 16
+proc 411 1 411 test-x.sh ./test-x.sh --all
+check argv0-is-the-script 1 "no: 1 test suite(s) running (max 1)" --what suite
+newproc 1.2 16
+proc 412 1 412 python3 /usr/bin/python3 /usr/bin/pytest -q tests
+check python-pytest-script 1 "no: 1 test suite(s) running (max 1)" --what suite
+newproc 1.2 16
+proc 413 1 413 pytest /usr/bin/pytest tests
+check pytest-itself 1 "no: 1 test suite(s) running (max 1)" --what suite
+newproc 1.2 16
+proc 414 1 414 python3 /usr/bin/python3 -m pytest tests
+check python-m-pytest 1 "no: 1 test suite(s) running (max 1)" --what suite
+newproc 1.2 16
+proc 415 1 415 python3 /usr/bin/python3 -m http.server
+proc 416 1 416 python3 /usr/bin/python3 /x/test.sh-helper.py
+check python-other-not-suite 0 "0 suites" --what suite
+
+# third round, point 3: on a usage timeout the whole process group of the usage command goes (no grandchild left)
+cat > "$T/slow-usage" <<'EOF'
+#!/bin/sh
+sleep 300 &
+echo $! > "$(dirname "$0")/grandchild.pid"
+sleep 300
+EOF
+chmod +x "$T/slow-usage"
+newproc 1.2 16
+export POWER_USAGE_CMD="$T/slow-usage"
+check timeout-reported 3 "unknown: usage not readable (timed out after 1s)" --usage-timeout 1
+export POWER_USAGE_CMD="$T/fake-usage"
+gp=$(cat "$T/grandchild.pid" 2>/dev/null)
+sleep 0.3
+if [ -n "$gp" ] && ! kill -0 "$gp" 2>/dev/null; then pass=$((pass+1)); echo "ok   timeout kills the grandchild too"
+else fail=$((fail+1)); echo "FAIL timeout left grandchild $gp alive"; [ -n "$gp" ] && kill "$gp" 2>/dev/null; fi
+
 echo "passed $pass, failed $fail"
 [ $fail = 0 ]

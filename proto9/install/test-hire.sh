@@ -175,6 +175,9 @@ OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --nam
   && ok "4.12 new --go with the same names after fire: the same proc started again (kernel start; its history there), notes.md the same, a line hired" || no "4.12 hire back" "rc=$rc: $OUT"
 OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --go 2>&1); rc=$?
 [ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q 'is running under' && ok "4.13 new --go while it runs -> 2 (fire it first)" || no "4.13 running" "rc=$rc: $OUT"
+OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -F 'is running: ' | grep -qF "no screen and works one round at a time: aos req $R2 agent system set ... takes effect from its next round" && ! printf '%s\n' "$OUT" | grep -qF 'does NOT change' \
+  && ok "4.14 new (no --go) while an fsm runs: the line says system set takes effect from its next round (no screen)" || no "4.14 running fsm line" "rc=$rc: $OUT"
 
 echo; echo "# 5. the ledger: slots, --limit, fire of one not started"
 o1=$(hire new --kernel k2 --under "$K" --dept s --name a --job "$W/job.txt" 2>&1); c1=$(hire slots --kernel k2 | head -1)
@@ -198,6 +201,10 @@ OUT=$(AOS9_ROOT=$A "$HERE/aos9-switch" templates 2>&1); rc=$?
 OUT=$(hire new --kernel main --under "$K" --dept think --name rec --model haiku --job "$W/job.txt" --boss "$X" 2>&1); rc=$?
 [ $rc = 0 ] && five "$T/agent/system.md" && grep -q -- '--model haiku$' "$T/agent/llm" && printf '%s\n' "$OUT" | grep -q 'is running: only its template and desk were made again' \
   && [ "$("$AOS" req "$R" state)" = running ] && ok "6.3 new again (no --go) while it runs -> 0: the template made again (five parts, --model), nothing started or stopped" || no "6.3 remake" "rc=$rc: $OUT"
+# an eca with a screen resumes the same conversation: system set does not reach it, reseat does (12-13 measured)
+printf '%s\n' "$OUT" | grep -F 'is running: ' | grep -qF 'does NOT change it' && printf '%s\n' "$OUT" | grep -F 'is running: ' | grep -qF 'aos9-hire reseat main think/rec' \
+  && ! printf '%s\n' "$OUT" | grep -F 'is running: ' | grep -qF 'change them with aos req' \
+  && ok "6.3b the running eca with a screen: the line says agent system set does NOT change it and names aos9-hire reseat main think/rec (a new conversation; desk and notes stay)" || no "6.3b running line" "$OUT"
 
 echo; echo "# 8. the repo, names, --dry-run's list, real roots, the mail lines, --peer and the job's {{...}}"
 B=$(snap)
@@ -585,6 +592,10 @@ OUT=$(env -u AOS9_REPO "$HI" --root "$A" new --kernel k10 --under "$K" --dept kn
   && ok "11.7 refused (2, one error line, nothing written): --sub-model with a blank, --sub-model for an fsm, --commit relative, --commit with simple or fsm, --user-mail with a kind not known / 0 a day / under 100 characters / not N,C,KINDS, --userbox relative, product-lead for an fsm, --commit with no value; product-lead or --commit repo with the repo not given (guessed)" || no "11.7 refused" "$r"
 OUT=$(hire --dry-run new --kernel k10 --under "$K" --dept kn --name dry --sub-model opus --job "$W/job.txt" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^note: aos9-hire: --sub-model opus is not used by --block simple')" = 1 ] && ok "11.7b --sub-model with simple: taken, one note line (it asks its boss first; kept in .hire)" || no "11.7b simple sub-model" "rc=$rc: $OUT"
+B=$(snap)
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name nocom --block normal --commit "$W/no-such-dir" --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 2 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^error: aos9-hire: ')" = 1 ] && printf '%s\n' "$OUT" | grep -qF "no such folder" && ! printf '%s\n' "$OUT" | grep -q warning && [ "$(snap)" = "$B" ] \
+  && ok "11.7c --commit DIR with DIR missing: 2, one error line, nothing written (it used to warn and go on; an existing DIR is 11.4)" || no "11.7c commit missing" "rc=$rc: $OUT"
 S0=$(md5sum < "$TP/agent/system.md"); OUT=$(hire remake "$TP" 2>&1); rc=$?
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); [d.pop(k) for k in ("sub_model", "commit", "user_mail", "userbox")]; json.dump(d, open(sys.argv[1], "w"))' "$TP2.hire"
 OUT2=$(hire remake "$TP2" 2>&1); rc2=$?

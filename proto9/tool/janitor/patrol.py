@@ -41,7 +41,9 @@ DANGER = [
     ("git-reset-hard", re.compile(r"\bgit\s+reset\s+--hard\b")),
     ("git-clean", re.compile(r"\bgit\s+clean\b")),
 ]
-KEYLIKE = re.compile(r"[A-Za-z0-9_-]{20,}")
+# redaction: letters go to mail, so anything that could be a secret is masked (see redact)
+TGTOKEN = re.compile(r"\d{5,}:[A-Za-z0-9_-]{10,}")           # Telegram bot token shape: <bot id>:<secret>
+KEYRUN = re.compile(r"[A-Za-z0-9_+/=.-]{12,}")               # candidate runs; _mask_run decides (>= 20 chars)
 BASE = {"danger-queued": 90, "cwd-high": 70, "stuck-child": 50, "orphan": 40}
 EXPLAIN = {
     "cwd-high": "agent-launched shell/child sits in a too-high directory",
@@ -51,8 +53,31 @@ EXPLAIN = {
 }
 
 
+def _mask_run(m):
+    """One run of key-ish characters. Over-masking is the safe side; a path keeps its short segments so the command
+    stays readable: /home/u/aos9/scratch/x/<redacted>/run.sh."""
+    run = m.group(0)
+    pre = ""
+    # NAME=value or --opt=value: keep the name, judge the value (a short name only: a long one is a base64 body + "=")
+    kv = re.match(r"-{0,2}[A-Za-z_][A-Za-z0-9_-]{0,18}=(?=[^=])", run)
+    if kv:
+        pre, run = kv.group(0), run[kv.end():]
+    if len(run) < 20:
+        return pre + run
+    mixed = all(re.search(c, run) for c in ("[a-z]", "[A-Z]", "[0-9]"))
+    by_segment = "/".join("<redacted>" if len(s) >= 20 else s for s in run.split("/"))
+    if run[0] in "/.":                       # path-like: mask the long segments, unless it also looks like base64
+        return pre + ("<redacted>" if mixed and re.search(r"[+=]", run) else by_segment)
+    if "/" not in run:                       # one long word, base64 body, JWT: all of it
+        return pre + "<redacted>"
+    # a/b/c without a leading slash: a relative path, or base64 with slashes. + or =, or upper+lower+digit together,
+    # means base64: all of it. Otherwise a path.
+    return pre + ("<redacted>" if mixed or re.search(r"[+=]", run) else by_segment)
+
+
 def redact(s):
-    return KEYLIKE.sub("<redacted>", s)
+    s = TGTOKEN.sub("<redacted>", s)                          # bot id and secret are one thing: 123456789:AA...
+    return KEYRUN.sub(_mask_run, s)
 
 
 def read(path):

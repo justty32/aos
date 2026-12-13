@@ -849,6 +849,9 @@ def resolve_knobs(a, repo):
     c = a['commit']
     a['commit'] = (repo if lead else None) if c is None else None if c == 'no' else repo if c == 'repo' else \
         os.path.normpath(c)
+    if c not in (None, 'no', 'repo') and not os.path.isdir(a['commit']):
+        raise Bad(f'--commit {shown(a["commit"])}: no such folder (it must exist and be a git work tree; nothing was '
+                  f'made; "repo" means the --repo)', 2)
     if a['commit'] and not os.path.exists(os.path.join(a['commit'], '.git')):
         warn(f'--commit {a["commit"]}: no git work tree there now')
     return a
@@ -1086,8 +1089,16 @@ def s_new(ctx, args):
         if not has_open:
             append_slot(ctx, a['kernel'], row)
         if running:
+            reseat = f'aos9-hire reseat {a["kernel"]} {a["dept"]}/{a["name"]}'
+            if a['kind'] == 'fsm' or a['fresh_each']:
+                how = (f'it has no screen and works one round at a time: aos req {proot} agent system set ... '
+                       f'takes effect from its next round')
+            else:
+                how = (f'it has a screen that resumes the same conversation, and the system text goes in only when a '
+                       f'conversation first starts: agent system set (and reopening the screen) does NOT change it; '
+                       f'run {reseat} (a new conversation; its desk and notes stay)')
             say(f'{pid_} is running: only its template and desk were made again; the running one keeps its own '
-                f'system, llm and tools (saved in its root; change them with aos req {proot} agent system set ...)')
+                f'system, llm and tools (saved in its root). To change them: {how}')
             return 0
         if back:
             say(f'{pid_} was here before (stopped): starting it again brings it back with its memory')
@@ -1109,7 +1120,8 @@ def s_new(ctx, args):
         put_root(made + [os.path.join(tdir, 'agent', 'system.md'), tdir + '.hire'], proot, row['root'])
         warn(f'the kernel gave {row["root"]}, not {proot}: written into {", ".join(made) or "no file of the desk"} '
              f'and the template; the running one has the old root in its system text (aos req {row["root"]} agent '
-             f'system set ...)')
+             f'system set ... works from its next round for one without a screen; one with a screen needs aos9-hire '
+             f'reseat)')
     try:
         if row['root'] != proot or not has_open:
             append_slot(ctx, a['kernel'], row)

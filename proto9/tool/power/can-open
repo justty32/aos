@@ -8,8 +8,10 @@ Inputs (all read-only):
   agents  top-level `claude` processes (argv[0] basename claude, not --chrome-native-host, parent not claude) of this
           account (CLAUDE_CONFIG_DIR last segment; unset = .claude). Non-screens (-p/--print) count against the limit;
           interactive screens are shown as `screens N` only; unreadable environ = unknown-owner, not counted.
-  suites  distinct process groups holding a process whose interpreter/script word (argv[0..2]) is run.sh, test.sh,
-          test-*.sh, run-*.sh or pytest (or `-m pytest`).
+  suites  distinct process groups holding a process that really runs a suite: argv[0] is run.sh, test.sh, test-*.sh,
+          run-*.sh or pytest itself, or a shell/python whose first non-option word is such a script (or python -m
+          pytest). `vim test.sh`, `less test-x.sh`, `grep run.sh ...` are not suites.
+  proc table  --proc-root missing or unlistable = unknown (exit 3) with the reason, never "0 agents, 0 suites".
   load    1-minute value of /proc/loadavg against the CPU count.
 Exit codes: 0 yes, 1 no, 2 bad usage, 3 unknown (usage unreadable, and nothing else says no).
 """
@@ -19,6 +21,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -37,13 +40,17 @@ def read(path, mode='r'):
         return None
 
 
+class ProcUnreadable(Exception):
+    """The process table (--proc-root) is missing or cannot be listed: counts would be zero by mistake, not by fact."""
+
+
 def scan_procs(proc_root):
     """-> [{pid, ppid, pgrp, comm, argv}] for every readable numeric dir under proc_root."""
     out = []
     try:
         names = os.listdir(proc_root)
-    except OSError:
-        return out
+    except OSError as e:
+        raise ProcUnreadable(f'cannot read {proc_root}: {e.strerror or e}')
     for n in names:
         if not n.isdigit():
             continue
@@ -106,11 +113,29 @@ def count_agents(procs, proc_root, base):
     return c
 
 
+INTERPRETERS = {'sh', 'bash', 'zsh', 'dash', 'ksh', 'ash'}
+
+
 def is_suite(p):
-    a = p['argv'][:3]
-    if any(SUITE_WORD.match(os.path.basename(w)) for w in a):
+    """Really executing a suite: argv[0] is the script itself (run.sh, test-x.sh, pytest), or a shell/python whose first
+    non-option word is that script, or python -m pytest. An editor, pager or grep that merely names test.sh is not."""
+    a = p['argv']
+    if not a:
+        return False
+    first = os.path.basename(a[0])
+    if SUITE_WORD.match(first):
         return True
-    return 'pytest' in a[1:3] and a[0:1] and os.path.basename(a[0]).startswith('python') and '-m' in a
+    shell, py = first in INTERPRETERS, first.startswith('python')
+    if not (shell or py):
+        return False
+    i = 1
+    while i < len(a) and a[i].startswith('-') and a[i] != '-':
+        if a[i] == '-c' and shell:          # sh -c "text": the text is not a script name
+            return False
+        if a[i] == '-m' and py:
+            return i + 1 < len(a) and a[i + 1].split('.')[0] == 'pytest'
+        i += 1
+    return i < len(a) and bool(SUITE_WORD.match(os.path.basename(a[i])))
 
 
 def count_suites(procs, self_pid):
@@ -178,16 +203,24 @@ def read_usage(root, timeout):
     if os.path.isdir(os.path.join(home, 'bin')):
         env.setdefault('AOS_HOME', home)
         env['PATH'] = os.path.join(home, 'bin') + os.pathsep + env.get('PATH', '')
+    # own session: on a timeout the whole process group goes, so no grandchild of the usage command is left behind
     try:
-        p = subprocess.run(cmd + [root], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           timeout=timeout, env=env)
-    except subprocess.TimeoutExpired:
-        u['error'] = f'timed out after {timeout:g}s'
-        return u
+        p = subprocess.Popen(cmd + [root], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             env=env, start_new_session=True)
     except OSError as e:
         u['error'] = f'cannot run eca-usage: {e}'
         return u
-    out, err = p.stdout.decode('utf-8', 'replace').strip(), p.stderr.decode('utf-8', 'replace').strip()
+    try:
+        raw_out, raw_err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)    # p has not been reaped, so its pid is still the group's id
+        except OSError:
+            pass
+        p.communicate()
+        u['error'] = f'timed out after {timeout:g}s'
+        return u
+    out, err = raw_out.decode('utf-8', 'replace').strip(), raw_err.decode('utf-8', 'replace').strip()
     if p.returncode != 0:
         why = re.sub(r'^error:\s*', '', err.splitlines()[-1] if err else f'exit {p.returncode}')
         u['error'] = re.split(r'\s*[;(]', why)[0].strip()[:90]
@@ -285,11 +318,17 @@ def main(argv):
         time.sleep(a.watch)
         usage = read_usage(root, a.usage_timeout)
         watch = watch_rates(first, usage, time.monotonic() - t0)
-    procs = scan_procs(a.proc_root)
+    proc_error = None
+    try:
+        procs = scan_procs(a.proc_root)
+    except ProcUnreadable as e:
+        procs, proc_error = [], str(e)
     c = count_agents(procs, a.proc_root, base)
     agents, suites = c['agents'], count_suites(procs, os.getpid())
     load, cpus = machine(a.proc_root)
     verdict, more, reason = decide(a, usage, agents, suites, load, cpus)
+    if proc_error and verdict != 'no':     # a "no" from the usage windows stands; a "yes" built on zero counts does not
+        verdict, more, reason = 'unknown', 0, proc_error
 
     h, w = usage['five_hour'], usage['week']
     pct = lambda x: fmt(x['used_pct']) + '%' if x else 'n/a'
@@ -299,6 +338,8 @@ def main(argv):
         line = f'yes: can open {more} more ({stats})'
     elif verdict == 'no':
         line = f'no: {reason}'
+    elif proc_error:
+        line = f'unknown: process table not readable ({reason}) — decide yourself'
     else:
         line = f'unknown: usage not readable ({reason}); {counts}, {suites} suites — decide yourself'
     rc = {'yes': 0, 'no': 1, 'unknown': 3}[verdict]
@@ -309,7 +350,7 @@ def main(argv):
             'verdict': verdict, 'exit': rc, 'what': a.what, 'can_open_more': more if verdict != 'no' else 0,
             'reason': reason or None, 'line': line, 'account': a.account, 'eca_root': root,
             'usage': usage, 'agents': agents, 'screens': c['screens'], 'unknown_owner': c['unknown_owner'],
-            'other_accounts': c['other'], 'config_dir_base': base, 'watch': watch, 'suites': suites, 'load1': load, 'cpus': cpus,
+            'other_accounts': c['other'], 'config_dir_base': base, 'proc_error': proc_error, 'watch': watch, 'suites': suites, 'load1': load, 'cpus': cpus,
             'limits': {'max_5h_pct': a.max_5h, 'max_week_pct': a.max_week, 'max_agents': a.max_agents,
                        'max_suites': a.max_suites}}, ensure_ascii=False))
     else:
