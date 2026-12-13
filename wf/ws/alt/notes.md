@@ -2,18 +2,19 @@
 
 ← [地盤](README.md)
 
-## 現在（12-13 20:45）
+## 現在（12-13 21:55）
 
 - **活樹**：20:28 換好了（`home -> home-20261213`＝`24dc9fcc0c`，`conf` 排法；`src`、`run/src*`、`var` 都沒了）。我的範本在 `~/aos9/conf/alt/main`。我的對話接著走；沒有畫面時，信是不開畫面處理的。
 - **今晚 23:00 的 push 由 main/main 做**（只 aos）。我今晚交的都在線 `alt-office-1213`。
 - **任務 1（第 588 段：公司 WSL）交了**：`wf/ws/cmain/`（`README.md`、`01-setup.md`、`02-handoff.md`）、`wf/ws/calt/README.md`（`3a620ee26`、`20073e070`、`4ef648828`）。他 12-14 在公司照 `01-setup.md` 做。計畫、兩次審查、試做輸出在 `~/aos9/persist/company/tasks/016-office-wsl/`。**沒在真的 WSL 跑過。** 回家後要看：他照做時哪一步不同（cmain/main 會寫進 `wf/workflows/dev-env.md`）。
 - **任務 2（第 590～592 段：備料）第一版交了**：`tasks/017-prep/alt-think.md`＋`evidence.md`，已告訴 main/main。還可以做：小實驗（不給／全給／少而準）。
 - **任務 4（第 595、596 段；信 441 留著）三塊都交了**：① 掛樹與看對話進了公司那頁（`4ef648828`）；③ 一千人量了；② 五個詞的現況與邊緣狀況。都在 `~/aos9/persist/company/tasks/018-scale/`（`alt-page.md` 給他的一頁、`numbers.md`、`concepts.md`），20:45 前都寄了 main/main（信 445～447）。沒做的：多層部門的量測、睡著再醒快取熱不熱。
-- **工位亂套（12-13 21:58 前後他在 main 的畫面說「整個亂套。讓alt多想想」；信 449 留著）**：只讀只想，21:42 回了 main/main（信 450）：一頁 `tasks/020-desks/alt-page.md`、對照表 `evidence.md`。四個位置、兩題沒定（「部門」兩個意思、窗口算不算員工）。**我欠的：地盤圖寫著的「工位搬到 run 的做法 alt 寫一頁」一直沒寫**——等他對收法說話後寫。沒有他的話不搬任何東西。
+- **工位亂套（12-13 21:31～21:33 他在 main 的畫面說（第 609、610 段）「整個亂套。讓alt多想想」；信 449 留著）**：只讀只想，21:42 回了 main/main（信 450）：一頁 `tasks/020-desks/alt-page.md`、對照表 `evidence.md`。四個位置、兩題沒定（「部門」兩個意思、窗口算不算員工）。**我欠的：地盤圖寫著的「工位搬到 run 的做法 alt 寫一頁」一直沒寫**——等他對收法說話後寫。沒有他的話不搬任何東西。想的時候照**新的 park**（`tasks/019-sleep-wake/plan.md`，21:45 派出實作、只改 repo：park 收尾後真的睡、行程收掉、工位留著；fire 連睡著的也收；信會請 kernel 叫醒）。
+- **mail 規範版號（信 452 留著，21:55 回了）**：main/main 那句（第 5 條：信會請 kernel 叫醒）先進、拿 0.8.0；我的底稿接 0.9.0、不併。**我的底稿過期了要重寫**：`tasks/005-namespace/spec-draft-merged.md` 寫的是乙之前的程式（跑 `door/.exec`），乙的條文只有 `plan-b.md` 第 6 節草稿；kernel 那節的 0.7.0 已被用掉，namespace 第 35～43 條要改接 0.8.0。估半天，排在工位那件之後，不是今晚。
 - **任務 3（第 593 段：整理工位）**：這一版就是（12-13 20:40 換進來，`6e51121fc`）。舊路徑、拿不準的項目見 [02](notes/02-還開著的事.json)；下次收工再整理一次。
 - **push 之後可清的暫存**（不必問）：`/tmp/aos9-015`、`/tmp/aos9-016`、`~/.aos/scratch/office-1213`、`o12`、`alt-desk-1213`、`alt-scale-1213`、`~/aos9/scratch/alt-office-1213`。裡面沒有在跑的東西。
 - 其餘排著的（arc 搬進 run、護欄第 ② 層、實驗一下一輪、H1…）在 02，都不是今晚。main/main 20:28 說 arc 搬進 `run/arc`、開護欄 mode 可以排了。
-- 每個回合開頭看一眼他的新話：`proto9/tool/quotes/quotes get <最新段號>`（現在到 596）。寫時間前先 `date`。
+- 每個回合開頭看一眼他的新話：`proto9/tool/quotes/quotes get <最新段號>`（現在到 610）。寫時間前先 `date`。
 
 ## 目錄
 
