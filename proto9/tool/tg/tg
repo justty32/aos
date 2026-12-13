@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# tg: the user's Telegram bot as a way between him and aos (user 12-13 paragraphs 529-531): send him a short message with
-# option buttons, and bring what he taps or types back as aos mail from his mailbox agent. Standard library only.
+# tg: the user's Telegram bot as a way between him and aos (user 12-13 paragraphs 529-531), hung on his mailbox agent: mail
+# to that mailbox shows up in his Telegram, and what he taps or types back goes out from it as aos mail. Standard library only.
 """usage: tg [--env FILE] [--state DIR] COMMAND ...
 
   setup [--wait S]            wait (default 300 s) for the first /start sent to the bot, show who sent it, and write that
@@ -9,15 +9,25 @@
                               send the text on stdin (with T as a bold first line) to the user's chat; each --opt is a
                               button under it; K names the question (default: a number that counts up) and comes back
                               with the answer; more than 1000 characters is refused unless --long (user: "一千字最多了")
+  inbox [--box ROOT] [--every S] [--once] [--all]
+                              every S seconds (default 20) list the mailbox of ROOT (default $AOS_TG_FROM, his mailbox
+                              agent) and send each received letter not sent before to his chat (key m<n>, n = the
+                              letter's number; a "decide" list of strings in the letter becomes buttons). Only lists:
+                              no show, no rm, nothing marked seen. The first run takes the letters already there as sent
+                              (--all: send those too)
   poll [--once] [--to ROOT] [--from ROOT]
                               keep asking the bot for what is new; a tapped button or a typed line becomes one aos mail
-                              from ROOT (--from, default $AOS_TG_FROM, the user's mailbox agent) to ROOT (--to, default
-                              $AOS_TG_TO), topic "tg"; a tapped button is also marked on the message itself
+                              from ROOT (--from, default $AOS_TG_FROM). An answer to a letter inbox sent (a button on it,
+                              or Telegram's "reply" to it) goes to that letter's sender (send --re n, status DONE); the
+                              rest goes to ROOT (--to, default $AOS_TG_TO), status REQUEST, topic "tg"
+  serve [--to ROOT] [--from ROOT] [--box ROOT] [--every S] [--once] [--all]
+                              poll and inbox in one process (--box defaults to --from)
   me                          ask the bot who it is (checks the token); prints the bot's name, never the token
 
 The env file (default ~/aos9/persist/company/user-contact.env, mode 0600, never in git) holds AOS_TG_TOKEN and, after
-setup, AOS_TG_CHAT; AOS_TG_TO / AOS_TG_FROM may be there too. State (the update offset, the question counter, a log)
-is kept in DIR (default ~/aos9/persist/company/tg). The token is never printed, logged or put into an error message."""
+setup, AOS_TG_CHAT; AOS_TG_TO / AOS_TG_FROM may be there too. State (the update offset, the question counter, the letters
+sent, a log) is kept in DIR (default ~/aos9/persist/company/tg). The token is never printed, logged or put into an error
+message. TG_API_BASE (environment; for tests only) replaces https://api.telegram.org."""
 import argparse
 import json
 import os
@@ -33,6 +43,7 @@ STATE_DEFAULT = "~/aos9/persist/company/tg"
 LIMIT = 1000            # characters in one message (user 12-13 paragraph 529)
 TG_HARD = 4096          # Telegram's own limit for one text message
 POLL_S = 50             # long poll, seconds
+VIA = "（經 tg 工具轉成信；不是他在畫面上打的字）"
 
 
 def die(msg, code=1):
@@ -58,11 +69,12 @@ def read_env(path):
 class Bot:
     def __init__(self, token):
         self._t = token
+        self._base = os.environ.get("TG_API_BASE") or "https://api.telegram.org"
 
     def call(self, method, _http=30, **params):
         data = urllib.parse.urlencode({k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)
                                        for k, v in params.items() if v is not None}).encode()
-        req = urllib.request.Request("https://api.telegram.org/bot%s/%s" % (self._t, method), data=data)
+        req = urllib.request.Request("%s/bot%s/%s" % (self._base.rstrip("/"), self._t, method), data=data)
         try:
             with urllib.request.urlopen(req, timeout=_http) as r:
                 out = json.load(r)
@@ -93,15 +105,19 @@ def read_int(path, default=0):
 
 
 def write_text(path, text):
-    tmp = path + ".tmp"
+    tmp = "%s.tmp%d" % (path, os.getpid())     # a name of its own: poll and inbox may run as two processes
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
         f.write(text)
     os.replace(tmp, path)
 
 
+def append_line(sdir, name, line):
+    with open(os.open(state_file(sdir, name), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
 def log(sdir, line):
-    with open(os.open(state_file(sdir, "log"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
-        f.write(time.strftime("%Y-%m-%dT%H:%M:%S ") + line.replace("\n", " ")[:300] + "\n")
+    append_line(sdir, "log", time.strftime("%Y-%m-%dT%H:%M:%S ") + line.replace("\n", " ")[:300])
 
 
 def who(chat_or_user):
@@ -110,6 +126,39 @@ def who(chat_or_user):
     if chat_or_user.get("username"):
         name += " (@%s)" % chat_or_user["username"]
     return name or "?"
+
+
+def one_line(t, n=120):
+    """a mail title: one line, control characters as blanks (mail 0.7.0 rule 2), at most n characters"""
+    t = t if isinstance(t, str) else json.dumps(t, ensure_ascii=False)
+    return "".join(c if c.isprintable() else " " for c in t).strip()[:n] or "?"
+
+
+def short_name(root):
+    """mail rule 9's short name: the part before the first kernel/procs, then the part after each kernel/procs
+    (/.../run/main/kernel/procs/repo-aos/kernel/procs/main -> main/repo-aos/main); with no kernel/procs, the last two"""
+    if not isinstance(root, str) or not root:
+        return "?"
+    parts = [p for p in root.split("/") if p]
+    out, i = [], 0
+    while i < len(parts):
+        if parts[i:i + 2] == ["kernel", "procs"]:
+            if not out and i > 0:
+                out.append(parts[i - 1])
+            if i + 2 < len(parts):
+                out.append(parts[i + 2])
+            i += 3
+        else:
+            i += 1
+    return "/".join(out) if out else "/".join(parts[-2:])
+
+
+def bold(title):
+    return [{"type": "bold", "offset": 0, "length": len(title.encode("utf-16-le")) // 2}] if title else None
+
+
+def record_asked(sdir, d):
+    append_line(sdir, "asked.jsonl", json.dumps(d, ensure_ascii=False))
 
 
 def cmd_me(a, env, bot):
@@ -142,6 +191,11 @@ def cmd_setup(a, env, bot):
     die("nobody sent /start in time")
 
 
+def buttons(key, opts):
+    return {"inline_keyboard": [[{"text": "%d. %s" % (i + 1, o), "callback_data": "%s|%d" % (key, i + 1)}]
+                                for i, o in enumerate(opts)]} if opts else None
+
+
 def cmd_send(a, env, bot):
     chat = env.get("AOS_TG_CHAT") or die("AOS_TG_CHAT not set (run: tg setup)", 2)
     body = sys.stdin.read().strip()
@@ -160,24 +214,176 @@ def cmd_send(a, env, bot):
         key = str(n)
     if len(key.encode()) > 24 or any(c in key for c in "|\n"):
         die("--key: at most 24 bytes, no | or newline", 2)
-    ents = [{"type": "bold", "offset": 0, "length": len(a.title.strip().encode("utf-16-le")) // 2}] if a.title else None
-    markup = None
-    if a.opt:
-        if len(a.opt) > 8:
-            die("at most 8 options", 2)
-        markup = {"inline_keyboard": [[{"text": "%d. %s" % (i + 1, o), "callback_data": "%s|%d" % (key, i + 1)}]
-                                      for i, o in enumerate(a.opt)]}
-    r = bot.call("sendMessage", chat_id=chat, text=text, entities=ents, reply_markup=markup,
-                 link_preview_options={"is_disabled": True})
-    asked = {"key": key, "message_id": r["message_id"], "title": a.title or "", "opts": a.opt or [], "at": int(time.time())}
-    with open(os.open(state_file(a.state, "asked.jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a",
-              encoding="utf-8") as f:
-        f.write(json.dumps(asked, ensure_ascii=False) + "\n")
+    if a.opt and len(a.opt) > 8:
+        die("at most 8 options", 2)
+    r = bot.call("sendMessage", chat_id=chat, text=text, entities=bold(a.title.strip() if a.title else ""),
+                 reply_markup=buttons(key, a.opt), link_preview_options={"is_disabled": True})
+    record_asked(a.state, {"key": key, "message_id": r["message_id"], "title": a.title or "", "opts": a.opt or [],
+                           "at": int(time.time())})
     log(a.state, "send: key %s, %d chars, %d option(s)" % (key, len(text), len(a.opt or [])))
     print("sent %s (%d characters, %d option(s))" % (key, len(text), len(a.opt or [])))
 
 
-def asked_of(sdir, key):
+# ---- inbox: the mailbox of his mailbox agent -> his chat ----
+
+def aos_env():
+    return {k: v for k, v in os.environ.items() if not (k.startswith("AOS_") and k != "AOS_HOME") and not k.startswith("CLAUDE_CODE_")}
+
+
+def mail_ls(box):
+    """the letters in box's mailbox, as `agent mail ls -a -j` gives them (one JSON object a line); raises RuntimeError"""
+    try:
+        p = subprocess.run(["aos", "req", box, "agent", "mail", "ls", "-a", "-j"], env=aos_env(), capture_output=True,
+                           timeout=60, stdin=subprocess.DEVNULL)
+    except Exception as e:
+        raise RuntimeError("mail ls: %s" % type(e).__name__) from None
+    if p.returncode != 0:
+        raise RuntimeError("mail ls: rc=%d %s" % (p.returncode, (p.stdout + p.stderr).decode(errors="replace").strip()[:160]))
+    rows = []
+    for line in p.stdout.decode("utf-8", "replace").splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict) and isinstance(d.get("n"), int):
+            rows.append(d)
+    return rows
+
+
+def letter_message(l):
+    """(text, title shown bold, options) for one received letter: 〔status〕 title / sender's short name / text"""
+    head = "〔%s〕 %s" % (one_line(l.get("status"), 20), one_line(l.get("title"), 200))
+    line2 = short_name(l.get("from"))
+    if isinstance(l.get("topic"), str) and l["topic"].strip():
+        line2 += " [%s]" % one_line(l["topic"], 80)
+    body = l.get("text", "")
+    body = (body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)).strip()
+    top = head + "\n" + line2
+    text = top + ("\n\n" + body if body else "")
+    if len(text) > LIMIT:
+        note = "\n\n（全文 %d 字，已截短；回這則問寄件人要全文）" % len(body)
+        text = top + "\n\n" + body[:max(0, LIMIT - len(top) - 2 - len(note))].rstrip() + note
+    dec = l.get("decide")
+    opts = [one_line(o, 60) for o in dec if isinstance(o, str) and o.strip()][:8] if isinstance(dec, list) else []
+    return text, head, opts
+
+
+class Inbox:
+    def __init__(self, a, chat, box):
+        self.a, self.chat, self.box = a, chat, box
+        self.path = state_file(a.state, "forwarded.json")
+        self.bad = {}           # n -> times Telegram refused it (HTTP 400); given up after 3
+        self.last_err = None
+
+    def load(self):
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                d = json.load(f)
+            return d if isinstance(d, dict) and isinstance(d.get("boxes"), dict) else {"boxes": {}}
+        except (FileNotFoundError, ValueError):
+            return None
+
+    def save(self, d):
+        write_text(self.path, json.dumps(d, ensure_ascii=False) + "\n")
+
+    def round(self, bot):
+        """one look at the mailbox; returns how many letters went to his chat"""
+        try:
+            rows = [r for r in mail_ls(self.box) if r.get("dir") == "in"]
+        except RuntimeError as e:
+            if str(e) != self.last_err:     # once per kind of failure, not every S seconds
+                log(self.a.state, "inbox: %s" % e)
+            self.last_err = str(e)
+            return 0
+        self.last_err = None
+        d = self.load()
+        first = d is None or self.box not in d["boxes"]
+        d = d or {"boxes": {}}
+        have = {r["n"] for r in rows}
+        done = set(n for n in d["boxes"].get(self.box, []) if n in have)    # numbers are never used again: keep those still there
+        if first and not self.a.all:
+            d["boxes"][self.box] = sorted(have)
+            self.save(d)
+            log(self.a.state, "inbox: first run, %d letter(s) already there taken as sent" % len(have))
+            return 0
+        if d["boxes"].get(self.box) != sorted(done):
+            d["boxes"][self.box] = sorted(done)
+            self.save(d)
+        sent = 0
+        for r in sorted(rows, key=lambda r: r["n"]):
+            if r["n"] in done:
+                continue
+            n, key = r["n"], "m%d" % r["n"]
+            text, head, opts = letter_message(r)
+            try:
+                m = bot.call("sendMessage", chat_id=self.chat, text=text, entities=bold(head), reply_markup=buttons(key, opts),
+                             link_preview_options={"is_disabled": True})
+            except RuntimeError as e:
+                log(self.a.state, "inbox: letter %d not sent: %s" % (n, e))
+                if ": HTTP 400" not in str(e):
+                    break           # the network or Telegram: try again next round
+                self.bad[n] = self.bad.get(n, 0) + 1
+                if self.bad[n] < 3:
+                    continue
+                log(self.a.state, "inbox: letter %d given up after 3 refusals" % n)
+            else:
+                record_asked(self.a.state, {"key": key, "message_id": m["message_id"], "title": one_line(r.get("title"), 200),
+                                            "opts": opts, "at": int(time.time()), "box": self.box, "n": n,
+                                            "from": r.get("from"), "reply_to": r.get("reply_to"), "topic": r.get("topic")})
+                log(self.a.state, "inbox: letter %d sent as %s, %d chars, %d option(s)" % (n, key, len(text), len(opts)))
+                sent += 1
+            done.add(n)
+            d["boxes"][self.box] = sorted(done)
+            self.save(d)
+        return sent
+
+
+# ---- poll: his taps and lines -> aos mail ----
+
+def mail_send(a, args, text):
+    """aos req <--from> agent mail send ARGS with text on stdin; (ok, what it printed)"""
+    try:
+        p = subprocess.run(["aos", "req", getattr(a, "from"), "agent", "mail", "send"] + args, input=text.encode(),
+                           env=aos_env(), capture_output=True, timeout=60)
+    except Exception as e:
+        return False, type(e).__name__
+    return p.returncode == 0, "rc=%d %s" % (p.returncode, (p.stdout + p.stderr).decode(errors="replace").strip()[:200])
+
+
+def deliver(a, title, text):
+    """one aos mail from the user's mailbox agent to --to; True when it went"""
+    if not (a.to and getattr(a, "from")):
+        log(a.state, "deliver: no --to/--from, kept in the log only: " + title)
+        return False
+    ok, said = mail_send(a, ["--to", a.to, "--status", "REQUEST", "--topic", "tg", one_line(title)], text)
+    if not ok:
+        log(a.state, "deliver: %s: %s" % (said, title))
+    return ok
+
+
+def answer(a, q, title, text):
+    """an answer to letter q["n"] (sent to his chat by inbox) back to its sender: --re n, or, when that letter is no longer
+    in the mailbox, --to its reply_to or from; True when it went"""
+    if not getattr(a, "from"):
+        log(a.state, "answer: no --from, kept in the log only: " + title)
+        return False
+    ok, said = mail_send(a, ["--re", str(q["n"]), "--status", "DONE", one_line(title)], text)
+    if ok:
+        return True
+    to = q.get("reply_to") if isinstance(q.get("reply_to"), str) and q["reply_to"].startswith("/") else q.get("from")
+    if "--re" not in said or not (isinstance(to, str) and to.startswith("/")):
+        log(a.state, "answer: letter %s: %s" % (q["n"], said))      # not the --re refusal: it may be in, not sent twice
+        return False
+    log(a.state, "answer: letter %s no longer there, sending with --to" % q["n"])
+    topic = q.get("topic") if isinstance(q.get("topic"), str) and q["topic"].strip() else "tg"
+    ok, said = mail_send(a, ["--to", to, "--status", "DONE", "--topic", one_line(topic, 80), one_line(title)],
+                         "回你的信：〈%s〉\n%s" % (q.get("title", "?"), text))
+    if not ok:
+        log(a.state, "answer: letter %s with --to: %s" % (q["n"], said))
+    return ok
+
+
+def asked_by(sdir, field, value):
     found = None
     try:
         with open(state_file(sdir, "asked.jsonl"), encoding="utf-8") as f:
@@ -186,28 +392,15 @@ def asked_of(sdir, key):
                     d = json.loads(line)
                 except ValueError:
                     continue
-                if d.get("key") == key:
+                if d.get(field) == value:
                     found = d
     except FileNotFoundError:
         pass
     return found
 
 
-def deliver(a, title, text):
-    """one aos mail from the user's mailbox agent to --to; True when it went"""
-    if not (a.to and getattr(a, "from")):
-        log(a.state, "deliver: no --to/--from, kept in the log only: " + title)
-        return False
-    env = {k: v for k, v in os.environ.items() if not (k.startswith("AOS_") and k != "AOS_HOME") and not k.startswith("CLAUDE_CODE_")}
-    try:
-        p = subprocess.run(["aos", "req", getattr(a, "from"), "agent", "mail", "send", "--to", a.to, "--status", "REQUEST",
-                            "--topic", "tg", title[:120]], input=text.encode(), env=env, capture_output=True, timeout=60)
-    except Exception as e:
-        log(a.state, "deliver: failed (%s): %s" % (type(e).__name__, title))
-        return False
-    if p.returncode != 0:
-        log(a.state, "deliver: rc=%d %s: %s" % (p.returncode, p.stdout.decode(errors="replace")[:120], title))
-    return p.returncode == 0
+def is_letter(q):
+    return bool(q) and str(q.get("key", "")).startswith("m") and isinstance(q.get("n"), int)
 
 
 def handle(a, bot, chat, u):
@@ -219,11 +412,15 @@ def handle(a, bot, chat, u):
         if key == "done":       # the tick left on an answered message: tapping it again says nothing new
             bot.call("answerCallbackQuery", callback_query_id=cq["id"], text="這題已經答過了")
             return
-        q = asked_of(a.state, key) or {}
+        q = asked_by(a.state, "key", key) or {}
         opts = q.get("opts") or []
         label = opts[int(num) - 1] if num.isdigit() and 0 < int(num) <= len(opts) else "?"
-        ok = deliver(a, "[tg %s] 選 %s：%s" % (key, num, label),
-                     "董事長在 Telegram 點了按鈕。\n題目：%s\n選項 %s：%s\n（經 tg 工具轉成信；不是他在畫面上打的字）" % (q.get("title", "?"), num, label))
+        if is_letter(q):
+            ok = answer(a, q, "[tg] 選 %s：%s" % (num, label),
+                        "董事長在 Telegram 對你的信〈%s〉點了按鈕。\n選項 %s：%s\n%s" % (q.get("title", "?"), num, label, VIA))
+        else:
+            ok = deliver(a, "[tg %s] 選 %s：%s" % (key, num, label),
+                         "董事長在 Telegram 點了按鈕。\n題目：%s\n選項 %s：%s\n%s" % (q.get("title", "?"), num, label, VIA))
         bot.call("answerCallbackQuery", callback_query_id=cq["id"], text=("收到：%s" % label) if ok else "收到，但轉給 aos 失敗，請再按一次或直接講")
         if ok:
             try:    # show the choice on the message and take the buttons away
@@ -244,52 +441,69 @@ def handle(a, bot, chat, u):
         return
     if text.startswith("/start"):
         return
-    re_key = ""
     rm = m.get("reply_to_message")
-    if rm:
-        try:
-            with open(state_file(a.state, "asked.jsonl"), encoding="utf-8") as f:
-                for line in f:
-                    d = json.loads(line)
-                    if d.get("message_id") == rm.get("message_id"):
-                        re_key = d.get("key", "")
-        except (FileNotFoundError, ValueError):
-            pass
+    q = asked_by(a.state, "message_id", rm.get("message_id")) if rm else None
     first = text.strip().splitlines()[0][:60]
-    ok = deliver(a, "[tg%s] %s" % ((" " + re_key) if re_key else "", first),
-                 "董事長在 Telegram 打的字%s（逐字）：\n%s\n（經 tg 工具轉成信；不是他在畫面上打的字）" % (("，回的是第 %s 題" % re_key) if re_key else "", text))
+    if is_letter(q):
+        ok = answer(a, q, "[tg] %s" % first,
+                    "董事長在 Telegram 回你的信〈%s〉（逐字）：\n%s\n%s" % (q.get("title", "?"), text, VIA))
+        to = "letter %s" % q["n"]
+    else:
+        re_key = (q or {}).get("key", "")
+        ok = deliver(a, "[tg%s] %s" % ((" " + re_key) if re_key else "", first),
+                     "董事長在 Telegram 打的字%s（逐字）：\n%s\n%s" % (("，回的是第 %s 題" % re_key) if re_key else "", text, VIA))
+        to = "--to"
     if not ok:
         bot.call("sendMessage", chat_id=chat, text="aos：收到了，但轉給 aos 失敗（已記在本機 log）。")
-    log(a.state, "text: %d chars delivered=%s" % (len(text), ok))
+    log(a.state, "text: %d chars to %s delivered=%s" % (len(text), to, ok))
 
 
-def cmd_poll(a, env, bot):
-    chat = env.get("AOS_TG_CHAT") or die("AOS_TG_CHAT not set (run: tg setup)", 2)
-    a.to = a.to or env.get("AOS_TG_TO")
-    setattr(a, "from", getattr(a, "from") or env.get("AOS_TG_FROM"))
+def poll_once(a, bot, chat, timeout):
+    """one getUpdates (long poll up to timeout s) and what came; returns how many updates; raises RuntimeError"""
     opath = state_file(a.state, "offset")
-    log(a.state, "poll: start (pid %d)" % os.getpid())
-    back = 1
-    while True:
+    ups = bot.call("getUpdates", _http=timeout + 15, offset=read_int(opath) or None, timeout=timeout,
+                   allowed_updates=["message", "callback_query"])
+    for u in ups:
+        write_text(opath, str(u["update_id"] + 1))     # first: a crash below must not replay the same update for ever
         try:
-            ups = bot.call("getUpdates", _http=POLL_S + 15, offset=read_int(opath) or None,
-                           timeout=0 if a.once else POLL_S, allowed_updates=["message", "callback_query"])
-            back = 1
-        except RuntimeError as e:
-            log(a.state, "poll: %s" % e)
-            if a.once:
-                die(str(e))
-            time.sleep(back)
-            back = min(back * 2, 60)
-            continue
-        for u in ups:
-            write_text(opath, str(u["update_id"] + 1))     # first: a crash below must not replay the same update for ever
+            handle(a, bot, chat, u)
+        except Exception as e:
+            log(a.state, "poll: handling failed: %s" % type(e).__name__)
+    return len(ups)
+
+
+def run(a, env, bot, do_poll, do_inbox):
+    chat = env.get("AOS_TG_CHAT") or die("AOS_TG_CHAT not set (run: tg setup)", 2)
+    a.to = getattr(a, "to", None) or env.get("AOS_TG_TO")
+    setattr(a, "from", getattr(a, "from", None) or env.get("AOS_TG_FROM"))
+    inbox = None
+    if do_inbox:
+        box = a.box or getattr(a, "from")
+        if not box:
+            die("no mailbox to watch (--box, or AOS_TG_FROM in the env file)", 2)
+        inbox = Inbox(a, chat, box)
+    log(a.state, "%s: start (pid %d)" % (a.cmd, os.getpid()))
+    back, nxt, handled, sent = 1, 0.0, 0, 0
+    while True:
+        if inbox and time.time() >= nxt:
+            nxt = time.time() + a.every
+            sent += inbox.round(bot)
+        if do_poll:
+            wait = 0 if a.once else (POLL_S if not inbox else max(0, min(POLL_S, int(nxt - time.time()))))
             try:
-                handle(a, bot, chat, u)
-            except Exception as e:
-                log(a.state, "poll: handling failed: %s" % type(e).__name__)
+                handled += poll_once(a, bot, chat, wait)
+                back = 1
+            except RuntimeError as e:
+                log(a.state, "poll: %s" % e)
+                if a.once:
+                    die(str(e))
+                time.sleep(back)
+                back = min(back * 2, 60)
+        elif not a.once:
+            time.sleep(max(0.0, nxt - time.time()))
         if a.once:
-            print("handled %d update(s)" % len(ups))
+            print(", ".join(([("handled %d update(s)" % handled)] if do_poll else []) +
+                            ([("forwarded %d letter(s)" % sent)] if inbox else [])))
             return
 
 
@@ -308,20 +522,31 @@ def main():
     s.add_argument("--opt", action="append")
     s.add_argument("--key")
     s.add_argument("--long", action="store_true")
-    s = sub.add_parser("poll")
-    s.add_argument("--once", action="store_true")
-    s.add_argument("--to")
-    s.add_argument("--from")
+    for name in ("poll", "inbox", "serve"):
+        s = sub.add_parser(name)
+        s.add_argument("--once", action="store_true")
+        if name != "inbox":
+            s.add_argument("--to")
+            s.add_argument("--from")
+        if name != "poll":
+            s.add_argument("--box")
+            s.add_argument("--every", type=float, default=20)
+            s.add_argument("--all", action="store_true")
     sub.add_parser("me")
     a = p.parse_args()
     if not a.cmd:
         p.print_help()
         sys.exit(2)
+    if getattr(a, "every", 1) <= 0:
+        die("--every: more than 0 seconds", 2)
     env = read_env(a.env)
     token = env.get("AOS_TG_TOKEN") or die("AOS_TG_TOKEN is not in %s" % a.env, 2)
     bot = Bot(token)
     try:
-        {"me": cmd_me, "setup": cmd_setup, "send": cmd_send, "poll": cmd_poll}[a.cmd](a, env, bot)
+        if a.cmd in ("poll", "inbox", "serve"):
+            run(a, env, bot, a.cmd != "inbox", a.cmd != "poll")
+        else:
+            {"me": cmd_me, "setup": cmd_setup, "send": cmd_send}[a.cmd](a, env, bot)
     except RuntimeError as e:
         die(str(e))
 
