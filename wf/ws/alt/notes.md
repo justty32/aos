@@ -10,6 +10,8 @@
 - **換版後的新排法**（main/main 258 號）：`run/` 只剩 kernel 的根；範本在 `~/aos9/src/<kernel>/`、env 在 `~/aos9/src/<k>.env`、pid 與換版腳本在 `~/aos9/var/`；home＝`home-<日期>`、上一版 `home-backup`；`X/kernel/kill` 這種寫法不通了，要寫 `X/kernel kill`（kernel 0.7.0，一個 sock）。
 - **我的畫面由 main/main 開**（第 522 段；他現在以 main/main 為主要窗口，要他決定的事一律寄 main/main）。畫面開了以後背景子 agent 才不會被一輪結束收掉；沒確定開了之前照舊「留在同一輪等」。
 - **下一件：「這一步讀了／改了／跑了什麼」的視角**（第 522 段「好啊」；做法 `007-lua-lib/view-steps-plan.md`；main/main 265 號點頭，三個條件：兩個檔要有上限（各約 16 MiB、滿了改名留一份）、遮金鑰的規則進 README 且有測試、環境變數的值不記；回報要有實量——每步多幾毫秒、50 步的檔多大；真試後明寫子 agent 的步分不分得出、`--settings` 的 hook 套不套到子 agent）。**還沒派**——畫面開了（或下一輪）就派 opus：動 `ecaa2a.py`＋新檔 `eca-steps-hook`、`ecasteps.py`、`eca-steps-view`＋測試＋README；不交件、我讀了再交；之後真試（haiku、暫存根）、三條錨接上去並排比、品管帽。
+- **09:35 畫面開了**（信進畫面、背景子 agent 不再被收）。**「步」的視角已派 opus**（線 `alt-steps-1213`，暫存 `~/.aos/scratch/alt-steps-1213/`，做完寫 `DONE`；動 `ecaa2a.py`、新檔 `eca-steps-hook`／`ecasteps.py`／`eca-steps-view`、`tests/34j-steps.sh`、`run.sh` 一行、README、`anchor-1213/` 加 view 版的三條錨；不交件）。回來 → 我讀差異 → 交件 → 真試一次（haiku、暫存根：看子 agent 的步分不分得出、`--settings` 的 hook 套不套到子 agent、每步多幾毫秒）→ sonnet 品管帽 → 寄 main/main（topic lua）。
+- 第 526 段他在想「蟲子外面的拘束器、機關、軌道，執行中可加，形式長怎樣」（出門後慢慢想）。我寄了三點給 main/main（271 號）：拘束器＝只說不行、無狀態；機關＝一出現 X 就做 Y；軌道＝一段、有狀態；能中途加是因為它們只讀「蟲做了什麼」的紀錄；中途裝上的軌道對之前的事算不算數要先定（我的看法：紀錄只加不改，新軌道可從頭重看）。
 - 他今早另外交給 main/main 的（不是我的工，知道就好）：使用者收信回信的界面（先「main/main 代報代回」、之後寄成真的 email 到他手機；位址只記在本機的環境變數檔，**不可寫進 repo、筆記、信**）。arcagi「先不急」（第 520 段）：`start.md` 留著、對它只讀。
 - 成本帳第 7 列還沒補：昨晚三隻（22＋22＋18 萬）＋今天 sonnet 8、5、18 萬＋品管第二輪；opus 錨 14 萬、乙 29 萬、修正 23 萬。
 
