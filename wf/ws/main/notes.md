@@ -2,7 +2,7 @@
 
 ← [地盤](README.md)
 
-## 12-13 19:30 現況（換版完成；原話記到第 588 段，下一段 589；他把這個畫面的 effort 調成 max）——先讀這段
+## 12-13 19:20 現況（換版完成；原話記到第 588 段，下一段 589；他把這個畫面的 effort 調成 max）——先讀這段
 
 - **換版 18:38 完成**（`home -> home-20261213`，commit `7d03279e3f`；`home-backup`＝`home-20261212e`）。第一次 18:30 沒換成：我的 `janitor-loop` 與兩個 `can-open` 保險畫面（命令列帶 `run/` 路徑）擋住 `aos9-down`；體系外 session `aos9-83` 照他的話按 pid 停掉再換。**換版工具有錯**：`flip new` 搬了範本沒改 registry，aos9-83 問過他後補了三條相容連結 `~/aos9/run/{src,src-alt,src-user}`——**現在不能拿掉**（成員下次起不來）。經過記在公司 `handbook/hats/release.md`。
 - **他定的（第 577、581、582 段）**：該修的都修；`~/aos9/src` 改叫 `conf`；`~/aos9/var` 拆掉（換版紀錄進 `persist/company`、舊版本夾刪、pid 檔不要——kernel 從行程表找）。子 agent 線 `main-switchfix-1213`（opus）在可丟副本 `~/aos9/scratch/main-switchfix-1213/wc` 改，交 `fix.diff`。回來後：獨立審查→`workcopy check／apply`→乾淨副本跑全套（含 test-hire，must-carry 加了第 7 條還沒重跑）→交件→品管→**停 kernel 前先告訴他**→先停 janitor 等會擋路的→install／templates／`restart --go`→驗成員 running、run 底下只剩 kernel 根→重起 janitor、兩個保險畫面；之後 alt 搬 arc、開護欄 mode；兩個舊員工工位 `aos9-hire move-desk` 跟停機一起做；`layout.md`、release.md 跟著改。
