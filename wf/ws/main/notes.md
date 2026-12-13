@@ -2,7 +2,17 @@
 
 ← [地盤](README.md)
 
-## 12-13 18:32 換版中（第 575 段：「可以馬上換版。…剩下都按照建議」）——醒來先讀這段
+## 12-13 19:30 現況（換版完成；原話記到第 588 段，下一段 589；他把這個畫面的 effort 調成 max）——先讀這段
+
+- **換版 18:38 完成**（`home -> home-20261213`，commit `7d03279e3f`；`home-backup`＝`home-20261212e`）。第一次 18:30 沒換成：我的 `janitor-loop` 與兩個 `can-open` 保險畫面（命令列帶 `run/` 路徑）擋住 `aos9-down`；體系外 session `aos9-83` 照他的話按 pid 停掉再換。**換版工具有錯**：`flip new` 搬了範本沒改 registry，aos9-83 問過他後補了三條相容連結 `~/aos9/run/{src,src-alt,src-user}`——**現在不能拿掉**（成員下次起不來）。經過記在公司 `handbook/hats/release.md`。
+- **他定的（第 577、581、582 段）**：該修的都修；`~/aos9/src` 改叫 `conf`；`~/aos9/var` 拆掉（換版紀錄進 `persist/company`、舊版本夾刪、pid 檔不要——kernel 從行程表找）。子 agent 線 `main-switchfix-1213`（opus）在可丟副本 `~/aos9/scratch/main-switchfix-1213/wc` 改，交 `fix.diff`。回來後：獨立審查→`workcopy check／apply`→乾淨副本跑全套（含 test-hire，must-carry 加了第 7 條還沒重跑）→交件→品管→**停 kernel 前先告訴他**→先停 janitor 等會擋路的→install／templates／`restart --go`→驗成員 running、run 底下只剩 kernel 根→重起 janitor、兩個保險畫面；之後 alt 搬 arc、開護欄 mode；兩個舊員工工位 `aos9-hire move-desk` 跟停機一起做；`layout.md`、release.md 跟著改。
+- **名字的事（第 581～587 段；他很不滿）**：`src`、`var` 是我取的（`run/src` 最早是這個窗口 12-12 10:49 `5bb842cbb`；12-13 07:47 我的任務書寫進「初步想法」、08:14 `a644d57fa5`、08:15 只在回報帶一句）。病根：**他定過的（第 470 段四塊地）我動手前沒查**。他要的是「以後不要再犯」的辦法、不是亡羊補牢（第 587 段）；「給我挑」消耗他的注意力，盡量不要；他提了審查部門（擬計畫用最好的模型→審查看有沒有錯）——**他的概念，不替他寫成條文**。
+- **防再犯的辦法**：公司 `tasks/014-review/`——`plan.md`（五道：他開口時列相關原話／固定格式擬計畫／動手前獨立審查／四個出門的口用程式擋／每次糾正加一條）、`checks-draft.md`（審查十步）、`argon.md`（Argon 第二意見：真正有用的是程式擋＋攤開決定＋重放；① 最弱；檢查表第 6 步用新名字搜不到第 470 段；新東西預設駁回、先獨立重解再看計畫；門要比對「實際新增 ⊆ 核准清單」；題庫要有不該擋的反例；改門的人不能自己核准）。19:10 送出：重放（當時的任務書＋原話快照，夾 `~/aos9/scratch/main-review-1213/replay/`）與獨立審查，回來後改計畫、報他。已在 must-carry 加第 7 條（不自己取人會看到的名字）、`user.md`「一定先問」加新名字。
+- **第 588 段**：他明天上班，要在公司 WSL 復刻這套；交給 alt（信 548，topic office）。硬限制：只拿得到 push 上去的；公司資料不在 git；要裝修好後的版本；`user-contact.env` 不准進任何包。
+- **常駐**：`janitor-loop` 18:39 重起（換版前必須先停）；`tg serve`、LiteLLM 沒受影響；兩個保險畫面（`tmux -L open-alt／open-main`）被收掉還沒重開。arcagi 已 push 到 `67d8bbc`（第 578 段），arc 第二批先不做。
+- **今晚 23:00 push aos**。
+
+## 12-13 18:32 換版中（第 575 段：「可以馬上換版。…剩下都按照建議」）——已完成，以上面為準
 
 - 換到 `7d03279e3f`（裝成 `~/aos9/home-new`，換過去叫 `home-20261213`；原本 `home-20261212e` 變 `home-backup`）。腳本與 log：`~/aos9/var/log/switch-20261213-182944.sh／.log`。這次連排法一起搬（run 只剩 kernel 根、`~/aos9/src`、`~/aos9/var`）。退回：`proto9/install/aos9-switch --root ~/aos9 --run ~/aos9/run back --go`。
 - 重抄範本時：`src/main` 的新版少了舊的 `mail_gate`、`hooks/status`、`mail-gate.json`（舊的留在 `main.old-last`）；`dev-lead`、`thinking-recorder` 兩份 remake 失敗、照舊留著（工位在舊位置／.hire 沒 block）——換完要看。
