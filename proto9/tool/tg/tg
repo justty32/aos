@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+# tg: the user's Telegram bot as a way between him and aos (user 12-13 paragraphs 529-531): send him a short message with
+# option buttons, and bring what he taps or types back as aos mail from his mailbox agent. Standard library only.
+"""usage: tg [--env FILE] [--state DIR] COMMAND ...
+
+  setup [--wait S]            wait (default 300 s) for the first /start sent to the bot, show who sent it, and write that
+                              chat's id into the env file as AOS_TG_CHAT; from then on only that chat is listened to
+  send [--title T] [--opt LABEL ...] [--key K] [--long]
+                              send the text on stdin (with T as a bold first line) to the user's chat; each --opt is a
+                              button under it; K names the question (default: a number that counts up) and comes back
+                              with the answer; more than 1000 characters is refused unless --long (user: "一千字最多了")
+  poll [--once] [--to ROOT] [--from ROOT]
+                              keep asking the bot for what is new; a tapped button or a typed line becomes one aos mail
+                              from ROOT (--from, default $AOS_TG_FROM, the user's mailbox agent) to ROOT (--to, default
+                              $AOS_TG_TO), topic "tg"; a tapped button is also marked on the message itself
+  me                          ask the bot who it is (checks the token); prints the bot's name, never the token
+
+The env file (default ~/aos9/persist/company/user-contact.env, mode 0600, never in git) holds AOS_TG_TOKEN and, after
+setup, AOS_TG_CHAT; AOS_TG_TO / AOS_TG_FROM may be there too. State (the update offset, the question counter, a log)
+is kept in DIR (default ~/aos9/persist/company/tg). The token is never printed, logged or put into an error message."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ENV_DEFAULT = "~/aos9/persist/company/user-contact.env"
+STATE_DEFAULT = "~/aos9/persist/company/tg"
+LIMIT = 1000            # characters in one message (user 12-13 paragraph 529)
+TG_HARD = 4096          # Telegram's own limit for one text message
+POLL_S = 50             # long poll, seconds
+
+
+def die(msg, code=1):
+    print("tg: error: " + msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def read_env(path):
+    d = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                d[k.strip()] = v.strip().strip("'\"")
+    except FileNotFoundError:
+        die("no env file %s" % path, 2)
+    return d
+
+
+class Bot:
+    def __init__(self, token):
+        self._t = token
+
+    def call(self, method, _http=30, **params):
+        data = urllib.parse.urlencode({k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)
+                                       for k, v in params.items() if v is not None}).encode()
+        req = urllib.request.Request("https://api.telegram.org/bot%s/%s" % (self._t, method), data=data)
+        try:
+            with urllib.request.urlopen(req, timeout=_http) as r:
+                out = json.load(r)
+        except urllib.error.HTTPError as e:           # the URL holds the token: never show the exception itself
+            try:
+                desc = json.load(e).get("description", "")
+            except Exception:
+                desc = ""
+            raise RuntimeError("%s: HTTP %s %s" % (method, e.code, desc)) from None
+        except Exception as e:
+            raise RuntimeError("%s: %s" % (method, type(e).__name__)) from None
+        if not out.get("ok"):
+            raise RuntimeError("%s: %s" % (method, out.get("description", "not ok")))
+        return out["result"]
+
+
+def state_file(sdir, name):
+    os.makedirs(sdir, mode=0o700, exist_ok=True)
+    return os.path.join(sdir, name)
+
+
+def read_int(path, default=0):
+    try:
+        with open(path) as f:
+            return int(f.read().strip() or default)
+    except (FileNotFoundError, ValueError):
+        return default
+
+
+def write_text(path, text):
+    tmp = path + ".tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def log(sdir, line):
+    with open(os.open(state_file(sdir, "log"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%dT%H:%M:%S ") + line.replace("\n", " ")[:300] + "\n")
+
+
+def who(chat_or_user):
+    parts = [chat_or_user.get("first_name"), chat_or_user.get("last_name")]
+    name = " ".join(p for p in parts if p)
+    if chat_or_user.get("username"):
+        name += " (@%s)" % chat_or_user["username"]
+    return name or "?"
+
+
+def cmd_me(a, env, bot):
+    r = bot.call("getMe")
+    print("bot: %s (@%s)" % (r.get("first_name"), r.get("username")))
+    print("chat: %s" % ("set" if env.get("AOS_TG_CHAT") else "not set yet (run: tg setup, then press Start in the bot)"))
+
+
+def cmd_setup(a, env, bot):
+    if env.get("AOS_TG_CHAT"):
+        die("AOS_TG_CHAT is already in %s; take that line out first to set up again" % a.env, 2)
+    end = time.time() + a.wait
+    off = read_int(state_file(a.state, "offset"))
+    print("waiting up to %d s for /start in the bot ..." % a.wait, flush=True)
+    while time.time() < end:
+        ups = bot.call("getUpdates", _http=POLL_S + 15, offset=off or None,
+                       timeout=min(POLL_S, max(1, int(end - time.time()))))
+        for u in ups:
+            off = u["update_id"] + 1
+            write_text(state_file(a.state, "offset"), str(off))
+            m = u.get("message") or {}
+            chat = m.get("chat") or {}
+            if chat.get("type") == "private" and (m.get("text") or "").startswith("/start"):
+                with open(a.env, "a", encoding="utf-8") as f:
+                    f.write("AOS_TG_CHAT=%s\n" % chat["id"])
+                print("chat set: %s" % who(chat))
+                bot.call("sendMessage", chat_id=chat["id"], text="aos：接上了。之後要你決定的事會從這裡來，點按鈕或直接打字回覆就好。")
+                log(a.state, "setup: chat set")
+                return
+    die("nobody sent /start in time")
+
+
+def cmd_send(a, env, bot):
+    chat = env.get("AOS_TG_CHAT") or die("AOS_TG_CHAT not set (run: tg setup)", 2)
+    body = sys.stdin.read().strip()
+    text = (a.title.strip() + "\n\n" + body) if a.title else body
+    if not text:
+        die("nothing to send (the text comes on stdin)", 2)
+    if len(text) > LIMIT and not a.long:
+        die("the message is %d characters, over %d; make it shorter (or --long)" % (len(text), LIMIT), 2)
+    if len(text) > TG_HARD:
+        die("the message is %d characters, over Telegram's %d" % (len(text), TG_HARD), 2)
+    key = a.key
+    if not key:
+        cpath = state_file(a.state, "counter")
+        n = read_int(cpath) + 1
+        write_text(cpath, str(n))
+        key = str(n)
+    if len(key.encode()) > 24 or any(c in key for c in "|\n"):
+        die("--key: at most 24 bytes, no | or newline", 2)
+    ents = [{"type": "bold", "offset": 0, "length": len(a.title.strip().encode("utf-16-le")) // 2}] if a.title else None
+    markup = None
+    if a.opt:
+        if len(a.opt) > 8:
+            die("at most 8 options", 2)
+        markup = {"inline_keyboard": [[{"text": "%d. %s" % (i + 1, o), "callback_data": "%s|%d" % (key, i + 1)}]
+                                      for i, o in enumerate(a.opt)]}
+    r = bot.call("sendMessage", chat_id=chat, text=text, entities=ents, reply_markup=markup,
+                 link_preview_options={"is_disabled": True})
+    asked = {"key": key, "message_id": r["message_id"], "title": a.title or "", "opts": a.opt or [], "at": int(time.time())}
+    with open(os.open(state_file(a.state, "asked.jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a",
+              encoding="utf-8") as f:
+        f.write(json.dumps(asked, ensure_ascii=False) + "\n")
+    log(a.state, "send: key %s, %d chars, %d option(s)" % (key, len(text), len(a.opt or [])))
+    print("sent %s (%d characters, %d option(s))" % (key, len(text), len(a.opt or [])))
+
+
+def asked_of(sdir, key):
+    found = None
+    try:
+        with open(state_file(sdir, "asked.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if d.get("key") == key:
+                    found = d
+    except FileNotFoundError:
+        pass
+    return found
+
+
+def deliver(a, title, text):
+    """one aos mail from the user's mailbox agent to --to; True when it went"""
+    if not (a.to and getattr(a, "from")):
+        log(a.state, "deliver: no --to/--from, kept in the log only: " + title)
+        return False
+    env = {k: v for k, v in os.environ.items() if not (k.startswith("AOS_") and k != "AOS_HOME") and not k.startswith("CLAUDE_CODE_")}
+    try:
+        p = subprocess.run(["aos", "req", getattr(a, "from"), "agent", "mail", "send", "--to", a.to, "--status", "REQUEST",
+                            "--topic", "tg", title[:120]], input=text.encode(), env=env, capture_output=True, timeout=60)
+    except Exception as e:
+        log(a.state, "deliver: failed (%s): %s" % (type(e).__name__, title))
+        return False
+    if p.returncode != 0:
+        log(a.state, "deliver: rc=%d %s: %s" % (p.returncode, p.stdout.decode(errors="replace")[:120], title))
+    return p.returncode == 0
+
+
+def handle(a, bot, chat, u):
+    cq = u.get("callback_query")
+    if cq:
+        if str((cq.get("message") or {}).get("chat", {}).get("id")) != str(chat):
+            return
+        key, _, num = (cq.get("data") or "").partition("|")
+        q = asked_of(a.state, key) or {}
+        opts = q.get("opts") or []
+        label = opts[int(num) - 1] if num.isdigit() and 0 < int(num) <= len(opts) else "?"
+        ok = deliver(a, "[tg %s] 選 %s：%s" % (key, num, label),
+                     "董事長在 Telegram 點了按鈕。\n題目：%s\n選項 %s：%s\n（經 tg 工具轉成信；不是他在畫面上打的字）" % (q.get("title", "?"), num, label))
+        bot.call("answerCallbackQuery", callback_query_id=cq["id"], text=("收到：%s" % label) if ok else "收到，但轉給 aos 失敗，請再按一次或直接講")
+        if ok:
+            try:    # show the choice on the message and take the buttons away
+                bot.call("editMessageReplyMarkup", chat_id=chat, message_id=cq["message"]["message_id"],
+                         reply_markup={"inline_keyboard": [[{"text": "✔ %s. %s" % (num, label), "callback_data": "done|0"}]]})
+            except RuntimeError:
+                pass
+        log(a.state, "button: key %s option %s delivered=%s" % (key, num, ok))
+        return
+    m = u.get("message") or {}
+    if str((m.get("chat") or {}).get("id")) != str(chat):
+        if m:
+            log(a.state, "ignored a message from another chat")
+        return
+    text = m.get("text")
+    if not text:
+        bot.call("sendMessage", chat_id=chat, text="aos：目前只收文字。")
+        return
+    if text.startswith("/start"):
+        return
+    re_key = ""
+    rm = m.get("reply_to_message")
+    if rm:
+        try:
+            with open(state_file(a.state, "asked.jsonl"), encoding="utf-8") as f:
+                for line in f:
+                    d = json.loads(line)
+                    if d.get("message_id") == rm.get("message_id"):
+                        re_key = d.get("key", "")
+        except (FileNotFoundError, ValueError):
+            pass
+    first = text.strip().splitlines()[0][:60]
+    ok = deliver(a, "[tg%s] %s" % ((" " + re_key) if re_key else "", first),
+                 "董事長在 Telegram 打的字%s（逐字）：\n%s\n（經 tg 工具轉成信；不是他在畫面上打的字）" % (("，回的是第 %s 題" % re_key) if re_key else "", text))
+    if not ok:
+        bot.call("sendMessage", chat_id=chat, text="aos：收到了，但轉給 aos 失敗（已記在本機 log）。")
+    log(a.state, "text: %d chars delivered=%s" % (len(text), ok))
+
+
+def cmd_poll(a, env, bot):
+    chat = env.get("AOS_TG_CHAT") or die("AOS_TG_CHAT not set (run: tg setup)", 2)
+    a.to = a.to or env.get("AOS_TG_TO")
+    setattr(a, "from", getattr(a, "from") or env.get("AOS_TG_FROM"))
+    opath = state_file(a.state, "offset")
+    log(a.state, "poll: start (pid %d)" % os.getpid())
+    back = 1
+    while True:
+        try:
+            ups = bot.call("getUpdates", _http=POLL_S + 15, offset=read_int(opath) or None,
+                           timeout=0 if a.once else POLL_S, allowed_updates=["message", "callback_query"])
+            back = 1
+        except RuntimeError as e:
+            log(a.state, "poll: %s" % e)
+            if a.once:
+                die(str(e))
+            time.sleep(back)
+            back = min(back * 2, 60)
+            continue
+        for u in ups:
+            write_text(opath, str(u["update_id"] + 1))     # first: a crash below must not replay the same update for ever
+            try:
+                handle(a, bot, chat, u)
+            except Exception as e:
+                log(a.state, "poll: handling failed: %s" % type(e).__name__)
+        if a.once:
+            print("handled %d update(s)" % len(ups))
+            return
+
+
+def main():
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    p = argparse.ArgumentParser(prog="tg", description="The user's Telegram bot as a way between him and aos.",
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
+    p.add_argument("--env", default=os.path.expanduser(ENV_DEFAULT))
+    p.add_argument("--state", default=os.path.expanduser(STATE_DEFAULT))
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    s = sub.add_parser("setup")
+    s.add_argument("--wait", type=int, default=300)
+    s = sub.add_parser("send")
+    s.add_argument("--title")
+    s.add_argument("--opt", action="append")
+    s.add_argument("--key")
+    s.add_argument("--long", action="store_true")
+    s = sub.add_parser("poll")
+    s.add_argument("--once", action="store_true")
+    s.add_argument("--to")
+    s.add_argument("--from")
+    sub.add_parser("me")
+    a = p.parse_args()
+    if not a.cmd:
+        p.print_help()
+        sys.exit(2)
+    env = read_env(a.env)
+    token = env.get("AOS_TG_TOKEN") or die("AOS_TG_TOKEN is not in %s" % a.env, 2)
+    bot = Bot(token)
+    try:
+        {"me": cmd_me, "setup": cmd_setup, "send": cmd_send, "poll": cmd_poll}[a.cmd](a, env, bot)
+    except RuntimeError as e:
+        die(str(e))
+
+
+if __name__ == "__main__":
+    main()
