@@ -200,9 +200,12 @@ STRIP9="$RUN/out-p9-top-stripped.txt"
 awk '
     { line[NR] = $0 }
     /^===== your own notes / && !h { h = NR }
-    END { for (i = 1; i <= NR; i++) if (!(h && i >= h - 1 && i <= h + 1)) print line[i] }
+    END { for (i = 1; i <= NR; i++) if (!(h && i >= h - 1 && i <= h + 1) && i != 2) print line[i] }
 ' "$OUT_P1" > "$STRIP9"
-check "proto9 top level: old output kept, only the notes section is new" cmp -s "$OUT_NG" "$STRIP9"
+check "proto9 top level: old output kept, only the notes line on top and the notes section are new" cmp -s "$OUT_NG" "$STRIP9"
+# 12-13: the output is tens of KB and a screen keeps only its first lines, so the notes line is also line 2
+check "proto9 top level: line 2 names the notes" bash -c "sed -n 2p '$OUT_P1' | grep -qF -- '$NOTE9'"
+check "proto9 subagent-less run without an agent: line 2 stays empty" bash -c "[ -z \"\$(sed -n 2p '$OUT_NG')\" ]"
 
 OUT_P2="$RUN/out-p9-kernel.txt"
 run9 AOS_AGENT_SELF="$RUN/agent9" AOS_KERNEL="$RUN/kernel9" > "$OUT_P2" 2>&1

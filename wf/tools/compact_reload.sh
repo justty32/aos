@@ -57,19 +57,6 @@ first_section() {
     ' "$1"
 }
 
-echo "compact 後重讀：以下是使用者偏好與最近的交接"
-echo
-echo "===== wf/workflows/common/user.md ====="
-if [ -f "$user" ]; then cat "$user"; else echo "（找不到 $user）"; fi
-# user.md 已拆成 user/NN-*.md 分檔（逐字），入口只留前言與目錄，所以分檔也要讀回
-for part in "${user%.md}"/*.md; do
-    [ -f "$part" ] || continue
-    echo
-    echo "===== wf/workflows/common/user/$(basename "$part") ====="
-    cat "$part"
-done
-echo
-
 entry=""
 [ -f "$handoff" ] && entry=$(first_section "$handoff")
 # 自己的筆記：$AOS_STACK/notes_path 一行，相對路徑從 $AOS_WS 算（subagent 那段與 wf/user 那段都用）
@@ -108,6 +95,28 @@ if [ -n "$agent9" ]; then
         fi
     fi
 fi
+
+echo "compact 後重讀：以下是使用者偏好與最近的交接"
+# proto9 的 agent：筆記那一行先印在最上面（12-13：整段輸出幾十 KB，畫面只留開頭約 2 KB，其餘存成檔；原本只印在最後，進不到眼前）
+if [ -n "$agent9" ]; then
+    if [ -n "$notes" ]; then
+        echo "Your own notes are $notes; read them now, before anything else. (This output is long and may be cut off after its first lines: the rest is the user's preferences in full, wf/workflows/common/user.md, and the latest handoff.)"
+    else
+        echo "Your own notes are the file your system text names; read them now, before anything else. (This output is long and may be cut off after its first lines: the rest is the user's preferences in full, wf/workflows/common/user.md, and the latest handoff.)"
+    fi
+fi
+echo
+echo "===== wf/workflows/common/user.md ====="
+if [ -f "$user" ]; then cat "$user"; else echo "（找不到 $user）"; fi
+# user.md 已拆成 user/NN-*.md 分檔（逐字），入口只留前言與目錄，所以分檔也要讀回
+for part in "${user%.md}"/*.md; do
+    [ -f "$part" ] || continue
+    echo
+    echo "===== wf/workflows/common/user/$(basename "$part") ====="
+    cat "$part"
+done
+echo
+
 if [ -n "$sub9" ]; then
     # proto9 的下屬：HANDOFF 與 progress 是上層的，不貼；改指向自己的筆記
     echo "===== wf/HANDOFF.md left out: you are a subagent ====="
