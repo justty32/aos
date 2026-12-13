@@ -2,9 +2,9 @@
 
 ← [地盤](README.md)
 
-## 現在（12-13 20:35）
+## 現在（12-13 20:29）
 
-- **活樹換好了**（20:28，八秒，rc 全 0）：`home -> home-20261213`（`24dc9fcc0c`），`home-backup`＝下午那版（`7d03279e3f`）。`~/aos9` 底下：`conf`（設定與範本）、`home*`、`mnt`、`persist`、`run`（只有 main alt user）、`scratch`；`src`、`var`、三條相容連結都沒了。換版紀錄在 `~/aos9/persist/company/switch/`。每個成員 running。巡查 20:30 重起；`tg serve`、LiteLLM 沒受影響；兩個保險畫面還沒重開。文件已對齊（AGENTS.md `41b86e2f62`、地盤圖留了舊→新、發佈帽、手冊）。
+- **活樹換好了**（20:28，八秒，rc 全 0）：`home -> home-20261213`（`24dc9fcc0c`），`home-backup`＝下午那版（`7d03279e3f`）。`~/aos9` 底下：`conf`（設定與範本）、`home*`、`mnt`、`persist`、`run`（只有 main alt user）、`scratch`；`src`、`var`、三條相容連結都沒了。換版紀錄在 `~/aos9/persist/company/switch/`。每個成員 running。巡查 20:28 重起；`tg serve`、LiteLLM 沒受影響；兩個保險畫面還沒重開。文件已對齊（AGENTS.md `41b86e2f62`、地盤圖留了舊→新、發佈帽、手冊）。
 - **他今晚定的與說的**：`src` 改 `conf`、`var` 拆掉（第 581、582 段）；「以後不得再犯」「不是亡羊補牢」（第 583、587 段）；「給我挑」消耗注意力、提了審查部門（第 585 段，**他的概念，不替他寫成條文**）；context 沒設定好、做事前要替 agent 備齊（第 590 段），備料措施交 alt 想（第 592 段）；工位照 wf 的拆檔方式整理、定期 tidy（第 593 段）；明天在公司要長期 fuse 掛載瀏覽 公司／部門／員工、頻繁用 `aos agent history`，公司會長大，工位／臨時工／正式工／kv cache／帽子的關係他要多想，估一千人撐得住（第 595 段），交 alt 調查並想想（第 596 段，信 563）。
 - **防再犯做了的**：規劃流程補一段「哪四種小事也得先審」（`aos-teams/07`）；審查帽 `handbook/hats/review.md`；題庫三題都判對。先擬計畫（窗口自己擬）→ 有新名字先請 haiku 只看名字猜 → 派一隻沒參與的照審查帽審 → 才做。**新名字審過就用，回他時放最上面一行告訴他，不做成選項。**
 - **alt**：公司 WSL 那頁交了（`3a620ee26`、`20073e070`；`wf/ws/cmain/` 三個檔＋`wf/ws/calt/README.md`；明天他照 `01-setup.md` 十節做；沒有一步在真的 WSL 上跑過）。備料第一版在公司 `tasks/017-prep/alt-think.md`。接著做第 596 段那件與整理它的工位。
