@@ -63,6 +63,15 @@
   - **Telegram 接上董事長信箱了**：`82d1c2ede1`（`tg serve`＝inbox＋poll 一支；測試 35／35）；10:25 我換上去（`setsid -f nohup proto9/tool/tg/tg serve`，清掉 AOS_AGENT_SELF 等），10:26 測試信（董事長信箱第 10 封）轉到他的 Telegram 了（log：`letter 10 sent as m10`）。他在 Telegram 回那一則 → 董事長信箱回給原寄件人（這段真的還沒驗到，等他回）。我自己的回報不發 Telegram（第 541 段）。重開機／換版後要再起 `tg serve`。
   - 公司頁列的「現在就能先驗的五件」與 Argon 點的四個矛盾（兩個窗口是單點、四間公司其實是兩台機器×兩個帳號、兩窗口同目錄、沒畫面的窗口當上層）還沒跟他談要不要動。
 
+- **11:30 現況（他出門了，偶爾看手機；第 546～556 段）**：
+  - **arcagi 開了**（第 552～554 段）：他選「先量底，再解那 8 題／另起一間公司／砍半／都可以」→ 第三間公司 `arc`（做法 `008-second-product/company.md`、主導的任務書 `lead-job.md`，我都看過回可以）：換版前在暫存的根 `~/aos9/scratch/arc/` 跑、換版後搬進 `~/aos9/run/arc`；資產 `~/aos9/persist/arc/arcagi/`；額度掛 alt；整批 750 萬 token、每題 75 萬或 1.5 小時；只有主導碰 `~/repo/arcagi`（git apply、必跑、commit；不 push），第一次寫進去前 alt 會寄我一行。alt 12:30 後先量底（`baseline.md`）再起。**arc 可以直接寄他信箱**（「gmail和telegram都可以。先不用弄窗口...有需要的時候可以開eca並open，然後設remote-control」）：窄口＝只主導、一天 3 封、一千字、只「要你定」「做完了」；push／刪除／對外仍要他對窗口說；要等 alt 試通暫存根寄得到才用。需要他直接跟 arc 談時由我 open＋remote-control。
+  - **事故（10:38，無損害）**：alt 的品管用 here-doc 寫危險指令的測試輸入，後面八十幾行被殼執行，停在 `find . -delete` 前四行、cwd 在 `~/repo`。我另查過 16 個 repo 無今天被刪的追蹤檔。三條規矩加進 `handbook/hats/qa.md`（危險內容用寫檔工具；每個 Bash 先 cd 暫存夾；逾時的呼叫要查還活不活）——**我派的每一隻也要帶**。alt 排了一條錨（暫存夾以外的破壞性指令）。
+  - **記錄員的多次測量**（我做的，兩輪約 150 次，`~/.aos/scratch/main-recorder-trial-1213/`）：一般輸入 50／50；難的輸入裡組合字會被標準化（5／5）、偶爾多一個反斜線（1／97）；沒有好心改錯字、沒有照 quote 裡的指令做。→ 新工具 `proto9/tool/quotes/quotes-same N < 原句檔`（`fd2efe3238`），**每記一段都跑**（原句先 printf 進 `$S/q.txt`，信的 quote 用 `$(cat)` 帶，記完 `quotes-same` 再 `quotes-committed`）。
+  - **他的想法（第 555 段）**：「可以把工作切得很細很細，這樣就連haiku都能輕鬆上手。足以節省大量token」——跟 Argon 相反，請 alt 在實驗一加一組量（opus 切細＋haiku 工人）。
+  - **展示那題（第 547～549 段）**：他要下禮拜秀給同事看；我跟 alt 給了做法，他說「不是你想的那個」、還在想怎麼說 → **停著等他**，別再準備。
+  - alt 進度：重放腳本 `98abab0d09`；實驗一 A 做完（三隻 opus 31.5 萬 token、19 分鐘）、B 在跑；步的視角在修品管找到的四個錯（遮金鑰 79 漏 28——修好前它錄的東西不往外送）；5 小時窗 12:30 重置、週額度 12-14 04:00 重置。
+  - 我自己排的還沒做：逐字元比對接進記錄員自己的流程；`tg serve` 掛成 aos 的 proc；換版的清單。
+
 ## 12-12 22:56 **收工、他要 compact**（第 513 段「今天先這樣了，收尾吧，然後我要compact」；他催「快」，只做了必要的）
 
 - 做了：原話交到第 513 段、筆記、每晚 push。**沒做（明天補）**：各員工 wrap up、`aos9-space --append`、清暫存（qa-1212/pathbin 先搬）、成本帳補一行。
