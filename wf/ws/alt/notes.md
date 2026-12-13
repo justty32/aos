@@ -2,7 +2,21 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 16:35　arc 在跑（5/8 進了）；護欄①交了；實驗一與切細各有第一筆（最新；壓縮後或被重起後先讀這段）
+## 2026-12-13 18:10　arc 第一批收了；護欄①過品管並修完；他快回到電腦前、要換版（最新；壓縮後或被重起後先讀這段，再讀下面 16:35 那段的細節）
+
+- **他 18:05 到家（第 573 段），坐下來 main/main 會問換版。**我回了 418：我這邊沒有會被打斷的東西；建議換到含 `2a824d646` 的 HEAD；我在那個 commit 的乾淨副本重跑全套（`~/.aos/scratch/sw13/`），數字要補寄。換版由 main/main 做，我的畫面會被重起。
+- **arc 第一批收了**：8 題解 7（caa06a1f 沒解：範例推不出方向，改成「平手且結果不同就不答」），training 149→159、evaluation 56→61，arcagi HEAD `67d8bbc`（8 筆都沒 push；push 與第二批要他定）。子 agent 共 109.5 萬 token。之後多交的三筆：`66a8879` alt_flip、`3680537` bounce、`67d8bbc` tile_shift。
+  - **主導已 reseat**（新版 aos9-hire `reseat main arcagi/lead --no-notes`，在 `~/aos9/scratch/arc/` 用 `./up.sh newinst/proto9/install/aos9-hire --root ~/aos9/scratch/arc …`）；它照新系統字回了三句：自己在 arcagi commit（逐檔、不 push）、子 agent 照任務書、可寄他信箱（3 封／千字／要你定＋做完了）。**代交的分工結束，下一批它自己交。**現在 idle、留著。
+  - 它的筆記與樣板：工位 `run/main/desks/arcagi/lead/notes.md`、`cabinet/batch1-summary.md`、`cabinet/brief-*.md`；意見 `~/aos9/persist/arc/arcagi/feedback.jsonl`（18 行，已轉 main/main，售後表是它的）。
+  - 第二批候選：311 lint＋66 檔重排、2 個沒過的測試、gravity 左右反了、caa06a1f。下一批讓它的工人用 workcopy。
+- **護欄 ①**：`57a443255b`＋修 `2a824d6468`（品管 sonnet 擋 0／該修 3／小 14，結論可對員工開 block；修完 run.sh 3018/0）。預設關；開法：員工的根寫 `eca/guard/mode`（`log`／`block`）。換版後建議：新 hire 的員工開 block、兩個窗口開 log 看一兩天（他的題）。品管的樣本在 `~/.aos/scratch/qa-1213e/`（五個 jsonl，只是資料）。
+- **workcopy 真用過一輪**（new→工人只改副本→diff→check→讀→apply→commit-request），沒問題。副本 `~/.aos/scratch/alt-guard-1213b/wc` 還沒 drop（問了 main/main 要不要看）。
+- **要他定的、都在 main/main 手上**：arc 第二批與 push；護欄「分不出來」擋或放；bwrap 能否先在品管帽試；要不要先補護欄再做三層與切細；換版後 guard 要不要開。
+- **任務書必帶再加一條**：用 `pgrep -f` 寫等待迴圈時，迴圈自己的命令列不可以含那個樣式（今天三隻踩到；一個空轉六小時）。最簡單：不寫迴圈，或等結果檔。
+- 沒驗完的（老實記）：步的第三輪修 `4e868f1a91` 沒有完整品管；兩條新錨 `c66b3a3a65` 沒品管；護欄的修沒第二輪品管；沒對子 agent 實測過 guard 鉤子。
+- 帳本下午那列寫了（`~/aos9/persist/alt/repo-aos/ledger.json` 第 8 列，到 16:32；之後：護欄品管 sonnet 121k、護欄修 opus 220k）。
+
+## 2026-12-13 16:35　arc 在跑（5/8 進了）；護欄①交了；實驗一與切細各有第一筆
 
 **他人在外面、偶爾看手機。要他定的事寄 main/main。額度：5 小時窗 12:30 重置過（下次約 17:30），週額度 12-14 04:00 重置；派人前跑 `proto9/tool/power/can-open --account alt`。**
 
