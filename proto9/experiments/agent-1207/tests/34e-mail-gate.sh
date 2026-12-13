@@ -1,4 +1,4 @@
-# tests/34e-mail-gate.sh: run.sh section 34e (12-12, user paragraphs 472, 473, task 004 layer 1): builtin/mail_gate, a notify hook on new_mail and status in place of mail_notify -- with no rules file an idle agent hears mail_notify's very words; letters that come while it is busy are told in one summary when it turns idle (a letter read meanwhile is left out, nothing is said twice, nothing when there is nothing unread); drop never told (mail ls still has it), now told while busy; a rules file that is not right counts as none (logged once, nothing lost); the rules file in the source folder (S/agent/mail-gate.json) and the summary of "unread" at start. 34e.10-16 (line alt-door-1212): the mail door X/agent/mail/door/ -- what is in it, letters in through it, every other call refused (and logged, not too often), a letter too big, fields that are paths, the spool read as input nobody vouches for, the old spool still taken in, what the sending side runs (nothing of the receiver's), a root over 107 bytes; 34e.19 (line alt-mailb-1213): the sender puts the letter itself -- no program of the receiver's, no link below its root, the spool's cap, a letter too big, the old way and who may not take it, its words labeled, not sure vs not sent. Sourced by run.sh in order (the number is 34e because run-webchat.sh sources 35-49). Not a script of its own.
+# tests/34e-mail-gate.sh: run.sh section 34e (12-12, user paragraphs 472, 473, task 004 layer 1): builtin/mail_gate, a notify hook on new_mail and status in place of mail_notify -- with no rules file an idle agent hears mail_notify's very words; letters that come while it is busy are told in one summary when it turns idle (a letter read meanwhile is left out, nothing is said twice, nothing when there is nothing unread); drop never told (mail ls still has it), now told while busy; a rules file that is not right counts as none (logged once, nothing lost); the rules file in the source folder (S/agent/mail-gate.json) and the summary of "unread" at start. 34e.10-16 (line alt-door-1212): the mail door X/agent/mail/door/ -- what is in it, letters in through it, every other call refused (and logged, not too often), a letter too big, fields that are paths, the spool read as input nobody vouches for, the old spool still taken in, what the sending side runs (nothing of the receiver's), a root over 107 bytes; 34e.19 (line alt-mailb-1213): the sender puts the letter itself -- no program of the receiver's, no link below its root, the spool's cap, a letter too big, the old way and who may not take it, its words labeled, not sure vs not sent; 34e.20 (line alt-mailb-1213b): a lone surrogate refused on both sides (and one kept from before does not stop save.json), a root with a NUL, ".." or ESC, a letter that grows when written out again (the spool gets the bytes checked), a full listen queue (busy), a kernel registry that cannot be read. Sourced by run.sh in order (the number is 34e because run-webchat.sh sources 35-49). Not a script of its own.
 echo; echo "# 34e. mail_gate: the notify hook that holds mail while the agent is busy (task 004 layer 1)"
 G34=$ME/builtin/mail_gate; : > "$W/mark34e.log"; : > "$W/rec34e.log"
 cat > "$W/h/zmark34e" <<EOF
@@ -432,3 +432,83 @@ IN=$(let34 /n/ns DONE 'to the shut-in one') xt "34e.19 no door, the old .exec li
 IN=$(let34 /n/ns DONE 'to the shut-in one') xt "34e.19 ... the same through a link to it (where it really is counts)" E1 "says it is shut in by a namespace" "$ME/mail-put" "$W/added19"
 c "34e.19 ... nothing in its spool, no old-way line" bash -c '[ -z "$(ls -A "$0/agent/mail/spool")" ] && ! printf "%s" "$1" | grep -q "used the old"' "$W/kf19/kernel/procs/p1" "$OUT"
 IN=$(let34 /n/ns DONE 'to the one not shut in') xt "34e.19 ... its neighbour (no ns) takes the old way -> 0" 0 "^used the old delivery way for $W/kf19/kernel/procs/p2" "$ME/mail-put" "$W/kf19/kernel/procs/p2"
+# what the sender's check missed (line alt-mailb-1213b): a lone surrogate, a root with a NUL or "..", a letter that grows
+# when written out again; a receiver whose queue is full, a path with ESC, a kernel registry that cannot be read
+echo; echo "# 34e.20. lone surrogates, odd roots, letters that grow, a full queue, a registry that cannot be read"
+newagent; R20=$P; RI20=$ID; D20=$R20/agent/mail/door; waitfor '[ -S "$D20/.sock" ]' 100
+l20() { printf '{"id": 1, "from": "/f/x20", "to": "/y", "at": "t", "status": "DONE", "title": "%s"%s}' "$1" "${2:+, $2}"; }   # l20 TITLE [MORE JSON]
+IN=$(l20 'a \ud800 b') xt "34e.20 a title with a lone surrogate (\\ud800) to a running agent: mail-put -> 1, says which field" E1 'not taken: the field "title" holds a lone surrogate .*nothing sent to' "$ME/mail-put" "$R20"
+IN=$(l20 'deep one' '"x": {"y": ["\udc00"]}') xt "34e.20 ... one deep inside another field -> 1, that field named" E1 'the field "x" holds a lone surrogate' "$ME/mail-put" "$R20"
+IN=$(l20 'in a key' '"\ud800": 1') xt "34e.20 ... one in a key -> 1" E1 'the field "\\ud800" holds a lone surrogate' "$ME/mail-put" "$R20"
+IN=$(l20 'a \ud800 b') xt "34e.20 ... straight on its door's .sock: its own put refuses it too -> 1" E1 'not taken: the field "title" holds a lone surrogate' "$C" "$D20" put
+IN='{"title": "t \ud800"}' xt "34e.20 ... mail send -j with one: -> 1, nothing sent (no internal error)" E1 '^error: mail send: the field "title" holds a lone surrogate.*; nothing sent$' "$C" "$R20" agent mail send -j --to "$R20" --status DONE
+xt "34e.20 ... the agent still answers mail ls, nothing taken" 0 '^$' "$C" "$R20" agent mail ls -a
+"$C" "$K" kernel kill "$RI20" > /dev/null; waitfor 'lsl "$K" "$RI20${TAB}stopped${TAB}$S"' 100
+l20 'x \udfff y' > "$D20/spool/00000000000000000001-sur.json"; l20 'fine after it' > "$D20/spool/00000000000000000002-ok.json"
+NL=$(wc -l < "$R20/log"); "$C" "$K" kernel start "$RI20" > /dev/null; waitfor '[ -S "$R20/.sock" ]' 200
+xt "34e.20 one put in its spool by hand (stopped): at start not taken, the next one is" 0 "^[0-9]+${TAB}in${TAB}new${TAB}DONE${TAB}/f/x20${TAB}t${TAB}fine after it\$" "$C" "$R20" agent mail ls -a
+c "34e.20 ... X/log: why, one line" bash -c 'tail -n +$(($1 + 1)) "$0/log" | grep -q "mail: deleted a letter it could not read (the field \"title\" holds a lone surrogate)\$"' "$R20" "$NL"
+"$C" "$K" kernel kill "$RI20" > /dev/null; waitfor 'lsl "$K" "$RI20${TAB}stopped${TAB}$S"' 100
+c "34e.20 ... its save.json written when it stopped (the letter in it)" grep -q 'fine after it' "$R20/agent/save.json"
+"$C" "$K" kernel start "$RI20" > /dev/null; waitfor '[ -S "$R20/.sock" ]' 200
+xt "34e.20 ... up again: the mailbox as it was" 0 "fine after it\$" "$C" "$R20" agent mail ls -a
+# a lone surrogate already in what it keeps (save.json from before; JSON holds it as an escape): saving still works
+"$C" "$K" kernel kill "$RI20" > /dev/null; waitfor 'lsl "$K" "$RI20${TAB}stopped${TAB}$S"' 100
+python3 -c 'import json, sys
+d = json.load(open(sys.argv[1])); d["system"] += " kept \ud800 before"
+open(sys.argv[1], "w").write(json.dumps(d))' "$R20/agent/save.json"
+"$C" "$K" kernel start "$RI20" > /dev/null; waitfor '[ -S "$R20/.sock" ]' 200
+xt "34e.20 a lone surrogate kept in save.json from before: mail ls still answers (it saves after: no internal error)" 0 "fine after it\$" "$C" "$R20" agent mail ls -a
+"$C" "$K" kernel kill "$RI20" > /dev/null; waitfor 'lsl "$K" "$RI20${TAB}stopped${TAB}$S"' 100
+c "34e.20 ... save.json written when it stopped: U+FFFD in its place, the rest kept" python3 -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if d["system"].endswith(" kept � before") and "fine after it" in json.dumps(d["mail"]) else 1)' "$R20/agent/save.json"
+"$C" "$K" kernel start "$RI20" > /dev/null; waitfor '[ -S "$R20/.sock" ]' 200
+# a root with a NUL (a reply_to in a letter), with "..", with ESC; doubled and trailing slashes are fine
+IN=$(l20 'answer to a NUL' '"reply_to": "/tmp/x\u0000y"') x "$ME/mail-put" "$R20"; N20=$("$C" "$R20" agent mail ls -a | grep 'answer to a NUL' | cut -f1)
+xt "34e.20 send --re to a reply_to with a NUL -> 1, says so (no internal error)" E1 'not sent, nothing kept here: "/tmp/x\?y" has a NUL or a lone surrogate in it: no folder is named so' "$C" "$R20" agent mail send --re "$N20" --status DONE x
+mkdir -p "$W/dd20/real"; ln -s "$W/dd20/real" "$W/dd20/link"
+IN=$(l20 'through ..') xt "34e.20 mail-put to a root with a \"..\" part -> 1, give one without (not folded before the link is followed)" E1 "^error: \"$W/dd20/link/\\.\\./x\" has a \"\\.\\.\" part: give the root as an absolute path without \"\\.\\.\"; not sent\$" "$ME/mail-put" "$W/dd20/link/../x"
+xt "34e.20 ... send --to one: the same" E1 'has a "\.\." part' "$C" "$R20" agent mail send --to "$R20/../$(basename "$R20")" --status DONE dots
+IN=$(l20 'two slashes') xt "34e.20 ... doubled and trailing slashes: taken" 0 '' "$ME/mail-put" "${R20%/*}//${R20##*/}/"
+E20=$(printf '\033'); IN=$(l20 'to esc') xt "34e.20 a root with ESC and a newline that is not there -> 127, printed with ? in one line" E127 "^error: nothing is at $W/e\\?\\[31m\\?x20 \\(no such folder\\): not sent\$" "$ME/mail-put" "$W/e${E20}[31m
+x20"
+c "34e.20 ... (no ESC, one line)" bash -c '[ "$(printf "%s\n" "$0" | wc -l)" = 1 ] && ! printf "%s" "$0" | grep -q "$(printf "\033")"' "$OUT"
+IN=$(l20 'answer to a long one' '"reply_to": "/nope20'"$(for i in 1 2 3 4; do printf '/%s' "$(printf 'z%.0s' $(seq 100))"; done)"'"') x "$ME/mail-put" "$R20"; N20=$("$C" "$R20" agent mail ls -a | grep 'answer to a long one' | cut -f1)
+xt "34e.20 send --re to a reply_to of 400 characters that is not there -> 127, the path cut" E127 'nothing is at /nope20/z{100}/z{91}\.\.\. \(no such folder\)' "$C" "$R20" agent mail send --re "$N20" --status DONE x
+# a letter that grows when written out again: 250000 times 1e9 is 1 MB as sent, 3.5 MB as 1000000000.0
+python3 -c 'import sys; sys.stdout.write("{\"id\":1,\"from\":\"/g/grow\",\"to\":\"/y\",\"at\":\"t\",\"status\":\"DONE\",\"title\":\"grows\",\"n\":[" + ",".join(["1e9"] * 250000) + "]}")' > "$W/grow20.json"
+"$C" "$K" kernel kill "$RI20" > /dev/null; waitfor 'lsl "$K" "$RI20${TAB}stopped${TAB}$S"' 100
+xt "34e.20 a letter of 1 MB that is 3.5 MB written out again, to a stopped agent: mail-put -> 1, says why" E1 'not taken: the letter is larger than 1048576 bytes as the mailbox keeps it \([0-9]{7} bytes once its JSON is written out again' bash -c '"$0" "$1" < "$2"' "$ME/mail-put" "$R20" "$W/grow20.json"
+xt "34e.20 ... through its agent/mail/.exec (mail-exec, the old program): -> 1 too" E1 'larger than 1048576 bytes as the mailbox keeps it' bash -c '"$0" "$1" put < "$2"' "$CX" "$R20/agent/mail" "$W/grow20.json"
+c "34e.20 ... nothing in either spool" bash -c '[ -z "$(find "$0/agent/mail/door/spool" "$0/agent/mail/spool" -mindepth 1)" ]' "$R20"
+J20='{"id":1,"from":"/f/x20","to":"/y","at":"t","status":"DONE","title":"stopped, as sent","n":[1e3]}'; IN=$J20 x "$ME/mail-put" "$R20"
+c "34e.20 ... a letter put while stopped is in the spool byte for byte as sent (not written out again)" bash -c '[ "$(cat "$0"/agent/mail/door/spool/*)" = "$1" ]' "$R20" "$J20"
+"$C" "$K" kernel start "$RI20" > /dev/null; waitfor '[ -S "$R20/.sock" ]' 200
+xt "34e.20 ... running: mail-put -> 1" E1 'as the mailbox keeps it' bash -c '"$0" "$1" < "$2"' "$ME/mail-put" "$R20" "$W/grow20.json"
+xt "34e.20 ... straight on its door's .sock: its own put refuses it too -> 1" E1 'as the mailbox keeps it' bash -c '"$0" "$1" put < "$2"' "$C" "$D20" "$W/grow20.json"
+c "34e.20 ... not in the mailbox" bash -c '! "$0" "$1" agent mail ls -a | grep -q grows' "$C" "$R20"
+# a door whose queue of callers waiting to be let in is full: connect fails at once (EAGAIN) -> busy, surely not in
+mkdir -p "$W/q20/agent/mail/door/spool"
+python3 -c 'import os, socket, sys, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.bind(sys.argv[1]); s.listen(0); held = []
+while True:
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); c.setblocking(False)
+    try:
+        c.connect(sys.argv[1]); held.append(c)
+    except BlockingIOError:
+        break
+open(sys.argv[2], "w").close(); time.sleep(120)' "$W/q20/agent/mail/door/.sock" "$W/q20ready" & Q20=$!; BG+=("$Q20")
+waitfor '[ -e "$W/q20ready" ]' 100
+IN=$(l20 'queue full') xt "34e.20 a door whose queue is full -> 126: busy, send it again in a little while (not \"cannot reach\")" E126 "^error: $W/q20 is busy \\(it lets no more callers wait now: too many senders at once\\?\\): the letter is not in; send it again in a little while\$" "$ME/mail-put" "$W/q20"
+c "34e.20 ... nothing in its spool" [ -z "$(ls -A "$W/q20/agent/mail/door/spool")" ]
+kill "$Q20" 2>/dev/null; wait "$Q20" 2>/dev/null
+# no door, the old .exec link: a kernel registry that is there but cannot be read -> not the old way; one not to be seen -> as before
+for p in p1 p2 p3 p4; do mkdir -p "$W/kf20$p/kernel/procs/$p/agent/mail/spool"; ln -s "$ME/mail-exec" "$W/kf20$p/kernel/procs/$p/agent/mail/.exec"; done
+echo 'not json {' > "$W/kf20p1/kernel/registry.json"; mkdir "$W/kf20p2/kernel/registry.json"
+python3 -c 'import sys; open(sys.argv[1], "w").write("{\"p3\": {}, \"pad\": \"" + "x" * (5 << 20) + "\"}")' "$W/kf20p3/kernel/registry.json"
+echo '{"p4": {"kind": "exec", "status": "stopped"}}' > "$W/kf20p4/kernel/registry.json"; chmod 000 "$W/kf20p4/kernel/registry.json"
+IN=$(l20 'reg') xt "34e.20 its kernel's registry is not JSON: mail-put -> 1, not the old way, says why" E1 "^error: $W/kf20p1/kernel/procs/p1 has no mail door, and $W/kf20p1/kernel/registry.json cannot be read \\(not JSON\\), so whether it is shut in by a namespace cannot be told: not sent the old way" "$ME/mail-put" "$W/kf20p1/kernel/procs/p1"
+IN=$(l20 'reg') xt "34e.20 ... a folder -> 1" E1 'registry.json cannot be read \(not a plain file\)' "$ME/mail-put" "$W/kf20p2/kernel/procs/p2"
+IN=$(l20 'reg') xt "34e.20 ... over 4 MiB -> 1" E1 'registry.json cannot be read \(larger than 4194304 bytes\)' "$ME/mail-put" "$W/kf20p3/kernel/procs/p3"
+c "34e.20 ... nothing in their spools" bash -c '[ -z "$(find "$0"/kf20p[123]/kernel/procs/p[123]/agent/mail/spool -mindepth 1)" ]' "$W"
+IN=$(l20 'reg') xt "34e.20 ... one it may not read (mode 000): the old way as before -> 0" 0 "^used the old delivery way for $W/kf20p4/kernel/procs/p4" "$ME/mail-put" "$W/kf20p4/kernel/procs/p4"
+chmod 644 "$W/kf20p4/kernel/registry.json"

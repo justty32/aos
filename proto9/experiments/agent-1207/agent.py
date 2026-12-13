@@ -1,5 +1,5 @@
 # agent.py: the running agent of the agent-1207 prototype -- this file is the Agent class (its state, status, warnings, what it keeps across a restart), run (a running agent) and ask_once (a one-shot), the parts are mixins in agent*.py: agenttalk, agentround, agenttools, agenthook, agentusage, agentctl, agentcompact, agentgoal, agentcalls (the calls), agenthist (agent history), agentmedia (the pictures given with a message), agentmail, agenteca and agentwca (an eca, a wca), agentext (which extensions it carries: each level's .aosm -> its meta "ext", taken on, then registered in its own meta.json; user 12-09 paragraphs 299, 337-340); with agentbase (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer proc) (spec-1208: agent.md 0.2.1 -- talk, ctl, history, llm, tools, hooks, restart, cwd, parked rounds and retry, --from, being stopped, usage (tokens, the event llm), timer (rules 51-55: the timer proc is ./timerproc) and mail (rules 56-60, mail 0.2.1: agentmail.py, X/agent/mail/.exec = ./mail-exec; the mail door X/agent/mail/door/, maildoor.py and ./mail-door); extensions goal, tools-call and compact; on hook.md, llm.md, proc.md, kernel.md and the base spec's call rules; it was running body v0.1.0-v0.1.13) -- one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent"), PROC/ext/.sock (X ext: the domains on X, extdom) and, when it is a kernel too, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping), PROC/agent/status (the agent's: idle|busy|paused|stopping), its own log PROC/log ("X log" prints it) and what it keeps across a restart, PROC/agent/save.json (the timer proc keeps its list in PROC/agent/timer/list.json); exit codes go back in the reply's trailer (rule 6), 3 = taken, do not send again (ask, ctl pause -t); PROC = AOS_PROC_SELF from kernel exec; also loads an agent source folder (source v0.1.5: no cwd of its own) and runs in-process for a one-shot `S agent ask`.
-import collections, copy, json, os, signal, sys, threading
+import collections, copy, json, os, re, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
@@ -113,7 +113,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
                 r = self.round
                 gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
             d.update(groups=gs, known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
-            d = json.dumps(d, ensure_ascii=False)
+            d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # line alt-mailb-1213b: a lone surrogate as U+FFFD, so it is written
         with self.save_lock:
             write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
 

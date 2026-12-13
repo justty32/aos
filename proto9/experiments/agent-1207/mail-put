@@ -19,7 +19,7 @@ def main(argv):
         return 2
     raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)
     r = P.put_to(R, raw)
-    old = [P.OLD_LINE.format(R=os.path.normpath(R))] if r.old else []
+    old = [P.old_line(os.path.normpath(R))] if r.old else []      # r.old: R was a root put_to took
     if r.rc:
         sys.stdout.write('error: ' + '\n'.join([r.text.removeprefix('error: ')] + old) + '\n')
         return r.rc

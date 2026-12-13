@@ -1,10 +1,11 @@
 # agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start; 0.6.0, 0.7.0: no control characters in the topic, the title), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, the new_mail event (taking in the spool and the mail door: maildoor.py); the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
-import json, os, re
+import json, re
 
 import aoslib as L
 from maildoor import deliver
-from mailput import OLD_LINE
-from mailspool import MAIL_MAX, STATUSES, check_letter, plain, title_ctl_why, too_big_why, topic_shown, topic_why
+from mailput import old_line, root_why
+from mailspool import (MAIL_MAX, STATUSES, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
+                       topic_why)
 
 
 def one_line_ok(t):
@@ -71,11 +72,13 @@ class MailMixin:
             if why:
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.mail_event(self.mail_take_spool())
+            size = len(letter_bytes(letter)[0])      # line alt-mailb-1213b: the size it is kept at (checked: at most 1 MiB)
             with self.cv:
-                why = self.mail_full_why(len(raw))
+                why = self.mail_full_why(size)
                 if not why:
                     row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
                     self.mail['box'].append(row)
+                    self.__dict__.setdefault('mail_sizes', {})[row['n']] = size
             if why:      # one line in X/log (at most once a minute), the sender is told
                 self.door_note(('full',), 'refused a letter: the mailbox is full (it takes letters again once some are read)')
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
@@ -246,7 +249,7 @@ class MailMixin:
             extra['topic'] = a.topic
         if 'topic' in extra and topic_why(extra['topic']):      # mail rules 2, 7
             return self.mail_reply(out, 1, f'mail send: {topic_why(extra["topic"])}; nothing sent')
-        to = os.path.normpath(a.to) if a.to else None
+        to = (root_why(a.to)[0] or a.to) if a.to else None      # one put_to refuses (a ".." in it, ...) is left as given
         if a.re is not None:
             n = self.mail_num(a.re)
             row = self.mail_row(n)
@@ -269,8 +272,11 @@ class MailMixin:
         letter.update(extra)
         # put into the receiver's mail door by this process, nothing of the receiver's run (maildoor.deliver, mailput.py);
         # what it says back is shown as its words, labeled; what this side found out is said as ours
-        r = deliver(to, json.dumps(letter, ensure_ascii=False).encode())
-        old = [OLD_LINE.format(R=to)] if r.old else []
+        data, why = letter_bytes(letter)      # a lone surrogate (from -j or argv): said, not a crash (line alt-mailb-1213b)
+        if why:
+            return self.mail_reply(out, 1, f'mail send: {why}; nothing sent')
+        r, to = deliver(to, data), shown(to)      # to: as it is printed and logged from here on (one line, cut)
+        old = [old_line(root_why(letter['to'])[0] or to)] if r.old else []
         if r.old:      # proc rule 15: no title, no text
             L.logline('mail', f'letter {n} to {to}: used the old delivery way (no mail door)')
         if r.rc != 0:

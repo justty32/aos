@@ -169,9 +169,9 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `agentmedia.py` | 12-11 給圖（agent 第62～66條）：`--image` 的檢查（絕對路徑、看檔頭認 png／jpeg／gif／webp、每張 ≤ 5 MiB、一句最多 8 張）、把圖存進 agent 自己的夾、history 與 round 項的 `media`、不被指到的圖檔清掉；一次性 ask 的圖放暫存夾、問完刪 |
 | `agenthist.py` | 12-11：`agent history ls|append|rm …` 從 `agentcalls.py` 搬出來（為了壓行數）；`ls` 印 `[image png 97B red.png] 原本的話`，`append --image` 只收 user |
 | `agentmail.py` | mail 0.2.2 agent 這邊：`MailMixin`（put、send、ls、show、rm、new_mail） |
-| `mailspool.py` | 12-09 從 `agentmail.py` 拆出來：信的檢查（mail 第2～4條）、spool、「X 沒在跑」的英文；`agentmail.py`、`mailput.py` 與 `mail-exec` 共用；12-13：`spool_put` 用 spool 夾的 fd 寫（`.名.tmp`、O_EXCL＋O_NOFOLLOW、0600、寫完改名），寫之前數整個 spool，滿了丟 `SpoolFull` |
+| `mailspool.py` | 12-09 從 `agentmail.py` 拆出來：信的檢查（mail 第2～4條）、spool、「X 沒在跑」的英文；`agentmail.py`、`mailput.py` 與 `mail-exec` 共用；12-13：`spool_put` 用 spool 夾的 fd 寫（`.名.tmp`、O_EXCL＋O_NOFOLLOW、0600、寫完改名），寫之前數整個 spool，滿了丟 `SpoolFull`；12-13 補（線 alt-mailb-1213b）：`check_letter` 拒有單獨代理字元（`\ud800` 沒配對，鍵或值、多深都算）的信、說哪一欄（`letter_bytes`），也拒「照信箱存的樣子重寫出來」超過 1 MiB 的信；`shown` 把不可信的字（收件人的話、路徑）弄成一行、控制與格式字元換 `?`、截 200 字 |
 | `maildoor.py` | 12-12（線 alt-door-1212）收信入口 `X/agent/mail/door/`：`DoorMixin`（door 的 `.sock` 只收 put、其他拒絕並記 log；收兩個 spool；信箱上限）、`place_door`（起來時擺 `.sock`、`spool/`，過渡期也擺 `.exec`＝`packed()` 打包的 `mail-put`）；12-13 起寄信那邊的 `deliver` 只轉給 `mailput.put_to`，不再用 `run_capture` 跑收件人夾裡的程式 |
-| `mailput.py` | 12-13（線 alt-mailb-1213）寄件人自己投遞：`put_to(R, raw)` 先查信（1 MiB）→ 從 R 起用 fd 一層層走（R 本身照連結，以下每層 O_NOFOLLOW，用 `kernfd`）→ `door`、`door/spool` 要是真的夾、主人是自己 → 連 `door/.sock` 送 put（連得上就交，連不上寫 `door/spool`）；R 回的字照 `said_text` 包，寄件人自己的判斷（逾時、太長、截短、對方忙）不包、不說「not sent」而說「不確定有沒有送到，重寄前先請對方看信箱」。退路 `old_put(R, raw)`＋常數 `OLD_WAY`（之後一筆拿掉）：door 不在、`R/agent/mail` 是夾、`R/agent/mail/.exec` 是連到 `mail-exec` 的連結、kernel 的 registry 沒說它被關（看得到才看）→ 照舊版的做法對 `R/agent/.sock` 送 `mail put` 或寫 `R/agent/mail/spool`，寄件人輸出與 log 各一行英文。只用標準庫、`mailspool`、`kernfd`、`aoswire`（要打包進 door/.exec） |
+| `mailput.py` | 12-13（線 alt-mailb-1213）寄件人自己投遞：`put_to(R, raw)` 先查信（1 MiB）→ 從 R 起用 fd 一層層走（R 本身照連結，以下每層 O_NOFOLLOW，用 `kernfd`）→ `door`、`door/spool` 要是真的夾、主人是自己 → 連 `door/.sock` 送 put（連得上就交，連不上寫 `door/spool`）；R 回的字照 `said_text` 包，寄件人自己的判斷（逾時、太長、截短、對方忙）不包、不說「not sent」而說「不確定有沒有送到，重寄前先請對方看信箱」。退路 `old_put(R, raw)`＋常數 `OLD_WAY`（之後一筆拿掉）：door 不在、`R/agent/mail` 是夾、`R/agent/mail/.exec` 是連到 `mail-exec` 的連結、kernel 的 registry 沒說它被關（看得到才看）→ 照舊版的做法對 `R/agent/.sock` 送 `mail put` 或寫 `R/agent/mail/spool`，寄件人輸出與 log 各一行英文。12-13 補（線 alt-mailb-1213b）：R 有 NUL、單獨的代理字元或 `..` 的一段就不送（`root_why`；`..` 不先 normpath 合掉，免得 `/a/連結/../b` 被當成 `/a/b`；重複與結尾的斜線照收）；路上不論出什麼 OSError／ValueError 都回 `Put`、不往外拋；寫 spool 的就是查過的那份位元組、不重新編碼；對方 listen 佇列滿（connect 回 EAGAIN）跟「對方忙」同一句；kernel 的 registry 看得到卻讀不懂（不是一般檔、超過 4 MiB、不是 JSON）就不走退路、說原因；訊息裡的 R 與路徑都過 `mailspool.shown`。只用標準庫、`mailspool`、`kernfd`、`aoswire`（要打包進 door/.exec） |
 | `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
@@ -283,12 +283,12 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 | 什麼 | 上限 | 在哪 |
 |---|---|---|
-| 一封信 | 1 MiB（1048576 bytes）：寄件人送之前查、超過不送也不寫 spool；door 的 `.sock` 與 `agent mail put` 收的時候再查；收 spool 時超過的刪掉 | `mailspool.MAIL_MAX` |
+| 一封信 | 1 MiB（1048576 bytes）：寄件人送之前查、超過不送也不寫 spool；door 的 `.sock` 與 `agent mail put` 收的時候再查；收 spool 時超過的刪掉。送來的位元組與照信箱存的樣子重寫出來的（`1e9` 寫成 `1000000000.0`）兩個都要在 1 MiB 內（線 alt-mailb-1213b） | `mailspool.MAIL_MAX` |
 | 一個 spool 的總量（寄件人寫之前數） | 2000 個項目或 32 MiB（暫存檔也算），滿了回 1、英文說等收件人起來讀掉再寄 | `mailspool.SPOOL_LETTERS`、`SPOOL_BYTES` |
 | 信箱（收件人沒讀的信） | 2000 封或 32 MiB；滿了不收，讀掉一些再收，spool 裡的等著 | `maildoor.BOX_LETTERS`、`BOX_BYTES` |
 | 交信 | 連上 5 秒＋從連上起 20 秒內交完、回完；超過回 124、說不確定有沒有送到 | `mailput.CONNECT_WAIT`、`REPLY_WAIT` |
 | 收件人的回覆 | 最多讀 64 KiB，超過不讀、回 1、說不確定有沒有送到 | `mailspool.REPLY_MAX` |
-| 給人看的收件人的話 | 一行、200 字、控制與格式字元換成 `?`、包成 `<R> said: "…"` | `mailspool.SAID_MAX`、`said_text` |
+| 給人看的收件人的話 | 一行、200 字、控制與格式字元換成 `?`、包成 `<R> said: "…"`；訊息裡的 R 與路徑同樣處理 | `mailspool.SAID_MAX`、`said_text`、`shown` |
 | door 的 `.sock` 對寄件人 | 同時 32 條連線（多的不讀就關，寄件人說對方忙、稍後再試）、整個請求 10 秒內送完、第一行 4 KiB、之後最多讀 2 MiB | `maildoor.DOOR_CONNS`、`DOOR_WAIT`、`DOOR_LINE`、`DOOR_BODY` |
 | 退路（`OLD_WAY`） | 開著；讀 kernel 的 registry 最多 4 MiB | `mailput.OLD_WAY`、`REG_MAX` |
 

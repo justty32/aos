@@ -1,4 +1,4 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spools where a sender puts a letter while the agent is stopped or asleep (X/agent/mail/door/spool/, line alt-door-1212, and X/agent/mail/spool/; one file a letter, written through the folder's fd with a cap on the whole spool, line alt-mailb-1213: spool_put; the agent takes them in when it starts and on every mail command, agent rule 58, reading them as input nobody vouches for: spool_take), the size limit of a letter through the door, and the English of "X is not running".
+# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spools where a sender puts a letter while the agent is stopped or asleep (X/agent/mail/door/spool/, line alt-door-1212, and X/agent/mail/spool/; one file a letter, written through the folder's fd with a cap on the whole spool, line alt-mailb-1213: spool_put; the agent takes them in when it starts and on every mail command, agent rule 58, reading them as input nobody vouches for: spool_take), the size limit of a letter through the door (as sent and as kept: line alt-mailb-1213b, with no lone surrogate), the English of "X is not running" and shown (a path or words nobody vouches for, fit to print).
 import json, os, stat, time, unicodedata
 
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
@@ -63,11 +63,33 @@ def too_big_why():
     return f'the letter is larger than {MAIL_MAX} bytes (the limit of a letter through the mail door)'
 
 
+def letter_bytes(d):
+    """The letter d as the mailbox keeps it (its JSON, UTF-8) -> (bytes, None), or (None, English why) when it cannot be
+    written so: a string in it (a key or a value, at any depth) holds a lone surrogate (JSON "\\ud800" with no pair; line
+    alt-mailb-1213b: one such letter made save.json unwritable and the agent unusable)."""
+    try:
+        return json.dumps(d, ensure_ascii=False).encode('utf-8'), None
+    except UnicodeEncodeError:
+        pass
+    except (ValueError, RecursionError) as e:
+        return None, f'it cannot be written out as JSON ({type(e).__name__})'
+    where = None
+    for k, v in (d.items() if isinstance(d, dict) else ()):
+        try:
+            json.dumps({k: v}, ensure_ascii=False).encode('utf-8')
+        except (UnicodeEncodeError, ValueError, RecursionError):
+            where = json.dumps(k)      # ASCII: a lone surrogate in the key itself comes out as \udXXX
+            break
+    return None, (f'{"the field " + where if where else "a field"} holds a lone surrogate (a \\ud800-\\udfff escape with no '
+                  'pair: not a character, UTF-8 cannot hold it)')
+
+
 def check_letter(raw, new=True):
     """mail rule 4 (put's check): readable as a JSON object, has every key rule 2 says it must, status one of the six.
     "to" is not compared. Ours on top (the rule-2 shape, so ls stays one line a letter): "title" a string, one line, not
-    empty. new=False: a letter put before (the spool), its "title" and "topic" not checked again for control characters
-    (mail 0.6.0, 0.7.0 rule 4).
+    empty; no lone surrogate in any string, and at most MAIL_MAX bytes as the mailbox keeps it (its JSON written out
+    again: "1e9" is kept as "1000000000.0"; line alt-mailb-1213b). new=False: a letter put before (the spool), its
+    "title" and "topic" not checked again for control characters (mail 0.6.0, 0.7.0 rule 4).
     -> (letter, None) or (None, English why it is refused)."""
     if isinstance(raw, bytes):
         try:
@@ -97,6 +119,13 @@ def check_letter(raw, new=True):
         why = topic_why(d['topic'], ctl=new)
         if why:
             return None, why
+    b, why = letter_bytes(d)
+    if why:
+        return None, why
+    if len(b) > MAIL_MAX:
+        return None, (f'the letter is larger than {MAIL_MAX} bytes as the mailbox keeps it ({len(b)} bytes once its JSON is '
+                      'written out again: numbers such as 1e9 are written in full; the limit of a letter through the mail '
+                      'door)')
     return d, None
 
 
@@ -104,7 +133,7 @@ class SpoolFull(Exception):
     """The spool holds SPOOL_LETTERS entries, or SPOOL_BYTES with the letter coming: English, the counts and the limits."""
 
 
-def spool_put(dfd, letter_bytes):
+def spool_put(dfd, data):
     """Put a checked letter into a spool folder (line alt-mailb-1213): dfd is an fd of it, opened by the caller without
     following a link (a name is only used inside it). First the whole spool is counted (every entry, temp files too;
     lstat: nothing followed): at SPOOL_LETTERS entries, or over SPOOL_BYTES with this one, SpoolFull. Then a temp file
@@ -118,7 +147,7 @@ def spool_put(dfd, letter_bytes):
             n += 1
         except OSError:
             pass
-    if n >= SPOOL_LETTERS or size + len(letter_bytes) > SPOOL_BYTES:
+    if n >= SPOOL_LETTERS or size + len(data) > SPOOL_BYTES:
         raise SpoolFull(f'{n} letters, {size} bytes waiting; it holds at most {SPOOL_LETTERS} letters or {SPOOL_BYTES} '
                         'bytes')
     while True:
@@ -131,7 +160,7 @@ def spool_put(dfd, letter_bytes):
             continue
     try:
         with os.fdopen(fd, 'wb') as fh:
-            fh.write(letter_bytes)
+            fh.write(data)
         os.rename(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
     except BaseException:
         try:
@@ -241,12 +270,20 @@ def said_text(X, text):
     bidi marks, ...) as ?, inside a label that says who said it: X said: "..."."""
     t = text.lstrip('\n').split('\n', 1)[0].rstrip('\r')
     t = t[len('error: '):] if t.startswith('error: ') else t
-    pre = f'{X} said: "'
+    pre = f'{shown(X)} said: "'
     if t.startswith(pre) and t.endswith('"'):      # already shown so by X's door program: not twice
         t = t[len(pre):-1]
-    t = ''.join('?' if unicodedata.category(c) in ('Cc', 'Cf', 'Zl', 'Zp') else c for c in t)
-    return pre + (t if len(t) <= SAID_MAX else t[:SAID_MAX] + '...') + '"'
+    return pre + shown(t) + '"'
+
+
+def shown(t):
+    """A text nobody vouches for (what a receiver said, a receiver's path as given) made fit to print in one line:
+    control, format and line-separator characters (ESC, newlines, bidi marks, ...) and lone surrogates as ?, cut to
+    SAID_MAX characters ("..." after)."""
+    t = ''.join('?' if unicodedata.category(c) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') else c for c in str(t))
+    return t if len(t) <= SAID_MAX else t[:SAID_MAX] + '...'
 
 
 def not_running_text(X):
-    return f'{X} is not running; the letter will be read when it starts.'
+    """What a put into the spool of a stopped X says (mail-exec says it, mailput compares with it: both through here)."""
+    return f'{shown(X)} is not running; the letter will be read when it starts.'
