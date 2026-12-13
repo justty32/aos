@@ -1,13 +1,5 @@
 [
  {
-  "key": "scale-roles",
-  "what": "任務 4 ②：工位、臨時工、正式工、kv cache、帽子的關係。他說要自己多想，我只給現況與邊緣狀況當材料",
-  "where": "信 441（topic scale）",
-  "next": "12-13 20:37 派了一隻 opus 只讀調查（輸出 ~/.aos/scratch/alt-scale-1213/concepts.md）；查過後放進 tasks/018-scale/，寄 main/main。只給材料，不替他定。",
-  "since": "12-13",
-  "source": "12-13 20:25"
- },
- {
   "key": "prep-experiment",
   "what": "任務 2 備料：第一版交了；還可以做的小實驗（不給／全給／少而準，便宜模型各幾次）",
   "where": "~/aos9/persist/company/tasks/017-prep/（alt-think.md、evidence.md）",

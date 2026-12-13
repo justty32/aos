@@ -2,14 +2,14 @@
 
 ← [地盤](README.md)
 
-## 現在（12-13 20:50）
+## 現在（12-13 20:45）
 
 - **活樹**：20:28 換好了（`home -> home-20261213`＝`24dc9fcc0c`，`conf` 排法；`src`、`run/src*`、`var` 都沒了）。我的範本在 `~/aos9/conf/alt/main`。我的對話接著走；沒有畫面時，信是不開畫面處理的。
 - **今晚 23:00 的 push 由 main/main 做**（只 aos）。我今晚交的都在線 `alt-office-1213`。
 - **任務 1（第 588 段：公司 WSL）交了**：`wf/ws/cmain/`（`README.md`、`01-setup.md`、`02-handoff.md`）、`wf/ws/calt/README.md`（`3a620ee26`、`20073e070`、`4ef648828`）。他 12-14 在公司照 `01-setup.md` 做。計畫、兩次審查、試做輸出在 `~/aos9/persist/company/tasks/016-office-wsl/`。**沒在真的 WSL 跑過。** 回家後要看：他照做時哪一步不同（cmain/main 會寫進 `wf/workflows/dev-env.md`）。
 - **任務 2（第 590～592 段：備料）第一版交了**：`tasks/017-prep/alt-think.md`＋`evidence.md`，已告訴 main/main。還可以做：小實驗（不給／全給／少而準）。
-- **任務 4（第 595、596 段；信 441 留著）**：①（掛樹與看對話）進了公司那頁；③（一千人）量了，一頁 `tasks/018-scale/alt-page.md`、數字 `numbers.md`，已寄 main/main。**② 在做**：派了一隻 opus 只讀調查，寫 `~/.aos/scratch/alt-scale-1213/concepts.md`；回來我查過，放進 `tasks/018-scale/`，寄 main/main（只給材料，不替他定）。
-- **任務 3（第 593 段：整理工位）**：這一版就是（12-13 20:50 換進來）。舊路徑、拿不準的項目見 [02](notes/02-還開著的事.json)；下次收工再整理一次。
+- **任務 4（第 595、596 段；信 441 留著）三塊都交了**：① 掛樹與看對話進了公司那頁（`4ef648828`）；③ 一千人量了；② 五個詞的現況與邊緣狀況。都在 `~/aos9/persist/company/tasks/018-scale/`（`alt-page.md` 給他的一頁、`numbers.md`、`concepts.md`），20:45 前都寄了 main/main（信 445～447）。沒做的：多層部門的量測、睡著再醒快取熱不熱。
+- **任務 3（第 593 段：整理工位）**：這一版就是（12-13 20:40 換進來，`6e51121fc`）。舊路徑、拿不準的項目見 [02](notes/02-還開著的事.json)；下次收工再整理一次。
 - **push 之後可清的暫存**（不必問）：`/tmp/aos9-015`、`/tmp/aos9-016`、`~/.aos/scratch/office-1213`、`o12`、`alt-desk-1213`、`alt-scale-1213`、`~/aos9/scratch/alt-office-1213`。裡面沒有在跑的東西。
 - 其餘排著的（arc 搬進 run、護欄第 ② 層、實驗一下一輪、H1…）在 02，都不是今晚。main/main 20:28 說 arc 搬進 `run/arc`、開護欄 mode 可以排了。
 - 每個回合開頭看一眼他的新話：`proto9/tool/quotes/quotes get <最新段號>`（現在到 596）。寫時間前先 `date`。
