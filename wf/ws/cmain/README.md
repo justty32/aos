@@ -63,6 +63,26 @@ env -u CLAUDE_CONFIG_DIR AOS9_CWD=$HOME/repo/aos aos9-up
 
 這兩組各三行 12-13 在家裡的假家目錄照字跑過（回去、再回新版，六個 kernel 與成員都回來）。
 
+## 照 12-13 晚說的行程起：root kernel → llm kernel → 其他 kernel
+
+他 12-13 21:53 說（原話第 611 段）：「明天在公司WSL，我預期的行程是弄一個root kernel，然後弄llm kernel，和其他幾個kernel。」[01-setup](01-setup.md) 那十節是三個平行的 kernel，對不上這句。下面只寫**現有工具做得到的**，排法由他定；十節照舊留著當退路。`root`、`cmain` 只是例子，改第一行就換。
+
+先做完 01-setup 的第 0～3 節（拿版本、換版），再貼（**12-13 21:58 在假的家目錄照貼跑過**，結束碼 0）：
+
+```sh
+K=root; N=cmain; mkdir -p $C && : > $C/$K.env && env -u CLAUDE_CONFIG_DIR AOS9_CWD=$HOME/repo/aos aos9-up && aos req $R/$K kernel exec $AOS_HOME/src/llm && sleep 1 && aos req $R/$K/kernel/procs/llm llm models && $S mark $C/$K/$N kernel && $S templates && aos req $R/$K kernel exec --cwd ~/repo/aos $C/$K/$N && aos9-status
+```
+
+預期：`kernel root is up`、`llm`、`fake …`（llm kernel 裡登記的模型）、`cmain`，樹上 `root` 底下有 `eca-claude`、`llm`、`cmain`。再要一個 kernel：改 `N=` 再貼 `$S mark` 之後那幾段。`aos9-down` 再 `aos9-up`：整棵都回來（跑過）。
+
+要知道的事實：
+
+- **root kernel**：`aos9-up` 照 `conf/<名字>.env` 起最上層的 kernel，每個第一次起時都會帶一隻保險 `eca-claude`；`main` 那個它每次都會起。kernel 底下掛 kernel、再掛窗口（`$S mark $C/$K/main eca-claude <筆記檔>`，再 `aos req $R/$K/kernel/procs/$N kernel exec --cwd ~/repo/aos $C/$K/main`）跑過，`aos9-status` 的樹看得到。
+- **llm kernel**：裝好的版本裡有（`$AOS_HOME/src/llm`），但只登記了假模型、沒有 preset，所以現在叫不出真的回答（`llm call` 回 2）。要真模型，得自己做一個原始碼夾、在它的 `llm/conf.json` 登記（OpenAI 式的網址，例如 LiteLLM，或另一個 llm 指令）：**沒跑過**；家機的真模型測試（`real.sh` 第 6 節）是這樣接本機 LiteLLM 的，公司那台有沒有 LiteLLM 我不知道。
+- **窗口不經過 llm kernel**：窗口是 Claude Code（eca），模型是它自己的帳號；llm kernel 只有普通 agent 用 `agent llm set <llm kernel 的根> llm call <preset> --from <自己>` 才接得上（原話第 379 段；**沒跑過**）。
+- **做不到的**：一個 root 底下的 kernel 都用 root 的環境，`kernel exec` 沒有給環境變數的選項；所以「兩個帳號（`~/.claude`、`~/.claude-alt`）各一間」現在只能是兩個最上層的 kernel（就是十節的做法）。
+- **沒跑過的**：跟十節的三個 kernel 同時存在；`aos9-hire` 在 root 底下的 kernel 雇人；這種排法下次換版。
+
 ## 沒有驗過的
 
 - 沒有任何一步在真的 WSL 上跑過。那台上一次有人看是 12-11，用的是當時那一版。
