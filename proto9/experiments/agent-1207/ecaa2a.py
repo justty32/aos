@@ -12,7 +12,8 @@ import ecalib as E
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HERE, 'eca-a2a-hook')
 STEPS_HOOK = os.path.join(HERE, 'eca-steps-hook')     # 12-13 (line alt-steps-1213): one line a step into X/eca/steps/
-STEPS_EVENTS = ('PreToolUse', 'PostToolUse')          # put in both settings files, with eca-a2a or without
+STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both settings files, with eca-a2a or without; a tool
+# that fails comes as PostToolUseFailure, not PostToolUse (real Claude Code 2.1.346, 12-13): without it a failed step looks unfinished
 NOTIFY = 'aos-notify'          # eca-a2a rule 2: the sender when a sentence has no "from" (user 12-09 paragraph 256)
 EVENTS = 'events.jsonl'
 SETTINGS = 'settings.json'

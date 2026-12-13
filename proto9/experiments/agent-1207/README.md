@@ -134,7 +134,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1`；第十六輪加了真的 Claude Code 的 eca-a2a；第十七輪起前半段寫 `--no-a2a`（看沒開 a2a 的畫面），a2a 那段不寫（預設開著） |
 | `eca-a2a-hook` | 第十六輪：eca-a2a 掛在畫面裡 Claude Code 的 hook（`--settings` 給的）：`eca-a2a-hook X`，把收件口、收到了、答完了各記一行到 `X/eca/a2a/events.jsonl`，不印東西、一律返回 0；12-12 起 SessionStart 時也把 Claude Code 當下的 session id 寫回 `X/eca/session.json`（畫面裡 `/clear` 會換 id），沒開 eca-a2a 的畫面用 `eca-a2a-hook X session` 只做這件 |
 | `eca-usage` | 12-12（原話第 431 段）：量 Claude 帳號的已用額度：`eca-usage [-t S] X`（X 是一隻畫面開著、閒著的 Claude Code eca），打 `/usage` 進畫面、讀面板、Escape 關掉，印一行 JSON `{"at", "windows": [{"title", "used_pct", "resets"}]}`；先問 `X eca peek status`、eca-a2a 的事件、看畫面，不確定閒著就拒絕（1，一個鍵都不送）；返回碼與限制在 [自己定的](docs/自己定的.md)「量已用額度」 |
-| `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫、不 import aos 的東西、不發請求、不叫別的程式；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
+| `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫、不 import aos 的東西、不發請求、不叫別的程式；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
 | `eca-steps-view` | 12-13（同上）：`eca-steps-view X`（或事件檔的路徑；`--stdout` 只印）把 `events.1.jsonl`＋`events.jsonl` 翻成 `X/eca/steps/view.jsonl`：一步一行（Pre 與 Post 用 session＋`tool_use_id` 配成一步），`read`／`wrote`／`ran`／`asked`，每項帶 `sure`，翻不出來的 `unknown` 附原因；可重跑，同一份事件翻兩次逐 byte 相同；怎麼翻見「實作現況：步」 |
 | `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（`defs/webchat-fake/.exec`、安裝後 `src/webchat-maigpt/.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
 | `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmconv.py` |
@@ -177,7 +177,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
-| `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完；12-12：沒開 eca-a2a 的畫面的 `--settings`（`X/eca/screen-settings.json`，只掛記 session id 的 hook）；12-13：兩種 `--settings` 都多掛 PreToolUse、PostToolUse 到 `eca-steps-hook X`（`steps_hooks`，matcher `*`） |
+| `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完；12-12：沒開 eca-a2a 的畫面的 `--settings`（`X/eca/screen-settings.json`，只掛記 session id 的 hook）；12-13：兩種 `--settings` 都多掛 PreToolUse、PostToolUse、PostToolUseFailure 到 `eca-steps-hook X`（`steps_hooks`，matcher `*`） |
 | `ecasteps.py` | 12-13（線 alt-steps-1213）：`eca-steps-view` 的本體：讀事件、配成一步（`steps`、`line`：done／interrupted／failed／no-post／open，`pre_seen`）、各工具怎麼翻（`translate`）、Bash 的一步（`bash`：每個程式、重導向、`cd` 之後的夾、`cleared` 清了哪些環境變數）、寫 view 與它的上限（`write`） |
 | `ecastepsbash.py` | 12-13（同上）：Bash 裡每個程式讀了寫了什麼的表（`program_io`：讀的、寫的、只看名字的、git、aos、find、sed、jq…；表外的 `known: false`）、路徑怎麼接（`join`、`norm`，跟 anchor-1213 的 `events.norm` 同規則） |
 | `ecashell.py`、`ecashellparse.py` | 12-13（同上）：anchor-1213 `lib/shell.lua` 的規則用 Python 重寫（分辨「當程式跑的字」與「資料」：`commands`、`program`、`reaches`；切字在 `ecashellparse.py`，為了 300 行拆開）；比 shell.lua 多一樣：重導向的字記著是 `>`、`>>` 還是 `<`。`tests/34j-steps-view.sh` 34j.14 對 shell.lua 逐字比 |
@@ -339,6 +339,13 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | Bash | 照 anchor-1213 `lib/shell.lua` 的規則切（`ecashell`）：只有當程式跑的字算 `ran`（`sudo`／`env`／`timeout`／`xargs`… 後面的、`$(…)`、`` `…` ``、`( … )`、`bash -c '…'`、`eval`、餵給 bash 的 here-doc 裡的都算；引號裡、註解、餵給 cat 的 here-doc 不算；`cd`、`echo` 這類 builtin 不列）；每個 `ran` 帶 `name`、`word`、`at`（指令裡第幾個 byte）、`args`、`via`、`in`（不是頂層時）、`cleared`（為它清了哪些環境變數：`env -i`＝`*`、`env -u`、伸得到它的 `unset`、`unset $(env\|grep ^AOS…)` 與對它的 for 迴圈＝`AOS*`）、表外的程式 `known: false`。重導向 `>`、`>>`、`>\|`、`&>`、`<>` 算寫，`<` 算讀，`/dev/…` 不算；`cd X` 之後的相對路徑接在 X（只對同一層或下層的 shell，`( cd x )` 出不來）；`git -C D` 的路徑接在 D。程式表：讀（cat、head、tail、wc、diff、sort、uniq…；`sort -o`、`uniq 入 出` 的出算寫）、只讀檔名（ls、tree、du、stat、find）、grep 類（第一個字是樣式，除非 `-e`／`-f`；`-r` 或 rg 沒給檔＝讀 cwd 整夾）、sed（`-i` 也算寫）、awk、jq、寫（tee、touch、mkdir、rm、rmdir、truncate…；chmod／chown 第一個字之後的）、cp／install（最後一個或 `-t` 是寫、其餘讀）、mv（全算寫）、ln（最後一個寫）、dd（`if=` 讀、`of=` 寫）、find（`-delete` 寫但 `sure: false`、`-exec X` 的 X 算 ran 但 `sure: false`）、git（diff／show／blame 讀：`--` 後的字確定，沒 `--` 的像版本（HEAD…、`a..b`、7 位以上十六進位、main、origin/…）的跳過、其餘當路徑，檔名有 `.` 或以 `/` 結尾才確定；`--stat` 類不算讀；沒給路徑的 `git diff` 讀整棵；add、commit、checkout、reset、stash… 寫，`--` 後的字確定、不然 `what: repo`、`sure: false`）、`aos req X …`＝`asked` X（`agent mail send --to R` 是寄信給 R）、`aos cat／read`、`aos write／rm…`、直譯器（`python3 x.py` 讀 x.py、本身 `known: false`）、不碰檔的（sleep、kill、ps、date…） |
 
 `sure: false`：路徑或程式名來自變數或 `$(…)`、沒加引號的 `*?[`、`cd $D` 之後的相對路徑、`eval` 裡的、上面標了的。翻不出來的步（Bash 的指令被 hook 截了、缺 `file_path`…）整步 `unknown` 附原因，不猜。shell 讀不準的地方跟 anchor-1213 README「shell 讀不準的地方」同一張（遠端 `ssh 'cmd'`、`alias`、函式裡的、`case` 的 `pat)` 在 `$(…)` 裡…）。
+
+**拿真的 Claude Code 試的結果**（12-13，2.1.346，haiku，暫存夾；`--settings` 掛 hook、`claude -p`）：
+- 子 agent 叫的工具也會經過 `--settings` 掛的 hook；那幾行帶 `agent_id`、`agent_type`，`session_id` 跟上層同一個。上層叫子 agent 的那一步（`Agent`）的 Post 在子 agent 的步都記完之後才來。
+- `"matcher": "*"` 可用。
+- 工具失敗（指令回非零、讀不存在的檔）來的是 PostToolUseFailure，**不是** PostToolUse；所以 settings 三個事件都掛（一開始只掛前兩個，失敗的步看起來像沒做完）。
+- 被權限拒絕的呼叫：Pre 有來，之後什麼都沒有（狀態 `no-post`）。所以 Pre 記的是「它想做」，不是「做了」；要知道做了沒，看有沒有 Post。
+- hook 自己跑一次約 12 ms；真環境裡同一步 Pre 到 Post 相隔 21～119 ms（含工具自己跑的時間），跟模型想一次的幾百到幾千 ms 比看不出來。
 
 一步的狀態：`done`（Pre＋Post）、`interrupted`（Post 說被中斷）、`failed`（PostToolUseFailure）、`no-post`（只有 Pre，而且同一 session 之後還有事：被擋、被拒、失敗而沒有 Failure hook…）、`open`（只有 Pre，是那個 session 的最後一筆：還在跑，或 session 停在那）；只有 Post 的照它的狀態、加 `pre_seen: false`。同時叫好幾個工具時，先叫的還在跑、後面的先回來，先叫的會被算成 `no-post`（看 `seq` 才分得出）。
 

@@ -131,7 +131,7 @@ else echo "SKIP 34j.14 the port against shell.lua: no lua or no ../anchor-1213";
 # --- the settings eca open writes ---
 python3 -c 'import sys, json; sys.path.insert(0, sys.argv[1]); import ecaa2a as A
 r = sys.argv[2]; a = json.load(open(A.write_settings(r)))["hooks"]; s = json.load(open(A.write_session_settings(r)))["hooks"]
-steps = lambda d: all(d[e] == [{"matcher": "*", "hooks": [{"type": "command", "command": A.STEPS_HOOK + " " + r}]}] for e in ("PreToolUse", "PostToolUse"))
+steps = lambda d: all(d[e] == [{"matcher": "*", "hooks": [{"type": "command", "command": A.STEPS_HOOK + " " + r}]}] for e in A.STEPS_EVENTS)
 old = all(a[e] == [{"hooks": [{"type": "command", "command": A.HOOK + " " + r}]}] for e in A.HOOK_EVENTS)
-sys.exit(0 if steps(a) and steps(s) and old and sorted(a) == sorted(A.HOOK_EVENTS + ("PreToolUse", "PostToolUse")) and sorted(s) == ["PostToolUse", "PreToolUse", "SessionStart"] and A.STEPS_HOOK.endswith("/eca-steps-hook") else 1)' "$ME" "$SJ/X"
-c "34j.15 the settings eca open writes (with eca-a2a and without): PreToolUse and PostToolUse (matcher *) run eca-steps-hook X; the four eca-a2a-hook events as before" [ $? = 0 ]
+sys.exit(0 if steps(a) and steps(s) and old and sorted(a) == sorted(A.HOOK_EVENTS + A.STEPS_EVENTS) and A.STEPS_EVENTS == ("PreToolUse", "PostToolUse", "PostToolUseFailure") and sorted(s) == ["PostToolUse", "PostToolUseFailure", "PreToolUse", "SessionStart"] and A.STEPS_HOOK.endswith("/eca-steps-hook") else 1)' "$ME" "$SJ/X"
+c "34j.15 the settings eca open writes (with eca-a2a and without): PreToolUse, PostToolUse and PostToolUseFailure (matcher *) run eca-steps-hook X; the four eca-a2a-hook events as before" [ $? = 0 ]
