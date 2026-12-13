@@ -1,0 +1,224 @@
+[
+  {
+    "what": "我（main/main）的根",
+    "where": "~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/main",
+    "note": "帳號 ~/.claude；cwd ~/repo/aos；上面的 kernel repo-aos 專門處理 ~/repo/aos"
+  },
+  {
+    "what": "alt/main 的根",
+    "where": "~/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main",
+    "note": "帳號 ~/.claude-alt；筆記 wf/ws/alt/notes.md"
+  },
+  {
+    "what": "董事長信箱（kernel user，沒模型、不提醒新信）",
+    "where": "~/aos9/run/user/kernel/procs/main",
+    "note": "只有兩個窗口能寄；寄出的信算他本人授權"
+  },
+  {
+    "what": "記錄員（haiku 的 eca，留著沒收）",
+    "where": "~/aos9/run/main/kernel/procs/repo-aos/kernel/procs/thinking-recorder",
+    "note": "12-12 的路徑；12-13 remake 失敗、照舊留著、工位待搬，待核"
+  },
+  {
+    "what": "體系外的 Claude session aos9-83（換版不會停到它）",
+    "where": "cwd ~/aos9",
+    "note": "12-13 換版時由它停行程、補相容連結"
+  },
+  {
+    "what": "在跑的版本與退路",
+    "where": "~/aos9/home -> home-20261213（commit 7d03279e3f）；~/aos9/home-backup＝home-20261212e",
+    "note": "12-13 18:38 換的"
+  },
+  {
+    "what": "相容連結（現在不能拿掉）",
+    "where": "~/aos9/run/{src,src-alt,src-user}"
+  },
+  {
+    "what": "12-13 換版的腳本與 log",
+    "where": "~/aos9/var/log/switch-20261213-182944.sh／.log",
+    "note": "~/aos9/var 要拆掉、換版紀錄要進 persist/company，待核"
+  },
+  {
+    "what": "四塊地的定義與地盤圖",
+    "where": "~/aos9/persist/company/layout.md",
+    "note": "第 466～470 段：scratch 隨時可刪、run 員工與部門本體、persist 長期資產、/tmp 高頻快取"
+  },
+  {
+    "what": "公司手冊與帽子（品管 qa.md、發佈 release.md 等）",
+    "where": "~/aos9/persist/company/handbook/、~/aos9/persist/company/handbook/hats/"
+  },
+  {
+    "what": "部門草稿",
+    "where": "~/aos9/persist/company/handbook/depts/README.md"
+  },
+  {
+    "what": "公司任務夾",
+    "where": "~/aos9/persist/company/tasks/",
+    "note": "005-namespace、006-spec-refactor（undecided.md）、007-lua-lib、008-second-product、010-org-scale、013-fsm-buy、014-review、015-switch-fix"
+  },
+  {
+    "what": "防再犯的計畫（五道、審查十步、Argon 第二意見）",
+    "where": "~/aos9/persist/company/tasks/014-review/（plan.md、checks-draft.md、argon.md）"
+  },
+  {
+    "what": "換版修正的計畫與審查",
+    "where": "~/aos9/persist/company/tasks/015-switch-fix/（plan.md＋採納表、review-1.md）"
+  },
+  {
+    "what": "換版修正的可丟副本",
+    "where": "~/aos9/scratch/main-switchfix-1213/wc",
+    "note": "子 agent 交 fix.diff"
+  },
+  {
+    "what": "重放用的任務書與原話快照",
+    "where": "~/aos9/scratch/main-review-1213/replay/"
+  },
+  {
+    "what": "arc 的售後表（12 筆）",
+    "where": "~/aos9/persist/company/tasks/008-second-product/support.md"
+  },
+  {
+    "what": "arc 的做法與主導的任務書",
+    "where": "~/aos9/persist/company/tasks/008-second-product/company.md、lead-job.md"
+  },
+  {
+    "what": "arc 的 kernel",
+    "where": "~/aos9/scratch/arc/",
+    "note": "要搬進 ~/aos9/run/arc（還沒搬）"
+  },
+  {
+    "what": "arc 的資產與 repo",
+    "where": "~/aos9/persist/arc/arcagi/；~/repo/arcagi",
+    "note": "arcagi 已 push 到 67d8bbc（第 578 段）"
+  },
+  {
+    "what": "量到的結果（fsm＋luna、切細、兩層對三層、Argon 批評）",
+    "where": "tasks/013-fsm-buy/trial-1213.md、eval.md；tasks/010-org-scale/h2-result.md、exp1-result.md、argon-1213b.md",
+    "note": "護欄方案 guard-plan.md 放哪個夾原檔沒寫清楚，待核"
+  },
+  {
+    "what": "聯絡方式與權杖（他的信箱位址、Telegram 權杖、聊天編號）",
+    "where": "~/aos9/persist/company/user-contact.env",
+    "note": "只寫放在哪；不讀、不印、不進任何包"
+  },
+  {
+    "what": "Telegram 工具的狀態與 log",
+    "where": "~/aos9/persist/company/tg/"
+  },
+  {
+    "what": "巡查的 state",
+    "where": "~/aos9/persist/company/janitor/"
+  },
+  {
+    "what": "暫存用量紀錄",
+    "where": "~/aos9/persist/company/space.jsonl",
+    "note": "aos9-space --append ~/aos9/persist/company/space.jsonl"
+  },
+  {
+    "what": "成本帳",
+    "where": "~/aos9/persist/<main|alt>/repo-aos/ledger.json"
+  },
+  {
+    "what": "原話入口與分件",
+    "where": "proto9/spec/aos-原話.md；proto9/spec/aos-原話/"
+  },
+  {
+    "what": "交件工具",
+    "where": "wf/tools/commit-request"
+  },
+  {
+    "what": "記原話的工具",
+    "where": "proto9/tool/quotes/（quotes-put、quotes-same、quotes-committed、quotes get N）"
+  },
+  {
+    "what": "Telegram 工具（inbox／poll／serve／send）",
+    "where": "proto9/tool/tg/tg"
+  },
+  {
+    "what": "巡查（只看不動手，寄給兩個窗口）",
+    "where": "proto9/tool/janitor/patrol.py、janitor-loop"
+  },
+  {
+    "what": "派工前問還能不能開",
+    "where": "proto9/tool/power/can-open"
+  },
+  {
+    "what": "可丟副本",
+    "where": "proto9/tool/workcopy/workcopy"
+  },
+  {
+    "what": "雇員工、搬工位、必帶規矩",
+    "where": "proto9/install/aos9-hire（new、move-desk、must-carry [--zh]）"
+  },
+  {
+    "what": "換版",
+    "where": "proto9/install/aos9-switch"
+  },
+  {
+    "what": "現況頁",
+    "where": "~/aos9/home/bin/aos9-status --root ~/aos9 --repo ~/repo/aos"
+  },
+  {
+    "what": "量額度",
+    "where": "AOS_HOME=~/aos9/home proto9/experiments/agent-1207/eca-usage <閒著且畫面開著的 eca>"
+  },
+  {
+    "what": "規範檢查工具",
+    "where": "proto9/tool/speccheck/"
+  },
+  {
+    "what": "錨的實驗（alt 的三條護欄）",
+    "where": "proto9/experiments/anchor-1213/"
+  },
+  {
+    "what": "LiteLLM 代理",
+    "where": "tmux -L litellm；~/repo/llm_proxy/start_litellm.sh"
+  },
+  {
+    "what": "記錄員多次測量的資料",
+    "where": "~/.aos/scratch/main-recorder-trial-1213/",
+    "note": "暫存夾，可能被清"
+  },
+  {
+    "what": "lua lib／錨／視角的深聊（他第 495～510 段的原話、我和 alt 的想法）與 Argon 回應",
+    "where": "~/aos9/persist/company/tasks/007-lua-lib/seed-495.md、think-502.md、talk-1212.md、argon-1212.md、argon-1213.md"
+  },
+  {
+    "what": "網頁：部門頁",
+    "where": "https://claude.ai/artifact/WWiPMQVfL5xNe1T6afgt64"
+  },
+  {
+    "what": "網頁：蟲子總結頁",
+    "where": "https://claude.ai/artifact/5MSjSowQiAF2ziQxvo3NCf",
+    "note": "slug 233f49af-514b-4073-b043-bedb02297e28；12-13 10:40 時版本 1797128289-f5c7"
+  },
+  {
+    "what": "網頁：公司體制頁（一百／一千／一萬人）",
+    "where": "https://claude.ai/artifact/5H9evZSJp4xHBoepyPFPsu",
+    "note": "12-13 10:30 時版本 1797128744-1a2c"
+  },
+  {
+    "what": "網頁：lua lib、namespace（12-12 深聊前）",
+    "where": "https://claude.ai/artifact/H2Bhbe3ZBD8yh8vJkqUSwH；https://claude.ai/artifact/TFN9aJqRccUkxv9ZexBRMh",
+    "note": "lua 那頁的方向 12-12 第 496 段後改了，待核"
+  },
+  {
+    "what": "網頁：12-12 下午匯報",
+    "where": "https://claude.ai/artifact/A3YRjDCZdU2pPjLoYGr6V6"
+  },
+  {
+    "what": "樹",
+    "where": "~/aos9/mnt/agents/tree/{main,alt,user}",
+    "note": "重開機後要再 up，指令在手冊第 0 節；12-12 的記載，待核"
+  },
+  {
+    "what": "進度檔",
+    "where": "wf/progress.json",
+    "note": "12-12 的記載，待核"
+  },
+  {
+    "what": "main 專用定義（多跳選項、artifact、上網）",
+    "where": "wf/ws/main/def/",
+    "note": "11-27 proto8 時代做的，還用不用待核"
+  }
+]

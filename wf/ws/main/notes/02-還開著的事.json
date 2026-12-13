@@ -1,0 +1,192 @@
+[
+  {
+    "id": "switch-fix",
+    "what": "換版修正交了（24dc9fcc0c：src 改 conf、拆 var、換版連登記一起改）；審查兩輪、品管十套全過；20:01 已裝成 ~/aos9/home-new。活樹還沒換",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "公司 tasks/015-switch-fix/；handbook/hats/release.md",
+    "next": "等 alt 與自己的子 agent 到停點→告訴他→按 pid 停 janitor-loop→aos9-switch templates→restart（先看輸出）→restart --go→驗成員都 running、run 底下只有 kernel 根→重起巡查與兩個保險畫面",
+    "source": "12-13 晚（整理時更新）",
+    "unsure": false
+  },
+  {
+    "id": "compat-links",
+    "what": "三條相容連結 ~/aos9/run/{src,src-alt,src-user} 現在不能拿掉（拿掉成員下次起不來）",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "~/aos9/run/",
+    "next": "這次換版（flip new）會自己拿掉並改好登記",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "pid-file-explain",
+    "what": "pid 檔改成不要這種檔是窗口加的、不是他定的（他選的那個選項說明是我寫錯的）",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "請求規範第 9 條、kernel 第 26 條",
+    "next": "換完回他時最上面一行說明",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "move-desks",
+    "what": "兩個舊員工工位（dev-lead、thinking-recorder；remake 失敗、照舊留著）要搬",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "proto9/install/aos9-hire move-desk",
+    "next": "跟停機一起做",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "docs-after-switch",
+    "what": "換版成功後要改還寫舊路徑的地方：AGENTS.md 第 49 行、layout.md（留一筆舊→新）、release.md、手冊 README、兩個窗口的筆記",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "~/aos9/persist/company/layout.md；handbook/hats/release.md",
+    "next": "換版修正裝上後改",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "arc-move-guard",
+    "what": "arc 搬進 ~/aos9/run/arc、開護欄 mode（新雇的員工 block、兩個窗口 log）",
+    "since": "12-13",
+    "waiting_on": "alt",
+    "where": "~/aos9/scratch/arc/ → ~/aos9/run/arc；員工根的 eca/guard/mode",
+    "next": "換版修正裝上之後 alt 做",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "office-wsl",
+    "what": "他明天上班要在公司 WSL 復刻這套（第 588 段），alt 在做（任務夾 016-office-wsl；頁在 wf/ws/cmain/README.md）；已通知它 switchfix 那一筆",
+    "since": "12-13",
+    "waiting_on": "alt",
+    "where": "信 548（topic office）、信 550",
+    "next": "等 alt 交件；23:00 push 前要進 repo",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "reopen-guard-screens",
+    "what": "兩個保險畫面被收掉還沒重開",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "tmux -L open-alt／open-main",
+    "next": "重開（換版修正那次停機後也要再開）",
+    "source": "12-13 19:20 現況（換版完成；",
+    "unsure": false
+  },
+  {
+    "id": "nightly-push-check",
+    "what": "每晚 push 其實沒有每晚",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "~/repo/aos",
+    "next": "查為什麼沒推",
+    "source": "12-13 18:05 現況（他 18:",
+    "unsure": false
+  },
+  {
+    "id": "resident-procs",
+    "what": "janitor-loop、tg serve 還是手動起的，要掛成正式的 proc",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "proto9/tool/janitor/；proto9/tool/tg/tg",
+    "next": "掛成 aos 的 proc",
+    "source": "12-13 18:05 現況（他 18:",
+    "unsure": false
+  },
+  {
+    "id": "patrol-two-checks",
+    "what": "巡查加兩條：殼活好幾小時底下只有短 sleep；有工作的 agent 很久沒動",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "proto9/tool/janitor/patrol.py",
+    "next": "加這兩條",
+    "source": "12-13 18:05 現況（他 18:",
+    "unsure": false
+  },
+  {
+    "id": "small-todos-1213",
+    "what": "product-lead 範本加「產品環境」一節；workcopy 沒試過子模組；fsm 雜活工每封信讀寫筆記多 2 次呼叫；用 haiku／sonnet 重做 luna 那 10 次",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "proto9/tool/workcopy/；公司 tasks/013-fsm-buy/",
+    "next": "挑一件派出去",
+    "source": "12-13 18:05 現況（他 18:",
+    "unsure": false
+  },
+  {
+    "id": "demo-for-colleagues",
+    "what": "下禮拜秀給同事看那題：他說「不是你想的那個」、還在想怎麼說",
+    "since": "12-13",
+    "waiting_on": "user",
+    "where": "原話第 547～549 段",
+    "next": "停著等他講，別再準備",
+    "source": "12-13 07:55 開工（他還沒上線",
+    "unsure": false
+  },
+  {
+    "id": "tg-reply-path",
+    "what": "他在 Telegram 回那一則 → 董事長信箱回給原寄件人，這段還沒驗到",
+    "since": "12-13",
+    "waiting_on": "user",
+    "where": "proto9/tool/tg/tg；~/aos9/persist/company/tg/",
+    "next": "等他回一則，看 log",
+    "source": "12-13 07:55 開工（他還沒上線",
+    "unsure": false
+  },
+  {
+    "id": "ws-out-of-repo",
+    "what": "兩個窗口的筆記照第 468 段要搬出 repo（到 ~/aos9/persist/<kernel>/repo-aos/main/；那裡現在有一份 12-12 14:36 搬到一半的舊複本）。要改範本的筆記路徑＋換版",
+    "since": "12-12",
+    "waiting_on": "main",
+    "where": "wf/ws/main、wf/ws/alt",
+    "next": "擬計畫送審；不塞進 12-13 晚那次換版",
+    "source": "12-12 14:51 現況（壓縮後先讀",
+    "unsure": false
+  },
+  {
+    "id": "prep-context",
+    "what": "備料：agent 做事前替它備齊該有的東西（第 590、592 段）；他要 alt 想公司體制下能有什麼措施",
+    "since": "12-13",
+    "waiting_on": "alt",
+    "where": "公司 tasks/014-review/context-test.md（小實驗：有備料的兩隻都沒新開頂層夾）",
+    "next": "等 alt 的一頁（信 552）；它先做完 WSL",
+    "source": "12-13 晚（整理時加）",
+    "unsure": false
+  },
+  {
+    "id": "review-hat-followups",
+    "what": "審查帽（handbook/hats/review.md）定稿、題庫三題都判對。還欠：題庫補三題（錯的選項框、套系統字三步、第一次換版的步驟）；第 1 步「先自己解」做不乾淨；審查帽不在 git、公司那台拿不到",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "公司 tasks/014-review/（plan.md 第 3 版＋採納表、corpus/results.md）",
+    "next": "用過幾次再補題；要不要進 repo 另擬",
+    "source": "12-13 晚（整理時加）",
+    "unsure": false
+  },
+  {
+    "id": "desk-tidy-rest",
+    "what": "工位整理（第 593 段）還欠：def/ 是 proto8 時代的定義夾、還有沒有人用沒查；每天收工時 tidy 一次（入口 8 KB 內、做完的從 02 刪）；alt 的筆記 109 KB 也要整理（信 559）；所有員工的工位要不要照這套是寫進範本的事，要送審",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "wf/ws/main/；wf/workflows/common/user.md「工位怎麼整理」",
+    "next": "收工時做第一次 tidy",
+    "source": "12-13 晚（整理時加）",
+    "unsure": false
+  },
+  {
+    "id": "switch-tool-notes",
+    "what": "alt 試做時抓到換版工具的三件（不在 12-13 那批）：aos9-switch back 對 12-11 的舊版不能用（沒有 doc/installed-from）；kernel rm 要寫 --kill；aos9-up 寫死起 main。另：認 kernel 的寫法有五份（aos9-switch 兩處、aos9-up、aos9-down、aos9-status）",
+    "since": "12-13",
+    "waiting_on": "main",
+    "where": "信 553；公司 tasks/015-switch-fix/plan.md 採納表",
+    "next": "另開一件",
+    "source": "12-13 晚（整理時加）",
+    "unsure": false
+  }
+]
