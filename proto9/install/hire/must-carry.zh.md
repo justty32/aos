@@ -7,3 +7,4 @@
 for v in $(env | grep -o '^AOS[0-9A-Z_]*'); do unset "$v"; done; unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_BRIDGE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_PID
 5. 只停自己起、記了 pid 的行程；不准 pkill、killall。不 push。暫存夾以外的東西一律不刪。
 6. 殼裡不准直接打 ls：寫 command ls，或用列檔工具。這台的 ls 是別名，12-13 兩次把殼卡住。
+7. 不自己取人會看到的名字（資料夾、指令、旗標、概念的詞）。需要新名字：停下來，回報兩三個候選與各放什麼；沒人定之前都不用。
