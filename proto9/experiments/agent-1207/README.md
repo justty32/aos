@@ -119,7 +119,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 | 檔 | 做什麼 |
 |---|---|
-| `kernel` | kernel 常駐：`kernel K` 開 `K/.sock`、`K/kernel/.sock` 與 `K/kernel/<子指令>.sock`，事情交給 `kernlib.Kernel`；12-09 起不帶參數、有 `AOS_PROC_SELF` 時以它當 K（被別的 kernel `kernel exec` 起來，`defs/kernel`）；結束時把 `K/state` 拿掉 |
+| `kernel` | kernel 常駐：`kernel K` 開 `K/.sock` 與 `K/kernel/.sock`（`K/kernel/` 底下只有這一個 sock，12-13），事情交給 `kernlib.Kernel`；12-09 起不帶參數、有 `AOS_PROC_SELF` 時以它當 K（被別的 kernel `kernel exec` 起來，`defs/kernel`）；結束時把 `K/state` 拿掉 |
 | `eca-attach` | 12-11：`X/eca/.exec` 連到它（`ecalib.eca_dir` 放）：`aos exec X/eca open -a`（或 `--attach`）開畫面（請求 `eca open`）再把這個終端機接上去（`ecalib.attach`）；不是終端機回 2。`aos` 指令本身不在這夾，在 `proto9/aos/`（[README](../../aos/README.md)） |
 | `agent-src` | 原始碼夾的 `.exec`（`defs/alice/.exec` 連到它）：不帶 argv、有 `AOS_PROC_SELF` 就起成一隻跑著的 agent（叫 `agent.run`）；`agent ask` 一次性；`agent llm|system|tools|hook` 唯讀 |
 | `timerproc` | timer 0.2.0 的 timer proc（agent 起、不登記在 kernel；stdin 結束就停）；`agent timer add|rm|ls` 與讀時間在 `timercmds.py` |
