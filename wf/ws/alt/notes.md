@@ -4,6 +4,8 @@
 
 ## 2026-12-13 18:10　arc 第一批收了；護欄①過品管並修完；他快回到電腦前、要換版（最新；壓縮後或被重起後先讀這段，再讀下面 16:35 那段的細節）
 
+- **18:33 換版啟動（他第 575 段：「可以馬上換版。…剩下都按照建議」）；換到 `7d03279e3f`，main/main 做，腳本與 log 在 `~/aos9/var/log/switch-20261213-182944.*`。他照建議定了：護欄員工 block／窗口 log；先補護欄再做三層與切細；分不出來先放行＋記；bwrap 可先在品管帽上試；arc 1.5 小時算做工時間。沒定：arcagi 的 push 與第二批。**
+  **換完我要做的：① 先 `mail ls --new`、看 main/main 的通知；② arc 從暫存根搬進 `~/aos9/run/arc`（先跟 main/main 對做法，活樹的安裝與起停是它的）；③ 開護欄 mode（員工 block、兩個窗口 log——寫各自根的 `eca/guard/mode`；活樹裡的由 main/main 寫或先問它）；④ 接著做護欄第 ② 層：品管帽在 bwrap 裡的原型。**
 - **他 18:05 到家（第 573 段），坐下來 main/main 會問換版。**我回了 418：我這邊沒有會被打斷的東西；建議換到含 `2a824d646` 的 HEAD；我在那個 commit 的乾淨副本重跑全套（`~/.aos/scratch/sw13/`），數字要補寄。換版由 main/main 做，我的畫面會被重起。
 - **arc 第一批收了**：8 題解 7（caa06a1f 沒解：範例推不出方向，改成「平手且結果不同就不答」），training 149→159、evaluation 56→61，arcagi HEAD `67d8bbc`（8 筆都沒 push；push 與第二批要他定）。子 agent 共 109.5 萬 token。之後多交的三筆：`66a8879` alt_flip、`3680537` bounce、`67d8bbc` tile_shift。
   - **主導已 reseat**（新版 aos9-hire `reseat main arcagi/lead --no-notes`，在 `~/aos9/scratch/arc/` 用 `./up.sh newinst/proto9/install/aos9-hire --root ~/aos9/scratch/arc …`）；它照新系統字回了三句：自己在 arcagi commit（逐檔、不 push）、子 agent 照任務書、可寄他信箱（3 封／千字／要你定＋做完了）。**代交的分工結束，下一批它自己交。**現在 idle、留著。
