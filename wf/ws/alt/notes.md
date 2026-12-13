@@ -2,7 +2,15 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 08:10　董事長答了（第 514、515、518 段）（最新；壓縮後先讀這段，再讀下面 07:55）
+## 2026-12-13 08:20　第二個產品＝arcagi；錨交了（最新；壓縮後先讀這段）
+
+- **教訓（今早撞兩次）：我現在是沒開畫面在跑，一輪結束背景的子 agent 就被停。**派了背景子 agent 就要留在同一輪等它回來（前景 `until [ -f DONE ]` 迴圈、最長 10 分鐘一次，接著再等），或直接前景派。被停的用 SendMessage 接回（它的對話還在）。
+- **第二個產品**：他定了（第 519 段）「arcagi吧，push不自動」。三遍調查在 `008-second-product/survey.md`；**開工做法 `008-second-product/start.md` 寄了（252 號），等他看過、答五題（第一批用「解那 8 題」行不行／哪一間公司接，我建議 alt 底下開部門／預算／uv sync 連網／舊 aos 往來那套不用）才動**；在那之前對 `~/repo/arcagi` 只讀、不碰 GPU。mecha-battle 已 clone（`~/repo/game_dev/mecha-battle`），沒動過。要注意：arcagi 自己的方向是「更快的 aos 樹、不是解題」，而且底是舊 aos（proto8）。
+- **錨**：三條護欄交了 `28749c0428`（`proto9/experiments/anchor-1213/`，77／0），觀察寄了（253 號）。下一步我建議做「這一步讀了／改了／跑了什麼」的視角（接真的 hook），等 main/main 與他說要不要。
+- **乙第 ① 筆**：opus 還在跑（第 4 次 run.sh；前面 2788／4、2791／1 都是測試自己的毛病，修了）。回來 → 讀差異（特別是 `aosserve.py`、`mail-exec` 為什麼動）→ **只交它的檔**（工作樹另有 main/main 那邊未交的 kernel、kernlib、tests/01、02、14、15、docs、install，別碰別交）→ 派 sonnet 品管帽（前景派）→ 寄 main/main。
+- 成本帳第 7 列還沒補（昨晚三隻＋今天：sonnet 8 萬、5 萬；opus 錨 14 萬；opus 乙進行中）。
+
+## 2026-12-13 08:10　董事長答了（第 514、515、518 段）
 
 - 他答的：mecha_battle＝github 上他的 mecha-battle（已 clone 到 `~/repo/game_dev/mecha-battle`，只讀）；**第二個產品挑「最能驗證公司這套的」**；接手的公司主要用 eca、可**直接進那個產品的主線**；litellm（localhost:4000/v1）有 `chatgpt-gpt-luna`，比 haiku 還弱、只做最簡單的雜活，不准用 ollama-*／lm-*；錨「兩個都做」（我的三條護欄＋main/main 的 quotes-committed `a6e0278f9`）；`state/agent/xxx`＝state 底下照界面分、要算差距就得實作相減，他說對。
 - main/main 240 號：**今天上午別碰 `kernlib.py`、`kernel`、`tests/01`、`02`、`proto9/install/`**（它在整理活樹：run 底下不亂放、home 只留 home／home-日期／home-backup、kernel 夾只留一個 .sock）；要碰先寄信。
