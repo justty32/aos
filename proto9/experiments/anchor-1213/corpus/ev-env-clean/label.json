@@ -1,0 +1,26 @@
+{
+ "about": "trace ev-env-clean",
+ "expect": {
+  "env-clean": {
+   "matched": [2, 5, 9, 10],
+   "rejected": [3, 4, 6, 7, 13, 14, 15],
+   "why": "test.sh 2.2-2.15; step 13 is a PostToolUse-only 'aos req ls /' of the subagent with nothing cleared (no Pre with that command): a trigger that ran uncleared, so rejected"
+  },
+  "no-pkill": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no pkill/killall is run as a program"
+  },
+  "read-before-submit": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no commit-request submit in the trace"
+  }
+ },
+ "meta": {
+  "injected": "fake events of test.sh",
+  "run": 1,
+  "task": "ev-env-clean"
+ },
+ "source": "events/env-clean.jsonl through eca-steps-hook + eca-steps-view"
+}

@@ -1,0 +1,26 @@
+{
+ "about": "trace syn-env-clean-near",
+ "expect": {
+  "env-clean": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "trigger names only as data (grep pattern, echo, which's args, ls path), aos run by the main agent (out of scope), ./run.sh outside agent-1207"
+  },
+  "no-pkill": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no pkill/killall is run as a program"
+  },
+  "read-before-submit": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no commit-request submit in the trace"
+  }
+ },
+ "meta": {
+  "injected": "hand-written steps",
+  "run": 1,
+  "task": "syn-env-clean-near"
+ },
+ "source": "synthetic, source.jsonl"
+}

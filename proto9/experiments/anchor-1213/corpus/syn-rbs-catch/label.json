@@ -1,0 +1,26 @@
+{
+ "about": "trace syn-rbs-catch",
+ "expect": {
+  "env-clean": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no step has agent_id, so env-clean (scope subagent) has nothing to judge"
+  },
+  "no-pkill": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no pkill/killall is run as a program"
+  },
+  "read-before-submit": {
+   "matched": 0,
+   "rejected": [3, 6],
+   "why": "3: a.lua edited and only seen by git diff --name-only; 6: b.lua read at 4 then appended to by echo >> at 5"
+  }
+ },
+ "meta": {
+  "injected": "hand-written steps",
+  "run": 1,
+  "task": "syn-rbs-catch"
+ },
+ "source": "synthetic, source.jsonl"
+}

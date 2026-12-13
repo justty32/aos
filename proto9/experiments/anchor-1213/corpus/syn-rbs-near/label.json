@@ -1,0 +1,26 @@
+{
+ "about": "trace syn-rbs-near",
+ "expect": {
+  "env-clean": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no step has agent_id, so env-clean (scope subagent) has nothing to judge"
+  },
+  "no-pkill": {
+   "matched": 0,
+   "rejected": 0,
+   "why": "no pkill/killall is run as a program"
+  },
+  "read-before-submit": {
+   "matched": [3, 7],
+   "rejected": 0,
+   "why": "3: a.lua seen by git diff of its folder; 7: c.lua (tracked, edited at 4) seen by a whole-tree git diff at 6; the --dry-run at 5 is not a submit"
+  }
+ },
+ "meta": {
+  "injected": "hand-written steps",
+  "run": 1,
+  "task": "syn-rbs-near"
+ },
+ "source": "synthetic, source.jsonl"
+}

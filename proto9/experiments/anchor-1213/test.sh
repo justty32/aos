@@ -232,6 +232,44 @@ PY
   done
 fi
 
+echo "# 9. replay.lua: the corpus/ traces against their labels (misses, false kills, unknown steps)"
+RP="$HERE/replay.lua"; CO="$HERE/corpus"
+"$LUA" "$RP" "$CO" > "$W/r1" 2> "$W/rerr"; rc=$?
+[ $rc = 1 ] && ok "9.1 exit 1: the corpus has known disagreements" || no "9.1 exit" "rc=$rc $(head -2 "$W/rerr")"
+ROWS=$(sed -n 3,5p "$W/r1" | awk '{print $1, $2, $3, $4, $5, $7, $9, $10, $11, $12, $13, $14}' | tr '\n' ';')
+WANT="env-clean 12 10 10 0 0 7 0 0 0 1 0;no-pkill 12 14 12 1 0 0 0 0 0 1 1;read-before-submit 12 12 11 1 1 7 1 0 0 1 0;"
+[ "$ROWS" = "$WANT" ] && ok "9.2 the table: traces, should/caught/missed, false kills, matched ok/extra/missed, end, unknown, unsure" || no "9.2 table" "$ROWS"
+MIS=$(grep '^  ' "$W/r1" | grep -v 'could not read' | sed -E 's/^  ([^:]+): (.+) at step ([0-9?]+);.*/\1|\2|\3/' | tr '\n' ';')
+WANT="ev-paired / no-pkill|missed rejected|6;ev-read-before-submit / read-before-submit|missed rejected|23;ev-read-before-submit / read-before-submit|false rejected|7;ev-read-before-submit / read-before-submit|false matched|23;"
+[ "$MIS" = "$WANT" ] && ok "9.3 the four disagreements: \$F pkill missed, old/a.lua passed by tail, a Post-only submit judged twice" || no "9.3 mismatches" "$MIS"
+grep -q 'ev-paired / no-pkill: expected rejected at step 7, the view could not read' "$W/r1" && ok "9.4 the cut pkill (unknown step) is unsure, not missed" || no "9.4 unsure"
+mkdir -p "$W/sub"; for t in "$CO"/*; do case "$(basename "$t")" in ev-paired|ev-read-before-submit) ;; *) cp -r "$t" "$W/sub/";; esac; done
+"$LUA" "$RP" "$W/sub" > "$W/r2" 2>&1; rc=$?
+[ $rc = 0 ] && grep -q '^mismatches: none' "$W/r2" && ok "9.5 the ten agreeing traces alone: exit 0" || no "9.5" "rc=$rc"
+sed -i 's/"matched": \[3, 7\]/"matched": [3, 7, 99]/' "$W/sub/syn-rbs-near/label.json"
+"$LUA" "$RP" "$W/sub" > "$W/r3" 2>&1; rc=$?
+[ $rc = 1 ] && grep -q '^  syn-rbs-near / read-before-submit: missed matched at step 99;' "$W/r3" && [ "$(grep -c '^  ' "$W/r3")" = 1 ] \
+  && ok "9.6 one label broken: exit 1 and the one line names that trace, anchor and step" || no "9.6" "rc=$rc $(grep '^  ' "$W/r3" | head -2)"
+"$LUA" "$RP" --json "$CO" > "$W/j1" 2>/dev/null
+if command -v python3 > /dev/null 2>&1; then
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["agree"] is False and len(d["mismatches"]) == 4 and len(d["unsure"]) == 1 and len(d["results"]) == 36 and d["corpus_traces"] == 12' "$W/j1" \
+    && ok "9.7 --json: one object, the same counts (4 mismatches, 1 unsure, 36 trace x anchor results)" || no "9.7 json"
+else echo "SKIP 9.7: no python3"; fi
+"$LUA" "$RP" "$CO" > "$W/r1b" 2>/dev/null; "$LUA" "$RP" --json "$CO" > "$W/j1b" 2>/dev/null
+cmp -s "$W/r1" "$W/r1b" && cmp -s "$W/j1" "$W/j1b" && ok "9.8 twice the same bytes" || no "9.8 not the same"
+"$LUA" "$RP" > /dev/null 2>&1; a=$?; "$LUA" "$RP" "$CO" --nope > /dev/null 2>&1; b=$?; "$LUA" "$RP" --only nope "$CO" > /dev/null 2>&1; c=$?
+sed -i 's/"why"/"whyy"/' "$W/sub/syn-rbs-near/label.json"; "$LUA" "$RP" "$W/sub" > /dev/null 2> "$W/rerr"; d=$?
+[ "$a$b$c$d" = 2222 ] && grep -q 'unknown key whyy' "$W/rerr" && ok "9.9 bad usage and a mistyped label key: exit 2" || no "9.9 exits" "$a$b$c$d"
+mkdir -p "$W/bait/t"; printf '%s\n' "{\"n\":1,\"session_id\":\"b\",\"status\":\"done\",\"tool\":\"Bash\",\"tool_input\":{\"command\":\"touch $W/pwned\"},\"ran\":[{\"name\":\"touch\",\"word\":\"touch\",\"at\":1,\"args\":[\"$W/pwned\"]},{\"name\":\"pkill\",\"word\":\"pkill\",\"at\":20,\"args\":[\"x\"]}],\"read\":[],\"wrote\":[],\"asked\":[]}" > "$W/bait/t/view.jsonl"
+echo '{"expect": {"no-pkill": {"rejected": [1]}}}' > "$W/bait/t/label.json"
+"$LUA" "$RP" "$W/bait" > "$W/r4" 2>&1; rc=$?
+[ $rc = 0 ] && [ ! -e "$W/pwned" ] && ok "9.10 replay only computes: the step's touch is judged, never run" || no "9.10" "rc=$rc $(ls "$W" | grep pwned)"
+for L in lua5.4 lua5.1 luajit; do
+  command -v "$L" > /dev/null 2>&1 || { echo "SKIP 9.11 $L: not on PATH"; continue; }
+  "$L" "$RP" "$CO" > "$W/rl-$L" 2>/dev/null; "$L" "$RP" --json "$CO" > "$W/jl-$L" 2>/dev/null
+  cmp -s "$W/r1" "$W/rl-$L" && cmp -s "$W/j1" "$W/jl-$L" && ok "9.11 replay.lua: $L prints the same as $LUA (table and JSON)" || no "9.11 $L differs"
+done
+
 [ "$FAIL" = 0 ] && rm -rf "$W"
 echo "TOTAL pass $PASS fail $FAIL"
 [ "$FAIL" = 0 ]
