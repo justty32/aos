@@ -28,7 +28,7 @@ c "2.1 ... it got no argv, AOS_PROC_SELF = K/kernel/procs/envproc (absolute), AO
 c "2.1 ... and wrote its state there (running: proc 0.4.x, the first line is running or stopping)" [ "$(first "$K/kernel/procs/$EID/state")" = running ]
 c "2.1 ... what it printed (stdout and stderr) is in its log, PROC/log (kernel v0.1.3), nowhere else" bash -c 'grep -qx envproc-said-this-on-stdout "$0/kernel/procs/envproc/log" && grep -qx envproc-said-this-on-stderr "$0/kernel/procs/envproc/log" && [ "$(grep -rls -D skip envproc-said-this "$0" "$1" | wc -l)" = 1 ]' "$K" "$W/kernel.log"
 c "2.1 the kernel writes its own log into K/log (kernel rule 29; no K/kernel/log any more); what it was started with gets nothing" bash -c 'grep -qE "^$2 kernel: up: $0\$" "$0/log" && [ ! -e "$0/kernel/log" ] && [ ! -s "$1" ]' "$K" "$W/kernel.log" "$TS"
-xt "2.1 ... kill it (through the root K/kernel/kill: the kernel serves K/kernel/kill.sock)" 0 '' "$C" "$K/kernel/kill" "$EID"
+xt "2.1 ... kill it (through the root K/kernel: K/kernel/.sock)" 0 '' "$C" "$K/kernel" kill "$EID"
 c "2.1 ... stopped (kept)" waitfor '"$C" "$K" kernel ls -l | grep -q "^envproc${TAB}stopped${TAB}"'
 env AOS_AGENT_SELF=/some/agent AOS_HOOK_EVENT=some_event AOS_PROC_SELF=/some/proc AOS_KERNEL=/some/kernel "$ME/kernel" "$W/K2" > "$W/kernel2.log" 2>&1 & K2P=$!; BG+=("$K2P")
 waitfor '[ -S "$W/K2/.sock" ]'
@@ -37,7 +37,7 @@ x "$C" "$W/K2" kernel exec "$W/envproc2"
 c "2.1 a kernel started with inherited AOS_AGENT_SELF / AOS_HOOK_EVENT / AOS_PROC_SELF passes none of them on (user-advice 12-07)" waitfor '[ "$(cat "$W/envproc2.out" 2>/dev/null)" = "agent=none hook=none proc=$W/K2/kernel/procs/envproc2 kernel=$W/K2" ]'
 c "2.1 ... (the kernel itself was started with them)" bash -c 'tr "\0" "\n" < /proc/$0/environ | grep -q "^AOS_HOOK_EVENT=some_event$"' "$K2P"
 kill "$K2P"; wait "$K2P" 2>/dev/null; waitfor '[ -z "$(procof "$W/K2/kernel/procs/.*")" ]'
-xt "2.1 ... errors still go to stdout line 1" E '^error: kernel .*/K: no proc "x"$' "$C" "$K/kernel/kill" x
+xt "2.1 ... errors still go to stdout line 1" E '^error: kernel .*/K: no proc "x"$' "$C" "$K/kernel" kill x
 xt "2.2 ls lists both, one per line" 0 "^$ID\$" "$C" "$K" kernel ls
 c "2.2 ... ls lists the stopped ones too (kept); ls -l: two running" [ "$("$C" "$K" kernel ls -l | grep -c "${TAB}running${TAB}")" = 2 ]
 xt "2.3 procs <id> <argv> calls the proc's body" 0 '^echo: hi there$' "$C" "$K" kernel procs "$ID" agent ask hi there

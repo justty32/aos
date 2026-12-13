@@ -92,7 +92,7 @@ xt "15.2 ... no argv -> 2" E2 'usage' "$C" "$W/solo15/.sock"
 "$C" "$P15" agent ask the secret words are zebra-quartz-17 >/dev/null
 c "15.2 proc rule 15: what is said is not in the log" bash -c '! grep -q zebra-quartz "$0/log"' "$P15"
 xt "15.3 request spec rule 3: ctl stop -> 0" 0 '' "$C" "$W/solo15" ctl stop
-c "15.3 ... it took away the call entries it had opened: .sock, agent/.sock, kernel/.sock, kernel/exec.sock" waitfor 'gone $SOLO15 && [ ! -e "$W/solo15/.sock" -a ! -e "$W/solo15/agent/.sock" -a ! -e "$W/solo15/kernel/.sock" -a ! -e "$W/solo15/kernel/exec.sock" ]'
+c "15.3 ... it took away the call entries it had opened: .sock, agent/.sock, kernel/.sock" waitfor 'gone $SOLO15 && [ ! -e "$W/solo15/.sock" -a ! -e "$W/solo15/agent/.sock" -a ! -e "$W/solo15/kernel/.sock" ]'
 "$ME/kernel" "$W/K15" > /dev/null 2>&1 & K15P=$!; BG+=("$K15P")
 waitfor '[ -S "$W/K15/.sock" ]'
 xt "15.3 ... a kernel: K ctl stop -> 0 (proc rule 1)" 0 '' "$C" "$W/K15" ctl stop

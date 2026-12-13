@@ -10,7 +10,6 @@ from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mi
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
 KILL_WAIT = 5          # user-advice 12-07: kill waits 5 s after SIGTERM before SIGKILL
 TAIL = 20              # kernel rule 27: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
-SUBS = ('exec', 'kill', 'add', 'rm', 'ls', 'start', 'sleep', 'wake')   # each also gets K/kernel/<sub>.sock (log: K/kernel/log is a readable file)
 ENTRY_SUFFIXES = ('.sock', '.in', '.out')
 
 
@@ -122,13 +121,10 @@ class Kernel(KernelCalls):
 
     # ----- serving -----
     def serve(self):
-        """K/kernel/.sock (argv without "kernel") and K/kernel/<sub>.sock (rule 4 looks down only: K/kernel/ls is a root
-        only if something is there)."""
+        """K/kernel/.sock (argv without "kernel"), the only call entry under K/kernel/ (user 12-13: no K/kernel/<sub>.sock;
+        "K/kernel/ls" is no root, "K/kernel ls" is)."""
         sp = os.path.join(self.dir, '.sock')
         self.servers.append(L.serve(sp, self.cmd, 'kernel'))
-        for sub in SUBS:
-            sp = os.path.join(self.dir, sub + '.sock')
-            self.servers.append(L.serve(sp, lambda argv, stdin, out, sub=sub: self.cmd([sub] + argv, stdin, out), 'kernel'))
 
     def wake_all(self):
         """kernel v0.1.4: the procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones

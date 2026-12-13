@@ -128,8 +128,9 @@ x "$C" "$P3" kernel exec "$S"; SUB=$(printf '%s\n' "$OUT" | tail -1); PSUB=$P3/k
 t "14.6 X kernel exec S on an agent -> 0 (it is a kernel too)" 0 '^alice$'
 SUBP=$(procof "$PSUB")
 c "14.6 ... the subagent runs with AOS_PROC_SELF = X/kernel/procs/<id> and AOS_KERNEL = X (the agent)" bash -c '[ -n "$0" ] && tr "\0" "\n" < /proc/$0/environ | grep -qx "AOS_KERNEL=$1"' "$SUBP" "$P3"
-x "$C" "$P3" kernel ls; A1=$OUT; x "$C" "$P3/kernel" ls; A2=$OUT; x "$C" "$P3/kernel/ls"; A3=$OUT
-c "14.6 ... three cuts: X kernel ls == X/kernel ls == X/kernel/ls" [ "$A1" = "$SUB" -a "$A2" = "$A1" -a "$A3" = "$A1" ]
+x "$C" "$P3" kernel ls; A1=$OUT; x "$C" "$P3/kernel" ls; A2=$OUT
+c "14.6 ... two cuts: X kernel ls == X/kernel ls" [ "$A1" = "$SUB" -a "$A2" = "$A1" ]
+c "14.6 ... the agent as a kernel: the only socket under X/kernel/ is X/kernel/.sock (user 12-13)" [ "$(find "$P3/kernel" -maxdepth 1 -type s -printf '%f\n')" = .sock ]
 xt "14.6 ... the subagent answers (its socket path is over 107 bytes: bound and reached through /proc/self/fd)" 0 '^echo: sub hi$' "$C" "$PSUB" agent ask sub hi
 xt "14.6 ... through the agent: X kernel procs <id> ..." 0 '^echo: via the agent$' "$C" "$P3" kernel procs "$SUB" agent ask via the agent
 xt "14.7 a proc with .sock answers state itself (= the file X/state)" 0 '^running$' "$C" "$PSUB" state

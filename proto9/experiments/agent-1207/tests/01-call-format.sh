@@ -7,8 +7,9 @@ xt "1.3a .sock: X kernel ls" 0 '' "$C" "$K" kernel ls; A1=$OUT
 newagent; A0=$ID
 x "$C" "$K" kernel ls; A1=$OUT
 x "$C" "$K/kernel" ls; A2=$OUT
-x "$C" "$K/kernel/ls"; A3=$OUT
-c "1.4 X kernel ls == X/kernel ls == X/kernel/ls (the kernel serves K/kernel/ls.sock)" [ "$A1" = "$A2" -a "$A2" = "$A3" -a -n "$A1" ]
+c "1.4 X kernel ls == X/kernel ls" [ "$A1" = "$A2" -a -n "$A1" ]
+xt "1.4 ... X/kernel/ls is no root (user 12-13: one .sock under K/kernel/) -> 127" 127 '' "$C" "$K/kernel/ls"
+c "1.4 ... the only socket under K/kernel/ is K/kernel/.sock" [ "$(find "$K/kernel" -maxdepth 1 -type s -printf '%f\n')" = .sock ]
 raw() { printf '%s\n' "$1" | timeout 5 python3 -c 'import socket,sys; c=socket.socket(socket.AF_UNIX); c.connect(sys.argv[1]); c.sendall(sys.stdin.buffer.read()); c.shutdown(1); sys.stdout.buffer.write(b"".join(iter(lambda: c.recv(9999), b"")))' "$2"; }
 rhex() { raw "$@" | od -An -c | tr -s ' \n' ' '; }     # a raw reply, NUL and all, as od -c text (no NUL for $(...))
 R1=$(rhex 'kernel ls' "$K/.sock"); R2=$(rhex ls "$K/kernel/.sock")
