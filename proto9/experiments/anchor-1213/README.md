@@ -55,3 +55,20 @@ lua run.lua --reverse ... / --order a,b,c ...       # 換呼叫順序（stdout �
 4. **段的身分**：段號是 runner 數的；導引要針對「哪一段」（例如哪一次 submit），payload 要帶穩定的 id（tool_use_id）。
 5. **設定從視角來**：`SCOPE`、`REPO`、觸發清單現在是錨檔裡的常數；應該由視角提供（repo 根、這是不是子 agent），不然每條錨各猜一次。
 6. **子 agent 欄位**要接上真的 hook 才知道是不是 `agent_id`。
+
+## 讀視角的版本（12-13，線 alt-steps-1213）
+**是什麼**：agent-1207 的 `eca-steps-hook` 把每一步原樣記成 `X/eca/steps/events.jsonl`，`eca-steps-view` 翻成 `view.jsonl`（一步一行：`read`／`wrote`／`ran`／`asked`，每項帶 `sure`；見 agent-1207 README「實作現況：步」）。這裡加一條讀它的路，驗「先有視角、錨才短」。原本的檔一個都沒改（`test.sh` 只在後面加第 8 節）。
+- 新檔：`lib/view.lua`（照 `events.lua` 的樣子讀 view：一步當一筆「事件」，`hook_event_name` 填 `Step(<狀態>)` 給 run.lua 印）、`run-view.lua`（換掉 `events` 模組、預設 `--anchors anchors-view`，再 `dofile` 原本的 `run.lua`：同一套約定檢查、輸出、帳）、`anchors-view/*.lua`（三條錨只看 `read`／`wrote`／`ran`）、`events/paired.jsonl`（Pre 與 Post 共用 `tool_use_id` 的真實樣子，原本的四份是各自一個 id）。
+- 跑：`eca-steps-hook X < 每一行` → `eca-steps-view X` → `lua run-view.lua [--json] X/eca/steps/view.jsonl`。`test.sh` 第 8 節自動做（要 python3 與 `../agent-1207/`，沒有就 SKIP），並排印出每個被判 rejected／matched 的呼叫兩版各說什麼。
+
+**行數**（全檔／去掉註解與空行）：no-pkill 40／28 → 27／20；env-clean 121／98 → 52／43；read-before-submit 210／180 → 120／106。前兩條的 shell 判讀全部消失（`cleared` 由視角給：為這個程式清了哪些環境變數）。read-before-submit 只少了 `git diff` 的解讀（約 40 行）；剩下的大半是路徑比對（repo 根不知道時用路徑尾）與解 `commit-request submit` 的參數——視角沒給 repo 根，也不懂 submit，這兩樣還在錨裡。
+
+**兩版判得不一樣的地方**（五份事件、41 個至少一版有結論的呼叫，36 個相同；第 8.3 項釘住這 5 個）：
+| 呼叫 | 原版 | 視角版 | 為什麼 |
+|---|---|---|---|
+| no-pkill `toolu_nopkill_14`、env-clean `toolu_envclean_13` | 不看（只看 PreToolUse） | rejected | 這兩筆只有 PostToolUse。視角把每個呼叫算成一步、不分 Pre／Post，只看到 Post 的步照樣判。真的 hook 裡 Pre 與 Post 同一個 id、合成一步，不會判兩次 |
+| read-before-submit `toolu_readbeforesubmit_07` | 不看 | rejected | 同上：假事件裡 submit 的 Post 是另一個 id，視角當成第二次交件，讀過的已被第一次用掉。真事件不會這樣 |
+| read-before-submit `toolu_p03`（paired） | matched | rejected | Read 之後用 `sed -i` 改了檔再交。原版只認 Edit／Write 工具是「改」，視角的 `wrote` 也含 Bash 的 `sed -i`、`>`、`cp`… ——視角版對、原版漏 |
+| no-pkill `toolu_p07`（paired） | rejected | matching（算一筆 unknown） | 指令 5000 多 byte，hook 截在 4 KiB，後面的 `pkill` 沒記到；視角說 `unknown`、不猜，錨不判、只在結束的 payload 數 `unknown`。原版讀的是整條指令。要擋的錨不能只靠截過的視角 |
+
+其餘一樣，包括難的：`sudo`／`xargs`／`bash -c`／here-doc 裡的 pkill、`( unset … )` 傳不出來、`env -i bash -c` 包住的、被中斷的 `git diff` 不算讀（理由也照說）、`--stat` 不算讀、別的 session 的讀不算。視角版的 rejected 指到的 offset 跟原版同一個 byte（`ran` 每項帶 `at`）。

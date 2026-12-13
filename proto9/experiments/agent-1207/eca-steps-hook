@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+# eca-steps-hook: the Claude Code hook of an eca screen that keeps one line a step (12-13, task 007 view-steps-plan;
+# line alt-steps-1213) -- `eca-steps-hook X`, the hook's JSON on stdin (PreToolUse, PostToolUse; PostToolUseFailure is
+# taken too when it comes): one JSON line appended to X/eca/steps/events.jsonl, as it came, not read into anything (the
+# "machine code"; ./eca-steps-view turns it into the view). Kept: seq (one up per line, under a lock), at, hook,
+# session_id, transcript_path, cwd, permission_mode, tool_name, tool_use_id, the fields a subagent may carry (agent_id,
+# agent_type, any other top-level scalar whose name has "agent" or "parent" in it, as it came), tool_input with what
+# looks like a key masked to *** (MASKS below) and cut to INPUT_MAX bytes (then input_len, input_sha256 of the masked
+# whole and cut: true), and after the tool only done / interrupted -- never what the tool gave back, never a value of
+# the environment. events.jsonl past EVENTS_MAX: renamed events.1.jsonl (the older one goes) and started anew.
+# X/eca/steps/off there: nothing kept. Standard library only (no aos module), no request, no other program; it only
+# watches: whatever goes wrong it ends quietly, prints nothing and exits 0 (an exit 2 would stop the step).
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+
+INPUT_MAX = 4096                  # bytes of tool_input (as JSON) kept
+EVENTS_MAX = 16 * 1024 * 1024     # bytes of events.jsonl before it is renamed events.1.jsonl
+LOCK_S = 2.0                      # how long to wait for the lock; then the line goes in with seq null
+EVENTS, OLD, LOCK, OFF = 'events.jsonl', 'events.1.jsonl', '.lock', 'off'
+HOOKS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')
+KEEP = ('session_id', 'transcript_path', 'cwd', 'permission_mode', 'tool_name', 'tool_use_id', 'agent_id', 'agent_type')
+SECRET_NAME = r'[A-Za-z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|_KEY)[A-Za-z0-9_]*'
+VALUE = r'(?:"[^"]*"|\'[^\']*\'|[^\s;&|]*)'
+MASKS = (     # (what, pattern, replacement): applied in this order to every string in tool_input (README: the table)
+    ('PEM private key', re.compile(r'-----BEGIN ([A-Z ]*)PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)', re.S),
+     r'-----BEGIN \1PRIVATE KEY-----***'),
+    ('user:password@ in a URL', re.compile(r'(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+@'), r'\1***@'),
+    ('Authorization: / Cookie: / X-Api-Key: header', re.compile(
+        r'(?i)\b(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie)(\s*:\s*)[^\r\n"\']+'), r'\1\2***'),
+    ('Bearer / Basic credentials', re.compile(r'(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}'), r'\1 ***'),
+    ('NAME=value, NAME like *_TOKEN *_KEY *_SECRET PASSWORD', re.compile(r'(?i)\b(' + SECRET_NAME + r')=' + VALUE), r'\1=***'),
+    ('"name": value in JSON/YAML, name like token secret password api_key', re.compile(
+        r'(?i)(["\']?[A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key)'
+        r'[A-Za-z0-9_-]*["\']?\s*:\s*)("[^"]*"|\'[^\']*\'|[^\s,}\]]+)'), r'\1"***"'),
+    ('--password / --token / --api-key / --secret option', re.compile(
+        r'(?i)(--?(?:password|passwd|token|api-key|apikey|secret|access-token|auth-token)(?:=|\s+))("[^"]*"|\'[^\']*\'|\S+)'),
+     r'\1***'),
+    ('known key shapes: sk-..., ghp_..., github_pat_..., xoxb-..., AKIA..., AIza..., glpat-...', re.compile(
+        r'(?<![A-Za-z0-9])(sk-|gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza|glpat-)[A-Za-z0-9_-]{12,}'), r'\1***'),
+)
+SECRET_KEY = re.compile(r'(?i)' + SECRET_NAME + r'|authorization|cookie')
+
+
+def mask(v):
+    """Every string in v with the MASKS applied; a value under a key named like a secret becomes ***."""
+    if isinstance(v, str):
+        for _, pat, rep in MASKS:
+            v = pat.sub(rep, v)
+        return v
+    if isinstance(v, dict):
+        return {k: ('***' if isinstance(k, str) and SECRET_KEY.fullmatch(k) and isinstance(x, str) else mask(x))
+                for k, x in v.items()}
+    if isinstance(v, list):
+        return [mask(x) for x in v]
+    return v
+
+
+def dumps(v):
+    try:
+        return json.dumps(v, ensure_ascii=False).encode('utf-8')
+    except UnicodeEncodeError:       # a lone surrogate (\ud800 in the input): as \u escapes
+        return json.dumps(v).encode('ascii')
+
+
+def shorten(v, cap):
+    if isinstance(v, str):
+        return v if len(v) <= cap else v[:cap] + '...[cut]'
+    if isinstance(v, dict):
+        return {k: shorten(x, cap) for k, x in v.items()}
+    if isinstance(v, list):
+        return [shorten(x, cap) for x in v[:64]]
+    return v
+
+
+def cut(row, v):
+    """tool_input into row: masked; past INPUT_MAX bytes every string is cut (half as long each try) until it fits."""
+    v = mask(v)
+    whole = dumps(v)
+    if len(whole) <= INPUT_MAX:
+        row['tool_input'] = v
+        return
+    row.update(cut=True, input_len=len(whole), input_sha256=hashlib.sha256(whole).hexdigest())
+    cap = INPUT_MAX
+    while cap >= 16:
+        cap //= 2
+        short = shorten(v, cap)
+        if len(dumps(short)) <= INPUT_MAX:
+            row['tool_input'] = short
+            return
+    row['tool_input'] = {'_cut': whole[:INPUT_MAX // 2].decode('utf-8', 'ignore')}
+
+
+def append(d, row):
+    """One line into d/events.jsonl: under d/.lock (which also holds the last seq) the seq, the rename at EVENTS_MAX
+    and one write with O_APPEND, so hooks at the same time neither break a line nor lose the file."""
+    import fcntl
+    lk = os.open(os.path.join(d, LOCK), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        locked, end = False, time.time() + LOCK_S
+        while not locked:
+            try:
+                fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+            except BlockingIOError:
+                if time.time() > end:
+                    break
+                time.sleep(0.002)
+        row['seq'] = None
+        if locked:
+            try:
+                row['seq'] = int(os.pread(lk, 32, 0) or b'0') + 1
+            except ValueError:
+                row['seq'] = 1
+            os.pwrite(lk, b'%-20d\n' % row['seq'], 0)
+        line = dumps(row) + b'\n'
+        f = os.path.join(d, EVENTS)
+        if locked:
+            try:
+                if os.stat(f).st_size + len(line) > EVENTS_MAX:
+                    os.replace(f, os.path.join(d, OLD))
+            except FileNotFoundError:
+                pass
+        fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            os.write(fd, line)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(lk)
+
+
+def main(argv):
+    if len(argv) != 1 or not argv[0].startswith('/') or not os.path.isdir(argv[0]):
+        return
+    d = os.path.join(argv[0], 'eca', 'steps')
+    if os.path.lexists(os.path.join(d, OFF)):
+        return
+    p = json.loads(sys.stdin.buffer.read() or b'{}')
+    if not isinstance(p, dict) or p.get('hook_event_name') not in HOOKS:
+        return
+    ev = p['hook_event_name']
+    row = {'at': round(time.time(), 3), 'hook': ev}
+    for k, v in p.items():
+        if k in KEEP or (isinstance(k, str) and ('agent' in k or 'parent' in k) and not isinstance(v, (dict, list))):
+            row[k] = v if not isinstance(v, str) else v[:1024]
+    if 'tool_input' in p:
+        cut(row, p['tool_input'])
+    if ev == 'PostToolUse':
+        r = p.get('tool_response')
+        row['done'] = True
+        row['interrupted'] = bool(isinstance(r, dict) and r.get('interrupted') is True)
+    elif ev == 'PostToolUseFailure':
+        row['done'] = False
+        row['interrupted'] = p.get('is_interrupt') is True
+    os.makedirs(d, exist_ok=True)
+    append(d, row)
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except BaseException:      # noqa: BLE001 -- a hook that fails must not stop the step nor say anything
+        pass
+    os._exit(0)

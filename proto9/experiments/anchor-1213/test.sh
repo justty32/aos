@@ -182,6 +182,56 @@ for L in lua5.4 lua5.1 luajit; do
   cmp -s "$W/ref" "$W/o-$L" && ok "7 $L prints the same as $LUA" || no "7 $L differs from $LUA" "$(diff "$W/ref" "$W/o-$L" | head -3 | tr '\n' '|')"
 done
 
+echo "# 8. the same events through agent-1207's view (eca-steps-hook -> eca-steps-view -> run-view.lua, anchors-view/)"
+HOOK="$HERE/../agent-1207/eca-steps-hook"; VIEW="$HERE/../agent-1207/eca-steps-view"
+if ! command -v python3 > /dev/null 2>&1 || [ ! -x "$HOOK" ] || [ ! -x "$VIEW" ]; then echo "SKIP 8: no python3 or no ../agent-1207/eca-steps-hook"
+else
+  # one row per (anchor, tool_use_id): what each version said in the end for that call (rejected > matched > the rest)
+  cmpv() { python3 - "$EV/$1.jsonl" "$W/o-$1" "$W/x-$1/eca/steps/view.jsonl" "$W/v-$1" > "$W/c-$1" <<'PY'
+import json, sys
+def ids(f):
+    return [json.loads(l).get("tool_use_id") if l.strip() else None for l in open(f)]
+def verdicts(out, idl):
+    got = {}
+    for l in open(out):
+        r = json.loads(l)
+        if r["event"] == "end": continue
+        k = (r["anchor"], idl[r["event"] - 1]); s = r["status"]; old = got.get(k, "")
+        got[k] = s if s == "rejected" or old in ("", "idle", "matching") or (s == "matched" and old != "rejected") else old
+    return got
+o, v = verdicts(sys.argv[2], ids(sys.argv[1])), verdicts(sys.argv[4], ids(sys.argv[3]))
+for k in sorted(set(o) | set(v)):
+    a, b = o.get(k, "-"), v.get(k, "-")
+    if "rejected" in (a, b) or "matched" in (a, b):
+        print("%s %-20s %-30s original %-9s view %-9s" % ("SAME" if a == b else "DIFF", k[0], k[1], a, b))
+PY
+  }
+  for f in no-pkill env-clean read-before-submit mixed paired; do
+    mkdir -p "$W/x-$f"; while IFS= read -r l; do printf '%s' "$l" | "$HOOK" "$W/x-$f"; done < "$EV/$f.jsonl"
+    "$VIEW" "$W/x-$f" > /dev/null; "$LUA" "$RUN" --json "$EV/$f.jsonl" > "$W/o-$f" 2>/dev/null
+    "$LUA" "$HERE/run-view.lua" --json "$W/x-$f/eca/steps/view.jsonl" > "$W/v-$f" 2> "$W/ve-$f"; echo "$?" > "$W/vrc-$f"; cmpv "$f"
+  done
+  n=""; for f in no-pkill env-clean read-before-submit mixed paired; do n="$n $(grep -c . "$W/x-$f/eca/steps/view.jsonl")"; done
+  [ "$n" = " 15 15 26 8 10" ] && ok "8.1 views made: one step a call (15 15 26 8; paired: 18 events -> 10 steps)" || no "8.1 step counts" "$n"
+  r=""; for f in no-pkill env-clean read-before-submit mixed paired; do r="$r $(cat "$W/vrc-$f")"; done
+  [ "$r" = " 1 1 1 1 1" ] && ok "8.2 the view anchors keep the contract (exit 1: something rejected, never 3)" || no "8.2 exits" "$r $(cat "$W"/ve-* | grep -v order | head -2)"
+  echo "# side by side (DIFF = the two versions end differently for that call):"; cat "$W"/c-* | sed 's/^/#   /'
+  DIFFS=$(cat "$W"/c-* | grep '^DIFF' | awk '{print $2, $3, $5, $7}' | sort | tr '\n' ';')
+  WANT="env-clean toolu_envclean_13 idle rejected;no-pkill toolu_nopkill_14 matching rejected;no-pkill toolu_p07 rejected matching;read-before-submit toolu_p03 matched rejected;read-before-submit toolu_readbeforesubmit_07 idle rejected;"
+  [ "$DIFFS" = "$WANT" ] && ok "8.3 the two versions differ only where expected (post-only steps judged; a Bash edit seen; a cut command not read)" || no "8.3 differences" "$DIFFS"
+  [ "$(grep -c '^SAME' "$W"/c-* | awk -F: '{s+=$2} END {print s}')" -ge 30 ] && ok "8.4 every other rejected / matched call is the same in both" || no "8.4 same" "$(grep -c '^SAME' "$W"/c-*)"
+  cp "$W/x-paired/eca/steps/view.jsonl" "$W/view1"; "$VIEW" "$W/x-paired" > /dev/null
+  cmp -s "$W/view1" "$W/x-paired/eca/steps/view.jsonl" && ok "8.5 the view made again is the same bytes" || no "8.5 view not the same"
+  grep -q '"status":"no-post"' "$W/x-paired/eca/steps/view.jsonl" && grep -q '"status":"open"' "$W/x-paired/eca/steps/view.jsonl" \
+    && grep -q '"status":"interrupted"' "$W/x-paired/eca/steps/view.jsonl" && ok "8.6 a Pre without Post: no-post (the session went on) / open (its last); interrupted kept" || no "8.6 statuses"
+  grep -q '"bash_calls":8,"unknown":1' "$W/v-paired" && ok "8.7 the cut command is counted as unknown by the view no-pkill" || no "8.7 unknown"
+  for L in lua5.4 lua5.1 luajit; do
+    command -v "$L" > /dev/null 2>&1 || { echo "SKIP 8.8 $L: not on PATH"; continue; }
+    "$L" "$HERE/run-view.lua" --json "$W/x-paired/eca/steps/view.jsonl" > "$W/vl-$L" 2>/dev/null
+    cmp -s "$W/v-paired" "$W/vl-$L" && ok "8.8 run-view.lua: $L prints the same as $LUA" || no "8.8 $L differs"
+  done
+fi
+
 [ "$FAIL" = 0 ] && rm -rf "$W"
 echo "TOTAL pass $PASS fail $FAIL"
 [ "$FAIL" = 0 ]

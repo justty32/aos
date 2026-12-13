@@ -26,9 +26,9 @@ EV34G=$X34G/eca/a2a/events.jsonl; BZ34G=$X34G/eca/busy
 "$C" "$X34G" agent hook new_mail rm mail_notify >/dev/null; gate34g "$X34G"
 xt "34g.1 (an eca on the stand-in claude, mail_gate on new_mail, status and eca_stop; eca open)" 0 '' "$C" "$X34G" eca open
 c "34g.1 ... the screen's CLI started (SessionStart)" waitfor 'grep -q "\"ev\": \"start\"" "$EV34G"' 200
-c "34g.1 the screen's settings: StopFailure runs eca-a2a-hook <X> too (with SessionStart, UserPromptSubmit, Stop)" python3 -c 'import json,sys
-d=json.load(open(sys.argv[1]))["hooks"]
-sys.exit(0 if sorted(d) == ["SessionStart", "Stop", "StopFailure", "UserPromptSubmit"] and all(d[e][0]["hooks"][0]["command"].endswith("eca-a2a-hook " + sys.argv[2]) for e in d) else 1)' "$X34G/eca/a2a/settings.json" "$X34G"
+c "34g.1 the screen's settings: StopFailure runs eca-a2a-hook <X> too (with SessionStart, UserPromptSubmit, Stop; PreToolUse, PostToolUse run eca-steps-hook <X>, 12-13)" python3 -c 'import json,sys
+d=json.load(open(sys.argv[1]))["hooks"]; A=("SessionStart", "Stop", "StopFailure", "UserPromptSubmit")
+sys.exit(0 if sorted(d) == ["PostToolUse", "PreToolUse"] + sorted(A) and all(d[e][0]["hooks"][0]["command"].endswith("eca-a2a-hook " + sys.argv[2]) for e in A) else 1)' "$X34G/eca/a2a/settings.json" "$X34G"
 SID34G=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session"])' "$X34G/eca/session.json"); CV34G=$CC34G/projects/p34g/$SID34G.jsonl
 
 # --- A: a turn typed in the screen ---

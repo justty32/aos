@@ -11,6 +11,8 @@ import ecalib as E
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 HOOK = os.path.join(HERE, 'eca-a2a-hook')
+STEPS_HOOK = os.path.join(HERE, 'eca-steps-hook')     # 12-13 (line alt-steps-1213): one line a step into X/eca/steps/
+STEPS_EVENTS = ('PreToolUse', 'PostToolUse')          # put in both settings files, with eca-a2a or without
 NOTIFY = 'aos-notify'          # eca-a2a rule 2: the sender when a sentence has no "from" (user 12-09 paragraph 256)
 EVENTS = 'events.jsonl'
 SETTINGS = 'settings.json'
@@ -64,12 +66,20 @@ def mark_busy(root, on):
     os.replace(tmp, f)
 
 
+def steps_hooks(root):
+    """The hooks of ./eca-steps-hook X (every tool, before and after it runs), for the settings of either kind."""
+    cmd = shlex.quote(STEPS_HOOK) + ' ' + shlex.quote(root)
+    return {ev: [{'matcher': '*', 'hooks': [{'type': 'command', 'command': cmd}]}] for ev in STEPS_EVENTS}
+
+
 def write_settings(root):
     """The settings the screen's Claude Code is started with (--settings <this file>; nothing of the user's own settings
     is written): crossSessionInbound accept (a message from outside is taken in, not held for a person to approve) and
-    the hooks that tell us its inbox, the receipts and the answers, and (task 004) when a turn runs. -> the file's path."""
+    the hooks that tell us its inbox, the receipts and the answers, and (task 004) when a turn runs; and (12-13) the
+    steps (steps_hooks). -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root)
     hooks = {ev: [{'hooks': [{'type': 'command', 'command': cmd}]}] for ev in HOOK_EVENTS}
+    hooks.update(steps_hooks(root))
     f = os.path.join(a2a_dir(root), SETTINGS)
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
@@ -82,12 +92,15 @@ def write_settings(root):
 def write_session_settings(root):
     """The settings of a Claude Code screen opened without eca-a2a (user 12-12: after /clear in the screen the next open
     went back to the conversation before it): one SessionStart hook, eca-a2a-hook X session, that keeps the CLI's session
-    id in X/eca/session.json; no inbox, no events. Nothing of the user's own settings is written. -> the file's path."""
+    id in X/eca/session.json; no inbox, no events; and (12-13) the steps (steps_hooks). Nothing of the user's own
+    settings is written. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root) + ' ' + SESSION_ONLY
     f = os.path.join(E.eca_dir(root), SESSION_SETTINGS)
+    hooks = {'SessionStart': [{'hooks': [{'type': 'command', 'command': cmd}]}]}
+    hooks.update(steps_hooks(root))
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
-        json.dump({'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': cmd}]}]}}, fh, indent=1)
+        json.dump({'hooks': hooks}, fh, indent=1)
         fh.write('\n')
     os.replace(tmp, f)
     return f
