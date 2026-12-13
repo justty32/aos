@@ -9,6 +9,7 @@
 - **任務 1（第 588 段：公司 WSL）交了**：`wf/ws/cmain/`（`README.md`、`01-setup.md`、`02-handoff.md`）、`wf/ws/calt/README.md`（`3a620ee26`、`20073e070`、`4ef648828`）。他 12-14 在公司照 `01-setup.md` 做。計畫、兩次審查、試做輸出在 `~/aos9/persist/company/tasks/016-office-wsl/`。**沒在真的 WSL 跑過。** 回家後要看：他照做時哪一步不同（cmain/main 會寫進 `wf/workflows/dev-env.md`）。
 - **任務 2（第 590～592 段：備料）第一版交了**：`tasks/017-prep/alt-think.md`＋`evidence.md`，已告訴 main/main。還可以做：小實驗（不給／全給／少而準）。
 - **任務 4（第 595、596 段；信 441 留著）三塊都交了**：① 掛樹與看對話進了公司那頁（`4ef648828`）；③ 一千人量了；② 五個詞的現況與邊緣狀況。都在 `~/aos9/persist/company/tasks/018-scale/`（`alt-page.md` 給他的一頁、`numbers.md`、`concepts.md`），20:45 前都寄了 main/main（信 445～447）。沒做的：多層部門的量測、睡著再醒快取熱不熱。
+- **工位亂套（12-13 21:58 前後他在 main 的畫面說「整個亂套。讓alt多想想」；信 449 留著）**：只讀只想，21:42 回了 main/main（信 450）：一頁 `tasks/020-desks/alt-page.md`、對照表 `evidence.md`。四個位置、兩題沒定（「部門」兩個意思、窗口算不算員工）。**我欠的：地盤圖寫著的「工位搬到 run 的做法 alt 寫一頁」一直沒寫**——等他對收法說話後寫。沒有他的話不搬任何東西。
 - **任務 3（第 593 段：整理工位）**：這一版就是（12-13 20:40 換進來，`6e51121fc`）。舊路徑、拿不準的項目見 [02](notes/02-還開著的事.json)；下次收工再整理一次。
 - **push 之後可清的暫存**（不必問）：`/tmp/aos9-015`、`/tmp/aos9-016`、`~/.aos/scratch/office-1213`、`o12`、`alt-desk-1213`、`alt-scale-1213`、`~/aos9/scratch/alt-office-1213`。裡面沒有在跑的東西。
 - 其餘排著的（arc 搬進 run、護欄第 ② 層、實驗一下一輪、H1…）在 02，都不是今晚。main/main 20:28 說 arc 搬進 `run/arc`、開護欄 mode 可以排了。
