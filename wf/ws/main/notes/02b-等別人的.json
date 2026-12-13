@@ -52,5 +52,14 @@
     "where": "公司 tasks/005-namespace/；handbook/hats/qa.md",
     "next": "alt 整理成 proto9/tool 底下的工具＋品管帽任務書的一段；之後 aos9-hire 能雇「跑在盒子裡的員工」（動 hire 那條線，做之前跟我對）",
     "source": "12-13 18:32 換版中（第 57"
+  },
+  {
+    "id": "scale-and-browse",
+    "what": "他說明天在公司的用法（第 595 段：長期 fuse 掛載照 公司／部門／員工 瀏覽、頻繁用 aos agent history、公司會長大；工位／臨時工／正式工／kv cache／帽子的關係他要多想；估一千人 cpu／mem 撐得住）並交 alt 調查並想想（第 596 段）",
+    "since": "12-13",
+    "waiting_on": "alt",
+    "where": "信 563（topic scale）；交付放公司 tasks/ 底下新一件",
+    "next": "等 alt 的一頁（五百字內）；工位等的關係是他的概念，不替他寫成條文",
+    "source": "12-13 20:22"
   }
 ]
