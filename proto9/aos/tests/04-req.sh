@@ -1,9 +1,11 @@
-# 04-req.sh: groups 15-17 -- aos req over .sock, X.sock, .in/.out, the failures, req never runs, a long socket path.
+# 04-req.sh: groups 15-17 -- aos req over .sock, X.sock, .in/.out, the failures (also an argument that is not UTF-8), req never runs, a long socket path.
 mkd t15; X=$D/X; mkdir $X
 startsock $X/.sock:echo $D/Y.sock:echo $D/R.sock:rc3 $D/N.sock:notrailer
 mkdir $D/Y $D/R $D/N
 IN='in text' run aos req $X "a b" c '"q'
 want "req X/.sock: argv with a blank round-trips, stdin goes over, rc 0" '[ $RC = 0 ] && [ "$OUT" = "$(printf "argv=[a b][c][\"q]\nstdin=in text")" ]'
+run aos req $X ok $'\xff\xfe'
+want "req with an argument that is not UTF-8: rc 2, one English line, no Python error" '[ $RC = 2 ] && [ -z "$OUT" ] && [ "$ERR" = "aos: req: argument 2 is not valid UTF-8; nothing sent" ]'
 run aos req $D/Y hello
 want "req Y over Y.sock" '[ $RC = 0 ] && [[ $OUT == "argv=[hello]"* ]]'
 run aos req $D/R

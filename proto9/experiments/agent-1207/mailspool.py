@@ -91,6 +91,7 @@ def check_letter(raw, new=True):
     again: "1e9" is kept as "1000000000.0"; line alt-mailb-1213b). new=False: a letter put before (the spool), its
     "title" and "topic" not checked again for control characters (mail 0.6.0, 0.7.0 rule 4).
     -> (letter, None) or (None, English why it is refused)."""
+    sent = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogatepass'))      # its size as sent
     if isinstance(raw, bytes):
         try:
             raw = raw.decode('utf-8')
@@ -123,9 +124,9 @@ def check_letter(raw, new=True):
     if why:
         return None, why
     if len(b) > MAIL_MAX:
-        return None, (f'the letter is larger than {MAIL_MAX} bytes as the mailbox keeps it ({len(b)} bytes once its JSON is '
-                      'written out again: numbers such as 1e9 are written in full; the limit of a letter through the mail '
-                      'door)')
+        return None, (f'the letter is {sent} bytes as sent, but {len(b)} bytes as the mailbox keeps it (its JSON written out '
+                      f'again: ", " and ": " between items, numbers such as 1e9 in full), over the limit of {MAIL_MAX} '
+                      'bytes, which counts the size as kept (the limit of a letter through the mail door)')
     return d, None
 
 

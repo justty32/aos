@@ -477,8 +477,8 @@ xt "34e.20 send --re to a reply_to of 400 characters that is not there -> 127, t
 # a letter that grows when written out again: 250000 times 1e9 is 1 MB as sent, 3.5 MB as 1000000000.0
 python3 -c 'import sys; sys.stdout.write("{\"id\":1,\"from\":\"/g/grow\",\"to\":\"/y\",\"at\":\"t\",\"status\":\"DONE\",\"title\":\"grows\",\"n\":[" + ",".join(["1e9"] * 250000) + "]}")' > "$W/grow20.json"
 "$C" "$K" kernel kill "$RI20" > /dev/null; waitfor 'lsl "$K" "$RI20${TAB}stopped${TAB}$S"' 100
-xt "34e.20 a letter of 1 MB that is 3.5 MB written out again, to a stopped agent: mail-put -> 1, says why" E1 'not taken: the letter is larger than 1048576 bytes as the mailbox keeps it \([0-9]{7} bytes once its JSON is written out again' bash -c '"$0" "$1" < "$2"' "$ME/mail-put" "$R20" "$W/grow20.json"
-xt "34e.20 ... through its agent/mail/.exec (mail-exec, the old program): -> 1 too" E1 'larger than 1048576 bytes as the mailbox keeps it' bash -c '"$0" "$1" put < "$2"' "$CX" "$R20/agent/mail" "$W/grow20.json"
+xt "34e.20 a letter of 1 MB that is 3.5 MB written out again, to a stopped agent: mail-put -> 1, says why" E1 'not taken: the letter is [0-9]{7} bytes as sent, but [0-9]{7} bytes as the mailbox keeps it \(its JSON written out again' bash -c '"$0" "$1" < "$2"' "$ME/mail-put" "$R20" "$W/grow20.json"
+xt "34e.20 ... through its agent/mail/.exec (mail-exec, the old program): -> 1 too" E1 'bytes as sent, but [0-9]{7} bytes as the mailbox keeps it' bash -c '"$0" "$1" put < "$2"' "$CX" "$R20/agent/mail" "$W/grow20.json"
 c "34e.20 ... nothing in either spool" bash -c '[ -z "$(find "$0/agent/mail/door/spool" "$0/agent/mail/spool" -mindepth 1)" ]' "$R20"
 J20='{"id":1,"from":"/f/x20","to":"/y","at":"t","status":"DONE","title":"stopped, as sent","n":[1e3]}'; IN=$J20 x "$ME/mail-put" "$R20"
 c "34e.20 ... a letter put while stopped is in the spool byte for byte as sent (not written out again)" bash -c '[ "$(cat "$0"/agent/mail/door/spool/*)" = "$1" ]' "$R20" "$J20"

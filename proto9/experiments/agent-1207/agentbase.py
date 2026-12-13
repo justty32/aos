@@ -1,5 +1,5 @@
 # agentbase.py: what every part of the running agent (agent.py and its agent*.py mixins) shares -- the constants (built-in events, env names, exit codes, timeouts, the timer, mail and compact settings), the process log, the event id checks, the English texts of ask/stop, --from, and small helpers (reply with the exit code, ranges, read/write a file).
-import errno, os, re
+import errno, json, os, re
 
 import aoslib as L
 
@@ -182,6 +182,20 @@ def write_file(path, text, tmpdir=None):
         if e.errno != errno.EXDEV or not tmpdir:
             raise
         write_file(path, text)
+
+
+def no_lone_surrogate(d, what):
+    """d as read from JSON (save.json), with each lone surrogate in it (a "\\ud800" escape with no pair, in a key or a
+    value at any depth: not a character, UTF-8 cannot hold it) as U+FFFD, said once in the log (what: the file). A d
+    with none is given back as it is, the same object: nothing in a good file is changed (task 010 exp1, item 2: one
+    such letter kept from before stopped the agent from starting)."""
+    s = json.dumps(d, ensure_ascii=False)
+    try:
+        s.encode('utf-8')
+        return d
+    except UnicodeEncodeError:
+        log(f'{what} holds a lone surrogate (not a character): read as U+FFFD')
+        return json.loads(re.sub(r'[\ud800-\udfff]', '�', s))
 
 
 def read_file(path):

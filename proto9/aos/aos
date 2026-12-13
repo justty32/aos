@@ -71,6 +71,12 @@ def check_mtpp(env):
 def do_req(args):
     if not args:
         return usage('req needs X')
+    for i, a in enumerate(args[1:], 1):     # bytes that are not UTF-8 arrive as lone surrogates; the request line is UTF-8
+        try:
+            a.encode()
+        except UnicodeEncodeError:
+            say('req: argument %d is not valid UTF-8; nothing sent' % i)
+            return 2
     closed = []
 
     def write(b):

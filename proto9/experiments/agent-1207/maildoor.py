@@ -155,7 +155,7 @@ class DoorMixin:
     def door_call(self, argv, stdin, out):
         """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put (mail rule 4); nothing else."""
         if argv != ['put']:
-            if argv:      # an empty call is someone looking whether it answers (an older mail-door, mail-exec): not said
+            if argv:      # an empty call is someone looking whether it answers (an older door/.exec, mail-exec): not said
                 self.door_refused(argv, stdin)
             out.write(L.err_text(f'{door_dir(self.proc)} is a mail door: it takes letters only (put, the letter on stdin: '
                                  'mail rule 4). Nothing was done; this call is not passed on to the agent'))
