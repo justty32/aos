@@ -2,16 +2,12 @@
 
 ← [地盤](README.md)
 
-## 現在（12-13 20:04）
+## 現在（12-13 20:35）
 
-- **活樹**：`home -> home-20261213`（`7d03279e3f`，今天 18:38 換的）；三條相容連結 `~/aos9/run/{src,src-alt,src-user}` 還在、**不能手動拿掉**。`~/aos9/home-new` 是修好的換版工具那版（`24dc9fcc0c`，審查兩輪、品管十套全過），**還沒換過去**。
-- **20:29 啟動了活樹換版**（腳本 `~/aos9/persist/company/switch/switch-20261213-202742.sh`，log 同名 `.log`；範本已重抄〔dev-lead、thinking-recorder 兩份 remake 失敗、照舊留著〕；巡查 20:27 已按 pid 停）。**畫面回來後先做**：讀那份 log（沒有 `error:`、每個成員 running）→ `ls ~/aos9`（有 conf、沒有 src／var）、`ls ~/aos9/run`（只剩 main alt user）→ 重起巡查（`notes/01` 常駐那節）與兩個保險畫面 → 寄 alt 一句、寄董事長信箱一句 → 改還寫舊路徑的文件（`02` 的 docs-after-switch）→ 回他（最上面一行：這次新增了 `~/aos9/conf`、`persist/company/switch/`，pid 檔不要了是窗口加的）。退回：`proto9/install/aos9-switch --root ~/aos9 --run ~/aos9/run back --go`。alt 交了 WSL 那頁（`3a620ee26`、`20073e070`）與備料第一版（公司 `tasks/017-prep/alt-think.md`），**還沒報給他**（信 564 有它建議原樣帶的幾行；信已讀走，內容在 alt 的筆記與 `wf/ws/cmain/`）。
-- （以下這條是啟動前寫的）**下一件：活樹換版**（會停所有 kernel、關掉兩個窗口的畫面）。等 alt（信 560 問它何時可停）與自己的子 agent 到停點，**停之前先告訴他**。步驟在 `02` 的 `switch-fix`。這次換版會把 `src` 搬成 `conf`、拆掉 `var`、刪四份舊版本夾。
-- **他今晚定的與說的**：`src` 改 `conf`、`var` 拆掉（第 581、582 段）；「以後不得再犯」「不是亡羊補牢」（第 583、587 段）；「給我挑」消耗注意力、提了審查部門（第 585 段，**他的概念，不替他寫成條文**）；這次的事也是 context 沒設定好、做事前要替 agent 備齊（第 590 段），備料的措施交 alt 想（第 592 段）；工位照 wf 的拆檔方式整理、定期 tidy（第 593 段）。
+- **活樹換好了**（20:28，八秒，rc 全 0）：`home -> home-20261213`（`24dc9fcc0c`），`home-backup`＝下午那版（`7d03279e3f`）。`~/aos9` 底下：`conf`（設定與範本）、`home*`、`mnt`、`persist`、`run`（只有 main alt user）、`scratch`；`src`、`var`、三條相容連結都沒了。換版紀錄在 `~/aos9/persist/company/switch/`。每個成員 running。巡查 20:30 重起；`tg serve`、LiteLLM 沒受影響；兩個保險畫面還沒重開。文件已對齊（AGENTS.md `41b86e2f62`、地盤圖留了舊→新、發佈帽、手冊）。
+- **他今晚定的與說的**：`src` 改 `conf`、`var` 拆掉（第 581、582 段）；「以後不得再犯」「不是亡羊補牢」（第 583、587 段）；「給我挑」消耗注意力、提了審查部門（第 585 段，**他的概念，不替他寫成條文**）；context 沒設定好、做事前要替 agent 備齊（第 590 段），備料措施交 alt 想（第 592 段）；工位照 wf 的拆檔方式整理、定期 tidy（第 593 段）；明天在公司要長期 fuse 掛載瀏覽 公司／部門／員工、頻繁用 `aos agent history`，公司會長大，工位／臨時工／正式工／kv cache／帽子的關係他要多想，估一千人撐得住（第 595 段），交 alt 調查並想想（第 596 段，信 563）。
 - **防再犯做了的**：規劃流程補一段「哪四種小事也得先審」（`aos-teams/07`）；審查帽 `handbook/hats/review.md`；題庫三題都判對。先擬計畫（窗口自己擬）→ 有新名字先請 haiku 只看名字猜 → 派一隻沒參與的照審查帽審 → 才做。**新名字審過就用，回他時放最上面一行告訴他，不做成選項。**
-- **20:22 他說了明天在公司怎麼用**（第 595、596 段）：長期 fuse 掛載瀏覽、`aos agent history`、公司會長大；交 alt 調查並想想（信 563）。alt 說 20:45 前後交 WSL 那頁、寄「可以停」（信 561）；鉤子與 HANDOFF 的洞修了（`524631c2dd`）。
-- **alt**：在做公司 WSL（明天他上班要用；任務夾 `016-office-wsl`；23:00 push 前要進 repo），接著想備料那題。
-- **常駐**：`janitor-loop`（pid 3372565，換版前要先按 pid 停）、`tg serve`、LiteLLM 在跑；兩個保險畫面還沒重開。
+- **alt**：公司 WSL 那頁交了（`3a620ee26`、`20073e070`；`wf/ws/cmain/` 三個檔＋`wf/ws/calt/README.md`；明天他照 `01-setup.md` 十節做；沒有一步在真的 WSL 上跑過）。備料第一版在公司 `tasks/017-prep/alt-think.md`。接著做第 596 段那件與整理它的工位。
 - **回他的格式**：最上面先寫「要你定的」（沒有就寫沒有）；問狀況 500 字內；盡量不丟題目給他挑；寫時間前先 `date`。
 - 原話記到第 596 段，下一段 597。這個畫面 effort 是 max。
 - **今晚 23:00 push aos**（只 aos）。

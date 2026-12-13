@@ -1,47 +1,11 @@
 [
   {
-    "id": "switch-fix",
-    "what": "換版修正交了（24dc9fcc0c：src 改 conf、拆 var、換版連登記一起改）；審查兩輪、品管十套全過；20:01 已裝成 ~/aos9/home-new。活樹還沒換",
-    "since": "12-13",
-    "waiting_on": "main",
-    "where": "公司 tasks/015-switch-fix/；handbook/hats/release.md",
-    "next": "等 alt 與自己的子 agent 到停點→告訴他→按 pid 停 janitor-loop→aos9-switch templates→restart（先看輸出）→restart --go→驗成員都 running、run 底下只有 kernel 根→重起巡查與兩個保險畫面",
-    "source": "12-13 晚（整理時更新）"
-  },
-  {
-    "id": "compat-links",
-    "what": "三條相容連結 ~/aos9/run/{src,src-alt,src-user} 現在不能拿掉（拿掉成員下次起不來）",
-    "since": "12-13",
-    "waiting_on": "main",
-    "where": "~/aos9/run/",
-    "next": "這次換版（flip new）會自己拿掉並改好登記",
-    "source": "12-13 19:20 現況（換版完成；"
-  },
-  {
-    "id": "pid-file-explain",
-    "what": "pid 檔改成不要這種檔是窗口加的、不是他定的（他選的那個選項說明是我寫錯的）",
-    "since": "12-13",
-    "waiting_on": "main",
-    "where": "請求規範第 9 條、kernel 第 26 條",
-    "next": "換完回他時最上面一行說明",
-    "source": "12-13 19:20 現況（換版完成；"
-  },
-  {
     "id": "move-desks",
-    "what": "兩個舊員工工位（dev-lead、thinking-recorder；remake 失敗、照舊留著）要搬",
+    "what": "兩個舊員工（dev-lead、thinking-recorder）：20:28 換版時範本重做失敗、照舊留著（dev/lead 的工位還在舊位置 persist/main/dev/lead；thinking-recorder.hire 沒有 block）；兩隻都 running",
     "since": "12-13",
     "waiting_on": "main",
     "where": "proto9/install/aos9-hire move-desk",
-    "next": "跟停機一起做",
-    "source": "12-13 19:20 現況（換版完成；"
-  },
-  {
-    "id": "docs-after-switch",
-    "what": "換版成功後要改還寫舊路徑的地方：AGENTS.md 第 49 行、layout.md（留一筆舊→新）、release.md、手冊 README、兩個窗口的筆記",
-    "since": "12-13",
-    "waiting_on": "main",
-    "where": "~/aos9/persist/company/layout.md；handbook/hats/release.md",
-    "next": "換版修正裝上後改",
+    "next": "aos9-hire move-desk main <dept>/<name>（要停那隻；另排）",
     "source": "12-13 19:20 現況（換版完成；"
   },
   {
@@ -50,7 +14,7 @@
     "since": "12-13",
     "waiting_on": "main",
     "where": "tmux -L open-alt／open-main",
-    "next": "重開（換版修正那次停機後也要再開）",
+    "next": "20:28 換版後也還沒重開；要用 can-open 讀用量前重開（它們的命令列帶 kernel 根，下次換版前要先收掉）",
     "source": "12-13 19:20 現況（換版完成；"
   },
   {

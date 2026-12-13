@@ -34,9 +34,9 @@
     "where": "~/aos9/run/{src,src-alt,src-user}"
   },
   {
-    "what": "12-13 換版的腳本與 log",
-    "where": "~/aos9/var/log/switch-20261213-182944.sh／.log",
-    "note": "~/aos9/var 要拆掉、換版紀錄要進 persist/company，待核"
+    "what": "換版的腳本與紀錄（每次一對 .sh／.log）",
+    "where": "~/aos9/persist/company/switch/",
+    "note": "12-13 20:28 那次是 switch-20261213-202742"
   },
   {
     "what": "四塊地的定義與地盤圖",
