@@ -216,6 +216,9 @@ def handle(a, bot, chat, u):
         if str((cq.get("message") or {}).get("chat", {}).get("id")) != str(chat):
             return
         key, _, num = (cq.get("data") or "").partition("|")
+        if key == "done":       # the tick left on an answered message: tapping it again says nothing new
+            bot.call("answerCallbackQuery", callback_query_id=cq["id"], text="這題已經答過了")
+            return
         q = asked_of(a.state, key) or {}
         opts = q.get("opts") or []
         label = opts[int(num) - 1] if num.isdigit() and 0 < int(num) <= len(opts) else "?"
