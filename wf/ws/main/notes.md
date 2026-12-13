@@ -57,6 +57,12 @@
   - **Telegram 的定位改了（第 541 段）**：他手機上用 Claude 應用程式直接跟我對話（功能更全），**我自己的回報不要再發 Telegram**；Telegram 是給非 eca、或沒開畫面的 eca 找他用的。→ 派了一隻 opus（線 `main-tg-1213`）把 tg 接到董事長信箱：`tg inbox`（寄到董事長信箱的信 → 他的 Telegram）、他回那一則 → 董事長信箱回給原寄件人。回來：讀差異 → 換掉現在那支手動起的 `tg poll` → 真的試一封。
   - 仍等他：換版（他回到電腦前；alt 說可以換了）；蟲子的幾題（見總結頁「還開著的題」）。
 
+- **10:30 現況（壓縮後先讀；第 542～545 段）**：
+  - 他：「做」「想做啥都可以做。」（實驗與原型不用逐件問；push／換版／刪檔照舊要他說）；「alt那邊，他的每週額度今晚凌晨點會重置，所以盡量用，把它用完。」「也要注意五小時額度」。alt 照排：步的視角收尾（`ecafc58b86`、`4b7706f801`）→ 實驗一（兩層 vs 三層，`010-org-scale/exp1-plan.md`，10:24 開）→ 重複與變體 → 重放腳本 → 多次測量第一張圖 → 乙②③ → 十工位縮小版；同時 3～4 隻。alt 保險那隻（`alt/kernel/procs/eca-claude`）的畫面我開了（給它量用量）。
+  - **公司體制頁**：https://claude.ai/artifact/5H9evZSJp4xHBoepyPFPsu （版本 `1797128744-1a2c`；18 張圖；含一百／一千／一萬人〔祕書的想法〕與 Argon＋alt 的第二意見；Argon 全文 `010-org-scale/argon-1213.md`）。蟲子頁：https://claude.ai/artifact/5MSjSowQiAF2ziQxvo3NCf 。兩頁的原始檔在 scratchpad（可能不在了），要改用 edit_version。
+  - **Telegram 接上董事長信箱了**：`82d1c2ede1`（`tg serve`＝inbox＋poll 一支；測試 35／35）；10:25 我換上去（`setsid -f nohup proto9/tool/tg/tg serve`，清掉 AOS_AGENT_SELF 等），10:26 測試信（董事長信箱第 10 封）轉到他的 Telegram 了（log：`letter 10 sent as m10`）。他在 Telegram 回那一則 → 董事長信箱回給原寄件人（這段真的還沒驗到，等他回）。我自己的回報不發 Telegram（第 541 段）。重開機／換版後要再起 `tg serve`。
+  - 公司頁列的「現在就能先驗的五件」與 Argon 點的四個矛盾（兩個窗口是單點、四間公司其實是兩台機器×兩個帳號、兩窗口同目錄、沒畫面的窗口當上層）還沒跟他談要不要動。
+
 ## 12-12 22:56 **收工、他要 compact**（第 513 段「今天先這樣了，收尾吧，然後我要compact」；他催「快」，只做了必要的）
 
 - 做了：原話交到第 513 段、筆記、每晚 push。**沒做（明天補）**：各員工 wrap up、`aos9-space --append`、清暫存（qa-1212/pathbin 先搬）、成本帳補一行。
