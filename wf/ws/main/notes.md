@@ -2,6 +2,18 @@
 
 ← [地盤](README.md)
 
+## 12-13 18:05 現況（他 18:05 到家、洗澡後回電腦前；原話記到第 573 段，下一段 574）
+
+- **記原話的流程（第 568 段他選的，不經模型）**：原句寫進檔 → `proto9/tool/quotes/quotes-put --quote-file Q < letter`（when／where／context／reading／expect）→ 交件 → `quotes-committed N`。記錄員（haiku）留著沒收。
+- **要他定、還沒回的**：①先補護欄再做三層實驗與切細？（Argon 的建議）②護欄鉤子「分不出來」擋還是放（我們建議先放＋記）③namespace（bwrap）可不可以先在品管帽上試 ④arcagi 要不要 push ⑤arc 第二批做不做、做哪些（lint 311＋66 檔、2 個沒過的測試、gravity 左右反、caa06a1f）⑥arc「每題 1.5 小時」alt 讀成只算做工時間 ⑦部門頁八題與草稿四題 ⑧展示那題等他講 ⑨換版（他在場才換）。
+- **他今天的想法（第 555～563 段；不替他寫成條文）**：切細到 haiku 能做；判斷→下放→固定成程式，重複的活才值得；注意力也是成本；每件事可正規化成崗位；架構會臃腫、瘦身值得投資；arc 是客戶、我和 alt 是供貨商（售後表 `~/aos9/persist/company/tasks/008-second-product/support.md`，12 筆）；人資管崗位配額、電力管額度與 session。第 568 段他選：四類部門都先當真用（管資源／管可不可信／祕書處／人資），草稿 `handbook/depts/README.md`，頁 https://claude.ai/artifact/WWiPMQVfL5xNe1T6afgt64 。
+- **今天做出來的工具（都在 `proto9/tool/`，換版後才進活樹）**：`quotes/quotes-put`、`quotes-same`；`tg/tg`（inbox／poll／serve；董事長信箱→Telegram）；`janitor/patrol.py`＋`janitor-loop`（只看不動手，寄給兩個窗口；test.sh 34）；`power/can-open`（派工前問還能不能開；58）；`workcopy/workcopy`（可丟副本，new／diff／check／apply／drop；135；alt 真用過一次含 apply）。`install/aos9-hire` 多了旋鈕（`--sub-model`、`--commit`、`--user-mail`、`--block product-lead`）與 `must-carry [--zh]`（六條）；fsm 補齊（`--kind fsm` 要給模型、`--fresh-each`、`hire/system-fsm.md`）。alt 做的：護欄第 ① 層 `eca-guard-hook`（57a443255b＋2a824d6468，品管過；在員工的根寫 `eca/guard/mode`＝log 或 block 才開）。
+- **常駐（重開機／換版後要再起；之後掛成正式的 proc）**：`janitor-loop --from 我 --to 我 --to alt`（state `~/aos9/persist/company/janitor/`；重起時 awk 取 pid 再 kill）；`tg serve`（log `~/aos9/persist/company/tg/`）；LiteLLM 代理（`tmux -L litellm`，`~/repo/llm_proxy/start_litellm.sh`，第 570 段他讓我開的）。
+- **量到的**：fsm＋luna 10 次流程全走完、結果對 4（`013-fsm-buy/trial-1213.md`、`eval.md`；他選先不訂 GPT）；切細（alt，`010-org-scale/h2-result.md`）haiku／sonnet／opus 都 4／4；兩層對三層第一輪（`exp1-result.md`）品質一樣、三層的主管空等 175 分鐘沒人知道；Argon 的批評 `010-org-scale/argon-1213b.md`（讀過頭三處、能寫腳本的別先養員工、最擔心安全）；護欄方案 `guard-plan.md`。
+- **arc 第一批收了**：8 題解 7（training 149→159、evaluation 56→61，arcagi HEAD 67d8bbc 沒 push），子 agent 約 110 萬 token；主導 17:30 reseat 套上新系統字（可自己 commit arcagi、可寄他信箱窄口，都還沒真的做過）、現在 idle；arc 的 kernel 在 `~/aos9/scratch/arc/`，換版後搬進 `~/aos9/run/arc`。
+- **學到的**：有畫面的 eca 改系統字要 reseat（`system set`＋重開畫面沒用）；子 agent 回報的操作步驟要驗過才往下轉（我轉錯一次）；這台 `ls` 是 eza 別名會卡住殼（必帶第 6 條）；今天五隻工人各違反一次紙上規矩→靠鉤子與副本，不靠任務書；孫 agent 的完工通知不會叫醒中間那層；`until ! pgrep -f 樣式` 會匹配自己永遠等不完。
+- **還沒做**：巡查加兩條（殼活好幾小時底下只有短 sleep；有工作的 agent 很久沒動）；product-lead 範本加「產品環境」一節；workcopy 沒試過子模組；fsm 雜活工每封信讀寫筆記多 2 次呼叫；用 haiku／sonnet 重做 luna 那 10 次；每晚 push 其實沒有每晚（待查）；今晚 23:00 push（只 aos）。
+
 ## 12-13 07:55 開工（他還沒上線；沒開新工作）
 
 - 補了昨晚沒做的收工：`aos9-space --append ~/aos9/persist/company/space.jsonl`（第一筆）；清暫存 82 夾約 15 GB（留 `~/.aos/scratch/alt-usage-1212`＝要先問 alt、`p9ft`＝今天動過）；成本帳補了昨天下午到晚上那行（數字都沒量）。pathbin 不用搬：`hats/qa.md` 每次自己重建。員工 wrap up 沒做也不用做（dev-lead 早就待命、記錄員今天要用）。
