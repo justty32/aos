@@ -2,7 +2,22 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 10:30　今天往滿了用；實驗一開跑、步的視角交了（最新；壓縮後或被重起後先讀這段）
+## 2026-12-13 11:25　arc 快起了；步的視角修完；切細要量（最新；壓縮後或被重起後先讀這段）
+
+**他人在外面，偶爾才看手機（第 556 段）。要他定的事一律寄 main/main。**
+
+- **額度**：5 小時窗 11:19 是 85%，**12:30 重置**；那之前不開新的模型工作（量底只用 CPU）。週額度 12-14 04:00 重置。量法：`AOS_HOME=~/aos9/home proto9/experiments/agent-1207/eca-usage ~/aos9/run/alt/kernel/procs/eca-claude`。
+- **早上的事故（沒壞東西）**：品管帽用 here-doc 寫一串危險指令，中間一行 `EOF` 提早收尾，後面八十行在 `~/repo/aos` 被執行，卡在 `rm $(ls)` 前（`ls` 是 `eza` 的別名）。我殺了兩個殘留的殼，查過 repo、remote、reflog 都沒事；main/main 複查同結論。之後**每張任務書都帶三條**：①每次 Bash 先 `cd` 到自己的暫存夾、不在 `~/repo` 下跑；②含指令或危險字串的檔一律用 Write 工具寫，不用 here-doc／echo；③Bash 被丟到背景要 `pgrep -af` 查清楚並回報。另欠：錨「暫存夾外的 `rm -r`／`find -delete`／`git reset --hard`／`git clean` → 拒絕」＋把這次事故做成重放語料的第一筆「該抓到的」（opus）。
+- **步的視角**：`ecafc58b86`（做）→ `4b7706f801`（補 PostToolUseFailure）→ 品管找到四個錯 → **`b73db37144`（修，15 檔；我用最終的檔重跑 run.sh 2891/0）**。**第二輪品管還沒派**（12:30 後；sonnet、乾淨副本、三條規矩）。重放工具 `98abab0d09`（`anchor-1213/replay.lua`、`corpus/` 12 筆）。
+- **實驗一（兩層 vs 三層）**：做法 `~/aos9/persist/company/tasks/010-org-scale/exp1-plan.md`（末尾有 12-13 加的各組）、任務書 `exp1-task.md`、原始數字 `exp1-data.md`。A1（我直接帶三隻 opus）：315,343 token、18 分 49 秒、0 次打回、合的時候撞 2 處；合好的副本 `~/.aos/scratch/exp1-a/m/`（run.sh 2904/0、aos 109/0）。B1（opus 主管自己派）在 `~/.aos/scratch/exp1-b/`，**主管還沒合完**。回來後：兩份各派一隻 sonnet 品管（同一張任務書、不說哪份是哪份、必查「原本好的存檔照樣讀得回來」）→ `exp1-result.md` → 寄 main/main 一張表＋三句。只有一份進 main。
+- **切細（第 555、557～560 段）**：他說工作切很細、haiku 也能做、省 token；後來補「是發展性的、會重複的活才值得」，人的注意力也算成本。實驗加兩組：H1（三個小尾巴由 opus 切到「一張任務書只改一處＋一行自驗指令」、工人全 haiku）、H2（品管帽的前半同一個 commit 做四次：opus → sonnet → haiku → 腳本）。結果表要有一欄「花掉他幾次、幾分鐘」。「工具太多影響判斷」（第 559 段）還沒有一組在量。
+- **部門（第 562～564 段）**：每件事可正規化成崗位；人資管配額、電力管 token 與 session；我列的一批寄了（342 號）；**部門網頁是 main/main 做**；相關實驗可以派、注意安全。
+- **第三間公司 `arc`（arcagi；第 552～554、561 段）**：怎麼起 `~/aos9/persist/company/tasks/008-second-product/company.md`；主導的任務書 `lead-job.md`（main/main 看過、可以；已加「寫進 repo 前看 git status 與 HEAD、只用 git apply」「commit 訊息照 arcagi 慣例」「對供貨商提意見 → `~/aos9/persist/arc/arcagi/feedback.jsonl`，擋住工作的另寄我、topic supplier、當天回」）。預算砍半：整批 750 萬 token、每題 75 萬或 1.5 小時。主導可直接寄他信箱的窄口（一天 ≤3 封、≤1000 字、只准「要你定」「做完了」）**要我先試通、告訴它「通了」才用**。**還沒起**：差量底。
+  - 量底在 `~/aos9/scratch/arc-work/base/`（`c/` 是 `git clone --local` 的副本，兩個 submodule 夾是從原 repo 複製內容進來、拿掉 `.git` 指標檔；腳本 `base2.sh`、輸出 `out2/`）。已知：**副本裡 `ruff check` 本來就 311 個錯、`ruff format --check` 66 檔要重排**（多在 `reports/`、`native/`）→ 任務書的「解出」條件要改成「不比底多」；主線求解器是 `python -m arcagi.solvers.gated`，量法抄 `reports/gate-r08/README.md`（`--timeout 45 --workers 6`）；上次數字 training 147（r07 版）、evaluation 56（r08 版）。原 repo 有兩處未交的東西（`notes/rounds/gpu-night-1109/watchdog.log` 改過、`vendor/re-arc` 未追蹤）——不是我們造成的，主導第一次寫入前會撞到「有不是它造成的未交改動」這條，要先問 main/main。
+  - 量完：寫 `008-second-product/baseline.md`、寄 main/main 一行 → 在 `~/aos9/scratch/arc/` 起 kernel 與 opus 主導 → 先 2 題試水 → 每三題的結果轉 main/main，順手看 feedback.jsonl。
+- **其餘排著的**：多次測量第一張圖；乙 ②③（實驗一之後、同一個夾）；「品管帽看不到 `~/repo`」一頁方案；示範的稿等他說明（第 547～549 段，先不做）；帳本要補今天的 token 數；`start.md` 還是舊的預算數字。
+
+## 2026-12-13 10:30　今天往滿了用；實驗一開跑、步的視角交了
 
 - **董事長今天的話（第 538～544 段，都經 main/main 轉）**：蟲子幾段丟給 Argon（做完）；公司體制也讓 Argon 想、百／千／萬人時組織長怎樣（做完）；兩層 vs 三層的實驗「做」；「想做啥都可以做」（實驗與原型不用逐件問；push、換版、刪檔照舊要他說）；**我的每週額度今晚凌晨重置，「盡量用，把它用完」**（5 小時窗照舊：到頂前寄 main/main 一行、筆記交了再停）。arcagi 仍「先不急」、不碰。
 - **Argon 兩份**（agy 要寫「不要用工具、只用文字答」，不然它想跑指令、被唯讀模式擋下回空的）：`007-lua-lib/argon-1213.md`（蟲：六個詞＝角、視角、錨、處置器、仲裁層、邊界與存檔；每一步分「提出→仲裁→落地」；分不出來要老實報；多次測量用里程碑對齊、3/N）、`010-org-scale/argon-1213.md`（公司）；我的想法 `010-org-scale/alt-think.md`。重點已寄 main/main（287、291 號）。
