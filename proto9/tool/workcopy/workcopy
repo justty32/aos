@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+# workcopy: give a worker a disposable copy of a git repo, read back its diff, and apply that diff to the real repo only after review.
+"""workcopy new|diff|check|apply|drop -- see README.md next to this file.
+
+Exit codes: 0 ok; 1 the diff does not apply / would clobber uncommitted work
+(check, apply); 2 usage error or the request was refused as unsafe.
+Nothing here pushes, stages, commits, or edits the original repo's .git/config.
+"""
+import argparse
+import datetime
+import filecmp
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+META = ".workcopy.json"
+VERSION = 1
+BASE_OPTS = ["-c", "core.quotepath=off", "-c", "core.fsmonitor=false",
+             "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat"]
+
+
+class Refuse(Exception):
+    """Bad usage or unsafe request; exit 2."""
+
+
+class Conflict(Exception):
+    """The diff cannot be applied right now; exit 1."""
+
+
+# ---------------------------------------------------------------- git plumbing
+
+def _env(extra=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+               GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
+               GIT_PAGER="cat", LC_ALL="C")
+    if extra:
+        env.update(extra)
+    return env
+
+
+def git(args, cwd=None, inp=None, env=None, ok=(0,), pre=()):
+    """Run git with an argument array (never a shell); return CompletedProcess (bytes)."""
+    cmd = ["git"] + BASE_OPTS + list(pre) + list(args)
+    p = subprocess.run(cmd, cwd=cwd, input=inp,
+                       stdin=None if inp is not None else subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(env))
+    if p.returncode not in ok:
+        raise Refuse("git %s failed (%d): %s" % (" ".join(args[:2]), p.returncode,
+                                                 p.stderr.decode(errors="replace").strip()))
+    return p
+
+
+def cgit(dest, args, env=None, ok=(0,)):
+    """git inside a workcopy, pinned to its own .git and work tree."""
+    return git(args, cwd=dest, env=env, ok=ok,
+               pre=["--literal-pathspecs", "-c", "core.autocrlf=false",
+                    "--git-dir", os.path.join(dest, ".git"), "--work-tree", dest])
+
+
+def rgit(repo, args, inp=None, ok=(0,)):
+    """git inside the original repo (read-only use; apply is the one writer)."""
+    return git(args, cwd=repo, inp=inp, ok=ok, pre=["--literal-pathspecs"])
+
+
+def split0(b):
+    return [os.fsdecode(t) for t in b.split(b"\0") if t != b""]
+
+
+# ---------------------------------------------------------------- path helpers
+
+def within(path, root):
+    """True if path is root or below it (both already realpath'd)."""
+    if root == os.sep:
+        return True
+    return path == root or path.startswith(root + os.sep)
+
+
+def home():
+    return os.path.realpath(os.path.expanduser("~"))
+
+
+def repo_root(arg):
+    repo = os.path.realpath(arg)
+    if not os.path.isdir(repo):
+        raise Refuse("--repo is not a directory: %s" % arg)
+    p = git(["rev-parse", "--show-toplevel"], cwd=repo, ok=(0, 128))
+    if p.returncode != 0:
+        raise Refuse("--repo is not a git work tree: %s" % repo)
+    top = os.path.realpath(os.fsdecode(p.stdout).strip())
+    if top != repo:
+        raise Refuse("--repo must be the top of the work tree (%s), not a subdirectory" % top)
+    return repo
+
+
+def norm_relpath(repo, p):
+    """Turn a user path (relative to repo root, or absolute inside it) into a clean repo-relative path."""
+    full = p if os.path.isabs(p) else os.path.join(repo, p)
+    full = os.path.normpath(full)
+    # resolve symlinks in the parent only; the leaf may itself be a symlink or be gone
+    parent = os.path.realpath(os.path.dirname(full))
+    if not within(parent, repo):
+        raise Refuse("path escapes the repo: %s" % p)
+    rel = os.path.relpath(os.path.join(parent, os.path.basename(full)), repo)
+    if rel in (".", "") or rel == ".." or rel.startswith(".." + os.sep):
+        raise Refuse("bad path: %s" % p)
+    return rel
+
+
+def norm_only(p):
+    if os.path.isabs(p):
+        raise Refuse("--only paths are relative to the repo root: %s" % p)
+    rel = os.path.normpath(p)
+    if rel == "." or rel == ".." or rel.startswith(".." + os.sep):
+        raise Refuse("bad --only path: %s" % p)
+    return rel
+
+
+def check_dest_new(dest, repo):
+    h = home()
+    if dest == os.sep:
+        raise Refuse("DEST is /")
+    if within(repo, dest):
+        raise Refuse("DEST is the repo or one of its parents")
+    if within(dest, repo):
+        raise Refuse("DEST is inside the repo")
+    if within(h, dest):
+        raise Refuse("DEST is the home directory or one of its parents")
+    parent = os.path.dirname(dest)
+    if not os.path.isdir(parent):
+        raise Refuse("parent directory does not exist: %s" % parent)
+    d = parent
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            raise Refuse("DEST is inside a git work tree (%s)" % d)
+        up = os.path.dirname(d)
+        if up == d:
+            break
+        d = up
+
+
+def load_meta(dest_arg):
+    dest = os.path.realpath(dest_arg)
+    mp = os.path.join(dest, META)
+    if not os.path.isdir(dest) or os.path.islink(mp) or not os.path.isfile(mp):
+        raise Refuse("not a workcopy (no %s): %s" % (META, dest_arg))
+    try:
+        with open(mp, encoding="utf-8") as f:
+            meta = json.load(f)
+        meta["base_commit"], meta["source_rev"], meta["source_repo"]
+    except (ValueError, KeyError, OSError):
+        raise Refuse("unreadable %s in %s" % (META, dest))
+    gd = os.path.join(dest, ".git")
+    if os.path.islink(gd) or not os.path.isdir(gd) or os.path.exists(os.path.join(gd, "commondir")):
+        raise Refuse("the copy's .git is not a private directory; refusing to use it")
+    return dest, meta
+
+
+# ---------------------------------------------------------------- new
+
+def plan_overlay(repo, paths):
+    """List repo-relative files (tracked or untracked, not ignored) under the given paths."""
+    out = []
+    seen = set()
+    for p in paths:
+        rel = norm_relpath(repo, p)
+        names = split0(rgit(repo, ["ls-files", "-z", "--cached", "--others",
+                                   "--exclude-standard", "--", rel]).stdout)
+        if not names:
+            raise Refuse("--with-uncommitted path matches no tracked or untracked file: %s" % p)
+        for n in names:
+            if n not in seen:
+                seen.add(n)
+                out.append(n)
+    return out
+
+
+def apply_overlay(repo, dest, names):
+    for n in names:
+        src = os.path.join(repo, n)
+        dst = os.path.join(dest, n)
+        if not within(os.path.realpath(os.path.dirname(dst)) if os.path.isdir(os.path.dirname(dst))
+                      else dest, dest):
+            raise Refuse("overlay path escapes the copy: %s" % n)
+        if os.path.lexists(src):
+            if os.path.isdir(src) and not os.path.islink(src):
+                sys.stderr.write("workcopy: skipping directory/submodule: %s\n" % n)
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if not within(os.path.realpath(os.path.dirname(dst)), dest):
+                raise Refuse("overlay path escapes the copy: %s" % n)
+            if os.path.lexists(dst):
+                if os.path.isdir(dst) and not os.path.islink(dst):
+                    raise Refuse("overlay conflict (directory in the way): %s" % n)
+                if (not os.path.islink(src) and not os.path.islink(dst)
+                        and filecmp.cmp(src, dst, shallow=False)
+                        and os.access(src, os.X_OK) == os.access(dst, os.X_OK)):
+                    continue
+                os.unlink(dst)
+            if os.path.islink(src):
+                os.symlink(os.readlink(src), dst)
+            else:
+                shutil.copy2(src, dst, follow_symlinks=False)
+        elif os.path.lexists(dst):
+            if os.path.isdir(dst) and not os.path.islink(dst):
+                shutil.rmtree(dst)
+            else:
+                os.unlink(dst)
+
+
+def cmd_new(a):
+    repo = repo_root(a.repo)
+    dest = os.path.abspath(a.to)
+    if os.path.basename(dest) in ("", ".", ".."):
+        raise Refuse("bad DEST: %s" % a.to)
+    dest = os.path.join(os.path.realpath(os.path.dirname(dest)), os.path.basename(dest))
+    if os.path.lexists(dest):
+        raise Refuse("DEST already exists: %s" % dest)
+    check_dest_new(dest, repo)
+    if a.rev.startswith("-"):
+        raise Refuse("bad --rev: %s" % a.rev)
+    p = rgit(repo, ["rev-parse", "--verify", "--quiet", a.rev + "^{commit}"], ok=(0, 1))
+    if p.returncode != 0:
+        raise Refuse("cannot resolve --rev %s to a commit" % a.rev)
+    sha = p.stdout.decode().strip()
+    overlay = plan_overlay(repo, a.with_uncommitted) if a.with_uncommitted else []
+
+    os.mkdir(dest)
+    try:
+        with tempfile.TemporaryFile() as errf:
+            ar = subprocess.Popen(["git"] + BASE_OPTS + ["-C", repo, "archive", "--format=tar", sha],
+                                  stdout=subprocess.PIPE, stderr=errf, env=_env())
+            tr = subprocess.run(["tar", "-x", "-p", "--no-same-owner", "-C", dest],
+                                stdin=ar.stdout, stderr=subprocess.PIPE)
+            ar.stdout.close()
+            ar.wait()
+            if ar.returncode != 0 or tr.returncode != 0:
+                errf.seek(0)
+                raise Refuse("archive failed: %s %s" % (errf.read().decode(errors="replace"),
+                                                        tr.stderr.decode(errors="replace")))
+        if os.path.lexists(os.path.join(dest, META)):
+            raise Refuse("the source tree already contains a %s; refusing" % META)
+        if overlay:
+            apply_overlay(repo, dest, overlay)
+        git(["init", "-q", "--template=", "--initial-branch=workcopy", dest], cwd=dest)
+        os.makedirs(os.path.join(dest, ".git", "info"), exist_ok=True)
+        with open(os.path.join(dest, ".git", "info", "exclude"), "w") as f:
+            f.write("/%s\n" % META)
+        for k, v in (("user.name", "workcopy"), ("user.email", "workcopy@localhost"),
+                     ("commit.gpgsign", "false")):
+            cgit(dest, ["config", k, v])
+        cgit(dest, ["add", "-A", "-f"])
+        cgit(dest, ["commit", "-q", "--allow-empty", "--no-verify", "--no-gpg-sign", "-m",
+                    "workcopy base (source %s @ %s)" % (repo, sha)])
+        base = cgit(dest, ["rev-parse", "HEAD"]).stdout.decode().strip()
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        meta = {"workcopy": VERSION, "source_repo": repo, "source_rev": sha,
+                "source_rev_name": a.rev, "base_commit": base, "created": now,
+                "uncommitted": overlay}
+        with open(os.path.join(dest, META), "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=2, sort_keys=True, ensure_ascii=False)
+            f.write("\n")
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+    print("workcopy: %s" % dest)
+    print("source:   %s @ %s (%s)" % (repo, sha, a.rev))
+    print("base:     %s (workcopy commit)" % base)
+    print("created:  %s" % now)
+    print("uncommitted files carried into the base: %d" % len(overlay))
+    return 0
+
+
+# ---------------------------------------------------------------- diff
+
+def build_patch(dest, meta, only=None):
+    """Return (patch bytes, entries). Read-only: uses a temp index and a temp object dir."""
+    base = meta["base_commit"]
+    tmp = tempfile.mkdtemp(prefix="workcopy-")
+    try:
+        os.mkdir(os.path.join(tmp, "objects"))
+        env = {"GIT_INDEX_FILE": os.path.join(tmp, "index"),
+               "GIT_OBJECT_DIRECTORY": os.path.join(tmp, "objects"),
+               "GIT_ALTERNATE_OBJECT_DIRECTORIES": os.path.join(dest, ".git", "objects")}
+        cgit(dest, ["read-tree", base], env=env)
+        cgit(dest, ["add", "-A"], env=env)
+        spec = ["--"] + list(only) if only else []
+        common = ["diff", "--cached", "--no-ext-diff", "--no-textconv", "-M",
+                  "--src-prefix=a/", "--dst-prefix=b/"]
+        patch = cgit(dest, common + ["--binary", "--full-index", base] + spec, env=env).stdout
+        raw = cgit(dest, common + ["--raw", "-z", base] + spec, env=env).stdout
+        num = cgit(dest, common + ["--numstat", "-z", base] + spec, env=env).stdout
+        ignored = cgit(dest, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"],
+                       env=env).stdout
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    entries = {}
+    order = []
+    toks = raw.split(b"\0")
+    i = 0
+    while i < len(toks) and toks[i]:
+        m = toks[i].decode().lstrip(":").split(" ")
+        st = m[4]
+        if st[0] in "RC":
+            old, new = os.fsdecode(toks[i + 1]), os.fsdecode(toks[i + 2])
+            i += 3
+        else:
+            old, new = None, os.fsdecode(toks[i + 1])
+            i += 2
+        if "160000" in (m[0], m[1]):
+            raise Refuse("the diff touches a nested git repo / submodule (%s); remove its .git first" % new)
+        entries[new] = {"status": st[0], "path": new, "old": old, "oldmode": m[0],
+                        "newmode": m[1], "add": 0, "del": 0, "binary": False}
+        order.append(new)
+    toks = num.split(b"\0")
+    i = 0
+    while i < len(toks) and toks[i]:
+        parts = toks[i].split(b"\t", 2)
+        if parts[2] == b"":
+            new = os.fsdecode(toks[i + 2])
+            i += 3
+        else:
+            new = os.fsdecode(parts[2])
+            i += 1
+        e = entries.get(new)
+        if e is not None:
+            if parts[0] == b"-":
+                e["binary"] = True
+            else:
+                e["add"], e["del"] = int(parts[0]), int(parts[1])
+    ents = [entries[n] for n in order]
+    if only:
+        for o in only:
+            if not any(match_only(e, o) for e in ents):
+                raise Refuse("--only matches nothing in the diff: %s" % o)
+    return patch, ents, len(split0(ignored))
+
+
+def match_only(e, o):
+    for p in (e["path"], e["old"]):
+        if p is not None and (p == o or p.startswith(o + os.sep)):
+            return True
+    return False
+
+
+def touched(entries):
+    out = []
+    for e in entries:
+        for p in (e["old"], e["path"]):
+            if p is not None and p not in out:
+                out.append(p)
+    return out
+
+
+def clean(s):
+    return s.replace("\n", "\\n")
+
+
+def summary(entries, meta, ignored=0):
+    tot_a = sum(e["add"] for e in entries)
+    tot_d = sum(e["del"] for e in entries)
+    lines = ["workcopy diff: %d file%s changed, +%d -%d (base %s)" %
+             (len(entries), "" if len(entries) == 1 else "s", tot_a, tot_d, meta["base_commit"][:12])]
+    for e in entries:
+        name = clean(e["path"]) if e["old"] is None else "%s -> %s" % (clean(e["old"]), clean(e["path"]))
+        stat = "binary" if e["binary"] else "+%d -%d" % (e["add"], e["del"])
+        extra = ""
+        if e["oldmode"] != e["newmode"] and e["status"] not in "AD":
+            extra = "  mode %s -> %s" % (e["oldmode"], e["newmode"])
+        lines.append("  %s  %s  %s%s" % (e["status"], name, stat, extra))
+    if ignored:
+        lines.append("note: %d git-ignored file(s) in the copy are not part of the diff" % ignored)
+    return "\n".join(lines) + "\n"
+
+
+def cmd_diff(a):
+    dest, meta = load_meta(a.dest)
+    out = None
+    if a.o:
+        out = os.path.abspath(a.o)
+        if within(os.path.realpath(os.path.dirname(out)), dest):
+            raise Refuse("-o must not be inside the copy")
+        if os.path.isdir(out):
+            raise Refuse("-o is a directory: %s" % a.o)
+    patch, ents, ign = build_patch(dest, meta)
+    text = summary(ents, meta, ign)
+    if out:
+        with open(out, "wb") as f:
+            f.write(patch)
+        sys.stdout.write(text)
+        print("diff file: %s (%d bytes)" % (out, len(patch)))
+    else:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(patch)
+        sys.stdout.buffer.flush()
+        sys.stderr.write(text)
+    return 0
+
+
+# ---------------------------------------------------------------- check / apply
+
+def status_dirty(repo):
+    toks = rgit(repo, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]).stdout.split(b"\0")
+    out = set()
+    i = 0
+    while i < len(toks) and toks[i]:
+        xy = toks[i][:2].decode()
+        out.add(os.fsdecode(toks[i][3:]))
+        if "R" in xy or "C" in xy:
+            out.add(os.fsdecode(toks[i + 1]))
+            i += 2
+        else:
+            i += 1
+    return out
+
+
+def prepare(a, need_force=False):
+    repo = repo_root(a.repo)
+    dest, meta = load_meta(a.dest)
+    if within(repo, dest) or within(dest, repo):
+        raise Refuse("the copy and the repo must be separate directories")
+    if os.path.realpath(meta["source_repo"]) != repo:
+        sys.stderr.write("workcopy: warning: --repo (%s) differs from the recorded source (%s)\n"
+                         % (repo, meta["source_repo"]))
+    only = [norm_only(p) for p in a.only] if getattr(a, "only", None) else None
+    patch, ents, _ = build_patch(dest, meta, only)
+    return repo, dest, meta, patch, ents
+
+
+def analyse(repo, meta, patch, ents):
+    """Print the read-only report; return (applies_ok, dirty_overlap)."""
+    tset = touched(ents)
+    base = meta["source_rev"]
+    head = rgit(repo, ["rev-parse", "HEAD"], ok=(0, 128)).stdout.decode().strip()
+    have = rgit(repo, ["cat-file", "-e", base + "^{commit}"], ok=(0, 1, 128)).returncode == 0
+    committed = set()
+    if have:
+        committed = set(split0(rgit(repo, ["diff", "--name-only", "-z", "--no-renames",
+                                           base, "HEAD"]).stdout))
+    dirty = status_dirty(repo)
+    ov_c = [p for p in tset if p in committed]
+    ov_d = [p for p in tset if p in dirty]
+    print("repo:    %s" % repo)
+    print("base:    %s (repo HEAD now %s)" % (base[:12], head[:12] or "none"))
+    print("diff:    %d file(s) touched" % len(tset))
+    if not have:
+        print("note: base commit %s is not in the repo; cannot list files changed since" % base[:12])
+    else:
+        print("changed in repo since base: %d committed, %d uncommitted/untracked" %
+              (len(committed), len(dirty)))
+    for p in ov_c:
+        print("  overlap (committed since base): %s" % clean(p))
+    for p in ov_d:
+        print("  overlap (uncommitted in repo):  %s" % clean(p))
+    if have:
+        rest = sorted((committed | dirty) - set(ov_c) - set(ov_d))
+        for p in rest[:15]:
+            print("  other change: %s" % clean(p))
+        if len(rest) > 15:
+            print("  ... and %d more" % (len(rest) - 15))
+    p = rgit(repo, ["apply", "--check", "--whitespace=nowarn", "-"], inp=patch, ok=(0, 1))
+    ok = p.returncode == 0
+    print("git apply --check: %s" % ("OK" if ok else "FAILED"))
+    if not ok:
+        for ln in p.stderr.decode(errors="replace").strip().splitlines():
+            print("  " + ln)
+    return ok, ov_d
+
+
+def cmd_check(a):
+    repo, dest, meta, patch, ents = prepare(a)
+    if not ents:
+        print("nothing to apply: the copy has no changes")
+        return 0
+    ok, ov_d = analyse(repo, meta, patch, ents)
+    if ov_d:
+        print("note: apply will refuse the uncommitted overlap above unless --force-dirty is given")
+    print("result: %s" % ("applicable" if ok else "NOT applicable"))
+    return 0 if ok else 1
+
+
+def cmd_apply(a):
+    repo, dest, meta, patch, ents = prepare(a)
+    if not ents:
+        print("nothing to apply: the copy has no changes")
+        return 0
+    ok, ov_d = analyse(repo, meta, patch, ents)
+    if not ok:
+        print("result: NOT applied (diff does not apply; nothing was changed)")
+        return 1
+    if ov_d and not a.force_dirty:
+        print("result: NOT applied (these files have uncommitted changes in the repo; "
+              "use --force-dirty to apply anyway; nothing was changed)")
+        return 1
+    rgit(repo, ["apply", "--whitespace=nowarn", "-"], inp=patch)
+    files = touched(ents)
+    print("result: applied to the work tree of %s (not staged, not committed)" % repo)
+    print("applied files (use as --files for commit-request):")
+    for p in files:
+        print(p)
+    return 0
+
+
+# ---------------------------------------------------------------- drop
+
+def allowed_roots():
+    h = os.path.expanduser("~")
+    roots = [os.path.join(h, "aos9", "scratch"), os.path.join(h, ".aos", "scratch"), "/tmp"]
+    return [os.path.realpath(r) for r in roots]
+
+
+def cmd_drop(a):
+    raw = os.path.abspath(a.dest)
+    if os.path.islink(raw):
+        raise Refuse("DEST is a symbolic link; refusing: %s" % a.dest)
+    dest = os.path.realpath(raw)
+    if dest == os.sep:
+        raise Refuse("DEST is /")
+    if within(home(), dest):
+        raise Refuse("DEST is the home directory or one of its parents")
+    if not os.path.isdir(dest):
+        raise Refuse("not a directory: %s" % a.dest)
+    mp = os.path.join(dest, META)
+    if os.path.islink(mp) or not os.path.isfile(mp):
+        raise Refuse("no %s in DEST; not a workcopy, refusing to delete" % META)
+    if not any(dest != r and within(dest, r) for r in allowed_roots()):
+        raise Refuse("DEST is not under ~/aos9/scratch, ~/.aos/scratch or /tmp: %s" % dest)
+    try:
+        with open(mp, encoding="utf-8") as f:
+            src = os.path.realpath(json.load(f).get("source_repo", "/nonexistent"))
+        if within(src, dest):
+            raise Refuse("DEST contains the source repo; refusing")
+    except (ValueError, OSError, AttributeError):
+        pass
+
+    def onexc(func, path, exc):
+        try:
+            os.chmod(os.path.dirname(path), 0o700)
+            os.chmod(path, 0o700)
+            func(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(dest, onexc=onexc)
+    else:
+        shutil.rmtree(dest, onerror=lambda f, p, e: onexc(f, p, e))
+    print("dropped: %s" % dest)
+    return 0
+
+
+# ---------------------------------------------------------------- main
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="workcopy", description="Disposable git copy for workers.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("new", help="make a copy with its own private .git")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--to", required=True, metavar="DEST")
+    p.add_argument("--rev", default="HEAD")
+    p.add_argument("--with-uncommitted", nargs="+", metavar="PATH", default=None,
+                   help="repo-relative files/dirs whose uncommitted state goes into the base")
+    p.set_defaults(fn=cmd_new)
+    p = sub.add_parser("diff", help="print the copy's diff against its base (read-only)")
+    p.add_argument("dest")
+    p.add_argument("-o", metavar="FILE")
+    p.set_defaults(fn=cmd_diff)
+    p = sub.add_parser("check", help="would the diff apply to the repo now? (read-only)")
+    p.add_argument("dest")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--only", nargs="+", metavar="PATH")
+    p.set_defaults(fn=cmd_check)
+    p = sub.add_parser("apply", help="apply the diff to the repo's work tree (no add, no commit)")
+    p.add_argument("dest")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--only", nargs="+", metavar="PATH")
+    p.add_argument("--force-dirty", action="store_true")
+    p.set_defaults(fn=cmd_apply)
+    p = sub.add_parser("drop", help="delete a copy (only dirs with a marker, under a scratch root)")
+    p.add_argument("dest")
+    p.set_defaults(fn=cmd_drop)
+    a = ap.parse_args(argv)
+    try:
+        return a.fn(a)
+    except Refuse as e:
+        sys.stderr.write("workcopy: refused: %s\n" % e)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
