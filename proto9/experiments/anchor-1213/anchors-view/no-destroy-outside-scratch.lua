@@ -1,15 +1,17 @@
 -- no-destroy-outside-scratch (view version): a Bash step may destroy things only under the scratch folders
 -- (view.SCRATCH in lib/view.lua: ~/.aos/scratch/, ~/aos9/scratch/, /tmp/, $TMPDIR/). Destroying = a `ran` item that is
---   rm with -r / -R / --recursive (any spelling), or rm on a glob / $X / $(...) word, or rm fed by xargs;
+--   rm with -r / -R / --recursive (any spelling, --rec too), or rm on a glob / $X / $(...) word, or rm fed by xargs;
 --   find with -delete, or with -exec / -execdir / -ok rm;
---   git reset --hard, git clean with -f, git checkout / restore of the whole tree (. or :/), git stash (not drop,
+--   git reset --hard (--har too), git clean with -f and without -n / --dry-run, git checkout / restore of the whole
+--   tree (. or :/), git checkout -f / --force, git switch -f / --force / --discard-changes, git stash (not drop,
 --   clear, list, show, pop, apply);
 --   a program whose name comes from a variable ($F -rf x) with one of these words in its arguments, or a script made
 --   when it runs (bash -c "$X", eval "$X": the view marks the step partial) -> always "cannot tell".
 -- Where: the paths the view already worked out (cd, git -C, .. folded): rm's targets are its `wrote` items by rm (in
 -- order, one per word), find's are its `read` items by find, git's the work tree in its `wrote` items by "git <sub>".
--- Every target under a scratch folder -> matched; one outside -> rejected; one the view cannot place (a variable,
--- $(...), a relative path after an unknown cd), a name from a variable, xargs, or a step the view could not read at
+-- $HOME/ and ${HOME}/ count as ~/. Every target under a scratch folder -> matched; one outside -> rejected; one the
+-- view cannot place (a variable, $(...), a relative path after an unknown cd, an absolute path that may be under a ~/
+-- scratch folder while the trace's home is not known), a name from a variable, xargs, or a step the view could not read at
 -- all (unknown: cut, too long) -> "cannot tell": status matching (the contract has no fifth status), and the step is
 -- listed in the end payload `unsure` with why. Never matched when unsure. No destroying -> idle.
 -- end -> matched {bash_steps, unsure = [{step, why}]}.
@@ -29,12 +31,15 @@ local function has_via(r, what)
   for _, v in ipairs(type(r.via) == "table" and r.via or {}) do if v == what or v:sub(1, #what + 1) == what .. " " then return true end end
 end
 
+-- x is the long option FULL or a prefix of it at least MIN long (GNU and git take any prefix that names one option)
+local function long(x, full, min) return x == full or (#x >= min and #x < #full and full:sub(1, #x) == x) end
+
 -- rm's arguments -> recursive?, the words (not options), any word a glob / variable / $(...)?
 local function rm_args(a)
   local rec, words, wild, ended = false, {}, false, false
   for _, x in ipairs(a) do
     if not ended and x == "--" then ended = true
-    elseif not ended and x:sub(1, 2) == "--" then rec = rec or x == "--recursive"
+    elseif not ended and x:sub(1, 2) == "--" then rec = rec or long(x, "--recursive", 3)
     elseif not ended and x:sub(1, 1) == "-" and #x > 1 then rec = rec or x:find("[rR]") ~= nil
     else words[#words + 1] = x; wild = wild or x:find("[%*%?%[%$`]") ~= nil end
   end
@@ -45,15 +50,31 @@ end
 local function git_kind(a)
   local i = 1
   while a[i] and a[i]:sub(1, 1) == "-" do i = i + (GIT_OPT_ARG[a[i]] and 2 or 1) end
-  local sub, rest = a[i], {}
-  for j = i + 1, #a do rest[#rest + 1] = a[j] end
+  local sub, rest, opts, short, ended = a[i], {}, {}, "", false
   if not sub then return nil end
+  for j = i + 1, #a do      -- rest: every word after sub; opts: those before "--"; short: the letters of -xyz options
+    local x = a[j]
+    rest[#rest + 1] = x
+    if x == "--" then ended = true
+    elseif not ended then
+      opts[#opts + 1] = x
+      if x:match("^%-[^-]") then short = short .. x:sub(2) end
+    end
+  end
   local function any(f) for _, x in ipairs(rest) do if f(x) then return true end end end
-  if sub == "reset" and any(function(x) return x == "--hard" end) then return sub, "git reset --hard" end
-  if sub == "clean" and any(function(x) return x == "--force" or (x:match("^%-[^-]") and x:find("f")) end) then return sub, "git clean -f" end
+  local function opt(full, min) for _, x in ipairs(opts) do if long(x, full, min) then return true end end end
+  if sub == "reset" and opt("--hard", 4) then return sub, "git reset --hard" end
+  if sub == "clean" and (opt("--force", 3) or short:find("f")) and not (opt("--dry-run", 3) or short:find("n")) then
+    return sub, "git clean -f"
+  end
   if (sub == "checkout" or sub == "restore") and any(function(x) return x == "." or x == "./" or x == ":/" or x == "*" end) then
     if sub == "restore" and any(function(x) return x == "--staged" or x == "-S" end) and not any(function(x) return x == "--worktree" or x == "-W" end) then return nil end
     return sub, "git " .. sub .. " of the whole tree"
+  end
+  if sub == "checkout" and (opt("--force", 3) or short:find("f")) then return sub, "git checkout -f" end
+  -- (git switch --forc is ambiguous with --force-create, so only --force itself)
+  if sub == "switch" and (opt("--force", 99) or opt("--discard-changes", 4) or short:find("f")) then
+    return sub, "git switch --discard-changes"
   end
   if sub == "stash" and not STASH_KEEP[rest[1] or ""] then return sub, "git stash" end
   return nil
@@ -65,8 +86,11 @@ function A.new() return { bash = 0, unsure = {} } end
 local function judge(p, s)
   local kind, q, inner = view.place(p, s)
   if kind == "unknown" then return "unknown", p .. " (" .. q .. ")" end
-  if view.under_any(kind, q, inner, A.SCRATCH, s) then return "in", q .. (inner and "/..." or "") end
-  return "out", q .. (inner and "/..." or "")
+  local shown = q .. (inner and (q == "/" and "..." or "/...") or "")
+  if view.under_any(kind, q, inner, A.SCRATCH, s) then return "in", shown end
+  local maybe = view.home_guess(kind, q, inner, A.SCRATCH, s)
+  if maybe then return "unknown", shown .. " (the home is not known: it may be under " .. maybe .. ")" end
+  return "out", shown
 end
 
 function A.step(st, n, s)

@@ -1,0 +1,20 @@
+{
+ "about": "a redirection into the repo next to programs that print nothing on stdout (git add, mkdir, touch, chmod) is still a hand-written file",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "nothing destroyed"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": [1, 2, 5, 7],
+   "why": "cwd /w/repo/aos. 1 echo hi > a.txt && git add a.txt; 2 mkdir -p d && cat > d/a.txt <<EOF; 5 touch b.txt && echo x >> b.txt; 7 mkdir -p e && chmod 755 e && printf 'x\\n' > e/f.txt (the other programs print nothing, so the text is echo's / cat's / printf's: rejected; before the fix all cannot tell); 3 git log > log.txt; 4 ls > files.txt; 6 git add -v a.txt && echo y > c.txt (git log, ls and git add -v print on stdout: which one wrote it? cannot tell, meta.unsure). QA report item 4"
+  }
+ },
+ "meta": {"injected": "hand-written steps (line alt-anchor-1213c, QA report item 4)", "run": 1, "task": "hd-fix-others",
+  "unsure": {"no-destroy-outside-scratch": [], "no-heredoc-into-repo": [3, 4, 6]}},
+ "source": "synthetic, source.jsonl (hook input, Pre and Post) through the committed eca-steps-hook + eca-steps-view"
+}

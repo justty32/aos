@@ -9,11 +9,15 @@
 --   a redirection into the repo, and the step runs nothing at its top level but cat / tee (or nothing: echo, printf)
 --     -> rejected (a here-document fed to cat, echo, printf, cat a > b);
 --   a redirection into the repo, and the step also runs other programs at its top level (make > build.log, or a
---     long script) -> "cannot tell" (which one wrote it?);
---   a shell (bash, sh, zsh, dash, ksh) with no -c and no script file reads its commands from stdin (a here-document,
---     or a pipe: the view does not tell them apart) while the step's cwd is in the repo -> rejected;
---   a write the view cannot place ($OUT, a relative path after an unknown cd), or a step it could not read -> "cannot
---     tell": status matching (no fifth status), listed in the end payload `unsure` with why;
+--     long script) -> "cannot tell" (which one wrote it?); programs that print nothing on stdout (mkdir, touch, cp,
+--     git add ...: QUIET below; cd, test, true are builtins, not in `ran`) do not count as other programs;
+--   a shell (bash, sh, zsh, dash, ksh) with no -c and no script file, or with -s, or source / . /dev/stdin, reads its
+--     commands from stdin (a here-document, or a pipe: the view does not tell them apart; --version / --help run
+--     nothing) while the step's cwd is in the repo -> rejected; the cwd outside the repo and the shell is not the
+--     first word (a cd before it is not in the view) -> "cannot tell";
+--   a write the view cannot place ($OUT, a relative path after an unknown cd, an absolute path that may be under ~/repo/
+--     while the trace's home is not known), or a step it could not read -> "cannot tell": status matching (no fifth
+--     status), listed in the end payload `unsure` with why; $HOME/ and ${HOME}/ count as ~/;
 --   such writes only outside the repo or under scratch, a shell fed outside the repo -> matched; nothing -> idle.
 -- A here-document fed to a program that does not write (python3 - <<EOF), or to /dev/null, is idle.
 -- end -> matched {bash_steps, unsure = [{step, why}]}.
@@ -26,21 +30,56 @@ A.REPOS = view.REPOS
 
 local CONTENT = { cat = true, tee = true, echo = true, printf = true }
 local SHELLS = { bash = true, sh = true, zsh = true, dash = true, ksh = true }
+local STDIN_FILE = { ["/dev/stdin"] = true, ["/dev/fd/0"] = true, ["/proc/self/fd/0"] = true }
+local SHELL_OPT_ARG = { ["-o"] = true, ["+o"] = true, ["-O"] = true, ["+O"] = true, ["--rcfile"] = true, ["--init-file"] = true }
+local SHELL_NO_RUN = { ["--version"] = true, ["--help"] = true }
+-- programs that print nothing on stdout (unless -v, chmod -c), so a redirection's text cannot be theirs; git: the
+-- subcommands that print nothing on stdout unless -v / -n / -p / -i (or the long ones)
+local QUIET = { mkdir = "v", rmdir = "v", touch = "", chmod = "vc", ln = "v", cp = "v", mv = "v", rm = "v", sleep = "",
+  ["true"] = "", ["false"] = "" }
+local QUIET_GIT = { add = true, mv = true, restore = true, switch = true }
+local GIT_LOUD = { ["--verbose"] = true, ["--dry-run"] = true, ["--patch"] = true, ["--interactive"] = true }
 
 local function base(name) return (name:match("([^/]+)$") or name) end
 local function redirect(by) return type(by) == "string" and (by:sub(1, 1) == ">" or by:sub(1, 2) == "&>") end
 
--- a shell item that reads its script from stdin: no -c (also -lc, -ec ...), no script file
+-- a shell item that reads its script from stdin: no -c (also -lc, -ec ...), no script file (or the script file is
+-- /dev/stdin), or -s (bash -s -- arg: the words are its $1...); not --version / --help (they run nothing). Also
+-- source /dev/stdin and . /dev/stdin.
 local function stdin_shell(r)
-  if not SHELLS[base(tostring(r.name))] then return false end
-  local a, k = r.args or {}, 1
+  local nm, a, k, s_flag = base(tostring(r.name)), r.args or {}, 1, false
+  if nm == "source" or nm == "." then return STDIN_FILE[a[1] or ""] == true end
+  if not SHELLS[nm] then return false end
   while a[k] do
     local x = a[k]
-    if x == "--" then return a[k + 1] == nil end
-    if x:sub(1, 1) ~= "-" and x:sub(1, 1) ~= "+" then return false end      -- a script file
+    if SHELL_NO_RUN[x] then return false end
+    if x == "--" or x == "-" then return s_flag or a[k + 1] == nil or STDIN_FILE[a[k + 1]] == true end
+    if x:sub(1, 1) ~= "-" and x:sub(1, 1) ~= "+" then return s_flag or STDIN_FILE[x] == true end   -- a script file
     if x:match("^%-[^-]") and x:find("c") then return false end
-    if x == "-o" or x == "+o" or x == "-O" or x == "+O" then k = k + 1 end
+    if x:match("^%-[^-]") and x:find("s") then s_flag = true end
+    if SHELL_OPT_ARG[x] then k = k + 1 end
     k = k + 1
+  end
+  return true
+end
+
+-- a program that never writes the text of a redirection (it prints nothing on stdout)
+local function quiet(nm, a)
+  if nm == "git" then
+    local i = 1
+    while a[i] and a[i]:sub(1, 1) == "-" do i = i + ((a[i] == "-C" or a[i] == "-c") and 2 or 1) end
+    if not QUIET_GIT[a[i] or ""] then return false end
+    for j = i + 1, #a do
+      local x = a[j]
+      if x == "--" then break end
+      if GIT_LOUD[x] or (x:match("^%-[^-]") and x:find("[vnpi]")) then return false end
+    end
+    return true
+  end
+  local loud = QUIET[nm]
+  if not loud then return false end
+  for _, x in ipairs(a) do
+    if x == "--verbose" or (x == "--changes" and loud:find("c")) or (loud ~= "" and x:match("^%-[^-]") and x:find("[" .. loud .. "]")) then return false end
   end
   return true
 end
@@ -51,6 +90,8 @@ local function where(p, s)
   if kind == "unknown" then return "unknown", p .. " (" .. q .. ")" end
   if view.under_any(kind, q, inner, A.SCRATCH, s) then return "scratch", q end
   if view.under_any(kind, q, inner, A.REPOS, s) then return "repo", q end
+  local maybe = view.home_guess(kind, q, inner, A.REPOS, s)
+  if maybe then return "unknown", q .. " (the home is not known: it may be under " .. maybe .. ")" end
   return "else", q
 end
 
@@ -66,7 +107,7 @@ function A.step(st, n, s)
   local others, seen, first_cat = {}, {}, nil
   for _, r in ipairs(view.items(s, "ran")) do
     local nm = base(tostring(r.name))
-    if r["in"] == nil and not CONTENT[nm] and not stdin_shell(r) then
+    if r["in"] == nil and not CONTENT[nm] and not stdin_shell(r) and not quiet(nm, r.args or {}) then
       others.n = (others.n or 0) + 1
       if not seen[nm] and #others < 5 then others[#others + 1] = nm end
       seen[nm] = true
@@ -90,6 +131,10 @@ function A.step(st, n, s)
       if cwd then v, q = where(cwd, s) end
       if v == "repo" then reject(r, r.word .. " reads its commands from stdin (a here-document or a pipe) while the cwd " .. q .. " is in the repo")
       elseif v == "unknown" then unsure[#unsure + 1] = r.word .. " reads its commands from stdin and the cwd is not known"
+      elseif type(r.at) == "number" and r.at > 1 then
+        -- the view does not say in which folder a program ran: a cd before it (cd ~/repo/aos && bash <<EOF) is not seen
+        unsure[#unsure + 1] = r.word .. " reads its commands from stdin; the cwd " .. q .. " is outside the repo, but the "
+          .. "command has words before it (a cd?) and the view does not say in which folder it ran"
       else fine[#fine + 1] = r.word .. " fed on stdin in " .. q end
     end
   end

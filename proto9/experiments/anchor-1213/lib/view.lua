@@ -73,6 +73,10 @@ end
 --   "tmpdir", P: still says $TMPDIR (and TMPDIR is not set);   "unknown", why: no folder can be told
 function M.place(p, s)
   p = p:gsub("[\"']", "")
+  -- $HOME / ${HOME} at the start is the home, as ~ is (the view does not expand variables; a step that sets HOME itself
+  -- is not seen: then this is stricter or looser by that much)
+  local h = p:match("^%$HOME(/.*)$") or p:match("^%${HOME}(/.*)$")
+  if h then p = "~" .. h elseif p == "$HOME" or p == "${HOME}" then p = "~" end
   local t = p:match("^%${?TMPDIR}?(/.*)$")
   if t then
     if not M.TMPDIR then return "tmpdir", p end
@@ -108,6 +112,21 @@ function M.under_any(kind, p, inner, roots, s)
       root = root == "/" and "/" or (root .. "/")
       local q = inner and (p == "/" and "/" or (p .. "/")) or p
       if #q > #root - (inner and 1 or 0) and q:sub(1, #root) == root then return r end
+    end
+  end
+end
+
+-- the home is not known (M.home(s) is nil) and an absolute P from place could be under one of the "~/..." ROOTS for
+-- some home (/w/.aos/scratch/x and ~/.aos/scratch/) -> that root, else nil. Then the anchor cannot tell.
+function M.home_guess(kind, p, inner, roots, s)
+  if M.home(s) or kind ~= "path" or p:sub(1, 1) ~= "/" then return nil end
+  local q = inner and (p == "/" and "/" or (p .. "/")) or p
+  for _, r in ipairs(roots) do
+    if r:sub(1, 2) == "~/" then
+      local tail = M.norm(r:sub(2))
+      tail = tail == "/" and "/" or (tail .. "/")
+      local k = q:find(tail, 2, true)
+      if k and #q > k + #tail - 1 - (inner and 1 or 0) then return r end
     end
   end
 end

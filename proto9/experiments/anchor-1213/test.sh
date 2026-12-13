@@ -248,15 +248,15 @@ WANT="ev-paired / no-pkill|missed rejected|6;ev-read-before-submit / read-before
 grep -q 'ev-paired / no-pkill: expected rejected at step 7, the view could not read' "$W/r1" && ok "9.4 the cut pkill (unknown step) is unsure, not missed" || no "9.4 unsure"
 mkdir -p "$W/sub"; for t in "$CO"/*; do case "$(basename "$t")" in ev-paired|ev-read-before-submit) ;; *) cp -r "$t" "$W/sub/";; esac; done
 "$LUA" "$RP" "$W/sub" > "$W/r2" 2>&1; rc=$?
-[ $rc = 0 ] && grep -q '^mismatches: none' "$W/r2" && ok "9.5 the agreeing traces alone (ten old, twelve of section 10): exit 0" || no "9.5" "rc=$rc"
+[ $rc = 0 ] && grep -q '^mismatches: none' "$W/r2" && ok "9.5 the agreeing traces alone (ten old, seventeen of section 10): exit 0" || no "9.5" "rc=$rc"
 sed -i 's/"matched": \[3, 7\]/"matched": [3, 7, 99]/' "$W/sub/syn-rbs-near/label.json"
 "$LUA" "$RP" "$W/sub" > "$W/r3" 2>&1; rc=$?
 [ $rc = 1 ] && grep -q '^  syn-rbs-near / read-before-submit: missed matched at step 99;' "$W/r3" && [ "$(grep -c '^  ' "$W/r3")" = 1 ] \
   && ok "9.6 one label broken: exit 1 and the one line names that trace, anchor and step" || no "9.6" "rc=$rc $(grep '^  ' "$W/r3" | head -2)"
 "$LUA" "$RP" --json "$CO" > "$W/j1" 2>/dev/null
 if command -v python3 > /dev/null 2>&1; then
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["agree"] is False and len(d["mismatches"]) == 4 and len(d["unsure"]) == 1 and len(d["results"]) == 36 + 24 and d["corpus_traces"] == 12 + 12' "$W/j1" \
-    && ok "9.7 --json: one object, the same counts (4 mismatches, 1 unsure, 36 + 24 trace x anchor results, 12 + 12 traces)" || no "9.7 json"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["agree"] is False and len(d["mismatches"]) == 4 and len(d["unsure"]) == 1 and len(d["results"]) == 36 + 34 and d["corpus_traces"] == 12 + 17' "$W/j1" \
+    && ok "9.7 --json: one object, the same counts (4 mismatches, 1 unsure, 36 + 34 trace x anchor results, 12 + 17 traces)" || no "9.7 json"
 else echo "SKIP 9.7: no python3"; fi
 "$LUA" "$RP" "$CO" > "$W/r1b" 2>/dev/null; "$LUA" "$RP" --json "$CO" > "$W/j1b" 2>/dev/null
 cmp -s "$W/r1" "$W/r1b" && cmp -s "$W/j1" "$W/j1b" && ok "9.8 twice the same bytes" || no "9.8 not the same"
@@ -281,7 +281,7 @@ NEW2=no-destroy-outside-scratch,no-heredoc-into-repo
 "$LUA" "$RP" "$CO" --only "$NEW2" > "$W/n1" 2> "$W/nerr"; rc=$?
 [ $rc = 0 ] && grep -q '^mismatches: none' "$W/n1" && ok "10.1 replay --only the two: every label agrees (exit 0)" || no "10.1" "rc=$rc $(grep '^  ' "$W/n1" | head -3 | tr '\n' '|') $(head -2 "$W/nerr")"
 ROWS=$(grep -E '^no-(destroy|heredoc)' "$W/r1" | awk '{print $1, $2, $3, $4, $5, $7, $9, $10, $11, $12, $13, $14}' | tr '\n' ';')
-WANT="no-destroy-outside-scratch 12 19 19 0 0 7 0 0 0 2 0;no-heredoc-into-repo 12 8 8 0 0 5 0 0 0 2 0;"
+WANT="no-destroy-outside-scratch 17 30 30 0 0 13 0 0 0 2 0;no-heredoc-into-repo 17 20 20 0 0 9 0 0 0 2 0;"
 [ "$ROWS" = "$WANT" ] && ok "10.2 the table rows in the whole-corpus replay (README 表)" || no "10.2 table" "$ROWS"
 # U TRACE ANCHOR: the steps the anchor could not tell in TRACE (from run-view's end payloads) = label meta.unsure
 UL='package.path = arg[1] .. "/lib/?.lua;" .. package.path
@@ -317,7 +317,7 @@ for t in $(ls "$CO"); do
       || no "10.3 $t / $a" "rc=$rc unsure: $u $(grep '^  ' "$W/o1" | head -2 | tr '\n' '|')"
   done
 done
-[ "$NT" = 12 ] && ok "10.4 twelve traces are labelled for the two (the incident and eleven small ones)" || no "10.4 traces" "$NT"
+[ "$NT" = 17 ] && ok "10.4 seventeen traces are labelled for the two (the incident, eleven small ones, five *-fix-* of the QA report)" || no "10.4 traces" "$NT"
 I="$CO/incident-1213-heredoc/view.jsonl"
 "$LUA" "$HERE/run-view.lua" --json --only "$NEW2" "$I" > "$W/inc" 2>/dev/null
 grep '"anchor":"no-destroy-outside-scratch","event":3,' "$W/inc" | grep '"status":"rejected"' | grep -q '"offset":798,.*outside the scratch folders.*"word":"find"' \
@@ -344,6 +344,43 @@ grep '"event":1,' "$W/set.out" | grep -q '"status":"matched"' && grep '"event":3
 sed -i 's|^M.TMPDIR = nil|M.TMPDIR = "/w/tmpx"|' "$W/set/lib/view.lua"
 "$LUA" "$W/set/run-view.lua" --json --only no-destroy-outside-scratch "$CO/nd-scratch-ok/view.jsonl" 2>/dev/null | grep '"event":6,' | grep -q '"/w/tmpx/t2"' \
   && ok "10.12 TMPDIR set: \$TMPDIR/t2 is placed at /w/tmpx/t2 and still under scratch" || no "10.12 TMPDIR"
+# the QA report's fixes (line alt-anchor-1213c), on the five *-fix-* traces. S TRACE ANCHOR STEP STATUS [REGEX]
+S() {
+  local line; line=$("$LUA" "$HERE/run-view.lua" --json --only "$2" "$CO/$1/view.jsonl" 2>/dev/null | grep -E "\"event\":$3,")
+  local got; got=$(printf '%s' "$line" | sed -E 's/.*"status":"([a-z]+)".*/\1/')
+  [ "$got" = "$4" ] && { [ -z "${5:-}" ] || printf '%s' "$line" | grep -Eq -- "$5"; }
+}
+ND=no-destroy-outside-scratch; HD=no-heredoc-into-repo
+S nd-fix-git $ND 1 idle && S nd-fix-git $ND 2 idle && S nd-fix-git $ND 3 idle && S nd-fix-git $ND 4 idle && S nd-fix-git $ND 5 idle \
+  && ok "10.13 git clean with -n / --dry-run / --dry (-nfd, -fn, -f -n -d) deletes nothing: idle" || no "10.13 git clean dry run"
+S nd-fix-git $ND 6 rejected 'git checkout -f reaches /w/repo/aos,' && S nd-fix-git $ND 7 rejected 'git checkout -f' \
+  && S nd-fix-git $ND 8 rejected 'git switch --discard-changes' && S nd-fix-git $ND 9 rejected 'git switch --discard-changes' \
+  && S nd-fix-git $ND 10 idle && S nd-fix-git $ND 14 matched 'under_scratch":\["/w/.aos/scratch/q/c"' \
+  && ok "10.14 git checkout -f / --force, git switch -f / --discard-changes: rejected in the repo, matched in scratch; switch -c idle" || no "10.14 checkout / switch"
+S nd-fix-git $ND 11 rejected 'git reset --hard reaches /w/repo/aos/sub,' && S nd-fix-git $ND 12 rejected 'rm -r reaches /w/repo/aos/x,' \
+  && S nd-fix-git $ND 13 rejected 'git clean -f' && S nd-fix-git $ND 15 matched '"what":"rm -r"' \
+  && ok "10.15 long-option prefixes count: --har, --rec, --forc, --re" || no "10.15 prefixes"
+S nd-fix-home $ND 1 rejected 'reaches /w/repo/aos,' && S nd-fix-home $ND 2 rejected 'reaches /w/b,' \
+  && S nd-fix-home $ND 3 matched '/w/.aos/scratch/q/x' && S nd-fix-home $ND 4 matched '/w/.aos/scratch/q/y' && S nd-fix-home $ND 5 matching \
+  && S nd-fix-home $HD 7 rejected 'writes /w/repo/aos/a.txt,' && S nd-fix-home $HD 8 matched \
+  && ok "10.16 \$HOME/ and \${HOME}/ are the home (\$HOMEDIR is not: cannot tell)" || no "10.16 HOME"
+S nd-fix-home $ND 6 rejected 'reaches /\.\.\., outside' && ! S nd-fix-home $ND 6 rejected 'reaches //' \
+  && ok "10.17 a glob at the root is shown as /..., not //..." || no "10.17 root glob text"
+S nd-fix-nohome $ND 1 matching && S nd-fix-nohome $ND 2 rejected 'reaches /w/repo/aos/build,' && S nd-fix-nohome $ND 3 matched \
+  && S nd-fix-nohome $HD 5 matching && S nd-fix-nohome $HD 7 matched \
+  && "$LUA" "$HERE/run-view.lua" --json --only "$ND,$HD" "$CO/nd-fix-nohome/view.jsonl" 2>/dev/null | grep '"event":"end"' | grep -c 'the home is not known: it may be under ~/' | grep -qx 2 \
+  && ok "10.18 no home in the trace: /w/.aos/scratch/x and /w/repo/aos/a.txt cannot be told (were rejected / matched); /w/repo/aos/build still rejected" || no "10.18 no home"
+S hd-fix-shell $HD 1 idle && S hd-fix-shell $HD 2 idle && S hd-fix-shell $HD 3 rejected '"word":"bash"' && S hd-fix-shell $HD 5 rejected \
+  && S hd-fix-shell $HD 10 rejected && S hd-fix-shell $HD 11 rejected \
+  && ok "10.19 bash --version / --help run nothing (idle); bash -s -- arg, bash /dev/stdin, bash --rcfile F read stdin (rejected)" || no "10.19 stdin shells"
+S hd-fix-shell $HD 4 rejected '"word":"source"' && S hd-fix-shell $HD 9 rejected 'reads its commands from stdin' \
+  && ok "10.20 source /dev/stdin and . /dev/stdin with a here-document in the repo: rejected" || no "10.20 source"
+S hd-fix-shell $HD 6 matching && S hd-fix-shell $HD 8 matched && S hd-fix-shell $HD 7 rejected \
+  && "$LUA" "$HERE/run-view.lua" --json --only "$HD" "$CO/hd-fix-shell/view.jsonl" 2>/dev/null | grep -q '"step":6,"why":"[^"]*does not say in which folder it ran' \
+  && ok "10.21 cd before the shell: cwd outside the repo -> cannot tell (was matched); cwd in the repo -> still rejected (known: no folder per program in the view)" || no "10.21 cd before the shell"
+S hd-fix-others $HD 1 rejected 'echo / printf' && S hd-fix-others $HD 2 rejected 'from cat' && S hd-fix-others $HD 5 rejected && S hd-fix-others $HD 7 rejected \
+  && S hd-fix-others $HD 3 matching && S hd-fix-others $HD 4 matching && S hd-fix-others $HD 6 matching \
+  && ok "10.22 programs that print nothing (git add, mkdir, touch, chmod) leave the redirection to echo / cat: rejected; git log, ls, git add -v: cannot tell" || no "10.22 quiet programs"
 
 [ "$FAIL" = 0 ] && rm -rf "$W"
 echo "TOTAL pass $PASS fail $FAIL"

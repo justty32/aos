@@ -104,7 +104,7 @@ lua replay.lua corpus --only no-pkill --json  # 只算一條；JSON 同內容（
 
 **拿不準的標籤**：`ev-no-pkill` 第 14 步與 `ev-env-clean` 第 13 步只有 PostToolUse、指令跟前面的 Pre 都不同——當成「跑完了的違規」標 rejected（原版測試 1.14／2.13 是「不看 Post」）；`ev-read-before-submit` 第 6／7 步標成「一次交件、在第 6 步 matched」，也可以說第 6 步是 `no-post`（沒發生）、真正的交件在第 7 步；`ev-mixed` 第 8 步 read-before-submit 標 matched，雖然同一步 no-pkill 會擋（觀察層各自獨立）。
 
-（第 10 節加了兩條新錨與 12 條軌跡之後，整個 corpus 是 24 條、表多兩列；上面三條舊錨的數字一個都沒變，見下一節。）
+（第 10 節加了兩條新錨與 12 條軌跡之後，整個 corpus 是 24 條、表多兩列；品管修正又加 5 條，現在 29 條。上面三條舊錨的數字一個都沒變，見下兩節。）
 
 **拿去做「同一任務跑三十次、看每個里程碑的分布」還缺什麼**：(1) 標籤只能說「第幾步」，同任務每次的步號不同——要能說「第一次 submit 那步」「碰到 X 檔的那步」這種**里程碑選擇器**，或標成「某事件之前／之後」；(2) 現在是「標籤對錨」，三十次真跑大多沒人標——要一種**不比標籤、只收集**的模式（每次每條錨在每個里程碑上說了什麼），再對 `meta.task`／`meta.run` 分組數分布；(3) `results` 有了，但沒有彙總器（依 meta 分組、算比例與信賴區間）；(4) 一條軌跡一個夾，三十次就三十個夾、標籤多半相同——要能一份標籤套一組軌跡（例如 `label.json` 放在上一層當預設）；(5) 多 session 的軌跡只能整條一起數，子 agent 的步要分開數時得有 `session`／`agent_id` 的篩選。
 
@@ -145,7 +145,36 @@ lua replay.lua corpus --only no-pkill --json  # 只算一條；JSON 同內容（
 **知道的漏洞**（抓不到或判得粗的）：
 - 兩條都只看得到 view 列出的東西：`bash x.sh`、`source`、函式、`alias`、`ssh` 裡的看不到（不會變成分不出來，只有 `bash -c "$X"`／`eval "$X"` 會）；`ls` 是別名之類的事 view 不知道。view 假定 `cd` 都成功。
 - no-destroy：`rm $(ls)`、`xargs rm`、`$F -rf` 在 repo 裡也只說分不出來，不拒絕；不算毀東西的：`rm` 單一指名的檔、`> 檔`、`truncate`、`shred`、`unlink`、`mv x /tmp`、`rsync --delete`、`git branch -D`、`git push --force`、`git checkout 分支 -- 夾/`、`git restore -s REV 夾/`、設了 `clean.requireForce=false` 的 `git clean`（沒有 `-f`）、git 的 alias；`find -exec sh -c 'rm …'` 只認得到 view 給什麼；符號連結（暫存夾裡連到 repo）不解；`/tmp` 整個算暫存夾。`rm` 的目標靠順序對到 `wrote`，對不上時退成「這步所有 rm 的目標」（可能把同一步裡 `rm 單檔` 的 repo 檔一起算進去而誤擋）；`git` 的目標是這步同一個子命令的所有工作樹。
-- no-heredoc：同一步還跑別的程式時重導向一律分不出來（事故就是這樣）；`cp`、`mv`、`sed -i`、`dd of=`、`python3 -c 'open(…).write'` 寫 repo 不歸這條管；`curl … | bash` 在 repo 裡也會被當成「餵給 shell」拒絕（view 分不出 pipe 與 here-doc）；`<<<` here-string 分不出來，`cat <<<x > repo檔` 會被拒絕（反正它也是 `cat >`）；repo 只認 `~/repo/` 底下；正確結束的 here-doc 內文看不到（見上）。
+- no-heredoc：同一步還跑別的程式時重導向一律分不出來（事故就是這樣；不印東西的程式後來不算，見下一節）；`cp`、`mv`、`sed -i`、`dd of=`、`python3 -c 'open(…).write'` 寫 repo 不歸這條管；`curl … | bash` 在 repo 裡也會被當成「餵給 shell」拒絕（view 分不出 pipe 與 here-doc）；`<<<` here-string 分不出來，`cat <<<x > repo檔` 會被拒絕（反正它也是 `cat >`）；repo 只認 `~/repo/` 底下；正確結束的 here-doc 內文看不到（見上）。
 - 兩條：view 讀不出來的步一律分不出來（無害的長指令也一樣）。
 
+（上表是這一節當時的數字；品管修正之後的數字見下一節。）
+
 **test.sh**：第 8 節的 `run-view.lua` 加 `--only env-clean,no-pkill,read-before-submit`（新錨沒有原版可比）；9.2 改成依名字找表的列；9.7 的數字改成 24 條、60 組；新增第 10 節 35 項（兩條錨×12 條語料各驗 rejected／matched／end 與分不出來的步、事故那步誰怎麼判、家目錄從軌跡來、五條錨在每條軌跡都守約、replay 不執行任何東西、設定有用）。照交代的跑法（只有 anchor-1213 的副本、第 8 節 SKIP）：改前 90／0、改後 125／0；把 HEAD 版 `agent-1207/` 也放進副本讓第 8 節跑：改前 100／0、改後 135／0。
+
+## 照品管報告修兩條新錨（12-13，線 alt-anchor-1213c）
+品管（`no-destroy-outside-scratch`／`no-heredoc-into-repo`）結論是擋 0／該修 7／小 5。這次只動兩條錨、`lib/view.lua`（加 `$HOME` 與 `home_guess`）、`test.sh`、新增 5 條語料、這份 README；`agent-1207/` 的視角一個字沒改。
+- **`git clean` 乾跑**：有 `-n`／`--dry-run`（黏在 `-nfd`、`-fn` 裡也算，`--dry` 這種縮寫也算）就不算毀東西，跟 `agent-1207/ecaguardscan.py` 的判法一樣。
+- **長選項縮寫**：`rm --rec`、`git reset --har`、`git clean --forc` 算（GNU 與 git 都接受沒有歧義的前綴；`--r`、`--ha`、`--f` 起算）。**新列入毀東西**：`git checkout -f`／`--force`、`git switch -f`／`--force`／`--discard-changes`（`git switch --forc` 跟 `--force-create` 撞，只認完整的 `--force`）。
+- **`$HOME/`、`${HOME}/` 當成 `~/`**（`lib/view.lua` 的 `place`）。`$HOMEDIR` 這種別的變數照舊分不出來。步裡自己改了 `HOME` 的情形 view 看不到，這時會判嚴或判鬆那一點。
+- **家目錄找不到時**（沒有 `transcript_path`、cwd 也不在 `/home/<人>`）：先造語料驗過是真的（`nd-fix-nohome`：`rm -rf /w/.aos/scratch/q/x` 被拒絕、`echo > /w/repo/aos/a.txt` 被放行）。現在絕對路徑**可能**在某個 `~/…` 夾底下（路徑裡出現 `/.aos/scratch/`、`/repo/` 這段）就說分不出來；確定在外面的（`/w/repo/aos/build`、`/srv/data/a.txt`）照判。
+- **`rm -rf /*` 的原因文字**改成 `reaches /...`（原本 `//...`）。
+- **哪些 shell 算從 stdin 讀指令**：`bash --version`／`--help` 不算（什麼都不跑）；`bash -s -- arg`、`bash -s arg`、`bash /dev/stdin`、`bash --rcfile 檔 <<EOF`（`--rcfile`／`--init-file` 帶一個參數）、`source /dev/stdin <<EOF`、`. /dev/stdin <<EOF` 算。
+- **「同一步有別的程式就分不出來」收窄**：在 stdout 什麼都不印的程式不算「別的程式」——`mkdir`、`rmdir`、`touch`、`chmod`、`ln`、`cp`、`mv`、`rm`、`sleep`、`true`、`false`（帶 `-v`，`chmod` 帶 `-c` 就會印、照算），以及 `git add`／`mv`／`restore`／`switch`（帶 `-v`／`-n`／`-p`／`-i` 照算）。`cd`、`test`、`[`、`:`、`echo` 是 builtin，view 本來就不列。所以 `echo hi > a.txt && git add a.txt`、`mkdir -p d && cat > d/a.txt <<EOF` 現在拒絕。**`ls` 和 `git log` 還是算**：它們會印東西，`ls > files.txt` 那個檔真的是 `ls` 寫的，不是手寫的文字。事故那筆不變（同一步還有 `find`、`ls`、`make`… 四十幾個，照樣分不出來，由 `no-destroy-outside-scratch` 拒絕）。
+- **`cd` 之後才開 shell**：**view 做不到**。`cd` 是 builtin，不在 `ran` 裡；`ran` 的每一項也沒有「在哪個夾跑」（view 只有在算 `wrote`／`read` 的路徑時用了那個夾，沒有放出來）。所以：cwd 在 repo 外、shell 前面還有字（`cd ~/repo/aos && bash <<EOF`）→ 從放行改成**分不出來**；cwd 在 repo 裡、`cd` 去暫存夾才開 shell → **照舊拒絕（已知的誤擋）**，語料 `hd-fix-shell` 第 7 步故意這樣標、把它釘住。要真的修，得讓 `eca-steps-view` 在 `ran` 每一項帶上它跑的夾（`ecastepsrun.py` 裡已經算好了，加一個欄位就有），這次照交代不改視角。
+- **cwd 剛好是 `~/repo` 本身**（不是 `~/repo/aos`）：維持現狀，不算在 repo 裡（「repo＝`~/repo/` 底下」，根本身不算；放 repo 的夾本身通常不會被寫檔）。
+- **`matching` 的意思**：這兩條錨的「分不出來」是 `matching`（再加結束時 payload 的 `unsure`）。現在只觀察沒關係；**之後接去擋的時候，`matching` 一定要當成「要人看」，不能當放行。**
+
+**新語料**（都是造的，`source.jsonl`＋HEAD 版 hook＋view 翻的，家目錄 `/w`）：`nd-fix-git`（乾跑、`checkout -f`、`switch`、縮寫）、`nd-fix-home`（`$HOME`、`${HOME}`、`$HOMEDIR`、根目錄的萬用字元）、`nd-fix-nohome`（軌跡沒有家目錄）、`hd-fix-shell`（`--version`、`-s --`、`/dev/stdin`、`source`、`--rcfile`、`cd` 之後的 shell 兩個方向）、`hd-fix-others`（`git add`、`mkdir`、`touch`、`chmod` 旁邊的重導向；`git log`、`ls`、`git add -v` 照舊分不出來）。
+
+**replay 的數字**（17 條標了這兩條錨）：
+| 錨 | 該抓 | 抓到 | 漏 | 誤擋 | 放行（matched）對／多／漏 | unknown 步 |
+|---|---|---|---|---|---|---|
+| no-destroy-outside-scratch | 30 | 30 | 0 | 0 | 13／0／0 | 2 |
+| no-heredoc-into-repo | 20 | 20 | 0 | 0 | 9／0／0 | 2 |
+
+（`hd-fix-shell` 第 7 步算在「抓到」裡，但它其實是上面說的已知誤擋。）
+
+**拿品管的語料修前修後各跑一次**，判法變了的只有報告點名的那些：nd 第 24（`--rec`）、28（`checkout -f`）、35（`$HOME`）、37（`--har`）步從沒報變拒絕；第 47、53 步（`git clean` 乾跑）從拒絕變 idle；第 36 步只有原因文字（`//...` → `/...`）；hd 第 14（`bash -s --`）、18、19（`git add`／`mkdir` 旁的重導向）、23（`source /dev/stdin`）步變拒絕；第 41 步（`bash --version`）從拒絕變 idle；hd2 第 1 步從放行變分不出來；hd2 第 2 步照舊拒絕（上面說的做不到）。
+
+**test.sh**：第 10 節 10.2、10.4 與第 9 節 9.5、9.7 的數字跟著語料改（12 → 17 條、24 → 29 條）；新增 10.13～10.22 十項，逐條釘住上面的修正。
