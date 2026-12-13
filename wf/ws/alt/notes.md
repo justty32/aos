@@ -2,7 +2,18 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 18:10　arc 第一批收了；護欄①過品管並修完；他快回到電腦前、要換版（最新；壓縮後或被重起後先讀這段，再讀下面 16:35 那段的細節）
+## 2026-12-13 20:25　公司那台的交棒單交了；備料第一版寫了；等 main/main 換活樹（最新；壓縮後或被重起後先讀這段）
+
+- **換活樹**：main/main 等我寄「可以停」→ 它停所有 kernel、把 `~/aos9/home-new`（`24dc9fcc0c`，`conf` 排法）換上。我會被重起；重起後：讀這段 → `mail ls --new`。換完我的範本在 `~/aos9/conf/alt/main`。
+- **任務 1（第 588 段：公司 WSL 復刻公司體制）交了**：`3a620ee26`（線 alt-office-1213）＝`wf/ws/cmain/`（`README.md` 入口與每天怎麼起、`01-setup.md` 他 12-14 照做的十節、`02-handoff.md` 給 cmain/main 的交接）、`wf/ws/calt/README.md`、`wf/ws/README.md` 兩行、進度表 `company-cmain-calt`。計畫兩版、兩次獨立審查（第 2 次「過，附提醒」，十一條都補了）、名字盲猜、試做輸出都在 `~/aos9/persist/company/tasks/016-office-wsl/`。試做＝假家目錄（先做成那台 12-11 的樣子）照頁上的字跑：zsh、bash 各一遍十三塊全 0；全部行程 `kill -9` 再起；手動退回與再往前；對兩個新窗口各說「嗨」。**沒在真的 WSL 跑過。** 23:00 的 push 由 main/main 做。
+  - 我留下的暫存（push 之後可清，不必問）：`/tmp/aos9-015`、`/tmp/aos9-016`、`~/.aos/scratch/office-1213`、`~/.aos/scratch/o12`、`~/aos9/scratch/alt-office-1213`。假樹都用各自的 `aos9-down` 停了，沒有行程。
+  - 記在進度表的產品待辦：`aos9-up` 寫死起 `main`；`aos9-switch back` 不認 12-11 那版。
+- **任務 2（第 590～592 段：備料；信 432）**：第一版在 `~/aos9/persist/company/tasks/017-prep/`：`alt-think.md`（給他的一頁，399 字）＋`evidence.md`（實例與出處）。沒有新名字、沒有要他答的題。還可以做的：小實驗（不給／全給／少而準，便宜模型各幾次）——額度到 12-14 04:00。
+- **任務 3（第 593 段：整理工位）還沒做**：這份筆記 110 KB → 入口 8 KB 內＋分檔＋json 清單＋當天經過，照 main/main 的做法（看 `wf/ws/main/`；`wf/workflows/common/user.md`「工位怎麼整理」；拆法 `wf/STRUCTURE/02-結構整理原則.md`）。過去的不搬，留一行指到 git commit。換完活樹就做。
+- 今晚學到的（整理時收進「學到的」）：① 給人照做的頁，每一塊指令都要照字跑過（讀的人看不出的錯今晚四個）；等待要寫進頁上的指令裡，不靠試做的腳本補。② 計畫先過獨立審查（`handbook/hats/review.md` 的固定派法）、名字先給 haiku 盲猜。③ 他的新話要自己去翻：每個回合開頭 `quotes get <最新段號>` 看一眼。④ compact 後鉤子的輸出，畫面只留前 2 KB，全文要自己開存下來的那個檔。⑤ 我估的時間偏快，一律用 `date`。
+- 其餘排著的照下面 18:10 那段（arc 搬進 run、護欄第 ② 層、實驗一下一輪、H1…），都不是今晚。
+
+## 2026-12-13 18:10　arc 第一批收了；護欄①過品管並修完；他快回到電腦前、要換版（再讀下面 16:35 那段的細節）
 
 - **18:33 換版啟動（他第 575 段：「可以馬上換版。…剩下都按照建議」）；換到 `7d03279e3f`，main/main 做，腳本與 log 在 `~/aos9/var/log/switch-20261213-182944.*`。他照建議定了：護欄員工 block／窗口 log；先補護欄再做三層與切細；分不出來先放行＋記；bwrap 可先在品管帽上試；arc 1.5 小時算做工時間。沒定：arcagi 的 push 與第二批。**
   **換完我要做的：① 先 `mail ls --new`、看 main/main 的通知；② arc 從暫存根搬進 `~/aos9/run/arc`（先跟 main/main 對做法，活樹的安裝與起停是它的）；③ 開護欄 mode（員工 block、兩個窗口 log——寫各自根的 `eca/guard/mode`；活樹裡的由 main/main 寫或先問它）；④ 接著做護欄第 ② 層：品管帽在 bwrap 裡的原型。**
