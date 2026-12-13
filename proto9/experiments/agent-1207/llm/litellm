@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-# litellm: a real llm for the agent (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}, exit 0 = answered; since round 12 the reply also carries "usage": {"in", "out"} from OpenAI's prompt_tokens and completion_tokens, plus "cached" when the proxy says how many prompt tokens came from its cache, the same number as "cache_read" too: llm rule 7, agent rule 38) that turns the call into an OpenAI chat completions request to the local LiteLLM proxy (default http://localhost:4000/v1/chat/completions, model chatgpt-gpt-6-sol); only gpt / chatgpt models; no key is read, sent or printed.
-import argparse, json, os, re, sys, urllib.error, urllib.request
+# litellm: a real llm for the agent (agent spec v0.1.3 llm call: stdin {"system","history","tools"}, stdout {"text","calls"}, exit 0 = answered; since round 12 the reply also carries "usage": {"in", "out"} from OpenAI's prompt_tokens and completion_tokens, plus "cached" when the proxy says how many prompt tokens came from its cache, the same number as "cache_read" too: llm rule 7, agent rule 38) that turns the call into an OpenAI chat completions request to the local LiteLLM proxy (default http://localhost:4000/v1/chat/completions); the model is given with --model (no default: 12-13, the old default sol was gone); only models whose name starts with one of the allowed prefixes (AOS_LITELLM_ALLOW, default chatgpt-, gpt-, deepseek-); --fresh sends only this round (a new conversation each round, like eca-llm --fresh); --models lists the proxy's models; no key is read, sent or printed.
+import argparse, json, os, sys, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 import oailib as O      # the conversion, shared with llm-kernel
 
 DEFAULT_URL = 'http://localhost:4000/v1/chat/completions'
-DEFAULT_MODEL = 'chatgpt-gpt-6-sol'
-ALLOWED = re.compile(r'^(chatgpt-|gpt-)', re.I)      # gpt / chatgpt models only (no ollama-*, lm-*, LM Studio)
+ALLOW_ENV = 'AOS_LITELLM_ALLOW'
+DEFAULT_ALLOW = ('chatgpt-', 'gpt-', 'deepseek-')      # no ollama-*, lm-* (LM Studio) unless the env says so
+USAGE = ('usage: litellm --model M [--url U] [--fresh] [--effort E] [--temperature T] [--max-tokens N] [--timeout S]'
+         ' | litellm --models [--url U] [--timeout S]')
 
 
 def fail(msg, code=1):
@@ -17,27 +19,90 @@ def fail(msg, code=1):
 
 class AP(argparse.ArgumentParser):
     def error(self, message):
-        fail(f'{message}; usage: litellm [--model M] [--url U] [--effort E] [--temperature T] [--max-tokens N] '
-             f'[--timeout S]', 2)
+        fail(f'{message}; {USAGE}', 2)
+
+
+def allowed_prefixes():
+    """The allowed model name prefixes: AOS_LITELLM_ALLOW (comma-separated; blanks around each dropped, empty ones
+    skipped) when set and not empty, else DEFAULT_ALLOW. -> (prefixes, where they come from)."""
+    v = os.environ.get(ALLOW_ENV)
+    if v is not None and v.strip():
+        got = tuple(p.strip() for p in v.split(',') if p.strip())
+        if got:
+            return got, ALLOW_ENV
+    return DEFAULT_ALLOW, 'the default'
+
+
+def is_allowed(model, prefixes):
+    return any(model.lower().startswith(p.lower()) for p in prefixes)
+
+
+def models_url(url):
+    """The proxy's model list beside its chat completions address: .../chat/completions -> .../models."""
+    base = url.split('?', 1)[0].rstrip('/')
+    if base.endswith('/chat/completions'):
+        base = base[:-len('/chat/completions')]
+    return base + '/models'
+
+
+def list_models(url, timeout, prefixes, src):
+    """--models: one line per model the proxy has, "<id> TAB allowed|not allowed"; exit 0, or 1 when it cannot be read."""
+    mu = models_url(url)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(mu, method='GET'), timeout=timeout) as r:
+            d = json.loads(r.read())
+        ids = sorted({m['id'] for m in d['data'] if isinstance(m, dict) and isinstance(m.get('id'), str)})
+    except urllib.error.HTTPError as e:
+        fail(f'HTTP {e.code} from {mu}')
+    except (urllib.error.URLError, OSError) as e:
+        fail(f'cannot reach {mu}: {getattr(e, "reason", e)}')
+    except (ValueError, KeyError, TypeError):
+        fail(f'{mu} did not answer with a model list ({{"data": [{{"id": ...}}]}})')
+    for m in ids:
+        print(f'{m}\t{"allowed" if is_allowed(m, prefixes) else "not allowed"}')
+    print(f'({len(ids)} models at {mu}; allowed here: names starting with {", ".join(prefixes)} ({src}))')
+    sys.exit(0)
+
+
+def this_round(history):
+    """--fresh: only the entries after the last answered round (agent rule 33: a round's last assistant entry carries
+    "ids"), so the model sees this round alone -- the sentences it answers, and its own calls and results so far."""
+    last = -1
+    for i, e in enumerate(history):
+        if isinstance(e, dict) and e.get('role') == 'assistant' and 'ids' in e:
+            last = i
+    return history[last + 1:]
 
 
 def main():
     p = AP(prog='litellm', add_help=False)
-    p.add_argument('--model', default=DEFAULT_MODEL)
+    p.add_argument('--model')
     p.add_argument('--url', default=DEFAULT_URL)
+    p.add_argument('--fresh', action='store_true', help='send only this round (a new conversation each round)')
+    p.add_argument('--models', action='store_true', help="list the proxy's models")
     p.add_argument('--effort', help='sent as reasoning_effort')
     p.add_argument('--temperature', type=float)
     p.add_argument('--max-tokens', type=int)
     p.add_argument('--timeout', type=float, default=120)
     a = p.parse_args()
-    if not ALLOWED.match(a.model):
-        fail(f'model "{a.model}" is not allowed here: only gpt / chatgpt models (chatgpt-*, gpt-*)', 2)
+    prefixes, src = allowed_prefixes()
+    if a.models:
+        list_models(a.url, a.timeout, prefixes, src)
+    if not a.model:
+        me = os.path.abspath(sys.argv[0])
+        fail(f'no model given: put --model M in the llm line (e.g. aos req X agent llm set {me} --model '
+             f'chatgpt-gpt-luna); the models the proxy has: {me} --models (or curl -s {models_url(a.url)})', 2)
+    if not is_allowed(a.model, prefixes):
+        fail(f'model "{a.model}" is not allowed here: only names starting with {", ".join(prefixes)} ({src}; '
+             f'{ALLOW_ENV}=p1,p2,... changes the list)', 2)
     try:
         req = json.load(sys.stdin)
     except ValueError as e:
         fail(f'stdin is not JSON: {e}', 2)
     if not isinstance(req, dict):
         fail('stdin must be {"system", "history", "tools"}', 2)
+    if a.fresh and isinstance(req.get('round'), list) and isinstance(req.get('history'), list):
+        req = dict(req, history=this_round(req['history']))     # a call with no "round" (a summary) goes whole
     try:
         msgs = O.to_messages(req)
     except O.MediaError as e:

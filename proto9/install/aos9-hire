@@ -17,8 +17,12 @@
 #            --tools LIST (the built-in tools kept, comma-separated; default Bash,Read,Write,Edit, with --block normal
 #            Bash,Read,Write,Edit,Glob,Grep,Agent; a name not among Bash, Read, Write, Edit, Glob, Grep, Agent, WebFetch,
 #            WebSearch, NotebookEdit, TodoWrite, default: a warning, taken all the same). --fresh-each: eca-llm --fresh (a new conversation every round with
-#            no screen; notes.md is its only memory) and one more sentence in the system text saying so. --tools and
-#            --fresh-each are eca only and not with --llm (put them in your own line).
+#            no screen; notes.md is its only memory) and one more sentence in the system text saying so; for an fsm
+#            llm/litellm --fresh (the model sees each round alone). --tools is eca only; neither goes with --llm (put
+#            them in your own line).
+#            fsm: --model M makes the line ROOT/home/lib/agent-1207/llm/litellm --model M (the local LiteLLM proxy;
+#            e.g. --model chatgpt-gpt-luna); --llm LINE as it is; --llm fake the fake model (tests; a warning). With
+#            none of them: refused, exit 2 (12-13: it used to get the fake model without a word).
 #            --from D2/N2 --take F,F...|all: copies the named files of the desk RUN/K/desks/D2/N2 (paths in the desk:
 #            notes.md or under cabinet/; no .., no absolute path, no link; all = notes.md and every file under
 #            cabinet/) into the new desk, and adds the line "inherited from D2/N2: <files>" to its notes.md (a taken
@@ -516,12 +520,23 @@ def planned_llm(ctx, a):
             base = llm_through_home(ctx, src, fh.read().splitlines()[0])
     except (OSError, IndexError):
         base = '(no agent/llm in the source)'
-    return full_llm(base, a)
+    return full_llm(ctx, base, a)
 
 
-def full_llm(base, a):
+def litellm_line(ctx, model, fresh):
+    """An fsm's llm line for --model M (12-13): llm/litellm of the install through ROOT/home, --model M, and --fresh
+    with --fresh-each."""
+    rel = os.path.join('lib', 'agent-1207', 'llm', 'litellm')
+    if not os.path.isfile(os.path.join(ctx.src_home, rel)):
+        warn(f'no {os.path.join(ctx.src_home, rel)}: the llm line names it all the same')
+    return f'{os.path.join(ctx.home, rel)} --model {model}' + (' --fresh' if fresh else '')
+
+
+def full_llm(ctx, base, a):
     """The template's agent/llm line: llm_line, then (not with --llm) --fresh, --strict-mcp-config and --tools for an
-    eca."""
+    eca; an fsm with --model (no --llm): litellm_line (with neither: base, the fake model of alice)."""
+    if a['kind'] == 'fsm' and not a.get('llm') and a.get('model'):
+        return litellm_line(ctx, a['model'], a.get('fresh_each'))
     line = llm_line(base, a.get('model'), a.get('llm'))
     if a['kind'] == 'eca' and not a.get('llm'):
         line = eca_flags(line, a.get('tools'), a.get('fresh_each'))
@@ -566,7 +581,7 @@ def make_template(ctx, a, tdir, folder, sys_text):
         lf = os.path.join(ag, 'llm')
         with open(lf, encoding='utf-8') as fh:
             base = fh.read().splitlines()[0]
-        line = full_llm(base, a)
+        line = full_llm(ctx, base, a)
         with open(lf, 'w', encoding='utf-8') as fh:
             fh.write(line + '\n')
         if os.path.lexists(tdir):
@@ -725,11 +740,26 @@ def s_new(ctx, args):
         v = a.get(k)
         if v is not None and (not v.strip() or '\n' in v):
             raise Bad(f'--{k} takes one line, not empty', 2)
+    if a['llm'] == 'fake':      # 12-13: the fake model only when asked for by name (fsm; tests)
+        if a['kind'] != 'fsm':
+            raise Bad('--llm fake is for --kind fsm (the fake model of alice); an eca takes --model or a whole --llm '
+                      'LINE', 2)
+        if a['model']:
+            raise Bad('--llm fake takes no --model (the fake model is not a model of the proxy)', 2)
+        a['llm'], fake = None, True
+    else:
+        fake = False
+    if a['kind'] == 'fsm' and not a['llm'] and not a['model'] and not fake:
+        raise Bad('--kind fsm needs its model: --model M (e.g. --model chatgpt-gpt-luna: the llm line is then '
+                  'ROOT/home/lib/agent-1207/llm/litellm --model M, the local LiteLLM proxy; its models: that litellm '
+                  '--models), or --llm LINE (a whole llm line), or --llm fake (the fake model, for tests)', 2)
+    if a['tools'] and a['kind'] != 'eca':
+        raise Bad(f'--tools is for an eca (it goes into the eca-llm line), not --kind {a["kind"]}', 2)
     for k, flag in (('tools', '--tools'), ('fresh_each', '--fresh-each')):
-        if a[k] and a['kind'] != 'eca':
-            raise Bad(f'{flag} is for an eca (it goes into the eca-llm line), not --kind {a["kind"]}', 2)
         if a[k] and a['llm']:
             raise Bad(f'{flag} goes into the llm line aos9-hire makes; with --llm put it into your own line', 2)
+    if a['fresh_each'] and fake:
+        raise Bad('--fresh-each goes into the litellm line (--model M); the fake model has no --fresh', 2)
     if a['tools'] is not None and not TOOLS_RE.match(a['tools']):
         raise Bad(f'--tools {a["tools"]!r}: tool names, comma-separated, no blanks (e.g. Bash,Read,Write)', 2)
     if a['tools'] is not None:

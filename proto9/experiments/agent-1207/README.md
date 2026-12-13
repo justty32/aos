@@ -70,7 +70,7 @@ W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/web
 - 期待值的寫法（`t` 的第二個參數）：`0`＝成功（返回 0、第一行不是 `error: `）、`E`＝失敗（返回非 0 且不是 3、第一行 `error: `〔我們的習慣〕）、`E<n>`＝返回 n 的失敗、`T`＝收下了還沒做完（返回 3）、純數字＝只看返回碼。
 - 拆檔前 README 寫的細節（各節起了哪些測試伺服器、real.sh 每一步問什麼）照原字在 [docs/拆檔前的檔案表與跑法.md](docs/拆檔前的檔案表與跑法.md)，是第十二輪的快照，12-11 起 `aoscall` 已拿掉，現在的指令看這份 README。
 
-自己接真模型：`aos req X agent llm set $(realpath llm/litellm) --model chatgpt-gpt-6-luna`（`llm set` 後面的參數原樣帶給它：`--model`、`--url`〔預設 `http://localhost:4000/v1/chat/completions`〕、`--effort`〔送成 `reasoning_effort`〕、`--temperature`、`--max-tokens`、`--timeout`〔預設 120 秒〕）。
+自己接真模型：`aos req X agent llm set $(realpath llm/litellm) --model chatgpt-gpt-luna`（`llm set` 後面的參數原樣帶給它：`--model`〔**必給**，12-13 起沒有預設；沒給回 2 並說怎麼查〕、`--url`〔預設 `http://localhost:4000/v1/chat/completions`〕、`--fresh`〔12-13：只送這一輪給模型，像 eca-llm 的 `--fresh`；帶它的 agent `agent compact` 回 0、nothing to compact〕、`--effort`〔送成 `reasoning_effort`〕、`--temperature`、`--max-tokens`、`--timeout`〔預設 120 秒〕）。代理有哪些模型：`llm/litellm --models`（每個標 allowed／not allowed）。模型名的白名單是前綴清單，預設 `chatgpt-`、`gpt-`、`deepseek-`，環境變數 `AOS_LITELLM_ALLOW=前綴,前綴,…` 換掉整份（llm 繼承 agent 的環境，所以要設在起 kernel 的環境裡）；`ollama-`、`lm-` 預設不收。
 
 自己玩：
 
@@ -127,7 +127,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `mail-put` | 12-13（線 alt-mailb-1213，寄信的根本解乙第 ① 筆；原名 `mail-door`）：叫的人自己 runtime 的寄信小工具 `mail-put <R>`，信從 stdin 給，在自己的行程裡做 `mailput.put_to`（不跑 R 的任何程式），給測試與腳本用；成功印 R 回的字或「R is not running…」（走退路時前面多一行），失敗第一行 `error: `。過渡期它也是 `R/agent/mail/door/.exec` 的內容（`maildoor.packed` 打包的 zip：它、`mailput.py`、`mailspool.py`、`kernfd.py`、`aoswire.py`），舊版寄件人跑 `door/.exec put` 時 R 從自己的路徑算（不跟連結） |
 | `layout-check` | 根基佈局的提醒（請求規範第9條是建議）：`layout-check ROOT...` 不照建議擺的一行一個 `note: …`，都照擺印 `ok`，兩種都返回 0（用法錯、根基不在返回 2）；也看 kernel 留著的 proc 根基 |
 | `fake-llm` | 假模型：最後幾句 user 寫 `use NAME {json}` 就回 call；`slow S`、`llmfail`、`badjson`、`park`、`usage A B`、`show …` 等 |
-| `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*`；不讀、不送、不印任何金鑰（轉換的部分第十三輪搬進 `oailib.py`，跟 llm kernel 共用） |
+| `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；`--model` 必給；只准白名單前綴（預設 `chatgpt-`、`gpt-`、`deepseek-`，`AOS_LITELLM_ALLOW` 可換）；`--fresh` 只送這一輪；`--models` 列代理的模型；不讀、不送、不印任何金鑰（轉換的部分第十三輪搬進 `oailib.py`，跟 llm kernel 共用） |
 | `llm-kernel` | llm kernel L：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，模型與 preset 登記在 `S/llm/conf.json`，每次起來讀一次）；`kernel exec S` 起成一隻 proc：`L llm models|presets|status|call|queue|tokens|hook …`、`ctl stop`、`state`、`log`；忙閒（idle／busy／stopping）在 `L llm status`（＝`llm state`）與可讀檔 `L/llm/status`，`L/state` 只有 running／stopping（llm kernel 0.3.0）；模型可以是另一個 llm（根基＋argv，金鑰走 env）或 L 自己問的 OpenAI 式網址（`"openai"`，金鑰只放 Authorization）；12-09 起各部分是 mixin：`llmkconf.py`、`llmksend.py`、`prochook.py`，共用常數在 `llmkbase.py` |
 | `aos-mcp` | 第十四輪：aos mcp，一支 stdio 的 MCP 伺服器，替一隻 agent（參數或 `AOS_AGENT_SELF`）列它自己的工具（`X agent tools ls -j`）、叫它的工具（`X agent tools call`）；取消、清單變了會通知 |
 | `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答；第十七輪起 claude 預設帶 eca-a2a（`--no-a2a` 關）；12-12：自己的旗標 `--fresh`（沒畫面時每輪一段新對話、不 `--resume`，id 照樣寫進 `X/eca/session.json`；eca 第14條），帶它的 eca 不壓縮（`agent compact` 退 0 說明 nothing to compact、`builtin/compact_auto` 略過）；回給 agent 的 usage 的 `calls` 改成 `turns`（CLI 的 `num_turns`：`usage.iterations` 只有最後一趟），ctx 照舊 |

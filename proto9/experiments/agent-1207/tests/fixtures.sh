@@ -92,6 +92,12 @@ class H(BaseHTTPRequestHandler):
         b = json.dumps({'choices': [{'index': 0, 'message': msg}]}).encode()
         self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
         self.end_headers(); self.wfile.write(b)
+    def do_GET(self):     # litellm --models: GET /v1/models (12-13)
+        ok = self.path == '/v1/models'
+        ids = ('gpt-x', 'chatgpt-gpt-luna', 'deepseek-chat', 'ollama-qwen', 'lm-studio-x')
+        b = json.dumps({'object': 'list', 'data': [{'id': i, 'object': 'model'} for i in ids]} if ok else {'error': 'no'}).encode()
+        self.send_response(200 if ok else 404); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
+        self.end_headers(); self.wfile.write(b)
 s = HTTPServer(('127.0.0.1', 0), H)
 open(os.path.join(D, 'oai.port.tmp'), 'w').write(str(s.server_address[1])); os.replace(os.path.join(D, 'oai.port.tmp'), os.path.join(D, 'oai.port'))
 s.serve_forever()

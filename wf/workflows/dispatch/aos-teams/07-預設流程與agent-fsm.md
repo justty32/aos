@@ -2,6 +2,8 @@
 
 ← [入口](../aos-teams.md)｜涵蓋：正統規劃流程、sol 走 agent-fsm、commit、回報（寄信怎麼寫）、頂層也當 kernel｜上一份 [06-公司WSL活樹與任務書硬規則](06-公司WSL活樹與任務書硬規則.md)
 
+> **現況（12-13）**：這份講 sol、agent-fsm 的部分（正統規劃流程裡派 sol、「sol 走 agent-fsm」那幾節）是 **proto8＋sol 那一代的舊做法**：sol 現在用不了，agent-fsm 也是 proto8 的。proto9 的 fsm（普通 agent）怎麼起、交活、看做完沒、看用量、收掉，看 [`proto9/install/hire/fsm-chore.md`](../../../../proto9/install/hire/fsm-chore.md)（12-13 線 main-fsm-1213：`aos9-hire new --kind fsm --model chatgpt-gpt-luna --fresh-each --job …/job-chore.md`）；用免費的 luna 實測的紀錄在 `~/aos9/persist/company/tasks/013-fsm-buy/trial-1213.md`（不在 repo；買不買的評估在同一夾的 `eval.md`）。commit 與回報（寄信怎麼寫）兩節[規矩卡](../../common/rules-card.md)仍在引用，照舊有效。
+
 只寫今天的做法（2026-11-14 改寫，使用者專區「q2:move」；11-23 照 eca-aos 這邊的工作室改了施工歸誰與回報對象，分工見 [wf/org](../../../org/README.md)）。入口短卡已有的指令不重抄，這裡補它沒寫的細節。11-13 那幾版（sonnet 搜集、等 agent-fsm 有雛形、terra、codex、astra 帶 sol）的原文已刪（11-17 刪掉各 archive/），要看去 git 歷史，最後還在的 commit 是 `31a64d4a7`（路徑 `wf/workflows/dispatch/archive/`）。
 
 <a id="正統規劃流程11-13-2340-重述"></a>

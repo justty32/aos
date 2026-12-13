@@ -1,8 +1,13 @@
-# agentcompact.py: the extension compact 0.1.0 on a running agent: "agent compact [-k K] [instructions]" (pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh: exit 0, nothing to compact); a mixin of agent.Agent.
-import copy, json, threading, time
+# agentcompact.py: the extension compact 0.1.0 on a running agent: "agent compact [-k K] [instructions]" (pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh or an agent on llm/litellm --fresh: exit 0, nothing to compact); a mixin of agent.Agent.
+import copy, json, os, threading, time
 
 import aoslib as L
 from agentbase import COMPACT_ASK, LLM_PARKED, log
+
+
+def fresh_litellm(argv):
+    """llm/litellm with --fresh (an fsm hired with --fresh-each): it sends the model only the round it answers."""
+    return bool(argv) and os.path.basename(argv[0]) == 'litellm' and '--fresh' in argv[1:]
 
 
 class CompactMixin:
@@ -49,6 +54,9 @@ class CompactMixin:
         if o and o.get('fresh'):     # eca-llm --fresh: every round is a new conversation, there is none to shorten
             return 0, ('nothing to compact: its llm is eca-llm --fresh (a new conversation every round; notes.md is its '
                        'memory), so the history is left as it is')
+        if fresh_litellm(self.llm_argv()):     # llm/litellm --fresh (12-13): the model sees each round alone
+            return 0, ('nothing to compact: its llm is litellm --fresh (the model sees each round alone; notes.md is '
+                       'its memory), so the history is left as it is')
         with self.cv:
             h = self.history
             open_ = {id(e) for g in self.stopped_groups() + ([self.round] if self.round else []) for e in g['entries'].values()}

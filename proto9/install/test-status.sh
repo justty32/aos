@@ -166,9 +166,9 @@ OUT=$(up 2>&1) || { echo "aos9-up failed: $OUT"; exit 2; }
 AOS=$A/home/bin/aos; K=$RUN/main; X=$K/kernel/procs/eca-claude
 printf 'JOBMARK\n' > "$W/job.txt"
 OUT=$(hire new --kernel main --under "$K" --dept think --name rec --model haiku --job "$W/job.txt" --boss "$X" --go 2>&1) || { echo "hire rec failed: $OUT"; exit 2; }
-OUT=$(hire new --kind fsm --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1) || { echo "hire help failed: $OUT"; exit 2; }
+OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1) || { echo "hire help failed: $OUT"; exit 2; }
 OUT=$("$AOS" req "$X" ext add kernel 2>&1) || { echo "ext add kernel failed: $OUT"; exit 2; }
-OUT=$(hire new --kind fsm --kernel main --under "$X" --dept sub --name one --job "$W/job.txt" --boss "$X" --go 2>&1) || { echo "hire sub-one failed: $OUT"; exit 2; }
+OUT=$(hire new --kind fsm --llm fake --kernel main --under "$X" --dept sub --name one --job "$W/job.txt" --boss "$X" --go 2>&1) || { echo "hire sub-one failed: $OUT"; exit 2; }
 # the person's mailbox: a kernel "user" with a human agent "main" (src/human, by a link named main)
 mkdir -p "$RUN/user" "$A/src/user" "$A/var" && ln -s "$A/home/src/human" "$A/src/user/main" || exit 2
 ( cd / && exec setsid env PATH="$A/home/bin:$PATH" "$A/home/bin/kernel" "$RUN/user" </dev/null >/dev/null 2>&1 ) &

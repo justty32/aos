@@ -62,6 +62,7 @@ OUT=$("$HI" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)"
   && ok "0.1 -h -> 0, the header only (ends with the exit line)" || no "0.1 -h" "$OUT"
 S=$HERE/hire/system-simple.md
 [ "$(wc -c < "$S")" -le 2560 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.5 KB, job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
+[ "$(wc -c < "$HERE/hire/job-chore.md")" -lt "$(wc -c < "$HERE/hire/job-recorder.md")" ] && ok "0.2b hire/job-chore.md (the fsm chore worker, for a weak model) is shorter than job-recorder.md" || no "0.2b job-chore size" "$(wc -c "$HERE/hire/job-chore.md")"
 [ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3584 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3.5 KB, job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
 
 echo; echo "# 0g. the guard of the scratch folder (--check-scratch DIR: the guard alone; on a stand-in home, never ~/aos9)"
@@ -136,12 +137,12 @@ OUT=$("$AOS" req "$R" agent system 2>&1)
 printf '%s\n' "$OUT" > "$W/sys.txt"; five "$W/sys.txt" && grep -q JOBMARK "$W/sys.txt" && "$AOS" req "$R" agent llm | grep -q -- '--model haiku$' \
   && ok "4.3 ... agent system: the five parts and the job; agent llm ends with --model haiku" || no "4.3 system" "$OUT"
 "$AOS" req "$R" agent llm set "$A/home/lib/agent-1207/fake-llm" >/dev/null 2>&1      # the fake model from here on: no CLI
-OUT=$(hire new --kind fsm --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?
+OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?
 F2=$RUN/main/desks/ops/help; T2=$A/src/main/ops-help; R2=$K/kernel/procs/ops-help
 [ $rc = 0 ] && waitfor '[ "$("$AOS" req "$R2" state 2>/dev/null)" = running ]' 100 && printf '%s\n' "$OUT" | grep -q '^aos9-hire: warning: ops-help has the fake model' \
   && [ "$("$AOS" req "$R2" cwd)" = "$F2" ] && [ "$("$AOS" req "$R2" agent tools ls | cut -f1 | sort | tr '\n' ' ')" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file " ] \
   && [ "$(cat "$T2/meta.json")" = '{"ext": ["agent"]}' ] && [ ! -e "$T2/eca" ] && [ ! -e "$T2/agent/hooks/before_tool" ] \
-  && ok "4.4 new --kind fsm --go -> 0: warns of the fake model; running, cwd its folder, the ten base tools, no kernel, no eca part" || no "4.4 go fsm" "rc=$rc: $OUT"
+  && ok "4.4 new --kind fsm --llm fake --go -> 0: warns of the fake model; running, cwd its folder, the ten base tools, no kernel, no eca part" || no "4.4 go fsm" "rc=$rc: $OUT"
 "$AOS" req "$R2" agent system > "$W/sys2.txt" 2>&1; five "$W/sys2.txt" && ok "4.5 ... its agent system: the five parts" || no "4.5 fsm system" "$(cat "$W/sys2.txt")"
 echo "please look" | "$AOS" req "$X" agent mail send --to "$R" --status REQUEST letter-one >/dev/null 2>&1
 echo "please look" | "$AOS" req "$X" agent mail send --to "$R2" --status REQUEST letter-two >/dev/null 2>&1
@@ -166,11 +167,11 @@ OUT=$(hire fire "$R2" --timeout 60 2>&1); rc=$?
   && [ "$("$AOS" req "$K" kernel ls -l | grep '^ops-help' | cut -f2)" = stopped ] && [ -d "$F2/cabinet" ] && [ -d "$T2" ] \
   && [ "$(tail -1 "$A/persist/main/slots.jsonl" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d["state"], d["root"])')" = "closed $R2" ] \
   && ok "4.11 fire <fsm> -> 0: wrap-up, kernel kill (ls -l: stopped), the folder and the template kept, a line closed" || no "4.11 fire" "rc=$rc: $OUT"
-OUT=$(hire new --kind fsm --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?
+OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?
 [ $rc = 0 ] && waitfor '[ "$("$AOS" req "$R2" state 2>/dev/null)" = running ]' 100 && [ "$(md5sum < "$F2/notes.md")" = "$N2" ] \
   && "$AOS" req "$R2" agent history ls | grep -q letter-two && [ "$(tail -1 "$A/persist/main/slots.jsonl" | python3 -c 'import json, sys; print(json.load(sys.stdin)["state"])')" = hired ] \
   && ok "4.12 new --go with the same names after fire: the same proc started again (kernel start; its history there), notes.md the same, a line hired" || no "4.12 hire back" "rc=$rc: $OUT"
-OUT=$(hire new --kind fsm --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --go 2>&1); rc=$?
+OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --go 2>&1); rc=$?
 [ $rc = 2 ] && printf '%s\n' "$OUT" | grep -q 'is running under' && ok "4.13 new --go while it runs -> 2 (fire it first)" || no "4.13 running" "rc=$rc: $OUT"
 
 echo; echo "# 5. the ledger: slots, --limit, fire of one not started"
@@ -231,7 +232,7 @@ grep -qxF "who I am: think/rec, a simple eca employee under kernel main; my root
   && grep -qxF "My desk: $F" "$F/notes.md" && grep -qF "root $R), reports to $X:" "$F/status" && grep -qxF "Your root is $R (also in \$AOS_AGENT_SELF)." "$T/agent/system.md" \
   && ! grep -qE 'root is \$AOS_AGENT_SELF *$|root is \$AOS_AGENT_SELF\.' "$F/notes.md" "$F/status" "$T/agent/system.md" \
   && ok "8.7 notes.md, status, system.md: the root written as a real path ($R; \$AOS_AGENT_SELF only as 'also'), the boss and the folder too" || no "8.7 real roots" "$(head -5 "$F/notes.md"; cat "$F/status"; grep -i 'root is' "$T/agent/system.md")"
-OUT=$(hire new --kind fsm --kernel k3 --under "$K" --dept m --name f --job "$W/job.txt" 2>&1); T4=$A/src/k3/m-f
+OUT=$(hire new --kind fsm --llm fake --kernel k3 --under "$K" --dept m --name f --job "$W/job.txt" 2>&1); T4=$A/src/k3/m-f
 grep -qxF 'mcp__aos__mail_show {"n": 3, "keep": true}' "$T/agent/system.md" && grep -qxF 'mcp__aos__mail_send {"re": 3, "status": "DONE", "title": "one line: what you did"}' "$T/agent/system.md" \
   && grep -qF 'mcp__aos__mail_send {"re": 3, "status": "BLOCKED"' "$T/agent/system.md" && grep -qxF 'mail_show {"n": 3, "keep": true}' "$T4/agent/system.md" \
   && grep -qxF 'mail_send {"re": 3, "status": "DONE", "title": "one line: what you did"}' "$T4/agent/system.md" && grep -qF 'mail_send {"re": 3, "status": "BLOCKED"' "$T4/agent/system.md" \
@@ -405,10 +406,35 @@ for a in (t, s):
 print("ok")' "$A/home/lib/agent-1207" "$T8/agent/llm" "$PR" 2>&1)
 [ "$OUT" = ok ] && ok "10.15 D: the llm path (claude -p) and the screen's command line both carry --strict-mcp-config, --tools Bash,Read,Write and aos's --mcp-config" || no "10.15 both paths" "$OUT"
 B=$(snap); r=
-for args in "--kind fsm --tools Bash" "--tools Bash --llm /bin/true" "--tools 'Bash Read'" "--tools ,x" "--kind fsm --fresh-each" "--fresh-each --llm /bin/true"; do
+for args in "--kind fsm --llm fake --tools Bash" "--tools Bash --llm /bin/true" "--tools 'Bash Read'" "--tools ,x" "--kind fsm --llm fake --fresh-each" "--fresh-each --llm /bin/true"; do
   OUT=$(eval hire new --kernel k5 --under "$K" --dept think --name bad --job "$W/job.txt" $args 2>&1); r="$r $?"
 done
-[ "$r" = " 2 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] && ok "10.16 D/E: --tools or --fresh-each with fsm or --llm, a bad list -> 2, nothing written" || no "10.16 refused" "$r"
+[ "$r" = " 2 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] && ok "10.16 D/E: --tools with fsm, --tools or --fresh-each with --llm or --llm fake, a bad list -> 2, nothing written" || no "10.16 refused" "$r"
+# 12-13 (line main-fsm-1213): an fsm needs its model; --model M -> llm/litellm --model M; --fresh-each -> litellm --fresh
+B=$(snap); OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name nomodel --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 2 ] && [ "$(snap)" = "$B" ] && [ "$(printf '%s\n' "$OUT" | grep -c .)" = 1 ] && printf '%s\n' "$OUT" | grep -q '^error: aos9-hire: --kind fsm needs its model: --model M (e.g. --model chatgpt-gpt-luna: .*llm/litellm --model M.*--llm LINE.*--llm fake' \
+  && ok "10.16m --kind fsm with no --model and no --llm -> 2, one error line saying how to give one (--model, --llm, --llm fake), nothing written" || no "10.16m no model" "rc=$rc: $OUT"
+r=; for args in "--llm fake" "--kind fsm --llm fake --model gpt-x"; do OUT=$(eval hire new --kernel k8 --under "$K" --dept ff --name bad --job "$W/job.txt" $args 2>&1); r="$r $?"; done
+[ "$r" = " 2 2" ] && [ "$(snap)" = "$B" ] && ok "10.16m --llm fake for an eca, --llm fake with --model -> 2, nothing written" || no "10.16m fake refused" "$r"
+OUT=$(hire --dry-run new --kind fsm --kernel k8 --under "$K" --dept ff --name luna --model chatgpt-gpt-luna --fresh-each --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(snap)" = "$B" ] && printf '%s\n' "$OUT" | grep -qxF "aos9-hire: would write $A/src/k8/ff-luna/agent/llm: $A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" \
+  && ok "10.16n --dry-run fsm --model chatgpt-gpt-luna --fresh-each: would write agent/llm litellm --model ... --fresh; nothing written" || no "10.16n dry fsm" "rc=$rc: $OUT"
+OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna --model chatgpt-gpt-luna --fresh-each --job "$W/job.txt" 2>&1); rc=$?; T9=$A/src/k8/ff-luna
+OUT2=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna2 --model chatgpt-gpt-luna --job "$W/job.txt" 2>&1); rc2=$?; T10=$A/src/k8/ff-luna2
+[ $rc = 0 ] && [ $rc2 = 0 ] && [ "$(cat "$T9/agent/llm")" = "$A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" ] \
+  && [ "$(cat "$T10/agent/llm")" = "$A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna" ] && [ -x "$(cut -d' ' -f1 "$T9/agent/llm")" ] \
+  && grep -qxF 'You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.' "$T9/agent/system.md" && ! grep -q 'You do not remember' "$T10/agent/system.md" \
+  && ! printf '%s\n' "$OUT$OUT2" | grep -q 'fake model' \
+  && python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(0 if d["kind"] == "fsm" and d["model"] == "chatgpt-gpt-luna" and d["fresh_each"] is True and d["llm_given"] is False and d["llm"].endswith("--fresh") else 1)' "$T9.hire" \
+  && ok "10.16p fsm --model chatgpt-gpt-luna [--fresh-each] -> 0: agent/llm ROOT/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna [--fresh] (there and runnable), the fresh sentence only with it, no fake-model warning, .hire says so" || no "10.16p fsm model" "rc=$rc/$rc2: $OUT | $(cat "$T9/agent/llm" "$T10/agent/llm" 2>&1)"
+OUT=$(hire remake "$T9" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(cat "$T9/agent/llm")" = "$A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" ] && grep -q 'You do not remember' "$T9/agent/system.md" \
+  && ok "10.16q remake of that fsm template: the same litellm line and the fresh sentence" || no "10.16q remake fsm" "rc=$rc: $OUT"
+OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name chore --model chatgpt-gpt-luna --fresh-each --job "$HERE/hire/job-chore.md" 2>&1); rc=$?; T11=$A/src/k8/ff-chore
+[ $rc = 0 ] && ! printf '%s\n' "$OUT" | grep -q 'warning' && grep -qxF '1. Read the letter: mail_show {"n": <its number>, "keep": true}.' "$T11/agent/system.md" \
+  && grep -qF "write_file writes only inside your desk ($RUN/k8/desks/ff/chore)" "$T11/agent/system.md" && grep -qxF '7. Answer: mail_send {"re": <its number>, "status": "DONE", "title": "done: <output>"}' "$T11/agent/system.md" \
+  && ! grep -q '{{\|mcp__' "$T11/agent/system.md" && five "$T11/agent/system.md" \
+  && ok "10.16r --job hire/job-chore.md for an fsm: no warning; the fsm mail tool names, the desk's real path, nothing left in {{...}}, the five parts" || no "10.16r job-chore" "rc=$rc: $OUT"
 OUT=$(hire --dry-run new --kernel k5 --under "$K" --dept think --name tl --job "$W/job.txt" --tools Bash,Foo,Read,WebFetch 2>&1); rc=$?
 O2=$(hire --dry-run new --kernel k5 --under "$K" --dept think --name tl --job "$W/job.txt" --tools Bash,Read,Write,Edit,Glob,Grep,Agent,WebFetch,WebSearch,NotebookEdit,TodoWrite 2>&1); rc2=$?
 [ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^aos9-hire: warning: --tools: Foo: not a built-in tool aos9-hire knows (Bash, Read, Write, Edit, Glob, Grep, Agent, WebFetch, WebSearch, NotebookEdit, TodoWrite); taken all the same')" = 1 ] \
