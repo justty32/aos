@@ -12,7 +12,7 @@ CASES = [   # command -> read, wrote, ran (path or name; ? = sure false, ! = kno
  ("diff <(sort a) <(sort b)", "/w/a /w/b", "", "sort sort diff"), ("echo a | tee >(cat > f)", "", "/w/f", "cat tee"),
  ("sed -Ei 's/a/b/' f", "/w/f", "/w/f", "sed"), ("sed -ni 's/a/b/p' f", "/w/f", "/w/f", "sed"), ("sed -ne 's/a/b/p' f", "/w/f", "", "sed"),
  ("cd -P /x; cat y", "/x/y", "", "cat"), ("cd -- /x; cat y", "/x/y", "", "cat"),
- ("rm file{1,2}", "", "/w/file{1,2}?", "rm"), ("touch f{1..3}", "", "/w/f{1..3}?", "touch"),
+ ("rm file{1,2}", "", "/w/file1 /w/file2", "rm"), ("touch f{1..3}", "", "/w/f1 /w/f2 /w/f3", "touch"),
  ("pushd x; cat y; popd; cat z", "/w/x/y /w/z", "", "cat cat"), ("popd; cat z", "z?", "", "cat"),
  ("mkdir -m 755 d", "", "/w/d", "mkdir"), ('touch -d "2020-01-01" f', "", "/w/f", "touch"),
  ("grep --exclude-dir X -r pat .", "/w", "", "grep"), ("cp --target-directory=/dst a b", "/w/a /w/b", "/dst", "cp"),
@@ -40,7 +40,7 @@ p = [V.bash(c, "/w").get("partial_why") for c in ("f() { rm x; }; f", "ssh h 'rm
 print("partial", "ok" if all(p[:4]) and p[4] is None else p)
 print("cases", len(CASES), "bad", bad)
 PY
-c "34j.19 E3: 49 Bash readings that were sure and wrong (\"\$D\" in quotes, \$1, <(...) >(...), sed -Ei/-ni, cd -P/--, {a,b} {1..3}, pushd/popd, mkdir -m, touch -d, --exclude-dir X, --target-directory=, -t dir, -tdir, an unknown option, xargs -I{}, git remote/config/branch/worktree/fetch/stash/push..., install -d, case, \$(...) in a here-document, a cd that may not happen)" grep -qx 'cases 49 bad 0' "$SJ/bash-e3"
+c "34j.19 E3: 49 Bash readings that were sure and wrong (\"\$D\" in quotes, \$1, <(...) >(...), sed -Ei/-ni, cd -P/--, {a,b} {1..3} (expanded since the second QA), pushd/popd, mkdir -m, touch -d, --exclude-dir X, --target-directory=, -t dir, -tdir, an unknown option, xargs -I{}, git remote/config/branch/worktree/fetch/stash/push..., install -d, case, \$(...) in a here-document, a cd that may not happen)" grep -qx 'cases 49 bad 0' "$SJ/bash-e3"
 c "34j.19 ... a step with parts not read says partial: true and why (a function, ssh, bash -c \"\$CMD\", source); a plain one does not" grep -qx 'partial ok' "$SJ/bash-e3"
 grep -q 'bad 0' "$SJ/bash-e3" || head -8 "$SJ/bash-e3"
 

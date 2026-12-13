@@ -15,7 +15,7 @@ NAMES = set('ls tree du stat realpath readlink'.split())     # read names of fil
 GREPS = set('grep egrep fgrep rg ag ack'.split())
 WRITERS = set('tee touch mkdir rm rmdir unlink shred truncate'.split())
 COPIERS = {'cp': 'read', 'mv': 'wrote', 'ln': None, 'install': 'read'}     # last operand (or -t DIR) written; the others
-INTERP = set('python python3 node perl ruby lua lua5.1 lua5.4 luajit bash sh zsh dash ksh'.split())
+INTERP = set('python python3 python2 pypy3 node nodejs perl ruby lua lua5.1 lua5.4 luajit bash sh zsh dash ksh'.split())
 OPTARG = {     # options that take the next word as their value
     'head': '-n -c --lines --bytes', 'tail': '-n -c -s --lines --bytes --pid --sleep-interval',
     'sort': '-k -t -o -S -T --key --field-separator --output --buffer-size --temporary-directory',
@@ -26,7 +26,7 @@ OPTARG = {     # options that take the next word as their value
     'grep': '-e -f -m -A -B -C -d -D --regexp --file --max-count --exclude --include --exclude-dir --exclude-from '
             '--label --binary-files --devices --directories --context --after-context --before-context',
     'rg': '-e -f -m -A -B -C -g -t -T -M --glob --type --regexp', 'sed': '-e -f -l --expression --file',
-    'awk': '-f -v -F', 'cp': '-t -S --suffix --target-directory', 'mv': '-t -S --suffix --target-directory',
+    'awk': '-f -v -F -i -E --file --assign --field-separator --include --exec','cp': '-t -S --suffix --target-directory', 'mv': '-t -S --suffix --target-directory',
     'ln': '-t -S --suffix --target-directory', 'install': '-m -o -g -t -S --mode --owner --group --target-directory',
     'mkdir': '-m --mode', 'touch': '-d -r -t --date --reference', 'ls': '-I -w -T --ignore --width --tabsize',
     'du': '-d -B -t -X --max-depth --block-size --threshold --exclude-from', 'stat': '-c --format --printf',

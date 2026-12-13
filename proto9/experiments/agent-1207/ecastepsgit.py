@@ -10,6 +10,13 @@ from ecastepsbash import join, split
 OPTARG = {'-C', '-c', '--git-dir', '--work-tree', '--namespace'}
 SUBARG = set('-m -F -b -B -c -C -o -u -n -t --message --file --author --depth --branch --origin --reference --template '
              '--separate-git-dir --set-upstream-to --format --date --since --until --upload-pack --shallow-since'.split())
+SUBARG_OF = {     # a subcommand's own options that take a value (git restore -s REV: REV is not a path)
+    'restore': {'-s', '--source', '--pathspec-from-file'},
+    'clone': SUBARG | set('-j --jobs --config --filter --shallow-exclude --server-option --bundle-uri --reference-if-able '
+                          '--ref-format'.split()),
+    'blame': SUBARG | {'-L', '-S', '--contents', '--ignore-rev', '--ignore-revs-file'},
+    'init': SUBARG | {'--object-format', '--ref-format', '--initial-branch'},
+}
 GIT_READ = {'diff', 'show', 'blame'}
 GIT_NOREAD = {'--stat', '--numstat', '--shortstat', '--name-only', '--name-status', '--dirstat', '--summary', '--quiet',
               '--check', '--raw', '-s', '--no-patch'}
@@ -37,7 +44,7 @@ def git(v, p, cwd):
     by = 'git ' + sub
     texts = [a['text'] for a in rest]
     after = rest[texts.index('--') + 1:] if '--' in texts else None
-    opts, ops = split(rest, SUBARG)
+    opts, ops = split(rest, SUBARG_OF.get(sub, SUBARG))
     flags = {o for o, _ in opts}
 
     def repo(what='repo'):
@@ -75,7 +82,11 @@ def git(v, p, cwd):
         v.wrote.append({'path': where or join(d, '.git/config') if (where or d) else '.git/config', 'by': by,
                         'what': 'config', 'sure': False})
         return False
-    if sub in ('mv', 'rm', 'restore') and ops and '--cached' not in flags and '--staged' not in flags:
+    short = ''.join(o[1:] for o in flags if o[:1] == '-' and o[1:2] != '-')
+    staged = '--cached' in flags or '--staged' in flags or (sub == 'restore' and 'S' in short)
+    if sub == 'restore' and staged and ('--worktree' in flags or 'W' in short):
+        staged = False      # git restore -S -W a: the file too
+    if sub in ('mv', 'rm', 'restore') and ops and not staged:
         for w in (after if after is not None else ops):
             v.path('wrote', w, d, by)
         return True

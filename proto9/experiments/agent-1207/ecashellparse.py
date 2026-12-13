@@ -47,11 +47,30 @@ class _Parse(WordReader):
                 if depth == 0:
                     return
 
+    def skip_scan(self, open_, close):     # skip_balanced, but a $(...) or `...` inside is read as commands
+        depth = 0
+        while self.i < self.n:
+            c = self.src[self.i]
+            if c == '\\':
+                self.i += 2
+            elif c == "'":
+                j = self.src.find("'", self.i + 1)
+                self.i = (j if j >= 0 else self.n - 1) + 1
+            elif c == '$' and self.ch(self.i + 1) == '(' and depth:
+                self.dollar_paren()
+            elif c == '`' and depth:
+                self.backtick()
+            else:
+                depth += (c == open_) - (c == close)
+                self.i += 1
+                if depth == 0:
+                    return
+
     def dollar_paren(self):     # i at "$" of "$(" (or "<" / ">" of "<(" / ">("): the inside as commands; -> raw text
         s = self.i
-        if self.src[s] == '$' and self.ch(self.i + 2) == '(':      # $(( )) arithmetic
+        if self.src[s] == '$' and self.ch(self.i + 2) == '(':      # $(( )) arithmetic: a $(...) in it runs
             self.i += 1
-            self.skip_balanced('(', ')')
+            self.skip_scan('(', ')')
             return self.src[s:self.i]
         self.i += 2
         self.parse_list(')', self.child(), 'subst')

@@ -29,6 +29,8 @@ STDIN_MAX = 32 * 1024 * 1024      # bytes of stdin read as JSON; past it the res
 EVENTS_MAX = 16 * 1024 * 1024     # bytes of events.jsonl before it is renamed events.1.jsonl
 LOCK_S = 2.0                      # how long to wait for the lock; then the line goes in with seq null
 AGENT_MAX = 8                     # other fields named *agent* / *parent* kept (names to 64 characters)
+SEQ_MAX = 10 ** 15                # a seq in .lock or events.jsonl at or past this is junk (as a negative one is)
+SEQ = re.compile(rb'[ \t]{0,32}(\d{1,15})[ \t]{0,32}\n?$')
 EVENTS, OLD, LOCK, OFF = 'events.jsonl', 'events.1.jsonl', '.lock', 'off'
 HOOKS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')
 KEEP = ('session_id', 'transcript_path', 'cwd', 'permission_mode', 'tool_name', 'tool_use_id', 'agent_id', 'agent_type')
@@ -98,7 +100,7 @@ def last_seq(d):
                 s = json.loads(line).get('seq')
             except (ValueError, AttributeError):
                 continue
-            if isinstance(s, int) and not isinstance(s, bool) and s >= 0:
+            if isinstance(s, int) and not isinstance(s, bool) and 0 <= s < SEQ_MAX:
                 return s
     return 0
 
@@ -131,9 +133,10 @@ def append(d, row):
                 time.sleep(0.002)
         row['seq'] = None
         if locked:
-            try:
-                row['seq'] = int(os.pread(lk, 32, 0)) + 1
-            except ValueError:      # .lock new, emptied or junk: go on from the last line
+            m = SEQ.match(os.pread(lk, 32, 0))
+            if m:
+                row['seq'] = int(m.group(1)) + 1
+            else:      # .lock new, emptied or junk (not a number, below 0, past SEQ_MAX): go on from the last line
                 row['seq'] = last_seq(d) + 1
             os.pwrite(lk, b'%-20d\n' % row['seq'], 0)
         line = dumps(row) + b'\n'
@@ -228,7 +231,9 @@ def fit(row):
             row['tool_input'] = {'_cut': dumps(row['tool_input'])[:1024].decode('utf-8', 'ignore')}
             row['cut'] = True
         line = dumps(row)
-    return row if len(line) < room else {'at': row['at'], 'hook': row['hook'], 'line_cut': True}
+    if len(line) < room:
+        return row
+    return dict({k: row[k] for k in ('done', 'interrupted') if k in row}, at=row['at'], hook=row['hook'], line_cut=True)
 
 
 def main(argv):

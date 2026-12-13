@@ -2,9 +2,14 @@
 # walks the command) -- each program by the table (ecastepstable.py; git and aos in ecastepsgit.py; README.md,
 # eca-steps: "Bash 怎麼翻"). What it cannot be sure of it says sure: false (a path from a variable, a glob, a {a,b}, the
 # word after an option it does not know); a program not in the table is listed in ran with known: false.
+import re
+
 import ecashell as S
 from ecastepstable import (COPIERS, DEVICES, GLOB, GREPS, INTERP, JQ2, LONG_NOARG, NAMES, NOARG, OPTARG, QUIET,
                            READERS, STOP_AT, WRITERS)
+
+OFFSET = re.compile(r'\+\d+[a-zA-Z]?$')
+SED_IO = re.compile(r'(?:^|[;\n{}/0-9$!])[ \t]*([wWrRe])(?:[ \t]+([^;\n}]*))?(?=$|[;\n}])')     # sed w F, r F, e
 
 
 def norm(p):
@@ -110,14 +115,18 @@ def split(args, optarg=(), prog=None):
 
 
 def program_io(v, p, c, cwd):
-    """What the program p (in command c) read and wrote, by its name. -> False when it is not in the table."""
+    """What the program p (in command c) read and wrote, by its name. -> False when it is not in the table (or it did
+    something the table cannot follow: --files0-from, sed's w / r / e commands, awk -i)."""
     n, args = p['name'], p['args']
     if n in QUIET:
         return True
-    if p.get('repl'):
-        args = [dict(a, repl=True) if p['repl'] in a['text'] else a for a in args]
     opts, ops = split(args, OPTARG.get(n, ()), n)
     flags = {o for o, _ in opts}
+    known = True
+    for o, val in opts:      # wc / du / sort --files0-from=F: the names of the files are in F
+        if o == '--files0-from' and val:
+            v.path('read', val, cwd, n)
+            known = False
     if n in READERS:
         if n == 'uniq' and len(ops) > 1:
             v.path('wrote', ops[1], cwd, n)
@@ -126,7 +135,9 @@ def program_io(v, p, c, cwd):
             if o in ('-o', '--output') and val and n == 'sort':
                 v.path('wrote', val, cwd, n)
         for w in ops:
-            if not w['text'].isdigit():
+            if n in ('head', 'tail') and OFFSET.match(w['text']):      # tail +5 f: an old offset or a file named +5
+                v.path('read', w, cwd, n, sure=False)
+            elif not w['text'].isdigit():
                 v.path('read', w, cwd, n)
     elif n in NAMES:
         for w in ops or [{'text': '.', 'raw': '.', 'subst': False, 'quoted': True}]:
@@ -142,15 +153,28 @@ def program_io(v, p, c, cwd):
     elif n == 'sed':
         inplace = any(o.startswith('--in-place') or (o[:1] == '-' and o[1:2] != '-' and 'i' in o.split('e')[0].split('f')[0])
                       for o in flags)
-        files = ops if flags & {'-e', '-f', '--expression', '--file'} else ops[1:]
+        given = flags & {'-e', '-f', '--expression', '--file'}
+        known = known and not flags & {'-f', '--file'}      # the script is in a file: its w / r / e not seen
+        files = ops if given else ops[1:]
         for w in files:
             v.path('read', w, cwd, n)
             if inplace:
                 v.path('wrote', w, cwd, 'sed -i')
+        for s in [val['text'] for o, val in opts if o in ('-e', '--expression') and val] + ([] if given or not ops
+                                                                                             else [ops[0]['text']]):
+            for m in SED_IO.finditer(s):      # s/a/b/w out, 1r f, e cmd: files and commands the table cannot follow
+                known = False
+                if m.group(1) in 'wW' and m.group(2):
+                    v.path('wrote', {'text': m.group(2).strip(), 'raw': m.group(2), 'subst': False, 'quoted': True},
+                           cwd, 'sed w', sure=False)
     elif n in ('awk', 'gawk', 'mawk'):
-        for w in (ops if '-f' in flags else ops[1:]):
+        include = [val for o, val in opts if o in ('-i', '--include') and val]
+        for w in (ops if flags & {'-f', '--file', '-E', '--exec'} else ops[1:]):
             if '=' not in w['text']:
                 v.path('read', w, cwd, n)
+                if any(i['text'] == 'inplace' for i in include):      # awk -i inplace '...' f: writes f
+                    v.path('wrote', w, cwd, n + ' -i inplace', sure=False)
+        known = known and not include
     elif n == 'jq':
         k, words, prog_file = 0, [], False
         while k < len(args):
@@ -217,15 +241,12 @@ def program_io(v, p, c, cwd):
         return G.git(v, p, cwd)
     elif n == 'aos':
         G.aos(v, p)
-    elif n in INTERP:
-        has_c = any(o in ('-c', '-e') or (n in S.SHELLS and S.DASH_C.match(o)) for o in flags)
-        if ops and not has_c:
-            v.path('read', ops[0], cwd, n + ' (runs it)')
-            return False
-        return n in S.SHELLS and (has_c or bool(c['heredocs']))
+    elif n in INTERP or I.kind(n):
+        return I.run(v, p, c, cwd)
     else:
         return False
-    return True
+    return known
 
 
 import ecastepsgit as G  # noqa: E402 -- it imports join and split from here
+import ecastepsinterp as I  # noqa: E402

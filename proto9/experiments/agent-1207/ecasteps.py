@@ -137,10 +137,12 @@ def line(n, st, last):
     e = pre or post
     if post is None:
         status = 'open' if last.get(e.get('session_id')) == st['k'] else 'no-post'
-    elif post.get('done') is False:
-        status = 'interrupted' if post.get('interrupted') else 'failed'
+    elif post.get('interrupted') is True:
+        status = 'interrupted'
+    elif post['hook'] == 'PostToolUseFailure' or post.get('done') is False:      # by the hook's name first: a line
+        status = 'failed'                                                       # cut down to at / hook says it too
     else:
-        status = 'interrupted' if post.get('interrupted') else 'done'
+        status = 'done'
     d = {'n': n, 'seq': [pre and pre.get('seq'), post and post.get('seq')], 'at': e.get('at'), 'status': status,
          'tool': e.get('tool_name')}
     if pre is None:

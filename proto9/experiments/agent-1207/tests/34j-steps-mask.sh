@@ -33,13 +33,14 @@ for name, data in cases:
 os.remove(big)
 worst = 0
 for unit in ["a", "sk-", "a://b:", "Bearer ", "password: \"", "\\\"password\\\":\\\"", "--token ", "eyJabcd.", "-----BEGIN ", "?keyaaaa=",
-             "mysql -p ", "echo a |", "login a ", "a-token: ", "A_TOKEN", "TOKEN=\\\n", "-u a:", "{", "--password-stdin echo a "]:
+             "mysql -p ", "echo a |", "login a ", "a-token: ", "A_TOKEN", "TOKEN=\\\n", "-u a:", "{", "--password-stdin echo a ",
+             "TOKEN=$(", "TOKEN=\"", "curl -d pass=", "set a_token ", "curl \"", "x \"TOKEN=a ", "echo a \\\n|"]:
     s = (unit * (65536 // len(unit) + 1))[:65536 - 16] + "--password-stdin"
     t = time.time(); M.mask_str(s); worst = max(worst, time.time() - t)
 print("mask_str worst on 64 KiB: %.3f s" % worst)
 print("slow", len(slow) + (worst > 0.2), slow)
 PY
-c "34j.16 E1: the hook is back within 0.5 s on 1 MB of letters, 100 MB of text, 30 MB of JSON, 200000 strings, JSON 5000 deep; masking 64 KiB of any of 19 hard patterns within 0.2 s" grep -qx 'slow 0 \[\]' "$SJ/time-out"
+c "34j.16 E1: the hook is back within 0.5 s on 1 MB of letters, 100 MB of text, 30 MB of JSON, 200000 strings, JSON 5000 deep; masking 64 KiB of any of 26 hard patterns within 0.2 s" grep -qx 'slow 0 \[\]' "$SJ/time-out"
 grep -q 'slow 0 \[\]' "$SJ/time-out" || cat "$SJ/time-out"
 pyj "$XT/eca/steps/events.jsonl" 'len(L) == 12 and all(len(json.dumps(d).encode()) <= 8192 for d in L)'
 c "34j.16 ... each kept as one line of at most 8 KiB (100 MB of text is not JSON: nothing)" [ $? = 0 ]

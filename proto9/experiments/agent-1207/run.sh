@@ -77,6 +77,7 @@ PASS=0; FAIL=0
 . "$ME/tests/34h-ns.sh"
 . "$ME/tests/34i-tracks.sh"
 . "$ME/tests/34j-steps.sh"
+. "$ME/tests/34j-steps-qa2.sh"
 . "$ME/tests/13-end.sh"
 
 echo

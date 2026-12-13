@@ -12,7 +12,8 @@
 #    from (None at the top), "before" / "after": the operator before and after it}; nesting past DEPTH_MAX: TooDeep.
 #   start is the UTF-8 byte offset in src counted from 1 (as in shell.lua).
 # program(cmd) -> None (not a program call) or {name, path, word, args, env: {clear_all, unset, assign}, via, dynamic,
-#   repl (xargs -I's word)}
+#   repl (xargs -I / -i / --replace / -J's word)}
+# shell_args(args) -> how sh / bash / zsh is called: -c STRING, a script file, or stdin (12-13, second QA: bash -e x.sh)
 import re
 
 from ecashellparse import DEPTH_MAX, TooDeep, parse  # noqa: F401 (TooDeep: for the callers)
@@ -25,7 +26,7 @@ WRAP = {     # wrapper programs: they run the rest of their words. arg = options
     'env': {'arg': {'-u', '-C', '-S'}, 'env': True}, 'timeout': {'arg': {'-k', '-s'}, 'extra': 1},
     'nohup': {}, 'exec': {'arg': {'-a'}}, 'builtin': {}, 'nice': {'arg': {'-n'}}, 'ionice': {'arg': {'-c', '-n', '-p'}},
     'setsid': {}, 'stdbuf': {'arg': {'-i', '-o', '-e'}}, 'unbuffer': {}, 'chronic': {}, 'time': {'arg': {'-f', '-o'}},
-    'command': {'stop': {'-v', '-V'}}, 'xargs': {'arg': set('-I -n -P -d -L -s -E -a'.split())},
+    'command': {'stop': {'-v', '-V'}}, 'xargs': {'arg': set('-I -J -n -P -d -L -s -E -a'.split())},
     'watch': {'arg': {'-n', '-d'}},
 }
 ASSIGN = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
@@ -61,9 +62,9 @@ def program(cmd):
                 o = words[k]['text']
                 if o in wr.get('stop', ()):
                     return None
-                if b == 'xargs' and o.startswith(('-I', '-i', '--replace')):     # the word xargs puts its input in
-                    repl = (words[k + 1]['text'] if o == '-I' and k + 1 < len(words) else o[2:] if o[:2] == '-I'
-                            else o.split('=', 1)[1] if '=' in o else '{}')
+                if b == 'xargs' and o.startswith(('-I', '-J', '-i', '--replace')):     # the word its input goes in
+                    repl = (words[k + 1]['text'] if o in ('-I', '-J') and k + 1 < len(words) else o[2:] if o[:2] != '--'
+                            and len(o) > 2 else o.split('=', 1)[1] if '=' in o else '{}') or '{}'
                 if wr.get('env') and o in ('-i', '-', '--ignore-environment'):
                     env['clear_all'] = True
                     k += 1
@@ -94,7 +95,46 @@ def program(cmd):
 
 
 SHELLS = set('bash sh zsh dash ksh'.split())
-DASH_C = re.compile(r'-[A-Za-z]*c[A-Za-z]*$')
+SH_FLAGS = set('abefhiklmnprtuvxBCDEHPTV')      # one-letter options of sh/bash/zsh that take no value (c, s, o, O apart)
+SH_LONG = set('--login --norc --noprofile --posix --restricted --verbose --noediting --debugger --dump-strings '
+              '--dump-po-strings --pretty-print --no-rcs --no-globalrcs --version --help'.split())
+SH_LONG_ARG = {'--rcfile', '--init-file'}
+
+
+def shell_args(args):
+    """The words of sh / bash / zsh ... -> {"c": index of the command string (-c: the first word after the options) or
+    None, "script": index of the script file or None, "stdin": the script comes on stdin (no -c and no file, or -s),
+    "doubt": an option it does not know (what follows may be read wrong)}. -o NAME / +o NAME take a value; -e -x -u...
+    do not (bash -e script.sh: script.sh is the script, not a command string)."""
+    k, cflag, sflag, doubt = 0, False, False, False
+    while k < len(args):
+        a, t = args[k], args[k]['text']
+        if a['subst'] or t == '-':
+            sflag = sflag or t == '-'
+            break
+        if t == '--':
+            k += 1
+            break
+        if t.startswith('--'):
+            doubt = doubt or t.split('=', 1)[0] not in SH_LONG | SH_LONG_ARG
+            k += 2 if t in SH_LONG_ARG else 1
+            continue
+        if not (t[:1] in '-+' and len(t) > 1):
+            break
+        k += 1
+        for ch in t[1:]:
+            if ch == 'c' and t[0] == '-':
+                cflag = True
+            elif ch == 's':
+                sflag = True
+            elif ch in 'oO':
+                k += 1
+            elif ch not in SH_FLAGS:
+                doubt = True
+    first = k if k < len(args) and args[k]['text'] != '-' else None
+    if cflag:
+        return {'c': first, 'script': None, 'stdin': False, 'doubt': doubt}
+    return {'c': None, 'script': None if sflag else first, 'stdin': sflag or first is None, 'doubt': doubt}
 
 
 def _expand(lst, st, out, depth=0):
@@ -105,17 +145,11 @@ def _expand(lst, st, out, depth=0):
         p = program(cmd)
         inner = None
         if p and not p['dynamic'] and p['name'] in SHELLS:
-            script_given = False
-            for j, a in enumerate(p['args']):
-                if DASH_C.match(a['text']):
-                    if j + 1 < len(p['args']):
-                        s = p['args'][j + 1]
-                        inner, ibase, ictx = s['text'], s['start'] + (1 if s['raw'][:1] in ('"', "'") else 0), 'sh-c'
-                    break
-                if not a['text'].startswith('-'):
-                    script_given = True
-                    break
-            if inner is None and not script_given and cmd['heredocs']:
+            how = shell_args(p['args'])
+            if how['c'] is not None:
+                s = p['args'][how['c']]
+                inner, ibase, ictx = s['text'], s['start'] + (1 if s['raw'][:1] in ('"', "'") else 0), 'sh-c'
+            elif how['stdin'] and cmd['heredocs']:
                 h = cmd['heredocs'][0]
                 inner, ibase, ictx = h['body'], h['start'], 'heredoc-sh'
         elif p and not p['dynamic'] and p['name'] == 'eval' and p['args']:

@@ -115,7 +115,8 @@ C = ["echo `pkill x` \"a $(rm -f b) c\" 'd'", "cat <<-EOF | bash\n\tls\n\tEOF\ne
 for f in sorted(glob.glob(sys.argv[3] + "/*.jsonl")):
     C += [json.loads(l)["tool_input"]["command"] for l in open(f) if json.loads(l).get("tool_name") == "Bash"]
 # where the Python one reads more than shell.lua on purpose (README: "跟 shell.lua 不同的地方"): left out of the comparison
-C = [c for c in C if not re.search(r"\bcase\b|[<>]\(", c) and not ("<<" in c and ("$(" in c or "`" in c))]
+C = [c for c in C if not re.search(r"\bcase\b|[<>]\(|\$\"|\$\{[^}]*(\$\(|`)|\$\(\([^)]*(\$\(|`)", c) and not ("<<" in c and ("$(" in c or "`" in c))
+     and not re.search(r"\b(ba|z|da|k)?sh\b[^|;&\n]*\s-[A-Za-z]*[oO]\s", c)]
 with open(sys.argv[2], "w") as fh:
     for c in C: fh.write(json.dumps({"tool_input": {"command": c}}) + "\n")
 for c in C:
@@ -127,7 +128,7 @@ for c in C:
     print(" | ".join(parts))
 PY
   lua "$SJ/sh.lua" "$AN34J" "$SJ/shell-in" > "$SJ/sh-lua" 2>&1
-  c "34j.14 ecashell gives what anchor-1213's shell.lua gives (commands, scopes, subshells, contexts, programs, byte offsets) on $(grep -c . "$SJ/shell-in") commands (the hard ones + every Bash call of its event files; not those with case, <(...) or \$(...) in a here-document, and not whether a program word is \$X: there the Python one reads more)" cmp -s "$SJ/sh-lua" "$SJ/sh-py"
+  c "34j.14 ecashell gives what anchor-1213's shell.lua gives (commands, scopes, subshells, contexts, programs, byte offsets) on $(grep -c . "$SJ/shell-in") commands (the hard ones + every Bash call of its event files; not those with case, <(...), \$(...) in a here-document, in \${...} or in \$((...)), \$\"...\", sh -o NAME, and not whether a program word is \$X: there the Python one reads more)" cmp -s "$SJ/sh-lua" "$SJ/sh-py"
 else echo "SKIP 34j.14 the port against shell.lua: no lua or no ../anchor-1213"; fi
 
 # --- the settings eca open writes ---
