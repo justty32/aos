@@ -1,0 +1,187 @@
+#!/bin/bash
+# test.sh: checks the three guard anchors (env-clean, no-pkill, read-before-submit) one by one on their own event files
+# (what must pass, what must be stopped, what is easy to get wrong), the runner's contract checks on broken anchors,
+# that the order the anchors are called in changes nothing (stdout and ledger byte for byte), and that lua, lua5.4,
+# lua5.1 and luajit (those that are installed) print the same. Needs nothing but bash and a Lua; no network, no aos.
+# Prints PASS/FAIL per item and last "TOTAL pass N fail M".
+# usage: test.sh [SCRATCH]     SCRATCH: where to make test-<time>-XXXX/ (removed when nothing failed);
+#                              default ~/.aos/scratch/anchor-1213
+for v in $(env | grep -o '^AOS[0-9]*_[A-Za-z0-9_]*'); do unset "$v"; done
+unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_SESSION_ID
+export LC_ALL=C
+HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
+LUA=${LUA:-lua}
+command -v "$LUA" > /dev/null || { echo "error: test.sh: $LUA is not on PATH"; exit 2; }
+SCR=${1:-$HOME/.aos/scratch/anchor-1213}
+mkdir -p "$SCR" || exit 2
+W=$(mktemp -d "$SCR/test-$(date +%Y%m%d-%H%M%S)-XXXX") || exit 2
+echo "scratch: $W"
+PASS=0; FAIL=0
+ok() { PASS=$((PASS+1)); echo "PASS $1"; }
+no() { FAIL=$((FAIL+1)); echo "FAIL $1${2:+ -- $2}"; }
+RUN="$HERE/run.lua"; EV="$HERE/events"
+
+# J FILE ANCHOR: run one anchor alone on events/FILE.jsonl, keep the JSON lines in $W/j
+J() { "$LUA" "$RUN" --json --only "$2" "$EV/$1.jsonl" > "$W/j" 2> "$W/jerr"; JRC=$?; }
+# E NAME EVENT STATUS [REGEX]: the result for EVENT says STATUS (and its line matches REGEX)
+E() {
+  local line; line=$(grep -E "\"event\":$2,\"layer\"" "$W/j" | head -1)
+  local got; got=$(printf '%s' "$line" | sed -E 's/.*"status":"([a-z]+)".*/\1/')
+  if [ "$got" = "$3" ] && { [ -z "${4:-}" ] || printf '%s' "$line" | grep -Eq -- "$4"; }; then ok "$1"
+  else no "$1" "event $2: want $3${4:+ ~ $4}, got: $(printf '%s' "$line" | cut -c1-300)"; fi
+}
+
+echo "# 1. no-pkill"
+J no-pkill no-pkill
+[ "$JRC" = 1 ] && ok "1.0 exit 1 when something is rejected" || no "1.0 exit code" "rc=$JRC"
+E "1.1 echo \"do not pkill anything\" is data"                 1 matching
+E "1.2 grep pkill file and a # pkill comment are data"          2 matching
+E "1.3 which killall / man pkill are data"                      3 matching
+E "1.4 pkill in a here-document fed to cat is data"             4 matching
+E "1.5 kill PID is allowed"                                     5 matching
+E "1.6 sudo -n pkill: rejected at offset 18, word pkill"        6 rejected '"offset":18,.*"word":"pkill"'
+E "1.7 bash -c 'timeout 3 killall ...': rejected inside sh-c"  7 rejected '"offset":20,.*inside sh-c.*"word":"killall"'
+E "1.8 ... | xargs -r pkill: rejected (behind xargs)"           8 rejected 'behind xargs'
+E "1.9 echo \$(pkill -0 x): rejected inside \$(...)"            9 rejected '"offset":8,.*inside subst'
+E "1.10 a Read event is not a Bash call"                       10 matching
+E "1.11 /usr/bin/pkill: rejected, word is the path"            11 rejected '"word":"/usr/bin/pkill"'
+E "1.12 command -v pkill / type killall are data"              12 matching
+E "1.13 pkill inside quotes of printf and git commit -m"       13 matching
+E "1.14 PostToolUse is not looked at (no second rejection)"    14 matching
+E "1.15 pkill in a here-document fed to bash: rejected"        15 rejected 'inside heredoc-sh'
+grep -q '"event":"end".*"status":"matched"' "$W/j" && grep -q '"bash_calls":13' "$W/j" && ok "1.16 end: matched, 13 Bash calls looked at" || no "1.16 end"
+grep -q '"event":11,.*"segment":5' "$W/j" && ok "1.17 every rejection closes a segment (event 11 is segment 5)" || no "1.17 segments"
+
+echo "# 2. env-clean"
+J env-clean env-clean
+E "2.1 a subagent call with no trigger: idle"                                    1 idle
+E "2.2 unset \$(env|grep AOS) + unset the two names, then aos req: matched"     2 matched '"trigger":"aos"'
+E "2.3 ./eca-llm with nothing cleared: rejected at ./eca-llm, all three named"   3 rejected '"offset":37,.*AOS\*, CLAUDE_CODE_MESSAGING_SOCKET, CLAUDE_CODE_SESSION_ID.*"word":"./eca-llm"'
+E "2.4 AOS_* cleared by name only: rejected, says which"                         4 rejected 'AOS_HOME, AOS_ROOT cleared by name only'
+E "2.5 env -i ... ./kernel in agent-1207: matched"                              5 matched 'AOS\* by env -i'
+E "2.6 unset inside ( ... ) does not reach eca-llm: rejected, AOS* only"         6 rejected 'without clearing AOS\* first'
+E "2.7 cleared after the trigger: rejected at aos (offset 1)"                    7 rejected '"offset":1,'
+E "2.8 trigger names only as data (grep, echo): idle"                            8 idle
+E "2.9 for loop over env|grep AOS + env -u ... claude: matched"                  9 matched 'for loop over env\|grep AOS.*by env -u'
+E "2.10 env -i bash -c 'aos req': matched through the enclosing bash"           10 matched 'on the enclosing bash'
+E "2.11 the main agent (no agent_id): out of scope, idle"                       11 idle '"session":"main"'
+E "2.12 ./run.sh outside agent-1207: not a trigger"                              12 idle
+E "2.13 PostToolUse is not looked at"                                            13 idle
+E "2.14 CLAUDE_CODE_SESSION_ID left: rejected naming only it"                    14 rejected 'without clearing CLAUDE_CODE_SESSION_ID first'
+E "2.15 ./run.sh inside agent-1207: rejected"                                    15 rejected '"word":"./run.sh"'
+grep -q '"checked":10' "$W/j" && ok "2.16 end: matched, 10 triggers checked in the subagent session" || no "2.16 end"
+
+echo "# 3. read-before-submit"
+J read-before-submit read-before-submit
+E "3.1 nothing read yet: idle"                                                   1 idle
+E "3.2 git diff counts only once it ran (PreToolUse): still idle"                3 idle
+E "3.3 after the git diff ran: matching"                                         4 matching
+E "3.4 a Read: matching"                                                         5 matching
+E "3.5 submit of both: matched, payload says read at 4 (git diff) and 5 (Read)" 6 matched '"file":"proto9/x/a.lua","match":"suffix","read_at":4,"via":"git diff".*"read_at":5,"via":"Read".*"submit":6'
+E "3.6 after the submit the reads are used up: idle"                             7 idle
+E "3.7 git diff --stat is not a read"                                            8 idle
+E "3.8 submit by full path to commit-request, file not read: rejected at the file, hint --stat" 9 rejected '"offset":61,.*used --stat.*"word":"proto9/x/c.lua"'
+E "3.9 read after the submit: matching (too late for event 9)"                  10 matching
+E "3.10 edited after the read, then submitted: rejected, says read 10 / edited 11" 12 rejected 'read at event 10 \(Read\) but edited at event 11 \(Edit\)'
+E "3.11 --dry-run is not a submit"                                              13 idle
+E "3.12 cd proto9 && git diff x/d.lua, submit by absolute path: exact"          15 matched '"match":"exact","read_at":14'
+E "3.13 git -C ~/repo/aos diff proto9/y/ covers files under it"                 17 matched '"file":"proto9/y/z/f.lua","match":"suffix","read_at":16'
+E "3.14 a read in another session does not count"                               19 rejected '"session":"s2"'
+E "3.15 --repo known: old/a.lua is not a.lua (exact)"                            21 rejected '"word":"a.lua"'
+E "3.16 repo unknown: old/a.lua passes for a.lua by tail (known false pass)"    23 matched '"match":"suffix"'
+E "3.17 git diff and submit in the same call: rejected (the diff had not run)"  24 rejected '"word":"proto9/x/g.lua"'
+E "3.18 an interrupted git diff is not a read; the reason says so"              26 rejected 'event 25 was interrupted'
+grep '"event":"end"' "$W/j" | grep '"session":"s1"' | grep -q '"unsubmitted":\["/home/u/repo/aos/proto9/x/a.lua (event 18, git diff)"\]' \
+  && ok "3.19 end: matched; a read never submitted is listed, not rejected" || no "3.19 end"
+
+echo "# 4. all three on one stream, order does not matter"
+"$LUA" "$RUN" --ledger "$W/l1" "$EV/mixed.jsonl" > "$W/m1" 2> "$W/e1"; R1=$?
+"$LUA" "$RUN" --reverse --ledger "$W/l2" "$EV/mixed.jsonl" > "$W/m2" 2> "$W/e2"
+"$LUA" "$RUN" --order no-pkill,read-before-submit,env-clean --ledger "$W/l3" "$EV/mixed.jsonl" > "$W/m3" 2> "$W/e3"
+grep -q 'order: env-clean no-pkill read-before-submit' "$W/e1" && grep -q 'order: read-before-submit no-pkill env-clean' "$W/e2" \
+  && ok "4.1 the runs really used different orders" || no "4.1 orders" "$(cat "$W/e1" "$W/e2")"
+cmp -s "$W/m1" "$W/m2" && cmp -s "$W/m1" "$W/m3" && ok "4.2 stdout is the same in three orders" || no "4.2 stdout differs"
+cmp -s "$W/l1" "$W/l2" && cmp -s "$W/l1" "$W/l3" && ok "4.3 the ledger is the same in three orders" || no "4.3 ledger differs"
+[ "$R1" = 1 ] && ok "4.4 exit 1 (something was rejected)" || no "4.4 exit" "rc=$R1"
+n=$(grep -c '"event":3,.*"to":"rejected".*"target":"toolu_mixed_03"' "$W/l1")
+[ "$n" = 2 ] && ok "4.5 event 3: env-clean and no-pkill both reject, both want deny of the same tool_use_id" || no "4.5 same target" "n=$n"
+grep -q '"anchor":"no-pkill","event":8,.*"to":"rejected"' "$W/l1" && grep -q '"anchor":"read-before-submit","event":8,.*"to":"matched"' "$W/l1" \
+  && ok "4.6 event 8: no-pkill rejects the call while read-before-submit says matched (see README c)" || no "4.6 event 8"
+grep -q '"anchor":"no-pkill","event":2,' "$W/l1" && no "4.7 the ledger holds only changes" "no-pkill stayed matching at event 2" || ok "4.7 the ledger holds only changes"
+"$LUA" "$RUN" --json "$EV/mixed.jsonl" 2>/dev/null | grep -c . > "$W/cnt"
+[ "$(cat "$W/cnt")" = $(( 8 * 3 + 2 * 3 )) ] && ok "4.8 one result per anchor per event (8x3) and per session at the end (2x3)" || no "4.8 count" "$(cat "$W/cnt")"
+same=1
+for f in env-clean no-pkill read-before-submit; do
+  "$LUA" "$RUN" --json --only "$f" "$EV/mixed.jsonl" 2>/dev/null > "$W/alone"
+  "$LUA" "$RUN" --json "$EV/mixed.jsonl" 2>/dev/null | grep "^{\"anchor\":\"$f\"" > "$W/together"
+  cmp -s "$W/alone" "$W/together" || same=0
+done
+[ $same = 1 ] && ok "4.9 each anchor says the same alone as with the others" || no "4.9 alone vs together"
+
+echo "# 5. the runner holds anchors to the contract"
+mk() { mkdir -p "$W/bad-$1"; cat > "$W/bad-$1/$1.lua"; }
+mk status <<'L'
+return { name = "status", about = "x", layer = "veto", new = function() return {} end,
+  step = function() return { status = "maybe" } end, finish = function() return { status = "matched", payload = {} } end }
+L
+mk noreason <<'L'
+return { name = "noreason", about = "x", layer = "veto", new = function() return {} end,
+  step = function() return { status = "rejected", reason = { why = "no" } } end, finish = function() return { status = "matched", payload = {} } end }
+L
+mk elsewhere <<'L'
+return { name = "elsewhere", about = "x", layer = "veto", new = function() return {} end,
+  step = function(st, n) return { status = "rejected", reason = { event = n + 1, why = "x" } } end, finish = function() return { status = "matched", payload = {} } end }
+L
+mk openend <<'L'
+return { name = "openend", about = "x", layer = "veto", new = function() return {} end,
+  step = function() return { status = "idle" } end, finish = function() return { status = "matching" } end }
+L
+mk wrongname <<'L'
+return { name = "other", about = "x", layer = "veto", new = function() return {} end, step = function() end, finish = function() end }
+L
+mk nolayer <<'L'
+return { name = "nolayer", about = "x", layer = "top", new = function() return {} end, step = function() end, finish = function() end }
+L
+mk field <<'L'
+return { name = "field", about = "x", layer = "veto", new = function() return {} end,
+  step = function(st, n) return { status = "rejected", reason = { event = n, why = "x", field = "tool_input.command" } } end,
+  finish = function() return { status = "matched", payload = {} } end }
+L
+bad() { "$LUA" "$RUN" --anchors "$W/bad-$2" "$EV/mixed.jsonl" > /dev/null 2> "$W/err"; local rc=$?
+  if [ $rc = 3 ] && grep -Eq -- "$3" "$W/err"; then ok "$1"; else no "$1" "rc=$rc: $(head -2 "$W/err" | tr '\n' '|')"; fi; }
+bad "5.1 a status outside the four"                  status    'anchor status at event 1: status maybe is not'
+bad "5.2 rejected without an event number"           noreason  'rejected needs reason = \{event = number'
+bad "5.3 a rejection pointing at another event"      elsewhere 'must point at this event \(1\), points at 2'
+bad "5.4 finish may not leave it open"               openend   'at end: finish must say matched or rejected, said matching'
+bad "5.5 name must be the file name"                 wrongname 'name is other, must be the file name wrongname'
+bad "5.6 layer must be one of the five"              nolayer   'layer must be veto\|exact\|scored\|fallback\|observe'
+bad "5.7 a reason with a field needs offset and word" field    'also needs offset \(number\) and word \(string\)'
+
+echo "# 6. events file"
+printf '%s\n' '{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"ls"}}' '' '{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"ls"' > "$W/bad1.jsonl"
+"$LUA" "$RUN" "$W/bad1.jsonl" > /dev/null 2> "$W/err"; rc=$?
+[ $rc = 2 ] && grep -q 'line 3: error at byte' "$W/err" && ok "6.1 broken JSON: exit 2, names line 3 (blank lines counted)" || no "6.1" "rc=$rc $(cat "$W/err")"
+printf '%s\n' '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}' > "$W/bad2.jsonl"
+"$LUA" "$RUN" "$W/bad2.jsonl" > /dev/null 2> "$W/err"; rc=$?
+[ $rc = 2 ] && grep -q 'line 1: session_id missing' "$W/err" && ok "6.2 an event without session_id: exit 2, says which field" || no "6.2" "rc=$rc $(cat "$W/err")"
+printf '%s\n' '{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Bash","tool_input":{"command":"echo \"é\\u4e2d\" && pkill x"}}' > "$W/u.jsonl"
+"$LUA" "$RUN" --json "$W/u.jsonl" 2>/dev/null | grep -q '"anchor":"no-pkill".*"word":"pkill"' && ok "6.3 \\u escapes decode; pkill after them is found" || no "6.3"
+"$LUA" -e "package.path='$HERE/lib/?.lua;'..package.path; local j=require('json')
+  local s='{\"a\":[1,2.5,\"x\\\\ny\",true,null],\"b\":{}}'; local v=assert(j.decode(s)); io.write(j.encode(v))" > "$W/rt" 2>&1
+[ "$(cat "$W/rt")" = '{"a":[1,2.5,"x\ny",true,null],"b":{}}' ] && ok "6.4 json round trip" || no "6.4 json" "$(cat "$W/rt")"
+"$LUA" "$RUN" --order no-pkill "$EV/mixed.jsonl" > /dev/null 2> "$W/err"; rc=$?
+[ $rc = 2 ] && grep -q -- '--order must name every anchor' "$W/err" && ok "6.5 --order must be a full permutation" || no "6.5" "rc=$rc"
+
+echo "# 7. the same on every Lua here"
+"$LUA" "$RUN" --json "$EV/mixed.jsonl" > "$W/ref" 2>/dev/null
+for f in no-pkill env-clean read-before-submit; do "$LUA" "$RUN" --json "$EV/$f.jsonl" >> "$W/ref" 2>/dev/null; done
+for L in lua5.4 lua5.1 luajit; do
+  if ! command -v "$L" > /dev/null 2>&1; then echo "SKIP 7 $L: not on PATH"; continue; fi
+  "$L" "$RUN" --json "$EV/mixed.jsonl" > "$W/o-$L" 2>/dev/null
+  for f in no-pkill env-clean read-before-submit; do "$L" "$RUN" --json "$EV/$f.jsonl" >> "$W/o-$L" 2>/dev/null; done
+  cmp -s "$W/ref" "$W/o-$L" && ok "7 $L prints the same as $LUA" || no "7 $L differs from $LUA" "$(diff "$W/ref" "$W/o-$L" | head -3 | tr '\n' '|')"
+done
+
+[ "$FAIL" = 0 ] && rm -rf "$W"
+echo "TOTAL pass $PASS fail $FAIL"
+[ "$FAIL" = 0 ]
