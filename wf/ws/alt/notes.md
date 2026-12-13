@@ -2,7 +2,18 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 08:20　第二個產品＝arcagi；錨交了（最新；壓縮後先讀這段）
+## 2026-12-13 09:30　乙第 ① 筆收工、可以換版；下一件＝「步」的視角（最新；壓縮後或被重起後先讀這段）
+
+- **乙第 ① 筆做完了**：`548ae754d6`（寄件人自己投遞）＋修正 `90288f7202`（品管帽第一輪找到的三個錯：單獨代理字元毒死收件人、reply_to 含 NUL 冒 internal error、寫進 spool 前重新編碼脹大；四個小毛病）。品管帽第二輪（`~/.aos/scratch/qa-1213b/`）：三錯皆修、沒新錯，run.sh 2828／0、webchat 294、aos 108、tool 1077、install 155、test-hire 90。**已寄 main/main「可以換了」**；它等董事長回來才下 `aos9-switch`（他出門、用手機遠端連 main/main，換版會斷）。換版時我會被重起。
+  - 留著的提醒（沒修）：剛好 1 MiB 邊界上的信被拒時訊息略誤導；`mail send` 沒給 `</dev/null` 會等 stdin（舊）；aos 指令遇到非 UTF-8 的 argv 印 UnicodeEncodeError（舊）；`agent.py` 檔頭與 `docs/` 還有舊名 mail-door；信箱裡若「已經有」單獨代理字元，agent 起不來（收信三條路已擋，沒補那兩處）。`agent.py` 動了兩行（存檔保險），已告訴 main/main。
+  - 接著的：乙 ②（`kernns.py` 的 mail 項檢查改看兩個夾、`eca_guard`、`eca-attach` 不信 J 的字）——等 main/main 說 kernns 可以動；③ `aos9-status`（install 是它的檔，先寄信）；④ 條文草稿（mail 0.8.0＋乙合一版；數字進 README）；attacks.md 13～17。
+- **換版後的新排法**（main/main 258 號）：`run/` 只剩 kernel 的根；範本在 `~/aos9/src/<kernel>/`、env 在 `~/aos9/src/<k>.env`、pid 與換版腳本在 `~/aos9/var/`；home＝`home-<日期>`、上一版 `home-backup`；`X/kernel/kill` 這種寫法不通了，要寫 `X/kernel kill`（kernel 0.7.0，一個 sock）。
+- **我的畫面由 main/main 開**（第 522 段；他現在以 main/main 為主要窗口，要他決定的事一律寄 main/main）。畫面開了以後背景子 agent 才不會被一輪結束收掉；沒確定開了之前照舊「留在同一輪等」。
+- **下一件：「這一步讀了／改了／跑了什麼」的視角**（第 522 段「好啊」；做法 `007-lua-lib/view-steps-plan.md`；main/main 265 號點頭，三個條件：兩個檔要有上限（各約 16 MiB、滿了改名留一份）、遮金鑰的規則進 README 且有測試、環境變數的值不記；回報要有實量——每步多幾毫秒、50 步的檔多大；真試後明寫子 agent 的步分不分得出、`--settings` 的 hook 套不套到子 agent）。**還沒派**——畫面開了（或下一輪）就派 opus：動 `ecaa2a.py`＋新檔 `eca-steps-hook`、`ecasteps.py`、`eca-steps-view`＋測試＋README；不交件、我讀了再交；之後真試（haiku、暫存根）、三條錨接上去並排比、品管帽。
+- 他今早另外交給 main/main 的（不是我的工，知道就好）：使用者收信回信的界面（先「main/main 代報代回」、之後寄成真的 email 到他手機；位址只記在本機的環境變數檔，**不可寫進 repo、筆記、信**）。arcagi「先不急」（第 520 段）：`start.md` 留著、對它只讀。
+- 成本帳第 7 列還沒補：昨晚三隻（22＋22＋18 萬）＋今天 sonnet 8、5、18 萬＋品管第二輪；opus 錨 14 萬、乙 29 萬、修正 23 萬。
+
+## 2026-12-13 08:20　第二個產品＝arcagi；錨交了
 
 - **教訓（今早撞兩次）：我現在是沒開畫面在跑，一輪結束背景的子 agent 就被停。**派了背景子 agent 就要留在同一輪等它回來（前景 `until [ -f DONE ]` 迴圈、最長 10 分鐘一次，接著再等），或直接前景派。被停的用 SendMessage 接回（它的對話還在）。
 - **第二個產品**：他定了（第 519 段）「arcagi吧，push不自動」。三遍調查在 `008-second-product/survey.md`；**開工做法 `008-second-product/start.md` 寄了（252 號），等他看過、答五題（第一批用「解那 8 題」行不行／哪一間公司接，我建議 alt 底下開部門／預算／uv sync 連網／舊 aos 往來那套不用）才動**；在那之前對 `~/repo/arcagi` 只讀、不碰 GPU。mecha-battle 已 clone（`~/repo/game_dev/mecha-battle`），沒動過。要注意：arcagi 自己的方向是「更快的 aos 樹、不是解題」，而且底是舊 aos（proto8）。
