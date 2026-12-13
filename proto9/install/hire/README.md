@@ -13,17 +13,19 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 ## 這夾的檔
 
 - `system-simple.md`：職務 prompt 的五段（你是誰與上層／職務／收發信與回報／記憶／不准做的），帶 `{{…}}` 佔位字，第一行是說明、拼的時候拿掉；2.5 KB 內、短句、祈使句。收發信段有看信、回 DONE、回 BLOCKED 各一行可照抄的工具呼叫；工具名依 `--kind` 代進（eca 型是 Claude Code，agent 的工具經 aos-mcp 掛成 `mcp__aos__mail_show` 這種名字；fsm 型直接叫 `mail_show`），所以展開後的 prompt 只講一種。「被叫收尾」只整理自己的 notes.md、cabinet/、status，把 `/tmp/aos9-<kernel>-<部門>-<名字>/` 裡還要的**複製**到 `~/aos9/scratch/` 同名夾（實際路徑是 `ROOT/scratch/aos9-…`，由腳本填；simple 版寫明那是工位、公用櫃與自己的 /tmp 夾以外唯一可寫的地方）並在 notes.md 記一行，回 done，不停也不重起任何東西，停不停由上層決定。兩份都有公用櫃一句（`{{SHARED}}/` 絕對路徑、可讀可寫，別的工位不碰；跨部門的經上層）與暫存檔一句（`Temporary files go in {{TMP}}/ (make it); nowhere else in /tmp.`）。simple 版 Never 段：不讀、不寫、不對別的 agent 的工位或根下指令（找別人只用信）；repo 唯讀，要改就寫信向上層說明。12-12 品管帽以「haiku 會怎麼讀」改字（線 alt-desk-1212b）。
-- `system-normal.md`：普通積木（`--block normal`）的五段，段名與佔位字同上，3.5 KB 內（12-12 為公用櫃與 /tmp 兩句從 3.25 KB 放寬）、寫給 opus 讀。差別：一件任務書一件活；只改任務書列出的檔（要多碰先寄信問上層），不 commit、不 git add、不 push、不刪檔，改動留在 repo 的工作樹，改完回報、上層用 `git diff` 讀過後交件；可以開 Claude 子 agent（Agent 工具、`model` 給 sonnet、不帶 `run_in_background`，一則訊息裡多個呼叫並行；同時最多 `{{SUBMAX}}` 隻，派一批之前在 `status` 寫 `subagents: N running`、回來後寫 `subagents: 0`），子 agent 的任務書要寫只改哪些檔、測試只在暫存夾跑、不碰 `{{ROOT}}`、不 commit；不碰 `{{ROOT}}`（自己的工位、`{{SHARED}}/`、信件工具與 `{{ROOT}}/scratch/` 底下自己的暫存夾除外），測試只在那個暫存夾跑（`~/aos9/scratch/…`）。**它平常沒開畫面（上層開了畫面例外）、走 `claude -p` 一輪一輪跑，一輪結束時還在背景的東西會被停掉或把這一輪卡住**（alt/main 12-12 實測；品管帽讀程式：正常結束不殺，但背景握著輸出管線會卡到逾時），所以子 agent 與測試一律前景、同一輪等全部回來；**每個 Bash 呼叫都給 timeout 參數（最多 600000 ms，Claude Code 的上限）**，一套要在十分鐘內跑完，跑不完的分節跑。同一封信可能送兩次（被切斷的那輪重送）：先看 notes.md、能改的檔的 `git status`／`git diff`、寄件匣，做完了只補寄回覆；每做完一步把進度寫進 notes.md，被切斷後記下哪些沒做完再接著做。`status` 一行的格式寫定：`<部門>/<名字>, reports to <上層>; now: <在做什麼>; subagents: <N> running`。多一行「問上層」的寄信例子（REQUEST，答案以新信回來）。
-- `job-dev-lead.md`：職務範例，開發組的實作主導（普通積木、opus），寫成編號步驟，每做完一步把進度寫進 notes.md（哪一步做完、哪些檔改好了、派過哪些子 agent），重送的同一封信才接得上：讀任務書（六欄，見下面「兩種積木怎麼選」；手上已有一件沒做完的，回 BLOCKED「busy with letter <n>」）→ 缺欄回 BLOCKED → 記進 notes.md 第三行與 `status` → 讀規劃頁與要改的檔 → 不清楚的寄信問上層、不猜，問了就把待答的題記進 notes.md、什麼都不留著跑地結束這一輪，等答案的信來再接 → 分工（自己做或派 sonnet 子 agent）→ 改 → 加測試 → 在 `scratch:` 的 `git archive` 副本蓋上改動，清掉 `AOS_*`、`AOS9_*`（任務書另有說的照任務書），只跑 `tests:` 列的套或節（0 FAIL、不低於基準）；整套 `run.sh`（約 10 分鐘上下）不由主導跑，由上層另派品管帽跑 → 沒有東西還在跑時回 DONE（改了哪些檔各一句、各套數字、`done-when:` 逐項回答、沒做或拿不準的、開了幾隻子 agent；300 字內）。
+- `system-normal.md`：普通積木（`--block normal`，也是 `--block product-lead` 的底）的五段，段名與佔位字同上，3.75 KB 內（12-12 為公用櫃與 /tmp 兩句從 3.25 KB 放寬到 3.5；12-13 加 must-carry 一句與六個 `[[key]]` 記號再放到 3.75；simple 同理 2.5→2.75 KB）、寫給 opus 讀。下面說的「子 agent 用 sonnet」「不 commit」「不寄他的信箱」是**預設**，崗位的旋鈕可以換掉那一句（見「崗位的例外」）。差別：一件任務書一件活；只改任務書列出的檔（要多碰先寄信問上層），不 commit、不 git add、不 push、不刪檔，改動留在 repo 的工作樹，改完回報、上層用 `git diff` 讀過後交件；可以開 Claude 子 agent（Agent 工具、`model` 給 sonnet、不帶 `run_in_background`，一則訊息裡多個呼叫並行；同時最多 `{{SUBMAX}}` 隻，派一批之前在 `status` 寫 `subagents: N running`、回來後寫 `subagents: 0`），子 agent 的任務書要寫只改哪些檔、測試只在暫存夾跑、不碰 `{{ROOT}}`、不 commit；不碰 `{{ROOT}}`（自己的工位、`{{SHARED}}/`、信件工具與 `{{ROOT}}/scratch/` 底下自己的暫存夾除外），測試只在那個暫存夾跑（`~/aos9/scratch/…`）。**它平常沒開畫面（上層開了畫面例外）、走 `claude -p` 一輪一輪跑，一輪結束時還在背景的東西會被停掉或把這一輪卡住**（alt/main 12-12 實測；品管帽讀程式：正常結束不殺，但背景握著輸出管線會卡到逾時），所以子 agent 與測試一律前景、同一輪等全部回來；**每個 Bash 呼叫都給 timeout 參數（最多 600000 ms，Claude Code 的上限）**，一套要在十分鐘內跑完，跑不完的分節跑。同一封信可能送兩次（被切斷的那輪重送）：先看 notes.md、能改的檔的 `git status`／`git diff`、寄件匣，做完了只補寄回覆；每做完一步把進度寫進 notes.md，被切斷後記下哪些沒做完再接著做。`status` 一行的格式寫定：`<部門>/<名字>, reports to <上層>; now: <在做什麼>; subagents: <N> running`。多一行「問上層」的寄信例子（REQUEST，答案以新信回來）。
+- `system-fsm.md`：fsm 型（`--kind fsm`）自己的一份（12-13 線 main-hire-1213；以前 fsm 也用 `system-simple.md`，裡面叫它寫 `/tmp`、scratch、公用櫃，提 Claude 子 agent、畫面，fsm 一樣都做不到）。五段、段名同上、2 KB 內、比 simple 短：明寫它沒有殼、不下指令、只靠工具；`write_file` 只寫得進自己的工位（給相對路徑）；notes.md、cabinet/、status 都用相對路徑；收尾只整理 notes.md 與 status。不提 `/tmp`、scratch、公用櫃、子 agent、畫面、`$AOS_AGENT_SELF`（`test-hire.sh` 11.10 驗）。
+- `must-carry.md`、`must-carry.zh.md`：派工時**每張任務書開頭原樣帶的幾條**（12-13 事故後定的，出處：品管帽最後一節「造危險輸入與下指令的三條」與 arc 主導任務書「每一張…都要帶這幾條」的通用部分）：每個 Bash 先 cd 到自己的暫存夾、不在 repo 裡或它的上層下指令；危險內容用寫檔工具寫；逾時或移到背景的呼叫查還活不活；每個 Bash 先清 `AOS*` 與 Claude Code 的幾個環境變數；只停自己記了 pid 的、不 pkill／killall、不 push、暫存夾外不刪。`aos9-hire must-carry` 印英文那份、`--zh` 印中文那份（都去掉第一行說明），寫任務書的人或工具**用貼的、不用抄的**（今天三張人寫的任務書各漏一條，都是抄的時候漏的）。產品自己的規矩（例如 arc 的「只用 CPU」「做完寫空檔 DONE」）不在這裡，照舊寫在該產品的任務書。simple、normal 的系統字各有一句「你派的子 agent 的任務書開頭原樣帶 `{{MUSTCARRY}}` 的內容」。
+- `job-dev-lead.md`：職務範例，開發組的實作主導（普通積木、opus），寫成編號步驟，每做完一步把進度寫進 notes.md（哪一步做完、哪些檔改好了、派過哪些子 agent），重送的同一封信才接得上：讀任務書（六欄，見下面「兩種積木怎麼選」；手上已有一件沒做完的，回 BLOCKED「busy with letter <n>」）→ 缺欄回 BLOCKED → 記進 notes.md 第三行與 `status` → 讀規劃頁與要改的檔 → 不清楚的寄信問上層、不猜，問了就把待答的題記進 notes.md、什麼都不留著跑地結束這一輪，等答案的信來再接 → 分工（自己做或派子 agent，模型照系統字那句：預設 sonnet，`--sub-model` 可換；12-13 起職務裡不再自己寫 sonnet）→ 改 → 加測試 → 在 `scratch:` 的 `git archive` 副本蓋上改動，清掉 `AOS_*`、`AOS9_*`（任務書另有說的照任務書），只跑 `tests:` 列的套或節（0 FAIL、不低於基準）；整套 `run.sh`（約 10 分鐘上下）不由主導跑，由上層另派品管帽跑 → 沒有東西還在跑時回 DONE（改了哪些檔各一句、各套數字、`done-when:` 逐項回答、沒做或拿不準的、開了幾隻子 agent；300 字內）。
 - `job-chore.md`：職務範例，fsm 型（普通 agent、沒有殼）的雜活工，給 luna 這種弱模型照做的編號步驟（12-13 線 main-fsm-1213；1.7 KB，比 job-recorder 短）：一封信一件活，信的 text 三行 `task:`／`input:`／`output:`（輸入、輸出都在自己的工位裡）→ 讀信 → 缺欄回 BLOCKED → 用 read_file／list_dir 讀 → 自己做（數的要再數一次）→ 分不出來的放進 `unclear`、整件分不出來或要用沒有的東西（指令、網路、工位外的檔）回 BLOCKED，不准猜 → write_file 寫結果 → 回 DONE「done: <輸出檔>」→ notes.md 加一行。只用出廠十支工具（`tool/base`），寫檔只在工位（write_file 本身就只准寫 cwd 底下）。怎麼起、交活、看結果與 token、收掉：[fsm-chore.md](fsm-chore.md)。
 - `fsm-chore.md`：一頁說明「怎麼起一隻 luna 雜活工」（12-13）。
 - `job-recorder.md`：職務範例，thinking 部門的記錄員，寫成給 haiku 照做的編號步驟：窗口來信的欄位（when／where／context／quote／reading／expect）→ 用寫檔工具寫 `quote.json`（不經殼，原話裡的引號、`$`、反斜線不會被吃掉）→ `quotes append < quote.json` → 回段號給寄件人、另一個窗口與上層。要殼跑 `quotes`，所以是 eca 型的職務（fsm 型沒有殼）。system 說 repo 唯讀，職務另寫明 `quotes append` 是它改 repo 的唯一一條路；notes.md 只留 `last appended` 那行與必要的幾行，不記流水帳（12-12 真模型試時它開始每封信加一行 Log）。
 
-`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{SUBMAX}}`（`--sub-max`，1～5，預設 3）、`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{DESK}}`（工位；舊名 `{{FOLDER}}` 照收）、`{{TMP}}`（`/tmp/aos9-<kernel>-<部門>-<名字>`）、`{{SCRATCH}}`（`ROOT/scratch/aos9-<kernel>-<部門>-<名字>`）、`{{NOTES}}`、`{{SHARED}}`（部門公用櫃的絕對路徑 `RUN/<kernel>/desks/<部門>/shared`：`../shared/` 一 cd 就錯，12-12 改）、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。單獨一行的 `{{FRESH}}`：帶 `--fresh-each` 時換成「You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.」，沒帶就整行拿掉。
+`--job` 檔的全文放進第 2 段，跟其他段一起代換佔位字：`{{SUBMAX}}`（`--sub-max`，1～5，預設 3）、`{{REPO}}`（repo 的絕對路徑）、`{{SELF}}`（這隻的根，new 時算好的真路徑）、`{{BOSS}}`、`{{DESK}}`（工位；舊名 `{{FOLDER}}` 照收）、`{{TMP}}`（`/tmp/aos9-<kernel>-<部門>-<名字>`）、`{{SCRATCH}}`（`ROOT/scratch/aos9-<kernel>-<部門>-<名字>`）、`{{NOTES}}`、`{{SHARED}}`（部門公用櫃的絕對路徑 `RUN/<kernel>/desks/<部門>/shared`：`../shared/` 一 cd 就錯，12-12 改）、`{{ROOT}}`、`{{USERBOX}}`、`{{PEERS}}`（`--peer 名字=根` 每個一行「名字: 根」，沒給是 `(none given)`）、`{{MAIL_LS}}`／`{{MAIL_SHOW}}`／`{{MAIL_SEND}}`（依 `--kind` 的信件工具名）、`{{NAME}}`、`{{DEPT}}`、`{{KERNEL}}`、`{{KIND}}`、`{{BLOCK}}`（`simple`／`normal`／`product-lead`）、`{{COMMIT}}`（`--commit` 的 repo，沒有時是 `(none: you commit nowhere)`）、`{{MUSTCARRY}}`（`must-carry.md` 的路徑：裝出來的 home 有它就寫經 `ROOT/home` 的那條，從 repo 跑還是從 home 跑寫出來都一樣，換版時 remake 才不會判成「變了」）。不認得的 `{{…}}` 原樣留著並印 warning；職務檔用了 `{{PEERS}}` 卻沒給 `--peer` 也印 warning。單獨一行的 `{{FRESH}}`：帶 `--fresh-each` 時換成「You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.」，沒帶就整行拿掉。
 
 ## 兩種積木怎麼選
 
-董事長 12-12 第 447 段：簡單積木＝笨模型＋腳本工具；普通積木＝普通模型帶幾個笨模型。`--block` 選哪一種，預設 `simple`（不給就跟以前一樣）。
+董事長 12-12 第 447 段：簡單積木＝笨模型＋腳本工具；普通積木＝普通模型帶幾個笨模型。`--block` 選哪一種，預設 `simple`（不給就跟以前一樣）。第三種 `product-lead`（12-13）是 normal 加一組預設的旋鈕，給產品公司的主導，見下面「崗位的例外」。fsm 不管 `--block`，一律用自己那份 `system-fsm.md`（`--block` 只能是 simple）。
 
 | | `--block simple` | `--block normal` |
 |---|---|---|
@@ -48,6 +50,50 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 
 缺一欄或空的，它回 BLOCKED「work order lacks: …」。環境（PATH、`LC_ALL` 等）照品管帽子的寫法寫進 `tests:` 或 `scratch:` 那幾行；沒寫的，主導跑測試前清掉 `AOS_*`、`AOS9_*`。
 
+## 崗位的例外：旋鈕（12-13，線 main-hire-1213）
+
+**為什麼**：12-13 第二個產品（arc 公司）的主導撞到三次「系統字跟任務書打架，員工聽系統字的」：系統字說子 agent 一律 sonnet（任務書說解題的用 opus）、不准寄董事長的信箱（老闆另外同意為它開了窄口）、不准 commit（任務書說只有它把驗過的改動 commit 進產品 repo）。任務書用文字去跟系統字吵會輸。做法：**通用規矩照舊有預設；哪幾條被這個崗位蓋過，記在僱用紀錄（`.hire`），由 aos9-hire 把系統字生成成不打架的樣子**——被蓋過的那句**換掉**，不是後面再加一句相反的；系統字最前面多一小段機器寫的「這個崗位跟通用規矩不同的地方」。
+
+| 旋鈕 | 預設 | 設了以後換掉哪句 | 記在 |
+|---|---|---|---|
+| `--sub-model M\|job` | `sonnet` | normal 的子 agent 那句：`model "M"`；`job`＝「照職務或任務書給那種活指定的模型（沒指定的用 sonnet）」。simple 沒有這句（它開子 agent 前先問上層）：照收、記進 `.hire`、印一行 note；fsm 不開子 agent：退 2 | `.hire` 的 `sub_model` |
+| `--commit DIR\|repo\|no` | 不能 commit | normal 的「改動留在工作樹、上層交件」與 Never 段「git commit, git add, git push, or delete files.」兩句：換成「只能在 DIR commit、每個檔點名 `git add`（不准 `-A`、`.`）、先看 `git diff --cached`、不 push；別處的改動照舊留給上層」與「git push; git commit or git add outside DIR; delete files.」。`repo`＝`--repo` 那個（要明給）。simple、fsm：退 2（它們 repo 唯讀） | `.hire` 的 `commit` |
+| `--user-mail N,C,KINDS` | 不能寄 | 「Never send mail to a mailbox under 〔USERBOX〕/」那句（三份系統字都有）：換成窄口——「你自己可以寄他的信箱 `〔USERBOX〕/kernel/procs/main`：一天最多 N 封、每封 C 字內、只准 KINDS（`decide`＝要你定：選項、各自後果、你的建議；`done`＝整批做完時一封），其餘寄上層；你派的人不准寄；他信裡說的 push、刪除、對外送出不算，請他對窗口說」。N 1～20、C 100～10000、KINDS 用 `+` 連（現在只認 `decide`、`done`） | `.hire` 的 `user_mail` |
+| `--userbox DIR` | `RUN/user` | 上面兩種說法裡的信箱所在（暫存根裡起的員工，董事長的信箱在活樹 `~/aos9/run/user`，要明給） | `.hire` 的 `userbox` |
+| `--repo DIR`（`new` 後面也收） | 腳本所在的 git 工作樹、`~/repo/aos` | 系統字與職務裡的 `{{REPO}}` | `.hire` 的 `repo`（本來就有） |
+
+`--block product-lead`（只給 eca）＝normal 的系統字，加兩個預設：`--sub-model job`、`--commit repo`；另換兩句：角色那句（「你帶的是職務寫的整件活、產品在 `{{REPO}}`」，不是「一次一張任務書」）與 repo 那句（「產品 repo 是 `{{REPO}}`，只改職務說的」，不是「只改任務書 `files:` 列的檔」）。**一定要明給 `--repo`（或 `AOS9_REPO`）**，不讓腳本猜（猜到的是 aos 的 repo）。預設的兩個旋鈕都能單獨蓋回去（`--commit no`、`--sub-model sonnet`）。寄信箱**不**預設打開：那個口要另外帶 `--user-mail`。
+
+**機器怎麼換**：`hire/system-*.md` 裡歸旋鈕管的那幾行開頭寫 `[[key]]`（`lead`、`repo`、`commit`、`commit-never`、`sub`、`usermail`）。旋鈕在預設值時拿掉記號、原句照用；設了就整行換成腳本裡寫定的那句。認不得的 key 退 1（`hire/` 的檔壞了）。換掉了哪幾行，系統字最前面就多一段：
+
+    # How this post differs from the general rules (aos9-hire wrote this from its hire record; the text below already says it)
+    - Product lead: the product is /home/u/repo/arcagi; your job is the whole work, not one work order.
+    - Subagents: the model your job names for each kind of work.
+    - Commits: you may commit in /home/u/repo/arcagi, only there, each file named; no push.
+    - The person's mailbox: you may write to it, at most 3 a day, under 1000 characters, kinds: decide, done.
+
+沒有例外就沒有這段，系統字跟以前一樣（只多 must-carry 那一句）。`new` 一律印一行 `aos9-hire: exceptions to the general rules: <…>`（沒有就 `none`）；帳上 `hired` 那行多一欄 `exceptions`（例 `["sub-model opus", "commit /home/u/repo/arcagi"]`；沒有例外不寫這欄）。
+
+**不會掉**：旋鈕記在 `.hire`，`remake`（換版時 `aos9-switch templates` 叫的）、`reseat --model`（照 `.hire` 重做範本再 `agent system set`）、`move-desk` 都照 `.hire` 重生系統字；`reseat` 那行帳照抄上一行的 `exceptions`。12-13 以前的 `.hire` 沒有這幾欄：照預設讀（product-lead 的照它的預設）。同名再 `new` 時帳上已有開著的那行、不再多寫一行，所以改了旋鈕以 `.hire` 為準（帳上那行是起的時候的）。
+
+**還是只靠 prompt**：一天幾封、幾個字、「只在 DIR commit」都沒有程式擋（跟「別人的工位不碰」一樣，namespace 沒做）。
+
+### 例子：產品公司的主導怎麼起
+
+arc 公司（產品 `~/repo/arcagi`）的主導：opus 的 eca、子 agent 照任務書（解題 opus、品管 sonnet）、只在 arcagi commit、老闆另外同意的窄口（一天 3 封、千字、只准「要你定」「做完了」）。公司起在暫存根 `~/aos9/scratch/arc` 時，董事長的信箱在活樹，所以 `--userbox` 要明給：
+
+```sh
+H=~/repo/aos/proto9/install/aos9-hire        # 或那個根裝好的 bin/aos9-hire
+R=~/aos9/scratch/arc; U=$R/run/main; ALT=$HOME/aos9/run/alt/kernel/procs/repo-aos/kernel/procs/main
+$H --root $R new --kernel main --under $U --dept arcagi --name lead \
+   --block product-lead --repo ~/repo/arcagi --model opus \
+   --user-mail 3,1000,decide+done --userbox $HOME/aos9/run/user \
+   --job ~/aos9/persist/company/tasks/008-second-product/lead-job.md --boss $ALT --peer alt/main=$ALT
+# 先不帶 --go 看一眼 ROOT/src/main/arcagi-lead/agent/system.md 的開頭那段，再帶 --go 起
+```
+
+任務書裡「蓋過系統字」的那幾段（子 agent 的模型、能不能 commit、寄信箱的條件）就可以拿掉，只留產品自己的規矩。派工時任務書開頭貼 `aos9-hire must-carry` 的輸出。
+
 ## 放在哪
 
 | 東西 | 位置 | 誰寫 |
@@ -70,7 +116,7 @@ proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs
 
 ### `.from` 與 `.hire`
 
-範本旁兩個小檔：`<範本夾>.from` 照 `aos9-switch mark` 的格式（eca 型兩行 `from eca-claude`、`notes <notes.md 的絕對路徑>`；fsm 型只有 `from alice`，因為 alice 沒有 `notes_path`，記了筆記 `templates` 會拒絕），`<範本夾>.hire` 是一行 JSON，記這次給的全部參數（`at`、`from`、`home`、`kind`、`block`、`sub_max`、`model`、`llm`（做出來的那行）、`llm_given`（是不是 `--llm` 給的）、`tools`、`fresh_each`、`kernel`、`under`、`dept`、`name`、`boss`、`peers`、`repo`、`root`、`job`、`cwd`、`notes`，繼承時多 `inherited`；`remake` 後多 `remade`）。12-12 以前的 `.hire` 沒有 `tools`、`fresh_each`、`llm_given`：照常讀，當成「沒給 `--llm`、預設工具、不帶 `--fresh-each`」，`remake` 印一行 note。
+範本旁兩個小檔：`<範本夾>.from` 照 `aos9-switch mark` 的格式（eca 型兩行 `from eca-claude`、`notes <notes.md 的絕對路徑>`；fsm 型只有 `from alice`，因為 alice 沒有 `notes_path`，記了筆記 `templates` 會拒絕），`<範本夾>.hire` 是一行 JSON，記這次給的全部參數（`at`、`from`、`home`、`kind`、`block`、`sub_max`、`model`、`llm`（做出來的那行）、`llm_given`（是不是 `--llm` 給的）、`tools`、`fresh_each`、`sub_model`、`commit`、`user_mail`、`userbox`（崗位的旋鈕，12-13）、`kernel`、`under`、`dept`、`name`、`boss`、`peers`、`repo`、`root`、`job`、`cwd`、`notes`，繼承時多 `inherited`；`remake` 後多 `remade`）。12-12 以前的 `.hire` 沒有 `tools`、`fresh_each`、`llm_given`：照常讀，當成「沒給 `--llm`、預設工具、不帶 `--fresh-each`」，`remake` 印一行 note。
 
 寫 `.from` 是因為 `aos9-switch templates` 對「有 `.exec`、沒 `.from`」的範本會報 error、退 1，`all` 就停在重起之前。**換版時 `templates` 遇到旁邊有 `.hire` 的範本，不照 `.from` 從 home 重抄（那會變回通用的：五段 prompt、`--model` 不見，fsm 變回 alice；12-12 記錄員實際被蓋過），改叫新 home 的 `aos9-hire remake <範本> --from-home <新 home>`**：來自 hire 的部分（職務、模型、工具、`--fresh-each`、peers、上層）照 `.hire`，來自安裝版的部分（eca-claude／alice 的檔、`hire/` 的兩份 system、llm 行的底）用新的；舊的一份照樣留成 `.old-<時間>`。做不了（新 home 的 aos9-hire 沒有 remake、職務檔不見了、工位還在舊位置）就**原樣留著**並印一行 warning，不算錯。**跑著或停著的員工不受影響**：agent 的 system、llm、工具、hook 存在它自己根底下的 `agent/save.json`，再起來時蓋過範本（`test-hire.sh` 第 6 節驗過）。
 
@@ -81,7 +127,7 @@ proc id＝範本夾的名字 `<部門>-<名字>`，根是 `<上層>/kernel/procs
     {"at": "2026-12-12T05:29:23Z", "root": "<上層>/kernel/procs/think-rec", "kind": "eca", "block": "simple", "model": "haiku",
      "dept": "think", "name": "rec", "kernel": "main", "by": "shell", "state": "hired"}
 
-- `kind`：`eca`、`fsm`；之後子 agent 的 hook 寫 `subagent`。`block`：`simple`、`normal`（`new` 寫的行才有）。`by`：`$AOS_AGENT_SELF`，殼裡叫的寫 `shell`。
+- `kind`：`eca`、`fsm`；之後子 agent 的 hook 寫 `subagent`。`block`：`simple`、`normal`、`product-lead`（`new` 寫的行才有）。`exceptions`：崗位的旋鈕不在預設的那幾個（見「崗位的例外」；沒有就沒這欄）。`by`：`$AOS_AGENT_SELF`，殼裡叫的寫 `shell`。
 - `state`：`hired`（`new`）、`parked`（`park`）、`reseated`（`reseat`）、`closed`（`fire`）。同一個 `root` 以最後一行為準；不是 `closed` 的算「開著」（`parked` 也算）。
 - 不帶 `--go` 時 `root` 是將來的根；`--go` 寫的是 kernel 真的回的根。同一個根已經開著時，再 `new` 不多寫一行。
 - 只記不擋：`--limit N` 超過時印一行 warning，照樣做。

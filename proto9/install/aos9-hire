@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # aos9-hire: starts one employee (a simple or normal aos agent with its own desk, job prompt and model) under a kernel of an aos9 root, and keeps the slots ledger.
 # usage: aos9-hire [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
-#   new (or hire) --kernel K --under U --dept D --name N --job FILE [--kind eca|fsm] [--block simple|normal]
-#       [--sub-max N] [--model M] [--llm LINE] [--tools LIST] [--fresh-each] [--from D2/N2 --take FILES|all]
-#       [--boss B] [--peer NAME=ROOT]... [--limit N] [--go]
+#   new (or hire) --kernel K --under U --dept D --name N --job FILE [--kind eca|fsm]
+#       [--block simple|normal|product-lead] [--sub-max N] [--model M] [--llm LINE] [--tools LIST] [--fresh-each]
+#       [--sub-model M|job] [--commit DIR|repo|no] [--user-mail N,C,KINDS] [--userbox DIR] [--repo DIR]
+#       [--from D2/N2 --take FILES|all] [--boss B] [--peer NAME=ROOT]... [--limit N] [--go]
 #            makes the employee's desk RUN/K/desks/D/N/ (its cwd: notes.md, cabinet/, status; kept when there; beside
 #            the proc roots, not in one) and the department's shared cabinet RUN/K/desks/D/shared/ (empty; kept),
 #            its own template ROOT/src/K/D-N (12-13; one still at the place before, RUN/src/D-N for main or
 #            RUN/src-K/D-N, is used there until aos9-switch migrate moves it) from ROOT/home/src/eca-claude
 #            (eca, the default) or ROOT/home/src/alice (fsm: the ten base tools, no kernel), with agent/system.md made
-#            of hire/system-<block>.md and the job file, notes_path, agent/llm (+ --model M, or --llm LINE as it is),
+#            of hire/system-<block>.md (fsm: hire/system-fsm.md; product-lead: system-normal.md) and the job file,
+#            with the post's knobs put in (below), notes_path, agent/llm (+ --model M, or --llm LINE as it is),
 #            beside it <template>.from (aos9-switch mark's lines) and <template>.hire (one line of JSON: all it was
 #            given), and a line in ROOT/persist/K/slots.jsonl. --go also writes the desk's occupant.json
 #            {"root", "kind", "model", "since", "state": "seated"}.
@@ -41,8 +43,21 @@
 #            subagent) or normal (a lead: changes the repo files its work order lists, with Claude subagents on
 #            sonnet, at most --sub-max N (1-5) at once, default 3; never commits; eca only). The block goes into
 #            .hire and the ledger line; --sub-max with simple is kept there too, with a note that it is not used.
+#            product-lead (eca only): normal with two knobs preset -- --sub-model job, --commit repo -- and its own
+#            role line; it needs the product's repo given (--repo or AOS9_REPO), not guessed.
+#            The post's knobs (its exceptions to the general rules; each one alone, or preset by product-lead):
+#            --sub-model M|job: the model of its Claude subagents (default sonnet; job = the one its job names);
+#            --commit DIR|repo|no: it may commit in DIR only (repo = the --repo; default no, product-lead repo);
+#            --user-mail N,C,KINDS: it may write to the person's mailbox USERBOX/kernel/procs/main, N letters a day,
+#            each under C characters, KINDS among decide, done, joined by + (default: never); --userbox DIR: where
+#            the person's mailboxes are (default RUN/user). A line of the system text that a knob governs is
+#            marked [[key]] in hire/system-*.md: it is replaced (not followed by its opposite), and the text then
+#            starts with a few lines saying how this post differs. The knobs go into .hire (sub_model, commit,
+#            user_mail, userbox) and the ledger line ("exceptions"), so remake, reseat and a switch keep them.
+#            --sub-model with simple: kept, with a note (it asks first); --sub-model with fsm, --commit with
+#            simple or fsm: refused, exit 2. --repo DIR may also come after new.
 #            The texts' {{...}}: ROOT, REPO, SELF (its root), BOSS, DESK (= FOLDER), NOTES, SHARED (RUN/K/desks/D/shared,
-#            absolute), USERBOX, PEERS, NAME, DEPT,
+#            absolute), USERBOX, PEERS, NAME, DEPT, BLOCK, COMMIT, MUSTCARRY (hire/must-carry.md, through ROOT/home),
 #            KERNEL, KIND, SUBMAX, TMP (/tmp/aos9-K-D-N), SCRATCH (ROOT/scratch/aos9-K-D-N), MAIL_LS, MAIL_SHOW,
 #            MAIL_SEND (its mail tools' names: eca mcp__aos__mail_..., fsm mail_...), in the job file too; a line
 #            {{FRESH}} is the --fresh-each sentence (gone without it); any other {{...}} is left as it is, with a warning.
@@ -79,6 +94,8 @@
 #            home of the root read from DIR when DIR has it: homes are renamed at a switch): nothing else is
 #            written or started (aos9-switch templates uses it)
 #   slots [--kernel K]     the open lines of the ledger (the last line of each root is not "closed"), one a line
+#   must-carry [--zh]      prints the rules every brief handed down carries at its top, word for word
+#            (hire/must-carry.md; --zh: hire/must-carry.zh.md); needs no root
 # env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (= --repo: the repo named in the job
 #      prompt; neither given: the git work tree this script is in; not in one (an installed home): ~/repo/aos with a
 #      "note:" line; no ~/repo/aos either: new refuses, give --repo), AOS_AGENT_SELF (written as "by" in the ledger;
@@ -112,7 +129,18 @@ WRAP_UP = ('Wrap up (from your boss): write where this job stands into your note
            'then answer with one line: done')
 FIRST = 'You are the new occupant of this desk: read notes.md and cabinet/ first.'
 FRESH = 'You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.'
-TOOLS = {'simple': 'Bash,Read,Write,Edit', 'normal': 'Bash,Read,Write,Edit,Glob,Grep,Agent'}   # --tools by --block
+TOOLS = {'simple': 'Bash,Read,Write,Edit', 'normal': 'Bash,Read,Write,Edit,Glob,Grep,Agent',
+         'product-lead': 'Bash,Read,Write,Edit,Glob,Grep,Agent'}   # --tools by --block
+BLOCKS = ('simple', 'normal', 'product-lead')
+# the post's knobs (12-13, line main-hire-1213: three times a job file lost to the system text it argued with)
+SUB_MODEL_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')     # fullmatch
+USER_MAIL_RE = re.compile(r'([0-9]+),([0-9]+),([a-z]+(?:\+[a-z]+)*)')    # fullmatch: N,C,KIND+KIND
+USER_MAIL_KINDS = {'decide': '"decide" (a choice only he can make: the options, what each leads to, your pick)',
+                   'done': '"done" (one letter when the whole work is finished)'}
+KNOB_LINE_RE = re.compile(r'\[\[([a-z-]+)\]\] ?(.*)')        # fullmatch on a line of hire/system-*.md
+KNOB_KEYS = ('lead', 'repo', 'commit', 'commit-never', 'sub', 'usermail')
+EXC_HEAD = ("# How this post differs from the general rules (aos9-hire wrote this from its hire record; the text "
+            "below already says it)")
 TOOLS_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]*(,[A-Za-z][A-Za-z0-9_]*)*$')
 KNOWN_TOOLS = ('Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Agent', 'WebFetch', 'WebSearch', 'NotebookEdit',
                'TodoWrite', 'default')    # claude --help lists none; a name not here: a warning, taken all the same
@@ -483,11 +511,104 @@ def peers_text(peers):
     return '\n'.join(f'{n}: {r}' for n, r in peers) if peers else '(none given)'
 
 
+def system_file(a):
+    """The hire/ file the system text is made of: system-fsm.md for an fsm, system-normal.md for product-lead."""
+    if a['kind'] == 'fsm':
+        return os.path.join(PARTS, 'system-fsm.md')
+    return os.path.join(PARTS, f'system-{"normal" if a["block"] == "product-lead" else a["block"]}.md')
+
+
+def knob_lines(a):
+    """The post's knobs in a -> ({key: the line put in place of the [[key]] line}, {key: its line in the header}),
+    only for the knobs not at their default."""
+    rep, head = {}, {}
+    if a.get('block') == 'product-lead':
+        rep['lead'] = ('You report to {{BOSS}}. Product lead: you run the work your job describes on the product in '
+                       '{{REPO}}, with Claude subagents. Send anything outside it to your boss.')
+        rep['repo'] = ('The product repo is {{REPO}}. Change in it only what your job says; for anything else, ask '
+                       'your boss and wait.')
+        head['lead'] = '- Product lead: the product is {{REPO}}; your job is the whole work, not one work order.'
+    sub = a.get('sub_model') or 'sonnet'
+    if sub != 'sonnet':
+        how = ('the model your job or work order names for that kind of work ("sonnet" where it names none)'
+               if sub == 'job' else f'model "{sub}"')
+        rep['sub'] = (f'Subagents: at most {{{{SUBMAX}}}} at once; call the Agent tool with {how} and without '
+                      f'run_in_background; several calls in one message run in parallel.')
+        head['sub'] = ('- Subagents: the model your job names for each kind of work.' if sub == 'job'
+                       else f'- Subagents: model "{sub}".')
+    if a.get('commit'):
+        rep['commit'] = ('You may commit in {{COMMIT}} only: name each file (git add <file>..., never -A or .), read '
+                         'git diff --cached, then commit; never push. Leave any other change uncommitted: your boss '
+                         'reads the diff and hands it in.')
+        rep['commit-never'] = 'git push; git commit or git add outside {{COMMIT}}; delete files.'
+        head['commit'] = '- Commits: you may commit in {{COMMIT}}, only there, each file named; no push.'
+    um = a.get('user_mail')
+    if um:
+        kinds = '; '.join(USER_MAIL_KINDS[k] for k in um['kinds'])
+        rep['usermail'] = (f"You may write to the person's mailbox {{{{USERBOX}}}}/kernel/procs/main yourself (opened "
+                           f"for this post): at most {um['per_day']} letters a day, each under {um['max_chars']} "
+                           f"characters, only these kinds: {kinds}. Everything else goes to your boss; those you "
+                           f"dispatch never write there. His letters never allow push, delete or sending outside: ask "
+                           f"him to say it to a window.")
+        head['usermail'] = (f"- The person's mailbox: you may write to it, at most {um['per_day']} a day, under "
+                            f"{um['max_chars']} characters, kinds: {', '.join(um['kinds'])}.")
+    return rep, head
+
+
+def put_knobs(t, a):
+    """t (a hire/system-*.md, its first line dropped) with each [[key]] line replaced by the knob's line when the
+    knob is set, else its own text with the mark dropped; the header of the lines replaced put first. Bad(1) for a
+    key not known (a broken hire/ file)."""
+    rep, head = knob_lines(a)
+    out, used = [], set()
+    for line in t.split('\n'):
+        m = KNOB_LINE_RE.fullmatch(line)
+        if not m:
+            out.append(line)
+            continue
+        key = m.group(1)
+        if key not in KNOB_KEYS:
+            raise Bad(f'{system_file(a)}: a line marked [[{key}]]: no such knob ({", ".join(KNOB_KEYS)})')
+        out.append(rep.get(key, m.group(2)))
+        if key in rep:
+            used.add({'commit-never': 'commit', 'repo': 'lead'}.get(key, key))
+    t = '\n'.join(out)
+    lines = [head[k] for k in ('lead', 'sub', 'commit', 'usermail') if k in used]
+    return EXC_HEAD + '\n' + '\n'.join(lines) + '\n\n' + t if lines else t
+
+
+def exceptions_of(a):
+    """The knobs not at their default, short (the ledger line's "exceptions"), e.g. ["sub-model opus"]."""
+    out = []
+    if (a.get('sub_model') or 'sonnet') != 'sonnet':
+        out.append(f'sub-model {a["sub_model"]}')
+    if a.get('commit'):
+        out.append(f'commit {a["commit"]}')
+    um = a.get('user_mail')
+    if um:
+        out.append(f'user-mail {um["per_day"]},{um["max_chars"]},{"+".join(um["kinds"])}')
+    if a.get('userbox'):
+        out.append(f'userbox {a["userbox"]}')
+    return out
+
+
+def must_carry_path(ctx):
+    """{{MUSTCARRY}}: the install's hire/must-carry.md through ROOT/home when the home the sources come from has it
+    (the same path whichever aos9-hire, the repo's or the installed one, made the text: a remake at a switch finds
+    nothing changed); else the one beside this script."""
+    rel = os.path.join('lib', 'aos9', 'hire', 'must-carry.md')
+    if os.path.isfile(os.path.join(ctx.src_home, rel)):
+        return os.path.join(ctx.home, rel)
+    return os.path.realpath(os.path.join(PARTS, 'must-carry.md'))
+
+
 def system_text(a, job, folder, boss, repo, userbox, self_root):
-    """The system text: hire/system-<block>.md (its first line dropped) with the job in it, the {{...}} put in (the
-    job's too). Warns of any {{...}} left, and of {{PEERS}} in the job with no --peer."""
-    with open(os.path.join(PARTS, f'system-{a["block"]}.md'), encoding='utf-8') as fh:
+    """The system text: hire/system-<block>.md (system-fsm.md for an fsm; its first line dropped) with the post's
+    knobs put in (put_knobs), the job in it, the {{...}} put in (the job's too). Warns of any {{...}} left, and of
+    {{PEERS}} in the job with no --peer."""
+    with open(system_file(a), encoding='utf-8') as fh:
         t = fh.read().split('\n', 1)[1].lstrip('\n')      # the first line says what the file is
+    t = put_knobs(t, a)
     if '{{PEERS}}' in job and not a['peers']:
         warn('the job file uses {{PEERS}} but no --peer was given: it reads "(none given)"')
     t = t.replace('{{JOB}}', job.rstrip('\n'))
@@ -500,7 +621,9 @@ def system_text(a, job, folder, boss, repo, userbox, self_root):
             'NOTES': os.path.join(folder, 'notes.md'), 'SHARED': os.path.join(os.path.dirname(folder), 'shared'),
             'REPO': repo, 'USERBOX': userbox, 'ROOT': a['root_dir'],
             'SELF': self_root, 'PEERS': peers_text(a['peers']), 'SUBMAX': str(a['sub_max']),
-            'MAIL_LS': mt + 'ls', 'MAIL_SHOW': mt + 'show', 'MAIL_SEND': mt + 'send'}
+            'MAIL_LS': mt + 'ls', 'MAIL_SHOW': mt + 'show', 'MAIL_SEND': mt + 'send',
+            'COMMIT': a.get('commit') or '(none: you commit nowhere)', 'BLOCK': a['block'],
+            'MUSTCARRY': a.get('mustcarry') or os.path.join(PARTS, 'must-carry.md')}
     t = re.sub(r'\{\{([A-Z_]+)\}\}', lambda m: vals.get(m.group(1), m.group(0)), t)
     left = sorted(set(re.findall(r'\{\{[^{}\n]*\}\}', t)))
     if left:
@@ -678,6 +801,75 @@ def put_root(paths, old, new):
             warn(f'cannot write the root {new} into {p}: {e}')
 
 
+# ----- the post's knobs -----
+def check_knobs(ctx, a):
+    """new: the knobs as given (Bad(2) when one is bad or does not go with the kind or block); --user-mail made a
+    dict. --commit repo and product-lead need the repo given (--repo or AOS9_REPO): a guessed one may be the aos
+    repo."""
+    sub, com, um, box = a['sub_model'], a['commit'], a['user_mail'], a['userbox']
+    if sub is not None:
+        if not SUB_MODEL_RE.fullmatch(sub) or len(sub) > NAME_MAX:
+            raise Bad(f'--sub-model {shown(sub)}: one model name (sonnet, opus, haiku, fable, ...) or job (the one '
+                      f'its job names)', 2)
+        if a['kind'] == 'fsm':
+            raise Bad('--sub-model is for an eca: an fsm starts no subagents', 2)
+        if a['block'] == 'simple':
+            note(f'--sub-model {sub} is not used by --block simple (it asks its boss before a subagent; kept in '
+                 f'.hire only)')
+    if com is not None:
+        if com not in ('no', 'repo') and (not com.startswith('/') or re.search(r'\s', com)):
+            raise Bad(f'--commit {shown(com)}: an absolute path without white space, repo (the --repo) or no', 2)
+        if com != 'no' and (a['kind'] == 'fsm' or a['block'] == 'simple'):
+            raise Bad(f'--commit is for --block normal or product-lead (a simple employee or an fsm leaves the repo '
+                      f'read only), not {a["block"]} {a["kind"]}', 2)
+    if (com == 'repo' or a['block'] == 'product-lead') and not ctx.repo:
+        raise Bad(f'{"--block product-lead" if a["block"] == "product-lead" else "--commit repo"} needs the '
+                  f"product's repo given: --repo DIR (or AOS9_REPO), not guessed", 2)
+    if um is not None:
+        m = USER_MAIL_RE.fullmatch(um)
+        kinds = m.group(3).split('+') if m else []
+        odd = [k for k in kinds if k not in USER_MAIL_KINDS]
+        if not m or odd or not 1 <= int(m.group(1)) <= 20 or not 100 <= int(m.group(2)) <= 10000:
+            raise Bad(f'--user-mail {shown(um)}: N,C,KINDS -- N letters a day (1-20), each under C characters '
+                      f'(100-10000), KINDS among {", ".join(USER_MAIL_KINDS)} joined by + (e.g. 3,1000,decide+done)'
+                      + (f'; not known: {", ".join(odd)}' if odd else ''), 2)
+        a['user_mail'] = {'per_day': int(m.group(1)), 'max_chars': int(m.group(2)),
+                          'kinds': list(dict.fromkeys(kinds))}
+    if box is not None:
+        if not box.startswith('/') or re.search(r'\s', box):
+            raise Bad(f'--userbox {shown(box)}: an absolute path without white space', 2)
+        a['userbox'] = os.path.normpath(box)
+
+
+def resolve_knobs(a, repo):
+    """The knobs as they apply, with the block's defaults (product-lead: sub_model job, commit the repo): sub_model a
+    word, commit a path or None. -> a."""
+    lead = a['block'] == 'product-lead'
+    a['sub_model'] = a['sub_model'] or ('job' if lead else 'sonnet')
+    c = a['commit']
+    a['commit'] = (repo if lead else None) if c is None else None if c == 'no' else repo if c == 'repo' else \
+        os.path.normpath(c)
+    if a['commit'] and not os.path.exists(os.path.join(a['commit'], '.git')):
+        warn(f'--commit {a["commit"]}: no git work tree there now')
+    return a
+
+
+def knobs_of_hire(rec):
+    """The knobs of a .hire record (one from before 12-13 has none: the block's defaults; a product-lead without
+    commit: its repo)."""
+    lead = rec.get('block') == 'product-lead'
+    sub = rec.get('sub_model') if isinstance(rec.get('sub_model'), str) and rec.get('sub_model') else \
+        ('job' if lead else 'sonnet')
+    com = rec['commit'] if 'commit' in rec else (rec.get('repo') if lead else None)
+    um = rec.get('user_mail')
+    if not (isinstance(um, dict) and isinstance(um.get('kinds'), list) and um['kinds']
+            and all(k in USER_MAIL_KINDS for k in um['kinds'])):
+        um = None
+    box = rec.get('userbox') if isinstance(rec.get('userbox'), str) and rec.get('userbox') else None
+    return {'sub_model': sub, 'commit': com if isinstance(com, str) and com else None, 'user_mail': um,
+            'userbox': box}
+
+
 # ----- the steps -----
 def take(args, i, flag):
     if i + 1 >= len(args):
@@ -687,14 +879,21 @@ def take(args, i, flag):
 
 def s_new(ctx, args):
     a = {'kind': 'eca', 'block': 'simple', 'sub_max': '3', 'model': None, 'llm': None, 'boss': None, 'limit': None,
-         'go': False, 'peers': [], 'tools': None, 'fresh_each': False, 'from': None, 'take': None}
+         'go': False, 'peers': [], 'tools': None, 'fresh_each': False, 'from': None, 'take': None,
+         'sub_model': None, 'commit': None, 'user_mail': None, 'userbox': None}
     keys = {'--kernel': 'kernel', '--under': 'under', '--dept': 'dept', '--name': 'name', '--job': 'job',
             '--kind': 'kind', '--block': 'block', '--sub-max': 'sub_max', '--model': 'model', '--llm': 'llm',
-            '--boss': 'boss', '--limit': 'limit', '--tools': 'tools', '--from': 'from', '--take': 'take'}
+            '--boss': 'boss', '--limit': 'limit', '--tools': 'tools', '--from': 'from', '--take': 'take',
+            '--sub-model': 'sub_model', '--commit': 'commit', '--user-mail': 'user_mail', '--userbox': 'userbox'}
     i = 0
     while i < len(args):
         if args[i] in keys:
             a[keys[args[i]]] = take(args, i, args[i])
+            i += 2
+        elif args[i] == '--repo':
+            ctx.repo, ctx.repo_from = take(args, i, '--repo'), '--repo'
+            if not ctx.repo:
+                raise Bad('--repo takes a path', 2)
             i += 2
         elif args[i] == '--peer':
             v = take(args, i, '--peer')
@@ -723,15 +922,16 @@ def s_new(ctx, args):
             raise Bad(f'--{k} {shown(a[k])}: {why}', 2)
     if a['kind'] not in ('eca', 'fsm'):
         raise Bad(f'--kind {a["kind"]!r}: eca or fsm', 2)
-    if a['block'] not in ('simple', 'normal'):
-        raise Bad(f'--block {a["block"]!r}: simple or normal', 2)
-    if a['block'] == 'normal' and a['kind'] != 'eca':
-        raise Bad('--block normal is eca only (it starts Claude subagents; an fsm has no shell or Claude)', 2)
+    if a['block'] not in BLOCKS:
+        raise Bad(f'--block {a["block"]!r}: simple, normal or product-lead', 2)
+    if a['block'] != 'simple' and a['kind'] != 'eca':
+        raise Bad(f'--block {a["block"]} is eca only (it starts Claude subagents; an fsm has no shell or Claude)', 2)
     if not a['sub_max'].isdigit() or not 1 <= int(a['sub_max']) <= 5:
         raise Bad(f'--sub-max {a["sub_max"]!r}: a number from 1 to 5', 2)
     a['sub_max'] = int(a['sub_max'])
     if a['block'] == 'simple' and '--sub-max' in args:
         note(f'--sub-max {a["sub_max"]} is not used by --block simple (kept in .hire only)')
+    check_knobs(ctx, a)
     for k in ('under', 'boss'):
         v = a.get(k)
         if v is not None and (not v.startswith('/') or re.search(r'\s', v)):
@@ -808,6 +1008,10 @@ def s_new(ctx, args):
         raise Bad(f'{ctx.repo}: the repo is an absolute path without white space', 2)
     say(f'repo: {ctx.repo} ({repo_from})')
     a['root_dir'] = ctx.root
+    resolve_knobs(a, ctx.repo)
+    a['mustcarry'] = must_carry_path(ctx)
+    exc = exceptions_of(a)
+    say(f'exceptions to the general rules: {"; ".join(exc) if exc else "none"}')
 
     pid_ = f'{a["dept"]}-{a["name"]}'
     tdir = ctx.template(a['kernel'], pid_)
@@ -832,12 +1036,14 @@ def s_new(ctx, args):
     if a['limit'] is not None and not has_open and len(opened) + 1 > int(a['limit']):
         warn(f'kernel {a["kernel"]} would have {len(opened) + 1} open slots, over --limit {a["limit"]}; going on')
 
-    sys_text = system_text(a, job_text, folder, a.get('boss') or '', ctx.repo, os.path.join(ctx.run, 'user'), proot)
+    sys_text = system_text(a, job_text, folder, a.get('boss') or '', ctx.repo,
+                           a['userbox'] or os.path.join(ctx.run, 'user'), proot)
     from_lines = from_text(a, folder)
     rec = {'at': now(), 'from': 'eca-claude' if a['kind'] == 'eca' else 'alice',
            'home': os.path.realpath(ctx.home), 'kind': a['kind'], 'block': a['block'], 'sub_max': a['sub_max'],
            'model': a['model'], 'llm': None, 'llm_given': bool(a['llm']), 'tools': a['tools'],
-           'fresh_each': a['fresh_each'],
+           'fresh_each': a['fresh_each'], 'sub_model': a['sub_model'], 'commit': a['commit'],
+           'user_mail': a['user_mail'], 'userbox': a['userbox'],
            'kernel': a['kernel'], 'under': under, 'dept': a['dept'], 'name': a['name'], 'boss': a.get('boss'),
            'peers': [f'{n}={r}' for n, r in a['peers']], 'repo': ctx.repo, 'root': proot,
            'job': job_through_home(ctx, a['job']), 'cwd': folder, 'notes': os.path.join(folder, 'notes.md')}
@@ -869,6 +1075,8 @@ def s_new(ctx, args):
     row = {'at': now(), 'root': proot, 'kind': a['kind'], 'block': a['block'], 'model': a['model'], 'dept': a['dept'],
            'name': a['name'],
            'kernel': a['kernel'], 'by': os.environ.get('AOS_AGENT_SELF') or 'shell', 'state': 'hired'}
+    if exc:
+        row['exceptions'] = exc
 
     if back:
         run_line = f'aos req {under} kernel start {pid_}'
@@ -932,7 +1140,7 @@ def remake(ctx, tdir, rec, model=None):
     for k in ('kind', 'block', 'kernel', 'dept', 'name', 'job', 'root', 'repo'):
         if not isinstance(rec.get(k), str) or not rec[k]:
             raise Bad(f'{tdir}.hire has no {k}')
-    if rec['kind'] not in ('eca', 'fsm') or rec['block'] not in ('simple', 'normal'):
+    if rec['kind'] not in ('eca', 'fsm') or rec['block'] not in BLOCKS:
         raise Bad(f'{tdir}.hire: kind {rec["kind"]}, block {rec["block"]}: not known')
     for k in ('kernel', 'dept', 'name'):
         why = name_ok(rec[k], k)
@@ -942,7 +1150,8 @@ def remake(ctx, tdir, rec, model=None):
     a = {'kind': rec['kind'], 'block': rec['block'], 'sub_max': rec.get('sub_max') or 3,
          'model': model or rec.get('model'), 'llm': rec.get('llm') if given else None, 'kernel': rec['kernel'],
          'dept': rec['dept'], 'name': rec['name'], 'boss': rec.get('boss'), 'fresh_each': bool(rec.get('fresh_each')),
-         'root_dir': ctx.root, 'peers': []}
+         'root_dir': ctx.root, 'peers': [], 'mustcarry': must_carry_path(ctx)}
+    a.update(knobs_of_hire(rec))
     for p in rec.get('peers') or []:
         m = PEER_RE.match(p) if isinstance(p, str) else None
         if m:
@@ -963,14 +1172,15 @@ def remake(ctx, tdir, rec, model=None):
             job_text = fh.read()
     except (OSError, UnicodeDecodeError) as e:
         raise Bad(f'{tdir}.hire: its job {job}: cannot read it ({e})')
-    sys_text = system_text(a, job_text, folder, a.get('boss') or '', rec['repo'], os.path.join(ctx.run, 'user'),
-                           rec['root'])
+    sys_text = system_text(a, job_text, folder, a.get('boss') or '', rec['repo'],
+                           a['userbox'] or os.path.join(ctx.run, 'user'), rec['root'])
     if ctx.dry:
         say(f'would make {tdir} again from {tdir}.hire and {src_of(ctx, a)}')
         return planned_llm(ctx, a)
     line = make_template(ctx, a, tdir, folder, sys_text)
     rec = dict(rec, home=os.path.realpath(ctx.src_home), model=a['model'], llm=line, llm_given=given, tools=a['tools'],
-               fresh_each=a['fresh_each'], cwd=folder, notes=os.path.join(folder, 'notes.md'), remade=now())
+               fresh_each=a['fresh_each'], cwd=folder, notes=os.path.join(folder, 'notes.md'), remade=now(),
+               sub_model=a['sub_model'], commit=a['commit'], user_mail=a['user_mail'], userbox=a['userbox'])
     write_marks(tdir, rec, from_text(a, folder), 'the template is made again, its .hire and .from may be the old ones')
     return line
 
@@ -1436,6 +1646,20 @@ def s_slots(ctx, args):
     return 0
 
 
+def s_must_carry(args):
+    """Prints hire/must-carry.md (--zh: must-carry.zh.md) without its first line: the rules a brief carries."""
+    if args not in ([], ['--zh']):
+        raise Bad('usage: aos9-hire must-carry [--zh]', 2)
+    f = os.path.join(PARTS, 'must-carry.zh.md' if args else 'must-carry.md')
+    try:
+        with open(f, encoding='utf-8') as fh:
+            body = fh.read().split('\n', 1)[1].lstrip('\n')
+    except (OSError, IndexError, UnicodeDecodeError) as e:
+        raise Bad(f'cannot read {f}: {e}')
+    sys.stdout.write(body if body.endswith('\n') else body + '\n')
+    return 0
+
+
 def main(argv):
     if argv[:1] in (['-h'], ['--help']):
         sys.stdout.write(usage_text())
@@ -1468,7 +1692,10 @@ def main(argv):
             rest.append(f)
             i += 1
     if not rest:
-        raise Bad('no step given: new (hire), park, fire, reseat, move-desk, remake or slots (see aos9-hire -h)', 2)
+        raise Bad('no step given: new (hire), park, fire, reseat, move-desk, remake, slots or must-carry (see '
+                  'aos9-hire -h)', 2)
+    if rest[0] == 'must-carry':       # needs no root
+        return s_must_carry(rest[1:])
     root = root.rstrip('/') or '/'
     run = (run or os.path.join(root, 'run')).rstrip('/')
     for p in (root, run) + ((repo,) if repo else ()):
@@ -1481,8 +1708,8 @@ def main(argv):
     steps = {'new': s_new, 'hire': s_new, 'park': s_park, 'fire': s_fire, 'reseat': s_reseat,
              'move-desk': s_move_desk, 'remake': s_remake, 'slots': s_slots}
     if step not in steps:
-        raise Bad(f'unknown step {step}: new (hire), park, fire, reseat, move-desk, remake or slots (see aos9-hire -h)',
-                  2)
+        raise Bad(f'unknown step {step}: new (hire), park, fire, reseat, move-desk, remake, slots or must-carry (see '
+                  f'aos9-hire -h)', 2)
     return steps[step](ctx, args)
 
 

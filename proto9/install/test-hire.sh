@@ -61,9 +61,11 @@ echo "# 0. the parts"
 OUT=$("$HI" -h); [ $? = 0 ] && [ "$(printf '%s\n' "$OUT" | tail -1 | cut -c1-5)" = "exit:" ] && ! printf '%s\n' "$OUT" | grep -q '^import ' \
   && ok "0.1 -h -> 0, the header only (ends with the exit line)" || no "0.1 -h" "$OUT"
 S=$HERE/hire/system-simple.md
-[ "$(wc -c < "$S")" -le 2560 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.5 KB, job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
+[ "$(wc -c < "$S")" -le 2816 ] && [ "$(wc -c < "$HERE/hire/job-recorder.md")" -le 3072 ] && ok "0.2 hire/system-simple.md <= 2.75 KB (12-13: + the must-carry sentence and a [[usermail]] mark), job-recorder.md <= 3 KB" || no "0.2 sizes" "$(wc -c "$S" "$HERE/hire/job-recorder.md")"
 [ "$(wc -c < "$HERE/hire/job-chore.md")" -lt "$(wc -c < "$HERE/hire/job-recorder.md")" ] && ok "0.2b hire/job-chore.md (the fsm chore worker, for a weak model) is shorter than job-recorder.md" || no "0.2b job-chore size" "$(wc -c "$HERE/hire/job-chore.md")"
-[ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3584 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3.5 KB, job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
+[ "$(wc -c < "$HERE/hire/system-normal.md")" -le 3840 ] && [ "$(wc -c < "$HERE/hire/job-dev-lead.md")" -le 3072 ] && ok "0.3 hire/system-normal.md <= 3.75 KB (12-13: + the must-carry sentence and five [[key]] marks), job-dev-lead.md <= 3 KB" || no "0.3 sizes" "$(wc -c "$HERE/hire/system-normal.md" "$HERE/hire/job-dev-lead.md")"
+[ "$(wc -c < "$HERE/hire/system-fsm.md")" -le 2048 ] && [ "$(wc -c < "$HERE/hire/system-fsm.md")" -lt "$(wc -c < "$S")" ] && [ "$(wc -c < "$HERE/hire/must-carry.md")" -le 1536 ] \
+  && ok "0.4 hire/system-fsm.md <= 2 KB and shorter than system-simple.md; must-carry.md <= 1.5 KB" || no "0.4 sizes" "$(wc -c "$HERE/hire/system-fsm.md" "$HERE/hire/must-carry.md")"
 
 echo; echo "# 0g. the guard of the scratch folder (--check-scratch DIR: the guard alone; on a stand-in home, never ~/aos9)"
 GH=$W/fh; mkdir -p "$GH/aos9/home-x" "$GH/aos9/scratch" && ln -s home-x "$GH/aos9/home" && ln -s "$GH/aos9/run" "$W/to-run"
@@ -505,6 +507,116 @@ bad hire slots --kernel ../x
 OUT=$(hire --dry-run new --kernel main --under "$K" --dept think --name "$L64" --job "$W/job.txt" 2>&1); r="$r $?"
 [ "$r" = " 2 2 2 2 2 2 2 2 2 2 2 0" ] && [ "$(snap)" = "$B" ] \
   && ok "10.21 G: --name with a newline inside or at the end, shared, 65 characters, --dept and --kernel of 65; --from think/shared, reseat think/shared, move-desk with 65, fire --kernel with a newline, slots --kernel ../x -> 2, one error line, no Traceback, nothing written; 64 characters -> fine" || no "10.21 names" "$r"
+
+echo; echo "# 11. the post's knobs (--sub-model, --commit, --user-mail, --userbox, --block product-lead), system-fsm.md, must-carry (12-13)"
+EH='# How this post differs from the general rules (aos9-hire wrote this from its hire record; the text below already says it)'
+hj() { python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(0 if eval(sys.argv[2]) else print(d) or 1)' "$@"; }
+lr() { python3 -c 'import json, sys; d = [json.loads(l) for l in open(sys.argv[1])][-1]; sys.exit(0 if eval(sys.argv[2]) else print(d) or 1)' "$A/persist/$1/slots.jsonl" "$2" "${3:-}"; }
+nh() { sed -n '2,/^$/p' "$1" | grep -c '^- '; }      # the header's lines
+first() { [ "$(sed -n 1p "$1")" = "$EH" ]; }
+m=
+for t in "$T/agent/system.md" "$T6/agent/system.md" "$T4/agent/system.md"; do
+  grep -qF "Never send mail to a mailbox under $RUN/user/ (the person himself" "$t" || m="$m [$t: no mail ban]"
+  grep -qF '# How this post differs' "$t" && m="$m [$t: a header]"
+done
+grep -qxF 'git commit, git add, git push, or delete files.' "$T6/agent/system.md" || m="$m [normal: no commit ban]"
+grep -qxF 'Leave changes uncommitted in the working tree: your boss reads the diff and hands them in.' "$T6/agent/system.md" || m="$m [normal: uncommitted]"
+grep -qF 'call the Agent tool with model "sonnet" and without run_in_background' "$T6/agent/system.md" || m="$m [normal: sonnet]"
+grep -qF 'only the two windows write there' "$T/agent/system.md" || m="$m [simple: two windows]"
+grep -q '\[\[' "$A"/src/*/*/agent/system.md && m="$m [a [[mark]] left: $(grep -l '\[\[' "$A"/src/*/*/agent/system.md)]"
+hj "$T6.hire" 'd["sub_model"] == "sonnet" and d["commit"] is None and d["user_mail"] is None and d["userbox"] is None' > /dev/null || m="$m [normal .hire]"
+lr k4 '"exceptions" not in d' > /dev/null || m="$m [ledger exceptions]"
+OUT=$(hire --dry-run new --kernel k10 --under "$K" --dept kn --name dry --job "$W/job.txt" 2>&1); printf '%s\n' "$OUT" | grep -qxF 'aos9-hire: exceptions to the general rules: none' || m="$m [says none]"
+[ -z "$m" ] && ok "11.1 no knob: the general rules as they were (simple, normal, fsm: never mail the person's box; normal: never commit, leave changes uncommitted, subagents sonnet), no header, no [[mark]] left in any template; .hire sub_model sonnet, commit/user_mail/userbox null; no exceptions in the ledger; new says none" || no "11.1 defaults" "$m"
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name opus --block normal --sub-model opus --job "$W/job.txt" 2>&1); rc=$?; TK=$A/src/k10/kn-opus
+[ $rc = 0 ] && grep -qxF 'Subagents: at most 3 at once; call the Agent tool with model "opus" and without run_in_background; several calls in one message run in parallel.' "$TK/agent/system.md" \
+  && ! grep -qF 'model "sonnet"' "$TK/agent/system.md" && first "$TK/agent/system.md" && grep -qxF -- '- Subagents: model "opus".' "$TK/agent/system.md" && [ "$(nh "$TK/agent/system.md")" = 1 ] \
+  && five "$TK/agent/system.md" && hj "$TK.hire" 'd["sub_model"] == "opus"' && lr k10 'd["exceptions"] == ["sub-model opus"]' && printf '%s\n' "$OUT" | grep -qxF 'aos9-hire: exceptions to the general rules: sub-model opus' \
+  && ok "11.2 --sub-model opus: the subagent line says opus in place of sonnet (no sonnet left); the header first, one line; .hire sub_model opus; the ledger line exceptions [sub-model opus]" || no "11.2 sub-model" "rc=$rc: $OUT | $(head -5 "$TK/agent/system.md")"
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name subjob --block normal --sub-model job --job "$W/job.txt" 2>&1); rc=$?; TJ=$A/src/k10/kn-subjob
+[ $rc = 0 ] && grep -qF 'call the Agent tool with the model your job or work order names for that kind of work ("sonnet" where it names none) and without run_in_background' "$TJ/agent/system.md" \
+  && ! grep -qF 'model "sonnet"' "$TJ/agent/system.md" && grep -qxF -- '- Subagents: the model your job names for each kind of work.' "$TJ/agent/system.md" \
+  && ok "11.3 --sub-model job: the subagent line says the model the job names (sonnet where it names none); the header says so" || no "11.3 sub-model job" "rc=$rc: $OUT"
+CR=$W/prodrepo; mkdir -p "$CR/.git"
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name com --block normal --commit "$CR" --job "$W/job.txt" 2>&1); rc=$?; TC=$A/src/k10/kn-com
+[ $rc = 0 ] && grep -qxF "You may commit in $CR only: name each file (git add <file>..., never -A or .), read git diff --cached, then commit; never push. Leave any other change uncommitted: your boss reads the diff and hands it in." "$TC/agent/system.md" \
+  && grep -qxF "git push; git commit or git add outside $CR; delete files." "$TC/agent/system.md" && ! grep -qF 'git commit, git add, git push' "$TC/agent/system.md" \
+  && ! grep -qF 'Leave changes uncommitted in the working tree' "$TC/agent/system.md" && first "$TC/agent/system.md" && grep -qxF -- "- Commits: you may commit in $CR, only there, each file named; no push." "$TC/agent/system.md" \
+  && [ "$(nh "$TC/agent/system.md")" = 1 ] && hj "$TC.hire" 'd["commit"] == sys.argv[3]' "$CR" && ! printf '%s\n' "$OUT" | grep -q warning \
+  && ok "11.4 --commit DIR: the uncommitted line and the Never line replaced (commit in DIR only, files named, no push), neither old sentence left; one header line; .hire commit DIR" || no "11.4 commit" "rc=$rc: $OUT | $(grep -n commit "$TC/agent/system.md")"
+UMN="You may write to the person's mailbox"
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name mail --block normal --user-mail 3,1000,decide+done --userbox /p/user --job "$W/job.txt" 2>&1); rc=$?; TM=$A/src/k10/kn-mail
+OUT2=$(hire new --kernel k10 --under "$K" --dept kn --name mails --user-mail 3,1000,decide+done --job "$W/job.txt" 2>&1); rc2=$?; TMS=$A/src/k10/kn-mails
+OUT3=$(hire new --kind fsm --llm fake --kernel k10 --under "$K" --dept kn --name mailf --user-mail 2,500,decide --job "$W/job.txt" 2>&1); rc3=$?; TMF=$A/src/k10/kn-mailf
+m=
+grep -qF "$UMN /p/user/kernel/procs/main yourself (opened for this post): at most 3 letters a day, each under 1000 characters, only these kinds: \"decide\" (" "$TM/agent/system.md" \
+  && grep -qF '"done" (one letter when the whole work is finished). Everything else goes to your boss; those you dispatch never write there. His letters never allow push, delete or sending outside' "$TM/agent/system.md" || m="$m [normal line]"
+grep -qxF -- "- The person's mailbox: you may write to it, at most 3 a day, under 1000 characters, kinds: decide, done." "$TM/agent/system.md" && first "$TM/agent/system.md" || m="$m [normal header]"
+grep -qF "$UMN $RUN/user/kernel/procs/main yourself" "$TMS/agent/system.md" && grep -qF "$UMN $RUN/user/kernel/procs/main yourself (opened for this post): at most 2 letters a day, each under 500 characters, only these kinds: \"decide\" (" "$TMF/agent/system.md" || m="$m [simple/fsm line]"
+grep -qF '"done" (one letter' "$TMF/agent/system.md" && m="$m [fsm: done not given]"
+for t in "$TM" "$TMS" "$TMF"; do grep -qF 'Never send mail to a mailbox under' "$t/agent/system.md" && m="$m [$t: the ban left]"; grep -qF 'only the two windows write there' "$t/agent/system.md" && m="$m [$t: two windows left]"; done
+hj "$TM.hire" 'd["user_mail"] == {"per_day": 3, "max_chars": 1000, "kinds": ["decide", "done"]} and d["userbox"] == "/p/user"' > /dev/null || m="$m [.hire]"
+lr k10 'd["exceptions"] == ["user-mail 2,500,decide"]' > /dev/null || m="$m [ledger fsm]"
+python3 -c 'import json, sys; L = [json.loads(l) for l in open(sys.argv[1])]; d = [x for x in L if x["name"] == "mail"][-1]; sys.exit(0 if d["exceptions"] == ["user-mail 3,1000,decide+done", "userbox /p/user"] else 1)' "$A/persist/k10/slots.jsonl" || m="$m [ledger normal]"
+[ $rc = 0 ] && [ $rc2 = 0 ] && [ $rc3 = 0 ] && [ -z "$m" ] && ok "11.5 --user-mail N,C,KINDS (normal, simple, fsm) [--userbox DIR]: the ban on the person's box replaced by the narrow door (its address, N a day, under C characters, the kinds, nobody it dispatches, his letters allow no push/delete/sending out); no ban left; a header line; .hire and the ledger have it" || no "11.5 user-mail" "$rc/$rc2/$rc3:$m"
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name lead --block product-lead --repo "$CR" --model opus --user-mail 3,1000,decide+done --job "$W/job.txt" 2>&1); rc=$?; TP=$A/src/k10/kn-lead; FP=$RUN/k10/desks/kn/lead
+H4=$(sed -n '2,5p' "$TP/agent/system.md" | cut -c1-20 | tr '\n' '|')
+[ $rc = 0 ] && first "$TP/agent/system.md" && [ "$(nh "$TP/agent/system.md")" = 4 ] && [ "$H4" = "- Product lead: the |- Subagents: the mod|- Commits: you may c|- The person's mailb|" ] \
+  && grep -qF "Product lead: you run the work your job describes on the product in $CR, with Claude subagents." "$TP/agent/system.md" && ! grep -qF 'Normal: you lead one work order' "$TP/agent/system.md" \
+  && grep -qxF "The product repo is $CR. Change in it only what your job says; for anything else, ask your boss and wait." "$TP/agent/system.md" && ! grep -qF 'files the work order lists' "$TP/agent/system.md" \
+  && grep -qxF "The repo is $CR." "$TP/agent/system.md" && grep -qF "You may commit in $CR only" "$TP/agent/system.md" && grep -qF 'the model your job or work order names' "$TP/agent/system.md" \
+  && grep -qF 'a "product-lead" employee of the kn department' "$TP/agent/system.md" && grep -qxF "who I am: kn/lead, a product-lead eca employee under kernel k10; my root is $K/kernel/procs/kn-lead (also in \$AOS_AGENT_SELF)" "$FP/notes.md" \
+  && grep -q -- '--tools Bash,Read,Write,Edit,Glob,Grep,Agent --model opus$' "$TP/agent/llm" && printf '%s\n' "$OUT" | grep -qxF "aos9-hire: repo: $CR (--repo)" \
+  && hj "$TP.hire" 'd["block"] == "product-lead" and d["sub_model"] == "job" and d["commit"] == sys.argv[3] and d["repo"] == sys.argv[3]' "$CR" && five "$TP/agent/system.md" \
+  && ok "11.6 --block product-lead --repo DIR (after new): normal's text with its role line, subagents as the job says and commits in the repo preset, + --user-mail; four header lines in order; notes.md a product-lead; Agent in its tools; .hire block product-lead" || no "11.6 product-lead" "rc=$rc: $OUT | $(head -6 "$TP/agent/system.md")"
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name lead2 --block product-lead --repo "$CR" --commit no --sub-model sonnet --job "$W/job.txt" 2>&1); rc=$?; TP2=$A/src/k10/kn-lead2
+[ $rc = 0 ] && [ "$(nh "$TP2/agent/system.md")" = 1 ] && grep -qxF -- "- Product lead: the product is $CR; your job is the whole work, not one work order." "$TP2/agent/system.md" \
+  && grep -qxF 'git commit, git add, git push, or delete files.' "$TP2/agent/system.md" && grep -qF 'with model "sonnet"' "$TP2/agent/system.md" && hj "$TP2.hire" 'd["commit"] is None and d["sub_model"] == "sonnet"' \
+  && ok "11.6b product-lead with --commit no --sub-model sonnet: each preset knob can be set back alone (no commit, sonnet; the header only the role line)" || no "11.6b product-lead off" "rc=$rc: $OUT"
+B=$(snap); r=
+for args in "--block normal --sub-model 'a b'" "--kind fsm --llm fake --sub-model opus" "--block normal --commit rel/x" "--commit /x" "--kind fsm --llm fake --commit /x" "--user-mail 3,1000,foo" "--user-mail 0,1000,done" "--user-mail 3,50,done" "--user-mail x" "--userbox rel" "--block product-lead --kind fsm --llm fake" "--block normal --commit"; do
+  OUT=$(eval hire new --kernel k10 --under "$K" --dept kn --name bad --job "$W/job.txt" $args 2>&1); r="$r $?"
+  [ "$(printf '%s\n' "$OUT" | grep -c '^error: aos9-hire: ')" = 1 ] || r="$r($OUT)"
+done
+OUT=$(env -u AOS9_REPO "$HI" --root "$A" new --kernel k10 --under "$K" --dept kn --name bad --block product-lead --job "$W/job.txt" 2>&1); r="$r $?"
+printf '%s\n' "$OUT" | grep -qF "error: aos9-hire: --block product-lead needs the product's repo given: --repo DIR (or AOS9_REPO), not guessed" || r="$r($OUT)"
+OUT=$(env -u AOS9_REPO "$HI" --root "$A" new --kernel k10 --under "$K" --dept kn --name bad --block normal --commit repo --job "$W/job.txt" 2>&1); r="$r $?"
+[ "$r" = " 2 2 2 2 2 2 2 2 2 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] \
+  && ok "11.7 refused (2, one error line, nothing written): --sub-model with a blank, --sub-model for an fsm, --commit relative, --commit with simple or fsm, --user-mail with a kind not known / 0 a day / under 100 characters / not N,C,KINDS, --userbox relative, product-lead for an fsm, --commit with no value; product-lead or --commit repo with the repo not given (guessed)" || no "11.7 refused" "$r"
+OUT=$(hire --dry-run new --kernel k10 --under "$K" --dept kn --name dry --sub-model opus --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^note: aos9-hire: --sub-model opus is not used by --block simple')" = 1 ] && ok "11.7b --sub-model with simple: taken, one note line (it asks its boss first; kept in .hire)" || no "11.7b simple sub-model" "rc=$rc: $OUT"
+S0=$(md5sum < "$TP/agent/system.md"); OUT=$(hire remake "$TP" 2>&1); rc=$?
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); [d.pop(k) for k in ("sub_model", "commit", "user_mail", "userbox")]; json.dump(d, open(sys.argv[1], "w"))' "$TP2.hire"
+OUT2=$(hire remake "$TP2" 2>&1); rc2=$?
+[ $rc = 0 ] && [ "$(md5sum < "$TP/agent/system.md")" = "$S0" ] && hj "$TP.hire" 'd["sub_model"] == "job" and d["commit"] == sys.argv[3] and d["user_mail"]["per_day"] == 3' "$CR" \
+  && [ $rc2 = 0 ] && grep -qF "You may commit in $CR only" "$TP2/agent/system.md" && grep -qF 'the model your job or work order names' "$TP2/agent/system.md" \
+  && ok "11.8 remake (as aos9-switch templates does): the knobs come from .hire, the system text the same; a product-lead .hire with no knobs: the block's presets" || no "11.8 remake" "rc=$rc: $OUT | rc=$rc2: $OUT2"
+OUT=$(hire new --kernel main --under "$K" --dept kn --name seat --block normal --commit "$CR" --sub-model opus --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?; RS=$K/kernel/procs/kn-seat; TS=$A/src/main/kn-seat
+waitfor '[ "$("$AOS" req "$RS" state 2>/dev/null)" = running ]' 100; "$AOS" req "$RS" agent llm set "$A/home/lib/agent-1207/fake-llm" > /dev/null 2>&1
+OUT2=$(hire reseat main kn/seat --model sonnet --no-notes 2>&1); rc2=$?
+"$AOS" req "$RS" agent system > "$W/sys-seat.txt" 2>&1
+[ $rc = 0 ] && [ $rc2 = 0 ] && first "$W/sys-seat.txt" && grep -qF "You may commit in $CR only" "$W/sys-seat.txt" && grep -qF 'with model "opus"' "$W/sys-seat.txt" \
+  && ! grep -qF 'git commit, git add, git push' "$W/sys-seat.txt" && hj "$TS.hire" 'd["commit"] == sys.argv[3] and d["sub_model"] == "opus" and d["model"] == "sonnet"' "$CR" \
+  && lr main 'd["state"] == "reseated" and d["exceptions"] == ["sub-model opus", "commit " + sys.argv[3]]' "$CR" \
+  && ok "11.9 reseat --model (a new occupant): its system set from the template made again from .hire, the knobs still in (header, commit, opus); .hire keeps them; the ledger line reseated keeps exceptions" || no "11.9 reseat" "rc=$rc/$rc2: $OUT2 | $(head -4 "$W/sys-seat.txt")"
+"$AOS" req "$K" kernel kill kn-seat > /dev/null 2>&1
+m=
+for t in "$T4/agent/system.md" "$T11/agent/system.md"; do
+  for w in /tmp/aos9- /scratch/aos9- 'scratch folder' 'shared cabinet' ubagent screen Claude Bash AOS_AGENT_SELF 'Temporary files'; do grep -qF -- "$w" "$t" && m="$m [$t: $w]"; done
+  grep -qF 'You have no shell and run no commands' "$t" && grep -qF 'write_file writes there only' "$t" && five "$t" || m="$m [$t: its own lines]"
+done
+grep -qxF "Your desk is $RUN/k3/desks/m/f. write_file writes there only: give it a path relative to the desk." "$T4/agent/system.md" || m="$m [desk line]"
+[ -z "$m" ] && ok "11.10 fsm: its own text (system-fsm.md): no /tmp, scratch, shared cabinet, subagent, screen, Claude, Bash, \$AOS_AGENT_SELF; says it has no shell and writes only in its desk; the five parts" || no "11.10 fsm text" "$m"
+OUT=$("$HI" --root "$W/none" must-carry); rc=$?; O2=$("$HI" must-carry --zh); rc2=$?; O3=$("$HI" must-carry --en 2>&1); rc3=$?
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | head -1)" = '# Rules this brief carries (word for word; from aos9-hire must-carry)' ] && [ "$(printf '%s\n' "$OUT" | grep -c '^[1-5]\. ')" = 5 ] \
+  && [ "$OUT" = "$(tail -n +2 "$HERE/hire/must-carry.md")" ] && printf '%s\n' "$OUT" | grep -qF 'here-doc' && printf '%s\n' "$OUT" | grep -qF 'unset CLAUDE_CODE_MESSAGING_SOCKET' \
+  && [ $rc2 = 0 ] && [ "$(printf '%s\n' "$O2" | grep -c '^[1-5]\. ')" = 5 ] && [ "$O2" = "$(tail -n +2 "$HERE/hire/must-carry.zh.md")" ] && [ $rc3 = 2 ] \
+  && ok "11.11 must-carry (no root needed): the five rules, word for word from hire/must-carry.md without its first line; --zh the Chinese one; another option -> 2" || no "11.11 must-carry" "$rc/$rc2/$rc3: $OUT"
+OUT=$("$A/home/bin/aos9-hire" --root "$A" new --kernel k10 --under "$K" --dept kn --name inst --block normal --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 0 ] && grep -qF "Each subagent's brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word, then says:" "$A/src/k10/kn-inst/agent/system.md" && [ -f "$A/home/lib/aos9/hire/must-carry.md" ] \
+  && grep -qF "Each subagent's brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word" "$T6/agent/system.md" \
+  && grep -qxF "Ask your boss before you start a Claude subagent. Its brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word." "$T/agent/system.md" \
+  && ok "11.12 normal and simple say each brief starts with must-carry.md word for word: the install's, through ROOT/home, whichever aos9-hire (the repo's, the installed one) made it" || no "11.12 must-carry line" "rc=$rc: $OUT"
 
 echo; echo "# 6b. a root not migrated yet: a template still at the place before (RUN/src-<kernel>/) is used there"
 mkdir -p "$RUN/src-k6/leg-acy"; echo '{"root": "/x/kernel/procs/leg-acy"}' > "$RUN/src-k6/leg-acy.hire"
