@@ -130,7 +130,7 @@
   "what": "第 606 段「去補那兩個缺口」：甲＝睡著的員工收到信會醒；乙＝aos9-hire 能把員工放去睡。前因：第 595 段那件 alt 的調查（公司 tasks/018-scale/）與我的整理（同夾 main-synthesis.md）",
   "since": "12-13 21:05",
   "where": "公司 tasks/019-sleep-wake/；事實表 ~/aos9/scratch/main-sleep-1213/facts.md",
-  "next": "事實表回來→擬 plan.md→審查帽→派人實作（規範＋程式＋測試）→品管→交件；上活樹要換版，停 kernel 前先告訴他。計畫要處理：故意睡的與 kernel 停時順帶睡的要分得出（kernel 規範第 24 條會全叫醒）；aos9-switch、aos9-status 把 sleeping 當異常；只叫醒 sleeping 不叫 stopped；自動閒置就睡這次不做",
+  "next": "12-13 21:45 計畫第三版審過（前兩輪擋：不准自己改 kernel 第 19 條、不加 waking；會起兩隻）→ 已派 opus 實作（暫存 ~/aos9/scratch/main-sleep-1213/work，交 patch.diff、patch-spec.diff、report.md）→ 回來後派品管帽獨立重跑 → 窗口逐句讀規範改動 → commit-request 交。mail 版號跟 alt 的 0.8.0 底稿怎麼排在等 alt 回信。做完報他：park 行為變了（最上面一行）、名冊分不出故意睡與順帶睡（附推薦：改第 19 條當下一件）",
   "source": "12-13 第 606 段"
  }
 ]
