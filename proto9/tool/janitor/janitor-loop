@@ -71,6 +71,12 @@ def main():
                     continue
                 if f.get("code") == "stuck-child" and os.path.basename(cmd.split(" ", 1)[0]) in FILTERS:
                     continue
+                # a plain `sleep N` (N <= 900) still inside its N seconds is someone waiting, not a hang;
+                # a shell with a destructive command queued behind it is reported as danger-queued all the same
+                w = cmd.split()
+                if (f.get("code") == "stuck-child" and len(w) == 2 and os.path.basename(w[0]) == "sleep"
+                        and w[1].isdigit() and int(w[1]) <= 900 and f.get("age_s", 0) <= int(w[1]) + 60):
+                    continue
                 key = "%s:%s:%s" % (f.get("code"), f.get("pid"), start_of(int(f.get("pid", 0))))
                 if now - seen.get(key, 0) >= a.remind:
                     f["_key"] = key
