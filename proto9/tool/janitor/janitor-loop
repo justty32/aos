@@ -45,7 +45,12 @@ def main():
     ap.add_argument("--once", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.state, exist_ok=True)
-    seen = {}
+    seen_file = os.path.join(a.state, "seen.json")
+    try:  # what was already mailed survives a restart (QA 12-13: it was in memory only, so a restart mailed all again)
+        with open(seen_file) as f:
+            seen = {k: v for k, v in json.load(f).items() if isinstance(v, (int, float))}
+    except (OSError, ValueError, AttributeError):
+        seen = {}
     log(a.state, "start (pid %d, every %ds)" % (os.getpid(), a.every))
     while True:
         try:
@@ -68,20 +73,38 @@ def main():
                     continue
                 key = "%s:%s:%s" % (f.get("code"), f.get("pid"), start_of(int(f.get("pid", 0))))
                 if now - seen.get(key, 0) >= a.remind:
-                    seen[key] = now
+                    f["_key"] = key
                     new.append(f)
             if new:
                 lines = ["%s pid %s age %s cwd=%s via=%s | %s" % (f.get("code"), f.get("pid"), f.get("age"),
                          f.get("cwd"), ">".join(f.get("ancestors", [])[-3:]), f.get("cmd", "")) for f in new]
                 title = "janitor: %d to look at (%s)" % (len(new), ", ".join(sorted({f.get("code", "?") for f in new})))
                 body = "\n".join(lines) + "\n(look only: nothing was stopped or changed; check the pid before you act)\n"
+                sent = 0
                 for to in a.to:
-                    r = subprocess.run(["aos", "req", a.frm, "agent", "mail", "send", "--to", to, "--topic", "janitor",
-                                        "--status", "PROGRESS", title], input=body, capture_output=True, text=True)
-                    log(a.state, "mail to %s: rc %d %s" % (to.rsplit("/procs/", 1)[-1], r.returncode,
-                                                         (r.stdout + r.stderr).strip()[-80:]))
+                    who = to.rsplit("/procs/", 1)[-1]
+                    try:
+                        r = subprocess.run(["aos", "req", a.frm, "agent", "mail", "send", "--to", to, "--topic",
+                                            "janitor", "--status", "PROGRESS", title], input=body,
+                                           capture_output=True, text=True, timeout=30)
+                    except (OSError, subprocess.TimeoutExpired) as e:  # no aos on PATH, or it hangs: say so, go on
+                        log(a.state, "mail to %s: FAILED %s" % (who, type(e).__name__))
+                        continue
+                    if r.returncode == 0:
+                        sent += 1
+                    log(a.state, "mail to %s: rc %d %s" % (who, r.returncode, (r.stdout + r.stderr).strip()[-80:]))
                 for line in lines:
                     log(a.state, "found " + line)
+                if sent:  # a finding no one was told about is not "seen": it is tried again next round
+                    for f in new:
+                        seen[f["_key"]] = now
+                    seen = {k: v for k, v in seen.items() if now - v < 86400}
+                    tmp = seen_file + ".tmp"
+                    with open(tmp, "w") as f:
+                        json.dump(seen, f)
+                    os.replace(tmp, seen_file)
+                else:
+                    log(a.state, "no letter went out: %d finding(s) will be tried again" % len(new))
         if a.once:
             return 0
         time.sleep(a.every)
