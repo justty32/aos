@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+# janitor-loop: run patrol.py every N seconds and mail what is new to the two windows (user 12-13 paragraph 568:
+# "resident, mail the two windows; it never kills a process itself"). Look only: this program and patrol.py read
+# /proc; the one thing written is its own state/log folder; the one thing sent is mail through `aos req`.
+# usage: janitor-loop --from ROOT --to ROOT [--to ROOT ...] [--every 120] [--state DIR] [--once]
+#   a finding is mailed once (keyed by code + pid + process start); it is mailed again only if it is still there
+#   after --remind seconds (default 1800). Known daemons (kernel, tg serve, this loop) are not "orphans".
+import argparse, json, os, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DAEMONS = ("/bin/kernel ", "/tg serve", "/tg poll", "janitor-loop", "aos-mcp")
+
+
+def log(state, msg):
+    with open(os.path.join(state, "log"), "a") as f:
+        f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), msg))
+
+
+def start_of(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return f.read().rsplit(")", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return "?"
+
+
+def patrol():
+    p = subprocess.run([sys.executable, os.path.join(HERE, "patrol.py"), "--json"], capture_output=True, text=True,
+                       timeout=60)
+    try:
+        return json.loads(p.stdout or "[]")
+    except ValueError:
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--from", dest="frm", required=True)
+    ap.add_argument("--to", action="append", required=True)
+    ap.add_argument("--every", type=int, default=120)
+    ap.add_argument("--remind", type=int, default=1800)
+    ap.add_argument("--state", default=os.path.expanduser("~/aos9/persist/company/janitor"))
+    ap.add_argument("--once", action="store_true")
+    a = ap.parse_args()
+    os.makedirs(a.state, exist_ok=True)
+    seen = {}
+    log(a.state, "start (pid %d, every %ds)" % (os.getpid(), a.every))
+    while True:
+        try:
+            found = patrol()
+        except subprocess.TimeoutExpired:
+            found = None
+        if found is None:
+            log(a.state, "patrol gave no JSON")
+        else:
+            now = time.time()
+            new = []
+            for f in found:
+                cmd = f.get("cmd", "")
+                if f.get("code") == "orphan" and any(d in cmd + " " for d in DAEMONS):
+                    continue
+                key = "%s:%s:%s" % (f.get("code"), f.get("pid"), start_of(int(f.get("pid", 0))))
+                if now - seen.get(key, 0) >= a.remind:
+                    seen[key] = now
+                    new.append(f)
+            if new:
+                lines = ["%s pid %s age %s cwd=%s via=%s | %s" % (f.get("code"), f.get("pid"), f.get("age"),
+                         f.get("cwd"), ">".join(f.get("ancestors", [])[-3:]), f.get("cmd", "")) for f in new]
+                title = "janitor: %d to look at (%s)" % (len(new), ", ".join(sorted({f.get("code", "?") for f in new})))
+                body = "\n".join(lines) + "\n(look only: nothing was stopped or changed; check the pid before you act)\n"
+                for to in a.to:
+                    r = subprocess.run(["aos", "req", a.frm, "agent", "mail", "send", "--to", to, "--topic", "janitor",
+                                        "--status", "PROGRESS", title], input=body, capture_output=True, text=True)
+                    log(a.state, "mail to %s: rc %d %s" % (to.rsplit("/procs/", 1)[-1], r.returncode,
+                                                         (r.stdout + r.stderr).strip()[-80:]))
+                for line in lines:
+                    log(a.state, "found " + line)
+        if a.once:
+            return 0
+        time.sleep(a.every)
+
+
+sys.exit(main())
