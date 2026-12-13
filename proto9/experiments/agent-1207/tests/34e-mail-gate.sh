@@ -1,4 +1,4 @@
-# tests/34e-mail-gate.sh: run.sh section 34e (12-12, user paragraphs 472, 473, task 004 layer 1): builtin/mail_gate, a notify hook on new_mail and status in place of mail_notify -- with no rules file an idle agent hears mail_notify's very words; letters that come while it is busy are told in one summary when it turns idle (a letter read meanwhile is left out, nothing is said twice, nothing when there is nothing unread); drop never told (mail ls still has it), now told while busy; a rules file that is not right counts as none (logged once, nothing lost); the rules file in the source folder (S/agent/mail-gate.json) and the summary of "unread" at start. 34e.10-16 (line alt-door-1212): the mail door X/agent/mail/door/ -- what is in it, letters in through it, every other call refused (and logged, not too often), a letter too big, fields that are paths, the spool read as input nobody vouches for, the old spool still taken in, the sending side's order, a root over 107 bytes. Sourced by run.sh in order (the number is 34e because run-webchat.sh sources 35-49). Not a script of its own.
+# tests/34e-mail-gate.sh: run.sh section 34e (12-12, user paragraphs 472, 473, task 004 layer 1): builtin/mail_gate, a notify hook on new_mail and status in place of mail_notify -- with no rules file an idle agent hears mail_notify's very words; letters that come while it is busy are told in one summary when it turns idle (a letter read meanwhile is left out, nothing is said twice, nothing when there is nothing unread); drop never told (mail ls still has it), now told while busy; a rules file that is not right counts as none (logged once, nothing lost); the rules file in the source folder (S/agent/mail-gate.json) and the summary of "unread" at start. 34e.10-16 (line alt-door-1212): the mail door X/agent/mail/door/ -- what is in it, letters in through it, every other call refused (and logged, not too often), a letter too big, fields that are paths, the spool read as input nobody vouches for, the old spool still taken in, what the sending side runs (nothing of the receiver's), a root over 107 bytes; 34e.19 (line alt-mailb-1213): the sender puts the letter itself -- no program of the receiver's, no link below its root, the spool's cap, a letter too big, the old way and who may not take it, its words labeled, not sure vs not sent. Sourced by run.sh in order (the number is 34e because run-webchat.sh sources 35-49). Not a script of its own.
 echo; echo "# 34e. mail_gate: the notify hook that holds mail while the agent is busy (task 004 layer 1)"
 G34=$ME/builtin/mail_gate; : > "$W/mark34e.log"; : > "$W/rec34e.log"
 cat > "$W/h/zmark34e" <<EOF
@@ -21,7 +21,7 @@ AOS_MAIL_GATE_RULES=$W/rules34e.json exec "$G34"
 EOF
 chmod +x "$W/h/zmark34e" "$W/h/rec34e" "$W/h/gate34e"
 let34() { printf '{"id": 1, "from": "%s", "to": "/x", "at": "2026-12-12T00:00:00Z", "status": "%s", "title": "%s"%s}' "$1" "$2" "$3" "${4:+, \"topic\": \"$4\"}"; }
-put34() { local r=$1; shift; IN=$(let34 "$@") x "$CX" "$r/agent/mail" put; }      # put34 ROOT FROM STATUS TITLE [TOPIC]
+put34() { local r=$1; shift; IN=$(let34 "$@") x "$ME/mail-put" "$r"; }      # put34 ROOT FROM STATUS TITLE [TOPIC] (mail-put: the caller's own tool, line alt-mailb-1213)
 hj34() { "$C" "$1" agent history ls -a -j 2>/dev/null | python3 -c 'import json,sys; L=[json.loads(l) for l in sys.stdin]; M=[e for e in L if str(e.get("text", "")).startswith("[mail]")]; sys.exit(0 if eval(sys.argv[1]) else 1)' "$2"; }   # hj34 ROOT PY-EXPR over L = the history, M = its [mail] entries
 m34() { "$C" "$1" agent history ls -a -j 2>/dev/null | python3 -c 'import json,sys; [print(e.get("from"), e["text"]) for e in map(json.loads, sys.stdin) if str(e.get("text", "")).startswith("[mail]")]'; }   # m34 ROOT: "<from> <text>" of each [mail] entry
 rec34() { python3 -c 'import json,sys; L=[json.loads(l) for l in open(sys.argv[1]) if l.strip()]; sys.exit(0 if eval(sys.argv[2]) else 1)' "$W/rec34e.log" "$1"; }
@@ -126,8 +126,8 @@ waitfor '[ "$(ast "$C34")" = idle ]' 100
 echo; echo "# 34e.10. the mail door: X/agent/mail/door/ (.exec, .sock, spool/) takes one letter a call, nothing else"
 newagent; RD=$P; RDI=$ID; DR=$RD/agent/mail/door; newagent; SD=$P
 waitfor '[ -S "$DR/.sock" ]' 100
-c "34e.10 the door holds .exec (a plain file, runnable), .sock (a socket), spool/ (a folder) and nothing else" bash -c '[ -f "$0/.exec" ] && [ ! -L "$0/.exec" ] && [ -x "$0/.exec" ] && [ -S "$0/.sock" ] && [ -d "$0/spool" ] && [ ! -L "$0/spool" ] && [ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = ".exec .sock spool " ]' "$DR"
-c "34e.10 ... the .exec needs nothing outside the door (a zip of mail-door and what it imports)" bash -c 'python3 -c "import sys, zipfile; n = sorted(zipfile.ZipFile(sys.argv[1]).namelist()); sys.exit(0 if n == [\"__main__.py\", \"aosreq.py\", \"aoswire.py\", \"mailspool.py\"] else 1)" "$0"' "$DR/.exec"
+c "34e.10 the door holds .exec (a plain file, runnable: for older senders), .sock (a socket), spool/ (a folder) and nothing else" bash -c '[ -f "$0/.exec" ] && [ ! -L "$0/.exec" ] && [ -x "$0/.exec" ] && [ -S "$0/.sock" ] && [ -d "$0/spool" ] && [ ! -L "$0/spool" ] && [ "$(ls -A "$0" | LC_ALL=C sort | tr "\n" " ")" = ".exec .sock spool " ]' "$DR"
+c "34e.10 ... the .exec needs nothing outside the door (a zip of mail-put and what it imports)" bash -c 'python3 -c "import sys, zipfile; n = sorted(zipfile.ZipFile(sys.argv[1]).namelist()); sys.exit(0 if n == [\"__main__.py\", \"aoswire.py\", \"kernfd.py\", \"mailput.py\", \"mailspool.py\"] else 1)" "$0"' "$DR/.exec"
 xt "34e.10 mail send goes in through the door" 0 '^[0-9]+$' "$C" "$SD" agent mail send --to "$RD" --status REQUEST through the door
 xt "34e.10 ... it is in the mailbox as any letter" 0 "^1${TAB}in${TAB}new${TAB}REQUEST${TAB}$SD${TAB}$TS${TAB}through the door\$" "$C" "$RD" agent mail ls
 IN=$(let34 /d/direct DONE 'by the door exec' door-x) xt "34e.10 the door's .exec put -> 0, nothing on stdout" 0 '' "$CX" "$DR" put
@@ -162,14 +162,15 @@ IN='{"id": "../../../escape34", "from": "../../escape34", "to": "'"$W"'/escape34
 c "34e.12 ... nothing made where they point; in the mailbox only" bash -c '[ ! -e "$0/escape34" ] && [ ! -e "$1/agent/escape34" ] && [ ! -e "$1/escape34" ] && [ -z "$(ls -A "$2/spool")" ] && "$3" "$1" agent mail ls -n 1 | grep -q "escape34"' "$W" "$RD" "$DR" "$C"
 # stopped: the door's spool, read as input nobody vouches for
 "$C" "$K" kernel kill "$RDI" > /dev/null; waitfor 'lsl "$K" "$RDI${TAB}stopped${TAB}$S"' 100
-xt "34e.13 stopped: send -> 0 through the door's .exec" 0 "^$RD is not running; the letter will be read when it starts\\.\$" "$C" "$SD" agent mail send --to "$RD" --status PROGRESS while stopped
-c "34e.13 ... a sender that can write agent/mail/spool puts it there, as ever (door/spool is for one that sees only the door)" bash -c '[ "$(ls "$0/agent/mail/spool" | wc -l)" = 1 ] && [ -z "$(ls -A "$0/agent/mail/door/spool")" ] && [ ! -e "$0/agent/mail/door/.sock" ]' "$RD"
-chmod a-w "$RD/agent/mail/spool"
-IN=$(let34 /door/only DONE 'into the door spool') xt "34e.13 ... agent/mail/spool not writable (as for one shut in): into door/spool -> 0" 0 'is not running' "$CX" "$DR" put
-chmod u+w "$RD/agent/mail/spool"
-c "34e.13 ... (there)" [ "$(ls "$DR/spool" | wc -l)" = 1 ]
-IN=$(let34 /old/exec DONE 'by the old exec') xt "34e.13 ... the old .exec puts it in agent/mail/spool, as before" 0 'is not running' "$CX" "$RD/agent/mail" put
-c "34e.13 ... (there: two now)" [ "$(ls "$RD/agent/mail/spool" | wc -l)" = 2 ]
+xt "34e.13 stopped: send -> 0, the sender put it in the door's spool itself" 0 "^$RD is not running; the letter will be read when it starts\\.\$" "$C" "$SD" agent mail send --to "$RD" --status PROGRESS while stopped
+c "34e.13 ... in door/spool (one file, 0600), nothing in agent/mail/spool (line alt-mailb-1213: one way in)" bash -c '[ "$(ls "$0/agent/mail/door/spool" | wc -l)" = 1 ] && [ "$(stat -c %a "$0"/agent/mail/door/spool/*)" = 600 ] && [ -z "$(ls -A "$0/agent/mail/spool")" ] && [ ! -e "$0/agent/mail/door/.sock" ]' "$RD"
+chmod a-w "$DR/spool"
+IN=$(let34 /door/ro DONE 'spool not writable') xt "34e.13 ... door/spool not writable: mail-put -> 1, not sent, says why" E1 "$RD is not running and the letter cannot be put in its spool $DR/spool \\(Permission denied\\); not sent" "$ME/mail-put" "$RD"
+chmod u+w "$DR/spool"
+IN=$(let34 /door/only DONE 'into the door spool') xt "34e.13 ... mail-put (the caller's own tool) -> 0, into door/spool" 0 'is not running' "$ME/mail-put" "$RD"
+c "34e.13 ... (there: two now)" [ "$(ls "$DR/spool" | wc -l)" = 2 ]
+IN=$(let34 /old/exec DONE 'by the old exec') xt "34e.13 ... the old .exec (still there for older senders) puts it in agent/mail/spool, as before" 0 'is not running' "$CX" "$RD/agent/mail" put
+c "34e.13 ... (there)" [ "$(ls "$RD/agent/mail/spool" | wc -l)" = 1 ]
 mkfifo "$RD/agent/mail/spool/00000000000000000005-fifo.json"
 let34 /s/linked DONE 'through a link' > "$W/secret34.json"; ln -s "$W/secret34.json" "$DR/spool/00000000000000000001-link.json"
 mkfifo "$DR/spool/00000000000000000002-fifo.json"; mkdir -p "$DR/spool/00000000000000000003-dir.json/sub"
@@ -191,23 +192,30 @@ c "34e.13 ... agent/mail/spool read the same way (its FIFO taken away too)" [ -z
 # an agent from before the door: no door yet, a letter left in its spool; started now: the door is made, nothing lost
 "$C" "$K" kernel kill "$RDI" > /dev/null; waitfor 'lsl "$K" "$RDI${TAB}stopped${TAB}$S"' 100
 rm -rf "$DR"; let34 /old/spool DONE 'left in an old spool' > "$RD/agent/mail/spool/00000000000000000009-old.json"
+# the way back (line alt-mailb-1213, mail fix b 3.2): no door, agent/mail/.exec the link to mail-exec -> this runtime's old way
+xt "34e.14 send to an agent from before the door (stopped) -> 0: the old way, said in one line before the rest" 0 "^used the old delivery way for $RD: it has no mail door \\(an agent from before mail 0\\.8\\.0; start it again to give it one\\)\$" "$C" "$SD" agent mail send --to "$RD" --status DONE the old way
+c "34e.14 ... then the not-running line, then the number (3 lines)" bash -c '[ "$(printf "%s\n" "$1" | wc -l)" = 3 ] && printf "%s\n" "$1" | sed -n 2p | grep -qx "$0 is not running; the letter will be read when it starts." && printf "%s\n" "$1" | tail -1 | grep -qxE "[0-9]+"' "$RD" "$OUT"
+c "34e.14 ... into agent/mail/spool (not followed, 0600); no door made by the sender" bash -c '[ "$(ls "$0/agent/mail/spool" | wc -l)" = 2 ] && [ "$(stat -c %a $(ls -d "$0"/agent/mail/spool/* | grep -v 09-old))" = 600 ] && [ ! -e "$0/agent/mail/door" ]' "$RD"
+c "34e.14 ... the sender's log: one line, no title" bash -c 'grep -qE "^$2 mail: letter [0-9]+ to $1: used the old delivery way \(no mail door\)\$" "$0/log" && ! grep -q "the old way" "$0/log"' "$SD" "$RD" "$TS"
 "$C" "$K" kernel start "$RDI" > /dev/null; waitfor '[ -S "$RD/.sock" ]' 200
-xt "34e.14 an agent from before the door started again: the letter in its old spool is taken" 0 "left in an old spool" "$C" "$RD" agent mail ls -n 1
+xt "34e.14 an agent from before the door started again: the letters in its old spool are taken" 0 "left in an old spool.*the old way" bash -c '"$0" "$1" agent mail ls -a | tr "\n" " "' "$C" "$RD"
 c "34e.14 ... and it has its door now" bash -c '[ -f "$0/.exec" ] && [ -S "$0/.sock" ] && [ -d "$0/spool" ]' "$DR"
-# the sending side: door/.exec first, else the .exec (a receiver from before the door); a door that fails is not gone around
-mkdir -p "$W/old34/agent/mail" "$W/both34/agent/mail/door"
-printf '#!/bin/sh\ncat > /dev/null; echo "$0" >> %s/used34\n' "$W" > "$W/old34/agent/mail/.exec"; cp "$W/old34/agent/mail/.exec" "$W/both34/agent/mail/.exec"
-cp "$W/old34/agent/mail/.exec" "$W/both34/agent/mail/door/.exec"; chmod +x "$W/old34/agent/mail/.exec" "$W/both34/agent/mail/.exec" "$W/both34/agent/mail/door/.exec"
-xt "34e.15 send to a receiver with only agent/mail/.exec (from before the door) -> 0, through its .exec" 0 '^[0-9]+$' "$C" "$SD" agent mail send --to "$W/old34" --status DONE old one
-xt "34e.15 send to a receiver with both -> 0" 0 '^[0-9]+$' "$C" "$SD" agent mail send --to "$W/both34" --status DONE both
-c "34e.15 ... the door's .exec was run, not the old one" [ "$(cat "$W/used34")" = "$(printf '%s\n%s' "$W/old34/agent/mail/.exec" "$W/both34/agent/mail/door/.exec")" ]
-printf '#!/bin/sh\necho no thanks; exit 1\n' > "$W/both34/agent/mail/door/.exec"
-xt "34e.15 a door .exec that fails -> send fails (not tried through the .exec)" E1 'did not take the letter \(its put exited 1\)' "$C" "$SD" agent mail send --to "$W/both34" --status DONE refused
-c "34e.15 ... (the .exec not run)" [ "$(wc -l < "$W/used34")" = 2 ]
+# the sending side (line alt-mailb-1213): nothing of the receiver's is run -- not door/.exec, not agent/mail/.exec
+mkdir -p "$W/old34/agent/mail/spool" "$W/both34/agent/mail/door/spool" "$W/nosp34/agent/mail/door"
+printf '#!/bin/sh\ncat > /dev/null; echo "$0" >> %s/used34\n' "$W" > "$W/old34/agent/mail/.exec"
+for f in both34/agent/mail/.exec both34/agent/mail/door/.exec nosp34/agent/mail/door/.exec nosp34/agent/mail/.exec; do cp "$W/old34/agent/mail/.exec" "$W/$f"; done
+chmod +x "$W/old34/agent/mail/.exec" "$W"/both34/agent/mail/.exec "$W"/both34/agent/mail/door/.exec "$W"/nosp34/agent/mail/.exec "$W"/nosp34/agent/mail/door/.exec
+xt "34e.15 send to one with only an agent/mail/.exec of its own (not the link to mail-exec) -> 1: not an agent from before the door either" E1 "not sent, nothing kept here: $W/old34 has no mail door .*is not a link to mail-exec" "$C" "$SD" agent mail send --to "$W/old34" --status DONE old one
+xt "34e.15 send to one with a door (.exec, spool/, no .sock) -> 0: into its spool" 0 "^$W/both34 is not running" "$C" "$SD" agent mail send --to "$W/both34" --status DONE both
+c "34e.15 ... (there)" [ "$(ls "$W/both34/agent/mail/door/spool" | wc -l)" = 1 ]
+xt "34e.15 a door with no spool -> 1, does not look like a mail door" E1 "$W/nosp34/agent/mail/door has no spool folder: $W/nosp34 does not look like a mail door" "$C" "$SD" agent mail send --to "$W/nosp34" --status DONE nospool
+c "34e.15 ... none of their programs ran" [ ! -e "$W/used34" ]
 # a root over 107 bytes: the door's .sock is reached all the same (through /proc/self/fd, as every .sock)
 LD=$W/long34-$(printf 'd%.0s' $(seq 100)); ln -s "$RD" "$LD"
 IN=$(let34 /l/long DONE 'by a long path') xt "34e.16 a root path over 107 bytes: the door's .exec put reaches its .sock -> 0" 0 '' "$CX" "$LD/agent/mail/door" put
 xt "34e.16 ... taken" 0 "by a long path\$" "$C" "$RD" agent mail ls -n 1
+IN=$(let34 /l/long DONE 'mail-put by a long path') xt "34e.16 mail-put to a root over 107 bytes (itself a link: followed) -> 0" 0 '' "$ME/mail-put" "$LD"
+xt "34e.16 ... taken" 0 "mail-put by a long path\$" "$C" "$RD" agent mail ls -n 1
 # what the door's .sock (and every .sock) takes from a caller nobody vouches for (line alt-door-1212, round 3)
 echo; echo "# 34e.17. the door's .sock: fds running out, a first line with no end, a caller that sends nothing, too many at once, a full mailbox"
 cat > "$W/sock34.py" <<'EOF'
@@ -264,9 +272,9 @@ EOF
 newagent; R17=$P; R17I=$ID; D17=$R17/agent/mail/door; newagent; S17=$P
 waitfor '[ -S "$D17/.sock" ]' 100
 R17P=$(procof "$R17" | head -1); FD17=$(ls /proc/$R17P/fd | wc -l); NF17=$(prlimit --pid "$R17P" --nofile -o SOFT -n)
-prlimit --pid "$R17P" --nofile=96:      # the soft limit of R alone
+prlimit --pid "$R17P" --nofile=$((FD17 + 62)):      # the soft limit of R alone: its fds now + 62 (was 96; 12-13 the kernel sockets under X/kernel/ went from 9 to 1, and 96 no longer ran out)
 OUT=$(python3 "$W/sock34.py" hold "$R17/.sock" 300 2>&1)
-c "34e.17 R's fds run out (soft limit 96; 300 calls held on its .sock): it took what it could" [ "${OUT:-0}" -ge 50 ]
+c "34e.17 R's fds run out (soft limit: its fds + 62; 300 calls held on its .sock): it took what it could" [ "${OUT:-0}" -ge 50 ]
 waitfor '[ "$(ls /proc/'"$R17P"'/fd | wc -l)" -le $((FD17 + 4)) ]' 100
 xt "34e.17 ... the callers gone: its door's .sock takes letters again (accept did not stop)" 0 '^[0-9]+$' "$C" "$S17" agent mail send --to "$R17" --status DONE after the fds ran out
 xt "34e.17 ... and its .sock takes calls" 0 '^idle$' "$C" "$R17" agent status
@@ -280,7 +288,7 @@ c "34e.17 ... the same on R's own .sock (cut off at 4 MiB)" [ "$OUT" = cut ]
 c "34e.17 ... R did not grow by it (under 48 MiB more)" [ "$(cut -d' ' -f1 "$W/rss34")" -lt 49152 ]
 xt "34e.17 ... a letter goes in after" 0 '^[0-9]+$' "$C" "$S17" agent mail send --to "$R17" --status DONE after the long line
 # the sender's side: a receiver that answers with whatever it likes on its door's .sock (it bound its own there)
-mkdir -p "$W/f34/agent/mail/door"; cp "$D17/.exec" "$W/f34/agent/mail/door/.exec"
+mkdir -p "$W/f34/agent/mail/door/spool"; cp "$D17/.exec" "$W/f34/agent/mail/door/.exec"
 cat > "$W/fake34.py" <<'EOF'
 # fake34.py SOCK MODEFILE: a fake mail door .sock; each call: read it all, then answer as MODEFILE says (evil, big, mute)
 import os, socket, sys, threading, time
@@ -319,6 +327,8 @@ c "34e.17 ... X/log: too many at once, one line" bash -c '[ "$(grep -c "32 calls
 xt "34e.17 ... a letter goes in after" 0 '^[0-9]+$' "$C" "$S17" agent mail send --to "$R17" --status DONE after the quiet ones
 wait "$MUTE34"; kill "$FAKE34" 2>/dev/null; wait "$FAKE34" 2>/dev/null
 c "34e.18 a receiver that never answers: send fails after 20 s, said so ($(tail -1 "$W/mute34"))" bash -c 'grep -q "did not answer within 20 s" "$0" && grep -qE "^rc=124 took=(19|2[0-3])\$" "$0"' "$W/mute34"
+c "34e.18 ... (line alt-mailb-1213) it may be in: not \"not sent\", not \"send it again\"; ask the receiver to look in its mailbox first" bash -c 'grep -q "It is not sure whether the letter is in: before sending it again, ask $1 to look in its mailbox" "$0" && ! grep -qiE "not sent|send it again \(" "$0"' "$W/mute34" "$W/f34"
+c "34e.18 ... the sender's own finding is not labeled as the receiver's words" bash -c '! grep -q "said: " "$0"' "$W/mute34"
 # a full mailbox: 2000 unread letters (or 32 MiB of them); the rest wait in the spool
 "$C" "$K" kernel kill "$R17I" > /dev/null; waitfor 'lsl "$K" "$R17I${TAB}stopped${TAB}$S"' 100
 python3 -c 'import json, os, sys
@@ -326,9 +336,99 @@ for i in range(2005):
     open(os.path.join(sys.argv[1], "%020d-x.json" % i), "w").write(json.dumps({"id": i, "from": "/f/full", "to": "/x", "at": "t", "status": "DONE", "title": "full %d" % i}))' "$R17/agent/mail/spool"
 "$C" "$K" kernel start "$R17I" > /dev/null; waitfor '[ -S "$D17/.sock" ]' 400
 c "34e.17 2008 unread waiting: 2000 in the mailbox, the last 8 left in the spool" bash -c '[ "$("$0" "$1" agent mail ls -a | wc -l)" = 2000 ] && [ "$(ls "$1/agent/mail/spool" | wc -l)" = 8 ]' "$C" "$R17"
-IN=$(let34 /f/over DONE 'one too many') xt "34e.17 ... a letter now -> 1, the mailbox is full (says the limits)" E1 "said: \"mail put: not taken: the mailbox is full \\(2000 unread letters, [0-9]+ bytes; it keeps at most 2000 unread letters or 33554432 bytes of them\\)" "$CX" "$D17" put
+IN=$(let34 /f/over DONE 'one too many') xt "34e.17 ... a letter now -> 1, the mailbox is full (says the limits)" E1 "said: \"mail put: not taken: the mailbox is full \\(2000 unread letters, [0-9]+ bytes; it keeps at most 2000 unread letters or 33554432 bytes of them\\)" "$ME/mail-put" "$R17"
 xt "34e.17 ... through mail send: not sent, says why" E1 'said: "mail put: not taken: the mailbox is full' "$C" "$S17" agent mail send --to "$R17" --status DONE one too many
 c "34e.17 ... X/log: one line" bash -c '[ "$(grep -c "the mailbox is full" "$0/log")" -ge 1 ] && [ "$(grep -c "the mailbox is full" "$0/log")" -le 2 ]' "$R17"
 "$C" "$R17" agent mail rm $(seq 1 10) > /dev/null
-IN=$(let34 /f/after DONE 'after some were read') xt "34e.17 ... 10 read: a letter goes in again -> 0" 0 '' "$CX" "$D17" put
+IN=$(let34 /f/after DONE 'after some were read') xt "34e.17 ... 10 read: a letter goes in again -> 0" 0 '' "$ME/mail-put" "$R17"
 c "34e.17 ... the spool taken in first (empty now), then the new one" bash -c '[ -z "$(ls -A "$1/agent/mail/spool")" ] && "$0" "$1" agent mail ls -n 1 | grep -q "after some were read"' "$C" "$R17"
+# the sender puts it itself (line alt-mailb-1213, mail fix b step 1): nothing of the receiver's is run, nothing below its
+# root is followed, the spool has a cap, a letter too big never reaches the spool; the old way, and who may not take it
+echo; echo "# 34e.19. the sender puts the letter itself: no program of the receiver's, no link below its root, caps, the old way"
+printf '#!/bin/sh\ncat > /dev/null; touch %s/ran19-$$\n' "$W" > "$W/h/evil19"; chmod +x "$W/h/evil19"
+ran19() { ls "$W" | grep -q '^ran19-'; }
+# a reply_to that points at a folder made to look like a receiver: its programs are never run
+mkdir -p "$W/rt19a/agent/mail/door" "$W/rt19b/agent/mail/door/spool"
+for d in rt19a rt19b; do cp "$W/h/evil19" "$W/$d/agent/mail/door/.exec"; ln -s "$W/h/evil19" "$W/$d/agent/mail/.exec"; done
+for d in rt19a rt19b; do IN='{"id": 1, "from": "/x/j19", "to": "'"$S17"'", "at": "t", "status": "REQUEST", "title": "answer me '"$d"'", "reply_to": "'"$W/$d"'"}' x "$ME/mail-put" "$S17"; done
+sleep 0.01; touch "$W/mark19"; NA=$("$C" "$S17" agent mail ls -a | grep "answer me rt19a" | cut -f1); NB=$("$C" "$S17" agent mail ls -a | grep "answer me rt19b" | cut -f1)
+xt "34e.19 --re to a reply_to with a door .exec but no spool -> 1: does not look like a mail door" E1 "$W/rt19a/agent/mail/door has no spool folder" "$C" "$S17" agent mail send --re "$NA" --status DONE answered a
+xt "34e.19 --re to a reply_to with door .exec and spool/ -> 0: only written into its spool" 0 "^$W/rt19b is not running" "$C" "$S17" agent mail send --re "$NB" --status DONE answered b
+c "34e.19 ... neither door/.exec nor agent/mail/.exec ran (no mark)" bash -c '! ls "$0" | grep -q "^ran19-"' "$W"
+c "34e.19 ... the only thing written: one letter in rt19b's door/spool" bash -c '[ "$(ls "$0/rt19b/agent/mail/door/spool" | wc -l)" = 1 ] && [ "$(find "$0/rt19a" "$0/rt19b" -newer "$0/mark19" -type f | wc -l)" = 1 ]' "$W"
+# a link anywhere below the root is refused (the root itself may be one: 34e.16)
+mkdir -p "$W/lk19a" "$W/lk19b/agent/mail/door" "$W/lk19c/agent/mail/door/spool" "$W/away19"; ln -s "$R17/agent" "$W/lk19a/agent"
+ln -s "$W/away19" "$W/lk19b/agent/mail/door/spool"; ln -s "$D17/.sock" "$W/lk19c/agent/mail/door/.sock"
+IN=$(let34 /l/link DONE 'through a link') xt "34e.19 mail-put: R/agent a link to a real agent's -> 1, says which and where to" E1 "^error: $W/lk19a/agent is a symbolic link \\(to $R17/agent\\): below a receiver's root nothing is followed" "$ME/mail-put" "$W/lk19a"
+IN=$(let34 /l/link DONE 'through a link') xt "34e.19 ... door/spool a link to another folder -> 1" E1 "$W/lk19b/agent/mail/door/spool is a symbolic link \\(to $W/away19\\)" "$ME/mail-put" "$W/lk19b"
+IN=$(let34 /l/link DONE 'through a link') xt "34e.19 ... door/.sock a link to a real door's .sock -> 1" E1 "$W/lk19c/agent/mail/door/.sock is a symbolic link" "$ME/mail-put" "$W/lk19c"
+c "34e.19 ... nothing went through them (not in the agent's mailbox, nothing in the folder linked to, no spool file)" bash -c '! "$0" "$1" agent mail ls -a | grep -q "through a link" && [ -z "$(ls -A "$2/away19")" ] && [ -z "$(ls -A "$2/lk19c/agent/mail/door/spool")" ]' "$C" "$R17" "$W"
+IN=$(let34 /e/etc DONE 'to etc') xt "34e.19 mail-put /etc -> 1: does not look like an agent (nothing made there)" E1 '^error: /etc has no mail door \(/etc/agent is not there\)' "$ME/mail-put" /etc
+xt "34e.19 send --to a root that is not there -> 127, not sent" E127 "not sent, nothing kept here: nothing is at $W/nobody19" "$C" "$S17" agent mail send --to "$W/nobody19" --status DONE lost
+# caps: the spool (2000 entries or 32 MiB, temp files too), a letter over 1 MiB (never in the spool)
+mkdir -p "$W/full19/agent/mail/door/spool" "$W/fat19/agent/mail/door/spool"
+python3 -c 'import os, sys
+for i in range(2000):
+    open(os.path.join(sys.argv[1], ("." if i % 10 == 0 else "") + "%020d-x.json" % i), "w").write("{}")' "$W/full19/agent/mail/door/spool"
+truncate -s 33M "$W/fat19/agent/mail/door/spool/00000000000000000001-fat.json"
+xt "34e.19 a stopped receiver's spool holding 2000 entries (temp files count): send -> 1, the spool is full, wait until it reads them" E1 "$W/full19 is not running and its spool $W/full19/agent/mail/door/spool is full \\(2000 letters, [0-9]+ bytes waiting; it holds at most 2000 letters or 33554432 bytes\\): wait until it starts and reads them" "$C" "$S17" agent mail send --to "$W/full19" --status DONE one more
+IN=$(let34 /f/fat DONE 'over 32 MiB') xt "34e.19 ... a spool of 33 MiB: mail-put -> 1, full" E1 'spool .* is full \(1 letters, 34603008 bytes waiting' "$ME/mail-put" "$W/fat19"
+c "34e.19 ... nothing added to either" bash -c '[ "$(ls -A "$0/full19/agent/mail/door/spool" | wc -l)" = 2000 ] && [ "$(ls -A "$0/fat19/agent/mail/door/spool" | wc -l)" = 1 ]' "$W"
+python3 -c 'import json, sys; print(json.dumps({"id": 1, "from": "/b/big", "to": "/x", "at": "t", "status": "DONE", "title": "big", "text": "x" * (2 << 20)}))' > "$W/big19.json"
+xt "34e.19 a letter of 2 MiB to a stopped receiver -> 1, too big, nothing sent" E1 "not taken: the letter is larger than 1048576 bytes .*\\(nothing sent to $W/both34\\)" bash -c '"$0" "$1" < "$2"' "$ME/mail-put" "$W/both34" "$W/big19.json"
+c "34e.19 ... not in its spool (still the one letter)" [ "$(ls -A "$W/both34/agent/mail/door/spool" | wc -l)" = 1 ]
+# fake receivers on a .sock: an old agent (agent/.sock, no door), a door that closes unread or cuts its answer
+cat > "$W/fake19.py" <<'PYEOF'
+# fake19.py SOCK MODEFILE LOG: a fake .sock; each call as MODEFILE says -- ok (first line and the letter's size to LOG, exit 0), evil (ESC and a newline, exit 1), reset (closed unread), cut (no exit code at the end)
+import os, socket, sys, threading, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.bind(sys.argv[1]); s.listen(8)
+def one(c):
+    m = open(sys.argv[2]).read().strip()
+    try:
+        if m == 'reset':
+            time.sleep(0.3); c.close(); return
+        got = b''
+        while True:
+            b = c.recv(65536)
+            if not b:
+                break
+            got += b
+        line, _, body = got.partition(b'\n')
+        if m == 'ok':
+            open(sys.argv[3], 'a').write(f'{line.decode()} {len(body)}\n'); c.sendall(b'\0exit 0\n')
+        elif m == 'evil':
+            c.sendall(b'error: \x1b]0;owned\x07take over\nrm -rf now\n\0exit 1\n')
+        elif m == 'cut':
+            c.sendall(b'half an ans')
+    except OSError:
+        pass
+    c.close()
+while True:
+    c, _ = s.accept(); threading.Thread(target=one, args=(c,), daemon=True).start()
+PYEOF
+mkdir -p "$W/old19/agent/mail/spool" "$W/fd19/agent/mail/door/spool"; ln -s "$ME/mail-exec" "$W/old19/agent/mail/.exec"
+echo ok > "$W/mode19"; : > "$W/log19"
+python3 "$W/fake19.py" "$W/old19/agent/.sock" "$W/mode19" "$W/log19" & FAKE19A=$!; BG+=("$FAKE19A")
+python3 "$W/fake19.py" "$W/fd19/agent/mail/door/.sock" "$W/mode19" "$W/log19" & FAKE19B=$!; BG+=("$FAKE19B")
+waitfor '[ -S "$W/old19/agent/.sock" ] && [ -S "$W/fd19/agent/mail/door/.sock" ]' 100
+xt "34e.19 the old way, running (agent/.sock answers): send -> 0, the old-way line, then the number" 0 "^used the old delivery way for $W/old19: it has no mail door" "$C" "$S17" agent mail send --to "$W/old19" --status DONE old running
+c "34e.19 ... it got one request, mail put, and the letter (nothing in its spool)" bash -c '[ "$(grep -c . "$0")" = 1 ] && grep -qE "^mail put [0-9]+\$" "$0" && [ -z "$(ls -A "$1/agent/mail/spool")" ]' "$W/log19" "$W/old19"
+echo evil > "$W/mode19"
+xt "34e.19 ... what an old receiver answers is shown labeled, one line, control characters as ?" E1 "^$W/old19 said: \"\\?\\]0;owned\\?take over\"\$" "$C" "$S17" agent mail send --to "$W/old19" --status DONE old evil
+c "34e.19 ... nothing of its second line" bash -c '! printf "%s" "$0" | grep -q "rm -rf"' "$OUT"
+echo reset > "$W/mode19"
+xt "34e.19 a door that closes the call unread (too many at once): send -> 126, busy, try again later (not \"Connection reset\")" E126 "$W/fd19 is busy \\(it closed the connection without reading the letter" "$C" "$S17" agent mail send --to "$W/fd19" --status DONE busy one
+c "34e.19 ... not labeled as the receiver's words" bash -c '! printf "%s" "$0" | grep -qE "said: |Connection reset"' "$OUT"
+echo cut > "$W/mode19"
+xt "34e.19 a door that cuts its answer short: send -> 125, not sure it is in (no \"not sent\")" E125 "$W/fd19 cut its answer short .*It is not sure whether the letter is in: before sending it again, ask $W/fd19 to look" "$C" "$S17" agent mail send --to "$W/fd19" --status DONE cut one
+c "34e.19 ... (no \"not sent\", not labeled)" bash -c '! printf "%s" "$0" | grep -qE "not sent|said: "' "$OUT"
+kill "$FAKE19A" "$FAKE19B" 2>/dev/null; wait "$FAKE19A" "$FAKE19B" 2>/dev/null
+# one shut in by a namespace never takes the old way: its kernel's registry says "ns" (even with its door gone)
+mkdir -p "$W/kf19/kernel/procs/p1/agent/mail/spool" "$W/kf19/kernel/procs/p2/agent/mail/spool"
+for p in p1 p2; do ln -s "$ME/mail-exec" "$W/kf19/kernel/procs/$p/agent/mail/.exec"; done
+printf '{"p1": {"kind": "exec", "status": "stopped", "ns": "/some/S/kernel/ns"}, "p2": {"kind": "exec", "status": "stopped"}}\n' > "$W/kf19/kernel/registry.json"
+ln -s "$W/kf19/kernel/procs/p1" "$W/added19"
+IN=$(let34 /n/ns DONE 'to the shut-in one') xt "34e.19 no door, the old .exec link, but its kernel's registry says ns: mail-put -> 1, not the old way" E1 "$W/kf19/kernel/procs/p1 has no mail door, but $W/kf19/kernel/registry.json says it is shut in by a namespace" "$ME/mail-put" "$W/kf19/kernel/procs/p1"
+IN=$(let34 /n/ns DONE 'to the shut-in one') xt "34e.19 ... the same through a link to it (where it really is counts)" E1 "says it is shut in by a namespace" "$ME/mail-put" "$W/added19"
+c "34e.19 ... nothing in its spool, no old-way line" bash -c '[ -z "$(ls -A "$0/agent/mail/spool")" ] && ! printf "%s" "$1" | grep -q "used the old"' "$W/kf19/kernel/procs/p1" "$OUT"
+IN=$(let34 /n/ns DONE 'to the one not shut in') xt "34e.19 ... its neighbour (no ns) takes the old way -> 0" 0 "^used the old delivery way for $W/kf19/kernel/procs/p2" "$ME/mail-put" "$W/kf19/kernel/procs/p2"

@@ -233,7 +233,7 @@ xt "21.9 ... peek status: the fifth line a2a: off (--no-a2a) (round 17)" 0 '^a2a
 c "21.9 ... (5 lines)" [ "$(lines)" = 5 ]
 x "$C" "$X21E" agent ask blocked first; IB21=$(printf '%s\n' "$OUT" | tail -1)
 t "21.9 ... ask while the screen is open: blocked (eca rule 6), 3; it does not say ctl retry any more" T 'the eca screen is open .*runs again by itself'
-IN='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail 21", "text": "body"}' xt "21.9 ... a letter comes in (its notice joins the stopped round, blocked too)" 0 '' "$CX" "$X21E/agent/mail" put
+IN='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail 21", "text": "body"}' xt "21.9 ... a letter comes in (its notice joins the stopped round, blocked too)" 0 '' "$ME/mail-put" "$X21E"
 c "21.9 ... (waiting: 2 ids)" waitfor '"$C" "$X21E" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
 : > "$E21/ran.log"
 xt "21.9 hole 180 (choice a): eca close -> 0" 0 '' "$C" "$X21E" eca close

@@ -1,13 +1,15 @@
-# maildoor.py: the agent's mail door (line alt-door-1212) -- X/agent/mail/door/ holds only what a sender needs: .exec (the delivery program, a zip of ./mail-door and what it imports, a real file: a proc shut in by a namespace sees only this folder), .sock (takes one call, put: one letter; anything else is refused, exit 2, and said in X/log, at most once a minute for the same caller and call) and spool/ (letters put while X is stopped by a sender that sees only the door; X/agent/mail/spool, where they go otherwise, is taken in too). DoorMixin (a mixin of agent.Agent): the door's .sock and taking in the spool; place_door: making the folder when the agent starts.
+# maildoor.py: the agent's mail door (line alt-door-1212) -- X/agent/mail/door/ holds only what a sender needs: .sock and spool/ (a sender puts a letter there itself, running nothing of X's: deliver -> mailput.put_to, line alt-mailb-1213), and while older senders are still about .exec (the delivery program they run, a zip of ./mail-put and what it imports, a real file: a proc shut in by a namespace sees only this folder); .sock (takes one call, put: one letter; anything else is refused, exit 2, and said in X/log, at most once a minute for the same caller and call) and spool/ (letters put while X is stopped; X/agent/mail/spool, where older senders and the old way put them, is taken in too). DoorMixin (a mixin of agent.Agent): the door's .sock and taking in the spool; place_door: making the folder when the agent starts.
 import io, json, os, struct, socket, threading, time, zipfile
 
 import aoslib as L
 import mailspool as M
+from mailput import OLD_WAY, old_put, put_to      # noqa: F401  (the sender's side: mailput.py)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-DOOR_PROG = os.path.join(HERE, 'mail-door')
-PACKED = (('__main__.py', DOOR_PROG), ('mailspool.py', os.path.join(HERE, 'mailspool.py')),
-          ('aosreq.py', os.path.join(L.AOS_DIR, 'aosreq.py')), ('aoswire.py', os.path.join(L.AOS_DIR, 'aoswire.py')))
+DOOR_PROG = os.path.join(HERE, 'mail-put')      # door/.exec while older senders are about (they run it): put_to too
+PACKED = (('__main__.py', DOOR_PROG), ('mailput.py', os.path.join(HERE, 'mailput.py')),
+          ('mailspool.py', os.path.join(HERE, 'mailspool.py')), ('kernfd.py', os.path.join(HERE, 'kernfd.py')),
+          ('aoswire.py', os.path.join(L.AOS_DIR, 'aoswire.py')))
 NOTE_EVERY = 60       # ours: the same refusal (caller, call) is said in X/log at most once in 60 s ...
 NOTE_MAX = 20         # ... and at most 20 lines of the door in X/log in 60 s, all callers together
 ARGV_SHOWN = 100      # ours: the refused call is cut to 100 characters in the log
@@ -19,32 +21,12 @@ BOX_LETTERS = 2000    # ours (line alt-door-1212): a mailbox takes no new letter
 BOX_BYTES = 32 << 20  # ... or 32 MiB of unread letters (their JSON); it takes them again once some are read
 
 
-def deliver(to, data, procs=None, cwd=None, timeout=30):
-    """mail rule 4, the sender's side (mail send): run the receiver's delivery program with the letter (data) on
-    stdin -- its door's .exec, else (no door: a receiver from before it) its agent/mail/.exec; a door that is there but
-    cannot be looked at, or fails, is not gone around. What comes back is not believed as it is (line alt-door-1212):
-    the exit code says taken or not; the output is read to M.REPLY_MAX bytes within timeout s, and shown only as one
-    line, cut, labeled as the receiver's (M.said_text) -- unless it is the known "not running" line.
-    -> (exit code, the line to show or ''). Kept in one function: whoever changes how a sender delivers changes this."""
-    prog = os.path.join(door_dir(to), '.exec')
-    try:
-        os.lstat(prog)
-    except (FileNotFoundError, NotADirectoryError):      # no door: a receiver from before it
-        prog = os.path.join(to, 'agent', 'mail', '.exec')
-    except OSError as e:      # there, but not to be looked at (a folder of mode 000, ...): not gone around
-        return 1, (f'cannot look at {prog} ({e.strerror or e}); not tried another way (mail rule 4). Whoever runs '
-                   f'{to} can fix its mail door (its folder must be readable and searchable).')
-    ran = {}
-    rc, said = L.run_capture(prog, ['put'], data, timeout=timeout, procs=procs, cwd=cwd, nostart=ran,
-                             maxout=M.REPLY_MAX)
-    said = said or ''
-    if rc == 0:
-        line = said.strip('\n')
-        return 0, ('' if not line else line if line == M.not_running_text(to) else M.said_text(to, line))
-    if ran or said in (f'timed out after {timeout:g} s\n', f'its output was longer than {M.REPLY_MAX} bytes: stopped, '
-                       'the rest not read\n'):      # run_capture's own words: it could not be run, or it was stopped
-        return rc, said.strip('\n')
-    return rc, M.said_text(to, said)
+def deliver(to, data):
+    """mail rule 4, the sender's side (mail send; line alt-mailb-1213): put the letter (data) into the receiver's mail
+    door in this process -- nothing of the receiver's is run (mailput.put_to; a receiver from before the door:
+    mailput.old_put while OLD_WAY). -> mailput.Put (rc, text, kind, old). Kept in one function: whoever changes how a
+    sender delivers changes this."""
+    return put_to(to, data)
 
 
 def door_dir(proc):
@@ -52,7 +34,7 @@ def door_dir(proc):
 
 
 def packed():
-    """The bytes of door/.exec: a shebang line, then a zip of mail-door (as __main__.py) and the modules it imports (all
+    """The bytes of door/.exec: a shebang line, then a zip of mail-put (as __main__.py) and the modules it imports (all
     standard library underneath); the same bytes each time (fixed dates), so a start that finds it as it is leaves it."""
     b = io.BytesIO()
     b.write(b'#!/usr/bin/env python3\n')
@@ -68,8 +50,8 @@ def packed():
 
 def place_door(proc):
     """X/agent/mail/door/ when the agent starts (the same time as X/agent/mail/.exec): .exec (written whole, then renamed
-    in; left as it is when it is already the same) and spool/; X/agent/mail/spool too (where ./mail-exec, and mail-door
-    for a sender that can write it, put a letter): both are taken in (DoorMixin.spool_dirs), nothing put before is lost."""
+    in; left as it is when it is already the same; still put there for older senders, line alt-mailb-1213) and spool/;
+    X/agent/mail/spool too (where ./mail-exec and the old way put a letter): both are taken in (DoorMixin.spool_dirs), nothing put before is lost."""
     d = door_dir(proc)
     if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):
         os.unlink(d)
@@ -173,7 +155,7 @@ class DoorMixin:
     def door_call(self, argv, stdin, out):
         """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put (mail rule 4); nothing else."""
         if argv != ['put']:
-            if argv:      # an empty call is someone looking whether it answers (mail-door, mail-exec): not said
+            if argv:      # an empty call is someone looking whether it answers (an older mail-door, mail-exec): not said
                 self.door_refused(argv, stdin)
             out.write(L.err_text(f'{door_dir(self.proc)} is a mail door: it takes letters only (put, the letter on stdin: '
                                  'mail rule 4). Nothing was done; this call is not passed on to the agent'))

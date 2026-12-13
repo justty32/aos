@@ -1,4 +1,4 @@
-# tests/34h-ns.sh: run.sh section 34h (user 12-12 paragraphs 300, 301, 476, 477; line alt-ns-1212, namespace step 1: files only) -- a source folder S with the list S/kernel/ns is run by the kernel in bwrap (kernns.py, ./ns-run): only what the list says (ro, rw, mail) and what the kernel adds (its root, cwd, S and the program, the kernel's own programs, /usr, /etc, /dev, /proc, its own /tmp) is there; writing elsewhere fails; it sees its own processes only; the checks before it starts (each says the line of the list); kill (SIGTERM reaches the program, its exit code comes back), kill -9 of the shim, kill -9 of the kernel; start again is shut in again; a shut-in agent as a kernel; a proc that tampers with its own root (log, ns, ns/tmp, .sock, a mail root's spool, a list path inside its root; a FIFO or hard-link log; not shut in too) is refused, nothing outside touched (line alt-ns-1212b); kill -9 of bwrap gives -9. Mail (line alt-door-1212): "mail R" gives only R's mail door -- inside, R's other calls, save.json and mailbox are out of reach, a letter still goes in (34h.4b); its own mail door cannot be changed from inside, so a sender outside never runs its program (34h.4c; a reply to a reply_to it can write is still open: shown as OPEN, not counted). No list: as before. Skipped (one line, not a FAIL) where bwrap is missing or cannot be used. Sourced by run.sh in order. Not a script of its own.
+# tests/34h-ns.sh: run.sh section 34h (user 12-12 paragraphs 300, 301, 476, 477; line alt-ns-1212, namespace step 1: files only) -- a source folder S with the list S/kernel/ns is run by the kernel in bwrap (kernns.py, ./ns-run): only what the list says (ro, rw, mail) and what the kernel adds (its root, cwd, S and the program, the kernel's own programs, /usr, /etc, /dev, /proc, its own /tmp) is there; writing elsewhere fails; it sees its own processes only; the checks before it starts (each says the line of the list); kill (SIGTERM reaches the program, its exit code comes back), kill -9 of the shim, kill -9 of the kernel; start again is shut in again; a shut-in agent as a kernel; a proc that tampers with its own root (log, ns, ns/tmp, .sock, a mail root's spool, a list path inside its root; a FIFO or hard-link log; not shut in too) is refused, nothing outside touched (line alt-ns-1212b); kill -9 of bwrap gives -9. Mail (line alt-door-1212): "mail R" gives only R's mail door -- inside, R's other calls, save.json and mailbox are out of reach, a letter still goes in (34h.4b); its own mail door cannot be changed from inside, and a sender runs nothing of a receiver's anyway (mail fix b, line alt-mailb-1213): a reply to a reply_to it can write runs nothing either (34h.4c); with its door gone it is still not mailed the old way (34h.4e). No list: as before. Skipped (one line, not a FAIL) where bwrap is missing or cannot be used. Sourced by run.sh in order. Not a script of its own.
 echo; echo "# 34h. a proc shut in by a namespace: S/kernel/ns (user 12-12 paragraphs 300, 301, 476, 477)"
 
 if ! command -v bwrap > /dev/null 2>&1 || ! bwrap --ro-bind / / --unshare-pid --dev /dev --proc /proc true > /dev/null 2>&1; then
@@ -120,8 +120,7 @@ xt "34h.4 ... bob has it" 0 'hello bob' "$C" "$BOB" agent mail ls
 xt "34h.4 (bob stopped)" 0 '' "$C" "$KN" kernel kill "$BOBI"
 xt "34h.4 mail send to bob (listed, stopped) -> 0: into his spool" 0 'is not running; the letter will be read when it starts' "$C" "$NSP" agent mail send --to "$BOB" --status PROGRESS while you sleep
 c "34h.4 ... the letter is in bob's door spool outside" bash -c 'grep -l "while you sleep" "$0"/agent/mail/door/spool/*.json > /dev/null' "$BOB"
-xt "34h.4 mail send to carol (not listed) -> fails (127: her way in is not there)" E127 "did not take the letter \\(its put exited 127\\)" "$C" "$NSP" agent mail send --to "$CAROL" --status PROGRESS hello carol
-c "34h.4 ... and says which path is not there" has "$CAROL/agent/mail/.exec: no such file or folder"
+xt "34h.4 mail send to carol (not listed) -> fails (127: she is not there inside)" E127 "not sent, nothing kept here: nothing is at $CAROL \\(no such folder\\)" "$C" "$NSP" agent mail send --to "$CAROL" --status PROGRESS hello carol
 x "$C" "$CAROL" agent mail ls
 c "34h.4 ... carol has nothing" bash -c '! printf "%s" "$0" | grep -q "hello carol"' "$OUT"
 xt "34h.4 (bob started again: he takes the spooled letter)" 0 '' "$C" "$KN" kernel start "$BOBI"
@@ -185,16 +184,24 @@ c "34h.4c ... J up again (shut in, its door put back by the kernel) takes the le
 NSP4D=$(ls "$J/agent/mail/spool" | wc -l); chmod 000 "$JD"
 xt "34h.4d J's door of mode 000: kernel start -> refused, one line: which folder, how to fix" E "the mail door of the proc: .*/agent/mail/door/spool: Permission denied \\(the kernel must be able to open each folder on the way: chmod u\\+rwx it" "$C" "$KN" kernel start "$NSI"
 c "34h.4d ... not an internal error" bash -c '! printf "%s" "$0" | grep -q "internal error"' "$OUT"
-xt "34h.4d ... bob mails J: fails, cannot look at its door, not tried through agent/mail/.exec" E1 "cannot look at $J/agent/mail/door/.exec \\(Permission denied\\); not tried another way" "$C" "$BOB" agent mail send --to "$J" --status REQUEST door shut
+xt "34h.4d ... bob mails J: fails, cannot look into its door, not tried another way (not the old way)" E1 "cannot look at $J/agent/mail/door/spool \\(Permission denied\\); not tried another way" "$C" "$BOB" agent mail send --to "$J" --status REQUEST door shut
 c "34h.4d ... (nothing put in J's agent/mail/spool)" [ "$(ls "$J/agent/mail/spool" | wc -l)" = "$NSP4D" ]
 chmod 755 "$JD"; "$C" "$KN" kernel start "$NSI" > /dev/null; waitfor '[ -S "$J/.sock" ]' 200
 c "34h.4d ... the door back to 755: it starts again" [ -S "$J/.sock" ]
-# still open (fix 2 cannot close it; fix 1 would): a reply goes to the letter's reply_to, and J can write a folder of
-# its list (rw $NS/rw) -- J puts agent/mail/door/.exec there and asks for a reply. Shown, not counted.
+# 4e. (line alt-mailb-1213) stopped, its door moved away from outside: J still is not mailed the old way (its kernel's
+# registry says ns), though it has agent/mail/.exec, the link to mail-exec
+"$C" "$KN" kernel kill "$NSI" > /dev/null; waitfor 'lsl "$KN" "$NSI${TAB}stopped${TAB}$NSS${TAB}ns" || lsl "$KN" "$NSI${TAB}stopped${TAB}$NSS"' 200
+NSP4E=$(ls "$J/agent/mail/spool" | wc -l); mv "$JD" "$JD.away"
+xt "34h.4e J stopped, its door gone: bob mails J -> 1, not the old way (its kernel's registry says it is shut in)" E1 "$J has no mail door, but $KN/kernel/registry.json says it is shut in by a namespace" "$C" "$BOB" agent mail send --to "$J" --status REQUEST no door
+c "34h.4e ... nothing in J's agent/mail/spool, no old-way line" bash -c '[ "$(ls "$0/agent/mail/spool" | wc -l)" = "$1" ] && ! printf "%s" "$2" | grep -q "used the old"' "$J" "$NSP4E" "$OUT"
+mv "$JD.away" "$JD"; "$C" "$KN" kernel start "$NSI" > /dev/null; waitfor '[ -S "$J/.sock" ]' 200
+# closed by mail fix b (line alt-mailb-1213; was shown as OPEN): a reply goes to the letter's reply_to, and J can write a
+# folder of its list (rw $NS/rw) -- J puts agent/mail/door/.exec there and asks for a reply: the sender runs nothing of it.
 nsrun "mkdir -p $NS/rw/agent/mail/door && cp $EJ $NS/rw/agent/mail/door/.exec && echo planted"
 IN='{"title": "please answer", "reply_to": "'"$NS/rw"'"}' x "$C" "$J" agent mail send -j --to "$BOB" --status REQUEST
-NB=$("$C" "$BOB" agent mail ls -n 1 | cut -f1); x "$C" "$BOB" agent mail send --re "$NB" --status DONE answered
-if ls "$NS/hidden" | grep -q pwned; then echo "OPEN 34h.4c reply_to: bob's reply ran J's program outside the namespace (a mark in $NS/hidden): not closed by fix 2 (needs fix 1, see spec-draft)"; else echo "NOTE 34h.4c reply_to: no mark this time"; fi
+NB=$("$C" "$BOB" agent mail ls -n 1 | cut -f1)
+xt "34h.4c bob answers J's letter whose reply_to is a folder J planted a door .exec in -> 1, does not look like a mail door" E1 "$NS/rw/agent/mail/door has no spool folder" "$C" "$BOB" agent mail send --re "$NB" --status DONE answered
+c "34h.4c ... J's program did not run outside the namespace (no mark in $NS/hidden)" bash -c '! ls "$0/hidden" | grep -q pwned' "$NS"
 rm -rf "$NS/rw/agent" "$NS"/hidden/pwned-*
 
 # 5. the checks before it starts: each failure says the line of the list (and nothing is started)
@@ -274,7 +281,7 @@ c "34h.7 ... nothing of it left" waitfor '[ -z "$(procof "$NSP(/.*)?")" ]' 100
 # 7. start again: shut in again, /tmp empty again; kill -9 of ns-run takes all of it
 xt "34h.8 kernel start (stopped, shut in) -> 0" 0 '' "$C" "$KN" kernel start "$NSI"
 c "34h.8 ... running, ns" waitfor 'lsl "$KN" "$NSI${TAB}running${TAB}$NSS${TAB}ns"' 100
-c "34h.8 ... K/log: started shut in again (the fourth time: 34h.4c and 34h.4d started it again once each)" bash -c '[ "$(grep -c "kernel: $1 started: .*shut in by a namespace" "$0/log")" = 4 ]' "$KN" "$NSI"
+c "34h.8 ... K/log: started shut in again (the fifth time: 34h.4c, 34h.4d and 34h.4e started it again once each)" bash -c '[ "$(grep -c "kernel: $1 started: .*shut in by a namespace" "$0/log")" = 5 ]' "$KN" "$NSI"
 nsask '{"op": "ls", "path": "/tmp"}'
 t "34h.8 ... its /tmp is empty again" 0 '^tool results: ls: $'
 nsask "{\"op\": \"read\", \"path\": \"$NS/hidden/f\"}"

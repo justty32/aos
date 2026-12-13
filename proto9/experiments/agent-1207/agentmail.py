@@ -3,9 +3,8 @@ import json, os, re
 
 import aoslib as L
 from maildoor import deliver
-from mailspool import STATUSES, check_letter, plain, title_ctl_why, topic_shown, topic_why
-
-PUT_TIMEOUT = 30        # ours (no spec): send waits at most 30 s for the receiver's put
+from mailput import OLD_LINE
+from mailspool import MAIL_MAX, STATUSES, check_letter, plain, title_ctl_why, too_big_why, topic_shown, topic_why
 
 
 def one_line_ok(t):
@@ -62,7 +61,12 @@ class MailMixin:
         if sub == 'put':      # mail rule 4: called by send; takes it in at once (a running agent)
             if rest:
                 raise L.UsageError('usage: agent mail put   (the letter, a JSON object, on stdin)')
-            raw = stdin.read()
+            raw = stdin.read(MAIL_MAX + 1)      # line alt-mailb-1213: at most 1 MiB here too (R/agent/.sock: the old way)
+            if len(raw) > MAIL_MAX:
+                for _ in range(256):      # read on a little (16 MiB at most), so the sender is not cut off before it hears why
+                    if not stdin.read(1 << 16):
+                        break
+                return self.mail_reply(out, 1, f'mail put: not taken: {too_big_why()}')
             letter, why = check_letter(raw)
             if why:
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
@@ -184,7 +188,7 @@ class MailMixin:
 
     def mail_send(self, rest, stdin, out):
         """mail rule 7. The letter: "id" = its number here, "from" = this agent (rule 1: whoever called send), "at" now;
-        delivered by calling R agent mail put with it on stdin (rule 4); --keep keeps a copy (out)."""
+        put into R's mail door by this process (rule 4: maildoor.deliver, mailput.put_to); --keep keeps a copy (out)."""
         p = L.AP('agent mail send')
         p.add_argument('--to')
         p.add_argument('--status', required=True)
@@ -263,17 +267,26 @@ class MailMixin:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it, rule 7)
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
         letter.update(extra)
-        # the receiver's mail door first, else its .exec; what it says back is shown as its words (maildoor.deliver)
-        rc, said = deliver(to, json.dumps(letter, ensure_ascii=False).encode(), self.children, self.cwd, PUT_TIMEOUT)
-        if rc != 0:
-            L.logline('mail', f'letter {n} to {to} was not taken (exit {rc})')     # proc rule 15: no title, no text
-            if said.startswith(L.ERR):
-                said = said[len(L.ERR):]
-            return self.mail_reply(out, rc if rc not in (3, 4) else 1,
-                                   f'mail send: {to} did not take the letter (its put exited {rc}); not sent, nothing kept '
-                                   f'here (send it again if you want):\n{said}')
+        # put into the receiver's mail door by this process, nothing of the receiver's run (maildoor.deliver, mailput.py);
+        # what it says back is shown as its words, labeled; what this side found out is said as ours
+        r = deliver(to, json.dumps(letter, ensure_ascii=False).encode())
+        old = [OLD_LINE.format(R=to)] if r.old else []
+        if r.old:      # proc rule 15: no title, no text
+            L.logline('mail', f'letter {n} to {to}: used the old delivery way (no mail door)')
+        if r.rc != 0:
+            rc = r.rc if r.rc not in (3, 4) else 1
+            if r.kind == 'unsure':      # it may be in: not "not sent" (sent again it may come twice)
+                L.logline('mail', f'letter {n} to {to}: not sure it was taken (exit {r.rc})')
+                return self.mail_reply(out, rc, '\n'.join([f'mail send: {r.text} Nothing kept here.'] + old))
+            L.logline('mail', f'letter {n} to {to} was not taken (exit {r.rc})')
+            if r.kind == 'said':
+                return self.mail_reply(out, rc, '\n'.join([f'mail send: {to} did not take the letter (its put exited '
+                                                           f'{r.rc}); not sent, nothing kept here (send it again if you '
+                                                           f'want):', r.text] + old))
+            return self.mail_reply(out, rc, '\n'.join([f'mail send: not sent, nothing kept here: '
+                                                       f'{r.text.removeprefix(L.ERR)}'] + old))
         if a.keep:
             with self.cv:
                 self.mail['box'].append({'n': n, 'dir': 'out', 'seen': False, 'letter': letter})
-        out.write((said + '\n' if said else '') + f'{n}\n')
+        out.write(''.join(f'{l}\n' for l in old + [r.text] if l) + f'{n}\n')
         return 0

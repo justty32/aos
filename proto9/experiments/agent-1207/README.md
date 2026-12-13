@@ -123,7 +123,8 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca-attach` | 12-11：`X/eca/.exec` 連到它（`ecalib.eca_dir` 放）：`aos exec X/eca open -a`（或 `--attach`）開畫面（請求 `eca open`）再把這個終端機接上去（`ecalib.attach`）；不是終端機回 2。`aos` 指令本身不在這夾，在 `proto9/aos/`（[README](../../aos/README.md)） |
 | `agent-src` | 原始碼夾的 `.exec`（`defs/alice/.exec` 連到它）：不帶 argv、有 `AOS_PROC_SELF` 就起成一隻跑著的 agent（叫 `agent.run`）；`agent ask` 一次性；`agent llm|system|tools|hook` 唯讀 |
 | `timerproc` | timer 0.2.0 的 timer proc（agent 起、不登記在 kernel；stdin 結束就停）；`agent timer add|rm|ls` 與讀時間在 `timercmds.py` |
-| `mail-exec` | `X/agent/mail/.exec` 連到它：X 跑著就轉給 `X/agent/.sock`，停著時 put 放進 `X/agent/mail/spool/`（信的檢查與 spool 在 `mailspool.py`） |
+| `mail-exec` | `X/agent/mail/.exec` 連到它：X 跑著就轉給 `X/agent/.sock`，停著時 put 放進 `X/agent/mail/spool/`（信的檢查與 spool 在 `mailspool.py`）。12-13 起新版的寄件人不跑它（見 `mailput.py`），只給還沒重起的舊版寄件人用，過渡期照擺 |
+| `mail-put` | 12-13（線 alt-mailb-1213，寄信的根本解乙第 ① 筆；原名 `mail-door`）：叫的人自己 runtime 的寄信小工具 `mail-put <R>`，信從 stdin 給，在自己的行程裡做 `mailput.put_to`（不跑 R 的任何程式），給測試與腳本用；成功印 R 回的字或「R is not running…」（走退路時前面多一行），失敗第一行 `error: `。過渡期它也是 `R/agent/mail/door/.exec` 的內容（`maildoor.packed` 打包的 zip：它、`mailput.py`、`mailspool.py`、`kernfd.py`、`aoswire.py`），舊版寄件人跑 `door/.exec put` 時 R 從自己的路徑算（不跟連結） |
 | `layout-check` | 根基佈局的提醒（請求規範第9條是建議）：`layout-check ROOT...` 不照建議擺的一行一個 `note: …`，都照擺印 `ok`，兩種都返回 0（用法錯、根基不在返回 2）；也看 kernel 留著的 proc 根基 |
 | `fake-llm` | 假模型：最後幾句 user 寫 `use NAME {json}` 就回 call；`slow S`、`llmfail`、`badjson`、`park`、`usage A B`、`show …` 等 |
 | `llm/litellm` | 真的 llm：llm 介面 ⇄ OpenAI chat completions，打本機 LiteLLM proxy；只准 `chatgpt-*`／`gpt-*`；不讀、不送、不印任何金鑰（轉換的部分第十三輪搬進 `oailib.py`，跟 llm kernel 共用） |
@@ -168,7 +169,9 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `agentmedia.py` | 12-11 給圖（agent 第62～66條）：`--image` 的檢查（絕對路徑、看檔頭認 png／jpeg／gif／webp、每張 ≤ 5 MiB、一句最多 8 張）、把圖存進 agent 自己的夾、history 與 round 項的 `media`、不被指到的圖檔清掉；一次性 ask 的圖放暫存夾、問完刪 |
 | `agenthist.py` | 12-11：`agent history ls|append|rm …` 從 `agentcalls.py` 搬出來（為了壓行數）；`ls` 印 `[image png 97B red.png] 原本的話`，`append --image` 只收 user |
 | `agentmail.py` | mail 0.2.2 agent 這邊：`MailMixin`（put、send、ls、show、rm、new_mail） |
-| `mailspool.py` | 12-09 從 `agentmail.py` 拆出來：信的檢查（mail 第2～4條）、spool、「X 沒在跑」的英文；`agentmail.py` 與 `mail-exec` 共用 |
+| `mailspool.py` | 12-09 從 `agentmail.py` 拆出來：信的檢查（mail 第2～4條）、spool、「X 沒在跑」的英文；`agentmail.py`、`mailput.py` 與 `mail-exec` 共用；12-13：`spool_put` 用 spool 夾的 fd 寫（`.名.tmp`、O_EXCL＋O_NOFOLLOW、0600、寫完改名），寫之前數整個 spool，滿了丟 `SpoolFull` |
+| `maildoor.py` | 12-12（線 alt-door-1212）收信入口 `X/agent/mail/door/`：`DoorMixin`（door 的 `.sock` 只收 put、其他拒絕並記 log；收兩個 spool；信箱上限）、`place_door`（起來時擺 `.sock`、`spool/`，過渡期也擺 `.exec`＝`packed()` 打包的 `mail-put`）；12-13 起寄信那邊的 `deliver` 只轉給 `mailput.put_to`，不再用 `run_capture` 跑收件人夾裡的程式 |
+| `mailput.py` | 12-13（線 alt-mailb-1213）寄件人自己投遞：`put_to(R, raw)` 先查信（1 MiB）→ 從 R 起用 fd 一層層走（R 本身照連結，以下每層 O_NOFOLLOW，用 `kernfd`）→ `door`、`door/spool` 要是真的夾、主人是自己 → 連 `door/.sock` 送 put（連得上就交，連不上寫 `door/spool`）；R 回的字照 `said_text` 包，寄件人自己的判斷（逾時、太長、截短、對方忙）不包、不說「not sent」而說「不確定有沒有送到，重寄前先請對方看信箱」。退路 `old_put(R, raw)`＋常數 `OLD_WAY`（之後一筆拿掉）：door 不在、`R/agent/mail` 是夾、`R/agent/mail/.exec` 是連到 `mail-exec` 的連結、kernel 的 registry 沒說它被關（看得到才看）→ 照舊版的做法對 `R/agent/.sock` 送 `mail put` 或寫 `R/agent/mail/spool`，寄件人輸出與 log 各一行英文。只用標準庫、`mailspool`、`kernfd`、`aoswire`（要打包進 door/.exec） |
 | `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
@@ -223,7 +226,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `tests/34-ext-register.sh` | 第 34 節（12-09 第 337～340 段）：清單是登記的結果：清單寫了 eca 但 llm 不是 `eca-llm` 不登記、一行 warning；`add kernel` 建不起來時什麼都不登記；跑著時手改 `X/meta.json` 不改變實際；`eca-llm` 但清單沒寫 eca 照實登記；換回普通 llm 再起，eca 進 `ext-deleted` |
 | `tests/34b-media.sh` | 第 34b 節（12-11 給圖，線 p9-media-impl-1211）：`--image` 的檢查與錯誤字樣（都回 2）、存與清、history ls／append、腦不收圖（ask 回 3、`llm failed: …`、`ctl cancel`／換腦後 `ctl retry`）、一次性 ask、fake-llm 的圖記號；34b.17～20：litellm 與 llm kernel 帶圖（data URL、沒登記回 2） |
 | `tests/34c-ext-rm.sh` | 第 34c 節（12-12 補 rm，第 417、418 段，線 p9-extrm-impl-1212）：`X ext rm kernel`（pid 不變、子 agent 記 sleeping、`X/kernel/` 留著沒有 sock、`X kernel ls`／`exec` 回 2、四鍵、`AOS_KERNEL` 回上一層、`ext add kernel` 叫醒、停了再起不是 kernel）、`rm agent`／`eca`／不認得／沒帶的返回碼、goal 連目標清掉、四鍵的 original／added／deleted、停著手改進 `ext` 的也補 deleted、tools-call／compact／llm-self／eca-a2a 的拿掉、meta.json 寫壞、單純的 kernel 與正在停回 1、少名字多名字回 2 |
-| `tests/34e-mail-gate.sh` | 第 34e 節（12-12 原話第 472、473 段，做法頁 004 第一層；不用 41 是因為 `run-webchat.sh` 收 35～49）：`builtin/mail_gate`：沒有規則檔閒著收信＝跟旁邊一隻 `mail_notify` 同一句、同一個 `--from`；忙時三封、一封忙時讀掉→轉閒只有一則匯總列兩封、匯總那一輪結束不再說；沒未讀不說；`drop` 哪則通知都沒有但 `mail ls` 有；`now`（status 陣列、title glob）忙時也馬上說；規則檔不是 JSON、型別不對＝當沒有、`X/log` 各一行、不漏；`S/agent/mail-gate.json` 與範本掛法；再起時 `unread` 走匯總 |
+| `tests/34e-mail-gate.sh` | 第 34e 節（12-12 原話第 472、473 段，做法頁 004 第一層；不用 41 是因為 `run-webchat.sh` 收 35～49；34e.10～18 是收信入口，34e.19 是 12-13 寄件人自己投遞：reply_to 指到假夾不跑、R 底下的連結拒、`/etc` 拒、spool 滿、2 MiB 不進 spool、退路跑著／停著與那一行、被關的不走退路、注入字照包、逾時與截短不說 not sent、對方忙）：`builtin/mail_gate`：沒有規則檔閒著收信＝跟旁邊一隻 `mail_notify` 同一句、同一個 `--from`；忙時三封、一封忙時讀掉→轉閒只有一則匯總列兩封、匯總那一輪結束不再說；沒未讀不說；`drop` 哪則通知都沒有但 `mail ls` 有；`now`（status 陣列、title glob）忙時也馬上說；規則檔不是 JSON、型別不對＝當沒有、`X/log` 各一行、不漏；`S/agent/mail-gate.json` 與範本掛法；再起時 `unread` 走匯總 |
 | `tests/34g-mail-gate-eca.sh` | 第 34g 節（做法頁 004 第二層；34f 另有人用）：有畫面的 eca（第 21 節的替身 claude，從 `tests/21-round16.sh` 抽出來）——畫面裡人打字那一輪 `X/eca/busy` 在、agent 本身 idle：`hold` 信不說、`now` 信馬上投進畫面；那一輪 Stop 後記號拿掉、`eca_stop` 發出、留著的那封一則匯總、只說一次；a2a 那一輪不留記號；hook 單獨試（`/` 開頭不寫、StopFailure／SessionStart／Stop 拿掉）；超過 3 小時的記號、Esc 中斷過、畫面關了＝不算忙。context：對話檔最後一筆 46002（後面還有約 1 MB 別的行、一筆 subagent 的）超過 40000＝留、`X/log` 一行、`now` 照送、再轉閒同一批不再記、新一筆 1003 後匯總說出；壓過（compact_boundary）、沒有對話檔＝當沒超過；不是 eca 的看 `agent tokens` 的 `last.in`；鍵給 0＝規則檔不對 |
 | `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
 | `tests/22b-usage.sh` | 第 22b 節（12-12，原話第 431 段，`run.sh` 接在第 22 節後面 source）：`eca-usage` 與 `ecausage.parse_usage`：兩窗、三窗含 "Current session"、0%／100%、沒有任何窗；替身 claude 畫面（框、`❯`、raw 讀鍵、`/usage`＋Enter 出面板、Escape 關）上讀到、各種拒絕（沒 agent、不是 eca、codex、畫面沒開、agent 忙、畫面有 esc to interrupt、輸入框有字、eca-a2a 的一輪沒完）都一個鍵沒送、同時有人打字時退回不按 Enter、沒面板與讀不到窗回 4；全節沒有一句送到模型 |
@@ -256,7 +259,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | [tooldef](../../spec/aos/tooldef.md) 0.4.0（第十五輪：name 的字、description 可空、只讀 stdout；第十六輪：叫工具也只交 stdout，stderr 只記位元組數） | `aoslib.read_tooldef`、`agenttools.py`、`tools/` | 9、20.11、21.12 | |
 | [agent](../../spec/aos/agent.md) 0.4.1（第1條話跟旗標怎麼分，第十六輪，`aoslib.parse_words`；第3條a 的引號，第十七輪） | `agent.py` 與各 mixin：說話 `agenttalk`、一輪 `agentround`、工具 `agenttools`、事件與 hook `agenthook`、ctl `agentctl`、history 與各呼叫 `agentcalls`、存檔與再起 `agent.py`、用量 `agentusage`、timer `agenttimer`、mail `agentmail` | 5、6、7、11、14、15.5、16.1、21.11 | 第 42 條（不記帳）沒東西做；goal set、mail send、compact 也照第1條分，比條文多（洞 190） |
 | [timer](../../spec/aos/timer.md) 0.2.1（agent 第 51～55 條） | `timerproc`、`agenttimer.py` | 16.3 | 第 4 條「最多晚 1 秒」只測了每秒叫得到；第 5 條的休眠、時鐘往後調；第 9、10 條沒東西做 |
-| [mail](../../spec/aos/mail.md) 0.3.0（agent 第 56～60 條；send 的話跟旗標照 agent 第1條，洞 190）；12-12 跟上 0.5.0 的三樣（topic 與 `ls --topic`、起來時 new_mail 帶 `unread`、mail_notify 寫短名＋完整根基，第 451 段）；0.6.0 的 topic、0.7.0 的 title 不收 TAB 與其他控制字元（send、put 都擋；已收下與停著時先放好的舊信不重查，ls 與 mail_notify 印成空白） | `agentmail.py`、`mail-exec`、`builtin/mail_notify`、`mailspool.py` | 16.4（0.5.0～0.7.0 的在 16.4 後段）、21.2（eca-a2a 寄件人不截短） | 第 10 條沒東西做；put 碰到「正在起、`.sock` 還沒開」那一瞬間 |
+| [mail](../../spec/aos/mail.md) 0.3.0（12-13 起寄件人自己投遞、不跑收件人的程式：寄信根本解乙第 ① 筆，條文還沒進，見下面「實作現況」；agent 第 56～60 條；send 的話跟旗標照 agent 第1條，洞 190）；12-12 跟上 0.5.0 的三樣（topic 與 `ls --topic`、起來時 new_mail 帶 `unread`、mail_notify 寫短名＋完整根基，第 451 段）；0.6.0 的 topic、0.7.0 的 title 不收 TAB 與其他控制字元（send、put 都擋；已收下與停著時先放好的舊信不重查，ls 與 mail_notify 印成空白） | `agentmail.py`、`mailput.py`、`maildoor.py`、`mail-put`、`mail-exec`、`builtin/mail_notify`、`mailspool.py` | 16.4（0.5.0～0.7.0 的在 16.4 後段）、21.2（eca-a2a 寄件人不截短）、34e.10～34e.19、34h.4～34h.4e | 第 10 條沒東西做；put 碰到「正在起、`.sock` 還沒開」那一瞬間 |
 | [ext/goal](../../spec/aos/ext/goal.md) 0.2.0（goal set 的話跟旗標照 agent 第1條，洞 190） | `agentgoal.py`、`builtin/goal_done`、`builtin/goal_remind` | 12 | |
 | [ext/tools-call](../../spec/aos/ext/tools-call.md) 0.1.0 | `agenttools.py` 的 `tools_call` | 15.6；real.sh 4d | |
 | [ext/llm-self](../../spec/aos/ext/llm-self.md) 0.1.0（第十四輪） | `agenttools.py` 的 `llm_env`（`agentround.py`、`agentcompact.py` 叫 llm 時用）；第 2 條的 `--from` 現在要發請求的自己寫（`aos` 不再補） | 18.1～18.2、9.6 | 第 1 條第二句（llm 走 `.sock`、`.in/.out` 拿不到 env）管不到、沒測；compact 叫 llm 也給，沒另測 |
@@ -273,6 +276,21 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | **被 kill -9 時正在跑的那一輪（12-12，原話第 461 段，任務 001）**：[agent](../../spec/aos/agent.md) 0.11.1 第26、34條（被切斷也當成停在最後一次存的那一刻；正在跑的那一輪也存，再起是停著的輪、原因 the agent was cut off） | `agent.py` 的 `save`（`groups` 多一種 `"where": "running"`）、`restore`（照停時那條路收、`X/log` 寫一行）；`agentround.py` 的 `CUT_OFF` 與一輪裡各步之後的 `save()`；理由字樣、何時存與成本見 [docs/自己定的.md](docs/自己定的.md) | 34f | eca 只測了沒畫面那條（`claude -p`，替身 claude）；畫面開著時被殺、真的 Claude Code 沒試 |
 
 每一條怎麼做、哪一項測的，第十一輪、第十二輪的逐條寫在 [各輪紀錄](docs/各輪紀錄.md) 的「第十一輪」「第十二輪」兩節；規範沒寫、原型自己取的，`tests/` 裡註「規範沒寫，原型取的（洞 N）」。
+
+## 實作現況（mail 的上限，數字只寫在這）
+
+12-13（線 alt-mailb-1213）。條文只說「要有上限、超過怎麼拒」，數字是原型的：
+
+| 什麼 | 上限 | 在哪 |
+|---|---|---|
+| 一封信 | 1 MiB（1048576 bytes）：寄件人送之前查、超過不送也不寫 spool；door 的 `.sock` 與 `agent mail put` 收的時候再查；收 spool 時超過的刪掉 | `mailspool.MAIL_MAX` |
+| 一個 spool 的總量（寄件人寫之前數） | 2000 個項目或 32 MiB（暫存檔也算），滿了回 1、英文說等收件人起來讀掉再寄 | `mailspool.SPOOL_LETTERS`、`SPOOL_BYTES` |
+| 信箱（收件人沒讀的信） | 2000 封或 32 MiB；滿了不收，讀掉一些再收，spool 裡的等著 | `maildoor.BOX_LETTERS`、`BOX_BYTES` |
+| 交信 | 連上 5 秒＋從連上起 20 秒內交完、回完；超過回 124、說不確定有沒有送到 | `mailput.CONNECT_WAIT`、`REPLY_WAIT` |
+| 收件人的回覆 | 最多讀 64 KiB，超過不讀、回 1、說不確定有沒有送到 | `mailspool.REPLY_MAX` |
+| 給人看的收件人的話 | 一行、200 字、控制與格式字元換成 `?`、包成 `<R> said: "…"` | `mailspool.SAID_MAX`、`said_text` |
+| door 的 `.sock` 對寄件人 | 同時 32 條連線（多的不讀就關，寄件人說對方忙、稍後再試）、整個請求 10 秒內送完、第一行 4 KiB、之後最多讀 2 MiB | `maildoor.DOOR_CONNS`、`DOOR_WAIT`、`DOOR_LINE`、`DOOR_BODY` |
+| 退路（`OLD_WAY`） | 開著；讀 kernel 的 registry 最多 4 MiB | `mailput.OLD_WAY`、`REG_MAX` |
 
 ## 沒做的，留給哪一輪
 

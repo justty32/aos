@@ -126,18 +126,18 @@ c "16.4 agent rule 57: X/agent/mail/.exec is there (a link to ./mail-exec)" [ -L
 xt "16.4 agent rule 59: the source's default notify hook on new_mail is mail_notify" 0 "^mail_notify${TAB}notify${TAB}$S/agent/hooks/new_mail/notify/mail_notify\$" "$C" "$MB" agent hook new_mail ls
 xt "16.4 mail rule 8: ls with no letter -> 0, nothing" 0 '' "$C" "$MB" agent mail ls
 LET='{"id": 7, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-08T01:02:03Z", "status": "REQUEST", "title": "a put by hand", "text": "body", "extra": [1, 2]}'
-IN=$LET xt "16.4 mail rule 4: put a letter (JSON on stdin) -> 0, nothing on stdout (\"to\", \"from\" not checked: rule 1, 4)" 0 '' "$CX" "$MB/agent/mail" put
+IN=$LET xt "16.4 mail rule 4: put a letter (JSON on stdin; mail-put, the caller's own tool: line alt-mailb-1213) -> 0, nothing on stdout (\"to\", \"from\" not checked: rule 1, 4)" 0 '' "$ME/mail-put" "$MB"
 c "16.4 ... (nothing printed)" [ -z "$OUT" ]
 xt "16.4 mail rule 8: ls: n TAB in TAB new TAB status TAB from TAB at TAB title" 0 "^1${TAB}in${TAB}new${TAB}REQUEST${TAB}/some/sender${TAB}2026-12-08T01:02:03Z${TAB}a put by hand\$" "$C" "$MB" agent mail ls
 c "16.4 mail rule 9: the event new_mail {\"agent\", \"letters\": [{\"n\", \"from\", \"status\", \"title\"}]}" waitfor "je 'any(ev == \"new_mail\" and e == {\"agent\": \"$MB\", \"letters\": [{\"n\": 1, \"from\": \"/some/sender\", \"status\": \"REQUEST\", \"title\": \"a put by hand\"}]} for ev, e in L)'"      # 規範沒寫，原型取的（洞 127）
 c "16.4 mail rule 9 / agent rule 59: mail_notify says it to the agent itself, --from the sender (mail 0.5.0: one sender), the sender's short name and whole root" waitfor "hj '$MB' 'any(e.get(\"from\") == \"/some/sender\" and e.get(\"text\") == \"[mail] 1 new: #1 REQUEST from some/sender (/some/sender): a put by hand. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.\" for e in L)'" 100
-IN='not json' xt "16.4 mail rule 4: put that is not JSON -> 1, said why; not taken" E1 'not taken: not JSON' "$CX" "$MB/agent/mail" put
-IN='[1]' xt "16.4 ... not a JSON object -> 1" E1 'not a JSON object' "$CX" "$MB/agent/mail" put
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE"}' xt "16.4 ... no title -> 1" E1 'no "title"' "$CX" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 122）
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "MAYBE", "title": "t"}' xt "16.4 ... a status not of the six -> 1" E1 'not one of the six' "$CX" "$MB/agent/mail" put
+IN='not json' xt "16.4 mail rule 4: put that is not JSON -> 1, said why; not taken" E1 'not taken: not JSON' "$ME/mail-put" "$MB"
+IN='[1]' xt "16.4 ... not a JSON object -> 1" E1 'not a JSON object' "$ME/mail-put" "$MB"
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE"}' xt "16.4 ... no title -> 1" E1 'no "title"' "$ME/mail-put" "$MB"      # 規範沒寫，原型取的（洞 122）
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "MAYBE", "title": "t"}' xt "16.4 ... a status not of the six -> 1" E1 'not one of the six' "$ME/mail-put" "$MB"
 xt "16.4 ... (still one letter)" 0 '' "$C" "$MB" agent mail ls
 c "16.4 ... (one line)" [ "$(lines)" = 1 ]
-IN=$LET xt "16.4 agent rule 56: put also as X/agent/mail put (the .exec hands it to the running agent)" 0 '' "$CX" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 121）
+IN=$LET xt "16.4 agent rule 56: put also as X/agent/mail put (the .exec, still there for older senders, hands it to the running agent)" 0 '' "$CX" "$MB/agent/mail" put      # 規範沒寫，原型取的（洞 121）
 xt "16.4 ... (letter 2)" 0 "^2${TAB}in${TAB}new${TAB}" "$C" "$MB" agent mail ls
 IN=$'Please look\nfirst line\nsecond line' xt "16.4 mail rule 7: send --to (stdin: the title line, then the text) --keep -> 0, the last line its number" 0 '^1$' "$C" "$MA" agent mail send --to "$MB" --status REQUEST --keep
 xt "16.4 mail rules 1, 2: the receiver has it: from = the sender's root, id = its number there, at UTC" 0 "^3${TAB}in${TAB}new${TAB}REQUEST${TAB}$MA${TAB}$TS${TAB}Please look\$" "$C" "$MB" agent mail ls -n 1
@@ -170,7 +170,7 @@ xt "16.4 mail rule 7: --re to a letter with reply_to goes there" 0 '' "$C" "$MB"
 xt "16.4 ... (MC has it)" 0 "^1${TAB}in${TAB}new${TAB}DONE${TAB}$MB${TAB}" "$C" "$MC" agent mail ls
 xt "16.4 mail rule 7: --re a number that is not here -> 1" E1 'no received letter 99' "$C" "$MB" agent mail send --re 99 --status DONE x
 xt "16.4 ... --re a letter it sent (out) -> 1" E1 'it is one you sent' "$C" "$MB" agent mail send --re 6 --status DONE x      # 規範沒寫，原型取的（洞 123）
-xt "16.4 mail rule 7: to a root nothing answers at -> non-0, said why; not kept" E 'did not take the letter' "$C" "$MA" agent mail send --to "$W/nobody-here" --status DONE --keep lost
+xt "16.4 mail rule 7: to a root that is not there -> 127, said why; not kept" E127 "not sent, nothing kept here: nothing is at $W/nobody-here" "$C" "$MA" agent mail send --to "$W/nobody-here" --status DONE --keep lost
 c "16.4 mail rule 11: one line in the log, the number and the receiver only (no title)" bash -c 'grep -qE "^$2 mail: letter [0-9]+ to $1 was not taken \(exit 127\)\$" "$0/log" && ! grep -q "lost" "$0/log"' "$MA" "$W/nobody-here" "$TS"
 xt "16.4 mail rule 6: in and out share one row of numbers, on and never again" 0 '' "$C" "$MA" agent mail ls -a
 c "16.4 ... (they only go up)" python3 -c 'import sys; ns=[int(l.split("\t")[0]) for l in sys.argv[1].splitlines()]; assert ns == sorted(ns) and len(set(ns)) == len(ns), ns' "$OUT"
@@ -205,33 +205,33 @@ xt "16.4 mail rule 8: a letter without topic: still 7 columns" 0 "^1${TAB}in${TA
 IN='{"title": "t", "topic": "x"}' xt "16.4 mail rule 7: --topic and \"topic\" in the JSON both -> 1, nothing sent" E1 '"topic" twice' "$C" "$MA" agent mail send -j --to "$MB" --status DONE --topic y
 xt "16.4 ... --topic longer than 80 characters -> 1" E1 'longer than 80' "$C" "$MA" agent mail send --to "$MB" --status DONE --topic "$(printf 'x%.0s' $(seq 81))" t
 IN='{"title": "t", "topic": "a\nb"}' xt "16.4 ... a topic of two lines in the JSON -> 1" E1 'topic is not one line' "$C" "$MA" agent mail send -j --to "$MB" --status DONE
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": ""}' xt "16.4 mail rule 4: put checks the topic too (empty -> 1)" E1 'topic is not one line' "$CX" "$MB/agent/mail" put
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": ""}' xt "16.4 mail rule 4: put checks the topic too (empty -> 1)" E1 'topic is not one line' "$ME/mail-put" "$MB"
 # mail 0.6.0 (user 12-12 paragraph 453): no TAB or other control character in a topic (ls is TAB-separated)
 xt "16.4 mail rule 7: --topic with a TAB -> 1, nothing sent" E1 'topic has a TAB or another control character.*nothing sent' "$C" "$MA" agent mail send --to "$MB" --status DONE --topic "$(printf 'a\tb')" t
 IN='{"title": "t", "topic": "a\u001bb"}' xt "16.4 ... another control character (ESC) in the -j JSON -> 1" E1 'topic has a TAB or another control character' "$C" "$MA" agent mail send -j --to "$MB" --status DONE
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": "a\tb"}' xt "16.4 mail rule 4: put refuses a topic with a TAB -> 1" E1 'not taken: the topic has a TAB or another control character' "$CX" "$MB/agent/mail" put
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": "a\u007fb"}' xt "16.4 ... another control character (DEL) -> 1" E1 'topic has a TAB or another control character' "$CX" "$MB/agent/mail" put
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": "a\tb"}' xt "16.4 mail rule 4: put refuses a topic with a TAB -> 1" E1 'not taken: the topic has a TAB or another control character' "$ME/mail-put" "$MB"
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "t", "topic": "a\u007fb"}' xt "16.4 ... another control character (DEL) -> 1" E1 'topic has a TAB or another control character' "$ME/mail-put" "$MB"
 # mail 0.7.0 (user 12-12 paragraph 453): the title the same: no TAB or other control character
 xt "16.4 mail 0.7.0 rule 7: a title with a TAB (the words) -> 1, nothing sent" E1 'title has a TAB or another control character.*nothing sent' "$C" "$MA" agent mail send --to "$MB" --status DONE "$(printf 'a\tb')"
 IN='{"title": "a\u001bb"}' xt "16.4 ... a title with ESC in the -j JSON -> 1" E1 'title has a TAB or another control character' "$C" "$MA" agent mail send -j --to "$MB" --status DONE
 IN="$(printf 'a\tb\ntext')" xt "16.4 ... a title with a TAB (the first line of stdin) -> 1" E1 'title has a TAB or another control character' "$C" "$MA" agent mail send --to "$MB" --status DONE
-IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "a\tb"}' xt "16.4 mail 0.7.0 rule 4: put refuses a title with a TAB -> 1" E1 'not taken: the title has a TAB or another control character' "$CX" "$MB/agent/mail" put
+IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "a\tb"}' xt "16.4 mail 0.7.0 rule 4: put refuses a title with a TAB -> 1" E1 'not taken: the title has a TAB or another control character' "$ME/mail-put" "$MB"
 # stopped: put falls to the .exec (mail rule 4, agent rules 57, 58)
 x "$C" "$MB" agent mail ls -a; MBLS=$OUT
 "$C" "$K" kernel kill "$IMB"
 xt "16.4 mail rule 4: send to a stopped agent: 0, put's English line, then the number" 0 "^$MB is not running; the letter will be read when it starts\\.\$" "$C" "$MA" agent mail send --to "$MB" --status PROGRESS while you sleep
 c "16.4 ... (the last line the number)" bash -c '[ "$(printf "%s\n" "$0" | tail -1 | grep -cE "^[0-9]+$")" = 1 ]' "$OUT"
-c "16.4 ... the .exec put it in the spool (one file)" [ "$(ls "$MB/agent/mail/spool" | wc -l)" = 1 ]
+c "16.4 ... the sender put it in the door's spool (one file; line alt-mailb-1213)" bash -c '[ "$(ls "$0/agent/mail/door/spool" | wc -l)" = 1 ] && [ -z "$(ls -A "$0/agent/mail/spool")" ]' "$MB"
 xt "16.4 mail rule 4: the delivery program takes only put: ls -> 2, usage" 2 'usage:' "$CX" "$MB/agent/mail" ls
 xt "16.4 ... aos req MB agent mail ls to a stopped agent -> 127" E127 'takes no requests now' "$C" "$MB" agent mail ls
 IN='[2]' xt "16.4 ... a bad letter is refused by the .exec too -> 1" E1 'not a JSON object' "$CX" "$MB/agent/mail" put
 IN='{"id": 1, "from": "/a", "to": "/b", "at": "x", "status": "DONE", "title": "a\tb"}' xt "16.4 mail 0.7.0 rule 4: stopped: the .exec refuses a title with a TAB -> 1" E1 'not taken: the title has a TAB' "$CX" "$MB/agent/mail" put
-c "16.4 ... (not put in the spool: still one file)" [ "$(ls "$MB/agent/mail/spool" | wc -l)" = 1 ]
+c "16.4 ... (not put in the spool: still none there)" [ -z "$(ls -A "$MB/agent/mail/spool")" ]
 for i in 1 2 3 4 5; do IN="{\"id\": $i, \"from\": \"/s$i\", \"to\": \"$MB\", \"at\": \"2026-12-08T00:00:0${i}Z\", \"status\": \"REQUEST\", \"title\": \"batch $i\"}" x "$CX" "$MB/agent/mail" put; done
 echo 'not a letter' > "$MB/agent/mail/spool/00000000000000000001-junk.json"
 : > "$W/hooklog16"; "$C" "$K" kernel start "$IMB"; waitfor '[ -S "$MB/.sock" ]'
 c "16.4 agent rule 58: started again: the 6 letters put while it was stopped are in, numbered" waitfor '[ "$("$C" "$MB" agent mail ls -a --new | wc -l)" -ge 6 ]'
-c "16.4 mail rule 5: the one it could not read is deleted; one line in the log, the reason only" bash -c 'grep -qE "^$1 mail: deleted a letter it could not read \(not JSON\)\$" "$0/log" && [ -z "$(ls "$0/agent/mail/spool")" ]' "$MB" "$TS"
+c "16.4 mail rule 5: the one it could not read is deleted; one line in the log, the reason only" bash -c 'grep -qE "^$1 mail: deleted a letter it could not read \(not JSON\)\$" "$0/log" && [ -z "$(ls "$0/agent/mail/spool")" ] && [ -z "$(ls "$0/agent/mail/door/spool")" ]' "$MB" "$TS"
 c "16.4 mail rule 9 / agent rule 58: one new_mail with the 6, after started" waitfor "je 'len([1 for ev, e in L if e.get(\"agent\") == \"$MB\"]) >= 2 and [ev for ev, e in L if e.get(\"agent\") == \"$MB\"][:2] == [\"started\", \"new_mail\"] and [len(e[\"letters\"]) for ev, e in L if ev == \"new_mail\" and e.get(\"agent\") == \"$MB\"] == [6]'"      # 規範沒寫，原型取的（洞 128）
 c "16.4 mail rule 9: mail_notify lists at most 5" waitfor "hj '$MB' 'any(e.get(\"text\", \"\").startswith(\"[mail] 6 new: \") and e[\"text\"].split(\"; and \")[0].count(\"#\") == 5 and \"(and 1 more: mail ls --new)\" in e[\"text\"] for e in L)'" 100
 UNR=$(printf '%s\n' "$MBLS" | awk -F'\t' '$2 == "in" && $3 == "new" {printf "%s%s", s, $1; s = ", "}')
@@ -244,7 +244,7 @@ xt "16.4 mail rule 9: mail_notify can be taken away (hook new_mail rm mail_notif
 "$C" "$MB" agent hook status add --name slow "$W/h/slow-notify" >/dev/null
 MBP=$(procof "$MB"); "$C" "$MB" ctl stop >/dev/null
 c "16.4 agent rule 60: ctl stop: X/.sock and X/agent/.sock are gone while it still ends its work" bash -c '[ ! -e "$0/.sock" -a ! -e "$0/agent/.sock" ] && kill -0 "$1" 2>/dev/null' "$MB" "$MBP"
-IN='{"id": 1, "from": "/late", "to": "/x", "at": "2026-12-08T00:00:00Z", "status": "DONE", "title": "late one"}' xt "16.4 ... a put meanwhile goes to the .exec (the spool)" 0 'is not running; the letter will be read when it starts' "$CX" "$MB/agent/mail" put
+IN='{"id": 1, "from": "/late", "to": "/x", "at": "2026-12-08T00:00:00Z", "status": "DONE", "title": "late one"}' xt "16.4 ... a put meanwhile (mail-put) goes into the door's spool" 0 'is not running; the letter will be read when it starts' "$ME/mail-put" "$MB"
 waitfor 'gone "$MBP"' 100; "$C" "$K" kernel start "$IMB" >/dev/null; waitfor '[ -S "$MB/.sock" ]'
 xt "16.4 ... and is read when it starts" 0 "${TAB}late one\$" "$C" "$MB" agent mail ls -n 1
 xt "16.4 layout-check: mail and timer are under X/agent/ (ok)" 0 '^ok$' "$ME/layout-check" "$MB" "$PT"

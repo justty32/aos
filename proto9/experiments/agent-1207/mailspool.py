@@ -1,4 +1,4 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spools where the door and the .exec put a letter while the agent is stopped or asleep (X/agent/mail/door/spool/, line alt-door-1212, and X/agent/mail/spool/; one file a letter; the agent takes them in when it starts and on every mail command, agent rule 58, reading them as input nobody vouches for: spool_take), the size limit of a letter through the door, and the English of "X is not running".
+# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spools where a sender puts a letter while the agent is stopped or asleep (X/agent/mail/door/spool/, line alt-door-1212, and X/agent/mail/spool/; one file a letter, written through the folder's fd with a cap on the whole spool, line alt-mailb-1213: spool_put; the agent takes them in when it starts and on every mail command, agent rule 58, reading them as input nobody vouches for: spool_take), the size limit of a letter through the door, and the English of "X is not running".
 import json, os, stat, time, unicodedata
 
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
@@ -7,6 +7,8 @@ TOPIC_MAX = 80        # mail rule 2: "topic" is one line, not empty, at most 80 
 MAIL_MAX = 1 << 20    # ours (line alt-door-1212): a letter through the door, or a file in the spool, is at most 1 MiB
 SAID_MAX = 200        # ours (line alt-door-1212): what the receiver's side said is shown cut to 200 characters, one line
 REPLY_MAX = 64 << 10  # ... and its reply is read to 64 KiB at most (more: a failure)
+SPOOL_LETTERS = 2000  # ours (line alt-mailb-1213): a sender puts no letter in a spool holding 2000 entries ...
+SPOOL_BYTES = 32 << 20  # ... or 32 MiB (all its files together, the new one too); the agent's own mailbox has the same caps
 OLD_DOT = 3600        # ours: a name starting with "." in the spool (a temp file) older than this many seconds is taken away
 
 
@@ -98,18 +100,46 @@ def check_letter(raw, new=True):
     return d, None
 
 
-def spool_put(X, letter_bytes, d=None):
-    """Put a checked letter into X's spool (d, else X/agent/mail/spool): a temp file, then a rename (the agent skips
-    names starting with "."); the names sort in the order they came. -> the path."""
-    d = d or spool_dir(X)
-    os.makedirs(d, exist_ok=True)
-    name = f'{time.time_ns():020d}-{os.getpid()}.json'
-    tmp = os.path.join(d, '.' + name + '.tmp')
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)     # never through a link put there
-    with os.fdopen(fd, 'wb') as fh:
-        fh.write(letter_bytes)
-    os.replace(tmp, os.path.join(d, name))
-    return os.path.join(d, name)
+class SpoolFull(Exception):
+    """The spool holds SPOOL_LETTERS entries, or SPOOL_BYTES with the letter coming: English, the counts and the limits."""
+
+
+def spool_put(dfd, letter_bytes):
+    """Put a checked letter into a spool folder (line alt-mailb-1213): dfd is an fd of it, opened by the caller without
+    following a link (a name is only used inside it). First the whole spool is counted (every entry, temp files too;
+    lstat: nothing followed): at SPOOL_LETTERS entries, or over SPOOL_BYTES with this one, SpoolFull. Then a temp file
+    (".<name>.tmp": O_EXCL, O_NOFOLLOW, 0600; the agent skips names starting with "."), renamed to <name> once written;
+    the names sort in the order they came. A spool a sender can write may hold anything all the same: the agent reads it
+    as input nobody vouches for (spool_take). -> the name."""
+    n = size = 0
+    for e in os.listdir(dfd):
+        try:
+            size += os.lstat(e, dir_fd=dfd).st_size
+            n += 1
+        except OSError:
+            pass
+    if n >= SPOOL_LETTERS or size + len(letter_bytes) > SPOOL_BYTES:
+        raise SpoolFull(f'{n} letters, {size} bytes waiting; it holds at most {SPOOL_LETTERS} letters or {SPOOL_BYTES} '
+                        'bytes')
+    while True:
+        name = f'{time.time_ns():020d}-{os.getpid()}.json'
+        tmp = '.' + name + '.tmp'
+        try:      # never through a link put there
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+            break
+        except FileExistsError:
+            continue
+    try:
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(letter_bytes)
+        os.rename(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+    except BaseException:
+        try:
+            os.unlink(tmp, dir_fd=dfd)
+        except OSError:
+            pass
+        raise
+    return name
 
 
 def _kind(mode):

@@ -100,6 +100,10 @@ class Server:
         self.conns = set()      # the connections being answered
 
 
+class _TooLong(LineError):
+    """A first line over the limit (line alt-mailb-1213): said as it is, without rule 3a's hint about quoting."""
+
+
 def serve(path, handler, name='', limits=None):
     """Serve path as a unix socket: first line = argv (read_argv_line: split on white space, a piece starting with " is a
     JSON string, request spec rule 3a), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
@@ -129,8 +133,9 @@ def serve(path, handler, name='', limits=None):
                 line = f.readline(lim.line_max + 1)      # read as it comes, counted: never more than line_max + 1
                 if not line:      # closed without a word (one looking whether it answers): nothing to run, nobody to tell
                     return
-                if len(line) > lim.line_max and not line.endswith(b'\n'):
-                    raise LineError(f'the first line is longer than {lim.line_max} bytes (the call is cut off here)')
+                if len(line) > lim.line_max and not line.endswith(b'\n'):      # not a quoting matter: no hint about it
+                    raise _TooLong(f'the first line is longer than {lim.line_max} bytes (the call is cut off here). '
+                                   'Nothing was done')
                 if lim.body_max is not None:      # what may come after the line: what is in f's buffer already counts
                     raw.left = lim.body_max - (raw.got - len(line))
                 if not lim.whole:
@@ -142,7 +147,7 @@ def serve(path, handler, name='', limits=None):
                 out.write(err_text(f'the request did not come within {lim.wait:g} s (the call is cut off here)'))
                 rc = 2
             except LineError as e:      # rule 3a: not well formed -> not run, not 0, English on stdout
-                out.write(bad_line_text(str(e)))
+                out.write(err_text(str(e)) if isinstance(e, _TooLong) else bad_line_text(str(e)))
                 rc = BAD_LINE_RC
             except UsageError as e:
                 out.write(err_text(str(e)))

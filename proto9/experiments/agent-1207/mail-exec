@@ -37,12 +37,22 @@ def main(argv):
             sys.stdout.buffer.flush()
         rc = L.req_stream(ASOCK, ['mail', 'put'], sys.stdin.buffer, write)
         os._exit(rc)     # do not wait for the stdin pump thread (a stdin left open made python abort, 134)
-    letter, why = M.check_letter(sys.stdin.buffer.read())
+    raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)      # line alt-mailb-1213: 1 MiB, as through the door
+    letter, why = M.check_letter(raw) if len(raw) <= M.MAIL_MAX else (None, M.too_big_why())
     if why:
         sys.stdout.write(L.err_text(f'mail put: not taken: {why}'))
         return 1
     import json
-    M.spool_put(X, json.dumps(letter, ensure_ascii=False).encode())
+    try:      # the spool folder opened without following a link; a cap on the whole spool (mailspool.spool_put)
+        d = os.open(M.spool_dir(X), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            M.spool_put(d, json.dumps(letter, ensure_ascii=False).encode())
+        finally:
+            os.close(d)
+    except (OSError, M.SpoolFull) as e:
+        sys.stdout.write(L.err_text(f'mail put: not taken: {X} is not running and its spool {M.spool_dir(X)} cannot take '
+                                    f'it ({getattr(e, "strerror", None) or e})'))
+        return 1
     print(M.not_running_text(X))
     return 0
 

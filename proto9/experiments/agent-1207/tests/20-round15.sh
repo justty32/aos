@@ -115,7 +115,7 @@ c "20.9 ... no CLI started" [ ! -s "$W/eca20/ran.log" ]
 waitfor '"$C" "$E20" agent status | grep -q "^waiting: "' 200
 xt "20.9 ... the words are kept (waiting: <id>)" 0 '^waiting: ' "$C" "$E20" agent status
 LET20='{"id": 1, "from": "/some/sender", "to": "/elsewhere", "at": "2026-12-09T01:02:03Z", "status": "REQUEST", "title": "mail while the screen is open", "text": "body"}'
-IN=$LET20 xt "20.9 ... mail still goes into the mailbox (put -> 0)" 0 '' "$CX" "$E20/agent/mail" put
+IN=$LET20 xt "20.9 ... mail still goes into the mailbox (put -> 0)" 0 '' "$ME/mail-put" "$E20"
 xt "20.9 ... (mail ls lists it)" 0 'mail while the screen is open' "$C" "$E20" agent mail ls
 c "20.9 ... the new-mail notice (the source's notify hook says it) goes with the stopped round and is blocked too: waiting: 2 ids" waitfor '"$C" "$E20" agent status | grep -qE "^waiting: m[0-9]+ m[0-9]+ "' 200
 tmux -L "$SN20" kill-session -t "=$SN20"
