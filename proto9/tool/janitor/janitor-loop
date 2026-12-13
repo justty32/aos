@@ -61,6 +61,9 @@ def main():
                 cmd = f.get("cmd", "")
                 if f.get("code") == "orphan" and any(d in cmd + " " for d in DAEMONS):
                     continue
+                # a shell that passes through / or ~ for a few seconds (a test harness) is not worth a letter
+                if f.get("code") == "cwd-high" and f.get("age_s", 0) < 30:
+                    continue
                 if f.get("code") == "stuck-child" and os.path.basename(cmd.split(" ", 1)[0]) in FILTERS:
                     continue
                 key = "%s:%s:%s" % (f.get("code"), f.get("pid"), start_of(int(f.get("pid", 0))))
