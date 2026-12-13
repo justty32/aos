@@ -2,6 +2,13 @@
 
 ← [地盤](README.md)
 
+## 12-13 18:32 換版中（第 575 段：「可以馬上換版。…剩下都按照建議」）——醒來先讀這段
+
+- 換到 `7d03279e3f`（裝成 `~/aos9/home-new`，換過去叫 `home-20261213`；原本 `home-20261212e` 變 `home-backup`）。腳本與 log：`~/aos9/var/log/switch-20261213-182944.sh／.log`。這次連排法一起搬（run 只剩 kernel 根、`~/aos9/src`、`~/aos9/var`）。退回：`proto9/install/aos9-switch --root ~/aos9 --run ~/aos9/run back --go`。
+- 重抄範本時：`src/main` 的新版少了舊的 `mail_gate`、`hooks/status`、`mail-gate.json`（舊的留在 `main.old-last`）；`dev-lead`、`thinking-recorder` 兩份 remake 失敗、照舊留著（工位在舊位置／.hire 沒 block）——換完要看。
+- **換完要做的**：①讀 log（沒有 `error:`、每個 kernel up、成員都 running）②重起 `janitor-loop` 與 `tg serve`（指令在下一段「常駐」；LiteLLM 不受影響）③他照建議定了的：護欄鉤子——新雇的員工 `eca/guard/mode`＝block、兩個窗口＝log；先補護欄再做三層與切細；「分不出來」先放行記一筆；namespace 可先在品管帽上試；arc 的 1.5 小時照 alt 的讀法 ④arc 搬進 `~/aos9/run/arc`（alt 做）⑤驗一個 sock 與新排法 ⑥**arcagi 的 push 與第二批他還沒定**（那題我沒給建議，不算在「照建議」裡）⑦他要重開我的畫面、remote-control、`/chrome`。
+- 體系外有一個 Claude session `aos9-83`（cwd `~/aos9`，他說的），換版不會停到它，可以請它看 log。
+
 ## 12-13 18:05 現況（他 18:05 到家、洗澡後回電腦前；原話記到第 573 段，下一段 574）
 
 - **記原話的流程（第 568 段他選的，不經模型）**：原句寫進檔 → `proto9/tool/quotes/quotes-put --quote-file Q < letter`（when／where／context／reading／expect）→ 交件 → `quotes-committed N`。記錄員（haiku）留著沒收。
