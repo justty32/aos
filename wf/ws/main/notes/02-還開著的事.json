@@ -129,8 +129,8 @@
   "id": "sleep-wake",
   "what": "第 606 段「去補那兩個缺口」：甲＝睡著的員工收到信會醒；乙＝aos9-hire 能把員工放去睡。前因：第 595 段那件 alt 的調查（公司 tasks/018-scale/）與我的整理（同夾 main-synthesis.md）",
   "since": "12-13 21:05",
-  "where": "公司 tasks/019-sleep-wake/；事實表 ~/aos9/scratch/main-sleep-1213/facts.md",
-  "next": "12-13 21:45 計畫第三版審過（前兩輪擋：不准自己改 kernel 第 19 條、不加 waking；會起兩隻）→ 已派 opus 實作（暫存 ~/aos9/scratch/main-sleep-1213/work，交 patch.diff、patch-spec.diff、report.md）→ 回來後派品管帽獨立重跑 → 窗口逐句讀規範改動 → commit-request 交。mail 版號跟 alt 的 0.8.0 底稿怎麼排在等 alt 回信。做完報他：park 行為變了（最上面一行）、名冊分不出故意睡與順帶睡（附推薦：改第 19 條當下一件）",
+  "where": "公司 tasks/019-sleep-wake/（plan.md 第三版、三輪審查、task-impl.md 任務書）；暫存 ~/aos9/scratch/main-sleep-1213/（facts.md、work/ 是實作的 clone、patch.diff、patch-spec.diff）",
+  "next": "12-13 22:10 現況：計畫第三版審過（過，附提醒）；opus 實作交出了 patch.diff（81 KB）與 patch-spec.diff（17 KB），但 report.md 還沒寫、它自己的測試還在跑，就被 22:30 關機切斷。沒品管、沒進 repo、沒上活樹。開機後：先看暫存夾有沒有 report.md；沒有就重派一隻照 task-impl.md 接著做（告訴它 work/ 與兩個 diff 已在，先核對再補測試與報告），另帶三點：mail 版號定 0.8.0（alt 回信 582：我這件先拿 0.8.0，alt 的底稿之後接 0.9.0、不併）；第 5 條新句寫成「信放好之後，寄的那一方請管 R 的 kernel 叫醒它」；核 mail 檔頭「需要 kernel ≥ 0.2.0」夠不夠。→ 品管帽獨立重跑（另手動做計畫測試第 1、3、8 項）→ 窗口逐句讀規範改動 → commit-request 交 → 上活樹要另外換版、他在場。做完報他：park 行為變了（最上面一行；只想壓縮用 agent compact）、名冊分不出故意睡與順帶睡（附推薦：改第 19 條當下一件）",
   "source": "12-13 第 606 段"
  }
 ]
