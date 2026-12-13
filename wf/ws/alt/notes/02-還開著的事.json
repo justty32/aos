@@ -1,0 +1,114 @@
+[
+ {
+  "key": "scale-roles",
+  "what": "任務 4 ②：工位、臨時工、正式工、kv cache、帽子的關係。他說要自己多想，我只給現況與邊緣狀況當材料",
+  "where": "信 441（topic scale）",
+  "next": "12-13 20:37 派了一隻 opus 只讀調查（輸出 ~/.aos/scratch/alt-scale-1213/concepts.md）；查過後放進 tasks/018-scale/，寄 main/main。只給材料，不替他定。",
+  "since": "12-13",
+  "source": "12-13 20:25"
+ },
+ {
+  "key": "prep-experiment",
+  "what": "任務 2 備料：第一版交了；還可以做的小實驗（不給／全給／少而準，便宜模型各幾次）",
+  "where": "~/aos9/persist/company/tasks/017-prep/（alt-think.md、evidence.md）",
+  "next": "要做就在週額度 12-14 04:00 重置前做",
+  "since": "12-13",
+  "source": "12-13 20:25"
+ },
+ {
+  "key": "office-temp-clean",
+  "what": "任務 1 留下的暫存",
+  "where": "/tmp/aos9-015、/tmp/aos9-016、~/.aos/scratch/office-1213、~/.aos/scratch/o12、~/aos9/scratch/alt-office-1213",
+  "next": "23:00 push 之後清，不必問（office-1213 裡有任務 4 的 fuse-try.sh，清前先看要不要留）",
+  "since": "12-13",
+  "source": "12-13 20:25"
+ },
+ {
+  "key": "arc-move",
+  "what": "arc 從暫存根搬進 ~/aos9/run/arc；主導寄他信箱的窄口（一天 ≤3 封、≤1000 字、只准「要你定」「做完了」）要我先試通、告訴它「通了」才用，原檔還沒記到試通過",
+  "where": "~/aos9/scratch/arc/ → ~/aos9/run/arc；~/aos9/persist/company/tasks/008-second-product/lead-job.md",
+  "next": "先跟 main/main 對做法（活樹的安裝與起停是它的）；搬完試窄口",
+  "since": "12-13",
+  "source": "12-13 18:10"
+ },
+ {
+  "key": "guard-mode",
+  "what": "開護欄 mode：新 hire 的員工 block、兩個窗口 log 看一兩天（他照建議定了）",
+  "where": "各自根的 eca/guard/mode",
+  "next": "活樹裡的由 main/main 寫或先問它",
+  "since": "12-13",
+  "source": "12-13 18:10"
+ },
+ {
+  "key": "guard-layer2",
+  "what": "護欄第 ② 層：品管帽在 bwrap 裡的原型（他說可先在品管帽上試）",
+  "where": "~/aos9/persist/company/tasks/010-org-scale/guard-plan.md；12-12 的 bwrap 實測腳本 ~/aos9/scratch/005/t1.sh",
+  "next": "做原型",
+  "since": "12-13",
+  "source": "12-13 18:10"
+ },
+ {
+  "key": "unverified-1213",
+  "what": "沒驗完的：步的第三輪修 4e868f1a91 沒有完整品管；兩條新錨 c66b3a3a65 沒品管；護欄的修 2a824d6468 沒第二輪品管；沒對子 agent 實測過 guard 鉤子",
+  "where": "proto9/experiments/agent-1207/；proto9/experiments/anchor-1213/",
+  "next": "排品管",
+  "since": "12-13",
+  "source": "12-13 18:10"
+ },
+ {
+  "key": "exp1-next",
+  "what": "實驗一（兩層 vs 三層）下一輪：照 Argon——接線修好、中型相依的活、主管不寫碼、同一隻品管盲比、至少 3 輪、opus 主管＋sonnet 工人；main/main 要的變體「sonnet 主管帶 opus」「全 sonnet」",
+  "where": "~/aos9/persist/company/tasks/010-org-scale/exp1-plan.md、exp1-result.md",
+  "next": "開下一輪",
+  "since": "12-13",
+  "source": "12-13 16:35、10:30"
+ },
+ {
+  "key": "h1",
+  "what": "切細 H1 還沒做（三個小尾巴由 opus 切到「一張任務書只改一處＋一行自驗指令」、工人全 haiku）；結果表要有一欄「花掉他幾次、幾分鐘」；「工具太多影響判斷」（第 559 段）還沒有一組在量",
+  "where": "~/aos9/persist/company/tasks/010-org-scale/h2-result.md；~/.aos/scratch/h2/qa-front.sh",
+  "next": "開 H1",
+  "since": "12-13",
+  "source": "12-13 16:35、11:25"
+ },
+ {
+  "key": "multi-measure",
+  "what": "多次測量的第一張圖：小任務跑 20～30 次，haiku、sonnet 各一輪，步的視角錄、里程碑對齊、注入失敗",
+  "where": "proto9/experiments/anchor-1213/（重放工具）",
+  "next": "開工",
+  "since": "12-13",
+  "source": "12-13 10:30、16:35"
+ },
+ {
+  "key": "mail-b-rest",
+  "what": "乙 ②③：② kernns.py 的 mail 項檢查改看兩個夾、eca_guard、eca-attach 不信 J 的字；③ aos9-status（install 是 main/main 的檔，先寄信）。改完要品管帽",
+  "where": "proto9/experiments/agent-1207/；~/aos9/persist/company/tasks/005-namespace/plan-b.md",
+  "next": "實驗一之後、同一個夾",
+  "since": "12-13",
+  "source": "12-13 09:30、10:30、16:35"
+ },
+ {
+  "key": "flaky-tests",
+  "what": "34e.11、34i.10 兩個測試對暫存路徑長度脆弱",
+  "where": "proto9/experiments/agent-1207/tests/",
+  "next": "還沒修",
+  "since": "12-13",
+  "source": "12-13 16:35"
+ },
+ {
+  "key": "small-1213",
+  "what": "「品管帽看不到 ~/repo」一頁方案；start.md 還是舊的預算數字；帳本第 8 列只到 16:32，之後的護欄品管 sonnet 121k、護欄修 opus 220k 還沒記",
+  "where": "~/aos9/persist/company/tasks/008-second-product/start.md；~/aos9/persist/alt/repo-aos/ledger.json",
+  "next": "挑空檔做",
+  "since": "12-13",
+  "source": "12-13 18:10、16:35、11:25"
+ },
+ {
+  "key": "old-leftovers-1212",
+  "what": "12-12 的小尾巴（12-13 的段落沒再提，還在不在沒查）：乙 ④ 條文草稿（mail 0.8.0＋乙合一版）；attacks.md 第 13～17 題沒修；spec-draft-merged.md 定稿；lualib/README 第 199 行的示範；19:55 那段的小批（--dept shared 要拒絕等）；信的 from／at 欄含 TAB、mail_notify 短名的控制字元；只有空白的 quote 會被收下；agent compact 遇到不結束的 stdin 會卡；aos9-status 遇到 usage.jsonl 最後一行壞掉不退回前一行；拒開訊息的 since 是本機時間而 log 是 UTC",
+  "where": "~/aos9/persist/company/tasks/005-namespace/；proto9/tool/lualib/；proto9/tool/quotes/",
+  "next": "先查還在不在，在的挑出來做",
+  "since": "12-12",
+  "source": "12-12 19:55～22:20、12-13 07:55、09:30"
+ }
+]
