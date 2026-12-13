@@ -80,6 +80,7 @@ PASS=0; FAIL=0
 . "$ME/tests/34j-steps-qa2.sh"
 . "$ME/tests/34k-mail-edge.sh"
 . "$ME/tests/34l-mail-kept-surrogate.sh"
+. "$ME/tests/34m-guard.sh"
 . "$ME/tests/13-end.sh"
 
 echo

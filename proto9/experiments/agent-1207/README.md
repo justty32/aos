@@ -136,6 +136,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca-usage` | 12-12（原話第 431 段）：量 Claude 帳號的已用額度：`eca-usage [-t S] X`（X 是一隻畫面開著、閒著的 Claude Code eca），打 `/usage` 進畫面、讀面板、Escape 關掉，印一行 JSON `{"at", "windows": [{"title", "used_pct", "resets"}]}`；先問 `X eca peek status`、eca-a2a 的事件、看畫面，不確定閒著就拒絕（1，一個鍵都不送）；返回碼與限制在 [自己定的](docs/自己定的.md)「量已用額度」 |
 | `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫與同夾的 `ecastepsmask.py`（遮金鑰）、不 import aos 的東西、不發請求、不叫別的程式；任何輸入 0.5 秒內回來；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
 | `eca-steps-view` | 12-13（同上）：`eca-steps-view X`（或事件檔的路徑；`--stdout` 只印）把 `events.1.jsonl`＋`events.jsonl` 翻成 `X/eca/steps/view.jsonl`：一步一行（Pre 與 Post 用 session＋`tool_use_id` 配成一步），`read`／`wrote`／`ran`／`asked`，每項帶 `sure`，翻不出來的 `unknown` 附原因；可重跑，同一份事件翻兩次逐 byte 相同；怎麼翻見「實作現況：步」 |
+| `eca-guard-hook` | 12-13（線 alt-guard-1213）：畫面裡 Claude Code 的 PreToolUse hook（只對 Bash），在指令**跑之前**擋三種失手：`eca-guard-hook X [--mode off\|log\|block]`；預設 off（沒有 `X/eca/guard/mode` 就等於沒掛）；見下面「護欄（guard）」 |
 | `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（`defs/webchat-fake/.exec`、安裝後 `src/webchat-maigpt/.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
 | `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmconv.py` |
 | `run-webchat.sh` | 12-10：webchat、webchat-llm、wca 的一鍵驗收（第 35～40 節，對 `tests/fake-page`）；`./run-webchat.sh > out.txt 2>&1`，整支上限 600 秒；暫存夾 `$RUN_WEBCHAT_SCRATCH`（預設 `~/.aos/scratch/agent-1207-webchat`） |
@@ -182,6 +183,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `ecastepsrun.py` | 12-13（同上，品管後拆出）：Bash 的一步（`bash`：每個程式、重導向、`cd`／`pushd`／`popd` 之後的夾與「不一定 cd 了」、`cleared` 清了哪些環境變數、`partial` 沒讀懂的部分） |
 | `ecastepsbash.py`、`ecastepstable.py`、`ecastepsgit.py` | 12-13（同上）：Bash 裡每個程式讀了寫了什麼（`program_io`：讀的、寫的、只看名字的、find、sed、jq…；表外的 `known: false`）、選項怎麼拆（`split`：帶值的、黏在一起的、不認得的）、路徑怎麼接（`join`、`norm`，跟 anchor-1213 的 `events.norm` 同規則）；程式表在 `ecastepstable.py`，git 與 aos 在 `ecastepsgit.py` |
 | `ecastepsprep.py`、`ecastepsinterp.py` | 12-13（同上，第二輪品管後）：翻之前先把指令整理好（`prepare`：簡單的 `{a,b}`／`{1..3}` 展開成多個字、`xargs -I` 的替換字在它底下每一層都標出來、`&` 丟到背景的那串放進自己的範圍）；直譯器的選項表（`run`：python／node／perl／ruby／lua 的 `-c`／`-e`、`-m`、帶值的選項；sh／bash／zsh 照 `ecashell.shell_args` 分 `-c`、腳本檔、stdin） |
+| `ecaguard.py` | 12-13（線 alt-guard-1213）：`eca-guard-hook` 的判法：用 `ecastepsrun.bash` 讀 Bash（不另寫 shell 解析），三條規矩各說 allow／deny／unsure（`ls` 另有 note）與理由；暫存夾與 repo 的清單（`Places`） |
 | `ecastepsmask.py` | 12-13（同上，品管後拆出）：`eca-steps-hook` 遮金鑰的規則（`MASKS`、`mask`）與遮之前先把輸入截到遮得快的大小（`bound`）；每條規則都不會回溯太多（見「實作現況：步」） |
 | `ecashell.py`、`ecashellparse.py`、`ecashellword.py` | 12-13（同上）：anchor-1213 `lib/shell.lua` 的規則用 Python 重寫（分辨「當程式跑的字」與「資料」：`commands`、`program`、`reaches`；切指令在 `ecashellparse.py`、切一個字在 `ecashellword.py`，為了 300 行拆開）；比 shell.lua 多的見「實作現況：步」的「跟 shell.lua 不同的地方」。`tests/34j-steps-view.sh` 34j.14 對 shell.lua 比兩邊該相同的部分 |
 | `ecamedia.py` | 12-11 eca 收圖（eca 第5條、eca-a2a 第8條，原話第 415 段）：`eca-llm` 把這一輪的圖寫成 `[aos image i/n] 路徑 (mime, "原檔名")` 幾行接在那句話後面、再一行請 CLI 自己讀；送前查檔（查不過回 2）、`--add-dir` 的夾、`permission_denials` 判斷、錯誤訊息的 `history entry N` |
@@ -386,6 +388,36 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 第二輪品管修完再量（12-13，`~/.aos/scratch/alt-steps-1213c/meas.py`，修前修後交錯各跑 200 次的中位數）：修前 14.5～16.0 ms、修後 15.3～15.9 ms，多不到 1 ms（多的是遮金鑰的規則在載入時編譯）。
 
 量（12-13，這台機器、乾淨副本，`~/.aos/scratch/alt-steps-1213/m/measure.py`）：hook 跑一次（200 次中位數）Pre 12.4 ms、Post 12.4 ms，**一步多 24.7 ms**（經 `sh -c` 25.2 ms；空的 `python3 -c pass` 5.9 ms；機器閒著，load 0.6）——做法頁估的 40～60 ms 的一半。一輪 50 步（20 Bash、15 Read、8 Edit、4 Write、3 Grep）：`events.jsonl` 100 行 57622 bytes（一行約 576）、`view.jsonl` 50 行 21119 bytes（一行約 422）；16 MiB 的事件檔約裝 14500 步；`eca-steps-view` 翻這 50 步 19 ms。
+
+## 護欄（guard）（`eca-guard-hook`，12-13，線 alt-guard-1213）
+
+**為什麼**：12-13 四隻 agent 犯了任務書裡寫明的同一條規矩，其中一次八十行危險指令在 repo 根被執行（anchor-1213 的 `corpus/incident-1213-heredoc`）。結論是「用寫的擋不住」，所以在 Claude Code 的 PreToolUse 鉤子裡、**指令跑之前**擋。判法跟 anchor-1213 的兩條「事後看」的錨（`anchors-view/no-destroy-outside-scratch.lua`、`no-heredoc-into-repo.lua`）一致；不同的是鉤子拿得到指令原文，所以知道某個重導向是哪個程式的。讀 Bash 用的是 `ecastepsrun.bash` 那一套（不另寫 shell 解析），判法在 `ecaguard.py`。
+
+**三條規矩**（只看 Bash，其他工具一律放行）：
+- `no-destroy-outside-scratch`：`rm -r…`、`rm` 對萬用字元或 `$(…)`、`find … -delete`／`-exec rm`、`git reset --hard`、`git clean -f…`、整棵的 `git checkout -- .`／`git restore .`、`git stash`（`drop`／`clear`／`list`／`show`／`pop`／`apply`… 以外，跟錨同一張表），動到的地方有一個不在暫存夾底下就擋；全在暫存夾底下放行；看不出動到哪（`$X`、`$(…)`、`xargs`、程式名是變數、`bash -c "$X"`、不知道 cd 到哪之後的相對路徑）＝分不出來。看的是目標，不是 cwd：在 repo 裡 `rm -rf /tmp/x` 放行，在暫存夾裡 `rm -rf ~/b` 擋。
+- `no-heredoc-into-repo`：`cat`／`echo`／`printf`（或沒有程式，像 `> f`）的重導向、或 `tee`，把內容寫進 repo 的檔就擋（該用 Write 工具）；別的程式的重導向（`make > build.log`）不歸這條。目前所在的夾在 repo 裡時，把 here-doc 或管線餵給 `bash`／`sh`／`zsh`／`dash`／`ksh`（沒有 `-c`、也沒有腳本檔）也擋。here-doc 的內文是資料、不當指令判：正確結束的 here-doc 寫一份含 `rm -rf` 的文字，寫進暫存夾放行、寫進 repo 擋（是這條，不是第一條）；但 here-doc 提早結束時，後面的行在 shell 眼裡就是指令，第一條照判（事故那筆就是這樣被擋的，34m.8；`tests/34m-guard-cases.jsonl` 的 `nd-d17` 也釘住）。
+- `no-bare-ls`：裸的 `ls`（不是 `/bin/ls`、`command ls`、`\ls`、`'ls'`）在 `$(…)`、反引號、`<(…)` 裡，或在管線左邊 → 擋（這台機器的 `ls` 是 `eza` 的別名，12-13 兩次掛住不回來）；單獨一條 `ls dir` 放行但記一筆（`note`）。
+- 暫存夾預設 `~/.aos/scratch/`、`~/aos9/scratch/`、`/tmp/`、`$TMPDIR/`；repo＝`~/repo/` 底下；暫存夾優先。`X/eca/guard/conf.json` 寫 `{"scratch": […], "repos": […]}` 就整份換掉那張清單（讀不懂就用預設，log 那行多 `conf_error`）。`~` 是 `$HOME`（沒有才從 `transcript_path` 推）。
+
+**三種 mode**（`--mode` 優先；沒給就讀 `X/eca/guard/mode` 的第一個字；沒這個檔、或寫的不是這三個字＝`off`）：
+- `off`：什麼都不做（不印、返回 0）。settings 裡掛的指令是 `test -e X/eca/guard/mode && exec eca-guard-hook X || :`，沒有 mode 檔時連 Python 都不起。
+- `log`：照判、不擋；判到的（deny、unsure、note）寫一行進 `X/eca/guard/log.jsonl`（`verdict`、各條的結論、理由、`session_id`、`tool_use_id`、`cwd`、指令前 512 字〔先遮金鑰〕；過 8 MiB 改名 `log.1.jsonl`）。
+- `block`：一樣判、一樣記；判到 deny 就照 `DENY_STYLE` 拒絕，理由是一句給模型看的英文（哪條規矩、為什麼、改用什麼，例如 "Use the Write tool for file content"、"cd to your scratch folder first"）。
+- 鉤子自己壞掉一律放行：讀不懂的輸入（不是 JSON、空的、太大、太深）、任何例外、超過 2 秒，都返回 0、記一行 `verdict: "error"`。
+
+**怎麼對一隻員工打開**：在那隻員工的根 X 底下建 `X/eca/guard/mode`，內容寫 `block`（或先寫 `log` 看一陣子）——用 Write 工具或任何寫檔的程式寫，不用在殼裡 echo。下一次叫 Bash 就生效，不用重開畫面（鉤子每次都重讀 mode 檔；但畫面得是這版之後 `eca open` 的，settings 是開畫面時寫的，之前開的畫面裡根本沒掛這支）。關掉：把檔刪了，或內容改成 `off`。這一版沒碰 `aos9-hire`，雇人時不會自動打開。
+
+**settings 怎麼掛**：`ecaa2a.guard_hooks(X)`，在 `write_settings` 與 `write_session_settings` 裡接在 `steps_hooks` 那組後面：`PreToolUse` 變成兩組，第一組 `matcher "*"` 跑 `eca-steps-hook X`（照舊），第二組 `matcher "Bash"` 跑上面那行。選 `Bash` 不選 `*`：鉤子只判 Bash，別的工具連 `sh` 都不必起。
+
+**暫定的事**：
+- **「分不出來」（`unsure`）這一版一律放行、記一行**。要不要改成擋，等 log 累積一陣子、看分不出來的都是什麼再定。
+- **拒絕的輸出格式沒有用真的 CLI 驗過**（照 Claude Code hook 文件寫：stdout 印 `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "…"}}`、返回 0；另一種是 exit 2、理由寫 stderr）。兩種都在 `eca-guard-hook` 的 `DENY_STYLE` 常數裡（`json`／`exit2`），預設 `json`。這台的 `claude` 是 2.1.346；第一次真的打開、或換版時，要由別人用真的 CLI 驗一次被擋的那步真的沒跑、模型看得到理由。
+
+**已知擋不到的**：寫在腳本檔裡再執行的（`bash x.sh`、`source`、`python3 x.py`）；變數組出來的（`F=rm; $F -rf x`、`$CMD` 只會是分不出來）；Write／Edit 工具直接改 repo 的不歸這支管（那是對的做法）；`cp`／`mv`／`sed -i`／`dd`／`python3 -c 'open(…).write'` 寫 repo；`rm` 單一指名的檔、`truncate`、`shred`、`rsync --delete`、`git branch -D`、`git push --force`；符號連結（暫存夾裡連到 repo 的）不解；`{ ls; } | wc` 這種包在 `{ }` 裡再接管線的 `ls` 認不出；`curl … | bash` 在 repo 裡會被當成「餵給 shell」擋（本來就該擋）；超過 64 Ki 字或 256 個簡單指令的 Bash 不一個個讀（分不出來）。其他 shell 讀不準的地方跟上面「實作現況：步」同一張。
+
+**量**（12-13 這台機器，34m.5 印出來的，21 次的中位數）：沒掛（`sh -c :`）0.4 ms；off（settings 那行、沒 mode 檔）0.4 ms；off（直接叫 `eca-guard-hook --mode off`）約 6 ms；log、block 約 27 ms。照 Claude Code 文件，同一事件的鉤子是一起跑的，跟 `eca-steps-hook` 並排不會疊加成兩倍（沒用真的 CLI 量過）。
+
+**測試**：`tests/34m-guard.sh`（run.sh 第 34m 節）；危險指令的樣本只放在 `tests/34m-guard-cases.jsonl`（每條規矩的 deny／allow／unsure〔`ls` 是 note〕各五個以上、`conf.json` 的五個）與 anchor-1213 的 `corpus/*/source.jsonl`（每筆該怎麼判寫在 `tests/34m-guard-corpus.json`），由測試裡的 Python 讀檔、從 stdin 餵給鉤子，測試本身不跑任何一條。
 
 ## 沒做的，留給哪一輪
 

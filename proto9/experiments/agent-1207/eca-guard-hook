@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+# eca-guard-hook: the Claude Code PreToolUse hook of an eca screen that stops three slips before a Bash command runs
+# (12-13, line alt-guard-1213; README.md "護欄（guard）") -- `eca-guard-hook X [--mode off|log|block]`, the hook's JSON
+# on stdin. The mode: --mode, else the first word of X/eca/guard/mode, else off. off: nothing at all (stdin read and
+# dropped, nothing printed, exit 0; only os and sys imported). log: judged (ecaguard.py: no-destroy-outside-scratch,
+# no-heredoc-into-repo, no-bare-ls), never stopped; anything judged (deny, unsure, note) is one line in
+# X/eca/guard/log.jsonl. block: the same, and a deny is given to Claude Code as DENY_STYLE says, with a sentence for the
+# model. Only tool_name Bash of a PreToolUse is judged; any other tool or event passes without a line. Whatever goes
+# wrong (input not JSON, too big, an error, past LIMIT_S) passes too, with a line (verdict error): a broken guard must
+# not stop the worker. The scratch folders and repos: X/eca/guard/conf.json {"scratch": [...], "repos": [...]} or
+# ecaguard's defaults; ~ is $HOME (else the home in transcript_path). "unsure" passes for now (README).
+import os
+import sys
+
+MODES = ('off', 'log', 'block')
+# How a deny is said. Written from the Claude Code hook documents, NOT tried on the real CLI (README): 'json' prints
+# {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": R}}
+# on stdout and exits 0; 'exit2' writes R on stderr and exits 2.
+DENY_STYLE = 'json'
+LIMIT_S = 2.0                      # the hook's own cap; past it the step passes (with a line)
+STDIN_MAX = 8 * 1024 * 1024        # bytes of stdin read as JSON; more: passes (with a line), the rest read and dropped
+LOG_MAX = 8 * 1024 * 1024          # bytes of log.jsonl before it becomes log.1.jsonl
+KEEP_COMMAND = 512                 # characters of the command kept in a line (masked first)
+KEEP_WHY = 12                      # reasons kept in a line, each to 300 characters
+GUARD, LOG, OLD, MODE, CONF = 'guard', 'log.jsonl', 'log.1.jsonl', 'mode', 'conf.json'
+
+
+class Timeout(BaseException):
+    pass
+
+
+def drain(keep=0):
+    """Read stdin to its end -> (the first keep bytes, the whole length)."""
+    got, n = [], 0
+    while True:
+        try:
+            b = os.read(0, 1 << 20)
+        except OSError:
+            break
+        if not b:
+            break
+        if n < keep:
+            got.append(b[:keep - n])
+        n += len(b)
+    return b''.join(got), n
+
+
+def parse_args(argv):
+    """-> (root, mode or None) or None when the words are wrong."""
+    if not argv or not argv[0].startswith('/') or not os.path.isdir(argv[0]):
+        return None
+    rest, mode = argv[1:], None
+    if len(rest) == 2 and rest[0] == '--mode':
+        mode = rest[1]
+    elif len(rest) == 1 and rest[0].startswith('--mode='):
+        mode = rest[0][7:]
+    elif rest:
+        return None
+    if mode is not None and mode not in MODES:
+        return None
+    return argv[0], mode
+
+
+def mode_of(root):
+    try:
+        with open(os.path.join(root, 'eca', GUARD, MODE), 'rb') as fh:
+            words = fh.read(64).decode('ascii', 'replace').split()
+    except OSError:
+        return 'off'
+    return words[0].lower() if words and words[0].lower() in MODES else 'off'
+
+
+def write_line(root, row):
+    import json
+    d = os.path.join(root, 'eca', GUARD)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    f = os.path.join(d, LOG)
+    try:
+        line = json.dumps(row, ensure_ascii=False).encode('utf-8')
+    except UnicodeEncodeError:
+        line = json.dumps(row).encode('ascii')
+    try:
+        if os.lstat(f).st_size + len(line) > LOG_MAX:
+            os.replace(f, os.path.join(d, OLD))
+    except FileNotFoundError:
+        pass
+    fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        os.write(fd, line + b'\n')
+    finally:
+        os.close(fd)
+
+
+def places(root, p, G):
+    """ecaguard.Places from conf.json (when it is there and right) -> (places, what was wrong with conf.json or None)."""
+    import json
+    home = os.environ.get('HOME') or ''
+    if not home.startswith('/'):
+        import re
+        m = re.match(r'(/.*?)/\.claude[^/]*/projects/', str(p.get('transcript_path') or ''))
+        home = m.group(1) if m else None
+    tmpdir = os.environ.get('TMPDIR') or None
+    tmpdir = tmpdir.rstrip('/') or '/' if tmpdir and tmpdir.startswith('/') else None
+    f, bad, conf = os.path.join(root, 'eca', GUARD, CONF), None, {}
+    if os.path.lexists(f):
+        try:
+            with open(f, 'rb') as fh:
+                conf = json.loads(fh.read(1 << 20))
+            if not isinstance(conf, dict):
+                raise ValueError('not a JSON object')
+            for k in ('scratch', 'repos'):
+                if k in conf and not (isinstance(conf[k], list) and all(isinstance(x, str) and x for x in conf[k])):
+                    raise ValueError('%s is not a list of folders' % k)
+        except (OSError, ValueError) as x:
+            bad, conf = '%s: %s' % (CONF, str(x)[:200]), {}
+    return G.Places(home, tmpdir, conf.get('scratch'), conf.get('repos')), bad
+
+
+def run(root, mode, data, n):
+    """-> (exit code, stdout, stderr, the log line or None)."""
+    import json
+    if n > STDIN_MAX:
+        return 0, '', '', {'verdict': 'error', 'error': 'stdin of %d bytes, more than %d: not read' % (n, STDIN_MAX)}
+    try:
+        p = json.loads(data)
+    except (ValueError, RecursionError) as x:
+        return 0, '', '', {'verdict': 'error', 'error': 'stdin is not JSON (%s)' % type(x).__name__}
+    if not isinstance(p, dict):
+        return 0, '', '', {'verdict': 'error', 'error': 'stdin is not a JSON object'}
+    if p.get('hook_event_name') != 'PreToolUse' or p.get('tool_name') != 'Bash':
+        return 0, '', '', None
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import ecaguard as G
+    pl, bad = places(root, p, G)
+    ti = p.get('tool_input')
+    cmd = ti.get('command') if isinstance(ti, dict) else None
+    cwd = p.get('cwd') if isinstance(p.get('cwd'), str) and p.get('cwd', '').startswith('/') else None
+    res = G.judge(cmd, cwd, pl)
+    row = None
+    if res['verdict'] != 'allow' or bad:
+        import ecastepsmask as M
+        row = {'verdict': res['verdict'], 'rules': res['rules'], 'why': [w[:300] for w in res['why'][:KEEP_WHY]]}
+        for k in ('session_id', 'tool_use_id', 'cwd'):
+            if isinstance(p.get(k), (str, int)):
+                row[k] = p[k] if not isinstance(p[k], str) else p[k][:1024]
+        if isinstance(cmd, str):
+            row['command'] = M.mask_str(cmd[:KEEP_COMMAND * 4])[:KEEP_COMMAND]
+        if bad:
+            row['conf_error'] = bad
+    if mode == 'block' and res['verdict'] == 'deny':
+        row['denied'] = True
+        if DENY_STYLE == 'exit2':
+            return 2, '', res['reason'] + '\n', row
+        return 0, json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
+                                                     'permissionDecisionReason': res['reason']}}) + '\n', '', row
+    return 0, '', '', row
+
+
+def main():
+    a = parse_args(sys.argv[1:])
+    mode = a and (a[1] or mode_of(a[0]))
+    if not a or mode == 'off':
+        drain()
+        os._exit(0)
+    import signal
+    import time
+
+    def late(*_):
+        raise Timeout()
+    t0 = time.time()
+    rc, out, err, row = 0, '', '', None
+    try:
+        signal.signal(signal.SIGALRM, late)
+        signal.setitimer(signal.ITIMER_REAL, LIMIT_S)
+        data, n = drain(STDIN_MAX + 1)
+        rc, out, err, row = run(a[0], mode, data, n)
+    except Timeout:
+        rc, out, err, row = 0, '', '', {'verdict': 'error', 'error': 'past %.1f s: passed' % LIMIT_S}
+    except BaseException as x:      # noqa: BLE001 -- a guard that breaks lets the step through
+        rc, out, err, row = 0, '', '', {'verdict': 'error', 'error': '%s: %s' % (type(x).__name__, str(x)[:300])}
+    try:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        if row is not None:
+            row = dict({'at': round(t0, 3), 'mode': mode}, **row, ms=round((time.time() - t0) * 1000, 1))
+            write_line(a[0], row)
+    except BaseException:      # noqa: BLE001 -- the line could not be written: the answer still goes out
+        pass
+    if out:
+        sys.stdout.write(out)
+        sys.stdout.flush()
+    if err:
+        sys.stderr.write(err)
+        sys.stderr.flush()
+    os._exit(rc)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except BaseException:      # noqa: BLE001
+        pass
+    os._exit(0)
