@@ -23,5 +23,7 @@
   - `eca-aos/eca-aos-templates/`、`eca-aos/eca-aos-kb/`、`eca-aos/eca-aos-core/`、`eca-aos/aos-eca-frontend/`：eca-aos 底下四個位子的地盤。位子有活才掛，地盤一直在（公司 WSL 11-23 只掛著 eca-aos）；位子與角色卡見 [wf/org](../org/README.md)。家機的 kb、templates、core 也用這三格（11-24 晚家機 `main` 掛的）。
 - `alt/`：家機 aos9 裡 kernel `alt` 底下 `repo-aos` 那隻 eca `alt` 的地盤（12-12 開；[wf/company](../company/README.md) 第 0 節）。
 - `main/`：家機 repo-aos 樹的頂層 `main`（家機工作室的負責人，使用者 11-24 晚定）。12-12 起也是 aos9 裡 kernel `repo-aos` 底下那隻 `main` 的地盤（[wf/company](../company/README.md) 第 0 節）。
+- `cmain/`：公司那台（WSL）aos9 裡 kernel `cmain` 底下 `repo-aos` 那隻窗口 `main` 的地盤（12-13 開）。裡面只有交棒單：在那台搭起 `cmain`、`calt` 的步驟（`01-setup.md`）、給那隻窗口的交接（`02-handoff.md`）、每天怎麼起與收。它的筆記不在這裡，在那台的 `~/aos9/persist/cmain/repo-aos/main/`（第 468 段）。
+- `calt/`：公司那台 aos9 裡 kernel `calt` 底下 `repo-aos` 那隻窗口 `main` 的地盤（12-13 開）。裡面只有交棒單；筆記同上，在那台的 `~/aos9/persist/calt/repo-aos/main/`。
 
 人的那一格不在這裡，在 [`wf/user/`](../user/)：規矩同上，主人是使用者，agent 只讀、叫了才寫（使用者 11-22 定）。agent 讀 wf/user 讀到哪，記在自己這格的 `user-seen.json`，不寫進 wf/user。

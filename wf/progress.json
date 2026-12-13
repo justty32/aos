@@ -121,13 +121,14 @@
       "since": "2026-12-12"
     },
     "company-cmain-calt": {
-      "title": "公司那台的兩間（cmain、calt）還沒開",
-      "status": "等使用者",
+      "title": "公司那台的兩間（cmain、calt）：12-14 他在公司照頁搭",
+      "status": "open",
       "flow": "",
-      "what": "第 428 段說公司那台也會有 cmain、calt；家機 main、alt 12-12 已開。公司那台的本體、帳號、起停在手冊第 2 節都還是「待填」，要不要開、什麼時候開等他說（12-14 在公司時可以問）。",
-      "next": "",
+      "what": "他 12-13 第 588 段要在公司那台 WSL 搭同一套公司體制。步驟與給那台兩個窗口的交接在 wf/ws/cmain/（01-setup.md、02-handoff.md）與 wf/ws/calt/README.md；家裡用假的家目錄照頁上的字跑過（zsh、bash 各一遍，裝 24dc9fcc0c04），沒有在真的 WSL 上跑過。12-14 他照 01-setup 做。",
+      "next": "搭完由 cmain/main 回填：公司手冊表的 cmain、calt 兩欄；wf/workflows/dev-env.md「公司那台」那一條；把這一條改成實況。產品待辦（家裡）：aos9-up 寫死起 main，公司那台因此多一個不是公司的 kernel；aos9-switch back 不認 12-11 那版（沒有 doc/installed-from）。他還沒談的：公司手冊怎麼在兩台之間保持一致；公司那台哪個窗口主導。",
       "see": [
-        "[手冊](company/README.md)"
+        "[cmain 的地盤](ws/cmain/README.md)",
+        "[calt 的地盤](ws/calt/README.md)"
       ],
       "since": "2026-12-12"
     },
