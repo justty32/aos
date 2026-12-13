@@ -55,11 +55,11 @@
   },
   {
     "id": "scale-and-browse",
-    "what": "他說明天在公司的用法（第 595 段：長期 fuse 掛載照 公司／部門／員工 瀏覽、頻繁用 aos agent history、公司會長大；工位／臨時工／正式工／kv cache／帽子的關係他要多想；估一千人 cpu／mem 撐得住）並交 alt 調查並想想（第 596 段）",
+    "what": "第 595 段那件 alt 都交了（公司 tasks/018-scale/：alt-page.md、numbers.md、concepts.md）。第 602 段他要「結果」，我當場給了一份整理（同夾 main-synthesis.md，草稿）",
     "since": "12-13",
-    "waiting_on": "alt",
+    "waiting_on": "user",
     "where": "信 563（topic scale）；交付放公司 tasks/ 底下新一件",
-    "next": "等 alt 的一頁（五百字內）；工位等的關係是他的概念，不替他寫成條文",
+    "next": "他說整理對，再擬計畫補兩個缺口（信叫醒睡著的員工、雇人工具的「放去睡」）；擬計畫要送審",
     "source": "12-13 20:22"
   }
 ]
