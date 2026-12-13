@@ -1,7 +1,9 @@
 # tests/34m-guard.sh: run.sh section 34m (12-13, line alt-guard-1213): ./eca-guard-hook, the PreToolUse hook that stops
 # three slips before a Bash command runs (README.md "護欄（guard）") -- the three modes on every case of
-# tests/34m-guard-cases.jsonl (each rule: deny, allow, unsure / note), the mode from X/eca/guard/mode, conf.json, bad
-# input (not JSON, empty, 1 MB) passing within 0.5 s with a line, the time of off against no hook, the settings eca open
+# tests/34m-guard-cases.jsonl (each rule: deny, allow, unsure / note; reason_has: words the deny must say), the mode
+# from X/eca/guard/mode (a FIFO or a folder there: off at once), conf.json, bad input (not JSON, empty, 1 MB) passing
+# within 0.5 s with a line, stdin that never ends (off and block back within 2 s; 12-13 alt-guard-1213b), the time of
+# off against no hook, the folder tracking (folder_at not called: unsure, not allow), the settings eca open
 # writes (the guard next to the steps, and its command really runs it), anchor-1213's corpus (every source.jsonl; the
 # 12-13 incident's step is denied; what each says: tests/34m-guard-corpus.json). The dangerous commands are only in
 # those data files: the Python below reads them and feeds them to the hook on stdin; nothing here runs them. Fake hook
@@ -80,6 +82,8 @@ def judged(k, mode, rc, out, err, new):
             return 'block: line says %s, printed %r' % (new and new[0]['verdict'], out[:200])
         if want == 'deny' and '[aos guard: %s]' % k['rule'] not in reason:
             return 'the reason does not name the rule: %r' % reason[:200]
+        if k.get('reason_has') and k['reason_has'] not in reason:
+            return 'the reason does not say %r: %r' % (k['reason_has'], reason[:300])
     return ''
 
 
@@ -117,6 +121,12 @@ say(denied(res[' BLOCK '][1]), '34m.2 mode file " BLOCK ": block (first word, an
 say(res['log'][0] == 0 and not res['log'][1] and res['log'][4] and res['log'][4][0]['verdict'] == 'deny', '34m.2 mode file "log": a line, nothing printed', res['log'][:3])
 say(quiet(res['garbage']) and quiet(res['']), '34m.2 mode file with another word or empty: off', (res['garbage'][:3], res[''][:3]))
 say(quiet(res["'block\\n' --mode off"]), '34m.2 --mode off over a mode file saying block: off', res["'block\\n' --mode off"][:3])
+for what, make in (('a FIFO', os.mkfifo), ('a folder', os.mkdir)):     # 12-13 alt-guard-1213b: not a plain file
+    r2 = root('XM-' + what.split()[1])
+    os.makedirs(os.path.join(r2, 'eca', 'guard'), exist_ok=True)
+    make(os.path.join(r2, 'eca', 'guard', 'mode'))
+    x = call(r2, ev)
+    say(quiet(x) and x[3] < 1.0, '34m.2 X/eca/guard/mode is %s: off at once (no wait, nothing printed, no line)' % what, x[:4])
 for argv, what in (([HOOK, r, '--mode', 'stop'], 'a mode that is not one'), ([HOOK, 'rel/X', '--mode', 'block'], 'a relative X'),
                    ([HOOK], 'no X'), ([HOOK, r, '--mode', 'block', 'more'], 'a word too many')):
     x = call(r, ev, argv=argv)
@@ -150,6 +160,25 @@ for data, what in ((event(BY['hd-d1']['command'], '/w/repo/aos', 'w1', tool='Wri
                    (event(BY['nd-d1']['command'], '/w/repo/aos', 'p1', ev='PostToolUse'), 'a PostToolUse')):
     x = call(r, data, '--mode', 'block')
     say(quiet(x), '34m.4 %s with a deny command: passes, no line' % what, x[:3])
+for mode in ('off', 'block'):      # stdin that never ends: back within the 2 s of Claude Code (LIMIT_S 1.8)
+    r2, t = root('XS-' + mode), time.perf_counter()
+    pr = subprocess.Popen([HOOK, r2, '--mode', mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, env=ENV)
+    pr.stdin.write(b'{"hook_event_name": "PreToolUse", ')
+    pr.stdin.flush()
+    try:
+        rc = pr.wait(timeout=5)
+        dt = time.perf_counter() - t
+    except subprocess.TimeoutExpired:
+        pr.kill()
+        pr.wait()
+        dt, rc = 99, None
+    pr.stdin.close()
+    new = logged(r2)
+    good = rc == 0 and 1.0 < dt < 2.0 and not pr.stdout.read() and (
+        not new if mode == 'off' else len(new) == 1 and new[0]['verdict'] == 'error')
+    say(good, '34m.4 --mode %s with stdin that never ends: exit 0 within 2 s (it stops waiting at 1.8 s)%s' % (
+        mode, ', no line' if mode == 'off' else ', one line verdict error'), (rc, dt, new[:1]))
 r2 = root('XF')
 os.makedirs(os.path.join(r2, 'eca'), exist_ok=True)
 open(os.path.join(r2, 'eca', 'guard'), 'w').close()      # the guard folder is a file: no line can be written
@@ -195,6 +224,13 @@ pl = GD.Places('/w', None)
 say(R.folder_at is GD._recording_folder_at and GD.judge(BY['hd-a7']['command'], '/w/repo/aos', pl)['verdict'] == 'allow'
     and GD.judge(BY['nd-d11']['command'], '/w/repo/aos', pl)['rules'] == {RULES[0]: 'deny'},
     '34m.7 ecaguard gets the folder of each command from ecastepsrun.bash (folder_at wrapped): cd to scratch then bash <<EOF passes, cd to scratch then rm -rf ../../../repo/aos is denied')
+R.folder_at = GD._folder_at      # the wrapping undone (as if ecastepsrun stopped calling folder_at): not all allow
+try:
+    res7 = [GD.judge(BY[i]['command'], '/w/repo/aos', pl) for i in ('nd-d1', 'hd-a8')]
+finally:
+    R.folder_at = GD._recording_folder_at
+say(all(x['verdict'] == 'unsure' and any('folder tracking not active' in w for w in x['why']) for x in res7),
+    '34m.7 when the wrapped folder_at is not called (no folder seen for any command): unsure, why "folder tracking not active", not a quiet allow', res7)
 
 # --- anchor-1213's corpus: every source.jsonl fed to the hook as it is ---
 if not os.path.isdir(AN):

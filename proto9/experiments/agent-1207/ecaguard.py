@@ -5,9 +5,13 @@
 # is known here) and no-bare-ls. Each rule says allow | deny | unsure (| note: a bare ls on its own) with why.
 # judge(command, cwd, places) -> {verdict, rules: {name: verdict}, why: [...], reason: the English sentence(s) for the
 # model when denied}. The folder of each command is taken from ecastepsrun.bash itself: folder_at is wrapped below (it
-# is looked up in that module each time it is called); tests/34m-guard.sh pins that this still works.
+# is looked up in that module each time it is called; when it was not called at all the command is unsure: "folder
+# tracking not active"); tests/34m-guard.sh pins that this still works. $HOME is written out before the command is
+# read, $PWD is the folder of its command, `env -C DIR` moves its program, git's --work-tree / --git-dir are targets,
+# and a bare ls in a ( ) / { } group piped or in a $(...) is seen (ecaguardscan.py, 12-13 line alt-guard-1213b).
 import re
 
+import ecaguardscan as X
 import ecashell as S
 import ecastepsbash as B
 import ecastepsrun as R
@@ -18,13 +22,14 @@ SCRATCH = ['~/.aos/scratch/', '~/aos9/scratch/', '/tmp/', '$TMPDIR/']      # X/e
 REPOS = ['~/repo/']                                                        # ... and "repos"
 ORDER = {'allow': 0, 'note': 1, 'unsure': 2, 'deny': 3}
 TMPRE = re.compile(r'^\$\{?TMPDIR\}?(/.*)$')
-WILD = re.compile(r'[*?\[$`]')
+WILD = X.WILD     # a glob or $X in a path
 WRITE_OPS = ('>', '>>', '>|', '&>', '&>>', '<>')
-CONTENT = ('cat', 'echo', 'printf')
-STASH_KEEP = set('drop clear list show pop apply branch create store'.split())
-GIT_OPT_ARG = {'-C', '-c', '--git-dir', '--work-tree', '--namespace'}
+CONTENT = ('cat', 'echo', 'printf', ':', 'true')
 CUE = {'--recursive', '-delete', '--hard', 'clean', 'reset', 'rm'}
-FIND_EXEC = ('-exec', '-execdir', '-ok', '-okdir')
+NOT_READ = ('a function is defined', 'alias keeps', 'trap keeps', 'a script run with')     # ecastepsrun.partial_why
+CUE_DESTROY = re.compile(r'(?<![\w./-])(?:rm|shred)(?![\w.-])|-delete\b|\bgit\b[^\n;|&]*\b(?:reset|clean|checkout|restore'
+                         r'|stash|switch|worktree)\b')
+CUE_WRITE = re.compile(r'>(?!&)|\btee\b|<<(?!<)')
 
 _seen = None
 _folder_at = R.folder_at
@@ -46,6 +51,7 @@ class Places:
 
     def __init__(self, home=None, tmpdir=None, scratch=None, repos=None):
         self.home, self.tmpdir = home, tmpdir
+        self.home_var = home        # what $HOME is in the command being judged (None: the command sets HOME itself)
         self.scratch = list(SCRATCH if scratch is None else scratch)
         self.repos = list(REPOS if repos is None else repos)
 
@@ -54,10 +60,11 @@ class Places:
             return self.home + p[1:]
         return p
 
-    def place(self, p):
+    def place(self, p, here=None):
         """-> ('path', folded path, inner) | ('tmpdir', p, False) | ('unknown', why, False). inner: the path had a glob
-        or $X after this folder (what goes is inside it)."""
+        or $X after this folder (what goes is inside it). $HOME / $PWD at the start: the home / here."""
         p = p.replace('"', '').replace("'", '')
+        p = X.var_path(p, self.home_var, here) or p
         m = TMPRE.match(p)
         if m:
             if not self.tmpdir:
@@ -92,9 +99,9 @@ class Places:
                     return r
         return None
 
-    def where(self, p):
+    def where(self, p, here=None):
         """-> ('scratch' | 'repo' | 'else' | 'unknown', text)."""
-        kind, q, inner = self.place(p)
+        kind, q, inner = self.place(p, here)
         if kind == 'unknown':
             return 'unknown', '%s (%s)' % (p, q)
         txt = q + ('/...' if inner else '')
@@ -105,52 +112,17 @@ class Places:
         return 'else', txt
 
 
-def items(p, c, here, kind, by):
-    """The paths program p (command c, run in here) reads or writes, by eca-steps-view's table."""
+def items(p, c, here, kind, by, skip=()):
+    """The paths program p (command c, run in here) reads or writes, by eca-steps-view's table (skip: items whose what
+    is one of these)."""
     v = B.Steps()
     B.program_io(v, p, c, here)
-    return [it['path'] for it in getattr(v, kind) if it.get('by') == by]
+    return [it['path'] for it in getattr(v, kind) if it.get('by') == by and it.get('what') not in skip]
 
 
-def rm_args(args):
-    rec, words, wild, ended = False, [], False, False
-    for a in args:
-        t = a['text']
-        if not ended and t == '--':
-            ended = True
-        elif not ended and t.startswith('--'):
-            rec = rec or t == '--recursive'
-        elif not ended and t.startswith('-') and len(t) > 1:
-            rec = rec or 'r' in t or 'R' in t
-        else:
-            words.append(a)
-            wild = wild or a['subst'] or bool(WILD.search(t))
-    return rec, words, wild
-
-
-def git_kind(texts):
-    """git's arguments -> (sub, what it destroys) or (None, None)."""
-    i = 0
-    while i < len(texts) and texts[i].startswith('-'):
-        i += 2 if texts[i] in GIT_OPT_ARG else 1
-    if i >= len(texts):
-        return None, None
-    sub, rest = texts[i], texts[i + 1:]
-    if sub == 'reset' and '--hard' in rest:
-        return sub, 'git reset --hard'
-    if sub == 'clean' and any(x == '--force' or (x[:1] == '-' and x[1:2] != '-' and 'f' in x) for x in rest):
-        return sub, 'git clean -f'
-    if sub in ('checkout', 'restore') and any(x in ('.', './', ':/', '*') for x in rest):
-        if sub == 'restore' and ({'--staged', '-S'} & set(rest)) and not ({'--worktree', '-W'} & set(rest)):
-            return None, None
-        return sub, 'git %s of the whole tree' % sub
-    if sub == 'stash' and (rest[0] if rest else '') not in STASH_KEEP:
-        return sub, 'git stash'
-    return None, None
-
-
-def destroy(c, here, p, pl, out):
-    """no-destroy-outside-scratch on one program: adds (verdict, text) to out."""
+def destroy(c, here, p, pl, out, pwd):
+    """no-destroy-outside-scratch on one program (run in here; pwd: what $PWD is, the shell's folder): adds (verdict,
+    text) to out."""
     if p['dynamic']:
         cue = [a['text'] for a in p['args'] if a['text'] in CUE or re.match(r'-[^-]*[rR]', a['text'])]
         if cue:
@@ -159,43 +131,54 @@ def destroy(c, here, p, pl, out):
         elif c['ctx'] in ('sh-c', 'eval'):
             out.append(('unsure', 'a script made when it runs (%s inside %s): not seen' % (p['word']['raw'], c['ctx'])))
         return
-    n, what, targets = p['name'], None, []
+    n, what, targets, level = p['name'], None, [], 'deny'
+    if n == 'busybox' and p['args'] and p['args'][0]['text'] == 'rm':
+        p = dict(p, name='rm', path='rm', word=p['args'][0], args=p['args'][1:])
+        n = 'rm'
     if n == 'rm':
-        rec, words, wild = rm_args(p['args'])
+        rec, words, wild = X.rm_args(p['args'])
         if 'xargs' in p['via']:
             out.append(('unsure', 'rm fed by xargs: what it deletes comes from its input'))
         elif rec or wild:
             what, targets = ('rm -r' if rec else 'rm on a glob / $(...)'), items(p, c, here, 'wrote', 'rm')
     elif n == 'find':
-        t = [a['text'] for a in p['args']]
-        exec_rm = any(x in FIND_EXEC and k + 1 < len(t) and S.basename(t[k + 1]) == 'rm' for k, x in enumerate(t))
-        if '-delete' in t or exec_rm:
-            what = 'find -delete' if '-delete' in t else 'find -exec rm'
+        what, level = X.find_kind([a['text'] for a in p['args']])
+        if what:
             targets = items(p, c, here, 'read', 'find')
     elif n == 'git':
-        sub, what = git_kind([a['text'] for a in p['args']])
+        texts = [a['text'] for a in p['args']]
+        sub, what, level = X.git_kind(texts)
         if what:
-            targets = items(p, c, here, 'wrote', 'git ' + sub)
+            skip = ('repo',) if sub == 'worktree' else ()
+            targets = items(p, c, here, 'wrote', 'git ' + sub, skip) + X.git_trees(texts, here)
     if not what:
         return
     if not targets:
         out.append(('unsure', what + ': no path can be told for it'))
     outs = []
     for t in targets:
-        w, txt = pl.where(t)
+        w, txt = pl.where(t, pwd)
         if w == 'unknown':
             out.append(('unsure', '%s: %s' % (what, txt)))
-        elif w != 'scratch':
+        elif w != 'scratch' and txt not in outs:
             outs.append(txt)
-    if outs:
+    if not outs:
+        return
+    if level == 'unsure':
+        out.append(('unsure', '`%s` may reach %s, outside the scratch folders' % (what, ', '.join(outs))))
+    elif what == 'git stash':
+        out.append(('deny', '`git stash` would take the uncommitted changes of %s away: stash hides uncommitted work of '
+                    'other agents sharing this tree. Leave the tree as it is: commit only your own files, or ask the '
+                    'person' % ', '.join(outs)))
+    else:
         out.append(('deny', '`%s` would reach %s, outside the scratch folders (%s). Deleting or resetting is allowed '
                     'only under a scratch folder: cd to your scratch folder first and use paths under it; if something '
                     'outside really has to go, ask the person' % (what, ', '.join(outs), ' '.join(pl.scratch))))
 
 
-def heredoc(c, here, p, pl, out):
-    """no-heredoc-into-repo on one simple command."""
-    content = p is None or (not p['dynamic'] and p['name'] in CONTENT)
+def heredoc(c, here, p, pl, out, ph):
+    """no-heredoc-into-repo on one simple command (ph: the folder its program runs in, after env -C)."""
+    content = p is None or (not p['dynamic'] and (p['name'] in CONTENT or (p['name'] == 'exec' and not p['args'])))
     for w in c['words']:
         op = w.get('op', '')
         if not (op in WRITE_OPS or (op == '>&' and not w['text'].isdigit() and w['text'] != '-')):
@@ -204,7 +187,7 @@ def heredoc(c, here, p, pl, out):
         v.path('wrote', w, here, op)
         if not v.wrote or not content:
             continue
-        where, txt = pl.where(v.wrote[0]['path'])
+        where, txt = pl.where(v.wrote[0]['path'], here)
         name = p['name'] if p else '(no program)'
         if where == 'repo':
             out.append(('deny', '`%s %s` would write %s, a file in the repo, by hand (a here-document, echo, printf or '
@@ -214,15 +197,17 @@ def heredoc(c, here, p, pl, out):
     if p is None or p['dynamic']:
         return
     if p['name'] == 'tee':
-        for t in items(p, c, here, 'wrote', 'tee'):
-            where, txt = pl.where(t)
+        for t in items(p, c, ph, 'wrote', 'tee'):
+            where, txt = pl.where(t, here)
             if where == 'repo':
                 out.append(('deny', '`tee` would write %s, a file in the repo. Use the Write tool for file content (or '
                             'Edit to change a file)' % txt))
             elif where == 'unknown':
                 out.append(('unsure', '`tee` writes %s' % txt))
+    if p['name'] not in S.SHELLS | {'source', '.'}:
+        return
+    where, txt = pl.where(ph) if ph else ('unknown', 'the folder is not known')
     if p['name'] in S.SHELLS and S.shell_args(p['args'])['stdin']:
-        where, txt = pl.where(here) if here else ('unknown', 'the folder is not known')
         if where == 'repo':
             out.append(('deny', '`%s` would read its commands from stdin (a here-document or a pipe) while the folder %s '
                         'is in the repo; a here-document that ends early runs the rest as commands right there. Write '
@@ -230,16 +215,26 @@ def heredoc(c, here, p, pl, out):
                         'scratch folder first' % (p['name'], txt)))
         elif where == 'unknown':
             out.append(('unsure', '`%s` reads its commands from stdin and %s' % (p['name'], txt)))
+    elif where in ('repo', 'unknown') and any(a.get('procsub') and a['text'].startswith('<(') for a in p['args']):
+        out.append(('unsure', '`%s <(...)` runs a script another command makes, while the folder %s' % (
+            p['name'], 'is in the repo (%s)' % txt if where == 'repo' else txt)))
 
 
-def bare_ls(c, p, out):
-    """no-bare-ls on one program: deny inside $(...), backquotes, <(...) or on the left of a pipe; note when alone."""
-    if p is None or p['dynamic'] or p['name'] != 'ls' or p['word']['raw'] != 'ls' or p['via']:
+def bare_ls(c, p, out, nest):
+    """no-bare-ls on one program: deny inside $(...), backquotes, <(...), on the left of a pipe, or in a ( ) / { } group
+    that is one of those; note when alone."""
+    if p is None or p['dynamic'] or p['name'] != 'ls' or p['word']['raw'] != 'ls':
         return
+    if p['via'] and not (p['via'] == ['time'] and X.time_word(c)):
+        return
+    why = None
     if c['ctx'] == 'subst' or c.get('after') in ('|', '|&'):
-        out.append(('deny', 'a bare `ls` inside $(...), backquotes or on the left of a pipe: on this machine `ls` is an '
-                    'alias of eza, which has hung there and not come back. Use /bin/ls (or `command ls`), or the Glob '
-                    'tool'))
+        why = 'inside $(...), backquotes or on the left of a pipe'
+    elif c['parent'] is None and nest() is not None:
+        why = nest().why_out(p['word']['start'] - 1)
+    if why:
+        out.append(('deny', 'a bare `ls` %s: on this machine `ls` is an alias of eza, which has hung there and not come '
+                    'back. Use /bin/ls (or `command ls`), or the Glob tool' % why))
     else:
         out.append(('note', 'a bare `ls` on its own'))
 
@@ -253,9 +248,11 @@ def judge(command, cwd, pl):
         for r in RULES[:2]:
             found[r].append(('unsure', 'the command is longer than %d characters: not read' % COMMAND_MAX))
     else:
+        text = X.home_text(command, pl.home)
+        pl.home_var = None if X.HOME_SET.search(command) else pl.home
         _seen = []
         try:
-            view = R.bash(command, cwd)
+            view = R.bash(text, cwd)
             seen = _seen
         except RecursionError:
             view, seen = {'partial_why': ['nested too deep to read']}, []
@@ -263,15 +260,30 @@ def judge(command, cwd, pl):
             view, seen = {'partial_why': [str(x)[:200]]}, []
         finally:
             _seen = None
-        if not seen and view.get('partial_why'):      # too many commands, too deep: nothing read one by one
+        pw = view.get('partial_why') or []
+        if not seen and pw:      # too many commands, too deep: nothing read one by one
             for r in RULES[:2]:
-                found[r].append(('unsure', 'not read: ' + '; '.join(view.get('partial_why') or ['no command'])))
+                found[r].append(('unsure', 'not read: ' + '; '.join(pw)))
+        elif not seen and any(view.get(k) for k in ('read', 'wrote', 'ran', 'asked')):
+            for r in RULES[:2]:
+                found[r].append(('unsure', 'folder tracking not active'))
+        later = [x for x in pw if x.startswith(NOT_READ)]
+        for r, cue in ((RULES[0], CUE_DESTROY), (RULES[1], CUE_WRITE)) if later else ():
+            if cue.search(text):
+                found[r].append(('unsure', '%s, and the command has `%s`' % (later[0], cue.search(text).group(0))))
+        cache = []
+
+        def nest():
+            if not cache:
+                cache.append(X.Nest(text) if '(' in text or '{' in text or '`' in text else None)
+            return cache[0]
         for c, here in seen:
             p = S.program(c)
+            ph = X.env_dir(c, here)[0] if p and 'env' in p['via'] else here
             if p:
-                destroy(c, here, p, pl, found[RULES[0]])
-                bare_ls(c, p, found[RULES[2]])
-            heredoc(c, here, p, pl, found[RULES[1]])
+                destroy(c, ph, p, pl, found[RULES[0]], here)
+                bare_ls(c, p, found[RULES[2]], nest)
+            heredoc(c, here, p, pl, found[RULES[1]], ph)
     rules, why, deny = {}, [], []
     for r in RULES:
         v = max([x for x, _ in found[r]] or ['allow'], key=ORDER.get)

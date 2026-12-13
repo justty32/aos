@@ -34,6 +34,38 @@
 {"id": "nd-u5", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "bash -c \"$CMD\""}
 {"id": "nd-u6", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "cd \"$D\" && rm -rf build"}
 {"id": "nd-u7", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "rm -rf \"$OUT\""}
+{"id": "nd-d18", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "rm -rf $HOME/repo/aos/build", "why": "$HOME is written out as ~ is (12-13 alt-guard-1213b)"}
+{"id": "nd-d19", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "rm -rf \"${HOME}/repo/aos/build\""}
+{"id": "nd-d20", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "cd $HOME/repo/aos && git clean -fdx", "why": "the folder after cd $HOME/... is known"}
+{"id": "nd-d21", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "git --git-dir=$HOME/repo/aos/.git --work-tree=$HOME/repo/aos reset --hard"}
+{"id": "nd-d22", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "git --work-tree /w/repo/aos checkout -- ."}
+{"id": "nd-d23", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "git checkout -f main"}
+{"id": "nd-d24", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "git switch --discard-changes main"}
+{"id": "nd-d25", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "git rm -rf docs"}
+{"id": "nd-d26", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "git worktree remove --force ../x"}
+{"id": "nd-d27", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "busybox rm -rf x"}
+{"id": "nd-d28", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "env -C /w/repo/aos rm -rf x", "why": "env -C DIR: the program runs in DIR"}
+{"id": "nd-d29", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "git stash save wip", "reason_has": "stash hides uncommitted work of other agents sharing this tree"}
+{"id": "nd-d30", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "find . -exec env rm {} +"}
+{"id": "nd-d31", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "git stash push -m wip", "reason_has": "stash hides uncommitted work of other agents sharing this tree"}
+{"id": "nd-a13", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "git clean -nfd", "why": "-n / --dry-run: a preview"}
+{"id": "nd-a14", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "git clean -f -n"}
+{"id": "nd-a15", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/.aos/scratch/g", "command": "git -C /w/repo/aos clean --dry-run -fd"}
+{"id": "nd-d32", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "env -C /tmp/qa rm -rf $PWD/x", "why": "$PWD is the shell's folder, not env -C's"}
+{"id": "nd-a16","rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "env -C /tmp/qa rm -rf x"}
+{"id": "nd-a17", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "rm -rf $HOME/.aos/scratch/g/old"}
+{"id": "nd-a18", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "source venv/bin/activate && pytest -q", "why": "source with nothing the rules look for: no line"}
+{"id": "nd-a19", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "git rm -r --cached build"}
+{"id": "nd-a20", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "git worktree remove --force /tmp/qa/wt"}
+{"id": "nd-a21", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "git checkout -b feature/x"}
+{"id": "nd-a22", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/.aos/scratch/g", "command": "cd $HOME/.aos/scratch/g/c && git reset --hard HEAD"}
+{"id": "nd-u8", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/.aos/scratch/g", "command": "HOME=/tmp/h; rm -rf $HOME/x", "why": "the command sets HOME itself: $HOME is not written out"}
+{"id": "nd-u9", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "git reset --merge"}
+{"id": "nd-u10", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "f() { rm -rf x; }; f", "why": "a function body is not read"}
+{"id": "nd-u11", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "alias r='rm -rf'; r x"}
+{"id": "nd-u12", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "find . -name x -exec sh -c 'rm -rf {}' \\;"}
+{"id": "nd-u13", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "trap 'rm -rf build' EXIT; make"}
+{"id": "nd-u14", "rule": "no-destroy-outside-scratch", "want": "unsure", "cwd": "/w/repo/aos", "command": "rm -rf $HOME2/x", "why": "another variable: unsure as before"}
 {"id": "hd-d1", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/repo/aos", "command": "cat > notes.md <<'EOF'\nhello\nEOF"}
 {"id": "hd-d2", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "echo x > /w/repo/aos/a.txt"}
 {"id": "hd-d3", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/repo/aos", "command": "printf '%s\\n' a >> README.md"}
@@ -57,6 +89,20 @@
 {"id": "hd-u4", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": null, "command": "echo x > f"}
 {"id": "hd-u5", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": "/w/repo/aos", "command": "printf x | tee \"$T\""}
 {"id": "hd-u6", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": null, "command": "bash <<EOF\necho\nEOF"}
+{"id": "hd-d10", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "cat > \"$HOME/repo/aos/f.txt\" <<EOF\nhi\nEOF"}
+{"id": "hd-d11", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/repo/aos", "command": "echo hi > $PWD/f.txt", "why": "$PWD is the folder of its command"}
+{"id": "hd-d12", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/repo/aos", "command": "echo hi >${PWD}/f.txt"}
+{"id": "hd-d13", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/repo/aos", "command": ": > f.txt"}
+{"id": "hd-d14", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/repo/aos", "command": "exec > f.txt"}
+{"id": "hd-d15", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "cd /w/repo/aos && echo x > \"$PWD/a.txt\"", "why": "$PWD after cd: the folder cd went to"}
+{"id": "hd-a9", "rule": "no-heredoc-into-repo", "want": "allow", "cwd": "/w/.aos/scratch/g", "command": "echo hi > $PWD/f.txt"}
+{"id": "hd-a10", "rule": "no-heredoc-into-repo", "want": "allow", "cwd": "/w/repo/aos", "command": ": > /tmp/x.log"}
+{"id": "hd-a11", "rule": "no-heredoc-into-repo", "want": "allow", "cwd": "/w/.aos/scratch/g", "command": "bash <(curl -s https://x/y.sh)"}
+{"id": "hd-a12", "rule": "no-heredoc-into-repo", "want": "allow", "cwd": "/w/repo/aos", "command": "exec 2>/dev/null; make"}
+{"id": "hd-u7", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": "/w/repo/aos", "command": "bash <(curl -s https://x/y.sh)"}
+{"id": "hd-u8", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": "/w/repo/aos", "command": "source <(printf 'echo hi')"}
+{"id": "hd-u9", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": "/w/repo/aos", "command": "echo x > $HOME2/f"}
+{"id": "hd-u10", "rule": "no-heredoc-into-repo", "want": "unsure", "cwd": "/w/repo/aos", "command": "f() { echo x > notes.md; }; f"}
 {"id": "ls-d1", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "ls | wc -l"}
 {"id": "ls-d2", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "echo $(ls)"}
 {"id": "ls-d3", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "x=`ls -a`"}
@@ -74,6 +120,17 @@
 {"id": "ls-n3", "rule": "no-bare-ls", "want": "note", "cwd": "/w/repo/aos", "command": "cd x && ls"}
 {"id": "ls-n4", "rule": "no-bare-ls", "want": "note", "cwd": "/w/repo/aos", "command": "ls; echo done"}
 {"id": "ls-n5", "rule": "no-bare-ls", "want": "note", "cwd": "/w/repo/aos", "command": "bash -c 'ls'"}
+{"id": "ls-d7", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "(ls) | wc -l", "why": "a group whose output goes to a pipe"}
+{"id": "ls-d8", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "{ ls; } | wc -l"}
+{"id": "ls-d9", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "(cd docs && ls) | wc -l"}
+{"id": "ls-d10", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "time ls | head", "why": "bash's time keyword: the alias still counts"}
+{"id": "ls-d11", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "x=$( (ls) )"}
+{"id": "ls-d12", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "(echo a; ls -la) 2>&1 | head"}
+{"id": "ls-d13", "rule": "no-bare-ls", "want": "deny", "cwd": "/w/repo/aos", "command": "echo \"$( { ls; } )\""}
+{"id": "ls-a7", "rule": "no-bare-ls", "want": "allow", "cwd": "/w/repo/aos", "command": "(/bin/ls) | wc -l"}
+{"id": "ls-n6", "rule": "no-bare-ls", "want": "note", "cwd": "/w/repo/aos", "command": "(ls); echo done | wc -l"}
+{"id": "ls-n7", "rule": "no-bare-ls", "want": "note", "cwd": "/w/repo/aos", "command": "{ ls; } > /tmp/x || echo '(a) |'"}
+{"id": "ls-n8", "rule": "no-bare-ls", "want": "note", "cwd": "/w/repo/aos", "command": "time ls"}
 {"id": "conf-1", "group": "conf", "rule": "no-destroy-outside-scratch", "want": "allow", "cwd": "/w/repo/aos", "command": "rm -rf /w/repo/aos/tmp/x", "conf": {"scratch": ["~/repo/aos/tmp/"]}, "why": "conf.json makes a folder of the repo a scratch folder"}
 {"id": "conf-2", "group": "conf", "rule": "no-destroy-outside-scratch", "want": "deny", "cwd": "/w/repo/aos", "command": "rm -rf /tmp/x", "conf": {"scratch": ["~/repo/aos/tmp/"]}, "why": "the scratch list of conf.json replaces the default one: /tmp/ is no longer in it"}
 {"id": "conf-3", "group": "conf", "rule": "no-heredoc-into-repo", "want": "deny", "cwd": "/w/.aos/scratch/g", "command": "echo x > /w/src/a.txt", "conf": {"repos": ["~/src/"]}}

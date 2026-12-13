@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # eca-guard-hook: the Claude Code PreToolUse hook of an eca screen that stops three slips before a Bash command runs
 # (12-13, line alt-guard-1213; README.md "護欄（guard）") -- `eca-guard-hook X [--mode off|log|block]`, the hook's JSON
-# on stdin. The mode: --mode, else the first word of X/eca/guard/mode, else off. off: nothing at all (stdin read and
-# dropped, nothing printed, exit 0; only os and sys imported). log: judged (ecaguard.py: no-destroy-outside-scratch,
+# on stdin. The mode: --mode, else the first word of X/eca/guard/mode (a mode that is not a plain file: off), else off.
+# off: nothing at all (stdin read and dropped for at most LIMIT_S, nothing printed, exit 0; only os, sys, time and
+# select imported). log: judged (ecaguard.py: no-destroy-outside-scratch,
 # no-heredoc-into-repo, no-bare-ls), never stopped; anything judged (deny, unsure, note) is one line in
 # X/eca/guard/log.jsonl. block: the same, and a deny is given to Claude Code as DENY_STYLE says, with a sentence for the
 # model. Only tool_name Bash of a PreToolUse is judged; any other tool or event passes without a line. Whatever goes
@@ -13,11 +14,11 @@ import os
 import sys
 
 MODES = ('off', 'log', 'block')
-# How a deny is said. Written from the Claude Code hook documents, NOT tried on the real CLI (README): 'json' prints
-# {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": R}}
-# on stdout and exits 0; 'exit2' writes R on stderr and exits 2.
+# How a deny is said (README): 'json' prints {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+# "permissionDecision": "deny", "permissionDecisionReason": R}} on stdout and exits 0 (tried on the real CLI 2.1.346,
+# 12-13: the step is stopped and R reaches the model); 'exit2' writes R on stderr and exits 2 (not tried).
 DENY_STYLE = 'json'
-LIMIT_S = 2.0                      # the hook's own cap; past it the step passes (with a line)
+LIMIT_S = 1.8                      # the hook's own cap (2 s with room to spare); past it the step passes (with a line)
 STDIN_MAX = 8 * 1024 * 1024        # bytes of stdin read as JSON; more: passes (with a line), the rest read and dropped
 LOG_MAX = 8 * 1024 * 1024          # bytes of log.jsonl before it becomes log.1.jsonl
 KEEP_COMMAND = 512                 # characters of the command kept in a line (masked first)
@@ -29,11 +30,17 @@ class Timeout(BaseException):
     pass
 
 
-def drain(keep=0):
-    """Read stdin to its end -> (the first keep bytes, the whole length)."""
+def drain(keep=0, until=None):
+    """Read stdin to its end (until: a time.monotonic() past which it stops waiting) -> (the first keep bytes, the
+    whole length)."""
     got, n = [], 0
+    if until is not None:
+        import select
+        import time
     while True:
         try:
+            if until is not None and not select.select([0], [], [], max(0.0, until - time.monotonic()))[0]:
+                break
             b = os.read(0, 1 << 20)
         except OSError:
             break
@@ -62,11 +69,20 @@ def parse_args(argv):
 
 
 def mode_of(root):
+    """The first word of X/eca/guard/mode; off when it is missing, not a plain file (a FIFO, a folder, a device: opened
+    without waiting and not read) or says something else."""
     try:
-        with open(os.path.join(root, 'eca', GUARD, MODE), 'rb') as fh:
-            words = fh.read(64).decode('ascii', 'replace').split()
+        fd = os.open(os.path.join(root, 'eca', GUARD, MODE), os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
         return 'off'
+    try:
+        if os.fstat(fd).st_mode & 0o170000 != 0o100000:
+            return 'off'
+        words = os.read(fd, 64).decode('ascii', 'replace').split()
+    except OSError:
+        return 'off'
+    finally:
+        os.close(fd)
     return words[0].lower() if words and words[0].lower() in MODES else 'off'
 
 
@@ -160,7 +176,8 @@ def main():
     a = parse_args(sys.argv[1:])
     mode = a and (a[1] or mode_of(a[0]))
     if not a or mode == 'off':
-        drain()
+        import time
+        drain(until=time.monotonic() + LIMIT_S)
         os._exit(0)
     import signal
     import time
