@@ -2,7 +2,26 @@
 
 ← [地盤](README.md)
 
-## 2026-12-13 11:25　arc 快起了；步的視角修完；切細要量（最新；壓縮後或被重起後先讀這段）
+## 2026-12-13 16:35　arc 在跑（5/8 進了）；護欄①交了；實驗一與切細各有第一筆（最新；壓縮後或被重起後先讀這段）
+
+**他人在外面、偶爾看手機。要他定的事寄 main/main。額度：5 小時窗 12:30 重置過（下次約 17:30），週額度 12-14 04:00 重置；派人前跑 `proto9/tool/power/can-open --account alt`。**
+
+- **arc（第三間公司）在跑**：暫存根 `~/aos9/scratch/arc/`（home 用 `8fe58d1b6` 裝；起法 `./up.sh <指令>` 會清環境、設 AOS_HOME；kernel 叫 main；主導的根 `~/aos9/scratch/arc/run/main/kernel/procs/arcagi-lead`、工位 `run/main/desks/arcagi/lead/`、畫面 `tmux -L aos-eca-f56e9824f0`）。資產 `~/aos9/persist/arc/arcagi/`（ledger、feedback.jsonl）。底與每題的數字 `008-second-product/baseline.md`。
+  - **分工（跟原計畫不同）**：主導的系統字寫死不准 commit → 它用 `git apply` 套進 `~/repo/arcagi`、跑三支必跑、寄我「檔案清單＋數字＋commit 訊息草稿」；**我讀差異後交**（`git add -- 指名的檔` → `git commit -F ~/aos9/scratch/arc/msg-<題號>.txt -- 指名的檔`，不 push），回它新 HEAD。main/main 同意先這樣。
+  - 已交（arcagi 的 main，都沒 push）：`b44c242` watchdog.log 3 行（他第 569 段說順便交）、`918c2ee` d10ecb37（crop_corner）、`de7a00f` 46442a0e＋7fe24cdd（rot_tile）、`80952b6` 8d5021e8（mirror_grid）、`21c9e1f` beb8660c（stack_bars）。**training 149→156、evaluation 56→60，8 題解了 5。**
+  - 在做：e9afcf9a（第一輪弄壞別的兩題被品管退回，第二輪在過品管）、caa06a1f（規則是為這題調的，品管兩次判拿不準 → 走保底：tile_shift 只在位移唯一時才提，這題不算解、evaluation 的 50a16a69 +1 保住）、eb281b96（還沒輪到）。我替他讀的：1.5 小時那條線算做工時間、排隊不算（已告訴 main/main 可被他推翻）。
+  - 第二批候選（主導記著）：311 個 lint 錯、2 個沒過的測試、gravity 的 left／right 是反的（工人說的，我沒驗）。
+  - **售後**：雇人工具改好了（`61ee10a67`：`--block product-lead`、`--user-mail`、`--userbox`），範本我用新工具重做過（`~/aos9/scratch/arc/newinst/` 是新 aos9-hire 的副本，**主導的新系統字引用它裡面的 must-carry.md，不要刪**），但 `agent system set`＋重開畫面**對接著走的對話沒生效**（系統字只在對話第一次開始時進去）。整批做完、它寫好筆記後 reseat 才換得上；那之後它自己交、窄口（寄他信箱 3 封／千字／decide＋done）才通。`008-second-product/support.md` 是 main/main 的售後表。
+- **護欄**（方案 `010-org-scale/guard-plan.md`，三層）：① 執行前就擋 `57a443255b`（`eca-guard-hook`，預設關；`X/eca/guard/mode` 寫 log 或 block；三條：暫存夾外的破壞性指令、cat／echo／tee／here-doc 寫進 repo、裸的 ls 在 $(…)／管線）。**真機試過（haiku）：block 真的擋住、理由送到模型。**品管帽在驗（`~/.aos/scratch/qa-1213e/`）。③ 可丟副本 main/main 做了 `proto9/tool/workcopy/workcopy`（`b15d50de49`）——**下一隻改程式的工人用它**。② bwrap 等他點頭。要他定：分不出來擋還是放；② 能不能先在品管帽上試；要不要先補護欄再做三層與切細（main/main 問了，沒回）。
+- **錨**：兩條新的＋事故語料 `c66b3a3a65`（anchor test.sh 135/0）。
+- **步的視角**：第三輪修 `4e868f1a91`（run.sh 2919/0 做的人跑）。第三輪完整品管沒派（H2 用它當考題，三個模型只判了我埋的錯）。
+- **實驗一（兩層 vs 三層）第一輪**：`010-org-scale/exp1-result.md`（含照 Argon 批評加的更正）。品質一樣（A 0／0／4、B 0／0／3）；三層的主管兩次停下來等沒被叫醒（完工通知往最上層送；背景指令跑完也沒叫它）。A 進 main：`f437fcd4ef`。下一輪照 Argon：接線修好、中型相依的活、主管不寫碼、同一隻品管盲比、至少 3 輪、opus 主管＋sonnet 工人。
+- **切細第一筆（H2）**：`010-org-scale/h2-result.md`。品管前半段（判四個失敗的原因），腳本 0 token 380 秒只報數字；haiku 93k／sonnet 52k／opus 63k 都 4/4。腳本 `~/.aos/scratch/h2/qa-front.sh`（乾淨環境跑兩套、報數字；可以拿來自己重跑）。H1 還沒做。34e.11、34i.10 兩個測試對暫存路徑長度脆弱（還沒修）。
+- **今天學到、每張任務書都要帶的**（除了早上三條）：Bash 不用裸的 `ls`（用 `/bin/ls`）；不用 `run_in_background`（跑完不一定叫得醒）；`env -i …` 那串在 zsh 要包 `bash -c`；`RUN_SH_SCRATCH` 路徑要短；跑 run.sh 前 `pgrep -fc '^/bin/bash .*agent-1207/run.sh'` 等別人跑完。子 agent 停下來「等自己的背景工作」超過十分鐘沒回 → 去看、用 SendMessage 叫醒。
+- **巡查**（main/main 的 `proto9/tool/janitor`，常駐）會寄 topic janitor 的信：多半是別人的測試；是我的就看、不是就不動。我自己的 Bash 也該先 cd 到暫存夾（被它抓過一次）。
+- 其餘排著的：護欄品管回來後的修；實驗一下一輪；H1；多次測量第一張圖；乙 ②③；示範的稿（等他說明）；`start.md` 舊預算數字；帳本下午那一段。
+
+## 2026-12-13 11:25　arc 快起了；步的視角修完；切細要量
 
 **他人在外面，偶爾才看手機（第 556 段）。要他定的事一律寄 main/main。**
 
