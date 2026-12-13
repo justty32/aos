@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos9-space: prints who takes how much room under an aos9 root (run, src, persist and scratch on disk, the aos9- folders of /tmp in memory), by place, by department and by employee, reading only.
+# aos9-space: prints who takes how much room under an aos9 root (run, conf, persist and scratch on disk, the aos9- folders of /tmp in memory), by place, by department and by employee, reading only.
 # usage: aos9-space [--root DIR] [--run DIR] [--tmp DIR] [--old-scratch DIR|none] [-l|--long] [--top N] [-j|--json]
 #                   [--append FILE]
 #   The cost of a place is the room its files take: disk used (blocks in use, as du counts them; a file with more
@@ -13,10 +13,10 @@
 #                each proc root under RUN/<k>/kernel/procs/ and, for a proc that is a kernel too, under its
 #                kernel/procs/ (down to 6 levels; a proc's size leaves out the procs under it), each desk
 #                RUN/<k>/desks/<dept>/<name>/ and department cabinet RUN/<k>/desks/<dept>/shared/, each template
-#                of the layout before 12-13 RUN/src/<t> (kernel main) or RUN/src-<k>/<t> (as in src below), any other
+#                of the layout before 12-13 RUN/src/<t> (kernel main) or RUN/src-<k>/<t> (as in conf below), any other
 #                folder, and (rest): the files left over (switch-*.sh, .log ... of the layout before)
-#     src        ROOT/src (disk; 12-13): each template ROOT/src/<k>/<t> (with its <t>.from and <t>.hire; each old copy
-#                <t>.old-* on its own line, marked old), each <k>.env, and (rest)
+#     conf       ROOT/conf (disk; 12-13 evening; a root not moved yet: ROOT/src): each template ROOT/conf/<k>/<t> (with
+#                its <t>.from and <t>.hire; each old copy <t>.old-* on its own line, marked old), each <k>.env, and (rest)
 #     persist    ROOT/persist (disk): company/handbook, each company/tasks/<task>, company (files), each kernel's
 #                accounts (the files in persist/<k>/ and persist/<k>/<x>/: slots.jsonl, ledger.json ...), each desk
 #                persist/<k>/<dept>/<name>/ (the layout before desks moved to run) and each persist/<k>/<dept>/shared/
@@ -24,9 +24,9 @@
 #     /tmp       TMP (memory, when TMP is on tmpfs; the title says so when it is not): only the folders whose name
 #                starts with aos9-: aos9-<k>-<dept>-<name>/ (an employee's) and aos9-<task>/ (a task's)
 #     other on disk   not in the five places: each ROOT/home-* (the one ROOT/home leads to marked current), ROOT/var
-#                (pid files, switch logs, old homes) and any other
+#                (pid files, switch logs, old homes: a root not moved yet) and any other
 #                folder or file at the root, and the old scratch (~/.aos/scratch) when it is there
-#     by department, by employee   one line each: disk (what in run, src, persist and scratch is its) and mem (what in
+#     by department, by employee   one line each: disk (what in run, conf, persist and scratch is its) and mem (what in
 #                /tmp is its); (other) is what in those five places is not anyone's (kernels, procs and templates no desk
 #                matches, tasks, company, accounts; and, for employees, the department cabinets). The other on disk
 #                section is in no one's line.
@@ -39,8 +39,8 @@
 #   -l, --long   every line, no text cut (the default: --top lines a section, paths cut to fit)
 #   --top N      the N largest lines in each section (default 10; with --long, all unless --top is given)
 #   -j, --json   all of it as one JSON object instead (every line, whatever --top): version, root, run, tmp, tmp_fs,
-#                tmp_on_disk, old_scratch, at, totals {disk, mem, other, run, src, persist, scratch, tmp}, sections
-#                {run, src, persist, scratch, tmp, other: {path, missing, total, entries: [{kind, label, path, owner, disk,
+#                tmp_on_disk, old_scratch, at, totals {disk, mem, other, run, conf, persist, scratch, tmp}, sections
+#                {run, conf, persist, scratch, tmp, other: {path, missing, total, entries: [{kind, label, path, owner, disk,
 #                apparent, files, old, current, skipped}]}} (owner: {kernel, dept, name} or null; disk, apparent in
 #                bytes; skipped: mount points not entered), by_department and by_employee ([{kernel, dept, name, disk,
 #                disk_apparent, disk_files, mem, mem_apparent, mem_files}], (other) last with kernel null), unreadable
@@ -62,7 +62,7 @@ import unicodedata
 MAX_DEPTH = 6
 TOP = 10
 CUT = 64          # columns kept of a path without --long
-SECS = ('run', 'src', 'persist', 'scratch', 'tmp', 'other')
+SECS = ('run', 'conf', 'persist', 'scratch', 'tmp', 'other')
 
 
 class Bad(Exception):
@@ -358,7 +358,7 @@ def s_run(c, w, o):
             if os.path.lexists(os.path.join(run, x)):
                 e['tops'].append((os.path.join(run, x), set()))
         ents.append(e)
-    # templates of the layout before 12-13 (aos9-switch migrate moves them to ROOT/src): RUN/src (main), RUN/src-<k>
+    # templates of the layout before 12-13 (aos9-switch moves them to ROOT/conf): RUN/src (main), RUN/src-<k>
     srcs = []
     for sd, st in lsdir(run):
         if not isdir(st) or not (sd == 'src' or sd.startswith('src-')) or sd in o.kernels:
@@ -408,9 +408,15 @@ def template_entries(o, k, base, label):
     return ents
 
 
-def s_src(c, w, o):
-    """ROOT/src (12-13): each template src/<k>/<t> (with .from, .hire; old copies on their own lines), each <k>.env."""
-    base = os.path.join(c.root, 'src')
+def conf_base(c):
+    """ROOT/conf (12-13 evening); in a root not moved yet, ROOT/src (12-13) when it is there and ROOT/conf is not."""
+    conf, src = os.path.join(c.root, 'conf'), os.path.join(c.root, 'src')
+    return src if not os.path.lexists(conf) and lexists_dir(src) else conf
+
+
+def s_conf(c, w, o):
+    """ROOT/conf: each template conf/<k>/<t> (with .from, .hire; old copies on their own lines), each <k>.env."""
+    base = conf_base(c)
     ents = []
     if not lexists_dir(base):
         return ents, None
@@ -551,7 +557,7 @@ def s_other(c, w, o):
         cur = os.path.basename(os.readlink(os.path.join(c.root, 'home')).rstrip('/'))
     except OSError:
         pass
-    known = {os.path.join(c.root, x) for x in ('persist', 'scratch', 'home', 'src')} | {c.run}
+    known = {os.path.join(c.root, x) for x in ('persist', 'scratch', 'home')} | {c.run, conf_base(c)}
     tops = []
     for n, st in lsdir(c.root):
         p = os.path.join(c.root, n)
@@ -598,7 +604,7 @@ def collect(c):
     w = Walker()
     o = Owners(c.root, c.run)
     secs = {}
-    fns = {'run': s_run, 'src': s_src, 'persist': s_persist, 'scratch': s_scratch, 'tmp': s_tmp, 'other': s_other}
+    fns = {'run': s_run, 'conf': s_conf, 'persist': s_persist, 'scratch': s_scratch, 'tmp': s_tmp, 'other': s_other}
     for s in SECS:
         ents, path = fns[s](c, w, o)
         dev = None
@@ -613,7 +619,7 @@ def collect(c):
         ents = [e for e in ents if not (e['kind'] == 'rest' and e['files'] == 0 and e['disk'] == 0)]
         ents.sort(key=lambda e: (-e['disk'], -e['apparent'], e['label']))
         tot = {k: sum(e[k] for e in ents) for k in ('disk', 'apparent', 'files')}
-        secs[s] = {'path': path or {'run': c.run, 'src': os.path.join(c.root, 'src'), 'persist': os.path.join(c.root, 'persist'),
+        secs[s] = {'path': path or {'run': c.run, 'conf': conf_base(c), 'persist': os.path.join(c.root, 'persist'),
                                     'scratch': os.path.join(c.root, 'scratch'), 'tmp': c.tmp,
                                     'other': c.root}[s],
                    'missing': path is None, 'total': tot, 'entries': ents}
@@ -621,7 +627,7 @@ def collect(c):
     dept, emp = {}, {}
     zero = lambda: {'disk': 0, 'disk_apparent': 0, 'disk_files': 0, 'mem': 0, 'mem_apparent': 0, 'mem_files': 0}
     dother, eother = zero(), zero()
-    for s in ('run', 'src', 'persist', 'scratch', 'tmp'):
+    for s in ('run', 'conf', 'persist', 'scratch', 'tmp'):
         m = 'mem' if s == 'tmp' else 'disk'
         for e in secs[s]['entries']:
             ow = e['owner']
@@ -646,8 +652,8 @@ def collect(c):
         out.append(dict({'kernel': None, 'dept': None, 'name': None}, **other))
         return out
     t = {s: secs[s]['total']['disk'] for s in SECS}
-    totals = {'disk': t['run'] + t['src'] + t['persist'] + t['scratch'], 'mem': t['tmp'], 'other': t['other'],
-              'run': t['run'], 'src': t['src'], 'persist': t['persist'], 'scratch': t['scratch'], 'tmp': t['tmp']}
+    totals = {'disk': t['run'] + t['conf'] + t['persist'] + t['scratch'], 'mem': t['tmp'], 'other': t['other'],
+              'run': t['run'], 'conf': t['conf'], 'persist': t['persist'], 'scratch': t['scratch'], 'tmp': t['tmp']}
     fs = tmp_fs(c.tmp) if lexists_dir(c.tmp) else None
     return {'secs': secs, 'by_department': rows(dept, dother), 'by_employee': rows(emp, eother),
             'totals': totals, 'unreadable': w.unreadable, 'tmp_fs': fs}
@@ -676,7 +682,7 @@ def as_text(c, d, top, cut):
     T = d['totals']
     out = [f'aos9 space: {c.root} at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M")} (read only; disk: blocks '
            f'in use, as du; apparent: the file sizes)',
-           f'  total: disk {human(T["disk"])} (run {human(T["run"])}, src {human(T["src"])}, persist '
+           f'  total: disk {human(T["disk"])} (run {human(T["run"])}, conf {human(T["conf"])}, persist '
            f'{human(T["persist"])}, scratch {human(T["scratch"])}), memory {human(T["mem"])} (/tmp aos9-*), other on disk {human(T["other"])}']
 
     def rel(p, base):
@@ -692,7 +698,7 @@ def as_text(c, d, top, cut):
         return lines
 
     fs = d['tmp_fs']
-    names = {'run': 'run (disk)', 'src': 'src (disk: templates and <kernel>.env)', 'persist': 'persist (disk)',
+    names = {'run': 'run (disk)', 'conf': 'conf (disk: templates and <kernel>.env)', 'persist': 'persist (disk)',
              'scratch': 'scratch (disk)',
              'tmp': '/tmp (memory: tmpfs; only the aos9-* folders)' if fs == 'tmpfs' else
              f'/tmp (on disk, not memory: {c.tmp} is on {fs or "an unknown file system"}, not tmpfs; only the '
@@ -719,7 +725,7 @@ def as_text(c, d, top, cut):
         lines = table(rows)
         out += ['  ' + l for l in [lines[0]] + cutl(lines[1:], top, 'line(s)')]
     for title, key in (('by department', 'by_department'), ('by employee', 'by_employee')):
-        out.append(f'== {title} (disk: what in run, src, persist and scratch is its; mem: what in /tmp is its; '
+        out.append(f'== {title} (disk: what in run, conf, persist and scratch is its; mem: what in /tmp is its; '
                    f'(other): no one\'s)')
         rs = d[key]
         rows = [['disk', 'mem', 'files', 'who']]

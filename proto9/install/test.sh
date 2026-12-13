@@ -244,9 +244,9 @@ sys.exit(0 if names == sys.argv[1] and not r[3]["result"]["isError"] else 1)' "$
 OUT=$(aos9-up 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-up: kernel main is up already' && [ "$(aos req "$R9/main" kernel ls | wc -l)" = 1 ] \
   && ok "6.8 aos9-up again -> 0, 'up already', still one eca" || no "6.8 aos9-up again" "rc=$rc: $OUT"
-# a second kernel from <name>.env (in ROOT/src since 12-13; ROOT = the folder AOS_HOME is in, here $W); its env
+# a second kernel from <name>.env (in ROOT/conf since 12-13 evening; ROOT = the folder AOS_HOME is in, here $W); its env
 # reaches the agents (a tool that prints it)
-mkdir -p "$W/src" && printf 'AOS9_TEST_MARK=alt-kernel\n# a comment\n' > "$W/src/alt.env"
+mkdir -p "$W/conf" && printf 'AOS9_TEST_MARK=alt-kernel\n# a comment\n' > "$W/conf/alt.env"
 mkdir -p "$W/envtool" && printf '#!/bin/sh\nprintf "%%s\\n" "$AOS9_TEST_MARK"\n' > "$W/envtool/.exec" && chmod +x "$W/envtool/.exec" \
   && printf '{"name": "envtool", "description": "Print a mark.", "inputSchema": {"type": "object", "properties": {}}}\n' > "$W/envtool/tooldef.json"
 XA=$R9/alt/kernel/procs/eca-claude
@@ -254,8 +254,8 @@ OUT=$(aos9-up 2>&1); rc=$?
 aos req "$XA" agent tools add "$W/envtool" >/dev/null 2>&1
 OUT2=$(echo '{}' | aos req "$XA" agent tools call envtool 2>&1)
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-up: started the eca: $XA " && [ "$OUT2" = alt-kernel ] \
-  && [ -f "$W/var/alt.pid" ] && [ -f "$W/var/main.pid" ] && [ "$(ls -A "$R9" | tr '\n' ' ')" = "alt main " ] \
-  && ok "6.9 ROOT/src/alt.env -> aos9-up starts kernel alt with that env and its own eca (a tool there sees AOS9_TEST_MARK); the pids in ROOT/var, \$AOS9_RUN has the kernels' roots only" || no "6.9 alt.env" "rc=$rc: $OUT | $OUT2 | $(ls -A "$R9" "$W/var" 2>&1)"
+  && [ ! -e "$W/var" ] && [ "$(ls -A "$R9" | tr '\n' ' ')" = "alt main " ] \
+  && ok "6.9 ROOT/conf/alt.env -> aos9-up starts kernel alt with that env and its own eca (a tool there sees AOS9_TEST_MARK); no ROOT/var (no pid files), \$AOS9_RUN has the kernels' roots only" || no "6.9 alt.env" "rc=$rc: $OUT | $OUT2 | $(ls -A "$R9" "$W/var" 2>&1)"
 # a subagent of the eca: the eca carries no as-kernel (user 12-09 paragraph 300), so it goes under the kernel over it
 # (${X%/kernel/procs/*} = kernel main, doc/agent.md); the fake model so the letter below is answered without a CLI
 OUT0=$(aos req "$X" kernel ls 2>&1); rc0=$?

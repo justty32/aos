@@ -301,7 +301,7 @@ svg .mono{font-family:var(--mono)}
 </div></details>
 
 <details><summary>想多起一個 kernel（例如第二個帳號）</summary><div class="d">
-<p><code>~/aos9/src/&lt;名&gt;.env</code> 每有一份，<code>aos9-up</code> 就多起一個 kernel <code>&lt;名&gt;</code>（12-13 以前放在 <code>~/aos9/run/&lt;名&gt;.env</code>，換版時自動搬過來）。例如 <code>alt.env</code> 裡寫 <code>CLAUDE_CONFIG_DIR=$HOME/.claude-alt</code>，就是第二個帳號、它自己的 eca。沒有 .env 時只起 <code>main</code>。</p>
+<p><code>~/aos9/conf/&lt;名&gt;.env</code> 每有一份，<code>aos9-up</code> 就多起一個 kernel <code>&lt;名&gt;</code>（以前放在 <code>~/aos9/run/&lt;名&gt;.env</code>、<code>~/aos9/src/&lt;名&gt;.env</code>，換版時自動搬過來）。例如 <code>alt.env</code> 裡寫 <code>CLAUDE_CONFIG_DIR=$HOME/.claude-alt</code>，就是第二個帳號、它自己的 eca。沒有 .env 時只起 <code>main</code>。</p>
 </div></details>
 </section>
 
@@ -962,13 +962,10 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 │   ├── tool/   base/（十支工具）demo/（echo fail notool add sleep）
 │   ├── iface/  介面定義（tooldef tools）
 │   └── doc/    README.md agent.md agent-1207.md home.md
-├── src/                         人決定的設定
+├── conf/                        人決定的設定
 │   ├── &lt;kernel&gt;.env             每有一份多起一個 kernel（例如 alt.env）
 │   └── &lt;kernel&gt;/&lt;範本&gt;          成員範本，旁邊 .from .hire 與一份舊的 .old-last
-├── var/                         工具自己寫的帳
-│   ├── &lt;kernel&gt;.pid
-│   ├── log/                     換版腳本 switch-&lt;日期-時間&gt;.sh 與 .log
-│   └── old-homes/               12-13 以前留下的 home-&lt;日期&gt;b、c…（不刪）
+├── persist/company/switch/      換版腳本 switch-&lt;日期-時間&gt;.sh 與 .log（沒有 pid 檔：kernel 從命令列認）
 └── run/                         跑起來的東西（對話、信、log）——換版不動它；只放各 kernel 的根
     └── main/                    kernel main 的根（alt/ user/ … 平放）
         ├── log                  kernel 的 log
@@ -1033,7 +1030,7 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
   <li><div class="cmd"><pre><code>proto9/install/aos9-switch all</code></pre><button class="cp" type="button">複製</button></div>
       <p class="note">先不帶 <code>--go</code>：裝到 <code>~/aos9/home-new</code>、照它重抄範本、印出換版腳本，什麼都不停。看過沒問題再下一步。</p></li>
   <li><div class="cmd"><pre><code>proto9/install/aos9-switch restart --go</code></pre><button class="cp" type="button">複製</button></div>
-      <p class="note">分離跑：停、改名、換連結、起；輸出在 <code>~/aos9/var/log/switch-&lt;日期-時間&gt;.log</code>。同一天換第二次也一樣：現在的 <code>home-&lt;今天&gt;</code> 先改成 <code>home-backup</code>，新的再拿這個名字。</p></li>
+      <p class="note">分離跑：停、改名、換連結、起；輸出在 <code>~/aos9/persist/company/switch/switch-&lt;日期-時間&gt;.log</code>；最後列出每個成員，有沒起來的印 <code>error: NOT RUNNING</code>、腳本退 1。同一天換第二次也一樣：現在的 <code>home-&lt;今天&gt;</code> 先改成 <code>home-backup</code>，新的再拿這個名字。</p></li>
 </ol>
 
 <h3>退回上一版（home-backup）</h3>

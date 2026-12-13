@@ -53,13 +53,13 @@ echo; echo "# 1. an empty root"
 mkdir -p "$T" "$O"
 B0=$(snap)
 OUT=$("$SP" --root "$W/e" --tmp "$T" --old-scratch none 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep '^== ' | cut -c4- | cut -d' ' -f1-2 | tr '\n' '|')" = "run (disk):|src (disk:|persist (disk):|scratch (disk):|/tmp (on|other on|by department|by employee|" ] \
-  && ok "1.1 exit 0; the sections in order: run, src, persist, scratch, /tmp, other on disk, by department, by employee (no unreadable)" || no "1.1 sections" "rc=$rc: $OUT"
+[ $rc = 0 ] && [ "$(printf '%s\n' "$OUT" | grep '^== ' | cut -c4- | cut -d' ' -f1-2 | tr '\n' '|')" = "run (disk):|conf (disk:|persist (disk):|scratch (disk):|/tmp (on|other on|by department|by employee|" ] \
+  && ok "1.1 exit 0; the sections in order: run, conf, persist, scratch, /tmp, other on disk, by department, by employee (no unreadable)" || no "1.1 sections" "rc=$rc: $OUT"
 [ "$(printf '%s\n' "$OUT" | sect run)" = "  (none: no $W/e/run yet)" ] && [ "$(printf '%s\n' "$OUT" | sect persist)" = "  (none: no $W/e/persist yet)" ] \
-  && [ "$(printf '%s\n' "$OUT" | sect src)" = "  (none: no $W/e/src yet)" ] \
+  && [ "$(printf '%s\n' "$OUT" | sect conf)" = "  (none: no $W/e/conf yet)" ] \
   && [ "$(printf '%s\n' "$OUT" | sect scratch)" = "  (none: no $W/e/scratch yet)" ] && [ "$(printf '%s\n' "$OUT" | sect /tmp)" = "  (none)" ] \
   && [ "$(printf '%s\n' "$OUT" | sect 'by employee' | tail -1 | awk '{ print $1, $2, $3, $4 }')" = "0 0 0 (other)" ] \
-  && ok "1.2 run, src, persist, scratch: (none: no <path> yet); /tmp (none); by employee: only (other), all 0" || no "1.2 none" "$OUT"
+  && ok "1.2 run, conf, persist, scratch: (none: no <path> yet); /tmp (none); by employee: only (other), all 0" || no "1.2 none" "$OUT"
 [ "$(snap)" = "$B0" ] && ok "1.3 nothing written (no option: no file)" || no "1.3 nothing written"
 
 echo; echo "# 2. a root with every kind of place"
@@ -80,9 +80,9 @@ mk "$RUN/main.env" 30; mk "$RUN/main.pid" 6; mk "$RUN/switch-1212.sh" 800; mk "$
 mk "$RUN/src/dev-lead/.exec" 2000; mk "$RUN/src/dev-lead.from" 100; mk "$RUN/src/dev-lead.hire" 150
 mk "$RUN/src/dev-lead.old-20261212-1/.exec" 1900; mk "$RUN/src/repo-aos/.aosm" 50; mk "$RUN/src-alt/main/.exec" 2100
 mkdir -p "$RUN/alt/kernel/procs" "$RUN/user/kernel/procs"
-# the layout of 12-13: templates and <k>.env in ROOT/src, pid files and switch logs in ROOT/var
-mk "$A/src/main/qa-ann/.exec" 1000; mk "$A/src/main/qa-ann.from" 20; mk "$A/src/main/qa-ann.hire" 30; mk "$A/src/main/qa-ann.old-last/.exec" 900
-mk "$A/src/alt/main/.exec" 800; mk "$A/src/alt.env" 25; mk "$A/src/README" 15; mk "$A/var/main.pid" 6; mk "$A/var/log/switch-20261213-080000.log" 300
+# the layout of 12-13 evening: templates and <k>.env in ROOT/conf; a ROOT/var (pid files, switch logs) of a root not moved yet is "other"
+mk "$A/conf/main/qa-ann/.exec" 1000; mk "$A/conf/main/qa-ann.from" 20; mk "$A/conf/main/qa-ann.hire" 30; mk "$A/conf/main/qa-ann.old-last/.exec" 900
+mk "$A/conf/alt/main/.exec" 800; mk "$A/conf/alt.env" 25; mk "$A/conf/README" 15; mk "$A/var/main.pid" 6; mk "$A/var/log/switch-20261213-080000.log" 300
 # links (never followed) and hard links (once)
 mk "$W/outside/big" 1048576; mkdir -p "$W/outside/d" && mk "$W/outside/d/big2" 524288
 ln -s "$W/outside/big" "$RUN/main/desks/qa/ann/cabinet/link-to-big"; ln -s "$W/outside/d" "$RUN/main/desks/qa/ann/link-to-dir"
@@ -115,16 +115,16 @@ chmod 755 "$A/scratch/misc/locked"
 OUT=$(sp 2>&1); printf '%s\n' "$OUT" > "$W/page.txt"; sp -j > "$W/j.json"
 # the totals: each section is the whole of its folder, as du and find count it
 r=
-for s in run src persist scratch; do
+for s in run conf persist scratch; do
   dir=$A/$s
   [ "$(py "d['sections']['$s']['total']['disk']")" = "$(du1 "$dir")" ] || r="$r $s:disk"
   [ "$(py "d['sections']['$s']['total']['apparent']")" = "$(app "$dir")" ] || r="$r $s:apparent"
   [ "$(py "d['sections']['$s']['total']['files']")" = "$(files "$dir")" ] || r="$r $s:files"
   [ "$(py "sum(e['disk'] for e in E('$s')) == d['sections']['$s']['total']['disk']")" = True ] || r="$r $s:sum"
 done
-[ -z "$r" ] && ok "2.4 run, src, persist, scratch: total disk = du -sx -B1, apparent = the file sizes (inodes once), files = find ! -type d; the lines add up to it" || no "2.4 totals" "$r"
-[ "$(py "d['totals']['disk'] == sum(d['sections'][s]['total']['disk'] for s in ('run', 'src', 'persist', 'scratch')) and d['totals']['mem'] == d['sections']['tmp']['total']['disk']")" = True ] \
-  && ok "2.5 totals: disk = run + src + persist + scratch, mem = /tmp" || no "2.5 totals" "$(py 'd["totals"]')"
+[ -z "$r" ] && ok "2.4 run, conf, persist, scratch: total disk = du -sx -B1, apparent = the file sizes (inodes once), files = find ! -type d; the lines add up to it" || no "2.4 totals" "$r"
+[ "$(py "d['totals']['disk'] == sum(d['sections'][s]['total']['disk'] for s in ('run', 'conf', 'persist', 'scratch')) and d['totals']['mem'] == d['sections']['tmp']['total']['disk']")" = True ] \
+  && ok "2.5 totals: disk = run + conf + persist + scratch, mem = /tmp" || no "2.5 totals" "$(py 'd["totals"]')"
 # run: who and what
 want="kernel main - $RUN/main
 kernel alt - $RUN/alt
@@ -157,17 +157,17 @@ r=
 [ "$(py "L('run', 'main/qa/ann')[0]['apparent']")" = "$((1200 + 6000 + ${#W} + 12 + ${#W} + 10))" ] && [ "$(py "L('run', 'main/qa/ann')[0]['files']")" = 4 ] || r="$r desk-links"
 [ "$(py "L('run', '(rest)')[0]['apparent']")" = 1200 ] || r="$r rest"
 [ -z "$r" ] && ok "2.8 sizes: a kernel proc leaves out the procs under it, a kernel takes its .env and .pid, a template its .from and .hire, links count as links (not the 1.5 MB they lead to), (rest) the switch files" || no "2.8 sizes" "$r"
-# src (12-13)
-want="template main/qa-ann main/qa/ann $A/src/main/qa-ann
-template main/qa-ann.old-last main/qa/ann $A/src/main/qa-ann.old-last
-template alt/main - $A/src/alt/main
-env alt.env - $A/src/alt.env
-rest (rest) - $A/src"
-got=$(py "'\n'.join(sorted(f'{e[\"kind\"]} {e[\"label\"]} {$ow} {e[\"path\"]}' for e in E('src')))")
-[ "$got" = "$(printf '%s\n' "$want" | sort)" ] && [ "$(py "L('src', 'main/qa-ann')[0]['apparent']")" = 1050 ] && [ "$(py "L('src', '(rest)')[0]['apparent']")" = 15 ] \
-  && [ "$(py "L('src', 'main/qa-ann.old-last')[0]['old']")" = True ] \
-  && ok "2.8b src: each template ROOT/src/<k>/<t> (with .from and .hire; its .old-last on a line of its own, old; owned by the desk <dept>-<name>), each <k>.env, (rest) the other files" \
-  || no "2.8b src" "$(diff <(printf '%s\n' "$got") <(printf '%s\n' "$want" | sort))"
+# conf (12-13 evening)
+want="template main/qa-ann main/qa/ann $A/conf/main/qa-ann
+template main/qa-ann.old-last main/qa/ann $A/conf/main/qa-ann.old-last
+template alt/main - $A/conf/alt/main
+env alt.env - $A/conf/alt.env
+rest (rest) - $A/conf"
+got=$(py "'\n'.join(sorted(f'{e[\"kind\"]} {e[\"label\"]} {$ow} {e[\"path\"]}' for e in E('conf')))")
+[ "$got" = "$(printf '%s\n' "$want" | sort)" ] && [ "$(py "L('conf', 'main/qa-ann')[0]['apparent']")" = 1050 ] && [ "$(py "L('conf', '(rest)')[0]['apparent']")" = 15 ] \
+  && [ "$(py "L('conf', 'main/qa-ann.old-last')[0]['old']")" = True ] \
+  && ok "2.8b conf: each template ROOT/conf/<k>/<t> (with .from and .hire; its .old-last on a line of its own, old; owned by the desk <dept>-<name>), each <k>.env, (rest) the other files" \
+  || no "2.8b conf" "$(diff <(printf '%s\n' "$got") <(printf '%s\n' "$want" | sort))"
 # persist
 want="handbook company/handbook -
 task company/tasks/001-cut -
@@ -214,23 +214,23 @@ file note.txt False
 old scratch (old scratch) False"
 got=$(py "'\n'.join(sorted(f'{e[\"kind\"]} {e[\"label\"]} {e[\"current\"]}' for e in E('other')))")
 [ "$got" = "$(printf '%s\n' "$want" | sort)" ] && printf '%s\n' "$OUT" | sect other | grep -q 'home-20261212 (current)$' \
-  && ok "2.14 other on disk: each home-* (the one home leads to marked current), var, a file at the root, the old scratch; not run, src, persist, scratch or the home link" || no "2.14 other" "$got"
+  && ok "2.14 other on disk: each home-* (the one home leads to marked current), var, a file at the root, the old scratch; not run, conf, persist, scratch or the home link" || no "2.14 other" "$got"
 # rollups
 r=
-[ "$(py "R('by_employee', ('main', 'qa', 'ann'))[0]['disk']")" = "$(du1 "$RUN/main/desks/qa/ann" "$RUN/main/kernel/procs/repo-aos/kernel/procs/x-odd" "$A/scratch/main/qa-ann" "$A/src/main/qa-ann" "$A/src/main/qa-ann.from" "$A/src/main/qa-ann.hire" "$A/src/main/qa-ann.old-last")" ] || r="$r ann-disk"
+[ "$(py "R('by_employee', ('main', 'qa', 'ann'))[0]['disk']")" = "$(du1 "$RUN/main/desks/qa/ann" "$RUN/main/kernel/procs/repo-aos/kernel/procs/x-odd" "$A/scratch/main/qa-ann" "$A/conf/main/qa-ann" "$A/conf/main/qa-ann.from" "$A/conf/main/qa-ann.hire" "$A/conf/main/qa-ann.old-last")" ] || r="$r ann-disk"
 [ "$(py "R('by_employee', ('main', 'qa', 'ann'))[0]['mem']")" = "$(du1 "$T/aos9-main-qa-ann")" ] || r="$r ann-mem"
 [ "$(py "R('by_employee', ('main', 'dev', 'lead'))[0]['disk']")" = "$(du1 "$RUN/main/kernel/procs/repo-aos/kernel/procs/dev-lead" "$RUN/src/dev-lead" "$RUN/src/dev-lead.from" "$RUN/src/dev-lead.hire" "$RUN/src/dev-lead.old-20261212-1" "$A/persist/main/dev/lead")" ] || r="$r lead-disk"
 [ "$(py "R('by_department', ('main', 'qa', None))[0]['disk'] - R('by_employee', ('main', 'qa', 'ann'))[0]['disk']")" = "$(du1 "$RUN/main/desks/qa/shared")" ] || r="$r dept-qa"
 [ "$(py "d['by_employee'][-1]['kernel'] is None and d['by_department'][-1]['kernel'] is None")" = True ] || r="$r other-last"
 [ "$(py "sum(x['disk'] for x in d['by_employee']) == d['totals']['disk'] and sum(x['mem'] for x in d['by_department']) == d['totals']['mem']")" = True ] || r="$r sums"
 [ "$(py "sorted('/'.join(x for x in (r['kernel'], r['dept'], r['name']) if x) for r in d['by_employee'][:-1])")" = "['alt/repo-aos/main', 'main/dev/lead', 'main/qa/ann', 'main/repo-aos/main']" ] || r="$r who"
-[ -z "$r" ] && ok "2.15 by employee: disk = its desk, procs, templates (in run and in src) and scratch (as du), mem = its /tmp folder; by department adds the cabinet; (other) last; the rows add up to the totals" || no "2.15 rollups" "$r"
+[ -z "$r" ] && ok "2.15 by employee: disk = its desk, procs, templates (in run and in conf) and scratch (as du), mem = its /tmp folder; by department adds the cabinet; (other) last; the rows add up to the totals" || no "2.15 rollups" "$r"
 printf '%s\n' "$OUT" | sect 'by employee' | tail -1 | grep -q ' (other)$' && printf '%s\n' "$OUT" | sect 'by department' | grep -q ' main/qa$' \
   && ok "2.16 the page: by department has main/qa, by employee ends with (other)" || no "2.16 page rollups" "$OUT"
 # JSON fields
 [ "$(py "sorted(d)")" = "['at', 'by_department', 'by_employee', 'old_scratch', 'root', 'run', 'sections', 'tmp', 'tmp_fs', 'tmp_on_disk', 'totals', 'unreadable', 'version']" ] \
-  && [ "$(py "sorted(d['totals'])")" = "['disk', 'mem', 'other', 'persist', 'run', 'scratch', 'src', 'tmp']" ] \
-  && [ "$(py "sorted(d['sections'])")" = "['other', 'persist', 'run', 'scratch', 'src', 'tmp']" ] \
+  && [ "$(py "sorted(d['totals'])")" = "['conf', 'disk', 'mem', 'other', 'persist', 'run', 'scratch', 'tmp']" ] \
+  && [ "$(py "sorted(d['sections'])")" = "['conf', 'other', 'persist', 'run', 'scratch', 'tmp']" ] \
   && [ "$(py "sorted(d['sections']['run'])")" = "['entries', 'missing', 'path', 'total']" ] \
   && [ "$(py "sorted(set(tuple(sorted(e)) for s in d['sections'] for e in E(s)))")" = "[('apparent', 'current', 'disk', 'files', 'kind', 'label', 'old', 'owner', 'path', 'skipped')]" ] \
   && [ "$(py "sorted(d['by_employee'][0])")" = "['dept', 'disk', 'disk_apparent', 'disk_files', 'kernel', 'mem', 'mem_apparent', 'mem_files', 'name']" ] \
@@ -264,7 +264,7 @@ OUT=$(python3 -c 'import json, sys
 ls = [json.loads(l) for l in open(sys.argv[1])]
 x = ls[-1]
 print(sorted(x), sorted(x["totals"]), x["by_employee"]["main/qa/ann"]["mem"] > 0, "(other)" in x["by_department"], x["root"] == sys.argv[2], x["at"][:2])' "$W/trend.jsonl" "$A")
-[ "$OUT" = "['at', 'by_department', 'by_employee', 'root', 'totals'] ['disk', 'mem', 'other', 'persist', 'run', 'scratch', 'src', 'tmp'] True True True 20" ] \
+[ "$OUT" = "['at', 'by_department', 'by_employee', 'root', 'totals'] ['conf', 'disk', 'mem', 'other', 'persist', 'run', 'scratch', 'tmp'] True True True 20" ] \
   && ok "4.2 the line: at, root, totals, by_department and by_employee as {\"<kernel>/<dept>[/<name>]\": {disk, mem}} with (other)" || no "4.2 line" "$OUT"
 chmod 555 "$W" 2>/dev/null
 OUT=$(sp --append "$W/no.jsonl" 2>&1 >/dev/null); rc=$?

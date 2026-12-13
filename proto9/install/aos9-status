@@ -12,7 +12,7 @@
 #                older (you can go back to it), newer (installed, not switched to yet) or, when it cannot tell, other;
 #                by the installed time in both doc/installed-from, else by both doc/ folder times (never by the names).
 #                Since 12-13 the others are home-backup (the one aos9-switch back goes to) and home-new (installed, the
-#                one aos9-switch restart goes to); homes of the layout before are moved into ROOT/var/old-homes/.
+#                one aos9-switch restart goes to); any other home-* is only listed by the next switch, not deleted.
 #     tree       each kernel RUN/<name> (one with a kernel/ folder) and every proc under it, nested kernels and agents
 #                that are kernels too (down to 6 levels): id, kind (kernel, eca, agent, agent+kernel, human, llm,
 #                webchat, ?), state (running, sleeping, stopped; "running?" when the registry says running but its
@@ -20,7 +20,7 @@
 #                default; blank for what has no model), unread letters, screen (eca only: open when tmux says its
 #                session is there; closed when there is no socket or tmux says no; ? when the socket is there but
 #                tmux cannot be asked: not on PATH, no answer in 2 s, no permission, or --no-tmux).
-#                From K/kernel/registry.json, K/state, ROOT/var/<name>.pid (RUN/<name>.pid before 12-13), PROC/meta.json,
+#                From K/kernel/registry.json, K/state, the kernel's process (<home>/bin/kernel K), PROC/meta.json,
 #                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
 #     desks      each RUN/<kernel>/desks/<dept>/<name>/ (shared/ is not a desk): its occupant from its occupant.json
 #                (model; seated running, seated stopped (the proc's state from the tree or its kernel's registry),
@@ -192,6 +192,25 @@ def pid_alive(pid):
             return fh.read().rsplit(')', 1)[1].split()[0] != 'Z'
     except (OSError, IndexError):
         return False
+
+
+def kernel_pid(K):
+    """The pid of the kernel running on the root K (12-13 evening: no pid file): a process whose command line ends with
+    <a home>/bin/kernel and then K exactly (or the same folder by its real path); None when there is none."""
+    rk = os.path.realpath(K)
+    for p in listdir('/proc'):
+        if not p.isdigit():
+            continue
+        try:
+            with open(f'/proc/{p}/cmdline', 'rb') as fh:
+                av = fh.read().rstrip(b'\0').split(b'\0')
+        except OSError:
+            continue
+        if len(av) >= 2 and av[-2].endswith(b'/bin/kernel'):
+            k = av[-1].decode('utf-8', 'replace')
+            if (k == K or os.path.realpath(k) == rk) and pid_alive(int(p)):
+                return int(p)
+    return None
 
 
 def short_root(p, n=3):
@@ -470,17 +489,8 @@ def s_tree(c):
         if not os.path.isdir(os.path.join(K, 'kernel')):
             continue
         st = first_line(os.path.join(K, 'state'))
-        pidf = os.path.join(c.root, 'var', f'{n}.pid')       # 12-13; the layout before: RUN/<name>.pid
-        if not os.path.isfile(pidf) and os.path.isfile(os.path.join(c.run, f'{n}.pid')):
-            pidf = os.path.join(c.run, f'{n}.pid')
-        pid = None
-        if os.path.isfile(pidf):
-            try:
-                pid = int(first_line(pidf) or '')
-            except ValueError:
-                pid = None
-        if st == 'running':
-            st = 'running' if (pid is None and not os.path.isfile(pidf)) or pid_alive(pid) else 'running?'
+        if st == 'running':     # found by its command line (no pid file since 12-13 evening)
+            st = 'running' if kernel_pid(K) else 'running?'
         else:
             st = 'stopped'
         node = {'depth': 0, 'id': n, 'root': K, 'kind': 'kernel', 'state': st, 'model': '', 'unread': None,

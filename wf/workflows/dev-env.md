@@ -22,7 +22,7 @@ cd ~/repo/aos
 proto9/install/install ~/aos9/home-$(date +%Y%m%d)    # 目的夾要不存在或是空的，不然退 2、什麼都不動；之後換版用 proto9/install/aos9-switch all（同一天再換一樣叫 home-<日期>，上一版變 home-backup）
 ln -sfn home-$(date +%Y%m%d) ~/aos9/home
 export AOS_HOME="$HOME/aos9/home"; export PATH="$AOS_HOME/bin:$PATH"   # 殼設定，自己加（安裝程式不碰）
-AOS9_CWD=~/repo/aos aos9-up      # 起 kernel main，再替每個 ~/aos9/src/<名>.env 起一個 kernel；AOS9_CWD 只有第一次起用得到
+AOS9_CWD=~/repo/aos aos9-up      # 起 kernel main，再替每個 ~/aos9/conf/<名>.env 起一個 kernel；AOS9_CWD 只有第一次起用得到
 aos9-down                        # 每個 kernel 停下、agent 睡著，下次 up 叫醒
 ```
 

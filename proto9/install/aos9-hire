@@ -7,8 +7,8 @@
 #       [--from D2/N2 --take FILES|all] [--boss B] [--peer NAME=ROOT]... [--limit N] [--go]
 #            makes the employee's desk RUN/K/desks/D/N/ (its cwd: notes.md, cabinet/, status; kept when there; beside
 #            the proc roots, not in one) and the department's shared cabinet RUN/K/desks/D/shared/ (empty; kept),
-#            its own template ROOT/src/K/D-N (12-13; one still at the place before, RUN/src/D-N for main or
-#            RUN/src-K/D-N, is used there until aos9-switch migrate moves it) from ROOT/home/src/eca-claude
+#            its own template ROOT/conf/K/D-N (12-13 evening; one still at a place before, ROOT/src/K/D-N, or
+#            RUN/src/D-N for main and RUN/src-K/D-N, is used there until aos9-switch moves it) from ROOT/home/src/eca-claude
 #            (eca, the default) or ROOT/home/src/alice (fsm: the ten base tools, no kernel), with agent/system.md made
 #            of hire/system-<block>.md (fsm: hire/system-fsm.md; product-lead: system-normal.md) and the job file,
 #            with the post's knobs put in (below), notes_path, agent/llm (+ --model M, or --llm LINE as it is),
@@ -232,17 +232,21 @@ class Ctx:
         return os.path.join(self.root, 'persist', kernel, 'slots.jsonl')
 
     def src_dir(self, kernel):
-        """Where kernel's member templates go: ROOT/src/<kernel>/ (12-13; before: RUN/src, RUN/src-<kernel>)."""
-        return os.path.join(self.root, 'src', kernel)
+        """Where kernel's member templates go: ROOT/conf/<kernel>/ (12-13 evening; before: ROOT/src/<kernel>, and
+        before 12-13 RUN/src, RUN/src-<kernel>)."""
+        return os.path.join(self.root, 'conf', kernel)
 
     def template(self, kernel, pid_):
-        """The template folder of proc id pid_ under kernel: ROOT/src/<kernel>/<pid_>, or the one at the place before
-        12-13 (RUN/src/<pid_> for main, RUN/src-<kernel>/<pid_>) when only that one is there (a root not migrated)."""
+        """The template folder of proc id pid_ under kernel: ROOT/conf/<kernel>/<pid_>, or the one at a place of a
+        layout before (ROOT/src/<kernel>/<pid_>; RUN/src/<pid_> for main, RUN/src-<kernel>/<pid_>) when only that one is
+        there (a root not moved yet: aos9-switch moves it)."""
         new = os.path.join(self.src_dir(kernel), pid_)
-        old = os.path.join(self.run, 'src' if kernel == 'main' else f'src-{kernel}', pid_)
-        if not os.path.lexists(new) and not os.path.lexists(new + '.hire') and \
-                (os.path.lexists(old) or os.path.lexists(old + '.hire')):
-            return old
+        if os.path.lexists(new) or os.path.lexists(new + '.hire'):
+            return new
+        for old in (os.path.join(self.root, 'src', kernel, pid_),
+                    os.path.join(self.run, 'src' if kernel == 'main' else f'src-{kernel}', pid_)):
+            if os.path.lexists(old) or os.path.lexists(old + '.hire'):
+                return old
         return new
 
     def desk(self, kernel, dept, name):

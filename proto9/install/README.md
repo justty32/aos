@@ -62,7 +62,7 @@ $AOS_HOME/
 
 安裝程式附的兩支小腳本（不進規範），`--help` 有全文：
 
-- `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_ROOT` 沒設＝`$AOS_HOME` 所在的夾，例如 `~/aos9/home` → `~/aos9`；`AOS9_RUN` 沒設＝`$AOS9_ROOT/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。**這個工作夾 Claude Code 還沒信任過的話**，eca 的畫面第一次開會停在「信任這個資料夾？」：進畫面（`eca open -a`）答一次；在那之前，外面問話、寄信都進不去。`$AOS9_ROOT/src/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。各 kernel 的 pid 記在 `$AOS9_ROOT/var/<名>.pid`。`run` 夾只放各 kernel 的根（12-13 排法，下面「aos9 根的排法」）；`run` 底下還有舊排法的 `<名>.env`、`src`、`src-*` 時不起、退 2，叫你先 `aos9-switch migrate`（或換版時讓換版腳本搬）。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 自己在起來時把名單上還記著 running 的起回來（跟 sleeping 的一起叫醒；每隻 agent 當 kernel 也一樣，下屬跟著回來；12-09 使用者第 295 段，`aos9-up` 原本那段補救拿掉了）；人自己 kill 的（記 stopped）不動；舊的還活著（只有 kernel 死、機器沒關）就不起第二隻、也不殺它，名單記 sleeping。已經起著的 kernel 不碰，所以重複叫不會出事。
+- `aos9-up`：起 kernel `main`（根在 `$AOS9_RUN/main`；`AOS9_ROOT` 沒設＝`$AOS_HOME` 所在的夾，例如 `~/aos9/home` → `~/aos9`；`AOS9_RUN` 沒設＝`$AOS9_ROOT/run`）。kernel 第一次起（還沒跑過任何東西）時順便 `kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude`（`AOS9_CWD` 沒設＝`$HOME`）。**這個工作夾 Claude Code 還沒信任過的話**，eca 的畫面第一次開會停在「信任這個資料夾？」：進畫面（`eca open -a`）答一次；在那之前，外面問話、寄信都進不去。`$AOS9_ROOT/conf/<名>.env` 每有一份就多起一個 kernel `<名>`，檔裡的 `NAME=value` 原樣放進那個 kernel 的 env（例如 `CLAUDE_CONFIG_DIR=…/.claude-alt`，第二個帳號）；值不印。不寫 pid 檔：kernel 的行程從命令列認（`<某份 home>/bin/kernel <它的根>`，根要完全相同）。`run` 夾只放各 kernel 的根（12-13 晚的排法，下面「aos9 根的排法」）；`run` 底下還有以前排法的 `<名>.env`、`<名>.pid`、`src`、`src-*`，或根底下還有 `src`、`var` 時不起、退 2，叫你先 `aos9-switch migrate`（或換版時讓換版腳本搬）。kernel 的 env：拿掉 `AOS_HOME` 以外的 `AOS_*`、`$AOS_HOME/bin` 放 PATH 最前面。**直接關機（或 `kill -9`）之後**：kernel 自己在起來時把名單上還記著 running 的起回來（跟 sleeping 的一起叫醒；每隻 agent 當 kernel 也一樣，下屬跟著回來；12-09 使用者第 295 段，`aos9-up` 原本那段補救拿掉了）；人自己 kill 的（記 stopped）不動；舊的還活著（只有 kernel 死、機器沒關）就不起第二隻、也不殺它，名單記 sleeping。已經起著的 kernel 不碰，所以重複叫不會出事。
 - **接畫面**：`aos exec <根基>/eca open -a`（特殊模式 zsh 裡直接打 `exec <根基>/eca open -a`；`aos req <根基> eca open` 只開畫面、不接）——沒開就開、開著就不重開，然後把這個終端機接上去（12-09 使用者第 289、290 段）。人在 tmux 外直接接；已經在 tmux 裡就自動畫中畫，不用自己加 `TMUX=`。接上前印一行 `attaching to <名>; detach: Ctrl-] d`。畫面那台伺服器的前綴鍵是 **Ctrl-]**（第 292 段由 Ctrl-a 改；開畫面時就設好，手貼 `tmux -L <名> attach -t <名>` 也一樣；狀態列右邊寫著 `detach: Ctrl-] d`；要送一個 Ctrl-] 給裡面的 CLI 按兩次），你平常那台的 Ctrl-b 不撞。不是在終端機上叫（腳本、管線、別的 agent）：回 2、一行英文說明，畫面不開。
 - `aos9-down`：每個 kernel `ctl stop`（kernel 把手上的都改記 sleeping，下次 `aos9-up` 會叫醒），等它真的停；每隻 eca 停的時候自己把畫面關掉（12-09 使用者第 294 段；印 `the screen … closed with its eca`）；還開著的（被 `kill -9` 切斷沒來得及關的）`aos9-down` 另外收掉、等裡面的 CLI 結束（印 `closed a screen left over: …`；每個畫面開在它自己的一台 tmux 伺服器上：`tmux -L aos-eca-…`，整台收掉，你平常的 tmux 不碰，第 287 段）；最後看還有沒有那個 kernel 的行程還活著，有就列出、退 1（不替你殺）：命令列帶著 kernel 根的一行；環境變數 `AOS_PROC_SELF` 是那個根或它底下、命令列卻沒有它的另一行（例如 kernel 被 `kill -9` 之後還活著的 eca，它的命令列是 `$AOS_HOME/src/eca-claude/.exec`；aos9-down 自己和叫它的殼不算）。已經停了的不碰。
 
@@ -70,7 +70,7 @@ $AOS_HOME/
 
 ## 誰佔多少：aos9-space
 
-`aos9-space`（12-12 使用者：「關於各員工/部門，存放於各地方的東西，要記錄一下其占用的空間。/tmp吃mem，其他吃硬碟。這個算是成本。」）只讀檔，印 aos9 根底下誰佔了多少：`run`、`src`（12-13 起範本與 `<kernel>.env` 放這）、`persist`、`scratch`（硬碟）與 `/tmp` 裡名字以 `aos9-` 開頭的夾（記憶體；`/tmp` 不是 tmpfs 時標題會說它其實在硬碟上）各一段，每段先一行總量，再一行一個主人（kernel、每個 proc 根、工位〔`run/<kernel>/desks/<部門>/<名字>/` 與舊的 `persist/<kernel>/<部門>/<名字>/` 都認〕、部門公用櫃、範本〔`src/<kernel>/<名>`，還沒搬的樹在 `run/src*/`；`.old-*` 標 old〕、公司手冊、每件任務、每個 kernel 的帳、scratch 第一層每夾）；另列各 `home-*`（標出 `home` 指哪個）、`var` 與舊暫存 `~/.aos/scratch`；最後依部門、依員工各一行 disk／mem，歸不到的算 `(other)`。大小是實際佔用（像 du 的 block）並給 apparent size 與檔案數；不跟連結、不跨檔案系統；讀不到的夾記一行 unreadable。`--json` 給機器讀、`--long` 不截斷、`--top N` 每段只列最大的 N 個（預設 10）；`--append FILE` 把這次的彙總加一行 JSON 進 FILE（帶時間，給之後畫趨勢），只有給了它才寫檔。全文看 `aos9-space --help`。
+`aos9-space`（12-12 使用者：「關於各員工/部門，存放於各地方的東西，要記錄一下其占用的空間。/tmp吃mem，其他吃硬碟。這個算是成本。」）只讀檔，印 aos9 根底下誰佔了多少：`run`、`conf`（12-13 晚起範本與 `<kernel>.env` 放這；還沒搬的樹讀 `src`）、`persist`、`scratch`（硬碟）與 `/tmp` 裡名字以 `aos9-` 開頭的夾（記憶體；`/tmp` 不是 tmpfs 時標題會說它其實在硬碟上）各一段，每段先一行總量，再一行一個主人（kernel、每個 proc 根、工位〔`run/<kernel>/desks/<部門>/<名字>/` 與舊的 `persist/<kernel>/<部門>/<名字>/` 都認〕、部門公用櫃、範本〔`conf/<kernel>/<名>`，還沒搬的樹在 `src/<kernel>/`、`run/src*/`；`.old-*` 標 old〕、公司手冊、每件任務、每個 kernel 的帳、scratch 第一層每夾）；另列各 `home-*`（標出 `home` 指哪個）、還沒搬的樹的 `var` 與舊暫存 `~/.aos/scratch`；最後依部門、依員工各一行 disk／mem，歸不到的算 `(other)`。大小是實際佔用（像 du 的 block）並給 apparent size 與檔案數；不跟連結、不跨檔案系統；讀不到的夾記一行 unreadable。`--json` 給機器讀、`--long` 不截斷、`--top N` 每段只列最大的 N 個（預設 10）；`--append FILE` 把這次的彙總加一行 JSON 進 FILE（帶時間，給之後畫趨勢），只有給了它才寫檔。全文看 `aos9-space --help`。
 
 ## 怎麼起 kernel 與一隻 agent（手動）
 
@@ -143,7 +143,7 @@ aos req $X eca open                  # 最後一行是畫面名字，前一行 a
 aos req $X agent ask '一句話'         # 不開畫面也答，跟畫面是同一段對話
 # 畫面開著時也答：話投進畫面裡的 Claude Code（擴充 eca-a2a，第十七輪起預設開著）；不要的話在 agent/llm 的 claude 後面寫 --no-a2a
 # 換模型（預設是 Claude Code 自己的預設）：aos req $X agent llm set $(aos req $X agent llm) --model opus
-# 第二個帳號（R8）：mkdir -p ~/aos9/src; echo "CLAUDE_CONFIG_DIR=$HOME/.claude-alt" > ~/aos9/src/alt.env; aos9-up   # 多一個 kernel alt 與它的 eca
+# 第二個帳號（R8）：mkdir -p ~/aos9/conf; echo "CLAUDE_CONFIG_DIR=$HOME/.claude-alt" > ~/aos9/conf/alt.env; aos9-up   # 多一個 kernel alt 與它的 eca
 ```
 
 ```sh
@@ -155,9 +155,9 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 
 出事退回：`aos9-down`（停不乾淨就照它列的 pid 看）→ 殼設定那兩行拿掉 → 開新視窗；`~/aos9` 整夾要不要刪你自己定（裡面 `run/` 是對話與信，Claude 的對話本身在 `~/.claude/projects/-home-guanyu-repo-aos/`）。換新版、退回舊版：用 `aos9-switch`（下一節）；不要再手動 `ln -sfn`＋另起日期夾（會長出 `home-<日期>b`、`c`…，12-13 起不用這種名字）。
 
-## aos9 根的排法（12-13）
+## aos9 根的排法（12-13 晚）
 
-使用者 12-13：「~/aos9/run底下感覺有點亂，不該在那邊亂放東西吧。然後~/aos9/底下應該是home,home-20261213, home-backup這樣。」
+使用者 12-13：「~/aos9/run底下感覺有點亂，不該在那邊亂放東西吧。然後~/aos9/底下應該是home,home-20261213, home-backup這樣。」同日晚（第 581、582 段）：`src` 這個詞是 source，跟「人決定的設定」南轅北轍，改叫 `conf`；`var` 拆掉（換版腳本與 log 放進 `persist/company/switch/`，pid 檔不要了，舊版本夾收尾時刪掉）。
 
 ```
 ~/aos9/
@@ -166,27 +166,33 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 ├── home-backup/              上一版，換版時留著好退回（只留一份；再換版時它被刪）
 ├── home-new/                 已裝、還沒換過去的新版（aos9-switch install 裝在這，換版時改名；平常沒有）
 ├── run/<kernel>/             只放各 kernel 的根（main、alt、user…），別的都不放這裡
-├── src/<kernel>.env          kernel 的 env（每有一份多起一個 kernel；main 一定起）
-├── src/<kernel>/<範本>        成員範本，旁邊 <範本>.from、<範本>.hire、一份舊的 <範本>.old-last
-├── var/<kernel>.pid          aos9-up 記、aos9-down 收
-├── var/log/                  換版腳本 switch-<YYYYMMDD-HHMMSS>.sh 與它的 .log
-├── var/old-homes/            舊排法留下的 home-<日期>b、c…（搬遷時移進來，不刪；--delete-old-homes 才刪）
-├── persist/ scratch/ mnt/    不動
+├── conf/<kernel>.env         kernel 的 env（每有一份多起一個 kernel；main 一定起）
+├── conf/<kernel>/<範本>       成員範本，旁邊 <範本>.from、<範本>.hire、一份舊的 <範本>.old-last
+├── persist/company/switch/   換版腳本 switch-<YYYYMMDD-HHMMSS>.sh 與它的 .log
+├── persist/ scratch/ mnt/    其他不動
 ```
 
-| 東西 | 12-12 的位置（舊排法） | 12-13 起 |
-|---|---|---|
-| kernel 的 env | `run/<k>.env` | `src/<k>.env` |
-| kernel 的 pid | `run/<k>.pid` | `var/<k>.pid` |
-| 成員範本（main 的） | `run/src/<名>`＋`.from`／`.hire` | `src/main/<名>`＋`.from`／`.hire` |
-| 成員範本（其他 kernel） | `run/src-<k>/<名>` | `src/<k>/<名>` |
-| 範本的舊副本 | `run/src*/<名>.old-<時間>`（每次多一份） | 搬過去的照原名留著；之後只留一份 `<名>.old-last`（新抄的跟現有一樣就不換、舊副本不動） |
-| 換版腳本與 log | `run/switch-<MMDD><字母>.sh／.log` | `var/log/switch-<YYYYMMDD-HHMMSS>.sh／.log`（舊的照原名搬進來） |
-| 舊版本夾 | `home-<日期>`、`b`、`c`、`d`… | 現在的叫 `home-<日期>`、上一版叫 `home-backup`；其他搬進 `var/old-homes/` |
+沒有 pid 檔：`aos9-up`、`aos9-down`、`aos9-status`、`aos9-switch` 從命令列認 kernel——`/proc/<pid>/cmdline` 最後兩個是 `<某份 home>/bin/kernel` 與那個根（完全相同，或真路徑相同），不是只要命令列裡帶著根的路徑就算（`run/main` 不會配到 `run/main2`，也不會配到命令列裡只是提到它的別的行程）。kernel 的根依規範只放 aos 的東西（請求規範第 9 條；kernel 第 26 條名單與狀態放 `K/kernel/`），所以 pid 不放進根裡，乾脆不記。
 
-為什麼這樣放：`src/` 是人決定的東西（哪幾個 kernel、它們的 env、成員從哪份原始碼抄、筆記在哪），`var/` 是工具自己寫的帳（pid、換版腳本與 log、搬下來的舊版本夾），兩種分開；`run/` 只剩 kernel 的根，kernel 的根是 aos 物件，不往裡面塞一般檔。env 不放 `var/`：它是人寫的設定，不是工具寫的帳。範本不放進 `home-*`：換版時它要留著、而且照新版重抄。
+| 東西 | 12-12 以前（最舊） | 12-13 白天～晚上（src-var） | 12-13 晚起（conf） |
+|---|---|---|---|
+| kernel 的 env | `run/<k>.env` | `src/<k>.env` | `conf/<k>.env` |
+| kernel 的 pid | `run/<k>.pid` | `var/<k>.pid` | 不記（從命令列認） |
+| 成員範本（main 的） | `run/src/<名>`＋`.from`／`.hire` | `src/main/<名>` | `conf/main/<名>` |
+| 成員範本（其他 kernel） | `run/src-<k>/<名>` | `src/<k>/<名>` | `conf/<k>/<名>` |
+| 範本的舊副本 | `run/src*/<名>.old-<時間>`（每次多一份） | 搬過去的照原名留著；之後只留一份 `<名>.old-last` | 同左 |
+| 換版腳本與 log | `run/switch-<MMDD><字母>.sh／.log` | `var/log/switch-<YYYYMMDD-HHMMSS>.sh／.log` | `persist/company/switch/`（以前的照原名搬進來，不搬回去） |
+| 舊版本夾 | `home-<日期>`、`b`、`c`、`d`… | 其他的搬進 `var/old-homes/` | 只有 `home-<日期>`、`home-backup`、`home-new`；`var/old-homes/` 那幾份換版時整夾刪掉（先列出）；別的 `home-*` 只列出、不刪 |
 
-**換版腳本自己認舊排法**：換到的那份 home 的 `aos9-up` 有一行 `# layout: src-var` 就是新排法，腳本在 `aos9-down` 之後、`aos9-up` 之前把舊排法搬成新排法；退回到沒有這行的舊版時反過來搬回去（`src/<k>.env` → `run/<k>.env`、`src/main` → `run/src`、`src/<k>` → `run/src-<k>`、`var/<k>.pid` → `run/<k>.pid`；`var/log`、`var/old-homes` 不動）。`aos9-switch migrate` 也能單獨搬（kernel 全停、而且 `home` 指的已經是新排法那版才准；不然它的 `aos9-up` 找不到 `src/<k>.env`，只會起 main）。
+home 自己說它認哪種：`aos9-up` 裡有一行 `# layout: conf` 是 conf、`# layout: src-var` 是 src-var、都沒有是最舊。
+
+**換版腳本自己搬排法**（`aos9-down` 之後、`aos9-up` 之前，`aos9-switch flip`）：把根搬成「要換到的那份 home」認的排法，往前往後都一樣：`<k>.env` 與範本夾搬到那個排法的位置（同一個 kernel 的範本在兩處都有就合併、名字不變）；`ROOT/src`、`ROOT/conf` 裡的其他檔跟著搬；**kernel 的名單與 agent 的 save.json 裡指到範本舊位置的路徑一起改**（下面）；`run/src`、`run/src-<k>` 是剛好指到那個 kernel 範本夾的連結（12-13 晚手做的相容連結）就拿掉；pid 檔：往 conf 搬就刪、往 src-var 搬放回 `var/`；換版腳本與 log 一律搬進 `persist/company/switch/`；`var/old-homes/` 整夾刪掉（裡面只准有 `home-2*` 夾，先列出，`--dry-run` 只列）；根底下其他不是現在跑的、`home-backup`、`home-new` 的 `home-*`，一個一行列出、說明沒刪，不動；空了的 `var`、`src`／`conf` 收掉。**退回到最舊排法的 home 不做了**：要換到的那份沒有 `# layout:` 那行就拒絕、退 2、什麼都沒停（要用舊版就裝一份新一點的 commit 再換）。
+
+**名單裡的路徑**（12-13 第一次換版出的事：範本搬走了，`run/*/kernel/registry.json` 的 `target` 還指著 `run/src/…`，kernel 起不回成員，全記成 stopped）：搬完之後，`run/` 底下每個 kernel 的根裡（往下每一層，agent 當 kernel 的 `procs/<x>/kernel/registry.json` 也算）每份 `registry.json` 的 `target`、`cwd`、`ns`，與每份 `agent/save.json` 的 `tools`、`hooks`、`llm`、`cwd_set`，凡是在範本舊位置（`run/src`、`run/src-<k>`、`ROOT/src/<k>`、`ROOT/conf/<k>`，連真路徑寫法）底下的，改成新位置——只在新位置真的有東西時才改。save.json 一定要改：kernel 重起 agent 時 save.json 蓋過原始碼夾的預設，工具與鉤子的路徑是照範本路徑記的。`history` 等其他欄位不動。原檔先照它在 ROOT 底下的路徑留一份在 `ROOT/.switch-undo-<pid>/`（不寫進 kernel 或 agent 的夾；要刪的東西也先移進這裡），全部成了、驗過才整夾刪，失敗就從這裡放回。改了什麼一行一行印出來（`--dry-run` 印 `would change …`）。名單以外記著路徑的地方查過：`.hire`（`home`、`job`、`root`、`under`、`boss`、`cwd`、`notes`，沒有範本路徑）、`.from`（只有 src 名與筆記路徑）、`conf/<k>.env`（`CLAUDE_CONFIG_DIR`）、proc 根裡的連結（`eca/.exec`、`agent/mail/.exec` 指 home 的真路徑，起來時重做）都不用改；log 與 `eca/steps/events.jsonl` 是過去的紀錄，不改。
+
+**搬完自己驗**（後置檢查，`flip` 與 `migrate` 都做）：`run/` 底下只剩 kernel 的根；每份名單的每個 `exec` 成員，`target` 在、是有 `.exec` 的夾（或可執行檔）、不經過 `run/` 底下不是 kernel 根的東西；每份 save.json 裡在根底下的工具與鉤子路徑都在；那個排法沒有的夾（conf 時 `src`、`var`；src-var 時 `conf`）都不在。有一項不對就印 `error: aos9-switch: check after the moves: …`、整個放回、退 1，換版腳本照舊把原來那版起回來。
+
+**換版前就拒絕**（退 2，什麼都沒停、沒寫）：`run/` 底下有既不是 kernel 根、也不是以前排法的東西（例如 `run/README`），或 `var/` 裡有 pid 檔、`log/`、`old-homes/home-2*` 以外的東西（搬完會留在那個排法沒有的地方）；`run/src`、`run/src-<k>` 不是剛好指到那個 kernel 範本夾的連結（指到別處、是檔案）。`aos9-switch migrate` 也能單獨搬（kernel 全停；`home` 指的是 conf 或 src-var 那版才准，搬成它認的排法）。
 
 **一個 proc 沒在換版時起回來**（例如記 stopped 的），它根裡用 home 真路徑做的連結（`eca/.exec`、`agent/mail/.exec`，kernel 起 proc 時照它自己所在的真路徑做）會指到改了名的舊夾，到它下次起來之前寄給它的信會失敗；換版腳本最後列出 `run/` 底下這種指到不存在的 home 的連結（最多 20 條）。跑著被停、又被叫醒的都會重做，不受影響。`aos9-hire` 記在 `.hire` 的職務檔路徑若在某個 home 裡（例如 `home-20261212e/lib/aos9/hire/job-dev-lead.md`），重做範本時改從要抄的那份 home 的同一相對路徑讀；新雇的則記成經 `ROOT/home` 的路徑。
 
@@ -196,32 +202,35 @@ pgrep -af "$HOME/aos9"               # 沒東西（每個畫面自己一台 tmux
 
 ```sh
 aos9-switch install [--commit C] [--notes 路徑]     # git archive C（預設 HEAD）的 proto9 到暫存夾，跑它的 install --commit <雜湊> 裝成 ROOT/home-new，再查一次（bin/aos9-up、aos9-down、kernel、aos、doc/installed-from）；裝壞或查不過就把它拿掉、退 1；home-new 已經在（裝了還沒換）就拒絕、退 1
-aos9-switch mark <範本夾> <src 名> [<筆記路徑>]      # 每份範本只做一次：在 ROOT/src/<kernel>/<名> 旁邊寫 <名>.from
+aos9-switch mark <範本夾> <src 名> [<筆記路徑>]      # 每份範本只做一次：在 ROOT/conf/<kernel>/<名> 旁邊寫 <名>.from（home 還是 src-var 那版時寫在 ROOT/src/…）
 aos9-switch templates [--from-home 夾]              # 照每個 .from 從 夾/src/<src 名>（預設 ROOT/home）重抄範本，被換掉的那份留成 <名>.old-last（只留一份）；新抄的跟現有一樣就不動；有 .exec 卻沒 .from 的範本夾印 error、退 1；旁邊有 .hire 的（aos9-hire 起的員工）改叫 夾 的 aos9-hire remake 照記錄重做（hire/README.md），做不了就原樣留著、印一行 warning
-aos9-switch restart [--write|--go] [--delete-old-homes]  # 換到 home-new 的分離腳本（停 → flip new → 起）：預設只印出來；--write 寫成 ROOT/var/log/switch-<YYYYMMDD-HHMMSS>.sh；--go 寫好並用 setsid 分離啟動，輸出進同名 .log
+aos9-switch restart [--write|--go]                  # 換到 home-new 的分離腳本（停 → flip new → 起 → 查成員）：預設只印出來；--write 寫成 ROOT/persist/company/switch/switch-<YYYYMMDD-HHMMSS>.sh；--go 寫好並用 setsid 分離啟動，輸出進同名 .log
 aos9-switch back [--write|--go] [--no-templates]    # 退回 home-backup：先 templates --from-home ROOT/home-backup，再同一套腳本（停 → flip back → 起）；兩份對調名字
-aos9-switch all [--commit C] [--write|--go] [--delete-old-homes]   # install → templates（從 home-new）→ restart
-aos9-switch migrate [--delete-old-homes]            # 只搬排法、不換版（kernel 全停、home 已是新排法那版才准）
-aos9-switch flip new|back [--delete-old-homes]      # 換版腳本在停與起之間叫的那一步（kernel 要全停）：搬排法、改名、換連結；失敗就全部搬回原樣
+aos9-switch all [--commit C] [--write|--go]          # install → templates（從 home-new）→ restart
+aos9-switch migrate                                 # 只搬排法、不換版（kernel 全停；搬成 home 那版認的排法）
+aos9-switch flip new|back                           # 換版腳本在停與起之間叫的那一步（kernel 要全停）：搬排法、改名單路徑、改名、換連結、後置檢查；失敗就全部放回原樣
 ```
 
 **各步實際做的事**（kernel 都停了以後，`flip`；每一步記下來，任何一步失敗就倒著全部放回去，連結也指回原來那份，換版腳本接著把原來那版照原樣起回來；放不回去〔退 3〕就什麼都不起，log 裡每一步都列著）：
 
-- **換版（restart／all，flip new）**：① 要換到的 home-new 是新排法、樹還是舊排法 → 先搬排法（上一節的表；舊版本夾搬進 `var/old-homes/`）② 有 `home-backup` 就先移到 `var/home-backup.drop-<pid>`（還能放回）③ 現在跑的 `home-<日期>` → `home-backup` ④ `home-new` → `home-<它裝的那天>` ⑤ `home` 指過去 ⑥ 都成了才刪 ② 那份（兩版前的）；帶 `--delete-old-homes` 才再刪 `var/old-homes/` 裡的。
+- **換版（restart／all，flip new）**：① 搬成 home-new 認的排法（上一節，含名單路徑；舊版本夾刪）② 有 `home-backup` 就先移到 `ROOT/.switch-undo-<pid>/`（還能放回；這是輪替本身：排法只有 home、home-日期、home-backup）③ 現在跑的 `home-<日期>` → `home-backup` ④ `home-new` → `home-<它裝的那天>` ⑤ `home` 指過去 ⑥ 後置檢查 ⑦ 都成了才把 `.switch-undo-<pid>` 整夾刪掉（兩版前的 home、pid 檔、`var/old-homes`，每個印一行 `deleted …`；名單的留底）。
 - **同一天換第二次**：③ 先把現在的 `home-<今天>` 改成 `home-backup`，名字空出來，④ 新的照樣叫 `home-<今天>`。不再有 b、c。
-- **退回（back，flip back）**：兩份對調：現在的先改成暫名 `.home-swap-<pid>`、`home-backup` → `home-<它裝的那天>`、暫名 → `home-backup`、`home` 指過去。兩份同一天裝的也一樣（名字互換）。再下一次 `back` 就是往前換回來。要換到的名字被別的夾佔著（不是現在跑的那份）→ 寫腳本前就拒絕、退 2，什麼都沒停。退回前先照 `home-backup` 重抄範本（`--no-templates` 不抄），範本跟著版本走。
-- **退回到舊排法的那版**（12-13 第一次換版之後退回 `home-20261212e`）：flip back 順便把排法搬回去（上一節），舊版的 `aos9-up` 照舊讀 `run/<k>.env`。
+- **退回（back，flip back）**：兩份對調：現在的先改成暫名 `.home-swap-<pid>`、`home-backup` → `home-<它裝的那天>`、暫名 → `home-backup`、`home` 指過去；排法搬成 home-backup 認的（conf → src-var：`conf/` 搬回 `src/`、名單改回 `src/<k>/…`；相容連結不再做；pid 檔由那版的 `aos9-up` 自己寫；換版 log 留在 `persist/company/switch/`）。兩份同一天裝的也一樣（名字互換）。再下一次 `back` 就是往前換回來。要換到的名字被別的夾佔著（不是現在跑的那份）→ 寫腳本前就拒絕、退 2，什麼都沒停。退回前先照 `home-backup` 重抄範本（`--no-templates` 不抄），範本跟著版本走。
+- **退回到最舊排法的那版**：不做了（上一節），拒絕、退 2。
 
-- **範本怎麼記**：成員範本（12-12 在 `run/src/main`、`run/src-alt/main`、`run/src-user/main`、`run/src/repo-aos`，12-13 起在 `src/main/main`、`src/alt/main`、`src/user/main`、`src/main/repo-aos`）是從 `home/src/<某夾>` 抄來再改幾處的。12-12 實際 diff 過，只差三種：`notes_path` 與 `agent/system.md` 那行「Your notes: …」換成各自的筆記路徑；`agent/llm` 第一個字與所有連結改成經 `ROOT/home` 的絕對路徑（換連結時跟著走）。所以每份範本旁邊放一個小檔 `<範本夾>.from`（兩行：`from <src 名>`、`notes <筆記路徑>`，沒有筆記就只有第一行），`templates` 掃 `ROOT/src/*/*.from`（還沒搬的樹也掃 `RUN/src*/*.from`），不寫死名單。小檔放旁邊、不放範本夾裡面：舊的那份改名後不會被當成範本再抄一次，也不在 agent 的原始碼夾裡多放東西。
-- **換版前對每份成員範本 `mark` 一次**（提案第 9 節：12-12 一份都沒做）。`templates` 只認 `.from`，沒 mark 的範本**不會被重抄**，新版的 system、工具清單、擴充清單都不會進到它。為了不默默跳過：範本夾所在的那層（`ROOT/src/<kernel>/`）裡的 `<名>` 有 `.exec`（能被 kernel exec 起的原始碼夾）卻沒有旁邊的 `<名>.from`，`templates` 對它印一行 `error: aos9-switch: <範本夾> has no <範本夾>.from: not copied again …; mark it once: aos9-switch mark <範本夾> <src> [<notes>]`、不動它，有 mark 的照抄，最後退 1；所以 `all` 會在重起前停下（`templates failed; nothing restarted`），新 home 留著。舊的那份（`<名>.old-*`）與抄到一半的（`<名>.new-*`）不算。一份都沒 mark、也沒有像範本的夾時只說一行 `no template is marked`、退 0。12-12 家機的四份，照 release.md 與 `wf/ws/eca-aos/notes.md` 是（`<src>`／筆記）：`run/src/main`（`eca-claude`／`wf/ws/main/notes.md`）、`run/src/alt` 或 `run/src-alt/main`（`eca-claude`／`wf/ws/alt/notes.md`，兩處文件寫的不一樣，mark 前 `ls` 對一下）、`run/src-user/main`（`human`）、`run/src/repo-aos`（`kernel`）；由 main/main 照董事長的話做，這一頁不替它做。
+- **範本怎麼記**：成員範本（12-12 在 `run/src/main`、`run/src-alt/main`、`run/src-user/main`、`run/src/repo-aos`，12-13 在 `src/main/main`…、12-13 晚起在 `conf/main/main`、`conf/alt/main`、`conf/user/main`、`conf/main/repo-aos`）是從 `home/src/<某夾>` 抄來再改幾處的。12-12 實際 diff 過，只差三種：`notes_path` 與 `agent/system.md` 那行「Your notes: …」換成各自的筆記路徑；`agent/llm` 第一個字與所有連結改成經 `ROOT/home` 的絕對路徑（換連結時跟著走）。所以每份範本旁邊放一個小檔 `<範本夾>.from`（兩行：`from <src 名>`、`notes <筆記路徑>`，沒有筆記就只有第一行），`templates` 掃 `ROOT/conf/*/*.from`（還沒搬的樹也掃 `ROOT/src/*/*.from`、`RUN/src*/*.from`），不寫死名單。小檔放旁邊、不放範本夾裡面：舊的那份改名後不會被當成範本再抄一次，也不在 agent 的原始碼夾裡多放東西。
+- **換版前對每份成員範本 `mark` 一次**（提案第 9 節：12-12 一份都沒做）。`templates` 只認 `.from`，沒 mark 的範本**不會被重抄**，新版的 system、工具清單、擴充清單都不會進到它。為了不默默跳過：範本夾所在的那層（`ROOT/conf/<kernel>/`）裡的 `<名>` 有 `.exec`（能被 kernel exec 起的原始碼夾）卻沒有旁邊的 `<名>.from`，`templates` 對它印一行 `error: aos9-switch: <範本夾> has no <範本夾>.from: not copied again …; mark it once: aos9-switch mark <範本夾> <src> [<notes>]`、不動它，有 mark 的照抄，最後退 1；所以 `all` 會在重起前停下（`templates failed; nothing restarted`），新 home 留著。舊的那份（`<名>.old-*`）與抄到一半的（`<名>.new-*`）不算。一份都沒 mark、也沒有像範本的夾時只說一行 `no template is marked`、退 0。12-12 家機的四份，照 release.md 與 `wf/ws/eca-aos/notes.md` 是（`<src>`／筆記）：`run/src/main`（`eca-claude`／`wf/ws/main/notes.md`）、`run/src/alt` 或 `run/src-alt/main`（`eca-claude`／`wf/ws/alt/notes.md`，兩處文件寫的不一樣，mark 前 `ls` 對一下）、`run/src-user/main`（`human`）、`run/src/repo-aos`（`kernel`）；由 main/main 照董事長的話做，這一頁不替它做。
 - **重抄時**：整夾 `cp -a`，指進那份 home 的連結與 llm 路徑改經 `ROOT/home`，給了筆記就改 `notes_path` 與那一行；連結在那份 home 裡找不到東西就印 warning；跟現有的一樣就丟掉新抄的、什麼都不動；不一樣才換上去，被換掉的那份成為 `<名>.old-last`（前一份 `.old-last` 這時刪掉；12-13 以前留的 `.old-<時間>` 不動），並印出差在哪（`diff -r`）。
-- **重起腳本**：寫在 `ROOT/var/log/switch-<YYYYMMDD-HHMMSS>.sh`：清掉 `AOS_HOME` 以外的 `AOS_*`、`cd /`、`sleep 3`，用現在的版本 `aos9-down`，`aos9-switch flip new`（或 `back`；上面「各步實際做的事」；失敗就全部放回、照舊的起回來），`aos9-up`，最後列每個成員 kernel 的 `kernel ls -l` 與 `run/` 底下指到不存在 home 的連結。印出啟動那一行與退回那一行（退回＝`aos9-switch back --go`）。**沒給 `--go` 不停任何東西。** 開頭兩行 `now: ROOT/home -> <現在的版> (commit …, dirty …, installed …)`、`to:  home-new (…), named home-<日期> when switched to; <現在的版> becomes home-backup` 照兩份 home 的 `doc/installed-from` 說各是哪一版（12-12 以前裝的沒有這檔，說 `commit not known`）；腳本換好連結後把新版的 `doc/installed-from` 縮排印進 log。腳本的退出碼：換成了而且 `aos9-up` 退 0 才是 0。
-- **退路**：換版時現在跑的那份變成 `home-backup`，只留這一份；退回就是照印出的那行 `aos9-switch back --go`（先照 `home-backup` 重抄範本，再停、對調名字、換連結、起）。要裝回某個舊 commit 也行（`install --commit <舊的>` 裝成 `home-new` 再 `restart`）；12-12 以前的 commit 的 install 不認 `--commit`、也不寫 `doc/installed-from`，`aos9-switch` 看它的 usage 沒有 `--commit HASH` 就不給、裝完自己補寫這檔（這條路沒有測）；那種舊版的 `aos9-up` 沒有 `# layout: src-var`，換過去時排法會搬回舊的。
+- **重起腳本**：寫在 `ROOT/persist/company/switch/switch-<YYYYMMDD-HHMMSS>.sh`：清掉 `AOS_HOME` 以外的 `AOS_*`、`cd /`、`sleep 3`，用現在的版本 `aos9-down`，`aos9-switch flip new`（或 `back`；上面「各步實際做的事」；失敗就全部放回、照舊的起回來），`aos9-up`，最後列每個 kernel 與往下一層每個成員 kernel 的 `kernel ls -l`（還在 sleeping 的最多等 30 秒）與 `run/` 底下指到不存在 home 的連結；有成員不是 running（也不是只 add 的）就印 `error: NOT RUNNING after the switch, under <kernel>:` 與那幾行，最後再印一行 `error: the switch is done, but not every member is running …`。印出啟動那一行與退回那一行（退回＝`aos9-switch back --go`）。**沒給 `--go` 不停任何東西。** 開頭兩行 `now: ROOT/home -> <現在的版> (commit …, dirty …, installed …)`、`to:  home-new (…), named home-<日期> when switched to; <現在的版> becomes home-backup` 照兩份 home 的 `doc/installed-from` 說各是哪一版（12-12 以前裝的沒有這檔，說 `commit not known`）；腳本換好連結後把新版的 `doc/installed-from` 縮排印進 log。腳本的退出碼：換成了、`aos9-up` 退 0、每個成員都 running 才是 0。
+- **寫腳本之前先看有沒有停不掉的行程**（`restart`、`back`、`all` 的 `--write`／`--go` 與只印都做，只讀）：命令列或環境變數 `AOS_PROC_SELF` 帶著 `run/` 底下某個 kernel 根、又不是 kernel 本身（`<home>/bin/kernel <根>`）、不是那些根底下 agent 的 eca 畫面（`tmux -L aos-eca-…`，命令列帶著根）、也不在它們底下跑的行程，一個一行列出（pid、命令列前 100 字），一律不殺：`aos9-down` 停不掉它們，會退 1，換版腳本就停在「stopped, not switched」。`--go` 碰到就拒絕、退 1、什麼都沒寫、什麼都沒停，叫人先停掉它們；沒有硬跑的旗標（硬跑也只是把 kernel 白停一次）。flip 自己在 kernel 停了之後還會再查一次，還有那種行程就不搬、照舊起回來。
+- **退路**：換版時現在跑的那份變成 `home-backup`，只留這一份；退回就是照印出的那行 `aos9-switch back --go`（先照 `home-backup` 重抄範本，再停、對調名字、換連結、起）。要裝回某個舊 commit 也行（`install --commit <舊的>` 裝成 `home-new` 再 `restart`）；12-12 以前的 commit 的 install 不認 `--commit`、也不寫 `doc/installed-from`，`aos9-switch` 看它的 usage 沒有 `--commit HASH` 就不給、裝完自己補寫這檔（這條路沒有測）；那種舊版的 `aos9-up` 沒有 `# layout:` 那行，換過去會被拒絕（上一節）。
 - **沒停乾淨就停下**（董事長 12-12 第 441 段「都按照推薦。」，推薦是「`aos9-down` 沒停乾淨就停下不換」）：`aos9-down` 退非 0（它列出還活著的行程）時，重起腳本停在那裡：不換連結、新版舊版都不起，印一行 `error: aos9-down did not stop everything …`（連結現在指哪），下面幾行寫怎麼收拾（自己停掉它列的、再跑 `aos9-down` 到退 0；然後 `aos9-up` 起回原來那版，或再跑一次 `restart <新版> --go`），退 1。不把舊版自動起回來：沒停掉的還在跑，旁邊再起 kernel 可能同一隻 agent 跑兩份；停掉的都記成 sleeping，人看過之後一次 `aos9-up` 就全回來。代價：這段期間兩個祕書都停著，要人從普通的殼看 log。這時什麼都還沒搬、沒改名。
 
 `proto9/install/test-switch.sh`（另跑）：自己做一個暫存 git repo（兩個 commit 加一個沒 commit 的改動）、在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/sw-<時間>-XXXX/a` 當假的 aos9 根，不碰 `~/aos9`：裝兩次取名往後排（第一份從 HEAD、第二份 `--commit HEAD~1`，各自的 `doc/installed-from` 記對 commit、`dirty no`）、只裝進 commit 的東西、`--dry-run` 的取名；直接從工作樹跑 install 記 `dirty yes`、從不是 git 的副本跑記 `unknown`；`mark`／`templates` 做出來的範本只差那三種、改過的地方留著、舊的那份留著且不被當範本；有 `.exec` 卻沒 `.from` 的範本：印 error、不動它、別的照抄、退 1，`all` 停在重起前，mark 之後就照抄；`--dry-run` 什麼都沒寫；用暫存根真的 `aos9-up` 起 kernel 與一個從範本起的成員（kernel 的夾不被當成沒 mark 的範本），`restart` 印出兩份 home 各是哪個 commit、印出與 `--write` 都沒停東西，`--go` 真的換到另一版（另一個 commit）、成員回來、`home/doc/installed-from` 與 log 是那一版的 commit，印出的退回那行再換回第一版、commit 也回來，最後 `aos9-down` 沒留行程；再用兩份假 home（`aos9-down` 退幾由一個小檔定）測 `aos9-down` 退 1 時重起腳本退 1、印 error、連結沒換、沒跑 `aos9-up`，退 0 時照舊換、起。12-12 跑 41 項 PASS、0 FAIL；同日加上退路（來源 commit、沒 mark 的範本）後 50 項 PASS、0 FAIL（約 20 秒，不連網、不叫模型；`test.sh` 149／0、`test-down.sh` 7／0）。12-12 晚加 aos9-hire 起的範本照 `.hire` 重做（不變回通用的）、重做不了原樣留著兩項：52／0。家機跑之前照 [qa 帽子](../../wf/company/hats/qa.md) 用拿掉 codex 的連結夾當 PATH、`LC_ALL=C`。
 
 12-13（線 main-layout-1213，使用者：「~/aos9/run底下感覺有點亂，不該在那邊亂放東西吧。然後~/aos9/底下應該是home,home-20261213, home-backup這樣。」）`test-switch.sh` 改寫成新排法：`install` 裝到 `home-new`（第二次拒絕、裝壞的收掉）、範本在 `ROOT/src/<kernel>/`、`.old-last` 只留一份、`.hire` 的職務檔換位置；真的 kernel 同一天換兩次（`home-<今天>` → `home-backup`、`home-new` → `home-<今天>`）、`flip` 遇到 kernel 開著拒絕、換完 `run/` 底下的連結都指得到、`back` 對調；照家機 12-13 的樣子做一棵舊排法的樹（`home-20261212`、b…e、`run/*.env`、`run/src*`、`run/switch-1212*`），測從舊排法換過去、退回舊排法、再往前、同一天換第二次與退回；搬到一半失敗（第 3、第 16 個 move，與一次真的權限失敗）都整棵放回、連結指回、舊版起回來；單獨 `migrate`（拒絕的情況、`--delete-old-homes`、名字被占、`home` 指著 `home-backup`）；`aos9-up` 碰到舊排法拒絕。87／0（`test.sh` 155／0、`test-hire.sh` 90／0、`test-status.sh` 56／0、`test-space.sh` 30／0、`test-down.sh` 7／0）。
+
+12-13 晚（線 main-switchfix-1213；董事長第 581、582 段與 coordinator 的範圍）：`src` 改叫 `conf`、拆掉 `var`、不用 pid 檔；換版時名單與 save.json 的路徑一起改（12-13 第一次換版後成員全停的原因）、搬完自己驗、成員沒起來換版腳本退 1、`--go` 前列出停不掉的行程。`test-switch.sh` 照四條路各測一次（最舊 → conf、src-var 加三條相容連結 → conf、conf → src-var、conf → conf），再加最舊 → src-var（12-13 那次的樣子；舊的 `aos9-switch` 在這項紅：名單還指 `run/src…`）、退回最舊拒絕、搬到一半失敗與後置檢查失敗都放回、成員沒 running 退 1、拒絕的情況、`migrate`、預檢（`--go` 拒絕；沒有硬跑的旗標）、多出來的 `home-*` 只列不刪、從命令列認 kernel（`run/main2`、只帶路徑的行程都不算）；第 7 節用真的 kernel：一棵 12-13 晚樣子的根（src-var 的 home、`ROOT/src`、`run/src` 連結、經它起的下一層 kernel 與成員）換到 conf 再退回 src-var，每次成員都真的 running、名單與 save.json 不再提舊位置。
 
 ## 還沒做的
 

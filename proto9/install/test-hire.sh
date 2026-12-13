@@ -82,7 +82,7 @@ OUT=$(HOME=$GH INSTALL_TEST_SCRATCH=$GH/aos9/run/x "$HERE/test-hire.sh" 2>&1); r
 echo; echo "# 1. new without --go: the folder, the template, the ledger; nothing started"
 P0=$(procs)
 OUT=$(hire new --kernel main --under "$K" --dept think --name rec --model haiku --job "$W/job.txt" --boss "$X" 2>&1); rc=$?
-F=$RUN/main/desks/think/rec; T=$A/src/main/think-rec; R=$K/kernel/procs/think-rec
+F=$RUN/main/desks/think/rec; T=$A/conf/main/think-rec; R=$K/kernel/procs/think-rec
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -qxF "aos9-hire: to start it: aos req $K kernel exec --cwd $F $T" \
   && ok "1.1 new -> 0; prints the line that starts it (kernel exec --cwd <folder> <template>)" || no "1.1 new" "rc=$rc: $OUT"
 [ "$(sed -n 1p "$F/notes.md" | cut -c1-10)" = "who I am: " ] && [ "$(sed -n 2p "$F/notes.md" | cut -c1-17)" = "who I report to: " ] \
@@ -93,7 +93,7 @@ bad=; n=0
 while IFS= read -r -d '' l; do n=$((n+1)); case "$(readlink "$l")" in "$A/home/"*) [ -e "$l" ] || bad="$bad $l";; *) bad="$bad $l";; esac; done < <(find "$T" -type l -print0)
 [ -f "$T/.aosm" ] && [ -f "$T/meta.json" ] && [ -f "$T/agent/meta.json" ] && [ -f "$T/eca/meta.json" ] && [ "$(readlink "$T/.exec")" = "$A/home/lib/agent-1207/agent-src" ] \
   && [ "$(ls "$T/agent/tools" | wc -l)" = 10 ] && [ -L "$T/agent/hooks/new_mail/notify/mail_notify" ] && [ $n = 12 ] && [ -z "$bad" ] \
-  && ok "1.3 the template ROOT/src/main/think-rec: .exec, .aosm, meta.json, agent/, eca/ as in home/src/eca-claude; its 12 links absolute through ROOT/home" || no "1.3 template" "$n:$bad"
+  && ok "1.3 the template ROOT/conf/main/think-rec: .exec, .aosm, meta.json, agent/, eca/ as in home/src/eca-claude; its 12 links absolute through ROOT/home" || no "1.3 template" "$n:$bad"
 five "$T/agent/system.md" && grep -qxF 'JOBMARK: answer every letter with its title.' "$T/agent/system.md" && grep -qxF "The repo is $W/repo." "$T/agent/system.md" \
   && grep -qF "You report to $X." "$T/agent/system.md" && grep -qF "$RUN/user/" "$T/agent/system.md" && grep -qF 'Message from @aos-notify' "$T/agent/system.md" \
   && ! grep -q '{{' "$T/agent/system.md" && ok "1.4 agent/system.md: the five parts, the job's text, the boss's root, the user's mailboxes, no {{...}} left" || no "1.4 system" "$(cat "$T/agent/system.md")"
@@ -111,7 +111,7 @@ OUT=$("$AOS" exec "$T" agent system 2>&1); printf '%s\n' "$OUT" | grep -qx '# Yo
 echo; echo "# 2. --dry-run writes nothing; the refusals"
 B=$(snap); P0=$(procs)
 OUT=$(hire --dry-run new --kernel main --under "$K" --dept think --name dry --job "$W/job.txt" --go 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(snap)" = "$B" ] && [ "$(procs)" = "$P0" ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make the template $A/src/main/think-dry " \
+[ $rc = 0 ] && [ "$(snap)" = "$B" ] && [ "$(procs)" = "$P0" ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make the template $A/conf/main/think-dry " \
   && printf '%s\n' "$OUT" | grep -q '^aos9-hire: would add to .*slots.jsonl' && printf '%s\n' "$OUT" | grep -q '^aos9-hire: would start: aos req ' \
   && ok "2.1 --dry-run new --go -> 0: says what it would do; the root unchanged, nothing started" || no "2.1 dry-run" "rc=$rc: $OUT"
 r=; for args in "--dept think --name a.b" "--dept th/x --name a" "--dept think --name" "--dept think --name a --kind gpt" "--dept eca --name claude" "--dept think --name a --under $W/nope" "--dept think --name a --under rel/k" "--dept think --name a --under $X"; do
@@ -140,7 +140,7 @@ printf '%s\n' "$OUT" > "$W/sys.txt"; five "$W/sys.txt" && grep -q JOBMARK "$W/sy
   && ok "4.3 ... agent system: the five parts and the job; agent llm ends with --model haiku" || no "4.3 system" "$OUT"
 "$AOS" req "$R" agent llm set "$A/home/lib/agent-1207/fake-llm" >/dev/null 2>&1      # the fake model from here on: no CLI
 OUT=$(hire new --kind fsm --llm fake --kernel main --under "$K" --dept ops --name help --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?
-F2=$RUN/main/desks/ops/help; T2=$A/src/main/ops-help; R2=$K/kernel/procs/ops-help
+F2=$RUN/main/desks/ops/help; T2=$A/conf/main/ops-help; R2=$K/kernel/procs/ops-help
 [ $rc = 0 ] && waitfor '[ "$("$AOS" req "$R2" state 2>/dev/null)" = running ]' 100 && printf '%s\n' "$OUT" | grep -q '^aos9-hire: warning: ops-help has the fake model' \
   && [ "$("$AOS" req "$R2" cwd)" = "$F2" ] && [ "$("$AOS" req "$R2" agent tools ls | cut -f1 | sort | tr '\n' ' ')" = "index_view json_get json_ls list_dir mail_ls mail_send mail_show now read_file write_file " ] \
   && [ "$(cat "$T2/meta.json")" = '{"ext": ["agent"]}' ] && [ ! -e "$T2/eca" ] && [ ! -e "$T2/agent/hooks/before_tool" ] \
@@ -194,7 +194,7 @@ echo; echo "# 6. aos9-switch templates makes the hired templates again (aos9-hir
 OUT=$(AOS9_ROOT=$A "$HERE/aos9-switch" templates 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-switch: made $T again from $T.hire .*: the same as before$" && [ ! -e "$T.old-last" ] && five "$T/agent/system.md" \
   && grep -q JOBMARK "$T/agent/system.md" && grep -q -- '--tools Bash,Read,Write,Edit --model haiku$' "$T/agent/llm" && ! printf '%s\n' "$OUT" | grep -q "copied $T again" \
-  && [ "$(cat "$A/src/main/ops-help.from")" = "from alice" ] && five "$A/src/main/ops-help/agent/system.md" \
+  && [ "$(cat "$A/conf/main/ops-help.from")" = "from alice" ] && five "$A/conf/main/ops-help/agent/system.md" \
   && ok "6.1 aos9-switch templates -> 0: each hired template (.hire) made again by aos9-hire remake: the five parts, the job, --model kept (not generic); the same as before, so no old copy" || no "6.1 switch" "rc=$rc: $OUT"
 "$AOS" req "$R" agent system > "$W/sys3.txt" 2>&1; five "$W/sys3.txt" && grep -q JOBMARK "$W/sys3.txt" \
   && ok "6.2 ... the running employee keeps its own system (saved in its root)" || no "6.2 kept" "$(head -3 "$W/sys3.txt")"
@@ -229,7 +229,7 @@ r=; for args in "--kernel main --dept think --name -x" "--kernel main --dept _a 
 done
 OUT=$(hire park "$R" --kernel -x 2>&1); r="$r $?"
 [ "$r" = " 2 2 2 2 2 2" ] && ok "8.5 names starting with - or _ (--name -x, --dept _a, --kernel -k, --name _x, --name --go, park --kernel -x) -> 2, one error line" || no "8.5 names" "$r"
-T3=$A/src/main/think-dry; F3=$RUN/main/desks/think/dry
+T3=$A/conf/main/think-dry; F3=$RUN/main/desks/think/dry
 OUT=$(hire --dry-run new --kernel main --under "$K" --dept think --name dry --job "$W/job.txt" --model haiku 2>&1); rc=$?
 miss=; for l in "would make $F3/notes.md" "would make $F3/cabinet/" "would make $F3/status" "would make the template $T3 from $A/home/src/eca-claude" \
   "would write $T3/agent/system.md (" "would write $T3/notes_path: $F3/notes.md" "would write $T3/agent/llm: $A/home/lib/agent-1207/eca-llm claude --dangerously-skip-permissions --strict-mcp-config --tools Bash,Read,Write,Edit --model haiku" \
@@ -241,7 +241,7 @@ grep -qxF "who I am: think/rec, a simple eca employee under kernel main; my root
   && grep -qxF "My desk: $F" "$F/notes.md" && grep -qF "root $R), reports to $X:" "$F/status" && grep -qxF "Your root is $R (also in \$AOS_AGENT_SELF)." "$T/agent/system.md" \
   && ! grep -qE 'root is \$AOS_AGENT_SELF *$|root is \$AOS_AGENT_SELF\.' "$F/notes.md" "$F/status" "$T/agent/system.md" \
   && ok "8.7 notes.md, status, system.md: the root written as a real path ($R; \$AOS_AGENT_SELF only as 'also'), the boss and the folder too" || no "8.7 real roots" "$(head -5 "$F/notes.md"; cat "$F/status"; grep -i 'root is' "$T/agent/system.md")"
-OUT=$(hire new --kind fsm --llm fake --kernel k3 --under "$K" --dept m --name f --job "$W/job.txt" 2>&1); T4=$A/src/k3/m-f
+OUT=$(hire new --kind fsm --llm fake --kernel k3 --under "$K" --dept m --name f --job "$W/job.txt" 2>&1); T4=$A/conf/k3/m-f
 grep -qxF 'mcp__aos__mail_show {"n": 3, "keep": true}' "$T/agent/system.md" && grep -qxF 'mcp__aos__mail_send {"re": 3, "status": "DONE", "title": "one line: what you did"}' "$T/agent/system.md" \
   && grep -qF 'mcp__aos__mail_send {"re": 3, "status": "BLOCKED"' "$T/agent/system.md" && grep -qxF 'mail_show {"n": 3, "keep": true}' "$T4/agent/system.md" \
   && grep -qxF 'mail_send {"re": 3, "status": "DONE", "title": "one line: what you did"}' "$T4/agent/system.md" && grep -qF 'mail_send {"re": 3, "status": "BLOCKED"' "$T4/agent/system.md" \
@@ -249,7 +249,7 @@ grep -qxF 'mcp__aos__mail_show {"n": 3, "keep": true}' "$T/agent/system.md" && g
   && ok "8.8 the mail lines (read, DONE, BLOCKED): eca's name the tools mcp__aos__mail_..., fsm's mail_...; each text only one kind" || no "8.8 mail lines" "$OUT | $(grep mail_ "$T/agent/system.md" "$T4/agent/system.md")"
 J=$HERE/hire/job-recorder.md
 OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec2 --job "$J" --boss "$X" --peer main/main=/p/m/main --peer alt/main=/p/a/main 2>&1); rc=$?
-T5=$A/src/k3/think-rec2; F5=$RUN/k3/desks/think/rec2
+T5=$A/conf/k3/think-rec2; F5=$RUN/k3/desks/think/rec2
 [ $rc = 0 ] && grep -qxF 'main/main: /p/m/main' "$T5/agent/system.md" && grep -qxF 'alt/main: /p/a/main' "$T5/agent/system.md" \
   && grep -qxF "$W/repo/proto9/tool/quotes/quotes append < $F5/quote.json" "$T5/agent/system.md" && grep -qF "mcp__aos__mail_send {\"to\": \"$X\", \"status\": \"DONE\"" "$T5/agent/system.md" \
   && ! grep -q '{{' "$T5/agent/system.md" && ! printf '%s\n' "$OUT" | grep -q 'warning' \
@@ -261,12 +261,12 @@ OUT=$(printf '%s\n' "$L" | python3 -c 'import json, sys; d = json.loads(sys.stdi
   | "$HERE/../tool/quotes/quotes" append --root "$QS" --dry-run 2>&1); rc=$?
 [ -n "$L" ] && [ $rc = 0 ] && [ "$(find "$QS" -type f -exec md5sum {} + | sort)" = "$n0" ] && ok "8.10 the job's JSON example line (its expect left out) is taken by quotes append (--dry-run on a copy)" || no "8.10 json example" "rc=$rc: $L | $OUT"
 OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec3 --job "$J" 2>&1); rc=$?
-[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-hire: warning: the job file uses {{PEERS}} but no --peer was given' && grep -qxF '(none given)' "$A/src/k3/think-rec3/agent/system.md" \
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q '^aos9-hire: warning: the job file uses {{PEERS}} but no --peer was given' && grep -qxF '(none given)' "$A/conf/k3/think-rec3/agent/system.md" \
   && ok "8.11 job uses {{PEERS}}, no --peer: a warning, it reads (none given)" || no "8.11 no peer" "rc=$rc: $OUT"
 printf 'JOB2 {{FOO}} in {{REPO}}; {{ bar }}\n' > "$W/job2.txt"
 OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec4 --job "$W/job2.txt" 2>&1); rc=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -qF 'aos9-hire: warning: left as they are in the system text (unknown): {{ bar }} {{FOO}}' \
-  && grep -qxF "JOB2 {{FOO}} in $W/repo; {{ bar }}" "$A/src/k3/think-rec4/agent/system.md" && ok "8.12 unknown {{...}} in the job: left as they are, a warning; the known ones put in" || no "8.12 unknown" "rc=$rc: $OUT"
+  && grep -qxF "JOB2 {{FOO}} in $W/repo; {{ bar }}" "$A/conf/k3/think-rec4/agent/system.md" && ok "8.12 unknown {{...}} in the job: left as they are, a warning; the known ones put in" || no "8.12 unknown" "rc=$rc: $OUT"
 B=$(snap); r=; for p in "x" "a=rel/p" "a b=/x" "=/x"; do OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.txt" --peer "$p" 2>&1); r="$r $?"; done
 OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.txt" --peer a=/x --peer a=/y 2>&1); r="$r $?"
 [ "$r" = " 2 2 2 2 2" ] && [ "$(snap)" = "$B" ] && ok "8.13 bad --peer (no =, a relative root, white space, no name, a name twice) -> 2, nothing written" || no "8.13 bad peer" "$r"
@@ -274,7 +274,7 @@ OUT=$(hire new --kernel k3 --under "$K" --dept think --name rec5 --job "$W/job.t
 echo; echo "# 9. --block normal: system-normal.md, --sub-max, the block recorded; simple stays the default"
 JD=$HERE/hire/job-dev-lead.md
 OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead --block normal --sub-max 2 --model opus --job "$JD" --boss "$X" 2>&1); rc=$?
-T6=$A/src/k4/dev-lead; F6=$RUN/k4/desks/dev/lead; R6=$K/kernel/procs/dev-lead
+T6=$A/conf/k4/dev-lead; F6=$RUN/k4/desks/dev/lead; R6=$K/kernel/procs/dev-lead
 [ $rc = 0 ] && five "$T6/agent/system.md" && grep -qF 'a "normal" employee of the dev department under kernel k4' "$T6/agent/system.md" \
   && grep -qF 'claude -p' "$T6/agent/system.md" && ! grep -qF 'Ask your boss before you start a Claude subagent' "$T6/agent/system.md" \
   && grep -qxF 'goal: what is to be true when done' "$T6/agent/system.md" && grep -qxF "Your root is $R6 (also in \$AOS_AGENT_SELF)." "$T6/agent/system.md" \
@@ -287,7 +287,7 @@ python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); L = [json.loads(
   && grep -qxF "who I am: dev/lead, a normal eca employee under kernel k4; my root is $R6 (also in \$AOS_AGENT_SELF)" "$F6/notes.md" \
   && ok "9.3 .hire has block normal and sub_max 2; the ledger line block normal; notes.md: a normal eca employee" || no "9.3 recorded" "$(cat "$T6.hire" "$A/persist/k4/slots.jsonl" "$F6/notes.md" 2>&1)"
 OUT=$(hire new --kernel k4 --under "$K" --dept dev --name lead2 --block normal --job "$JD" 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(grep -c 'at most 3 at once' "$A/src/k4/dev-lead2/agent/system.md")" = 2 ] \
+[ $rc = 0 ] && [ "$(grep -c 'at most 3 at once' "$A/conf/k4/dev-lead2/agent/system.md")" = 2 ] \
   && python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); L = [json.loads(l) for l in open(sys.argv[2])]; sys.exit(0 if d["block"] == "simple" and d["sub_max"] == 3 and L[0]["block"] == "simple" else 1)' "$T.hire" "$A/persist/main/slots.jsonl" \
   && grep -qF 'Ask your boss before you start a Claude subagent.' "$T/agent/system.md" && ! grep -qF 'claude -p' "$T/agent/system.md" \
   && ok "9.4 no --sub-max: 3; no --block: simple (system-simple.md, .hire and the ledger say simple)" || no "9.4 defaults" "rc=$rc: $OUT | $(cat "$T.hire")"
@@ -314,7 +314,7 @@ OC() { python3 -c 'import json, sys; d = json.load(open(sys.argv[1] + "/occupant
   && ok "10.1 A: desks under RUN/main/desks/<dept>/<name>, shared/ beside them, nothing in persist; occupant.json {root, kind, model, since, state seated} after --go (ops-help seated again after fire and hire back)" || no "10.1 desks" "$(cat "$F/occupant.json" "$F2/occupant.json" 2>&1)"
 # the old place: a desk at ROOT/persist/main/old/one, its proc started with that cwd (as before this change)
 OUT=$(hire new --kernel main --under "$K" --dept old --name one --model haiku --job "$W/job.txt" --boss "$X" 2>&1)
-FO=$A/persist/main/old/one; FN=$RUN/main/desks/old/one; TO=$A/src/main/old-one; RO=$K/kernel/procs/old-one
+FO=$A/persist/main/old/one; FN=$RUN/main/desks/old/one; TO=$A/conf/main/old-one; RO=$K/kernel/procs/old-one
 mkdir -p "$A/persist/main/old" && mv "$FN" "$FO" && "$AOS" req "$K" kernel exec --cwd "$FO" "$TO" > /dev/null 2>&1
 waitfor '[ "$("$AOS" req "$RO" state 2>/dev/null)" = running ]' 100; "$AOS" req "$RO" agent llm set "$A/home/lib/agent-1207/fake-llm" > /dev/null 2>&1
 B=$(snap); r=
@@ -400,7 +400,7 @@ OUT=$(hire new --kernel main --under "$K" --dept think --name heir4 --job "$W/jo
   && ok "10.13b C: a taken notes.md that makes it over 2 KB -> 0 and one note line" || no "10.13b 2 KB note" "rc=$rc: $OUT"
 # D: --tools, --strict-mcp-config; both paths (no screen, the screen) take them
 OUT=$(hire new --kernel k5 --under "$K" --dept think --name rec5 --model haiku --tools Bash,Read,Write --job "$HERE/hire/job-recorder.md" 2>&1); rc=$?
-T8=$A/src/k5/think-rec5
+T8=$A/conf/k5/think-rec5
 [ $rc = 0 ] && [ "$(cat "$T8/agent/llm")" = "$A/home/lib/agent-1207/eca-llm claude --dangerously-skip-permissions --strict-mcp-config --tools Bash,Read,Write --model haiku" ] \
   && grep -q -- '--strict-mcp-config --tools Bash,Read,Write,Edit,Glob,Grep,Agent --model opus$' "$T6/agent/llm" \
   && python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(0 if d["tools"] == "Bash,Read,Write" and d["fresh_each"] is False and d["llm_given"] is False else 1)' "$T8.hire" \
@@ -426,10 +426,10 @@ B=$(snap); OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name n
 r=; for args in "--llm fake" "--kind fsm --llm fake --model gpt-x"; do OUT=$(eval hire new --kernel k8 --under "$K" --dept ff --name bad --job "$W/job.txt" $args 2>&1); r="$r $?"; done
 [ "$r" = " 2 2" ] && [ "$(snap)" = "$B" ] && ok "10.16m --llm fake for an eca, --llm fake with --model -> 2, nothing written" || no "10.16m fake refused" "$r"
 OUT=$(hire --dry-run new --kind fsm --kernel k8 --under "$K" --dept ff --name luna --model chatgpt-gpt-luna --fresh-each --job "$W/job.txt" 2>&1); rc=$?
-[ $rc = 0 ] && [ "$(snap)" = "$B" ] && printf '%s\n' "$OUT" | grep -qxF "aos9-hire: would write $A/src/k8/ff-luna/agent/llm: $A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" \
+[ $rc = 0 ] && [ "$(snap)" = "$B" ] && printf '%s\n' "$OUT" | grep -qxF "aos9-hire: would write $A/conf/k8/ff-luna/agent/llm: $A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" \
   && ok "10.16n --dry-run fsm --model chatgpt-gpt-luna --fresh-each: would write agent/llm litellm --model ... --fresh; nothing written" || no "10.16n dry fsm" "rc=$rc: $OUT"
-OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna --model chatgpt-gpt-luna --fresh-each --job "$W/job.txt" 2>&1); rc=$?; T9=$A/src/k8/ff-luna
-OUT2=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna2 --model chatgpt-gpt-luna --job "$W/job.txt" 2>&1); rc2=$?; T10=$A/src/k8/ff-luna2
+OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna --model chatgpt-gpt-luna --fresh-each --job "$W/job.txt" 2>&1); rc=$?; T9=$A/conf/k8/ff-luna
+OUT2=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna2 --model chatgpt-gpt-luna --job "$W/job.txt" 2>&1); rc2=$?; T10=$A/conf/k8/ff-luna2
 [ $rc = 0 ] && [ $rc2 = 0 ] && [ "$(cat "$T9/agent/llm")" = "$A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" ] \
   && [ "$(cat "$T10/agent/llm")" = "$A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna" ] && [ -x "$(cut -d' ' -f1 "$T9/agent/llm")" ] \
   && grep -qxF 'You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.' "$T9/agent/system.md" && ! grep -q 'You do not remember' "$T10/agent/system.md" \
@@ -439,7 +439,7 @@ OUT2=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name luna2 --mod
 OUT=$(hire remake "$T9" 2>&1); rc=$?
 [ $rc = 0 ] && [ "$(cat "$T9/agent/llm")" = "$A/home/lib/agent-1207/llm/litellm --model chatgpt-gpt-luna --fresh" ] && grep -q 'You do not remember' "$T9/agent/system.md" \
   && ok "10.16q remake of that fsm template: the same litellm line and the fresh sentence" || no "10.16q remake fsm" "rc=$rc: $OUT"
-OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name chore --model chatgpt-gpt-luna --fresh-each --job "$HERE/hire/job-chore.md" 2>&1); rc=$?; T11=$A/src/k8/ff-chore
+OUT=$(hire new --kind fsm --kernel k8 --under "$K" --dept ff --name chore --model chatgpt-gpt-luna --fresh-each --job "$HERE/hire/job-chore.md" 2>&1); rc=$?; T11=$A/conf/k8/ff-chore
 [ $rc = 0 ] && ! printf '%s\n' "$OUT" | grep -q 'warning' && grep -qxF '1. Read the letter: mail_show {"n": <its number>, "keep": true}.' "$T11/agent/system.md" \
   && grep -qF "write_file writes only inside your desk ($RUN/k8/desks/ff/chore)" "$T11/agent/system.md" && grep -qxF '7. Answer: mail_send {"re": <its number>, "status": "DONE", "title": "done: <output>"}' "$T11/agent/system.md" \
   && ! grep -q '{{\|mcp__' "$T11/agent/system.md" && five "$T11/agent/system.md" \
@@ -472,7 +472,7 @@ OUT=$("$HI" --root "$A" remake "$T8" 2>&1); rc=$?
   && ok "10.17 D: an old .hire (no tools, fresh_each, llm_given) is read: remake -> 0, the default tools, a note" || no "10.17 old hire" "rc=$rc: $OUT"
 # E: --fresh-each
 OUT=$(hire new --kernel k5 --under "$K" --dept think --name fresh --model haiku --fresh-each --job "$W/job.txt" 2>&1); rc=$?
-T9=$A/src/k5/think-fresh
+T9=$A/conf/k5/think-fresh
 [ $rc = 0 ] && [ "$(cat "$T9/agent/llm")" = "$A/home/lib/agent-1207/eca-llm claude --fresh --dangerously-skip-permissions --strict-mcp-config --tools Bash,Read,Write,Edit --model haiku" ] \
   && grep -qxF 'You do not remember earlier letters: notes.md is your only memory. Read it first, write it last.' "$T9/agent/system.md" && ! grep -q 'remember earlier letters' "$T8/agent/system.md" "$T6/agent/system.md" \
   && ! grep -q '{{FRESH}}' "$T8/agent/system.md" "$T6/agent/system.md" && grep -q '"fresh_each": true' "$T9.hire" \
@@ -535,26 +535,26 @@ hj "$T6.hire" 'd["sub_model"] == "sonnet" and d["commit"] is None and d["user_ma
 lr k4 '"exceptions" not in d' > /dev/null || m="$m [ledger exceptions]"
 OUT=$(hire --dry-run new --kernel k10 --under "$K" --dept kn --name dry --job "$W/job.txt" 2>&1); printf '%s\n' "$OUT" | grep -qxF 'aos9-hire: exceptions to the general rules: none' || m="$m [says none]"
 [ -z "$m" ] && ok "11.1 no knob: the general rules as they were (simple, normal, fsm: never mail the person's box; normal: never commit, leave changes uncommitted, subagents sonnet), no header, no [[mark]] left in any template; .hire sub_model sonnet, commit/user_mail/userbox null; no exceptions in the ledger; new says none" || no "11.1 defaults" "$m"
-OUT=$(hire new --kernel k10 --under "$K" --dept kn --name opus --block normal --sub-model opus --job "$W/job.txt" 2>&1); rc=$?; TK=$A/src/k10/kn-opus
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name opus --block normal --sub-model opus --job "$W/job.txt" 2>&1); rc=$?; TK=$A/conf/k10/kn-opus
 [ $rc = 0 ] && grep -qxF 'Subagents: at most 3 at once; call the Agent tool with model "opus" and without run_in_background; several calls in one message run in parallel.' "$TK/agent/system.md" \
   && ! grep -qF 'model "sonnet"' "$TK/agent/system.md" && first "$TK/agent/system.md" && grep -qxF -- '- Subagents: model "opus".' "$TK/agent/system.md" && [ "$(nh "$TK/agent/system.md")" = 1 ] \
   && five "$TK/agent/system.md" && hj "$TK.hire" 'd["sub_model"] == "opus"' && lr k10 'd["exceptions"] == ["sub-model opus"]' && printf '%s\n' "$OUT" | grep -qxF 'aos9-hire: exceptions to the general rules: sub-model opus' \
   && ok "11.2 --sub-model opus: the subagent line says opus in place of sonnet (no sonnet left); the header first, one line; .hire sub_model opus; the ledger line exceptions [sub-model opus]" || no "11.2 sub-model" "rc=$rc: $OUT | $(head -5 "$TK/agent/system.md")"
-OUT=$(hire new --kernel k10 --under "$K" --dept kn --name subjob --block normal --sub-model job --job "$W/job.txt" 2>&1); rc=$?; TJ=$A/src/k10/kn-subjob
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name subjob --block normal --sub-model job --job "$W/job.txt" 2>&1); rc=$?; TJ=$A/conf/k10/kn-subjob
 [ $rc = 0 ] && grep -qF 'call the Agent tool with the model your job or work order names for that kind of work ("sonnet" where it names none) and without run_in_background' "$TJ/agent/system.md" \
   && ! grep -qF 'model "sonnet"' "$TJ/agent/system.md" && grep -qxF -- '- Subagents: the model your job names for each kind of work.' "$TJ/agent/system.md" \
   && ok "11.3 --sub-model job: the subagent line says the model the job names (sonnet where it names none); the header says so" || no "11.3 sub-model job" "rc=$rc: $OUT"
 CR=$W/prodrepo; mkdir -p "$CR/.git"
-OUT=$(hire new --kernel k10 --under "$K" --dept kn --name com --block normal --commit "$CR" --job "$W/job.txt" 2>&1); rc=$?; TC=$A/src/k10/kn-com
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name com --block normal --commit "$CR" --job "$W/job.txt" 2>&1); rc=$?; TC=$A/conf/k10/kn-com
 [ $rc = 0 ] && grep -qxF "You may commit in $CR only: name each file (git add <file>..., never -A or .), read git diff --cached, then commit; never push. Leave any other change uncommitted: your boss reads the diff and hands it in." "$TC/agent/system.md" \
   && grep -qxF "git push; git commit or git add outside $CR; delete files." "$TC/agent/system.md" && ! grep -qF 'git commit, git add, git push' "$TC/agent/system.md" \
   && ! grep -qF 'Leave changes uncommitted in the working tree' "$TC/agent/system.md" && first "$TC/agent/system.md" && grep -qxF -- "- Commits: you may commit in $CR, only there, each file named; no push." "$TC/agent/system.md" \
   && [ "$(nh "$TC/agent/system.md")" = 1 ] && hj "$TC.hire" 'd["commit"] == sys.argv[3]' "$CR" && ! printf '%s\n' "$OUT" | grep -q warning \
   && ok "11.4 --commit DIR: the uncommitted line and the Never line replaced (commit in DIR only, files named, no push), neither old sentence left; one header line; .hire commit DIR" || no "11.4 commit" "rc=$rc: $OUT | $(grep -n commit "$TC/agent/system.md")"
 UMN="You may write to the person's mailbox"
-OUT=$(hire new --kernel k10 --under "$K" --dept kn --name mail --block normal --user-mail 3,1000,decide+done --userbox /p/user --job "$W/job.txt" 2>&1); rc=$?; TM=$A/src/k10/kn-mail
-OUT2=$(hire new --kernel k10 --under "$K" --dept kn --name mails --user-mail 3,1000,decide+done --job "$W/job.txt" 2>&1); rc2=$?; TMS=$A/src/k10/kn-mails
-OUT3=$(hire new --kind fsm --llm fake --kernel k10 --under "$K" --dept kn --name mailf --user-mail 2,500,decide --job "$W/job.txt" 2>&1); rc3=$?; TMF=$A/src/k10/kn-mailf
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name mail --block normal --user-mail 3,1000,decide+done --userbox /p/user --job "$W/job.txt" 2>&1); rc=$?; TM=$A/conf/k10/kn-mail
+OUT2=$(hire new --kernel k10 --under "$K" --dept kn --name mails --user-mail 3,1000,decide+done --job "$W/job.txt" 2>&1); rc2=$?; TMS=$A/conf/k10/kn-mails
+OUT3=$(hire new --kind fsm --llm fake --kernel k10 --under "$K" --dept kn --name mailf --user-mail 2,500,decide --job "$W/job.txt" 2>&1); rc3=$?; TMF=$A/conf/k10/kn-mailf
 m=
 grep -qF "$UMN /p/user/kernel/procs/main yourself (opened for this post): at most 3 letters a day, each under 1000 characters, only these kinds: \"decide\" (" "$TM/agent/system.md" \
   && grep -qF '"done" (one letter when the whole work is finished). Everything else goes to your boss; those you dispatch never write there. His letters never allow push, delete or sending outside' "$TM/agent/system.md" || m="$m [normal line]"
@@ -566,7 +566,7 @@ hj "$TM.hire" 'd["user_mail"] == {"per_day": 3, "max_chars": 1000, "kinds": ["de
 lr k10 'd["exceptions"] == ["user-mail 2,500,decide"]' > /dev/null || m="$m [ledger fsm]"
 python3 -c 'import json, sys; L = [json.loads(l) for l in open(sys.argv[1])]; d = [x for x in L if x["name"] == "mail"][-1]; sys.exit(0 if d["exceptions"] == ["user-mail 3,1000,decide+done", "userbox /p/user"] else 1)' "$A/persist/k10/slots.jsonl" || m="$m [ledger normal]"
 [ $rc = 0 ] && [ $rc2 = 0 ] && [ $rc3 = 0 ] && [ -z "$m" ] && ok "11.5 --user-mail N,C,KINDS (normal, simple, fsm) [--userbox DIR]: the ban on the person's box replaced by the narrow door (its address, N a day, under C characters, the kinds, nobody it dispatches, his letters allow no push/delete/sending out); no ban left; a header line; .hire and the ledger have it" || no "11.5 user-mail" "$rc/$rc2/$rc3:$m"
-OUT=$(hire new --kernel k10 --under "$K" --dept kn --name lead --block product-lead --repo "$CR" --model opus --user-mail 3,1000,decide+done --job "$W/job.txt" 2>&1); rc=$?; TP=$A/src/k10/kn-lead; FP=$RUN/k10/desks/kn/lead
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name lead --block product-lead --repo "$CR" --model opus --user-mail 3,1000,decide+done --job "$W/job.txt" 2>&1); rc=$?; TP=$A/conf/k10/kn-lead; FP=$RUN/k10/desks/kn/lead
 H4=$(sed -n '2,5p' "$TP/agent/system.md" | cut -c1-20 | tr '\n' '|')
 [ $rc = 0 ] && first "$TP/agent/system.md" && [ "$(nh "$TP/agent/system.md")" = 4 ] && [ "$H4" = "- Product lead: the |- Subagents: the mod|- Commits: you may c|- The person's mailb|" ] \
   && grep -qF "Product lead: you run the work your job describes on the product in $CR, with Claude subagents." "$TP/agent/system.md" && ! grep -qF 'Normal: you lead one work order' "$TP/agent/system.md" \
@@ -576,7 +576,7 @@ H4=$(sed -n '2,5p' "$TP/agent/system.md" | cut -c1-20 | tr '\n' '|')
   && grep -q -- '--tools Bash,Read,Write,Edit,Glob,Grep,Agent --model opus$' "$TP/agent/llm" && printf '%s\n' "$OUT" | grep -qxF "aos9-hire: repo: $CR (--repo)" \
   && hj "$TP.hire" 'd["block"] == "product-lead" and d["sub_model"] == "job" and d["commit"] == sys.argv[3] and d["repo"] == sys.argv[3]' "$CR" && five "$TP/agent/system.md" \
   && ok "11.6 --block product-lead --repo DIR (after new): normal's text with its role line, subagents as the job says and commits in the repo preset, + --user-mail; four header lines in order; notes.md a product-lead; Agent in its tools; .hire block product-lead" || no "11.6 product-lead" "rc=$rc: $OUT | $(head -6 "$TP/agent/system.md")"
-OUT=$(hire new --kernel k10 --under "$K" --dept kn --name lead2 --block product-lead --repo "$CR" --commit no --sub-model sonnet --job "$W/job.txt" 2>&1); rc=$?; TP2=$A/src/k10/kn-lead2
+OUT=$(hire new --kernel k10 --under "$K" --dept kn --name lead2 --block product-lead --repo "$CR" --commit no --sub-model sonnet --job "$W/job.txt" 2>&1); rc=$?; TP2=$A/conf/k10/kn-lead2
 [ $rc = 0 ] && [ "$(nh "$TP2/agent/system.md")" = 1 ] && grep -qxF -- "- Product lead: the product is $CR; your job is the whole work, not one work order." "$TP2/agent/system.md" \
   && grep -qxF 'git commit, git add, git push, or delete files.' "$TP2/agent/system.md" && grep -qF 'with model "sonnet"' "$TP2/agent/system.md" && hj "$TP2.hire" 'd["commit"] is None and d["sub_model"] == "sonnet"' \
   && ok "11.6b product-lead with --commit no --sub-model sonnet: each preset knob can be set back alone (no commit, sonnet; the header only the role line)" || no "11.6b product-lead off" "rc=$rc: $OUT"
@@ -602,7 +602,7 @@ OUT2=$(hire remake "$TP2" 2>&1); rc2=$?
 [ $rc = 0 ] && [ "$(md5sum < "$TP/agent/system.md")" = "$S0" ] && hj "$TP.hire" 'd["sub_model"] == "job" and d["commit"] == sys.argv[3] and d["user_mail"]["per_day"] == 3' "$CR" \
   && [ $rc2 = 0 ] && grep -qF "You may commit in $CR only" "$TP2/agent/system.md" && grep -qF 'the model your job or work order names' "$TP2/agent/system.md" \
   && ok "11.8 remake (as aos9-switch templates does): the knobs come from .hire, the system text the same; a product-lead .hire with no knobs: the block's presets" || no "11.8 remake" "rc=$rc: $OUT | rc=$rc2: $OUT2"
-OUT=$(hire new --kernel main --under "$K" --dept kn --name seat --block normal --commit "$CR" --sub-model opus --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?; RS=$K/kernel/procs/kn-seat; TS=$A/src/main/kn-seat
+OUT=$(hire new --kernel main --under "$K" --dept kn --name seat --block normal --commit "$CR" --sub-model opus --job "$W/job.txt" --boss "$X" --go 2>&1); rc=$?; RS=$K/kernel/procs/kn-seat; TS=$A/conf/main/kn-seat
 waitfor '[ "$("$AOS" req "$RS" state 2>/dev/null)" = running ]' 100; "$AOS" req "$RS" agent llm set "$A/home/lib/agent-1207/fake-llm" > /dev/null 2>&1
 OUT2=$(hire reseat main kn/seat --model sonnet --no-notes 2>&1); rc2=$?
 "$AOS" req "$RS" agent system > "$W/sys-seat.txt" 2>&1
@@ -624,19 +624,24 @@ OUT=$("$HI" --root "$W/none" must-carry); rc=$?; O2=$("$HI" must-carry --zh); rc
   && [ $rc2 = 0 ] && [ "$(printf '%s\n' "$O2" | grep -c '^[1-5]\. ')" = 5 ] && [ "$O2" = "$(tail -n +2 "$HERE/hire/must-carry.zh.md")" ] && [ $rc3 = 2 ] \
   && ok "11.11 must-carry (no root needed): the five rules, word for word from hire/must-carry.md without its first line; --zh the Chinese one; another option -> 2" || no "11.11 must-carry" "$rc/$rc2/$rc3: $OUT"
 OUT=$("$A/home/bin/aos9-hire" --root "$A" new --kernel k10 --under "$K" --dept kn --name inst --block normal --job "$W/job.txt" 2>&1); rc=$?
-[ $rc = 0 ] && grep -qF "Each subagent's brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word, then says:" "$A/src/k10/kn-inst/agent/system.md" && [ -f "$A/home/lib/aos9/hire/must-carry.md" ] \
+[ $rc = 0 ] && grep -qF "Each subagent's brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word, then says:" "$A/conf/k10/kn-inst/agent/system.md" && [ -f "$A/home/lib/aos9/hire/must-carry.md" ] \
   && grep -qF "Each subagent's brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word" "$T6/agent/system.md" \
   && grep -qxF "Ask your boss before you start a Claude subagent. Its brief starts with the text of $A/home/lib/aos9/hire/must-carry.md, word for word." "$T/agent/system.md" \
   && ok "11.12 normal and simple say each brief starts with must-carry.md word for word: the install's, through ROOT/home, whichever aos9-hire (the repo's, the installed one) made it" || no "11.12 must-carry line" "rc=$rc: $OUT"
 
-echo; echo "# 6b. a root not migrated yet: a template still at the place before (RUN/src-<kernel>/) is used there"
+echo; echo "# 6b. a root not moved yet: a template still at a place before (RUN/src-<kernel>/, ROOT/src/<kernel>/) is used there"
 mkdir -p "$RUN/src-k6/leg-acy"; echo '{"root": "/x/kernel/procs/leg-acy"}' > "$RUN/src-k6/leg-acy.hire"
 OUT=$(hire --dry-run new --kernel k6 --under "$K" --dept leg --name acy --job "$W/job.txt" 2>&1); rc=$?
 OUT2=$(hire --dry-run new --kernel k6 --under "$K" --dept leg --name new --job "$W/job.txt" 2>&1); rc2=$?
 [ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make again the template $RUN/src-k6/leg-acy " && [ $rc2 = 0 ] \
-  && printf '%s\n' "$OUT2" | grep -q "^aos9-hire: would make the template $A/src/k6/leg-new " \
-  && ok "6b.1 new (dry run) for one whose template is still at RUN/src-k6/ (the layout before 12-13): made there; a new one: ROOT/src/k6/" || no "6b.1 old place" "$rc $rc2: $OUT | $OUT2"
+  && printf '%s\n' "$OUT2" | grep -q "^aos9-hire: would make the template $A/conf/k6/leg-new " \
+  && ok "6b.1 new (dry run) for one whose template is still at RUN/src-k6/ (the layout before 12-13): made there; a new one: ROOT/conf/k6/" || no "6b.1 old place" "$rc $rc2: $OUT | $OUT2"
 rm -rf "$RUN/src-k6"
+mkdir -p "$A/src/k6/leg-acy"; echo '{"root": "/x/kernel/procs/leg-acy"}' > "$A/src/k6/leg-acy.hire"
+OUT=$(hire --dry-run new --kernel k6 --under "$K" --dept leg --name acy --job "$W/job.txt" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$OUT" | grep -q "^aos9-hire: would make again the template $A/src/k6/leg-acy " \
+  && ok "6b.2 ... one whose template is still at ROOT/src/k6/ (the layout of 12-13): made there" || no "6b.2 12-13 place" "$rc: $OUT"
+rm -rf "$A/src"
 
 echo; echo "# 7. the end"
 ! grep -q Traceback "$R/log" "$R2/log" "$K/log" && ok "7.1 no Traceback in the logs" || no "7.1 Traceback"

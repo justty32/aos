@@ -8,8 +8,8 @@
 # K in its command line nor a kernel to stop it. Safe to run again: a kernel that is down is left alone.
 # usage: aos9-down          (no arguments)
 # env:   AOS_HOME (required), AOS9_ROOT (default: the folder AOS_HOME is in), AOS9_RUN (default: AOS9_ROOT/run) --
-#        the same as aos9-up; a kernel's pid from AOS9_ROOT/var/<name>.pid (or AOS9_RUN/<name>.pid, the layout before
-#        12-13), taken away once it stopped
+#        the same as aos9-up; a kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly;
+#        no pid file, 12-13 evening)
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
 case "${1:-}" in -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
@@ -18,7 +18,6 @@ case "${1:-}" in -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-down: AOS_HOME must be absolute"; exit 2;; esac
 ROOT=${AOS9_ROOT:-$(dirname "$AOS_HOME")}
 RUN=${AOS9_RUN:-$ROOT/run}
-VAR=$ROOT/var
 case "$RUN" in /*) ;; *) echo "error: aos9-down: AOS9_RUN must be absolute"; exit 2;; esac
 CALL=$AOS_HOME/bin/aos
 BAD=0
@@ -26,6 +25,20 @@ BAD=0
 
 up() { [ "$(timeout -k 1 5 "$CALL" req "$1" state </dev/null 2>/dev/null | head -n 1)" = running ]; }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && ! grep -q '^[^)]*) Z' "/proc/$1/stat" 2>/dev/null; }
+# kpid K: the pid of the kernel running on the root K: a process whose command line ends with <a home>/bin/kernel and
+# then K exactly (or the same folder by its real path) -- not one that only has K somewhere in its command line
+kpid() {
+  local p n rk av; rk=$(realpath -m -- "$1")
+  for p in $(pgrep -f -- '/bin/kernel' 2>/dev/null); do
+    mapfile -d '' -t av 2>/dev/null < "/proc/$p/cmdline" || continue
+    n=${#av[@]}; [ "$n" -ge 2 ] || continue
+    case "${av[n-2]}" in */bin/kernel) ;; *) continue;; esac
+    [ "${av[n-1]}" = "$1" ] || [ "$(realpath -m -- "${av[n-1]}")" = "$rk" ] || continue
+    alive "$p" || continue
+    echo "$p"; return 0
+  done
+  return 1
+}
 # screens K: the tmux session (= server) names of the eca screens of every proc root under K (agenteca.py: aos-eca-<sha1[:10]>)
 screens() {
   find "$1" -type d -path '*/kernel/procs/*' 2>/dev/null | while IFS= read -r d; do
@@ -51,7 +64,7 @@ by_env() {
 for K in "$RUN"/*/; do
   K=${K%/}; n=$(basename "$K")
   [ -d "$K/kernel" ] || continue
-  pid=$(cat "$VAR/$n.pid" 2>/dev/null || cat "$RUN/$n.pid" 2>/dev/null)
+  pid=$(kpid "$K")
   before=; command -v tmux >/dev/null 2>&1 && for s in $(screens "$K"); do tmux -L "$s" list-sessions >/dev/null 2>&1 && before="$before $s"; done
   if up "$K"; then
     timeout -k 1 10 "$CALL" req "$K" ctl stop </dev/null >/dev/null 2>&1
@@ -65,7 +78,6 @@ for K in "$RUN"/*/; do
   else
     echo "aos9-down: kernel $n is down already: $K"
   fi
-  rm -f "$VAR/$n.pid" "$RUN/$n.pid"
   # the screens: each eca closed its own as it stopped; one still open is left over: close it, wait for its CLI to end
   if command -v tmux >/dev/null 2>&1; then
     for s in $(screens "$K"); do

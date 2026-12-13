@@ -5,68 +5,103 @@
 # ROOT/home-backup -- the home-backup before it is deleted then, two versions back --, home-new becomes
 # ROOT/home-<the day it was installed>; a second switch the same day takes that name again), points ROOT/home at it
 # and starts them again.
-# The layout it keeps (user 12-13): ROOT/home -> home-<YYYYMMDD> (the version running, named by the day it was
-# installed), ROOT/home-backup (the one before it, kept to go back to), ROOT/home-new (installed, not switched to yet);
-# ROOT/run/ holds the kernels' roots only; ROOT/src/<kernel>.env (a kernel's env: one kernel per file, main always),
-# ROOT/src/<kernel>/<template> (member templates, with <template>.from, .hire and one old copy <template>.old-last);
-# ROOT/var/<kernel>.pid, ROOT/var/log/ (the switch scripts and their logs), ROOT/var/old-homes/ (homes of the layout
-# before, moved there by migrate). The layout before 12-13 (run/<k>.env, run/<k>.pid, run/src, run/src-<k>,
-# run/switch-*, home-<date>b, c ...) is moved into this one by migrate, or by the switch script when it switches to a
-# home that knows this layout (its aos9-up has the line "# layout: src-var"); back to a home that does not, the other way.
+# The layout it keeps (user 12-13, paragraphs 581, 582): ROOT/home -> home-<YYYYMMDD> (the version running, named by
+# the day it was installed), ROOT/home-backup (the one before it, kept to go back to), ROOT/home-new (installed, not
+# switched to yet); ROOT/run/ holds the kernels' roots only; ROOT/conf/<kernel>.env (a kernel's env: one kernel per
+# file, main always), ROOT/conf/<kernel>/<template> (member templates, with <template>.from, .hire and one old copy
+# <template>.old-last); the switch scripts and their logs in ROOT/persist/company/switch/. No pid files: a
+# kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly).
+# Two layouts came before it and are still known: the one of 12-13 morning to 12-13 evening (ROOT/src/<k>.env,
+# ROOT/src/<k>/<template>, ROOT/var/<k>.pid, ROOT/var/log/switch-*, ROOT/var/old-homes/) and the one before 12-13
+# (RUN/<k>.env, RUN/<k>.pid, RUN/src = main's templates, RUN/src-<k>, RUN/switch-*). A home says which it knows in a
+# line of its aos9-up: "# layout: conf" (this one), "# layout: src-var" (12-13), none (before 12-13). The switch script
+# moves the root into the layout of the home it switches to (forward or back), and so does migrate (into the layout of
+# the home ROOT/home leads to):
+#   - <k>.env and the template folders to where that layout has them (folders of one kernel found in two places are
+#     merged, names kept); other files in ROOT/src or ROOT/conf go along (not back into the layout before 12-13);
+#   - the paths to a template's old place written in the kernels' registers (K/kernel/registry.json, one level down
+#     too: "target", "cwd", "ns") and in the agents' save.json ("tools", "hooks", "llm", "cwd_set") under RUN made the
+#     new place (only when something is there; the rest is left);
+#   - links RUN/src, RUN/src-<k> that lead exactly to the template folder of that kernel (put there by hand on 12-13)
+#     taken away; anything else by those names (a link elsewhere, a file) is refused, exit 2, before anything stops;
+#   - pid files: into this layout deleted (none are kept); back into an older one, to where it had them;
+#   - switch scripts and logs (RUN/switch-*, ROOT/var/log/*) to the switch folder (they never go back);
+#   - ROOT/var/old-homes (the homes kept from the layout before 12-13: home-2* folders only) deleted, said first
+#     (--dry-run only says it); any other ROOT/home-* (not the one running, home-backup, home-new) is said in a line
+#     and left (not deleted); ROOT/var, ROOT/src or ROOT/conf taken away once empty.
+#   What is to be deleted, and the registers and save.json as they were before they are rewritten (at their paths
+#   under ROOT), wait in ROOT/.switch-undo-<pid>/ until all is done and checked; then that folder is deleted; on a
+#   failure all is put back from it.
 # usage: aos9-switch [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
 #   install [--commit C] [--notes PATH]  git archive C (default HEAD) proto9 of the repo into a temporary folder, then
 #            its install [--notes PATH] --commit <hash> into ROOT/home-new, then checks it (bin/aos9-up, aos9-down,
 #            kernel, aos there; doc/installed-from with its commit). An install that fails, or a home that fails the
 #            check, is taken away again (it was made by this step, nothing uses it). ROOT/home-new there already
 #            (installed, not switched to yet): refused, exit 1 -- switch to it (restart), or take it away yourself.
-#   mark <template> <src> [<notes>]  writes <template>.from: the template ROOT/src/<kernel>/<name> is a copy of
-#            ROOT/home/src/<src>, with <notes> as its notes path. Once a template, before the first switch: templates
-#            finds the templates only by this file; one with no .from is never copied again.
-#   templates [--from-home DIR]  copies each marked template (ROOT/src/*/<name>.from; in a root not migrated yet also
-#            RUN/src/<name>.from, RUN/src-*/<name>.from) again from DIR/src/<src> (default DIR: ROOT/home): links and
-#            the llm path of agent/llm made absolute through ROOT/home, the notes path put in notes_path and the "Your
-#            notes:" line of agent/system.md. The copy it replaces is kept as <template>.old-last (one old copy: the
-#            one before it goes); a new copy the same as the one there changes nothing (the old copy stays).
+#   mark <template> <src> [<notes>]  writes <template>.from: the template T/<kernel>/<name> is a copy of
+#            ROOT/home/src/<src>, with <notes> as its notes path (T: ROOT/conf, or ROOT/src while ROOT/home is a home of
+#            12-13). Once a template, before the first switch: templates finds the templates only by this file; one
+#            with no .from is never copied again.
+#   templates [--from-home DIR]  copies each marked template (ROOT/conf/*/<name>.from; in a root not moved yet also
+#            ROOT/src/*/, RUN/src/, RUN/src-*/) again from DIR/src/<src> (default DIR: ROOT/home): links and the llm
+#            path of agent/llm made absolute through ROOT/home, the notes path put in notes_path and the "Your notes:"
+#            line of agent/system.md. The copy it replaces is kept as <template>.old-last (one old copy: the one before
+#            it goes); a new copy the same as the one there changes nothing (the old copy stays).
 #            A template with <name>.hire beside it (made by aos9-hire) is not copied but made again by DIR's
 #            aos9-hire remake from that record (the job, model, tools ... as hired; the rest from DIR); when that
 #            cannot be done it is left as it was, with a warning line.
 #            A folder <name> there with a .exec (a source folder kernel exec can start) but no <name>.from is said in
 #            an "error:" line (not copied; mark it) and makes the exit 1 -- the others are still copied; all then
 #            stops before restart. Old copies (<name>.old-*, <name>.new-*) are not templates.
-#   restart [home-new] [--write|--go] [--delete-old-homes]  the switch script ROOT/var/log/switch-<YYYYMMDD-HHMMSS>.sh
+#   restart [home-new] [--write|--go]  the switch script ROOT/persist/company/switch/switch-<YYYYMMDD-HHMMSS>.sh
 #            (aos9-down; flip new: the layout made the one home-new knows, the homes renamed, ROOT/home pointed at the
 #            new name; aos9-up; then kernel ls -l of each kernel one level down and the links under RUN that lead
 #            nowhere): printed with the line that starts it and the line that goes back; --write writes it; --go
 #            writes it and starts it detached (setsid), its output in the .log beside it. Without --go nothing is
 #            stopped. It says what the home running now and home-new were installed from (their doc/installed-from).
-#            --delete-old-homes: what is in ROOT/var/old-homes/ (the homes of the layout before, moved there on the way)
-#            is deleted once the switch is done. Without it nothing of them is deleted.
+#            With --dry-run it also says what flip would do once the kernels are down.
+#            Before anything: the processes that are no kernel (nor run by one, nor an eca screen aos9-down closes)
+#            and have a kernel's root under RUN in their command line or AOS_PROC_SELF are listed (pid, the first 100
+#            characters of the command line; nothing is stopped): aos9-down would leave them running and exit 1, and
+#            the switch would stop at "stopped, not switched". --go then refuses (exit 1, nothing written, nothing
+#            stopped): stop them first. (flip checks again once the kernels are down: such a process still there,
+#            nothing is moved and the version there was is started again.)
 #            When aos9-down does not stop everything (exit 1, what is left listed), the switch script stops there:
 #            nothing is moved, nothing is started again (user 12-12 paragraph 441); it prints an "error:" line
 #            saying where ROOT/home still points and how to clean up, and exits 1. Why it does not start the old
 #            version again: what aos9-down could not stop is still running, and kernels started next to it could run
 #            a second copy of an agent on the same root; the kernels that did stop are recorded sleeping, so one
 #            aos9-up brings them all back once a person has looked at what was left (the error line gives that line).
-#            When flip fails it puts back what it had moved (ROOT/home still the version there was, the layout as it
-#            was) and the switch script starts that version again (all had stopped cleanly); when it cannot put
-#            everything back, nothing is started (exit 1; the log lists each move).
-#   back [--write|--go] [--no-templates]  going back to ROOT/home-backup: templates --from-home ROOT/home-backup
-#            (not with --no-templates; a failure stops it, as in all), then the switch script as restart, with flip
-#            back: the two homes trade places -- home-backup gets the name home-<the day it was installed>, the one
-#            running now becomes home-backup, ROOT/home points at the first. Run it again to go forward again.
-#   all [--commit C] [--notes PATH] [--write|--go] [--delete-old-homes]  install, templates from home-new, restart
-#   migrate [--delete-old-homes]  moves a root of the layout before into this one (above), the kernels stopped
-#            (refused, exit 1, while one is up): RUN/<k>.env -> ROOT/src/<k>.env, RUN/<k>.pid -> ROOT/var/<k>.pid,
-#            RUN/src -> ROOT/src/main, RUN/src-<k> -> ROOT/src/<k> (names in them kept, old copies too),
-#            RUN/switch-* -> ROOT/var/log/, each other ROOT/home-* (not the one ROOT/home leads to, home-backup,
-#            home-new) -> ROOT/var/old-homes/; with --delete-old-homes what is in ROOT/var/old-homes/ is then deleted (the
-#            only thing it deletes). Anything else left in RUN that is no kernel root is said in a warning line, left.
-#            Refused (exit 2) while ROOT/home leads to a home of the layout before: its aos9-up would start main only;
-#            switch instead (the switch script moves the layout on the way).
-#            When a move fails, the moves made are put back (exit 1). The switch script does this itself (flip).
-#   flip new|back [--delete-old-homes]  what the switch script runs between aos9-down and aos9-up (the kernels must be
-#            down): the layout made the one the target home knows, the homes renamed, ROOT/home pointed. exit 0
-#            done, 1 failed and everything put back, 3 failed and could not put everything back (each move listed).
+#            When flip fails it puts back what it had done (ROOT/home still the version there was, the layout and the
+#            registers as they were) and the switch script starts that version again (all had stopped cleanly); when
+#            it cannot put everything back, nothing is started (exit 1; the log lists each step).
+#   back [--write|--go] [--no-templates]  going back to ROOT/home-backup: templates --from-home
+#            ROOT/home-backup (not with --no-templates; a failure stops it, as in all), then the switch script as
+#            restart, with flip back: the two homes trade places -- home-backup gets the name home-<the day it was
+#            installed>, the one running now becomes home-backup, ROOT/home points at the first. Run it again to go
+#            forward again.
+#   all [--commit C] [--notes PATH] [--write|--go]  install, templates from home-new, restart
+#   migrate  moves the root into the layout the home ROOT/home leads to knows (above), the kernels stopped (refused,
+#            exit 1, while one is up or a process of a kernel's root still runs; --dry-run then only says so). Refused
+#            (exit 2) while ROOT/home leads to a home of the layout before 12-13: switch instead. When a step fails,
+#            or the check after the moves (as flip's) finds something wrong, what was done is put back (exit 1).
+#            Nothing to do: says so, exit 0.
+#   Both migrate and the switch (restart, back, all, flip) refuse at once (exit 2, nothing stopped or moved) while
+#            RUN holds anything that is no kernel root nor of a layout before (RUN/README ...), ROOT/var anything but
+#            pid files, log/ and old-homes/home-2*, or RUN/src, RUN/src-<k> is not a link exactly to that kernel's
+#            template folder: what they would leave behind, or a link they cannot tell is safe to take away.
+#   flip new|back  what the switch script runs between aos9-down and aos9-up (the kernels must be down): the layout
+#            made the one the target home knows, the homes renamed, ROOT/home pointed; then the check after the moves:
+#            RUN holds kernel roots only, each exec'd member in each register under RUN (one level down too) has its
+#            target there (a folder with .exec) not through anything in RUN that is no kernel root, each tool and hook
+#            path under ROOT in save.json is there, nothing left of the other layouts (ROOT/src, ROOT/var; ROOT/conf).
+#            When it is not so, all is put back as when a move fails. A target home of the layout before 12-13 (no
+#            "# layout:" line) is refused, exit 2: going back into that layout is not done any more.
+#            exit 0 done, 1 failed and everything put back, 3 failed and could not put everything back (each step
+#            listed), 2 bad use or refused before anything.
+#   The switch script, after aos9-up: kernel ls -l of each kernel and each kernel one level down (members still
+#            waking, sleeping, waited for up to 30 s); each member that is not running (nor only added) is said in an
+#            "error: NOT RUNNING" line, and the script exits 1.
 # env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (default the repo this script is in),
 #      AOS9_CWD (the eca's cwd when a kernel starts for the first time, written into the switch script; default the
 #      repo); AOS9_SWITCH_FAIL_AT=N (tests only: the N-th move of migrate or flip fails as if mv had failed)
@@ -99,26 +134,358 @@ for p in "$ROOT" "$RUN" "$REPO" "$CWD"; do
   case "$p" in *[[:space:]]*) die "$p: no white space in the root, run, repo or cwd" 2;; esac
 done
 ROOT=${ROOT%/}; RUN=${RUN%/}; LINK=$ROOT/home
-SRC=$ROOT/src; VAR=$ROOT/var; LOGD=$ROOT/var/log; OLDH=$ROOT/var/old-homes
+SWD=$ROOT/persist/company/switch       # the switch scripts and their logs
+CONF=$ROOT/conf                       # this layout: <k>.env and <k>/<template>
+OSRC=$ROOT/src; OVAR=$ROOT/var        # the layout of 12-13 (ROOT/src, ROOT/var); RUN/src* is the one before it
 NEWH=home-new; BAK=home-backup
-LAYOUT_MARK='# layout: src-var'     # a line of aos9-up in a home that knows ROOT/src and ROOT/var (12-13)
+UNDO=$ROOT/.switch-undo-$$            # what flip and migrate delete, and the registers as they were: kept here until
+                                      # all is done (put back from here on a failure), then deleted
+
+# ----- the helper in Python: the registers and save.json; the processes of the kernels' roots -----
+read -r -d '' PY <<'PYEOF'
+import json, os, re, shutil, sys
+
+
+def say(s):
+    print('aos9-switch: ' + s, flush=True)
+
+
+def kroots(run):
+    """The kernels' roots in RUN: folders (not links) with kernel/ in them."""
+    try:
+        names = sorted(os.listdir(run))
+    except OSError:
+        return []
+    return [os.path.join(run, n) for n in names
+            if not os.path.islink(os.path.join(run, n)) and os.path.isdir(os.path.join(run, n, 'kernel'))]
+
+
+def strings(x):
+    if isinstance(x, str):
+        return [x]
+    if isinstance(x, list):
+        return [s for v in x for s in strings(v)]
+    if isinstance(x, dict):
+        return [s for v in x.values() for s in strings(v)]
+    return []
+
+
+def fix(dry, undo, root, run, pairs):
+    """Every K/.../kernel/registry.json ("target", "cwd", "ns" of each entry) and K/.../agent/save.json ("tools",
+    "hooks", "llm", "cwd_set") under RUN's kernel roots: a path at or under an old place (pairs: old, new) becomes the
+    same path under the new place when something is there (dry: or at the old place). Applied: the file before is kept
+    in UNDO at its path under ROOT (a line "J<TAB><file><TAB><kept>" for the journal), then replaced whole (the new
+    text written in UNDO first, then moved over it); nothing else is written in the kernel's or the agent's folder."""
+    def mp(s):
+        for o, n in pairs:
+            if s == o or s.startswith(o + '/'):
+                t = n + s[len(o):]
+                return t if t != s and (os.path.lexists(t) or (dry and os.path.lexists(s))) else s
+        return s
+
+    def rw(x):
+        if isinstance(x, str):
+            return mp(x)
+        if isinstance(x, list):
+            return [rw(v) for v in x]
+        if isinstance(x, dict):
+            return {k: rw(v) for k, v in x.items()}
+        return x
+    files = []
+    for K in kroots(run):
+        for dp, _, fns in os.walk(K):
+            b = os.path.basename(dp)
+            if b == 'kernel' and 'registry.json' in fns:
+                files.append(('reg', os.path.join(dp, 'registry.json')))
+            elif b == 'agent' and 'save.json' in fns:
+                files.append(('save', os.path.join(dp, 'save.json')))
+    for kind, f in files:
+        try:
+            with open(f, 'rb') as fh:
+                raw = fh.read()
+            d = json.loads(raw.decode('utf-8'))
+        except (OSError, ValueError) as x:
+            say(f'warning: {f}: not read ({x}): left as it is')
+            continue
+        if not isinstance(d, dict):
+            continue
+        said = []
+        if kind == 'reg':
+            for i, e in d.items():
+                if not isinstance(e, dict):
+                    continue
+                for k in ('target', 'cwd', 'ns'):
+                    if k in e:
+                        v = rw(e[k])
+                        if v != e[k]:
+                            said.append(f'{i} {k}: {e[k]} -> {v}' if isinstance(v, str) else f'{i} {k}')
+                            e[k] = v
+        else:
+            for k in ('tools', 'hooks', 'llm', 'cwd_set'):
+                if k in d:
+                    v = rw(d[k])
+                    if v != d[k]:
+                        a, b = strings(d[k]), strings(v)
+                        ch = [(x, y) for x, y in zip(a, b) if x != y]
+                        said.append(f'{k}: {len(ch)} path(s), e.g. {ch[0][0]} -> {ch[0][1]}')
+                        d[k] = v
+        if not said:
+            continue
+        if dry:
+            for s in said:
+                say(f'would change {f}: {s}')
+            continue
+        ind = 1 if b'\n' in raw.strip() else None
+        try:
+            text = json.dumps(d, indent=ind, ensure_ascii=all(c < 128 for c in raw)).encode('utf-8')
+        except UnicodeEncodeError:
+            text = json.dumps(d, indent=ind, ensure_ascii=True).encode('utf-8')
+        rel = f[len(root) + 1:] if f.startswith(root + '/') else f.lstrip('/')
+        kept, tmp = os.path.join(undo, rel), os.path.join(undo, '.new', rel)
+        try:
+            os.makedirs(os.path.dirname(kept), exist_ok=True)
+            os.makedirs(os.path.dirname(tmp), exist_ok=True)
+            shutil.copy2(f, kept)
+            with open(tmp, 'wb') as fh:
+                fh.write(text)
+            os.chmod(tmp, os.stat(f).st_mode & 0o7777)
+            try:
+                os.replace(tmp, f)
+            except OSError:      # another file system: written over in place (the one before is kept)
+                shutil.copyfile(tmp, f)
+                os.unlink(tmp)
+        except OSError as x:
+            for p in (tmp, kept):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+            print(f'error: aos9-switch: cannot write {f}: {x}', flush=True)
+            return 1
+        print(f'J\t{f}\t{kept}', flush=True)
+        for s in said:
+            say(f'changed {f}: {s}')
+    return 0
+
+
+def scan(run, mode):
+    """Processes with a kernel's root K under RUN in their command line (as aos9-down's pgrep -f K, but K as a whole
+    path: not RUN/main in RUN/main2) or AOS_PROC_SELF at or under K, but this one and the ones it runs under: "pid<TAB>the first 100 characters of the command line".
+    mode left: not the kernels (<a home>/bin/kernel K, K exactly), nor the eca screens of agents under K (tmux -L
+    aos-eca-... with K in its command line), nor what runs under either -- what aos9-down would leave running; mode all: every one."""
+    ks = kroots(run)
+    rks = {os.path.realpath(k) for k in ks}
+    info = {}
+    for p in os.listdir('/proc'):
+        if not p.isdigit():
+            continue
+        try:
+            with open(f'/proc/{p}/stat', 'rb') as fh:
+                st = fh.read().decode('latin-1')
+            f = st[st.rindex(')') + 2:].split()
+            with open(f'/proc/{p}/cmdline', 'rb') as fh:
+                raw = fh.read()
+        except (OSError, ValueError, IndexError):
+            continue
+        av = [a.decode('utf-8', 'replace') for a in (raw[:-1] if raw.endswith(b'\0') else raw).split(b'\0')] if raw else []
+        env = None
+        try:
+            with open(f'/proc/{p}/environ', 'rb') as fh:
+                for kv in fh.read().split(b'\0'):
+                    if kv.startswith(b'AOS_PROC_SELF='):
+                        env = kv[len(b'AOS_PROC_SELF='):].decode('utf-8', 'replace')
+                        break
+        except OSError:
+            pass
+        info[int(p)] = (f[0], int(f[1]), av, env)
+    me, q = set(), os.getpid()
+    while q in info and q not in me:
+        me.add(q)
+        q = info[q][1]
+    kre = re.compile('(?:' + '|'.join(re.escape(k) for k in ks) + ')(?![^/\\s\'":;,=)])') if ks else None
+    roots = set()
+    for pid, (_, _, av, _) in info.items():
+        if len(av) >= 2 and av[-2].endswith('/bin/kernel') and (av[-1] in ks or os.path.realpath(av[-1]) in rks):
+            roots.add(pid)
+        if av and os.path.basename(av[0]) == 'tmux' and kre and kre.search(' '.join(av)) and \
+                any(a == '-L' and i + 1 < len(av) and av[i + 1].startswith('aos-eca-') for i, a in enumerate(av)):
+            roots.add(pid)      # an eca screen of an agent under K (its AOS_AGENT_SELF in the command line)
+
+    def under(pid):
+        n = 0
+        while pid in info and n < 500:
+            if pid in roots:
+                return True
+            pid, n = info[pid][1], n + 1
+        return False
+    for pid in sorted(info):
+        st, _, av, env = info[pid]
+        if pid in me or st == 'Z' or (mode == 'left' and under(pid)):
+            continue
+        line = ' '.join(av)
+        if (kre and kre.search(line)) or (env is not None and any(env == k or env.startswith(k + '/') for k in ks)):
+            print(f'{pid}\t{line[:100]}')
+    return 0
+
+
+def check(run, root, lay):
+    """After flip or migrate (before it says done): RUN holds kernel roots only; each exec'd member in each register
+    under RUN has a target that is there (a folder with .exec, or a program) and does not go through anything in RUN
+    that is no kernel root; each tool and hook path in save.json under ROOT is there likewise; ROOT/src and ROOT/var
+    gone (conf), ROOT/conf gone (srcvar). One "error:" line each thing that is not so; exit 1 when any."""
+    bad = []
+    ks = kroots(run)
+    kset = set(ks) | {os.path.realpath(k) for k in ks}
+    runs = {run, os.path.realpath(run)}
+    try:
+        for n in sorted(os.listdir(run)):
+            if os.path.join(run, n) not in kset:
+                bad.append(f'{os.path.join(run, n)} is in {run} and is no kernel root')
+    except OSError as x:
+        bad.append(f'{run}: {x}')
+
+    def via_run(p):
+        for r in runs:
+            if p.startswith(r + '/'):
+                return os.path.join(r, p[len(r) + 1:].split('/')[0]) not in kset
+        return False
+    for K in ks:
+        for dp, _, fns in os.walk(K):
+            b = os.path.basename(dp)
+            if b == 'kernel' and 'registry.json' in fns:
+                f = os.path.join(dp, 'registry.json')
+                try:
+                    with open(f, encoding='utf-8') as fh:
+                        d = json.load(fh)
+                except (OSError, ValueError) as x:
+                    bad.append(f'{f}: not read ({x})')
+                    continue
+                for i, e in (d.items() if isinstance(d, dict) else []):
+                    if not isinstance(e, dict) or e.get('kind') != 'exec':
+                        continue
+                    t = e.get('target')
+                    if not isinstance(t, str) or not t.startswith('/'):
+                        bad.append(f'{f}: {i}: no target')
+                    elif via_run(t):
+                        bad.append(f'{f}: {i}: its target {t} goes through something in {run} that is no kernel root')
+                    elif not os.path.exists(t):
+                        bad.append(f'{f}: {i}: its target {t} is not there')
+                    elif os.path.isdir(t) and not os.path.lexists(os.path.join(t, '.exec')):
+                        bad.append(f'{f}: {i}: its target {t} is a folder with no .exec')
+                    elif not os.path.isdir(t) and not os.access(t, os.X_OK):
+                        bad.append(f'{f}: {i}: its target {t} is no program')
+            elif b == 'agent' and 'save.json' in fns:
+                f = os.path.join(dp, 'save.json')
+                try:
+                    with open(f, encoding='utf-8') as fh:
+                        d = json.load(fh)
+                except (OSError, ValueError) as x:
+                    bad.append(f'{f}: not read ({x})')
+                    continue
+                if not isinstance(d, dict):
+                    continue
+                for k in ('tools', 'hooks'):
+                    for s in strings(d.get(k)):
+                        if s.startswith(root + '/') and (via_run(s) or not os.path.lexists(s)):
+                            bad.append(f'{f}: {k}: {s} ' + ('goes through something in RUN that is no kernel root'
+                                                            if via_run(s) else 'is not there'))
+    gone = {'conf': ('src', 'var'), 'srcvar': ('conf',)}.get(lay, ())
+    for n in gone:
+        if os.path.lexists(os.path.join(root, n)):
+            bad.append(f'{os.path.join(root, n)} is still there (the layout made has none)')
+    for s in bad:
+        print('error: aos9-switch: check after the moves: ' + s)
+    return 1 if bad else 0
+
+
+a = sys.argv[1:]
+if a[0] == 'fix':
+    sys.exit(fix(a[1] == '1', a[2], a[3], a[4], list(zip(a[5::2], a[6::2]))))
+if a[0] == 'check':
+    sys.exit(check(a[1], a[2], a[3]))
+sys.exit(scan(a[1], a[2]))
+PYEOF
 
 # ----- the layout -----
-# newlayout HOME-DIR: does that home know ROOT/src and ROOT/var?
-newlayout() { grep -q "^$LAYOUT_MARK" "$1/bin/aos9-up" 2>/dev/null; }
+# hlayout HOME-DIR: the layout that home knows: conf, srcvar (12-13) or old (before 12-13)
+hlayout() {
+  if grep -q '^# layout: conf' "$1/bin/aos9-up" 2>/dev/null; then echo conf
+  elif grep -q '^# layout: src-var' "$1/bin/aos9-up" 2>/dev/null; then echo srcvar
+  else echo old; fi
+}
+lname() { case $1 in conf) echo 'ROOT/conf, no pid files, switch logs in the switch folder';; srcvar) echo 'the one of 12-13: ROOT/src, ROOT/var';;
+  *) echo 'the one before 12-13: run/<k>.env, run/src ...';; esac; }
+# envdir LAYOUT: where <k>.env go; tdir LAYOUT K: the folder of kernel K's templates
+envdir() { case $1 in conf) echo "$CONF";; srcvar) echo "$OSRC";; *) echo "$RUN";; esac; }
+tdir() { case $1 in conf) echo "$CONF/$2";; srcvar) echo "$OSRC/$2";; *) if [ "$2" = main ]; then echo "$RUN/src"; else echo "$RUN/src-$2"; fi;; esac; }
 # kroot DIR: is it a kernel's root (it has kernel/)?
 kroot() { [ -d "$1/kernel" ] && [ ! -L "$1" ]; }
-# legacy: what of the layout before is in RUN, one path a line
+# legacy: the template folders of the layout before 12-13 in RUN (RUN/src, RUN/src-<k>: real folders), one a line
 legacy() {
   local p n
-  for p in "$RUN"/*.env "$RUN"/*.pid "$RUN"/switch-*; do [ -f "$p" ] && [ ! -L "$p" ] && echo "$p"; done
   for p in "$RUN"/src "$RUN"/src-*; do
     n=${p##*/}; [ -d "$p" ] && [ ! -L "$p" ] && ! kroot "$p" || continue
     [ "$n" = src ] || [ -n "${n#src-}" ] && echo "$p"
   done
 }
-# newstuff: what of this layout is in ROOT/src (env files, template folders), one path a line
-newstuff() { local p; for p in "$SRC"/*; do [ -e "$p" ] && echo "$p"; done; }
+# tfolders: every template folder of a kernel, wherever it is, one "kernel<TAB>folder" a line
+tfolders() {
+  local p n
+  while IFS= read -r p; do n=${p##*/}; if [ "$n" = src ]; then printf 'main\t%s\n' "$p"; else printf '%s\t%s\n' "${n#src-}" "$p"; fi; done < <(legacy)
+  for p in "$OSRC"/*/ "$CONF"/*/; do p=${p%/}; [ -d "$p" ] && [ ! -L "$p" ] && printf '%s\t%s\n' "${p##*/}" "$p"; done
+}
+# compat: what is at RUN/src, RUN/src-<k> and is neither a kernel root nor a folder of the layout before, one
+# "path<TAB>ok|bad<TAB>its link target or why" a line; ok = a link leading exactly to that kernel's template folder in
+# ROOT/conf or ROOT/src (put by hand on 12-13 so the registers' old paths still led somewhere)
+compat() {
+  local p n k t w ok
+  for p in "$RUN"/src "$RUN"/src-*; do
+    { [ -e "$p" ] || [ -L "$p" ]; } || continue
+    kroot "$p" && continue
+    [ -d "$p" ] && [ ! -L "$p" ] && continue
+    n=${p##*/}; k=main; [ "$n" = src ] || k=${n#src-}; [ -n "$k" ] || continue
+    if [ -L "$p" ]; then
+      t=$(readlink "$p"); ok=
+      for w in "$CONF/$k" "$OSRC/$k"; do
+        [ -d "$w" ] && [ ! -L "$w" ] || continue
+        { [ "$t" = "$w" ] || [ "$(realpath -e -- "$p" 2>/dev/null)" = "$(realpath -e -- "$w")" ]; } && ok=1
+      done
+      if [ -n "$ok" ]; then printf '%s\tok\t%s\n' "$p" "$t"
+      else printf '%s\tbad\ta link to %s, not to the template folder %s or %s\n' "$p" "$t" "$CONF/$k" "$OSRC/$k"; fi
+    else printf '%s\tbad\tnot a link (a %s) and no template folder\n' "$p" "$(stat -c %F -- "$p" 2>/dev/null)"; fi
+  done
+}
+# stray: what a move into this layout or that of 12-13 would leave where nothing may stay, said as one text ("" when
+# none): in RUN anything but kernel roots and what the layouts before put there; in ROOT/var anything but pid files,
+# log/ (files) and old-homes/ (home-2* folders)
+stray() {
+  local p e out=
+  for p in "$RUN"/* "$RUN"/.[!.]*; do
+    { [ -e "$p" ] || [ -L "$p" ]; } || continue; kroot "$p" && continue
+    case "${p##*/}" in
+      *.env|*.pid|switch-*) [ -f "$p" ] && [ ! -L "$p" ] && continue;;
+      src|src-?*) continue;;       # a folder of the layout before, or a link compat says about
+    esac
+    out="$out${out:+; }$p"
+  done
+  if [ -d "$OVAR" ]; then
+    for p in "$OVAR"/* "$OVAR"/.[!.]*; do
+      { [ -e "$p" ] || [ -L "$p" ]; } || continue
+      case "${p##*/}" in
+        *.pid) [ -f "$p" ] && [ ! -L "$p" ] && continue;;
+        log) if [ -d "$p" ] && [ ! -L "$p" ]; then
+               for e in "$p"/* "$p"/.[!.]*; do { [ -e "$e" ] || [ -L "$e" ]; } || continue; [ -f "$e" ] && [ ! -L "$e" ] || out="$out${out:+; }$e"; done; continue; fi;;
+        old-homes) if [ -d "$p" ] && [ ! -L "$p" ]; then
+               for e in "$p"/* "$p"/.[!.]*; do { [ -e "$e" ] || [ -L "$e" ]; } || continue
+                 case "${e##*/}" in home-2*) [ -d "$e" ] && [ ! -L "$e" ] && continue;; esac; out="$out${out:+; }$e"; done; continue; fi;;
+      esac
+      out="$out${out:+; }$p"
+    done
+  fi
+  printf '%s' "$out"
+}
+# compat_bad: the lines of compat that are bad, said as one text ("" when none)
+compat_bad() { compat | awk -F'\t' '$2 == "bad" { printf "%s%s: %s", (n++ ? "; " : ""), $1, $3 }'; }
 # oldhomes CUR: ROOT/home-* folders that are not CUR, home-backup or home-new
 oldhomes() {
   local p n
@@ -149,8 +516,22 @@ isinstall() {
   grep -q '^commit ' "$1/doc/installed-from" 2>/dev/null || m="$m doc/installed-from"
   echo "${m# }"
 }
-# kernels_up: the kernels under RUN that are up (one "name (why)" a line): their socket answers state running, or the
-# pid in its pid file (ROOT/var/<k>.pid, or RUN/<k>.pid of the layout before) is alive
+# kpid K: the pid of the kernel running on the root K: a process whose command line ends with <a home>/bin/kernel and
+# then K exactly (or the same folder by its real path) -- not a process that only has K somewhere in its command line
+kpid() {
+  local p n rk av; rk=$(realpath -m -- "$1")
+  for p in $(pgrep -f -- '/bin/kernel' 2>/dev/null); do
+    mapfile -d '' -t av 2>/dev/null < "/proc/$p/cmdline" || continue
+    n=${#av[@]}; [ "$n" -ge 2 ] || continue
+    case "${av[n-2]}" in */bin/kernel) ;; *) continue;; esac
+    [ "${av[n-1]}" = "$1" ] || [ "$(realpath -m -- "${av[n-1]}")" = "$rk" ] || continue
+    grep -q '^[^)]*) Z' "/proc/$p/stat" 2>/dev/null && continue
+    echo "$p"; return 0
+  done
+  return 1
+}
+# kernels_up: the kernels under RUN that are up (one "name (why)" a line): their socket answers state running, their
+# kernel process runs (kpid), or the pid in a pid file of an older layout (ROOT/var/<k>.pid, RUN/<k>.pid) is alive
 kernels_up() {
   local K n pid f
   for K in "$RUN"/*/; do
@@ -159,16 +540,31 @@ kernels_up() {
        && [ "$(timeout -k 1 5 "$LINK/bin/aos" req "$K" state </dev/null 2>/dev/null | head -n 1)" = running ]; then
       echo "$n (it answers state: running)"; continue
     fi
-    for f in "$VAR/$n.pid" "$RUN/$n.pid"; do
+    pid=$(kpid "$K") && { echo "$n (its kernel runs: pid $pid)"; continue; }
+    for f in "$OVAR/$n.pid" "$RUN/$n.pid"; do
       pid=$(head -n 1 "$f" 2>/dev/null) || continue
       case "$pid" in ''|*[!0-9]*) continue;; esac
       kill -0 "$pid" 2>/dev/null && grep -qF -- "$K" "/proc/$pid/cmdline" 2>/dev/null && { echo "$n (pid $pid in $f runs)"; break; }
     done
   done
 }
+# downcheck WHAT: refused (exit 1) while a kernel is up or any process of a kernel's root runs (it could write its
+# register or save.json again); --dry-run: only says so
+downcheck() {
+  local why busy
+  why=$(kernels_up | tr '\n' ';' | sed 's/;$//')
+  busy=$(python3 -c "$PY" scan "$RUN" all 2>/dev/null | cut -f1 | tr '\n' ' ' | sed 's/ $//')
+  [ -z "$why$busy" ] && return 0
+  local m=
+  [ -z "$why" ] || m="kernels are up: $why"
+  [ -z "$busy" ] || m="$m${m:+; }processes of the kernel roots still run (pid $busy)"
+  if [ -n "$DRY" ]; then say "would be refused now: $m -- $1 only while they are all down (aos9-down)"; return 0; fi
+  die "$m -- $1 only while they are all down (aos9-down)"
+}
 
-# ----- moves that can be put back -----
-J=(); NMV=0     # J: what was done, newest last: "mv<TAB>from<TAB>to", "mkdir<TAB>dir", "rmdir<TAB>dir", "ln<TAB>old target"
+# ----- steps that can be put back -----
+J=(); NMV=0; DELS=()   # J: what was done, newest last: "mv<TAB>from<TAB>to", "mkdir<TAB>dir", "rmdir<TAB>dir",
+                       # "ln<TAB>old target", "unlink<TAB>link<TAB>its target", "file<TAB>file<TAB>the one before"
 mkd() {   # mkd DIR: makes DIR and the folders above it that are missing, each written down
   [ -d "$1" ] && return 0
   mkd "$(dirname "$1")" || return 1
@@ -177,21 +573,33 @@ mkd() {   # mkd DIR: makes DIR and the folders above it that are missing, each w
   J+=("mkdir"$'\t'"$1")
 }
 GONE=" "         # --dry-run: what the moves said so far would have taken away (a later move may go there)
-mvj() {   # mvj FROM TO: mv, written down; refused when TO is there
+mvj() {   # mvj FROM TO [quiet]: mv, written down; refused when TO is there
   if { [ -e "$2" ] || [ -L "$2" ]; } && ! { [ -n "$DRY" ] && case "$GONE" in *" $2 "*) true;; *) false;; esac; }; then
     echo "error: aos9-switch: $2 is there already: $1 not moved onto it"; return 1
   fi
-  if [ -n "$DRY" ]; then GONE="$GONE$1 "; say "would move $1 -> $2"; return 0; fi
+  if [ -n "$DRY" ]; then GONE="$GONE$1 "; [ -n "${3:-}" ] || say "would move $1 -> $2"; return 0; fi
   mkd "$(dirname "$2")" || return 1
   NMV=$((NMV+1))
   if [ "${AOS9_SWITCH_FAIL_AT:-}" = "$NMV" ]; then echo "error: aos9-switch: mv $1 $2 failed (made to fail: AOS9_SWITCH_FAIL_AT=$NMV)"; return 1; fi
   mv -T -- "$1" "$2" || { echo "error: aos9-switch: mv $1 $2 failed"; return 1; }
-  J+=("mv"$'\t'"$1"$'\t'"$2"); say "moved $1 -> $2"
+  J+=("mv"$'\t'"$1"$'\t'"$2"); [ -n "${3:-}" ] || say "moved $1 -> $2"
+}
+dropj() { # dropj PATH WHAT: to be deleted once all is done (moved into UNDO until then); said first
+  local to=$UNDO/${1#"$ROOT"/}
+  if [ -n "$DRY" ]; then say "would delete $1 ($2)"; GONE="$GONE$1 "; return 0; fi
+  say "deleting $1 ($2): moved out of the way first, deleted once all else is done"
+  mvj "$1" "$to" quiet || return 1
+  DELS+=("$1")
 }
 rmdj() {  # rmdj DIR: rmdir an emptied folder, written down
   [ -n "$DRY" ] && return 0
   rmdir -- "$1" || { echo "error: aos9-switch: rmdir $1 failed"; return 1; }
   J+=("rmdir"$'\t'"$1")
+}
+rmlj() {  # rmlj LINK TARGET: rm a link, written down
+  if [ -n "$DRY" ]; then say "would take away the link $1 -> $2 (the registers are made to lead to the template folder itself)"; return 0; fi
+  rm -f -- "$1" || { echo "error: aos9-switch: cannot take away the link $1"; return 1; }
+  J+=("unlink"$'\t'"$1"$'\t'"$2"); say "took away the link $1 -> $2"
 }
 lnj() {   # lnj NAME: point LINK at NAME, written down
   local was; was=$(readlink "$LINK")
@@ -208,94 +616,164 @@ undo() {  # puts back what J says, newest first; 1 when something could not be p
     case "$a" in
       mv) c=${b#*$'\t'}; b=${b%%$'\t'*}
           if mv -T -- "$c" "$b"; then say "put back $c -> $b"; else echo "error: aos9-switch: cannot put back $c -> $b"; bad=1; fi;;
-      mkdir) rmdir -- "$b" 2>/dev/null || { echo "error: aos9-switch: cannot take away the folder $b it made"; bad=1; };;
+      mkdir) case "$b" in "$UNDO"|"$UNDO"/*) continue;; esac     # UNDO itself goes whole below
+             rmdir -- "$b" 2>/dev/null || { echo "error: aos9-switch: cannot take away the folder $b it made"; bad=1; };;
       rmdir) mkdir -- "$b" || { echo "error: aos9-switch: cannot make $b again"; bad=1; };;
       ln) if ln -sfn -- "$b" "$LINK"; then say "pointed $LINK at $b again"; else echo "error: aos9-switch: cannot point $LINK at $b again"; bad=1; fi;;
+      unlink) c=${b#*$'\t'}; b=${b%%$'\t'*}
+          if ln -s -- "$c" "$b"; then say "made the link $b -> $c again"; else echo "error: aos9-switch: cannot make the link $b -> $c again"; bad=1; fi;;
+      file) c=${b#*$'\t'}; b=${b%%$'\t'*}
+          if mv -f -- "$c" "$b"; then say "put back $b as it was"; else echo "error: aos9-switch: cannot put back $b (the one before is $c)"; bad=1; fi;;
     esac
   done
-  J=(); return $bad
+  # all put back: what is left in UNDO (empty folders, the new texts not used) goes; else it stays for a person
+  [ $bad = 0 ] && rm -rf -- "$UNDO"
+  J=(); DELS=(); return $bad
+}
+# finish: all went well: UNDO (what was moved there to be deleted, the registers as they were) is deleted, each
+# thing deleted said
+finish() {
+  local p
+  J=()
+  [ -d "$UNDO" ] || return 0
+  for p in "${DELS[@]}"; do say "deleted $p"; done
+  rm -rf -- "$UNDO" 2>/dev/null || say "warning: cannot delete all of $UNDO (what is left is there; delete it yourself)"
+  DELS=()
 }
 
-# to_new CUR: moves the layout before into this one (each old home, not CUR, into var/old-homes); 1 = failed
-to_new() {
-  local cur=$1 p n k e
-  while IFS= read -r p; do
-    n=${p##*/}
-    case "$n" in
-      *.env) mvj "$p" "$SRC/$n" || return 1;;
-      *.pid) mvj "$p" "$VAR/$n" || return 1;;
-      switch-*) mvj "$p" "$LOGD/$n" || return 1;;
-      src|src-*)
-        k=main; [ "$n" = src ] || k=${n#src-}
-        if [ ! -e "$SRC/$k" ] && [ ! -L "$SRC/$k" ]; then mvj "$p" "$SRC/$k" || return 1
-        else
-          for e in "$p"/* "$p"/.[!.]* "$p"/..?*; do { [ -e "$e" ] || [ -L "$e" ]; } || continue; mvj "$e" "$SRC/$k/${e##*/}" || return 1; done
-          rmdj "$p" || return 1
-        fi;;
+# fixpaths LAYOUT: the paths to a template folder at a place of another layout, in the registers and save.json under
+# RUN, made its place in LAYOUT (each kernel's folder: RUN/src or RUN/src-<k>, ROOT/src/<k>, ROOT/conf/<k>)
+fixpaths() {
+  local to=$1 k p o d names=" " a=() out rc line
+  pairadd() { a+=("$1" "$2"); local ro rd; ro=$(realpath -m -- "$(dirname "$1")")/${1##*/}; rd=$(realpath -m -- "$(dirname "$2")")/${2##*/}
+    [ "$ro" = "$1" ] && [ "$rd" = "$2" ] || a+=("$ro" "$rd"); }
+  for p in "$OSRC"/*/ "$CONF"/*/; do p=${p%/}; [ -d "$p" ] && [ ! -L "$p" ] && names="$names${p##*/} "; done
+  for p in "$RUN"/src "$RUN"/src-*; do
+    { [ -e "$p" ] || [ -L "$p" ]; } && ! kroot "$p" || continue
+    k=${p##*/}; if [ "$k" = src ]; then k=main; else k=${k#src-}; fi
+    [ -n "$k" ] && names="$names$k "
+  done
+  for k in $(printf '%s\n' $names | sort -u); do
+    d=$(tdir "$to" "$k")
+    for o in "$(tdir old "$k")" "$OSRC/$k" "$CONF/$k"; do [ "$o" = "$d" ] || pairadd "$o" "$d"; done
+  done
+  [ ${#a[@]} -gt 0 ] || return 0
+  out=$(python3 -c "$PY" fix "${DRY:-0}" "$UNDO" "$ROOT" "$RUN" "${a[@]}" 2>&1); rc=$?
+  while IFS= read -r line; do
+    case "$line" in J$'\t'*) J+=("file"$'\t'"${line#J$'\t'}");; '') ;; *) printf '%s\n' "$line";; esac
+  done <<< "$out"
+  return $rc
+}
+
+# relayout LAYOUT CUR: the root made LAYOUT (see the head of this file); CUR: the home running (kept); 1 = failed
+relayout() {
+  local to=$1 cur=$2 p k d e st t l
+  l=$(compat)      # each list is taken whole before anything moves
+  while IFS=$'\t' read -r p st t; do [ "$st" = ok ] && { rmlj "$p" "$t" || return 1; }; done <<< "$l"
+  d=$(envdir "$to")
+  for p in "$RUN"/*.env "$OSRC"/*.env "$CONF"/*.env; do
+    [ -f "$p" ] && [ ! -L "$p" ] && [ "$(dirname "$p")" != "$d" ] || continue
+    mvj "$p" "$d/${p##*/}" || return 1
+  done
+  l=$(tfolders)
+  while IFS=$'\t' read -r k p; do
+    [ -n "$p" ] || continue
+    d=$(tdir "$to" "$k"); [ "$p" = "$d" ] && continue
+    if { [ ! -e "$d" ] && [ ! -L "$d" ]; } || { [ -n "$DRY" ] && case "$GONE" in *" $d "*) true;; *) false;; esac; }; then
+      mvj "$p" "$d" || return 1
+    else    # that kernel's templates are there already: the ones here go in beside them (names kept)
+      for e in "$p"/* "$p"/.[!.]* "$p"/..?*; do { [ -e "$e" ] || [ -L "$e" ]; } || continue; mvj "$e" "$d/${e##*/}" || return 1; done
+      rmdj "$p" || return 1
+    fi
+  done <<< "$l"
+  for p in "$OSRC"/* "$OSRC"/.[!.]* "$CONF"/* "$CONF"/.[!.]*; do    # anything else people put in ROOT/src, ROOT/conf
+    { [ -e "$p" ] || [ -L "$p" ]; } || continue
+    [ -d "$p" ] && [ ! -L "$p" ] && continue
+    case "$p" in *.env) [ -f "$p" ] && [ ! -L "$p" ] && continue;; esac
+    case $to in conf) d=$CONF;; srcvar) d=$OSRC;; *) say "warning: $p: left there (not a <kernel>.env nor a template folder: the layout before 12-13 has no place for it)"; continue;; esac
+    [ "$(dirname "$p")" = "$d" ] || { mvj "$p" "$d/${p##*/}" || return 1; }
+  done
+  for p in "$RUN"/*.pid "$OVAR"/*.pid; do
+    [ -f "$p" ] && [ ! -L "$p" ] || continue
+    case $to in
+      conf) dropj "$p" "a pid file: this layout keeps none" || return 1;;
+      srcvar) [ "$(dirname "$p")" = "$OVAR" ] || { mvj "$p" "$OVAR/${p##*/}" || return 1; };;
+      *) [ "$(dirname "$p")" = "$RUN" ] || { mvj "$p" "$RUN/${p##*/}" || return 1; };;
     esac
-  done < <(legacy)
-  while IFS= read -r p; do mvj "$p" "$OLDH/${p##*/}" || return 1; done < <(oldhomes "$cur")
-  return 0
+  done
+  for p in "$RUN"/switch-* "$OVAR"/log/* "$OVAR"/log/.[!.]*; do
+    [ -f "$p" ] && [ ! -L "$p" ] || continue
+    mvj "$p" "$SWD/${p##*/}" || return 1
+  done
+  # the old homes kept in ROOT/var/old-homes (home-2* folders only, stray made sure) go, the folder whole; any other
+  # ROOT/home-* is only said (not deleted)
+  if [ -d "$OVAR/old-homes" ] && [ ! -L "$OVAR/old-homes" ]; then
+    dropj "$OVAR/old-homes" "the homes kept from the layout before 12-13: $(cd "$OVAR/old-homes" && ls -A | tr '\n' ' ' | sed 's/ $//')" || return 1
+  fi
+  l=$(oldhomes "$cur")
+  while IFS= read -r p; do [ -z "$p" ] || say "left $p there: a home-* that is not the one running, home-backup nor home-new (not deleted)"; done <<< "$l"
+  if [ -z "$DRY" ]; then
+    for p in "$OVAR/log" "$OVAR/old-homes" "$OVAR"; do
+      [ -d "$p" ] && [ ! -L "$p" ] && [ -z "$(ls -A "$p")" ] && { rmdj "$p" || return 1; }
+    done
+    for p in "$OSRC" "$CONF"; do
+      [ "$p" = "$(envdir "$to")" ] && continue
+      [ -d "$p" ] && [ ! -L "$p" ] && [ -z "$(ls -A "$p")" ] && { rmdj "$p" || return 1; }
+    done
+  fi
+  fixpaths "$to"
 }
-# to_old: the other way, for a home of the layout before: ROOT/src/<k>.env -> RUN/<k>.env, ROOT/src/main -> RUN/src,
-# ROOT/src/<k> -> RUN/src-<k>, ROOT/var/<k>.pid -> RUN/<k>.pid (aos9-down takes them away: seldom any); the logs
-# and old homes stay in var
-to_old() {
-  local p n
-  for p in "$VAR"/*.pid; do [ -f "$p" ] || continue; mvj "$p" "$RUN/${p##*/}" || return 1; done
-  while IFS= read -r p; do
-    n=${p##*/}
-    if [ -f "$p" ] && [ "${n%.env}" != "$n" ]; then mvj "$p" "$RUN/$n" || return 1
-    elif [ -d "$p" ] && [ ! -L "$p" ]; then
-      if [ "$n" = main ]; then mvj "$p" "$RUN/src" || return 1; else mvj "$p" "$RUN/src-$n" || return 1; fi
-    else say "warning: $p: not moved back (not a <kernel>.env nor a template folder)"; fi
-  done < <(newstuff)
-  if [ -d "$SRC" ] && [ -z "$(ls -A "$SRC")" ]; then rmdj "$SRC" || return 1; fi
-  return 0
-}
-# leftover: say what in RUN is no kernel root (after the moves)
+# leftover LAYOUT: say what is left where that layout has nothing (after the moves)
 leftover() {
   local p
   for p in "$RUN"/* "$RUN"/.[!.]*; do
     { [ -e "$p" ] || [ -L "$p" ]; } || continue; kroot "$p" && continue
+    case $1 in old) case "${p##*/}" in *.env|*.pid|src|src-*) continue;; esac;; esac
     say "warning: $p is in $RUN and is no kernel root: left there (move it yourself)"
   done
+  [ "$1" = srcvar ] && return 0
+  for p in "$OVAR" "$OSRC"; do [ -e "$p" ] && say "warning: $p is still there (what is in it is not of this layout): left there"; done
 }
-# delold: deletes the old homes (ROOT/var/old-homes/*: to_new moved them there); after all else is done
-delold() {
-  local p
-  for p in "$OLDH"/*; do
-    [ -e "$p" ] || [ -L "$p" ] || continue
-    if [ -n "$DRY" ]; then say "would delete $p"; continue; fi
-    rm -rf -- "$p" && say "deleted $p" || say "warning: cannot delete $p all (what is left is there)"
-  done
+
+# postcheck LAYOUT: what the moves left is checked (the "check" of the helper above); 1 = not so (then all is put back)
+postcheck() {
+  [ -n "$DRY" ] && return 0
+  python3 -c "$PY" check "$RUN" "$ROOT" "$1" && say "checked after the moves: $RUN has kernel roots only, each member's target in each register is there (with .exec), each tool and hook in save.json is there, nothing left of the other layouts"
 }
 
 s_migrate() {
-  local del= cur why
-  while [ $# -gt 0 ]; do case "$1" in --delete-old-homes) del=1; shift;; *) die "migrate: unknown argument $1" 2;; esac; done
+  local cur to why
+  [ $# -eq 0 ] || die "migrate: unknown argument $1" 2
   [ -d "$ROOT" ] || die "$ROOT is not a folder (the aos9 root)" 2
   cur=$(curhome) || die "$cur (migrate keeps the home ROOT/home leads to)" 2
-  if [ -z "$(legacy)" ] && [ -z "$(oldhomes "$cur")" ] && { [ -z "$del" ] || [ -z "$(ls -A "$OLDH" 2>/dev/null)" ]; }; then
-    say "nothing of the layout before in $ROOT: nothing to move"; leftover; return 0
+  to=$(hlayout "$ROOT/$cur")
+  [ "$to" != old ] || die "$LINK -> $cur, a version of the layout before 12-13: its aos9-up would find no <kernel>.env after the move (only main would start). Switch instead (aos9-switch install, then restart): the switch script moves the layout on the way" 2
+  why=$(compat_bad); [ -z "$why" ] || die "$why -- take it away or make it the right link first; nothing moved" 2
+  why=$(stray); [ -z "$why" ] || die "$why: would be left where this layout has nothing -- move it away first; nothing moved" 2
+  downcheck migrate
+  say "migrate: $LINK -> $cur, which knows $(lname "$to")"
+  if [ -n "$DRY" ]; then     # what it would do, said; nothing said: nothing to do
+    local out rc; out=$(relayout "$to" "$cur"); rc=$?
+    [ -z "$out" ] || printf '%s\n' "$out"
+    [ $rc = 0 ] || die "migrate would fail (the line above)"
+    if [ -z "$out" ]; then say "nothing to move in $ROOT: it is in that layout already"; else say "would be in the layout $LINK knows ($(lname "$to"))"; fi
+    return 0
   fi
-  newlayout "$ROOT/$cur" || die "$LINK -> $cur, a version of the layout before: its aos9-up would find no <kernel>.env after the move (only main would start). Switch instead (aos9-switch install, then restart): the switch script moves the layout on the way" 2
-  why=$(kernels_up); [ -z "$why" ] || die "kernels are up: $(printf '%s' "$why" | tr '\n' ';' | sed 's/;$//') -- migrate only while they are all down (aos9-down)"
-  if ! to_new "$cur"; then undo && die "migrate failed; what it had moved is back where it was"
-    die "migrate failed, and not all could be put back (each move is listed above)"; fi
-  [ -z "$del" ] || delold
-  [ -n "$DRY" ] || { rmdir -- "$OLDH" 2>/dev/null; leftover; }
-  say "$([ -n "$DRY" ] && echo 'would be' || echo now) in the layout of 12-13: $RUN has the kernels' roots only; templates and <kernel>.env in $SRC, pid files and logs in $VAR"
+  if ! { relayout "$to" "$cur" && postcheck "$to"; }; then undo && die "migrate failed; what it had done is back as it was"
+    die "migrate failed, and not all could be put back (each step is listed above)"; fi
+  if [ ${#J[@]} = 0 ] && [ ${#DELS[@]} = 0 ]; then say "nothing to move in $ROOT: it is in that layout already"; leftover "$to"; return 0; fi
+  finish; leftover "$to"
+  say "now in the layout $LINK knows ($(lname "$to"))"
 }
 
-# flip new|back [--delete-old-homes]; --check: only the checks that need no stopped kernel (the switch script's maker)
+# flip new|back; --check: only the checks that need no stopped kernel (the switch script's maker)
 s_flip() {
-  local to= del= check= cur tgt tday tname want why tmp
+  local to= check= cur tgt tday tname want why tmp
   while [ $# -gt 0 ]; do
     case "$1" in new|back) [ -z "$to" ] || die "flip takes new or back once" 2; to=$1; shift;;
-      --delete-old-homes) del=1; shift;; --check) check=1; shift;; *) die "flip: unknown argument $1" 2;; esac
+      --check) check=1; shift;; *) die "flip: unknown argument $1" 2;; esac
   done
-  [ -n "$to" ] || die "usage: aos9-switch flip new|back [--delete-old-homes]" 2
+  [ -n "$to" ] || die "usage: aos9-switch flip new|back" 2
   cur=$(curhome) || die "$cur" 2
   case "$cur" in "$NEWH"|"$BAK") die "$LINK -> $cur: point it at a home-<date> first (ln -sfn by hand), then switch" 2;; esac
   if [ $to = new ]; then tgt=$NEWH; else tgt=$BAK; fi
@@ -303,35 +781,31 @@ s_flip() {
     || die "no folder $ROOT/$tgt$([ $to = new ] && echo ' (install first: aos9-switch install)' || echo ' (nothing to go back to)')" 2
   if [ -d "$ROOT/$tgt" ]; then
     why=$(isinstall "$ROOT/$tgt"); [ -z "$why" ] || die "$ROOT/$tgt is not a whole install (no $why)" 2
-    tday=$(instday "$ROOT/$tgt"); newlayout "$ROOT/$tgt" && want=new || want=old
-  else tday=$(date +%Y%m%d); want=new; fi
+    tday=$(instday "$ROOT/$tgt"); want=$(hlayout "$ROOT/$tgt")
+  else tday=$(date +%Y%m%d); want=conf; fi
+  [ "$want" != old ] || die "$ROOT/$tgt is a version of the layout before 12-13 (its aos9-up has no \"# layout:\" line): switching to it is not done any more (12-13 evening; nothing stopped). Install a newer one (aos9-switch install --commit <C>) and restart to it" 2
   tname=home-$tday
-  if [ "$tname" != "$cur" ] && { [ -e "$ROOT/$tname" ] || [ -L "$ROOT/$tname" ]; } \
-     && ! { [ $want = new ] && oldhomes "$cur" | grep -qxF -- "$ROOT/$tname"; }; then   # an old home is moved away first
+  if [ "$tname" != "$cur" ] && { [ -e "$ROOT/$tname" ] || [ -L "$ROOT/$tname" ]; }; then
     die "$ROOT/$tgt would become $tname, but $ROOT/$tname is there already (not the one running): move it away first" 2
   fi
+  why=$(compat_bad); [ -z "$why" ] || die "$why -- take it away or make it the right link first (a switch takes the right ones away); nothing stopped" 2
+  why=$(stray); [ -z "$why" ] || die "$why: would be left where the layout of $tgt has nothing (it is no kernel root nor anything of a layout before) -- move it away first; nothing stopped" 2
   [ -n "$check" ] && return 0
-  why=$(kernels_up); [ -z "$why" ] || die "kernels are up: $(printf '%s' "$why" | tr '\n' ';' | sed 's/;$//') -- flip only while they are all down (aos9-down)"
-  say "flip $to: $LINK -> $cur now; $tgt (installed $tday) becomes $tname; the layout made the one $tgt knows ($([ $want = new ] && echo 'ROOT/src, ROOT/var' || echo 'the one before: run/<k>.env, run/src ...'))"
-  if [ $want = new ]; then to_new "$cur"; else to_old; fi && {
+  [ -n "${NODOWNCHECK:-}" ] || downcheck flip
+  say "flip $to: $LINK -> $cur now; $tgt (installed $tday) becomes $tname; the layout made the one $tgt knows ($(lname "$want"))"
+  relayout "$want" "$cur" && {
     if [ $to = new ]; then
-      { [ ! -d "$ROOT/$BAK" ] || mvj "$ROOT/$BAK" "$VAR/home-backup.drop-$$"; } && mvj "$ROOT/$cur" "$ROOT/$BAK" && mvj "$ROOT/$NEWH" "$ROOT/$tname"
+      { [ ! -d "$ROOT/$BAK" ] || dropj "$ROOT/$BAK" "the home-backup before: two versions back now"; } && mvj "$ROOT/$cur" "$ROOT/$BAK" && mvj "$ROOT/$NEWH" "$ROOT/$tname"
     else
       tmp=$ROOT/.home-swap-$$
       mvj "$ROOT/$cur" "$tmp" && mvj "$ROOT/$BAK" "$ROOT/$tname" && mvj "$tmp" "$ROOT/$BAK"
-    fi; } && lnj "$tname"
+    fi; } && lnj "$tname" && postcheck "$want"
   if [ $? != 0 ]; then
     if undo; then echo "error: aos9-switch: flip $to failed; everything is back as it was ($LINK -> $(readlink "$LINK"))"; exit 1; fi
-    echo "error: aos9-switch: flip $to failed, and not all could be put back (each move is listed above; $LINK -> $(readlink "$LINK"))"; exit 3
+    echo "error: aos9-switch: flip $to failed, and not all could be put back (each step is listed above; $LINK -> $(readlink "$LINK"))"; exit 3
   fi
-  if [ -z "$DRY" ]; then
-    [ ! -e "$VAR/home-backup.drop-$$" ] || { rm -rf -- "$VAR/home-backup.drop-$$" && say "deleted the home-backup before (it was two versions back)" \
-      || say "warning: cannot delete all of $VAR/home-backup.drop-$$ (the home-backup before): what is left is there"; }
-  fi
-  [ -z "$del" ] || delold
-  [ -n "$DRY" ] || rmdir -- "$OLDH" 2>/dev/null
-  [ $want = new ] && [ -z "$DRY" ] && leftover
-  say "flip $to done: $LINK -> $tname$([ -d "$ROOT/$BAK" ] && echo "; $BAK: what ran before")"
+  [ -n "$DRY" ] || { finish; leftover "$want"; }
+  say "flip $to $([ -n "$DRY" ] && echo 'would be done' || echo done): $LINK -> $tname$([ -d "$ROOT/$BAK" ] && echo "; $BAK: what ran before")"
 }
 
 s_install() {   # sets NEW (the new home's name)
@@ -381,18 +855,16 @@ fromof() {
   else echo "not installed yet"; fi
 }
 
-# tparents: the folders templates are in: ROOT/src/<kernel>/, and in a root not migrated yet RUN/src/, RUN/src-<k>/
-tparents() {
-  local p
-  for p in "$SRC"/*/; do [ -d "$p" ] && echo "${p%/}"; done
-  while IFS= read -r p; do [ -d "$p" ] && echo "$p"; done < <(legacy)
-}
+# tparents: the folders templates are in: ROOT/conf/<kernel>/, and in a root not moved yet ROOT/src/<kernel>/,
+# RUN/src/, RUN/src-<k>/
+tparents() { local k p; while IFS=$'\t' read -r k p; do echo "$p"; done < <(tfolders); }
 
 s_mark() {
   [ $# -ge 2 ] && [ $# -le 3 ] || die "usage: aos9-switch mark <template> <src> [<notes>]" 2
-  local t=${1%/} src=$2 notes=${3:-} rest body
-  case "$t" in "$SRC"/[!.]*/[!.]*) ;; *) die "$t: a template is a folder $SRC/<kernel>/<name>" 2;; esac
-  case "${t#"$SRC"/}" in */*/*) die "$t: a template is a folder $SRC/<kernel>/<name>" 2;; esac
+  local t=${1%/} src=$2 notes=${3:-} body tp cur
+  cur=$(curhome 2>/dev/null) && [ "$(hlayout "$ROOT/$cur")" = srcvar ] && tp=$OSRC || tp=$CONF
+  case "$t" in "$tp"/[!.]*/[!.]*) ;; *) die "$t: a template is a folder $tp/<kernel>/<name>" 2;; esac
+  case "${t#"$tp"/}" in */*/*) die "$t: a template is a folder $tp/<kernel>/<name>" 2;; esac
   case "$t" in *.old-*|*.new-*) die "$t: an old copy is not a template" 2;; esac
   case "$src" in ''|*/*|.*) die "$src: <src> is the name of a folder in $LINK/src" 2;; esac
   case "$notes" in *$'\n'*) die "<notes> takes one line" 2;; esac
@@ -528,15 +1000,29 @@ s_templates() {
       bad=1
     done
   done < <(tparents)
-  [ $n -gt 0 ] || say "no template is marked ($SRC/<kernel>/<name>.from); nothing copied (aos9-switch mark <template> <src> [<notes>])"
+  [ $n -gt 0 ] || say "no template is marked ($CONF/<kernel>/<name>.from); nothing copied (aos9-switch mark <template> <src> [<notes>])"
   return $bad
 }
 
-# s_script new|back [--write|--go] [--delete-old-homes]: the switch script
+# preflight MODE WHAT: the processes aos9-down would leave running, said (read only); MODE go: refused, exit 1
+preflight() {
+  local l p c
+  l=$(python3 -c "$PY" scan "$RUN" left 2>/dev/null)
+  [ -n "$l" ] || return 0
+  say "warning: these are no kernel, and have a kernel's root under $RUN in their command line or env: aos9-down does not stop them and exits 1, and the switch script then stops at \"stopped, not switched\" (nothing is stopped here):"
+  while IFS=$'\t' read -r p c; do say "  pid $p: $c"; done <<< "$l"
+  if [ "$1" = go ]; then
+    die "$2 --go refused: stop the processes above first (kill <pid>; they are not ours to stop), then run it again; nothing written, nothing stopped"
+  fi
+}
+# swargs ARGS...: sets SWMODE (print, write or go) from a step's arguments; any other argument: exit 2
+swargs() { SWMODE=print; local a; for a in "$@"; do case "$a" in --write) SWMODE=write;; --go) SWMODE=go;; *) die "$STEP: unknown argument $a" 2;; esac; done; }
+
+# s_script new|back [--write|--go]: the switch script
 s_script() {
-  local to=$1 mode=print del= was tgt stamp sh log start back body fl; shift
+  local to=$1 mode=print was tgt stamp sh log start back body fl; shift
   while [ $# -gt 0 ]; do
-    case "$1" in --write) mode=write; shift;; --go) mode=go; shift;; --delete-old-homes) [ $to = new ] || die "back: no --delete-old-homes" 2; del=1; shift;;
+    case "$1" in --write) mode=write; shift;; --go) mode=go; shift;;
       *) die "$([ $to = new ] && echo restart || echo back): unknown argument $1" 2;; esac
   done
   if [ $to = new ]; then tgt=$NEWH; else tgt=$BAK; fi
@@ -544,12 +1030,12 @@ s_script() {
   was=$(readlink "$LINK")
   say "now: $LINK -> $was ($(fromof "$was"))"
   say "to:  $tgt ($(fromof "$tgt")), named home-$( [ -d "$ROOT/$tgt" ] && instday "$ROOT/$tgt" || date +%Y%m%d) when switched to; $was becomes $BAK"
-  stamp=$(date +%Y%m%d-%H%M%S); sh=$LOGD/switch-$stamp.sh
-  [ ! -e "$sh" ] || { sleep 1; stamp=$(date +%Y%m%d-%H%M%S); sh=$LOGD/switch-$stamp.sh; }
+  stamp=$(date +%Y%m%d-%H%M%S); sh=$SWD/switch-$stamp.sh
+  [ ! -e "$sh" ] || { sleep 1; stamp=$(date +%Y%m%d-%H%M%S); sh=$SWD/switch-$stamp.sh; }
   log=${sh%.sh}.log
   start="setsid -f bash $sh > $log 2>&1 < /dev/null"
   back="$SELF --root $ROOT --run $RUN back --go"     # after a back, the same line goes forward again
-  fl="flip $to${del:+ --delete-old-homes}"
+  fl="flip $to"
   q() { printf '%q' "$1"; }
   body=$(cat <<EOF
 #!/bin/bash
@@ -568,7 +1054,7 @@ if [ "\$rc" != 0 ]; then   # not all stopped: no switch, nothing started again (
   echo $(q "    AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") $(q "$LINK/bin/aos9-down")")
   echo '  then start again the version it still points at (the kernels that stopped come back with what they ran):'
   echo $(q "    AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD") $(q "$LINK/bin/aos9-up")")
-  echo $(q "  or switch again: $(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") $([ $to = new ] && echo "restart$([ -n "$del" ] && echo ' --delete-old-homes')" || echo back) --go")
+  echo $(q "  or switch again: $(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") $([ $to = new ] && echo restart || echo back) --go")
   date; echo "== stopped, not switched"; exit 1
 fi
 date; echo "== $fl"; $(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") $fl; rc=\$?; echo "rc=\$rc"
@@ -576,36 +1062,45 @@ ok=1
 if [ "\$rc" = 1 ]; then
   ok=; echo "error: not switched (all put back as it was); starting again the version there was: \$(readlink "\$AOS_HOME")"
 elif [ "\$rc" != 0 ]; then
-  echo "error: not switched, and not all could be put back (each move is listed above); nothing started. Put back by hand what the moves above did, then:"
+  echo "error: not switched, and not all could be put back (each step is listed above); nothing started. Put back by hand what the steps above did, then:"
   echo $(q "    AOS_HOME=$(q "$LINK") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD") $(q "$LINK/bin/aos9-up")")
   date; echo "== stopped, not switched"; exit 1
 else
   echo "== home -> \$(readlink "\$AOS_HOME")"; sed 's/^/   /' "\$AOS_HOME/doc/installed-from" 2>/dev/null || echo "   (no doc/installed-from in it)"
 fi
 echo "== up"; "\$AOS_HOME/bin/aos9-up"; urc=\$?; echo "rc=\$urc"
-echo "== the kernels one level down (members)"
-for r in "\$AOS9_RUN"/*/kernel/procs/*/kernel/registry.json; do
-  [ -f "\$r" ] || continue; m=\${r%/kernel/registry.json}
-  echo "--- \$m: kernel ls -l"; timeout -k 1 10 "\$AOS_HOME/bin/aos" req "\$m" kernel ls -l </dev/null 2>&1
+echo "== the members of each kernel and of each kernel one level down: each must be running"
+mb=0
+for m in "\$AOS9_RUN"/*/ "\$AOS9_RUN"/*/kernel/procs/*/; do
+  m=\${m%/}; [ -f "\$m/kernel/registry.json" ] || continue
+  i=0   # members still waking (sleeping) are waited for, 30 s at most
+  while :; do out=\$(timeout -k 1 10 "\$AOS_HOME/bin/aos" req "\$m" kernel ls -l </dev/null 2>&1)
+    printf '%s\n' "\$out" | awk -F'\t' '\$2 == "sleeping" { f = 1 } END { exit !f }' && [ \$i -lt 60 ] || break; sleep 0.5; i=\$((i+1)); done
+  echo "--- \$m: kernel ls -l"; printf '%s\n' "\$out"
+  nr=\$(printf '%s\n' "\$out" | awk -F'\t' 'NF >= 3 && \$2 != "running" && \$2 != "added"')
+  [ -z "\$nr" ] || { echo "error: NOT RUNNING after the switch, under \$m:"; printf '%s\n' "\$nr" | sed 's/^/   /'; mb=1; }
 done
+[ "\$mb" = 0 ] || echo "error: the switch is done, but not every member is running (the lines NOT RUNNING above); this script exits 1"
 # a proc that did not start again keeps links made with the real path of the home it last ran from (eca/.exec,
-# agent/mail/.exec): one into a home renamed or moved leads nowhere until that proc starts again
-bad=\$(find "\$AOS9_RUN" -xtype l \( -lname $(q "$ROOT/home-*") -o -lname $(q "$OLDH/*") \) 2>/dev/null | head -n 20)
+# agent/mail/.exec): one into a home renamed or deleted leads nowhere until that proc starts again
+bad=\$(find "\$AOS9_RUN" -xtype l -lname $(q "$ROOT/home-*") 2>/dev/null | head -n 20)
 [ -z "\$bad" ] || { echo "warning: links under \$AOS9_RUN into a home that is not there now (made again when that proc starts; until then mail to a stopped one fails):"; printf '%s\n' "\$bad" | sed 's/^/   /'; }
 date; echo "== done"
-[ -n "\$ok" ] && [ "\$urc" = 0 ]
+[ -n "\$ok" ] && [ "\$urc" = 0 ] && [ "\$mb" = 0 ]
 EOF
 )
   if [ -n "$DRY" ]; then
     case $mode in print) say "would print the switch script $sh (from $was to $tgt)";;
       write) say "would write $sh (from $was to $tgt)";; go) say "would write $sh (from $was to $tgt) and start it: $start";; esac
+    say "once aos9-down has stopped the kernels, flip $to would do this:"
+    ( NODOWNCHECK=1 s_flip "$to" )
     return 0
   fi
   if [ $mode = print ]; then
     say "the switch script, not written (--write writes it, --go writes and starts it): $sh"
     printf '%s\n' "$body"
   else
-    mkdir -p "$LOGD" || die "cannot make $LOGD"
+    mkdir -p "$SWD" || die "cannot make $SWD"
     printf '%s\n' "$body" > "$sh" && chmod 755 "$sh" || die "cannot write $sh"
     say "wrote $sh (from $was to $tgt)"
   fi
@@ -627,19 +1122,22 @@ case "$STEP" in
   templates) FH=; s_templates "$@" || exit 1;;
   restart) [ "${1:-}" = "$NEWH" ] && shift
     case "${1:-}" in home-*) die "restart goes to $ROOT/$NEWH only (install puts a new version there); to go back to $BAK: aos9-switch back" 2;; esac
+    swargs "$@"; s_flip new --check; preflight "$SWMODE" restart
     s_script new "$@";;
   back)
     na=(); nt=
     for a in "$@"; do case "$a" in --no-templates) nt=1;; *) na+=("$a");; esac; done
     s_flip back --check
+    swargs "${na[@]}"; preflight "$SWMODE" back
     if [ -z "$nt" ]; then FH=; s_templates --from-home "$ROOT/$BAK" || die "templates failed; nothing restarted (copy them yourself, or back --no-templates)"; fi
     s_script back "${na[@]}";;
   all)
     ia=(); ra=()
     while [ $# -gt 0 ]; do
       case "$1" in --commit|--notes) [ $# -ge 2 ] || die "$1 takes a value" 2; ia+=("$1" "$2"); shift 2;;
-        --write|--go|--delete-old-homes) ra+=("$1"); shift;; *) die "all: unknown argument $1" 2;; esac
+        --write|--go) ra+=("$1"); shift;; *) die "all: unknown argument $1" 2;; esac
     done
+    swargs "${ra[@]}"; preflight "$SWMODE" all
     NEW=; s_install "${ia[@]}"
     s_templates --from-home "$ROOT/$NEW" || die "templates failed; nothing restarted (the new home $ROOT/$NEW is there)"
     s_script new "${ra[@]}";;
