@@ -26,6 +26,20 @@ export AOS_HOME=~/aos9/home; export PATH=$AOS_HOME/bin:$PATH; env -u CLAUDE_CONF
 - 看現況：`aos9-status`。
 - 董事長不在畫面前的時候，寄到他信箱的信沒有人通知他（家裡的 Telegram 轉信沒有搬過來）。看信：`aos req ~/aos9/run/user/kernel/procs/main agent mail ls`。
 
+## 照「公司／部門／員工」逛，看員工的對話
+
+你 12-13 第 595 段說的用法。用現成的掛樹工具（`proto9/tool/p9ft`，唯讀），做法跟家裡手冊寫的那一棵相同。貼過「每天」那行之後貼：
+
+```sh
+mkdir -p ~/aos9/mnt/root/kernel/procs && ln -sfn ~/aos9/run/cmain ~/aos9/mnt/root/kernel/procs/cmain && ln -sfn ~/aos9/run/calt ~/aos9/mnt/root/kernel/procs/calt && P9FT_MNT=~/aos9/mnt/agents ~/repo/aos/proto9/tool/p9ft/p9ft.sh up --root ~/aos9/mnt/root --view tree; cd ~/aos9/mnt/agents/tree/cmain/repo-aos/main && aos req . agent history ls -n 6
+```
+
+預期：`mounted on …`，然後 cmain 窗口最近六句對話（每句最多兩百字；`-l` 看全文）。之後就用 `cd`、`ls` 逛 `~/aos9/mnt/agents/tree/<公司>/<部門>/<員工>`；站在哪個員工的夾裡，`aos req . agent history ls` 看的就是它。
+
+- 已經掛著時再貼，會印 `error: already up`，不用理。kernel 停了再起，掛載還在；WSL 重開過要再貼一次。卸掉：`P9FT_MNT=~/aos9/mnt/agents ~/repo/aos/proto9/tool/p9ft/p9ft.sh down`。
+- **還沒有的**：部門（kernel）自己沒有對話可看，對它打 `agent history` 會回 `unknown call`；要看部門只能一個個看裡面的員工。以後新開的公司要自己在 `~/aos9/mnt/root/kernel/procs/` 加一個連結。
+- 家裡試過（假家目錄）；在真的 WSL 上今晚沒掛過，12-09 那台掛過同一個工具。
+
 ## 出事的時候
 
 - 搭的時候哪一步的輸出跟預期不同：停。把那一步的輸出存成一個檔，回家給家裡的窗口看；或在那台開一個體系外的 `claude`，請它照 01-setup 查。
