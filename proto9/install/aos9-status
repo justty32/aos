@@ -10,7 +10,9 @@
 #                back (and desks and open connections, when there are any)
 #     version    where ROOT/home leads, the source commit in that home's doc/installed-from, and each other ROOT/home-*:
 #                older (you can go back to it), newer (installed, not switched to yet) or, when it cannot tell, other;
-#                by the installed time in both doc/installed-from, else by both doc/ folder times (never by the names)
+#                by the installed time in both doc/installed-from, else by both doc/ folder times (never by the names).
+#                Since 12-13 the others are home-backup (the one aos9-switch back goes to) and home-new (installed, the
+#                one aos9-switch restart goes to); homes of the layout before are moved into ROOT/var/old-homes/.
 #     tree       each kernel RUN/<name> (one with a kernel/ folder) and every proc under it, nested kernels and agents
 #                that are kernels too (down to 6 levels): id, kind (kernel, eca, agent, agent+kernel, human, llm,
 #                webchat, ?), state (running, sleeping, stopped; "running?" when the registry says running but its
@@ -18,7 +20,7 @@
 #                default; blank for what has no model), unread letters, screen (eca only: open when tmux says its
 #                session is there; closed when there is no socket or tmux says no; ? when the socket is there but
 #                tmux cannot be asked: not on PATH, no answer in 2 s, no permission, or --no-tmux).
-#                From K/kernel/registry.json, K/state, RUN/<name>.pid, PROC/meta.json,
+#                From K/kernel/registry.json, K/state, ROOT/var/<name>.pid (RUN/<name>.pid before 12-13), PROC/meta.json,
 #                PROC/agent/save.json (its llm; the mailbox counted, no letter read), PROC/agent/mail/spool/.
 #     desks      each RUN/<kernel>/desks/<dept>/<name>/ (shared/ is not a desk): its occupant from its occupant.json
 #                (model; seated running, seated stopped (the proc's state from the tree or its kernel's registry),
@@ -468,7 +470,9 @@ def s_tree(c):
         if not os.path.isdir(os.path.join(K, 'kernel')):
             continue
         st = first_line(os.path.join(K, 'state'))
-        pidf = os.path.join(c.run, f'{n}.pid')
+        pidf = os.path.join(c.root, 'var', f'{n}.pid')       # 12-13; the layout before: RUN/<name>.pid
+        if not os.path.isfile(pidf) and os.path.isfile(os.path.join(c.run, f'{n}.pid')):
+            pidf = os.path.join(c.run, f'{n}.pid')
         pid = None
         if os.path.isfile(pidf):
             try:

@@ -301,7 +301,7 @@ svg .mono{font-family:var(--mono)}
 </div></details>
 
 <details><summary>想多起一個 kernel（例如第二個帳號）</summary><div class="d">
-<p><code>~/aos9/run/&lt;名&gt;.env</code> 每有一份，<code>aos9-up</code> 就多起一個 kernel <code>&lt;名&gt;</code>。例如 <code>alt.env</code> 裡寫 <code>CLAUDE_CONFIG_DIR=$HOME/.claude-alt</code>，就是第二個帳號、它自己的 eca。目前只有 <code>main</code>，沒有 .env。</p>
+<p><code>~/aos9/src/&lt;名&gt;.env</code> 每有一份，<code>aos9-up</code> 就多起一個 kernel <code>&lt;名&gt;</code>（12-13 以前放在 <code>~/aos9/run/&lt;名&gt;.env</code>，換版時自動搬過來）。例如 <code>alt.env</code> 裡寫 <code>CLAUDE_CONFIG_DIR=$HOME/.claude-alt</code>，就是第二個帳號、它自己的 eca。沒有 .env 時只起 <code>main</code>。</p>
 </div></details>
 </section>
 
@@ -924,8 +924,8 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
     M142,444 V506 M142,458 H156 M142,482 H156 M142,506 H156"/>
   <text class="tm tb" x="16" y="30">~/aos9/</text>
   <text class="tm tb" x="40" y="54">home -&gt; home-&lt;日期&gt;</text><text class="tl tb" x="300" y="54">AOS_HOME 指這個連結</text>
-  <text class="tm" x="40" y="78">home-&lt;舊日期&gt;/</text><text class="ts" x="300" y="78">舊版，留著可退回</text>
-  <text class="tm" x="40" y="102">…</text><text class="ts" x="300" y="102">每裝一版多一個夾</text>
+  <text class="tm" x="40" y="78">home-backup/</text><text class="ts" x="300" y="78">上一版，留著可退回（只留一份）</text>
+  <text class="tm" x="40" y="102">src/  var/</text><text class="ts" x="300" y="102">src：kernel 的 .env 與成員範本；var：pid、換版 log</text>
   <text class="tm tb" x="40" y="126">home-&lt;日期&gt;/</text><text class="tl" x="300" y="126">現在這版，裝完就不再寫</text>
   <text class="tm" x="64" y="150">bin/</text><text class="ts" x="300" y="150">人打的指令：kernel aos aos9-up aos9-down …</text>
   <text class="tm" x="64" y="174">lib/</text><text class="ts" x="300" y="174">程式本體</text>
@@ -933,7 +933,7 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
   <text class="tm" x="64" y="222">tool/</text><text class="ts" x="300" y="222">base/（十支工具）</text>
   <text class="tm" x="64" y="246">doc/</text><text class="ts" x="300" y="246">README.md agent.md agent-1207.md home.md</text>
   <text class="tm tb" x="40" y="270">run/</text><text class="tl tb" x="300" y="270">跑起來的東西（對話、信、log），換版不動它</text>
-  <text class="tm" x="64" y="294">main.pid</text>
+  <text class="tm" x="64" y="294">（只放各 kernel 的根）</text>
   <text class="tm tb" x="64" y="318">main/</text><text class="tl" x="300" y="318">kernel main 的根</text>
   <text class="tm" x="88" y="342">log</text><text class="ts" x="300" y="342">kernel 的 log</text>
   <text class="tm" x="88" y="366">kernel/</text>
@@ -946,14 +946,15 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 </svg>
 </figure>
 
-<p class="lead">只要記兩個夾：程式在 <code>~/aos9/home</code>（連結），資料在 <code>~/aos9/run/</code>。換版只換前者。</p>
+<p class="lead">只要記兩個夾：程式在 <code>~/aos9/home</code>（連結），資料在 <code>~/aos9/run/</code>。換版只換前者。<code>run/</code> 底下只放各 kernel 的根；設定（<code>.env</code>、範本）在 <code>src/</code>，工具自己寫的帳（pid、換版 log）在 <code>var/</code>。</p>
 
 <details><summary>完整的樹（文字版，含每個夾裡有什麼）</summary><div class="d">
 <div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">~/aos9/</span></div>
 <pre>~/aos9/
 ├── home -&gt; home-&lt;日期&gt;        ← AOS_HOME 指這個連結
-├── home-&lt;舊日期&gt;/              舊版（留著可退回；每裝一版多一個夾）
-├── home-&lt;日期&gt;/                現在這版
+├── home-backup/                 上一版（留著可退回；只留一份，再換版時刪掉）
+├── home-new/                    裝好、還沒換過去的新版（平常沒有）
+├── home-&lt;日期&gt;/                現在這版（日期＝它裝的那天）
 │   ├── bin/    人打的指令：kernel aos aos9-up aos9-down aos-mcp eca-llm llm-kernel layout-check
 │   │           iface-check（9 支，全是連到 lib/ 的連結）
 │   ├── lib/    程式本體：agent-1207/ checkers/ aostool/ aos9/
@@ -961,9 +962,15 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 │   ├── tool/   base/（十支工具）demo/（echo fail notool add sleep）
 │   ├── iface/  介面定義（tooldef tools）
 │   └── doc/    README.md agent.md agent-1207.md home.md
-└── run/                         跑起來的東西（對話、信、log）——換版不動它
-    ├── main.pid
-    └── main/                    kernel main 的根
+├── src/                         人決定的設定
+│   ├── &lt;kernel&gt;.env             每有一份多起一個 kernel（例如 alt.env）
+│   └── &lt;kernel&gt;/&lt;範本&gt;          成員範本，旁邊 .from .hire 與一份舊的 .old-last
+├── var/                         工具自己寫的帳
+│   ├── &lt;kernel&gt;.pid
+│   ├── log/                     換版腳本 switch-&lt;日期-時間&gt;.sh 與 .log
+│   └── old-homes/               12-13 以前留下的 home-&lt;日期&gt;b、c…（不刪）
+└── run/                         跑起來的東西（對話、信、log）——換版不動它；只放各 kernel 的根
+    └── main/                    kernel main 的根（alt/ user/ … 平放）
         ├── log                  kernel 的 log
         ├── state
         └── kernel/
@@ -979,7 +986,7 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 
 <details><summary>幾件要知道的事（哪些能刪、金鑰與對話放哪）</summary><div class="d">
 <ul>
-  <li><code>home-&lt;日期&gt;/</code> 裝完就不再寫，整棵可以換掉或刪掉。</li>
+  <li><code>home-&lt;日期&gt;/</code> 裝完就不再寫，整棵可以換掉。不要自己改名或刪：換版、退回由 <code>aos9-switch</code> 改名（第 8 節）。</li>
   <li>金鑰與每台機器的設定不放 <code>$AOS_HOME</code>。</li>
   <li>Claude Code 的對話本身在 Claude Code 自己的設定夾裡（<code>~/.claude/projects/…</code>），不在 <code>run/</code>。</li>
   <li>看現在是哪一版：<code>readlink ~/aos9/home</code>。</li>
@@ -992,24 +999,24 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 <h2><span class="no">8</span>換版與退回</h2>
 <figure class="fig">
 <svg viewBox="0 0 760 256" role="img" aria-labelledby="f7">
-  <title id="f7">換版與退回都只是把連結改指另一個夾</title>
+  <title id="f7">換版：新版改名成 home-日期、舊的成為 home-backup；退回：兩份對調名字</title>
   <rect class="ba" x="24" y="84" width="176" height="50" rx="8"/>
   <text class="tm mid" x="112" y="106">~/aos9/home</text>
   <text class="ts mid" x="112" y="124">連結（AOS_HOME 指它）</text>
   <rect class="b" x="430" y="16" width="190" height="38" rx="8"/>
-  <text class="tm mid" x="525" y="40">home-&lt;舊日期&gt;/</text><text class="ts" x="630" y="40">舊版</text>
+  <text class="tm mid" x="525" y="40">home-backup/</text><text class="ts" x="630" y="40">上一版</text>
   <rect class="bo" x="430" y="90" width="190" height="38" rx="8"/>
   <text class="tm mid" x="525" y="114">home-&lt;日期&gt;/</text><text class="tl" x="630" y="114">現在這版</text>
   <rect class="bn" x="430" y="164" width="190" height="38" rx="8"/>
-  <text class="tm mid" x="525" y="188">home-&lt;新夾名&gt;</text><text class="ts" x="630" y="188">新裝的</text>
+  <text class="tm mid" x="525" y="188">home-new/</text><text class="ts" x="630" y="188">新裝的</text>
   <path class="ar" d="M200,109 H428" style="stroke-width:2.4"/>
   <text class="tl lb mid" x="314" y="103">現在指這裡</text>
   <path class="ar ara dash" d="M200,124 C314,124 314,183 428,183"/>
-  <text class="tl lb fa" x="222" y="180">換版：改指新夾</text>
+  <text class="tl lb fa" x="222" y="180">換版：它改名 home-日期</text>
   <path class="ar dash" d="M200,94 C314,94 314,35 428,35"/>
-  <text class="tl lb" x="222" y="50">退回：改指舊夾</text>
+  <text class="tl lb" x="222" y="50">退回：兩份對調名字</text>
   <text class="ts" x="24" y="160">① 先 aos9-down</text>
-  <text class="ts" x="24" y="178">② 換連結</text>
+  <text class="ts" x="24" y="178">② 改名、換連結</text>
   <text class="ts" x="24" y="196">③ 再 aos9-up</text>
   <rect class="b" x="24" y="216" width="596" height="32" rx="8"/>
   <text class="tm" x="40" y="237">~/aos9/run/</text>
@@ -1017,31 +1024,29 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 </svg>
 </figure>
 
-<p class="lead">換版＝裝到新夾、停、把連結改指新夾、起。退回也一樣，只是連結指回舊夾。</p>
+<p class="lead">換版＝裝到 <code>home-new</code>、停、改名（現在的變 <code>home-backup</code>，新的變 <code>home-&lt;日期&gt;</code>）、連結指過去、起。退回＝兩份對調名字。都交給 <code>aos9-switch</code>，不要手動 <code>ln -sfn</code>。中間任何一步失敗，它把名字與連結全放回去、照舊版起回來。</p>
 <div class="warn"><b>從 <code>home-20261209d</code>（或更舊）換到新版：一定要先用舊版的 <code>aos9-down</code> 把畫面關掉，再換連結。</b>舊版的畫面開在你平常那台 tmux 上，新版只看畫面自己那台，看不到它；新版會當成沒開，直接再起一個 Claude Code，跟舊畫面的對話撞在一起。照下面的順序打（第 3 步在換連結之前，打到的就是舊版），就不會出事。</div>
 
 <h3>換新版</h3>
 <ol class="steps">
   <li><div class="cmd"><pre><code>cd ~/repo/aos</code></pre><button class="cp" type="button">複製</button></div></li>
-  <li><div class="cmd"><pre><code>proto9/install/install ~/aos9/home-&lt;新日期或加字母&gt;</code></pre><button class="cp" type="button">複製</button></div>
-      <p class="note">目的夾要不存在或空的。</p></li>
-  <li><div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div></li>
-  <li><div class="cmd"><pre><code>ln -sfn home-&lt;新夾名&gt; ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div></li>
-  <li><div class="cmd"><pre><code>aos9-up</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>proto9/install/aos9-switch all</code></pre><button class="cp" type="button">複製</button></div>
+      <p class="note">先不帶 <code>--go</code>：裝到 <code>~/aos9/home-new</code>、照它重抄範本、印出換版腳本，什麼都不停。看過沒問題再下一步。</p></li>
+  <li><div class="cmd"><pre><code>proto9/install/aos9-switch restart --go</code></pre><button class="cp" type="button">複製</button></div>
+      <p class="note">分離跑：停、改名、換連結、起；輸出在 <code>~/aos9/var/log/switch-&lt;日期-時間&gt;.log</code>。同一天換第二次也一樣：現在的 <code>home-&lt;今天&gt;</code> 先改成 <code>home-backup</code>，新的再拿這個名字。</p></li>
 </ol>
 
-<h3>退回舊版（只換連結）</h3>
+<h3>退回上一版（home-backup）</h3>
 <ol class="steps">
-  <li><div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div></li>
-  <li><div class="cmd"><pre><code>ln -sfn home-&lt;舊夾名&gt; ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div></li>
-  <li><div class="cmd"><pre><code>aos9-up</code></pre><button class="cp" type="button">複製</button></div></li>
+  <li><div class="cmd"><pre><code>proto9/install/aos9-switch back --go</code></pre><button class="cp" type="button">複製</button></div>
+      <p class="note">先照 <code>home-backup</code> 重抄範本，再停、兩份對調名字、換連結、起。再打一次就是換回來。</p></li>
 </ol>
 
 <h3>看現在是哪一版</h3>
 <div class="cmd"><pre><code>readlink ~/aos9/home</code></pre><button class="cp" type="button">複製</button></div>
 
 <details><summary>為什麼換連結前一定要先 aos9-down</summary><div class="d">
-<p>跑著的程式是從舊夾起的，換了連結也不會換掉。要先停、換連結、再起。</p>
+<p>跑著的程式是從舊夾起的，換了連結也不會換掉。要先停、換連結、再起。<code>aos9-switch</code> 的換版腳本就是照這個順序；<code>aos9-down</code> 停不乾淨時它停在那裡，什麼都不改名、不起。</p>
 <p>從 <code>home-20261209d</code> 換過來時還多一個原因：只有舊版的 <code>aos9-down</code> 找得到開在你平常那台 tmux 上的舊畫面。已經先換了連結的話，把連結換回舊版、打 <code>aos9-down</code>、再換回新版、<code>aos9-up</code>。</p>
 </div></details>
 

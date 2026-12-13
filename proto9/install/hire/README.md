@@ -56,7 +56,7 @@ aos9-hire 用的範本片段與說明：在一個 aos9 根底下起一隻「簡�
 | └ `status` | 一行：我是誰、歸誰管、現在在做什麼（`cat` 就看懂） | 腳本寫初值（沒有時），之後員工 |
 | └ `occupant.json` | 現任：`{"root": <proc 根>, "kind": eca\|fsm, "model": <模型或 null>, "since": <UTC ISO>, "state": "seated"\|"left"}`；fire 加 `"left": <UTC ISO>`。沒有這個檔＝空著（`new` 不帶 `--go` 時也是空著） | `new --go` 寫 seated、`fire` 改 left、`reseat` 更新 model 與 since、`move-desk` 寫 |
 | 部門公用櫃 | `RUN/<kernel>/desks/<部門>/shared/`（system 裡用 `{{SHARED}}` 給絕對路徑）：同部門可讀可寫；別人的工位與根不碰（不讀不寫不下指令） | 開工位時順手建空夾，已有不動 |
-| 員工自己的範本夾 | `RUN/src/<部門>-<名字>/`（kernel `main`）、`RUN/src-<kernel>/<部門>-<名字>/`（其他 kernel；照現有 `run/src`、`run/src-alt` 的慣例） | 腳本；每次 `new` 重做 |
+| 員工自己的範本夾 | `ROOT/src/<kernel>/<部門>-<名字>/`（12-13 排法；還沒搬的樹裡已經在舊位置 `RUN/src/…`〔main〕、`RUN/src-<kernel>/…` 的，照舊用那裡） | 腳本；每次 `new` 重做 |
 | 範本的來歷 | 範本旁的 `<範本夾>.from`（`aos9-switch` 的格式）與 `<範本夾>.hire`（一行 JSON） | 腳本 |
 | 連線帳 | `ROOT/persist/<kernel>/slots.jsonl` | 腳本；之後子 agent 的 hook 也寫 |
 
@@ -156,7 +156,7 @@ repo（寫進 prompt 的 `{{REPO}}`）：`--repo`，再來 `AOS9_REPO`；都沒�
   已 fire 的工位（`occupant.json` 是 `left` 或帳上最後一行 `closed`）不 reseat：退 2，請先 `new … --go`（同名就是同一個工位）把它請回來再 reseat。哪一步失敗印 `error: aos9-hire: reseat stopped at step N: <原因>. Done: <做完的>. To finish: <要下的指令>`，退 1。第 4 步起來之後、第 5 步之前有一小段時間：排著的信可能先跑一輪（新對話，但 history 還沒清）；eca 的 history 不交給 CLI，影響只在 fsm。
 - `move-desk <kernel> <部門>/<名字>`：把舊位置 `ROOT/persist/<kernel>/<部門>/<名字>/` 搬到 `RUN/<kernel>/desks/<部門>/<名字>/`。在跑就退 2（先 `park` 讓它寫筆記，再 `aos req <上層> kernel kill <id>`；舊工位時 `fire` 是被擋的）。搬完：**舊位置留一個連到新位置的連結**、寫 `occupant.json`、建 `shared/`、照 `.hire` 重做範本（notes_path 指新位置），印下一步。為什麼留連結：kernel 名單裡那隻的 cwd 是 `kernel exec --cwd` 時給的舊路徑，kernel 沒有改它的指令；`kernel rm` 對 exec 起的 proc 只有 `--kill`（連根整個刪，對話與信箱都沒了），不能用。留了連結，`kernel start` 照常起得來，agent 起來時的 cwd 是 `getcwd()` 的真路徑＝新工位；之後 `reseat` 再 `cwd set <新工位>`（agent 自己存、再起時優先）。**kernel 名單還列著那隻時別刪那個連結。** Claude Code 的對話紀錄按 cwd 分夾，搬了很可能接不上舊對話（沒實測），所以搬家後接著 `reseat`。
 - `remake <範本> [--from-home DIR]`：只照 `.hire` 重做範本（`aos9-switch templates` 用的；工位、帳、跑著的都不動）。
-- 真的要清掉：停了以後，人自己刪這兩個夾（加上範本旁的 `.from`、`.hire`）：`RUN/<kernel>/desks/<部門>/<名字>/`、`RUN/src[-<kernel>]/<部門>-<名字>/`；kernel 名單那筆用 `aos req <上層> kernel rm --kill <id>`（連根刪）。腳本不刪。**刪工位只有董事長說才做**，刪之前先收進 persist（做法頁第 4 節）。
+- 真的要清掉：停了以後，人自己刪這兩個夾（加上範本旁的 `.from`、`.hire`）：`RUN/<kernel>/desks/<部門>/<名字>/`、`ROOT/src/<kernel>/<部門>-<名字>/`（舊排法 `RUN/src[-<kernel>]/<部門>-<名字>/`）；kernel 名單那筆用 `aos req <上層> kernel rm --kill <id>`（連根刪）。腳本不刪。**刪工位只有董事長說才做**，刪之前先收進 persist（做法頁第 4 節）。
 
 ## 繼承：`--from <部門>/<名字> --take <檔>[,<檔>…]|all`
 

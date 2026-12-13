@@ -4,28 +4,36 @@
 # stopped stay stopped). Safe to run again: a kernel that is up is left alone.
 # usage: aos9-up            (no arguments)
 # env:   AOS_HOME   the install (required; home.md rule 1)
-#        AOS9_RUN   where the kernels run (home.md rule 11); default: the folder next to AOS_HOME named run
+#        AOS9_ROOT  the aos9 root (default: the folder AOS_HOME is in); its src/ and var/ are used (below)
+#        AOS9_RUN   where the kernels run (home.md rule 11); default: AOS9_ROOT/run. Only the kernels' roots go there.
 #        AOS9_CWD   the eca's cwd, used only when a kernel starts for the first time; default: $HOME
 #                   If Claude Code has not trusted that folder yet, the eca's screen stops at its trust question the
 #                   first time it opens: open it (eca open -a) and answer once; until then asks and mail do not get in.
-# kernels: "main" always, at $AOS9_RUN/main; one more for each $AOS9_RUN/<name>.env (lines NAME=value, put in that
-#          kernel's env as they are, e.g. CLAUDE_CONFIG_DIR=/home/me/.claude-alt; main.env is main's). Values are never
-#          printed.
+# kernels: "main" always, at $AOS9_RUN/main; one more for each $AOS9_ROOT/src/<name>.env (lines NAME=value, put in
+#          that kernel's env as they are, e.g. CLAUDE_CONFIG_DIR=/home/me/.claude-alt; main.env is main's). Values are
+#          never printed. Each kernel's pid goes in $AOS9_ROOT/var/<name>.pid.
+# layout: src-var (12-13: <name>.env in ROOT/src, <name>.pid in ROOT/var, not in run). A run folder still in the
+#          layout before (run/<name>.env, run/src ...) is refused, exit 2: aos9-switch migrate (or a switch) first.
 # first start of a kernel (it has never run a proc): kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude.
 # exit: 0 all up, 1 something did not come up (said on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-up: no arguments (see aos9-up --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-up: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-up: AOS_HOME must be absolute"; exit 2;; esac
 [ -x "$AOS_HOME/bin/kernel" ] || { echo "error: aos9-up: no kernel at $AOS_HOME/bin/kernel"; exit 2; }
-RUN=${AOS9_RUN:-$(dirname "$AOS_HOME")/run}
+ROOT=${AOS9_ROOT:-$(dirname "$AOS_HOME")}
+RUN=${AOS9_RUN:-$ROOT/run}
+case "$ROOT" in /*) ;; *) echo "error: aos9-up: AOS9_ROOT must be absolute"; exit 2;; esac
 case "$RUN" in /*) ;; *) echo "error: aos9-up: AOS9_RUN must be absolute"; exit 2;; esac
+SRC=$ROOT/src; VAR=$ROOT/var
+old=; for f in "$RUN"/*.env "$RUN"/src "$RUN"/src-*; do { [ -f "$f" ] || { [ -d "$f" ] && [ ! -d "$f/kernel" ]; }; } && old="$old$f "; done
+[ -z "$old" ] || { echo "error: aos9-up: $RUN is in the layout before 12-13 ($old...): move it first (aos9-switch migrate, the kernels down); the env files go in $SRC"; exit 2; }
 CWD=${AOS9_CWD:-$HOME}
 [ -d "$CWD" ] || { echo "error: aos9-up: AOS9_CWD $CWD is not a folder"; exit 2; }
 ECA=$AOS_HOME/src/eca-claude
 CALL=$AOS_HOME/bin/aos
-mkdir -p "$RUN" || { echo "error: aos9-up: cannot make $RUN"; exit 1; }
+mkdir -p "$RUN" "$VAR" || { echo "error: aos9-up: cannot make $RUN or $VAR"; exit 1; }
 BAD=0
 
 # up ROOT: does ROOT answer "state" with running (5 s at most)?
@@ -37,7 +45,7 @@ waitup() { local i=0; while [ $i -lt 75 ]; do up "$1" && return 0; sleep 0.2; i=
 kcall() { local i=0 rc; while :; do out=$(timeout -k 1 30 "$CALL" req "$@" </dev/null 2>&1); rc=$?
   [ $rc = 126 ] && [ $i -lt 50 ] || return $rc; sleep 0.2; i=$((i+1)); done; }
 names=main
-for f in "$RUN"/*.env; do
+for f in "$SRC"/*.env; do
   [ -f "$f" ] || continue
   n=$(basename "$f" .env)
   case "$n" in main) ;; *[!A-Za-z0-9_-]*|'') echo "aos9-up: warning: $f: not a kernel name, skipped"; continue;; *) names="$names $n";; esac
@@ -58,20 +66,20 @@ for n in $names; do
   done
   case ":$PATH:" in *":$AOS_HOME/bin:"*) P=$PATH;; *) P=$AOS_HOME/bin:$PATH;; esac
   sets=("PATH=$P")
-  if [ -f "$RUN/$n.env" ]; then
+  if [ -f "$SRC/$n.env" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
       case "$line" in ''|'#'*) continue;; esac
-      case "${line%%=*}" in *[!A-Za-z0-9_]*|[0-9]*|'') echo "aos9-up: warning: $RUN/$n.env: a line that is not NAME=value, skipped"; continue;; esac
-      case "$line" in *=*) sets+=("$line");; *) echo "aos9-up: warning: $RUN/$n.env: a line that is not NAME=value, skipped";; esac
-    done < "$RUN/$n.env"
+      case "${line%%=*}" in *[!A-Za-z0-9_]*|[0-9]*|'') echo "aos9-up: warning: $SRC/$n.env: a line that is not NAME=value, skipped"; continue;; esac
+      case "$line" in *=*) sets+=("$line");; *) echo "aos9-up: warning: $SRC/$n.env: a line that is not NAME=value, skipped";; esac
+    done < "$SRC/$n.env"
   fi
   mkdir -p "$K"
   ( cd / && exec setsid env "${envs[@]}" "${sets[@]}" "$AOS_HOME/bin/kernel" "$K" </dev/null >/dev/null 2>&1 ) &
-  echo $! > "$RUN/$n.pid"
+  echo $! > "$VAR/$n.pid"
   if ! waitup "$K"; then
     echo "aos9-up: error: kernel $n did not come up at $K (see $K/log)"; BAD=1; continue
   fi
-  echo "aos9-up: kernel $n is up: $K (pid $(cat "$RUN/$n.pid"))"
+  echo "aos9-up: kernel $n is up: $K (pid $(cat "$VAR/$n.pid"))"
     if [ -n "$first" ]; then
     if kcall "$K" kernel exec --cwd "$CWD" "$ECA"; then
       id=$(printf '%s\n' "$out" | tail -n 1)

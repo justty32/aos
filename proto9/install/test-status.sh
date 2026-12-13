@@ -170,10 +170,10 @@ OUT=$(hire new --kind fsm --kernel main --under "$K" --dept ops --name help --jo
 OUT=$("$AOS" req "$X" ext add kernel 2>&1) || { echo "ext add kernel failed: $OUT"; exit 2; }
 OUT=$(hire new --kind fsm --kernel main --under "$X" --dept sub --name one --job "$W/job.txt" --boss "$X" --go 2>&1) || { echo "hire sub-one failed: $OUT"; exit 2; }
 # the person's mailbox: a kernel "user" with a human agent "main" (src/human, by a link named main)
-mkdir -p "$RUN/user" "$RUN/src-user" && ln -s "$A/home/src/human" "$RUN/src-user/main" || exit 2
+mkdir -p "$RUN/user" "$A/src/user" "$A/var" && ln -s "$A/home/src/human" "$A/src/user/main" || exit 2
 ( cd / && exec setsid env PATH="$A/home/bin:$PATH" "$A/home/bin/kernel" "$RUN/user" </dev/null >/dev/null 2>&1 ) &
-echo $! > "$RUN/user.pid"
-waitfor '[ -S "$RUN/user/.sock" ]' 100 && OUT=$("$AOS" req "$RUN/user" kernel exec "$RUN/src-user/main" 2>&1) || { echo "the user kernel did not come up: $OUT"; exit 2; }
+echo $! > "$A/var/user.pid"
+waitfor '[ -S "$RUN/user/.sock" ]' 100 && OUT=$("$AOS" req "$RUN/user" kernel exec "$A/src/user/main" 2>&1) || { echo "the user kernel did not come up: $OUT"; exit 2; }
 U=$RUN/user/kernel/procs/main
 waitfor '[ -S "$U/agent/.sock" ]' 100
 echo "SECRET-BODY-ONE" | "$AOS" req "$X" agent mail send --to "$U" --status REQUEST "first question" >/dev/null 2>&1
@@ -326,12 +326,15 @@ tmux -L "$N2" kill-server 2>/dev/null; rm -f "$TD/$N1"
 echo; echo "# 3. states: kernel kill, a dead pid, the 60-line page"
 "$AOS" req "$K" kernel kill ops-help >/dev/null 2>&1
 st | sect tree | grep -qE '^    ops-help +agent +stopped +alice-1 ' && st -l | sect desks | grep -qE '^  main +ops/help +occupant - seated stopped ' && ok "3.1 kernel kill ops-help -> stopped in the tree; its desk: occupant - seated stopped" || no "3.1 stopped" "$(st | sect tree; st -l | sect desks)"
-mkdir -p "$RUN/ghost/kernel/procs/p1" && echo running > "$RUN/ghost/state" && echo 999999999 > "$RUN/ghost.pid" \
+mkdir -p "$RUN/ghost/kernel/procs/p1" && echo running > "$RUN/ghost/state" && echo 999999999 > "$A/var/ghost.pid" \
   && printf '{"p1": {"kind": "exec", "target": "/nowhere", "cwd": null, "status": "running", "pid": 999999999}}\n' > "$RUN/ghost/kernel/registry.json"
 T=$(st | sect tree)
 printf '%s\n' "$T" | grep -qE '^  ghost +kernel +running\?$' && printf '%s\n' "$T" | grep -qE '^    p1 +\? +running\?$' \
   && ok "3.2 a kernel and a proc said running whose pids are gone: running? (kind ? when it cannot tell)" || no "3.2 running?" "$T"
-rm -rf "$RUN/ghost" "$RUN/ghost.pid"
+rm -rf "$RUN/ghost" "$A/var/ghost.pid"
+mkdir -p "$RUN/ghost2/kernel" && echo running > "$RUN/ghost2/state" && echo '{}' > "$RUN/ghost2/kernel/registry.json" && echo 999999999 > "$RUN/ghost2.pid"
+st | sect tree | grep -qE '^  ghost2 +kernel +running\?$' && ok "3.2b its pid file at the place before 12-13 (RUN/<name>.pid, a root not migrated): read there too" || no "3.2b old pid place" "$(st | sect tree)"
+rm -rf "$RUN/ghost2" "$RUN/ghost2.pid"
 for i in $(seq -w 1 30); do mkdir -p "$RUN/k9/desks/bulk/e$i/cabinet" && echo "bulk/e$i: idle" > "$RUN/k9/desks/bulk/e$i/status"; done
 OUT=$(st --repo "${GR:-$W}" 2>/dev/null); [ -n "$GR" ] || OUT=$(st)
 L=$(st -l | sect desks | grep -c 'bulk/e[0-9]')

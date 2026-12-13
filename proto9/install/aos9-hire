@@ -6,7 +6,8 @@
 #       [--boss B] [--peer NAME=ROOT]... [--limit N] [--go]
 #            makes the employee's desk RUN/K/desks/D/N/ (its cwd: notes.md, cabinet/, status; kept when there; beside
 #            the proc roots, not in one) and the department's shared cabinet RUN/K/desks/D/shared/ (empty; kept),
-#            its own template RUN/src/D-N (kernel main) or RUN/src-K/D-N (any other K) from ROOT/home/src/eca-claude
+#            its own template ROOT/src/K/D-N (12-13; one still at the place before, RUN/src/D-N for main or
+#            RUN/src-K/D-N, is used there until aos9-switch migrate moves it) from ROOT/home/src/eca-claude
 #            (eca, the default) or ROOT/home/src/alice (fsm: the ten base tools, no kernel), with agent/system.md made
 #            of hire/system-<block>.md and the job file, notes_path, agent/llm (+ --model M, or --llm LINE as it is),
 #            beside it <template>.from (aos9-switch mark's lines) and <template>.hire (one line of JSON: all it was
@@ -70,7 +71,8 @@
 #            start still works, and the agent comes up in the real folder), writes occupant.json, makes shared/ and
 #            the template again from .hire; prints what to do next (reseat).
 #   remake <template> [--from-home DIR]    makes the hired template again from <template>.hire (what came from the
-#            hire as it was; the rest from DIR/src, default ROOT/home; links still through ROOT/home): nothing else is
+#            hire as it was; the rest from DIR/src, default ROOT/home; links still through ROOT/home; a job file in a
+#            home of the root read from DIR when DIR has it: homes are renamed at a switch): nothing else is
 #            written or started (aos9-switch templates uses it)
 #   slots [--kernel K]     the open lines of the ledger (the last line of each root is not "closed"), one a line
 # env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (= --repo: the repo named in the job
@@ -198,7 +200,18 @@ class Ctx:
         return os.path.join(self.root, 'persist', kernel, 'slots.jsonl')
 
     def src_dir(self, kernel):
-        return os.path.join(self.run, 'src' if kernel == 'main' else f'src-{kernel}')
+        """Where kernel's member templates go: ROOT/src/<kernel>/ (12-13; before: RUN/src, RUN/src-<kernel>)."""
+        return os.path.join(self.root, 'src', kernel)
+
+    def template(self, kernel, pid_):
+        """The template folder of proc id pid_ under kernel: ROOT/src/<kernel>/<pid_>, or the one at the place before
+        12-13 (RUN/src/<pid_> for main, RUN/src-<kernel>/<pid_>) when only that one is there (a root not migrated)."""
+        new = os.path.join(self.src_dir(kernel), pid_)
+        old = os.path.join(self.run, 'src' if kernel == 'main' else f'src-{kernel}', pid_)
+        if not os.path.lexists(new) and not os.path.lexists(new + '.hire') and \
+                (os.path.lexists(old) or os.path.lexists(old + '.hire')):
+            return old
+        return new
 
     def desk(self, kernel, dept, name):
         return os.path.join(self.run, kernel, 'desks', dept, name)
@@ -767,7 +780,7 @@ def s_new(ctx, args):
     a['root_dir'] = ctx.root
 
     pid_ = f'{a["dept"]}-{a["name"]}'
-    tdir = os.path.join(ctx.src_dir(a['kernel']), pid_)
+    tdir = ctx.template(a['kernel'], pid_)
     proot = os.path.join(under, 'kernel', 'procs', pid_)     # kernel exec names it after the template (kernlib new_id)
     procs = kernel_procs(ctx, under, a['go'] and not ctx.dry)
     back = False      # the same employee was there before (a proc pid_ from this template): start it again
@@ -797,7 +810,7 @@ def s_new(ctx, args):
            'fresh_each': a['fresh_each'],
            'kernel': a['kernel'], 'under': under, 'dept': a['dept'], 'name': a['name'], 'boss': a.get('boss'),
            'peers': [f'{n}={r}' for n, r in a['peers']], 'repo': ctx.repo, 'root': proot,
-           'job': os.path.realpath(a['job']), 'cwd': folder, 'notes': os.path.join(folder, 'notes.md')}
+           'job': job_through_home(ctx, a['job']), 'cwd': folder, 'notes': os.path.join(folder, 'notes.md')}
     if inherit:
         rec['inherited'] = {'from': inherit[1], 'files': inherit[2]}
     made = []
@@ -914,11 +927,12 @@ def remake(ctx, tdir, rec, model=None):
         a['llm'] = llm_line(a['llm'], model, None)
     desk_left_behind(ctx, a['kernel'], a['dept'], a['name'])
     folder = ctx.desk(a['kernel'], a['dept'], a['name'])
+    job = job_in(ctx, rec['job'])
     try:
-        with open(rec['job'], encoding='utf-8') as fh:
+        with open(job, encoding='utf-8') as fh:
             job_text = fh.read()
     except (OSError, UnicodeDecodeError) as e:
-        raise Bad(f'{tdir}.hire: its job {rec["job"]}: cannot read it ({e})')
+        raise Bad(f'{tdir}.hire: its job {job}: cannot read it ({e})')
     sys_text = system_text(a, job_text, folder, a.get('boss') or '', rec['repo'], os.path.join(ctx.run, 'user'),
                            rec['root'])
     if ctx.dry:
@@ -929,6 +943,27 @@ def remake(ctx, tdir, rec, model=None):
                fresh_each=a['fresh_each'], cwd=folder, notes=os.path.join(folder, 'notes.md'), remade=now())
     write_marks(tdir, rec, from_text(a, folder), 'the template is made again, its .hire and .from may be the old ones')
     return line
+
+
+def job_through_home(ctx, job):
+    """--job FILE as written in .hire: its real path, but through ROOT/home when it is in the home ROOT/home leads to
+    (so a switch, which renames that home, does not leave it leading nowhere)."""
+    rj, rh = os.path.realpath(job), os.path.realpath(ctx.home)
+    return os.path.join(ctx.home, os.path.relpath(rj, rh)) if rj.startswith(rh + '/') else rj
+
+
+def job_in(ctx, job):
+    """The job file of a .hire record: one in a home of the root (ROOT/home/..., ROOT/home-<x>/..., or a home moved into
+    ROOT/var/old-homes/) is read from the home the template is made from (ctx.src_home) when that has it: homes are
+    renamed at each switch (12-13: home-<date>, home-backup, home-new), so the path written down at hire time can lead
+    nowhere later. Any other path as it is."""
+    m = re.match(r'^(?:home(?:-[^/]+)?|var/old-homes/home-[^/]+)/(.+)$', os.path.relpath(job, ctx.root)) \
+        if job.startswith(ctx.root.rstrip('/') + '/') else None
+    if m:
+        here = os.path.join(ctx.src_home, m.group(1))
+        if os.path.isfile(here):
+            return here
+    return job
 
 
 def write_marks(tdir, rec, from_lines, done):
@@ -1141,7 +1176,7 @@ def root_of_desk(ctx, kernel, dept, name, desk):
         root = row.get('root')
     if not root:
         try:
-            root = hire_of(os.path.join(ctx.src_dir(kernel), f'{dept}-{name}')).get('root')
+            root = hire_of(ctx.template(kernel, f'{dept}-{name}')).get('root')
         except Bad:
             root = None
     return (root if isinstance(root, str) and '/kernel/procs/' in root else None), row
@@ -1164,7 +1199,7 @@ def s_reseat(ctx, args):
     k, pid_ = root.rsplit('/kernel/procs/', 1)
     if not os.path.isdir(root):
         raise Bad(f'{root} is not there: nobody to reseat (hire it: aos9-hire new ... --go)', 2)
-    tdir = os.path.join(ctx.src_dir(kernel), f'{dept}-{name}')
+    tdir = ctx.template(kernel, f'{dept}-{name}')
     occ = read_occupant(desk)
     if occ.get('state') == 'left' or (row or {}).get('state') == 'closed':
         raise Bad(f'{dept}/{name} was fired (occupant.json: {occ.get("state") or "-"}, ledger: '
@@ -1293,7 +1328,7 @@ def s_move_desk(ctx, args):
                   f'kernel kill {pid_} (fire refuses while its desk is at the old place)', 2)
     if ctx.dry:
         say(f'would move {old} to {new}, link {old} -> {new}, write {new}/occupant.json, make {os.path.dirname(new)}/shared/'
-            f'{", make its template again" if os.path.isfile(os.path.join(ctx.src_dir(kernel), dept + "-" + name) + ".hire") else ""}')
+            f'{", make its template again" if os.path.isfile(ctx.template(kernel, dept + "-" + name) + ".hire") else ""}')
         return 0
     try:
         os.makedirs(os.path.dirname(new), exist_ok=True)
@@ -1315,7 +1350,7 @@ def s_move_desk(ctx, args):
     except OSError as e:
         raise Bad(f'moved {old} to {new}, but cannot leave the link at the old place: {e.strerror or e}; make it by hand '
                   f'(ln -s {new} {old}: the kernel\'s list has its cwd there), then aos9-hire remake '
-                  f'{os.path.join(ctx.src_dir(kernel), dept + "-" + name)}')
+                  f'{ctx.template(kernel, dept + "-" + name)}')
     say(f'moved {old} to {new}; {old} is now a link to it')
     try:
         os.makedirs(os.path.join(os.path.dirname(new), 'shared'), exist_ok=True)
@@ -1329,7 +1364,7 @@ def s_move_desk(ctx, args):
                                       'state': 'left' if closed else 'seated'})
         except Bad as e:
             warn(f'{e}; going on (the desk is moved)')
-    tdir = os.path.join(ctx.src_dir(kernel), f'{dept}-{name}')
+    tdir = ctx.template(kernel, f'{dept}-{name}')
     if os.path.isfile(tdir + '.hire'):
         try:
             remake(ctx, tdir, hire_of(tdir))

@@ -7,14 +7,18 @@
 # (the root a kernel gives each proc it starts) at or under it -- an eca whose kernel was killed with kill -9 has neither
 # K in its command line nor a kernel to stop it. Safe to run again: a kernel that is down is left alone.
 # usage: aos9-down          (no arguments)
-# env:   AOS_HOME (required), AOS9_RUN (default: the folder next to AOS_HOME named run) -- the same as aos9-up
+# env:   AOS_HOME (required), AOS9_ROOT (default: the folder AOS_HOME is in), AOS9_RUN (default: AOS9_ROOT/run) --
+#        the same as aos9-up; a kernel's pid from AOS9_ROOT/var/<name>.pid (or AOS9_RUN/<name>.pid, the layout before
+#        12-13), taken away once it stopped
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-down: no arguments (see aos9-down --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-down: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-down: AOS_HOME must be absolute"; exit 2;; esac
-RUN=${AOS9_RUN:-$(dirname "$AOS_HOME")/run}
+ROOT=${AOS9_ROOT:-$(dirname "$AOS_HOME")}
+RUN=${AOS9_RUN:-$ROOT/run}
+VAR=$ROOT/var
 case "$RUN" in /*) ;; *) echo "error: aos9-down: AOS9_RUN must be absolute"; exit 2;; esac
 CALL=$AOS_HOME/bin/aos
 BAD=0
@@ -47,7 +51,7 @@ by_env() {
 for K in "$RUN"/*/; do
   K=${K%/}; n=$(basename "$K")
   [ -d "$K/kernel" ] || continue
-  pid=$(cat "$RUN/$n.pid" 2>/dev/null)
+  pid=$(cat "$VAR/$n.pid" 2>/dev/null || cat "$RUN/$n.pid" 2>/dev/null)
   before=; command -v tmux >/dev/null 2>&1 && for s in $(screens "$K"); do tmux -L "$s" list-sessions >/dev/null 2>&1 && before="$before $s"; done
   if up "$K"; then
     timeout -k 1 10 "$CALL" req "$K" ctl stop </dev/null >/dev/null 2>&1
@@ -61,7 +65,7 @@ for K in "$RUN"/*/; do
   else
     echo "aos9-down: kernel $n is down already: $K"
   fi
-  rm -f "$RUN/$n.pid"
+  rm -f "$VAR/$n.pid" "$RUN/$n.pid"
   # the screens: each eca closed its own as it stopped; one still open is left over: close it, wait for its CLI to end
   if command -v tmux >/dev/null 2>&1; then
     for s in $(screens "$K"); do
