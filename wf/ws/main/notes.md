@@ -26,6 +26,12 @@
 - **07:48 第 515 段（已交 `18f54fbc50`）**：「舊版本夾可以刪，兩個都做。直接進主線。4.對」＝換版時可刪舊版本夾；錨兩個都做；第二個產品的公司可直接進那個產品的主線；state/agent/xxx＝state 底下照界面分、要算差距就得實作相減。已轉 alt（#320，它的三條護欄可派、放 experiments）。
   - **我那條做了**：`proto9/tool/quotes/quotes-committed N…`（事後查一次：第 N 段在 HEAD 且跟工作樹一樣、原話沒有沒交的改動；三種情況試過）。**從現在起交原話後跑它，過了才回他**（取代手動 `git status`）。觀察：這條只認結果、不看過程，十幾行 shell 就夠；它抓不到「沒請記錄員記就回了」——那要邊走邊判（alt 那型）。
 
+- **08:47 現況（壓縮或重起後先讀這段）**：
+  - 他定了（第 516～521 段）：litellm 開了，gpt 只有 `chatgpt-gpt-luna` 能用（sol 這個帳號不支援）且「luna只能做非常簡單的工作，地位比haiku還弱一些」；第二個產品＝**arcagi**、可 commit 進它的 main、**push 不自動**（第 519 段），但「arcagi那塊先不急」（第 520 段）→ `008-second-product/start.md` 留著、五題不問、仍只讀；換版「等修完吧」（第 521 段）。
+  - **等著換版**：kernel 0.7.0 一個 sock（規範 `6cc7ce350b`、程式 `8752d5117`）＋aos9 新排法（`a644d57fa5`：run 只剩 kernel 根、`~/aos9/src`、`~/aos9/var`、home／home-日期／home-backup）；品管帽在 `8752d5117` 重跑九套全過（run.sh 2795／0）。活樹九隻全 running。**等 alt 修完乙①的三個錯（一封信毒死收件人等）＋它的品管過、寄信說「可以換了」**，我再跟他說、下指令：`proto9/install/aos9-switch all` → `aos9-switch restart --go --delete-old-homes`（舊版本夾他同意刪，第 515 段；log 在 `~/aos9/var/log/`；退回 `aos9-switch back --go`）。換完：我會被重起；驗每個 kernel 起來、`ls ~/aos9 ~/aos9/run`、kernel 夾只有 .sock；main 的 eca-claude 有份設定指舊版本夾（開畫面才會對）。文件已跟上（`27633d8b17`＋persist 的 layout.md、hats/release.md）。
+  - 錨：alt 的三條護欄 `28749c0428`（`proto9/experiments/anchor-1213/`）；結論是先要一個「這一步讀了／改了／跑了什麼」的視角（接真的 hook、動 eca）——**問了他、還沒答**。也還沒答：alt 的畫面要誰開（alt 現在沒畫面在跑、一輪結束背景子 agent 會被停）；`X/kernel/kill` 寫法拿掉他有沒有意見。
+  - 昨天沒做的給他的題仍在（規範整理 15 題、lua 三題、metatable 那題等，見下面各段）。
+
 ## 12-12 22:56 **收工、他要 compact**（第 513 段「今天先這樣了，收尾吧，然後我要compact」；他催「快」，只做了必要的）
 
 - 做了：原話交到第 513 段、筆記、每晚 push。**沒做（明天補）**：各員工 wrap up、`aos9-space --append`、清暫存（qa-1212/pathbin 先搬）、成本帳補一行。
