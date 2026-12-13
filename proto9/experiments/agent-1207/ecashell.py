@@ -1,18 +1,21 @@
 # ecashell.py: read a bash command line well enough to tell "this word is run as a program" from "this word is data"
 # (an argument, a quoted string, a comment, a here-document fed to cat) -- the rules of anchor-1213's lib/shell.lua,
 # rewritten in Python for eca-steps-view (ecasteps.py). Not a full bash parser; what it cannot tell is listed in
-# README.md (eca-steps). One thing more than shell.lua: a redirection's target word keeps its operator ("op": ">", ">>",
-# "<", "<<<", ">&", "&>", ...), so a writer can tell `> f` (writes f) from `< f` (reads f).
+# README.md (eca-steps). More than shell.lua: a redirection's target word keeps its operator ("op": ">", ">>", "<",
+# "<<<", ">&", "&>", ...), so a writer can tell `> f` (writes f) from `< f` (reads f); and what ecashellparse.py and
+# ecashellword.py list (case, <(...), $(...) in a here-document, $X in double quotes is subst, {a,b} is brace).
 # commands(src) -> list of simple commands in the order bash would start them (a $(...) before the command it sits in;
 #   the inside of `bash -c '...'`, `eval '...'` and a here-document fed to bash/sh right after that command). Each:
-#   {"words": [{text, raw, start, quoted, subst, redir, op}...], "scope": "0" | "0/3"..., "sub": bool (runs in a subshell
-#    of its own: part of a pipeline, or ended by &), "ctx": "top"|"subst"|"group"|"sh-c"|"eval"|"heredoc-sh",
-#    "heredocs": [{body, start, delim}], "index": k, "parent": the bash/sh/eval command it came from (None at the top)}
+#   {"words": [{text, raw, start, quoted, subst, redir, op, brace?, procsub?}...], "scope": "0" | "0/3"..., "sub": bool
+#    (runs in a subshell of its own: part of a pipeline, or ended by &), "ctx": "top"|"subst"|"group"|"sh-c"|"eval"|
+#    "heredoc-sh", "heredocs": [{body, start, delim, expand}], "index": k, "parent": the bash/sh/eval command it came
+#    from (None at the top), "before" / "after": the operator before and after it}; nesting past DEPTH_MAX: TooDeep.
 #   start is the UTF-8 byte offset in src counted from 1 (as in shell.lua).
-# program(cmd) -> None (not a program call) or {name, path, word, args, env: {clear_all, unset, assign}, via, dynamic}
+# program(cmd) -> None (not a program call) or {name, path, word, args, env: {clear_all, unset, assign}, via, dynamic,
+#   repl (xargs -I's word)}
 import re
 
-from ecashellparse import parse
+from ecashellparse import DEPTH_MAX, TooDeep, parse  # noqa: F401 (TooDeep: for the callers)
 
 
 KEYWORD = set('if then else elif do while until ! { } fi done esac'.split())
@@ -35,7 +38,7 @@ def basename(p):
 def program(cmd):
     words = [w for w in cmd['words'] if not w.get('redir')]
     env = {'clear_all': False, 'unset': set(), 'assign': {}}
-    via, k = [], 0
+    via, k, repl = [], 0, None
     while k < len(words):
         w = words[k]
         t = w['text']
@@ -51,13 +54,16 @@ def program(cmd):
             wr = None if w['subst'] else WRAP.get(b)
             if wr is None:
                 return {'name': b, 'path': t, 'word': w, 'args': words[k + 1:], 'env': env, 'via': via,
-                        'dynamic': w['subst']}
+                        'dynamic': w['subst'], 'repl': repl}
             via.append(b)
             k += 1
             while k < len(words):     # the wrapper's own options
                 o = words[k]['text']
                 if o in wr.get('stop', ()):
                     return None
+                if b == 'xargs' and o.startswith(('-I', '-i', '--replace')):     # the word xargs puts its input in
+                    repl = (words[k + 1]['text'] if o == '-I' and k + 1 < len(words) else o[2:] if o[:2] == '-I'
+                            else o.split('=', 1)[1] if '=' in o else '{}')
                 if wr.get('env') and o in ('-i', '-', '--ignore-environment'):
                     env['clear_all'] = True
                     k += 1
@@ -82,7 +88,8 @@ def program(cmd):
                     break
             k += wr.get('extra', 0)     # timeout's DURATION
             if k >= len(words):         # `env` alone, `nohup` alone: the wrapper itself runs
-                return {'name': b, 'path': t, 'word': w, 'args': [], 'env': env, 'via': via, 'dynamic': False}
+                return {'name': b, 'path': t, 'word': w, 'args': [], 'env': env, 'via': via, 'dynamic': False,
+                        'repl': repl}
     return None
 
 
@@ -90,7 +97,9 @@ SHELLS = set('bash sh zsh dash ksh'.split())
 DASH_C = re.compile(r'-[A-Za-z]*c[A-Za-z]*$')
 
 
-def _expand(lst, st, out):
+def _expand(lst, st, out, depth=0):
+    if depth > DEPTH_MAX:
+        raise TooDeep('bash -c / eval inside each other deeper than %d' % DEPTH_MAX)
     for cmd in lst:
         out.append(cmd)
         p = program(cmd)
@@ -118,7 +127,7 @@ def _expand(lst, st, out):
             sub = parse(inner, ibase - 1, cmd['scope'] + '/' + str(st['n']), ictx, st, [])
             for c in sub:
                 c['parent'] = c['parent'] or cmd
-            _expand(sub, st, out)
+            _expand(sub, st, out, depth + 1)
     return out
 
 

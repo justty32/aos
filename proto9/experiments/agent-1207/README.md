@@ -134,7 +134,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1`；第十六輪加了真的 Claude Code 的 eca-a2a；第十七輪起前半段寫 `--no-a2a`（看沒開 a2a 的畫面），a2a 那段不寫（預設開著） |
 | `eca-a2a-hook` | 第十六輪：eca-a2a 掛在畫面裡 Claude Code 的 hook（`--settings` 給的）：`eca-a2a-hook X`，把收件口、收到了、答完了各記一行到 `X/eca/a2a/events.jsonl`，不印東西、一律返回 0；12-12 起 SessionStart 時也把 Claude Code 當下的 session id 寫回 `X/eca/session.json`（畫面裡 `/clear` 會換 id），沒開 eca-a2a 的畫面用 `eca-a2a-hook X session` 只做這件 |
 | `eca-usage` | 12-12（原話第 431 段）：量 Claude 帳號的已用額度：`eca-usage [-t S] X`（X 是一隻畫面開著、閒著的 Claude Code eca），打 `/usage` 進畫面、讀面板、Escape 關掉，印一行 JSON `{"at", "windows": [{"title", "used_pct", "resets"}]}`；先問 `X eca peek status`、eca-a2a 的事件、看畫面，不確定閒著就拒絕（1，一個鍵都不送）；返回碼與限制在 [自己定的](docs/自己定的.md)「量已用額度」 |
-| `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫、不 import aos 的東西、不發請求、不叫別的程式；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
+| `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫與同夾的 `ecastepsmask.py`（遮金鑰）、不 import aos 的東西、不發請求、不叫別的程式；任何輸入 0.5 秒內回來；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
 | `eca-steps-view` | 12-13（同上）：`eca-steps-view X`（或事件檔的路徑；`--stdout` 只印）把 `events.1.jsonl`＋`events.jsonl` 翻成 `X/eca/steps/view.jsonl`：一步一行（Pre 與 Post 用 session＋`tool_use_id` 配成一步），`read`／`wrote`／`ran`／`asked`，每項帶 `sure`，翻不出來的 `unknown` 附原因；可重跑，同一份事件翻兩次逐 byte 相同；怎麼翻見「實作現況：步」 |
 | `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（`defs/webchat-fake/.exec`、安裝後 `src/webchat-maigpt/.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
 | `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmconv.py` |
@@ -178,9 +178,11 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
 | `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完；12-12：沒開 eca-a2a 的畫面的 `--settings`（`X/eca/screen-settings.json`，只掛記 session id 的 hook）；12-13：兩種 `--settings` 都多掛 PreToolUse、PostToolUse、PostToolUseFailure 到 `eca-steps-hook X`（`steps_hooks`，matcher `*`） |
-| `ecasteps.py` | 12-13（線 alt-steps-1213）：`eca-steps-view` 的本體：讀事件、配成一步（`steps`、`line`：done／interrupted／failed／no-post／open，`pre_seen`）、各工具怎麼翻（`translate`）、Bash 的一步（`bash`：每個程式、重導向、`cd` 之後的夾、`cleared` 清了哪些環境變數）、寫 view 與它的上限（`write`） |
-| `ecastepsbash.py` | 12-13（同上）：Bash 裡每個程式讀了寫了什麼的表（`program_io`：讀的、寫的、只看名字的、git、aos、find、sed、jq…；表外的 `known: false`）、路徑怎麼接（`join`、`norm`，跟 anchor-1213 的 `events.norm` 同規則） |
-| `ecashell.py`、`ecashellparse.py` | 12-13（同上）：anchor-1213 `lib/shell.lua` 的規則用 Python 重寫（分辨「當程式跑的字」與「資料」：`commands`、`program`、`reaches`；切字在 `ecashellparse.py`，為了 300 行拆開）；比 shell.lua 多一樣：重導向的字記著是 `>`、`>>` 還是 `<`。`tests/34j-steps-view.sh` 34j.14 對 shell.lua 逐字比 |
+| `ecasteps.py` | 12-13（線 alt-steps-1213）：`eca-steps-view` 的本體：讀事件（型別不對的欄拿掉、記 `bad_fields`）、配成一步（`steps`、`line`：done／interrupted／failed／no-post／open，`pre_seen`；一步翻的時候出任何錯只那一步 `unknown`，`safe_line`）、各工具怎麼翻（`translate`）、寫 view 與它的上限（`write`，0600） |
+| `ecastepsrun.py` | 12-13（同上，品管後拆出）：Bash 的一步（`bash`：每個程式、重導向、`cd`／`pushd`／`popd` 之後的夾與「不一定 cd 了」、`cleared` 清了哪些環境變數、`partial` 沒讀懂的部分） |
+| `ecastepsbash.py`、`ecastepstable.py`、`ecastepsgit.py` | 12-13（同上）：Bash 裡每個程式讀了寫了什麼（`program_io`：讀的、寫的、只看名字的、find、sed、jq…；表外的 `known: false`）、選項怎麼拆（`split`：帶值的、黏在一起的、不認得的）、路徑怎麼接（`join`、`norm`，跟 anchor-1213 的 `events.norm` 同規則）；程式表在 `ecastepstable.py`，git 與 aos 在 `ecastepsgit.py` |
+| `ecastepsmask.py` | 12-13（同上，品管後拆出）：`eca-steps-hook` 遮金鑰的規則（`MASKS`、`mask`）與遮之前先把輸入截到遮得快的大小（`bound`）；每條規則都不會回溯太多（見「實作現況：步」） |
+| `ecashell.py`、`ecashellparse.py`、`ecashellword.py` | 12-13（同上）：anchor-1213 `lib/shell.lua` 的規則用 Python 重寫（分辨「當程式跑的字」與「資料」：`commands`、`program`、`reaches`；切指令在 `ecashellparse.py`、切一個字在 `ecashellword.py`，為了 300 行拆開）；比 shell.lua 多的見「實作現況：步」的「跟 shell.lua 不同的地方」。`tests/34j-steps-view.sh` 34j.14 對 shell.lua 比兩邊該相同的部分 |
 | `ecamedia.py` | 12-11 eca 收圖（eca 第5條、eca-a2a 第8條，原話第 415 段）：`eca-llm` 把這一輪的圖寫成 `[aos image i/n] 路徑 (mime, "原檔名")` 幾行接在那句話後面、再一行請 CLI 自己讀；送前查檔（查不過回 2）、`--add-dir` 的夾、`permission_denials` 判斷、錯誤訊息的 `history entry N` |
 | `ecausage.py` | 12-12（原話第 431 段）：`eca-usage` 用的：`parse_usage`（面板的字 → 窗的清單，純函式）、輸入框空不空（`input_state`，照抄 proto8 `screen_slash.py`）、`busy_shown`（`esc to interrupt`）、`typed_shown`、對畫面那台 tmux 的 `capture-pane`／`send-keys` |
 | `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`）；12-12：close（與 eca 被停時關畫面）後拿掉 tmux 留下的 socket 檔（`drop_socket`：只拿自己的、沒有伺服器在答的 socket） |
@@ -303,26 +305,38 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 | 什麼 | 數字／做法 | 在哪 |
 |---|---|---|
-| 一行記什麼 | `seq`（同一夾遞增，存在 `X/eca/steps/.lock`，鎖住才給號）、`at`、`hook`、`session_id`、`transcript_path`、`cwd`、`permission_mode`、`tool_name`、`tool_use_id`、子 agent 的欄（`agent_id`、`agent_type`，還有名字含 agent／parent 的單值欄位，原樣）、`tool_input`；Post 只記 `done`、`interrupted`（PostToolUseFailure 來了記 `done: false`）。**不記**工具的輸出、hook 自己的環境變數、其他欄 | `eca-steps-hook` `KEEP` |
-| 輸入多長 | `tool_input` 寫成 JSON 超過 4 KiB（4096 bytes）就截：每個字串砍半再砍半直到放得下，尾巴 `...[cut]`；記 `cut: true`、`input_len`（遮過金鑰的整份的 byte 數）、`input_sha256`（同一份的 sha256；不對沒遮的原文算，免得短密碼被猜出來）；砍到每個字串 16 字還放不下就整份換成 `{"_cut": 前 2048 bytes}` | `INPUT_MAX` |
-| 事件檔多大 | `events.jsonl` 加這一行會超過 16 MiB（16777216 bytes）就改名 `events.1.jsonl`（蓋掉舊的那份）、從頭寫；鎖住才看大小與改名，一次 `write`（O_APPEND）寫一整行。等鎖最多 2 秒，等不到照寫、`seq` 為 null | `EVENTS_MAX`、`LOCK_S` |
+| 一行記什麼 | `seq`（同一夾遞增，存在 `X/eca/steps/.lock`，鎖住才給號；`.lock` 被刪、是空的或垃圾時從 `events.jsonl` 最後一行的 `seq` 接下去，它空了看 `events.1.jsonl`，都讀不到才從 1）、`at`、`hook`、`session_id`、`transcript_path`、`cwd`、`permission_mode`、`tool_name`、`tool_use_id`（這幾個要是字串或數字，不是就不記、名字寫進 `bad_fields`）、子 agent 的欄（`agent_id`、`agent_type`，還有名字含 agent／parent 的單值欄位最多 8 個、名字 64 字內、字串 1024 字內）、`tool_input`；Post 只記 `done`、`interrupted`（PostToolUseFailure 來了記 `done: false`）。**不記**工具的輸出、hook 自己的環境變數、其他欄 | `eca-steps-hook` `KEEP`、`AGENT_MAX` |
+| 一行多長 | 最多 8 KiB（8192 bytes）：超過就先丟多的 agent／parent 欄，再把記的字串砍到 256 字，再把 `tool_input` 換成 `{"_cut": 前 1024 bytes}`，記 `line_cut: true` | `LINE_MAX` |
+| 輸入多長 | `tool_input` 寫成 JSON 超過 4 KiB（4096 bytes）就截：每個字串砍半再砍半直到放得下，尾巴 `...[cut]`；記 `cut: true`、`input_len`（**原樣進來的** `tool_input` 寫成 JSON 的 byte 數；只有長度，不洩密）、`input_sha256`（遮過金鑰、而且先照下一列截過的那份的 sha256；不對沒遮的原文算，免得短密碼被猜出來；有截過就另記 `bounded: true`，這時它只認得截過的那份，不等於整份）；砍到每個字串 16 字還放不下就整份換成 `{"_cut": 前 2048 bytes}` | `INPUT_MAX` |
+| 遮之前先截（快） | 遮金鑰前先把 `tool_input` 截到遮得快的大小：每個字串 16384 字（截在空白處，免得留半截金鑰）、全部字串合計 256 Ki 字、清單與物件各 256 項、巢狀 32 層；遮的規則每條都只從字頭開始、每個重複都有上限，時間跟長度成正比（12-13 量：1 MB 連續英數字、100 MB 文字、30 MB JSON、20 萬個字串、5000 層 JSON，hook 都在 0.09 秒內回來；修前 8 KB 連續英數字 1.0 秒、16 KB 4.0 秒、32 KB 16 秒，平方級） | `ecastepsmask.MASK_MAX`、`MASK_BUDGET`、`ITEMS_MAX`、`DEPTH_MAX` |
+| stdin 多長 | 讀到 32 MiB；更多的照樣讀完丟掉（不讓 Claude Code 寫不進來），這時不當 JSON 解，只從頭尾各 64 KiB 撈 `hook_event_name`、`session_id`、`tool_name`、`tool_use_id`…，記 `not_read: 總 byte 數`、`cut: true`、沒有 `tool_input`（JSON 深到 Python 解不了時也這樣） | `STDIN_MAX` |
+| 事件檔多大 | `events.jsonl` 加這一行會超過 16 MiB（16777216 bytes）就改名 `events.1.jsonl`（蓋掉舊的那份）、從頭寫；鎖住才看大小與改名，一次 `write`（O_APPEND）寫一整行。等鎖最多 2 秒，等不到照寫、`seq` 為 null。`events.jsonl` 或 `.lock` 不是一般檔（FIFO、連結、夾）就什麼都不寫（先 `lstat`，開檔加 `O_NONBLOCK`、`O_NOFOLLOW`，不會卡住） | `EVENTS_MAX`、`LOCK_S` |
 | view 多大 | 一樣 16 MiB：最新的放 `view.jsonl`，再往前 16 MiB 放 `view.1.jsonl`，更舊的不翻（印出來說丟了幾步）；先寫 `.tmp` 再改名 | `ecasteps.VIEW_MAX` |
-| `ran` 的一項帶的參數 | 前 32 個、每個 256 字 | `ecasteps.ARGS_MAX`、`ARG_MAX` |
-| 檔的權限 | `events.jsonl`、`.lock` 0600 | |
+| `ran` 的一項帶的參數 | 前 32 個、每個 256 字；Bash 指令長過 64 Ki 字不翻（`unknown`） | `ecastepsrun.ARGS_MAX`、`ARG_MAX`、`ecasteps.COMMAND_MAX` |
+| 檔的權限 | `X/eca/steps/` 0700（不是就改回來）；`events.jsonl`、`.lock`、`view.jsonl`、`view.1.jsonl` 0600 | |
 
-遮金鑰（`eca-steps-hook` 的 `MASKS`，照這個順序對 `tool_input` 裡每個字串做；寧可多遮）：
+遮金鑰（`ecastepsmask.py` 的 `MASKS`，照這個順序對 `tool_input` 裡每個字串做；寧可多遮）。**規則是白名單**：只認得下表這些樣子；自由文字裡的金鑰（例如信的內文「密碼是 xxx」、一段說明裡隨手貼的字串）遮不到。`view.jsonl` 是從遮過的 `events.jsonl` 翻的，裡面的 `args`、`path` 也看不到被遮掉的原文（34j.17 兩邊都查）。
 
 | 規則 | 例子 → 記成 |
 |---|---|
-| PEM 私鑰整塊 | `-----BEGIN RSA PRIVATE KEY-----…-----END…` → `-----BEGIN RSA PRIVATE KEY-----***` |
-| 網址裡的 `帳號:密碼@` | `https://me:pw@host` → `https://me:***@host` |
-| `Authorization:`、`Proxy-Authorization:`、`X-Api-Key:`、`Api-Key:`、`Cookie:`、`Set-Cookie:` 標頭 | `Authorization: Bearer x` → `Authorization: ***`（到行尾或引號） |
+| PEM 私鑰整塊（沒有 END 就遮到字串尾） | `-----BEGIN RSA PRIVATE KEY-----…-----END…` → `-----BEGIN RSA PRIVATE KEY-----***` |
+| 網址裡的 `帳號:密碼@`（密碼裡有 `@`、`/` 也遮到最後一個 `@`） | `https://me:pw@host` → `https://me:***@host` |
+| 網址裡只有一段 `X@`（token 當帳號） | `https://ghp_x@github.com` → `https://***@github.com`（`ssh://git@…` 也會變 `***@`，多遮） |
+| 標頭：`Authorization:`、`Proxy-Authorization:`、`X-Api-Key:`、`Api-Key:`、`Cookie:`、`Set-Cookie:`、`X-Auth…:`、名字以 `-Token`、`-Key`、`-Secret`、`-Password`、`-Session`、`-Auth` 結尾的 | `X-GitHub-Token: x` → `X-GitHub-Token: ***`（到行尾或引號） |
 | `Bearer`／`Basic` 後面 8 個字以上 | `Bearer abcdefgh123` → `Bearer ***` |
-| `名字=值`，名字含 TOKEN、SECRET、PASSWORD、PASSWD、PASSPHRASE、CREDENTIAL、API_KEY／APIKEY、ACCESS_KEY、PRIVATE_KEY 或以 `_KEY` 結尾（不分大小寫） | `GITHUB_TOKEN=ghp_…`、`export OPENAI_API_KEY="…"`、`PASSWORD=x` → `名字=***`（`KEYBOARD=1` 不動） |
-| JSON／YAML 的 `"名字": 值`，名字含 token、secret、password、passwd、api_key、access_key、private_key | `"api_key": "abc"` → `"api_key": "***"` |
-| `--password`、`--passwd`、`--token`、`--api-key`、`--apikey`、`--secret`、`--access-token`、`--auth-token` 選項的值 | `--password=x`、`--token x` → `***` |
+| 沒有 Bearer 的 JWT | `eyJ….eyJ….…` → `eyJ***` |
+| 網址 query 裡名字含 key、sig、signature、secret、password、passwd、pass、pwd、token、auth、credential、session 的 | `?key=x`、`&X-Amz-Signature=x`、`?sig=x` → `=***` |
+| `名字=值`、`名字 = 值`、`名字=\`（換行後才是值），名字含 TOKEN、SECRET、PASSWORD、PASSWD、PASSPHRASE、CREDENTIAL、API_KEY／APIKEY、ACCESS_KEY、PRIVATE_KEY、`_KEY`、`_PASS`、`_PWD`（不分大小寫） | `GITHUB_TOKEN=ghp_…`、`DB_PASS=x`、`MYSQL_PWD=x`、`password = "x"`、`export TOKEN = x` → `名字=***`（`KEYBOARD=1` 不動） |
+| JSON／YAML 的 `"名字": 值`（引號跳脫的 `\"password\":\"x\"` 也算），名字含 token、secret、password、passwd、passphrase、credential、authorization、api_key、access_key、private_key；值是物件或清單就整個換掉 | `"api_key": "abc"` → `"api_key": "***"`；`"token": {"v": 1}` → `"token": ***` |
+| .netrc：`login X password Y`、一行開頭的 `password Y` | `machine h login bob password x` → `… password ***` |
+| 選項：`--password`、`--passwd`、`--pass`、`-pass`、`-passin`、`-passout`、`--passphrase`、`--token`、`--api-key`、`--apikey`、`--secret`、`--client-secret`、`--access-token`、`--auth-token`、`--auth`、`--credentials`、`--private-key`、`-storepass`、`-keypass` 的值 | `--password=x`、`--token x`、`openssl -pass pass:x` → `***` |
+| `curl -u`／`-U`／`--user`／`--proxy-user` 的 `帳號:密碼` | `curl -u me:x` → `curl -u me:***` |
+| `-pX`／`-p X`，只在 mysql、mysqldump、mysqladmin、mariadb、sshpass、`docker／podman／nerdctl／buildah／skopeo／oras login`、`helm registry login` 後面同一個指令裡（`mkdir -p x` 不動） | `mysql -u root -px` → `-p***` |
+| `echo X \| … --password-stdin`、`\| sudo -S`、`\| chpasswd`、`\| passwd --stdin`：管線左邊 echo／printf 的參數 | `echo x \| docker login --password-stdin` → `echo *** \| …` |
 | 認得出樣子的金鑰（前面不接英數字） | `sk-…`、`ghp_`／`gho_`／`ghu_`／`ghs_`／`ghr_…`、`github_pat_…`、`xoxb-…`、`AKIA…`、`AIza…`、`glpat-…`（後面 12 字以上）→ 前綴＋`***` |
-| 物件裡名字像金鑰的欄位（同上的名字，加 `authorization`、`cookie`） | `{"Authorization": "x"}` → `{"Authorization": "***"}` |
+| 物件裡名字像金鑰的欄位（上面兩種名字，加 `cookie`）：值不論字串、數字、物件、清單都整個換成 `***` | `{"Authorization": "x"}` → `{"Authorization": "***"}`；`{"secrets": [..]}` → `***` |
+
+仍然遮不到的（12-13 知道的）：自由文字裡的金鑰（信的內文、說明）；名字不像金鑰的變數（`X=secret`）；`-p` 接在表外的程式；`echo x > f` 之後再 `docker login --password-stdin < f`；某些程式把密碼當一般位置參數收的；base64 等編過的。
 
 各工具怎麼翻（`ecasteps.translate`；每項 `{"path", "by", "sure", "what"?}`，`what`：`names` 只讀了檔名、`tree` 整個夾、`repo` git 的庫）：
 
@@ -336,9 +350,13 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `mcp__*__mail_send` | `asked` 它的 `to`，`via: mail` |
 | TodoWrite、WebFetch、WebSearch、ToolSearch、…（`NONE`） | 什麼都沒碰（四個清單都空） |
 | 其他 | `unknown: no rule for the tool X` |
-| Bash | 照 anchor-1213 `lib/shell.lua` 的規則切（`ecashell`）：只有當程式跑的字算 `ran`（`sudo`／`env`／`timeout`／`xargs`… 後面的、`$(…)`、`` `…` ``、`( … )`、`bash -c '…'`、`eval`、餵給 bash 的 here-doc 裡的都算；引號裡、註解、餵給 cat 的 here-doc 不算；`cd`、`echo` 這類 builtin 不列）；每個 `ran` 帶 `name`、`word`、`at`（指令裡第幾個 byte）、`args`、`via`、`in`（不是頂層時）、`cleared`（為它清了哪些環境變數：`env -i`＝`*`、`env -u`、伸得到它的 `unset`、`unset $(env\|grep ^AOS…)` 與對它的 for 迴圈＝`AOS*`）、表外的程式 `known: false`。重導向 `>`、`>>`、`>\|`、`&>`、`<>` 算寫，`<` 算讀，`/dev/…` 不算；`cd X` 之後的相對路徑接在 X（只對同一層或下層的 shell，`( cd x )` 出不來）；`git -C D` 的路徑接在 D。程式表：讀（cat、head、tail、wc、diff、sort、uniq…；`sort -o`、`uniq 入 出` 的出算寫）、只讀檔名（ls、tree、du、stat、find）、grep 類（第一個字是樣式，除非 `-e`／`-f`；`-r` 或 rg 沒給檔＝讀 cwd 整夾）、sed（`-i` 也算寫）、awk、jq、寫（tee、touch、mkdir、rm、rmdir、truncate…；chmod／chown 第一個字之後的）、cp／install（最後一個或 `-t` 是寫、其餘讀）、mv（全算寫）、ln（最後一個寫）、dd（`if=` 讀、`of=` 寫）、find（`-delete` 寫但 `sure: false`、`-exec X` 的 X 算 ran 但 `sure: false`）、git（diff／show／blame 讀：`--` 後的字確定，沒 `--` 的像版本（HEAD…、`a..b`、7 位以上十六進位、main、origin/…）的跳過、其餘當路徑，檔名有 `.` 或以 `/` 結尾才確定；`--stat` 類不算讀；沒給路徑的 `git diff` 讀整棵；add、commit、checkout、reset、stash… 寫，`--` 後的字確定、不然 `what: repo`、`sure: false`）、`aos req X …`＝`asked` X（`agent mail send --to R` 是寄信給 R）、`aos cat／read`、`aos write／rm…`、直譯器（`python3 x.py` 讀 x.py、本身 `known: false`）、不碰檔的（sleep、kill、ps、date…） |
+| Bash | 照 anchor-1213 `lib/shell.lua` 的規則切（`ecashell`）：只有當程式跑的字算 `ran`（`sudo`／`env`／`timeout`／`xargs`… 後面的、`$(…)`、`` `…` ``、`( … )`、`bash -c '…'`、`eval`、餵給 bash 的 here-doc 裡的都算；引號裡、註解、餵給 cat 的 here-doc 不算；`cd`、`echo` 這類 builtin 不列）；每個 `ran` 帶 `name`、`word`、`at`（指令裡第幾個 byte）、`args`、`via`、`in`（不是頂層時）、`cleared`（為它清了哪些環境變數：`env -i`＝`*`、`env -u`、伸得到它的 `unset`、`unset $(env\|grep ^AOS…)` 與對它的 for 迴圈＝`AOS*`）、表外的程式 `known: false`。重導向 `>`、`>>`、`>\|`、`&>`、`<>` 算寫，`<` 算讀，`/dev/…` 不算；`<(…)`、`>(…)` 裡的指令算進 `ran`，那個字本身不是檔。`cd X`（`-P`、`-L`、`--` 跳過）、`pushd X` 之後的相對路徑接在 X（只對同一層或下層的 shell，`( cd x )` 出不來），`popd` 回到 pushd 之前的夾（找不到對應的 pushd 就不知道）；**cd 不一定發生時之後的夾當不知道**：cd 前面是 `&&` 只對它後面接 `&&` 的那串算數、前面是 `\|\|` 或後面接 `\|\|`（後面是 `exit`／`return` 的除外）就全不算、在 if／while／for／case 裡只算到那一塊結束（假定跑了的 cd 都成功）。`git -C D` 的路徑接在 D。選項：帶值的選項（`OPTARG`：`mkdir -m`、`touch -d`、`grep --exclude-dir`、`cp -t`…，`--名字=值`、`-t值` 黏在一起的也認）不當檔；表上有列「不帶值的選項」的程式（`NOARG`：cat、grep、cp、mv、rm、mkdir、touch、ls、sed…）遇到不認得的選項，它後面那個字 `sure: false`。程式表：讀（cat、head、tail、wc、diff、sort、uniq…；`sort -o`、`uniq 入 出` 的出算寫）、只讀檔名（ls、tree、du、stat、find）、grep 類（第一個字是樣式，除非 `-e`／`-f`；`-r` 或 rg 沒給檔＝讀 cwd 整夾）、sed（`-i`，黏在 `-Ei`、`-ni` 裡的也算，也算寫）、awk、jq、寫（tee、touch、mkdir、rm、rmdir、truncate…；chmod／chown 第一個字之後的；`touch -r F` 讀 F）、cp／install（最後一個或 `-t` 是寫、其餘讀；`install -d` 全是寫）、mv（全算寫）、ln（最後一個寫）、dd（`if=` 讀、`of=` 寫）、find（`-delete` 寫但 `sure: false`、`-exec X` 的 X 算 ran 但 `sure: false`）、`xargs -I{}` 的 `{}` 不是檔（`sure: false`、`known: false`）、git（`ecastepsgit.py`：diff／show／blame 讀：`--` 後的字確定，沒 `--` 的像版本（HEAD…、`a..b`、7 位以上十六進位、main、origin/…）的跳過、其餘當路徑，檔名有 `.` 或以 `/` 結尾才確定；`--stat` 類不算讀；沒給路徑的 `git diff` 讀整棵（兩個版本比的只讀庫）；status、log… 只看；寫的子命令說得出寫哪就說、`known` 照舊：`mv`、`rm`、`restore`、`checkout -- 檔`、`clone URL 夾`、`init 夾`、`config --file F`；其餘（commit、push、fetch、pull、reset、stash、branch -D、remote set-url、config、worktree add…，還有表外的子命令）記 `what: repo`、`sure: false`，程式本身 `known: false`）、`aos req X …`＝`asked` X（`agent mail send --to R` 是寄信給 R）、`aos cat／read`、`aos write／rm…`、直譯器（`python3 x.py` 讀 x.py、本身 `known: false`）、不碰檔的（sleep、kill、ps、date…） |
 
-`sure: false`：路徑或程式名來自變數或 `$(…)`、沒加引號的 `*?[`、`cd $D` 之後的相對路徑、`eval` 裡的、上面標了的。翻不出來的步（Bash 的指令被 hook 截了、缺 `file_path`…）整步 `unknown` 附原因，不猜。shell 讀不準的地方跟 anchor-1213 README「shell 讀不準的地方」同一張（遠端 `ssh 'cmd'`、`alias`、函式裡的、`case` 的 `pat)` 在 `$(…)` 裡…）。
+`sure: false`：路徑或程式名來自變數或 `$(…)`（**雙引號裡的 `$X`、`${X}`、`$1`、`$@` 也算**；單引號裡的 `$` 只是字）、沒加引號的 `*?[`、`{a,b}`、`{1..3}`、不知道在哪個夾之後的相對路徑、不認得的選項後面的字、`eval` 裡的、上面標了的。
+
+一步翻不準時：整步翻不出來（Bash 的指令被 hook 截了、缺 `file_path`、巢狀超過 32 層（`$(`、`(`、`` ` ``、`bash -c`、`eval` 套在一起）、翻的時候出了任何錯）整步 `unknown` 附原因，不猜，**其他步照常**；事件行的 `session_id`、`tool_use_id`、`tool_name`、`cwd`、`transcript_path` 型別不對就拿掉、記 `bad_fields`。翻得出來但有一部分沒讀懂的，整步多 `partial: true` 與 `partial_why`（定義了函式、`trap`／`alias` 留著的指令、`ssh` 到別台跑的、`source` 的腳本、`bash -c "$X"`／`eval "$X"` 這種跑的時候才有的腳本）。shell 其他讀不準的地方跟 anchor-1213 README「shell 讀不準的地方」同一張（`alias`、函式裡的…）。
+
+跟 shell.lua 不同的地方（12-13 品管後；**兩邊不同時以 Python 這份為準**，anchor-1213 的檔不動）：`case` 裡的指令算數、樣式不算；`<(…)`、`>(…)` 裡的是指令；沒加引號的 here-doc 內文裡的 `$(…)`、`` `…` `` 是指令（排在吃 here-doc 的那個指令前面）；雙引號裡的 `$X` 讓那個字算「跑的時候才知道」（`dynamic`）；每個指令多記前後的 `&&`、`||`、`|`、`;`。34j.14 只比兩邊都該相同的：不拿含 `case`、`<(`、`>(`、here-doc 裡有 `$(` 或 `` ` `` 的指令比，也不比程式名是不是 `dynamic`。
 
 **拿真的 Claude Code 試的結果**（12-13，2.1.346，haiku，暫存夾；`--settings` 掛 hook、`claude -p`）：
 - 子 agent 叫的工具也會經過 `--settings` 掛的 hook；那幾行帶 `agent_id`、`agent_type`，`session_id` 跟上層同一個。上層叫子 agent 的那一步（`Agent`）的 Post 在子 agent 的步都記完之後才來。

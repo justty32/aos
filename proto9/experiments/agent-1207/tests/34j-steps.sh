@@ -45,11 +45,13 @@ c "34j.4 ... each says what it was (NAME=***, Authorization: ***, Bearer ***, sk
 
 # --- cut at 4 KiB ---
 hj "$XJ" "$(python3 -c 'import json; print(json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Write", "tool_use_id": "tw", "tool_input": {"file_path": "/w/big.txt", "content": "é" * 9000 + " MY_TOKEN=zz"}}))')"
-c "34j.5 a Write of 9000 characters: cut true, input_len (bytes of the masked whole), input_sha256 of it, file_path whole, content ends ...[cut], tool_input within 4096 bytes" pyj "$EVJ" 'last["cut"] is True and last["input_len"] == len(json.dumps({"file_path": "/w/big.txt", "content": "é" * 9000 + " MY_TOKEN=***"}, ensure_ascii=False).encode()) and last["input_sha256"] == hashlib.sha256(json.dumps({"file_path": "/w/big.txt", "content": "é" * 9000 + " MY_TOKEN=***"}, ensure_ascii=False).encode()).hexdigest() and last["tool_input"]["file_path"] == "/w/big.txt" and last["tool_input"]["content"].endswith("...[cut]") and len(json.dumps(last["tool_input"], ensure_ascii=False).encode()) <= 4096'
+c "34j.5 a Write of 9000 characters: cut true, input_len (bytes of the input as it came), input_sha256 of the masked whole, file_path whole, content ends ...[cut], tool_input within 4096 bytes" pyj "$EVJ" 'last["cut"] is True and last["input_len"] == len(json.dumps({"file_path": "/w/big.txt", "content": "é" * 9000 + " MY_TOKEN=zz"}, ensure_ascii=False).encode()) and "bounded" not in last and last["input_sha256"] == hashlib.sha256(json.dumps({"file_path": "/w/big.txt", "content": "é" * 9000 + " MY_TOKEN=***"}, ensure_ascii=False).encode()).hexdigest() and last["tool_input"]["file_path"] == "/w/big.txt" and last["tool_input"]["content"].endswith("...[cut]") and len(json.dumps(last["tool_input"], ensure_ascii=False).encode()) <= 4096'
 hj "$XJ" "$(python3 -c 'import json; print(json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Bash", "tool_use_id": "tb", "tool_input": {"command": "echo " + "a" * 6000 + "; pkill x"}}))')"
 c "34j.5 ... a Bash command of 6000 bytes: cut, its line under 5000 bytes" bash -c 'l=$(tail -1 "$1"); [ ${#l} -lt 5000 ] && printf "%s" "$l" | grep -q "\"cut\": true"' _ "$EVJ"
 hj "$XJ" "$(python3 -c 'import json; print(json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "X", "tool_use_id": "tx", "tool_input": {"k%d" % i: i for i in range(2000)}}))')"
-c "34j.5 ... an input of many small fields (nothing to shorten): kept as {\"_cut\": the first 2048 bytes}" pyj "$EVJ" 'list(last["tool_input"]) == ["_cut"] and last["cut"] is True'
+c "34j.5 ... an input of 2000 small fields: its first 256 kept, cut and bounded true, input_len of all 2000" pyj "$EVJ" 'list(last["tool_input"]) == ["k%d" % i for i in range(256)] and last["cut"] is True and last["bounded"] is True and last["input_len"] == len(json.dumps({"k%d" % i: i for i in range(2000)}))'
+hj "$XJ" "$(python3 -c 'import json; print(json.dumps({"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "X", "tool_use_id": "tx", "tool_input": {"k%d" % i: "v" * 30 for i in range(200)}}))')"
+c "34j.5 ... 200 fields of 30 characters (nothing to shorten under 16): kept as {\"_cut\": the first 2048 bytes}" pyj "$EVJ" 'list(last["tool_input"]) == ["_cut"] and last["cut"] is True'
 
 # --- off, bad input ---
 N34J=$(grep -c . "$EVJ"); touch "$XJ/eca/steps/off"; hj "$XJ" "$PREJ"
@@ -86,3 +88,5 @@ PJ=(); for i in $(seq 20); do printf '%s' "$PREJ" | "$HKJ" "$XR" & PJ+=($!); don
 c "34j.9 ... 20 hooks at once at the cap: one rename, nothing lost (the old lines in events.1.jsonl, 20 new ones), every line whole" bash -c '[ "$(grep -c . "$1/events.1.jsonl")" = "$2" ] && [ "$(grep -c . "$1/events.jsonl")" = 20 ] && python3 -c "import json,sys; [json.loads(l) for f in sys.argv[1:] for l in open(f)]" "$1/events.jsonl" "$1/events.1.jsonl"' _ "$XR/eca/steps" "$N34J"
 
 . "$ME/tests/34j-steps-view.sh"
+. "$ME/tests/34j-steps-mask.sh"
+. "$ME/tests/34j-steps-bash.sh"

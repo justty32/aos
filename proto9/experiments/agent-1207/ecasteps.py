@@ -1,118 +1,27 @@
 # ecasteps.py: eca-steps-view's work (12-13, task 007 view-steps-plan; line alt-steps-1213) -- X/eca/steps/events.jsonl
 # (one line per hook call, written by ./eca-steps-hook; events.1.jsonl before it) turned into X/eca/steps/view.jsonl:
 # one line a step (a PreToolUse and its PostToolUse, paired by session and tool_use_id) saying what it read, wrote, ran
-# and asked (an aos req, a letter, a subagent), each item sure true|false; a step it cannot read says unknown and why.
-# The same events give the same bytes every time (nothing of the clock, keys sorted). How each tool is read: TOOLS
-# below and README.md (eca-steps); Bash: bash() here with ecashell and ecastepsbash.
+# and asked (an aos req, a letter, a subagent), each item sure true|false; a step it cannot read says unknown and why
+# (any error while reading one step, too: the other steps go on). The same events give the same bytes every time
+# (nothing of the clock, keys sorted). How each tool is read: TOOLS below and README.md (eca-steps); Bash: ecastepsrun.
 import json
 import os
 
-import ecashell as S
 import ecastepsbash as B
+from ecastepsrun import ARG_MAX, bash  # noqa: F401 (bash: ecasteps.bash for the tests)
 
 EVENTS, OLD, VIEW, VIEW_OLD = 'events.jsonl', 'events.1.jsonl', 'view.jsonl', 'view.1.jsonl'
 VIEW_MAX = 16 * 1024 * 1024       # bytes of view.jsonl; what is older goes to view.1.jsonl (as much again), the rest out
+COMMAND_MAX = 65536               # a Bash command longer than this (the hook keeps 4 KiB) is not read
 CUT = '...[cut]'                  # what eca-steps-hook puts after a string it cut
-ARGS_MAX, ARG_MAX = 32, 256       # a ran item keeps its first 32 arguments, each to 256 characters
 NONE = set('TodoWrite WebFetch WebSearch ToolSearch ExitPlanMode EnterPlanMode AskUserQuestion TaskOutput BashOutput '
            'KillShell KillBash'.split())     # tools that read and write no local file
 FILE_TOOLS = {'Read': ('read', 'file_path'), 'Write': ('wrote', 'file_path'), 'Edit': ('wrote', 'file_path'),
               'MultiEdit': ('wrote', 'file_path'), 'NotebookEdit': ('wrote', 'notebook_path')}
 AGENT_TOOLS = ('Agent', 'Task')
 STEP_KEYS = ('session_id', 'transcript_path', 'tool_use_id', 'cwd')
-
-
-def pattern_key(w):
-    """A word like $(env | grep -o '^AOS[0-9A-Z_]*') lists the variables whose names start with AOS -> 'AOS*'."""
-    if w['subst'] and 'env' in w['raw'] and 'grep' in w['raw']:
-        m = B.PREFIX.search(w['raw'])
-        return (m.group(1) if m else '?') + '*'
-    return None
-
-
-def cleared(cmds, c, p):
-    """What of the environment is cleared for program p (command c) in this call: {name or 'AOS*' or '*': how}."""
-    got = {}
-    if p['env']['clear_all']:
-        got['*'] = 'env -i'
-    for name in p['env']['unset']:
-        got[name] = 'env -u'
-    up = c['parent']
-    while up:      # env -i bash -c '...': what the launching command cleared reaches inside
-        q = S.program(up)
-        if q and q['env']['clear_all']:
-            got['*'] = 'env -i (on the enclosing %s)' % q['name']
-        for name in (q['env']['unset'] if q else ()):
-            got.setdefault(name, 'env -u (on the enclosing %s)' % q['name'])
-        up = up['parent']
-    loopvar = {}
-    for e in cmds:
-        if e['index'] >= c['index']:
-            break
-        ws = [w for w in e['words'] if not w.get('redir')]
-        if len(ws) > 2 and ws[0]['text'] == 'for' and ws[2]['text'] == 'in':
-            for w in ws[3:]:
-                if pattern_key(w):
-                    loopvar[ws[1]['text']] = pattern_key(w)
-        q = S.program(e)
-        if q and q['name'] == 'unset' and S.reaches(e, c):
-            for a in q['args']:
-                v = a['raw'].strip('"').lstrip('$').strip('{}')
-                if pattern_key(a):
-                    got[pattern_key(a)] = 'unset $(env|grep)'
-                elif a['raw'].lstrip('"').startswith('$') and v in loopvar:
-                    got[loopvar[v]] = 'for loop over env|grep'
-                elif not a['text'].startswith('-'):
-                    got[a['text']] = 'unset'
-    return got
-
-
-def bash(command, cwd):
-    """-> {read, wrote, ran, asked} of one Bash command run in cwd (None: not known)."""
-    v = B.Steps()
-    cmds = S.commands(command)
-    cds = []      # (command, the folder after it)
-    for c in cmds:
-        here = cwd
-        for e, d in cds:
-            if S.reaches(e, c):
-                here = d
-        for w in c['words']:
-            op = w.get('op', '')
-            if op in ('<', '<>'):
-                v.path('read', w, here, op)
-            if op in ('>', '>>', '>|', '&>', '&>>', '<>') or (op == '>&' and not w['text'].isdigit() and w['text'] != '-'):
-                v.path('wrote', w, here, op)
-        p = S.program(c)
-        if not p:
-            continue
-        if p['name'] in ('cd', 'pushd') and not p['dynamic']:
-            a = p['args'][0] if p['args'] else None
-            if a is None:
-                cds.append((c, '~'))
-            elif a['subst'] or a['text'] == '-' or (here is None and not a['text'].startswith(('/', '~'))):
-                cds.append((c, None))
-            else:
-                cds.append((c, B.join(here, a['text'])))
-        if p['name'] in B.NOEFFECT and not p['dynamic']:
-            continue
-        it = {'name': p['name'] if not p['dynamic'] else p['word']['raw'], 'word': p['word']['raw'] if p['dynamic']
-              else p['path'], 'at': p['word']['start'], 'sure': not p['dynamic'] and c['ctx'] != 'eval',
-              'args': [a['text'][:ARG_MAX] for a in p['args'][:ARGS_MAX]]}
-        if '/' in p['path'] and not p['dynamic']:
-            it['path'] = B.join(here, p['path']) if (here is not None or p['path'].startswith(('/', '~'))) else p['path']
-        if p['via']:
-            it['via'] = list(p['via'])
-        if c['ctx'] != 'top':
-            it['in'] = c['ctx']
-        got = cleared(cmds, c, p)
-        if got:
-            it['cleared'] = got
-        known = not p['dynamic'] and B.program_io(v, p, c, here)
-        if not known or 'xargs' in p['via']:
-            it['known'] = False
-        v.ran.append(it)
-    return {'read': v.read, 'wrote': v.wrote, 'ran': v.ran, 'asked': v.asked}
+NAMES = ('session_id', 'tool_use_id', 'tool_name', 'cwd', 'transcript_path')     # must be a string or a number
+SCALAR = (str, int, float, bool, type(None))
 
 
 def is_cut(s):
@@ -143,6 +52,8 @@ def translate(tool, ti, cwd, cut):
             return {'unknown': 'Bash without a command'}
         if is_cut(cmd) or '_cut' in ti:
             return {'unknown': 'the command was cut (longer than the hook keeps): not read'}
+        if len(cmd) > COMMAND_MAX:
+            return {'unknown': 'the command is longer than %d characters: not read' % COMMAND_MAX}
         return bash(cmd, cwd)
     elif tool in AGENT_TOOLS:
         out['asked'].append({'to': 'subagent:' + str(ti.get('subagent_type') or 'general-purpose'), 'via': tool,
@@ -157,7 +68,8 @@ def translate(tool, ti, cwd, cut):
 
 
 def load(paths):
-    """-> (events in file order, number of lines that are not a JSON object)."""
+    """-> (events in file order, number of lines that are not a JSON object). A field of NAMES that is not a string or
+    a number is taken out (named in bad_fields)."""
     evs, bad = [], 0
     for f in paths:
         try:
@@ -168,9 +80,14 @@ def load(paths):
             for line in fh:
                 try:
                     d = json.loads(line)
-                except ValueError:
+                except Exception:      # noqa: BLE001 -- not JSON, too deep, ...: a bad line
                     d = None
                 if isinstance(d, dict) and isinstance(d.get('hook'), str):
+                    wrong = [k for k in NAMES if k in d and not isinstance(d[k], (str, int, float)) and d[k] is not None]
+                    for k in wrong:
+                        del d[k]
+                    if wrong:
+                        d['bad_fields'] = wrong
                     evs.append(d)
                 elif line.strip():
                     bad += 1
@@ -196,7 +113,23 @@ def steps(evs):
             out.append(st)
         else:
             open_.pop(key)['post'] = e
-    return [line(n, st, last) for n, st in enumerate(out, 1)]
+    return [safe_line(n, st, last) for n, st in enumerate(out, 1)]
+
+
+def safe_line(n, st, last):
+    """line(), but an error in it (RecursionError and all, MemoryError not) makes that step unknown, not the view."""
+    try:
+        return line(n, st, last)
+    except MemoryError:
+        raise
+    except Exception as x:      # noqa: BLE001
+        e = st['pre'] or st['post']
+        d = {'n': n, 'seq': [st['pre'] and st['pre'].get('seq'), st['post'] and st['post'].get('seq')],
+             'unknown': 'could not read this step (%s: %s)' % (type(x).__name__, str(x)[:200])}
+        for k in ('at', 'tool_name', 'session_id', 'tool_use_id'):
+            if isinstance(e.get(k), SCALAR):
+                d['tool' if k == 'tool_name' else k] = e[k]
+        return d
 
 
 def line(n, st, last):
@@ -213,20 +146,37 @@ def line(n, st, last):
     if pre is None:
         d['pre_seen'] = False      # only its PostToolUse is here (the hook came in late, or the Pre went with a rotation)
     for k, v in e.items():
-        if k in STEP_KEYS or 'agent' in k or 'parent' in k:
+        if (k in STEP_KEYS or 'agent' in k or 'parent' in k or k == 'bad_fields') and (isinstance(v, SCALAR) or
+                                                                                        k == 'bad_fields'):
             d[k] = v
+    if not isinstance(d['seq'][0], SCALAR) or not isinstance(d['seq'][1], SCALAR) or not isinstance(d['at'], SCALAR):
+        d['seq'] = [x if isinstance(x, SCALAR) else None for x in d['seq']]
+        d['at'] = d['at'] if isinstance(d['at'], SCALAR) else None
     cwd = e.get('cwd') if isinstance(e.get('cwd'), str) and e.get('cwd') else None
     if not isinstance(d['tool'], str):
         d['unknown'] = 'no tool_name'
     else:
-        d.update(translate(d['tool'], e.get('tool_input'), cwd, bool(e.get('cut'))))
+        try:
+            d.update(translate(d['tool'], e.get('tool_input'), cwd, bool(e.get('cut'))))
+        except MemoryError:
+            raise
+        except RecursionError:
+            d['unknown'] = 'nested too deep to read'
+        except Exception as x:      # noqa: BLE001 -- ecashell.TooDeep and any slip of the reading
+            d['unknown'] = 'could not read it (%s: %s)' % (type(x).__name__, str(x)[:200])
     return d
 
 
 def write(d, rows):
-    """view.jsonl (and view.1.jsonl when it is past VIEW_MAX) in d, each written whole then renamed in. -> dropped."""
-    lines = [(json.dumps(r, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8', 'replace')
-             for r in rows]
+    """view.jsonl (and view.1.jsonl when it is past VIEW_MAX) in d, mode 0600, each written whole then renamed in.
+    -> how many steps were dropped."""
+    lines = []
+    for r in rows:
+        try:
+            s = json.dumps(r, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        except (TypeError, ValueError, RecursionError) as x:
+            s = json.dumps({'n': r.get('n'), 'unknown': 'could not write this step (%s)' % type(x).__name__})
+        lines.append((s + '\n').encode('utf-8', 'replace'))
     parts, cur, size = [[]], 0, 0
     for b in reversed(lines):     # the newest fill view.jsonl, the ones before view.1.jsonl, older ones are dropped
         if size + len(b) > VIEW_MAX:
@@ -239,7 +189,9 @@ def write(d, rows):
         cur += 1
     for name, part in zip((VIEW, VIEW_OLD), parts):
         tmp = os.path.join(d, name + '.tmp')
-        with open(tmp, 'wb') as fh:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, 'wb') as fh:
+            os.fchmod(fd, 0o600)
             fh.write(b''.join(reversed(part)))
         os.replace(tmp, os.path.join(d, name))
     if len(parts) == 1:

@@ -3,60 +3,37 @@
 # line alt-steps-1213) -- `eca-steps-hook X`, the hook's JSON on stdin (PreToolUse, PostToolUse; PostToolUseFailure is
 # taken too when it comes): one JSON line appended to X/eca/steps/events.jsonl, as it came, not read into anything (the
 # "machine code"; ./eca-steps-view turns it into the view). Kept: seq (one up per line, under a lock), at, hook,
-# session_id, transcript_path, cwd, permission_mode, tool_name, tool_use_id, the fields a subagent may carry (agent_id,
-# agent_type, any other top-level scalar whose name has "agent" or "parent" in it, as it came), tool_input with what
-# looks like a key masked to *** (MASKS below) and cut to INPUT_MAX bytes (then input_len, input_sha256 of the masked
-# whole and cut: true), and after the tool only done / interrupted -- never what the tool gave back, never a value of
-# the environment. events.jsonl past EVENTS_MAX: renamed events.1.jsonl (the older one goes) and started anew.
-# X/eca/steps/off there: nothing kept. Standard library only (no aos module), no request, no other program; it only
-# watches: whatever goes wrong it ends quietly, prints nothing and exits 0 (an exit 2 would stop the step).
+# session_id, transcript_path, cwd, permission_mode, tool_name, tool_use_id (each a string or a number, else left out
+# and named in bad_fields), the fields a subagent may carry (agent_id, agent_type, up to AGENT_MAX other top-level
+# scalars whose name has "agent" or "parent" in it), tool_input with what looks like a key masked to *** (ecastepsmask.py)
+# and cut to INPUT_MAX bytes (then cut: true, input_len, input_sha256), and after the tool only done / interrupted --
+# never what the tool gave back, never a value of the environment. A line is at most LINE_MAX bytes. Fast on any input
+# (README: the limits): stdin read to STDIN_MAX, strings bounded before masking. events.jsonl past EVENTS_MAX: renamed
+# events.1.jsonl (the older one goes) and started anew. X/eca/steps/off there: nothing kept. Standard library and
+# ecastepsmask.py only, no request, no other program; it only watches: whatever goes wrong it ends quietly, prints
+# nothing and exits 0 (an exit 2 would stop the step).
 import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ecastepsmask as M  # noqa: E402
+
 INPUT_MAX = 4096                  # bytes of tool_input (as JSON) kept
+LINE_MAX = 8192                   # bytes of one line, at most
+STDIN_MAX = 32 * 1024 * 1024      # bytes of stdin read as JSON; past it the rest is read and thrown away (not_read)
 EVENTS_MAX = 16 * 1024 * 1024     # bytes of events.jsonl before it is renamed events.1.jsonl
 LOCK_S = 2.0                      # how long to wait for the lock; then the line goes in with seq null
+AGENT_MAX = 8                     # other fields named *agent* / *parent* kept (names to 64 characters)
 EVENTS, OLD, LOCK, OFF = 'events.jsonl', 'events.1.jsonl', '.lock', 'off'
 HOOKS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')
 KEEP = ('session_id', 'transcript_path', 'cwd', 'permission_mode', 'tool_name', 'tool_use_id', 'agent_id', 'agent_type')
-SECRET_NAME = r'[A-Za-z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|_KEY)[A-Za-z0-9_]*'
-VALUE = r'(?:"[^"]*"|\'[^\']*\'|[^\s;&|]*)'
-MASKS = (     # (what, pattern, replacement): applied in this order to every string in tool_input (README: the table)
-    ('PEM private key', re.compile(r'-----BEGIN ([A-Z ]*)PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)', re.S),
-     r'-----BEGIN \1PRIVATE KEY-----***'),
-    ('user:password@ in a URL', re.compile(r'(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+@'), r'\1***@'),
-    ('Authorization: / Cookie: / X-Api-Key: header', re.compile(
-        r'(?i)\b(authorization|proxy-authorization|x-api-key|api-key|cookie|set-cookie)(\s*:\s*)[^\r\n"\']+'), r'\1\2***'),
-    ('Bearer / Basic credentials', re.compile(r'(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}'), r'\1 ***'),
-    ('NAME=value, NAME like *_TOKEN *_KEY *_SECRET PASSWORD', re.compile(r'(?i)\b(' + SECRET_NAME + r')=' + VALUE), r'\1=***'),
-    ('"name": value in JSON/YAML, name like token secret password api_key', re.compile(
-        r'(?i)(["\']?[A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key)'
-        r'[A-Za-z0-9_-]*["\']?\s*:\s*)("[^"]*"|\'[^\']*\'|[^\s,}\]]+)'), r'\1"***"'),
-    ('--password / --token / --api-key / --secret option', re.compile(
-        r'(?i)(--?(?:password|passwd|token|api-key|apikey|secret|access-token|auth-token)(?:=|\s+))("[^"]*"|\'[^\']*\'|\S+)'),
-     r'\1***'),
-    ('known key shapes: sk-..., ghp_..., github_pat_..., xoxb-..., AKIA..., AIza..., glpat-...', re.compile(
-        r'(?<![A-Za-z0-9])(sk-|gh[pousr]_|github_pat_|xox[abprs]-|AKIA|AIza|glpat-)[A-Za-z0-9_-]{12,}'), r'\1***'),
-)
-SECRET_KEY = re.compile(r'(?i)' + SECRET_NAME + r'|authorization|cookie')
-
-
-def mask(v):
-    """Every string in v with the MASKS applied; a value under a key named like a secret becomes ***."""
-    if isinstance(v, str):
-        for _, pat, rep in MASKS:
-            v = pat.sub(rep, v)
-        return v
-    if isinstance(v, dict):
-        return {k: ('***' if isinstance(k, str) and SECRET_KEY.fullmatch(k) and isinstance(x, str) else mask(x))
-                for k, x in v.items()}
-    if isinstance(v, list):
-        return [mask(x) for x in v]
-    return v
+SALVAGE = re.compile(r'(?<!\\)"(hook_event_name|session_id|transcript_path|cwd|permission_mode|tool_name|tool_use_id|'
+                     r'agent_id|agent_type)"[ \t\r\n]{0,16}:[ \t\r\n]{0,16}"((?:[^"\\\n]|\\.){0,1024})"')
 
 
 def dumps(v):
@@ -68,7 +45,7 @@ def dumps(v):
 
 def shorten(v, cap):
     if isinstance(v, str):
-        return v if len(v) <= cap else v[:cap] + '...[cut]'
+        return v if len(v) <= cap else v[:cap] + M.CUT
     if isinstance(v, dict):
         return {k: shorten(x, cap) for k, x in v.items()}
     if isinstance(v, list):
@@ -76,14 +53,22 @@ def shorten(v, cap):
     return v
 
 
-def cut(row, v):
-    """tool_input into row: masked; past INPUT_MAX bytes every string is cut (half as long each try) until it fits."""
-    v = mask(v)
+def cut(row, raw):
+    """tool_input into row: bounded, masked; past INPUT_MAX bytes (or bounded) every string is cut (half as long each
+    try) until it fits. input_len: bytes of tool_input as it came (as JSON); input_sha256: of the masked bounded form."""
+    b, bounded = M.bound(raw)
+    v = M.mask(b)
     whole = dumps(v)
-    if len(whole) <= INPUT_MAX:
+    if len(whole) <= INPUT_MAX and not bounded:
         row['tool_input'] = v
         return
-    row.update(cut=True, input_len=len(whole), input_sha256=hashlib.sha256(whole).hexdigest())
+    try:
+        n = len(dumps(raw))
+    except (ValueError, RecursionError):
+        n = None
+    row.update(cut=True, input_len=n, input_sha256=hashlib.sha256(whole).hexdigest())
+    if bounded:
+        row['bounded'] = True
     cap = INPUT_MAX
     while cap >= 16:
         cap //= 2
@@ -94,11 +79,46 @@ def cut(row, v):
     row['tool_input'] = {'_cut': whole[:INPUT_MAX // 2].decode('utf-8', 'ignore')}
 
 
+def last_seq(d):
+    """The seq of the last line of events.jsonl (or events.1.jsonl when it is empty); 0 when there is none."""
+    for name in (EVENTS, OLD):
+        try:
+            fd = os.open(os.path.join(d, name), os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        except OSError:
+            continue
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            tail = os.pread(fd, 65536, max(0, st.st_size - 65536))
+        finally:
+            os.close(fd)
+        for line in reversed(tail.split(b'\n')):
+            try:
+                s = json.loads(line).get('seq')
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(s, int) and not isinstance(s, bool) and s >= 0:
+                return s
+    return 0
+
+
+def regular_or_none(path):
+    """True: a regular file or nothing there; False: something else (a FIFO, a link, a folder): not written."""
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except FileNotFoundError:
+        return True
+
+
 def append(d, row):
     """One line into d/events.jsonl: under d/.lock (which also holds the last seq) the seq, the rename at EVENTS_MAX
     and one write with O_APPEND, so hooks at the same time neither break a line nor lose the file."""
     import fcntl
-    lk = os.open(os.path.join(d, LOCK), os.O_RDWR | os.O_CREAT, 0o600)
+    f = os.path.join(d, EVENTS)
+    if not regular_or_none(f) or not regular_or_none(os.path.join(d, LOCK)):
+        return
+    lk = os.open(os.path.join(d, LOCK), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         locked, end = False, time.time() + LOCK_S
         while not locked:
@@ -112,41 +132,70 @@ def append(d, row):
         row['seq'] = None
         if locked:
             try:
-                row['seq'] = int(os.pread(lk, 32, 0) or b'0') + 1
-            except ValueError:
-                row['seq'] = 1
+                row['seq'] = int(os.pread(lk, 32, 0)) + 1
+            except ValueError:      # .lock new, emptied or junk: go on from the last line
+                row['seq'] = last_seq(d) + 1
             os.pwrite(lk, b'%-20d\n' % row['seq'], 0)
         line = dumps(row) + b'\n'
-        f = os.path.join(d, EVENTS)
         if locked:
             try:
-                if os.stat(f).st_size + len(line) > EVENTS_MAX:
+                if os.lstat(f).st_size + len(line) > EVENTS_MAX:
                     os.replace(f, os.path.join(d, OLD))
             except FileNotFoundError:
                 pass
-        fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
         try:
-            os.write(fd, line)
+            if stat.S_ISREG(os.fstat(fd).st_mode):
+                os.write(fd, line)
         finally:
             os.close(fd)
     finally:
         os.close(lk)
 
 
-def main(argv):
-    if len(argv) != 1 or not argv[0].startswith('/') or not os.path.isdir(argv[0]):
-        return
-    d = os.path.join(argv[0], 'eca', 'steps')
-    if os.path.lexists(os.path.join(d, OFF)):
-        return
-    p = json.loads(sys.stdin.buffer.read() or b'{}')
-    if not isinstance(p, dict) or p.get('hook_event_name') not in HOOKS:
-        return
+def read_stdin():
+    """-> (the bytes, up to STDIN_MAX; the whole length). The rest is read and thrown away."""
+    fh, got, n = sys.stdin.buffer, [], 0
+    while True:
+        b = fh.read(1 << 20)
+        if not b:
+            break
+        if n < STDIN_MAX:
+            got.append(b[:STDIN_MAX - n])
+        n += len(b)
+    return b''.join(got), n
+
+
+def salvage(data, n):
+    """A stdin too big (or too deep) to read as JSON: the step's names found in its first and last 64 KiB."""
+    p = {}
+    for m in SALVAGE.finditer(data[:65536].decode('utf-8', 'replace') + '\n' + data[-65536:].decode('utf-8', 'replace')):
+        try:
+            p.setdefault(m.group(1), json.loads('"' + m.group(2) + '"'))
+        except ValueError:
+            pass
+    p.update(not_read=n)
+    return p
+
+
+def build(p):
     ev = p['hook_event_name']
     row = {'at': round(time.time(), 3), 'hook': ev}
+    bad, extra = [], 0
     for k, v in p.items():
-        if k in KEEP or (isinstance(k, str) and ('agent' in k or 'parent' in k) and not isinstance(v, (dict, list))):
+        named = 'agent' in k or 'parent' in k
+        if k not in KEEP and not named:
+            continue
+        if isinstance(v, (dict, list)):
+            if k in KEEP:
+                bad.append(k)
+        elif k in KEEP or (extra < AGENT_MAX and len(k) <= 64):
+            extra += k not in KEEP
             row[k] = v if not isinstance(v, str) else v[:1024]
+    if bad:
+        row['bad_fields'] = bad
+    if 'not_read' in p:
+        row.update(cut=True, not_read=p['not_read'])
     if 'tool_input' in p:
         cut(row, p['tool_input'])
     if ev == 'PostToolUse':
@@ -156,7 +205,52 @@ def main(argv):
     elif ev == 'PostToolUseFailure':
         row['done'] = False
         row['interrupted'] = p.get('is_interrupt') is True
-    os.makedirs(d, exist_ok=True)
+    return row
+
+
+def fit(row):
+    """The row as one line of at most LINE_MAX bytes: the extra fields go first, then the kept strings are cut, then the
+    input is cut to 1 KiB (line_cut: true). Room is left for the seq."""
+    room = LINE_MAX - 64
+    line = dumps(row)
+    for step in ('extra', 'strings', 'input'):
+        if len(line) < room:
+            return row
+        row['line_cut'] = True
+        if step == 'extra':
+            for k in [k for k in row if ('agent' in k or 'parent' in k) and k not in KEEP]:
+                del row[k]
+        elif step == 'strings':
+            for k in KEEP:
+                if isinstance(row.get(k), str):
+                    row[k] = row[k][:256]
+        elif 'tool_input' in row:
+            row['tool_input'] = {'_cut': dumps(row['tool_input'])[:1024].decode('utf-8', 'ignore')}
+            row['cut'] = True
+        line = dumps(row)
+    return row if len(line) < room else {'at': row['at'], 'hook': row['hook'], 'line_cut': True}
+
+
+def main(argv):
+    if len(argv) != 1 or not argv[0].startswith('/') or not os.path.isdir(argv[0]):
+        return
+    d = os.path.join(argv[0], 'eca', 'steps')
+    if os.path.lexists(os.path.join(d, OFF)):
+        return
+    data, n = read_stdin()
+    if n > STDIN_MAX:
+        p = salvage(data, n)
+    else:
+        try:
+            p = json.loads(data or b'{}')
+        except RecursionError:
+            p = salvage(data, n)
+    if not isinstance(p, dict) or p.get('hook_event_name') not in HOOKS:
+        return
+    row = fit(build(p))
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    if stat.S_IMODE(os.lstat(d).st_mode) != 0o700 and os.path.isdir(d) and not os.path.islink(d):
+        os.chmod(d, 0o700)
     append(d, row)
 
 
