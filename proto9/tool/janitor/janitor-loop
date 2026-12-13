@@ -9,6 +9,8 @@ import argparse, json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 DAEMONS = ("/bin/kernel ", "/tg serve", "/tg poll", "janitor-loop", "aos-mcp")
+# the tail end of a pipeline only waits on its stdin while the work upstream runs: not "stuck" (first false alarm, 12-13)
+FILTERS = ("tail", "head", "grep", "cat", "tee", "sed", "awk", "wc", "sort", "uniq", "cut", "tr", "less")
 
 
 def log(state, msg):
@@ -58,6 +60,8 @@ def main():
             for f in found:
                 cmd = f.get("cmd", "")
                 if f.get("code") == "orphan" and any(d in cmd + " " for d in DAEMONS):
+                    continue
+                if f.get("code") == "stuck-child" and os.path.basename(cmd.split(" ", 1)[0]) in FILTERS:
                     continue
                 key = "%s:%s:%s" % (f.get("code"), f.get("pid"), start_of(int(f.get("pid", 0))))
                 if now - seen.get(key, 0) >= a.remind:
