@@ -11,7 +11,7 @@
 **先知道兩件事：**
 
 1. 做完後 `~/aos9/run` 底下是 `cmain`、`calt`（兩間公司；各有保險 `eca-claude`、kernel `repo-aos`、它底下的窗口 `main`；帳號 `~/.claude`、`~/.claude-alt`）、`user`（你的信箱 `main`），**還有一個 `main`**：12-11 以前留下的 kernel，不是公司。起 kernel 的工具寫死每次都會起它，這次沒有改工具。
-2. 公司手冊用 12-12 14:51 那一版（從 git 歷史取，沒有把公司的檔新放進 repo）。家裡之後改過的沒帶過來；兩台各有一份。
+2. **公司制度你 12-14 從零另建**（第 613 段：「對了，公司制度這塊，明天我會從零開始另建一個」）。所以第 7 節（把家裡 12-12 的手冊取過來）**不做，除非你說要**；其他節是裝工具、起 kernel，不受影響。
 
 ## 0. 開一個 WSL 終端機，先貼這行
 
@@ -102,7 +102,9 @@ aos req $R/cmain kernel exec --cwd ~/repo/aos $C/cmain/repo-aos && aos req $R/cm
 
 （最後的 `kernel rm --kill eca-claude` 拿掉工具自動放進信箱那個 kernel 的 eca；家裡的 `user` 底下也沒有它。這一塊中途出錯就停，不要整塊重貼：已經掛上的會再掛一次。）
 
-## 7. 公司手冊
+## 7. 公司手冊（不做，除非你說要）
+
+這一塊是把家裡 12-12 14:51 那版手冊從 git 歷史取到這台；寫在第 613 段之前。跳過它，第 8 節起照做。
 
 ```sh
 mkdir -p $P/company/handbook && git -C ~/repo/aos archive '27dfa4eef^:wf/company' README.md hats | tar -x -C $P/company/handbook && ls $P/company/handbook $P/company/handbook/hats

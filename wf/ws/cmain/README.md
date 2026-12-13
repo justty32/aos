@@ -7,7 +7,7 @@
 | 檔 | 放什麼 | 誰看 |
 |---|---|---|
 | [01-setup.md](01-setup.md) | 12-14 第一次在公司那台把 `cmain`、`calt` 搭起來的步驟（照做一次；做完就只是紀錄） | 董事長，或他交給的一個 Claude 對話 |
-| [02-handoff.md](02-handoff.md) | 給 cmain/main 的交接：你是誰、這台有什麼、規矩在哪、第一天做什麼 | cmain/main（calt/main 也讀其中四段） |
+| [02-handoff.md](02-handoff.md)（公司制度你 12-14 從零另建，第 613 段：家裡的手冊、帽子不套，已在兩頁標明） | 給 cmain/main 的交接：你是誰、這台有什麼、規矩在哪、第一天做什麼 | cmain/main（calt/main 也讀其中四段） |
 | 這一頁下面 | 每天怎麼起與收、出事的時候、沒有驗過的 | 都看 |
 
 窗口自己的筆記不在 repo，在那台的 `~/aos9/persist/cmain/repo-aos/main/notes.md`（他第 468 段：窗口的筆記搬出 repo；路徑裡的 `main` 是窗口的 id，不是 git 分支）。
