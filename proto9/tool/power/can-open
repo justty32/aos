@@ -5,8 +5,9 @@
 Inputs (all read-only):
   usage   one `eca-usage <eca root>` call (types /usage into that eca's open Claude Code screen; nothing goes to the
           model). Not readable (screen closed, agent busy, timeout, command missing) = unknown, never guessed.
-  agents  processes whose argv[0] basename is `claude` (not --chrome-native-host) and whose parent is not itself such a
-          process. Rough: includes the calling session itself and any `claude -p` run by a script.
+  agents  top-level `claude` processes (argv[0] basename claude, not --chrome-native-host, parent not claude) of this
+          account (CLAUDE_CONFIG_DIR last segment; unset = .claude). Non-screens (-p/--print) count against the limit;
+          interactive screens are shown as `screens N` only; unreadable environ = unknown-owner, not counted.
   suites  distinct process groups holding a process whose interpreter/script word (argv[0..2]) is run.sh, test.sh,
           test-*.sh, run-*.sh or pytest (or `-m pytest`).
   load    1-minute value of /proc/loadavg against the CPU count.
@@ -20,8 +21,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 HOME = os.path.expanduser('~')
+ACCOUNT_DIRS = {'main': '.claude', 'alt': '.claude-alt'}
 SUITE_WORD = re.compile(r'^(run|test)(-[\w.+-]+)?\.sh$|^pytest[\w.-]*$')
 
 
@@ -64,9 +67,43 @@ def is_claude(p):
     return p['comm'] == 'claude'
 
 
-def count_agents(procs):
+NONINTERACTIVE = ('-p', '--print', '--output-format')
+
+
+def is_screen(p):
+    """A sitting interactive Claude Code: no -p/--print (nor --output-format, which only print mode takes)."""
+    return not any(w in NONINTERACTIVE or w.startswith('--output-format=') for w in p['argv'][1:])
+
+
+def config_base(proc_root, pid):
+    """Last path segment of the process's CLAUDE_CONFIG_DIR (unset = '.claude'); None when environ is unreadable."""
+    raw = read(os.path.join(proc_root, str(pid), 'environ'), 'rb')
+    if raw is None:
+        return None
+    for kv in raw.split(b'\0'):
+        if kv.startswith(b'CLAUDE_CONFIG_DIR='):
+            v = kv[len(b'CLAUDE_CONFIG_DIR='):].decode('utf-8', 'replace').rstrip('/')
+            return os.path.basename(v) if v else '.claude'
+    return '.claude'
+
+
+def count_agents(procs, proc_root, base):
+    """-> {agents, screens, unknown_owner, other}: top-level claude processes of the account whose config dir ends in
+    `base`; agents = its non-screen ones (the only count the limit sees), screens = its interactive ones, unknown_owner =
+    environ unreadable, other = another account's."""
     claude = {p['pid'] for p in procs if is_claude(p)}
-    return sum(1 for p in procs if p['pid'] in claude and p['ppid'] not in claude)
+    c = {'agents': 0, 'screens': 0, 'unknown_owner': 0, 'other': 0}
+    for p in procs:
+        if p['pid'] not in claude or p['ppid'] in claude:
+            continue
+        own = config_base(proc_root, p['pid'])
+        if own is None:
+            c['unknown_owner'] += 1
+        elif own != base:
+            c['other'] += 1
+        else:
+            c['screens' if is_screen(p) else 'agents'] += 1
+    return c
 
 
 def is_suite(p):
@@ -173,6 +210,27 @@ def read_usage(root, timeout):
     return u
 
 
+def watch_rates(first, second, secs):
+    """Rise of each window between two readings -> {seconds, five_hour, week, line}; a window needs both readings."""
+    out = {'seconds': round(secs, 1), 'line': None}
+    parts = []
+    for k, label in (('five_hour', '5h'), ('week', 'week')):
+        x, y = first.get(k), second.get(k)
+        if x and y and secs > 0:
+            d = y['used_pct'] - x['used_pct']
+            out[k] = {'delta_pt': d, 'per_min': round(d * 60 / secs, 3)}
+            parts.append(f'{label} {out[k]["per_min"]:+g} pt/min')
+        else:
+            out[k] = None
+            parts.append(f'{label} n/a')
+    if not any(out[k] for k in ('five_hour', 'week')):
+        why = second['error'] or first['error'] or 'no window in both readings'
+        out['line'] = f'watch: not readable ({why})'
+    else:
+        out['line'] = f'watch: {", ".join(parts)} over {out["seconds"]:g}s'
+    return out
+
+
 # ---------- decision ----------
 def fmt(x):
     return f'{x:g}'
@@ -193,8 +251,8 @@ def decide(a, usage, agents, suites, load, cpus):
         return 'no', 0, f'5h window at {fmt(h["used_pct"])}%' + (f' (resets {h["resets"]})' if h['resets'] else '')
     if w and w['used_pct'] >= a.max_week:
         return 'no', 0, f'week window at {fmt(w["used_pct"])}%' + (f' (resets {w["resets"]})' if w['resets'] else '')
-    if not usage['readable'] or not h or not w:
-        return 'unknown', max(more, 0), usage['error'] or 'a usage window is missing'
+    if not usage['readable']:       # readable = at least one of the two windows; a missing one is n/a, not a block
+        return 'unknown', max(more, 0), usage['error'] or 'no usage window'
     return 'yes', more, ''
 
 
@@ -212,30 +270,46 @@ def main(argv):
     ap.add_argument('--run-dir', default=os.path.join(HOME, 'aos9', 'run'), help='where main/alt kernels live')
     ap.add_argument('--proc-root', default='/proc', help='for tests')
     ap.add_argument('--usage-timeout', type=float, default=45, metavar='S')
+    ap.add_argument('--config-dir', metavar='DIR', help='which CLAUDE_CONFIG_DIR counts as this account (only its last '
+                    'path segment is compared); default: main = ~/.claude, alt = ~/.claude-alt, a path = ~/.claude')
+    ap.add_argument('--watch', type=float, metavar='S', help='measure usage twice, S seconds apart, and print how many '
+                    'percentage points per minute each window rose')
     a = ap.parse_args(argv)
 
     root = eca_root(a.account, a.run_dir)
+    base = os.path.basename((a.config_dir or ACCOUNT_DIRS.get(a.account, '.claude')).rstrip('/'))
     usage = read_usage(root, a.usage_timeout)
+    watch = None
+    if a.watch:
+        first, t0 = usage, time.monotonic()
+        time.sleep(a.watch)
+        usage = read_usage(root, a.usage_timeout)
+        watch = watch_rates(first, usage, time.monotonic() - t0)
     procs = scan_procs(a.proc_root)
-    agents, suites = count_agents(procs), count_suites(procs, os.getpid())
+    c = count_agents(procs, a.proc_root, base)
+    agents, suites = c['agents'], count_suites(procs, os.getpid())
     load, cpus = machine(a.proc_root)
     verdict, more, reason = decide(a, usage, agents, suites, load, cpus)
 
     h, w = usage['five_hour'], usage['week']
-    stats = (f'5h {fmt(h["used_pct"]) + "%" if h else "?"}, week {fmt(w["used_pct"]) + "%" if w else "?"}, '
-             f'{agents} agents, {suites} suites, load {"?" if load is None else f"{load:.1f}"}/{cpus}')
+    pct = lambda x: fmt(x['used_pct']) + '%' if x else 'n/a'
+    counts = f'{agents} agents, {c["screens"]} screens' + (f', {c["unknown_owner"]} unknown-owner' if c['unknown_owner'] else '')
+    stats = (f'5h {pct(h)}, week {pct(w)}, {counts}, {suites} suites, load {"?" if load is None else f"{load:.1f}"}/{cpus}')
     if verdict == 'yes':
         line = f'yes: can open {more} more ({stats})'
     elif verdict == 'no':
         line = f'no: {reason}'
     else:
-        line = f'unknown: usage not readable ({reason}); agents {agents}, suites {suites} — decide yourself'
+        line = f'unknown: usage not readable ({reason}); {counts}, {suites} suites — decide yourself'
     rc = {'yes': 0, 'no': 1, 'unknown': 3}[verdict]
+    if watch:
+        line += '\n' + watch['line']
     if a.json:
         print(json.dumps({
             'verdict': verdict, 'exit': rc, 'what': a.what, 'can_open_more': more if verdict != 'no' else 0,
             'reason': reason or None, 'line': line, 'account': a.account, 'eca_root': root,
-            'usage': usage, 'agents': agents, 'suites': suites, 'load1': load, 'cpus': cpus,
+            'usage': usage, 'agents': agents, 'screens': c['screens'], 'unknown_owner': c['unknown_owner'],
+            'other_accounts': c['other'], 'config_dir_base': base, 'watch': watch, 'suites': suites, 'load1': load, 'cpus': cpus,
             'limits': {'max_5h_pct': a.max_5h, 'max_week_pct': a.max_week, 'max_agents': a.max_agents,
                        'max_suites': a.max_suites}}, ensure_ascii=False))
     else:

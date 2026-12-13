@@ -22,7 +22,12 @@ unknown: usage not readable (no screen open); agents 2, suites 0 — decide your
 ## 它看什麼
 
 - **用量**：一次 `eca-usage <eca 根>`（`proto9/experiments/agent-1207/eca-usage`，裝後在 `~/aos9/home/lib/agent-1207/`，不在 PATH 上；工具會自己找）。它對那隻 eca 的 tmux 畫面打 `/usage` 讀面板再 Escape，不叫模型。`--account main|alt` 對到 `~/aos9/run/<main|alt>/kernel/procs/eca-claude`，也就是各帳號那隻專門給量用量的 eca（`--run-dir` 可改 `~/aos9/run`）。取面板裡 `Current session`（5 小時）與 `Current week (all models)`；`Current week (<某模型>)` 不看。**限制**：那隻 eca 的畫面要開著（`aos req <根> eca open`）、Claude Code 閒著、輸入框是空的，否則它拒絕（一個鍵都不送）→ 這裡就是 unknown，不猜。一次約 3 到 5 秒。百分比是整個帳號的，別處的用量也算。
-- **agent 數**：`/proc` 裡 argv[0] 的檔名是 `claude`（排除 `--chrome-native-host`）而且父行程不是 `claude` 的行程數。粗數：包含呼叫它的這個 session 自己、也包含腳本裡 `claude -p` 的一次性行程；分不出「主畫面」與「子 agent」，也不分帳號。
+- **agent 數**：`/proc` 裡 argv[0] 的檔名是 `claude`（排除 `--chrome-native-host`）而且父行程不是 `claude` 的行程。再分兩層：
+  - **分帳號**：讀 `/proc/<pid>/environ` 的 `CLAUDE_CONFIG_DIR`，只比路徑最後一段（沒設＝`.claude`）。`--account main` 對 `.claude`、`alt` 對 `.claude-alt`、給路徑的對 `.claude`；`--config-dir DIR` 可覆寫。讀不到 environ 的行程另計 `unknown-owner`，只顯示、不擋。
+  - **畫面不擋**：沒有 `-p`／`--print`（也沒有只有列印模式才有的 `--output-format`）的是「坐著的畫面」（互動 claude，含 `--resume` 的互動畫面），只列 `screens N`；`--max-agents` 只對這個帳號「非畫面」的行程算（`-p`／`--print` 的一次性行程，含 `eca-llm` 起的）。
+  - **限制**：Claude Code 的子 agent 跑在父行程裡、沒有自己的行程，所以這個數字**數不到最花錢的那種**。比較準的訊號是 5 小時百分比的斜率，見 `--watch`。也包含呼叫它的這個 session 若是非畫面行程時的它自己。
+- **缺一窗**：面板上有的才判。`Current session`（5 小時）或每週窗缺了，輸出寫 `5h n/a`／`week n/a`，不擋、不算 unknown；兩窗都缺才是 unknown。
+- **`--watch S`**：隔 S 秒量兩次用量（共兩次 `eca-usage`，S 加上約 10 秒），多印一行 `watch: 5h +0.4 pt/min, week +0 pt/min over 62s`；某窗兩次都量到才有數，量不到印 `watch: not readable (...)`。用第二次的用量做判斷。百分比是整數，所以 S 太短時只看得到 0 或一格的跳動，建議 60 秒以上。
 - **測試套數**：命令列前三個字有 `run.sh`、`test.sh`、`test-*.sh`、`run-*.sh`、`pytest`（或 `python -m pytest`）的行程，同一個行程群（pgrp）算一套。
 - **負載**：`/proc/loadavg` 的 1 分鐘值對 CPU 核數。
 

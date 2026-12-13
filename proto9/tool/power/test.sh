@@ -12,6 +12,7 @@ cat > "$T/fake-usage" <<'EOF'
 echo "$1" > "$(dirname "$0")/usage.arg"
 [ -f "$(dirname "$0")/usage.err" ] && cat "$(dirname "$0")/usage.err" >&2
 cat "$(dirname "$0")/usage.out"
+[ -f "$(dirname "$0")/usage.next" ] && mv "$(dirname "$0")/usage.next" "$(dirname "$0")/usage.out"
 exit "$(cat "$(dirname "$0")/usage.rc")"
 EOF
 chmod +x "$T/fake-usage"
@@ -23,7 +24,9 @@ usage() {   # usage <5h pct> <week pct>
 }
 proc() {    # proc <pid> <ppid> <pgrp> <comm> <argv...>
     d=$P/$1; mkdir -p "$d"; printf '%s (%s) S %s %s %s 0\n' "$1" "$4" "$2" "$3" "$3" > "$d/stat"
-    echo "$4" > "$d/comm"; shift 4; : > "$d/cmdline"; for w in "$@"; do printf '%s\0' "$w" >> "$d/cmdline"; done
+    echo "$4" > "$d/comm"; rm -f "$d/environ"
+    [ -n "${NOENV:-}" ] || printf 'HOME=/h\0%s' "${CFG:+CLAUDE_CONFIG_DIR=$CFG}" > "$d/environ"
+    shift 4; : > "$d/cmdline"; for w in "$@"; do printf '%s\0' "$w" >> "$d/cmdline"; done
 }
 newproc() { P=$T/proc; rm -rf "$P"; mkdir -p "$P"; echo "$1 2 2 1/1 1" > "$P/loadavg"; i=0; while [ $i -lt "$2" ]; do echo "processor : $i" >> "$P/cpuinfo"; i=$((i+1)); done; }
 check() {   # check <name> <want exit> <want substring> <args...>
@@ -35,13 +38,13 @@ check() {   # check <name> <want exit> <want substring> <args...>
 }
 
 newproc 1.2 16
-proc 100 1 100 claude claude --dangerously-skip-permissions
+proc 100 1 100 claude claude -p one
 proc 101 100 100 claude claude -p hi          # child of a claude: not counted again
 proc 102 1 102 claude /home/x/.local/bin/claude --chrome-native-host   # not an agent
 proc 103 1 103 zsh zsh -c ls
 
 usage 31 71
-check yes-agent 0 "yes: can open 3 more (5h 31%, week 71%, 1 agents, 0 suites, load 1.2/16)"
+check yes-agent 0 "yes: can open 3 more (5h 31%, week 71%, 1 agents, 0 screens, 0 suites, load 1.2/16)"
 check yes-suite 0 "yes: can open 1 more" --what suite
 check account-main 0 "yes:" --account main --run-dir /r
 [ "$(cat "$T/usage.arg")" = "/r/main/kernel/procs/eca-claude" ] && { pass=$((pass+1)); echo "ok   account main maps to the eca-claude root"; } || { fail=$((fail+1)); echo "FAIL account main root: $(cat "$T/usage.arg")"; }
@@ -63,7 +66,7 @@ usage 10 94
 check below-week 0 "yes:"
 # threshold 3: agents
 usage 10 10
-proc 110 1 110 claude claude; proc 111 1 111 claude claude; proc 112 1 112 claude claude
+proc 110 1 110 claude claude -p a; proc 111 1 111 claude claude --print b; proc 112 1 112 claude claude -p c
 check block-agents 1 "no: 4 agents running (max 4)"
 check flag-agents 0 "yes: can open 1 more" --max-agents 5
 check agents-not-limiting-suite 0 "yes:" --what suite
@@ -86,27 +89,83 @@ check load-below 0 "yes:" --what suite
 
 # unknown
 newproc 1.2 16
-proc 100 1 100 claude claude
+proc 100 1 100 claude claude -p x
 echo 1 > "$T/usage.rc"; : > "$T/usage.out"; echo "error: no screen open (open one with: aos req x eca open); nothing typed" > "$T/usage.err"
-check unknown 3 "unknown: usage not readable (no screen open); agents 1, suites 0 — decide yourself"
+check unknown 3 "unknown: usage not readable (no screen open); 1 agents, 0 screens, 0 suites — decide yourself"
 echo 0 > "$T/usage.rc"; echo "garbage" > "$T/usage.out"; rm -f "$T/usage.err"
 check unknown-garbage 3 "unknown: usage not readable"
 export POWER_USAGE_CMD="/nonexistent/eca-usage"
 check unknown-missing-cmd 3 "unknown: usage not readable"
 export POWER_USAGE_CMD="$T/fake-usage"
 # a "no" from counts does not need usage
-for i in 1 2 3 4; do proc 12$i 1 12$i claude claude; done
+for i in 1 2 3 4; do proc 12$i 1 12$i claude claude -p x; done
 check no-without-usage 1 "no: 5 agents running (max 4)"
+
+# second round, point 1: a missing window is n/a, not a block and not unknown
+printf '{"at": 1, "windows": [{"title": "Current week (all models)", "used_pct": 8, "resets": "Dec 14, 4am (Asia/Taipei)"}, {"title": "Current week (Fable)", "used_pct": 12, "resets": null}]}\n' > "$T/usage.out"
+echo 0 > "$T/usage.rc"; rm -f "$T/usage.err"
+newproc 1.2 16
+check no-5h-window 0 "yes: can open 4 more (5h n/a, week 8%, 0 agents"
+printf '{"at": 1, "windows": [{"title": "Current week (all models)", "used_pct": 96, "resets": null}]}\n' > "$T/usage.out"
+check no-5h-week-over 1 "no: week window at 96%"
+printf '{"at": 1, "windows": [{"title": "Current session", "used_pct": 90, "resets": "1pm"}]}\n' > "$T/usage.out"
+check no-week-5h-over 1 "no: 5h window at 90% (resets 1pm)"
+printf '{"at": 1, "windows": [{"title": "Current session", "used_pct": 20, "resets": "1pm"}]}\n' > "$T/usage.out"
+check no-week-window 0 "yes: can open 4 more (5h 20%, week n/a"
+printf '{"at": 1, "windows": [{"title": "Current week (Fable)", "used_pct": 12, "resets": null}]}\n' > "$T/usage.out"
+check both-missing 3 "unknown: usage not readable (no 5h or weekly window in the panel)"
+
+# second round, point 2: agents counted per account (CLAUDE_CONFIG_DIR last segment; unset = default account)
+usage 10 10
+newproc 1.2 16
+CFG=; proc 300 1 300 claude claude -p a                   # unset: default account
+CFG=/home/x/.claude; proc 301 1 301 claude claude -p b
+CFG=/home/x/.claude-alt; proc 302 1 302 claude claude -p c
+CFG=/home/x/.claude-alt/; proc 303 1 303 claude claude -p d
+CFG=/elsewhere/acct3; proc 304 1 304 claude claude -p e
+CFG=; NOENV=1; proc 305 1 305 claude claude -p f; NOENV=         # environ unreadable
+check acct-main 0 "yes: can open 2 more (5h 10%, week 10%, 2 agents, 0 screens, 1 unknown-owner, 0 suites" --account main
+check acct-alt 0 "yes: can open 2 more (5h 10%, week 10%, 2 agents, 0 screens, 1 unknown-owner" --account alt
+check acct-limit-own-only 1 "no: 2 agents running (max 2)" --account alt --max-agents 2
+check acct-main-config-dir 0 "yes: can open 3 more (5h 10%, week 10%, 1 agents" --account main --config-dir /q/acct3
+check acct-unknown-owner-not-blocking 0 "yes:" --account main --max-agents 3
+
+# second round, point 3: sitting screens are shown, never counted against the limit
+newproc 1.2 16
+proc 310 1 310 claude claude --dangerously-skip-permissions
+proc 311 1 311 claude claude --resume abc
+proc 312 1 312 claude claude -p --resume abc        # one-shot with --resume: a non-screen
+proc 313 1 313 claude claude --output-format stream-json --resume abc   # print-mode only flag: a non-screen
+check screens-listed 0 "yes: can open 2 more (5h 10%, week 10%, 2 agents, 2 screens, 0 suites" --max-agents 4
+check screens-do-not-block 0 "2 screens" --max-agents 3
+check agents-block-not-screens 1 "no: 2 agents running (max 2)" --max-agents 2
+
+# second round, --watch: two readings S seconds apart -> points per minute
+printf '{"at": 1, "windows": [{"title": "Current session", "used_pct": 10, "resets": null}, {"title": "Current week (all models)", "used_pct": 20, "resets": null}]}\n' > "$T/usage.out"
+printf '{"at": 2, "windows": [{"title": "Current session", "used_pct": 12, "resets": null}, {"title": "Current week (all models)", "used_pct": 20, "resets": null}]}\n' > "$T/usage.next"
+check watch 0 "watch: 5h +" --watch 0.5
+rm -f "$T/usage.next"
+printf '{"at": 1, "windows": [{"title": "Current session", "used_pct": 10, "resets": null}]}\n' > "$T/usage.out"
+printf '{"at": 2, "windows": [{"title": "Current session", "used_pct": 12, "resets": null}]}\n' > "$T/usage.next"
+j=$($CO --proc-root "$P" --json --watch 0.5 2>&1)
+echo "$j" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["watch"]
+assert d["five_hour"]["delta_pt"] == 2 and d["five_hour"]["per_min"] > 0 and d["week"] is None, d
+' && { pass=$((pass+1)); echo "ok   watch json"; } || { fail=$((fail+1)); echo "FAIL watch json: $j"; }
+echo 1 > "$T/usage.rc"; echo "error: no screen open; x" > "$T/usage.err"
+check watch-unreadable 3 "watch: not readable (no screen open)" --watch 0.2
+echo 0 > "$T/usage.rc"; rm -f "$T/usage.err"
 
 # JSON
 usage 40 50
 newproc 1.2 16
-proc 100 1 100 claude claude
-j=$($CO --proc-root "$P" --json --account alt 2>&1); rc=$?
+proc 100 1 100 claude claude -p x
+j=$($CO --proc-root "$P" --json --account main 2>&1); rc=$?
 echo "$j" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-need = {"verdict", "exit", "what", "can_open_more", "reason", "line", "account", "eca_root", "usage", "agents", "suites", "load1", "cpus", "limits"}
+need = {"verdict", "exit", "what", "can_open_more", "reason", "line", "account", "eca_root", "usage", "agents", "screens", "unknown_owner", "other_accounts", "config_dir_base", "watch", "suites", "load1", "cpus", "limits"}
 assert need <= set(d), need - set(d)
 assert d["verdict"] == "yes" and d["usage"]["five_hour"]["used_pct"] == 40 and d["usage"]["week"]["used_pct"] == 50
 assert d["agents"] == 1 and d["cpus"] == 16 and d["limits"]["max_agents"] == 4 and d["can_open_more"] == 3
