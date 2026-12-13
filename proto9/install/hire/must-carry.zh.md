@@ -6,3 +6,4 @@
 4. 每個 Bash 呼叫（cd 之後）先跑：
 for v in $(env | grep -o '^AOS[0-9A-Z_]*'); do unset "$v"; done; unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_BRIDGE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_PID
 5. 只停自己起、記了 pid 的行程；不准 pkill、killall。不 push。暫存夾以外的東西一律不刪。
+6. 殼裡不准直接打 ls：寫 command ls，或用列檔工具。這台的 ls 是別名，12-13 兩次把殼卡住。

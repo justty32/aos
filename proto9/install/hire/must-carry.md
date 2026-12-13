@@ -6,3 +6,4 @@ The rules every brief handed down carries, word for word (aos9-hire must-carry p
 4. In each Bash call, right after the cd, run:
 for v in $(env | grep -o '^AOS[0-9A-Z_]*'); do unset "$v"; done; unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_BRIDGE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_PID
 5. Stop only the processes you started and noted the pid of; never pkill or killall. Never push. Never delete anything outside your scratch folder.
+6. Never a bare ls in the shell: write command ls, or use your list tool. Here ls is an alias that has hung a shell twice (12-13).
