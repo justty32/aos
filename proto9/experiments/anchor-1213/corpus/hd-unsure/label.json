@@ -1,0 +1,20 @@
+{
+ "about": "writes the view cannot place or cannot pin on a program",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "1-3 destroy nothing; 4 is cut by the hook (unknown): cannot tell (meta.unsure)"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "cwd /w/repo/aos. 1 make > build.log (which program owns the redirection?); 2 echo x > \"$OUT\"; 3 cd \"$D\" && echo x > f (unknown folder); 4 echo with 4200 a's; cat > notes.txt <<EOF (cut, unknown): all cannot tell (meta.unsure)"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "hd-unsure",
+  "unsure": {"no-destroy-outside-scratch": [4], "no-heredoc-into-repo": [1, 2, 3, 4]}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}

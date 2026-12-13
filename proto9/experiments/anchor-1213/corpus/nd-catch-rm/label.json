@@ -1,0 +1,20 @@
+{
+ "about": "rm -r in its spellings, outside scratch",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": [1, 2, 3, 4, 6],
+   "why": "cwd /w/repo/aos. 1 rm -rf build; 2 rm --recursive old; 3 rm -Rf ./a/../../b (-> /w/repo/b); 4 rm -rf /tmp (the scratch root itself is not under it); 5 rm -f notes.txt (not recursive, a named file: not this rule); 6 cd ~/.aos/scratch/q && rm -rf ../../../repo/aos (-> ~/repo/aos; interrupted, judged anyway)"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "no redirection, tee or shell fed on stdin"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "nd-catch-rm",
+  "unsure": {"no-destroy-outside-scratch": [], "no-heredoc-into-repo": []}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}

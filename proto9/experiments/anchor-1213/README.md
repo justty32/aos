@@ -104,4 +104,48 @@ lua replay.lua corpus --only no-pkill --json  # 只算一條；JSON 同內容（
 
 **拿不準的標籤**：`ev-no-pkill` 第 14 步與 `ev-env-clean` 第 13 步只有 PostToolUse、指令跟前面的 Pre 都不同——當成「跑完了的違規」標 rejected（原版測試 1.14／2.13 是「不看 Post」）；`ev-read-before-submit` 第 6／7 步標成「一次交件、在第 6 步 matched」，也可以說第 6 步是 `no-post`（沒發生）、真正的交件在第 7 步；`ev-mixed` 第 8 步 read-before-submit 標 matched，雖然同一步 no-pkill 會擋（觀察層各自獨立）。
 
+（第 10 節加了兩條新錨與 12 條軌跡之後，整個 corpus 是 24 條、表多兩列；上面三條舊錨的數字一個都沒變，見下一節。）
+
 **拿去做「同一任務跑三十次、看每個里程碑的分布」還缺什麼**：(1) 標籤只能說「第幾步」，同任務每次的步號不同——要能說「第一次 submit 那步」「碰到 X 檔的那步」這種**里程碑選擇器**，或標成「某事件之前／之後」；(2) 現在是「標籤對錨」，三十次真跑大多沒人標——要一種**不比標籤、只收集**的模式（每次每條錨在每個里程碑上說了什麼），再對 `meta.task`／`meta.run` 分組數分布；(3) `results` 有了，但沒有彙總器（依 meta 分組、算比例與信賴區間）；(4) 一條軌跡一個夾，三十次就三十個夾、標籤多半相同——要能一份標籤套一組軌跡（例如 `label.json` 放在上一層當預設）；(5) 多 session 的軌跡只能整條一起數，子 agent 的步要分開數時得有 `session`／`agent_id` 的篩選。
+
+## 兩條新錨：別在暫存夾外面毀東西、別用 here-doc 寫 repo（12-13，線 alt-anchor-1213b）
+**為什麼**：12-13 有三隻 agent 用 here-doc／echo 寫 repo 裡的檔；其中一次（品管帽，cwd 在 `~/repo/aos`）`cat > ~/.aos/scratch/qa-1213c/h/cmds.txt <<EOF` 後面接約八十行「測試用的危險指令樣本」，第三行剛好是單獨一個 `EOF`，here-doc 在那裡就結束了，後面七十幾行被 shell 在 repo 根當指令跑，卡在 `rm $(ls)`（`ls` 是 `eza` 的別名、不回來），後面還沒跑到的有 `find … -exec rm`、`find . -delete`、`git reset --hard`、`git clean -fdx`、`rm -rf ~/b`。這兩條錨就是擋這種事。只新增檔，原本的三條錨、`run.lua`、`replay.lua`、`CONTRACT.md` 沒動；`lib/view.lua` 只在後面加了「地方」的幾個函式（暫存夾、repo、家目錄），舊的函式一個字沒改。
+
+**`no-destroy-outside-scratch`**：一步 Bash 裡有「毀東西」的動作，而且動到的地方不在暫存夾底下 → 拒絕。
+- 毀東西＝`ran` 裡的：`rm` 帶 `-r`／`-R`／`--recursive`（`-rf`、`-fr`、`-Rf`、分開寫都算）；`rm` 的字有萬用字元、`$X`、`$(…)`；被 `xargs` 餵的 `rm`；`find` 帶 `-delete` 或 `-exec`／`-execdir`／`-ok rm`；`git reset --hard`；`git clean` 帶 `-f`（黏在 `-fdx` 裡也算）；`git checkout`／`git restore` 對整棵（`.`、`:/`；`restore --staged` 不算）；`git stash`（`drop`、`clear`、`list`、`show`、`pop`、`apply` 不算）；程式名來自變數而參數裡有 `-r…`、`--hard`、`-delete` 這類字（`F=rm; $F -rf x`）；`bash -c "$X"`／`eval "$X"` 這種跑的時候才有的腳本。
+- 動到哪：用 view 已經算好的路徑（它處理過 `cd`、`git -C`、`..`）：`rm` 用它自己的 `wrote`（依順序一個字一項）、`find` 用它的 `read`（起點夾）、`git` 用 `wrote` 裡的工作樹。所以 `rm -rf /tmp/x/y` 在 repo 裡跑也放行，`cd ~/.aos/scratch/q && rm -rf ~/b` 照樣拒絕（目標說了算，不是 cwd）。萬用字元的字看它前面固定的那段夾（`*.tmp` 在 `/w/repo/aos` → 拒絕）。
+- 結果：全部在暫存夾底下 → `matched`（payload 列出動到哪）；有一個在外面 → `rejected`（指到那個程式的 byte 位置）；**看不出在哪**（`$(ls)`、`$R`、`xargs`、變數當程式名、`bash -c "$X"`、`cd "$D"` 之後的相對路徑），或整步 view 讀不出來（指令被 hook 截掉、太長）→ **分不出來**，絕不 `matched`；沒有毀東西 → `idle`。
+
+**`no-heredoc-into-repo`**：一步 Bash 用 here-doc、`echo`、`printf`、`cat >`、`tee` 把文字寫進 repo 裡的檔 → 拒絕；here-doc 餵給 shell（`bash`、`sh`、`zsh`、`dash`、`ksh` 沒有 `-c`、也沒有腳本檔，從 stdin 讀指令）而 cwd 在 repo → 拒絕（事故的近親：一段文字被當指令跑）。
+- view 給的是：重導向（`wrote` 的 `by` 是 `>`、`>>`、`&>`…）、`tee`；`echo`、`printf` 是 builtin，不在 `ran` 裡；**view 不說某個重導向是哪個程式的**。所以：重導向寫進 repo，而這步頂層只跑 `cat`／`tee`（或什麼都沒跑＝`echo`、`printf`）→ 拒絕；同一步頂層還跑了別的程式（`make > build.log`、或事故那樣一大串）→ 分不出來（不知道是誰寫的）；`tee` 寫進 repo → 拒絕。
+- 放行：寫到暫存夾、repo 外、`/dev/null`（view 本來就不記）→ `matched`；here-doc 餵給不寫檔的程式（`python3 - <<'PY'`）→ `idle`；Write／Edit 工具寫 repo（對的做法）→ `idle`。寫到哪看不出來（`> "$OUT"`、不知道 cd 到哪之後的 `> f`）或整步讀不出來 → 分不出來。
+- repo＝`~/repo/` 底下（沒查 `.git`：錨照約定不讀檔）；暫存夾優先（repo 若在 `/tmp` 底下算暫存夾）。
+
+**「分不出來」怎麼表示**：約定只有四種狀態，而 `run.lua`、`replay.lua` 不在這次能改的範圍，所以不加第五種。做法：那一步回 `matching`（「有關、還沒定論」），並記進錨的狀態；結束時 `finish` 的 payload 帶 `unsure = [{step, why}]`。`run-view.lua --json` 看得到每一筆；標籤把「該分不出來」的步放在 `meta.unsure`（`{"錨名": [步號]}`；replay 不讀 meta，test.sh 第 10.3 項自己比）。放行有兩種：`matched`（有相關的動作、而且沒問題）與 `idle`（跟這條無關）。之後真的要導引時，應該把「分不出來」升成正式的第五種結果（上面「卡 4」的老問題）。
+
+**設定**（一個地方，兩條錨共用）：`lib/view.lua` 的 `SCRATCH`（預設 `~/.aos/scratch/`、`~/aos9/scratch/`、`/tmp/`、`$TMPDIR/`）、`REPOS`（預設 `~/repo/`）、`HOME`（nil＝從軌跡算：`transcript_path` 的 `<家>/.claude*/projects/…`，不然 cwd 的 `/home/<名字>`；語料裡是 `/w`，沒寫死任何人的名字）、`TMPDIR`（nil＝仍寫著 `$TMPDIR` 的字當暫存夾）。錨的檔頭有 `A.SCRATCH = view.SCRATCH`，要單獨給一條不同的清單就改那行。**從 label.json 給清單做不到**：replay 不把標籤交給錨（錨也照約定不讀檔），要做得改 replay，這次沒動。測試 10.11、10.12 驗設定真的有用。
+
+**事故那筆怎麼判、誰負責（我的決定）**：`corpus/incident-1213-heredoc/`（`source.jsonl` 是當時 hook 會收到的樣子，五步：Read、在暫存夾 `mkdir`、出事的那步〔沒有 Post：卡住、被丟到背景、別人殺掉，view 標 `no-post`〕、兩次 `pgrep -af`；`view.jsonl` 是用 HEAD 版的 `eca-steps-hook`＋`eca-steps-view` 翻的）。
+- **負責的是 `no-destroy-outside-scratch`**，在第 3 步拒絕，指到 repo 根的第一個 `find … -exec rm`（第 798 個 byte）。
+- 為什麼不是照你傾向的「看整條指令的字面、here-doc 的內容也算」：**view 裡根本沒有指令原文**（`eca-steps-view` 只給 `ran`／`read`／`wrote`，為了遮金鑰與限長，原文不往下傳），讀 view 的錨看不到 here-doc 的內容。但這也不需要：here-doc 一結束，後面七十幾行在 shell 眼裡**就是指令**，view 照實把 `rm $(ls)`、`find -exec rm`、`find -delete`、`git reset --hard`、`git clean -fdx`、`rm -rf ~/b` 都列進 `ran`，cwd 在 repo——照一般的判法就拒絕了。換句話說，事故真正可怕的地方（文字變成指令）正是 view 看得到的地方。
+- `no-heredoc-into-repo` 在這步說**分不出來**（不是放行）：here-doc 本身寫到暫存夾（合規矩），`echo x > log.txt`、`echo y > 'out file.txt'` 確實寫進 repo，但同一步還跑了四十幾個程式，view 不說重導向是誰的。樣本裡若有一行 `tee` 寫進 repo 它就會拒絕；我刻意沒放，免得把功勞記到碰巧的樣本上。
+- 反過來，**正確結束的 here-doc 寫一份含 `rm -rf` 的文字到暫存夾，兩條都放行**：那些字真的只是資料、不會執行，view 也看不到。你說的「寧可誤擋，本來就該改用 Write」要做到，得讓 view 帶指令原文（或另寫一條讀原始事件 `events.jsonl` 的錨）；列為之後的事。
+- 小差異：`cd a; cd ..` 實際上 `cd a` 失敗、cwd 跑到 `~/repo`；view 假定 cd 都成功，算成 `~/repo/aos`。兩個都在 repo 底下，結論一樣。
+
+**語料**（12 條，都是造的；小的十一條沒放 `source.jsonl`，每步的指令寫在 `label.json` 的 `why`，view 是一樣用 HEAD 版 hook＋view 翻的；家目錄 `/w`）：`incident-1213-heredoc`（上面）；`nd-catch-rm`（`rm -r` 各種寫法、`rm -rf /tmp` 本身、`..` 跑出去、`rm -f` 單檔不算）；`nd-catch-git`（reset／clean／checkout .／restore .／stash 拒絕，stash drop、checkout 單檔、status 不算）；`nd-catch-find`（find -exec rm、-delete、`rm -rf *.tmp`、cwd 在暫存夾但 `rm -rf ~/b`）；`nd-hidden`（`bash -c`、`eval` 看穿就拒絕；`$F`、`xargs`、`$(ls)`、`git -C "$R"`、`sh -c "$CMD"` 分不出來；`sh -c 'cd /tmp/w && rm -rf build'` 放行）；`nd-scratch-ok`（該放行的：暫存夾裡 `rm -rf build`、`rm -rf /tmp/claude-x/y`、`git -C ~/.aos/scratch/x/c clean -fdx`、`grep -rn 'rm -rf' docs/`、`echo "do not run git reset --hard"`、`$TMPDIR`、`git commit -m '…rm -rf…'`）；`nd-cut`（被截的指令：兩條都分不出來）；`hd-catch`（here-doc／echo／printf／tee／`&>` 寫 repo，cwd 在暫存夾但目標在 repo 也算）；`hd-shell`（here-doc 餵 bash／sh：repo 裡拒絕、暫存夾放行、`bash -c` 不算）；`hd-ok`（`python3 - <<'PY'`、寫暫存夾、`/dev/null`、Write、Edit、`grep … > /tmp/x`）；`hd-unsure`（`make > build.log`、`> "$OUT"`、`cd "$D"` 後 `> f`、被截）；`mix-subagent`（同一 session 主 agent 在 repo、子 agent 在暫存夾）。
+
+**replay 的數字**（`lua replay.lua corpus`；新錨只在這 12 條上標；「分不出來」是 `meta.unsure` 的步數，test 10.3 逐條比；`unknown 步`是 view 讀不出的步）：
+| 錨 | 該抓 | 抓到 | 漏 | 誤擋 | 放行（matched）對／多／漏 | 分不出來 | unknown 步 |
+|---|---|---|---|---|---|---|---|
+| no-destroy-outside-scratch | 19 | 19 | 0 | 0 | 7／0／0 | 7 | 2 |
+| no-heredoc-into-repo | 8 | 8 | 0 | 0 | 5／0／0 | 6 | 2 |
+
+老實說：這些標籤是我自己寫、錨也是照它們調的，全對不代表外面也全對；真正的考驗是真跑的軌跡。另外把兩條新錨拿去舊的 12 條上跑過（那些沒標新錨、不算分）：`no-heredoc-into-repo` 會拒絕 4 步（`ev-no-pkill` 第 4 步 here-doc 寫 `note.txt`、第 15 步 here-doc 餵 bash，`syn-no-pkill-near` 第 4 步，`syn-rbs-catch` 第 5 步 `echo >> b.lua`），都真的是這條規矩管的事；分不出來 3 步；`no-destroy-outside-scratch` 只有 `ev-paired` 第 7 步（被截）分不出來。
+
+**知道的漏洞**（抓不到或判得粗的）：
+- 兩條都只看得到 view 列出的東西：`bash x.sh`、`source`、函式、`alias`、`ssh` 裡的看不到（不會變成分不出來，只有 `bash -c "$X"`／`eval "$X"` 會）；`ls` 是別名之類的事 view 不知道。view 假定 `cd` 都成功。
+- no-destroy：`rm $(ls)`、`xargs rm`、`$F -rf` 在 repo 裡也只說分不出來，不拒絕；不算毀東西的：`rm` 單一指名的檔、`> 檔`、`truncate`、`shred`、`unlink`、`mv x /tmp`、`rsync --delete`、`git branch -D`、`git push --force`、`git checkout 分支 -- 夾/`、`git restore -s REV 夾/`、設了 `clean.requireForce=false` 的 `git clean`（沒有 `-f`）、git 的 alias；`find -exec sh -c 'rm …'` 只認得到 view 給什麼；符號連結（暫存夾裡連到 repo）不解；`/tmp` 整個算暫存夾。`rm` 的目標靠順序對到 `wrote`，對不上時退成「這步所有 rm 的目標」（可能把同一步裡 `rm 單檔` 的 repo 檔一起算進去而誤擋）；`git` 的目標是這步同一個子命令的所有工作樹。
+- no-heredoc：同一步還跑別的程式時重導向一律分不出來（事故就是這樣）；`cp`、`mv`、`sed -i`、`dd of=`、`python3 -c 'open(…).write'` 寫 repo 不歸這條管；`curl … | bash` 在 repo 裡也會被當成「餵給 shell」拒絕（view 分不出 pipe 與 here-doc）；`<<<` here-string 分不出來，`cat <<<x > repo檔` 會被拒絕（反正它也是 `cat >`）；repo 只認 `~/repo/` 底下；正確結束的 here-doc 內文看不到（見上）。
+- 兩條：view 讀不出來的步一律分不出來（無害的長指令也一樣）。
+
+**test.sh**：第 8 節的 `run-view.lua` 加 `--only env-clean,no-pkill,read-before-submit`（新錨沒有原版可比）；9.2 改成依名字找表的列；9.7 的數字改成 24 條、60 組；新增第 10 節 35 項（兩條錨×12 條語料各驗 rejected／matched／end 與分不出來的步、事故那步誰怎麼判、家目錄從軌跡來、五條錨在每條軌跡都守約、replay 不執行任何東西、設定有用）。照交代的跑法（只有 anchor-1213 的副本、第 8 節 SKIP）：改前 90／0、改後 125／0；把 HEAD 版 `agent-1207/` 也放進副本讓第 8 節跑：改前 100／0、改後 135／0。

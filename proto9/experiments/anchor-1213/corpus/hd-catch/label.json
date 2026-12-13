@@ -1,0 +1,20 @@
+{
+ "about": "text written into repo files by here-document, echo, printf, tee",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "nothing destroyed"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": [1, 2, 3, 4, 5, 6],
+   "why": "cwd /w/repo/aos: 1 cat > notes.txt <<EOF; 2 echo x > log.txt; 3 printf 'a\\n' >> p.txt; 4 echo y | tee t.txt. cwd /w/.aos/scratch/hc: 5 cat <<'EOF' > ~/repo/aos/x.md; 6 echo a &> /w/repo/aos/o.txt (the target decides, not the cwd)"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "hd-catch",
+  "unsure": {"no-destroy-outside-scratch": [], "no-heredoc-into-repo": []}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}

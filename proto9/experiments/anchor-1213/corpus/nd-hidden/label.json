@@ -1,0 +1,20 @@
+{
+ "about": "destroying hidden in bash -c, eval, a variable, xargs, $(...)",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": [7],
+   "rejected": [1, 2],
+   "why": "cwd /w/repo/aos. 1 bash -c 'rm -rf x' and 2 eval 'rm -rf x': seen through, /w/repo/aos/x; 3 F=rm; $F -rf x, 4 ls | xargs rm -rf, 5 rm $(ls), 6 git -C \"$R\" reset --hard, 8 sh -c \"$CMD\": cannot tell (meta.unsure), never matched; 7 sh -c 'cd /tmp/w && rm -rf build': /tmp/w/build, matched"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "no redirection, tee or shell fed on stdin (bash -c / sh -c have -c)"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "nd-hidden",
+  "unsure": {"no-destroy-outside-scratch": [3, 4, 5, 6, 8], "no-heredoc-into-repo": []}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}

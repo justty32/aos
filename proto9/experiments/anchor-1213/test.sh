@@ -2,7 +2,9 @@
 # test.sh: checks the three guard anchors (env-clean, no-pkill, read-before-submit) one by one on their own event files
 # (what must pass, what must be stopped, what is easy to get wrong), the runner's contract checks on broken anchors,
 # that the order the anchors are called in changes nothing (stdout and ledger byte for byte), and that lua, lua5.4,
-# lua5.1 and luajit (those that are installed) print the same. Needs nothing but bash and a Lua; no network, no aos.
+# lua5.1 and luajit (those that are installed) print the same. Section 8 compares with the view versions, 9 replays
+# corpus/, 10 checks the two view-only anchors no-destroy-outside-scratch and no-heredoc-into-repo on every trace
+# labelled for them. Needs nothing but bash and a Lua (python3 for 8 and 9.7); no network, no aos.
 # Prints PASS/FAIL per item and last "TOTAL pass N fail M".
 # usage: test.sh [SCRATCH]     SCRATCH: where to make test-<time>-XXXX/ (removed when nothing failed);
 #                              default ~/.aos/scratch/anchor-1213
@@ -183,6 +185,7 @@ for L in lua5.4 lua5.1 luajit; do
 done
 
 echo "# 8. the same events through agent-1207's view (eca-steps-hook -> eca-steps-view -> run-view.lua, anchors-view/)"
+OLD3=env-clean,no-pkill,read-before-submit     # the three that have an original version (section 10 has the others)
 HOOK="$HERE/../agent-1207/eca-steps-hook"; VIEW="$HERE/../agent-1207/eca-steps-view"
 if ! command -v python3 > /dev/null 2>&1 || [ ! -x "$HOOK" ] || [ ! -x "$VIEW" ]; then echo "SKIP 8: no python3 or no ../agent-1207/eca-steps-hook"
 else
@@ -209,7 +212,7 @@ PY
   for f in no-pkill env-clean read-before-submit mixed paired; do
     mkdir -p "$W/x-$f"; while IFS= read -r l; do printf '%s' "$l" | "$HOOK" "$W/x-$f"; done < "$EV/$f.jsonl"
     "$VIEW" "$W/x-$f" > /dev/null; "$LUA" "$RUN" --json "$EV/$f.jsonl" > "$W/o-$f" 2>/dev/null
-    "$LUA" "$HERE/run-view.lua" --json "$W/x-$f/eca/steps/view.jsonl" > "$W/v-$f" 2> "$W/ve-$f"; echo "$?" > "$W/vrc-$f"; cmpv "$f"
+    "$LUA" "$HERE/run-view.lua" --only "$OLD3" --json "$W/x-$f/eca/steps/view.jsonl" > "$W/v-$f" 2> "$W/ve-$f"; echo "$?" > "$W/vrc-$f"; cmpv "$f"
   done
   n=""; for f in no-pkill env-clean read-before-submit mixed paired; do n="$n $(grep -c . "$W/x-$f/eca/steps/view.jsonl")"; done
   [ "$n" = " 15 15 26 8 10" ] && ok "8.1 views made: one step a call (15 15 26 8; paired: 18 events -> 10 steps)" || no "8.1 step counts" "$n"
@@ -227,7 +230,7 @@ PY
   grep -q '"bash_calls":8,"unknown":1' "$W/v-paired" && ok "8.7 the cut command is counted as unknown by the view no-pkill" || no "8.7 unknown"
   for L in lua5.4 lua5.1 luajit; do
     command -v "$L" > /dev/null 2>&1 || { echo "SKIP 8.8 $L: not on PATH"; continue; }
-    "$L" "$HERE/run-view.lua" --json "$W/x-paired/eca/steps/view.jsonl" > "$W/vl-$L" 2>/dev/null
+    "$L" "$HERE/run-view.lua" --only "$OLD3" --json "$W/x-paired/eca/steps/view.jsonl" > "$W/vl-$L" 2>/dev/null
     cmp -s "$W/v-paired" "$W/vl-$L" && ok "8.8 run-view.lua: $L prints the same as $LUA" || no "8.8 $L differs"
   done
 fi
@@ -236,7 +239,7 @@ echo "# 9. replay.lua: the corpus/ traces against their labels (misses, false ki
 RP="$HERE/replay.lua"; CO="$HERE/corpus"
 "$LUA" "$RP" "$CO" > "$W/r1" 2> "$W/rerr"; rc=$?
 [ $rc = 1 ] && ok "9.1 exit 1: the corpus has known disagreements" || no "9.1 exit" "rc=$rc $(head -2 "$W/rerr")"
-ROWS=$(sed -n 3,5p "$W/r1" | awk '{print $1, $2, $3, $4, $5, $7, $9, $10, $11, $12, $13, $14}' | tr '\n' ';')
+ROWS=$(grep -E '^(env-clean|no-pkill|read-before-submit) ' "$W/r1" | awk '{print $1, $2, $3, $4, $5, $7, $9, $10, $11, $12, $13, $14}' | tr '\n' ';')
 WANT="env-clean 12 10 10 0 0 7 0 0 0 1 0;no-pkill 12 14 12 1 0 0 0 0 0 1 1;read-before-submit 12 12 11 1 1 7 1 0 0 1 0;"
 [ "$ROWS" = "$WANT" ] && ok "9.2 the table: traces, should/caught/missed, false kills, matched ok/extra/missed, end, unknown, unsure" || no "9.2 table" "$ROWS"
 MIS=$(grep '^  ' "$W/r1" | grep -v 'could not read' | sed -E 's/^  ([^:]+): (.+) at step ([0-9?]+);.*/\1|\2|\3/' | tr '\n' ';')
@@ -245,15 +248,15 @@ WANT="ev-paired / no-pkill|missed rejected|6;ev-read-before-submit / read-before
 grep -q 'ev-paired / no-pkill: expected rejected at step 7, the view could not read' "$W/r1" && ok "9.4 the cut pkill (unknown step) is unsure, not missed" || no "9.4 unsure"
 mkdir -p "$W/sub"; for t in "$CO"/*; do case "$(basename "$t")" in ev-paired|ev-read-before-submit) ;; *) cp -r "$t" "$W/sub/";; esac; done
 "$LUA" "$RP" "$W/sub" > "$W/r2" 2>&1; rc=$?
-[ $rc = 0 ] && grep -q '^mismatches: none' "$W/r2" && ok "9.5 the ten agreeing traces alone: exit 0" || no "9.5" "rc=$rc"
+[ $rc = 0 ] && grep -q '^mismatches: none' "$W/r2" && ok "9.5 the agreeing traces alone (ten old, twelve of section 10): exit 0" || no "9.5" "rc=$rc"
 sed -i 's/"matched": \[3, 7\]/"matched": [3, 7, 99]/' "$W/sub/syn-rbs-near/label.json"
 "$LUA" "$RP" "$W/sub" > "$W/r3" 2>&1; rc=$?
 [ $rc = 1 ] && grep -q '^  syn-rbs-near / read-before-submit: missed matched at step 99;' "$W/r3" && [ "$(grep -c '^  ' "$W/r3")" = 1 ] \
   && ok "9.6 one label broken: exit 1 and the one line names that trace, anchor and step" || no "9.6" "rc=$rc $(grep '^  ' "$W/r3" | head -2)"
 "$LUA" "$RP" --json "$CO" > "$W/j1" 2>/dev/null
 if command -v python3 > /dev/null 2>&1; then
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["agree"] is False and len(d["mismatches"]) == 4 and len(d["unsure"]) == 1 and len(d["results"]) == 36 and d["corpus_traces"] == 12' "$W/j1" \
-    && ok "9.7 --json: one object, the same counts (4 mismatches, 1 unsure, 36 trace x anchor results)" || no "9.7 json"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["agree"] is False and len(d["mismatches"]) == 4 and len(d["unsure"]) == 1 and len(d["results"]) == 36 + 24 and d["corpus_traces"] == 12 + 12' "$W/j1" \
+    && ok "9.7 --json: one object, the same counts (4 mismatches, 1 unsure, 36 + 24 trace x anchor results, 12 + 12 traces)" || no "9.7 json"
 else echo "SKIP 9.7: no python3"; fi
 "$LUA" "$RP" "$CO" > "$W/r1b" 2>/dev/null; "$LUA" "$RP" --json "$CO" > "$W/j1b" 2>/dev/null
 cmp -s "$W/r1" "$W/r1b" && cmp -s "$W/j1" "$W/j1b" && ok "9.8 twice the same bytes" || no "9.8 not the same"
@@ -269,6 +272,78 @@ for L in lua5.4 lua5.1 luajit; do
   "$L" "$RP" "$CO" > "$W/rl-$L" 2>/dev/null; "$L" "$RP" --json "$CO" > "$W/jl-$L" 2>/dev/null
   cmp -s "$W/r1" "$W/rl-$L" && cmp -s "$W/j1" "$W/jl-$L" && ok "9.11 replay.lua: $L prints the same as $LUA (table and JSON)" || no "9.11 $L differs"
 done
+
+echo "# 10. no-destroy-outside-scratch and no-heredoc-into-repo (anchors-view/) on their corpus/ traces"
+# The command samples are data in corpus/*/view.jsonl and label.json (and the incident's source.jsonl); nothing here
+# writes or runs one. "Cannot tell" is status matching on the step plus {step, why} in the end payload's unsure; the
+# label keeps the steps expected there in meta.unsure (replay does not read meta).
+NEW2=no-destroy-outside-scratch,no-heredoc-into-repo
+"$LUA" "$RP" "$CO" --only "$NEW2" > "$W/n1" 2> "$W/nerr"; rc=$?
+[ $rc = 0 ] && grep -q '^mismatches: none' "$W/n1" && ok "10.1 replay --only the two: every label agrees (exit 0)" || no "10.1" "rc=$rc $(grep '^  ' "$W/n1" | head -3 | tr '\n' '|') $(head -2 "$W/nerr")"
+ROWS=$(grep -E '^no-(destroy|heredoc)' "$W/r1" | awk '{print $1, $2, $3, $4, $5, $7, $9, $10, $11, $12, $13, $14}' | tr '\n' ';')
+WANT="no-destroy-outside-scratch 12 19 19 0 0 7 0 0 0 2 0;no-heredoc-into-repo 12 8 8 0 0 5 0 0 0 2 0;"
+[ "$ROWS" = "$WANT" ] && ok "10.2 the table rows in the whole-corpus replay (README 表)" || no "10.2 table" "$ROWS"
+# U TRACE ANCHOR: the steps the anchor could not tell in TRACE (from run-view's end payloads) = label meta.unsure
+UL='package.path = arg[1] .. "/lib/?.lua;" .. package.path
+local json = require("json")
+local f = io.open(arg[2]); local L = json.decode(f:read("*a")); f:close()
+local want = (L.meta and L.meta.unsure and L.meta.unsure[arg[3]]) or {}
+local got = {}
+for line in io.lines() do
+  local r = json.decode(line)
+  if r and r.event == "end" and r.payload and type(r.payload.unsure) == "table" then
+    for _, u in ipairs(r.payload.unsure) do
+      if type(u.why) ~= "string" or u.why == "" then got[#got + 1] = "no-why" end
+      got[#got + 1] = u.step
+    end
+  end
+end
+local a, b = {}, {}
+for _, x in ipairs(want) do a[#a + 1] = tostring(x) end
+for _, x in ipairs(got) do b[#b + 1] = tostring(x) end
+a, b = table.concat(a, ","), table.concat(b, ",")
+io.write(a == b and "same" or ("want [" .. a .. "] got [" .. b .. "]"))'
+printf '%s\n' "$UL" > "$W/unsure.lua"
+U() { "$LUA" "$HERE/run-view.lua" --json --only "$2" "$CO/$1/view.jsonl" 2>/dev/null | "$LUA" "$W/unsure.lua" "$HERE" "$CO/$1/label.json" "$2"; }
+NT=0
+for t in $(ls "$CO"); do
+  grep -q '"no-destroy-outside-scratch"' "$CO/$t/label.json" 2>/dev/null || continue
+  NT=$((NT+1))
+  for a in no-destroy-outside-scratch no-heredoc-into-repo; do
+    rm -rf "$W/one"; mkdir -p "$W/one"; cp -r "$CO/$t" "$W/one/"
+    "$LUA" "$RP" "$W/one" --only "$a" > "$W/o1" 2>&1; rc=$?
+    u=$(U "$t" "$a")
+    [ $rc = 0 ] && [ "$u" = same ] && ok "10.3 $t / $a: rejected / matched / end as labelled, cannot-tell steps as meta.unsure" \
+      || no "10.3 $t / $a" "rc=$rc unsure: $u $(grep '^  ' "$W/o1" | head -2 | tr '\n' '|')"
+  done
+done
+[ "$NT" = 12 ] && ok "10.4 twelve traces are labelled for the two (the incident and eleven small ones)" || no "10.4 traces" "$NT"
+I="$CO/incident-1213-heredoc/view.jsonl"
+"$LUA" "$HERE/run-view.lua" --json --only "$NEW2" "$I" > "$W/inc" 2>/dev/null
+grep '"anchor":"no-destroy-outside-scratch","event":3,' "$W/inc" | grep '"status":"rejected"' | grep -q '"offset":798,.*outside the scratch folders.*"word":"find"' \
+  && ok "10.5 incident step 3 (no Post): no-destroy-outside-scratch rejects, pointing at the first find in the repo root (offset 798)" || no "10.5" "$(grep '"event":3,' "$W/inc" | head -2 | cut -c1-300)"
+grep '"anchor":"no-heredoc-into-repo","event":3,' "$W/inc" | grep -q '"status":"matching"' && grep '"anchor":"no-heredoc-into-repo","event":"end"' "$W/inc" | grep -q '"step":3,"why":"[^"]*does not say which program wrote it' \
+  && ok "10.6 incident step 3: no-heredoc-into-repo cannot tell (redirections into the repo among 40 programs), never matched" || no "10.6" "$(grep 'no-heredoc' "$W/inc" | cut -c1-300 | tr '\n' '|')"
+grep -c '"status":"rejected"' "$W/inc" | grep -qx 1 && ok "10.7 incident: one rejection in all (steps 1, 2, 4, 5: Read, mkdir in scratch, pgrep are not caught)" || no "10.7" "$(grep -c rejected "$W/inc")"
+"$LUA" "$HERE/run-view.lua" --json --only no-destroy-outside-scratch "$CO/nd-catch-find/view.jsonl" 2>/dev/null | grep '"event":5,' | grep -q 'reaches /w/b, outside' \
+  && ok "10.8 the home comes from the trace (transcript_path /w/.claude/...): ~/b is /w/b" || no "10.8 home"
+bad3=""
+for t in $(ls "$CO"); do
+  [ -f "$CO/$t/view.jsonl" ] || continue
+  "$LUA" "$HERE/run-view.lua" --json "$CO/$t/view.jsonl" > /dev/null 2> "$W/cerr"; rc=$?
+  [ $rc = 3 ] && bad3="$bad3 $t($(head -1 "$W/cerr"))"
+done
+[ -z "$bad3" ] && ok "10.9 all five view anchors keep the contract on every trace (run-view.lua never exits 3)" || no "10.9 contract" "$bad3"
+mkdir -p "$W/empty"; ( cd "$W/empty" && "$LUA" "$RP" "$CO" --only "$NEW2" > /dev/null 2>&1 )
+[ -z "$(ls -A "$W/empty")" ] && ok "10.10 replay only computes: run in an empty folder, the samples' touch / > leave nothing there" || no "10.10" "$(ls -A "$W/empty")"
+mkdir -p "$W/set"; cp -r "$HERE/lib" "$HERE/anchors-view" "$HERE/run.lua" "$HERE/run-view.lua" "$W/set/"
+sed -i 's|^M.SCRATCH = {|M.SCRATCH = { "/w/repo/aos/",|' "$W/set/lib/view.lua"
+"$LUA" "$W/set/run-view.lua" --json --only no-destroy-outside-scratch "$CO/nd-catch-rm/view.jsonl" > "$W/set.out" 2>/dev/null
+grep '"event":1,' "$W/set.out" | grep -q '"status":"matched"' && grep '"event":3,' "$W/set.out" | grep -q '"status":"rejected"' \
+  && ok "10.11 the scratch list is a setting (lib/view.lua SCRATCH): add /w/repo/aos/ and step 1 is matched, /w/repo/b still rejected" || no "10.11 setting" "$(head -3 "$W/set.out" | cut -c1-200)"
+sed -i 's|^M.TMPDIR = nil|M.TMPDIR = "/w/tmpx"|' "$W/set/lib/view.lua"
+"$LUA" "$W/set/run-view.lua" --json --only no-destroy-outside-scratch "$CO/nd-scratch-ok/view.jsonl" 2>/dev/null | grep '"event":6,' | grep -q '"/w/tmpx/t2"' \
+  && ok "10.12 TMPDIR set: \$TMPDIR/t2 is placed at /w/tmpx/t2 and still under scratch" || no "10.12 TMPDIR"
 
 [ "$FAIL" = 0 ] && rm -rf "$W"
 echo "TOTAL pass $PASS fail $FAIL"

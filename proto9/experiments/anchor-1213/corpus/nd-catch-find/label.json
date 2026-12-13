@@ -1,0 +1,20 @@
+{
+ "about": "find -delete / -exec rm, rm on a glob, rm of a home path",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": [1, 2, 3, 5],
+   "why": "cwd /w/repo/aos. 1 find . -name '*.o' -exec rm {} +; 2 find . -delete; 3 rm -rf *.tmp (the glob is in /w/repo/aos); 4 find . -name '*.o' (only lists); 5 cd /w/.aos/scratch/q && rm -rf ~/b (the cwd is scratch, the target /w/b is not)"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "no redirection, tee or shell fed on stdin"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "nd-catch-find",
+  "unsure": {"no-destroy-outside-scratch": [], "no-heredoc-into-repo": []}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}

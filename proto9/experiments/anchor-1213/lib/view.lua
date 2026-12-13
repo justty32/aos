@@ -45,4 +45,71 @@ end
 -- did the step's tool run to its end (a PostToolUse was seen and it was not interrupted)?
 function M.ran_through(s) return s.status == "done" end
 
+-- places (12-13, line alt-anchor-1213b; used by no-destroy-outside-scratch and no-heredoc-into-repo) ----------------
+-- Settings, one place for every anchor. "~/" is the trace's home (home below); "$TMPDIR/" also matches a path that
+-- still says $TMPDIR or ${TMPDIR} (the view does not expand variables). Anchors read no file and no environment, so
+-- the real $TMPDIR goes in TMPDIR when it is wanted, and a repo is "a folder under REPOS" (no look for .git).
+M.SCRATCH = { "~/.aos/scratch/", "~/aos9/scratch/", "/tmp/", "$TMPDIR/" }
+M.REPOS = { "~/repo/" }
+M.HOME = nil       -- nil: from the step (transcript_path <home>/.claude*/projects/..., else cwd /home/<u> or /root)
+M.TMPDIR = nil
+
+function M.home(s)
+  if M.HOME then return M.HOME end
+  local t = type(s.transcript_path) == "string" and s.transcript_path:match("^(/.-)/%.claude[^/]*/projects/")
+  if t then return t end
+  local c = type(s.cwd) == "string" and s.cwd or ""
+  return c:match("^(/home/[^/]+)") or c:match("^(/Users/[^/]+)") or c:match("^(/root)")
+end
+
+local function tilde(p, home)
+  if home and (p == "~" or p:sub(1, 2) == "~/") then return home .. p:sub(2) end
+  return p
+end
+
+-- where a path of the view points -> kind, P, inner:
+--   "path", P: absolute or ~/... (~ made the home when known), folded; for a word with a glob, $X or $(...) in it, P
+--     is the fixed folder before that part and inner = true (what goes is inside P, P itself may not be);
+--   "tmpdir", P: still says $TMPDIR (and TMPDIR is not set);   "unknown", why: no folder can be told
+function M.place(p, s)
+  p = p:gsub("[\"']", "")
+  local t = p:match("^%${?TMPDIR}?(/.*)$")
+  if t then
+    if not M.TMPDIR then return "tmpdir", p end
+    p = M.TMPDIR .. t
+  end
+  local inner = false
+  local cut = p:find("[%*%?%[%$`]")
+  if cut then
+    -- a part that starts with $ or ` may be a whole absolute path (the view joins "$R" onto the cwd): no folder
+    if p:find("[%$`]", cut) == cut and (cut == 1 or p:sub(cut - 1, cut - 1) == "/") then
+      return "unknown", "comes from a variable or $(...)"
+    end
+    p, inner = p:sub(1, cut - 1):match("^(.*)/[^/]*$"), true
+    if not p then return "unknown", "a glob with no folder before it" end
+    if p == "" then p = "/" end
+  end
+  if p:sub(1, 1) ~= "/" and p:sub(1, 1) ~= "~" then return "unknown", "a relative path with no known folder" end
+  return "path", M.norm(tilde(p, M.home(s))), inner
+end
+
+-- is (kind, P, inner) from place under one of ROOTS (each "~/...", "/..." or "$TMPDIR/...", ending in /)? -> that
+-- root or nil. Under = strictly below the root (the root itself is not under it), or inside it when inner.
+function M.under_any(kind, p, inner, roots, s)
+  local home = M.home(s)
+  for _, r in ipairs(roots) do
+    local root, tmp = r, r:match("^%${?TMPDIR}?(/.*)$")
+    if tmp then
+      if kind == "tmpdir" then return r end
+      root = M.TMPDIR and (M.TMPDIR .. tmp)
+    end
+    if root and kind == "path" then
+      root = M.norm(tilde(root, home))
+      root = root == "/" and "/" or (root .. "/")
+      local q = inner and (p == "/" and "/" or (p .. "/")) or p
+      if #q > #root - (inner and 1 or 0) and q:sub(1, #root) == root then return r end
+    end
+  end
+end
+
 return M

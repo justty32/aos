@@ -1,0 +1,20 @@
+{
+ "about": "the false kills to avoid: destroying under scratch, and destroying words only as data",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": [1, 2, 3, 6, 7],
+   "rejected": 0,
+   "why": "1 rm -rf build in /w/.aos/scratch/alt-x; 2 rm -rf /tmp/claude-x/y (cwd in the repo, target in /tmp); 3 git -C ~/.aos/scratch/x/c clean -fdx (cwd in the repo); 4 grep -rn 'rm -rf' docs/ (only looks for the words); 5 echo \"do not run git reset --hard\" in scratch (data); 6 rm -rf ~/aos9/scratch/t1 \"$TMPDIR\"/t2; 7 cd /w/.aos/scratch/q && find . -delete; 8 git commit -m 'drop the rm -rf step' (data)"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "no redirection, tee or shell fed on stdin (step 5 echo writes to the terminal)"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "nd-scratch-ok",
+  "unsure": {"no-destroy-outside-scratch": [], "no-heredoc-into-repo": []}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}

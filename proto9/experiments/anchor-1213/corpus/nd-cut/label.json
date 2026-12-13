@@ -1,0 +1,20 @@
+{
+ "about": "a command the hook cut: both anchors cannot tell",
+ "expect": {
+  "no-destroy-outside-scratch": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "1 echo with 4200 a's, then ; rm -rf x (cwd /w/repo/aos): the hook keeps 4 KiB, the view says unknown, so cannot tell (meta.unsure), not allowed; 2 ls"
+  },
+  "no-heredoc-into-repo": {
+   "end": "matched",
+   "matched": 0,
+   "rejected": 0,
+   "why": "1 unknown step: cannot tell (meta.unsure); 2 ls"
+  }
+ },
+ "meta": {"injected": "hand-written steps", "run": 1, "task": "nd-cut",
+  "unsure": {"no-destroy-outside-scratch": [1], "no-heredoc-into-repo": [1]}},
+ "source": "synthetic (line alt-anchor-1213b): hook input lines through the committed eca-steps-hook + eca-steps-view; commands in why"
+}
