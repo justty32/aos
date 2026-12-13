@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+# can-open: read-only answer to "may I open one more sub-agent / test suite right now?" (quota windows via eca-usage, Claude processes and test suites from /proc, machine load); exit 0 yes, 1 no, 3 unknown.
+"""can-open [--account main|alt|<eca root>] [--what agent|suite] [--json] [thresholds...]
+
+Inputs (all read-only):
+  usage   one `eca-usage <eca root>` call (types /usage into that eca's open Claude Code screen; nothing goes to the
+          model). Not readable (screen closed, agent busy, timeout, command missing) = unknown, never guessed.
+  agents  processes whose argv[0] basename is `claude` (not --chrome-native-host) and whose parent is not itself such a
+          process. Rough: includes the calling session itself and any `claude -p` run by a script.
+  suites  distinct process groups holding a process whose interpreter/script word (argv[0..2]) is run.sh, test.sh,
+          test-*.sh, run-*.sh or pytest (or `-m pytest`).
+  load    1-minute value of /proc/loadavg against the CPU count.
+Exit codes: 0 yes, 1 no, 2 bad usage, 3 unknown (usage unreadable, and nothing else says no).
+"""
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser('~')
+SUITE_WORD = re.compile(r'^(run|test)(-[\w.+-]+)?\.sh$|^pytest[\w.-]*$')
+
+
+# ---------- /proc ----------
+def read(path, mode='r'):
+    try:
+        with open(path, mode) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def scan_procs(proc_root):
+    """-> [{pid, ppid, pgrp, comm, argv}] for every readable numeric dir under proc_root."""
+    out = []
+    try:
+        names = os.listdir(proc_root)
+    except OSError:
+        return out
+    for n in names:
+        if not n.isdigit():
+            continue
+        d = os.path.join(proc_root, n)
+        stat, cmd = read(os.path.join(d, 'stat')), read(os.path.join(d, 'cmdline'), 'rb')
+        if stat is None or cmd is None:
+            continue
+        rest = stat[stat.rfind(')') + 1:].split()      # state ppid pgrp ...
+        if len(rest) < 3:
+            continue
+        argv = [a.decode('utf-8', 'replace') for a in cmd.split(b'\0') if a]
+        out.append({'pid': int(n), 'ppid': int(rest[1]), 'pgrp': int(rest[2]),
+                    'comm': (read(os.path.join(d, 'comm')) or '').strip(), 'argv': argv})
+    return out
+
+
+def is_claude(p):
+    a = p['argv']
+    if a:
+        return os.path.basename(a[0]) == 'claude' and '--chrome-native-host' not in a
+    return p['comm'] == 'claude'
+
+
+def count_agents(procs):
+    claude = {p['pid'] for p in procs if is_claude(p)}
+    return sum(1 for p in procs if p['pid'] in claude and p['ppid'] not in claude)
+
+
+def is_suite(p):
+    a = p['argv'][:3]
+    if any(SUITE_WORD.match(os.path.basename(w)) for w in a):
+        return True
+    return 'pytest' in a[1:3] and a[0:1] and os.path.basename(a[0]).startswith('python') and '-m' in a
+
+
+def count_suites(procs, self_pid):
+    return len({p['pgrp'] for p in procs if p['pid'] != self_pid and is_suite(p)})
+
+
+def machine(proc_root):
+    la = read(os.path.join(proc_root, 'loadavg'))
+    try:
+        load = float(la.split()[0])
+    except (AttributeError, IndexError, ValueError):
+        load = None
+    ci = read(os.path.join(proc_root, 'cpuinfo'))
+    cpus = len(re.findall(r'^processor\s*:', ci, re.M)) if ci else 0
+    return load, cpus or os.cpu_count() or 1
+
+
+# ---------- usage ----------
+def eca_root(account, run_dir):
+    if account in ('main', 'alt'):
+        return os.path.join(run_dir, account, 'kernel', 'procs', 'eca-claude')
+    return os.path.abspath(os.path.expanduser(account))
+
+
+def usage_cmd():
+    """argv prefix of the command that takes an eca root and prints eca-usage's JSON line."""
+    env = os.environ.get('POWER_USAGE_CMD')
+    if env:
+        return shlex.split(env)
+    found = shutil.which('eca-usage')
+    if found:
+        return [found]
+    for base in (os.environ.get('AOS_HOME'), os.path.join(HOME, 'aos9', 'home')):
+        if base:
+            c = os.path.join(base, 'lib', 'agent-1207', 'eca-usage')
+            if os.path.exists(c):
+                return [c]
+    return None
+
+
+def pick(windows, kind):
+    """The 5-hour ("Current session") or all-models weekly window out of eca-usage's windows list."""
+    for w in windows:
+        t = str(w.get('title', '')).lower()
+        if kind == 'five_hour' and ('session' in t or '5' in t and 'hour' in t):
+            return w
+        if kind == 'week' and 'week' in t and 'all models' in t:
+            return w
+    return None
+
+
+def short_resets(r):
+    return re.sub(r'\s*\(.*?\)\s*$', '', r or '').strip() or None      # "5:30pm (Asia/Taipei)" -> "5:30pm"
+
+
+def read_usage(root, timeout):
+    """-> {readable, error, five_hour, week, at}; five_hour/week are {used_pct, resets} or None."""
+    u = {'readable': False, 'error': None, 'five_hour': None, 'week': None, 'at': None}
+    cmd = usage_cmd()
+    if not cmd:
+        u['error'] = 'eca-usage not found'
+        return u
+    env = dict(os.environ)
+    home = os.path.join(HOME, 'aos9', 'home')
+    if os.path.isdir(os.path.join(home, 'bin')):
+        env.setdefault('AOS_HOME', home)
+        env['PATH'] = os.path.join(home, 'bin') + os.pathsep + env.get('PATH', '')
+    try:
+        p = subprocess.run(cmd + [root], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=timeout, env=env)
+    except subprocess.TimeoutExpired:
+        u['error'] = f'timed out after {timeout:g}s'
+        return u
+    except OSError as e:
+        u['error'] = f'cannot run eca-usage: {e}'
+        return u
+    out, err = p.stdout.decode('utf-8', 'replace').strip(), p.stderr.decode('utf-8', 'replace').strip()
+    if p.returncode != 0:
+        why = re.sub(r'^error:\s*', '', err.splitlines()[-1] if err else f'exit {p.returncode}')
+        u['error'] = re.split(r'\s*[;(]', why)[0].strip()[:90]
+        return u
+    try:
+        data = json.loads(out.splitlines()[-1])
+        wins = data['windows']
+    except (ValueError, KeyError, IndexError, TypeError):
+        u['error'] = 'eca-usage printed something unreadable'
+        return u
+    for k in ('five_hour', 'week'):
+        w = pick(wins, k)
+        if w and isinstance(w.get('used_pct'), (int, float)):
+            u[k] = {'used_pct': w['used_pct'], 'resets': short_resets(w.get('resets'))}
+    u['at'] = data.get('at')
+    if u['five_hour'] is None and u['week'] is None:
+        u['error'] = 'no 5h or weekly window in the panel'
+        return u
+    u['readable'] = True
+    return u
+
+
+# ---------- decision ----------
+def fmt(x):
+    return f'{x:g}'
+
+
+def decide(a, usage, agents, suites, load, cpus):
+    """-> (verdict yes|no|unknown, more, reason)."""
+    more = (a.max_agents - agents) if a.what == 'agent' else (a.max_suites - suites)
+    if a.what == 'agent' and agents >= a.max_agents:
+        return 'no', 0, f'{agents} agents running (max {a.max_agents})'
+    if a.what == 'suite':
+        if suites >= a.max_suites:
+            return 'no', 0, f'{suites} test suite(s) running (max {a.max_suites})'
+        if load is not None and load >= cpus:
+            return 'no', 0, f'load {load:.1f} is at or over {cpus} cores'
+    h, w = usage['five_hour'], usage['week']
+    if h and h['used_pct'] >= a.max_5h:
+        return 'no', 0, f'5h window at {fmt(h["used_pct"])}%' + (f' (resets {h["resets"]})' if h['resets'] else '')
+    if w and w['used_pct'] >= a.max_week:
+        return 'no', 0, f'week window at {fmt(w["used_pct"])}%' + (f' (resets {w["resets"]})' if w['resets'] else '')
+    if not usage['readable'] or not h or not w:
+        return 'unknown', max(more, 0), usage['error'] or 'a usage window is missing'
+    return 'yes', more, ''
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog='can-open', description=__doc__.split('\n')[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split('\n', 1)[1])
+    ap.add_argument('--account', default='main', help='main, alt, or an eca root (default main). main/alt map to '
+                    '<run-dir>/<account>/kernel/procs/eca-claude, the spare eca whose screen is open for /usage')
+    ap.add_argument('--what', choices=('agent', 'suite'), default='agent')
+    ap.add_argument('--json', action='store_true')
+    ap.add_argument('--max-5h', type=float, default=80, metavar='PCT', help='refuse at 5h usage >= PCT (80)')
+    ap.add_argument('--max-week', type=float, default=95, metavar='PCT', help='refuse at weekly usage >= PCT (95)')
+    ap.add_argument('--max-agents', type=int, default=4)
+    ap.add_argument('--max-suites', type=int, default=1)
+    ap.add_argument('--run-dir', default=os.path.join(HOME, 'aos9', 'run'), help='where main/alt kernels live')
+    ap.add_argument('--proc-root', default='/proc', help='for tests')
+    ap.add_argument('--usage-timeout', type=float, default=45, metavar='S')
+    a = ap.parse_args(argv)
+
+    root = eca_root(a.account, a.run_dir)
+    usage = read_usage(root, a.usage_timeout)
+    procs = scan_procs(a.proc_root)
+    agents, suites = count_agents(procs), count_suites(procs, os.getpid())
+    load, cpus = machine(a.proc_root)
+    verdict, more, reason = decide(a, usage, agents, suites, load, cpus)
+
+    h, w = usage['five_hour'], usage['week']
+    stats = (f'5h {fmt(h["used_pct"]) + "%" if h else "?"}, week {fmt(w["used_pct"]) + "%" if w else "?"}, '
+             f'{agents} agents, {suites} suites, load {"?" if load is None else f"{load:.1f}"}/{cpus}')
+    if verdict == 'yes':
+        line = f'yes: can open {more} more ({stats})'
+    elif verdict == 'no':
+        line = f'no: {reason}'
+    else:
+        line = f'unknown: usage not readable ({reason}); agents {agents}, suites {suites} — decide yourself'
+    rc = {'yes': 0, 'no': 1, 'unknown': 3}[verdict]
+    if a.json:
+        print(json.dumps({
+            'verdict': verdict, 'exit': rc, 'what': a.what, 'can_open_more': more if verdict != 'no' else 0,
+            'reason': reason or None, 'line': line, 'account': a.account, 'eca_root': root,
+            'usage': usage, 'agents': agents, 'suites': suites, 'load1': load, 'cpus': cpus,
+            'limits': {'max_5h_pct': a.max_5h, 'max_week_pct': a.max_week, 'max_agents': a.max_agents,
+                       'max_suites': a.max_suites}}, ensure_ascii=False))
+    else:
+        print(line)
+    return rc
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        sys.exit(0)
