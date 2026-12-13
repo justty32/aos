@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# quotes-put: put one of the user's sayings into the quotes without a model in the middle (user 12-13 paragraph 568:
+# keep recording every saying word for word, but let a script do the writing and the check). It does what the
+# recorder agent did by hand: letter -> JSON -> `quotes append` -> read it back and compare code point by code point.
+# usage: quotes-put --quote-file FILE < letter
+#   letter (stdin), one field a line, the same lines the recorder took:
+#     when: 12-13 12:03
+#     where: ...
+#     context: ...            (optional)
+#     reading: ...            (one or more lines)
+#     expect: 569             (optional: the number this segment must get; a line that is not a number is ignored)
+#   FILE holds the quote exactly as said: one line; one trailing newline is ignored. It is read as bytes from the
+#   file, never through a shell, so no quoting can change it.
+# prints "appended N PART" and "OK: segment N holds the quote exactly"; exit 0. Any refusal: exit 1, nothing kept
+# half-way is hidden: if the append went in but the check fails it says so (the segment is then there, wrong).
+import json, os, subprocess, sys
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) != 2 or a[0] != "--quote-file":
+        print("usage: quotes-put --quote-file FILE < letter", file=sys.stderr)
+        return 2
+    try:
+        quote = open(a[1], "rb").read().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print("quotes-put: error: cannot read the quote file: %s" % e, file=sys.stderr)
+        return 2
+    if quote.endswith("\n"):
+        quote = quote[:-1]
+    if not quote or "\n" in quote or "\r" in quote:
+        print("quotes-put: error: the quote must be one line, not empty", file=sys.stderr)
+        return 1
+    d = {"quote": quote, "readings": []}
+    for line in sys.stdin.read().splitlines():
+        if not line.strip():
+            continue
+        k, sep, v = line.partition(":")
+        k, v = k.strip(), v.strip()
+        if not sep or k not in ("when", "where", "context", "reading", "expect", "quote"):
+            print("quotes-put: error: not a field line: %s" % line[:60], file=sys.stderr)
+            return 1
+        if k == "quote":
+            print("quotes-put: error: the quote comes from --quote-file, not from the letter", file=sys.stderr)
+            return 1
+        if k == "reading":
+            d["readings"].append(v)
+        elif k == "expect":
+            if v.isdigit():
+                d["expect"] = int(v)
+        elif k in d:
+            print("quotes-put: error: field given twice: %s" % k, file=sys.stderr)
+            return 1
+        else:
+            d[k] = v
+    for k in ("when", "where"):
+        if not d.get(k):
+            print("quotes-put: error: missing field: %s" % k, file=sys.stderr)
+            return 1
+    if not d["readings"]:
+        print("quotes-put: error: missing field: reading", file=sys.stderr)
+        return 1
+    here = os.path.dirname(os.path.realpath(__file__))
+    p = subprocess.run([os.path.join(here, "quotes"), "append"], input=json.dumps(d, ensure_ascii=False),
+                       capture_output=True, text=True)
+    out = (p.stdout + p.stderr).strip()
+    if p.returncode != 0 or not p.stdout.startswith("appended "):
+        print("quotes-put: refused by quotes append: %s" % out, file=sys.stderr)
+        return 1
+    print(p.stdout.strip())
+    n = p.stdout.split()[1]
+    g = subprocess.run([os.path.join(here, "quotes"), "get", n, "-j"], capture_output=True, text=True)
+    try:
+        got = json.loads(g.stdout)[0]["quote"]
+    except (ValueError, IndexError, KeyError):
+        print("quotes-put: APPENDED-BUT-UNREADABLE: segment %s went in but cannot be read back" % n, file=sys.stderr)
+        return 1
+    if got != quote:
+        print("quotes-put: APPENDED-BUT-DIFFERS: segment %s is in the file but is not the quote as said "
+              "(%d / %d code points)" % (n, len(got), len(quote)), file=sys.stderr)
+        return 1
+    print("OK: segment %s holds the quote exactly (%d code points)" % (n, len(quote)))
+    return 0
+
+
+sys.exit(main())
