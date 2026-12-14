@@ -269,9 +269,8 @@ aos9-switch flip new|back                           # 換版腳本在停與起�
 
 12-13 晚（線 main-switchfix-1213；董事長第 581、582 段與 coordinator 的範圍）：`src` 改叫 `conf`、拆掉 `var`、不用 pid 檔；換版時名單與 save.json 的路徑一起改（12-13 第一次換版後成員全停的原因）、搬完自己驗、成員沒起來換版腳本退 1、`--go` 前列出停不掉的行程。`test-switch.sh` 照四條路各測一次（最舊 → conf、src-var 加三條相容連結 → conf、conf → src-var、conf → conf），再加最舊 → src-var（12-13 那次的樣子；舊的 `aos9-switch` 在這項紅：名單還指 `run/src…`）、退回最舊拒絕、搬到一半失敗與後置檢查失敗都放回、成員沒 running 退 1、拒絕的情況、`migrate`、預檢（`--go` 拒絕；沒有硬跑的旗標）、多出來的 `home-*` 只列不刪、從命令列認 kernel（`run/main2`、只帶路徑的行程都不算）；第 7 節用真的 kernel：一棵 12-13 晚樣子的根（src-var 的 home、`ROOT/src`、`run/src` 連結、經它起的下一層 kernel 與成員）換到 conf 再退回 src-var，每次成員都真的 running、名單與 save.json 不再提舊位置。
 
-12-14（換版自己處理 p9ft 掛載，原話第 651、652 段）：`proto9/install/test-switch-p9ft.sh`（另跑）在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/swp-<時間>-XXXX/` 做假根、假 home 與假的 `p9ft`／`p9ft.sh`（命令列跟真的一樣、一個掛載兩隻行程，`up`／`down` 可以設成失敗；不靠 FUSE）：寫腳本前印出來、不拒絕；`--dry-run` 與只印什麼都不做；別的殘留行程照舊拒絕；`--go` 真的換、換前卸換後照原樣掛回；卸不掉（什麼都沒停、已卸的掛回）、`aos9-down` 沒停乾淨（印出的指令貼了就掛回）、flip 失敗（舊版起回來後掛回）、掛不回去（退 1、照樣換了）、`back`、沒掛載時什麼都不說；那隻 p9ft 的環境變數不出現在任何輸出。19／0（`test-switch.sh` 106／0、`test.sh` 155／0）。另在暫存根上用真的 p9ft 手測過卸、掛回與有殼站在裡面（lazy 卸，殼的工作夾變成 Transport endpoint is not connected）。
 
-12-14（換版紀錄改放 `/tmp/aos9-switch/`，原話第 659、660 段）：`proto9/install/test-switch-tmp.sh`（另跑）在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/swt-<時間>-XXXX/` 做假根與假 home，TMP 指到自己的暫存夾（不碰真的 `/tmp/aos9-switch/`）：腳本寫在 `TMP/aos9-switch/`、權限 700、啟動與退回那兩行印出來；`persist/company/switch/` 的舊檔照原名搬過去、三層空夾收掉；裡面還有別的（手冊、別的夾、連結）就不收；正在跑的那支腳本與它的 log 在舊夾裡就不搬；`back`、`migrate` 也搬；`TMP/aos9-switch` 是連結就拒絕；搬到一半失敗全部放回；TMP 在另一個檔案系統（`/dev/shm`）也搬得過去、放得回來。`test-switch.sh`、`test-switch-p9ft.sh` 改指 TMP 到自己的暫存夾。
+12-14（換版紀錄改放 `/tmp/aos9-switch/`，原話第 659、660 段）：`proto9/install/test-switch-tmp.sh`（另跑）在 `${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/swt-<時間>-XXXX/` 做假根與假 home，TMP 指到自己的暫存夾（不碰真的 `/tmp/aos9-switch/`）：腳本寫在 `TMP/aos9-switch/`、權限 700、啟動與退回那兩行印出來；`persist/company/switch/` 的舊檔照原名搬過去、三層空夾收掉；裡面還有別的（手冊、別的夾、連結）就不收；正在跑的那支腳本與它的 log 在舊夾裡就不搬；`back`、`migrate` 也搬；`TMP/aos9-switch` 是連結就拒絕；搬到一半失敗全部放回；TMP 在另一個檔案系統（`/dev/shm`）也搬得過去、放得回來。`test-switch.sh` 改指 TMP 到自己的暫存夾。
 
 ## 還沒做的
 

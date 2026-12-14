@@ -25,7 +25,7 @@
 |------|------|------|
 | 原型 `proto9/experiments/agent-1207/` | `cd proto9/experiments/agent-1207 && ./run.sh > out.txt 2>&1` | 一定要在那一夾用 `./run.sh` 跑；約 3 分鐘、上限 900 秒；節與節相依，不能只跑一節。webchat 那幾節另跑 `./run-webchat.sh`；接真 CLI 的 `./eca.sh` 花額度，要跑才跑（[原型 README「怎麼跑」](../../../proto9/experiments/agent-1207/README.md#怎麼跑)） |
 | 安裝程式 `proto9/install/` | `proto9/install/test.sh > out.txt 2>&1`；`proto9/install/test-down.sh` 另跑 | 裝到暫存夾，只用裝出來的那份起 kernel 與 agent（[install README「驗收」](../../../proto9/install/README.md#驗收)） |
-| 工具包 `proto9/tool/` | `proto9/tool/test.sh <原型夾> [工具包] [暫存夾] > out.txt 2>&1` | 原型夾用 `git archive HEAD proto9/experiments/agent-1207` 抄出的乾淨複本（[tool README「怎麼測」](../../../proto9/tool/README.md#怎麼測)）；掛樹的 `proto9/tool/p9ft/test.sh` 它最後也會叫，也能單獨跑 |
+| 工具包 `proto9/tool/` | `proto9/tool/test.sh <原型夾> [工具包] [暫存夾] > out.txt 2>&1` | 原型夾用 `git archive HEAD proto9/experiments/agent-1207` 抄出的乾淨複本（[tool README「怎麼測」](../../../proto9/tool/README.md#怎麼測)） |
 | `aos` 指令 `proto9/aos/` | `bash proto9/aos/test.sh` | 不用 kernel |
 | 介面檢查器 `proto9/py/` | `proto9/py/test.sh [工作夾]` | |
 

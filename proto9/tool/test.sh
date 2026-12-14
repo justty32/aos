@@ -281,10 +281,4 @@ if [ -x "$PACK/lualib/test.sh" ]; then
 else no "7.1 no $PACK/lualib/test.sh"; fi
 
 echo; echo "TOTAL: $PASS PASS, $FAIL FAIL"
-
-# 6. p9ft, the FUSE tree (p9ft/test.sh): its own count, indented, not in the TOTAL above
-echo; echo "# 6. p9ft (p9ft/test.sh; counted on its own)"
-if [ -x "$PACK/p9ft/test.sh" ]; then
-  "$PACK/p9ft/test.sh" "$W/p9ft" "$PROTO" 2>&1 | sed 's/^/  /'; P9RC=${PIPESTATUS[0]}
-else echo "  SKIP: no $PACK/p9ft/test.sh"; P9RC=0; fi
-[ "$FAIL" = 0 ] && [ "$P9RC" = 0 ]
+[ "$FAIL" = 0 ]

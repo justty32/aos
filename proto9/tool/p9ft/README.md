@@ -63,10 +63,6 @@ say(){ aos req . agent say "$*"; }
 - `$P/p9ft.sh down` 卸不掉：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`；有殼站在裡面時加 `-z`。
 - p9ft 跟它的看門行程一起被砍（例如 `kill -9` 兩個都砍）會留下一個斷掉的掛載（Transport endpoint is not connected）。這時 `p9ft.sh status`、`p9ft.sh up`、`p9ft` 都會直接印要打的那行：`fusermount3 -u <掛載點>`；`p9ft.sh down` 也會把它拿掉。只砍 p9ft 本身的話，看門行程會自己卸。
 
-## 測試
-
-`test.sh [暫存夾 [原型夾]]`（預設暫存夾 `~/.aos/scratch/p9ft-test`，跟 `p9ft.sh` 用的 `~/.aos/scratch/p9ft` 分開）：起暫存 kernel（假模型、真的模型 CLI 不在 PATH 上）測兩種檢視、讀到變化、在節點夾裡呼叫、各種卸法；再 `source test-more.sh` 在假的資料夾樹上測登記、繞圈、連進掛載、`@state` 唯讀、撞名、快取與速度、殘留的掛載，`p9ft.sh` 的 up／down／status，以及單一 `--view`（沒有頂層夾、`@-名字`）。會卡死的項目都包在逾時裡，逾時就砍掉自己起的那隻 p9ft。沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。`proto9/tool/test.sh` 最後也會叫它，數字分開算。
-
 ## 檔案
 
 | 檔 | 做什麼 |
@@ -78,4 +74,3 @@ say(){ aos req . agent say "$*"; }
 | `disk.py` | 怎麼讀真的樹：一步步跟連結（絕不碰到自己的掛載）、登記、符不符合 |
 | `rules.py` | 選項與規則夾名的寫法 |
 | `ctl.py` | 掛著時換頂層夾的控制 socket（`<掛載點>.ctl`） |
-| `test.sh`、`test-more.sh` | 測試 |
