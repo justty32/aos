@@ -1,4 +1,4 @@
-# kerncalls.py: the calls a kernel answers (exec [--cwd] [--name] [--env], kill, add, rm, ls, start, sleep, wake, procs, rename) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
+# kerncalls.py: the calls a kernel answers (exec [--cwd] [--name] [--env] [--log], kill, add, rm, ls [-l|-j] [-c K [-p P]], start, sleep, wake, procs, rename) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
 import json, os, re, shutil
 
 import aoslib as L
@@ -17,8 +17,31 @@ def exec_of(target):
     except L.MtppError:
         return None, ': ' + L.cannot_run_why(target, os.environ)
 
-USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... <target> | kill <id> | add <target> | '
-         'rm [--kill] <id> | ls [-l] | start <id> | sleep <id> | wake <id> | procs <id> <argv...> | rename <id> <new id>')
+USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] <target> | kill <id> | '
+         'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start <id> | sleep <id> | wake <id> | '
+         'procs <id> <argv...> | rename <id> <new id>')
+LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
+
+
+def positive(flag, v):
+    """kernel rule 40: -c, -p take a whole number 1 or more. -> the number (None when not given), or UsageError."""
+    if v is None:
+        return None
+    if not v.isdigit() or int(v) < 1:
+        raise L.UsageError(f'kernel ls {flag} {v}: not a whole number 1 or more; {LS_USAGE}')
+    return int(v)
+
+
+def ls_json(i, e):
+    """kernel rule 40: one proc as one JSON line: id, kind, status ("added" for an added one), target; cwd, log, ns, env
+    only when there; env as its names only, never the values (kernel rule 36)."""
+    d = {'id': i, 'kind': e['kind'], 'status': 'added' if e['kind'] == 'add' else e['status'], 'target': e['target']}
+    for x in ('cwd', 'log', 'ns'):
+        if e.get(x):
+            d[x] = e[x]
+    if e.get('env'):
+        d['env'] = sorted(e['env'])
+    return json.dumps(d, ensure_ascii=False)
 
 
 class KernelCalls:
@@ -52,8 +75,13 @@ class KernelCalls:
             p.add_argument('--cwd')
             p.add_argument('--name')
             p.add_argument('--env', action='append')
+            p.add_argument('--log')
             p.add_argument('target')
             a = p.parse_args(rest)
+            if a.log is not None:      # kernel rule 38: one file name in its root's top level, kept with the proc
+                why = L.log_name_why(a.log)
+                if why:
+                    return self.fail(out, f'kernel exec {why}; nothing was started', 2)
             bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
             if bad:
                 return self.fail(out, bad[1], bad[0])
@@ -82,7 +110,8 @@ class KernelCalls:
                     os.makedirs(os.path.join(self.pdir, pid_))
                     # busy: no kernel rename until this call has answered (kernel rule 37)
                     e = self.procs[pid_] = {'kind': 'exec', 'target': target, 'cwd': cwd, 'status': 'stopped',
-                                            'popen': None, 'done': None, 'busy': 1, **({'env': env} if env else {})}
+                                            'popen': None, 'done': None, 'busy': 1, **({'env': env} if env else {}),
+                                            **({'log': a.log} if a.log is not None else {})}
             if taken:
                 return self.fail(out, taken)
             try:
@@ -136,10 +165,24 @@ class KernelCalls:
         if sub == 'ls':
             p = L.AP('kernel ls')
             p.add_argument('-l', '--long', action='store_true')
+            p.add_argument('-j', '--json', action='store_true')
+            p.add_argument('-c')
+            p.add_argument('-p')
             a = p.parse_args(rest)
+            if a.long and a.json:
+                raise L.UsageError(f'kernel ls: -l and -j do not go together; {LS_USAGE}')
+            n, pg = positive('-c', a.c), positive('-p', a.p)
+            if pg is not None and n is None:
+                raise L.UsageError(f'kernel ls -p {a.p}: -p needs -c (how many a page); {LS_USAGE}')
             with self.lock:
-                for i in sorted(self.procs):
+                ids = sorted(self.procs)
+                if n is not None:      # kernel rule 40: page pg (from 1) of n each; past the last page: nothing, exit 0
+                    ids = ids[((pg or 1) - 1) * n:(pg or 1) * n]
+                for i in ids:
                     e = self.procs[i]
+                    if a.json:
+                        out.write(ls_json(i, e) + '\n')
+                        continue
                     st = 'added' if e['kind'] == 'add' else e['status']     # kernel rule 21: not read, not called
                     ns = '\tns' if e.get('ns') else ''      # a 4th column "ns": shut in by a namespace (kernns.py)
                     out.write(f'{i}\t{st}\t{e["target"]}{ns}\n' if a.long else i + '\n')

@@ -175,7 +175,10 @@ def old_put(R, raw):
 def shut_in(R, rfd):
     """Why R may not take the old way, from its kernel's registry.json (R as given or where it really is: K/kernel/procs/
     <id>): "ns" in its entry, or one there that cannot be read (line alt-mailb-1213b: it cannot be told). None: not so,
-    or no registry to be seen (not there, or not to be looked at: a sender shut in itself cannot see it)."""
+    or no registry to be seen (not there, or not to be looked at: a sender shut in itself cannot see it). A kernel whose
+    registry is off (K/kernel/conf.json, kernel rule 39) keeps none, so this cannot tell and the letter goes the old way;
+    one left from before it was turned off is read as it is (it may be old). One shut in always has a door, so the gap is
+    narrow."""
     for p in dict.fromkeys((R, kernfd.real(rfd))):
         procs, kdir, i = os.path.dirname(p), os.path.dirname(os.path.dirname(p)), os.path.basename(p)
         if os.path.basename(procs) != 'procs' or os.path.basename(kdir) != 'kernel':

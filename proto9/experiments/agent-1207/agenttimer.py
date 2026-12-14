@@ -88,7 +88,7 @@ class TimerLink:
                     self.gave_up = True
                     self.cv.notify_all()
                 log(f'the timer proc did not come up {fails} times in a row; not starting it again')
-                self.a.warn(f'timer: the timer proc did not come up {fails} times in a row (see {self.a.proc}/log); '
+                self.a.warn(f'timer: the timer proc did not come up {fails} times in a row (see its log, "X log", if it keeps one); '
                             '"agent timer ..." fails and no timer is called until the agent is started again')
                 return
             log(f'the timer proc did not come up (exit {None if p is None else rc}); starting it again')

@@ -1,8 +1,30 @@
-# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel rename cut off half-way (K/kernel/rename.json, kernel rule 37) finished or undone then.
+# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel rename cut off half-way (K/kernel/rename.json, kernel rule 37) finished or undone then. On unless K/kernel/conf.json says {"registry": "off"} (kernel rule 39, read once when the kernel starts): off, nothing is read or written here (the names live in memory only).
 import json, os
 
-KEPT = ('kind', 'target', 'cwd', 'status')
+KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given (kernel rule 38), null when none
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
+CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off (kernel rule 39)
+
+
+def registry_on(kdir):
+    """kernel rule 39: the registry is on unless K/kernel/conf.json is a JSON object whose "registry" is "off". No file,
+    no key, a file that cannot be read, or any other value: on. -> (on, a note for the kernel's log or '')."""
+    p = os.path.join(kdir, CONF)
+    try:
+        with open(p, encoding='utf-8') as fh:
+            d = json.load(fh)
+    except FileNotFoundError:
+        return True, ''
+    except (OSError, ValueError) as x:
+        return True, f'{p} cannot be read ({x}): the registry stays on'
+    if not isinstance(d, dict) or 'registry' not in d:
+        return True, ''
+    v = d['registry']
+    if v == 'off':
+        return False, ''
+    if v == 'on':
+        return True, ''
+    return True, f'{p}: "registry" is {json.dumps(v)}, not "on" or "off": the registry stays on'
 
 
 def write_private(path, text):
@@ -22,8 +44,10 @@ def write_private(path, text):
 def save(k):
     """The registry of kernel k (under k.lock). pid (ours): of one running now, so a kernel started again after a cut-off
     can tell it is still alive; ns: the list it was last started with (shut in); env: its --env (kernel rule 36)."""
+    if not k.registry_on:      # kernel rule 39: off, nothing written
+        return
     with k.lock:
-        d = {i: dict({x: e[x] for x in KEPT},
+        d = {i: dict({x: e.get(x) for x in KEPT},
                      pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
                      **({'ns': e['ns']} if e.get('ns') else {}), **({'env': e['env']} if e.get('env') else {}))
              for i, e in k.procs.items()}
@@ -32,7 +56,12 @@ def save(k):
 
 def load(k):
     """Read the registry back into k.procs (a new kernel, nothing running yet); a rename cut off half-way is finished or
-    undone first (finish_rename), and the registry written again if that changed it."""
+    undone first (finish_rename), and the registry written again if that changed it. Off (kernel rule 39): nothing read,
+    the registry and a journal left there are neither read nor deleted."""
+    if not k.registry_on:
+        k.log(f'the registry is off ({os.path.join(k.dir, CONF)}): nothing read or written; the procs of a run before '
+              f'are not known (their roots in {k.pdir} are left as they are)')
+        return
     try:
         with open(k.reg) as fh:
             d = json.load(fh)
@@ -78,8 +107,12 @@ def finish_rename(k):
 
 
 def journal(k, a, b):
+    if not k.registry_on:      # kernel rule 39: off, the rename is done in memory and on disk, no journal
+        return
     write_private(os.path.join(k.dir, JOURNAL), json.dumps({'from': a, 'to': b}))
 
 
 def journal_done(k):
+    if not k.registry_on:
+        return
     os.unlink(os.path.join(k.dir, JOURNAL))

@@ -18,7 +18,7 @@
 # conversation does not end with "[Request interrupted by user..." after it (an Esc in the screen: no Stop is run).
 # "hold_when_context_over": N in the rules file (task 004 layer 2): before hold letters are told (at once or in a
 # summary), the agent's context is looked at; over N tokens they are kept (now letters are told all the same), looked at
-# again at the next summary, and one English line "<time> mail_gate: context ... held ..." goes to <agent>/log (once per
+# again at the next summary, and one English line "<time> mail_gate: context ... held ..." goes to <agent>'s log when it keeps one (once per
 # set of letters held). The context: an eca on claude (X/eca/session.json): the last assistant message of Claude Code's
 # conversation file (<CLAUDE_CONFIG_DIR or ~/.claude>/projects/*/<session>.jsonl, read from its end only), its usage
 # input + cache read + cache write; else "agent tokens -j": last.ctx, or (not an eca) last.in. Not known = not over.
@@ -26,7 +26,7 @@
 # summary starts does not summarize it again); at start the "unread" ones are taken out of it, so they are told again.
 # Rules file: $AOS_MAIL_GATE_RULES, else <agent source>/agent/mail-gate.json (the source from "<agent> src", proc rule 3).
 # No rules file = everything hold. A rules file that cannot be read or is not right = no rules file, and one English line
-# "<time> mail_gate: ..." in <agent>/log (once per new problem). Format:
+# "<time> mail_gate: ..." in <agent>'s log when it keeps one (once per new problem). Format:
 #   {"rules": [{"from": "*/thinking-recorder", "status": "DONE", "topic": "quotes", "do": "drop"},
 #              {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"}, {"title": "urgent*", "do": "now"}],
 #    "default": "hold", "hold_when_context_over": 150000}
@@ -297,11 +297,33 @@ def log(agent, msg):
         sys.stderr.write(line)
     except OSError:
         pass
+    append_log(agent, line)
+
+
+def append_log(agent, line):
+    """One line into the agent's log only when it keeps one (proc rule 10: <agent>/log, then <agent>/log.*, a plain file,
+    not through a link; 12-14: none unless asked with --log): never made here."""
+    import stat
     try:
-        with open(os.path.join(agent, 'log'), 'a') as fh:
-            fh.write(line)
+        got = [n for n in os.listdir(agent) if (n == 'log' or n.startswith('log.'))
+               and stat.S_ISREG(os.lstat(os.path.join(agent, n)).st_mode)]
+    except OSError:
+        return
+    if not got:
+        return
+    first = ('log', 'log.json', 'log.md', 'log.txt')
+    got.sort(key=lambda n: (first.index(n) if n in first else len(first), n))
+    try:
+        fd = os.open(os.path.join(agent, got[0]), os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return
+    try:
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            os.write(fd, line.encode('utf-8', 'replace'))
     except OSError:
         pass
+    finally:
+        os.close(fd)
 
 
 # ---------- what was told ----------
@@ -429,7 +451,7 @@ def decide(rules, default, l):
 # ---------- the events ----------
 def ctx_hold(agent, st, xs, cfg, ctx=None):
     """hold_when_context_over: -> the letters of xs to tell now; the hold ones are kept when the context is over the
-    line (one line in X/log for each new set of letters kept). ctx: the context already looked at, if it was."""
+    line (one line in X's log, when it keeps one, for each new set of letters kept). ctx: the context already looked at, if it was."""
     rules, default, limit = cfg
     hold = [l for l in xs if decide(rules, default, l) == 'hold']
     n = None

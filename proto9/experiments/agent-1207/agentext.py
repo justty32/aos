@@ -150,6 +150,7 @@ class ExtMixin:
             except OSError:
                 pass
             return f'its kernel part could not be stopped ({e})'
+        self.kernel_kept = k      # as-kernel rule 3: taken back on, the same one (its names in memory: the registry may be off)
         log(f'ext rm: kernel (no kernel from now on; {n} put to sleep)')
         return ''
 
@@ -205,10 +206,17 @@ class ExtMixin:
 
     def kernel_open(self):
         """The kernel part is made only when needed and only once: on a start whose list has kernel (ext_load), or "X ext
-        add kernel" while it runs (kernel_take_on, then kernel_serve). True = made now."""
+        add kernel" while it runs (kernel_take_on, then kernel_serve). Taken off and back on while it runs (as-kernel rule
+        3): the one taken off comes back, its names as they were (kernel rule 39: with the registry off they are in its
+        memory only; its X/kernel/conf.json is not read again). True = made (or brought back) now."""
         with self.cv:
             if self.kernel is None and self.proc:
-                self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
+                k = getattr(self, 'kernel_kept', None)
+                if k is not None:
+                    self.kernel_kept, k.closed = None, False
+                    self.kernel = k
+                else:
+                    self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
                 return True
         return False
 

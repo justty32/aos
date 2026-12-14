@@ -141,7 +141,8 @@ class Untrail:
 
 
 def root_of(target):
-    """The root a .sock / .in-.out target belongs to (N/.sock, N.sock, N/., N. -> N): where its X/log would be."""
+    """The root a .sock / .in-.out target belongs to (N/.sock, N.sock, N/., N. -> N): where its log would be, if it keeps
+    one (proc rule 10: N/log or N/log.*; since 12-14 none unless asked with --log, kernel rule 38)."""
     for suf in ('/.sock', '.sock', '/.', '.'):
         if target.endswith(suf):
             return target[:-len(suf)]
@@ -158,7 +159,7 @@ def no_trailer_text(target, newline_first=False, root=None):
     if root is not None and os.path.abspath(root) == target:
         return head + 'the root is itself a socket file, so there is no <root>/log to point at; ask whoever runs it.\n'
     r = root_of(target)
-    return head + f'see its log: aos req {r} log\n'
+    return head + f'see its log, if it keeps one: aos req {r} log\n'
 
 
 def untrail_text(target, b, root=None):

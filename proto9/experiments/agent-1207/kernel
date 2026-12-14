@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel"; the only .sock under K/kernel/, user 12-13); exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go into its log), stopped ones are kept (start, rm --kill); nobody opened a log for it, so it joins its own stdout and stderr to K/log (kernel rule 29, proc rule 12); with no argv and AOS_PROC_SELF=K (kernel exec of a source folder whose .exec links here, e.g. defs/kernel) it is a proc under another kernel: its log was opened by that one, it is put to sleep and woken with the tree under it (user 12-09 paragraph 297); every reply ends with the trailer "\0exit N\n" (request spec rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (request spec rule 3). Also ext (extdom.py, user 12-09 paragraphs 310-314): K ext ls (the domains on K: kernel) on K/.sock and K/ext/.sock; nothing can be taken on or off.
+# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel"; the only .sock under K/kernel/, user 12-13); exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go to the log asked for with exec --log, else /dev/null), stopped ones are kept (start, rm --kill); `kernel --log <name> K` (12-14: --log before K, one file name in K's top level, kernel rule 38) joins its own stdout and stderr to K/<name>, else to /dev/null (kernel rule 29: no log unless asked); with no argv and AOS_PROC_SELF=K (kernel exec of a source folder whose .exec links here, e.g. defs/kernel) it is a proc under another kernel: its stdout and stderr were joined by that one (to the --log it was exec'd with, or /dev/null), it is put to sleep and woken with the tree under it (user 12-09 paragraph 297); every reply ends with the trailer "\0exit N\n" (request spec rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (request spec rule 3). Also ext (extdom.py, user 12-09 paragraphs 310-314): K ext ls (the domains on K: kernel) on K/.sock and K/ext/.sock; nothing can be taken on or off.
 import os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -8,23 +8,34 @@ import kernlib
 import extdom
 
 # user 12-09 paragraph 297: with no argv and an absolute AOS_PROC_SELF it is a proc another kernel (or an agent) started
-# with kernel exec: K = that root, and the one that started it has joined its stdout and stderr to K/log already
+# with kernel exec: K = that root, and the one that started it has joined its stdout and stderr already (its --log, or
+# /dev/null)
 SELF = os.environ.get('AOS_PROC_SELF', '')
 as_source = os.path.basename(sys.argv[0]) == '.exec'      # run as S/.exec (a source folder): only what kernel exec does
+LOGNAME = None      # kernel rule 38: the top kernel's --log <name> (before K, so "<home>/bin/kernel ... K" ends with K)
 if len(sys.argv) == 1 and SELF.startswith('/'):
     K, started = os.path.normpath(SELF), True
-elif len(sys.argv) == 2 and not as_source:
-    K, started = os.path.abspath(sys.argv[1]), False
+elif len(sys.argv) in (2, 4) and not as_source and (len(sys.argv) == 2 or sys.argv[1] == '--log'):
+    K, started = os.path.abspath(sys.argv[-1]), False
+    if len(sys.argv) == 4:
+        LOGNAME = sys.argv[2]
+        why = L.log_name_why(LOGNAME)
+        if why:
+            print(f'error: kernel {why} (here: a file in K, {K})')
+            sys.exit(2)
 else:
-    print('error: usage: kernel K   (K: a folder to serve; made if missing)\n'
+    print('error: usage: kernel [--log <name>] K   (K: a folder to serve; made if missing; --log: one file name in K, '
+          'before K, e.g. kernel --log log.txt K; no --log: no log)\n'
           '       AOS_PROC_SELF=<absolute root> kernel   (no argv: what kernel exec does; S/.exec takes only this)')
     sys.exit(2)
 for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT', 'AOS_KERNEL'):   # inherited ones are not ours to pass on
     os.environ.pop(v, None)
 os.makedirs(K, exist_ok=True)
-if not started:     # kernel rule 29 / proc rules 12-13: the top kernel joins its own stdout and stderr to K/log
+if not started and LOGNAME is None:      # kernel rule 29 (12-14): no --log, no log: stdout and stderr to /dev/null
+    L.quiet()
+elif not started:     # kernel rules 29, 38 / proc rules 12-13: the top kernel asked for a log joins its own stdout and stderr to K/<name>
     try:
-        L.open_log(os.path.join(K, 'log'), 'kernel', K)
+        L.open_log(os.path.join(K, LOGNAME), 'kernel', K)
     except (L.LogRefused, OSError) as e:      # a link, a FIFO, a folder, not writable ...: one line, not a traceback
         print(f'error: kernel: cannot open its log: {e.strerror if isinstance(e, OSError) and e.strerror else e}'
               + (f' ({e.filename})' if isinstance(e, OSError) and e.filename else ''))
@@ -58,9 +69,10 @@ def top(argv, stdin, out):
             out.write(fh.read())
         return 0
     if argv == ['log']:
-        b = L.log_tail(os.path.join(K, 'log'))
+        b = L.log_tail(L.find_log(K))      # proc rule 10: K/log, then K/log.* (a --log under another name is not found)
         if b is None:
-            out.write(L.err_text(f'{K} keeps no log ({K}/log is not there)'))
+            out.write(L.err_text(f'{K} keeps no log (no {K}/log nor {K}/log.*: started without --log, or with a '
+                                 'name X log does not find)'))
             return 1
         out.write(b)
         return 0

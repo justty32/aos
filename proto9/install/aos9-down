@@ -9,8 +9,8 @@
 # again: a kernel that is down is left alone.
 # usage: aos9-down          (no arguments)
 # env:   AOS_HOME (required), AOS9_ROOT (default: the folder AOS_HOME is in), AOS9_RUN (default: AOS9_ROOT/run) --
-#        the same as aos9-up; a kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly;
-#        no pid file, 12-13 evening)
+#        the same as aos9-up; a kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly,
+#        or <a home>/bin/kernel --log <name> <its root>; no pid file, 12-13 evening)
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
 case "${1:-}" in -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
@@ -33,7 +33,9 @@ kpid() {
   for p in $(pgrep -f -- '/bin/kernel' 2>/dev/null); do
     mapfile -d '' -t av 2>/dev/null < "/proc/$p/cmdline" || continue
     n=${#av[@]}; [ "$n" -ge 2 ] || continue
-    case "${av[n-2]}" in */bin/kernel) ;; *) continue;; esac
+    # <a home>/bin/kernel K, or <a home>/bin/kernel --log <name> K (kernel rule 38: --log goes before K)
+    case "${av[n-2]}" in */bin/kernel) ;; *) [ "$n" -ge 4 ] && [ "${av[n-3]}" = --log ] || continue
+      case "${av[n-4]}" in */bin/kernel) ;; *) continue;; esac;; esac
     [ "${av[n-1]}" = "$1" ] || [ "$(realpath -m -- "${av[n-1]}")" = "$rk" ] || continue
     alive "$p" || continue
     echo "$p"; return 0

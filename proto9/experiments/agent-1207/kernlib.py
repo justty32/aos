@@ -1,4 +1,4 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; rename: kernrename.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there.
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] [--log <name>] (the proc's root PROC = K/kernel/procs/<id>, a real folder; with --log (12-14, kernel rule 38) PROC/<name> opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; without, they go to /dev/null; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l|-j] [-c K [-p P]] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json, on unless K/kernel/conf.json says {"registry": "off"}, kernel rule 39: off, the names live in memory only and a kernel started again knows none); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to the log it was asked for, or /dev/null (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; rename: kernrename.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there.
 import os, signal, subprocess, threading, time
 
 import aoslib as L
@@ -56,6 +56,16 @@ def cleanup_entries(X):
     return gone
 
 
+def ended(rc):
+    """kernel rule 27: how it ended -- its exit code, or the signal."""
+    if rc is not None and rc < 0:
+        try:
+            return f'signal {signal.Signals(-rc).name}'
+        except ValueError:
+            return f'signal {-rc}'
+    return f'exit {rc}'
+
+
 def tail_lines(fd, start, n=TAIL):
     """The last n lines of the log open as fd (this start's: from the offset start) -- from the file the kernel opened,
     not by its name again (the proc may have put something else there since)."""
@@ -82,12 +92,15 @@ class Kernel(KernelCalls):
         self.procs = {}
         self.servers = []
         self.closed = False      # set by shutdown: no proc starts from then on (one already inside a call is refused too)
+        self.registry_on, note = kernreg.registry_on(self.dir)      # kernel rule 39: read once, here
+        if note:
+            self.log(note)
         self.load()
 
     def log(self, msg):
-        """kernel rule 29: the kernel's own log is its stderr, joined to K/log (by whoever started it, or by the top kernel
-        itself); a line is "<time> kernel: <one sentence>" (proc rule 14). An agent that is a kernel too writes the same
-        lines into its one X/log."""
+        """kernel rule 29: the kernel's own log is its stderr, joined to its log when one was asked for (--log: by whoever
+        started it, or by the top kernel itself), else /dev/null; a line is "<time> kernel: <one sentence>" (proc rule 14).
+        An agent that is a kernel too writes the same lines into its one log."""
         L.logline('kernel', msg)
 
     def fail(self, out, msg, rc=1):
@@ -160,7 +173,8 @@ class Kernel(KernelCalls):
 
     def launch(self, pid_):
         """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): no argv; env
-        AOS_PROC_SELF=PROC, AOS_KERNEL=K (v0.1.5); cwd = --cwd or PROC; stdout+stderr appended to PROC/log (v0.1.3).
+        AOS_PROC_SELF=PROC, AOS_KERNEL=K (v0.1.5); cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
+        (kernel rule 38), or to /dev/null when it has none.
         The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. -> (exit code, English)."""
         with self.lock:
             e = self.procs[pid_]
@@ -185,17 +199,20 @@ class Kernel(KernelCalls):
             except kernns.NsError as x:
                 return 1, f'cannot start {e["target"]} shut in by a namespace: {x}'
             fds = ns[2] if ns else ()
-            lp = os.path.join(proc, 'log')
+            # kernel rule 38: the --log name as given, read against its root as it is now (a rename moves it along)
+            lp = os.path.join(proc, e['log']) if e.get('log') else None
             try:
-                # kernel rule 28, proc rules 12-13: open PROC/log (appending, 0600; never through a link), trim it,
-                # write the separator, join it
+                # kernel rules 27, 28, proc rules 12-13: asked for a log (--log): open PROC/<name> (appending, 0600; never
+                # through a link), trim it, write the separator, join it; not asked: /dev/null
                 try:
-                    lf = L.open_proc_log(lp, 'kernel', e['target'])
+                    lf = L.open_proc_log(lp, 'kernel', e['target']) if lp else L.devnull_out()
                 except L.LogRefused as x:
                     return 1, f'cannot start {e["target"]}: {x}'
+                except OSError as x:
+                    return 1, f'cannot start {e["target"]}: its log {lp} cannot be opened ({x.strerror or x})'
                 with lf:
-                    mark = lf.tell()      # this start's lines begin here (kernel rule 28: the tail of a failure is from here)
-                    tfd = os.dup(lf.fileno())      # its tail, if it ends at once, is read from this file, not by name
+                    mark = lf.tell() if lp else 0     # this start's lines begin here (kernel rule 28: a failure's tail)
+                    tfd = os.dup(lf.fileno()) if lp else -1      # its tail, if it ends at once, from this file, not by name
                     # kernel rule 36: its --env over the kernel's own env (never put in a log line)
                     env = L.exec_env({**os.environ, **e.get('env', {}), PROC_ENV: proc, KERNEL_ENV: self.K}, m[1])
                     env.pop('AOS_MT_BUSY', None)
@@ -204,7 +221,8 @@ class Kernel(KernelCalls):
                                              stderr=subprocess.STDOUT, cwd=e['cwd'] or proc, env=env,
                                              start_new_session=True, pass_fds=fds)
                     except OSError as x:
-                        os.close(tfd)
+                        if tfd >= 0:
+                            os.close(tfd)
                         e['status'] = 'stopped'
                         return 1, f'cannot start {e["target"]}: {x}'
             finally:
@@ -224,12 +242,17 @@ class Kernel(KernelCalls):
         try:
             if p.poll() is not None:
                 e['done'].wait(5)
+                if not lp:     # kernel rule 27: no log, the exit code is all there is
+                    return 1, (f'{pid_} ended at once ({ended(p.returncode)}); it keeps no log (started without --log), so '
+                               'that is all there is to tell: to see why, start it again with --log, e.g. kernel exec '
+                               '--log log.txt <target>\n')
                 t = tail_lines(tfd, mark)
-                return 1, (f'{pid_} ended at once (exit {p.returncode}); the last lines of its log ({lp}):\n' +
+                return 1, (f'{pid_} ended at once ({ended(p.returncode)}); the last lines of its log ({lp}):\n' +
                            (t or '(nothing)\n'))
             return 0, ''
         finally:
-            os.close(tfd)
+            if tfd >= 0:
+                os.close(tfd)
 
     def watch(self, pid_, e, p, done):
         """The proc ended (on its own, kill, sleep, the kernel stopping, a crash, someone's SIGKILL): first take away the

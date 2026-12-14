@@ -1,4 +1,4 @@
-# aoslog.py: a proc's log (from aoslib.py, 12-09) -- the log line "<time> <domain>: ..." (proc rules 11, 14), trimming X/log (rule 13), opening it for a proc or a daemon (rule 12; never through a link, line alt-ns-1212b), X log's tail (rule 16).
+# aoslog.py: a proc's log (from aoslib.py, 12-09) -- the log line "<time> <domain>: ..." (proc rules 11, 14), trimming the log (rule 13), opening it for a proc or a daemon (rule 12; never through a link, line alt-ns-1212b), finding X's log (rule 10: log, then log.*), X log's tail (rule 16); since 12-14 nobody keeps a log unless asked (--log <name>, one file name in X's top level, kernel rule 38): log_name_why checks that name, append_log adds a line only to a log that is there.
 import fcntl, os, sys, time
 
 
@@ -96,9 +96,90 @@ def open_log(path, domain='kernel', target=''):
     sys.stdout = open(1, 'w', buffering=1, closefd=False)
 
 
+def log_name_why(name):
+    """kernel rule 38: --log takes one file name in the root's top level (relative, no "/"), never a path. -> '' when
+    name is one, else why not (English)."""
+    if name.startswith('/'):
+        return (f'--log {name}: an absolute path is not taken; --log takes one file name in the root\'s top level '
+                '(e.g. --log log.txt)')
+    if '/' in name:
+        return (f'--log {name}: a path is not taken (it has "/"); --log takes one file name in the root\'s top level '
+                '(e.g. --log log.txt)')
+    if name in ('', '.', '..') or '\0' in name or '\n' in name:
+        return f'--log {name!r}: not a file name; --log takes one file name in the root\'s top level (e.g. --log log.txt)'
+    return ''
+
+
+LOG_FIRST = ('log', 'log.json', 'log.md', 'log.txt')       # proc rule 10: the order, then the other log.* sorted
+
+
+def find_log(root):
+    """proc rule 10: X's log is X/log or X/log.<anything> (a plain file, not followed through a link); several there:
+    log > log.json > log.md > log.txt > the other log.* (sorted). A log under another name (--log out.txt) is not found.
+    -> its path, or None."""
+    import stat
+    try:
+        names = os.listdir(root)
+    except (OSError, TypeError):
+        return None
+    got = []
+    for n in names:
+        if n != 'log' and not n.startswith('log.'):
+            continue
+        try:
+            if stat.S_ISREG(os.lstat(os.path.join(root, n)).st_mode):
+                got.append(n)
+        except OSError:
+            pass
+    if not got:
+        return None
+    got.sort(key=lambda n: (LOG_FIRST.index(n) if n in LOG_FIRST else len(LOG_FIRST), n))
+    return os.path.join(root, got[0])
+
+
+def append_log(root, line):
+    """One line added to X's log (proc rule 10) only when there is one: never made, never through a link, never a FIFO
+    (nothing waits). For the few programs that write X's log themselves. -> True when written."""
+    import stat
+    p = find_log(root)
+    if p is None:
+        return False
+    try:
+        fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return False
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return False
+        os.write(fd, line.encode('utf-8', 'replace'))
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+def devnull_out():
+    """Nobody asked for a log (kernel rules 27, 29): stdout and stderr go to /dev/null. -> a file to give Popen."""
+    return open(os.devnull, 'ab')
+
+
+def quiet():
+    """The top kernel without --log (kernel rule 29): its own stdout and stderr go to /dev/null."""
+    fd = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    os.close(fd)
+    sys.stderr = open(2, 'w', buffering=1, closefd=False)
+    sys.stdout = open(1, 'w', buffering=1, closefd=False)
+
+
 def log_tail(path):
     """proc rule 16: X log prints the last 20 lines; when those are over 1 KB (1024 bytes), only the last 1 KB starting at
-    a whole line (when the last line alone is over 1 KB, that line's last 1 KB). -> bytes, or None when there is no file."""
+    a whole line (when the last line alone is over 1 KB, that line's last 1 KB). -> bytes, or None when there is no file
+    (path None: no log found)."""
+    if path is None:
+        return None
     try:
         with open(path, 'rb') as fh:
             b = fh.read()

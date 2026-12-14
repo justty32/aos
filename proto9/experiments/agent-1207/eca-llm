@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [--fresh] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self; --fresh: a new conversation every round, the newest one's id still kept there) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input + cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input not from the cache), turns (the CLI's num_turns) and ctx (the prefix of the last round trip: the CLI's usage.iterations holds that last one only); and every JSON the CLI gives back with a usage is kept, without its "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to usage.jsonl.1 first; a write that fails is one warning line in X/log, the round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [--fresh] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self; --fresh: a new conversation every round, the newest one's id still kept there) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input + cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input not from the cache), turns (the CLI's num_turns) and ctx (the prefix of the last round trip: the CLI's usage.iterations holds that last one only); and every JSON the CLI gives back with a usage is kept, without its "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to usage.jsonl.1 first; a write that fails is one warning line in X's log when it keeps one (never made here), the round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
@@ -76,7 +76,7 @@ def claude_usage(u, turns=None):
 
 def keep_usage(root, d, sec, kind):
     """eca rule 13: one line in X/eca/usage.jsonl for a JSON of the CLI that has a usage (its "result", the answer, left
-    out). A write that fails does not fail the call: one warning line in X/log instead."""
+    out). A write that fails does not fail the call: one warning line in X's log instead, when there is one."""
     if not root or not isinstance(d, dict) or not isinstance(d.get('usage'), dict):
         return
     line = json.dumps({'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'sec': sec, 'kind': kind,
@@ -89,12 +89,11 @@ def keep_usage(root, d, sec, kind):
         with open(f, 'a', encoding='utf-8') as fh:
             fh.write(line)
     except OSError as e:
-        try:      # not on stderr: the agent reads this program's stdout and stderr joined as the reply
-            with open(os.path.join(root, 'log'), 'a', encoding='utf-8') as fh:
-                fh.write(f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())} eca-llm: warning: the usage of this '
-                         f'call was not kept in {f} ({e.strerror or e})\n')
-        except OSError:
-            pass
+        # not on stderr: the agent reads this program's stdout and stderr joined as the reply. Only into a log that is
+        # there (proc rule 10: X/log, X/log.*; 12-14: none unless asked with --log): never made here
+        import aoslog
+        aoslog.append_log(root, f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())} eca-llm: warning: the usage of '
+                                f'this call was not kept in {f} ({e.strerror or e})\n')
 
 
 def main(argv):

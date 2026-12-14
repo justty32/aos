@@ -11,7 +11,7 @@
 # file; since 12-14 none without one, main neither), ROOT/conf/<kernel>/<template> (member templates, with <template>.from, .hire and one old copy
 # <template>.old-last); the switch scripts and their logs in TMP/aos9-switch/ (TMP: /tmp; user 12-14 paragraphs 659,
 # 660: they last until the next reboot, which empties /tmp). No pid files: a kernel is found by its command line
-# (<a home>/bin/kernel <its root>, the root exactly).
+# (<a home>/bin/kernel <its root>, the root exactly; or <a home>/bin/kernel --log <name> <its root>, kernel rule 38).
 # Two layouts came before it and are still known: the one of 12-13 morning to 12-13 evening (ROOT/src/<k>.env,
 # ROOT/src/<k>/<template>, ROOT/var/<k>.pid, ROOT/var/log/switch-*, ROOT/var/old-homes/) and the one before 12-13
 # (RUN/<k>.env, RUN/<k>.pid, RUN/src = main's templates, RUN/src-<k>, RUN/switch-*). A home says which it knows in a
@@ -334,7 +334,9 @@ def scan(run, mode):
     kre = re.compile('(?:' + '|'.join(re.escape(k) for k in ks) + ')(?![^/\\s\'":;,=)])') if ks else None
     roots = set()
     for pid, (_, _, av, _) in info.items():
-        if len(av) >= 2 and av[-2].endswith('/bin/kernel') and (av[-1] in ks or os.path.realpath(av[-1]) in rks):
+        kern = len(av) >= 2 and (av[-2].endswith('/bin/kernel') or       # or "<home>/bin/kernel --log <name> K" (kernel rule 38)
+                                 (len(av) >= 4 and av[-3] == '--log' and av[-4].endswith('/bin/kernel')))
+        if kern and (av[-1] in ks or os.path.realpath(av[-1]) in rks):
             roots.add(pid)
         if av and os.path.basename(av[0]) == 'tmux' and kre and kre.search(' '.join(av)) and \
                 any(a == '-L' and i + 1 < len(av) and av[i + 1].startswith('aos-eca-') for i, a in enumerate(av)):
@@ -552,7 +554,9 @@ kpid() {
   for p in $(pgrep -f -- '/bin/kernel' 2>/dev/null); do
     mapfile -d '' -t av 2>/dev/null < "/proc/$p/cmdline" || continue
     n=${#av[@]}; [ "$n" -ge 2 ] || continue
-    case "${av[n-2]}" in */bin/kernel) ;; *) continue;; esac
+    # <a home>/bin/kernel K, or <a home>/bin/kernel --log <name> K (kernel rule 38: --log goes before K)
+    case "${av[n-2]}" in */bin/kernel) ;; *) [ "$n" -ge 4 ] && [ "${av[n-3]}" = --log ] || continue
+      case "${av[n-4]}" in */bin/kernel) ;; *) continue;; esac;; esac
     [ "${av[n-1]}" = "$1" ] || [ "$(realpath -m -- "${av[n-1]}")" = "$rk" ] || continue
     grep -q '^[^)]*) Z' "/proc/$p/stat" 2>/dev/null && continue
     echo "$p"; return 0
@@ -1111,7 +1115,11 @@ echo "== up"; "\$AOS_HOME/bin/aos9-up"; urc=\$?; echo "rc=\$urc"
 echo "== the members of each kernel and of each kernel one level down: each must be running"
 mb=0
 for m in "\$AOS9_RUN"/*/ "\$AOS9_RUN"/*/kernel/procs/*/; do
-  m=\${m%/}; [ -f "\$m/kernel/registry.json" ] || continue
+  m=\${m%/}; [ -d "\$m/kernel/procs" ] || continue
+  # kernel rule 39: {"registry": "off"} in its kernel/conf.json -- it knows none of its procs after the restart: nothing to check
+  if python3 -c 'import json,sys; d = json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if isinstance(d, dict) and d.get("registry") == "off" else 1)' "\$m/kernel/conf.json" 2>/dev/null; then
+    echo "--- \$m: its registry is off (\$m/kernel/conf.json): the procs of the run before are not woken (their roots stay in \$m/kernel/procs); not checked"; continue; fi
+  [ -f "\$m/kernel/registry.json" ] || continue
   i=0   # members still waking (sleeping) are waited for, 30 s at most
   while :; do out=\$(timeout -k 1 10 "\$AOS_HOME/bin/aos" req "\$m" kernel ls -l </dev/null 2>&1)
     printf '%s\n' "\$out" | awk -F'\t' '\$2 == "sleeping" { f = 1 } END { exit !f }' && [ \$i -lt 60 ] || break; sleep 0.5; i=\$((i+1)); done

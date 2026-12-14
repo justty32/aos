@@ -1,4 +1,4 @@
-# kernrename.py: kernel rename <proc id> <new name> (kernel rule 37) -- the one way to rename a proc: an exec'd one only when stopped or sleeping, nothing of it alive and no call on it in flight; an added one only has its link renamed; all or nothing, a journal (kernreg.py) so a kernel cut off half-way finishes or undoes it when it starts again.
+# kernrename.py: kernel rename <proc id> <new name> (kernel rule 37) -- the one way to rename a proc: an exec'd one only when stopped or sleeping, nothing of it alive and no call on it in flight; an added one only has its link renamed; all or nothing, a journal (kernreg.py) so a kernel cut off half-way finishes or undoes it when it starts again (with the registry off, kernel rule 39, no journal: a kernel started again knows neither name). Its --log is a name in its root, so it moves along (kernel rule 38).
 import json, os
 
 import aoslib as L

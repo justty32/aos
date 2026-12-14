@@ -8,7 +8,7 @@ It adds no `--from`; to another agent write `--from "$AOS_AGENT_SELF"` yourself.
 
 ## Yourself
 
-Read the files `$AOS_AGENT_SELF/state`, `.../log`, `.../agent/status` (idle / busy / ...), or ask:
+Read the files `$AOS_AGENT_SELF/state`, `.../log` (only when it was started with --log; may be `log.txt`), `.../agent/status` (idle / busy / ...), or ask:
 
     aos req "$AOS_AGENT_SELF" state  # = the file
     aos req "$AOS_AGENT_SELF" agent tools ls  # your tools

@@ -1,4 +1,4 @@
-# proclib.py: the proc part of a stand-alone proc that is not an agent (round 13; used by llm-kernel, the llm kernel L) -- a proc started by kernel exec (AOS_PROC_SELF = its root X; its stdout and stderr already joined to X/log, proc rules 11-12): X/state written by a temp file in its domain folder (request spec rule 9, recommended: nothing but proc entries at the top level, even for a moment), X/.sock (all argv) and X/<domain>/.sock (the argv after "<domain>", request spec rule 9) served, the proc's own calls (ctl stop, state / status, log, proc rules 1, 2, 4, 16; anything else not its own: exit 2, rule 6), SIGTERM / SIGINT = the kernel's kill (kernel rule 3), the hang-up watch (a caller that closed the whole connection, not only its writing half), and its log lines "<time> <domain>: ..." on stderr (proc rules 11, 14).
+# proclib.py: the proc part of a stand-alone proc that is not an agent (round 13; used by llm-kernel, the llm kernel L) -- a proc started by kernel exec (AOS_PROC_SELF = its root X; its stdout and stderr already joined by the kernel: to the log asked for with --log, else /dev/null, proc rules 11-12): X/state written by a temp file in its domain folder (request spec rule 9, recommended: nothing but proc entries at the top level, even for a moment), X/.sock (all argv) and X/<domain>/.sock (the argv after "<domain>", request spec rule 9) served, the proc's own calls (ctl stop, state / status, log, proc rules 1, 2, 4, 16; anything else not its own: exit 2, rule 6), SIGTERM / SIGINT = the kernel's kill (kernel rule 3), the hang-up watch (a caller that closed the whole connection, not only its writing half), and its log lines "<time> <domain>: ..." on stderr (proc rules 11, 14).
 import os, select, signal, threading
 
 import aoslib as L
@@ -76,9 +76,10 @@ class Proc:
                 out.write('running\n')
             return 0
         if argv == ['log']:                  # proc rules 4, 16
-            b = L.log_tail(os.path.join(self.root, 'log'))
+            b = L.log_tail(L.find_log(self.root))      # proc rule 10: X/log, then X/log.*
             if b is None:
-                return reply(out, 1, f'{self.root} keeps no log ({self.root}/log is not there)')
+                return reply(out, 1, f'{self.root} keeps no log (no {self.root}/log nor {self.root}/log.*: started '
+                                     'without --log, or with a name X log does not find)')
             out.write(b)
             return 0
         if argv[0] == self.DOMAIN:

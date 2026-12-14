@@ -98,7 +98,9 @@ aos req $R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS
 aos req $R/kernel/procs/alt kernel exec --cwd ~/repo/aos $AOS_HOME/src/eca-claude                 # 這隻 eca 用 alt 帳號
 ```
 
-`--env 名字=值` 可以給好幾個；跟著這隻 proc，`start`、`wake`、kernel 停了再起都帶同一組，起了之後不能改。值不進 log、錯誤說明與 `ls`，名冊 `K/kernel/registry.json` 只有自己讀得到（0600）。不收的：名字不是英數與 `_`（或以數字開頭）、沒有 `=`、值有換行、`AOS_PROC_SELF` 等 kernel 自己給的五個。沒有「拿掉一個變數」的寫法（`--env X=` 是設成空的）。**現有的 proc 換不了帳號**：要換只能 `rm --kill` 再 `exec`，對話與信會沒有；就算換了，eca 的舊對話在原帳號的夾裡，新帳號找不到。關在 namespace 裡的（`S/kernel/ns`）只看得到清單裡的夾：`--env` 指到的夾沒列進清單，裡面看不到。
+`--env 名字=值` 可以給好幾個；跟著這隻 proc，`start`、`wake`、kernel 停了再起都帶同一組，起了之後不能改。值不進 log、錯誤說明與 `ls`（`ls -j` 只列名字），名冊 `K/kernel/registry.json` 只有自己讀得到（0600）。不收的：名字不是英數與 `_`（或以數字開頭）、沒有 `=`、值有換行、`AOS_PROC_SELF` 等 kernel 自己給的五個。沒有「拿掉一個變數」的寫法（`--env X=` 是設成空的）。**現有的 proc 換不了帳號**：要換只能 `rm --kill` 再 `exec`，對話與信會沒有；就算換了，eca 的舊對話在原帳號的夾裡，新帳號找不到。關在 namespace 裡的（`S/kernel/ns`）只看得到清單裡的夾：`--env` 指到的夾沒列進清單，裡面看不到。
+
+**log 與名冊**（12-14 晚，kernel 0.11.0 第27～29、38～40條）：kernel 與它起的 proc **預設不寫 log**。要的話 `kernel exec --log log.txt <target>`（寫進那隻本體頂層的 `log.txt`；只收一個檔名、不帶 `/`、不收絕對路徑），手動起最上層 kernel 時 `kernel --log log.txt K`（`--log` 放在 K 前面，檔名從 K 算；`aos9-up` 起的不帶）。`X log` 只找 `log`、`log.*`，取別的名字就要自己讀檔；根基裡留著舊的 `X/log` 時先找到舊的。沒 log 的 proc 起來就結束時，`exec` 只說結束碼：加 `--log` 再起一次才看得到原因。名冊 `K/kernel/registry.json` **照舊預設開**（重起叫醒、`start`、`rm --kill` 都靠它）；`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關（帶 kernel 的 agent 是 `X/kernel/conf.json`），只在 kernel 起來時讀一次。關著時重起後以前的 proc 一隻都不認得、不叫醒，本體夾留在碟上；`aos9-up` 看到關著的、`procs/` 不空就不再起新的 eca，只印一行說明；換版腳本的成員核對跳過關著的。要一份名單：`aos req K kernel ls -j > procs.jsonl`（`-c 50 -p 2` 分頁）。
 
 **改名**（12-14，kernel 第37條 `rename`）：三步——先停、改名、再起。在跑的不收。
 

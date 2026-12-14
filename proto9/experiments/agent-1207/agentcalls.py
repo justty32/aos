@@ -63,9 +63,10 @@ class CallsMixin:
             out.write(self.src + '\n')
             return 0
         if head == 'log' and not rest:     # proc rules 4, 16: the last 20 lines (at most 1 KB, from a whole line)
-            b = L.log_tail(os.path.join(self.proc, 'log')) if self.proc else None
+            b = L.log_tail(L.find_log(self.proc)) if self.proc else None     # proc rule 10: X/log, then X/log.*
             if b is None:
-                return reply(out, 1, f'{self.root()} keeps no log ({self.root()}/log is not there)')
+                return reply(out, 1, f'{self.root()} keeps no log (no {self.root()}/log nor {self.root()}/log.*: started '
+                                     'without --log, or with a name X log does not find)')
             out.write(b)
             return 0
         if head == 'agent':
