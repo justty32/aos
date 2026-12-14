@@ -109,11 +109,11 @@ aos req $R/kernel/procs/alt kernel exec --cwd ~/repo/aos $AOS_HOME/src/eca-claud
 
 `--env 名字=值` 可以給好幾個；跟著這隻 proc，`start`、`wake`、kernel 停了再起都帶同一組，起了之後不能改。值不進 log、錯誤說明與 `ls`，名冊 `K/kernel/registry.json` 只有自己讀得到（0600）。不收的：名字不是英數與 `_`（或以數字開頭）、沒有 `=`、值有換行、`AOS_PROC_SELF` 等 kernel 自己給的五個。沒有「拿掉一個變數」的寫法（`--env X=` 是設成空的）。**現有的 proc 換不了帳號**：要換只能 `rm --kill` 再 `exec`，對話與信會沒有；就算換了，eca 的舊對話在原帳號的夾裡，新帳號找不到。關在 namespace 裡的（`S/kernel/ns`）只看得到清單裡的夾：`--env` 指到的夾沒列進清單，裡面看不到。
 
-**改名**（12-14，kernel 第37條 `mv`）：三步——先停、改名、再起。在跑的不收。
+**改名**（12-14，kernel 第37條 `rename`）：三步——先停、改名、再起。在跑的不收。
 
 ```sh
 aos req $R kernel sleep eca-claude                 # 或 kill
-aos req $R kernel mv eca-claude helper             # 成功什麼都不印；之後本體在 $R/kernel/procs/helper
+aos req $R kernel rename eca-claude helper         # 成功什麼都不印；之後本體在 $R/kernel/procs/helper
 aos req $R kernel wake helper                      # kill 的用 start
 ```
 
@@ -121,7 +121,7 @@ aos req $R kernel wake helper                      # kill 的用 start
 
 改名後要注意（kernel 只改自己這一層，下面這些它不管）：
 
-- **只用 `kernel mv`**：直接搬 `K/kernel/procs/` 底下的夾（`aos mv`、`mv`）名冊不會跟著。
+- **只用 `kernel rename`**：直接搬 `K/kernel/procs/` 底下的夾（`aos mv`、`mv`）名冊不會跟著。
 - **別處記著舊路徑的不會改**：別人信裡的回信地址、掛載、筆記；別隻的 `S/kernel/ns` 裡寫 `mail <舊根>` 的，那隻再起時會起不來，要自己改那一行。
 - **本體裡記著自己舊路徑的**：mcp.json、a2a 設定、timer 的根再起時照新路徑重寫；`agent/save.json` 的 tools、hooks、llm、cwd_set、system 是讀回來照用的，寫著自己本體路徑的會留舊的；timer 清單裡指向自己的目標也是。
 - **eca 沒給 `--cwd` 的**：它的 cwd 就是本體，Claude Code 的對話夾跟 cwd 走，改名後會不出聲地用同一個 id 開一段新對話（舊的找不回來）。有給 `--cwd` 的接得回。

@@ -1,10 +1,10 @@
-# kerncalls.py: the calls a kernel answers (exec [--cwd] [--name] [--env], kill, add, rm, ls, start, sleep, wake, procs, mv) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
+# kerncalls.py: the calls a kernel answers (exec [--cwd] [--name] [--env], kill, add, rm, ls, start, sleep, wake, procs, rename) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
 import json, os, re, shutil
 
 import aoslib as L
 from aosreq import find
 import kernenv     # exec --env (kernel rule 36)
-import kernmv      # mv (kernel rule 37)
+import kernrename  # rename (kernel rule 37)
 
 NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
 NAME_OK = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # kernel rule 35: exec --name; ASCII only, so no "/", "." or ".."
@@ -18,7 +18,7 @@ def exec_of(target):
         return None, ': ' + L.cannot_run_why(target, os.environ)
 
 USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... <target> | kill <id> | add <target> | '
-         'rm [--kill] <id> | ls [-l] | start <id> | sleep <id> | wake <id> | procs <id> <argv...> | mv <id> <new id>')
+         'rm [--kill] <id> | ls [-l] | start <id> | sleep <id> | wake <id> | procs <id> <argv...> | rename <id> <new id>')
 
 
 class KernelCalls:
@@ -30,7 +30,7 @@ class KernelCalls:
 
     def hold(self, i, status=None):
         """Look the proc i up and mark it busy in one step under self.lock: a call on it (exec, start, wake, kill, sleep;
-        a kernel waking it) has not answered yet, and kernel mv counts it as running (kernel rule 37). -> its entry, or
+        a kernel waking it) has not answered yet, and kernel rename counts it as running (kernel rule 37). -> its entry, or
         None (no such proc; or not in that status). Every hold is followed by one release."""
         with self.lock:
             e = self.procs.get(i)
@@ -80,7 +80,7 @@ class KernelCalls:
                 pid_, taken = self.pick_id(a.name, target)
                 if not taken:
                     os.makedirs(os.path.join(self.pdir, pid_))
-                    # busy: no kernel mv until this call has answered (kernel rule 37)
+                    # busy: no kernel rename until this call has answered (kernel rule 37)
                     e = self.procs[pid_] = {'kind': 'exec', 'target': target, 'cwd': cwd, 'status': 'stopped',
                                             'popen': None, 'done': None, 'busy': 1, **({'env': env} if env else {})}
             if taken:
@@ -103,7 +103,7 @@ class KernelCalls:
             if len(rest) != 1:
                 raise L.UsageError(f'usage: kernel {sub} <id>')
             i = rest[0]
-            e = self.hold(i)      # looked up and marked busy at once: a kernel mv cannot rename it in between
+            e = self.hold(i)      # looked up and marked busy at once: a kernel rename cannot rename it in between
             if not e:
                 return self.fail(out, f'no proc "{i}"')
             try:
@@ -156,8 +156,8 @@ class KernelCalls:
                 out.write(f'({rest[0]} is {e["status"]}: nothing of it answers now; "kernel start {rest[0]}" runs it '
                           'again)\n')
             return rc
-        if sub == 'mv':
-            return kernmv.mv(self, rest, out)
+        if sub == 'rename':
+            return kernrename.rename(self, rest, out)
         raise L.UsageError(f'unknown command "{sub}" (nothing done); {USAGE}')     # kernel rule 10
 
     def pick_id(self, name, target):

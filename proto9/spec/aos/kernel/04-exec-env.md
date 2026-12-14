@@ -1,5 +1,5 @@
 aos kernel 第36條（exec --env：叫的人給target多幾個環境變數，跟著這隻proc）。
-← [入口 kernel.md](../kernel.md)｜上一份 [03-exec-name](03-exec-name.md)｜下一份 [05-mv](05-mv.md)
+← [入口 kernel.md](../kernel.md)｜上一份 [03-exec-name](03-exec-name.md)｜下一份 [05-rename](05-rename.md)
 
 ## exec --env
 

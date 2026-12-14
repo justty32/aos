@@ -84,7 +84,7 @@ aos read /tmp/K/kernel/procs/alice/agent/status     # 可讀檔：印出 agent �
 aos req /tmp/K kernel ls -l                       # alice TAB running TAB …/defs/alice
 aos req /tmp/K kernel kill alice; aos req /tmp/K kernel start alice   # 停了留著、再起接著原 history
 aos req /tmp/K kernel exec --name bob --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt "$(realpath defs/alice)"   # 12-14 --env：這隻起來時 env 多這個（可給好幾個），start／wake／kernel 再起都帶；值不進 log、ls
-aos req /tmp/K kernel kill bob; aos req /tmp/K kernel mv bob carol; aos req /tmp/K kernel start carol   # 12-14 改名：先停（kill 或 sleep），mv，再起
+aos req /tmp/K kernel kill bob; aos req /tmp/K kernel rename bob carol; aos req /tmp/K kernel start carol   # 12-14 改名：先停（kill 或 sleep），rename，再起
 ./layout-check /tmp/K                               # ok
 aos exec defs/alice agent ask hi       # 一次性（跑 defs/alice 的 .exec）
 ```
@@ -155,11 +155,11 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `aosserve.py` | `.sock` 收的那邊：讀第一行、跑 handler、送收尾；停止收新連線、結束進行中的呼叫並等它們 |
 | `aosdata.py` | 找檔規則與 role JSON、JSON Schema 小子集（`validate`）、讀 tooldef（`read_tooldef`、`TOOL_NAME`） |
 | `kernlib.py` | kernel 本身（`Kernel` 類別）：名冊、開 sock、起一隻 proc 與它結束時收尾、停（`shutdown` 設 `closed`：之後不再起 proc，`ext rm kernel` 收的時候也用它）、log；`kernel` 與 agent（agent 也是 kernel）共用 |
-| `kerncalls.py` | 12-09 從 `kernlib.py` 拆出來（三百行上限）：kernel 收到的呼叫 exec、kill、add、rm、ls、start、sleep、wake、procs、mv 與 `USAGE`，`Kernel` 的 mixin；12-14 起對一隻 proc 的 exec、start、wake、kill、sleep 在鎖裡查到就記「還沒回完」（`hold`／`release`），mv 看它 |
+| `kerncalls.py` | 12-09 從 `kernlib.py` 拆出來（三百行上限）：kernel 收到的呼叫 exec、kill、add、rm、ls、start、sleep、wake、procs、rename 與 `USAGE`，`Kernel` 的 mixin；12-14 起對一隻 proc 的 exec、start、wake、kill、sleep 在鎖裡查到就記「還沒回完」（`hold`／`release`），rename 看它 |
 | `kernenv.py` | 12-14（kernel 第36條）：`exec --env NAME=VALUE` 的檢查（名字只收英數與 `_`、不以數字開頭；值不能有換行；不收 `AOS_PROC_SELF`、`AOS_KERNEL`、`AOS_MT_BUSY`、`AOS_OBJ`、`AOS_OP`）；說明裡只寫名字、不寫值 |
-| `kernmv.py` | 12-14（kernel 第37條）：`kernel mv <id> <新名字>`：檢查、日誌 `K/kernel/mv.json`、搬本體（add 進來的只搬連結）、改名冊 |
-| `kernreg.py` | 12-14 從 `kernlib.py` 拆出來：名冊 `K/kernel/registry.json` 的寫（暫存檔一建出來就是 0600，因為名冊記著 `--env` 的值）與讀；kernel 起來讀名冊時把做到一半的 mv 補完或退回 |
-| `kernold.py` | 12-09：kernel 再起時看上次的 proc 還在不在（pid 與 env 的 `AOS_PROC_SELF`，或 `X/.sock` 還收連線），`kernlib` 起 proc 前用；12-14 加 `alive_under`：mv 前看舊本體底下還有沒有活著的（同上，再掃 `/proc` 看有沒有行程的 env 裡 `AOS_PROC_SELF`、`AOS_AGENT_SELF`、`AOS_KERNEL` 指在這個本體或它底下） |
+| `kernrename.py` | 12-14（kernel 第37條）：`kernel rename <id> <新名字>`：檢查、日誌 `K/kernel/rename.json`、搬本體（add 進來的只搬連結）、改名冊 |
+| `kernreg.py` | 12-14 從 `kernlib.py` 拆出來：名冊 `K/kernel/registry.json` 的寫（暫存檔一建出來就是 0600，因為名冊記著 `--env` 的值）與讀；kernel 起來讀名冊時把做到一半的 rename 補完或退回 |
+| `kernold.py` | 12-09：kernel 再起時看上次的 proc 還在不在（pid 與 env 的 `AOS_PROC_SELF`，或 `X/.sock` 還收連線），`kernlib` 起 proc 前用；12-14 加 `alive_under`：rename 前看舊本體底下還有沒有活著的（同上，再掃 `/proc` 看有沒有行程的 env 裡 `AOS_PROC_SELF`、`AOS_AGENT_SELF`、`AOS_KERNEL` 指在這個本體或它底下） |
 | `agent.py` | `Agent` 類別本身（狀態、status、警告、存檔與再起 `save.json`）、`run`（起成一隻跑著的 agent：開 sock、當 kernel、收 spool、發 started、開 timer、停）、`ask_once`（一次性 ask）；`agent-src` 只 import 它 |
 | `agentbase.py` | 大家共用的常數（內建事件、env 名、返回碼、逾時、timer／mail／compact 的設定）、行程 log、事件 id 檢查、ask／停的英文、`reply` 等小工具 |
 | `agentsrc.py` | 原始碼夾：`load_source` 讀預設（llm、system、tools/、hooks/），與 `hook ls`、`tools ls [-j]`、`tools get` 的列法 |
@@ -246,7 +246,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `tests/34g-mail-gate-eca.sh` | 第 34g 節（做法頁 004 第二層；34f 另有人用）：有畫面的 eca（第 21 節的替身 claude，從 `tests/21-round16.sh` 抽出來）——畫面裡人打字那一輪 `X/eca/busy` 在、agent 本身 idle：`hold` 信不說、`now` 信馬上投進畫面；那一輪 Stop 後記號拿掉、`eca_stop` 發出、留著的那封一則匯總、只說一次；a2a 那一輪不留記號；hook 單獨試（`/` 開頭不寫、StopFailure／SessionStart／Stop 拿掉）；超過 3 小時的記號、Esc 中斷過、畫面關了＝不算忙。context：對話檔最後一筆 46002（後面還有約 1 MB 別的行、一筆 subagent 的）超過 40000＝留、`X/log` 一行、`now` 照送、再轉閒同一批不再記、新一筆 1003 後匯總說出；壓過（compact_boundary）、沒有對話檔＝當沒超過；不是 eca 的看 `agent tokens` 的 `last.in`；鍵給 0＝規則檔不對 |
 | `tests/34n-kname.sh` | 第 34n 節（12-14，線 wsl-kname-1214，kernel 第35條）：`kernel exec --name`：給的名字就是 proc id（`ls`、根夾、`AOS_PROC_SELF`）、跟 `--cwd` 順序不拘、64 字可以；不合的名字（空、`.`、`..`、以 `-` `.` 開頭、含 `/`、空白、非 ASCII、65 字）與撞名（跑著、停著、add 進來的、`procs` 裡留著的夾）都失敗、沒留下東西、不加編號；不給 `--name` 照舊（basename、撞名加 `-2`） |
 | `tests/34o-kenv.sh` | 第 34o 節（12-14，線 kernel-env-mv-1214，kernel 第36條）：`kernel exec --env`：target 拿到（蓋過 kernel 自己的、好幾個、同名用後面的、空值、值裡再有 `=`；跟 `--cwd`、`--name` 順序不拘）；名字不合、沒有 `=`、值有換行、kernel 自己給的五個名字都失敗、什麼都不起、說明裡沒有值；`--env AOS_MTPP` 只進 target；名冊 0600（先放一個 0644 的暫存檔也一樣）、`ls -l` 不列；起來就結束的失敗說明、kernel 與 proc 的 log 都沒有值；start、wake、kernel 停了再起都帶同一組；kernel 底下的 kernel 一層層往下、agent 當 kernel 也往下傳 |
-| `tests/34p-kmv.sh` | 第 34p 節（12-14，線 kernel-env-mv-1214，kernel 第37條）：`kernel mv`：running 拒絕、停著與睡著的改成（本體整個搬：log、starts；target、`--cwd`、`--env`、狀態照舊；睡著的改名後 kernel 再起照新名字叫醒）；找不到、名字不合（10 種）、新舊同名、撞名（跑著、停著、add 進來的、`procs` 裡留著的夾）、參數數目不對都拒絕、什麼都沒改；add 進來的只改連結；舊本體底下還有活著的（env 指著它的行程、被 kill -9 的 kernel 底下還在跑的）拒絕、收掉就改成，底下的 proc 跟著過去、再起照新根起；agent 當 kernel 時也收 mv、改名後歷史還在；還有呼叫沒回完的拒絕（在行程內測）；做到一半 kernel 死了（手放日誌）再起時補完、退回、已做完的只拿掉日誌 |
+| `tests/34p-krename.sh` | 第 34p 節（12-14，線 kernel-env-mv-1214，kernel 第37條）：`kernel rename`：running 拒絕、停著與睡著的改成（本體整個搬：log、starts；target、`--cwd`、`--env`、狀態照舊；睡著的改名後 kernel 再起照新名字叫醒）；找不到、名字不合（10 種）、新舊同名、撞名（跑著、停著、add 進來的、`procs` 裡留著的夾）、參數數目不對都拒絕、什麼都沒改；add 進來的只改連結；舊本體底下還有活著的（env 指著它的行程、被 kill -9 的 kernel 底下還在跑的）拒絕、收掉就改成，底下的 proc 跟著過去、再起照新根起；agent 當 kernel 時也收 rename、改名後歷史還在；還有呼叫沒回完的拒絕（在行程內測）；做到一半 kernel 死了（手放日誌）再起時補完、退回、已做完的只拿掉日誌 |
 | `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
 | `tests/22b-usage.sh` | 第 22b 節（12-12，原話第 431 段，`run.sh` 接在第 22 節後面 source）：`eca-usage` 與 `ecausage.parse_usage`：兩窗、三窗含 "Current session"、0%／100%、沒有任何窗；替身 claude 畫面（框、`❯`、raw 讀鍵、`/usage`＋Enter 出面板、Escape 關）上讀到、各種拒絕（沒 agent、不是 eca、codex、畫面沒開、agent 忙、畫面有 esc to interrupt、輸入框有字、eca-a2a 的一輪沒完）都一個鍵沒送、同時有人打字時退回不按 Enter、沒面板與讀不到窗回 4；全節沒有一句送到模型 |
 | `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
@@ -270,7 +270,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | 規範（版號） | 在哪做 | run.sh 節 | 沒做、沒測的 |
 |---|---|---|---|
 | [base](../../spec/aos/base.md) 0.4.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第3條a 帶空白的參數寫成 JSON 字串〔第十七輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`、`aospath.py`（請求與找 metatable 在 `proto9/aos/`）、`layout-check`；出廠定義夾的 `.aosm` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
-| [kernel](../../spec/aos/kernel.md) 0.3.1（agent 也是 kernel 搬成擴充 as-kernel 0.1.0；12-09 起看原始碼夾的清單，第 299 段） | `kernlib.py`、`kerncalls.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py`。12-14 起 `exec --name <名字>`（kernel 0.8.0 第35條，線 wsl-kname-1214）：proc id 就用給的名字；名字只收英數與 `_` `-` `.`、不以 `-` `.` 開頭、最長 64，不合或已經有同名的（含停著的、add 進來的、`K/kernel/procs` 裡留著的夾）都失敗、什麼都不起、不加編號。同日 `exec --env NAME=VALUE`（kernel 0.9.0 第36條，線 kernel-env-mv-1214，`kernenv.py`）：跟著這隻 proc，start、wake、kernel 再起都帶，值不進 log、失敗說明、`ls`，名冊 0600；`mv <id> <新名字>`（第37條，`kernmv.py`）：只改停著、睡著的，add 進來的只改連結，做到一半 kernel 死了再起時補完或退回 | 2、14、15.1、34n、34o、34p | `mv` 的「還有呼叫沒回完」只在行程內測（從外面打不中那個空檔） |
+| [kernel](../../spec/aos/kernel.md) 0.3.1（agent 也是 kernel 搬成擴充 as-kernel 0.1.0；12-09 起看原始碼夾的清單，第 299 段） | `kernlib.py`、`kerncalls.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py`。12-14 起 `exec --name <名字>`（kernel 0.8.0 第35條，線 wsl-kname-1214）：proc id 就用給的名字；名字只收英數與 `_` `-` `.`、不以 `-` `.` 開頭、最長 64，不合或已經有同名的（含停著的、add 進來的、`K/kernel/procs` 裡留著的夾）都失敗、什麼都不起、不加編號。同日 `exec --env NAME=VALUE`（kernel 0.9.0 第36條，線 kernel-env-mv-1214，`kernenv.py`）：跟著這隻 proc，start、wake、kernel 再起都帶，值不進 log、失敗說明、`ls`，名冊 0600；`rename <id> <新名字>`（kernel 0.10.0 第37條，`kernrename.py`）：只改停著、睡著的，add 進來的只改連結，做到一半 kernel 死了再起時補完或退回 | 2、14、15.1、34n、34o、34p | `rename` 的「還有呼叫沒回完」只在行程內測（從外面打不中那個空檔） |
 | [proc](../../spec/aos/proc.md) 0.4.1 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
 | [hook](../../spec/aos/hook.md) 0.1.0 | agent 這邊 `agenthook.py`；llm kernel 這邊 `llm-kernel` | 10、15.4、17.9～17.11 | 第 13 條（同時是 agent 和 llm kernel 的物件）：原型沒有這種物件，沒測到（洞 143） |
 | [llm](../../spec/aos/llm.md) 0.1.1 | `agentround.py`（叫 llm、擱著）、`fake-llm`、`llm/litellm` | 8、8a、8c、8b、15.5；real.sh | |

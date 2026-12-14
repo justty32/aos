@@ -1,4 +1,4 @@
-# kernold.py: is a proc of an earlier kernel run still alive on its root? (user 12-09 paragraph 295: a kernel started again starts the procs it lost when it was cut off, but never a second one on the same root) -- used by kernlib.Kernel.launch; and is anything alive under a root at all (kernel rule 37: kernel mv leaves such a root as it is), used by kernmv.py.
+# kernold.py: is a proc of an earlier kernel run still alive on its root? (user 12-09 paragraph 295: a kernel started again starts the procs it lost when it was cut off, but never a second one on the same root) -- used by kernlib.Kernel.launch; and is anything alive under a root at all (kernel rule 37: kernel rename leaves such a root as it is), used by kernrename.py.
 import os
 import socket
 

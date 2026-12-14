@@ -1,8 +1,8 @@
-# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel mv cut off half-way (K/kernel/mv.json, kernel rule 37) finished or undone then.
+# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel rename cut off half-way (K/kernel/rename.json, kernel rule 37) finished or undone then.
 import json, os
 
 KEPT = ('kind', 'target', 'cwd', 'status')
-JOURNAL = 'mv.json'      # K/kernel/mv.json: {"from": old id, "to": new id} while a kernel mv is under way
+JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
 
 
 def write_private(path, text):
@@ -31,8 +31,8 @@ def save(k):
 
 
 def load(k):
-    """Read the registry back into k.procs (a new kernel, nothing running yet); a mv cut off half-way is finished or
-    undone first (finish_mv), and the registry written again if that changed it."""
+    """Read the registry back into k.procs (a new kernel, nothing running yet); a rename cut off half-way is finished or
+    undone first (finish_rename), and the registry written again if that changed it."""
     try:
         with open(k.reg) as fh:
             d = json.load(fh)
@@ -44,12 +44,12 @@ def load(k):
             e['status'] = 'sleeping'       # user 12-09 paragraph 295: it starts again, with the sleeping ones
             k.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
         k.procs[i] = e
-    if finish_mv(k):
+    if finish_rename(k):
         save(k)
 
 
-def finish_mv(k):
-    """kernel rule 37: a mv the kernel did not finish (it died between the steps: journal, rename the root, registry,
+def finish_rename(k):
+    """kernel rule 37: a rename the kernel did not finish (it died between the steps: journal, rename the root, registry,
     journal gone). Never both names, never neither: the root moved -> the registry follows it (finished); the root did not
     move -> nothing changed (undone). -> True when k.procs changed."""
     j = os.path.join(k.dir, JOURNAL)
@@ -68,11 +68,11 @@ def finish_mv(k):
         if pb and not pa:
             k.procs[b] = k.procs.pop(a)
             changed = True
-            k.log(f'mv {a} {b} was cut off after its root was moved: finished (the registry now says {b})')
+            k.log(f'rename {a} {b} was cut off after its root was moved: finished (the registry now says {b})')
         elif pa and not pb:
-            k.log(f'mv {a} {b} was cut off before its root was moved: undone (it is still {a})')
+            k.log(f'rename {a} {b} was cut off before its root was moved: undone (it is still {a})')
         else:
-            k.log(f'mv {a} {b} was cut off and both or neither of {a}, {b} are in {k.pdir}: left as it is (still {a})')
+            k.log(f'rename {a} {b} was cut off and both or neither of {a}, {b} are in {k.pdir}: left as it is (still {a})')
     os.unlink(j)
     return changed
 

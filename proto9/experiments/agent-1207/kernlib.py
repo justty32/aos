@@ -1,9 +1,9 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; mv: kernmv.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there.
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; rename: kernrename.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there.
 import os, signal, subprocess, threading, time
 
 import aoslib as L
 import kernold
-import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) and a kernel mv cut off half-way
+import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) and a kernel rename cut off half-way
 import kernns      # a proc shut in by a namespace: S/kernel/ns (line alt-ns-1212)
 import kernfd      # nothing inside a proc's root is followed (line alt-ns-1212b)
 from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mixin); USAGE: `kernel` prints it too
@@ -95,7 +95,7 @@ class Kernel(KernelCalls):
         out.write(L.err_text(f'kernel {self.K}: {msg}'))
         return rc
 
-    # ----- the registry (stopped procs are kept, kernel v0.1.4): kernreg.py (0600; a mv cut off half-way) -----
+    # ----- the registry (stopped procs are kept, kernel v0.1.4): kernreg.py (0600; a rename cut off half-way) -----
     def save(self):
         kernreg.save(self)
 
@@ -115,7 +115,7 @@ class Kernel(KernelCalls):
         with self.lock:
             ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
         for i in ids:
-            e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel mv may have come first)
+            e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel rename may have come first)
             if not e:
                 continue
             try:
