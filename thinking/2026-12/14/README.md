@@ -22,3 +22,4 @@
 | [p9-sleep-1214](p9-sleep-1214/README.md) | 特殊 sleep（第 665、669 段）：30 秒內照睡、30～600 秒可被叫醒、超過不睡改用 timer；遮 PATH、hook、提示三層；計畫審過（十條必修），還沒施工 |
 | [p9ft-1214](p9ft-1214/README.md) | p9ft 單一 --view 時不要頂層夾、途中加的 view 叫 @-名字（第 670、671 段；--notop 作廢）；第二輪計畫審過，補丁等換完版才套 |
 | [aos9-hire-rm-1214](aos9-hire-rm-1214/README.md) | 刪 aos9-hire、aos9-space 不連進 bin（第 673、674 段）：補丁做好沒落地，還差 test-status.sh、test-switch.sh、一條連結；之後盤點 home/bin 14 支 |
+| [原話瘦身-1214](原話瘦身-1214.md) | 原話刪掉沒有思想價值的 198 段（第 682 段）：467 段剩 269 段、段號不重編；刪除清單、各段理由、五行準則；兩份空掉的分件刪檔，quotes check 改成允許空號 |

@@ -1,4 +1,4 @@
-"""check: look over all the quotes for duplicate, missing or out-of-order segment numbers (a 第 N 段補 is a supplement to segment N, not a duplicate), a table in the entry that does not match the parts, broken navigation lines, and parts written past 10240 bytes; reports, never changes anything."""
+"""check: look over all the quotes for duplicate or out-of-order segment numbers (a 第 N 段補 is a supplement to segment N, not a duplicate; numbers left empty by segments taken out are allowed, only noted), a table in the entry that does not match the parts, broken navigation lines, and parts written past 10240 bytes; reports, never changes anything."""
 import re
 
 from .store import LIMIT, PART_RE
@@ -24,15 +24,14 @@ def check(q):
     for x in q.orphans:
         probs.append("supplement: 第 %d 段補 at %s:%d, but there is no segment %d" % (x.n, x.file, x.line, x.n))
     nums = sorted(seen)
-    for a, b in zip(nums, nums[1:]):
-        if b - a > 1:
-            gap = "%d" % (a + 1) if b - a == 2 else "%d-%d" % (a + 1, b - 1)
-            probs.append("gap: no segment %s (between %d at %s:%d and %d at %s:%d)" % (gap, a, seen[a].file, seen[a].line, b, seen[b].file, seen[b].line))
+    empty = nums[-1] - nums[0] + 1 - len(nums) if nums else 0
+    if empty:                                      # segments taken out leave their numbers empty (never renumbered): allowed
+        notes.append("note: %d numbers between segment %d and %d hold no segment (taken out; allowed)" % (empty, nums[0], nums[-1]))
     for i, p in enumerate(q.parts):
         if not p.segments:
             probs.append("empty: %s holds no segment" % p.name)
-        elif p.segments[0].n != p.start:
-            probs.append("name: %s starts with segment %d, not %d" % (p.name, p.segments[0].n, p.start))
+        elif p.segments[0].n < p.start:            # above the name's number is fine: the first segments were taken out
+            probs.append("name: %s starts with segment %d, below %d" % (p.name, p.segments[0].n, p.start))
         probs.extend(_nav(q.parts, i))
         probs.extend(_size(p, notes))
     probs.extend(_table(q))
