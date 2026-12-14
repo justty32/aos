@@ -1,10 +1,11 @@
-# kerncalls.py: the calls a kernel answers (exec, kill, add, rm, ls, start, sleep, wake, procs) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
-import os, shutil
+# kerncalls.py: the calls a kernel answers (exec [--cwd] [--name], kill, add, rm, ls, start, sleep, wake, procs) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
+import json, os, re, shutil
 
 import aoslib as L
 from aosreq import find
 
 NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
+NAME_OK = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # kernel rule 35: exec --name; ASCII only, so no "/", "." or ".."
 
 
 def exec_of(target):
@@ -14,8 +15,8 @@ def exec_of(target):
     except L.MtppError:
         return None, ': ' + L.cannot_run_why(target, os.environ)
 
-USAGE = ('usage: kernel exec [--cwd <abs>] <target> | kill <id> | add <target> | rm [--kill] <id> | ls [-l] | start <id> | '
-         'sleep <id> | wake <id> | procs <id> <argv...>')
+USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] <target> | kill <id> | add <target> | rm [--kill] <id> | ls [-l] | '
+         'start <id> | sleep <id> | wake <id> | procs <id> <argv...>')
 
 
 class KernelCalls:
@@ -32,6 +33,7 @@ class KernelCalls:
         if sub == 'exec':
             p = L.AP('kernel exec')
             p.add_argument('--cwd')
+            p.add_argument('--name')
             p.add_argument('target')
             a = p.parse_args(rest)
             bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
@@ -45,15 +47,22 @@ class KernelCalls:
                 cwd = os.path.normpath(a.cwd)
                 if not os.path.isdir(cwd):
                     return self.fail(out, f'kernel exec --cwd: {cwd} is not a folder')
+            if a.name is not None and not NAME_OK.fullmatch(a.name):
+                return self.fail(out, f'kernel exec --name: {json.dumps(a.name)} is not a name this kernel takes (kernel '
+                                      'rule 35): ASCII letters, digits, "_", "-" and "." only, not starting with "-" or ".", '
+                                      '1 to 64 of them; nothing was started')
             target = os.path.normpath(a.target)
             m, why = exec_of(target)
             if not m:
                 return self.fail(out, NOT_RUN.format(t=target) + why)
             with self.lock:
-                pid_ = self.new_id(os.path.basename(target.rstrip('/')))
-                os.makedirs(os.path.join(self.pdir, pid_))
-                self.procs[pid_] = {'kind': 'exec', 'target': target, 'cwd': cwd, 'status': 'stopped', 'popen': None,
-                                    'done': None}
+                pid_, taken = self.pick_id(a.name, target)
+                if not taken:
+                    os.makedirs(os.path.join(self.pdir, pid_))
+                    self.procs[pid_] = {'kind': 'exec', 'target': target, 'cwd': cwd, 'status': 'stopped', 'popen': None,
+                                        'done': None}
+            if taken:
+                return self.fail(out, taken)
             rc, msg = self.launch(pid_)
             if rc:      # kernel rule 27: it does not count as started -- no id, not in ls (its root goes too)
                 with self.lock:
@@ -118,6 +127,21 @@ class KernelCalls:
                           'again)\n')
             return rc
         raise L.UsageError(f'unknown command "{sub}" (nothing done); {USAGE}')     # kernel rule 10
+
+    def pick_id(self, name, target):
+        """(id, why) for exec, under self.lock: no --name -> new_id(the basename), as before; --name N (kernel rule 35)
+        -> N, or why (English) when a proc N is there already or K/kernel/procs/N is: a name given is never numbered."""
+        if name is None:
+            return self.new_id(os.path.basename(target.rstrip('/'))), ''
+        if name in self.procs:
+            e = self.procs[name]
+            st = 'added' if e['kind'] == 'add' else e['status']
+            return name, (f'kernel exec --name: there is a proc "{name}" already ({st}); nothing '
+                          'was started. A name given is used as it is, never numbered: pick another, or rm that one first')
+        if os.path.lexists(os.path.join(self.pdir, name)):
+            return name, (f'kernel exec --name: {os.path.join(self.pdir, name)} is there already (not a proc of this '
+                          'kernel); nothing was started')
+        return name, ''
 
     def c_start(self, i, e, out):
         if e['kind'] != 'exec':

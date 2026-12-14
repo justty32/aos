@@ -50,6 +50,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第32條 | UA v0.1.8 第3條 |
 | 第33條 | UA v0.1.8「agent也是kernel…它起的proc一樣照這條收」 |
 | 第34條 | 第 297 段；照原型 `kernel`、`defs/kernel/`（`tests/28-kernkern.sh`）。log 由上一層接、AOS_KERNEL 是自己、答 proc 的必答呼叫，都是第4、27～29條與proc 第4條本來的規定，只是寫明（見還開著的第5項） |
+| 第35條 | 使用者 12-14 在畫面上要派人給 kernel exec 加 --name（原話還沒記段號，記上後這裡換成段號）；起因是他前一句問剛起出來的那隻能不能自己取名（用 `kernel exec --cwd … $AOS_HOME/src/eca-claude` 起出來只能叫 eca-claude）。新分件 [03-exec-name](../kernel/03-exec-name.md)。名字的字（英文字母、數字、_ - .，不以 - 或 . 開頭，最長 64，不能空）、撞名就失敗不加編號、什麼都不起、跟 --cwd 順序不拘，是派工的窗口定的、線 wsl-kname-1214 照原型 `kerncalls.py` 寫的，使用者沒逐條裁 |
 
 ### 檔頭的需要
 

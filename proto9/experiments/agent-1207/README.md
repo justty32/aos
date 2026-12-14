@@ -77,7 +77,7 @@ W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/web
 ```sh
 ./kernel /tmp/K &                                   # 起一個 kernel
 export PATH=$PWD/../../aos:$PATH                    # aos 指令在 proto9/aos/
-aos req /tmp/K kernel exec "$(realpath defs/alice)" # 印 alice（只收絕對路徑；--cwd <絕對路徑> 可選）
+aos req /tmp/K kernel exec "$(realpath defs/alice)" # 印 alice（只收絕對路徑；--cwd <絕對路徑>、--name <名字> 可選）
 aos req /tmp/K/kernel/procs/alice agent ask 'use add {"a": 2, "b": 3}'
 aos req /tmp/K/kernel/procs/alice agent ask --image "$(realpath a.png)" '這是什麼'   # 12-11 給圖：只收絕對路徑，可重複；腦不收圖回 3（見下）
 aos read /tmp/K/kernel/procs/alice/agent/status     # 可讀檔：印出 agent 的狀態
@@ -239,6 +239,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `tests/34c-ext-rm.sh` | 第 34c 節（12-12 補 rm，第 417、418 段，線 p9-extrm-impl-1212）：`X ext rm kernel`（pid 不變、子 agent 記 sleeping、`X/kernel/` 留著沒有 sock、`X kernel ls`／`exec` 回 2、四鍵、`AOS_KERNEL` 回上一層、`ext add kernel` 叫醒、停了再起不是 kernel）、`rm agent`／`eca`／不認得／沒帶的返回碼、goal 連目標清掉、四鍵的 original／added／deleted、停著手改進 `ext` 的也補 deleted、tools-call／compact／llm-self／eca-a2a 的拿掉、meta.json 寫壞、單純的 kernel 與正在停回 1、少名字多名字回 2 |
 | `tests/34e-mail-gate.sh` | 第 34e 節（12-12 原話第 472、473 段，做法頁 004 第一層；不用 41 是因為 `run-webchat.sh` 收 35～49；34e.10～18 是收信入口，34e.19 是 12-13 寄件人自己投遞：reply_to 指到假夾不跑、R 底下的連結拒、`/etc` 拒、spool 滿、2 MiB 不進 spool、退路跑著／停著與那一行、被關的不走退路、注入字照包、逾時與截短不說 not sent、對方忙）：`builtin/mail_gate`：沒有規則檔閒著收信＝跟旁邊一隻 `mail_notify` 同一句、同一個 `--from`；忙時三封、一封忙時讀掉→轉閒只有一則匯總列兩封、匯總那一輪結束不再說；沒未讀不說；`drop` 哪則通知都沒有但 `mail ls` 有；`now`（status 陣列、title glob）忙時也馬上說；規則檔不是 JSON、型別不對＝當沒有、`X/log` 各一行、不漏；`S/agent/mail-gate.json` 與範本掛法；再起時 `unread` 走匯總 |
 | `tests/34g-mail-gate-eca.sh` | 第 34g 節（做法頁 004 第二層；34f 另有人用）：有畫面的 eca（第 21 節的替身 claude，從 `tests/21-round16.sh` 抽出來）——畫面裡人打字那一輪 `X/eca/busy` 在、agent 本身 idle：`hold` 信不說、`now` 信馬上投進畫面；那一輪 Stop 後記號拿掉、`eca_stop` 發出、留著的那封一則匯總、只說一次；a2a 那一輪不留記號；hook 單獨試（`/` 開頭不寫、StopFailure／SessionStart／Stop 拿掉）；超過 3 小時的記號、Esc 中斷過、畫面關了＝不算忙。context：對話檔最後一筆 46002（後面還有約 1 MB 別的行、一筆 subagent 的）超過 40000＝留、`X/log` 一行、`now` 照送、再轉閒同一批不再記、新一筆 1003 後匯總說出；壓過（compact_boundary）、沒有對話檔＝當沒超過；不是 eca 的看 `agent tokens` 的 `last.in`；鍵給 0＝規則檔不對 |
+| `tests/34n-kname.sh` | 第 34n 節（12-14，線 wsl-kname-1214，kernel 第35條）：`kernel exec --name`：給的名字就是 proc id（`ls`、根夾、`AOS_PROC_SELF`）、跟 `--cwd` 順序不拘、64 字可以；不合的名字（空、`.`、`..`、以 `-` `.` 開頭、含 `/`、空白、非 ASCII、65 字）與撞名（跑著、停著、add 進來的、`procs` 裡留著的夾）都失敗、沒留下東西、不加編號；不給 `--name` 照舊（basename、撞名加 `-2`） |
 | `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
 | `tests/22b-usage.sh` | 第 22b 節（12-12，原話第 431 段，`run.sh` 接在第 22 節後面 source）：`eca-usage` 與 `ecausage.parse_usage`：兩窗、三窗含 "Current session"、0%／100%、沒有任何窗；替身 claude 畫面（框、`❯`、raw 讀鍵、`/usage`＋Enter 出面板、Escape 關）上讀到、各種拒絕（沒 agent、不是 eca、codex、畫面沒開、agent 忙、畫面有 esc to interrupt、輸入框有字、eca-a2a 的一輪沒完）都一個鍵沒送、同時有人打字時退回不按 Enter、沒面板與讀不到窗回 4；全節沒有一句送到模型 |
 | `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
@@ -262,7 +263,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | 規範（版號） | 在哪做 | run.sh 節 | 沒做、沒測的 |
 |---|---|---|---|
 | [base](../../spec/aos/base.md) 0.4.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第3條a 帶空白的參數寫成 JSON 字串〔第十七輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`、`aospath.py`（請求與找 metatable 在 `proto9/aos/`）、`layout-check`；出廠定義夾的 `.aosm` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
-| [kernel](../../spec/aos/kernel.md) 0.3.1（agent 也是 kernel 搬成擴充 as-kernel 0.1.0；12-09 起看原始碼夾的清單，第 299 段） | `kernlib.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py` | 2、14、15.1 | |
+| [kernel](../../spec/aos/kernel.md) 0.3.1（agent 也是 kernel 搬成擴充 as-kernel 0.1.0；12-09 起看原始碼夾的清單，第 299 段） | `kernlib.py`、`kerncalls.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py`。12-14 起 `exec --name <名字>`（kernel 0.8.0 第35條，線 wsl-kname-1214）：proc id 就用給的名字；名字只收英數與 `_` `-` `.`、不以 `-` `.` 開頭、最長 64，不合或已經有同名的（含停著的、add 進來的、`K/kernel/procs` 裡留著的夾）都失敗、什麼都不起、不加編號 | 2、14、15.1、34n | |
 | [proc](../../spec/aos/proc.md) 0.4.1 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
 | [hook](../../spec/aos/hook.md) 0.1.0 | agent 這邊 `agenthook.py`；llm kernel 這邊 `llm-kernel` | 10、15.4、17.9～17.11 | 第 13 條（同時是 agent 和 llm kernel 的物件）：原型沒有這種物件，沒測到（洞 143） |
 | [llm](../../spec/aos/llm.md) 0.1.1 | `agentround.py`（叫 llm、擱著）、`fake-llm`、`llm/litellm` | 8、8a、8c、8b、15.5；real.sh | |
