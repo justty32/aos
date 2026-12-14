@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# tooldef: one small program that is the concept, the spec and a base implementation of "a tool" at once (a sketch for thinking/2026-12/14; not installed, not the real checker).
+"""CONCEPT  A tool is a function an agent can call. It describes itself and it can be run.
+SPEC     X is a tool when
+           X is a folder:  X/tooldef.json holds the description and X/.exec is an executable file;
+           X is a file:    X is executable and `X tooldef` prints the description.
+         The description is one JSON object: "name" (1-64 of A-Z a-z 0-9 _ -), "description" (string),
+         "inputSchema" (object).
+USE      tooldef PATH      check PATH (write it with a "/"): line 1 "ok", exit 0 = fits;
+                           "PATH: reason" lines, exit 1 = does not fit; "error: ...", exit 2 = cannot tell
+         tooldef tooldef   print this program's own description (so it is a tool itself)
+         tooldef           run as a tool: JSON {"target": PATH} on stdin, the answer on stdout
+         tooldef --help    print this text"""
+import json, os, re, subprocess, sys
+
+ME = {"name": "tooldef_check", "description": "Tell whether the object at target is a tool.",
+      "inputSchema": {"type": "object", "properties": {"target": {"type": "string"}}, "required": ["target"]}}
+
+
+def describe(x):
+    """the description object of x, or raise ValueError(reason)"""
+    if os.path.isdir(x):
+        if not os.access(x + "/.exec", os.X_OK): raise ValueError("no executable .exec")
+        try: text = open(x + "/tooldef.json", encoding="utf-8").read()
+        except OSError: raise ValueError("no tooldef.json")
+    elif os.path.isfile(x) and os.access(x, os.X_OK):
+        text = subprocess.run([x, "tooldef"], stdin=subprocess.DEVNULL, capture_output=True, timeout=2).stdout.decode()
+    else:
+        raise ValueError("missing" if not os.path.lexists(x) else "not a folder and not an executable file")
+    try: d = json.loads(text)
+    except ValueError: raise ValueError("the description is not JSON")
+    if not isinstance(d, dict): raise ValueError("the description is not a JSON object")
+    if not (isinstance(d.get("name"), str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", d["name"])): raise ValueError("bad name")
+    if not isinstance(d.get("description"), str): raise ValueError("description is not a string")
+    if not isinstance(d.get("inputSchema"), dict): raise ValueError("inputSchema is not an object")
+    return d
+
+
+def check(x):
+    try: describe(x)
+    except ValueError as e: print("%s: %s" % (x, e)); return 1
+    except (OSError, subprocess.TimeoutExpired) as e: print("error: tooldef: cannot tell about %s: %s" % (x, e)); return 2
+    print("ok"); return 0
+
+
+def main(argv):
+    if argv in (["-h"], ["--help"]): print(__doc__); return 0
+    if argv == ["tooldef"]: print(json.dumps(ME)); return 0          # the implementation: it describes itself
+    if not argv:                                                     # the implementation: it runs as a tool
+        try: target = json.load(sys.stdin)["target"]
+        except (ValueError, KeyError, TypeError): print("error: tooldef: want JSON {\"target\": PATH} on stdin"); return 2
+        return check(target)
+    if len(argv) == 1 and "/" in argv[0]: return check(argv[0])      # the spec: tooldef PATH
+    print("error: tooldef: usage: tooldef PATH (with a \"/\") | tooldef tooldef | tooldef --help"); return 2
+
+
+sys.exit(main(sys.argv[1:]))
