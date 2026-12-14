@@ -60,3 +60,7 @@
 - 15:50　他放行（第 665 段）：wca、p9ft 派人做；16:50 推完他換版；派人調查遮蔽 sleep。派了三條線（見現況）。第 666 段「這兩句不要記進原話」。
 - 15:53　他（第 667 段）：刪 wf/ws 底下所有東西、整理我的 Claude memory、對 wf/ 走重構拆檔加 tidy。派 sonnet 刪（187 個進版控、75 個沒進版控的 temp），留三樣在用的；交 `955771ca5`（第一次交被 index 生成器擋：`DescMissing wf/ws/`，補一行 README 才過）。派 p9ft 審查、wf-tidy 隊長。
 - 15:57　他（第 668 段）：派人想「公司要小而扁平、員工萬能、一個 Claude Code session 就是好員工」，再派人想 Claude Code 原生 memory／skill 怎麼用在 aos、wf/ 能不能縮。各派一隻 fable 發想（只寫 thinking 一個檔）。選項框兩題他答了（見現況）。
+- 16:00　sleep 調查交回並交件（`1182692cc`）：卡的是「背景指令活得比 `claude -p` 那一輪久」，遮蔽 sleep 擋不住；推薦起 `claude -p` 時加 `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`＋收一輪不留孤兒——**要他說做才派**。p9ft 審查通過（`--notop`）。
+- 16:04　「小而扁平的公司」發想交件（`8d50a029c`）。
+- 16:12　**p9ft `--notop` 在副本做完**（p9ft 120/0、test-switch-p9ft 22/0，真 FUSE 掛過）：補丁 `/tmp/claude-1000/s/704083171258/scratchpad/p9ft/notop.patch`（`git apply --check` 過，**還沒套**）。**等他換完版**（`/tmp/aos9-switch/` 最新 log 有 `== done`）再 `git apply`、交件（訊息：p9ft 加 --notop…線 p9ft-1214）。順手兩處沒改：`proto9/install/README.md` 第 272 行「19／0」→ 22／0；notop 掛著時再 `up` 的提示會叫人用 `p9ft.sh view`（不適用）。
+- 16:17　「原生 skill／memory 接手 wf」發想交件。最該先試：`CLAUDE.md` import AGENTS.md 與 user.md＋兩個薄殼 skill；要問他：09-30「不寫自動記憶」還算不算數。都等他說。
