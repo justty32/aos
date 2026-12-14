@@ -1,4 +1,4 @@
-這夾是 webchat proc 的「頁面那半」：Tampermonkey 腳本 `maigpt.user.js`，加上照真頁面結構做的假聊天網頁。webchat proc 本身（W）在 [agent-1207](../agent-1207/README.md)。
+這夾是 webchat proc 的「頁面那半」：Tampermonkey 腳本 `maigpt.user.js`。webchat proc 本身（W）在 [agent-1207](../agent-1207/README.md)。
 
 # maigpt-1209：MaiGPT 的頁面那半（webchat proc 的分頁腳本）
 
@@ -22,7 +22,6 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 | `maigpt.user.js` | Tampermonkey 腳本（0.3.4）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
 | `真頁面DOM-1209.md` | 真頁面 12-09 的 HTML 事實（選擇器、答完的記號、網址、刪對話、模型、上傳檔案），頁面改版時拿來對 |
 | `only-from-hook` | 可選的 before_call／before_send 擋人 hook：`--from` 不在 `<hook 檔>.allow` 裡就擋 |
-| `fake-chat.html`、`fake-env.js`（`<head>` 最前面：假瀏覽器那層，並在腳本該跑的時間點插入腳本）、`fake-chat.js`、`fake-chat-side.js`、`fake-config.js`、`gm-shim.js` | 測試用：照真頁面結構做的假聊天頁（選擇器跟真的一樣；有側欄、新對話、所有對話頁、刪除選單、反問面板）、測試時疊在 `CONFIG` 上的幾格（W 的埠、短一點的等待）、在無頭瀏覽器裡代替 Tampermonkey 的幾個函式 |
 
 ## 他本人要做的（安裝，短）
 
@@ -44,8 +43,6 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
    - **U3（Windows 通不通）**：在 **Windows 的 Chrome** 網址列打 `http://127.0.0.1:41319/status`。該看到一行 JSON 錯誤 `{"error": "missing or wrong X-Aos-Bridge header"}`（403）。看到這行＝Windows 的 Chrome 連得到 WSL 的 127.0.0.1；打不開、連線被拒＝不通。這台 WSL 用的是 **mirrored 網路**（Windows 與 WSL 共用 127.0.0.1），理論上通；**通不通要實測，沒人試過**。在 WSL 裡 `curl` 只證明 WSL 自己連得到自己。
    - 腳本接上：WSL 裡 `aos req $W webchat status` 印 `idle`（腳本來要事做了才會）。
 6. 叫它：`aos req $W webchat send -t 120 '只回一個字：好'`（開新對話、送一句、印回答、對話留著，最後印那段的 id）；`aos req $W webchat ls`、`aos req $W webchat rm c1`。起一隻 wca、讓 agent 用它：原始碼夾範本在 [agent-1207 的 README](../agent-1207/README.md)（`agent/llm` 寫 `webchat-llm <W 的絕對路徑>`）。要再擋失手：`aos req $W webchat hook before_send add -b <hook 檔>`，hook 檔可用 `only-from-hook`（`cp only-from-hook ~/wc-hook && echo <那隻 agent 的名字> > ~/wc-hook.allow`）。
-
-不想一開始就碰公司網站，可以先試 WSL 連不連得到：`python3 -m http.server --bind 127.0.0.1 8800 -d proto9/experiments/maigpt-1209`，Tampermonkey 另建一份腳本、整份貼 `maigpt.user.js`，`@match` 改成 `http://127.0.0.1:8800/fake-chat.html*`，`CONFIG` 底下（`// ==/CONFIG==` 那行後面）貼上 `fake-config.js` 的內容、把 `WEBCHAT-PORT` 換成 41319、`TEST-OVERRIDES` 換成 `{}`；開 `http://127.0.0.1:8800/fake-chat.html#aos`，照第 5 步看。
 
 ### 實機驗證時的 U1～U5（施工計劃第五節的「使用者本人的一次性準備」）
 
@@ -113,16 +110,16 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
   - hidden 時不拿舊框：`openNewChat` 等不到新框，只有 `visibilityState === 'visible'` 才退回用舊框；hidden 直接回 notsent，訊息帶 tab hidden、page frames 的模式與包到的 rAF 是否是我們的。
   - 確認包到的是頁面真的在用的 rAF：DOMContentLoaded 後（`up in this tab` 那行）與 load 後約 5 秒各檢查一次 `W.requestAnimationFrame === 我們裝的那個`，寫進 W/log；`frames: null` 時寫 `page frames left alone`。
   - `sendJob` 在 `quiet()` 之後、按送出之前再查一次輸入框（重抓）與送出鍵；不成立再填一次，還不成立回 notsent（此時還沒送出）。
-  - `CONFIG.newChatBy: 'address'` 仍是開關（不點鈕，讓分頁載入 `homeUrl`，W 把工作交回來 resumed 再填字），**出廠仍是 `'click'`**：12-10 真頁面 V3（address）兩次沒過、原因不明；載入網址開的新對話在送第一句前沒有編號。假頁加了 `?hidden=1`（沒有畫面的分頁）、`?late=1`（腳本比頁面晚）、`?redraw=ms`（quiet 之後框被換掉）、`window.__fakeFrames = {asked, ran}`；測試 2.39a–i 驗上面各點。
-  - 按停之後等停止鍵消失、開工遇到停止鍵先等（**0.3.4 含 12-11 下午這個修正**，版本號不變）：12-11 真頁面 `-t 8` 那句腳本按了停、回 3，約 0.05 秒後的 rm 到了，停止鍵還在（真頁面按停後要等伺服器收尾才收鍵），被當成「還在出字」丟 notsent、回 1，3 秒後再 rm 才成；按停後緊接的 send 也會一樣被擋。修法兩層：乙，腳本自己按停（W 叫停、自己的上限）之後先等停止鍵消失才回報這件工作，上限 `CONFIG.stopGoneMs`（10 秒），到了還在就照原結果回（返回碼不變），W/log 有 `the stop button went N s after stop was clicked` 或 `was still shown 10 s after ...`；甲，`pageFree`（send 與 rm 都走）開工看到停止鍵先等它消失，上限 `CONFIG.busyWaitMs`（5 秒），消失就照常往下，5 秒後還在才回 notsent（訊息 `(the stop button stayed 5 s)`），所以真的有人在這分頁出字時，最慢 5 秒多回 1。假頁面開關 `?stoplinger=ms`（按停後停止鍵再留 ms）與 `?selfbusy=1`（頁面自己寫一則很慢的回答）；測試 2.40a–e（a 把兩個上限設 0 重現當天的失敗）。
-  - 新對話的編號（**0.3.4 含 12-11 下午第二個修正**，版本號不變；只在假頁面驗過）：12-11 13:17 真頁面 address 模式答完時網址還沒有 `conversation=`，腳本回給 W 的編號是空的，W 把空當成「這段從沒上過頁面」，`rm` 只從自己的表拿掉就回 0，頁面上那段留著。假頁面重現時還看到更糟的一種：點「新對話」後網址若還留著前一段的編號（真頁面 0.4 秒就換，沒遇過），舊腳本把**前一段**的編號報給 W、還記成自己開的，之後 `rm` 刪到的是前一段（測試 2.41c 裡那段是使用者原有的）。原因兩側都有：腳本照抄網址、沒等編號；W（agent-1207，這條線不改）把「沒有編號」一律當成「沒上過頁面」。修法：(1) 心跳與回答只報這件工作自己的編號——新對話是工作開始後網址才出現的編號，舊對話是 W 要的那段，不再照抄網址；(2) 答完時新對話還沒編號，等最多 `CONFIG.idWaitMs`（10 秒），等到就照常（W/log `the new chat's id showed in the address N s after the answer`）；(3) 等不到（或送出後還沒編號就結束），告訴 W 這段的編號是 `aos-no-id`（不是空），W 照樣記著；之後 `rm` 它回 1，訊息 `... cannot open it to delete it: the chat may still be on the page (delete it there by hand, then "webchat forget" it)`，`send --conv` 它也回 1、不送。出廠的 `'click'` 有同一個洞（網址慢於回答時），一起補了。假頁面開關 `?idlate=ms`（新對話網址的編號晚 ms 才出現，`-1` 永不出現；記在分頁裡，整頁重載後仍有效）、假頁回答 `LIST CHATS`（列出頁面上還有哪些對話，給測試看刪掉沒）；測試 2.41a–d。
-  - 假頁面上真的切到背景 6.5 分鐘（12-11，看得到的 Chromium、分頁擋在另一頁後面；同頁一條 setTimeout 鏈最後一分鐘的間隔 60 秒，表示 Chrome 的長時間背景壓制已生效）：沒工作時頁面要一格畫面 251 ms 就跑到；接著送一句，新對話 2.5 秒、整句 4.1 秒答完、刪對話成。假頁要加 `?net=1`（答案出字由 Worker 計時，像真頁面的網路事件）；不加時是假頁自己的計時器被壓到每分鐘一次、答不完，不是腳本的事。
+  - `CONFIG.newChatBy: 'address'` 仍是開關（不點鈕，讓分頁載入 `homeUrl`，W 把工作交回來 resumed 再填字），**出廠仍是 `'click'`**：12-10 真頁面 V3（address）兩次沒過、原因不明；載入網址開的新對話在送第一句前沒有編號。
+  - 按停之後等停止鍵消失、開工遇到停止鍵先等（**0.3.4 含 12-11 下午這個修正**，版本號不變）：12-11 真頁面 `-t 8` 那句腳本按了停、回 3，約 0.05 秒後的 rm 到了，停止鍵還在（真頁面按停後要等伺服器收尾才收鍵），被當成「還在出字」丟 notsent、回 1，3 秒後再 rm 才成；按停後緊接的 send 也會一樣被擋。修法兩層：乙，腳本自己按停（W 叫停、自己的上限）之後先等停止鍵消失才回報這件工作，上限 `CONFIG.stopGoneMs`（10 秒），到了還在就照原結果回（返回碼不變），W/log 有 `the stop button went N s after stop was clicked` 或 `was still shown 10 s after ...`；甲，`pageFree`（send 與 rm 都走）開工看到停止鍵先等它消失，上限 `CONFIG.busyWaitMs`（5 秒），消失就照常往下，5 秒後還在才回 notsent（訊息 `(the stop button stayed 5 s)`），所以真的有人在這分頁出字時，最慢 5 秒多回 1。
+  - 新對話的編號（**0.3.4 含 12-11 下午第二個修正**，版本號不變；只在假頁面驗過）：12-11 13:17 真頁面 address 模式答完時網址還沒有 `conversation=`，腳本回給 W 的編號是空的，W 把空當成「這段從沒上過頁面」，`rm` 只從自己的表拿掉就回 0，頁面上那段留著。假頁面重現時還看到更糟的一種：點「新對話」後網址若還留著前一段的編號（真頁面 0.4 秒就換，沒遇過），舊腳本把**前一段**的編號報給 W、還記成自己開的，之後 `rm` 刪到的是前一段（測試 2.41c 裡那段是使用者原有的）。原因兩側都有：腳本照抄網址、沒等編號；W（agent-1207，這條線不改）把「沒有編號」一律當成「沒上過頁面」。修法：(1) 心跳與回答只報這件工作自己的編號——新對話是工作開始後網址才出現的編號，舊對話是 W 要的那段，不再照抄網址；(2) 答完時新對話還沒編號，等最多 `CONFIG.idWaitMs`（10 秒），等到就照常（W/log `the new chat's id showed in the address N s after the answer`）；(3) 等不到（或送出後還沒編號就結束），告訴 W 這段的編號是 `aos-no-id`（不是空），W 照樣記著；之後 `rm` 它回 1，訊息 `... cannot open it to delete it: the chat may still be on the page (delete it there by hand, then "webchat forget" it)`，`send --conv` 它也回 1、不送。出廠的 `'click'` 有同一個洞（網址慢於回答時），一起補了。
+  - 假頁面上真的切到背景 6.5 分鐘（12-11，看得到的 Chromium、分頁擋在另一頁後面；同頁一條 setTimeout 鏈最後一分鐘的間隔 60 秒，表示 Chrome 的長時間背景壓制已生效）：沒工作時頁面要一格畫面 251 ms 就跑到；接著送一句，新對話 2.5 秒、整句 4.1 秒答完、刪對話成。
 - MaiGPT 反問的面板：把它的問題與選項接在回答後面（`[MaiGPT asks back]` 一段），再按「略過」關掉。
 - `only-from-hook` 的名單放在「hook 檔名＋`.allow`」，一行一個名字；沒寫 `--from`（記成 `-`）也擋。
 
 ## 還缺什麼、哪些沒自動驗到
 
-**只有他能試的**（假頁測試用的是照真頁面做的假頁、代替品 `gm-shim.js`，不是真的 Tampermonkey 也不是真的 MaiGPT）：實機驗證怎麼做（哪些由第五站代做、哪些只有他本人看得到）全寫在 [施工計劃第五節](../../../wf/ws/eca-aos/p9-wca-1210/04c-施工計劃.md)：「使用者本人的一次性準備」U1～U5、「準備好之後第五站自己做的實機驗證」R0～R12、「要使用者本人看的」P1～P7。其中本來列在這裡的各項，現在的去處：
+**只有他能試的**：實機驗證怎麼做（哪些由第五站代做、哪些只有他本人看得到）全寫在 [施工計劃第五節](../../../wf/ws/eca-aos/p9-wca-1210/04c-施工計劃.md)：「使用者本人的一次性準備」U1～U5、「準備好之後第五站自己做的實機驗證」R0～R12、「要使用者本人看的」P1～P7。其中本來列在這裡的各項，現在的去處：
 
 | 本來的疑問 | 在第五節哪裡 |
 |---|---|

@@ -40,7 +40,7 @@ S/wca/.aosm          {"meta": "meta.json"}
 S/wca/meta.json      {"ext": []}
 ```
 
-W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/webchat-maigpt`：出廠只有埠 41319、字數上限 30 萬、`rm`，不含任何網址）。測試用的現成範例是 `defs/wca-fake/`（`agent/llm` 由測試寫）。頁面那半（瀏覽器裡的 Tampermonkey 腳本與裝法）在 [maigpt-1209](../maigpt-1209/README.md)。測試：`./run-webchat.sh`（第 35～40 節，對 `tests/fake-page`，不連真頁面、不叫真模型）。
+W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/webchat-maigpt`：出廠只有埠 41319、字數上限 30 萬、`rm`，不含任何網址）。頁面那半（瀏覽器裡的 Tampermonkey 腳本與裝法）在 [maigpt-1209](../maigpt-1209/README.md)。測試：`./run-webchat.sh`（第 35～40 節，對 `tests/fake-page`，不連真頁面、不叫真模型）。
 
 **12-09 補（線 p9-catchup-1209）**：eca 的畫面改開在自己的一台 tmux 伺服器（`tmux -L <畫面名>`，不開在使用者平常那台；`eca open` 最後一行照舊是畫面名，前一行印 `attach: tmux -L <名> attach -t <名>`；`peek status` 的 screen 行同；使用者第 287 段）；`agent tools add --name` 與 `aos-mcp` 也照 tooldef 第1條檢查名字；`tests/shell.sh` 掛進 `run.sh` 第 23 節；`run.sh` 的暫存夾可用 `RUN_SH_SCRATCH` 指定。之後（第 288～290 段）：畫面那台伺服器的前綴鍵開畫面時就設成 Ctrl-]（第 292 段由 Ctrl-a 改成 Ctrl-]；狀態列寫 `detach: Ctrl-] d`）；`eca open -a` 真的能接上——由呼叫端在終端機上接（12-11 起是 `eca-attach`）（`ecalib.attach`，tmux 裡自動畫中畫），不是終端機回 2、不開；測試第 24 節。
 
@@ -132,7 +132,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫與同夾的 `ecastepsmask.py`（遮金鑰）、不 import aos 的東西、不發請求、不叫別的程式；任何輸入 0.5 秒內回來；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
 | `eca-steps-view` | 12-13（同上）：`eca-steps-view X`（或事件檔的路徑；`--stdout` 只印）把 `events.1.jsonl`＋`events.jsonl` 翻成 `X/eca/steps/view.jsonl`：一步一行（Pre 與 Post 用 session＋`tool_use_id` 配成一步），`read`／`wrote`／`ran`／`asked`，每項帶 `sure`，翻不出來的 `unknown` 附原因；可重跑，同一份事件翻兩次逐 byte 相同；怎麼翻見「實作現況：步」 |
 | `eca-guard-hook` | 12-13（線 alt-guard-1213）：畫面裡 Claude Code 的 PreToolUse hook（只對 Bash），在指令**跑之前**擋三種失手：`eca-guard-hook X [--mode off\|log\|block]`；預設 off（沒有 `X/eca/guard/mode` 就等於沒掛）；見下面「護欄（guard）」 |
-| `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（`defs/webchat-fake/.exec`、安裝後 `src/webchat-maigpt/.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
+| `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（安裝後 `src/webchat-maigpt/.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
 | `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmconv.py` |
 
 程式庫（Python 模組，都在這一層；`agent.py` 的各部分是 `Agent` 類別的 mixin）：
@@ -206,8 +206,6 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 |---|---|
 | `defs/eca/` | 第十四輪：eca 的範例原始碼夾：`.exec`、`agent/llm`（`eca-llm claude --model haiku`）、`agent/system.md`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、eca、kernel）、`agent/meta.json`（五個 agent 擴充全列）、`eca/meta.json`（eca-a2a）（第 299、313、338～340 段） |
 | `defs/human/` | 12-09（第 303、304、307 段）：人當一隻 agent 的原始碼夾：`.exec`、`agent/llm`（`../../../human-llm --mode ack`）、`agent/system.md`、每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent）、`agent/meta.json`（ext 只列 llm-self）；沒有工具、沒有 hook |
-| `defs/webchat-fake/` | 12-10：webchat proc 的測試用原始碼夾：`.exec` 連到 `./webchat`、`webchat/conf.json`（埠 0、`rm`、`model`、`effort`） |
-| `defs/wca-fake/` | 12-10：wca 的測試用原始碼夾（`agent`、`wca` 兩級，`llm-self`、`compact`、`tools-call`，一支 `echo` 工具）；`agent/llm` 由測試寫（要 W 的路徑） |
 | `human-llm`、`hu` | 12-09：人那隻的「llm」（`--mode ack|park [--desk DIR]`，不叫模型）與人用的小幫手 |
 | `defs/kernel/` | 12-09（第 297 段）：kernel 的原始碼夾，`.exec` 連到 `./kernel`、`.aosm` shallow；`kernel exec` 它就在那個 kernel 底下起一個 kernel（不帶參數、根基是 `AOS_PROC_SELF`，log 由上一層開好；上一層 sleep／kill／自己停時它把底下的放去睡再結束，起回來時叫醒）。手動帶參數叫它的 `.exec` 回 2 |
 | `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、kernel）、`agent/meta.json` 全列、`eca/meta.json`（eca-a2a；llm 換成 `eca-llm` 時用）（第 299、313、338～340 段） |
