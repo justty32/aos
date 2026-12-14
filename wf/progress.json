@@ -73,11 +73,11 @@
       "since": "2026-12-09"
     },
     "wca-real-page": {
-      "title": "wca（網頁聊天 agent）真頁面收尾：等董事長 12-14 在公司",
-      "status": "等使用者",
+      "title": "wca（網頁聊天 agent）真頁面：12-14 三件做完，只剩 AxiosError 400 沒查",
+      "status": "open",
       "flow": "",
-      "what": "油猴腳本 maigpt.user.js 0.3.4（含 676f47a01、4afc01253 兩個修正）假頁面全過、真頁面補跑過了大半。12-14（一）在公司要他做：① 手動刪 12-11 13:17 留在頁面上的那段測試對話；② 重貼 Tampermonkey 0.3.4；③ 重貼後重起 41319 的 W 看 log 的 up in this tab 那行（timers by worker、ours: yes），起之前先跟他講。之後再問他平常用 Windows 的 #aos 分頁還是 WSL 的 headless。沒查的：答完後頁面丟的 AxiosError 400。",
-      "next": "",
+      "what": "12-14（一）公司 WSL 做完原本等他的三件：① 他手動刪了 12-11 13:17 的測試對話；② 重貼 Tampermonkey 0.3.4；③ W 改從 12-14 新裝的 ~/aos9 起（root 底下 webchat-maigpt，41319，出廠 max_sends null），log 有 「up in this tab; timers by worker; … requestAnimationFrame is ours: yes」、status idle（Tampermonkey 三點驗到）。用法他定了（12-14 原話：「平常就是這樣用#aos分頁，但WSL無頭瀏覽器在有需要的時候也是可以。」）：平常用 Windows Chrome 的 #aos 分頁，WSL 無頭瀏覽器有需要時用。還沒做：答完後頁面丟的 AxiosError 400 沒查；12-14 起的 W 還沒送過任何一句。",
+      "next": "要查 AxiosError 400 或送話前先問他（真頁面要他放行）。",
       "see": [
         "[HANDOFF](HANDOFF.md)",
         "[wca 實作紀錄](ws/eca-aos/p9-wca-1210/05-實作.md)",
