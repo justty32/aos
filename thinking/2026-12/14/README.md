@@ -19,3 +19,5 @@
 | [claude原生skill與memory接手wf-發想-1214](claude原生skill與memory接手wf-發想-1214.md) | 發想：Claude Code 原生 skill／memory 怎麼用在 aos、wf/ 能縮多少（第 668 段）；原生接得住派發與載入，必讀的不能放 skill，非 Claude 的 agent 吃不到，自動記憶跟帳號走；最小試法是 CLAUDE.md import 加兩個薄殼 skill |
 | [wf-tidy-1214](wf-tidy-1214/README.md) | wf/ 重構拆檔＋tidy 一輪（第 667 段）：活文件超過 8 KB 的 20→4、壞連結 12→0、刪 2 檔；拿不準與要使用者定的在 04 |
 | [開場必讀瘦身-計畫-1214](開場必讀瘦身-計畫-1214.md) | 量開場必讀（頂層約 2.1 萬字元、壓縮後 hook 印約 2 萬超過上限）並擬瘦身：AGENTS.md 9,601→4,341、user.md 7,174→3,511；只擬、等他點頭 |
+| [p9-sleep-1214](p9-sleep-1214/README.md) | 特殊 sleep（第 665、669 段）：30 秒內照睡、30～600 秒可被叫醒、超過不睡改用 timer；遮 PATH、hook、提示三層；計畫審過（十條必修），還沒施工 |
+| [p9ft-1214](p9ft-1214/README.md) | p9ft 單一 --view 時不要頂層夾、途中加的 view 叫 @-名字（第 670、671 段；--notop 作廢）；第二輪計畫審過，補丁等換完版才套 |
