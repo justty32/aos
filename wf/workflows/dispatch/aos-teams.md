@@ -2,7 +2,7 @@
 
 ← [dispatch](README.md)｜選人判準 [team-model](../team-model.md)
 
-本專案實際怎麼開隊、五件最常做的事的實際指令，只寫**今天的做法**；分工本身與下文「第 N 題」所指的七題表見 [wf/org](../../org/README.md)，細節在分檔。改制時直接改這裡。
+本專案實際怎麼開隊、五件最常做的事的實際指令，只寫**今天的做法**，細節在分檔。改制時直接改這裡。
 
 ## 分檔目錄
 
@@ -28,5 +28,5 @@
 
 ## 交接
 
-- 派線流程、領地表、收線 → [dispatch](README.md)；任務書 checklist → [派線與任務書](../../public/派線與任務書.md)；配給包 → [kits](kits/README.md)。
+- 派線流程、領地表、收線 → [dispatch](README.md)；任務書 checklist → [派線與任務書](../../public/派線與任務書.md)。
 - 各層派哪級模型 → [team-model](../team-model.md)；隊伍會撞的資源 → [resources](../resources.md)；模型端點 → [dev-env](../dev-env.md)。

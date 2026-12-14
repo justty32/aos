@@ -10,7 +10,7 @@
 | 要做的事 | 做法（一行）與細節 |
 |---|---|
 | 掛一隻 gpt 的 agent-fsm 隊員 | `agent_def new` 範本 agent-fsm（`llm.json` 是 `{"model":"sol","reasoning_effort":"high"}`；`AOS_LLM_KERNEL` 由上層 daemon 那一列傳下來，沒傳下來時掛的人用 `envs` 帶或自己在定義夾放 `.env`）→ `subagent add` 帶 `limits`。[aos-teams 第 3 件](../workflows/dispatch/aos-teams.md)、[skyrim-agentctl 03](../../thinking/2026-11/14/skyrim-agentctl/03-隊形心得.md) |
-| 派蒐集員或審稿員 | 範本 agent-fsm 蓋上 `kits/gather/` 的 system、tools、llm（包裡沒有 `.env`）；沒有 shell；任務書寫知識庫的絕對路徑、不附必讀清單（聽說）。[kits](../workflows/dispatch/kits/README.md)、[card](../workflows/dispatch/kits/card.md) |
+| 派蒐集員或審稿員 | 範本 agent-fsm 蓋上 `kits/gather/` 的 system、tools、llm（包裡沒有 `.env`）；沒有 shell；任務書寫知識庫的絕對路徑、不附必讀清單（聽說）。 |
 | 命名、資源上限 | `<eca名>-<角色>-<編號>`；add 帶 `limits`，sol 預設 `{"mem_mb":1024,"files":256}`、`procs` 別設。[07](../workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)、[sol-crew「rlimit」](sol-crew.md#rlimit-實測與腦額度) |
 | 讓隊員一路做到完 | 定義掛 `goal`；任務書寫「第一步 goal set；輸出檔寫完才可以用純文字回答」。skyrim-agentctl 03「摩擦」 |
 | 唯讀蒐集的隊員擋寫檔 | 不給 shell 與刪除包；`write`／`edit` 加 `before_tool` hook 只准寫指定夾（exit 10＝擋）。skyrim-agentctl 03「實際的隊形」 |
@@ -21,7 +21,7 @@
 | 給 sol 寫任務書 | 一張單一件事、寫明可改的檔；事實與設計分開；「讀完同一回合就動手」；施工員寫死五句。[sol-crew](sol-crew.md) |
 | 施工的 sol 要不要給必讀清單 | system 放清單、末行自報；蒐集員、審稿員不用給（使用者 11-14 裁按角色分）。[sol-crew「必讀清單」](sol-crew.md) |
 | sol 被 guard 擋了唯讀查詢 | 不叫它改字面繞；隊長代跑、結果寫成檔叫它讀。[sol-crew「guard」](sol-crew.md) |
-| sol 開工半小時幾乎沒動 | history 只有十幾行＝在排隊；小題自己讀，大題經 eca-aos 同意改派 Claude 子 agent。[sol-crew「排隊」](sol-crew.md) |
+| sol 開工半小時幾乎沒動 | history 只有十幾行＝在排隊；小題自己讀，大題改派 Claude 子 agent。[sol-crew「排隊」](sol-crew.md) |
 | 派 Claude 子 agent 做長事 | 前景跑、寫 `progress.md`、可寫路徑只一個絕對路徑（/tmp 也不行）、結果放最後一則回答。[claude子agent](claude子agent.md) |
 
 ## 交件與驗收
@@ -37,11 +37,11 @@
 | 暫存樹的改動交回 main | 先 `git log <舊base>..HEAD -- <檔>`；衝突少 `patch -p1`，多就小 git 三方合併；整套測試再交。[patch-and-commit](patch-and-commit.md) |
 | 改了共用契約要驗收 | 每個 `tests` 夾都跑，改前改後各一次只看新紅；經 clean.sh 跑免得假綠。[patch-and-commit「驗收跑全套」](patch-and-commit.md) |
 | 在乾淨複本驗改動 | `git archive HEAD proto8` 再疊檔；`env -i …` 或 clean.sh；bin 用複本自己的原始碼編。[pitfalls「標準跑法」](pitfalls.md) |
-| 改活樹當下就吃到的檔（knowledge、frontend；在 repo 跑 install.py） | 備份 → 暫存檔再 `mv` → 被 import 的先換、每換一檔就 import → 先在乾淨複本預演。[活樹旁邊](活樹旁邊.md) |
+| 改活樹當下就吃到的檔（knowledge、frontend；在 repo 跑 install.py） | 備份 → 暫存檔再 `mv` → 被 import 的先換、每換一檔就 import → 先在乾淨複本預演。 |
 | 放行別人的 commit | 自己看實際 diff、測試結果行、備份等於 HEAD；放行信寫明看過哪一版。[patch-and-commit「放行」](patch-and-commit.md) |
 | 改到每隻 agent 都走的路 | 另派全新的審稿員：只給 diff、規格、邊界問題，只讀不跑。[審查與實測](審查與實測.md) |
 | 寫讀 daemon 表的程式 | 至少一條測試用真 daemon `ctl add` 掛出一列再讀；交件附那一列原樣。[審查與實測](審查與實測.md) |
-| 決定 commit 要不要隨當晚換樹 | submit 前決定：pin 跳不過中間某筆；不想進就等 pin 釘完再交。[活樹旁邊「換樹當晚」](活樹旁邊.md) |
+| 決定 commit 要不要隨當晚換樹 | submit 前決定：pin 跳不過中間某筆；不想進就等 pin 釘完再交。 |
 | 封存或搬檔 | 預設留指標頁、不帶 `--rm`；要移除舊路徑得使用者明說。[STRUCTURE](../STRUCTURE.md#archive-規則) |
 | 改有合計數字的共用檔 | 先 claim；以交件當下的 HEAD 重算。[patch-and-commit](patch-and-commit.md) |
 
@@ -58,7 +58,7 @@
 | 量文件好不好查 | 請沒看過的 agent 從入口只跟連結走十來題，記走不走得到與讀了多少。[改文件與知識庫](改文件與知識庫.md) |
 | 給外人看的文件、要公開的檔 | doc-run 照字實跑、scan 掃個人值、截圖加 `--virtual-time-budget`。[發佈前檢查](發佈前檢查.md) |
 | 派小修、蓋到舊裁定 | 先 `git log <基底>..HEAD -- <檔>`；會蓋掉使用者舊裁定先找原文，找不到就拿去問他。[設計與查證](設計與查證.md) |
-| 看活樹、查祕密 | 路徑先列給 eca-aos 點名；值不落地、只印檔名。[活樹旁邊](活樹旁邊.md) |
+| 看活樹、查祕密 | 值不落地、只印檔名。 |
 | 寫紀錄或訂截止時刻 | `peek_now_time {"local": true}`；信的 `sent_at` 是 UTC。[等隊員與讀信](等隊員與讀信.md) |
 | 寫定義、換定義 | eca 關自動記憶；換定義用 `ctl set-def`（subagent 掛的不行）。[定義與換定義](定義與換定義.md) |
 | 帶 gate 的樹、獨佔資源上鎖 | 主導每輪做短、下屬 `KernelFailed` 等十幾秒重試；遊戲、桌面由主導點名給鎖。[gate與鎖](gate與鎖.md) |

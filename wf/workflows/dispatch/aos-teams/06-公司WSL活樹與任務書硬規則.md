@@ -5,9 +5,9 @@
 ## 現況
 
 - 使用者正在用的樹下面叫「活樹」；兩台的 repo 都是 `~/repo/aos`，只有 `main`。
-- **活樹是 `~/aos9`**：`run`（main、alt、user 三個 kernel 與底下的 agent）、`home` 連結與各 `home-<日期>`、`persist`、`mnt`；proto8 那一代的 `.stack`（每台各有各的、不進 git，使用者 11-23「直接變成.stack，然後把它git ignore，就這樣。換機那一套就不用了。」）、`wf/tree/`（[wf/tree](../../../tree/README.md)）一樣不碰。樹裡的 agent 派出去的每個子 agent，Bash 都帶著活樹的 `AOS_*` 變數。
+- **活樹是 `~/aos9`**：`run`（main、alt、user 三個 kernel 與底下的 agent）、`home` 連結與各 `home-<日期>`、`persist`、`mnt`；proto8 那一代的 `.stack`（每台各有各的、不進 git，使用者 11-23「直接變成.stack，然後把它git ignore，就這樣。換機那一套就不用了。」）一樣不碰。樹裡的 agent 派出去的每個子 agent，Bash 都帶著活樹的 `AOS_*` 變數。
 - proto8 那一代的 `AOS_HOME` 是 `~/repo/aos/proto8`：跑的是那裡 `install.py` 產的 `bin/`（指令）、`lib/`（工具與共用套件），**改 `py/`、`cpp/` 存檔不會動到它，在那份 proto8 跑 `install.py` 才換**。`knowledge/`、`frontend/` 不經 install.py、直接讀，存檔即生效；`templates/` 要重抄進樹才生效。`~/.local/bin` 不放 aos 的東西。
-- 各條為什麼、踩過什麼 → wf/public 的 [活樹旁邊](../../../public/活樹旁邊.md)、[行程與環境](../../../public/行程與環境.md)。
+- 各條為什麼、踩過什麼 → wf/public 的 [行程與環境](../../../public/行程與環境.md)。
 
 ## 任務書必貼的硬規則
 

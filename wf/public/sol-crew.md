@@ -19,7 +19,7 @@ opus eca 隊長掛 agent-fsm sol（LiteLLM 的 `sol`，`reasoning_effort` high�
 
 ## 必讀清單要不要給
 
-- **先看角色**：使用者 11-14 裁「按角色分」。本節給**施工的** sol；蒐集員、審稿員只讀知識庫入口加站台層、任務書不附必讀清單，照 [kits](../workflows/dispatch/kits/README.md) 與 [card 第 3 步](../workflows/dispatch/kits/card.md)（產品版看包在 `proto8/templates/agents/kits/`）。
+- **先看角色**：使用者 11-14 裁「按角色分」。本節給**施工的** sol；蒐集員、審稿員只讀知識庫入口加站台層、任務書不附必讀清單（產品版看包在 `proto8/templates/agents/kits/`）。
 - sol 很聽話：system 寫「先讀」，它照順序全讀才讀程式；要它在答案末行自報讀了哪幾份，自報跟 history.jsonl 對得上。
 - **做法**：system 放清單，要它末行自報讀了哪幾份。純蒐集的小雜活照 [aos-teams 入口「讀規矩」](../workflows/dispatch/aos-teams.md)（簡單工作與雜活可免讀），在任務書寫明可免讀或略讀（max_lines），不必改定義。
 
@@ -34,7 +34,7 @@ sol 的 shell 有 guard，擋字面含 `rm`、`kill`、`aos-*` 等的指令。gu
 
 ## 掛法的幾個坑
 
-- **沒帶 `AOS_LLM_KERNEL`**：第一個 brain call 就 `LlmKernelMissing`。這個值由上層 daemon 那一列傳下來，[kits/gather](../workflows/dispatch/kits/README.md) 裡沒有 `.env`；沒傳下來時，掛的人自己在定義夾放一份 `.env` 帶它，或 `subagent add` 的 `envs` 帶 `{"AOS_LLM_KERNEL": "<llm kernel 的 stack>"}`（見 [03-換機](../workflows/dev-env/03-換機.md)）。
+- **沒帶 `AOS_LLM_KERNEL`**：第一個 brain call 就 `LlmKernelMissing`。這個值由上層 daemon 那一列傳下來，`kits/gather` 裡沒有 `.env`；沒傳下來時，掛的人自己在定義夾放一份 `.env` 帶它，或 `subagent add` 的 `envs` 帶 `{"AOS_LLM_KERNEL": "<llm kernel 的 stack>"}`（見 [03-換機](../workflows/dev-env/03-換機.md)）。
 - **要開 headless Chrome 的隊員不能設 `mem_mb`**：AS 上限讓 Chrome 起不來，改用 `limits {"files":4096}`。
 - **停下來的訊息措辭會改變行為**：hook 訊息寫 `Stop and report this as BLOCKED`，sol 就把整份工作丟掉。要接進流程的訊息，接線前拿真 sol 試一次。
 - **借別線的假 agent 腳本先看信的格式**：例 `aos-agent say` 的信是 `{"body":{"role","content"}}`，照 `m["content"]` 讀會 `KeyError`。
@@ -61,7 +61,7 @@ llm kernel 的 sol 名額全體共用，十幾條線同時派 sol 時，開工�
 
 1. 先判斷是不是卡住：看 sol 的 history，只有十幾行、沒有改動，就是在排隊。
 2. 小題目不必等蒐集：隊長自己讀關鍵六七個檔把設計寫出來，把蒐集員停掉、名額讓給施工員。
-3. 大量對程式的盤點、大施工：經 eca-aos 同意改派 Claude 子 agent，任務書照用同一份（通常一小時內交回），也要守額度時段；sol 留給範圍小、路徑明確的題。原來的 sol 用 `subagent rm` 收（只是下表，stack 留著）。
+3. 大量對程式的盤點、大施工：改派 Claude 子 agent，任務書照用同一份（通常一小時內交回），也要守額度時段；sol 留給範圍小、路徑明確的題。原來的 sol 用 `subagent rm` 收（只是下表，stack 留著）。
 4. 任務書也有責任：一張單塞八段題目、先要它讀六份必讀，會更慢（照上面「任務書」）。
 
 ## 縮工具清單之前先量它佔提示的幾成；快取命中低先看 session id

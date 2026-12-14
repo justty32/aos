@@ -7,7 +7,7 @@
 **何時用**：一件工作大到要同時開幾條線，或要派給別資料夾／別機器的 agent 做。
 **何時不用**：一兩個檔的小改（開線的交接成本大過收益）；需求還沒定、要跟使用者來回確認方向；只是要問一件事或送一則情報 → [inbox](../inbox.json)。
 
-**本專案的隊形**（頂層 eca-aos 只調度；固定的位子加按件派，全是 Claude，打雜工是 sol 的 agent-fsm，誰負責什麼見 [wf/org](../../org/README.md)；commit、問使用者、掛隊員的實際指令與活樹旁的硬規則）→ [aos-teams](aos-teams.md)。
+**本專案的隊形**（頂層 eca-aos 只調度；固定的位子加按件派，全是 Claude，打雜工是 sol 的 agent-fsm；commit、問使用者、掛隊員的實際指令與活樹旁的硬規則）→ [aos-teams](aos-teams.md)。
 
 ## Done when
 

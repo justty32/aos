@@ -38,7 +38,6 @@
 | 「記個決定」「為什麼選 A 不選 B」 | **decisions** → 本專案落點是 [thinking](../thinking/README.md) 的決定與結論 | [workflows/decisions.json](workflows/decisions.json)（json 節點：通用版＋本地差異，可用 `index_view`／`json_get` 讀） |
 | 「我的偏好是…」「以後直接做 / 先問」 | **user** | [workflows/common/user.md](workflows/common/user.md) |
 | 「對 aos 本身有改進意見」「這個 aos 設計不好用」 | **advices**（對 aos 的意見，精簡成三個小檔） | [advices/README.md](advices/README.md) |
-| 「派 fsm 隊員要配什麼 system、工具、權限」 | **kits**（配給包） | [workflows/dispatch/kits/README.md](workflows/dispatch/kits/README.md)（隊長流程 [card](workflows/dispatch/kits/card.md)） |
 | 「交件」「commit」 | **commit-request**（交件排隊，鐵律 3） | [aos-teams/07](workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)（`wf/tools/commit-request` 的 claim／submit） |
 | 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就由窗口 main/main、alt/main 寄他的信箱） | [common/user.md](workflows/common/user.md)「回覆風格」 |
 
@@ -50,7 +49,6 @@
 | 「寄信給 X」「請別資料夾的 agent 做 Y」「回報做完了 / 卡住了」 | **inbox（寄信）** | [workflows/inbox.json](workflows/inbox.json)（信的格式與 STATUS 在它的 `local/letter_format`）|
 | 「把這件事切成幾條線派出去」「開一隊去做」「寫交接書」「收線」 | **dispatch** | [workflows/dispatch/README.md](workflows/dispatch/README.md) |
 | 「派 agent 時要它讀什麼規矩」 | **規矩卡**（使用者 11-17 待裁網頁 wf-6 a） | [workflows/common/rules-card.md](workflows/common/rules-card.md) |
-| 「這件事歸誰」「做完交給誰」「要開／收一個位子」「掛打雜工」 | **org**（proto8 那一代 eca-aos 這邊的工作室分工；標〔提案〕的等使用者定） | [org/README.md](org/README.md) |
 | 「要開團隊」「這層派哪級模型」「怎麼分角色」 | **team-model** | [workflows/team-model.md](workflows/team-model.md) |
 | 「我要用螢幕 / 鍵鼠」「誰在佔著主工作樹」「誰在佔資源」 | **resources** | [workflows/resources.md](workflows/resources.md) |
 

@@ -55,7 +55,7 @@
 
 不適用（本來就是紀錄，價值在時間順序）：
 
-- 日誌與報告：`wf/session_logs/` 的每日檔（停寫凍結）、`wf/HANDOFF.md`、`tidy/reports/`、`refactor/reports/`、`wf/inbox/` 的信。
+- 日誌與報告：`wf/session_logs/` 的每日檔（停寫凍結）、`wf/HANDOFF.md`、`wf/inbox/` 的信。
 - `archive/`：凍結，不改。
 - `wf/progress.json`：本來就只列 open、完成即刪，不另精簡。
 

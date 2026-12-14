@@ -16,8 +16,6 @@ wf/advices 入口：AI 對 aos 本身的意見精簡版的導航、怎麼投新�
 
 | 檔 | 收什麼 |
 |---|---|
-| [01-daemon信件kernel安全](01-daemon信件kernel安全.md) | 安全、daemon 與行程、kernel 與額度、信件與溝通 |
-| [02-範本工具知識庫](02-範本工具知識庫.md) | agent-fsm 與 sol、eca 範本、commit-request、工具說明、知識庫 |
 | 本檔下半 | 舊打撈包、實驗、調查留下的坑與未解問題 |
 
 agent 用 `aos-feedback add` 送的單筆指令意見在子夾 [feedback/](feedback/README.md)（程式預設的存放處），看法是 `aos-feedback ls`、`show KEY`。
