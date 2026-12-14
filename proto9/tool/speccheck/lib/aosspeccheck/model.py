@@ -126,21 +126,39 @@ class Model:
     def abspath(self, rel):
         return os.path.join(self.root, rel)
 
-    def _find(self):
-        for d in ("", "ext"):
-            full = os.path.join(self.root, d)
-            if not os.path.isdir(full):
+    def _has_header(self, rel):
+        for _, t, fence in lines(self.abspath(rel))[:HEAD_LINES]:
+            if not fence and (REMOVED_RE.match(t) or HEAD_RE.match(t)):
+                return True
+        return False
+
+    def _find(self, d=""):
+        """Every .md at the top (not README.md) is a spec; deeper, one with its own header is a spec (a subdomain or an
+        extension, its id the file name) and one without is a part of the <stem>.md beside its folder. map/ is no spec."""
+        full = os.path.join(self.root, d)
+        owner = None
+        if d:
+            parent, stem = os.path.split(d)
+            owner = next((s for s in self.specs.values() if s.entry == os.path.join(parent, stem + ".md")), None)
+        subdirs = []
+        for f in sorted(os.listdir(full)):
+            rel = os.path.join(d, f) if d else f
+            if os.path.isdir(os.path.join(full, f)):
+                if not (not d and f == "map"):
+                    subdirs.append(rel)
                 continue
-            for f in sorted(os.listdir(full)):
-                if not f.endswith(".md") or f == "README.md" or not os.path.isfile(os.path.join(full, f)):
+            if not f.endswith(".md") or f == "README.md":
+                continue
+            if not d or self._has_header(rel):
+                sid = f[:-3]
+                if sid in self.specs:
+                    self.config_problems.append((self.abspath(rel), 1, "%s: spec id %r is taken by %s; short names must be unique in the whole folder" % (rel, sid, self.specs[sid].entry)))
                     continue
-                stem = f[:-3]
-                sid = (d + "/" + stem) if d else stem
-                pdir = os.path.join(full, stem)
-                parts = []
-                if not d and os.path.isdir(pdir):
-                    parts = [stem + "/" + p for p in sorted(os.listdir(pdir)) if p.endswith(".md")]
-                self.specs[sid] = Spec(sid, (d + "/" + f) if d else f, parts)
+                self.specs[sid] = Spec(sid, rel, [])
+            elif owner is not None:
+                owner.parts.append(rel)
+        for sd in subdirs:
+            self._find(sd)
 
     def _header(self, s):
         for n, t, fence in lines(self.abspath(s.entry))[:HEAD_LINES]:
@@ -202,7 +220,7 @@ class Model:
         for s in self.specs.values():
             stem = s.id.split("/")[-1]
             names = {s.id, stem, stem + ".md", s.entry}
-            if s.id.startswith("ext/"):
+            if s.name and re.search(r"擴充\s?" + re.escape(stem) + r"$", s.name):
                 names |= {"擴充 " + stem, "擴充" + stem, "extension " + stem}
             if s.name:
                 n = s.name

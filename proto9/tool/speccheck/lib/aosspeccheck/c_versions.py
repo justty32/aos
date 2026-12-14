@@ -1,11 +1,11 @@
-"""versions and needs: the header of each spec is the only source of its version; the tables in README.md and ext/README.md, and any other place that copies a version, must match it. needs: each '需要 X ≥ a.b.c' names a spec that is there and at least that new; cycles are warnings."""
+"""versions and needs: the header of each spec is the only source of its version; the tables in README.md, and any other place that copies a version, must match it. needs: each '需要 X ≥ a.b.c' names a spec that is there and at least that new; cycles are warnings."""
 import os
 import re
 
 from .model import parse_needs
 from .text import VER, cells, lines, tables, vtuple
 
-TABLE_FILES = ["README.md", "ext/README.md"]
+TABLE_FILES = ["README.md"]
 LINK_RE = re.compile(r"\]\(([^)#\s]+)")
 # a copied version is history (or a versioned citation, which the citations check reads), not a copy, when these come right before the name or right after the version
 HIST_BEFORE = ("承襲自", "最後一版", "從", "自", "到", "→", "由")
@@ -43,7 +43,7 @@ def check_versions(m, rep):
                     _needs_row(m, rep, path, n, s, c[ncol])
     for s in m.specs.values():
         for tf in TABLE_FILES:
-            if s.removed or s.id in listed[tf] or not os.path.isfile(m.abspath(tf)) or (tf != "README.md" and not s.id.startswith("ext/")):
+            if s.removed or s.id in listed[tf] or not os.path.isfile(m.abspath(tf)):
                 continue
             rep.add("versions.not-in-table", m.abspath(tf), 1, "%s (%s) is in no table of %s" % (s.id, s.version or "no version", tf), warning=True)
     _copies(m, rep)

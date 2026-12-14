@@ -1,4 +1,4 @@
-這夾是 aos 各領域規範現在的全文：一個系列一個檔，擴充在 `ext/`，每一條的出處在 `map/`。
+這夾是 aos 各領域規範現在的全文：這夾本身是領域 aos，底下分子領域，擴充放在各子領域的夾裡；一個系列一個檔，每一條的出處在 `map/`。
 
 ← [proto9/spec](../README.md)
 
@@ -12,7 +12,8 @@
 - `map/` 只放出處（每一條出自 UA 哪版哪條或原話第幾段、檔頭「需要」列了誰各因為哪一條）與還開著的拿不準；每份以現行條號為鍵，固定四節（現行版本／每條的出處／還開著的／歷史）。新加一條，在那個檔的「每條的出處」加一列；改既有的條，也可以在那裡加一列，記這次依據的原話段號（他的原話與頂層的讀法分開寫），但不記哪天改了什麼這種過程（使用者第 341 段（12-10）選甲）。拿不準的他裁了，就把那一項刪掉。`map/` 不記各版改了什麼、字動了哪些。
 - 使用者的原話只放原話那一處（[../aos-原話.md](../aos-原話.md) 與它的分件）；規範檔與 `map/` 不抄他的原文，只寫段號。
 - 引用：系列名英文結尾的空一格（例如「mail 第4條」），中文結尾的不空（例如「agent・執行中的本體第14條」「hook介面第3條」）；指基礎操作寫「基礎通用規範・操作第N條」，指請求寫「請求規範第N條」，指 aos 指令寫「aos指令第N條」；指整個系列寫「<系列>規範」（例如「timer規範」）；同一系列好幾條，系列名只寫一次（例如「proc 第11、14條」）。
-- 擴充的短名字只用英文小寫、數字、`-`，同一個夾裡不重複；取名前先看下面的一覽。
+- 擴充的短名字只用英文小寫、數字、`-`，整個 aos 夾裡不重複（檔名就是代號，`map/<名>.md` 與 speccheck 都拿它認）；取名前先看下面的一覽。
+- `<名>/` 裡 `0N-` 開頭、沒有自己檔頭的，是 `<名>.md` 的分件；有自己檔頭的，是子領域或擴充。
 
 ## 檔案一覽
 
@@ -22,33 +23,72 @@
 
 介面通用規範以本夾的 [iface.md](iface.md) 為準；舊的細則 [iface.md](../../archive/spec/iface.md) 12-10 照使用者第 342 段④丙整份進了 `proto9/archive/spec/`，不算規定（舊的 [obey.md](../../archive/spec/obey.md) 已進 `proto9/archive/spec/`）；規定以本夾為準。
 
+分三層（使用者第 683 段「領域/子領域/擴充」，例 `aos/agent/goal`）：
+
+- **第一層＝領域 aos**：就是這夾。全領域共用的通用規範直接放這一層。
+- **第二層＝子領域**：檔頭寫「領域爲X」的各成一個（kernel、agent、eca、wca、webchat、llm、iface），proc 是每個東西的底，也算一個。主文是 `<名>.md`，跟同名的夾 `<名>/` 並排；夾裡放它的分件與第三層。
+- **第三層＝子領域底下的**：擴充（goal、compact…）與子領域的子領域（timer、mail），兩者在概念上是同一種東西（第 420 段）。底下沒有東西的子領域只有一個 `<名>.md`，不開夾。
+
+```
+aos/   base  req  ext-common  tooldef  hook        通用規範（base 的分件在 base/）
+       iface   ＋ iface/   iface-check
+       proc    ＋ proc/    （只有分件）
+       kernel  ＋ kernel/  as-kernel
+       agent   ＋ agent/   agent-src  timer  mail（分件在 agent/mail/）  goal  compact  tools-call  llm-self  aos-mcp
+       eca     ＋ eca/     eca-a2a
+       wca  webchat
+       llm     ＋ llm/     llm-kernel
+       home  aos-cmd  user  tool-shell  map/
+```
+
+具名擴充是不需要納入主線的東西：一個擴充一個檔，有短名字與自己的版號，檔頭寫需要哪個系列幾版以上、換掉主線的哪一句，放在它擴充的那個子領域的夾裡。一個跑著的東西每一級實際帶了哪幾個、怎麼看、怎麼當場帶上與拿掉、原始碼夾裡怎麼寫，看[擴充通用規範](ext-common.md)；agent的見[agent・原始碼第7條](agent/agent-src.md)，eca的（eca-a2a）見[eca 第11條](eca.md)，wca的（這版還沒有）見[wca 第17條](wca.md)。as-kernel 是X這一級多帶的kernel領域，不算agent的擴充（第 314 段），放在 `kernel/`。
+
 基礎通用規範：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
 | [base.md](base.md) | aos 基礎通用規範 | 0.5.0 | 不需要別人（所有領域都要遵守的一整份，只分版本、不拆擴充） |
 
-主線（18 個）：
+通用規範與介面（4 個；好幾個子領域都要，放在 aos 這一層；iface、llm 的主文也是，列在下面它們的子領域）：
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
 | [req.md](req.md) | 請求規範 | 0.1.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0（承襲自基礎通用規範 0.4.1 的二、通則：呼叫） |
-| [kernel.md](kernel.md) | kernel | 0.10.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0 |
-| [proc.md](proc.md) | proc | 0.6.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
-| [agent-src.md](agent-src.md) | agent・原始碼 | 0.6.0 | 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
-| [agent.md](agent.md) | agent・執行中的本體 | 0.12.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.6.0、timer ≥ 0.2.0、mail ≥ 0.5.0 |
-| [timer.md](timer.md) | agent 的子領域 timer | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
-| [mail.md](mail.md) | mail | 0.7.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.7.0、kernel ≥ 0.2.0 |
+| [ext-common.md](ext-common.md) | 擴充通用規範 | 0.10.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.5.0 | 基礎通用規範 ≥ 0.5.0 |
 | [hook.md](hook.md) | hook介面 | 0.2.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0 |
-| [llm.md](llm.md) | llm介面 | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
+
+子領域（主文在前，底下的子領域、擴充跟在後面，路徑看第一欄）：
+
+| 檔 | 系列 | 版號 | 需要 |
+|---|---|---|---|
+| [proc.md](proc.md) | proc | 0.6.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
+| [kernel.md](kernel.md) | kernel | 0.10.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0 |
+| [kernel/as-kernel.md](kernel/as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.3.0 | 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
+| [agent.md](agent.md) | agent・執行中的本體 | 0.12.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.6.0、timer ≥ 0.2.0、mail ≥ 0.5.0 |
+| [agent/agent-src.md](agent/agent-src.md) | agent・原始碼 | 0.6.0 | 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.7.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
+| [agent/timer.md](agent/timer.md) | agent 的子領域 timer | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [agent/mail.md](agent/mail.md) | mail（agent 的子領域） | 0.7.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.7.0、kernel ≥ 0.2.0 |
+| [agent/goal.md](agent/goal.md) | 擴充 goal | 0.2.0 | agent・執行中的本體 ≥ 0.4.0 |
+| [agent/compact.md](agent/compact.md) | 擴充 compact | 0.2.3 | agent・執行中的本體 ≥ 0.11.0、proc ≥ 0.2.0 |
+| [agent/tools-call.md](agent/tools-call.md) | 擴充 tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
+| [agent/llm-self.md](agent/llm-self.md) | 擴充 llm-self | 0.3.0 | agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
+| [agent/aos-mcp.md](agent/aos-mcp.md) | 擴充 aos-mcp | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、擴充tools-call ≥ 0.1.0 |
 | [eca.md](eca.md) | eca agent | 0.20.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.12.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
-| [webchat.md](webchat.md) | webchat介面 | 0.1.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [eca/eca-a2a.md](eca/eca-a2a.md) | 擴充 eca-a2a（eca agent 的擴充，不是 eca 的必備，eca 檔頭沒列它） | 0.4.0 | eca agent ≥ 0.16.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
 | [wca.md](wca.md) | wca agent | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.1.0；擴充 compact、llm-self 各 ≥ 0.1.0 |
-| [llm-kernel.md](llm-kernel.md) | llm kernel | 0.5.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、kernel ≥ 0.2.0 |
+| [webchat.md](webchat.md) | webchat介面 | 0.1.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [llm.md](llm.md) | llm介面 | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
+| [llm/llm-kernel.md](llm/llm-kernel.md) | llm kernel | 0.5.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、kernel ≥ 0.2.0 |
 | [iface.md](iface.md) | 介面通用規範 | 0.3.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0 |
-| [ext-common.md](ext-common.md) | 擴充通用規範 | 0.10.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0 |
-| [iface-check.md](iface-check.md) | 介面檢查程式 | 0.4.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、擴充通用規範 ≥ 0.6.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
+| [iface/iface-check.md](iface/iface-check.md) | 介面檢查程式 | 0.4.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、介面通用規範 ≥ 0.3.0、擴充通用規範 ≥ 0.6.0、proc ≥ 0.2.0、kernel ≥ 0.2.0 |
+
+擴充 7 個裡，aos-mcp 需要 tools-call，其他彼此不需要。
+
+不屬於哪個子領域的：
+
+| 檔 | 系列 | 版號 | 需要 |
+|---|---|---|---|
 | [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.2 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是基礎操作或請求上的規範） |
 
 工具包（1 個；給人用的，不是基礎操作或請求本身，別的實作可以自己寫一支）：
@@ -64,19 +104,7 @@
 | [user.md](user.md) | 使用者專區 | 0.2.2 | 2026-12-09，第 251 段（沒有使用者專區了，人類就當成一隻普通的 agent） |
 | [tool-shell.md](tool-shell.md) | aoscall介面 | 0.2.0 | 2026-12-11，第 386、389 段（aoscall 拿掉；給人用的指令與只打一個字進的殼改成 aos指令） |
 
-擴充（7 個，在 [ext/](ext/README.md)；eca-a2a 是 eca agent 的擴充（不是 eca 的必備，eca 檔頭沒列它），其他都是 agent 執行中的本體的擴充；aos-mcp 需要 tools-call，其他彼此不需要）：
-
-| 檔 | 擴充 | 版號 | 需要 |
-|---|---|---|---|
-| [ext/goal.md](ext/goal.md) | goal | 0.2.0 | agent・執行中的本體 ≥ 0.4.0 |
-| [ext/compact.md](ext/compact.md) | compact | 0.2.3 | agent・執行中的本體 ≥ 0.11.0、proc ≥ 0.2.0 |
-| [ext/tools-call.md](ext/tools-call.md) | tools-call | 0.1.0 | agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0；在 agent・執行中的本體第5條加一個返回碼4，那條「其他非0」換成指3、4以外 |
-| [ext/llm-self.md](ext/llm-self.md) | llm-self | 0.3.0 | agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0 |
-| [ext/as-kernel.md](ext/as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.3.0 | 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
-| [ext/aos-mcp.md](ext/aos-mcp.md) | aos-mcp | 0.1.1 | agent・執行中的本體 ≥ 0.2.0、擴充tools-call ≥ 0.1.0 |
-| [ext/eca-a2a.md](ext/eca-a2a.md) | eca-a2a | 0.4.0 | eca agent ≥ 0.16.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
-
-每個檔的出處在 [map/](map/README.md)，檔名同名；擴充 goal、compact、tools-call、as-kernel 的併在 `map/agent.md`（它是入口，內容照條號分在 `map/agent/` 四檔，這四個擴充在 `map/agent/04-出處-擴充.md`），其他擴充的叫 `map/ext-<短名字>.md`。
+每個檔的出處在 [map/](map/README.md)，檔名同名（`map/` 刻意不跟著分層，照檔名平放）；擴充 goal、compact、tools-call、as-kernel 的併在 `map/agent.md`（它是入口，內容照條號分在 `map/agent/` 四檔，這四個擴充在 `map/agent/04-出處-擴充.md`），其他擴充的叫 `map/ext-<短名字>.md`。
 
 ## 誰需要誰
 

@@ -1,9 +1,9 @@
 # names.tsv: names the specs go by besides the ones speccheck reads from the headers and file names, old names, and specs numbered per part.
-# One line each, tab-separated: KIND<TAB>NAME<TAB>TARGET[<TAB>NOTE]. TARGET is a spec id (the file name without .md: agent, req, ext/compact) or a unit id from a unit line.
+# One line each, tab-separated: KIND<TAB>NAME<TAB>TARGET[<TAB>NOTE]. TARGET is a spec id (the file name without .md, wherever it sits: agent, req, compact) or a unit id from a unit line.
 #   unit   FILE (relative to the spec folder) numbers its rules on its own, as unit TARGET
 #   alias  NAME means TARGET
 #   old    NAME is an old name of TARGET; a citation with it is a warning that says NOTE (what to call it now)
-# Read from a header on their own: the name after "aos" (also with "aos" when it is written without a blank), the file name, "擴充 <short>" and "extension <short>" for ext/, the last word of "... 擴充 X" and "... 子領域 X".
+# Read from a header on their own: the name after "aos" (also with "aos" when it is written without a blank), the file name, "擴充 <short>" and "extension <short>" when the header ends with 擴充 <short>, the last word of "... 擴充 X" and "... 子領域 X".
 
 unit	base/01-概念.md	base・概念
 unit	base/02-操作.md	base・操作

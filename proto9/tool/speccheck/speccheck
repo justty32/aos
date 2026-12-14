@@ -8,7 +8,7 @@ error (warnings do not count), 1 when there is one, 2 on bad arguments.
 
 categories (all by default; --only and --warn take a comma list of categories or exact codes):
   versions   the header 'aos <name> x.y.z（需要 ...）' of each spec is the only source of its version: the
-             tables of README.md and ext/README.md (版號 / 最後一版 and 需要 columns), and any other
+             tables of README.md (版號 / 最後一版 and 需要 columns), and any other
              '<name> x.y.z' in the folder (map/history/ left out), must match it
   needs      every '需要 X ≥ a.b.c' names a spec that is there, not removed, and at least a.b.c;
              specs that need each other round a cycle are warnings

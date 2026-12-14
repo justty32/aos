@@ -1,4 +1,4 @@
-"""map: map/<spec>.md (map/<spec>/ for a spec in parts, map/ext-<short>.md for an extension) keys its 每條的出處 section by current rule numbers only; no section, file name or table is laid out by old versions (those go to map/history/); every map/history/ file says 凍結 at its top. Warnings unless --strict."""
+"""map: map/<spec>.md (map/<spec>/ for a spec in parts, map/ext-<short>.md for an extension; <spec> is the file name, wherever the spec sits) keys its 每條的出處 section by current rule numbers only; no section, file name or table is laid out by old versions (those go to map/history/); every map/history/ file says 凍結 at its top. Warnings unless --strict."""
 import os
 import re
 
@@ -9,7 +9,7 @@ SOURCE_SECTION = re.compile(r"每一?條的出處")
 OLD_AXIS = re.compile(r"(?:\bv\d+\.\d+|\d+\.\d+\.\d+|UA\s?版|舊版)")
 FROZEN = "凍結"
 BARE = re.compile(r"第\s?(" + ZH_NUMS + r")\s?條")
-SUBHEAD_FILE = re.compile(r"((?:ext/)?[A-Za-z0-9_\-]+)\.md")
+SUBHEAD_FILE = re.compile(r"(?:[A-Za-z0-9_\-]+/)*([A-Za-z0-9_\-]+)\.md")   # a heading may name the file by an old path (ext/goal.md): the file name is the spec
 
 
 def map_files(m):
@@ -30,8 +30,8 @@ def spec_of_map(m, rel):
     stem = parts[0][:-3] if len(parts) == 1 else parts[0]
     if stem in m.specs:
         return stem
-    if stem.startswith("ext-") and "ext/" + stem[4:] in m.specs:
-        return "ext/" + stem[4:]
+    if stem.startswith("ext-") and stem[4:] in m.specs:
+        return stem[4:]
     return False
 
 
@@ -73,8 +73,8 @@ def check(m, rep):
 
 
 def _main_map(m, sid):
-    for cand in ("map/%s.md" % sid, "map/ext-%s.md" % sid[4:] if sid.startswith("ext/") else ""):
-        if cand and os.path.isfile(m.abspath(cand)):
+    for cand in ("map/%s.md" % sid, "map/ext-%s.md" % sid):
+        if os.path.isfile(m.abspath(cand)):
             return cand
     return "map/%s" % sid
 
@@ -88,8 +88,7 @@ def _keys(m, rep, fd, path, sid, body):
             cur = sid
             if mf:
                 cand = mf.group(1)
-                cand = cand if cand in m.specs else ("ext/" + cand if "ext/" + cand in m.specs else None)
-                cur = cand or sid
+                cur = cand if cand in m.specs else sid
             if "已拿掉" in t:      # a "### 已拿掉的條" subsection records where removed rules went: its keys are not checked
                 cur = None
         sub[n] = cur
