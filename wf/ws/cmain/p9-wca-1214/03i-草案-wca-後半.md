@@ -59,33 +59,43 @@
 | 項 | 內容 | 為什麼 |
 |---|---|---|
 | 最上層清單 | 寫 `wca` | wca 第15條 |
-| `agent/llm` | 只寫轉接（安裝時改成絕對路徑），**不寫 W** | W 的路徑每台不同；起來之後用 `agent llm set` 補上 |
+| `agent/llm` | **不帶**（跟 `wca-fake` 一樣） | W 的路徑每台、每個 kernel 不同；起來之後用 `agent llm set` 設 |
 | agent 的 ext | `llm-self`、`compact`、`goal`、`tools-call` | 前兩個 wca 第17條要；goal 是第 655 段；`tools-call` 是讓外面的人經 agent 叫它的工具，不送東西進頁面，別的原始碼夾都帶 |
 | hook | `agent/hooks/new_mail/notify/mail_notify` | 收信（`alice`、`eca-claude` 也是這樣掛） |
 | 工具 | `mail_ls`、`mail_show`、`mail_send`、`now` | 寄信是他點名的；檔案那幾支等他定（[03j](03j-要使用者定的題.md) 題一） |
 | system | 一小段英文：你是一隻 aos 的 agent、信進來是一句 `[mail]` 開頭的話、要看內文叫 `mail_show`、要寄信叫 `mail_send`、不確定就說不確定 | 工具的格式說明由轉接另外貼 |
 | `wca/.aosm` | wca 那一級的 meta（現在沒有擴充，空的） | wca 第17條 |
 
-測試夾 `wca-fake` 照這份重做，`agent/llm` 寫好指到假頁面的 W。
+測試夾 `wca-fake` 照這份重做。
 
-## 怎麼起一隻（不當員工；兩行現有的指令）
+## 怎麼起一隻（不當員工）：兩行現有的指令，一起貼
 
-    aos req $K kernel exec --name <名> <home>/src/wca
-    aos req $X agent llm set $(aos req $X agent llm) $W --model <模型> [--effort <程度>]
+    aos req $K kernel exec --name <名> ~/aos9/home/src/wca
+    aos req $X agent llm set ~/aos9/home/bin/webchat-llm $W --model <模型> [--effort <程度>]
 
-- 第 1 行起出來的那隻（X）llm 是轉接、帶了 llm-self，照 wca 第15條就算 wca；還沒補 W 之前問它，轉接回 2（argv 不對）。
-- 第 2 行把 W 與模型接在轉接後面。之後換模型：`aos req $X agent llm` 印出那一行，改一個字再 `llm set`。
-- 兩件沒查到的（[03-設計](03-設計.md) 要資料第 1、2 項）：`agent/llm` 沒寫 W 時起不起得來；`llm set` 記下的那一行、與 `kernel exec` 起的這隻，停了再起（`aos9-down`、`aos9-up`、換版）之後還在不在。不在的話，補救是把這兩行寫成一段放進安裝文件，不是另生一支指令。
+貼之前先 `aos req $W webchat status` 看 `$W` 對不對；貼完 `aos req $X wca session; echo $?`，印 0 就是 wca 了。
+
+**實測成立的**（假頁面的暫存根，[01h](01h-辛-兩行起一隻查證.md)、[01i](01i-辛-兩行起一隻查證-續.md)）：下過第 2 行的那隻，當場變成 wca、不用重起；睡了再醒、停了再起、`aos9-down`／`aos9-up`、換版之後，llm 那一行與對話記錄都在，會自己起回來，接著同一段。
+
+**四處缺的，怎麼辦**
+1. **兩行之間有空窗**：第 1 行起來到第 2 行設好之前，它還不是 wca（要轉接後面寫了 W 才算）；這時問它回 3、話排著不丟，設好之後跟下一句一起答。做法：兩行一起貼；文件寫明起好之前別把它的名字給別人。
+2. **每一隻新起的都要重下第 2 行**：`rm` 之後再 `exec`、另起一隻新的，都沒有 llm。文件把兩行寫成一組，不拆開。
+3. **範本不存 llm**：所以**不把 wca 做成 `conf/` 底下的範本**，一律直接從 `~/aos9/home/src/wca` 起。這樣換版不必管它（實測：起來的那隻換版後還在、原始碼跟著新版）；放進 conf 沒做記號還會讓整套換版停住。
+4. **`llm set` 不檢查 W**：少寫或寫錯都回 0，第一次問才失敗。所以前後各加一行檢查（上面）；寫錯 W 的那種沒實測，原型第 4 步驗。
+
+**沒選的另一條路：`src/wca` 自己帶好 `agent/llm`（轉接加 W），只剩一行 `exec`。**沒選的理由：W 的根每台、每個 kernel 不同，安裝時不知道；要嘛一個 W 做一夾、放 conf 底下（就落回第 3 點的範本問題），要嘛安裝程式多一個「W 在哪」的設定（多一個名字）。而且這條沒試過。代價我認：多貼一行、多兩行檢查。他之後若常要起新的 wca，再回頭做這條。
+
+**沒試過、原型第 4 步驗的**：`src/wca` 這一夾本身（照 `wca-fake` 加 hook、工具、goal）；第 2 行帶 `--model`、`--effort`（實測的那行只有轉接與 W）；寫錯 W。
 
 當員工的僱法見 [03c 第 5 題](03c-硬問題5至9.md)，他選了才做。
 
 ## 轉接怎麼叫 W（實作，給施工的人對照）
 
-| 情況 | 叫法（一律帶 `--from <X>`、`-j`） |
+| 情況 | 叫法（知道替誰做事的一律帶 `--from <X>`；都帶 `-j`） |
 |---|---|
 | 續同一段 | `send --session <id>`，只送新的 |
 | 換段、第一次 | `send --new [--model M] [--effort E]`，整段貼（最多一半上限） |
 | 沒有 `AOS_AGENT_SELF`、compact 寫摘要 | `send --throwaway [--keep] [--model M] [--effort E]` |
-| W 回 4 | 當場改用 `--new` 再送一次 |
+| W 回 4 | 當場改用 `--new` 整段貼再送一次（一樣最多一半上限，超過回 6） |
 | W 回 6 | 沒送，轉接回 6 |
 | W 回 3 | 轉接回 1，記下「上次沒拿到」；下一次用 `--new` |
