@@ -37,7 +37,7 @@
 
 **要轉告公司那台**：下次重裝後 `$AOS_HOME/src/webchat-maigpt` 不在了，W 會起不來，照 `proto9/experiments/maigpt-1209/README.md` 新的三行在 AOS_HOME 外自己做原始碼夾；`aos9-switch` 還會轉 `--notes`，install 現在不收，會退 2（等 aos-boot 做好整套刪）。
 
-**明天的**：aos-boot 施工（見上）；aos 指令讀 `.aosm` 的計畫；wca 第 2～5 步；特殊 sleep 第 1、3、4 步；開場必讀瘦身；`agent-1207` 搬出 experiments。
+**明天的**：使用者親自整理 `proto9/spec/aos`，「從最基礎的根基開始，直到把界面做好」（他嫌「實在有點亂」）；`spec/aos-原話` 與濃縮版之後另找地方放，「他不該放spec裏面」；aos-boot 施工（見上）；aos 指令讀 `.aosm` 的計畫；wca 第 2～5 步；特殊 sleep 第 1、3、4 步；開場必讀瘦身；`agent-1207` 搬出 experiments。
 
 **還掛著沒定的**：要不要刪 `fake-llm`；`LICENSE-docs`、`wf/public/tools/quiet/README.md` 已沒對象（打算一起清）；根 `README.md` 過期（等轉正改寫）；`先放著的.md` 8 KB 沒併。
 
