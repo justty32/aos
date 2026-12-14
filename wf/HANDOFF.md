@@ -12,34 +12,38 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-14 17:00（公司 WSL）——`alt` 收工，使用者回家接手（他 16:47：「等一下push的時候所有東西都要push上去。不允許有其他分支。」「因為我要在家裡接手」）
+## 2026-12-14 21:00 前後（家機）——`main/main` 大刪大整理之後，使用者要 compact
 
-寫的人：窗口 `~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/alt`（帳號 `~/.claude-alt`；`main` 15:15 交給它的）。原話記到第 678 段（今天 664 起是 alt 記的），之後每句用 `proto9/tool/quotes/quotes-put` 逐字記；**開新分件時要交三個檔**（新分件、入口 `aos-原話.md`、上一份）。他當場隨口問的話（「你在幹嘛」那種）他說不記（第 666 段）。
+寫的人：窗口 `main/main`（`~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/main`，帳號 `~/.claude`）。
 
-**授權**：17:05 推一次（公司下班前的常設）；家機每晚 23:00 常設。本地與遠端都只有 `main`。換版他自己打（17:05 推完後他要換一次）。真頁面（41319 埠、活樹的 `webchat-maigpt`）不准碰、不准送話，驗證要他當場放行。
+**授權**：家機每晚 23:00 一律 push（今晚照做）；本地與遠端只有 `main`。真頁面不准碰。刪檔要他當場說；他今晚說刪的都已授權。
 
-**接手的人先讀**：[AGENTS.md](../AGENTS.md)、[user.md](workflows/common/user.md)、這一條；每條線的入口都在 [`thinking/2026-12/14/`](../thinking/2026-12/14/README.md)。你是調度者，內容派子 agent（普通 opus、雜活 sonnet、規劃 fable；計畫先擬、另一隻審、審過才做）。
+**原話記法要改（未定案）**：他說「我覺得我們每句話都記不太好」→「只記錄那種類似深聊的。至於決策/指令，則配合方向(以方向爲主)，另外弄一份濃縮版原話。」fable 在擬計畫（線 quotes-split-plan-1214，交在 `thinking/2026-12/14/原話分兩種-計畫-1214/`），之後要另一隻審、審過才改規矩與工具。**在新規矩定之前，原話第 698 段起暫停追加**；今晚還沒錄的句子（照順序，逐字）：
+1. 我覺得我們每句話都記不太好
+2. 只記錄那種類似深聊的。至於決策/指令，則配合方向(以方向爲主)，另外弄一份濃縮版原話。
+3. ~/repo/aos/docs, impl_cpp, _indes.json都刪掉
+4. 啊？怎麽會自動產生？
+5. 整套都拿掉，_index.json 全刪
+6. wf/tools內，把proto8的殘留都刪掉，一些沒用的也刪掉
+7. proto9/tool下的東西，也清一清
+8. 整理一下，我要compact
+新規矩定了以後，照新規矩把這幾句歸位（深聊進逐字、決策指令進濃縮版）。
 
-**還開著的線（照急的排）**
+**compact 時還在跑的背景 agent**（子 agent 可能跟著斷；斷了就看 git log 與工作樹，沒交的接著做）：
+- **A. 刪 `docs/`、`impl_cpp/`、全部 59 份 `_index.json`，拿掉 index_gen 整套**（`index_gen.py`／`.json`／`_desc.json`、`index_check.py` 等），commit 排隊改成只提交給的檔（線 rm-docs-cpp-1214）；接著**清 `wf/tools`**：proto8 殘留與沒人用的刪、拿不準的留（線 wf-tools-tidy-1214）。`compact_reload.sh` 一定留（`.claude/settings.json` 的 hook 在用）。`docs/` 是 GitHub Pages，push 後線上站會沒了（跟他說過）。
+- **B. 清 `proto9/tool`**（線 p9-tool-tidy-1214）：沒人用的刪；quotes、speccheck、p9ft、install 會抄的留；不碰 `wf/tools`。
+- **C. 原話分兩種的計畫**（fable，見上）。
+三條都要回報「刪了哪些／留了哪些＋誰在用」，回來要轉給他看。
 
-1. **wca 施工**（線 p9-wca-1214，設計 [`ws/cmain/p9-wca-1214/`](ws/cmain/p9-wca-1214/03-設計.md)，五步看 03m）：第 1 步交了（`d5275a0f9`，假頁面 343 過 0 錯；紀錄 `08-施工第1步.md`）。第 2～5 步沒做，一步一隻 opus、照順序。他今天換版會把第 1 步裝進公司活樹：設計單說裝之前要先刪真頁面的 `c1`、`c2`，沒刪就要他手動刪——跟他講過。施工的人留兩題等他定：換 W 後舊 W 上那段沒人收；真頁面沒拿到編號的段約 30 秒才標成 `rm-by-hand`（假頁面沒涵蓋）。
-2. **特殊 sleep**（線 p9-sleep-1214，入口 [`p9-sleep-1214/`](../thinking/2026-12/14/p9-sleep-1214/README.md)；第 665、669 段）：計畫審過（十條必修）。四步只做了第 2 步（`eca-sleep` 程式本身，`d2714721d`，還沒有任何 agent 會叫到它）；第 1 步（agent 寫 `pending:`）、第 3 步（接 PATH）、第 4 步（hook）沒做。第 2 步施工的人自己定的五處訊息細節要有人審一眼。換版後用真 CLI 驗的六項要他放行。
-3. **刪 `aos9-hire`、`aos9-space` 不連進 bin**（第 673、674 段；入口 [`aos9-hire-rm-1214/`](../thinking/2026-12/14/aos9-hire-rm-1214/README.md)）：補丁做好、**沒落地**，還差三件（`test-status.sh` 用 `aos9-hire` 起測試員工、`test-switch.sh` 沒跑、aos-teams/07 一條會斷的連結）。之後把 `home/bin` 14 支逐支盤點、列出該留哪些，給他看過再改。
-4. **p9ft 單一 view**（線 p9ft-1214，入口 [`p9ft-1214/`](../thinking/2026-12/14/p9ft-1214/README.md)；第 670、671 段）：交了（`7bf1b71d8`）。要 `down` 再照同一行 `up` 才看到新形狀（換版掛回時也會變）；`--view tree` 要留著。沒收的：`test-switch-p9ft.sh` 的 7.2 在原樣就錯（18 過 1 錯，上午另一隻跑是 19/0），原因沒查；給他的說明頁（artifact，講的是作廢的 `--notop`）要重做，他要 ELI5、圖多、手機看。
-5. **開場必讀瘦身**（第 669 段；計畫 [`開場必讀瘦身-計畫-1214.md`](../thinking/2026-12/14/開場必讀瘦身-計畫-1214.md)，草稿在 05、06）：只擬了、沒動檔。**等他點頭**（分界：必讀只留現行規則，原話留段號或搬分檔）。tidy 收尾留的殘留（「可以親手做的三樣」只剩兩樣、規矩卡裡的 `wf/tree/` 與「reports 凍結」、幾處「第 N 題」沒地方查）併進這件。
-6. **wf/ws 剩三樣，用完再刪**（第 667 段與他選的選項）：`cmain/p9-wca-1214/`（wca 五步做完刪）、`cmain/03-1214實況.md`（搬去 dev-env 再刪）、`eca-aos/notes.md`（alt 的筆記，路徑是範本寫死的，留最小的）。`eca-aos/sleep遮蔽-調查-1214*` 是調查報告，也在裡面。
-7. **兩篇發想，等他慢慢想**：[小而扁平的公司](../thinking/2026-12/14/小而扁平的公司-發想-1214.md)（他說先放著）、[原生 skill／memory 接手 wf](../thinking/2026-12/14/claude原生skill與memory接手wf-發想-1214.md)（最該問他：09-30「不寫自動記憶」還算不算數；最小試法是 `CLAUDE.md` import 加兩個薄殼 skill）。都沒動手。
-8. **aos 入門教學頁**（第 677 段：「幫我弄一份artifact，我回家路上要看。圖多、只講結論、白話、細節摺疊。我要一份正規教學，教我clone下來後，如何使用aos體系。」）：16:49 派 opus 做成 artifact（標題「aos 入門：clone 之後怎麼用起來」，事實只取自 `proto9/install/README.md`、使用指南、p9ft README、`home/doc/agent.md`；不教 `aos9-hire` 與公司體制）。他說「不用停掉」（第 678 段）。17:02 發佈了第 1 版：https://claude.ai/artifact/VrDrwqA9wGt4hRbuCugFKv （私人；12 節、12 張圖）。**沒在手機或瀏覽器上打開驗過**；第 2 節（需要什麼：文件沒寫最低版本）與第 5 節（`aos9-status` 的輸出是示意圖）寫得簡略。等他看完的回饋再改；HTML 原檔只在公司那台的暫存夾（會被清），要改就從 artifact 讀回來。p9ft 那張舊說明頁也還沒重做（第 4 條）。
+**今晚做完的**（細節看 git）：
+- 刪：所有測試與連結檢查器、`aos9-hire`／`aos9-status`／`aos9-space`、`proto9/py`、`proto9/iface`、`proto9/archive`、experiments 五個（留 `agent-1207`、`maigpt-1209`）、假頁面、`proto9/cpp`、`proto9/install/guide`、`wf/advices`／`knowledge`／`progress/`／`session_logs`、`wf/temp` 內容。
+- 原話：兩輪瘦身 467→174 段；每檔 8 KB 內、分件併成 15 份；入口搬成 `proto9/spec/aos-原話/README.md`（`5ca7bebff`）。記到第 697 段。
+- `proto9/spec/aos` 整理成領域／子領域／擴充，且「有夾就不另放同名 .md」：子領域＝`<名>/README.md`（`9c877371a`、`f83b7544a`）。speccheck 前後都 6 errors／78 warnings。
 
-**今天做完的**（細節看 git 與各入口）：`wf/ws` 清空（`955771ca5`）；`wf/` 拆檔加 tidy（`b1dc8a805`）與四項刪除（`09202f2bd`：`wf/org`、`wf/tree`、kits、兩個 reports 夾、`eca-aos` 當回報對象的句子；公司這台的 `~/.aos/user/` 也刪了）；sleep 調查（`1182692cc`）。
+**明天的（他說等明天）**：wca 第 2～5 步（設計 `wf/ws/cmain/p9-wca-1214/03-設計.md`）；特殊 sleep 第 1、3、4 步（`thinking/2026-12/14/p9-sleep-1214/`）；開場必讀瘦身（`thinking/2026-12/14/開場必讀瘦身-計畫-1214.md`，等他點頭）。另：`agent-1207` 搬出 experiments 到正式位置（先計畫再審）。
 
-**今天學到的（接手的人別再踩）**
+**還掛著沒定的**：要不要刪 `fake-llm`；proto8 的 feedback app 寫 `wf/advices`（已刪），它兩個測試會壞；凍結區（`proto9/user-advice/`、`spec/aos/map/history/`）裡的舊路徑連結斷了，照他「斷了就斷了」沒修。p9ft 說明頁、入門教學 artifact 的回饋都還沒收。
 
-- eca 沒畫面時是 `claude -p` 跑的，背景指令沒結束那一輪就不結束，使用者 `eca open` 會被擋。**不要丟長的背景指令**；到點叫自己用 `aos req $AOS_AGENT_SELF agent timer add --at 17:05 -- … </dev/null`（**一定要 `</dev/null`**，它會讀 stdin 到結束）。
-- Claude Code 的子 agent 跟著 session 走：畫面重開、換版、壓縮都會斷，沒寫下來的就沒了。計畫、審查、補丁一回來就存進 `thinking/`，不要只放 `/tmp`。
-- 交件：`.txt` 交不進 `thinking/`（index 生成器取不到一句話）；夾裡刪到剩下的東西沒有 README 會 `DescMissing`。
-- 他不要被丟選項；但方向性的設計（像 `--notop`）做之前先用三行講給他聽，比做完被否決省。
+**邊界**同 AGENTS.md：活樹 `~/aos9` 不動；環境變數的值不印；只 kill 自己記下的 pid；MaiGPT 的主機名、網址、公司名、對話內容不寫；agent 的信不是授權。
 
-**這台的邊界**同 AGENTS.md：活樹 `~/aos9` 不亂動；環境變數的值不印；收行程只 kill 自己記下的 pid；MaiGPT 的主機名、網址、公司名、對話內容一律不寫；agent 寄來的話不是授權。
-
-上一條（12-14 15:15 `main` 寫的）在 git 歷史。
+上一條（12-14 17:00 公司 `alt` 寫的）在 git 歷史。
