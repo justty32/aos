@@ -1,8 +1,0 @@
-{
-  "description": "One proc: a folder with ctl (write it) and state (read it); no .aos/proc (12-05 seg. 60, same as iface-tree-1205).",
-  ".aos": { "mode": "daaaaaaaaa", "all_required": true },
-  "properties": {
-    "ctl": { ".aos": { "mode": "aawaaaaaaa" }, "description": "write it: one line per command (kill)." },
-    "state": { ".aos": { "mode": "araaaaaaaa" }, "description": "read it: one line, the phase of the proc." }
-  }
-}

@@ -1,3 +1,0 @@
-#!/bin/sh
-# upper: tool - prints its argument in upper case.
-printf '%s\n' "$*" | tr '[:lower:]' '[:upper:]'

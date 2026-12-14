@@ -1,3 +1,0 @@
-#!/bin/sh
-# hi: says hi from the tools layer
-echo "hi from the tools layer"

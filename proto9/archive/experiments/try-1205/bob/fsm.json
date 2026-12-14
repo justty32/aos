@@ -1,8 +1,0 @@
-{
-  "start": "idle",
-  "states": {
-    "idle":  {"exec": "wait",        "next": "think"},
-    "think": {"exec": "cells/think", "next": {"0": "idle", "11": "tool", "*": "idle"}},
-    "tool":  {"exec": "cells/tool",  "next": "think"}
-  }
-}

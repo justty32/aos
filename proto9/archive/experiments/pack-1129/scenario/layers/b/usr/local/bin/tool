@@ -1,3 +1,0 @@
-#!/bin/sh
-# tool version B (covers A, covered by C)
-echo "tool version B from layer B"

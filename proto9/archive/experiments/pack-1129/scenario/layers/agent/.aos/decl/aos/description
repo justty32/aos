@@ -1,1 +1,0 @@
-scenario agent layer: the fake agent (agent.py), its basket watcher (watcher.py) and bench helpers (bench.py) under /opt/agent
