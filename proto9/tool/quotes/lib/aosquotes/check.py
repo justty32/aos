@@ -1,7 +1,7 @@
-"""check: look over all the quotes for duplicate or out-of-order segment numbers (a 第 N 段補 is a supplement to segment N, not a duplicate; numbers left empty by segments taken out are allowed, only noted), a table in the entry that does not match the parts, broken navigation lines, and parts written past 10240 bytes; reports, never changes anything."""
+"""check: look over all the quotes for duplicate or out-of-order segment numbers (a 第 N 段補 is a supplement to segment N, not a duplicate; numbers left empty by segments taken out are allowed, only noted), a table in the entry that does not match the parts, broken navigation lines, and parts over 8192 bytes; reports, never changes anything."""
 import re
 
-from .store import LIMIT, PART_RE
+from .store import ENTRY, LIMIT, PART_RE
 
 NAV_PREV = re.compile(r"上一份 \[[^\]]*\]\(([^)]*)\)")
 NAV_NEXT = re.compile(r"下一份 \[[^\]]*\]\(([^)]*)\)")
@@ -58,27 +58,14 @@ def _nav(parts, i):
 
 
 def _size(p, notes):
-    """Over LIMIT is fine when the last segment is what took it over (rule 2: look at the size before writing);
-    segments written while it was already over are a problem."""
+    """A part over LIMIT is a problem (a segment that would take it over goes to a new part), unless it holds only
+    one segment: that one segment alone is too big, and there is nowhere smaller to put it."""
     if p.size <= LIMIT:
         return []
-    late, size = [], len(p.raw.encode("utf-8"))
-    for s in reversed(p.entries):
-        size -= len(s.own_text().encode("utf-8"))
-        if size > LIMIT and not s.supp:
-            late.append(s.n)
-        else:
-            break
-    if not late:
-        notes.append("note: %s is %d bytes, over %d only by its last segment (allowed)" % (p.name, p.size, LIMIT))
+    if len(p.entries) <= 1:
+        notes.append("note: %s is %d bytes, over %d, but holds one segment only (allowed)" % (p.name, p.size, LIMIT))
         return []
-    late.reverse()
-    return ["size: %s is %d bytes; segments %s were written after it was over %d (should have gone to a new part)"
-            % (p.name, p.size, _span(late), LIMIT)]
-
-
-def _span(ns):
-    return "%d" % ns[0] if len(ns) == 1 else "%d-%d" % (ns[0], ns[-1])
+    return ["size: %s is %d bytes, over %d (the segments past it should have gone to a new part)" % (p.name, p.size, LIMIT)]
 
 
 def _table(q):
@@ -89,9 +76,9 @@ def _table(q):
     listed = [r[2] for r in rows]
     for p in q.parts:
         if p.name not in listed:
-            out.append("table: %s is not in the table of %s" % (p.name, "aos-原話.md"))
+            out.append("table: %s is not in the table of %s" % (p.name, ENTRY))
     for k, (li, label, name, rng, date) in enumerate(rows):
-        where = "aos-原話.md:%d" % (li + 1)
+        where = "%s:%d" % (ENTRY, li + 1)
         if listed.count(name) > 1 and listed.index(name) != k:
             out.append("table: %s %s is listed twice" % (where, name))
             continue
@@ -117,5 +104,5 @@ def _table(q):
             out.append("table: %s says %s ends at %s, it ends at %d" % (where, name, m.group(2), last))
     order = [r[2] for r in rows if r[2] in by_name]
     if order != [p.name for p in q.parts if p.name in order]:
-        out.append("table: the rows of aos-原話.md are not in the order of the parts")
+        out.append("table: the rows of %s are not in the order of the parts" % ENTRY)
     return out

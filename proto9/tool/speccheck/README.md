@@ -67,7 +67,7 @@ $S --root DIR [--scan DIR]          # 別的規範夾（測試用假的）；引
 
 citations 認的寫法：`<名字> rule N`、`<名字> rules N-M`、`<名字> x.y.z rule N`、`<名字> spec/interface rule N`、`<名字>第N條`、`<名字> 第N、M條`、`<名字> x.y.z 第N條`（N 可以是 `5～7`、`2、4`、`第 5 條`）。名字是檔頭的系列名（`agent・執行中的本體`、`llm kernel`、`hook介面`…）、檔名（`agent`、`req`、`compact`）、`擴充 X`／`extension X`，加 names.tsv 的別名。帶 `v` 的版號（`proc v0.1.4 第3條`）是 UA 的號碼，不檢查。map/ 裡找到的引用問題一律降成 warning（map 記的是出處，提到舊條是正常的）。
 
-掃哪裡：掃描夾底下的文字檔（程式、測試、文件、規範本身），不看 `archive/`、`user-advice/`（UA 已凍結，號碼是 UA 的）、`aos-原話/` 與 `aos-原話.md`、`*out*.txt`、`*.log`、`scratch*` 夾、`.aos/`、`map/history/`、這支工具自己的夾、二進位檔；`--exclude GLOB` 再排掉。
+掃哪裡：掃描夾底下的文字檔（程式、測試、文件、規範本身），不看 `archive/`、`user-advice/`（UA 已凍結，號碼是 UA 的）、`aos-原話/`（含入口 README）、`*out*.txt`、`*.log`、`scratch*` 夾、`.aos/`、`map/history/`、這支工具自己的夾、二進位檔；`--exclude GLOB` 再排掉。
 
 ## 是猜的、可能誤報的
 

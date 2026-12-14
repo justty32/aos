@@ -2,7 +2,7 @@
 
 # aoscall 介面：條文草稿（12-09）
 
-← [2026-12-09](README.md)｜原話：[第274段起](../../../proto9/spec/aos-原話/第274段起.md) 第 282、283 段｜實作：`proto9/experiments/agent-1207/aoscall`、`aoscallsh.py`、`aoscall-shell.zsh`｜用法：[工具包 README](../../../proto9/tool/README.md)「給人用的：aoscall 介面」
+← [2026-12-09](README.md)｜原話：[第263段起](../../../proto9/spec/aos-原話/第263段起.md) 第 282、283 段｜實作：`proto9/experiments/agent-1207/aoscall`、`aoscallsh.py`、`aoscall-shell.zsh`｜用法：[工具包 README](../../../proto9/tool/README.md)「給人用的：aoscall 介面」
 
 ## 依據（使用者原話）
 

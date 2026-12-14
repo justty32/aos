@@ -6,7 +6,7 @@ import re
 from .text import EN_NUMS, VER, ZH_NUMS, expand_marked
 
 SKIP_DIRS = {"archive", ".git", "__pycache__", "node_modules", "aos-原話", "user-advice", ".aos"}
-SKIP_FILES = ["aos-原話.md", "*out*.txt", "*.log"]
+SKIP_FILES = ["*out*.txt", "*.log"]
 SKIP_EXT = {".o", ".d", ".a", ".so", ".pyc", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".gz", ".zip", ".tar", ".db", ".sqlite"}
 
 

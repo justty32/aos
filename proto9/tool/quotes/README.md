@@ -2,7 +2,7 @@
 
 # proto9/tool/quotes：原話工具
 
-← [proto9/tool](../README.md)｜原話檔：[aos-原話.md](../../spec/aos-原話.md)｜工具夾規範：[tooldef](../../spec/aos/tooldef.md)
+← [proto9/tool](../README.md)｜原話檔：[aos-原話/](../../spec/aos-原話/README.md)｜工具夾規範：[tooldef](../../spec/aos/tooldef.md)
 
 12-12 線 alt-quotes-1212 做的（使用者第 453 段「麻煩你們先做」；alt/main 12-12 的提案第 15 節第 1 步（提案是窗口的筆記，不在 repo 裡））。
 
@@ -19,7 +19,7 @@ proto9/tool/quotes/
 └── lib/aosquotes/         共用邏輯：store.py（找檔、讀段）、check.py、append.py、tool.py（三個工具夾的本體）
 ```
 
-原話放在哪：`--root <夾>`，不給就看環境變數 `QUOTES_ROOT`，再不給就是這支程式所在 repo 的 `proto9/spec/`（夾裡要有 `aos-原話.md` 與 `aos-原話/`）。工具夾沒有 `--root`，只認 `QUOTES_ROOT` 與 repo 預設。
+原話放在哪：`--root <夾>`，不給就看環境變數 `QUOTES_ROOT`，再不給就是這支程式所在 repo 的 `proto9/spec/`（夾裡要有 `aos-原話/`，入口是裡面的 `README.md`）。工具夾沒有 `--root`，只認 `QUOTES_ROOT` 與 repo 預設。
 
 ## 給人（與有殼的 agent）
 
@@ -31,7 +31,7 @@ $Q get 438 -j              # JSON：n、file、line、head（括號裡的時間�
 $Q find 熱更新 kernel       # 同時含這些詞的段（大小寫不分），一行一段：段號 TAB 分件:行 TAB 情境 TAB 原話開頭；補記自己一行、行尾多一欄 [supplement]
 $Q find -a fuse -n 5       # -a 連情境與 → 行一起找；-n 最多幾筆（預設 50，多了最後一行 [more]）
 $Q ls                      # 分件：檔名、段號範圍、段數、bytes；最後一行總段數與最新段號（補記不算段，有的話括號註明幾則）
-$Q check                   # 重號、順序、入口表格、導航行、寫超過 10240 bytes 的分件、找不到本段的補記；有問題退 1，不改檔。空號（刪掉的段留下的號碼）不算錯，只印一行 note
+$Q check                   # 重號、順序、入口表格、導航行、超過 8192 bytes 的分件（只有一段的分件例外）、找不到本段的補記；有問題退 1，不改檔。空號（刪掉的段留下的號碼）不算錯，只印一行 note
 echo '{"when": "12-12 13:20", "where": "家機，main/main 畫面", "context": "頂層剛報完 X", "quote": "原話逐字", "readings": ["→ 怎麼讀、改了哪裡"], "expect": 456}' | $Q append --dry-run
 ```
 
@@ -43,7 +43,7 @@ echo '{"when": "12-12 13:20", "where": "家機，main/main 畫面", "context": "
 - **擋重複（`Duplicate`）：最新的 20 段裡若有一段的原話與這次的 quote 一字不差（兩邊只去頭尾空白，其餘不動、不做模糊比對），而且那段括號開頭就是這次的 when（同一個時間字串），就拒絕、退 1、什麼都不寫**，錯誤行說已經是第幾段、在哪個分件第幾行。這是防同一封請求被重送（記錄員接完、回信前被切斷）。when 不同就不算重複：「好」「可以」這種短句在不同時間重複說是正常的，照常寫。真要在同一個 when 再記一段一樣的話，JSON 加 `"again": true` 就放行。先查重複、再查 expect（重送的請求 expect 一定對不上，先報 `Duplicate` 才看得出是重送）。
 - 寫成 `- 第 N 段（when，where。context他說：）「quote」`，`readings` 每項一行 `  - <項>`（項以空白開頭就照縮排接在底下，用來寫第二層）。`context` 以「：」結尾（`他答：`、`接第 N 段：`）就照原樣、不加「他說：」。
 - 現有原話全是一行：使用者分幾行打的話，記的人自己接成一行。所以任何欄位裡有換行一律拒絕（`Multiline`，錯誤行說是哪一欄；只排在「是 JSON 物件、沒有不認識的欄」之後，先於其他檢查），請自己接好再送；when、where、context 的全形括號要成對（它們在段的「（…）」裡）。
-- 寫之前看最新分件：沒超過 10240 bytes 就接在檔尾；超過了就開 `第N段起.md`（頭兩行照現有分件），入口表格上一列的「（還在寫）」改成最後一段、下面加一列 `N～（還在寫）`，日期欄填 when 的日期，上一份第 2 行補「｜下一份」。
+- 寫之前看最新分件：接上這段還在 8192 bytes 以內就接在檔尾；會超過就開 `第N段起.md`（頭兩行照現有分件），入口表格上一列的「（還在寫）」改成最後一段、下面加一列 `N～（還在寫）`，日期欄填 when 的日期，上一份第 2 行補「｜下一份」。
 - 開新分件的三個檔照這個順序各自寫：①新分件 ②入口表格 ③上一份的導航行。中途被殺時，①已在所以 `get`／`find`／`ls` 照常（它們只看分件）、`check` 會報缺的表格列或「下一份」；**下一次 `append` 開頭會先補完**（最新分件不在表格裡就補表格、上一份第 2 行沒有「下一份」就補上），印一行 `note: quotes append: finished an earlier unfinished split (…)` 再照常接段，結果跟沒中斷一樣。這次若被拒（`Duplicate`、`ExpectMismatch`…）就連補完也不寫，留給下一次。
 - 鎖 `aos-原話/` 這個夾（flock，不另開鎖檔）；每個檔寫暫存檔、fsync、rename，不留半截。成功印一行 `appended N <分件檔名>`。
 

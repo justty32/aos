@@ -1,11 +1,11 @@
-"""append: add one segment at the end of the newest part, or open a new part when the newest is over 10240 bytes; refuse the same quote with the same when as one of the newest 20 segments (a resent request) unless "again"; finish a split an earlier append left half done; under a lock on the aos-原話/ folder, each file written to a temporary file and renamed."""
+"""append: add one segment at the end of the newest part, or open a new part when the segment would take the newest over 8192 bytes; refuse the same quote with the same when as one of the newest 20 segments (a resent request) unless "again"; finish a split an earlier append left half done; under a lock on the aos-原話/ folder, each file written to a temporary file and renamed."""
 import errno
 import fcntl
 import os
 import re
 import time
 
-from .store import LIMIT, PARTS, PART_RE, Quotes, QuotesError
+from .store import ENTRY, LIMIT, PARTS, PART_RE, Quotes, QuotesError
 from .check import OPEN
 
 FIELDS = {"when": True, "where": False, "context": False, "quote": True, "readings": True, "expect": False, "again": False}
@@ -116,8 +116,8 @@ def _close_and_add(q, rows, prev, end_n, name, start, date):
     li, label, _, rng, pdate = rows[-1]
     elines = q.entry.split("\n")
     end = rng[:-len(OPEN)] + str(end_n) if rng.endswith("～" + OPEN) else rng
-    elines[li] = "| [%s](aos-原話/%s) | %s | %s |" % (label, prev.name, end, pdate)
-    elines.insert(li + 1, "| [%s](aos-原話/%s) | %d～%s | %s |" % (name[:-3], name, start, OPEN, date))
+    elines[li] = "| [%s](%s) | %s | %s |" % (label, prev.name, end, pdate)
+    elines.insert(li + 1, "| [%s](%s) | %d～%s | %s |" % (name[:-3], name, start, OPEN, date))
     return "\n".join(elines), end
 
 
@@ -141,7 +141,7 @@ def unfinished(q):
     rows = [r for r in q.rows if PART_RE.match(r[2])]
     if last.name not in [r[2] for r in rows] and rows and rows[-1][2] == prev.name and prev.segments:
         text, end = _close_and_add(q, rows, prev, prev.segments[-1].n, last.name, last.start, _date(last.segments[0].head))
-        out.append((q.entry_path, text, "closed the row of %s (%s) and added a row for %s in aos-原話.md" % (prev.name, end, last.name)))
+        out.append((q.entry_path, text, "closed the row of %s (%s) and added a row for %s in %s" % (prev.name, end, last.name, ENTRY)))
     nav = prev.lines[1] if len(prev.lines) > 1 else ""
     if nav.startswith("←") and "下一份" not in nav:
         out.append((prev.path, _add_next(prev, last.name), "added 下一份 to line 2 of %s" % prev.name))
@@ -173,23 +173,23 @@ def plan(q, a):
     if not q.parts:
         raise QuotesError("FormatBad", "no 第N段起.md part in %s/" % PARTS)
     last = q.parts[-1]
-    if last.size <= LIMIT:
+    if last.size + len(seg.encode("utf-8")) <= LIMIT:
         text = last.raw if last.raw.endswith("\n") or not last.raw else last.raw + "\n"
         return n, last.name, [(last.path, text + seg, "append segment %d to %s" % (n, last.name))], seg
     name = "第%d段起.md" % n
-    new = "aos 規範原話檔的分件：第 %d 段起。\n← [aos-原話](../aos-原話.md)｜上一份 [%s](%s)\n\n" % (n, last.name[:-3], last.name)
+    new = "aos 規範原話檔的分件：第 %d 段起。\n← [aos-原話](README.md)｜上一份 [%s](%s)\n\n" % (n, last.name[:-3], last.name)
     if len(last.lines) < 2 or not last.lines[1].startswith("←"):
         raise QuotesError("FormatBad", "%s line 2 is not a navigation line; cannot add 下一份 to it" % last.name)
     if "下一份" in last.lines[1]:
         raise QuotesError("FormatBad", "%s line 2 already has a 下一份 although it is the newest part; run quotes check" % last.name)
     rows = [r for r in q.rows if PART_RE.match(r[2])]
     if not rows or rows[-1][2] != last.name:
-        raise QuotesError("FormatBad", "the last row of the table in aos-原話.md is not %s; run quotes check" % last.name)
+        raise QuotesError("FormatBad", "the last row of the table in %s is not %s; run quotes check" % (ENTRY, last.name))
     entry, end = _close_and_add(q, rows, last, n - 1, name, n, _date(a["when"]))
     path = os.path.join(q.root, PARTS, name)
     return n, name, [
-        (path, new + seg, "create %s (%s is %d bytes, over %d) with segment %d" % (name, last.name, last.size, LIMIT, n)),
-        (q.entry_path, entry, "close the row of %s (%s) and add a row for %s in aos-原話.md" % (last.name, end, name)),
+        (path, new + seg, "create %s (%s is %d bytes; with segment %d it would be over %d)" % (name, last.name, last.size, n, LIMIT)),
+        (q.entry_path, entry, "close the row of %s (%s) and add a row for %s in %s" % (last.name, end, name, ENTRY)),
         (last.path, _add_next(last, name), "add 下一份 to line 2 of %s" % last.name),
     ], seg
 

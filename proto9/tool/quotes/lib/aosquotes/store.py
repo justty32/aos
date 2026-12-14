@@ -1,13 +1,13 @@
-"""store: find the quotes files and read them -- the parts (aos-原話/第N段起.md), their segments (and supplements, 第 N 段補), and the table of parts in the entry file (aos-原話.md)."""
+"""store: find the quotes files and read them -- the parts (aos-原話/第N段起.md), their segments (and supplements, 第 N 段補), and the table of parts in the entry file (aos-原話/README.md)."""
 import os
 import re
 
-ENTRY = "aos-原話.md"
 PARTS = "aos-原話"
-LIMIT = 10240                                      # a part over this takes no new segment (the entry file's rule 2)
+ENTRY = PARTS + "/README.md"                       # the entry lives inside the folder of parts (user 12-14: a folder needs no .md beside it)
+LIMIT = 8192                                       # no part grows past this: a segment that would take it over opens a new part (user 12-14 paragraph 694)
 PART_RE = re.compile(r"^第(\d+)段起\.md$")
 HEAD_RE = re.compile(r"^- 第 (\d+) 段(補)?")                # 補: a supplement to segment N (said later, written under it), not a segment of its own
-ROW_RE = re.compile(r"^\| \[([^\]]*)\]\(aos-原話/([^)]*)\) \| ([^|]*?) \| (.*) \|$")
+ROW_RE = re.compile(r"^\| \[([^\]]*)\]\(([^)/]*)\) \| ([^|]*?) \| (.*) \|$")
 
 
 class QuotesError(Exception):
@@ -19,7 +19,7 @@ class QuotesError(Exception):
 
 
 def find_root(given=None):
-    """The folder holding aos-原話.md and aos-原話/: given (--root), else $QUOTES_ROOT, else proto9/spec of the repo this file is in."""
+    """The folder holding aos-原話/ (with its README.md): given (--root), else $QUOTES_ROOT, else proto9/spec of the repo this file is in."""
     root = given or os.environ.get("QUOTES_ROOT") or ""
     if not root:
         d = os.path.dirname(os.path.realpath(__file__))
@@ -31,7 +31,7 @@ def find_root(given=None):
         raise QuotesError("RootMissing", "no proto9/spec/%s above %s; give --root or QUOTES_ROOT" % (ENTRY, os.path.dirname(os.path.realpath(__file__))))
     root = os.path.abspath(root)
     if not os.path.isfile(os.path.join(root, ENTRY)) or not os.path.isdir(os.path.join(root, PARTS)):
-        raise QuotesError("RootMissing", "%s has no %s and %s/" % (root, ENTRY, PARTS))
+        raise QuotesError("RootMissing", "%s has no %s" % (root, ENTRY))
     return root
 
 

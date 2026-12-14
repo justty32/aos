@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# quotes: look up, search, list, check and append the user's quotes (proto9/spec/aos-原話.md and aos-原話/第N段起.md) from the command line.
+# quotes: look up, search, list, check and append the user's quotes (proto9/spec/aos-原話/README.md and aos-原話/第N段起.md) from the command line.
 """usage: quotes [--root DIR] COMMAND ...
 
   get N [N2 ...] | N-M [-j]   print those segments as they are (with the lines under them, then any supplement
@@ -12,13 +12,13 @@
   ls                          the parts: name, segments, count, bytes; then the total and the newest
                               (supplements, 第 N 段補, are not counted as segments)
   check                       duplicate, missing or out-of-order numbers, the entry's table against the
-                              parts, navigation lines, parts written past 10240 bytes; exit 1 on a problem
+                              parts, navigation lines, parts over 8192 bytes; exit 1 on a problem
   append [--dry-run]          add one segment from a JSON object on stdin:
                               {"when": "12-12 13:20", "where": "...", "context": "...", "quote": "...",
                                "readings": ["→ ...", ...], "expect": N, "again": true}; prints "appended N PART";
                               refused (Duplicate) when one of the newest 20 segments has the same quote and
                               the same when, unless "again": true
-The quotes are in DIR (holding aos-原話.md and aos-原話/): --root, else $QUOTES_ROOT, else proto9/spec of the
+The quotes are in DIR (holding aos-原話/ with its README.md): --root, else $QUOTES_ROOT, else proto9/spec of the
 repo this program is in. append changes those files; committing them is up to you."""
 import argparse
 import json
@@ -37,7 +37,7 @@ def die(code, reason):
 
 def parser():
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--root", default=argparse.SUPPRESS, help="the folder holding aos-原話.md and aos-原話/")
+    common.add_argument("--root", default=argparse.SUPPRESS, help="the folder holding aos-原話/ (with its README.md)")
     p = argparse.ArgumentParser(prog="quotes", parents=[common], description="Look up, search, list, check and append the user's quotes.",
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
     sub = p.add_subparsers(dest="cmd", metavar="COMMAND")

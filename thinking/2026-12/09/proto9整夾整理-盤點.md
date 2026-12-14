@@ -2,7 +2,7 @@ proto9 整夾整理第一段（盤點與去留表，唯讀）：proto9 每一項
 
 # proto9 整夾整理：盤點與去留表
 
-← [2026-12-09](README.md)｜依據：使用者第 276 段（[原話](../../../proto9/spec/aos-原話/第274段起.md)）：「proto9這整個資料夾都可以整理一下。除去符合規範的實作外，全都可以丟進archive」｜線 p9-archive-inv（opus 帶兩隻 sonnet 蒐集）
+← [2026-12-09](README.md)｜依據：使用者第 276 段（[原話](../../../proto9/spec/aos-原話/第263段起.md)）：「proto9這整個資料夾都可以整理一下。除去符合規範的實作外，全都可以丟進archive」｜線 p9-archive-inv（opus 帶兩隻 sonnet 蒐集）
 
 ## 結論
 
