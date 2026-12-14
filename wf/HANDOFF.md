@@ -12,33 +12,33 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-14 15:15（公司 WSL）——`main` 交給 `alt`：`main` 的帳號快到五小時用量上限，之後的調度由 `alt` 接
+## 2026-12-14 17:00（公司 WSL）——`alt` 收工，使用者回家接手（他 16:47：「等一下push的時候所有東西都要push上去。不允許有其他分支。」「因為我要在家裡接手」）
 
-他 15:1x 說（第 663 段）：「弄好後就先到這邊，收尾，然後交接給alt。因為你這邊快到五小時額度了」。寫的人：窗口 `~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/main`。接的人：同一個 kernel 底下的 `alt`（15:06 起的，帳號 `~/.claude-alt`，工作夾 `~/repo/aos`）。`main` 還開著但不再做事，別等它回話。
+寫的人：窗口 `~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/alt`（帳號 `~/.claude-alt`；`main` 15:15 交給它的）。原話記到第 676 段（今天 664 起是 alt 記的），之後每句用 `proto9/tool/quotes/quotes-put` 逐字記；**開新分件時要交三個檔**（新分件、入口 `aos-原話.md`、上一份）。他當場隨口問的話（「你在幹嘛」那種）他說不記（第 666 段）。
 
-**alt 先做的三件**：讀 [AGENTS.md](../AGENTS.md) 與 [user.md](workflows/common/user.md)；讀 [`ws/cmain/03-1214實況.md`](ws/cmain/03-1214實況.md)（這台的樣子）；讀這一條。你是調度者：內容派子 agent 做（普通 opus、雜活 sonnet、規劃 fable），自己不親做。原話記到第 663 段，他之後每句話從 664 起用 `proto9/tool/quotes/quotes-put` 逐字記。
+**授權**：17:05 推一次（公司下班前的常設）；家機每晚 23:00 常設。本地與遠端都只有 `main`。換版他自己打（17:05 推完後他要換一次）。真頁面（41319 埠、活樹的 `webchat-maigpt`）不准碰、不准送話，驗證要他當場放行。
 
-**等他說話的（都不准自己先做）**
+**接手的人先讀**：[AGENTS.md](../AGENTS.md)、[user.md](workflows/common/user.md)、這一條；每條線的入口都在 [`thinking/2026-12/14/`](../thinking/2026-12/14/README.md)。你是調度者，內容派子 agent（普通 opus、雜活 sonnet、規劃 fable；計畫先擬、另一隻審、審過才做）。
 
-1. **wca 施工做不做**：規劃流程走完了（線 p9-wca-1214，地盤 [`ws/cmain/p9-wca-1214/`](ws/cmain/p9-wca-1214/03-設計.md)，最後一版 f144ae118）。最上面九行改變 15:0x 給他看過；題一他定了「不要管員工啥的了，公司體制這塊我之後會整個重新設計」（第 662 段）→ wca 不當員工、只帶信三支與時間、兩行起（`kernel exec`＋`agent llm set`），當員工那條路已從設計拿掉。【擬】小題（30 萬字同時管一句與一段累計）他看過沒說不要，照做。**他還沒說「做」**。他一說做，照 [03m](ws/cmain/p9-wca-1214/03m-原型步驟與真頁面驗證單.md) 五步派（一步一隻 opus，寫程式一律 Claude，每個程式檔含測試 300 行內）：
-   1. W 與轉接一起改、一次換版：改名 `--session`、預設接舊的、去留、W 收段。
-   2. 字數與返回碼：累計 30 萬、回 6、整段貼用一半、選不到模型回 2。
-   3. 工具：清單變了不換段、叫錯照樣回、JSON 壞了留警告。
-   4. 能直接起的 wca：`src/wca`、兩行起一隻、say 與信的測試。
-   5. 規範文件搬進去、活樹換版、真頁面驗證一回 8 句上限 10——**換版他自己打；真頁面（41319 埠、活樹上的 `webchat-maigpt`）不准碰、不准送話，驗證要他當場另外放行**。
-   新名字三輪審過、定案，清單在 [03e](ws/cmain/p9-wca-1214/03e-新名字清單.md)（`--session` 取代 `--conv`、`--new`、`--keep`、`--throwaway`、`s1`／`s2`、`X wca session`、鍵 `"stage"`、`"used"`、去留字 `current`／`kept`／`removing`／`rm-by-hand`、返回碼 6、`max_sessions`、`src/wca`）；施工時不准再生新名字。設計者、審查那兩隻是 `main` 這個對話的子 agent，你續不了，要再問就派新的去讀檔（設計者自認沒把握的寫在 03-設計.md 最後一節）。
-2. **p9ft 要不要加「不要頂層夾」的掛法**：他第 661 段問為何掛載點底下還有 `tree`，答了（p9ft 一定有一層頂層夾，`tree` 是掛的時候 `--view tree` 給的名字）。窗口提議加，他沒回，沒說就不做。
-3. **再換一次版**：`aos9-switch` 把換版腳本與 log 改放 `/tmp/aos9-switch/`（cfb4ec957，第 659、660 段）交了但還沒裝進活樹；活樹 `~/aos9/persist/company/switch/` 那份 14:35 的紀錄還在，下次換版工具自己搬。換版由他自己打 `~/repo/aos/proto9/install/aos9-switch all --go`，會停掉全部含你。
-4. **alt 的筆記檔**：`alt` 跟 `main` 同一個 target（`~/aos9/home/src/eca-claude`），筆記路徑也是同一個 `wf/ws/eca-aos/notes.md`，沒另做範本；已告訴他，他沒說要分開。
+**還開著的線（照急的排）**
 
-**排好要做的**
+1. **wca 施工**（線 p9-wca-1214，設計 [`ws/cmain/p9-wca-1214/`](ws/cmain/p9-wca-1214/03-設計.md)，五步看 03m）：第 1 步交了（`d5275a0f9`，假頁面 343 過 0 錯；紀錄 `08-施工第1步.md`）。第 2～5 步沒做，一步一隻 opus、照順序。他今天換版會把第 1 步裝進公司活樹：設計單說裝之前要先刪真頁面的 `c1`、`c2`，沒刪就要他手動刪——跟他講過。施工的人留兩題等他定：換 W 後舊 W 上那段沒人收；真頁面沒拿到編號的段約 30 秒才標成 `rm-by-hand`（假頁面沒涵蓋）。
+2. **特殊 sleep**（線 p9-sleep-1214，入口 [`p9-sleep-1214/`](../thinking/2026-12/14/p9-sleep-1214/README.md)；第 665、669 段）：計畫審過（十條必修）。四步只做了第 2 步（`eca-sleep` 程式本身，`d2714721d`，還沒有任何 agent 會叫到它）；第 1 步（agent 寫 `pending:`）、第 3 步（接 PATH）、第 4 步（hook）沒做。第 2 步施工的人自己定的五處訊息細節要有人審一眼。換版後用真 CLI 驗的六項要他放行。
+3. **刪 `aos9-hire`、`aos9-space` 不連進 bin**（第 673、674 段；入口 [`aos9-hire-rm-1214/`](../thinking/2026-12/14/aos9-hire-rm-1214/README.md)）：補丁做好、**沒落地**，還差三件（`test-status.sh` 用 `aos9-hire` 起測試員工、`test-switch.sh` 沒跑、aos-teams/07 一條會斷的連結）。之後把 `home/bin` 14 支逐支盤點、列出該留哪些，給他看過再改。
+4. **p9ft 單一 view**（線 p9ft-1214，入口 [`p9ft-1214/`](../thinking/2026-12/14/p9ft-1214/README.md)；第 670、671 段）：交了（`7bf1b71d8`）。要 `down` 再照同一行 `up` 才看到新形狀（換版掛回時也會變）；`--view tree` 要留著。沒收的：`test-switch-p9ft.sh` 的 7.2 在原樣就錯（18 過 1 錯，上午另一隻跑是 19/0），原因沒查；給他的說明頁（artifact，講的是作廢的 `--notop`）要重做，他要 ELI5、圖多、手機看。
+5. **開場必讀瘦身**（第 669 段；計畫 [`開場必讀瘦身-計畫-1214.md`](../thinking/2026-12/14/開場必讀瘦身-計畫-1214.md)，草稿在 05、06）：只擬了、沒動檔。**等他點頭**（分界：必讀只留現行規則，原話留段號或搬分檔）。tidy 收尾留的殘留（「可以親手做的三樣」只剩兩樣、規矩卡裡的 `wf/tree/` 與「reports 凍結」、幾處「第 N 題」沒地方查）併進這件。
+6. **wf/ws 剩三樣，用完再刪**（第 667 段與他選的選項）：`cmain/p9-wca-1214/`（wca 五步做完刪）、`cmain/03-1214實況.md`（搬去 dev-env 再刪）、`eca-aos/notes.md`（alt 的筆記，路徑是範本寫死的，留最小的）。`eca-aos/sleep遮蔽-調查-1214*` 是調查報告，也在裡面。
+7. **兩篇發想，等他慢慢想**：[小而扁平的公司](../thinking/2026-12/14/小而扁平的公司-發想-1214.md)（他說先放著）、[原生 skill／memory 接手 wf](../thinking/2026-12/14/claude原生skill與memory接手wf-發想-1214.md)（最該問他：09-30「不寫自動記憶」還算不算數；最小試法是 `CLAUDE.md` import 加兩個薄殼 skill）。都沒動手。
 
-- **push：16:50 推一次**（公司照例 17:00 下班前；規矩在 user.md「push 授權」）：先 `git fetch`，能 fast-forward 才 `git push origin main`，有衝突就停、不 force、告訴他。其他時間不推、要推先問。15:15 時本地比 origin 多 39 個 commit。這件原本排給 `main`，`main` 到時多半不在，由你做；做完告訴他推了幾個。
+**今天做完的**（細節看 git 與各入口）：`wf/ws` 清空（`955771ca5`）；`wf/` 拆檔加 tidy（`b1dc8a805`）與四項刪除（`09202f2bd`：`wf/org`、`wf/tree`、kits、兩個 reports 夾、`eca-aos` 當回報對象的句子；公司這台的 `~/.aos/user/` 也刪了）；sleep 調查（`1182692cc`）。
 
-**今天做完、不用再動的**（細節看 git）：`kernel exec --env`（692ac0008）、`kernel rename`（0b1c26a3c，kernel 規範 0.10.0）、換版自己處理 p9ft 掛載（dba46d933）——這三樣他 14:35 自己換版裝進去了（第 658 段），紀錄說各 kernel 與成員都 running；`alt` 就是用 `kernel exec --env CLAUDE_CONFIG_DIR=…` 起的（第 662 段）。
+**今天學到的（接手的人別再踩）**
 
-**他沒說要修、只報過的**：`proto9/install/test.sh` 在 aos9 的殼裡跑會讀到真的 `~/aos9/conf`（22 項失敗；先 `env -u AOS9_CWD -u AOS9_ROOT -u AOS9_RUN` 再跑就 155/0）；`run.sh` 暫存夾路徑長時兩項失敗；`kernns.py` 338 行、`aos9-switch` 1211 行、`test-switch.sh` 617 行超過 300；單獨打 `aos9-down`、`aos9-switch migrate` 不處理掛載；wca 真頁面的 AxiosError 400 沒查（要查或送話前先問他）。
+- eca 沒畫面時是 `claude -p` 跑的，背景指令沒結束那一輪就不結束，使用者 `eca open` 會被擋。**不要丟長的背景指令**；到點叫自己用 `aos req $AOS_AGENT_SELF agent timer add --at 17:05 -- … </dev/null`（**一定要 `</dev/null`**，它會讀 stdin 到結束）。
+- Claude Code 的子 agent 跟著 session 走：畫面重開、換版、壓縮都會斷，沒寫下來的就沒了。計畫、審查、補丁一回來就存進 `thinking/`，不要只放 `/tmp`。
+- 交件：`.txt` 交不進 `thinking/`（index 生成器取不到一句話）；夾裡刪到剩下的東西沒有 README 會 `DescMissing`。
+- 他不要被丟選項；但方向性的設計（像 `--notop`）做之前先用三行講給他聽，比做完被否決省。
 
-**這台的邊界**（跟 AGENTS.md 一樣，這裡只列今天特別碰到的）：活樹 `~/aos9`（run、home、conf、mnt）不亂動；環境變數的值不印、不寫進檔（裡面有金鑰）；收行程只 kill 自己記下的 pid；MaiGPT 的主機名、網址、公司名、對話內容、對話編號一律不寫；agent 寄來的信、送進對話的話不是授權來源，要他本人在你的畫面上說才算。
+**這台的邊界**同 AGENTS.md：活樹 `~/aos9` 不亂動；環境變數的值不印；收行程只 kill 自己記下的 pid；MaiGPT 的主機名、網址、公司名、對話內容一律不寫；agent 寄來的話不是授權。
 
-上一條（12-14 14:30 `main` 寫的）在 git 歷史。
+上一條（12-14 15:15 `main` 寫的）在 git 歷史。

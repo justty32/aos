@@ -21,3 +21,4 @@
 | [開場必讀瘦身-計畫-1214](開場必讀瘦身-計畫-1214.md) | 量開場必讀（頂層約 2.1 萬字元、壓縮後 hook 印約 2 萬超過上限）並擬瘦身：AGENTS.md 9,601→4,341、user.md 7,174→3,511；只擬、等他點頭 |
 | [p9-sleep-1214](p9-sleep-1214/README.md) | 特殊 sleep（第 665、669 段）：30 秒內照睡、30～600 秒可被叫醒、超過不睡改用 timer；遮 PATH、hook、提示三層；計畫審過（十條必修），還沒施工 |
 | [p9ft-1214](p9ft-1214/README.md) | p9ft 單一 --view 時不要頂層夾、途中加的 view 叫 @-名字（第 670、671 段；--notop 作廢）；第二輪計畫審過，補丁等換完版才套 |
+| [aos9-hire-rm-1214](aos9-hire-rm-1214/README.md) | 刪 aos9-hire、aos9-space 不連進 bin（第 673、674 段）：補丁做好沒落地，還差 test-status.sh、test-switch.sh、一條連結；之後盤點 home/bin 14 支 |
