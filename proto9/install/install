@@ -2,9 +2,10 @@
 # install: copies the agent-1207 prototype (proto9/experiments/agent-1207) into a new
 # $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ doc/ (no iface/ since 12-14). Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
-# Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md and
-# the start/stop scripts aos9-up, aos9-down. Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay
-# examples of the prototype). Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
+# Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md,
+# a copy of the specs in doc/spec/ (proto9/spec/aos without map/), and the start/stop scripts aos9-up, aos9-down.
+# Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
+# Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
 # usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first (home.md rule 12).
@@ -20,11 +21,11 @@ REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
 TP=$REPO/proto9/tool                         # the base tool pack
 AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
-IN=$REPO/proto9/install                      # this folder: the eca's system text, doc/agent.md, aos9-up, aos9-down
+IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, aos9-up, aos9-down
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
-case "${1:-}" in -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
@@ -122,7 +123,9 @@ EOF
 
 # src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
 # CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default; all its features, nothing asked), the ten base tools, the new_mail hook,
-# a short system text. An eca starts the agents under itself from this same folder (doc/agent.md).
+# a system text: system.md (what every aos agent is told) then eca-claude-system.md (the eca's own two sentences),
+# put together here (the user 12-14 evening: under 500 words; it points to $AOS_HOME/doc/). An eca starts the agents
+# under itself from this same folder (doc/agent.md).
 mkeca() {   # mkeca <folder>
   local E=$1 t
   mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make $E failed"
@@ -136,7 +139,7 @@ mkeca() {   # mkeca <folder>
     t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"
   done
   ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$E/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
-  cp "$IN/eca-claude-system.md" "$E/agent/system.md" || die "write $E/agent/system.md failed"
+  { cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$E/agent/system.md" || die "write $E/agent/system.md failed"
 }
 mkeca "$D/src/eca-claude"
 
@@ -163,9 +166,10 @@ done
 ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
-# doc/: how to use it, and the prototype's README as it was.
-cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \
-  && cp "$REPO/proto9/spec/aos/home.md" "$D/doc/home.md" && cp "$IN/agent.md" "$D/doc/agent.md" || die "copy doc failed"
+# doc/: agent.md (what an agent reads first; the system text points here) and spec/, the specs as they were in the
+# repo (without map/, where each rule came from), so an agent reads the version it runs, with no network.
+cp "$IN/agent.md" "$D/doc/agent.md" && cp -a "$REPO/proto9/spec/aos" "$D/doc/spec" && rm -rf "$D/doc/spec/map" \
+  || die "copy doc failed"
 
 # doc/installed-from: what this tree was installed from (see the usage above)
 printf 'commit %s\ndirty %s\ninstalled %s\n' "$COMMIT" "$DIRTY" "$(date -Iseconds)" > "$D/doc/installed-from" \
@@ -179,4 +183,4 @@ chmod -R go-w "$D" || die "chmod failed"
 echo "installed: $D"
 echo "from: commit $COMMIT, dirty $DIRTY (written in doc/installed-from)"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
-echo "      then aos9-up starts a kernel and the eca (src/eca-claude), aos9-down stops them (doc/README.md)"
+echo "      then aos9-up starts a kernel and the eca (src/eca-claude), aos9-down stops them (aos9-up --help)"

@@ -33,7 +33,7 @@ $AOS_HOME/
 │   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
 ├── src/
 │   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude --dangerously-skip-permissions：功能全開、什麼都不問〔第十七輪〕，模型用 Claude Code 自己的預設、
-│   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md）、
+│   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 system.md 接 eca-claude-system.md，五百字內）、
 │   │                 agent/tools/（連到 tool/base 十支）、agent/hooks/new_mail/notify/mail_notify；
 │   │                 每一級一份 meta.json（擴充通用規範第5條的預設，不寫 .aosm）：meta.json（agent、eca；沒有 kernel，第 300、313 段：`aos req X ext add kernel` 當場變成）、agent/meta.json（五個 agent 擴充）、eca/meta.json（eca-a2a）
 │   ├── kernel/       原型的 defs/kernel（12-09 第 297 段）：.exec → 樹裡的 kernel；`aos req K kernel exec $AOS_HOME/src/kernel` 在 K 底下起一個 kernel（掛在上一層底下，跟著睡、跟著醒）
@@ -42,7 +42,7 @@ $AOS_HOME/
 │   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包十支：now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file（proto9/tool/base；後三支 12-10 加，write_file 只寫 cwd 底下）
-└── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）、
+└── doc/              agent.md（給 agent 讀的短文件，這夾的同名檔）、spec/（proto9/spec/aos 的複本，不含 map/）、
                       installed-from（從哪個 commit 裝的，見「怎麼裝」）
 ```
 
