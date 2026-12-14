@@ -18,11 +18,4 @@
 # （原本還有 reference/llmkit/proxy/start_litellm.ps1，2026-09-20 隨 llmkit 獨立成 ~/repo/llmkit 一起搬走。）
 wf/workflows/dispatch/trial/sandbox/solo/out/C.stdout.log -text
 
-# 內容 json（一段多行文字是一個 json 字串、整行存）的 diff 改用 wf/tools/json_text.py 展開成逐行文字再比。
-# 影響 diff／show／log -p 與 blame（blame 預設吃 textconv，要原檔行號加 --no-textconv）；--stat／--numstat／--shortstat
-# 不吃 textconv（數的是原檔的行，git 2.43 實測）；merge、apply、checkout、
-# format-patch 照原檔。沒設 driver 的 clone 行為跟沒寫這幾行一樣；
-# 每個 clone 設一次：python3 wf/tools/json_text.py --setup（--setup 由同夾的 json_text_cli.py 做；見 wf/workflows/dev-env.md）。
-# 只套知識庫與資料夾描述（資料夾 index `_index.json` 12-14 晚全刪）；程式設定、測試資料、wf-table 資料檔等其他 *.json 不套。
-proto8/knowledge/**/*.json diff=json_text
-_description.json diff=json_text
+# 內容 json 的 diff 展開（wf/tools/json_text.py，只套 proto8 知識庫）12-14 晚隨 wf/tools 清 proto8 殘留拿掉；已設 diff.json_text 的 clone 不受影響（沒有檔再點名這個 driver）。
