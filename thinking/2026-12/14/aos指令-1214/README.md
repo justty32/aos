@@ -62,7 +62,7 @@
 
 1. 是：「.aosm是唯一固定的目標」，`.ls`、以後的 `.add`、把 agent 子領域 mapping 成 `ag`，都靠 `.aosm`。
 2. 先做常用的：`.exec`、`.ls`、給 req 用的 `.sock`；其他靠 `.aosm` mapping 或打包到 `.aos/` 之類。「先不用做rm」。
-3. 一律 `aos exec ./eca open -a`，要完整表明意思；想省事「自己用bashrc alias」。
+3. 一律 `aos exec eca open -a`（他接著說「./eca可以換成eca。」），要完整表明意思；想省事「自己用bashrc alias」。
 4. 「先不做read/write」，`--pos` 等以後某規範要求完全符合 plan9 再說。
 5. 特殊模式「留着」。
 6. req 收尾「換」成分框。
