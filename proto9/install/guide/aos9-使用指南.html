@@ -957,11 +957,10 @@ write_file	Write text to a file under the cwd (only there). Makes missing folder
 ├── home-new/                    裝好、還沒換過去的新版（平常沒有）
 ├── home-&lt;日期&gt;/                現在這版（日期＝它裝的那天）
 │   ├── bin/    人打的指令：kernel aos aos9-up aos9-down aos-mcp eca-llm llm-kernel layout-check
-│   │           iface-check（9 支，全是連到 lib/ 的連結）
-│   ├── lib/    程式本體：agent-1207/ checkers/ aostool/ aos9/
+│   │           webchat webchat-llm（全是連到 lib/ 的連結）
+│   ├── lib/    程式本體：agent-1207/ aostool/ aos9/
 │   ├── src/    能被 kernel exec 起的原始碼夾：eca-claude/ eca-claude-sub/ eca/ alice/ llm/
 │   ├── tool/   base/（十支工具）demo/（echo fail notool add sleep）
-│   ├── iface/  介面定義（tooldef tools）
 │   └── doc/    README.md agent.md agent-1207.md home.md
 ├── conf/                        人決定的設定
 │   ├── &lt;kernel&gt;.env             每有一份多起一個 kernel（例如 alt.env）
@@ -1358,10 +1357,8 @@ if [ "$1" = tooldef ]; then
 fi
 python3 -c 'import json, sys; print(json.load(sys.stdin)["text"].upper())'</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>chmod +x $D/agent/tools/shout</code></pre><button class="cp" type="button">複製</button></div>
-<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">驗、用</span><button class="cp" type="button">複製指令</button></div>
-<pre><span class="p">$ </span><span class="c">iface-check iface check $AOS_HOME/iface/tooldef $D/agent/tools/shout</span>
-ok
-<span class="p">$ </span><span class="c">aos exec $D agent tools ls</span>
+<div class="term"><div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">用</span><button class="cp" type="button">複製指令</button></div>
+<pre><span class="p">$ </span><span class="c">aos exec $D agent tools ls</span>
 shout&#9;Say the text back in capitals.
 <span class="p">$ </span><span class="c">aos exec $D agent ask 'use shout {"text": "hello"}'</span>
 tool results: HELLO</pre></div>
@@ -1563,7 +1560,7 @@ yes, after lunch</pre></div>
 </section>
 
 <footer>
-<p>事實來源：proto9/install/README.md、proto9/spec/aos/aos-cmd.md（特殊模式）、proto9/aos/aos、ecalib.py、agenteca.py、aos9-up、aos9-down、doc/agent.md、原型 agent-1207（第 10 節另看 agent-src、agentsrc.py、kernlib.py；第 11 節另看 human-llm、hu、install/test-human.sh）；實跑：2026-12-09 在乾淨副本上</p>
+<p>事實來源：proto9/install/README.md、proto9/spec/aos/aos-cmd.md（特殊模式）、proto9/aos/aos、ecalib.py、agenteca.py、aos9-up、aos9-down、doc/agent.md、原型 agent-1207（第 10 節另看 agent-src、agentsrc.py、kernlib.py；第 11 節另看 human-llm、hu）；實跑：2026-12-09 在乾淨副本上</p>
 <p><a href="#top">回到最上面</a></p>
 </footer>
 

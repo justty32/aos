@@ -1,6 +1,6 @@
 #!/bin/bash
-# install: copies the agent-1207 prototype (proto9/experiments/agent-1207) and the checkers of proto9/py into a new
-# $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ iface/ doc/. Everything is copied (no link back
+# install: copies the agent-1207 prototype (proto9/experiments/agent-1207) into a new
+# $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ doc/ (no iface/ since 12-14). Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md and
 # the start/stop scripts aos9-up, aos9-down (step 6 of the proto9 takeover plan), and src/eca-claude-sub (the same eca
@@ -20,8 +20,6 @@ set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
-PY=$REPO/proto9/py                           # the checkers
-IF=$REPO/proto9/iface
 TP=$REPO/proto9/tool                         # the base tool pack
 AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
 IN=$REPO/proto9/install                      # this folder: the eca's system text, doc/agent.md, aos9-up, aos9-down
@@ -60,7 +58,7 @@ elif command -v git >/dev/null 2>&1 && [ "$(git -C "$REPO" rev-parse --show-topl
 else COMMIT=unknown; DIRTY=unknown; fi
 
 L=$D/lib/$LIBNAME
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/iface" "$D/doc" "$L" "$D/lib/checkers" "$D/lib/aos9" "$D/lib/aos" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$L" "$D/lib/aos9" "$D/lib/aos" || die "mkdir failed"
 
 # lib/agent-1207: the programs and the Python modules, plus builtin/ and llm/ (found by their place next to the programs).
 # Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs, the last outputs, __pycache__.
@@ -76,11 +74,6 @@ done
 cp -a "$AOSD/." "$D/lib/aos/" && rm -rf "$D/lib/aos/tests" "$D/lib/aos/test.sh" && find "$D/lib/aos" -name __pycache__ -prune -exec rm -rf {} + \
   || die "copy aos failed"
 
-# lib/checkers: the checker of proto9/py, iface-check, with the modules it imports and its kinds/ (one file a kind).
-for f in iface-check ifacecall.py ifacejudge.py ifacekind.py ifacelayout.py kinds; do
-  cp -a "$PY/$f" "$D/lib/checkers/" || die "copy $f failed"
-done
-
 # tool/demo: the prototype's example tools (one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools failed"
 
@@ -88,9 +81,6 @@ mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools
 mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
-
-# iface/: proto9/iface as it is (tooldef, tools).
-cp -a "$IF/." "$D/iface/" || die "copy iface failed"
 
 # src/<name>: each source folder of defs/. Links into the prototype are made again as relative links to the same
 # file in this tree (tools/ -> tool/demo/, the rest -> lib/agent-1207/); a relative llm path in agent/llm likewise.
@@ -186,22 +176,17 @@ for s in eca-claude eca-claude-sub; do
     && echo '{"ext": ["eca-a2a"]}' > "$D/src/$s/eca/meta.json" || die "write src/$s/.aosm failed"
 done
 
-# lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec),
-# aos9-hire (starts one employee; 12-12) with its hire/ folder next to it (it finds hire/ beside its real path),
-# aos9-status (the status page for the person: reads files only; 12-12) and aos9-space (who takes how much room: reads
-# files only; 12-12).
-for c in aos9-up aos9-down aos9-hire aos9-status aos9-space; do
+# lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec).
+for c in aos9-up aos9-down; do
   cp "$IN/$c" "$D/lib/aos9/$c" && chmod 755 "$D/lib/aos9/$c" || die "copy $c failed"
 done
-mkdir -p "$D/lib/aos9/hire" && cp "$IN"/hire/*.md "$D/lib/aos9/hire/" || die "copy hire failed"
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
 for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
 ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
-ln -s ../lib/checkers/iface-check "$D/bin/iface-check" || die "link bin/iface-check failed"
-for c in aos9-up aos9-down aos9-hire aos9-status aos9-space; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
+for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
 # doc/: how to use it, and the prototype's README as it was.
 cp "$REPO/proto9/install/README.md" "$D/doc/README.md" && cp "$P/README.md" "$D/doc/agent-1207.md" \

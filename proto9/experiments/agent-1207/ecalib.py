@@ -242,7 +242,7 @@ def own_opts(flags, cli=None):
     on where the CLI has an inbox (A2A_CLIS); --no-a2a turns it off; --a2a is still taken and changes nothing (the last of
     the two counts); --a2a-wait S sets T of eca-a2a rule 3 (default 30 s). It is off too when the CLI's flags have their
     own --settings (ours, hole 197: theirs is neither merged nor overridden). cli: the CLI's name (None: not looked at).
-    --fresh (ours, for aos9-hire --fresh-each): without a screen every round is a new
+    --fresh (ours): without a screen every round is a new
     conversation (no --resume; the id of the newest is still kept in X/eca/session.json, so a screen opened later goes on
     with the last one); the screen itself is one conversation as before.
     -> ({'a2a': bool, 'wait': float, 'off': why it is off or '', 'fresh': bool}, the CLI's flags). A bad --a2a-wait

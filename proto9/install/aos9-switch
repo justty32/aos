@@ -51,9 +51,8 @@
 #            path of agent/llm made absolute through ROOT/home, the notes path put in notes_path and the "Your notes:"
 #            line of agent/system.md. The copy it replaces is kept as <template>.old-last (one old copy: the one before
 #            it goes); a new copy the same as the one there changes nothing (the old copy stays).
-#            A template with <name>.hire beside it (made by aos9-hire) is not copied but made again by DIR's
-#            aos9-hire remake from that record (the job, model, tools ... as hired; the rest from DIR); when that
-#            cannot be done it is left as it was, with a warning line.
+#            A template with <name>.hire beside it (made by the old aos9-hire, removed 12-14) is not copied: it is
+#            left as it was, with a warning line.
 #            A folder <name> there with a .exec (a source folder kernel exec can start) but no <name>.from is said in
 #            an "error:" line (not copied; mark it) and makes the exit 1 -- the others are still copied; all then
 #            stops before restart. Old copies (<name>.old-*, <name>.new-*) are not templates.
@@ -1000,34 +999,11 @@ recopy() {
   fi
 }
 
-# remake T: a template aos9-hire made (T.hire beside it) is made again by aos9-hire remake from its record (the job,
-# model, tools ... as hired; the rest from the new home FH), not copied from FH/src (that would make it generic); the old
-# copy kept as with recopy. The aos9-hire of FH is used (its hire/ texts); one without remake, or a remake that fails:
-# the template is left as it was (its content still right), one warning line; not an error
+# remake T: a template with T.hire beside it (made by aos9-hire, removed 12-14) is not copied from FH/src (that would
+# make it generic, losing its own system text and llm line): it is left as it was, one warning line; not an error
 remake() {
-  local t=$1 hi out rc d nx=$1.old-next-$$
-  hi=$FH/bin/aos9-hire; [ -x "$hi" ] || hi=$HERE/aos9-hire
-  if [ -n "$DRY" ]; then
-    say "would make $t again with $hi remake (from $t.hire; sources from $FH)$([ -e "$t" ] && echo "; the copy there kept as $t.old-last")"
-    return 0
-  fi
-  if ! grep -q 'remake <template>' "$hi" 2>/dev/null; then
-    say "warning: $t has $t.hire but $hi has no remake: left as it was (make it again: aos9-hire remake $t)"; return 0
-  fi
-  [ -e "$t" ] && { cp -a "$t" "$nx" || { rm -rf "$nx"; echo "error: aos9-switch: $t: cp -a to $nx failed"; return 1; }; }
-  out=$("$hi" --root "$ROOT" --run "$RUN" remake "$t" --from-home "$FH" 2>&1); rc=$?
-  if [ $rc != 0 ]; then
-    rm -rf "$nx"
-    say "warning: $t: aos9-hire remake failed (exit $rc: $(printf '%s\n' "$out" | tail -1)): left as it was"
-    return 0
-  fi
-  if [ -e "$nx" ] && [ -z "$(diff -r --no-dereference "$nx" "$t" 2>&1)" ]; then
-    rm -rf "$nx"; say "made $t again from $t.hire ($hi remake): the same as before"; return 0
-  fi
-  if [ -e "$nx" ]; then rm -rf -- "$t.old-last" && mv -T "$nx" "$t.old-last" || { echo "error: aos9-switch: $t: the old copy is $nx (cannot make it $t.old-last)"; return 1; }; fi
-  say "made $t again from $t.hire ($hi remake); the copy it replaces is $t.old-last"
-  d=$(diff -r --no-dereference "$t.old-last" "$t" 2>&1)
-  if [ -n "$d" ]; then say "  how the new copy differs from the old one (diff -r old new):"; printf '%s\n' "$d" | sed 's/^/    /'; fi
+  say "warning: $1 has $1.hire (made by the old aos9-hire): not copied again, left as it was"
+  return 0
 }
 
 s_templates() {
