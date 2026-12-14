@@ -1,4 +1,4 @@
-# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel rename cut off half-way (K/kernel/rename.json, kernel rule 37) finished or undone then. On unless K/kernel/conf.json says {"registry": "off"} (kernel rule 39, read once when the kernel starts): off, nothing is read or written here (the names live in memory only).
+# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel rename cut off half-way (K/kernel/rename.json, kernel rule 37) finished or undone then. On unless K/kernel/conf.json says {"registry": "off"} (kernel rule 39, read once when the kernel starts): off, nothing is read or written here (the names live in memory only). A registry this kernel cannot read (not JSON, not an object of procs, a proc without kind, target, cwd or status, or with one it cannot use) stops the kernel before it starts: Unreadable, the file left as it is (user 12-14 evening: what it cannot read, it stops and says so, nothing overwritten).
 import json, os
 
 KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given (kernel rule 38), null when none
@@ -25,6 +25,75 @@ def registry_on(kdir):
     if v == 'on':
         return True, ''
     return True, f'{p}: "registry" is {json.dumps(v)}, not "on" or "off": the registry stays on'
+
+
+class Unreadable(Exception):
+    """The registry is there but this kernel cannot read it (English, never a value of --env): the kernel does not start
+    and leaves the file as it is (`kernel` prints it as one "error: " line before its output goes to its log or
+    /dev/null; a kernel under another kernel, or an agent that is a kernel, the same on the stdout its kernel joined)."""
+
+
+KINDS = ('exec', 'add')
+STATUSES = ('running', 'stopped', 'sleeping')
+
+
+def entry_why(i, e):
+    """-> '' when the registry's entry e (proc id i) is one this kernel can use, else why not (English; values of env are
+    never repeated)."""
+    if not i or '/' in i or i in ('.', '..') or '\0' in i:
+        return f'{json.dumps(i)} is not a proc id (it names its root under kernel/procs/)'
+    if not isinstance(e, dict):
+        return f'proc {json.dumps(i)} is not a JSON object'
+    for key in ('kind', 'target', 'cwd', 'status'):
+        if key not in e:
+            return f'proc {json.dumps(i)} has no "{key}"'
+    if e['kind'] not in KINDS:
+        return f'proc {json.dumps(i)}: "kind" is not "exec" or "add"'
+    if e['status'] not in STATUSES:
+        return f'proc {json.dumps(i)}: "status" is not "running", "stopped" or "sleeping"'
+    if not isinstance(e['target'], str) or not e['target']:
+        return f'proc {json.dumps(i)}: "target" is not a path'
+    for key in ('cwd', 'log'):
+        if e.get(key) is not None and not isinstance(e[key], str):
+            return f'proc {json.dumps(i)}: "{key}" is neither a string nor null'
+    env = e.get('env')
+    if env is not None and not (isinstance(env, dict) and all(isinstance(k, str) and isinstance(v, str)
+                                                             for k, v in env.items())):
+        return f'proc {json.dumps(i)}: "env" is not an object of names and string values'
+    if e.get('pid') is not None and (not isinstance(e['pid'], int) or isinstance(e['pid'], bool)):
+        return f'proc {json.dumps(i)}: "pid" is neither a number nor null'
+    return ''
+
+
+def read(kdir):
+    """K/kernel/registry.json as a dict ({} when there is no file: a first start). -> the dict; Unreadable when it is
+    there but cannot be read or is not a registry this kernel can use (entry_why)."""
+    p = os.path.join(kdir, 'registry.json')
+    try:
+        with open(p, 'rb') as fh:
+            b = fh.read()
+    except FileNotFoundError:
+        return {}
+    except OSError as x:
+        raise Unreadable(f'its registry {p} cannot be read ({x.strerror or x})')
+    try:
+        d = json.loads(b.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError) as x:
+        raise Unreadable(f'its registry {p} is not JSON ({x})')
+    if not isinstance(d, dict):
+        raise Unreadable(f'its registry {p} is not a JSON object of procs')
+    for i, e in d.items():
+        why = entry_why(i, e)
+        if why:
+            raise Unreadable(f'its registry {p}: {why}')
+    return d
+
+
+def check(kdir):
+    """What the kernel reads first (before its output goes to its log): Unreadable when the registry is on and cannot be
+    used; off (kernel rule 39), nothing read."""
+    if registry_on(kdir)[0]:
+        read(kdir)
 
 
 def write_private(path, text):
@@ -56,18 +125,14 @@ def save(k):
 
 def load(k):
     """Read the registry back into k.procs (a new kernel, nothing running yet); a rename cut off half-way is finished or
-    undone first (finish_rename), and the registry written again if that changed it. Off (kernel rule 39): nothing read,
+    undone first (finish_rename), and the registry written again if that changed it. One it cannot read: Unreadable. Off (kernel rule 39): nothing read,
     the registry and a journal left there are neither read nor deleted."""
     if not k.registry_on:
         k.log(f'the registry is off ({os.path.join(k.dir, CONF)}): nothing read or written; the procs of a run before '
               f'are not known (their roots in {k.pdir} are left as they are)')
         return
-    try:
-        with open(k.reg) as fh:
-            d = json.load(fh)
-    except (OSError, ValueError):
-        d = None
-    for i, e in (d or {}).items():
+    d = read(k.dir)      # Unreadable: the kernel does not start, the file is left as it is
+    for i, e in d.items():
         e = dict(e, popen=None, done=None)
         if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
             e['status'] = 'sleeping'       # user 12-09 paragraph 295: it starts again, with the sleeping ones

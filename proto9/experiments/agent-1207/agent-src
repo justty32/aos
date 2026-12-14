@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-# agent-src: the `.exec` of an agent source folder S (spec-1208 agent-src.md, agent source 0.2.0; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=PROC (what kernel exec does, kernel rule 1) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only; anything else (tools call too: tools-call rule 8) exits 2 and does nothing (source rule 2). A failure exits non-0 and says why in English on stdout ("error: " in front, our habit); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); only a tool or hook link to nothing in the source goes to stderr, a "warning: " line each.
+# agent-src: the `.exec` of an agent source folder S (spec-1208 agent-src.md, agent source 0.2.0; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=PROC (what kernel exec does, kernel rule 1) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only; anything else (tools call too: tools-call rule 8) exits 2 and does nothing (source rule 2). A failure exits non-0 and says why in English on stdout ("error: " in front, our habit); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); only a tool or hook link to nothing in the source goes to stderr, a "warning: " line each. An agent that is a kernel too whose registry cannot be read, or whose root another kernel holds (K/kernel/pid), does not start: one "error: " line, exit 1 (in its --log if it was exec'd with one; the kernel over it says it in its own log when it does not wake).
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aoslib as L
 import agent as A
+import kernold
+import kernreg
 
 from aosmt import obj_of_self
 S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))   # else argv[0] is S/.exec: do not follow the symlink
@@ -29,7 +31,12 @@ def main(argv):
             sys.stdout.write(L.err_text(f'no argv and no absolute {A.PROC_ENV}: kernel exec runs me with {A.PROC_ENV}=<the '
                                         f'proc\'s root>; by hand use an agent command\n{USAGE}'))
             return 2
-        return A.run(S, proc)
+        try:
+            return A.run(S, proc)
+        except (kernreg.Unreadable, kernold.RootTaken) as e:     # its kernel part (as-kernel): it does not start
+            sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
+            sys.stdout.flush()
+            return 1
     if argv[:1] != ['agent'] or len(argv) < 2:
         sys.stdout.write(L.err_text(USAGE))
         return 2

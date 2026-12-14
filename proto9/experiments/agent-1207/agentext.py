@@ -2,6 +2,8 @@
 import os
 
 import kernlib
+import kernold
+import kernreg
 from agentbase import log
 from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ext, read_meta, unknown, write_meta
 
@@ -128,6 +130,8 @@ class ExtMixin:
                 self.kernel.wake_all()      # as-kernel rule 3: taken off and back, the ones it put to sleep wake
         except OSError as e:
             return f'its kernel part could not be made ({e})'
+        except (kernreg.Unreadable, kernold.RootTaken) as e:      # its registry cannot be read; another kernel holds its root
+            return f'its kernel part could not be made: {e}'
         log('ext add: kernel (a kernel from now on)')
         return ''
 

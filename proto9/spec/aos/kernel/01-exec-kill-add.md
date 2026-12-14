@@ -13,7 +13,8 @@ aos kernel 第1～17條（exec 與 kill；共通的規矩；add、rm、ls、proc
     2.kill <proc id>：砍掉底下的proc。返回碼0表示成功。成功時stdout不輸出東西；失敗照下面的成敗條。
     3.kill <proc id>：先讓它自己停（怎麼通知是實作，例如送SIGTERM），給它最多5秒回完手上的呼叫（proc 第5條）；5秒到了還沒結束，才強制收掉（例如SIGKILL）。
         第23條的sleep（收法同kill）與第24條「kernel停時」收掉還在跑的，也照這條。
-        返回碼與輸出照第2條（成功時stdout不輸出東西）；所以kill最多要等5秒多才回。
+        收的那隻本身也是kernel（第34條的kernel底下的kernel，或帶as-kernel的agent，第33條）時，5秒不夠：它停時要先照這條把自己底下的收完，才結束。給它多久是實作，至少要夠它收完底下的再結束；到了還沒結束，才強制收掉。
+        返回碼與輸出照第2條（成功時stdout不輸出東西）；所以kill最多要等5秒多才回（收的那隻本身也是kernel時，照上一行多等）。
     4.exec時env再多一個 AOS_KERNEL=這個kernel的根基（絕對路徑）；proc要找管它的kernel（例如起一隻子agent）就用這個。第22條的start、第23條的wake再起時也帶。
         跟AOS_PROC_SELF一樣是kernel規範自己加的，不是基礎操作exec的預設。名字跟proto8的一樣，不避開（proto9就是要取代proto8）。
     5.exec --cwd <絕對路徑> <target>：target起來時的cwd就是它。只收絕對路徑（照第9條認）；不存在或不是資料夾，返回碼非0，stdout用英文說明。

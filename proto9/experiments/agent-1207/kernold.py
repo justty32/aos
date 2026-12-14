@@ -1,6 +1,10 @@
-# kernold.py: is a proc of an earlier kernel run still alive on its root? (user 12-09 paragraph 295: a kernel started again starts the procs it lost when it was cut off, but never a second one on the same root) -- used by kernlib.Kernel.launch; and is anything alive under a root at all (kernel rule 37: kernel rename leaves such a root as it is), used by kernrename.py.
+# kernold.py: is a proc of an earlier kernel run still alive on its root? (user 12-09 paragraph 295: a kernel started again starts the procs it lost when it was cut off, but never a second one on the same root) -- used by kernlib.Kernel.launch; is anything alive under a root at all (kernel rule 37: kernel rename leaves such a root as it is; aos-boot, aos-shutdown list what is left), used by kernrename.py; and the lock every kernel holds on its own root while it runs, K/kernel/pid with its pid in it (never two kernels on one root; user 12-14 evening, aos-boot plan question 1), read by aos-boot and aos-shutdown.
+import errno
+import fcntl
 import os
 import socket
+import stat
+import time
 
 
 def pid_on(pid, proc, env_name):
@@ -53,9 +57,18 @@ def alive_under(proc, pid, env_name):
     old = still_there(proc, pid, env_name)
     if old:
         return old
-    me, at, below = os.getpid(), proc.encode(), proc.encode() + b'/'
-    for n in os.listdir('/proc'):
-        if not n.isdigit() or int(n) == me:
+    found = procs_under(proc, (os.getpid(),), first=True)
+    return f'pid {found[0][0]} is alive with {found[0][1]}' if found else None
+
+
+def procs_under(proc, skip=(), first=False):
+    """-> [(pid, "NAME=value")], sorted by pid: the processes of ours (not zombies, not in skip) whose env, as they were
+    started, has AOS_PROC_SELF, AOS_AGENT_SELF or AOS_KERNEL at proc or below it (alive_under's look; aos-boot and
+    aos-shutdown list them, skipping themselves and the processes above them). first: stop at the first one found."""
+    at, below = proc.encode(), proc.encode() + b'/'
+    found = []
+    for n in sorted((x for x in os.listdir('/proc') if x.isdigit()), key=int):
+        if int(n) in skip:
             continue
         try:
             with open(f'/proc/{n}/stat') as fh:
@@ -68,5 +81,111 @@ def alive_under(proc, pid, env_name):
         for kv in env:
             k, eq, v = kv.partition(b'=')
             if eq and k in ROOT_ENVS and (v == at or v.startswith(below)):
-                return f'pid {n} is alive with {k.decode()}={v.decode("utf-8", "replace")}'
-    return None
+                found.append((int(n), f'{k.decode()}={v.decode("utf-8", "replace")}'))
+                break
+        if first and found:
+            break
+    return found
+
+
+def ancestors(pid=None):
+    """-> the pids from pid (default: this process) up to 1, pid itself included (aos-boot, aos-shutdown: a shell in the
+    tree they are run from is not something left behind)."""
+    out, p = [], pid or os.getpid()
+    while p > 0 and p not in out:
+        out.append(p)
+        try:
+            with open(f'/proc/{p}/stat') as fh:
+                p = int(fh.read().rsplit(')', 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return out
+
+
+# ----- K/kernel/pid: the lock a kernel holds on its root (user 12-14 evening, aos-boot plan question 1) -----
+PIDFILE = 'pid'      # K/kernel/pid (kernel rule 26: what the kernel keeps lies under X/kernel/; request spec rule 9)
+BUSY = 3             # `kernel` exits 3, saying BUSY_SAYS, when another kernel holds the lock (aos-boot reads both)
+BUSY_SAYS = 'is served by another kernel already'
+TAKE_WAIT = 2.0      # held: tried again for 2 s first (aos-shutdown holds it a moment when it looks, then lets go)
+
+
+class RootTaken(Exception):
+    """Another process holds K/kernel/pid: a kernel runs on K already. .pid: the pid written there (None: none read)."""
+
+    def __init__(self, root, pid):
+        self.root, self.pid = root, pid
+        super().__init__(f'{root} {BUSY_SAYS} (pid {pid if pid else "unknown"} holds '
+                         f'{os.path.join(root, "kernel", PIDFILE)}): not started a second time')
+
+
+def read_pid(fd):
+    """The pid written in the open K/kernel/pid, or None (empty, not a number)."""
+    try:
+        t = os.pread(fd, 32, 0).decode('ascii', 'replace').strip()
+        return int(t) if t.isdigit() and int(t) > 0 else None
+    except (OSError, ValueError):
+        return None
+
+
+def open_pidfile(kdir, create):
+    """K/kernel/pid, never through a link (O_NOFOLLOW), a plain file. -> fd; FileNotFoundError when not there and not
+    create; OSError when it is a link, a folder, a FIFO ..."""
+    p = os.path.join(kdir, PIDFILE)
+    fd = os.open(p, (os.O_RDWR | os.O_CREAT if create else os.O_RDONLY) | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+                 0o644)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(errno.EINVAL, 'not a plain file', p)
+    return fd
+
+
+def take_root(kdir, wait=TAKE_WAIT):
+    """Lock K/kernel/pid (flock, exclusive) on an fd kept open for as long as the kernel runs, then write our pid in it.
+    The fd is close-on-exec and never handed to a proc (kernlib.launch's pass_fds are the namespace's only), so no proc
+    keeps the lock after the kernel ends; the file is never removed (drop_root only empties it). Held by another: tried
+    again for wait s, then RootTaken. -> the fd. OSError: K/kernel/pid cannot be opened (a link, a folder ...)."""
+    fd = open_pidfile(kdir, True)
+    try:
+        end = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    raise RootTaken(os.path.dirname(kdir), read_pid(fd))
+                time.sleep(0.05)
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, f'{os.getpid()}\n'.encode(), 0)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def drop_root(fd):
+    """The kernel ends: K/kernel/pid emptied (not removed); the lock goes with the process."""
+    try:
+        os.ftruncate(fd, 0)
+    except OSError:
+        pass
+
+
+def holder(kdir):
+    """Is K/kernel/pid locked (a kernel runs on K)? Only looks: a shared lock taken and let go at once when no one holds
+    it (a kernel starting right then tries again, take_root). -> (held, the pid written there or None). Not there, or
+    not a plain file: (False, None)."""
+    try:
+        fd = open_pidfile(kdir, False)
+    except OSError:
+        return False, None
+    try:
+        pid = read_pid(fd)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True, read_pid(fd) or pid
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False, pid
+    finally:
+        os.close(fd)

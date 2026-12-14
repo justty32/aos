@@ -1,4 +1,4 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] [--log <name>] (the proc's root PROC = K/kernel/procs/<id>, a real folder; with --log (12-14, kernel rule 38) PROC/<name> opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; without, they go to /dev/null; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l|-j] [-c K [-p P]] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json, on unless K/kernel/conf.json says {"registry": "off"}, kernel rule 39: off, the names live in memory only and a kernel started again knows none); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to the log it was asked for, or /dev/null (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; rename: kernrename.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there.
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] [--log <name>] (the proc's root PROC = K/kernel/procs/<id>, a real folder; with --log (12-14, kernel rule 38) PROC/<name> opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; without, they go to /dev/null; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL; 20 s for a proc that is a kernel too, kernel rule 3), add, rm [--kill], ls [-l|-j] [-c K [-p P]] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json, on unless K/kernel/conf.json says {"registry": "off"}, kernel rule 39: off, the names live in memory only and a kernel started again knows none); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to the log it was asked for, or /dev/null (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; rename: kernrename.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there, and the lock K/kernel/pid every kernel holds on its root while it runs (taken before the registry is read; a registry it cannot read stops it: kernreg.Unreadable).
 import os, signal, subprocess, threading, time
 
 import aoslib as L
@@ -10,6 +10,7 @@ from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mi
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
 KILL_WAIT = 5          # user-advice 12-07: kill waits 5 s after SIGTERM before SIGKILL
+KERNEL_WAIT = 20       # kernel rule 3: a proc that is a kernel too (PROC/kernel/ is there) first puts its own to sleep, 5 s each
 TAIL = 20              # kernel rule 27: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
 ENTRY_SUFFIXES = ('.sock', '.in', '.out')
 
@@ -56,6 +57,16 @@ def cleanup_entries(X):
     return gone
 
 
+def is_kernel(proc):
+    """The proc on root proc is a kernel too: proc/kernel/ is a folder (not a link) -- a kernel under a kernel (kernel rule
+    34), or an agent that took on kernel (as-kernel rule 1). None: no."""
+    import stat as _st
+    try:
+        return bool(proc) and _st.S_ISDIR(os.lstat(os.path.join(proc, 'kernel')).st_mode)
+    except OSError:
+        return False
+
+
 def ended(rc):
     """kernel rule 27: how it ended -- its exit code, or the signal."""
     if rc is not None and rc < 0:
@@ -82,11 +93,14 @@ class Kernel(KernelCalls):
     request rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen",
     "env" (--env, kernel rule 36), "busy" (calls on it in flight, kernel rule 37)}."""
 
-    def __init__(self, root):
+    def __init__(self, root, lockfd=None):
+        """lockfd: K/kernel/pid locked already (`kernel` takes it before anything else); None: taken here (an agent that is
+        a kernel too), kernold.RootTaken when another holds it. A registry it cannot read: kernreg.Unreadable."""
         self.K = os.path.abspath(root)
         self.dir = os.path.join(self.K, 'kernel')
         self.pdir = os.path.join(self.dir, 'procs')
         os.makedirs(self.pdir, exist_ok=True)
+        self.lockfd = kernold.take_root(self.dir) if lockfd is None else lockfd      # held as long as this process runs
         self.reg = os.path.join(self.dir, 'registry.json')
         self.lock = threading.RLock()
         self.procs = {}
@@ -228,7 +242,7 @@ class Kernel(KernelCalls):
             finally:
                 for fd in fds:
                     os.close(fd)
-            e['popen'], e['status'], e['done'] = p, 'running', threading.Event()
+            e['popen'], e['status'], e['done'], e['root'] = p, 'running', threading.Event(), proc
             e.pop('ending', None)
             e.pop('ns', None)
             if ns:
@@ -273,7 +287,9 @@ class Kernel(KernelCalls):
 
     def terminate(self, e):
         """kernel rule 3: SIGTERM to its process group (it stops by itself and answers its calls in flight), at most
-        KILL_WAIT s, then SIGKILL; then wait for watch() to take away what it left (kernel rule 30)."""
+        KILL_WAIT s, then SIGKILL; then wait for watch() to take away what it left (kernel rule 30). A proc that is a kernel
+        too (a kernel, an agent that took on kernel: PROC/kernel/ is a folder) gets KERNEL_WAIT s, so it can put the procs
+        under it to sleep first (5 s each) instead of being cut off with them left running (aos-boot plan, 12-14)."""
         p, done = e.get('popen'), e.get('done')
         if p is None:
             return
@@ -283,7 +299,7 @@ class Kernel(KernelCalls):
             except OSError:
                 pass
             try:
-                p.wait(KILL_WAIT)
+                p.wait(KERNEL_WAIT if is_kernel(e.get('root')) else KILL_WAIT)
             except subprocess.TimeoutExpired:
                 L.killpg(p)
                 p.wait()

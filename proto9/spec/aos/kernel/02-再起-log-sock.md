@@ -49,7 +49,7 @@ aos kernel 第18～34條（停了再起（proto8的三對裡，start、sleep／w
         連同它的X/state（proc 第2條：結束了的proc不留X/state）；這個是普通檔，照拿。
         領域自己的狀態檔（例如X/agent/status、L/llm/status）kernel不拿：誰寫的誰收，正常停時它自己拿掉；被SIGKILL之類留下的不管。X/state不在，就別信領域的狀態檔。
         只拿真的是sock、FIFO的；普通檔、資料夾、連結不碰。
-        時機：proc是kernel起的子行程，結束時kernel馬上知道；先收拾，再記stopped或sleeping（第19條）。kill、sleep照第3條等它結束（最多5秒）再收拾，收拾完才回。
+        時機：proc是kernel起的子行程，結束時kernel馬上知道；先收拾，再記stopped或sleeping（第19條）。kill、sleep照第3條等它結束（最多5秒；本身也是kernel的照第3條多等）再收拾，收拾完才回。
         正常停的proc已經自己拿掉，kernel找不到就算了，不算錯。
     31.add進來的proc：起停不歸kernel管（第25條），kernel不替它收拾。
     32.kernel自己沒來得及收就死了（第24條「自己處理」）：它起的proc留下的照舊留著；kernel再起時不另外掃（第24條照樣起還記running的那幾隻，是起、不是收拾）。
