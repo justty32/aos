@@ -50,7 +50,7 @@
 - **wf/ws 清掉了**（第 667 段，`955771ca5`）：只剩 `README.md`（一行，index 生成器要）、`cmain/p9-wca-1214/`、`cmain/03-1214實況.md`、這份筆記。他 15:56 選項框選「用完再刪」：wca 五步做完刪設計夾；實況那頁搬去 dev-env 再刪（交給 wf 整理之後做）；筆記留最小的。
 - **Claude memory**：我這個帳號在這個 repo 的 memory 夾是空的；他選「不用了」，不動任何 memory。
 - 還等他說：真頁面驗證（沒放行）、刪 `c1`／`c2`、我的筆記檔要不要跟 `main` 分開。
-- 原話記到第 668 段，之後從 669 起用 `proto9/tool/quotes/quotes-put`。他 15:52「這兩句不要記進原話」→ 當場隨口問的話（問我在幹嘛那種）不記，是我的讀法。
+- 原話記到第 669 段，之後從 670 起用 `proto9/tool/quotes/quotes-put`。他 15:52「這兩句不要記進原話」→ 當場隨口問的話（問我在幹嘛那種）不記，是我的讀法。
 
 ## 2026-12-14 的流水帳
 
@@ -64,3 +64,4 @@
 - 16:04　「小而扁平的公司」發想交件（`8d50a029c`）。
 - 16:12　**p9ft `--notop` 在副本做完**（p9ft 120/0、test-switch-p9ft 22/0，真 FUSE 掛過）：補丁 `/tmp/claude-1000/s/704083171258/scratchpad/p9ft/notop.patch`（`git apply --check` 過，**還沒套**）。**等他換完版**（`/tmp/aos9-switch/` 最新 log 有 `== done`）再 `git apply`、交件（訊息：p9ft 加 --notop…線 p9ft-1214）。順手兩處沒改：`proto9/install/README.md` 第 272 行「19／0」→ 22／0；notop 掛著時再 `up` 的提示會叫人用 `p9ft.sh view`（不適用）。
 - 16:17　「原生 skill／memory 接手 wf」發想交件。最該先試：`CLAUDE.md` import AGENTS.md 與 user.md＋兩個薄殼 skill；要問他：09-30「不寫自動記憶」還算不算數。都等他說。
+- 16:12　他（第 669 段）：背景指令活得比那一輪久本來就該可以（不採「關掉背景工作」）；本質是 agent 一覺睡到天亮、半夜起不來 → sleep 盡量遮蔽或換成特供的 sleep；p9ft 做 artifact（ELI5、圖多、車上看）；小而扁平的公司先放著；開場必讀 1.7 萬字太多。派三隻：① fable 擬特殊 sleep 計畫（線 p9-sleep-1214；回來 → 存檔 → opus 審 → opus 施工，別動 wca 那條線的檔）② opus 做 p9ft artifact（HTML 在 scratchpad `p9ft/artifact/index.html`，它沒工具發佈就我發）③ opus 量開場必讀並擬瘦身計畫（`thinking/2026-12/14/開場必讀瘦身-計畫-1214.md`，只擬不動檔，他點頭才做，而且要等 wf-tidy 做完）。
