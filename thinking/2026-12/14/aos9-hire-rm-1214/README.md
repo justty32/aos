@@ -1,8 +1,9 @@
-線 aos9-hire-rm-1214 的入口：使用者說把 aos9-hire 刪掉、home/bin 不是垃圾桶；補丁做好了但還沒落地，這裡記做到哪與怎麼接。
+線 aos9-hire-rm-1214 的入口：使用者說把 aos9-hire 刪掉、home/bin 不是垃圾桶；12-14 晚已落地（連 aos9-status、aos9-space 一起刪），這裡記經過。
 
 # aos9-hire-rm-1214
 
 - 使用者的話：原話第 673 段「刪掉」（接在他問「aos9-hire是啥」之後）、第 674 段「~/aos9/home/bin底下不是垃圾桶」（接在他問「aos9-space是啥」之後；他沒說要刪 aos9-space）。
+- **落地（12-14 晚，家機，線 rm-tests-1214）**：`debeb17a3` 刪掉 aos9-hire、hire/、aos9-status、aos9-space（第 681 段「aos9-status,aos9-space都刪掉」），連同 proto9/py、proto9/iface（第 685、686 段）；install 不再抄它們，aos9-switch 遇到 `.hire` 的範本改成原樣留著、印一行 warning（不再叫 remake）。下面三件擋路的不用收了：測試整批刪在前一個 commit `7c5891250`（第 679、680 段），aos-teams/07 連到 hire/ 的連結照使用者說的斷著。下面是落地前的紀錄。
 - **做到哪（12-14 16:47，公司 WSL）**：opus 在暫存副本做成補丁，`proto9/install/test.sh` 155→152 過 0 錯（少的三條是 hire 兩條與 bin 裡的 aos9-space 一條）。**還沒套進 repo**，因為還有三件沒收：
   1. `proto9/install/test-status.sh` 第 38、53、168～171、263～266、359 行用 `aos9-hire` 起測試用的員工，套了會壞；要改它的起法。
   2. `proto9/install/test-switch.sh` 很長，沒跑（補丁刪了裡面用 `aos9-hire` 做 remake 的 2.17～2.19 整段）。
