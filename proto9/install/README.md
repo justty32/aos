@@ -99,6 +99,34 @@ hu wait; hu answer m2 答案                          # 看等著的、答（問
 
 不會主動提醒有新信（第 304、307 段：不需要）；不掛新信通知 hook。停了再起（`kernel kill`／`start human`）信、對話、模式、擱著的話都在。圖解在指南第 11 節。
 
+**用另一個 Claude 帳號起一個 kernel 與它底下的 eca**（12-14，kernel 第36條 `exec --env`）：在 root（或任何 kernel）底下起一個 env 多了 `CLAUDE_CONFIG_DIR` 的 kernel，再往裡面起 eca；它底下起的每一隻都從它的 env 拿到這個值，一層層往下。`~/.claude-alt` 要先用那個帳號登入好。
+
+```sh
+R=~/aos9/run/root                                  # 上一層 kernel 的根
+aos req $R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel   # 印 alt
+aos req $R/kernel/procs/alt kernel exec --cwd ~/repo/aos $AOS_HOME/src/eca-claude                 # 這隻 eca 用 alt 帳號
+```
+
+`--env 名字=值` 可以給好幾個；跟著這隻 proc，`start`、`wake`、kernel 停了再起都帶同一組，起了之後不能改。值不進 log、錯誤說明與 `ls`，名冊 `K/kernel/registry.json` 只有自己讀得到（0600）。不收的：名字不是英數與 `_`（或以數字開頭）、沒有 `=`、值有換行、`AOS_PROC_SELF` 等 kernel 自己給的五個。沒有「拿掉一個變數」的寫法（`--env X=` 是設成空的）。**現有的 proc 換不了帳號**：要換只能 `rm --kill` 再 `exec`，對話與信會沒有；就算換了，eca 的舊對話在原帳號的夾裡，新帳號找不到。關在 namespace 裡的（`S/kernel/ns`）只看得到清單裡的夾：`--env` 指到的夾沒列進清單，裡面看不到。
+
+**改名**（12-14，kernel 第37條 `mv`）：三步——先停、改名、再起。在跑的不收。
+
+```sh
+aos req $R kernel sleep eca-claude                 # 或 kill
+aos req $R kernel mv eca-claude helper             # 成功什麼都不印；之後本體在 $R/kernel/procs/helper
+aos req $R kernel wake helper                      # kill 的用 start
+```
+
+本體整個搬過去（log、信、對話、它底下的 proc 都在）；target、`--cwd`、`--env`、狀態照舊，睡著的改名後 kernel 再起照新名字叫醒。add 進來的只改連結的名字。不收的時候什麼都沒改：找不到、名字不合（同 `--name`）、撞名或新舊同名、在跑、對它的 exec／start／wake／kill／sleep 還沒回完、**舊本體底下還有活著的**（沒收乾淨的、被 `kill -9` 的 kernel 底下還在跑的、當掉留下的 eca 畫面裡的 Claude Code：env 指著舊本體的行程）——先收掉再改。做到一半 kernel 死掉，再起時補完或退回。最上層的 kernel（例如 root 自己）沒有上一層可以叫，不能改名。
+
+改名後要注意（kernel 只改自己這一層，下面這些它不管）：
+
+- **只用 `kernel mv`**：直接搬 `K/kernel/procs/` 底下的夾（`aos mv`、`mv`）名冊不會跟著。
+- **別處記著舊路徑的不會改**：別人信裡的回信地址、掛載、筆記；別隻的 `S/kernel/ns` 裡寫 `mail <舊根>` 的，那隻再起時會起不來，要自己改那一行。
+- **本體裡記著自己舊路徑的**：mcp.json、a2a 設定、timer 的根再起時照新路徑重寫；`agent/save.json` 的 tools、hooks、llm、cwd_set、system 是讀回來照用的，寫著自己本體路徑的會留舊的；timer 清單裡指向自己的目標也是。
+- **eca 沒給 `--cwd` 的**：它的 cwd 就是本體，Claude Code 的對話夾跟 cwd 走，改名後會不出聲地用同一個 id 開一段新對話（舊的找不回來）。有給 `--cwd` 的接得回。
+- **aos9-hire 雇來的員工**：桌子的 `occupant.json` 與帳上記的是本體路徑，改名後 `reseat` 找不到；user kernel 的 `main` 是寫進每個員工系統文字的信箱，不要改。
+
 `aos-mcp`：一支 stdio 的 MCP 伺服器，`aos-mcp <agent 的根>`（或 env `AOS_AGENT_SELF`）列那隻 agent 的工具、叫它的工具；eca 的 `eca-llm` 每次叫 CLI 時自己接上它，別的 MCP client 也可以接。
 
 要接真模型、加自己的模型：把 `src/llm` 整夾複製到 `$AOS_HOME` 外面再改 `llm/conf.json`（金鑰檔也放外面，第13條）；或照原型 README 用 `agent llm set $AOS_HOME/lib/agent-1207/llm/litellm --model …`。

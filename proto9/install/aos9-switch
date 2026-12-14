@@ -245,10 +245,21 @@ def fix(dry, undo, root, run, pairs):
         try:
             os.makedirs(os.path.dirname(kept), exist_ok=True)
             os.makedirs(os.path.dirname(tmp), exist_ok=True)
-            shutil.copy2(f, kept)
-            with open(tmp, 'wb') as fh:
-                fh.write(text)
-            os.chmod(tmp, os.stat(f).st_mode & 0o7777)
+            # a registry keeps the --env values (kernel rule 36): the kept copy and the new text are owner-only (0600)
+            # from the moment they are made, never readable by others in between; a registry stays 0600
+            mode = os.stat(f).st_mode & 0o7777
+            mode = mode & 0o700 if kind == 'reg' else mode
+            for path, data in ((kept, raw), (tmp, text)):
+                try:
+                    os.unlink(path)
+                except FileNotFoundError:
+                    pass
+                with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'wb') as fh:
+                    fh.write(data)
+            shutil.copystat(f, kept)
+            if kind == 'reg':
+                os.chmod(kept, mode)
+            os.chmod(tmp, mode)
             try:
                 os.replace(tmp, f)
             except OSError:      # another file system: written over in place (the one before is kept)

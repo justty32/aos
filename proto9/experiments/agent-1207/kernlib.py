@@ -1,8 +1,9 @@
-# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: the registry, serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (kernold.py: is a proc of an earlier run still there).
-import json, os, signal, subprocess, threading, time
+# kernlib.py: the kernel side of the agent-1207 prototype, shared by `kernel` (a kernel of its own) and agent.py (a running agent is a kernel for its subagents, as-kernel rule 1) -- spec-1208 kernel.md (kernel 0.2.0) on the base spec's operation and request rules: exec [--cwd] (the proc's root PROC = K/kernel/procs/<id>, a real folder; PROC/log opened by the kernel: never through a link (nothing in a proc's root is followed: kernfd.py), trimmed, a separator line, 0600, the target's stdout+stderr joined to it; env AOS_PROC_SELF=PROC, AOS_KERNEL=K), kill (SIGTERM, 5 s, SIGKILL), add, rm [--kill], ls [-l] (added ones: "added"), start, sleep, wake, procs; stopped procs are kept (K/kernel/registry.json); when an exec'd proc ends, the call entries it left (.sock, .in, .out; two levels) are taken away before it is marked stopped or sleeping (kernel rule 30); the kernel's own log lines ("<time> kernel: ...") go to its stderr, which is joined to K/log (kernel rule 29). This file: serving, running and ending a proc; the calls themselves are the mixin kerncalls.KernelCalls (exec --env: kernenv.py, kernel rule 36; mv: kernmv.py, rule 37), the registry is kernreg.py (written 0600: it keeps the --env values), kernold.py: is a proc of an earlier run still there.
+import os, signal, subprocess, threading, time
 
 import aoslib as L
 import kernold
+import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) and a kernel mv cut off half-way
 import kernns      # a proc shut in by a namespace: S/kernel/ns (line alt-ns-1212)
 import kernfd      # nothing inside a proc's root is followed (line alt-ns-1212b)
 from kerncalls import USAGE, KernelCalls, NOT_RUN, exec_of     # the calls (a mixin); USAGE: `kernel` prints it too
@@ -68,7 +69,8 @@ def tail_lines(fd, start, n=TAIL):
 
 class Kernel(KernelCalls):
     """One kernel rooted at K: everything of its own is under K/kernel/ (the recommended "wrapped in subdomains" layout,
-    request rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen"}."""
+    request rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen",
+    "env" (--env, kernel rule 36), "busy" (calls on it in flight, kernel rule 37)}."""
 
     def __init__(self, root):
         self.K = os.path.abspath(root)
@@ -93,31 +95,12 @@ class Kernel(KernelCalls):
         out.write(L.err_text(f'kernel {self.K}: {msg}'))
         return rc
 
-    # ----- the registry (stopped procs are kept, kernel v0.1.4) -----
+    # ----- the registry (stopped procs are kept, kernel v0.1.4): kernreg.py (0600; a mv cut off half-way) -----
     def save(self):
-        with self.lock:      # one writer at a time: they share the temp file
-            # pid (ours): of one running now, so a kernel started again after a cut-off can tell it is still alive
-            d = {i: dict({k: e[k] for k in ('kind', 'target', 'cwd', 'status')},
-                         pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
-                         **({'ns': e['ns']} if e.get('ns') else {}))      # ns: the list it was last started with (shut in)
-                 for i, e in self.procs.items()}
-            tmp = self.reg + '.tmp'
-            with open(tmp, 'w') as fh:
-                json.dump(d, fh, indent=1)
-            os.replace(tmp, self.reg)
+        kernreg.save(self)
 
     def load(self):
-        try:
-            with open(self.reg) as fh:
-                d = json.load(fh)
-        except (OSError, ValueError):
-            return
-        for i, e in d.items():
-            e = dict(e, popen=None, done=None)
-            if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
-                e['status'] = 'sleeping'       # user 12-09 paragraph 295: it starts again, with the sleeping ones
-                self.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
-            self.procs[i] = e
+        kernreg.load(self)
 
     # ----- serving -----
     def serve(self):
@@ -132,7 +115,13 @@ class Kernel(KernelCalls):
         with self.lock:
             ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
         for i in ids:
-            rc, msg = self.launch(i)
+            e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel mv may have come first)
+            if not e:
+                continue
+            try:
+                rc, msg = self.launch(i)
+            finally:
+                self.release(e)
             self.log(f'{i} woken' if rc == 0 else f'{i} did not wake: {L.one_line(msg)}')
 
     def shutdown(self, extra_servers=()):
@@ -207,7 +196,8 @@ class Kernel(KernelCalls):
                 with lf:
                     mark = lf.tell()      # this start's lines begin here (kernel rule 28: the tail of a failure is from here)
                     tfd = os.dup(lf.fileno())      # its tail, if it ends at once, is read from this file, not by name
-                    env = L.exec_env(dict(os.environ, **{PROC_ENV: proc, KERNEL_ENV: self.K}), m[1])
+                    # kernel rule 36: its --env over the kernel's own env (never put in a log line)
+                    env = L.exec_env({**os.environ, **e.get('env', {}), PROC_ENV: proc, KERNEL_ENV: self.K}, m[1])
                     env.pop('AOS_MT_BUSY', None)
                     try:
                         p = subprocess.Popen(ns[0] if ns else [m[0]], stdin=subprocess.DEVNULL, stdout=lf,

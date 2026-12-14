@@ -1,0 +1,85 @@
+# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel mv cut off half-way (K/kernel/mv.json, kernel rule 37) finished or undone then.
+import json, os
+
+KEPT = ('kind', 'target', 'cwd', 'status')
+JOURNAL = 'mv.json'      # K/kernel/mv.json: {"from": old id, "to": new id} while a kernel mv is under way
+
+
+def write_private(path, text):
+    """Write text to path whole: a temp file beside it made 0600 at its creation (never readable by others, not even for
+    a moment), then moved over it. The temp file name is shared: call it under the kernel's lock."""
+    tmp = path + '.tmp'
+    try:
+        os.unlink(tmp)       # one left behind (made by an older kernel with another mode): O_EXCL makes it anew
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    with os.fdopen(fd, 'w') as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def save(k):
+    """The registry of kernel k (under k.lock). pid (ours): of one running now, so a kernel started again after a cut-off
+    can tell it is still alive; ns: the list it was last started with (shut in); env: its --env (kernel rule 36)."""
+    with k.lock:
+        d = {i: dict({x: e[x] for x in KEPT},
+                     pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
+                     **({'ns': e['ns']} if e.get('ns') else {}), **({'env': e['env']} if e.get('env') else {}))
+             for i, e in k.procs.items()}
+        write_private(k.reg, json.dumps(d, indent=1))
+
+
+def load(k):
+    """Read the registry back into k.procs (a new kernel, nothing running yet); a mv cut off half-way is finished or
+    undone first (finish_mv), and the registry written again if that changed it."""
+    try:
+        with open(k.reg) as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        d = None
+    for i, e in (d or {}).items():
+        e = dict(e, popen=None, done=None)
+        if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
+            e['status'] = 'sleeping'       # user 12-09 paragraph 295: it starts again, with the sleeping ones
+            k.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
+        k.procs[i] = e
+    if finish_mv(k):
+        save(k)
+
+
+def finish_mv(k):
+    """kernel rule 37: a mv the kernel did not finish (it died between the steps: journal, rename the root, registry,
+    journal gone). Never both names, never neither: the root moved -> the registry follows it (finished); the root did not
+    move -> nothing changed (undone). -> True when k.procs changed."""
+    j = os.path.join(k.dir, JOURNAL)
+    try:
+        with open(j) as fh:
+            m = json.load(fh)
+        a, b = m['from'], m['to']
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, KeyError, TypeError) as x:
+        k.log(f'{j} is not a journal this kernel can read ({x}); left as it is')
+        return False
+    pa, pb = (os.path.lexists(os.path.join(k.pdir, n)) for n in (a, b))
+    changed = False
+    if a in k.procs and b not in k.procs:
+        if pb and not pa:
+            k.procs[b] = k.procs.pop(a)
+            changed = True
+            k.log(f'mv {a} {b} was cut off after its root was moved: finished (the registry now says {b})')
+        elif pa and not pb:
+            k.log(f'mv {a} {b} was cut off before its root was moved: undone (it is still {a})')
+        else:
+            k.log(f'mv {a} {b} was cut off and both or neither of {a}, {b} are in {k.pdir}: left as it is (still {a})')
+    os.unlink(j)
+    return changed
+
+
+def journal(k, a, b):
+    write_private(os.path.join(k.dir, JOURNAL), json.dumps({'from': a, 'to': b}))
+
+
+def journal_done(k):
+    os.unlink(os.path.join(k.dir, JOURNAL))

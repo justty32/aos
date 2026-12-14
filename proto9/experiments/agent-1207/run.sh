@@ -82,6 +82,8 @@ PASS=0; FAIL=0
 . "$ME/tests/34l-mail-kept-surrogate.sh"
 . "$ME/tests/34m-guard.sh"
 . "$ME/tests/34n-kname.sh"
+. "$ME/tests/34o-kenv.sh"
+. "$ME/tests/34p-kmv.sh"
 . "$ME/tests/13-end.sh"
 
 echo

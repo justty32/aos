@@ -13,3 +13,4 @@
 | [kernel-exec-name-1214](../../../proto9/spec/aos/kernel/03-exec-name.md) | kernel exec --name：給的名字就是 proc id，不合或撞名就失敗、什麼都不起；kernel 第35條、0.8.0（第 631、632 段，2324bf9）；字元規則與撞名不加編號是派工的對話定的，他沒逐條裁 |
 | [wca真頁面三件-1214](../../../wf/ws/eca-aos/p9-wca-1210/05-實作.md) | wca 真頁面三件他做完（刪 12-11 測試對話、重貼 Tampermonkey 0.3.4、W 從新 ~/aos9 起、log 有 up in this tab）；用法他定：平常 Windows Chrome 的 #aos 分頁，WSL 無頭有需要時用；送了一句試過、結果沒細說；AxiosError 400 沒查（第 634～640 段，f5740b1） |
 | [換版到f5740b1-1214](../../../wf/ws/cmain/03-1214實況.md#換版與退路) | 09:18 他用 aos9-switch all --go 換到 f5740b1（home-backup 是 7394b13），今天四個程式改動都進 ~/aos9，W 回來 idle；原話第 640、641 段 |
+| [kernel-exec-env-mv-1214](../../../proto9/spec/aos/kernel/04-exec-env.md) | kernel exec --env（跟著 proc，start／wake／再起都帶，值不進 log、名冊 0600）與 kernel mv（只改停著、睡著的，add 進來的只改連結，做到一半 kernel 死了再起時補完或退回）；kernel 第36、37條、0.9.0（第 644～647 段）；--env 是他給的字，mv 是窗口取的、他看過規格說可以，拒絕條件與邊緣處理是窗口擬、審查補的，他沒逐條裁 |
