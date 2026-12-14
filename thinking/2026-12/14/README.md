@@ -1,0 +1,15 @@
+# proto8 討論紀錄：2026-12-14
+
+← [2026-12](../README.md)｜[thinking](../../README.md)
+
+規矩見 [thinking/README](../../README.md)。這天的每份一列，一句：定了什麼、還有什麼未決。
+
+| 份 | 一句話 |
+|---|---|
+| [公司WSL重裝只起root-1214](../../../wf/ws/cmain/03-1214實況.md) | 早（公司 WSL，aos 體系外的 Claude Code 對話）：~/aos9 整個刪掉重裝（12-11 那兩版與舊 run/main 一起刪），只起 root（conf/root.env），沒照 cmain、calt 的頁搭；~/aos9/mnt/agents 掛 root 的樹；原話第 623～629 段 |
+| [aos9-up不起main-1214](../../../proto9/install/aos9-up) | 他選「改 aos9-up 直接不起 main」（第 629 段，沒照建議）：只照 conf/<名>.env 起，沒有就不起（7394b13）；家機換版前要補 conf/main.env |
+| [AOS9_CWD預設-1214](../../../proto9/install/README.md) | AOS9_CWD 不給＝執行 aos9-up 時的夾，. 與 .. 開頭照那個夾轉成絕對路徑，不合就在起任何 kernel 前退 2（第 630 段，9016877）；foo/bar 照舊拒收是派工的對話定的 |
+| [aos9-down整段路徑比對-1214](../../../proto9/install/aos9-down) | aos9-down 列留下的行程改成整段路徑比對，run/k1 不再比中 run/k10（第 633 段，a2bbcef） |
+| [kernel-exec-name-1214](../../../proto9/spec/aos/kernel/03-exec-name.md) | kernel exec --name：給的名字就是 proc id，不合或撞名就失敗、什麼都不起；kernel 第35條、0.8.0（第 631、632 段，2324bf9）；字元規則與撞名不加編號是派工的對話定的，他沒逐條裁 |
+| [wca真頁面三件-1214](../../../wf/ws/eca-aos/p9-wca-1210/05-實作.md) | wca 真頁面三件他做完（刪 12-11 測試對話、重貼 Tampermonkey 0.3.4、W 從新 ~/aos9 起、log 有 up in this tab）；用法他定：平常 Windows Chrome 的 #aos 分頁，WSL 無頭有需要時用；送了一句試過、結果沒細說；AxiosError 400 沒查（第 634～640 段，f5740b1） |
+| [換版到f5740b1-1214](../../../wf/ws/cmain/03-1214實況.md#換版與退路) | 09:18 他用 aos9-switch all --go 換到 f5740b1（home-backup 是 7394b13），今天四個程式改動都進 ~/aos9，W 回來 idle；原話第 640、641 段 |
