@@ -52,7 +52,7 @@
 - 3：「自己做」不教到「照規範重寫一套」。
 - 4：開發用的東西不放在公開 repo，拆成 `aos`、`aos-private` 兩個 repo；`proto8/` 刪掉。
 - 5：門面 README 只寫英文，照常見做法放其他語言的連結。
-- 6：要換名字，aos9 一律改成 aos。接著他說：「以後應該會用aos-boot和aos-shutdown取代」——`aos9-up`／`down` 那套由 `aos-boot`、`aos-shutdown` 取代。
+- 6：要換名字，aos9 一律改成 aos。接著他說：「以後應該會用aos-boot和aos-shutdown取代」——`aos9-up`／`down` 那套由 `aos-boot`、`aos-shutdown` 取代。再接：「然後既然以後是直接aos-boot固定起一個root kernel，那conf/xxx.env這套也不需要了。」——`aos-boot` 固定起一個 root kernel，`conf/*.env` 那套跟著拿掉。
 
 ## 分檔
 
