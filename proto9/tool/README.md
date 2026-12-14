@@ -1,4 +1,4 @@
-proto9 的最小工具包：十支工具（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔），每支照 tooldef 0.2.0 包成一個工具夾，只用 Python 標準庫。
+proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔，每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、規範檢查 speccheck、掛樹 p9ft、lua lib；只用 Python 標準庫（lua lib 除外）。
 
 # proto9/tool：最小工具包
 
@@ -37,6 +37,8 @@ proto9/tool/
 │   ├── fsguard.py   read_file、list_dir、write_file 共用：限時 15 秒、錯誤、種類名、找不到時指最近一個在的夾
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
+├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
+├── speccheck/       proto9/spec/aos 的唯讀檢查（版號、編號、map、引用；見 [speccheck/README.md](speccheck/README.md)；不裝）
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
 └── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ```
@@ -67,7 +69,7 @@ ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原�
 在終端機直接打 `aos`（不帶參數）會進一個**還是你自己的 zsh**；`exit` 或 Ctrl-D 出來。提示字前面多一段 `[aos <最後兩層>]`，這一夾有任何 metatable 時是 `[aos* …]`。
 
 ```sh
-cd ~/aos9/run/main/kernel/procs/eca-claude   # 一隻跑著的 agent 的根（aos9-up 起的 eca）
+cd ~/aos9/run/root/kernel/procs/eca-claude   # 一隻跑著的 agent 的根（aos9-up 起的 eca）
 aos                                    # 進去
 req . agent say "hello world"          # = aos req . agent say "hello world"
 exec . eca open -a                     # = aos exec . eca open -a（接畫面）
@@ -97,9 +99,7 @@ $P/p9ft.sh down
 
 卡住時：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。全部用法（選項、`view` 換頂層夾、快取、殘留的掛載）見 [`p9ft/README.md`](p9ft/README.md)。
 
-## 還沒做的
-
 ## 12-09 第十五輪改的
 
 - 安裝程式已經裝它（`proto9/install/install`：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`，接手計劃第 6 步）。
-- `call.py` 原本只連 `X/.sock`、不往下找；改成當時（12-09）規範的找法（12-11 起沒有往下找、`.aosm` 沒有 `"lookup"`，這一條只是歷史）。當時：三支 mail 叫 `X agent mail …` 時，X 跑著的話由 `X/agent/mail/.exec`（mail 第4條那支）接、它再轉給 X；X 停著時那支會說 X 沒在跑（exit 1，它的英文原樣印出）；什麼都沒有才是 `AgentDown`。長出來的領域（例如 `X/llm/call`）也叫得到（`test.sh` 4.33～4.37）。
+- `call.py` 原本只連 `X/.sock`、不往下找；改成當時（12-09）規範的找法（12-11 起沒有往下找、`.aosm` 沒有 `"lookup"`，這一條只是歷史）。當時：三支 mail 叫 `X agent mail …` 時，X 跑著的話由 `X/agent/mail/.exec`（mail 第4條那支）接、它再轉給 X；X 停著時那支會說 X 沒在跑（exit 1，它的英文原樣印出）；什麼都沒有才是 `AgentDown`。長出來的領域（例如 `X/llm/call`）也叫得到。

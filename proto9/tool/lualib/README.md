@@ -348,7 +348,7 @@ S/agent/tracks/<name>/<x>     extra = { ["when-step"] = "first", ... }: any one-
 - `extra` 的每一項寫成一行的小檔（值是字串或數字），名字不能撞到 weight、when、when-step、.exec、llm；這是給 tracks-llm 之後多加的小檔用的出口，不用改 lib。
 - 只寫確切的檔名（weight、when、when-step、.exec、llm、pick），不寫 `weight.txt` 這類（tracks-llm 只認確切的名字）。
 - **有軌跡時 `aos.agent{ llm = … }` 報錯**：agent/llm 那一行要指挑軌跡的程式；模型請寫成一條軌跡 `a:track{ name = "llm", weight = 1, llm = "…" }`（我選報錯、不自動轉，免得權重被偷偷定下來）。沒有軌跡時 llm 必填。
-- 測試（第 11 節）真的起一隻：照權重走、tracks.log 每一行都對、改 weight 立刻生效、random 加種子兩隻挑的一樣。
+- 12-12 的測試真的起過一隻：照權重走、tracks.log 每一行都對、改 weight 立刻生效、random 加種子兩隻挑的一樣（測試 12-14 隨 proto9 全部測試刪掉）。
 
 ## 規則
 
