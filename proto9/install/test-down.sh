@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-down.sh: checks that aos9-down lists what is left of a kernel by AOS_PROC_SELF too (an eca whose kernel was killed with kill -9 has no K in its command line) -- on a fake run folder and stand-in processes (sleep), no kernel, no model.
+# test-down.sh: checks that aos9-down lists what is left of a kernel by AOS_PROC_SELF too (an eca whose kernel was killed with kill -9 has no K in its command line), and finds K in a command line as a whole path (RUN/k1 not in RUN/k10) -- on a fake run folder and stand-in processes (sleep), no kernel, no model.
 # usage: proto9/install/test-down.sh     scratch: ${INSTALL_TEST_SCRATCH:-~/.aos/scratch/install}/down-<time>-XXXX/ (left in place)
 # Prints PASS/FAIL per item and "TOTAL: N PASS, M FAIL"; exit 0 when nothing failed.
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
@@ -26,6 +26,10 @@ start env AOS_PROC_SELF="$K/kernel/procs/eca/kernel/procs/sub" sleep 300; SUB=$!
 start env AOS_PROC_SELF="$K/kernel/procs/eca" bash -c 'exec -a "sleep-$0" sleep 300' "$K"; BOTH=$!  # K in argv too (argv0): first line only
 start env AOS_PROC_SELF="${K}2/kernel/procs/x" sleep 300; OTHER=$!                # kernel main2: not main's
 start env AOS_PROC_SELF="$W/elsewhere" sleep 300; ELSE=$!                         # not under the run folder
+# kernels k1 and k10 (one name the start of the other): each with a proc that has its own root in argv
+K1=$RUN/k1; mkdir -p "$K1/kernel/procs/a" "${K1}0/kernel/procs/b" || exit 2
+start env AOS_PROC_SELF="$K1/kernel/procs/a" bash -c 'exec -a "sleep-$0" sleep 300' "$K1/kernel/procs/a"; ONE=$!
+start env AOS_PROC_SELF="${K1}0/kernel/procs/b" bash -c 'exec -a "sleep-$0" sleep 300' "--root=${K1}0"; TEN=$!
 for _ in $(seq 50); do [ "$(tr '\0' '\n' < "/proc/$ELSE/environ" 2>/dev/null | grep -c AOS_PROC_SELF)" = 1 ] && break; sleep 0.1; done
 
 echo "# aos9-down with procs of a kernel that is gone"
@@ -38,6 +42,10 @@ has "$L1" "$BOTH" && ! has "$L2" "$BOTH" && ok "3 one with K in argv too: on the
 ! has "$L2" "$OTHER" && ! has "$L2" "$ELSE" && printf '%s\n' "$OUT" | grep "still running with AOS_PROC_SELF under ${K}2," | grep -qw "$OTHER" \
   && ok "4 main2's proc only on main2's line; one elsewhere on none" || no "4 others" "$OUT"
 [ "$(printf '%s\n' "$OUT" | grep -c "AOS_PROC_SELF under $K,")" = 1 ] && ok "5 one line for main" || no "5 one line" "$OUT"
+C1=$(printf '%s\n' "$OUT" | grep "still running with $K1 in their command line" | sed 's/.*: //')
+C10=$(printf '%s\n' "$OUT" | grep "still running with ${K1}0 in their command line" | sed 's/.*: //')
+has "$C1" "$ONE" && ! has "$C1" "$TEN" && ok "5b k1's command-line line: its own proc, not k10's (RUN/k1 is not found in RUN/k10)" || no "5b k1 not k10" "$OUT"
+has "$C10" "$TEN" && ! has "$C10" "$ONE" && ok "5c k10's command-line line: its own proc (--root=K), not k1's" || no "5c k10" "$OUT"
 
 echo "# aos9-down run from a shell that carries AOS_PROC_SELF under main (as from an eca's tool)"
 OUT=$(env AOS_PROC_SELF="$K/kernel/procs/eca" bash -c '"$0"; echo "rc=$?"' "$HERE/aos9-down" 2>&1)
