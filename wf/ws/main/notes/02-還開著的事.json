@@ -82,7 +82,7 @@
  },
  {
   "id": "switch-tool-notes",
-  "what": "alt 試做時抓到換版工具的三件（不在 12-13 那批）：aos9-switch back 對 12-11 的舊版不能用（沒有 doc/installed-from）；kernel rm 要寫 --kill；aos9-up 寫死起 main。另：認 kernel 的寫法有五份（aos9-switch 兩處、aos9-up、aos9-down、aos9-status）",
+  "what": "alt 試做時抓到換版工具的三件（不在 12-13 那批）：aos9-switch back 對 12-11 的舊版不能用（沒有 doc/installed-from）；kernel rm 要寫 --kill；aos9-up 寫死起 main（12-14 已改，7394b13：只照 conf/<名>.env 起，家機換版前要先補 conf/main.env）。另：認 kernel 的寫法有五份（aos9-switch 兩處、aos9-up、aos9-down、aos9-status）",
   "since": "12-13",
   "waiting_on": "main",
   "where": "信 553；公司 tasks/015-switch-fix/plan.md 採納表",

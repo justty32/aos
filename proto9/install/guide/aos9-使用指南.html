@@ -343,6 +343,7 @@ svg .mono{font-family:var(--mono)}
 </figure>
 
 <p class="lead">起和停各一條指令。兩條都可以重複打，不會出事。</p>
+<p class="note">12-14 起 <code>aos9-up</code> 不再一定起 main：只照 <code>~/aos9/conf/&lt;名&gt;.env</code> 起，一份起一個 kernel；下面的例子是有 <code>conf/main.env</code> 的情形。</p>
 <div class="cmd"><pre><code>AOS9_CWD=~/repo/aos aos9-up</code></pre><button class="cp" type="button">複製</button></div>
 <div class="cmd"><pre><code>aos9-down</code></pre><button class="cp" type="button">複製</button></div>
 
