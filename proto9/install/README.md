@@ -16,7 +16,7 @@ export AOS_HOME=~/aos9/home PATH=~/aos9/home/bin:$PATH   # 寫進殼設定，安
 ## 裝出什麼
 
 ```
-bin/   kernel aos aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check aos9-up aos9-down
+bin/   kernel aos aos-boot aos-shutdown aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check aos9-up aos9-down
 lib/   程式（agent-1207/、aos/、aostool/、aos9/）
 src/   eca-claude（Claude Code 的 eca）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
 tool/  base/（十支基本工具）、demo/
@@ -28,27 +28,27 @@ doc/   agent.md（給 agent 讀）、spec/（規範複本）、installed-from
 ## 起停
 
 ```sh
-mkdir -p ~/aos9/conf && : > ~/aos9/conf/root.env    # 一份 <名>.env 起一個 kernel，根在 ~/aos9/run/<名>
-AOS9_CWD=~/repo/aos aos9-up                          # 第一次起順便起 eca，工作夾是 AOS9_CWD
+aos-boot ~/aos9/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外面，不在就建最後一層
+aos req ~/aos9/run/root kernel exec --name eca-claude --cwd ~/repo/aos $AOS_HOME/src/eca-claude   # 第一次：起 eca
 aos exec ~/aos9/run/root/kernel/procs/eca-claude/eca open -a   # 接畫面；離開 Ctrl-] d
-aos9-down                                            # 全部停（記成 sleeping，下次 aos9-up 叫醒）
+aos-shutdown ~/aos9/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
 ```
 
-兩支都有 `--help`。手動也行：`kernel K &`，`aos req K kernel exec $AOS_HOME/src/eca-claude`，`aos req K ctl stop`。
+`aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。
 
 ## 換版
 
 ```sh
-aos9-down && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos9-up
+aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R
 ```
 
-一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。`aos9-switch`（帶日期夾的舊換法）等 aos-boot 做出來就刪。
+一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。`aos9-up`、`aos9-down`、`aos9-switch` 兩台都換用 aos-boot 後刪。
 
 ## 常見問題
 
 - **eca 做事會問人嗎？** 不會：`agent/llm` 帶 `--dangerously-skip-permissions`。不要就 `aos req X agent llm set …` 換旗標。
 - **第一次開畫面卡住？** Claude Code 在問信不信任這個夾：接畫面答一次，之前外面的話投不進去。
-- **log 在哪？** 預設不寫；`kernel exec --log log.txt …`（最上層 `kernel --log log.txt K`）才寫進本體的 `log.txt`。
+- **log 在哪？** 預設不寫；`kernel exec --log log.txt …`（最上層 `aos-boot --log log.txt R`）才寫進本體的 `log.txt`。
 - **重起後 agent 沒回來？** 名單 `K/kernel/registry.json` 預設開；`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關，關了就不叫醒。
 - **另一個 Claude 帳號？** `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`，再往 alt 底下起 eca。
 - **接真模型？** 把 `src/llm` 複製到 `$AOS_HOME` 外面改 `llm/conf.json`，金鑰檔也放外面。
@@ -61,5 +61,5 @@ aos9-down && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos9-up
 | `install` | 安裝程式 |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份、eca 多的兩句 |
 | `agent.md` | 裝成 `doc/agent.md` |
-| `aos9-up`、`aos9-down` | 起停，裝進 `bin/` |
+| `aos9-up`、`aos9-down` | 舊的起停，裝進 `bin/`；起停改用 `aos-boot`、`aos-shutdown`（在 `proto9/aos/`） |
 | `aos9-switch`、`aos9-switch-p9ft` | 舊換法，從 repo 跑，不裝 |

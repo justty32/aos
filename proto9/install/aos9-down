@@ -10,7 +10,7 @@
 # usage: aos9-down          (no arguments)
 # env:   AOS_HOME (required), AOS9_ROOT (default: the folder AOS_HOME is in), AOS9_RUN (default: AOS9_ROOT/run) --
 #        the same as aos9-up; a kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly,
-#        or <a home>/bin/kernel --log <name> <its root>; no pid file, 12-13 evening)
+#        or <a home>/bin/kernel --log <name> <its root>; K/kernel/pid (12-14, the kernel's lock) is not read here)
 # exit: 0 all stopped and nothing of ours left running, 1 something is left (listed on stdout), 2 bad use.
 set -u
 case "${1:-}" in -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac

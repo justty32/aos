@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+# aos-boot: starts the top kernel of a root in the background and waits until it answers (`aos-boot [--log <name>] <root>`; the plan: thinking/2026-12/14/aos-boot規劃-1214) -- the kernel locks <root>/kernel/pid itself, reads its registry and wakes what was sleeping; this only checks the root, starts `$AOS_HOME/bin/kernel [--log <name>] <root>` with a clean env and relays the kernel's own "error: " line when it does not come up. Not in any spec: a tool of this install, like install.
+"""usage: aos-boot [--log <name>] <root>
+  Starts the top kernel of <root> ($AOS_HOME/bin/kernel [--log <name>] <root>) in the background and waits until it
+  answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
+  returns: see it with  aos req <root> kernel ls -l.
+  <root>  a folder outside AOS_HOME: not there yet (made; the folder above it must be there), empty, or a kernel root
+          (has kernel/ in it). Anything else is refused.
+  --log   one file name in <root> (e.g. log.txt): the kernel writes its log there; without it, no log. Not kept: give it
+          each time.
+  env     AOS_HOME (required): the install this aos-boot is part of. The kernel gets this shell's env, without
+          AOS_PROC_SELF, AOS_KERNEL, AOS_MT_BUSY, AOS_OBJ, AOS_OP, AOS_AGENT_SELF, AOS_HOOK_EVENT, and with
+          $AOS_HOME/bin first on PATH.
+  exit    0 up, or up already | 1 did not come up | 2 bad use (nothing made, nothing started)"""
+import os
+import select
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import aosreq
+
+PROG = 'aos-boot'
+WAIT = 15        # s: the kernel answers "state" by then, or it did not come up
+# kernenv.RESERVED (kernel rule 36: the kernel's own, or set by whoever runs it) and the two an agent's shell carries
+DROP = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_MT_BUSY', 'AOS_OBJ', 'AOS_OP', 'AOS_AGENT_SELF', 'AOS_HOOK_EVENT')
+
+
+def say(s):
+    print(f'{PROG}: {s}', flush=True)
+
+
+def die(s, rc):
+    print(f'error: {PROG}: {s}', flush=True)
+    sys.exit(rc)
+
+
+def home_check():
+    """AOS_HOME is set, absolute, has bin/kernel, and is the install this program is in (its real path, so a home that
+    is a link counts as where it points). -> (AOS_HOME as given, its real path). Exit 2 otherwise."""
+    h = os.environ.get('AOS_HOME', '')
+    if not h:
+        die('AOS_HOME is not set (export AOS_HOME=<the install>)', 2)
+    if not h.startswith('/'):
+        die(f'AOS_HOME is not an absolute path: {h}', 2)
+    if not os.path.isfile(os.path.join(h, 'bin', 'kernel')):
+        die(f'AOS_HOME ({h}) has no bin/kernel: not an install', 2)
+    real = os.path.realpath(h)
+    if not HERE.startswith(real + os.sep):
+        die(f'this {PROG} ({os.path.realpath(__file__)}) is not part of AOS_HOME ({h}): use $AOS_HOME/bin/{PROG}', 2)
+    sys.path.insert(0, os.path.join(real, 'lib', 'agent-1207'))
+    return h, real
+
+
+def wait_state(root, end):
+    """Until end: does root answer "state" with running? -> True / False."""
+    while True:
+        rc, out = aosreq.capture(root, ['state'], timeout=2)
+        if rc == 0 and out.strip() == 'running':
+            return True
+        if time.time() >= end:
+            return False
+        time.sleep(0.1)
+
+
+def up_already(root, kdir, kernold, log, end):
+    """root's lock is held: wait (until end) for it to answer "state" (a kernel just starting: another aos-boot's, or
+    the one that beat ours), then up already, exit 0; else exit 1."""
+    held, pid = kernold.holder(kdir)
+    if wait_state(root, end):
+        say(f'up already: {root} (pid {pid or kernold.holder(kdir)[1] or "unknown"})')
+        if log:
+            say(f'note: --log {log} not applied (it was started before, with what it was given then)')
+        sys.exit(0)
+    held, pid = kernold.holder(kdir)
+    if held:
+        die(f'{root} is held by pid {pid or "unknown"} ({kdir}/pid) but does not answer "state" in {WAIT} s: '
+            f'not started a second time (aos-shutdown {root}, then aos-boot again)', 1)
+    die(f'{root} was held by another kernel, which ended before it answered "state"; try again', 1)
+
+
+def main(argv):
+    if argv[:1] in (['-h'], ['--help']):
+        print(__doc__)
+        return 0
+    log = None
+    if argv[:1] == ['--log']:
+        if len(argv) < 2:
+            die('--log takes a file name (usage: aos-boot [--log <name>] <root>)', 2)
+        log, argv = argv[1], argv[2:]
+    if len(argv) != 1 or argv[0].startswith('-') or not argv[0]:
+        die('usage: aos-boot [--log <name>] <root>   (aos-boot --help)', 2)
+    home, rhome = home_check()
+    import kernold
+    import aoslog
+    if log is not None:
+        why = aoslog.log_name_why(log)
+        if why:
+            die(why, 2)
+    root = os.path.abspath(argv[0])
+    rroot = os.path.realpath(root)
+    if rroot == rhome or rroot.startswith(rhome + os.sep):
+        die(f'{root} is inside AOS_HOME ({home}): give a folder outside it (a new install removes AOS_HOME whole)', 2)
+    kdir = os.path.join(root, 'kernel')
+    if os.path.lexists(root) and not os.path.isdir(root):
+        die(f'{root} is not a folder', 2)
+    if not os.path.lexists(root):
+        if not os.path.isdir(os.path.dirname(root)):
+            die(f'{os.path.dirname(root)} does not exist: make it first (only {os.path.basename(root)} itself is made)',
+                2)
+        made = True
+    else:
+        made = False
+        if os.listdir(root) and not (os.path.isdir(kdir) and not os.path.islink(kdir)):
+            die(f'{root} is not empty and has no kernel/ in it: not a kernel root', 2)
+    end = time.time() + WAIT
+    if not made:
+        held, _ = kernold.holder(kdir)
+        if held:
+            up_already(root, kdir, kernold, log, end)
+        rc, out = aosreq.capture(root, ['state'], timeout=2)
+        if rc == 0:
+            die(f'something answers "state" on {root} but holds no {kdir}/pid (a kernel of an older install?): '
+                'not started a second time; stop it first', 1)
+    skip = set(kernold.ancestors())
+    left = [p for p, _ in kernold.procs_under(root, skip)]
+    if made:
+        try:
+            os.mkdir(root)
+        except OSError as e:
+            die(f'cannot make {root}: {e.strerror or e}', 1)
+    env = {k: v for k, v in os.environ.items() if k not in DROP}
+    hb = os.path.join(home, 'bin')
+    path = env.get('PATH', '')
+    if path.split(':')[0] != hb:
+        env['PATH'] = hb + (':' + path if path else '')
+    cmd = [os.path.join(home, 'bin', 'kernel')] + (['--log', log] if log is not None else []) + [root]
+    try:
+        p = subprocess.Popen(cmd, cwd='/', env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+    except OSError as e:
+        die(f'cannot start {cmd[0]}: {e.strerror or e}', 1)
+    # the kernel says why it does not start on this pipe, then takes its output away (its log, or /dev/null): end of file
+    buf, fd = b'', p.stdout.fileno()
+    while time.time() < end:
+        r, _, _ = select.select([fd], [], [], max(0.0, min(0.2, end - time.time())))
+        if r:
+            b = os.read(fd, 65536)
+            if not b:
+                break
+            buf += b
+    p.stdout.close()
+    lines = buf.decode('utf-8', 'replace').splitlines()
+    while time.time() < end and p.poll() is None:
+        rc, out = aosreq.capture(root, ['state'], timeout=2)
+        if rc == 0 and out.strip() == 'running':
+            break
+        time.sleep(0.1)
+    if p.poll() is not None:
+        if p.returncode == kernold.BUSY:     # another kernel took the root first (two aos-boot at once): that one runs
+            up_already(root, kdir, kernold, log, time.time() + WAIT)
+        errs = [x for x in lines if x.startswith('error: ')]
+        if errs:
+            die(f'{root} did not come up: {errs[-1][len("error: "):]}', 1)
+        if log is not None:
+            die(f'{root} did not come up: the kernel ended (exit {p.returncode}) after its output went to its log: '
+                f'see {os.path.join(root, log)}', 1)
+        die(f'{root} did not come up: the kernel ended (exit {p.returncode}) after its output went to /dev/null: '
+            f'start it with --log <name> to see why', 1)
+    if not (aosreq.capture(root, ['state'], timeout=2)[1].strip() == 'running'):
+        die(f'{root} did not come up in {WAIT} s (pid {p.pid}, not killed)', 1)
+    say(f'up: {root} (pid {p.pid})')
+    if left:
+        say('note: still alive from an earlier run, not woken: ' + ' '.join(map(str, left)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

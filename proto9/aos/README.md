@@ -1,4 +1,4 @@
-proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`、`aos which`、特殊模式）的程式與它自己的測試（線 p9-impl-1211，12-11）。
+proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`、`aos which`、特殊模式）的程式與它自己的測試（線 p9-impl-1211，12-11），與起停最上層 kernel 的 `aos-boot`、`aos-shutdown`（12-14 晚）。
 
 # proto9/aos
 
@@ -11,4 +11,5 @@ proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`�
 - `aosops.py`：七個操作的 plan（只找）與 main（找了再跑）。
 - `aosshell.py`：特殊模式的 `enter()`（暫存 ZDOTDIR，起 `zsh -i`）。
 - `aos-shell.zsh`：特殊模式裡 zsh 讀的檔（alias、`req`、提示字、不疊兩層）。
+- `aos-boot`、`aos-shutdown`：起停最上層 kernel（`aos-boot [--log <name>] <root>`、`aos-shutdown <root>`；12-14 晚，線 aosboot-1214，計畫在 `thinking/2026-12/14/aos-boot規劃-1214/`）。不在任何規範裡，是這份安裝自己的工具；install 連進 `bin/`。用法看 `--help`。
 

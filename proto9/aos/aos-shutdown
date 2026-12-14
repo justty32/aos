@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# aos-shutdown: stops the top kernel of a root and waits until it and everything under it is gone (`aos-shutdown <root>`; the plan: thinking/2026-12/14/aos-boot規劃-1214) -- finds the kernel by the lock it holds on <root>/kernel/pid (and checks that pid's command line is that kernel), asks it "ctl stop" (SIGTERM when it cannot be called), waits at most 30 s, then lists what is still alive under <root>; never kills. The kernel itself marks what it ran sleeping, so aos-boot wakes it. Not in any spec: a tool of this install, like install.
+"""usage: aos-shutdown <root>
+  Stops the top kernel of <root>: "aos req <root> ctl stop" (SIGTERM to it when it cannot be called), then waits until
+  it has ended and nothing it ran is left (at most 30 s from the start). What was running is marked sleeping and wakes
+  with the next aos-boot <root>. Nothing is killed: what is left is listed (kill it yourself, then run this again).
+  <root>  a kernel root (a folder with kernel/ in it) that aos-boot started.
+  env     AOS_HOME (required): the install this aos-shutdown is part of.
+  exit    0 down, or down already, and nothing left | 1 did not stop in 30 s, or something is left | 2 bad use"""
+import os
+import signal
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import aosreq
+
+PROG = 'aos-shutdown'
+WAIT = 30        # s, from the start: the kernel has ended and nothing is left under the root by then
+
+
+def say(s):
+    print(f'{PROG}: {s}', flush=True)
+
+
+def die(s, rc):
+    print(f'error: {PROG}: {s}', flush=True)
+    sys.exit(rc)
+
+
+def home_check():
+    """The same as aos-boot: AOS_HOME set, absolute, with bin/kernel, and the install this program is in."""
+    h = os.environ.get('AOS_HOME', '')
+    if not h:
+        die('AOS_HOME is not set (export AOS_HOME=<the install>)', 2)
+    if not h.startswith('/'):
+        die(f'AOS_HOME is not an absolute path: {h}', 2)
+    if not os.path.isfile(os.path.join(h, 'bin', 'kernel')):
+        die(f'AOS_HOME ({h}) has no bin/kernel: not an install', 2)
+    real = os.path.realpath(h)
+    if not HERE.startswith(real + os.sep):
+        die(f'this {PROG} ({os.path.realpath(__file__)}) is not part of AOS_HOME ({h}): use $AOS_HOME/bin/{PROG}', 2)
+    sys.path.insert(0, os.path.join(real, 'lib', 'agent-1207'))
+    return h, real
+
+
+def cmdline(pid):
+    try:
+        with open(f'/proc/{pid}/cmdline', 'rb') as fh:
+            return [x.decode('utf-8', 'replace') for x in fh.read().split(b'\0')[:-1]]
+    except OSError:
+        return None
+
+
+def environ_has(pid, kv):
+    try:
+        with open(f'/proc/{pid}/environ', 'rb') as fh:
+            return kv.encode() in fh.read().split(b'\0')
+    except OSError:
+        return False
+
+
+def is_top_kernel(pid, root):
+    """pid's command line is a top kernel of root: ".../kernel [--log <name>] <root>" (the interpreter in front or not;
+    the program's file name is kernel, the last word is root as given or as its real path)."""
+    a = cmdline(pid)
+    if not a:
+        return False
+    for i, w in enumerate(a):
+        if os.path.basename(w) == 'kernel':
+            rest = a[i + 1:]
+            if len(rest) == 3 and rest[0] == '--log':
+                rest = rest[2:]
+            return len(rest) == 1 and rest[0].startswith('/') and (
+                os.path.normpath(rest[0]) == root or os.path.realpath(rest[0]) == os.path.realpath(root))
+    return False
+
+
+def main(argv):
+    if argv[:1] in (['-h'], ['--help']):
+        print(__doc__)
+        return 0
+    if len(argv) != 1 or argv[0].startswith('-') or not argv[0]:
+        die('usage: aos-shutdown <root>   (aos-shutdown --help)', 2)
+    home_check()
+    import kernold
+    root = os.path.abspath(argv[0])
+    kdir = os.path.join(root, 'kernel')
+    if not os.path.isdir(root) or not os.path.isdir(kdir) or os.path.islink(kdir):
+        die(f'{root} is not a kernel root (no kernel/ in it)', 2)
+    start = time.time()
+    end = start + WAIT
+    held, pid = kernold.holder(kdir)
+    for _ in range(40):      # held, but its pid not written yet (a kernel that took the lock this moment): look again
+        if not held or (pid and is_top_kernel(pid, root)):
+            break
+        time.sleep(0.05)
+        held, pid = kernold.holder(kdir)
+    if held and not (pid and is_top_kernel(pid, root)):
+        if pid and environ_has(pid, f'AOS_PROC_SELF={root}'):
+            die(f'{root} is run by the kernel above it (pid {pid} is a proc of that kernel, not a top kernel): '
+                'stop it through that one (aos req <that kernel> kernel sleep <its proc id>)', 2)
+        die(f'{kdir}/pid is locked, but pid {pid or "unknown"} is not a top kernel of {root}: nothing signalled', 1)
+    if held:
+        rc, out = aosreq.capture(root, ['ctl', 'stop'], timeout=5)
+        if rc != 0:      # cannot be called (its .sock taken over, or gone): SIGTERM does the same as ctl stop
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            except OSError as e:
+                die(f'cannot signal pid {pid} ({e.strerror or e})', 1)
+        while kernold.holder(kdir)[0]:
+            if time.time() >= end:
+                die(f'{root} did not stop in {WAIT} s (pid {pid}; not killed)', 1)
+            time.sleep(0.1)
+        say(f'down: {root}')
+    else:
+        rc, _ = aosreq.capture(root, ['state'], timeout=2)
+        if rc == 0:
+            die(f'something answers "state" on {root} but holds no {kdir}/pid (a kernel of an older install?): '
+                'not stopped by this', 1)
+        say(f'down already: {root}')
+    # what a kernel under it is still putting to sleep ends by itself in a moment: look again until the 30 s are over
+    # (only when this one stopped a kernel; down already, what is there now stays)
+    skip = set(kernold.ancestors())
+    while True:
+        left = kernold.procs_under(root, skip)
+        if not left or not held or time.time() >= end:
+            break
+        time.sleep(0.2)
+    if left:
+        die(f'still running under {root} (not killed): ' + ' '.join(str(p) for p, _ in left), 1)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
