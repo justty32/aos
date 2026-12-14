@@ -6,7 +6,10 @@
 # env:   AOS_HOME   the install (required; home.md rule 1)
 #        AOS9_ROOT  the aos9 root (default: the folder AOS_HOME is in); its conf/ is read (below)
 #        AOS9_RUN   where the kernels run (home.md rule 11); default: AOS9_ROOT/run. Only the kernels' roots go there.
-#        AOS9_CWD   the eca's cwd, used only when a kernel starts for the first time; default: $HOME
+#        AOS9_CWD   the eca's cwd, used only when a kernel starts for the first time; not set or empty: the folder
+#                   aos9-up is run in. One that starts with . or .. (., ./x, .., ../x) is taken from that folder and
+#                   made absolute (. and .. taken out, links kept as named; user 12-14); any other one must be absolute
+#                   (foo/bar: exit 2). It must be a folder; all this is checked before any kernel is started.
 #                   If Claude Code has not trusted that folder yet, the eca's screen stops at its trust question the
 #                   first time it opens: open it (eca open -a) and answer once; until then asks and mail do not get in.
 # kernels: one for each $AOS9_ROOT/conf/<name>.env, at $AOS9_RUN/<name> (lines NAME=value, put in that kernel's env as
@@ -17,10 +20,10 @@
 # layout: conf (12-13 evening, user paragraphs 581, 582: <name>.env in ROOT/conf; no ROOT/src, no ROOT/var, nothing but
 #          the kernels' roots in run). A root still in a layout before (run/<name>.env, run/src ...; ROOT/src, ROOT/var)
 #          is refused, exit 2: aos9-switch migrate (or a switch) first.
-# first start of a kernel (it has never run a proc): kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude.
+# first start of a kernel (it has never run a proc): kernel exec --cwd <AOS9_CWD, absolute> $AOS_HOME/src/eca-claude.
 # exit: 0 all up, 1 something did not come up (said on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-up: no arguments (see aos9-up --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-up: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-up: AOS_HOME must be absolute"; exit 2;; esac
@@ -33,8 +36,17 @@ CONF=$ROOT/conf
 old=; for f in "$RUN"/*.env "$RUN"/*.pid "$RUN"/src "$RUN"/src-* "$ROOT/src" "$ROOT/var"; do
   { [ -f "$f" ] || [ -L "$f" ] || { [ -d "$f" ] && [ ! -d "$f/kernel" ]; }; } && old="$old$f "; done
 [ -z "$old" ] || { echo "error: aos9-up: $ROOT is in a layout before this one ($old...): move it first (aos9-switch migrate, the kernels down); the env files go in $CONF"; exit 2; }
-CWD=${AOS9_CWD:-$HOME}
-[ -d "$CWD" ] || { echo "error: aos9-up: AOS9_CWD $CWD is not a folder"; exit 2; }
+# the eca's cwd (user 12-14): not set -> the folder we are run in; ., ./x, .., ../x -> from it; made absolute and
+# normal (realpath -s: . and .. out, links kept as named, as the kernel's own normpath); checked before any kernel starts
+HERE0=$PWD      # as the shell names it (links kept), not pwd -P
+case "${AOS9_CWD:-}" in
+  '') CWD=$HERE0;;
+  /*) CWD=$AOS9_CWD;;
+  .|./*|..|../*) CWD=$HERE0/$AOS9_CWD;;
+  *) echo "error: aos9-up: AOS9_CWD $AOS9_CWD must be absolute or start with ./ or ../ (taken from the folder aos9-up is run in)"; exit 2;;
+esac
+CWD=$(realpath -s -m -- "$CWD") || { echo "error: aos9-up: AOS9_CWD ${AOS9_CWD:-} cannot be made absolute"; exit 2; }
+[ -d "$CWD" ] || { echo "error: aos9-up: AOS9_CWD $CWD is not a folder${AOS9_CWD:+ (given: $AOS9_CWD)}"; exit 2; }
 ECA=$AOS_HOME/src/eca-claude
 CALL=$AOS_HOME/bin/aos
 mkdir -p "$RUN" || { echo "error: aos9-up: cannot make $RUN"; exit 1; }
