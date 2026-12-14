@@ -99,7 +99,7 @@ LONGN=a-very-long-folder-name-that-goes-on-and-on-well-past-the-cut-of-sixty-fou
 mk "$A/scratch/$LONGN/f" 10
 mkdir -p "$A/scratch/misc/locked" && mk "$A/scratch/misc/locked/hidden" 4000 && chmod 000 "$A/scratch/misc/locked"
 # the fake /tmp: aos9- folders only
-mk "$T/aos9-main-qa-ann/f" 20000; mk "$T/aos9-007/f" 7000; mk "$T/aos9-main-dev-lead/f" 3000; mk "$T/notaos9/f" 99999; mk "$T/aos9-file" 5555
+mk "$T/aos9-main-qa-ann/f" 20000; mk "$T/aos9-007/f" 7000; mk "$T/aos9-switch/switch-1.log" 1000; mk "$T/aos9-main-dev-lead/f" 3000; mk "$T/notaos9/f" 99999; mk "$T/aos9-file" 5555
 # homes, a file at the root, the old scratch
 mk "$A/home-20261201/bin/x" 1234; mk "$A/home-20261212/bin/x" 4321; mk "$A/home-backup/bin/x" 111; ln -s home-20261212 "$A/home"; mk "$A/note.txt" 77; mk "$O/thing/f" 6666
 B1=$(snap)
@@ -198,10 +198,11 @@ got=$(py "'\n'.join(sorted(f'{e[\"kind\"]} {e[\"label\"]} {$ow}' for e in E('scr
 # /tmp
 want="employee main-qa-ann main/qa/ann
 employee main-dev-lead main/dev/lead
+switch switch -
 task 007 -"
 got=$(py "'\n'.join(sorted(f'{e[\"kind\"]} {e[\"label\"]} {$ow}' for e in E('tmp')))")
-[ "$got" = "$(printf '%s\n' "$want" | sort)" ] && [ "$(py "d['sections']['tmp']['total']['apparent']")" = 30000 ] \
-  && ok "2.12 /tmp: only aos9-* folders (not notaos9/, not the file aos9-file): aos9-<k>-<dept>-<name> an employee's, aos9-<task> a task" || no "2.12 tmp" "$got"
+[ "$got" = "$(printf '%s\n' "$want" | sort)" ] && [ "$(py "d['sections']['tmp']['total']['apparent']")" = 31000 ] \
+  && ok "2.12 /tmp: only aos9-* folders (not notaos9/, not the file aos9-file): aos9-<k>-<dept>-<name> an employee's, aos9-switch no one's, aos9-<task> a task" || no "2.12 tmp" "$got"
 fs=$(stat -f -c %T "$T")
 if [ "$fs" = tmpfs ]; then w1=False; w2='== /tmp (memory: tmpfs'; else w1=True; w2='== /tmp (on disk, not memory: '; fi
 [ "$(py 'd["tmp_on_disk"]')" = "$w1" ] && grep -qF "$w2" "$W/page.txt" && ok "2.13 the fake /tmp is $fs: tmp_on_disk $w1, and the title says so" || no "2.13 tmp fs" "$(grep '^== /tmp' "$W/page.txt")"

@@ -35,8 +35,8 @@
   },
   {
     "what": "換版的腳本與紀錄（每次一對 .sh／.log）",
-    "where": "~/aos9/persist/company/switch/",
-    "note": "12-13 20:28 那次是 switch-20261213-202742"
+    "where": "/tmp/aos9-switch/（12-14 起；重開機就清掉）",
+    "note": "12-13 20:28 那次是 switch-20261213-202742，在 ~/aos9/persist/company/switch/；那裡的舊紀錄下次換版時工具照原名搬去 /tmp/aos9-switch/，空了的 persist 三層收掉（第 659、660 段）"
   },
   {
     "what": "四塊地的定義與地盤圖",

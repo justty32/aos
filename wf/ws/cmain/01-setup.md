@@ -52,8 +52,10 @@ env -u CLAUDE_CONFIG_DIR $S --repo ~/repo/aos all --commit $X --go
 預期：`installed … home-new from commit …`，最後 `started … detached`。再貼下面這一塊（它會先等二十秒）：
 
 ```sh
-sleep 20; tail -n 14 ~/aos9/persist/company/switch/switch-*.log; ls -l ~/aos9
+sleep 20; tail -n 14 /tmp/aos9-switch/switch-*.log; ls -l ~/aos9
 ```
+
+（12-14 下午起換版紀錄放 `/tmp/aos9-switch/`，第 659、660 段；用那之前的 commit 換版的話，紀錄在 `~/aos9/persist/company/switch/`。）
 
 預期：有 `aos9-up: kernel main is up` 和 `== done`（在檔案清單上面）；`home -> home-20261214`，多了 `home-backup`。沒看到 `== done`：再貼一次這一塊；看到之前不要往下做。
 

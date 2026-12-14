@@ -9,7 +9,7 @@ case $0 in */*) H0=$0;; *) H0=./$0;; esac      # this script as a path ("bash te
 . "${H0%/*}/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test-switch.sh || exit 2   # no real claude, codex or pi on PATH; first, before any outside command
 [ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 900 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
-unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD TMUX
+unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD AOS9_TMP TMUX
 export LC_ALL=C
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
@@ -33,7 +33,7 @@ A=$W/a; RUN=$A/run       # the scratch aos9 root and its run folder
 nocli_scratch install/test-switch.sh "$RUN" || exit 2
 echo "scratch: $W"
 mkdir -p "$RUN" "$W/tmp" "$W/tmux" "$W/repo" || exit 2
-export AOS9_ROOT=$A AOS9_REPO=$W/repo AOS9_CWD=$W TMPDIR=$W/tmp TMUX_TMPDIR=$W/tmux
+export AOS9_ROOT=$A AOS9_REPO=$W/repo AOS9_CWD=$W AOS9_TMP=$W/t9 TMPDIR=$W/tmp TMUX_TMPDIR=$W/tmux   # AOS9_TMP: never the real /tmp/aos9-switch
 SW=$HERE/aos9-switch
 D=$(date +%Y%m%d); MD=$(date +%m%d)
 PASS=0; FAIL=0
@@ -74,7 +74,7 @@ OUT=$(HOME=$FH INSTALL_TEST_SCRATCH=$FH/aos9/run/x "$HERE/test-switch.sh" 2>&1);
 [ "$(find "$FH" "$W/to-run" | sort)" = "$G0" ] && [ ! -e "$W/elsewhere" ] && ok "0g.4 ... nothing made by any of them (no run/, no scratch/t, no elsewhere)" || no "0g.4 made" "$(find "$FH" "$W/elsewhere" 2>&1)"
 
 echo "# 1. install (into ROOT/home-new)"
-H1=home-$D; HN=home-new; S0=$A/conf; SWL=$A/persist/company/switch
+H1=home-$D; HN=home-new; S0=$A/conf; SWL=$W/t9/aos9-switch
 OUT=$("$SW" install 2>&1); rc=$?
 [ $rc = 0 ] && [ -x "$A/$HN/bin/aos9-up" ] && printf '%s\n' "$OUT" | grep -qx "aos9-switch: installed $A/$HN from commit $C2 (it becomes $H1 when switched to)" \
   && ok "1.1 install -> 0: $HN, from HEAD of the repo, said with the full hash and the name it gets when switched to ($H1)" || no "1.1 install" "rc=$rc: $OUT"
@@ -225,7 +225,7 @@ printf '%s\n' "$OUT" | grep -q "^aos9-switch: would copy $T again from " && prin
   && printf '%s\n' "$OUT" | grep -qx "aos9-switch: would move $A/$H1 -> $A/home-backup" && printf '%s\n' "$OUT" | grep -qx "aos9-switch: would move $A/$HN -> $A/$H1" \
   && printf '%s\n' "$OUT" | grep -qx "aos9-switch: would point $A/home at $H1 (now $H1)" && printf '%s\n' "$OUT" | grep -qx "aos9-switch: nothing to move in $A: it is in that layout already" \
   && printf '%s\n' "$OUT" | grep -q "^error: aos9-switch: no folder $A/home-backup (nothing to go back to)" && printf '%s\n' "$OUT" | grep -qx "rc=2" \
-  && ok "3.2 ... each says what it would do (restart: the script in ROOT/persist/company/switch; flip: $H1 -> home-backup, $HN -> $H1 the same day; migrate: nothing; all: $HN there already -> 1; back: nothing to go back to -> 2)" || no "3.2 dry-run said" "$OUT"
+  && ok "3.2 ... each says what it would do (restart: the script in TMP/aos9-switch; flip: $H1 -> home-backup, $HN -> $H1 the same day; migrate: nothing; all: $HN there already -> 1; back: nothing to go back to -> 2)" || no "3.2 dry-run said" "$OUT"
 
 echo; echo "# 4. restart: a kernel of the scratch root, a member from a template; print and --write stop nothing, --go switches (the same day)"
 : > "$A/conf/main.env"   # no kernel without its env file, main neither (user 12-14)
@@ -245,14 +245,14 @@ OUT=$("$SW" restart 2>&1); rc=$?
 SH=$(printf '%s\n' "$OUT" | sed -n 's/^aos9-switch: the switch script, not written .*: \(.*\)$/\1/p')
 [ $rc = 0 ] && case "$SH" in "$SWL/switch-$D-"[0-9][0-9][0-9][0-9][0-9][0-9].sh) true;; *) false;; esac \
   && printf '%s\n' "$OUT" | grep -qx "aos9-switch: start: setsid -f bash $SH > ${SH%.sh}.log 2>&1 < /dev/null" \
-  && printf '%s\n' "$OUT" | grep -qx "aos9-switch: back: $SW --root $A --run $RUN back --go" && printf '%s\n' "$OUT" | grep -qF "$SW --root $A --run $RUN flip new; rc=" \
+  && printf '%s\n' "$OUT" | grep -qx "aos9-switch: back: $SW --root $A --run $RUN --tmp $W/t9 back --go" && printf '%s\n' "$OUT" | grep -qF "$SW --root $A --run $RUN --tmp $W/t9 flip new; rc=" \
   && printf '%s\n' "$OUT" | grep -q "^aos9-switch: now: $A/home -> $H1 (commit $C2, dirty no, installed 20" && printf '%s\n' "$OUT" | grep -q "^aos9-switch: to:  $HN (commit $C1, dirty no, installed 20.*), named $H1 when switched to; $H1 becomes home-backup$" \
-  && ok "4.2 restart -> 0: prints what each home came from ($H1: $C2, $HN: $C1; $HN will be named $H1), the script (ROOT/persist/company/switch/switch-<day>-<time>.sh, flip new), the start line (setsid, log) and the back line" || no "4.2 restart print" "rc=$rc: $OUT"
+  && ok "4.2 restart -> 0: prints what each home came from ($H1: $C2, $HN: $C1; $HN will be named $H1), the script (TMP/aos9-switch/switch-<day>-<time>.sh, flip new), the start line (setsid, log) and the back line" || no "4.2 restart print" "rc=$rc: $OUT"
 [ -z "$(ls "$SWL"/switch-* 2>/dev/null)" ] && ok "4.3 ... nothing written" || no "4.3 written" "$(ls "$SWL")"
 OUT=$("$SW" restart home-new --write 2>&1); rc=$?; OUT2=$("$SW" restart --write 2>&1)
 S1=$(printf '%s\n' "$OUT" | sed -n 's/^aos9-switch: wrote \(.*\) (from .*$/\1/p'); S2=$(printf '%s\n' "$OUT2" | sed -n 's/^aos9-switch: wrote \(.*\) (from .*$/\1/p')
-[ $rc = 0 ] && [ -x "$S1" ] && [ -x "$S2" ] && [ "$S1" != "$S2" ] && bash -n "$S1" && [ "$(ls "$SWL" | wc -l)" = 2 ] \
-  && ok "4.4 restart --write -> 0: a switch script written in ROOT/persist/company/switch (bash -n ok); again -> another name" || no "4.4 --write" "rc=$rc: $OUT | $OUT2"
+[ $rc = 0 ] && [ -x "$S1" ] && [ -x "$S2" ] && [ "$S1" != "$S2" ] && bash -n "$S1" && [ "$(ls "$SWL" | wc -l)" = 2 ] && [ "$(stat -c %a "$SWL")" = 700 ] && [ ! -e "$A/persist" ] \
+  && ok "4.4 restart --write -> 0: a switch script written in TMP/aos9-switch (mode 700; nothing in ROOT/persist; bash -n ok); again -> another name" || no "4.4 --write" "rc=$rc: $OUT | $OUT2"
 sleep 4    # longer than the script's own wait: a script started by mistake would have stopped the kernel by now
 [ "$(readlink "$A/home")" = "$H1" ] && [ "$(kp)" = "$PID" ] && kill -0 "$PID" && [ "$("$AOS" req "$K" state 2>&1)" = running ] \
   && [ "$("$AOS" req "$M" state 2>&1)" = running ] && [ -z "$(ls "$SWL"/*.log 2>/dev/null)" ] && [ -d "$A/$HN" ] \
@@ -290,8 +290,8 @@ OUT3=$("$SW" restart home-nothere 2>&1); rc3=$?; OUT4=$("$SW" restart 2>&1); rc4
 waitfor '[ -z "$(pgrep -f -- "$W")" ]' 50 && ok "4.15 nothing of the scratch root left running" || no "4.15 left" "$(pgrep -af -- "$W")"
 
 # ----- stand-in homes on a root of their own (B): no kernel; each aos9-down, aos9-up leaves a line in B/calls -----
-B=$W/b; RB=$B/run; SB=$B/persist/company/switch
-sb() { AOS9_ROOT=$B AOS9_RUN=$RB "$SW" "$@"; }
+B=$W/b; RB=$B/run; SB=$W/tb/aos9-switch
+sb() { AOS9_ROOT=$B AOS9_RUN=$RB AOS9_TMP=$W/tb "$SW" "$@"; }
 # stub NAME conf|srcvar|old DAY [COMMIT]: a stand-in home knowing that layout (the line in its aos9-up; old: none);
 # aos9-down exits with B/down-rc; aos9-up writes "up <the name its folder has now> <the env files it sees>"; aos answers
 # "running" to state when B/up is there, and kernel ls -l with a member stopped when B/stopped is there; its
@@ -350,7 +350,7 @@ saveok() { [ "$(savej)" = "$(want_s "$@")" ] && [ "$(wc -l < "$DL")" = 0 ] && gr
 # run/{main,alt,user}, run/*.env, run/main.pid, run/src, run/src-alt, run/src-user (with .from, .hire, old copies),
 # run/switch-1212*, the registers through run/src*; a home-new of this layout
 live() {
-  rm -rf "$B"; mkdir -p "$B" "$SB" && echo 0 > "$B/down-rc" && : > "$B/calls"
+  rm -rf "$B" "$SB"; mkdir -p "$B" "$SB" && echo 0 > "$B/down-rc" && : > "$B/calls"
   local h; for h in home-20261212 home-20261212b home-20261212c home-20261212d home-20261212e; do stub $h old 20261212; done
   ln -s home-20261212e "$B/home"; stub home-new conf "$D" c-new1
   mkdir -p "$RB"/main/kernel "$RB"/alt/kernel "$RB"/user/kernel "$RB"/src/main/agent "$RB"/src/main.old-20261212-142302 "$RB"/src-alt/main.old-20261212-151331
@@ -367,7 +367,7 @@ live() {
 # before 12-13, a home-new of this layout; ROOT/src (env files, templates, a README), ROOT/var (pid files, a switch
 # log, old-homes), the links run/src, run/src-alt, run/src-user to ROOT/src/<k> put by hand, the registers through them
 live_sv() {
-  rm -rf "$B"; mkdir -p "$B" "$SB" && echo 0 > "$B/down-rc" && : > "$B/calls"
+  rm -rf "$B" "$SB"; mkdir -p "$B" "$SB" && echo 0 > "$B/down-rc" && : > "$B/calls"
   stub home-20261213 srcvar 20261213 c-sv; stub home-backup old 20261212 c-home-20261212e; ln -s home-20261213 "$B/home"; stub home-new conf "$D" c-new1
   tmpl "$B/src/main" "$B/src/alt" "$B/src/user"
   mkdir -p "$B/src/main/main.old-last" && echo 'from eca-claude' > "$B/src/main/main.from" && echo '{"job": "x"}' > "$B/src/main/dev-lead.hire"
@@ -397,7 +397,7 @@ echo; echo "# 5. the switch script when aos9-down does not stop everything: it s
 live; echo 1 > "$B/down-rc"; B0=$(snapb)
 swb restart
 [ "$rc" = 1 ] && grep -qx "error: aos9-down did not stop everything (rc=1; what is left is listed above): $B/home not switched, it still points at home-20261212e; nothing started again" "$L" \
-  && grep -qx "    AOS_HOME=$B/home AOS9_RUN=$RB AOS9_CWD=$W $B/home/bin/aos9-up" "$L" && grep -qx "  or switch again: $SW --root $B --run $RB restart --go" "$L" \
+  && grep -qx "    AOS_HOME=$B/home AOS9_RUN=$RB AOS9_CWD=$W $B/home/bin/aos9-up" "$L" && grep -qx "  or switch again: $SW --root $B --run $RB --tmp $W/tb restart --go" "$L" \
   && grep -qx '== stopped, not switched' "$L" && ok "5.1 aos9-down -> 1: the switch script exits 1, an error line (where home points, nothing started), how to clean up" || no "5.1 down failed" "rc=$rc: $(cat "$L" 2>&1)"
 [ "$(readlink "$B/home")" = home-20261212e ] && [ "$(cat "$B/calls")" = "down home-20261212e" ] && ! grep -q '^== up' "$L" && [ "$(snapb)" = "$B0" ] \
   && ok "5.2 ... home still -> home-20261212e; nothing moved (the layout before as it was, the registers too), no aos9-up run (only aos9-down was)" || no "5.2 switched or started" "$(readlink "$B/home"): $(cat "$B/calls")"
@@ -410,7 +410,7 @@ swb restart
   && ok "6.1 restart from the layout before -> 0: aos9-down of home-20261212e, flip, aos9-up of home-$D (it sees conf/alt.env, conf/user.env), three rc=0" || no "6.1 switch" "rc=$rc: $(cat "$B/calls") | $(cat "$L" 2>&1)"
 [ "$(lsb run)" = "alt main user " ] && [ "$(lsb)" = "calls conf down-rc home home-20261212 home-20261212b home-20261212c home-20261212d home-$D home-backup persist run " ] && [ "$(lsb conf)" = "alt alt.env main user user.env " ] \
   && [ -f "$SB/switch-1212.sh" ] && [ -f "$SB/switch-1212b.log" ] && [ "$S" = "$SB/${S##*/}" ] \
-  && ok "6.2 ... RUN has the kernels' roots only; ROOT: home, home-$D, home-backup, conf, persist, run (no src, no var); conf: <k>.env, main, alt, user; the switch logs in persist/company/switch; the pid file deleted; home-20261212..d left (not deleted)" \
+  && ok "6.2 ... RUN has the kernels' roots only; ROOT: home, home-$D, home-backup, conf, persist, run (no src, no var); conf: <k>.env, main, alt, user; the switch logs in TMP/aos9-switch; the pid file deleted; home-20261212..d left (not deleted)" \
   || no "6.2 layout" "$(cd "$B" && find . -maxdepth 2 | sort | tr '\n' ' ')"
 [ "$(tree conf/main)" = "$TM" ] && [ "$(tree conf/alt)" = "$TA" ] && [ "$(readlink "$B/conf/main/main/.exec")" = "$B/home/lib/agent-1207/agent-src" ] \
   && [ -d "$B/conf/main/main.old-20261212-142302" ] && [ "$(cat "$B/conf/main/dev-lead.hire")" = '{"job": "x"}' ] && [ "$(cat "$B/conf/alt.env")" = X=alt ] \
@@ -436,7 +436,7 @@ swb restart
 [ "$(lsb run)" = "alt main user " ] && [ "$(lsb)" = "calls conf down-rc home home-$D home-backup persist run " ] && [ "$(lsb conf)" = "README alt alt.env main user user.env " ] \
   && [ "$(tree conf/main)" = "$TM" ] && [ -f "$SB/switch-20261213-183804.log" ] && grep -qx "aos9-switch: took away the link $RB/src-alt -> $B/src/alt" "$L" \
   && grep -qx "aos9-switch: deleted $B/var/old-homes" "$L" && grep -qx "aos9-switch: deleted $B/var/alt.pid" "$L" && grep -qx "aos9-switch: deleted $B/home-backup" "$L" \
-  && ok "6a.2 ... the three links taken away, ROOT/src moved into ROOT/conf (README too), the switch log into persist/company/switch, the pid files and var/old-homes (whole) deleted (each said), no ROOT/src, no ROOT/var" \
+  && ok "6a.2 ... the three links taken away, ROOT/src moved into ROOT/conf (README too), the switch log into TMP/aos9-switch, the pid files and var/old-homes (whole) deleted (each said), no ROOT/src, no ROOT/var" \
   || no "6a.2 layout" "$(cd "$B" && find . -maxdepth 2 | sort | tr '\n' ' ') | $(cat "$L")"
 [ "$(targets)" = "$(want_t "$B/conf/main" "$B/conf/alt" "$B/conf/user")" ] && saveok "$B/conf/main" "$RB/src" && [ -z "$(was)" ] \
   && ok "6a.3 ... the registers and save.json that went through the links now name ROOT/conf/<k>" || no "6a.3 registers" "$(diff <(targets) <(want_t "$B/conf/main" "$B/conf/alt" "$B/conf/user")) $(savej)"
@@ -582,7 +582,7 @@ OUT2=$(AOS9_ROOT=$W/u AOS_HOME=$W/u/home "$A/home/bin/aos9-up" 2>&1); rc2=$?; rm
 
 echo; echo "# 7. real kernels: a root as ~/aos9 is on 12-13 evening (a home of 12-13, templates in ROOT/src, the link run/src, a member one level down started through it) switched to this layout and back"
 C=$W/c; RC=$C/run
-sc() { AOS9_ROOT=$C AOS9_RUN=$RC AOS9_CWD=$W "$SW" "$@"; }
+sc() { AOS9_ROOT=$C AOS9_RUN=$RC AOS9_CWD=$W AOS9_TMP=$W/tc "$SW" "$@"; }
 mkdir -p "$C"
 # the home of 12-13: an install of this commit whose aos9-up reads ROOT/src/<k>.env and refuses no layout (as 12-13's)
 OUT=$(sc install 2>&1) && mv "$C/home-new" "$C/home-$D" && ln -s "home-$D" "$C/home" && chmod u+w "$C/home-$D/bin" "$C/home-$D/bin/aos9-up" \
@@ -609,7 +609,7 @@ S=$(sc back --no-templates --write 2>&1 | sed -n 's/^aos9-switch: wrote \(.*\) (
   && waitfor '[ "$("$AC" req "$MC" state 2>/dev/null)" = running ]' 150 && [ "$("$AC" req "$MC" src 2>&1)" = "$C/src/main/main" ] \
   && ! grep -qF "$C/conf" "$KC/kernel/registry.json" "$RA/kernel/registry.json" "$MC/agent/save.json" \
   && ok "7.4 back (conf -> src-var) -> 0: the home of 12-13 again, ROOT/conf moved into ROOT/src (no link made again), the member running from ROOT/src/main; nothing names ROOT/conf" || no "7.4 back" "rc=$rc: $(cat "$L" 2>&1)"
-! grep -q Traceback "$C"/persist/company/switch/*.log "$KC/log" "$RA/log" && ok "7.5 no Traceback in the logs" || no "7.5 Traceback"
+! grep -q Traceback "$W"/tc/aos9-switch/*.log "$KC/log" "$RA/log" && ok "7.5 no Traceback in the logs" || no "7.5 Traceback"
 OUT=$(AOS_HOME=$C/home AOS9_RUN=$RC "$C/home/bin/aos9-down" 2>&1); rc=$?
 [ $rc = 0 ] && waitfor '[ -z "$(pgrep -f -- "$C/")" ]' 100 && ok "7.6 aos9-down -> 0, nothing of C left running" || no "7.6 down" "rc=$rc: $OUT $(pgrep -af -- "$C/")"
 

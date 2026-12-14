@@ -22,7 +22,8 @@
 #                persist/<k>/<dept>/<name>/ (the layout before desks moved to run) and each persist/<k>/<dept>/shared/
 #     scratch    ROOT/scratch (disk): each folder at the first level; for scratch/<k>/ (k a kernel) each folder in it
 #     /tmp       TMP (memory, when TMP is on tmpfs; the title says so when it is not): only the folders whose name
-#                starts with aos9-: aos9-<k>-<dept>-<name>/ (an employee's) and aos9-<task>/ (a task's)
+#                starts with aos9-: aos9-<k>-<dept>-<name>/ (an employee's), aos9-switch/ (aos9-switch's scripts and
+#                logs: no one's) and aos9-<task>/ (a task's)
 #     other on disk   not in the five places: each ROOT/home-* (the one ROOT/home leads to marked current), ROOT/var
 #                (pid files, switch logs, old homes: a root not moved yet) and any other
 #                folder or file at the root, and the old scratch (~/.aos/scratch) when it is there
@@ -544,7 +545,7 @@ def s_tmp(c, w, o):
                 ow = o.split(k, rest[len(k) + 1:])
                 if ow:
                     break
-        e = entry('employee' if ow else 'task', rest, p, ow)
+        e = entry('employee' if ow else 'switch' if rest == 'switch' else 'task', rest, p, ow)
         e['tops'].append((p, set()))
         ents.append(e)
     return ents, c.tmp

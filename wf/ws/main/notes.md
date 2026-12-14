@@ -6,7 +6,7 @@
 
 - **12-13 22:30 推了 aos（只 aos），之後他關機。** 12-14 他在公司 WSL（那邊是 cmain／calt，筆記在 `wf/ws/cmain/`、`wf/ws/calt/`），家機可能整天沒開。
 - **家機開機後先做**：`aos9-up` → 讀 log（每個 kernel up、成員 running）→ 巡查 `janitor-loop` → `tg serve` → LiteLLM（指令在 01「常駐行程」）→ fuse 掛載：`python3 proto9/tool/p9ft/p9ft --root ~/aos9/mnt/root --view tree ~/aos9/mnt/agents`（環境 `P9FT_MNT=~/aos9/mnt/agents`；12-13 是這樣起的，他要長期掛著）。暫存 `/tmp` 的 scratchpad 會清掉，`~/aos9/scratch` 還在。
-- **活樹**：`home -> home-20261213`（`24dc9fcc0c`），`home-backup`＝`7d03279e3f`。`~/aos9` 底下 `conf`、`home*`、`mnt`、`persist`、`run`（main alt user）、`scratch`。換版紀錄 `~/aos9/persist/company/switch/`。
+- **活樹**：`home -> home-20261213`（`24dc9fcc0c`），`home-backup`＝`7d03279e3f`。`~/aos9` 底下 `conf`、`home*`、`mnt`、`persist`、`run`（main alt user）、`scratch`。換版紀錄 `~/aos9/persist/company/switch/`（12-14 起換版工具改放 `/tmp/aos9-switch/`，重開機就清掉；舊的下次換版時工具自己搬過去，第 659、660 段）。
 - **做到一半（第 606 段「去補那兩個缺口」）**：計畫第三版審過；實作 12-13 22:20 交了（它自己跑十套測試全過），**還沒品管、沒進 repo、沒上活樹**，下一步見 02 `sleep-wake`。
 - **等他說**：工位亂套（第 609、610 段，見 02b `desks-mess`）；今晚沒搬。
 - **他 12-13 晚說的、還有效的**：公司明天的行程是 root kernel、llm kernel、其他幾個 kernel（第 611 段；`wf/ws/cmain/README.md` 有一節，品管在假家目錄重跑過，真的 WSL 沒人跑過）；公司制度他從零另建（第 613 段，家裡的手冊、帽子不套過去）；「給我挑」消耗注意力、審查部門（第 585 段，**他的概念，不替他寫成條文**）；公司會長大、估一千人（第 595 段）；工位照 wf 拆檔方式整理、每天 tidy（第 593 段）。

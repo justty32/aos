@@ -9,8 +9,9 @@
 # the day it was installed), ROOT/home-backup (the one before it, kept to go back to), ROOT/home-new (installed, not
 # switched to yet); ROOT/run/ holds the kernels' roots only; ROOT/conf/<kernel>.env (a kernel's env: one kernel per
 # file; since 12-14 none without one, main neither), ROOT/conf/<kernel>/<template> (member templates, with <template>.from, .hire and one old copy
-# <template>.old-last); the switch scripts and their logs in ROOT/persist/company/switch/. No pid files: a
-# kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly).
+# <template>.old-last); the switch scripts and their logs in TMP/aos9-switch/ (TMP: /tmp; user 12-14 paragraphs 659,
+# 660: they last until the next reboot, which empties /tmp). No pid files: a kernel is found by its command line
+# (<a home>/bin/kernel <its root>, the root exactly).
 # Two layouts came before it and are still known: the one of 12-13 morning to 12-13 evening (ROOT/src/<k>.env,
 # ROOT/src/<k>/<template>, ROOT/var/<k>.pid, ROOT/var/log/switch-*, ROOT/var/old-homes/) and the one before 12-13
 # (RUN/<k>.env, RUN/<k>.pid, RUN/src = main's templates, RUN/src-<k>, RUN/switch-*). A home says which it knows in a
@@ -25,14 +26,17 @@
 #   - links RUN/src, RUN/src-<k> that lead exactly to the template folder of that kernel (put there by hand on 12-13)
 #     taken away; anything else by those names (a link elsewhere, a file) is refused, exit 2, before anything stops;
 #   - pid files: into this layout deleted (none are kept); back into an older one, to where it had them;
-#   - switch scripts and logs (RUN/switch-*, ROOT/var/log/*) to the switch folder (they never go back);
+#   - switch scripts and logs (RUN/switch-*, ROOT/var/log/*, ROOT/persist/company/switch/* of 12-13 evening to 12-14)
+#     to TMP/aos9-switch, names kept (they never go back; mv, across file systems too), but the switch script running
+#     this flip and its .log (said, left); then ROOT/persist/company/switch, ROOT/persist/company and ROOT/persist
+#     taken away, each only when empty (rmdir; anything else in them stays);
 #   - ROOT/var/old-homes (the homes kept from the layout before 12-13: home-2* folders only) deleted, said first
 #     (--dry-run only says it); any other ROOT/home-* (not the one running, home-backup, home-new) is said in a line
 #     and left (not deleted); ROOT/var, ROOT/src or ROOT/conf taken away once empty.
 #   What is to be deleted, and the registers and save.json as they were before they are rewritten (at their paths
 #   under ROOT), wait in ROOT/.switch-undo-<pid>/ until all is done and checked; then that folder is deleted; on a
 #   failure all is put back from it.
-# usage: aos9-switch [--root DIR] [--run DIR] [--repo DIR] [--dry-run] <step> ...
+# usage: aos9-switch [--root DIR] [--run DIR] [--repo DIR] [--tmp DIR] [--dry-run] <step> ...
 #   install [--commit C] [--notes PATH]  git archive C (default HEAD) proto9 of the repo into a temporary folder, then
 #            its install [--notes PATH] --commit <hash> into ROOT/home-new, then checks it (bin/aos9-up, aos9-down,
 #            kernel, aos there; doc/installed-from with its commit). An install that fails, or a home that fails the
@@ -53,12 +57,15 @@
 #            A folder <name> there with a .exec (a source folder kernel exec can start) but no <name>.from is said in
 #            an "error:" line (not copied; mark it) and makes the exit 1 -- the others are still copied; all then
 #            stops before restart. Old copies (<name>.old-*, <name>.new-*) are not templates.
-#   restart [home-new] [--write|--go]  the switch script ROOT/persist/company/switch/switch-<YYYYMMDD-HHMMSS>.sh
+#   restart [home-new] [--write|--go]  the switch script TMP/aos9-switch/switch-<YYYYMMDD-HHMMSS>.sh
 #            (aos9-down; flip new: the layout made the one home-new knows, the homes renamed, ROOT/home pointed at the
 #            new name; aos9-up; then kernel ls -l of each kernel one level down and the links under RUN that lead
 #            nowhere): printed with the line that starts it and the line that goes back; --write writes it; --go
 #            writes it and starts it detached (setsid), its output in the .log beside it. Without --go nothing is
-#            stopped. It says what the home running now and home-new were installed from (their doc/installed-from).
+#            stopped. TMP/aos9-switch is made mode 700 (refused, exit 1, when it is a link or not this user's); /tmp
+#            is emptied at a reboot, so the script and its log are gone then: the start line and the back line are
+#            printed here, not only written. It says what the home running now and home-new were installed from
+#            (their doc/installed-from).
 #            With --dry-run it also says what flip would do once the kernels are down.
 #            Before anything: the processes that are no kernel (nor run by one, nor an eca screen aos9-down closes)
 #            and have a kernel's root under RUN in their command line or AOS_PROC_SELF are listed (pid, the first 100
@@ -112,6 +119,7 @@
 #            waking, sleeping, waited for up to 30 s); each member that is not running (nor only added) is said in an
 #            "error: NOT RUNNING" line, and the script exits 1.
 # env: AOS9_ROOT (default ~/aos9), AOS9_RUN (default ROOT/run), AOS9_REPO (default the repo this script is in),
+#      AOS9_TMP (TMP, default /tmp; --tmp too: tests put it in their own scratch folder),
 #      AOS9_CWD (the eca's cwd when a kernel starts for the first time, written into the switch script; default the
 #      repo); AOS9_SWITCH_FAIL_AT=N (tests only: the N-th move of migrate or flip fails as if mv had failed)
 # --dry-run: says what each step would do; writes nothing, starts nothing.
@@ -124,11 +132,11 @@ P9H=$HERE/aos9-switch-p9ft     # the p9ft mounts of a kernel's root: found, take
 die() { echo "error: aos9-switch: $1"; exit "${2:-1}"; }
 say() { echo "aos9-switch: $*"; }
 case "${1:-}" in -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0;; esac
-ROOT=${AOS9_ROOT:-$HOME/aos9}; RUN=${AOS9_RUN:-}; REPO=${AOS9_REPO:-}; DRY=; PLANNED=
+ROOT=${AOS9_ROOT:-$HOME/aos9}; RUN=${AOS9_RUN:-}; REPO=${AOS9_REPO:-}; TMPD=${AOS9_TMP:-/tmp}; DRY=; PLANNED=
 while [ $# -gt 0 ]; do
   case "$1" in
-    --root|--run|--repo) [ $# -ge 2 ] || die "$1 takes a folder" 2
-       case "$1" in --root) ROOT=$2;; --run) RUN=$2;; --repo) REPO=$2;; esac; shift 2;;
+    --root|--run|--repo|--tmp) [ $# -ge 2 ] || die "$1 takes a folder" 2
+       case "$1" in --root) ROOT=$2;; --run) RUN=$2;; --repo) REPO=$2;; --tmp) TMPD=$2;; esac; shift 2;;
     --dry-run) DRY=1; shift;;
     -*) die "unknown option $1 (see aos9-switch --help)" 2;;
     *) break;;
@@ -139,12 +147,13 @@ STEP=$1; shift
 [ -n "$REPO" ] || REPO=$(cd "$HERE/../.." && pwd)
 [ -n "$RUN" ] || RUN=$ROOT/run
 CWD=${AOS9_CWD:-$REPO}
-for p in "$ROOT" "$RUN" "$REPO" "$CWD"; do
-  case "$p" in /*) ;; *) die "$p: the root, run, repo and cwd must be absolute paths" 2;; esac
-  case "$p" in *[[:space:]]*) die "$p: no white space in the root, run, repo or cwd" 2;; esac
+for p in "$ROOT" "$RUN" "$REPO" "$CWD" "$TMPD"; do
+  case "$p" in /*) ;; *) die "$p: the root, run, repo, cwd and tmp must be absolute paths" 2;; esac
+  case "$p" in *[[:space:]]*) die "$p: no white space in the root, run, repo, cwd or tmp" 2;; esac
 done
-ROOT=${ROOT%/}; RUN=${RUN%/}; LINK=$ROOT/home
-SWD=$ROOT/persist/company/switch       # the switch scripts and their logs
+ROOT=${ROOT%/}; RUN=${RUN%/}; TMPD=${TMPD%/}; TMPD=${TMPD:-/}; LINK=$ROOT/home
+SWD=${TMPD%/}/aos9-switch             # the switch scripts and their logs (gone at a reboot when TMP is /tmp)
+OSWD=$ROOT/persist/company/switch     # where they were from 12-13 evening to 12-14 (moved to SWD by flip, migrate)
 CONF=$ROOT/conf                       # this layout: <k>.env and <k>/<template>
 OSRC=$ROOT/src; OVAR=$ROOT/var        # the layout of 12-13 (ROOT/src, ROOT/var); RUN/src* is the one before it
 NEWH=home-new; BAK=home-backup
@@ -686,9 +695,28 @@ fixpaths() {
   return $rc
 }
 
+# mkswd: SWD made (mode 700), or the one there checked (a folder of this user, not a link) and made 700; 1 when not
+mkswd() {
+  if [ -L "$SWD" ] || { [ -e "$SWD" ] && [ ! -d "$SWD" ]; }; then echo "error: aos9-switch: $SWD is a link or not a folder: not used"; return 1; fi
+  [ -d "$SWD" ] || { mkdir -p -- "$TMPD" && mkdir -m 700 -- "$SWD"; } || { echo "error: aos9-switch: cannot make $SWD"; return 1; }
+  [ "$(stat -c %u -- "$SWD")" = "$(id -u)" ] || { echo "error: aos9-switch: $SWD is not this user's: not used"; return 1; }
+  chmod 700 -- "$SWD" || { echo "error: aos9-switch: cannot chmod 700 $SWD"; return 1; }
+}
+# emptyafter DIR: DIR is empty (--dry-run: or would be, all in it said gone)
+emptyafter() {
+  local e
+  for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    { [ -e "$e" ] || [ -L "$e" ]; } || continue
+    [ -n "$DRY" ] && case "$GONE" in *" $e "*) continue;; esac
+    return 1
+  done
+}
+# selfsh: the switch script running this (the parent: bash <dir>/switch-*.sh), else ""
+selfsh() { local a=(); mapfile -d '' -t a < "/proc/$PPID/cmdline" 2>/dev/null; case "${a[1]:-}" in /*/switch-*.sh) echo "${a[1]}";; esac; }
+
 # relayout LAYOUT CUR: the root made LAYOUT (see the head of this file); CUR: the home running (kept); 1 = failed
 relayout() {
-  local to=$1 cur=$2 p k d e st t l
+  local to=$1 cur=$2 p k d e st t l me mk=
   l=$(compat)      # each list is taken whole before anything moves
   while IFS=$'\t' read -r p st t; do [ "$st" = ok ] && { rmlj "$p" "$t" || return 1; }; done <<< "$l"
   d=$(envdir "$to")
@@ -722,10 +750,19 @@ relayout() {
       *) [ "$(dirname "$p")" = "$RUN" ] || { mvj "$p" "$RUN/${p##*/}" || return 1; };;
     esac
   done
-  for p in "$RUN"/switch-* "$OVAR"/log/* "$OVAR"/log/.[!.]*; do
+  me=$(selfsh)
+  for p in "$RUN"/switch-* "$OVAR"/log/* "$OVAR"/log/.[!.]* "$OSWD"/* "$OSWD"/.[!.]*; do
     [ -f "$p" ] && [ ! -L "$p" ] || continue
+    if [ -n "$me" ] && { [ "$p" = "$me" ] || [ "$p" = "${me%.sh}.log" ]; }; then say "left $p there: the switch script running now (or its log)"; continue; fi
+    [ -n "$DRY$mk" ] || { mkswd && mk=1; } || return 1
     mvj "$p" "$SWD/${p##*/}" || return 1
   done
+  if [ -d "$OSWD" ] && [ ! -L "$OSWD" ]; then    # it and the two above it, each only when empty (rmdir, never more)
+    for p in "$OSWD" "${OSWD%/*}" "$ROOT/persist"; do
+      [ -d "$p" ] && [ ! -L "$p" ] && emptyafter "$p" || break
+      if [ -n "$DRY" ]; then say "would take away the empty folder $p"; GONE="$GONE$p "; else rmdj "$p" || return 1; say "took away the empty folder $p"; fi
+    done
+  fi
   # the old homes kept in ROOT/var/old-homes (home-2* folders only, stray made sure) go, the folder whole; any other
   # ROOT/home-* is only said (not deleted)
   if [ -d "$OVAR/old-homes" ] && [ ! -L "$OVAR/old-homes" ]; then
@@ -1057,17 +1094,17 @@ s_script() {
   [ ! -e "$sh" ] || { sleep 1; stamp=$(date +%Y%m%d-%H%M%S); sh=$SWD/switch-$stamp.sh; }
   log=${sh%.sh}.log
   start="setsid -f bash $sh > $log 2>&1 < /dev/null"
-  back="$SELF --root $ROOT --run $RUN back --go"     # after a back, the same line goes forward again
+  back="$SELF --root $ROOT --run $RUN --tmp $TMPD back --go"     # after a back, the same line goes forward again
   fl="flip $to"
   q() { printf '%q' "$1"; }
-  local again; again="$(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") $([ $to = new ] && echo restart || echo back) --go"
+  local again; again="$(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") --tmp $(q "$TMPD") $([ $to = new ] && echo restart || echo back) --go"
   body=$(cat <<EOF
 #!/bin/bash
 # one-off, made by aos9-switch $(date '+%Y-%m-%d %H:%M'): stop the kernels under $RUN with the version running now
 # ($was), aos9-switch $fl ($tgt becomes the home running; $was becomes $BAK), start them again.
 # Start it detached: $start
 # back: $back
-export AOS_HOME=$(q "$LINK") AOS9_ROOT=$(q "$ROOT") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD")
+export AOS_HOME=$(q "$LINK") AOS9_ROOT=$(q "$ROOT") AOS9_RUN=$(q "$RUN") AOS9_CWD=$(q "$CWD") AOS9_TMP=$(q "$TMPD")
 export PATH=\$AOS_HOME/bin:\$PATH
 for v in \$(env | sed -n 's/^\(AOS_[A-Za-z0-9_]*\)=.*/\1/p'); do [ "\$v" = AOS_HOME ] || unset "\$v"; done
 cd / || exit 1; sleep 3
@@ -1083,7 +1120,7 @@ if [ "\$rc" != 0 ]; then   # not all stopped: no switch, nothing started again (
   echo $(q "  or switch again: $again")
   "\$P9H" say "\$P9"; date; echo "== stopped, not switched"; exit 1
 fi
-date; echo "== $fl"; $(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") $fl; rc=\$?; echo "rc=\$rc"
+date; echo "== $fl"; $(q "$SELF") --root $(q "$ROOT") --run $(q "$RUN") --tmp $(q "$TMPD") $fl; rc=\$?; echo "rc=\$rc"
 ok=1
 if [ "\$rc" = 1 ]; then
   ok=; echo "error: not switched (all put back as it was); starting again the version there was: \$(readlink "\$AOS_HOME")"
@@ -1127,7 +1164,7 @@ EOF
     say "the switch script, not written (--write writes it, --go writes and starts it): $sh"
     printf '%s\n' "$body"
   else
-    mkdir -p "$SWD" || die "cannot make $SWD"
+    mkswd || exit 1
     printf '%s\n' "$body" > "$sh" && chmod 755 "$sh" || die "cannot write $sh"
     say "wrote $sh (from $was to $tgt)"
   fi

@@ -7,7 +7,7 @@ case $0 in */*) H0=$0;; *) H0=./$0;; esac
 . "${H0%/*}/../experiments/agent-1207/tests/nocli.sh" && nocli_path install/test-switch-p9ft.sh || exit 2   # no real claude, codex or pi on PATH
 [ -n "${INSTALL_TEST_CAPPED:-}" ] || INSTALL_TEST_CAPPED=1 exec timeout -k 10 600 "$H0" "$@"
 for v in $(env | grep -o '^AOS_[A-Za-z0-9_]*'); do unset "$v"; done
-unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD AOS9_SWITCH_FAIL_AT P9FT_MNT TMUX
+unset AOS9_ROOT AOS9_RUN AOS9_REPO AOS9_CWD AOS9_TMP AOS9_SWITCH_FAIL_AT P9FT_MNT TMUX
 export LC_ALL=C
 umask 022
 HERE=$(cd "$(dirname "$(realpath "$0")")" && pwd)
@@ -16,10 +16,10 @@ case $(realpath -m -- "$SCR")/ in "$(realpath -m "$HOME/aos9")"/*) echo "refused
 mkdir -p "$SCR" || exit 2
 W=$(mktemp -d "$SCR/swp-$(date +%m%d-%H%M%S)-XXXX") || exit 2
 echo "scratch: $W"
-B=$W/b; RB=$B/run; SB=$B/persist/company/switch; FP=$W/p9; M=$W/mnt; CALLS=$W/calls
+B=$W/b; RB=$B/run; SB=$W/tb/aos9-switch; FP=$W/p9; M=$W/mnt; CALLS=$W/calls
 mkdir -p "$RB/main/kernel/procs/x" "$RB/alt/kernel" "$B/conf" "$SB" "$FP" "$M" "$W/elsewhere" "$W/lone" || exit 2
 : > "$B/conf/main.env"; echo 0 > "$B/down-rc"; : > "$CALLS"
-export AOS9_ROOT=$B AOS9_RUN=$RB AOS9_CWD=$W
+export AOS9_ROOT=$B AOS9_RUN=$RB AOS9_CWD=$W AOS9_TMP=$W/tb
 SW=$HERE/aos9-switch
 D=$(date +%Y%m%d)
 PASS=0; FAIL=0
@@ -121,7 +121,7 @@ grep -qxF "aos9-switch: unmounted the p9ft mount $M/agents (it was pid ${PA% });
 echo; echo "# 3. a mount that cannot be taken away: nothing stopped, the ones taken away mounted again"
 stub home-new "$D" c-new2; echo 1 > "$FP/down-rc-deep"; : > "$CALLS"; PD=$(pids deep)
 swb restart
-[ "$rc" = 1 ] && grep -qxF "error: aos9-switch: cannot unmount the p9ft mount $M/deep (p9ft.sh down exit 1: error: $M/deep is still mounted; run: fusermount3 -u -z $M/deep): nothing stopped, nothing switched; unmount it yourself (P9FT_MNT=$M/deep $FP/p9ft.sh down, or fusermount3 -u -z $M/deep), then run the switch again: $SW --root $B --run $RB restart --go" "$L" \
+[ "$rc" = 1 ] && grep -qxF "error: aos9-switch: cannot unmount the p9ft mount $M/deep (p9ft.sh down exit 1: error: $M/deep is still mounted; run: fusermount3 -u -z $M/deep): nothing stopped, nothing switched; unmount it yourself (P9FT_MNT=$M/deep $FP/p9ft.sh down, or fusermount3 -u -z $M/deep), then run the switch again: $SW --root $B --run $RB --tmp $W/tb restart --go" "$L" \
   && grep -qx '== stopped before aos9-down: nothing stopped, not switched' "$L" && ok "3.1 p9ft.sh down fails -> the script exits 1: one error line (which, how to unmount it yourself, the line to switch again)" || no "3.1 down fails" "rc=$rc: $(cat "$L")"
 [ "$(calls)" = "p9ft-down $M/agents;p9ft-down $M/deep;p9ft-up $M/agents $UP;" ] && [ "$(commit)" = c-new1 ] && [ -d "$B/home-new" ] && grep -q "^aos9-switch: the switch stopped before aos9-down: mounted the p9ft mount $M/agents again" "$L" \
   && waitfor '[ "$(pids agents | wc -w)" = 2 ]' 50 && [ "$(pids deep)" = "$PD" ] && ok "3.2 ... no aos9-down, nothing switched; the one already taken away mounted again, the other left as it was" || no "3.2 nothing stopped" "$(calls) | $(cat "$L")"

@@ -26,7 +26,7 @@
   },
   {
     "what": "換版的腳本與紀錄",
-    "where": "~/aos9/persist/company/switch/",
+    "where": "/tmp/aos9-switch/（12-14 起；重開機就清掉；之前的在 ~/aos9/persist/company/switch/，下次換版時工具搬過去，第 659、660 段）",
     "note": "18:29 那次是 switch-20261213-182944.{sh,log}（原檔寫 ~/aos9/var/log/，已改）；pid 原寫在 ~/aos9/var/（舊路徑，未查）"
   },
   {
