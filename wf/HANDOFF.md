@@ -20,7 +20,9 @@
 
 **原話記法（已落地）**：深聊才逐字（`quotes-put`，帶 `expect`）；決策與指令收工時寫進 `proto9/spec/aos-濃縮版原話/README.md` 的本階段總結。今晚「12-14 家機，睡前」那則已寫到 22:15，含所有決策（記好了，睡前不用再補，除非之後又有新的）。逐字檔記到第 705 段，分件併成 8 份（`741954eee`）；讀法改選填。
 
-**還在跑的背景 agent**：aos-boot 施工（opus，線 aosboot-1214；審查結論「改完四處必改就可施工」已全交給它）：先補 kernel（名單讀不懂就停、原因印得出來、`yyy/kernel/pid` 擋同根起第二個），再寫 `aos-boot`／`aos-shutdown`（放 `proto9/aos/`），兩台換用後刪 `aos9-*`。計畫 `thinking/2026-12/14/aos-boot規劃-1214/`，他答兩題照推薦。
+**aos-boot 做好了**（`93d9c86a1`、`ce77f5c27`、`e58f9d182`；kernel 規範 0.12.0）：每個 kernel 鎖 `K/kernel/pid`、名單讀不懂就停、收巢狀 kernel 等 20 秒；`proto9/aos/aos-boot`、`aos-shutdown`，install 連進 bin/。只在暫存區驗過，活樹沒換、`aos9-*` 沒刪；下一步兩台換用後刪 `aos9-*`。沒做：計畫的 kernel 第 3 項「沒醒的原因查得到」。實查 `~/aos9/run/` 只有 root，`run/user` 不在——規矩寫的使用者信箱路徑是空的，他選「先不動」。
+
+**還在跑的背景 agent**：界面結構規劃（fable，線 iface-struct-1214，寫 `thinking/2026-12/14/界面結構-1214/`，原話第 706 段）。
 
 **今晚第二段做完的**（細節看 git、各 thinking 夾的「他的回答」）：
 - 刪 `docs/`、`impl_cpp/`、全部 `_index.json` 與 index_gen 整套（`f3bb83098`）；清 `wf/tools`（`77e3c0c65`）、`proto9/tool`（`efb539457`）。
@@ -37,7 +39,7 @@
 
 **要轉告公司那台**：下次重裝後 `$AOS_HOME/src/webchat-maigpt` 不在了，W 會起不來，照 `proto9/experiments/maigpt-1209/README.md` 新的三行在 AOS_HOME 外自己做原始碼夾；`aos9-switch` 還會轉 `--notes`，install 現在不收，會退 2（等 aos-boot 做好整套刪）。
 
-**明天的**：使用者親自整理 `proto9/spec/aos`，「從最基礎的根基開始，直到把界面做好」（他嫌「實在有點亂」）；`spec/aos-原話` 與濃縮版之後另找地方放，「他不該放spec裏面」；aos-boot 施工（見上）；aos 指令讀 `.aosm` 的計畫；wca 第 2～5 步；特殊 sleep 第 1、3、4 步；開場必讀瘦身；`agent-1207` 搬出 experiments。
+**明天的**：使用者親自整理 `proto9/spec/aos`，「從最基礎的根基開始，直到把界面做好」（他嫌「實在有點亂」）；`spec/aos-原話` 與濃縮版之後另找地方放，「他不該放spec裏面」；兩台換用 aos-boot（見上）；aos 指令讀 `.aosm` 的計畫；wca 第 2～5 步；特殊 sleep 第 1、3、4 步；開場必讀瘦身；`agent-1207` 搬出 experiments。
 
 **還掛著沒定的**：要不要刪 `fake-llm`；`LICENSE-docs`、`wf/public/tools/quiet/README.md` 已沒對象（打算一起清）；根 `README.md` 過期（等轉正改寫）；`先放著的.md` 8 KB 沒併。
 
