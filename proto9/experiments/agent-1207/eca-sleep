@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+# eca-sleep: the sleep an eca agent finds first on its PATH, as the link X/eca/bin/sleep (line p9-sleep-1214, plan section 2 and review) -- up to 30 s the real sleep; 30-600 s slept here, ending early (exit 75) when X/agent/status has a "pending:" line or can no longer be read; over 600 s or infinity not slept (exit 75); what it did and a timer line to copy on stderr. Anything else (not called as .../eca/bin/sleep, no status, another agent's AOS_AGENT_SELF or AOS_PROC_SELF, --help, --version, a bad operand) is /usr/bin/sleep with the same argv.
+import os
+import signal
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import ecasleep as S   # noqa: E402
+
+
+def real():
+    os.execv(S.REAL, sys.argv)
+
+
+def main():
+    x = S.root_of(sys.argv[0])
+    n = S.parse(sys.argv[1:])
+    if x is None or n is None or n <= S.SHORT_S or S.read_status(x) is None or S.other_self(x, os.environ):
+        real()
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    started = time.time()
+    if n > S.LONG_S:
+        code, slept, pending = S.EARLY, None, None
+    else:
+        code, slept, pending = S.wait(x, n)
+    if code:
+        sys.stderr.write(''.join(s + '\n' for s in S.lines(x, S.aos_path(HERE), n, slept, pending, started)))
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())
