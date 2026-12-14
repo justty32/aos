@@ -12,9 +12,10 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-13 20:15（家機，main/main 寫）——交接在各窗口自己的筆記，這裡只留指標與公司那台 12-14 要接的兩件
+## 2026-12-14 13:40（公司 WSL，窗口 root/repo-aos/main 寫）——交接在各窗口自己的筆記，這裡只留指標與公司那台今天的現況
 
-- **每個窗口壓縮後先讀自己的筆記入口**（鉤子輸出的第 2 行會印它的路徑）：家機 `wf/ws/main/notes.md`、`wf/ws/alt/notes.md`；公司那台 12-14 起照 `wf/ws/cmain/README.md`（alt 12-13 準備的）。當場的授權、在跑的子 agent、還開著的事都寫在筆記裡，不在這裡重抄。
-- 這一條原本是 12-11 公司 WSL 的收工版（約 40 KB，每次壓縮都整條讀回來，但畫面只留得住開頭）。12-13 換成這一條；原文在 `git show 42a92e43d:wf/HANDOFF.md`。下面兩條是從它逐字留下來、公司那台還沒做的：
-- **12-14（一）在公司再談（第 418 段「下禮拜一再說」）**：他手動刪 12-11 13:17 留在頁面上的那段測試對話；重貼 Tampermonkey 0.3.4（含 `676f47a01`、`4afc01253` 兩個修正）；重貼後要重起 41319 的 W 看 log（起之前先跟他講）。
-- **下一步等他**：重貼 Tampermonkey 0.3.4（`proto9/experiments/maigpt-1209/maigpt.user.js`）。重貼後要看 W/log 的 `up in this tab` 那行是不是 `timers by worker` 與 `ours: yes`（Tampermonkey 本身三點只能這樣驗）；要重起 41319 的 W（額度歸零、W 走新的 `aos`），**起之前先跟他講**。先別把 `newChatBy` 改成 `'address'`。沒走到的兩條退路：hidden 時不拿舊框、quiet() 之後的重查。再跑真頁面仍要他再放行。
+- **每個窗口壓縮後先讀自己的筆記入口**（鉤子輸出的第 2 行會印它的路徑）：家機 `wf/ws/main/notes.md`、`wf/ws/alt/notes.md`；公司那台的實況在 [`wf/ws/cmain/03-1214實況.md`](ws/cmain/03-1214實況.md)。公司這個窗口（`~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/main`）沒有筆記檔（`~/aos9/persist` 不存在），當場的事先寫在這一條。
+- **12-13 那一條留下的兩件 wca 事項結束了**：重貼 Tampermonkey 0.3.4、W 從新的 `~/aos9` 起、log 有 `up in this tab`，12-14 早上都做完（進度條 `wca-real-page`）；他 12-14 13:2x 再說一次「tampermonkey重貼好了，那些應該都OK了。」。只剩 AxiosError 400 沒查，要查或送話前先問他。
+- **push**：公司照例 17:00 前推一次（窗口排 16:50）；其他時間不推。
+- **今天在這個窗口做的**：`kernel exec --env`（kernel 第36條）與改名呼叫（第37條；先做成 `kernel mv`，他 13:2x 說「可能還是要用kernel rename」，正在改名）。都還沒裝進 `~/aos9`；換版由他自己跑 `aos9-switch all --go`，跑之前要先卸掉 `~/aos9/mnt/agents` 的掛載（掛著時換版會拒絕、什麼都不停）。
+- 上一條（12-13 20:15 家機 main/main 寫的）在 git 歷史。
