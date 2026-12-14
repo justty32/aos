@@ -25,6 +25,7 @@
 | 第5條 | 第5條「meta的位置由.aosm的 "meta" 指出」（不再引基礎通用規範・呼叫第8條）；例子裡的 `"lookup": "shallow"` 拿掉 | 第 388 段（`.aosm` 只是預留、留在 archive）、第 389 段（照推薦：往下找拿掉，`"lookup"` 這個鍵沒人讀了）。`"meta"` 是字串路徑照舊，改成這份自己的約定（設計 2.7）；原型與出廠的定義夾也不再寫 `"lookup"`（實作計劃定-22）。洞 252（本體的 `.aosm` 有沒有 `"lookup"`）隨這個鍵拿掉而不成立，已從下面拿掉 |
 | 第5、6條 | 第5條「任何一個子領域那一級」、第6條「任何一個子領域…X/<領域>/meta.json、那一級在才有那一級的檔」寫成通則 | 第 335 段（eca 那一級）、第 336 段（以後可能有更多子領域，不可以寫死）；原本記成暫定的洞 245 由這兩段答掉 |
 | 第5、6條 | 第5條 .aosm 用 "meta" 指路與例子、第6條本體也各級一個 .aosm | 第 339 段（他對頂層擺的樣子答「對」；洞 225、239 已裁）。照原型 `extdom.py` 的 `write_meta`（commit 499453fd9） |
+| 第5、6條 | 0.11.0：第5條每一級的 meta 預設是那一級夾裡的 meta.json（沒有 `.aosm`、`.aosm` 沒有 "meta"、`{}` 都算沒寫）、要放別處才寫 `.aosm` 的 "meta"、指到的檔不在不退回 meta.json、"meta" 寫成物件時算沒寫、寫錯與 `.aosm` 讀不成時警告、meta.json 不是保留字；第6條本體不另寫也不看 `.aosm` | 使用者 12-14 晚：「對了，我發現，.aosm裏面寫meta:meta.json，這種情況太多了。我覺得，就是說，agent/meta.json，agent領域，在.aosm沒寫的時候，他自己就是默認吃meta.json，這樣可以節省很多.aosm」。他舉的是 agent 領域；**推廣到 X、eca、wca 每一級是 AI 推的**（第5條本來就是每一級同一套）。邊界（"meta" 物件時吃預設、iface 不套預設、讀不成時警告、本體不寫 `.aosm`）是計畫與審查定的，使用者沒逐條裁：[thinking/2026-12/14/aosm預設meta-1214](../../../../thinking/2026-12/14/aosm預設meta-1214/README.md)。「meta 讀不成或 "ext" 寫錯時警告」原型本來就這樣做，有了預設才寫進條文。照原型 `extdom.py` 的 `read_ext`、`write_meta`（線 aosm-default-1214） |
 | 第5、7條 | 第 343 段（12-10，五題都按推薦）：第5條、第7條第三行拿掉暫定 | 洞 251 甲：原始碼夾的清單＝起來時要帶哪些、本體那份＝登記、有沒有某個領域看實際 |
 | 第6條 | 第6條（本體裡一份 meta.json、一個檔幾個鍵、只看本體這份） | 第 321 段（不另存 save.json、集中到 meta.json、分一開始有的與後來有的）、第 322 段（加 ext-deleted）、第 323 段（選乙：本體一份、一個檔幾個鍵）。洞 228（存在 save.json 的哪幾個鍵）由這三段答掉 |
 | 第6條 | 第6條後三行（只看本體這份、停著時改了下次算、現在帶的怎麼算、放哪） | 第 323 段（只看本體這份）；其餘照原型 `extdom.py`、`agentext.py`（commit f9c43f258，`tests/32-ext-meta.sh`），洞 239 第 339 段已裁、洞 244 第 343 段已裁（見下面第 343 段那列）；X 這一級放 X/meta.json 照第 333 段（洞 238 已裁：程式線原本放 X/ext/meta.json，第 333 段不要）；原型 commit 499453fd9 已放 X/meta.json |
@@ -51,11 +52,11 @@
 4. **洞 229：X/ext 切法**：原型新開 `X/ext/.sock`（K 也一樣），所以 agent 與 kernel 的頂層都多一個 `ext/` 夾，`X/ext ls` 也通；條文只寫 `X ext …`。
 5. **洞 230：單純的 kernel 也有 ext**：原型的 kernel 也接上了，`K ext ls` 印 `kernel`；kernel 規範檔頭這次沒聲明需要本規範。
 6. **洞 236：誰寫 ext-deleted**（第4、6條）：rm 會寫（第 417 段補了 rm，第4條、第6條已寫）；起來時登記著、實際沒有的也會寫，這一種是程式線定的（例：llm 從 eca-llm 換掉再起，eca 從 X/meta.json 的 "ext" 移進 "ext-deleted"，測試 34.6）。停著時手改進 "ext" 的名字，跑著時被 rm，原型也補進 "ext-deleted"（線 p9-extrm-1211 計劃定-4）。
-7. **洞 243：單純的 kernel 不留檔**（第6條）：K 沒有本體裡的 meta.json，K ext ls 固定印 kernel（另見洞 230）。程式線定的。 第 339 段之後各級都有 `.aosm`＋`meta.json`，單純的 K 要不要也有，他還沒說。 原型現在照舊（commit 499453fd9）：K 不寫 meta.json、也不寫 `.aosm`。
+7. **洞 243：單純的 kernel 不留檔**（第6條）：K 沒有本體裡的 meta.json，K ext ls 固定印 kernel（另見洞 230）。程式線定的。 第 339 段之後各級都有 `.aosm`＋`meta.json`，單純的 K 要不要也有，他還沒說。 原型現在照舊（commit 499453fd9）：K 不寫 meta.json、也不寫 `.aosm`。 12-14 晚起本體各級都不寫 `.aosm`（第6條），「K 要不要 `.aosm`」那半不用問了；K 要不要 meta.json 照舊開著。
 8. **洞 253：`"ext-original"` 記什麼**（第6條，暫定）：條文寫第一次起來時從原始碼夾那份抄進來（頂層讀第 335 段）；原型現在（commit 499453fd9）記的是第一次起來時實際帶上的——認不得的名字不進去，X 這一級照實際（agent 一直有；清單寫了 eca、llm 卻不是 eca-llm 的不進去；llm 是 eca-llm、清單沒寫 eca 的會進去）。照第 340 段「meta.json 是結果」，原型的做法說得通；跟條文字面不同，等他看。
 9. **洞 254：頂層的 meta.json 算不算建議的擺法**：請求規範第9條（從基礎通用規範・呼叫第9條搬來）建議根基頂層只放請求格式自己的、基礎操作的 metatable 檔與 proc 的，沒列 meta.json；第 333 段他把 X 這一級的清單放 X/meta.json。原型的 layout-check（commit 1e6c88634）已把頂層 meta.json 算成建議的擺法、不提醒。第9條要不要加上，他沒說。
 
-（洞 237「本體那份放哪等程式線交件後對」已對：程式線第三筆 f9c43f258 交了，對出來的拆成洞 238～243；其中洞 238（X 這一級放 X/ext/meta.json）第 333 段裁成放 X/meta.json，已從上面拿掉。12-10 照程式線第五筆（commit 499453fd9）再對一次：三級放 X/meta.json、X/agent/meta.json、X/eca/meta.json（是 eca 才有），跟第6條一樣；每一級一個 `.aosm` 用 "meta" 指自己那一層，跟第6條一樣；單純的 kernel 照舊不留檔（洞 243）。）
+（洞 237「本體那份放哪等程式線交件後對」已對：程式線第三筆 f9c43f258 交了，對出來的拆成洞 238～243；其中洞 238（X 這一級放 X/ext/meta.json）第 333 段裁成放 X/meta.json，已從上面拿掉。12-10 照程式線第五筆（commit 499453fd9）再對一次：三級放 X/meta.json、X/agent/meta.json、X/eca/meta.json（是 eca 才有），跟第6條一樣；每一級一個 `.aosm` 用 "meta" 指自己那一層，跟第6條一樣（12-14 晚起本體不寫 `.aosm`，第6條改了）；單純的 kernel 照舊不留檔（洞 243）。）
 
 （洞 232、233 跟 as-kernel 與 agent 第61條有關，記在 [agent/03-拿不準與需要.md](agent/03-拿不準與需要.md)。）
 

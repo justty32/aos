@@ -1,6 +1,6 @@
 這份是 aos 擴充通用規範的現在全文：一個跑著的東西每一級實際帶了哪些平級領域或擴充、怎麼看、怎麼當場帶上、怎麼拿掉、原始碼夾裡怎麼寫；出處看 [map/ext-common.md](map/ext-common.md)。
 
-aos 擴充通用規範 0.10.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0；跟介面通用規範同一類：哪一級要用，就在那一級的規範檔頭聲明需要本規範）：
+aos 擴充通用規範 0.11.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0；跟介面通用規範同一類：哪一級要用，就在那一級的規範檔頭聲明需要本規範）：
     基礎通用規範・版本號第3條講的是一份規範怎麼寫擴充（短名字、版號、開頭寫需要什麼）；本規範講的是一個跑著的東西實際帶了哪些、怎麼看、怎麼帶上、怎麼拿掉。
 
 ## 每一級各管自己底下的
@@ -22,11 +22,17 @@ aos 擴充通用規範 0.10.0（需要 基礎通用規範 ≥ 0.5.0、請求規�
 
 ## 原始碼夾裡怎麼寫
 
-    5.一開始帶哪些，寫在原始碼夾S的meta裡（meta的位置由.aosm的 "meta" 指出，見下面）。一級一份，每一級只寫自己底下那一層有什麼，不把下面幾層的都寫在最上層：
-        X這一級：S/.aosm指出最上層那份meta，寫這一級有哪些領域（例如agent、kernel；agent也寫）——也就是起來時要帶哪些。
-        任何一個子領域那一級：那一級自己的.aosm指出那一級的meta（例如 S/agent/.aosm 指出 agent 那一級的 meta.json），寫那一級有哪些（例如agent那一級寫compact、goal）。子領域不限agent、eca。
-        .aosm只用來找這一層的meta在哪：上一層的.aosm不替下面各級指路。.aosm用 "meta" 這個鍵指路，例如最上層 S/.aosm 是 {"meta": "meta.json"}、S/meta.json 是 {"ext": ["agent", "kernel"]}，S/agent/.aosm 是 {"meta": "meta.json"}、S/agent/meta.json 是 {"ext": ["compact", "goal"]}。
-        meta是一個JSON物件，"ext" 是一串名字。列了的才帶，沒列的不帶。清單不直接寫在.aosm裡。
+    5.一開始帶哪些，寫在原始碼夾S的meta裡（每一級的meta預設是那一級夾裡的meta.json；要放別處才用.aosm的 "meta" 指，見下面）。一級一份，每一級只寫自己底下那一層有什麼，不把下面幾層的都寫在最上層：
+        X這一級：最上層那份meta（預設 S/meta.json），寫這一級有哪些領域（例如agent、kernel；agent也寫）——也就是起來時要帶哪些。
+        任何一個子領域那一級：那一級自己的meta（例如 agent 那一級預設 S/agent/meta.json），寫那一級有哪些（例如agent那一級寫compact、goal）。子領域不限agent、eca。
+        預設：那一級沒有.aosm、或.aosm裡沒有 "meta"（含 {}），meta就是那一級夾裡的meta.json；meta.json不在，這一級就什麼都不帶，不警告。例如 S/meta.json 是 {"ext": ["agent", "kernel"]}、S/agent/meta.json 是 {"ext": ["compact", "goal"]}，兩級都不用.aosm。
+        要放別處才寫那一級的.aosm："meta" 是字串，指到那一級的meta（從這份.aosm所在的夾算，絕對路徑照用）；指到的檔不在，這一級就什麼都不帶，不退回去讀meta.json。
+          "meta" 寫成物件（介面通用規範第5條那種，鍵是領域名）時，這版物件裡沒有管ext的那一格，所以這一級算沒寫，吃預設。
+          "meta" 是空字串，或不是字串也不是物件（數字、null…），算寫錯：這一級什麼都不帶，並警告。
+          .aosm讀不成JSON物件時，警告一行，照預設。
+        .aosm只管自己那一級：上一層的.aosm不替下面各級指路。
+        meta是一個JSON物件，"ext" 是一串名字。列了的才帶，沒列的不帶。清單不直接寫在.aosm裡。meta讀不成JSON物件、或 "ext" 不是一串名字，這一級什麼都不帶，並警告。
+        meta.json不是保留字，照舊是那一級的成員。
 
 ## 本體裡的清單
 
@@ -39,7 +45,7 @@ aos 擴充通用規範 0.10.0（需要 基礎通用規範 ≥ 0.5.0、請求規�
       起來時以"ext"為準，另外三個是記錄；寫檔時四個一致（"ext"＝"ext-original"加"ext-added"、減掉"ext-deleted"）；add把名字記進"ext"與"ext-added"（原本就在"ext-original"裡的只記進"ext"）、當場寫檔，名字原本在"ext-deleted"裡的先從那裡拿掉；rm把名字從"ext"拿掉、記進"ext-deleted"、當場寫檔，"ext-original"與"ext-added"不動；
         停著時手改"ext"，下次起來照改的帶；另外三個不替他補齊，跟"ext"對不上時以"ext"為準。
       放在本體的哪裡：X這一級是 X/meta.json；任何一個子領域那一級都是 X/<領域>/meta.json（例如 X/agent/meta.json、X/eca/meta.json），子領域不限這幾個。
-        那一級在才有那一級的檔：例如是eca才寫 X/eca/meta.json，不是eca的本體沒有eca/夾。本體也跟原始碼夾一樣，每一級自己有.aosm，用 "meta" 指自己那一層的meta.json（例如 X/.aosm 指 X/meta.json、X/agent/.aosm 指 X/agent/meta.json）。
+        那一級在才有那一級的檔：例如是eca才寫 X/eca/meta.json，不是eca的本體沒有eca/夾。本體每一級的meta就在這個位置，不另寫.aosm，也不看.aosm（第5條的預設與用.aosm指別處，只管原始碼夾）。
 
 ## 清單是登記
 
