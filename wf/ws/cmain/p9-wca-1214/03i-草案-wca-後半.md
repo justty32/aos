@@ -62,13 +62,13 @@
 | `agent/llm` | **不帶**（跟 `wca-fake` 一樣） | W 的路徑每台不同；起來後用 `agent llm set` 設 |
 | agent 的 ext | `llm-self`、`compact`、`goal`、`tools-call` | 前兩個 wca 第17條要；goal 是第 655 段；`tools-call` 別的原始碼夾都帶（03c 第 5 題） |
 | hook | `agent/hooks/new_mail/notify/mail_notify` | 收信（`alice`、`eca-claude` 也是這樣掛） |
-| 工具 | `mail_ls`、`mail_show`、`mail_send`、`now` | 寄信是他點名的；檔案那幾支等他定（[03j](03j-要使用者定的題.md) 題一） |
+| 工具 | `mail_ls`、`mail_show`、`mail_send`、`now` | 寄信是他點名的；檔案那幾支不帶（第 662 段，[03j](03j-要使用者定的題.md) 題一） |
 | system | 一小段英文：你是 aos 的 agent、信進來是一句 `[mail]` 開頭的話、看內文叫 `mail_show`、寄信叫 `mail_send`、不確定就說不確定 | 工具的格式說明由轉接另外貼 |
 | `wca/.aosm` | wca 那一級的 meta（現在沒有擴充，空的） | wca 第17條 |
 
 測試夾 `wca-fake` 照這份重做。
 
-## 怎麼起一隻（不當員工）：兩行現有的指令，一起貼
+## 怎麼起一隻：兩行現有的指令，一起貼
 
     aos req $K kernel exec --name <名> ~/aos9/home/src/wca
     aos req $K/kernel/procs/<名> agent llm set ~/aos9/home/bin/webchat-llm $W --model <模型> [--effort <程度>]
@@ -88,7 +88,7 @@
 
 **沒試過、原型第 4 步驗的**：`src/wca` 這一夾本身（照 `wca-fake` 加 hook、工具、goal）；第 2 行帶 `--model`、`--effort`（實測只有轉接與 W）；寫錯 W；換版後已起那隻的 system 換不換（第 3 點）。
 
-當員工的僱法見 [03c 第 5 題](03c-硬問題5至9.md)。
+當員工的僱法不做：公司體制他之後重新設計（第 662 段）。
 
 ## 轉接怎麼叫 W（實作，給施工的人對照）
 
