@@ -9,16 +9,18 @@
 #        AOS9_CWD   the eca's cwd, used only when a kernel starts for the first time; default: $HOME
 #                   If Claude Code has not trusted that folder yet, the eca's screen stops at its trust question the
 #                   first time it opens: open it (eca open -a) and answer once; until then asks and mail do not get in.
-# kernels: "main" always, at $AOS9_RUN/main; one more for each $AOS9_ROOT/conf/<name>.env (lines NAME=value, put in
-#          that kernel's env as they are, e.g. CLAUDE_CONFIG_DIR=/home/me/.claude-alt; main.env is main's). Values are
-#          never printed. No pid file: a kernel is found by its command line (<home>/bin/kernel <its root>).
+# kernels: one for each $AOS9_ROOT/conf/<name>.env, at $AOS9_RUN/<name> (lines NAME=value, put in that kernel's env as
+#          they are, e.g. CLAUDE_CONFIG_DIR=/home/me/.claude-alt; an empty file: nothing more). No kernel is started
+#          without one, "main" neither (user 12-14: only root, no main); none at all: exit 2. A RUN/<name> that has
+#          run as a kernel but has no <name>.env is said in a note and not started. Values are never printed. No pid
+#          file: a kernel is found by its command line (<home>/bin/kernel <its root>).
 # layout: conf (12-13 evening, user paragraphs 581, 582: <name>.env in ROOT/conf; no ROOT/src, no ROOT/var, nothing but
 #          the kernels' roots in run). A root still in a layout before (run/<name>.env, run/src ...; ROOT/src, ROOT/var)
 #          is refused, exit 2: aos9-switch migrate (or a switch) first.
 # first start of a kernel (it has never run a proc): kernel exec --cwd $AOS9_CWD $AOS_HOME/src/eca-claude.
 # exit: 0 all up, 1 something did not come up (said on stdout), 2 bad use.
 set -u
-case "${1:-}" in -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 [ $# -eq 0 ] || { echo "error: aos9-up: no arguments (see aos9-up --help)"; exit 2; }
 [ -n "${AOS_HOME:-}" ] || { echo "error: aos9-up: AOS_HOME is not set (home.md rule 1)"; exit 2; }
 case "$AOS_HOME" in /*) ;; *) echo "error: aos9-up: AOS_HOME must be absolute"; exit 2;; esac
@@ -60,12 +62,17 @@ waitup() { local i=0; while [ $i -lt 75 ]; do up "$1" && return 0; sleep 0.2; i=
 # after a cut-off K/.sock can be the dead kernel's socket until the new kernel has bound it again (round 15)
 kcall() { local i=0 rc; while :; do out=$(timeout -k 1 30 "$CALL" req "$@" </dev/null 2>&1); rc=$?
   [ $rc = 126 ] && [ $i -lt 50 ] || return $rc; sleep 0.2; i=$((i+1)); done; }
-names=main
+names=
 for f in "$CONF"/*.env; do
   [ -f "$f" ] || continue
   n=$(basename "$f" .env)
-  case "$n" in main) ;; *[!A-Za-z0-9_-]*|'') echo "aos9-up: warning: $f: not a kernel name, skipped"; continue;; *) names="$names $n";; esac
+  case "$n" in *[!A-Za-z0-9_-]*|'') echo "aos9-up: warning: $f: not a kernel name, skipped"; continue;; *) names="$names $n";; esac
 done
+for d in "$RUN"/*/kernel; do
+  [ -d "$d" ] || continue; n=$(basename "$(dirname "$d")")
+  [ -f "$CONF/$n.env" ] || echo "aos9-up: note: $RUN/$n has run as a kernel but there is no $CONF/$n.env: not started (to start it again: : > $CONF/$n.env)"
+done
+[ -n "$names" ] || { echo "error: aos9-up: no kernel to start: put one file $CONF/<name>.env for each (empty is fine), e.g. : > $CONF/root.env"; exit 2; }
 
 for n in $names; do
   K=$RUN/$n

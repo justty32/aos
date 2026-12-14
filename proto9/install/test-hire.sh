@@ -39,7 +39,7 @@ PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); echo "PASS $1"; }
 no() { FAIL=$((FAIL+1)); echo "FAIL $1${2:+ -- $2}"; }
 waitfor() { local i=0; while [ $i -lt "$2" ]; do eval "$1" && return 0; sleep 0.1; i=$((i+1)); done; return 1; }
-up() { AOS_HOME=$A/home AOS9_RUN=$RUN AOS9_CWD=$W "$A/home/bin/aos9-up"; }
+up() { mkdir -p "$A/conf" && { [ -e "$A/conf/main.env" ] || : > "$A/conf/main.env"; } && AOS_HOME=$A/home AOS9_RUN=$RUN AOS9_CWD=$W "$A/home/bin/aos9-up"; }   # main only with its env (12-14)
 down() { AOS_HOME=$A/home AOS9_RUN=$RUN "$A/home/bin/aos9-down"; }
 cleanup() {
   [ -n "$(pgrep -f -- "$W")" ] && down >/dev/null 2>&1

@@ -214,7 +214,7 @@ AFTER=$(snap)
 c "5.4 the running things are under the run folder, not AOS_HOME (rule 11)" test -d "$K/kernel/procs"
 
 echo; echo "# 6. aos9-up / aos9-down (step 6): the eca from src/eca-claude, a second kernel, a cut-off, stop, wake"
-R9=$W/run9; export AOS9_RUN=$R9 AOS9_CWD=$W
+R9=$W/run9; export AOS9_RUN=$R9 AOS9_CWD=$W; mkdir -p "$W/conf" && : > "$W/conf/main.env"   # main only with its env (12-14)
 unset TMUX; export TMUX_TMPDIR=$W/tmux; mkdir -p "$TMUX_TMPDIR"     # tmux servers of this test only (never the user's)
 X=$R9/main/kernel/procs/eca-claude; SX=aos-eca-$(printf '%s' "$X" | sha1sum | cut -c1-10)
 OUT=$(aos9-up 2>&1); rc=$?

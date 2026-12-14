@@ -228,6 +228,7 @@ printf '%s\n' "$OUT" | grep -q "^aos9-switch: would copy $T again from " && prin
   && ok "3.2 ... each says what it would do (restart: the script in ROOT/persist/company/switch; flip: $H1 -> home-backup, $HN -> $H1 the same day; migrate: nothing; all: $HN there already -> 1; back: nothing to go back to -> 2)" || no "3.2 dry-run said" "$OUT"
 
 echo; echo "# 4. restart: a kernel of the scratch root, a member from a template; print and --write stop nothing, --go switches (the same day)"
+: > "$A/conf/main.env"   # no kernel without its env file, main neither (user 12-14)
 OUT=$(AOS_HOME=$A/home AOS9_RUN=$RUN "$A/home/bin/aos9-up" 2>&1); rc=$?
 K=$RUN/main; AOS=$A/home/bin/aos
 OUT2=$("$AOS" req "$K" kernel exec --cwd "$W" "$S0/main/repo-aos" 2>&1) && waitfor '[ -S "$K/kernel/procs/repo-aos/kernel/.sock" ] || [ -S "$K/kernel/procs/repo-aos/.sock" ]' 100 \
@@ -573,6 +574,11 @@ rmdir "$W/u/src"; ln -s "$W/u/conf" "$W/u/run/src"; OUT3=$(AOS9_ROOT=$W/u AOS_HO
 [ $rc = 2 ] && [ $rc2 = 2 ] && [ $rc3 = 2 ] && printf '%s\n' "$OUT" | grep -q "^error: aos9-up: $W/u is in a layout before this one ($W/u/run/alt.env ...): move it first" \
   && printf '%s\n' "$OUT2" | grep -q "($W/u/src ...)" && printf '%s\n' "$OUT3" | grep -q "($W/u/run/src ...)" && [ ! -e "$W/u/var" ] \
   && ok "6h.1 aos9-up with RUN/alt.env, with ROOT/src, with a link RUN/src -> 2 each, says to migrate; nothing started" || no "6h.1 up old layout" "$rc $rc2 $rc3: $OUT | $OUT2 | $OUT3"
+OUT=$(AOS9_ROOT=$W/u AOS_HOME=$W/u/home "$A/home/bin/aos9-up" 2>&1); rc=$?; mkdir -p "$W/u/run/main/kernel"
+OUT2=$(AOS9_ROOT=$W/u AOS_HOME=$W/u/home "$A/home/bin/aos9-up" 2>&1); rc2=$?; rm -r "$W/u/run/main"
+[ $rc = 2 ] && [ $rc2 = 2 ] && printf '%s\n' "$OUT" | grep -qx "error: aos9-up: no kernel to start: put one file $W/u/conf/<name>.env for each (empty is fine), e.g. : > $W/u/conf/root.env" \
+  && printf '%s\n' "$OUT2" | grep -qx "aos9-up: note: $W/u/run/main has run as a kernel but there is no $W/u/conf/main.env: not started (to start it again: : > $W/u/conf/main.env)" \
+  && [ -z "$(pgrep -f -- "$W/u/")" ] && ok "6h.2 aos9-up with no ROOT/conf/*.env -> 2, starts no kernel (main neither, user 12-14); a RUN/main without main.env said in a note" || no "6h.2 no env" "$rc $rc2: $OUT | $OUT2"
 
 echo; echo "# 7. real kernels: a root as ~/aos9 is on 12-13 evening (a home of 12-13, templates in ROOT/src, the link run/src, a member one level down started through it) switched to this layout and back"
 C=$W/c; RC=$C/run
@@ -582,7 +588,7 @@ mkdir -p "$C"
 OUT=$(sc install 2>&1) && mv "$C/home-new" "$C/home-$D" && ln -s "home-$D" "$C/home" && chmod u+w "$C/home-$D/bin" "$C/home-$D/bin/aos9-up" \
   && sed -i -e '/^old=; for f in/,/^\[ -z "\$old" \]/d' -e 's|^CONF=\$ROOT/conf$|CONF=$ROOT/src|' -e 's|^# layout: conf|# layout: src-var|' "$C/home-$D/bin/aos9-up" \
   && OUT=$(sc install 2>&1) && OUT=$(sc mark "$C/src/main/repo-aos" kernel 2>&1) && OUT=$(sc mark "$C/src/main/main" eca-claude 2>&1) && OUT=$(sc templates 2>&1) \
-  && mkdir -p "$RC" && ln -s "$C/src/main" "$RC/src" || echo "(7 setup: $OUT)"
+  && mkdir -p "$RC" && ln -s "$C/src/main" "$RC/src" && : > "$C/src/main.env" || echo "(7 setup: $OUT)"
 AC=$C/home/bin/aos; KC=$RC/main; RA=$KC/kernel/procs/repo-aos; MC=$RA/kernel/procs/main
 OUT=$(AOS_HOME=$C/home AOS9_ROOT=$C AOS9_RUN=$RC AOS9_CWD=$W "$C/home/bin/aos9-up" 2>&1); rc=$?
 OUT2=$("$AC" req "$KC" kernel exec --cwd "$W" "$RC/src/repo-aos" 2>&1) && waitfor '[ -S "$RA/kernel/.sock" ] || [ -S "$RA/.sock" ]' 100 \

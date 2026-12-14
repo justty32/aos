@@ -8,7 +8,7 @@
 # The layout it keeps (user 12-13, paragraphs 581, 582): ROOT/home -> home-<YYYYMMDD> (the version running, named by
 # the day it was installed), ROOT/home-backup (the one before it, kept to go back to), ROOT/home-new (installed, not
 # switched to yet); ROOT/run/ holds the kernels' roots only; ROOT/conf/<kernel>.env (a kernel's env: one kernel per
-# file, main always), ROOT/conf/<kernel>/<template> (member templates, with <template>.from, .hire and one old copy
+# file; since 12-14 none without one, main neither), ROOT/conf/<kernel>/<template> (member templates, with <template>.from, .hire and one old copy
 # <template>.old-last); the switch scripts and their logs in ROOT/persist/company/switch/. No pid files: a
 # kernel is found by its command line (<a home>/bin/kernel <its root>, the root exactly).
 # Two layouts came before it and are still known: the one of 12-13 morning to 12-13 evening (ROOT/src/<k>.env,
