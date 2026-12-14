@@ -20,7 +20,7 @@
 
 **原話記法（已落地）**：深聊才逐字（`quotes-put`，帶 `expect`）；決策與指令收工時寫進 `proto9/spec/aos-濃縮版原話/README.md` 的本階段總結。今晚「12-14 家機，睡前」那則已寫到 22:15，含所有決策（記好了，睡前不用再補，除非之後又有新的）。逐字檔記到第 705 段，分件併成 8 份（`741954eee`）；讀法改選填。
 
-**還在跑的背景 agent**：審 aos-boot 計畫（opus，只讀）。回來後照審查改計畫再派施工：先補 kernel（名單讀不懂就停、原因印得出來、`yyy/kernel/pid` 擋同根起第二個），再寫 `aos-boot`／`aos-shutdown`（放 `proto9/aos/`），兩台換用後刪 `aos9-*`。計畫 `thinking/2026-12/14/aos-boot規劃-1214/`，他答兩題照推薦。
+**還在跑的背景 agent**：aos-boot 施工（opus，線 aosboot-1214；審查結論「改完四處必改就可施工」已全交給它）：先補 kernel（名單讀不懂就停、原因印得出來、`yyy/kernel/pid` 擋同根起第二個），再寫 `aos-boot`／`aos-shutdown`（放 `proto9/aos/`），兩台換用後刪 `aos9-*`。計畫 `thinking/2026-12/14/aos-boot規劃-1214/`，他答兩題照推薦。
 
 **今晚第二段做完的**（細節看 git、各 thinking 夾的「他的回答」）：
 - 刪 `docs/`、`impl_cpp/`、全部 `_index.json` 與 index_gen 整套（`f3bb83098`）；清 `wf/tools`（`77e3c0c65`）、`proto9/tool`（`efb539457`）。
