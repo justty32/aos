@@ -10,7 +10,7 @@
 ## Done when
 
 - [testing](../testing.md) 的建置指令回傳 0；行為不變靠讀碼與手跑確認。
-- [code map](../../knowledge/code-map.json) 中受影響領域的列已更新（`code-map.json` 本檔手寫；`code-map/` 底下的逐檔表是生成物，交件時由 `wf/tools/commit-request` 排隊重生，不手改，見 AGENTS.md 鐵律 3）。
+- [code map](../../knowledge/code-map.json) 中受影響領域的列已更新（`code-map.json` 本檔手寫；`code-map/` 逐檔表的生成器 12-14 晚拿掉）。
 
 ## 流程
 

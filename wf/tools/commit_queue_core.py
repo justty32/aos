@@ -63,17 +63,10 @@ class Queue(Submit):
             self.warnings.append(f"main is already past {j['new'][:10]}; finished only the paths it still has")
         # 1) 共用工作樹
         for path in paths:
-            if path not in j["generated"] and path not in j["shared"]:
+            if path not in j["shared"]:
                 continue                       # 申請者自己的檔：工作樹本來就是這份
             full = os.path.join(self.repo, path)
             ent = entries[path]
-            if path in j["generated"]:
-                if ent is None:
-                    if os.path.lexists(full):
-                        os.remove(full)        # 生成器刪掉的生成物，工作樹跟著刪
-                elif not (os.path.lexists(full) and list(g.blob_of_file(full, path, False)) == ent):
-                    write_file(full, g.cat(ent[1]), ent[0])
-                continue
             old = j["shared_old"].get(path)
             cur = list(g.blob_of_file(full, path, False)) if os.path.exists(full) else None
             if cur == ent:

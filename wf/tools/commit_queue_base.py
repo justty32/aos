@@ -12,8 +12,6 @@ import time
 
 PROG = "commit-request"
 REF = "refs/heads/main"
-GEN_NAME = "_index.json"
-HAND_PREFIX = "proto8/knowledge/"   # 知識庫的 _index.json 是手寫的（index_gen.json：knowledge 不在範圍），佇列不重生，當一般檔收
 PROGRESS = "wf/progress.json"
 PROGRESS_FIELDS = ("title", "status", "flow", "what", "next", "see", "since")   # 條目欄位與寫回的順序
 PROGRESS_STATUS = ("open", "等使用者", "暫停", "凍結")
@@ -31,7 +29,7 @@ DAY_TEMPLATE = """# proto8 討論紀錄：{date}
 | 份 | 一句話 |
 |---|---|
 """
-EXIT = {"DONE": 0, "internal": 1, "BLOCKED": 2, "invalid": 3, "generator": 4, "busy": 5, "repo": 6}
+EXIT = {"DONE": 0, "internal": 1, "BLOCKED": 2, "invalid": 3, "busy": 5, "repo": 6}   # 4 原是生成器失敗，12-14 晚生成器退場後不再用、號碼不回收
 
 
 class Stop(Exception):
@@ -48,12 +46,6 @@ def say(msg):
 
 def now():
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def is_generated(path):
-    if path.startswith(HAND_PREFIX):
-        return False
-    return os.path.basename(path) == GEN_NAME   # 12-14 起只剩 _index.json；code map（wf/knowledge/code-map/）不再生（第 689 段）
 
 
 # ---------------------------------------------------------------- git

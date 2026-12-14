@@ -27,8 +27,7 @@
 
 用 `wf/tools/commit-request` 交，這次有新資料夾、新檔、中文檔名，或要改共用索引時：
 
-- **一定先 `--dry-run`**：會列出 index_gen 一起生成的檔；夾裡檔數過門檻時多一份新的 `_index.json` 是正常的。
-- **新資料夾只有 `_entry`（沒有 README、_tooldef 這類檔）**：dry-run 報 `GeneratorFailed: index_gen: error: DescMissing <夾>/`。在 `wf/tools/index_gen_desc.json` 加 `"<夾路徑>": "一句說明"`（照 mail_notify 那行寫），這檔也 claim、也放進 `--files`；或給新夾一份 README。
+- **一定先 `--dry-run`**：列出這次會進 commit 的檔（12-14 晚起排隊不再跑 index_gen、不生 `_index.json`，只提交給的檔）。
 - **claim 檔案本身，不要 claim 資料夾**：claim 資料夾 submit 照樣成功，但出 `not claimed` 警告。submit 後 claim 就用掉了，同一檔下一批要重新 claim；交完資料夾的 claim 可能還在：`commit-request claims` 查，再 `release`。
 - **新檔也要 claim**：沒 claim 只給 warning、不擋，但別條線不知道你在改。
 - **中文路徑一律用 `git -c core.quotepath=off` 產**（`status`、`diff --name-only`）：直接從 `git status` 抄的是轉義字串，claim 蓋不到真檔，`--files` 也對不上。claim 後看一眼 `commit-request claims`。

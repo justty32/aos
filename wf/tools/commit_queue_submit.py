@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""commit_queue_submit — commit 排隊的交件：驗申請、查單檔大小、拿鎖、在快取樹組 commit、跑生成器、CAS 推進 main（Queue 的一半，混進 commit_queue_core 的 Queue）。"""
+"""commit_queue_submit — commit 排隊的交件：驗申請、查單檔大小、拿鎖、在快取樹組 commit、CAS 推進 main（Queue 的一半，混進 commit_queue_core 的 Queue）。"""
 import fnmatch
 import json
 import os
-import subprocess
-import sys
 
 from commit_queue_base import (CONFIG, DAY_TEMPLATE, EXIT, MAX_FILE_BYTES, PROGRESS, REF, SHARED_RE, Lock, Stop,
-                               is_generated, now, say, test_hook, write_file, write_json)
+                               now, say, test_hook, write_file, write_json)
 from commit_queue_ops import apply_ops, check_op, op_target
 
 
@@ -38,8 +36,6 @@ class Submit:
                 bad.append(f"{p}: does not exist (to delete it use --rm)")
             elif os.path.isdir(full) and not os.path.islink(full):
                 bad.append(f"{p}: is a folder; list files one by one")
-            elif is_generated(p):
-                bad.append(f"{p}: generated file; the queue regenerates it")
             elif p == PROGRESS or SHARED_RE.fullmatch(p):
                 bad.append(f"{p}: shared index file; send --op instead of the file")
         if bad:
@@ -131,7 +127,7 @@ class Submit:
             if len(same) == len(files) and not rms and not targets and \
                     g.out(["log", "-1", "--format=%B", old]).strip() == open(msg_file, encoding="utf-8", errors="replace").read().strip():
                 self.warnings.append(f"already committed at {old[:10]} (same files and message); nothing done")
-                return {"status": "DONE", "code": "AlreadyCommitted", "commit": old, "files": files, "generated": []}
+                return {"status": "DONE", "code": "AlreadyCommitted", "commit": old, "files": files}
             raise Stop("BLOCKED", "Unchanged", EXIT["BLOCKED"], f"no change against HEAD: {same}", files=same,
                        hint="drop them from --files")
         held = self.held_by_others(a.line, files + rms)
@@ -178,31 +174,6 @@ class Submit:
         if info:
             g.run(["update-index", "--index-info"], "cache", data=("\n".join(info) + "\n").encode())
 
-        # 生成物：用快取樹裡那支 index_gen（＝HEAD＋本次的版本）
-        gen = subprocess.run([sys.executable, os.path.join(g.tree, "wf/tools/index_gen.py"), "--root", g.tree, "--apply", "--quiet"],
-                             cwd=g.tree, env=g.env_cache, capture_output=True)
-        if gen.returncode != 0:
-            raise Stop("FAILED", "GeneratorFailed", EXIT["generator"], gen.stderr.decode(errors="replace").strip(),
-                       hint="fix the header lines it names, then submit again; nothing was committed")
-        st = g.out(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"], "cache")
-        generated, outside = [], []
-        for rec in [r for r in st.split("\0") if r]:
-            code, path = rec[:2], rec[3:]
-            if code[1] == " ":          # 只看工作樹 vs 快取 index（第一欄是本次放進去的）
-                continue
-            (generated if is_generated(path) else outside).append(path)
-        if outside:
-            raise Stop("FAILED", "GeneratorOutside", EXIT["generator"], f"index_gen changed non-generated files: {outside}")
-        gen_info = []
-        for path in generated:
-            full = os.path.join(g.tree, path)
-            if os.path.lexists(full):
-                mode, sha = g.blob_of_file(full, path, True)
-                gen_info.append(f"{mode} {sha}\t{path}")
-            else:
-                gen_info.append(f"0 {'0' * 40}\t{path}")
-        if gen_info:
-            g.run(["update-index", "--index-info"], "cache", data=("\n".join(gen_info) + "\n").encode())
         test_hook("before_commit_tree")
         tree = g.out(["write-tree"], "cache").strip()
         if tree == g.out(["rev-parse", old + "^{tree}"]).strip():
@@ -217,16 +188,14 @@ class Submit:
                 break
             _, nmode, _, nsha, status = meta[1:].split()
             entries[path] = None if status == "D" else [nmode, nsha]
-        gen_paths = sorted(p for p in entries if is_generated(p))
-        result = {"status": "DONE", "code": "Committed", "commit": new,
-                  "files": sorted(p for p in entries if not is_generated(p)), "generated": gen_paths}
+        result = {"status": "DONE", "code": "Committed", "commit": new, "files": sorted(entries)}
         if a.dry_run:
             say("dry run, nothing committed:\n" + g.out(["diff", "--stat", old, new]))
             result.update(code="DryRun", commit=None, would_be=new)
             return result
 
         test_hook("before_update_ref")
-        j = {"line": a.line, "old": old, "new": new, "entries": entries, "generated": gen_paths,
+        j = {"line": a.line, "old": old, "new": new, "entries": entries,
              "shared": {p: targets[p] for p in targets if p in entries},
              "shared_old": {p: shared_old.get(p) for p in targets if p in entries},
              "own": files + rms, "keep_claim": a.keep_claim, "at": now()}
@@ -243,5 +212,5 @@ class Submit:
             full = os.path.join(self.repo, f)
             if os.path.lexists(full) and g.blob_of_file(full, f, False) != tuple(snap[f]):
                 self.warnings.append(f"{f}: changed again after it was taken for the commit")
-        say(f"committed {new[:10]} for {a.line}: {len(result['files'])} files + {len(gen_paths)} generated")
+        say(f"committed {new[:10]} for {a.line}: {len(result['files'])} files")
         return result

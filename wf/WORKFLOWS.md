@@ -52,7 +52,7 @@
 | 「要開團隊」「這層派哪級模型」「怎麼分角色」 | **team-model** | [workflows/team-model.md](workflows/team-model.md) |
 | 「我要用螢幕 / 鍵鼠」「誰在佔著主工作樹」「誰在佔資源」 | **resources** | [workflows/resources.md](workflows/resources.md) |
 
-**都不符** → repo 頂層各放什麼看 [AGENTS.md](../AGENTS.md) 第一段與 [proto8/README](../proto8/README.md)，`wf/` 頂層一覽用 `index_view wf`（`wf/_index.json`）。新開工作流 → 複製 [workflows/TEMPLATE.workflow.md](workflows/TEMPLATE.workflow.md) 從單檔長起，並在上表加一列；不要預先建空檔。
+**都不符** → repo 頂層各放什麼看 [AGENTS.md](../AGENTS.md) 第一段與 [proto8/README](../proto8/README.md)，`wf/` 頂層一覽直接看那個夾（`wf/_index.json` 12-14 晚刪掉）。新開工作流 → 複製 [workflows/TEMPLATE.workflow.md](workflows/TEMPLATE.workflow.md) 從單檔長起，並在上表加一列；不要預先建空檔。
 
 ## 工作流的統一形式（規範）
 

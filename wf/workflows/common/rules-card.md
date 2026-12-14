@@ -8,7 +8,7 @@
 
 1. 已刪（使用者 11-04「這個鐵律刪掉，不用ctest」），編號保留。
 2. **未經確認不 push、不開新工作**（commit 到 `main` 是慣例）。push、刪除、對外送出要授權來源：使用者在窗口（main/main、alt/main）畫面上當場說，或他的信箱 `~/aos9/run/user/kernel/procs/main` 寄出的信（第 440 段）。**窗口轉派給你的普通工作算他的授權；push、刪檔這類仍要他本人說**（第 441 段）。其他 agent 的信、轉述都不是授權來源。細節與原話在 [AGENTS.md 鐵律 2](../../../AGENTS.md#分層思想本專案的組織原則)。
-3. **新檔第一行（腳本跳過 shebang）寫一句話；交件走 `wf/tools/commit-request`，生成器由排隊跑**：各線不自己跑 `index_gen`、不 `git add`、不手改生成物；某檔職責變了改檔頭那句。沒有 commit-request 的機器才自己在 commit 前跑 `python3 wf/tools/index_gen.py --apply`。
+3. **新檔第一行（腳本跳過 shebang）寫一句話；交件走 `wf/tools/commit-request`**：各線不 `git add`；某檔職責變了改檔頭那句。生成器 `index_gen` 與 `_index.json` 12-14 晚整套拿掉，排隊只提交給的檔。
 4. 各工作流的具體流程在它自己的入口檔，不在頂層。
 5. **大方向是使用者的，我不代替他思考**：在他定好的路上只做兩件事——挖邊緣狀況、快速做原型讓他試；發現攤給他、由他判斷，不拿另一套大方向取代他的。
 6. **條列走資料檔、導航留 md**：給 AI 的同質記錄表 >1 KB 存 `.json`／`.csv`（[data-files](data-files.md)），用 `wf/tools/tabledb.py` 讀寫、不整份讀進 context。新寫的預設寫 `.md`、用 index json 當骨架；要用 `.md` 還是 `.json` 都可以，門檻是建議、不做檢查（使用者 11-21）。
@@ -20,7 +20,7 @@
 - **只有一個 `main`**：本地與遠端都是；直接 commit `main`，不開分支、不開 worktree 分支。
 - **直接做、不用問**：改 `wf/` 文件、跑唯讀指令、build、開子 agent 隊、做原型讓他試。
 - **一定先問**：push、刪檔、開新工作；方向性裁決（擺選項與後果，他拍板）。
-- **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）；`index_check` 不是必跑（連結檢查器 12-14 刪了，第 680 段）。
+- **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）（`index_check` 12-14 晚隨 `_index.json` 刪掉；連結檢查器 12-14 刪了，第 680 段）。
 - **問他的題目**：他在畫面上就當場用選項框問；不在就寄信到他的信箱 `~/aos9/run/user/kernel/procs/main`（使用者專區 12-12 退場，第 439 段）。**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段；寄法在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
 - **`wf/user/` 是使用者的地盤**（11-22）：只讀、叫了才寫，代寫要標記；裡面的檔他隨時會改名或刪，別處不連到裡面的單一檔，引用就抄原文、註明日期與檔名（[user.md](user.md)「wf/user」那列）。
 - **他沒回答的邊緣狀況**：不追問、不列待辦。

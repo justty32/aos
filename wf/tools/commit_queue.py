@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""commit_queue — 多條線共用一個工作樹時的 commit 排隊：申請者自己拿鎖當場做，在 repo 外的快取樹組 commit（HEAD＋這次的檔＋共用索引檔操作＋index_gen 生成物），CAS 推進 main，再補回共用 index 與工作樹。
+"""commit_queue — 多條線共用一個工作樹時的 commit 排隊：申請者自己拿鎖當場做，在 repo 外的快取樹組 commit（HEAD＋這次的檔＋共用索引檔操作；12-14 晚起不再跑生成器，只提交給的檔），CAS 推進 main，再補回共用 index 與工作樹。
 
   commit-request submit --line L [--files F…] [--rm F…] --msg-file M [--op JSON]… [--ops-file J]
                         [--dry-run] [--keep-claim] [--wait S] [--repo R] [--cache C]
@@ -22,9 +22,9 @@
 單檔大小：--files 點名的每個檔在工作樹的大小（bytes；符號連結看連結本身）超過門檻，整個申請不收（FAILED RequestBad，exit 3），什麼都不 commit。
   太大＝本該放 temp/ 的東西被交進來（使用者 11-22 決定 C）。門檻預設 1 MB（MAX_FILE_BYTES）；wf/tools/commit_queue.json 的 max_file_bytes 改門檻、
   big_ok 放行（repo 根相對路徑或 glob）。設定從 HEAD 讀：改它要先交件，誰放行過什麼查得到；不在或讀不懂＝預設值並警告。--rm、--op 不查。
-結果：stderr 給人看，stdout 最後一行 JSON {"status": DONE|BLOCKED|FAILED, "code", "commit", "files", "generated", "warnings", "hint"}。
-exit：0 DONE、1 內部錯誤、2 BLOCKED、3 申請不合格、4 生成器失敗、5 忙碌（等鎖逾時）、6 repo 狀態異常。
-設計與測試：thinking/2026-11/14/commit-queue-1114.md。純標準庫；不改訊息、不開分支、不 push、不刪共用工作樹裡的非生成檔。
+結果：stderr 給人看，stdout 最後一行 JSON {"status": DONE|BLOCKED|FAILED, "code", "commit", "files", "warnings", "hint"}。
+exit：0 DONE、1 內部錯誤、2 BLOCKED、3 申請不合格、5 忙碌（等鎖逾時）、6 repo 狀態異常（4 原是生成器失敗，已退場）。
+設計與測試：thinking/2026-11/14/commit-queue-1114.md。純標準庫；不改訊息、不開分支、不 push、不刪共用工作樹裡的檔。
 程式分檔：本檔＝指令列；commit_queue_core（Queue）、commit_queue_submit（交件）、commit_queue_ops（共用索引檔操作）、commit_queue_base（常數、git、鎖）。
 """
 import argparse

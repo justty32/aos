@@ -10,7 +10,7 @@
 ## Done when
 
 - [testing](../testing.md) 標「改完必跑」的建置指令回傳 0（build 得過）。
-- 新檔有檔頭一句話、職責變了的已改那一句，交件走 `wf/tools/commit-request`（排隊會跑 `index_gen`，[code map](../../knowledge/code-map.json) 逐檔表與 `_index.json` 跟程式同一個 commit；鐵律 3）。
+- 新檔有檔頭一句話、職責變了的已改那一句，交件走 `wf/tools/commit-request`（鐵律 3）。
 - 下表對應的文檔已補；要使用者實機驗證的已當場問他或由窗口 main/main、alt/main 寄他的信箱（見 [common/user.md](../common/user.md)；進度記在 [progress.json](../../progress.json)、標「等使用者」）；跨 session 沒收尾的在 [progress.json](../../progress.json) 有一條。
 
 ## 流程
@@ -20,7 +20,7 @@
   → 增量修改（守 conventions）
   → build 得過（proto8 照 testing 建 cpp）
   → 交使用者驗證（若需實機/實環境）→ 回報問題 → 修 → 重複
-  → 全數通過後：檔頭一句話 → 補文檔 → commit-request submit（排隊跑 index_gen）
+  → 全數通過後：檔頭一句話 → 補文檔 → commit-request submit
 ```
 
 - **要開隊做**（opus 帶 sol、sol 走 agent-fsm）就照 [dispatch/aos-teams](../dispatch/aos-teams.md) 與它的 [07](../dispatch/aos-teams/07-預設流程與agent-fsm.md)；上面的流程是一個 agent 自己做的版本。
