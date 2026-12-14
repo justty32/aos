@@ -48,7 +48,7 @@
 
 大任務走「調度者 → 隊長 → 隊員」：隊長寫子線交接書、派子線、核驗收；調度者只切線、仲裁、收線、管資源。**每一層要派哪級模型、怎麼分角色，見 [team-model](../team-model.md)。**
 
-**任何一層上線第一件事都是在 [CLAIMS](CLAIMS.md) 登記自己那一格**（ROSTER 身份簿 11-13 隨 inbox 腳本退場）或在交接書裡寫明領地（同機子 agent）——我是誰、對誰回報、領地在哪、答得出什麼、答不出什麼；沒聲明就開工，別人只能用猜的畫邊界。
+**任何一層上線第一件事都是在 [CLAIMS](CLAIMS.md) 登記自己那一格**或在交接書裡寫明領地（同機子 agent）——我是誰、對誰回報、領地在哪、答得出什麼、答不出什麼；沒聲明就開工，別人只能用猜的畫邊界。
 
 **資源協調集中在調度者**：子層不得自取鎖，需要就發 `NEEDS-USER` 給調度者（見 [resources](../resources.md)）。
 
@@ -68,7 +68,7 @@
 
 ## 領地登記
 
-三張表（現役／保留給調度者／歷史）是**活狀態**，會隨每輪派線增減，11-13 起放在 **[CLAIMS.md](CLAIMS.md)**（照 [STRUCTURE](../../STRUCTURE.md) 膨脹即拆；本檔只留流程與連結）。登記、收線都改那一份。hackathon 各場的隊伍紀錄隨該工作流封存（11-14），不重抄。
+三張表（現役／保留給調度者／歷史）是**活狀態**，會隨每輪派線增減，放在 **[CLAIMS.md](CLAIMS.md)**（照 [STRUCTURE](../../STRUCTURE.md) 膨脹即拆；本檔只留流程與連結）。登記、收線都改那一份。
 
 ## 內容
 
@@ -83,5 +83,5 @@
 
 - 交接書目錄分三層：本層＝現役、`done/`＝已完成附證據、`superseded/`＝被後續決定推翻（不刪，見 [STRUCTURE](../../STRUCTURE.md) 的 archive 規則）。
 - 線要用獨佔資源 → 在交接書指名可拿哪個鎖（[resources](../resources.md)）。
-- 線回報與催件 → [inbox](../inbox.json)；卡在使用者 → 題目寄使用者專區（做法見 [aos-teams](aos-teams.md)「2. 問使用者」）；進度記在 [progress.json](../../progress.json)、標「等使用者」。
+- 線回報與催件 → [inbox](../inbox.json)；卡在使用者 → 照 [aos-teams](aos-teams.md)「2. 問使用者」；進度記在 [progress.json](../../progress.json)、標「等使用者」。
 - 為什麼這樣切線 → [decisions](../decisions.json)。

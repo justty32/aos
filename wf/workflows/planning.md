@@ -12,8 +12,8 @@ kernel 的 planning 管線（idea → roadmap → 詳規 → 執行）在本專�
 | **執行** | — | [feature-dev](feature-dev/README.md) |
 
 **何時用**：「記個想法」→ thinking；「接下來做什麼」→ `wf/progress.json`；「討論方案／寫動工計畫」→ 先查 thinking 的決定與 CONCEPTS／[NORMS](../../proto8/docs/NORMS.md)，別重想已定的。
-**何時不用**：只是要查清楚 → 只讀直接查、筆記寫進當天的 thinking（舊的 investigation 工作流 11-17 已封存）；拿一個明確假設去驗 → 直接跑、紀錄寫進 thinking（舊的 experiments 工作流 11-17 已封存）；多個 agent 各自試做 → 照 [dispatch/aos-teams](dispatch/aos-teams.md) 開隊（舊的 hackathon 工作流 11-14 已封存）。
+**何時不用**：只是要查清楚 → 只讀直接查、筆記寫進當天的 thinking；拿一個明確假設去驗 → 直接跑、紀錄寫進 thinking；多個 agent 各自試做 → 照 [dispatch/aos-teams](dispatch/aos-teams.md) 開隊。
 
 ## 交接
 
-- 為什麼選 A 不選 B → [decisions](decisions.json)（→ thinking 的決定）；卡在使用者一句話 → 新題寄使用者專區（`aos-user send`，見 [common/user.md](common/user.md)），進度記在 [progress.json](../progress.json)、標「等使用者」；跨 session → [progress.json](../progress.json)。
+- 為什麼選 A 不選 B → [decisions](decisions.json)（→ thinking 的決定）；卡在使用者一句話 → 新題當場問他，或由窗口 main/main、alt/main 寄他的信箱（見 [common/user.md](common/user.md)），進度記在 [progress.json](../progress.json)、標「等使用者」；跨 session → [progress.json](../progress.json)。

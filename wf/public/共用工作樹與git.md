@@ -5,15 +5,15 @@
 ## 同一個檔同一時間只給一條線：點名 commit 擋不住同檔裡別線的字
 
 - **放行前先讓各隊長交領地清單**（獨佔的檔、會跟別線撞的檔），調度者對過、把撞的檔指給唯一一條線再開工。
-- **同一個 clone 裡，別人的 `git commit` 會把你已 stage 的檔一起帶走**（隊長 `git add` 完、還沒 commit，同 clone 另一位一跑 `git commit` 就整包收進它的 commit、還推上去了）。有 commit-request 的機器不自己 `git add`／`git commit`（[AGENTS.md](../../AGENTS.md) 鐵律 3）；沒有的機器 stage 跟 commit 寫在同一個指令裡、中間不停，自己 commit 用 `git commit -F 訊息 -- <自己的路徑>`。
+- **同一個 clone 裡，別人的 `git commit` 會把你已 stage 的檔一起帶走**。有 commit-request 的機器不自己 `git add`／`git commit`（[AGENTS.md](../../AGENTS.md) 鐵律 3）；沒有的機器 stage 跟 commit 寫在同一個指令裡、中間不停，自己 commit 用 `git commit -F 訊息 -- <自己的路徑>`。
 - **`git commit -- <點名檔>` 擋不住同一個檔裡別線的字**：那個檔工作樹裡有別線還沒 commit 的改動，會整個一起進你的 commit。commit 前 `git diff -- <那些檔>` 逐段看是不是自己的。照樣絕不 `git add -A`。
-- **生成器掃的是整棵工作樹**：`index_gen`（含 `wf/knowledge/code-map/` 逐檔表）會把別線還沒 commit、但已 staged 的檔寫進生成物（別線 staged 的改名也被生成物的 commit 帶走過）；commit 生成物前看 diff，不是自己的列先不收。
+- **生成器掃的是整棵工作樹**：`index_gen`（含 `wf/knowledge/code-map/` 逐檔表）會把別線還沒 commit、但已 staged 的檔（含改名）寫進生成物；commit 生成物前看 diff，不是自己的列先不收。
 - **全套測試跑到一半別線在改檔**，結果反映的是當時的工作樹，不能當基準；當基準的那次在乾淨複本上跑（[testing](../workflows/testing.md#不碰跑著的樹)、[pitfalls「標準跑法」](pitfalls.md)）。
 - **工人偶爾漏 stage 改過的 md**：驗收要含 `git status --short | grep -v '^[MADR] '` → 0，並以明確路徑補 `git add`；走 commit-request 的把漏的檔補進 `submit --files`，不 `git add`。
 
 ## 多人同一棵工作樹時不要 `git pull --rebase --autostash`
 
-它可能停在半截 rebase，把別人的未提交改動收進 autostash（有 agent 的改動一度消失）。只 `add` 自己的檔。
+它可能停在半截 rebase，把別人的未提交改動收進 autostash，看起來像消失。只 `add` 自己的檔。
 
 ## 整檔改寫用單一 Update 操作，不要拆成 Delete＋Add
 

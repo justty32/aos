@@ -8,16 +8,14 @@
 
 用到才掛、做完就收；不佔位子，沒有地盤與筆記。
 
-**現況：公司 WSL 11-23 下午第一次掛起來、做完一張蒐集單。** `eca-aos` 掛了 `eca-aos-sol-1`（agent-fsm 範本蓋上 wf 配給包 `gather`，腦 `sol` 加 `reasoning_effort: high`），派它盤點三組檔裡的「部長」：15:45 送任務書、15:55 回 DONE，24 處、11 個檔，跟 eca-aos 自己數的一樣。細節在 [eca-aos 筆記](../../ws/eca-aos/notes.md)。
+掛法：agent-fsm 範本蓋上 wf 配給包（例：蒐集用 `gather`），腦 `sol` 加 `reasoning_effort: high`。掛之前要通的四關：
 
-之前卡的四關現在的樣子：
-
-1. 真模型端點：通（核心程式位子 11-23 實測 4000 埠有在聽、gpt 有回話）。
-2. 端點包的名字：配給包改成 `sol` 加 `reasoning_effort`（`e66a68095`），跟 llm kernel 範本一致。
+1. 真模型端點：本地 4000 埠要有在聽、gpt 要有回話。
+2. 端點包的名字：配給包用 `sol` 加 `reasoning_effort`，跟 llm kernel 範本一致。
 3. `AOS_LLM_KERNEL`：不用抄配給包的 `.env`，由掛的人那邊（上層 daemon 那一列）傳下來。
-4. 掛的人要有 `subagent`、`agent_def` 兩支工具：`eca-aos` 用 `self_tools add` 自己加了（`{"$env":"AOS_HOME","$path":"/lib/tools/agent/subagent"}`，`agent_def` 同理）。
+4. 掛的人要有 `subagent`、`agent_def` 兩支工具：沒有就用 `self_tools add` 自己加（`{"$env":"AOS_HOME","$path":"/lib/tools/agent/subagent"}`，`agent_def` 同理）。
 
-實際掛一次學到的：
+掛的時候要知道的：
 
 - 一張小蒐集單約 10 分鐘（高強度的 gpt 每問一次腦一到三分鐘），比 sonnet 的 Claude 子 agent 慢；適合不急、可以放著跑的單。
 - 任務書要寫知識庫的絕對路徑（配給包的 system 只說「任務書給的知識庫」）。
@@ -45,7 +43,7 @@
 
 - **可以讀**：任務書點名的路徑、知識庫。
 - **可以寫**：只有自己的工作區。這條只靠配給包的 system 文字，沒有 hook 擋（kits「已知限制」）；包裡關掉了改自己的工具，但那仍不是牆。
-- **工作區放哪**〔提案，11-23 試過可行〕：放掛的人地盤的 `temp/<agent 名>/`（不進 git），要留的結果由掛的人搬出來。
+- **工作區放哪**〔提案，試過可行〕：放掛的人地盤的 `temp/<agent 名>/`（不進 git），要留的結果由掛的人搬出來。
 - 活樹、git、刪檔的禁令在配給包的站台層 `site.txt`。
 
 ## 交接

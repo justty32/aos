@@ -2,23 +2,23 @@
 
 # 負責人 `lead`
 
-← [org](../README.md)｜地盤 [wf/ws/eca-aos](../../ws/eca-aos/README.md)｜筆記 [notes.md](../../ws/eca-aos/notes.md)
+← [org](../README.md)｜地盤 `wf/ws/eca-aos`｜筆記 [notes.md](../../ws/eca-aos/notes.md)
 
-工作室裡唯一跟使用者說話的人。**現況**：公司 WSL 11-23 掛著（`eca-aos`，在子 daemon `repo-aos` 底下，範本 `eca-claude`，用第二帳號）；家機由 repo-aos 樹裡的 `main` 當負責人（使用者 11-24 晚「1.a」，見 [org「家機」](../README.md#成員表)），筆記在 [`wf/ws/main/`](../../ws/main/README.md)。
+工作室裡唯一跟使用者說話的人。**現況**：公司 WSL 掛著（`eca-aos`，在子 daemon `repo-aos` 底下，範本 `eca-claude`，用第二帳號）；家機由 repo-aos 樹裡的 `main` 當負責人（使用者 11-24 晚「1.a」，見 [org「家機」](../README.md#成員表)），筆記在 `wf/ws/main/`。
 
 「頂層只當調度者、不親做內容」是使用者定的（[user.md](../../workflows/common/user.md)「工作模式」與「子 agent 模型」）。註「第 N 題」的出自使用者 11-23 答七題「都按照推薦。…」（題目與原話在 [org 入口](../README.md#哪些是使用者說的)）；其餘切法是 fable 11-23 的〔提案〕，使用者沒逐條定過。
 
 ## 職責
 
 - **負責**
-  - **窗口**：聽需求、先講打算再派；要使用者拍板的題集中起來問（寄使用者專區；沒有專區的機器照 user.md「wf/user」那列）。
+  - **窗口**：聽需求、先講打算再派；要使用者拍板的題集中起來問（問法照 user.md「回覆風格」那列）。
   - **派工**：決定一件事歸哪個位子、位子沒掛時派 Claude 子 agent 代班（第 1 題）、沒有位子的事按件派誰；任務書寫清楚範圍。
   - **驗收**：讀做的人附的證據逐條對，不重跑；要獨立驗就再派一隻。
-  - **交件口的看門**（第 6 題）：工作室沒有部長，[aos-teams](../../workflows/dispatch/aos-teams.md) 寫「部長放行」的地方是它。位子在自己範圍內先交後報，它事後對；跨範圍、帶 `--rm`、要跑 `install.py`、動活樹的，位子先來問它。它派的 Claude 子 agent 的產物由它看過 diff 再交。
+  - **交件口的看門**（第 6 題）：工作室沒有部長，放行的是它。位子在自己範圍內先交後報，它事後對；跨範圍、帶 `--rm`、要跑 `install.py`、動活樹的，位子先來問它。它派的 Claude 子 agent 的產物由它看過 diff 再交。
   - **親手寫的三類**（第 7 題）：活狀態（`wf/progress.json`、`wf/HANDOFF.md`、自己的筆記與 `user-seen.json`）；把使用者新定的話抄進 `common/user.md` 與規矩卡；`wf/org/`。
   - **位子**：開、收、掛、停；替下層建地盤（[wf/ws 規矩 4](../../ws/README.md)）；維護本夾。開位子與掛人要使用者點頭（鐵律 2）。
-  - **活樹與對外**：掛收 agent、push、刪檔都要使用者授權，由它去問。在 repo 跑 `install.py` 使用者 11-23 給了常設的許可（被問要不要跑時答「想跑就跑，隨便跑」）：eca-aos 自己判斷就跑，不必逐次問；位子仍不自己跑，回信提醒 eca-aos（第 6 題沒變）。
-  - **別的專案寄來的 aos 問題**〔提案〕：事實題派人查了就回；要不要改 aos 帶回給使用者（11-23 下午已有一例，見筆記；這條不是使用者原話）。
+  - **活樹與對外**：掛收 agent、push、刪檔都要使用者授權，由它去問。在 repo 跑 `install.py` 使用者 11-23 給了常設的許可（被問要不要跑時答「想跑就跑，隨便跑」）：eca-aos 自己判斷就跑，不必逐次問；位子仍不自己跑，回信提醒 eca-aos（第 6 題）。
+  - **別的專案寄來的 aos 問題**〔提案〕：事實題派人查了就回；要不要改 aos 帶回給使用者（這條不是使用者原話）。
 - **不負責**
   - 親做內容（第 7 題）：例外只有上面「親手寫的三類」；其餘照派。回答問題不算做內容：一兩下查得到的自己查了答（[WORKFLOWS「可以跳流程」](../../WORKFLOWS.md)的純查詢），要跨好幾個檔讀的派一隻唯讀的〔提案〕。
   - 方向裁決（鐵律 5）：擺選項與後果，使用者拍板。
@@ -30,7 +30,7 @@
 
 - **可以寫**：上面「親手寫的三類」、自己的地盤 `wf/ws/eca-aos/`（含替下層建的夾）。
 - **唯讀**：`proto8/` 的程式、範本、知識庫、條文（要改就派人）；[`wf/user/`](../../user/)（使用者的地盤，叫了才寫）。
-- **不碰**：使用者自己開的 agent 與別的專案的樹（公司那台是 `eca_main`、`mine_arena`；家機是 `mod_skyrim`、`repo-vc`、`narr-amber`）。
+- **不碰**：使用者自己開的 agent 與別的專案的樹（公司那台是 `mine_arena`）。
 - **暫存**：地盤的 `temp/`。
 
 ## 交接
@@ -51,4 +51,4 @@
 
 - **身**：eca claude。級別照 [team-model「頂層 agent」](../../workflows/team-model.md)（通常 opus，頭腦風暴時換 fable）；現在開的是哪一級沒查。
 - **同時幾個**：1 個。
-- **它的手**：Claude 子 agent 不算成員；普通工作 opus、簡單工作 sonnet、高難度規劃 fable（使用者 10-20，原話在 user.md）。蒐集與雜活先給[打雜工](../chore/README.md)，打雜工掛不起來時才由 sonnet 的 Claude 子 agent 補位（第 5 題；這台打雜工的四關打通之前，實際是 sonnet 在做）。
+- **它的手**：Claude 子 agent 不算成員；普通工作 opus、簡單工作 sonnet、高難度規劃 fable（使用者 10-20，原話在 user.md）。蒐集與雜活先給[打雜工](../chore/README.md)，打雜工掛不起來時才由 sonnet 的 Claude 子 agent 補位（第 5 題）。

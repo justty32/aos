@@ -2,11 +2,11 @@
 
 # 核心程式 `core`
 
-← [org](../README.md)｜地盤 [wf/ws/eca-aos/eca-aos-core](../../ws/eca-aos/eca-aos-core/README.md)｜筆記 [notes.md](../../ws/eca-aos/eca-aos-core/notes.md)
+← [org](../README.md)｜地盤 `wf/ws/eca-aos/eca-aos-core`｜筆記 `notes.md`
 
-使用者 11-23 答七題（逐字）：「都按照推薦。但py/cpp可以開了，這是aos本體程式庫，是重要對象。」（七題的表在 [org 入口](../README.md#哪些是使用者說的)）。推薦原本是不開、按件派，使用者改成開。註「第 N 題」的出自那張表；其餘切法是 eca-aos 11-23 寫這張卡時的〔提案〕。名字 `eca-aos-core` 是 eca-aos 照 `eca-aos-kb`、`eca-aos-templates` 的慣例取的，使用者沒定過。
+使用者 11-23 答七題（逐字）：「都按照推薦。但py/cpp可以開了，這是aos本體程式庫，是重要對象。」（七題的表在 [org 入口](../README.md#哪些是使用者說的)）。註「第 N 題」的出自那張表；其餘切法是 eca-aos 的〔提案〕。名字 `eca-aos-core` 是 eca-aos 照 `eca-aos-kb`、`eca-aos-templates` 的慣例取的，使用者沒定過。
 
-**現況**：11-23 新開，公司 WSL 沒掛過、筆記還沒人用過。有活才掛；沒掛時由負責人派 Claude 子 agent 代班，代班先讀這張卡與筆記，收工前把學到的寫回筆記（第 1 題）。
+**現況**：公司 WSL 沒掛過。有活才掛；沒掛時由負責人派 Claude 子 agent 代班，代班先讀這張卡與筆記，收工前把學到的寫回筆記（第 1 題）。
 
 ## 職責
 

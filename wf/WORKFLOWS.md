@@ -21,12 +21,12 @@
 | 「環境怎麼裝」「fresh clone 後要做什麼」「指令是什麼」 | **dev-env** | [workflows/dev-env.md](workflows/dev-env.md) |
 | 「這段程式在哪 / 哪個檔負責什麼」 | **code map** | [wf/knowledge/code-map.json](knowledge/code-map.json) |
 
-**已封存、沒有入口的**（舊入口 11-17 集中收進 `wf/workflows/archive/`，不留指標頁，使用者 11-17 待裁網頁 wf-4 a）：
-- ideas、spec（使用者 11-14 專區答「oldentry:archive」，reply cee70afc742361ba）→ 構想寫 [proto8/docs/CONCEPTS.md](../proto8/docs/CONCEPTS.md)，規格寫 [NORMS](../proto8/docs/NORMS.md)／[CONVENTION](../proto8/docs/CONVENTION.md)，討論紀錄寫 [thinking/](../thinking/README.md)。
+**已停用、沒有入口的**（不留指標頁，使用者 11-17 待裁網頁 wf-4 a）：
+- ideas、spec（使用者 11-14「oldentry:archive」）→ 構想寫 [proto8/docs/CONCEPTS.md](../proto8/docs/CONCEPTS.md)，規格寫 [NORMS](../proto8/docs/NORMS.md)／[CONVENTION](../proto8/docs/CONVENTION.md)，討論紀錄寫 [thinking/](../thinking/README.md)。
 - roadmap →「接下來做什麼」看 [progress.json](progress.json)（open 進度與下一步）。
-- workshop、hackathon（11-14 封存）→ 要再辦得照現在的隊形（[dispatch](workflows/dispatch/README.md)）重寫。
-- experiments、investigation、digest（11-17 封存）→ 要驗假設就直接跑、只讀就直接查，紀錄與筆記寫進 thinking。
-- decide-page（11-14 停用）→ 要使用者裁的題寄使用者專區，見 [dispatch/aos-teams](workflows/dispatch/aos-teams.md) 第 2 件。
+- workshop、hackathon → 要再辦得照現在的隊形（[dispatch](workflows/dispatch/README.md)）重寫。
+- experiments、investigation、digest → 要驗假設就直接跑、只讀就直接查，紀錄與筆記寫進 thinking。
+- decide-page → 要使用者裁的題當場問他或由窗口寄他的信箱，見 [dispatch/aos-teams](workflows/dispatch/aos-teams.md) 第 2 件。
 
 ### kernel 內建
 
@@ -40,7 +40,7 @@
 | 「對 aos 本身有改進意見」「這個 aos 設計不好用」 | **advices**（對 aos 的意見，精簡成三個小檔） | [advices/README.md](advices/README.md) |
 | 「派 fsm 隊員要配什麼 system、工具、權限」 | **kits**（配給包） | [workflows/dispatch/kits/README.md](workflows/dispatch/kits/README.md)（隊長流程 [card](workflows/dispatch/kits/card.md)） |
 | 「交件」「commit」 | **commit-request**（交件排隊，鐵律 3） | [aos-teams/07](workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)（`wf/tools/commit-request` 的 claim／submit） |
-| 「要問使用者」「這題要他拍板」 | **使用者專區**（`aos-user send --kind decide`） | [common/user.md](workflows/common/user.md)「回覆風格」 |
+| 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就由窗口 main/main、alt/main 寄他的信箱） | [common/user.md](workflows/common/user.md)「回覆風格」 |
 
 ### multi-agent flavor
 
@@ -50,7 +50,7 @@
 | 「寄信給 X」「請別資料夾的 agent 做 Y」「回報做完了 / 卡住了」 | **inbox（寄信）** | [workflows/inbox.json](workflows/inbox.json)（信的格式與 STATUS 在它的 `local/letter_format`）|
 | 「把這件事切成幾條線派出去」「開一隊去做」「寫交接書」「收線」 | **dispatch** | [workflows/dispatch/README.md](workflows/dispatch/README.md) |
 | 「派 agent 時要它讀什麼規矩」 | **規矩卡**（使用者 11-17 待裁網頁 wf-6 a） | [workflows/common/rules-card.md](workflows/common/rules-card.md) |
-| 「這件事歸誰」「做完交給誰」「要開／收一個位子」「掛打雜工」 | **org**（eca-aos 這邊的工作室分工；11-23 第一版，標〔提案〕的等使用者定） | [org/README.md](org/README.md) |
+| 「這件事歸誰」「做完交給誰」「要開／收一個位子」「掛打雜工」 | **org**（proto8 那一代 eca-aos 這邊的工作室分工；標〔提案〕的等使用者定） | [org/README.md](org/README.md) |
 | 「要開團隊」「這層派哪級模型」「怎麼分角色」 | **team-model** | [workflows/team-model.md](workflows/team-model.md) |
 | 「我要用螢幕 / 鍵鼠」「誰在佔著主工作樹」「誰在佔資源」 | **resources** | [workflows/resources.md](workflows/resources.md) |
 
@@ -62,12 +62,12 @@
 
 ## 跨工作流的活狀態（只列 open，完成即刪）
 
-兩軸：信、進度（使用者 11-18 選項框「併進進度檔後退場 (Recommended)」，待使用者併進進度；每軸一處是 11-17 待裁網頁 wf-2 a）：
+兩軸：信、進度（每軸一處，使用者 11-17 待裁網頁 wf-2 a；等使用者的併進進度，11-18 選項框「併進進度檔後退場 (Recommended)」）：
 
 | 在等誰 | 記哪裡 |
 |--------|--------|
-| 等**使用者**做 / 驗證 / 決定 | [progress.json](progress.json) 一條、status 寫「等使用者」；有使用者專區的機器，新題照舊寄專區（`aos-user send`，見 [common/user.md](workflows/common/user.md)） |
-| 等**同 repo 另一個 session / fork**、或我自己還沒做完的 | [progress.json](progress.json) 一條 open（11-18 從 `SESSION-LOG.md` 轉成 json，使用者 11-17 待裁網頁 wf-3、wf-3b a） |
+| 等**使用者**做 / 驗證 / 決定 | [progress.json](progress.json) 一條、status 寫「等使用者」；新題當場問他，或由窗口 main/main、alt/main 寄他的信箱（見 [common/user.md](workflows/common/user.md)） |
+| 等**同 repo 另一個 session / fork**、或我自己還沒做完的 | [progress.json](progress.json) 一條 open（使用者 11-17 待裁網頁 wf-3、wf-3b a） |
 | 等**別資料夾的 agent** | 信件軸：樹內走 aos 信箱，樹外專案的放信處 [`wf/inbox/`](inbox/)，使用方式 [workflows/inbox.json](workflows/inbox.json) |
 
-導覽：[thinking](../thinking/README.md)、[CONCEPTS](../proto8/docs/CONCEPTS.md)、[NORMS](../proto8/docs/NORMS.md)；停在半路的見 [restart](../thinking/2026-10/11/restart/README.md) §4（原在進度檔末，11-18 搬來）。
+導覽：[thinking](../thinking/README.md)、[CONCEPTS](../proto8/docs/CONCEPTS.md)、[NORMS](../proto8/docs/NORMS.md)；停在半路的見 [restart](../thinking/2026-10/11/restart/README.md) §4。

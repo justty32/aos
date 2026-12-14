@@ -2,7 +2,7 @@
 
 ← [入口](../aos-teams.md)｜下一份 [02-指令沙箱與試玩](02-指令沙箱與試玩.md)
 
-隊形與權限邊界是跨機通用的，在[入口](../aos-teams.md)；這裡只記公司這台特有的。**這台有一棵使用者在用的樹（`~/aos-home`）、頂層 session 是樹裡的 `repo-aos`**：現況與任務書必貼的硬規則在 [06](06-公司WSL活樹與任務書硬規則.md)。
+隊形與權限邊界是跨機通用的，在[入口](../aos-teams.md)；這裡只記公司這台特有的。活樹現況與任務書必貼的硬規則在 [06](06-公司WSL活樹與任務書硬規則.md)。
 
 ## WSL 的 claude：另一個帳號
 
@@ -40,19 +40,19 @@ cat /proc/loadavg; grep MemAvailable /proc/meminfo; pgrep -fc '(^|/)claude -p'
 >
 > 上午：「那幾個高loading是我在處理公司的事情，很重要，別動。」
 
-**以下是全機 agent CLI 程序合計，不是每條線的額度。**數字是 11-06 用 codex、claude 兩種 CLI 量的（當時的隊員）；現在會佔 CLI 程序的是各線的 eca 與另開的 `claude -p`。sol 的 agent-fsm 身不是 CLI 程序（家機實測很小，見 [sol-crew「rlimit 實測與腦額度」](../../../public/sol-crew.md)），在這台還沒量過。
+**以下是全機 agent CLI 程序合計，不是每條線的額度。**會佔 CLI 程序的是各線的 eca 與另開的 `claude -p`；claude 長時間大量並開沒驗證過。sol 的 agent-fsm 身不是 CLI 程序（家機實測很小，見 [sol-crew「rlimit 實測與腦額度」](../../../public/sol-crew.md)），在這台還沒量過。
 
-- **使用者在做事：最多 3 個；不確定有沒有在忙，也用 3 個。**依 09:48～14:30 混合工作窗：3～4 個的 79 筆樣本，load p95 7.93、Windows CPU p95 87.91%；0 個時 load 也曾 11.15。3 是保守暫定，不能把公司工作的高載怪給 agent。
-- **使用者明說閒著：最多 8 個（11-07 使用者裁定 sol 審查 #32）。**15:48:25～15:54:34 的 6 個共 7 筆，load 最高 2.44；15:49:57～15:58:40 的 7～8 個共 14 筆，load 中位／p95／最高 2.52／2.98／3.02、Windows CPU 最高 56.90%，WSL／Windows 可用最低 11.80／3.42 GiB。14 筆全是 codex，其中 15:55 後只有 8 筆；長時間與 claude 大量並開未驗證。**超過 8 個不訂上限：資料不足**。每 CLI 約 300 MiB 是粗估，不能據此推上限。
-- **有 C++ 建置：CLI 暫定最多 2 個，建置一次一個、`-j2`。**用 `flock /tmp/aos-build.lock nice -n 15 python3 install.py -j 2`（只重編一支：`flock /tmp/aos-build.lock nice -n 15 make -C <proto8>/cpp -j2 BINDIR=<proto8>/bin aos-exec`）。11:23～11:28、11:32～11:37 疑似建置窗共 20 筆，load p95／最高 8.55／8.71、Windows CPU p95／最高 93.44／98.35%。CSV 無命令起迄；2 個加建置的餘裕未獨立驗證。在哪裡編照 [06](06-公司WSL活樹與任務書硬規則.md) 硬規則第 5 條（不在 repo 裡 build）。
-- **`git gc`、全庫大正則搜尋也當重操作：`nice -n 15`、一次一個，與建置共用同一把鎖，不能重疊；搜尋先限路徑、範圍。**14:33～14:44 只有 2～4 個 CLI，load 仍曾 9.34、Windows CPU 在 14:30～15:55 最高 98.52%；CSV 只能確認高載，不能認定命令。重操作併發資料不足，暫定 1。
+- **使用者在做事：最多 3 個；不確定有沒有在忙，也用 3 個。**3 是保守暫定，不能把公司工作的高載怪給 agent。
+- **使用者明說閒著：最多 8 個（11-07 使用者裁定 sol 審查 #32）；超過 8 個不訂上限：資料不足。**每 CLI 約 300 MiB 是粗估，不能據此推上限。
+- **有 C++ 建置：CLI 暫定最多 2 個，建置一次一個、`-j2`。**用 `flock /tmp/aos-build.lock nice -n 15 python3 install.py -j 2`（只重編一支：`flock /tmp/aos-build.lock nice -n 15 make -C <proto8>/cpp -j2 BINDIR=<proto8>/bin aos-exec`）。2 個加建置的餘裕未獨立驗證。在哪裡編照 [06](06-公司WSL活樹與任務書硬規則.md) 硬規則第 5 條（不在 repo 裡 build）。
+- **`git gc`、全庫大正則搜尋也當重操作：`nice -n 15`、一次一個，與建置共用同一把鎖，不能重疊；搜尋先限路徑、範圍。**重操作併發資料不足，暫定 1。
 
 **警報與處理（保守暫定，不是實測失速點）：**
 
-- **load：做事／狀態未知時＞6.5，閒著時＞8，就停止加開、延後 agent 重操作。**前者沿用留餘裕門檻；後者沿用 14:30 放寬值（這台 WSL 8 核），今天 7～8 個輕工作最高僅 3.02。高 load 可能是公司工作，**不動使用者程序**。
-- **記憶體：WSL 或 Windows 任一可用＜3 GiB 就警報、停止加開。**Windows 換算為＜3072 MiB；今天 WSL 最低仍有 11.60 GiB，Windows 卻到 1.24 GiB（10:33:56），不能只看 WSL。Windows 3 GiB 是保守餘裕；WSL 3 GiB 今天沒碰到，資料不足，沿用暫定。
+- **load：做事／狀態未知時＞6.5，閒著時＞8，就停止加開、延後 agent 重操作。**這台 WSL 8 核。高 load 可能是公司工作，**不動使用者程序**。
+- **記憶體：WSL 或 Windows 任一可用＜3 GiB 就警報、停止加開。**Windows 換算為＜3072 MiB；不能只看 WSL（11-06 Windows 曾到 1.24 GiB）。兩邊的 3 GiB 都是保守暫定。
 - **Windows CPU＞95% 連續 3 筆也停止加開；CLI 超過當時 3／8（建置時 2）的上限就收斂。**回到門檻內再逐個開；不自動砍程序。
 
-資料：`/mnt/c/Users/WG-Guanyu/aos-perf/{wsl,win}-2026-11-06.csv`；排除早期計數異常，取 08:39:16～16:25（WSL 918 筆、Windows 933 筆）。09:48～14:30 是混合窗，午間狀態未知；閒著依 14:30／15:55 原話判定。CPU 用 Windows 整機值，WSL 的 CLI CPU 是生命週期平均加總，不能當瞬時 CPU。完整分析：本機 `/tmp/teamPerf/analysis.md`。
+資料：`/mnt/c/Users/WG-Guanyu/aos-perf/{wsl,win}-2026-11-06.csv`。CPU 看 Windows 整機值；WSL 的 CLI CPU 是生命週期平均加總，不能當瞬時 CPU。
 
 **保險絲：之後跑高佔用工作時再做。**使用者 11-06 原話「除此之外你看看要不要設立一個保險絲，在佔用達到95%的時候砍掉東西。現在先不用，因為老實說單跑agent做文字處理，不太可能達到這種狀況。等之後我們有要跑高占用的東西的時候再來做」。

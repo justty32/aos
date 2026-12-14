@@ -14,8 +14,14 @@
  "model-notes.md": {
   "description": "wf/public/model-notes — 模型使用心得"
  },
+ "patch-and-commit": {
+  "description": "分檔夾：wf/public/patch-and-commit — 搬回 main、驗收全套、commit-request 的坑、放行與封存"
+ },
  "patch-and-commit.md": {
   "description": "wf/public/patch-and-commit — 搬回 main、驗收全套、commit-request 的坑、放行與封存"
+ },
+ "pitfalls": {
+  "description": "分檔夾：wf/public/pitfalls — 踩坑與解法：隊長的 shell、建置與乾淨複本"
  },
  "pitfalls.md": {
   "description": "wf/public/pitfalls — 踩坑與解法：隊長的 shell、建置與乾淨複本"
@@ -33,10 +39,7 @@
   "description": "wf/public/tools — 公用小工具"
  },
  "user-zone-mail.md": {
-  "description": "wf/public/user-zone-mail — 經使用者專區寄信、讀回信、照授權動手"
- },
- "入庫紀錄.md": {
-  "description": "wf/public/入庫紀錄 — 已封存（指標頁）"
+  "description": "wf/public/user-zone-mail — 問使用者的題目怎麼寫、讀回答、照授權動手"
  },
  "共用工作樹與git.md": {
   "description": "wf/public/共用工作樹與git — 好幾條線同一棵工作樹：同檔只給一條線、別 autostash、整檔改寫不拆刪加、合併後才刪分支、worktree 起點"
@@ -63,7 +66,7 @@
   "description": "wf/public/活樹旁邊 — 哪些改動活樹當下就吃到（install.py、knowledge、frontend）、那種檔怎麼換、唯讀查看的界線、換樹當晚"
  },
  "派線與任務書.md": {
-  "description": "wf/public/派線與任務書 — 派線前預掃、任務書要明講的事、禁區寫成唯一准用的做法、截止點、舊東西怎麼用、codex 年代的坑"
+  "description": "wf/public/派線與任務書 — 派線前預掃、任務書要明講的事、禁區寫成唯一准用的做法、截止點、舊東西怎麼用、codex 隊員的坑"
  },
  "發佈前檢查.md": {
   "description": "wf/public/發佈前檢查 — 要給外人看的東西，交出去前怎麼自己驗"

@@ -11,7 +11,7 @@ opus eca 隊長掛 agent-fsm sol（LiteLLM 的 `sol`，`reasoning_effort` high�
 3. **寫明「讀完必讀，同一個回合就動手」**：不寫的話，sol 第一回合可能只把必讀重點列成表就結束，隊長空等（[等隊員與讀信](等隊員與讀信.md)）。
 4. **檔案在它腳下被別線改掉時它會停下來問**，是好事。回它「只用現在的版本，行號重抓」。
 5. **隊長不在同一回合等 sol**：`subagent say` 後結束回合，用 `clock_register` 叫醒自己再看；Claude Code 隊長也可以背景跑 [tools/waitdone](tools/waitdone/README.md)。
-6. **交回的東西自己再讀一遍碼**：例如寄信漏了 `--from`（寄件人變成使用者名），測試沒抓到，是隊長讀碼才發現。
+6. **交回的東西自己再讀一遍碼**：測試抓不到的錯（例：寄信漏了 `--from`，寄件人變成使用者名）要讀碼才看得出。
 
 ## sol 施工員的任務書：五句寫死，驗收只要讀 diff、重跑新測試
 
@@ -21,7 +21,6 @@ opus eca 隊長掛 agent-fsm sol（LiteLLM 的 `sol`，`reasoning_effort` high�
 
 - **先看角色**：使用者 11-14 裁「按角色分」。本節給**施工的** sol；蒐集員、審稿員只讀知識庫入口加站台層、任務書不附必讀清單，照 [kits](../workflows/dispatch/kits/README.md) 與 [card 第 3 步](../workflows/dispatch/kits/card.md)（產品版看包在 `proto8/templates/agents/kits/`）。
 - sol 很聽話：system 寫「先讀」，它照順序全讀才讀程式；要它在答案末行自報讀了哪幾份，自報跟 history.jsonl 對得上。
-- 代價：每隻多約 5 萬 prompt token（必讀 7 份）。沒給清單的對照組在同一組規矩題也全對；清單換來的是路線固定、出處一致。
 - **做法**：system 放清單，要它末行自報讀了哪幾份。純蒐集的小雜活照 [aos-teams 入口「讀規矩」](../workflows/dispatch/aos-teams.md)（簡單工作與雜活可免讀），在任務書寫明可免讀或略讀（max_lines），不必改定義。
 
 ## sol 被 [aos] guard 誤擋：隊長代跑唯讀搜尋，結果寫成檔交它
@@ -35,7 +34,7 @@ sol 的 shell 有 guard，擋字面含 `rm`、`kill`、`aos-*` 等的指令。gu
 
 ## 掛法的幾個坑
 
-- **沒帶 `AOS_LLM_KERNEL`**：第一個 brain call 就 `LlmKernelMissing`。改成 `~/aos-home` 一套的機器（公司那台 11-23 起），這個值由上層 daemon 那一列傳下來，[kits/gather](../workflows/dispatch/kits/README.md) 裡沒有 `.env`（11-23 刪了）；還沒改的機器，掛的人自己在定義夾放一份 `.env` 帶它，或 `subagent add` 的 `envs` 帶 `{"AOS_LLM_KERNEL": "<llm kernel 的 stack>"}`（見 [03-換機](../workflows/dev-env/03-換機.md)）。
+- **沒帶 `AOS_LLM_KERNEL`**：第一個 brain call 就 `LlmKernelMissing`。這個值由上層 daemon 那一列傳下來，[kits/gather](../workflows/dispatch/kits/README.md) 裡沒有 `.env`；沒傳下來時，掛的人自己在定義夾放一份 `.env` 帶它，或 `subagent add` 的 `envs` 帶 `{"AOS_LLM_KERNEL": "<llm kernel 的 stack>"}`（見 [03-換機](../workflows/dev-env/03-換機.md)）。
 - **要開 headless Chrome 的隊員不能設 `mem_mb`**：AS 上限讓 Chrome 起不來，改用 `limits {"files":4096}`。
 - **停下來的訊息措辭會改變行為**：hook 訊息寫 `Stop and report this as BLOCKED`，sol 就把整份工作丟掉。要接進流程的訊息，接線前拿真 sol 試一次。
 - **借別線的假 agent 腳本先看信的格式**：例 `aos-agent say` 的信是 `{"body":{"role","content"}}`，照 `m["content"]` 讀會 `KeyError`。
@@ -54,11 +53,11 @@ sol 的 shell 有 guard，擋字面含 `rm`、`kill`、`aos-*` 等的指令。gu
 - 建議範圍 mem_mb 1024～2048、files 256～4096（預設 `{"mem_mb":1024,"files":256}`），`procs` 別設。
 - subagent 的父程序是 daemon、不是掛它的 eca：對 eca 下 prlimit 不會傳下去，要在 add 時帶 `limits`。對跑著的 aos-loop 下 prlimit 馬上生效，之後每格新起的子程序都繼承。
 - 腦額度：每隻 sol 一份 llm kernel 的 `budget.senders`，key 是 sol 的 stack 路徑；用光被拒 `BudgetMissing`。窗是 `all`（永不重置）時直接 BLOCKED 停下，要調高額度再叫起來（窗怎麼分見知識庫 `aos/brain.md#/Priority and budgets`）。
-- **暫存 llm kernel 的日額會讓整隊一起停**：自己暫存樹起的 kernel，sol 那包端點（11-14 那時叫 sol-high）有每日 `max_calls`（例 600），幾隻 sol 同一天用完就全部 `BudgetMissing … reached in this window (day)`。kernel 每輪重讀 kernel.json，改了數字 `ctl start` 就能繼續，不用重起 kernel；正在答的那則會丟掉，要重新 say 一次。
+- **暫存 llm kernel 的日額會讓整隊一起停**：自己暫存樹起的 kernel，sol 那包端點有每日 `max_calls`（例 600），幾隻 sol 同一天用完就全部 `BudgetMissing … reached in this window (day)`。kernel 每輪重讀 kernel.json，改了數字 `ctl start` 就能繼續，不用重起 kernel；正在答的那則會丟掉，要重新 say 一次。
 
 ## sol 排隊很慢：小題隊長自己讀，大盤點或大施工改派 Claude 子 agent
 
-llm kernel 的 sol 名額全體共用（11-14 那時是舊樹 llm-gpt 的 sol-high，只有兩三個），十幾條線同時派 sol 時，開工半小時只寫幾百位元組、蒐集員近一小時沒交稿都會發生。
+llm kernel 的 sol 名額全體共用，十幾條線同時派 sol 時，開工半小時只寫幾百位元組、蒐集員近一小時沒交稿都會發生。
 
 1. 先判斷是不是卡住：看 sol 的 history，只有十幾行、沒有改動，就是在排隊。
 2. 小題目不必等蒐集：隊長自己讀關鍵六七個檔把設計寫出來，把蒐集員停掉、名額讓給施工員。

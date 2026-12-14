@@ -2,8 +2,6 @@
 
 ← [team-model](../team-model.md)｜涵蓋：二、聰明度分級（總分）、三、token 消耗速度
 
-本頁由 [`../team-model.md`](../team-model.md) 拆出。
-
 ## 二、聰明度分級（總分）
 
 **這是使用者定的總分**（2026-08-30，原話「我這邊定下來的是總分，之後我們慢慢會有更詳細的分類分級」），所以留一欄給用途細分。分級以 **Claude 的收費與聰明度為基準**，往下補級很正常。
@@ -23,7 +21,7 @@
 | C | `gpt-reserve`、`gpt-5.5` | 使用者 10-09 確認 |
 | D | Haiku、`gpt-6-luna` | 使用者 10-09 確認 |
 
-使用者 11-06：「然後gpt那邊改sol吧，astra主要在於圖像、創意這塊有能力增長，但一般工作上sol也能達到差不多的等級，但價格僅1/3。」——所以級別不動，gpt 系一般工作（寫碼、審查、調查）一律 sol，astra 只在圖像、創意類才派。**11-14 起本專案蒐集和施工不用 terra、不走 codex CLI**（使用者「不要terra，盡量用sol，把sol作爲sonnet來用」「不要走codex」）：簡單工作也給 sol，sol 走不通由 Claude 子 agent 補位（普通 opus、簡單 sonnet），見 [dispatch/aos-teams](../dispatch/aos-teams.md)。（11-06 當時的寫法是「codex 一般工作一律 `gpt-6.1-sol`、簡單工作 `gpt-5.6-terra`」。）
+使用者 11-06：「然後gpt那邊改sol吧，astra主要在於圖像、創意這塊有能力增長，但一般工作上sol也能達到差不多的等級，但價格僅1/3。」——所以級別不動，gpt 系一般工作（寫碼、審查、調查）一律 sol，astra 只在圖像、創意類才派。**本專案蒐集和施工不用 terra、不走 codex CLI**（使用者 11-14「不要terra，盡量用sol，把sol作爲sonnet來用」「不要走codex」）：簡單工作也給 sol，sol 走不通由 Claude 子 agent 補位（普通 opus、簡單 sonnet），見 [dispatch/aos-teams](../dispatch/aos-teams.md)。
 
 現用版本：Fable 5.2、Opus 5.5、Sonnet 5.5，級別沿用。使用者 10-09 確認的各列依據 [probe](probe-2026-10-09.json)（一題一次）。
 

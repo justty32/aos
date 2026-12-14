@@ -2,9 +2,9 @@
 
 # 知識庫 `kb`
 
-← [org](../README.md)｜地盤 [wf/ws/eca-aos/eca-aos-kb](../../ws/eca-aos/eca-aos-kb/README.md)｜筆記 [notes.md](../../ws/eca-aos/eca-aos-kb/notes.md)
+← [org](../README.md)｜地盤 `wf/ws/eca-aos/eca-aos-kb`｜筆記 `notes.md`
 
-**現況**：公司 WSL 11-23 沒掛；地盤與筆記在（11-22 在家機做過知識庫跟上範本瘦身、拿掉日期標記、回饋四題的提案）。有活才掛；沒掛時由負責人派 Claude 子 agent 代班，代班先讀這張卡與筆記，收工前把學到的寫回筆記（第 1 題）。
+**現況**：公司 WSL 沒掛；地盤與筆記在。有活才掛；沒掛時由負責人派 Claude 子 agent 代班，代班先讀這張卡與筆記，收工前把學到的寫回筆記（第 1 題）。
 
 七題蓋到的註題號（使用者 11-23 答七題「都按照推薦。…」，原話在 [org 入口](../README.md#哪些是使用者說的)）；其餘範圍與做法是 fable 11-23 取自這個位子的地盤與筆記，標〔提案〕的是 fable 自己加的。
 
@@ -45,6 +45,6 @@
 
 ## 模型
 
-- **身**：eca claude（範本 `eca-claude`）。級別：知識庫是所有 agent 讀的正本，不當簡單工作派 sonnet〔提案〕；11-22 在家機開的是哪一級沒查到。
+- **身**：eca claude（範本 `eca-claude`）。級別：知識庫是所有 agent 讀的正本，不當簡單工作派 sonnet〔提案〕。
 - **同時幾個**：1 個（同一頁不能兩個人寫）。
 - 蒐集與雜活可以自己開 Claude 子 agent，或掛[打雜工](../chore/README.md)。

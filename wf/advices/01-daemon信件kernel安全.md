@@ -4,12 +4,12 @@ AI 對 aos 的 daemon、信件、kernel 與額度、安全這幾塊還沒做的�
 
 ← [advices](README.md)｜下一份 [02-範本工具知識庫](02-範本工具知識庫.md)
 
-出處的檔都在 `wf/advices/archive/`，「」裡是原條標題的開頭。沒標「沒查證」的，11-17 對 HEAD 615180ad9 查過還沒做。
+括號裡是出處的檔名，「」裡是原條標題的開頭。沒標「沒查證」的，11-17 對 HEAD 615180ad9 查過還沒做。
 
 ## 安全
 
 - daemon 起 proc 把整份環境往下傳，API key 進每個 proc：改環境白名單，模型的 key 由定義或 env_file 明給；另做只印變數名的 aos-env；暫存 stack 用 umask 077。（安全.md「原型把整份環境寫進檔」）
-- exec.json、loop.json 每次重寫用 0666 開檔，envs 裡的 key 變 644 明文：加 0600 的祕密模式，或 envs 只存 env_file 路徑。11-17 另一條線在給 files.cpp 加 mode，做完要再核。（安全.md「exec.json、loop.json 每次重寫都是 0666」）
+- exec.json、loop.json 每次重寫用 0666 開檔，envs 裡的 key 變 644 明文：加 0600 的祕密模式，或 envs 只存 env_file 路徑；files.cpp 加 mode 的改動要再核。（安全.md「exec.json、loop.json 每次重寫都是 0666」）
 - aos-daemon 的 adopt 讀不到 `/proc/<pid>/environ` 就當成自己的，換 uid 會收養錯：改比 `/proc/<pid>/status` 的 Uid。（daemon與行程.md「daemon 靠 /proc/<pid>/environ 認自己的行程」）
 - 一信一夾：跨 uid 後寄件人能鎖信、收件人能改信。使用者在 Q10 選了一信一檔，還沒施工；同時把 Python 端讀信收成共用的 read_letter，aos-post 加「take 指定的一封」。（信件與溝通.md「信件一封一個夾」「各元件各自寫死 letter.json」「aos-post 沒有認領指定的一封」）
 - aos-share reset 沒防呆：擋 `/`、HOME、活樹根，參數前加 `--`，setfacl 失敗也跑完其餘步驟再彙總退出碼。（安全.md「aos-share reset 沒有防呆」）
@@ -19,7 +19,7 @@ AI 對 aos 的 daemon、信件、kernel 與額度、安全這幾塊還沒做的�
 
 - eca 已寫出 result，`claude -p` 卻因背景工作不退出，aos 當這輪還在跑、被 kill 後整隻停：看到 result 給一段寬限就收掉 CLI，照 result 算成功。沒查證 aos-eca-turn 本身與 11-16 的冷卻改動。（daemon與行程.md「eca 一輪寫出 result 之後 CLI 行程不退出」）
 - 帶 `--envs` 的 add 把 exec 包一層，表上 exec 變 null，set-def 拒收（subagent 掛的子全是這種），as_written、`--path-json` 也掉；不帶 envs 的查不到 parent：照 ok-devt 第 2 期把 parent、notify_box、envs 放上列、由 daemon 設。（daemon與行程.md「子 agent 不知道是誰生了它」「帶 --envs 的 add 換了掛法」）
-- 部長看不出自己帶的線是忙、閒還是停：給範圍限定的唯讀查詢（phase、上次活動、未讀信數），或明文禁止。沒查證（aos-view v2 全景頁可能已夠）。（daemon與行程.md「部長看不到自己帶的線」）
+- 隊長看不出自己帶的線是忙、閒還是停：給範圍限定的唯讀查詢（phase、上次活動、未讀信數），或明文禁止。沒查證（aos-view v2 全景頁可能已夠）。（daemon與行程.md「部長看不到自己帶的線」）
 - daemon 替 proc fork 的那層命令列跟主 daemon 一樣，pgrep 核對會假警報：改 argv0。（daemon與行程.md「daemon 替 proc fork 的那一層」）
 - `--limits` 沒有管整隻 agent 總 CPU 的鍵（cpu_s 按程序算）：加 cgroup 的 cpu.max。（daemon與行程.md「--limits 的 cpu_s 按程序計」）
 
@@ -40,5 +40,5 @@ AI 對 aos 的 daemon、信件、kernel 與額度、安全這幾塊還沒做的�
 - reply_to 是相對路徑，信搬了信箱回信就寄丟：存絕對路徑。（信件與溝通.md「aos-post 的 reply_to 是相對路徑」）
 - mailbox_send 一次只寄一人：to 收陣列或加 cc。（信件與溝通.md「mailbox_send 不能一次寄多人」）
 - sent_at 印 UTC，clock 提示印本機時間：mailbox_read、mailbox_peek 加本機時間欄。（信件與溝通.md「信的 sent_at 印 UTC」）
-- fyi 信的 status 只能 DONE／FAILED／BLOCKED，沒寫進 schema/letter.json：寫進 schema，aos-user send 加 `--dry-run`。沒查證。（信件與溝通.md「fyi 信的 status 規則」）
+- fyi 信的 status 只能 DONE／FAILED／BLOCKED，沒寫進 schema/letter.json：寫進 schema。沒查證。（信件與溝通.md「fyi 信的 status 規則」）
 - 授權回信沒有機器可讀的範圍：irreversible 的題帶 targets 路徑清單，回信原樣帶回，動手前核對。沒查證。（信件與溝通.md「使用者授權的回信沒有機器可讀的授權範圍」）

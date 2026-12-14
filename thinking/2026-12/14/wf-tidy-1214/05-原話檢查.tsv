@@ -1,0 +1,78 @@
+# 原話檢查（隊長 12-14 收尾時跑）：對 HEAD 逐檔取「…」，現在 wf/ 與 AGENTS.md 都找不到的列在這；第一欄＝repo 其他地方（thinking、wf/user、session_logs、proto9/spec、紀錄夾、inbox）還留著全文的檔數；0 的都已人工看過是 AI 寫的字、標題或術語
+14	wf/STRUCTURE/02-結構整理原則.md	「現況對照」
+0	wf/advices/02-範本工具知識庫.md	「fsm 隊員沒有 user_send」
+0	wf/org/README.md	「負責人是 main」
+0	wf/org/frontend/README.md	「寄件人要先有 `mailbox/`」
+6	wf/public/user-zone-mail.md	「留言」
+0	wf/public/整理與拆檔.md	「需要裁示」
+0	wf/public/活樹旁邊.md	「存檔即生效／要重抄」
+0	wf/public/活樹旁邊.md	「活樹的 `lib`／`templates`／`knowledge` 是複本、重抄才生效」
+0	wf/public/派線與任務書.md	「不碰 `~/aos-home`、跑完把起的行程收掉」
+0	wf/public/派線與任務書.md	「中斷後恢復」
+0	wf/public/派線與任務書.md	「程式品質與正確性審查」
+1	wf/public/行程與環境.md	「起樹、停樹」
+0	wf/tree/README.md	「跟範本 daemon-sub 的差異」
+2	wf/tree/README.md	「家機照做」
+5	wf/tree/README.md	「常見錯誤」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「Claude 子 agent 補位」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「出門後大小決策全由頂層先做…做錯可以改回來」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「各線照代定往下走，不停線」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「大小決策全部由頂層先自己做」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「改用 `CLAUDE_CONFIG_DIR=~/.claude-alt` 開 session 接手、99% 時暫停寫 HANDOFF」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「施工用 sol」
+0	wf/workflows/common/user/01-說話授權與記憶.md	「還是通通允許嗎」
+1	wf/workflows/common/user/01-說話授權與記憶.md	「q1:retire」
+1	wf/workflows/common/user/01-說話授權與記憶.md	「使用者跟我說可以」
+1	wf/workflows/common/user/01-說話授權與記憶.md	「出門時有事要他裁」
+1	wf/workflows/common/user/01-說話授權與記憶.md	「文件裡現有的比喻用詞要不要派線清掉？」
+1	wf/workflows/common/user/01-說話授權與記憶.md	「現在的隊形」
+2	wf/workflows/common/user/01-說話授權與記憶.md	「不走 codex、不用 terra」
+2	wf/workflows/common/user/01-說話授權與記憶.md	「先不算」
+2	wf/workflows/common/user/01-說話授權與記憶.md	「照推薦，第12題就放ws/tools。舊的信箱沒在用，刪掉。先不考慮手機。push/刪檔這塊也算。網頁和看板...先做網頁就好。就先只考慮家裏這臺。」
+3	wf/workflows/common/user/01-說話授權與記憶.md	「push/刪檔這塊也算」
+3	wf/workflows/common/user/01-說話授權與記憶.md	「出門／不在時」
+4	wf/workflows/common/user/01-說話授權與記憶.md	「問我的問題你直接放全景網頁」
+39	wf/workflows/common/user/01-說話授權與記憶.md	「觸發器」
+183	wf/workflows/common/user/01-說話授權與記憶.md	「驗過」
+0	wf/workflows/common/user/02-交接與收工.md	「動了哪些檔／做了什麼」
+0	wf/workflows/common/user/03-討論紀錄與規劃.md	「開個agent，各線把進度都交給他，然後這個agent負責將進度丟到桌面html，實時更新」
+0	wf/workflows/common/user/03-討論紀錄與規劃.md	「頂層仍受管制、仍承擔責任」
+1	wf/workflows/common/user/03-討論紀錄與規劃.md	「q1:retire」
+1	wf/workflows/common/user/03-討論紀錄與規劃.md	「進度看板與頂層責任」
+38	wf/workflows/dev-env.md	「存檔即生效」
+25	wf/workflows/dev-env/01-跨機與外部工具.md	「公司那台」
+0	wf/workflows/dev-env/03-換機.md	「不在 agent 的殼裡」
+0	wf/workflows/dev-env/03-換機.md	「它睡著了」
+0	wf/workflows/dev-env/03-換機.md	「真的得臨時單獨起」
+0	wf/workflows/dev-env/03-換機.md	「跟範本 daemon-sub 的差異」
+1	wf/workflows/dev-env/03-換機.md	「後續掛agent都用那個」
+2	wf/workflows/dev-env/03-換機.md	「家機照做」
+3	wf/workflows/dev-env/03-換機.md	「額度就是使用者自己心裏有數就好，等以後規模大了才需要另外設計」
+245	wf/workflows/dev-env/03-換機.md	「核對」
+380	wf/workflows/dev-env/03-換機.md	「第一次」
+432	wf/workflows/dev-env/03-換機.md	「邊緣狀況」
+2040	wf/workflows/dev-env/03-換機.md	「起」
+0	wf/workflows/dispatch/aos-teams.md	「一條線＝一隻 opus 或 fable 的 eca、名字 `ok-<線名>`」
+1	wf/workflows/dispatch/aos-teams.md	「q2:move」
+0	wf/workflows/dispatch/aos-teams/02-指令沙箱與試玩.md	「不停線、自己先代定」
+0	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「codex：直接叫 `codex` 就是新版」
+0	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「fsm 真腦跑一整晚」
+0	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「任務書開頭一定寫『可以開自己的 subagent 平行做事』」
+0	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「蒐集與實作交給 sol」
+1	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「codex 呼叫與沙箱」
+1	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「q1:retire」
+1	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「太多的請求...」
+1	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「沙箱下 codex 不能寫 `.git`」
+2	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「commit 一律交給排隊指令」
+2	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「頂層的雜務自動化」
+8	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「11-14 補」
+12	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「sonnet 搜集」
+31	wf/workflows/dispatch/aos-teams/03-使用者原話.md	「論壇」
+1	wf/workflows/dispatch/aos-teams/04-進度回報.md	「q1:retire」
+38	wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md	「存檔即生效」
+1	wf/workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md	「q2:move」
+0	wf/workflows/dispatch/kits/README.md	「上限放寬到 3,500」
+0	wf/workflows/refactor/moving-things.md	「所有分支都要改、用 worktree 在別的分支上做」
+0	wf/workflows/team-model/grades.md	「codex 一般工作一律 `gpt-6.1-sol`、簡單工作 `gpt-5.6-terra`」
+0	wf/workflows/testing.md	「[proto9](#proto9)」
+38	wf/workflows/testing.md	「存檔即生效」

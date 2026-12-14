@@ -17,3 +17,4 @@
 | [換版自己卸掛p9ft-1214](../../../proto9/install/aos9-switch-p9ft) | 他說「讓換版工具自己處理掛載」（第 651、652 段）：aos9-switch 的 restart／back／all 不再因 p9ft 掛載拒絕 --go，換版腳本在 aos9-down 前用同一夾的 p9ft.sh 卸、kernel 起回來後照原選項掛回；卸不掉什麼都不停、退 1，掛不回去印指令、退 1，沒起回來就印指令讓人貼；有殼站在掛載點裡照 p9ft 原本的 lazy 卸、不擋（跟窗口挖的「busy 就停」不同），這條與各邊緣處理是窗口與派出去的線擬的，他沒逐條裁 |
 | [小而扁平的公司-發想-1214](小而扁平的公司-發想-1214.md) | 發想：公司小而扁平、員工萬能、一個 Claude Code session 就是好員工（第 668 段）；成本搬到任務書、session 一斷手上的一起沒、跟 12-12～13 的話相衝十條；要問他六題 |
 | [claude原生skill與memory接手wf-發想-1214](claude原生skill與memory接手wf-發想-1214.md) | 發想：Claude Code 原生 skill／memory 怎麼用在 aos、wf/ 能縮多少（第 668 段）；原生接得住派發與載入，必讀的不能放 skill，非 Claude 的 agent 吃不到，自動記憶跟帳號走；最小試法是 CLAUDE.md import 加兩個薄殼 skill |
+| [wf-tidy-1214](wf-tidy-1214/README.md) | wf/ 重構拆檔＋tidy 一輪（第 667 段）：活文件超過 8 KB 的 20→4、壞連結 12→0、刪 2 檔；拿不準與要使用者定的在 04 |

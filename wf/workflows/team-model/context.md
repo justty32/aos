@@ -1,6 +1,6 @@
 # context 管理——每層管自己下級的 context
 
-本頁由 [`../team-model.md`](../team-model.md) 拆出。
+← [team-model](../team-model.md)
 
 context 管得好就是清雜訊，直接提升決策品質；管不好就是把上一段任務的殘渣帶進下一段。五條規則：
 

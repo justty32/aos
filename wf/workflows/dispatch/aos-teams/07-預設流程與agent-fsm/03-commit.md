@@ -1,0 +1,39 @@
+← [入口](../07-預設流程與agent-fsm.md)｜涵蓋：commit、回報、頂層也當 kernel｜上一份 [02-sol走agent-fsm](02-sol走agent-fsm.md)
+
+## commit
+
+**只有一條路：`~/repo/aos/wf/tools/commit-request`**（鐵律 3）。各線不自己 `git commit`、不 `git add`、不自己跑 `index_gen --apply`。兩行指令在[入口第 1 件](../../aos-teams.md)，這裡是它沒寫的：
+
+- **開工 `claim`、交件 `submit`**：`claim --line <線名> 檔…` 宣告在改哪些檔；`submit --line <線名> --files 檔… --msg-file 訊息檔` 交件。trailer 自己寫在訊息檔裡，排隊不改訊息。
+- **日索引、月索引、`wf/progress.json` 不手改，用 `--op`**：`day_upsert`、`month_bump`、`progress_upsert`、`progress_delete`；`wf/progress.json` 頂層的 `_description` 要改時用 `progress_desc_set`（整段換掉）；月索引那天的份數要直接設成某個數時用 `month_set`（份數＝日索引的列數）。
+- **生成物由排隊重生**：它在 repo 外的乾淨副本上跑 `index_gen`，生成物跟你的檔同一個 commit。
+- **看結果**：stdout 最後一行是 JSON（雜湊或錯誤原文）。exit 0 是做完；exit 2 是被擋（例如別條線 claim 著那個檔），回應裡寫著是誰，去信協調。
+- **直接 `git commit` 會被 `.git/hooks/pre-commit` 擋下**（使用者 11-14「1.好。2.好」）；人要手動 commit 時加 `--no-verify`。
+- **指令在哪**：任務書與範例一律寫全路徑，別依賴 PATH 上的 `commit-request` 連結。
+- 完整用法、其他 exit 碼、`--dry-run`、`--rm`、`doctor`：[commit-queue-1114「申請者用法」](../../../../../thinking/2026-11/14/commit-queue-1114.md#申請者用法各線照這樣改)；新資料夾、中文檔名、共用的 progress.json 條目這些坑：[patch-and-commit](../../../../public/patch-and-commit.md)。
+
+## 回報
+
+**回報寄任務書指定的對象。** 沒寫的寄 eca-aos（七題第 6 題，見 [wf/org](../../../../org/README.md)）；工作室沒有部長也沒有小廝。位子在自己範圍內先交後報，跨範圍、帶 `--rm`、要跑 `install.py`、動活樹的先問 eca-aos。
+
+### 寄信怎麼寫
+
+各線與它們底下的隊長都適用（出處 skyrim 的「領導轉發三條規矩」，見 [skyrim-agentctl 02、04](../../../../../thinking/2026-11/14/skyrim-agentctl/04-wf改稿.md)）：
+
+1. **標題寫你的判斷，不轉貼隊員原話**：「線 X 做完，Y 已 commit（雜湊）」「線 X 卡在 Z，已試過 A、B」；不寫「完成」「報告」「sol 回報如下」。
+2. **標題或第一句標明你要什麼**：要使用者裁（status `NEEDS-USER`）、要 eca-aos 給資源或放行（`BLOCKED`）、只是報備（`PROGRESS`／`DONE`）。收信的人只看 status 與標題分輕重，寫錯就會被排進定時彙整或被誤當急件。
+3. **正文先寫你已經排除的可能**：卡住或出錯的信，第一段列「試過什麼、為什麼不是那個」，上面才不用重跑一次你做過的判斷。
+
+要使用者拍板的題目照[入口第 2 件](../../aos-teams.md)。
+
+## 頂層也當 kernel
+
+使用者 11-14：「善用aos體系，掛opus eca，讓他們成爲kernel，然後讓他們自己底下掛各種」「你自己也成爲kernel好了」「讓他們都掛在你底下」「他們的工作區...你可以在wf弄temp/xxx分給他們」。
+
+- 頂層開 `kernel_gate`，各線是掛在它底下的 eca，啟動請求經過頂層的 gate。
+- 這些 eca 自己也可以開 gate，在底下掛 sol 的 agent-fsm。
+
+使用者 11-22「然後工作區仍然就是~/repo/aos」「現在就是讓他們有自己的私有地盤這樣」（[01-決定與調查](../../../../../thinking/2026-11/22/工作區與stack-1122/01-決定與調查.md)）：
+
+- 線與隊員的工作區一律是 repo 根 `~/repo/aos`；草稿、任務書、自己做的定義夾放私有地盤 `wf/ws/<上層>/<名>/`（照掛的層級嵌套），不進 git 的放地盤裡的 `temp/`（[wf/ws](../../../../ws/README.md)）。
+- 新做的定義放 `wf/tree/` 或地盤裡。

@@ -41,6 +41,9 @@
  "team-model.md": {
   "description": "team-model — 誰來做：角色三層、聰明度分級、選人判準"
  },
+ "testing": {
+  "description": "分檔夾：testing — 驗證（單檔工作流）"
+ },
  "testing.md": {
   "description": "testing — 驗證（單檔工作流）"
  },

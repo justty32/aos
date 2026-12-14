@@ -2,7 +2,7 @@
 
 [data-files](data-files.md)｜[common](README.md)
 
-資料檔裡跨好幾層的 `../../../x.md` 對寫它的 agent 是負擔，所以 **`.json` 的值**可以改寫成帶代號的模板，讀取時才展開。**md 連結永遠不用代號**（給人點的必須是真相對路徑）；**`.csv` 不做**（cell 放不下物件）。值域擴充、舊檔照舊合法，契約名仍是 `wf-table/1`。
+資料檔裡跨好幾層的 `../../../x.md` 對寫它的 agent 是負擔，所以 **`.json` 的值**可以改寫成帶代號的模板，讀取時才展開。**md 連結永遠不用代號**（給人點的必須是真相對路徑）；**`.csv` 不做**（cell 放不下物件）。不含 `$fmt` 的檔照樣合法，契約名仍是 `wf-table/1`。
 
 ## 寫法（只有物件形式）
 
@@ -18,7 +18,7 @@
 
 ## 變數（名字由 `tools/fmt-vars.json` 定義，以 `tabledb.py fmt --vars` 輸出為準）
 
-解析器**不寫死變數名**，只實作五個算法；名字→算法、說明、舊名（`aliases`，改名時保留相容）都從 **`tools/fmt-vars.json`**（契約 `wf-fmt-vars/1`，kernel-owned，隨 `wf-init` 複製）讀。專案要加自己的變數就放同目錄 **`fmt-vars.local.json`**（同格式，project-owned，kernel 升級不碰）：同名以 local 為準、多的追加。載入順序：json 所在 repo 根的 `wf/tools/` 或 `tools/`，找不到用腳本同目錄。
+解析器**不寫死變數名**，只實作五個算法；名字→算法、說明、舊名（`aliases`，改名時保留相容）都從 **`tools/fmt-vars.json`**（契約 `wf-fmt-vars/1`，kernel-owned）讀。專案要加自己的變數就放同目錄 **`fmt-vars.local.json`**（同格式，project-owned，kernel 升級不碰）：同名以 local 為準、多的追加。載入順序：json 所在 repo 根的 `wf/tools/` 或 `tools/`，找不到用腳本同目錄。
 
 | `how` 算法 | 值 |
 |------|----|

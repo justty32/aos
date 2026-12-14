@@ -9,7 +9,7 @@
 <!-- wf-nav -->
 | 要做的事 | 做法（一行）與細節 |
 |---|---|
-| 掛一隻 gpt 的 agent-fsm 隊員 | `agent_def new` 範本 agent-fsm（`llm.json` 是 `{"model":"sol","reasoning_effort":"high"}`；`AOS_LLM_KERNEL` 由上層 daemon 那一列傳下來，還沒改成 `~/aos-home` 一套的機器，掛的人用 `envs` 帶或自己在定義夾放 `.env`）→ `subagent add` 帶 `limits`。[aos-teams 第 3 件](../workflows/dispatch/aos-teams.md)、[skyrim-agentctl 03](../../thinking/2026-11/14/skyrim-agentctl/03-隊形心得.md) |
+| 掛一隻 gpt 的 agent-fsm 隊員 | `agent_def new` 範本 agent-fsm（`llm.json` 是 `{"model":"sol","reasoning_effort":"high"}`；`AOS_LLM_KERNEL` 由上層 daemon 那一列傳下來，沒傳下來時掛的人用 `envs` 帶或自己在定義夾放 `.env`）→ `subagent add` 帶 `limits`。[aos-teams 第 3 件](../workflows/dispatch/aos-teams.md)、[skyrim-agentctl 03](../../thinking/2026-11/14/skyrim-agentctl/03-隊形心得.md) |
 | 派蒐集員或審稿員 | 範本 agent-fsm 蓋上 `kits/gather/` 的 system、tools、llm（包裡沒有 `.env`）；沒有 shell；任務書寫知識庫的絕對路徑、不附必讀清單（聽說）。[kits](../workflows/dispatch/kits/README.md)、[card](../workflows/dispatch/kits/card.md) |
 | 命名、資源上限 | `<eca名>-<角色>-<編號>`；add 帶 `limits`，sol 預設 `{"mem_mb":1024,"files":256}`、`procs` 別設。[07](../workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)、[sol-crew「rlimit」](sol-crew.md#rlimit-實測與腦額度) |
 | 讓隊員一路做到完 | 定義掛 `goal`；任務書寫「第一步 goal set；輸出檔寫完才可以用純文字回答」。skyrim-agentctl 03「摩擦」 |
@@ -52,13 +52,12 @@
 |---|---|
 | 請 Argon 當第二意見 | /tmp 跑 `agy -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，內容貼進提示、第一行寫不准用工具。[model-notes](model-notes.md) |
 | 通知太多想清淨一段 | `wf/tools/quiet.py install`，再 `quiet.py 30m`。[tools/quiet](tools/quiet/README.md) |
-| 寄信問使用者、讀回信 | `aos-user send --kind …`，每寄件人每小時 10 封；回信 `mailbox_read` 後 `aos-user verify` 見 `ok: matches` 才算。[user-zone-mail](user-zone-mail.md) |
 | 大批舊帳逐筆清 | 切 4 份派 opus 子 agent 唯讀並行，每筆歸 A 結案／B decide／C verify·chore。[team-patterns](team-patterns.md) |
 | 換 uid、sudo、cgroup 的測法 | `aos-asuser sub:N`；`sudo -n -k … true` 看退 0；`systemd-run --user --scope`。[權限與沙箱](權限與沙箱.md) |
 | 改寫全場必讀的規矩檔 | 草稿夾 → 全文先進 archive → 對照表請沒看過的人對 → 一口氣換上。[改文件與知識庫](改文件與知識庫.md) |
 | 量文件好不好查 | 請沒看過的 agent 從入口只跟連結走十來題，記走不走得到與讀了多少。[改文件與知識庫](改文件與知識庫.md) |
 | 給外人看的文件、要公開的檔 | doc-run 照字實跑、scan 掃個人值、截圖加 `--virtual-time-budget`。[發佈前檢查](發佈前檢查.md) |
-| 派小修、蓋到舊裁定 | 先 `git log <基底>..HEAD -- <檔>`；會蓋掉使用者舊裁定先找原文，找不到寄 decide。[設計與查證](設計與查證.md) |
+| 派小修、蓋到舊裁定 | 先 `git log <基底>..HEAD -- <檔>`；會蓋掉使用者舊裁定先找原文，找不到就拿去問他。[設計與查證](設計與查證.md) |
 | 看活樹、查祕密 | 路徑先列給 eca-aos 點名；值不落地、只印檔名。[活樹旁邊](活樹旁邊.md) |
 | 寫紀錄或訂截止時刻 | `peek_now_time {"local": true}`；信的 `sent_at` 是 UTC。[等隊員與讀信](等隊員與讀信.md) |
 | 寫定義、換定義 | eca 關自動記憶；換定義用 `ctl set-def`（subagent 掛的不行）。[定義與換定義](定義與換定義.md) |
