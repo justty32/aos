@@ -1,4 +1,4 @@
-"""append: add one segment at the end of the newest part, or open a new part when the segment would take the newest over 8192 bytes; refuse the same quote with the same when as one of the newest 20 segments (a resent request) unless "again"; finish a split an earlier append left half done; under a lock on the aos-原話/ folder, each file written to a temporary file and renamed."""
+"""append: add one segment at the end of the newest part, or open a new part when the segment would take the newest over 8192 bytes (counting the 下一份 link it gets then); refuse the same quote with the same when as one of the newest 20 segments (a resent request) unless "again"; finish a split an earlier append left half done; under a lock on the aos-原話/ folder, each file written to a temporary file and renamed."""
 import errno
 import fcntl
 import os
@@ -8,7 +8,7 @@ import time
 from .store import ENTRY, LIMIT, PARTS, PART_RE, Quotes, QuotesError
 from .check import OPEN
 
-FIELDS = {"when": True, "where": False, "context": False, "quote": True, "readings": True, "expect": False, "again": False}
+FIELDS = {"when": True, "where": False, "context": False, "quote": True, "readings": False, "expect": False, "again": False}
 WAIT = 20                                          # seconds to wait for another append to finish
 RECENT = 20                                        # how many of the newest segments a new one is compared with (Duplicate)
 
@@ -40,9 +40,9 @@ def validate(a):
         raise QuotesError("ArgumentsBad", "expect must be an integer")
     if "again" in a and not isinstance(a["again"], bool):
         raise QuotesError("ArgumentsBad", "again must be true or false")
-    rs = a["readings"]
-    if not isinstance(rs, list) or not rs or not all(isinstance(r, str) and r.strip() for r in rs):
-        raise QuotesError("ArgumentsBad", "readings must be a list of at least one non-empty string (each one line under the segment, e.g. \"→ what it changed\")")
+    rs = a.get("readings", [])
+    if not isinstance(rs, list) or not all(isinstance(r, str) and r.strip() for r in rs):
+        raise QuotesError("ArgumentsBad", "readings must be a list of non-empty strings (optional; each one line under the segment, only to correct a typo or to stop a misreading)")
     if not a["when"].strip() or not a["quote"]:
         raise QuotesError("ArgumentsBad", "when and quote must not be empty")
     head = "%s，%s。%s" % (a["when"], a.get("where", ""), a.get("context", ""))
@@ -57,19 +57,16 @@ def validate(a):
 
 
 def head_text(a):
-    """（when，where。context他說：） as the parts write it. A context ending in '：' (他答：, 接第 N 段：) is taken as it is."""
-    when, where, ctx = a["when"].strip(), a.get("where", "").strip(), a.get("context", "").strip()
+    """when，where。context as the parts write it inside the segment's （…） (user 12-14: the date, 家機 or 公司, and at
+    most one sentence of what came before); a trailing 。 or ： of the context is dropped."""
+    when, where, ctx = a["when"].strip(), a.get("where", "").strip(), a.get("context", "").strip().rstrip("。：")
     out = when + ("，" + where if where else "")
-    if ctx.endswith("："):
-        return out + "。" + ctx
-    if ctx:
-        return out + "。" + ctx + ("" if ctx[-1] in "。！？；" else "。") + "他說："
-    return out + "。他說："
+    return out + ("。" + ctx if ctx else "")
 
 
 def segment_text(n, a):
     lines = ["- 第 %d 段（%s）「%s」" % (n, head_text(a), a["quote"])]
-    for r in a["readings"]:
+    for r in a.get("readings", []):
         lines.append(("  " + r) if r.startswith(" ") else ("  - " + r))
     return "".join(x + "\n" for x in lines)
 
@@ -121,10 +118,14 @@ def _close_and_add(q, rows, prev, end_n, name, start, date):
     return "\n".join(elines), end
 
 
+def _next_link(name):
+    return "｜下一份 [%s](%s)" % (name[:-3], name)
+
+
 def _add_next(prev, name):
     """prev's text with ｜下一份 to name added to its line 2."""
     lines = prev.raw.split("\n")
-    lines[1] += "｜下一份 [%s](%s)" % (name[:-3], name)
+    lines[1] += _next_link(name)
     return "\n".join(lines)
 
 
@@ -173,7 +174,8 @@ def plan(q, a):
     if not q.parts:
         raise QuotesError("FormatBad", "no 第N段起.md part in %s/" % PARTS)
     last = q.parts[-1]
-    if last.size + len(seg.encode("utf-8")) <= LIMIT:
+    room = len(_next_link("第%d段起.md" % (n * 10)).encode("utf-8"))  # the 下一份 it gets when the next part opens (one digit to spare)
+    if last.size + len(seg.encode("utf-8")) + room <= LIMIT:
         text = last.raw if last.raw.endswith("\n") or not last.raw else last.raw + "\n"
         return n, last.name, [(last.path, text + seg, "append segment %d to %s" % (n, last.name))], seg
     name = "第%d段起.md" % n

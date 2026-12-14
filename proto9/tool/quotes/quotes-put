@@ -4,12 +4,13 @@
 # go by hand into the stage summary in proto9/spec/aos-濃縮版原話/; always give expect). It does what the
 # recorder agent did by hand: letter -> JSON -> `quotes append` -> read it back and compare code point by code point.
 # usage: quotes-put --quote-file FILE < letter
-#   letter (stdin), one field a line, the same lines the recorder took:
-#     when: 12-13 12:03
-#     where: ...
-#     context: ...            (optional)
-#     reading: ...            (one or more lines)
-#     expect: 569             (optional: the number this segment must get; a line that is not a number is ignored)
+#   letter (stdin), one field a line:
+#     when: 12-14             (the date)
+#     where: 家機             (家機 or 公司, or 外面)
+#     context: ...            (optional: one sentence of what came before, only if his words need it)
+#     reading: ...            (optional, any number of lines: only to correct a typo or to stop a misreading)
+#     expect: 706             (always give it: the number this segment must get; a line that is not a number is ignored)
+#   writes `- 第 N 段（when，where。context）「quote」` (user 12-14: the brackets as short as they can be, no readings).
 #   FILE holds the quote exactly as said: one line; one trailing newline is ignored. It is read as bytes from the
 #   file, never through a shell, so no quoting can change it.
 # prints "appended N PART" and "OK: segment N holds the quote exactly"; exit 0. Any refusal: exit 1, nothing kept
@@ -59,8 +60,7 @@ def main():
             print("quotes-put: error: missing field: %s" % k, file=sys.stderr)
             return 1
     if not d["readings"]:
-        print("quotes-put: error: missing field: reading", file=sys.stderr)
-        return 1
+        del d["readings"]
     here = os.path.dirname(os.path.realpath(__file__))
     p = subprocess.run([os.path.join(here, "quotes"), "append"], input=json.dumps(d, ensure_ascii=False),
                        capture_output=True, text=True)

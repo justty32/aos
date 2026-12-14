@@ -14,8 +14,9 @@
   check                       duplicate, missing or out-of-order numbers, the entry's table against the
                               parts, navigation lines, parts over 8192 bytes; exit 1 on a problem
   append [--dry-run]          add one segment from a JSON object on stdin:
-                              {"when": "12-12 13:20", "where": "...", "context": "...", "quote": "...",
-                               "readings": ["→ ...", ...], "expect": N, "again": true}; prints "appended N PART";
+                              {"when": "12-14", "where": "家機", "context": "...", "quote": "...",
+                               "readings": ["..."], "expect": N, "again": true}; only when and quote are
+                              required (readings: only a typo or a misreading); prints "appended N PART";
                               refused (Duplicate) when one of the newest 20 segments has the same quote and
                               the same when, unless "again": true
 The quotes are in DIR (holding aos-原話/ with its README.md): --root, else $QUOTES_ROOT, else proto9/spec of the
