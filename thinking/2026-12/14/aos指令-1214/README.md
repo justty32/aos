@@ -58,6 +58,15 @@
 
 不用等他的：修 `tool/README.md` 那一句；照三層重排規範第1條與用法、加 `rename`（題 3 答完就能做）。
 
+## 他的回答（12-14 晚；原文在 commit 訊息）
+
+1. 是：「.aosm是唯一固定的目標」，`.ls`、以後的 `.add`、把 agent 子領域 mapping 成 `ag`，都靠 `.aosm`。
+2. 先做常用的：`.exec`、`.ls`、給 req 用的 `.sock`；其他靠 `.aosm` mapping 或打包到 `.aos/` 之類。「先不用做rm」。
+3. 一律 `aos exec ./eca open -a`，要完整表明意思；想省事「自己用bashrc alias」。
+4. 「先不做read/write」，`--pos` 等以後某規範要求完全符合 plan9 再說。
+5. 特殊模式「留着」。
+6. req 收尾「換」成分框。
+
 ## 分檔
 
 | 分檔 | 內容 |
