@@ -10,14 +10,16 @@ aos proc 第9～19條（log（log併進proc規範，不另出log規範）；ctl�
     10.找檔：X/log是文字檔，名字照agent・原始碼第4條的找檔規則：可以帶任意副檔名，同時有好幾個時只取一個，順序 log > log.json > log.md > log.txt > 其他（照字母與數字的預設排序）。以下說的 X/log 都是照這條取到的那一份。
         只借名字與順序；.json 的自動識別（照則讀）不用在log。
         log.jsonl、log.1 這類也算在log這個名字裡，同時有好幾個時只取一個。
-        替它開檔的那一方（第12條）一律開沒副檔名的 X/log。
+        替它開檔的那一方（第12條）開的是叫它起proc的人指定的那個檔（kernel是 exec --log <名字>，kernel 第38條），不一定沒副檔名。
+        X log 只找 log 與 log.*（照上面的順序）：用了別的檔名（例如 --log out.txt）就找不到；根基裡已經有舊的 X/log 時，會先找到舊檔（例如 --log log.txt 而舊的 X/log 還在，印的是舊的那份）。
     11.內容：X/log的字只來自這隻proc常駐行程的stdout、stderr，由起它的那一方接好（第12條）。proc要記log就往自己的stderr印，不自己另外開檔寫 X/log。
         指令的回覆不是log；跑（exec）起來的行程（基礎通用規範・操作第6條，例如.exec、工具、hook）不記log，它的stderr接到哪由跑它的那一方定（基礎通用規範・操作第10條）。
-        kernel 第7條「kernel的指令一律不往stderr印東西」、agent・執行中的本體第8條「agent的指令一律不往stderr印東西」管的是指令的回覆；常駐行程的stderr接在 X/log，不在回覆裡，所以往stderr記log不違反那兩條。
-    12.誰開檔：起這隻proc的那一方開、把它的stdout、stderr接上去。kernel exec起的由kernel開（kernel 第27條、第28條）；別的起法（例如agent自己開、不登記在kernel的proc）由起它的那一方開。
-        env有AOS_PROC_SELF的（kernel起的）已經接好，不再開；沒有人替它開的（最上層的kernel、add進來的）自己把stdout、stderr接到自己的 X/log，或不提供。
+        kernel 第7條「kernel的指令一律不往stderr印東西」、agent・執行中的本體第8條「agent的指令一律不往stderr印東西」管的是指令的回覆；常駐行程的stderr接在log（沒有log時接到 /dev/null），不在回覆裡，所以往stderr記log不違反那兩條。
+        各規範說「進 X/log」「在 X/log 寫一行」的，指有log時；沒有log時那一行沒有地方去，不另開檔。
+    12.誰開檔：預設沒有人開，proc的stdout、stderr接到 /dev/null。叫它起proc的人要求寫log時（kernel是 exec --log，kernel 第38條），起它的那一方才開檔、把它的stdout、stderr接上去。kernel exec起的由kernel開（kernel 第27條、第28條）；別的起法（例如agent自己開、不登記在kernel的proc）由起它的那一方開。
+        env有AOS_PROC_SELF的（kernel起的）已經接好（接到log或 /dev/null），不再開；沒有人替它開的：最上層的kernel被要求時才自己接（kernel 第29、38條），add進來的自己定（接到自己的 X/log，或不提供）。
         一律用附加方式開（O_APPEND），權限只給自己（0600）。
-    13.上限：每次起它之前（kernel的exec、start、wake；別的起法同理），開檔的那一方做兩件事：X/log 超過1MiB就只留最後64KiB（從整行開始）；再寫一行分隔 <時間> <領域>: starting <target>。
+    13.上限：每次起它之前（kernel的exec、start、wake；別的起法同理），有開檔的話，開檔的那一方做兩件事：X/log 超過1MiB就只留最後64KiB（從整行開始）；再寫一行分隔 <時間> <領域>: starting <target>。
         跑著的時候沒有上限，印太多自己負責。人可以隨時把 X/log 截成0（附加方式開的，截了照樣能接著寫）。除了這兩種，沒有人改已經寫進去的內容。
     14.格式：一行一件事，英文；不規定欄位，沒有等級。
         aos自己的程式（kernel、agent等）記的行寫成 <時間> <領域>: <一句話>。時間是UTC，寫成 2026-12-07T14:46:38Z。

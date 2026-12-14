@@ -53,7 +53,7 @@ aos/   base/  req  ext-common  tooldef  hook        通用規範（base 的主�
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
-| [req.md](req.md) | 請求規範 | 0.1.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0（承襲自基礎通用規範 0.4.1 的二、通則：呼叫） |
+| [req.md](req.md) | 請求規範 | 0.1.1 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0（承襲自基礎通用規範 0.4.1 的二、通則：呼叫） |
 | [ext-common.md](ext-common.md) | 擴充通用規範 | 0.11.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0 |
 | [tooldef.md](tooldef.md) | tooldef | 0.5.0 | 基礎通用規範 ≥ 0.5.0 |
 | [hook.md](hook.md) | hook介面 | 0.2.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0 |
@@ -62,9 +62,9 @@ aos/   base/  req  ext-common  tooldef  hook        通用規範（base 的主�
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
-| [proc/](proc/README.md) | proc | 0.6.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、kernel ≥ 0.2.0、agent・原始碼 ≥ 0.2.0 |
-| [kernel/](kernel/README.md) | kernel | 0.10.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0 |
-| [kernel/as-kernel.md](kernel/as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.3.0 | 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
+| [proc/](proc/README.md) | proc | 0.7.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、kernel ≥ 0.11.0、agent・原始碼 ≥ 0.2.0 |
+| [kernel/](kernel/README.md) | kernel | 0.11.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0 |
+| [kernel/as-kernel.md](kernel/as-kernel.md) | as-kernel（X這一級的kernel領域，不算agent的擴充） | 0.3.1 | 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.11.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步 |
 | [agent/](agent/README.md) | agent・執行中的本體 | 0.12.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、proc ≥ 0.2.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、agent・原始碼 ≥ 0.6.0、timer ≥ 0.2.0、mail ≥ 0.5.0 |
 | [agent/agent-src.md](agent/agent-src.md) | agent・原始碼 | 0.6.1 | 基礎通用規範 ≥ 0.5.0、擴充通用規範 ≥ 0.11.0、kernel ≥ 0.2.0、tooldef ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0 |
 | [agent/timer.md](agent/timer.md) | agent 的子領域 timer | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、agent・執行中的本體 ≥ 0.2.0、kernel ≥ 0.2.0、hook介面 ≥ 0.1.0 |

@@ -34,7 +34,7 @@ aos kernel 第1～17條（exec 與 kill；共通的規矩；add、rm、ls、proc
     11.add <target>：將符合aos proc介面的物件納入管理，stdout的最後一行爲其proc id。
         <target>要收請求（有.sock，或.in與.out，請求規範第3條）。只有.exec（只能跑、不收請求）的不收：返回碼非0，stdout用英文說明它不收請求；這種要用exec起成proc。
       rm <proc id>：將該proc移出管理，除此之外不做任何動作。要一併砍掉時用 rm --kill <proc id>。
-    12.ls：列出底下的proc，一行一個proc id。
+    12.ls：列出底下的proc，一行一個proc id。一次只要一部分、或要每隻的細節時，照第40條（-c、-p、-j）。
     13.procs <proc id> <argv...>：等同於以該proc的執行期本體爲根基，發請求<argv...>：kernel把請求轉給那隻proc的sock。返回碼就是那個proc回的（kernel把proc的收尾換成自己的，請求規範第6條）；kernel找不到這個proc時，返回碼127，stdout用英文說明。
     14.若以X爲根基，X/kernel/procs/<proc id>就是該proc的執行期本體：直接對它發請求、讀它的檔。
     15.add進來的proc：本體實際放在kernel自己決定的地方，X/kernel/procs/<proc id>連過去；所以rm只拿掉這個連結，本體不受影響。
