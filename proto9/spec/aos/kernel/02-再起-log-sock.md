@@ -1,5 +1,5 @@
 aos kernel 第18～34條（停了再起（proto8的三對裡，start、sleep／wake歸kernel）；log；收拾死掉的proc留下的.sock；kernel 底下的 kernel）。
-← [入口 kernel.md](../kernel.md)｜上一份 [01-exec-kill-add](01-exec-kill-add.md)｜下一份 [03-exec-name](03-exec-name.md)
+← [入口 kernel.md](README.md)｜上一份 [01-exec-kill-add](01-exec-kill-add.md)｜下一份 [03-exec-name](03-exec-name.md)
 
 ## 停了再起（proto8的三對裡，start、sleep／wake歸kernel）
 

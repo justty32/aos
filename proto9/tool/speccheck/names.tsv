@@ -1,5 +1,5 @@
 # names.tsv: names the specs go by besides the ones speccheck reads from the headers and file names, old names, and specs numbered per part.
-# One line each, tab-separated: KIND<TAB>NAME<TAB>TARGET[<TAB>NOTE]. TARGET is a spec id (the file name without .md, wherever it sits: agent, req, compact) or a unit id from a unit line.
+# One line each, tab-separated: KIND<TAB>NAME<TAB>TARGET[<TAB>NOTE]. TARGET is a spec id (the file name without .md, or the folder name for a <name>/README.md, wherever it sits: agent, req, compact) or a unit id from a unit line.
 #   unit   FILE (relative to the spec folder) numbers its rules on its own, as unit TARGET
 #   alias  NAME means TARGET
 #   old    NAME is an old name of TARGET; a citation with it is a warning that says NOTE (what to call it now)

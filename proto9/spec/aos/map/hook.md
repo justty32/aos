@@ -6,7 +6,7 @@
 
 ## 每條的出處
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區。hook.md 是從 UA 的 agent 本體與 llm kernel 兩邊各切出來合成的；一句從兩邊來的，兩邊都列。「UA 本體 v0.1.x」「UA llm kernel v0.1.x」是 UA 裡的舊版號，只指 UA；本體那幾版現在在 agent・執行中的本體哪一條，看 [map/agent.md](agent.md)。歷史裡的「agent舊第N條」「llm舊…」是切檔前（commit `8c4f3e70d`、`a25d00cef` 那時）的 agent.md、llm-kernel.md 的條號，這裡都改寫成 UA 版號。沒進 hook.md、留在 agent 與 llm kernel 的句子，看歷史的「留在各領域的」表。「拿不準第 N 項」指下面「還開著的」。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區。hook.md 是從 UA 的 agent 本體與 llm kernel 兩邊各切出來合成的；一句從兩邊來的，兩邊都列。「UA 本體 v0.1.x」「UA llm kernel v0.1.x」是 UA 裡的舊版號，只指 UA；本體那幾版現在在 agent・執行中的本體哪一條，看 [map/agent.md](agent/README.md)。歷史裡的「agent舊第N條」「llm舊…」是切檔前（commit `8c4f3e70d`、`a25d00cef` 那時）的 agent.md、llm-kernel.md 的條號，這裡都改寫成 UA 版號。沒進 hook.md、留在 agent 與 llm kernel 的句子，看歷史的「留在各領域的」表。「拿不準第 N 項」指下面「還開著的」。
 
 | 條 | 出處 |
 |---|---|

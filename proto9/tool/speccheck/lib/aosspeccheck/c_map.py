@@ -1,4 +1,4 @@
-"""map: map/<spec>.md (map/<spec>/ for a spec in parts, map/ext-<short>.md for an extension; <spec> is the file name, wherever the spec sits) keys its 每條的出處 section by current rule numbers only; no section, file name or table is laid out by old versions (those go to map/history/); every map/history/ file says 凍結 at its top. Warnings unless --strict."""
+"""map: map/<spec>.md (map/<spec>/ with its README.md for a spec in parts, map/ext-<short>.md for an extension; <spec> is the file name, wherever the spec sits) keys its 每條的出處 section by current rule numbers only; no section, file name or table is laid out by old versions (those go to map/history/); every map/history/ file says 凍結 at its top. Warnings unless --strict."""
 import os
 import re
 
@@ -73,7 +73,7 @@ def check(m, rep):
 
 
 def _main_map(m, sid):
-    for cand in ("map/%s.md" % sid, "map/ext-%s.md" % sid):
+    for cand in ("map/%s.md" % sid, "map/%s/README.md" % sid, "map/ext-%s.md" % sid):
         if os.path.isfile(m.abspath(cand)):
             return cand
     return "map/%s" % sid

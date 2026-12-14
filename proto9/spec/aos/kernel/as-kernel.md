@@ -1,4 +1,4 @@
-這份是 aos 的 as-kernel 的現在全文：X 這一級多帶一個 kernel 領域（X ext add kernel 帶上、X ext rm kernel 拿掉），帶了的 agent 也是一個 kernel，它起的子 agent 掛在它自己底下；不算 agent 的擴充；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent.md)。
+這份是 aos 的 as-kernel 的現在全文：X 這一級多帶一個 kernel 領域（X ext add kernel 帶上、X ext rm kernel 拿掉），帶了的 agent 也是一個 kernel，它起的子 agent 掛在它自己底下；不算 agent 的擴充；UA 哪條到這裡哪條看 [../map/agent.md](../map/agent/README.md)。
 
 aos as-kernel 0.3.0（X這一級多帶的平級領域kernel；需要 請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.10.0、agent・執行中的本體 ≥ 0.3.0、kernel ≥ 0.2.0、proc ≥ 0.2.0；在agent・執行中的本體第21、53條的停與再起順序裡各加一步（第2條）；第27條那句講的是沒帶kernel領域的agent，不換）：
     1.帶法：kernel是X這一級的平級領域（擴充通用規範第1條），不是agent的擴充。原始碼夾的最上層meta列了kernel（擴充通用規範第5條）就一開始帶；跑著時 X ext add kernel 當場帶上（擴充通用規範第3條），不重起。

@@ -1,5 +1,5 @@
 aos kernel 第1～17條（exec 與 kill；共通的規矩；add、rm、ls、procs 與本體放哪）。
-← [入口 kernel.md](../kernel.md)｜下一份 [02-再起-log-sock](02-再起-log-sock.md)
+← [入口 kernel.md](README.md)｜下一份 [02-再起-log-sock](02-再起-log-sock.md)
 
 ## exec 與 kill
 

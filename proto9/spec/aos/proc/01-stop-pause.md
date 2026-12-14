@@ -1,5 +1,5 @@
 aos proc 第1～8條（ctl stop、state、src；ctl pause、ctl resume 與 cwd（proto8的三對裡，pause／resume、stop歸proc））。
-← [入口 proc.md](../proc.md)｜下一份 [02-log與歸proc](02-log與歸proc.md)
+← [入口 proc.md](README.md)｜下一份 [02-log與歸proc](02-log與歸proc.md)
 
 ## ctl stop、state、src
 

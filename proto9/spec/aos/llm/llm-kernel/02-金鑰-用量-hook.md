@@ -1,5 +1,5 @@
 aos llm kernel 第6～19條（金鑰；用量（只記不擋）；hook）。
-← [入口 llm-kernel.md](../llm-kernel.md)｜上一份 [01-定位與模型名單](01-定位與模型名單.md)
+← [入口 llm-kernel.md](README.md)｜上一份 [01-定位與模型名單](01-定位與模型名單.md)
 
 ## 金鑰
 

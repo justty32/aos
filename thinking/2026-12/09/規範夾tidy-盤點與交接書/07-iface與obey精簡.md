@@ -11,7 +11,7 @@ B 組（舊 iface.md、obey.md）照使用者「可以精簡的就精簡掉」�
 
 - **iface**：`py/iface-check`、`iface-ls`、`iface_lib.py` 引用的條號是 3.2、4.2、4.2.3、4.3.6、4.4、4.5.2、4.5.3、4.5.6、4.7、6.2。另外 `py/aos-call:26` 引 §5，`cpp/aos-daemon/src/entry.cpp:539` 引 §4.6，`experiments/iface-dir-1206` 有三份 `.aosm` 引 4.6、`run.sh:122` 引 3.2。`install` 第 60～62 行把 schema-check、iface-check、iface-ls、iface-test、iface_lib.py 抄進 `lib/checkers`，第 166 行再連進 `bin/`。
 - **aos/ 寫到哪**：
-  - [aos/iface.md](../../../../proto9/spec/aos/iface.md) 第 1～5 條：規則原字，加上 0.3.0 的佈局 meta。py 沒有實作 meta（`layout`、`all_optional`、`callable` 在三支程式裡都 grep 到 0 次）。
+  - [aos/iface.md](../../../../proto9/spec/aos/iface/README.md) 第 1～5 條：規則原字，加上 0.3.0 的佈局 meta。py 沒有實作 meta（`layout`、`all_optional`、`callable` 在三支程式裡都 grep 到 0 次）。
   - aos/base「一、概念」：核心規則與 `.aosm`。
   - aos/home.md 第 2 條：`bin/` 放 schema-check 等檢查器。
   - aos/iface-check.md 第 1～12 條：定的是另一個東西 `C iface check`，不是 py/iface-check 的用法。

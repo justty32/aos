@@ -1,8 +1,8 @@
-這份是 [llm.md](../llm.md) 的出處：每一條（照現行條號）出自 UA 哪版哪條或原話第幾段、檔頭的需要、還開著的拿不準。切檔時照 agent 舊條號排的逐句對照在 [history/llm.md](history/llm.md)。
+這份是 [llm.md](../llm/README.md) 的出處：每一條（照現行條號）出自 UA 哪版哪條或原話第幾段、檔頭的需要、還開著的拿不準。切檔時照 agent 舊條號排的逐句對照在 [history/llm.md](history/llm.md)。
 
 ## 現行版本
 
-版號與「需要」只寫在 [llm.md](../llm.md) 的檔頭，這裡不抄。
+版號與「需要」只寫在 [llm.md](../llm/README.md) 的檔頭，這裡不抄。
 
 ## 每條的出處
 

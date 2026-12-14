@@ -1,4 +1,4 @@
-這份是 aos llm介面的現在全文：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；agent・執行中的本體、llm kernel、eca、wca都照它，出處看 [map/llm.md](map/llm.md)。
+這份是 aos llm介面的現在全文：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；agent・執行中的本體、llm kernel、eca、wca都照它，出處看 [map/llm.md](../map/llm.md)。
 
 aos llm介面 0.3.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、tooldef ≥ 0.2.0；llm可以是跑的程式（基礎通用規範・操作的exec），也可以是收請求的（請求規範），這份加上問模型的stdin、stdout與返回碼）：
 

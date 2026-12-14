@@ -8,5 +8,5 @@ aos 介面檢查程式 0.4.0（需要 基礎通用規範 ≥ 0.5.0、請求規�
 
 | 分件 | 小節 | 條號 |
 |---|---|---|
-| [01-定位與check](iface-check/01-定位與check.md) | 定位；check 與答法 | 1～6 |
-| [02-規則與kind](iface-check/02-規則與kind.md) | 規則；kind 與承諾 | 7～12 |
+| [01-定位與check](01-定位與check.md) | 定位；check 與答法 | 1～6 |
+| [02-規則與kind](02-規則與kind.md) | 規則；kind 與承諾 | 7～12 |

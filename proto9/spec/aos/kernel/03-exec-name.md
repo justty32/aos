@@ -1,5 +1,5 @@
 aos kernel 第35條（exec --name：叫的人自己給proc id）。
-← [入口 kernel.md](../kernel.md)｜上一份 [02-再起-log-sock](02-再起-log-sock.md)｜下一份 [04-exec-env](04-exec-env.md)
+← [入口 kernel.md](README.md)｜上一份 [02-再起-log-sock](02-再起-log-sock.md)｜下一份 [04-exec-env](04-exec-env.md)
 
 ## exec --name
 

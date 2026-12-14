@@ -1,5 +1,5 @@
 aos agent・執行中的本體 第14～18條（llm；tools）。
-← [入口 agent.md](../agent.md)｜上一份 [01-對話-ctl-history](01-對話-ctl-history.md)｜下一份 [03-hook與事件](03-hook與事件.md)
+← [入口 agent.md](README.md)｜上一份 [01-對話-ctl-history](01-對話-ctl-history.md)｜下一份 [03-hook與事件](03-hook與事件.md)
 
 ## llm
 

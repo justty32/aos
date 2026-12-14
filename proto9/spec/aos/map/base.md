@@ -1,9 +1,9 @@
-這份是 [base.md](../base.md) 的出處：每一節、每一條（以現行的節、條為鍵）來自哪、沒抄進來的、還開著的拿不準。
-← [base.md](../base.md)｜[map/](README.md)
+這份是 [base.md](../base/README.md) 的出處：每一節、每一條（以現行的節、條為鍵）來自哪、沒抄進來的、還開著的拿不準。
+← [base.md](../base/README.md)｜[map/](README.md)
 
 ## 現行版本
 
-版號只寫在 [base.md](../base.md) 檔頭（基礎通用規範不需要別人），這裡不抄。
+版號只寫在 [base.md](../base/README.md) 檔頭（基礎通用規範不需要別人），這裡不抄。
 
 ## 每條的出處
 

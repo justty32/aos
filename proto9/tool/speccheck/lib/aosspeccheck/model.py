@@ -1,4 +1,4 @@
-"""model: the spec folder read once -- each spec (an entry file, its split parts in <stem>/), its header (name, version, needs), the names it goes by, and its numbering units (the rules "N." with what is removed)."""
+"""model: the spec folder read once -- each spec (an entry file -- <name>.md, or <name>/README.md for a subdomain -- and its split parts beside it in <name>/), its header (name, version, needs), the names it goes by, and its numbering units (the rules "N." with what is removed)."""
 import os
 import re
 
@@ -132,16 +132,26 @@ class Model:
                 return True
         return False
 
+    def _add_spec(self, sid, rel):
+        if sid in self.specs:
+            self.config_problems.append((self.abspath(rel), 1, "%s: spec id %r is taken by %s; short names must be unique in the whole folder" % (rel, sid, self.specs[sid].entry)))
+            return None
+        self.specs[sid] = Spec(sid, rel, [])
+        return self.specs[sid]
+
     def _find(self, d=""):
-        """Every .md at the top (not README.md) is a spec; deeper, one with its own header is a spec (a subdomain or an
-        extension, its id the file name) and one without is a part of the <stem>.md beside its folder. map/ is no spec."""
+        """Every .md at the top (not README.md) is a spec, and so is <name>/README.md of a folder at the top (a
+        subdomain, id <name>); deeper, an .md with its own header is a spec (id the file name) and so is a <name>/README.md
+        with its own header (id <name>); an .md without one is a part of its folder's README.md. map/ is no spec."""
         full = os.path.join(self.root, d)
         owner = None
-        if d:
-            parent, stem = os.path.split(d)
-            owner = next((s for s in self.specs.values() if s.entry == os.path.join(parent, stem + ".md")), None)
+        names = sorted(os.listdir(full))
+        if d and "README.md" in names:
+            rel = os.path.join(d, "README.md")
+            if os.sep not in d or self._has_header(rel):
+                owner = self._add_spec(os.path.basename(d), rel)
         subdirs = []
-        for f in sorted(os.listdir(full)):
+        for f in names:
             rel = os.path.join(d, f) if d else f
             if os.path.isdir(os.path.join(full, f)):
                 if not (not d and f == "map"):
@@ -150,11 +160,7 @@ class Model:
             if not f.endswith(".md") or f == "README.md":
                 continue
             if not d or self._has_header(rel):
-                sid = f[:-3]
-                if sid in self.specs:
-                    self.config_problems.append((self.abspath(rel), 1, "%s: spec id %r is taken by %s; short names must be unique in the whole folder" % (rel, sid, self.specs[sid].entry)))
-                    continue
-                self.specs[sid] = Spec(sid, rel, [])
+                self._add_spec(f[:-3], rel)
             elif owner is not None:
                 owner.parts.append(rel)
         for sd in subdirs:

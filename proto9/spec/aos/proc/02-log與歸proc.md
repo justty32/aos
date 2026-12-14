@@ -1,5 +1,5 @@
 aos proc 第9～19條（log（log併進proc規範，不另出log規範）；ctl、state 歸proc）。
-← [入口 proc.md](../proc.md)｜上一份 [01-stop-pause](01-stop-pause.md)
+← [入口 proc.md](README.md)｜上一份 [01-stop-pause](01-stop-pause.md)
 
 ## log（log併進proc規範，不另出log規範）
 

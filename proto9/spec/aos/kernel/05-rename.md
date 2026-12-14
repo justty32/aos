@@ -1,5 +1,5 @@
 aos kernel 第37條（rename：替底下一隻proc改proc id）。
-← [入口 kernel.md](../kernel.md)｜上一份 [04-exec-env](04-exec-env.md)
+← [入口 kernel.md](README.md)｜上一份 [04-exec-env](04-exec-env.md)
 
 ## rename
 

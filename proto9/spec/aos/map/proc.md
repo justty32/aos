@@ -1,13 +1,13 @@
-這份是 [proc.md](../proc.md) 的出處：每一條（以現行條號為鍵）出自 UA 哪版哪條、之後照哪段改、檔頭的需要、還開著的拿不準。
-← [proc.md](../proc.md)｜[map/](README.md)
+這份是 [proc.md](../proc/README.md) 的出處：每一條（以現行條號為鍵）出自 UA 哪版哪條、之後照哪段改、檔頭的需要、還開著的拿不準。
+← [proc.md](../proc/README.md)｜[map/](README.md)
 
 ## 現行版本
 
-版號與「需要」只寫在 [proc.md](../proc.md) 檔頭，這裡不抄。
+版號與「需要」只寫在 [proc.md](../proc/README.md) 檔頭，這裡不抄。
 
 ## 每條的出處
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（proc 在第 141～202 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（proc 在第 141～202 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base/README.md)。
 
 | 條 | 來自 UA 哪版哪條 | 之後照哪段改、備註 |
 |---|---|---|

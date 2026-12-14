@@ -1,10 +1,10 @@
-這份是 [kernel.md](../kernel.md) 的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、檔頭的需要、還開著的拿不準。
+這份是 [kernel.md](../kernel/README.md) 的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、檔頭的需要、還開著的拿不準。
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（kernel 在第 65～140 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base.md)。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區（kernel 在第 65～140 行）。基礎通用規範＝[proto9/spec/aos/base.md](../base/README.md)。
 
 ## 現行版本
 
-看 [kernel.md](../kernel.md) 的檔頭（版號與「需要」只寫在那裡，這裡不抄）。
+看 [kernel.md](../kernel/README.md) 的檔頭（版號與「需要」只寫在那裡，這裡不抄）。
 
 ## 每條的出處
 
