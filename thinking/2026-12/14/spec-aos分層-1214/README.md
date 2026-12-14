@@ -177,3 +177,9 @@ grep `proto9/` 裡所有非 `.md` 的檔找 `spec/aos`、`"spec", "aos"`：
 2. 照清單搬（`--files` 帶新路徑、`--rm` 帶舊路徑），刪 `ext/README.md`，改 README.md 的第一行與「檔案一覽」、agent.md 第一行，改 speccheck；連結不修。
 3. 驗：`speccheck --only versions,needs,numbering,map` 沒有新的 error（links 類會多約 60 條，照第 684 段接受）；`git diff --stat` 只有搬移與上面幾個檔；`proto9/install/install` 讀的 `spec/aos/home.md` 還在。
 4. commit 訊息寫第 683、684 段。不升任何規範的版號（沒改條文）。
+
+## 做完（9c877371a）
+
+- 照第一節清單搬完 16 項，`ext/` 拿掉（`ext/README.md` 併進 README.md 後刪掉）；三題照推薦（審查同意，窗口定，沒問使用者）。審查必改 1～3 都做了：speccheck 改成往下走各夾、「擴充 X」別名看檔頭、map 小標題 `ext/goal.md` 對到短名；README.md 加「整個 aos 夾裡不重複」與分件那句；洞 232 的「搬出 ext/」那半由 as-kernel 進 `kernel/` 定了，`map/agent/03` 第 10 項同一個 commit 刪掉那半句。
+- speccheck 全類（含 `citations`）：搬前 6 errors、78 warnings，搬後 6 errors、78 warnings，逐條相同、只差路徑。審查寫的基準是 5 個 error，開工時量到 6 個（多的是 `experiments/agent-1207/wcbase.py` 的 `webchat rule 13`，跟這次搬檔無關）。
+- 跟計畫不一樣的地方：`map/agent/03` 第 10 項除了刪半句，「檔還叫 `ext/as-kernel.md`、放在擴充夾」也改成「檔還叫 `as-kernel.md`（現在放在 `kernel/` 底下）」，不然那一項講的跟樹對不上。連結照第 684 段都沒修。
