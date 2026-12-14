@@ -1,69 +1,16 @@
 #!/usr/bin/env python3
-"""codemap_lib — 檔頭一句話的認法（函式庫，給 index_gen.py 寫逐檔 code map 用；沒有命令列）。
-
-掃哪些檔：`git ls-files proto8`，去掉 thinking／archive／docs 夾、任何一層叫 archive／docs／
-__pycache__ 的夾、.md（knowledge/ 除外）、.gitignore／.gitattributes、`_index.json`（資料夾的 index）、.vscode/（這份清單寫在 index_gen.json 的
-codemap 段）。一個 proto8 頂層夾一份 json（照實際夾名），頂層單檔進 proto8.json；怎麼寫在 index_gen.codemap_tables。
+"""codemap_lib — 檔頭一句話的認法（函式庫，給 index_gen.py 取一句話用；沒有命令列）。
 
 一句話怎麼認（使用者 11-05 裁「逐檔表改生成」，thinking 2026-11-05 arch-refactor 03 § 4）：
   C/C++ 第一行註解；腳本（含 _entry）跳過 shebang 後第一行註解或 docstring；Makefile 第一行註解；
   JSON 取 description／summary／$comment／title，再來是 `_description`（knowledge 的節點）或整份就是一段 md（字串或字串陣列：
-  knowledge 的 `_description.json`、aos/rules.md 這類）的第一個標題；`_entry` 形狀（argv）印成「入口：…」；knowledge 的 md 取第一個標題；
-  捷徑印「→ 目標」（看 git 記的 mode 120000，core.symlinks=false 的 Windows 複本也一樣）。
+  knowledge 的 `_description.json`、aos/rules.md 這類）的第一個標題；`_entry` 形狀（argv）印成「入口：…」；md 取第一個標題。
   開頭若是檔名（或夾名）接 ` - `／` — `／`：`，連檔名一起去掉；`【模組】` 去掉；取到第一個句號。
-  工具夾（有 _entry 又有 _tooldef.json 或 _metainfo.json）三個契約檔併成一列 `名/`。
-依賴表（C++ 誰連誰、Python 誰 import 誰、bin 指令對原始碼）不在這裡，在 codemap_deps.py。
+逐檔 code map 與依賴表 12-14 停了（使用者 12-14 第 689 段刪掉 wf/knowledge），掃描與工具夾併列的部分跟著拿掉。
 純標準庫；只讀檔頭，不跑任何程式。
 """
 import json
-import os
-import posixpath
 import re
-import subprocess
-import sys
-
-with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "index_gen.json"), encoding="utf-8") as _f:
-    CFG = json.load(_f)["codemap"]   # 掃描範圍只寫在 index_gen.json 的 codemap 段（11-13 線遷 code map 步 1）
-SKIP_TOP = set(CFG["skip_top"])
-SKIP_ANY_DIR = set(CFG["skip_any_dir"])
-SKIP_NAMES = set(CFG["skip_names"])   # _index.json＝index_gen.py 生成的資料夾 index，不是程式檔
-MD_DIRS = set(CFG["md_dirs"])         # 這些頂層夾的 .md 也列（出廠內容樹的說明）
-TOOL_PARTS = ("_entry", "_tooldef.json", "_metainfo.json")
-PROG = "codemap_lib"
-LINKS = {}                            # proto 路徑 → git 記成捷徑（mode 120000）的相對路徑集合；tracked() 填
-TRACKED = {}                          # proto 路徑 → git ls-files 的全部相對路徑（捷徑只跟進到這裡面的檔）；tracked() 填
-
-
-def warn(msg):
-    print(f"{PROG}: warning: {msg}", file=sys.stderr)
-
-
-def tracked(proto):
-    out = subprocess.run(["git", "-C", proto, "ls-files", "-s", "-z", "--", "."],
-                         capture_output=True, check=True).stdout.decode()
-    files, links, every = [], set(), set()
-    for ent in out.split("\0"):
-        if "\t" not in ent:
-            continue
-        mode, p = ent.split(" ", 1)[0], ent.split("\t", 1)[1]
-        every.add(p)
-        if mode == "120000":
-            links.add(p)
-        parts = p.split("/")
-        if len(parts) > 1 and parts[0] in SKIP_TOP:
-            continue
-        if any(d in SKIP_ANY_DIR for d in parts[:-1]):
-            continue
-        name = parts[-1]
-        if name in SKIP_NAMES:
-            continue
-        if name.endswith(".md") and not (len(parts) > 1 and parts[0] in MD_DIRS):
-            continue
-        if not os.path.lexists(os.path.join(proto, p)):
-            continue
-        files.append(p)
-    LINKS[proto], TRACKED[proto] = links, every
-    return sorted(files)
 
 
 def argv_text(argv):
@@ -159,83 +106,3 @@ def clean(desc, names):
     if len(d) > 150:
         d = d[:149] + "…"
     return d.replace("|", "\\|")
-
-
-def describe(proto, rel, follow=False, comment_only=False):
-    full = os.path.join(proto, rel)
-    if os.path.islink(full) or rel in LINKS.get(proto, ()):
-        try:
-            if os.path.islink(full):
-                target = os.readlink(full)
-            else:                                       # git 記成捷徑、複本抄成「內容＝目標」的小檔（Windows）
-                with open(full, encoding="utf-8") as f:
-                    target = f.read().strip()
-        except (OSError, UnicodeDecodeError):
-            return "", True
-        if not follow:
-            return "→ `" + target + "`", False
-        dest = posixpath.normpath(posixpath.join(posixpath.dirname(rel), target))
-        if proto in TRACKED and dest not in TRACKED[proto]:
-            return "", True                             # 指到樹外（如裝好的 lib/）：不跟，免得有沒有跑過 install.py 結果不同
-        full = os.path.join(proto, dest)
-    try:
-        with open(full, encoding="utf-8", errors="replace") as f:
-            text = f.read() if full.endswith(".json") else f.read(16384)   # json 要整份才解得開
-    except OSError:
-        return "", True
-    base = os.path.basename(rel)
-    stem = base.split(".")[0]
-    parts = rel.split("/")
-    names = {base, stem, "/".join(parts[-2:]), "/".join(parts[-3:])}   # 檔頭常寫 aos/post.hpp：…
-    if base in ("_entry", "CMakeLists.txt"):
-        names.add(parts[-2] if len(parts) > 1 else base)
-    is_json = base.endswith(".json") or (base == "_entry" and text.lstrip()[:1] in "{[")
-    if comment_only and is_json:
-        return "", True
-    if is_json:
-        d = json_desc(text, base == "_entry")
-    elif base.endswith(".txt") and base != "CMakeLists.txt":
-        d = ""
-    elif base.endswith((".html", ".htm")):
-        m = re.search(r"<title>(.*?)</title>", text, re.S | re.I)
-        d = m.group(1).strip() if m else ""
-    else:
-        d = text_desc(text, rel)
-    d = clean(d, names)
-    bad = not d or d in names
-    return d, bad
-
-
-def units(proto, files):
-    """回傳 [(rel 路徑或 'x/'、涵蓋的檔)]；工具夾三個契約檔併一列（git 的路徑一律 /，Windows 上也用 posixpath 接）。"""
-    fs = set(files)
-    tooldirs = set()
-    for f in files:
-        dname, base = posixpath.split(f)
-        if base == "_entry" and (posixpath.join(dname, "_tooldef.json") in fs or posixpath.join(dname, "_metainfo.json") in fs):
-            tooldirs.add(dname)
-    out, seen = [], set()
-    for f in files:
-        dname, base = posixpath.split(f)
-        if dname in tooldirs and base in TOOL_PARTS:
-            if dname not in seen:
-                seen.add(dname)
-                cov = [posixpath.join(dname, p) for p in TOOL_PARTS if posixpath.join(dname, p) in fs]
-                out.append((dname + "/", cov))
-        else:
-            out.append((f, [f]))
-    return out
-
-
-def unit_desc(proto, rel, cov):
-    """一列（檔，或工具夾 'x/'）的一句話與「是不是沒取到」；index_gen 的逐檔表 json 用。"""
-    if not rel.endswith("/"):
-        return describe(proto, rel)
-    # 工具夾：_entry 的註解 → _tooldef.description → _metainfo.summary（捷徑跟過去）→ _entry 的 argv
-    d, bad = describe(proto, rel + "_entry", follow=True, comment_only=True)
-    for alt, co in (("_tooldef.json", False), ("_metainfo.json", False), ("_entry", False)):
-        if not bad:
-            break
-        if rel + alt in cov:
-            d, bad = describe(proto, rel + alt, follow=True, comment_only=co)
-    return d, bad

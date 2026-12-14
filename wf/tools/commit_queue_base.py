@@ -12,7 +12,6 @@ import time
 
 PROG = "commit-request"
 REF = "refs/heads/main"
-GEN_PREFIX = "wf/knowledge/code-map/"
 GEN_NAME = "_index.json"
 HAND_PREFIX = "proto8/knowledge/"   # 知識庫的 _index.json 是手寫的（index_gen.json：knowledge 不在範圍），佇列不重生，當一般檔收
 PROGRESS = "wf/progress.json"
@@ -54,7 +53,7 @@ def now():
 def is_generated(path):
     if path.startswith(HAND_PREFIX):
         return False
-    return os.path.basename(path) == GEN_NAME or path.startswith(GEN_PREFIX)
+    return os.path.basename(path) == GEN_NAME   # 12-14 起只剩 _index.json；code map（wf/knowledge/code-map/）不再生（第 689 段）
 
 
 # ---------------------------------------------------------------- git

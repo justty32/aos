@@ -5,11 +5,8 @@
  "check_anchors.py": {
   "description": "Check fragments in local Markdown links."
  },
- "codemap_deps.py": {
-  "description": "code map 的三張依賴表（C++ 誰連誰、Python 誰 import 誰、bin/ 每支指令對到哪個原始碼）的認法；給 index_gen.py 用，沒有命令列。"
- },
  "codemap_lib.py": {
-  "description": "檔頭一句話的認法（函式庫，給 index_gen.py 寫逐檔 code map 用；沒有命令列）。"
+  "description": "檔頭一句話的認法（函式庫，給 index_gen.py 取一句話用；沒有命令列）。"
  },
  "commit-request": {
   "description": "commit 排隊的申請指令（薄殼，本體 commit_queue.py 與它 import 的 commit_queue_*.py；用法見 commit_queue.py 的檔頭）"
@@ -99,6 +96,6 @@
   "description": "資料檔（wf-table/1）裡連結欄位的抽取與解析。"
  },
  "tests": {
-  "description": "wf/tools 腳本的 Python 測試夾，目前只有 test_metainfo_migrate.py（驗 _metainfo 一次性遷移、保留、排除與冪等）"
+  "description": "tools 的測試"
  }
 }
