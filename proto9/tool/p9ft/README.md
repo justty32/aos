@@ -16,9 +16,9 @@ $P/p9ft.sh status                    # up / down，殘留的掛載也會說
 $P/p9ft.sh down                      # 卸掉
 ```
 
-- `up` 後面的選項照原樣交給 `p9ft`：`--root K`（別的 kernel 根）、`--have a,b`（全部只留同時符合 a、b 的）、`--nohave q,k`（符合任一個的拿掉）、`--view p1,p2=x`（頂層夾；`p2=x` 再只留符合 x 的）、`--cache 秒`（見下面「多久看得到變化」）。
+- `up` 後面的選項照原樣交給 `p9ft`：`--root K`（別的 kernel 根）、`--have a,b`（全部只留同時符合 a、b 的）、`--nohave q,k`（符合任一個的拿掉）、`--view p1,p2=x`（頂層夾；`p2=x` 再只留符合 x 的；所有 `--view` 合計剛好一項時沒有頂層夾，掛載點本身就是那棵樹，見下一條）、`--cache 秒`（見下面「多久看得到變化」）。
 - **已經掛著時**：`up` 不帶選項＝印 `already up`、回 0；**帶了選項會回錯**（1），叫你先 `down` 再 `up`，或改用 `view` 換頂層夾——不會默默丟掉你的選項。
-- 掛著時換頂層夾：`$P/p9ft.sh view`（列出）、`view agents=kernel`（換規則）、`view tmp=eca`（加）、`unview tmp`（拿掉）。全域的 `--have`／`--nohave` 掛著時不能換（使用者 12-10 第 354 段：先不做）。
+- 掛著時換頂層夾：`$P/p9ft.sh view`（列出）、`view agents=kernel`（換規則）、`view tmp=eca`（加）、`unview tmp`（拿掉）。**單一 `--view`**（如 `--view tree`）掛的：掛載點本身就是那棵樹（子節點、`@real`、`@state`、`.sock` 直接在掛載點下）；`view ag=agent` 加的出現在掛載點最上層，叫 `@-ag`（打的名字不帶 `@-`），`unview ag` 拿掉；`view tree=kernel` 當場換掛載點本身的篩法；`unview tree` 被拒（回 1）。形狀在掛的那一刻定：兩項以上掛的，`unview` 到剩一個仍是頂層夾。全域的 `--have`／`--nohave` 掛著時不能換（使用者 12-10 第 354 段：先不做）。
 - `up` 失敗時印的是 log 裡這一次的最後一行 `error:`（例如 `bad interface name "a/b"`）。
 - 掛載點換地方：`P9FT_MNT=~/somewhere/mnt $P/p9ft.sh up`。pid、log、控制 socket 都跟著掛載點放在旁邊：`<掛載點>.pid`、`<掛載點>.log`、`<掛載點>.ctl`，兩個掛載點不會互相認錯。
 - 前景跑：`$P/p9ft --root K <掛載點>`，Ctrl-C 就卸；`$P/p9ft --help` 有全部選項。
@@ -32,7 +32,7 @@ cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 逗號寫法，不用引
 cd ~/.aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號，不然殼把它當成指令的結尾
 ```
 
-兩種寫法都留（第 354 段）。跟全域的 `--have`／`--nohave` 疊加。寫錯的、或同一個名字又要又不要的（`have=a,nohave=a`），就當不存在（No such file or directory）——跟選項 `--have a --nohave a` 被拒絕一致。
+單一 `--view` 掛的，規則夾寫在掛載點最上層、前面加 `@-`：`cd MNT/@-have=agent`（同樣不列）。兩種寫法都留（第 354 段）。跟全域的 `--have`／`--nohave` 疊加。寫錯的、或同一個名字又要又不要的（`have=a,nohave=a`），就當不存在（No such file or directory）——跟選項 `--have a --nohave a` 被拒絕一致。
 
 ## 看到的是什麼
 
@@ -65,7 +65,7 @@ say(){ aos req . agent say "$*"; }
 
 ## 測試
 
-`test.sh [暫存夾 [原型夾]]`（預設暫存夾 `~/.aos/scratch/p9ft-test`，跟 `p9ft.sh` 用的 `~/.aos/scratch/p9ft` 分開）：起暫存 kernel（假模型、真的模型 CLI 不在 PATH 上）測兩種檢視、讀到變化、在節點夾裡呼叫、各種卸法；再 `source test-more.sh` 在假的資料夾樹上測登記、繞圈、連進掛載、`@state` 唯讀、撞名、快取與速度、殘留的掛載，以及 `p9ft.sh` 的 up／down／status。會卡死的項目都包在逾時裡，逾時就砍掉自己起的那隻 p9ft。沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。`proto9/tool/test.sh` 最後也會叫它，數字分開算。
+`test.sh [暫存夾 [原型夾]]`（預設暫存夾 `~/.aos/scratch/p9ft-test`，跟 `p9ft.sh` 用的 `~/.aos/scratch/p9ft` 分開）：起暫存 kernel（假模型、真的模型 CLI 不在 PATH 上）測兩種檢視、讀到變化、在節點夾裡呼叫、各種卸法；再 `source test-more.sh` 在假的資料夾樹上測登記、繞圈、連進掛載、`@state` 唯讀、撞名、快取與速度、殘留的掛載，`p9ft.sh` 的 up／down／status，以及單一 `--view`（沒有頂層夾、`@-名字`）。會卡死的項目都包在逾時裡，逾時就砍掉自己起的那隻 p9ft。沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。`proto9/tool/test.sh` 最後也會叫它，數字分開算。
 
 ## 檔案
 

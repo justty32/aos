@@ -116,14 +116,16 @@ ok "mounts again" start_fs
 fusermount3 -u "$M"; ok "fusermount3 -u from outside: the process ends by itself" wait_gone
 ls1() { ls "$1" | tr '\n' ' '; }
 echo "== --have / --nohave / --view lists"
-ok "--have agent,kernel: only procs fitting both" "start_fs --have agent,kernel --view both && [ \"\$(ls1 $M/both)\" = '@real @state lead-a workman-1 ' ] && [ \"\$(ls1 $M/both/lead-a)\" = '@real @state helper-1 ' ]"
-show "ls $M/both"
+ok "--have agent,kernel: only procs fitting both (one --view: the mount point is its tree)" "start_fs --have agent,kernel --view both && [ \"\$(ls1 $M)\" = '@real @state lead-a workman-1 ' ] && [ \"\$(ls1 $M/lead-a)\" = '@real @state helper-1 ' ]"
+show "ls $M"
 kill -TERM "$FPID"; wait_gone
-ok "--nohave kernel: fitting any one is left out, what is under it lifted" "start_fs --nohave llm,kernel --view nk && [ \"\$(ls1 $M/nk)\" = '@real @state workman-2 ' ]"
-show "ls $M/nk"
+ok "--nohave kernel: fitting any one is left out, what is under it lifted" "start_fs --nohave llm,kernel --view nk && [ \"\$(ls1 $M)\" = '@real @state workman-2 ' ]"
+show "ls $M"
 kill -TERM "$FPID"; wait_gone
 ok "--have agent with NAME=kernel: both apply; comma list and a repeated --view" "start_fs --have agent --view a,k=kernel --view c && [ \"\$(ls1 $M)\" = 'a c k ' ] && [ \"\$(ls1 $M/a)\" = '@real @state lead-a workman-1 workman-2 ' ] && [ \"\$(ls1 $M/k)\" = '@real @state lead-a workman-1 ' ] && [ \"\$(ls1 $M/a/lead-a)\" = '@real @state helper-1 ' ]"
 show "ls $M $M/a $M/k"
+kill -TERM "$FPID"; wait_gone
+ok "one --view: the mount point is the root node; aos req . kernel ls there (its .sock) answers as the kernel" "start_fs --view t && [ -L $M/.sock ] && [ -n \"\$(T aos req $K kernel ls)\" ] && [ \"\$(cd $M && T aos req . kernel ls | sort)\" = \"\$(T aos req $K kernel ls | sort)\" ]"
 kill -TERM "$FPID"; wait_gone
 bad() { local out; out=$("$HERE/p9ft" --root "$K" "$@" "$M"); [ $? = 2 ] && echo "    $out" && ! mounted; }
 ok "--have with a bad name: 2, says which" "bad --have agent,a/b | grep -q 'bad interface name \"a/b\"'"

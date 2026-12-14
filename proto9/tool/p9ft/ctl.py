@@ -12,7 +12,11 @@ def path_for(mnt):
 
 
 def describe(t):
-    out = ''.join(n + ('=' + i if i else '') + '\n' for n, i in t.list_views())
+    def one(n, i):
+        if t.flat is None:
+            return ''
+        return ' (the mount point itself)' if n == t.flat else f' (in @-{n})'
+    out = ''.join(n + ('=' + i if i else '') + one(n, i) + '\n' for n, i in t.list_views())
     return out + f'have: {",".join(t.have) or "-"}\nnohave: {",".join(t.nohave) or "-"}\n'
 
 
@@ -36,6 +40,19 @@ def handle(argv, t):
         return 0, describe(t)
     names = argv[1].split(',')
     have_now = [n for n, _ in t.list_views()]
+    if t.flat is not None:              # mounted with one --view: that one stays, the others are @-NAME
+        if t.flat in names:
+            return 1, (f'error: unview: {t.flat} is the mount point itself (mounted with one --view) and stays while '
+                       f'mounted; to change what it keeps: view {t.flat}=IFACE\n')
+        others = [n for n in have_now if n != t.flat]
+        missing = [n for n in names if n not in others]
+        if missing:
+            there = ','.join('@-' + n for n in others) if others else None
+            return 1, (f'error: unview: no {",".join("@-" + n for n in missing)} in the mount point '
+                       f'({"there are: " + there if there else "there are none"})\n')
+        for n in names:
+            t.drop_view(n)
+        return 0, describe(t)
     missing = [n for n in names if n not in have_now]
     if missing:
         return 1, f'error: unview: no top folder named {",".join(missing)} (there are: {",".join(have_now)})\n'

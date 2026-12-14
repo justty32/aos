@@ -1,4 +1,4 @@
-# test-more.sh: the second part of p9ft's test.sh, on fake folder trees (nothing running) and on p9ft.sh -- registration, loops, links into the mount, a read-only @state, name clashes, the cache and its speed, a mount left behind, p9ft.sh up / down / status.
+# test-more.sh: the second part of p9ft's test.sh, on fake folder trees (nothing running) and on p9ft.sh -- registration, loops, links into the mount, a read-only @state, name clashes, the cache and its speed, a mount left behind, p9ft.sh up / down / status, one --view (no top folders, @-NAME).
 # Not a program: test.sh sources it (after its kernel is stopped) and it uses test.sh's S, M, HERE, PY, ok, soon, ls1, start_fs, wait_gone.
 TT() {     # like T; a time-out means p9ft is stuck waiting on itself: kill it (ours, by pid) so nothing waits any more
   timeout -k 2 10 "$@"; local rc=$?
@@ -69,7 +69,7 @@ echo "== the cache (--cache S, default 1 s)"
 mkdir -p "$FP/newp/agent"
 ok "a new proc shows up within the cache time" "soon '[ -d $M/agents/newp ]'"
 kill -TERM "$FPID"; wait_gone
-ok "--cache 0: read every time, a new one shows at once" "start_fs --cache 0 --view all && ls $M/all > /dev/null && mkdir $FP/newq && [ -d $M/all/newq ]"
+ok "--cache 0: read every time, a new one shows at once" "start_fs --cache 0 --view all && ls $M > /dev/null && mkdir $FP/newq && [ -d $M/newq ]"
 kill -TERM "$FPID"; wait_gone
 ok "--cache with a bad value: 2" "\"$HERE/p9ft\" --root $F --cache x $M > /dev/null; [ \$? = 2 ]"
 F2=$S/F2; mkk "$F2"; for i in $(seq -w 1 300); do reg "$F2/kernel/procs/p$i" '"agent"'; mkdir "$F2/kernel/procs/p$i/agent"; done
@@ -101,3 +101,27 @@ PS up --root "$F" > /dev/null; SP=$(cat "$SM.pid"); kill -9 $(cat "/proc/$SP/tas
 ok "p9ft and its watchdog killed: status says a mount is left, with the line to type" "soon 'PS status | grep -q \"left behind.*fusermount3 -u $SM\$\"'"
 ok "up then: 1, prints the line to type" "out=\$(PS up --root $F); [ \$? = 1 ] && echo \"\$out\" | grep -q 'fusermount3 -u $SM\$'"
 ok "down takes it away" "PS down | grep -q '^unmounted' && ! grep -qF ' $SM fuse' /proc/self/mounts"
+
+echo "== one --view: no top folders, the mount point is that view's tree; added views and rules are @-NAME"
+ROOT=$F; start_fs --view n,a=agent,kk=kernel; LN=$(ls1 $M/n); LA=$(ls1 $M/a); LK=$(ls1 $M/kk); kill -TERM "$FPID"; wait_gone
+noat() { ! ls -A "$1" | grep -q '^@-'; }      # nothing named @-... in that folder
+ok "--view t: the mount point lists what a top folder did; @real, @state, a child there; no t/; the log says so" "start_fs --view t && [ \"\$(ls1 $M)\" = \"$LN\" ] && [ \"\$(readlink $M/@real)\" = $F ] && [ \"\$(cat $M/@state)\" = running ] && [ -d $M/k/x ] && [ ! -e $M/t ] && soon 'grep -qF \"views: t (the mount point itself)\" $S/fs.log'"
+ok "no have=agent at the top; @-have=agent there, not listed; mkdir refused" "[ ! -e $M/have=agent ] && [ \"\$(ls1 $M/@-have=agent)\" = \"$LA\" ] && noat $M && ! mkdir $M/newdir 2> /dev/null && [ ! -e $FP/newdir ]"
+ok "@-t (the view itself) is the mount point again, not listed" "[ \"\$(ls1 $M/@-t)\" = \"\$(ls1 $M)\" ] && noat $M"
+ok "view with no words: 0, the view is the mount point itself" "out=\$(C view); [ \$? = 0 ] && [ \"\$(echo \"\$out\" | tr '\n' ' ')\" = 't (the mount point itself) have: - nohave: - ' ]"
+ok "view ag=agent,pl: 0, @-ag and @-pl at the top, the tree unchanged; view lists them" "out=\$(C view ag=agent,pl); [ \$? = 0 ] && [ \"\$(echo \"\$out\" | tr '\n' ' ')\" = 't (the mount point itself) ag=agent (in @-ag) pl (in @-pl) have: - nohave: - ' ] && [ \"\$(ls1 $M)\" = \"@-ag @-pl $LN\" ]"
+ok "@-ag holds what a=agent did, no @- in it; its @real points to the real place" "[ \"\$(ls1 $M/@-ag)\" = \"$LA\" ] && noat $M/@-ag && [ \"\$(readlink $M/@-ag/x/@real)\" = $FP/x ] && [ ! -e $M/@-@-ag ] && [ ! -e $M/@-ag/@-ag ] && [ ! -e $M/@- ]"
+ok "find ends; no @- below the top" "[ \$(TT find $M | wc -l) -lt 400 ] && [ -z \"\$(TT find $M -mindepth 2 -name '@-*')\" ]"
+ok "view t=kernel: 0, the mount point keeps kernels at once; view says t=kernel" "out=\$(C view t=kernel); [ \$? = 0 ] && echo \"\$out\" | grep -qxF 't=kernel (the mount point itself)' && [ \"\$(ls1 $M)\" = \"@-ag @-pl $LK\" ]"
+ok "unview t: 1, says it is the mount point itself; nothing changed" "out=\$(C unview t); [ \$? = 1 ] && [ \"\$out\" = 'error: unview: t is the mount point itself (mounted with one --view) and stays while mounted; to change what it keeps: view t=IFACE' ] && [ -d $M/@-ag ]"
+ok "unview ag,t: 1, nothing taken away" "C unview ag,t > /dev/null; [ \$? = 1 ] && [ -d $M/@-ag ]"
+ok "unview nope: 1, says which are there" "out=\$(C unview nope); [ \$? = 1 ] && [ \"\$out\" = 'error: unview: no @-nope in the mount point (there are: @-ag,@-pl)' ]"
+ok "unview ag,pl: 0, gone; unview then: there are none" "C unview ag,pl > /dev/null && [ ! -e $M/@-ag ] && [ ! -e $M/@-pl ] && out=\$(C unview q); [ \$? = 1 ] && [ \"\$out\" = 'error: unview: no @-q in the mount point (there are none)' ]"
+ok "view @-x: 2 (names go without @-)" "C view @-x > /dev/null; [ \$? = 2 ]"
+kill -TERM "$FPID"; wait_gone
+ok "--view a=agent: the mount point lists what a=agent did (x@k too)" "start_fs --view a=agent && [ \"\$(ls1 $M)\" = \"$LA\" ] && [ -d $M/x@k ]"
+kill -TERM "$FPID"; wait_gone
+ok "the shape is set when mounted: --view p,q, unview q keeps a top folder p; view r gives p r; no @-p" "start_fs --view p,q && C unview q > /dev/null && [ \"\$(ls1 $M)\" = 'p ' ] && [ ! -e $M/@real ] && C view r > /dev/null && [ \"\$(ls1 $M)\" = 'p r ' ] && [ ! -e $M/@-p ]"
+kill -TERM "$FPID"; wait_gone
+ok "p9ft.sh up --view t: says no top folders (cd MNT); down as before" "out=\$(PS up --root $F --view t); echo \"\$out\" | grep -qxF '  no top folders (one --view): cd $SM' && ! echo \"\$out\" | grep -q 'top folders:' && PS down | grep -q '^unmounted'"
+ok "p9ft.sh up with no --view: still says top folders:" "PS up --root $F | grep -q '^  top folders: agents normals (cd ' && PS down | grep -q '^unmounted'"

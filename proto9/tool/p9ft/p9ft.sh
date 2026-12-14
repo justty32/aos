@@ -2,7 +2,7 @@
 # p9ft.sh: starts and stops the p9ft mount in the background (pid and log next to the mount point) -- up [p9ft options], down, status; view / unview change its top folders while it is mounted.
 # usage: p9ft.sh up [--root K] [--have A,B] [--nohave Q,K] [--view P1,P2=X] [--cache S]   (p9ft options, passed on;
 #          mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt; pid in MNT.pid, log in MNT.log, control socket MNT.ctl)
-#        p9ft.sh down | status | view [NAME[=IFACE],..] | unview NAME,..   (view / unview change top folders while mounted)
+#        p9ft.sh down | status | view [NAME[=IFACE],..] | unview NAME,..   (view / unview change top folders while mounted; one --view: no top folders, added ones are @-NAME)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 MNT=${P9FT_MNT:-$HOME/.aos/scratch/p9ft/mnt}
@@ -32,7 +32,8 @@ up)
   nohup "$HERE/p9ft" "$@" "$MNT" >> "$LOGF" 2>&1 < /dev/null &
   echo $! > "$PIDF"
   for _ in $(seq 50); do mounted && break; kill -0 "$(cat "$PIDF")" 2> /dev/null || break; sleep 0.1; done
-  if mounted; then echo "mounted on $MNT (pid $(cat "$PIDF"); log $LOGF)"; echo "  top folders: $(ls "$MNT" | tr "\n" " ")(cd $MNT/<one>)"
+  if mounted; then echo "mounted on $MNT (pid $(cat "$PIDF"); log $LOGF)"
+    if [ -L "$MNT/@real" ]; then echo "  no top folders (one --view): cd $MNT"; else echo "  top folders: $(ls "$MNT" | tr "\n" " ")(cd $MNT/<one>)"; fi
   else
     ERR=$(tail -c +"$FROM" "$LOGF" | grep -E '(^|: )error: ' | tail -n 1)
     if [ -n "$ERR" ]; then echo "error: did not mount: ${ERR#error: }"; else echo "error: did not mount; the end of $LOGF:"; tail -c +"$FROM" "$LOGF" | tail -n 5; fi

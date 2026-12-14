@@ -13,6 +13,7 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   --nohave Q,K   leave out the procs fitting any one of Q, K (in every top folder)
   --view P1,P2=X the top folders: P1 has what --have/--nohave keep; P2=X keeps, on top of that, only the procs
                  fitting X (one interface each). --view may be given more than once. Default: normals,agents=agent
+                 With just one in all (--view P or P=X): no top folders, the mount point is P's tree itself
   --cache S      keep each folder's list S seconds (default 1; 0 = read the disk every time): a change in the
                  tree shows at most S seconds later
   Fits interface N (any name: agent, kernel, eca, webchat, ..), nothing called: registered first -- N is in the
@@ -25,8 +26,11 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   Top folders named as rules work without being declared (not listed by ls), on top of --have/--nohave:
     have=A,B   nohave=Q   have=A,B,nohave=Q   or the same as 'have=A,B;nohave=Q' (quote it: ; ends a shell command)
   A bad one (or one naming an interface in both have and nohave) is simply not there.
+  With one --view they go at the top of the mount point with @- in front: @-have=A,B (not listed either).
   While mounted: p9ft --ctl MOUNTPOINT view [NAME[=IFACE],..] | unview NAME,..   (lists / sets / removes top
   folders; talks to MOUNTPOINT.ctl, the control socket next to the mount point)
+  With one --view: view NAME[=IFACE] adds @-NAME at the top of the mount point (the name without @-), unview NAME
+  takes it away; view P=X changes what the mount point itself keeps; P itself cannot be taken away.
   To call a proc from inside its node folder: aos req . agent say "hi"; a shell function for that:
     say(){ aos req . agent say "$*"; }
   Stuck? fusermount3 -u MOUNTPOINT   (add -z when a shell still sits inside)'''
@@ -126,7 +130,8 @@ def main(argv):
     if rr == rm or rr.startswith(rm + '/') or rm.startswith(rr + '/'):
         print('error: the mount point and the kernel root must not be inside each other')
         return 2
-    t = tree.Tree(root, views, mnt, have, nohave, ttl, log)     # before mounting: realpath(mnt) after it would wait on ourselves
+    flat = views[0][0] if len(views) == 1 else None      # one view: the mount point is its tree (no top folders)
+    t = tree.Tree(root, views, mnt, have, nohave, ttl, log, flat)     # before mounting: realpath(mnt) after it would wait on ourselves
     t.warn_missing(list(dict.fromkeys(have + nohave + [i for _, i in views if i])))
     wd, wd_pipe = fuselow.watchdog(mnt)
     try:
@@ -160,7 +165,7 @@ def main(argv):
         cs = None
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, on_signal)
-    log(f'mounted {mnt} (root {root}; views: {",".join(n + ("=" + i if i else "") for n, i in views)}; have: {",".join(have) or "-"}; nohave: {",".join(nohave) or "-"}; cache {ttl:g} s); pid {os.getpid()}')
+    log(f'mounted {mnt} (root {root}; views: {",".join(n + ("=" + i if i else "") for n, i in views)}{" (the mount point itself)" if flat else ""}; have: {",".join(have) or "-"}; nohave: {",".join(nohave) or "-"}; cache {ttl:g} s); pid {os.getpid()}')
     try:
         fuselow.Server(fd, t).serve(log)       # ends when the mount is gone (ENODEV)
     finally:

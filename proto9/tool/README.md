@@ -109,7 +109,7 @@ cd @real                             # 節點夾裡：@real 過去就是真的�
 $P/p9ft.sh down
 ```
 
-卡住時：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。測試 `p9ft/test.sh` 單獨跑，起暫存 kernel、假模型，107 PASS、0 FAIL，約 20 秒；`proto9/tool/test.sh` 最後也會叫它，數字分開印、不進前面的 113；沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。全部用法（選項、`view` 換頂層夾、快取、殘留的掛載）見 [`p9ft/README.md`](p9ft/README.md)。
+卡住時：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。測試 `p9ft/test.sh` 單獨跑，起暫存 kernel、假模型，129 PASS、0 FAIL，約 20 秒；`proto9/tool/test.sh` 最後也會叫它，數字分開印、不進前面的 113；沒有 `/dev/fuse` 或 `fusermount3` 的機器印 `SKIP` 退 0。全部用法（選項、`view` 換頂層夾、快取、殘留的掛載）見 [`p9ft/README.md`](p9ft/README.md)。
 
 ## 還沒做的
 

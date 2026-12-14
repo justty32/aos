@@ -1,6 +1,8 @@
 # tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=IFACE ask for; read from the disk through disk.py, each folder's list kept for a short time (--cache).
 """A view is (name, rule), rule = (have, nohave): a proc is kept when it fits every interface in have and none in nohave
 (both empty = every proc). The mount-wide --have / --nohave go into every view; NAME=IFACE adds IFACE to that view's have.
+With flat (mounted with just one view P) the mount point itself is P's root node, and the other views and the rule
+folders are @-NAME at the top of it (@-NAME is there for any view or rule NAME; only the views other than P are listed).
 A proc that is not kept is left out and the procs under it (it may be a kernel) are lifted up to its place ("hoist").
 How a proc fits an interface: disk.py (its registration first, then its folders; nothing is called).
 Under one node: the kept procs right under it keep their names; a lifted one whose name is taken there becomes
@@ -21,9 +23,10 @@ META = ('@real', '@state', '.sock')
 
 
 class Tree:
-    def __init__(self, root, views, mnt=None, have=(), nohave=(), ttl=1.0, log=None):
-        """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder.
-        Made before mounting: it takes the real paths of root and mnt then."""
+    def __init__(self, root, views, mnt=None, have=(), nohave=(), ttl=1.0, log=None, flat=None):
+        """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder;
+        flat: the name of the one view when mounted with one (no top folders). Made before mounting: it takes the real
+        paths of root and mnt then."""
         self.disk = D.Disk(mnt, log)
         self.log = log
         self.checked = set()          # interface names looked for already (warn_missing); a rule folder skips them
@@ -31,6 +34,7 @@ class Tree:
         self.rroot = self.disk.real(self.root) or self.root
         self.have, self.nohave = tuple(have), tuple(nohave)
         self.ttl = ttl
+        self.flat = flat
         self.views = {}               # name -> (iface or None, rule); order kept; changed by ctl while mounted
         self.lock = threading.Lock()
         self.cache = {}               # (rule, node path) -> (until, info); used by the serving thread only
@@ -127,7 +131,13 @@ class Tree:
         return got
 
     def node(self, path):
-        """info() for a mount path (top folder, n1, n2, ...), or None."""
+        """info() for a mount path (top folder, n1, n2, ...), or None. With flat: (n1, n2, ...) under the flat view,
+        or (@-NAME, n1, ...) under the view or rule NAME."""
+        if self.flat is not None:
+            if path and path[0].startswith('@-'):
+                path = (path[0][2:],) + tuple(path[1:])
+            else:
+                path = (self.flat,) + tuple(path)
         rule = self.top_rule(path[0]) if path else None
         return None if rule is None else self.info(rule, tuple(path[1:]))
 
@@ -143,9 +153,9 @@ class Tree:
 
     def entries(self, path):
         """name -> ('dir', None) | ('link', target) | ('file', real path) in the folder at path, or None."""
-        if path == ():
+        if path == () and self.flat is None:
             return {v: ('dir', None) for v, _ in self.list_views()}
-        if path[-1] in META:
+        if path and path[-1] in META:
             return None
         nd = self.node(path)
         if nd is None:
@@ -155,13 +165,16 @@ class Tree:
             e = self.meta(nd, m)
             if e is not None:
                 ents[m] = e
+        if path == ():                 # flat: the other views at the top, as @-NAME
+            ents.update(('@-' + v, ('dir', None)) for v, _ in self.list_views() if v != self.flat)
         return ents
 
     def lookup(self, path, name):
-        """Like entries(path).get(name), but a top folder named as a rule is there without being listed."""
-        if path == ():
-            return ('dir', None) if self.top_rule(name) is not None else None
-        if path[-1] in META:
+        """Like entries(path).get(name), but a top folder named as a rule is there without being listed (with flat:
+        @-RULE at the top; @-P, P the flat view itself, too)."""
+        if path == () and (self.flat is None or name.startswith('@-')):
+            return ('dir', None) if self.top_rule(name[2:] if self.flat else name) is not None else None
+        if path and path[-1] in META:
             return None
         nd = self.node(path)
         if nd is None:
