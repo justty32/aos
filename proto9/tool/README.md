@@ -72,7 +72,7 @@ ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原�
 cd ~/aos9/run/root/kernel/procs/eca-claude   # 一隻跑著的 agent 的根（aos9-up 起的 eca）
 aos                                    # 進去
 req . agent say "hello world"          # = aos req . agent say "hello world"
-exec . eca open -a                     # = aos exec . eca open -a（接畫面）
+aos exec eca open -a                   # 接畫面（跑這一夾的 eca/.exec；不用寫 ./eca）
 ls; git status; cd ..                  # 這一夾沒有 metatable，照你原本的
 exit
 ```
