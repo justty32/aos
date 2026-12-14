@@ -2,7 +2,7 @@
 import json
 import os
 
-CATEGORIES = ["versions", "needs", "numbering", "map", "links", "citations"]
+CATEGORIES = ["versions", "needs", "numbering", "map", "citations"]
 SHORT = {"citations": 20}       # categories printed short unless --all: at most this many lines per code
 
 

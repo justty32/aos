@@ -38,12 +38,10 @@ proto9/tool/
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
-├── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
-├── test.sh
-└── test-files.sh    test.sh 第 4f 節（那三支），由 test.sh 讀進來跑
+└── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ```
 
-跟 proto8 那幾支不一樣的地方：參數只走 stdin（沒有旗標、`--help`）；錯誤行只印 stdout；沒有 `$AOS_WS`（相對路徑照 cwd）；上限只看參數（不看 `AOS_JSON_MAX_*`）；`json_get`／`json_ls` 不再叫 `aos-json`。不依賴原型、`proto9/py`、`proto9/iface`、proto8 的任何東西。
+跟 proto8 那幾支不一樣的地方：參數只走 stdin（沒有旗標、`--help`）；錯誤行只印 stdout；沒有 `$AOS_WS`（相對路徑照 cwd）；上限只看參數（不看 `AOS_JSON_MAX_*`）；`json_get`／`json_ls` 不再叫 `aos-json`。不依賴原型、proto8 的任何東西。
 
 ## 讀檔、列夾、寫檔三支（12-10，線 p9-tools-1210）
 
@@ -64,18 +62,6 @@ ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原�
 
 裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`。工具會往上找到 `$AOS_HOME/lib/aostool/`，搬到哪都不用改程式。
 
-## 怎麼測
-
-```sh
-P=~/.aos/scratch/<線名>/src; mkdir -p "$P"
-git archive HEAD proto9/experiments/agent-1207 | tar -x -C "$P"      # 原型的乾淨複本（不要用別人正在改的工作樹）
-proto9/tool/test.sh "$P/proto9/experiments/agent-1207" proto9/tool ~/.aos/scratch/<線名> > out.txt 2>&1
-```
-
-第一個參數是原型夾（要有 `kernel`、`agent-src`、`fake-llm`；`aos` 指令用工具包旁邊的 `proto9/aos/`）；第二個是工具包（預設＝腳本所在的夾）；第三個是暫存放哪（預設 `~/.aos/scratch/tool`，留著不刪）。不連網、用假模型；整支 300 秒上限；只收自己起的 kernel。最後一行 `TOTAL: N PASS, M FAIL`。第 7 節叫 `lualib/test.sh`（印在縮排裡，它的 PASS／FAIL 加進這個 TOTAL；12-12 線 alt-lua-1212）。
-
-它做的：把工具包抄到暫存夾、從那份跑（確認不指回 repo）；十個 tooldef.json 的格式；每支直接跑（含錯誤）；照安裝佈局擺一次看找不找得到 lib；起一個 kernel 和兩隻 agent（根基故意超過 108 bytes），一隻用原始碼夾的 `agent/tools/`、一隻用 `tools add`，`tools ls -j`、每支 `tools call`、假模型叫 `now`／`json_get`／`mail_send`、兩隻互寄信回信；第 4f 節（`test-files.sh`）是讀檔、列夾、寫檔三支：每種讀法與錯誤、寫檔被擋的每一種逃法（並確認外面什麼都沒多）、限時、經 alice／bob／假模型叫；最後沒留行程、工具包那份沒被寫東西。12-10 加三支後在 `6b709ddc9` 的原型複本上跑：189 PASS、0 FAIL（第 4f 節 67 項）。12-09 在 `964a23cea` 的原型複本上跑：91 PASS、0 FAIL，約 3 秒；第十五輪加 2.9～2.14 與 4.33～4.37 後在 `b65c826a9` 的原型複本上跑：113 PASS、0 FAIL。
-
 ## 給人用的：`aos` 特殊模式（12-11，取代 12-09 的舊介面；規範見 [aos-cmd 第 12～16 條](../spec/aos/aos-cmd.md)）
 
 在終端機直接打 `aos`（不帶參數）會進一個**還是你自己的 zsh**；`exit` 或 Ctrl-D 出來。提示字前面多一段 `[aos <最後兩層>]`，這一夾有任何 metatable 時是 `[aos* …]`。
@@ -95,7 +81,7 @@ exit
 - **不認得的字**：不轉給資料夾，照 zsh 原本的 `command not found`（含 Ubuntu 的 command-not-found）。要對這一夾發請求打 `req . agent say hi`，要跑它打 `exec . …`。
 - **Tab**：zsh 原本的補全，不對 sock 送東西、不跑任何人的程式。
 - 在裡面再打一次不帶參數的 `aos`：不會再進一層，印一行 `aos: already inside (exit or Ctrl-D leaves)`、退 0。不是在終端機上（腳本、管線、`< /dev/null`）不帶參數：印用法、退 2。沒裝 zsh：印 `aos: zsh not found …`、退 127。
-- 程式在 `proto9/aos/`（`aos`、`aosshell.py`、`aos-shell.zsh`，安裝後在 `$AOS_HOME/lib/aos/`）；測試 `proto9/aos/tests/shell.sh`、`shell_pty.py`（自己開 pty、不用終端機；沒有 zsh 就跳過，由 `proto9/aos/test.sh` 結尾跑）。不支援 bash。
+- 程式在 `proto9/aos/`（`aos`、`aosshell.py`、`aos-shell.zsh`，安裝後在 `$AOS_HOME/lib/aos/`）。不支援 bash。
 
 ## 給人用的：`p9ft/` 掛樹（12-09，使用者第 317～332 段；12-10 第 354 段修）
 
@@ -113,10 +99,7 @@ $P/p9ft.sh down
 
 ## 還沒做的
 
-- ~~沒過 `iface-check`~~：12-09 已有 `proto9/iface/tooldef`，`test.sh` 第 2 節用 `iface-check` 拿它量（2.4～2.14）。
-
 ## 12-09 第十五輪改的
 
 - 安裝程式已經裝它（`proto9/install/install`：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`，接手計劃第 6 步）。
 - `call.py` 原本只連 `X/.sock`、不往下找；改成當時（12-09）規範的找法（12-11 起沒有往下找、`.aosm` 沒有 `"lookup"`，這一條只是歷史）。當時：三支 mail 叫 `X agent mail …` 時，X 跑著的話由 `X/agent/mail/.exec`（mail 第4條那支）接、它再轉給 X；X 停著時那支會說 X 沒在跑（exit 1，它的英文原樣印出）；什麼都沒有才是 `AgentDown`。長出來的領域（例如 `X/llm/call`）也叫得到（`test.sh` 4.33～4.37）。
-- `test.sh` 第 2 節加 tooldef 0.3.0 那幾句（2.9～2.14：name 只收英數與 `_-`、1～64 字；description 可以空；沒有執行權的純文字檔不算；`X tooldef` 只讀 stdout），`proto9/iface/tooldef` 跟著改。

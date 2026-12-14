@@ -37,7 +37,3 @@ nohup ~/repo/aos/proto9/tool/tg/tg serve >> ~/aos9/persist/company/tg/serve.out 
 - 從 Telegram 來的答覆是**程式轉的信**，不是他在畫面上打的字；信的內文都標明「經 tg 工具轉成信」。寄件人是董事長信箱，信本身不驗 from（mail 第 10 條），收到的人照 AGENTS.md 鐵律 2 判斷要不要當授權。
 - inbox 只看收到的信；信讀走（`show`）或刪掉後，回那則就走 `--to` 的退路。
 - `--re` 失敗而原因不是「那封不在」（例如可能已經送到、不確定）時不重寄，只告訴他失敗，免得對方收到兩封。
-
-## 測試
-
-`proto9/tool/tg/test.sh [暫存夾]`：本機假 Telegram API（`TG_API_BASE` 指過去，只給測試用）與 PATH 上的假 `aos`，假權杖；不連網、不碰 `~/aos9`。最後一行 `TOTAL: N PASS, M FAIL`。

@@ -17,7 +17,6 @@ categories (all by default; --only and --warn take a comma list of categories or
              line ('第a～b條') says what it holds
   map        map/<spec>.md keys its 每條的出處 section by current rule numbers; nothing laid out by old
              versions outside map/history/; map/history/ files say 凍結 at the top; warnings unless --strict
-  links      relative links and #anchors inside the spec folder lead somewhere
   citations  '<spec> rule N', '<spec> 第N條', '<spec> x.y.z rule N', old names ('call rule N', '呼叫第N條')
              in the scan folder (programs, tests, docs, specs; not archive/, user-advice/, aos-原話,
              out.txt, scratch, map/history/): the rule must be there and not removed; an old version,
@@ -33,7 +32,7 @@ import sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
-from aosspeccheck import c_cites, c_links, c_map, c_numbering, c_versions  # noqa: E402
+from aosspeccheck import c_cites, c_map, c_numbering, c_versions  # noqa: E402
 from aosspeccheck.model import RULE_RE, Model  # noqa: E402
 from aosspeccheck.report import CATEGORIES, Report  # noqa: E402
 
@@ -99,8 +98,6 @@ def main():
         c_numbering.check(m, rep)
     if rep.wants("map"):
         c_map.check(m, rep)
-    if rep.wants("links"):
-        c_links.check(m, rep)
     if rep.wants("citations"):
         files, found = c_cites.check(m, rep, scan, a.exclude)
         rep.notes["citations"] = "%d citations in %d files read" % (found, files)

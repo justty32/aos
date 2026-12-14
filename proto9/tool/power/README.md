@@ -44,7 +44,3 @@ unknown: usage not readable (no screen open); agents 2, suites 0 — decide your
 - 已決定要開、但還沒起來的 agent（兩個人同時問都得到 yes）。
 - 測試套之間的輕重（一套 pytest 與一套整機 run.sh 都算一套）。
 - 面板格式改版（Claude Code 改了 `/usage` 的字）：讀不到就是 unknown。
-
-## 測試
-
-`sh proto9/tool/power/test.sh`：用 `POWER_USAGE_CMD` 指到假的 eca-usage、`--proc-root` 指到造的假 `/proc`，不碰真的畫面與行程。

@@ -9,7 +9,7 @@
 - **同一段被別線改過、檔很多**：在 /tmp 建小 git 三方合併：主分支放「複本當初的 base」並 commit；開分支放「複本改後」並 commit；回主分支放「main 現在」並 commit；`git merge` 那條分支，只手修衝突，合好的檔複製回 repo。條文檔常一整段一行：三版先用句號切成一句一行，`git merge-file` 合完再接回。
 - **單檔落後**：`git merge-file -p <我的> <當時的 base> <現在的 HEAD>`（base 用 `git show <archive 的 commit>:檔`）。
 - **匯出補丁**濾掉 `__pycache__`：新檔先 `git add -N`，再 `git diff -- . ':(exclude)**/__pycache__/**' > x.patch`。生成的 `_index.json` 不放進 patch（commit-request 會擋），誤放了用 `git diff -- <那檔> | git apply -R` 還原。
-- **交之前**：在新 base 的複本上整套測試跑一次（下一節）；舊 base 本來就紅的，在沒改的 base 重跑確認不是你造成的；動到錨點的再跑 `wf/tools/check_anchors.py`。
+- **交之前**：在新 base 的複本上整套測試跑一次（下一節）；舊 base 本來就紅的，在沒改的 base 重跑確認不是你造成的。
 - **進主 repo**：先 `git apply --check x.patch`，拿到准許才 `git apply`，主 repo 再跑一次測試，再走 commit-request。
 
 ## 驗收跑全套，不能只跑你改的那幾夾

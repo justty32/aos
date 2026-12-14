@@ -1,4 +1,4 @@
-這夾是 webchat proc 的「頁面那半」：Tampermonkey 腳本 `maigpt.user.js`，加上測它的假聊天網頁與 `test.sh`。webchat proc 本身（W）在 [agent-1207](../agent-1207/README.md)。
+這夾是 webchat proc 的「頁面那半」：Tampermonkey 腳本 `maigpt.user.js`，加上照真頁面結構做的假聊天網頁。webchat proc 本身（W）在 [agent-1207](../agent-1207/README.md)。
 
 # maigpt-1209：MaiGPT 的頁面那半（webchat proc 的分頁腳本）
 
@@ -23,19 +23,6 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 | `真頁面DOM-1209.md` | 真頁面 12-09 的 HTML 事實（選擇器、答完的記號、網址、刪對話、模型、上傳檔案），頁面改版時拿來對 |
 | `only-from-hook` | 可選的 before_call／before_send 擋人 hook：`--from` 不在 `<hook 檔>.allow` 裡就擋 |
 | `fake-chat.html`、`fake-env.js`（`<head>` 最前面：假瀏覽器那層，並在腳本該跑的時間點插入腳本）、`fake-chat.js`、`fake-chat-side.js`、`fake-config.js`、`gm-shim.js` | 測試用：照真頁面結構做的假聊天頁（選擇器跟真的一樣；有側欄、新對話、所有對話頁、刪除選單、反問面板）、測試時疊在 `CONFIG` 上的幾格（W 的埠、短一點的等待）、在無頭瀏覽器裡代替 Tampermonkey 的幾個函式 |
-| `test.sh`、`test-page.sh` | 一鍵測試，見下面 |
-
-## 怎麼試
-
-```sh
-proto9/experiments/maigpt-1209/test.sh <新的空夾> --proto <git archive 抄出的 agent-1207> [--headless <chrome-headless-shell>|none]
-```
-
-- **第 2 節**：腳本本身，在一個用完即丟的無頭 Chromium（新的空 profile、`--disable-web-security`，只開 127.0.0.1 上的假頁）裡跑，向一隻真的 W 要事做；沒給 `--headless` 就找 `~/.cache/ms-playwright/` 底下現成的，找不到印 SKIP。**第 3 節**：同樣的瀏覽器與假頁，再起一個 kernel、一隻 wca（`defs/wca-fake`，llm 是 `webchat-llm <W>`），真的走完 `agent ask`、接著同一段、`wca new`、一次性問答。**第 2、3 節都要 `--proto`**（W 在原型的複本裡起），沒給就印 SKIP；因此不帶 `--proto` 什麼都沒測。
-- 原型的乾淨複本：`git archive HEAD proto9/experiments/agent-1207 | tar -x -C <夾>`，`--proto` 指到裡面的 `proto9/experiments/agent-1207`（要測工作樹裡還沒交的東西就改用 `cp -r`）。
-- 最後一行 `TOTAL: N PASS, M FAIL`；起的行程最後都收掉。要 headless Chromium，跑一次約 5 分鐘。
-- 第 2 節用的是**腳本本來的 `CONFIG`**（真頁面的選擇器），只在後面疊 `fake-config.js`；所以假頁面的結構要跟真頁面一樣，真頁面改版時兩邊一起改。
-- W 與 wca 那邊（不要瀏覽器）的測試是 `agent-1207/run-webchat.sh`，對的是 `tests/fake-page`（一支 Python 假分頁）。
 
 ## 他本人要做的（安裝，短）
 
@@ -100,7 +87,6 @@ proto9/experiments/maigpt-1209/test.sh <新的空夾> --proto <git archive 抄�
 
 字數上限 `maxChars`：**預設 300000**（算字元數，跟 `textarea.value.length` 同一種算法）。這個數字是**他定的**（12-09，原話檔第 258 段）：Windows session 實測送到 30 萬字元都成功、模型讀到整段，更大的沒量。要送的字超過就不送、回 notsent（W 的 `send` 返回 1），說 `input too long: N chars, limit 300000 (CONFIG.maxChars); not sent`。W 自己的 `limit`（`conf.json`，出廠也是 300000）更早擋：超過就回 2、根本不交給分頁。改成 `null`＝不設限。另外不管 `maxChars` 怎麼設都會查兩樣：輸入框有 `maxlength` 而且字比它長 → 不送；填完讀回來長度不一樣（被頁面截掉）→ 清掉輸入框、不送。送出後頁面沒多一則問題（被擋）→ 10 秒內回失敗。都不會拆成好幾則送、也不會改成上傳檔案（那要他決定）。
 
-
 ## 自己定的（設計沒寫的）
 
 協定本身（腳本與 W 之間：`GET /script/next?wait=25` 長輪詢、`POST /script/beat` 心跳、`POST /script/answer`、`POST /script/log`、`GET /status`；工作有 `send` 與 `rm`；失敗帶代碼 notsent→1、sent→3、gone→4、human→5）寫在 12-10 的 04a「跟分頁的協定」，W 這邊的實作在 `agent-1207/wcpage.py`。腳本這邊自己定的：
@@ -133,7 +119,6 @@ proto9/experiments/maigpt-1209/test.sh <新的空夾> --proto <git archive 抄�
   - 假頁面上真的切到背景 6.5 分鐘（12-11，看得到的 Chromium、分頁擋在另一頁後面；同頁一條 setTimeout 鏈最後一分鐘的間隔 60 秒，表示 Chrome 的長時間背景壓制已生效）：沒工作時頁面要一格畫面 251 ms 就跑到；接著送一句，新對話 2.5 秒、整句 4.1 秒答完、刪對話成。假頁要加 `?net=1`（答案出字由 Worker 計時，像真頁面的網路事件）；不加時是假頁自己的計時器被壓到每分鐘一次、答不完，不是腳本的事。
 - MaiGPT 反問的面板：把它的問題與選項接在回答後面（`[MaiGPT asks back]` 一段），再按「略過」關掉。
 - `only-from-hook` 的名單放在「hook 檔名＋`.allow`」，一行一個名字；沒寫 `--from`（記成 `-`）也擋。
-
 
 ## 還缺什麼、哪些沒自動驗到
 

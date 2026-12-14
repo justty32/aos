@@ -64,12 +64,6 @@ W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/web
 
 ## 怎麼跑
 
-- **`./run.sh > out.txt 2>&1`**：一鍵驗收（假模型 `fake-llm`，不連網）。一定要在這個夾裡用 `./run.sh` 跑（它會 `exec timeout … "$0"` 給自己整支 900 秒上限；第十二輪以前是 600 秒，第十三輪加了第 17 節之後調高）；每個指令 20 秒上限；暫存在 `~/.aos/scratch/agent-1207/run-<時間>-XXXX/`（不刪）；開頭 unset 所有 `AOS_*`，再 source `tests/nocli.sh` 把放著 `claude`、`codex`、`pi` 的夾從 PATH 拿掉（叫不到真的 CLI；暫存夾太長也拒跑，見下面測試表）；結尾殺掉 kernel、確認沒留下行程、所有 log 沒有 `BUG`／`Traceback`，最後一行 `TOTAL: N PASS, M FAIL`。`run.sh` 本身只剩開頭的準備與結尾的 `TOTAL`：共用函式在 `tests/lib.sh`、測試用的 hook／工具／伺服器與 kernel 在 `tests/fixtures.sh`、每一節一個 `tests/<節號>-<名>.sh`，照原本的順序 source（1～12、14～21，最後 13）。節與節共用前面起的 kernel、agent 與變數，**不能只跑某一節**。跑的時候不要改 `run.sh` 與 `tests/` 底下的檔。
-- **`./real.sh > real-out.txt 2>&1`**：接本機 LiteLLM proxy（`localhost:4000`）的真模型跑幾題（可帶一個參數換模型，例如 `./real.sh chatgpt-gpt-6-luna`；只准 gpt／chatgpt 系）；proxy 沒開就印 `SKIP`、退 0。整支 300 秒上限。第十三輪加了第 6 節：起一隻 llm kernel，它自己問 proxy（登記成 `"openai"` 的名字 `sol`，只是本地別名，實際打的是 real.sh 的模型參數），再讓一隻 agent 的 llm 指到它問一題。
-- **`./eca.sh > eca-out.txt 2>&1`**（第十四輪）：eca 接真的 CLI，要跑才跑（花額度、要各家 CLI 自己登入好；不進 `run.sh`）。Claude Code（預設帳號 `~/.claude`、`haiku`）、codex（`gpt-5.6-luna`）、pi（`openai-codex/gpt-5.6-luna`）各一隻 eca，每家兩次模型呼叫；可帶參數只跑其中幾家（`./eca.sh claude`），模型用 `ECA_CLAUDE_MODEL`、`ECA_CODEX_MODEL`、`ECA_PI_MODEL` 換。CLI 不在 PATH、或答不了而且像是沒登入的標 SKIP，不去裝、不去登入。整支 1800 秒上限（第十五輪以前 900 秒）；要有 tmux；第十六輪起用自己的 tmux 伺服器。第十六輪加了 Claude Code 的 eca-a2a（約十次模型呼叫），畫面開在 `ECA_A2A_PARENT`（預設 `/tmp`）底下新建的夾：Claude Code 要已經信任那一夾，不然標 SKIP。
-- 期待值的寫法（`t` 的第二個參數）：`0`＝成功（返回 0、第一行不是 `error: `）、`E`＝失敗（返回非 0 且不是 3、第一行 `error: `〔我們的習慣〕）、`E<n>`＝返回 n 的失敗、`T`＝收下了還沒做完（返回 3）、純數字＝只看返回碼。
-- 拆檔前 README 寫的細節（各節起了哪些測試伺服器、real.sh 每一步問什麼）照原字在 [docs/拆檔前的檔案表與跑法.md](docs/拆檔前的檔案表與跑法.md)，是第十二輪的快照，12-11 起 `aoscall` 已拿掉，現在的指令看這份 README。
-
 自己接真模型：`aos req X agent llm set $(realpath llm/litellm) --model chatgpt-gpt-luna`（`llm set` 後面的參數原樣帶給它：`--model`〔**必給**，12-13 起沒有預設；沒給回 2 並說怎麼查〕、`--url`〔預設 `http://localhost:4000/v1/chat/completions`〕、`--fresh`〔12-13：只送這一輪給模型，像 eca-llm 的 `--fresh`；帶它的 agent `agent compact` 回 0、nothing to compact〕、`--effort`〔送成 `reasoning_effort`〕、`--temperature`、`--max-tokens`、`--timeout`〔預設 120 秒〕）。代理有哪些模型：`llm/litellm --models`（每個標 allowed／not allowed）。模型名的白名單是前綴清單，預設 `chatgpt-`、`gpt-`、`deepseek-`，環境變數 `AOS_LITELLM_ALLOW=前綴,前綴,…` 換掉整份（llm 繼承 agent 的環境，所以要設在起 kernel 的環境裡）；`ollama-`、`lm-` 預設不收。
 
 自己玩：
@@ -133,7 +127,6 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `llm-kernel` | llm kernel L：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，模型與 preset 登記在 `S/llm/conf.json`，每次起來讀一次）；`kernel exec S` 起成一隻 proc：`L llm models|presets|status|call|queue|tokens|hook …`、`ctl stop`、`state`、`log`；忙閒（idle／busy／stopping）在 `L llm status`（＝`llm state`）與可讀檔 `L/llm/status`，`L/state` 只有 running／stopping（llm kernel 0.3.0）；模型可以是另一個 llm（根基＋argv，金鑰走 env）或 L 自己問的 OpenAI 式網址（`"openai"`，金鑰只放 Authorization）；12-09 起各部分是 mixin：`llmkconf.py`、`llmksend.py`、`prochook.py`，共用常數在 `llmkbase.py` |
 | `aos-mcp` | 第十四輪：aos mcp，一支 stdio 的 MCP 伺服器，替一隻 agent（參數或 `AOS_AGENT_SELF`）列它自己的工具（`X agent tools ls -j`）、叫它的工具（`X agent tools call`）；取消、清單變了會通知 |
 | `eca-llm` | 第十四輪：eca 的 llm（eca 第 5 條，CLI 轉接）：`eca-llm claude|codex|pi [旗標]`，一輪叫一次 CLI（接上 `aos-mcp`、接同一個對話），回 CLI 最後的回答；第十七輪起 claude 預設帶 eca-a2a（`--no-a2a` 關）；12-12：自己的旗標 `--fresh`（沒畫面時每輪一段新對話、不 `--resume`，id 照樣寫進 `X/eca/session.json`；eca 第14條），帶它的 eca 不壓縮（`agent compact` 退 0 說明 nothing to compact、`builtin/compact_auto` 略過）；回給 agent 的 usage 的 `calls` 改成 `turns`（CLI 的 `num_turns`：`usage.iterations` 只有最後一趟），ctx 照舊 |
-| `eca.sh` | 第十四輪：接真的 CLI 的測試，要跑才跑（不進 `run.sh`）：`./eca.sh [claude|codex|pi] > eca-out.txt 2>&1`；第十六輪加了真的 Claude Code 的 eca-a2a；第十七輪起前半段寫 `--no-a2a`（看沒開 a2a 的畫面），a2a 那段不寫（預設開著） |
 | `eca-a2a-hook` | 第十六輪：eca-a2a 掛在畫面裡 Claude Code 的 hook（`--settings` 給的）：`eca-a2a-hook X`，把收件口、收到了、答完了各記一行到 `X/eca/a2a/events.jsonl`，不印東西、一律返回 0；12-12 起 SessionStart 時也把 Claude Code 當下的 session id 寫回 `X/eca/session.json`（畫面裡 `/clear` 會換 id），沒開 eca-a2a 的畫面用 `eca-a2a-hook X session` 只做這件 |
 | `eca-usage` | 12-12（原話第 431 段）：量 Claude 帳號的已用額度：`eca-usage [-t S] X`（X 是一隻畫面開著、閒著的 Claude Code eca），打 `/usage` 進畫面、讀面板、Escape 關掉，印一行 JSON `{"at", "windows": [{"title", "used_pct", "resets"}]}`；先問 `X eca peek status`、eca-a2a 的事件、看畫面，不確定閒著就拒絕（1，一個鍵都不送）；返回碼與限制在 [自己定的](docs/自己定的.md)「量已用額度」 |
 | `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫與同夾的 `ecastepsmask.py`（遮金鑰）、不 import aos 的東西、不發請求、不叫別的程式；任何輸入 0.5 秒內回來；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
@@ -141,7 +134,6 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca-guard-hook` | 12-13（線 alt-guard-1213）：畫面裡 Claude Code 的 PreToolUse hook（只對 Bash），在指令**跑之前**擋三種失手：`eca-guard-hook X [--mode off\|log\|block]`；預設 off（沒有 `X/eca/guard/mode` 就等於沒掛）；見下面「護欄（guard）」 |
 | `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（`defs/webchat-fake/.exec`、安裝後 `src/webchat-maigpt/.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
 | `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmconv.py` |
-| `run-webchat.sh` | 12-10：webchat、webchat-llm、wca 的一鍵驗收（第 35～40 節，對 `tests/fake-page`）；`./run-webchat.sh > out.txt 2>&1`，整支上限 600 秒；暫存夾 `$RUN_WEBCHAT_SCRATCH`（預設 `~/.aos/scratch/agent-1207-webchat`） |
 
 程式庫（Python 模組，都在這一層；`agent.py` 的各部分是 `Agent` 類別的 mixin）：
 
@@ -221,38 +213,6 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、kernel）、`agent/meta.json` 全列、`eca/meta.json`（eca-a2a；llm 換成 `eca-llm` 時用）（第 299、313、338～340 段） |
 | `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
 | `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`mail_gate`（可取代 mail_notify，掛 new_mail、status 與 eca_stop，預設不掛；見「怎麼跑」最後）、`compact_auto`（llm 的 notify hook，預設不掛） |
-
-測試：
-
-| 檔 | 做什麼 |
-|---|---|
-| `run.sh`、`out.txt` | 一鍵驗收與上一次的結果；`run.sh` 依序 source 下面的檔 |
-| `tests/lib.sh` | 共用函式：`ok`、`no`、`x`、`t`、`xt`、`c`、`waitfor` 與幾個小查詢 |
-| `tests/fixtures.sh` | 第 1 節之前的準備：測試用的 hook、工具、`.in/.out` 與 `.sock` 小伺服器、kernel `$K`、`newagent` |
-| `tests/01-call-format.sh` … `tests/22-round17.sh`、`tests/13-end.sh` | 每一節一個檔（見下一節的表；第 15、16 節 12-09 起各分兩個檔，後半是 `tests/15b-round11-agent.sh`〔15.5 起〕、`tests/16b-round12-timer-mail.sh`〔16.3 起〕，`run.sh` 緊接著前半 source）；第 17 節是第十三輪（llm kernel），第 18 節是第十四輪之一（擴充 llm-self），第 19 節是第十四輪之三（aos mcp 當 MCP client 打、`eca-llm` 與 eca 領域不起 CLI 的部分），第 20 節是第十五輪（找法從深的開始、llm 回 3 再失敗再答、洞 173、畫面開著時擋掉、llm kernel 相對路徑、tooldef 0.3.0），第 21 節是第十六輪（eca-a2a 用假的 `claude` 與假收件口、洞 179～181），第 22 節是第十七輪（第3條a：自己執行、`.sock`、`.in/.out`、kernel procs 拿到一樣的參數，三種格式不對，`proto9/tool` 的 call.py；eca-a2a 預設開著） |
-| `tests/23-catchup.sh` | 第 23 節（12-09 線 p9-catchup-1209）：`agent tools add --name` 與 `aos-mcp` 兩邊的工具名字（tooldef 第1條）；跑 `tests/shell.sh`、把它的 PASS／FAIL 算進總數 |
-| `tests/nocli.sh` | 12-09：測試的保險，`run.sh`、`install/test.sh`、`tool/test.sh` 一開頭 source：PATH 上放著 `claude`、`codex`、`pi` 的夾整個拿掉（之後還找得到就拒跑，`python3` 之類跟著被拿掉也拒跑），暫存夾超過 72 字拒跑（畫面那台 tmux 的 socket 在它底下 34 字，socket 路徑最多 107 字；`aoslib` 會繞過長路徑，tmux 不會）；所以忘了放假 CLI 的測試只會拿到「not on PATH」，叫不到真的。`eca.sh`、`real.sh` 不 source |
-| `tests/27-nocli.sh` | 第 27 節（12-09 線 p9-kernlib-split-1209）：用只會留記號的「真」CLI 驗 `tests/nocli.sh` 擋得住：拿掉那夾後 `eca-llm claude` 回 not on PATH、記號沒出現；`python3` 跟 `claude` 同夾、暫存夾太長，`run.sh` 都在第一項之前拒跑 |
-| `tests/28-kernkern.sh` | 第 28 節（12-09 第 297 段）：kernel 底下的 kernel，兩層、三層（kernel → kernel → kernel → agent）；`ls -l`、`procs`、直接叫根基；上一層 sleep／wake、kill／start、自己停再起、整棵 kill -9 後 start，樹都回來 |
-| `tests/29-pits.sh` | 第 29 節（12-09 第 297 段）：停了的 proc 不留 `X/state`、`X/agent/status`（`X state` 回 127；kill -9 的由 kernel 拿掉）；原始碼夾裡指不到東西的工具／hook 連結有警告；`aos exec` 碰到有執行權的文字檔一行英文、回 126 |
-| `tests/30-ext.sh` | 第 30 節（12-09 第 299、300 段）：帶哪些擴充：清單空的、只列 as-kernel 的、列了認不得名字的、沒寫的、meta 不是 JSON 的；kill／start 不重讀、rm＋exec 才換；eca-llm 的 `--a2a-unlisted` |
-| `tests/31-ext-domain.sh` | 第 31 節（12-09 第 309～314 段）：三級的 `ext ls`、`ext add`：`X ext add kernel` 當場成為 kernel（不重起、同一個 pid、`X/kernel` 立刻叫得到、工具的 `AOS_KERNEL` 變成自己、底下起子 agent）、`X agent ext add goal`、`X eca ext add eca-a2a`；kill／start 後還在；原始碼夾的 meta 不改；認不得、不能當場帶上的回 1；單純的 kernel `K ext ls` → kernel |
-| `tests/32-ext-meta.sh` | 第 32 節（12-09 第 321～323、333、335 段）：清單在本體的 `X/meta.json`、`X/agent/meta.json`、`X/eca/meta.json`（`ext`、`ext-original`、`ext-added`、`ext-deleted`）：第一次起來抄原始碼夾、不是 eca 沒有 `X/eca/`、`add` 寫檔、`save.json` 沒有清單、停著手改 `ext` 再起算數、加回被刪的、沒有 `ext` 鍵時用另外三個算、認不得的不登記、寫壞的不覆寫、`X/meta.json` 裡別的鍵留著、換成 eca 起來才寫 `X/eca/meta.json`、單純的 kernel 不存檔 |
-| `tests/33-ext-subdomain.sh` | 第 33 節（12-09 第 336 段）：子領域登記在一處：原始碼夾自己的 `.exec` 先 `agentext.register('fake', …)` 再跑 `agent-src`，別處不改，就有 `X ext ls` 列 fake、`X fake ext ls|add`、`X/fake/meta.json`、停了再起還在；沒登記的回 2 |
-| `tests/34-ext-register.sh` | 第 34 節（12-09 第 337～340 段）：清單是登記的結果：清單寫了 eca 但 llm 不是 `eca-llm` 不登記、一行 warning；`add kernel` 建不起來時什麼都不登記；跑著時手改 `X/meta.json` 不改變實際；`eca-llm` 但清單沒寫 eca 照實登記；換回普通 llm 再起，eca 進 `ext-deleted` |
-| `tests/34b-media.sh` | 第 34b 節（12-11 給圖，線 p9-media-impl-1211）：`--image` 的檢查與錯誤字樣（都回 2）、存與清、history ls／append、腦不收圖（ask 回 3、`llm failed: …`、`ctl cancel`／換腦後 `ctl retry`）、一次性 ask、fake-llm 的圖記號；34b.17～20：litellm 與 llm kernel 帶圖（data URL、沒登記回 2） |
-| `tests/34c-ext-rm.sh` | 第 34c 節（12-12 補 rm，第 417、418 段，線 p9-extrm-impl-1212）：`X ext rm kernel`（pid 不變、子 agent 記 sleeping、`X/kernel/` 留著沒有 sock、`X kernel ls`／`exec` 回 2、四鍵、`AOS_KERNEL` 回上一層、`ext add kernel` 叫醒、停了再起不是 kernel）、`rm agent`／`eca`／不認得／沒帶的返回碼、goal 連目標清掉、四鍵的 original／added／deleted、停著手改進 `ext` 的也補 deleted、tools-call／compact／llm-self／eca-a2a 的拿掉、meta.json 寫壞、單純的 kernel 與正在停回 1、少名字多名字回 2 |
-| `tests/34e-mail-gate.sh` | 第 34e 節（12-12 原話第 472、473 段，做法頁 004 第一層；不用 41 是因為 `run-webchat.sh` 收 35～49；34e.10～18 是收信入口，34e.19 是 12-13 寄件人自己投遞：reply_to 指到假夾不跑、R 底下的連結拒、`/etc` 拒、spool 滿、2 MiB 不進 spool、退路跑著／停著與那一行、被關的不走退路、注入字照包、逾時與截短不說 not sent、對方忙）：`builtin/mail_gate`：沒有規則檔閒著收信＝跟旁邊一隻 `mail_notify` 同一句、同一個 `--from`；忙時三封、一封忙時讀掉→轉閒只有一則匯總列兩封、匯總那一輪結束不再說；沒未讀不說；`drop` 哪則通知都沒有但 `mail ls` 有；`now`（status 陣列、title glob）忙時也馬上說；規則檔不是 JSON、型別不對＝當沒有、`X/log` 各一行、不漏；`S/agent/mail-gate.json` 與範本掛法；再起時 `unread` 走匯總 |
-| `tests/34g-mail-gate-eca.sh` | 第 34g 節（做法頁 004 第二層；34f 另有人用）：有畫面的 eca（第 21 節的替身 claude，從 `tests/21-round16.sh` 抽出來）——畫面裡人打字那一輪 `X/eca/busy` 在、agent 本身 idle：`hold` 信不說、`now` 信馬上投進畫面；那一輪 Stop 後記號拿掉、`eca_stop` 發出、留著的那封一則匯總、只說一次；a2a 那一輪不留記號；hook 單獨試（`/` 開頭不寫、StopFailure／SessionStart／Stop 拿掉）；超過 3 小時的記號、Esc 中斷過、畫面關了＝不算忙。context：對話檔最後一筆 46002（後面還有約 1 MB 別的行、一筆 subagent 的）超過 40000＝留、`X/log` 一行、`now` 照送、再轉閒同一批不再記、新一筆 1003 後匯總說出；壓過（compact_boundary）、沒有對話檔＝當沒超過；不是 eca 的看 `agent tokens` 的 `last.in`；鍵給 0＝規則檔不對 |
-| `tests/34n-kname.sh` | 第 34n 節（12-14，線 wsl-kname-1214，kernel 第35條）：`kernel exec --name`：給的名字就是 proc id（`ls`、根夾、`AOS_PROC_SELF`）、跟 `--cwd` 順序不拘、64 字可以；不合的名字（空、`.`、`..`、以 `-` `.` 開頭、含 `/`、空白、非 ASCII、65 字）與撞名（跑著、停著、add 進來的、`procs` 裡留著的夾）都失敗、沒留下東西、不加編號；不給 `--name` 照舊（basename、撞名加 `-2`） |
-| `tests/34o-kenv.sh` | 第 34o 節（12-14，線 kernel-env-mv-1214，kernel 第36條）：`kernel exec --env`：target 拿到（蓋過 kernel 自己的、好幾個、同名用後面的、空值、值裡再有 `=`；跟 `--cwd`、`--name` 順序不拘）；名字不合、沒有 `=`、值有換行、kernel 自己給的五個名字都失敗、什麼都不起、說明裡沒有值；`--env AOS_MTPP` 只進 target；名冊 0600（先放一個 0644 的暫存檔也一樣）、`ls -l` 不列；起來就結束的失敗說明、kernel 與 proc 的 log 都沒有值；start、wake、kernel 停了再起都帶同一組；kernel 底下的 kernel 一層層往下、agent 當 kernel 也往下傳 |
-| `tests/34p-krename.sh` | 第 34p 節（12-14，線 kernel-env-mv-1214，kernel 第37條）：`kernel rename`：running 拒絕、停著與睡著的改成（本體整個搬：log、starts；target、`--cwd`、`--env`、狀態照舊；睡著的改名後 kernel 再起照新名字叫醒）；找不到、名字不合（10 種）、新舊同名、撞名（跑著、停著、add 進來的、`procs` 裡留著的夾）、參數數目不對都拒絕、什麼都沒改；add 進來的只改連結；舊本體底下還有活著的（env 指著它的行程、被 kill -9 的 kernel 底下還在跑的）拒絕、收掉就改成，底下的 proc 跟著過去、再起照新根起；agent 當 kernel 時也收 rename、改名後歷史還在；還有呼叫沒回完的拒絕（在行程內測）；做到一半 kernel 死了（手放日誌）再起時補完、退回、已做完的只拿掉日誌 |
-| `tests/21b-media.sh` | 第 21 節的續（12-11 eca 收圖，由 `21-round16.sh` 結尾 source）：21.14～21.20，`-p` 的圖行與 `--add-dir`、只有圖、查檔回 2、codex／pi 回 2、`permission_denials`、畫面開著投圖、`--no-a2a` 擋後 eca close 重跑 |
-| `tests/22b-usage.sh` | 第 22b 節（12-12，原話第 431 段，`run.sh` 接在第 22 節後面 source）：`eca-usage` 與 `ecausage.parse_usage`：兩窗、三窗含 "Current session"、0%／100%、沒有任何窗；替身 claude 畫面（框、`❯`、raw 讀鍵、`/usage`＋Enter 出面板、Escape 關）上讀到、各種拒絕（沒 agent、不是 eca、codex、畫面沒開、agent 忙、畫面有 esc to interrupt、輸入框有字、eca-a2a 的一輪沒完）都一個鍵沒送、同時有人打字時退回不按 Enter、沒面板與讀不到窗回 4；全節沒有一句送到模型 |
-| `tests/35-webchat-core.sh` … `tests/40-wca.sh` | 12-10（線 p9-wca-1210）：只在 `run-webchat.sh` 裡跑（不進 `run.sh`）。35 webchat proc 的核心、36 其餘（rm、功能、`-t` 與排隊、頁面的代碼、分頁不見、停、`max_sends`、`--from`、log 不洩）、37 hook（`before_send`）、38 `webchat-llm` 一次性、39 接著同一段（`X/wca/conv.json`、超過上限）、40 wca（`wca conv|new`、compact 後重試、不帶 compact、`ctl stop`） |
-| `tests/fake-page` | 12-10：假分頁：照 W 的協定長輪詢、記憶體裡有很多段對話（p1、p2…），模式（echo、slow、notsent、sent、gone、human、vanish、calls…）從檔裡讀、測試中途可以改；測試的每一節都用它 |
-| `eca.sh`、`eca-out.txt` | 接真的 CLI 跑 eca 與上一次的結果（不在 PATH 或沒登入的標 SKIP） |
-| `real.sh`、`real-out.txt` | 真模型跑幾題與上一次的結果（proxy 沒開就 SKIP） |
 
 舊紀錄（照原字從 README 搬來）：
 
@@ -428,8 +388,6 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 **量**（12-13 這台機器，34m.5 印出來的，21 次的中位數）：沒掛（`sh -c :`）0.4 ms；off（settings 那行、沒 mode 檔）0.4 ms；off（直接叫 `eca-guard-hook --mode off`）約 6 ms；log、block 約 29 ms（alt-guard-1213b 這輪多了約 2 ms：多讀一個 `ecaguardscan.py`）。照 Claude Code 文件，同一事件的鉤子是一起跑的，跟 `eca-steps-hook` 並排不會疊加成兩倍（沒用真的 CLI 量過）。
 
-**測試**：`tests/34m-guard.sh`（run.sh 第 34m 節）；危險指令的樣本只放在 `tests/34m-guard-cases.jsonl`（每條規矩的 deny／allow／unsure〔`ls` 是 note〕各五個以上、`conf.json` 的五個）與 anchor-1213 的 `corpus/*/source.jsonl`（每筆該怎麼判寫在 `tests/34m-guard-corpus.json`），由測試裡的 Python 讀檔、從 stdin 餵給鉤子，測試本身不跑任何一條。
-
 ## 沒做的，留給哪一輪
 
 - **第十四輪做完的**：[eca](../../spec/aos/eca.md)、[ext/llm-self](../../spec/aos/ext/llm-self.md)、aos mcp、[home](../../spec/aos/home.md)（安裝佈局：`proto9/install/`，見它的 README）。
@@ -447,4 +405,3 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 - 第十一輪（100～114）與洞 83～99 後來的樣子：[洞100起-第十一輪](../../../thinking/2026-12/08/洞100起-第十一輪.md)
 - 第一～十輪（1～99）：[docs/洞1到99.md](docs/洞1到99.md)
 
-**留意**：`run.sh` 約 185 秒（12-09；12-08 時約 400 秒，看機器忙不忙），整支上限 900 秒；機器忙時（load average 常在 20 以上）一次可以多跑一兩分鐘。新測試一律輪詢等條件，不靠固定 sleep 的先後。

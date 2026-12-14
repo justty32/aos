@@ -12,8 +12,7 @@
 proto9/tool/lualib/
 ├── aos.lua        the module: local aos = require "aos"
 ├── aos-lua        command line: runs a .lua file with require "aos" found; --show = dry run
-├── examples/      1-minimal.lua, 2-tool.lua, 3-agent.lua, 4-tracks.lua (test.sh runs them)
-└── test.sh        tests (four Luas, the prototype reads and starts what it builds)
+└── examples/      1-minimal.lua, 2-tool.lua, 3-agent.lua, 4-tracks.lua
 ```
 
 產出的資料夾**執行時不需要 lua**：lua 只在寫夾的那一刻用。
@@ -369,12 +368,3 @@ S/agent/tracks/<name>/<x>     extra = { ["when-step"] = "first", ... }: any one-
 - **`aos.read(路徑)`**（反向：從資料夾讀回表）：這一版不做，名字留給它；預定回傳 `aos.dir`，能 `aos.show` 出一樣的樹。
 - 進安裝（`proto9/install` 還不帶 lualib）。
 - 硬連結、FIFO、socket、擁有者這些不能表述。
-
-## 怎麼測
-
-```sh
-P=$(mktemp -d ~/.aos/scratch/<線名>/p-XXXX); git archive HEAD proto9 | tar -x -C "$P"
-"$P/proto9/tool/lualib/test.sh" "" ~/.aos/scratch/<線名> > out.txt 2>&1   # PROTO default: the agent-1207 next to it
-```
-
-它做的：把 lualib 抄到暫存夾、從那份跑；四種 lua（lua5.4、lua、luajit、lua5.1；沒裝的印 SKIP，至少要有一種）各跑一遍：每種內容、show 與 build 一致、模式、連結目標、位元組、怪檔名與怪路徑、每一種拒絕與訊息、force 與標記檔（沒有標記的夾不被蓋不被刪）、失敗不留半套（上層不可寫、上層不在、copy 來源不在或讀不了、force 時失敗舊夾不動）、JSON 邊角（用 python3 解析與比對）、四個例子、`--show`、清舊暫存夾；再比對四種 lua 寫出來的東西一模一樣；最後用原型的 kernel 起 lua 寫出來的 agent：一隻用替身模型問一句、叫它的工具；一隻是例四，問三句看各走哪條軌跡、改 weight 再問、random 加種子兩隻挑的一樣（只用預設那種 lua 的產出起來跑，其他三種比對位元組相同）。全部通過就刪掉暫存夾，有失敗留著給人看。PATH 上不能有模型 CLI 所在的夾（`nocli.sh` 的守門）；lua 跟 `/usr/bin/codex` 在同一夾的機器要另做一個連結夾（同 `wf/workflows/testing.md` 那個坑）。`proto9/tool/test.sh` 最後也會叫它（第 7 節）。12-12 在這台：869 PASS、0 FAIL（每種 lua 202 項）。

@@ -11,8 +11,4 @@ proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`�
 - `aosops.py`：七個操作的 plan（只找）與 main（找了再跑）。
 - `aosshell.py`：特殊模式的 `enter()`（暫存 ZDOTDIR，起 `zsh -i`）。
 - `aos-shell.zsh`：特殊模式裡 zsh 讀的檔（alias、`req`、提示字、不疊兩層）。
-- `test.sh`：測試的開頭、共用函式與總數；各組在 `tests/NN-*.sh`。
-- `tests/shell.sh`、`tests/shell_pty.py`：特殊模式的測試（自己的 pty；沒有 zsh 就跳過），由 `test.sh` 結尾跑，結果併進總數。
-- `tests/sockfix.py`：測試用的 `.sock` server（echo、rc3、notrailer）。
 
-跑測試（不需要 kernel）：`bash proto9/aos/test.sh`，最後一行 `TOTAL: n PASS, m FAIL`。暫存在 `~/.aos/scratch/aos-test/run-<時間>-XXXX`。

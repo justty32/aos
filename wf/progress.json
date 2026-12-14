@@ -132,18 +132,6 @@
       ],
       "since": "2026-12-12"
     },
-    "run-sh-home-pitfalls": {
-      "title": "家機跑 proto9 測試的兩個坑沒修",
-      "status": "open",
-      "flow": "",
-      "what": "① /usr/bin/codex 在，run.sh、install/test.sh、tool/test.sh 開頭的 tests/nocli.sh 會把整個 /usr/bin 從 PATH 拿掉而拒跑（繞法：另做一個全是 /usr/bin/* 連結、少了 codex 的夾當 PATH）；② run.sh 要 LC_ALL=C，不然 14.8、17.1 排序錯。測試腳本都沒改；27.6 長期紅另由品管帽在查（hats-first-jobs）。",
-      "next": "",
-      "see": [
-        "[testing「proto9」](workflows/testing.md#proto9)",
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-12-12"
-    },
     "doc-drift-1212": {
       "title": "12-12 對齊之後仍跟現況對不上的文件",
       "status": "open",

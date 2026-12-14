@@ -10,7 +10,7 @@ workcopy apply DEST --repo DIR [--only PATH...] [--force-dirty]
 workcopy drop  DEST
 ```
 
-Run it as `python3 proto9/tool/workcopy/workcopy ...` (or `chmod +x` it). Tests: `bash proto9/tool/workcopy/test.sh` (builds throwaway repos in /tmp, prints `PASS n FAIL m`).
+Run it as `python3 proto9/tool/workcopy/workcopy ...` (or `chmod +x` it).
 
 Put DEST first in `check`/`apply`/`diff`; for paths that start with `-` write `./-name` or `--only=-name`.
 

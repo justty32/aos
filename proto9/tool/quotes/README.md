@@ -16,8 +16,7 @@ proto9/tool/quotes/
 ├── quotes_get/            工具夾：.exec＋tooldef.json
 ├── quotes_find/
 ├── quotes_append/
-├── lib/aosquotes/         共用邏輯：store.py（找檔、讀段）、check.py、append.py、tool.py（三個工具夾的本體）
-└── test.sh                在暫存夾的副本上測（不寫真的原話檔、不起任何行程）
+└── lib/aosquotes/         共用邏輯：store.py（找檔、讀段）、check.py、append.py、tool.py（三個工具夾的本體）
 ```
 
 原話放在哪：`--root <夾>`，不給就看環境變數 `QUOTES_ROOT`，再不給就是這支程式所在 repo 的 `proto9/spec/`（夾裡要有 `aos-原話.md` 與 `aos-原話/`）。工具夾沒有 `--root`，只認 `QUOTES_ROOT` 與 repo 預設。
@@ -61,11 +60,3 @@ echo '{"when": "12-12 13:20", "where": "家機，main/main 畫面", "context": "
 **`quotes_append` 會寫使用者的原話檔**：只給負責記錄原話的 agent，而且照樣要有人走 commit-request 交件。
 
 錯誤代號：`ArgumentsBad`、`NotFound`、`RootMissing`、`Multiline`、`Duplicate`、`ExpectMismatch`、`FormatBad`（原話檔本身不合格式，先跑 `quotes check`）、`Busy`（鎖等了 20 秒）、`ToolBad`、`Crashed`。
-
-## 怎麼測
-
-```sh
-proto9/tool/quotes/test.sh [SPEC [SCRATCH]] > out.txt 2>&1     # 預設 SPEC＝proto9/spec，SCRATCH＝~/.aos/scratch/alt-quotes-1212
-```
-
-把工具包與真的原話檔抄進暫存夾，另做一份小的假資料，全部在副本上跑；不起 kernel、agent、模型。最後一行 `TOTAL: N PASS, M FAIL`。12-12 跑：95 PASS、0 FAIL，約 10 秒；同日下午加擋重複、補完中斷的開新分件、Multiline 先查、補記之後：157 PASS、0 FAIL。5.37～5.40 先量真副本最新分件的大小再定預期（接在檔尾或開新分件都對），不依賴真資料現在多大。

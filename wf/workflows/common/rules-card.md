@@ -20,7 +20,7 @@
 - **只有一個 `main`**：本地與遠端都是；直接 commit `main`，不開分支、不開 worktree 分支。
 - **直接做、不用問**：改 `wf/` 文件、跑唯讀指令、build、開子 agent 隊、做原型讓他試。
 - **一定先問**：push、刪檔、開新工作；方向性裁決（擺選項與後果，他拍板）。
-- **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）；`index_check`、`check_anchors` 不是必跑。
+- **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）；`index_check` 不是必跑（連結檢查器 12-14 刪了，第 680 段）。
 - **問他的題目**：他在畫面上就當場用選項框問；不在就寄信到他的信箱 `~/aos9/run/user/kernel/procs/main`（使用者專區 12-12 退場，第 439 段）。**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段；寄法在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
 - **`wf/user/` 是使用者的地盤**（11-22）：只讀、叫了才寫，代寫要標記；裡面的檔他隨時會改名或刪，別處不連到裡面的單一檔，引用就抄原文、註明日期與檔名（[user.md](user.md)「wf/user」那列）。
 - **他沒回答的邊緣狀況**：不追問、不列待辦。

@@ -2,9 +2,6 @@
  "autoreply_tick.py": {
   "description": "on_clock hook（每 60 秒）：只看（不收）agent 自己的信箱 <stack>/mailbox/new，替來信自動回一封。"
  },
- "check_anchors.py": {
-  "description": "Check fragments in local Markdown links."
- },
  "codemap_lib.py": {
   "description": "檔頭一句話的認法（函式庫，給 index_gen.py 取一句話用；沒有命令列）。"
  },
@@ -94,8 +91,5 @@
  },
  "tabledb_links.py": {
   "description": "資料檔（wf-table/1）裡連結欄位的抽取與解析。"
- },
- "tests": {
-  "description": "tools 的測試"
  }
 }

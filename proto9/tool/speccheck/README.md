@@ -1,4 +1,4 @@
-規範夾的檢查工具：一支命令列程式 `speccheck`，只讀，檢查 `proto9/spec/aos/` 的版號、需要、條號、map、連結，與 proto9 底下各處引用的條號，印出問題清單；只用 Python 標準庫。
+規範夾的檢查工具：一支命令列程式 `speccheck`，只讀，檢查 `proto9/spec/aos/` 的版號、需要、條號、map，與 proto9 底下各處引用的條號，印出問題清單；只用 Python 標準庫。
 
 # proto9/tool/speccheck：規範檢查
 
@@ -13,9 +13,8 @@ proto9/tool/speccheck/
 ├── speccheck            命令列程式
 ├── names.tsv            規範的別名、舊名（引用時要警告的）、哪些分件各自編號（base 的概念、操作、版本號）
 ├── allow-dup.tsv        准許重號的條（檔、條號、理由）；現在只有 base/01-概念.md 的 1、2
-├── lib/aosspeccheck/    model.py（讀檔頭、需要、條號）、c_versions.py（versions、needs）、c_numbering.py、
-│                        c_map.py、c_links.py、c_cites.py（citations）、report.py、text.py
-└── test.sh              在暫存夾造小的假規範夾測每一類的對與錯，最後對真的規範夾跑一次（只看跑得完、格式對）
+└── lib/aosspeccheck/    model.py（讀檔頭、需要、條號）、c_versions.py（versions、needs）、c_numbering.py、
+                         c_map.py、c_cites.py（citations）、report.py、text.py
 ```
 
 ## 怎麼用
@@ -58,8 +57,6 @@ $S --root DIR [--scan DIR]          # 別的規範夾（測試用假的）；引
 | | `history-not-frozen` | | map/history/ 的檔開頭沒寫「凍結」 |
 | | `copies-version` | | map 抄了現行版號（新規則：map 指回檔頭，不抄） |
 | | `orphan` | | map 檔對不到規範 |
-| links | `missing-file` | error | 相對連結指到不在的檔或夾 |
-| | `missing-anchor` | error | `#錨點` 在那個 .md 裡找不到（標題照 GitHub 的寫法換成錨點，也認 `id=`、`name=`） |
 | citations | `missing` | error | 引用的條號那份沒有 |
 | | `removed` | error | 引用的條已拿掉（範圍中間經過的不算，寫出來的號才算） |
 | | `removed-spec` | error | 引用一份已拿掉的規範 |
@@ -79,11 +76,3 @@ citations 認的寫法：`<名字> rule N`、`<名字> rules N-M`、`<名字> x.
 - `stale-copy`：「<名字> x.y.z」後面接 起、以前、之後、的、才、第、rule… 或前面有 承襲自、最後一版、從、自、由 的，當成講歷史、不報；其餘抄舊版號的都報，map 裡引述舊檔頭的句子（例如「檔頭照任務書寫『aos hook介面 0.1.0』」）也會報。
 - map 的鍵：「每條的出處」一節裡表的第一欄；`### ext/goal.md` 這種小節標題會把後面的鍵換到那份。
 - citations：英文單數 `rule 5, 0` 只取 5；名字前面緊貼英數字或 `-` 的不算（`eca-a2a` 不會被當成 `eca`）。沒寫系列名的「第N條」「rule N」不檢查。
-
-## 怎麼測
-
-```sh
-proto9/tool/speccheck/test.sh [SPEC [SCRATCH]] > out.txt 2>&1     # 預設 SPEC＝proto9/spec/aos，SCRATCH＝~/.aos/scratch/speccheck-1212
-```
-
-把工具抄進暫存夾，造小的假規範夾測每一類的對與錯與各選項，最後對真的規範夾跑一次（只驗跑得完、每行格式對、六行 summary、`--json` 是 JSON；不驗問題數，規範正在被整理）。12-12 跑：82 PASS、0 FAIL，約 2 秒。
