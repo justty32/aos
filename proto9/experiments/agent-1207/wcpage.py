@@ -1,16 +1,20 @@
-# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send or rm on its way to the tab), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|sent|gone|human), /script/log, /status; whether the tab is online and why not.
+# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send or rm on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's own id of the session), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|sent|gone|human), /script/log, /status; whether the tab is online and why not.
 import http.server, json, select, socket, threading, time, urllib.parse
 
 from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, ONLINE_GRACE
 
 
 class Job:
-    """One send or rm for the tab. conv: W's id (None: a new conversation); page: the page's own id of it (None: not
-    on the page yet). state: waiting -> given -> done; result: {"rc", "text", "page"} once it ended."""
+    """One send or rm for the tab. sid: W's id of the session (None: a new one, not opened on the page yet); page: the
+    page's own id of it. how (a send): session, default (the sender's current one, or a new one), new or throwaway --
+    which session is picked when its turn comes (wcsend); opens: it opens a new one; keep: send --keep; internal: an rm
+    W makes itself (a removing session; nobody waits for it). state: waiting -> given -> done; result: {"rc", "text",
+    "page"} once it ended."""
 
-    def __init__(self, n, op, conv, page, text, timeout, frm, model=None, effort=None):
-        self.n, self.op, self.conv, self.page, self.text = n, op, conv, page, text
+    def __init__(self, n, op, sid, page, text, timeout, frm, model=None, effort=None, how=None, keep=False):
+        self.n, self.op, self.sid, self.page, self.text = n, op, sid, page, text
         self.frm, self.model, self.effort, self.timeout = frm, model, effort, timeout
+        self.how, self.keep, self.opens, self.internal = how, keep, how in ('new', 'throwaway'), False
         self.t0 = time.time()
         self.deadline = self.t0 + timeout
         self.state, self.given_at, self.last_beat, self.phase = 'waiting', None, None, None
@@ -61,8 +65,12 @@ class PageMixin:
             return f'no tab is polling (the last one ended at {ts(self.last_seen)})'
 
     def end_job(self, job, rc, text, page=None):
-        """cv held. The job ends with exit code rc (and a text: the answer for 0, the reason else)."""
+        """cv held. The job ends with exit code rc (and a text: the answer for 0, the reason else); what W keeps of
+        it is job_ended's (wcsession). A send to the sender's current session that the page says is gone (4) is not
+        ended: it goes back in line to open a new one (requeue_gone, wcsend; webchat rule 6's 4)."""
         if job.result is not None:
+            return
+        if rc == 4 and self.requeue_gone(job):
             return
         if job.state == 'given' and rc not in (0, 4, 5) and not job.cancel:
             job.cancel = 'ended'
@@ -70,28 +78,11 @@ class PageMixin:
         job.result = {'rc': rc, 'text': text, 'page': page if page is not None else job.seen}
         if job in self.q:
             self.q.remove(job)
+        self.job_ended(job)
         self.cv.notify_all()
 
-    def busy_convs(self):
-        return {j.conv for j in self.q if j.state == 'given' and j.conv}
-
-    def pick(self):
-        """cv held: the job the polling tab gets now, or None (webchat rule 8: first come first sent, at most
-        conf running at once, gap seconds between two, one at a time in a conversation)."""
-        for j in self.q:
-            if j.state == 'given' and j.resume:
-                return j
-        if self.stopping:
-            return None
-        if sum(1 for j in self.q if j.state == 'given') >= self.conf['running']:
-            return None
-        if time.time() - self.last_give < self.conf['gap']:
-            return None
-        busy = self.busy_convs()
-        for j in self.q:
-            if j.state == 'waiting' and not (j.conv and j.conv in busy):
-                return j
-        return None
+    def busy_sessions(self):
+        return {j.sid for j in self.q if j.state == 'given' and j.sid}
 
     # ----- the requests of the tab -----
     def t_next(self, wait, gone_poller):
@@ -136,6 +127,8 @@ class PageMixin:
                     j.phase = ph
                 if isinstance(body.get('conv'), str) and body['conv']:
                     j.seen = body['conv']
+                if ph == 'sent' or j.seen:
+                    self.job_opened(j)       # webchat rule 1: W keeps a new session as soon as it is on the page
                 q = body.get('quiet')
                 if isinstance(q, (int, float)) and not isinstance(q, bool) and q > 0:
                     j.quiet_until = max(j.quiet_until, time.time() + min(q, MAX_QUIET))

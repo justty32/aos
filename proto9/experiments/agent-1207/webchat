@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.1.0, on proc.md, hook.md and the base spec's operation and request rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat new|send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such conversation, 5 a person is needed. W/webchat/status: offline (second line: why), idle, busy, stopping -- taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/convs.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a conversation (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcconv (conversations and send), wcpage (the tab), prochook (hooks, shared with the llm kernel).
+# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.2.0 draft of line p9-wca-1214, 03f and 03g, on proc.md, hook.md and the base spec's operation and request rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such session, 5 a person is needed (or max_sessions reached). W/webchat/status: offline (second line: why), idle, busy, stopping -- then a line for rm-by-hand sessions and one for max_sessions reached; taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/sessions.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a session (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcsession (sessions, what W keeps of them and takes off the page), wcsend (send and the queue), wcpage (the tab), prochook (hooks, shared with the llm kernel).
 import os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -9,12 +9,13 @@ from aosmt import obj_of_self
 import proclib as P
 import wcconf
 from wcbase import FEATURES, USAGE, Bad
-from wcconv import ConvMixin
+from wcsession import SessionMixin
+from wcsend import SendMixin
 from wcpage import PageMixin
 from prochook import HookMixin
 
 
-class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
+class WebchatProc(SessionMixin, SendMixin, PageMixin, HookMixin, P.Proc):
     DOMAIN = 'webchat'
 
     def __init__(self, root, src, conf):
@@ -44,8 +45,6 @@ class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
         sub, rest = argv[0], argv[1:]
         if sub == 'send':
             return self.c_send(rest, stdin, out)
-        if sub == 'new':
-            return self.c_new(rest, out)
         if sub == 'ls':
             return self.c_ls(rest, out)
         if sub == 'rm':
@@ -82,8 +81,8 @@ class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
                 return 'stopping\n'
             why = self.offline_why()
             if why:
-                return f'offline\n{why}\n'
-            return 'busy\n' if self.q else 'idle\n'
+                return f'offline\n{why}\n' + self.status_more()
+            return ('busy\n' if self.q else 'idle\n') + self.status_more()
 
     def status_changed(self):
         s = self.status_text()
@@ -96,9 +95,11 @@ class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
     def ticker(self):
         """offline is a matter of time (the tab's last poll): look again a few times a second; forget old jobs."""
         while not self.end.wait(0.25):
-            self.status_changed()
             with self.cv:
                 self.sweep_jobs()
+                self.reap()               # removing sessions: W's own rm (wcsession)
+                self.check_internal()     # ... and their timeouts (wcsend)
+            self.status_changed()
 
     # ----- start and stop (proc rules 1, 5; webchat rule 8) -----
     def up(self):
@@ -110,7 +111,7 @@ class WebchatProc(ConvMixin, PageMixin, HookMixin, P.Proc):
         threading.Thread(target=self.ticker, daemon=True).start()
         self.log(f'up: {self.root} (src {self.src}; 127.0.0.1:{port}; limit {self.limit_text().strip()}, '
                  f'{self.conf["running"]} at once, gap {self.conf["gap"]:g} s, '
-                 f'{len(self.convs["convs"])} conversations known)')
+                 f'{len(self.sess["sessions"])} sessions known)')
 
     def stopping_now(self):
         """Rule 8: the waiting ones answer stopping (1); the ones on the page get stop pressed (3)."""
@@ -164,7 +165,7 @@ def main(argv):
         return 2
     for x in warns:
         w.log(x)
-    w.convs_load()
+    w.sessions_load()
     try:
         w.port = w.page_init()
     except OSError as e:

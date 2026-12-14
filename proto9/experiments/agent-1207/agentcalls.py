@@ -72,7 +72,7 @@ class CallsMixin:
             return self.h_agent(rest, stdin, out)
         if head == 'eca':          # eca rules 1-4: the screen, for an agent whose llm is eca-llm (agenteca.py)
             return self.h_eca(rest, stdin, out)
-        if head == 'wca': return self.h_wca(rest, stdin, out)      # wca rules 4, 7: conv, new (agentwca.py)
+        if head == 'wca': return self.h_wca(rest, stdin, out)      # wca rules 4, 7: session, new (agentwca.py)
         raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # proc rule 6
 
     def h_agent(self, argv, stdin, out):

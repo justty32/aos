@@ -1,9 +1,8 @@
-# wcbase.py: what the parts of the webchat proc W (webchat and its mixins wcconf, wcconv, wcpage) share -- the usage line, the constants, Bad (a bad call, exit 2), parse_flags (flags first, then the words, webchat rule 5), chars() (counted in UTF-16 units, as a page's input box counts), the page's codes and the time format (webchat interface 0.1.0).
+# wcbase.py: what the parts of the webchat proc W (webchat and its mixins wcconf, wcsession, wcsend, wcpage) share -- the usage line, the constants (a session's stages: current, kept, removing, rm-by-hand), Bad (a bad call, exit 2), parse_flags (flags first, then the words, webchat rule 5), chars() (counted in UTF-16 units, as a page's input box counts), the page's codes and the time format (webchat interface 0.2.0 draft, line p9-wca-1214 03f, 03g).
 import time
 
-USAGE = ('usage: webchat new [--model M] [--effort E] [--from N] | send [--conv ID] [-t S] [--from N] [-j] '
-         '[--model M] [--effort E] [words...] | ls [-j] | rm ID | forget ID | queue | limit | status (= state) | '
-         'features | hook ...')
+USAGE = ('usage: webchat send [--session ID | --new | --throwaway] [--keep] [-t S] [--from N] [-j] [--model M] '
+         '[--effort E] [words...] | ls [-j] | rm ID | forget ID | queue | limit | status (= state) | features | hook ...')
 FROM_MAX = 256           # webchat rule 8
 ONLINE_GRACE = 5         # ours (04a): the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
@@ -11,11 +10,17 @@ MAX_BODY = 8 << 20       # ours: 8 MiB a request
 MAX_QUIET = 600          # ours: a tab may say it goes quiet for at most this long
 CODES = {'notsent': 1, 'sent': 3, 'gone': 4, 'human': 5}       # 04a: the page's codes -> send's exit codes (rule 6)
 CONF_DEFAULT = {'port': 41319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout': 240, 'token_file': None,
-                'max_sends': None, 'features': [], 'gone': 10}
-FEATURES = {'rm': 'rm ID takes a conversation off the page',
-            'model': 'new and send (without --conv) take --model NAME',
-            'effort': 'new and send (without --conv) take --effort LEVEL',
+                'max_sends': None, 'max_sessions': 8, 'features': [], 'gone': 10}
+FEATURES = {'rm': 'rm ID takes a session off the page',
+            'model': 'send --new and send --throwaway take --model NAME',
+            'effort': 'send --new and send --throwaway take --effort LEVEL',
             'hook': 'hook: before_send, asked once before a message joins the queue'}
+
+
+CURRENT, KEPT, REMOVING, BYHAND = 'current', 'kept', 'removing', 'rm-by-hand'    # a session's stage (webchat rule 13)
+RM_TRIES = 5             # ours: W tries to take a removing session off the page this many times, then it is rm-by-hand
+RM_WAIT = 2              # ours: seconds before the first try again, doubled after each (at most RM_WAIT_MAX)
+RM_WAIT_MAX = 60
 
 
 class Bad(Exception):
@@ -32,7 +37,8 @@ def ts(t):
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
 
 
-VALUED = {'--conv': 'conv', '-t': 'timeout', '--timeout': 'timeout', '--from': 'frm', '--model': 'model',
+BOOL = {'-j': 'j', '--new': 'new', '--throwaway': 'throwaway', '--keep': 'keep'}
+VALUED = {'--session': 'session', '-t': 'timeout', '--timeout': 'timeout', '--from': 'frm', '--model': 'model',
           '--effort': 'effort'}
 
 
@@ -47,8 +53,8 @@ def parse_flags(argv, allowed, words=True):
             break
         if not a.startswith('-') or a == '-':
             break
-        if a == '-j' and '-j' in allowed:
-            got['j'] = True
+        if a in BOOL and a in allowed:
+            got[BOOL[a]] = True
             i += 1
             continue
         k, eq, v = a.partition('=')

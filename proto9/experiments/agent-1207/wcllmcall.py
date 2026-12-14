@@ -1,10 +1,8 @@
-# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca rule 12) -- one total budget (-t) shared by every call, limit, send (a new conversation, the paste once more on a 4), rm (its own 15 s), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5; 124, 125, 126, 127 and anything else 1).
+# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca rule 12; line p9-wca-1214 03h, 03i) -- one total budget (-t) shared by every call, limit, send --new or --throwaway (a new session, the paste once more on a 4; W takes the old or this one off the page, the transfer never calls rm), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5; 124, 125, 126, 127 and anything else 1).
 import json
 import time
 
 from aoscaller import req_capture
-
-RM_CAP = 15
 
 
 class Budget:
@@ -42,33 +40,27 @@ def page_limit(w, budget):
         return 1, f'webchat limit gave something that is not a number: {text[:80]}'
 
 
-def send_new(w, prompt, model, effort, budget, rm_half=True):
-    """Open a new conversation with the whole prompt. -> (rc, conv, text-or-reason); rc is the llm's code. A 4 opens
-    a new one once more (rule 12); a 3 is 1 with conv = the half-made conversation, taken off if there is time and
-    rm_half (the one-shot kind; a wca keeps it in its record and takes it off after the next one, rule 8)."""
+def send_open(w, prompt, how, budget, frm=None, model=None, effort=None, keep=False):
+    """Open a session with the whole prompt: how is "--new" (a wca's; W takes its old one off once this one answered)
+    or "--throwaway" (W takes this one off after its answer; keep: send --keep leaves it), wca rules 1, 5, 8, 9; frm:
+    --from, who it is done for (rule 1). -> (rc, session id or None, text-or-reason, went): rc is the llm's code (W's
+    3 is 1, a 4 opens once more, rule 12); went: the prompt went into the page (W's 0 or 3)."""
     for _ in range(2):
-        argv = ['webchat', 'send', '-j', '-t', f'{max(budget.left() - 1, 1):.1f}']
+        argv = ['webchat', 'send', how, '-j', '-t', f'{max(budget.left() - 1, 1):.1f}']
+        argv += ['--from', frm] if frm else []
+        argv += ['--keep'] if keep else []
         argv += ['--model', model] if model else []
         argv += ['--effort', effort] if effort else []
         rc, text = call(w, argv, prompt.encode('utf-8'), budget, budget.left() + 3)
         if rc == 0:
             try:
                 d = json.loads(text.splitlines()[-1])
-                return 0, str(d['conv']), str(d['text'])
+                return 0, str(d['session']), str(d['text']), True
             except (ValueError, KeyError, IndexError, TypeError):
-                return 1, None, 'webchat send gave an answer that is not {"conv", "text"}'
+                return 1, None, 'webchat send gave an answer that is not {"session", "text"}', True
         if rc == 4:
             continue
         if rc == 3:
-            cid = text.splitlines()[-1] if text.splitlines() else ''
-            if cid and rm_half and budget.left() > 1:
-                rm(w, cid, budget)
-            return 1, cid or None, text
-        return {2: 2, 5: 5}.get(rc, 1), None, text
-    return 1, None, text
-
-
-def rm(w, conv, budget):
-    """-> None when W took the conversation off the page, else why not (the caller makes a warning of it)."""
-    rc, text = call(w, ['webchat', 'rm', conv], b'', budget, RM_CAP)
-    return None if rc == 0 else f'could not take the conversation off the page (exit {rc})'
+            return 1, None, text, True
+        return {2: 2, 5: 5}.get(rc, 1), None, text, False
+    return 1, None, text, False

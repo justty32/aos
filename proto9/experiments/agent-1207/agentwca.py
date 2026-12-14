@@ -1,4 +1,4 @@
-# agentwca.py: the wca (webchat agent 0.1.0, proto9/spec/aos/wca.md; 04b of line p9-wca-1210) on a running agent -- what makes an agent a wca (wca_llm: its llm is webchat-llm and it carries llm-self; the one place that tells, registered in agentext, rule 15), "X wca conv [-j] | new" (rules 4, 7), and what it does with webchat-llm's answers: the warnings into status and X/log (rules 8, 11), exit 6 -> compact when it carries it, then ctl retry of that round (rule 10, the one exception to agent rule 16); a mixin of agent.Agent.
+# agentwca.py: the wca (webchat agent 0.1.0, proto9/spec/aos/wca.md; 04b of line p9-wca-1210) on a running agent -- what makes an agent a wca (wca_llm: its llm is webchat-llm and it carries llm-self; the one place that tells, registered in agentext, rule 15), "X wca session [-j] | new" (rules 4, 7; X/wca/session.json, line p9-wca-1214 03h), and what it does with webchat-llm's answers: the warnings into status and X/log (rules 8, 11), exit 6 -> compact when it carries it, then ctl retry of that round (rule 10, the one exception to agent rule 16); a mixin of agent.Agent.
 import json
 import os
 import threading
@@ -8,7 +8,7 @@ import aoslib as L
 
 LLM_NAME = 'webchat-llm'     # the webchat transfer's file name (wca rule 1)
 OVER = 6                     # wca rule 12: what is to be sent is over W's limit; compact first (rule 10)
-USAGE = 'usage: wca conv [-j] | new | ext ls|add ...'
+USAGE = 'usage: wca session [-j] | new | ext ls|add ...'
 NO_COMPACT = 'wca carries no compact: an over-long turn is cut, not compacted'
 
 
@@ -32,22 +32,22 @@ class WcaMixin:
             return reply(out, 2, 'this agent is no wca: its llm is not webchat-llm, or it does not carry llm-self '
                                  '(agent llm set <webchat-llm> <W> [flags]; agent ext add llm-self)')
         if not self.proc:
-            return reply(out, 2, 'wca: a one-shot agent has no conversation of its own (each call opens a new one)')
+            return reply(out, 2, 'wca: a one-shot agent has no session of its own (each call opens a new one)')
         sub, rest = (argv[0], argv[1:]) if argv else ('', [])
-        if sub == 'conv' and rest in ([], ['-j']):      # rule 4: W's root TAB the conversation's id; nothing yet: no line
+        if sub == 'session' and rest in ([], ['-j']):      # rule 4: W's root TAB the session's id; nothing yet: no line
             try:
-                with open(os.path.join(self.wca_dir(), 'conv.json'), encoding='utf-8') as fh:
+                with open(os.path.join(self.wca_dir(), 'session.json'), encoding='utf-8') as fh:
                     c = json.load(fh)
             except (OSError, ValueError):
                 c = None
-            if isinstance(c, dict) and c.get('webchat') and c.get('conv'):
-                out.write(json.dumps({'webchat': c['webchat'], 'conv': c['conv']}) + '\n' if rest else
-                          f"{c['webchat']}\t{c['conv']}\n")
+            if isinstance(c, dict) and c.get('webchat') and c.get('session'):
+                out.write(json.dumps({'webchat': c['webchat'], 'session': c['session']}) + '\n' if rest else
+                          f"{c['webchat']}\t{c['session']}\n")
             return 0
-        if sub == 'new' and not rest:       # rule 7: from the next model call on, a new conversation (the transfer reads it)
+        if sub == 'new' and not rest:       # rule 7: from the next model call on, a new session (the transfer reads it)
             os.makedirs(self.wca_dir(), exist_ok=True)
             open(os.path.join(self.wca_dir(), 'new'), 'w').close()
-            log('wca new: the next model call opens a new conversation')
+            log('wca new: the next model call opens a new session')
             return 0
         raise L.UsageError(USAGE)
 
@@ -58,7 +58,7 @@ class WcaMixin:
             log('warning: ' + NO_COMPACT)
 
     def wca_warnings(self, rep):
-        """rules 8, 11: webchat-llm's reply may carry "warnings" (cut, an old conversation not deleted): into status and
+        """rules 8, 11: webchat-llm's reply may carry "warnings" (cut): into status and
         X/log (only counts and ids there, never text: the transfer writes them so)."""
         ws = rep.get('warnings') if isinstance(rep, dict) else None
         if not isinstance(ws, list) or self.wca_llm() is None:

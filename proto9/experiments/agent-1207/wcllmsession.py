@@ -1,4 +1,4 @@
-# wcllmconv.py: webchat-llm going on in the same conversation (wca rules 4, 5, 8, 10, 11; 04b "原型怎麼做") -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/conv.json (which conversation on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else a new conversation, the whole paste, and the old one taken off once the new one answered), only the new messages sent when it does, and over the page limit: exit 6 once a round (the agent compacts and retries), the cut after that.
+# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else send --new and the whole paste; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages when it does, --from X always, and over the page limit: exit 6 once a round (the agent compacts and retries), the cut after that.
 import hashlib
 import json
 import os
@@ -33,11 +33,11 @@ def tools_fp(tools):
 
 
 class Record:
-    """X/wca/conv.json (written whole: a temp file, then renamed) and X/wca/new (X wca new; taken away here)."""
+    """X/wca/session.json (written whole: a temp file, then renamed) and X/wca/new (X wca new; taken away here)."""
 
     def __init__(self, x):
         self.dir = os.path.join(x, 'wca')
-        self.path, self.newmark = os.path.join(self.dir, 'conv.json'), os.path.join(self.dir, 'new')
+        self.path, self.newmark = os.path.join(self.dir, 'session.json'), os.path.join(self.dir, 'new')
         try:
             with open(self.path, encoding='utf-8') as fh:
                 d = json.load(fh)
@@ -60,10 +60,10 @@ class Record:
 
 
 def fits(d, w, args, sysfp, tfp, fps, hist, newmark):
-    """-> how many history entries were sent and answered already (the new ones follow), or None: a new conversation
+    """-> how many history entries were sent and answered already (the new ones follow), or None: a new session
     (rule 5; when in doubt, a new one)."""
     old = d.get('fp')
-    if (newmark or d.get('state') != 'answered' or not d.get('conv') or d.get('webchat') != w
+    if (newmark or d.get('state') != 'answered' or not d.get('session') or d.get('webchat') != w
             or d.get('model') != args.model or d.get('effort') != args.effort
             or d.get('sys') != sysfp or d.get('tools') != tfp or not isinstance(old, list)):
         return None
@@ -85,22 +85,22 @@ def answer(req, args, budget, x):
     if rc:
         return rc, lim
     k = fits(d, w, args, sysfp, tfp, fps, hist, os.path.exists(rec.newmark))
-    conv = d.get('conv') if k is not None else None
+    sid = d.get('session') if k is not None else None
     warnings, keep = [], dict(d)
     rc, text = shape(req, hist, k, lim, ids, rec, warnings)
     if rc:
         return rc, text
-    if text is None:      # cut: in a new conversation (rule 11; the cut one counts as sent, rule 5)
-        conv, text = None, warnings[-1][1]
+    if text is None:      # cut: in a new session (rule 11; the cut one counts as sent, rule 5)
+        sid, text = None, warnings[-1][1]
         warnings[-1] = warnings[-1][0]
     d.update(state='pending', webchat=w, model=args.model, effort=args.effort)
-    if conv is None:
-        d.update(conv=None, sys=sysfp, tools=tfp, fp=[])
+    if sid is None:
+        d.update(session=None, sys=sysfp, tools=tfp, fp=[])
     rec.save()
-    rc, got, said, went = send(w, conv, text, args, budget)
-    if rc == 4 and conv is not None:          # rule 5: the conversation is not on the page any more: a new one, at once
-        keep['conv'] = conv = None            # (W forgot it: nothing to take off)
-        d.update(conv=None, sys=sysfp, tools=tfp, fp=[])
+    rc, got, said, went = send(w, sid, text, args, budget, x)
+    if rc == 4 and sid is not None:           # rule 5: the session is not on the page any more: a new one, at once
+        keep['session'] = sid = None          # (W forgot it: nothing to take off)
+        d.update(session=None, sys=sysfp, tools=tfp, fp=[])
         rec.save()
         rc, text = shape(req, hist, None, lim, ids, rec, warnings)
         if rc:
@@ -108,29 +108,24 @@ def answer(req, args, budget, x):
         if text is None:
             text = warnings[-1][1]
             warnings[-1] = warnings[-1][0]
-        rc, got, said, went = send(w, None, text, args, budget)
+        rc, got, said, went = send(w, None, text, args, budget, x)
     if rc and not went:                       # nothing went in (W's 1, 2, 5; or it could not be called): as it was
         rec.d = keep
         rec.save()
         return 1 if rc == 4 else rc, got
     if rc:                                    # it went in, no whole answer (W's 3): pending stays, so the next call
-        d['conv'] = said                      # opens a new one, and this one goes after that one answered (rule 8)
-        rec.save()
+        if sid is None:                       # opens a new one; W still has the one this wca had as its current one
+            d['session'] = keep.get('session') if keep.get('webchat') == w else None    # (a new one that got no
+        rec.save()                            # answer W takes off itself, rule 8)
         return 1, got
-    old = keep.get('conv') if conv is None else None
     out, calls = T.read_calls(got, req.get('tools'), int(d.get('n') or 0) + 1)
     entry = {'role': 'assistant', 'text': out}
     if calls:
         entry['calls'] = calls
-    d.update(state='answered', conv=said, fp=fps + [fp(norm(entry))], over=None, n=int(d.get('n') or 0) + len(calls))
+    d.update(state='answered', session=said, fp=fps + [fp(norm(entry))], over=None, n=int(d.get('n') or 0) + len(calls))
     rec.save()
-    if conv is None:
+    if sid is None:
         rec.drop_newmark()
-    if old and (old != said or keep.get('webchat') != w):
-        bad = C.rm(keep.get('webchat') or w, old, budget)
-        if bad:
-            warn = f'the old conversation {old} on {keep.get("webchat") or w} was not taken off the page ({bad}); W still knows it'
-            warnings.append(warn)
     reply = {'text': out, 'calls': calls}
     if warnings:
         reply['warnings'] = warnings
@@ -157,19 +152,20 @@ def shape(req, hist, k, lim, ids, rec, warnings):
     return 0, None
 
 
-def send(w, conv, text, args, budget):
-    """-> (rc, answer text or reason, conv id, sent): rc is the llm's (0, 1, 2, 5) or 4 (W does not know conv); sent =
-    it went into the page (W's 3: no whole answer); conv = the conversation it went into (a new one's id)."""
-    if conv is None:
-        rc, cid, got = C.send_new(w, text, args.model, args.effort, budget, rm_half=False)
-        return rc, got, cid, bool(cid)
-    argv = ['webchat', 'send', '-j', '--conv', conv, '-t', f'{max(budget.left() - 1, 1):.1f}']
+def send(w, sid, text, args, budget, x):
+    """-> (rc, answer text or reason, session id, went): rc is the llm's (0, 1, 2, 5) or 4 (W does not know sid); went
+    = it went into the page (W's 3: no whole answer); the session it went into (a new one's id; None when W's 3 left
+    it unnamed). --from X always (rule 1): W's current session of this wca is the one --new replaces."""
+    if sid is None:
+        rc, new, got, went = C.send_open(w, text, '--new', budget, x, args.model, args.effort)
+        return rc, got, new, went
+    argv = ['webchat', 'send', '-j', '--session', sid, '--from', x, '-t', f'{max(budget.left() - 1, 1):.1f}']
     rc, got = C.call(w, argv, text.encode('utf-8'), budget)
     if rc == 0:
         try:
-            return 0, str(json.loads(got.splitlines()[-1])['text']), conv, True
+            return 0, str(json.loads(got.splitlines()[-1])['text']), sid, True
         except (ValueError, KeyError, IndexError, TypeError):
-            return 1, 'webchat send gave an answer that is not {"conv", "text"}', conv, True
+            return 1, 'webchat send gave an answer that is not {"session", "text"}', sid, True
     if rc in (3, 4):
-        return (1 if rc == 3 else 4), got, conv, rc == 3
-    return {2: 2, 5: 5}.get(rc, 1), got, conv, False
+        return (1 if rc == 3 else 4), got, sid, rc == 3
+    return {2: 2, 5: 5}.get(rc, 1), got, sid, False

@@ -1,4 +1,4 @@
-# tests/38-webchat-llm-once.sh: run-webchat.sh section 38 (line p9-wca-1210 step 6: webchat-llm, the one-shot kind, wca rules 1-3, 9, 11, 12 against a webchat proc and tests/fake-page): the paste, rm after the answer, --keep, the tools note and the aos-calls fence, cutting to the page limit, no conv.json, exit codes, -t, UTF-16 counting. Sourced by run-webchat.sh. Not a script of its own.
+# tests/38-webchat-llm-once.sh: run-webchat.sh section 38 (line p9-wca-1210 step 6; since line p9-wca-1214 step 1 send --throwaway, W takes it off: webchat-llm, the one-shot kind, wca rules 1-3, 9, 11, 12 against a webchat proc and tests/fake-page): the paste, W taking the session off after the answer, --keep (kept), --from X on the compact trip, the tools note and the aos-calls fence, cutting to the page limit, no session.json, exit codes, -t, UTF-16 counting. Sourced by run-webchat.sh. Not a script of its own.
 echo; echo "# 38. webchat-llm, one-shot (wca 0.1.0)"
 WL=$ME/webchat-llm
 # wl [ENV=V...] -- ARGS: webchat-llm with $IN on stdin; OUT = its stdout, RC = its exit code, $W/wl.err = its stderr
@@ -20,10 +20,11 @@ IN=$(jin 'SYS38 be brief' 'HELLO38UNIQ question'); N0=$(nconv); R0=$(nrm38 fp38a
 wlt "38.1 no AOS_AGENT_SELF, one user message -> 0" 0 '^\{"text": "turn 1 on p[0-9]+: ' -- "$WA38"
 c "38.1 ... the reply is {text, calls: []}" rep 'assert d["calls"] == [] and d["text"].startswith("turn 1")'
 c "38.1 ... the page got [system] and [user]" fl38 fp38a "any(e['ev'] == 'job' and '[system]\nSYS38 be brief' in e['text'] and '[user]\nHELLO38UNIQ question' in e['text'] for e in L)"
-c "38.2 the page got an rm for it after the answer" [ "$(nrm38 fp38a)" = "$(( R0 + 1 ))" ]
-c "38.2 ... W's list has the same number of conversations as before" [ "$(nconv)" = "$N0" ]
+c "38.2 W took it off the page after the answer (send --throwaway)" waitfor '[ "$(nrm38 fp38a)" = "$(( R0 + 1 ))" ]' 100
+c "38.2 ... W's list has the same number of sessions as before" waitfor '[ "$(nconv)" = "$N0" ]' 100
+c "38.2 ... W's log: that send was from - (no AOS_AGENT_SELF: no --from)" grep -qE "webchat: send s[0-9]+ from - [0-9]+ chars -> 0" "$WA38/log"
 wlt "38.2 --keep -> 0" 0 '"text"' -- "$WA38" --keep
-c "38.2 ... --keep: not removed (one more on W, no more rm on the page)" [ "$(nconv)" = "$(( N0 + 1 ))" -a "$(nrm38 fp38a)" = "$(( R0 + 1 ))" ]
+c "38.2 ... --keep: not taken off (one more on W, stage kept; no more rm on the page)" bash -c '[ "$("$0" "$1" webchat ls | grep -c "${4}kept\$")" = 1 ] && [ "$("$0" "$1" webchat ls | grep -c .)" = "$(( $2 + 1 ))" ] && [ "$5" = "$(( $3 + 1 ))" ]' "$C" "$WA38" "$N0" "$R0" "$TAB" "$(nrm38 fp38a)"
 IN=$(jin 'SYS38' 'use the tool' "$TOOLS"); wlt "38.3 tools non-empty -> 0" 0 '"text"' -- "$WA38"
 c "38.3 ... the pasted text has a tools note with the tool" fl38 fp38a "any(e['ev'] == 'job' and '[tools]' in e['text'] and '\`\`\`aos-calls' in e['text'] and '- echo: echo the text back' in e['text'] for e in L)"
 echo calls > "$W/fp38a.mode"
@@ -51,17 +52,18 @@ c "38.5 ... [system] is still there" fl38 fp38b "any('[system]\nSYSB38' in e['te
 IN=$(python3 -c 'import json; print(json.dumps({"system": "", "history": [{"role": "user", "text": "BEGMARK38 " + "y" * 1500 + " ENDMARK38"}]}))')
 wlt "38.5 the last message alone does not fit -> 0" 0 '"warnings"' -- "$WB38"
 c "38.5 ... its start is cut, its end is kept (ENDMARK38 in, BEGMARK38 out), at most 700 chars" fl38 fp38b "any(e['ev'] == 'job' and e['text'].count('ENDMARK38') == 1 and 'BEGMARK38' not in e['text'] and len(e['text'].encode('utf-16-le')) // 2 <= 700 for e in [x for x in L if x['ev'] == 'job' and x['op'] == 'send'][-1:])"
-IN=$(jin "$(python3 -c 'print("z" * 900)')" 'hi'); n=$(grep -c '"ev": "job"' "$W/fp38b.log")
+IN=$(jin "$(python3 -c 'print("z" * 900)')" 'hi'); n=$(grep -c '"op": "send"' "$W/fp38b.log")
 wlt "38.5 the system text alone is over the limit -> 5" 5 '^webchat-llm: ' -- "$WB38"
-c "38.5 ... nothing was sent (no new job on the page)" [ "$(grep -c '"ev": "job"' "$W/fp38b.log")" = "$n" ]
+c "38.5 ... nothing was sent (no new job on the page)" [ "$(grep -c '"op": "send"' "$W/fp38b.log")" = "$n" ]
 IN=$(jin 'SYS' 'hi' "$(python3 -c 'import json; print(json.dumps([{"name": "t", "description": "d" * 800}]))')")
 wlt "38.5 ... the tools note alone is over the limit -> 5" 5 'tools note' -- "$WB38"
 
 # ----- 6: SELF, no round -----
 X38=$W/x38; mkdir -p "$X38"; IN=$(jin 'SYS38' 'COMPACT38UNIQ'); R1=$(nrm38 fp38a)
 wlt "38.6 AOS_AGENT_SELF set, no round (the compact trip) -> 0" 0 '"text"' "AOS_AGENT_SELF=$X38" -- "$WA38"
-c "38.6 ... a new conversation, taken off after the answer" [ "$(nrm38 fp38a)" = "$(( R1 + 1 ))" ]
-c "38.6 ... X/wca/conv.json was not made (nor X/wca)" bash -c '[ ! -e "$0/wca/conv.json" ] && [ ! -e "$0/wca" ]' "$X38"
+c "38.6 ... a throwaway session, taken off by W after the answer" waitfor '[ "$(nrm38 fp38a)" = "$(( R1 + 1 ))" ]' 100
+c "38.6 ... sent with --from X (W's log: from X)" grep -qE "webchat: send s[0-9]+ from $X38 [0-9]+ chars -> 0" "$WA38/log"
+c "38.6 ... X/wca/session.json was not made (nor X/wca)" bash -c '[ ! -e "$0/wca/session.json" ] && [ ! -e "$0/wca" ]' "$X38"
 c "38.6 ... and nothing else was written in X" bash -c '[ -z "$(ls -A "$0")" ]' "$X38"
 
 # ----- 7: exit codes -----
