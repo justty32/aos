@@ -10,7 +10,7 @@ local shout = aos.tool {
 
 local t = aos.dir {
   shout,                                                   -- no key: named by the tool's name (shout/)
-  aos.meta { about = "one tool" },                         -- .aosm ({"meta": "meta.json"}) + meta.json
+  aos.meta { about = "one tool" },                         -- meta.json (the default meta, no .aosm)
 }
 
 io.write(aos.show(t))

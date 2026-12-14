@@ -15,7 +15,7 @@ def load_source(S):
     to nothing among them are in d['broken'] too, which agent-src prints on stderr for the one-shot S commands."""
     ad = os.path.join(S, 'agent')
     d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'broken': []}
-    d['ext'], ws = read_levels(S)     # user 12-09 paragraphs 299, 313, 314: S/.aosm -> each level's meta's "ext"
+    d['ext'], ws = read_levels(S)     # user 12-09 paragraphs 299, 313, 314: each level's meta (default its meta.json) -> "ext"
     d['warnings'] += ws
     log = d['warnings'].append       # no S/agent/cwd any more (source v0.1.5, part 126): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')

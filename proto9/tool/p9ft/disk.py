@@ -5,10 +5,9 @@ real() follows every link step by step and looks at each step's text before touc
 point or inside it ends the walk (None), nothing there is ever looked at. Every path read below goes through real().
 
 Fits (user paragraph 354: registration first, then the folder, nothing called):
-    registered: X/.aosm is a JSON object whose "meta" (a string) points to X's meta (relative to X or absolute), a JSON
-        object whose "ext" list holds the name (ext-common rules 5-7). Same meaning as registered() in
-        proto9/py/ifacekind.py; written again here so p9ft needs nothing outside its folder and reads through real().
-    not registered (no .aosm, not readable, not JSON, "meta" not a string, not listed): by the folder --
+    registered: X/meta.json, the running thing's register (ext-common rules 6, 7: its place is fixed, no .aosm read),
+        is a JSON object whose "ext" list holds the name. Read through real() like everything else.
+    not registered (no X/meta.json, not readable, not a JSON object, not listed): by the folder --
         kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
         any other name N: X/N is a folder (request spec rule 9: a domain's calls live in X/<domain>/)."""
 import json, os, stat
@@ -120,12 +119,8 @@ class Disk:
         return d if isinstance(d, dict) else None
 
     def registered(self, rx, name):
-        """Is name in the "ext" list of the meta that rx/.aosm points to? False when anything on the way is not there."""
-        m = self.read_json('.aosm', rx)
-        meta = m.get('meta') if m else None
-        if not isinstance(meta, str) or not meta:
-            return False
-        d = self.read_json(meta, rx)
+        """Is name in the "ext" list of rx/meta.json (ext-common rule 6)? False when it is not there or not read."""
+        d = self.read_json('meta.json', rx)
         lst = d.get('ext') if d else None
         return isinstance(lst, list) and name in lst
 

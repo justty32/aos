@@ -1,49 +1,59 @@
-# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). Each level has a .aosm of its own whose "meta" points at that level's meta (a source folder's and a running thing's alike); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>, ext rm <name> (user 12-11 paragraph 417); what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain kernel uses it too.
+# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). A source folder's level keeps its meta in meta.json in that level's folder unless its own .aosm "meta" points elsewhere (user 12-14 evening; ext-common rule 5); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>, ext rm <name> (user 12-11 paragraph 417); what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain kernel uses it too.
 import errno, json, os, threading
 
 import aoslib as L
 
 USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '
          'rm takes one off now and registers that)')
-AOSM = {'meta': 'meta.json'}       # a running thing's level: its .aosm points at its own meta.json (ext-common rule 6)
+DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aosm: this file in the level's folder (ext-common rule 5)
 
 
 def read_ext(d, level):
-    """d/.aosm -> its "meta" -> that meta's "ext" (d: the folder of one level of a source, e.g. S or S/agent; ext-common
-    rule 5): (the names as written, dropping repeats; warnings). Nothing there (no .aosm, not JSON, no "meta", the meta not
-    there, no "ext") is none and says nothing; a meta or a list written wrong is none too, with one warning."""
+    """One level's list from a source folder (d: the folder of that level, e.g. S or S/agent; ext-common rule 5): (the
+    names as written, dropping repeats; warnings). Its meta is d/meta.json unless d/.aosm has a "meta" string: then
+    that (from d; absolute as it is). No .aosm, no "meta" in it, or a "meta" object (an interface's, keyed by domain; it
+    has no key for ext) is not written: d/meta.json. A .aosm not read as a JSON object: one warning, then d/meta.json.
+    A "meta" that is no path (empty, a number, null, ...): one warning, none. The meta not there, or no "ext" in it, is
+    none and says nothing (a "meta" pointing at a file not there does not fall back to d/meta.json); a meta or a list
+    written wrong is none too, with one warning."""
+    ws = []
+    a = os.path.join(d, '.aosm')
     try:
-        with open(os.path.join(d, '.aosm'), encoding='utf-8') as fh:
+        with open(a, encoding='utf-8') as fh:
             m = json.load(fh)
-    except (OSError, ValueError):
-        return [], []
-    if not isinstance(m, dict) or 'meta' not in m:
-        return [], []
-    rel = m['meta']
+    except FileNotFoundError:
+        m = {}
+    except (OSError, ValueError) as e:
+        m, ws = {}, [f'{a}: cannot read it as JSON ({e}); taking the {level} ext list from {DEFAULT}']
+    if not isinstance(m, dict):
+        m, ws = {}, [f'{a}: not a JSON object; taking the {level} ext list from {DEFAULT}']
+    rel = m.get('meta', DEFAULT)
+    if isinstance(rel, dict):
+        rel = DEFAULT
     if not isinstance(rel, str) or not rel:
-        return [], [f'{d}/.aosm: "meta" is not a path to a meta file; nothing in the {level} ext list']
+        return [], [f'{a}: "meta" is not a path to a meta file; nothing in the {level} ext list']
     p = os.path.normpath(rel if os.path.isabs(rel) else os.path.join(d, rel))
     if not os.path.isfile(p):
-        return [], []
+        return [], ws
     try:
         with open(p, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError) as e:
-        return [], [f'{p}: cannot read it as JSON ({e}); nothing in the {level} ext list']
+        return [], ws + [f'{p}: cannot read it as JSON ({e}); nothing in the {level} ext list']
     if not isinstance(doc, dict):
-        return [], [f'{p}: not a JSON object; nothing in the {level} ext list']
+        return [], ws + [f'{p}: not a JSON object; nothing in the {level} ext list']
     if 'ext' not in doc:
-        return [], []
+        return [], ws
     if not isinstance(doc['ext'], list) or not all(isinstance(x, str) for x in doc['ext']):
-        return [], [f'{p}: "ext" is not a list of names; nothing in the {level} ext list']
-    return names_of(doc['ext']), []
+        return [], ws + [f'{p}: "ext" is not a list of names; nothing in the {level} ext list']
+    return names_of(doc['ext']), ws
 
 
 # ----- the running thing's own copy, the register (ext-common rules 6, 7; user 12-09 paragraphs 321-323, 335, 340): one
 # meta.json a level, keys "ext" (all it carries now), "ext-original" (what it had on its first start), "ext-added" (taken
 # on later), "ext-deleted" (gone since). Written after a thing is taken on; what is there is told by what is there, not
-# by this file. Taken off (rm): out of "ext", into "ext-deleted"; "ext-original" and "ext-added" stay as they are. Where: X's own list in X/meta.json (paragraph 333), a domain's in X/<domain>/meta.json, each with the
-# level's .aosm beside it (paragraph 339).
+# by this file. Taken off (rm): out of "ext", into "ext-deleted"; "ext-original" and "ext-added" stay as they are. Where: X's own list in X/meta.json (paragraph 333), a domain's in X/<domain>/meta.json; no .aosm is
+# written or read for it (ext-common rule 6: the place is fixed; user 12-14 evening).
 KEYS = ('ext', 'ext-original', 'ext-added', 'ext-deleted')
 
 
@@ -121,8 +131,8 @@ def write_json(p, out, tmpdir=None):
 
 
 def write_meta(p, doc, tmpdir=None):
-    """The level's meta.json and its .aosm ("meta": "meta.json"). Only the four keys and "meta" are ours: what else the
-    files have now (another writer's keys) is kept as it is. tmpdir: where the temp files go (X's in X/agent/, so the top
+    """The level's meta.json (no .aosm: ext-common rule 6 fixes the place). Only the four keys are ours: what else the
+    file has now (another writer's keys) is kept as it is. tmpdir: where the temp file goes (X's in X/agent/, so the top
     of X gets no stray file even for a moment)."""
     d = os.path.dirname(p)
     os.makedirs(d, exist_ok=True)
@@ -130,9 +140,6 @@ def write_meta(p, doc, tmpdir=None):
     out = {k: v for k, v in (cur or {}).items() if k not in KEYS}
     out.update({k: doc[k] for k in KEYS if k in doc})
     write_json(p, out, tmpdir)
-    a, _ = read_meta(os.path.join(d, '.aosm'))
-    if (a or {}).get('meta') != AOSM['meta']:
-        write_json(os.path.join(d, '.aosm'), dict(a or {}, **AOSM), tmpdir)
 
 
 def unknown(known, level, names):

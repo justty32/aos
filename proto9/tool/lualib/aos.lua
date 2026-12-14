@@ -195,11 +195,10 @@ local conv
 
 local function newdir() return setmetatable({ e = {} }, DIR) end
 
--- put one entry into a dir node; a meta node puts .aosm and meta.json; a tool node may come without a name (its tool name)
+-- put one entry into a dir node; a meta node puts meta.json; a tool node may come without a name (its tool name)
 local function put(d, name, child, where)
   if kind(child) == "meta" then
-    if name ~= nil then fail(where .. ": aos.meta goes in a folder without a name (it writes .aosm and meta.json)") end
-    put(d, ".aosm", mkfile('{"meta": "meta.json"}\n', "0644"), where)
+    if name ~= nil then fail(where .. ": aos.meta goes in a folder without a name (it writes meta.json)") end
     put(d, "meta.json", mkfile(child.text, "0644"), where)
     return
   end
@@ -288,7 +287,7 @@ function DIR:get(path)
   return d
 end
 
--- aos.meta{ ext = { ... } }: .aosm ({"meta": "meta.json"}, ext-common rule 5) and meta.json with this JSON object
+-- aos.meta{ ext = { ... } }: meta.json with this JSON object (the level's meta by default, ext-common rule 5: no .aosm)
 function M.meta(t)
   if type(t) ~= "table" or kind(t) then fail("aos.meta needs a table (the meta.json object)") end
   local text = encode(M.object(t), "aos.meta", {})
@@ -522,7 +521,7 @@ function DIR:track(t)
   return self
 end
 
--- the agent's files that depend on everything added: agent/llm, agent/tracks-llm, agent/tracks/pick, agent/.aosm and
+-- the agent's files that depend on everything added: agent/llm, agent/tracks-llm, agent/tracks/pick and
 -- agent/meta.json (with tracks the ext list gets llm-self: tracks-llm finds the running agent by AOS_AGENT_SELF). Returns a view (the nodes on
 -- the way copied), so the agent node itself does not change.
 local function finish_agent(d)

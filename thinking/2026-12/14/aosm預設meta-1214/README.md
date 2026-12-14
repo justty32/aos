@@ -69,3 +69,33 @@ grep 過，其餘提到 `.aosm` 的是歷史（原話、`map/history`、`agent-1
 ## 要他拍板
 
 1. **`.aosm` 的 "meta" 寫成物件（介面那種 `{"iface": …}`）時，ext 那一級要不要照預設吃 meta.json？** 推薦要：同一份 `.aosm` 就能同時當介面又帶 ext 清單，洞 255「兩種寫法寫不下」順便解掉。不要的話，照現在算寫錯：警告、一個也不帶。
+
+## 審查後改（opus 審查，12-14 晚；照改）
+
+- **拿掉 `{"meta": null}`**：不另設「明講沒有」。`null` 跟空字串、數字一樣算寫錯（這一級不帶、警告一行）。`write_meta` 完全不碰 `.aosm`（本體的位置第6條本來就定死在 `X/<級>/meta.json`）；p9ft 的 `registered()` 直接讀 `X/meta.json`。上面邊界表「明講這一級沒有 meta」與「本體……已有的 "meta" 寫了別的才改回」兩格作廢。
+- **拍板題第 1 題定案（照推薦）**：`"meta"` 寫成物件時，物件裡沒有管 ext 的那一格，ext 那一級算沒寫、吃預設。洞 255 是**解一半**，不是「順便解掉」：ext 放預設、iface 寫物件可以並存；ext 要放別處（字串）又要 iface（物件）時照樣寫不下。
+- **iface 不套預設的理由補一條**：介面通用規範第5條「指到的 meta 在這一層裡就不算成員」——套了預設，介面夾這一層的 meta.json 就不算成員。
+- **結論第 3 點改**：不是「行為不變」，是**現有的樹跑起來結果不變**。會變的兩處：讀不成 JSON 物件的 `.aosm` 現在多一行警告（以前安靜當沒有）；`"meta"` 寫成物件時以前警告、一個也不帶，現在吃預設。
+- **版號**：擴充通用規範 0.10.0→0.11.0；agent・原始碼 0.6.1、eca 0.20.1、wca 0.3.1 檔頭與版本表的「需要擴充通用規範」都升到 ≥ 0.11.0；介面通用規範 0.3.2。`map/ext-eca-a2a.md` 第9條那列跟著改。
+- **出處**：`map/ext-common` 寫明他原話舉的是 agent 領域，推到 X、eca、wca 每一級是 AI 推的。
+- **刪 9 份 `.aosm`**：授權出處是他這句「這樣可以節省很多.aosm」。
+- **驗法補**：V2 加四例（"meta" 指別處而檔不在時不退回 meta.json〔相對、絕對〕、"meta" 寫成物件、預設的 meta.json 讀不成時警告、`"meta": ""`／數字）；V3 加一隻 llm 是 eca-llm 的；V6 加 examples 4（`finish_agent`）；新增 V8 靜態檢查。proto9 的測試 12-14 已全刪，V1～V8 就是全部防線。
+
+## 做完（12-14 晚，線 aosm-default-1214）
+
+改 27 個檔（規範 6：ext-common、agent-src、eca、wca、iface、版本表；出處表 7：ext-common、agent-src、eca、wca、iface、iface-check、ext-eca-a2a；程式 9：extdom、agentext、agentsrc、agent、p9ft/disk.py、p9ft、aos.lua、examples/2-tool.lua、install；說明 4：agent-1207、lualib、p9ft、install 的 README；加本檔），刪 9 份 `.aosm`。分兩筆：規範 `ca0abbd9f`；程式、說明、刪檔與本檔是緊接的下一筆（線名 aosm-default-1214）。
+
+驗法全在 `/tmp/claude-1000/s/473531927825/scratchpad/aosm/`，舊碼是 `git archive 02319c6c9` 抄的一份：
+
+| 項 | 結果 |
+|---|---|
+| V1 | `read_levels(defs/{alice,eca,human,kernel})` 刪 `.aosm` 前後逐字一樣、0 警告 |
+| V2 | 21 例：沒 `.aosm`、`{}`、沒 "meta" 鍵、"meta" 物件 → 吃預設；"meta" 指別處而檔不在（相對、絕對）→ 空、不退回；指別處而檔在 → 讀它；`null`、`""`、數字 → 空＋警告；`.aosm` 壞 JSON、不是物件、是資料夾 → 警告＋預設；預設的 meta.json 壞 JSON、不是物件、"ext" 寫錯 → 空＋警告；meta.json 不在、沒 "ext" → 空、不警告。跟舊碼不同的只有預期的那幾例 |
+| V3 | 新碼起 K、`kernel exec` alice（fake-llm）、human、eca（llm 是 eca-llm，沒開畫面）：`ext ls`、`agent ext ls`、`eca ext ls`、`agent ext rm/add goal`、rm compact、kill／start 後清單留著；本體底下 `.aosm` 0 份（含 `X/eca/`）；七份 meta.json 四鍵跟舊碼逐字一樣 |
+| V4 | 舊碼起的本體（7 份 `.aosm`）停掉、換新碼再起：三隻的清單一樣，再 add 一個也正常；`.aosm` 內容與 mtime 都沒動 |
+| V5 | `registered()`／`fits()`：舊碼起的本體新舊一樣；新碼起的本體新 p9ft 認得登記、舊 p9ft 靠看夾也判一樣；手做的「`.aosm` 指別處」本體照第6條改看 X/meta.json（預期的不同）。掛 scratch K，`--have agent`、`--have eca`、`--have kernel`、`--nohave agent` 新舊 p9ft 看到的節點一樣 |
+| V6 | `aos-lua` examples 1～4：`--show` 只少 `.aosm` 兩行；build 出來的夾除了 `.aosm` 逐檔一樣；`read_levels` 新舊一樣（examples 4 的 `finish_agent` 照樣補 llm-self）；README 的範例輸出跟新的 `--show` 一致 |
+| V7 | `install --commit 0` 到 scratch：新的 `find -name .aosm` 0 份（舊的 15 份）；六個 src 夾的 `read_levels` 新舊一樣；兩棵樹除了 `.aosm`、`installed-from` 只差改過的四支程式與兩份說明 |
+| V8 | `git ls-files \| grep '\.aosm$'` 0；`git grep '\.aosm' proto9` 剩下的是規範本身（base、req、iface、ext-common 的現行條文）、出處表、原話、`user-advice`、`agent-1207/docs` 與 README 的歷史段、`layout-check` 的佈局名單、現在寫「不寫 `.aosm`／要放別處才寫」的說明 |
+
+speccheck 前後都是 6 errors、78 warnings（只有兩行 warning 的版號字跟著變）。活樹 `~/aos9` 沒碰；那裡的 12 份 `.aosm` 照樣有效。

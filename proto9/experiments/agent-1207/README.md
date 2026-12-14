@@ -29,16 +29,15 @@ wca 的**原始碼夾範本**（W 的絕對路徑每台不同，所以出廠不�
 
 ```
 S/.exec              連到 $AOS_HOME/lib/agent-1207/agent-src
-S/.aosm              {"meta": "meta.json"}
 S/meta.json          {"ext": ["agent", "wca"]}
-S/agent/.aosm        {"meta": "meta.json"}
 S/agent/meta.json    {"ext": ["llm-self", "compact", "goal"]}
 S/agent/llm          <webchat-llm 的絕對路徑> <W 的絕對路徑> --model "<模型名>"
 S/agent/system       （系統提示）
 S/agent/tools/       （工具，照 tooldef）
-S/wca/.aosm          {"meta": "meta.json"}
 S/wca/meta.json      {"ext": []}
 ```
+
+每一級的 meta 就是那一級夾裡的 `meta.json`，不用寫 `.aosm`（12-14 晚起，擴充通用規範第5條的預設；要放別處才寫那一級的 `.aosm` `{"meta": "<路徑>"}`）。
 
 W 是另一隻 proc，有自己的原始碼夾（安裝後的 `$AOS_HOME/src/webchat-maigpt`：出廠只有埠 41319、字數上限 30 萬、`rm`，不含任何網址）。頁面那半（瀏覽器裡的 Tampermonkey 腳本與裝法）在 [maigpt-1209](../maigpt-1209/README.md)。測試：`./run-webchat.sh`（第 35～40 節，對 `tests/fake-page`，不連真頁面、不叫真模型）。
 
@@ -163,8 +162,8 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `agentctl.py` | 停與 `agent ctl pause|resume|cancel|retry`、丟停下的輪 |
 | `agentcompact.py` | 擴充 compact：`agent compact [-k K] [指示]` |
 | `agentgoal.py` | 擴充 goal：`agent goal …`、提醒 |
-| `extdom.py` | 12-09（第 309～314 段）：ext 自己一份，不靠 agent：`read_ext` 讀原始碼夾某一級的 `.aosm` 指到的清單；本體的那份 meta.json（`meta_path`、`read_meta`、`carried`、`enlist`、`write_meta` 連同那一級的 `.aosm`，第 321～323、338～340 段）；`ExtList` 是一級的一份清單（`ext ls`、`ext add <名字>`：先帶上、成功才登記；`ext rm <名字>`（`rm`，12-12 第 417、418 段）：先拿掉、成功才寫檔，四鍵照改、`ext-deleted` 補名字，agent／eca／wca 拿不掉，拿掉時還有人需要的多印一行；本來就有的、認得但不能當場帶上的、帶上時要做的事由擁有者登記；也開 `X/ext/.sock`）。agent（三級）與單純的 kernel 都用它 |
-| `agentext.py` | 12-09（第 336 段起）：子領域的登記表 `DOMS`、`register`（agent、eca 各一筆；`read_levels` 照它讀原始碼夾）。12-09（第 299 段）：帶哪些擴充：`read_ext` 讀 `S/.aosm` 指到的 meta 的 `"ext"`；`ExtMixin` 的 `has_ext`、沒帶時的回覆、as-kernel 的開與收（`kernel_open` 等，要時才建 `X/kernel/`）、工具的 `AOS_KERNEL`、eca 的 `--a2a-unlisted`；第 309～314 段：三級清單接到 `extdom`（`ext_plug`、`ext_call`），`X ext add kernel` 當場帶上（`kernel_take_on`：建、開 sock，不重起）；第 321～323、340 段：`ext_load` 起來時照本體的 meta.json（沒有就照原始碼夾）去帶，帶上了的才登記；12-12（第 417、418 段）：`ext rm`：`kernel_take_off`（先摘下再收，子 agent 記 sleeping、`X/kernel/` 留著）、`kernel_take_on` 帶回來時叫醒記 sleeping 的、`note_*`（拿掉時還有人需要的那一行）、`FIXED_WHY`（agent、eca、wca 拿不掉的原因）|
+| `extdom.py` | 12-09（第 309～314 段）：ext 自己一份，不靠 agent：`read_ext` 讀原始碼夾某一級的清單（12-14 晚起預設那一級的 `meta.json`，`.aosm` 的 `"meta"` 是字串才改看它指的；`.aosm` 讀不成 JSON 物件時警告一行、照預設）；本體的那份 meta.json（`meta_path`、`read_meta`、`carried`、`enlist`、`write_meta`；12-14 晚起不再寫 `.aosm`，第 321～323、338～340 段）；`ExtList` 是一級的一份清單（`ext ls`、`ext add <名字>`：先帶上、成功才登記；`ext rm <名字>`（`rm`，12-12 第 417、418 段）：先拿掉、成功才寫檔，四鍵照改、`ext-deleted` 補名字，agent／eca／wca 拿不掉，拿掉時還有人需要的多印一行；本來就有的、認得但不能當場帶上的、帶上時要做的事由擁有者登記；也開 `X/ext/.sock`）。agent（三級）與單純的 kernel 都用它 |
+| `agentext.py` | 12-09（第 336 段起）：子領域的登記表 `DOMS`、`register`（agent、eca 各一筆；`read_levels` 照它讀原始碼夾）。12-09（第 299 段）：帶哪些擴充：`read_ext` 讀那一級 meta（預設 `meta.json`）的 `"ext"`；`ExtMixin` 的 `has_ext`、沒帶時的回覆、as-kernel 的開與收（`kernel_open` 等，要時才建 `X/kernel/`）、工具的 `AOS_KERNEL`、eca 的 `--a2a-unlisted`；第 309～314 段：三級清單接到 `extdom`（`ext_plug`、`ext_call`），`X ext add kernel` 當場帶上（`kernel_take_on`：建、開 sock，不重起）；第 321～323、340 段：`ext_load` 起來時照本體的 meta.json（沒有就照原始碼夾）去帶，帶上了的才登記；12-12（第 417、418 段）：`ext rm`：`kernel_take_off`（先摘下再收，子 agent 記 sleeping、`X/kernel/` 留著）、`kernel_take_on` 帶回來時叫醒記 sleeping 的、`note_*`（拿掉時還有人需要的那一行）、`FIXED_WHY`（agent、eca、wca 拿不掉的原因）|
 | `agentcalls.py` | 收到的呼叫怎麼分：proc 自己的（`ctl stop`、`state`、`src`、`log`、`cwd`）、`kernel …` 交給 kernlib（帶 as-kernel 的）、`agent …` 分給各部分、`agent history …` |
 | `agentmedia.py` | 12-11 給圖（agent 第62～66條）：`--image` 的檢查（絕對路徑、看檔頭認 png／jpeg／gif／webp、每張 ≤ 5 MiB、一句最多 8 張）、把圖存進 agent 自己的夾、history 與 round 項的 `media`、不被指到的圖檔清掉；一次性 ask 的圖放暫存夾、問完刪 |
 | `agenthist.py` | 12-11：`agent history ls|append|rm …` 從 `agentcalls.py` 搬出來（為了壓行數）；`ls` 印 `[image png 97B red.png] 原本的話`，`append --image` 只收 user |
@@ -204,11 +203,11 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 | 檔 | 做什麼 |
 |---|---|
-| `defs/eca/` | 第十四輪：eca 的範例原始碼夾：`.exec`、`agent/llm`（`eca-llm claude --model haiku`）、`agent/system.md`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、eca、kernel）、`agent/meta.json`（五個 agent 擴充全列）、`eca/meta.json`（eca-a2a）（第 299、313、338～340 段） |
-| `defs/human/` | 12-09（第 303、304、307 段）：人當一隻 agent 的原始碼夾：`.exec`、`agent/llm`（`../../../human-llm --mode ack`）、`agent/system.md`、每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent）、`agent/meta.json`（ext 只列 llm-self）；沒有工具、沒有 hook |
+| `defs/eca/` | 第十四輪：eca 的範例原始碼夾：`.exec`、`agent/llm`（`eca-llm claude --model haiku`）、`agent/system.md`；每一級一份 meta（12-14 晚起不寫 `.aosm`）：`meta.json`（agent、eca、kernel）、`agent/meta.json`（五個 agent 擴充全列）、`eca/meta.json`（eca-a2a）（第 299、313、338～340 段） |
+| `defs/human/` | 12-09（第 303、304、307 段）：人當一隻 agent 的原始碼夾：`.exec`、`agent/llm`（`../../../human-llm --mode ack`）、`agent/system.md`、每一級一份 meta（不寫 `.aosm`）：`meta.json`（agent）、`agent/meta.json`（ext 只列 llm-self）；沒有工具、沒有 hook |
 | `human-llm`、`hu` | 12-09：人那隻的「llm」（`--mode ack|park [--desk DIR]`，不叫模型）與人用的小幫手 |
-| `defs/kernel/` | 12-09（第 297 段）：kernel 的原始碼夾，`.exec` 連到 `./kernel`、`.aosm` shallow；`kernel exec` 它就在那個 kernel 底下起一個 kernel（不帶參數、根基是 `AOS_PROC_SELF`，log 由上一層開好；上一層 sleep／kill／自己停時它把底下的放去睡再結束，起回來時叫醒）。手動帶參數叫它的 `.exec` 回 2 |
-| `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`；每一級一個 `.aosm`（`"meta"`）：`meta.json`（agent、kernel）、`agent/meta.json` 全列、`eca/meta.json`（eca-a2a；llm 換成 `eca-llm` 時用）（第 299、313、338～340 段） |
+| `defs/kernel/` | 12-09（第 297 段）：kernel 的原始碼夾，`.exec` 連到 `./kernel`（原本的 `.aosm` `{}` 12-14 晚刪了）；`kernel exec` 它就在那個 kernel 底下起一個 kernel（不帶參數、根基是 `AOS_PROC_SELF`，log 由上一層開好；上一層 sleep／kill／自己停時它把底下的放去睡再結束，起回來時叫醒）。手動帶參數叫它的 `.exec` 回 2 |
+| `defs/alice/` | 範例原始碼夾：`.exec`、`agent/llm`、`agent/system.md`、`agent/tools/{echo,add}`、`agent/hooks/before_tool/blockable/deny-danger`、`agent/hooks/new_mail/notify/mail_notify`；每一級一份 meta（不寫 `.aosm`）：`meta.json`（agent、kernel）、`agent/meta.json` 全列、`eca/meta.json`（eca-a2a；llm 換成 `eca-llm` 時用）（第 299、313、338～340 段） |
 | `tools/` | 範例工具：`echo`、`fail`、`notool`（檔案）、`add/`、`sleep/`（資料夾＋`tooldef.json`） |
 | `builtin/` | 出廠附的：`goal_done`（工具）、`goal_remind`（done 的 notify hook）、`mail_notify`（new_mail 的 notify hook）、`mail_gate`（可取代 mail_notify，掛 new_mail、status 與 eca_stop，預設不掛；見「怎麼跑」最後）、`compact_auto`（llm 的 notify hook，預設不掛） |
 
@@ -227,7 +226,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 | 規範（版號） | 在哪做 | run.sh 節 | 沒做、沒測的 |
 |---|---|---|---|
-| [base](../../spec/aos/base/README.md) 0.4.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第3條a 帶空白的參數寫成 JSON 字串〔第十七輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`、`aospath.py`（請求與找 metatable 在 `proto9/aos/`）、`layout-check`；出廠定義夾的 `.aosm` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
+| [base](../../spec/aos/base/README.md) 0.4.0（呼叫規則、佈局；第4條找法預設從深的開始〔第十五輪〕；第3條a 帶空白的參數寫成 JSON 字串〔第十七輪〕；第9條是建議，layout-check 只提醒） | `aoslib.py`、`aospath.py`（請求與找 metatable 在 `proto9/aos/`）、`layout-check` | 1、4.2、4.3、14（14.8、14.12～14.14）、15.3、20.1～20.5 | |
 | [kernel](../../spec/aos/kernel/README.md) 0.3.1（agent 也是 kernel 搬成擴充 as-kernel 0.1.0；12-09 起看原始碼夾的清單，第 299 段） | `kernlib.py`、`kerncalls.py`、`kernel`；agent 也是 kernel：`agent.py` 的 `run`、`agentcalls.py`。12-14 起 `exec --name <名字>`（kernel 0.8.0 第35條，線 wsl-kname-1214）：proc id 就用給的名字；名字只收英數與 `_` `-` `.`、不以 `-` `.` 開頭、最長 64，不合或已經有同名的（含停著的、add 進來的、`K/kernel/procs` 裡留著的夾）都失敗、什麼都不起、不加編號。同日 `exec --env NAME=VALUE`（kernel 0.9.0 第36條，線 kernel-env-mv-1214，`kernenv.py`）：跟著這隻 proc，start、wake、kernel 再起都帶，值不進 log、失敗說明、`ls`，名冊 0600；`rename <id> <新名字>`（kernel 0.10.0 第37條，`kernrename.py`）：只改停著、睡著的，add 進來的只改連結，做到一半 kernel 死了再起時補完或退回 | 2、14、15.1、34n、34o、34p | `rename` 的「還有呼叫沒回完」只在行程內測（從外面打不中那個空檔） |
 | [proc](../../spec/aos/proc/README.md) 0.4.1 | `agent.py`（state、status）、`agentcalls.py`（ctl stop、state、src、log、cwd、未知呼叫回 2） | 3、14.5、15.2 | |
 | [hook](../../spec/aos/hook.md) 0.1.0 | agent 這邊 `agenthook.py`；llm kernel 這邊 `llm-kernel` | 10、15.4、17.9～17.11 | 第 13 條（同時是 agent 和 llm kernel 的物件）：原型沒有這種物件，沒測到（洞 143） |

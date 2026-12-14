@@ -38,8 +38,9 @@ CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
 
 
 def read_levels(S):
-    """load_source: every level's list from the source folder S, each from its own .aosm "meta" (ext-common rule 5):
-    S/.aosm for X's own, S/<subdomain>/.aosm for each one registered -> ({level: names}, warnings)."""
+    """load_source: every level's list from the source folder S, each from its own meta (ext-common rule 5): S/meta.json
+    for X's own, S/<subdomain>/meta.json for each one registered, unless that level's .aosm "meta" points elsewhere ->
+    ({level: names}, warnings)."""
     out, ws = {}, []
     for lv, d in [('X', S)] + [(n, os.path.join(S, n)) for n in DOMS]:
         out[lv], w = read_ext(d, 'top-level' if lv == 'X' else lv)

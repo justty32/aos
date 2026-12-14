@@ -2,7 +2,7 @@
 
 # proto9/tool/lualib：lua 表 → aos 資料夾
 
-← [proto9/tool](../README.md)｜規範：[基礎通用規範](../../spec/aos/base/README.md)（`.aosm`、`.exec`）、[擴充通用規範](../../spec/aos/ext-common.md) 第 5 條（`.aosm` 與 meta.json）、[tooldef](../../spec/aos/tooldef.md)、[agent・原始碼](../../spec/aos/agent-src.md)
+← [proto9/tool](../README.md)｜規範：[基礎通用規範](../../spec/aos/base/README.md)（`.aosm`、`.exec`）、[擴充通用規範](../../spec/aos/ext-common.md) 第 5 條（每一級預設的 meta.json）、[tooldef](../../spec/aos/tooldef.md)、[agent・原始碼](../../spec/aos/agent-src.md)
 
 12-12 線 alt-lua-1212 做的（使用者第 483、484 段：「資料夾可以用lua表述……我可以寫很多個程式，並給出各程式的權重，然後他可以幫我弄出相應的aos資料夾結構」「llm是混沌的，我就寫出多個確定性的軌跡」）。lib 寫出夾；agent 跑起來時照權重挑軌跡的是 `proto9/experiments/agent-1207/tracks-llm`（線 alt-tracks-1212，條文草稿「擴充 tracks 0.1.0」）。兩邊接起來：用 lua 寫的 agent，起來就照權重走軌跡（下面「用軌跡寫一隻 agent」）。參考了 10-24 的 proto8 原型 `proto8/archive/langs/lua/`（那份產的是 proto8 的格式）。**還沒進安裝**（`proto9/install` 不帶它）。
 
@@ -71,7 +71,7 @@ local shout = aos.tool {
 
 local t = aos.dir {
   shout,                                                   -- no key: named by the tool's name (shout/)
-  aos.meta { about = "one tool" },                         -- .aosm ({"meta": "meta.json"}) + meta.json
+  aos.meta { about = "one tool" },                         -- meta.json (the default meta, no .aosm)
 }
 
 io.write(aos.show(t))
@@ -80,7 +80,6 @@ aos.build(t, arg[1] or "tool-out")
 
 ```
 .aos-lua-built	file	70
-.aosm	file	22
 meta.json	file	22
 shout	dir
 shout/.exec	exec	37
@@ -116,10 +115,8 @@ aos.build(a, arg[1] or "agent-out")
 
 ```
 .aos-lua-built	file	70
-.aosm	file	22
 .exec	link	/opt/aos/lib/agent-1207/agent-src
 agent	dir
-agent/.aosm	file	22
 agent/llm	file	11
 agent/meta.json	file	22
 agent/system.md	file	22
@@ -200,10 +197,8 @@ AOS_HOME=~/aos9/home ~/repo/aos/proto9/tool/lualib/aos-lua examples/4-tracks.lua
 
 ```
 .aos-lua-built	file	70
-.aosm	file	22
 .exec	link	/opt/aos/lib/agent-1207/agent-src
 agent	dir
-agent/.aosm	file	22
 agent/llm	file	11
 agent/meta.json	file	22
 agent/system.md	file	22
@@ -283,7 +278,7 @@ echo 0 > ~/my/clerk/agent/tracks/greet/weight   # 0 = off: 'hi again' now goes t
 | `aos.link "目標"` | 符號連結 | 目標照寫，不解析、不檢查在不在 |
 | `aos.copy "路徑"` | 抄一個現成的檔或夾 | `cp -R -H -p`：保留模式（含可執行位）與時間；**來源本身是連結就跟過去**抄它指的東西；**夾裡的連結原樣保留**（目標字串不改）。相對路徑從 `aos.here` 算（`aos-lua` 設成那支 .lua 所在的夾），沒有就從目前的夾；在 `aos.copy` 被叫的當下定。來源不在，build 時報錯 |
 | `aos.dir{…}` 或普通表 | 子夾 | |
-| `aos.meta{…}`（不給名字，放在表的陣列部分） | `.aosm`（`{"meta": "meta.json"}`）＋ `meta.json`（那個物件） | 照擴充通用規範第 5 條：`.aosm` 是一個檔、指出同層的 meta.json（不是一個夾） |
+| `aos.meta{…}`（不給名字，放在表的陣列部分） | `meta.json`（那個物件） | 照擴充通用規範第 5 條：每一級的 meta 預設就是那一級夾裡的 meta.json，不另寫 `.aosm`（12-14 晚起；之前會多寫一份 `{"meta": "meta.json"}` 的 `.aosm`） |
 | `aos.tool{…}`（不給名字就用工具名當夾名） | 工具夾 | 見下 |
 
 函式：
@@ -292,8 +287,8 @@ echo 0 > ~/my/clerk/agent/tracks/greet/weight   # 0 = off: 'hi again' now goes t
 - **`aos.tool{ name, description, input, exec }`**：tooldef 第 1 條的工具夾：`.exec` ＋ `tooldef.json`（`{"name","description","inputSchema"}`）。name 只收英文字母、數字、`_`、`-`，1～64 字；description 省略＝空字串；input 省略＝`{"type": "object", "properties": {}}`；exec 見「.exec 的幾種寫法」。
 - **`aos.meta(t)`**：見上表。t 是 meta.json 的物件（例如 `{ ext = { "agent" } }`）。
 - **`aos.agent{ name, system, llm, tools, hooks, llm_timeout, domains, ext, pick, runtime, tracks_llm }`**：agent・原始碼規範第 4、7 條的原始碼夾：
-  - `.exec` → `<runtime>/agent-src`（絕對路徑的連結）；`.aosm`＋`meta.json` `{"ext": domains}`（domains 預設 `{"agent"}`，要 kernel 就寫 `{"agent","kernel"}`）。
-  - `ext` 給了才寫 `agent/.aosm`＋`agent/meta.json` `{"ext": ext}`（沒寫＝不帶任何 agent 擴充，規範「列了的才帶」）。**有軌跡時一定寫**，而且 ext 最後補上 `llm-self`（已列就不重複）：tracks-llm 靠它找到跑著的那隻、寫 tracks.log。ext 裡列 `tracks` 拒絕（現在的 agent 不認得、會警告；有沒有 tracks 看 agent/llm 那一行）。
+  - `.exec` → `<runtime>/agent-src`（絕對路徑的連結）；`meta.json` `{"ext": domains}`（domains 預設 `{"agent"}`，要 kernel 就寫 `{"agent","kernel"}`）。
+  - `ext` 給了才寫 `agent/meta.json` `{"ext": ext}`（沒寫＝不帶任何 agent 擴充，規範「列了的才帶」）。**有軌跡時一定寫**，而且 ext 最後補上 `llm-self`（已列就不重複）：tracks-llm 靠它找到跑著的那隻、寫 tracks.log。ext 裡列 `tracks` 拒絕（現在的 agent 不認得、會警告；有沒有 tracks 看 agent/llm 那一行）。
   - `tracks_llm = { seed = N, when_timeout = 秒, run_timeout = 秒 }`：接在 `agent/llm` 那一行 `tracks-llm` 後面（`--seed N --when-timeout S --run-timeout S`，照這個順序）；seed 是 0～2^53 的整數，兩個逾時是正數。沒有軌跡卻給了，報錯。
   - `system` → `agent/system.md`（照給的位元組）；`llm` → `agent/llm` 一行；`llm_timeout`（正數）→ `agent/llm-timeout` 一行。
   - `tools`：陣列項是 `aos.tool{…}`（夾名＝工具名）或一個路徑字串（連到那個現成工具，名字取最後一段）；鍵值項 `名 = aos.tool/路徑/aos.link/aos.copy…`。這裡的字串是「連到那個路徑」，不是檔案內容。
@@ -327,7 +322,7 @@ exec = aos.copy "tracks/greet.sh"             -- copy a program (its x bit kept)
 S/agent/llm                 one line: tracks-llm [--seed N] [--when-timeout S] [--run-timeout S]   (when the agent has any track)
 S/agent/tracks-llm          link -> <runtime>/tracks-llm (absolute); tracks-llm finds tracks/ next to the path it is called by,
                             and the agent reads a relative llm from S/agent/, so S can be moved anywhere
-S/agent/.aosm, meta.json    {"ext": [..., "llm-self"]}
+S/agent/meta.json           {"ext": [..., "llm-self"]}
 S/agent/tracks/pick         one line: priority (default) or random   (aos.agent{ pick = ... })
 S/agent/tracks/<name>/weight  one line: a finite non-negative number (0 = off; integers without .0)
 S/agent/tracks/<name>/when    optional (none = always fits):
@@ -352,7 +347,7 @@ S/agent/tracks/<name>/<x>     extra = { ["when-step"] = "first", ... }: any one-
 
 ## 規則
 
-- **換行**：使用者給的內容（字串、`aos.file`、`aos.exec`、`system`）照位元組寫，不補結尾換行。lib 自己產生的「一行」檔（`agent/llm`、`llm-timeout`、`weight`、`when` 正規式、`pick`、軌跡的 `llm`、`extra`、`.aosm`、`meta.json`、`tooldef.json`）一律以一個 `\n` 結尾。
+- **換行**：使用者給的內容（字串、`aos.file`、`aos.exec`、`system`）照位元組寫，不補結尾換行。lib 自己產生的「一行」檔（`agent/llm`、`llm-timeout`、`weight`、`when` 正規式、`pick`、軌跡的 `llm`、`extra`、`meta.json`、`tooldef.json`）一律以一個 `\n` 結尾。
 - **檔名**：不准空、`.`、`..`、含 `/`、NUL 或其他控制字元（換行、TAB…；這樣 show 的一行一項才不會亂）、超過 255 位元組。空白、引號、`$`、反斜線、萬用字元、中文、開頭 `-` 都可以。同一夾重名拒絕（`a:add`、兩個 `aos.meta`、工具名撞到鍵）。根目錄不准有 `.aos-lua-built`（標記檔的名字）。
 - **引號**：所有給 sh 的字串都包在單引號裡（`'` 寫成 `'\''`），指令一律在路徑前放 `--`；build 的路徑不是 `/` 開頭就前面加 `./`。所以空白、單引號、`$`、反引號、`;`、換行、開頭 `-` 都原樣、不被 sh 解讀。**拒絕的字**：任何地方的 NUL；檔名、連結目標、`aos.cmd` 字串、一行檔裡的控制字元（換行等）。build 的路徑與 copy 的來源只拒 NUL（換行可以）。
 - **JSON**：鍵照位元組排序；一行，分隔用 `", "` 與 `": "`（跟 python `json.dumps(…, sort_keys=True, ensure_ascii=False)` 一樣）。字串跳脫 `"`、`\`、`\b \f \n \r \t`，其他控制字元 `\u00XX`（小寫），其餘位元組原樣（UTF-8 照舊）。整數印成整數（`3.0` → `3`）；其他用讀回來相同的最短寫法（`0.1`、`2.5`）。NaN、無限拒絕。**絕對值超過 2^53 的數一律拒絕**（包括 `1e300` 這種大浮點）：lua 5.1 與 luajit 的數都是浮點、存不下這麼大的整數，同一份 lua 在四種直譯器上會寫出不同的東西；真要這麼大的數請寫成字串。weight、extra 的數字照同一條。**空表是 `{}`**；要空陣列寫 `aos.array{}`、明寫物件 `aos.object{}`。表裡 1..n 都在且沒有字串鍵＝陣列；有洞、混著字串鍵、自己包含自己、函式、夾節點都拒絕。`aos.null` 是 null。
