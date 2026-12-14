@@ -9,12 +9,12 @@ aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 那一套，照�
 ## 怎麼裝
 
 ```sh
-proto9/install/install [--notes 路徑] [--commit 雜湊] ~/某個新夾   # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動
+proto9/install/install [--commit 雜湊] ~/某個新夾   # 目的夾要不存在或是空的；不是空的就退 2、什麼都不動
 export AOS_HOME=~/某個新夾              # 絕對路徑、不能有空白（home.md 第1條）
 export PATH=$AOS_HOME/bin:$PATH
 ```
 
-這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。`--notes`：eca 的筆記檔（寫進 `src/eca-claude/notes_path` 與它的 system 最後一行；相對路徑從 eca 工作的夾算），預設 `wf/ws/eca-aos/notes.md`（`wf/tools/compact_reload.sh` 頂層沒有 notes_path 時用的就是這一夾）；`src/eca-claude-sub` 不帶它。
+這兩行寫進自己的殼設定（例如 `~/.bashrc`）；安裝程式不碰殼設定，裝完只把這兩行印出來。
 
 **從哪裡裝的記在 `doc/installed-from`**（12-12 起；第 453、456 段「有成果就換版重起」，換版前要知道退回去的那份是哪一版）：三行 `commit <雜湊>`、`dirty <no|yes|unknown>`、`installed <時間，date -Iseconds>`，裝完也印一行 `from: commit …, dirty …`。`--commit 雜湊`：檔案取自那個 commit（`aos9-switch install` 從 `git archive` 的副本裝時給它，`dirty` 就是 `no`）；沒給就問 git：這支所在的 repo 是 git 工作樹時記 `HEAD`，`proto9` 底下有還沒 commit 的改動（含沒追蹤的檔）記 `dirty yes`；不是 git 工作樹（例如 `git archive` 抄出來的）記 `unknown`。不放在 home 根下，因為佈局第 2～7 條只有六個夾（`test.sh` 2.2 查根下沒別的東西）；不寫 repo 的路徑（2.15 查樹裡沒有指回 repo 的路徑）。
 
@@ -32,18 +32,14 @@ $AOS_HOME/
 │   ├── aostool/      最小工具包的共用模組（proto9/tool/lib/aostool）
 │   └── aos9/         aos9-up、aos9-down（這夾的同名檔）
 ├── src/
-│   ├── alice/        原型的 defs/alice（範例 agent 原始碼夾；.exec、工具、hook 的連結改指到樹裡；擴充全列，第 299 段）
-│   ├── eca/          原型的 defs/eca（eca 的範例：llm 是樹裡的 eca-llm claude --model haiku）
 │   ├── eca-claude/   要用的 eca（計劃 R4）：.exec、agent/llm（eca-llm claude --dangerously-skip-permissions：功能全開、什麼都不問〔第十七輪〕，模型用 Claude Code 自己的預設、
-│   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md ＋筆記那一行）、
-│   │                 agent/tools/（連到 tool/base 十支）、agent/hooks/new_mail/notify/mail_notify、notes_path；
+│   │                 帳號照 env 的 CLAUDE_CONFIG_DIR）、agent/system.md（這夾的 eca-claude-system.md）、
+│   │                 agent/tools/（連到 tool/base 十支）、agent/hooks/new_mail/notify/mail_notify；
 │   │                 每一級一份 meta.json（擴充通用規範第5條的預設，不寫 .aosm）：meta.json（agent、eca；沒有 kernel，第 300、313 段：`aos req X ext add kernel` 當場變成）、agent/meta.json（五個 agent 擴充）、eca/meta.json（eca-a2a）
 │   ├── kernel/       原型的 defs/kernel（12-09 第 297 段）：.exec → 樹裡的 kernel；`aos req K kernel exec $AOS_HOME/src/kernel` 在 K 底下起一個 kernel（掛在上一層底下，跟著睡、跟著醒）
-│   ├── eca-claude-sub/ 同上但沒有 notes_path、system 沒有筆記那一行：eca 派下屬時用它（請管它的 kernel 起，跟它平放；doc/agent.md；洞 174）
 │   ├── human/        原型的 defs/human（12-09 第 303、304、307 段）：你自己當一隻 agent。.exec、agent/llm（樹裡的 human-llm --mode ack：沒有模型，ask 馬上回一句固定的英文）、
 │   │                 agent/system.md 一句、每一級一份 meta.json：meta.json（agent）、agent/meta.json（ext 只列 llm-self）；不掛新信通知。小幫手 lib/agent-1207/hu（看等著的、答、切模式）
-│   ├── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
-│   └── webchat-maigpt/ webchat proc 的原始碼夾（12-10，線 p9-wca-1210）：.exec → 樹裡的 webchat、webchat/conf.json（`{"port": 41319, "limit": 300000, "running": 1, "gap": 2, "timeout": 240, "token_file": null, "max_sends": null, "features": ["rm"]}`；不含任何網址，網址只在使用者自己那份油猴腳本的 `@match`；埠 41319 不在這台 WSL 的隨機埠範圍裡）。`aos req $K kernel exec $AOS_HOME/src/webchat-maigpt` 起一隻 W；頁面那半見 [maigpt-1209](../experiments/maigpt-1209/README.md)
+│   └── llm/          llm kernel 的原始碼夾：.exec → llm-kernel、llm/conf.json（出廠只有示範的假模型 fake，沒有金鑰；路徑是相對的，從 conf.json 所在的夾算）
 ├── tool/demo/        原型的 tools/（echo、fail、notool、add/、sleep/）
 ├── tool/base/        最小工具包十支：now json_get json_ls index_view mail_send mail_ls mail_show read_file list_dir write_file（proto9/tool/base；後三支 12-10 加，write_file 只寫 cwd 底下）
 └── doc/              README.md（這一頁）、agent.md（給 agent 讀的短文件，這夾的同名檔）、agent-1207.md（原型的 README）、home.md（佈局條文）、
@@ -68,12 +64,10 @@ $AOS_HOME/
 ```sh
 mkdir -p ~/.aos/run && K=~/.aos/run/K
 kernel $K &                                            # 起一個 kernel
-aos req $K kernel exec $AOS_HOME/src/alice             # 印 alice
-aos req $K/kernel/procs/alice agent ask 'use add {"a": 2, "b": 3}'   # tool results: 5（假模型）
 aos req $K kernel exec $AOS_HOME/src/llm               # 起 llm kernel（印它的名字）；llm models 會列出 fake
-aos req $K kernel exec $AOS_HOME/src/eca              # 一隻 eca（要裝好、登入好的 Claude Code；換 CLI：agent llm set $AOS_HOME/bin/eca-llm codex --model …）
-aos req $K/kernel/procs/eca eca open                   # 開畫面，最後一行是名字，前一行是接法：tmux -L <名字> attach -t <名字>（開完直接接上：eca open -a）
-aos req $K kernel kill alice; kill %1                  # 停
+aos req $K kernel exec $AOS_HOME/src/eca-claude       # 一隻 eca（要裝好、登入好的 Claude Code；換 CLI：agent llm set $AOS_HOME/bin/eca-llm codex --model …）
+aos req $K/kernel/procs/eca-claude eca open                   # 開畫面，最後一行是名字，前一行是接法：tmux -L <名字> attach -t <名字>（開完直接接上：eca open -a）
+aos req $K kernel kill eca-claude; kill %1                  # 停
 ```
 
 **你自己當一隻 agent**（12-09 第 303、304、307 段）：`aos req $K kernel exec $AOS_HOME/src/human` 起一隻叫 `human` 的 agent，裡面沒有模型，由你本人用寄信處理（`X=$K/kernel/procs/human`）。
@@ -125,7 +119,7 @@ aos req $R kernel wake helper                      # kill 的用 start
 
 ## 第 7 步照著裝（使用者在 `~/aos9` 裝真的；第 6 步沒有做這些）
 
-**先知道（第十七輪，使用者第 266、267 段）**：`src/eca-claude`（與 `eca-claude-sub`）裡的 Claude Code 跟你平常直接開的一樣，各種功能都有（內建工具全開、你帳號上的 MCP 與 claude.ai 連接器照樣在、子 agent、SendMessage），而且帶 `--dangerously-skip-permissions`：**這隻 agent 做任何事都不會問人，連沒人看著時也是**（從 `agent ask`、mail、別的 agent 投進來的話也一樣）。不要的話，把 `agent/llm` 那行的 `--dangerously-skip-permissions` 換成你要的權限旗標（`aos req $X agent llm set …`）。
+**先知道（第十七輪，使用者第 266、267 段）**：`src/eca-claude` 裡的 Claude Code 跟你平常直接開的一樣，各種功能都有（內建工具全開、你帳號上的 MCP 與 claude.ai 連接器照樣在、子 agent、SendMessage），而且帶 `--dangerously-skip-permissions`：**這隻 agent 做任何事都不會問人，連沒人看著時也是**（從 `agent ask`、mail、別的 agent 投進來的話也一樣）。不要的話，把 `agent/llm` 那行的 `--dangerously-skip-permissions` 換成你要的權限旗標（`aos req $X agent llm set …`）。
 
 他本人要做的（原型不替你做，因為要寫你的 `~/.claude*`）：
 - 第一次在某個夾開畫面時，Claude Code 會問信不信任這個夾（洞 185）；第一次用 `--dangerously-skip-permissions` 的帳號可能另跳一個要你確認的警告。兩種都是 `aos exec <根基>/eca open -a`（下面第 3 步的 `aos exec $X/eca open -a`）接上畫面自己按一次，按完 `Ctrl-]` 再按 `d` 離開，畫面不關；沒按之前畫面裡的 hook 不跑，從外面問的話投不進去，照 eca 第6條擋下（關掉畫面後那輪會自己重跑）。12-09 第十七輪在這台機器上用預設帳號實測：沒跳這個警告，也沒被政策擋（洞 199）。

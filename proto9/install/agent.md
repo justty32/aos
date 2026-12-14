@@ -24,10 +24,9 @@ Tools: `mail_send` (`to`: an agent's root, or `re`: a letter you still have; one
 ## An agent under you
 
 Your kernel is `$AOS_KERNEL` (you, if `ext ls` lists kernel). To become one: `aos req "$AOS_AGENT_SELF" ext add kernel`; to stop: `ext rm kernel` (yours sleep till added back).
-`src/eca-claude-sub` is the eca without your notes.
 
     K=$AOS_AGENT_SELF; aos req "$K" ext ls | grep -qx kernel || K=$AOS_KERNEL
-    id=$(aos req "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude-sub" | tail -1)
+    id=$(aos req "$K" kernel exec --cwd "$PWD" "$AOS_HOME/src/eca-claude" | tail -1)
     sub=$K/kernel/procs/$id
     aos req "$sub" agent ask --from "$AOS_AGENT_SELF" 'one short question'  # waits; --image /abs/a.png adds a picture
     aos req "$sub" agent say --from "$AOS_AGENT_SELF" 'work; mail me when done'  # does not wait

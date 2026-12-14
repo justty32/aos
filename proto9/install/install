@@ -3,13 +3,11 @@
 # $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ doc/ (no iface/ since 12-14). Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md and
-# the start/stop scripts aos9-up, aos9-down (step 6 of the proto9 takeover plan), and src/eca-claude-sub (the same eca
-# without the notes: the one an eca starts under itself, hole 174).
-# usage: install [--notes PATH] [--commit HASH] <dest>
+# the start/stop scripts aos9-up, aos9-down. Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay
+# examples of the prototype). Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
+# usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first (home.md rule 12).
-#        --notes: the eca's notes file, written into src/eca-claude/notes_path and its system text (a path from the
-#              folder the eca works in, or absolute; default wf/ws/eca-aos/notes.md). Not in src/eca-claude-sub.
 #        --commit: the commit these files were taken from (aos9-switch gives it: it runs install from a git archive
 #              of that commit, so nothing uncommitted is in). Without it install asks git about the repo it is in:
 #              HEAD, and "dirty yes" when proto9 has changes not committed; not a git checkout -> "unknown".
@@ -26,20 +24,17 @@ IN=$REPO/proto9/install                      # this folder: the eca's system tex
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
-case "${1:-}" in -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
-NOTES=wf/ws/eca-aos/notes.md; COMMIT=
+case "${1:-}" in -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
-    --notes) [ $# -ge 3 ] || die "usage: install [--notes PATH] [--commit HASH] <dest>" 2
-             NOTES=$2; shift 2
-             case "$NOTES" in ''|*$'\n'*) die "--notes takes one line, not empty" 2;; esac;;
-    --commit) [ $# -ge 3 ] || die "usage: install [--notes PATH] [--commit HASH] <dest>" 2
+    --commit) [ $# -ge 3 ] || die "usage: install [--commit HASH] <dest>" 2
              COMMIT=$2; shift 2
              case "$COMMIT" in ''|*[!0-9a-f]*) die "--commit takes a commit hash (hex digits)" 2;; esac;;
     *) break;;
   esac
 done
-[ $# -eq 1 ] || die "usage: install [--notes PATH] [--commit HASH] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
+[ $# -eq 1 ] || die "usage: install [--commit HASH] <dest>  (a new or empty folder; it becomes AOS_HOME)" 2
 D=$1
 if [ -e "$D" ] || [ -L "$D" ]; then
   [ -d "$D" ] && [ ! -L "$D" ] || die "$D exists and is not a folder; refusing" 2
@@ -82,7 +77,7 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
 
-# src/<name>: each source folder of defs/. Links into the prototype are made again as relative links to the same
+# src/<name>: the source folders of defs/ that ship (human, kernel; alice and eca are the prototype's examples). Links into the prototype are made again as relative links to the same
 # file in this tree (tools/ -> tool/demo/, the rest -> lib/agent-1207/); a relative llm path in agent/llm likewise.
 map() {   # map <absolute path inside the prototype> -> the same thing in $D
   case "$1" in
@@ -92,9 +87,8 @@ map() {   # map <absolute path inside the prototype> -> the same thing in $D
     *) echo "$1";;
   esac
 }
-for s in "$P"/defs/*/; do
-  n=$(basename "$s")
-  cp -a "$s" "$D/src/$n" || die "copy defs/$n failed"
+for n in human kernel; do
+  cp -a "$P/defs/$n" "$D/src/$n" || die "copy defs/$n failed"
   while IFS= read -r -d '' ln; do
     rel=${ln#"$D/src/$n"}
     orig=$P/defs/$n$rel
@@ -128,10 +122,8 @@ EOF
 
 # src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
 # CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default; all its features, nothing asked), the ten base tools, the new_mail hook,
-# a short system text, notes_path (read by wf/tools/compact_reload.sh after a compact).
-# src/eca-claude-sub (hole 174): the same eca without notes_path and without the notes line in its system text, for
-# the agents an eca starts under itself (doc/agent.md), so they do not take the top eca's notes as theirs.
-mkeca() {   # mkeca <folder> <notes path, or empty for none>
+# a short system text. An eca starts the agents under itself from this same folder (doc/agent.md).
+mkeca() {   # mkeca <folder>
   local E=$1 t
   mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make $E failed"
   ln -s ../../lib/$LIBNAME/agent-src "$E/.exec" || die "link $E/.exec failed"
@@ -144,30 +136,15 @@ mkeca() {   # mkeca <folder> <notes path, or empty for none>
     t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"
   done
   ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$E/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
-  if [ -n "$2" ]; then
-    { cat "$IN/eca-claude-system.md" && echo "Your notes: $2 (from the folder you work in, unless absolute); read them first, keep them current."; } \
-      > "$E/agent/system.md" || die "write $E/agent/system.md failed"
-    echo "$2" > "$E/notes_path" || die "write $E/notes_path failed"
-  else
-    cp "$IN/eca-claude-system.md" "$E/agent/system.md" || die "write $E/agent/system.md failed"
-  fi
+  cp "$IN/eca-claude-system.md" "$E/agent/system.md" || die "write $E/agent/system.md failed"
 }
-mkeca "$D/src/eca-claude" "$NOTES"
-mkeca "$D/src/eca-claude-sub" ""
+mkeca "$D/src/eca-claude"
 
-# src/webchat-maigpt: the source folder of a webchat proc W for the MaiGPT page (webchat interface 0.1.0: S/.exec -> webchat,
-# S/webchat/conf.json). The settings carry no web address: the address lives only in the user's own userscript (@match).
-# The port 41319 is outside this machine's random-port range (user 12-10 paragraph 357).
-mkdir -p "$D/src/webchat-maigpt/webchat" && ln -s ../../lib/$LIBNAME/webchat "$D/src/webchat-maigpt/.exec" \
-  || die "make src/webchat-maigpt failed"
-echo '{"port": 41319, "limit": 300000, "running": 1, "gap": 2, "timeout": 240, "token_file": null, "max_sends": null, "features": ["rm"]}' \
-  > "$D/src/webchat-maigpt/webchat/conf.json" || die "write webchat-maigpt conf.json failed"
-
-# The two ecas say what they carry, a meta a level, each the meta.json in that level's folder (ext-common rule 5: the
+# The eca says what they carry, a meta a level, each the meta.json in that level's folder (ext-common rule 5: the
 # default, no .aosm; user 12-09 paragraphs 299, 338, 339, 12-14 evening): the top one lists the domains to take on,
 # agent and eca -- no kernel (paragraph 300), so an eca is no kernel until "X ext add kernel": what it starts goes
 # under the kernel over it; agent/ lists all that every agent carried before, eca/ lists eca-a2a.
-for s in eca-claude eca-claude-sub; do
+for s in eca-claude; do
   echo '{"ext": ["agent", "eca"]}' > "$D/src/$s/meta.json" \
     && echo '{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp"]}' > "$D/src/$s/agent/meta.json" \
     && mkdir -p "$D/src/$s/eca" && echo '{"ext": ["eca-a2a"]}' > "$D/src/$s/eca/meta.json" \

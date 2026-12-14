@@ -13,7 +13,7 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
                                        MaiGPT 分頁的腳本 ─ 長輪詢 ─┘
 ```
 
-- **W**：`kernel exec` 起的一隻 proc（原始碼夾 `$AOS_HOME/src/webchat-maigpt`，出廠設定 `{"port": 41319, …}` 不含網址；程式在 `agent-1207/webchat`）。對話、排隊、字數上限、返回碼都在 W 這邊。
+- **W**：`kernel exec` 起的一隻 proc（原始碼夾自己做、放在 `$AOS_HOME` 外面，設定 `{"port": 41319, …}` 不含網址；12-14 晚起安裝不再出廠 `src/webchat-maigpt`；程式在 `agent-1207/webchat`）。對話、排隊、字數上限、返回碼都在 W 這邊。
 - **腳本**：他 Chrome 裡 MaiGPT 分頁上的 `maigpt.user.js`，向 W 要事做（送一句、刪一段），在頁面上開新對話或用網址開舊的、填字、送出、等答完，把回答連同那段的編號送回 W。
 - **webchat-llm**：agent 的 llm 轉接，同一段對話接著送、只送新的幾則（`agent-1207` 的 README 有全文）。
 
@@ -31,11 +31,14 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 
    ```sh
    K=~/.aos/run/K                       # 他的 kernel 根；沒有就 kernel $K & 先起一個
-   aos req $K kernel exec $AOS_HOME/src/webchat-maigpt       # 印 W 的名字，W＝$K/kernel/procs/<名字>
+   S=~/webchat-maigpt                   # W 的原始碼夾：$AOS_HOME 外面任何一個新夾（只做一次）
+   mkdir -p $S/webchat && ln -s $AOS_HOME/lib/agent-1207/webchat $S/.exec
+   echo '{"port": 41319, "limit": 300000, "running": 1, "gap": 2, "timeout": 240, "token_file": null, "max_sends": null, "features": ["rm"]}' > $S/webchat/conf.json
+   aos req $K kernel exec $S                                  # 印 W 的名字，W＝$K/kernel/procs/<名字>
    aos req $W webchat status                                  # offline（第二行：no tab is polling）；腳本接上後變 idle
    ```
 
-   埠出廠是 **41319**（`conf.json` 的 `port`）。不要用 47319：它落在這台 WSL 的隨機埠範圍（44620～48715）裡，mirrored 網路下會被別的連線臨時佔掉（使用者 12-10 第 357 段）。要換埠就改自己那份 `conf.json`（先 `cp -r $AOS_HOME/src/webchat-maigpt` 到 `$AOS_HOME` 外面再改），腳本的 `CONFIG.webchat` 跟著改。
+   埠出廠是 **41319**（`conf.json` 的 `port`）。不要用 47319：它落在這台 WSL 的隨機埠範圍（44620～48715）裡，mirrored 網路下會被別的連線臨時佔掉（使用者 12-10 第 357 段）。要換埠就改 `$S/webchat/conf.json`，腳本的 `CONFIG.webchat` 跟著改。
 2. **Chrome**：裝 Tampermonkey；到 `chrome://extensions` → Tampermonkey 的「詳細資料」打開「允許使用者指令碼」；新增腳本、整份貼上 `maigpt.user.js`。12-09 裝的那份舊腳本要**停用**（不然兩個腳本搶同一個分頁）。
 3. **填格**（見下一節）：**主機名這一格你自己填**——檔頭 `// @match        https://MAIGPT-HOST-FILL-ME/maigpt*` 的 `MAIGPT-HOST-FILL-ME` 換成 MaiGPT 網址的主機名（repo 裡不寫主機名，所以只改你 Tampermonkey 裡那份）。其餘 `CONFIG` 已照真頁面填好；要改字數上限（預設 30 萬字元）再改那一格。模型與思考力度不在腳本裡填：由每一次呼叫帶（`webchat new|send --model/--effort`、wca 寫在 `agent/llm` 那行的 `--model`），而且要 W 的 `features` 開了 `model`、`effort` 才收（出廠只開 `rm`）。
 4. 開一個 MaiGPT 分頁，網址是 `https://<主機>/maigpt#aos`（**第一次開時**後面要有 `#aos`；之後點「新對話」網址會變、`#aos` 會不見，沒關係，腳本記在這個分頁裡，重新整理也還認得）、釘選；設定 →「效能」→「一律保持這些網站處於活動狀態」加這個網站。他自己用另開分頁（沒帶 `#aos` 開的分頁腳本不動）。注意：用 Chrome「複製分頁」複製 aos 分頁，新分頁也會被當成 aos 分頁。
