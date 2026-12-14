@@ -37,7 +37,7 @@
 ## 現況（2026-12-14 16:00，公司 WSL；細節以 `wf/HANDOFF.md` 最上面為準）
 
 - `main` 15:15 交接給我（它的帳號快到五小時上限）。我是調度者，內容派子 agent。
-- **16:50 推一次**（常設授權：12-01「在公司這邊，是下午五點下班前push」）：先 `git fetch`，能 fast-forward 才 `git push origin main`，有衝突就停、不 force；推完告訴他推了幾個。**叫醒用 aos timer `t1`**（`aos req $AOS_AGENT_SELF agent timer ls`），不是背景 sleep。**推完他自己換版**（第 665 段）。
+- **17:00 收尾、17:05 推**（他 16:28 改的，第 672 段：今天 17:10 下班）：先 `git fetch`，能 fast-forward 才 `git push origin main`，有衝突就停、不 force；推完告訴他推了幾個。叫醒用 aos timer（`aos req $AOS_AGENT_SELF agent timer ls </dev/null`：`t2` 17:00 收尾、`t4` 17:05 推送），不是背景 sleep。**推完他自己換版**（第 665 段）。**`agent timer add` 會讀 stdin 到結束，一律加 `</dev/null`**（16:28 卡了兩分鐘就是這個）。
 - **不准再丟長的背景指令**：15:10 的背景 `sleep 6000` 讓沒畫面的那一輪一直不算結束，他 `eca open` 不了我，15:43 停掉重起才好。要到點叫自己一律 `agent timer add`。
 - **在跑的三條線**（他 15:50 放行，第 665 段；都是我這個對話的背景子 agent，session 重開就沒了，要重派）：
   1. wca 施工第 1 步（opus；線 p9-wca-1214；不 commit，產物留工作樹，紀錄 `ws/cmain/p9-wca-1214/08-施工第1步.md`）。五步照 `03m` 一步一隻、照順序。**第 1 步先不交件**：裝了它就要先刪真頁面的 `c1`、`c2`（03m 第三節，刪要他說），所以不趕 16:50 那次換版，除非他說要。
@@ -50,7 +50,7 @@
 - **wf/ws 清掉了**（第 667 段，`955771ca5`）：只剩 `README.md`（一行，index 生成器要）、`cmain/p9-wca-1214/`、`cmain/03-1214實況.md`、這份筆記。他 15:56 選項框選「用完再刪」：wca 五步做完刪設計夾；實況那頁搬去 dev-env 再刪（交給 wf 整理之後做）；筆記留最小的。
 - **Claude memory**：我這個帳號在這個 repo 的 memory 夾是空的；他選「不用了」，不動任何 memory。
 - 還等他說：真頁面驗證（沒放行）、刪 `c1`／`c2`、我的筆記檔要不要跟 `main` 分開。
-- 原話記到第 670 段，之後從 671 起用 `proto9/tool/quotes/quotes-put`。他 15:52「這兩句不要記進原話」→ 當場隨口問的話（問我在幹嘛那種）不記，是我的讀法。
+- 原話記到第 672 段，之後從 673 起用 `proto9/tool/quotes/quotes-put`。他 15:52「這兩句不要記進原話」→ 當場隨口問的話（問我在幹嘛那種）不記，是我的讀法。
 
 ## 2026-12-14 的流水帳
 
@@ -68,3 +68,6 @@
 - 16:14　p9ft 說明頁發佈（私人）：https://claude.ai/artifact/QZLHpTp6fQw8sahoS59onj（HTML 在 scratchpad `p9ft/artifact/index.html`）。**內容講的是 `--notop`，已被第 670 段否決，新設計定了要重做這頁。**
 - 16:18　wf-tidy 交件 `b1dc8a805`（112 檔＋刪 2；清單 .txt 不能進 repo，index 生成器取不到一句話）。補交原話第 669 段的新分件 `140c20fab`（**quotes-put 開新分件時要交三個檔：新分件、入口 `aos-原話.md`、上一份**）。
 - 16:20　他（第 670 段）：tidy 拿不準的四項都刪（wf/org、wf/tree、public/活樹旁邊、kits、advices/01、02；tidy/refactor 的 reports；寫 eca-aos 當回報對象的句子；公司這台 `~/.aos/user/`）→ 派 opus 收尾（清單在 scratchpad `wf-tidy/round2-*.txt`，報告 `thinking/2026-12/14/wf-tidy-1214/31-收尾-四項刪除.md`，我交件）。**p9ft `--notop` 作廢**：他要「--view 只有一種就沒有頂層夾；途中加更多用 `@-xxx`」→ fable 重擬中 → 回來存 `p9ft/plan2.md` → opus 審 → opus 在副本實作 → 換完版才套。舊補丁 `notop.patch`（與 `~/.aos/scratch/p9ft-notop-1214.patch`）不要套。
+- 16:27　他（第 671 段）：p9ft `view` 的參數不帶 `@-`；問怎麼解除掛載（答了 `p9ft.sh down`、重開後不在）。p9ft 第二輪計畫存 scratchpad `p9ft/plan2.md`，opus 審查中。sleep 計畫存 `sleep/plan.md`，opus 審查中。tidy 收尾四項刪完交件 `09202f2bd`（`~/.aos/user/` 也刪了）；收尾留的小殘留（三樣變兩樣、rules-card 的 `wf/tree/`、「第 N 題」）併進開場必讀瘦身。
+- 16:28　他（第 672 段）：17:10 下班，17:05 推，17:00 開始收尾。timer 換成兩個。
+- 16:30　**wca 第 1 步做完**（假頁面：run-webchat 343/0，原本 294/0；run.sh 沒有新壞的）。**還沒交**：裝了它要先刪真頁面的 `c1`、`c2`（要他說），所以不進今天的換版。要交的檔 22 個與建議訊息在施工紀錄 `ws/cmain/p9-wca-1214/08-施工第1步.md`；它留兩題要定：換 W 後舊 W 上那段沒人收；沒編號的段要約 30 秒才變 `rm-by-hand`（真腳本會送 `aos-no-id`，假頁面沒涵蓋）。第 2 步今天不派（換版會把子 agent 一起停掉）。
