@@ -43,8 +43,14 @@
   1. wca 施工第 1 步（opus；線 p9-wca-1214；不 commit，產物留工作樹，紀錄 `ws/cmain/p9-wca-1214/08-施工第1步.md`）。五步照 `03m` 一步一隻、照順序。**第 1 步先不交件**：裝了它就要先刪真頁面的 `c1`、`c2`（03m 第三節，刪要他說），所以不趕 16:50 那次換版，除非他說要。
   2. p9ft「不要頂層夾」：fable 擬計畫中 → 回來派 opus 審（含新名字）→ 審過才派 opus 實作。**實作等他換完版再動 `proto9/tool/p9ft/`**（每天的掛載與換版工具直接跑 repo 裡的 `p9ft.sh`）。
   3. 調查遮蔽 `sleep`（opus，唯讀）：報告 `sleep遮蔽-調查-1214.md`（這個夾）。
+  4. p9ft 計畫回來了（新旗標 `--notop`，`aos9-switch-p9ft` 要同一筆一起改；全文 `/tmp/claude-1000/s/704083171258/scratchpad/p9ft/plan.md`，暫存、重開機會不見）→ opus 審查中。
+  5. wf/ 重構拆檔加 tidy（opus 隊長帶 sonnet；線 wf-tidy-1214；報告 `thinking/2026-12/14/wf-tidy-1214/`；不 commit，我分批交）。
+  6. 發想「小而扁平的公司」（fable；第 668 段前半）→ `thinking/2026-12/14/小而扁平的公司-發想-1214.md`。
+  7. 發想「Claude Code 原生 skill／memory 接手 wf/」（fable；第 668 段後半）→ `thinking/2026-12/14/claude原生skill與memory接手wf-發想-1214.md`。
+- **wf/ws 清掉了**（第 667 段，`955771ca5`）：只剩 `README.md`（一行，index 生成器要）、`cmain/p9-wca-1214/`、`cmain/03-1214實況.md`、這份筆記。他 15:56 選項框選「用完再刪」：wca 五步做完刪設計夾；實況那頁搬去 dev-env 再刪（交給 wf 整理之後做）；筆記留最小的。
+- **Claude memory**：我這個帳號在這個 repo 的 memory 夾是空的；他選「不用了」，不動任何 memory。
 - 還等他說：真頁面驗證（沒放行）、刪 `c1`／`c2`、我的筆記檔要不要跟 `main` 分開。
-- 原話記到第 666 段，之後從 667 起用 `proto9/tool/quotes/quotes-put`。他 15:52「這兩句不要記進原話」→ 當場隨口問的話（問我在幹嘛那種）不記，是我的讀法。
+- 原話記到第 668 段，之後從 669 起用 `proto9/tool/quotes/quotes-put`。他 15:52「這兩句不要記進原話」→ 當場隨口問的話（問我在幹嘛那種）不記，是我的讀法。
 
 ## 2026-12-14 的流水帳
 
@@ -52,3 +58,5 @@
 - 15:44　他：「現在狀況？」（第 664 段）。這之前畫面的 session 重開過一次，15:1x 設的 16:50 計時被收掉（沒跑完）；15:44 重設。**session 重開後計時會不見，開場要看時間、過了 16:50 還沒推就當場推。** 沒信、工作樹乾淨、本地多 40 個 commit、還沒推。
 - 15:45　他問我最後一個殼指令是不是 sleep、說 open 不了我。查到：15:10 的背景 `sleep 6000` 讓 `claude -p` 那一輪不結束（`agenteca.py` 的 `screen_claim`）。我沒先說就停掉第二個背景 sleep、kill 第一次留下的（pid 1322887、1322890）、加 timer `t1`；他：「停，你在幹嘛」→ 停下回報。這兩句他說不記原話。
 - 15:50　他放行（第 665 段）：wca、p9ft 派人做；16:50 推完他換版；派人調查遮蔽 sleep。派了三條線（見現況）。第 666 段「這兩句不要記進原話」。
+- 15:53　他（第 667 段）：刪 wf/ws 底下所有東西、整理我的 Claude memory、對 wf/ 走重構拆檔加 tidy。派 sonnet 刪（187 個進版控、75 個沒進版控的 temp），留三樣在用的；交 `955771ca5`（第一次交被 index 生成器擋：`DescMissing wf/ws/`，補一行 README 才過）。派 p9ft 審查、wf-tidy 隊長。
+- 15:57　他（第 668 段）：派人想「公司要小而扁平、員工萬能、一個 Claude Code session 就是好員工」，再派人想 Claude Code 原生 memory／skill 怎麼用在 aos、wf/ 能不能縮。各派一隻 fable 發想（只寫 thinking 一個檔）。選項框兩題他答了（見現況）。
