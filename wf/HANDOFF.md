@@ -22,7 +22,7 @@
 
 **aos-boot 做好了**（`93d9c86a1`、`ce77f5c27`、`e58f9d182`；kernel 規範 0.12.0）：每個 kernel 鎖 `K/kernel/pid`、名單讀不懂就停、收巢狀 kernel 等 20 秒；`proto9/aos/aos-boot`、`aos-shutdown`，install 連進 bin/。只在暫存區驗過，活樹沒換、`aos9-*` 沒刪；下一步兩台換用後刪 `aos9-*`。沒做：計畫的 kernel 第 3 項「沒醒的原因查得到」。實查 `~/aos9/run/` 只有 root，`run/user` 不在——規矩寫的使用者信箱路徑是空的，他選「先不動」。
 
-**還在跑的背景 agent**：界面結構規劃（fable，線 iface-struct-1214，寫 `thinking/2026-12/14/界面結構-1214/`，原話第 706 段）。
+**界面結構規劃寫好了**（`0443a1a77`，`thinking/2026-12/14/界面結構-1214/`，原話第 706 段）：用現成的名字（README.md 概念兼入口、`.exec`、`.iface`、`.aosm` 可缺），`demo/tooldef` 三位一體跑得動；六題等他明天整理 spec/aos 時答。
 
 **今晚第二段做完的**（細節看 git、各 thinking 夾的「他的回答」）：
 - 刪 `docs/`、`impl_cpp/`、全部 `_index.json` 與 index_gen 整套（`f3bb83098`）；清 `wf/tools`（`77e3c0c65`）、`proto9/tool`（`efb539457`）。
