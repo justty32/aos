@@ -76,7 +76,7 @@
       "status": "等使用者",
       "flow": "",
       "what": "12-15 下午（線 p9-wca-1215，紀錄 23～34）：叫工具的說明改寫（甲）、換段留頭尾截中間（0.4.1）、強制壓 -k 0 與摘要最後才截（0.4.2）。真頁面第三回 0～3 句全過、第四回停在第 4 句（已修）、第五回（0.4.2，Haiku 5.5、思考「低」、分頁在背景）每格都過。沒驗到：30 萬上限的真長對話、摘要很長要截信的中間、一輪只壓一次；每樣只跑一次。分頁腳本仍是整份貼的 0.3.8。",
-      "next": "換版後他叫我 → 照 28a 起 wca-maigpt（root 底下、原始碼夾 ~/wca-maigpt、擴充只留 llm-self／compact）、驗活不送話、加四支工具 mail_ls／mail_show／mail_send／now（他：「給，四支都加」）；第一句他自己問。再跑真頁面每回都要他放行。",
+      "next": "換版後他叫我 → 照 28a 起 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、擴充只留 llm-self／compact）、驗活不送話、加四支工具 mail_ls／mail_show／mail_send／now（他：「給，四支都加」）；第一句他自己問。再跑真頁面每回都要他放行。",
       "see": [
         "[28 步驟單](ws/cmain/p9-wca-1214/28-起一隻給他試用.md)",
         "[34 第五回](ws/cmain/p9-wca-1214/34-真頁面第五回.md)"
@@ -243,7 +243,7 @@
       "status": "等使用者",
       "flow": "",
       "what": "他 12-15「直接做eca就好了」「可以，ecaagy.py 進去，換版後起一隻給我」。0eb4ba8c3：eca-llm 認 agy、新檔 ecaagy.py（經 agy 的 ACP 伺服器每輪起一次原版 agy、session 自帶 aos 的 MCP）；審過、暫存區驗過（問答、接續、收寄信、被打斷無孤兒）。沒驗：圖片、畫面（對它 eca open 會回錯）。agy 在 Windows 側，路徑只寫在原始碼夾 agent/llm 那行。proxy 那條他定「proxy不啟用」，proxy-agy 他砍了；~/repo/llm_proxy 工作樹還留著那隻寫的草稿（沒 commit，沒人動）。",
-      "next": "換版後他叫我 → 照 03-怎麼起一隻 第 3 步起（原始碼夾放 $AOS_HOME 外面，如 ~/eca-agy）。還沒問定：放哪個 kernel 底下、叫什麼名字、cwd。條款的讀法（常駐一隻合不合）請他自己確認；畫面要不要做。",
+      "next": "換版後他叫我 → 照 03-怎麼起一隻 第 3 步起（原始碼夾放 $AOS_HOME 外面，放 ~/aos9/persist/src/eca-agy；他 12-15「不要在~/底下亂放東西」）。還沒問定：放哪個 kernel 底下、叫什麼名字、cwd。條款的讀法（常駐一隻合不合）請他自己確認；畫面要不要做。",
       "see": [
         "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
         "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"

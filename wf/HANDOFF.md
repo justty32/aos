@@ -20,11 +20,12 @@
 
 **換版後他叫我時，依序做**
 1. 套 `~/.aos/scratch/home-ref-1215/step1.patch`（16:01 在 HEAD 上 `git apply --check` 還過）、交件、用正式 commit 重跑 A、C、E（[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)）。
-2. 起 `wca-maigpt`：照 [`28a`](ws/cmain/p9-wca-1214/28a-起它與驗活.md)，驗活不送話，加四支工具 `mail_ls`、`mail_show`、`mail_send`、`now`；第一句他自己問。
-3. 起一隻 agy（Argon）的 eca：照 [`eca-agy-1215/03`](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md) 第 3 步（原始碼夾放 `$AOS_HOME` 外面，例 `~/eca-agy`；`H=$AOS_HOME`）。放哪個 kernel、叫什麼、cwd 還沒問他——起之前用一句話跟他對。對它 `eca open` 會回錯（沒做畫面），用 `agent ask`。
+2. 起 `wca-maigpt`（原始碼夾 `~/aos9/persist/src/wca-maigpt`，先 `mkdir -p ~/aos9/persist/src`）：照 [`28a`](ws/cmain/p9-wca-1214/28a-起它與驗活.md)，驗活不送話，加四支工具 `mail_ls`、`mail_show`、`mail_send`、`now`；第一句他自己問。
+3. 起一隻 agy（Argon）的 eca：照 [`eca-agy-1215/03`](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md) 第 3 步（原始碼夾放 `$AOS_HOME` 外面，放 `~/aos9/persist/src/eca-agy`；`H=$AOS_HOME`）。放哪個 kernel、叫什麼、cwd 還沒問他——起之前用一句話跟他對。對它 `eca open` 會回錯（沒做畫面），用 `agent ask`。
 4. 審 `~/.aos/scratch/experiments-tidy-1215/tidy.patch`（刪 tracks-llm、舊送信端相容分支、四組測試樣本）再交。
 
 **等他回的**
+- **他 16:10：「不要在~/底下亂放東西」**——這台自己的原始碼夾一律放 `~/aos9/persist/src/<名>`（[user.md](workflows/common/user.md)「這台自己的東西放哪」）。這個位置是我推的，他還沒說對不對；已在 `~/` 的 `~/webchat-maigpt`（W 的原始碼夾，root 的名單記著這個絕對路徑）要不要搬、他點頭才動。
 - **llm 設計的 `$AOS_HOME` 清單**（淨增 3 個範本夾、4 個程式檔、1 份條文，減舊的直連程式；表在 [06 第 6 分檔](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版/06-清單施工驗法.md)）。他確認才從第一步施工。
 - agy 的 eca 常駐合不合那家的條款，請他自己確認；畫面要不要做。
 - `~/aos9` 真改名挑哪天（要他在座）。
