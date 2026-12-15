@@ -24,3 +24,4 @@
 | [eca-agy-1215](eca-agy-1215/README.md) | 把 agy（Antigravity CLI）做成一隻 eca，走它自己的 ACP；問答、記上一句、寄收信、被打斷都驗過，不支援畫面。程式已進 main（0eb4ba8c3），換版後要在活樹起一隻 |
 | [experiments-tidy-1215](experiments-tidy-1215/README.md) | experiments 六題裡三題的刪除，在暫存區做成補丁、待審、沒進 main：只刪了三組測試樣本（8 檔）；那支假 llm 查到另一個工具的功能與範例在用它、沒刪，要問他；舊送信端相容分支要連另一個檔一起改，明天做 |
 | [persist-move-1215](persist-move-1215/README.md) | 網頁聊天那隻 proc 的原始碼夾從 ~/ 搬進 ~/aos9/persist/src/ 的步驟單（他：「不要在~/底下亂放東西」「也搬進persist，換版後一起做」）：5 步、不停樹；全是讀程式推的，沒實跑過 |
+| [iface-8kb-1215](iface-8kb-1215/README.md) | proto9/iface 超過 8 KB 的檔的審查（sonnet，唯讀）：105 檔裡 33 個超過、共超出約 140 KB；一半是出處表塞了改版經過；58 個斷連結；條號沒問題。他同時說之後要找時間把 iface 整個重寫 |
