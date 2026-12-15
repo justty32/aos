@@ -1,4 +1,4 @@
-# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (a changed tools list does: a new tools note goes first; else send --new and the whole paste, in at most half of W's limit; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
+# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (a changed tools list does: a new tools note goes first; else send --new and the whole paste, in at most half of W's limit; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages (and a one-line reminder of the tools) when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
 import hashlib
 import json
 import os
@@ -9,6 +9,12 @@ from wcbase import chars
 
 OVER = 6
 NEW_TAIL = '---\nReply to the last message above, as the assistant, going on from this conversation.'
+
+
+def new_tail(tools):
+    """The closing note after the new messages; with tools, a reminder of them (wcllmtext.reminder)."""
+    r = T.reminder(tools)
+    return NEW_TAIL + ('\n' + r if r else '')
 
 
 def fp(obj):
@@ -144,7 +150,7 @@ def shape(req, hist, k, lim, ids, rec, warnings, note=''):
     to half the limit in a new session (rule 11; 5 when even the system text and the tools note do not fit).
     note: a new tools note before the new ones (rule 3: the list changed, the session goes on).
     -> (0, text) | (0, None) with (warning, cut text) put last in warnings | (rc, message)."""
-    text = '\n\n'.join([note] * bool(note) + [T.render(m) for m in hist[k:]] + [NEW_TAIL]) if k is not None else T.paste(req)
+    text = '\n\n'.join([note] * bool(note) + [T.render(m) for m in hist[k:]] + [new_tail(req.get('tools'))]) if k is not None else T.paste(req)
     room = lim if lim is None or k is not None else lim // 2
     if lim is None or chars(text) <= room:
         return 0, text

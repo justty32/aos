@@ -1,4 +1,4 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note), a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit, all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit, all counted in UTF-16 units.
 import json
 import re
 
@@ -6,8 +6,29 @@ from wcbase import chars
 
 TAIL = ('---\nAbove is a conversation. Reply to the last [user] message only, as the assistant. '
         'Write the reply text only, without any [tag] lines.')
+# 12-15: the page model's own tool list has none of aos's tools, and a long message after the note may bury it: the
+# closing note says how to call them, and a session's later messages end with a one-line reminder
+CALL_HINT = 'To call an aos tool, reply with only one ```aos-calls block, as agreed above.'
+NAMES_MAX = 300           # the reminder's tool names, at most this many characters
 FENCE = re.compile(r'```aos-calls[ \t]*\n(.*?)\n?```', re.S)
 ROLES = ('user', 'assistant', 'tool')
+
+
+def tail(tools):
+    """The closing note of a whole paste: with tools, it also says how to call one (the reply-text-only line alone pulled
+    the other way)."""
+    return TAIL + (' ' + CALL_HINT if tools else '')
+
+
+def reminder(tools):
+    """One line after the new messages of a session that has tools (wca rule 3 stays: the full note is not pasted
+    again): which aos tools there are, by name, and how to call them; '' with none."""
+    if not tools:
+        return ''
+    names = ', '.join(' '.join(str(t['name']).splitlines()) for t in tools)
+    if len(names) > NAMES_MAX:
+        names = names[:NAMES_MAX].rsplit(', ', 1)[0] + ', ...'
+    return f'The aos tools are still there ({names}). {CALL_HINT}'
 
 
 class TooBig(Exception):
@@ -54,9 +75,12 @@ def tools_note(tools, changed=False):
     starts with '- ', so nothing in it closes the fence. The aos-calls example stays outside it."""
     if not tools:
         return '[tools]\nThe tools have changed: there are no tools now; any list given before is void.' if changed else ''
-    lines = ['[tools]'] + (['The tools have changed: this list replaces any list given before.'] if changed else []) + ['You can ask for tools. To call tools, reply with ONLY one fenced block like this and nothing else:',
+    lines = ['[tools]'] + (['The tools have changed: this list replaces any list given before.'] if changed else []) + [
+             'aos, the program that pastes this conversation here, runs the tools below for you. They are not in the '
+             'tool list of this chat page, and they need not be: you call them by writing text. '
+             'To call tools, reply with ONLY one fenced block like this and nothing else:',
              '```aos-calls', '[{"name": "<tool name>", "args": {"<arg>": "<value>"}}]', '```',
-             'The results come back as [tool result <id> <name>] messages. Available tools:', '```text']
+             'aos runs them and the results come back as [tool result <id> <name>] messages. The aos tools:', '```text']
     for t in tools:
         d = ' '.join(str(t.get('description', '')).splitlines()).strip()
         sch = t.get('inputSchema')
@@ -89,7 +113,7 @@ def paste(req, msgs=None, cut=0):
     parts = [head_text(req)]
     if cut:
         parts.append(f'[aos: {cut} earlier messages cut to fit the page limit]')
-    return '\n\n'.join(parts + [render(m) for m in msgs] + [TAIL])
+    return '\n\n'.join(parts + [render(m) for m in msgs] + [tail(req.get('tools'))])
 
 
 def fit(req, limit):
