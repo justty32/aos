@@ -1,6 +1,6 @@
 這份是 aos指令的現在全文：出廠的 aos 指令怎麼照基礎操作轉派、怎麼代發請求、怎麼只解釋不執行，與只打 aos 進的特殊模式；出處看 [map/aos-cmd.md](map/aos-cmd.md)。
 
-aos指令 0.1.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0；是工具，不是基礎操作本身，別的實作可以自己寫一支）：
+aos指令 0.2.0（需要 基礎通用規範 ≥ 0.6.0、請求規範 ≥ 0.2.0；是工具，不是基礎操作本身，別的實作可以自己寫一支）：
     基礎通用規範定的是模型，aos是照模型做的那一支出廠指令。這份只寫看得到的行為，怎麼做到是實作。
 
 ## 操作的轉派
@@ -35,6 +35,7 @@ aos指令 0.1.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0�
         跑之前照操作第6條設AOS_OBJ、AOS_OP，照操作第7條在AOS_MT_BUSY記一筆（exec不記）。
         aos找到要跑的檔之後，直接把自己換成那支程式（不留一層包裝），所以訊號、終端機都跟直接跑一樣。
         換不過去：印 aos: cannot run <檔>: <原因>，返回碼126。
+        meta寫錯的說明照第2條印：aos: warning: <說明>，同一句一次只印一次，不影響返回碼。
     5.metatable拿到的argv（基礎通用規範・操作第6條）：
         stat、ls、read、cat、write：使用者給的其餘參數（路徑以外的），原樣、原順序。exec：X後面的全部。
         create、touch、mkdir、remove、rm、wstat：第一個是名字（P去掉所在的夾）；create建夾時第二個是-d；後面接其餘選項。wstat是名字加 name=… 或 mode=…。
@@ -70,12 +71,12 @@ aos指令 0.1.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0�
 ## req
 
     10.aos req X [argv…]：照請求規範對X發請求。
-        找收請求的地方，照這個順序：X本身是sock；X/.sock；X.sock；X/.in加X/.out；X.in加X.out。
-        第一行照請求規範第3條a寫；stdin接著送；回覆一邊收一邊印到stdout；拆掉收尾，N當返回碼（請求規範第6條）。
+        找收請求的地方，照這個順序：X本身是sock；X的meta指的 .sock（請求規範第3條a）；X/.sock；X.sock；X/.in加X/.out；X.in加X.out。
+        第一行照請求規範第3條a寫；stdin接著送；回覆一邊收一邊拆框（請求規範第6條）：o框印到stdout、e框印到stderr，資料一到就印；收尾的N當返回碼。
         失敗時的說明照第2條印在stderr：
             都沒有：返回碼127，aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests
             連不上（sock拒絕連線、.in/.out打不開）：返回碼126，aos: <X> is not running (cannot connect: <原因>)
-            沒收尾：返回碼125，照請求規範第6條說明沒收到收尾、請人去看對方的log（aos: the reply from <X> ended without its closing "exit N" …）；這行排在回覆內容全部印完之後。
+            回覆不完整（沒收尾、框頭讀不懂、收尾之後還有東西）：返回碼125，照請求規範第6條說明、請人去看對方的log（aos: the reply from <X> ended without its closing frame "x N" … 或 aos: the reply from <X> is not in frames …）；這行排在回覆內容全部印完之後，印在stderr。
         不看X底下有沒有.exec：不收請求、連不上都不會改成跑（請求規範第10條）。
         stdin是終端機時不特別處理，照樣直接讀。對方先關了連線時，還沒送完的stdin安靜丟掉，不算錯。
         sock的路徑長過系統對sock位址的限制，也照樣連得上。
@@ -84,10 +85,10 @@ aos指令 0.1.0（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0�
 
     11.aos which：只解釋，不執行。它不跑任何metatable，也不發請求。
         aos which <操作字> [參數…]：參數跟真的要打的那一串一樣（例如 aos which rm X/a）。操作字收 stat ls read cat write create touch mkdir remove rm wstat mv exec。
-            照第3～8條同一套找法，每個路徑印一行：有metatable印 <操作> <路徑>: <metatable檔的絕對路徑>；沒有印 <操作> <路徑>: default (<預設的指令>)。
+            照第3～8條同一套找法，每個路徑印一行：有metatable印 <操作> <路徑>: <metatable檔的絕對路徑>，是X的meta指的（基礎通用規範・操作第5條）再加 (mapping in <meta的絕對路徑>)；沒有印 <操作> <路徑>: default (<預設的指令>)。
             有metatable回0，沒有回1；好幾個路徑時，其中一個有就回0。
-        aos which -a <操作字> [參數…]：每個路徑照順序列出找過的每個位置，一行一個 <位置> <yes|no>，yes是中了的那個。
-        aos which --any <夾>：七個操作任何一個在這個夾有metatable就回0，否則回1；不印東西（特殊模式的提示字用它，第14條）。
+        aos which -a <操作字> [參數…]：每個路徑照順序列出找過的每個位置，一行一個 <位置> <yes|no>，yes是中了的那個；meta指的排第一，行尾同上。
+        aos which --any <夾>：七個操作任何一個在這個夾有metatable（meta指的也算）就回0，否則回1；不印東西（特殊模式的提示字用它，第14條）。
 
 ## 特殊模式
 
