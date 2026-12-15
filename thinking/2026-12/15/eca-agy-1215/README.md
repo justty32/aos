@@ -1,17 +1,21 @@
-把 agy（Antigravity CLI，Orchestrator (Argon)）做成一隻 eca 的入口：做得到，暫存區已跑通問答、記得上一句、收信讀信、寄信；線 eca-agy-1215。
+把 agy（Antigravity CLI，Orchestrator (Argon)）做成一隻 eca 的入口：做得到，照審查改完的 v2 補丁在暫存區跑通問答、記得上一句、寄信、收信、被打斷不留孤兒。
 
 # eca-agy-1215：agy 當 eca
 
 ## 結論（先看這段）
 
-1. **做得到。** 走 agy 自己的 ACP 伺服器（`agy acp`，條款明列允許的介面），每一輪起一次原版 agy，不碰憑證、不走 proxy。
-2. **跑通到哪（暫存區小樹，跟 `~/aos9` 分開）**：`agent ask` 問一句——過；問第二句記得上一句——過；系統提示有送進去——過（它引得出 system.md 第一句）；收信（新信叫醒一輪、用 aos 工具 `mail_show` 讀到信的內文）——過；寄信（用 aos 工具 `mail_send`）——過，但是在探針裡驗的（同一條 ACP＋aos-mcp），沒從 eca 本身再寄一次；開畫面（`eca open`）——沒做、沒試。
-3. **agy 缺的**：印出模式（`-p`）沒有「這一次掛哪個 MCP」的旗標、也沒有附加系統提示的旗標——繞法是改走 ACP，兩樣都在 ACP 的 session 參數裡給。代價：eca-llm 多一支約 140 行的 ACP 客戶端。
-4. **補丁**：改 2 檔、加 1 檔，205 行（含上下文），基底 `6fa25d4`；放在 `~/.aos/scratch/eca-agy-1215/eca-agy.patch`，沒進 repo。逐檔說明見 [02](02-做法與補丁.md)。
-5. **要使用者決定的**：(a) 補丁要不要進 main（沒審過）；(b) agy 執行檔的路徑放哪：我用「原始碼夾的 `agent/llm` 那行帶 `--bin`」；(c) 原始碼夾放 `$AOS_HOME/src/eca-agy`（要改 install）還是放外面（不用動 install）；(d) aos 工具要不要一律放行（現在：aos 的工具自動放行、其他要批准的動作一律拒絕）。
-6. Argon 共叫了 9 次（上限 12）。
+1. **做得到，審查說改完能進 main，必修七條已改完並補驗**（[05](05-審查.md)、[06](06-照審查改與補驗.md)）。走 agy 自己的 ACP 伺服器（`agy acp`），每一輪起一次原版 agy，不碰憑證、不走 proxy。
+2. **跑通到哪**（暫存區小樹，跟 `~/aos9` 分開；v2 補驗）：
+   - 問一句：過。記得上一句：過。系統提示有送進去：過。
+   - eca 本身寄信：過。收信（新信叫醒一輪、用 `mail_show` 讀到內文）：過。
+   - 被打斷（帶 aos-mcp）：Linux 與 Windows 兩側都沒留孤兒。
+   - `eca open`：擋成一句英文錯，`session.json` 不變；畫面本身做不到。
+3. **agy 缺的**：印出模式沒有一次性的 MCP 旗標、也沒有附加系統提示的旗標。繞法是改走 ACP，代價是多一支 147 行的 ACP 客戶端。互動模式掛不上 aos 工具，所以沒有畫面。
+4. **補丁 v2**：`~/.aos/scratch/eca-agy-1215/eca-agy-v2.patch`，基底 `311d44b`，在乾淨抄本上 `git apply --check` 過。改 `ecalib.py`（300 行）、`eca-llm`（239 行），新增 `ecaagy.py`（147 行）。v1 留著沒動。
+5. **要使用者決定的**（05 的四題）：(a) 常駐的 eca-agy 合不合條款——推薦要審東西時才起、用完就停；(b) 原始碼夾要不要出廠進 `$AOS_HOME/src`——推薦先不要，放外面四步就能起（[03](03-怎麼起一隻.md)）；(c) 畫面先不做。
+6. Argon 共叫 14 次：第一輪 9 次（上限 12）、補驗 5 次（上限 6）。
 
-所有新名字（`eca-agy`、`eca-llm agy`、`--bin`、`ecaagy.py`）都是**提議、未審**。
+新名字審查裁定：`eca-agy`、`ecaagy.py` 過；`--bin` 過，但只給 agy 用。
 
 ## 分檔
 
@@ -21,6 +25,8 @@
 | [02-做法與補丁](02-做法與補丁.md) | 怎麼查、怎麼做、補丁逐檔說明、驗了什麼 |
 | [03-怎麼起一隻](03-怎麼起一隻.md) | 一行一行可照抄的步驟；`$AOS_HOME` 要加什麼 |
 | [04-沒驗到的與要決定的](04-沒驗到的與要決定的.md) | 沒驗的、副作用、待決定 |
+| [05-審查](05-審查.md) | 審查者的必修七條與建議 |
+| [06-照審查改與補驗](06-照審查改與補驗.md) | 七條怎麼改、補丁 v2、補驗結果、Windows 夾的處理 |
 
 ## 暫存區（明天的人從這接）
 
@@ -28,10 +34,11 @@
 - `eca-agy.patch`——補丁（基底寫在第一行）；`base-commit`——基底雜湊
 - `src-orig/`——`git archive HEAD proto9` 原樣；`src-repo/`——改過的抄本
 - `home/`——用改過的抄本裝的 home；`src/eca-agy/`——原始碼夾（在 home 外面）
-- `run/root`——小樹（已停）；`probe/acp-probe.py`——一次性的 ACP 探針
+- `eca-agy-v2.patch`、`base-commit-v2`、`v2-orig/`（基底原樣）、`v2/`（改過的）、`v2-check/`（驗套用）
+- `run/root`、`run2/root`——小樹（都已停）；`probe/acp-probe.py`——一次性的 ACP 探針
 
 ## 下一步
 
-1. 有人審補丁（尤其 `ecaagy.py` 的權限放行規則與被打斷時的收尾）。
-2. 補 `eca open`（畫面）：`ecalib.screen_argv` 沒有 agy 分支，現在會落到 pi 的分支、起不來。agy 的互動模式有 `--conversation <id>` 可接同一段對話，但 MCP 一樣只能從全域設定或外掛給，畫面裡看不到 aos 工具——要另想。
-3. 決定上面 5 的四題後，看要不要改 install 出廠一份 `src/eca-agy`。
+1. 窗口套 v2 補丁、交件；換版後照 [03](03-怎麼起一隻.md) 第 3 步起一隻試。
+2. 05 的建議還沒做：`session/resume` 失敗時重開一段、usage 記整包、agy 的 `eca/meta.json` 拿掉 `eca-a2a`、其他 CLI 帶 `--bin` 退 2。
+3. 條文另一步：eca 第 6 條加「有的 CLI 沒有畫面」。
