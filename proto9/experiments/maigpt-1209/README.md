@@ -2,7 +2,7 @@
 
 # maigpt-1209：MaiGPT 的頁面那半（webchat proc 的分頁腳本）
 
-← [proto9](../../README.md)｜設計：[MaiGPT網頁聊天最小版做法-1209](../../../thinking/2026-12/09/MaiGPT網頁聊天最小版做法-1209.md)｜接口：[webchat介面](../../spec/aos/webchat.md)、[wca](../../spec/aos/wca.md)｜12-10 起，線 p9-wca-1210（[施工計劃第五節](../../../wf/ws/eca-aos/p9-wca-1210/04c-施工計劃.md)）
+← [proto9](../../README.md)｜設計：[MaiGPT網頁聊天最小版做法-1209](../../../thinking/2026-12/09/MaiGPT網頁聊天最小版做法-1209.md)｜接口：[webchat介面](../../iface/webchat/README.md)、[wca](../../iface/wca/README.md)｜12-10 起，線 p9-wca-1210（[施工計劃第五節](../../../wf/ws/eca-aos/p9-wca-1210/04c-施工計劃.md)）
 
 ## 是什麼
 
@@ -19,7 +19,7 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 
 | 檔 | 做什麼 |
 |---|---|
-| `maigpt.user.js` | Tampermonkey 腳本（0.3.5；分頁開頭那行 log `up in this tab: script <版號>` 看得出貼的是哪一版）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
+| `maigpt.user.js` | Tampermonkey 腳本（0.3.7；分頁開頭那行 log `up in this tab: script <版號>` 看得出貼的是哪一版）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
 | `真頁面DOM-1209.md` | 真頁面 12-09 的 HTML 事實（選擇器、答完的記號、網址、刪對話、模型、上傳檔案），頁面改版時拿來對 |
 | `only-from-hook` | 可選的 before_call／before_send 擋人 hook：`--from` 不在 `<hook 檔>.allow` 裡就擋 |
 
@@ -83,11 +83,11 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 | 格 | 例子 | 有填時 |
 |---|---|---|
 | `model` | `'Claude Sonnet 5.5'` | 每段新對話送第一句前選好（對話開始後頁面不准換）；照選項文字開頭比對，對到零個或兩個以上（例如 `'GPT-6.1'`）就回失敗、不送，不默默用別的模型 |
-| `effort` | `'高'`（預設／關閉／低／中／高） | 同上；那顆鈕可能晚出現，等最多 `readyMs`（15 秒），沒出現（例如模型不會思考）就回失敗、不送 |
+| `effort` | `'高'`（預設／關閉／低／中／高） | 同上；那顆鈕可能晚出現，等最多 `effortMs`（30 秒，0.3.7 起），沒出現就回 `notsent`、不送（W 回 1，晚點可以再試；分不出是頁面慢還是模型不會思考），不照頁面預設送 |
 
 字數上限：**用 W 的 `limit`**（`conf.json`，預設 300000；算字元數，跟 `textarea.value.length` 同一種算法），每件工作跟著帶過來（鍵 `limit`），腳本不再自己設數字（12-15 起，原本的 `maxChars` 拿掉）。W 自己先擋：一句超過就回 2、根本不交給分頁；一段累計超過回 6（見 webchat 的 `ls` 最後一欄）。腳本萬一收到比上限長的，不送、回 `bad`（W 的 `send` 返回 2），說 `input too long: N chars, W's limit is L; not sent`。300000 是**他定的**（12-09，原話檔第 258 段）：Windows session 實測送到 30 萬字元都成功、模型讀到整段，更大的沒量。另外都會查兩樣：輸入框有 `maxlength` 而且字比它長 → 不送、回 `bad`；填完讀回來長度不一樣（被頁面截掉）→ 清掉輸入框、不送。送出後頁面沒多一則問題（被擋）→ 10 秒內回失敗。都不會拆成好幾則送、也不會改成上傳檔案（那要他決定）。
 
-錯誤代碼 `bad`（12-15 起）：話沒送，而且這件工作要的頁面辦不到——模型選不到或比到不只一個、思考程度選不到（或這個模型沒有那顆鈕）、太長。W 的 `send` 返回 2，錯誤說明照原文轉出。**改了腳本要重貼進 Tampermonkey 才生效**。
+錯誤代碼 `bad`（12-15 起）：話沒送，而且這件工作要的頁面辦不到——模型選不到或比到不只一個、思考程度的值不在選項裡、太長（思考程度那顆鈕沒出現不算，回 `notsent`，0.3.7 起）。W 的 `send` 返回 2，錯誤說明照原文轉出。**改了腳本要重貼進 Tampermonkey 才生效**。
 
 ## 自己定的（設計沒寫的）
 
@@ -104,6 +104,8 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 - 送出去的字是 W 給的整段（`webchat-llm` 攤平：第一行 `[aos]`，側欄看得出是 aos 開的，接 `[system]`、各則訊息、工具說明）；腳本只填字、不改字。接著同一段時只送新的幾則（前文留在頁面上）。
 - **開同一段**：用網址 `?conversation=<id>` 打開，等 `openedMs` 內看到前面的訊息，看不到就當這段不在了（gone，W 回 4）。腳本記下自己開過的頁面編號（GM 儲存），`rm` 只刪這些、而且**只靠網址的 `conversation=<id>` 認**，不看側欄第幾列、不看標題：側欄裡（有某段的屬性帶著這個 id 就用那段，沒有就用標成「開著」的那唯一一段）才刪，否則不刪；刪完等「刪除成功」提示或那個元素不在，最多 10 秒。他會同時在用，側欄不是只有腳本在動，所以不數側欄有幾段。
 - **填字**（0.3.3）：點「新對話」後，真頁面的舊輸入框（空的、還在頁面上）會留 0.4～1 秒，接著一段沒有輸入框，再畫一個新的（12-10 claude-win 量的）；所以要等到畫面上的輸入框**不是點之前那個元素**、是空的、維持 `settleMs`（0.3 秒）才填，不靠固定等幾毫秒（舊框過了 `readyMs` 還在才用它）。填字前一刻重找畫面上的那個輸入框；填完等送出鍵亮（同名的元素有好幾個時，只看畫面上看得到的、離輸入框最近的那顆）。沒亮就清空、確認是空的，照 `CONFIG.fillOrder` 換下一種：原生 setter＋`input` → `execCommand('insertText')`（瀏覽器自己打，事件是 trusted）→ 人打字會有的那串事件 → 用頁面自己的 `unsafeWindow` 做 setter＋事件（腳本沒被隔離時跳過）。輸入框中途被換成新的，同一種再填一次。一律不疊字；都不成回 notsent，訊息列出每種讀回幾個字、輸入框還在不在、送出鍵狀態、分頁前景背景、有沒有焦點、畫面上有幾個輸入框與送出鍵、腳本跑在哪（`GM_info`）。成功時 W/log 記一行用的是哪一種。
+- **只有程式碼框的回答**（0.3.6，12-15）：真頁面把模型回的 ```` ```aos-calls ```` 圍欄畫成一個程式碼框（標題列有語言標籤，頁面顯示成首字母大寫，加幾顆圖示鈕），`answerText` 讀不到，0.3.5 回 sent「the answer finished with no text in it」。0.3.6：正常讀法讀到空的時候，改讀回答裡的程式碼塊（`CONFIG.codeBlock`，跳過 `CONFIG.answerSkip`：已思考那列、按鈕、圖示、底下那排），把圍欄補回去：語言先看 class `language-X`、`data-language`，再看框旁一個字的標籤（轉小寫），都沒有而內容以 `[{"name"` 開頭就當 `aos-calls`；正常讀法有字時，只把不在正文裡的程式碼塊接在後面。讀到空時 W/log 多幾行 `answer shape`：只報回答節點的形狀（標籤、前兩個 class、層數、底下幾個字），不帶字；另一行報讀到幾塊、各幾個字、語言從哪來。W 端不用改（圍欄補回去之後 `wcllmtext.py` 照舊認）。
+- **思考程度的鈕等 30 秒、等不到回 `notsent`**（0.3.7，12-15）：真頁面 12-15 有一次 15 秒內沒出現那顆鈕，0.3.6 以前回 `bad`（W 回 2，那一輪停）。0.3.7 改等 `CONFIG.effortMs`（30 秒，**猜的、沒量過**），等不到回 `notsent`（W 回 1、轉接回 1，可以重試），訊息 `the thinking-effort button did not show up in 30 s; the model "…" may not think`；絕不改用頁面預設的思考程度送（webchat 第5條 0.2.1）。等超過 2 秒才出現時 W/log 記一行 `the thinking-effort button showed up after N s`，等不到時記模型鈕上的字與分頁前景背景（`tab visible|hidden`），下次才知道 30 秒夠不夠。值不在選項裡照舊 `bad`。代價：模型真的不會思考又明講了 effort，會一直回 1。只在假頁面對過，真頁面還沒驗。
 - **上限由 W 帶、選不到回 `bad`**（0.3.5，12-15）：見上面「字數上限」那段；分頁開頭那行 log 多寫腳本版號。真頁面還沒驗。
 - **分頁看不到時**（0.3.4）：**0.3.4 在真頁面（專用 Chromium，不經 Tampermonkey）驗過出廠設定、背景 6 分鐘、被停掉那句與按停後緊接的工作、address 模式（12-11 13:10，見本段末）；只剩 Tampermonkey 本身的三點（①②③）要重貼後看 W/log 那兩行才知道。** 還沒在真頁面驗的項目：① `@run-at document-start` 在 Tampermonkey 裡真的早於頁面自己的程式、包 rAF 那層裝得上；② Worker 在 Tampermonkey 裡建得起來（`Blob` URL，頁面沒 CSP，但沙盒模式看不到；建不起時退回 setTimeout，W/log 有 `timers by setTimeout`）；③ 包到的 rAF 是頁面真的在用的（W/log 的 `the page's requestAnimationFrame is ours: yes|no`，開頁後與 load 後 5 秒各一行）；④ hidden 6 分鐘以上（Chrome 把層層套的計時器壓到每分鐘一次後，Worker 計時與補畫面的節拍還正常）；⑤ 工作之間（長輪詢期間）hidden 時的補畫面節拍（約每 250 ms，Worker 計時）；⑥ hidden 時不拿舊框（新框等不到就回 notsent，不打進失效的舊框）；⑦ `sendJob` 在 `quiet()` 之後、按送出之前的重查（輸入框值等於 prompt、送出鍵 enabled；不成就再填一次、還不成回 notsent）；⑧ `newChatBy: 'address'` 模式。
   12-11 12:38 真頁面（專用 Chromium、腳本由 CDP 在頁面一開始注入，**不經 Tampermonkey**；分頁擋在另一頁後面，全程 hidden）：①③ 在真頁面上驗到（W/log 開頁與 load 後 5 秒兩行都是 `ours: yes`），Tampermonkey 裡的時間點與沙盒沒驗；② 在真頁面上 `timers by worker`（建得起），Tampermonkey 裡沒驗；出廠設定 hidden 開新對話 1.9 秒與 1.6 秒、甲 6.6 秒答完、刪對話 0.9 秒；被停掉那句（`-t 8` 乙）回 3、7.3 秒按了停。④⑤⑥⑦⑧ **沒驗到**：按停之後緊接的刪除（約 0.05 秒後）被腳本以「還在出字」擋下（回 1，3 秒後再刪就成），照停止條件整串停下，6 分鐘那步與 address 模式沒跑。

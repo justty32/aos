@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.5
+// @version      0.3.7
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -39,6 +39,10 @@
     answer: '.message-item.message-agent',              // one per answer, oldest first; the last one is the newest
     answerText: '.message-content-with-citations',      // the answer's text inside it (not the 已思考 part)
     doneMark: '[data-testid="message-feedback-actions"]', // the copy / like / dislike / fork row, inside a finished answer
+    // 0.3.6 (12-15): an answer that is only a code box (a ```lang fence drawn with a title bar: language, buttons) has no
+    // answerText; then each code block in the answer is read and its fence put back (null = not done)
+    codeBlock: 'pre, code, .cm-content, .view-lines',
+    answerSkip: 'div.reasoning, button, svg, [data-testid="message-feedback-actions"]',   // never read in a code-block read
     // an error looks just like an answer (same box, text, row): a finished answer whose text STARTS with one of these failed
     errorTexts: ['很抱歉，系統暫時無法處理您的請求'],
     // the 深度研究 (deep research) tag: it stays on after sending, so a new chat still having it gets it removed first
@@ -92,6 +96,8 @@
                                         // (12-11: 'address' on the real page had none at the answer); none by then = W is told the chat has
                                         // no id (NOID), and W's rm of it then fails: the chat may still be on the page
     readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
+    effortMs: 30000,                    // the thinking-effort button must show up within this when a job names an effort, else
+                                        // notsent (W's 1: a later try may do); 0.3.7 (12-15: not there in 15 s once): 30 s is a guess, not measured
     settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
     stepMs: 400,                        // pause between clicks
@@ -418,13 +424,19 @@
   }
   async function pickEffort(e) {
     if (e == null) return;
-    // it may show up late (seen 12-09), so wait for it
-    const trig = await waitFor(() => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; }, CONFIG.readyMs);
+    // it may show up late (seen 12-09; 12-15 not within 15 s), so wait for it. Not there by effortMs: notsent (W's 1), as
+    // it cannot tell a slow page from a model that does not think; never sent with the page's own effort (webchat rule 5)
+    const t0 = Date.now();
+    const trig = await waitFor(() => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; }, CONFIG.effortMs);
+    const s = ((Date.now() - t0) / 1000).toFixed(1);
     if (!trig) {
       const b = find(CONFIG.modelButton);
-      throw fail('bad', `effort "${e}" is set but no thinking-effort button showed up in ${CONFIG.readyMs / 1000} s ` +
-        `(model "${b ? CONFIG.modelNow(b) : '?'}" may not think); not sent`);
+      const m = b ? CONFIG.modelNow(b) : '?';
+      log(`no thinking-effort button after ${s} s (model button "${m}", tab ${doc.visibilityState})`);
+      throw fail('notsent', `the thinking-effort button did not show up in ${CONFIG.effortMs / 1000} s; the model ` +
+        `"${m}" may not think (effort "${e}" not set); not sent`);
     }
+    if (Date.now() - t0 > 2000) log(`the thinking-effort button showed up after ${s} s`);
     if (flat(trig.textContent) === e) return;
     trig.click();
     const opts = await waitFor(() => { const o = find(CONFIG.effortOption, true); return o.length ? o : null; }, 3000);
@@ -719,9 +731,14 @@
       chars = text.length;
       const doneShown = !!last.querySelector(CONFIG.doneMark);
       if (CONFIG.isDone({ stopShown, doneShown, text })) {
-        const said = text.trim();
+        let said = text.trim();
         if ((CONFIG.errorTexts || []).some((e) => e && said.startsWith(e))) {
           throw new Error('page returned its error message: ' + said.split('\n')[0].slice(0, 200));
+        }
+        if (CONFIG.codeBlock != null) {      // 0.3.6: code blocks the normal read did not reach
+          if (!said) logShape(last, q);
+          const codes = readCodes(last, q, said ? body : null, said ? 'outside the answer text' : 'the answer text read empty');
+          if (codes) said = (said ? said + '\n\n' : '') + codes;
         }
         // an answer that only asks back (12-09, GPT drawing: no text, only a tool step, and the panel in the input
         // box's place) is still an answer: wait a moment for the panel when there is no text
@@ -745,6 +762,64 @@
         throw new Error(`the answer ended without its finished mark (stopped in the tab, or an error on the page?); ${text.length} chars were written`);
       }
     }
+  }
+
+  // ----- code blocks in an answer (0.3.6, 12-15) -----
+  // The page draws a ```lang fence as a code box: a title bar (the language, shown capitalized; buttons) above the code.
+  // The fence goes back as ```lang, the code, ``` (W reads a ```aos-calls fence as tool calls). The language: a class
+  // language-X / lang-X or data-language / data-lang, else a one-word label near the code (lower-cased), else none;
+  // none and the code starts with [{"name" = aos-calls. Logged: counts, lengths and where the language came from only.
+  const skipped = (e, item) => { for (let x = e; x && x !== item; x = x.parentElement) if (x.matches(CONFIG.answerSkip)) return true; return false; };
+  function codeLang(code, item, others) {
+    for (const e of [code, code.parentElement, code.querySelector('code')]) {
+      if (!e || e === item) continue;
+      const m = /(?:^|\s)(?:language|lang)-([\w+.-]+)/.exec(typeof e.className === 'string' ? e.className : '');
+      if (m) return [m[1].toLowerCase(), 'class'];
+      const d = e.getAttribute('data-language') || e.getAttribute('data-lang');
+      if (d && d.trim()) return [d.trim().toLowerCase(), 'data'];
+    }
+    let box = code;      // up at most 4 levels, not to the answer, not to a box that holds another code block
+    for (let i = 0; i < 4 && box.parentElement && box.parentElement !== item; i++) {
+      box = box.parentElement;
+      if (others.some((o) => o !== code && box.contains(o))) break;
+      const w = Array.from(box.querySelectorAll('*'))
+        .filter((e) => !e.children.length && !code.contains(e) && !skipped(e, item))
+        .map((e) => (e.textContent || '').trim()).find((t) => /^[A-Za-z][\w+.-]{0,29}$/.test(t));
+      if (w) return [w.toLowerCase(), 'label'];
+    }
+    return [null, 'none'];
+  }
+  function readCodes(item, q, except, why) {
+    const all = Array.from(item.querySelectorAll(CONFIG.codeBlock)).filter((e) => !skipped(e, item) && !(except && except.contains(e)));
+    const outer = all.filter((e) => !all.some((o) => o !== e && o.contains(e)));
+    if (!outer.length) return '';
+    const how = [];
+    const parts = outer.map((e) => {
+      const code = (e.innerText || e.textContent || '').replace(/\s+$/, '');
+      let [lang, by] = codeLang(e, item, outer);
+      if (!lang && /^\s*\[\s*\{\s*"name"/.test(code)) [lang, by] = ['aos-calls', 'guessed'];
+      how.push(`${code.length} chars, language by ${by}${lang === 'aos-calls' ? ' (aos-calls)' : ''}`);
+      return code ? '```' + (lang || '') + '\n' + code + '\n```' : '';
+    }).filter((p) => p);
+    log(`job ${q.id}: ${why}; ${outer.length} code block(s) read: ${how.join('; ')}`);
+    return parts.join('\n\n');
+  }
+  // the shape of the newest answer (tag, first two classes, depth, characters under it), never its text; a few log lines
+  function logShape(item, q) {
+    const out = [];
+    const walk = (e, d) => {
+      if (out.length >= 80) return;
+      const cls = Array.from(e.classList).slice(0, 2).map((c) => c.slice(0, 24)).join('.');
+      out.push(`${d}:${e.tagName.toLowerCase()}${cls ? '.' + cls : ''}:${(e.textContent || '').length}`);
+      if (d < 10 && !(d && e.matches(CONFIG.answerSkip))) for (const c of e.children) walk(c, d + 1);
+    };
+    walk(item, 0);
+    const lines = [];
+    for (const s of out) {
+      if (!lines.length || lines[lines.length - 1].length + s.length > 230) lines.push(s);
+      else lines[lines.length - 1] += ' ' + s;
+    }
+    lines.slice(0, 10).forEach((l, i) => log(`job ${q.id}: answer shape ${i + 1}/${lines.length}: ${l}`));
   }
 
   // ----- deleting a chat (W's rm; only one this script opened) -----

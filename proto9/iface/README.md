@@ -100,7 +100,7 @@ iface/  agent/    agent-src/  timer/  mail/  llm-self/  aos-mcp/  goal  compact 
 | [eca/](eca/README.md) | eca agent | 0.20.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.11.0、agent・執行中的本體 ≥ 0.12.0、llm介面 ≥ 0.3.0；擴充 goal、compact、tools-call、llm-self、aos-mcp 各 ≥ 0.1.0 |
 | [eca/eca-a2a/](eca/eca-a2a/README.md) | 擴充 eca-a2a（eca agent 的擴充，不是 eca 的必備，eca 檔頭沒列它） | 0.4.0 | eca agent ≥ 0.16.0、agent・執行中的本體 ≥ 0.2.0、llm介面 ≥ 0.3.0；在eca 第6條「畫面開著時，llm那條路直接擋掉」前面加一步（先投進畫面，投不進去才擋） |
 | [wca/](wca/README.md) | wca agent | 0.4.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.11.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.2.0；擴充 compact、llm-self 各 ≥ 0.1.0 |
-| [webchat/](webchat/README.md) | webchat介面 | 0.2.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
+| [webchat/](webchat/README.md) | webchat介面 | 0.2.1 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0 |
 | [llm/](llm/README.md) | llm介面 | 0.3.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、tooldef ≥ 0.2.0 |
 | [llm/llm-kernel/](llm/llm-kernel/README.md) | llm kernel | 0.5.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、proc ≥ 0.2.0、hook介面 ≥ 0.1.0、llm介面 ≥ 0.3.0、kernel ≥ 0.2.0 |
 | [other/iface/](other/iface/README.md) | 介面通用規範 | 0.3.2 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0 |

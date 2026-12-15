@@ -1,4 +1,4 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note, one header a message with the calls an assistant made and their args, a closing note), a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit, all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note), a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit, all counted in UTF-16 units.
 import json
 import re
 
@@ -49,17 +49,19 @@ def render(m):
 
 def tools_note(tools, changed=False):
     """The tools as one paragraph with the fence agreement (wca rule 3); '' when there are none. changed: the list is
-    not the one pasted before in this session (it is sent before the next message, the session goes on)."""
+    not the one pasted before in this session (it is sent before the next message, the session goes on). The list
+    itself goes in a ```text fence (12-15: the page drew it as markdown, the $ in a pattern as math); every line in it
+    starts with '- ', so nothing in it closes the fence. The aos-calls example stays outside it."""
     if not tools:
         return '[tools]\nThe tools have changed: there are no tools now; any list given before is void.' if changed else ''
     lines = ['[tools]'] + (['The tools have changed: this list replaces any list given before.'] if changed else []) + ['You can ask for tools. To call tools, reply with ONLY one fenced block like this and nothing else:',
              '```aos-calls', '[{"name": "<tool name>", "args": {"<arg>": "<value>"}}]', '```',
-             'The results come back as [tool result <id> <name>] messages. Available tools:']
+             'The results come back as [tool result <id> <name>] messages. Available tools:', '```text']
     for t in tools:
-        d = str(t.get('description', '')).strip().replace('\n', ' ')
+        d = ' '.join(str(t.get('description', '')).splitlines()).strip()
         sch = t.get('inputSchema')
-        lines.append(f'- {t["name"]}: {d}' + (f' args: {json.dumps(sch, ensure_ascii=False)}' if sch else ''))
-    return '\n'.join(lines)
+        lines.append(f'- {" ".join(str(t["name"]).splitlines())}: {d}' + (f' args: {json.dumps(sch, ensure_ascii=False)}' if sch else ''))
+    return '\n'.join(lines + ['```'])
 
 
 def head_text(req):
