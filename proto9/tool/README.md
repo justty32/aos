@@ -2,7 +2,7 @@ proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、
 
 # proto9/tool：最小工具包
 
-← [proto9](../README.md)｜規格：[proto9接手proto8計劃-1209](../../thinking/2026-12/09/proto9接手proto8計劃-1209.md) 的 R2｜規範：[tooldef](../spec/aos/tooldef/README.md)、[mail](../spec/aos/mail.md)、[agent](../spec/aos/agent/README.md) 第17條、[安裝佈局](../spec/aos/home.md) 第3、5條
+← [proto9](../README.md)｜規格：[proto9接手proto8計劃-1209](../../thinking/2026-12/09/proto9接手proto8計劃-1209.md) 的 R2｜規範：[tooldef](../iface/other/tooldef/README.md)、[mail](../iface/agent/mail/README.md)、[agent](../iface/agent/README.md) 第17條、[安裝佈局](../iface/other/home/README.md) 第3、5條
 
 12-09 線 p9-tools-1209 做的（使用者第 225、238、245 段：用 proto8 現成那幾支包成新規範的工具夾，給 agent 讀的越短越好）。
 
@@ -38,7 +38,7 @@ proto9/tool/
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
-├── speccheck/       proto9/spec/aos 的唯讀檢查（版號、編號、map、引用；見 [speccheck/README.md](speccheck/README.md)；不裝）
+├── speccheck/       proto9/iface 的唯讀檢查（版號、編號、map、引用；見 [speccheck/README.md](speccheck/README.md)；不裝）
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具；install 裝進 `lib/p9ft/` 給 `aos-mount` 用）
 └── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ```
@@ -64,7 +64,7 @@ ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原�
 
 裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`。工具會往上找到 `$AOS_HOME/lib/aostool/`，搬到哪都不用改程式。
 
-## 給人用的：`aos` 特殊模式（12-11，取代 12-09 的舊介面；規範見 [aos-cmd 第 12～16 條](../spec/aos/aos-cmd.md)）
+## 給人用的：`aos` 特殊模式（12-11，取代 12-09 的舊介面；規範見 [aos-cmd 第 12～16 條](../iface/other/aos-cmd/README.md)）
 
 在終端機直接打 `aos`（不帶參數）會進一個**還是你自己的 zsh**；`exit` 或 Ctrl-D 出來。提示字前面多一段 `[aos <最後兩層>]`，這一夾有任何 metatable 時是 `[aos* …]`。
 

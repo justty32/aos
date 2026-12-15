@@ -1,8 +1,8 @@
-規範夾的檢查工具：一支命令列程式 `speccheck`，只讀，檢查 `proto9/spec/aos/` 的版號、需要、條號、map，與 proto9 底下各處引用的條號，印出問題清單；只用 Python 標準庫。
+規範全文（iface 夾）的檢查工具：一支命令列程式 `speccheck`，只讀，檢查 `proto9/iface/` 的版號、需要、條號、map，與 proto9 底下各處引用的條號，印出問題清單；只用 Python 標準庫。
 
 # proto9/tool/speccheck：規範檢查
 
-← [proto9/tool](../README.md)｜規範夾：[proto9/spec/aos](../../spec/aos/README.md)
+← [proto9/tool](../README.md)｜規範全文：[proto9/iface](../../iface/README.md)
 
 12-12 任務 006（規範整理）做的：整理規則第 4 條「版號只有一個來源：各份規範檔頭……之後由檢查工具 `proto9/tool/speccheck` 對」，與第 5 步品管要驗的幾項（任務夾 `persist/company/tasks/006-spec-refactor/plan.md`，不在 repo 裡）。
 
@@ -12,7 +12,7 @@
 proto9/tool/speccheck/
 ├── speccheck            命令列程式
 ├── names.tsv            規範的別名、舊名（引用時要警告的）、哪些分件各自編號（base 的概念、操作、版本號）
-├── allow-dup.tsv        准許重號的條（檔、條號、理由）；現在只有 base/01-概念.md 的 1、2
+├── allow-dup.tsv        准許重號的條（檔、條號、理由）；現在只有 other/base/01-概念.md 的 1、2
 └── lib/aosspeccheck/    model.py（讀檔頭、需要、條號）、c_versions.py（versions、needs）、c_numbering.py、
                          c_map.py、c_cites.py（citations）、report.py、text.py
 ```
@@ -21,12 +21,12 @@ proto9/tool/speccheck/
 
 ```sh
 S=~/repo/aos/proto9/tool/speccheck/speccheck
-$S                                  # 檢查 proto9/spec/aos，引用掃 proto9/；有 error 退 1，沒有退 0（warning 不算）
+$S                                  # 檢查 proto9/iface，引用掃 proto9/；有 error 退 1，沒有退 0（warning 不算）
 $S --only versions,needs            # 只跑某幾類；--warn citations（或某個代號，如 --warn numbering.gap）把它降成 warning
 $S --strict                         # map 類也算 error（預設 warning：規範還在整理）
 $S --all                            # citations 全印（預設每個代號最多 20 行，後面一行說還有幾筆）
 $S --json                           # 給機器讀：root、scan、errors、warnings、counts、notes、issues（每筆 category、code、severity、file、line、message）
-$S --root DIR [--scan DIR]          # 別的規範夾（測試用假的）；引用掃哪一夾預設是 root 往上兩層（root 是 …/spec/aos 時），不然就是 root
+$S --root DIR [--scan DIR]          # 別的 iface 夾（測試用假的）；引用掃哪一夾預設是 root 往上一層（root 是 …/proto9/iface 時），不然就是 root
 ```
 
 輸出一行一個問題：`<error|warning> <代號> <檔>:<行> <英文說明>`，檔的路徑從掃描夾（proto9/）算起；最後每類一行 `summary <類>: …`，再一行 `TOTAL: N errors, M warnings`。參數錯、夾不在退 2。
@@ -74,6 +74,6 @@ citations 認的寫法：`<名字> rule N`、`<名字> rules N-M`、`<名字> x.
 - 條的定義處：預設是一行開頭空白＋`N.`（`--rule-re` 可換），同一份裡取最淺的那層縮排當條（compact 的條縮 8 格）。條文裡若有更淺的編號清單會被當成條。
 - 「已拿掉的條」一節：標題含「已拿掉的條」的二級節，裡面寫的「第N條」都算已拿掉。
 - `stale-copy`：「<名字> x.y.z」後面接 起、以前、之後、的、才、第、rule… 或前面有 承襲自、最後一版、從、自、由 的，當成講歷史、不報；其餘抄舊版號的都報，map 裡引述舊檔頭的句子（例如「檔頭照任務書寫『aos hook介面 0.1.0』」）也會報。
-- 哪些檔是規範：規範夾頂層的 `.md`（README.md 以外）是；任何一層的 `<名>/README.md` 前 15 行有自己的檔頭就是一份規範（代號是夾名），沒有檔頭的那夾只是收納夾（像 `other/`），不是規範，也不報 `no-header`——所以頂層一份介面漏寫檔頭，會被當成收納夾、不報錯；更深的，前 15 行有自己檔頭的 `.md` 是一份規範（擴充或子領域的子領域，代號就是檔名），所以整夾不能重名；沒有檔頭的是同一夾 `README.md` 的分件；頂層 `map/`、各夾的 `map.md` 與各夾的 `map/`（`map.md` 長大變成夾：`map/README.md` 加分件）不算（12-14 晚起子領域的主文是 `<名>/README.md`，不再是旁邊的 `<名>.md`）。
+- 哪些檔是規範：iface 夾頂層的 `.md`（README.md 以外）是；任何一層的 `<名>/README.md` 前 15 行有自己的檔頭就是一份規範（代號是夾名），沒有檔頭的那夾只是收納夾（像 `other/`），不是規範，也不報 `no-header`——所以頂層一份介面漏寫檔頭，會被當成收納夾、不報錯；更深的，前 15 行有自己檔頭的 `.md` 是一份規範（擴充或子領域的子領域，代號就是檔名），所以整夾不能重名；沒有檔頭的是同一夾 `README.md` 的分件；頂層 `map/`、各夾的 `map.md` 與各夾的 `map/`（`map.md` 長大變成夾：`map/README.md` 加分件）不算（12-14 晚起子領域的主文是 `<名>/README.md`，不再是旁邊的 `<名>.md`）。
 - map 的鍵：「每條的出處」一節裡表的第一欄；`### ext/goal.md`、`### goal.md` 這種小節標題會把後面的鍵換到那份（取檔名，前面的夾不管）。
 - citations：英文單數 `rule 5, 0` 只取 5；名字前面緊貼英數字或 `-` 的不算（`eca-a2a` 不會被當成 `eca`）。沒寫系列名的「第N條」「rule N」不檢查。
