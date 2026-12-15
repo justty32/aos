@@ -22,3 +22,4 @@
 | [reswitch-1215](reswitch-1215/README.md) | 下班前再換一次版的準備：4 步單（使用者本人只貼一段）、刪 home 的防護、暫存區整段演練與退回都跑過；只準備，活樹沒動 |
 | [experiments-audit-1215](experiments-audit-1215/README.md) | 唯讀盤點 experiments/agent-1207：亂在「長太快沒收」不是結構壞；離轉正約 7～10 隻 opus 的工。使用者定「照建議分兩段做」、六題都按推薦 |
 | [eca-agy-1215](eca-agy-1215/README.md) | 把 agy（Antigravity CLI）做成一隻 eca，走它自己的 ACP；問答、記上一句、寄收信、被打斷都驗過，不支援畫面。程式已進 main（0eb4ba8c3），換版後要在活樹起一隻 |
+| [experiments-tidy-1215](experiments-tidy-1215/README.md) | experiments 六題裡三題的刪除，在暫存區做成補丁、待審、沒進 main：只刪了三組測試樣本（8 檔）；那支假 llm 查到另一個工具的功能與範例在用它、沒刪，要問他；舊送信端相容分支要連另一個檔一起改，明天做 |
