@@ -1,10 +1,12 @@
 # agentmedia.py: receives, stores and cleans the pictures given with a message (agent rules 62-64): --image paths are checked and copied into X/agent/media/ (a one-shot: a folder of its own, taken away at the end), the history entry points to the copy by "media", and a copy no message points to any more goes at the next save; a mixin of agent.Agent.
-import hashlib, os, shutil, tempfile
+import hashlib, os, shutil, struct, tempfile
 
 import aoslib as L
 from agentbase import MEDIA_MAX_BYTES, MEDIA_MAX_COUNT
 
 EXT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}
+MEDIA_MAX_PIXELS = 25_000_000    # agent rule 62 (the limits are ours): width x height at most 25 million (5000 x 5000);
+                                 # a model takes a picture of 8000 x 8000 (64 million) in, then refuses the call (12-15)
 
 
 def sniff(b):
@@ -20,6 +22,67 @@ def sniff(b):
     return None
 
 
+# Only what surely cannot go is turned away: no width and height in the headers, or too many pixels. An odd end (no IEND,
+# no FF D9, no ";", bytes after it) is let through: a decoder takes most of those, and turning away a good picture is
+# worse than letting one bad one reach the model, whose refusal litellm explains (12-15 review).
+def _png(b):
+    if len(b) < 24 or b[12:16] != b'IHDR':
+        return 'no IHDR header at the start'
+    return struct.unpack('>II', b[16:24])
+
+
+SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+
+
+def _jpeg(b):
+    i = 2
+    while i + 1 < len(b):
+        if b[i] != 0xFF:
+            return f'no marker at byte {i} before its frame header'
+        mk = b[i + 1]
+        if mk == 0xFF:              # fill bytes before a marker are allowed
+            i += 1
+            continue
+        if mk == 0x01 or 0xD0 <= mk <= 0xD7:      # markers with no length
+            i += 2
+            continue
+        if mk in (0xD9, 0xDA):
+            return 'no frame header (SOF) before the picture data'
+        if mk in SOF:
+            if i + 9 > len(b):
+                break
+            h, w = struct.unpack('>HH', b[i + 5:i + 9])
+            return w, h
+        if i + 4 > len(b):
+            break
+        i += 2 + struct.unpack('>H', b[i + 2:i + 4])[0]
+    return 'cut short before its frame header (SOF)'
+
+
+def _gif(b):
+    return struct.unpack('<HH', b[6:10]) if len(b) >= 13 else 'cut short (shorter than its 13-byte header)'
+
+
+def _webp(b):
+    k = b[12:16]
+    if k == b'VP8X' and len(b) >= 30:
+        return 1 + int.from_bytes(b[24:27], 'little'), 1 + int.from_bytes(b[27:30], 'little')
+    if k == b'VP8L' and len(b) >= 25 and b[20] == 0x2F:
+        v = int.from_bytes(b[21:25], 'little')
+        return 1 + (v & 0x3FFF), 1 + ((v >> 14) & 0x3FFF)
+    if k == b'VP8 ' and len(b) >= 30 and b[23:26] == b'\x9d\x01\x2a':
+        return struct.unpack('<H', b[26:28])[0] & 0x3FFF, struct.unpack('<H', b[28:30])[0] & 0x3FFF
+    return 'no readable VP8, VP8L or VP8X header'
+
+
+def size_of(b, mime):
+    """The picture's (width, height) read from its headers, or why they cannot be read: no decoding."""
+    try:
+        return {'image/png': _png, 'image/jpeg': _jpeg, 'image/gif': _gif, 'image/webp': _webp}[mime](b)
+    except (struct.error, IndexError):
+        return 'cut short (a header is not whole)'
+
+
 def media_mark(m):
     """What `history ls` puts before the words for one picture: [image png 97B red.png]."""
     name = str(m.get('name') or '').replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
@@ -28,7 +91,8 @@ def media_mark(m):
 
 
 def check_one(p):
-    """One --image path -> (0, mime, bytes) or (exit code, English). Only absolute paths of files; no URLs."""
+    """One --image path -> (0, mime, bytes) or (exit code, English). Only absolute paths of files; no URLs; a picture
+    with no readable width and height, or larger than MEDIA_MAX_PIXELS, is turned away here, before a model refuses it (12-15)."""
     bad = L.path_check('--image', p, 'this version takes no URLs, only the absolute path of a file')
     if bad:
         return 2, bad[1]
@@ -47,6 +111,12 @@ def check_one(p):
     mime = sniff(b)
     if not mime:
         return 2, f'--image: "{p}" is not a png, jpeg, gif or webp picture (the first bytes of the file say so, not its name)'
+    wh = size_of(b, mime)
+    if isinstance(wh, str):
+        return 2, f'--image: "{p}" is a broken {EXT[mime]} picture: {wh}'
+    if wh[0] < 1 or wh[1] < 1 or wh[0] * wh[1] > MEDIA_MAX_PIXELS:
+        return 2, (f'--image: picture too large: {wh[0]} x {wh[1]} pixels, limit {MEDIA_MAX_PIXELS} pixels in all '
+                   f'("{p}"; make it smaller first)')
     return 0, mime, b
 
 

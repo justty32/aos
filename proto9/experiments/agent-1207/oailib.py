@@ -8,9 +8,10 @@ NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')       # what OpenAI takes as a fu
 class MediaError(Exception):
     """A picture that cannot go out: n = the history entry (counted from 1, as "history ls" shows it), why = which one and why."""
 
-    def __init__(self, n, why):
+    def __init__(self, n, why, every=None):
         super().__init__(f'history entry {n}: {why}')
         self.n, self.why = n, why
+        self.every = every or [(n, why)]     # every entry whose pictures cannot go, [(n, why), ...]: all told at once
 
 
 def user_content(n, e, text):
@@ -37,8 +38,9 @@ def user_content(n, e, text):
 def to_messages(req):
     """Our minimal format -> OpenAI chat messages. A tool entry with no matching call before it becomes a user line;
     a call with no result after it gets a "(no result)" tool message (OpenAI refuses either one as is). A user entry with
-    "media" gets a content list (words, then pictures); a picture that cannot go (or media on another role) raises MediaError."""
-    msgs = []
+    "media" gets a content list (words, then pictures); a picture that cannot go (or media on another role) raises MediaError,
+    after looking at every entry (e.every: all of them told at once)."""
+    msgs, bad = [], []
     if req.get('system'):
         msgs.append({'role': 'system', 'content': req['system']})
     hist = req.get('history') or []
@@ -51,7 +53,8 @@ def to_messages(req):
     for n, e in enumerate(hist, 1):
         role, text = e.get('role'), e.get('text') or ''
         if e.get('media') and role != 'user':
-            raise MediaError(n, f'a {role or "?"} entry carries pictures (only a user entry can)')
+            bad.append((n, f'a {role or "?"} entry carries pictures (only a user entry can)'))
+            continue
         if role == 'tool' and e.get('id') in open_calls:
             open_calls.remove(e['id'])
             msgs.append({'role': 'tool', 'tool_call_id': e['id'], 'content': text})
@@ -73,8 +76,13 @@ def to_messages(req):
         elif role == 'tool':
             msgs.append({'role': 'user', 'content': f'[tool result {e.get("name") or e.get("id") or ""}]: {text}'})
         else:
-            msgs.append({'role': 'user', 'content': user_content(n, e, text) if e.get('media') else text})
+            try:
+                msgs.append({'role': 'user', 'content': user_content(n, e, text) if e.get('media') else text})
+            except MediaError as ex:
+                bad.append((ex.n, ex.why))
     close_calls()
+    if bad:
+        raise MediaError(bad[0][0], bad[0][1], bad)
     return msgs
 
 
