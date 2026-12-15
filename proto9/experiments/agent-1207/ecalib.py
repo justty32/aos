@@ -1,4 +1,5 @@
-# ecalib.py: what eca-llm (the eca's llm, eca rule 5) and agenteca.py (the screen, eca rules 1-4, 6) share -- the three CLIs (Claude Code, codex, pi): the argv to run one turn without a screen and the argv of the screen, both on the same conversation (eca rule 6: the CLI's session id kept in X/eca/session.json), with aos-mcp attached so the CLI sees the agent's tools (eca rule 5: through X agent tools call).
+# ecalib.py: what eca-llm (the eca's llm, eca rule 5) and agenteca.py (the screen, eca rules 1-4, 6) share.
+# The CLIs (claude, codex, pi, agy): the argv of a turn without a screen and of the screen, on one conversation (eca rule 6: its id in X/eca/session.json), aos-mcp attached (eca rule 5).
 import glob
 import subprocess
 import hashlib
@@ -10,7 +11,7 @@ import uuid
 HERE = os.path.dirname(os.path.realpath(__file__))
 AOS_MCP = os.path.join(HERE, 'aos-mcp')
 ECA_ATTACH = os.path.join(HERE, 'eca-attach')       # X/eca/.exec is a symlink to this (eca rule 1, -a)
-CLIS = ('claude', 'codex', 'pi')
+CLIS = ('claude', 'codex', 'pi', 'agy')     # agy: the Antigravity CLI, through its ACP server (ecaagy.py)
 SELF_ENV = 'AOS_AGENT_SELF'
 A2A_WAIT = 30.0       # eca-a2a rule 3: T, 30 s unless --a2a-wait says otherwise
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
@@ -222,6 +223,8 @@ def screen_argv(cli, flags, root, sid, system):
         if system:
             argv += ['-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False)]
         return argv + mcp_argv(cli, root), None
+    if cli == 'agy':      # its interactive mode cannot take the agent's tools: no screen, session.json left as it is
+        return ['sh', '-c', 'echo "eca open: agy has no screen here: its interactive mode cannot take the aos tools"; exit 1'], None
     keep = sid or new_id()
     argv = ['pi', '--no-approve'] + flags + ['--session-dir', os.path.join(eca_dir(root), 'pi-sessions'),
                                               '--session-id', keep]
@@ -237,23 +240,18 @@ UNLISTED_WHY = 'its eca ext list has no eca-a2a ("X eca ext add eca-a2a" takes i
 
 
 def own_opts(flags, cli=None):
-    """eca-llm's own flags, right after the CLI's name and before the CLI's flags (ours, round 16; round 17: on by default,
-    the user's part 263): the extension eca-a2a (while the screen is open, this round's words go into the screen's CLI) is
-    on where the CLI has an inbox (A2A_CLIS); --no-a2a turns it off; --a2a is still taken and changes nothing (the last of
-    the two counts); --a2a-wait S sets T of eca-a2a rule 3 (default 30 s). It is off too when the CLI's flags have their
-    own --settings (ours, hole 197: theirs is neither merged nor overridden). cli: the CLI's name (None: not looked at).
-    --fresh (ours): without a screen every round is a new
-    conversation (no --resume; the id of the newest is still kept in X/eca/session.json, so a screen opened later goes on
-    with the last one); the screen itself is one conversation as before.
-    -> ({'a2a': bool, 'wait': float, 'off': why it is off or '', 'fresh': bool}, the CLI's flags). A bad --a2a-wait
-    value raises ValueError."""
-    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False}, 0, False, False
+    """eca-llm's own flags, before the CLI's: --no-a2a / --a2a (the last counts; eca-a2a is on where the CLI has an inbox,
+    A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (eca-a2a rule 3's T), --fresh (a new
+    conversation each round without a screen), --bin P (agy's program). -> (opts, the CLI's flags); bad value: ValueError."""
+    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': ''}, 0, False, False
     while i < len(flags):
         f = flags[i]
         if f == '--a2a-unlisted':     # put in by the agent: its source does not list eca-a2a (user 12-09 paragraph 299)
             unlisted, i = True, i + 1
         elif f == '--fresh':
             opts['fresh'], i = True, i + 1
+        elif f == '--bin' and i + 1 < len(flags) and cli in (None, 'agy'):     # the CLI's program, not on PATH
+            opts['bin'], i = flags[i + 1], i + 2
         elif f in ('--a2a', '--no-a2a'):
             no = f == '--no-a2a'
             i += 1
@@ -283,8 +281,7 @@ def own_opts(flags, cli=None):
 
 
 def split_llm(llm):
-    """The agent's llm argv -> (cli, the CLI's flags) when it is eca-llm, else None (then the agent is no eca). eca-llm's
-    own flags (own_opts) are left out; a2a_of gives them."""
+    """The agent's llm argv -> (cli, the CLI's flags without eca-llm's own, which a2a_of gives) when it is eca-llm, else None."""
     if not llm or os.path.basename(os.path.realpath(llm[0])) != 'eca-llm' or len(llm) < 2 or llm[1] not in CLIS:
         return None
     try:

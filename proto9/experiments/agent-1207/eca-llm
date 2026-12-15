@@ -1,5 +1,24 @@
 #!/usr/bin/env python3
-# eca-llm: the eca's llm (eca rule 5), a CLI adapter -- `eca-llm claude|codex|pi [--no-a2a] [--a2a-wait S] [--fresh] [CLI flags, e.g. --model haiku]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self; --fresh: a new conversation every round, the newest one's id still kept there) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299], or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input + cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input not from the cache), turns (the CLI's num_turns) and ctx (the prefix of the last round trip: the CLI's usage.iterations holds that last one only); and every JSON the CLI gives back with a usage is kept, without its "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to usage.jsonl.1 first; a write that fails is one warning line in X's log when it keeps one (never made here), the round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+# eca-llm: the eca's llm (eca rule 5), a CLI adapter.
+# `eca-llm claude|codex|pi|agy [--bin P] [--no-a2a] [--a2a-wait S] [--fresh] [CLI flags, e.g. --model haiku]`, called as an llm (llm
+# interface rules 3-5: {"system", "history", "tools"} on stdin, one reply {"text"} on stdout): it hands this round's
+# sentences (the agent's "round", agent rule 29) to the CLI on the agent's conversation (the session id kept in
+# X/eca/session.json, X = $AOS_AGENT_SELF, extension llm-self; --fresh: a new conversation every round, the newest
+# one's id still kept there) and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself,
+# through aos-mcp = X agent tools call). No AOS_AGENT_SELF (a one-shot S agent ask): a conversation of its own that is
+# not kept, no tools. While the screen is open (eca rule 6): the words go into the screen's CLI by the extension
+# eca-a2a (round 16, ecaa2a.py; on by default since round 17 where the CLI has an inbox: claude), else blocked (codex,
+# pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does not list eca-a2a, user 12-09 paragraph 299],
+# or the CLI's own --settings in its flags). Pictures (eca rule 5, ecamedia.py): the paths of this round's pictures
+# are written after the sentence for the CLI to read (claude only; checked first, exit 2 when one cannot be read or
+# the CLI takes none). Usage (claude, user 12-12 paragraphs 464, 465): the reply's "usage" is in and out (in = input +
+# cache read + cache write, all the API round trips of the turn added up) plus cache_read, cache_write, fresh (input
+# not from the cache), turns (the CLI's num_turns) and ctx (the prefix of the last round trip: the CLI's
+# usage.iterations holds that last one only); and every JSON the CLI gives back with a usage is kept, without its
+# "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to
+# usage.jsonl.1 first; a write that fails is one warning line in X's log when it keeps one (never made here), the
+# round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason
+# in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
@@ -126,8 +145,26 @@ def main(argv):
         return fail(1, f'the eca screen is open (tmux session {E.screen_name(root)}): no answer by this path while it is '
                        f'open (eca-a2a is off: {opts["off"]}); close it (X eca close: the round then runs again by '
                        f'itself, hole 180)')
-    if not E.found(cli):
-        return fail(1, f'{cli} is not on PATH')
+    exe = opts.get('bin') or cli      # --bin: the CLI's program given by the agent's llm line, not on PATH
+    if not (os.access(exe, os.X_OK) if opts.get('bin') else E.found(cli)):
+        return fail(1, f'{exe} cannot be run' if opts.get('bin') else f'{cli} is not on PATH')
+    if cli == 'agy':      # through agy's ACP server (ecaagy.py): the tools and the system text go with the session
+        import ecaagy
+        sid = E.read_session(root, cli) if root and not opts['fresh'] else ''
+        t0 = time.time()
+        rc, msg, keep, u = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, E.cli_env())
+        if root and keep and keep != sid:
+            E.write_session(root, cli, keep)
+        if isinstance(u, dict):
+            keep_usage(root, {'usage': u}, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
+        if rc:
+            return fail(1, msg)
+        reply = {'text': msg}
+        if isinstance(u, dict) and isinstance(u.get('inputTokens'), int):
+            reply['usage'] = {'in': num(u['inputTokens']), 'out': num(u.get('outputTokens')),
+                              'cache_read': num(u.get('cachedReadTokens'))}
+        sys.stdout.write(json.dumps(reply, ensure_ascii=False) + '\n')
+        return 0
     sid = E.read_session(root, cli) if root and not opts['fresh'] else ''     # --fresh: a new conversation each round
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
