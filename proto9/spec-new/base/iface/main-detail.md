@@ -27,7 +27,7 @@
 - `"all_optional": true／false`：A 這一層有、又沒列在 `"optional"`、`"required"`、`"callable"` 的格，target 可不可以缺。不寫或 false：都要有（同沒寫 `"layout"`）。true：都可以缺；有，就照 A 的那一格判。
 - `"optional": [名字…]`：列到的，target 可以缺；有，就照 A 的那一格判。
 - `"required": [名字…]`：列到的，target 要有；照 A 的那一格判。
-- 兩張名單不管 all_optional 是 true 還是 false 都能寫；寫的是例外還是重述一次，都照名單。
+- 兩張名單不管 `"all_optional"` 是 true 還是 false 都能寫；寫的是例外還是重述一次，都照名單。
 - 名單可以點 A 這層沒有的名字：optional＝准有，required＝要有；是檔是夾都行，裡面不管。所以介面夾放不進去的名字（`.exec`、`.iface`）、檔或夾都行的名字都點得到。
 - 同一個名字同時在 `"optional"` 與 `"required"`，算介面寫錯。
 

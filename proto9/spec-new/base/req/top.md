@@ -11,7 +11,7 @@
 - 請求格式自己的：`.sock`、`.in`、`.out`。
 - 基礎操作的 metatable 檔（見 aos規範/base 的「檔名與找法」）。
 - `.aosm`（aos規範/base）與 `.iface`（aos規範/base/iface）。
-- proc 規範的：`state`、`log`、`src`。
+- aos規範/proc 的：`state`、`log`、`src`。
 
 其他領域的東西建議放在 `X/<領域>/` 底下。
 
@@ -23,5 +23,5 @@
 
 ### 根基的頂層建議包好
 
-- proc 規範的還包括 `status`（`state` 的別名），與 proc 規範的子指令 `ctl`、`cwd` 擺成檔或夾時。
+- aos規範/proc 的還包括 `status`（`state` 的別名），與它的子指令 `ctl`、`cwd` 擺成檔或夾時。
 - `X/<領域>.sock`、`X/<領域>.in`、`X/<領域>.out` 是 `X/<領域>/.sock` 等的另一種寫法（見主線「發請求的兩種方式」的「另一種寫法」），算在 `X/<領域>/` 裡。

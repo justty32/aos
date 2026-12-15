@@ -14,4 +14,4 @@ A 可以是可執行檔、可讀的檔、可寫的檔或資料夾，照主線的
 | 細項 | [main-detail.md](main-detail.md) | 「比佈局」的邊角：怎麼指到 meta、layout 的鍵、判的順序、不合與寫錯 |
 | 子領域 | 介面檢查程式（iface-check） | 照這五條判的檢查程式，另一份規範；還在 `proto9/iface/other/iface/iface-check` |
 
-支線：沒有。會跑的：沒有。
+會跑的：沒有。

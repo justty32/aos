@@ -62,7 +62,7 @@
 
 - 只連三種：同一夾的檔（`structure.md`）、上一層（`../readme.md`）、下一層（`<子夾>/readme.md`）。
 - 不一次跳兩層以上：`../../…`、`../<別的夾>/…`、`<子夾>/<孫夾>/…` 都不連。
-- 提到別的規範寫名字、不上連結，格式 `aos規範/<路徑>`；盡量只寫排在你前面的規範（見 structure.md 的「先後順序」）。例：agent/goal 裡提到 kernel，寫 `aos規範/kernel`。
+- 提到別的規範寫名字、不上連結，格式 `aos規範/<路徑>`；盡量只寫排在你前面的規範（見 structure.md 的「先後順序」）。例：agent/goal 裡提到 kernel，寫 `aos規範/proc/kernel`。
 - 提到規範以外的東西寫 repo 裡的路徑、不上連結，例 `proto9/iface`。
 - 不放「上一份」「下一份」導航。標題下那行 ← 只指往上一層：夾裡的檔指同夾的 readme.md，readme.md 指上一層的入口。
 

@@ -17,7 +17,6 @@
 
 | 檔 | 是什麼 |
 |---|---|
-| [readme.md](readme.md) | 這份入口 |
 | [structure.md](structure.md) | 這夾裡的規範怎麼擺 |
 | [writing.md](writing.md) | 這夾裡的規範怎麼寫 |
 | [base/](base/readme.md) | 基礎通用規範；底下的子領域依序是 iface、req、ext、hook、home |
