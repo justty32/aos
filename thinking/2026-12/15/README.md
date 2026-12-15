@@ -26,3 +26,4 @@
 | [persist-move-1215](persist-move-1215/README.md) | 網頁聊天那隻 proc 的原始碼夾從 ~/ 搬進 ~/aos9/persist/src/ 的步驟單（他：「不要在~/底下亂放東西」「也搬進persist，換版後一起做」）：5 步、不停樹；全是讀程式推的，沒實跑過 |
 | [iface-8kb-1215](iface-8kb-1215/README.md) | proto9/iface 超過 8 KB 的檔的審查（sonnet，唯讀）：105 檔裡 33 個超過、共超出約 140 KB；一半是出處表塞了改版經過；58 個斷連結；條號沒問題。他同時說之後要找時間把 iface 整個重寫 |
 | [iface夾結構-1215](iface夾結構-1215/README.md) | 晚上家機：iface 新資料夾結構——一份規範四塊 簡介→主線→支線→細項、照 wf/STRUCTURE 長；支線只算擴充、map.md 拿掉、舊「主線」換成「系列」；fable 擬、opus 審 05、複審 06 可過；重寫 iface 的骨架 |
+| [spec-new-base-1215](spec-new-base-1215/README.md) | 晚上家機：開 proto9/spec-new（readme.md、structure.md）；fable 規劃 base（aoslua、aosm、plan9＝現行基礎通用規範）與 base/iface（子領域）怎麼搬進去，opus 審 12、改完可過；他答兩題都按推薦；施工清單 13 |

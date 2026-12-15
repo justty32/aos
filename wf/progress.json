@@ -262,12 +262,13 @@
       "since": "2026-12-15"
     },
     "iface-rewrite": {
-      "title": "proto9/iface 整個重寫：新資料夾結構定稿了，等他排時間",
+      "title": "proto9/iface 整個重寫：開了 proto9/spec-new，base 與 base/iface 的搬法規劃好、審過，等施工",
       "status": "open",
       "flow": "",
-      "what": "他 12-15 16:47：「幫我記一筆：之後要找時間把iface整個重寫。」12-15 晚家機定了新資料夾結構（thinking/2026-12/15/iface夾結構-1215/，fable 擬、opus 審過）：一份規範四塊 簡介→主線→支線→細項，照 wf/STRUCTURE 長；支線只算擴充（他：「擴充這塊...你要把它當支線也是可以。比如agent/goal」）；map.md 拿掉、重寫時才刪（他：「1,2.都按fable推薦」）；舊「主線」25 處換成「系列」。8 KB 審查報告在 iface-8kb-1215。",
-      "next": "他提起時再排；骨架照 iface夾結構-1215，材料用 iface-8kb-1215。在那之前改條文照舊。",
+      "what": "他 12-15 16:47：「幫我記一筆：之後要找時間把iface整個重寫。」12-15 晚家機定了新資料夾結構（iface夾結構-1215）：一份規範四塊 簡介→主線→支線→細項。接著他要開 proto9/spec-new（readme.md、structure.md，檔名小寫，22f1c41c4）。再來他要 fable 規劃 base/（aoslua、aosm、plan9 那套＝現行基礎通用規範）與 base/iface/（現行介面通用規範，算 base 的子領域）：spec-new-base-1215，opus 審 12 改完可過；純搬家，條文只把舊「主線」換「系列」。他答兩題「兩題都按推薦」：手寫概念跟操作對不上的 7 處原樣搬、清單給他看（06）；.aosm 收進 base，排在擴充通用規範搬進 spec-new 之後。",
+      "next": "施工照 spec-new-base-1215/13-施工清單（8 步，前 6 步一個 commit；新夾即正本、舊夾凍結）；施工前問他。換夾那天先改 speccheck（不認小寫 readme.md）與安裝佈局第16條。",
       "see": [
+        "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
         "[iface夾結構-1215](../thinking/2026-12/15/iface夾結構-1215/README.md)",
         "[iface-8kb-1215](../thinking/2026-12/15/iface-8kb-1215/README.md)"
       ],
