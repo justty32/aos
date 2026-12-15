@@ -72,11 +72,11 @@
       "since": "2026-12-09"
     },
     "wca-real-page": {
-      "title": "wca（網頁聊天 agent）真頁面：0.4.2 交了，第三、五回全過；剩換版後起一隻給他試用",
-      "status": "等使用者",
+      "title": "wca（網頁聊天 agent）：wca-maigpt 起給他了；他第一次用就撞到「叫工具沒被認出來」，在查",
+      "status": "open",
       "flow": "",
-      "what": "12-15 下午（線 p9-wca-1215，紀錄 23～34）：叫工具的說明改寫（甲）、換段留頭尾截中間（0.4.1）、強制壓 -k 0 與摘要最後才截（0.4.2）。真頁面第三回 0～3 句全過、第四回停在第 4 句（已修）、第五回（0.4.2，Haiku 5.5、思考「低」、分頁在背景）每格都過。沒驗到：30 萬上限的真長對話、摘要很長要截信的中間、一輪只壓一次；每樣只跑一次。分頁腳本仍是整份貼的 0.3.8。",
-      "next": "換版後他叫我 → 照 28a 起 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、擴充只留 llm-self／compact）、驗活不送話、加四支工具 mail_ls／mail_show／mail_send／now（他：「給，四支都加」）；第一句他自己問。再跑真頁面每回都要他放行。",
+      "what": "12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。今天真頁面三回叫工具 4 次都成（分頁在背景）。0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。",
+      "next": "看 35 號紀錄（wf/ws/cmain/p9-wca-1214/35）的根因與修法；修轉接程式要換版、修分頁腳本要他重貼。問到他當時分頁是不是在前景了沒。真頁面再送話每回都要他放行。",
       "see": [
         "[28 步驟單](ws/cmain/p9-wca-1214/28-起一隻給他試用.md)",
         "[34 第五回](ws/cmain/p9-wca-1214/34-真頁面第五回.md)"
@@ -193,17 +193,6 @@
       ],
       "since": "2026-12-15"
     },
-    "company-reswitch": {
-      "title": "公司這台活樹下班前換版（12-15）：步驟單備好，等他貼",
-      "status": "等使用者",
-      "flow": "",
-      "what": "步驟單 thinking/2026-12/15/reswitch-1215（共 4 步，他只貼一段到樹外的一般終端機；會先試裝，失敗就不停樹；只刪 home）。這次會帶進活樹：wca 0.4.2、fsm-fix、eca 認 agy（ecaagy.py）、wcreload.py、aosiface.py。換版會停掉全部 agent。",
-      "next": "他貼完、叫我之後：套 home-ref 補丁並交件；起 wca-maigpt；起一隻 agy 的 eca（見 eca-agy）。之後再推要先問他。",
-      "see": [
-        "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
-      ],
-      "since": "2026-12-15"
-    },
     "public-private-repo": {
       "title": "方向：之後新開一個公開展示用的 aos repo，內部開發改用另一個 private repo（沒有排程）",
       "status": "等使用者",
@@ -219,8 +208,8 @@
       "title": "~/aos9 改名（走丙）：第 1 步補丁備好、換版後交；真改名等他挑日子",
       "status": "open",
       "flow": "",
-      "what": "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。計畫審過（必修已改），第 1 步在副本做完驗過（A～J 過；K 真的 eca 沒驗；家機 home 是連結的佈局沒測）。補丁 ~/.aos/scratch/home-ref-1215/step1.patch（16:01 在 HEAD 上 git apply --check 還過）——只在公司這台。",
-      "next": "換版後套補丁、交件、用正式 commit 重跑 A、C、E。真改名 10 步（停樹約 10 分鐘）要他在座時本人下指令。",
+      "what": "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。計畫審過（必修已改），第 1 步在副本做完驗過（A～J 過；K 真的 eca 沒驗；家機 home 是連結的佈局沒測）。補丁 ~/.aos/scratch/home-ref-1215/step1.patch（16:01 在 HEAD 上 git apply --check 還過）——只在公司這台。 12-15 16:36 換版後 git apply --check 仍過，但**沒交**：它會讓 AOS_HOME 沒設的殼起不了樹，而家機還沒換版、家機的佈局（home 是連結）沒測、殼裡有沒有設 AOS_HOME 不知道；今天交了推上去，他回家裝就可能起不來。另外它動到 agent.py（317 行），照 12-15 新慣例這次要順手拆到 300 行內。",
+      "next": "明天：在 HEAD 的抄本上套補丁、把 agent.py 顧到 300 行內、重跑 A～J，確認家機的佈局與殼設定（問他或請家機那邊看），再交。真改名 10 步要他在座時本人下指令。",
       "see": [
         "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
       ],
@@ -239,11 +228,11 @@
       "since": "2026-12-15"
     },
     "eca-agy": {
-      "title": "agy（Argon）的 eca：程式進 main 了，換版後起一隻給他",
-      "status": "等使用者",
+      "title": "agy（Argon）的 eca：起給他了，名字 argon",
+      "status": "open",
       "flow": "",
-      "what": "他 12-15「直接做eca就好了」「可以，ecaagy.py 進去，換版後起一隻給我」。0eb4ba8c3：eca-llm 認 agy、新檔 ecaagy.py（經 agy 的 ACP 伺服器每輪起一次原版 agy、session 自帶 aos 的 MCP）；審過、暫存區驗過（問答、接續、收寄信、被打斷無孤兒）。沒驗：圖片、畫面（對它 eca open 會回錯）。agy 在 Windows 側，路徑只寫在原始碼夾 agent/llm 那行。proxy 那條他定「proxy不啟用」，proxy-agy 他砍了；~/repo/llm_proxy 工作樹還留著那隻寫的草稿（沒 commit，沒人動）。",
-      "next": "換版後他叫我 → 照 03-怎麼起一隻 第 3 步起（原始碼夾放 $AOS_HOME 外面，放 ~/aos9/persist/src/eca-agy；他 12-15「不要在~/底下亂放東西」）。還沒問定：放哪個 kernel 底下、叫什麼名字、cwd。條款的讀法（常駐一隻合不合）請他自己確認；畫面要不要做。",
+      "what": "12-15 16:32 在活樹起了：root 底下、名字 argon、cwd ~/repo/aos、原始碼夾 ~/aos9/persist/src/eca-agy（agy.exe 的路徑只寫在那夾的 agent/llm 一行）；問一句「回 ok」有回。用法 aos req ~/aos9/mnt/argon agent ask \"…\"。沒有畫面（eca open 回錯）；帶 eca claude 同一組十支 aos 工具（含 write_file，aos 的工具自動放行；agy 其他要批准的一律拒絕）——已告訴他，他沒說要拿掉。程式 0eb4ba8c3。proxy 那條他定不啟用；~/repo/llm_proxy 工作樹留著那隻寫的草稿（沒 commit）。",
+      "next": "他說不要它能寫檔就 agent tools rm write_file。沒驗：圖片、長對話。常駐一隻合不合那家的條款，他自己確認。",
       "see": [
         "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
         "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"
@@ -273,11 +262,11 @@
       "since": "2026-12-15"
     },
     "switch-holes": {
-      "title": "換版太麻煩的兩個洞：掛載不跟著起停、停樹不提醒網頁聊天那隻在送話",
+      "title": "換版只給正規那一行；停樹時不提醒網頁聊天那隻在送話（小洞，待排）",
       "status": "open",
       "flow": "",
-      "what": "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。正規換版是一行（proto9/install/README.md「換版」）；窗口那份四十行的指令是把自己的檢查丟給他。其中兩樣其實是程式的洞：aos-shutdown／aos-boot 不管 aos-mount 的掛載（掛載的程式住在被刪的 home 裡，不卸會一直跑舊版）；aos-shutdown 不提醒 W 正在送話。",
-      "next": "擬怎麼補（先擬、另一隻審）再帶給他；補好後 reswitch 那種步驟單就不需要了。",
+      "what": "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。12-15 16:23 他用正規那一行換版成功（裝 b05884318）。還留著的事實：早上那次掛載的舊 p9ft 行程換版後沒退（新的掛載是另一對行程），不影響使用，沒人動；aos-shutdown 不提醒 W 正在送話。",
+      "next": "要他做的事只給正規的一行，不往上疊東西。W 送話中被停的提醒要不要做，有空再問他。",
       "see": [
         "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
       ],
