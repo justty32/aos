@@ -1,10 +1,10 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit, all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit (the oldest whole messages, then the middle of the last one), all counted in UTF-16 units.
 import json
 import re
 
 from wcbase import chars
 
-TAIL = ('---\nAbove is a conversation. Reply to the last [user] message only, as the assistant. '
+TAIL = ('---\nAbove is a conversation. Reply to the last message above, as the assistant. '
         'Write the reply text only, without any [tag] lines.')
 # 12-15: the page model's own tool list has none of aos's tools, and a long message after the note may bury it: the
 # closing note says how to call them, and a session's later messages end with a one-line reminder
@@ -107,6 +107,13 @@ def tail_fit(s, k):
     return s.encode('utf-16-le')[-2 * k:].decode('utf-16-le', 'ignore')
 
 
+def head_fit(s, k):
+    """The longest start of s that is at most k UTF-16 units (never half a character)."""
+    if k <= 0:
+        return ''
+    return s.encode('utf-16-le')[:2 * k].decode('utf-16-le', 'ignore')
+
+
 def paste(req, msgs=None, cut=0):
     """The whole prompt for msgs (default: all of history); cut = how many oldest messages were left out."""
     msgs = req['history'] if msgs is None else msgs
@@ -118,7 +125,8 @@ def paste(req, msgs=None, cut=0):
 
 def fit(req, limit):
     """-> (prompt, warning or None). limit None = no limit. Cuts the oldest whole messages (a marker line first), then
-    the start of the last one; TooBig when the system text and the tools note alone leave no room (rule 11)."""
+    the middle of the last one (its start and end kept, half the room each, a marker line between); TooBig when the
+    system text and the tools note alone leave no room (rule 11)."""
     hist = req['history']
     full = paste(req)
     if limit is None or chars(full) <= limit:
@@ -133,15 +141,15 @@ def fit(req, limit):
     k = len(hist) - 1
     last = hist[-1]
     marker = chars(f'[aos: {k} earlier messages cut to fit the page limit]') + 2 if k else 0
-    mark2 = '[aos: the start of this message was cut to fit the page limit]\n'
+    mark2 = '\n[aos: the middle of this message was cut to fit the page limit]\n'
     hd = render({**last, 'text': ''}).rstrip('\n')
     room = limit - base - marker - chars(hd) - 1 - chars(mark2)
     text = last.get('text', '')
     if room < 1 or not text:
         raise TooBig(f'the system text and the tools note alone are {chars(paste(req, [], 0))} chars; '
                      f'the page limit is {limit}')
-    cutm = {**last, 'text': mark2 + tail_fit(text, room)}
-    return paste(req, [cutm], k), (f'cut {k} of {len(hist)} messages and the start of the last one '
+    cutm = {**last, 'text': head_fit(text, room // 2) + mark2 + tail_fit(text, room - room // 2)}   # 12-15: rule 11 0.4.1
+    return paste(req, [cutm], k), (f'cut {k} of {len(hist)} messages and the middle of the last one '
                                    f'({chars(full)} chars over a page limit of {limit})')
 
 
