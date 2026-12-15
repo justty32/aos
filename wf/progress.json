@@ -156,18 +156,6 @@
       ],
       "since": "2026-12-14"
     },
-    "home-machine-switch": {
-      "title": "家機還沒換版",
-      "status": "open",
-      "flow": "",
-      "what": "12-15 公司這台已換成同路徑重裝（aos-boot／aos-shutdown，aos9-* 四支已刪）；家機的 ~/aos9 還是舊版，要照換版施工-1215 的操作單換，且要打全路徑 $AOS_HOME/bin/aos-boot（家機 PATH 沒接）。",
-      "next": "回家機時換；做之前先問他。",
-      "see": [
-        "[換版施工](../thinking/2026-12/15/換版施工-1215/README.md)",
-        "[公司這台操作單](../thinking/2026-12/15/換版施工-1215/04-乙-公司這台操作單.md)"
-      ],
-      "since": "2026-12-15"
-    },
     "wca-no-repaste": {
       "title": "免重貼腳本：載入殼＋webchat reload-page＋deploy，施工做到一半",
       "status": "open",
@@ -205,11 +193,11 @@
       "since": "2026-12-15"
     },
     "home-ref-1215": {
-      "title": "~/aos9 改名（走丙）：第 1 步補丁備好、換版後交；真改名等他挑日子",
+      "title": "~/aos9 改名（走丙）：第 1 步補丁在公司那台暫存；家機的阻礙已解",
       "status": "open",
       "flow": "",
-      "what": "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。計畫審過（必修已改），第 1 步在副本做完驗過（A～J 過；K 真的 eca 沒驗；家機 home 是連結的佈局沒測）。補丁 ~/.aos/scratch/home-ref-1215/step1.patch（16:01 在 HEAD 上 git apply --check 還過）——只在公司這台。 12-15 16:36 換版後 git apply --check 仍過，但**沒交**：它會讓 AOS_HOME 沒設的殼起不了樹，而家機還沒換版、家機的佈局（home 是連結）沒測、殼裡有沒有設 AOS_HOME 不知道；今天交了推上去，他回家裝就可能起不來。另外它動到 agent.py（317 行），照 12-15 新慣例這次要順手拆到 300 行內。",
-      "next": "明天：在 HEAD 的抄本上套補丁、把 agent.py 顧到 300 行內、重跑 A～J，確認家機的佈局與殼設定（問他或請家機那邊看），再交。真改名 10 步要他在座時本人下指令。",
+      "what": "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。補丁 ~/.aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。另外它動到 agent.py（317 行），要順手拆到 300 行內。他 12-15 晚說活樹「放哪都沒差。」",
+      "next": "回公司那台：在 HEAD 抄本上套補丁、agent.py 顧到 300 行內、重跑 A～J，再交。",
       "see": [
         "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
       ],
@@ -240,13 +228,14 @@
       "since": "2026-12-15"
     },
     "exec-req-spec": {
-      "title": "跑（exec）、請求（req）、起（對 kernel req exec）：思考線寫完，下一步擬「登記一行怎麼寫」的小規範",
+      "title": "跑（exec）、請求（req）、起：「登記的一行」小規範擬好、審過，先不立",
       "status": "open",
       "flow": "",
-      "what": "他 12-15「釐清關於exec, 對kernel req exec，還有req的區別。這樣一套東西的規範如何設計」。結論：動作只有跑與請求兩個，起是「一個請求，內容是請 kernel 替我跑並留著」；要收的是寫法——登記一行的五個位子（llm、工具、hook、timer、llm kernel 的模型）各寫各的。三題（走 aos req 就是跑一支 aos；工具與 hook 也能帶 argv；變數收成一條規則）窗口說照推薦走、他沒反對。只讀條文與程式，沒實測、沒擬條文的字。",
-      "next": "派 fable 擬那份小規範（提議名「叫法」，未審）＋請求規範補一條講「起」→ 另一隻審 → 帶給他。不擋 llm 與 home-ref 兩條線。",
+      "what": "12-15 晚家機：fable 擬 08（9 條：登記的一行一律是跑、要請求就登記 aos req、出錯分三層；變數收成一條——他選項框選「收成一條」：$AOS_… 跑時才換、存檔存原樣，$HOME 這類登記時退回，$1 照字面；金鑰變數名拒收 AOS_ 開頭），opus 審 09、複審 10 都過（3c6881278）。照審查先不立進 iface，llm 線第一步照第 6 條的行為做；iface 重寫時再立。新名字只剩「登記的一行」（他聽不懂這詞，立的時候要換）。",
+      "next": "第 4 條（工具與 hook 的登記能不能帶 argv）只有「他沒反對」，施工那天問他。",
       "see": [
-        "[exec-req-1215](../thinking/2026-12/15/exec-req-1215/README.md)"
+        "[exec-req-1215](../thinking/2026-12/15/exec-req-1215/README.md)",
+        "[08 草稿](../thinking/2026-12/15/exec-req-1215/08-登記一行規範-擬.md)"
       ],
       "since": "2026-12-15"
     },
@@ -273,12 +262,13 @@
       "since": "2026-12-15"
     },
     "iface-rewrite": {
-      "title": "proto9/iface 整個重寫（他說之後找時間）",
+      "title": "proto9/iface 整個重寫：新資料夾結構定稿了，等他排時間",
       "status": "open",
       "flow": "",
-      "what": "他 12-15 16:47：「幫我記一筆：之後要找時間把iface整個重寫。」同一段他先叫一隻 sonnet 審 proto9/iface 底下所有超過 8 KB 的檔（報告在 thinking/2026-12/15/iface-8kb-1215/）。重寫的範圍、寫法、什麼時候做他都還沒說。",
-      "next": "他提起時再排；先把 sonnet 那份報告當材料。在那之前改條文照舊（條號不動、版號照記）。",
+      "what": "他 12-15 16:47：「幫我記一筆：之後要找時間把iface整個重寫。」12-15 晚家機定了新資料夾結構（thinking/2026-12/15/iface夾結構-1215/，fable 擬、opus 審過）：一份規範四塊 簡介→主線→支線→細項，照 wf/STRUCTURE 長；支線只算擴充（他：「擴充這塊...你要把它當支線也是可以。比如agent/goal」）；map.md 拿掉、重寫時才刪（他：「1,2.都按fable推薦」）；舊「主線」25 處換成「系列」。8 KB 審查報告在 iface-8kb-1215。",
+      "next": "他提起時再排；骨架照 iface夾結構-1215，材料用 iface-8kb-1215。在那之前改條文照舊。",
       "see": [
+        "[iface夾結構-1215](../thinking/2026-12/15/iface夾結構-1215/README.md)",
         "[iface-8kb-1215](../thinking/2026-12/15/iface-8kb-1215/README.md)"
       ],
       "since": "2026-12-15"

@@ -12,36 +12,24 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-15 16:45（公司 WSL）——`alt` 下班前交接，換版已做
+## 2026-12-15 晚（家機）——`main` compact 前交接
 
-寫的人：`alt`（`~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。我只調度、跟使用者交流；內容派子 agent（普通 opus、簡單 sonnet、規劃 fable），子 agent 不交件、我用 `commit-request` 交（日索引與 `progress.json` 要用 `--ops-file`，不收整檔）。他 17:10 下班。
+寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。我只調度、跟使用者交流；內容派子 agent（普通 opus、簡單 sonnet、規劃 fable），子 agent 不交件、我用 `commit-request` 交（progress 與日索引用 `--ops-file`；中文檔名要用 `git -c core.quotepath=off` 列，殼裡別用複雜的 zsh 陣列語法、會被安全檢查擋）。
 
-**授權與邊界**：公司這台 17:00 前推；其他時間要推先問。只有 `main`，不 force。真頁面每一回送話要他當場放行。往 `$AOS_HOME` 加東西要他確認。**不在 `~/` 底下放東西**：這台自己的放 `~/aos9/persist/`（原始碼夾在 `persist/src/<名>`），暫存放 `~/.aos/scratch/`。**要他動手的只給正規的一行，不往上疊檢查**（[user.md](workflows/common/user.md)）。那家網頁聊天服務的主機名、網址、公司名、對話內容不寫；環境變數、金鑰、conf 的值不印；只 kill 自己記下的 pid。
+**授權與邊界**：在家，**23:00 一律 push**，其他時間要推先問。只有 `main`，不 force。往 `$AOS_HOME` 加東西要他確認。不在 `~/` 底下放東西。要他動手的只給正規的一行。
 
-**今天換版後的活樹**（16:23 他用正規一行換的，裝 `b05884318`；每隻都回來了）
-- `webchat-maigpt`（W）：原始碼夾搬到 `~/aos9/persist/src/webchat-maigpt`，conf 的 `features` 加了 `model`、`effort`。他中途以為沒用砍過一次，我掛回來了；他說「留著」。
-- `wca-maigpt`：root 底下，Haiku 5.5、思考「低」，四支工具。**他第一次用就壞**：模型寫了叫工具的程式碼框，回到 aos 的字沒有圍欄（剩「Aos-calls」一行＋JSON），轉接程式認不出、工具沒叫。分頁當時不在前景（他答的）。查的結果在 [`35`](ws/cmain/p9-wca-1214/35-叫工具沒被認出來.md)（16:55 前回；沒有這個檔就是沒寫完，重派）。
-- `argon`：agy 的 eca，root 底下、cwd `~/repo/aos`，`aos req ~/aos9/mnt/argon agent ask "…"`，問過一句有回。沒畫面；帶十支 aos 工具（含寫檔），他知道。
-- 早上那次掛載的舊 `p9ft` 行程沒退、新的另一對在撐，不影響；他說「不需要讓掛載跟著樹起停」，不做。
+**家機現況**：活樹在 `~/aos`（他 19:40 裝的、裝自 222ac1109；root kernel 底下 `repo-aos`、它底下 `main`）；沒有 persist、沒有他的信箱。`~/.zshrc` 設了 `AOS_HOME=$HOME/aos/home`、alias `aos`／`aos-boot`／`aos-shutdown`／`aos-mount`；`home` 是真的夾不是連結。他說活樹「放哪都沒差。」——入口文件已照改（2d6287d18）。
 
-**明天接著做**
-1. wca 叫工具那個毛病：照 35 修（改轉接程式要換版；改分頁腳本要他重貼）。
-2. **home-ref 補丁沒交**（`~/.aos/scratch/home-ref-1215/step1.patch`，16:36 還套得上）：它讓沒設 `AOS_HOME` 的殼起不了樹，家機還沒換版、佈局沒測，今天推了他回家裝可能起不來；而且它動到 317 行的 `agent.py`，照新慣例要順手拆。明天在抄本上套、拆、重跑 A～J、確認家機再交。
-3. llm 設計五步：等他確認 `$AOS_HOME` 清單（[06 第 6 分檔](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版/06-清單施工驗法.md)）才開工。
-4. exec／req：派 fable 擬「登記一行怎麼寫」的小規範、另一隻審。
-5. experiments：刪除補丁（`~/.aos/scratch/experiments-tidy-1215/tidy.patch`，只含三組樣本）審了再交；那支假 llm 有人在用（`proto9/tool/lualib`），刪不刪問他；相容分支另出補丁；轉正後的夾名擬了送審。
+**今晚做完的（都已 commit，到 3d05d461e 共 7 筆，還沒 push）**
+1. 家機現況寫進 AGENTS、user.md、規矩卡、dev-env 等 11 檔。
+2. exec／req「登記的一行」小規範（`thinking/2026-12/15/exec-req-1215/08`，fable 擬，opus 審 09、複審 10 都過）：登記的一行一律是跑、要請求就登記 `aos req …`；變數收成一條（他選項框選「收成一條」）：`$AOS_…` 跑時才換、存檔存原樣，`$HOME` 這類登記時退回，`$1` 照字面。先不立進 iface，llm 線第一步照第 6 條的行為做。他聽完說法後問「所以這些變更都是針對agent的實作時候的一些微調？」——窗口答「對，概念沒變」。第 4 條（工具、hook 帶 argv）施工那天再問。
+3. iface 新資料夾結構（`thinking/2026-12/15/iface夾結構-1215/`，fable 擬，opus 審 05、複審 06 可過）：一份規範四塊——簡介 → 主線 → 支線 → 細項，小時同一檔四段、大了才搬出去，照 wf/STRUCTURE 用 README、INDEX；`.exec`／`.iface`／三位一體不動。他定的：「1,2.都按fable推薦」（支線＝主線以外的；map.md 拿掉、重寫時才刪）、「擴充這塊...你要把它當支線也是可以。比如agent/goal」（定成支線只算擴充、子領域不算）。舊「主線」（第 195 段起 25 處，指整個系列）重寫時換成「系列」。這份就是重寫 iface 的骨架。
 
-**等他回的**：llm 的 `$AOS_HOME` 清單；`argon` 要不要拿掉寫檔那支、常駐合不合那家的條款；`~/aos9` 真改名挑哪天。
+**接著可以做的**
+- iface 重寫：骨架有了，他說「之後找時間」，他提起再排。
+- home-ref 補丁（只在公司那台暫存）：家機的阻礙已解（家機有設 `AOS_HOME`、home 是真的夾），回公司時照 progress 那條做。
+- experiments 刪除補丁也只在公司那台。llm 設計仍等他確認 `$AOS_HOME` 清單。
 
-**各線**（細節在 [`progress.json`](progress.json) 與 `thinking/2026-12/15/` 日索引）
-- **llm 介面三節＋兩條路**（`gpt-image-1215`）：他的框架在原話第 714～718 段；設計 06 收了內部審查、gpt astra high、Argon 三棒。直連三支叫 `openai-*`，**體系裡不出現任何一家服務的名字，只准當範例**。
-- **exec／req**（`exec-req-1215`）：動作只有跑與請求；要收的是「登記一行」的寫法。
-- **experiments 轉正**（`experiments-audit-1215`）：分兩段；第一段的規矩在[程式碼慣例](workflows/common/conventions/01-程式碼慣例.md)（動到的檔 300 行內、一行 200 字元內、不抄第二份、註解不寫出處）。
-- **先放著的**（他說的）：maigpt 搬私有 repo；特殊 sleep、開場必讀瘦身、p9ft 說明頁、教學頁。家機還沒換版。
-
-**今天學到的**
-- 他排的框架別換成自己的；計畫別繞過體系已有的東西；體系不認得後面是哪一家服務。
-- 他收回一句話時，先確認收回的是哪一半（把「那沒事了」當整句撤回，沒派人做 eca）。
-- 要他動手的事只給正規的一行。我先給四十行、改一行後又補兩行，兩次都被罵。自己不放心的檢查自己做。
-- 活樹出怪事先問他是不是他動的（W 不見是他砍的，我查了半天程式）。
-- 不擺選項；交給外面的模型審抓得到內部漏的；沒審過、沒在 HEAD 上驗過的程式不趕著交。
+**今晚學到的**
+- 他聽不懂的詞（「登記」「變數收成一條」）就是名字取壞了：先用具體例子從頭講，別堆術語。
+- 他問「X 在哪」時先找到設計與現行兩處，再白話講；他會直接挑出沒照他框架走的地方（map.md、沒模仿 STRUCTURE）。

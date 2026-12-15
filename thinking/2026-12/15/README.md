@@ -16,7 +16,7 @@
 | [aos9-hire-rm-1215](aos9-hire-rm-1215/README.md) | 去刪 aos9-hire，發現 12-14 晚已經刪完（含測試腳本），舊補丁一行不用套；只補改一處過時的說明文件，已驗 |
 | [fsm-try-1215](fsm-try-1215/README.md) | 在暫存區起 fsm agent 逐項試，重點是給圖：小圖、多張、四種格式都對；音訊、PDF、影片沒有路；模型不收的圖會卡住整隻 agent（毛病 1）。只試只記，程式沒動 |
 | [fsm-fix-1215](fsm-fix-1215/01-圖與llm.md) | 修 fsm 試用的毛病 1、2、3、7（圖與 llm 那一帶）都修了，毛病 4 只寫計畫；壓縮與計時器那幾條在 02。夾裡沒有 README，入口是 01 |
-| [exec-req-1215](exec-req-1215/README.md) | 釐清 exec、對 kernel req exec、req 三件事：動作只有跑與請求兩個，「起」是請 kernel 代跑並留著；列出最糾結三處與規範怎麼設計。只想不改，等使用者看 |
+| [exec-req-1215](exec-req-1215/README.md) | 釐清 exec、對 kernel req exec、req：動作只有跑與請求，「起」是請 kernel 代跑並留著。晚上家機：fable 擬「登記的一行」小規範 08（變數收成一條，他選的），opus 審 09、複審 10 過；先不立進 iface |
 | [gpt-image-1215](gpt-image-1215/README.md) | 現有訂閱能不能生圖、怎麼接進 aos：定接在 llm 那層、走 llm kernel，分純文字、看圖、生圖三種；重排成介面三版，已收三棒審查，等使用者確認 `$AOS_HOME` 清單，還沒施工 |
 | [home-ref-1215](home-ref-1215/README.md) | 讓活樹的夾可以搬、改名：`run` 裡指進 home 的路徑改存成 `$AOS_HOME/…`；計畫審過，第 1 步在副本做完、暫存區驗過，但補丁留在 repo 外，等換版後再套 |
 | [reswitch-1215](reswitch-1215/README.md) | 下班前再換一次版的準備：4 步單（使用者本人只貼一段）、刪 home 的防護、暫存區整段演練與退回都跑過；只準備，活樹沒動 |
@@ -25,3 +25,4 @@
 | [experiments-tidy-1215](experiments-tidy-1215/README.md) | experiments 六題裡三題的刪除，在暫存區做成補丁、待審、沒進 main：只刪了三組測試樣本（8 檔）；那支假 llm 查到另一個工具的功能與範例在用它、沒刪，要問他；舊送信端相容分支要連另一個檔一起改，明天做 |
 | [persist-move-1215](persist-move-1215/README.md) | 網頁聊天那隻 proc 的原始碼夾從 ~/ 搬進 ~/aos9/persist/src/ 的步驟單（他：「不要在~/底下亂放東西」「也搬進persist，換版後一起做」）：5 步、不停樹；全是讀程式推的，沒實跑過 |
 | [iface-8kb-1215](iface-8kb-1215/README.md) | proto9/iface 超過 8 KB 的檔的審查（sonnet，唯讀）：105 檔裡 33 個超過、共超出約 140 KB；一半是出處表塞了改版經過；58 個斷連結；條號沒問題。他同時說之後要找時間把 iface 整個重寫 |
+| [iface夾結構-1215](iface夾結構-1215/README.md) | 晚上家機：iface 新資料夾結構——一份規範四塊 簡介→主線→支線→細項、照 wf/STRUCTURE 長；支線只算擴充、map.md 拿掉、舊「主線」換成「系列」；fable 擬、opus 審 05、複審 06 可過；重寫 iface 的骨架 |
