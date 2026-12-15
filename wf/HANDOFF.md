@@ -16,12 +16,12 @@
 
 寫的人：`alt`（`~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。我只調度、跟使用者交流；內容派子 agent（普通 opus、簡單 sonnet、規劃 fable），子 agent 不交件、我用 `commit-request` 交。**他 17:10 下班。換版會停掉我，起來後要他叫我才接著做。**
 
-**授權與邊界**：17:00 前推一次（先 fetch、能 fast-forward 才推、不 force；只有 `main`）；那之後再推要先問他。換版他本人貼指令（步驟單 [`reswitch-1215`](../thinking/2026-12/15/reswitch-1215/README.md)，貼到**樹外的一般終端機**）。真頁面每一回送話要他當場放行。往 `$AOS_HOME` 加東西要他確認（今天他同意了 `wcreload.py`、`ecaagy.py`）。那家網頁聊天服務的主機名、網址、公司名、對話內容不寫；環境變數、金鑰、conf 的值不印；只 kill 自己記下的 pid。
+**授權與邊界**：17:00 前推一次（先 fetch、能 fast-forward 才推、不 force；只有 `main`）；那之後再推要先問他。**換版走正規那一行**，他本人在樹外的一般終端機打：`aos9down && rm -rf "$AOS_HOME" && ~/repo/aos/proto9/install/install "$AOS_HOME" && aos9up`（`~/aos9/mnt` 掛著，前面先 `fusermount3 -u ~/aos9/mnt`、後面掛回）。他 16:20：「難道不是走正規更新流程嗎？…你搞這麼一坨，路人根本不會想用我們的」——[`reswitch-1215`](../thinking/2026-12/15/reswitch-1215/README.md) 那一大段是窗口自己的檢查，**不要再叫他貼**；要他做的事只給正規的一行。真頁面每一回送話要他當場放行。往 `$AOS_HOME` 加東西要他確認（今天他同意了 `wcreload.py`、`ecaagy.py`）。那家網頁聊天服務的主機名、網址、公司名、對話內容不寫；環境變數、金鑰、conf 的值不印；只 kill 自己記下的 pid。
 
 **換版後他叫我時，依序做**（16:12 已推 99 筆；之後的 commit 沒推，再推要先問他）
 1. **先起 `wca-maigpt`**（他 16:13 在問「他在哪」，最先做）：照 [`28a`](ws/cmain/p9-wca-1214/28a-起它與驗活.md)，原始碼夾 `~/aos9/persist/src/wca-maigpt`（先 `mkdir -p ~/aos9/persist/src`），驗活不送話，加四支工具 `mail_ls`、`mail_show`、`mail_send`、`now`，告訴他怎麼跟它講話；第一句他自己問。
 2. 起一隻 agy（Argon）的 eca：照 [`eca-agy-1215/03`](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md) 第 3 步（`H=$AOS_HOME`，原始碼夾 `~/aos9/persist/src/eca-agy`）。我跟他說的預設：掛 root 底下、名字 `argon`、cwd `~/repo/aos`，他沒反對。對它 `eca open` 會回錯（沒做畫面），用 `agent ask`。
-3. 把 `~/webchat-maigpt` 搬進 `~/aos9/persist/src/`（他：「webchat-maigpt也搬進persist，換版後一起做」）：步驟單 [`persist-move-1215`](../thinking/2026-12/15/persist-move-1215/README.md)——**五步全是讀程式推的，沒實跑過**；先確認 W 是 0 段才走主線（`kernel rm --kill` → 搬夾 → 同名 `exec --name`），做之前自己在暫存區小樹演練一遍。注意第 1 步的 `wca-maigpt` 指著 W 的根：W 的根被刪掉重建，順序上先搬 W 再起 wca 比較乾淨——**若他不急著玩，就先做第 3 步再做第 1 步**；他急就先起 wca，W 的搬家留到沒有段的時候。
+3. 把 `~/webchat-maigpt` 搬進 `~/aos9/persist/src/`（他：「webchat-maigpt也搬進persist，換版後一起做」）：步驟單 [`persist-move-1215`](../thinking/2026-12/15/persist-move-1215/README.md)——**16:20 已在暫存區小樹實跑過五步與退回**（沒驗：真分頁重新接上、同一個埠重開）；W 是 0 段走主線（`kernel rm --kill` → 搬夾 → 同名 `exec --name`），有段就走退路（停樹改名單）否則段會丟。放在 `persist/src/` 的原始碼夾，`agent/llm` 那行要寫絕對路徑（出廠的是相對路徑，搬出去會斷）。注意第 1 步的 `wca-maigpt` 指著 W 的根：W 的根被刪掉重建，順序上先搬 W 再起 wca 比較乾淨——**若他不急著玩，就先做第 3 步再做第 1 步**；他急就先起 wca，W 的搬家留到沒有段的時候。
 4. 套 `~/.aos/scratch/home-ref-1215/step1.patch`（16:01 在 HEAD 上 `git apply --check` 還過）、交件、用正式 commit 重跑 A、C、E（[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)）。
 5. experiments 的刪除補丁（`~/.aos/scratch/experiments-tidy-1215/tidy.patch`，只含三組測試樣本）審過再交；那支假 llm 有人在用（`proto9/tool/lualib` 的軌跡功能與範例），刪不刪要問他；相容分支另出一份補丁。
 

@@ -271,6 +271,17 @@
         "[experiments-audit-1215](../thinking/2026-12/15/experiments-audit-1215/README.md)"
       ],
       "since": "2026-12-15"
+    },
+    "switch-holes": {
+      "title": "換版太麻煩的兩個洞：掛載不跟著起停、停樹不提醒網頁聊天那隻在送話",
+      "status": "open",
+      "flow": "",
+      "what": "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。正規換版是一行（proto9/install/README.md「換版」）；窗口那份四十行的指令是把自己的檢查丟給他。其中兩樣其實是程式的洞：aos-shutdown／aos-boot 不管 aos-mount 的掛載（掛載的程式住在被刪的 home 裡，不卸會一直跑舊版）；aos-shutdown 不提醒 W 正在送話。",
+      "next": "擬怎麼補（先擬、另一隻審）再帶給他；補好後 reswitch 那種步驟單就不需要了。",
+      "see": [
+        "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
+      ],
+      "since": "2026-12-15"
     }
   }
 }
