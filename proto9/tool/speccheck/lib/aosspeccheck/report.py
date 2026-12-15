@@ -2,16 +2,15 @@
 import json
 import os
 
-CATEGORIES = ["versions", "needs", "numbering", "map", "citations"]
+CATEGORIES = ["versions", "needs", "numbering", "citations"]
 SHORT = {"citations": 20}       # categories printed short unless --all: at most this many lines per code
 
 
 class Report:
-    def __init__(self, base, only=None, warn=None, strict=False):
+    def __init__(self, base, only=None, warn=None):
         self.base = base
         self.only = set(only or CATEGORIES)
         self.warn = set(warn or [])
-        self.strict = strict
         self.items = []
         self.notes = {}          # category -> one-line note (e.g. how much the citation scan read)
 
@@ -23,8 +22,6 @@ class Report:
         if cat not in self.only:
             return
         sev = "warning" if warning else "error"
-        if cat == "map":
-            sev = "error" if self.strict else "warning"
         if cat in self.warn or code in self.warn:
             sev = "warning"
         shown = os.path.relpath(path, self.base) if os.path.isabs(path) else path

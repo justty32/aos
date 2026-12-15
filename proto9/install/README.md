@@ -23,7 +23,7 @@ lib/   程式（agent-1207/、aos/、aostool/、p9ft/）
 src/   eca-claude（Claude Code 的 eca）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
 tool/  base/（十支基本工具）、demo/
 doc/   agent.md（給 agent 讀）、installed-from
-iface/ 規範全文（proto9/iface 不帶出處：map/、map.md 不裝）
+iface/ 規範全文（proto9/iface）
 ```
 
 `src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`（五百字內）。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。

@@ -1,4 +1,4 @@
-這夾（iface）是 aos 各領域規範現在的全文：這夾本身是領域 aos，底下分子領域，擴充放在各子領域的夾裡；一個介面一夾，每一條的出處在那個介面的夾裡的 `map.md`（agent 的大了，是 `agent/map/`）；裝好的樹裡在 `$AOS_HOME/iface/`（不帶出處）。
+這夾（iface）是 aos 各領域規範現在的全文：這夾本身是領域 aos，底下分子領域，擴充放在各子領域的夾裡；一個介面一夾；裝好的樹裡在 `$AOS_HOME/iface/`。
 
 ← [proto9](../README.md)｜原話：[../spec/](../spec/README.md)
 
@@ -6,27 +6,26 @@
 
 版號與擴充的規則看 [aos 基礎通用規範](other/base/README.md) 的「三、通則：版本號」。這夾自己的規矩：
 
-- 每個檔只放現在的全文與來源段號。以前的樣子、改了什麼，看 git 歷史與 tag，這夾裡不記（只有 `map/history/` 例外：12-12 從 `map/` 搬去的舊對照表，凍結、不再更新）。
+- 每個檔只放現在的全文與來源段號。以前的樣子、改了什麼，看 git 歷史與 tag，這夾裡不記。
 - 改條文的那個 commit 連檔頭的版號一起升；拆成分件的系列，版號在入口，改分件時同一個 commit 升入口的版號。commit 訊息寫依據：深聊寫原話段號；決策寫「使用者 MM-DD」並照抄他那句話。
 - 條號不重排；拿掉的條留空號（寫「（已拿掉）」），新的條加在後面。
-- 出處表（各夾的 `map.md`，大了是 `map/`）只放出處（每一條出自 UA 哪版哪條或原話第幾段、檔頭「需要」列了誰各因為哪一條）與還開著的拿不準；每份以現行條號為鍵，固定四節（現行版本／每條的出處／還開著的／歷史）。新加一條，在那個檔的「每條的出處」加一列；改既有的條，也可以在那裡加一列，記這次依據的原話段號或「使用者 MM-DD」（他的原話與頂層的讀法分開寫），但不記哪天改了什麼這種過程（使用者第 341 段（12-10）選甲）。拿不準的他裁了，就把那一項刪掉。出處表不記各版改了什麼、字動了哪些。
-- 使用者的話只放兩處：深聊逐字在 [../spec/aos-原話/](../spec/aos-原話/README.md)，決策與指令在 [../spec/aos-濃縮版原話/](../spec/aos-濃縮版原話/README.md) 各階段的總結；規範檔與出處表不抄他的原文，只寫段號或「使用者 MM-DD「關鍵字」」。
+- 不放出處表（`map.md`、`map/`），不追溯一條出自哪裡。
+- 使用者的話只放兩處：深聊逐字在 [../spec/aos-原話/](../spec/aos-原話/README.md)，決策與指令在 [../spec/aos-濃縮版原話/](../spec/aos-濃縮版原話/README.md) 各階段的總結；規範檔不抄他的原文，只寫段號或「使用者 MM-DD「關鍵字」」。
 - 引用：系列名英文結尾的空一格（例如「mail 第4條」），中文結尾的不空（例如「agent・執行中的本體第14條」「hook介面第3條」）；指基礎操作寫「基礎通用規範・操作第N條」，指請求寫「請求規範第N條」，指 aos 指令寫「aos指令第N條」；指整個系列寫「<系列>規範」（例如「timer規範」）；同一系列好幾條，系列名只寫一次（例如「proc 第11、14條」）。
-- 擴充的短名字只用英文小寫、數字、`-`，整個 iface 夾裡不重複（檔名就是代號，出處表與 speccheck 都拿它認）；取名前先看下面的一覽。
-- 有夾就不另放同名的 `.md`：子領域（與子領域的子領域）有夾的，主文就是夾裡的 `README.md`（`agent/README.md`），不再是夾旁邊的 `agent.md`（使用者 12-14 第 696、697 段）。`<名>/` 裡 `0N-` 開頭、沒有自己檔頭的，是那夾 `README.md` 的分件；有自己檔頭的，是子領域或擴充；`map.md` 是出處表，兩樣都不是。
+- 擴充的短名字只用英文小寫、數字、`-`，整個 iface 夾裡不重複（檔名就是代號，speccheck 拿它認）；取名前先看下面的一覽。
+- 有夾就不另放同名的 `.md`：子領域（與子領域的子領域）有夾的，主文就是夾裡的 `README.md`（`agent/README.md`），不再是夾旁邊的 `agent.md`（使用者 12-14 第 696、697 段）。`<名>/` 裡 `0N-` 開頭、沒有自己檔頭的，是那夾 `README.md` 的分件；有自己檔頭的，是子領域或擴充。
 
 ## 一個介面一夾
 
 12-15 起整夾照這套擺（使用者 12-15「xxx/和xxx.md應該要合併。然後一些散亂的小的，也都盡量整合成other/或啥的」）。tooldef 是第一個放了 `.exec` 的：檢查器同時是一支工具，`aos exec ./other/tooldef ./other/tooldef` 自己量自己答 `ok`；用順了再升成一份介面規範，那時 speccheck 就是它的檢查器（使用者 12-14 晚對界面結構六題「都按照推薦。」，設計在 `thinking/2026-12/14/界面結構-1214/`）。
 
-- 一個介面先是一個檔 `<名>.md`：它的概念，同時是最簡單的規範。變大照上面「有夾就不另放同名的 `.md`」變成 `<名>/README.md`；夾裡長出會跑的東西時，文字不大也變夾。有自己出處表的介面一律是夾；沒有的（goal、compact、tools-call、as-kernel）照舊一個檔，出處併在 `agent/map/`。已拿掉的不算介面，不開夾；拿掉的依據寫在 [other/README.md](other/README.md)。
+- 一個介面先是一個檔 `<名>.md`：它的概念，同時是最簡單的規範。變大照上面「有夾就不另放同名的 `.md`」變成 `<名>/README.md`；夾裡長出會跑的東西時，文字不大也變夾；goal、compact、tools-call、as-kernel 照舊一個檔。已拿掉的不算介面，不開夾；拿掉的依據寫在 [other/README.md](other/README.md)。
 - 夾裡的位子只用現成的名字：
 
   | 位子 | 放什麼 |
   |---|---|
-  | `README.md` | 入口，一定有：第一行一句話並寫明這夾現在有哪幾樣（概念、規範（文字）、檢查器、實作、出處）；檔頭的版號與需要；概念（是什麼、為什麼）；條文或分件表 |
+  | `README.md` | 入口，一定有：第一行一句話並寫明這夾現在有哪幾樣（概念、規範（文字）、檢查器、實作）；檔頭的版號與需要；概念（是什麼、為什麼）；條文或分件表 |
   | `0N-….md` | `README.md` 的分件（沒有自己的檔頭） |
-  | `map.md` | 這個介面的出處，固定四節（見上面「規矩」）；大了照 STRUCTURE 變成 `map/`（`README.md`＋分件），例如 `agent/map/` |
   | `.exec` | 跑它。只有規範時放檢查器：`<夾> <target>`，答法照介面通用規範第1條；一支程式同時是規範與基礎實作時也放這 |
   | `.iface` | `.exec` 放了實作時，檢查器放這（介面通用規範第4條本來就先找它） |
   | `.aosm` | 上面幾樣不在這些位置時才寫，平常不放；也不放 `meta.json` |
@@ -36,7 +35,6 @@
 - 文字與檢查器都在時：全文以文字為準；檢查器答 `ok` 只代表「不改東西就量得到的部分合」（介面檢查程式第5條）；兩邊對不上，算這個介面自己的錯。
 - 實作小的（一支程式、幾個檔）住夾裡；大的（kernel、agent）留在夾外，`.exec` 用連結指過去。有實作、沒檢查器的夾，不要只放 `.exec`：介面通用規範第4條找不到 `.iface` 就拿 `.exec` 當檢查器。
 - 這種夾是放東西的，不是介面通用規範第5條拿去比佈局的那種夾。沒有 `.exec`、`.iface` 的夾不要拿去量 target（會被當成「target 也要有 README.md」）。要用示範資料夾寫規範時，示範的那棵放在夾裡的一個子夾。
-- 出處表都在各介面的夾裡；頂層 `map/` 只剩凍結的 `history/`，不搬，裝的時候不裝。
 
 ## 檔案一覽
 
@@ -55,13 +53,12 @@
 分三層是條文裡的關係（檔頭「領域爲X」；擴充住在它擴充的那個夾）。夾只分兩塊：第一層是節點會符合的介面（agent、eca、kernel、llm、wca、webchat），其餘的——通用規範、proc、aos指令、安裝佈局、兩份已拿掉的——收在 `other/`（使用者 12-15「盡量整合成other/或啥的」「對，盡量整合」）。`other/` 本身不是介面、沒有檔頭。
 
 ```
-iface/  agent/    agent-src/  timer/  mail/  llm-self/  aos-mcp/  goal  compact  tools-call  map/
+iface/  agent/    agent-src/  timer/  mail/  llm-self/  aos-mcp/  goal  compact  tools-call
         eca/      eca-a2a/
         kernel/   as-kernel
         llm/      llm-kernel/
         wca/  webchat/
         other/    base/  iface/（iface-check/）  req/  ext-common/  hook/  tooldef/  proc/  aos-cmd/  home/  user  tool-shell
-        map/      history/（凍結，不裝）
 ```
 
 具名擴充是不需要納入主線的東西：一個擴充一個檔，有短名字與自己的版號，檔頭寫需要哪個系列幾版以上、換掉主線的哪一句，放在它擴充的那個子領域的夾裡。一個跑著的東西每一級實際帶了哪幾個、怎麼看、怎麼當場帶上與拿掉、原始碼夾裡怎麼寫，看[擴充通用規範](other/ext-common/README.md)；agent的見[agent・原始碼第7條](agent/agent-src/README.md)，eca的（eca-a2a）見[eca 第11條](eca/README.md)，wca的（這版還沒有）見[wca 第17條](wca/README.md)。as-kernel 是X這一級多帶的kernel領域，不算agent的擴充（第 314 段），放在 `kernel/`。
@@ -127,7 +124,7 @@ iface/  agent/    agent-src/  timer/  mail/  llm-self/  aos-mcp/  goal  compact 
 | [other/user.md](other/user.md) | 使用者專區 | 0.2.2 | 2026-12-09，第 251 段（沒有使用者專區了，人類就當成一隻普通的 agent） |
 | [other/tool-shell.md](other/tool-shell.md) | aoscall介面 | 0.2.0 | 2026-12-11，第 386、389 段（aoscall 拿掉；給人用的指令與只打一個字進的殼改成 aos指令） |
 
-每一份的出處在它自己夾裡的 `map.md`（12-15 起，見「一個介面一夾」）；agent 的大了，是 [agent/map/](agent/map/README.md)（照條號分在同夾四檔），擴充 goal、compact、tools-call、as-kernel 沒有自己的夾，出處併在 `agent/map/04-出處-擴充.md`；user、tool-shell 已拿掉，依據在 [other/README.md](other/README.md)。頂層 [map/](map/README.md) 只剩凍結的 `history/`。
+user、tool-shell 已拿掉，依據在 [other/README.md](other/README.md)。
 
 ## 誰需要誰
 
@@ -160,7 +157,7 @@ kernel、tooldef ← 安裝佈局
 基礎通用規範、請求規範 ← aos指令（工具包）
 ```
 
-有幾對是互相需要的：請求規範與 proc、proc 與 kernel、agent 本體主線與 agent・原始碼、agent 本體主線與 timer、agent 本體主線與 mail（另外 proc → agent・原始碼 → kernel → proc 繞成一圈）。這是照條文實際用到的照實列的，沒有為了不成圈而少列（使用者第 214 段第 1 題）。「需要」只列條文裡直接用到的；只是舉例、拿來比、提醒、說明出處的引用不列，每個檔列了誰、沒列誰各因為哪一條，在那個介面的出處表（`map.md`）的「檔頭的需要」一節。
+有幾對是互相需要的：請求規範與 proc、proc 與 kernel、agent 本體主線與 agent・原始碼、agent 本體主線與 timer、agent 本體主線與 mail（另外 proc → agent・原始碼 → kernel → proc 繞成一圈）。這是照條文實際用到的照實列的，沒有為了不成圈而少列（使用者第 214 段第 1 題）。「需要」只列條文裡直接用到的；只是舉例、拿來比、提醒、說明出處的引用不列。
 
 ## 跟 UA 的關係
 

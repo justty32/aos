@@ -3,7 +3,7 @@
 # $AOS_HOME laid out as proto9/iface/other/home/README.md says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md,
-# the specs in iface/ (proto9/iface without the maps: map/ folders and map.md files) and the start/stop commands aos-boot, aos-shutdown
+# the specs in iface/ (a copy of proto9/iface) and the start/stop commands aos-boot, aos-shutdown
 # (from proto9/aos, in lib/aos/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
 # Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
@@ -166,10 +166,8 @@ ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 for c in aos-boot aos-shutdown aos-mount; do ln -s "../lib/aos/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
 # doc/: agent.md (what an agent reads first; the system text points here). iface/: the specs as they are in the repo's
-# proto9/iface, without the maps (every map/ folder and map.md file: where each rule came from), so an agent reads the
-# version it runs, with no network.
+# proto9/iface, so an agent reads the version it runs, with no network.
 cp "$IN/agent.md" "$D/doc/agent.md" && cp -a "$REPO/proto9/iface" "$D/iface" \
-  && find "$D/iface" -name map -type d -prune -exec rm -rf {} + && find "$D/iface" -name map.md -type f -delete \
   || die "copy doc and iface failed"
 
 # doc/installed-from: what this tree was installed from (see the usage above)

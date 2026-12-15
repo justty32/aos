@@ -73,20 +73,19 @@ def _needs_row(m, rep, path, n, s, cell):
 
 
 def _copies(m, rep):
-    """Any '<name> x.y.z' in the folder (outside map/history/, the headers and the README tables) that is not the current version."""
+    """Any '<name> x.y.z' in the folder (outside the headers and the README tables) that is not the current version."""
     alias = m.alias_regex()
     if not alias:
         return
     rx = re.compile(r"(?<![A-Za-z0-9_\-./])(" + alias + r")\s?(" + VER + r")(?![\d.])", re.I)
     heads = {(s.entry, s.head_line) for s in m.specs.values()}
     for d, ds, fs in os.walk(m.root):
-        ds[:] = sorted(x for x in ds if not (os.path.relpath(os.path.join(d, x), m.root) == os.path.join("map", "history")))
+        ds.sort()
         for f in sorted(fs):
             if not f.endswith(".md"):
                 continue
             path = os.path.join(d, f)
             rel = os.path.relpath(path, m.root)
-            in_map = rel.startswith("map" + os.sep) or rel in m.folder_maps
             for n, t, fence in lines(path):
                 if fence or (rel, n) in heads or (rel in TABLE_FILES and cells(t) is not None):
                     continue
@@ -102,8 +101,6 @@ def _copies(m, rep):
                         continue
                     if mt.group(2) != s.version:
                         rep.add("versions.stale-copy", path, n, "%r: %s is %s now (header %s:%d)" % (mt.group(0), s.id, s.version, s.entry, s.head_line))
-                    elif in_map:
-                        rep.add("map.copies-version", path, n, "%r copies the version of %s; the map should point at the header (%s) instead" % (mt.group(0), s.id, s.entry))
 
 
 def check_needs(m, rep):

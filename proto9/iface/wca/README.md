@@ -1,4 +1,4 @@
-這份是 aos wca agent 規範的現在全文：wca＝webchat agent，一隻腦在網頁聊天頁面上的agent，承繼agent規範，把webchat proc上的一段對話當llm接口用；出處看 [map/wca.md](map.md)。
+這份是 aos wca agent 規範的現在全文：wca＝webchat agent，一隻腦在網頁聊天頁面上的agent，承繼agent規範，把webchat proc上的一段對話當llm接口用。
 
 aos wca agent 0.4.3（需要 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0、擴充通用規範 ≥ 0.11.0、agent・執行中的本體 ≥ 0.2.0、proc ≥ 0.2.0、llm介面 ≥ 0.3.0、webchat介面 ≥ 0.2.0；擴充 compact ≥ 0.1.0、llm-self ≥ 0.1.0；另一份，專門給wca，領域爲wca；承繼agent規範，第一版：把webchat proc上的一段對話當llm接口用）：
     這是一隻腦在網頁聊天頁面上的agent：它問模型，就是往一隻webchat proc（W）上自己的那一段對話送一句、等頁面答完。

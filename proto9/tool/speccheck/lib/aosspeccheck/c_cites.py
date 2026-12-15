@@ -28,12 +28,11 @@ class Finder:
         return sorted(out, key=lambda x: x[0])
 
 
-def scan_files(scan, root, extra_skip=()):
+def scan_files(scan, extra_skip=()):
     here = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    history = os.path.realpath(os.path.join(root, "map", "history"))
     for d, ds, fs in os.walk(scan):
         ds[:] = sorted(x for x in ds if x not in SKIP_DIRS and not x.startswith("scratch")
-                       and os.path.realpath(os.path.join(d, x)) not in (here, history)
+                       and os.path.realpath(os.path.join(d, x)) != here
                        and not any(fnmatch.fnmatch(os.path.relpath(os.path.join(d, x), scan), g) for g in extra_skip))
         for f in sorted(fs):
             p = os.path.join(d, f)
@@ -56,8 +55,7 @@ def check(m, rep, scan, extra_skip=()):
     """Returns (files read, citations found)."""
     fd = Finder(m)
     files = found = 0
-    mapdir = os.path.realpath(os.path.join(m.root, "map")) + os.sep
-    for p in scan_files(scan, m.root, extra_skip):
+    for p in scan_files(scan, extra_skip):
         try:
             text = open(p, encoding="utf-8", errors="replace").read()
         except OSError:
@@ -69,16 +67,16 @@ def check(m, rep, scan, extra_skip=()):
             if "條" not in t and "rule" not in t.lower():
                 continue
             for _, _, kind, mt in fd.find(t):
-                found += one(m, rep, p, n, kind, mt, citing, rp.startswith(mapdir) or citing in m.folder_maps)
+                found += one(m, rep, p, n, kind, mt, citing)
     return files, found
 
 
-def one(m, rep, p, n, kind, mt, citing, in_map=False):
-    """Check one citation; 1 when it counts as a citation of a spec here, else 0. In map/ (which records where rules came from) every problem is a warning."""
+def one(m, rep, p, n, kind, mt, citing):
+    """Check one citation; 1 when it counts as a citation of a spec here, else 0."""
     said = mt.group(0).strip()
 
     def add(code, msg, warning=False):
-        rep.add(code, p, n, "%r: %s" % (said, msg), warning=warning or in_map)
+        rep.add(code, p, n, "%r: %s" % (said, msg), warning=warning)
     if kind == "legacy":
         add("citations.legacy-number", "numbering from before %s was split into parts; cite the current rule" % mt.group("name"), True)
         return 1
