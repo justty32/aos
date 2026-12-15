@@ -119,8 +119,9 @@ class Timers(TimerCmds):
         with self.cv:
             cwd = self.cwd
         argv = [t['target']] + list(t['argv'])
+        ns = {}      # could not be started: why (ours, not the target's output, so it may go in the log: timer rule 7)
         rc, out = L.run_capture(t['target'], list(t['argv']), base64.b64decode(t['stdin']), timeout=t['timeout'], cancel=self.quit,
-                                env=env, cwd=cwd if os.path.isdir(cwd) else None)
+                                env=env, cwd=cwd if os.path.isdir(cwd) else None, nostart=ns)
         with self.cv:
             self.running.discard(name)
             if name in self.timers:
@@ -129,7 +130,8 @@ class Timers(TimerCmds):
             return
         self.save()
         if rc != 0:      # timer rule 6: not tried again; the event timer_failed through emit, a line in the log
-            why = f'timed out after {t["timeout"]:g} s' if rc == 124 else f'exit {rc}'
+            why = (f'timed out after {t["timeout"]:g} s' if rc == 124 else
+                   f'exit {rc}, could not be started: {L.one_line(ns["why"], 300)}' if ns.get('why') else f'exit {rc}')
             log(f'{name} failed ({why}): {" ".join(argv)}')
             lines = out.rstrip('\n').splitlines()[-TAIL:]
             self.send({'emit': 'timer_failed', 'data': {'agent': self.X, 'name': name, 'target': ' '.join(argv),
