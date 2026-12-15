@@ -7,8 +7,9 @@
 - **名字定案**（[05-名字表](03-三個等級/05-名字表.md)）：附加功能只有 `image`、範本 `src/fsm-text`／`fsm-image`／`fsm-image-gen`、`oaimedia.py`、`oaicli.py`、`iface/agent/image.md`；三支 llm 的名字 `litellm-text`／`litellm-image`／`litellm-image-gen`，**擺法待重排後確認**。
 - **使用者不接受範本寫死模型名，定了走 llm kernel**（逐字：「寫死模型名？」「乾，怎麼會這樣呢？這兩種做法我都不喜歡」「對，走 llm kernel，派人去查實再重排」）：範本改指 llm kernel 的 preset、模型名只在 llm kernel 的設定。正在查實三點——agent 指向 llm kernel 的寫法、圖經 llm kernel 通不通、三支 llm 與 llm kernel 的關係——查完重排「三支 llm 怎麼擺、範本的 `agent/llm` 那行、`$AOS_HOME` 清單、施工步驟」（各處已加「待重排」註）。
 - **他排的框架（原話第 714～718 段）**：llm 呼叫是函數、介面規範是它的宣告，分三版（純文字 → 看圖 → 生圖）；每版兩條路——fsm 自己 exec 直接對接 OpenAI API 的（`model` 給真模型名）、走 `aos req` 找 llm kernel（`model` 給能力名，真名只寫在 llm kernel 一處，硬要求）；另加「llm kernel規範裡面，新增一個用法，用於列出有哪些模型可用。」。查實在 [05-查實-llm-kernel](05-查實-llm-kernel.md)。
-- **照他的框架重排完（[06-重排-介面三版](06-重排-介面三版.md)），待審**：llm 介面一個檔分三版（0.4.0 純文字／0.5.0 看圖／0.6.0 生圖），`--model` 進宣告；直連每版一支、llm kernel 一支；能力名登記成 llm kernel 的模型名字；`llm models` 多印會什麼與 `-j`；出廠三個範本只寫能力名，llm kernel 的位置從 `AOS_LLM_KERNEL` 來。
-- **等他說三件**（審過才帶給他）：`AOS_LLM_KERNEL` 當整棵樹預設的 llm kernel、走 exec 的不出廠範本、`$AOS_HOME` 清單。
+- **照他的框架重排完（[06-重排-介面三版](06-重排-介面三版.md)），內部審過（[07](07-審查-介面三版.md)，必修 9 條已改）**：llm 介面一個檔分三節（純文字／看圖／生圖），`--model` 進宣告；直連三支 `openai-text`／`openai-image`／`openai-image-gen`、llm kernel 一支；能力名登記成 llm kernel 的模型名字；`llm models` 多印會什麼與 `-j`；出廠三個範本只寫能力名，llm kernel 的位置從 `AOS_LLM_KERNEL` 來。外面模型的審查：gpt astra high（08，在跑）、Argon（等 proxy 接通）。
+- **直連那支的名字（他 12-15 的裁示，逐字）**：「litellm？喵的，要是以後換成別的openai api格式怎麼辦？」「你到底懂我意思沒有？litellm ?」窗口重講（直連的對接的是 OpenAI API 格式、體系不認得後面是哪一家）後「好，就是這樣」；再來「litellm 這個字不該出現在設計裡，最多應該作為範例。」→ 06 裡只剩兩處寫明的範例。
+- **等他說兩件**（外面的審查回來後帶給他）：`$AOS_HOME` 清單（加 3 個範本夾、4 個程式檔、1 份條文，減舊的直連程式）；殼設定檔加一行 `AOS_LLM_KERNEL`、由窗口代加。
 - **03 的六步與 01 的任務書作廢**，施工以 06 的五步為準；第一步是「fsm 指 llm kernel、能力名、純文字能跑」。各步任務書還沒寫。
 - **還沒施工**，程式、規範、活樹都沒動。施工排在 home-ref 補丁（`~/.aos/scratch/home-ref-1215/step1.patch`）交件之後；fsm-fix 已交件。舊的三步任務書 [01-計畫/05-任務書](01-計畫/05-任務書.md) 先不要照它派。
 - **要讓使用者知道的**：降成純文字時，模型畫過的圖會跟著 `ext rm image` 沒了（只存在 agent 裡那一份），要留得先抄走。

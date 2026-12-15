@@ -15,7 +15,11 @@
 
 **全部以 [`wf/HANDOFF.md`](../../HANDOFF.md) 最上面那條為準**（15:10 compact 前我寫的：下班前依序要做的 4 件、各線現況、今天學到的）。要點：
 
-- 還在跑的子 agent：fable 寫 `thinking/2026-12/15/gpt-image-1215/06-重排-介面三版*`（16:10 前回）。**compact 後若沒收到它的通知，直接看那個夾有沒有 06 的檔**；回來 → 交件 → 派 opus 審。
+- **15:30 之後在跑的**（compact 後沒收到通知就直接看檔在不在）：
+  - opus 起 fsm（gpt astra、思考 high）審 llm 設計 → `thinking/2026-12/15/gpt-image-1215/08-審查-astra*`（16:20 前回）。他：「弄好設計後開一個fsm astra high幫忙審查，然後再丟給argon審查。」Argon 那一棒等 `proxy-agy`。
+  - fable 新線 `exec-req-1215`（釐清 exec、對 kernel req exec、req 的區別與這套規範怎麼設計）→ `thinking/2026-12/15/exec-req-1215/`（16:20 前回）。
+  - **eca `proxy-agy`**（我照他的話掛的，在 `$AOS_KERNEL` 底下，cwd `~/repo/llm_proxy`，預設帳號）：研究 agy 的登入憑證接進 proxy、讓 Argon 叫得到（不行看 Gemini，參考 pi coding agent）；做完寄信給我。它不是子 agent，換版會停掉它、之後要 `kernel start`。
+- llm 設計現況：06（重排）→ 07（審，必修 9 條）→ 06 改完 `8100bdad0`。直連三支叫 `openai-*`，**體系裡不該出現 `litellm`**（他：「litellm？喵的，要是以後換成別的openai api格式怎麼辦？」「你到底懂我意思沒有？litellm ?」→ 我重講後「好，就是這樣」）。審完要帶給他兩題：`$AOS_HOME` 清單、殼設定檔加一行 `AOS_LLM_KERNEL`（我代加）。
 - timer `wrapup` 16:30 叫我收尾；17:00 前推；之後他貼換版指令；換版後要他叫我，我才套 home-ref 補丁、起 `wca-maigpt`。
 - 他最後一句指令還沒進總結：「llm kernel規範裡面，新增一個用法，用於列出有哪些模型可用。」（已轉給重排的那隻）。
 - 交件：`wf/tools/commit-request submit --line <線> --files … --msg-file … </dev/null`；檔名有中文時用 `git -c core.quotepath=false ls-files -m -o --exclude-standard -- <夾>` 取清單。
