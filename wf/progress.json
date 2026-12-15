@@ -271,6 +271,17 @@
         "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
       ],
       "since": "2026-12-15"
+    },
+    "iface-rewrite": {
+      "title": "proto9/iface 整個重寫（他說之後找時間）",
+      "status": "open",
+      "flow": "",
+      "what": "他 12-15 16:47：「幫我記一筆：之後要找時間把iface整個重寫。」同一段他先叫一隻 sonnet 審 proto9/iface 底下所有超過 8 KB 的檔（報告在 thinking/2026-12/15/iface-8kb-1215/）。重寫的範圍、寫法、什麼時候做他都還沒說。",
+      "next": "他提起時再排；先把 sonnet 那份報告當材料。在那之前改條文照舊（條號不動、版號照記）。",
+      "see": [
+        "[iface-8kb-1215](../thinking/2026-12/15/iface-8kb-1215/README.md)"
+      ],
+      "since": "2026-12-15"
     }
   }
 }
