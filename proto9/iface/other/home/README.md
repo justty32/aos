@@ -1,6 +1,6 @@
 這份是 aos 安裝佈局（$AOS_HOME）現在的全文。
 
-aos安裝佈局（$AOS_HOME）0.4.0（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.0；照sudo apt裝完的樣子；不是基礎操作或請求上的規範）：
+aos安裝佈局（$AOS_HOME）0.5.0（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.0；照sudo apt裝完的樣子；不是基礎操作或請求上的規範）：
 
 ## env
 
@@ -13,7 +13,7 @@ aos安裝佈局（$AOS_HOME）0.4.0（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.
         工具、介面檔要用的程式庫放 $AOS_HOME/lib/<名>/；怎麼找是實作。
     4.$AOS_HOME/src/：出廠的原始碼（定義），例如 src/agent。
     5.$AOS_HOME/tool/：出廠的工具包，一包一個夾：tool/<包>/<工具>/（每支合tooldef介面）。
-    6.$AOS_HOME/iface/：介面定義（例如 iface/tooldef、iface/tools）。
+    6.$AOS_HOME/iface/：介面定義，就是 aos 各領域規範的全文：第一層一個節點介面一夾（例如 iface/agent），其餘在 iface/other（例如 iface/other/tooldef）；不帶每一條的出處。
     7.$AOS_HOME/doc/：文件。
     8.$AOS_HOME/bin/ 只放人會打的指令，可以是連結；程式本身與程式庫放 lib/。
     9.kernel是指令，放bin/；src/放能被kernel exec起的原始碼夾，例如 src/agent。

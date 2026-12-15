@@ -17,7 +17,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 | 第3條 | v0.1.0 $AOS_HOME/lib/ | 第二行（lib/<名>/）是使用者第 250 段（洞 160、162） |
 | 第4條 | v0.1.0 $AOS_HOME/src/ | 例子照 v0.1.1 第3條改（拿掉 src/kernel） |
 | 第5條 | v0.1.0 $AOS_HOME/tool/ | |
-| 第6條 | v0.1.0 $AOS_HOME/iface/ | 例子跟著第 342 段③甲：`iface/tool` 靠的程式庫照③甲進了 archive，`iface/tool` 一起搬到 `proto9/archive/iface/`（`4d8656f1e`）；例子換成還在的 `iface/tooldef`、`iface/tools` |
+| 第6條 | v0.1.0 $AOS_HOME/iface/ | 例子跟著第 342 段③甲：`iface/tool` 靠的程式庫照③甲進了 archive，`iface/tool` 一起搬到 `proto9/archive/iface/`（`4d8656f1e`）；例子換成還在的 `iface/tooldef`、`iface/tools`。12-15 改成現況（0.5.0）：規範全文整棵裝成 `iface/`，不再放 `doc/spec/`；第一層一個節點介面一夾、其餘在 `iface/other/`，不帶出處表（使用者 12-15「只留iface/。將命名統一為iface。」、選項框「repo 也改：proto9/spec/aos → proto9/iface」；`iface/` 第一層 7 夾加 README 的表他選「可以，照這樣」；線 spec-tidy-1215） |
 | 第7條 | v0.1.0 $AOS_HOME/doc/ | |
 | 第8條 | v0.1.1 第2條 bin/ 只放人會打的指令 | |
 | 第9條 | v0.1.1 第3條 kernel是指令，放bin/ | 最後一句不搬，意思改進第4條 |
@@ -33,7 +33,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 - 列了誰、因為哪一條（兩個都拿不準、偏列）：
   - tooldef：第5條「$AOS_HOME/tool/：出廠的工具包，一包一個夾：tool/<包>/<工具>/（每支合tooldef介面）」。
   - kernel：第9條「src/放能被kernel exec起的原始碼夾」；第1條「kernel exec照env往下傳」。
-- 沒列的引用：沒有別的。第2、6條提到的 iface-check、iface/tooldef、iface/tools 是指令名、夾名的例子。
+- 沒列的引用：沒有別的。第2、6條提到的 iface-check、iface/agent、iface/other/tooldef 是指令名、夾名的例子。
 - 拿不準：這份自己寫「不是呼叫格式上的規範」（0.3.2 起寫成「不是基礎操作或請求上的規範」），講的是裝完的佈局；第5、9條是「放什麼」的要求，要照 tooldef、kernel 才判得出一個東西該不該放進那個夾，所以照「偏列」列了。把這兩條當成說明、照舊不列，也說得通。
 
 ## 還開著的
