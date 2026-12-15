@@ -2,13 +2,13 @@
 
 ## Done when
 
-- proto9：`install` 退 0（12-14 起沒有測試，使用者第 679 段），`aos-boot ~/aos9/run/root` 印 `up:`。
+- proto9：`install` 退 0（12-14 起沒有測試，使用者第 679 段），`aos-boot <根>` 印 `up:`（根見下）。
 - proto8：照「流程」走完，[testing「proto8」](../testing/01-驗證表與proto9及proto8.md#proto8)的建置指令（`python3 install.py`）回傳 0，`proto8/bin/` 底下有 9 支 C++ 執行檔。
 - 要使用者親自做的（帳號、授權、金鑰）各當場問，或由窗口 main/main、alt/main 寄一封到他的信箱（只有這兩個窗口可以寄，第 440 段；見 [common/user.md](../common/user.md)；進度記在 [progress.json](../../progress.json)、標「等使用者」）。
 
 ## proto9：裝、起停、換版（現在跑的）
 
-指令照 [proto9/install/README](../../../proto9/install/README.md)。proto9 是 Python 與 sh，不用建；用安裝程式整棵複製成一個 `$AOS_HOME`，裝完不靠 repo。
+指令照 [proto9/install/README](../../../proto9/install/README.md)。proto9 是 Python 與 sh，不用建；用安裝程式整棵複製成一個 `$AOS_HOME`，裝完不靠 repo。下面用公司的路徑；活樹那個夾放哪都可以（使用者 12-15 晚（家機）：「放哪都沒差。」），家機是 `~/aos/home`、根 `~/aos/run`。
 
 ```sh
 cd ~/repo/aos
@@ -19,6 +19,6 @@ aos-shutdown ~/aos9/run/root     # 停；agent 記成 sleeping
 ```
 
 - 換版：`aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R`（一定裝回同一個路徑；退回＝拿舊 commit 再裝一次）。
-- 跑起來的東西（kernel 的根、對話、信、log）在 `~/aos9/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，見 手冊第 0 節 `~/aos9/persist/company/handbook/README.md`。
-- 家機的殼設定（`~/.zshrc`）只設 `AOS_HOME`、把 `aos` 包成函式，沒把 `$AOS_HOME/bin` 放進 PATH，所以要打全路徑 `$AOS_HOME/bin/aos-boot`。家機還沒換：那台仍是 `~/aos9/home` 連到 `home-<日期>`、用它 home 裡的 `aos9-up`／`aos9-down`，等使用者回家換。
+- 跑起來的東西（kernel 的根、對話、信、log）在活樹的 `run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，見 手冊第 0 節 `~/aos9/persist/company/handbook/README.md`。
+- 家機：12-15 晚換成新佈局，活樹 `~/aos`（home、run、mnt、mnt.ctl；root kernel 底下 repo-aos、它底下 main；沒有 persist、user 信箱）。殼設定（`~/.zshrc`）設 `AOS_HOME`，`aos`、`aos-boot`、`aos-shutdown`、`aos-mount` 是 alias（後三個帶好 `~/aos/run`），沒把 `$AOS_HOME/bin` 放進 PATH。
 - 公司那台：`~/aos9` 只起 `root` 一個 kernel；細節見 [cmain/03-1214實況](../../ws/cmain/03-1214實況.md)。

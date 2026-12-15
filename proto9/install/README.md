@@ -11,6 +11,8 @@ proto9/install/install ~/aos9/home                  # 目的夾要不存在或�
 export AOS_HOME=~/aos9/home PATH=~/aos9/home/bin:$PATH   # 寫進殼設定，安裝程式不碰
 ```
 
+例子用 `~/aos9`；活樹那個夾放哪都可以（使用者 12-15 晚（家機）：「放哪都沒差。」），家機放 `~/aos`、根是 `~/aos/run`。
+
 全部用複製的，裝完 repo 拿掉也能跑。`--commit 雜湊` 只是記下來源；來源寫在 `doc/installed-from`。
 
 ## 裝出什麼
