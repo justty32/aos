@@ -69,7 +69,7 @@ def check(m, rep, scan, extra_skip=()):
             if "條" not in t and "rule" not in t.lower():
                 continue
             for _, _, kind, mt in fd.find(t):
-                found += one(m, rep, p, n, kind, mt, citing, rp.startswith(mapdir))
+                found += one(m, rep, p, n, kind, mt, citing, rp.startswith(mapdir) or citing in m.folder_maps)
     return files, found
 
 

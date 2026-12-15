@@ -7,6 +7,7 @@ from .text import VER, ZH_NUMS, expand, lines, sections
 HEAD_RE = re.compile(r"^aos(?P<sp>\s?)(?P<name>.+?)\s?(?P<ver>" + VER + r")(?:（(?P<paren>.*)）)?\s*[：:]?\s*$")
 REMOVED_RE = re.compile(r"^aos(?P<sp>\s?)(?P<name>.+?)（已拿掉；最後一版是\s?(?P<ver>" + VER + r")）")
 HEAD_LINES = 15
+MAP_FILE = "map.md"          # a spec folder's own map (where each rule came from): not a spec, not a part
 RULE_RE = r"^(?P<indent> +)(?P<n>\d+)\.(?!\d)"
 REMOVED_MARK = "（已拿掉"
 REMOVED_SECTION = "已拿掉的條"
@@ -103,6 +104,7 @@ class Model:
         self.root = os.path.abspath(root)
         self.rule_re = re.compile(rule_re)
         self.specs, self.units = {}, {}
+        self.folder_maps = {}    # relpath of <folder>/map.md -> id of the spec whose folder it is in (None: no spec there)
         self.alias = {}          # norm(name) -> (kind, target, note); kind alias|old
         self.alias_raw = {}      # norm(name) -> the name as written (for the regex)
         self.unit_of_file = {}   # relpath -> unit id
@@ -142,7 +144,7 @@ class Model:
     def _find(self, d=""):
         """Every .md at the top (not README.md) is a spec, and so is <name>/README.md of a folder at the top (a
         subdomain, id <name>); deeper, an .md with its own header is a spec (id the file name) and so is a <name>/README.md
-        with its own header (id <name>); an .md without one is a part of its folder's README.md. map/ is no spec."""
+        with its own header (id <name>); an .md without one is a part of its folder's README.md. map/ and a folder's map.md are no spec."""
         full = os.path.join(self.root, d)
         owner = None
         names = sorted(os.listdir(full))
@@ -158,6 +160,9 @@ class Model:
                     subdirs.append(rel)
                 continue
             if not f.endswith(".md") or f == "README.md":
+                continue
+            if d and f == MAP_FILE:
+                self.folder_maps[rel] = owner.id if owner is not None else None
                 continue
             if not d or self._has_header(rel):
                 self._add_spec(f[:-3], rel)

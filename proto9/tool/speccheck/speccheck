@@ -15,8 +15,9 @@ categories (all by default; --only and --warn take a comma list of categories or
   numbering  the rules ('N.' at the rule indent) of each spec run 1, 2, 3 ...; a missing number must be
              listed as removed; a number twice is an error unless allow-dup.tsv lists it; a part's first
              line ('第a～b條') says what it holds
-  map        map/<spec>.md keys its 每條的出處 section by current rule numbers; nothing laid out by old
-             versions outside map/history/; map/history/ files say 凍結 at the top; warnings unless --strict
+  map        map/<spec>.md, or map.md in the spec's own folder, keys its 每條的出處 section by current
+             rule numbers; nothing laid out by old versions outside map/history/; map/history/ files
+             say 凍結 at the top; warnings unless --strict
   citations  '<spec> rule N', '<spec> 第N條', '<spec> x.y.z rule N', old names ('call rule N', '呼叫第N條')
              in the scan folder (programs, tests, docs, specs; not archive/, user-advice/, aos-原話,
              out.txt, scratch, map/history/): the rule must be there and not removed; an old version,

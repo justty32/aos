@@ -86,7 +86,7 @@ def _copies(m, rep):
                 continue
             path = os.path.join(d, f)
             rel = os.path.relpath(path, m.root)
-            in_map = rel.startswith("map" + os.sep)
+            in_map = rel.startswith("map" + os.sep) or rel in m.folder_maps
             for n, t, fence in lines(path):
                 if fence or (rel, n) in heads or (rel in TABLE_FILES and cells(t) is not None):
                     continue

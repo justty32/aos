@@ -1,8 +1,9 @@
-"""map: map/<spec>.md (map/<spec>/ with its README.md for a spec in parts, map/ext-<short>.md for an extension; <spec> is the file name, wherever the spec sits) keys its 每條的出處 section by current rule numbers only; no section, file name or table is laid out by old versions (those go to map/history/); every map/history/ file says 凍結 at its top. Warnings unless --strict."""
+"""map: map/<spec>.md (map/<spec>/ with its README.md for a spec in parts, map/ext-<short>.md for an extension; <spec> is the file name, wherever the spec sits), or <folder>/map.md next to the spec's README.md, keys its 每條的出處 section by current rule numbers only; no section, file name or table is laid out by old versions (those go to map/history/); every map/history/ file says 凍結 at its top. Warnings unless --strict."""
 import os
 import re
 
 from .c_cites import Finder
+from .model import MAP_FILE
 from .text import ZH_NUMS, expand_marked, lines, sections, tables
 
 SOURCE_SECTION = re.compile(r"每一?條的出處")
@@ -20,10 +21,12 @@ def map_files(m):
         for f in sorted(fs):
             if f.endswith(".md"):
                 out.append(os.path.relpath(os.path.join(d, f), m.root))
-    return out
+    return out + sorted(m.folder_maps)
 
 
 def spec_of_map(m, rel):
+    if rel in m.folder_maps:
+        return m.folder_maps[rel] or False
     parts = rel.split(os.sep)[1:]
     if parts[0] == "history" or parts == ["README.md"]:
         return None
@@ -41,7 +44,7 @@ def check(m, rep):
     for rel in map_files(m):
         path = m.abspath(rel)
         lns = lines(path)
-        if rel.split(os.sep)[1] == "history":
+        if rel.split(os.sep)[0] == "map" and rel.split(os.sep)[1] == "history":
             top = " ".join(t for _, t, _ in lns[:6])
             if FROZEN not in top:
                 rep.add("map.history-not-frozen", path, 1, "a map/history/ file must say %s in its first lines" % FROZEN)
@@ -50,7 +53,7 @@ def check(m, rep):
         if sid is None:
             continue
         if sid is False:
-            rep.add("map.orphan", path, 1, "no spec matches this map file (want map/<spec>.md, map/<spec>/, or map/ext-<short>.md)")
+            rep.add("map.orphan", path, 1, "no spec matches this map file (want map/<spec>.md, map/<spec>/, map/ext-<short>.md, or <folder>/map.md)")
             continue
         has_section.setdefault(sid, False)
         if OLD_AXIS.search(os.path.basename(rel)):
@@ -73,7 +76,9 @@ def check(m, rep):
 
 
 def _main_map(m, sid):
-    for cand in ("map/%s.md" % sid, "map/%s/README.md" % sid, "map/ext-%s.md" % sid):
+    entry = m.specs[sid].entry
+    near = os.path.join(os.path.dirname(entry), MAP_FILE) if os.path.basename(entry) == "README.md" else None
+    for cand in ((near,) if near else ()) + ("map/%s.md" % sid, "map/%s/README.md" % sid, "map/ext-%s.md" % sid):
         if os.path.isfile(m.abspath(cand)):
             return cand
     return "map/%s" % sid
