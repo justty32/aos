@@ -23,3 +23,4 @@
 | [experiments-audit-1215](experiments-audit-1215/README.md) | 唯讀盤點 experiments/agent-1207：亂在「長太快沒收」不是結構壞；離轉正約 7～10 隻 opus 的工。使用者定「照建議分兩段做」、六題都按推薦 |
 | [eca-agy-1215](eca-agy-1215/README.md) | 把 agy（Antigravity CLI）做成一隻 eca，走它自己的 ACP；問答、記上一句、寄收信、被打斷都驗過，不支援畫面。程式已進 main（0eb4ba8c3），換版後要在活樹起一隻 |
 | [experiments-tidy-1215](experiments-tidy-1215/README.md) | experiments 六題裡三題的刪除，在暫存區做成補丁、待審、沒進 main：只刪了三組測試樣本（8 檔）；那支假 llm 查到另一個工具的功能與範例在用它、沒刪，要問他；舊送信端相容分支要連另一個檔一起改，明天做 |
+| [persist-move-1215](persist-move-1215/README.md) | 網頁聊天那隻 proc 的原始碼夾從 ~/ 搬進 ~/aos9/persist/src/ 的步驟單（他：「不要在~/底下亂放東西」「也搬進persist，換版後一起做」）：5 步、不停樹；全是讀程式推的，沒實跑過 |
