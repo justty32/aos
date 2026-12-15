@@ -262,15 +262,14 @@
       "since": "2026-12-15"
     },
     "iface-rewrite": {
-      "title": "proto9/iface 整個重寫：開了 proto9/spec-new，base 與 base/iface 的搬法規劃好、審過，等施工",
+      "title": "proto9/iface 整個重寫：spec-new 開了，base 與 base/iface 已搬進去（新夾是正本），其餘等他排",
       "status": "open",
       "flow": "",
-      "what": "他 12-15 16:47：「幫我記一筆：之後要找時間把iface整個重寫。」12-15 晚家機定了新資料夾結構（iface夾結構-1215）：一份規範四塊 簡介→主線→支線→細項。接著他要開 proto9/spec-new（readme.md、structure.md，檔名小寫，22f1c41c4）。再來他要 fable 規劃 base/（aoslua、aosm、plan9 那套＝現行基礎通用規範）與 base/iface/（現行介面通用規範，算 base 的子領域）：spec-new-base-1215，opus 審 12 改完可過；純搬家，條文只把舊「主線」換「系列」。他答兩題「兩題都按推薦」：手寫概念跟操作對不上的 7 處原樣搬、清單給他看（06）；.aosm 收進 base，排在擴充通用規範搬進 spec-new 之後。",
-      "next": "施工照 spec-new-base-1215/13-施工清單（8 步，前 6 步一個 commit；新夾即正本、舊夾凍結）；施工前問他。換夾那天先改 speccheck（不認小寫 readme.md）與安裝佈局第16條。",
+      "what": "12-15 晚家機：開 proto9/spec-new（readme.md、structure.md、writing.md，檔名小寫）；writing.md 定寫法：大白話、只寫結論、不放原話與出處、markdown 標題不編號、連結只連同夾與上下一層、別的規範寫 aos規範/<路徑>。map.md 整套刪了（1cd15ebb8）。base（基礎通用規範 0.6.1）與 base/iface（介面通用規範 0.3.3，base 的子領域）照新寫法重寫搬進去，意思不動，opus 審 15 必修 2 條已修；舊夾兩份入口標凍結。給他看：他手寫概念跟操作對不上的 7 處（spec-new-base-1215/06；他答原樣搬、記下等他修）。",
+      "next": "其餘 iface 照同法一份份搬（他提起再排）；.aosm 收進 base 排在擴充通用規範搬進來之後。install、speccheck 還讀舊夾：改新夾不會生效、裝好的樹看到的是舊版；換夾那天先改 speccheck（不認小寫 readme.md、引用改成標題名）與安裝佈局第16條。",
       "see": [
         "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
-        "[iface夾結構-1215](../thinking/2026-12/15/iface夾結構-1215/README.md)",
-        "[iface-8kb-1215](../thinking/2026-12/15/iface-8kb-1215/README.md)"
+        "[iface夾結構-1215](../thinking/2026-12/15/iface夾結構-1215/README.md)"
       ],
       "since": "2026-12-15"
     }
