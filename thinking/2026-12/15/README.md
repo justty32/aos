@@ -29,3 +29,4 @@
 | [spec-new-base-1215](spec-new-base-1215/README.md) | 晚上家機：開 proto9/spec-new（readme、structure、writing 寫法）；map.md 退場；base（aoslua、aosm、plan9）與 base/iface 照新寫法重寫搬進 spec-new，opus 審 12、15 過；舊夾凍結 |
 | [spec-new-req-1215](spec-new-req-1215/README.md) | 晚上家機：請求規範搬進 spec-new/base/req（收請求從 iface 移來、支線 callable、top），opus 審 03 必修 2 條已改；同輪的 domain.md 領域與 "meta" 兩題他裁 |
 | [spec-new-ext-home-hook-1215](spec-new-ext-home-hook-1215/README.md) | 晚上家機：ext（舊 ext-common）、hook、home 搬進 spec-new/base；順序 base → iface → req → ext → hook → home |
+| [spec-new-proc-kernel-1215](spec-new-proc-kernel-1215/README.md) | 晚上家機：proc 與 kernel 搬進 spec-new/proc、proc/kernel，把互相需要的共通部分抽到 proc |

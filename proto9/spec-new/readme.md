@@ -1,4 +1,4 @@
-這夾（spec-new）是新的規範夾：裡面的規範照 structure.md 擺、照 writing.md 寫；base 與它底下的 iface、req、ext、hook、home 已經搬進來，其餘還沒搬。
+這夾（spec-new）是新的規範夾：裡面的規範照 structure.md 擺、照 writing.md 寫；base（與它底下的 iface、req、ext、hook、home）、proc（與它底下的 kernel）已經搬進來，其餘還沒搬。
 
 # spec-new
 
@@ -21,3 +21,4 @@
 | [structure.md](structure.md) | 這夾裡的規範怎麼擺 |
 | [writing.md](writing.md) | 這夾裡的規範怎麼寫 |
 | [base/](base/readme.md) | 基礎通用規範；底下的子領域依序是 iface、req、ext、hook、home |
+| [proc/](proc/readme.md) | proc 規範：跑著的東西共通要答的呼叫；底下的子領域是 kernel |
