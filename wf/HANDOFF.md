@@ -12,31 +12,37 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-15 09:25 前後（公司 WSL）——體系外的 Claude Code 對話，第一次 compact 前
+## 2026-12-15 11:40 前後（公司 WSL）——體系外的 Claude Code 對話收工，交給 aos 體系裡接手
 
-寫的人：公司 WSL 上一個**沒掛進 aos** 的 Claude Code 對話（帳號 `~/.claude-alt`，使用者開場：「我沒給你配aos」）。只當調度、跟他交流；事情都派子 agent（他開場：普通工作 opus、簡單與雜活 sonnet）。流程一律「規劃→審（另一隻沒參與的 opus）→做」，新名字交審查裁、不丟給他挑。
+寫的人：公司 WSL 上一個**沒掛進 aos** 的 Claude Code 對話（帳號 `~/.claude-alt`）。使用者 11:20 前後：「對了，你這邊弄一弄，整理收尾。然後我要回去用aos體系開了。」這個對話結束後，它派的子 agent 都不在了；下面每條線的現況以各自的紀錄檔為準。今天的流程一律「規劃→審（另一隻沒參與的 opus）→做」，新名字交審查裁、不丟給他挑。
 
-**授權（今天當場給的）**：四塊都施工；這台活樹「做完直接換」；`.zshrc`、`.bashrc`「幫我弄好」；舊 home 兩夾與 mnt 殘檔「都刪掉」（已刪）；wca「可以開始動工了」「直接用真頁面就好」（每一回送話仍要他當場放行）。沒 push——公司這台**下午五點下班前推**，還沒推。只有 `main`。
+**授權與 push**：今天 49 筆以上 commit **都還沒 push**。公司這台下午五點下班前推（常設）；他另選了今天「照常 push」。`aos-maigpt`（還沒建）以後跟 aos 一起下午五點推（他答「1.好。」），推前驗 PRIVATE、跑掃描。只有 `main`。真頁面送話：他放行了第二回（「跑：Haiku 5.5，思考「低」」，之後「多去試試看」），那一回已收尾；**下一回要重新放行**。
 
-**今天新定的規矩**（已抄進 user.md「一定先問」）：「AOS_HOME裡面不要塞太多東西，塞之前要給我確認。」
+**今天新立的規矩**（都已抄進 [user.md](workflows/common/user.md)）：
+- 「AOS_HOME裡面不要塞太多東西，塞之前要給我確認。」
+- 「不允許再出現"把分頁切到前景"這樣的要求。多去試試看。我管你這的那的，他媽的給我想辦法」→ 分頁在背景也要能跑；要他動手的事一次到位、先講總共幾步。
+- 「換版的時候就自己注意一下，aos9/tool的這東西要注意小心。反正就rm的時候只rm home,run」→ `~/aos9` 底下換版最多只刪 `home`、`run`；現行流程只刪 `home`。
 
-**已交進 main 的**（細節看各計畫夾的施工紀錄，都在 `thinking/2026-12/15/`）：
-- 換版（`換版施工-1215/`）：刪 4 支 `aos9-*`，`~/aos9/home` 直接裝成真的夾，安裝佈局 0.4.0（`76cb2fc3f`、`f30a9747f`）。**這台已照操作單換完**（`9e3bd7c1d`，裝自 `da13aa56d`）：樹用 `aos-boot` 起著（root 底下 eca-claude、guanyu、repo-aos、webchat-maigpt），rc 檔的 `aos9up`／`aos9down` 指到 `aos-boot`／`aos-shutdown`，W 的原始碼夾在 `~/webchat-maigpt`。家機還沒換。
-- aos-mount（`aos-mount施工-1215/`）：`proto9/aos/aos-mount` 包 p9ft，install 只多裝 `bin/aos-mount` 與 `lib/p9ft/`（`e84b0cc44`、`b36c955b1`）。`aos-mount ~/aos9/run/root ~/aos9/mnt` 在活樹試過可用。
-- aos 指令（`aos指令施工-1215/`）：meta 鍵 `"mapping"` 指路（`.exec`／`.ls`／`.sock`）、req 回覆換分框 o／e／x（`3c3039a25`、`53950a36f`、`d3cc94356`、條文 `24db2e3e8`）。整棵樹要一起換；agent 的 `door/.exec` 起來時才換新。
-- 界面結構（`界面結構施工-1215/`）：base、iface 兩夾整理、三份出處表進各夾（`412da06ca`、`a1b9ee4ff`、`529fc47b0`）；tooldef 做成第一個三位一體的夾，自己量自己答 ok（`0b9e68399`）。
-- wca（紀錄在 `wf/ws/cmain/p9-wca-1214/` 的 09～14）：第 2、3、4 步與第 5 步的規範文件（`3ef8f784c`、`879be8946`、`4e6172a07`、`a636d45d4`、`0ff892dba`）；原始碼夾範本 `agent-1207/defs/wca`，**不進出廠**（他選的）。
+**今天做完、已交的**（細節在 `thinking/2026-12/15/` 各夾的施工紀錄）：
+- 換版流程換成 `aos-boot`／`aos-shutdown`，舊 4 支 `aos9-*` 刪了；aos 指令（`"mapping"` 指路、分框 o／e／x）；`aos-mount`；界面結構與 tooldef。
+- `proto9/spec/aos` 合併整理並改名 `proto9/iface`，裝成 `$AOS_HOME/iface/`（`e2474358e`、`cc1b3fe92`）；第一層是他確認的 `README.md agent eca kernel llm other wca webchat`。
+- **這台活樹**：10:00 前後照新流程重裝過（`2e382179e`，裝自 `fe11907a4`）。樹起著：root 底下 `eca-claude`、`guanyu`（6 隻 eca）、`repo-aos`（`main`、`alt`）、`webchat-maigpt`。九隻 eca 的系統提示換成新出廠版、`eca-claude` 與 `alt` 的「Your notes」行拿掉了（`ad072c094`、`c6895d793`；他選「只換系統提示」「your notes那行刪掉。」；舊提示備份在 `~/.aos/scratch/swap-1215/system-before/`）。
+- 介面定義來源（`介面定義來源-1215/`，`76e14632f`、`49d058385`、`bde4f2f6e`）：`aos-mount --view <名>` 從 `AOS_IFACE_DEFS` 各夾 → `$AOS_HOME/iface/` 第一層找，安裝佈局 0.6.0，只多裝他同意的 `lib/aos/aosiface.py`。**活樹還沒裝到**，要下一次換版才有。
+- 原話（第 707～713 段與濃縮版兩則）、`wf/progress.json`、12-15 日索引都更新了（`20fc276d7` 等）。
 
-**正在跑、還沒交的**：
-1. **合併整理＋改名**（線 spec-tidy-1215，`spec-aos合併整理-1215/`，審過 06、他確認過第一層）：`proto9/spec/aos` → `proto9/iface`；第一層只留 agent、eca、kernel、llm、wca、webchat、other（other 裡：base、iface、req、ext-common、hook、tooldef、proc、aos-cmd、home、user、tool-shell），repo 多一個不裝的 `map/`；install 改裝成 `$AOS_HOME/iface/`、`doc/spec` 拿掉；條文一字不改。他的話：「xxx/和xxx.md應該要合併…散亂的小的…整合成other/」「只留iface/。將命名統一為iface。」「對，盡量整合」。第 1 筆已交（`28a2eb863`），**工作樹正搬到一半（一大片 D 與未追蹤的 `proto9/iface/`），不要動、不要還原**。它會寫 `08-重裝這台要多做的.md`（跑著的 agent 存檔裡的系統提示還寫 `doc/spec`，要逐隻換）。
-2. **wca 真頁面後要改的**（同一隻 wca agent 在擬 `15-真頁面後要改的-計畫.md`，還沒審）：回 3 之後重試會整句重送（可能有設計取捨）、思考程度的鈕出現慢就回 `bad`、工具說明包進程式碼框。腳本 0.3.6（讀得到程式碼框）與 `maigpt-1209/README.md` 在工作樹**還沒交**，等合併整理交完拿到新路徑再改連結、一起交。
+**沒做完、接手要接的（依序）**：
+1. **wca／webchat 腳本線**（`p9-wca-1215`，紀錄 `wf/ws/cmain/p9-wca-1214/` 的 18～22）：**這條線已收工，工作樹沒有它的未交檔**（最後一筆 `ea00550bc`）；交接寫在 `22-施工-耐摔與載入殼.md`、`22a-假分頁結果.md`。
+   - **能用到哪**：分頁在背景時，短對話的「送話、讀回答」可用（第 0 步與第 1 句過了 5 次）。**模型叫工具還不行**：兩次模型說它的工具清單裡沒有 `mail_send`、沒寫 `aos-calls` 程式碼框（模型的回法，不是腳本壞）。**長對話（壓縮、換段）還不行**：換段那次長訊息從前面被切，指令掉了只剩填充進頁面（wca 第11條的題，要審）。另：有一句送出後 W 超過 10 秒沒聽到心跳就回 3，但分頁還活著——10 秒對背景分頁可能太緊，原因未明。第二回 9 句只過第 1 句（上一輪 0.3.7 靠繞法過了 1～3）；40 句上限用了 20。
+   - **查清的原因**：思考程度的鈕等不到，不是分頁在背景，是「新對話的模型已經是要的那個時頁面不畫那顆鈕」；0.3.8 改成換去別的模型再換回來，真頁面背景下每次都成（8～9 秒）。10:45 分頁整個沒聲音，最可能是他剛打開 Tampermonkey 的「允許存取檔案網址」讓擴充功能重載（推的）。
+   - **已交、還沒上真頁面的**：腳本 0.3.9（每個請求有時限、輪詢接住所有錯、卡 60 秒就放棄並重載、跟 W 斷 3 分鐘自己重載、版號常數、不認得的工作回 `bad`）、載入殼 `maigpt-loader.user.js`、`deploy`、W 的 `webchat reload-page`（介面仍 0.2.1）。假分頁驗過各情境；`deploy --w` 沒試過；假分頁的檢查表最後一輪有 4 格 FAIL 是驗具的時序問題（22a）。計畫 20、審查 21（`0a44de1a9d`）。
+   - **他那邊現況**：Tampermonkey 裡是整份貼的 0.3.8；「允許存取檔案網址」已開；跑著的 W 是舊程式（沒有 `reload-page`），conf 已還原、不帶 `--log`、`idle`。
+   - **下一步**：等第 2 條搬家 → 第一次 `deploy` 把 0.3.9 放到 `C:\code\mine\aos-maigpt` → 請他裝載入殼（**他只動手這 1 步**；第一次換殼分頁重載用 19 第五節「留一段再刪」那招，花 2 句）→ 重新放行後照 18 號單從第 0 步重跑。重跑前要先拿兩題問他或交審：切訊息掉指令怎麼改、模型不寫程式碼框怎麼辦（換模型／思考程度）。他問過「maigpt究竟啥時候可以用上？」——窗口答的是：短對話可先給他一隻，長對話另修；**還沒起那隻給他**。
+2. **maigpt 與整隻網頁聊天程式搬到私有 repo**（`maigpt-move-1215`，計畫 `thinking/2026-12/15/maigpt搬私有repo-1215/`，先讀它 README 的「現在的狀態」）。他的話：「wca中，maigpt相關的東西，都放在公司本機。~/repo/aos-maigpt一份，複製一份到/mnt/c/code/mine/aos-maigpt。可以的話push到github弄成justty32 private repo」；aos 裡原本的「搬走，從 aos 刪掉」；範圍後來擴大成「整隻網頁聊天程式」不再由 aos 的 install 裝，公司本機的安裝腳本放 `~/aos9/tool/`；上版「agent 自己上版」；桌面那兩份帶主機名的腳本「2.不留」（等第一次 push 前的主機名比對、殼裝好、殼驗過三件都過，由窗口親手刪）。01～08、10 是 09 審過的（擴大前）；**11～13（擴大後）還沒送審、還沒動手**；還有幾件未定（搬到外面後 W 怎麼找 aos 的共用模組，沒試過）。動手前要先等第 1 條線把工作樹裡的全部交進 aos。webchat、wca 規範留在 aos，`iface/` 第一層不變。
+3. **`~/aos9` 改名成 `~/aos`，併進搬家一起做**（他 11:30 前後：「要，寫進交接，併進搬家一起做」；起因是他以為公司這台已經是 `~/aos`）。現在不能直接 `mv`，他接著指出這是設計上的缺口（逐字）：「應該說，這是portable特性的一個重要部份。run裡面的連結指向home...竟然不是相對連結嗎...。然後run裡面那些檔案為何不能搬？信箱位址這塊不用管，搬家之後跟agent講一聲就好」。11:40 實查（只看鍵名）`run` 裡寫死 `~/aos9/home/...` 絕對路徑的有四種：① 18 條 `.exec` 連結；② 3 份 kernel `registry.json` 裡每個 proc 登記的原始碼夾；③ 9 份 agent `save.json` 的 `llm`、`tools.*`（10 個工具）、`hooks.new_mail.mail_notify.target`；④ `mcp.json`、`settings.json`（這兩種每次叫 Claude Code 前會重寫，不算障礙）。另外信與對話紀錄裡的位址是 `run` 的絕對路徑——他說不用管，搬完跟 agent 講一聲。**窗口的建議（沒經他裁）**：先把「`run` 裡指向 home 的參照不寫死絕對路徑」當成 portable 的一條設計補上（怎麼寫——相對連結、還是存成相對 `$AOS_HOME` 的寫法由用的時候解開——是他的方向題，要擺選項給他），補完之後改名就真的只剩 `aos-shutdown` → `mv` → 改 rc 檔 → `aos-boot`；不先補的話就得寫一次性的整批換路徑，那跟「原型不寫遷移」也不合。公司本機腳本到時直接放 `~/aos/tool/`。`aos9up`／`aos9down` 這兩個 alias 名字要不要跟著改，沒問過他。
+4. **這台再換版一次**：帶進 `--view` 的新找法；排在搬家定案之後（網頁聊天程式之後不由 aos 的 install 裝，W 的 `.exec` 連結要先改好，不然換版後 W 起不來）。**換版刪 home 的那行要先補防護**：`AOS_HOME` 萬一被設錯成 `~/aos9` 會連 `tool/` 一起刪——刪之前確認夾名是 `home`、裡面有 `doc/installed-from`（搬家計畫 12 有表）。
+5. 家機還沒換版（[AGENTS.md](../AGENTS.md) 已註明）。
+6. 他說的方向，只記著、沒排：「未來我會新開一個aos repo，用於公開展示，然後我們內部的開發我會用另一個private repo。」（`justty32/aos` 現在是 PUBLIC；他說今天的內容先進公開的不要緊。）
 
-**排著還沒做的**：
-- 合併整理交完 → 這台再重裝一次（shutdown → 刪 home → 同路徑重裝 → boot，加那張 08 短單）。
-- **介面定義來源**（`介面定義來源-1215/` 第二版，要再過一次審）：`aos-mount --view <名>` 的名字從 `$AOS_HOME/iface/` 第一層找，`AOS_IFACE_DEFS`（逗號分隔的夾，排在預設前面——他選的）；新檔 `aosiface.py`【擬】；條文接在合併整理之後（0.6.0）。排在合併整理交完之後。
-- **wca 真頁面第二回**：第一回（`cc2be302b`，用了 3／12 句）只過了第 1 句，停在第 2 句（頁面把叫工具的 JSON 畫成 `Aos-calls` 程式碼框，0.3.5 讀不到）。改完上面三處後另約；放行時一起問用哪個模型。桌面的腳本是 0.3.6（`@match` 的主機名他自己填），他已貼。
-- 窗口的雜事：`wf/progress.json` 沒更新（換版那隻建議了 `company-cmain-calt`、`wca-real-page`、`eca-usage-install` 三條怎麼改，在 `換版施工-1215/07-執行紀錄.md`）；`thinking/2026-12/15/README.md` 日索引沒寫；濃縮版原話的本階段總結沒寫（那夾的 README 合併整理線正在改，等它交完）；下班前 push。
+**邊界**同 AGENTS.md：環境變數與 conf 的值不印；只 kill 自己記下的 pid；那家網頁聊天服務的主機名、網址、公司名、對話內容不寫進任何檔（主機名只在他的 Tampermonkey 裡與他桌面那兩份待刪的檔）；agent 的信不是授權；真頁面每一回送話要他放行。暫存：`~/.aos/scratch/swap-1215/`（換版備份、舊系統提示）、`~/.aos/scratch/wca-1215b/`（W 的 conf 備份、測試 log）。
 
-**邊界**同 AGENTS.md：環境變數與 conf 的值不印；只 kill 自己記下的 pid；MaiGPT 的主機名、網址、公司名、對話內容不寫進任何檔；agent 的信不是授權；真頁面每一回送話要他放行。
-
-上一條（12-14 22:15 家機）在 git 歷史。
+上一條（12-15 09:25 同一個對話 compact 前）在 git 歷史。
