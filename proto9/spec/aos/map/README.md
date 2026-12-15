@@ -1,4 +1,4 @@
-這夾放 aos 規範夾每個檔的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、哪個 commit，檔頭「需要」列了誰各因為哪一條，與還開著的拿不準。現行的 map 不記各版改了什麼、字動了哪些（看 git 與 tag）；以前以版號為軸的對照與紀錄凍結在 `history/`（見下面）。不是規範。
+這夾放 aos 規範夾每個檔的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、哪個 commit，檔頭「需要」列了誰各因為哪一條，與還開著的拿不準。現行的 map 不記各版改了什麼、字動了哪些（看 git 與 tag）；以前以版號為軸的對照與紀錄凍結在 `history/`（見下面）。不是規範。base、iface、iface-check 三份 12-15 搬進各自的夾，叫 `map.md`；其餘的還在這夾。
 
 ← [aos 規範夾](../README.md)
 
@@ -11,7 +11,7 @@
 | [kernel.md](kernel.md) | [../kernel.md](../kernel/README.md) |
 | [proc.md](proc.md) | [../proc.md](../proc/README.md) |
 | [agent-src.md](agent-src.md) | [../agent-src.md](../agent-src.md) |
-| [base.md](base.md) | [../base.md](../base/README.md) |
+| [../base/map.md](../base/map.md) | [../base.md](../base/README.md) |
 | [req.md](req.md) | [../req.md](../req.md) |
 | [aos-cmd.md](aos-cmd.md) | [../aos-cmd.md](../aos-cmd.md) |
 | [agent.md](agent/README.md) | [../agent.md](../agent/README.md) |
@@ -25,8 +25,8 @@
 | [wca.md](wca.md) | [../wca.md](../wca.md) |
 | — | [../user.md](../user.md)（已拿掉，沒有出處表；檔裡「人類就是一隻普通的agent…」那句出自第 303、304、307 段） |
 | [llm-kernel.md](llm-kernel.md) | [../llm-kernel.md](../llm-kernel.md) |
-| [iface.md](iface.md) | [../iface.md](../iface/README.md) |
-| [iface-check.md](iface-check.md) | [../iface-check.md](../iface-check.md) |
+| [../iface/map.md](../iface/map.md) | [../iface.md](../iface/README.md) |
+| [../iface/iface-check/map.md](../iface/iface-check/map.md) | [../iface-check.md](../iface/iface-check/README.md) |
 | [home.md](home.md) | [../home.md](../home.md) |
 | [ext-common.md](ext-common.md) | [../ext-common.md](../ext-common.md) |
 | [tool-shell.md](tool-shell.md)（只記拿掉的依據段號） | [../tool-shell.md](../tool-shell.md)（已拿掉，給人用的指令改成 [../aos-cmd.md](../aos-cmd.md)） |

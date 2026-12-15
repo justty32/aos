@@ -1,17 +1,17 @@
-這份是 [iface-check.md](../iface-check.md) 的出處：每一條（以現行條號為鍵）出自 UA 哪版哪條、UA 以後加的句子、檔頭的需要、還開著的拿不準。
-← [iface-check.md](../iface-check.md)｜[map/](README.md)
+這份是 [iface-check](README.md) 的出處：每一條（以現行條號為鍵）出自 UA 哪版哪條、UA 以後加的句子、檔頭的需要、還開著的拿不準。
+← [iface-check](README.md)｜[map/](../../map/README.md)
 
 ## 現行版本
 
-版號與「需要」只寫在 [iface-check.md](../iface-check.md) 檔頭，這裡不抄。
+版號與「需要」只寫在 [iface-check.md](README.md) 檔頭，這裡不抄。
 
 ## 每條的出處
 
-UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261207-aos呼叫格式.md) 條文區「aos介面檢查程式規範v0.1.0」到「v0.1.2」（第 968～1050 行）。三版都是加東西（v0.1.0 定位、check、答法、等太久、timeout、測試不算檢查、env；v0.1.1 規則的增刪查與 readonly；v0.1.2 kind、check 收種類名、承諾），沒有哪一版換掉或撤掉前面的句子；UA 結論區第 171～176 段的 AI 讀法也沒有撤掉任何一句。所以沒有「不搬」的條文。
+UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../../user-advice/20261207-aos呼叫格式.md) 條文區「aos介面檢查程式規範v0.1.0」到「v0.1.2」（第 968～1050 行）。三版都是加東西（v0.1.0 定位、check、答法、等太久、timeout、測試不算檢查、env；v0.1.1 規則的增刪查與 readonly；v0.1.2 kind、check 收種類名、承諾），沒有哪一版換掉或撤掉前面的句子；UA 結論區第 171～176 段的 AI 讀法也沒有撤掉任何一句。所以沒有「不搬」的條文。
 
 | 條 | 來自 UA 哪版哪條 | 備註 |
 |---|---|---|
-| 檔頭 | v0.1.0 版頭（v0.1.1、v0.1.2 的版頭不搬，內容由「規則」「kind 與承諾」兩節的標題帶著） | 「依呼叫格式v0.0.12、介面通用規範v0.2」改寫成「需要」；「領域爲iface」照留；「第一版：定位、check、…」拿掉（當時檔頭的寫法見 [history/iface-check.md](history/iface-check.md)）；之後加的擴充通用規範見下面「UA 以後加的句子」 |
+| 檔頭 | v0.1.0 版頭（v0.1.1、v0.1.2 的版頭不搬，內容由「規則」「kind 與承諾」兩節的標題帶著） | 「依呼叫格式v0.0.12、介面通用規範v0.2」改寫成「需要」；「領域爲iface」照留；「第一版：定位、check、…」拿掉（當時檔頭的寫法見 [history/iface-check.md](../../map/history/iface-check.md)）；之後加的擴充通用規範見下面「UA 以後加的句子」 |
 | 「定位」節（不編號） | v0.1.0 開頭一段（介面檢查程式是做判斷的那個東西…，連底下各行） | 四處引用改寫 |
 | 第1條 | v0.1.0 第1條（check） | 三處引用改寫 |
 | 第2條 | v0.1.0 第2條（答法） | 原字 |
@@ -54,7 +54,7 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 原型（線 p9-iface-redo-1210：`7b6cb2455` 新 iface-check，`4d8656f1e` 舊的 iface-ls、iface-test、schema-check 進 `proto9/archive/py/`，第 342 段③甲）。程式線替使用者定、條文沒寫的，下面有洞的記在洞裡；沒開洞的兩件：
 - 照種類判又給 `--run=no`：答 2（照種類判一定要叫 target；第1條准自己加旗標，`--run=no`、`--with=程式` 都寫在 `iface-check --help`）。
-- 條文以外順手的：`iface/tool`、`iface/tools-cases` 一起進 `proto9/archive/iface/`（安裝佈局第6條的例子跟著換，見 [home.md](home.md)）。
+- 條文以外順手的：`iface/tool`、`iface/tools-cases` 一起進 `proto9/archive/iface/`（安裝佈局第6條的例子跟著換，見 [home.md](../../map/home.md)）。
 
 ### 拿不準的
 
@@ -62,10 +62,10 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 2. **條文裡沒有版號的「這版」**：第1條「.sock、.in/.out 這版不認」、第5條「這版沒有做測試的子指令」、第8條「帶會變的參數的…這版寫不進來」、第9條「這版沒定kind的add、rm怎麼寫」，意思是「現在這份還沒有」，照原字留。第7條「以後要多一種規則：…開一小版寫它的欄與add、rm的寫法。舊條文不改。」也照原字留；照新的版號規則，「開一小版」就是升 Y，「舊條文不改」跟「每個系列一個檔、只放現在的全文」讀起來有點衝突（現在加規則是改這個檔），沒改字。
 3. **第8條每個字不能有空白**：理由是 readonly ls 一行一條、字與字之間一個空白，帶空白的字印出來分不回去。要不要改成也能用請求規範第3條a（原本的基礎通用規範・呼叫第3條a）的雙引號寫法收帶空白的字，是題目，沒定。
 4. **洞 256：種類放哪、怎麼加一種**（第9條）：條文只寫 kind ls 怎麼印、kind 的 add、rm 這版沒定（回不支援）；種類的定義放在哪、要多一種怎麼做沒寫。原型現在（commit 7b6cb2455）：`proto9/py/kinds/` 一種一個 JSON 檔（`how` 是 kind ls 第二欄、`ext` 是登記用的名字、`calls` 是要叫的、`first-line` 是第一行要是哪幾個；第11條要寫明呼叫是請求還是跑之後，多一個 `via`，見上面第11條那列），程式裡不寫種類名（第 336 段「不可以寫死」）；裝好在 `$AOS_HOME/lib/checkers/kinds/`；多一種就多放一個檔。`kind add`、`kind rm` 回不支援。
-5. **洞 257：登記有、實際叫不動，照種類判答什麼**（第9條）：第 342 段②丙「先看登記，沒登記再看實際」。原型照字面：登記有就答合、不叫 target。後果：一隻停掉的 agent，本體的 meta.json 還在，`iface-check iface check agent <它>` 照樣答 ok。擴充通用規範第7條說「有沒有某個領域以實際為準」「程式可以靠 meta.json，但要自己承擔這個風險」——iface-check 就是靠 meta.json 的那種程式；登記有時要不要再叫一次實際，他沒說。另外原型讀登記只認 `X/.aosm` 的 "meta" 是字串（擴充通用規範第5、6條的寫法），寫成物件、`.aosm` 或 meta 不在、讀不到、不是 JSON，都當沒登記，改看實際（"meta" 兩種寫法見洞 255，在 [iface.md](iface.md)）。 12-14 晚起擴充通用規範第6條寫明本體的 meta.json 位置固定、不看 `.aosm`，登記就是直接讀 `X/meta.json`；原型 `proto9/py` 12-14 已刪，沒改到它，p9ft 的 `registered()` 照這樣改了（線 aosm-default-1214）。
-6. **洞 258：出廠認得哪幾種、各叫什麼**（第9條）：第 342 段①乙只說「出廠認得幾種」。原型起初（commit 7b6cb2455）三種，是最上層清單會寫的三個領域：agent（叫 `agent status`，第一行要是 idle、busy、paused、stopping，照 agent・執行中的本體第8條）、eca（叫 `eca ext ls`，唯讀、不用開畫面）、kernel（叫 `kernel ls`，kernel 第12條）。proc 沒出（登記表裡沒有 proc，認法要另想）。照 [wca.md](../wca.md)、[webchat.md](../webchat.md)（第 344～350 段）多了兩種，現在（commit 633a797be）五種：agent、eca、kernel、wca、webchat。wca 跟 eca 一樣先看登記（清單裡的 `wca`）、沒登記叫 `wca ext ls`；webchat 沒有 `"ext"`（webchat proc 這版不接 ext、沒有登記），只看實際，叫 `webchat status`，第一行要是 offline、idle、busy、stopping（webchat介面第10條）。這兩種由線 p9-wca-1210 加進 `proto9/py/kinds/`（`wca.json`、`webchat.json`）。readonly 沒 add、rm 過時就是這五種要叫的那五個；一改就存檔，之後照存的。對不是那一種的 target 叫這些不改東西，靠的是 proc 第6條（不是那個領域的不做事）。
+5. **洞 257：登記有、實際叫不動，照種類判答什麼**（第9條）：第 342 段②丙「先看登記，沒登記再看實際」。原型照字面：登記有就答合、不叫 target。後果：一隻停掉的 agent，本體的 meta.json 還在，`iface-check iface check agent <它>` 照樣答 ok。擴充通用規範第7條說「有沒有某個領域以實際為準」「程式可以靠 meta.json，但要自己承擔這個風險」——iface-check 就是靠 meta.json 的那種程式；登記有時要不要再叫一次實際，他沒說。另外原型讀登記只認 `X/.aosm` 的 "meta" 是字串（擴充通用規範第5、6條的寫法），寫成物件、`.aosm` 或 meta 不在、讀不到、不是 JSON，都當沒登記，改看實際（"meta" 兩種寫法見洞 255，在 [iface.md](../map.md)）。 12-14 晚起擴充通用規範第6條寫明本體的 meta.json 位置固定、不看 `.aosm`，登記就是直接讀 `X/meta.json`；原型 `proto9/py` 12-14 已刪，沒改到它，p9ft 的 `registered()` 照這樣改了（線 aosm-default-1214）。
+6. **洞 258：出廠認得哪幾種、各叫什麼**（第9條）：第 342 段①乙只說「出廠認得幾種」。原型起初（commit 7b6cb2455）三種，是最上層清單會寫的三個領域：agent（叫 `agent status`，第一行要是 idle、busy、paused、stopping，照 agent・執行中的本體第8條）、eca（叫 `eca ext ls`，唯讀、不用開畫面）、kernel（叫 `kernel ls`，kernel 第12條）。proc 沒出（登記表裡沒有 proc，認法要另想）。照 [wca.md](../../wca.md)、[webchat.md](../../webchat.md)（第 344～350 段）多了兩種，現在（commit 633a797be）五種：agent、eca、kernel、wca、webchat。wca 跟 eca 一樣先看登記（清單裡的 `wca`）、沒登記叫 `wca ext ls`；webchat 沒有 `"ext"`（webchat proc 這版不接 ext、沒有登記），只看實際，叫 `webchat status`，第一行要是 offline、idle、busy、stopping（webchat介面第10條）。這兩種由線 p9-wca-1210 加進 `proto9/py/kinds/`（`wca.json`、`webchat.json`）。readonly 沒 add、rm 過時就是這五種要叫的那五個；一改就存檔，之後照存的。對不是那一種的 target 叫這些不改東西，靠的是 proc 第6條（不是那個領域的不做事）。
 7. **洞 259：沒地方叫算不合，跟第10條「叫不到算判不了」**（第10條）：第10條寫「叫不到的也算判不了，不算不合：連不上、回覆沒有收尾」。原型現在（commit 7b6cb2455）：連不上、沒收尾、超時答 2，照第10條；可是 target 根本沒有叫得動的入口（沒有那個領域的夾、sock、`.exec`），或 target 是普通檔（舊的基礎通用規範・呼叫第4條叫它只會印出自己；往下找拿掉之後，對它發請求是「不收請求」），答不合（返回碼 1），理由是不然任何文字檔都會被認成 kernel。`X/agent/status` 擺成檔、印出來第一行合的照算（agent・執行中的本體第8條准它是檔）。「叫不到」包不包括「沒有入口」，條文沒分。
 
 ## 歷史
 
-以前以 UA 版號為軸的對照表，原文搬到 [history/iface-check.md](history/iface-check.md)。
+以前以 UA 版號為軸的對照表，原文搬到 [history/iface-check.md](../../map/history/iface-check.md)。

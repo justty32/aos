@@ -60,7 +60,7 @@
 
 （洞 232、233 跟 as-kernel 與 agent 第61條有關，記在 [agent/03-拿不準與需要.md](agent/03-拿不準與需要.md)。）
 
-（洞 255「`.aosm` 的 "meta" 這裡是字串、介面通用規範第5條是物件」記在 [iface.md](iface.md)。）
+（洞 255「`.aosm` 的 "meta" 這裡是字串、介面通用規範第5條是物件」記在 [iface.md](../iface/map.md)。）
 
 ## 歷史
 

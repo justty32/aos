@@ -50,7 +50,7 @@
 1. **洞 261：名字**（第2～5、8～12條）：子指令 `send`、`new`、`ls`、`rm`、`forget`、`queue`、`limit`、`features`、`models`，事件 `before_send`，狀態 `offline`、`idle`、`busy`、`stopping`，是第三站取、第 350 段照推薦的。他親口定的只有領域名 `webchat`（第 350 段）。
 2. **洞 262：返回碼怎麼分，3 跟 llm介面的 3 撞意思**（第6條）：六個數是推的（比照見上表）。webchat 的 3 是「送進去了、沒拿到完整的回答」，llm介面第5條的 3 是「收下了，還沒有答案」；條文寫了一句提醒（轉接不可以原樣當成 llm 的返回碼，wca 第12條把它變成 1）。要不要換一個數，他沒看過這一點。
 3. **洞 263：id 由 W 編、人自己在頁面上開的對話不認**（第1條）：第 228 段的「選對話」讀成「選 W 自己開的」，是頂層與設計的讀法。
-4. **洞 264：webchat proc 算不算一種 kernel**：它管資源與排隊，像 llm kernel；條文沒叫它 kernel，也沒接擴充通用規範的 ext。介面檢查程式要認它只能看實際（叫 `W webchat status`，原型的種類檔沒有 `"ext"`，見 [iface-check.md](iface-check.md) 洞 258）；原本 W 被 SIGKILL 留下舊的 `W/webchat/status` 檔時，照舊的基礎通用規範・呼叫第4條會往下找到舊檔、印出來被認成 webchat（同洞 257 那一類）；往下找拿掉之後，對 W 發請求是連不上，不會再這樣認錯。
+4. **洞 264：webchat proc 算不算一種 kernel**：它管資源與排隊，像 llm kernel；條文沒叫它 kernel，也沒接擴充通用規範的 ext。介面檢查程式要認它只能看實際（叫 `W webchat status`，原型的種類檔沒有 `"ext"`，見 [iface-check.md](../iface/iface-check/map.md) 洞 258）；原本 W 被 SIGKILL 留下舊的 `W/webchat/status` 檔時，照舊的基礎通用規範・呼叫第4條會往下找到舊檔、印出來被認成 webchat（同洞 257 那一類）；往下找拿掉之後，對 W 發請求是連不上，不會再這樣認錯。
 5. **洞 265：字元怎麼算**（第9條）：頁面輸入框算的是 UTF-16 的單位，表情符號在 Python 的字數上差一倍；條文只寫「以 W 爲準」，叫的人自己算的只是估。上限由 W 回答（limit）也是推的。原型照 UTF-16 算（定稿「原型怎麼做」）。
 6. **洞 266：半截回答不給**（第6條的 3）：給了有人會把半截當答案；要不要加旗標讓人拿，沒定。
 7. **洞 267：webchat proc 怎麼起、設定怎麼寫**：條文沒寫，同 llm kernel「怎麼登記是實作」。原型的設定在原始碼夾 `S/webchat/conf.json`。
