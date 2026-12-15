@@ -87,18 +87,24 @@ def do_req(args):
         except UnicodeEncodeError:
             say('req: argument %d is not valid UTF-8; nothing sent' % i)
             return 2
-    closed = []
+    closed = set()
 
-    def write(b):
-        if closed:
+    def put(f, b):
+        if f in closed:
             return
         try:
-            sys.stdout.buffer.write(b)
-            sys.stdout.buffer.flush()
+            f.write(b)
+            f.flush()
         except BrokenPipeError:
-            closed.append(True)
+            closed.add(f)
+
+    def write(b):      # o frames
+        put(sys.stdout.buffer, b)
+
+    def write_err(b):      # e frames: stdout flushed first (it is, after each write), so 2>&1 keeps the order sent
+        put(sys.stderr.buffer, b)
     sys.stdout.flush()
-    rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=say)
+    rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=say, write_err=write_err)
     os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
 
 

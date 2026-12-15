@@ -31,11 +31,15 @@ def main(argv):
         sys.stdout.write(f'usage: {X}/agent/mail/.exec put   (the letter on stdin; mail rule 4). Other mail commands are '
                          f'requests to the agent: aos req {X} agent mail ...\n')
         return 2
-    if running():      # hand it to the agent on its .sock; the reply's trailer is stripped, its N is ours
+    if running():      # hand it to the agent on its .sock; its o frames to our stdout, e to our stderr, its N is ours
         def write(b):
             sys.stdout.buffer.write(b)
             sys.stdout.buffer.flush()
-        rc = L.req_stream(ASOCK, ['mail', 'put'], sys.stdin.buffer, write)
+
+        def write_err(b):
+            sys.stderr.buffer.write(b)
+            sys.stderr.buffer.flush()
+        rc = L.req_stream(ASOCK, ['mail', 'put'], sys.stdin.buffer, write, write_err)
         os._exit(rc)     # do not wait for the stdin pump thread (a stdin left open made python abort, 134)
     raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)      # line alt-mailb-1213: 1 MiB, as through the door
     why = M.check_letter(raw)[1] if len(raw) <= M.MAIL_MAX else M.too_big_why()

@@ -5,10 +5,10 @@ from collections import namedtuple
 import kernfd
 import mailspool as M
 try:
-    from aoswire import argv_line, split_trailer
+    from aoswire import argv_line, unframe
 except ImportError:      # run from the prototype's folder (mail-put): proto9/aos holds it
     import aospath      # noqa: F401
-    from aoswire import argv_line, split_trailer
+    from aoswire import argv_line, unframe
 
 OLD_WAY = True        # the way back for a receiver from before the door (old_put); a later commit takes it away
 CONNECT_WAIT = 5      # ours: 5 s to connect to the receiver's .sock ...
@@ -251,7 +251,7 @@ def hand(kfd, argv, raw, R):
             c.sendall(argv_line(argv) + raw)
             c.shutdown(socket.SHUT_WR)
             sent = True
-            while len(got) <= M.REPLY_MAX + 16:      # + its trailer
+            while len(got) <= M.REPLY_MAX + 4096:      # + its frame heads (ours: 4 KiB for them)
                 c.settimeout(max(end - time.monotonic(), 0.01))
                 b = c.recv(65536)
                 if not b:
@@ -271,9 +271,12 @@ def hand(kfd, argv, raw, R):
                 return Put(125, f'{_s(R)} broke off the connection ({e.strerror or e}). ' + unsure(R), 'unsure', False)
     finally:
         c.close()
-    body, n = split_trailer(got)
+    n, why, _, _, body = unframe(got)      # o and e in the order they came
+    if len(body) > M.REPLY_MAX:
+        return Put(1, f'{_s(R)} answered more than {M.REPLY_MAX} bytes (not read on). ' + unsure(R), 'unsure', False)
     if n is None:
-        return Put(125, f'{_s(R)} cut its answer short (no exit code at its end). ' + unsure(R), 'unsure', False)
+        why = f'not in frames: {_s(why)}' if why else 'no closing frame "x N" at its end'
+        return Put(125, f'{_s(R)} cut its answer short ({why}). ' + unsure(R), 'unsure', False)
     text = body.decode('utf-8', 'replace')
     if n:
         return Put(n, M.said_text(R, text), 'said', False)

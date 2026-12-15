@@ -1,9 +1,9 @@
-# aosserve.py: the server side of a .sock (from aoslib.py, 12-09) -- read the first line (rule 3a; at most so long, within so long: SockLimits), run the handler, send the trailer (rule 6); accept goes on when fds or memory run out; stop listening, end the calls in flight and wait for them.
+# aosserve.py: the server side of a .sock (from aoslib.py, 12-09) -- read the first line (rule 3a; at most so long, within so long: SockLimits), run the handler, send its output in o and e frames and the closing frame x (rule 6); accept goes on when fds or memory run out; stop listening, end the calls in flight and wait for them.
 import errno, io, os, socket, threading, time
 
 import aospath
 from aosargs import UsageError
-from aoswire import BAD_LINE_RC, LineError, bad_line_text, err_text, read_argv_line, trailer
+from aoswire import BAD_LINE_RC, CHUNK, LineError, bad_line_text, err_text, frame, read_argv_line, trailer
 from aosreq import unix_addr
 from aoslog import logline
 
@@ -11,17 +11,53 @@ from aoslog import logline
 # ---------- server side of .sock ----------
 
 class Out:
-    """What a handler writes to: str or bytes, straight down the connection (stdout and stderr are one stream, rule 7)."""
+    """What a handler writes to: str or bytes, sent as o frames (request spec rule 6); out.err takes what goes as e
+    frames. One lock for both: a frame's head and its data go out together, whichever thread writes. Once a send fails
+    (the caller gone, a timeout, only part of a frame out) the reply is dead: nothing more is sent, not even the closing
+    frame, so the caller cannot take it for whole (it counts it 125). After finish (the closing frame) writes are dropped."""
     def __init__(self, c):
         self.c = c
+        self.lock = threading.Lock()
+        self.done = False      # the closing frame sent, or a send failed
+        self.err = _Err(self)
 
-    def write(self, s):
+    def send(self, kind, s):
         if isinstance(s, str):
             s = s.encode()
-        try:
-            self.c.sendall(s)
-        except OSError:
-            pass
+        if not s:
+            return
+        s = bytes(s)
+        with self.lock:
+            if self.done:
+                return
+            try:
+                for i in range(0, len(s), CHUNK):
+                    self.c.sendall(frame(kind, s[i:i + CHUNK]))
+            except OSError:      # socket.timeout too: part of a frame may be out, so nothing more may follow
+                self.done = True
+
+    def write(self, s):
+        self.send(b'o', s)
+
+    def finish(self, rc):
+        """The closing frame "x N", once; not when a send failed before."""
+        with self.lock:
+            if self.done:
+                return
+            self.done = True
+            try:
+                self.c.sendall(trailer(rc))
+            except OSError:
+                pass
+
+
+class _Err:
+    """out.err: what a handler writes to it goes as e frames (stderr), through the same Out."""
+    def __init__(self, out):
+        self.out = out
+
+    def write(self, s):
+        self.out.send(b'e', s)
 
 
 LINE_MAX = 4 << 20     # ours (line alt-door-1212): the first line of a request is at most 4 MiB (argv; the largest a
@@ -107,8 +143,9 @@ class _TooLong(LineError):
 def serve(path, handler, name='', limits=None):
     """Serve path as a unix socket: first line = argv (read_argv_line: split on white space, a piece starting with " is a
     JSON string, request spec rule 3a), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
-    the trailer "\0exit N\n" after the reply (call format v0.0.9 rule 6). A first line that is not well formed is not
-    run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text).
+    the closing frame "x N" after the reply's o and e frames (Out; request spec rule 6). A first line that is not well formed is not
+    run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text, in o
+    frames).
     limits (SockLimits; default: the first line only): a first line too long or too slow is cut off, exit 2, not run;
     over limits.conns calls at once, a new one is closed at once. Accept failing for want of fds or memory (EMFILE,
     ...) does not stop the server: it says so in the log (at most once a minute) and tries again 0.1 s later."""
@@ -157,7 +194,7 @@ def serve(path, handler, name='', limits=None):
                 # proc rule 15: no conversation in the log -- only the command words, never the text that came with them
                 logline(name or 'proc', f'BUG in {" ".join(argv[:2])!r}: {type(e).__name__}')
                 rc = 1
-            out.write(trailer(rc))
+            out.finish(rc)
         finally:
             try:
                 c.shutdown(socket.SHUT_RDWR)

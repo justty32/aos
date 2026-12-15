@@ -3,7 +3,7 @@ import os, select, socket, stat, threading, time
 
 import aosmt
 
-from aoswire import NO_TRAILER, Untrail, argv_line, no_trailer_text, split_trailer
+from aoswire import NO_TRAILER, Unframe, argv_line, no_trailer_text
 
 
 def unix_addr(path, op):
@@ -153,16 +153,17 @@ def _tell(s, last, write, note):
         write((first + 'error: ' + s + '\n').encode())
 
 
-def stream(x, argv, in_file, write, note=None):
-    """One request, streaming both ways (stdin from in_file, output to write). Returns the exit code: the N of the
-    reply's trailer, which is stripped; 127 = X takes no requests, 126 = cannot connect, 125 = the reply ended with no
-    trailer. For 127, 126, 125 see _tell: the one-line English goes to note, or to write when there is no note."""
+def stream(x, argv, in_file, write, note=None, write_err=None):
+    """One request, streaming both ways (stdin from in_file; the data of the reply's o frames to write, of its e frames
+    to write_err, or to write too when there is none). Returns the exit code: the N of the closing frame; 127 = X takes
+    no requests, 126 = cannot connect, 125 = the reply is not whole (no closing frame, not in frames, request spec rule
+    6). For 127, 126, 125 see _tell: the one-line English goes to note, or to write when there is no note."""
     t = find(x)
     if t is None:
         _tell(_no_target(x), b'', write, note)
         return 127
     kind, target = t
-    u = Untrail(write, target, x)
+    u = Unframe(write, write_err)
     if kind == 'inout':
         data = in_file.read() if in_file is not None else b''
         try:
@@ -205,25 +206,28 @@ def stream(x, argv, in_file, write, note=None):
                 break
             u.feed(b)
         c.close()
-    body, n = split_trailer(u.buf)
-    if body:
-        write(body)
-        u.last = body[-1:]
+    n, why = u.end()
     if n is not None:
         return n
-    _tell(no_trailer_text(target, False, x).rstrip('\n'), u.last, write, note)
+    _tell(no_trailer_text(target, False, x, why).rstrip('\n'), u.last, write, note)
     return NO_TRAILER
 
 
 def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False):
-    """One request with all of stdin given and all output collected: (exit code, text). The code is the N of the reply's
-    trailer (stripped), 125 with an English "error: " line when there is none, 127 / 126 likewise (X takes no requests /
-    cannot connect). 124 = timed out, 130 = cancelled. partial: on a timeout or a cancel, give what had come so far."""
+    """One request with all of stdin given and all output collected: (exit code, text). The text is the data of the
+    reply's o and e frames in the order they came; the code is the N of its closing frame, 125 with an English "error: "
+    line when the reply is not whole, 127 / 126 likewise (X takes no requests / cannot connect). 124 = timed out, 130 =
+    cancelled. partial: on a timeout or a cancel, give what had come so far."""
     t = find(x)
     if t is None:
         return 127, 'error: ' + _no_target(x) + '\n'
     kind, target = t
     end = time.time() + timeout if timeout else None
+    got = []
+    u = Unframe(got.append)
+
+    def text():
+        return b''.join(got).decode('utf-8', 'replace')
 
     def expired():
         return (cancel is not None and cancel.is_set()) or (end is not None and time.time() > end)
@@ -234,7 +238,7 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False):
         return 124, f'timed out after {timeout:g} s\n'
     if kind == 'inout':
         try:
-            raw = inout_call(target, argv, data, end, cancel)
+            u.feed(inout_call(target, argv, data, end, cancel))
         except TimeoutError:
             return why()
         except OSError as e:
@@ -250,12 +254,11 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False):
             c.close()
             return 126, 'error: ' + _not_running(x, e) + '\n'
         c.settimeout(0.05)
-        chunks = []
         while True:
             if expired():
                 c.close()
                 if partial:
-                    return why()[0], split_trailer(b''.join(chunks))[0].decode('utf-8', 'replace')
+                    return why()[0], text()
                 return why()
             try:
                 b = c.recv(65536)
@@ -265,12 +268,11 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False):
                 b = b''
             if not b:
                 break
-            chunks.append(b)
+            u.feed(b)
         c.close()
-        raw = b''.join(chunks)
-    body, n = split_trailer(raw)
-    text = body.decode('utf-8', 'replace')
+    n, bad = u.end()
+    t = text()
     if n is not None:
-        return n, text
-    return NO_TRAILER, text + ('\n' if text and not text.endswith('\n') else '') + 'error: ' + \
-        no_trailer_text(target, False, x)
+        return n, t
+    return NO_TRAILER, t + ('\n' if t and not t.endswith('\n') else '') + 'error: ' + \
+        no_trailer_text(target, False, x, bad)

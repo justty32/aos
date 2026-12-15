@@ -192,8 +192,9 @@ class KernelCalls:
                 raise L.UsageError('usage: kernel procs <id> <argv...>')
             if not self.get(rest[0]):      # v0.1.2: no such proc -> 127 (as "nothing to call there")
                 return self.fail(out, f'no proc "{rest[0]}"', 127)
-            # kernel rule 13 + request rule 6: req_stream strips the proc's trailer and gives its N; serve sends ours
-            rc = L.req_stream(os.path.join(self.pdir, rest[0]), rest[1:], stdin, out.write)
+            # kernel rule 13 + request rule 6: o stays o, e stays e; req_stream takes the proc's closing frame and gives
+            # its N; serve sends ours
+            rc = L.req_stream(os.path.join(self.pdir, rest[0]), rest[1:], stdin, out.write, out.err.write)
             e = self.get(rest[0]) or {}
             if rc == 127 and e.get('kind') == 'exec' and e.get('status') in ('stopped', 'sleeping'):
                 out.write(f'({rest[0]} is {e["status"]}: nothing of it answers now; "kernel start {rest[0]}" runs it '

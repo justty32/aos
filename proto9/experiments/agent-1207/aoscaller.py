@@ -19,9 +19,10 @@ def req_capture(t, argv, data=b'', timeout=None, cancel=None, partial=False):
     return aosreq.capture(t, argv, data, timeout=timeout, cancel=cancel, partial=partial)
 
 
-def req_stream(t, argv, in_file, write):
-    """One request, streaming both ways; returns the exit code. See aosreq.stream."""
-    return aosreq.stream(t, argv, in_file, write)
+def req_stream(t, argv, in_file, write, write_err=None):
+    """One request, streaming both ways (o frames to write, e frames to write_err or else write); returns the exit code.
+    See aosreq.stream."""
+    return aosreq.stream(t, argv, in_file, write, write_err=write_err)
 
 
 def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None, nostart=None,
