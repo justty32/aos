@@ -16,7 +16,7 @@
 
 ```
 error: aos-mount: --view agnet: no interface agnet defined (looked for agnet/ and agnet.md in: /x/defs, /home/u/aos9/home/iface)
-error: aos-mount: --view other: other is not an interface name (README, map and other are the parts of a folder of definitions)
+error: aos-mount: --view other: other is not a node interface name (README, map and other are not)
 error: aos-mount: --view agent: nowhere to look for interface definitions: set AOS_HOME (its iface/ folder) or AOS_IFACE_DEFS (absolute folders split by commas)
 error: aos-mount: AOS_IFACE_DEFS: "defs" is not an absolute path (folders split by commas, each an absolute path; a ~ after a comma is not expanded by the shell: write $HOME/...)
 error: aos-mount: AOS_HOME is not an absolute path: <值>
@@ -24,9 +24,9 @@ aos-mount: warning: AOS_IFACE_DEFS: /x/defs is not a folder; skipped
 aos-mount: warning: /home/u/aos9/home/iface is not a folder; skipped (an install made before it had iface/?)
 ```
 
-第一行照順序列出找過的夾，打錯字的人知道去哪看有哪些名字（`ls $AOS_HOME/iface`）。第二行是 `other` 選 A 時才有；`README`、`map` 也走這一行（第二版是走第一行，看起來像「漏了」，這版分開）。
+第一行照順序列出找過的夾，打錯字的人知道去哪看有哪些名字（`ls $AOS_HOME/iface`）。第二行是 06 裁 A 之後 `other` 的訊息；`README`、`map` 也走這一行（第二版是走第一行，看起來像「漏了」，這版分開）。
 
-`--help` 改三處：`--view` 那段「Any other word is an interface name (agent, kernel, eca, ..)」換成「Any other word is the name of an interface defined at the top of a folder of AOS_IFACE_DEFS or of $AOS_HOME/iface/ (<name>/ or <name>.md); which procs fit is still told by their own meta.json "ext" and folders」；env 那段加 `AOS_IFACE_DEFS`、`AOS_HOME` 多一個用途；`exit 2` 那串加「an interface name not defined」。現成那句「An interface called normal cannot be picked here.」留著。
+`--help` 改三處：`--view` 那段「Any other word is an interface name (agent, kernel, eca, ..)」換成「Any other word is the name of a node interface: <name>/ or <name>.md at the top of a folder of AOS_IFACE_DEFS or of $AOS_HOME/iface/; which procs fit is still told by their own meta.json "ext" and folders」（06 必修 1：寫 node interface）；env 那段加 `AOS_IFACE_DEFS`、`AOS_HOME` 多一個用途；`exit 2` 那串加「an interface name not defined」。現成那句「An interface called normal cannot be picked here.」留著。
 
 ### 這個傾向對不對（第二版的理由，沒變）
 
@@ -55,7 +55,7 @@ aos-mount: warning: /home/u/aos9/home/iface is not a folder; skipped (an install
 
 **退 2 比掛空的對**：上面退 2 的名字沒有一個是節點會合的介面（`proc` 是每個東西的底，舊審查已判「不會合」；`tooldef` 量的是工具不是節點）。掛出空的只會讓人以為「篩了、剛好沒有」。**有沒有人受影響**：repo 裡（`thinking/` 以外）沒有人用這類 `--view`；p9ft 底層照舊收任何字，要硬掛可以直接用 `lib/p9ft/p9ft`。
 
-## `other` 怎麼算（交審查裁）
+## `other` 怎麼算（06 審查裁 A）
 
 `other/` 在第一層、是個夾，但不是介面：入口與 `other/README.md` 都寫它「本身不是介面、沒有檔頭」。
 
