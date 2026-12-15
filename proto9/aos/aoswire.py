@@ -158,7 +158,7 @@ def no_trailer_text(target, newline_first=False, root=None):
             f'counts as failed (exit {NO_TRAILER}). The other side may have crashed or cut the reply short; ')
     if root is not None and os.path.abspath(root) == target:
         return head + 'the root is itself a socket file, so there is no <root>/log to point at; ask whoever runs it.\n'
-    r = root_of(target)
+    r = os.path.abspath(root) if root is not None else root_of(target)     # a .sock the meta "mapping" points at: X's log
     return head + f'see its log, if it keeps one: aos req {r} log\n'
 
 

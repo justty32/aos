@@ -1,5 +1,7 @@
-# aosreq.py: sending one request (request spec) -- find where X takes requests (.sock or .in/.out), then stream (output goes to write) or capture (all at once, with a timeout and a cancel).
+# aosreq.py: sending one request (request spec) -- find where X takes requests (.sock, the one X's meta "mapping" points at, or .in/.out), then stream (output goes to write) or capture (all at once, with a timeout and a cancel).
 import os, select, socket, stat, threading, time
+
+import aosmt
 
 from aoswire import NO_TRAILER, Untrail, argv_line, no_trailer_text, split_trailer
 
@@ -40,10 +42,16 @@ def is_fifo(p):
 
 
 def find(x):
-    """Where X takes requests: ('sock', path) | ('inout', base) | None. Order: X itself a socket, X/.sock, X.sock, then
+    """Where X takes requests: ('sock', path) | ('inout', base) | None. Order: X itself a socket; X a folder whose meta
+    "mapping" has a ".sock" that is a socket (request spec rule 3a, base spec operation rule 5); X/.sock, X.sock, then
     X/.in with X/.out (base X/.), then X.in with X.out (base X.), both FIFOs."""
     x = os.path.abspath(x)
-    for p in (x, os.path.join(x, '.sock'), x + '.sock'):
+    if is_sock(x):
+        return ('sock', x)
+    p = aosmt.meta_map(x)[0].get('.sock')
+    if p and is_sock(p):
+        return ('sock', os.path.abspath(p))
+    for p in (os.path.join(x, '.sock'), x + '.sock'):
         if is_sock(p):
             return ('sock', p)
     for base in (os.path.join(x, '.'), x + '.'):
