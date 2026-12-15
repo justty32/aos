@@ -1,8 +1,8 @@
-# wcsend.py: send on a webchat proc W (webchat interface 0.2.0 draft rules 5-8, 12; line p9-wca-1214 03f, 03g) -- its argv (--session ID | --new | --throwaway, --keep, at most one of the three), the checks (exit 2), offline (1 or 5 at once), the before_send hook, max_sends, the queue and which session a send goes to when its turn comes (pick: the sender's current one, or a new one; one at a time in a session; a named sender's cap max_sessions -> 5), a current session the page lost (4: a new one at once), waiting for the tab (a timeout presses stop: 3; a tab gone mid-answer: 3 after "sent", else 1; the caller hanging up cancels; W's own rm jobs are watched by the ticker), the reply and its log line, queue and limit. SendMixin is a mixin of webchat's WebchatProc.
+# wcsend.py: send on a webchat proc W (webchat interface 0.2.0 draft rules 5-8, 12; line p9-wca-1214 03f, 03g) -- its argv (--session ID | --new | --throwaway, --keep, at most one of the three), the checks (exit 2), offline (1 or 5 at once), the before_send hook, max_sends (5), the queue and which session a send goes to when its turn comes (pick: the sender's current one, or a new one; one at a time in a session; a named sender's cap max_sessions -> 5; a session that cannot take the message -> 6, rule 9), a current session the page lost (4: a new one at once), waiting for the tab (a timeout presses stop: 3; a tab gone mid-answer: 3 after "sent", else 1; the caller hanging up cancels; W's own rm jobs are watched by the ticker), the reply and its log line, queue and limit. SendMixin is a mixin of webchat's WebchatProc.
 import json, time
 
 import proclib as P
-from wcbase import Bad, REMOVING, chars, parse_flags
+from wcbase import Bad, OVER, REMOVING, chars, parse_flags
 from wcpage import Job
 
 FLAGS = ('--session', '--new', '--throwaway', '--keep', '-t', '--timeout', '--from', '-j', '--model', '--effort')
@@ -80,7 +80,7 @@ class SendMixin:
         """cv held: max_sends (the before_send hook was asked just before, so a blocked send uses none of it)."""
         cap = self.conf['max_sends']
         if cap is not None and self.nsends >= cap:
-            return 1, f'send budget used up (max_sends {cap}: this W takes no more sends; nothing sent)'
+            return 5, f'send budget used up (max_sends {cap}: this W takes no more sends until it is started again; nothing sent)'
         self.nsends += 1
         return None
 
@@ -119,7 +119,7 @@ class SendMixin:
                 self.end_job(j, 4, f'the page gave no id for {j.sid}: W cannot open it to send to it')
                 return False
             j.page, j.model, j.effort = s['page'], s.get('model'), s.get('effort')
-            return True
+            return self.fits(j, s)
         if j.how == 'default':
             if any(g.state == 'given' and g.op == 'send' and g.frm == j.frm and g.how in ('default', 'new')
                    for g in self.q):     # one that may change this sender's current one is on the page: after it
@@ -130,7 +130,7 @@ class SendMixin:
                     return False
                 s = self.ses(cur)
                 j.sid, j.page, j.model, j.effort, j.opens = cur, s['page'], s.get('model'), s.get('effort'), False
-                return True
+                return self.fits(j, s)
             j.opens = True
         cap = self.conf['max_sessions']
         if j.frm != '-' and self.named_count(opening=True) >= cap:
@@ -138,6 +138,17 @@ class SendMixin:
                                f'taken away (webchat rm or forget); nothing sent')
             return False
         return True
+
+    def fits(self, j, s):
+        """cv held: rule 9: what the session holds and this message within the limit; else 6, nothing sent (W never
+        opens another session for it on the quiet)."""
+        lim, n, used = self.conf['limit'], chars(j.text), s.get('used', 0)
+        if lim is None or used + n <= lim:
+            return True
+        how = 'add --new to go on in a new session' if j.how == 'default' else 'send it with --new'
+        self.end_job(j, OVER, f'{j.sid} cannot take it: it holds {used} characters and this message is {n}, over the '
+                              f'limit of {lim} (see "webchat limit"); nothing sent; {how}')
+        return False
 
     def requeue_gone(self, job):
         """cv held, from end_job with 4: a send to the sender's current session (no flag) that the page says is gone:

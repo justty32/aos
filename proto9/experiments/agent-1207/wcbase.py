@@ -1,4 +1,4 @@
-# wcbase.py: what the parts of the webchat proc W (webchat and its mixins wcconf, wcsession, wcsend, wcpage) share -- the usage line, the constants (a session's stages: current, kept, removing, rm-by-hand), Bad (a bad call, exit 2), parse_flags (flags first, then the words, webchat rule 5), chars() (counted in UTF-16 units, as a page's input box counts), the page's codes and the time format (webchat interface 0.2.0 draft, line p9-wca-1214 03f, 03g).
+# wcbase.py: what the parts of the webchat proc W (webchat and its mixins wcconf, wcsession, wcsend, wcpage) share -- the usage line, the constants (a session's stages: current, kept, removing, rm-by-hand), Bad (a bad call, exit 2), parse_flags (flags first, then the words, webchat rule 5), chars() (counted in UTF-16 units, as a page's input box counts), the page's codes (bad: not sent, the page cannot do what the job asks -> 2) and NOID (the script's word for a sent chat with no id yet: no id), the time format (webchat interface 0.2.0 draft, line p9-wca-1214 03f, 03g).
 import time
 
 USAGE = ('usage: webchat send [--session ID | --new | --throwaway] [--keep] [-t S] [--from N] [-j] [--model M] '
@@ -8,7 +8,10 @@ ONLINE_GRACE = 5         # ours (04a): the tab is online this long after its las
 MAX_WAIT = 30            # ours: a long poll is held at most this long
 MAX_BODY = 8 << 20       # ours: 8 MiB a request
 MAX_QUIET = 600          # ours: a tab may say it goes quiet for at most this long
-CODES = {'notsent': 1, 'sent': 3, 'gone': 4, 'human': 5}       # 04a: the page's codes -> send's exit codes (rule 6)
+CODES = {'notsent': 1, 'bad': 2, 'sent': 3, 'gone': 4, 'human': 5}   # 04a: the page's codes -> send's exit codes (rule 6);
+# bad (12-15): nothing sent, the page cannot do what the job asks (a model or effort it cannot pick, over the limit)
+NOID = 'aos-no-id'       # what the tab says for a chat it sent to but whose id it has not seen: W takes it as no id
+OVER = 6                 # rule 6: the session cannot take this message (what it holds and this one over the limit)
 CONF_DEFAULT = {'port': 41319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout': 240, 'token_file': None,
                 'max_sends': None, 'max_sessions': 8, 'features': [], 'gone': 10}
 FEATURES = {'rm': 'rm ID takes a session off the page',

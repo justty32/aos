@@ -1,4 +1,4 @@
-# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca rule 12; line p9-wca-1214 03h, 03i) -- one total budget (-t) shared by every call, limit, send --new or --throwaway (a new session, the paste once more on a 4; W takes the old or this one off the page, the transfer never calls rm), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5; 124, 125, 126, 127 and anything else 1).
+# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca rule 12; line p9-wca-1214 03h, 03i) -- one total budget (-t) shared by every call, limit, send --new or --throwaway (a new session, the paste once more on a 4; W takes the old or this one off the page, the transfer never calls rm), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5, 6 6; 124, 125, 126, 127 and anything else 1).
 import json
 import time
 
@@ -62,5 +62,5 @@ def send_open(w, prompt, how, budget, frm=None, model=None, effort=None, keep=Fa
             continue
         if rc == 3:
             return 1, None, text, True
-        return {2: 2, 5: 5}.get(rc, 1), None, text, False
+        return {2: 2, 5: 5, 6: 6}.get(rc, 1), None, text, False
     return 1, None, text, False

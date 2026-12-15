@@ -1,7 +1,7 @@
-# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send or rm on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's own id of the session), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|sent|gone|human), /script/log, /status; whether the tab is online and why not.
+# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send or rm on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's own id of the session, and carries W's limit), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
 import http.server, json, select, socket, threading, time, urllib.parse
 
-from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, ONLINE_GRACE
+from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, NOID, ONLINE_GRACE
 
 
 class Job:
@@ -25,9 +25,15 @@ class Job:
         self.seen = None         # the page's id of the conversation as the tab last said it
         self.result = None
 
-    def for_tab(self):
-        return {'id': self.n, 'op': self.op, 'conv': self.page, 'text': self.text,
+    def for_tab(self, limit):
+        """limit: W's (webchat rule 9; None = none), so the script needs no number of its own."""
+        return {'id': self.n, 'op': self.op, 'conv': self.page, 'text': self.text, 'limit': limit,
                 'timeout': max(1, int(self.deadline - time.time())), 'model': self.model, 'effort': self.effort}
+
+
+def page_id(v):
+    """The page's id of a chat as the tab said it: a non-empty string that is not NOID, else None."""
+    return v if isinstance(v, str) and v and v != NOID else None
 
 
 class PageMixin:
@@ -99,11 +105,11 @@ class PageMixin:
                     if j is not None:
                         if j.resume:
                             j.resume = False
-                            d = dict(j.for_tab(), resumed=True)
+                            d = dict(j.for_tab(self.conf['limit']), resumed=True)
                         else:
                             j.state, j.given_at = 'given', time.time()
                             self.last_give = j.given_at
-                            d = j.for_tab()
+                            d = j.for_tab(self.conf['limit'])
                         j.last_beat = time.time()
                         self.cv.notify_all()
                         return 200, d
@@ -125,7 +131,7 @@ class PageMixin:
                 ph = body.get('phase')
                 if ph in ('opening', 'typing', 'sent'):
                     j.phase = ph
-                if isinstance(body.get('conv'), str) and body['conv']:
+                if page_id(body.get('conv')):
                     j.seen = body['conv']
                 if ph == 'sent' or j.seen:
                     self.job_opened(j)       # webchat rule 1: W keeps a new session as soon as it is on the page
@@ -158,7 +164,7 @@ class PageMixin:
                 self.cv.notify_all()
                 return 410, {'error': f'job {body.get("id")} is not open any more'}
             j.told = True
-            page = body.get('conv') if isinstance(body.get('conv'), str) and body.get('conv') else None
+            page = page_id(body.get('conv'))
             if j.op == 'send' and isinstance(body.get('text'), str):
                 self.end_job(j, 0, body['text'], page)
             elif j.op == 'rm' and body.get('ok') is True:

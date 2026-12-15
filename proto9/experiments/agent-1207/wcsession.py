@@ -1,13 +1,13 @@
-# wcsession.py: the sessions of a webchat proc W and what is kept of them (webchat interface 0.2.0 draft rules 1, 3, 4, 8, 13; line p9-wca-1214 03f, 03g) -- W/webchat/sessions.json (W's own ids s1, s2..., the page's id of each, never shown; who opened it; its stage current, kept, removing, rm-by-hand, or none yet), what a send leaves behind (a named sender's new session answered becomes its current one and W takes the old one off; not answered, W takes the new one off; the person's (-) sessions W never takes off; a throwaway one goes after its answer), taking removing ones off the page again and again (then rm-by-hand), ls, rm, forget, and the lines webchat status adds. SessionMixin is a mixin of webchat's WebchatProc.
+# wcsession.py: the sessions of a webchat proc W and what is kept of them (webchat interface 0.2.0 draft rules 1, 3, 4, 8, 13; line p9-wca-1214 03f, 03g) -- W/webchat/sessions.json (W's own ids s1, s2..., the page's id of each, never shown; who opened it; its stage current, kept, removing, rm-by-hand, or none yet; used, the characters W sent into it and got back, rule 9), what a send leaves behind (a named sender's new session answered becomes its current one and W takes the old one off; not answered, W takes the new one off; the person's (-) sessions W never takes off; a throwaway one goes after its answer), taking removing ones off the page again and again (then rm-by-hand), ls, rm, forget, and the lines webchat status adds (rm-by-hand, max_sessions, max_sends). SessionMixin is a mixin of webchat's WebchatProc.
 import json, os, time
 
 import proclib as P
-from wcbase import Bad, BYHAND, CURRENT, KEPT, REMOVING, RM_TRIES, RM_WAIT, RM_WAIT_MAX, parse_flags, ts
+from wcbase import Bad, BYHAND, CURRENT, KEPT, REMOVING, RM_TRIES, RM_WAIT, RM_WAIT_MAX, chars, parse_flags, ts
 from wcpage import Job
 
 
 class SessionMixin:
-    """self.sess: {"next": n, "sessions": {id: {"page", "t0", "last", "from", "model", "effort", "stage"[, "how",
+    """self.sess: {"next": n, "sessions": {id: {"page", "t0", "last", "from", "model", "effort", "stage", "used"[, "how",
     "keep"][, "tries", "retry_at"]}}}; "how" and "keep" are kept while the stage is none yet (a new session waiting
     for its first answer), so that W started again can settle it as not answered (rule 13)."""
 
@@ -66,7 +66,7 @@ class SessionMixin:
             sid = f's{self.sess["next"]}'
             self.sess['next'] += 1
             self.sess['sessions'][sid] = {'page': job.seen, 't0': job.given_at or job.t0, 'last': None,
-                                          'from': job.frm, 'model': job.model, 'effort': job.effort, 'stage': None,
+                                          'from': job.frm, 'model': job.model, 'effort': job.effort, 'stage': None, 'used': 0,
                                           'how': job.how, 'keep': job.keep}
             job.sid = sid
             self.sessions_save()
@@ -91,6 +91,7 @@ class SessionMixin:
                 s['page'] = r['page']
             if r['rc'] in (0, 3):
                 s['last'] = now
+            self.count_used(s, job)
             self.settle_new(job.sid, s, r['rc'] == 0)
         else:
             s = self.ses(job.sid)
@@ -103,7 +104,14 @@ class SessionMixin:
                 if r['page']:
                     s['page'] = r['page']
                 s['last'] = now
+                self.count_used(s, job)
         self.sessions_save()
+
+    def count_used(self, s, job):
+        """rule 9: what W sent into the session and the answer it got back (0 and 3: the message went in)."""
+        r = job.result
+        if r['rc'] in (0, 3) or job.phase == 'sent':
+            s['used'] = s.get('used', 0) + chars(job.text) + (chars(r['text']) if r['rc'] == 0 else 0)
 
     def settle_new(self, sid, s, answered):
         """cv held: the stage of a new session once its first send ended (rules 5, 13)."""
@@ -174,6 +182,9 @@ class SessionMixin:
         if self.named_count() >= cap:
             more += (f'max_sessions: {cap} reached: W opens no new session for a named sender (send exits 5) until '
                      f'some are taken away (webchat rm or forget)\n')
+        cap = self.conf['max_sends']
+        if cap is not None and self.nsends >= cap:
+            more += f'max_sends: {cap} reached: this W takes no more sends (send exits 5) until it is started again\n'
         return more
 
     # ----- ls, forget, rm (rules 3, 4) -----
@@ -183,11 +194,12 @@ class SessionMixin:
             for sid, s in self.sess['sessions'].items():
                 busy = any(j.sid == sid and j.state == 'given' for j in self.q)
                 row = {'id': sid, 'state': 'busy' if busy else 'idle', 'opened': ts(s['t0']),
-                       'last': ts(s['last']) if s['last'] else '-', 'from': s['from'], 'stage': s.get('stage')}
+                       'last': ts(s['last']) if s['last'] else '-', 'from': s['from'], 'stage': s.get('stage'),
+                       'used': s.get('used', 0)}
                 if got.get('j'):
                     out.write(json.dumps(dict(row, model=s.get('model'), effort=s.get('effort')), ensure_ascii=False) + '\n')
                 else:
-                    out.write('\t'.join(v or '-' for v in row.values()) + '\n')
+                    out.write('\t'.join(str(v) if v is not None else '-' for v in row.values()) + '\n')
         return 0
 
     def c_forget(self, argv, out):

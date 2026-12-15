@@ -1,4 +1,4 @@
-# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else send --new and the whole paste; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages when it does, --from X always, and over the page limit: exit 6 once a round (the agent compacts and retries), the cut after that.
+# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else send --new and the whole paste, in at most half of W's limit; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
 import hashlib
 import json
 import os
@@ -109,8 +109,11 @@ def answer(req, args, budget, x):
             text = warnings[-1][1]
             warnings[-1] = warnings[-1][0]
         rc, got, said, went = send(w, None, text, args, budget, x)
-    if rc and not went:                       # nothing went in (W's 1, 2, 5; or it could not be called): as it was
+    if rc and not went:                       # nothing went in (W's 1, 2, 5, 6; or it could not be called): as it was
         rec.d = keep
+        if rc == OVER:                        # rule 10: the session is full: compact, and the retry is in a new one
+            rec.d['over'] = ids               # (X/wca/new, as X wca new); once a round, then the cut (shape)
+            open(rec.newmark, 'w').close()
         rec.save()
         return 1 if rc == 4 else rc, got
     if rc:                                    # it went in, no whole answer (W's 3): pending stays, so the next call
@@ -133,19 +136,22 @@ def answer(req, args, budget, x):
 
 
 def shape(req, hist, k, lim, ids, rec, warnings):
-    """What to send: the new ones (k sent before) or the whole paste. Over the limit: 6 the first time in this round
-    (rule 10, over = its ids), else cut (rule 11; 5 when even the system text and the tools note do not fit).
+    """What to send: the new ones (k sent before) or the whole paste, which has half of W's limit (rule 10: a new session
+    keeps half for what follows). Over: 6 the first time in this round (rule 10, over = its ids), else the whole paste cut
+    to half the limit in a new session (rule 11; 5 when even the system text and the tools note do not fit).
     -> (0, text) | (0, None) with (warning, cut text) put last in warnings | (rc, message)."""
     text = '\n\n'.join([T.render(m) for m in hist[k:]] + [NEW_TAIL]) if k is not None else T.paste(req)
-    if lim is None or chars(text) <= lim:
+    room = lim if lim is None or k is not None else lim // 2
+    if lim is None or chars(text) <= room:
         return 0, text
     over = rec.d.get('over')
     if not (isinstance(over, list) and over and set(over) <= set(ids)):     # rule 10: once a round, then the cut
         rec.d['over'] = ids
         rec.save()
-        return OVER, f'what is to be sent is {chars(text)} chars, over the page limit of {lim}: compact first, then retry (wca rule 10)'
+        return OVER, (f'what is to be sent is {chars(text)} chars, over {"the page limit" if room == lim else "half the page limit"} '
+                      f'of {lim}: compact first, then retry (wca rule 10)')
     try:
-        cut, warn = T.fit(req, lim)
+        cut, warn = T.fit(req, lim // 2)
     except T.TooBig as e:
         return 5, str(e)
     warnings.append((warn, cut))      # in the reply only, never on stderr (the agent joins it to stdout)
@@ -153,7 +159,7 @@ def shape(req, hist, k, lim, ids, rec, warnings):
 
 
 def send(w, sid, text, args, budget, x):
-    """-> (rc, answer text or reason, session id, went): rc is the llm's (0, 1, 2, 5) or 4 (W does not know sid); went
+    """-> (rc, answer text or reason, session id, went): rc is the llm's (0, 1, 2, 5, 6) or 4 (W does not know sid); went
     = it went into the page (W's 3: no whole answer); the session it went into (a new one's id; None when W's 3 left
     it unnamed). --from X always (rule 1): W's current session of this wca is the one --new replaces."""
     if sid is None:
@@ -168,4 +174,4 @@ def send(w, sid, text, args, budget, x):
             return 1, 'webchat send gave an answer that is not {"session", "text"}', sid, True
     if rc in (3, 4):
         return (1 if rc == 3 else 4), got, sid, rc == 3
-    return {2: 2, 5: 5}.get(rc, 1), got, sid, False
+    return {2: 2, 5: 5, 6: 6}.get(rc, 1), got, sid, False

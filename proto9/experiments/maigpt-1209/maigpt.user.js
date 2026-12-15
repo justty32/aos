@@ -1,4 +1,4 @@
-// maigpt.user.js: the Tampermonkey script for the MaiGPT tab, the page half of a webchat proc W (04a "跟分頁的協定", line p9-wca-1210) -- asks W (127.0.0.1) for jobs by long poll; a send opens a new chat (the model and thinking effort the job names) or opens the chat it names by its address (the tab reloads and takes the same job again), types the message, waits for the answer's finished mark and sends the text back with the chat's id; an rm deletes a chat, only one this script opened (kept in GM storage); errors go back with a code (notsent, sent, gone, human); everything about how the page looks is in the CONFIG block below (filled from the real page on 12-09, see 真頁面DOM-1209.md).
+// maigpt.user.js: the Tampermonkey script for the MaiGPT tab, the page half of a webchat proc W (04a "跟分頁的協定", line p9-wca-1210) -- asks W (127.0.0.1) for jobs by long poll; a send opens a new chat (the model and thinking effort the job names) or opens the chat it names by its address (the tab reloads and takes the same job again), types the message (at most W's limit, which comes with each job), waits for the answer's finished mark and sends the text back with the chat's id; an rm deletes a chat, only one this script opened (kept in GM storage); errors go back with a code (notsent, bad, sent, gone, human); everything about how the page looks is in the CONFIG block below (filled from the real page on 12-09, see 真頁面DOM-1209.md).
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
@@ -27,11 +27,10 @@
     webchat: 'http://127.0.0.1:41319',  // the webchat proc W (WSL); Chrome on Windows reaches WSL's 127.0.0.1 (WSL networking mirrored, or NAT with localhost forwarding)
     token: '1',                         // sent as X-Aos-Bridge; put the token here if W's conf.json names a token_file
     tabMarker: '#aos',                  // a tab first opened with this at the end of its address works for aos (remembered per tab)
-    // the model and thinking effort come with each job (webchat new / send --model, --effort): a model is picked by the
+    // the model and thinking effort come with each job (send --new or --throwaway with --model, --effort): a model is picked by the
     // start of the choice's text; an effort is one of '預設' | '關閉' | '低' | '中' | '高' (models tagged 思考 only)
-    maxChars: 300000,                   // the most characters sent in one message (as textarea.value.length counts them); longer =
-                                        // not sent, failed. 300000 set by the user on 12-09 (300000 went through fine there,
-                                        // more was not tried); null = no limit. The box's maxlength and a read-back are checked anyway.
+    // the most characters sent in one message is W's limit (its conf.json; it comes with each job as "limit", counted as
+    // textarea.value.length counts them; null = none): longer = not sent (code bad). The box's maxlength and a read-back are checked anyway.
 
     input: 'textarea[name="text"]',                     // a plain textarea (Vue); may take a second or two to show up
     sendButton: 'button.ant-btn-circle.ant-btn-primary', // disabled while the box is empty
@@ -86,7 +85,7 @@
                                         // also added to startMs and told to W, so a frozen page is not taken for gone
     startMs: 30000,                     // an answer must show up within this after sending
     endMs: 5000,                        // no stop button and no finished mark for this long = the answer ended unfinished
-    graceMs: 15000,                     // the script gives up this long after W's limit (if W cannot say stop)
+    graceMs: 15000,                     // the script gives up this long after W's timeout (if W cannot say stop)
     stopGoneMs: 10000,                  // after the script clicked stop, it waits up to this long for the stop button to go before it reports the job (12-11: the real page keeps it a while)
     busyWaitMs: 5000,                   // a job that finds the stop button shown waits up to this long for it to go before it fails with notsent
     idWaitMs: 10000,                    // a new chat whose address has no conversation id yet when the answer is in: wait up to this long for it
@@ -409,7 +408,7 @@
     if (hits.length !== 1) {
       const all = opts.map((o) => flat(o.innerText).split(' (')[0]).join(', ');
       escape();
-      throw new Error(`model "${m}" ${hits.length ? 'matches more than one choice' : 'is not in the model list'} (choices: ${all}); not sent`);
+      throw fail('bad', `model "${m}" ${hits.length ? 'matches more than one choice' : 'is not in the model list'} (choices: ${all}); not sent`);
     }
     hits[0].click();
     const ok = await waitFor(() => { const b = find(CONFIG.modelButton); return b && names(hits[0].textContent, CONFIG.modelNow(b)); }, 3000);
@@ -423,7 +422,7 @@
     const trig = await waitFor(() => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; }, CONFIG.readyMs);
     if (!trig) {
       const b = find(CONFIG.modelButton);
-      throw new Error(`effort "${e}" is set but no thinking-effort button showed up in ${CONFIG.readyMs / 1000} s ` +
+      throw fail('bad', `effort "${e}" is set but no thinking-effort button showed up in ${CONFIG.readyMs / 1000} s ` +
         `(model "${b ? CONFIG.modelNow(b) : '?'}" may not think); not sent`);
     }
     if (flat(trig.textContent) === e) return;
@@ -434,7 +433,7 @@
     if (!hit) {
       const all = opts.map((o) => CONFIG.effortLabel(o)).join(', ');
       escape();
-      throw new Error(`effort "${e}" is not among the choices (${all}); not sent`);
+      throw fail('bad', `effort "${e}" is not among the choices (${all}); not sent`);
     }
     hit.click();
     const ok = await waitFor(() => { const b = find(CONFIG.effortButton); return b && flat(b.textContent) === e; }, 3000);
@@ -487,7 +486,7 @@
     const first = await box();
     if (!first) throw new Error('the input box is not on the page (settings "input")');
     if (first.maxLength > 0 && text.length > first.maxLength) {
-      throw new Error(`input too long: ${text.length} chars, limit ${first.maxLength} (the input box's maxlength); not sent`);
+      throw fail('bad', `input too long: ${text.length} chars, the input box's maxlength is ${first.maxLength}; not sent`);
     }
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
     const tried = [];
@@ -555,8 +554,9 @@
     return '\n\n[MaiGPT asks back]\n' + (t || '(a panel was shown, but no text was read from it: settings "readChoice")');
   }
 
-  // an error that tells W what happened (04a: notsent -> 1, sent -> 3, gone -> 4, human -> 5); a plain Error counts as
-  // sent once the message went out, else notsent
+  // an error that tells W what happened (04a: notsent -> 1, bad -> 2, sent -> 3, gone -> 4, human -> 5; bad: nothing sent
+  // and the page cannot do what the job asks: a model or effort it cannot pick, too long); a plain Error counts as sent
+  // once the message went out, else notsent
   function fail(code, msg) { const e = new Error(msg); e.code = code; return e; }
   // the chats this script opened (their ids from the address), kept in GM storage: rm deletes only these
   const myChats = () => GM_getValue('aosConvs', []);   // eslint-disable-line no-undef
@@ -637,8 +637,8 @@
 
   async function sendJob(q) {
     const prompt = q.text.replace(/\r\n?/g, '\n');   // a textarea keeps \n only
-    if (CONFIG.maxChars != null && prompt.length > CONFIG.maxChars) {
-      throw fail('notsent', `input too long: ${prompt.length} chars, limit ${CONFIG.maxChars} (CONFIG.maxChars); not sent`);
+    if (q.limit != null && prompt.length > q.limit) {
+      throw fail('bad', `input too long: ${prompt.length} chars, W's limit is ${q.limit}; not sent`);
     }
     if (q.conv === NOID) {
       throw fail('notsent', 'the page never showed this chat\'s conversation id in the address, so aos cannot open it again ' +
@@ -690,8 +690,8 @@
         `(${prompt.length} chars; too long for the page?)` + (err ? '; MaiGPT said: ' + err : ''));
     }
     if (job.fresh) remember(newId());
-    // counted from when the tab got the job, like W's own limit
-    const limit = Math.max(1000, (q.timeout || 180) * 1000 + CONFIG.graceMs);
+    // counted from when the tab got the job, like W's own timeout
+    const giveUpMs = Math.max(1000, (q.timeout || 180) * 1000 + CONFIG.graceMs);
     let endedAt = null;
     for (;;) {
       const why = await pause(500);
@@ -701,9 +701,9 @@
         if (stopShown) { log(`job ${q.id}: stop clicked (${why})`); await stopClicked(q, stop); }
         throw new Error('stopped as W said: ' + why);
       }
-      if (Date.now() - job.t0 > limit) {
-        if (stopShown) { log(`job ${q.id}: stop clicked (own limit)`); await stopClicked(q, stop); }
-        throw new Error(`no finished answer in ${Math.round(limit / 1000)} s (the script's own limit)`);
+      if (Date.now() - job.t0 > giveUpMs) {
+        if (stopShown) { log(`job ${q.id}: stop clicked (own timeout)`); await stopClicked(q, stop); }
+        throw new Error(`no finished answer in ${Math.round(giveUpMs / 1000)} s (the script's own timeout)`);
       }
       const err = pageError();
       if (err) throw new Error('MaiGPT said: ' + err);
