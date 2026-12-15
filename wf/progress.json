@@ -72,15 +72,14 @@
       "since": "2026-12-09"
     },
     "wca-real-page": {
-      "title": "wca（網頁聊天 agent）真頁面：第二回跑到一半收工，第 2 句（叫工具）停",
-      "status": "open",
+      "title": "wca（網頁聊天 agent）真頁面：0.4.2 交了，第三、五回全過；剩換版後起一隻給他試用",
+      "status": "等使用者",
       "flow": "",
-      "what": "12-15 第一回（cc2be302b）只過第 1 句。第二回（Haiku 5.5、思考「低」，他選的；分頁全程在背景）：第一趟第 0 步、第 1～3 句過，第 4 句停，原因查清是「新對話模型已是要的那個時頁面不畫思考程度的鈕」，不是分頁在背景，腳本改成 0.3.8（ec9926e12，鈕沒出現就換走再換回）。換上 0.3.8 後（19 號第七節，accc7705e）重選模型在背景過了 5 次，但第 1 句那趟分頁斷了一次；之後幾趟第 2 句（叫 mail_send）兩次都停在模型沒寫 aos-calls 程式碼框，第 3～9 句沒跑。之後幾趟與要交窗口的三題（換段剪掉指示、模型不寫程式碼框、送出後心跳斷 10 秒以上）寫在 22 號施工紀錄（wca 線，還沒交），細節見該檔。還沒查：答完後頁面丟的 AxiosError 400。",
-      "next": "下一回要不要換模型或思考程度、22 號那三題，問他；等 0.3.9 與載入殼上版（見 wca-no-repaste）後再約，送話前先問他。",
+      "what": "12-15 下午（線 p9-wca-1215，紀錄 23～34）：叫工具的說明改寫（甲）、換段留頭尾截中間（0.4.1）、強制壓 -k 0 與摘要最後才截（0.4.2）。真頁面第三回 0～3 句全過、第四回停在第 4 句（已修）、第五回（0.4.2，Haiku 5.5、思考「低」、分頁在背景）每格都過。沒驗到：30 萬上限的真長對話、摘要很長要截信的中間、一輪只壓一次；每樣只跑一次。分頁腳本仍是整份貼的 0.3.8。",
+      "next": "換版後他叫我 → 照 28a 起 wca-maigpt（root 底下、原始碼夾 ~/wca-maigpt、擴充只留 llm-self／compact）、驗活不送話、加四支工具 mail_ls／mail_show／mail_send／now（他：「給，四支都加」）；第一句他自己問。再跑真頁面每回都要他放行。",
       "see": [
-        "[HANDOFF](HANDOFF.md)",
-        "[19 第二回](ws/cmain/p9-wca-1214/19-真頁面第二回.md)",
-        "[14 第一回](ws/cmain/p9-wca-1214/14-真頁面驗證.md)"
+        "[28 步驟單](ws/cmain/p9-wca-1214/28-起一隻給他試用.md)",
+        "[34 第五回](ws/cmain/p9-wca-1214/34-真頁面第五回.md)"
       ],
       "since": "2026-12-15"
     },
@@ -173,7 +172,7 @@
       "title": "免重貼腳本：載入殼＋webchat reload-page＋deploy，施工做到一半",
       "status": "open",
       "flow": "",
-      "what": "使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；「允許存取檔案網址」他已開；「然後不要硬指到桌面。」；新版上到公司頁面選「agent 自己上版」。計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。",
+      "what": "使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；「允許存取檔案網址」他已開；「然後不要硬指到桌面。」；新版上到公司頁面選「agent 自己上版」。計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。 12-15 下午：他同意 wcreload.py 進 $AOS_HOME；0.3.9 與載入殼仍卡在 maigpt 搬家（他說先放著）。",
       "next": "wca 線交件；殼與 0.3.9 要他一起裝 1 步（先講清楚總共幾步）；跟 maigpt 搬家（maigpt-private-repo）一起落地。",
       "see": [
         "[20 計畫](ws/cmain/p9-wca-1214/20-計畫-免重貼腳本.md)",
@@ -195,14 +194,13 @@
       "since": "2026-12-15"
     },
     "company-reswitch": {
-      "title": "公司這台活樹再換版一次（帶進 aos-mount --view 的新找法），等 maigpt 搬家定案",
-      "status": "open",
+      "title": "公司這台活樹下班前換版（12-15）：步驟單備好，等他貼",
+      "status": "等使用者",
       "flow": "",
-      "what": "介面定義來源已做完並交（76e14632f 程式、49d058385 條文安裝佈局 0.6.0、bde4f2f6e 紀錄），但這台 ~/aos9 是 2e382179e 裝自 fe11907a4 的，還沒有 aos-mount --view 照名字找介面定義的新找法。2e382179e 那次重裝（帶進 proto9/iface 改名）已做完，九隻 agent 的系統提示也已換成新出廠版並拿掉 Your notes 行（ad072c094、c6895d793）。要等搬家定案再換：網頁聊天程式之後不由 aos 的 install 裝，改由 ~/aos9/tool/ 的公司本機安裝腳本裝。換版時只 rm home、run（user.md「換版時能刪什麼」）。",
-      "next": "maigpt 搬家定案後換；動活樹前先問他。",
+      "what": "步驟單 thinking/2026-12/15/reswitch-1215（共 4 步，他只貼一段到樹外的一般終端機；會先試裝，失敗就不停樹；只刪 home）。這次會帶進活樹：wca 0.4.2、fsm-fix、eca 認 agy（ecaagy.py）、wcreload.py、aosiface.py。換版會停掉全部 agent。",
+      "next": "他貼完、叫我之後：套 home-ref 補丁並交件；起 wca-maigpt；起一隻 agy 的 eca（見 eca-agy）。之後再推要先問他。",
       "see": [
-        "[換版施工](../thinking/2026-12/15/換版施工-1215/README.md)",
-        "[介面定義來源](../thinking/2026-12/15/介面定義來源-1215/README.md)"
+        "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
       ],
       "since": "2026-12-15"
     },
@@ -214,6 +212,63 @@
       "next": "等他說什麼時候開。",
       "see": [
         "[原話入口](../proto9/spec/aos-原話/README.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "home-ref-1215": {
+      "title": "~/aos9 改名（走丙）：第 1 步補丁備好、換版後交；真改名等他挑日子",
+      "status": "open",
+      "flow": "",
+      "what": "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。計畫審過（必修已改），第 1 步在副本做完驗過（A～J 過；K 真的 eca 沒驗；家機 home 是連結的佈局沒測）。補丁 ~/.aos/scratch/home-ref-1215/step1.patch（16:01 在 HEAD 上 git apply --check 還過）——只在公司這台。",
+      "next": "換版後套補丁、交件、用正式 commit 重跑 A、C、E。真改名 10 步（停樹約 10 分鐘）要他在座時本人下指令。",
+      "see": [
+        "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "llm-iface-3": {
+      "title": "llm 介面分三節（純文字／看圖／生圖）＋兩條路：設計收完三棒審查，等他確認 $AOS_HOME 清單，還沒施工",
+      "status": "等使用者",
+      "flow": "",
+      "what": "他的框架（原話第 714～718 段）：llm 呼叫是函數、規範是宣告；每節兩條路——fsm 自己跑直連的（對接 OpenAI API 格式、model 給真名）、走 aos req 找 llm kernel（model 給能力名，真名只在 llm kernel 一處）。設計 06 收了內部審查 07、gpt astra high 08、Argon 09、exec-req 與 experiments 盤點的發現（527e514ee）。直連三支叫 openai-text／-image／-image-gen；設計裡不出現任何一家服務的名字（只准當範例）。施工：一（fsm 指 llm kernel、能力名、純文字能跑）、二甲（條文）、二乙（直連改名拆開）、三（收圖搬成擴充 image）、四、五（生圖）。",
+      "next": "他確認清單（淨增 3 個範本夾、4 個程式檔、1 份條文，減舊的直連程式）→ 從第一步派施工（每步一隻 opus、另一隻審）。fsm 毛病 4（截斷標記）與 8 的另一半要改規範，跟著排。",
+      "see": [
+        "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
+        "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "eca-agy": {
+      "title": "agy（Argon）的 eca：程式進 main 了，換版後起一隻給他",
+      "status": "等使用者",
+      "flow": "",
+      "what": "他 12-15「直接做eca就好了」「可以，ecaagy.py 進去，換版後起一隻給我」。0eb4ba8c3：eca-llm 認 agy、新檔 ecaagy.py（經 agy 的 ACP 伺服器每輪起一次原版 agy、session 自帶 aos 的 MCP）；審過、暫存區驗過（問答、接續、收寄信、被打斷無孤兒）。沒驗：圖片、畫面（對它 eca open 會回錯）。agy 在 Windows 側，路徑只寫在原始碼夾 agent/llm 那行。proxy 那條他定「proxy不啟用」，proxy-agy 他砍了；~/repo/llm_proxy 工作樹還留著那隻寫的草稿（沒 commit，沒人動）。",
+      "next": "換版後他叫我 → 照 03-怎麼起一隻 第 3 步起（原始碼夾放 $AOS_HOME 外面，如 ~/eca-agy）。還沒問定：放哪個 kernel 底下、叫什麼名字、cwd。條款的讀法（常駐一隻合不合）請他自己確認；畫面要不要做。",
+      "see": [
+        "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
+        "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "exec-req-spec": {
+      "title": "跑（exec）、請求（req）、起（對 kernel req exec）：思考線寫完，下一步擬「登記一行怎麼寫」的小規範",
+      "status": "open",
+      "flow": "",
+      "what": "他 12-15「釐清關於exec, 對kernel req exec，還有req的區別。這樣一套東西的規範如何設計」。結論：動作只有跑與請求兩個，起是「一個請求，內容是請 kernel 替我跑並留著」；要收的是寫法——登記一行的五個位子（llm、工具、hook、timer、llm kernel 的模型）各寫各的。三題（走 aos req 就是跑一支 aos；工具與 hook 也能帶 argv；變數收成一條規則）窗口說照推薦走、他沒反對。只讀條文與程式，沒實測、沒擬條文的字。",
+      "next": "派 fable 擬那份小規範（提議名「叫法」，未審）＋請求規範補一條講「起」→ 另一隻審 → 帶給他。不擋 llm 與 home-ref 兩條線。",
+      "see": [
+        "[exec-req-1215](../thinking/2026-12/15/exec-req-1215/README.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "experiments-tidy": {
+      "title": "proto9/experiments 轉正：分兩段做，第一段的刪除補丁待審",
+      "status": "open",
+      "flow": "",
+      "what": "他 12-15「照建議分兩段做」「六題都按照推薦」。盤點：亂但不用重寫（5 處重複、9 支超過 300 行、README 113 KB、12-11 後 73 個 commit 沒整套驗）。第一段（拆檔、去重複）跟著各線做，規矩寫進程式碼慣例（f5302a0d0）。六題：名字窗口擬了送審；腳本不回 repo、放一份整套驗法清單；tracks-llm 刪；舊送信端相容分支拿掉；測試樣本刪四組（defs/wca 留）；註解出處跟著拆檔收。刪除在暫存區做成補丁（線 experiments-tidy-1215），12-15 沒進 main。",
+      "next": "審那份補丁再交；擬轉正後的夾名送審；第二段（搬夾、改名、README 重寫、剩下的超長檔）等 home-ref 進了、跟 ~/aos9 搬家同一次換版。",
+      "see": [
+        "[experiments-audit-1215](../thinking/2026-12/15/experiments-audit-1215/README.md)"
       ],
       "since": "2026-12-15"
     }

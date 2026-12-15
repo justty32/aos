@@ -11,5 +11,14 @@
 | [換版施工-1215](換版施工-1215/README.md) | 換版改成同路徑重裝、aos9-up／down／switch 整套刪掉，改 aos-boot、aos-shutdown（安裝佈局 0.4.0）；公司這台已照操作單換完（9e3bd7c1d）；家機還沒換 |
 | [aos-mount施工-1215](aos-mount施工-1215/README.md) | aos-mount 包 p9ft、install 只多裝 bin/aos-mount 與 lib/p9ft/；已交（e84b0cc44、b36c955b1），在活樹試過可用 |
 | [spec-aos合併整理-1215](spec-aos合併整理-1215/README.md) | proto9/spec/aos 合併整理並改名 proto9/iface，裝成 `$AOS_HOME/iface/`（第一層只留節點會符合的介面與 other/）；三筆已交（28a2eb863、e2474358e、cc1b3fe92）；未決：公司這台要再重裝一次，照 08 短單 |
-| [介面定義來源-1215](介面定義來源-1215/README.md) | `aos-mount --view` 的名字從 `$AOS_HOME/iface/` 與 `AOS_IFACE_DEFS` 找；計畫第二版，待再審、待做（條文接在合併整理之後） |
+| [介面定義來源-1215](介面定義來源-1215/README.md) | `aos-mount --view` 的名字從 `$AOS_HOME/iface/` 與 `AOS_IFACE_DEFS` 找；計畫審過，使用者選「多裝一個小模組」，已照審查改完施工（07）；公司這台要等下一次換版才進活樹 |
 | [maigpt搬私有repo-1215](maigpt搬私有repo-1215/README.md) | wca 裡 MaiGPT 頁面那半搬進公司本機的私有 repo aos-maigpt（WSL 一份、Windows clone、GitHub 私有）、從 aos 刪掉留一行的計畫；審過（09）、照改完，等 wca 線收工再動手 |
+| [aos9-hire-rm-1215](aos9-hire-rm-1215/README.md) | 去刪 aos9-hire，發現 12-14 晚已經刪完（含測試腳本），舊補丁一行不用套；只補改一處過時的說明文件，已驗 |
+| [fsm-try-1215](fsm-try-1215/README.md) | 在暫存區起 fsm agent 逐項試，重點是給圖：小圖、多張、四種格式都對；音訊、PDF、影片沒有路；模型不收的圖會卡住整隻 agent（毛病 1）。只試只記，程式沒動 |
+| [fsm-fix-1215](fsm-fix-1215/01-圖與llm.md) | 修 fsm 試用的毛病 1、2、3、7（圖與 llm 那一帶）都修了，毛病 4 只寫計畫；壓縮與計時器那幾條在 02。夾裡沒有 README，入口是 01 |
+| [exec-req-1215](exec-req-1215/README.md) | 釐清 exec、對 kernel req exec、req 三件事：動作只有跑與請求兩個，「起」是請 kernel 代跑並留著；列出最糾結三處與規範怎麼設計。只想不改，等使用者看 |
+| [gpt-image-1215](gpt-image-1215/README.md) | 現有訂閱能不能生圖、怎麼接進 aos：定接在 llm 那層、走 llm kernel，分純文字、看圖、生圖三種；重排成介面三版，已收三棒審查，等使用者確認 `$AOS_HOME` 清單，還沒施工 |
+| [home-ref-1215](home-ref-1215/README.md) | 讓活樹的夾可以搬、改名：`run` 裡指進 home 的路徑改存成 `$AOS_HOME/…`；計畫審過，第 1 步在副本做完、暫存區驗過，但補丁留在 repo 外，等換版後再套 |
+| [reswitch-1215](reswitch-1215/README.md) | 下班前再換一次版的準備：4 步單（使用者本人只貼一段）、刪 home 的防護、暫存區整段演練與退回都跑過；只準備，活樹沒動 |
+| [experiments-audit-1215](experiments-audit-1215/README.md) | 唯讀盤點 experiments/agent-1207：亂在「長太快沒收」不是結構壞；離轉正約 7～10 隻 opus 的工。使用者定「照建議分兩段做」、六題都按推薦 |
+| [eca-agy-1215](eca-agy-1215/README.md) | 把 agy（Antigravity CLI）做成一隻 eca，走它自己的 ACP；問答、記上一句、寄收信、被打斷都驗過，不支援畫面。程式已進 main（0eb4ba8c3），換版後要在活樹起一隻 |
