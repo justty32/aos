@@ -7,7 +7,7 @@ C／C++ 的基礎層與標準庫（aos-exec、aos-loop、aos-fsm、aos-daemon、
 
 ## 建置與安裝
 
-proto9：`proto9/install/install ~/aos9/home-<日期>` 裝成一棵 `$AOS_HOME`（全用複製、裝完不靠 repo），`ln -sfn home-<日期> ~/aos9/home`，殼設定 `export AOS_HOME=~/aos9/home`、`PATH=$AOS_HOME/bin:$PATH`，`aos9-up`／`aos9-down` 起停；全文見 [proto9/install/README.md](proto9/install/README.md)。
+proto9：`proto9/install/install ~/aos9/home` 裝成一棵 `$AOS_HOME`（全用複製、裝完不靠 repo），殼設定 `export AOS_HOME=~/aos9/home`、`PATH=$AOS_HOME/bin:$PATH`，`aos-boot`／`aos-shutdown ~/aos9/run/root` 起停；全文見 [proto9/install/README.md](proto9/install/README.md)。
 
 proto8（上一版）：
 需要 Python 3.11 以上、支援 C++20 的 g++（10 以上）與 make；不用 CMake、不用 vcpkg（nlohmann json 已收進 `proto8/cpp/third_party/`）。

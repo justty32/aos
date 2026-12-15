@@ -112,7 +112,7 @@ aos/   base/  req  ext-common  tooldef  hook        通用規範（base 的主�
 
 | 檔 | 系列 | 版號 | 需要 |
 |---|---|---|---|
-| [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.3.2 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是基礎操作或請求上的規範） |
+| [home.md](home.md) | 安裝佈局（$AOS_HOME） | 0.4.0 | kernel ≥ 0.2.0、tooldef ≥ 0.2.0（不是基礎操作或請求上的規範） |
 
 工具包（1 個；給人用的，不是基礎操作或請求本身，別的實作可以自己寫一支）：
 

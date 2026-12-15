@@ -37,11 +37,11 @@
 
 ## 活樹旁九條硬規則（[06](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#任務書必貼的硬規則)，全文照貼進任務書；純改文件的線貼第 1、7 條）
 
-1. 活樹不碰（不寫、不下令、不寄信）：`~/aos9`——`run`（main、alt、user 三個 kernel 與底下的 agent）、`home` 連結與各 `home-<日期>`、`persist`（任務書點名的帳檔除外）、`mnt`；proto8 那一代的 `.stack`、`wf/tree/`、`~/aos-home`、`~/aos-home.old-1122/`（家機這兩個已不在，公司那台沒查）。 例外（第 440、441 段）：戴財務帽量額度時，可以用 `eca-usage` 對任務書點名的那隻閒著的 eca 畫面下 `/usage`，別的不做。
+1. 活樹不碰（不寫、不下令、不寄信）：`~/aos9`——`run`（main、alt、user 三個 kernel 與底下的 agent）、`home`（與還沒刪的 `home-<日期>`、`home-backup`）、`persist`（任務書點名的帳檔除外）、`mnt`；proto8 那一代的 `.stack`、`wf/tree/`、`~/aos-home`、`~/aos-home.old-1122/`（家機這兩個已不在，公司那台沒查）。 例外（第 440、441 段）：戴財務帽量額度時，可以用 `eca-usage` 對任務書點名的那隻閒著的 eca 畫面下 `/usage`，別的不做。
 2. 先清環境：aos 指令與測試一律經 bash 腳本 unset 所有 `AOS_*`。
 3. 暫存樹起在 `~/.aos/scratch/<線名-日期>/`。
 4. 收行程只准兩種（shutdown 自己的 stack，這是 proto8 的、proto9 沒有寫定的對應；kill 自己記的 pid）；禁 `pkill`、`killall`。
-5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：`~/aos9/home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、換連結、重起由窗口照發佈帽子做（`~/aos9/persist/company/handbook/hats/release.md`；12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
+5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：`~/aos9/home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、重起由窗口照發佈帽子做（`~/aos9/persist/company/handbook/hats/release.md`；12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
 6. 測試在 `git archive` 抄出的乾淨複本上跑。
 7. git：走 `commit-request`；不 `git add -A`／`.`／`stash`／`reset --hard`／`checkout -- .`／`clean -fdx`；只動領地清單上的檔。
 8. 叫真模型只給真的小工作；不編理由、不繞限制。
