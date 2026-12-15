@@ -72,16 +72,15 @@
       "since": "2026-12-09"
     },
     "wca-real-page": {
-      "title": "wca（網頁聊天 agent）真頁面：第一回只過第 1 句，第二回等施工交件與使用者放行",
+      "title": "wca（網頁聊天 agent）真頁面：第二回跑到一半收工，第 2 句（叫工具）停",
       "status": "open",
       "flow": "",
-      "what": "12-14 他做完三件（刪測試對話、重貼 Tampermonkey、W 從新 ~/aos9 起）；用法他定了：平常 Windows Chrome 的 #aos 分頁，WSL 無頭瀏覽器有需要時用。12-15 第一回（cc2be302b，用了 max_sends 3 個）：第 1 句過；第 2 句模型照約定回了叫工具的 JSON，但頁面畫成程式碼框，腳本 0.3.5 讀不到；重試換段那一半過、新段停在思考鈕沒出現。紀錄在 ws/cmain/p9-wca-1214/14-真頁面驗證.md；要改的五條擬成 15 號計畫、16 號審查（只擬計畫沒改程式）。第二回要等：那些改動施工交件、活樹重裝、使用者當場放行（放行時一起問用哪個模型）。還沒查：答完後頁面丟的 AxiosError 400。",
-      "next": "施工交件並重裝活樹後，另約第二回；送話前先問他。",
+      "what": "12-15 第一回（cc2be302b）只過第 1 句。第二回（Haiku 5.5、思考「低」，他選的；分頁全程在背景）：第一趟第 0 步、第 1～3 句過，第 4 句停，原因查清是「新對話模型已是要的那個時頁面不畫思考程度的鈕」，不是分頁在背景，腳本改成 0.3.8（ec9926e12，鈕沒出現就換走再換回）。換上 0.3.8 後（19 號第七節，accc7705e）重選模型在背景過了 5 次，但第 1 句那趟分頁斷了一次；之後幾趟第 2 句（叫 mail_send）兩次都停在模型沒寫 aos-calls 程式碼框，第 3～9 句沒跑。之後幾趟與要交窗口的三題（換段剪掉指示、模型不寫程式碼框、送出後心跳斷 10 秒以上）寫在 22 號施工紀錄（wca 線，還沒交），細節見該檔。還沒查：答完後頁面丟的 AxiosError 400。",
+      "next": "下一回要不要換模型或思考程度、22 號那三題，問他；等 0.3.9 與載入殼上版（見 wca-no-repaste）後再約，送話前先問他。",
       "see": [
         "[HANDOFF](HANDOFF.md)",
-        "[14 真頁面驗證](ws/cmain/p9-wca-1214/14-真頁面驗證.md)",
-        "[15 要改的計畫](ws/cmain/p9-wca-1214/15-真頁面後要改的-計畫.md)",
-        "[wca 實作紀錄](ws/eca-aos/p9-wca-1210/05-實作.md)"
+        "[19 第二回](ws/cmain/p9-wca-1214/19-真頁面第二回.md)",
+        "[14 第一回](ws/cmain/p9-wca-1214/14-真頁面驗證.md)"
       ],
       "since": "2026-12-15"
     },
@@ -158,28 +157,6 @@
       ],
       "since": "2026-12-14"
     },
-    "iface-def-source": {
-      "title": "介面定義來源：aos-mount --view 的名字從 $AOS_HOME/iface/ 與 AOS_IFACE_DEFS 找",
-      "status": "open",
-      "flow": "",
-      "what": "12-15 擬好計畫（第二版，要再過一次審）：aos-mount --view <名> 的名字從 $AOS_HOME/iface/ 第一層找，AOS_IFACE_DEFS（逗號分隔的夾）排在預設前面（他選的）；新檔 aosiface.py【擬】；條文接在合併整理之後（安裝佈局 0.6.0）。待審、待做；沒動程式。",
-      "next": "再審一次，過了施工。",
-      "see": [
-        "[計畫](../thinking/2026-12/15/介面定義來源-1215/README.md)"
-      ],
-      "since": "2026-12-15"
-    },
-    "company-reinstall-iface": {
-      "title": "公司這台因 proto9/iface 改名要再重裝一次",
-      "status": "open",
-      "flow": "",
-      "what": "合併整理改名（e2474358e、cc1b3fe92）後，活樹 ~/aos9 裝的還是舊的 doc/spec；跑著的 agent 存檔裡的系統提示還寫 doc/spec，要逐隻換。照短單走：shutdown → 刪 home → 同路徑重裝 → boot。",
-      "next": "等施工線都交完再裝；做之前先問他（動活樹）。",
-      "see": [
-        "[重裝要多做的](../thinking/2026-12/15/spec-aos合併整理-1215/08-重裝這台要多做的.md)"
-      ],
-      "since": "2026-12-15"
-    },
     "home-machine-switch": {
       "title": "家機還沒換版",
       "status": "open",
@@ -189,6 +166,54 @@
       "see": [
         "[換版施工](../thinking/2026-12/15/換版施工-1215/README.md)",
         "[公司這台操作單](../thinking/2026-12/15/換版施工-1215/04-乙-公司這台操作單.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "wca-no-repaste": {
+      "title": "免重貼腳本：載入殼＋webchat reload-page＋deploy，施工做到一半",
+      "status": "open",
+      "flow": "",
+      "what": "使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；「允許存取檔案網址」他已開；「然後不要硬指到桌面。」；新版上到公司頁面選「agent 自己上版」。計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。",
+      "next": "wca 線交件；殼與 0.3.9 要他一起裝 1 步（先講清楚總共幾步）；跟 maigpt 搬家（maigpt-private-repo）一起落地。",
+      "see": [
+        "[20 計畫](ws/cmain/p9-wca-1214/20-計畫-免重貼腳本.md)",
+        "[21 審查](ws/cmain/p9-wca-1214/21-審查-免重貼腳本.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "maigpt-private-repo": {
+      "title": "maigpt 與整隻網頁聊天程式搬到私有 repo ~/repo/aos-maigpt，公司本機安裝腳本放 ~/aos9/tool/：擴大後的範圍還沒審、還沒動手",
+      "status": "open",
+      "flow": "",
+      "what": "使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；aos 裡原本那幾份「搬走，從 aos 刪掉」；aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段，已寫進 user.md「換版時能刪什麼」）。計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。",
+      "next": "照擴大後的範圍改計畫、送審；過了照任務書動手（等 wca 線交接齊）。",
+      "see": [
+        "[計畫](../thinking/2026-12/15/maigpt搬私有repo-1215/README.md)",
+        "[09 審查](../thinking/2026-12/15/maigpt搬私有repo-1215/09-審查.md)",
+        "[10 任務書](../thinking/2026-12/15/maigpt搬私有repo-1215/10-動手任務書與交接.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "company-reswitch": {
+      "title": "公司這台活樹再換版一次（帶進 aos-mount --view 的新找法），等 maigpt 搬家定案",
+      "status": "open",
+      "flow": "",
+      "what": "介面定義來源已做完並交（76e14632f 程式、49d058385 條文安裝佈局 0.6.0、bde4f2f6e 紀錄），但這台 ~/aos9 是 2e382179e 裝自 fe11907a4 的，還沒有 aos-mount --view 照名字找介面定義的新找法。2e382179e 那次重裝（帶進 proto9/iface 改名）已做完，九隻 agent 的系統提示也已換成新出廠版並拿掉 Your notes 行（ad072c094、c6895d793）。要等搬家定案再換：網頁聊天程式之後不由 aos 的 install 裝，改由 ~/aos9/tool/ 的公司本機安裝腳本裝。換版時只 rm home、run（user.md「換版時能刪什麼」）。",
+      "next": "maigpt 搬家定案後換；動活樹前先問他。",
+      "see": [
+        "[換版施工](../thinking/2026-12/15/換版施工-1215/README.md)",
+        "[介面定義來源](../thinking/2026-12/15/介面定義來源-1215/README.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "public-private-repo": {
+      "title": "方向：之後新開一個公開展示用的 aos repo，內部開發改用另一個 private repo（沒有排程）",
+      "status": "等使用者",
+      "flow": "",
+      "what": "使用者 12-15（第 710 段）：「未來我會新開一個aos repo，用於公開展示，然後我們內部的開發我會用另一個private repo。」只記方向，沒有排程；在那之前今天的檔照常進公開的 aos（他說「沒關係的」）。12-14 他也說過拆成「一個aos，一個aos-private」。",
+      "next": "等他說什麼時候開。",
+      "see": [
+        "[原話入口](../proto9/spec/aos-原話/README.md)"
       ],
       "since": "2026-12-15"
     }
