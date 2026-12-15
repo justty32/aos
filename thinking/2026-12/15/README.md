@@ -27,3 +27,5 @@
 | [iface-8kb-1215](iface-8kb-1215/README.md) | proto9/iface 超過 8 KB 的檔的審查（sonnet，唯讀）：105 檔裡 33 個超過、共超出約 140 KB；一半是出處表塞了改版經過；58 個斷連結；條號沒問題。他同時說之後要找時間把 iface 整個重寫 |
 | [iface夾結構-1215](iface夾結構-1215/README.md) | 晚上家機：iface 新資料夾結構——一份規範四塊 簡介→主線→支線→細項、照 wf/STRUCTURE 長；支線只算擴充、map.md 拿掉、舊「主線」換成「系列」；fable 擬、opus 審 05、複審 06 可過；重寫 iface 的骨架 |
 | [spec-new-base-1215](spec-new-base-1215/README.md) | 晚上家機：開 proto9/spec-new（readme、structure、writing 寫法）；map.md 退場；base（aoslua、aosm、plan9）與 base/iface 照新寫法重寫搬進 spec-new，opus 審 12、15 過；舊夾凍結 |
+| [spec-new-req-1215](spec-new-req-1215/README.md) | 晚上家機：請求規範搬進 spec-new/base/req（收請求從 iface 移來、支線 callable、top），opus 審 03 必修 2 條已改；同輪的 domain.md 領域與 "meta" 兩題他裁 |
+| [spec-new-ext-home-hook-1215](spec-new-ext-home-hook-1215/README.md) | 晚上家機：ext（舊 ext-common）、hook、home 搬進 spec-new/base；順序 base → iface → req → ext → hook → home |

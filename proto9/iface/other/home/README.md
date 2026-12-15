@@ -1,4 +1,4 @@
-這份是 aos 安裝佈局（$AOS_HOME）現在的全文。
+已搬到 proto9/spec-new/base/home，這裡凍結。這份是 aos 安裝佈局（$AOS_HOME）現在的全文。
 
 aos安裝佈局（$AOS_HOME）0.6.0（需要 kernel ≥ 0.2.0、tooldef ≥ 0.2.0；照sudo apt裝完的樣子；不是基礎操作或請求上的規範）：
 

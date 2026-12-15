@@ -84,7 +84,7 @@ stat、read、write、create、remove、wstat、exec。
 
 - 檔名＝前綴＋操作名。操作名就是那七個；read 另認 `ls`，同一個前綴裡先 `ls` 後 `read`。
 - 找前綴之前，先看 X 的 meta 有沒有替這個名字指路。
-  - X 的 meta：`X/.aosm` 的 `"meta"` 是字串時，就是它指的那份；其餘（沒有 `.aosm`、沒有 `"meta"`、`{}`、`"meta"` 是物件）就是 `X/meta.json`。
+  - X 的 meta：`X/.aosm` 的 `"meta"` 有指 X 自己的 meta 時（寫字串，或物件裡的 `"."` 那一格），就是它指的那份；沒指時（沒有 `.aosm`、沒有 `"meta"`、`{}`、物件裡沒有 `"."`）就是 `X/meta.json`。
   - meta 裡的 `"mapping"` 是一個 JSON 物件：鍵是 X 底下的名字，值是那個名字實際在哪。值從 X 算，不從 meta 所在的夾算；絕對路徑照用。
 - 前綴由環境變數 `AOS_MTPP` 決定：一串前綴，用 `:` 隔開，照順序找。預設的 `.` 永遠排在最後再找一次。
 - 全部沒有，才照「預設的做法」做。

@@ -1,0 +1,108 @@
+這份是基礎通用規範的支線「aos 指令」的細項：cmd.md 與 cmd-shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+
+# base：aos 指令的細項
+
+← [base](readme.md)
+
+## 自己印的字與返回碼
+
+- `AOS_MTPP` 有被拒的段（見主線「檔名與找法」）也是返回碼 2，印：
+
+  ```
+  aos: AOS_MTPP: "<段>" is refused (a prefix may not start with / or contain ..); nothing done
+  ```
+
+- 沒料到的錯：印 `aos: <錯誤名>: <訊息>`，返回碼 1。
+
+## 參數怎麼分
+
+選項帶的值也會被當成路徑，例 `ls -w 80 X` 的 `80`。
+
+## 找與跑
+
+- 換不過去：印 `aos: cannot run <檔>: <原因>`，返回碼 126。
+- meta 寫錯的說明照「自己印的字與返回碼」印：`aos: warning: <說明>`。同一句一次只印一次，不影響返回碼。
+
+## 沒有 metatable 時
+
+write 下面三種不寫，返回碼 2：
+
+| X | 印的 |
+|---|---|
+| 是 sock | `aos: <X> is a socket: write does not send requests (use: aos req <X> ...)` |
+| 是夾 | `aos: <X> is a folder: nothing written` |
+| 不存在，而所在的夾有 create 的 metatable | `aos: <X> is not there and its folder has a create metatable: make it first (aos create <X>); nothing written` |
+
+## 一次給好幾個路徑
+
+拒絕時印：
+
+```
+aos: <操作> got more than one path and <P> has a <操作> metatable: give one path at a time; nothing done
+```
+
+## aos mv
+
+跨夾被拒時印：
+
+```
+aos: mv across folders and <夾> has a <操作> metatable: not done (rename inside one folder, or move it by hand)
+```
+
+## aos exec
+
+跑不了時：
+
+| 情況 | 返回碼 | 印的 |
+|---|---|---|
+| X 不存在 | 127 | `aos: <X>: no such file or folder` |
+| X 是夾，找不到 exec 的 metatable | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
+| X 是沒有執行權的檔 | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
+| X 有執行權卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
+
+## aos req
+
+### 送與收
+
+- stdin 是終端機時不特別處理，照樣直接讀。
+- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
+- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
+
+### aos req 失敗時
+
+- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
+- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
+
+## aos which
+
+### 照操作字解釋
+
+每個路徑印的那一行：
+
+- 有 metatable：`<操作> <路徑>: <metatable 檔的絕對路徑>`。是 X 的 meta 指的（見主線「檔名與找法」）時，行尾再加 ` (mapping in <meta 的絕對路徑>)`。
+- 沒有：`<操作> <路徑>: default (<預設的指令>)`。
+
+### -a：列出找過的位置
+
+- 一行一個 `<位置> <yes|no>`，yes 是中了的那個。
+- meta 指的排第一。行尾同「照操作字解釋」。
+
+## 進出特殊模式
+
+- 找不到 zsh：印一行英文錯誤，返回碼 127。
+- 有 zsh 卻起不來：一樣印一行英文錯誤，返回碼 126。
+
+## 特殊模式讀的設定
+
+- `ZDOTDIR` 原本有沒有、有沒有 export，進去之後一樣。
+- 實作用的暫時檔，在讀使用者的 `.zshrc` 之前就收掉。子 zsh 的環境變數裡不留實作自己的東西。
+
+## 目標與提示字
+
+使用者的主題每次重畫提示字，這一段照樣在。
+
+## 蓋掉的字
+
+- 只蓋在指令列打的字：使用者 zshrc、外掛裡已經定義好的函式，照舊用原本的字（函式裡的 exec 照常）。
+- 在指令列打只帶重導向的 exec（`exec >檔`），不會改到整個殼。要改整個殼打 `builtin exec >檔`。

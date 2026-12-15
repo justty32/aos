@@ -262,14 +262,15 @@
       "since": "2026-12-15"
     },
     "iface-rewrite": {
-      "title": "proto9/iface 整個重寫：spec-new 開了，base 與 base/iface 已搬進去（新夾是正本），其餘等他排",
+      "title": "proto9/iface 搬進 spec-new：base 一整組搬完，proc/kernel 在搬，其餘照批排",
       "status": "open",
       "flow": "",
-      "what": "12-15 晚家機：開 proto9/spec-new（readme.md、structure.md、writing.md，檔名小寫）；writing.md 定寫法：大白話、只寫結論、不放原話與出處、markdown 標題不編號、連結只連同夾與上下一層、別的規範寫 aos規範/<路徑>。map.md 整套刪了（1cd15ebb8）。base（基礎通用規範 0.6.1）與 base/iface（介面通用規範 0.3.3，base 的子領域）照新寫法重寫搬進去，意思不動，opus 審 15 必修 2 條已修；舊夾兩份入口標凍結。給他看：他手寫概念跟操作對不上的 7 處（spec-new-base-1215/06；他答原樣搬、記下等他修）。",
-      "next": "其餘 iface 照同法一份份搬（他提起再排）；.aosm 收進 base 排在擴充通用規範搬進來之後。install、speccheck 還讀舊夾：改新夾不會生效、裝好的樹看到的是舊版；換夾那天先改 speccheck（不認小寫 readme.md、引用改成標題名）與安裝佈局第16條。",
+      "what": "12-15 晚家機：spec-new 規則定了（structure.md：四塊、先後順序「盡量」不互相引用、互相需要先抽共通的；檔名 main.md／<名>-detail.md／支線英文單字、readme 4 KB 其餘 8 KB、<名>-* 超過五個變夾、index.md；各份不寫版號，整份一個版本 0.1.0；writing.md 寫法）。map.md 全刪。已搬進 spec-new/base：base 本身（main、main-detail，支線 domain.md 領域、cmd.md aos 指令）與子領域 iface、req（支線 callable、top）、ext、hook、home，條文照新寫法重寫、意思不動，舊夾各自標凍結。他裁的：iface 的收請求拆去 req；AOS_HOME 定義進 base；.aosm 的 \"meta\" 物件為準、字串當簡寫（\".\" 格）、$AOS_HOME/ 兩種寫法都認。給他看：手寫概念跟操作對不上的 7 處（spec-new-base-1215/06）。",
+      "next": "proc 與 kernel 搬到 spec-new/proc、proc/kernel（fable 在做）；接著 llm、agent（tooldef 跟 agent 一起）、eca、wca、webchat；tool-shell、user 是空殼不搬。全搬完再改 install、speccheck（不認小寫 readme、條號改標題）、aosmt.py meta_of 與 iface-check（不認 \".\" 與字串 $AOS_HOME/）、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell.md。",
       "see": [
         "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
-        "[iface夾結構-1215](../thinking/2026-12/15/iface夾結構-1215/README.md)"
+        "[spec-new-req-1215](../thinking/2026-12/15/spec-new-req-1215/README.md)",
+        "[spec-new-ext-home-hook-1215](../thinking/2026-12/15/spec-new-ext-home-hook-1215/README.md)"
       ],
       "since": "2026-12-15"
     }

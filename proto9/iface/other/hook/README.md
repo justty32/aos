@@ -1,4 +1,4 @@
-這份是 aos hook介面的現在全文：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋；agent・執行中的本體與 llm kernel 都照它。
+已搬到 proto9/spec-new/base/hook，這裡凍結。這份是 aos hook介面的現在全文：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋；agent・執行中的本體與 llm kernel 都照它。
 
 aos hook介面 0.2.0（需要 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0；承繼基礎通用規範・操作的exec，加上事件、掛法與擋）：
 
