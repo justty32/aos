@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.7
+// @version      0.3.8
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -97,7 +97,8 @@
                                         // no id (NOID), and W's rm of it then fails: the chat may still be on the page
     readyMs: 15000,                     // the input box must be there (and, after clicking newChat, empty) within this
     effortMs: 30000,                    // the thinking-effort button must show up within this when a job names an effort, else
-                                        // notsent (W's 1: a later try may do); 0.3.7 (12-15: not there in 15 s once): 30 s is a guess, not measured
+                                        // notsent (W's 1: a later try may do); 0.3.7 (12-15: not there in 15 s once): 30 s is a guess, not measured.
+                                        // 0.3.8: not there 3 s after the new chat opened = the model is chosen again in the list first
     settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
     stepMs: 400,                        // pause between clicks
@@ -422,16 +423,42 @@
     if (!ok) throw new Error(`could not switch the model to "${m}" (the page still shows "${CONFIG.modelNow(find(CONFIG.modelButton) || trig)}"); not sent`);
     log(`model set to ${m}`);
   }
-  async function pickEffort(e) {
+  // 0.3.8 (12-15, real page, tab hidden and the same with it shown is not known): a new chat whose model was already the
+  // wanted one never showed the thinking-effort button (30 s, four times); after the model was switched in the list it
+  // showed within 2 s (three times). So when it is not there soon, the model is chosen again: another choice, then this one.
+  async function switchAway(m) {
+    const trig = await waitFor(() => find(CONFIG.modelButton), 5000);
+    if (!trig) throw new Error('the model button is not on the page (settings "modelButton")');
+    trig.click();
+    const opts = await waitFor(() => { const o = find(CONFIG.modelOption, true); return o.length ? o : null; }, 3000);
+    if (!opts) throw new Error(`the model list did not open; wanted to choose "${m}" again`);
+    const other = opts.find((o) => !names(o.textContent, m));
+    if (!other) { escape(); throw new Error(`the model list has no choice but "${m}", so it cannot be chosen again; not sent`); }
+    other.click();
+    const away = () => { const b = find(CONFIG.modelButton); const n = b ? CONFIG.modelNow(b) : ''; return b && !names(n, m) && !names(m, n); };
+    const ok = await waitFor(away, 3000);
+    if (find(CONFIG.modelOption)) escape();
+    if (!ok) throw new Error(`could not switch away from "${m}" to choose it again; not sent`);
+    await pause(CONFIG.stepMs);
+  }
+  async function pickEffort(e, want) {
     if (e == null) return;
     // it may show up late (seen 12-09; 12-15 not within 15 s), so wait for it. Not there by effortMs: notsent (W's 1), as
     // it cannot tell a slow page from a model that does not think; never sent with the page's own effort (webchat rule 5)
     const t0 = Date.now();
-    const trig = await waitFor(() => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; }, CONFIG.effortMs);
+    const button = () => { const t = find(CONFIG.effortButton); return shown(t) ? t : null; };
+    const modelShown = () => { const b = find(CONFIG.modelButton); return b ? CONFIG.modelNow(b) : '?'; };
+    let trig = await waitFor(button, Math.min(3000, CONFIG.effortMs));
+    if (!trig && (want != null || modelShown() !== '?')) {
+      const m = want != null ? want : modelShown();
+      log(`no thinking-effort button after ${((Date.now() - t0) / 1000).toFixed(1)} s (model "${modelShown()}", tab ${doc.visibilityState}); choosing the model again`);
+      await switchAway(m);
+      await pickModel(m);
+    }
+    if (!trig) trig = await waitFor(button, Math.max(CONFIG.effortMs - (Date.now() - t0), 3000));
     const s = ((Date.now() - t0) / 1000).toFixed(1);
     if (!trig) {
-      const b = find(CONFIG.modelButton);
-      const m = b ? CONFIG.modelNow(b) : '?';
+      const m = modelShown();
       log(`no thinking-effort button after ${s} s (model button "${m}", tab ${doc.visibilityState})`);
       throw fail('notsent', `the thinking-effort button did not show up in ${CONFIG.effortMs / 1000} s; the model ` +
         `"${m}" may not think (effort "${e}" not set); not sent`);
@@ -661,11 +688,11 @@
     if (q.conv == null && CONFIG.newChatBy === 'address') {
       if (!await newChatByAddress(q)) return null;
       await pickModel(q.model);
-      await pickEffort(q.effort);
+      await pickEffort(q.effort, q.model);
     } else if (q.conv == null) {
       await openNewChat();
       await pickModel(q.model);
-      await pickEffort(q.effort);
+      await pickEffort(q.effort, q.model);
     } else {
       if (!await openChat(q)) return null;
       await pageFree(q);
