@@ -1,4 +1,4 @@
-# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (else send --new and the whole paste, in at most half of W's limit; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
+# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (a changed tools list does: a new tools note goes first; else send --new and the whole paste, in at most half of W's limit; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
 import hashlib
 import json
 import os
@@ -59,13 +59,13 @@ class Record:
             pass
 
 
-def fits(d, w, args, sysfp, tfp, fps, hist, newmark):
+def fits(d, w, args, sysfp, fps, hist, newmark):
     """-> how many history entries were sent and answered already (the new ones follow), or None: a new session
     (rule 5; when in doubt, a new one)."""
     old = d.get('fp')
     if (newmark or d.get('state') != 'answered' or not d.get('session') or d.get('webchat') != w
             or d.get('model') != args.model or d.get('effort') != args.effort
-            or d.get('sys') != sysfp or d.get('tools') != tfp or not isinstance(old, list)):
+            or d.get('sys') != sysfp or not isinstance(old, list)):      # the tools: no new session (rule 3)
         return None
     if len(old) >= len(fps) or fps[:len(old)] != old:
         return None
@@ -84,10 +84,11 @@ def answer(req, args, budget, x):
     rc, lim = C.page_limit(w, budget)
     if rc:
         return rc, lim
-    k = fits(d, w, args, sysfp, tfp, fps, hist, os.path.exists(rec.newmark))
+    k = fits(d, w, args, sysfp, fps, hist, os.path.exists(rec.newmark))
     sid = d.get('session') if k is not None else None
     warnings, keep = [], dict(d)
-    rc, text = shape(req, hist, k, lim, ids, rec, warnings)
+    note = T.tools_note(req.get('tools') or [], True) if k is not None and d.get('tools') != tfp else ''
+    rc, text = shape(req, hist, k, lim, ids, rec, warnings, note)
     if rc:
         return rc, text
     if text is None:      # cut: in a new session (rule 11; the cut one counts as sent, rule 5)
@@ -121,11 +122,13 @@ def answer(req, args, budget, x):
             d['session'] = keep.get('session') if keep.get('webchat') == w else None    # (a new one that got no
         rec.save()                            # answer W takes off itself, rule 8)
         return 1, got
-    out, calls = T.read_calls(got, req.get('tools'), int(d.get('n') or 0) + 1)
+    out, calls, bad = T.read_calls(got, req.get('tools'), int(d.get('n') or 0) + 1)
+    warnings += [bad] if bad else []
     entry = {'role': 'assistant', 'text': out}
     if calls:
         entry['calls'] = calls
-    d.update(state='answered', session=said, fp=fps + [fp(norm(entry))], over=None, n=int(d.get('n') or 0) + len(calls))
+    d.update(state='answered', session=said, fp=fps + [fp(norm(entry))], over=None, n=int(d.get('n') or 0) + len(calls),
+             tools=tfp)
     rec.save()
     if sid is None:
         rec.drop_newmark()
@@ -135,12 +138,13 @@ def answer(req, args, budget, x):
     return 0, reply
 
 
-def shape(req, hist, k, lim, ids, rec, warnings):
+def shape(req, hist, k, lim, ids, rec, warnings, note=''):
     """What to send: the new ones (k sent before) or the whole paste, which has half of W's limit (rule 10: a new session
     keeps half for what follows). Over: 6 the first time in this round (rule 10, over = its ids), else the whole paste cut
     to half the limit in a new session (rule 11; 5 when even the system text and the tools note do not fit).
+    note: a new tools note before the new ones (rule 3: the list changed, the session goes on).
     -> (0, text) | (0, None) with (warning, cut text) put last in warnings | (rc, message)."""
-    text = '\n\n'.join([T.render(m) for m in hist[k:]] + [NEW_TAIL]) if k is not None else T.paste(req)
+    text = '\n\n'.join([note] * bool(note) + [T.render(m) for m in hist[k:]] + [NEW_TAIL]) if k is not None else T.paste(req)
     room = lim if lim is None or k is not None else lim // 2
     if lim is None or chars(text) <= room:
         return 0, text

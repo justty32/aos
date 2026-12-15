@@ -1,4 +1,4 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note, one header a message, a closing note), reading the page's reply (a ```aos-calls fence -> calls), and cutting to the page's limit, all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note, one header a message with the calls an assistant made and their args, a closing note), a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit, all counted in UTF-16 units.
 import json
 import re
 
@@ -40,18 +40,19 @@ def render(m):
         head = f'[user from {m["from"]}]'
     else:
         head = f'[{role}]'
-    if role == 'assistant' and m.get('calls'):
-        names = ', '.join(str(c.get('name')) for c in m['calls'] if isinstance(c, dict))
-        if names:
-            text += f'\n(called tools: {names})'
+    if role == 'assistant' and m.get('calls'):      # 03c (d): the args too, so the page sees what it asked for
+        calls = [{'name': c.get('name'), 'args': c.get('args', {})} for c in m['calls'] if isinstance(c, dict)]
+        if calls:
+            text += f'\n(called tools: {json.dumps(calls, ensure_ascii=False)})'
     return head + '\n' + text
 
 
-def tools_note(tools):
-    """The tools as one paragraph with the fence agreement (wca rule 3); '' when there are none."""
+def tools_note(tools, changed=False):
+    """The tools as one paragraph with the fence agreement (wca rule 3); '' when there are none. changed: the list is
+    not the one pasted before in this session (it is sent before the next message, the session goes on)."""
     if not tools:
-        return ''
-    lines = ['[tools]', 'You can ask for tools. To call tools, reply with ONLY one fenced block like this and nothing else:',
+        return '[tools]\nThe tools have changed: there are no tools now; any list given before is void.' if changed else ''
+    lines = ['[tools]'] + (['The tools have changed: this list replaces any list given before.'] if changed else []) + ['You can ask for tools. To call tools, reply with ONLY one fenced block like this and nothing else:',
              '```aos-calls', '[{"name": "<tool name>", "args": {"<arg>": "<value>"}}]', '```',
              'The results come back as [tool result <id> <name>] messages. Available tools:']
     for t in tools:
@@ -119,18 +120,20 @@ def fit(req, limit):
 
 
 def read_calls(text, tools, n0=1):
-    """The page's reply -> (text outside the fence, calls). One valid ```aos-calls fence of known tool names becomes
-    calls with ids w<n0>, w<n0+1>...; anything else is the whole answer as text, no calls (wca rule 3)."""
-    names = {t['name'] for t in tools or []}
-    m = FENCE.search(text) if names else None
+    """The page's reply -> (text outside the fence, calls, warning or None), wca rule 3. With tools, one ```aos-calls
+    fence that reads as [{"name", "args"}...] becomes calls with ids w<n0>, w<n0+1>... -- a name not in the list too (the
+    agent answers it with an error); a fence that does not read so: the whole reply is the answer, with a warning."""
+    m = FENCE.search(text) if tools else None
     if not m:
-        return text, []
+        return text, [], None
     try:
         lst = json.loads(m.group(1))
-    except ValueError:
-        return text, []
-    if not isinstance(lst, list) or not lst or not all(
-            isinstance(c, dict) and c.get('name') in names and isinstance(c.get('args', {}), dict) for c in lst):
-        return text, []
+        ok = isinstance(lst, list) and lst and all(isinstance(c, dict) and isinstance(c.get('name'), str) and c['name']
+                                                   and isinstance(c.get('args', {}), dict) for c in lst)
+        why = 'not a list of {"name", "args"}'
+    except ValueError as e:
+        ok, why = False, f'not JSON ({e})'
+    if not ok:
+        return text, [], f'the reply had an aos-calls block that could not be read ({why}); taken as the answer'
     calls = [{'id': f'w{n0 + i}', 'name': c['name'], 'args': c.get('args', {})} for i, c in enumerate(lst)]
-    return (text[:m.start()] + text[m.end():]).strip(), calls
+    return (text[:m.start()] + text[m.end():]).strip(), calls, None

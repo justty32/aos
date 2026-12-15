@@ -45,7 +45,8 @@ def answer_once(req, args, budget):
                                  args.model, args.effort, args.keep)
     if rc:
         return rc, text
-    out, calls = T.read_calls(text, req.get('tools'))
+    out, calls, bad = T.read_calls(text, req.get('tools'))
+    warnings += [bad] if bad else []
     reply = {'text': out, 'calls': calls}
     if warnings:
         reply['warnings'] = warnings
