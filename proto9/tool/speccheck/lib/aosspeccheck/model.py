@@ -8,6 +8,7 @@ HEAD_RE = re.compile(r"^aos(?P<sp>\s?)(?P<name>.+?)\s?(?P<ver>" + VER + r")(?:�
 REMOVED_RE = re.compile(r"^aos(?P<sp>\s?)(?P<name>.+?)（已拿掉；最後一版是\s?(?P<ver>" + VER + r")）")
 HEAD_LINES = 15
 MAP_FILE = "map.md"          # a spec folder's own map (where each rule came from): not a spec, not a part
+MAP_DIR = "map"              # the same grown into a folder: map/README.md and its parts
 RULE_RE = r"^(?P<indent> +)(?P<n>\d+)\.(?!\d)"
 REMOVED_MARK = "（已拿掉"
 REMOVED_SECTION = "已拿掉的條"
@@ -142,21 +143,28 @@ class Model:
         return self.specs[sid]
 
     def _find(self, d=""):
-        """Every .md at the top (not README.md) is a spec, and so is <name>/README.md of a folder at the top (a
-        subdomain, id <name>); deeper, an .md with its own header is a spec (id the file name) and so is a <name>/README.md
-        with its own header (id <name>); an .md without one is a part of its folder's README.md. map/ and a folder's map.md are no spec."""
+        """Every .md at the top (not README.md) is a spec; a <name>/README.md with its own header is a spec (id <name>),
+        and a folder whose README.md has none is only a box (like other/); deeper, an .md with its own header is a spec
+        (id the file name); an .md without one is a part of its folder's README.md. The top map/, a folder's map.md and a
+        folder's map/ (a map.md grown into a folder) are no spec."""
         full = os.path.join(self.root, d)
         owner = None
         names = sorted(os.listdir(full))
         if d and "README.md" in names:
             rel = os.path.join(d, "README.md")
-            if os.sep not in d or self._has_header(rel):
+            if self._has_header(rel):
                 owner = self._add_spec(os.path.basename(d), rel)
         subdirs = []
         for f in names:
             rel = os.path.join(d, f) if d else f
             if os.path.isdir(os.path.join(full, f)):
-                if not (not d and f == "map"):
+                if d and f == MAP_DIR:
+                    for r, ds, fs in os.walk(os.path.join(full, f)):
+                        ds.sort()
+                        for x in sorted(fs):
+                            if x.endswith(".md"):
+                                self.folder_maps[os.path.relpath(os.path.join(r, x), self.root)] = owner.id if owner is not None else None
+                elif not (not d and f == "map"):
                     subdirs.append(rel)
                 continue
             if not f.endswith(".md") or f == "README.md":

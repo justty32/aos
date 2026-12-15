@@ -77,8 +77,9 @@ def check(m, rep):
 
 def _main_map(m, sid):
     entry = m.specs[sid].entry
-    near = os.path.join(os.path.dirname(entry), MAP_FILE) if os.path.basename(entry) == "README.md" else None
-    for cand in ((near,) if near else ()) + ("map/%s.md" % sid, "map/%s/README.md" % sid, "map/ext-%s.md" % sid):
+    near = os.path.dirname(entry) if os.path.basename(entry) == "README.md" else None
+    near = (os.path.join(near, MAP_FILE), os.path.join(near, "map", "README.md")) if near is not None else ()
+    for cand in near + ("map/%s.md" % sid, "map/%s/README.md" % sid, "map/ext-%s.md" % sid):
         if os.path.isfile(m.abspath(cand)):
             return cand
     return "map/%s" % sid
