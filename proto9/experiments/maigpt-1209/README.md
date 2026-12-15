@@ -19,7 +19,7 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 
 | 檔 | 做什麼 |
 |---|---|
-| `maigpt.user.js` | Tampermonkey 腳本（0.3.4）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
+| `maigpt.user.js` | Tampermonkey 腳本（0.3.5；分頁開頭那行 log `up in this tab: script <版號>` 看得出貼的是哪一版）。**跟網頁長相有關的全在檔頭 `CONFIG` 一區**，12-09 照真頁面填好（對照 [真頁面DOM-1209](真頁面DOM-1209.md)）；使用者只要填主機名，其餘可選 |
 | `真頁面DOM-1209.md` | 真頁面 12-09 的 HTML 事實（選擇器、答完的記號、網址、刪對話、模型、上傳檔案），頁面改版時拿來對 |
 | `only-from-hook` | 可選的 before_call／before_send 擋人 hook：`--from` 不在 `<hook 檔>.allow` 裡就擋 |
 
@@ -40,12 +40,12 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 
    埠出廠是 **41319**（`conf.json` 的 `port`）。不要用 47319：它落在這台 WSL 的隨機埠範圍（44620～48715）裡，mirrored 網路下會被別的連線臨時佔掉（使用者 12-10 第 357 段）。要換埠就改 `$S/webchat/conf.json`，腳本的 `CONFIG.webchat` 跟著改。
 2. **Chrome**：裝 Tampermonkey；到 `chrome://extensions` → Tampermonkey 的「詳細資料」打開「允許使用者指令碼」；新增腳本、整份貼上 `maigpt.user.js`。12-09 裝的那份舊腳本要**停用**（不然兩個腳本搶同一個分頁）。
-3. **填格**（見下一節）：**主機名這一格你自己填**——檔頭 `// @match        https://MAIGPT-HOST-FILL-ME/maigpt*` 的 `MAIGPT-HOST-FILL-ME` 換成 MaiGPT 網址的主機名（repo 裡不寫主機名，所以只改你 Tampermonkey 裡那份）。其餘 `CONFIG` 已照真頁面填好；要改字數上限（預設 30 萬字元）再改那一格。模型與思考力度不在腳本裡填：由每一次呼叫帶（`webchat new|send --model/--effort`、wca 寫在 `agent/llm` 那行的 `--model`），而且要 W 的 `features` 開了 `model`、`effort` 才收（出廠只開 `rm`）。
+3. **填格**（見下一節）：**主機名這一格你自己填**——檔頭 `// @match        https://MAIGPT-HOST-FILL-ME/maigpt*` 的 `MAIGPT-HOST-FILL-ME` 換成 MaiGPT 網址的主機名（repo 裡不寫主機名，所以只改你 Tampermonkey 裡那份）。其餘 `CONFIG` 已照真頁面填好；字數上限不在腳本裡（用 W 的 `limit`，見下一節）。模型與思考力度不在腳本裡填：由開新的那一次呼叫帶（`webchat send --new|--throwaway --model/--effort`、wca 寫在 `agent/llm` 那行的 `--model`），而且要 W 的 `features` 開了 `model`、`effort` 才收（出廠只開 `rm`）。
 4. 開一個 MaiGPT 分頁，網址是 `https://<主機>/maigpt#aos`（**第一次開時**後面要有 `#aos`；之後點「新對話」網址會變、`#aos` 會不見，沒關係，腳本記在這個分頁裡，重新整理也還認得）、釘選；設定 →「效能」→「一律保持這些網站處於活動狀態」加這個網站。他自己用另開分頁（沒帶 `#aos` 開的分頁腳本不動）。注意：用 Chrome「複製分頁」複製 aos 分頁，新分頁也會被當成 aos 分頁。
 5. **看接上了沒**，兩步，缺一不可：
    - **U3（Windows 通不通）**：在 **Windows 的 Chrome** 網址列打 `http://127.0.0.1:41319/status`。該看到一行 JSON 錯誤 `{"error": "missing or wrong X-Aos-Bridge header"}`（403）。看到這行＝Windows 的 Chrome 連得到 WSL 的 127.0.0.1；打不開、連線被拒＝不通。這台 WSL 用的是 **mirrored 網路**（Windows 與 WSL 共用 127.0.0.1），理論上通；**通不通要實測，沒人試過**。在 WSL 裡 `curl` 只證明 WSL 自己連得到自己。
    - 腳本接上：WSL 裡 `aos req $W webchat status` 印 `idle`（腳本來要事做了才會）。
-6. 叫它：`aos req $W webchat send -t 120 '只回一個字：好'`（開新對話、送一句、印回答、對話留著，最後印那段的 id）；`aos req $W webchat ls`、`aos req $W webchat rm c1`。起一隻 wca、讓 agent 用它：原始碼夾範本在 [agent-1207 的 README](../agent-1207/README.md)（`agent/llm` 寫 `webchat-llm <W 的絕對路徑>`）。要再擋失手：`aos req $W webchat hook before_send add -b <hook 檔>`，hook 檔可用 `only-from-hook`（`cp only-from-hook ~/wc-hook && echo <那隻 agent 的名字> > ~/wc-hook.allow`）。
+6. 叫它：`aos req $W webchat send -t 120 '只回一個字：好'`（接你現用的那一段，第一次就開一段新的；送一句、印回答，回 3 時最後一行是那段的 id）；要開新的加 `--new`，用完就丟加 `--throwaway`。你直接打的不寫 `--from`，全部接同一段（名字 `-`），W 不替你刪；程式（腳本、別的 agent）一律帶 `--from <自己的名字>`。`aos req $W webchat ls`（第六欄去留、第七欄累計字數）、`aos req $W webchat rm s1`。起一隻 wca、讓 agent 用它：原始碼夾範本在 [agent-1207 的 README](../agent-1207/README.md)（`agent/llm` 寫 `webchat-llm <W 的絕對路徑>`）。要再擋失手：`aos req $W webchat hook before_send add -b <hook 檔>`，hook 檔可用 `only-from-hook`（`cp only-from-hook ~/wc-hook && echo <那隻 agent 的名字> > ~/wc-hook.allow`）。
 
 ### 實機驗證時的 U1～U5（施工計劃第五節的「使用者本人的一次性準備」）
 
@@ -104,6 +104,7 @@ agent（wca）─ llm 是 webchat-llm ─ W webchat send ─> W（webchat proc�
 - 送出去的字是 W 給的整段（`webchat-llm` 攤平：第一行 `[aos]`，側欄看得出是 aos 開的，接 `[system]`、各則訊息、工具說明）；腳本只填字、不改字。接著同一段時只送新的幾則（前文留在頁面上）。
 - **開同一段**：用網址 `?conversation=<id>` 打開，等 `openedMs` 內看到前面的訊息，看不到就當這段不在了（gone，W 回 4）。腳本記下自己開過的頁面編號（GM 儲存），`rm` 只刪這些、而且**只靠網址的 `conversation=<id>` 認**，不看側欄第幾列、不看標題：側欄裡（有某段的屬性帶著這個 id 就用那段，沒有就用標成「開著」的那唯一一段）才刪，否則不刪；刪完等「刪除成功」提示或那個元素不在，最多 10 秒。他會同時在用，側欄不是只有腳本在動，所以不數側欄有幾段。
 - **填字**（0.3.3）：點「新對話」後，真頁面的舊輸入框（空的、還在頁面上）會留 0.4～1 秒，接著一段沒有輸入框，再畫一個新的（12-10 claude-win 量的）；所以要等到畫面上的輸入框**不是點之前那個元素**、是空的、維持 `settleMs`（0.3 秒）才填，不靠固定等幾毫秒（舊框過了 `readyMs` 還在才用它）。填字前一刻重找畫面上的那個輸入框；填完等送出鍵亮（同名的元素有好幾個時，只看畫面上看得到的、離輸入框最近的那顆）。沒亮就清空、確認是空的，照 `CONFIG.fillOrder` 換下一種：原生 setter＋`input` → `execCommand('insertText')`（瀏覽器自己打，事件是 trusted）→ 人打字會有的那串事件 → 用頁面自己的 `unsafeWindow` 做 setter＋事件（腳本沒被隔離時跳過）。輸入框中途被換成新的，同一種再填一次。一律不疊字；都不成回 notsent，訊息列出每種讀回幾個字、輸入框還在不在、送出鍵狀態、分頁前景背景、有沒有焦點、畫面上有幾個輸入框與送出鍵、腳本跑在哪（`GM_info`）。成功時 W/log 記一行用的是哪一種。
+- **上限由 W 帶、選不到回 `bad`**（0.3.5，12-15）：見上面「字數上限」那段；分頁開頭那行 log 多寫腳本版號。真頁面還沒驗。
 - **分頁看不到時**（0.3.4）：**0.3.4 在真頁面（專用 Chromium，不經 Tampermonkey）驗過出廠設定、背景 6 分鐘、被停掉那句與按停後緊接的工作、address 模式（12-11 13:10，見本段末）；只剩 Tampermonkey 本身的三點（①②③）要重貼後看 W/log 那兩行才知道。** 還沒在真頁面驗的項目：① `@run-at document-start` 在 Tampermonkey 裡真的早於頁面自己的程式、包 rAF 那層裝得上；② Worker 在 Tampermonkey 裡建得起來（`Blob` URL，頁面沒 CSP，但沙盒模式看不到；建不起時退回 setTimeout，W/log 有 `timers by setTimeout`）；③ 包到的 rAF 是頁面真的在用的（W/log 的 `the page's requestAnimationFrame is ours: yes|no`，開頁後與 load 後 5 秒各一行）；④ hidden 6 分鐘以上（Chrome 把層層套的計時器壓到每分鐘一次後，Worker 計時與補畫面的節拍還正常）；⑤ 工作之間（長輪詢期間）hidden 時的補畫面節拍（約每 250 ms，Worker 計時）；⑥ hidden 時不拿舊框（新框等不到就回 notsent，不打進失效的舊框）；⑦ `sendJob` 在 `quiet()` 之後、按送出之前的重查（輸入框值等於 prompt、送出鍵 enabled；不成就再填一次、還不成回 notsent）；⑧ `newChatBy: 'address'` 模式。
   12-11 12:38 真頁面（專用 Chromium、腳本由 CDP 在頁面一開始注入，**不經 Tampermonkey**；分頁擋在另一頁後面，全程 hidden）：①③ 在真頁面上驗到（W/log 開頁與 load 後 5 秒兩行都是 `ours: yes`），Tampermonkey 裡的時間點與沙盒沒驗；② 在真頁面上 `timers by worker`（建得起），Tampermonkey 裡沒驗；出廠設定 hidden 開新對話 1.9 秒與 1.6 秒、甲 6.6 秒答完、刪對話 0.9 秒；被停掉那句（`-t 8` 乙）回 3、7.3 秒按了停。④⑤⑥⑦⑧ **沒驗到**：按停之後緊接的刪除（約 0.05 秒後）被腳本以「還在出字」擋下（回 1，3 秒後再刪就成），照停止條件整串停下，6 分鐘那步與 address 模式沒跑。
   12-11 13:10 修了按停後緊接的工作（上一條）之後再跑一次（同樣不經 Tampermonkey、全程 hidden，4 句）：④ 驗到——背景 6 分鐘後送甲，新對話 2.0 秒、6.3 秒答完；⑤ 驗到——這 6 分鐘沒工作，之後新對話照常換得出；⑧ 驗到——address 模式 hidden 重載後 5.4 秒答完，**但答完時網址仍沒有對話編號，W 當成「沒上過頁面」只刪了自己的表，那段留在頁面上**（address 模式不是出廠；當天下午在假頁面修了，見下面「新對話的編號」，真頁面沒再跑）；被停掉那句回 3，停止鍵 0.8 秒後收，緊接著送下一句 0、刪兩段都 0。⑥⑦ 仍沒走到（每次都等到新框、填字一次就成，退路沒用上）。①②③ 在真頁面上 `ours: yes`、`timers by worker`，Tampermonkey 裡沒驗。

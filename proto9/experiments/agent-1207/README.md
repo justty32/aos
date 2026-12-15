@@ -8,7 +8,7 @@
 
 **12-10 補（線 p9-wca-1210）：webchat、webchat-llm、wca**。把一個網頁聊天頁面（在瀏覽器裡登入好、人平常用手打字的那種）包成一隻可以叫的 proc，再讓 agent 用它當 llm。三樣東西：
 
-- **webchat proc W**（`webchat`，[webchat介面](../../spec/aos/webchat.md) 0.1.0）：一個站、一個登入好的帳號。W 本身叫得動（`W webchat new|send|ls|rm|forget|queue|limit|status|features|hook ...`、`ctl stop`、`state`、`log`），再另外在 127.0.0.1 開 HTTP 給瀏覽器分頁裡的腳本長輪詢（協定在 `wcpage.py`；每個請求要帶 `X-Aos-Bridge` 標頭、不答 preflight）。對話記在 `W/webchat/convs.json`（W 自己編的 c1、c2…，頁面的編號不外露）；`send` 的返回碼 0 答到、1 沒送進去、2 叫法不對、3 送了但沒拿到完整回答、4 沒這段對話、5 要人處理。它**是一個原始碼夾的 `.exec`**：`S/.exec` 連到 `webchat`，設定在 `S/webchat/conf.json`（用 `kernel exec S` 起；預設值在 `wcbase.py` 的 `CONF_DEFAULT`）：
+- **webchat proc W**（`webchat`，[webchat介面](../../spec/aos/webchat.md) 0.2.0）：一個站、一個登入好的帳號。W 本身叫得動（`W webchat send|ls|rm|forget|queue|limit|status|features|hook ...`、`ctl stop`、`state`、`log`），再另外在 127.0.0.1 開 HTTP 給瀏覽器分頁裡的腳本長輪詢（協定在 `wcpage.py`；每個請求要帶 `X-Aos-Bridge` 標頭、不答 preflight）。對話記在 `W/webchat/sessions.json`（W 自己編的 s1、s2…，頁面的編號不外露；每段記誰開的、去留 `current`／`kept`／`removing`／`rm-by-hand`、累計字數）；`send` 不寫旗標接這個名字（`--from`）現用的那一段，`--session <id>`、`--new`、`--throwaway`、`--keep` 見規範第5條；程式開的段 W 收，人（`-`）開的不刪。返回碼 0 答到、1 沒送進去、2 叫法不對、3 送了但沒拿到完整回答、4 沒這段對話、5 要人處理（含 `max_sessions`、`max_sends` 到了）、6 這一段放不下了。它**是一個原始碼夾的 `.exec`**：`S/.exec` 連到 `webchat`，設定在 `S/webchat/conf.json`（用 `kernel exec S` 起；預設值在 `wcbase.py` 的 `CONF_DEFAULT`）：
 
   | 鍵 | 意思 |
   |---|---|
@@ -22,8 +22,8 @@
   | `gone` | 分頁拿了題目之後幾秒沒心跳就當它不見了（我們自己加的，預設 10） |
 
   `W/webchat/status` 是 `offline`（第二行寫原因）、`idle`、`busy`、`stopping`。log 只記長度與時間，不記話與回答。hook（`before_send`）用 `prochook.py`，跟 llm kernel 共用。
-- **webchat-llm**（`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，[wca](../../spec/aos/wca.md) 0.1.0）：一支 llm 轉接。照 llm 介面讀 stdin，把整段對話（`[aos]`、`[system]`、各則訊息、工具說明）貼進 W 的一段新對話，讀頁面的回答；回答裡有 ` ```aos-calls ` 區塊就當工具呼叫。沒有本體（一次性問答、compact 那一趟）就答完把那段刪掉（`--keep` 留著）。給 wca 呼叫時（`AOS_AGENT_SELF=X`、stdin 有 `round`）則**接著同一段對話**：只送新的幾則，記錄在 `X/wca/conv.json`（指紋，不存內容）；對不上（system、工具、模型、被改過的歷史、`X/wca/new`、半截回答、頁面上那段不見了）就另開一段、整段貼、答完再刪舊的；超過 W 的 `limit` 回 6 一次（agent 去 compact 再重試），再超過就截。返回碼：0 答到、1 沒問成、2 叫法不對、5 要人處理、6 超過上限（要 compact）。
-- **wca**（webchat agent，`agentwca.py`）：llm 是 `webchat-llm` 而且帶了擴充 `llm-self` 的 agent 就算 wca（看實際，不看清單）。多一個領域 `X wca conv [-j]`（看現在接著哪個 W 的哪一段）、`X wca new`（下一句換新的一段）、`X wca ext ls`；轉接的警告寫進 status 與 `X/log`；收到返回碼 6 而且帶 compact 就自己 compact 再 `ctl retry` 那一輪（agent 第16條的唯一例外）。
+- **webchat-llm**（`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，[wca](../../spec/aos/wca.md) 0.4.0）：一支 llm 轉接。照 llm 介面讀 stdin，把整段對話（`[aos]`、`[system]`、各則訊息、工具說明）用 `send --throwaway` 貼進 W 的一段新對話，讀頁面的回答；回答裡有 ` ```aos-calls ` 區塊就當工具呼叫。沒有本體（一次性問答、compact 那一趟）答完那段由 W 刪掉（`--keep` 留著）。給 wca 呼叫時（`AOS_AGENT_SELF=X`、stdin 有 `round`）則**接著同一段對話**：只送新的幾則，一律帶 `--from X`，記錄在 `X/wca/session.json`（指紋，不存內容）；工具清單變了不換段（下一句前面帶新的說明）；對不上（system、模型、思考程度、被改過的歷史、`X/wca/new`、半截回答、頁面上那段不見了）就 `--new` 另開一段、整段貼（最多一半上限），答到後舊的由 W 刪；超過 W 的 `limit` 或 W 回 6（那段放不下）回 6 一次（agent 去 compact 再重試），再超過就截。返回碼：0 答到、1 沒問成、2 叫法不對、5 要人處理、6 超過上限（要 compact）。
+- **wca**（webchat agent，`agentwca.py`）：llm 是 `webchat-llm` 而且帶了擴充 `llm-self` 的 agent 就算 wca（看實際，不看清單）。多一個領域 `X wca session [-j]`（看現在接著哪個 W 的哪一段）、`X wca new`（下一句換新的一段）、`X wca ext ls`；轉接的警告寫進 status 與 `X/log`；收到返回碼 6 而且帶 compact 就自己 compact 再 `ctl retry` 那一輪（agent 第16條的唯一例外）。
 
 wca 的**原始碼夾範本**是 [`defs/wca`](defs/wca)（12-15 起；**不進出廠**，跟 W 一樣在 `$AOS_HOME` 外面自己做一份，使用者 12-15 早選項框「不進出廠」）：最上層清單 `agent`、`wca`；agent 帶 `llm-self`、`compact`、`goal`、`tools-call`；收信的 hook `new_mail/notify/mail_notify`；工具只有 `mail_ls`、`mail_show`、`mail_send`、`now`；系統提示一小段英文；**不帶 `agent/llm`**（W 的路徑每台不同，起來後用第二行設）。在已裝好的樹上做一份（只做一次）：
 
@@ -149,7 +149,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca-steps-view` | 12-13（同上）：`eca-steps-view X`（或事件檔的路徑；`--stdout` 只印）把 `events.1.jsonl`＋`events.jsonl` 翻成 `X/eca/steps/view.jsonl`：一步一行（Pre 與 Post 用 session＋`tool_use_id` 配成一步），`read`／`wrote`／`ran`／`asked`，每項帶 `sure`，翻不出來的 `unknown` 附原因；可重跑，同一份事件翻兩次逐 byte 相同；怎麼翻見「實作現況：步」 |
 | `eca-guard-hook` | 12-13（線 alt-guard-1213）：畫面裡 Claude Code 的 PreToolUse hook（只對 Bash），在指令**跑之前**擋三種失手：`eca-guard-hook X [--mode off\|log\|block]`；預設 off（沒有 `X/eca/guard/mode` 就等於沒掛）；見下面「護欄（guard）」 |
 | `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（W 的原始碼夾的 `.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
-| `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmconv.py` |
+| `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmsession.py` |
 
 程式庫（Python 模組，都在這一層；`agent.py` 的各部分是 `Agent` 類別的 mixin）：
 
@@ -211,10 +211,11 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `prochook.py` | 12-09 從 `llm-kernel` 拆出來（原名 `llmkhook.py`），12-10 改成 proc 共用：領域名、事件清單、存檔路徑建構時給（`hook_setup`）；llm kernel 的 hook（`L/llm/hooks.json`、`llm hook …`、before_call 的擋與 notify 佇列）與 webchat 的 hook 都用它，`HookMixin` |
 | `wcbase.py` | 12-10：webchat proc 各部分共用：usage、常數、預設設定 `CONF_DEFAULT`、功能名單 `FEATURES`、`Bad`（叫法不對，返回 2）、旗標怎麼分、`chars()`（UTF-16 單位）、時間格式、頁面回的代碼 |
 | `wcconf.py` | 12-10：讀 `S/webchat/conf.json`（`port`、`limit`、`running`、`gap`、`timeout`、`token_file`、`max_sends`、`features`、`gone`），檢查、補預設 |
-| `wcconv.py` | 12-10：對話與在對話上的呼叫：`W/webchat/convs.json`、`new`、`ls`、`rm`、`forget`、`queue`、`limit`、`send`（檢查、排隊、等分頁、逾時按停、留不留新開的那段）；`ConvMixin` |
+| `wcsession.py` | 12-14（`wcconv.py` 拆出）：段與去留：`W/webchat/sessions.json`、每段的去留與累計字數、送完怎麼收、W 自己的 rm 與重試、`ls`、`rm`、`forget`、status 多的幾行；`SessionMixin` |
+| `wcsend.py` | 12-14（`wcconv.py` 拆出）：`send`（旗標、檢查、hook、`max_sends`、排隊、輪到才看接哪段、`max_sessions` 回 5、放不下回 6、等分頁、逾時按停）；`queue`、`limit` 在 `webchat` 本身；`SendMixin` |
 | `wcpage.py` | 12-10：頁面那半：`Job`、127.0.0.1 上給分頁腳本的 HTTP（`/script/next` 長輪詢、`/script/beat` 心跳、`/script/answer`、`/script/log`、`/status`），分頁在不在線；`PageMixin` |
-| `wcllmtext.py`、`wcllmcall.py`、`wcllmconv.py` | 12-10：`webchat-llm` 拆出來的三塊：貼上去的字與讀回答（攤平、`aos-calls` 區塊、切到上限）；對 W 的呼叫與返回碼對應（一份總預算 `-t`）；接著同一段（`X/wca/conv.json`、只送新的、超過上限回 6） |
-| `agentwca.py` | 12-10：wca 在跑著的 agent 上：怎麼算是 wca（`wca_llm`）、`X wca conv|new`、轉接的警告進 status 與 `X/log`、返回碼 6 → compact → `ctl retry`；`agent.Agent` 的 mixin |
+| `wcllmtext.py`、`wcllmcall.py`、`wcllmsession.py` | 12-10：`webchat-llm` 拆出來的三塊：貼上去的字與讀回答（攤平、工具說明與變了時的新說明、`aos-calls` 區塊、切到上限）；對 W 的呼叫與返回碼對應（一份總預算 `-t`）；接著同一段（`X/wca/session.json`、只送新的、整段貼只用一半上限、超過上限或 W 回 6 就回 6） |
+| `agentwca.py` | 12-10：wca 在跑著的 agent 上：怎麼算是 wca（`wca_llm`）、`X wca session|new`、轉接的警告進 status 與 `X/log`、起來時「not registered」的警告在變成 wca 後拿掉、返回碼 6 → compact → `ctl retry`；`agent.Agent` 的 mixin |
 
 範例與出廠的：
 
@@ -261,8 +262,8 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | aos mcp（第十四輪自己定的；spec-1209 寫成擴充 [aos-mcp](../../spec/aos/ext/aos-mcp.md) 0.1.0，第1～5條對過，一樣） | `aos-mcp` | 19；`eca.sh` | 條文見 [docs/自己定的.md](docs/自己定的.md) 第十四輪之三、洞 166 |
 | [ext/compact](../../spec/aos/ext/compact.md) 0.2.0（compact 的話跟旗標照 agent 第1條，洞 190） | `agentcompact.py`、`builtin/compact_auto` | 16.2；real.sh 4e | 第 6 條的「沒設 llm」（llm 沒辦法取消設定）；第 10 條是提醒 |
 | [llm-kernel](../../spec/aos/llm-kernel.md) 0.3.2（忙閒搬進 `L/llm/status`，第十四輪；`conf.json` 的相對路徑，第十五輪） | `llm-kernel`、`proclib.py`、`oailib.py` | 17.1～17.15、20.10；real.sh 6 | 第 6 條「從 L 的 env 讀金鑰」做了沒測（要另起一個帶金鑰 env 的 kernel，第 10 條又說別這樣做）；第 10 條是提醒；第 4 條「整個斷線」只認 `.sock` 進來的（L 不開 `.in/.out`） |
-| [webchat介面](../../spec/aos/webchat.md) 0.1.0（12-10，線 p9-wca-1210） | `webchat`、`wcbase.py`、`wcconf.py`、`wcconv.py`、`wcpage.py`、`prochook.py` | 35～37 | 第11條的 `model`、`effort` 只在假頁面驗；真頁面的選模型留給使用者（第五站界線） |
-| [wca](../../spec/aos/wca.md) 0.1.0（12-10） | `webchat-llm`、`wcllm*.py`、`agentwca.py` | 38～40 | 真模型照不照工具約定、超過上限的真頁面反應：實機驗證（見 [maigpt-1209](../maigpt-1209/README.md)）才看得到 |
+| [webchat介面](../../spec/aos/webchat.md) 0.2.0（12-15，線 p9-wca-1215） | `webchat`、`wcbase.py`、`wcconf.py`、`wcsession.py`、`wcsend.py`、`wcpage.py`、`prochook.py` | （測試 12-14 刪了） | 累計字數與 6、選不到回 2、去留在真頁面都還沒驗：真頁面待驗單在 `wf/ws/cmain/p9-wca-1214/12-真頁面待驗.md` |
+| [wca](../../spec/aos/wca.md) 0.4.0（12-15，線 p9-wca-1215） | `webchat-llm`、`wcllm*.py`、`agentwca.py`、`defs/wca` | （測試 12-14 刪了） | 真模型照不照工具約定、壓了換段、中途加工具：真頁面待驗單（同左）才看得到 |
 | **給圖（12-11，原話第 412、414、415 段，線 p9-media-impl-1211）**：[agent](../../spec/aos/agent/README.md) 0.8.0 第62～66條；[llm](../../spec/aos/llm/README.md) 0.3.0 第8條；[llm-kernel](../../spec/aos/llm-kernel.md) 0.5.0；[ext/compact](../../spec/aos/ext/compact.md) 0.2.1；[eca](../../spec/aos/eca/README.md) 0.16.0、[ext/eca-a2a](../../spec/aos/ext/eca-a2a.md) 0.4.0；[wca](../../spec/aos/wca.md) 0.2.0（上面各列寫的版號是當時的，給圖這一版看這一列） | agent：`agentmedia.py`、`agenthist.py`、`agenttalk.py`、`agentround.py`、`agent-src`；llm：`oailib.py`、`llm/litellm`、`llmksend.py`、`fake-llm`；llm kernel：`llmkconf.py`（模型在 conf.json 登記 `"media": ["image"]` 才送得出圖，沒登記回 2；出廠 `fake` 有）、`llm-kernel`；eca 的轉接 `eca-llm`＋`ecamedia.py`：收圖（第 415 段：把圖的路徑寫進那句話、Claude Code 自己讀；codex、pi 回 2）；wca 的轉接 `webchat-llm`：回 5 | 34b、21.14～21.20、40.15 | chat 不收圖；luna 實機 3 次對（左半 Blue、右半 Green、經 llm kernel Red），haiku 實機 3 次對（`-p` 兩次、畫面一次，見各輪紀錄） |
 | **畫面外那一輪（12-12，原話第 461、462 段，線 alt-ecaround-1212）**：[agent](../../spec/aos/agent/README.md) 0.10.0 第67條（llm 的上限）；[eca](../../spec/aos/eca/README.md) 0.18.0 第1條（畫面外有一次問模型在跑時不開畫面、`eca open --wait [S]`）、第12條（eca 的上限預設 10800 秒） | 上限：`agentround.py` 的 `llm_limit`、`h_llm_timeout`（`X agent llm timeout [<秒數> \| default]`）、`cut_note`（再送時的提醒行，只在送出去的那份）、`finish` 的 `cut`；`agent.py` 存 `llm_timeout` 與停著的輪的 `cut`；`agentsrc.py` 讀 `S/agent/llm-timeout`；`agentcompact.py` 同一個上限；拒開：`agenteca.py` 的 `screen_claim`、`llm_begin`／`llm_end`（一輪與 compact 那一次都標）、`open_args`；`eca-attach` 收 `open -a --wait [S]` | 8.13、25.8～25.12 | 拒開只看 agent 這邊有沒有一次問模型沒回，不看 CLI 實際在不在跑；畫面開著時起、畫面不在了還沒回的那一次也算在跑（少見，照樣擋）；真的 Claude Code 沒實機試 |
 | **快取用量的帳（12-12，原話第 464、465 段，線 alt-usage-1212）**：[agent](../../spec/aos/agent/README.md) 0.11.0 第38～40條（usage 多五個鍵 cache_read、cache_write、fresh、calls、ctx；total 加前三個；`agent tokens` 多印）；[eca](../../spec/aos/eca/README.md) 0.19.0 第13條（`X/eca/usage.jsonl`）、第12條補字；[ext/compact](../../spec/aos/ext/compact.md) 0.2.2 第8條（自動壓先看 ctx） | `eca-llm` 的 `claude_usage`（Claude Code 的 usage 對成五個鍵；calls、ctx 從 `usage.iterations`）、`keep_usage`（一行 `{"at", "sec", "kind", "cli"}`、超過 1 MiB 換成 `.1`、寫不進去在 `X/log` 寫一行警告）；`agentusage.py`（total、`tokens`）；`builtin/compact_auto`（有 ctx 看 ctx）；`oailib.py`（OpenAI 的 `cached_tokens` 也寫成 `cache_read`）；`fake-llm` 的 `usage A B k=N`；現況頁 `proto9/install/aos9-status` 的 employees 段讀員工 proc 根的 `eca/usage.jsonl` 最後一行 | 16.1b、16.2（compact_auto 看 ctx）、22b.U1～U6；`proto9/install/test-status.sh` 2.5b～2.5d | 投進畫面那條路（eca-a2a）拿不到 usage，不記也不帶；codex、pi 的轉接不回 usage；fsm 型只對了 `cache_read`（OpenAI 的 prompt_tokens 含不含寫快取看上游，`fresh` 不算）；真的 Claude Code 沒跑（替身 claude） |

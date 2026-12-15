@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.4
+// @version      0.3.5
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -843,7 +843,8 @@
     if (doc.readyState === 'complete') later(); else W.addEventListener('load', later, { once: true });
   }
   async function loop() {
-    log(`up in this tab; timers by ${timers.by}${timers.why ? ' (' + timers.why + ')' : ''}; ${framesFact()}`);
+    const gi = typeof GM_info !== 'undefined' ? GM_info : null;   // eslint-disable-line no-undef
+    log(`up in this tab: script ${(gi && gi.script && gi.script.version) || '?'}; timers by ${timers.by}${timers.why ? ' (' + timers.why + ')' : ''}; ${framesFact()}`);
     watchFrames();
     while (!leaving) {
       if (CONFIG.offPage(location)) {   // the all-chats page has no input box: back to the chat page (a reload; the tab stays the aos tab)
