@@ -37,8 +37,11 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
 
 
 def log(msg):
-    sys.stderr.write(f'p9ft: {time.strftime("%H:%M:%S")} {msg}\n')
-    sys.stderr.flush()
+    try:
+        sys.stderr.write(f'p9ft: {time.strftime("%H:%M:%S")} {msg}\n')
+        sys.stderr.flush()
+    except (OSError, ValueError):    # stderr went away (aos-mount reads it only until the mount is up): keep serving
+        pass
 
 
 def control(argv):

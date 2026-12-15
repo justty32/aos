@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+# aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] <root> [<mount point>]`; the plan: thinking/2026-12/15/aos-mount施工-1215) -- checks the words, starts the p9ft next to it (lib/p9ft/p9ft) in the background with a clean env, waits until it is mounted and prints the mount point. Not in any spec: a tool of this install, like aos-boot.
+"""usage: aos-mount [--view <view>] <root> [<mount point>]
+  Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
+    cd "$(aos-mount ~/aos9/run/root)"
+  In it each proc is a folder (its child procs in it, flat: root-normal/aaa/bbb), with @state (a copy of its state
+  file), .sock (its socket) and @real (the real place: what you write under @real is really written).
+  <root>         a kernel root: a folder with kernel/ in it (a real folder, not a link). It need not be running; a
+                 stopped one shows no @state.
+  <mount point>  an empty folder, or not there yet (made; the folder above it must be there). Without it:
+                 $XDG_RUNTIME_DIR/aos-mount/<the root's name>-<view>, e.g. .../aos-mount/root-normal
+  --view <view>  normal (the default): the whole tree. Any other word is an interface name (agent, kernel, eca, ..):
+                 only the procs fitting it are kept, the ones under a proc left out are lifted up to its place.
+                 (An interface called normal cannot be picked here.) Before or after the other words.
+  Mounted already on that mount point for the same root and view: prints the mount point again, exit 0.
+  A p9ft-run control socket <mount point>.ctl sits next to the mount point while it is mounted.
+  env     AOS_HOME (optional): when set, the mount point must be outside it. The p9ft gets this shell's env without
+          any AOS_* (a shell of an agent is not taken for a proc left behind by aos-shutdown).
+  exit    0 mounted, or mounted already | 1 not mounted | 2 bad use (nothing made, nothing started)
+  To unmount: fusermount3 -u <mount point>   (add -z when a shell still sits inside)"""
+import errno
+import fcntl
+import os
+import select
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+PROG = 'aos-mount'
+WAIT = 15        # s: mounted by then, or not
+P9FT = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'p9ft', 'p9ft')
+
+
+def note(s):
+    print(f'{PROG}: {s}', file=sys.stderr, flush=True)
+
+
+def die(s, rc):
+    print(f'error: {PROG}: {s}', file=sys.stderr, flush=True)
+    sys.exit(rc)
+
+
+def inside(a, b):
+    """a is b or below it (real paths)."""
+    return a == b or a.startswith(b.rstrip('/') + '/')
+
+
+def view_spec(v, rules):
+    """--view word -> the p9ft --view value: normal -> normal (keeps all), NAME -> NAME=NAME (keeps NAME only)."""
+    if v == 'normal':
+        return 'normal'
+    if not rules.iface_ok(v):
+        die(f'--view {v}: want normal or an interface name (letters, digits, "_", "-"), e.g. --view agent', 2)
+    return f'{v}={v}'
+
+
+def root_check(r):
+    """A folder with a real kernel/ folder in it -> its real path."""
+    if not os.path.isdir(r):
+        die(f'{r} is not a folder' if os.path.lexists(r) else f'{r} does not exist', 2)
+    k = os.path.join(r, 'kernel')
+    if not os.path.isdir(k) or os.path.islink(k):
+        die(f'{r} has no kernel/ in it: not a kernel root', 2)
+    return os.path.realpath(r)
+
+
+def default_mnt(rroot, v):
+    """$XDG_RUNTIME_DIR/aos-mount/<root's name>-<view>; no usable XDG_RUNTIME_DIR: exit 2."""
+    x = os.environ.get('XDG_RUNTIME_DIR', '')
+    why = None
+    if not x:
+        why = 'is not set'
+    elif not x.startswith('/'):
+        why = 'is not an absolute path'
+    else:
+        try:
+            st = os.stat(x)
+            if not os.path.isdir(x) or st.st_uid != os.getuid():
+                why = 'is not a folder of yours'
+        except OSError:
+            why = 'does not exist'
+    if why:
+        die(f'XDG_RUNTIME_DIR {why}: give a mount point (aos-mount <root> <mount point>)', 2)
+    return os.path.join(os.path.realpath(x), PROG, f'{os.path.basename(rroot)}-{v}')
+
+
+def p9ft_pids(mnt):
+    """[(pid, argv)] of the p9ft processes serving mnt (the server and its watchdog share one command line)."""
+    out = []
+    for n in (x for x in os.listdir('/proc') if x.isdigit()):
+        try:
+            with open(f'/proc/{n}/cmdline', 'rb') as fh:
+                a = [w.decode('utf-8', 'replace') for w in fh.read().split(b'\0')[:-1]]
+        except OSError:
+            continue
+        if len(a) > 2 and os.path.basename(a[1]) == 'p9ft' and a[-1] == mnt:
+            out.append((int(n), a))
+    return sorted(out)
+
+
+def mounted(mnt):
+    """-> None (no p9ft mount on mnt), ('stale', None), or ('up', the root it serves, or None when not found)."""
+    try:
+        with open('/proc/self/mounts', encoding='utf-8', errors='replace') as fh:
+            there = any(ln.split()[1:3] == [mnt, 'fuse.p9ft'] for ln in fh if len(ln.split()) > 2)
+    except OSError:
+        there = False
+    if not there:
+        return None
+    try:
+        os.stat(mnt)
+    except OSError as e:
+        if e.errno == errno.ENOTCONN:
+            return ('stale', None)
+    for _, a in p9ft_pids(mnt):
+        if '--root' in a[:-1]:
+            return ('up', os.path.realpath(a[a.index('--root') + 1]))
+    try:                                   # not started by us (or its command line is not readable): ask the mount
+        return ('up', os.path.realpath(os.readlink(os.path.join(mnt, '@real'))))
+    except OSError:
+        return ('up', None)
+
+
+def view_now(mnt, ctl):
+    """The view the mount point keeps now, as p9ft words (normal, agent=agent, or several split by commas), or None
+    when its control socket does not answer."""
+    try:
+        rc, out = ctl.call(ctl.path_for(mnt), ['view'])
+    except (OSError, ValueError):
+        return None
+    if rc != 0:
+        return None
+    lines = [x for x in out.splitlines() if not x.startswith(('have:', 'nohave:'))]
+    flat = [x.split(' ')[0] for x in lines if x.endswith('(the mount point itself)')]
+    return flat[0] if flat else ','.join(x.split(' ')[0] for x in lines)
+
+
+def already(mnt, rroot, spec, ctl):
+    """mnt has a p9ft mount on it: the same root and view -> print it, exit 0; else exit 1."""
+    st, r = mounted(mnt)
+    if st == 'stale':
+        die(f'{mnt} is a mount left behind by a p9ft that was killed (Transport endpoint is not connected); '
+            f'take it away first: fusermount3 -u {mnt}', 1)
+    if r != rroot:
+        die(f'{mnt} is mounted for another root ({r or "unknown"}); unmount it first '
+            f'(fusermount3 -u {mnt}) or give another mount point', 1)
+    v = view_now(mnt, ctl)
+    if v is not None and v != spec:
+        shown = v.split('=')[0] if v.count('=') == 1 and v.split('=')[0] == v.split('=')[1] else v
+        die(f'{mnt} is mounted with view {shown}; unmount it first: fusermount3 -u {mnt}', 1)
+    print(mnt, flush=True)
+    note(f'mounted already: {mnt} (root {rroot})')
+    sys.exit(0)
+
+
+def relay(lines, word):
+    """The p9ft lines with "<word>: " in them, without p9ft's "p9ft: HH:MM:SS " in front."""
+    out = []
+    for x in lines:
+        i = x.find(word + ': ')
+        if i == 0 or (i > 0 and x[i - 1] == ' '):
+            out.append(x[i + len(word) + 2:])
+    return out
+
+
+def read_some(fd, buf, wait):
+    """Read what is on fd now (waiting at most wait s for the first bytes) -> (buf, False at end of file)."""
+    while True:
+        r, _, _ = select.select([fd], [], [], wait)
+        if not r:
+            return buf, True
+        b = os.read(fd, 65536)
+        if not b:
+            return buf, False
+        buf += b
+        wait = 0
+
+
+def start(rroot, spec, mnt, made):
+    """Start p9ft in the background; wait until mnt is mounted. Exit 0 / 1."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_')}
+    try:
+        p = subprocess.Popen([sys.executable, P9FT, '--root', rroot, '--view', spec, mnt], cwd='/', env=env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+    except OSError as e:
+        die(f'cannot start {P9FT}: {e.strerror or e}', 1)
+    # the pipe never reaches its end while mounted (p9ft's watchdog holds it too): look at the mount table instead
+    fd, buf, open_, end = p.stdout.fileno(), b'', True, time.time() + WAIT
+    while True:
+        if open_:
+            buf, open_ = read_some(fd, buf, 0.05)
+        else:
+            time.sleep(0.05)
+        m = mounted(mnt)
+        if m and m[0] == 'up' or p.poll() is not None or time.time() >= end:
+            break
+    if open_:          # what p9ft wrote before mounting (a warning for a typo in --view) is all in the pipe by now
+        buf, open_ = read_some(fd, buf, 0.2 if p.poll() is not None else 0)
+    p.stdout.close()   # p9ft's later log lines go nowhere (it keeps serving: its log() lets them go)
+    lines = buf.decode('utf-8', 'replace').splitlines()
+    for w in relay(lines, 'warning'):
+        note(f'warning: p9ft: {w}')
+    m = mounted(mnt)
+    if m and m[0] == 'up':
+        if p.poll() is not None:      # another aos-mount mounted it first; ours ended: same root, mounted already
+            if m[1] == rroot:
+                print(mnt, flush=True)
+                note(f'mounted already: {mnt} (root {rroot})')
+                return 0
+            die(f'{mnt} is mounted for another root ({m[1] or "unknown"}); unmount it first '
+                f'(fusermount3 -u {mnt}) or give another mount point', 1)
+        print(mnt, flush=True)
+        return 0
+    if made:
+        try:
+            os.rmdir(mnt)
+        except OSError:
+            pass
+    if p.poll() is None:
+        die(f'{mnt} was not mounted in {WAIT} s (p9ft pid {p.pid}, not killed)', 1)
+    errs = relay(lines, 'error')
+    if errs:
+        die(f'did not mount: {errs[-1]}', 1)
+    die(f'did not mount: p9ft ended (exit {p.returncode}) and said: {" | ".join(lines[-3:]) or "nothing"}', 1)
+
+
+def main(argv):
+    view, rest, it = 'normal', [], iter(argv)
+    for a in it:
+        if a in ('-h', '--help'):
+            print(__doc__)
+            return 0
+        if a == '--view':
+            view = next(it, None)
+            if view is None:
+                die('--view takes a value (usage: aos-mount [--view <view>] <root> [<mount point>])', 2)
+        elif a.startswith('-'):
+            die(f'unknown option {a} (usage: aos-mount [--view <view>] <root> [<mount point>]; aos-mount --help)', 2)
+        else:
+            rest.append(a)
+    if len(rest) not in (1, 2) or not all(rest):
+        die('usage: aos-mount [--view <view>] <root> [<mount point>]   (aos-mount --help)', 2)
+    if not os.path.isfile(P9FT):
+        die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
+    sys.path.insert(0, os.path.dirname(P9FT))
+    import ctl
+    import rules
+    spec = view_spec(view, rules)
+    rroot = root_check(rest[0])
+    given = os.path.abspath(rest[1]) if len(rest) == 2 else default_mnt(rroot, view)
+    # the folder above, as a real path: the mount table and p9ft's command line show it that way
+    mnt = os.path.join(os.path.realpath(os.path.dirname(given)), os.path.basename(given))
+    if any(c.isspace() for c in mnt):
+        die(f'"{mnt}" has a space in it (the mount table writes it differently): give another mount point', 2)
+    if inside(mnt, rroot) or inside(rroot, mnt):
+        die(f'the mount point {mnt} and the root {rroot} must not be inside each other', 2)
+    home = os.environ.get('AOS_HOME', '')
+    if home and inside(mnt, os.path.realpath(home)):
+        die(f'the mount point {mnt} is inside AOS_HOME ({home}): give a folder outside it', 2)
+    up = os.path.dirname(mnt)
+    if len(rest) == 1:                     # the default place: $XDG_RUNTIME_DIR/aos-mount/ is made when not there
+        try:
+            os.mkdir(up, 0o700)
+        except FileExistsError:
+            pass
+        except OSError as e:
+            die(f'cannot make {up}: {e.strerror or e}', 1)
+    elif not os.path.isdir(up):
+        die(f'{up} does not exist: make it first (only {os.path.basename(mnt)} itself is made)', 2)
+    # one aos-mount at a time in this folder until its mount is up: two at once would mount twice, one on the other
+    lk = os.open(up, os.O_RDONLY | os.O_DIRECTORY)
+    fcntl.flock(lk, fcntl.LOCK_EX)
+    if mounted(mnt):
+        already(mnt, rroot, spec, ctl)
+    if os.path.lexists(mnt):
+        if os.path.islink(mnt) or not os.path.isdir(mnt):
+            die(f'the mount point {mnt} is not a folder', 2)
+        if os.listdir(mnt):
+            die(f'the mount point {mnt} is not empty', 2)
+    made = False
+    if not os.path.lexists(mnt):
+        try:
+            os.mkdir(mnt)
+            made = True
+        except OSError as e:
+            die(f'cannot make {mnt}: {e.strerror or e}', 1)
+    return start(rroot, spec, mnt, made)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
