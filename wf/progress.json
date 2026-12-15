@@ -262,15 +262,15 @@
       "since": "2026-12-15"
     },
     "iface-rewrite": {
-      "title": "proto9/iface 搬進 spec-new：base 一整組搬完，proc/kernel 在搬，其餘照批排",
+      "title": "proto9/iface 搬進 spec-new：base 一整組與 proc、proc/kernel 搬完；Argon 審的四題與後半分揀停在半路",
       "status": "open",
       "flow": "",
-      "what": "12-15 晚家機：spec-new 規則定了（structure.md：四塊、先後順序「盡量」不互相引用、互相需要先抽共通的；檔名 main.md／<名>-detail.md／支線英文單字、readme 4 KB 其餘 8 KB、<名>-* 超過五個變夾、index.md；各份不寫版號，整份一個版本 0.1.0；writing.md 寫法）。map.md 全刪。已搬進 spec-new/base：base 本身（main、main-detail，支線 domain.md 領域、cmd.md aos 指令）與子領域 iface、req（支線 callable、top）、ext、hook、home，條文照新寫法重寫、意思不動，舊夾各自標凍結。他裁的：iface 的收請求拆去 req；AOS_HOME 定義進 base；.aosm 的 \"meta\" 物件為準、字串當簡寫（\".\" 格）、$AOS_HOME/ 兩種寫法都認。給他看：手寫概念跟操作對不上的 7 處（spec-new-base-1215/06）。",
-      "next": "proc 與 kernel 搬到 spec-new/proc、proc/kernel（fable 在做）；接著 llm、agent（tooldef 跟 agent 一起）、eca、wca、webchat；tool-shell、user 是空殼不搬。全搬完再改 install、speccheck（不認小寫 readme、條號改標題）、aosmt.py meta_of 與 iface-check（不認 \".\" 與字串 $AOS_HOME/）、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell.md。",
+      "what": "12-15 晚家機：spec-new 規則（structure.md、writing.md）定了；搬進 spec-new：base（main、main-detail、支線 domain.md、cmd.md）與子領域 iface、req、ext、hook、home，proc/ 與 proc/kernel；舊夾各自標凍結；map.md 全刪。Argon 審了全部：前半 12 條已改（aa54c5d4d）；他用選項框裁四題 A 手寫概念照現行規則改寫、B iface 洞留到 iface-check、C 程式有做的邊角照實際行為補、D main-* 不變夾改拆支線（都還沒做）。後半分揀做到一半被停（工作樹 12 檔小改＋spec-new-argon-1215/02，未交、未審）。他：「別動了，收尾」。",
+      "next": "先處理工作樹半成品（做完交或問他丟掉），再做 A、C、D；接著搬 llm → agent（帶 tooldef）→ eca、wca、webchat；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc／kernel 的支線檔名。",
       "see": [
+        "[spec-new-argon-1215](../thinking/2026-12/15/spec-new-argon-1215/01-前半.md)",
         "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
-        "[spec-new-req-1215](../thinking/2026-12/15/spec-new-req-1215/README.md)",
-        "[spec-new-ext-home-hook-1215](../thinking/2026-12/15/spec-new-ext-home-hook-1215/README.md)"
+        "[spec-new-proc-kernel-1215](../thinking/2026-12/15/spec-new-proc-kernel-1215/README.md)"
       ],
       "since": "2026-12-15"
     }
