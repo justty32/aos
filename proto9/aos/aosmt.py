@@ -1,8 +1,106 @@
-# Metatable lookup for the aos command: prefixes, candidates, owner, recursion guard, exec target.
+# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target.
+import json
 import os
+import stat as _stat
 
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
+MAPPED = {'exec': '.exec', 'read': '.ls'}     # operation -> its key in "mapping"
+KEYS = ('.exec', '.ls', '.sock')             # the keys this version reads; others are left for later
+META_MAX = 1 << 20
+
+warn = None     # the aos command sets this to say one line; unset (kernel, agent), warnings are dropped
+
+
+def _warn(s):
+    if warn:
+        warn(s)
+
+
+def _regular(p):
+    try:
+        return _stat.S_ISREG(os.stat(p).st_mode)
+    except OSError:
+        return False
+
+
+def _json(p):
+    """A JSON value from the regular file p (at most META_MAX bytes); raises OSError or ValueError."""
+    fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as fh:
+        b = fh.read(META_MAX + 1)
+    if len(b) > META_MAX:
+        raise ValueError('bigger than %d bytes' % META_MAX)
+    return json.loads(b.decode('utf-8'))
+
+
+def meta_of(d):
+    """The path of d's meta (ext-common rule 5's way): d/meta.json unless d/.aosm has a "meta" string; None when the
+    .aosm's "meta" is written wrong (one warning). A .aosm that is not a regular JSON object: one warning, d/meta.json."""
+    dflt = os.path.join(d, 'meta.json')
+    a = os.path.join(d, '.aosm')
+    if not os.path.exists(a):
+        return dflt
+    if not _regular(a):
+        _warn('%s: not a regular file; using %s' % (a, dflt))
+        return dflt
+    try:
+        m = _json(a)
+    except (OSError, ValueError) as e:
+        _warn('%s: cannot read it as JSON (%s); using %s' % (a, ' '.join(str(e).split()), dflt))
+        return dflt
+    if not isinstance(m, dict):
+        _warn('%s: not a JSON object; using %s' % (a, dflt))
+        return dflt
+    rel = m.get('meta')
+    if rel is None and 'meta' not in m or isinstance(rel, dict):
+        return dflt
+    if not isinstance(rel, str) or not rel:
+        _warn('%s: "meta" is not a path to a meta file; no mapping for %s' % (a, d))
+        return None
+    return os.path.normpath(os.path.join(d, rel))
+
+
+def meta_map(d):
+    """({key: path} for the keys of KEYS that d's meta "mapping" points at, the meta's absolute path). A meta not there,
+    not a regular file, not a JSON object, or with no "mapping": nothing, said nothing. Values count from d (joined to d
+    as given; absolute ones as they are)."""
+    if not os.path.isdir(d):
+        return {}, None
+    p = meta_of(d)
+    if p is None or not _regular(p):
+        return {}, None
+    p = os.path.abspath(p)
+    try:
+        doc = _json(p)
+    except (OSError, ValueError):
+        return {}, None
+    if not isinstance(doc, dict) or 'mapping' not in doc:
+        return {}, None
+    mp = doc['mapping']
+    if not isinstance(mp, dict):
+        _warn('%s: "mapping" is not a JSON object; ignored' % p)
+        return {}, None
+    out = {}
+    for k in KEYS:
+        if k not in mp:
+            continue
+        v = mp[k]
+        if not isinstance(v, str) or not v:
+            _warn('%s: "mapping" "%s" is not a path; ignored' % (p, k))
+            continue
+        f = os.path.join(d, v)
+        out[k] = f if '..' in v.split('/') else os.path.normpath(f)
+    return out, p
+
+
+def mapped(d, op):
+    """(file, meta) when d's meta "mapping" points somewhere for op, else None (for which)."""
+    k = MAPPED.get(op)
+    if not k:
+        return None
+    m, p = meta_map(d)
+    return (m[k], p) if k in m else None
 
 
 class MtppError(Exception):
@@ -34,11 +132,19 @@ def prefixes(env):
 
 
 def candidates(d, op, env):
-    for p in prefixes(env):
+    ps = prefixes(env)
+    m = mapped(d, op)
+    if m:
+        yield m[0]
+    seen = os.path.abspath(m[0]) if m else None
+    for p in ps:
         for n in NAMES.get(op, (op,)):
-            yield os.path.join(d, p + n)
-            if not p.endswith('/') and p != '.':
-                yield os.path.join(d, p, n)
+            f = os.path.join(d, p + n)
+            if os.path.abspath(f) != seen:
+                yield f
+            f = os.path.join(d, p, n)
+            if not p.endswith('/') and p != '.' and os.path.abspath(f) != seen:
+                yield f
 
 
 def usable(f):

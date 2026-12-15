@@ -38,6 +38,16 @@ def say(s, first=''):
     sys.stderr.flush()
 
 
+_said = set()
+
+
+def warn(s):
+    """A meta written wrong (aosmt.warn): one line on stderr, each line once a run; the return code does not change."""
+    if s not in _said:
+        _said.add(s)
+        say('warning: ' + one_line(s))
+
+
 def usage(why=None, rc=2):
     if why:
         say(why)
@@ -110,6 +120,11 @@ def _has_mt(p, env):
     return any(aosmt.find_mt(d, o, env) for d, o in p['searched'])
 
 
+def _tail(f, m):
+    """' (mapping in <meta>)' when f is what the meta "mapping" m (aosmt.mapped) points at, else ''."""
+    return ' (mapping in %s)' % m[1] if m and os.path.abspath(f) == os.path.abspath(m[0]) else ''
+
+
 def which_one(op, label, args, flag_a, env):
     p = aosops.plan(op, args, env)
     k = p['kind']
@@ -118,10 +133,12 @@ def which_one(op, label, args, flag_a, env):
         return 2
     if flag_a:
         for d, mop in p['searched']:
+            m = aosmt.mapped(d, mop)
             for f in aosmt.candidates(d, mop, env):
-                print('%s %s' % (f, 'yes' if aosmt.usable(f) else 'no'))
+                print('%s %s%s' % (f, 'yes' if aosmt.usable(f) else 'no', _tail(f, m)))
     elif k == 'mt':
-        print('%s %s: %s' % (op, label, os.path.abspath(p['file'])))
+        m = aosmt.mapped(p['dir'], p['mop'])
+        print('%s %s: %s%s' % (op, label, os.path.abspath(p['file']), _tail(p['file'], m)))
     elif k == 'refuse':
         print('%s %s: refused (%s)' % (op, label, p['msg']))
     else:
@@ -156,6 +173,7 @@ def do_which(args, env):
 
 def main(argv):
     env = dict(os.environ)
+    aosmt.warn = warn
     if not argv:
         if sys.stdin.isatty() and sys.stdout.isatty():
             import aosshell
