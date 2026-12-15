@@ -1,4 +1,4 @@
-這份是 kernel 規範的主線前半：在哪收請求、`exec` 與 `kill`、共通的規矩、`add`、`rm`、`ls`、`procs` 與本體放哪。
+這份是 kernel 規範的主線前半：在哪收請求、`exec`（含 target 一起來就結束）與 `kill`、共通的規矩、`add`、`rm`、`ls`、`procs` 與本體放哪。
 
 # kernel：主線
 
@@ -24,6 +24,13 @@ kernel 的領域名是 `kernel`。它在兩個路徑收請求（見 aos規範/ba
 - 怎麼啟動：kernel 對 `<target>` 做一次 exec（見 aos規範/base 的「exec」），不帶 argv，env 多一個 `AOS_PROC_SELF`，值是這隻 proc 的根基。target 在那裡開 `.sock`、寫 `state` 等，成為執行期本體。
 
 所以 `kernel exec` 是對 kernel 發的一個請求，加上 kernel 那邊的一次 exec。
+
+## target 一起來就結束
+
+target 一起來就結束（`exec` 還沒回就沒了）時，`exec` 失敗：
+
+- 返回碼非 0，stdout 用英文說明它起來就結束了（結束碼或訊號）。
+- 這隻不算起來了：不給 proc id，不列在 `ls` 裡。
 
 ## kill
 
@@ -51,9 +58,9 @@ kernel 的指令一律不往 stderr 印東西。
 
 失敗時 stdout 用英文說明原因，幾行都可以。
 
-## target 只收絕對路徑
+## target 是 unix 路徑時只收絕對路徑
 
-`exec` 與 `add` 的 `<target>` 只收絕對路徑，照 aos規範/proc 的「絕對路徑怎麼認」認。
+`exec` 與 `add` 的 `<target>` 是 unix 路徑時，只收絕對路徑，照 aos規範/proc 的「絕對路徑怎麼認」認。
 
 - 是 unix 路徑卻是相對路徑：返回碼非 0，stdout 用英文說明，並提醒改用絕對路徑（例如 `$(realpath x)`）。
 - 不是 unix 路徑的（例如 `xxx://…`），收不收看各 kernel。

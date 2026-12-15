@@ -21,7 +21,7 @@
 **今晚做的（都已 commit）**：開 `proto9/spec-new`，規則在 `structure.md`、`writing.md`；map.md 全刪；搬進 spec-new 的有 base（main、main-detail、支線 domain.md、cmd.md）與子領域 iface、req、ext、hook、home，以及 `proc/`、`proc/kernel/`；舊夾各自標凍結。他定的規則與裁決全文在 `proto9/spec/aos-濃縮版原話/README.md`「12-15 家機，睡前」。進度在 progress `iface-rewrite`。
 
 **停在半路（他說「別動了，收尾」，兩隻 agent 被我停掉）**
-- 工作樹有**沒交的半成品**：Argon 後半意見的分揀（base/ext、base/home、base/hook、proc、proc/kernel 共 12 檔小改，與 `thinking/2026-12/15/spec-new-argon-1215/02-後半.md`），做到一半、沒審。下次先看 `git diff`，接著做完再交，或整批丟掉重來（丟掉要問他）。Argon 後半原文在 scratchpad `argon-outB.txt`（可能已清掉，要重跑就照 01-前半 的做法分兩半貼內容跑 agy）。
+- Argon 後半意見的分揀做到一半（base/ext、base/home、base/hook、proc、proc/kernel 共 12 檔小改，與 `thinking/2026-12/15/spec-new-argon-1215/02-後半.md`）：他說「這些小修也推上去」，已原樣交件、推上去，但**沒審、沒做完**。下次照 02 接著把剩下的條目分揀完，再派一隻審這批。Argon 後半原文在 scratchpad `argon-outB.txt`（可能已清掉，要重跑就照 01-前半 的做法分兩半貼內容跑 agy）。
 - 他用選項框裁的 Argon 四題（都還沒做）：A 手寫概念段照現行規則改寫；B iface 判法的洞留到重做 iface-check；C 程式有做、規範沒寫的邊角先跑 `proto9/aos/` 照實際行為補進細項；D `main-*` 太多不變夾、改拆支線（structure.md 補一句，它只剩約 30 B，要先縮）。細節在 `spec-new-argon-1215/01-前半.md`。
 
 **接著**：上面兩件做完；剩下的照批搬（llm → agent（tooldef 跟 agent）→ eca、wca、webchat；tool-shell、user 是空殼不搬）；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc 與 kernel 的支線檔名。

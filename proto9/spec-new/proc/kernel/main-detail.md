@@ -15,6 +15,11 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 - kernel 起 proc 時（`exec`，與 `start`、`wake`、再起時叫醒），env 不帶 `AOS_MT_BUSY`（見 aos規範/base 的「防遞迴」）。
 - exec 多帶的旗標：`--cwd`、`--name`、`--env` 見支線 [exec.md](exec.md)，`--log` 見支線 [log.md](log.md)。
 
+## target 一起來就結束
+
+- 多久內結束算一起來就結束，由 kernel 自己定。
+- 不算起來的，它的本體（P，連同裡面的 log）不留。
+
 ## kill 先讓它自己停
 
 - 怎麼通知它停是實作，例如送 SIGTERM。強制收掉，例如 SIGKILL。

@@ -52,7 +52,7 @@
 
 ### exec --env
 
-target 的 env 本來就是 kernel 自己的 env，再加 `AOS_PROC_SELF`、`AOS_KERNEL`（見 aos規範/base 的「exec」）。
+target 的 env 本來就是 kernel 自己的 env（見 aos規範/base 的「exec」），再加 `AOS_PROC_SELF`、`AOS_KERNEL`，不帶 `AOS_MT_BUSY`（見主線細項「exec」）。
 
 寫法：
 
@@ -70,7 +70,7 @@ target 的 env 本來就是 kernel 自己的 env，再加 `AOS_PROC_SELF`、`AOS
 只進 target 的 env：
 
 - kernel 找 target 的 exec metatable 時，用的是 kernel 自己的 `AOS_MTPP`。`--env` 給的 `AOS_MTPP` 不影響這一步。
-- target 自己的規範起來時會丟掉的變數（例如 kernel 不往下傳的那幾個），照它的規範。
+- target 自己的規範起來時會丟掉的變數（例如 target 是 kernel 時不往下傳的 `AOS_MT_BUSY`），照它的規範。
 
 target 是 kernel 時（見主線「kernel 底下的 kernel」），它起的 proc 從它的 env 拿到同一組，一層層往下。
 

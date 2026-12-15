@@ -12,11 +12,7 @@ log 的檔名、內容、上限、誰清，照 aos規範/proc 的 log。這份�
 
 帶了 `--log <名字>` 時，kernel 先開好那隻 proc 的 `P/<名字>`，把 target 的 stdout、stderr 接進去，再起 target。這個檔就是 aos規範/proc 說的那份可選的 log。
 
-target 一起來就結束（`exec` 還沒回就沒了）時，`exec` 失敗：
-
-- 返回碼非 0，stdout 用英文說明它起來就結束了（結束碼或訊號）。
-- 有 `--log` 的，附上 log 最後幾行（最多 20 行）。
-- 這隻不算起來了：不給 proc id，不列在 `ls` 裡。
+target 一起來就結束時（見主線「target 一起來就結束」），有 `--log` 的，`exec` 的 stdout 再附上 log 最後幾行（最多 20 行）。
 
 ## exec --log
 
@@ -50,8 +46,6 @@ kernel 自己的 log 預設不寫。kernel 要記就往自己的 stderr 印，�
 ### log 預設不寫
 
 - 沒有 `--log` 的，診斷只剩結束碼（或訊號）：stdout 照樣說它起來就結束了，再說它沒有 log。要看原因，就加 `--log` 再起一次，例如 `exec --log log.txt <target>`。
-- 多久內結束算一起來就結束，由 kernel 自己定。
-- 不算起來的，它的本體（P，連同裡面的 log）不留。
 
 ### exec --log
 
