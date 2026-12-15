@@ -12,3 +12,4 @@
 | [aos-mount施工-1215](aos-mount施工-1215/README.md) | aos-mount 包 p9ft、install 只多裝 bin/aos-mount 與 lib/p9ft/；已交（e84b0cc44、b36c955b1），在活樹試過可用 |
 | [spec-aos合併整理-1215](spec-aos合併整理-1215/README.md) | proto9/spec/aos 合併整理並改名 proto9/iface，裝成 `$AOS_HOME/iface/`（第一層只留節點會符合的介面與 other/）；三筆已交（28a2eb863、e2474358e、cc1b3fe92）；未決：公司這台要再重裝一次，照 08 短單 |
 | [介面定義來源-1215](介面定義來源-1215/README.md) | `aos-mount --view` 的名字從 `$AOS_HOME/iface/` 與 `AOS_IFACE_DEFS` 找；計畫第二版，待再審、待做（條文接在合併整理之後） |
+| [maigpt搬私有repo-1215](maigpt搬私有repo-1215/README.md) | wca 裡 MaiGPT 頁面專屬的檔搬進公司本機的私有 repo aos-maigpt（WSL 一份、Windows clone、GitHub 私有）、從 aos 刪掉留一行的計畫；待審，未施工 |
