@@ -1,4 +1,7 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit (the oldest whole messages, a compact summary at the front kept, then the middle of the last one), all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one
+# header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools
+# note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and
+# cutting to the page's limit (the oldest whole messages, a compact summary at the front kept, then the middle of the last one), all counted in UTF-16 units.
 import json
 import re
 
@@ -8,9 +11,12 @@ TAIL = ('---\nAbove is a conversation. Reply to the last message above, as the a
         'Write the reply text only, without any [tag] lines.')
 # 12-15: the page model's own tool list has none of aos's tools, and a long message after the note may bury it: the
 # closing note says how to call them, and a session's later messages end with a one-line reminder
-CALL_HINT = 'To call an aos tool, reply with only one ```aos-calls block, as agreed above.'
+CALL_HINT = 'To call an aos tool, end your reply with one ```aos-calls block, as agreed above.'
 NAMES_MAX = 300           # the reminder's tool names, at most this many characters
 FENCE = re.compile(r'```aos-calls[ \t]*\n(.*?)\n?```', re.S)
+# a page that hands back its code box as shown text: a line "aos-calls" (any case, the box's title bar), then
+# a JSON list to the end of the reply; taken only when it reads and every name is in the tool list
+BARE = re.compile(r'(?:^|\n)[ \t]*aos-calls[ \t]*\n[ \t]*(\[.*\])\s*$', re.S | re.I)
 ROLES = ('user', 'assistant', 'tool')
 SUMMARY = re.compile(r'\(summary of \d+ earlier entries, compacted [^)\n]*\)(\n|$)')     # extension compact rule 4
 
@@ -79,9 +85,12 @@ def tools_note(tools, changed=False):
     lines = ['[tools]'] + (['The tools have changed: this list replaces any list given before.'] if changed else []) + [
              'aos, the program that pastes this conversation here, runs the tools below for you. They are not in the '
              'tool list of this chat page, and they need not be: you call them by writing text. '
-             'To call tools, reply with ONLY one fenced block like this and nothing else:',
+             'To call tools, end your reply with exactly these lines, with nothing after them:',
              '```aos-calls', '[{"name": "<tool name>", "args": {"<arg>": "<value>"}}]', '```',
-             'aos runs them and the results come back as [tool result <id> <name>] messages. The aos tools:', '```text']
+             'aos takes a reply as a tool call when it has a ```aos-calls block, or when it ends with a line "aos-calls" '
+             'followed by a JSON list (any letter case, no fence). Best: reply with that block alone. '
+             'If you only mention, explain, quote or show an example of a call, do not write it in either of these forms. '
+             'aos runs the calls and the results come back as [tool result <id> <name>] messages. The aos tools:', '```text']
     for t in tools:
         d = ' '.join(str(t.get('description', '')).splitlines()).strip()
         sch = t.get('inputSchema')
@@ -174,21 +183,37 @@ def cut(req, limit, s):
     return paste(req, hist[:s] + [cutm], k, s), k, True
 
 
+def _calls(lst, n0, names=None):
+    """A list read from the reply -> calls with ids w<n0>, w<n0+1>...; None when it is not a non-empty list of
+    {"name": a non-empty string, "args": an object} (with names: or a name is not among them)."""
+    if not (isinstance(lst, list) and lst and all(isinstance(c, dict) and isinstance(c.get('name'), str) and c['name']
+                                                  and (names is None or c['name'] in names)
+                                                  and isinstance(c.get('args', {}), dict) for c in lst)):
+        return None
+    return [{'id': f'w{n0 + i}', 'name': c['name'], 'args': c.get('args', {})} for i, c in enumerate(lst)]
+
+
 def read_calls(text, tools, n0=1):
     """The page's reply -> (text outside the fence, calls, warning or None), wca rule 3. With tools, one ```aos-calls
     fence that reads as [{"name", "args"}...] becomes calls with ids w<n0>, w<n0+1>... -- a name not in the list too (the
     agent answers it with an error); a fence that does not read so: the whole reply is the answer, with a warning."""
     m = FENCE.search(text) if tools else None
+    if not m and tools:
+        b = BARE.search(text)
+        try:
+            lst = json.loads(b.group(1)) if b else None
+        except ValueError:
+            lst = None
+        calls = _calls(lst, n0, {str(t['name']) for t in tools})
+        if calls:
+            return text[:b.start()].strip(), calls, None
     if not m:
         return text, [], None
     try:
-        lst = json.loads(m.group(1))
-        ok = isinstance(lst, list) and lst and all(isinstance(c, dict) and isinstance(c.get('name'), str) and c['name']
-                                                   and isinstance(c.get('args', {}), dict) for c in lst)
+        calls = _calls(json.loads(m.group(1)), n0)
         why = 'not a list of {"name", "args"}'
     except ValueError as e:
-        ok, why = False, f'not JSON ({e})'
-    if not ok:
+        calls, why = None, f'not JSON ({e})'
+    if not calls:
         return text, [], f'the reply had an aos-calls block that could not be read ({why}); taken as the answer'
-    calls = [{'id': f'w{n0 + i}', 'name': c['name'], 'args': c.get('args', {})} for i, c in enumerate(lst)]
     return (text[:m.start()] + text[m.end():]).strip(), calls, None
