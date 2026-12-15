@@ -1,4 +1,4 @@
-aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 照安裝佈局複製成一棵 `$AOS_HOME`，附起停腳本。
+aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 照安裝佈局複製成一棵 `$AOS_HOME`，起停用裝進去的 `aos-boot`、`aos-shutdown`。
 
 # proto9/install：安裝程式
 
@@ -16,8 +16,8 @@ export AOS_HOME=~/aos9/home PATH=~/aos9/home/bin:$PATH   # 寫進殼設定，安
 ## 裝出什麼
 
 ```
-bin/   kernel aos aos-boot aos-shutdown aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check aos9-up aos9-down
-lib/   程式（agent-1207/、aos/、aostool/、aos9/）
+bin/   kernel aos aos-boot aos-shutdown aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check
+lib/   程式（agent-1207/、aos/、aostool/）
 src/   eca-claude（Claude Code 的 eca）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
 tool/  base/（十支基本工具）、demo/
 doc/   agent.md（給 agent 讀）、spec/（規範複本）、installed-from
@@ -42,7 +42,7 @@ aos-shutdown ~/aos9/run/root    # 停；在跑的記成 sleeping，下次 aos-bo
 aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R
 ```
 
-一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。`aos9-up`、`aos9-down`、`aos9-switch` 兩台都換用 aos-boot 後刪。
+一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
 
 ## 常見問題
 
@@ -61,5 +61,3 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 | `install` | 安裝程式 |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份、eca 多的兩句 |
 | `agent.md` | 裝成 `doc/agent.md` |
-| `aos9-up`、`aos9-down` | 舊的起停，裝進 `bin/`；起停改用 `aos-boot`、`aos-shutdown`（在 `proto9/aos/`） |
-| `aos9-switch`、`aos9-switch-p9ft` | 舊換法，從 repo 跑，不裝 |

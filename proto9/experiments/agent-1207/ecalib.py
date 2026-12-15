@@ -107,7 +107,7 @@ def found(cli):
 def screen_name(root):
     """The tmux session of eca rule 1 for the agent at root (ours: one per root, a name tmux takes, no dots or colons).
     It is also the name of the tmux server it runs on (tmux -L <name>: one server per screen, never the user's default
-    server; user 12-09 paragraph 287, choice a), so aos9-down can end that server and nothing of the user's."""
+    server; user 12-09 paragraph 287, choice a), so that server can be ended alone, nothing of the user's with it."""
     return 'aos-eca-' + hashlib.sha1(root.encode()).hexdigest()[:10]
 
 
@@ -117,7 +117,7 @@ def tmux_argv(root):
 
 
 def attach_cmd(root):
-    """What a person types to see the screen (printed by eca open, peek status, eca-llm's messages, aos9-up)."""
+    """What a person types to see the screen (printed by eca open, peek status, eca-llm's messages)."""
     n = screen_name(root)
     return f'tmux -L {n} attach -t {n}'
 

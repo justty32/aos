@@ -3,18 +3,18 @@
 # $AOS_HOME laid out as proto9/spec/aos/home.md says: bin/ lib/ src/ tool/ doc/ (no iface/ since 12-14). Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md,
-# a copy of the specs in doc/spec/ (proto9/spec/aos without map/), the start/stop commands aos-boot, aos-shutdown (from
-# proto9/aos, in lib/aos/) and the old start/stop scripts aos9-up, aos9-down.
+# a copy of the specs in doc/spec/ (proto9/spec/aos without map/) and the start/stop commands aos-boot, aos-shutdown
+# (from proto9/aos, in lib/aos/).
 # Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
 # Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
 # usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first (home.md rule 12).
-#        --commit: the commit these files were taken from (aos9-switch gives it: it runs install from a git archive
-#              of that commit, so nothing uncommitted is in). Without it install asks git about the repo it is in:
+#        --commit: the commit these files were taken from (give it when you run install from a git archive of that
+#              commit, so nothing uncommitted is in). Without it install asks git about the repo it is in:
 #              HEAD, and "dirty yes" when proto9 has changes not committed; not a git checkout -> "unknown".
 #        What it was installed from goes into doc/installed-from, three lines: "commit <hash|unknown>",
-#        "dirty <no|yes|unknown>", "installed <date -Iseconds>" (the way back to a version is the home made from it).
+#        "dirty <no|yes|unknown>", "installed <date -Iseconds>" (to go back, install that commit again).
 # exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use.
 set -u
 umask 022
@@ -22,7 +22,7 @@ REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
 TP=$REPO/proto9/tool                         # the base tool pack
 AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
-IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, aos9-up, aos9-down
+IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
@@ -55,7 +55,7 @@ elif command -v git >/dev/null 2>&1 && [ "$(git -C "$REPO" rev-parse --show-topl
 else COMMIT=unknown; DIRTY=unknown; fi
 
 L=$D/lib/$LIBNAME
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$L" "$D/lib/aos9" "$D/lib/aos" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$L" "$D/lib/aos" || die "mkdir failed"
 
 # lib/agent-1207: the programs and the Python modules, plus builtin/ and llm/ (found by their place next to the programs).
 # Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs, the last outputs, __pycache__.
@@ -155,18 +155,12 @@ for s in eca-claude; do
     || die "write src/$s/meta.json failed"
 done
 
-# lib/aos9 + bin: aos9-up and aos9-down, the start and stop scripts that come with this install (not in any spec).
-for c in aos9-up aos9-down; do
-  cp "$IN/$c" "$D/lib/aos9/$c" && chmod 755 "$D/lib/aos9/$c" || die "copy $c failed"
-done
-
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
 for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
 ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 for c in aos-boot aos-shutdown; do ln -s "../lib/aos/$c" "$D/bin/$c" || die "link bin/$c failed"; done
-for c in aos9-up aos9-down; do ln -s "../lib/aos9/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
 # doc/: agent.md (what an agent reads first; the system text points here) and spec/, the specs as they were in the
 # repo (without map/, where each rule came from), so an agent reads the version it runs, with no network.
@@ -186,4 +180,5 @@ echo "installed: $D"
 echo "from: commit $COMMIT, dirty $DIRTY (written in doc/installed-from)"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
 echo "      then aos-boot <root> starts a kernel on <root> (a folder outside AOS_HOME, e.g. ~/aos9/run/root),"
-echo "      aos-shutdown <root> stops it (aos-boot --help); aos9-up, aos9-down are still here until both machines switch"
+echo "      aos-shutdown <root> stops it (aos-boot --help)"
+echo "to update: aos-shutdown <root>, rm -rf $D, install to $D again, aos-boot <root>"
