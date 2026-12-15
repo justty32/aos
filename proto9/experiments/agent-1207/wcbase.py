@@ -2,7 +2,8 @@
 import time
 
 USAGE = ('usage: webchat send [--session ID | --new | --throwaway] [--keep] [-t S] [--from N] [-j] [--model M] '
-         '[--effort E] [words...] | ls [-j] | rm ID | forget ID | queue | limit | status (= state) | features | hook ...')
+         '[--effort E] [words...] | ls [-j] | rm ID | forget ID | queue | limit | status (= state) | features | hook ... | '
+         'reload-page [-t S]')
 FROM_MAX = 256           # webchat rule 8
 ONLINE_GRACE = 5         # ours (04a): the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
@@ -17,7 +18,8 @@ CONF_DEFAULT = {'port': 41319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout
 FEATURES = {'rm': 'rm ID takes a session off the page',
             'model': 'send --new and send --throwaway take --model NAME',
             'effort': 'send --new and send --throwaway take --effort LEVEL',
-            'hook': 'hook: before_send, asked once before a message joins the queue'}
+            'hook': 'hook: before_send, asked once before a message joins the queue',
+            'reload-page': 'reload-page [-t S] has the tab reload the page (W\'s own; a script 0.3.9 or later)'}
 
 
 CURRENT, KEPT, REMOVING, BYHAND = 'current', 'kept', 'removing', 'rm-by-hand'    # a session's stage (webchat rule 13)

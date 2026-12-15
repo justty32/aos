@@ -95,6 +95,9 @@ class SendMixin:
             return None
         if sum(1 for j in self.q if j.state == 'given') >= self.conf['running']:
             return None
+        for j in self.q:                     # wcreload: a reload puts nothing on the page, so no gap for it
+            if j.state == 'waiting' and j.op == 'reload':
+                return j
         if time.time() - self.last_give < self.conf['gap']:
             return None
         busy = self.busy_sessions()

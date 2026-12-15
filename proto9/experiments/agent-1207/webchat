@@ -12,10 +12,11 @@ from wcbase import FEATURES, USAGE, Bad
 from wcsession import SessionMixin
 from wcsend import SendMixin
 from wcpage import PageMixin
+from wcreload import ReloadMixin
 from prochook import HookMixin
 
 
-class WebchatProc(SessionMixin, SendMixin, PageMixin, HookMixin, P.Proc):
+class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.Proc):
     DOMAIN = 'webchat'
 
     def __init__(self, root, src, conf):
@@ -56,6 +57,8 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, HookMixin, P.Proc):
             return self.h_hook(rest, out)
         if sub == 'forget':
             return self.c_forget(rest, out)
+        if sub == 'reload-page':                         # W's own (rule 11), wcreload
+            return self.c_reload_page(rest, out)
         if sub == 'queue' and not rest:
             out.write(self.queue_text())
             return 0

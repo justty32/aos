@@ -18,7 +18,7 @@
   | `timeout` | `send` 沒給 `-t` 時的預設秒數 |
   | `token_file` | 有給就要求 `X-Aos-Bridge` 標頭等於檔裡的字；`null`＝只要有標頭 |
   | `max_sends` | W 起來之後最多收幾句（`null`＝不設）；實機驗證用它擋量 |
-  | `features` | 開哪些可有可無的項：`rm`、`model`、`effort`、`hook` |
+  | `features` | 開哪些可有可無的項：`rm`、`model`、`effort`、`hook`、`reload-page`（W 自己加的，介面第11條；12-15 線 p9-wca-1215） |
   | `gone` | 分頁拿了題目之後幾秒沒心跳就當它不見了（我們自己加的，預設 10） |
 
   `W/webchat/status` 是 `offline`（第二行寫原因）、`idle`、`busy`、`stopping`。log 只記長度與時間，不記話與回答。hook（`before_send`）用 `prochook.py`，跟 llm kernel 共用。
@@ -210,6 +210,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `llmksend.py` | 12-09 從 `llm-kernel` 拆出來：送給模型（另一個 llm 或 OpenAI 式網址，金鑰換成 ***）、帳本與 `llm tokens`（`SendMixin`） |
 | `prochook.py` | 12-09 從 `llm-kernel` 拆出來（原名 `llmkhook.py`），12-10 改成 proc 共用：領域名、事件清單、存檔路徑建構時給（`hook_setup`）；llm kernel 的 hook（`L/llm/hooks.json`、`llm hook …`、before_call 的擋與 notify 佇列）與 webchat 的 hook 都用它，`HookMixin` |
 | `wcbase.py` | 12-10：webchat proc 各部分共用：usage、常數、預設設定 `CONF_DEFAULT`、功能名單 `FEATURES`、`Bad`（叫法不對，返回 2）、旗標怎麼分、`chars()`（UTF-16 單位）、時間格式、頁面回的代碼 |
+| `wcreload.py` | 12-15（線 p9-wca-1215，計畫 20、審查 21）：`webchat reload-page [-t S]`（W 自己的功能，webchat 介面不升版）：腳本每次 `/script/next` 帶 `v`、`ops`、`load`；只有說自己會 `reload` 的腳本才收到 `op` 為 `reload` 的工作（不算 `max_sends`、不等 `gap`、不問 `before_send`）；腳本答好後重新載入頁面，等到另一個 `load` 來要工作回 0、stdout `script <版號>`；沒分頁 1、沒開或腳本不會 2、`-t`（預設 60）內沒回來 5 |
 | `wcconf.py` | 12-10：讀 `S/webchat/conf.json`（`port`、`limit`、`running`、`gap`、`timeout`、`token_file`、`max_sends`、`features`、`gone`），檢查、補預設 |
 | `wcsession.py` | 12-14（`wcconv.py` 拆出）：段與去留：`W/webchat/sessions.json`、每段的去留與累計字數、送完怎麼收、W 自己的 rm 與重試、`ls`、`rm`、`forget`、status 多的幾行；`SessionMixin` |
 | `wcsend.py` | 12-14（`wcconv.py` 拆出）：`send`（旗標、檢查、hook、`max_sends`、排隊、輪到才看接哪段、`max_sessions` 回 5、放不下回 6、等分頁、逾時按停）；`queue`、`limit` 在 `webchat` 本身；`SendMixin` |

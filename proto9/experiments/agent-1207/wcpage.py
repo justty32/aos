@@ -1,4 +1,4 @@
-# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send or rm on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's own id of the session, and carries W's limit), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
+# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send, rm or reload (wcreload) on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's own id of the session, and carries W's limit), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
 import http.server, json, select, socket, threading, time, urllib.parse
 
 from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, NOID, ONLINE_GRACE
@@ -91,9 +91,10 @@ class PageMixin:
         return {j.sid for j in self.q if j.state == 'given' and j.sid}
 
     # ----- the requests of the tab -----
-    def t_next(self, wait, gone_poller):
+    def t_next(self, wait, gone_poller, q=None):
         end = time.time() + min(max(wait, 0), MAX_WAIT)
         with self.cv:
+            self.tab_said(q or {})       # wcreload: the script's version, ops and load
             self.polling += 1
             self.last_seen = time.time()
             self.human = None
@@ -167,7 +168,7 @@ class PageMixin:
             page = page_id(body.get('conv'))
             if j.op == 'send' and isinstance(body.get('text'), str):
                 self.end_job(j, 0, body['text'], page)
-            elif j.op == 'rm' and body.get('ok') is True:
+            elif j.op in ('rm', 'reload') and body.get('ok') is True:
                 self.end_job(j, 0, '', page)
             else:
                 err = str(body.get('error') or 'the tab gave no answer and no error')
@@ -248,7 +249,7 @@ def make_handler(w):
                 if u.path == '/status':
                     return self.send(*w.t_status())
                 if u.path == '/script/next':
-                    return self.send(*w.t_next(float(q.get('wait', ['25'])[0]), self.gone_poller))
+                    return self.send(*w.t_next(float(q.get('wait', ['25'])[0]), self.gone_poller, q))
             except Exception as e:      # noqa: BLE001 -- one bad request must not stop W
                 w.log(f'BUG in GET {u.path}: {type(e).__name__}')
                 return self.send(500, {'error': 'internal error'})

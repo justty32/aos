@@ -80,6 +80,8 @@ class SessionMixin:
         """cv held: from end_job, as the job ends."""
         if job.op == 'rm':
             return self.rm_ended(job)
+        if job.op == 'reload':              # wcreload: no session
+            return
         r, now = job.result, time.time()
         if job.opens:
             if job.phase == 'sent' or job.seen or r['rc'] in (0, 3):

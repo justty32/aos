@@ -2,7 +2,7 @@
 // ==UserScript==
 // @name         aos webchat MaiGPT
 // @namespace    aos-maigpt-1209
-// @version      0.3.8
+// @version      0.3.9
 // @description  The MaiGPT tab first opened with #aos at the end of its address works for aos's webchat proc (on 127.0.0.1): sends messages, reads answers, deletes the chats it opened.
 // @match        https://MAIGPT-HOST-FILL-ME/maigpt*
 // @grant        GM_xmlhttpRequest
@@ -102,6 +102,15 @@
     settleMs: 300,                      // after clicking newChat the new input box (another element) must stay the same this long
     openedMs: 20000,                    // a chat opened by its address must show its earlier messages within this, else it is gone
     stepMs: 400,                        // pause between clicks
+    // 0.3.9 (12-15: the tab once went silent mid-job, no error, no reload): every step that clicks the page is logged
+    // before and after (its name, ms); choosing the model again has a time limit; a job with no sign of life (no wait,
+    // no step) for stuckMs is given up (notsent, or sent once sent) and the page reloaded; the script reloads the page
+    // itself when W has not answered for lostMs after it had (once in reloadEveryMs at most: W may simply be stopped).
+    stepLog: true,
+    rechooseMs: 20000,
+    stuckMs: 60000,
+    lostMs: 180000,
+    reloadEveryMs: 1800000,
     // A tab nobody can see (in the background, its window minimised) gets no animation frames from Chrome, and the page
     // (Vue) takes each step of a swap -- the old input box going, the new one coming -- on the next frame: so after
     // 新對話 it hangs (12-10, 13:31 and 15:58). frames: 'pump' (shipped) = the page's requestAnimationFrame is put in
@@ -175,6 +184,12 @@
 
   const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;   // eslint-disable-line no-undef
   const doc = document;
+  // 0.3.9: the version is this constant (the same as @version in the header above, checked when it is put out): loaded
+  // by the loader (@require), GM_info names the loader's header, not this file's. OPS: the jobs it can do, told to W
+  // with each poll (W gives reload only to a script that says it can); LOAD: this load of the page, told likewise.
+  const VERSION = '0.3.9';
+  const OPS = ['send', 'rm', 'reload'];
+  const LOAD = Math.random().toString(36).slice(2, 10);
 
   // ----- this tab or not -----
   // The marker is looked at on load only and remembered in sessionStorage (per tab, kept over reloads): clicking
@@ -188,7 +203,15 @@
   if (!mine) return;
 
   // ----- talking to W -----
+  // 0.3.9: with a time limit of its own as well: when Tampermonkey goes away under the tab (its settings changed, it was
+  // updated) a request may never call back, and a wait on it would never end
   function http(method, path, body, timeoutMs) {
+    let to;
+    const own = new Promise((resolve, reject) => { to = () => reject(new Error('no reply through Tampermonkey')); });
+    localSleep(timeoutMs + 5000).then(() => to());
+    return Promise.race([own, http1(method, path, body, timeoutMs)]);
+  }
+  function http1(method, path, body, timeoutMs) {
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({   // eslint-disable-line no-undef
         method,
@@ -246,6 +269,7 @@
   const jobConv = () => (!job ? null : job.fresh ? newId() || (job.sent ? NOID : null) : CONFIG.chatId() === job.conv ? job.conv : null);
   const beatBody = (extra) => (job ? Object.assign({ id: job.id, phase: job.phase, chars }, jobConv() ? { conv: jobConv() } : {}, extra) : {});
   async function pause(ms) {
+    if (job) job.alive = Date.now();
     try {
       const r = await http('POST', '/script/beat?ms=' + ms, beatBody(), ms + 10000);
       return (r.json && r.json.cancel) ? (r.json.why || 'cancelled') : null;
@@ -300,7 +324,34 @@
   }
   // tell W the page may freeze for up to s seconds (typing or sending a long message); also says the phase now
   async function quiet(s) {
+    if (job) { job.alive = Date.now(); job.quietUntil = Date.now() + Math.ceil(s) * 1000; }
     try { await http('POST', '/script/beat?ms=0', beatBody({ quiet: Math.ceil(s) }), 10000); } catch (e) { /* W's own rule then */ }
+  }
+  // 0.3.9: a step that clicks the page, logged before and after (name, ms; never the page's text), so a tab that goes
+  // silent shows where; job.step names it for the watchdog's message
+  async function step(name, fn) {
+    const id = job ? job.id : '-';
+    if (job) { job.step = name; job.alive = Date.now(); }
+    if (CONFIG.stepLog) log(`job ${id}: ${name} ...`);
+    const t = Date.now();
+    try {
+      const r = await fn();
+      if (CONFIG.stepLog) log(`job ${id}: ${name} done (${Date.now() - t} ms)`);
+      return r;
+    } catch (e) {
+      if (CONFIG.stepLog) log(`job ${id}: ${name} failed (${Date.now() - t} ms)`);
+      throw e;
+    } finally {
+      if (job) job.alive = Date.now();
+    }
+  }
+  // fn() within ms, else an error with code (the work left behind may go on: the page is reloaded after the answer)
+  async function within(ms, fn, code, msg) {
+    let late = false;
+    const t = localSleep(ms).then(() => { late = true; });
+    const r = await Promise.race([fn(), t]);
+    if (late) { if (job) job.reloadAfter = true; throw fail(code, msg); }
+    return r;
   }
   // the first truthy fn() within ms, else null
   async function waitFor(fn, ms) {
@@ -452,8 +503,8 @@
     if (!trig && (want != null || modelShown() !== '?')) {
       const m = want != null ? want : modelShown();
       log(`no thinking-effort button after ${((Date.now() - t0) / 1000).toFixed(1)} s (model "${modelShown()}", tab ${doc.visibilityState}); choosing the model again`);
-      await switchAway(m);
-      await pickModel(m);
+      await within(CONFIG.rechooseMs, async () => { await switchAway(m); await pickModel(m); }, 'notsent',
+        `choosing the model "${m}" again took over ${CONFIG.rechooseMs / 1000} s (effort "${e}" not set); not sent`);
     }
     if (!trig) trig = await waitFor(button, Math.max(CONFIG.effortMs - (Date.now() - t0), 3000));
     const s = ((Date.now() - t0) / 1000).toFixed(1);
@@ -684,23 +735,24 @@
         '(it may still be on the page); not sent');
     }
     if (CONFIG.offPage(location)) log(`job ${q.id}: the tab is on the all-chats page; going on from the side list`);
-    if (!q.resumed) await pageFree(q);   // a reopened chat is checked after it shows (a deleted one may have no input box)
+    if (!q.resumed) await step('page free', () => pageFree(q));   // a reopened chat is checked after it shows (a deleted one may have no input box)
     if (q.conv == null && CONFIG.newChatBy === 'address') {
-      if (!await newChatByAddress(q)) return null;
-      await pickModel(q.model);
-      await pickEffort(q.effort, q.model);
+      if (!await step('new chat by address', () => newChatByAddress(q))) return null;
+      await step('model', () => pickModel(q.model));
+      await step('effort', () => pickEffort(q.effort, q.model));
     } else if (q.conv == null) {
-      await openNewChat();
-      await pickModel(q.model);
-      await pickEffort(q.effort, q.model);
+      await step('new chat', () => openNewChat());
+      await step('model', () => pickModel(q.model));
+      await step('effort', () => pickEffort(q.effort, q.model));
     } else {
-      if (!await openChat(q)) return null;
-      await pageFree(q);
+      if (!await step('open chat', () => openChat(q))) return null;
+      await step('page free', () => pageFree(q));
     }
-    await dropResearch();
+    await step('research tag', () => dropResearch());
     job.phase = 'typing';
     const slow = Math.round(prompt.length / 1000 * CONFIG.slowMsPer1000);
-    let btn = await typeQuestion(prompt, slow, q);   // it paused stepMs after the button lit
+    job.typed = prompt;   // if the job fails before sending, handle() takes this text out of the box again
+    let btn = await step('type', () => typeQuestion(prompt, slow, q));   // it paused stepMs after the button lit
     const before = find(CONFIG.answer, true).length;
     const asked = find(CONFIG.question, true).length;
     await quiet((CONFIG.sentMs + slow) / 1000 + 15);
@@ -711,12 +763,12 @@
       log(`job ${q.id}: after the quiet call the input box does not hold the text or the send button is ${btnState(sendBtn(inputBox()))}; typing again`);
       const had = inputBox();
       if (had && CONFIG.inputText(had)) await empty(had);
-      btn = await typeQuestion(prompt, slow, q);
+      btn = await step('type again', () => typeQuestion(prompt, slow, q));
       if (!ready()) {
         throw fail('notsent', `the input box did not hold the text before sending (${typingFacts(inputBox())}); not sent`);
       }
     }
-    (btn.isConnected ? btn : sendBtn(inputBox()) || btn).click();   // the page may have drawn the button anew meanwhile
+    await step('send click', async () => { (btn.isConnected ? btn : sendBtn(inputBox()) || btn).click(); });   // the page may have drawn the button anew meanwhile
     job.sent = true;
     job.phase = 'sent';
     log(`job ${q.id}: sent, ${prompt.length} chars`);
@@ -893,9 +945,9 @@
     }
     if (!myChats().includes(q.conv)) throw fail('notsent', 'not a chat this script opened');
     if (!CONFIG.deleteChat) throw fail('notsent', 'the script has no deleteChat settings');
-    if (!q.resumed) await pageFree(q);
+    if (!q.resumed) await step('page free', () => pageFree(q));
     try {
-      if (!await openChat(q)) return null;
+      if (!await step('open chat', () => openChat(q))) return null;
     } catch (e) {
       if (e.code !== 'gone') throw e;
       forgetChat(q.conv);
@@ -903,7 +955,7 @@
       return { ok: true };
     }
     try {
-      await deleteSteps(CONFIG.deleteChat, q.conv);
+      await step('delete', () => deleteSteps(CONFIG.deleteChat, q.conv));
     } catch (e) {
       escape();
       throw fail('notsent', 'chat not deleted: ' + e.message);
@@ -913,25 +965,62 @@
   }
 
   let leaving = false;   // the tab is reloading to open a chat: no answer, no more polling here
+  // 0.3.9: the page reloaded by the script itself, with why (kept over the reload, said in the next "up" line)
+  function reloadPage(why) {
+    leaving = true;
+    try { sessionStorage.setItem('aos-maigpt-why', why); } catch (e) { /* the up line then says nothing of it */ }
+    location.reload();
+  }
+  // 0.3.9: resolves when the job j showed no sign of life (a wait, a step) for stuckMs, outside a quiet time
+  function stuck(j) {
+    return new Promise((resolve) => {
+      (async () => {
+        while (job === j) {
+          await localSleep(5000);
+          if (job === j && Date.now() - j.alive > CONFIG.stuckMs && Date.now() > (j.quietUntil || 0)) { resolve(Date.now() - j.alive); return; }
+        }
+      })();
+    });
+  }
+  async function work(q) {
+    if (q.op === 'rm') return rmJob(q);
+    if (q.op === 'send') return sendJob(q);
+    if (q.op === 'reload') return { ok: true, reload: true };
+    throw fail('bad', `this script (${VERSION}) does not know the op "${String(q.op).slice(0, 40)}"; nothing done`);
+  }
   async function handle(q) {
-    job = { id: q.id, sent: false, phase: q.resumed ? 'opening' : null, t0: Date.now(), conv: q.conv,
+    job = { id: q.id, sent: false, phase: q.resumed ? 'opening' : null, t0: Date.now(), conv: q.conv, alive: Date.now(),
       fresh: q.op === 'send' && q.conv == null, before: CONFIG.chatId() };   // before: the chat the address names now (not this job's, if new)
+    const j = job;
     chars = 0;
     const t0 = Date.now();
     let res;
     try {
-      const r = q.op === 'rm' ? await rmJob(q) : await sendJob(q);
+      const r = await Promise.race([work(q), stuck(j).then((ms) => {
+        j.reloadAfter = true;
+        throw fail(j.sent ? 'sent' : 'notsent', `the script was stuck in "${j.step || 'no step yet'}" for ${Math.round(ms / 1000)} s; the page is reloaded`);
+      })]);
       if (r === null) { leaving = true; return; }
       res = Object.assign({ id: q.id }, r);
+      delete res.reload;
+      if (r.reload) j.reloadAfter = 'asked';
     } catch (e) {
       res = { id: q.id, error: e.message || String(e), code: e.code || (job.sent ? 'sent' : 'notsent') };
       if (job.sent && jobConv()) res.conv = jobConv();
       if (job.fresh && newId()) remember(newId());
+      if (!j.sent && j.typed) {   // what this job typed but did not send would stop the next job ("already has text")
+        const i = inputBox();
+        if (i && CONFIG.inputText(i) === j.typed) { try { await empty(i); log(`job ${q.id}: the text it typed was taken out of the input box`); } catch (e2) { /* the next job says so */ } }
+      }
     }
     job = null;
     try { await http('POST', '/script/answer', res, 15000); } catch (e) { /* W times it out */ }
     const what = res.error != null ? `failed (${res.code}): ${res.error}` : res.text != null ? `answered, ${res.text.length} chars` : 'done';
     log(`job ${q.id} (${q.op}): ${what} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+    if (j.reloadAfter) {     // asked by W, or work may be left running on the page: a reload stops it (the tab stays the aos tab)
+      await localSleep(300);
+      reloadPage(j.reloadAfter === 'asked' ? 'W asked (reload-page)' : `after job ${q.id} (${j.step || 'no step'})`);
+    }
   }
 
   // the page's requestAnimationFrame must be the one this script put in (checked after the page's own code ran): the
@@ -944,28 +1033,69 @@
     };
     if (doc.readyState === 'complete') later(); else W.addEventListener('load', later, { once: true });
   }
+  // 0.3.9: what this load of the page is: why it was reloaded (by the script), and whether the browser had discarded it
+  function loadFacts() {
+    let why = null;
+    try { why = sessionStorage.getItem('aos-maigpt-why'); sessionStorage.removeItem('aos-maigpt-why'); } catch (e) { /* none */ }
+    return (why ? `; reloaded by the script: ${why}` : '') + (doc.wasDiscarded ? '; the browser had discarded this tab' : '');
+  }
+  // 0.3.9 (pushed, not checked): Chrome is said not to freeze a page that holds a Web Lock; one is held for good. The
+  // page lifecycle's freeze and resume are logged, so a tab the browser froze shows in W/log once it runs again.
+  function lifecycle() {
+    try { navigator.locks.request('aos-maigpt-tab', () => new Promise(() => {})); } catch (e) { /* no Web Locks */ }
+    let frozen = null;
+    doc.addEventListener('freeze', () => { frozen = Date.now(); });
+    doc.addEventListener('resume', () => { if (frozen) log(`the browser froze this tab for ${Math.round((Date.now() - frozen) / 1000)} s`); frozen = null; });
+    W.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; log(`unhandled: ${(r && r.message) || String(r)}`.slice(0, 300)); });
+  }
+  // 0.3.9: W gone silent for lostMs after it had answered: reload the page (Tampermonkey may have gone away under the
+  // tab, and only a reload brings it back), once in reloadEveryMs at most
+  let lastOk = 0;
+  function lostW() {
+    if (!lastOk || Date.now() - lastOk < CONFIG.lostMs) return false;
+    let last = 0;
+    try { last = Number(sessionStorage.getItem('aos-maigpt-lost') || 0); } catch (e) { return false; }
+    if (Date.now() - last < CONFIG.reloadEveryMs) return false;
+    try { sessionStorage.setItem('aos-maigpt-lost', String(Date.now())); } catch (e) { return false; }
+    reloadPage(`no word from W for ${Math.round((Date.now() - lastOk) / 1000)} s`);
+    return true;
+  }
+  async function once() {
+    if (CONFIG.offPage(location)) {   // the all-chats page has no input box: back to the chat page (a reload; the tab stays the aos tab)
+      log('on the all-chats page; going back to the chat page');
+      await localSleep(300);
+      leaving = true;
+      location.assign(CONFIG.homeUrl(location));
+      return;
+    }
+    // a person is needed (the login page): no polling, so W shows offline with the reason it was last told
+    if (CONFIG.loginMark != null && shown(find(CONFIG.loginMark))) { await localSleep(5000); return; }
+    let r;
+    try {
+      r = await http('GET', `/script/next?wait=25&v=${VERSION}&ops=${OPS.join(',')}&load=${LOAD}`, null, 40000);
+    } catch (e) {
+      if (!lostW()) await localSleep(3000);
+      return;
+    }
+    lastOk = Date.now();
+    if (r.status === 200 && r.json && r.json.id != null) await handle(r.json);
+    else if (r.status !== 204) await localSleep(3000);
+  }
   async function loop() {
     const gi = typeof GM_info !== 'undefined' ? GM_info : null;   // eslint-disable-line no-undef
-    log(`up in this tab: script ${(gi && gi.script && gi.script.version) || '?'}; timers by ${timers.by}${timers.why ? ' (' + timers.why + ')' : ''}; ${framesFact()}`);
+    const hdr = (gi && gi.script && gi.script.version) || '?';
+    log(`up in this tab: script ${VERSION} (header ${hdr}, Tampermonkey ${(gi && gi.version) || '?'}; load ${LOAD}${loadFacts()}); ` +
+      `timers by ${timers.by}${timers.why ? ' (' + timers.why + ')' : ''}; ${framesFact()}`);
+    lifecycle();
     watchFrames();
-    while (!leaving) {
-      if (CONFIG.offPage(location)) {   // the all-chats page has no input box: back to the chat page (a reload; the tab stays the aos tab)
-        log('on the all-chats page; going back to the chat page');
-        await localSleep(300);
-        location.assign(CONFIG.homeUrl(location));
-        return;
-      }
-      // a person is needed (the login page): no polling, so W shows offline with the reason it was last told
-      if (CONFIG.loginMark != null && shown(find(CONFIG.loginMark))) { await localSleep(5000); continue; }
-      let r;
+    while (!leaving) {     // 0.3.9: nothing that goes wrong in one round stops the polling
       try {
-        r = await http('GET', '/script/next?wait=25', null, 40000);
+        await once();
       } catch (e) {
+        job = null;
+        log(`poll loop: ${(e && e.message) || String(e)}`.slice(0, 300));
         await localSleep(3000);
-        continue;
       }
-      if (r.status === 200 && r.json && r.json.id != null) await handle(r.json);
-      else if (r.status !== 204) await localSleep(3000);
     }
   }
   // everything that needs the page's DOM waits until it is there (the script runs at document-start)
