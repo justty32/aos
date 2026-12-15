@@ -2,7 +2,7 @@
 
 # proto9/tool/lualib：lua 表 → aos 資料夾
 
-← [proto9/tool](../README.md)｜規範：[基礎通用規範](../../spec/aos/base/README.md)（`.aosm`、`.exec`）、[擴充通用規範](../../spec/aos/ext-common.md) 第 5 條（每一級預設的 meta.json）、[tooldef](../../spec/aos/tooldef.md)、[agent・原始碼](../../spec/aos/agent-src.md)
+← [proto9/tool](../README.md)｜規範：[基礎通用規範](../../spec/aos/base/README.md)（`.aosm`、`.exec`）、[擴充通用規範](../../spec/aos/ext-common.md) 第 5 條（每一級預設的 meta.json）、[tooldef](../../spec/aos/tooldef/README.md)、[agent・原始碼](../../spec/aos/agent-src.md)
 
 12-12 線 alt-lua-1212 做的（使用者第 483、484 段：「資料夾可以用lua表述……我可以寫很多個程式，並給出各程式的權重，然後他可以幫我弄出相應的aos資料夾結構」「llm是混沌的，我就寫出多個確定性的軌跡」）。lib 寫出夾；agent 跑起來時照權重挑軌跡的是 `proto9/experiments/agent-1207/tracks-llm`（線 alt-tracks-1212，條文草稿「擴充 tracks 0.1.0」）。兩邊接起來：用 lua 寫的 agent，起來就照權重走軌跡（下面「用軌跡寫一隻 agent」）。參考了 10-24 的 proto8 原型 `proto8/archive/langs/lua/`（那份產的是 proto8 的格式）。**還沒進安裝**（`proto9/install` 不帶它）。
 

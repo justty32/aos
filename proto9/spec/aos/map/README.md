@@ -1,4 +1,4 @@
-這夾放 aos 規範夾每個檔的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、哪個 commit，檔頭「需要」列了誰各因為哪一條，與還開著的拿不準。現行的 map 不記各版改了什麼、字動了哪些（看 git 與 tag）；以前以版號為軸的對照與紀錄凍結在 `history/`（見下面）。不是規範。base、iface、iface-check 三份 12-15 搬進各自的夾，叫 `map.md`；其餘的還在這夾。
+這夾放 aos 規範夾每個檔的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、哪個 commit，檔頭「需要」列了誰各因為哪一條，與還開著的拿不準。現行的 map 不記各版改了什麼、字動了哪些（看 git 與 tag）；以前以版號為軸的對照與紀錄凍結在 `history/`（見下面）。不是規範。base、iface、iface-check、tooldef 四份 12-15 搬進各自的夾，叫 `map.md`；其餘的還在這夾。
 
 ← [aos 規範夾](../README.md)
 
@@ -17,7 +17,7 @@
 | [agent.md](agent/README.md) | [../agent.md](../agent/README.md) |
 | [timer.md](timer.md) | [../timer.md](../timer.md) |
 | [mail.md](mail.md) | [../mail.md](../mail.md) |
-| [tooldef.md](tooldef.md) | [../tooldef.md](../tooldef.md) |
+| [../tooldef/map.md](../tooldef/map.md) | [../tooldef.md](../tooldef/README.md) |
 | [hook.md](hook.md) | [../hook.md](../hook.md) |
 | [llm.md](llm.md) | [../llm.md](../llm/README.md) |
 | [eca.md](eca.md) | [../eca.md](../eca/README.md) |

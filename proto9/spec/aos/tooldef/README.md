@@ -1,4 +1,6 @@
-這份是 aos tooldef 的現在全文：一支可以拿來當工具的函數怎麼描述自己、怎麼被叫。
+這份是 aos tooldef 的現在全文：一支可以拿來當工具的函數怎麼描述自己、怎麼被叫；這夾現在有概念（「一個可以拿來當工具的函數」）、規範（文字與檢查器 .exec）、實作（.exec 本身也是一支工具，描述是 tooldef.json）、出處（map.md）。
+
+← 檢查器與實作：[.exec](.exec)（`<這夾> <target>`，答 `ok` 就是工具）｜它的描述：[tooldef.json](tooldef.json)｜出處：[map.md](map.md)
 
 aos tooldef 0.5.0（需要 基礎通用規範 ≥ 0.5.0；承繼基礎通用規範・操作的exec，加上tool的JSON Schema描述）：
 

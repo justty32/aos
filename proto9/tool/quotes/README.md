@@ -2,7 +2,7 @@
 
 # proto9/tool/quotes：原話工具
 
-← [proto9/tool](../README.md)｜原話檔：[aos-原話/](../../spec/aos-原話/README.md)｜工具夾規範：[tooldef](../../spec/aos/tooldef.md)
+← [proto9/tool](../README.md)｜原話檔：[aos-原話/](../../spec/aos-原話/README.md)｜工具夾規範：[tooldef](../../spec/aos/tooldef/README.md)
 
 12-12 線 alt-quotes-1212 做的（使用者第 453 段「麻煩你們先做」；alt/main 12-12 的提案第 15 節第 1 步（提案是窗口的筆記，不在 repo 裡））。
 

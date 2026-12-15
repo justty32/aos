@@ -1,4 +1,4 @@
-這夾是 aos 各領域規範現在的全文：這夾本身是領域 aos，底下分子領域，擴充放在各子領域的夾裡；一個系列一個檔，每一條的出處在那個介面的夾裡的 `map.md`（base、iface、iface-check）或 `map/`（其餘）。
+這夾是 aos 各領域規範現在的全文：這夾本身是領域 aos，底下分子領域，擴充放在各子領域的夾裡；一個系列一個檔，每一條的出處在那個介面的夾裡的 `map.md`（base、iface、iface-check、tooldef）或 `map/`（其餘）。
 
 ← [proto9/spec](../README.md)
 
@@ -17,7 +17,7 @@
 
 ## 一個介面一夾
 
-12-15 起先用在 base、iface（含 iface-check）兩夾；用順了再升成一份介面規範，那時 speccheck 就是它的檢查器。其餘的介面照舊，整理到哪個再改哪個（使用者 12-14 晚對界面結構六題「都按照推薦。」，設計在 `thinking/2026-12/14/界面結構-1214/`）。
+12-15 起先用在 base、iface（含 iface-check）兩夾與 tooldef（第一個放了 `.exec` 的：檢查器同時是一支工具，`aos exec ./tooldef ./tooldef` 自己量自己答 `ok`）；用順了再升成一份介面規範，那時 speccheck 就是它的檢查器。其餘的介面照舊，整理到哪個再改哪個（使用者 12-14 晚對界面結構六題「都按照推薦。」，設計在 `thinking/2026-12/14/界面結構-1214/`）。
 
 - 一個介面先是一個檔 `<名>.md`：它的概念，同時是最簡單的規範。變大照上面「有夾就不另放同名的 `.md`」變成 `<名>/README.md`；夾裡長出會跑的東西時，文字不大也變夾。
 - 夾裡的位子只用現成的名字：
@@ -53,7 +53,7 @@
 - **第三層＝子領域底下的**：擴充（goal、compact…）與子領域的子領域（timer、mail），兩者在概念上是同一種東西（第 420 段）。第三層有分件的（mail、llm-kernel、iface-check）也一樣是 `<名>/README.md`＋同夾的分件。底下沒有東西的子領域只有一個 `<名>.md`，不開夾。
 
 ```
-aos/   base/  req  ext-common  tooldef  hook        通用規範（base 的主文是 base/README.md，分件同夾）
+aos/   base/  req  ext-common  tooldef/  hook       通用規範（base 的主文是 base/README.md，分件同夾）
        iface/    iface-check/
        proc/     （只有分件）
        kernel/   as-kernel
@@ -78,7 +78,7 @@ aos/   base/  req  ext-common  tooldef  hook        通用規範（base 的主�
 |---|---|---|---|
 | [req.md](req.md) | 請求規範 | 0.1.1 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0（承襲自基礎通用規範 0.4.1 的二、通則：呼叫） |
 | [ext-common.md](ext-common.md) | 擴充通用規範 | 0.11.0 | 基礎通用規範 ≥ 0.5.0、請求規範 ≥ 0.1.0 |
-| [tooldef.md](tooldef.md) | tooldef | 0.5.0 | 基礎通用規範 ≥ 0.5.0 |
+| [tooldef/](tooldef/README.md) | tooldef | 0.5.0 | 基礎通用規範 ≥ 0.5.0 |
 | [hook.md](hook.md) | hook介面 | 0.2.0 | 基礎通用規範 ≥ 0.5.0、proc ≥ 0.2.0 |
 
 子領域（主文在前，底下的子領域、擴充跟在後面，路徑看第一欄）：
@@ -127,7 +127,7 @@ aos/   base/  req  ext-common  tooldef  hook        通用規範（base 的主�
 | [user.md](user.md) | 使用者專區 | 0.2.2 | 2026-12-09，第 251 段（沒有使用者專區了，人類就當成一隻普通的 agent） |
 | [tool-shell.md](tool-shell.md) | aoscall介面 | 0.2.0 | 2026-12-11，第 386、389 段（aoscall 拿掉；給人用的指令與只打一個字進的殼改成 aos指令） |
 
-base、iface、iface-check 的出處在自己夾裡的 `map.md`（12-15 起，見「一個介面一夾」）；其餘每個檔的出處在 [map/](map/README.md)，檔名同名（`map/` 刻意不跟著分層，照檔名平放）；擴充 goal、compact、tools-call、as-kernel 的併在 `map/agent/`（入口是 `map/agent/README.md`，內容照條號分在同夾四檔，這四個擴充在 `map/agent/04-出處-擴充.md`），其他擴充的叫 `map/ext-<短名字>.md`。
+base、iface、iface-check、tooldef 的出處在自己夾裡的 `map.md`（12-15 起，見「一個介面一夾」）；其餘每個檔的出處在 [map/](map/README.md)，檔名同名（`map/` 刻意不跟著分層，照檔名平放）；擴充 goal、compact、tools-call、as-kernel 的併在 `map/agent/`（入口是 `map/agent/README.md`，內容照條號分在同夾四檔，這四個擴充在 `map/agent/04-出處-擴充.md`），其他擴充的叫 `map/ext-<短名字>.md`。
 
 ## 誰需要誰
 

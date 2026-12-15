@@ -1,8 +1,8 @@
-這份是 [tooldef.md](../tooldef.md) 的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、檔頭的需要、還開著的拿不準。以前照 UA 版號排的對照表在 [history/tooldef.md](history/tooldef.md)。
+這份是 [tooldef](README.md) 的出處：以現行條號為鍵，每一條出自 UA 哪版哪條或原話第幾段、檔頭的需要、還開著的拿不準。以前照 UA 版號排的對照表在 [history/tooldef.md](../map/history/tooldef.md)。
 
 ## 現行版本
 
-版號與「需要」只寫在 [tooldef.md](../tooldef.md) 的檔頭，這裡不抄。
+版號與「需要」只寫在 [tooldef.md](README.md) 的檔頭，這裡不抄。
 
 ## 每條的出處
 
@@ -30,4 +30,4 @@ UA＝[proto9/user-advice/20261207-aos呼叫格式.md](../../../user-advice/20261
 
 ## 歷史
 
-以前以 UA 版號（v0.1.0）為軸的對照表，原文搬到 [history/tooldef.md](history/tooldef.md)，凍結不再更新。
+以前以 UA 版號（v0.1.0）為軸的對照表，原文搬到 [history/tooldef.md](../map/history/tooldef.md)，凍結不再更新。
