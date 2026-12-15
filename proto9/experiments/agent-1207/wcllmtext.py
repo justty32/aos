@@ -1,4 +1,4 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit (the oldest whole messages, then the middle of the last one), all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit (the oldest whole messages, a compact summary at the front kept, then the middle of the last one), all counted in UTF-16 units.
 import json
 import re
 
@@ -12,6 +12,7 @@ CALL_HINT = 'To call an aos tool, reply with only one ```aos-calls block, as agr
 NAMES_MAX = 300           # the reminder's tool names, at most this many characters
 FENCE = re.compile(r'```aos-calls[ \t]*\n(.*?)\n?```', re.S)
 ROLES = ('user', 'assistant', 'tool')
+SUMMARY = re.compile(r'\(summary of \d+ earlier entries, compacted [^)\n]*\)(\n|$)')     # extension compact rule 4
 
 
 def tail(tools):
@@ -114,31 +115,52 @@ def head_fit(s, k):
     return s.encode('utf-16-le')[:2 * k].decode('utf-16-le', 'ignore')
 
 
-def paste(req, msgs=None, cut=0):
-    """The whole prompt for msgs (default: all of history); cut = how many oldest messages were left out."""
+def paste(req, msgs=None, cut=0, at=0):
+    """The whole prompt for msgs (default: all of history); cut = how many older messages were left out, the marker
+    line after the first `at` of msgs (1: after a compact summary kept at the front)."""
     msgs = req['history'] if msgs is None else msgs
-    parts = [head_text(req)]
+    body = [render(m) for m in msgs]
     if cut:
-        parts.append(f'[aos: {cut} earlier messages cut to fit the page limit]')
-    return '\n\n'.join(parts + [render(m) for m in msgs] + [tail(req.get('tools'))])
+        body.insert(at, f'[aos: {cut} earlier messages cut to fit the page limit]')
+    return '\n\n'.join([head_text(req)] + body + [tail(req.get('tools'))])
+
+
+def summary_first(hist):
+    """1 when history starts with a compact summary (extension compact rule 4: its fixed first line; no from) and more follows."""
+    return int(len(hist) > 1 and hist[0].get('role') == 'user' and not hist[0].get('from')
+               and bool(SUMMARY.match(hist[0].get('text', ''))))
 
 
 def fit(req, limit):
     """-> (prompt, warning or None). limit None = no limit. Cuts the oldest whole messages (a marker line first), then
-    the middle of the last one (its start and end kept, half the room each, a marker line between); TooBig when the
+    the middle of the last one (its start and end kept, half the room each, a marker line between). A compact summary at
+    the front stays, like the head; only when even then there is no room for the last one is it cut too. TooBig when the
     system text and the tools note alone leave no room (rule 11)."""
-    hist = req['history']
     full = paste(req)
     if limit is None or chars(full) <= limit:
         return full, None
-    base = chars(paste(req, [], 0)) + 2          # head, the closing note and the blank line before the last message
+    s, n = summary_first(req['history']), len(req['history'])
+    try:
+        p, k, mid = cut(req, limit, s)
+    except TooBig:
+        if not s:
+            raise
+        p, k, mid = cut(req, limit, 0)
+        s = 0
+    return p, (f'cut {k} of {n} messages' + (' (the compact summary kept)' if s else '') +
+               (' and the middle of the last one' if mid else '') + f' ({chars(full)} chars over a page limit of {limit})')
+
+
+def cut(req, limit, s):
+    """fit with the first s messages kept (s: 0, or 1 for a summary) -> (prompt, how many cut, the last one cut too)."""
+    hist = req['history']
+    base = chars(paste(req, hist[:s], 0)) + 2    # head, the kept summary, the closing note, the blank line before the last
     rest = [chars(render(m)) + 2 for m in hist]
-    for k in range(1, len(hist)):                # k oldest messages dropped; the last one is always kept
+    for k in range(1, len(hist) - s):            # k oldest messages after the kept ones dropped; the last is always kept
         marker = chars(f'[aos: {k} earlier messages cut to fit the page limit]') + 2
-        if base + marker + sum(rest[k:]) <= limit:
-            p = paste(req, hist[k:], k)
-            return p, f'cut {k} of {len(hist)} messages ({chars(full)} chars over a page limit of {limit})'
-    k = len(hist) - 1
+        if base + marker + sum(rest[s + k:]) <= limit:
+            return paste(req, hist[:s] + hist[s + k:], k, s), k, False
+    k = len(hist) - 1 - s
     last = hist[-1]
     marker = chars(f'[aos: {k} earlier messages cut to fit the page limit]') + 2 if k else 0
     mark2 = '\n[aos: the middle of this message was cut to fit the page limit]\n'
@@ -149,8 +171,7 @@ def fit(req, limit):
         raise TooBig(f'the system text and the tools note alone are {chars(paste(req, [], 0))} chars; '
                      f'the page limit is {limit}')
     cutm = {**last, 'text': head_fit(text, room // 2) + mark2 + tail_fit(text, room - room // 2)}   # 12-15: rule 11 0.4.1
-    return paste(req, [cutm], k), (f'cut {k} of {len(hist)} messages and the middle of the last one '
-                                   f'({chars(full)} chars over a page limit of {limit})')
+    return paste(req, hist[:s] + [cutm], k, s), k, True
 
 
 def read_calls(text, tools, n0=1):
