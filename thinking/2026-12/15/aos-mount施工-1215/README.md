@@ -9,7 +9,7 @@
 ## 結論
 
 1. **包一層，不重寫。** 掛載的程式現成：`proto9/tool/p9ft/`（我們自己的，只用 Python 標準庫，經 `fusermount3` 直接講 `/dev/fuse`）。外面的 python fuse 套件（python-fuse、pyfuse3）是 LGPL、這台沒裝、用不到；「每一層攤平」沒有現成工具（overlayfs、mergerfs 只疊整棵，[掛載的@節點](../../14/掛載的@節點-1214/README.md)查過）。`aos-mount` 是新的一支前端，像 `aos-boot` 包 `kernel`、`p9ft.sh` 包 `p9ft` 那樣：檢查參數、算掛載點、把 `p9ft` 丟到背景、等它掛上、印出路徑。`proto9/aos/aosmt.py` 跟掛載無關，它是 `aos` 指令找 metatable 的模組（`mt`＝metatable）。
-2. **p9ft 只改一處**：`log()` 寫不出去時不要讓程式掛掉（前端等到掛上就關掉讀的那頭，之後 p9ft 再寫 log 會碰到斷掉的管子）。p9ft 的選項與行為不變，家機活樹用的 `p9ft.sh`、`aos9-switch-p9ft` 照舊能用。
+2. **p9ft 只改一處**：`log()` 寫不出去時不要讓程式掛掉（前端等到掛上就關掉讀的那頭，之後 p9ft 再寫 log 會碰到斷掉的管子）。p9ft 的選項與行為不變，家機活樹用的 `p9ft.sh` 照舊能用（`aos9-switch-p9ft` 12-15 隨換版線刪了，`76cb2fc3f`）。
 3. **install 把 p9ft 裝進 `lib/p9ft/`，`bin/aos-mount` 連到 `lib/aos/aos-mount`**（照安裝佈局第3、8條：程式庫放 `lib/<名>/`，bin 只放連結）。
 4. **規範不補條文。** 理由同 aos-boot（[aos-boot規劃 03](../../14/aos-boot規劃-1214/03-過渡與施工.md#要不要寫進規範不寫)）：基礎通用規範・操作第2條已經寫「version、auth、attach是掛載的事，這份不管」；怎麼掛是這份安裝自己的工具。他 12-14 晚也說 `@` 那句「不用寫」。所以不用管界面結構那條線搬 `proto9/spec/aos/`。
 5. **不加測試檔。** 他 12-14 第 679 段「測試通通刪掉」。驗法照 aos-boot 的做法：暫存夾裝一棵、腳本跑、結果寫進本夾的施工紀錄，腳本不進 repo（[03](03-驗法.md)）。

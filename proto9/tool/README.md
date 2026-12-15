@@ -39,7 +39,7 @@ proto9/tool/
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
 ├── speccheck/       proto9/spec/aos 的唯讀檢查（版號、編號、map、引用；見 [speccheck/README.md](speccheck/README.md)；不裝）
-├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具、不裝）
+├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具；install 裝進 `lib/p9ft/` 給 `aos-mount` 用）
 └── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ```
 
@@ -87,7 +87,7 @@ exit
 
 ## 給人用的：`p9ft/` 掛樹（12-09，使用者第 317～332 段；12-10 第 354 段修）
 
-`p9ft/` 把一個 kernel 底下的 proc 掛成一棵唯讀的資料夾樹（FUSE），用普通的 `cd`、`ls` 逛。給人用的，不包 tooldef，安裝程式也不裝；只用 Python 標準庫，要有 `/dev/fuse` 與 `fusermount3`。
+`p9ft/` 把一個 kernel 底下的 proc 掛成一棵唯讀的資料夾樹（FUSE），用普通的 `cd`、`ls` 逛。給人用的，不包 tooldef，安裝程式把它裝進 `lib/p9ft/` 給 `aos-mount` 用（`p9ft.sh` 不裝）；只用 Python 標準庫，要有 `/dev/fuse` 與 `fusermount3`。
 
 ```sh
 P=~/repo/aos/proto9/tool/p9ft

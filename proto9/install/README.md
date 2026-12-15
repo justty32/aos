@@ -16,8 +16,8 @@ export AOS_HOME=~/aos9/home PATH=~/aos9/home/bin:$PATH   # 寫進殼設定，安
 ## 裝出什麼
 
 ```
-bin/   kernel aos aos-boot aos-shutdown aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check
-lib/   程式（agent-1207/、aos/、aostool/）
+bin/   kernel aos aos-boot aos-shutdown aos-mount aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check
+lib/   程式（agent-1207/、aos/、aostool/、p9ft/）
 src/   eca-claude（Claude Code 的 eca）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
 tool/  base/（十支基本工具）、demo/
 doc/   agent.md（給 agent 讀）、spec/（規範複本）、installed-from
@@ -31,6 +31,7 @@ doc/   agent.md（給 agent 讀）、spec/（規範複本）、installed-from
 aos-boot ~/aos9/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外面，不在就建最後一層
 aos req ~/aos9/run/root kernel exec --name eca-claude --cwd ~/repo/aos $AOS_HOME/src/eca-claude   # 第一次：起 eca
 aos exec ~/aos9/run/root/kernel/procs/eca-claude/eca open -a   # 接畫面；離開 Ctrl-] d
+aos-mount ~/aos9/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-normal，印出路徑；卸：fusermount3 -u <路徑>
 aos-shutdown ~/aos9/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
 ```
 
