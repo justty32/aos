@@ -25,17 +25,32 @@
 - **webchat-llm**（`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，[wca](../../spec/aos/wca.md) 0.1.0）：一支 llm 轉接。照 llm 介面讀 stdin，把整段對話（`[aos]`、`[system]`、各則訊息、工具說明）貼進 W 的一段新對話，讀頁面的回答；回答裡有 ` ```aos-calls ` 區塊就當工具呼叫。沒有本體（一次性問答、compact 那一趟）就答完把那段刪掉（`--keep` 留著）。給 wca 呼叫時（`AOS_AGENT_SELF=X`、stdin 有 `round`）則**接著同一段對話**：只送新的幾則，記錄在 `X/wca/conv.json`（指紋，不存內容）；對不上（system、工具、模型、被改過的歷史、`X/wca/new`、半截回答、頁面上那段不見了）就另開一段、整段貼、答完再刪舊的；超過 W 的 `limit` 回 6 一次（agent 去 compact 再重試），再超過就截。返回碼：0 答到、1 沒問成、2 叫法不對、5 要人處理、6 超過上限（要 compact）。
 - **wca**（webchat agent，`agentwca.py`）：llm 是 `webchat-llm` 而且帶了擴充 `llm-self` 的 agent 就算 wca（看實際，不看清單）。多一個領域 `X wca conv [-j]`（看現在接著哪個 W 的哪一段）、`X wca new`（下一句換新的一段）、`X wca ext ls`；轉接的警告寫進 status 與 `X/log`；收到返回碼 6 而且帶 compact 就自己 compact 再 `ctl retry` 那一輪（agent 第16條的唯一例外）。
 
-wca 的**原始碼夾範本**（W 的絕對路徑每台不同，所以出廠不帶 wca 的夾；照這個自己做一份放在 `$AOS_HOME` 外面）：
+wca 的**原始碼夾範本**是 [`defs/wca`](defs/wca)（12-15 起；**不進出廠**，跟 W 一樣在 `$AOS_HOME` 外面自己做一份，使用者 12-15 早選項框「不進出廠」）：最上層清單 `agent`、`wca`；agent 帶 `llm-self`、`compact`、`goal`、`tools-call`；收信的 hook `new_mail/notify/mail_notify`；工具只有 `mail_ls`、`mail_show`、`mail_send`、`now`；系統提示一小段英文；**不帶 `agent/llm`**（W 的路徑每台不同，起來後用第二行設）。在已裝好的樹上做一份（只做一次）：
 
+```sh
+S=~/wca                                   # $AOS_HOME 外面任何一個新夾
+mkdir -p $S/agent/tools $S/agent/hooks/new_mail/notify $S/wca
+ln -s $AOS_HOME/lib/agent-1207/agent-src $S/.exec
+echo '{"ext": ["agent", "wca"]}' > $S/meta.json
+echo '{"ext": ["llm-self", "compact", "goal", "tools-call"]}' > $S/agent/meta.json
+echo '{"ext": []}' > $S/wca/meta.json
+cp ~/repo/aos/proto9/experiments/agent-1207/defs/wca/agent/system.md $S/agent/system.md
+for t in mail_ls mail_show mail_send now; do ln -s $AOS_HOME/tool/base/$t $S/agent/tools/$t; done
+ln -s $AOS_HOME/lib/agent-1207/builtin/mail_notify $S/agent/hooks/new_mail/notify/mail_notify
 ```
-S/.exec              連到 $AOS_HOME/lib/agent-1207/agent-src
-S/meta.json          {"ext": ["agent", "wca"]}
-S/agent/meta.json    {"ext": ["llm-self", "compact", "goal"]}
-S/agent/llm          <webchat-llm 的絕對路徑> <W 的絕對路徑> --model "<模型名>"
-S/agent/system       （系統提示）
-S/agent/tools/       （工具，照 tooldef）
-S/wca/meta.json      {"ext": []}
+
+**起一隻：兩行，一起貼**（`$K` 是 kernel 的根；`$W` 是 W 的完整路徑，先 `aos req $W webchat status` 看對不對）：
+
+```sh
+aos req $K kernel exec --name <名> $S
+aos req $K/kernel/procs/<名> agent llm set $AOS_HOME/bin/webchat-llm $W --model <模型> [--effort <程度>]
+aos req $K/kernel/procs/<名> wca session; echo $?     # 0 就是 wca 了（還沒有對話不印東西）
 ```
+
+- 第二行設好之前它還不是 wca：問它回 3、那句留在歷史裡，設好之後跟下一句一起答。status 裡「`"wca"` … not registered」那行警告，設好之後下一次 `wca …` 或問模型時拿掉。
+- 停了再起、kill 再 start，第二行（含 `--model`、`--effort`）都還在；`kernel rm --kill` 之後再 exec 的是新的一隻，要重下第二行。
+- `llm set` 不檢查 W：寫錯也回 0，第一次問模型才失敗，`agent status` 看得到原因（`cannot call the webchat proc`）。
+- 它的系統提示、工具、hook 停在第一次起的樣子（存檔蓋過原始碼夾）：之後改了 `$S`，已起的那隻拿不到；要拿就 `kernel rm --kill` 再兩行重起，或對它用 `agent system set`、`agent tools add` 逐樣改。
 
 每一級的 meta 就是那一級夾裡的 `meta.json`，不用寫 `.aosm`（12-14 晚起，擴充通用規範第5條的預設；要放別處才寫那一級的 `.aosm` `{"meta": "<路徑>"}`）。
 
