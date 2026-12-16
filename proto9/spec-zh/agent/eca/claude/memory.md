@@ -1,4 +1,4 @@
-這份是擴充 claude 的支線「記憶」：專案的指示檔不管、system 怎麼給 CLI、自動記憶預設關掉，與把自動記憶放進本體的 `memory` 項目；細項在檔尾。
+這份是擴充 claude 的支線「記憶」：專案的指示檔不管、system 怎麼給 CLI、自動記憶預設關掉，與把自動記憶放進本體的 `memory` 項目。
 
 # claude：記憶
 
@@ -41,18 +41,3 @@ CLI 的自動記憶預設照 repo（不在 repo 裡就照 cwd）分。在同一�
 ## subagent 的記憶不管
 
 CLI 自己起的 subagent 可以另有它自己的記憶夾，在使用者的設定夾或專案的 `.claude/` 底下。不在本體，這份不管。
-
-## 細項
-
-### system 接在後面
-
-- 做法：`--append-system-prompt`。
-- Claude Code 會把第一次的系統提示記在對話上、之後重用。轉接發現 system 跟上一次交的不一樣時，那一次起 CLI 叫它重讀（`--system-prompt-snapshot off`）。
-
-### 預設關掉自動記憶
-
-做法：轉接交的設定裡 `"autoMemoryEnabled": false`。
-
-### memory 項目
-
-做法：轉接交的設定裡 `"autoMemoryEnabled": true`、`"autoMemoryDirectory"` 是 `X/eca/claude/memory` 的絕對路徑。夾不在就先開。

@@ -1,4 +1,4 @@
-This file is the "memory" branch of the claude extension: project instruction files are left alone, how system reaches the CLI, auto memory is off by default, and the `memory` item that keeps auto memory in the instance; details at the end.
+This file is the "memory" branch of the claude extension: project instruction files are left alone, how system reaches the CLI, auto memory is off by default, and the `memory` item that keeps auto memory in the instance.
 
 # claude: memory
 
@@ -41,18 +41,3 @@ With `memory`, the CLI's auto memory is on and kept in `X/eca/claude/memory/`. E
 ## Subagent memory is left alone
 
 A subagent the CLI starts by itself can have a memory folder of its own, under the user's config folder or the project's `.claude/`. It is not in the instance, and this spec leaves it alone.
-
-## Details
-
-### system is appended
-
-- How: `--append-system-prompt`.
-- Claude Code records the first system prompt on the conversation and reuses it. When the adapter sees that system differs from what it handed over last time, it tells the CLI to read it again for that start (`--system-prompt-snapshot off`).
-
-### Auto memory is off by default
-
-How: `"autoMemoryEnabled": false` in the settings the adapter hands over.
-
-### The memory item
-
-How: `"autoMemoryEnabled": true` in the settings the adapter hands over, and `"autoMemoryDirectory"` set to the absolute path of `X/eca/claude/memory`. Create the folder first if it is missing.

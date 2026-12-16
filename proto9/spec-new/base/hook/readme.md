@@ -18,5 +18,6 @@ When something happens, other programs often need to know or to block it. This s
 |---|---|---|
 | Main | [main.md](main.md) | What a hook is, which domain uses it, events; register, remove, list; notify-only and blocking hooks; when a hook cannot be called |
 | Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: what `<target>` accepts, the order of notify-only hooks, what counts as cannot be called, the warning line |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the standard implementation's default timeout of a hook |
 
 Branches: none. Runnable files: none.

@@ -8,7 +8,7 @@ X is a proc's endpoint.
 
 ## Shutting in
 
-- This spec needs a system that can set, for one tree of processes, what it sees and how much it may use, without administrator rights. What each component relies on is in that component's section below.
+- This spec needs a system that can set, for one tree of processes, what it sees and how much it may use, without administrator rights. What the standard implementation relies on for each component is in impl.md.
 - An implementation may do only some components. A component it does not do counts, per "Not started when it cannot be done", as one this machine cannot do.
 - The list is read by what starts it, and paths are recognized as that one sees them.
 - What is not a proc has no endpoint and gets no record; whoever runs it decides where its temp folder is.
@@ -41,11 +41,11 @@ Names of places:
 - `"open"`: what is not listed is as outside; what could be written can still be written. Use it to hide only a few places, for example `{"fs": {"rest": "open", "hide": ["home"]}}`.
 - `"ro"` and `"open"` do not stop requests: a request can still be sent to any sock it can see. To keep it from reaching other procs, use `"hidden"`.
 
-What "not seen" looks like differs by system; all of these count:
+What "not seen" looks like differs by system and by how it is done; all of these count:
 
-- On Linux: a hidden path that lies under something it can see shows as an empty folder or file that cannot be opened or listed; any other path not seen does not exist. It relies on a user namespace plus a mount namespace, for example bwrap; it cannot be done where the system turns off unprivileged user namespaces.
-- On Windows: no permission. It relies on permissions, for example AppContainer.
-- Other unix systems (for example macOS): no permission. It relies on the system's sandbox to block reads and writes.
+- It does not exist.
+- It shows as an empty folder or file that cannot be opened or listed.
+- It is there, and there is no permission to open or list it.
 
 ## What fs always gives
 
@@ -57,16 +57,14 @@ What "not seen" looks like differs by system; all of these count:
 
 ## net: network
 
-- The only value is `"off"`. Nothing outside this machine can be reached, and no port opened by others on this machine.
+- The only value is `"off"`. Nothing outside this machine can be reached. On unix, no port opened by others on this machine can be reached either.
 - A sock that is a unix socket is a file: `fs` controls it, and `net` does not affect it.
-- On systems where a sock is a pointer file (Windows), requests go over local TCP. `"off"` must keep the addresses written in the pointer files it can see; where that cannot be kept, "Not started when it cannot be done" applies.
-- On Linux: it relies on a network namespace. On Windows: it relies on the system's sandbox giving no network, for example AppContainer.
+- On Windows: connections on this machine stay open. A sock is a pointer file there, so requests go over local TCP, and so does telling a proc to stop. Other services on this machine therefore stay reachable too; `"off"` cuts off only what is outside this machine.
 
 ## ps: processes
 
 - The only value is `"own"`.
 - Other processes cannot be listed or signalled, and their memory and env cannot be read.
-- On Linux: it relies on a pid namespace, and `/proc` holds only its own.
 
 ## mem and cpu: usage limits
 
@@ -74,7 +72,6 @@ What "not seen" looks like differs by system; all of these count:
 - `cpu`: a number greater than 0. `2` is two CPUs' worth, `0.5` is half of one.
 - A proc killed by the system for going past `mem` counts as a proc that ended; what starts it records it per its own spec.
 - Only memory and CPU are controlled. Model usage is outside this spec.
-- On Linux: it relies on cgroup v2 and needs a cgroup handed to this account (for example a systemd user session); without one it cannot be done. On Windows: it relies on a job object.
 
 ## env: environment variables
 
@@ -105,7 +102,7 @@ Merged:
 - In a list written inside, paths are recognized as seen inside. A path it cannot see is a path that does not exist: "Not started when it cannot be done" applies.
 - `rest` written as `"open"` inside follows its own namespace, not the outermost one.
 - Where the system does not let a proc shut in add another layer, "Not started when it cannot be done" applies.
-- `mem` and `cpu`: whether an outer limit also covers a proc shut in again inside depends on the system. On Linux with a systemd user session: a proc inside that reaches the session gets a cgroup beside the outer one, not under it, so the outer limit does not count it; one that cannot reach the session cannot do `mem` or `cpu` at all. To keep the outer limit whole, keep the session out of reach (hide `/run/user/<uid>`).
+- `mem` and `cpu`: whether an outer limit also covers a proc shut in again inside depends on the system and on how the implementation does it.
 
 ## Not started when it cannot be done
 

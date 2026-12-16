@@ -1,10 +1,12 @@
-這份是成本與上限的支線「llm kernel」：標準的 llm kernel 的上限；`llm limit` 與 `L/llm/limits.json`、它量得到的讀數、什麼時候判斷、寫一串模型的 preset、後面回的 5；細項在檔尾。
+這份是 llm kernel 規範的實作檔，寫標準的 llm kernel 自己的選擇：它的上限；`llm limit` 與 `L/llm/limits.json`、它量得到的讀數、什麼時候判斷、寫一串模型的 preset、後面回的 5；細項在檔尾。
 
-# limit：llm kernel
+# kernel：實作
 
-← [limit](readme.md)
+← [kernel](readme.md)
 
-讀數、三種讀數、`limit`、`limits.json`、「怎麼判斷」「被上限擋下」「表壞了就都不放行」見主線。llm kernel、`llm call`、preset、`--model`、`--from`、排隊、流水帳、`llm presets`、`before_call`、「llm call 的返回碼」見 aos規範/llm/kernel。下面的 L 是標準的 llm kernel 的根基。
+這個檔裡的規範都不要求：別的 llm kernel 可以選別的，也可以完全不設上限（見 aos規範/impl/std）。
+
+讀數、三種讀數、`limit`、`limits.json`、「怎麼判斷」「被上限擋下」「表壞了就都不放行」見 aos規範/impl/std/limit。`llm call`、preset、`--model`、`--from`、排隊、`llm presets`、「llm call 的返回碼」見主線；流水帳見支線 tokens；`before_call` 見支線 hook。下面的 L 是標準的 llm kernel 的根基。
 
 ## llm limit
 
@@ -44,7 +46,7 @@ preset 可以寫好幾個模型，有順序。用這個 preset 的呼叫，用�
 
 模型名字背後的東西回 5 時（例如另一個 llm kernel 擋下了這次呼叫），L 把 5 原樣轉回，stdout 也原樣，不加自己的那一行。
 
-aos規範/llm/kernel 的「llm call 的返回碼」只把 3 原樣轉回，其他非 0 一律轉成 1。標準的 llm kernel 連 5 也留著，上面那個 kernel 擋下的呼叫才不會被當成晚點再試可能會好的。
+主線的「llm call 的返回碼」只把 3 原樣轉回，其他非 0 一律轉成 1。標準的 llm kernel 連 5 也留著，上面那個 kernel 擋下的呼叫才不會被當成晚點再試可能會好的。
 
 ## 細項
 

@@ -21,7 +21,7 @@ Notify-only hooks have an order:
 
 - The notify hooks of the same R form one queue, in the order the events occur; one finishes before the next runs.
 - Several hooks on the same event run in the order of `ls`.
-- The timeout likewise defaults to 60 seconds and can be changed with `-t`. On timeout, kill the hook and run the next one.
+- The timeout likewise has a default and can be changed with `-t`. On timeout, kill the hook and run the next one.
 
 ## Blocking hooks
 

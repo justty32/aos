@@ -35,7 +35,7 @@ S 是資料夾時，預設也可以直接擺在 `S/agent/` 底下，打開就看
 - `S/agent/system`：系統提示文字。
 - `S/agent/llm-timeout`：一行秒數，問模型一次的上限（見支線 [timeout.md](timeout.md)）；沒有這個檔就用預設。
 - `S/agent/tools/`：一支工具一個（合 tooldef 介面的檔案、資料夾或連結）。
-- `S/agent/hooks/<事件>/notify/`、`S/agent/hooks/<事件>/blockable/`：一個 hook 一個，放在哪個就是哪一種；逾時一律用預設 60 秒。
+- `S/agent/hooks/<事件>/notify/`、`S/agent/hooks/<事件>/blockable/`：一個 hook 一個，放在哪個就是哪一種；逾時一律用預設的。
 
 找檔規則見細項。
 

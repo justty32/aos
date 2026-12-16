@@ -22,7 +22,7 @@ Request, endpoint, exit code, end frame: see aos-spec/base/req. proc: see aos-sp
 
 ### ask waits too long
 
-`-t S` (`--timeout S`) sets the limit; the default is 600 seconds. On timeout, the exit code is non-zero and depends on how far the message got:
+`-t S` (`--timeout S`) sets the limit; without it, a default applies. On timeout, the exit code is non-zero and depends on how far the message got:
 
 - Not yet taken in (in the queue, or waiting for the next model call): withdraw it automatically, as if it had never been said. The exit code is not 3.
 - Already taken into this round: it cannot be withdrawn and will still be answered. Return exit code 3; the last line of stdout is the message's id.

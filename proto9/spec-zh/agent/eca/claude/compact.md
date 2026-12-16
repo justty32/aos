@@ -53,6 +53,4 @@ CLI 回錯、到了 llm 的上限、這個版本不收這個指令：照「compa
 
 ### compact 項目
 
-- 叫 CLI 壓的做法：畫面外起一次 CLI、接同一個對話，交 `/compact <指示>`。
-- 摘要從 CLI 的 `PostCompact` hook 拿。
 - 這一次不帶 `"round"`，不是一輪；用同一個 llm 的上限。

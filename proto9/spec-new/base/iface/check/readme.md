@@ -19,5 +19,6 @@ The interface spec says how an object A judges a target, not what the thing that
 | Main | [main.md](main.md) | Role (what the interface checker is, a program or a proc, how it is called) and check and answers (`check`, the answer, waiting too long, `timeout`, checking and testing, env, the interface side) |
 | Main | [main-rules.md](main-rules.md) | Rules: the shape every kind of rule has, `rules`, `readonly` and what read-only means |
 | Main | [main-kind.md](main-kind.md) | `kind`, a kind name as the interface, and the promise: which calls the checker itself makes on a target |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the standard implementation's default for T, how long one `check` waits |
 
 Runnable files: none.

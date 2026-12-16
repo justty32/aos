@@ -35,7 +35,7 @@ When S is a folder, defaults can also be placed directly under `S/agent/`, visib
 - `S/agent/system`: the system prompt text.
 - `S/agent/llm-timeout`: one line containing seconds, the limit for one model call (see the branch [timeout.md](timeout.md)); without this file, use the default.
 - `S/agent/tools/`: one entry per tool (a file, folder, or link that follows the tooldef interface).
-- `S/agent/hooks/<event>/notify/`, `S/agent/hooks/<event>/blockable/`: one entry per hook; its folder determines its kind. Always use the default timeout of 60 seconds.
+- `S/agent/hooks/<event>/notify/`, `S/agent/hooks/<event>/blockable/`: one entry per hook; its folder determines its kind. Always use the default timeout.
 
 For file lookup, see details.
 

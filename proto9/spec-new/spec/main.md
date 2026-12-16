@@ -26,6 +26,7 @@ Write them in this order and read them in this order:
 - In every file, the main things come first and the details last.
 - If a branch or detail has no content, do not write that section or create that file. No empty shells.
 - "Main" means only this block. It does not mean a whole spec.
+- What another implementation may do differently is in none of the four blocks: it goes in the implementation file (see [structure-impl.md](structure-impl.md)).
 
 ### Subdomains are not branches
 

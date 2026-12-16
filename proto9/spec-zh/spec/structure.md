@@ -1,4 +1,4 @@
-這份是 spec-new 裡的規範怎麼擺：支線與細項放哪、檔名與大小、什麼時候拆檔與變成夾，與入口、標題與大題的規矩。會跑的在 structure-run.md。
+這份是 spec-new 裡的規範怎麼擺：支線與細項放哪、檔名與大小、什麼時候拆檔與變成夾，與入口、標題與大題的規矩。會跑的在 structure-run.md，實作檔在 structure-impl.md。
 
 # structure：規範怎麼擺
 
@@ -26,9 +26,10 @@
 | `<字>.md` | 一條支線，例 `hook.md`；名字可以帶連字號，例 `as-kernel.md` |
 | `<名>-<字>.md` | 從 `<名>.md` 按概念拆出來的，例 `main-metatable.md` |
 | `<名>-detail.md` | `<名>.md` 的細項，例 `main-detail.md`、`hook-detail.md` |
+| `impl.md` | 實作檔：別的實作可以做得不一樣的；不在四塊裡（見 [structure-impl.md](structure-impl.md)） |
 
 - 檔名用英文小寫單字，越短越好。不用中文，不編號（不放 `NN-`）。
-- `readme`、`index`、`usage`、`main` 不拿來當支線、子領域的名字；`detail` 只給細項用。
+- `readme`、`index`、`usage`、`main` 不拿來當支線、子領域的名字；`detail` 只給細項用；`impl` 只給實作檔用。
 
 ### 大小
 
@@ -74,6 +75,7 @@
 ├── main/                拆的檔多了的主線，沒有 readme.md
 ├── <字>.md、<字>-<字>.md、<字>-detail.md   一條支線
 ├── <字>/                拆的檔多了的支線
+├── impl.md              實作檔；大了是 impl/
 ├── .exec .iface .aosm   會跑的與指路
 └── <子領域>/            另一份規範，不算支線
 ```

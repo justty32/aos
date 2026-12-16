@@ -89,11 +89,3 @@ Agents talk to each other, send letters, and start other agents through aos as b
 | Letters between agents | aos letters | keep.md |
 | Goals | aos goal | keep.md |
 | Timing | aos timer; the CLI's scheduling is off in a round off screen | keep.md |
-
-## Details
-
-### The user's own settings are left alone
-
-- The user's config folder: the one env `CLAUDE_CONFIG_DIR` names, or `~/.claude` when unset. The login data is in it too; the adapter neither reads nor copies it.
-- How the adapter hands over settings: `--settings <a file in the instance>`. For the same key it overrides the user's and the project's settings files; list-type keys (for example hooks) are merged.
-- "Carry their own settings file" means the llm line has `--settings`.

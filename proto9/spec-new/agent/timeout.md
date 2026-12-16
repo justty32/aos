@@ -8,7 +8,7 @@ Calling the llm, failed llm call, no automatic retry, ask, chat, `ctl retry`, `c
 
 ## llm timeout
 
-The limit on one model call (calling the llm in main) is 300 seconds by default.
+The limit on one model call (calling the llm in main) has a default.
 
 - `X agent llm timeout`: print the current limit in seconds and whether it is set or the default.
 - `X agent llm timeout <seconds>`: set the limit (a number greater than 0). `X agent llm timeout default`: return to the default. Invalid input returns a non-zero exit code and prints usage on stdout.

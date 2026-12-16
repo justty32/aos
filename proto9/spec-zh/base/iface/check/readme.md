@@ -19,5 +19,6 @@
 | 主線 | [main.md](main.md) | 定位（介面檢查程式是什麼、是程式或 proc、怎麼叫）與 check 與答法（`check`、答法、等太久、`timeout`、檢查與測試、env、介面那邊） |
 | 主線 | [main-rules.md](main-rules.md) | 規則：每一種規則共用的樣子、`rules`、`readonly` 與唯讀的意思 |
 | 主線 | [main-kind.md](main-kind.md) | `kind`、拿種類名當介面，與承諾：檢查程式自己對 target 做哪些呼叫 |
+| 實作 | [impl.md](impl.md) | 規範不要求：標準實作裡一次 `check` 最多等多久的預設 T |
 
 會跑的：沒有。

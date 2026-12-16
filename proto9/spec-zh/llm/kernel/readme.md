@@ -21,5 +21,6 @@ llm kernel 是一隻 proc，背後接真正的模型端點；它的 `llm call` �
 | 支線 | [key.md](key.md) | 金鑰：只在 L 這邊、不出現在哪、遮掉、接另一個 llm 時；細項在檔尾 |
 | 支線 | [tokens.md](tokens.md) | 用量（只記不擋）：回覆的 `"usage"`、流水帳、`llm tokens`；細項在檔尾 |
 | 支線 | [hook.md](hook.md) | hook：`before_call`、被擋下的返回碼 5、hook 叫不起來時；細項在檔尾 |
+| 實作 | [impl.md](impl.md) | 標準的 llm kernel 自己的選擇，規範不要求：上限（`llm limit`、`L/llm/limits.json`）、它的讀數、什麼時候判斷、寫一串模型的 preset、後面回的 5 |
 
 會跑的：沒有。

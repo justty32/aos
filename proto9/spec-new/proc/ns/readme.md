@@ -21,7 +21,8 @@ Procs started on one machine under one account can reach each other's files, the
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | Namespace and list (what it is, shutting in, the list), components (`fs` and what it always gives, paths do not change, `net`, `ps`, `mem` and `cpu`, `env`), rules (merging, only narrower, not started when it cannot be done, a proc shut in is still a proc, the record) |
-| Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main: how lists and paths are written, what each component relies on in each system, a merging example, what is said on failure |
+| Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main: how lists and paths are written, what differs by system, a merging example, what is said on failure |
 | Branch | [kernel.md](kernel.md) | How a kernel shuts in: `exec --ns`, the shared list `X/kernel/ns.json` (every proc it starts is shut in), the kernel itself is never given away, programs those outside run from P, stopping and starting again, `ls -j`; details at the end of the file |
+| Implementation | [impl.md](impl.md) | Not required by the spec: what the standard implementation relies on in each system for each component (bwrap, namespaces, cgroup v2 with a systemd user session, AppContainer, job object), and how nested `mem` and `cpu` come out on Linux |
 
 Runnable files: none.

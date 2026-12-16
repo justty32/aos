@@ -1,10 +1,12 @@
-This file is the branch "The llm kernel" of cost and limits: the limits of the standard llm kernel; `llm limit` and `L/llm/limits.json`, the readings it can measure, when it judges, a preset with a list of models, and a 5 from behind; details at the end of the file.
+This file is the implementation file of the llm kernel spec, the choices of the standard llm kernel: its limits; `llm limit` and `L/llm/limits.json`, the readings it can measure, when it judges, a preset with a list of models, and a 5 from behind; details at the end of the file.
 
-# limit: the llm kernel
+# kernel: implementation
 
-← [limit](readme.md)
+← [kernel](readme.md)
 
-Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit", "A broken table lets nothing through": see main. llm kernel, `llm call`, preset, `--model`, `--from`, the queue, the ledger, `llm presets`, `before_call`, "llm call exit codes": see aos-spec/llm/kernel. Below, L is the endpoint of the standard llm kernel.
+Nothing in this file is required by the spec: another llm kernel may choose differently, or have no limits at all (see aos-spec/impl/std).
+
+Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit", "A broken table lets nothing through": see aos-spec/impl/std/limit. `llm call`, preset, `--model`, `--from`, the queue, `llm presets`, "llm call exit codes": see main; the ledger: see the branch tokens; `before_call`: see the branch hook. Below, L is the endpoint of the standard llm kernel.
 
 ## llm limit
 
@@ -44,7 +46,7 @@ A preset may name several models, in order. A call with that preset uses the fir
 
 When what is behind a model name returns 5 (another llm kernel that blocked the call, for example), L passes the 5 back as it is, with its stdout and without a line of its own.
 
-"llm call exit codes" in aos-spec/llm/kernel passes back only 3 and turns every other non-zero into 1. The standard llm kernel keeps 5 as well, so that a call blocked by an upper kernel is not taken for one worth trying again.
+"llm call exit codes" in main passes back only 3 and turns every other non-zero into 1. The standard llm kernel keeps 5 as well, so that a call blocked by an upper kernel is not taken for one worth trying again.
 
 ## Details
 

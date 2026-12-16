@@ -14,6 +14,8 @@ W 是一隻 webchat proc 的根基。
 W webchat send --new -- -1 是負數
 ```
 
+`send help`（`send` 後面只有 `help` 這一個字）照 aos規範/base 的「help」答：印出 `send` 收什麼，不送任何話。要送 `help` 這個字，走 stdin 或寫在 `--` 後面。
+
 ## --model 與 --effort
 
 - 名字在頁面上選不到，或比到不只一個：話不送，返回碼 2。

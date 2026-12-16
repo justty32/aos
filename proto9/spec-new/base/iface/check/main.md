@@ -59,7 +59,7 @@ The answer follows "Executable file" in aos-spec/base/iface and is read from the
 
 Waiting too long counts as "cannot tell", not as a mismatch.
 
-- One `check`, from its start to its answer, waits at most T seconds in all. T defaults to 3 seconds and can be changed (see "timeout").
+- One `check`, from its start to its answer, waits at most T seconds in all. T has a default and can be changed (see "timeout").
 - Running the interface side's checker, waiting for the answer of "Writable file" in aos-spec/base/iface, and C's own calls on target (see "kind") all count within these T seconds.
 - `check -t S`: use S seconds for this one check; the default is not changed.
 - When the time is up, C stops (whatever is still running is ended) and answers `error: …`, saying what it was waiting for and for how many seconds.

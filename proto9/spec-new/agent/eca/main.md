@@ -33,7 +33,7 @@ The screen runs the same CLI, in the same conversation as calls through the llm.
 
 While the screen is open, calls through the llm are blocked immediately without starting another CLI: return a non-zero exit code (not 3; see "Exit code" in aos-spec/llm), with one English sentence on stdout saying the screen is open. To the agent, this is a failed llm call: the round stops and the messages stay. Letters still go into the mailbox.
 
-- The screen is open if the screen xxx printed by open still exists: the tmux server named xxx contains xxx. Whether anyone is attached does not matter.
+- The screen is open if the screen xxx printed by open still exists. Whether anyone is attached does not matter.
 - An eca extension may first put the messages into the open screen, per that extension's spec. Only if that fails does this rule block the call.
 
 ## Three things left alone

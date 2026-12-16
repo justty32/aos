@@ -21,7 +21,8 @@ ns 的領域名是 `ns`。一隻 proc 的 namespace 是它看得到、用得到�
 | 組 | 名字 | 是什麼 |
 |---|---|---|
 | 主線 | [main.md](main.md) | namespace 與清單（是什麼、關起來、清單）、組件（`fs` 與它一定給的、路徑不變、`net`、`ps`、`mem` 與 `cpu`、`env`）、規矩（合併、只能往內縮、做不到就不起、關著的照樣是 proc、登記） |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：清單與路徑的寫法、各組件在各系統上靠什麼、合併的例子、失敗時怎麼說 |
+| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：清單與路徑的寫法、各系統不一樣的地方、合併的例子、失敗時怎麼說 |
 | 支線 | [kernel.md](kernel.md) | kernel 怎麼關：`exec --ns`、共用的清單 `X/kernel/ns.json`（它起的每一隻都關）、不把 kernel 自己交出去、外面的人從 P 跑的程式、停與再起、`ls -j`；細項在檔尾 |
+| 實作 | [impl.md](impl.md) | 規範不要求：標準實作各組件在各系統上靠什麼（bwrap、namespace、cgroup v2 與 systemd 的使用者工作階段、AppContainer、job object），與巢狀的 `mem`、`cpu` 在 Linux 上的實況 |
 
 會跑的：沒有。

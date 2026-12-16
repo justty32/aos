@@ -1,4 +1,4 @@
-這份是擴充 claude 的支線「skill」：agent 的工具照舊經 aos-mcp，skill 由原始碼帶、只給這隻 agent 的 CLI，什麼做成工具、什麼做成 skill，與怎麼叫；細項在檔尾。
+這份是擴充 claude 的支線「skill」：agent 的工具照舊經 aos-mcp，skill 由原始碼帶、只給這隻 agent 的 CLI，什麼做成工具、什麼做成 skill，與怎麼叫。
 
 # claude：skill
 
@@ -38,9 +38,3 @@ agent 的工具（`X agent tools`）照 aos規範/agent/eca 的「CLI 轉接」�
 `X agent tools ls` 不列 skill，`X agent tools call` 叫不到。
 
 換成別種 CLI 時 `S/eca/claude/skills/` 不會被讀。少不了的規矩寫進 system 或工具的說明，不只寫在 skill 裡。
-
-## 細項
-
-### skill 由原始碼帶
-
-怎麼交是實作。例：轉接在 `X/eca/claude/` 底下編一個只給這一次用的 plugin 夾，用 `--plugin-dir` 交；這樣交的 skill，名字前面會帶 plugin 的名字。

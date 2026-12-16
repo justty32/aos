@@ -45,7 +45,7 @@ The name is text supplied by the side putting in the message, not proof of ident
 
 ### Delivered
 
-Delivered means the CLI has taken the message into the conversation (for example its hook has seen it). If the CLI has not taken it in within T seconds after it is put in, delivery has failed. T counts from the moment it is put in, whether the CLI is busy or not. T defaults to 30 seconds and can be changed; how is up to the implementation.
+Delivered means the CLI has taken the message into the conversation (for example its hook has seen it). If the CLI has not taken it in within T seconds after it is put in, delivery has failed. T counts from the moment it is put in, whether the CLI is busy or not. T has a default and can be changed; how is up to the implementation.
 
 ### Put in even while the CLI answers
 
@@ -66,7 +66,7 @@ After all messages put in are delivered, use the CLI's final answer for the comp
 
 ### Screen gone after delivery
 
-If the screen is gone after delivery but before the answer is finished (the CLI ended itself or tmux was closed), count this as a failed llm call. Return a non-zero exit code (not 3), with one English sentence on stdout explaining this. The agent keeps the messages as for a failed llm call and sends them again in the next round. They are already in the screen's conversation, so the CLI may see them twice.
+If the screen is gone after delivery but before the answer is finished (the CLI ended itself or the terminal was closed), count this as a failed llm call. Return a non-zero exit code (not 3), with one English sentence on stdout explaining this. The agent keeps the messages as for a failed llm call and sends them again in the next round. They are already in the screen's conversation, so the CLI may see them twice.
 
 A round stopped this way counts among the rounds "stopped because they were blocked per 'Blocked while the screen is open'" in eca's "When the screen is gone". The screen is already gone, so rerun it automatically per that rule.
 

@@ -8,16 +8,16 @@
 
 ## open
 
-`X eca open`：把畫面開起來，已經開著就不重開。畫面開在它自己的一台 tmux 伺服器，伺服器的名字就是畫面的名字，不是使用者平常那台。
+`X eca open`：把畫面開起來，已經開著就不重開。
 
-stdout 最後一行是畫面的名字 xxx，用 `tmux -L xxx attach -t xxx` 接上。不帶 `-a` 的 open 是對 X 發請求。
+stdout 最後一行是畫面的名字 xxx；要接上用 `open -a`。不帶 `-a` 的 open 是對 X 發請求。
 
 ### open -a
 
 `-a`（`--attach`）：開完把叫的人的終端機接上畫面。接上只有在叫的人這邊做得到（agent 那邊沒有終端機），所以 `open -a` 是用跑的，不是請求：`aos exec X eca open -a`（見 aos規範/base 的「要在叫的人這邊做的字」與 aos規範/base/req 的「附的程式是包裝」）。
 
 - 本體裡擺 `X/eca/.exec`（`X/eca` 的 exec 的 metatable），就是 eca 附的程式。帶著 `eca open -a` 這幾個字跑 X，在叫的人這邊轉給它，argv 是 `open -a`。
-- 叫的人的 stdin、stdout 都是終端機時：它對 X 發請求 `eca open`，拿 stdout 最後一行的畫面名 xxx，在叫的人的終端機接上；人已經在 tmux 裡也照接。open 失敗時返回碼是它的、不接；接上之後返回碼是接畫面那支的。
+- 叫的人的 stdin、stdout 都是終端機時：它對 X 發請求 `eca open`，拿 stdout 最後一行的畫面名 xxx，在叫的人的終端機接上。open 失敗時返回碼是它的、不接；接上之後返回碼是接畫面那支的。
 - 叫的人的 stdin、stdout 不都是終端機：返回碼非 0，stdout 一句英文說明只有在終端機上跑才接得上，畫面不開。
 - 別的字（不是帶 `-a`、`--attach` 的 `open`）不用在叫的人這邊做事：它在前面加上 `eca`，原樣轉成對 X 的請求，stdout 與返回碼就是那次回覆的。所以 `aos exec X eca <字>` 得到的跟 `aos req X eca <字>` 一樣。
 - `aos call X eca open -a` 跑到的是同一支：`aos call` 先找附的程式，再看 X 收不收請求（見 aos規範/base 的「aos call」）。`aos call X eca open` 走同一條路，最後變成請求。
@@ -27,7 +27,7 @@ stdout 最後一行是畫面的名字 xxx，用 `tmux -L xxx attach -t xxx` 接�
 
 畫面關著、有一次問模型正在畫面外跑時，不開：返回碼非 0，stdout 一句英文說有一輪在畫面外跑、從幾點起、怎麼辦（等它答完再 open，或用 `--wait`）。不開畫面，什麼都不動。畫面裡的 CLI 跟畫面外那次是同一個對話，兩個同時在上面做事，同一件事會做兩遍。
 
-- `--wait [秒數]`：等那一次問模型結束再開，最多等那麼久，不給秒數等 600 秒。等到了照常開；等不到返回碼非 0，stdout 說明還在跑，不開。`-a` 可以一起用：`aos exec X eca open -a --wait [秒數]`，附的程式照樣轉給 `eca open --wait`。
+- `--wait [秒數]`：等那一次問模型結束再開，最多等那麼久，不給秒數就等預設的時間。等到了照常開；等不到返回碼非 0，stdout 說明還在跑，不開。`-a` 可以一起用：`aos exec X eca open -a --wait [秒數]`，附的程式照樣轉給 `eca open --wait`。
 - 「正在畫面外跑」看 agent 這邊有沒有一次問模型還沒回：一輪的那一次，與擴充 compact 寫摘要的那一次（CLI 轉接一樣起 CLI）都算；CLI 在那一次裡自己叫工具，也算。
 - 不算的：有話在排隊、還沒有一輪在跑；一輪在兩次問模型之間（`before_llm` 的 hook、paused、agent 跑 llm 回的 calls）。這些之後的那一次，開頭照「畫面開著時擋掉」先看畫面，畫面開著就不另起 CLI。
 - 畫面開著時起的那一次，畫面不在了還沒回的，也算（少見，照樣擋）。
@@ -35,13 +35,13 @@ stdout 最後一行是畫面的名字 xxx，用 `tmux -L xxx attach -t xxx` 接�
 
 ## close
 
-`X eca close`：關掉畫面，連那一台 tmux 伺服器整個收掉，對話保留。正在回答時拒絕關，返回碼非 0。
+`X eca close`：關掉畫面，連裡面跑的全部收掉，對話保留。正在回答時拒絕關，返回碼非 0。
 
 ### 畫面不在了
 
 畫面不在了之後，畫面開著時照「畫面開著時擋掉」擋下而停著的輪，自動照 `X agent ctl retry` 重跑。別的原因停著的、擱著的不管。close 不等重跑做完，返回碼只看畫面關掉了沒有。
 
-畫面不在了，就是「畫面開著」不成立了：close 關的，或不是 close（那台 tmux 被關掉、CLI 自己結束）都算。不是 close 關的，多久發現、怎麼發現，是實作。
+畫面不在了，就是「畫面開著」不成立了：close 關的，或不是 close（那個終端機被關掉、CLI 自己結束）都算。不是 close 關的，多久發現、怎麼發現，是實作。
 
 ## watch
 

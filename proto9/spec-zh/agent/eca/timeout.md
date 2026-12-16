@@ -1,4 +1,4 @@
-這份是 eca 規範的支線「llm 的上限」：CLI 轉接問一次的預設上限是三小時。
+這份是 eca 規範的支線「llm 的上限」：CLI 轉接問一次有自己比較長的預設上限。
 
 # eca：llm 的上限
 
@@ -8,7 +8,7 @@
 
 ## CLI 轉接的上限
 
-eca 的 llm（CLI 轉接）問一次的上限，預設 10800 秒（三小時），不是 agent 的 300 秒：CLI 在那一次裡自己做完整件事（叫工具、改檔），常常超過幾分鐘。
+eca 的 llm（CLI 轉接）問一次的上限有自己的預設，比 agent 的預設長得多：CLI 在那一次裡自己做完整件事（叫工具、改檔），常常超過幾分鐘。
 
 - 是不是 eca 照支線 [as-eca.md](as-eca.md) 的「哪一隻是 eca」（照它自己的宣告，不看 llm 是不是 CLI 轉接）。
 - 要改照 aos規範/agent 的「llm timeout」（`X agent llm timeout`、`S/agent/llm-timeout`），設了的優先。

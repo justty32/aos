@@ -1,4 +1,4 @@
-這份是擴充 claude 的支線「hook」：CLI 自己的工具用 Claude Code 的 hook 擋、由原始碼帶，沒有人能批准的那一步，與 CLI 的三件事轉成 aos 事件；細項在檔尾。
+這份是擴充 claude 的支線「hook」：CLI 自己的工具用 Claude Code 的 hook 擋、由原始碼帶，沒有人能批准的那一步，與 CLI 的三件事轉成 aos 事件。
 
 # claude：hook
 
@@ -43,15 +43,3 @@ CLI 自己的工具（例如 Bash、Write）不經 agent，agent 的 `before_too
 - 人在畫面上自己打的那幾輪也發：這是 CLI 的事，不是 agent 的一輪。agent 的 `done` 照舊只管 agent 自己的輪。
 - 發不出去（例如 agent 停了）就算了：不重試，不影響 CLI。
 - 太密的不轉（每叫一次工具）。要看每一步，看 aos規範/agent/eca 的「steps 的事件檔」。
-
-## 細項
-
-### CLI 自己的工具用 CLI 的 hook 擋
-
-- 交的做法：寫進轉接交的設定的 `"hooks"`。
-- 擋與改參數怎麼回，照 Claude Code 的 hook：叫工具之前那個事件是 `PreToolUse`。
-- `claude -p` 結束時不等還在跑的 hook：畫面外那一輪結束時，慢的 hook 可能被收掉。
-
-### CLI 的三件事轉成 aos 事件
-
-對到 Claude Code 的 hook 事件：`eca_session` 是 `SessionStart`；`eca_stop` 是 `Stop` 與 `StopFailure`；`eca_compacted` 是 `PostCompact`。

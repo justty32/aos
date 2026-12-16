@@ -34,13 +34,7 @@ The CLI's own goal, the timed tasks it scheduled, and the background work it sta
 
 ## Details
 
-### The conversation's content is on the CLI's side
-
-- Where the transcript is: `projects/<project>/<the conversation's id>.jsonl` under the config folder; by default `<project>` comes from cwd.
-- The adapter can keep all of one agent's transcripts under the same `<project>`, whatever the cwd (env `CLAUDE_CODE_PROJECT_DIR_NAME`); whether it does is up to the implementation.
-- How long old transcripts are kept is the user's setting `cleanupPeriodDays`.
-
 ### A new conversation when it cannot be continued
 
-- If only the signed-in account changed within the same config folder: continue that conversation all the same (`--allow-account-switch`); this does not count as "cannot be continued".
+- If only the signed-in account changed within the same config folder: continue that conversation all the same; this does not count as "cannot be continued".
 - If the id is recorded but the CLI never saved that conversation (the screen was opened and closed without a word): start a new conversation under the same id; this does not count as "cannot be continued", and no recap is added.

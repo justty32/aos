@@ -21,5 +21,6 @@ When everyone calls an llm endpoint directly, the real endpoint behind it takes 
 | Branch | [key.md](key.md) | Keys: only on L's side, where they never appear, masking, when a name leads to another llm; details at the end of the file |
 | Branch | [tokens.md](tokens.md) | Usage (recorded, not enforced): `"usage"` in the reply, the ledger, `llm tokens`; details at the end of the file |
 | Branch | [hook.md](hook.md) | Hooks: `before_call`, exit code 5 when blocked, when a hook cannot be called; details at the end of the file |
+| Implementation | [impl.md](impl.md) | The standard llm kernel's own choices, not required by the spec: limits (`llm limit`, `L/llm/limits.json`), its readings, when it judges, a preset with a list of models, a 5 from behind |
 
 Runnable files: none.

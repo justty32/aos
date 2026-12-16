@@ -25,7 +25,7 @@ An agent carries eca at level X. Whether it is an eca is its own declaration: it
 
 ## When eca is stopped
 
-When eca is stopped (the cases in "Callers still waiting at stop" in aos-spec/agent: `ctl stop`, or the kernel letting it stop itself before killing it), close any open screen as with close in main: kill the entire tmux server and keep the conversation.
+When eca is stopped (the cases in "Callers still waiting at stop" in aos-spec/agent: `ctl stop`, or the kernel letting it stop itself before killing it), close any open screen as with close in main, and keep the conversation.
 
 - Stop and close even while answering; close's refusal does not apply. That round follows "Messages unanswered at stop" in aos-spec/agent: keep it and send it with the next message after starting again.
 - Starting again does not automatically open the screen; use open yourself.

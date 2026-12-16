@@ -1,4 +1,4 @@
-This file is the "skills" branch of the claude extension: the agent's tools still go through aos-mcp, skills come from the source and reach only this agent's CLI, what to make a tool and what to make a skill, and how to call one; details at the end.
+This file is the "skills" branch of the claude extension: the agent's tools still go through aos-mcp, skills come from the source and reach only this agent's CLI, what to make a tool and what to make a skill, and how to call one.
 
 # claude: skills
 
@@ -38,9 +38,3 @@ The agent's tools (`X agent tools`) reach the CLI through aos-mcp, per "CLI adap
 `X agent tools ls` does not list skills, and `X agent tools call` cannot call them.
 
 When the CLI is changed to another kind, `S/eca/claude/skills/` is not read. Put rules the agent cannot do without into system or a tool's description, not only into a skill.
-
-## Details
-
-### Skills come from the source
-
-How they are handed over is up to the implementation. Example: the adapter writes a plugin folder under `X/eca/claude/` for this start only and hands it over with `--plugin-dir`; skills handed over this way carry the plugin's name in front of their own.

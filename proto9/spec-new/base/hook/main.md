@@ -76,7 +76,7 @@ With `-b` (`--blockable`): wait for the hook to finish.
 
 - A non-zero exit code means the action is not performed. A hook crash or timeout also counts as a block.
 - A blocking hook can only be registered on events starting with `before_`.
-- The timeout defaults to 60 seconds; change it with `-t S` (`--timeout S`).
+- The timeout has a default; change it with `-t S` (`--timeout S`).
 
 ### Several blocking hooks on one event
 

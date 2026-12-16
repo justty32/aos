@@ -1,4 +1,4 @@
-這份是擴充 claude 的支線「留在 aos 的」：agent 之間的信、目標、定時照舊用 aos 的，與 Claude Code 自己的 session 傳訊、subagent、agent team、目標、排程在 eca 上怎麼算；細項在檔尾。
+這份是擴充 claude 的支線「留在 aos 的」：agent 之間的信、目標、定時照舊用 aos 的，與 Claude Code 自己的 session 傳訊、subagent、agent team、目標、排程在 eca 上怎麼算。
 
 # claude：留在 aos 的
 
@@ -31,7 +31,7 @@ CLI 在一輪裡自己起的 subagent、agent team 的隊員、背景 session，
 
 - 它們不是 aos 的 agent：沒有根基、沒有信箱，kernel 的 `ls` 看不到。
 - 它們用的量算在這一輪。
-- 這一輪被殺掉、eca 被停時，它們應該跟著結束；另開了行程的收不收得乾淨見細項。
+- 這一輪被殺掉、eca 被停時，它們應該跟著結束；另開了行程的收不收得乾淨見 impl.md 的同名一節。
 
 要一隻 aos 的 agent，照 aos規範/agent 的「起別的 proc」請 kernel 起。
 
@@ -49,17 +49,3 @@ CLI 在一輪裡自己起的 subagent、agent team 的隊員、背景 session，
 - 畫面外那一輪：轉接把 CLI 的排程關掉。那一輪一答完 CLI 就結束，排了也不會到點。
 - 畫面開著時不關，這份不管。到點起的那一輪是 CLI 自己的，不算 agent 的一輪，同人在畫面上打的。畫面關了就不再到點，沒有錯過了補不補。
 - 廠商雲端上的定時跑在別的機器，不屬這隻 agent。
-
-## 細項
-
-### 收件口只給 eca-a2a 用
-
-做法：轉接交的設定裡 `"crossSessionInbound"`，收是 `"accept"`，拒收是 `"refuse"`。
-
-### subagent 與 agent team 不是 agent
-
-agent team 的隊員可以各開一個 tmux 窗格，那是另一台 tmux 伺服器，eca 關畫面時收不到它。轉接起 CLI 時把隊員設成跑在同一個行程裡（`"teammateMode": "in-process"`）。
-
-### 定時照舊用 aos 的 timer
-
-關掉的做法：畫面外那一輪的 env 帶 `CLAUDE_CODE_DISABLE_CRON=1`。

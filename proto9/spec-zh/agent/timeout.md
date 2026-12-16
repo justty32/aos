@@ -8,7 +8,7 @@
 
 ## llm timeout
 
-問模型一次（主線的呼叫 llm）最多跑多久：上限，預設 300 秒。
+問模型一次（主線的呼叫 llm）最多跑多久：上限，有預設。
 
 - `X agent llm timeout`：印出現在的上限（秒），與它是設的還是預設。
 - `X agent llm timeout <秒數>`：設一個（大於 0 的數）。`X agent llm timeout default`：回到預設。不合的返回碼非 0，stdout 印用法。

@@ -28,8 +28,8 @@ Avoid these:
 Specs do not bind to one operating system: an implementation on unix and one on Windows both follow them.
 
 - Main says what must hold, not which system call or command gets it there. Example: "kill it by force", not "send SIGKILL".
-- What differs by system goes in details (`<name>-detail.md`), one line per system ("On unix: …", "On Windows: …"). How code does it goes in aos-spec/impl.
-- A spec that cannot work without one system's facility (tmux, FUSE, namespaces) says plainly what it needs and where it runs.
+- What differs by system goes in details (`<name>-detail.md`), one line per system ("On unix: …", "On Windows: …"). Which tool an implementation uses on a system goes in the domain's implementation file (see [structure-impl.md](structure-impl.md)). How code is written goes in aos-spec/impl.
+- A spec that cannot work without one system's facility (FUSE, namespaces) says plainly what it needs and where it runs.
 - A system's own name used as an example ("for example SIGTERM") is fine.
 
 ## What to leave out

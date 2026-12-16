@@ -53,6 +53,4 @@ system is still there after compacting. For anything else the CLI must read agai
 
 ### The compact item
 
-- How to ask the CLI to compact: start the CLI once off screen on the same conversation and hand it `/compact <instructions>`.
-- The summary comes from the CLI's `PostCompact` hook.
 - This run carries no `"round"` and is not a round; it uses the same llm time limit.

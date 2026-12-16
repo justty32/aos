@@ -16,4 +16,4 @@ This English version is the master. The Chinese version is `proto9/spec-zh` and 
 | [llm/](llm/readme.md) | The llm interface: how stdin, stdout, and the exit code are written when calling an llm; branches for images and tooldef; its subdomain is llm kernel |
 | [webchat/](webchat/readme.md) | The webchat interface: a web chat page wrapped as a proc that can be called; `send` one message and wait for the answer, conversations, the queue and the limit, keep-or-delete; branches for required and optional, hook |
 | [agent/](agent/readme.md) | The agent spec: how a running agent converses, is controlled, asks the model, uses tools, registers hooks, and starts again; its extensions and timer, mail under it |
-| [impl/](impl/readme.md) | The implementation spec: how the code that implements aos is laid out, sized, named, and checked; rules for every language, with py and cpp under it |
+| [impl/](impl/readme.md) | The implementation spec: how the code that implements aos is laid out, sized, named, and checked; rules for every language, with py and cpp under it; std under it holds the choices of our standard implementation |

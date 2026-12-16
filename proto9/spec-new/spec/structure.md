@@ -1,4 +1,4 @@
-This file explains how the specs in spec-new are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, headings and topics. Runnable files are in structure-run.md.
+This file explains how the specs in spec-new are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, headings and topics. Runnable files are in structure-run.md; implementation files are in structure-impl.md.
 
 # structure: how specs are laid out
 
@@ -26,9 +26,10 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 | `<word>.md` | One branch, e.g. `hook.md`; hyphens are allowed, e.g. `as-kernel.md` |
 | `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-metatable.md` |
 | `<name>-detail.md` | Details of `<name>.md`, e.g. `main-detail.md`, `hook-detail.md` |
+| `impl.md` | Implementation file: what another implementation may do differently; outside the four blocks (see [structure-impl.md](structure-impl.md)) |
 
 - File names are lowercase English words, as short as possible. No Chinese, no numbering (no `NN-`).
-- `readme`, `index`, `usage`, `main` are not used as names of branches or subdomains; `detail` is only for details.
+- `readme`, `index`, `usage`, `main` are not used as names of branches or subdomains; `detail` is only for details; `impl` is only for the implementation file.
 
 ### Sizes
 
@@ -74,6 +75,7 @@ The largest form:
 ├── main/                main with many splits; no readme.md
 ├── <word>.md, <word>-<word>.md, <word>-detail.md   one branch
 ├── <word>/              a branch with many splits
+├── impl.md              implementation file; impl/ when large
 ├── .exec .iface .aosm   runnable files and pointers
 └── <subdomain>/         another spec, not a branch
 ```

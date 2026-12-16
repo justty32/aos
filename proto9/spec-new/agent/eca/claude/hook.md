@@ -1,4 +1,4 @@
-This file is the "hooks" branch of the claude extension: the CLI's own tools are blocked with Claude Code's hooks, which come from the source; a step nobody can approve; and three CLI events become aos events; details at the end.
+This file is the "hooks" branch of the claude extension: the CLI's own tools are blocked with Claude Code's hooks, which come from the source; a step nobody can approve; and three CLI events become aos events.
 
 # claude: hooks
 
@@ -43,15 +43,3 @@ With claude, the hooks the adapter registers emit three CLI events as agent even
 - They fire for turns a person types in the screen too: these are the CLI's events, not agent rounds. The agent's `done` still covers only the agent's own rounds.
 - If one cannot be emitted (for example the agent has stopped), drop it: do not retry, and do not affect the CLI.
 - Events that are too frequent (every tool call) are not passed on. To see every step, read "The steps event file" in aos-spec/agent/eca.
-
-## Details
-
-### The CLI's own tools are blocked with the CLI's hooks
-
-- How they are handed over: written into `"hooks"` in the settings the adapter hands over.
-- How to block and how to change arguments follow Claude Code's hooks: the event before a tool call is `PreToolUse`.
-- `claude -p` ends without waiting for hooks that are still running: at the end of a round off screen, a slow hook may be cut off.
-
-### Three CLI events become aos events
-
-The matching Claude Code hook events: `eca_session` is `SessionStart`; `eca_stop` is `Stop` and `StopFailure`; `eca_compacted` is `PostCompact`.

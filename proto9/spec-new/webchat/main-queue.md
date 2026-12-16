@@ -14,6 +14,7 @@ The number of messages being sent to the page at once has a limit; how many is i
 
 - Whether to leave a gap between two messages (so as not to send faster than a person types) is also implementation and can be configured.
 - While W is not connected to the page (`offline` in "webchat status"), `send` does not queue: it returns 1 right away, or 5 when W knows a person must step in (for example, the login has expired).
+- A `send` already waiting in the queue when the page disconnects keeps waiting. It is sent when the page is back, or returns 1 when its `-t` runs out (see "send -t").
 
 ### webchat queue
 
@@ -23,7 +24,8 @@ The number of messages being sent to the page at once has a limit; how many is i
 running|waiting TAB seconds so far TAB conversation id (- when not opened yet) TAB given name
 ```
 
-No conversation content is printed.
+- Seconds so far are counted from when W received the call, for those being sent too.
+- No conversation content is printed.
 
 ### --from
 
@@ -57,7 +59,8 @@ A webchat proc may limit how many sends it takes after it starts (`max_sends`). 
 When W stops (see "Answer pending calls before stopping" in aos-spec/proc):
 
 - Sends that are waiting, and new sends that come in while stopping, get `stopping` right away with exit code 1.
-- For a send in progress, W presses the page's stop and returns 3. W sends the end frames, then stops.
+- A send in progress whose message has not gone into the page yet (it is typed in but not sent) is not sent: exit code 1.
+- A send whose message has gone in: W presses the page's stop and returns 3. W sends the end frames, then stops.
 
 ## Limit and status
 

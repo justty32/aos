@@ -1,4 +1,4 @@
-This file is the "what stays with aos" branch of the claude extension: letters between agents, goals, and timing still use aos's, and how Claude Code's own session messaging, subagents, agent teams, goal, and scheduling count on an eca; details at the end.
+This file is the "what stays with aos" branch of the claude extension: letters between agents, goals, and timing still use aos's, and how Claude Code's own session messaging, subagents, agent teams, goal, and scheduling count on an eca.
 
 # claude: what stays with aos
 
@@ -31,7 +31,7 @@ Subagents, agent-team teammates, and background sessions that the CLI starts by 
 
 - They are not aos agents: no endpoint, no mailbox, and the kernel's `ls` does not show them.
 - Their usage counts toward this round.
-- When this round is killed or eca is stopped, they should end with it; for whether those running in other processes are cleaned up, see the details.
+- When this round is killed or eca is stopped, they should end with it; for whether those running in other processes are cleaned up, see the same heading in impl.md.
 
 For an aos agent, ask the kernel to start one per "Starting other procs" in aos-spec/agent.
 
@@ -49,17 +49,3 @@ Timed work follows aos-spec/agent/timer. The CLI's own scheduling fires only whi
 - A round off screen: the adapter turns the CLI's scheduling off. The CLI ends as soon as that round is answered, so anything scheduled would never fire.
 - While the screen is open it stays on, and this spec leaves it alone. A turn it starts is the CLI's own, not an agent round, like one a person types in the screen. Once the screen is closed nothing fires any more, and there is no catching up on what was missed.
 - Timed tasks in the vendor's cloud run on other machines and do not belong to this agent.
-
-## Details
-
-### The inbox is only for eca-a2a
-
-How: `"crossSessionInbound"` in the settings the adapter hands over, `"accept"` to accept and `"refuse"` to refuse.
-
-### Subagents and agent teams are not agents
-
-Agent-team teammates can each open a tmux pane on a separate tmux server, which eca does not reach when it closes the screen. When the adapter starts the CLI, it sets teammates to run in the same process (`"teammateMode": "in-process"`).
-
-### Timing still uses aos timer
-
-How it is turned off: `CLAUDE_CODE_DISABLE_CRON=1` in the env of a round off screen.

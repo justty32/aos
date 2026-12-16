@@ -89,11 +89,3 @@ agent 跟 agent 之間說話、寄信、起別的 agent，照舊用 aos 的：sa
 | agent 之間的信 | aos 的信 | keep.md |
 | 目標 | aos 的 goal | keep.md |
 | 定時 | aos 的 timer；畫面外那一輪關掉 CLI 的排程 | keep.md |
-
-## 細項
-
-### 不動使用者自己的設定
-
-- 使用者的設定夾：env `CLAUDE_CONFIG_DIR` 指的那個，沒設是 `~/.claude`。登入資料也在裡面，轉接不讀、不抄。
-- 轉接交設定的做法：`--settings <本體裡的一個檔>`。同一個鍵它蓋過使用者與專案的設定檔，清單型的鍵（例如 hook）是併在一起。
-- 「自己帶了設定檔」指 llm 那一行有 `--settings`。

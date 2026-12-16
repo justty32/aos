@@ -91,7 +91,7 @@ The windows:
 | `"total"` | used | Since the beginning |
 
 - Soft and hard are two limits on the same cost: one at 80% of the amount with `warn`, one at the full amount with `refuse`.
-- A manager may add keys of its own; its branch lists them.
+- A manager may add keys of its own; the `impl.md` of its own spec lists them.
 
 ### Judging
 

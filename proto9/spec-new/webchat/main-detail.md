@@ -14,6 +14,8 @@ On argv, the flags come before the message: from the first word that is not a fl
 W webchat send --new -- -1 is a negative number
 ```
 
+`send help`, with `help` as the only word after `send`, answers per "help" in aos-spec/base: it prints what `send` accepts and sends nothing. To send the text `help`, give it on stdin or after `--`.
+
 ## --model and --effort
 
 - The name cannot be selected on the page, or matches more than one: the message is not sent, exit code 2.
