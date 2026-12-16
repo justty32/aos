@@ -95,6 +95,7 @@ After it moves to index.md, readme.md ends with one line, "For contents see inde
 | `.aosm` | Written only when the things above are not in these places; normally absent. No `meta.json` either |
 
 - Concept → spec → implementation: if there is text, it is a concept; if running it with a target gives the agreed answers, it is a spec; if the spec in the folder checks the implementation in the folder and answers `ok`, it is an implementation. What counts is whether there is something that runs, not how deep the four blocks go.
+- A checker answers the way "Executable file" in aos-spec/base/iface says. The target of the checker in spec/ is a spec folder.
 - When both text and checker exist, the text wins.
 - A small implementation lives in the folder; a large one stays outside, and `.exec` points to it with a symlink.
 

@@ -14,3 +14,4 @@
 | [impl-spec-1216](impl-spec-1216/README.md) | 實作規範 spec-new/impl（py、cpp）：fable 寫、使用者照建議裁定 |
 | [os-neutral-1216](os-neutral-1216/README.md) | spec-new／spec-zh 改成不綁作業系統（sock 可以是指標檔、可執行檔、絕對路徑、收拾認名字、impl/py 新支線 os.md）；自己選的十點使用者照建議點頭 |
 | [spec-fold-1216](spec-fold-1216/README.md) | spec 拆夾：base/cmd/、agent 與 agent/mail 的 main/，as-<名> 改回帶連字號，structure 改成多了才收成夾 |
+| [spec-check-1216](spec-check-1216/README.md) | 規範檢查器 spec-new/spec/.exec：大小、檔名、readme 清單、連結、骨架、兩棵樹一致；impl/.exec 下一步 |
