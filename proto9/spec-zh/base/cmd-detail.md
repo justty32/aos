@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」的細項：cmd.md 與 cmd-shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+這份是基礎通用規範的支線「aos 指令」的細項：cmd.md、cmd-req.md 與 cmd-shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
 
 # base：aos 指令的細項
 
@@ -60,20 +60,6 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 | X 是沒有執行權的檔 | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X 有執行權卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
 
-## aos req
-
-### 送與收
-
-- stdin 是終端機時不特別處理，照樣直接讀。
-- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
-- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
-
-### aos req 失敗時
-
-- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
-- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
-- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
-
 ## aos which
 
 ### 照操作字解釋
@@ -87,6 +73,20 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 
 - 一行一個 `<位置> <yes|no>`，yes 是中了的那個。
 - meta 指的排第一。行尾同「照操作字解釋」。
+
+## aos req
+
+### 送與收
+
+- stdin 是終端機時不特別處理，照樣直接讀。
+- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
+- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
+
+### aos req 失敗時
+
+- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
+- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
 
 ## 進出特殊模式
 

@@ -24,7 +24,7 @@
 | `usage.md` | 用法一覽，可選：只列用法、指到寫它的條，不帶規則 |
 | `main.md` | 主線 |
 | `<字>.md` | 一條支線，例 `hook.md` |
-| `<名>-<字>.md` | 從 `<名>.md` 按概念拆出來的，例 `main-exec.md` |
+| `<名>-<字>.md` | 從 `<名>.md` 按概念拆出來的，例 `main-metatable.md` |
 | `<名>-detail.md` | `<名>.md` 的細項，例 `main-detail.md`、`hook-detail.md` |
 
 - 檔名用英文小寫單字，越短越好。不用中文，不編號（不放 `NN-`）。

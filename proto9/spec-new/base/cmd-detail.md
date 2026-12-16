@@ -1,4 +1,4 @@
-This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in cmd.md and cmd-shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
+This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in cmd.md, cmd-req.md, and cmd-shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
 
 # base: details of the aos command
 
@@ -60,20 +60,6 @@ When it cannot run:
 | X is a file without execute permission | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X has execute permission but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
 
-## aos req
-
-### Send and receive
-
-- When stdin is a terminal, nothing special is done; it is read directly as usual.
-- When the other side closes the connection first, any stdin not yet sent is dropped silently; this is not an error.
-- A sock path longer than the system's limit for sock addresses can still be connected to.
-
-### When aos req fails
-
-- No place that accepts requests: `aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
-- Cannot connect: `aos: <X> is not running (cannot connect: <reason>)`
-- Incomplete reply: explain per "Incomplete reply" in aos-spec/base/req and ask the reader to look at the other side's log, for example `aos: the reply from <X> ended without its closing frame "x N" …`, `aos: the reply from <X> is not in frames …`. Print this line on stderr after all reply content has been printed.
-
 ## aos which
 
 ### Explain by operation word
@@ -87,6 +73,20 @@ The line printed for each path:
 
 - One `<place> <yes|no>` per line; yes marks the match.
 - The place the meta points to comes first. The end of the line is the same as in "Explain by operation word".
+
+## aos req
+
+### Send and receive
+
+- When stdin is a terminal, nothing special is done; it is read directly as usual.
+- When the other side closes the connection first, any stdin not yet sent is dropped silently; this is not an error.
+- A sock path longer than the system's limit for sock addresses can still be connected to.
+
+### When aos req fails
+
+- No place that accepts requests: `aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- Cannot connect: `aos: <X> is not running (cannot connect: <reason>)`
+- Incomplete reply: explain per "Incomplete reply" in aos-spec/base/req and ask the reader to look at the other side's log, for example `aos: the reply from <X> ended without its closing frame "x N" …`, `aos: the reply from <X> is not in frames …`. Print this line on stderr after all reply content has been printed.
 
 ## Entering and leaving special mode
 

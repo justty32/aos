@@ -12,9 +12,11 @@ Every domain must follow this spec; every other spec builds on its operations.
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Objects, domains, interfaces, `.aosm`, a domain's meta, aoslua, the seven base operations, metatables, exec, `AOS_HOME` |
+| Main | [main.md](main.md) | Objects, domains, interfaces, `.aosm`, a domain's meta, aoslua, the seven base operations |
+| Main | [main-metatable.md](main-metatable.md) | metatables (default behavior, file names and lookup, who runs the program, recursion guard), exec, `AOS_HOME` |
 | Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: the `"meta"` key in `.aosm`, aoslua, the seven base operations, file names and lookup, who runs the metatable program, the recursion guard |
-| Branch | [cmd.md](cmd.md) | The aos command: how the shipped `aos` dispatches by the seven operations, sends requests on behalf of the user, and explains without executing |
+| Branch | [cmd.md](cmd.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing |
+| Branch | [cmd-req.md](cmd-req.md) | Split off from the aos command: `aos req`, sending requests on behalf of the user |
 | Branch | [cmd-shell.md](cmd-shell.md) | The special mode split off from the aos command: the sub-zsh you enter by typing just `aos` |
 | Details | [cmd-detail.md](cmd-detail.md) | Edge cases of the aos command, mostly the English lines it prints |
 | Subdomain | [iface/](iface/readme.md) | The interface spec, a separate spec |

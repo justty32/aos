@@ -24,7 +24,7 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 | `usage.md` | Usage summary, optional: only lists usages and points to the rules that define them; no rules of its own |
 | `main.md` | Main |
 | `<word>.md` | One branch, e.g. `hook.md` |
-| `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-exec.md` |
+| `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-metatable.md` |
 | `<name>-detail.md` | Details of `<name>.md`, e.g. `main-detail.md`, `hook-detail.md` |
 
 - File names are lowercase English words, as short as possible. No Chinese, no numbering (no `NN-`).

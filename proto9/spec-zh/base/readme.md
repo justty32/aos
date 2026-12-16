@@ -12,9 +12,11 @@ aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是�
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | 物件、領域、介面、`.aosm`、領域的 meta、aoslua、七個基礎操作、metatable、exec、`AOS_HOME` |
+| 主線 | [main.md](main.md) | 物件、領域、介面、`.aosm`、領域的 meta、aoslua、七個基礎操作 |
+| 主線 | [main-metatable.md](main-metatable.md) | metatable（預設的做法、檔名與找法、程式誰跑、防遞迴）、exec、`AOS_HOME` |
 | 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`.aosm` 的 `"meta"`、aoslua、七個基礎操作、檔名與找法、metatable 程式誰跑、防遞迴 |
-| 支線 | [cmd.md](cmd.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、代發請求、只解釋不執行 |
+| 支線 | [cmd.md](cmd.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行 |
+| 支線 | [cmd-req.md](cmd-req.md) | aos 指令切出來的代發請求：`aos req` |
 | 支線 | [cmd-shell.md](cmd-shell.md) | aos 指令切出來的特殊模式：只打 `aos` 進的子 zsh |
 | 細項 | [cmd-detail.md](cmd-detail.md) | aos 指令的邊角，多半是印的那幾行英文 |
 | 子領域 | [iface/](iface/readme.md) | 介面通用規範，另一份規範 |

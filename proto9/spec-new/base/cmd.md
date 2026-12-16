@@ -1,4 +1,4 @@
-This file covers the branch "the aos command" of the base spec: how the shipped `aos` command dispatches by the seven base operations, sends requests on behalf of the user, and explains without executing, plus the special mode entered by typing just `aos` (in cmd-shell.md).
+This file covers the branch "the aos command" of the base spec: how the shipped `aos` command dispatches by the seven base operations and explains without executing, plus sending requests on behalf of the user (in cmd-req.md) and the special mode entered by typing just `aos` (in cmd-shell.md).
 
 # base: the aos command
 
@@ -6,7 +6,7 @@ This file covers the branch "the aos command" of the base spec: how the shipped 
 
 Main defines the model; `aos` is the shipped command that follows it. It is a tool, not the base operations themselves; other implementations can provide their own. This file defines only the visible behavior; how it works is up to the implementation.
 
-"Main" means main of base (main.md); metatable, `AOS_MTPP`, `AOS_OBJ`, `AOS_OP`, `AOS_MT_BUSY`: see "File names and lookup", "Who runs the metatable program", and "Recursion guard" in main. Request, endpoint, and frame: see aos-spec/base/req. Below, X is the target object; P is the path of the name to create, remove, or rename.
+"Main" means main of base (main.md, main-metatable.md); metatable, `AOS_MTPP`, `AOS_OBJ`, `AOS_OP`, `AOS_MT_BUSY`: see "File names and lookup", "Who runs the metatable program", and "Recursion guard" in main. Request, endpoint, and frame: see aos-spec/base/req. Below, X is the target object; P is the path of the name to create, remove, or rename.
 
 ## Subcommands and output
 
@@ -23,7 +23,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos wstat P name=<new name>`, `aos wstat P mode=<octal>` | wstat |
 | `aos mv A B` | wstat; see "aos mv" |
 | `aos exec X [argv…]` | exec; see "aos exec" |
-| `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" |
+| `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" in [cmd-req.md](cmd-req.md) |
 | `aos which …` | Explains only, runs nothing; see "aos which" |
 | `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [cmd-shell.md](cmd-shell.md) |
 
@@ -39,7 +39,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | Exit code | When |
 |---|---|
 | 2 | Usage error or refusal |
-| 125, 126, 127 | See "Find and run", "aos exec", "aos req", and "Entering and leaving special mode" in cmd-shell.md |
+| 125, 126, 127 | See "Find and run", "aos exec", "aos req" in cmd-req.md, and "Entering and leaving special mode" in cmd-shell.md |
 | 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" |
 | 130 | Ctrl-C |
 | Anything else | The exit code of the program that ran, or of the request |
@@ -105,42 +105,6 @@ For "Default behavior" in main, `aos` does this:
 - If X is a folder with an exec metatable, run it (see "Find and run"); "Recursion guard" does not apply.
 - If X is an executable file, run it, removing the inherited `AOS_OBJ` and `AOS_OP`.
 - For the program being run, stdin, stdout, and stderr connect directly to the caller's; stderr is not mixed into stdout (see "exec" in main).
-
-## Send requests on behalf of the user
-
-### aos req
-
-`aos req X [argv…]`: sends a request to X per aos-spec/base/req.
-
-#### Find where requests are accepted
-
-Look in this order:
-
-- X itself is a sock.
-- The `.sock` that X's meta points to (see "Two ways to send a request" in aos-spec/base/req).
-- `X/.sock`.
-- `X.sock`.
-- `X/.in` plus `X/.out`.
-- `X.in` plus `X.out`.
-
-#### Send and receive
-
-- Write the first line per "Two ways to send a request" in aos-spec/base/req, then send stdin.
-- Split the reply into frames as it arrives (see "Exit codes and frames" in aos-spec/base/req): print `o` frames to stdout and `e` frames to stderr as soon as data arrives. The N of the end frame is the exit code.
-
-#### When aos req fails
-
-The note is printed on stderr per "Its own output and exit code".
-
-| Case | Exit code |
-|---|---|
-| No place that accepts requests | 127 |
-| Cannot connect: the sock refuses the connection, or `.in` / `.out` cannot be opened | 126 |
-| Incomplete reply: no end frame, an unreadable frame header, or something after the end frame | 125 |
-
-#### No switching to run
-
-It does not check whether X has a `.exec`: if X does not accept requests or cannot be connected to, it never switches to running (see "No falling back between run and request" in aos-spec/base/req).
 
 ## Explain only
 

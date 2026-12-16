@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令怎麼照七個基礎操作轉派、怎麼代發請求、怎麼只解釋不執行，與只打 `aos` 進的特殊模式（在 cmd-shell.md）。
+這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令怎麼照七個基礎操作轉派、怎麼只解釋不執行，與代發請求（在 cmd-req.md）、只打 `aos` 進的特殊模式（在 cmd-shell.md）。
 
 # base：aos 指令
 
@@ -6,7 +6,7 @@
 
 主線定的是模型，`aos` 是照模型做的那一支出廠指令。它是工具，不是基礎操作本身，別的實作可以自己寫一支。這份只寫看得到的行為，怎麼做到是實作。
 
-「主線」指 base 的主線（main.md）；metatable、`AOS_MTPP`、`AOS_OBJ`、`AOS_OP`、`AOS_MT_BUSY` 見主線「檔名與找法」「metatable 程式誰跑」「防遞迴」。請求、根基、框見 aos規範/base/req。下面的 X 是被操作的物件；P 是要建、要刪、要改名的那個名字的路徑。
+「主線」指 base 的主線（main.md、main-metatable.md）；metatable、`AOS_MTPP`、`AOS_OBJ`、`AOS_OP`、`AOS_MT_BUSY` 見主線「檔名與找法」「metatable 程式誰跑」「防遞迴」。請求、根基、框見 aos規範/base/req。下面的 X 是被操作的物件；P 是要建、要刪、要改名的那個名字的路徑。
 
 ## 子指令與印的字
 
@@ -23,7 +23,7 @@
 | `aos wstat P name=新名`、`aos wstat P mode=八進位` | wstat |
 | `aos mv A B` | wstat，見「aos mv」 |
 | `aos exec X [argv…]` | exec，見「aos exec」 |
-| `aos req X [argv…]` | 不是基礎操作：發請求，見「aos req」 |
+| `aos req X [argv…]` | 不是基礎操作：發請求，見 [cmd-req.md](cmd-req.md) 的「aos req」 |
 | `aos which …` | 只解釋，不執行，見「aos which」 |
 | `aos`（不帶參數） | 特殊模式，見 [cmd-shell.md](cmd-shell.md) 的「進出特殊模式」 |
 
@@ -39,7 +39,7 @@
 | 返回碼 | 什麼時候 |
 |---|---|
 | 2 | 用法錯或被拒絕 |
-| 125、126、127 | 見「找與跑」「aos exec」「aos req」，與 cmd-shell.md 的「進出特殊模式」 |
+| 125、126、127 | 見「找與跑」「aos exec」、cmd-req.md 的「aos req」，與 cmd-shell.md 的「進出特殊模式」 |
 | 1 | 沒料到的錯；`aos which` 的 0 與 1 見「aos which」 |
 | 130 | Ctrl-C |
 | 其餘 | 被跑的程式或請求的返回碼 |
@@ -105,42 +105,6 @@ stat、ls、read、cat、remove、rm、create、touch、mkdir：不以 `-` 開�
 - X 是夾、有 exec 的 metatable：跑它（見「找與跑」），不套「防遞迴」。
 - X 是可執行檔：跑它，把繼承來的 `AOS_OBJ`、`AOS_OP` 拿掉。
 - 跑起來的程式，stdin、stdout、stderr 直接接叫的人的，stderr 不混進 stdout（見主線「exec」）。
-
-## 代發請求
-
-### aos req
-
-`aos req X [argv…]`：照 aos規範/base/req 對 X 發請求。
-
-#### 找收請求的地方
-
-照這個順序找：
-
-- X 本身是 sock。
-- X 的 meta 指的 `.sock`（aos規範/base/req 的「發請求的兩種方式」）。
-- `X/.sock`。
-- `X.sock`。
-- `X/.in` 加 `X/.out`。
-- `X.in` 加 `X.out`。
-
-#### 送與收
-
-- 第一行照 aos規範/base/req 的「發請求的兩種方式」寫，stdin 接著送。
-- 回覆一邊收一邊拆框（aos規範/base/req 的「返回碼與框」）：`o` 框印到 stdout，`e` 框印到 stderr，資料一到就印。收尾的 N 當返回碼。
-
-#### aos req 失敗時
-
-說明照「自己印的字與返回碼」印在 stderr。
-
-| 情況 | 返回碼 |
-|---|---|
-| 收請求的地方都沒有 | 127 |
-| 連不上：sock 拒絕連線、`.in`／`.out` 打不開 | 126 |
-| 回覆不完整：沒收尾、框頭讀不懂、收尾之後還有東西 | 125 |
-
-#### 不改成跑
-
-不看 X 底下有沒有 `.exec`：不收請求、連不上，都不會改成跑（aos規範/base/req 的「不替人挑邊」）。
 
 ## 只解釋不執行
 
