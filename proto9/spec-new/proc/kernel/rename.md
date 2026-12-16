@@ -4,7 +4,7 @@
 
 ← [kernel](readme.md)
 
-X 是 kernel 的根基。
+proc id、本體、狀態（`running`、`stopped`、`sleeping`）、add 進來的見主線；`--cwd`、`--env` 見支線 [exec.md](exec.md)，`--log` 見支線 [log.md](log.md)。X 是 kernel 的根基。
 
 ## rename
 

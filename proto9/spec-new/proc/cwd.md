@@ -4,6 +4,8 @@
 
 ← [proc](readme.md)
 
+起它的那一方、「絕對路徑怎麼認」見主線；跑（exec）見 aos規範/base。
+
 ## cwd 與 cwd set
 
 可選。

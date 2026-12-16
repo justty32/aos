@@ -4,7 +4,7 @@
 
 ← [iface](readme.md)
 
-概念見 aos規範/base 的「介面」。
+介面的概念見 aos規範/base 的「介面」；`.aosm`、`.exec`、metatable 與「檔名與找法」也見 aos規範/base。下面的 A 是拿來描述的那個物件（介面），target 是被描述、被判合不合的那個物件。
 
 用物件 A 描述物件 target。A 至少要合下面其中一條，照順序一條一條判。
 

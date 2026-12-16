@@ -20,17 +20,17 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 - 多久內結束算一起來就結束，由 kernel 自己定。
 - 不算起來的，它的本體（P，連同裡面的 log）不留。
 
+## AOS_KERNEL
+
+- `start`、`wake` 再起時也帶。
+- 跟 `AOS_PROC_SELF` 一樣是 kernel 規範自己加的，不是基礎操作 exec 的預設。
+
 ## kill 先讓它自己停
 
 - 怎麼通知它停是實作，例如送 SIGTERM。強制收掉，例如 SIGKILL。
 - `sleep`（收法同 `kill`）與「kernel 停時與再起時」收掉還在跑的，也照這條。
 - 收的那隻本身也是 kernel 時，5 秒不夠：它停時要先照這條把自己底下的收完，才結束。給它多久是實作，至少要夠它收完底下的再結束；到了還沒結束，才強制收掉。本身也是 kernel 的有兩種：「kernel 底下的 kernel」，與帶了 kernel 領域的 agent（見支線 [askernel.md](askernel.md)）。
 - 返回碼與輸出照「kill」。所以 `kill` 最多要等 5 秒多才回；收的那隻本身也是 kernel 時，照上一點多等。
-
-## AOS_KERNEL
-
-- `start`、`wake` 再起時也帶。
-- 跟 `AOS_PROC_SELF` 一樣是 kernel 規範自己加的，不是基礎操作 exec 的預設。
 
 ## 指令不往 stderr 印
 
@@ -56,6 +56,10 @@ kernel 把 proc 的收尾換成自己的（見 aos規範/base/req 的「返回�
 
 名單存檔關掉時（見支線 [registry.md](registry.md)）：名單只在 kernel 這次跑著時留著。kernel 再起後不認得它：`ls` 不列，`start`、`rm --kill` 都找不到它。本體夾照留在碟上，kernel 不碰。
 
+## 名單與狀態存在哪
+
+名單存檔關掉時（見支線 [registry.md](registry.md)）：名單與狀態只放在 kernel 的記憶體裡，不寫檔、不讀檔。
+
 ## kernel 停時與再起時
 
 名單上還記 `running` 的（上次沒來得及收），kernel 再起時也跟記 `sleeping` 的一起照樣起。
@@ -70,10 +74,6 @@ kernel 把 proc 的收尾換成自己的（見 aos規範/base/req 的「返回�
 
 - kernel 再起時不認得以前的 proc，一隻也不叫醒；記 `sleeping` 的、還記 `running` 的都一樣。它們的本體夾照留著，kernel 不碰。
 - kernel 被 `kill -9` 之類沒來得及收就死了，它起的 proc 還活著的，kernel 再起後也不認得、管不到：不收、不 kill，`ls` 不列。要人自己去停。
-
-## 名單與狀態存在哪
-
-名單存檔關掉時（見支線 [registry.md](registry.md)）：名單與狀態只放在 kernel 的記憶體裡，不寫檔、不讀檔。
 
 ## proc 結束時收拾
 

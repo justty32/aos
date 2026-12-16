@@ -4,7 +4,9 @@
 
 ← [kernel](readme.md)
 
-log 的檔名、內容、上限、誰清，照 aos規範/proc 的 log。這份只寫 kernel 當起它的那一方時做什麼。X 是 kernel 的根基，P 是底下一隻 proc 的本體。
+log 的檔名、內容、上限、誰清，照 aos規範/proc 的 log。這份只寫 kernel 當起它的那一方時做什麼。
+
+log、起它的那一方、target 見 aos規範/proc；根基見 aos規範/base/req；`exec`、`start`、`wake`、target 一起來就結束見主線。X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 
 ## log 預設不寫
 

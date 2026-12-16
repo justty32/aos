@@ -4,6 +4,8 @@
 
 ← [req](readme.md)
 
+根基見主線「請求是什麼」，下面的 X 是根基；metatable、`.aosm` 見 aos規範/base，`.iface` 見 aos規範/base/iface。
+
 ## 根基的頂層建議包好
 
 根基 X 底下的頂層（`X/<名字>`）建議只放這幾樣：

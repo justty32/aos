@@ -4,7 +4,7 @@
 
 ← [base](readme.md)
 
-子指令、`aos which` 等見 [cmd.md](cmd.md)。
+子指令、`aos which`、「參數怎麼分」「找與跑」見 [cmd.md](cmd.md)；metatable 見 base 的主線。子 zsh 是只打 `aos` 時起的那個互動 zsh。
 
 ## 進出特殊模式
 

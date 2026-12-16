@@ -4,7 +4,7 @@
 
 ← [kernel](readme.md)
 
-`ls`、`ls -l` 本身見主線。
+`ls`、`ls -l` 本身與 proc id 見主線；`--cwd`、`--env` 見支線 [exec.md](exec.md)，`--log` 見支線 [log.md](log.md)。
 
 ## ls 分頁與 -j
 

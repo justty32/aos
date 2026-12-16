@@ -4,6 +4,8 @@
 
 ← [req](readme.md)
 
+物件、unix 路徑、meta 與 `"mapping"`、exec 見 aos規範/base。
+
 ## 請求是什麼
 
 一次請求＝根基＋argv＋stdin，得到回覆與返回碼。

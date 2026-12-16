@@ -4,7 +4,9 @@
 
 ← [kernel](readme.md)
 
-`exec` 本身見主線。這三個旗標可以一起給，順序不拘。X 是 kernel 的根基。
+這三個旗標可以一起給，順序不拘。
+
+`exec` 本身、target、proc id、`start`、`wake`、kernel 再起時見主線；基礎操作 exec 見 aos規範/base。X 是 kernel 的根基。
 
 ## exec --cwd
 

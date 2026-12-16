@@ -1,12 +1,14 @@
-這份是 kernel 規範的主線前半：在哪收請求、`exec`（含 target 一起來就結束）與 `kill`、共通的規矩、`add`、`rm`、`ls`、`procs` 與本體放哪。
+這份是 kernel 規範的主線前半：收請求、exec 與 kill（含 target 一起來就結束、`AOS_KERNEL`、只收絕對路徑）、共通的規矩、add、rm、ls、procs、本體放哪。
 
 # kernel：主線
 
 ← [kernel](readme.md)
 
-proc、起它的那一方、target 見 aos規範/proc；請求、根基、返回碼、收尾見 aos規範/base/req。kernel 就是 aos規範/proc 說的起它的那一方。下面的 X 是 kernel 的根基。
+proc、起它的那一方、target、state 見 aos規範/proc；請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req；基礎操作 exec 見 aos規範/base。kernel 就是 aos規範/proc 說的起它的那一方。下面的 X 是 kernel 的根基。
 
-## 在哪收請求
+## 收請求
+
+### 在哪收請求
 
 kernel 的領域名是 `kernel`。它在兩個路徑收請求（見 aos規範/base/req 的「在哪收請求由各領域寫」）：
 
@@ -15,7 +17,15 @@ kernel 的領域名是 `kernel`。它在兩個路徑收請求（見 aos規範/ba
 
 `X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。`X/kernel/kill <proc id>` 這種不收，要寫 `X/kernel kill <proc id>`。
 
-## exec
+### 成敗
+
+成敗看返回碼。跑（exec）、`.sock`、`.in`／`.out` 都一樣（見 aos規範/base/req 的「返回碼與框」）。
+
+失敗時 stdout 用英文說明原因，幾行都可以。
+
+## exec 與 kill
+
+### exec
 
 `exec <target>`：啟動一隻 proc。`<target>` 不限於 unix 路徑。
 
@@ -25,51 +35,49 @@ kernel 的領域名是 `kernel`。它在兩個路徑收請求（見 aos規範/ba
 
 所以 `kernel exec` 是對 kernel 發的一個請求，加上 kernel 那邊的一次 exec。
 
-## target 一起來就結束
+### target 一起來就結束
 
 target 一起來就結束（`exec` 還沒回就沒了）時，`exec` 失敗：
 
 - 返回碼非 0，stdout 用英文說明它起來就結束了（結束碼或訊號）。
 - 這隻不算起來了：不給 proc id，不列在 `ls` 裡。
 
-## kill
-
-`kill <proc id>`：砍掉底下的 proc。返回碼 0 表示成功；成功時 stdout 不輸出東西，失敗照「成敗」。
-
-## kill 先讓它自己停
-
-`kill <proc id>` 先讓那隻 proc 自己停，給它最多 5 秒回完手上的呼叫（見 aos規範/proc 的「停之前先回完手上的呼叫」）。5 秒到了還沒結束，才強制收掉。
-
-## AOS_KERNEL
+### AOS_KERNEL
 
 exec 時 env 再多一個 `AOS_KERNEL`，值是這個 kernel 的根基（絕對路徑）。proc 要找管它的 kernel 就用這個，例如要再起一隻 proc。
 
-## 可以自己加參數
-
-以上的指令都可以自行加上參數與修正，例如 `kill --xxx <proc id> yyy`。
-
-## 指令不往 stderr 印
-
-kernel 的指令一律不往 stderr 印東西。
-
-## 成敗
-
-成敗看返回碼。跑（exec）、`.sock`、`.in`／`.out` 都一樣（見 aos規範/base/req 的「返回碼與框」）。
-
-失敗時 stdout 用英文說明原因，幾行都可以。
-
-## target 是 unix 路徑時只收絕對路徑
+### target 是 unix 路徑時只收絕對路徑
 
 `exec` 與 `add` 的 `<target>` 是 unix 路徑時，只收絕對路徑，照 aos規範/proc 的「絕對路徑怎麼認」認。
 
 - 是 unix 路徑卻是相對路徑：返回碼非 0，stdout 用英文說明，並提醒改用絕對路徑（例如 `$(realpath x)`）。
 - 不是 unix 路徑的（例如 `xxx://…`），收不收看各 kernel。
 
-## 子指令不認得
+### kill
+
+`kill <proc id>`：砍掉底下的 proc。返回碼 0 表示成功；成功時 stdout 不輸出東西，失敗照「成敗」。
+
+### kill 先讓它自己停
+
+`kill <proc id>` 先讓那隻 proc 自己停，給它最多 5 秒回完手上的呼叫（見 aos規範/proc 的「停之前先回完手上的呼叫」）。5 秒到了還沒結束，才強制收掉。
+
+## 共通的規矩
+
+### 可以自己加參數
+
+以上的指令都可以自行加上參數與修正，例如 `kill --xxx <proc id> yyy`。
+
+### 指令不往 stderr 印
+
+kernel 的指令一律不往 stderr 印東西。
+
+### 子指令不認得
 
 `X kernel` 後面的子指令不認得，或沒給子指令：返回碼非 0，stdout 用英文說明，不做任何事。同 aos規範/proc 的「不認得的呼叫」。
 
-## add 與 rm
+## add、rm、ls、procs
+
+### add 與 rm
 
 `add <target>`：把符合 proc 介面的物件納入管理。stdout 的最後一行是它的 proc id。
 
@@ -77,30 +85,32 @@ kernel 的指令一律不往 stderr 印東西。
 
 `rm <proc id>`：把那隻 proc 移出管理，除此之外不做任何動作。要一併砍掉時用 `rm --kill <proc id>`。
 
-## ls
+### ls
 
 `ls`：列出底下的 proc，一行一個 proc id。
 
-## procs
+### procs
 
 `procs <proc id> <argv...>`：等同以那隻 proc 的執行期本體為根基，發請求 `<argv...>`。kernel 把請求轉給那隻 proc 的 sock。
 
 - 返回碼就是那隻 proc 回的。
 - kernel 找不到這隻 proc：返回碼 127，stdout 用英文說明。
 
-## 本體在 X/kernel/procs
+## 本體放哪
+
+### 本體在 X/kernel/procs
 
 以 X 為根基，`X/kernel/procs/<proc id>` 就是那隻 proc 的執行期本體：直接對它發請求、讀它的檔。
 
-## add 進來的本體是連結
+### add 進來的本體是連結
 
 add 進來的 proc：本體實際放在 kernel 自己決定的地方，`X/kernel/procs/<proc id>` 連過去。所以 `rm` 只拿掉這個連結，本體不受影響。
 
-## exec 起的本體就在這裡
+### exec 起的本體就在這裡
 
 exec 起的 proc：`X/kernel/procs/<proc id>` 就是它的執行期本體，不另放別處再連過去。`AOS_PROC_SELF` 由 kernel 決定，指的就是這個本體。
 
-## rm 不刪 exec 起的
+### rm 不刪 exec 起的
 
 對 exec 起的 proc，不帶 `--kill` 的 `rm` 一律拒絕：返回碼非 0，stdout 用英文說明它是 exec 起的、本體就在這裡，要刪請用 `rm --kill <proc id>`。
 

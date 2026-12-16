@@ -8,11 +8,15 @@
 
 做 proc 的人，與要停別人、讀別人狀態的人要讀。
 
+## 由來
+
+跑著的東西屬於各個領域，要停它、讀它狀態的人不必先知道它是哪個領域的。這份定下每隻 proc 都答的幾個呼叫，與 `ctl`、`state` 這兩個名字歸誰，讓這幾件事對每隻 proc 都一樣。
+
 ## 夾裡有什麼
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | 起它的那一方、`ctl stop`、`state`、`src`、有 sock 的也收 state 與 log、停之前先回完、不認得的呼叫、`ctl` 與 `state` 歸 proc、絕對路徑怎麼認 |
+| 主線 | [main.md](main.md) | 起與停（起它的那一方、`ctl stop`、停之前先回完）、狀態與原始碼（`state`、`src`、有 sock 的也收 state 與 log）、共通的規矩（不認得的呼叫、`ctl` 與 `state` 歸 proc、絕對路徑怎麼認） |
 | 細項 | [main-detail.md](main-detail.md) | 主線三條的邊角：`state` 拿掉與沒拿掉時、`X log` 沒有 log 時、`ctl` 與 `state` 還可以怎麼用 |
 | 支線 | [pause.md](pause.md) | 可選的 `ctl pause`、`ctl resume`：停住與接著做 |
 | 支線 | [cwd.md](cwd.md) | 可選的 `cwd`、`cwd set`：看與換 cwd；細項在檔尾 |

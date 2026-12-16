@@ -4,6 +4,8 @@
 
 ← [proc](readme.md)
 
+`ctl stop`、起它的那一方見主線；領域見 aos規範/base。
+
 ## ctl pause、ctl resume
 
 可選。返回碼 0 表示成功。

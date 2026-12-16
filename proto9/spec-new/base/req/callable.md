@@ -6,6 +6,8 @@
 
 `"callable"` 是 aos規範/base/iface「比佈局」裡 `"layout"` 的一個鍵，那邊寫的是跑得動的形狀。這條替它多認收請求的形狀。寫介面的人與做檢查程式的人才要讀這條。
 
+A、target、`"layout"` 的 `"optional"`、`"others"` 見 aos規範/base/iface；sock、`.in`、`.out` 見主線「發請求的兩種方式」。
+
 ## 收請求的形狀
 
 一個名字是下面其中一種，就算收請求：
