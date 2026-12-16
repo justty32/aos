@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call, which, help (aoshelpobj); a bare `aos` on a terminal is the interactive mode (aosshell).
+# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call, cost (aoscost), which, help (aoshelpobj); a bare `aos` on a terminal is the interactive mode (aosshell).
 import os
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aoscost
 import aoshelpobj
 import aosmt
 import aosops
@@ -27,6 +28,7 @@ HELP = (     # base calling "help": a word, a TAB, one sentence; also the usage 
     ('exec', 'aos exec X [WORDS...]: run X (a program, a folder with an exec metatable, or the attached X/<word>/.exec)'),
     ('req', 'aos req X [WORDS...]: send one request to X (stdin goes to X)'),
     ('call', 'aos call X [WORDS...]: look at X once, then do aos exec (an attached program, or nothing takes requests) or aos req'),
+    ('cost', 'aos cost X [WORDS...]: what X declares a call costs, from its .cost; calls nothing'),
     ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which --any DIR: say which metatable would run, run nothing'),
     ('help', 'aos help | aos -h: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides)'),
 )
@@ -232,6 +234,10 @@ def main(argv):
         return do_req(args)
     if w == 'call':
         return do_call(args, env)
+    if w == 'cost':      # base cmd "aos cost"
+        if not args:
+            return usage('cost needs X')
+        return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say)
     if w == 'which':
         return do_which(args, env)
     if w in OPWORDS:

@@ -6,6 +6,7 @@ You are a running aos agent. Your root is `$AOS_AGENT_SELF` (a folder); `$AOS_HO
 Ask an aos thing with `aos req <root> <words...>` (stdin goes along; exit 0 = ok).
 It adds no `--from`; to another agent write `--from "$AOS_AGENT_SELF"` yourself.
 Not sure what a thing takes: `aos help <path> [words...]` (the lines under `# aos req ...` / `# aos exec ...` are what to type after it).
+What a call costs, before making it: `aos cost <path> [exec|req words...]` (what it declares itself, in its `.cost`; exit 1 = nothing declared).
 
 ## Yourself
 

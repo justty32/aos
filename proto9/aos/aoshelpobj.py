@@ -6,15 +6,12 @@
 import json
 import os
 import shlex
-import signal
-import subprocess
 
 import aosmt
 import aosreq
+from aosquick import TIMED_OUT, WAIT, run_quick
 
-WAIT = 2.0                  # seconds each side may take ("Cheap, and stirs nothing" in the plan: about 2 s)
 OK, NOTHING, WRONG = 0, 1, 2      # at least one answer; X is there but nothing answered; a wrong call or word
-TIMED_OUT = 124
 TOOLDEF = 'tooldef.json'
 
 
@@ -67,23 +64,8 @@ def attached_lines(x, env):
 
 
 def run_help(f, obj, words, env):
-    """Run f (the exec metatable of obj) with "help" and words, stdin empty, as aos exec would -> (exit code, its stdout).
-    Taking longer than WAIT: its process group is ended, TIMED_OUT."""
-    try:
-        p = subprocess.Popen([f, 'help'] + list(words), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             env=aosmt.exec_env(env, obj), start_new_session=True)
-    except OSError as e:
-        return 126, 'cannot run %s: %s' % (f, e.strerror)
-    try:
-        b, _ = p.communicate(timeout=WAIT)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except OSError:
-            pass
-        p.communicate()
-        return TIMED_OUT, ''
-    return p.returncode, b.decode('utf-8', 'replace')
+    """Run f (the exec metatable of obj) with "help" and words, as aos exec would (aosquick) -> (exit code, its stdout)."""
+    return run_quick([f, 'help'] + list(words), aosmt.exec_env(env, obj))
 
 
 def exec_side(x, words, env):

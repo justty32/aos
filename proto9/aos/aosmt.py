@@ -1,12 +1,12 @@
-# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target.
+# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target, X's .cost.
 import json
 import os
 import stat as _stat
 
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
-MAPPED = {'exec': '.exec', 'read': '.ls'}     # operation -> its key in "mapping"
-KEYS = ('.exec', '.ls', '.sock')             # the keys this version reads; others are left for later
+MAPPED = {'exec': '.exec', 'read': '.ls', 'cost': '.cost'}     # operation (or cost, base ".cost") -> its key in "mapping"
+KEYS = ('.exec', '.ls', '.sock', '.cost')             # the keys this version reads; others are left for later
 META_MAX = 1 << 20
 
 warn = None     # the aos command sets this to say one line; unset (kernel, agent), warnings are dropped
@@ -24,7 +24,7 @@ def _regular(p):
         return False
 
 
-def _json(p):
+def json_file(p):
     """A JSON value from the regular file p (at most META_MAX bytes); raises OSError or ValueError."""
     fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK)
     with os.fdopen(fd, 'rb') as fh:
@@ -45,7 +45,7 @@ def meta_of(d):
         _warn('%s: not a regular file; using %s' % (a, dflt))
         return dflt
     try:
-        m = _json(a)
+        m = json_file(a)
     except (OSError, ValueError) as e:
         _warn('%s: cannot read it as JSON (%s); using %s' % (a, ' '.join(str(e).split()), dflt))
         return dflt
@@ -72,7 +72,7 @@ def meta_map(d):
         return {}, None
     p = os.path.abspath(p)
     try:
-        doc = _json(p)
+        doc = json_file(p)
     except (OSError, ValueError):
         return {}, None
     if not isinstance(doc, dict) or 'mapping' not in doc:
@@ -158,6 +158,14 @@ def find_mt(d, op, env):
         if usable(f):
             return f
     return None
+
+
+def find_cost(d, env):
+    """X's .cost (base ".cost", its details): looked up as a metatable named cost, but the first place that holds a file
+    wins, executable or not (links followed; a folder there is absent). Only a folder has one. -> the path, or None."""
+    if not os.path.isdir(d):
+        return None
+    return next((f for f in candidates(d, 'cost', env) if os.path.isfile(f)), None)
 
 
 def owner(p, op):

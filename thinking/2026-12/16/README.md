@@ -29,3 +29,4 @@
 | [help-spec-1216](help-spec-1216/README.md) | 通用 help 進規範：base/cmd/help.md、base/call-help.md；動作後 help 說明動作、不縮排、多為建議 |
 | [cost-decl-1216](cost-decl-1216/README.md) | X/.cost 自己宣稱的成本：aos cost X [字…]，檔與程式都收，沒宣稱回 1；已裁、待寫進規範 |
 | [impl-help-1216](impl-help-1216/README.md) | aos help 的程式：看一次兩邊都問、各級 help 往下走、動作後 help 講動作、被跑的夾只印 |
+| [impl-cost-1216](impl-cost-1216/README.md) | aos cost 的程式：照 metatable 找 .cost，表就讀、程式就帶字跑 2 秒，沒宣稱回 1 |
