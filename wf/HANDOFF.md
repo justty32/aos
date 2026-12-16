@@ -12,17 +12,18 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 下午 14:30（公司）——`alt` 第四次 compact 前交接
+## 2026-12-16 下午 15:45（公司）——`alt` 第五次 compact 前交接
 
-**授權**：今天一律 16:57 push（cron `ef80113d`，session-only，compact 後先 CronList，不在就重排 `57 16 16 12 *`，只推已 commit 的）。程式「測過就裝」進 `~/aos/home`（使用者選），由 alt 一塊塊裝、先備份；四塊會碰同一個 home，不讓 agent 自己裝。刪檔要使用者親口說（`proto9/iface` 已說「整夾刪」，等依賴處理好）。
+**授權**：今天一律 16:57 push（cron `ef80113d`，session-only；compact 後先 CronList，不在就重排 `57 16 16 12 *`，只推已 commit 的）。程式「測過就裝」：alt 先 scratch 從 HEAD 裝測，再備份 live（`~/.aos/scratch/home-backup-*`）、rsync 換。刪檔要使用者親口說。comp-wsl 的 win-proc／win-ns 使用者自己跟它說，不用管（只有規範的事找我）。
 
-**今天已交（spec-new-1216 線與 main）**：327e0224e 不綁作業系統；679b3034e 拆夾（base/cmd/、agent/main/、agent/mail/main/，as-<名>，多了才收成夾）；spec/.exec 檢查器；9df912477 proc/ns；f427902d3 agent/eca/claude；8000c9eee webchat 與 iface-check 搬進 spec-new；32a12cef0 base/call 呼叫統一（argon 審過，open -a 作法 A）；a13244518 規範尾巴（同名要寫路徑、stdout／stderr 分兩邊、指標檔回 ok）；8295e751e 程式跟上（aos call／轉送／aossock、ns bwrap、各級 help、eca/claude）。
+**今天下午已交**：std-impl 併回規範（各領域 impl.md、impl/std/limit、llm/kernel/impl.md；spec/structure-impl.md）；proto9/iface、tool/speccheck 已刪；原話搬 thinking/quotes/；**spec-new 已改名 proto9/spec**（線名 spec-new-1216 照用；中文 proto9/spec-zh）；spec-fix（ns、eca/claude、webchat）；webchat 程式照規範；通用 help（base/cmd/help.md、base/call-help.md，多為建議；程式 aos help、各級 help 往下走、`<動作> help` 講動作）；X/.cost（base/cost.md、base/cmd/cost.md；程式 aos cost，aoscost.py、aosquick.py）；builtin/compact_idle。~/aos/home 已裝到 5ef37477a（help）；aos cost 與之後的還沒裝。跑著的 kernel／agent 仍是早上的舊碼，要重起才換，何時重起使用者定。
 
 **下一步**：
-1–3 已做（14:50）：04824e413 scratch 裝測後裝進 `~/aos/home`（備份 `~/.aos/scratch/home-backup-1216-1440`；跑著的 agent 用舊碼到重起）；`proto9/iface`、`tool/speccheck` 已刪（7888996e9）；std-impl 已交（規範放寬兩句、名字照用）。comp-wsl 的 win-proc 使用者自己跟它說，不用管。
-4. **spec-new 改名 spec**（使用者「之後有空直接改名為spec。替換掉舊的」）：舊 `proto9/spec/` 裡有 `aos-原話`、`aos-濃縮版原話`、README——動手前先問那兩份原話搬去哪；全 repo 連結、install、spec/.exec、AGENTS/wf 引用要跟著改。
-5. **sol 潤英文**：今天整批 spec-new 還沒潤。
-6. **待問使用者**：webchat 的 3 與 base/call 共通的 3 意思不同；webchat 程式與規範十處對不上（impl-agent-1216）；ns 規範三處不清（「像不存在」做不到、hide 後 rw 打不開、巢狀 mem 會漏，impl-kernel-1216）；eca/claude 規範疑點（compact 沒對話回 0、session 畫面 id，impl-eca-claude-1216）；
-7. 舊待辦：Esc 中斷 a2a、agent-1207 README 超大、progress.json 更新。
+1. **sol、sol2 潤英文**（信 #21、#25；材料 `~/.aos/scratch/spec-polish-1216/`）：sol 管 spec/、base/、impl/，sol2 管 agent/、proc/、llm/、webchat/。它們沒 shell：DONE 後 alt 跑 `python3 proto9/spec/spec/.exec proto9/spec` 與 `… proto9/spec-zh --same-as proto9/spec`，失敗回給它；然後交（線 spec-new-1216）。意思問題它們只列不改，拿來問使用者。
+2. **sol 交件後**補 base/impl.md（使用者「都按照建議…規範裡提不提都可以」）：`.cost` 程式最多等 2 秒、程式回 1 時 stdout 丟掉、起不來回 126、表裡 NaN／無限大不擋、AOS_OBJ 是絕對路徑。
+3. **潤完後**：sol、sol2 掛 compact_auto（`X agent hook llm add <lib>/builtin/compact_auto`；使用者「等它們潤完再掛」）。門檻已寫 X/agent/compact_at = 54400（使用者「看他的上下文上限，調整到20%」：LiteLLM 報 chatgpt-gpt-6.1-sol 輸入上限 272000）。compact_idle 已掛（1h）。
+4. 裝 aos cost＋潤好的規範進 ~/aos/home（scratch 先測）。
+5. 疑點待問：impl-split 只搬時間預設、四個 impl.md 只一兩行要不要併回；base/cmd 要不要也拆 impl；名叫 help 的工具／timer 會變成講動作（走 `--`）；agent 各級不列 help 自己那行而 kernel 有列。
+6. 舊待辦：Esc 中斷 a2a、agent-1207 README 超大、progress.json、eca_stop 的 hook 鍵 ecaclaudehook 沒帶。
 
-**跑著的**：無子 agent。agent：argon、comp-wsl、sol、sol2。
+**跑著的**：無子 agent。aos agent：argon、comp-wsl、sol、sol2（後兩個在潤）。
