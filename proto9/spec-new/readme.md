@@ -19,3 +19,4 @@ Specs that have not moved are still in `proto9/iface`.
 | [proc/](proc/readme.md) | The proc spec: the calls every running thing must answer; its subdomain is kernel |
 | [llm/](llm/readme.md) | The llm interface: how stdin, stdout, and the exit code are written when calling an llm; branches for images and tooldef; its subdomain is llm kernel |
 | [agent/](agent/readme.md) | The agent spec: how a running agent converses, is controlled, asks the model, uses tools, registers hooks, and starts again; its extensions and timer, mail under it |
+| [impl/](impl/readme.md) | The implementation spec: how the code that implements aos is laid out, sized, named, and checked; rules for every language, with py and cpp under it |

@@ -19,3 +19,4 @@
 | [proc/](proc/readme.md) | proc 規範：跑著的東西共通要答的呼叫；底下的子領域是 kernel |
 | [llm/](llm/readme.md) | llm 介面：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；支線有給圖、tooldef，子領域是 llm kernel |
 | [agent/](agent/readme.md) | agent 規範：一隻跑著的 agent 怎麼對話、控制、問模型、用工具、掛 hook、停了再起；底下有它的擴充與 timer、mail |
+| [impl/](impl/readme.md) | 實作規範：實作 aos 的程式碼怎麼擺、多大、怎麼取名、怎麼檢查；各語言共通的規矩，底下有 py、cpp |
