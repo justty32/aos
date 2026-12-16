@@ -41,6 +41,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         self.proc, self.src = proc, src
         self.cv = threading.Condition(threading.RLock())
         self.llm, self.system, self.history = [], '', []
+        self.src_llm, self.llm_warn = [], None     # the source's llm line, and the start's warning on it (apply_source)
         self.llm_timeout = None   # "llm timeout" in aos-spec/agent/timeout: seconds one llm call may take (None = the default: 300, an eca's 10800)
         self.tools, self.hooks = {}, {}
         self.descs = {}           # tools add --desc: name -> the description sent to the model
@@ -84,6 +85,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
 
     def apply_source(self, d):
         self.llm, self.system, self.extl = list(d['llm']), d['system'], {k: list(v) for k, v in d['ext'].items()}
+        self.src_llm, self.llm_warn = list(d['llm']), d.get('llm_warn')     # agent/source.md: the start's llm warning
         self.llm_timeout = d.get('llm_timeout')      # "Where the limit comes from" in aos-spec/agent/timeout: S/agent/llm-timeout, if the source has one
         self.history = copy.deepcopy(d['history'])
         self.tools, self.descs = dict(d['tools']), {}
@@ -140,6 +142,25 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
         if g.get('cut'):        # "Reminder when sent again" in aos-spec/agent/timeout: a round cut off by the time limit goes again with the reminder
             st['cut'] = g['cut']
 
+    def llm_unwarn(self):
+        """agent/source.md: the line is fixed (llm set): the start's warning on the llm line leaves status."""
+        with self.cv:
+            if self.llm_warn in self.warnings:
+                self.warnings.remove(self.llm_warn)
+            self.llm_warn = None
+        self.update_state()
+
+    def llm_restored(self):
+        """After restore: a line kept from before other than the source's is the one checked at start (agent/source.md)."""
+        if self.llm == self.src_llm:
+            return
+        self.llm_unwarn()
+        why = self.llm_run(self.llm)[1] if self.llm else None
+        if why:
+            self.llm_warn = f'llm kept from before: {why}'
+            log('warning: ' + self.llm_warn)
+            self.warn(self.llm_warn)
+
     def warn(self, msg):
         """A warning goes into status (line 2 on), never into a call's output; the last MAX_WARNINGS distinct ones."""
         with self.cv:
@@ -177,6 +198,7 @@ def run(S, proc):
     restored = a.restore()
     if restored:
         a.cwd = a.cwd_set or a.cwd
+        a.llm_restored()
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
     a.media_gc()                 # "No entry, no image" in aos-spec/agent/image: what no message points to any more (before it can take a call)
     a.ext_load()                 # takes on what the lists say (kernel, eca's X/eca/.exec too), registers it (agentext)

@@ -121,7 +121,14 @@ class ConfMixin:
         return None
 
     def models_text(self):
-        return ''.join(f'{n}\t{m["about"]}\n' for n, m in self.models.items())
+        """llm models: one model a line, name TAB the kinds it takes TAB the kinds it gives back TAB about ("-" for none;
+        text is always taken and given, not listed). It gives no pictures back yet: the third column is "-"."""
+        return ''.join(f'{n}\t{",".join(m["media"]) or "-"}\t-\t{m["about"]}\n' for n, m in self.models.items())
+
+    def models_json(self):
+        """llm models -j: one JSON a line, {"name", "media", "media_out", "about"} (the keys as in conf.json)."""
+        return ''.join(json.dumps({'name': n, 'media': m['media'], 'media_out': [], 'about': m['about']},
+                                  ensure_ascii=False) + '\n' for n, m in self.models.items())
 
     def presets_text(self):
         return ''.join(f'{n}\t{p["model"]}\t{" ".join(p["args"])}\n' for n, p in self.presets.items())

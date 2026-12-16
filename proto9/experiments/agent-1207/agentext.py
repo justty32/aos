@@ -9,6 +9,7 @@
 # its tools, its procs put to sleep and woken), eca and wca (their folder and register), llm-self, eca-a2a.
 import os
 
+import aoslater
 import ecalib
 import kernlib
 import kernold
@@ -264,6 +265,17 @@ class ExtMixin:
         if not self.a2a_on() and ecalib.split_llm(llm) is not None:
             llm.insert(2, UNLISTED)
         return llm
+
+    def llm_run(self, llm):
+        """"Words with $" in aos-spec/base/req: the llm line as run now, its $AOS_... words replaced from our own env ->
+        (argv, None), or (None, why) when it cannot be called (a failed llm call, "exit" null: agent/main/detail.md "llm").
+        No line: why is the start's warning on a source line that could not be split (agent/source.md), else "no llm set"."""
+        if not llm:
+            return None, self.llm_warn or 'no llm set'
+        try:
+            return aoslater.replace(llm), None
+        except aoslater.CannotCall as e:
+            return None, f'the llm cannot be called: {e}; or give it another line: agent llm set ...'
 
     def ext_a2a(self, opts):
         """eca-llm's own options as the screen sees them (agenteca): eca-a2a off when it is not carried."""

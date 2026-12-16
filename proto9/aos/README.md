@@ -9,6 +9,7 @@ proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`�
 - `aosreq.py`：發請求（`.sock`、X 的 meta 的 `"mapping"` 指的 `.sock`、`.in`／`.out`）。
 - `aossock.py`：連 sock 的兩種：unix socket，或指標檔（一行 `tcp 127.0.0.1:<埠> <密碼>`，連上先送密碼那行、1 秒內要收到一行 `ok`，不然 125；連線最多等 1 秒，等不到 126）。
 - `aosmt.py`：X 的 meta 的 `"mapping"` 指的路、`AOS_MTPP` 前綴、metatable 候選與查找、防遞迴、exec 目標。
+- `aoslater.py`：「之後才跑的程式」（`spec/base/req/later.md`）：`<target> [argv...]` 存沒換的字，每次跑時把 `$AOS_…` 開頭的字照跑的那方的 env 換掉；分字、相對路徑、列出時的寫法、「叫不起來」的英文。目前只有 agent 的 llm 那行用（12-16，llm-iface-3 第一步）。
 - `aosquick.py`：跑一支只答話的程式（stdin 空、收 stdout、等 2 秒就放棄），`aos help` 與 `.cost` 程式共用。
 - `aoscost.py`：`aos cost X [字…]`：照 metatable 的找法找 `.cost`，表就挑條目印「鍵 TAB 一行 JSON」，可執行就帶字跑（12-16）。
 - `aoshelpobj.py`：`aos help X [字…]`：兩邊都問、分組印（12-16）。

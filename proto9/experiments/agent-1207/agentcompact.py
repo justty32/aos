@@ -102,9 +102,10 @@ class CompactMixin:
             seg = copy.deepcopy(snap)
             system, llm = self.system, self.llm_argv()
             ev = self.compact_ev
-        if not llm:
-            self.fire('llm_failed', {'exit': None, 'reason': 'no llm set', 'compact': True})
-            return 1, 'no llm set'
+        llm, why = self.llm_run(llm)      # no llm set, or it cannot be called
+        if why:
+            self.fire('llm_failed', {'exit': None, 'reason': why, 'compact': True})
+            return 1, why
         ask = COMPACT_ASK + ('\n' + note.strip() if note and note.strip() else '')
         req = {'system': system, 'history': seg + [{'role': 'user', 'text': ask}], 'tools': []}    # no "round" ("Writing the summary")
         blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True})

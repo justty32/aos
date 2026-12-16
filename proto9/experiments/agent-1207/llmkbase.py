@@ -14,11 +14,13 @@ FROM_MAX = 256                 # llm kernel rule 3
 TAIL = 20                      # llm kernel rule 5: at most 20 lines of what a failed model printed
 KEY_TO_ENV = 'LLM_API_KEY'     # ours: the env name a self-executed model gets its key in (rule 9), unless "key_to_env"
 DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
-USAGE = ('usage: llm models | presets | status (= state) | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
+USAGE = ('usage: llm models [-j] | presets | status (= state) | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
          'tokens [--day YYYY-MM-DD] | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] <target> | '
          'hook <event> rm <name> | hook <event> ls')
 
-HELP = [('models', 'list the models'), ('presets', 'list the presets'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
+HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB about (- for none; text is not listed)', [
+            ('-j', 'one JSON a line: {"name", "media", "media_out", "about"}')]),
+        ('presets', 'list the presets'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
         ('state', 'the same as status'),
         ('call [<preset>] [--model <name>] [flags...] [--from <name>]', 'send a conversation (JSON on stdin) to a model', [
             ('<preset>', 'a preset name: its model and flags'), ('--model <name>', 'the model, by its name in llm models'),

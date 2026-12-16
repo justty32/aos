@@ -50,8 +50,8 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         rc = L.help_at(argv, HELP, out, 'llm', lambda a: self.dom1(a, stdin, out), ('hook',).__contains__)
         if rc is not None:      # "help" in aos-spec/base/call: help <word> goes down, <action> help explains it
             return rc
-        if sub == 'models' and not rest:
-            out.write(self.models_text())
+        if sub == 'models' and rest in ([], ['-j']):      # "list the models": text, or -j one JSON a line
+            out.write(self.models_json() if rest else self.models_text())
             return 0
         if sub == 'presets' and not rest:
             out.write(self.presets_text())
@@ -78,7 +78,9 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
             return 0
         if sub == 'hook':
             return self.h_hook(rest, out)
-        if sub in ('models', 'presets', 'status', 'state', 'queue'):
+        if sub == 'models':
+            raise L.UsageError(f'llm models takes only -j (nothing done); {USAGE}')
+        if sub in ('presets', 'status', 'state', 'queue'):
             raise L.UsageError(f'llm {sub} takes no arguments (nothing done); {USAGE}')
         raise L.unknown_word(sub, HELP, 'llm')
 

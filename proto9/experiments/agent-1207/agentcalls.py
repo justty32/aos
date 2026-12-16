@@ -4,6 +4,7 @@
 import os
 
 import aoslib as L
+import aoslater
 from agentbase import ASK_TIMEOUT, from_check, not_absolute, read_file, read_text, reply
 
 
@@ -172,21 +173,31 @@ class CallsMixin:
         if sub == 'llm':
             if not rest:
                 with self.cv:
-                    out.write(' '.join(self.llm) + '\n')
+                    out.write(aoslater.text(self.llm) + '\n' if self.llm else '\n')     # unreplaced ("Words with $")
                 return 0
             if rest[0] == 'timeout':        # "llm timeout" in aos-spec/agent/timeout: how long one llm call may take
                 return self.h_llm_timeout(rest[1:], out)
             if rest[:2] == ['set', '--']:    # "--" before the path is taken and dropped (argparse habit)
                 rest = ['set'] + rest[2:]
             if rest[0] == 'set' and len(rest) >= 2:   # everything after the path is kept as the llm's own argv (not parsed here)
-                bad = not_absolute('agent llm set', rest[1])
+                # "Registered by a request" in aos-spec/base/req: an absolute path or a replaced word ($AOS_...), kept as
+                # written; target checked with it replaced now (later-detail.md), all replaced again at each call
+                why = aoslater.refused(rest[1:])
+                if why:
+                    return reply(out, 2, f'agent llm set: {why}; nothing set')
+                bad = None if aoslater.is_replaced(rest[1]) else not_absolute('agent llm set', rest[1])
                 if bad:
                     return reply(out, *bad)
-                path = os.path.normpath(rest[1])
+                words = [rest[1] if aoslater.is_replaced(rest[1]) else os.path.normpath(rest[1])] + rest[2:]
+                try:
+                    path = aoslater.replace(words[:1])[0]       # only target is checked now ("Registered by a request")
+                except aoslater.CannotCall as e:
+                    return reply(out, 1, f'cannot call {words[0]}: {e}')
                 if not L.runnable(path):
                     return reply(out, 1, f'cannot call {path}')
                 with self.cv:
-                    self.llm = [path] + rest[2:]
+                    self.llm = words
+                self.llm_unwarn()       # agent/source.md: fixed with llm set, the start's warning goes
                 return 0
             raise L.UsageError('usage: agent llm [set <path> [args...] | timeout [<seconds> | default]]')
         if sub == 'tools':

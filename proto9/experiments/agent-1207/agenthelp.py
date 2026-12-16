@@ -63,7 +63,8 @@ WORDS = {
                            ('set <n>', 'replace entry n, JSON on stdin'),
                            ('summarize <range>', 'replace a range with one summary, the text on stdin')],
     ('agent', 'system'): [('set', 'replace the system text with stdin')],
-    ('agent', 'llm'): [('set <absolute path> [args...]', 'the model command from the next call on'),
+    ('agent', 'llm'): [('set <absolute path> [args...]', 'the model command from the next call on; a word $AOS_X or '
+                        '$AOS_X/... is kept as written and replaced from the agent\'s env at each call (quote it in a shell)'),
                        ('timeout [<seconds> | default]', 'how long one model call may take')],
     ('agent', 'tools'): [('ls [-j]', 'the tools, one a line'),
                          ('get <name>', 'one tool'),

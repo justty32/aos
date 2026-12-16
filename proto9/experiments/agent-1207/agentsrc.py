@@ -2,6 +2,7 @@
 import json, os
 
 import aoslib as L
+import aoslater
 from agentext import read_levels
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 
@@ -22,10 +23,13 @@ def load_source(S):
     if p:
         lines = raw.strip().splitlines()
         d['llm_line'] = lines[0].strip() if lines else ''
-        parts = d['llm_line'].split()
-        if parts:          # a relative llm path is taken from the folder the llm file is in (S/agent/)
-            path = parts[0] if os.path.isabs(parts[0]) else os.path.normpath(os.path.join(ad, parts[0]))
-            d['llm'] = [path] + parts[1:]
+        try:      # "Written in a file" in aos-spec/base/req: a relative target is from S/agent/, $AOS_... words stay as written
+            d['llm'] = aoslater.from_file(d['llm_line'], ad)
+            if d['llm']:
+                aoslater.replace(d['llm'])      # replaced again at each call: this only warns early (status)
+        except aoslater.CannotCall as e:    # agent/source.md: it starts anyway; this one line in status, and each call
+            d['llm_warn'] = f'source llm {p}: it cannot be called as things are: {e}'    # fails with it (not "no llm set")
+            log(d['llm_warn'])
     p, raw, _ = L.read_named(ad, 'llm-timeout')      # agent rule 67: one line, the seconds one llm call may take
     if p:
         try:
