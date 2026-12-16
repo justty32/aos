@@ -2,9 +2,9 @@ This file covers "send requests on behalf of the user" split off from the branch
 
 # base: the aos command sending requests on behalf of the user
 
-← [base](readme.md)
+← [cmd](readme.md)
 
-Request, endpoint, and frame: see aos-spec/base/req. "Its own output and exit code": see [cmd.md](cmd.md). Below, X is the target object.
+Request, endpoint, and frame: see aos-spec/base/req. "Its own output and exit code": see [main.md](main.md). Below, X is the target object.
 
 ## aos req
 

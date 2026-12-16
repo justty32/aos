@@ -2,7 +2,7 @@ This file contains main of the mail spec: sender, recipient, letters, delivery, 
 
 # mail: main
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
 exec, metatable, `AOS_MTPP`: see aos-spec/base. log: see aos-spec/proc. start, wake: see aos-spec/proc/kernel. An agent's endpoint: see aos-spec/agent. Below, X is the mailbox owner's endpoint (an agent), and R is the recipient's endpoint.
 

@@ -2,7 +2,7 @@
 
 # mail：主線
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
 exec、metatable、`AOS_MTPP` 見 aos規範/base；log 見 aos規範/proc；start、wake 見 aos規範/proc/kernel。agent 的根基見 aos規範/agent。下面的 X 是信箱主人（一隻 agent）的根基，R 是收件人的根基。
 

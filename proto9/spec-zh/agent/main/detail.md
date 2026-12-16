@@ -2,7 +2,7 @@
 
 # agent：細項
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
 ## say
 
@@ -35,8 +35,8 @@ ask timed out after 600s. The message (id 42) was already taken into the current
 
 返回碼 3 只用在這幾處：
 
-- ask：沒問成（主線「沒問成時的 ask」，含支線 [hook.md](hook.md) 的被 before_llm 擋下）、「ask 等太久」的退不了、llm 回 3（支線 [park.md](park.md)）、「被停時的 ask」。
-- chat：最後一句停在沒問成的那輪（含支線 [park.md](park.md) 的擱著）、「被停時的 chat」。
+- ask：沒問成（主線「沒問成時的 ask」，含支線 [../hook.md](../hook.md) 的被 before_llm 擋下）、「ask 等太久」的退不了、llm 回 3（支線 [../park.md](../park.md)）、「被停時的 ask」。
+- chat：最後一句停在沒問成的那輪（含支線 [../park.md](../park.md) 的擱著）、「被停時的 chat」。
 - `ctl pause -t` 逾時。
 
 ## X ctl pause 不是 agent ctl pause

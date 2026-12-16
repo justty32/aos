@@ -2,9 +2,9 @@
 
 # agent：主線（停了再起）
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-`ctl stop`、「停之前先回完手上的呼叫」見 aos規範/proc；start、wake、sleep、kill、`AOS_KERNEL` 見 aos規範/proc/kernel；本體放在 `X/agent/` 底下見 aos規範/base/req 的「根基的頂層建議包好」。一輪、返回碼 3、listen、ask、chat 見 [main.md](main.md)；沒問成見 [main-llm.md](main-llm.md)。下面的 X 是一隻 agent 的根基。
+`ctl stop`、「停之前先回完手上的呼叫」見 aos規範/proc；start、wake、sleep、kill、`AOS_KERNEL` 見 aos規範/proc/kernel；本體放在 `X/agent/` 底下見 aos規範/base/req 的「根基的頂層建議包好」。一輪、返回碼 3、listen、ask、chat 見 [main.md](main.md)；沒問成見 [llm.md](llm.md)。下面的 X 是一隻 agent 的根基。
 
 ## 停了再起
 
@@ -41,7 +41,7 @@
 
 ### 起別的 proc
 
-agent 要起別的 proc，就用 `AOS_KERNEL` 請管它的 kernel 起，起出來的跟它平放，不掛在它底下。只有 X 這一級也帶了 kernel 領域時不同，見 aos規範/proc/kernel 的 askernel。
+agent 要起別的 proc，就用 `AOS_KERNEL` 請管它的 kernel 起，起出來的跟它平放，不掛在它底下。只有 X 這一級也帶了 kernel 領域時不同，見 aos規範/proc/kernel 的 as-kernel。
 
 ## 被停時還在等的
 

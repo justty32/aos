@@ -2,9 +2,9 @@ This file contains main of the agent spec (starting again): carrying on from the
 
 # agent: main (starting again)
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-`ctl stop` and "Answer pending calls before stopping": see aos-spec/proc. start, wake, sleep, kill, `AOS_KERNEL`: see aos-spec/proc/kernel. The instance goes under `X/agent/`: see "Wrap the endpoint's top level" in aos-spec/base/req. Round, exit code 3, listen, ask, chat: see [main.md](main.md). Failed llm call: see [main-llm.md](main-llm.md). Below, X is the endpoint of an agent.
+`ctl stop` and "Answer pending calls before stopping": see aos-spec/proc. start, wake, sleep, kill, `AOS_KERNEL`: see aos-spec/proc/kernel. The instance goes under `X/agent/`: see "Wrap the endpoint's top level" in aos-spec/base/req. Round, exit code 3, listen, ask, chat: see [main.md](main.md). Failed llm call: see [llm.md](llm.md). Below, X is the endpoint of an agent.
 
 ## Starting again after a stop
 
@@ -41,7 +41,7 @@ Being cut off (for example by `kill -9`, with no chance to clean up) follows the
 
 ### Starting other procs
 
-To start another proc, the agent asks the kernel that manages it through `AOS_KERNEL`. The new proc sits next to the agent, not under it. The only exception is when level X also carries the kernel domain: see askernel in aos-spec/proc/kernel.
+To start another proc, the agent asks the kernel that manages it through `AOS_KERNEL`. The new proc sits next to the agent, not under it. The only exception is when level X also carries the kernel domain: see as-kernel in aos-spec/proc/kernel.
 
 ## Callers still waiting at stop
 

@@ -2,9 +2,9 @@ This file contains main of the mail spec (events and hooking up to agent): `new_
 
 # mail: main (events and hooking up to agent)
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
-Request, endpoint, `.sock`: see aos-spec/base/req. log, "Answer pending calls before stopping": see aos-spec/proc. The kernel's kill: see aos-spec/proc/kernel. emit, hook, `--from`, `started`, status, success and failure, "Carry on from the instance", `S/agent/hooks/` of the source: see aos-spec/agent. tools call: see aos-spec/agent/tools-call. timer: see aos-spec/agent/timer. Letters, delivery program, `put`: see [main.md](main.md). Numbers, send, ls: see [main-send.md](main-send.md). Below, X is the mailbox owner's endpoint.
+Request, endpoint, `.sock`: see aos-spec/base/req. log, "Answer pending calls before stopping": see aos-spec/proc. The kernel's kill: see aos-spec/proc/kernel. emit, hook, `--from`, `started`, status, success and failure, "Carry on from the instance", `S/agent/hooks/` of the source: see aos-spec/agent. tools call: see aos-spec/agent/tools-call. timer: see aos-spec/agent/timer. Letters, delivery program, `put`: see [main.md](main.md). Numbers, send, ls: see [send.md](send.md). Below, X is the mailbox owner's endpoint.
 
 ## Events, who can use it, log
 

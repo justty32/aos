@@ -6,11 +6,11 @@ This file lists the contents of the agent spec folder.
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Conversation (`say`, `ask`, `listen`, `chat`) and success and failure (exit codes, exit code 3) |
-| Main | [main-ctl.md](main-ctl.md) | `agent ctl` (pause, resume, cancel, retry), `status`, `history`, `system` |
-| Main | [main-llm.md](main-llm.md) | `llm` (set, call, failed llm call, no automatic retry), `tools`, cwd and `AOS_AGENT_SELF` |
-| Main | [main-restart.md](main-restart.md) | Starting again after a stop (carrying on from the instance, being cut off, starting other procs), callers still waiting at stop |
-| Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main: splitting messages from flags, example explanations in English, cases using exit code 3, `history ls` |
+| Main | [main/main.md](main/main.md) | Conversation (`say`, `ask`, `listen`, `chat`) and success and failure (exit codes, exit code 3) |
+| Main | [main/ctl.md](main/ctl.md) | `agent ctl` (pause, resume, cancel, retry), `status`, `history`, `system` |
+| Main | [main/llm.md](main/llm.md) | `llm` (set, call, failed llm call, no automatic retry), `tools`, cwd and `AOS_AGENT_SELF` |
+| Main | [main/restart.md](main/restart.md) | Starting again after a stop (carrying on from the instance, being cut off, starting other procs), callers still waiting at stop |
+| Details | [main/detail.md](main/detail.md) | Edge cases of some rules in main: splitting messages from flags, example explanations in English, cases using exit code 3, `history ls` |
 | Branch | [hook.md](hook.md) | Hooks and events: built-in events, `before_`, blocking, `emit`, `started` |
 | Branch | [hook-tool.md](hook-tool.md) | Split from hooks and events: `before_tool` argument changes, command-running tools, `before_tool` and `tool` event JSON; details at the end |
 | Branch | [park.md](park.md) | Parking and rerunning: `"round"`, parking when the llm returns 3, parked rounds |

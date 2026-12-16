@@ -1,8 +1,8 @@
-This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in cmd.md, cmd-req.md, and cmd-shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
+This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md, req.md, and shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
 
 # base: details of the aos command
 
-← [base](readme.md)
+← [cmd](readme.md)
 
 ## Its own output and exit code
 

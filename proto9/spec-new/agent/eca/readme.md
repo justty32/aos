@@ -20,7 +20,7 @@ A coding CLI calls tools, edits files, and completes a whole task itself. eca us
 |---|---|---|
 | Main | [main.md](main.md) | CLI adapter, images, the same conversation, blocked while the screen is open, three things left alone, `AOS_AGENT_SELF` |
 | Main | [main-screen.md](main-screen.md) | The screen: `open` (`-a`, `--wait`), `close`, `watch`, `peek` |
-| Branch | [aseca.md](aseca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
+| Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
 | Branch | [timeout.md](timeout.md) | The llm time limit: three hours by default for the CLI adapter |
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
 | Branch | [restart.md](restart.md) | A new conversation every round |

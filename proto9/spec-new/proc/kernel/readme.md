@@ -26,7 +26,7 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 | Branch | [rename.md](rename.md) | `rename`: change the proc id of a proc under it |
 | Branch | [registry.md](registry.md) | Switch for saving the registry list: `X/kernel/conf.json` |
 | Branch | [ls.md](ls.md) | `ls` paging (`-c`, `-p`) and `-j` |
-| Branch | [askernel.md](askernel.md) | as-kernel: level X carries one more domain, kernel; an agent that carries it is also a kernel |
+| Branch | [as-kernel.md](as-kernel.md) | as-kernel: level X carries one more domain, kernel; an agent that carries it is also a kernel |
 
 The details of all six branches are at the end of their own files.
 

@@ -2,7 +2,7 @@
 
 # mail：細項
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
 ## put
 

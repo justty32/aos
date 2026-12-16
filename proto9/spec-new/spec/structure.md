@@ -23,7 +23,7 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 | `index.md` | `## Contents` moves here when it is too long |
 | `usage.md` | Usage summary, optional: only lists usages and points to the rules that define them; no rules of its own |
 | `main.md` | Main |
-| `<word>.md` | One branch, e.g. `hook.md` |
+| `<word>.md` | One branch, e.g. `hook.md`; hyphens are allowed, e.g. `as-kernel.md` |
 | `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-metatable.md` |
 | `<name>-detail.md` | Details of `<name>.md`, e.g. `main-detail.md`, `hook-detail.md` |
 
@@ -43,7 +43,19 @@ Suggested limits: `readme.md` 4 KB, every other file 8 KB.
 
 ### When it becomes a folder
 
-When there are more than five `<name>-*` files, `<name>` becomes the folder `<name>/`, with the same layout inside. Example: six `hook-*.md` files make `hook/`.
+Split-off `<name>-*` files can stay next to `<name>.md`. When there are many, move them into the folder `<name>/`: more than five is the suggested point; earlier is fine. Example: six `hook-*.md` files make `hook/`.
+
+Names inside the folder:
+
+| Before | Branch in `<name>/` | Main in `main/` |
+|---|---|---|
+| `<name>.md` | `<name>/main.md` | `main/main.md` |
+| `<name>-detail.md` | `<name>/main-detail.md` | `main/detail.md` |
+| `<name>-<word>.md` | `<name>/<word>.md` | `main/<word>.md` |
+| Details of one `<word>` | `<name>/<word>-detail.md` | `main/<word>-detail.md` |
+
+- A folder made from a branch has the same layout inside. It stays a branch of that spec: cite its rules by that spec and the heading.
+- `main/` has no readme.md: the entry stays the readme.md one level up, whose `## Contents` lists each file in `main/`.
 
 When details need their own details (a name like `<name>-detail-<word>-detail` would appear), `<name>` must become a folder.
 
@@ -59,8 +71,9 @@ The largest form:
 ├── index.md             when contents is too long
 ├── usage.md             usage summary, optional
 ├── main.md, main-<word>.md, main-detail.md
+├── main/                main with many splits; no readme.md
 ├── <word>.md, <word>-<word>.md, <word>-detail.md   one branch
-├── <word>/              a branch with more than five `<word>-*`
+├── <word>/              a branch with many splits
 ├── .exec .iface .aosm   runnable files and pointers
 └── <subdomain>/         another spec, not a branch
 ```

@@ -2,9 +2,9 @@ This file contains main of the agent spec: conversation (say, ask, listen, chat)
 
 # agent: main
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-Request, endpoint, exit code, end frame: see aos-spec/base/req. proc: see aos-spec/proc. "Failed llm call": see [main-llm.md](main-llm.md). Below, X is the endpoint of a running agent. A round starts when the agent takes in messages and continues through model and tool calls until those messages are answered.
+Request, endpoint, exit code, end frame: see aos-spec/base/req. proc: see aos-spec/proc. "Failed llm call": see [llm.md](llm.md). Below, X is the endpoint of a running agent. A round starts when the agent takes in messages and continues through model and tool calls until those messages are answered.
 
 ## Conversation
 

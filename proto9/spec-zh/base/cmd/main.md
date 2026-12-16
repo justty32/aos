@@ -1,12 +1,12 @@
-這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令怎麼照七個基礎操作轉派、怎麼只解釋不執行，與代發請求（在 cmd-req.md）、只打 `aos` 進的特殊模式（在 cmd-shell.md）。
+這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令怎麼照七個基礎操作轉派、怎麼只解釋不執行，與代發請求（在 req.md）、只打 `aos` 進的特殊模式（在 shell.md）。
 
 # base：aos 指令
 
-← [base](readme.md)
+← [cmd](readme.md)
 
 主線定的是模型，`aos` 是照模型做的那一支出廠指令。它是工具，不是基礎操作本身，別的實作可以自己寫一支。這份只寫看得到的行為，怎麼做到是實作。
 
-「主線」指 base 的主線（main.md、main-metatable.md）；metatable、`AOS_MTPP`、`AOS_OBJ`、`AOS_OP`、`AOS_MT_BUSY` 見主線「檔名與找法」「metatable 程式誰跑」「防遞迴」。請求、根基、框見 aos規範/base/req。下面的 X 是被操作的物件；P 是要建、要刪、要改名的那個名字的路徑。
+「主線」指 base 的主線（上一層的 main.md、main-metatable.md）；metatable、`AOS_MTPP`、`AOS_OBJ`、`AOS_OP`、`AOS_MT_BUSY` 見主線「檔名與找法」「metatable 程式誰跑」「防遞迴」。請求、根基、框見 aos規範/base/req。下面的 X 是被操作的物件；P 是要建、要刪、要改名的那個名字的路徑。
 
 ## 子指令與印的字
 
@@ -23,9 +23,9 @@
 | `aos wstat P name=新名`、`aos wstat P mode=八進位` | wstat |
 | `aos mv A B` | wstat，見「aos mv」 |
 | `aos exec X [argv…]` | exec，見「aos exec」 |
-| `aos req X [argv…]` | 不是基礎操作：發請求，見 [cmd-req.md](cmd-req.md) 的「aos req」 |
+| `aos req X [argv…]` | 不是基礎操作：發請求，見 [req.md](req.md) 的「aos req」 |
 | `aos which …` | 只解釋，不執行，見「aos which」 |
-| `aos`（不帶參數） | 特殊模式，見 [cmd-shell.md](cmd-shell.md) 的「進出特殊模式」 |
+| `aos`（不帶參數） | 特殊模式，見 [shell.md](shell.md) 的「進出特殊模式」 |
 
 - 不認得的子指令：印用法，返回碼 2。
 - `aos` 不提供讓別人加子指令的機制。
@@ -39,7 +39,7 @@
 | 返回碼 | 什麼時候 |
 |---|---|
 | 2 | 用法錯或被拒絕 |
-| 125、126、127 | 見「找與跑」「aos exec」、cmd-req.md 的「aos req」，與 cmd-shell.md 的「進出特殊模式」 |
+| 125、126、127 | 見「找與跑」「aos exec」、req.md 的「aos req」，與 shell.md 的「進出特殊模式」 |
 | 1 | 沒料到的錯；`aos which` 的 0 與 1 見「aos which」 |
 | 130 | Ctrl-C |
 | 其餘 | 被跑的程式或請求的返回碼 |

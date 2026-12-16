@@ -2,9 +2,9 @@
 
 # agent：主線（llm、tools、cwd）
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-llm 的「stdin」「stdout」「返回碼」「回覆可以多帶別的鍵」見 aos規範/llm，llm kernel 見 aos規範/llm/kernel；exec、「檔名與找法」見 aos規範/base；cwd、「絕對路徑怎麼認」見 aos規範/proc；tooldef 見 aos規範/llm 的支線 tooldef。一輪、返回碼 3、ask、chat、listen 見 [main.md](main.md)；ctl retry、status 見 [main-ctl.md](main-ctl.md)。下面的 X 是一隻跑著的 agent 的根基。
+llm 的「stdin」「stdout」「返回碼」「回覆可以多帶別的鍵」見 aos規範/llm，llm kernel 見 aos規範/llm/kernel；exec、「檔名與找法」見 aos規範/base；cwd、「絕對路徑怎麼認」見 aos規範/proc；tooldef 見 aos規範/llm 的支線 tooldef。一輪、返回碼 3、ask、chat、listen 見 [main.md](main.md)；ctl retry、status 見 [ctl.md](ctl.md)。下面的 X 是一隻跑著的 agent 的根基。
 
 ## 模型
 

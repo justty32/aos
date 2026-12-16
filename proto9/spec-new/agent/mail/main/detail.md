@@ -2,7 +2,7 @@ This file contains the details of the mail spec; each section uses the correspon
 
 # mail: details
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
 ## put
 

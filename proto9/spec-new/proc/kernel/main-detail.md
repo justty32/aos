@@ -29,7 +29,7 @@ X is the kernel's endpoint, and P is the instance of a proc under it.
 
 - How the proc is told to stop is up to the implementation, for example by sending SIGTERM. Killing by force means, for example, sending SIGKILL. On a system without signals (Windows), for example: send it the request `ctl stop`; kill by force with the system's call that ends a process.
 - `sleep` (which kills the same way as `kill`) and killing the procs still running in "When the kernel stops and starts again" also follow this rule.
-- When the proc being killed is itself a kernel, 5 seconds is not enough: before ending, it first kills the procs under it per this rule. How long it gets is up to the implementation, but must be long enough to kill those under it and then end; kill it by force only if it has not ended by then. This covers two kinds of kernel: "A kernel under a kernel", and an agent that carries the kernel domain (see the branch [askernel.md](askernel.md)).
+- When the proc being killed is itself a kernel, 5 seconds is not enough: before ending, it first kills the procs under it per this rule. How long it gets is up to the implementation, but must be long enough to kill those under it and then end; kill it by force only if it has not ended by then. This covers two kinds of kernel: "A kernel under a kernel", and an agent that carries the kernel domain (see the branch [as-kernel.md](as-kernel.md)).
 - Exit code and output follow "kill". Thus `kill` can take a little over 5 seconds to answer; when the proc being killed is itself a kernel, it waits longer per the point above.
 
 ## Commands do not print to stderr
@@ -98,6 +98,6 @@ Starting procs still recorded as `running` as usual, as specified in the details
 
 ## A kernel under a kernel
 
-- What starts it may also be an agent that carries the kernel domain (see the branch [askernel.md](askernel.md)).
+- What starts it may also be an agent that carries the kernel domain (see the branch [as-kernel.md](as-kernel.md)).
 - What starts it opens and connects its log per `--log` (see the branch [log.md](log.md)); if no log is given, there is none, and the proc does not open its own.
 - When its own saving of the registry list is switched off (see the branch [registry.md](registry.md)), it does not know earlier procs when `start`ed or `wake`d by the level above, and none under it wake. The chain downward breaks there.

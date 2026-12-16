@@ -2,9 +2,9 @@ This file covers the "special mode" split off from the branch "the aos command" 
 
 # base: special mode of the aos command
 
-← [base](readme.md)
+← [cmd](readme.md)
 
-Subcommands, `aos which`, "How arguments are split", and "Find and run": see [cmd.md](cmd.md); metatable: see main of base. The sub-zsh is the interactive zsh started when you type just `aos`.
+Subcommands, `aos which`, "How arguments are split", and "Find and run": see [main.md](main.md); metatable: see main of base. The sub-zsh is the interactive zsh started when you type just `aos`.
 
 ## Entering and leaving special mode
 

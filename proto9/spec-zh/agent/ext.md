@@ -4,7 +4,7 @@
 
 ← [agent](readme.md)
 
-`ext`、`ls`、`add`、`rm`、本體裡的清單見 aos規範/base/ext；「物件具備領域」見 aos規範/base；帶上 kernel 見 aos規範/proc/kernel 的 askernel；llm 見主線。下面的 X 是一隻 agent 的根基。
+`ext`、`ls`、`add`、`rm`、本體裡的清單見 aos規範/base/ext；「物件具備領域」見 aos規範/base；帶上 kernel 見 aos規範/proc/kernel 的 as-kernel；llm 見主線。下面的 X 是一隻 agent 的根基。
 
 ## 兩級 ext
 
@@ -15,7 +15,7 @@ agent 照 aos規範/base/ext 接上 `ext`，兩級：
 
 ## X 這一級能帶上、拿掉的
 
-跑著時帶上、拿掉什麼都隨它自己，例如 kernel（見 aos規範/proc/kernel 的 askernel）、eca、wca。只有 agent 本身拿不掉，返回碼非 0：agent 就是這個本體。
+跑著時帶上、拿掉什麼都隨它自己，例如 kernel（見 aos規範/proc/kernel 的 as-kernel）、eca、wca。只有 agent 本身拿不掉，返回碼非 0：agent 就是這個本體。
 
 帶上、拿掉是它自己的宣告，跟它實際做不做得到合不合，沒人檢查；信不信由看的那方，做不到的風險自己承擔（見 aos規範/base 的「物件具備領域」）。
 

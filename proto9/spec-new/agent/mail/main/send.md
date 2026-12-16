@@ -2,7 +2,7 @@ This file contains main of the mail spec (numbers, sending, reading): letter num
 
 # mail: main (numbers, sending, reading)
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
 "How absolute paths are recognized": see aos-spec/proc. Splitting messages from flags: see say in aos-spec/agent. Letters, status, delivery program, `put`: see [main.md](main.md). Below, X is the mailbox owner's endpoint, and R is the recipient's endpoint.
 

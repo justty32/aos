@@ -26,7 +26,7 @@ agent 規範每一條在 wca 上照舊，不換讀法；只有返回碼 6 時自
 |---|---|---|
 | 主線 | [main.md](main.md) | webchat 轉接（模型、報名字、不收圖）、`AOS_AGENT_SELF`、工具 |
 | 主線 | [main-session.md](main-session.md) | 對上那一段對話：只送新的、換一段、整段貼、`wca session`、`wca new`、舊的不留 |
-| 支線 | [aswca.md](aswca.md) | as-wca：哪一隻是 wca、東西在哪、被停時、帶哪些擴充 |
+| 支線 | [as-wca.md](as-wca.md) | as-wca：哪一隻是 wca、東西在哪、被停時、帶哪些擴充 |
 | 支線 | [long.md](long.md) | 太長：強制壓、強制截斷前面的 |
 | 支線 | [exit.md](exit.md) | 轉接的返回碼 |
 | 支線 | [scope.md](scope.md) | 不管的與沒有的 |

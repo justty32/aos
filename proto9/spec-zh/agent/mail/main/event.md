@@ -2,9 +2,9 @@
 
 # mail：主線（事件與接上 agent）
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
-請求、根基、`.sock` 見 aos規範/base/req；log、「停之前先回完手上的呼叫」見 aos規範/proc；kernel 的 kill 見 aos規範/proc/kernel。emit、hook、`--from`、`started`、status、成敗、「接著本體裡的東西」、原始碼的 `S/agent/hooks/` 見 aos規範/agent；tools call 見 aos規範/agent/tools-call；timer 見 aos規範/agent/timer。信、投遞程式、`put` 見 [main.md](main.md)；號碼、send、ls 見 [main-send.md](main-send.md)。下面的 X 是信箱主人的根基。
+請求、根基、`.sock` 見 aos規範/base/req；log、「停之前先回完手上的呼叫」見 aos規範/proc；kernel 的 kill 見 aos規範/proc/kernel。emit、hook、`--from`、`started`、status、成敗、「接著本體裡的東西」、原始碼的 `S/agent/hooks/` 見 aos規範/agent；tools call 見 aos規範/agent/tools-call；timer 見 aos規範/agent/timer。信、投遞程式、`put` 見 [main.md](main.md)；號碼、send、ls 見 [send.md](send.md)。下面的 X 是信箱主人的根基。
 
 ## 事件、誰能用、log
 

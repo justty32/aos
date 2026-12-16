@@ -2,9 +2,9 @@
 
 # agent：主線（ctl、status、history）
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-proc 的 `ctl`、`state`、`ctl pause` 見 aos規範/proc；start、wake 見 aos規範/proc/kernel。一輪、返回碼 3、listen 見 [main.md](main.md)；沒問成見 [main-llm.md](main-llm.md)。下面的 X 是一隻跑著的 agent 的根基。
+proc 的 `ctl`、`state`、`ctl pause` 見 aos規範/proc；start、wake 見 aos規範/proc/kernel。一輪、返回碼 3、listen 見 [main.md](main.md)；沒問成見 [llm.md](llm.md)。下面的 X 是一隻跑著的 agent 的根基。
 
 ## agent ctl
 

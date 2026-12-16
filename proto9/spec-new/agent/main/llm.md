@@ -2,9 +2,9 @@ This file contains main of the agent spec (llm, tools, cwd): how its model is se
 
 # agent: main (llm, tools, cwd)
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see aos-spec/llm. llm kernel: see aos-spec/llm/kernel. exec and "File names and lookup": see aos-spec/base. cwd and "How absolute paths are recognized": see aos-spec/proc. tooldef: see the branch tooldef in aos-spec/llm. Round, exit code 3, ask, chat, listen: see [main.md](main.md). ctl retry, status: see [main-ctl.md](main-ctl.md). Below, X is the endpoint of a running agent.
+llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see aos-spec/llm. llm kernel: see aos-spec/llm/kernel. exec and "File names and lookup": see aos-spec/base. cwd and "How absolute paths are recognized": see aos-spec/proc. tooldef: see the branch tooldef in aos-spec/llm. Round, exit code 3, ask, chat, listen: see [main.md](main.md). ctl retry, status: see [ctl.md](ctl.md). Below, X is the endpoint of a running agent.
 
 ## The model
 

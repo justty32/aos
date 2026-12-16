@@ -18,9 +18,9 @@ With only say and ask, agents cannot communicate while the other side is stopped
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Sender, recipient, and letters (keys, status); delivery and receiving (delivery program, `put`, while stopped, bad letters) |
-| Main | [main-send.md](main-send.md) | Numbers, sending (`send`), reading (`ls`, `show`, `rm`) |
-| Main | [main-event.md](main-event.md) | The event `new_mail`, who can use it, log; hooking up to agent (requests, delivery program, taking in letters at start, stopping) |
-| Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main: `put` checks, `send -j` and `--re`, `ls` and `show` formats, the line `mail_notify` prints |
+| Main | [main/main.md](main/main.md) | Sender, recipient, and letters (keys, status); delivery and receiving (delivery program, `put`, while stopped, bad letters) |
+| Main | [main/send.md](main/send.md) | Numbers, sending (`send`), reading (`ls`, `show`, `rm`) |
+| Main | [main/event.md](main/event.md) | The event `new_mail`, who can use it, log; hooking up to agent (requests, delivery program, taking in letters at start, stopping) |
+| Details | [main/detail.md](main/detail.md) | Edge cases of some rules in main: `put` checks, `send -j` and `--re`, `ls` and `show` formats, the line `mail_notify` prints |
 
 Runnable files: none.

@@ -35,4 +35,4 @@ X 是 kernel 的根基。名單是 kernel 記著底下每隻 proc 的那一份�
 
 - 主線的「停了之後留著」「kernel 停時與再起時」「名單與狀態存在哪」「kernel 底下的 kernel」。
 - 支線 [exec.md](exec.md) 的「exec --env」、[rename.md](rename.md) 的「rename」。
-- 支線 [askernel.md](askernel.md) 的「帶法」「拿掉」；帶了 kernel 領域的 agent 什麼時候讀這個檔，也寫在那裡。
+- 支線 [as-kernel.md](as-kernel.md) 的「帶法」「拿掉」；帶了 kernel 領域的 agent 什麼時候讀這個檔，也寫在那裡。

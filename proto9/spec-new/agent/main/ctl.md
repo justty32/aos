@@ -2,9 +2,9 @@ This file contains main of the agent spec (ctl, status, history): the agent's ow
 
 # agent: main (ctl, status, history)
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-proc's `ctl`, `state`, `ctl pause`: see aos-spec/proc. start, wake: see aos-spec/proc/kernel. Round, exit code 3, listen: see [main.md](main.md). Failed llm call: see [main-llm.md](main-llm.md). Below, X is the endpoint of a running agent.
+proc's `ctl`, `state`, `ctl pause`: see aos-spec/proc. start, wake: see aos-spec/proc/kernel. Round, exit code 3, listen: see [main.md](main.md). Failed llm call: see [llm.md](llm.md). Below, X is the endpoint of a running agent.
 
 ## agent ctl
 

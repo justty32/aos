@@ -4,7 +4,7 @@ This file covers the branch "Hooking up ext" of the agent spec: two levels of `e
 
 ← [agent](readme.md)
 
-`ext`, `ls`, `add`, `rm`, the list in the instance: see aos-spec/base/ext. "Objects have domains": see aos-spec/base. Adding kernel: see askernel in aos-spec/proc/kernel. llm: see main. Below, X is an agent's endpoint.
+`ext`, `ls`, `add`, `rm`, the list in the instance: see aos-spec/base/ext. "Objects have domains": see aos-spec/base. Adding kernel: see as-kernel in aos-spec/proc/kernel. llm: see main. Below, X is an agent's endpoint.
 
 ## Two levels of ext
 
@@ -15,7 +15,7 @@ The agent hooks up `ext` per aos-spec/base/ext at two levels:
 
 ## What X's level can add and remove
 
-While running, it may add or remove whatever it chooses, for example kernel (see askernel in aos-spec/proc/kernel), eca, or wca. Only agent itself cannot be removed; return a non-zero exit code. agent is this instance.
+While running, it may add or remove whatever it chooses, for example kernel (see as-kernel in aos-spec/proc/kernel), eca, or wca. Only agent itself cannot be removed; return a non-zero exit code. agent is this instance.
 
 Adding and removing are its own declaration. Nobody checks whether that matches what it can actually do; whether to trust it is up to whoever reads it, and it bears the risk of what it cannot do (see "Objects have domains" in aos-spec/base).
 

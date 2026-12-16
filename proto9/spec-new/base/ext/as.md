@@ -10,7 +10,7 @@ Domain and domain name: see aos-spec/base; carry, add, remove, and the list: see
 
 If a level of another instance can add a domain, that domain's spec says what happens when it is added. If it does not, others must not treat it as something they can add.
 
-- If the domain has its own main block and stands without being carried: what happens when it is added is written as a branch named `as-<name>`; moved to its own file, the file is `as<name>.md` (no hyphen). Example: for domain `a`, the branch is `as-a` and the file is `asa.md`; kernel's is `askernel.md`.
+- If the domain has its own main block and stands without being carried: what happens when it is added is written as a branch named `as-<name>`; moved to its own file, the file is `as-<name>.md`. Example: for domain `a`, the branch is `as-a` and the file is `as-a.md`; kernel's is `as-kernel.md`.
 - If the domain exists only as an extension of others: what happens when it is added is its main block, and the four things below go straight into the main block.
 - Write only the behavior, not how it is done: a separate program or a part of the program that carries it are both fine.
 

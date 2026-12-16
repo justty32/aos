@@ -26,7 +26,7 @@ aos規範/proc 把一隻 proc 怎麼起、怎麼收掉、停了怎麼再起，�
 | 支線 | [rename.md](rename.md) | `rename`：替底下一隻 proc 改 proc id |
 | 支線 | [registry.md](registry.md) | 名單存檔的開關：`X/kernel/conf.json` |
 | 支線 | [ls.md](ls.md) | `ls` 分頁（`-c`、`-p`）與 `-j` |
-| 支線 | [askernel.md](askernel.md) | as-kernel：X 這一級多帶一個 kernel 領域，帶了的 agent 也是 kernel |
+| 支線 | [as-kernel.md](as-kernel.md) | as-kernel：X 這一級多帶一個 kernel 領域，帶了的 agent 也是 kernel |
 
 六條支線的細項都在各自的檔尾。
 

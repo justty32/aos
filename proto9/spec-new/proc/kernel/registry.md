@@ -35,4 +35,4 @@ The effects of switching saving off are defined in the details of each rule:
 
 - In main: "Kept after stopping", "When the kernel stops and starts again", "Where the list and state are stored", "A kernel under a kernel".
 - In the branches: "exec --env" in [exec.md](exec.md), "rename" in [rename.md](rename.md).
-- In the branch [askernel.md](askernel.md): "How to carry it" and "Remove"; that file also defines when an agent carrying the kernel domain reads this file.
+- In the branch [as-kernel.md](as-kernel.md): "How to carry it" and "Remove"; that file also defines when an agent carrying the kernel domain reads this file.

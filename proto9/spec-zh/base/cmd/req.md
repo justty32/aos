@@ -2,9 +2,9 @@
 
 # base：aos 指令的代發請求
 
-← [base](readme.md)
+← [cmd](readme.md)
 
-請求、根基、框見 aos規範/base/req；「自己印的字與返回碼」見 [cmd.md](cmd.md)。下面的 X 是被操作的物件。
+請求、根基、框見 aos規範/base/req；「自己印的字與返回碼」見 [main.md](main.md)。下面的 X 是被操作的物件。
 
 ## aos req
 

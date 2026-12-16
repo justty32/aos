@@ -29,7 +29,7 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 
 - 怎麼通知它停是實作，例如送 SIGTERM。強制收掉，例如 SIGKILL。沒有訊號的系統（Windows），例如：對它發請求 `ctl stop`；強制收掉用系統結束行程的那個呼叫。
 - `sleep`（收法同 `kill`）與「kernel 停時與再起時」收掉還在跑的，也照這條。
-- 收的那隻本身也是 kernel 時，5 秒不夠：它停時要先照這條把自己底下的收完，才結束。給它多久是實作，至少要夠它收完底下的再結束；到了還沒結束，才強制收掉。本身也是 kernel 的有兩種：「kernel 底下的 kernel」，與帶了 kernel 領域的 agent（見支線 [askernel.md](askernel.md)）。
+- 收的那隻本身也是 kernel 時，5 秒不夠：它停時要先照這條把自己底下的收完，才結束。給它多久是實作，至少要夠它收完底下的再結束；到了還沒結束，才強制收掉。本身也是 kernel 的有兩種：「kernel 底下的 kernel」，與帶了 kernel 領域的 agent（見支線 [as-kernel.md](as-kernel.md)）。
 - 返回碼與輸出照「kill」。所以 `kill` 最多要等 5 秒多才回；收的那隻本身也是 kernel 時，照上一點多等。
 
 ## 指令不往 stderr 印
@@ -98,6 +98,6 @@ P/<名字>/.sock   P/<名字>/.in   P/<名字>/.out
 
 ## kernel 底下的 kernel
 
-- 起它的也可以是帶了 kernel 領域的 agent（見支線 [askernel.md](askernel.md)）。
+- 起它的也可以是帶了 kernel 領域的 agent（見支線 [as-kernel.md](as-kernel.md)）。
 - 它的 log 由起它的那一方照 `--log` 開好、接好（見支線 [log.md](log.md)）；沒給就沒有，它自己不另開。
 - 它自己的名單存檔關掉時（見支線 [registry.md](registry.md)）：被上一層 `start`、`wake` 時，它不認得以前的 proc，底下的一隻也不醒。一層層往下就斷在它這裡。

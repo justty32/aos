@@ -2,7 +2,7 @@
 
 # mail：主線（號碼、寄、讀）
 
-← [mail](readme.md)
+← [mail](../readme.md)
 
 「絕對路徑怎麼認」見 aos規範/proc；話跟旗標怎麼分見 aos規範/agent 的 say。信、status、投遞程式、`put` 見 [main.md](main.md)。下面的 X 是信箱主人的根基，R 是收件人的根基。
 

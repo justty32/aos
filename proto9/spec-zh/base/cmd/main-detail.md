@@ -1,8 +1,8 @@
-這份是基礎通用規範的支線「aos 指令」的細項：cmd.md、cmd-req.md 與 cmd-shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
 
 # base：aos 指令的細項
 
-← [base](readme.md)
+← [cmd](readme.md)
 
 ## 自己印的字與返回碼
 

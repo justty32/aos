@@ -6,11 +6,11 @@
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | 對話（`say`、`ask`、`listen`、`chat`）與成敗（返回碼、返回碼 3） |
-| 主線 | [main-ctl.md](main-ctl.md) | `agent ctl`（pause、resume、cancel、retry）、`status`、`history`、`system` |
-| 主線 | [main-llm.md](main-llm.md) | `llm`（設、呼叫、沒問成、不自動重試）、`tools`、cwd 與 `AOS_AGENT_SELF` |
-| 主線 | [main-restart.md](main-restart.md) | 停了再起（接著本體裡的東西、被切斷、起別的 proc）、被停時還在等的 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：話跟旗標怎麼分、英文說明的例子、返回碼 3 的清單、`history ls` |
+| 主線 | [main/main.md](main/main.md) | 對話（`say`、`ask`、`listen`、`chat`）與成敗（返回碼、返回碼 3） |
+| 主線 | [main/ctl.md](main/ctl.md) | `agent ctl`（pause、resume、cancel、retry）、`status`、`history`、`system` |
+| 主線 | [main/llm.md](main/llm.md) | `llm`（設、呼叫、沒問成、不自動重試）、`tools`、cwd 與 `AOS_AGENT_SELF` |
+| 主線 | [main/restart.md](main/restart.md) | 停了再起（接著本體裡的東西、被切斷、起別的 proc）、被停時還在等的 |
+| 細項 | [main/detail.md](main/detail.md) | 主線幾條的邊角：話跟旗標怎麼分、英文說明的例子、返回碼 3 的清單、`history ls` |
 | 支線 | [hook.md](hook.md) | hook 與事件：內建事件、`before_`、被擋下時、`emit`、`started` |
 | 支線 | [hook-tool.md](hook-tool.md) | hook 與事件切出來的：`before_tool` 改參數、會跑指令的工具、`before_tool` 與 `tool` 的事件 JSON；細項在檔尾 |
 | 支線 | [park.md](park.md) | 擱著與重跑：`"round"`、llm 回 3 時擱著、擱著的輪 |

@@ -80,4 +80,4 @@ kernel 自己的 log 預設不寫。kernel 要記就往自己的 stderr 印，�
 
 - 最上層的 kernel 沒帶 `--log`、又起不來（例如起來就結束）時，診斷只剩結束碼。要看原因，就加 `--log` 再起一次。
 - kernel 自己的 log 照 aos規範/proc 的 log；沒有另外的 log 規範。
-- agent 同時是 kernel 時（見支線 [askernel.md](askernel.md)）只有一份 log。kernel 那部分的行首寫 `kernel:`，照 aos規範/proc 的 log「格式」：`<時間> kernel: <一句話>`。
+- agent 同時是 kernel 時（見支線 [as-kernel.md](as-kernel.md)）只有一份 log。kernel 那部分的行首寫 `kernel:`，照 aos規範/proc 的 log「格式」：`<時間> kernel: <一句話>`。

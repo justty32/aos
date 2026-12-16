@@ -2,7 +2,7 @@ This file contains the details of main of the agent spec: splitting messages fro
 
 # agent: details
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
 ## say
 
@@ -35,8 +35,8 @@ ask timed out after 600s. The message (id 42) was already taken into the current
 
 Use exit code 3 only in these cases:
 
-- ask: a failed llm call ("ask on a failed llm call" in main, including being blocked by before_llm in the branch [hook.md](hook.md)), the case of "ask waits too long" where the message cannot be withdrawn, the llm returning 3 (the branch [park.md](park.md)), and "ask at stop".
-- chat: the last message stuck in a round whose llm call failed (including parking in the branch [park.md](park.md)), and "chat at stop".
+- ask: a failed llm call ("ask on a failed llm call" in main, including being blocked by before_llm in the branch [../hook.md](../hook.md)), the case of "ask waits too long" where the message cannot be withdrawn, the llm returning 3 (the branch [../park.md](../park.md)), and "ask at stop".
+- chat: the last message stuck in a round whose llm call failed (including parking in the branch [../park.md](../park.md)), and "chat at stop".
 - A `ctl pause -t` timeout.
 
 ## X ctl pause is not agent ctl pause

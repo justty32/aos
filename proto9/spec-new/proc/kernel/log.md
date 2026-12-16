@@ -80,4 +80,4 @@ For the top-level kernel, use `kernel --log <name> X`, with `--log` before X. Th
 
 - When the top-level kernel has no `--log` and fails to start (for example it exits right after start), the only diagnostic information left is the exit status. To see why, add `--log` and start it again.
 - The kernel's own log follows the log of aos-spec/proc; there is no separate log spec.
-- When an agent is also a kernel (see the branch [askernel.md](askernel.md)), there is only one log. Lines from the kernel part start with `kernel:`, per "Format" in the log of aos-spec/proc: `<time> kernel: <one sentence>`.
+- When an agent is also a kernel (see the branch [as-kernel.md](as-kernel.md)), there is only one log. Lines from the kernel part start with `kernel:`, per "Format" in the log of aos-spec/proc: `<time> kernel: <one sentence>`.

@@ -13,3 +13,4 @@
 | [spec-en-1216](spec-en-1216/04-agent-plan.md) | spec-new 改英文正本：詞表、審查、llm 與 agent（含 eca、wca）的搬法；05 是 eca／wca 待裁 |
 | [impl-spec-1216](impl-spec-1216/README.md) | 實作規範 spec-new/impl（py、cpp）：fable 寫、使用者照建議裁定 |
 | [os-neutral-1216](os-neutral-1216/README.md) | spec-new／spec-zh 改成不綁作業系統（sock 可以是指標檔、可執行檔、絕對路徑、收拾認名字、impl/py 新支線 os.md）；自己選的十點使用者照建議點頭 |
+| [spec-fold-1216](spec-fold-1216/README.md) | spec 拆夾：base/cmd/、agent 與 agent/mail 的 main/，as-<名> 改回帶連字號，structure 改成多了才收成夾 |

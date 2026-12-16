@@ -2,9 +2,9 @@
 
 # agent：主線
 
-← [agent](readme.md)
+← [agent](../readme.md)
 
-請求、根基、返回碼、收尾見 aos規範/base/req；proc 見 aos規範/proc。「沒問成」見 [main-llm.md](main-llm.md)。下面的 X 是一隻跑著的 agent 的根基。一輪是 agent 收進幾句話、問模型、叫工具，到答完那幾句為止的一次。
+請求、根基、返回碼、收尾見 aos規範/base/req；proc 見 aos規範/proc。「沒問成」見 [llm.md](llm.md)。下面的 X 是一隻跑著的 agent 的根基。一輪是 agent 收進幾句話、問模型、叫工具，到答完那幾句為止的一次。
 
 ## 對話
 

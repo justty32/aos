@@ -1,12 +1,12 @@
-This file covers the branch "the aos command" of the base spec: how the shipped `aos` command dispatches by the seven base operations and explains without executing, plus sending requests on behalf of the user (in cmd-req.md) and the special mode entered by typing just `aos` (in cmd-shell.md).
+This file covers the branch "the aos command" of the base spec: how the shipped `aos` command dispatches by the seven base operations and explains without executing, plus sending requests on behalf of the user (in req.md) and the special mode entered by typing just `aos` (in shell.md).
 
 # base: the aos command
 
-← [base](readme.md)
+← [cmd](readme.md)
 
 Main defines the model; `aos` is the shipped command that follows it. It is a tool, not the base operations themselves; other implementations can provide their own. This file defines only the visible behavior; how it works is up to the implementation.
 
-"Main" means main of base (main.md, main-metatable.md); metatable, `AOS_MTPP`, `AOS_OBJ`, `AOS_OP`, `AOS_MT_BUSY`: see "File names and lookup", "Who runs the metatable program", and "Recursion guard" in main. Request, endpoint, and frame: see aos-spec/base/req. Below, X is the target object; P is the path of the name to create, remove, or rename.
+"Main" means main of base (main.md and main-metatable.md one level up); metatable, `AOS_MTPP`, `AOS_OBJ`, `AOS_OP`, `AOS_MT_BUSY`: see "File names and lookup", "Who runs the metatable program", and "Recursion guard" in main. Request, endpoint, and frame: see aos-spec/base/req. Below, X is the target object; P is the path of the name to create, remove, or rename.
 
 ## Subcommands and output
 
@@ -23,9 +23,9 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos wstat P name=<new name>`, `aos wstat P mode=<octal>` | wstat |
 | `aos mv A B` | wstat; see "aos mv" |
 | `aos exec X [argv…]` | exec; see "aos exec" |
-| `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" in [cmd-req.md](cmd-req.md) |
+| `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" in [req.md](req.md) |
 | `aos which …` | Explains only, runs nothing; see "aos which" |
-| `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [cmd-shell.md](cmd-shell.md) |
+| `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [shell.md](shell.md) |
 
 - For an unknown subcommand, print usage and exit with code 2.
 - `aos` provides no way for others to add subcommands.
@@ -39,7 +39,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | Exit code | When |
 |---|---|
 | 2 | Usage error or refusal |
-| 125, 126, 127 | See "Find and run", "aos exec", "aos req" in cmd-req.md, and "Entering and leaving special mode" in cmd-shell.md |
+| 125, 126, 127 | See "Find and run", "aos exec", "aos req" in req.md, and "Entering and leaving special mode" in shell.md |
 | 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" |
 | 130 | Ctrl-C |
 | Anything else | The exit code of the program that ran, or of the request |

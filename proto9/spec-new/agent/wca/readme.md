@@ -26,7 +26,7 @@ Some models are available only on a web chat page. wca uses one page conversatio
 |---|---|---|
 | Main | [main.md](main.md) | The webchat adapter (model, giving a name, no images), `AOS_AGENT_SELF`, tools |
 | Main | [main-session.md](main-session.md) | Matching the conversation: send only what is new, switch conversations, paste everything, `wca session`, `wca new`, old ones are not kept |
-| Branch | [aswca.md](aswca.md) | as-wca: which agent is a wca, where its things are, when it is stopped, which extensions it carries |
+| Branch | [as-wca.md](as-wca.md) | as-wca: which agent is a wca, where its things are, when it is stopped, which extensions it carries |
 | Branch | [long.md](long.md) | Too long: forced compacting, forced cutting from the front |
 | Branch | [exit.md](exit.md) | The adapter's exit codes |
 | Branch | [scope.md](scope.md) | What it leaves alone and does not have |
