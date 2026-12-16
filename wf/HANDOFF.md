@@ -19,12 +19,10 @@
 **今天已交（spec-new-1216 線與 main）**：327e0224e 不綁作業系統；679b3034e 拆夾（base/cmd/、agent/main/、agent/mail/main/，as-<名>，多了才收成夾）；spec/.exec 檢查器；9df912477 proc/ns；f427902d3 agent/eca/claude；8000c9eee webchat 與 iface-check 搬進 spec-new；32a12cef0 base/call 呼叫統一（argon 審過，open -a 作法 A）；a13244518 規範尾巴（同名要寫路徑、stdout／stderr 分兩邊、指標檔回 ok）；8295e751e 程式跟上（aos call／轉送／aossock、ns bwrap、各級 help、eca/claude）。
 
 **下一步**：
-1. **裝**：8295e751e 還沒裝。`install` 只收空夾，live home 不能直接重裝；先在 scratch 從 HEAD 裝一份冒煙測，再把 `lib/agent-1207`、`lib/aos`、`iface/`（換成 spec-new）就地換，先備份；跑著的 kernel 用舊碼到重起為止，注意懶 import。裝 aossock 時通知 comp-wsl 一起換（新舊不能混：ok 那一行）。
-2. **刪 `proto9/iface`**：依賴已改（install、--view、base/home、speccheck 標非必要），裝好驗過後整夾刪（commit 用 --rm）。
-3. **std-impl**：fable 寫完（未 commit）：`proto9/std-impl/`、`proto9/std-impl-zh/` 各 readme、limit/{readme,main,llm,ways}，spec/.exec 兩夾 ok，spec-new／spec-zh 沒動。待問使用者：(a) 跟規範衝突兩處——llm/kernel/main「3 以外非 0 一律轉 1」vs std-impl「5 原樣轉回」、llm/kernel/tokens「不因用量拒絕」vs 上限表會擋；(b) 它取的名字與標題（鍵 cost/who/per/max/then 等，清單在 thinking cost-kernel-1216/04-裁定與落點.md）。問完再交（日索引 day_upsert cost-kernel-1216）。
+1–3 已做（14:50）：04824e413 scratch 裝測後裝進 `~/aos/home`（備份 `~/.aos/scratch/home-backup-1216-1440`；跑著的 agent 用舊碼到重起）；`proto9/iface`、`tool/speccheck` 已刪（7888996e9）；std-impl 已交（規範放寬兩句、名字照用）。comp-wsl 的 win-proc 使用者自己跟它說，不用管。
 4. **spec-new 改名 spec**（使用者「之後有空直接改名為spec。替換掉舊的」）：舊 `proto9/spec/` 裡有 `aos-原話`、`aos-濃縮版原話`、README——動手前先問那兩份原話搬去哪；全 repo 連結、install、spec/.exec、AGENTS/wf 引用要跟著改。
 5. **sol 潤英文**：今天整批 spec-new 還沒潤。
-6. **待問使用者**：webchat 的 3 與 base/call 共通的 3 意思不同；webchat 程式與規範十處對不上（impl-agent-1216）；ns 規範三處不清（「像不存在」做不到、hide 後 rw 打不開、巢狀 mem 會漏，impl-kernel-1216）；eca/claude 規範疑點（compact 沒對話回 0、session 畫面 id，impl-eca-claude-1216）；comp-wsl 的 win-proc 改動等使用者點頭才 commit。
+6. **待問使用者**：webchat 的 3 與 base/call 共通的 3 意思不同；webchat 程式與規範十處對不上（impl-agent-1216）；ns 規範三處不清（「像不存在」做不到、hide 後 rw 打不開、巢狀 mem 會漏，impl-kernel-1216）；eca/claude 規範疑點（compact 沒對話回 0、session 畫面 id，impl-eca-claude-1216）；
 7. 舊待辦：Esc 中斷 a2a、agent-1207 README 超大、progress.json 更新。
 
 **跑著的**：無子 agent。agent：argon、comp-wsl、sol、sol2。
