@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # quotes-put: put one of the user's sayings into the quotes without a model in the middle (user 12-13 paragraph 568:
 # let a script do the writing and the check; user 12-14: only deep talk is kept word for word, decisions and orders
-# go by hand into the stage summary in proto9/spec/aos-濃縮版原話/; always give expect). It does what the
+# go by hand into the stage summary in thinking/quotes/aos-濃縮版原話/; always give expect). It does what the
 # recorder agent did by hand: letter -> JSON -> `quotes append` -> read it back and compare code point by code point.
 # usage: quotes-put --quote-file FILE < letter
 #   letter (stdin), one field a line:

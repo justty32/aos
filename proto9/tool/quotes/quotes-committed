@@ -11,14 +11,14 @@ top=$(git -C "$here" rev-parse --show-toplevel) || { echo "quotes-committed: err
 tmp=$(mktemp -d) || exit 2; trap 'rm -rf "$tmp"' EXIT
 rc=0
 # the quotes as HEAD has them (the entry file and the parts), unpacked beside nothing else
-git -C "$top" -c core.quotepath=off archive HEAD -- proto9/spec/aos-原話 2>/dev/null | tar -x -C "$tmp" 2>/dev/null \
-  || { echo "quotes-committed: error: HEAD has no proto9/spec/aos-原話" >&2; exit 2; }
-left=$(git -C "$top" -c core.quotepath=off status --short -- proto9/spec/aos-原話)
+git -C "$top" -c core.quotepath=off archive HEAD -- thinking/quotes/aos-原話 2>/dev/null | tar -x -C "$tmp" 2>/dev/null \
+  || { echo "quotes-committed: error: HEAD has no thinking/quotes/aos-原話" >&2; exit 2; }
+left=$(git -C "$top" -c core.quotepath=off status --short -- thinking/quotes/aos-原話)
 if [ -n "$left" ]; then rc=1; echo "NOT-COMMITTED: the quotes have changes git does not hold yet:"; echo "$left" | sed 's/^/    /'; fi
 for n in "$@"; do
   w=$("$here/quotes" get "$n" 2>&1) || { rc=1; echo "MISSING-HERE: segment $n is not in the working tree: $w"; continue; }
-  h=$("$here/quotes" --root "$tmp/proto9/spec" get "$n" 2>&1) || { rc=1; echo "MISSING-IN-GIT: segment $n is in the working tree but not in HEAD"; continue; }
-  if [ "$w" = "$h" ]; then echo "OK: segment $n is in HEAD ($(git -C "$top" log -1 --format=%h -- proto9/spec/aos-原話)), same as the working tree"
+  h=$("$here/quotes" --root "$tmp/thinking/quotes" get "$n" 2>&1) || { rc=1; echo "MISSING-IN-GIT: segment $n is in the working tree but not in HEAD"; continue; }
+  if [ "$w" = "$h" ]; then echo "OK: segment $n is in HEAD ($(git -C "$top" log -1 --format=%h -- thinking/quotes/aos-原話)), same as the working tree"
   else rc=1; echo "DIFFERS: segment $n in HEAD is not the same as in the working tree"; fi
 done
 exit $rc

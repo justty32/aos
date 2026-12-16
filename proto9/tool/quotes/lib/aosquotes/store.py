@@ -19,16 +19,16 @@ class QuotesError(Exception):
 
 
 def find_root(given=None):
-    """The folder holding aos-原話/ (with its README.md): given (--root), else $QUOTES_ROOT, else proto9/spec of the repo this file is in."""
+    """The folder holding aos-原話/ (with its README.md): given (--root), else $QUOTES_ROOT, else thinking/quotes of the repo this file is in."""
     root = given or os.environ.get("QUOTES_ROOT") or ""
     if not root:
         d = os.path.dirname(os.path.realpath(__file__))
         while d != os.path.dirname(d):
-            for cand in (os.path.join(d, "spec"), os.path.join(d, "proto9", "spec")):
+            for cand in (os.path.join(d, "thinking", "quotes"),):
                 if os.path.isfile(os.path.join(cand, ENTRY)):
                     return cand
             d = os.path.dirname(d)
-        raise QuotesError("RootMissing", "no proto9/spec/%s above %s; give --root or QUOTES_ROOT" % (ENTRY, os.path.dirname(os.path.realpath(__file__))))
+        raise QuotesError("RootMissing", "no thinking/quotes/%s above %s; give --root or QUOTES_ROOT" % (ENTRY, os.path.dirname(os.path.realpath(__file__))))
     root = os.path.abspath(root)
     if not os.path.isfile(os.path.join(root, ENTRY)) or not os.path.isdir(os.path.join(root, PARTS)):
         raise QuotesError("RootMissing", "%s has no %s" % (root, ENTRY))

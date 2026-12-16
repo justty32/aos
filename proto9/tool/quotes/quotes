@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# quotes: look up, search, list, check and append the user's quotes (proto9/spec/aos-原話/README.md and aos-原話/第N段起.md) from the command line.
+# quotes: look up, search, list, check and append the user's quotes (thinking/quotes/aos-原話/README.md and aos-原話/第N段起.md) from the command line.
 """usage: quotes [--root DIR] COMMAND ...
 
   get N [N2 ...] | N-M [-j]   print those segments as they are (with the lines under them, then any supplement
@@ -19,7 +19,7 @@
                               required (readings: only a typo or a misreading); prints "appended N PART";
                               refused (Duplicate) when one of the newest 20 segments has the same quote and
                               the same when, unless "again": true
-The quotes are in DIR (holding aos-原話/ with its README.md): --root, else $QUOTES_ROOT, else proto9/spec of the
+The quotes are in DIR (holding aos-原話/ with its README.md): --root, else $QUOTES_ROOT, else thinking/quotes of the
 repo this program is in. append changes those files; committing them is up to you."""
 import argparse
 import json

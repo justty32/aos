@@ -20,6 +20,8 @@
 | [2026-11](2026-11/README.md) | 142 | 11-01～11-12：試驗場、procs 合一、aos-post、aos-agent 與 loop／fsm agent、無痛遷移與 kernel／daemon、大重構、知識庫與 json 工具、self 一家與 goal、eca 與外部 MCP、kernel 條文（每天一列見月份表） |
 | [2026-10](2026-10/README.md) | 82 | 10-11 重來～10-31：inst／loop／daemon／fsm／agent 的概念與規範、JSON 入口與指示詞、命名、aos-exec 與 `.env`、10-24 的嘗試、介質、aos-tools、eca、parts 收斂（每天一列見月份表） |
 
+使用者的原話另放 [`quotes/`](quotes/)：深聊逐字在 [aos-原話/](quotes/aos-原話/README.md)，他定了什麼的各階段總結在 [aos-濃縮版原話/](quotes/aos-濃縮版原話/README.md)（12-16 從 `proto9/spec/` 搬來）。
+
 按月份分層（使用者「都按照推薦」）：本檔只留月份索引，各月一份表放在該月資料夾的 `README.md`（`2026-10/README.md`），一天一列、連到該日資料夾的 `README.md`，那天的每份一列放在日 README（11-04 使用者「proto8/thinking/2026-10/README.md也太大了，類似的也都拆一拆」）。新增一份討論＝在那天的 README 加一列；那天的第一份順便在月份表加一列。
 
 **存放路徑：月份／日期／子項／分檔**（11-04 使用者「我稍微看了一下proto8，thinking/資料夾太臃腫了，改成以月份/日期/子項/分檔.md來存吧」）：
