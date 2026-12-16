@@ -4,18 +4,18 @@ This file is the first half of main of the kernel spec: accepting requests, exec
 
 ← [kernel](readme.md)
 
-proc, what starts it, target, state: see aos-spec/proc. Request, endpoint, exit code, end frame, `.sock`, `.in`/`.out`: see aos-spec/base/req. The base operation exec: see aos-spec/base. The kernel is what starts it, in the sense of aos-spec/proc. Below, X is the kernel's endpoint.
+proc, what starts it, target, state: see aos-spec/proc. Request, endpoint, exit code, end frame, `.sock`, `.in`/`.out`: see aos-spec/base/req. The base operation exec, "Order of words", "Common exit codes", `help`: see aos-spec/base. The kernel is what starts it, in the sense of aos-spec/proc. Below, X is the kernel's endpoint.
 
 ## Accepting requests
 
 ### Where it accepts requests
 
-The kernel's domain name is `kernel`. It accepts requests at two paths (see "Each domain says where it accepts requests" in aos-spec/base/req):
+The kernel's domain name is `kernel`. It is called at X with words that start with `kernel`: `X kernel <subcommand>` (see "Order of words" in aos-spec/base, and "Each domain says where it accepts requests" in aos-spec/base/req).
 
-- X: argv starts with `kernel`, `X kernel <subcommand>`.
-- `X/kernel`: argv omits `kernel`, `X/kernel <subcommand>`.
+The kernel keeps its things under `X/kernel/`. That is layout, not a second way to call it:
 
-Under `X/kernel/`, only `X/kernel/.sock` is opened; subcommands do not open their own sock. Forms like `X/kernel/kill <proc id>` are not accepted; write `X/kernel kill <proc id>`.
+- Under `X/kernel/`, only `X/kernel/.sock` is opened; subcommands do not open their own sock. It takes the same subcommands, without the word `kernel`.
+- Specs and examples do not call the kernel through that path: they write `X kernel kill <proc id>`, not `X/kernel kill <proc id>`. Forms like `X/kernel/kill <proc id>` are not accepted at all.
 
 ### Success and failure
 
@@ -73,7 +73,7 @@ The kernel's commands never print anything to stderr.
 
 ### Unknown subcommands
 
-If the subcommand after `X kernel` is unknown or missing, return a non-zero exit code, explain in English on stdout, and do nothing. This follows "Unknown calls" in aos-spec/proc.
+If the subcommand after `X kernel` is unknown or missing, return exit code 2 and do nothing. stdout says in English what `kernel` accepts, or says to call `help`. This follows "Unknown calls" in aos-spec/proc.
 
 ## add, rm, ls, procs
 
@@ -94,7 +94,7 @@ If the subcommand after `X kernel` is unknown or missing, return a non-zero exit
 `procs <proc id> <argv...>`: the same as sending the request `<argv...>` with that proc's runtime instance as the endpoint. The kernel passes the request on to that proc's sock.
 
 - The exit code is the one that proc replies with.
-- If the kernel cannot find the proc, return exit code 127 and explain in English on stdout.
+- If the kernel cannot find the proc, return exit code 127 and explain in English on stdout. This is the case this spec names as an exception to "Common exit codes" in aos-spec/base, where 127 is otherwise given only on the caller's side: here the kernel is the side that could not deliver the request.
 
 ## Where instances live
 

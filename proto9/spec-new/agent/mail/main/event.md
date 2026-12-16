@@ -42,7 +42,7 @@ The exit code indicates success or failure. On failure, explain the reason in En
 
 ### Requests of the mailbox owner
 
-The mailbox owner's subcommands are requests to agent, accepted at `X agent mail <subcommand>` and `X/agent mail <subcommand>`.
+The mailbox owner's subcommands are requests to agent, called as `X agent mail <subcommand>` (see "Order of words" in aos-spec/base). `X/agent` takes the same words without the leading `agent` (`X/agent mail <subcommand>`); that is layout, not a second way to call them.
 
 ### The delivery program is always there
 

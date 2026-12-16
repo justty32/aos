@@ -25,7 +25,7 @@ Use the same names as the running agent to read this definition's defaults: how 
 - `S agent tools ls`, `S agent tools ls -j`, `S agent tools get <name>`: the default tools.
 - `S agent hook ls [-a]`, `S agent hook <event> ls`: the hooks registered by default.
 
-All of these run S (exec), passing the following words as argv: `S agent llm` runs S with argv `agent llm`. They only read; there is no set, add, or rm. Missing items print nothing. The source's internal layout is not specified.
+All of these run S (exec), passing the following words as argv: `S agent llm` runs S with argv `agent llm`. They only read; there is no set, add, or rm. Missing items print nothing. The source's internal layout is not specified. S answers `help` the same way: `S help` and `S agent help` print what that level accepts (see "help" in aos-spec/base).
 
 ## Folder layout
 

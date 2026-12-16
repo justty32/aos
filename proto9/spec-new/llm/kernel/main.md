@@ -23,10 +23,9 @@ The llm kernel is a proc with the real endpoints behind it. Its `llm call` is an
 
 ### Where it accepts requests
 
-- L: argv starts with `llm`.
-- `L/llm`: argv without the leading `llm`.
+The llm kernel is called at L with words that start with `llm`: `L llm <subcommand>` (see "Order of words" in aos-spec/base).
 
-The llm kernel keeps all its own files under `L/llm/` (see "Wrap the endpoint's top level" in aos-spec/base/req).
+The llm kernel keeps all its own files under `L/llm/` (see "Wrap the endpoint's top level" in aos-spec/base/req). That is layout, not a second way to call it: `L/llm` takes the same words without the leading `llm`, and specs and examples write `L llm …`.
 
 ### llm status
 

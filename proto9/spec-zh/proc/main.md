@@ -4,7 +4,7 @@
 
 ← [proc](readme.md)
 
-請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req。proc 是一個執行期本體；下面的 X 是一隻 proc 的根基。
+請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req；`help`、「共通的返回碼」見 aos規範/base。proc 是一個執行期本體；下面的 X 是一隻 proc 的根基。
 
 ## 起與停
 
@@ -51,11 +51,18 @@
 - `X state` 的 stdout 就是 `X/state` 的內容。
 - `X log` 的 stdout 是 X 的 log 的最後一段。
 
+### 有 sock 的 proc 也收 help
+
+有 sock 的 proc，也要收 `help`，照 aos規範/base 的「help」：`X help` 印出 X 這一級收什麼，不改任何東西。返回碼 0。
+
+- 一行一個字：proc 自己的字（`ctl`、`state`、`status`、`log`，有原始碼的還有 `src`），與 X 帶的每個領域。
+- 要看某個領域裡面，叫 `X <領域> help`。
+
 ## 共通的規矩
 
 ### 不認得的呼叫
 
-不認得的呼叫：返回碼非 0，stdout 用英文說明，不做任何事。不帶 argv 的、自己沒做的可選項，也算不認得。
+不認得的呼叫：返回碼 2，不做任何事。stdout 用英文說明這一級收什麼，或請人叫 `help`（見 aos規範/base 的「共通的返回碼」與「help」）。不帶 argv 的、自己沒做的可選項，也算不認得。
 
 所以別人可以對已知是 proc 的 X，叫別的領域的唯讀呼叫（例如 `X <領域> status`），問它是不是那個領域的：不是的，照這條不做事。
 

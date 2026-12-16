@@ -4,18 +4,18 @@
 
 ← [kernel](readme.md)
 
-proc、起它的那一方、target、state 見 aos規範/proc；請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req；基礎操作 exec 見 aos規範/base。kernel 就是 aos規範/proc 說的起它的那一方。下面的 X 是 kernel 的根基。
+proc、起它的那一方、target、state 見 aos規範/proc；請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req；基礎操作 exec、「字的順序」、「共通的返回碼」、`help` 見 aos規範/base。kernel 就是 aos規範/proc 說的起它的那一方。下面的 X 是 kernel 的根基。
 
 ## 收請求
 
 ### 在哪收請求
 
-kernel 的領域名是 `kernel`。它在兩個路徑收請求（見 aos規範/base/req 的「在哪收請求由各領域寫」）：
+kernel 的領域名是 `kernel`。叫它是對 X 叫，字以 `kernel` 開頭：`X kernel <子指令>`（見 aos規範/base 的「字的順序」，與 aos規範/base/req 的「在哪收請求由各領域寫」）。
 
-- X：argv 以 `kernel` 開頭，`X kernel <子指令>`。
-- `X/kernel`：argv 去掉 `kernel`，`X/kernel <子指令>`。
+kernel 的東西放在 `X/kernel/` 底下。這是擺法，不是另一種叫法：
 
-`X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。`X/kernel/kill <proc id>` 這種不收，要寫 `X/kernel kill <proc id>`。
+- `X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。它收同樣的子指令，字裡不帶 `kernel`。
+- 規範與例子不走這個路徑叫 kernel：寫 `X kernel kill <proc id>`，不寫 `X/kernel kill <proc id>`。`X/kernel/kill <proc id>` 這種根本不收。
 
 ### 成敗
 
@@ -73,7 +73,7 @@ kernel 的指令一律不往 stderr 印東西。
 
 ### 子指令不認得
 
-`X kernel` 後面的子指令不認得，或沒給子指令：返回碼非 0，stdout 用英文說明，不做任何事。同 aos規範/proc 的「不認得的呼叫」。
+`X kernel` 後面的子指令不認得，或沒給子指令：返回碼 2，不做任何事。stdout 用英文說明 `kernel` 收什麼，或請人叫 `help`。同 aos規範/proc 的「不認得的呼叫」。
 
 ## add、rm、ls、procs
 
@@ -94,7 +94,7 @@ kernel 的指令一律不往 stderr 印東西。
 `procs <proc id> <argv...>`：等同以那隻 proc 的執行期本體為根基，發請求 `<argv...>`。kernel 把請求轉給那隻 proc 的 sock。
 
 - 返回碼就是那隻 proc 回的。
-- kernel 找不到這隻 proc：返回碼 127，stdout 用英文說明。
+- kernel 找不到這隻 proc：返回碼 127，stdout 用英文說明。這是這份規範點名的例外：照 aos規範/base 的「共通的返回碼」，127 本來只由叫的那一邊給；這裡 kernel 就是送不到請求的那一邊。
 
 ## 本體放哪
 

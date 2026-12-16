@@ -13,7 +13,7 @@ A sock is one of two kinds. The caller looks at the file to tell which:
 | Kind | The file | How to connect |
 |---|---|---|
 | unix socket | A unix socket | Connect to the file |
-| Pointer file | A regular file holding one line, `tcp 127.0.0.1:<port> <token>` | Connect to that port on 127.0.0.1, then send `<token>` and a newline |
+| Pointer file | A regular file holding one line, `tcp 127.0.0.1:<port> <token>` | Connect to that port on 127.0.0.1, send `<token>` and a newline, then read one line `ok` |
 
 From there on, both kinds carry the same bytes: the first line, stdin, and the reply's frames.
 
@@ -21,7 +21,8 @@ From there on, both kinds carry the same bytes: the first line, stdin, and the r
 - A caller handles every kind its system can connect to. A caller on unix handles both, so it also reaches a proc on Windows.
 - `<port>` is a decimal TCP port. `<token>` is a random string without spaces (for example 32 hex digits), new each time the sock is opened. The port is open to every program on the machine; the token shows that the caller could read the file.
 - The accepting side listens first, then puts the pointer file in place whole: a caller never reads half a line.
-- The accepting side closes a connection whose first line is not the token, without a reply.
+- The accepting side answers the token line at once with one line, `ok` and a newline, before it reads anything else. The line is not part of the reply and is not in a frame.
+- The accepting side closes a connection whose first line is not the token, without a reply and without `ok`.
 - A regular file at a sock's name that does not hold such a line is not a sock.
 
 ### The first line
@@ -55,7 +56,9 @@ Whoever forwards argv passes on arguments identical to those received: forward t
 
 - unix socket: when nobody listens, the connection is refused at once.
 - Pointer file: after the accepting side is killed, its old port may not refuse at once (about 2 seconds on Windows; from WSL, possibly never). The caller waits at most 1 second for the connection; if there is none by then, it cannot connect.
-- The old port may later belong to another program. What comes back is then not frames: the call fails per "Incomplete reply" (exit code 125) and never counts as a success.
+- Pointer file, once connected: the caller waits at most 1 second for the `ok` line after it sends the token. With no `ok` by then (nothing came, the connection closed, or something else came), the call fails per "Incomplete reply" (exit code 125).
+- After `ok` there is no time limit: a request may run long.
+- The old port may later belong to another program. What comes back is then not `ok`: the call fails the same way and never counts as a success.
 
 ### Order of opening several socks
 

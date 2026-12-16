@@ -38,14 +38,18 @@ kernel 是指令，放 `bin/`。`src/` 放能被 kernel exec 起的原始碼夾�
 
 ### iface/
 
-`$AOS_HOME/iface/`：介面定義，就是 aos 各領域規範的全文。
+`$AOS_HOME/iface/`：aos 的規範，原樣裝進來：英文正本整棵樹，夾與檔名都一樣。
 
-- 第一層一個節點介面一夾，其餘在 `iface/other`。
-- 不帶每一條的出處。
+- 節點介面的定義就是它那份規範的夾，在樹裡哪一層都算。例：eca 是 `iface/agent/eca/`，kernel 是 `iface/proc/kernel/`。
+- 裝的時候不搬位置、不改名字。
 
 ### 照名字找節點介面的定義
 
 要照名字找節點介面 `<名>` 的定義時，先依序找 `AOS_IFACE_DEFS` 列的夾，再找 `$AOS_HOME/iface/`（見「iface/」）。先找到的算數。
+
+每一處都是整棵樹找，不只看第一層：名字是 `<名>` 的那個夾就是定義。例：`eca` 找到 `agent/eca/`。
+
+同一棵樹裡有好幾個夾叫這個名字時，不替人挑：找不成，叫的人改寫從樹最上面算起的路徑。例：`kernel` 有 `proc/kernel/` 與 `llm/kernel/` 兩個，要寫 `proc/kernel`。
 
 ### doc/
 

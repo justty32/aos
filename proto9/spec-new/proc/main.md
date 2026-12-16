@@ -4,7 +4,7 @@ This file contains main of the proc spec: start and stop (what starts it, `ctl s
 
 ← [proc](readme.md)
 
-Request, endpoint, exit code, end frame, `.sock`, `.in`/`.out`: see aos-spec/base/req. A proc is a runtime instance. Below, X is the endpoint of a proc.
+Request, endpoint, exit code, end frame, `.sock`, `.in`/`.out`: see aos-spec/base/req. `help`, "Common exit codes": see aos-spec/base. A proc is a runtime instance. Below, X is the endpoint of a proc.
 
 ## Start and stop
 
@@ -51,11 +51,18 @@ A proc with a sock also accepts the two requests `state` (`status`) and `log`. H
 - The stdout of `X state` is the content of `X/state`.
 - The stdout of `X log` is the last part of X's log.
 
+### A proc with a sock also accepts help
+
+A proc with a sock also accepts `help`, per "help" in aos-spec/base: `X help` prints what X's level accepts and changes nothing. Exit code 0.
+
+- One line per word: proc's own words (`ctl`, `state`, `status`, `log`, and `src` when it has one) and each domain X carries.
+- To see inside a domain, call `X <domain> help`.
+
 ## Common rules
 
 ### Unknown calls
 
-For an unknown call, return a non-zero exit code, explain in English on stdout, and do nothing. A call with no argv, or an unimplemented optional item, also counts as unknown.
+For an unknown call, return exit code 2 and do nothing. stdout says in English what this level accepts, or says to call `help` (see "Common exit codes" and "help" in aos-spec/base). A call with no argv, or an unimplemented optional item, also counts as unknown.
 
 Anyone may therefore send a read-only call of another domain (for example `X <domain> status`) to an X known to be a proc, to ask whether it belongs to that domain. A proc that does not belong to it does nothing, per this rule.
 

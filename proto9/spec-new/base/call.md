@@ -85,11 +85,12 @@ These words mean the same thing at every level. A level that has the thing uses 
 
 ## help
 
-Every level answers `help`: it prints what this level accepts and changes nothing.
+Every level answers `help`: it prints on stdout what this level accepts and changes nothing.
 
 - Exit code 0. One line per word: the word, a TAB, one sentence in English.
 - The lines cover this level's action words and the levels right under it. To see inside one of those, call its `help`.
-- A word this level does not know gives exit code 2 and does nothing. stdout says in English what this level accepts, or says to call `help`.
+- A word this level does not know gives exit code 2 and does nothing. stdout says in English what this level accepts, or says to call `help`. The level that was called prints this, whether it took a request or was run as a program.
+- The `aos` command is the caller's side, not a called level. Its own usage errors (a subcommand it does not know, a missing object) go to stderr; its `help` goes to stdout like any other (see "Its own output and exit code" in the branch cmd).
 - Every level of an object that accepts requests answers `help`. A program that is run with words answers it too when it can.
 - A name that someone chooses and that is used as a level cannot be `help`.
 

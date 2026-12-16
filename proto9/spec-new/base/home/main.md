@@ -38,14 +38,18 @@ The shipped toolkit is called tool, with no other name.
 
 ### iface/
 
-`$AOS_HOME/iface/`: interface definitions containing the full text of the specs for aos's domains.
+`$AOS_HOME/iface/`: the aos specs, installed as they are: the whole tree of the English master, with the same folders and file names.
 
-- At the first level, one folder per node interface; the rest go in `iface/other`.
-- The source of each rule is not included.
+- The definition of a node interface is the folder of its spec, wherever that sits in the tree. Example: eca is `iface/agent/eca/`, and kernel is `iface/proc/kernel/`.
+- Nothing is moved or renamed when installing.
 
 ### Finding node interface definitions by name
 
 To find the definition of node interface `<name>` by name, first look in the folders listed in `AOS_IFACE_DEFS`, in order, then in `$AOS_HOME/iface/` (see "iface/"). The first one found counts.
+
+In each of them, look through the whole tree, not only the first level: the definition is the folder named `<name>`. Example: `eca` gives `agent/eca/`.
+
+A name that several folders of one tree carry is not chosen among: the lookup fails, and the caller writes the path from the top of the tree instead. Example: `kernel` is both `proc/kernel/` and `llm/kernel/`; write `proc/kernel`.
 
 ### doc/
 

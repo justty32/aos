@@ -4,7 +4,7 @@ This file covers the "as-kernel" branch of the kernel spec: level X carries one 
 
 ← [kernel](readme.md)
 
-agent: see the agent spec (`proto9/iface/agent`). `ext`, sibling domains, the meta of the source folder: see aos-spec/base/ext. Below, X is that agent's endpoint.
+agent: see aos-spec/agent. `ext`, sibling domains, the meta of the source folder: see aos-spec/base/ext. Below, X is that agent's endpoint.
 
 ## How to carry it
 

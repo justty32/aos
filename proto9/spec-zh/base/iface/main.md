@@ -14,6 +14,8 @@ A 是可執行檔：跑 `A <target>` 判 target 合不合，`<target>` 是 unix 
 
 答案看 stdout：第一行是 `ok` 就是合。stdout 是空的時，返回碼 0 就是合。
 
+只拿到 `help` 這一個字、沒有 target 時，A 印出它怎麼叫，不做判斷（見 aos規範/base 的「不帶字叫的」）；target 剛好叫 `help` 的，寫成路徑，例如 `./help`。
+
 ## 二、可讀的檔
 
 A 是可讀的檔：用一支程式配著它判，跑法是 `<程式> <介面檔> <target>`。答案的看法同「可執行檔」。

@@ -16,10 +16,13 @@ Libraries used by tools and interface files go in `$AOS_HOME/lib/<name>/`. How t
 - An item that is not an absolute path is an error (on unix: it does not start with `/`; for other systems see "The file system and objects" in the details of aos-spec/base).
 - A missing folder is skipped. A missing `$AOS_HOME/iface/` is also skipped.
 
-Each folder is laid out like "iface/" in main, and only its first level is searched:
+Each folder is a tree laid out like "iface/" in main, and the whole tree is searched:
 
-- `<name>/` or `<name>.md` is the definition of node interface `<name>`. Links are followed; when both exist, use the folder.
-- `README`, `map`, `other` are not node interface names.
+- A folder named `<name>` that has a readme.md, at any depth, is the definition of node interface `<name>`. A folder without one (for example a `main/` that only holds split files) is not.
+- A file does not count: `<name>.md` is not a definition, at the top of the tree or anywhere else.
+- When one tree has several such folders, none is chosen, by depth or by order: the lookup fails there and does not go on to the next tree. The program that searches returns a non-zero exit code and says in English which folders carry the name and to write the path of one.
+- `<name>` may be written as a path from the top of the tree, with `/`: `proc/kernel`. Then only the folder at that path is looked at; it must have a readme.md.
+- A link to a folder counts as that folder. The search does not go down into a linked folder.
 
 The program that searches defines how the definition is used once found.
 

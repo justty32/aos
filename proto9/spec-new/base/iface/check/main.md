@@ -37,6 +37,7 @@ C keeps all its own files under `C/iface/` (see "Wrap the endpoint's top level" 
 `check [-t|--timeout S] <interface> <target>`: judge whether target matches `<interface>`.
 
 - `<interface>` is an object A: C judges by the five rules of aos-spec/base/iface. A's entries follow that spec (an executable file: A itself, `A/.iface`, `A/.exec`); `.sock` and `.in` / `.out` are not accepted as entries.
+- An executable entry given the single word `help` in place of a target prints how it is called and judges nothing (see "What is not called with words" in aos-spec/base). C always passes target as an absolute path, so target is never taken for that word.
 - `<interface>` and `<target>` accept only absolute paths (recognized per "How absolute paths are recognized" in aos-spec/proc). C may be one that accepts requests, where a relative path would be resolved from C's cwd (see "Only argv and stdin go with a request" in aos-spec/base/req).
 - An implementation may add arguments and modifiers of its own, for example `--run=no`: compare layouts only and run nothing on the interface side. What it adds, it must explain.
 

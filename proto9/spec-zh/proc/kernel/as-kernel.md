@@ -4,7 +4,7 @@
 
 ← [kernel](readme.md)
 
-agent 見 agent 規範（`proto9/iface/agent`）；`ext`、平級領域、原始碼夾的 meta 見 aos規範/base/ext。下面的 X 是那隻 agent 的根基。
+agent 見 aos規範/agent；`ext`、平級領域、原始碼夾的 meta 見 aos規範/base/ext。下面的 X 是那隻 agent 的根基。
 
 ## 帶法
 

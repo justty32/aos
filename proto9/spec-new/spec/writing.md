@@ -77,8 +77,8 @@ The four blocks follow "How to split" in [readme.md](readme.md); omit blocks wit
 - Link only to three kinds of files: files in the same folder (`structure.md`), one level up (`../readme.md`), or one level down (`<subfolder>/readme.md`).
 - Never jump two levels or more: no `../../…`, `../<other folder>/…`, or `<subfolder>/<grandchild folder>/…`.
 - To mention another spec, write its name without a link, in the form `aos-spec/<path>`; where possible, mention only specs that come before yours (see "Order" in [readme.md](readme.md)). Example: agent/goal mentioning kernel writes `aos-spec/proc/kernel`.
-- To mention something outside the specs, write its path in the repo without a link, e.g. `proto9/iface`.
-- No "previous" or "next" navigation. The ← line under the heading only points one level up: a file in a folder points to that folder's readme.md; a readme.md points to the entry one level up.
+- To mention something outside the specs, write its path in the repo without a link, e.g. `proto9/install`.
+- No "previous" or "next" navigation. The ← line under the heading only points one level up: a file in a folder points to that folder's readme.md; a readme.md points to the entry one level up. The readme.md at the top of the whole tree has no ← line and no link out of the tree: the tree is also installed elsewhere, where nothing is above it.
 
 ## Word choice
 

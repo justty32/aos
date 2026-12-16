@@ -23,10 +23,9 @@ llm kernel 是一隻 proc，背後接真正的端點。它的 `llm call` 就是�
 
 ### 在哪收請求
 
-- L：argv 以 `llm` 開頭。
-- `L/llm`：argv 去掉 `llm`。
+叫 llm kernel 是對 L 叫，字以 `llm` 開頭：`L llm <子指令>`（見 aos規範/base 的「字的順序」）。
 
-llm kernel 自己的檔都放 `L/llm/` 底下（見 aos規範/base/req 的「根基的頂層建議包好」）。
+llm kernel 自己的檔都放 `L/llm/` 底下（見 aos規範/base/req 的「根基的頂層建議包好」）。這是擺法，不是另一種叫法：`L/llm` 收同樣的字、不帶開頭的 `llm`，規範與例子都寫 `L llm …`。
 
 ### llm status
 

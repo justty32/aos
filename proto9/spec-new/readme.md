@@ -2,13 +2,9 @@ This folder (spec-new) holds the new specs: spec/ covers how specs are split, la
 
 # spec-new
 
-← [proto9](../README.md)
-
 Version: 0.1.0. All of spec-new shares one version. Individual specs do not state their own version or which version of another spec they need.
 
 This English version is the master. The Chinese version is `proto9/spec-zh` and follows this one.
-
-`proto9/iface` holds the old copy of these specs. It is frozen: read it, do not change it.
 
 ## Contents
 

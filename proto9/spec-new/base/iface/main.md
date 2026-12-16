@@ -14,6 +14,8 @@ If A is an executable file, run `A <target>` to judge whether target matches; `<
 
 The answer is in stdout: if the first line is `ok`, target matches. When stdout is empty, exit code 0 means target matches.
 
+Given the single word `help` in place of a target, A prints how it is called and judges nothing (see "What is not called with words" in aos-spec/base); a target that is named `help` is written as a path, for example `./help`.
+
 ## (2) Readable file
 
 If A is a readable file, judge with a program paired with it, run as `<program> <interface file> <target>`. Read the answer as in "Executable file".

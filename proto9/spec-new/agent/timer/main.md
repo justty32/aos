@@ -10,14 +10,14 @@ Request, where requests are accepted, end frame: see aos-spec/base/req. exec, "F
 
 ### Where timer accepts requests
 
-Accept requests at `X agent timer <subcommand>` and `X/agent timer <subcommand>`. Keep everything under `X/agent/timer/`; list storage is up to the implementation.
+timer is called as `X agent timer <subcommand>` (see "Order of words" in aos-spec/base). `X/agent` takes the same words without the leading `agent` (`X/agent timer <subcommand>`); that is layout, not a second way to call it. Keep everything under `X/agent/timer/`; list storage is up to the implementation.
 
 ### The timer proc
 
 The agent starts its own proc to run timer. This is part of the agent itself, not another endpoint, and has no `ctl`, `state`, or log of its own.
 
 - Do not record it in the kernel: it is not in `X/kernel/procs` or the kernel's `ls`, and the kernel's start, sleep, wake, and kill do not manage it.
-- Requests to the two paths above first reach the agent, which forwards them and replaces the end frame with its own, without waiting for idle. The connection between timer and agent is up to the implementation; other paths are not guaranteed.
+- Requests for timer, at X or at `X/agent`, first reach the agent, which forwards them and replaces the end frame with its own, without waiting for idle. The connection between timer and agent is up to the implementation; other paths are not guaranteed.
 
 ## Hooking up to agent
 

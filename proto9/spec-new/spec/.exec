@@ -17,7 +17,8 @@ What is checked:
                         folder but main/
   contents              every item of a folder is named in its readme.md's contents section, or in index.md
   links                 the file is there; same folder, one level up or one level down only
-  skeleton              a first-line sentence, one "#" below it, a "←" line, no "#####", no "1." lists, contents last
+  skeleton              a first-line sentence, one "#" below it, a "←" line (the readme.md of <target> itself may go
+                        without: the top of the whole tree has none), no "#####", no "1." lists, contents last
   --same-as             the same files and folders, and in each .md the same order of heading levels
 
 Reporting: the check_* functions add lines to a Report; CannotTell is raised for what becomes "error:".
@@ -198,7 +199,8 @@ def check_file(folder, rel, name, lines, rep):
     if in_main(folder):
         want = '../' + ENTRY
     if not up:
-        rep.bad(here, 'no "←" line pointing one level up', 'Links')
+        if not (rel == '.' and name == ENTRY):      # the top of the whole tree has nothing above it ("Links")
+            rep.bad(here, 'no "←" line pointing one level up', 'Links')
     elif len(up[0][1]) != 1 or not (up[0][1][0] == want or want == '../' and up[0][1][0].startswith(want)):
         rep.bad(here, f'the "←" line should hold one link, to {want}{"<entry>" if want == "../" else ""}', 'Links', up[0][0])
     for n, target in links(lines):

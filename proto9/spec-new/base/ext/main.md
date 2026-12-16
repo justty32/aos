@@ -15,7 +15,7 @@ Request, endpoint, exit code: see aos-spec/base/req; domain, meta, and the `"met
 
 ## List: ls
 
-`ls`: list what this level carries.
+`ls`: list what this level carries. The words `ext` itself accepts are printed by `ext help` (see "help" in aos-spec/base).
 
 ## Add now: add
 

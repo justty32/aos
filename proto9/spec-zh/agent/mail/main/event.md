@@ -42,7 +42,7 @@
 
 ### 信箱主人的請求
 
-信箱主人用的子指令是對 agent 的請求，收在 `X agent mail <子指令>`、`X/agent mail <子指令>`。
+信箱主人用的子指令是對 agent 的請求，叫法是 `X agent mail <子指令>`（見 aos規範/base 的「字的順序」）。`X/agent` 收同樣的字、不帶開頭的 `agent`（`X/agent mail <子指令>`）；這是擺法，不是另一種叫法。
 
 ### 投遞程式一直在
 

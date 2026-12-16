@@ -19,7 +19,7 @@ An agent carries eca at level X. Whether it is an eca is its own declaration: it
 ## Where eca's things are
 
 - Requests: only at X, with words starting with `eca`.
-- `X/eca/.exec`: the bundled program run by `open -a`; see "open -a" in main.
+- `X/eca/.exec`: the bundled program that `aos exec X eca …` runs. It does `open -a` on the caller's side and passes eca's other words on unchanged as requests to X; see "open -a" in main.
 - `X/eca/usage.jsonl`: see the branch [ledger.md](ledger.md).
 - `X/eca/steps/`: see the branch [events.md](events.md).
 

@@ -28,14 +28,14 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos which …` | Explains only, runs nothing; see "aos which" |
 | `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [shell.md](shell.md) |
 
-- For an unknown subcommand, print usage and exit with code 2.
+- For an unknown subcommand, print usage on stderr and exit with code 2.
 - `aos` provides no way for others to add subcommands.
 
 ### Its own output and exit code
 
 - Errors and notes that `aos` prints itself are always in English, on one line starting with `aos: `, on stderr.
 - Output from the program being run and the reply to a request go to stdout as usual.
-- Usage is printed for `aos -h`, `aos help`, and usage errors, with one subcommand per line.
+- Usage has one subcommand per line: on stdout for `aos -h` and `aos help`, on stderr for a usage error.
 
 | Exit code | When |
 |---|---|

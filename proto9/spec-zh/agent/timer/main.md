@@ -10,14 +10,14 @@
 
 ### 在哪收 timer 的請求
 
-收請求的路徑：`X agent timer <子指令>`、`X/agent timer <子指令>`。它的東西都放 `X/agent/timer/` 底下，名單怎麼存是實作。
+timer 的叫法是 `X agent timer <子指令>`（見 aos規範/base 的「字的順序」）。`X/agent` 收同樣的字、不帶開頭的 `agent`（`X/agent timer <子指令>`）；這是擺法，不是另一種叫法。它的東西都放 `X/agent/timer/` 底下，名單怎麼存是實作。
 
 ### timer proc
 
 agent 自己開一隻 proc 跑 timer，算 agent 自身的一部分；不是另一個根基，沒有自己的 `ctl`、`state`、log。
 
 - 不登記在 kernel：不在 `X/kernel/procs`，kernel 的 `ls` 看不到，kernel 的 start、sleep、wake、kill 也不管它。
-- 對上面兩個路徑發的請求都先到 agent，agent 轉給它、把收尾換成自己的，不等 agent 閒。它跟 agent 之間怎麼連是實作，其他路徑不保證。
+- 給 timer 的請求，發在 X 或 `X/agent` 的，都先到 agent，agent 轉給它、把收尾換成自己的，不等 agent 閒。它跟 agent 之間怎麼連是實作，其他路徑不保證。
 
 ## 接上 agent
 

@@ -6,6 +6,8 @@ This file contains the details of the branch "the aos command" of the base spec:
 
 ## Its own output and exit code
 
+- A usage error is `aos`'s own: a subcommand it does not know, or a missing X. Before the usage, one `aos: ` line on stderr says what is wrong.
+- A word after X that the called level does not know is not `aos`'s error. That level reports it on stdout, in its reply or in its own output, and `aos` passes that through with the exit code (see "help" in [call.md](../call.md)).
 - A refused part of `AOS_MTPP` (see "File names and lookup" in main) also gives exit code 2 and prints:
 
   ```

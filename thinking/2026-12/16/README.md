@@ -19,3 +19,4 @@
 | [eca-claude-1216](eca-claude-1216/README.md) | agent/eca/claude 子領域：Claude Code 當 eca 時的職責分工（記憶、壓縮、skill、hook、接續對話交 CLI；信、goal、timer 留 aos）；使用者照建議裁定 |
 | [iface-retire-1216](iface-retire-1216/README.md) | 舊 spec proto9/iface 退場：opus 盤點、webchat 與 iface-check 搬進 spec-new；舊夾之後整夾刪，等外面依賴處理好 |
 | [call-unify-1216](call-unify-1216/README.md) | 呼叫統一：一種正式叫法 aos req／exec <物件> <領域>… <動作>，help、返回碼 0/1/2/3、aos call 是簡化；argon 審過；proc 那幾列與程式待補 |
+| [spec-leftover-1216](spec-leftover-1216/README.md) | 規範尾巴：proc 的 help 與回 2、路徑只算擺法、iface/ 裝 spec-new 同名要寫路徑、stdout／stderr 分兩邊、指標檔回 ok |

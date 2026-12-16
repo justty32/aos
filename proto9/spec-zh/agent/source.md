@@ -25,7 +25,7 @@ S 必須能用 `kernel exec <S>` 起成一隻；起來的那隻合這份規範�
 - `S agent tools ls`、`S agent tools ls -j`、`S agent tools get <名字>`：預設的工具。
 - `S agent hook ls [-a]`、`S agent hook <事件> ls`：預設掛的 hook。
 
-這些都是跑 S（exec），argv 是後面的字：`S agent llm` 就是跑 S、argv 是 `agent llm`。只能看，沒有 set、add、rm。沒有的項目就印空。原始碼裡面怎麼擺不管。
+這些都是跑 S（exec），argv 是後面的字：`S agent llm` 就是跑 S、argv 是 `agent llm`。只能看，沒有 set、add、rm。沒有的項目就印空。原始碼裡面怎麼擺不管。`help` 也是這樣叫：`S help`、`S agent help` 印出那一級收什麼（見 aos規範/base 的「help」）。
 
 ## 資料夾裡的擺法
 

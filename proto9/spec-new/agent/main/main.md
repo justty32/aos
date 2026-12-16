@@ -59,7 +59,7 @@ If there are both rejected or failed messages (exit code 1) and a message stuck 
 
 ### Exit code tells success
 
-The exit code indicates success or failure. This is the same for running (exec), `.sock`, and `.in`/`.out` (see "Exit codes and frames" in aos-spec/base/req). On failure, stdout explains the reason in English, in any number of lines.
+The exit code indicates success or failure. This is the same for running (exec), `.sock`, and `.in`/`.out` (see "Exit codes and frames" in aos-spec/base/req). The codes 0, 1, 2, and 3 mean what "Common exit codes" in aos-spec/base says. On failure, stdout explains the reason in English, in any number of lines.
 
 - Exit code 3: this message (or request) was accepted but is not done yet; do not send it again. For anything about a message, the last line of stdout is the message's id; use `listen <id>` later to get the answer.
 - Any other non-zero code: it was not accepted or not done; you may send it again if you want.

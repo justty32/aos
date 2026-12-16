@@ -23,10 +23,9 @@ webchat: one web chat page (logged in in a browser, the kind a person types into
 
 ### Where W accepts requests
 
-- W: argv starts with `webchat`.
-- `W/webchat`: argv without the leading `webchat`.
+W is called with words that start with `webchat`: `W webchat <subcommand>` (see "Order of words" in aos-spec/base).
 
-W keeps all its own files under `W/webchat/` (see "Wrap the endpoint's top level" in aos-spec/base/req).
+W keeps all its own files under `W/webchat/` (see "Wrap the endpoint's top level" in aos-spec/base/req). That is layout, not a second way to call it: `W/webchat` takes the same words without the leading `webchat`, and specs and examples write `W webchat …`.
 
 ### W manages sending to the page
 
