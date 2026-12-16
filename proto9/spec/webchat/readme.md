@@ -2,7 +2,7 @@ This file is the aos webchat interface: a web chat page wrapped as a proc that c
 
 # webchat: webchat interface
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 A webchat proc wraps one web chat page: logged in in a browser, the kind a person types into by hand. A caller sends one message with `send` and gets the page's answer on stdout once the page has finished. The message goes to the conversation the caller's name currently uses, to a given one, or to a new one. Sends wait in a queue at the webchat proc. The earlier text of a conversation stays on the page's side. Conversations the webchat proc opens for programs, it deletes itself.
 

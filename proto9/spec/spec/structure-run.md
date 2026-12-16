@@ -1,4 +1,4 @@
-This file explains the runnable files of a spec in spec-new: what goes in `.exec`, `.iface`, and `.aosm`; concept, spec, implementation; what a checker's `ok` means; and what a spec folder is not for.
+This file explains the runnable files of a spec in spec: what goes in `.exec`, `.iface`, and `.aosm`; concept, spec, implementation; what a checker's `ok` means; and what a spec folder is not for.
 
 # structure: runnable files
 

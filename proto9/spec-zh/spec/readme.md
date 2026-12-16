@@ -1,10 +1,10 @@
-這份是 spec-new 裡的規範怎麼分、怎麼擺、怎麼寫：怎麼分見 main.md（四塊、先後順序），怎麼擺見 structure.md，怎麼寫見 writing.md。
+這份是 spec 裡的規範怎麼分、怎麼擺、怎麼寫：怎麼分見 main.md（四塊、先後順序），怎麼擺見 structure.md，怎麼寫見 writing.md。
 
 # spec：規範怎麼分、怎麼擺、怎麼寫
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
-寫或改 spec-new 裡的規範前要讀這幾份。這幾份是規則，自己不分四塊。
+寫或改 spec 裡的規範前要讀這幾份。這幾份是規則，自己不分四塊。
 
 ## 夾裡有什麼
 
@@ -16,4 +16,4 @@
 | [structure-impl.md](structure-impl.md) | 從 structure.md 拆出來的「實作檔」：什麼留在規範、什麼搬去 `impl.md`，`impl.md` 怎麼擺，標題搬走時原地留什麼，`impl/std/` 是什麼 |
 | [writing.md](writing.md) | 規範怎麼寫：用字、作業系統、不放的、版面（含由來、用到的詞）、連結、用詞 |
 
-會跑的：這棵樹沒有。檢查器在英文樹，是 `proto9/spec-new/spec/.exec`：`.exec <target> [--same-as <other>]` 判 `<target>` 這個夾是不是照這幾份擺的，`<other>` 是另一個語言那棵樹的同一個夾。用法、答法、查哪些寫在它開頭的說明裡。
+會跑的：這棵樹沒有。檢查器在英文樹，是 `proto9/spec/spec/.exec`：`.exec <target> [--same-as <other>]` 判 `<target>` 這個夾是不是照這幾份擺的，`<other>` 是另一個語言那棵樹的同一個夾。用法、答法、查哪些寫在它開頭的說明裡。

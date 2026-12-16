@@ -1,4 +1,4 @@
-這份是 spec-new 裡規範的「實作檔」怎麼擺：什麼留在規範、什麼搬去 `impl.md`，`impl.md` 怎麼擺，標題搬走時原地留什麼，`impl/std/` 是什麼。
+這份是 spec 裡規範的「實作檔」怎麼擺：什麼留在規範、什麼搬去 `impl.md`，`impl.md` 怎麼擺，標題搬走時原地留什麼，`impl/std/` 是什麼。
 
 # structure：實作檔
 

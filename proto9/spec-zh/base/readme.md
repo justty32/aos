@@ -2,7 +2,7 @@
 
 # base：基礎通用規範
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是物件。基礎操作有七個，六個取自 9P，加上 exec。資料夾可以替某個操作放一支程式，叫 metatable。物件、七個基礎操作、metatable 怎麼找，合起來叫 aoslua。`.aosm` 是保留字。`AOS_HOME` 是裝好的 aos 所在的資料夾。
 

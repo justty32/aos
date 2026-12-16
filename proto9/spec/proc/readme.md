@@ -2,7 +2,7 @@ This file is the aos proc spec: the calls every running thing (runtime instance)
 
 # proc: proc spec
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 A proc is a runtime instance. It answers `ctl stop` (stop itself) and `state` (its current state); a proc that accepts requests also accepts the two requests `state` and `log`. Before stopping, it answers its pending calls. The names `ctl` and `state` belong to this spec; other domains add nothing to them.
 

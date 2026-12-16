@@ -1,4 +1,4 @@
-This file explains the implementation files of a spec in spec-new: what stays in the spec and what goes to `impl.md`, how `impl.md` is laid out, what is left behind when a heading moves, and what `impl/std/` is.
+This file explains the implementation files of a spec in spec: what stays in the spec and what goes to `impl.md`, how `impl.md` is laid out, what is left behind when a heading moves, and what `impl/std/` is.
 
 # structure: implementation files
 

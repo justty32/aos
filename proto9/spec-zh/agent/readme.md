@@ -2,7 +2,7 @@
 
 # agent：agent 規範
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 agent 的領域名是 `agent`。一隻跑著的 agent 是一個 proc，收 `X agent …` 的請求：`say`、`ask`、`listen`、`chat` 交話與拿回答，`ctl`、`status` 控制與看狀態，`history`、`system` 看與改對話，`llm`、`tools` 設模型與工具。被 kernel 再起時接著本體裡的東西。
 

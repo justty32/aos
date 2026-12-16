@@ -1,4 +1,4 @@
-This file explains how the specs in spec-new are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, headings and topics. Runnable files are in structure-run.md; implementation files are in structure-impl.md.
+This file explains how the specs in spec are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, headings and topics. Runnable files are in structure-run.md; implementation files are in structure-impl.md.
 
 # structure: how specs are laid out
 

@@ -1,10 +1,10 @@
-This file explains how the specs in spec-new are split, laid out, and written: splitting in main.md (the four blocks and their order), layout in structure.md, and writing in writing.md.
+This file explains how the specs in spec are split, laid out, and written: splitting in main.md (the four blocks and their order), layout in structure.md, and writing in writing.md.
 
 # spec: how specs are split, laid out, and written
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
-Read these files before writing or changing a spec in spec-new. These files are rules; they are not themselves split into the four blocks.
+Read these files before writing or changing a spec in spec. These files are rules; they are not themselves split into the four blocks.
 
 ## Contents
 

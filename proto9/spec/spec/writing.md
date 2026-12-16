@@ -1,4 +1,4 @@
-This file explains how the specs in spec-new are written: wording, operating systems, what to leave out, layout (with why and terms used), links, and word choice.
+This file explains how the specs in spec are written: wording, operating systems, what to leave out, layout (with why and terms used), links, and word choice.
 
 # writing: how specs are written
 

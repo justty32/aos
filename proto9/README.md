@@ -9,7 +9,7 @@ proto9＝照 `iface/` 規範做的 aos 第九版：規範、照規範的原型�
 | 東西 | 是什麼 |
 |---|---|
 | [iface/](iface/README.md) | 現行規範全文：一個介面一夾，第一層是節點會符合的介面，其餘在 `other/`；裝好的樹裡是 `$AOS_HOME/iface/` |
-| [spec/](spec/README.md) | 舊規範夾，只剩入口（使用者對規範說的原話 12-16 搬到 [thinking/quotes/aos-原話/](../thinking/quotes/aos-原話/README.md)，他定了什麼的各階段總結搬到 [thinking/quotes/aos-濃縮版原話/](../thinking/quotes/aos-濃縮版原話/README.md)）；舊的介面細則 `spec/iface.md` 12-10 進了 [archive/spec/](archive/spec/iface.md) |
+| [spec/](spec/readme.md) | 現行規範（英文正本，12-16 由 spec-new 改名、換掉舊夾）；中文版在 [spec-zh/](spec-zh/readme.md)。使用者對規範說的原話在 [thinking/quotes/](../thinking/quotes/aos-原話/README.md) |
 | [experiments/agent-1207/](experiments/agent-1207/README.md) | 照規範 tag `spec-1209` 做的 agent 原型：kernel、agent、llm kernel、eca、aos mcp |
 | [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身與 wca 在 agent-1207） |
 | [install/](install/README.md) | 安裝程式：把 agent-1207、工具包照 `iface/other/home/` 抄成一棵 `$AOS_HOME` |

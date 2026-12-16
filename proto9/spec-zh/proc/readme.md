@@ -2,7 +2,7 @@
 
 # proc：proc 規範
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 一隻 proc 是一個執行期本體。它答 `ctl stop`（讓自己停）與 `state`（現在的狀態）；收請求的 proc 還要收 `state` 與 `log` 兩個請求。停之前要先回完手上的呼叫。`ctl` 與 `state` 這兩個名字歸這份管，別的領域不往裡面加東西。
 

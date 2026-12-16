@@ -2,7 +2,7 @@ This file is the aos llm interface: how stdin, stdout, and the exit code are wri
 
 # llm: llm interface
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 An llm is something that takes stdin and returns stdout and an exit code per this spec. It can be a program, or it can accept requests. The caller gives the system prompt, the history, and the tools on stdin; the llm returns one reply on stdout. Exit code 0 means it replied; 3 means it took the call but has no answer yet. A message in the history can carry images; if they cannot reach the model, the whole call is not asked.
 

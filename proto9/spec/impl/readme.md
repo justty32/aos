@@ -2,7 +2,7 @@ This file is the entry of the implementation spec: how the code that implements 
 
 # impl: how implementation code is structured
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 The other specs say what a program must do. This one says how its code is arranged: which files there are, how big they may get, how they are named, how failures are reported, what a program may depend on, and what is checked before a change is handed in.
 

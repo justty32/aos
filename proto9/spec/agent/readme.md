@@ -2,7 +2,7 @@ This file is the aos agent spec: how a running agent converses, is controlled, a
 
 # agent: agent spec
 
-← [spec-new](../readme.md)
+← [spec](../readme.md)
 
 The agent domain name is `agent`. A running agent is a proc and accepts `X agent …` requests: `say`, `ask`, `listen`, `chat` to send messages and get answers; `ctl`, `status` to control it and see its state; `history`, `system` to see and change the conversation; `llm`, `tools` to set the model and tools. When a kernel starts it again, it carries on from the instance.
 

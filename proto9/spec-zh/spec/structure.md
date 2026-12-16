@@ -1,4 +1,4 @@
-這份是 spec-new 裡的規範怎麼擺：支線與細項放哪、檔名與大小、什麼時候拆檔與變成夾，與入口、標題與大題的規矩。會跑的在 structure-run.md，實作檔在 structure-impl.md。
+這份是 spec 裡的規範怎麼擺：支線與細項放哪、檔名與大小、什麼時候拆檔與變成夾，與入口、標題與大題的規矩。會跑的在 structure-run.md，實作檔在 structure-impl.md。
 
 # structure：規範怎麼擺
 

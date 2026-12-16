@@ -1,8 +1,8 @@
-This folder (spec-new) holds the new specs: spec/ covers how specs are split, laid out, and written; base (with iface, req, ext, hook, home under it) proc (with kernel, ns under it), llm, webchat, and agent are here.
+This folder (spec) holds the new specs: spec/ covers how specs are split, laid out, and written; base (with iface, req, ext, hook, home under it) proc (with kernel, ns under it), llm, webchat, and agent are here.
 
-# spec-new
+# spec
 
-Version: 0.1.0. All of spec-new shares one version. Individual specs do not state their own version or which version of another spec they need.
+Version: 0.1.0. All of spec shares one version. Individual specs do not state their own version or which version of another spec they need.
 
 This English version is the master. The Chinese version is `proto9/spec-zh` and follows this one.
 
