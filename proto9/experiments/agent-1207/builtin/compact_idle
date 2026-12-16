@@ -1,0 +1,16 @@
+#!/bin/sh
+# compact_idle: a "done" notify hook (agent compact spec "No automatic compacting": shipped as sugar, not hung by default).
+# Each done (re)sets one timer on X, named compact-idle, that calls "X agent compact" after IDLE (X/agent/compact_idle, one
+# line, a timer duration like 3600 or 1h; 1h when there is none): an agent idle that long compacts, so the next call does not
+# pay for a long conversation whose prompt cache has expired. A new round before then ends in done again and moves the timer.
+X=$(python3 -c 'import json, sys
+try:
+    print(json.load(sys.stdin).get("agent") or "")
+except Exception:
+    pass')
+[ -n "$X" ] || exit 0
+E=$(dirname "$(dirname "$(realpath "$0")")")
+AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+IDLE=$(head -n 1 "$X/agent/compact_idle" 2>/dev/null); [ -n "$IDLE" ] || IDLE=1h
+"$AOS" req "$X" agent timer rm compact-idle </dev/null >/dev/null 2>&1
+exec "$AOS" req "$X" agent timer add --name compact-idle --after "$IDLE" -t 600 -- "$AOS" req "$X" agent compact </dev/null >/dev/null
