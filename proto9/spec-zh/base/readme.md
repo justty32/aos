@@ -25,6 +25,6 @@ aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是�
 | 子領域 | [ext/](ext/readme.md) | 擴充通用規範：跑著的東西每一級帶了哪些領域或擴充，怎麼看、帶上、拿掉 |
 | 子領域 | [hook/](hook/readme.md) | hook 介面：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋 |
 | 子領域 | [home/](home/readme.md) | 安裝佈局：`$AOS_HOME` 裡各夾放什麼、怎麼安裝與換版 |
-| 實作 | [impl.md](impl.md) | 規範不要求：出廠的 `aos help` 等回答等多久 |
+| 實作 | [impl.md](impl.md) | 規範不要求：出廠的 `aos help` 等回答等多久；出廠的 `aos cost` 怎麼跑 `.cost` 程式 |
 
 會跑的：沒有；實作在夾外，是 `proto9/aos/` 的 aos 指令。

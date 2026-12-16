@@ -54,7 +54,7 @@ A read-only call:
 
 - Makes no externally visible changes: it starts or stops nothing, accepts no message, calls no llm, changes no setting, and writes none of the other side's data.
 - Returns immediately without waiting for anyone else to act.
-- Gives the same result when repeated.
+- Gives the same result when called again, if nothing else changed in between.
 
 The other side running a program or touching its own scratch files to answer does not count as a change.
 

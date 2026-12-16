@@ -34,7 +34,7 @@ wca 的 llm（`X agent llm` 印的那個）是一支 webchat 轉接（webchat-ll
 
 - 每次都用用完就丟的送法（`send --throwaway`）、整段貼，不接著誰。
 - 答完那一段由 W 刪掉；轉接帶 `--keep` 的才留（照 `send --throwaway --keep`）。
-- 這是可以用的另一種做法，不是 wca 主要的；這樣用的 agent 不算 wca。
+- 這是可以用的另一種做法，不是 wca 主要的。這樣用的 agent 通常不宣告 wca；宣告了還是算 wca，只是那些功能對它不能用。
 
 ## 工具
 

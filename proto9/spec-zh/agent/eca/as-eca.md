@@ -8,7 +8,7 @@
 
 ## 哪一隻是 eca
 
-一隻 agent 的 X 這一級帶 eca。算不算 eca 由它自己宣告：清單寫了 eca 就算，沒寫就不算。不檢查 llm（`X agent llm` 印的那個）是不是 CLI 轉接；不是的話 eca 的功能可能用不了，風險自己承擔（見 aos規範/agent 的「X 這一級能帶上、拿掉的」）。
+一隻 agent 的 X 這一級帶 eca。算不算 eca 由它自己宣告：清單寫了 eca 就算，沒寫就不算。收不收 `X eca …` 看宣告；真的有沒有 eca 領域，還是以實際為準（見 aos規範/base 的「物件具備領域」）。不檢查 llm（`X agent llm` 印的那個）是不是 CLI 轉接；不是的話 eca 的功能可能用不了，風險自己承擔（見 aos規範/agent 的「X 這一級能帶上、拿掉的」）。
 
 - 要它起來就是 eca，就把 eca 寫進原始碼夾的最上層清單（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），跟 agent 同一套。
 - 跑著時也可以 `X ext add eca`、`X ext rm eca`。

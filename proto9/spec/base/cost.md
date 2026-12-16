@@ -89,7 +89,7 @@ Run an executable `.cost` with the queried words as argv. It answers on stdout.
 
 - With words, print lines per "The cost lines" and return 0; the first field contains the words covered by the answer. If nothing is declared, print nothing and return 1.
 - Without words, output is up to the program. It should print all declarations in the same line format.
-- Only answer: change nothing, start nothing, spend nothing, do not wait for stdin, and finish quickly.
+- Only answer: change nothing, start nothing, spend nothing, do not wait for stdin, and finish quickly. Spending nothing means no managing party's reading goes up because of it: for example, it calls no llm and sends no paid request.
 - Run as a metatable per "Who runs the metatable program": on the querying side, with its env, cwd, and permissions. `AOS_OBJ` is X; `AOS_OP` is `cost`.
 - The querying side need not wait indefinitely. Giving up counts as X declaring nothing.
 

@@ -36,9 +36,9 @@ Keep C's files under `C/iface/` (see "Wrap the endpoint's top level" in aos-spec
 
 `check [-t|--timeout S] <interface> <target>`: judge whether target matches `<interface>`.
 
-- `<interface>` is object A, judged by the five rules of aos-spec/base/iface. Its entries follow that spec (executable file A itself, `A/.iface`, or `A/.exec`); `.sock` and `.in` / `.out` cannot be entries.
+- An `<interface>` given as a path is object A, judged by the five rules of aos-spec/base/iface. Its entries follow that spec (executable file A itself, `A/.iface`, or `A/.exec`); `.sock` and `.in` / `.out` cannot be entries.
 - An executable entry given only `help` instead of a target prints its usage without judging (see "What is not called with words" in aos-spec/base). C always passes an absolute target path, avoiding confusion with that word.
-- `<interface>` and `<target>` accept only absolute paths (per "How absolute paths are recognized" in aos-spec/proc). For C accepting requests, relative paths would resolve against C's cwd (see "Only argv and stdin go with a request" in aos-spec/base/req).
+- `<interface>` is an absolute path, or a name listed by `kind ls` (see [main-kind.md](main-kind.md)). `<target>` accepts only an absolute path. Absolute paths are recognized per "How absolute paths are recognized" in aos-spec/proc. For C accepting requests, relative paths would resolve against C's cwd (see "Only argv and stdin go with a request" in aos-spec/base/req).
 - Implementations may add arguments and modifiers, for example `--run=no` to compare layouts without running interface-side programs. Explain all additions.
 
 ### The answer

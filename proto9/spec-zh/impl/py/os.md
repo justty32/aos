@@ -31,7 +31,7 @@ unix 上的人連指標檔，做法跟 Windows 上一樣。連上之後把 timeo
 
 | 做什麼 | 在 unix 上 | 在 Windows 上 |
 |---|---|---|
-| 檔是不是可執行檔 | `os.access(path, os.X_OK)` | 讀開頭兩個 byte 看是不是 `#!`：`os.access(path, os.X_OK)` 對每個檔都是真 |
+| 檔是不是可執行檔 | `os.access(path, os.X_OK)` | 讀開頭兩個 byte 看是不是 `#!`，或副檔名在不在 `PATHEXT` 裡（系統自己起得來的檔）：`os.access(path, os.X_OK)` 對每個檔都是真 |
 | 跑 `#!` 的檔 | 系統自己讀 `#!` | 自己讀 `#!` 那一行，用 `subprocess` 起它指的程式；系統不肯直接跑這個檔（WinError 193） |
 | 交給一支程式 | `os.execv` | `subprocess.run`，再回它的返回碼 |
 | `bin/` 裡的指令 | 連到入口的連結，或入口本身 | `<名字>.cmd`，一行，用 python 跑入口 |

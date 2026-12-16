@@ -43,7 +43,7 @@ CLI 回錯、到了 llm 的上限、這個版本不收這個指令：照「compa
 
 ## 自動壓交給 CLI
 
-帶了 `compact` 的，什麼時候壓由 CLI 自己看。出廠那支自動壓的 hook（見「不做自動壓」）遇到帶了 `compact` 的 agent 不叫 compact。
+帶了 `compact` 的，什麼時候壓由 CLI 自己看。出廠那支自動壓的 hook（見「不做自動壓」）遇到帶了 claude 這一級 `compact` 項的 agent 不叫 compact。
 
 ## 壓完要補的
 

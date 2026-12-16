@@ -31,7 +31,7 @@ unix callers connect to pointer files the same way as Windows callers. After con
 
 | Job | On unix | On Windows |
 |---|---|---|
-| Check executability | `os.access(path, os.X_OK)` | Check the first two bytes for `#!`; `os.access(path, os.X_OK)` is true for every file |
+| Check executability | `os.access(path, os.X_OK)` | Check the first two bytes for `#!`, or whether the extension is in `PATHEXT` (the system starts such a file itself); `os.access(path, os.X_OK)` is true for every file |
 | Run a `#!` file | The system reads `#!` | Read the `#!` line and start its program with `subprocess`; the system rejects the file itself (WinError 193) |
 | Hand over to a program | `os.execv` | `subprocess.run`, then return its exit code |
 | A command in `bin/` | A link to the entry, or the entry itself | `<name>.cmd`, one line running the entry with python |

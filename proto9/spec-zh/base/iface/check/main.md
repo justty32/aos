@@ -36,9 +36,9 @@ C 自己的檔都放 `C/iface/` 底下（見 aos規範/base/req 的「根基的�
 
 `check [-t|--timeout S] <介面> <target>`：判 target 合不合 `<介面>`。
 
-- `<介面>` 是一個物件 A：C 照 aos規範/base/iface 的五條判。A 的入口照那份規範（可執行檔：A 本身、`A/.iface`、`A/.exec`）；`.sock`、`.in`／`.out` 不當入口認。
+- 給路徑的 `<介面>` 是一個物件 A：C 照 aos規範/base/iface 的五條判。A 的入口照那份規範（可執行檔：A 本身、`A/.iface`、`A/.exec`）；`.sock`、`.in`／`.out` 不當入口認。
 - 可執行檔的入口只拿到 `help` 這一個字、沒有 target 時，印出它怎麼叫，不做判斷（見 aos規範/base 的「不帶字叫的」）。C 給 target 一律給絕對路徑，所以 target 不會被當成這個字。
-- `<介面>`、`<target>` 只收絕對路徑（照 aos規範/proc 的「絕對路徑怎麼認」認）。C 可能是收請求的，相對路徑會照 C 的 cwd 算（見 aos規範/base/req 的「請求過去的只有 argv 與 stdin」）。
+- `<介面>` 是絕對路徑，或是 `kind ls` 列出的一個名字（見 [main-kind.md](main-kind.md)）。`<target>` 只收絕對路徑。絕對路徑照 aos規範/proc 的「絕對路徑怎麼認」認。C 可能是收請求的，相對路徑會照 C 的 cwd 算（見 aos規範/base/req 的「請求過去的只有 argv 與 stdin」）。
 - 實作可以自己加參數與修正，例如 `--run=no`：只比佈局，介面那邊什麼都不執行。加的要說明。
 
 ### 答法

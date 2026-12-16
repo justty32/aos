@@ -34,7 +34,7 @@ Without `AOS_AGENT_SELF` (no llm-self extension, the source's one-shot `agent as
 
 - Always use the throwaway way (`send --throwaway`) and paste everything; do not continue any existing conversation.
 - W deletes the conversation after the answer. Keep it only if the adapter has `--keep` (as with `send --throwaway --keep`).
-- This is another usable approach, not wca's main one; an agent used this way is not a wca.
+- This is another usable approach, not wca's main one. An agent used this way usually does not declare wca. If it does, it still counts as a wca, but those features do not work for it.
 
 ## Tools
 

@@ -8,7 +8,7 @@ This file is the "as-eca" branch of the eca spec: declaring eca at level X, its 
 
 ## Which agent is an eca
 
-An agent carries eca at level X by declaration: it is an eca if its list names eca, and not otherwise. Nobody checks whether its llm (printed by `X agent llm`) is a CLI adapter. If not, eca features may fail; the agent bears that risk (see "What X's level can add and remove" in aos-spec/agent).
+An agent carries eca at level X by declaration: it is an eca if its list names eca, and not otherwise. The declaration decides whether `X eca …` is accepted; whether X really has the eca domain still follows its actual behavior (see "Objects have domains" in aos-spec/base). Nobody checks whether its llm (printed by `X agent llm`) is a CLI adapter. If not, eca features may fail; the agent bears that risk (see "What X's level can add and remove" in aos-spec/agent).
 
 - To start as an eca, list eca in the source folder's top-level list (see "What to write in the source folder" in aos-spec/base/ext), just as for agent.
 - While running, `X ext add eca` and `X ext rm eca` are also allowed.

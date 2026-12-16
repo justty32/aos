@@ -15,3 +15,7 @@
 | 10 | proc/ns/kernel | P 外全藏，又准列別隻本體裡的檔 | 開頭補例外 |
 | 11 | agent/wca | 沒 AOS_AGENT_SELF 不算 wca vs 看宣告 | 宣告了仍算，只是用不了 |
 | 12 | agent/source | 領域看實際 vs eca／wca 看宣告 | 宣告決定收不收，具備與否照實際 |
+
+## 裁定（12-16 使用者「全照建議改」）
+
+九條都照上表建議改進兩棵樹；另把 #13 中文補成「claude 這一級 `compact` 項」。aos cost 的實作細節（等 2 秒、回 1 丟 stdout、起不來 126、NaN／無限大不擋、AOS_OBJ 絕對路徑）寫進 base/impl.md「aos cost in the standard implementation」。

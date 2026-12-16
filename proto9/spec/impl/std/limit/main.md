@@ -57,7 +57,8 @@ Store limits in `R/D/limits.json` as a JSON array, one object per limit.
 Judge calls one at a time in arrival order. Use only limits, readings, call words, and time. Ask no model and use no randomness: identical inputs give identical outcomes.
 
 - Check every limit. If any limit over its `max` specifies `refuse`, block the call. Otherwise, if any specifies `wait`, wait. `warn` only logs a line.
-- Held readings allow `wait` or `refuse`. Used readings allow `refuse`, not `wait`: usage does not return until the window changes. Per-call readings allow `refuse`.
+- A used reading is over when its measured value is over `max`. A held or per-call reading is over when its value including this call is over `max`; exactly `max` is allowed.
+- The blocking action depends on the kind. Held readings allow `wait` or `refuse`. Used readings allow `refuse`, not `wait`: usage does not return until the window changes. Per-call readings allow `refuse`. Any kind allows `warn`.
 - Block using measured numbers, not estimated future usage.
 
 ## Blocked by a limit
