@@ -9,12 +9,12 @@ aos = **「資料夾＝程式」的 AI agent 體系**，現在的開發都在 **
 **先知道 aos 體系，再讀本 repo 的規矩，兩邊都走 aos index**（使用者 11-13 晚：「寫進AGENT.md，跟他說要先知道aos體系(給他知識庫連結)，然後去讀一些規矩，並引導他看到common/user那塊，並且是走aos index這條，這算是引入了wf這套公共知識庫這樣。」）：
 
 1. **aos 體系**：讀知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`（八個詞、五條規則）；其餘用 aos 工具 `index_view` 看 `$AOS_HOME/knowledge/aos`，一行一項「名 TAB 一句話」，要哪項再 `json_get`（proto8 是 PATH 上的指令；aos9 的 agent 是 MCP 工具 `index_view`、`json_get`、`mail_ls` 等，見活樹 home 裡的 `doc/agent.md`、`tool/base/`；家機 PATH 上兩代都沒有這些指令；12-12 對齊現況，第 438 段）。`$AOS_HOME` 底下沒有 `knowledge/`（例如跑在 proto9 的 home 裡）時，改讀 repo 裡的 `proto8/knowledge/aos/_description.md`，其餘項目直接看 `proto8/knowledge/aos/` 那個夾。
-2. **本 repo 的規矩**：把 `wf/` 當成一套公共知識庫，從 [wf/WORKFLOWS.md](wf/WORKFLOWS.md) 與各夾的 README 往下走（`wf/…` 是 repo 根相對路徑；repo 裡的 `_index.json` 12-14 晚全刪，`index_view` 在 repo 裡沒有東西可看，使用者 12-14 晚「整套都拿掉，_index.json 全刪」）——`wf/workflows/` 底下是各工作流與共用區；`common` 那格是使用者偏好與慣例所在（code map 11-13 搬到 `wf/knowledge/code-map.json`），`common/` 沒有自己的 index，直接讀 **`wf/workflows/common/user.md`**（這位使用者的偏好與確認邊界，每個 session 都要先讀）與 `common/conventions.md`（碰原始碼才讀）。其餘照下面各條的連結讀。
+2. **本 repo 的規矩**：把 `wf/` 當成一套公共知識庫，從 [wf/WORKFLOWS.md](wf/WORKFLOWS.md) 與各夾的 README 往下走（`wf/…` 是 repo 根相對路徑；repo 裡的 `_index.json` 12-14 晚全刪，`index_view` 在 repo 裡沒有東西可看，使用者 12-14 晚「整套都拿掉，_index.json 全刪」）——`wf/workflows/` 底下是各工作流與共用區；`common` 那格是使用者偏好與慣例所在，`common/` 沒有自己的 index，直接讀 **`wf/workflows/common/user.md`**（這位使用者的偏好與確認邊界，每個 session 都要先讀）與 `common/conventions.md`（碰原始碼才讀）。其餘照下面各條的連結讀。
 
 - 每個 session 先掃三軸：信（樹內 `mailbox_peek`（proto8；aos9 用 MCP 工具 `mail_ls`，殼裡 `aos req <自己的根> agent mail ls`）、樹外 `ls wf/inbox/*.md`；有信先讀，見 [inbox](wf/workflows/inbox.json)）→ [wf/progress.json](wf/progress.json)（open 進度；等使用者的條目 status 寫「等使用者」，新題他在畫面上就當場問、不在就記在進度檔「等使用者」（他的信箱 `~/aos9/run/user/kernel/procs/main` 12-16 起沒有了，使用者「以後再說」；原本是由窗口 main/main、alt/main 寄信過去，使用者專區 12-12 退場，第 439 段；只有兩個窗口可以寄，第 440 段）；使用者 11-18 選項框「併進進度檔後退場 (Recommended)」，`WAIT_USER.md` 退場）。兩份都只列 open，空就跳過。第三軸是 **[`wf/user/`](wf/user/)＝使用者本人的專屬區**（人的地盤：agent 只讀、叫了才寫，裡面的檔使用者隨時會改名或刪，別處不連到裡面的單一檔）：`git status --short -- wf/user` 加 `git log --name-only <上次讀到的 commit>..HEAD -- wf/user`，有新的就讀，讀到哪記在自己地盤的 `user-seen.json`；壓縮後 `compact_reload.sh` 會再印一次檔名（使用者 11-22「剩下都按照推薦」，第 4 題 b；規矩全文在那個夾的 README）。
 - **使用者要你動手做某件事** → **[wf/WORKFLOWS.md](wf/WORKFLOWS.md)**：依意圖派發到對應工作流，再讀該工作流入口。
 - **想看專案長怎樣** → 本檔第一段與 [proto9/README](proto9/README.md)、[proto8/README](proto8/README.md)；`wf/` 頂層一覽直接看那個夾（`wf/INDEX.md` 11-17 退場，使用者 11-17 待裁網頁 wf-8 a；`wf/_index.json` 12-14 晚隨 index 整套刪掉）。
-- **碰原始碼前** → 慣例與 code map：[conventions](wf/workflows/common/conventions.md)、code map＝[`wf/knowledge/code-map.json`](wf/knowledge/code-map.json)（用 `json_get` 讀；哪個夾負責什麼、逐檔表在 `wf/knowledge/code-map/proto8/<頂層夾>.json` 的 `tree`，改東西之前先看；proto9 還沒有 code map）；環境與指令 → [dev-env](wf/workflows/dev-env.md)。
+- **碰原始碼前** → 慣例：[conventions](wf/workflows/common/conventions.md)（哪個夾負責什麼看各夾的 README 與檔頭那一句；proto9 的規範夾本身就是地圖）；環境與指令 → [dev-env](wf/workflows/dev-env.md)。
 - **被派出去的 agent**（簡單工作與雜活除外）→ 先讀知識庫入口，再讀 [規矩卡](wf/workflows/common/rules-card.md)（規矩的濃縮，原文為準；使用者 11-17 待裁網頁 wf-6 a）；碰原始碼再讀 conventions，當線隊長再讀下一條。
 - **被派來當一條線、或要派隊員／交 commit／回報** → 先讀短卡 [dispatch/aos-teams](wf/workflows/dispatch/aos-teams.md)（現行隊形與流程，細節再進 07）。
 - **要開 agent 團隊、決定各層派哪級模型** → [team-model](wf/workflows/team-model.md)。
@@ -41,7 +41,7 @@ AGENTS.md（本檔，最頂）→ wf/WORKFLOWS.md → 各工作流入口 → 工
   4. 各工作流的**具體流程在它自己的入口檔**，不在頂層。
   5. **大方向是使用者的，我不代替他思考**：產品構想與路線由使用者自己打磨。我在他已定好的路上做兩件事——**挖邊緣狀況**（執行失敗、各種失敗、延遲…他沒想到的狀態）與**快速做原型讓他試**。發現攤給他、由他判斷，不拿另一套大方向去取代他的。
   6. **條列走資料檔、導航留 md**：給 AI 消化的同質記錄表 >1 KB 存 `.json`／`.csv`（契約 `wf-table/1`，見 [data-files](wf/workflows/common/data-files.md)），用 `wf/tools/tabledb.py` 讀寫、不整份讀進 context；給人點的導航連結表留 md。**新寫的文件預設寫 `.md`；具體要用 `.md` 還是 `.json` 都可以，這條的門檻是建議、不做檢查**（使用者 11-21 晚「以後我覺得可以是新寫的就預設寫.md，然後再去用index json做骨架，當然，具體要用.md還是.json都可以」；「index json 當骨架」那半 12-14 晚隨 `_index.json` 全刪拿掉）。
-- **[wf/STRUCTURE.md](wf/STRUCTURE.md) 是被動參考**（分層原則、膨脹即拆、四級成長、archive 規則）——**只在你要重構／整理結構時才取用**，不貫穿日常每個動作。只在**碰原始碼**時適用的**程式碼慣例 + code map 維護鏈**在 [wf/workflows/common/conventions.md](wf/workflows/common/conventions.md)。
+- **[wf/STRUCTURE.md](wf/STRUCTURE.md) 是被動參考**（分層原則、膨脹即拆、四級成長、archive 規則）——**只在你要重構／整理結構時才取用**，不貫穿日常每個動作。只在**碰原始碼**時適用的**程式碼慣例**在 [wf/workflows/common/conventions.md](wf/workflows/common/conventions.md)。
 
 ## 開發環境
 

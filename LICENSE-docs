@@ -2,6 +2,8 @@ Documentation license
 
 The website in docs/ (the GitHub Pages site) is licensed under the
 Creative Commons Attribution 4.0 International License (CC BY 4.0).
+docs/ has been removed from the repository; this license still applies to
+its versions in the git history.
 
 Copyright (c) 2026 justty32
 

@@ -1,4 +1,4 @@
-# 規矩卡：被派出去的 agent 在這個 repo 做事要守的規矩（濃縮版；原訂 8 KB 內，12-12 瘦身後約 9.3 KB，12-16 對齊現況後約 10.1 KB）
+# 規矩卡：被派出去的 agent 在這個 repo 做事要守的規矩（濃縮版；12 KB 內）
 
 ← [AGENTS.md](../../../AGENTS.md)｜[user.md](user.md)
 
@@ -21,12 +21,12 @@
 - **直接做、不用問**：改 `wf/` 文件、跑唯讀指令、build、開子 agent 隊、做原型讓他試。
 - **一定先問**：push、刪檔、開新工作；方向性裁決（擺選項與後果，他拍板）。
 - **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）（`index_check` 12-14 晚隨 `_index.json` 刪掉；連結檢查器 12-14 刪了，第 680 段）。
-- **問他的題目**：他在畫面上就當場用選項框問；不在就記 `wf/progress.json`「等使用者」（原本寄到他的信箱 `~/aos9/run/user/kernel/procs/main`，**12-16 起兩台都沒有信箱**，使用者「以後再說」；使用者專區 12-12 退場，第 439 段）。原本**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段；寄法原本在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`，12-16 隨 persist 不在了）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
+- **問他的題目**：他在畫面上就當場用選項框問；不在就記 `wf/progress.json`「等使用者」（原本寄到他的信箱 `~/aos9/run/user/kernel/procs/main`，**12-16 起兩台都沒有信箱**，使用者「以後再說」；使用者專區 12-12 退場，第 439 段）。原本**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
 - **`wf/user/` 是使用者的地盤**（11-22）：只讀、叫了才寫，代寫要標記；裡面的檔他隨時會改名或刪，別處不連到裡面的單一檔，引用就抄原文、註明日期與檔名（[user.md](user.md)「wf/user」那列）。
 - **他沒回答的邊緣狀況**：不追問、不列待辦。
 - **proto8 一律當成沒有舊版**：不寫遷移、不做舊格式相容、不留舊名提示。
 - **不寫 Claude Code 自動記憶**：值得留的寫進 `wf/` 對應的檔。
-- **子 agent 模型**：普通工作 opus、簡單與雜活 sonnet、高難度規劃 fable；改寫使用者的概念／規範條文不派 sonnet。派線流程、codex 的對應與原話在 [aos-teams](../dispatch/aos-teams.md) 與 [user.md](user.md)；公司的職務活原本照 帽子 `~/aos9/persist/company/handbook/hats/README.md` 派（12-16 隨 persist 不在了）。
+- **子 agent 模型**：普通工作 opus、簡單與雜活 sonnet、高難度規劃 fable；改寫使用者的概念／規範條文不派 sonnet。派線流程、codex 的對應與原話在 [aos-teams](../dispatch/aos-teams.md) 與 [user.md](user.md)。
 - **需求不清時先發想**，不急著出計劃、架構、待裁題（[user/03](user/03-討論紀錄與規劃.md#需求不清時先發想不急著規劃2026-11-14-定)）。
 - **arknights 凍結到至少 2026-12-14**：不開線、不碰 `~/code/playground-ak5`。
 - **額度緊時**停下、告訴使用者，不自己換帳號。
@@ -37,11 +37,11 @@
 
 ## 活樹旁九條硬規則（[06](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#任務書必貼的硬規則)，全文照貼進任務書；純改文件的線貼第 1、7 條）
 
-1. 活樹不碰（不寫、不下令、不寄信）：活樹那個夾（兩台都是 `~/aos`，公司 12-16 起）——`run`（跑著的 kernel 與底下的 agent）、`home`（與還沒刪的 `home-<日期>`、`home-backup`）、`persist`（12-16 起沒有；有的話任務書點名的帳檔除外）、`mnt`（與 `mnt.ctl`）；proto8 那一代的 `.stack`、`wf/tree/`、`~/aos-home`、`~/aos-home.old-1122/`（家機這兩個已不在，公司那台沒查）。 例外（第 440、441 段）：戴財務帽量額度時，可以用 `eca-usage` 對任務書點名的那隻閒著的 eca 畫面下 `/usage`，別的不做。
+1. 活樹不碰（不寫、不下令、不寄信）：活樹那個夾（兩台都是 `~/aos`，公司 12-16 起）——`run`（跑著的 kernel 與底下的 agent）、`home`（與還沒刪的 `home-<日期>`、`home-backup`）、`persist`（12-16 起沒有；有的話任務書點名的帳檔除外）、`mnt`（與 `mnt.ctl`）；proto8 那一代的 `.stack`、`wf/tree/`、`~/aos-home`、`~/aos-home.old-1122/`（家機這兩個已不在，公司那台沒查）。 例外（第 440、441 段）：量額度時，可以用 `eca-usage` 對任務書點名的那隻閒著的 eca 畫面下 `/usage`，別的不做。
 2. 先清環境：aos 指令與測試一律經 bash 腳本 unset 所有 `AOS_*`。
 3. 暫存樹起在 `~/.aos/scratch/<線名-日期>/`。
-4. 收行程只准兩種（shutdown 自己的 stack，這是 proto8 的、proto9 沒有寫定的對應；kill 自己記的 pid）；禁 `pkill`、`killall`。
-5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：活樹的 `home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、重起由窗口做（原本照發佈帽子 `~/aos9/persist/company/handbook/hats/release.md`，12-16 隨 persist 不在了；12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
+4. 收行程只准兩種（shutdown 自己的 stack，這是 proto8 的；kill 自己記的 pid）；禁 `pkill`、`killall`。proto9：只 kill 自己記下的 pid，或用 `aos-shutdown <自己的根>`。
+5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：活樹的 `home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、重起由窗口做（12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
 6. 測試在 `git archive` 抄出的乾淨複本上跑。
 7. git：走 `commit-request`；不 `git add -A`／`.`／`stash`／`reset --hard`／`checkout -- .`／`clean -fdx`；只動領地清單上的檔。
 8. 叫真模型只給真的小工作；不編理由、不繞限制。

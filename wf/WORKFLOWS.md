@@ -10,7 +10,7 @@
 
 ### 開發 flavor
 
-碰原始碼的工作流共用 [common/conventions](workflows/common/conventions.md)（程式碼慣例 + code map 維護鏈）與 [code map](knowledge/code-map.json)（哪個檔負責什麼）。
+碰原始碼的工作流共用 [common/conventions](workflows/common/conventions.md)（程式碼慣例）。
 
 | 觸發（你說…）| 工作流 | 入口檔（先讀這個）|
 |--------------|--------|-------------------|
@@ -19,7 +19,6 @@
 | 「重構 / 拆檔 / 整理程式結構」（行為不變）| **refactor** | [workflows/refactor/README.md](workflows/refactor/README.md) |
 | 「搬檔案 / 改目錄名 / 拆 repo」 | **refactor**（搬移專章）| [workflows/refactor/moving-things.md](workflows/refactor/moving-things.md) |
 | 「環境怎麼裝」「fresh clone 後要做什麼」「指令是什麼」 | **dev-env** | [workflows/dev-env.md](workflows/dev-env.md) |
-| 「這段程式在哪 / 哪個檔負責什麼」 | **code map** | [wf/knowledge/code-map.json](knowledge/code-map.json) |
 
 **已停用、沒有入口的**（不留指標頁，使用者 11-17 待裁網頁 wf-4 a）：
 - ideas、spec（使用者 11-14「oldentry:archive」）→ 構想寫 [proto8/docs/CONCEPTS.md](../proto8/docs/CONCEPTS.md)，規格寫 [NORMS](../proto8/docs/NORMS.md)／[CONVENTION](../proto8/docs/CONVENTION.md)，討論紀錄寫 [thinking/](../thinking/README.md)。
@@ -37,7 +36,6 @@
 | 「記個想法」「以後要做」「排進 roadmap」「幫我規劃」 | **planning** → 本專案落點是 [proto8/docs/CONCEPTS](../proto8/docs/CONCEPTS.md)／[thinking](../thinking/README.md)／[progress.json](progress.json) | [workflows/planning.md](workflows/planning.md) |
 | 「記個決定」「為什麼選 A 不選 B」 | **decisions** → 本專案落點是 [thinking](../thinking/README.md) 的決定與結論 | [workflows/decisions.json](workflows/decisions.json)（json 節點：通用版＋本地差異，可用 `index_view`／`json_get` 讀） |
 | 「我的偏好是…」「以後直接做 / 先問」 | **user** | [workflows/common/user.md](workflows/common/user.md) |
-| 「對 aos 本身有改進意見」「這個 aos 設計不好用」 | **advices**（對 aos 的意見，精簡成三個小檔） | [advices/README.md](advices/README.md) |
 | 「交件」「commit」 | **commit-request**（交件排隊，鐵律 3） | [aos-teams/07](workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)（`wf/tools/commit-request` 的 claim／submit） |
 | 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就由窗口 main/main、alt/main 寄他的信箱；12-16 起沒有信箱，他不在就只記進度） | [common/user.md](workflows/common/user.md)「回覆風格」 |
 
