@@ -62,7 +62,7 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 | 情況 | 返回碼 | 印的 |
 |---|---|---|
 | X 不存在 | 127 | `aos: <X>: no such file or folder` |
-| X 是夾，找不到 exec 的 metatable | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
+| X 是夾，找不到 exec 的 metatable，X 後面第一個字也沒指到有 exec 的 metatable 的 `X/<字>` | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
 | X 是檔，但不是可執行檔（見主線細項「可執行檔是什麼」） | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X 是可執行檔卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
 
@@ -93,6 +93,16 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 - 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
 - 連不上：`aos: <X> is not running (cannot connect: <原因>)`
 - 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
+
+## aos call
+
+X 是夾，收請求的地方都沒有，`aos exec` 也沒有東西可跑：返回碼 126，那一行把兩樣都說出來。
+
+```
+aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
+```
+
+其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
 
 ## 進出特殊模式
 

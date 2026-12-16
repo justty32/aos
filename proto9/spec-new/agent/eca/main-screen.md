@@ -14,19 +14,20 @@ The last line of stdout is the screen's name xxx; attach with `tmux -L xxx attac
 
 ### open -a
 
-`-a` (`--attach`): after opening, attach the caller's terminal to the screen. Attaching is only possible on the caller's side (the agent has no terminal), so `open -a` runs the program bundled with the eca instance rather than sending a request (see "The bundled program is a wrapper" in aos-spec/base/req).
+`-a` (`--attach`): after opening, attach the caller's terminal to the screen. Attaching is only possible on the caller's side (the agent has no terminal), so `open -a` is run, not requested: `aos exec X eca open -a` (see "Words that need the caller's side" in aos-spec/base and "The bundled program is a wrapper" in aos-spec/base/req).
 
-- The instance contains `X/eca/.exec` (the exec metatable of `X/eca`). The caller runs it with argv `open -a`: `X/eca open -a`.
+- The instance contains `X/eca/.exec` (the exec metatable of `X/eca`), the program eca attaches. Running X with the words `eca open -a` is routed to it on the caller's side, with argv `open -a`.
 - If the caller's stdin and stdout are both terminals, the program sends the request `eca open` to X, takes the screen name xxx from the last line of stdout, and attaches the caller's terminal, even if the person is already in tmux. If open fails, return open's exit code without attaching; after attaching, return the attaching program's exit code.
 - If the caller's stdin and stdout are not both terminals, return a non-zero exit code, with one English sentence on stdout saying that attaching requires running on a terminal. Do not open the screen.
-- It accepts only `open -a` (`--attach`); any other words give a non-zero exit code, with stdout printing the usage and asking the caller to send a request to X instead (`X eca …`).
-- A request to X with `-a` (`X eca open -a`) returns a non-zero exit code, with one English sentence on stdout saying to run `X/eca open -a` on a terminal to attach. Do not open the screen.
+- Any other words (anything that is not `open` with `-a` or `--attach`) need nothing on the caller's side: the program puts `eca` in front, passes them on unchanged as a request to X, and gives back that reply's stdout and exit code. `aos exec X eca <words>` therefore gives what `aos req X eca <words>` gives.
+- `aos call X eca open -a` reaches the same program, because `aos call` looks for the attached program before it looks whether X accepts requests (see "aos call" in aos-spec/base). `aos call X eca open` goes the same way and ends up as the request.
+- A request to X with `-a` (`aos req X eca open -a`) returns exit code 2, with one English sentence on stdout saying to run `aos exec X eca open -a` on a terminal to attach. Do not open the screen.
 
 ### No open while running outside the screen
 
 If the screen is closed and a model call is running outside it, open refuses: return a non-zero exit code, with one English sentence on stdout saying that a round is running outside the screen, when it started, and what to do (wait for its answer, then open, or use `--wait`). Do not open the screen or change anything. The CLI in the screen and the outside call share a conversation; if both worked on it at once, they would do the same work twice.
 
-- `--wait [seconds]`: wait for that model call to end, then open. Wait at most the given time, or 600 seconds if omitted. If the call ends in time, open as usual; otherwise, return a non-zero exit code, with stdout saying it is still running, and do not open the screen. This can be combined with `-a`: `X/eca open -a --wait [seconds]`; the bundled program forwards it as `eca open --wait`.
+- `--wait [seconds]`: wait for that model call to end, then open. Wait at most the given time, or 600 seconds if omitted. If the call ends in time, open as usual; otherwise, return a non-zero exit code, with stdout saying it is still running, and do not open the screen. This can be combined with `-a`: `aos exec X eca open -a --wait [seconds]`; the bundled program forwards it as `eca open --wait`.
 - "Running outside the screen" means the agent has a model call that has not returned. Both a round's call and the compact extension's call to write a summary count (the CLI adapter starts a CLI for that too). The CLI calling its own tools within that call also counts.
 - These do not count: queued messages with no round running yet; a round between model calls (a `before_llm` hook, paused, or the agent running calls returned by the llm). The next model call first checks the screen per "Blocked while the screen is open" and starts no CLI if the screen is open.
 - A call that started while the screen was open and has not returned after the screen is gone also counts (rare; open is still blocked).

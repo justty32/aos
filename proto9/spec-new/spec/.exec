@@ -2,7 +2,7 @@
 # The spec folder's checker: tells whether a target folder is laid out the way aos-spec/spec says (the rules a program can check).
 """spec: is the folder at <target> laid out the way aos-spec/spec says?
 
-usage: <this folder> <target> [--same-as <other>]
+usage: <this folder> <target> [--same-as <other>]   |   <this folder> help
   <target>   a spec folder or a whole tree of them (e.g. proto9/spec-new, proto9/spec-new/base); checked with all it holds
   <other>    the same folder in the other language's tree: both must hold the same names and the same heading levels
 
@@ -38,7 +38,10 @@ HEAD_RE = re.compile(r'(#{1,6}) +(.*\S)')
 LINK_RE = re.compile(r'\[[^\]]*\]\(([^)\s]+)\)')
 CODE_RE = re.compile(r'`[^`]*`')
 LIST_RE = re.compile(r'\s*\d+\. ')
-USAGE = 'usage: spec <target> [--same-as <other>]'
+USAGE = 'usage: spec <target> [--same-as <other>] | spec help'
+HELP = ('<target>\tcheck the spec folder at <target>: "ok", or one reason a line\n'      # "help" in aos-spec/base
+        '--same-as <other>\twith <target>: the two trees hold the same names and heading levels\n'
+        'help\tprint these lines')
 
 
 class CannotTell(Exception):
@@ -275,6 +278,9 @@ def parse(argv):
 
 
 def main(argv):
+    if argv == ['help']:      # the single word help, no "/": answer it, check nothing (a folder named help: ./help)
+        print(HELP)
+        return EXIT_OK
     rep = Report()
     try:
         target, other = parse(argv)

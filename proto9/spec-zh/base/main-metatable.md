@@ -14,6 +14,7 @@
 
 - 找誰的：stat、read、write、exec 找被操作的那個夾自己的。create、remove、wstat 動的是夾裡的一個名字，找名字所在的夾的，不找那個名字自己的。例：remove `X/a` 找 X 的，不找 `X/a` 的。
 - 不往上找，不往下傳。
+- exec 本身只找 X 自己的。帶著字跑 X 的那一方可以在這上面多做一步：X 沒有 exec 的 metatable 時，轉給 `X/<第一個字>` 附的程式（見支線 [call.md](call.md) 的「要在叫的人這邊做的字」）。
 
 ### 預設的做法
 

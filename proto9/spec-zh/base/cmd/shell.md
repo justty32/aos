@@ -24,7 +24,7 @@
 
 ## 蓋掉的字
 
-- 蓋掉 `ls`、`rm`、`mv`、`mkdir`、`touch`、`stat`、`exec` 七個字，另外多一個字 `req`（就是 `aos req`）。
+- 蓋掉 `ls`、`rm`、`mv`、`mkdir`、`touch`、`stat`、`exec` 七個字，另外多兩個字：`req`（就是 `aos req`）、`call`（就是 `aos call`）。
 - 打這七個字時，先照 `aos which` 看這一次會不會經過 metatable：會，就是 `aos <字> …`；不會，跑使用者原本的那個字（他自己的 alias、同名函式，或外部指令；`exec` 是 zsh 內建的 `exec`）。
 - 同名誰贏沒有開關：會經過 metatable 時，固定是 `aos` 的贏。
 - 要用原本的：`command ls`、`builtin exec`。
@@ -33,5 +33,5 @@
 ## 不轉送、不補 sock 的字
 
 - 打不認得的字，不轉給資料夾，照 zsh 原本的 command not found。
-- 要對這一夾發請求打 `req . …`，要跑它打 `exec . …`。
+- 要對這一夾發請求打 `req . …`，要跑它打 `exec . …`。要讓 `aos` 先看再選，打 `call . …`。
 - Tab：zsh 原本的補全。不對 sock 送東西，不跑任何人的程式。

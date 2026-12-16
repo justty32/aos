@@ -62,7 +62,7 @@ Lists only the events and how many hooks each has: event TAB count.
 
 `ls -a` or `ls --all` lists everything: event TAB name TAB `blockable` or `notify` TAB target.
 
-An event therefore cannot be called `ls`.
+An event therefore cannot be called `ls`. It cannot be called `help` either (see "help" in aos-spec/base).
 
 ## Notify and block
 

@@ -24,6 +24,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos mv A B` | wstat; see "aos mv" |
 | `aos exec X [argv…]` | exec; see "aos exec" |
 | `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" in [req.md](req.md) |
+| `aos call X [argv…]` | Not a base operation: looks at X, then sends a request or runs it; see "aos call" in [req.md](req.md) |
 | `aos which …` | Explains only, runs nothing; see "aos which" |
 | `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [shell.md](shell.md) |
 
@@ -39,7 +40,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | Exit code | When |
 |---|---|
 | 2 | Usage error or refusal |
-| 125, 126, 127 | See "Find and run", "aos exec", "aos req" in req.md, and "Entering and leaving special mode" in shell.md |
+| 125, 126, 127 | See "Find and run", "aos exec", "aos req" and "aos call" in req.md, and "Entering and leaving special mode" in shell.md |
 | 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" |
 | 130 | Ctrl-C |
 | Anything else | The exit code of the program that ran, or of the request |
@@ -103,8 +104,9 @@ The commands named are the unix ones; for a system without them, see details.
 `aos exec X [argv…]`:
 
 - X must be given; omitting it is a usage error (exit code 2). Every word after X is argv; `aos` does not parse it.
-- Words after X are not joined into a path: in `aos exec X a b`, `a b` are always arguments. To run something deeper, write out its path.
+- Words after X are arguments and are not joined into a path. The one exception is the attached program, two rules down.
 - If X is a folder with an exec metatable, run it (see "Find and run"); "Recursion guard" does not apply.
+- If X is a folder with no exec metatable, and the first word after X names a folder `X/<word>` that has one, run that one with the words after `<word>` as argv (see "Words that need the caller's side" in [call.md](../call.md)). Only the first word is looked at: `aos exec X a b` never runs `X/a/b`.
 - If X is an executable file, run it, removing the inherited `AOS_OBJ` and `AOS_OP`.
 - For the program being run, stdin, stdout, and stderr connect directly to the caller's; stderr is not mixed into stdout (see "exec" in main).
 

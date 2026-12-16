@@ -11,7 +11,7 @@ Object, unix path, meta and `"mapping"`, exec: see aos-spec/base.
 One request = endpoint + argv + stdin, giving a reply and an exit code.
 
 - endpoint: an object (a unix path), the entry point for the request.
-- argv: the function to run. Subdomains and subcommands come first, then arguments and modifiers. Arguments and modifiers are the same kind of thing (for example `--xxx yyy`); their spelling, order, and rules follow python's argparse.
+- argv: the function to run. Subdomains and subcommands come first, then arguments and modifiers. Arguments and modifiers are the same kind of thing (for example `--xxx yyy`); their spelling, order, and rules follow python's argparse. For the order of the words and the action words every level shares, see "Order of words" and "Shared action words" in aos-spec/base.
 - stdin: the actual input.
 - reply: the actual output, in two kinds of frames, stdout and stderr; the exit code also comes this way (see "Exit codes and frames").
 
@@ -61,7 +61,7 @@ Each domain's spec defines the paths on which an endpoint accepts requests and t
 
 ## Exit codes and frames
 
-Exit code: as a rule, 0 means everything is fine; other values may be used in any way.
+Exit code: 0 means everything is fine. For the other values, see "Common exit codes" in aos-spec/base.
 
 The reply is sent frame by frame. Each frame starts with a one-line frame header (ASCII, ending with a newline), followed by data when there is any:
 
@@ -108,9 +108,13 @@ Only argv and stdin go with a request. aos does not cover the things below; each
 
 Running and requesting do not stand in for each other (as in "Nothing else is an operation" in aos-spec/base). If a request cannot connect, it fails; it does not turn into running. If running fails to start, it does not turn into a request.
 
+Looking first is not falling back. A caller may check whether the object accepts requests and then choose one of the two, as `aos call` does (see "aos call" in aos-spec/base). The choice is made once: after it, a request that cannot connect still fails, and a run that cannot start still fails.
+
 ## The bundled program is a wrapper
 
 For a proc that accepts requests (kernel, agent), the actual function is the request. The program it bundles for others to run is a wrapper for convenience: it still sends a request and only adds the one step that must be done on the caller's side.
 
 - This applies only to running kernels and agents. Definitions not yet running, tools, and hooks are programs to begin with; they have no sock to wrap, so they are not the wrappers this rule means.
+- The wrapper of a domain is attached in the instance at `X/<domain>/.exec` and is called by running X with that domain's words (see "Words that need the caller's side" in aos-spec/base).
+- Words that need no step on the caller's side: the wrapper passes them on unchanged as a request, and its stdout and exit code are that reply's. Running the wrapper with those words gives what the request gives.
 - Sending mail is outside the scope of this rule; it follows aos-spec/agent/mail.

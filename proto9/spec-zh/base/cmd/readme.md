@@ -4,7 +4,7 @@
 
 ← [base](../readme.md)
 
-`aos` 是照 base 主線的模型做的那一支出廠指令：照七個基礎操作轉派，`aos which` 只解釋不執行，`aos req` 代發請求，只打 `aos` 進特殊模式。
+`aos` 是照 base 主線的模型做的那一支出廠指令：照七個基礎操作轉派，`aos which` 只解釋不執行，`aos req` 代發請求，`aos call` 先看 X 再發請求或跑它，只打 `aos` 進特殊模式。
 
 這夾是 base 的一條支線，不是另一份規範：別處提到這裡的條，照舊寫 aos規範/base 與那一條的標題。
 
@@ -16,7 +16,7 @@
 |---|---|---|
 | 主線 | [main.md](main.md) | 這條支線最先要讀的：子指令與印的字、照七個基礎操作轉派、只解釋不執行（`aos which`） |
 | 細項 | [main-detail.md](main-detail.md) | main.md、req.md 與 shell.md 幾條的邊角，多半是印的那幾行英文 |
-| 支線 | [req.md](req.md) | 切出來的代發請求：`aos req` |
+| 支線 | [req.md](req.md) | 切出來的代發請求：`aos req`；先看再選的 `aos call` |
 | 支線 | [shell.md](shell.md) | 切出來的特殊模式：只打 `aos` 進的子 zsh |
 
 會跑的：沒有；實作在夾外，是 `proto9/aos/` 的 aos 指令。

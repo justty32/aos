@@ -14,6 +14,7 @@ A folder can hold a program for an operation; performing that operation runs the
 
 - Which metatable to look for: stat, read, write, exec look for the target folder's own metatable. create, remove, wstat act on a name inside a folder, so they look for the metatable of the folder containing the name, not the name's own. Example: remove `X/a` looks for X's, not `X/a`'s.
 - Lookup does not go upward, and metatables are not passed down.
+- exec itself looks only at X's own. Whoever runs X with words may add one step on top: when X has no exec metatable, hand over to the program attached at `X/<first word>` (see "Words that need the caller's side" in the branch [call.md](call.md)).
 
 ### Default behavior
 

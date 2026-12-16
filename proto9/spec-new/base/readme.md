@@ -15,7 +15,9 @@ Every domain must follow this spec; every other spec builds on its operations.
 | Main | [main.md](main.md) | Objects, domains, interfaces, `.aosm`, a domain's meta, aoslua, the seven base operations |
 | Main | [main-metatable.md](main-metatable.md) | metatables (default behavior, file names and lookup, who runs the program, recursion guard), exec, `AOS_HOME` |
 | Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: how paths are spelled on each system, the `"meta"` key in `.aosm`, aoslua, the seven base operations, default behavior, file names and lookup, who runs the metatable program, the recursion guard, what an executable file is |
-| Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests on behalf of the user; the special mode entered by typing just `aos`; its details are in the folder too |
+| Branch | [call.md](call.md) | Calling: the one form every call is written in (`aos req` or `aos exec`, the object, then the words), the order of the words, words that need the caller's side, shared action words, common exit codes, `help`, what is not called with words |
+| Details | [call-detail.md](call-detail.md) | Edge cases of four rules in call.md: what counts as accepting requests, only the first word is routed, the `help` lines, a checker's `help` |
+| Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests on behalf of the user; `aos call`, which looks first and then sends a request or runs; the special mode entered by typing just `aos`; its details are in the folder too |
 | Subdomain | [iface/](iface/readme.md) | The interface spec, a separate spec |
 | Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
 | Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |

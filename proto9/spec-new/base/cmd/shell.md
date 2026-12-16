@@ -24,7 +24,7 @@ Subcommands, `aos which`, "How arguments are split", and "Find and run": see [ma
 
 ## Overridden words
 
-- Seven words are overridden: `ls`, `rm`, `mv`, `mkdir`, `touch`, `stat`, `exec`; one word is added: `req` (which is `aos req`).
+- Seven words are overridden: `ls`, `rm`, `mv`, `mkdir`, `touch`, `stat`, `exec`; two words are added: `req` (which is `aos req`) and `call` (which is `aos call`).
 - When one of these seven words is typed, first check with `aos which` whether this call would go through a metatable. If so, use `aos <word> …`; otherwise, run the user's original word (their own alias, a function of the same name, or an external command; for `exec`, zsh's built-in `exec`).
 - There is no switch to choose which wins on a name clash: when a metatable would be used, `aos` always wins.
 - To use the original: `command ls`, `builtin exec`.
@@ -33,5 +33,5 @@ Subcommands, `aos which`, "How arguments are split", and "Find and run": see [ma
 ## No forwarding, no completion for sock
 
 - Typing an unknown word does not forward it to the folder; zsh's usual command-not-found behavior applies.
-- To send a request to this folder, type `req . …`; to run it, type `exec . …`.
+- To send a request to this folder, type `req . …`; to run it, type `exec . …`. To let `aos` look and choose, type `call . …`.
 - Tab uses zsh's usual completion. It sends nothing to any sock and runs no one's program.

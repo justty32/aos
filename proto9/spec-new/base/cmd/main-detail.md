@@ -62,7 +62,7 @@ When it cannot run:
 | Case | Exit code | Prints |
 |---|---|---|
 | X does not exist | 127 | `aos: <X>: no such file or folder` |
-| X is a folder with no exec metatable found | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
+| X is a folder with no exec metatable found, and the first word after X names no folder `X/<word>` that has one | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
 | X is a file but not an executable file (see "What an executable file is" in the details of main) | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X is an executable file but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
 
@@ -93,6 +93,16 @@ The line printed for each path:
 - No place that accepts requests: `aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
 - Cannot connect: `aos: <X> is not running (cannot connect: <reason>)`
 - Incomplete reply: explain per "Incomplete reply" in aos-spec/base/req and ask the reader to look at the other side's log, for example `aos: the reply from <X> ended without its closing frame "x N" …`, `aos: the reply from <X> is not in frames …`. Print this line on stderr after all reply content has been printed.
+
+## aos call
+
+X is a folder with no place that accepts requests and nothing `aos exec` would run: exit code 126, and the line names both.
+
+```
+aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
+```
+
+Every other failure prints what `aos req` or `aos exec` prints.
 
 ## Entering and leaving special mode
 

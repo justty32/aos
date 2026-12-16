@@ -15,7 +15,9 @@ aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是�
 | 主線 | [main.md](main.md) | 物件、領域、介面、`.aosm`、領域的 meta、aoslua、七個基礎操作 |
 | 主線 | [main-metatable.md](main-metatable.md) | metatable（預設的做法、檔名與找法、程式誰跑、防遞迴）、exec、`AOS_HOME` |
 | 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：各系統的路徑怎麼寫、`.aosm` 的 `"meta"`、aoslua、七個基礎操作、預設的做法、檔名與找法、metatable 程式誰跑、防遞迴、可執行檔是什麼 |
-| 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、只打 `aos` 進的特殊模式；它的細項也在夾裡 |
+| 支線 | [call.md](call.md) | 叫法：每次呼叫都寫成的那一個樣子（`aos req` 或 `aos exec`、物件、再來是字）、字的順序、要在叫的人這邊做的字、共用的動作字、共通的返回碼、`help`、不帶字叫的 |
+| 細項 | [call-detail.md](call-detail.md) | call.md 四條的邊角：怎樣算收請求、只轉第一個字、`help` 印的那幾行、檢查器的 `help` |
+| 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、先看再選的 `aos call`、只打 `aos` 進的特殊模式；它的細項也在夾裡 |
 | 子領域 | [iface/](iface/readme.md) | 介面通用規範，另一份規範 |
 | 子領域 | [req/](req/readme.md) | 請求規範，另一份規範 |
 | 子領域 | [ext/](ext/readme.md) | 擴充通用規範：跑著的東西每一級帶了哪些領域或擴充，怎麼看、帶上、拿掉 |

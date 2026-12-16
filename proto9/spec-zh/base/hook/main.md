@@ -62,7 +62,7 @@ R D hook ls
 
 `ls -a` 或 `ls --all` 列出全部：事件 TAB 名字 TAB `blockable` 或 `notify` TAB target。
 
-所以事件不能叫 `ls`。
+所以事件不能叫 `ls`。也不能叫 `help`（見 aos規範/base 的「help」）。
 
 ## 只通知與擋下
 
