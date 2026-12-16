@@ -1,4 +1,4 @@
-This file records the namespace implementation's system-specific mechanisms and nested Linux memory and CPU limits; each section uses the corresponding rule's heading.
+This file records the namespace implementation's system-specific mechanisms and nested Linux memory and CPU limits, and where the Windows implementation differs; each section but the last uses the corresponding rule's heading.
 
 # ns: implementation
 
@@ -27,3 +27,15 @@ On Linux: cgroup v2 with a cgroup delegated to this account (for example a syste
 ## Only narrower
 
 On Linux with a systemd user session, an inside proc that can reach the session gets a cgroup beside the outer one, not under it. Outer `mem` and `cpu` limits therefore do not count it. Without session access, it cannot apply `mem` or `cpu` at all. To preserve the outer limit, hide the session (`/run/user/<uid>`).
+
+## The Windows implementation
+
+Where the shipped Windows implementation (win-proc, win-kernel) differs from main:
+
+- `net` and `ps` must come with `fs`; alone, the proc is not started. With `fs`, other programs are never visible, even without `ps`.
+- `fs.rest` can only be hidden; an `fs` cannot nest another `fs`.
+- The temp folder is the one Windows gives, not `X/ns/tmp`.
+- If the current folder is the home folder or above it, the proc is not started, unless `rw` lists it.
+- The user's registry settings can still be read, and the screen can still be captured.
+- If a folder given by `fs` contains the kernel's folder K, the proc is not started (K alone cannot be hidden).
+- When the kernel is killed, every proc under it ends; on its next start it starts again those that were running. When a proc ends, the child programs it left end too.

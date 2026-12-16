@@ -59,7 +59,7 @@ The system and implementation determine what "not seen" looks like. All these co
 
 - The only value is `"off"`. Nothing outside this machine is reachable. On unix, ports opened by others on this machine are also unreachable.
 - A unix socket is a file controlled by `fs`; `net` does not affect it.
-- On Windows, local connections remain available. Socks are pointer files, so requests and stop notifications use local TCP. Other local services therefore remain reachable too; `"off"` blocks only connections outside this machine.
+- On Windows, local connections remain available. Socks are pointer files, so requests and stop notifications use local TCP. Other local services therefore remain reachable too; `"off"` blocks only connections outside this machine. It also blocks only the program's own connections: the program can still ask Windows to open a URL in the user's browser and send data out in that URL; Windows has no setting to turn this off.
 
 ## ps: processes
 

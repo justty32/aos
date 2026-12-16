@@ -29,7 +29,7 @@ For an agent carrying the kernel domain, the same list is at its own `X/kernel/n
 
 ## The kernel itself is never given away
 
-A proc shut in cannot see its managing kernel. Under X, it sees only its instance P, whatever the list says. The one exception: a path listed explicitly that lies inside another child proc's instance is visible.
+A proc shut in cannot see its managing kernel. Under X, it sees only its instance P, whatever the list says. The one exception: a path listed explicitly that lies inside another child proc's instance is visible. On Windows, a list without `fs` (only `mem`, `cpu`, `env`) still starts, and the programs inside can see and call the kernel; a list with `fs` keeps it hidden.
 
 - With `rest` as `"ro"` or `"open"`, or a listed path containing X, paths under X outside P remain hidden.
 - If `ro` or `rw` lists X or something under X outside P, do not start the proc. A folder or file inside another proc's instance may be listed.

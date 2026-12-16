@@ -23,6 +23,6 @@ Procs sharing a machine and account can access each other's files, the home fold
 | Main | [main.md](main.md) | Namespace and list, components (`fs`, paths, `net`, `ps`, `mem`, `cpu`, `env`), merging, nested restrictions, startup failures, proc behavior, and record |
 | Details | [main-detail.md](main-detail.md) | List and path formats, system differences, merging example, failure explanations |
 | Branch | [kernel.md](kernel.md) | `exec --ns`, shared `X/kernel/ns.json`, keeping the kernel inaccessible, programs run from outside, restarting, and `ls -j`; details at the end |
-| Implementation | [impl.md](impl.md) | Not required by the spec: system mechanisms (bwrap, namespaces, delegated cgroup v2, AppContainer, job object) and nested Linux `mem` and `cpu` limits |
+| Implementation | [impl.md](impl.md) | Not required by the spec: system mechanisms (bwrap, namespaces, delegated cgroup v2, AppContainer, job object), nested Linux `mem` and `cpu` limits, and where the Windows implementation differs |
 
 Runnable files: none.
