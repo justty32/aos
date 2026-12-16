@@ -16,3 +16,4 @@
 | [spec-fold-1216](spec-fold-1216/README.md) | spec 拆夾：base/cmd/、agent 與 agent/mail 的 main/，as-<名> 改回帶連字號，structure 改成多了才收成夾 |
 | [spec-check-1216](spec-check-1216/README.md) | 規範檢查器 spec-new/spec/.exec：大小、檔名、readme 清單、連結、骨架、兩棵樹一致；impl/.exec 下一步 |
 | [proc-ns-1216](proc-ns-1216/README.md) | namespace 規範 proc/ns：JSON 清單 fs／net／ps／mem／cpu／env，kernel 的 --ns 與 ns.json；使用者照建議裁定 |
+| [eca-claude-1216](eca-claude-1216/README.md) | agent/eca/claude 子領域：Claude Code 當 eca 時的職責分工（記憶、壓縮、skill、hook、接續對話交 CLI；信、goal、timer 留 aos）；使用者照建議裁定 |
