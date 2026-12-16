@@ -1,1 +1,0 @@
-{"name": "tooldef", "description": "Tell whether the object at target is a tool (aos tooldef rule 1). Line 1 of the answer is ok when it is; otherwise one reason a line, or error: when it cannot tell.", "inputSchema": {"type": "object", "properties": {"target": {"type": "string", "description": "path of the object to check"}}, "required": ["target"]}}

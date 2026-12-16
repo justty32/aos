@@ -2,7 +2,7 @@ proto9/aos：`aos` 指令（七個基礎操作照 metatable 轉派、`aos req`�
 
 # proto9/aos
 
-`aos` 指令：用路徑找 metatable 的七個基礎操作（stat、read、write、create、remove、wstat、exec）、發請求（`aos req`）、先看再選一次的 `aos call`、只找不跑的 `aos which`、`aos help`。規範在 `proto9/spec-new/base/cmd/` 與 `base/call.md`（12-16 起；舊的 `proto9/iface/other/aos-cmd/` 凍結）。`aos exec X <字> …` 在 X 自己沒有 exec 的 metatable 時，跑 `X/<字>/.exec`（附的程式，只看第一個字）。特殊模式（不帶參數的 `aos`，stdin、stdout 都是終端機時）起一個 zsh：先讀使用者自己的 zshrc，再蓋上 `ls rm mv mkdir touch stat exec` 的 alias 與提示字；不是終端機時印用法回 2。
+`aos` 指令：用路徑找 metatable 的七個基礎操作（stat、read、write、create、remove、wstat、exec）、發請求（`aos req`）、先看再選一次的 `aos call`、只找不跑的 `aos which`、`aos help`。規範在 `proto9/spec-new/base/cmd/` 與 `base/call.md`（12-16 起；舊的 proto9/iface 已刪）。`aos exec X <字> …` 在 X 自己沒有 exec 的 metatable 時，跑 `X/<字>/.exec`（附的程式，只看第一個字）。特殊模式（不帶參數的 `aos`，stdin、stdout 都是終端機時）起一個 zsh：先讀使用者自己的 zshrc，再蓋上 `ls rm mv mkdir touch stat exec` 的 alias 與提示字；不是終端機時印用法回 2。
 
 - `aos`：入口（分派、`req`、`which`、用法、出錯的收尾）。
 - `aoswire.py`：請求的線上格式（第一行的引號；回覆的框 `o`、`e` 與收尾 `x N`）。

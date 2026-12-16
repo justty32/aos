@@ -1,4 +1,4 @@
-proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔，每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、規範檢查 speccheck、掛樹 p9ft、lua lib；只用 Python 標準庫（lua lib 除外）。
+proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔，每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、掛樹 p9ft、lua lib；只用 Python 標準庫（lua lib 除外）。
 
 # proto9/tool：最小工具包
 
@@ -38,7 +38,6 @@ proto9/tool/
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   └── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
-├── speccheck/       凍結的舊夾 proto9/iface 的唯讀檢查（版號、編號、引用；見 [speccheck/README.md](speccheck/README.md)；不裝、不是必要的一步，新樹用 spec-new/spec/.exec）
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具；install 裝進 `lib/p9ft/` 給 `aos-mount` 用）
 └── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ```
