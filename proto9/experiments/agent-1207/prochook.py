@@ -1,4 +1,4 @@
-# prochook.py: the hooks of a proc's own domain, a mixin for a P.Proc (aos-spec/base/hook; used by the llm kernel, webchat).
+# prochook.py: the hooks of a proc's own domain, a mixin for a P.Proc (aos-spec/proc/hook; used by the llm kernel, webchat).
 # Given its domain, its events and its file at set-up (hook_setup): "<domain> hook ls|help|<event> add|rm|ls|help",
 # the blockable gate and the notify queue.
 import json, os, re, threading, time

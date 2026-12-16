@@ -4,7 +4,7 @@
 
 ← [agent](readme.md)
 
-hook 介面、擋得下的、好幾支擋得下的見 aos規範/base/hook。叫工具、inputSchema 見主線「叫工具」；內建事件、「被擋下時」見支線 [hook.md](hook.md)。下面的 X 是一隻 agent 的根基。
+hook 介面、擋得下的、好幾支擋得下的見 aos規範/proc/hook。叫工具、inputSchema 見主線「叫工具」；內建事件、「被擋下時」見支線 [hook.md](hook.md)。下面的 X 是一隻 agent 的根基。
 
 ## before_tool 的 -b 能改參數
 
@@ -25,7 +25,7 @@ hook 介面、擋得下的、好幾支擋得下的見 aos規範/base/hook。叫�
 
 ## 好幾支 -b 一支接一支改
 
-同一個事件上好幾支 `-b`，照 aos規範/base/hook 的「同一個事件上好幾支擋得下的」一支接一支，任何一支擋下就停。後一支拿到的 `"args"` 是前一支改過的。
+同一個事件上好幾支 `-b`，照 aos規範/proc/hook 的「同一個事件上好幾支擋得下的」一支接一支，任何一支擋下就停。後一支拿到的 `"args"` 是前一支改過的。
 
 - 排在前面的 hook 只看到它之前改過的那一份，後面的 hook 可以把參數改成它本來會擋的樣子。要看最後那一份，就最後掛；調順序就 rm 再 add。
 - 只通知的 hook 照舊：事件一發生就排進去，拿到的是改之前的。
@@ -37,7 +37,7 @@ hook 介面、擋得下的、好幾支擋得下的見 aos規範/base/hook。叫�
 
 ## 只有 before_tool 看 stdout
 
-只有 `before_tool` 的 `-b` 看 stdout。別的 `before_` 事件（`before_received`、`before_llm`）照 aos規範/base/hook：`-b` 返回碼 0 時 stdout 不看，改不到。emit 發的事件不經過 `before_tool`。
+只有 `before_tool` 的 `-b` 看 stdout。別的 `before_` 事件（`before_received`、`before_llm`）照 aos規範/proc/hook：`-b` 返回碼 0 時 stdout 不看，改不到。emit 發的事件不經過 `before_tool`。
 
 ## before_tool 叫不起來時
 

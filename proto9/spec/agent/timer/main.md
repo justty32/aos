@@ -4,7 +4,7 @@ This file contains main of the timer spec: connecting the timer proc to agent; `
 
 ← [timer](readme.md)
 
-Request, where requests are accepted, end frame: see aos-spec/base/req. exec, "File names and lookup": see aos-spec/base. proc, `ctl stop`, log: see aos-spec/proc. The kernel's `kill`, `sleep`, `wake`, `X/kernel/procs`, `ls`: see aos-spec/proc/kernel. Event ids: see aos-spec/base/hook. say, `--queue`, status, cwd, `AOS_AGENT_SELF`, `before_tool`, `started`, emit, park, "Carry on from the instance": see aos-spec/agent. Below, X is an agent's endpoint.
+Request, where requests are accepted, end frame: see aos-spec/base/req. exec, "File names and lookup": see aos-spec/base. proc, `ctl stop`, log: see aos-spec/proc. The kernel's `kill`, `sleep`, `wake`, `X/kernel/procs`, `ls`: see aos-spec/proc/kernel. Event ids: see aos-spec/proc/hook. say, `--queue`, status, cwd, `AOS_AGENT_SELF`, `before_tool`, `started`, emit, park, "Carry on from the instance": see aos-spec/agent. Below, X is an agent's endpoint.
 
 ## Where it runs
 

@@ -4,9 +4,15 @@ This file contains the details of the extension spec: edge cases of several rule
 
 ← [ext](readme.md)
 
+## List: ls
+
+stdout has one name per line. What that level has anyway, which `add` and `rm` do not manage, comes first (for example agent at X's level); the rest follow the order of the list.
+
 ## Add now: add
 
-`add` on something already carried returns exit code 0 and does nothing.
+- Added: exit code 0, and one English line on stdout, for example `carries a now`.
+- `add` on something already carried: exit code 0, do nothing, and print a line like `it carries a already`.
+- Cannot be added (this level does not know it, it cannot be added while running, or adding it failed this time): exit code 1, stdout says why in English, and nothing is recorded.
 
 When that level's `meta.json` in the instance is broken (see "The list in the instance"), it is not overwritten; `add` applies only to this run, and its effect is lost after a stop.
 
@@ -18,11 +24,11 @@ Exit codes:
 - A name this level knows but does not currently carry: also 0; do nothing, like `add` on something already carried.
 - A name this level does not know: non-zero.
 
-All three cases print one English line on stdout.
+All three cases print one English line on stdout. When it was removed, one more line may say who still needs it; the exit code remains 0.
 
 Also:
 
-- It does not check who else needs it. After removal, whatever needs it continues as if it were not carried. stdout may add a sentence on who still needs it; the exit code remains 0.
+- It does not check who else needs it. After removal, whatever needs it continues as if it were not carried.
 - What was removed can be added back with `add`. Its behavior when added back follows that level's spec; if unspecified, it behaves as it did the first time it was added.
 - When that level's `meta.json` in the instance is broken (see "The list in the instance"), it is not overwritten; `rm` applies only to this run.
 
@@ -42,11 +48,16 @@ When the meta is absent or invalid:
 
 - If the default `meta.json` is absent, this level carries nothing, with no warning.
 - If the file `"meta"` points to is absent, this level carries nothing; it does not fall back to reading `meta.json`.
+- If the meta has no `"ext"`, the list is empty, with no warning.
 - If the meta cannot be read as a JSON object, or `"ext"` is not a list of names, this level carries nothing, with a warning.
+
+Every warning in this spec is one English line.
 
 ## The list in the instance
 
-`"ext-original"`: on the first start, it is copied from the list in the source folder (only this part, copying from the source folder, is provisional). The key there is still called `"ext"`. If the instance has no `meta.json` yet, it is the first start.
+`"ext-original"`: on the first start, it is copied from the list in the source folder. The key there is still called `"ext"`. If the instance has no `meta.json` yet, it is the first start.
+
+An empty list is no different: the first start still writes this `meta.json`. What that level has anyway (see "List: ls") is recorded in `"ext"` too.
 
 Other keys in the file (for example `"mapping"` from "File names and lookup" in aos-spec/base) are outside this spec's scope; they are kept when the file is written.
 

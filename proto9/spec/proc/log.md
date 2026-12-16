@@ -23,7 +23,7 @@ If a request gets no end frame (see "Exit codes and frames" in aos-spec/base/req
 `X/log` is a text file with any extension. If several exist, choose one in this order:
 
 ```
-log > log.json > log.md > log.txt > others (default sort by letters and digits)
+log > log.json > log.md > log.txt > others (sorted by character code, so log.10 comes before log.2)
 ```
 
 Below, `X/log` means the file selected by this rule for reading (`X log`), or the opened file for opening and trimming.
@@ -86,7 +86,6 @@ Suggestion: use the log for people to read, not as the source of truth. Other re
 | Unhandled warnings | From the second line of each domain's status, for example `X <domain> status` |
 | This call's success or failure and reason | Exit code and stdout |
 | Conversations | The domain's conversation record |
-| Information for programs | Events (see aos-spec/base/hook) |
 
 The log records what these do not: starts, stops, internal errors nobody else can catch, and raw target output. Reasons already in replies need not be copied to the log.
 
@@ -108,7 +107,7 @@ Still print failure reasons on stdout; open no separate `.err`.
 ### Where the content comes from
 
 - A command's reply is not a log.
-- A program run with exec, such as `.exec` or a hook, does not log. What runs it decides where stderr goes (see "exec" in aos-spec/base).
+- A program run with exec, such as `.exec`, does not log. What runs it decides where stderr goes (see "exec" in aos-spec/base).
 - A spec's rule that "commands never print to stderr" applies to replies. A long-running process's stderr goes to its log (or `/dev/null` without a log), not a reply, so logging there does not break that rule.
 - "goes into `X/log`" or "write a line in `X/log`" applies only if a log exists. Otherwise, discard the line; open no file for it.
 - File-connected stdout is usually block-buffered. Text arrives late, and killing the process loses its last lines. stderr is not, so print there.

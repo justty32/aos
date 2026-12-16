@@ -1,4 +1,4 @@
-這夾（spec-zh）是規範的中文版：規範怎麼分、怎麼擺、怎麼寫見 spec/；base（與它底下的 iface、req、ext、hook、home）、proc（與它底下的 kernel、ns）、llm、webchat、agent 都在這裡。
+這夾（spec-zh）是規範的中文版：規範怎麼分、怎麼擺、怎麼寫見 spec/；base（與它底下的 iface、req、ext、home）、proc（與它底下的 hook、kernel、ns）、llm、webchat、agent 都在這裡。
 
 # spec-zh
 
@@ -11,8 +11,8 @@
 | 檔 | 是什麼 |
 |---|---|
 | [spec/](spec/readme.md) | 這夾裡的規範怎麼分、怎麼擺、怎麼寫：四塊與先後順序、檔名與大小、用字與版面 |
-| [base/](base/readme.md) | 基礎通用規範；底下的子領域依序是 iface、req、ext、hook、home |
-| [proc/](proc/readme.md) | proc 規範：跑著的東西共通要答的呼叫；底下的子領域是 kernel、ns |
+| [base/](base/readme.md) | 基礎通用規範；底下的子領域依序是 iface、req、ext、home |
+| [proc/](proc/readme.md) | proc 規範：跑著的東西共通要答的呼叫；底下的子領域依序是 hook、kernel、ns |
 | [llm/](llm/readme.md) | llm 介面：叫一個 llm 時 stdin、stdout、返回碼怎麼寫；支線有給圖、tooldef，子領域是 llm kernel |
 | [webchat/](webchat/readme.md) | webchat 介面：把一個網頁聊天頁面包成一隻可以叫的 proc；`send` 送一句等它答完、對話、排隊與上限、去留；支線有必備與可有可無、hook |
 | [agent/](agent/readme.md) | agent 規範：一隻跑著的 agent 怎麼對話、控制、問模型、用工具、掛 hook、停了再起；底下有它的擴充與 timer、mail |

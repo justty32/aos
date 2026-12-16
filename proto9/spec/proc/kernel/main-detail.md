@@ -1,10 +1,28 @@
-This file contains the details of the kernel spec: edge cases of some rules in main (main.md, main-restart.md); each section uses the corresponding rule's heading from main.
+This file contains the details of the kernel spec: edge cases of some rules in main.md, and what each command does to each kind of proc; each section uses the corresponding rule's heading from main. The details of main-restart.md are in [main-detail-restart.md](main-detail-restart.md).
 
 # kernel: details
 
 ← [kernel](readme.md)
 
 X is the kernel's endpoint, and P is the instance of a proc under it.
+
+## Success and failure
+
+What each command does to each kind of proc under the kernel. The `running`, `stopped`, and `sleeping` columns are procs started by exec, by the state the kernel records.
+
+| Command | `running` | `stopped` | `sleeping` | Added | No such proc id |
+|---|---|---|---|---|---|
+| `start` | Fails | Starts again | Starts again | Fails | Fails |
+| `wake` | Fails | Fails | Starts again | Fails | Fails |
+| `rm` | Refused | Refused | Refused | Removes the link | Fails |
+| `rm --kill` | Kills it, then deletes the instance | Deletes the instance | Deletes the instance | Removes the link, then tells it to stop | Fails |
+| `procs` | Passes the request on | Passes it on, plus a note | Passes it on, plus a note | Passes the request on | 127 |
+
+- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `rm`, and `rm --kill` return exit code 0 with empty stdout.
+- `rm --kill` kills a `running` proc per "kill lets it stop itself first".
+- `rm --kill` on an added proc: first remove the link and take it off the registry list, then send it the request `ctl stop` and wait at most 10 seconds for the reply. If it does not answer 0 (or does not answer in full), return a non-zero exit code and explain in English on stdout; it is off the registry list all the same.
+- `procs` finds that proc's entry per "Two ways to send a request" in aos-spec/base/req, so a proc with only `.in`/`.out` is reached too.
+- `procs` on a stopped or sleeping proc: its entries were removed (see "Cleanup when a proc ends"), so the request is not delivered, and the exit code is the 127 given on the caller's side. The kernel adds one English line on stdout saying that the proc is stopped or sleeping and that `start` runs it again.
 
 ## exec
 
@@ -19,7 +37,8 @@ X is the kernel's endpoint, and P is the instance of a proc under it.
 ## target exits right after start
 
 - The kernel decides how soon an exit counts as exiting right after start.
-- If the proc does not count as started, its instance (P, including the log) is not kept.
+- For `exec`, the proc does not count as started, and its instance (P, including the log) is not kept.
+- `start` and `wake` behave the same way: a non-zero exit code, stdout explains per this rule, and with `--log` the last lines of the log are included (see the branch [log.md](log.md)). The difference is that the proc stays on the registry list, its instance is kept, and it is recorded as `stopped`. For `start`, the explanation adds that it is kept and can be started again with `start` or deleted with `rm --kill`.
 
 ## AOS_KERNEL
 
@@ -52,53 +71,3 @@ The kernel replaces the proc's end frame with its own (see "Exit codes and frame
 ## An exec-started instance lives here
 
 The underlying storage location is up to the implementation; the spec does not fix it. For example, it may live directly in this folder; with FUSE, it may also map directly to `/proc/<PID>`.
-
-## Kept after stopping
-
-When saving the registry list is switched off (see the branch [registry.md](registry.md)), the registry list is kept only for the current kernel run. After restarting, the kernel does not know the proc: `ls` does not list it, and `start` and `rm --kill` cannot find it. The instance folder stays on disk; the kernel does not touch it.
-
-## Where the list and state are stored
-
-When saving the registry list is switched off (see the branch [registry.md](registry.md)), the registry list and state live only in the kernel's memory; no file is written or read.
-
-## When the kernel stops and starts again
-
-Procs still recorded as `running` on the registry list (not cleaned up in time on the previous run) are also started as usual when the kernel restarts, together with those recorded as `sleeping`.
-
-Before starting them as usual, first make sure the old process is gone:
-
-- If the old process at the same endpoint is still alive, do not start a second one or kill the old one. That start counts as failed: record `sleeping` and write one English sentence in the kernel's log.
-- Later `start` or `wake` calls fail the same way while the old process is alive: return a non-zero exit code and explain in English on stdout.
-- How to check whether the old process is there is up to the implementation.
-
-When saving the registry list is switched off (see the branch [registry.md](registry.md)):
-
-- After restarting, the kernel does not know earlier procs and wakes none of them, whether they were recorded as `sleeping` or still recorded as `running`. Their instance folders stay; the kernel does not touch them.
-- When the kernel dies before cleaning up, for example from `kill -9`, any procs it started that are still alive are unknown to it after restart and out of its reach. It does not clean them up or kill them, and `ls` does not list them. People must stop them themselves.
-
-## Cleanup when a proc ends
-
-Ending includes stopping by itself, being killed by `kill` or `sleep`, being killed when the kernel stops, crashing, or being killed by force by someone else (for example SIGKILL).
-
-Remove these entries, looking only at these two levels:
-
-```
-P/.sock          P/.in          P/.out
-P/<name>.sock    P/<name>.in    P/<name>.out
-P/<name>/.sock   P/<name>/.in   P/<name>/.out
-```
-
-- Do not touch entries under `P/kernel/procs` (belonging to procs it started).
-- The kernel does not remove a domain's own state file (for example `P/<domain>/status`): whoever writes it removes it. On a normal stop, the writer removes it; anything left after a SIGKILL or similar event is not handled. If `P/state` is absent, do not trust the domain's state file.
-- Timing: a proc is a child process started by the kernel, so the kernel knows at once when it ends.
-- `kill` and `sleep` wait for the proc to end per "kill lets it stop itself first" (at most 5 seconds; longer for a proc that is itself a kernel), then clean up, and answer only after cleanup.
-
-## The kernel dies before cleaning up
-
-Starting procs still recorded as `running` as usual, as specified in the details of "When the kernel stops and starts again", is starting, not cleanup.
-
-## A kernel under a kernel
-
-- What starts it may also be an agent that carries the kernel domain (see the branch [as-kernel.md](as-kernel.md)).
-- What starts it opens and connects its log per `--log` (see the branch [log.md](log.md)); if no log is given, there is none, and the proc does not open its own.
-- When its own saving of the registry list is switched off (see the branch [registry.md](registry.md)), it does not know earlier procs when `start`ed or `wake`d by the level above, and none under it wake. The chain downward breaks there.

@@ -4,13 +4,13 @@
 
 ← [agent](readme.md)
 
-hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、`AOS_HOOK_EVENT`）見 aos規範/base/hook。一輪、沒問成、ask、chat、`ctl cancel`、`ctl retry`、status、「接著本體裡的東西」見主線。下面的 X 是一隻 agent 的根基。
+hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、`AOS_HOOK_EVENT`）見 aos規範/proc/hook。一輪、沒問成、ask、chat、`ctl cancel`、`ctl retry`、status、「接著本體裡的東西」見主線。下面的 X 是一隻 agent 的根基。
 
 ## 掛 hook
 
 ### hook 掛在 agent 底下
 
-照 aos規範/base/hook，掛在 agent 這個領域名底下：`X agent hook <事件> add …`、`X agent hook <事件> rm <名字>`、`X agent hook <事件> ls`、`X agent hook ls [-a]`。
+照 aos規範/proc/hook，掛在 agent 這個領域名底下：`X agent hook <事件> add …`、`X agent hook <事件> rm <名字>`、`X agent hook <事件> ls`、`X agent hook ls [-a]`。
 
 - 事件內容 JSON 裡一定有 `"agent"`：這隻的根基（絕對路徑）。hook 要回頭找它（say、status…）就用這個。工具被叫時不帶。
 - 叫 hook 時 env 多的 `AOS_HOOK_EVENT`，內建事件與 emit 發的都帶。
@@ -19,7 +19,7 @@ hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、
 
 ### 內建事件
 
-事件 id 照 aos規範/base/hook 的「事件」。agent 自己發的內建事件：
+事件 id 照 aos規範/proc/hook 的「事件」。agent 自己發的內建事件：
 
 - `received`：一句話收下。
 - `done`：一輪做完；事件 JSON 多帶 `"tools"`：這一輪叫了幾次工具。
@@ -53,7 +53,7 @@ hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、
 
 ### 被擋下時
 
-被擋下時，hook 的 stdout 當理由（見 aos規範/base/hook 的「被擋下時的理由」）。
+被擋下時，hook 的 stdout 當理由（見 aos規範/proc/hook 的「被擋下時的理由」）。
 
 - 擋工具：理由當這次呼叫的結果回給模型，跟參數驗不過一樣。
 - 擋收話：say、ask 返回碼非 0，理由在 stdout。
@@ -61,7 +61,7 @@ hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、
 
 ### hook 叫不起來時放行
 
-hook 叫不起來：照 aos規範/base/hook 的「hook 叫不起來」，放行，不算擋。
+hook 叫不起來：照 aos規範/proc/hook 的「hook 叫不起來」，放行，不算擋。
 
 ## emit
 
@@ -71,7 +71,7 @@ hook 叫不起來：照 aos規範/base/hook 的「hook 叫不起來」，放行�
 
 `X agent emit <事件>`：發一個事件。內容走 stdin，原樣交給掛在上面的 hook 當 stdin；不會替它加 `"agent"`，要的話發的人自己放。
 
-- 事件 id 照 aos規範/base/hook 的「事件」。內建事件名保留，emit 不能發；`before_` 開頭的也不能發。發不了：返回碼非 0，原因在 stdout。
+- 事件 id 照 aos規範/proc/hook 的「事件」。內建事件名保留，emit 不能發；`before_` 開頭的也不能發。發不了：返回碼非 0，原因在 stdout。
 - hook 可以掛在任何事件 id 上，不必是內建事件。
 
 ### emit 發的只通知

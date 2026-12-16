@@ -65,7 +65,7 @@ When the `<target>` of `exec` or `add` is a unix path, only absolute paths are a
 
 ### Arguments may be added
 
-Every command above may take extra arguments and modifiers of its own, for example `kill --xxx <proc id> yyy`.
+Every kernel subcommand may take extra arguments and modifiers of its own, for example `kill --xxx <proc id> yyy`.
 
 ### Commands do not print to stderr
 

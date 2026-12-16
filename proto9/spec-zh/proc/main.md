@@ -33,8 +33,8 @@
 
 `X/state` 是一個可讀檔案，直接讀取，內容就是目前的狀態。
 
-- 第一行是 `running`、`stopping` 其中一個；開始停之後是 `stopping`。後面怎麼寫不管。
-- `status` 視同 `state`：兩個名字是同一個東西，用哪個都可以。
+- 第一行只有一個字：`running` 或 `stopping`；開始停之後是 `stopping`。後面怎麼寫不管。
+- 檔名是 `X/state`。`status` 是請求的別名：`X status` 同 `X state`。
 - proc 結束了（停完、被收掉）就拿掉自己的 `X/state`，不留一個寫著 `stopping` 的舊檔。
 
 ### src

@@ -1,0 +1,57 @@
+This file contains the details of the kernel spec for starting again: edge cases of some rules in main-restart.md; each section uses the corresponding rule's heading from main.
+
+# kernel: details (starting again after a stop)
+
+← [kernel](readme.md)
+
+X is the kernel's endpoint, and P is the instance of a proc under it.
+
+## Kept after stopping
+
+When saving the registry list is switched off (see the branch [registry.md](registry.md)), the registry list is kept only for the current kernel run. After restarting, the kernel does not know the proc: `ls` does not list it, and `start` and `rm --kill` cannot find it. The instance folder stays on disk; the kernel does not touch it.
+
+## Where the list and state are stored
+
+When saving the registry list is switched off (see the branch [registry.md](registry.md)), the registry list and state live only in the kernel's memory; no file is written or read.
+
+## When the kernel stops and starts again
+
+Procs still recorded as `running` on the registry list (not cleaned up in time on the previous run) are also started as usual when the kernel restarts, together with those recorded as `sleeping`.
+
+Before starting them as usual, first make sure the old process is gone:
+
+- If the old process at the same endpoint is still alive, do not start a second one or kill the old one. That start counts as failed: record `sleeping` and write one English sentence in the kernel's log.
+- Later `start` or `wake` calls fail the same way while the old process is alive: return a non-zero exit code and explain in English on stdout.
+- How to check whether the old process is there is up to the implementation.
+
+When saving the registry list is switched off (see the branch [registry.md](registry.md)):
+
+- After restarting, the kernel does not know earlier procs and wakes none of them, whether they were recorded as `sleeping` or still recorded as `running`. Their instance folders stay; the kernel does not touch them.
+- When the kernel dies before cleaning up, for example from `kill -9`, any procs it started that are still alive are unknown to it after restart and out of its reach. It does not clean them up or kill them, and `ls` does not list them. People must stop them themselves.
+
+## Cleanup when a proc ends
+
+Ending includes stopping by itself, being killed by `kill` or `sleep`, being killed when the kernel stops, crashing, or being killed by force by someone else (for example SIGKILL).
+
+Remove these entries, looking only at these two levels:
+
+```
+P/.sock          P/.in          P/.out
+P/<name>.sock    P/<name>.in    P/<name>.out
+P/<name>/.sock   P/<name>/.in   P/<name>/.out
+```
+
+- Do not touch entries under `P/kernel/procs` (belonging to procs it started).
+- The kernel does not remove a domain's own state file (for example `P/<domain>/status`): whoever writes it removes it. On a normal stop, the writer removes it; anything left after a SIGKILL or similar event is not handled. If `P/state` is absent, do not trust the domain's state file.
+- Timing: a proc is a child process started by the kernel, so the kernel knows at once when it ends.
+- `kill` and `sleep` wait for the proc to end per "kill lets it stop itself first" (at most 5 seconds; longer for a proc that is itself a kernel), then clean up, and answer only after cleanup.
+
+## The kernel dies before cleaning up
+
+Starting procs still recorded as `running` as usual, as specified in the details of "When the kernel stops and starts again", is starting, not cleanup.
+
+## A kernel under a kernel
+
+- What starts it may also be an agent that carries the kernel domain (see the branch [as-kernel.md](as-kernel.md)).
+- What starts it opens and connects its log per `--log` (see the branch [log.md](log.md)); if no log is given, there is none, and the proc does not open its own.
+- When its own saving of the registry list is switched off (see the branch [registry.md](registry.md)), it does not know earlier procs when `start`ed or `wake`d by the level above, and none under it wake. The chain downward breaks there.

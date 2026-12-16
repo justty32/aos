@@ -4,7 +4,7 @@ This file covers before_tool, split from the branch "Hooks and events" of the ag
 
 ← [agent](readme.md)
 
-The hook interface, blocking hooks, several blocking hooks: see aos-spec/base/hook. Calling a tool, inputSchema: see "Calling a tool" in main. Built-in events, "When blocked": see the branch [hook.md](hook.md). Below, X is an agent's endpoint.
+The hook interface, blocking hooks, several blocking hooks: see aos-spec/proc/hook. Calling a tool, inputSchema: see "Calling a tool" in main. Built-in events, "When blocked": see the branch [hook.md](hook.md). Below, X is an agent's endpoint.
 
 ## A before_tool -b hook can change arguments
 
@@ -25,7 +25,7 @@ Only arguments can be replaced, not the tool name or id.
 
 ## Several -b hooks change in turn
 
-Run multiple `-b` hooks on one event in sequence per "Several blocking hooks on one event" in aos-spec/base/hook; any block stops the chain. Each hook gets the `"args"` left by the previous hook.
+Run multiple `-b` hooks on one event in sequence per "Several blocking hooks on one event" in aos-spec/proc/hook; any block stops the chain. Each hook gets the `"args"` left by the previous hook.
 
 - An earlier hook sees only changes made before it. A later hook can change arguments into a form the earlier one would block. To see the final copy, register last; to reorder hooks, rm and add again.
 - Notify-only hooks work as before: queue them when the event occurs and give them the arguments from before any changes.
@@ -37,7 +37,7 @@ Run multiple `-b` hooks on one event in sequence per "Several blocking hooks on 
 
 ## Only before_tool reads stdout
 
-Read stdout only for `-b` hooks on `before_tool`. For other `before_` events (`before_received`, `before_llm`), follow aos-spec/base/hook: ignore stdout from a `-b` hook with exit code 0, so it cannot change anything. Emitted events do not go through `before_tool`.
+Read stdout only for `-b` hooks on `before_tool`. For other `before_` events (`before_received`, `before_llm`), follow aos-spec/proc/hook: ignore stdout from a `-b` hook with exit code 0, so it cannot change anything. Emitted events do not go through `before_tool`.
 
 ## When before_tool cannot be called
 

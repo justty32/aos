@@ -4,7 +4,7 @@ This file covers the branch "Ways" of cost and limits: advice, not rules, on lim
 
 ← [limit](readme.md)
 
-Reading, cost, the three kinds of readings, the manager, `limit`, `limits.json`: see main. hook, blocking hooks, "A hook cannot be called": see aos-spec/base/hook; kernel, `exec`, `start`, `wake`, `sleep`, `sleeping`: see aos-spec/proc/kernel; namespace, `mem`, `cpu`: see aos-spec/proc/ns. `.cost`, "The cost table", "One cost", "A .cost program", "A declared cost is a claim": see aos-spec/base. Everything here is advice; the standard implementation does not do all of it.
+Reading, cost, the three kinds of readings, the manager, `limit`, `limits.json`: see main. hook, blocking hooks, "A hook cannot be called": see aos-spec/proc/hook; kernel, `exec`, `start`, `wake`, `sleep`, `sleeping`: see aos-spec/proc/kernel; namespace, `mem`, `cpu`: see aos-spec/proc/ns. `.cost`, "The cost table", "One cost", "A .cost program", "A declared cost is a claim": see aos-spec/base. Everything here is advice; the standard implementation does not do all of it.
 
 ## Three ways
 
@@ -20,7 +20,7 @@ These can be combined. An implementation may also have no limits.
 
 A blocking hook on a `before_` event reads numbers (from `llm tokens`, for example) and allows or blocks the call.
 
-An uncallable hook lets the call through (aos-spec/base/hook). A hook therefore cannot guarantee a limit; a limit table can.
+An uncallable hook lets the call through (aos-spec/proc/hook). A hook therefore cannot guarantee a limit; a limit table can.
 
 ## A cost interface
 

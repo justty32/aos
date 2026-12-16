@@ -94,6 +94,7 @@ X/.aosls  X/.aos/ls  X/.aosread  X/.aos/read  X/.ls  X/.read
 - argv：stat、read、write、exec 是叫的人給的其餘參數，原樣、原順序。create、remove、wstat 第一個是名字（不含路徑），後面是其餘參數；建夾帶 `-d`，wstat 是 `name=…` 或 `mode=…`。
 - stdin、stdout、stderr：直接接叫的人的，做操作的人不經手、不混。write 的內容走 stdin；read 的結果走 stdout。
 - env：叫的人的全部，加兩個：`AOS_OBJ`＝被找到 metatable 的那個夾的絕對路徑；`AOS_OP`＝七個操作名之一。
+  - 這個絕對路徑只把叫的人給的路徑補完整，不解連結：經過連結走到的夾，記的是那條連結的路徑。
 - cwd：叫的人的，不換。程式要找自己的夾用 `AOS_OBJ`；前綴是 `.aos/` 時，程式不在夾的正下方，不能靠 `$0`。
 - 返回碼：程式回什麼就是什麼。
 
@@ -106,6 +107,7 @@ X/.aosls  X/.aos/ls  X/.aosread  X/.aos/read  X/.ls  X/.read
 ## 防遞迴
 
 - 做法：跑 metatable 之前，在 env 的 `AOS_MT_BUSY` 記一筆（一行一筆，`<操作> <絕對路徑>`）。要跑某個 metatable 時發現同一筆已經在裡面，就走預設。
+- 那個絕對路徑跟 `AOS_OBJ` 一樣不解連結。同一個夾換一條經過連結的路徑走，算另一筆，會再跑一層 metatable。
 - exec 不套這條：一支程式帶不同的 argv 再跑自己是正常用法，無條件跑自己是那支程式自己的錯。
 - 起常駐行程的不把 `AOS_MT_BUSY` 傳下去：常駐行程活得比那一次操作久，帶著舊記錄會誤判。
 - metatable 程式裡要拿沒被改過的結果，用普通的指令（見「metatable 不是鎖」）。

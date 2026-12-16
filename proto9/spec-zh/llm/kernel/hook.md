@@ -4,11 +4,11 @@
 
 ← [kernel](readme.md)
 
-hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規範/base/hook；`llm call`、`--from`、叫法不對、返回碼見主線；流水帳、`llm tokens` 見支線 [tokens.md](tokens.md)。下面的 L 是 llm kernel 的根基。
+hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規範/proc/hook；`llm call`、`--from`、叫法不對、返回碼見主線；流水帳、`llm tokens` 見支線 [tokens.md](tokens.md)。下面的 L 是 llm kernel 的根基。
 
 ## hook 掛在 L 的 llm 底下
 
-hook 照 aos規範/base/hook，掛在 L 的 `llm` 這個領域名底下：
+hook 照 aos規範/proc/hook，掛在 L 的 `llm` 這個領域名底下：
 
 ```
 L llm hook <事件> add [-b|--blockable] [-t|--timeout S] <target>
@@ -36,7 +36,7 @@ L llm hook ls [-a]
 
 ## hook 只擋不改
 
-加 `-b`、不加 `-b` 照 aos規範/base/hook 的「只通知與擋下」；加 `-b` 的擋下的是這次 `llm call`。
+加 `-b`、不加 `-b` 照 aos規範/proc/hook 的「只通知與擋下」；加 `-b` 的擋下的是這次 `llm call`。
 
 返回碼 0 時 stdout 不看：L 的 hook 只擋、不改參數。
 
@@ -55,7 +55,7 @@ L llm hook ls [-a]
 
 ## L 的 hook 叫不起來
 
-hook 指的那支程式不見了、或跑不起來，照 aos規範/base/hook 的「hook 叫不起來」：放行，不算擋。L 往自己的 stderr 印一行英文警告，進 `L/log`。
+hook 指的那支程式不見了、或跑不起來，照 aos規範/proc/hook 的「hook 叫不起來」：放行，不算擋。L 往自己的 stderr 印一行英文警告，進 `L/log`。
 
 放行的那次照常進隊伍、照常記流水帳。
 

@@ -4,13 +4,13 @@ This file covers the branch "Hooks and events" of the agent spec: registering ho
 
 ← [agent](readme.md)
 
-The hook interface (register, remove, list, notify-only and blocking, event ids, `AOS_HOOK_EVENT`): see aos-spec/base/hook. Round, failed llm call, ask, chat, `ctl cancel`, `ctl retry`, status, "Carry on from the instance": see main. Below, X is an agent's endpoint.
+The hook interface (register, remove, list, notify-only and blocking, event ids, `AOS_HOOK_EVENT`): see aos-spec/proc/hook. Round, failed llm call, ask, chat, `ctl cancel`, `ctl retry`, status, "Carry on from the instance": see main. Below, X is an agent's endpoint.
 
 ## Registering hooks
 
 ### Hooks are registered under agent
 
-Per aos-spec/base/hook, register hooks under the domain name agent: `X agent hook <event> add …`, `X agent hook <event> rm <name>`, `X agent hook <event> ls`, `X agent hook ls [-a]`.
+Per aos-spec/proc/hook, register hooks under the domain name agent: `X agent hook <event> add …`, `X agent hook <event> rm <name>`, `X agent hook <event> ls`, `X agent hook ls [-a]`.
 
 - The event JSON always has `"agent"`: this agent's endpoint (absolute path). A hook uses it to call back (say, status…). It is not passed when a tool is called.
 - Set the extra env variable `AOS_HOOK_EVENT` when calling hooks for both built-in and emitted events.
@@ -19,7 +19,7 @@ Per aos-spec/base/hook, register hooks under the domain name agent: `X agent hoo
 
 ### Built-in events
 
-Event ids follow "Events" in aos-spec/base/hook. The agent sends these built-in events:
+Event ids follow "Events" in aos-spec/proc/hook. The agent sends these built-in events:
 
 - `received`: a message is accepted.
 - `done`: a round finishes; the event JSON also has `"tools"`, the number of tool calls in the round.
@@ -53,7 +53,7 @@ Event names starting with `before_` are reserved for built-ins. Registering on a
 
 ### When blocked
 
-When blocked, use the hook's stdout as the reason (see "The reason for a block" in aos-spec/base/hook).
+When blocked, use the hook's stdout as the reason (see "The reason for a block" in aos-spec/proc/hook).
 
 - Blocking a tool: return the reason to the model as this call's result, as with failed argument checks.
 - Blocking acceptance of a message: say and ask exit non-zero, with the reason on stdout.
@@ -61,7 +61,7 @@ When blocked, use the hook's stdout as the reason (see "The reason for a block" 
 
 ### A hook that cannot be called lets it pass
 
-If a hook cannot be called, let the action pass per "A hook cannot be called" in aos-spec/base/hook; this does not count as a block.
+If a hook cannot be called, let the action pass per "A hook cannot be called" in aos-spec/proc/hook; this does not count as a block.
 
 ## emit
 
@@ -71,7 +71,7 @@ Events can also be sent from outside. Anyone who can say to the agent can emit, 
 
 `X agent emit <event>`: send an event. Pass the content from stdin unchanged to registered hooks as their stdin. Do not add `"agent"`; the sender adds it if needed.
 
-- Event ids follow "Events" in aos-spec/base/hook. Built-in event names are reserved and cannot be emitted; neither can names starting with `before_`. If an event cannot be sent, return a non-zero exit code with the reason on stdout.
+- Event ids follow "Events" in aos-spec/proc/hook. Built-in event names are reserved and cannot be emitted; neither can names starting with `before_`. If an event cannot be sent, return a non-zero exit code with the reason on stdout.
 - Hooks can be registered on any event id, not only built-in events.
 
 ### Emitted events only notify

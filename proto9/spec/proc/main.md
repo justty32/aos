@@ -33,8 +33,8 @@ On `ctl stop`, or when what starts it tells it to stop itself, answer the pendin
 
 `X/state` is a readable file. Read it directly; its content is the current state.
 
-- The first line is either `running` or `stopping`; once the proc starts stopping, it is `stopping`. What follows is not specified.
-- `status` is the same as `state`: the two names are one thing; either may be used.
+- The first line holds one word only: `running` or `stopping`; once the proc starts stopping, it is `stopping`. What follows is not specified.
+- The file is named `X/state`. `status` is another name for the `state` request: `X status` is the same as `X state`.
 - When the proc ends (stops or is killed), it removes its own `X/state` and does not leave an old file saying `stopping`.
 
 ### src

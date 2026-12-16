@@ -64,7 +64,6 @@ These words mean the same thing at every level. A level with that feature uses t
 | `status` | This level's own state |
 | `ctl` | Control this level |
 | `ext` | What this level carries; see aos-spec/base/ext |
-| `hook` | Programs run when something happens at this level; see aos-spec/base/hook |
 | `help` | What this level accepts; see "help" in [call-help.md](call-help.md) |
 
 - A level need not have every action. Its spec defines which ones it has and their arguments.
@@ -91,7 +90,6 @@ Some programs follow their own calling contract. They take no `<domain> <action>
 | What | How it is called | Defined in |
 |---|---|---|
 | A tool | Run without words; arguments are JSON on stdin. A file used as a tool takes the single word `tooldef` and prints its description | aos-spec/llm, the branch tooldef |
-| A hook | Run without words; the event is JSON on stdin, and env names it | aos-spec/base/hook |
 | An llm | Run with its recorded arguments; the conversation is JSON on stdin | aos-spec/llm |
 | A kernel exec target | Run without words; env gives its instance location | aos-spec/proc/kernel |
 | An interface or spec-folder checker | Run with one `<target>` | aos-spec/base/iface |

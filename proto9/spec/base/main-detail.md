@@ -94,6 +94,7 @@ What it gets:
 - argv: for stat, read, write, exec, the remaining arguments from the caller, unchanged and in the same order. For create, remove, wstat, the first argument is the name (without the path), followed by the remaining arguments; creating a folder adds `-d`; wstat gets `name=…` or `mode=…`.
 - stdin, stdout, stderr: connected directly to the caller's; whoever performs the operation does not touch or mix them. The content of write goes through stdin; the result of read goes through stdout.
 - env: all of the caller's environment, plus two variables: `AOS_OBJ` = the absolute path of the folder whose metatable was found; `AOS_OP` = one of the seven operation names.
+  - This absolute path only completes the path the caller gave; links are not resolved. For a folder reached through a link, it is the path through that link.
 - cwd: the caller's, unchanged. A program that needs its own folder uses `AOS_OBJ`; when the prefix is `.aos/`, the program is not directly under the folder, so `$0` cannot be relied on.
 - Exit code: whatever the program returns.
 
@@ -106,6 +107,7 @@ Also:
 ## Recursion guard
 
 - How: before running a metatable, add an entry to `AOS_MT_BUSY` in env (one entry per line, `<operation> <absolute path>`). When about to run a metatable, if the same entry is already there, use the default.
+- That absolute path, like `AOS_OBJ`, does not resolve links. The same folder reached by another path through a link is another entry, so the metatable runs one more level.
 - exec is exempt: a program running itself with different argv is normal use; running itself unconditionally is that program's own bug.
 - Whoever starts a long-running process does not pass `AOS_MT_BUSY` down: the long-running process outlives that one operation, and old entries would mislead it.
 - Inside a metatable program, to get results that were not changed, use ordinary commands (see "A metatable is not a lock").

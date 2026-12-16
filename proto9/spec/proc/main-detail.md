@@ -1,8 +1,16 @@
-This file contains the details of the proc spec: edge cases of four rules in main; each section uses the corresponding rule's heading from main.
+This file contains the details of the proc spec: edge cases of six rules in main; each section uses the corresponding rule's heading from main.
 
 # proc: details
 
 ← [proc](readme.md)
+
+## ctl stop
+
+- Exit code 0 does not wait for the stop to finish: this call, like the other calls in hand, is answered per "Answer pending calls before stopping".
+
+## Answer pending calls before stopping
+
+- When it starts stopping, it first removes its own entries that accept requests (for example `X/.sock`), and still answers the calls in hand. A call that comes after that cannot connect: the caller gets the exit code given on the caller's side (see "Common exit codes" in aos-spec/base), not one from this proc.
 
 ## state
 
@@ -17,7 +25,6 @@ This file contains the details of the proc spec: edge cases of four rules in mai
 
 ## ctl and state belong to proc
 
-- This is the current rule; whether it opens up later is not decided.
 - Reading `state` and stopping another proc with `X ctl stop` are still allowed.
 - Each domain defines how it answers pending calls when stopping, per "Answer pending calls before stopping".
 

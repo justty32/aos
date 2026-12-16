@@ -37,7 +37,7 @@ Keys of `-j`:
 | `"target"` | target | Always |
 | `"cwd"` | Given by `--cwd` | Only if present |
 | `"log"` | The name given by `--log` | Only if present |
-| `"env"` | Given by `--env`, names only, no values | Only if present |
+| `"env"` | The variable names given by `--env`, as an array of strings sorted by name; no values | Only if present |
 
 - An implementation may add fields of its own.
 - The columns of `-l` follow "ls -l" and "Added procs in ls -l" in main, unchanged.

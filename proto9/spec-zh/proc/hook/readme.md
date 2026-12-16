@@ -2,7 +2,7 @@
 
 # hook：hook 介面
 
-← [base](../readme.md)
+← [proc](../readme.md)
 
 hook 是某件事發生時去跑的一支程式，事件內容是 JSON，走 stdin。它建立在 aos規範/base 的「exec」上，加上事件、掛法與擋。掛上、拿掉、列出都是對掛 hook 的那一隻發請求。hook 分兩種：只通知的，與擋得下的。
 
@@ -16,8 +16,8 @@ hook 是某件事發生時去跑的一支程式，事件內容是 JSON，走 std
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | hook 是什麼、誰採用、事件；掛上、拿掉、列出；只通知的與擋得下的；叫不起來時 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`<target>` 收什麼、只通知的順序、哪些算叫不起來、警告那一行 |
+| 主線 | [main.md](main.md) | hook 是什麼與怎麼叫、誰採用與 `hook` 這個字、事件；掛上、拿掉、列出；只通知的與擋得下的；叫不起來時 |
+| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：資料夾的 hook 收到 `help`、hook 不記 log、`<target>` 收什麼、只通知的順序、哪些算叫不起來、警告那一行 |
 | 實作 | [impl.md](impl.md) | 規範不要求：標準實作裡 hook 的逾時預設多久 |
 
 支線：沒有。會跑的：沒有。

@@ -38,7 +38,7 @@ a	the domain a
 - Parenthesized usage is a remark, not text to type. Example: `(no words)` for a call without words.
 - Each sentence is one line without TABs.
 - Line order is up to the level. List a word with child words once; its own `help` lists the children.
-- List user-named child levels once, with a placeholder for usage, for example `<event>`.
+- List user-named child levels once, with a placeholder for usage, for example `<name>`.
 - Levels answer `help`: object, domains, subdomains, and names defined as levels by a domain's spec. Actions are not levels even with following words (`ctl`, `status`); they list nothing themselves unless their spec says otherwise, as `ext` does in aos-spec/base/ext. `help` before or immediately after an action explains it (see "help followed by words").
 
 ## help followed by words

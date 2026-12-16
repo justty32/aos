@@ -4,6 +4,14 @@
 
 ← [hook](readme.md)
 
+## hook 是什麼
+
+target 是資料夾、只收到 `help` 這一個字時，照 aos規範/base 的「被跑的夾只收到 help 時只印」：印出它怎麼被叫，別的都不做。
+
+hook 程式是跑起來的行程，不記 log；它的 stderr 接到哪，由 R 定（見 aos規範/proc 的 log「內容從哪來」）。
+
+建議：要讓程式知道的事走事件，不靠 log；log 是給人看的（見 aos規範/proc 的 log「log 不當正本」）。
+
 ## 掛上：add
 
 `<target>` 只收絕對路徑。是 unix 路徑卻是相對路徑時：返回碼非 0，stdout 用英文說明，並提醒改用絕對路徑（例如 `$(realpath x)`）。

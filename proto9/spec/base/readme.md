@@ -23,7 +23,6 @@ Every domain must follow this spec; every other spec builds on its operations.
 | Subdomain | [iface/](iface/readme.md) | The interface spec, a separate spec |
 | Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
 | Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |
-| Subdomain | [hook/](hook/readme.md) | The hook interface: run a program when something happens; how to register, call, and block |
 | Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |
 | Implementation | [impl.md](impl.md) | Not required by the spec: how long the shipped `aos help` waits for an answer; how the shipped `aos cost` runs a `.cost` program |
 

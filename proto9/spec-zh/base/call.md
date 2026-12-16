@@ -64,7 +64,6 @@ aos exec <物件> <領域>… <動作> [參數]
 | `status` | 這一級自己的狀態 |
 | `ctl` | 控制這一級 |
 | `ext` | 這一級帶了什麼；見 aos規範/base/ext |
-| `hook` | 這一級發生某件事時去跑的程式；見 aos規範/base/hook |
 | `help` | 這一級收什麼；見 [call-help.md](call-help.md) 的「help」 |
 
 - 不必每個都有。哪一級有哪幾個、各帶什麼參數，寫在它自己的規範裡。
@@ -91,7 +90,6 @@ aos exec <物件> <領域>… <動作> [參數]
 | 什麼 | 怎麼叫 | 定在哪 |
 |---|---|---|
 | 工具 | 不帶字跑；參數是 stdin 的 JSON。拿來當工具的檔收 `tooldef` 這一個字，印出它的描述 | aos規範/llm 的支線 tooldef |
-| hook | 不帶字跑；事件是 stdin 的 JSON，env 寫著是哪個事件 | aos規範/base/hook |
 | llm | 帶著替它記下的參數跑；對話是 stdin 的 JSON | aos規範/llm |
 | kernel exec 的 target | 不帶字跑；env 告訴它本體在哪 | aos規範/proc/kernel |
 | 檢查器（介面的、規範夾的） | 帶一個 `<target>` 跑 | aos規範/base/iface |

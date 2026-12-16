@@ -4,11 +4,11 @@ This file is the "hook" branch of the llm kernel spec: registration, `before_cal
 
 ← [kernel](readme.md)
 
-Hook, event, register, remove, list, notify-only, blocking: see aos-spec/base/hook. `llm call`, `--from`, wrong calls, exit codes: see main. Ledger, `llm tokens`: see the branch [tokens.md](tokens.md). Below, L is the endpoint of the llm kernel.
+Hook, event, register, remove, list, notify-only, blocking: see aos-spec/proc/hook. `llm call`, `--from`, wrong calls, exit codes: see main. Ledger, `llm tokens`: see the branch [tokens.md](tokens.md). Below, L is the endpoint of the llm kernel.
 
 ## Hooks are under L's llm
 
-Hooks follow aos-spec/base/hook under L's domain name `llm`:
+Hooks follow aos-spec/proc/hook under L's domain name `llm`:
 
 ```
 L llm hook <event> add [-b|--blockable] [-t|--timeout S] <target>
@@ -36,7 +36,7 @@ Include no conversation content: none of stdin's system, history, or tools.
 
 ## Hooks block but do not change
 
-Hooks with and without `-b` follow "Notify and block" in aos-spec/base/hook. A `-b` hook blocks this `llm call`.
+Hooks with and without `-b` follow "Notify and block" in aos-spec/proc/hook. A `-b` hook blocks this `llm call`.
 
 Ignore stdout on exit code 0: hooks can block but cannot change arguments.
 
@@ -55,7 +55,7 @@ Anyone who can call L can register or remove hooks. Names are self-reported (`--
 
 ## When L's hook cannot be called
 
-If a hook's program is missing or cannot run, follow "A hook cannot be called" in aos-spec/base/hook: let the call through. Write one English warning line to L's stderr, which goes into `L/log`.
+If a hook's program is missing or cannot run, follow "A hook cannot be called" in aos-spec/proc/hook: let the call through. Write one English warning line to L's stderr, which goes into `L/log`.
 
 Queue and record the allowed call as usual.
 

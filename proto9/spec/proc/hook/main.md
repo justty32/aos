@@ -14,9 +14,13 @@ hook: when something happens, run a program (see "exec" in aos-spec/base), with 
 
 When a hook is called, env has one extra variable, `AOS_HOOK_EVENT`, whose value is the event's name. A hook registered on several events can therefore tell them apart.
 
+A hook is called under this spec's own contract, of the kind described in "What is not called with words" in aos-spec/base: it runs without words and takes no `<domain> <action>` words.
+
 ### Which domain uses it
 
 A domain that uses the hook interface defines in its own spec the domain name under which hooks are registered, the events, the event JSON, and what happens after a block.
+
+A level with hooks uses the word `hook` for them: programs run when something happens at this level. Per "Shared action words" in aos-spec/base, it uses no other word for this.
 
 ### One object that is both agent and llm kernel
 

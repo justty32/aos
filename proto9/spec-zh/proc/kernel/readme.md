@@ -20,7 +20,8 @@ aos規範/proc 把一隻 proc 怎麼起、怎麼收掉、停了怎麼再起，�
 |---|---|---|
 | 主線 | [main.md](main.md) | 收請求、exec 與 kill（含 target 一起來就結束、`AOS_KERNEL`、只收絕對路徑）、共通的規矩、`add`、`rm`、`ls`、`procs`、本體放哪 |
 | 主線 | [main-restart.md](main-restart.md) | 停了再起：名單與狀態（停了之後留著什麼、狀態、`ls -l`）、再起（`start`、`sleep`、`wake`、kernel 停時與再起時）、收拾（proc 結束時）、多層 kernel（kernel 底下的 kernel） |
-| 細項 | [main-detail.md](main-detail.md) | 主線兩個檔幾條的邊角 |
+| 細項 | [main-detail.md](main-detail.md) | main.md 幾條的邊角，與各指令對各種 proc 的結果（`start`、`wake`、`rm`、`procs`） |
+| 細項 | [main-detail-restart.md](main-detail-restart.md) | main-restart.md 幾條的邊角：名單存檔關掉時、再起時舊的還活著、收拾哪些入口、多層 kernel |
 | 支線 | [exec.md](exec.md) | exec 的旗標：`--cwd`、`--name`、`--env` |
 | 支線 | [log.md](log.md) | log：預設不寫、`exec --log`、起之前開檔、kernel 自己的 log |
 | 支線 | [rename.md](rename.md) | `rename`：替底下一隻 proc 改 proc id |

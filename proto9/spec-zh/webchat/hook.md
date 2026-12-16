@@ -4,11 +4,11 @@
 
 ← [webchat](readme.md)
 
-hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規範/base/hook；`send`、`--session`、`--new`、`--throwaway`、`--from`、排隊、叫法不對、send 的返回碼見主線；可有可無的見支線 [optional.md](optional.md)。下面的 W 是一隻 webchat proc 的根基。
+hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規範/proc/hook；`send`、`--session`、`--new`、`--throwaway`、`--from`、排隊、叫法不對、send 的返回碼見主線；可有可無的見支線 [optional.md](optional.md)。下面的 W 是一隻 webchat proc 的根基。
 
 ## hook 掛在 W 的 webchat 底下
 
-hook 可有可無（見「可有可無的」）。照 aos規範/base/hook，掛在 W 的 `webchat` 這個領域名底下：
+hook 可有可無（見「可有可無的」）。照 aos規範/proc/hook，掛在 W 的 `webchat` 這個領域名底下：
 
 ```
 W webchat hook <事件> add [-b|--blockable] [-t|--timeout S] <target>
@@ -44,7 +44,7 @@ W webchat hook ls [-a]
 
 ## W 的 hook 叫不起來
 
-照 aos規範/base/hook 的「hook 叫不起來」：放行，不算擋。W 往自己的 stderr 印一行英文警告，進 `W/log`。
+照 aos規範/proc/hook 的「hook 叫不起來」：放行，不算擋。W 往自己的 stderr 印一行英文警告，進 `W/log`。
 
 ## hook 只擋失手
 

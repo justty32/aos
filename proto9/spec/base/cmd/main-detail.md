@@ -51,6 +51,9 @@ aos: <operation> got more than one path and <P> has a <operation> metatable: giv
 
 ## aos mv
 
+- "The same folder" means the folders containing A and B are the same text once made absolute; links are not resolved. Folders that are the same only through a link count as different folders.
+- Three or more paths (the last is the destination): always treated as across folders and judged by the across-folders point of "aos mv" in main; the folder of every source is checked.
+
 When refusing a move across folders, print:
 
 ```
@@ -135,7 +138,10 @@ The sentence is one `aos: ` line. It names X, says what X is, and ends with what
 
 This part remains even when the user's theme redraws the prompt each time.
 
+The last two levels are the same as zsh's `%2~`: the home folder is written `~`; a path with fewer than two levels is printed whole, for example `~`, `~/a`, `/etc`.
+
 ## Overridden words
 
 - Only words typed on the command line are overridden: functions already defined in the user's zshrc or plugins keep using the original words (exec inside functions works as usual).
+- When a typed `exec` goes through a metatable, it runs in a new process and the sub-zsh comes back after it. When it does not, it is zsh's built-in `exec`: the whole sub-zsh is replaced, so when that program ends, the special mode is over too.
 - An exec typed on the command line with only redirections (`exec >file`) does not change the whole shell. To change the whole shell, type `builtin exec >file`.

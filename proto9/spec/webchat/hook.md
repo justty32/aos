@@ -4,11 +4,11 @@ This file is the "hook" branch of the webchat interface: registration under webc
 
 ← [webchat](readme.md)
 
-Hook, event, register, remove, list, notify-only, blocking: see aos-spec/base/hook. `send`, `--session`, `--new`, `--throwaway`, `--from`, the queue, wrong calls, send's exit codes: see main. Optional items: see the branch [optional.md](optional.md). Below, W is the endpoint of a webchat proc.
+Hook, event, register, remove, list, notify-only, blocking: see aos-spec/proc/hook. `send`, `--session`, `--new`, `--throwaway`, `--from`, the queue, wrong calls, send's exit codes: see main. Optional items: see the branch [optional.md](optional.md). Below, W is the endpoint of a webchat proc.
 
 ## Hooks are under W's webchat
 
-Hooks are optional (see "Optional items"). They follow aos-spec/base/hook under W's domain name `webchat`:
+Hooks are optional (see "Optional items"). They follow aos-spec/proc/hook under W's domain name `webchat`:
 
 ```
 W webchat hook <event> add [-b|--blockable] [-t|--timeout S] <target>
@@ -44,7 +44,7 @@ Ignore stdout from a `-b` hook returning 0.
 
 ## When W's hook cannot be called
 
-Follow "A hook cannot be called" in aos-spec/base/hook: let the message through; this is not a block. Write one English warning line to W's stderr, which goes into `W/log`.
+Follow "A hook cannot be called" in aos-spec/proc/hook: let the message through; this is not a block. Write one English warning line to W's stderr, which goes into `W/log`.
 
 ## A hook only guards against mistakes
 

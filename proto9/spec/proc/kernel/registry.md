@@ -21,7 +21,7 @@ When saving is off, the registry list and state live only in memory; no file is 
 What counts as on:
 
 - A missing file or key, an unreadable or non-JSON file, or a value other than `"off"` (including a typo) all count as on.
-- When the value is neither `"on"` nor `"off"`, the kernel writes one English sentence in its log (when there is a log).
+- When the value is neither `"on"` nor `"off"`, or the file cannot be read or is not JSON, the kernel writes one English sentence in its log (when there is a log). A missing file or key writes nothing.
 
 The kernel reads this setting only once, at start, not before each registry list write. A change while running takes effect at the next start.
 

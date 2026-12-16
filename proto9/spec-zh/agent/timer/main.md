@@ -4,7 +4,7 @@
 
 ← [timer](readme.md)
 
-請求、在哪收請求、收尾見 aos規範/base/req；exec、「檔名與找法」見 aos規範/base；proc、`ctl stop`、log 見 aos規範/proc；kernel 的 `kill`、`sleep`、`wake`、`X/kernel/procs`、`ls` 見 aos規範/proc/kernel；事件 id 見 aos規範/base/hook。say、`--queue`、status、cwd、`AOS_AGENT_SELF`、`before_tool`、`started`、emit、擱著、「接著本體裡的東西」見 aos規範/agent。下面的 X 是一隻 agent 的根基。
+請求、在哪收請求、收尾見 aos規範/base/req；exec、「檔名與找法」見 aos規範/base；proc、`ctl stop`、log 見 aos規範/proc；kernel 的 `kill`、`sleep`、`wake`、`X/kernel/procs`、`ls` 見 aos規範/proc/kernel；事件 id 見 aos規範/proc/hook。say、`--queue`、status、cwd、`AOS_AGENT_SELF`、`before_tool`、`started`、emit、擱著、「接著本體裡的東西」見 aos規範/agent。下面的 X 是一隻 agent 的根基。
 
 ## 跑在哪
 

@@ -13,7 +13,8 @@
 | 組 | 名字 | 是什麼 |
 |---|---|---|
 | 主線 | [main.md](main.md) | 請求是什麼、發請求的兩種方式、在哪收請求由各領域寫、返回碼與框、請求過去的只有 argv 與 stdin、不替人挑邊、附的程式是包裝 |
-| 細項 | [main-detail.md](main-detail.md) | 主線兩條的邊角：sock 的兩種、第一行的引號、收拾、連不上、框頭的寫法、轉發、回覆不完整時那行英文 |
+| 細項 | [main-detail.md](main-detail.md) | 發請求的兩種方式的邊角：sock 的兩種、第一行的空白與引號、另一種寫法的順序、收拾、連不上 |
+| 細項 | [main-detail-frame.md](main-detail-frame.md) | 返回碼與框的邊角：框頭的寫法、轉發、回覆不完整時那行英文 |
 | 支線 | [callable.md](callable.md) | 介面的 `"callable"` 名單也認收請求 |
 | 支線 | [top.md](top.md) | 根基的頂層建議只放哪些名字；檢查的程式 layout-check |
 

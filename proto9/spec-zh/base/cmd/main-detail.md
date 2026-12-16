@@ -51,6 +51,9 @@ aos: <操作> got more than one path and <P> has a <操作> metatable: give one 
 
 ## aos mv
 
+- 「同一個夾」看的是 A、B 所在的夾補成絕對路徑之後，字面一不一樣，不解連結：經過連結指到同一個夾的，算跨夾。
+- 給了三個以上的路徑（最後一個是目的）：一律當跨夾，照主線「aos mv」跨夾的那一點判，每個來源所在的夾都要看。
+
 跨夾被拒時印：
 
 ```
@@ -135,7 +138,10 @@ aos: <X> takes no requests now and has no exec metatable: it is not running, and
 
 使用者的主題每次重畫提示字，這一段照樣在。
 
+最後兩層同 zsh 的 `%2~`：家目錄寫成 `~`；不到兩層的整段印，例如 `~`、`~/a`、`/etc`。
+
 ## 蓋掉的字
 
 - 只蓋在指令列打的字：使用者 zshrc、外掛裡已經定義好的函式，照舊用原本的字（函式裡的 exec 照常）。
+- 打 `exec` 經過 metatable 時，是另起行程跑，跑完回到子 zsh。不經過時是 zsh 內建的 `exec`：整個子 zsh 被換掉，那支程式結束也就出了特殊模式。
 - 在指令列打只帶重導向的 exec（`exec >檔`），不會改到整個殼。要改整個殼打 `builtin exec >檔`。

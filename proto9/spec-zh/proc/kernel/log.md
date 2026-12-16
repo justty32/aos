@@ -14,7 +14,7 @@ log、起它的那一方、target 見 aos規範/proc；根基見 aos規範/base/
 
 帶了 `--log <名字>` 時，kernel 先開好那隻 proc 的 `P/<名字>`，把 target 的 stdout、stderr 接進去，再起 target。這個檔就是 aos規範/proc 說的那份可選的 log。
 
-target 一起來就結束時（見主線「target 一起來就結束」），有 `--log` 的，`exec` 的 stdout 再附上 log 最後幾行（最多 20 行）。
+target 一起來就結束時（見主線「target 一起來就結束」），有 `--log` 的，`exec`、`start`、`wake` 的 stdout 再附上 log 最後幾行（最多 20 行）。
 
 ## exec --log
 

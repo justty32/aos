@@ -4,7 +4,7 @@
 
 ← [limit](readme.md)
 
-讀數、成本、三種讀數、管的那一方、`limit`、`limits.json` 見主線。hook、擋得下的、「hook 叫不起來」見 aos規範/base/hook；kernel、`exec`、`start`、`wake`、`sleep`、`sleeping` 見 aos規範/proc/kernel；namespace、`mem`、`cpu` 見 aos規範/proc/ns。`.cost`、「成本表」「一條成本」「.cost 是程式時」「宣稱的成本只是一句話」見 aos規範/base。這個檔裡的都是建議。標準實作沒有全部照做。
+讀數、成本、三種讀數、管的那一方、`limit`、`limits.json` 見主線。hook、擋得下的、「hook 叫不起來」見 aos規範/proc/hook；kernel、`exec`、`start`、`wake`、`sleep`、`sleeping` 見 aos規範/proc/kernel；namespace、`mem`、`cpu` 見 aos規範/proc/ns。`.cost`、「成本表」「一條成本」「.cost 是程式時」「宣稱的成本只是一句話」見 aos規範/base。這個檔裡的都是建議。標準實作沒有全部照做。
 
 ## 三種做法
 
@@ -20,7 +20,7 @@
 
 掛在 `before_` 事件上、擋得下的 hook，自己讀數字（例如叫 `llm tokens`），擋或放行。
 
-hook 叫不起來時是放行（aos規範/base/hook）。所以 hook 不是一定擋得住的上限，上限表才是。
+hook 叫不起來時是放行（aos規範/proc/hook）。所以 hook 不是一定擋得住的上限，上限表才是。
 
 ## 成本介面
 

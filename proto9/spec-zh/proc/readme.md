@@ -17,10 +17,11 @@
 | 組 | 名字 | 是什麼 |
 |---|---|---|
 | 主線 | [main.md](main.md) | 起與停（起它的那一方、`ctl stop`、停之前先回完）、狀態與原始碼（`state`、`src`、有 sock 的也收 state 與 log）、共通的規矩（不認得的呼叫、`ctl` 與 `state` 歸 proc、絕對路徑怎麼認、少寫、不要一直長） |
-| 細項 | [main-detail.md](main-detail.md) | 主線四條的邊角：`state` 拿掉與沒拿掉時、`X log` 沒有 log 時、`ctl` 與 `state` 還可以怎麼用、各系統的絕對路徑 |
+| 細項 | [main-detail.md](main-detail.md) | 主線六條的邊角：`ctl stop` 先回再停、開始停時先拿掉入口、`state` 拿掉與沒拿掉時、`X log` 沒有 log 時、`ctl` 與 `state` 還可以怎麼用、各系統的絕對路徑 |
 | 支線 | [pause.md](pause.md) | 可選的 `ctl pause`、`ctl resume`：停住與接著做 |
 | 支線 | [cwd.md](cwd.md) | 可選的 `cwd`、`cwd set`：看與換 cwd；細項在檔尾 |
 | 支線 | [log.md](log.md) | 可選的 log：給人看的經過，找哪個檔、誰開檔、上限、格式、怎麼讀；細項在檔尾 |
+| 子領域 | [hook/](hook/readme.md) | hook 介面：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋，另一份規範 |
 | 子領域 | [kernel/](kernel/readme.md) | kernel 規範：起 proc、收掉 proc、管底下的 proc，另一份規範 |
 | 子領域 | [ns/](ns/readme.md) | namespace 規範：把一隻 proc 關起來跑，只給它清單上寫的路徑、網路、行程、記憶體與 CPU、環境變數，另一份規範 |
 

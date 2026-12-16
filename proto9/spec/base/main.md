@@ -14,7 +14,6 @@ aos works with the file system. The basic concepts are:
 
 - unix path: an ordinary path in the file system of the machine, spelled the way that system spells paths. It is called "unix path" on every system; the spelling on each system is in details.
 - object: a target a unix path can point to, either a file or a folder.
-- `d` / `-`: marks whether an object is a folder or a file.
 - read, write, exec: the common functions of an object; they may be left unimplemented.
   - write: write a string of bytes into the object; no address can be given.
   - read: read a string of bytes out of the object.
@@ -42,15 +41,14 @@ Use one object A to describe what another object B should look like. A and B can
 
 - Every process that walks everything underneath skips `.aosm`.
 - To describe the object `.aosm` itself, use `.aosmi`; one level further, `.aosmii`; and so on.
-- The `.aosm` series of objects can be used for anything, but do not overuse them.
 
 ### Running a folder
 
-To run folder X, `X/.exec` is the suggested entry. How `X/.exec` is used is open: run it, write to it, or read it as a script.
+To run folder X, `X/.exec` is the suggested entry. `X/.exec` is the metatable for X's exec (see "File names and lookup" in [main-metatable.md](main-metatable.md)).
 
 ### Read .aosm first
 
-When folder X has `X/.aosm`, read it first. Its format is not fixed yet; it may be JSON. It is used to point names that have a special use in the folder (for example `.exec`) to other paths, or to replace those names.
+When folder X has `X/.aosm`, read it first. It is a JSON object used only to point the way: it points names that have a special use in the folder (for example `.exec`) to other paths, or replaces those names.
 
 ### A domain's meta
 

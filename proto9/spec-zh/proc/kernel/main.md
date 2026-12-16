@@ -65,7 +65,7 @@ exec 時 env 再多一個 `AOS_KERNEL`，值是這個 kernel 的根基（絕對�
 
 ### 可以自己加參數
 
-以上的指令都可以自行加上參數與修正，例如 `kill --xxx <proc id> yyy`。
+kernel 的每個子指令都可以自行加上參數與修正，例如 `kill --xxx <proc id> yyy`。
 
 ### 指令不往 stderr 印
 

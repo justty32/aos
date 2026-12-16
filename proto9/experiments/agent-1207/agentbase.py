@@ -18,7 +18,7 @@ SELF_ENV = 'AOS_AGENT_SELF'   # "Calling a tool" in aos-spec/agent: put in the e
 PROC_ENV = 'AOS_PROC_SELF'    # "exec" in aos-spec/proc/kernel: kernel exec runs the target with no argv and this = the proc's root (absolute)
 HOOK_ENV = 'AOS_HOOK_EVENT'   # "Registering hooks" in aos-spec/agent/hook: put in the env of a hook = the event's name (built-in and emitted alike)
 MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
-LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm: "llm timeout" in aos-spec/agent/timeout; tool: ours (no spec); hook: "Blocking hooks" in aos-spec/base/hook
+LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm: "llm timeout" in aos-spec/agent/timeout; tool: ours (no spec); hook: "Blocking hooks" in aos-spec/proc/hook
 ECA_LLM_TIMEOUT = 10800    # "The CLI adapter's limit" in aos-spec/agent/eca/timeout: an eca's llm (a CLI adapter doing the whole turn) gets 3 hours
 LOG = {'on': False}     # a running agent logs into PROC/log (its own file); a one-shot or read-only S command logs nowhere
 ASK_TIMEOUT = 600      # "ask waits too long" in aos-spec/agent: ask -t default
@@ -55,10 +55,10 @@ def not_absolute(what, path):
 
 
 def check_event(ev):
-    """The rules for an event id ("Events" in aos-spec/base/hook); any valid id can take hooks, not only the eight in EVENTS."""
+    """The rules for an event id ("Events" in aos-spec/proc/hook); any valid id can take hooks, not only the eight in EVENTS."""
     if not EVENT_RE.match(ev or ''):
         return f'bad event id "{ev}": only letters, digits, _ and -'
-    if ev in ('ls', 'help'):      # "List the events" in aos-spec/base/hook: ls and help are words of the hook level
+    if ev in ('ls', 'help'):      # "List the events" in aos-spec/proc/hook: ls and help are words of the hook level
         return f'an event cannot be called "{ev}"'
     return None
 

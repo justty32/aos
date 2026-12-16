@@ -4,6 +4,14 @@ This file contains the details of the hook interface: edge cases of several rule
 
 ← [hook](readme.md)
 
+## What a hook is
+
+When target is a folder run with the single word `help`, it follows "A folder run with help only prints" in aos-spec/base: it prints how it is called and does nothing else.
+
+A hook program is run with exec and does not log; R decides where its stderr goes (see "Where the content comes from" in the log of aos-spec/proc).
+
+Suggestion: tell programs things through events, not the log; the log is for people to read (see "log is not the source of truth" in the log of aos-spec/proc).
+
 ## Register: add
 
 `<target>` accepts only absolute paths. For a relative unix path, return a non-zero exit code and explain in English on stdout, reminding the caller to use an absolute path instead (for example `$(realpath x)`).

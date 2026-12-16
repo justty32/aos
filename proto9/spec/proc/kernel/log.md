@@ -14,7 +14,7 @@ By default, no log is written. When `exec` has no `--log`, the target's stdout a
 
 With `--log <name>`, the kernel opens the proc's `P/<name>`, connects the target's stdout and stderr to it, and then starts the target. This file is the optional log described in aos-spec/proc.
 
-When the target exits right after start (see "target exits right after start" in main) and `--log` was given, `exec`'s stdout also includes the last lines of the log (at most 20 lines).
+When the target exits right after start (see "target exits right after start" in main) and `--log` was given, the stdout of `exec`, `start`, or `wake` also includes the last lines of the log (at most 20 lines).
 
 ## exec --log
 

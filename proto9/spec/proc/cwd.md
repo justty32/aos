@@ -19,4 +19,5 @@ Optional.
 
 - `cwd set` accepts only absolute paths, recognized per "How absolute paths are recognized" in main.
 - If the given path does not exist or is not a folder, return a non-zero exit code and explain in English on stdout.
+- On success, return exit code 0 with empty stdout.
 - The initial cwd is set by what starts it; a domain's spec may define it further.

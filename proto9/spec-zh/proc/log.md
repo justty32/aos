@@ -23,7 +23,7 @@ log 是 proc 的東西：`X/log` 放在根基頂層（見 aos規範/base/req 的
 `X/log` 是文字檔，名字可以帶任意副檔名。同時有好幾個時只取一個，順序：
 
 ```
-log > log.json > log.md > log.txt > 其他（照字母與數字的預設排序）
+log > log.json > log.md > log.txt > 其他（照字元碼排，所以 log.10 在 log.2 前面）
 ```
 
 下面說的 `X/log`：讀的時候（`X log`）是照這條取到的那一份；開檔、修剪的時候是開檔的那一方開的那個檔。
@@ -86,7 +86,6 @@ proc 要記 log 就往自己的 stderr 印，不自己另外開檔寫 `X/log`。
 | 還沒處理的警告 | 各領域自己的 status 第二行之後，例如 `X <領域> status` |
 | 這次呼叫的成敗與原因 | 返回碼與 stdout |
 | 對話 | 那個領域自己的對話紀錄 |
-| 要通知程式的事 | 事件（見 aos規範/base/hook） |
 
 log 記上面都沒有的：起來、停了、沒人接得到的內部錯誤、target 的原始輸出。回覆裡已經有的原因，不必再抄進 log。
 
@@ -108,7 +107,7 @@ log 記上面都沒有的：起來、停了、沒人接得到的內部錯誤、t
 ### 內容從哪來
 
 - 指令的回覆不是 log。
-- 跑（exec）起來的行程（例如 `.exec`、hook 程式）不記 log。它的 stderr 接到哪，由跑它的那一方定（見 aos規範/base 的「exec」）。
+- 跑（exec）起來的行程（例如 `.exec`）不記 log。它的 stderr 接到哪，由跑它的那一方定（見 aos規範/base 的「exec」）。
 - 別的規範說「指令一律不往 stderr 印東西」的，管的是指令的回覆。常駐行程的 stderr 接在 log（沒有 log 時接到 `/dev/null`），不在回覆裡，所以往 stderr 記 log 不違反那種條文。
 - 各規範說「進 `X/log`」「在 `X/log` 寫一行」的，指有 log 時。沒有 log 時那一行沒有地方去，不另開檔。
 - stdout 接到檔案時多半整塊緩衝：字會晚到，行程被砍時最後幾行會丟。stderr 不會，所以要往 stderr 印。
