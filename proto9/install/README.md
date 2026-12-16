@@ -22,7 +22,7 @@ bin/   kernel aos aos-boot aos-shutdown aos-mount aos-mcp eca-llm llm-kernel web
 lib/   程式（agent-1207/、aos/、aostool/、p9ft/）
 src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
 tool/  base/（十支基本工具）、demo/
-doc/   agent.md（給 agent 讀）、installed-from
+doc/   agent.md、agent-tree.md（給 agent 讀）、installed-from
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 ```
 
@@ -55,7 +55,7 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 - **log 在哪？** 預設不寫；`kernel exec --log log.txt …`（最上層 `aos-boot --log log.txt R`）才寫進本體的 `log.txt`。
 - **重起後 agent 沒回來？** 名單 `K/kernel/registry.json` 預設開；`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關，關了就不叫醒。
 - **另一個 Claude 帳號？** `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`，再往 alt 底下起 eca。
-- **接真模型？** 把 `src/llm` 複製到 `$AOS_HOME` 外面改 `llm/conf.json`，金鑰檔也放外面。
+- **接真模型？** 把 `src/llm` 複製到 `$AOS_HOME` 外面改 `llm/conf.json`，金鑰檔也放外面。不經 llm kernel 也行：`aos req X agent llm set $AOS_HOME/lib/agent-1207/llm/openai-text --url <整個端點> --model <上游的真名> --key-file <只有自己讀得到的金鑰檔>`（收圖的用 `llm/openai-image`；`--url` 沒有預設）。
 - **起一隻 fsm？** 先有一隻 llm kernel（上一條），它的 `llm/conf.json` 登記模型名 `smart-good`（`llm models` 對一次）；再 `aos req R kernel exec --name f1 --cwd <工作夾> --env AOS_LLM_KERNEL=<那隻 llm kernel 的根> $AOS_HOME/src/fsm-text`。`agent/llm` 那行存的是沒換的 `$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model smart-good`，每次問模型時才換；沒給 `--env` 也起得來，status 一行警告、每句都說缺什麼。
 - **改了 `src/` 裡的東西？** 重裝會蓋回去：複製到外面再改，從那裡 `kernel exec`。
 
@@ -65,12 +65,13 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 |---|---|
 | `install` | 安裝程式 |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份（有殼的）、eca-claude 多的那段 |
-| `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝把它原樣當成 `src/fsm-text` 的 `agent/system.md`，別的原始碼夾由寫的人自己接 |
-| `agent.md` | 裝成 `doc/agent.md`：一張「想知道什麼、先問什麼、讀規範哪一檔哪一條」的表，與起下一隻 agent 的做法 |
+| `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝把它原樣當成 `src/fsm-text` 的 `agent/system.md`；原型的範例 `defs/fsm` 的 `agent/system.md` 是連到它的連結；別的原始碼夾由寫的人自己接 |
+| `agent.md` | 裝成 `doc/agent.md`：一張「想知道什麼、先問什麼、讀規範哪一檔哪一條」的表（agent 那半），與起下一隻 agent 的做法 |
+| `agent-tree.md` | 裝成 `doc/agent-tree.md`：同一張表的另一半（呼叫、proc、kernel、llm kernel、webchat、安裝）；`agent.md` 指到它 |
 
 ## 改這幾份字的規矩
 
-- 大小：通用那份（`system.md`、`system-noshell.md`）200 words 內，一種 agent 多的那段 100 words 內，一隻拿到的合計 300 words 內；`agent.md` 4 KB 內。
+- 大小：通用那份（`system.md`、`system-noshell.md`）200 words 內，一種 agent 多的那段 100 words 內，一隻拿到的合計 300 words 內；`agent.md`、`agent-tree.md` 各 4 KB 內（滿了再照主題拆一份，`agent.md` 指過去、安裝跟著抄）。
 - 系統提示只放幾乎不會變的：三個指令、幾條原則、去哪查。旗標、規範的標題、入口以外的檔名不放：跑著的 agent 留著起來那時候的系統提示，重起才換。
-- `agent.md` 不抄 `help` 印得出來的用法，只寫先問什麼與規範的路徑和標題。路徑從 `iface/` 起算，每一個都要在 `proto9/spec` 找得到。
-- 改規範的檔名或標題時，`agent.md` 裡引到的一起改（照規範 `spec/structure.md` 的「標題」那節：提到它的地方一起改）。
+- `agent.md`、`agent-tree.md` 不抄 `help` 印得出來的用法，只寫先問什麼與規範的路徑和標題。路徑從 `iface/` 起算，每一個都要在 `proto9/spec` 找得到。
+- 改規範的檔名或標題時，`agent.md`、`agent-tree.md` 裡引到的一起改（照規範 `spec/structure.md` 的「標題」那節：提到它的地方一起改）。

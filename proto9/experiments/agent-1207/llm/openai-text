@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+# openai-text: the plain-text llm on an OpenAI-format chat completions endpoint (aos-spec/llm/impl.md "The three that call
+# an upstream directly"): stdin {"system", "history", "tools"} -> one POST to --url (required, the whole endpoint) with
+# --model (the upstream's real name) -> stdout {"text", "calls", "usage"}. It has no code to read or convert images: a
+# call carrying images anywhere in its history (or an agent's "round") is refused with 2 before anything is sent.
+# The flags and errors are oaicli's (shared with openai-image and llm-kernel).
+import os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+import oaicli      # noqa: E402
+
+oaicli.main('openai-text')

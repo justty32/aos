@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # human-llm: the "llm" of an agent that a human runs (no model): --mode ack answers every round at once with a fixed line; --mode park leaves the round on a desk and parks it (exit 3) until the human writes an answer (see hu).
-"""Usage: human-llm --mode ack|park [--desk DIR]
+"""Usage: human-llm --mode ack|park [--desk DIR] [--model human]
 
 Called by the agent (llm rules 3-5): stdin {"system", "history", "tools", "round": [{"id", "text", "from"?}, ...]}.
 ack : prints {"text": "This is a human. ..."} and exits 0.
@@ -18,6 +18,12 @@ ACK = ('This is a human, not a model. Your message was received; '
 
 def main():
     args = sys.argv[1:]
+    # "argv: which model" in aos-spec/llm: it knows only "human" (--model human or --model=human); it may be left out
+    for got in ([args[i + 1] if i + 1 < len(args) else '' for i, x in enumerate(args) if x == '--model']
+                + [x[len('--model='):] for x in args if x.startswith('--model=')]):
+        if got != 'human':
+            print(f'human-llm: unknown model "{got}": this llm knows only "human" (or give no --model)')
+            return 2
     mode = args[args.index('--mode') + 1] if '--mode' in args else 'ack'
     req = json.load(sys.stdin)
     rnd = req.get('round') or []

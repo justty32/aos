@@ -3,7 +3,7 @@
 # $AOS_HOME laid out as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, the fsm
-# source folder src/fsm-text (on an llm kernel given at start: --env AOS_LLM_KERNEL=<its root>), doc/agent.md,
+# source folder src/fsm-text (on an llm kernel given at start: --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (from proto9/aos, in lib/aos/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
@@ -23,7 +23,7 @@ REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
 TP=$REPO/proto9/tool                         # the base tool pack
 AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
-IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md
+IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, doc/agent-tree.md
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
@@ -187,9 +187,10 @@ done
 ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 for c in aos-boot aos-shutdown aos-mount; do ln -s "../lib/aos/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
-# doc/: agent.md (what an agent reads first; the system text points here). iface/: the specs as they are in the repo's
-# proto9/spec (the English master, laid out as it is: iface/readme.md first), so an agent reads the version it runs.
-cp "$IN/agent.md" "$D/doc/agent.md" && cp -a "$REPO/proto9/spec" "$D/iface" \
+# doc/: agent.md (what an agent reads first; the system text points here) and agent-tree.md (the map's second half,
+# agent.md points there). iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it
+# is: iface/readme.md first), so an agent reads the version it runs.
+cp "$IN/agent.md" "$IN/agent-tree.md" "$D/doc/" && cp -a "$REPO/proto9/spec" "$D/iface" \
   || die "copy doc and iface failed"
 
 # doc/installed-from: what this tree was installed from (see the usage above)

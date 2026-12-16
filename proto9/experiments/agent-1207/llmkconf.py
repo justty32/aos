@@ -3,6 +3,7 @@ import json, os
 
 import proclib as P
 from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
+from oaicli import key_bad
 
 
 class ConfMixin:
@@ -79,12 +80,16 @@ class ConfMixin:
                 return f'its key file {kf} is open to others (mode {st.st_mode & 0o777:o}; it must be 600)'
             if os.path.realpath(kf).startswith(os.path.realpath(self.root) + '/'):
                 return f'its key file {kf} is under the llm kernel\'s own root (anyone could print it)'
-            with open(kf, encoding='utf-8') as fh:
+            with open(kf, encoding='utf-8', errors='replace') as fh:
                 key = fh.read().strip()
+            if key and key_bad(key):      # it would go in a header (or an env): refused here, never printed
+                return f'the key in its key file {kf} cannot be sent: {key_bad(key)}'
         elif m.get('key_env') is not None:     # rule 6: or L's own env
-            key = os.environ.get(str(m['key_env']), '') or None
+            key = os.environ.get(str(m['key_env']), '').strip() or None
             if key is None:
-                return f'its key is to come from ${m["key_env"]}, which is not set'
+                return f'its key is to come from ${m["key_env"]}, which is not set or empty'
+            if key_bad(key):
+                return f'the key in ${m["key_env"]} cannot be sent: {key_bad(key)}'
         self.models[name] = {'name': name, 'about': str(m.get('about', '')).replace('\t', ' ').replace('\n', ' '),
                              'llm': m.get('llm'), 'openai': m.get('openai'), 'flags': flags, 'media': media,
                              'efforts': m.get('efforts'), 'key_to_env': str(m.get('key_to_env') or KEY_TO_ENV),

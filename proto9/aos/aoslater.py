@@ -79,11 +79,14 @@ def replace(words, env=None):
 def from_file(line, folder):
     """"Written in a file", one line of text: split as the first line is read (a piece starting with " is a JSON string),
     then a relative target is counted from folder; a replaced word is left as written. -> words; raises CannotCall when
-    the line cannot be split, or target is the empty word "" (it would be taken as folder itself)."""
+    the line cannot be split, has no word at all (an empty file, or only blanks: later-detail.md), or target is the empty
+    word "" (it would be taken as folder itself). A file that is not there is the caller's: no line is registered."""
     try:
         words = read_argv_line(line.strip())
     except LineError as e:
         raise CannotCall(f'the line cannot be split into words: {e}') from None
+    if not words:
+        raise CannotCall('there is no word in it (the file is empty or holds only blanks)')
     if words and words[0] == '':
         raise CannotCall('target is "", an empty word')
     if words and word_kind(words[0]) is None and not words[0].startswith('/'):

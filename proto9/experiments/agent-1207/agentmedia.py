@@ -24,7 +24,7 @@ def sniff(b):
 
 # Only what surely cannot go is turned away: no width and height in the headers, or too many pixels. An odd end (no IEND,
 # no FF D9, no ";", bytes after it) is let through: a decoder takes most of those, and turning away a good picture is
-# worse than letting one bad one reach the model, whose refusal litellm explains (12-15 review).
+# worse than letting one bad one reach the model, whose refusal llm/openai-image explains (12-15 review).
 def _png(b):
     if len(b) < 24 or b[12:16] != b'IHDR':
         return 'no IHDR header at the start'

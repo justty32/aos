@@ -1,0 +1,269 @@
+# oaicli.py: what the direct llms on an OpenAI-format chat completions endpoint share (aos-spec/llm/impl.md "The three that
+# call an upstream directly", "Flags of the direct programs"): the flags (--url and --model required, --key-file or
+# --key-env, --fresh, --effort, --temperature, --max-tokens, --timeout), the key (never printed: *** in all output), one
+# POST (10 s to connect, apart from --timeout), the upstream's errors ("too fast" with its wait only when it gives one) and
+# main() for llm/openai-text (images: None, text only) and llm/openai-image (images: oaimedia). llm-kernel uses post and
+# answer for a model with "openai" in its record: the same error handling.
+import argparse, http.client, json, os, re, socket, stat, sys, threading, urllib.parse
+
+import oailib as O
+
+CONNECT_TIMEOUT = 10      # s to connect (and for TLS), counted apart from --timeout (the wait for the answer)
+ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+
+
+class Failed(Exception):
+    """A call that cannot be answered: text = the English reason, rc = the exit code (1: try later, 2: a wrong call),
+    heard = the upstream answered (an HTTP error, or an error object with HTTP 200): only then a note on images helps."""
+
+    def __init__(self, text, rc=1, heard=False):
+        super().__init__(text)
+        self.text, self.rc, self.heard = text, rc, heard
+
+
+def key_bad(key):
+    """Why a key cannot go in a header (a blank, a control character, non-ASCII, " or \\), or None. The English never
+    holds the key: http.client would print the whole header when it refuses one."""
+    if any(not 0x21 <= ord(c) <= 0x7e or c in '"\\' for c in key):
+        return ('it holds a blank, a line break, a control character, a non-ASCII character, " or \\ (the key itself is '
+                'not printed)')
+    return None
+
+
+def mask(s, key):
+    return s.replace(key, '***') if key else s
+
+
+def post(url, body, key, timeout, where, cancel=None):
+    """POST body (JSON) to the whole endpoint url (no path added), the key, when there is one, as "Authorization: Bearer".
+    -> (status, {header lowercased: value}, raw bytes), or None when cancel (a threading.Event) is set meanwhile (the
+    connection is cut). Raises Failed (1) when it cannot be reached. where: how the url is named in the English."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme not in ('http', 'https') or not u.hostname:
+        raise Failed(f'{where} is not an http:// or https:// URL', 2)
+    try:
+        port = u.port
+    except ValueError:
+        raise Failed(f'{where} has a bad port', 2)
+    path = (u.path or '/') + (('?' + u.query) if u.query else '')
+    head = {'Content-Type': 'application/json'}
+    if key:
+        head['Authorization'] = 'Bearer ' + key
+    data = json.dumps(body, ensure_ascii=False).encode()
+    res = {}
+
+    def go():
+        cls = http.client.HTTPSConnection if u.scheme == 'https' else http.client.HTTPConnection
+        try:
+            conn = res['conn'] = cls(u.hostname, port, timeout=CONNECT_TIMEOUT)
+            try:
+                conn.connect()
+            except socket.timeout:
+                res['err'] = f'no connection to {where} within {CONNECT_TIMEOUT} s'
+                return
+            conn.sock.settimeout(timeout)
+            conn.request('POST', path, data, head)
+            r = conn.getresponse()
+            res['ok'] = (r.status, {k.lower(): v for k, v in r.getheaders()}, r.read())
+        except socket.timeout:
+            res['err'] = f'no answer from {where} within {timeout:g} s (--timeout)'
+        except (OSError, http.client.HTTPException) as e:
+            res['err'] = f'cannot reach {where} ({type(e).__name__}: {e})'
+        except Exception as e:      # e.g. a header http.client refuses: its words may hold the key, so only the type
+            res['err'] = f'cannot send to {where} ({type(e).__name__})'
+    if cancel is None:
+        go()
+    else:
+        t = threading.Thread(target=go, daemon=True)
+        t.start()
+        while t.is_alive():
+            if cancel.wait(0.05):
+                try:
+                    res['conn'].sock.shutdown(socket.SHUT_RDWR)
+                except (OSError, AttributeError, KeyError):
+                    pass
+                t.join(2)
+                return None
+    if 'err' in res or 'ok' not in res:
+        raise Failed(mask(res.get('err') or f'cannot send to {where}', key))
+    return res['ok']
+
+
+def wait_of(headers):
+    """The wait the upstream asks for, as it gives it ("7 s", "until <date>"), or None: it is never guessed."""
+    ms = headers.get('retry-after-ms', '').strip()
+    ra = headers.get('retry-after', '').strip()
+    if ra:
+        return f'{ra} s' if re.fullmatch(r'\d+(\.\d+)?', ra) else f'until {ra}'
+    if re.fullmatch(r'\d+(\.\d+)?', ms):
+        return f'{float(ms) / 1000:g} s'
+    return None
+
+
+def answer(got, key, where):
+    """The upstream's answer (post's result) -> (the whole JSON, choices[0].message). Raises Failed (1) for an HTTP error
+    (429: "too fast", with its wait when it gives one), an error object sent with HTTP 200, or anything that is not a chat
+    completions reply."""
+    status, headers, raw = got
+    detail = mask(' '.join(raw.decode('utf-8', 'replace').split()), key)
+    if status == 429:
+        w = wait_of(headers)
+        raise Failed(f'{where} says too fast (HTTP 429){f"; it asks to wait {w} before the next try" if w else ""}: '
+                     f'{detail[:500]}', heard=True)
+    if status != 200:
+        raise Failed(f'HTTP {status} from {where}: {detail[:500]}', heard=True)
+    try:
+        full = json.loads(raw)
+    except ValueError:
+        raise Failed(f'not a chat completions reply from {where}: {detail[:300]}')
+    err = full.get('error') if isinstance(full, dict) else None
+    if err and not full.get('choices'):        # an error object with HTTP 200, not a reply
+        m = err.get('message') if isinstance(err, dict) else err
+        code = ', '.join(f'{k} {err[k]}' for k in ('type', 'code') if isinstance(err, dict) and err.get(k) not in (None, ''))
+        raise Failed(f'{where} answered with an error (HTTP 200){f" ({code})" if code else ""}: '
+                     f'{mask(" ".join(str(m).split()), key)[:500]}', heard=True)
+    try:
+        return full, full['choices'][0]['message']
+    except (KeyError, IndexError, TypeError):
+        raise Failed(f'not a chat completions reply from {where}: {detail[:300]}')
+
+
+def read_key(key_file, key_env):
+    """The key from --key-file (readable only by its owner) or --key-env, or None with neither. Raises Failed (2); the
+    English names neither the file nor the variable as given (one may be a key put in the wrong place)."""
+    if key_file is not None:
+        try:
+            fd = os.open(key_file, os.O_RDONLY)
+        except OSError as e:
+            raise Failed(f'the file given with --key-file cannot be read ({type(e).__name__}); nothing was sent', 2)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise Failed('the file given with --key-file is not a file; nothing was sent', 2)
+            if st.st_mode & 0o077:
+                raise Failed(f'the file given with --key-file is open to others (mode {st.st_mode & 0o777:o}); it must be '
+                             'readable only by its owner (chmod 600); nothing was sent', 2)
+            with os.fdopen(fd, encoding='utf-8', errors='replace') as fh:
+                fd = None
+                key = fh.read().strip()
+        finally:
+            if fd is not None:
+                os.close(fd)
+        if not key:
+            raise Failed('the file given with --key-file is empty; nothing was sent', 2)
+        if key_bad(key):
+            raise Failed(f'the key in the file given with --key-file cannot be sent: {key_bad(key)}; nothing was sent', 2)
+        return key
+    if key_env is not None:
+        if not ENV_RE.match(key_env):
+            raise Failed('--key-env takes the name of an environment variable, and what was given is not a name '
+                         '(not printed); nothing was sent', 2)
+        key = os.environ.get(key_env, '').strip()
+        if not key:
+            raise Failed('the environment variable given with --key-env is not set or empty; nothing was sent', 2)
+        if key_bad(key):
+            raise Failed(f'the key in the environment variable given with --key-env cannot be sent: {key_bad(key)}; '
+                         'nothing was sent', 2)
+        return key
+    return None
+
+
+def this_round(history):
+    """--fresh: only the messages after the last answered round (an agent's last assistant message of a round carries
+    "ids"), so the model sees this round alone."""
+    last = -1
+    for i, e in enumerate(history):
+        if isinstance(e, dict) and e.get('role') == 'assistant' and 'ids' in e:
+            last = i
+    return history[last + 1:]
+
+
+def with_media(req):
+    """"stdin may carry other keys" in aos-spec/llm: where the call carries images (a non-empty "media"), in the whole
+    history as received and in the copies an agent adds in "round" -> ['history message 3', 'round item 1', ...]."""
+    out = []
+    for key, what in (('history', 'history message'), ('round', 'round item')):
+        v = req.get(key)
+        for n, e in enumerate(v if isinstance(v, list) else [], 1):
+            if isinstance(e, dict) and e.get('media'):
+                out.append(f'{what} {n}')
+    return out
+
+
+def parser(prog, usage, die):
+    class AP(argparse.ArgumentParser):
+        def error(self, message):
+            die(f'{message}; {usage}', 2)
+    p = AP(prog=prog, add_help=False, allow_abbrev=False)
+    for f in ('--url', '--model', '--key-file', '--key-env', '--effort'):
+        p.add_argument(f)
+    p.add_argument('--fresh', action='store_true')
+    p.add_argument('--temperature', type=float)
+    p.add_argument('--max-tokens', type=int)
+    p.add_argument('--timeout', type=float, default=120)
+    return p
+
+
+def main(prog, images=None):
+    """A direct llm: argv, stdin per aos-spec/llm, one POST, the reply on stdout. images: None (openai-text: a call
+    carrying images is refused, 2) or the oaimedia module (openai-image)."""
+    key = None
+
+    def die(msg, rc=1):
+        print(mask(f'{prog}: {msg}', key))     # the reason on stdout (aos-spec/llm "Exit code"); never the key
+        sys.exit(rc)
+    usage = (f'usage: {prog} --url <endpoint> --model <name> [--key-file <file> | --key-env <variable>] [--fresh] '
+             '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]')
+    a = parser(prog, usage, die).parse_args()
+    if not a.url:
+        die('no --url given: give the whole endpoint URL, for example --url http://localhost:4000/v1/chat/completions '
+            f'(there is no default; nothing is added to it); {usage}', 2)
+    if not a.model:
+        die(f'no --model given: give the upstream\'s real model name; {usage}', 2)
+    if a.model.startswith('-') or any(c.isspace() for c in a.model):
+        die('a --model name cannot start with "-" or have blanks or TABs in it', 2)
+    if a.key_file is not None and a.key_env is not None:
+        die('give --key-file or --key-env, not both', 2)
+    if not a.timeout > 0:
+        die('--timeout is a number of seconds above 0', 2)
+    try:
+        key = read_key(a.key_file, a.key_env)
+    except Failed as e:
+        die(e.text, e.rc)
+    try:
+        req = json.load(sys.stdin)
+    except (ValueError, UnicodeDecodeError) as e:
+        die(f'stdin is not JSON: {e}', 2)
+    if not isinstance(req, dict) or not isinstance(req.get('history') or [], list) \
+            or not all(isinstance(e, dict) for e in req.get('history') or []):
+        die('stdin must be {"system", "history": [message, ...], "tools"}', 2)
+    if images is None:       # the whole history as received, before --fresh trims it (aos-spec/llm main)
+        got = with_media(req)
+        if got:
+            die(f'{", ".join(got)} carr{"ies" if len(got) == 1 else "y"} images ("media"), and this llm takes only text: '
+                'nothing was sent. Take those images away, or use an llm that takes images (llm/openai-image).', 2)
+    off = 0       # --fresh sends the last messages only: they are numbered as the whole history counts them
+    if a.fresh and isinstance(req.get('round'), list):
+        h = this_round(req.get('history') or [])
+        off = len(req.get('history') or []) - len(h)
+        req = dict(req, history=h)     # a call with no "round" (a summary) goes whole
+    try:
+        msgs = O.to_messages(req, images.user_content if images else None)
+    except O.MediaError as e:
+        die(images.refused(e, off) if images else str(e), 2)
+    note = images.media_note(req.get('history') or [], off) if images else ''
+    body = {'model': a.model, 'messages': msgs}
+    tools = O.to_tools(req.get('tools'))
+    if tools:
+        body['tools'] = tools
+    if a.effort:
+        body['reasoning_effort'] = a.effort
+    if a.temperature is not None:
+        body['temperature'] = a.temperature
+    if a.max_tokens is not None:
+        body['max_tokens'] = a.max_tokens
+    try:
+        full, msg = answer(post(a.url, body, key, a.timeout, a.url), key, a.url)
+    except Failed as e:
+        die(e.text + (note if e.heard else ''), e.rc)
+    print(mask(json.dumps(O.from_reply(full, msg), ensure_ascii=False), key))

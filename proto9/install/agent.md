@@ -1,4 +1,4 @@
-Where an aos agent looks things up, and how it starts one under it.
+Where an aos agent looks things up, and how it starts one under it; agents here, the rest of the tree in agent-tree.md.
 
 # aos for an agent
 
@@ -9,15 +9,12 @@ Where an aos agent looks things up, and how it starts one under it.
 
 ## Where to look
 
-Paths start at `$AOS_HOME/iface/`; a quoted word is a heading there (`json_get FILE.md#/<heading>`). Our own numbers: `impl.md` in that folder. Start with "How to read" in `readme.md`. X is any root, K a kernel, L an llm kernel, W a webchat.
+Paths start at `$AOS_HOME/iface/`; a quoted word is a heading there (`json_get FILE.md#/<heading>`). Our own numbers: `impl.md` in that folder. Start with "How to read" in `readme.md`. X is any root, K a kernel, L an llm kernel, W a webchat. Calls, procs, kernels, llm kernels, webchat, the install: `$AOS_HOME/doc/agent-tree.md`.
 
 | To know | Ask first | Spec |
 |---|---|---|
 | What X is, what it takes | `aos help X`, `aos req X ext ls` | `base/call-help.md` "help" |
 | Flags and stdin of a call | `aos help X <words...>` | the same heading in that domain |
-| The `aos` command | `aos help`, `aos help req` | `base/cmd/readme.md` |
-| Exit codes | | `base/call.md` "Common exit codes" |
-| How a request is sent | | `base/req/main.md` |
 | Talk to an agent | `aos help X agent ask` | `agent/main/main.md` "ask" |
 | Mail | `aos help X agent mail send` | `agent/mail/main/send.md` "send" |
 | Yourself | `aos help "$AOS_AGENT_SELF" agent` | `agent/main/ctl.md` "agent status" |
@@ -32,21 +29,7 @@ Paths start at `$AOS_HOME/iface/`; a quoted word is a heading there (`json_get F
 | The eca screen | `aos help X eca` | `agent/eca/main-screen.md` "open" |
 | CLI's or aos's job | | `agent/eca/claude/main.md` "The duty table" |
 | wca | | `agent/wca/main.md` |
-| Stop, state, source | `aos help X` | `proc/main.md` "ctl stop" |
-| Logs | `aos req X log` | `proc/log.md` "Finding the file" |
-| Start, kill, list | `aos help K kernel` | `proc/kernel/main.md` "exec" |
-| Restart, sleep, wake | `aos req K kernel ls -l` | `proc/kernel/main-restart.md` "sleep and wake" |
-| Being a kernel | `aos req X ext ls` | `proc/kernel/as-kernel.md` "How to carry it" |
-| What you may see | `cat X/ns/list.json` | `proc/ns/main.md` "The list" |
-| What a call costs | `aos cost X [words...]` | `base/cost.md` ".cost" |
-| Limits, exit 5 | | `impl/std/limit/main.md` "Blocked by a limit"; `llm/kernel/impl.md` "llm limit" |
-| llm use per agent | `aos help L llm` | `llm/kernel/tokens.md` "llm tokens" |
-| What is installed | `cat $AOS_HOME/doc/installed-from` | `base/home/main.md` "What each folder holds" |
-| Env vars | | `base/main-metatable.md` "AOS_HOME"; `proc/kernel/main.md` "AOS_KERNEL"; `agent/main/llm.md` "The agent itself is found by AOS_AGENT_SELF" |
-| Files in X | `ls X` | "Where ... things are" in each agent extension, `proc/kernel/main.md` "Instances are in X/kernel/procs" |
-| webchat | `aos help W webchat` | `webchat/main-send.md` "send" |
-| Making your own thing | `aos which <op> X` | `base/main.md` |
-| Writing code or specs | | `impl/main.md`; `spec/main.md` |
+| An fsm (no shell) on an llm kernel | `cat $AOS_HOME/src/fsm-text/agent/llm` | `llm/kernel/impl.md` "Model names"; `llm/kernel/main-detail.md` "llm call asks the model once" |
 
 ## An agent under you
 

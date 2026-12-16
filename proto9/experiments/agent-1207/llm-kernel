@@ -122,7 +122,8 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
             if 'image' not in self.models[model]['media']:      # only "history" is looked at: a round's pictures are in it too
                 for n, e in enumerate(req.get('history') or [], 1):
                     if isinstance(e, dict) and e.get('media'):
-                        raise Bad(f'model "{model}" does not accept images (history entry {n})')
+                        raise Bad(f'model "{model}" does not accept images (history message {n})')
+            msgs = self.openai_msgs(self.models[model], req)     # L asks it itself: an image that cannot go is a bad call
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # rule 12: a bad call is not in the ledger
         row = {'from': frm, 'preset': preset, 'model': model}
@@ -149,7 +150,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
                 return P.reply(out, 1, self.fail_text('stopping'))
             watch = threading.Thread(target=self.watch_hup, args=(e, out), daemon=True)
             watch.start()
-            rc, text = self.send(self.models[model], merged, raw, req, e['cancel'])
+            rc, text = self.send(self.models[model], merged, raw, req, e['cancel'], msgs)
             done = e['cancel'].is_set()
             e['cancel'].set()        # ends the watch
             if done and e['why'] == 'hup':

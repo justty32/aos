@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+# openai-image: the images-in llm on an OpenAI-format chat completions endpoint (aos-spec/llm/impl.md "The three that call
+# an upstream directly", aos-spec/llm/media.md): as openai-text, and a user message's "media" is read from its files and
+# sent as data URLs after the words; an image that cannot go (kind, mime, unreadable) stops the whole call (2, which
+# message, which image, why). The flags and errors are oaicli's, the images oaimedia's.
+import os, sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+import oaicli      # noqa: E402
+import oaimedia    # noqa: E402
+
+oaicli.main('openai-image', oaimedia)

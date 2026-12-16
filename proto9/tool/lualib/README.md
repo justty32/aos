@@ -105,7 +105,7 @@ a:track {
   run = aos.exec '#!/bin/sh\necho \'{"text": "Hello, how can I help?"}\'\n',
 }
 -- the chaotic one: the model, the lowest weight
-a:track { name = "llm", weight = 1, llm = rt .. "/fake-llm --model clerk" }
+a:track { name = "llm", weight = 1, llm = rt .. "/fake-llm --model fake" }
 
 io.write(aos.show(a))
 aos.build(a, arg[1] or "agent-out")
@@ -183,7 +183,7 @@ print(json.dumps({"text": "Report track: you said %r." % said, "calls": []}))
 }
 
 -- the chaotic one: the model (here the prototype's stand-in), the lowest weight; it fits always
-a:track { name = "llm", weight = 1, llm = rt .. "/fake-llm --model clerk" }
+a:track { name = "llm", weight = 1, llm = rt .. "/fake-llm --model fake" }
 
 io.write(aos.show(a))
 aos.build(a, arg[1] or "tracks-out")

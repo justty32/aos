@@ -1,1 +1,1 @@
-../../../llm/litellm --model set-a-model-here
+../../../llm/openai-text --url https://set-the-endpoint-here/v1/chat/completions --model set-a-model-here

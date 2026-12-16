@@ -1,45 +1,26 @@
-# oailib.py: the llm interface (llm.md: stdin {"system", "history", "tools"}, stdout {"text", "calls"}, extra "usage") <-> OpenAI chat completions, shared by llm/litellm (the agent's adapter to the local LiteLLM proxy) and llm-kernel (a model the llm kernel asks itself, llm kernel rule 1): to_messages (a user entry with "media" becomes words + data-URL pictures; MediaError when one cannot go), to_tools, from_reply.
-import base64, json, re
+# oailib.py: the llm interface (aos-spec/llm: stdin {"system", "history", "tools"}, stdout {"text", "calls"}, extra "usage")
+# <-> OpenAI chat completions, the text part: to_messages (a message with images goes only through the media function
+# given, oaimedia.user_content; without one it raises MediaError), to_tools, from_reply. Used by llm/openai-text,
+# llm/openai-image (both through oaicli) and llm-kernel (a model with "openai" in its record).
+import json, re
 
-MIMES = ('image/png', 'image/jpeg', 'image/gif', 'image/webp')       # the four kinds of picture (agent rule 62)
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')       # what OpenAI takes as a function name
 
 
 class MediaError(Exception):
-    """A picture that cannot go out: n = the history entry (counted from 1, as "history ls" shows it), why = which one and why."""
+    """A message whose images cannot go out: n = its place in history (counted from 1), why = which image and why."""
 
     def __init__(self, n, why, every=None):
-        super().__init__(f'history entry {n}: {why}')
+        super().__init__(f'history message {n}: {why}')
         self.n, self.why = n, why
-        self.every = every or [(n, why)]     # every entry whose pictures cannot go, [(n, why), ...]: all told at once
+        self.every = every or [(n, why)]     # every message whose images cannot go, [(n, why), ...]: all told at once
 
 
-def user_content(n, e, text):
-    """The content of a user entry that carries media: the words (when there are any), then each picture as a data URL."""
-    media = e['media']
-    if not isinstance(media, list) or not media:
-        raise MediaError(n, '"media" is not a list of pictures')
-    parts = [{'type': 'text', 'text': text}] if text else []
-    for k, it in enumerate(media, 1):
-        who = f'picture {k}' + (f' ({it["name"]})' if isinstance(it, dict) and it.get('name') else '')
-        if not isinstance(it, dict) or it.get('type') != 'image' or not isinstance(it.get('path'), str):
-            raise MediaError(n, f'{who} is not an image item')
-        if it.get('mime') not in MIMES:
-            raise MediaError(n, f'{who} has mime {it.get("mime")!r}, not one of {", ".join(MIMES)}')
-        try:
-            with open(it['path'], 'rb') as fh:
-                data = fh.read()
-        except OSError as ex:
-            raise MediaError(n, f'{who} cannot be read ({type(ex).__name__}: {ex.strerror or ex})')
-        parts.append({'type': 'image_url', 'image_url': {'url': f'data:{it["mime"]};base64,' + base64.b64encode(data).decode()}})
-    return parts
-
-
-def to_messages(req):
+def to_messages(req, media=None):
     """Our minimal format -> OpenAI chat messages. A tool entry with no matching call before it becomes a user line;
     a call with no result after it gets a "(no result)" tool message (OpenAI refuses either one as is). A user entry with
-    "media" gets a content list (words, then pictures); a picture that cannot go (or media on another role) raises MediaError,
-    after looking at every entry (e.every: all of them told at once)."""
+    "media" (a non-empty list) gets media(n, entry, text) as its content (oaimedia.user_content: words, then pictures); with
+    no media function, or media on another role, it raises MediaError after looking at every entry (e.every: all at once)."""
     msgs, bad = [], []
     if req.get('system'):
         msgs.append({'role': 'system', 'content': req['system']})
@@ -52,8 +33,12 @@ def to_messages(req):
         open_calls.clear()
     for n, e in enumerate(hist, 1):
         role, text = e.get('role'), e.get('text') or ''
+        if e.get('media') and media is None:
+            bad.append((n, 'it carries images ("media") and this llm takes only text'))
+            continue
         if e.get('media') and role != 'user':
-            bad.append((n, f'a {role or "?"} entry carries pictures (only a user entry can)'))
+            bad.append((n, f'{"an" if role == "assistant" else "a"} {role or "?"} message carries images (only a user message '
+                           'can)'))
             continue
         if role == 'tool' and e.get('id') in open_calls:
             open_calls.remove(e['id'])
@@ -77,7 +62,7 @@ def to_messages(req):
             msgs.append({'role': 'user', 'content': f'[tool result {e.get("name") or e.get("id") or ""}]: {text}'})
         else:
             try:
-                msgs.append({'role': 'user', 'content': user_content(n, e, text) if e.get('media') else text})
+                msgs.append({'role': 'user', 'content': media(n, e, text) if e.get('media') else text})
             except MediaError as ex:
                 bad.append((ex.n, ex.why))
     close_calls()
@@ -99,7 +84,7 @@ def to_tools(tooldefs):
 
 def from_reply(full, msg):
     """An OpenAI reply (the whole JSON and its choices[0].message) -> one llm reply {"text", "calls"?, "usage"?}: usage
-    from prompt_tokens and completion_tokens, plus "cached" when the proxy says how many prompt tokens came from its cache
+    from prompt_tokens and completion_tokens, plus "cached" when the upstream says how many prompt tokens came from its cache
     (llm rule 7, agent rule 38, llm kernel rule 11), the same number as "cache_read" too (agent rule 38, 0.11.0)."""
     calls = []
     for i, tc in enumerate(msg.get('tool_calls') or []):

@@ -1,9 +1,13 @@
-# llmksend.py: the llm kernel sending a call to its model and keeping the ledger (from llm-kernel, 12-09: the 300-line limit) -- another llm (a root and its argv, the key in its env) or an OpenAI-style URL asked by L itself (llm kernel rules 1, 5, 8, 9; keys replaced by ***), the ledger and llm tokens (rules 11-14).
-import http.client, json, os, socket, threading, time, urllib.parse
+# llmksend.py: the llm kernel sending a call to its model and keeping the ledger (from llm-kernel, 12-09: the 300-line limit)
+# -- another llm (a root and its argv, the key in its env; its 2, 3 and 5 passed back) or an OpenAI-format URL asked by
+# L itself through oaicli (llm kernel rules 1, 5, 8, 9; keys replaced by ***), the ledger and llm tokens (rules 11-14).
+import json, os, time
 
 import aoslib as L
+import oaicli as C
 import oailib as O
-from llmkbase import TAIL, utc_day
+import oaimedia as M
+from llmkbase import TAIL, Bad, utc_day
 
 
 class SendMixin:
@@ -14,92 +18,68 @@ class SendMixin:
         k = self.keys.get(model)
         return s.replace(k, '***') if k else s
 
-    def failed(self, name, rc, printed):
+    def failed(self, name, rc, printed, code=1):
         lines = printed.rstrip('\n').split('\n') if printed.strip() else []
         more = '' if len(lines) <= TAIL else f'\n({len(lines) - TAIL} more lines not shown)'
-        return 1, self.fail_text(f'model "{name}" failed (exit {rc})' + (':\n' + '\n'.join(lines[:TAIL]) + more if lines else ''))
+        return code, self.fail_text(f'model "{name}" failed (exit {rc})' + (':\n' + '\n'.join(lines[:TAIL]) + more if lines else ''))
 
-    def send(self, m, fl, raw, req, cancel):
-        name = m['name']
-        if m['openai']:
-            rc, text = self.ask_openai(m, fl, req, cancel)
-        else:
-            argv = list(m['llm'][1:])
-            for k, v in fl.items():
-                argv += ['--' + k.replace('_', '-'), str(v)]
-            env = dict(os.environ)
-            if name in self.keys:
-                env[m['key_to_env']] = self.keys[name]      # rule 9: a self-executed model gets the key in its env
-            ns = {}
-            rc, text = L.run_capture(m['llm'][0], argv, raw, timeout=m['timeout'], cancel=cancel, env=env,
-                                      procs=self.children, nostart=ns)
-            if 'why' in ns:
-                return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')
-            if cancel.is_set():
-                return 1, ''
-            if rc == 124:
-                return 1, self.fail_text(f'model "{name}" failed: no reply in {m["timeout"]:g} s')
-        text = self.redact(text, name)
-        if rc == 0 or rc == 3:       # rule 5: 3 is passed back as it is
-            return rc, text
-        return self.failed(name, rc, text)
-
-    def ask_openai(self, m, fl, req, cancel):
-        """rule 1: L asks the upstream itself (OpenAI chat completions); the key, when there is one, in the Authorization
-        header only. HTTP errors (429 "too fast" too) are 1; L does not try again (rule 5)."""
-        name, o = m['name'], m['openai']
+    def openai_msgs(self, m, req):
+        """A model L asks itself ("openai"): the messages, converted before the call is queued; images through oaimedia
+        when it is recorded as taking them. An image that cannot go raises Bad (2, not in the ledger: tokens.md). None for
+        a model behind another llm."""
+        if not m['openai']:
+            return None
         try:
-            msgs = O.to_messages(req)
+            return O.to_messages(req, M.user_content if 'image' in m['media'] else None)
         except O.MediaError as e:
-            return 1, self.fail_text(f'model "{name}": cannot send the picture of history entry {e.n}: {e.why}')
+            raise Bad(f'model "{m["name"]}": {M.refused(e, 0)}')
+
+    def send(self, m, fl, raw, req, cancel, msgs=None):
+        name = m['name']
+        if m['openai']:          # its English is L's own already (the key as ***): not wrapped again
+            rc, text = self.ask_openai(m, fl, req, cancel, msgs)
+            return rc, self.redact(text, name)
+        argv = list(m['llm'][1:])
+        for k, v in fl.items():
+            argv += ['--' + k.replace('_', '-'), str(v)]
+        env = dict(os.environ)
+        if name in self.keys:
+            env[m['key_to_env']] = self.keys[name]      # rule 9: a self-executed model gets the key in its env
+        ns = {}
+        rc, text = L.run_capture(m['llm'][0], argv, raw, timeout=m['timeout'], cancel=cancel, env=env,
+                                  procs=self.children, nostart=ns)
+        if 'why' in ns:
+            return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')
+        if cancel.is_set():
+            return 1, ''
+        if rc == 124:
+            return 1, self.fail_text(f'model "{name}" failed: no reply in {m["timeout"]:g} s')
+        text = self.redact(text, name)
+        if rc in (0, 3, 5):       # 3 passed back as it is (rule 5); 5 too, with its stdout, no line from L (impl.md)
+            return rc, text
+        return self.failed(name, rc, text, 2 if rc == 2 else 1)      # 2 from behind: the call is wrong, passed back
+
+    def ask_openai(self, m, fl, req, cancel, msgs):
+        """rule 1: L asks the upstream itself (an OpenAI-format chat completions endpoint) with oaicli's post and answer, the
+        same error handling as the direct llms (aos-spec/llm/kernel/impl.md "Model list"); images through oaimedia when the
+        model is recorded as taking them. The key, when there is one, in the Authorization header only. Errors (a 429 "too
+        fast" too, with its wait only when the upstream gives one) are 1; L does not try again (rule 5)."""
+        name, o = m['name'], m['openai']
+        key = self.keys.get(name)
         body = {'model': o['model'], 'messages': msgs}
         tools = O.to_tools(req.get('tools'))
         if tools:
             body['tools'] = tools
         for k, v in fl.items():
             body['reasoning_effort' if k == 'effort' else k] = v
-        u = urllib.parse.urlsplit(o['url'])
-        cls = http.client.HTTPSConnection if u.scheme == 'https' else http.client.HTTPConnection
-        res = {}
-
-        def go():
-            try:
-                conn = cls(u.hostname, u.port, timeout=m['timeout'])
-                res['conn'] = conn
-                h = {'Content-Type': 'application/json'}
-                if name in self.keys:
-                    h['Authorization'] = 'Bearer ' + self.keys[name]
-                conn.request('POST', u.path + (('?' + u.query) if u.query else ''),
-                             json.dumps(body, ensure_ascii=False).encode(), h)
-                r = conn.getresponse()
-                res['status'], res['body'] = r.status, r.read()
-            except (OSError, http.client.HTTPException) as e:
-                res['err'] = f'{type(e).__name__}: {e}'
-            finally:
-                res['done'] = True
-        t = threading.Thread(target=go, daemon=True)
-        t.start()
-        while t.is_alive():
-            if cancel.wait(0.05):
-                c = res.get('conn')
-                try:
-                    c.sock.shutdown(socket.SHUT_RDWR)
-                except (OSError, AttributeError):
-                    pass
-                t.join(2)
-                return 1, ''
-        if 'err' in res:
-            return 1, self.fail_text(f'model "{name}" failed: cannot reach its upstream ({self.redact(res["err"], name)})')
-        detail = res['body'].decode('utf-8', 'replace')
-        if res['status'] != 200:
-            return 1, self.fail_text(f'model "{name}" failed: HTTP {res["status"]} from its upstream: '
-                                     f'{self.redact(" ".join(detail.split())[:500], name)}')
         try:
-            full = json.loads(detail)
-            msg = full['choices'][0]['message']
-        except (ValueError, KeyError, IndexError, TypeError):
-            return 1, self.fail_text(f'model "{name}" failed: not a chat completions reply: '
-                                     f'{self.redact(detail[:300], name)}')
+            got = C.post(o['url'], body, key, m['timeout'], 'its upstream', cancel)
+            if got is None:          # cut: the caller left or L is being killed
+                return 1, ''
+            full, msg = C.answer(got, key, 'its upstream')
+        except C.Failed as e:      # the upstream answered with an error: which messages carried images, as the direct llms say
+            note = M.media_note(req.get('history') or [], 0) if e.heard else ''
+            return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, name)}{note}')
         return 0, json.dumps(O.from_reply(full, msg), ensure_ascii=False)
 
     # ----- the ledger (rules 11-14) -----
