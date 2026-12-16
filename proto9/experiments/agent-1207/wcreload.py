@@ -1,4 +1,9 @@
-# wcreload.py: "webchat reload-page" of a webchat proc W (W's own feature reload-page, webchat rule 11: not in the interface, which stays 0.2.1; line p9-wca-1215, 20 and its review 21) -- the tab's script says with each /script/next which version it is (v), which ops it can do (ops) and which load of the page it is (load); reload-page queues an op "reload" job (first come first sent like a send, but no max_sends, no gap, no before_send hook: nothing goes onto the page), the script answers ok and reloads the page, and reload-page waits for a /script/next from another load: 0 (stdout "script <v>"), 1 offline or stopping, 2 bad call, feature off, or a script that does not say it can reload, 5 the page reloaded but no script came back within -t. ReloadMixin is a mixin of webchat's WebchatProc.
+# wcreload.py: "webchat reload-page" of a webchat proc W, W's own ("Subcommands and flags of your own"); ReloadMixin.
+# The tab's script says with each /script/next which version it is (v), which ops it can do (ops) and which load of the
+# page it is (load); reload-page queues an op "reload" job (first come first sent like a send, but no max_sends, no gap,
+# no before_send hook: nothing goes onto the page), the script answers ok and reloads the page, and reload-page waits
+# for a /script/next from another load: 0 (stdout "script <v>"), 1 offline or stopping, 2 bad call, feature off, or a
+# script that does not say it can reload, 5 the page reloaded but no script came back within -t.
 import time
 
 from wcbase import parse_flags
@@ -17,7 +22,6 @@ class ReloadMixin:
         self.tab = {'v': v or None, 'ops': {o for o in ops.split(',') if o}, 'load': load or None}
 
     def c_reload_page(self, argv, out):
-        self.feature('reload-page', 'reload-page')
         got, _ = parse_flags(argv, ('-t', '--timeout'), words=False)
         timeout = got.get('timeout', RELOAD_TIMEOUT)
         t0 = time.time()

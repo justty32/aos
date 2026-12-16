@@ -150,7 +150,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `eca-steps-hook` | 12-13（線 alt-steps-1213，做法頁 007 view-steps-plan）：畫面裡 Claude Code 的 PreToolUse、PostToolUse、PostToolUseFailure hook（`--settings` 給的，有沒有開 eca-a2a 都掛）：`eca-steps-hook X`，每叫一次工具前後各記一行到 `X/eca/steps/events.jsonl`，原樣、不解讀（記什麼、不記什麼、上限見下面「實作現況：步」）；只用標準庫與同夾的 `ecastepsmask.py`（遮金鑰）、不 import aos 的東西、不發請求、不叫別的程式；任何輸入 0.5 秒內回來；不印東西、一律返回 0（只看不擋）；`X/eca/steps/off` 在就不記 |
 | `eca-steps-view` | 12-13（同上）：`eca-steps-view X`（或事件檔的路徑；`--stdout` 只印）把 `events.1.jsonl`＋`events.jsonl` 翻成 `X/eca/steps/view.jsonl`：一步一行（Pre 與 Post 用 session＋`tool_use_id` 配成一步），`read`／`wrote`／`ran`／`asked`，每項帶 `sure`，翻不出來的 `unknown` 附原因；可重跑，同一份事件翻兩次逐 byte 相同；怎麼翻見「實作現況：步」 |
 | `eca-guard-hook` | 12-13（線 alt-guard-1213）：畫面裡 Claude Code 的 PreToolUse hook（只對 Bash），在指令**跑之前**擋三種失手：`eca-guard-hook X [--mode off\|log\|block]`；預設 off（沒有 `X/eca/guard/mode` 就等於沒掛）；見下面「護欄（guard）」 |
-| `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（W 的原始碼夾的 `.exec` 連到它），`kernel exec S` 起；叫法與返回碼在檔頭與 `W webchat` 的 usage |
+| `webchat` | 12-10：webchat proc W（見上面「webchat、webchat-llm、wca」）：原始碼夾的 `.exec`（W 的原始碼夾的 `.exec` 連到它），`kernel exec S` 起；叫法在 `W webchat help`，返回碼在檔頭 |
 | `webchat-llm` | 12-10：wca 的 llm 轉接：`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，一次性的那種在這個檔，接著同一段的在 `wcllmsession.py` |
 
 程式庫（Python 模組，都在這一層；`agent.py` 的各部分是 `Agent` 類別的 mixin）：

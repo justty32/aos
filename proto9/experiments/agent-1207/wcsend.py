@@ -1,4 +1,9 @@
-# wcsend.py: send on a webchat proc W (webchat interface 0.2.0 draft rules 5-8, 12; line p9-wca-1214 03f, 03g) -- its argv (--session ID | --new | --throwaway, --keep, at most one of the three), the checks (exit 2), offline (1 or 5 at once), the before_send hook, max_sends (5), the queue and which session a send goes to when its turn comes (pick: the sender's current one, or a new one; one at a time in a session; a named sender's cap max_sessions -> 5; a session that cannot take the message -> 6, rule 9), a current session the page lost (4: a new one at once), waiting for the tab (a timeout presses stop: 3; a tab gone mid-answer: 3 after "sent", else 1; the caller hanging up cancels; W's own rm jobs are watched by the ticker), the reply and its log line, queue and limit. SendMixin is a mixin of webchat's WebchatProc.
+# wcsend.py: send on a webchat proc W and the queue (spec webchat/main-send, main-queue); SendMixin, a mixin of webchat's WebchatProc.
+# send's argv (at most one of --session, --new, --throwaway), the checks (exit 2), offline (1 or 5 at once), the
+# before_send hook, max_sends (W's own, 5), the queue and which conversation a send goes to when its turn comes ("Which
+# conversation send uses"; one message per conversation at a time; "Limit on conversations opened under a name" -> 5;
+# "Does not fit" -> 6), a current conversation the page lost (a new one at once), waiting for the tab ("send -t": a
+# timeout after the message went in presses stop, 3; "Cancelling"), the reply and its log line, queue and limit.
 import json, time
 
 import proclib as P
@@ -37,22 +42,25 @@ class SendMixin:
         lim = self.conf['limit']
         if lim is not None and n > lim:
             raise Bad(f'the message is {n} characters, over the limit of {lim} (see "webchat limit"); nothing sent')
-        timeout = got.get('timeout', self.conf['timeout'])
+        timeout = got.get('timeout', self.conf['timeout'])     # "send -t": counted from t0, the hook's time included
         with self.cv:
             refused = self.refuse_early(sid)
         if refused:
             return self.sent(out, t0, sid, frm, n, refused[0], refused[1], got)
-        if 'hook' in self.conf['features']:           # rule 12: asked outside cv (a hook may take a while)
+        if 'hook' in self.conf['features']:           # "before_send" in spec webchat/hook: outside cv (a hook may take a while)
             blocked = self.gate('before_send', {'webchat': self.root, 'from': frm, 'session': sid, 'chars': n})
             if blocked:                               # 5, not queued, not counted in max_sends
                 return self.sent(out, t0, sid, frm, n, 5, f'blocked by before_send hook {blocked[0]}: {blocked[1]}', got)
+        if time.time() - t0 >= timeout:              # "send -t": time is up before it entered the queue
+            return self.sent(out, t0, sid, frm, n, 1, f'no answer in {timeout:g} s: time ran out before it entered the '
+                                                      f'queue (the before_send hook took it); nothing sent', got)
         with self.cv:
             refused = self.refuse_early(sid) or self.before_queue()
             if refused:
                 return self.sent(out, t0, sid, frm, n, refused[0], refused[1], got)
             self.jn += 1
             job = Job(self.jn, 'send', sid, None, text, timeout, frm, got.get('model'), got.get('effort'), how,
-                      bool(got.get('keep')))
+                      bool(got.get('keep')), t0)
             self.jobs[job.n] = job
             self.q.append(job)
             self.cv.notify_all()
@@ -77,17 +85,17 @@ class SendMixin:
         return None
 
     def before_queue(self):
-        """cv held: max_sends (the before_send hook was asked just before, so a blocked send uses none of it)."""
+        """cv held: max_sends, W's own (the before_send hook was asked just before, so a blocked send uses none of it)."""
         cap = self.conf['max_sends']
         if cap is not None and self.nsends >= cap:
             return 5, f'send budget used up (max_sends {cap}: this W takes no more sends until it is started again; nothing sent)'
         self.nsends += 1
         return None
 
-    # ----- which job the tab gets, and to which session (rules 5, 8) -----
+    # ----- which job the tab gets, and to which conversation ("Queue"; "Which conversation send uses") -----
     def pick(self):
-        """cv held: the job the polling tab gets now, or None (rule 8: first come first sent, at most conf running at
-        once, gap seconds between two, one at a time in a session)."""
+        """cv held: the job the polling tab gets now, or None ("Queue": first come first sent, at most conf running at
+        once, gap seconds between two; "One message per conversation at a time")."""
         for j in self.q:
             if j.state == 'given' and j.resume:
                 return j
@@ -107,8 +115,8 @@ class SendMixin:
         return None
 
     def ready(self, j, busy):
-        """cv held: can j go now? Fills in its session (rule 5: which one is looked at when its turn comes, not when it
-        joined the line); a send that cannot go at all is ended here."""
+        """cv held: can j go now? Fills in its conversation ("Which conversation send uses": decided when its turn comes,
+        not when it entered the queue); a send that cannot go at all is ended here."""
         if j.op == 'rm':
             return j.sid not in busy
         if j.how == 'session':
@@ -143,8 +151,8 @@ class SendMixin:
         return True
 
     def fits(self, j, s):
-        """cv held: rule 9: what the session holds and this message within the limit; else 6, nothing sent (W never
-        opens another session for it on the quiet)."""
+        """cv held: "Does not fit": what the conversation holds and this message within the limit; else 6, nothing sent
+        (W never opens another conversation for it on the quiet)."""
         lim, n, used = self.conf['limit'], chars(j.text), s.get('used', 0)
         if lim is None or used + n <= lim:
             return True
@@ -155,7 +163,8 @@ class SendMixin:
 
     def requeue_gone(self, job):
         """cv held, from end_job with 4: a send to the sender's current session (no flag) that the page says is gone:
-        W forgets that one and the send goes back first in line to open a new one (rule 6: no flag, never a 4)."""
+        W forgets that one and the send goes back first in line to open a new one ("send's exit codes": no --session,
+        never a 4)."""
         if job.op != 'send' or job.how != 'default' or job.opens or job.state != 'given':
             return False
         if job.sid in self.sess['sessions']:
@@ -173,9 +182,10 @@ class SendMixin:
         self.cv.notify_all()
         return True
 
-    # ----- waiting for the tab (rules 5, 7) -----
+    # ----- waiting for the tab ("send -t", "Cancelling") -----
     def job_check(self, job, now):
-        """cv held: the timeout, the tab going away, offline -- for a send's waiter and, from the ticker, W's own rm."""
+        """cv held: the timeout, the tab going away -- for a send's waiter and, from the ticker, W's own rm. A job
+        waiting in the queue while W is offline stays there until its time is up ("Queue": only a new send is refused)."""
         if now > job.deadline:
             if job.state == 'waiting':
                 self.end_job(job, 1, f'no answer in {job.timeout:g} s: it was still waiting in line; nothing sent')
@@ -186,8 +196,6 @@ class SendMixin:
             self.end_job(job, 3 if job.phase == 'sent' else 1,
                          f'the tab went away (nothing heard from it for {self.conf["gone"]:g} s'
                          f'{" after the message was sent" if job.phase == "sent" else "; nothing was sent"})')
-        elif job.state == 'waiting' and self.offline_why():
-            self.end_job(job, 5 if self.human else 1, f'offline while waiting in line: {self.offline_why()}')
 
     def check_internal(self):
         """cv held, from the ticker: W's own rm jobs have no waiter to watch them."""
@@ -196,7 +204,7 @@ class SendMixin:
             self.job_check(j, now)
 
     def wait_job(self, job, out):
-        """Until the job ends: the caller hanging up (rule 7), the timeout (rule 5), the tab going away, offline."""
+        """Until the job ends: the caller hanging up ("Cancelling"), the timeout ("send -t"), the tab going away."""
         with self.cv:
             while job.result is None:
                 self.cv.wait(0.1)
@@ -211,7 +219,7 @@ class SendMixin:
         self.status_changed()
 
     def sent(self, out, t0, sid, frm, n, rc, text, got):
-        """The reply of a send and its log line (no message, answer or page id in the log: proc rule 15)."""
+        """The reply of a send and its log line (no message, answer or page id in the log: "W's log")."""
         self.log(f'send {sid or "-"} from {frm} {n} chars -> {rc} in {time.time() - t0:.1f} s')
         if rc == 0:
             if got.get('j'):
@@ -224,16 +232,17 @@ class SendMixin:
             return 3
         return P.reply(out, rc, self.fail_text(text))
 
-    # ----- queue, limit (rules 8, 9) -----
+    # ----- queue, limit ("webchat queue", "limit" in spec webchat/main-queue) -----
     def queue_text(self):
+        """Only sends: W's own rm and reload jobs are not messages. Seconds count from when W received the call."""
         now = time.time()
         with self.cv:
-            run = [j for j in self.q if j.state == 'given']
-            wait = [j for j in self.q if j.state == 'waiting']
+            run = [j for j in self.q if j.op == 'send' and j.state == 'given']
+            wait = [j for j in self.q if j.op == 'send' and j.state == 'waiting']
             s = f'running {len(run)}/{self.conf["running"]} waiting {len(wait)}\n'
             for j in run + wait:
                 st = 'running' if j.state == 'given' else 'waiting'
-                s += f'{st}\t{int(now - (j.given_at if j.state == "given" else j.t0))}\t{j.sid or "-"}\t{j.frm}\n'
+                s += f'{st}\t{int(now - j.t0)}\t{j.sid or "-"}\t{j.frm}\n'
         return s
 
     def limit_text(self):

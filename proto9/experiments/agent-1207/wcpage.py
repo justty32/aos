@@ -1,4 +1,9 @@
-# wcpage.py: the page side of a webchat proc W (from the 12-09 bridge of maigpt-1209, since removed; 04a "跟分頁的協定") -- Job (one send, rm or reload (wcreload) on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's own id of the session, and carries W's limit), the HTTP server on 127.0.0.1 the tab's script polls (X-Aos-Bridge on every request, no preflight answered), and PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
+# wcpage.py: the page side of a webchat proc W: Job, the HTTP server on 127.0.0.1 the tab's script polls, and PageMixin.
+# Job: one send, rm or reload (wcreload) on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's
+# own id of the conversation, and carries W's limit. Every request carries X-Aos-Bridge; no preflight is answered.
+# PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat
+# (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code
+# notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
 import http.server, json, select, socket, threading, time, urllib.parse
 
 from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, NOID, ONLINE_GRACE
@@ -11,11 +16,11 @@ class Job:
     W makes itself (a removing session; nobody waits for it). state: waiting -> given -> done; result: {"rc", "text",
     "page"} once it ended."""
 
-    def __init__(self, n, op, sid, page, text, timeout, frm, model=None, effort=None, how=None, keep=False):
+    def __init__(self, n, op, sid, page, text, timeout, frm, model=None, effort=None, how=None, keep=False, t0=None):
         self.n, self.op, self.sid, self.page, self.text = n, op, sid, page, text
         self.frm, self.model, self.effort, self.timeout = frm, model, effort, timeout
         self.how, self.keep, self.opens, self.internal = how, keep, how in ('new', 'throwaway'), False
-        self.t0 = time.time()
+        self.t0 = t0 or time.time()      # a send's: when W received the call ("send -t")
         self.deadline = self.t0 + timeout
         self.state, self.given_at, self.last_beat, self.phase = 'waiting', None, None, None
         self.quiet_until = 0.0
@@ -26,7 +31,7 @@ class Job:
         self.result = None
 
     def for_tab(self, limit):
-        """limit: W's (webchat rule 9; None = none), so the script needs no number of its own."""
+        """limit: W's ("limit"; None = none), so the script needs no number of its own."""
         return {'id': self.n, 'op': self.op, 'conv': self.page, 'text': self.text, 'limit': limit,
                 'timeout': max(1, int(self.deadline - time.time())), 'model': self.model, 'effort': self.effort}
 
@@ -72,8 +77,8 @@ class PageMixin:
 
     def end_job(self, job, rc, text, page=None):
         """cv held. The job ends with exit code rc (and a text: the answer for 0, the reason else); what W keeps of
-        it is job_ended's (wcsession). A send to the sender's current session that the page says is gone (4) is not
-        ended: it goes back in line to open a new one (requeue_gone, wcsend; webchat rule 6's 4)."""
+        it is job_ended's (wcsession). A send to the sender's current conversation that the page says is gone (4) is
+        not ended: it goes back in line to open a new one (requeue_gone, wcsend; "send's exit codes": no 4 then)."""
         if job.result is not None:
             return
         if rc == 4 and self.requeue_gone(job):
@@ -135,7 +140,7 @@ class PageMixin:
                 if page_id(body.get('conv')):
                     j.seen = body['conv']
                 if ph == 'sent' or j.seen:
-                    self.job_opened(j)       # webchat rule 1: W keeps a new session as soon as it is on the page
+                    self.job_opened(j)       # "Conversation": W records a new one as soon as it is on the page
                 q = body.get('quiet')
                 if isinstance(q, (int, float)) and not isinstance(q, bool) and q > 0:
                     j.quiet_until = max(j.quiet_until, time.time() + min(q, MAX_QUIET))

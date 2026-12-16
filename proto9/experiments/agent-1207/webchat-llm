@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-# webchat-llm: the llm of a wca (wca rules 1-3, 9, 11, 12), a webchat adapter -- `webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`, called as an llm (llm interface rules 3-5: {"system", "history", "tools"[, "round"]} on stdin, {"text", "calls"[, "warnings"]} on stdout): pastes the whole conversation into a throwaway session on the webchat proc W (webchat interface 0.2.0 draft: send --throwaway, W takes it off the page after the answer; --keep leaves it) and reads the page's reply. This file does the one-shot kind (no AOS_AGENT_SELF, or no "round" on stdin: the compact trip, then --from X); a wca's call goes on in its own session (wcllmsession: X/wca/session.json, send --session or --new with --from X, only the new messages, exit 6 over the page limit). Exit 0 answered, 1 not answered, try later (reason in English on stdout), 2 a bad call, 5 needs a person or cannot fit, 6 over the page limit: compact first (a wca only).
+# webchat-llm: the llm of a wca, a webchat adapter: `webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`.
+# Called as an llm (aos-spec/llm: {"system", "history", "tools"[, "round"]} on stdin, {"text", "calls"[, "warnings"]} on
+# stdout). This file does the one-shot kind (no AOS_AGENT_SELF, or no "round" on stdin: the compact trip): it pastes the
+# whole conversation into a throwaway conversation on the webchat proc W (send --throwaway; W deletes it after the
+# answer, --keep leaves it) and reads the page's reply, always with --from ("--from" in spec webchat/main-queue: programs
+# always give a name): X, or "webchat-llm" with no agent. A wca's call goes on in its own conversation (wcllmsession).
+# Exit 0 answered, 1 not answered, try later (reason in English on stdout), 2 a bad call, 5 needs a person or cannot
+# fit, 6 over the page limit: compact first (a wca only). W's 3 is never passed on ("webchat's 3 is not an llm's 3").
 import argparse
 import json
 import os
@@ -41,7 +48,7 @@ def answer_once(req, args, budget):
     warnings = []
     if warn:      # in the reply only: the agent joins an llm's stderr to its stdout, and logs the warnings itself
         warnings.append(warn)
-    rc, _, text, _ = C.send_open(args.w, prompt, '--throwaway', budget, os.environ.get('AOS_AGENT_SELF') or None,
+    rc, _, text, _ = C.send_open(args.w, prompt, '--throwaway', budget, os.environ.get('AOS_AGENT_SELF') or NAME,
                                  args.model, args.effort, args.keep)
     if rc:
         return rc, text

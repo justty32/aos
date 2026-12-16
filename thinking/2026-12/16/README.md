@@ -23,3 +23,4 @@
 | [impl-1216](impl-kernel-1216/README.md) | 程式跟上：aos call 與轉送、指標檔 ok、--view 同名退 2、install 裝 spec-new；kernel 的 ns（bwrap）與 help；agent 各級 help；eca/claude（筆記另有 impl-aos、impl-agent、impl-eca-claude） |
 | [cost-kernel-1216](cost-kernel-1216/README.md) | 成本當 kernel 判斷依據：不設限制、規範只放寬；標準實作 proto9/std-impl（limit、limits.json、被擋回 5、表壞不放行、preset 模型依序用） |
 | [spec-fix-1216](spec-fix-1216/README.md) | 規範照做得到的補清楚：ns 遮法與巢狀上限、eca/claude 的 compact 與 session、webchat 的 max_sends 與 reload-page、動作字不是一級 |
+| [impl-webchat-1216](impl-webchat-1216/README.md) | webchat 程式跟上規範：各級 help、-t 含 hook、斷線不收佇列、停時回 3；真瀏覽器沒測 |

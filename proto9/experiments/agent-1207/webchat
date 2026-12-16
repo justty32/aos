@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-# webchat: the webchat proc W of the agent-1207 prototype (webchat interface 0.2.0 draft of line p9-wca-1214, 03f and 03g, on proc.md, hook.md and the base spec's operation and request rules; 04a of line p9-wca-1210) -- one web chat page (one site, one signed-in account) made a proc you can call: the `.exec` of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log; and "webchat send|ls|rm|forget|queue|limit|status|features ...") and, for the tab's script, HTTP on 127.0.0.1 (wcpage). Exit codes: 0 answered, 1 not sent (try later), 2 bad call, 3 sent but no whole answer, 4 no such session, 5 a person is needed (or max_sessions, max_sends reached), 6 the session cannot take this message (over the limit with what it holds). W/webchat/status: offline (second line: why), idle, busy, stopping -- then a line each for rm-by-hand sessions, max_sessions reached, max_sends reached; taken away when W ends; W/webchat/limit, W/webchat/port, W/webchat/sessions.json. Its log lines "<time> webchat: ..." go to stderr (W/log), never a message, an answer or a page's id of a session (proc rule 15). The parts: wcbase (constants), wcconf (settings), wcsession (sessions, what W keeps of them and takes off the page), wcsend (send and the queue), wcpage (the tab), prochook (hooks, shared with the llm kernel).
+# webchat: the webchat proc W (spec webchat; aos-spec/proc; prochook for hooks): one web chat page made a proc you can call.
+# It is the .exec of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no
+# argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log,
+# help; and "webchat send|ls|rm|forget|queue|limit|status|features|hook|reload-page|help") and, for the tab's script,
+# HTTP on 127.0.0.1 (wcpage). Exit codes: "send's exit codes" in spec webchat/main-send; W's own: max_sends reached is 5.
+# Files: W/webchat/status ("webchat status"), limit, port, sessions.json. Log lines "<time> webchat: ..." go to stderr
+# (W/log), never a message, an answer or a page's id ("W's log"). The parts: wcbase (constants, the words of help),
+# wcconf (settings), wcsession (conversations and keep-or-delete), wcsend (send and the queue), wcpage (the tab),
+# wcreload (reload-page, W's own), prochook (hooks, shared with the llm kernel).
 import os, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -8,7 +16,7 @@ import aoslib as L
 from aosmt import obj_of_self
 import proclib as P
 import wcconf
-from wcbase import FEATURES, USAGE, Bad
+from wcbase import FEATURES, HELP, OPTIONAL, Bad
 from wcsession import SessionMixin
 from wcsend import SendMixin
 from wcpage import PageMixin
@@ -41,47 +49,51 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
             return P.reply(out, 2, self.fail_text(str(e)))
 
     def dom1(self, argv, stdin, out):
-        if not argv:
-            raise Bad(f'no command; {USAGE}')
+        rows = [(w, t) for w, t in HELP if w not in OPTIONAL or OPTIONAL[w] in self.conf['features']]
+        if not argv:                                     # "Unknown calls" in aos-spec/proc: exit 2
+            raise L.unknown_word('', rows, 'webchat')
         sub, rest = argv[0], argv[1:]
+        if sub == L.HELP:                                # "help" in aos-spec/base/call
+            return L.answer_help(argv, rows, out, 'webchat')
+        if sub in OPTIONAL:                              # "Optional items" in spec webchat/optional: not had -> 2
+            self.feature(OPTIONAL[sub], sub)
         if sub == 'send':
             return self.c_send(rest, stdin, out)
         if sub == 'ls':
             return self.c_ls(rest, out)
         if sub == 'rm':
             return self.c_rm(rest, out)
-        if sub == 'models':
-            raise Bad(f'this webchat proc has no {sub} (it does not offer it; see "webchat features")')
         if sub == 'hook':
-            self.feature('hook', 'hook')
             return self.h_hook(rest, out)
         if sub == 'forget':
             return self.c_forget(rest, out)
-        if sub == 'reload-page':                         # W's own (rule 11), wcreload
+        if sub == 'reload-page':                         # W's own ("Subcommands and flags of your own"), wcreload
             return self.c_reload_page(rest, out)
-        if sub == 'queue' and not rest:
+        if sub in ('queue', 'limit', 'status', 'state', 'features') and rest:
+            raise Bad(f'{sub} takes no arguments, not "{" ".join(rest)}" (nothing done)')
+        if sub == 'queue':
             out.write(self.queue_text())
             return 0
-        if sub == 'limit' and not rest:
+        if sub == 'limit':
             out.write(self.limit_text())
             return 0
-        if sub in ('status', 'state') and not rest:      # rule 10
+        if sub in ('status', 'state'):                   # "webchat status" in spec webchat/main-queue
             try:
                 with open(os.path.join(self.dir, 'status')) as fh:
                     out.write(fh.read())
             except OSError:
                 out.write(self.status_text())
             return 0
-        if sub == 'features' and not rest:               # rule 11
+        if sub == 'features':                            # "features" in spec webchat/optional
             out.write(''.join(f'{f}\t{FEATURES[f]}\n' for f in self.conf['features']))
             return 0
-        return P.reply(out, 2, self.fail_text(f'unknown call "webchat {" ".join(argv)}" (nothing done); {USAGE}'))
+        raise L.unknown_word(sub, rows, 'webchat')
 
-    # ----- W/webchat/status (rule 10) -----
+    # ----- W/webchat/status ("webchat status"; the lines after the first: wcsession.status_more) -----
     def status_text(self):
         with self.cv:
             if self.stopping:
-                return 'stopping\n'
+                return 'stopping\n' + self.status_more()
             why = self.offline_why()
             if why:
                 return f'offline\n{why}\n' + self.status_more()
@@ -104,7 +116,7 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
                 self.check_internal()     # ... and their timeouts (wcsend)
             self.status_changed()
 
-    # ----- start and stop (proc rules 1, 5; webchat rule 8) -----
+    # ----- start and stop ("Answer pending calls before stopping" in aos-spec/proc; "When W stops") -----
     def up(self):
         port = self.port
         P.write_file(os.path.join(self.dir, 'port'), f'{port}\n')
@@ -117,14 +129,15 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
                  f'{len(self.sess["sessions"])} sessions known)')
 
     def stopping_now(self):
-        """Rule 8: the waiting ones answer stopping (1); the ones on the page get stop pressed (3)."""
+        """"When W stops": the waiting ones answer stopping (1); a send on the page gets stop pressed (3); W's own rm and
+        reload jobs on the page end with 1."""
         with self.cv:
             for j in list(self.q):
                 if j.state == 'waiting':
                     self.end_job(j, 1, 'stopping')
                 else:
                     j.cancel = 'stopping'
-                    self.end_job(j, 3 if j.phase == 'sent' else 1, 'W is stopping; it pressed stop on the page')
+                    self.end_job(j, 3 if j.op == 'send' else 1, 'W is stopping; it pressed stop on the page')
         self.status_changed()
 
     def wait_done(self):

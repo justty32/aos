@@ -1,4 +1,8 @@
-# wcsession.py: the sessions of a webchat proc W and what is kept of them (webchat interface 0.2.0 draft rules 1, 3, 4, 8, 13; line p9-wca-1214 03f, 03g) -- W/webchat/sessions.json (W's own ids s1, s2..., the page's id of each, never shown; who opened it; its stage current, kept, removing, rm-by-hand, or none yet; used, the characters W sent into it and got back, rule 9), what a send leaves behind (a named sender's new session answered becomes its current one and W takes the old one off; not answered, W takes the new one off; the person's (-) sessions W never takes off; a throwaway one goes after its answer), taking removing ones off the page again and again (then rm-by-hand), ls, rm, forget, and the lines webchat status adds (rm-by-hand, max_sessions, max_sends). SessionMixin is a mixin of webchat's WebchatProc.
+# wcsession.py: the conversations of a webchat proc W and keep-or-delete (spec webchat/main, main-stage); SessionMixin, a mixin of WebchatProc.
+# W/webchat/sessions.json (W's own ids s1, s2..., the page's id of each, never shown; who opened it; its keep-or-delete
+# current, kept, removing, rm-by-hand, or none yet; used, the "Character total"), "How a new conversation is tidied up"
+# after a send, "Who deletes" (removing ones taken off the page again and again, then rm-by-hand), ls, rm, forget, and the
+# lines webchat status adds after its first (rm-by-hand, the name limit, max_sends). In code a conversation is a session.
 import json, os, time
 
 import proclib as P
@@ -9,7 +13,7 @@ from wcpage import Job
 class SessionMixin:
     """self.sess: {"next": n, "sessions": {id: {"page", "t0", "last", "from", "model", "effort", "stage", "used"[, "how",
     "keep"][, "tries", "retry_at"]}}}; "how" and "keep" are kept while the stage is none yet (a new session waiting
-    for its first answer), so that W started again can settle it as not answered (rule 13)."""
+    for its first answer), so that W started again can settle it as not answered ("After W stops and starts again")."""
 
     def sessions_load(self):
         try:
@@ -21,7 +25,7 @@ class SessionMixin:
         except (OSError, ValueError, AttributeError):
             self.sess = {'next': 1, 'sessions': {}}
         for sid, s in list(self.sess['sessions'].items()):
-            if s.get('stage') is None:       # W stopped before its first answer: as not answered (rule 13)
+            if s.get('stage') is None:       # W stopped before its first answer: as not answered (main-stage)
                 self.settle_new(sid, s, False)
             if s.get('stage') == REMOVING:
                 s['retry_at'] = 0
@@ -34,15 +38,15 @@ class SessionMixin:
         return self.sess['sessions'].get(sid) if sid else None
 
     def current_of(self, frm):
-        """cv held: the id of the sender's current session, or None (one at most, rule 13)."""
+        """cv held: the id of the sender's current session, or None (one at most, "Keep-or-delete")."""
         for sid, s in self.sess['sessions'].items():
             if s['from'] == frm and s.get('stage') == CURRENT:
                 return sid
         return None
 
     def named_count(self, opening=False):
-        """cv held: the sessions a named sender (not -) opened that W knows (rule 8's cap, max_sessions); opening: and
-        the ones on their way to the page now."""
+        """cv held: the sessions a named sender (not -) opened that W knows ("Limit on conversations opened under a
+        name", max_sessions); opening: and the ones on their way to the page now."""
         n = sum(1 for s in self.sess['sessions'].values() if s['from'] != '-')
         if opening:
             n += sum(1 for j in self.q if j.state == 'given' and j.opens and j.sid is None and j.frm != '-')
@@ -52,14 +56,14 @@ class SessionMixin:
         if name not in self.conf['features']:
             raise Bad(f'this webchat proc has no {name} ({what}; see "webchat features")')
 
-    def session_busy(self, sid):
-        """cv held: a send or rm on it is waiting or on the page."""
+    def has_job(self, sid):
+        """cv held: a send or rm on it is waiting or on the page (W's own rm is not queued twice)."""
         return any(j.sid == sid for j in self.q)
 
-    # ----- what a job leaves behind (rules 1, 5, 7, 13) -----
+    # ----- what a job leaves behind ("Conversation", "How a new conversation is tidied up", "Cancelling") -----
     def job_opened(self, job):
         """cv held: a send that opens a new session is on the page (it was sent, or the page named it): W keeps it now,
-        its stage none yet (rule 1: kept as soon as it is opened, not when it is answered)."""
+        its stage none yet ("Conversation": recorded as soon as it is really opened, not when it is answered)."""
         if job.op != 'send':
             return
         if job.opens and job.sid is None:
@@ -83,8 +87,8 @@ class SessionMixin:
         if job.op == 'reload':              # wcreload: no session
             return
         r, now = job.result, time.time()
-        if job.opens:
-            if job.phase == 'sent' or job.seen or r['rc'] in (0, 3):
+        if job.opens:      # a send stopped by "When W stops" before it went in (3 all the same) opened nothing
+            if job.phase == 'sent' or job.seen or r['rc'] == 0 or (r['rc'] == 3 and job.cancel != 'stopping'):
                 self.job_opened(job)
             s = self.ses(job.sid)
             if s is None:                    # it never got onto the page: nothing to keep
@@ -99,7 +103,7 @@ class SessionMixin:
             s = self.ses(job.sid)
             if s is None:
                 return
-            if r['rc'] == 4 and job.given_at:     # the page says it is not there any more: W forgets it (rule 6's 4)
+            if r['rc'] == 4 and job.given_at:     # the page says it is gone: W forgets it (main-detail, reasons for 4)
                 del self.sess['sessions'][job.sid]
                 self.log(f'{job.sid} is not on the page any more: forgotten')
             elif r['rc'] in (0, 3):
@@ -110,13 +114,13 @@ class SessionMixin:
         self.sessions_save()
 
     def count_used(self, s, job):
-        """rule 9: what W sent into the session and the answer it got back (0 and 3: the message went in)."""
+        """"Character total": what W sent into the session and the answer it got back (0 and 3: the message went in)."""
         r = job.result
         if r['rc'] in (0, 3) or job.phase == 'sent':
             s['used'] = s.get('used', 0) + chars(job.text) + (chars(r['text']) if r['rc'] == 0 else 0)
 
     def settle_new(self, sid, s, answered):
-        """cv held: the stage of a new session once its first send ended (rules 5, 13)."""
+        """cv held: the stage of a new session once its first send ended ("How a new conversation is tidied up")."""
         how, keep, frm = s.pop('how', 'new'), s.pop('keep', False), s['from']
         named = frm != '-'
         if how == 'throwaway' or (named and not answered):
@@ -131,7 +135,7 @@ class SessionMixin:
 
     def to_go(self, sid, s, keep):
         """cv held: a session W would take off the page: kept (--keep), else removing; rm-by-hand when it cannot be
-        (no page id, or this W has no rm: rule 11)."""
+        (no page id, or this W has no rm: "Optional items")."""
         if keep:
             s['stage'] = KEPT
         elif not s['page'] or 'rm' not in self.conf['features']:
@@ -140,12 +144,12 @@ class SessionMixin:
             s.update(stage=REMOVING, tries=0, retry_at=0)
 
     def reap(self):
-        """cv held, from the ticker: an rm of W's own for each removing session whose time has come (rule 13)."""
+        """cv held, from the ticker: an rm of W's own for each removing session whose time has come ("Who deletes")."""
         if self.stopping or self.offline_why():
             return
         now = time.time()
         for sid, s in self.sess['sessions'].items():
-            if s.get('stage') != REMOVING or s.get('retry_at', 0) > now or self.session_busy(sid):
+            if s.get('stage') != REMOVING or s.get('retry_at', 0) > now or self.has_job(sid):
                 continue
             self.jn += 1
             job = Job(self.jn, 'rm', sid, s['page'], '', min(self.conf['timeout'], 60), '-')
@@ -174,7 +178,8 @@ class SessionMixin:
         self.sessions_save()
 
     def status_more(self):
-        """cv held: the lines webchat status adds after its first two (rules 8, 13)."""
+        """cv held: the lines webchat status adds after its first ("Limit on conversations opened under a name", "Who
+        deletes"; max_sends is W's own)."""
         more = ''
         n = sum(1 for s in self.sess['sessions'].values() if s.get('stage') == BYHAND)
         if n:
@@ -189,13 +194,13 @@ class SessionMixin:
             more += f'max_sends: {cap} reached: this W takes no more sends (send exits 5) until it is started again\n'
         return more
 
-    # ----- ls, forget, rm (rules 3, 4) -----
+    # ----- ls, forget, rm ("ls", "rm", "forget" in spec webchat/main; busy = sending or being answered) -----
     def c_ls(self, argv, out):
         got, _ = parse_flags(argv, ('-j',), words=False)
         with self.cv:
+            busy = self.busy_sessions()
             for sid, s in self.sess['sessions'].items():
-                busy = any(j.sid == sid and j.state == 'given' for j in self.q)
-                row = {'id': sid, 'state': 'busy' if busy else 'idle', 'opened': ts(s['t0']),
+                row = {'id': sid, 'state': 'busy' if sid in busy else 'idle', 'opened': ts(s['t0']),
                        'last': ts(s['last']) if s['last'] else '-', 'from': s['from'], 'stage': s.get('stage'),
                        'used': s.get('used', 0)}
                 if got.get('j'):
@@ -210,15 +215,14 @@ class SessionMixin:
         with self.cv:
             if argv[0] not in self.sess['sessions']:
                 return P.reply(out, 4, self.fail_text(f'no session {argv[0]}'))
-            if self.session_busy(argv[0]):
-                return P.reply(out, 1, self.fail_text(f'{argv[0]} is being sent to; try again later'))
+            if argv[0] in self.busy_sessions():
+                return P.reply(out, 1, self.fail_text(f'{argv[0]} is sending or being answered; try again later'))
             del self.sess['sessions'][argv[0]]
             self.sessions_save()
         self.log(f'forget {argv[0]}')
         return 0
 
     def c_rm(self, argv, out):
-        self.feature('rm', 'rm ID')
         if len(argv) != 1 or argv[0].startswith('-'):
             raise Bad('usage: webchat rm <id>')
         sid = argv[0]
@@ -226,8 +230,8 @@ class SessionMixin:
             s = self.ses(sid)
             if s is None:
                 return self.rmed(out, sid, 4, f'no session {sid}')
-            if self.session_busy(sid):
-                return self.rmed(out, sid, 1, f'{sid} is being sent to; try again later')
+            if sid in self.busy_sessions():
+                return self.rmed(out, sid, 1, f'{sid} is sending or being answered; try again later')
             if not s['page']:               # it went in, but the page gave no id: W cannot open it to take it off
                 s['stage'] = BYHAND
                 self.sessions_save()
