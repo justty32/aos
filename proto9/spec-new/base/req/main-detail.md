@@ -6,6 +6,24 @@ This file contains the details of the request spec: edge cases of two rules in m
 
 ## Two ways to send a request
 
+### sock
+
+A sock is one of two kinds. The caller looks at the file to tell which:
+
+| Kind | The file | How to connect |
+|---|---|---|
+| unix socket | A unix socket | Connect to the file |
+| Pointer file | A regular file holding one line, `tcp 127.0.0.1:<port> <token>` | Connect to that port on 127.0.0.1, then send `<token>` and a newline |
+
+From there on, both kinds carry the same bytes: the first line, stdin, and the reply's frames.
+
+- The accepting side opens a unix socket on unix, and a pointer file on Windows.
+- A caller handles every kind its system can connect to. A caller on unix handles both, so it also reaches a proc on Windows.
+- `<port>` is a decimal TCP port. `<token>` is a random string without spaces (for example 32 hex digits), new each time the sock is opened. The port is open to every program on the machine; the token shows that the caller could read the file.
+- The accepting side listens first, then puts the pointer file in place whole: a caller never reads half a line.
+- The accepting side closes a connection whose first line is not the token, without a reply.
+- A regular file at a sock's name that does not hold such a line is not a sock.
+
 ### The first line
 
 The first line is a single line ending with a newline. Both the caller and the accepting side follow these rules.
@@ -32,6 +50,12 @@ Whoever forwards argv passes on arguments identical to those received: forward t
 - Also remove anything opened using the alternative spelling: `N.sock`, `N.in`, `N.out`, `X/<domain>.sock` from the branch [top.md](top.md), and so on. When the endpoint itself is a sock file, remove that file.
 - If these are left behind, others will think the endpoint still accepts requests. Checks that only look and send nothing (for example the judgment in the branch [callable.md](callable.md)) count it as accepting requests; whoever connects reaches a sock no one answers, or gets stuck on an `.in` no one reads.
 - A process killed forcibly (for example by SIGKILL) cannot clean up after itself: a proc is cleaned up by the kernel that manages it; without a managing kernel, it can only be left as it is.
+
+### Cannot connect
+
+- unix socket: when nobody listens, the connection is refused at once.
+- Pointer file: after the accepting side is killed, its old port may not refuse at once (about 2 seconds on Windows; from WSL, possibly never). The caller waits at most 1 second for the connection; if there is none by then, it cannot connect.
+- The old port may later belong to another program. What comes back is then not frames: the call fails per "Incomplete reply" (exit code 125) and never counts as a success.
 
 ### Order of opening several socks
 

@@ -4,6 +4,21 @@ This file contains the details of the base spec: edge cases of several rules in 
 
 ← [base](readme.md)
 
+## The file system and objects
+
+How a unix path is spelled depends on the system:
+
+| System | Names are separated by | An absolute path starts with |
+|---|---|---|
+| unix | `/` | `/` |
+| Windows | `\` or `/` | A drive letter and `:\` or `:/` (`C:\a\b`), or `\\` (`\\host\share\a`) |
+
+On Windows:
+
+- Where a rule speaks of `/` in a path or a name (for example "a name containing `/`"), `\` counts the same.
+- Names that differ only in letter case are the same name.
+- Some names cannot be used, for example `con`, `nul`, and a name ending in `.`.
+
 ## The meta key in .aosm
 
 Paths are resolved the same way in the string and object forms:
@@ -29,6 +44,12 @@ The other operations of 9P:
 - walk belongs to the user, so there is no cd.
 - open, clunk, flush are folded into read and write.
 - version, auth, attach are about mounting; this spec does not cover them.
+
+## Default behavior
+
+The unix commands named there (ls, touch, mkdir, rm, chmod) only say what each default does. On a system without them, the default does the same thing by that system's own means.
+
+On a system whose files have no permission bits (Windows), wstat cannot change permissions: it fails and changes nothing.
 
 ## File names and lookup
 
@@ -64,7 +85,7 @@ X/.aosls  X/.aos/ls  X/.aosread  X/.aos/read  X/.ls  X/.read
 
 ### What counts
 
-An ordinary file (with links followed to the end) with execute permission. Anything else is treated as absent, and the next candidate is tried.
+An executable file (see "What an executable file is" under "exec"). Anything else is treated as absent, and the next candidate is tried.
 
 ## Who runs the metatable program
 
@@ -88,3 +109,13 @@ Also:
 - exec is exempt: a program running itself with different argv is normal use; running itself unconditionally is that program's own bug.
 - Whoever starts a long-running process does not pass `AOS_MT_BUSY` down: the long-running process outlives that one operation, and old entries would mislead it.
 - Inside a metatable program, to get results that were not changed, use ordinary commands (see "A metatable is not a lock").
+
+## exec
+
+### What an executable file is
+
+"Executable file" means the same in every spec: an ordinary file (with links followed to the end) that the system lets the caller run.
+
+- On unix: the file has execute permission. The system starts it, and reads a first line starting with `#!` itself.
+- On Windows there is no execute permission. A file is executable when its first line starts with `#!`, or when it is a program file the system starts by itself (for example `x.exe`).
+- On Windows the system does not read `#!`. Whoever performs exec reads that line and starts the program it names, passing the file's path and then the argv. How that program is found is up to the implementation.

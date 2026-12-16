@@ -27,7 +27,7 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 
 ## kill 先讓它自己停
 
-- 怎麼通知它停是實作，例如送 SIGTERM。強制收掉，例如 SIGKILL。
+- 怎麼通知它停是實作，例如送 SIGTERM。強制收掉，例如 SIGKILL。沒有訊號的系統（Windows），例如：對它發請求 `ctl stop`；強制收掉用系統結束行程的那個呼叫。
 - `sleep`（收法同 `kill`）與「kernel 停時與再起時」收掉還在跑的，也照這條。
 - 收的那隻本身也是 kernel 時，5 秒不夠：它停時要先照這條把自己底下的收完，才結束。給它多久是實作，至少要夠它收完底下的再結束；到了還沒結束，才強制收掉。本身也是 kernel 的有兩種：「kernel 底下的 kernel」，與帶了 kernel 領域的 agent（見支線 [askernel.md](askernel.md)）。
 - 返回碼與輸出照「kill」。所以 `kill` 最多要等 5 秒多才回；收的那隻本身也是 kernel 時，照上一點多等。
@@ -77,7 +77,7 @@ kernel 把 proc 的收尾換成自己的（見 aos規範/base/req 的「返回�
 
 ## proc 結束時收拾
 
-哪些算結束：自己停的、被 `kill` 或 `sleep` 收掉的、kernel 停時收掉的、當掉的、被別人 SIGKILL 的。
+哪些算結束：自己停的、被 `kill` 或 `sleep` 收掉的、kernel 停時收掉的、當掉的、被別人強制收掉的（例如 SIGKILL）。
 
 拿掉的入口是這些，只看這兩層：
 

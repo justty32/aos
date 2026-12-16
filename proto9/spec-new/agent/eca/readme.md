@@ -4,7 +4,7 @@ This file is the spec for eca, a subdomain of agent: an agent with a screen that
 
 ← [agent](../readme.md)
 
-eca (external coding agent) is an agent with a screen: a CLI running in tmux (for example Claude Code). Each screen uses its own tmux server. Its llm is a CLI adapter that passes each model call to this CLI to complete. eca's domain name is `eca`; it accepts requests only at X (words starting with `eca`).
+eca (external coding agent) is an agent with a screen: a CLI running in tmux (for example Claude Code). Each screen uses its own tmux server. eca therefore runs only where tmux runs: on unix, and on Windows inside WSL. Its llm is a CLI adapter that passes each model call to this CLI to complete. eca's domain name is `eca`; it accepts requests only at X (words starting with `eca`).
 
 Every agent rule applies to eca without any change in meaning; this spec adds only eca's own rules. Main covers the CLI adapter and screen (open, close, watch, peek). The branches cover as-eca, the llm time limit, the usage record, a new conversation every round, and event files written by hooks. eca's own extension eca-a2a is a subdomain.
 

@@ -13,7 +13,7 @@ Libraries used by tools and interface files go in `$AOS_HOME/lib/<name>/`. How t
 `AOS_IFACE_DEFS` may be left unset. Its value is a comma-separated list of folders, each an absolute path; paths cannot contain commas.
 
 - An unset variable, an empty string, and empty items do not count.
-- An item that is not an absolute path (does not start with `/`) is an error.
+- An item that is not an absolute path is an error (on unix: it does not start with `/`; for other systems see "The file system and objects" in the details of aos-spec/base).
 - A missing folder is skipped. A missing `$AOS_HOME/iface/` is also skipped.
 
 Each folder is laid out like "iface/" in main, and only its first level is searched:

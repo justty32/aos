@@ -44,7 +44,7 @@ Required and optional entries:
 
 Also:
 
-- Only type and execute permission are checked; nothing is run. An ordinary file that can only be read does not count.
+- Only the type and whether the file is executable (see "What an executable file is" in aos-spec/base) are checked; nothing is run. An ordinary file that can only be read does not count.
 - `"."` is target's own folder. The name that makes it runnable (`.exec`) counts as named.
 - When A also has an entry of that name at this level, the target entry must pass both: this check and the judgment by A's entry.
 - "Actually calling it once to see" is not accepted for now.

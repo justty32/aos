@@ -10,7 +10,7 @@ stdin、tools 見主線；exec、「檔名與找法」見 aos規範/base 的主�
 
 X 是資料夾時，讀 `X/tooldef.json`：只認這個名字，不照「檔名與找法」找；而且 X 要找得到 exec 的 metatable。
 
-X 是檔案時，跑 `X tooldef`，stdout 就是那份描述，stderr 不算。沒有執行權的純文字檔不算工具。
+X 是檔案時，跑 `X tooldef`，stdout 就是那份描述，stderr 不算。不是可執行檔（見 aos規範/base 的「可執行檔是什麼」）的檔，例如純文字檔，不算工具。
 
 ## 描述的內容
 

@@ -48,10 +48,11 @@ Rules for `<name>`:
 - The first character cannot be `-` or `.`.
 - At most 64 characters, and not empty.
 - It therefore never contains `/` or spaces and is never `.` or `..`.
+- A name the machine's file system cannot hold as a folder name is refused too. On Windows: a name ending in `.`, and the reserved device names in any letter case, with or without an extension (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`; also `nul.txt`).
 
 For a name that does not fit, return a non-zero exit code, explain in English on stdout, and start nothing. Do not create `X/kernel/procs/<name>` or list it in `ls`.
 
-If a proc with the same name already exists (running, stopped, sleeping, or added all count), or `X/kernel/procs/<name>` already exists, return a non-zero exit code, explain in English on stdout, and start nothing. Do not rename it or add a number: the caller gave the name, and silently changing it would leave them unable to find the proc.
+If a proc with the same name already exists (running, stopped, sleeping, or added all count), or `X/kernel/procs/<name>` already exists, return a non-zero exit code, explain in English on stdout, and start nothing. Do not rename it or add a number: the caller gave the name, and silently changing it would leave them unable to find the proc. Where the file system ignores letter case (Windows), a name that differs from an existing one only in case already exists.
 
 ### exec --env
 

@@ -20,10 +20,16 @@
 
 ## 找與跑
 
-- 換不過去：印 `aos: cannot run <檔>: <原因>`，返回碼 126。
+- 交不過去（換不過去，或那支程式起不來）：印 `aos: cannot run <檔>: <原因>`，返回碼 126。
+- 在 Windows 上，行程不能把自己換掉：`aos` 起那支程式，等它結束，用它的返回碼結束。等的時候自己不印任何字。
 - meta 寫錯的說明照「自己印的字與返回碼」印：`aos: warning: <說明>`。同一句一次只印一次，不影響返回碼。
 
 ## 沒有 metatable 時
+
+表裡點名的指令（`stat`、`ls`、`touch`、`mkdir`、`rm`、`chmod`）與普通的 `mv` 是 unix 的。沒有這些指令的系統（Windows）：
+
+- `aos` 自己做同一件事。這時收哪些選項是實作。
+- `mode=八進位` 不收：那裡的檔沒有權限位元（見主線細項「預設的做法」）。什麼都不改，用一行說明，返回碼 2。
 
 write 下面三種不寫，返回碼 2：
 
@@ -57,8 +63,8 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 |---|---|---|
 | X 不存在 | 127 | `aos: <X>: no such file or folder` |
 | X 是夾，找不到 exec 的 metatable | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
-| X 是沒有執行權的檔 | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
-| X 有執行權卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
+| X 是檔，但不是可執行檔（見主線細項「可執行檔是什麼」） | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
+| X 是可執行檔卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
 
 ## aos which
 

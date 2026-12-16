@@ -106,6 +106,8 @@ kernel 的指令一律不往 stderr 印東西。
 
 add 進來的 proc：本體實際放在 kernel 自己決定的地方，`X/kernel/procs/<proc id>` 連過去。所以 `rm` 只拿掉這個連結，本體不受影響。
 
+連結是符號連結，或系統拿來代替它的東西：在 Windows 上 junction 也算，因為那裡建符號連結要特權。
+
 ### exec 起的本體就在這裡
 
 exec 起的 proc：`X/kernel/procs/<proc id>` 就是它的執行期本體，不另放別處再連過去。`AOS_PROC_SELF` 由 kernel 決定，指的就是這個本體。

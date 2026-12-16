@@ -13,7 +13,7 @@ This file contains the details of the hook interface: edge cases of several rule
 - An executable file.
 - A folder whose exec metatable can be found per "File names and lookup" in aos-spec/base.
 
-To send a request, register a small shell script that sends it.
+To send a request, register a small program that sends it (for example a shell script).
 
 ## Notify-only hooks
 
@@ -32,10 +32,10 @@ When a `-b` hook returns exit code 0, R does not look at its stdout, so a hook c
 Cannot be called = never started at all, for one of these reasons:
 
 - target is absent, including a broken link.
-- It is a file but cannot be run: it has no execute permission, the system says it is not a program, or the program named by `#!` is absent.
+- It is a file but cannot be run: it is not an executable file (see "What an executable file is" in aos-spec/base), the system says it is not a program, or the program named by `#!` is absent.
 - It is a folder, but no exec metatable is found per "File names and lookup" in aos-spec/base.
 
-When the hook is a small shell script that sends a request, and the destination cannot be connected to or does not accept requests, that counts as the program having run and failed (non-zero). A `-b` hook still blocks; this is not "cannot be called".
+When the hook is a small program that sends a request, and the destination cannot be connected to or does not accept requests, that counts as the program having run and failed (non-zero). A `-b` hook still blocks; this is not "cannot be called".
 
 An example warning line:
 

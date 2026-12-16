@@ -12,3 +12,4 @@
 | [eca-events-上限-1216](eca-events-上限-1216/README.md) | eca 的 steps、a2a events.jsonl 只寫有人讀的、寫的 hook 自己截；steps 預設照記、兩份共 8 MiB，已換進活樹；條文草稿待放進 agent/eca |
 | [spec-en-1216](spec-en-1216/04-agent-plan.md) | spec-new 改英文正本：詞表、審查、llm 與 agent（含 eca、wca）的搬法；05 是 eca／wca 待裁 |
 | [impl-spec-1216](impl-spec-1216/README.md) | 實作規範 spec-new/impl（py、cpp）：fable 寫、使用者照建議裁定 |
+| [os-neutral-1216](os-neutral-1216/README.md) | spec-new／spec-zh 改成不綁作業系統（sock 可以是指標檔、可執行檔、絕對路徑、收拾認名字、impl/py 新支線 os.md）；自己選的十點使用者照建議點頭 |

@@ -27,12 +27,12 @@ target 一起來就結束時（見主線「target 一起來就結束」），有
 
 帶了 `--log` 的 proc，`exec`、`start`、`wake` 起它之前，kernel 照 aos規範/proc 的 log「誰開檔」「上限」做：
 
-- 開那隻的 `P/<名字>`：附加方式，權限 0600。
+- 開那隻的 `P/<名字>`：附加方式，權限只給自己（在 unix 上是 0600）。
 - 超過 1 MiB 就只留最後 64 KiB，從整行開始。
 - 寫一行分隔：`<時間> kernel: starting <target>`。
 - 然後把 target 的 stdout、stderr 接上去。
 
-沒帶 `--log` 的不開檔，接到 `/dev/null`。
+沒帶 `--log` 的不開檔，接到 `/dev/null`（沒有它的系統，接到相當的東西）。
 
 ## kernel 自己的 log
 

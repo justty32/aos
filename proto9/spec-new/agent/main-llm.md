@@ -68,7 +68,7 @@ For the conditions of `add` and `--desc`, see details.
 
 ### Calling a tool
 
-Calling a tool runs the target once (exec). For a tool that sends requests, register a small shell script that sends them, for example one containing the line `exec aos req …`.
+Calling a tool runs the target once (exec). For a tool that sends requests, register a small program that sends them, for example a shell script containing the line `exec aos req …`.
 
 - Before the call, check the arguments against inputSchema. If the check fails, return the error to the model as this call's result and do not run the tool.
 - When calling a tool, env has one extra variable, `AOS_AGENT_SELF`, whose value is this agent's endpoint (an absolute path). A tool uses it to find the agent. The agent spec adds this variable; it is not exec's default.

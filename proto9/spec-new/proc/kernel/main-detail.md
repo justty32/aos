@@ -27,7 +27,7 @@ X is the kernel's endpoint, and P is the instance of a proc under it.
 
 ## kill lets it stop itself first
 
-- How the proc is told to stop is up to the implementation, for example by sending SIGTERM. Killing by force means, for example, sending SIGKILL.
+- How the proc is told to stop is up to the implementation, for example by sending SIGTERM. Killing by force means, for example, sending SIGKILL. On a system without signals (Windows), for example: send it the request `ctl stop`; kill by force with the system's call that ends a process.
 - `sleep` (which kills the same way as `kill`) and killing the procs still running in "When the kernel stops and starts again" also follow this rule.
 - When the proc being killed is itself a kernel, 5 seconds is not enough: before ending, it first kills the procs under it per this rule. How long it gets is up to the implementation, but must be long enough to kill those under it and then end; kill it by force only if it has not ended by then. This covers two kinds of kernel: "A kernel under a kernel", and an agent that carries the kernel domain (see the branch [askernel.md](askernel.md)).
 - Exit code and output follow "kill". Thus `kill` can take a little over 5 seconds to answer; when the proc being killed is itself a kernel, it waits longer per the point above.
@@ -77,7 +77,7 @@ When saving the registry list is switched off (see the branch [registry.md](regi
 
 ## Cleanup when a proc ends
 
-Ending includes stopping by itself, being killed by `kill` or `sleep`, being killed when the kernel stops, crashing, or being SIGKILLed by someone else.
+Ending includes stopping by itself, being killed by `kill` or `sleep`, being killed when the kernel stops, crashing, or being killed by force by someone else (for example SIGKILL).
 
 Remove these entries, looking only at these two levels:
 

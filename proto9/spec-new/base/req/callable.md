@@ -25,7 +25,7 @@ A name listed in `"callable"` also passes if it is one of the "Shapes that accep
 
 Also:
 
-- Only type and execute permission are checked: nothing is run, connected to, or written. An ordinary file that can only be read does not count. Thus a `.sock` file left behind after its program died is also judged as accepting requests. The side that stops must clean up per "Cleanup" under "Two ways to send a request" in main.
+- Only the type and whether a file is executable (see "What an executable file is" in aos-spec/base) are checked: nothing is run, connected to, or written. An ordinary file that can only be read does not count. Whether a regular file is a sock (a pointer file; see "sock" in the details of main) is told by reading its one line. Thus a `.sock` file left behind after its program died is also judged as accepting requests. The side that stops must clean up per "Cleanup" under "Two ways to send a request" in main.
 - `"."` is target's own folder. The names that make it runnable or able to accept requests (`.exec`, `.sock`, `.in`, `.out`, `<name>.sock`…) all count as named.
 - When A also has an entry of that name at this level, the target entry must pass both: this check and the judgment by A's entry.
 - "Actually calling it once to see" is not accepted for now.

@@ -80,7 +80,7 @@ When the kernel dies before cleaning up (for example when killed by `kill -9`), 
 
 As soon as a proc started by exec ends, the kernel removes the entries that accept requests left on its instance P (for the entries, see "Two ways to send a request" in aos-spec/base/req), along with `P/state` ("state" in aos-spec/proc: an ended proc leaves no state).
 
-- Remove only actual socks or FIFOs; leave regular files, folders, and links alone. `P/state` is a regular file and is removed anyway.
+- At the `.sock` names, go by the name, not the file type: remove a unix socket or a regular file, since a sock can be a regular file (the pointer file in "sock" in the details of aos-spec/base/req). At the `.in` and `.out` names, remove only FIFOs. Leave folders and links alone. `P/state` is a regular file and is removed anyway.
 - Clean up first, then record `stopped` or `sleeping`.
 - A proc that stopped normally has already removed these itself; if the kernel finds nothing, that is fine and not an error.
 

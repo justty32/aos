@@ -60,7 +60,7 @@ stat、ls、read、cat、remove、rm、create、touch、mkdir：不以 `-` 開�
 - 照主線「metatable」「檔名與找法」找誰的、找哪個檔；`AOS_MTPP` 照叫的人的 env。
 - 找到了，而且「防遞迴」沒擋下，就跑它，不做預設的。
 - 跑之前照「metatable 程式誰跑」設 `AOS_OBJ`、`AOS_OP`，照「防遞迴」在 `AOS_MT_BUSY` 記一筆（exec 不記）。
-- 找到要跑的檔之後，`aos` 直接把自己換成那支程式，不留一層包裝。所以訊號、終端機都跟直接跑一樣。
+- 找到要跑的檔之後，`aos` 交給那支程式，不留一層包裝：stdin、stdout、stderr、終端機、返回碼都是那支程式的，跟直接跑一樣。系統做得到的，`aos` 直接把自己換成那支程式，訊號也就直接到它。
 
 ### metatable 拿到的 argv
 
@@ -83,6 +83,8 @@ stat、ls、read、cat、remove、rm、create、touch、mkdir：不以 `-` 開�
 | remove、rm | `rm` |
 | wstat | `name=新名`：同一個夾裡改名，新名含 `/` 是用法錯（返回碼 2）。`mode=八進位`：`chmod` |
 | exec | 見「aos exec」 |
+
+表裡點名的是 unix 的指令；沒有這些指令的系統見細項。
 
 ### 一次給好幾個路徑
 

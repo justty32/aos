@@ -60,7 +60,7 @@ For stat, ls, read, cat, remove, rm, create, touch, mkdir: everything not starti
 - Per "metatable" and "File names and lookup" in main, find whose metatable to use and which file; `AOS_MTPP` comes from the caller's env.
 - If one is found and "Recursion guard" does not stop it, run it instead of the default.
 - Before running, set `AOS_OBJ` and `AOS_OP` per "Who runs the metatable program", and add an entry to `AOS_MT_BUSY` per "Recursion guard" (not for exec).
-- Once the file to run is found, `aos` replaces itself with that program and leaves no wrapper layer. Signals and the terminal therefore behave as if it were run directly.
+- Once the file to run is found, `aos` hands over to that program and leaves no wrapper layer: stdin, stdout, stderr, the terminal, and the exit code are the program's, as if it were run directly. Where the system allows it, `aos` replaces itself with the program, so signals also reach it directly.
 
 ### The argv a metatable gets
 
@@ -83,6 +83,8 @@ For "Default behavior" in main, `aos` does this:
 | remove, rm | `rm` |
 | wstat | `name=<new name>`: rename within the same folder; a new name containing `/` is a usage error (exit code 2). `mode=<octal>`: `chmod` |
 | exec | See "aos exec" |
+
+The commands named are the unix ones; for a system without them, see details.
 
 ### Several paths at once
 

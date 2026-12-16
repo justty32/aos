@@ -73,12 +73,13 @@ A domain's own state and control go under that domain, for example `X <domain> s
 
 ### How absolute paths are recognized
 
-Wherever a spec says "only absolute paths are accepted", recognize them by this rule. First check whether the path starts with `/`:
+Wherever a spec says "only absolute paths are accepted", recognize them by this rule. First check how the path starts:
 
 | Form | What it is | Example |
 |---|---|---|
-| Starts with `/` | A unix path and an absolute path, even if it contains `://` | `/data/a://b` |
-| Does not start with `/`, and contains `://` | Not a unix path | `xxx://…` |
+| On unix: starts with `/` | A unix path and an absolute path, even if it contains `://` | `/data/a://b` |
+| On Windows: starts with a drive letter and `:\` or `:/`, or with `\\` | A unix path and an absolute path, even if it contains `://` | `C:\data\a`, `\\host\share\a` |
+| Starts with neither, and contains `://` | Not a unix path | `xxx://…` |
 | Anything else | A relative path | `./x`, `../x`, `x` |
 
 ### Write little, and nothing that grows forever

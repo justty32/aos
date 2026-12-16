@@ -23,6 +23,8 @@ N is the endpoint. There are two ways to send a request: sock, and separate writ
 
 ### sock
 
+A sock is a file where the accepting side waits for connections; each connection carries bytes both ways. The file is a unix socket, or, where the accepting side cannot open one (Windows), a pointer file: a regular file that says where to connect (see "sock" in details).
+
 - If N is a file, N itself is the sock.
 - If N is a folder, first check whether `"mapping"` in N's meta has `".sock"` (meta and `"mapping"`: see "File names and lookup" in aos-spec/base). If what it points to is a sock, use that; if it points nowhere, or to something that is not a sock, use `N/.sock`.
 
@@ -31,6 +33,8 @@ After connecting, write argv on the first line (separated by spaces), then stdin
 ### Separate write and read
 
 Write to `N/.in`, in the same format as for sock; read the reply from `N/.out`. The reply's frames, including the end frame, are written to `.out` (see "Exit codes and frames").
+
+`.in` and `.out` are FIFOs. A system without FIFOs (Windows) has only sock.
 
 When the endpoint is file X itself, X is the sock, and write and read cannot be separated.
 
@@ -49,7 +53,7 @@ Whoever opens `.sock`, `.in` / `.out`, and so on and waits for requests is the a
 
 ### Cannot connect
 
-When the caller cannot connect (the sock refuses the connection), treat the other side as not running. When no one accepts requests on `.in` / `.out`, handle it yourself (see "Only argv and stdin go with a request").
+When the caller cannot connect (the sock refuses the connection, or the address in a pointer file does not answer in time; see details), treat the other side as not running. When no one accepts requests on `.in` / `.out`, handle it yourself (see "Only argv and stdin go with a request").
 
 ## Each domain says where it accepts requests
 

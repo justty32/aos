@@ -12,4 +12,4 @@ Read these files before writing or changing a spec in spec-new. These files are 
 |---|---|
 | [main.md](main.md) | How specs are split: the four blocks, subdomains are not branches, order, a domain's own split |
 | [structure.md](structure.md) | How specs are laid out: where branches and details go, file names and sizes, when a file becomes a folder, the entry file, runnable files, headings and topics |
-| [writing.md](writing.md) | How specs are written: wording, what to leave out, layout (with why and terms used), links, word choice |
+| [writing.md](writing.md) | How specs are written: wording, operating systems, what to leave out, layout (with why and terms used), links, word choice |

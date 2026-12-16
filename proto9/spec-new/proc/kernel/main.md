@@ -106,6 +106,8 @@ With X as the endpoint, `X/kernel/procs/<proc id>` is that proc's runtime instan
 
 For an added proc, the instance actually lives where the kernel decides, and `X/kernel/procs/<proc id>` links to it. Thus `rm` removes only this link; the instance is not affected.
 
+The link is a symbolic link, or what the system offers in its place: on Windows a junction also counts, since a symbolic link there needs a privilege.
+
 ### An exec-started instance lives here
 
 For a proc started by exec, `X/kernel/procs/<proc id>` is its runtime instance; it is not stored elsewhere and linked. The kernel sets `AOS_PROC_SELF` to point to this instance.

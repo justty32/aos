@@ -12,7 +12,7 @@ This file contains main of the base spec: objects, domains, interfaces, `.aosm`,
 
 aos works with the file system. The basic concepts are:
 
-- unix path: an ordinary unix path.
+- unix path: an ordinary path in the file system of the machine, spelled the way that system spells paths. It is called "unix path" on every system; the spelling on each system is in details.
 - object: a target a unix path can point to, either a file or a folder.
 - `d` / `-`: marks whether an object is a folder or a file.
 - read, write, exec: the common functions of an object; they may be left unimplemented.

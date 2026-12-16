@@ -27,12 +27,12 @@ When the target exits right after start (see "target exits right after start" in
 
 For a proc with `--log`, before `exec`, `start`, or `wake` starts it, the kernel follows "Who opens the file" and "Limits" in the log of aos-spec/proc:
 
-- Open the proc's `P/<name>` in append mode, with permissions 0600.
+- Open the proc's `P/<name>` in append mode, with permissions for the owner only (0600 on unix).
 - If it exceeds 1 MiB, keep only the last 64 KiB, starting at a whole line.
 - Write a separator line: `<time> kernel: starting <target>`.
 - Then connect the target's stdout and stderr to it.
 
-A proc without `--log` gets no file; its output goes to `/dev/null`.
+A proc without `--log` gets no file; its output goes to `/dev/null` (on a system without it, to its equivalent).
 
 ## The kernel's own log
 

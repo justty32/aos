@@ -33,7 +33,7 @@ The note is printed on stderr per "Its own output and exit code".
 | Case | Exit code |
 |---|---|
 | No place that accepts requests | 127 |
-| Cannot connect: the sock refuses the connection, or `.in` / `.out` cannot be opened | 126 |
+| Cannot connect (see "Cannot connect" in aos-spec/base/req): the sock refuses the connection or does not answer in time, or `.in` / `.out` cannot be opened | 126 |
 | Incomplete reply: no end frame, an unreadable frame header, or something after the end frame | 125 |
 
 ### No switching to run

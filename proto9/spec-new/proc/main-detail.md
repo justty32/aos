@@ -1,4 +1,4 @@
-This file contains the details of the proc spec: edge cases of three rules in main; each section uses the corresponding rule's heading from main.
+This file contains the details of the proc spec: edge cases of four rules in main; each section uses the corresponding rule's heading from main.
 
 # proc: details
 
@@ -20,3 +20,9 @@ This file contains the details of the proc spec: edge cases of three rules in ma
 - This is the current rule; whether it opens up later is not decided.
 - Reading `state` and stopping another proc with `X ctl stop` are still allowed.
 - Each domain defines how it answers pending calls when stopping, per "Answer pending calls before stopping".
+
+## How absolute paths are recognized
+
+- Each of the first two rows applies only on its own system. On unix, `C:\x` is an ordinary file name and a relative path.
+- On Windows, a path that starts with a single `/` or `\`, or with a drive letter and no separator after the `:` (`C:x`), is a relative path: where it leads depends on the current drive or on that drive's cwd.
+- For how a unix path is spelled on each system, see "The file system and objects" in the details of aos-spec/base.

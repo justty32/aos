@@ -38,7 +38,7 @@ A proc that wants to log prints to its own stderr; it does not open a file of it
 
 ### Who opens the file
 
-By default, nobody opens it: the proc's stdout and stderr go to `/dev/null`.
+By default, nobody opens it: the proc's stdout and stderr go to `/dev/null` (on a system without it, to its equivalent).
 
 Only when whoever requests the proc's start asks for a log does what starts it open the file and connect the proc's stdout and stderr to it.
 
@@ -117,7 +117,7 @@ The reason for a failure is still written to stdout; no separate `.err` is opene
 
 - If what starts it has already connected it (to a log or to `/dev/null`), the proc does not open one itself. The spec of what starts it defines how the proc knows it is already connected.
 - If nobody connects it, the proc decides for itself: connect to its own `X/log`, or provide no log.
-- Always open in append mode (`O_APPEND`), with permissions for the owner only (0600).
+- Always open in append mode, with permissions for the owner only (on unix: `O_APPEND`, 0600).
 
 ### Limits
 

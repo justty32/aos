@@ -20,10 +20,16 @@ The value an option takes is also treated as a path, for example the `80` in `ls
 
 ## Find and run
 
-- If `aos` cannot replace itself with the program, print `aos: cannot run <file>: <reason>` and exit with code 126.
+- If `aos` cannot hand over to the program (replacing itself fails, or the program cannot be started), print `aos: cannot run <file>: <reason>` and exit with code 126.
+- On Windows a process cannot replace itself: `aos` starts the program, waits for it to end, and exits with its exit code. It prints nothing of its own while waiting.
 - Notes on an invalid meta are printed per "Its own output and exit code": `aos: warning: <note>`. The same sentence is printed only once per call and does not affect the exit code.
 
 ## Without a metatable
+
+The commands named in the table (`stat`, `ls`, `touch`, `mkdir`, `rm`, `chmod`) and the ordinary `mv` are the unix ones. On a system without them (Windows):
+
+- `aos` does the same job itself. Which options it then accepts is up to the implementation.
+- `mode=<octal>` is refused: files there have no permission bits (see "Default behavior" in the details of main). Change nothing, say so in one line, and exit with code 2.
 
 In these three cases, write writes nothing and exits with code 2:
 
@@ -57,8 +63,8 @@ When it cannot run:
 |---|---|---|
 | X does not exist | 127 | `aos: <X>: no such file or folder` |
 | X is a folder with no exec metatable found | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
-| X is a file without execute permission | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
-| X has execute permission but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
+| X is a file but not an executable file (see "What an executable file is" in the details of main) | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
+| X is an executable file but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
 
 ## aos which
 

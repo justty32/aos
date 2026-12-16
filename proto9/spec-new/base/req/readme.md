@@ -13,7 +13,7 @@ This spec is for programs that send, accept, or forward requests.
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | What a request is, two ways to send a request, each domain says where it accepts requests, exit codes and frames, only argv and stdin go with a request, no falling back between run and request, the bundled program is a wrapper |
-| Details | [main-detail.md](main-detail.md) | Edge cases of two rules in main: quotes in the first line, cleanup, how frame headers are written, forwarding, the English line on an incomplete reply |
+| Details | [main-detail.md](main-detail.md) | Edge cases of two rules in main: the two kinds of sock, quotes in the first line, cleanup, cannot connect, how frame headers are written, forwarding, the English line on an incomplete reply |
 | Branch | [callable.md](callable.md) | The interface's `"callable"` list also accepts shapes that accept requests |
 | Branch | [top.md](top.md) | Which names the endpoint's top level should hold; the checker layout-check |
 

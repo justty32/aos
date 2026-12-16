@@ -17,7 +17,7 @@ Running things belong to many domains. Whoever stops one or reads its state shou
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | Start and stop (what starts it, `ctl stop`, answer pending calls before stopping), state and source (`state`, `src`, a proc with a sock also accepts state and log), common rules (unknown calls, `ctl` and `state` belong to proc, how absolute paths are recognized, write little, nothing that grows forever) |
-| Details | [main-detail.md](main-detail.md) | Edge cases of three rules in main: `state` when removed and when not, `X log` when there is no log, how `ctl` and `state` may still be used |
+| Details | [main-detail.md](main-detail.md) | Edge cases of four rules in main: `state` when removed and when not, `X log` when there is no log, how `ctl` and `state` may still be used, absolute paths on each system |
 | Branch | [pause.md](pause.md) | Optional `ctl pause`, `ctl resume`: pause and continue |
 | Branch | [cwd.md](cwd.md) | Optional `cwd`, `cwd set`: see and change cwd; details at the end of the file |
 | Branch | [log.md](log.md) | Optional log: a record for people to read; which file, who opens the file, limits, format, how to read it; details at the end of the file |

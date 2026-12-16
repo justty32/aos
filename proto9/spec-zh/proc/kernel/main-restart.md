@@ -80,7 +80,7 @@ kernel 沒來得及收就死了（例如被 `kill -9`）：它起的 proc 留下
 
 exec 起的 proc 一結束，kernel 就把它的本體 P 上留下的收請求的入口拿掉（入口見 aos規範/base/req 的「發請求的兩種方式」），連同它的 `P/state`（aos規範/proc 的「state」：結束了的 proc 不留 state）。
 
-- 只拿真的是 sock、FIFO 的；普通檔、資料夾、連結不碰。`P/state` 是普通檔，照拿。
+- `.sock` 這幾個名字認名字、不認檔案型態：是 unix socket 或普通檔就拿掉，因為 sock 可以是普通檔（aos規範/base/req 細項「sock」的指標檔）。`.in`、`.out` 這幾個名字只拿 FIFO。資料夾、連結不碰。`P/state` 是普通檔，照拿。
 - 先收拾，再記 `stopped` 或 `sleeping`。
 - 正常停的 proc 已經自己拿掉，kernel 找不到就算了，不算錯。
 
