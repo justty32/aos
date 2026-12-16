@@ -1,63 +1,63 @@
-這份是 kernel 規範的支線「as-kernel」：X 這一級多帶一個 kernel 領域；帶了的 agent 也是一個 kernel，它起的子 agent 掛在它自己底下；細項在檔尾。
+This file covers the "as-kernel" branch of the kernel spec: level X carries one more domain, kernel; an agent that carries it is also a kernel, and the child agents it starts sit under it; details are at the end.
 
-# kernel：as-kernel
+# kernel: as-kernel
 
 ← [kernel](readme.md)
 
-agent 見 agent 規範（`proto9/iface/agent`）；`ext`、平級領域、原始碼夾的 meta 見 aos規範/base/ext。下面的 X 是那隻 agent 的根基。
+agent: see the agent spec (`proto9/iface/agent`). `ext`, sibling domains, the meta of the source folder: see aos-spec/base/ext. Below, X is that agent's endpoint.
 
-## 帶法
+## How to carry it
 
-kernel 是 X 這一級的平級領域（見 aos規範/base/ext 的「每一級各管自己底下的」），不是 agent 的擴充。
+kernel is a sibling domain at level X (see "Each level manages its own" in aos-spec/base/ext), not an extension of agent.
 
-- 原始碼夾的最上層 meta 列了 `kernel`（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），就一開始帶。
-- 跑著時 `X ext add kernel` 當場帶上（見 aos規範/base/ext 的「當場帶上：add」），不重起。
+- If the top-level meta of the source folder lists `kernel` (see "What to write in the source folder" in aos-spec/base/ext), it is carried from the start.
+- While running, `X ext add kernel` adds it immediately (see "Add now: add" in aos-spec/base/ext), without a restart.
 
-帶了 kernel 的 agent，執行中的本體也合 kernel 規範：
+The running instance of an agent that carries kernel also follows the kernel spec:
 
-- 收請求的路徑跟 kernel 一樣（見主線「在哪收請求」）。
-- 它起的子 agent（或任何 proc）掛在 `X/kernel/procs/<proc id>`，也就是 `$AOS_AGENT_SELF/kernel/procs/<proc id>`。
-- 它起的 proc 拿到的 `AOS_KERNEL` 就是它自己的根基。
-- agent 停時，它起的一起停。這就是主線「kernel 停時與再起時」的 kernel 停時：還在跑的收掉、記 `sleeping`，agent 再起時叫醒。
+- It accepts requests at the same paths as a kernel (see "Where it accepts requests" in main).
+- The child agents (or any procs) it starts sit at `X/kernel/procs/<proc id>`, that is, `$AOS_AGENT_SELF/kernel/procs/<proc id>`.
+- The `AOS_KERNEL` its procs get is its own endpoint.
+- When the agent stops, the procs it started stop with it. This is "when the kernel stops" in "When the kernel stops and starts again" in main: kill those still running, record `sleeping`, and wake them when the agent starts again.
 
-## 停與再起的順序多一步
+## One more step when stopping and starting again
 
-agent 規範的停與再起順序，各多一步：
+Add one step to each of the agent spec's stopping and restarting sequences:
 
-- agent 停時（`ctl stop`、被 kernel `kill`、被 `sleep`）：先停 timer，再照「帶法」停它起的 proc。
-- 再起時的順序：能收話、叫醒它起的 proc、發 `started`、開 timer。所以 `started` 在它起的 proc 叫醒之後才發。
+- When the agent stops (`ctl stop`, `kill` by a kernel, `sleep`), first stop the timer, then stop the procs it started per "How to carry it".
+- On restart, become able to receive messages, wake the procs it started, send `started`, then start the timer. Thus `started` is sent only after those procs are woken.
 
-## 拿掉
+## Remove
 
-跑著時 `X ext rm kernel` 當場拿掉（見 aos規範/base/ext 的「當場拿掉：rm」），不重起，agent 照跑。
+While running, `X ext rm kernel` removes it immediately (see "Remove now: rm" in aos-spec/base/ext), without a restart; the agent keeps running.
 
-- 做的就是主線「kernel 停時與再起時」的 kernel 停時：不再收 kernel 的請求；它起的、還在跑的 proc 一起收掉、記 `sleeping`。
-- `X/kernel/`（名單與每隻 proc 的本體）留著不刪。add 進來的 proc 不受影響。
-- 再 `X ext add kernel` 帶回來，就是 kernel 再起時：名單照舊，記 `sleeping` 的自動叫醒，`stopped` 的照舊停著。
+- This acts as "when the kernel stops" in "When the kernel stops and starts again" in main: stop accepting kernel requests, kill the procs it started that are still running, and record `sleeping`.
+- Keep `X/kernel/` (the registry list and each proc's instance); do not delete it. Added procs are not affected.
+- Adding it back with `X ext add kernel` is "when the kernel starts again": the registry list stays as before, procs recorded as `sleeping` wake automatically, and `stopped` procs stay stopped.
 
-## 它起的 proc 一樣收拾
+## Its procs are cleaned up the same way
 
-帶了 kernel 領域的 agent 也是 kernel：它起的 proc 一樣照主線「proc 結束時收拾」「add 進來的不收拾」「kernel 自己沒來得及收就死了」收。
+An agent that carries the kernel domain is also a kernel: the procs it started are handled the same way, per "Cleanup when a proc ends", "Added procs are not cleaned up", and "The kernel dies before cleaning up" in main.
 
-## 細項
+## Details
 
-### 帶法
+### How to carry it
 
-名單存檔的開關（見支線 [registry.md](registry.md)）在 `X/kernel/conf.json`。它在 agent 的 kernel 那部分做出來時讀：帶著 kernel 起來時，或跑著時第一次 `X ext add kernel`。
+The switch for saving the registry list (see the branch [registry.md](registry.md)) is in `X/kernel/conf.json`. Read it when the agent's kernel part comes into being: when the agent starts up already carrying kernel, or on the first `X ext add kernel` while running.
 
-關掉時（寫 `{"registry": "off"}`）：agent 再起後不認得它以前起的 proc，一隻也不叫醒。它們的本體夾照留在 `X/kernel/procs/` 底下。
+When saving is switched off (`{"registry": "off"}`), the agent does not know the procs it started earlier after it restarts, and wakes none of them. Their instance folders stay under `X/kernel/procs/`.
 
-### 停與再起的順序多一步
+### One more step when stopping and starting again
 
-整個停照 aos規範/proc 的「停之前先回完手上的呼叫」與主線「kill 先讓它自己停」：收它起的每一隻最多等 5 秒，那一隻本身也是 kernel 時照那條多等。它自己本身也是 kernel，被收時照同一條多等，不限 5 秒。
+The whole stop follows "Answer pending calls before stopping" in aos-spec/proc and "kill lets it stop itself first" in main: each proc the agent started gets at most 5 seconds, and a proc that is itself a kernel gets longer per that rule. The agent is itself a kernel too; when killed, it gets longer per the same rule, not just 5 seconds.
 
-### 拿掉
+### Remove
 
-- 收法照主線「kill 先讓它自己停」，所以 `X ext rm kernel` 最多要等 5 秒多；它起的 proc 本身也是 kernel 時照那條多等。
-- 拿掉之後它叫工具，拿到的 `AOS_KERNEL` 回到管它的那個 kernel（它起來時拿到的，見主線「AOS_KERNEL」）；沒有就不給。
-- 拿掉之後停了再起：沒帶 kernel，`X/kernel/` 照樣留著，裡面的不叫醒。哪一次再帶上 kernel 才叫醒。
+- Killing follows "kill lets it stop itself first" in main, so `X ext rm kernel` can take up to a little over 5 seconds; when a proc it started is itself a kernel, wait longer per that rule.
+- After removal, the `AOS_KERNEL` its tools get reverts to the kernel that manages the agent (the value it got at start; see "AOS_KERNEL" in main); if there is none, none is given.
+- If the agent stops and starts again after removal, it does not carry kernel; `X/kernel/` stays, and the procs there are not woken. They wake only when kernel is added again.
 
-名單存檔關掉時（見支線 [registry.md](registry.md)）：
+When saving the registry list is switched off (see the branch [registry.md](registry.md)):
 
-- 同一次跑著時 `rm` 再 `add` 回來：名單在記憶體裡照舊，記 `sleeping` 的照樣叫醒。
-- 拿掉之後 agent 停了再起，再帶上 kernel 時：名單是空的，以前的一隻也不叫醒。
+- If `rm` is followed by `add` during the same run, the registry list in memory stays as before, and procs recorded as `sleeping` wake as usual.
+- If the agent stops and starts again after removal, then kernel is added again, the registry list is empty, and none of the earlier procs wake.

@@ -1,108 +1,108 @@
-這份是基礎通用規範的支線「aos 指令」的細項：cmd.md 與 cmd-shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in cmd.md and cmd-shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
 
-# base：aos 指令的細項
+# base: details of the aos command
 
 ← [base](readme.md)
 
-## 自己印的字與返回碼
+## Its own output and exit code
 
-- `AOS_MTPP` 有被拒的段（見主線「檔名與找法」）也是返回碼 2，印：
+- A refused part of `AOS_MTPP` (see "File names and lookup" in main) also gives exit code 2 and prints:
 
   ```
-  aos: AOS_MTPP: "<段>" is refused (a prefix may not start with / or contain ..); nothing done
+  aos: AOS_MTPP: "<part>" is refused (a prefix may not start with / or contain ..); nothing done
   ```
 
-- 沒料到的錯：印 `aos: <錯誤名>: <訊息>`，返回碼 1。
+- For an unexpected error, print `aos: <error name>: <message>` and exit with code 1.
 
-## 參數怎麼分
+## How arguments are split
 
-選項帶的值也會被當成路徑，例 `ls -w 80 X` 的 `80`。
+The value an option takes is also treated as a path, for example the `80` in `ls -w 80 X`.
 
-## 找與跑
+## Find and run
 
-- 換不過去：印 `aos: cannot run <檔>: <原因>`，返回碼 126。
-- meta 寫錯的說明照「自己印的字與返回碼」印：`aos: warning: <說明>`。同一句一次只印一次，不影響返回碼。
+- If `aos` cannot replace itself with the program, print `aos: cannot run <file>: <reason>` and exit with code 126.
+- Notes on an invalid meta are printed per "Its own output and exit code": `aos: warning: <note>`. The same sentence is printed only once per call and does not affect the exit code.
 
-## 沒有 metatable 時
+## Without a metatable
 
-write 下面三種不寫，返回碼 2：
+In these three cases, write writes nothing and exits with code 2:
 
-| X | 印的 |
+| X | Prints |
 |---|---|
-| 是 sock | `aos: <X> is a socket: write does not send requests (use: aos req <X> ...)` |
-| 是夾 | `aos: <X> is a folder: nothing written` |
-| 不存在，而所在的夾有 create 的 metatable | `aos: <X> is not there and its folder has a create metatable: make it first (aos create <X>); nothing written` |
+| Is a sock | `aos: <X> is a socket: write does not send requests (use: aos req <X> ...)` |
+| Is a folder | `aos: <X> is a folder: nothing written` |
+| Does not exist, and its folder has a create metatable | `aos: <X> is not there and its folder has a create metatable: make it first (aos create <X>); nothing written` |
 
-## 一次給好幾個路徑
+## Several paths at once
 
-拒絕時印：
+When refusing, print:
 
 ```
-aos: <操作> got more than one path and <P> has a <操作> metatable: give one path at a time; nothing done
+aos: <operation> got more than one path and <P> has a <operation> metatable: give one path at a time; nothing done
 ```
 
 ## aos mv
 
-跨夾被拒時印：
+When refusing a move across folders, print:
 
 ```
-aos: mv across folders and <夾> has a <操作> metatable: not done (rename inside one folder, or move it by hand)
+aos: mv across folders and <folder> has a <operation> metatable: not done (rename inside one folder, or move it by hand)
 ```
 
 ## aos exec
 
-跑不了時：
+When it cannot run:
 
-| 情況 | 返回碼 | 印的 |
+| Case | Exit code | Prints |
 |---|---|---|
-| X 不存在 | 127 | `aos: <X>: no such file or folder` |
-| X 是夾，找不到 exec 的 metatable | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
-| X 是沒有執行權的檔 | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
-| X 有執行權卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
+| X does not exist | 127 | `aos: <X>: no such file or folder` |
+| X is a folder with no exec metatable found | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
+| X is a file without execute permission | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
+| X has execute permission but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
 
 ## aos req
 
-### 送與收
+### Send and receive
 
-- stdin 是終端機時不特別處理，照樣直接讀。
-- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
-- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
+- When stdin is a terminal, nothing special is done; it is read directly as usual.
+- When the other side closes the connection first, any stdin not yet sent is dropped silently; this is not an error.
+- A sock path longer than the system's limit for sock addresses can still be connected to.
 
-### aos req 失敗時
+### When aos req fails
 
-- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
-- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
-- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
+- No place that accepts requests: `aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- Cannot connect: `aos: <X> is not running (cannot connect: <reason>)`
+- Incomplete reply: explain per "Incomplete reply" in aos-spec/base/req and ask the reader to look at the other side's log, for example `aos: the reply from <X> ended without its closing frame "x N" …`, `aos: the reply from <X> is not in frames …`. Print this line on stderr after all reply content has been printed.
 
 ## aos which
 
-### 照操作字解釋
+### Explain by operation word
 
-每個路徑印的那一行：
+The line printed for each path:
 
-- 有 metatable：`<操作> <路徑>: <metatable 檔的絕對路徑>`。是 X 的 meta 指的（見主線「檔名與找法」）時，行尾再加 ` (mapping in <meta 的絕對路徑>)`。
-- 沒有：`<操作> <路徑>: default (<預設的指令>)`。
+- With a metatable: `<operation> <path>: <absolute path of the metatable file>`. When X's meta points to it (see "File names and lookup" in main), add ` (mapping in <absolute path of the meta>)` at the end of the line.
+- Without: `<operation> <path>: default (<default command>)`.
 
-### -a：列出找過的位置
+### -a: list the places tried
 
-- 一行一個 `<位置> <yes|no>`，yes 是中了的那個。
-- meta 指的排第一。行尾同「照操作字解釋」。
+- One `<place> <yes|no>` per line; yes marks the match.
+- The place the meta points to comes first. The end of the line is the same as in "Explain by operation word".
 
-## 進出特殊模式
+## Entering and leaving special mode
 
-- 找不到 zsh：印一行英文錯誤，返回碼 127。
-- 有 zsh 卻起不來：一樣印一行英文錯誤，返回碼 126。
+- If zsh cannot be found, print one English error line and exit with code 127.
+- If zsh exists but cannot start, likewise print one English error line and exit with code 126.
 
-## 特殊模式讀的設定
+## Settings read in special mode
 
-- `ZDOTDIR` 原本有沒有、有沒有 export，進去之後一樣。
-- 實作用的暫時檔，在讀使用者的 `.zshrc` 之前就收掉。子 zsh 的環境變數裡不留實作自己的東西。
+- Whether `ZDOTDIR` was set and whether it was exported stay the same inside.
+- Temporary files used by the implementation are removed before the user's `.zshrc` is read. The sub-zsh's environment variables retain nothing specific to the implementation.
 
-## 目標與提示字
+## Target and prompt
 
-使用者的主題每次重畫提示字，這一段照樣在。
+This part remains even when the user's theme redraws the prompt each time.
 
-## 蓋掉的字
+## Overridden words
 
-- 只蓋在指令列打的字：使用者 zshrc、外掛裡已經定義好的函式，照舊用原本的字（函式裡的 exec 照常）。
-- 在指令列打只帶重導向的 exec（`exec >檔`），不會改到整個殼。要改整個殼打 `builtin exec >檔`。
+- Only words typed on the command line are overridden: functions already defined in the user's zshrc or plugins keep using the original words (exec inside functions works as usual).
+- An exec typed on the command line with only redirections (`exec >file`) does not change the whole shell. To change the whole shell, type `builtin exec >file`.

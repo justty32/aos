@@ -1,152 +1,152 @@
-這份是 proc 規範的支線「log」：可選的 `X/log`，給人看的經過；有沒有與找哪個檔、誰往裡面寫（內容從哪來、誰開檔、上限）、寫什麼（格式、不放什麼）、怎麼讀、建議；細項在檔尾。
+This file covers the "log" branch of the proc spec: the optional `X/log`, a record for people to read; whether it exists and which file to use, who writes to it (content sources, who opens the file, limits), what to write (format, what stays out), how to read it, and suggestions; details are at the end.
 
-# proc：log
+# proc: log
 
 ← [proc](readme.md)
 
-log 是給人看的經過：一隻 proc 什麼時候起來、停了、中間出了什麼事。模型把它當文字讀也算人看。
+A log is a record for people to read: when a proc started, when it stopped, and what happened in between. A model reading it as text also counts as a person reading it.
 
-log 是 proc 的東西：`X/log` 放在根基頂層（見 aos規範/base/req 的「根基的頂層建議包好」）。
+The log belongs to the proc: `X/log` is at the endpoint's top level (see "Wrap the endpoint's top level" in aos-spec/base/req).
 
-根基、根基的頂層、請求、收尾見 aos規範/base/req；起它的那一方、target 見主線。X 是一隻 proc 的根基。
+Endpoint, the endpoint's top level, request, end frame: see aos-spec/base/req. What starts it, target: see main. X is the endpoint of a proc.
 
-## 有沒有與找哪個檔
+## Whether it exists and which file
 
-### log 是可選的
+### log is optional
 
-`X/log` 是一個可讀檔案。沒有就代表不提供。
+`X/log` is a readable file. If it is absent, no log is provided.
 
-對這隻 proc 發請求卻沒收到收尾時（見 aos規範/base/req 的「返回碼與框」），發起端請人去看的就是它。
+When a request to this proc gets no end frame (see "Exit codes and frames" in aos-spec/base/req), the caller tells people to look at this log.
 
-### 找檔
+### Finding the file
 
-`X/log` 是文字檔，名字可以帶任意副檔名。同時有好幾個時只取一個，順序：
+`X/log` is a text file; its name may have any extension. When there are several, choose only one, in this order:
 
 ```
-log > log.json > log.md > log.txt > 其他（照字母與數字的預設排序）
+log > log.json > log.md > log.txt > others (default sort by letters and digits)
 ```
 
-下面說的 `X/log`：讀的時候（`X log`）是照這條取到的那一份；開檔、修剪的時候是開檔的那一方開的那個檔。
+Below, `X/log` means the file chosen by this rule when reading (`X log`), or the file opened by whoever opens it when opening or trimming.
 
-## 誰往裡面寫
+## Who writes into it
 
-### 內容從哪來
+### Where the content comes from
 
-`X/log` 的字只來自這隻 proc 常駐行程的 stdout、stderr，由起它的那一方接好（見「誰開檔」）。
+The text in `X/log` comes only from the stdout and stderr of this proc's long-running process, connected by what starts it (see "Who opens the file").
 
-proc 要記 log 就往自己的 stderr 印，不自己另外開檔寫 `X/log`。
+A proc that wants to log prints to its own stderr; it does not open a file of its own to write `X/log`.
 
-### 誰開檔
+### Who opens the file
 
-預設沒有人開：proc 的 stdout、stderr 接到 `/dev/null`。
+By default, nobody opens it: the proc's stdout and stderr go to `/dev/null`.
 
-叫它起 proc 的人要求寫 log 時，起它的那一方才開檔，把這隻 proc 的 stdout、stderr 接上去。
+Only when whoever requests the proc's start asks for a log does what starts it open the file and connect the proc's stdout and stderr to it.
 
-### 上限
+### Limits
 
-每次起它之前，有開檔的話，開檔的那一方做兩件事：
+Before each start, if a file is opened, whoever opens it does two things:
 
-- `X/log` 超過 1 MiB 就只留最後 64 KiB，從整行開始。
-- 再寫一行分隔：`<時間> <領域>: starting <target>`。
+- If `X/log` is over 1 MiB, keep only the last 64 KiB, starting at a whole line.
+- Then write a separator line: `<time> <domain>: starting <target>`.
 
-## 寫什麼
+## What to write
 
-### 格式
+### Format
 
-一行一件事，英文。不規定欄位，沒有等級。
+One thing per line, in English. No fixed fields, no levels.
 
-### 不放進 log 的
+### What stays out of the log
 
-密碼與金鑰、整份 env、對話內容（話、回答、系統提示、工具的輸入與結果）。
+Passwords and keys, the whole env, and conversation content (messages, answers, system prompts, tool inputs and results).
 
-## 怎麼讀
+## Reading
 
-### 讀法
+### How to read it
 
-`X log` 只印最後 20 行。這 20 行超過 1 KiB（1024 位元組）時，只印最後 1 KiB，從整行開始。
+`X log` prints only the last 20 lines. If these 20 lines exceed 1 KiB (1024 bytes), it prints only the last 1 KiB, starting at a whole line.
 
-要看整份或跟著看，直接讀檔：`cat X/log`、`tail -f X/log`。
+To see the whole file or follow it, read it directly: `cat X/log`, `tail -f X/log`.
 
-## 建議
+## Suggestions
 
-### 子領域的 log
+### Logs of subdomains
 
-規範不管，下面只是建議。
+The spec does not govern this; the following are only suggestions.
 
-- 子領域大多建立在 proc 規範上，建議全都往 `X/log` 寫：印到同一份 stderr，行首寫領域名，照「格式」。
-- 有特殊需求才放 `X/logs/` 底下，例如 `X/logs/<領域>.log`、`X/logs/<領域>/<名字>.log`；或自己另外放。
+- Most subdomains are built on the proc spec. They should all write to `X/log`: print to the same stderr, with the domain name at the start of the line, per "Format".
+- Only for special needs, put logs under `X/logs/`, for example `X/logs/<domain>.log`, `X/logs/<domain>/<name>.log`; or put them somewhere of your own.
 
-### log 不當正本
+### log is not the source of truth
 
-建議：log 只是給人看的經過，不當正本。別的東西各有地方看：
+Suggestion: the log is only a record for people to read, not the source of truth. Other things each have their own place:
 
-| 要看什麼 | 去哪看 |
+| What to see | Where |
 |---|---|
-| 現在的狀況 | `state`、`status` |
-| 還沒處理的警告 | 各領域自己的 status 第二行之後，例如 `X <領域> status` |
-| 這次呼叫的成敗與原因 | 返回碼與 stdout |
-| 對話 | 那個領域自己的對話紀錄 |
-| 要通知程式的事 | 事件（見 aos規範/base/hook） |
+| The current situation | `state`, `status` |
+| Warnings not yet handled | From the second line of each domain's own status, for example `X <domain> status` |
+| Success or failure of this call, and why | Exit code and stdout |
+| Conversations | That domain's own conversation record |
+| Things to tell programs | Events (see aos-spec/base/hook) |
 
-log 記上面都沒有的：起來、停了、沒人接得到的內部錯誤、target 的原始輸出。回覆裡已經有的原因，不必再抄進 log。
+The log records what none of the above has: start, stop, internal errors nobody else can catch, and the target's raw output. A reason already in a reply need not be copied into the log.
 
-## 細項
+## Details
 
-### log 是可選的
+### log is optional
 
-失敗的原因照樣寫在 stdout，不另開 `.err`。
+The reason for a failure is still written to stdout; no separate `.err` is opened.
 
-### 找檔
+### Finding the file
 
-- 內容一律當一般文字讀：`.json` 的也一樣，不另外識別。
-- `log.jsonl`、`log.1` 這類也算在 log 這個名字裡，同時有好幾個時只取一個。
-- 替它開檔的那一方（見「誰開檔」）開的，是叫它起 proc 的人指定的那個檔，不一定沒副檔名。
-- `X log` 只找 `log` 與 `log.*`，照上面的順序。指定了別的檔名（例如 `out.txt`）就找不到。
-- 根基裡已經有舊的 `X/log` 時，會先找到舊檔。例：指定 `log.txt` 而舊的 `X/log` 還在，印的是舊的那份。
-- target 的 cwd 就是它的根基時，別在那裡自己開一個叫 `log`（或 `log.*`）的檔。
+- Always read the content as plain text, including `.json`, with no special handling.
+- `log.jsonl`, `log.1` and the like also count under the name log; when there are several, choose only one.
+- Whoever opens the file (see "Who opens the file") uses the file name given by whoever requested the proc's start; the name may have an extension.
+- `X log` looks only for `log` and `log.*`, in the order above. If another file name was given (for example `out.txt`), it is not found.
+- When an old `X/log` is already at the endpoint, the old file is found first. Example: `log.txt` is given while the old `X/log` is still there; the old file is printed.
+- When the target's cwd is its endpoint, do not open a file named `log` (or `log.*`) there yourself.
 
-### 內容從哪來
+### Where the content comes from
 
-- 指令的回覆不是 log。
-- 跑（exec）起來的行程（例如 `.exec`、hook 程式）不記 log。它的 stderr 接到哪，由跑它的那一方定（見 aos規範/base 的「exec」）。
-- 別的規範說「指令一律不往 stderr 印東西」的，管的是指令的回覆。常駐行程的 stderr 接在 log（沒有 log 時接到 `/dev/null`），不在回覆裡，所以往 stderr 記 log 不違反那種條文。
-- 各規範說「進 `X/log`」「在 `X/log` 寫一行」的，指有 log 時。沒有 log 時那一行沒有地方去，不另開檔。
-- stdout 接到檔案時多半整塊緩衝：字會晚到，行程被砍時最後幾行會丟。stderr 不會，所以要往 stderr 印。
+- A command's reply is not a log.
+- A process that is run (exec), such as `.exec` or a hook program, does not log. Where its stderr goes is set by what runs it (see "exec" in aos-spec/base).
+- When another spec says "commands never print to stderr", it governs the commands' replies. The stderr of a long-running process goes to the log (to `/dev/null` when there is no log), not into a reply, so logging to stderr does not break such a rule.
+- When a spec says "goes into `X/log`" or "write a line in `X/log`", it means when there is a log. When there is no log, that line has nowhere to go, and no file is opened for it.
+- When stdout goes to a file, it is usually block-buffered: text arrives late, and the last lines are lost when the process is killed. stderr is not, so print to stderr.
 
-### 誰開檔
+### Who opens the file
 
-- 起它的那一方已經替它接好的（接到 log 或 `/dev/null`），自己不再開。怎麼知道已經接好，由那一方的規範寫。
-- 沒有人替它接的，自己定：接到自己的 `X/log`，或不提供。
-- 一律用附加方式開（`O_APPEND`），權限只給自己（0600）。
+- If what starts it has already connected it (to a log or to `/dev/null`), the proc does not open one itself. The spec of what starts it defines how the proc knows it is already connected.
+- If nobody connects it, the proc decides for itself: connect to its own `X/log`, or provide no log.
+- Always open in append mode (`O_APPEND`), with permissions for the owner only (0600).
 
-### 上限
+### Limits
 
-- 「每次起它之前」：第一次起、停了再起都算。
-- 跑著的時候沒有上限，印太多自己負責。
-- 人可以隨時把 `X/log` 截成 0；附加方式開的，截了照樣能接著寫。
-- 除了這兩種（起之前只留最後一段、人截成 0），沒有人改已經寫進去的內容。
+- "Each time before starting it": the first start and every start after a stop both count.
+- There is no limit while running; a proc that prints too much is responsible for it.
+- People may truncate `X/log` to 0 at any time; with the file opened in append mode, writing continues after truncation.
+- Apart from these two cases (keeping only the last part before a start, and people truncating to 0), nobody changes what has already been written.
 
-### 格式
+### Format
 
-- aos 自己的程式記的行寫成 `<時間> <領域>: <一句話>`。
-- 時間是 UTC，寫成 `2026-12-07T14:46:38Z`。
-- target 自己印的原樣進去，不加工。
+- Lines written by aos's own programs read `<time> <domain>: <one sentence>`.
+- Time is UTC, written as `2026-12-07T14:46:38Z`.
+- What the target prints goes in unchanged.
 
-### 不放進 log 的
+### What stays out of the log
 
-target 自己印的，起它的那一方不過濾，由 target 負責。
+What starts it does not filter the target's output; the target is responsible for it.
 
-### 讀法
+### How to read it
 
-- 最後一行本身就超過 1 KiB 時，印那一行的最後 1 KiB。
-- `X state` 照舊印整份。
-- 沒有 `X/log` 時，照主線「有 sock 的 proc 也收 state 與 log」的細項，返回碼非 0，stdout 用英文說明。
-- 有 sock 的 proc，由 X 自己截。
-- 沒有 sock 的 proc，直接讀 `X/log`：沒有行程替它截，讀到的是整份。
+- When the last line alone exceeds 1 KiB, print the last 1 KiB of that line.
+- `X state` still prints the whole file.
+- When there is no `X/log`, return a non-zero exit code and explain in English on stdout, per the details of "A proc with a sock also accepts state and log" in main.
+- For a proc with a sock, X trims the output itself.
+- For a proc without a sock, read `X/log` directly: no process trims the output, so you read the whole file.
 
-### 子領域的 log
+### Logs of subdomains
 
-- `X/logs/` 由各子領域自己開、寫、清。起它的那一方不碰：不修剪、不寫分隔行。
-- `X log` 只印 `X/log`，不管 `X/logs/`。
-- `X/logs/` 算 proc 規範的，跟 `X/log` 一樣可以放在根基頂層：aos規範/base/req 的「根基的頂層建議包好」說的「proc 規範的」，也包括 `logs` 與帶副檔名的 `log`。
-- 建議：給程式讀的紀錄（對話、用量、帳、事件）不叫 log，不放 `X/log` 與 `X/logs/`，放自己領域底下、取別的名字。
+- Each subdomain opens, writes, and clears `X/logs/` itself. What starts it does not touch it: no trimming, no separator lines.
+- `X log` prints only `X/log`, not `X/logs/`.
+- `X/logs/` belongs to the proc spec and, like `X/log`, may be at the endpoint's top level: "belongs to the proc spec" in "Wrap the endpoint's top level" in aos-spec/base/req also covers `logs` and `log` with an extension.
+- Suggestion: records for programs to read (conversations, usage, accounts, events) are not called log and do not go in `X/log` or `X/logs/`; put them under your own domain with another name.

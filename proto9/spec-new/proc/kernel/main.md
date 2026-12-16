@@ -1,117 +1,117 @@
-這份是 kernel 規範的主線前半：收請求、exec 與 kill（含 target 一起來就結束、`AOS_KERNEL`、只收絕對路徑）、共通的規矩、add、rm、ls、procs、本體放哪。
+This file is the first half of main of the kernel spec: accepting requests, exec and kill (including target exits right after start, `AOS_KERNEL`, only absolute paths), common rules, add, rm, ls, procs, and where instances live.
 
-# kernel：主線
+# kernel: main
 
 ← [kernel](readme.md)
 
-proc、起它的那一方、target、state 見 aos規範/proc；請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req；基礎操作 exec 見 aos規範/base。kernel 就是 aos規範/proc 說的起它的那一方。下面的 X 是 kernel 的根基。
+proc, what starts it, target, state: see aos-spec/proc. Request, endpoint, exit code, end frame, `.sock`, `.in`/`.out`: see aos-spec/base/req. The base operation exec: see aos-spec/base. The kernel is what starts it, in the sense of aos-spec/proc. Below, X is the kernel's endpoint.
 
-## 收請求
+## Accepting requests
 
-### 在哪收請求
+### Where it accepts requests
 
-kernel 的領域名是 `kernel`。它在兩個路徑收請求（見 aos規範/base/req 的「在哪收請求由各領域寫」）：
+The kernel's domain name is `kernel`. It accepts requests at two paths (see "Each domain says where it accepts requests" in aos-spec/base/req):
 
-- X：argv 以 `kernel` 開頭，`X kernel <子指令>`。
-- `X/kernel`：argv 去掉 `kernel`，`X/kernel <子指令>`。
+- X: argv starts with `kernel`, `X kernel <subcommand>`.
+- `X/kernel`: argv omits `kernel`, `X/kernel <subcommand>`.
 
-`X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。`X/kernel/kill <proc id>` 這種不收，要寫 `X/kernel kill <proc id>`。
+Under `X/kernel/`, only `X/kernel/.sock` is opened; subcommands do not open their own sock. Forms like `X/kernel/kill <proc id>` are not accepted; write `X/kernel kill <proc id>`.
 
-### 成敗
+### Success and failure
 
-成敗看返回碼。跑（exec）、`.sock`、`.in`／`.out` 都一樣（見 aos規範/base/req 的「返回碼與框」）。
+The exit code indicates success or failure. Running (exec), `.sock`, and `.in`/`.out` all work the same way (see "Exit codes and frames" in aos-spec/base/req).
 
-失敗時 stdout 用英文說明原因，幾行都可以。
+On failure, stdout explains the reason in English, in any number of lines.
 
-## exec 與 kill
+## exec and kill
 
 ### exec
 
-`exec <target>`：啟動一隻 proc。`<target>` 不限於 unix 路徑。
+`exec <target>`: start a proc. `<target>` is not limited to unix paths.
 
-- 返回碼 0 表示啟動成功。stdout 的最後一行必須是 proc id，之後用它找到這隻 proc。
-- 從發起端開始寫入算起，一秒內必須回完。
-- 怎麼啟動：kernel 對 `<target>` 做一次 exec（見 aos規範/base 的「exec」），不帶 argv，env 多一個 `AOS_PROC_SELF`，值是這隻 proc 的根基。target 在那裡開 `.sock`、寫 `state` 等，成為執行期本體。
+- Exit code 0 means the start succeeded. The last line of stdout must be the proc id, used later to find this proc.
+- The reply must finish within one second, measured from when the caller starts writing.
+- To start it, the kernel performs one exec on `<target>` (see "exec" in aos-spec/base) with no argv and one extra env variable, `AOS_PROC_SELF`, whose value is this proc's endpoint. The target opens `.sock` there, writes `state`, and so on, and becomes a runtime instance.
 
-所以 `kernel exec` 是對 kernel 發的一個請求，加上 kernel 那邊的一次 exec。
+Thus `kernel exec` is one request to the kernel, plus one exec on the kernel's side.
 
-### target 一起來就結束
+### target exits right after start
 
-target 一起來就結束（`exec` 還沒回就沒了）時，`exec` 失敗：
+When the target exits right after start (before `exec` answers), `exec` fails:
 
-- 返回碼非 0，stdout 用英文說明它起來就結束了（結束碼或訊號）。
-- 這隻不算起來了：不給 proc id，不列在 `ls` 裡。
+- Return a non-zero exit code and explain in English on stdout that it exited right after start, including the exit status or signal.
+- It does not count as started: no proc id is given, and it is not listed in `ls`.
 
 ### AOS_KERNEL
 
-exec 時 env 再多一個 `AOS_KERNEL`，值是這個 kernel 的根基（絕對路徑）。proc 要找管它的 kernel 就用這個，例如要再起一隻 proc。
+On exec, env gets one extra variable, `AOS_KERNEL`, whose value is this kernel's endpoint (an absolute path). A proc uses it to find the kernel that manages it, for example to start another proc.
 
-### target 是 unix 路徑時只收絕對路徑
+### Only absolute paths when target is a unix path
 
-`exec` 與 `add` 的 `<target>` 是 unix 路徑時，只收絕對路徑，照 aos規範/proc 的「絕對路徑怎麼認」認。
+When the `<target>` of `exec` or `add` is a unix path, only absolute paths are accepted, recognized per "How absolute paths are recognized" in aos-spec/proc.
 
-- 是 unix 路徑卻是相對路徑：返回碼非 0，stdout 用英文說明，並提醒改用絕對路徑（例如 `$(realpath x)`）。
-- 不是 unix 路徑的（例如 `xxx://…`），收不收看各 kernel。
+- For a relative unix path, return a non-zero exit code and explain in English on stdout, reminding the caller to use an absolute path (for example `$(realpath x)`).
+- Each kernel decides whether to accept a target that is not a unix path (for example `xxx://…`).
 
 ### kill
 
-`kill <proc id>`：砍掉底下的 proc。返回碼 0 表示成功；成功時 stdout 不輸出東西，失敗照「成敗」。
+`kill <proc id>`: kill a proc under this kernel. Exit code 0 means success; on success, stdout is empty; failure follows "Success and failure".
 
-### kill 先讓它自己停
+### kill lets it stop itself first
 
-`kill <proc id>` 先讓那隻 proc 自己停，給它最多 5 秒回完手上的呼叫（見 aos規範/proc 的「停之前先回完手上的呼叫」）。5 秒到了還沒結束，才強制收掉。
+`kill <proc id>` first lets the proc stop itself, giving it at most 5 seconds to answer its pending calls (see "Answer pending calls before stopping" in aos-spec/proc). Kill it by force only if it has not ended after 5 seconds.
 
-## 共通的規矩
+## Common rules
 
-### 可以自己加參數
+### Arguments may be added
 
-以上的指令都可以自行加上參數與修正，例如 `kill --xxx <proc id> yyy`。
+Every command above may take extra arguments and modifiers of its own, for example `kill --xxx <proc id> yyy`.
 
-### 指令不往 stderr 印
+### Commands do not print to stderr
 
-kernel 的指令一律不往 stderr 印東西。
+The kernel's commands never print anything to stderr.
 
-### 子指令不認得
+### Unknown subcommands
 
-`X kernel` 後面的子指令不認得，或沒給子指令：返回碼非 0，stdout 用英文說明，不做任何事。同 aos規範/proc 的「不認得的呼叫」。
+If the subcommand after `X kernel` is unknown or missing, return a non-zero exit code, explain in English on stdout, and do nothing. This follows "Unknown calls" in aos-spec/proc.
 
-## add、rm、ls、procs
+## add, rm, ls, procs
 
-### add 與 rm
+### add and rm
 
-`add <target>`：把符合 proc 介面的物件納入管理。stdout 的最後一行是它的 proc id。
+`add <target>`: take an object that meets the proc interface under management. The last line of stdout is its proc id.
 
-`<target>` 要收請求：有 `.sock`，或 `.in` 與 `.out`（見 aos規範/base/req 的「發請求的兩種方式」）。
+`<target>` must accept requests: it has `.sock`, or `.in` and `.out` (see "Two ways to send a request" in aos-spec/base/req).
 
-`rm <proc id>`：把那隻 proc 移出管理，除此之外不做任何動作。要一併砍掉時用 `rm --kill <proc id>`。
+`rm <proc id>`: take that proc out of management and do nothing else. To kill it as well, use `rm --kill <proc id>`.
 
 ### ls
 
-`ls`：列出底下的 proc，一行一個 proc id。
+`ls`: list the procs under this kernel, one proc id per line.
 
 ### procs
 
-`procs <proc id> <argv...>`：等同以那隻 proc 的執行期本體為根基，發請求 `<argv...>`。kernel 把請求轉給那隻 proc 的 sock。
+`procs <proc id> <argv...>`: the same as sending the request `<argv...>` with that proc's runtime instance as the endpoint. The kernel passes the request on to that proc's sock.
 
-- 返回碼就是那隻 proc 回的。
-- kernel 找不到這隻 proc：返回碼 127，stdout 用英文說明。
+- The exit code is the one that proc replies with.
+- If the kernel cannot find the proc, return exit code 127 and explain in English on stdout.
 
-## 本體放哪
+## Where instances live
 
-### 本體在 X/kernel/procs
+### Instances are in X/kernel/procs
 
-以 X 為根基，`X/kernel/procs/<proc id>` 就是那隻 proc 的執行期本體：直接對它發請求、讀它的檔。
+With X as the endpoint, `X/kernel/procs/<proc id>` is that proc's runtime instance: send requests to it and read its files directly.
 
-### add 進來的本體是連結
+### An added instance is a link
 
-add 進來的 proc：本體實際放在 kernel 自己決定的地方，`X/kernel/procs/<proc id>` 連過去。所以 `rm` 只拿掉這個連結，本體不受影響。
+For an added proc, the instance actually lives where the kernel decides, and `X/kernel/procs/<proc id>` links to it. Thus `rm` removes only this link; the instance is not affected.
 
-### exec 起的本體就在這裡
+### An exec-started instance lives here
 
-exec 起的 proc：`X/kernel/procs/<proc id>` 就是它的執行期本體，不另放別處再連過去。`AOS_PROC_SELF` 由 kernel 決定，指的就是這個本體。
+For a proc started by exec, `X/kernel/procs/<proc id>` is its runtime instance; it is not stored elsewhere and linked. The kernel sets `AOS_PROC_SELF` to point to this instance.
 
-### rm 不刪 exec 起的
+### rm does not delete exec-started procs
 
-對 exec 起的 proc，不帶 `--kill` 的 `rm` 一律拒絕：返回碼非 0，stdout 用英文說明它是 exec 起的、本體就在這裡，要刪請用 `rm --kill <proc id>`。
+For a proc started by exec, `rm` without `--kill` is always refused. Return a non-zero exit code and explain in English on stdout that it was started by exec, its instance is right here, and `rm --kill <proc id>` deletes it.
 
-add 進來的照「add 與 rm」「add 進來的本體是連結」：只拿掉連結，本體不受影響。
+An added proc follows "add and rm" and "An added instance is a link": only the link is removed; the instance is not affected.

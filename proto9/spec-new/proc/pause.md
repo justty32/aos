@@ -1,20 +1,20 @@
-這份是 proc 規範的支線「ctl pause 與 ctl resume」：可選的停住與接著做。
+This file covers the "ctl pause and ctl resume" branch of the proc spec: optional pause and resume.
 
-# proc：ctl pause 與 ctl resume
+# proc: ctl pause and ctl resume
 
 ← [proc](readme.md)
 
-`ctl stop`、起它的那一方見主線；領域見 aos規範/base。
+`ctl stop`, what starts it: see main. Domain: see aos-spec/base.
 
-## ctl pause、ctl resume
+## ctl pause, ctl resume
 
-可選。返回碼 0 表示成功。
+Optional. Exit code 0 means success.
 
-- `ctl pause`：做完手上這一步就停住，行程還在。
-- `ctl resume`：從停住的地方接著做。
+- `ctl pause`: finish the current step, then pause; the process remains.
+- `ctl resume`: continue from where it paused.
 
-跟主線的 `ctl stop`（讓自身停止）不同。
+This differs from `ctl stop` in main (stop itself).
 
-把停掉的再起來、收掉之後再叫醒，不歸 proc，歸起它的那一方。
+Starting a stopped proc again, or waking one after it is killed, does not belong to proc; it belongs to what starts it.
 
-各領域自己的 pause、resume（`X <領域> ctl pause`、`X <領域> ctl resume`）照那個領域的規範，跟這兩個各管各的。
+A domain's own pause and resume (`X <domain> ctl pause`, `X <domain> ctl resume`) follow that domain's spec and are separate from these two calls.

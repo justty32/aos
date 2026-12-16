@@ -1,159 +1,159 @@
-這份是基礎通用規範的主線：物件、領域、介面、`.aosm`、領域的 meta、aoslua、七個基礎操作與 metatable、`AOS_HOME`。
+This file contains main of the base spec: objects, domains, interfaces, `.aosm`, a domain's meta, aoslua, the seven base operations and metatables, and `AOS_HOME`.
 
-# base：主線
+# base: main
 
 ← [base](readme.md)
 
-9P 是 Plan 9 的檔案協定。下面的 X 是一個物件，多半是資料夾；`X/<名字>` 是它底下的名字。
+9P is the file protocol of Plan 9. Below, X is an object, usually a folder; `X/<name>` is a name under it.
 
-## 物件與領域
+## Objects and domains
 
-### 檔案系統與物件
+### The file system and objects
 
-aos 面對的是檔案系統。最基礎的幾樣東西：
+aos works with the file system. The basic concepts are:
 
-- unix 路徑：就是平常的 unix 路徑。
-- 物件：能用 unix 路徑指到的目標，檔案或資料夾。
-- `d`／`-`：標出物件是資料夾還是檔案。
-- read、write、exec：物件的通用功能，沒實作也可以。
-  - write：往物件寫入一串 byte，不能指定位址。
-  - read：從物件讀出一串 byte。
-  - exec：開一個行程，給它環境與參數，讓物件執行。
+- unix path: an ordinary unix path.
+- object: a target a unix path can point to, either a file or a folder.
+- `d` / `-`: marks whether an object is a folder or a file.
+- read, write, exec: the common functions of an object; they may be left unimplemented.
+  - write: write a string of bytes into the object; no address can be given.
+  - read: read a string of bytes out of the object.
+  - exec: start a process, give it an environment and arguments, and let the object run.
 
-### 領域是什麼
+### What a domain is
 
-領域是有名字的一組規則，名字叫領域名，規則寫在它自己的規範裡。領域底下可以再分領域，叫子領域；子領域也是領域，這份的規則一樣用。
+A domain is a named set of rules. Its name is the domain name; its rules are written in its own spec. A domain can be split into more domains, called subdomains. A subdomain is also a domain, and the rules of this spec apply to it too.
 
-### 物件具備領域
+### Objects have domains
 
-物件做到某個領域的規範，就說它具備這個領域，一個物件可以同時具備好幾個。拿 Godot 來比：物件像一個 node，具備的領域像它底下掛的子 node，例如 CharacterBody2D 底下掛 CollisionShape2D、Sprite2D、AnimationPlayer，各管一塊；子領域就是子 node 底下再掛的子 node。物件底下的子項（子資料夾、檔案）也可以用領域來說明，說成面向也可以，就像子 node 各管一塊；例如資料夾 X 的某個領域，東西常放在同名的子夾 `X/<領域名>/`。
+When an object does what a domain's spec says, it has that domain. One object can have several at once. Compare Godot: the object is like a node, and its domains are like child nodes under it, for example CharacterBody2D with CollisionShape2D, Sprite2D, and AnimationPlayer under it, each handling one part. A subdomain is a child node under a child node. The child items under an object (subfolders, files) can also be described by domains, or as aspects, just as each child node handles one part. For example, things for a domain of folder X often go in the subfolder of the same name, `X/<domain name>/`.
 
-不同的是，Godot 掛上子 node 就有那塊能力，拿掉就沒有；aos 有沒有某個領域，看物件實際做不做得到，不看有沒有那個子夾，也不看哪裡寫了它有。子夾在不代表有那個領域，沒有子夾也可能有；寫出來的只是登記。
+The difference: in Godot, adding a child node gives that ability and removing it takes the ability away. In aos, whether an object has a domain depends on what the object can actually do, not on whether that subfolder exists or where it is recorded as having the domain. A subfolder's presence does not mean the object has that domain, and an object without the subfolder may still have it. What is written is only a record.
 
-### 介面
+### Interface
 
-用一個物件 A 描述另一個物件 B 該長什麼樣。A、B 都可以是任何東西。
+Use one object A to describe what another object B should look like. A and B can be anything.
 
-## .aosm 與 meta
+## .aosm and meta
 
-### .aosm 是保留字
+### .aosm is the reserved name
 
-物件 X 底下的 `X/.aosm` 是唯一的保留字。
+`X/.aosm` under object X is the only reserved name.
 
-- 要走遍底下所有東西的過程，都要跳過 `.aosm`。
-- 要描述 `.aosm` 這個物件本身時，改用 `.aosmi`；再上一層用 `.aosmii`，依此類推。
-- `.aosm` 這一系列物件可以拿來做任何用途，但不要濫用。
+- Every process that walks everything underneath skips `.aosm`.
+- To describe the object `.aosm` itself, use `.aosmi`; one level further, `.aosmii`; and so on.
+- The `.aosm` series of objects can be used for anything, but do not overuse them.
 
-### 跑一個資料夾
+### Running a folder
 
-要執行資料夾 X，建議用 `X/.exec` 當入口。`X/.exec` 怎麼用不限：拿來執行、寫入，或讀出來當腳本都可以。
+To run folder X, `X/.exec` is the suggested entry. How `X/.exec` is used is open: run it, write to it, or read it as a script.
 
-### 先讀 .aosm
+### Read .aosm first
 
-資料夾 X 有 `X/.aosm` 時，先讀它。它的格式還沒定，可能是 JSON。它用來替夾裡有特別用途的名字（例如 `.exec`）對應到別的路徑，或換掉它們。
+When folder X has `X/.aosm`, read it first. Its format is not fixed yet; it may be JSON. It is used to point names that have a special use in the folder (for example `.exec`) to other paths, or to replace those names.
 
-### 領域的 meta
+### A domain's meta
 
-每個領域可以有自己的 meta：一個普通檔（不是保留字），內容是 JSON 物件，放這個領域在某個資料夾上的設定。
+Each domain can have its own meta: an ordinary file (not a reserved name) whose content is a JSON object holding that domain's settings for a folder.
 
-- 認哪些鍵，由那個領域的規範寫。
-- 設定寫在 meta 裡，不寫進 `.aosm`；`.aosm` 只指路。
-- 不同資料夾可以各用一份，也可以指同一份。
+- The domain's spec defines which keys it accepts.
+- Settings go in the meta, not in `.aosm`; `.aosm` only points.
+- Different folders can each use their own meta or point to the same one.
 
-### .aosm 的 "meta"
+### The meta key in .aosm
 
-資料夾 X 靠 `X/.aosm` 的 `"meta"` 指到 meta。寫成物件時一格指一份：`"."` 指 X 自己的 meta，鍵是領域名的指那個領域的 meta。字串是只填 `"."` 的簡寫：`"meta": "m.json"` 跟 `"meta": {".": "m.json"}` 一樣，兩種都合法。
+Folder X points to its meta with the `"meta"` key of `X/.aosm`. When the value is an object, each entry points to one meta: `"."` points to X's own meta; a key that is a domain name points to that domain's meta. A string is shorthand for filling in only `"."`: `"meta": "m.json"` is the same as `"meta": {".": "m.json"}`; both are valid.
 
-- 每個領域只看自己那一格。
-- 不往下傳：子夾要用，在子夾自己的 `.aosm` 指。
-- 沒指到時（沒有 `.aosm`、沒有 `"meta"`、`{}`、物件裡沒有 `"."`），X 的 meta 是 `X/meta.json`。領域的 meta 沒有預設，沒指就是沒有；要預設的領域自己在規範裡寫。
+- Each domain looks only at its own entry.
+- It is not passed down: a subfolder that wants it must point to it in its own `.aosm`.
+- When nothing points (no `.aosm`, no `"meta"`, `{}`, no `"."` in the object), X's meta is `X/meta.json`. A domain's meta has no default: if nothing points to it, there is none. A domain that wants a default states it in its own spec.
 
-例：下面這份 `X/.aosm`，`a` 的 meta 是 `X/a.json`，`b` 的是 `/etc/b.json`，X 的照預設是 `X/meta.json`。
+Example: with the `X/.aosm` below, the meta of `a` is `X/a.json`, that of `b` is `/etc/b.json`, and X's is the default `X/meta.json`.
 
 ```
 {"meta": {"a": "a.json", "b": "/etc/b.json"}}
 ```
 
-## 基礎操作
+## Base operations
 
 ### aoslua
 
-aoslua 是一套語意模型：物件、七個基礎操作、metatable 怎麼找。它不是 Lua 直譯器，不用裝任何語言。
+aoslua is a semantic model: objects, the seven base operations, and metatable lookup. It is not a Lua interpreter; no language needs to be installed.
 
-可以只照一部分。別的規範要求全照時，只照一部分的不要說自己全照。
+You can follow only part of it. When another spec requires following all of it, something that follows only part must not claim to follow all of it.
 
-### 七個基礎操作
+### The seven base operations
 
-stat、read、write、create、remove、wstat、exec。
+stat, read, write, create, remove, wstat, exec.
 
-- 前六個的名字與意思取自 9P；exec 是 aos 自己加的。
-- read、write 是整串的，沒有位移。
+- The names and meanings of the first six are taken from 9P; exec is added by aos.
+- read and write work on the whole string; there is no offset.
 
-### 七個以外不算操作
+### Nothing else is an operation
 
-基礎操作只有這七個。exec 跑不起來就是失敗，不會改成對那個物件寫了再讀。
+There are only these seven base operations. If exec cannot run, it fails; it does not turn into writing to that object and then reading it.
 
-## metatable 與 exec
+## metatable and exec
 
 ### metatable
 
-資料夾可以替某個操作放一支程式，做那個操作時改跑它。檔案沒有 metatable。
+A folder can hold a program for an operation; performing that operation runs the program instead. Files have no metatable.
 
-- 找誰的：stat、read、write、exec 找被操作的那個夾自己的。create、remove、wstat 動的是夾裡的一個名字，找名字所在的夾的，不找那個名字自己的。例：remove `X/a` 找 X 的，不找 `X/a` 的。
-- 不往上找，不往下傳。
+- Which metatable to look for: stat, read, write, exec look for the target folder's own metatable. create, remove, wstat act on a name inside a folder, so they look for the metatable of the folder containing the name, not the name's own. Example: remove `X/a` looks for X's, not `X/a`'s.
+- Lookup does not go upward, and metatables are not passed down.
 
-### 預設的做法
+### Default behavior
 
-沒有 metatable 時，每個操作照下表做：
+Without a metatable, each operation does this:
 
-| 操作 | 預設 |
+| Operation | Default |
 |---|---|
-| stat | 照普通的 stat |
-| read | 是檔：讀出內容。是夾：同普通的 ls，列出裡面的名字 |
-| write | 是檔或不存在：寫入的那一串就是它的內容（不存在先 create）。是夾：失敗。是 unix socket：失敗 |
-| create | 建一個檔或一個夾（同 touch、mkdir） |
-| remove | 同 rm |
-| wstat | 在同一個夾裡改名，或改權限（同 chmod） |
-| exec | 是可執行檔：跑它。是夾：說它跑不了 |
+| stat | An ordinary stat |
+| read | A file: read its content. A folder: like an ordinary ls, list the names in it |
+| write | A file, or a path that does not exist: the string written becomes its content (create it first if it does not exist). A folder: fails. A unix socket: fails |
+| create | Make a file or a folder (like touch, mkdir) |
+| remove | Like rm |
+| wstat | Rename within the same folder, or change permissions (like chmod) |
+| exec | An executable file: run it. A folder: report that it cannot be run |
 
-### 檔名與找法
+### File names and lookup
 
-不管誰做這七個操作，都照同一套找。
+Whoever performs these seven operations uses the same lookup rules.
 
-- 檔名＝前綴＋操作名。操作名就是那七個；read 另認 `ls`，同一個前綴裡先 `ls` 後 `read`。
-- 找前綴之前，先看 X 的 meta（見「.aosm 的 "meta"」）有沒有替這個名字指路。
-  - meta 裡的 `"mapping"` 是一個 JSON 物件：鍵是 X 底下的名字，值是那個名字實際在哪。值從 X 算，不從 meta 所在的夾算；絕對路徑照用。
-- 前綴由環境變數 `AOS_MTPP` 決定：一串前綴，用 `:` 隔開，照順序找。預設的 `.` 永遠排在最後再找一次。
-- 全部沒有，才照「預設的做法」做。
+- File name = prefix + operation name. The operation names are those seven; read also accepts `ls`, and within one prefix `ls` is tried before `read`.
+- Before looking at prefixes, check whether X's meta (see "The meta key in .aosm") points this name somewhere.
+  - `"mapping"` in the meta is a JSON object: each key is a name under X, and its value is that name's actual location. Values are relative to X, not to the folder containing the meta; absolute paths are used as they are.
+- The prefixes come from the environment variable `AOS_MTPP`: a list of prefixes separated by `:`, tried in order. The default `.` is always tried once more, last.
+- Only when none of these exists is "Default behavior" used.
 
-### metatable 程式誰跑
+### Who runs the metatable program
 
-metatable 程式是叫的人自己跑的：env、cwd、權限都是叫的人的，起來的行程算叫的人的一部分。
+The caller itself runs the metatable program: env, cwd, and permissions are the caller's, and the process it starts counts as part of the caller.
 
-### 防遞迴
+### Recursion guard
 
-同一個物件、同一個操作正在跑 metatable 時，裡面再做一次，就照「預設的做法」，不再跑 metatable。
+While a metatable is running for an object and an operation, performing the same operation on the same object inside it uses "Default behavior" and does not run the metatable again.
 
-### 看的操作要輕
+### Looking operations stay light
 
-建議，不是硬規定：stat、read 這類「看」的操作，metatable 要快、不改東西、不花錢。做不到的不要掛在「看」上，改成明講的別的做法，例如 exec。
+A suggestion, not a hard rule: for operations that "look", such as stat and read, the metatable should be fast, change nothing, and cost nothing. Anything that cannot meet this should not be tied to a "look"; make it a separate, explicit action instead, for example exec.
 
-### metatable 不是鎖
+### A metatable is not a lock
 
-metatable 是物件作者的建議，不是鎖。不經過這套找法的程式（例如直接打 `ls`、`rm`）就是普通的檔案操作，不看 metatable。
+A metatable is the object author's suggestion, not a lock. Programs that do not go through this lookup (for example typing `ls` or `rm` directly) perform ordinary file operations and ignore metatables.
 
 ### exec
 
-跑的人決定 stdin、stdout、stderr 接到哪。返回碼就是那支程式的。
+Whoever runs it decides where stdin, stdout, and stderr go. The exit code is that program's.
 
-跑起來的行程跟「metatable 程式誰跑」一樣算跑的人的：env、cwd、權限都是跑的人的。
+The process that starts counts as the runner's, as in "Who runs the metatable program": env, cwd, and permissions are the runner's.
 
-## 裝好的 aos 在哪
+## Where the installed aos is
 
 ### AOS_HOME
 
-`AOS_HOME` 是一個環境變數，值是裝好的 aos 所在的資料夾。
+`AOS_HOME` is an environment variable whose value is the folder where aos is installed.
 
-- 值是絕對路徑，不能有空白。
-- 它要在環境變數裡，程式不猜。
-- 跑起來的行程拿到的是跑的人的 env（見「exec」），所以往下的每個行程都拿得到。
+- The value is an absolute path with no spaces.
+- It must be in the environment; programs do not guess it.
+- A process that starts gets the runner's env (see "exec"), so every process further down gets it too.

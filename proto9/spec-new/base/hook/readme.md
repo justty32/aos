@@ -1,22 +1,22 @@
-這份是 aos hook 介面：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋。
+This file is the aos hook interface: run a program when something happens; how to register, call, and block.
 
-# hook：hook 介面
+# hook: the hook interface
 
 ← [base](../readme.md)
 
-hook 是某件事發生時去跑的一支程式，事件內容是 JSON，走 stdin。它建立在 aos規範/base 的「exec」上，加上事件、掛法與擋。掛上、拿掉、列出都是對掛 hook 的那一隻發請求。hook 分兩種：只通知的，與擋得下的。
+A hook is a program run when something happens; the event content is JSON, passed through stdin. It builds on "exec" in aos-spec/base, adding events, registration, and blocking. Registering, removing, and listing are all requests sent to the one that holds the hooks. There are two kinds of hooks: notify-only and blocking.
 
-哪個領域採用 hook 介面，就在自己的規範裡寫有哪些事件。寫那個領域規範的人、做 hook 這組請求的人、寫 hook 程式的人要讀。
+A domain that uses the hook interface defines its events in its own spec. This spec is for authors of those domain specs, implementers of these hook requests, and hook program authors.
 
-## 由來
+## Why
 
-某件事發生時，常要讓別的程式知道，或讓它擋下。這份把掛法、叫法、擋法定成一套，各領域採用它，不用各自再定。
+When something happens, other programs often need to know or to block it. This spec defines one way to register, call, and block, which domains use instead of each defining their own.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | hook 是什麼、誰採用、事件；掛上、拿掉、列出；只通知的與擋得下的；叫不起來時 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`<target>` 收什麼、只通知的順序、哪些算叫不起來、警告那一行 |
+| Main | [main.md](main.md) | What a hook is, which domain uses it, events; register, remove, list; notify-only and blocking hooks; when a hook cannot be called |
+| Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: what `<target>` accepts, the order of notify-only hooks, what counts as cannot be called, the warning line |
 
-支線：沒有。會跑的：沒有。
+Branches: none. Runnable files: none.

@@ -1,49 +1,49 @@
-這份是 hook 介面的細項：主線幾條的邊角；每一節的標題就是主線那一條的標題。
+This file contains the details of the hook interface: edge cases of several rules in main; each section uses the corresponding rule's heading from main.
 
-# hook：細項
+# hook: details
 
 ← [hook](readme.md)
 
-## 掛上：add
+## Register: add
 
-`<target>` 只收絕對路徑。是 unix 路徑卻是相對路徑時：返回碼非 0，stdout 用英文說明，並提醒改用絕對路徑（例如 `$(realpath x)`）。
+`<target>` accepts only absolute paths. For a relative unix path, return a non-zero exit code and explain in English on stdout, reminding the caller to use an absolute path instead (for example `$(realpath x)`).
 
-`<target>` 是要跑的程式，下面其中一種：
+`<target>` is the program to run, one of:
 
-- 可執行檔。
-- 資料夾，照 aos規範/base 的「檔名與找法」找得到 exec 的 metatable。
+- An executable file.
+- A folder whose exec metatable can be found per "File names and lookup" in aos-spec/base.
 
-要發請求的，登記一支會發請求的小殼。
+To send a request, register a small shell script that sends it.
 
-## 只通知的
+## Notify-only hooks
 
-只通知的 hook 有順序：
+Notify-only hooks have an order:
 
-- 同一個 R 的 notify hook 排成一列，照事件發生的順序，一個跑完才跑下一個。
-- 同一個事件上有好幾個，照 `ls` 的順序。
-- 逾時一樣預設 60 秒，用 `-t` 改。逾時就收掉，換下一個。
+- The notify hooks of the same R form one queue, in the order the events occur; one finishes before the next runs.
+- Several hooks on the same event run in the order of `ls`.
+- The timeout likewise defaults to 60 seconds and can be changed with `-t`. On timeout, kill the hook and run the next one.
 
-## 擋得下的
+## Blocking hooks
 
-`-b` 的 hook 返回碼 0 時，R 不看它的 stdout，所以 hook 改不到要做的那件事。領域的規範另寫了要看的除外。
+When a `-b` hook returns exit code 0, R does not look at its stdout, so a hook cannot change the action to be performed unless the domain's spec says to look at it.
 
-## hook 叫不起來
+## A hook cannot be called
 
-叫不起來＝根本沒跑起來，是下面其中一種：
+Cannot be called = never started at all, for one of these reasons:
 
-- target 不在，含斷掉的連結。
-- 是檔，但不能執行：沒有執行權、系統說它不是程式、`#!` 指的程式不在。
-- 是資料夾，但照 aos規範/base 的「檔名與找法」找不到 exec 的 metatable。
+- target is absent, including a broken link.
+- It is a file but cannot be run: it has no execute permission, the system says it is not a program, or the program named by `#!` is absent.
+- It is a folder, but no exec metatable is found per "File names and lookup" in aos-spec/base.
 
-hook 是發請求的小殼時，它要發請求的對方連不上或不收請求，算那支程式跑了而且失敗（回非 0）。`-b` 的照樣擋下，不算叫不起來。
+When the hook is a small shell script that sends a request, and the destination cannot be connected to or does not accept requests, that counts as the program having run and failed (non-zero). A `-b` hook still blocks; this is not "cannot be called".
 
-警告那一行，例如：
+An example warning line:
 
 ```
-<時間> <D>: <事件> hook <名字> could not be started (<target>: no such file); let it through
+<time> <D>: <event> hook <name> could not be started (<target>: no such file); let it through
 ```
 
-另外：
+Also:
 
-- 同一個事件上好幾支 `-b`：叫不起來的那支當成放行，照 `ls` 的順序接著跑下一支，後面那支照樣能擋。
-- 不帶 `-b` 的（只通知）本來就不看它回什麼，叫不起來一樣不影響；也記同一行警告。
+- With several `-b` hooks on one event, a hook that cannot be called lets the action through, and the next runs in the order of `ls`; a later hook can still block.
+- What hooks without `-b` (notify-only) return is ignored anyway, so not being callable has no effect either; the same warning line is still written.

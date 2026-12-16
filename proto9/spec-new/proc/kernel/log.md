@@ -1,83 +1,83 @@
-這份是 kernel 規範的支線「log」：kernel 預設不替 proc 寫 log，`exec --log` 才寫；起之前怎麼開檔，kernel 自己的 log 接到哪；細項在檔尾。
+This file covers the "log" branch of the kernel spec: the kernel writes a proc's log only with `exec --log`, not by default; how the file is opened before start, and where the kernel's own log goes; details are at the end.
 
-# kernel：log
+# kernel: log
 
 ← [kernel](readme.md)
 
-log 的檔名、內容、上限、誰清，照 aos規範/proc 的 log。這份只寫 kernel 當起它的那一方時做什麼。
+The log's file name, content, limits, and cleanup follow the log of aos-spec/proc. This file covers only what the kernel does as what starts it.
 
-log、起它的那一方、target 見 aos規範/proc；根基見 aos規範/base/req；`exec`、`start`、`wake`、target 一起來就結束見主線。X 是 kernel 的根基，P 是底下一隻 proc 的本體。
+log, what starts it, target: see aos-spec/proc. Endpoint: see aos-spec/base/req. `exec`, `start`, `wake`, target exits right after start: see main. X is the kernel's endpoint, and P is the instance of a proc under it.
 
-## log 預設不寫
+## No log by default
 
-預設不寫 log。`exec` 沒帶 `--log` 時，target 的 stdout、stderr 接到 `/dev/null`。
+By default, no log is written. When `exec` has no `--log`, the target's stdout and stderr go to `/dev/null`.
 
-帶了 `--log <名字>` 時，kernel 先開好那隻 proc 的 `P/<名字>`，把 target 的 stdout、stderr 接進去，再起 target。這個檔就是 aos規範/proc 說的那份可選的 log。
+With `--log <name>`, the kernel opens the proc's `P/<name>`, connects the target's stdout and stderr to it, and then starts the target. This file is the optional log described in aos-spec/proc.
 
-target 一起來就結束時（見主線「target 一起來就結束」），有 `--log` 的，`exec` 的 stdout 再附上 log 最後幾行（最多 20 行）。
+When the target exits right after start (see "target exits right after start" in main) and `--log` was given, `exec`'s stdout also includes the last lines of the log (at most 20 lines).
 
 ## exec --log
 
-`exec --log <名字> <target>`：這隻 proc 的 stdout、stderr 接到它本體頂層的 `P/<名字>`。不給 `--log` 時不寫 log。
+`exec --log <name> <target>`: this proc's stdout and stderr go to `P/<name>` at the top level of its instance. Without `--log`, no log is written.
 
-- `<名字>` 只收根基頂層的一個檔名。
-- `--log` 跟著這隻 proc：`start`、`wake`、kernel 再起時叫醒都沿用。起了之後不能改。
+- `<name>` accepts only a single file name at the endpoint's top level.
+- `--log` stays with the proc: `start`, `wake`, and waking when the kernel starts again all keep it. It cannot be changed after start.
 
-## 起之前開檔
+## Opening the file before start
 
-帶了 `--log` 的 proc，`exec`、`start`、`wake` 起它之前，kernel 照 aos規範/proc 的 log「誰開檔」「上限」做：
+For a proc with `--log`, before `exec`, `start`, or `wake` starts it, the kernel follows "Who opens the file" and "Limits" in the log of aos-spec/proc:
 
-- 開那隻的 `P/<名字>`：附加方式，權限 0600。
-- 超過 1 MiB 就只留最後 64 KiB，從整行開始。
-- 寫一行分隔：`<時間> kernel: starting <target>`。
-- 然後把 target 的 stdout、stderr 接上去。
+- Open the proc's `P/<name>` in append mode, with permissions 0600.
+- If it exceeds 1 MiB, keep only the last 64 KiB, starting at a whole line.
+- Write a separator line: `<time> kernel: starting <target>`.
+- Then connect the target's stdout and stderr to it.
 
-沒帶 `--log` 的不開檔，接到 `/dev/null`。
+A proc without `--log` gets no file; its output goes to `/dev/null`.
 
-## kernel 自己的 log
+## The kernel's own log
 
-kernel 自己的 log 預設不寫。kernel 要記就往自己的 stderr 印，接到起它的那一方給的地方（照 aos規範/proc 的 log「內容從哪來」「誰開檔」）。
+By default, the kernel's own log is not written. To log, the kernel prints to its own stderr, which goes where what starts it directs it (per "Where the content comes from" and "Who opens the file" in the log of aos-spec/proc).
 
-- 被別人 `exec` 起的：照那一方給的 `--log`；沒給就是 `/dev/null`。
-- 最上層的 kernel（沒有人起它的）：用 `kernel --log <名字> X` 起來時，才自己把 stdout、stderr 接到 `X/<名字>`；沒帶就接到 `/dev/null`。
+- When started by someone else's `exec`, follow that side's `--log`; without one, use `/dev/null`.
+- The top-level kernel (one not started by anything else) connects its own stdout and stderr to `X/<name>` only when started with `kernel --log <name> X`; without it, use `/dev/null`.
 
-## 細項
+## Details
 
-### log 預設不寫
+### No log by default
 
-- 沒有 `--log` 的，診斷只剩結束碼（或訊號）：stdout 照樣說它起來就結束了，再說它沒有 log。要看原因，就加 `--log` 再起一次，例如 `exec --log log.txt <target>`。
+- Without `--log`, the only diagnostic information left is the exit status (or signal): stdout still says the target exited right after start and has no log. To see why, add `--log` and start it again, for example `exec --log log.txt <target>`.
 
 ### exec --log
 
-`<名字>` 的規矩：
+Rules for `<name>`:
 
-- 相對路徑，不能有 `/`，不能是空的、`.`、`..`。
-- 帶 `/` 的（含 `../x`、`a/b`）與絕對路徑都不收：返回碼非 0，stdout 用英文一行說明，什麼都不起。
+- A relative path with no `/`; it cannot be empty, `.`, or `..`.
+- Names with `/` (including `../x`, `a/b`) and absolute paths are not accepted: return a non-zero exit code, explain in one English line on stdout, and start nothing.
 
-開的時候不經連結：`P/<名字>` 是連結，或不是一般檔時不開。那一次起不來，返回碼非 0，stdout 用英文說明。
+Do not open through a link: if `P/<name>` is a link or is not a regular file, do not open it. That start fails: return a non-zero exit code and explain in English on stdout.
 
-`--log` 跟 `--cwd`、`--name`、`--env` 一起給，順序不拘。
+`--log` may be given with `--cwd`, `--name`, `--env`, in any order.
 
-名單記的是叫的人給的這個名字，不是路徑。每次起來（`exec`、`start`、`wake`、kernel 再起時叫醒）都對當下的根基解析，所以 `rename`（見支線 [rename.md](rename.md)）之後，照樣寫進新本體裡的那個檔。
+The registry list records the name the caller gave, not a path. Each start (`exec`, `start`, `wake`, waking when the kernel starts again) resolves it against the current endpoint, so after `rename` (see the branch [rename.md](rename.md)), it still writes to that file inside the new instance.
 
-`P log` 找不找得到（照 aos規範/proc 的 log「找檔」，只找 `log` 與 `log.*`）：
+Whether `P log` finds it (per "Finding the file" in the log of aos-spec/proc, which looks only for `log` and `log.*`):
 
-- 取 `log.txt` 這類名字，`P log` 找得到。
-- 用了別的名字（例如 `out.txt`），`P log` 找不到，要自己讀檔。
-- 根基裡已經有舊的 `P/log` 時，照「找檔」的順序先找到舊檔。例：`--log log.txt` 而舊的 `P/log` 還在，`P log` 印的是舊的那份。
+- With a name like `log.txt`, `P log` finds it.
+- With another name (for example `out.txt`), `P log` does not find it; read the file yourself.
+- When an old `P/log` is already at the endpoint, it is found first, per the order in "Finding the file". Example: `--log log.txt` while the old `P/log` is still there; `P log` prints the old one.
 
-最上層的 kernel：`kernel --log <名字> X`，`--log` 放在 X 前面。`<名字>` 的規矩同上，從 X 算，就是 `X/<名字>`。
+For the top-level kernel, use `kernel --log <name> X`, with `--log` before X. The same rules for `<name>` apply relative to X, giving `X/<name>`.
 
-### 起之前開檔
+### Opening the file before start
 
-- target 一起來就結束時附的「log 最後幾行（最多 20 行）」，只取這次分隔行之後的，原樣附給人看。
-- kernel 只管 `--log` 給的那一個檔。`P/logs/` 不碰：不修剪、不寫分隔行。
-- proc 結束時，kernel 不往它的 log 寫結束行。怎麼結束的，看 `ls -l` 與 kernel 自己的 log。
-- kernel 起的 proc，env 有 `AOS_PROC_SELF`：stdout、stderr 已經接好（log 或 `/dev/null`），照 aos規範/proc 的 log「誰開檔」，它自己不再開。
-- add 進來的 proc 沒有人替它開，照同一條自己定。
+- The "last lines of the log (at most 20 lines)" included when the target exits right after start come only from after this start's separator line and are included unchanged for people to read.
+- The kernel handles only the file given by `--log`. It does not touch `P/logs/`: no trimming, no separator lines.
+- When a proc ends, the kernel writes no end line into its log. For how it ended, see `ls -l` and the kernel's own log.
+- A proc started by the kernel has `AOS_PROC_SELF` in its env: its stdout and stderr are already connected (to the log or `/dev/null`), so per "Who opens the file" in the log of aos-spec/proc, it does not open a log itself.
+- For an added proc, nobody opens a log; it decides for itself per the same rule.
 
-### kernel 自己的 log
+### The kernel's own log
 
-- 最上層的 kernel 沒帶 `--log`、又起不來（例如起來就結束）時，診斷只剩結束碼。要看原因，就加 `--log` 再起一次。
-- kernel 自己的 log 照 aos規範/proc 的 log；沒有另外的 log 規範。
-- agent 同時是 kernel 時（見支線 [askernel.md](askernel.md)）只有一份 log。kernel 那部分的行首寫 `kernel:`，照 aos規範/proc 的 log「格式」：`<時間> kernel: <一句話>`。
+- When the top-level kernel has no `--log` and fails to start (for example it exits right after start), the only diagnostic information left is the exit status. To see why, add `--log` and start it again.
+- The kernel's own log follows the log of aos-spec/proc; there is no separate log spec.
+- When an agent is also a kernel (see the branch [askernel.md](askernel.md)), there is only one log. Lines from the kernel part start with `kernel:`, per "Format" in the log of aos-spec/proc: `<time> kernel: <one sentence>`.

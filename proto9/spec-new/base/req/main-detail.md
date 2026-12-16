@@ -1,57 +1,57 @@
-這份是請求規範的細項：主線兩條的邊角；每一節的標題就是主線那一條的標題。
+This file contains the details of the request spec: edge cases of two rules in main; each section uses the corresponding rule's heading from main.
 
-# req：細項
+# req: details
 
 ← [req](readme.md)
 
-## 發請求的兩種方式
+## Two ways to send a request
 
-### 第一行怎麼寫
+### The first line
 
-第一行就是一行，換行結束。下面是發起端與收的那邊都要照做的規定。
+The first line is a single line ending with a newline. Both the caller and the accepting side follow these rules.
 
-發起端：
+The caller:
 
-- 參數裡有空白、換行、是空的，或以 `"` 開頭時，把它寫成一個 JSON 字串：前後加 `"`，裡面的 `"`、`\`、換行寫成 `\"`、`\\`、`\n`；空的寫 `""`。
-- 其餘照原樣寫。
+- When an argument contains a space or a newline, is empty, or starts with `"`, write it as a JSON string: add `"` at both ends, and write `"`, `\`, and newline inside as `\"`, `\\`, `\n`; an empty argument is written `""`.
+- Write everything else unchanged.
 
-收的那邊：
+The accepting side:
 
-- 以 `"` 開頭的那一塊照 JSON 字串讀，到它結束的 `"` 為止算一個參數。結束的 `"` 後面要接空白或行尾。
-- 不在開頭的 `"` 是普通的字（`a"b` 就是 `a"b`）。
-- 格式不對：引號沒關就到行尾、結束的 `"` 後面緊接著別的字、跳脫寫錯。收的那邊不執行，照主線「返回碼與框」回：英文說明放在 `o` 框（回覆的 stdout），收尾的返回碼非 0。
+- Read a piece starting with `"` as a JSON string; everything through its closing `"` counts as one argument. The closing `"` must be followed by a space or the end of the line.
+- A `"` not at the start is an ordinary character (`a"b` is just `a"b`).
+- Invalid format: an unclosed quote at the end of the line, a closing `"` directly followed by another character, or an invalid escape. The accepting side runs nothing and replies per "Exit codes and frames" in main: an English note in an `o` frame (the reply's stdout), and a non-zero exit code in the end frame.
 
-只認雙引號，不學 shell：單引號、`$` 都是普通的字。
+Only double quotes are recognized; this does not mimic the shell: single quotes and `$` are ordinary characters.
 
-### 轉發 argv
+### Forwarding argv
 
-轉發 argv 的，轉過去的參數要跟收到的一樣：原樣轉那一行，或照「第一行怎麼寫」重新寫。
+Whoever forwards argv passes on arguments identical to those received: forward the line unchanged, or rewrite it per "The first line".
 
-### 收拾
+### Cleanup
 
-- 另一種寫法開的也要拿掉：`N.sock`、`N.in`、`N.out`、支線 [top.md](top.md) 說的 `X/<領域>.sock` 等。根基本身就是 sock 檔的，拿掉那個檔。
-- 留著不收，別人會當它還在收請求：只看不發的檢查（例如支線 [callable.md](callable.md) 的判法）判成收請求；連的人連上一個沒人接的 sock，或對著沒人讀的 `.in` 卡住。
-- 被硬收掉（例如 SIGKILL）的自己收不了：proc 由管它的 kernel 收；沒有 kernel 管的就只能留著。
+- Also remove anything opened using the alternative spelling: `N.sock`, `N.in`, `N.out`, `X/<domain>.sock` from the branch [top.md](top.md), and so on. When the endpoint itself is a sock file, remove that file.
+- If these are left behind, others will think the endpoint still accepts requests. Checks that only look and send nothing (for example the judgment in the branch [callable.md](callable.md)) count it as accepting requests; whoever connects reaches a sock no one answers, or gets stuck on an `.in` no one reads.
+- A process killed forcibly (for example by SIGKILL) cannot clean up after itself: a proc is cleaned up by the kernel that manages it; without a managing kernel, it can only be left as it is.
 
-### 開好幾個 sock 的順序
+### Order of opening several socks
 
-建議，不照做不算錯：一支行程開好幾個 sock 時（例如開 `X/.sock`，又開 `X/<領域>/.sock`），先開深的，最根的那個最後開。
+A suggestion; not following it is not an error: when one process opens several socks (for example `X/.sock` and also `X/<domain>/.sock`), open the deeper ones first and the topmost one last.
 
-- 這樣最根的答得到時，深的也都答得到，等的人只要等最根的那個。
-- 反過來先開最根的：被硬收掉再起來時，舊的深的 sock 還留著，那一瞬間發請求的人會連到舊的、連不上。
+- Then, when the topmost one answers, the deeper ones all answer too, and callers need only wait for the topmost one.
+- If the topmost one is opened first instead: when the process is killed hard and started again, the old deeper socks are still there, so for a moment a caller may connect to an old one and fail to get through.
 
-## 返回碼與框
+## Exit codes and frames
 
-### 框頭的寫法
+### How frame headers are written
 
-- n、N 是十進位，沒有多餘的前導 0。
-- n 最大 2147483647，超過算框頭讀不懂。
-- 字母與數字之間一個空白；換行只認 `\n`；框頭連換行最多 32 個 byte。
-- n 是 byte 數，不是字數。
-- 資料裡什麼 byte 都可以（NUL、換行、長得像框頭的字），長度說了算。
-- 一段可以切成好幾框。n 是 0 的框可以有，沒有意思。
+- n and N are decimal, with no extra leading zeros.
+- n is at most 2147483647; a larger value counts as an unreadable frame header.
+- Use one space between the letter and the number; only `\n` counts as a newline. A frame header, including its newline, is at most 32 bytes.
+- n is a count of bytes, not characters.
+- The data can contain any byte (NUL, newline, text that looks like a frame header); the length determines its extent.
+- One piece can be split into several frames. A frame with n of 0 is allowed and means nothing.
 
-例：回 `hi`、換行、返回碼 0，就是下面這三行，每行都以換行結束：
+Example: replying with `hi`, a newline, and exit code 0 gives the three lines below, each ending with a newline:
 
 ```
 o 3
@@ -59,29 +59,29 @@ hi
 x 0
 ```
 
-`hi` 後面那個換行是資料的第 3 個 byte。資料讀滿 n 個 byte 就接下一框的框頭，中間不另加換行。
+The newline after `hi` is the third byte of the data. Once n bytes of data are read, the next frame header follows, with no extra newline in between.
 
-### 轉發回覆
+### Forwarding replies
 
-轉發別人回覆的：
+Whoever forwards someone else's reply:
 
-- `o`、`e` 照原樣轉，可以重新切框。
-- 對方的收尾不轉，換成自己的。一次回覆只有一個收尾。
-- 返回碼照舊只有一個數，分不出是它自己還是被轉的那邊失敗。它自己失敗時，英文說明寫出是它，例如寫出它自己的根基。
+- Passes `o` and `e` on unchanged; it may split them into frames again.
+- Does not forward the other side's end frame, but uses its own. One reply has only one end frame.
+- The exit code is still a single number; it cannot distinguish a failure in the forwarder from one in the forwarded side. When the forwarder itself fails, its English note says so, for example by naming its own endpoint.
 
-### 被跑的程式裡面發請求
+### Requests from inside a run program
 
-一支被跑的程式，裡面再發請求（接 `.sock`、`.in`／`.out`）時：
+When a program being run sends a request internally (connecting to `.sock`, `.in` / `.out`):
 
-- 對跑它的那一方來說，它是被跑的，沒有框。
-- 對那個 `.sock` 來說，它就是發起端：要把框拆掉，`o` 寫到自己的 stdout，`e` 寫到自己的 stderr，N 當自己的返回碼。沒收尾就照「回覆不完整」給 125、印那行英文。
-- 原樣轉出（例如殼裡只寫 `nc -U x.sock`）不合這條：框頭會變成內容，返回碼變成轉的那支程式的，失敗也變成功。
+- To whoever runs it, it is run, with no frames.
+- To that `.sock`, it is the caller: it must unpack the frames, write `o` to its own stdout and `e` to its own stderr, and use N as its own exit code. With no end frame, it returns 125 and prints the English line per "Incomplete reply".
+- Passing the stream out unchanged (for example a shell that only writes `nc -U x.sock`) does not meet this rule: frame headers become content, the exit code becomes that of the forwarding program, and failure becomes success.
 
-### 回覆不完整
+### Incomplete reply
 
-那行英文怎麼寫：
+How to write the English line:
 
-- 寫出是哪個根基沒回完。
-- 請人去看的 log 照 aos規範/proc 的 log：`N log` 與 `N/log` 這個檔。N 是根基；根基寫成 `N.sock`、`N/.sock` 時去掉那段。`N/log` 照那邊的「找檔」找，也可能是 `N/log.*`。
-- 對方有沒有 log 發起端不知道：只說去看它的 log（有的話），不保證有。
-- 根基本身就是 sock 檔時（N 自己是 sock，不是 `N/.sock` 的另一種寫法 `N.sock`），沒有 `N/log` 可指：不硬寫路徑，只說去看對方的 log（有的話）。
+- Say which endpoint did not finish replying.
+- Refer to the log defined in aos-spec/proc: `N log` and the file `N/log`. N is the endpoint; when the endpoint is written `N.sock` or `N/.sock`, drop that part. Look up `N/log` per "Finding the file" there; it may also be `N/log.*`.
+- The caller does not know whether the other side has a log: only say to look at its log (if any); do not promise there is one.
+- When the endpoint itself is a sock file (N itself is a sock, not `N.sock` as the alternative spelling of `N/.sock`), there is no `N/log` to point to: do not force a path; only say to look at the other side's log (if any).

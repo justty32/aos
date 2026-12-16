@@ -1,37 +1,37 @@
-這份是安裝佈局的細項：主線幾條的邊角；每一節的標題就是主線那一條的標題。
+This file contains the details of the install layout: edge cases of several rules in main; each section uses the corresponding rule's heading from main.
 
-# home：細項
+# home: details
 
 ← [home](readme.md)
 
 ## lib/
 
-工具、介面檔要用的程式庫放 `$AOS_HOME/lib/<名>/`。怎麼找是實作。
+Libraries used by tools and interface files go in `$AOS_HOME/lib/<name>/`. How they are found is up to the implementation.
 
-## 照名字找節點介面的定義
+## Finding node interface definitions by name
 
-`AOS_IFACE_DEFS` 可以不設。值是一串夾，用逗號分開，每個都是絕對路徑；路徑裡不能有逗號。
+`AOS_IFACE_DEFS` may be left unset. Its value is a comma-separated list of folders, each an absolute path; paths cannot contain commas.
 
-- 沒設、空字串、空的項：都不算。
-- 不是絕對路徑（不以 `/` 開頭）的項：算寫錯。
-- 不在的夾：跳過。`$AOS_HOME/iface/` 不在也跳過。
+- An unset variable, an empty string, and empty items do not count.
+- An item that is not an absolute path (does not start with `/`) is an error.
+- A missing folder is skipped. A missing `$AOS_HOME/iface/` is also skipped.
 
-每個夾照主線「iface/」的樣子擺，只看第一層：
+Each folder is laid out like "iface/" in main, and only its first level is searched:
 
-- `<名>/` 或 `<名>.md` 就是節點介面 `<名>` 的定義。連結照跟；兩個都在時取夾。
-- `README`、`map`、`other` 不是節點介面的名字。
+- `<name>/` or `<name>.md` is the definition of node interface `<name>`. Links are followed; when both exist, use the folder.
+- `README`, `map`, `other` are not node interface names.
 
-找到之後怎麼用，由找的那支程式自己寫。
+The program that searches defines how the definition is used once found.
 
-## 程式不往裡寫
+## Programs do not write into it
 
-程式自己要記住的東西（例如介面檢查程式改過的 timeout、readonly），存到 `$AOS_HOME` 外面。放哪是實作。
+Anything a program must remember itself (for example timeout or readonly changed in the interface checker) is stored outside `$AOS_HOME`. The location is up to the implementation.
 
-## 安裝
+## Install
 
-換版就是這樣：停掉用它的 kernel，整棵刪掉，裝回同一個路徑，再起。
+To switch versions, stop the kernels using it, delete the whole tree, install to the same path, and start again.
 
-- 不留上一版，不並排裝。
-- 要退回，拿舊版照樣再裝一次。
-- 安裝不收每台機器自己的選項（見主線「金鑰與機器的設定不放」）。
-- 安裝也不查有沒有東西正在用 `$AOS_HOME`。
+- The previous version is not kept, and versions are not installed side by side.
+- To go back, install the old version again the same way.
+- Installation takes no per-machine options (see "No keys or machine settings" in main).
+- Installation does not check whether anything is using `$AOS_HOME`.

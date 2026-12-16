@@ -1,37 +1,37 @@
-這份是基礎通用規範的支線「aos 指令」切出來的「特殊模式」：只打 `aos` 時進一個互動的子 zsh，ls、rm 這幾個字會先看有沒有 metatable。
+This file covers the "special mode" split off from the branch "the aos command" of the base spec: typing just `aos` enters an interactive sub-zsh, where words such as ls and rm first check for a metatable.
 
-# base：aos 指令的特殊模式
+# base: special mode of the aos command
 
 ← [base](readme.md)
 
-子指令、`aos which`、「參數怎麼分」「找與跑」見 [cmd.md](cmd.md)；metatable 見 base 的主線。子 zsh 是只打 `aos` 時起的那個互動 zsh。
+Subcommands, `aos which`, "How arguments are split", and "Find and run": see [cmd.md](cmd.md); metatable: see main of base. The sub-zsh is the interactive zsh started when you type just `aos`.
 
-## 進出特殊模式
+## Entering and leaving special mode
 
-- `aos` 不帶參數、stdin 與 stdout 都是終端機時，起一個互動的子 zsh。`exit` 或 Ctrl-D 出來，返回碼是那個 zsh 的。
-- 不帶參數，但 stdin 或 stdout 不是終端機：用法錯，印用法，返回碼 2。
-- 在裡面再打不帶參數的 `aos`（stdin 與 stdout 是終端機），不再進一層：印一行英文說明，返回碼 0。帶參數的 `aos` 照常用。
+- With no arguments and both stdin and stdout connected to terminals, `aos` starts an interactive sub-zsh. Leave with `exit` or Ctrl-D; the exit code is that zsh's.
+- With no arguments and either stdin or stdout not connected to a terminal, report a usage error, print usage, and exit with code 2.
+- Typing `aos` with no arguments again inside (with stdin and stdout connected to terminals) does not go one level deeper: print one English line and exit with code 0. `aos` with arguments works as usual.
 
-## 特殊模式讀的設定
+## Settings read in special mode
 
-- 子 zsh 照樣讀使用者自己的 zsh 設定（`.zshenv`、`.zshrc`；原本有 `ZDOTDIR` 就照它），讀完再加上這份的東西。
-- 不改使用者的任何設定檔，不另存歷史（歷史照使用者自己的設定）。
+- The sub-zsh reads the user's own zsh settings as usual (`.zshenv`, `.zshrc`; follows `ZDOTDIR` if it was already set), then applies the behavior defined in this file.
+- It changes none of the user's settings files and keeps no separate history (history follows the user's own settings).
 
-## 目標與提示字
+## Target and prompt
 
-- 沒給路徑的 ls、stat，目標就是現在的資料夾（`$PWD`），cd 到哪目標就跟到哪。給了路徑就照那個路徑找（見「參數怎麼分」「找與跑」）。
-- 提示字前面加一段，看得出在裡面：`[aos <最後兩層>]`。現在的資料夾有任何 metatable（`aos which --any .`）時多一個 `*`：`[aos* <最後兩層>]`。
+- For ls and stat with no path, the target is the current folder (`$PWD`); the target follows wherever you cd. With a path given, look up that path (see "How arguments are split" and "Find and run").
+- Add a prefix to the prompt so you can see you are inside: `[aos <last two levels>]`. When the current folder has any metatable (`aos which --any .`), add a `*`: `[aos* <last two levels>]`.
 
-## 蓋掉的字
+## Overridden words
 
-- 蓋掉 `ls`、`rm`、`mv`、`mkdir`、`touch`、`stat`、`exec` 七個字，另外多一個字 `req`（就是 `aos req`）。
-- 打這七個字時，先照 `aos which` 看這一次會不會經過 metatable：會，就是 `aos <字> …`；不會，跑使用者原本的那個字（他自己的 alias、同名函式，或外部指令；`exec` 是 zsh 內建的 `exec`）。
-- 同名誰贏沒有開關：會經過 metatable 時，固定是 `aos` 的贏。
-- 要用原本的：`command ls`、`builtin exec`。
-- 不蓋的：`cat`（檔案沒有 metatable，蓋了沒有用）；`read`、`write`（`read` 是 zsh 內建，腳本與提示字都在用）；`cd`（基礎操作沒有 cd）；`which`。
+- Seven words are overridden: `ls`, `rm`, `mv`, `mkdir`, `touch`, `stat`, `exec`; one word is added: `req` (which is `aos req`).
+- When one of these seven words is typed, first check with `aos which` whether this call would go through a metatable. If so, use `aos <word> …`; otherwise, run the user's original word (their own alias, a function of the same name, or an external command; for `exec`, zsh's built-in `exec`).
+- There is no switch to choose which wins on a name clash: when a metatable would be used, `aos` always wins.
+- To use the original: `command ls`, `builtin exec`.
+- Not overridden: `cat` (files have no metatable, so overriding it does nothing); `read`, `write` (`read` is a zsh built-in used by scripts and the prompt); `cd` (the base operations have no cd); `which`.
 
-## 不轉送、不補 sock 的字
+## No forwarding, no completion for sock
 
-- 打不認得的字，不轉給資料夾，照 zsh 原本的 command not found。
-- 要對這一夾發請求打 `req . …`，要跑它打 `exec . …`。
-- Tab：zsh 原本的補全。不對 sock 送東西，不跑任何人的程式。
+- Typing an unknown word does not forward it to the folder; zsh's usual command-not-found behavior applies.
+- To send a request to this folder, type `req . …`; to run it, type `exec . …`.
+- Tab uses zsh's usual completion. It sends nothing to any sock and runs no one's program.

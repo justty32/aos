@@ -1,95 +1,95 @@
-這份是 hook 介面的主線：hook 是什麼、哪個領域採用、事件，怎麼掛上、拿掉、列出，只通知的與擋得下的，叫不起來時怎樣。
+This file contains main of the hook interface: what a hook is, which domain uses it, events; how to register, remove, and list; notify-only and blocking hooks; and what happens when a hook cannot be called.
 
-# hook：主線
+# hook: main
 
 ← [hook](readme.md)
 
-請求、根基、返回碼見 aos規範/base/req；exec 見 aos規範/base 的「exec」。下面把掛 hook 的那一隻的根基寫成 R，掛在的領域名寫成 D：`R D hook …`。
+Request, endpoint, exit code: see aos-spec/base/req; exec: see "exec" in aos-spec/base. Below, R is the endpoint of the one that holds the hooks, and D is the domain name under which the hooks are registered: `R D hook …`.
 
-## hook 與事件
+## Hooks and events
 
-### hook 是什麼
+### What a hook is
 
-hook：某件事發生時，去跑一支程式（見 aos規範/base 的「exec」），事件內容 JSON 走 stdin。
+hook: when something happens, run a program (see "exec" in aos-spec/base), with the event content as JSON through stdin.
 
-叫 hook 時 env 多一個 `AOS_HOOK_EVENT`，值是這次的事件名。一支 hook 掛在好幾個事件上也分得出來。
+When a hook is called, env has one extra variable, `AOS_HOOK_EVENT`, whose value is the event's name. A hook registered on several events can therefore tell them apart.
 
-### 哪個領域採用
+### Which domain uses it
 
-哪個領域採用 hook 介面，就在自己的規範裡寫：掛在哪個領域名底下、有哪些事件、事件 JSON、被擋之後怎樣。
+A domain that uses the hook interface defines in its own spec the domain name under which hooks are registered, the events, the event JSON, and what happens after a block.
 
-### 一個物件同時是 agent 和 llm kernel
+### One object that is both agent and llm kernel
 
-一個物件同時是 agent 和 llm kernel 時，兩邊用的是同一個 hook 介面，撞名的風險必須自己承擔。
+When one object is both an agent and an llm kernel, both sides use the same hook interface, and the object itself bears the risk of name clashes.
 
-### 事件
+### Events
 
-事件是一個 id：只有英文、數字、底線、`-`，沒有空白。必須明確指定，沒有預設。
+An event is an id containing only English letters, digits, underscores, and `-`, with no spaces. It must be given explicitly; there is no default.
 
-## 掛上、拿掉、列出
+## Register, remove, list
 
-### 掛上：add
-
-```
-R D hook <事件> add [-b|--blockable] [-t|--timeout S] <target>
-```
-
-- 名字取自 target 的檔名。同一個事件裡撞名就失敗；要換名用 `--name N`。
-- 記的是路徑，不複製。
-- `<target>` 是要跑的程式，只收絕對路徑。
-
-### 拿掉：rm
+### Register: add
 
 ```
-R D hook <事件> rm <名字>
+R D hook <event> add [-b|--blockable] [-t|--timeout S] <target>
 ```
 
-### 列出一個事件的 hook
+- The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`.
+- The path is recorded, not copied.
+- `<target>` is the program to run; only absolute paths are accepted.
+
+### Remove: rm
 
 ```
-R D hook <事件> ls
+R D hook <event> rm <name>
 ```
 
-一行一個：名字 TAB `blockable` 或 `notify` TAB target。
+### List the hooks of one event
 
-### 列出有哪些事件
+```
+R D hook <event> ls
+```
+
+One per line: name TAB `blockable` or `notify` TAB target.
+
+### List the events
 
 ```
 R D hook ls
 ```
 
-只列出有哪些事件，以及各事件底下有幾個：事件 TAB 個數。
+Lists only the events and how many hooks each has: event TAB count.
 
-`ls -a` 或 `ls --all` 列出全部：事件 TAB 名字 TAB `blockable` 或 `notify` TAB target。
+`ls -a` or `ls --all` lists everything: event TAB name TAB `blockable` or `notify` TAB target.
 
-所以事件不能叫 `ls`。
+An event therefore cannot be called `ls`.
 
-## 只通知與擋下
+## Notify and block
 
-### 只通知的
+### Notify-only hooks
 
-不加 `-b`（`--blockable`）：只通知。不看它回什麼，R 也不等它做完。
+Without `-b` (`--blockable`): notify only. What it returns is ignored, and R does not wait for the hook to finish.
 
-### 擋得下的
+### Blocking hooks
 
-加 `-b`（`--blockable`）：等它跑完。
+With `-b` (`--blockable`): wait for the hook to finish.
 
-- 返回碼非 0，就不做那件事。hook 自己當掉或逾時也算擋。
-- 只能掛在 `before_` 開頭的事件上。
-- 逾時預設 60 秒，用 `-t S`（`--timeout S`）改。
+- A non-zero exit code means the action is not performed. A hook crash or timeout also counts as a block.
+- A blocking hook can only be registered on events starting with `before_`.
+- The timeout defaults to 60 seconds; change it with `-t S` (`--timeout S`).
 
-### 同一個事件上好幾支擋得下的
+### Several blocking hooks on one event
 
-照 `ls` 的順序一支接一支。任何一支擋下就停，後面的不跑。
+Run them one after another, in the order of `ls`. Stop as soon as one blocks; do not run the rest.
 
-### 被擋下時的理由
+### The reason for a block
 
-被擋下時，hook 的 stdout 當理由。
+When a hook blocks, its stdout is the reason.
 
-### hook 叫不起來
+### A hook cannot be called
 
-hook 指的那支程式不見了，或跑不起來：放行，不算擋。
+If the program the hook points to is gone or cannot run, let the action through; this does not count as a block.
 
-- 叫不起來＝根本沒跑起來。
-- 跑起來了、沒好好結束（當掉、被訊號收掉、逾時），或跑完回非 0：照「擋得下的」算擋。
-- 叫不起來時，R 往自己的 stderr 印一行英文警告。
+- Cannot be called = never started at all.
+- A hook that starts but does not end properly (crashed, killed by a signal, timed out), or finishes with a non-zero exit code, counts as a block per "Blocking hooks".
+- When a hook cannot be called, R prints one English warning line on its own stderr.

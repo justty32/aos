@@ -1,38 +1,38 @@
-這份是 kernel 規範的支線「名單存檔的開關」：kernel 的名單預設寫檔，`conf.json` 寫 `{"registry": "off"}` 才關；細項在檔尾。
+This file covers the "Switch for saving the registry list" branch of the kernel spec: by default, the kernel saves its registry list to a file; writing `{"registry": "off"}` in `conf.json` switches saving off; details are at the end.
 
-# kernel：名單存檔的開關
+# kernel: switch for saving the registry list
 
 ← [kernel](readme.md)
 
-X 是 kernel 的根基。名單是 kernel 記著底下每隻 proc 的那一份，見主線「名單與狀態存在哪」。
+X is the kernel's endpoint. The registry list records every proc under the kernel; see "Where the list and state are stored" in main.
 
-## 名單存檔的開關
+## Switch for saving the registry list
 
-名單存檔預設開：kernel 把名單寫成檔，再起時讀名單。
+Saving the registry list is on by default: the kernel writes the registry list to a file and reads it when it starts again.
 
-`X/kernel/conf.json` 寫 `{"registry": "off"}` 才關。
+Only `{"registry": "off"}` in `X/kernel/conf.json` switches saving off.
 
-關掉時，名單與狀態只放在記憶體裡，不寫檔也不讀檔。
+When saving is off, the registry list and state live only in memory; no file is written or read.
 
-## 細項
+## Details
 
-### 名單存檔的開關
+### Switch for saving the registry list
 
-哪些算開：
+What counts as on:
 
-- 沒有這個檔、沒有這個鍵、檔讀不了或不是 JSON、值寫成 `"off"` 以外的（含寫錯的），都算開。
-- 值不是 `"on"`、`"off"` 時，kernel 的 log 記一句英文（有 log 時）。
+- A missing file or key, an unreadable or non-JSON file, or a value other than `"off"` (including a typo) all count as on.
+- When the value is neither `"on"` nor `"off"`, the kernel writes one English sentence in its log (when there is a log).
 
-什麼時候讀：kernel 只在起來時讀一次，不在每次寫名單前重讀。跑著時改了，下次起來才算。
+The kernel reads this setting only once, at start, not before each registry list write. A change while running takes effect at the next start.
 
-關掉時：
+When saving is off:
 
-- 碟上舊的名單檔不讀也不刪。
-- `X/kernel/procs/` 底下這次不認得的本體夾，kernel 不碰：不列、不刪。
-- 同名的 `--name` 照支線 [exec.md](exec.md) 的「exec --name」擋下；不給 `--name` 時，kernel 取的 proc id 避開它們。
+- An old registry list file on disk is neither read nor deleted.
+- The kernel does not touch instance folders under `X/kernel/procs/` that it does not know in this run: it neither lists nor deletes them.
+- A `--name` that matches one is blocked per "exec --name" in the branch [exec.md](exec.md); without `--name`, the proc ids the kernel picks avoid them.
 
-關掉時的後果寫在各條的細項：
+The effects of switching saving off are defined in the details of each rule:
 
-- 主線的「停了之後留著」「kernel 停時與再起時」「名單與狀態存在哪」「kernel 底下的 kernel」。
-- 支線 [exec.md](exec.md) 的「exec --env」、[rename.md](rename.md) 的「rename」。
-- 支線 [askernel.md](askernel.md) 的「帶法」「拿掉」；帶了 kernel 領域的 agent 什麼時候讀這個檔，也寫在那裡。
+- In main: "Kept after stopping", "When the kernel stops and starts again", "Where the list and state are stored", "A kernel under a kernel".
+- In the branches: "exec --env" in [exec.md](exec.md), "rename" in [rename.md](rename.md).
+- In the branch [askernel.md](askernel.md): "How to carry it" and "Remove"; that file also defines when an agent carrying the kernel domain reads this file.

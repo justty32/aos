@@ -1,29 +1,29 @@
-這份是請求規範的支線「根基的頂層怎麼擺」：根基頂層建議只放哪些名字，其他的放進各領域的夾；檢查的程式叫 layout-check。
+This file covers the branch "how to lay out the endpoint's top level" of the request spec: which names the endpoint's top level should hold, with everything else in each domain's folder; the checker is called layout-check.
 
-# req：根基的頂層怎麼擺
+# req: how to lay out the endpoint's top level
 
 ← [req](readme.md)
 
-根基見主線「請求是什麼」，下面的 X 是根基；metatable、`.aosm` 見 aos規範/base，`.iface` 見 aos規範/base/iface。
+Endpoint: see "What a request is" in main; below, X is the endpoint. metatable and `.aosm`: see aos-spec/base; `.iface`: see aos-spec/base/iface.
 
-## 根基的頂層建議包好
+## Wrap the endpoint's top level
 
-根基 X 底下的頂層（`X/<名字>`）建議只放這幾樣：
+The top level under endpoint X (`X/<name>`) should hold only these:
 
-- 請求格式自己的：`.sock`、`.in`、`.out`。
-- 基礎操作的 metatable 檔（見 aos規範/base 的「檔名與找法」）。
-- `.aosm`（aos規範/base）與 `.iface`（aos規範/base/iface）。
-- aos規範/proc 的：`state`、`log`、`src`。
+- The request format's own names: `.sock`, `.in`, `.out`.
+- Metatable files of the base operations (see "File names and lookup" in aos-spec/base).
+- `.aosm` (aos-spec/base) and `.iface` (aos-spec/base/iface).
+- Names from aos-spec/proc: `state`, `log`, `src`.
 
-其他領域的東西建議放在 `X/<領域>/` 底下。
+Other domains' things should go under `X/<domain>/`.
 
-這條是建議。各領域的規範可以規定得比這條嚴（例如寫明自己的東西都放在 `X/<領域>/` 底下），那就照那個領域的規範。
+This rule is a suggestion. A domain's spec can be stricter than this rule (for example, by saying all its things go under `X/<domain>/`); in that case, follow that domain's spec.
 
-檢查一個根基有沒有包好的程式叫 layout-check。不照這條擺的，layout-check 只提醒，不算錯。
+The program that checks whether an endpoint is wrapped is called layout-check. For anything that does not follow this rule, layout-check gives only a note; it is not an error.
 
-## 細項
+## Details
 
-### 根基的頂層建議包好
+### Wrap the endpoint's top level
 
-- aos規範/proc 的還包括 `status`（`state` 的別名），與它的子指令 `ctl`、`cwd` 擺成檔或夾時。
-- `X/<領域>.sock`、`X/<領域>.in`、`X/<領域>.out` 是 `X/<領域>/.sock` 等的另一種寫法（見主線「發請求的兩種方式」的「另一種寫法」），算在 `X/<領域>/` 裡。
+- Names from aos-spec/proc also include `status` (an alias of `state`), and proc's subcommands `ctl` and `cwd` when they are laid out as files or folders.
+- `X/<domain>.sock`, `X/<domain>.in`, `X/<domain>.out` are alternative spellings of `X/<domain>/.sock` and so on (see "Alternative spelling" under "Two ways to send a request" in main), and count as inside `X/<domain>/`.

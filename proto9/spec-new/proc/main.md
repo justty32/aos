@@ -1,82 +1,82 @@
-這份是 proc 規範的主線：起與停（起它的那一方、`ctl stop`、停之前先回完）、狀態與原始碼（`state`、`src`、有 sock 的 proc 要收的請求）、共通的規矩（不認得的呼叫、`ctl` 與 `state` 歸誰、絕對路徑怎麼認）。
+This file contains main of the proc spec: start and stop (what starts it, `ctl stop`, answer pending calls before stopping), state and source (`state`, `src`, the requests a proc with a sock accepts), and common rules (unknown calls, who owns `ctl` and `state`, how absolute paths are recognized).
 
-# proc：主線
+# proc: main
 
 ← [proc](readme.md)
 
-請求、根基、返回碼、收尾、`.sock`、`.in`／`.out` 見 aos規範/base/req。proc 是一個執行期本體；下面的 X 是一隻 proc 的根基。
+Request, endpoint, exit code, end frame, `.sock`, `.in`/`.out`: see aos-spec/base/req. A proc is a runtime instance. Below, X is the endpoint of a proc.
 
-## 起與停
+## Start and stop
 
-### 起它的那一方
+### What starts it
 
-一隻 proc 是別人起的時候，這份把起它的寫成「起它的那一方」，把那一方跑起來、成為這隻 proc 的東西寫成 target。
+When a proc is started by something else, this spec calls that something "what starts it". The thing it runs, which becomes this proc, is the target.
 
-- 怎麼起、怎麼收掉、停了怎麼再起，由那一方自己的規範寫。
-- 也有沒有人起的 proc，用到的那幾條會寫明。
+- The spec of what starts it defines how to start, kill, and start again after a stop.
+- Some procs are not started by anything else; rules that concern these procs say so.
 
 ### ctl stop
 
-`ctl stop`：讓自身停止。返回碼 0 表示成功。
+`ctl stop`: stop itself. Exit code 0 means success.
 
-### 停之前先回完手上的呼叫
+### Answer pending calls before stopping
 
-`ctl stop`，或被起它的那一方叫它自己停時：停之前先回完手上的呼叫，每個都送完收尾（見 aos規範/base/req 的「返回碼與框」），不讓發起端拿到沒收尾的 125。
+On `ctl stop`, or when what starts it tells it to stop itself, answer the pending calls before stopping. Send the end frame for each (see "Exit codes and frames" in aos-spec/base/req), so no caller gets a 125 without an end frame.
 
-- 還在等、一時答不了的呼叫，照各領域的說法馬上回一個結果再停。
-- 開始停之後不收新的呼叫；各領域的規範另有說的照它。
-- 回完要多久是實作。起它的那一方最多等多久，由那一方的規範寫。
+- A call that is still waiting and cannot be answered now gets a result right away, as specified by its domain, and then the proc stops.
+- Once it starts stopping, it accepts no new calls; where a domain's spec says otherwise, follow it.
+- How long answering takes is up to the implementation. The spec of what starts it defines how long it waits at most.
 
-## 狀態與原始碼
+## State and source
 
 ### state
 
-`X/state` 是一個可讀檔案，直接讀取，內容就是目前的狀態。
+`X/state` is a readable file. Read it directly; its content is the current state.
 
-- 第一行是 `running`、`stopping` 其中一個；開始停之後是 `stopping`。後面怎麼寫不管。
-- `status` 視同 `state`：兩個名字是同一個東西，用哪個都可以。
-- proc 結束了（停完、被收掉）就拿掉自己的 `X/state`，不留一個寫著 `stopping` 的舊檔。
+- The first line is either `running` or `stopping`; once the proc starts stopping, it is `stopping`. What follows is not specified.
+- `status` is the same as `state`: the two names are one thing; either may be used.
+- When the proc ends (stops or is killed), it removes its own `X/state` and does not leave an old file saying `stopping`.
 
 ### src
 
-`src`：stdout 的最後一行是啟動這隻 proc 所用的原始碼或原始定義的位置。
+`src`: the last line of stdout is the location of the source or source definition used to start this proc.
 
-- 不限於 unix 路徑，也可以是空值。
-- 這一項是可選的。沒實作就代表沒有原始碼。
+- The location is not limited to unix paths; it may also be empty.
+- This call is optional. If it is not implemented, there is no source.
 
-### 有 sock 的 proc 也收 state 與 log
+### A proc with a sock also accepts state and log
 
-有 sock 的 proc，也要收 `state`（`status`）與 `log` 兩個請求。有 sock 指 X 收請求：有 `.sock`，或 `.in`／`.out`（見 aos規範/base/req 的「發請求的兩種方式」）。
+A proc with a sock also accepts the two requests `state` (`status`) and `log`. Having a sock means X accepts requests: it has `.sock`, or `.in`/`.out` (see "Two ways to send a request" in aos-spec/base/req).
 
-- `X state` 的 stdout 就是 `X/state` 的內容。
-- `X log` 的 stdout 是 X 的 log 的最後一段。
+- The stdout of `X state` is the content of `X/state`.
+- The stdout of `X log` is the last part of X's log.
 
-## 共通的規矩
+## Common rules
 
-### 不認得的呼叫
+### Unknown calls
 
-不認得的呼叫：返回碼非 0，stdout 用英文說明，不做任何事。不帶 argv 的、自己沒做的可選項，也算不認得。
+For an unknown call, return a non-zero exit code, explain in English on stdout, and do nothing. A call with no argv, or an unimplemented optional item, also counts as unknown.
 
-所以別人可以對已知是 proc 的 X，叫別的領域的唯讀呼叫（例如 `X <領域> status`），問它是不是那個領域的：不是的，照這條不做事。
+Anyone may therefore send a read-only call of another domain (for example `X <domain> status`) to an X known to be a proc, to ask whether it belongs to that domain. A proc that does not belong to it does nothing, per this rule.
 
-### ctl 與 state 歸 proc
+### ctl and state belong to proc
 
-`ctl` 與 `state`（含別名 `status`）是 proc 規範的：`X ctl …`、`X state`，連同擺成檔或夾時的 `X/ctl`、`X/state`、`X/status`。
+`ctl` and `state` (including the alias `status`) belong to the proc spec: `X ctl …`, `X state`, and, as a file or folder, `X/ctl`, `X/state`, `X/status`.
 
-其他領域不往裡面加自己的東西：
+Other domains add nothing of their own to them:
 
-- 不加 `ctl` 的子指令。
-- 不改 `ctl` 現有子指令的意思。
-- 不定 `state` 的內容；`state` 寫什麼照「state」。
+- No `ctl` subcommands are added.
+- The meaning of existing `ctl` subcommands is not changed.
+- They do not define what `state` contains; its content follows the rule "state" above.
 
-自己領域的狀態與操控放在自己領域底下，例如 `X <領域> status`、`X <領域> ctl`。
+A domain's own state and control go under that domain, for example `X <domain> status`, `X <domain> ctl`.
 
-### 絕對路徑怎麼認
+### How absolute paths are recognized
 
-各規範說「只收絕對路徑」的，都照這條認。先看開頭是不是 `/`：
+Wherever a spec says "only absolute paths are accepted", recognize them by this rule. First check whether the path starts with `/`:
 
-| 寫法 | 算什麼 | 例 |
+| Form | What it is | Example |
 |---|---|---|
-| 以 `/` 開頭 | unix 路徑，而且是絕對路徑；含 `://` 也一樣 | `/data/a://b` |
-| 不以 `/` 開頭，又含 `://` | 不是 unix 路徑 | `xxx://…` |
-| 其他 | 相對路徑 | `./x`、`../x`、`x` |
+| Starts with `/` | A unix path and an absolute path, even if it contains `://` | `/data/a://b` |
+| Does not start with `/`, and contains `://` | Not a unix path | `xxx://…` |
+| Anything else | A relative path | `./x`, `../x`, `x` |

@@ -1,26 +1,26 @@
-這份是 aos 基礎通用規範：所有領域都要遵守的規範，講物件、領域、七個基礎操作與 metatable。
+This file is the aos base spec: the spec every domain must follow, covering objects, domains, the seven base operations, and metatables.
 
-# base：基礎通用規範
+# base: the base spec
 
 ← [spec-new](../readme.md)
 
-aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是物件。基礎操作有七個，六個取自 9P，加上 exec。資料夾可以替某個操作放一支程式，叫 metatable。物件、七個基礎操作、metatable 怎麼找，合起來叫 aoslua。`.aosm` 是保留字。`AOS_HOME` 是裝好的 aos 所在的資料夾。
+aos works with the file system: a file or folder that a unix path can point to is an object. There are seven base operations: six taken from 9P, plus exec. A folder can hold a program for an operation; that program is called a metatable. Objects, the seven base operations, and metatable lookup together form aoslua. `.aosm` is the reserved name. `AOS_HOME` is the folder where aos is installed.
 
-所有領域都要遵守這份，其他規範都建立在它的操作上。
+Every domain must follow this spec; every other spec builds on its operations.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | 物件、領域、介面、`.aosm`、領域的 meta、aoslua、七個基礎操作、metatable、exec、`AOS_HOME` |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`.aosm` 的 `"meta"`、aoslua、七個基礎操作、檔名與找法、metatable 程式誰跑、防遞迴 |
-| 支線 | [cmd.md](cmd.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、代發請求、只解釋不執行 |
-| 支線 | [cmd-shell.md](cmd-shell.md) | aos 指令切出來的特殊模式：只打 `aos` 進的子 zsh |
-| 細項 | [cmd-detail.md](cmd-detail.md) | aos 指令的邊角，多半是印的那幾行英文 |
-| 子領域 | [iface/](iface/readme.md) | 介面通用規範，另一份規範 |
-| 子領域 | [req/](req/readme.md) | 請求規範，另一份規範 |
-| 子領域 | [ext/](ext/readme.md) | 擴充通用規範：跑著的東西每一級帶了哪些領域或擴充，怎麼看、帶上、拿掉 |
-| 子領域 | [hook/](hook/readme.md) | hook 介面：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋 |
-| 子領域 | [home/](home/readme.md) | 安裝佈局：`$AOS_HOME` 裡各夾放什麼、怎麼安裝與換版 |
+| Main | [main.md](main.md) | Objects, domains, interfaces, `.aosm`, a domain's meta, aoslua, the seven base operations, metatables, exec, `AOS_HOME` |
+| Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: the `"meta"` key in `.aosm`, aoslua, the seven base operations, file names and lookup, who runs the metatable program, the recursion guard |
+| Branch | [cmd.md](cmd.md) | The aos command: how the shipped `aos` dispatches by the seven operations, sends requests on behalf of the user, and explains without executing |
+| Branch | [cmd-shell.md](cmd-shell.md) | The special mode split off from the aos command: the sub-zsh you enter by typing just `aos` |
+| Details | [cmd-detail.md](cmd-detail.md) | Edge cases of the aos command, mostly the English lines it prints |
+| Subdomain | [iface/](iface/readme.md) | The interface spec, a separate spec |
+| Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
+| Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |
+| Subdomain | [hook/](hook/readme.md) | The hook interface: run a program when something happens; how to register, call, and block |
+| Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |
 
-會跑的：沒有；實作在夾外，是 `proto9/aos/` 的 aos 指令。
+Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/aos/`.

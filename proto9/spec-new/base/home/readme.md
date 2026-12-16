@@ -1,22 +1,22 @@
-這份是 aos 安裝佈局：`$AOS_HOME` 裡各夾放什麼、什麼不放進去、怎麼安裝與換版、怎麼照名字找節點介面的定義。
+This file defines the aos install layout: what each folder in `$AOS_HOME` holds, what stays out, how to install and switch versions, and how to find node interface definitions by name.
 
-# home：安裝佈局
+# home: the install layout
 
 ← [base](../readme.md)
 
-`$AOS_HOME` 是裝好的 aos 所在的資料夾，照 `sudo apt` 裝完的樣子擺：`bin/`、`lib/`、`src/`、`tool/`、`iface/`、`doc/`。裡面全是裝進去的東西，整棵可以整個換掉。
+`$AOS_HOME` is the folder where aos is installed, with a layout like that installed by `sudo apt`: `bin/`, `lib/`, `src/`, `tool/`, `iface/`, `doc/`. Everything in it is installed content, and the whole tree can be replaced at once.
 
-這份不是基礎操作或請求上的規範，只講擺法。做安裝程式的人，與要往 `$AOS_HOME` 放東西、從裡面找東西的人要讀。
+This spec covers only the layout, not base operations or requests. It is for installer authors and anyone who puts things into `$AOS_HOME` or looks them up there.
 
-## 由來
+## Why
 
-aos 的指令、程式庫、原始碼、工具包與介面定義裝在同一個地方，別的程式與跑起來的樹要照固定的位置找到它們。這份把位置定下來，讓整棵可以整個換掉，換版後指進來的路徑照樣接得回來。
+aos's commands, libraries, sources, toolkits, and interface definitions are installed in one place. Other programs and running trees must find them at fixed locations. This spec defines those locations so the whole tree can be replaced at once and paths pointing into it still work after switching versions.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | 各夾放什麼、不放在 `$AOS_HOME` 的、安裝、指進來的路徑算介面、照名字找節點介面的定義 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`lib/<名>/`、程式要記住的東西放哪、換版、`AOS_IFACE_DEFS` 怎麼寫 |
+| Main | [main.md](main.md) | What each folder holds, what stays out of `$AOS_HOME`, installation, paths pointing in are an interface, finding node interface definitions by name |
+| Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: `lib/<name>/`, where programs store things they must remember, switching versions, how `AOS_IFACE_DEFS` is written |
 
-支線：沒有。會跑的：沒有；安裝程式在夾外，是 `proto9/install`。
+Branches: none. Runnable files: none; the installer is outside the folder, at `proto9/install`.

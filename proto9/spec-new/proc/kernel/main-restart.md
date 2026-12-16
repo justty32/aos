@@ -1,104 +1,104 @@
-這份是 kernel 規範的主線後半：名單與狀態（停了之後留著什麼、kernel 記的狀態與存在哪、`ls -l`）、再起（`start`、`sleep`、`wake`、kernel 自己停與再起）、收拾（proc 結束時、kernel 沒來得及收就死了）、多層 kernel。
+This file is the second half of main of the kernel spec: registry list and state (what is kept after stopping, the state the kernel records and where it is stored, `ls -l`), starting again (`start`, `sleep`, `wake`, the kernel itself stopping and starting again), cleanup (when a proc ends, when the kernel dies before cleaning up), and nested kernels.
 
-# kernel：主線（停了再起）
+# kernel: main (starting again after a stop)
 
 ← [kernel](readme.md)
 
-proc、state、`ctl stop` 見 aos規範/proc；根基、收請求的入口見 aos規範/base/req；`exec`、`kill`、`add`、`rm`、`ls`、proc id、`AOS_KERNEL`、`AOS_PROC_SELF` 見 [main.md](main.md)。下面的 X 是 kernel 的根基，P 是底下一隻 proc 的本體（`X/kernel/procs/<proc id>`）。
+proc, state, `ctl stop`: see aos-spec/proc. Endpoint, the entries that accept requests: see aos-spec/base/req. `exec`, `kill`, `add`, `rm`, `ls`, proc id, `AOS_KERNEL`, `AOS_PROC_SELF`: see [main.md](main.md). Below, X is the kernel's endpoint, and P is the instance of a proc under it (`X/kernel/procs/<proc id>`).
 
-## 名單與狀態
+## Registry list and state
 
-### 停了之後留著
+### Kept after stopping
 
-exec 起的 proc 停了之後，`X/kernel/procs/<proc id>` 與裡面的東西留著，名單上也留著。
+After a proc started by exec stops, `X/kernel/procs/<proc id>` and its contents are kept, and the proc stays on the registry list.
 
-要刪用 `rm --kill <proc id>`；對停掉的，就是只刪本體。
+To delete it, use `rm --kill <proc id>`; for a stopped proc, this only deletes the instance.
 
-### 每隻 proc 的狀態
+### Each proc's state
 
-kernel 替每隻 exec 起的 proc 記一個狀態：
+The kernel records a state for each proc started by exec:
 
-| 狀態 | 意思 |
+| State | Meaning |
 |---|---|
-| `running` | 在跑 |
-| `stopped` | 停了 |
-| `sleeping` | 睡了，kernel 再起時自動叫醒 |
+| `running` | Running |
+| `stopped` | Stopped |
+| `sleeping` | Asleep; woken automatically when the kernel starts again |
 
-`kill` 之後記 `stopped`。proc 自己結束的（`ctl stop`、當掉）也記 `stopped`。
+After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`.
 
-### 名單與狀態存在哪
+### Where the list and state are stored
 
-存在哪是實作，放在 `X/kernel/` 底下（照 aos規範/base/req 的「根基的頂層建議包好」）。
+Where they are stored is up to the implementation; they are kept under `X/kernel/` (per "Wrap the endpoint's top level" in aos-spec/base/req).
 
 ### ls -l
 
-`ls -l`：一行一個，三欄用 TAB 隔開：
+`ls -l`: one proc per line, with three TAB-separated columns:
 
 ```
 <proc id> TAB running|stopped|sleeping TAB <target>
 ```
 
-不帶 `-l` 的 `ls` 照「ls」，一行一個 proc id；停掉、睡著的也列。
+`ls` without `-l` follows "ls": one proc id per line; stopped and sleeping procs are listed too.
 
-### ls -l 裡 add 進來的
+### Added procs in ls -l
 
-add 進來的 proc，`ls -l` 的第二欄寫 `added`。所以第二欄是 `running`、`stopped`、`sleeping`、`added` 其中一個。
+For an added proc, the second column of `ls -l` is `added`. The second column is therefore one of `running`, `stopped`, `sleeping`, `added`.
 
-- kernel 不替 add 進來的記狀態：「每隻 proc 的狀態」只管 exec 起的。它的起停不歸 kernel 管。
-- 列的時候也不碰它：不讀它的 `P/state`、不叫它。
-- 要它真的狀態，自己讀那隻的 `P/state`（見 aos規範/proc 的「state」）。
+- The kernel does not record a state for added procs: "Each proc's state" covers only procs started by exec. Their starting and stopping are not the kernel's business.
+- Listing does not touch them either: it does not read their `P/state` or call them.
+- For an added proc's actual state, read its `P/state` yourself (see "state" in aos-spec/proc).
 
-## 再起
+## Starting again
 
 ### start
 
-`start <proc id>`：用原本體再起一次。同一個 proc id、同一個本體，target 與起法照當初 exec 的。`stopped`、`sleeping` 都可以。
+`start <proc id>`: start the proc again using its existing instance. The proc id and instance stay the same; the target and startup method follow the original exec. This works for `stopped` and `sleeping`.
 
-返回碼與一秒內回完照「exec」；成功時 stdout 不輸出東西。
+The exit code and one-second reply limit follow "exec"; on success, stdout is empty.
 
-### sleep 與 wake
+### sleep and wake
 
-- `sleep <proc id>`：當場收掉（收法同 `kill`），記 `sleeping`。
-- `wake <proc id>`：叫醒 `sleeping` 的，做法同 `start`。不是 `sleeping` 的，返回碼非 0；停掉的用 `start`。
+- `sleep <proc id>`: kill the proc now (the same way as `kill`) and record `sleeping`.
+- `wake <proc id>`: wake a `sleeping` proc, the same way as `start`. For a proc that is not `sleeping`, return a non-zero exit code; use `start` for a stopped proc.
 
-### start、sleep、wake 只管 exec 起的
+### start, sleep, wake only for exec-started procs
 
-- 對 add 進來的：返回碼非 0。它的起停不歸 kernel 管。
-- 對正在跑的 `start`、`wake`，對已經停的 `sleep`：返回碼非 0。
-- 失敗時 stdout 用英文說明。
+- For an added proc, return a non-zero exit code. Its starting and stopping are not the kernel's business.
+- `start` or `wake` on a running proc, or `sleep` on an already stopped proc, returns a non-zero exit code.
+- On failure, stdout explains in English.
 
-### kernel 停時與再起時
+### When the kernel stops and starts again
 
-- kernel 停時：還在跑的 proc 一起收掉，記 `sleeping`。
-- kernel 再起時：自動叫醒記 `sleeping` 的。
+- When the kernel stops, it kills all procs still running and records `sleeping`.
+- When the kernel starts again, it automatically wakes those recorded as `sleeping`.
 
-kernel 沒來得及收就死了（例如被 `kill -9`）：它起的 proc 留下的，kernel 不另外收拾，見「kernel 自己沒來得及收就死了」。
+When the kernel dies before cleaning up (for example when killed by `kill -9`), it does not separately clean up what its procs left behind; see "The kernel dies before cleaning up".
 
-## 收拾
+## Cleanup
 
-### proc 結束時收拾
+### Cleanup when a proc ends
 
-exec 起的 proc 一結束，kernel 就把它的本體 P 上留下的收請求的入口拿掉（入口見 aos規範/base/req 的「發請求的兩種方式」），連同它的 `P/state`（aos規範/proc 的「state」：結束了的 proc 不留 state）。
+As soon as a proc started by exec ends, the kernel removes the entries that accept requests left on its instance P (for the entries, see "Two ways to send a request" in aos-spec/base/req), along with `P/state` ("state" in aos-spec/proc: an ended proc leaves no state).
 
-- 只拿真的是 sock、FIFO 的；普通檔、資料夾、連結不碰。`P/state` 是普通檔，照拿。
-- 先收拾，再記 `stopped` 或 `sleeping`。
-- 正常停的 proc 已經自己拿掉，kernel 找不到就算了，不算錯。
+- Remove only actual socks or FIFOs; leave regular files, folders, and links alone. `P/state` is a regular file and is removed anyway.
+- Clean up first, then record `stopped` or `sleeping`.
+- A proc that stopped normally has already removed these itself; if the kernel finds nothing, that is fine and not an error.
 
-### add 進來的不收拾
+### Added procs are not cleaned up
 
-add 進來的 proc：起停不歸 kernel 管，kernel 不替它收拾。
+For an added proc, starting and stopping are not the kernel's business, and the kernel does not clean up for it.
 
-### kernel 自己沒來得及收就死了
+### The kernel dies before cleaning up
 
-kernel 自己沒來得及收就死了：它起的 proc 留下的照舊留著。kernel 再起時不另外掃。
+When the kernel itself dies before cleaning up, what its procs left behind stays. The kernel does not sweep for it separately when it starts again.
 
-## 多層 kernel
+## Nested kernels
 
-### kernel 底下的 kernel
+### A kernel under a kernel
 
-kernel 自己也可以被另一個 kernel 用 exec 起，成為它底下的一隻 proc：照「exec」，不帶 argv，以 `AOS_PROC_SELF` 為自己的根基。
+A kernel can itself be started by another kernel with exec, becoming a proc under it: per "exec", with no argv, and with `AOS_PROC_SELF` as its own endpoint.
 
-- 它照 aos規範/proc 答必答的呼叫：`ctl stop`、`state`（`status`）、`log`。最上層的 kernel 也一樣。
-- 它起的 proc 拿到的 `AOS_KERNEL` 是它自己的根基。
-- 被上一層 `kill`、`sleep`，或自己 `ctl stop`，就是「kernel 停時」：還在跑的先收掉、記 `sleeping`，再結束。
-- 被上一層 `start`、`wake`，就是「kernel 再起時」：叫醒記 `sleeping` 的，一層層往下。
+- It answers the calls aos-spec/proc requires: `ctl stop`, `state` (`status`), `log`. So does the top-level kernel.
+- The `AOS_KERNEL` its procs get is its own endpoint.
+- Being `kill`ed or `sleep`ed by the level above, or receiving its own `ctl stop`, is "when the kernel stops": it first kills those still running, records `sleeping`, and then ends.
+- Being `start`ed or `wake`d by the level above is "when the kernel starts again": it wakes those recorded as `sleeping`, level by level downward.

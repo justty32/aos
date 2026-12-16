@@ -1,83 +1,83 @@
-這份是 kernel 規範的支線「exec 的旗標」：`exec --cwd`、`exec --name`、`exec --env`，叫的人替這隻 proc 給 cwd、proc id、多幾個環境變數；細項在檔尾。
+This file covers the "exec flags" branch of the kernel spec: `exec --cwd`, `exec --name`, `exec --env`, which let the caller give a proc a cwd, a proc id, and extra environment variables; details are at the end.
 
-# kernel：exec 的旗標
+# kernel: exec flags
 
 ← [kernel](readme.md)
 
-這三個旗標可以一起給，順序不拘。
+These three flags may be given together, in any order.
 
-`exec` 本身、target、proc id、`start`、`wake`、kernel 再起時見主線；基礎操作 exec 見 aos規範/base。X 是 kernel 的根基。
+`exec` itself, target, proc id, `start`, `wake`, when the kernel starts again: see main. The base operation exec: see aos-spec/base. X is the kernel's endpoint.
 
 ## exec --cwd
 
-`exec --cwd <絕對路徑> <target>`：target 起來時的 cwd 就是它。
+`exec --cwd <absolute path> <target>`: use this path as the target's initial cwd.
 
-不給 `--cwd` 時，target 的 cwd 是它的本體夾。
+Without `--cwd`, the target's cwd is its instance folder.
 
 ## exec --name
 
-`exec --name <名字> <target>`：這隻 proc 的 proc id 就是 `<名字>`，kernel 不另取。`exec` 的 stdout 最後一行印的就是它。
+`exec --name <name> <target>`: use `<name>` as this proc's proc id; the kernel does not pick another. The last line of `exec`'s stdout prints it.
 
-不給 `--name` 時，proc id 由 kernel 自己取。
+Without `--name`, the kernel picks the proc id itself.
 
 ## exec --env
 
-`exec --env <名字>=<值> <target>`：target 起來時的 env 多這一個。
+`exec --env <name>=<value> <target>`: add this variable to the target's initial env.
 
-- kernel 自己 env 裡有同名的，用給的這個。
-- 可以給好幾個：`--env A=1 --env B=2`。
-- 這組 env 跟著這隻 proc：`start`、`wake`、kernel 再起時叫醒，都帶同一組。起了之後不能改。
+- If the kernel's own env has the same name, use the given value.
+- Several may be given: `--env A=1 --env B=2`.
+- This set of env variables stays with the proc: `start`, `wake`, and waking when the kernel starts again all carry the same set. It cannot be changed after start.
 
-不給 `--env` 時沒有多的。
+Without `--env`, nothing is added.
 
-## 細項
+## Details
 
 ### exec --cwd
 
-- 只收絕對路徑，照 aos規範/proc 的「絕對路徑怎麼認」認。
-- 給的路徑不存在或不是資料夾：返回碼非 0，stdout 用英文說明。
-- target 自己的規範可以再定沒給 `--cwd` 時用什麼。
-- `--cwd` 跟著這隻 proc：`start`、`wake`、kernel 再起時叫醒都沿用。
+- Only absolute paths are accepted, recognized per "How absolute paths are recognized" in aos-spec/proc.
+- If the given path does not exist or is not a folder, return a non-zero exit code and explain in English on stdout.
+- The target's own spec may define the cwd used without `--cwd`.
+- `--cwd` stays with this proc: `start`, `wake`, and waking when the kernel starts again all keep it.
 
 ### exec --name
 
-`<名字>` 的規矩：
+Rules for `<name>`:
 
-- 只收英文字母、數字與 `_`、`-`、`.` 這幾個字。
-- 第一個字不能是 `-` 或 `.`。
-- 最長 64 個字，不能是空的。
-- 所以不會有 `/`、空白，也不會是 `.` 或 `..`。
+- Only English letters, digits, and the characters `_`, `-`, `.` are accepted.
+- The first character cannot be `-` or `.`.
+- At most 64 characters, and not empty.
+- It therefore never contains `/` or spaces and is never `.` or `..`.
 
-不合的：返回碼非 0，stdout 用英文說明，什麼都不起。`X/kernel/procs/<名字>` 不建，`ls` 裡沒有。
+For a name that does not fit, return a non-zero exit code, explain in English on stdout, and start nothing. Do not create `X/kernel/procs/<name>` or list it in `ls`.
 
-已經有同名的 proc（跑著、停著、睡著、add 進來的都算），或 `X/kernel/procs/<名字>` 已經在：返回碼非 0，stdout 用英文說明，什麼都不起。不替它改名、不加編號：名字是叫的人給的，悄悄換掉他會找不到。
+If a proc with the same name already exists (running, stopped, sleeping, or added all count), or `X/kernel/procs/<name>` already exists, return a non-zero exit code, explain in English on stdout, and start nothing. Do not rename it or add a number: the caller gave the name, and silently changing it would leave them unable to find the proc.
 
 ### exec --env
 
-target 的 env 本來就是 kernel 自己的 env（見 aos規範/base 的「exec」），再加 `AOS_PROC_SELF`、`AOS_KERNEL`，不帶 `AOS_MT_BUSY`（見主線細項「exec」）。
+The target's env starts with the kernel's own env (see "exec" in aos-spec/base), plus `AOS_PROC_SELF` and `AOS_KERNEL`, without `AOS_MT_BUSY` (see "exec" in the details of main).
 
-寫法：
+Form:
 
-- 同一個名字給兩次，用後面那個。
-- `<名字>` 只收英文字母、數字與 `_`，第一個字不能是數字，不能是空的。
-- `<值>` 是第一個 `=` 後面的全部：可以是空的、可以再有 `=`，不能有換行。
-- 不合的（含沒有 `=`）：返回碼非 0，stdout 用英文說明，什麼都不起。
+- If the same name is given twice, use the later value.
+- `<name>` accepts only English letters, digits, and `_`; the first character cannot be a digit, and the name cannot be empty.
+- `<value>` is everything after the first `=`: it may be empty or contain more `=`, but cannot contain a newline.
+- For an `--env` argument that does not fit this form (including one with no `=`), return a non-zero exit code, explain in English on stdout, and start nothing.
 
-不收的名字，給了就返回碼非 0，stdout 用英文說明，什麼都不起：
+These names are not accepted; if one is given, return a non-zero exit code, explain in English on stdout, and start nothing:
 
-- `AOS_PROC_SELF`、`AOS_KERNEL`：kernel 自己給的。
-- `AOS_MT_BUSY`：kernel 起 proc 時不帶的。
-- `AOS_OBJ`、`AOS_OP`：跑的那一方自己設的（見 aos規範/base 的「metatable 程式誰跑」）。
+- `AOS_PROC_SELF`, `AOS_KERNEL`: the kernel sets these itself.
+- `AOS_MT_BUSY`: the kernel does not carry it when starting procs.
+- `AOS_OBJ`, `AOS_OP`: set by whoever runs the program (see "Who runs the metatable program" in aos-spec/base).
 
-只進 target 的 env：
+The given variables go only into the target's env:
 
-- kernel 找 target 的 exec metatable 時，用的是 kernel 自己的 `AOS_MTPP`。`--env` 給的 `AOS_MTPP` 不影響這一步。
-- target 自己的規範起來時會丟掉的變數，照它的規範。
+- When the kernel finds the target's exec metatable, it uses its own `AOS_MTPP`. An `AOS_MTPP` given by `--env` does not affect this step.
+- Variables dropped by the target's own spec at start follow that spec.
 
-target 是 kernel 時（見主線「kernel 底下的 kernel」），它起的 proc 從它的 env 拿到同一組，一層層往下。
+When the target is a kernel (see "A kernel under a kernel" in main), the procs it starts inherit the same set from its env, level by level downward.
 
-值可能是密鑰：
+A value may be a secret:
 
-- kernel 不把值印出來：log、失敗時的說明都只寫名字。`ls`、`ls -l` 不列 env；`ls -j` 只列名字（見支線 [ls.md](ls.md)）。
-- 名單存檔只讓擁有者讀寫。存在哪是實作，見主線「名單與狀態存在哪」。
-- 名單存檔關掉時（見支線 [registry.md](registry.md)）：值只在 kernel 的記憶體裡，不落地。kernel 再起後不認得這隻 proc，也就沒有這組可帶；再起時的叫醒也不發生。
+- The kernel does not print values: the log and failure explanations give only names. `ls` and `ls -l` do not list env; `ls -j` lists only names (see the branch [ls.md](ls.md)).
+- The saved registry list can be read and written only by its owner. Its storage location is up to the implementation; see "Where the list and state are stored" in main.
+- When saving the registry list is switched off (see the branch [registry.md](registry.md)), values live only in the kernel's memory and never reach disk. After restarting, the kernel does not know this proc, so there is no set to carry; no automatic waking occurs either.

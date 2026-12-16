@@ -1,164 +1,164 @@
-這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令怎麼照七個基礎操作轉派、怎麼代發請求、怎麼只解釋不執行，與只打 `aos` 進的特殊模式（在 cmd-shell.md）。
+This file covers the branch "the aos command" of the base spec: how the shipped `aos` command dispatches by the seven base operations, sends requests on behalf of the user, and explains without executing, plus the special mode entered by typing just `aos` (in cmd-shell.md).
 
-# base：aos 指令
+# base: the aos command
 
 ← [base](readme.md)
 
-主線定的是模型，`aos` 是照模型做的那一支出廠指令。它是工具，不是基礎操作本身，別的實作可以自己寫一支。這份只寫看得到的行為，怎麼做到是實作。
+Main defines the model; `aos` is the shipped command that follows it. It is a tool, not the base operations themselves; other implementations can provide their own. This file defines only the visible behavior; how it works is up to the implementation.
 
-「主線」指 base 的主線（main.md）；metatable、`AOS_MTPP`、`AOS_OBJ`、`AOS_OP`、`AOS_MT_BUSY` 見主線「檔名與找法」「metatable 程式誰跑」「防遞迴」。請求、根基、框見 aos規範/base/req。下面的 X 是被操作的物件；P 是要建、要刪、要改名的那個名字的路徑。
+"Main" means main of base (main.md); metatable, `AOS_MTPP`, `AOS_OBJ`, `AOS_OP`, `AOS_MT_BUSY`: see "File names and lookup", "Who runs the metatable program", and "Recursion guard" in main. Request, endpoint, and frame: see aos-spec/base/req. Below, X is the target object; P is the path of the name to create, remove, or rename.
 
-## 子指令與印的字
+## Subcommands and output
 
-### 子指令
+### Subcommands
 
-| 打的 | 做的 |
+| Typed | Does |
 |---|---|
-| `aos stat [選項] [X]` | stat |
-| `aos ls [選項] [X]` | read |
-| `aos read X`、`aos cat X` | read；X 是夾時同 `aos ls X` |
-| `aos write X` | write，內容走 stdin |
-| `aos create [-d] P`、`aos touch P`、`aos mkdir P` | create；`create -d`、`mkdir` 建夾 |
-| `aos remove [選項] P`、`aos rm [選項] P` | remove |
-| `aos wstat P name=新名`、`aos wstat P mode=八進位` | wstat |
-| `aos mv A B` | wstat，見「aos mv」 |
-| `aos exec X [argv…]` | exec，見「aos exec」 |
-| `aos req X [argv…]` | 不是基礎操作：發請求，見「aos req」 |
-| `aos which …` | 只解釋，不執行，見「aos which」 |
-| `aos`（不帶參數） | 特殊模式，見 [cmd-shell.md](cmd-shell.md) 的「進出特殊模式」 |
+| `aos stat [options] [X]` | stat |
+| `aos ls [options] [X]` | read |
+| `aos read X`, `aos cat X` | read; when X is a folder, same as `aos ls X` |
+| `aos write X` | write; the content comes through stdin |
+| `aos create [-d] P`, `aos touch P`, `aos mkdir P` | create; `create -d` and `mkdir` make a folder |
+| `aos remove [options] P`, `aos rm [options] P` | remove |
+| `aos wstat P name=<new name>`, `aos wstat P mode=<octal>` | wstat |
+| `aos mv A B` | wstat; see "aos mv" |
+| `aos exec X [argv…]` | exec; see "aos exec" |
+| `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" |
+| `aos which …` | Explains only, runs nothing; see "aos which" |
+| `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [cmd-shell.md](cmd-shell.md) |
 
-- 不認得的子指令：印用法，返回碼 2。
-- `aos` 不提供讓別人加子指令的機制。
+- For an unknown subcommand, print usage and exit with code 2.
+- `aos` provides no way for others to add subcommands.
 
-### 自己印的字與返回碼
+### Its own output and exit code
 
-- `aos` 自己印的錯誤與說明一律英文、一行、開頭 `aos: `，印在 stderr。
-- 被跑的程式的輸出、請求的回覆照舊走 stdout。
-- 用法：`aos -h`、`aos help` 與用法錯時印，一行一個子指令。
+- Errors and notes that `aos` prints itself are always in English, on one line starting with `aos: `, on stderr.
+- Output from the program being run and the reply to a request go to stdout as usual.
+- Usage is printed for `aos -h`, `aos help`, and usage errors, with one subcommand per line.
 
-| 返回碼 | 什麼時候 |
+| Exit code | When |
 |---|---|
-| 2 | 用法錯或被拒絕 |
-| 125、126、127 | 見「找與跑」「aos exec」「aos req」，與 cmd-shell.md 的「進出特殊模式」 |
-| 1 | 沒料到的錯；`aos which` 的 0 與 1 見「aos which」 |
+| 2 | Usage error or refusal |
+| 125, 126, 127 | See "Find and run", "aos exec", "aos req", and "Entering and leaving special mode" in cmd-shell.md |
+| 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" |
 | 130 | Ctrl-C |
-| 其餘 | 被跑的程式或請求的返回碼 |
+| Anything else | The exit code of the program that ran, or of the request |
 
-### 參數怎麼分
+### How arguments are split
 
-stat、ls、read、cat、remove、rm、create、touch、mkdir：不以 `-` 開頭的都是路徑；`--` 之後的全部是路徑；其餘是選項，原順序保留。
+For stat, ls, read, cat, remove, rm, create, touch, mkdir: everything not starting with `-` is a path; everything after `--` is a path; the rest are options, kept in their original order.
 
-- 沒給路徑時，ls、stat 的目標是 cwd。
-- write 只收一個路徑，多給是用法錯。
-- wstat 是 P 加一個 `name=…` 或 `mode=…`。
-- mv 見「aos mv」，exec 見「aos exec」。
+- With no path given, ls and stat target cwd.
+- write takes only one path; more than one is a usage error.
+- wstat takes P plus one `name=…` or `mode=…`.
+- For mv see "aos mv"; for exec see "aos exec".
 
-## 照七個基礎操作轉派
+## Dispatch by the seven base operations
 
-### 找與跑
+### Find and run
 
-- 照主線「metatable」「檔名與找法」找誰的、找哪個檔；`AOS_MTPP` 照叫的人的 env。
-- 找到了，而且「防遞迴」沒擋下，就跑它，不做預設的。
-- 跑之前照「metatable 程式誰跑」設 `AOS_OBJ`、`AOS_OP`，照「防遞迴」在 `AOS_MT_BUSY` 記一筆（exec 不記）。
-- 找到要跑的檔之後，`aos` 直接把自己換成那支程式，不留一層包裝。所以訊號、終端機都跟直接跑一樣。
+- Per "metatable" and "File names and lookup" in main, find whose metatable to use and which file; `AOS_MTPP` comes from the caller's env.
+- If one is found and "Recursion guard" does not stop it, run it instead of the default.
+- Before running, set `AOS_OBJ` and `AOS_OP` per "Who runs the metatable program", and add an entry to `AOS_MT_BUSY` per "Recursion guard" (not for exec).
+- Once the file to run is found, `aos` replaces itself with that program and leaves no wrapper layer. Signals and the terminal therefore behave as if it were run directly.
 
-### metatable 拿到的 argv
+### The argv a metatable gets
 
-主線「metatable 程式誰跑」的 argv，在 `aos` 上是這樣：
+For `aos`, the argv in "Who runs the metatable program" in main is:
 
-- stat、ls、read、cat、write：使用者給的其餘參數（路徑以外的），原樣、原順序。
-- exec：X 後面的全部。
-- create、touch、mkdir、remove、rm、wstat：第一個是名字（P 去掉所在的夾）；create 建夾時第二個是 `-d`；後面接其餘選項。wstat 是名字加 `name=…` 或 `mode=…`。
+- stat, ls, read, cat, write: the remaining arguments from the user (other than paths), unchanged and in the same order.
+- exec: everything after X.
+- create, touch, mkdir, remove, rm, wstat: the first argument is the name (P without its folder); when create makes a folder, the second is `-d`; the remaining options follow. wstat gets the name plus `name=…` or `mode=…`.
 
-### 沒有 metatable 時
+### Without a metatable
 
-主線「預設的做法」，`aos` 這樣做：
+For "Default behavior" in main, `aos` does this:
 
-| 操作 | `aos` 做的 |
+| Operation | What `aos` does |
 |---|---|
-| stat、ls | PATH 上的 `stat`、`ls`，參數原樣交下去 |
-| read、cat | X 是檔：內容照原樣印到 stdout。X 是夾：同 ls |
-| write | stdin 整串寫成 X 的內容，不存在就建。X 是 sock、是夾，或不存在而所在的夾有 create 的 metatable：不寫，返回碼 2 |
-| create、touch | `touch`；`create -d`、mkdir 是 `mkdir` |
-| remove、rm | `rm` |
-| wstat | `name=新名`：同一個夾裡改名，新名含 `/` 是用法錯（返回碼 2）。`mode=八進位`：`chmod` |
-| exec | 見「aos exec」 |
+| stat, ls | `stat`, `ls` on PATH, with the arguments passed unchanged |
+| read, cat | If X is a file, print its content unchanged to stdout. If X is a folder, do the same as ls |
+| write | Write all of stdin as X's content; create X if it does not exist. If X is a sock or a folder, or X does not exist and its folder has a create metatable, do not write; exit with code 2 |
+| create, touch | `touch`; `create -d` and mkdir use `mkdir` |
+| remove, rm | `rm` |
+| wstat | `name=<new name>`: rename within the same folder; a new name containing `/` is a usage error (exit code 2). `mode=<octal>`: `chmod` |
+| exec | See "aos exec" |
 
-### 一次給好幾個路徑
+### Several paths at once
 
-- 每個都沒有 metatable：整串原樣交給普通指令。read、cat 沒有對應的普通指令，每個路徑照「沒有 metatable 時」依序做（檔印內容、夾照 ls）。
-- 其中任何一個會經過 metatable：拒絕，什麼都不做，返回碼 2。
+- If none has a metatable, pass the whole list unchanged to the ordinary command. read and cat have no matching ordinary command, so handle each path in turn per "Without a metatable" (a file prints its content, a folder works like ls).
+- If any would go through a metatable, refuse, do nothing, and exit with code 2.
 
 ### aos mv
 
-`aos mv A B`：
+`aos mv A B`:
 
-- 同一個夾裡改名（A、B 在同一個夾，B 不是已存在的夾）：走 wstat，找 A 所在的夾的。有 metatable 就跑它，argv 是 `<A 的名字> name=<B 的名字>`，選項不帶；沒有就照普通 `mv`，參數原樣。
-- 其他情況（跨夾，或 B 是已存在的夾）：來源所在的夾、目的所在的夾（B 是已存在的夾時就是 B）只要有 remove、create、wstat 任何一個 metatable，就拒絕，返回碼 2。都沒有才照普通 `mv`，參數原樣。
+- Rename within the same folder (A and B in the same folder, B not an existing folder): go through wstat, using the metatable of the folder containing A. If there is one, run it with argv `<name of A> name=<name of B>`, without options; if not, use ordinary `mv` with the arguments unchanged.
+- Any other case (across folders, or B is an existing folder): if the source folder or destination folder (B itself when B is an existing folder) has any remove, create, or wstat metatable, refuse and exit with code 2. Only if neither has one, use ordinary `mv` with the arguments unchanged.
 
 ### aos exec
 
-`aos exec X [argv…]`：
+`aos exec X [argv…]`:
 
-- X 一定要給，沒給是用法錯（返回碼 2）。X 後面的字全部是 argv，`aos` 不解析。
-- X 後面的字不會被接成路徑：`aos exec X a b` 的 `a b` 一律是參數。要跑深的就把路徑寫出來。
-- X 是夾、有 exec 的 metatable：跑它（見「找與跑」），不套「防遞迴」。
-- X 是可執行檔：跑它，把繼承來的 `AOS_OBJ`、`AOS_OP` 拿掉。
-- 跑起來的程式，stdin、stdout、stderr 直接接叫的人的，stderr 不混進 stdout（見主線「exec」）。
+- X must be given; omitting it is a usage error (exit code 2). Every word after X is argv; `aos` does not parse it.
+- Words after X are not joined into a path: in `aos exec X a b`, `a b` are always arguments. To run something deeper, write out its path.
+- If X is a folder with an exec metatable, run it (see "Find and run"); "Recursion guard" does not apply.
+- If X is an executable file, run it, removing the inherited `AOS_OBJ` and `AOS_OP`.
+- For the program being run, stdin, stdout, and stderr connect directly to the caller's; stderr is not mixed into stdout (see "exec" in main).
 
-## 代發請求
+## Send requests on behalf of the user
 
 ### aos req
 
-`aos req X [argv…]`：照 aos規範/base/req 對 X 發請求。
+`aos req X [argv…]`: sends a request to X per aos-spec/base/req.
 
-#### 找收請求的地方
+#### Find where requests are accepted
 
-照這個順序找：
+Look in this order:
 
-- X 本身是 sock。
-- X 的 meta 指的 `.sock`（aos規範/base/req 的「發請求的兩種方式」）。
-- `X/.sock`。
-- `X.sock`。
-- `X/.in` 加 `X/.out`。
-- `X.in` 加 `X.out`。
+- X itself is a sock.
+- The `.sock` that X's meta points to (see "Two ways to send a request" in aos-spec/base/req).
+- `X/.sock`.
+- `X.sock`.
+- `X/.in` plus `X/.out`.
+- `X.in` plus `X.out`.
 
-#### 送與收
+#### Send and receive
 
-- 第一行照 aos規範/base/req 的「發請求的兩種方式」寫，stdin 接著送。
-- 回覆一邊收一邊拆框（aos規範/base/req 的「返回碼與框」）：`o` 框印到 stdout，`e` 框印到 stderr，資料一到就印。收尾的 N 當返回碼。
+- Write the first line per "Two ways to send a request" in aos-spec/base/req, then send stdin.
+- Split the reply into frames as it arrives (see "Exit codes and frames" in aos-spec/base/req): print `o` frames to stdout and `e` frames to stderr as soon as data arrives. The N of the end frame is the exit code.
 
-#### aos req 失敗時
+#### When aos req fails
 
-說明照「自己印的字與返回碼」印在 stderr。
+The note is printed on stderr per "Its own output and exit code".
 
-| 情況 | 返回碼 |
+| Case | Exit code |
 |---|---|
-| 收請求的地方都沒有 | 127 |
-| 連不上：sock 拒絕連線、`.in`／`.out` 打不開 | 126 |
-| 回覆不完整：沒收尾、框頭讀不懂、收尾之後還有東西 | 125 |
+| No place that accepts requests | 127 |
+| Cannot connect: the sock refuses the connection, or `.in` / `.out` cannot be opened | 126 |
+| Incomplete reply: no end frame, an unreadable frame header, or something after the end frame | 125 |
 
-#### 不改成跑
+#### No switching to run
 
-不看 X 底下有沒有 `.exec`：不收請求、連不上，都不會改成跑（aos規範/base/req 的「不替人挑邊」）。
+It does not check whether X has a `.exec`: if X does not accept requests or cannot be connected to, it never switches to running (see "No falling back between run and request" in aos-spec/base/req).
 
-## 只解釋不執行
+## Explain only
 
 ### aos which
 
-只解釋，不執行：不跑任何 metatable，也不發請求。
+Explains only, runs nothing: it runs no metatable and sends no request.
 
-#### 照操作字解釋
+#### Explain by operation word
 
-`aos which <操作字> [參數…]`：參數跟真的要打的那一串一樣，例 `aos which rm X/a`。操作字收 stat、ls、read、cat、write、create、touch、mkdir、remove、rm、wstat、mv、exec。
+`aos which <operation word> [arguments…]`: the arguments are the same as in the command you would actually run, for example `aos which rm X/a`. Accepted operation words: stat, ls, read, cat, write, create, touch, mkdir, remove, rm, wstat, mv, exec.
 
-- 照「參數怎麼分」到「aos mv」同一套找法，每個路徑印一行。
-- 有 metatable 回 0，沒有回 1。好幾個路徑時，其中一個有就回 0。
+- Uses the same lookup as "How arguments are split" through "aos mv", printing one line per path.
+- Returns 0 if there is a metatable, 1 if not. With several paths, returns 0 if any has one.
 
-#### -a：列出找過的位置
+#### -a: list the places tried
 
-`aos which -a <操作字> [參數…]`：每個路徑照順序列出找過的每個位置。
+`aos which -a <operation word> [arguments…]`: for each path, lists every place tried, in order.
 
-#### --any：這一夾有沒有
+#### --any: does this folder have one
 
-`aos which --any <夾>`：七個操作任何一個在這個夾有 metatable（meta 指的也算）就回 0，否則回 1。不印東西。
+`aos which --any <folder>`: returns 0 if this folder has a metatable for any of the seven operations (one the meta points to also counts), otherwise 1. Prints nothing.

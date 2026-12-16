@@ -1,45 +1,45 @@
-這份是介面通用規範的主線：物件 A 是可執行檔、可讀的檔、可寫的檔或資料夾時，各怎麼判 target 合不合。
+This file contains main of the interface spec: how to judge whether target matches when object A is an executable file, a readable file, a writable file, or a folder.
 
-# iface：主線
+# iface: main
 
 ← [iface](readme.md)
 
-介面的概念見 aos規範/base 的「介面」；`.aosm`、`.exec`、metatable 與「檔名與找法」也見 aos規範/base。下面的 A 是拿來描述的那個物件（介面），target 是被描述、被判合不合的那個物件。
+The concept of an interface: see "Interface" in aos-spec/base; `.aosm`, `.exec`, metatable, and "File names and lookup": also see aos-spec/base. Below, A is the object that describes (the interface), and target is the object being described and judged.
 
-用物件 A 描述物件 target。A 至少要合下面其中一條，照順序一條一條判。
+Object A describes object target. A must match at least one of the rules below; they are tried one by one, in order.
 
-## 一、可執行檔
+## (1) Executable file
 
-A 是可執行檔：跑 `A <target>` 判 target 合不合，`<target>` 是 unix 路徑。
+If A is an executable file, run `A <target>` to judge whether target matches; `<target>` is a unix path.
 
-答案看 stdout：第一行是 `ok` 就是合。stdout 是空的時，返回碼 0 就是合。
+The answer is in stdout: if the first line is `ok`, target matches. When stdout is empty, exit code 0 means target matches.
 
-## 二、可讀的檔
+## (2) Readable file
 
-A 是可讀的檔：用一支程式配著它判，跑法是 `<程式> <介面檔> <target>`。答案的看法同「可執行檔」。
+If A is a readable file, judge with a program paired with it, run as `<program> <interface file> <target>`. Read the answer as in "Executable file".
 
-## 三、可寫的檔
+## (3) Writable file
 
-A 是可寫的檔：往它寫一行 `<target> <result>` 來判，`<result>` 是回覆路徑。
+If A is a writable file, judge by writing one line `<target> <result>` to it; `<result>` is the reply path.
 
 ```
-echo "<target> <result>" > <介面檔>
+echo "<target> <result>" > <interface file>
 ```
 
-`>`（覆寫）與 `>>`（附加）支援其中一種就可以。
+Supporting either `>` (overwrite) or `>>` (append) is enough.
 
-## 四、有入口的資料夾
+## (4) Folder with an entry
 
-A 是資料夾，有 `A/.iface`：拿它照「可執行檔」判。沒有 `A/.iface` 時，找 `A/.exec`（`.exec` 是 exec 的 metatable，見 aos規範/base 的「檔名與找法」）。
+If A is a folder with `A/.iface`, use it to judge as in "Executable file". Without `A/.iface`, look for `A/.exec` (`.exec` is the exec metatable; see "File names and lookup" in aos-spec/base).
 
-- `.iface`、`.exec` 都要是合「可執行檔」的可執行檔。不是的話，這一條判失敗，也不接著判「比佈局」。
-- 以後可能有別的規範把 `.iface`、`.exec` 換到別的路徑，寫在 `.aosm` 指的 meta 裡。
+- Whichever one is used, `.iface` or `.exec`, must be an executable file that can be judged as in "Executable file". If it is not, this rule fails, and the check does not go on to "Comparing layouts".
+- Another spec may later move `.iface` and `.exec` to other paths, written in the meta that `.aosm` points to.
 
-## 五、比佈局
+## (5) Comparing layouts
 
-A 是資料夾：直接拿它的佈局跟 target 比。
+If A is a folder, compare its layout directly with target's.
 
-- A 有的 target 也要有；A 沒有的不管。
-- 只比在不在、是不是資料夾；權限、檔案屬性、rwx 都不比。
-- 比完，對整棵樹上每個節點（物件）照前四條判，全部過才算合。
-- 可能會有類似跳脫字元的寫法，例如 `.aosm` 不算進判斷，要有它可能要用 `.aosma` 之類的名字。
+- What A has, target must also have; what A does not have does not matter.
+- Compare only whether something exists and whether it is a folder; do not compare permissions, file attributes, or rwx.
+- After comparing, judge every node (object) in the whole tree by the four rules above; it matches only if all pass.
+- There may be an escape-like spelling: for example `.aosm` does not count in the judgment, so requiring it may need a name such as `.aosma`.

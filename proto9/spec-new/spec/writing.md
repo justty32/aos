@@ -1,79 +1,79 @@
-這份是 spec-new 裡的規範怎麼寫：用字、不放的、版面（含由來、用到的詞）、連結、用詞。
+This file explains how the specs in spec-new are written: wording, what to leave out, layout (with why and terms used), links, and word choice.
 
-# writing：規範怎麼寫
+# writing: how specs are written
 
-← [入口](readme.md)
+← [entry](readme.md)
 
-## 用字
+## Wording
 
-- 大白話、短句，一句講一件事。
-- 只寫現在：規則現在是什麼。這份規範為什麼有，只寫在 readme.md 的「由來」。不寫為什麼改、怎麼討論出來的、以前長什麼樣。
-- 能舉例就舉一個例子，不用形容詞撐。短的例子留在條裡，整組的放細項。
+- Plain English, short sentences, one thing per sentence.
+- Write only about the present: what the rule is now. Why this spec exists goes only in "Why" in readme.md. Do not write why something changed, how it was decided, or what it used to look like.
+- Where an example works, give one example instead of adjectives. Short examples stay in the rule; full sets go in details.
 
-不要這些寫法：
+Avoid these:
 
-| 不要 | 改成 |
+| Avoid | Do instead |
 |---|---|
-| 開場白（「本節說明……」「以下介紹……」） | 直接寫正文 |
-| 段尾總結、每段一句小結（「總之……」） | 刪掉 |
-| 「值得注意的是」「需要強調的是」 | 刪掉，直接寫那件事 |
-| 「不只……更……」 | 拆成兩句，或只留一半 |
-| 湊成三點的排比 | 有幾點寫幾點 |
-| 空泛形容詞（強大、靈活、完善、清晰） | 刪掉，或換成具體的行為、數字 |
-| 一段好幾個粗體 | 一段最多一個，只標會看漏的字 |
-| 破折號串句 | 拆句，或用冒號、括號 |
+| Openers ("This section describes…", "Below we introduce…") | Start with the content |
+| Closing summaries, a wrap-up line per paragraph ("In short…", "Overall…") | Delete |
+| "It is worth noting that", "It should be emphasized that", "Note that" | Delete; state the thing |
+| "Not only… but also…" | Split into two sentences, or keep one half |
+| Lists padded to three items | Write as many items as there are |
+| Vague adjectives (powerful, flexible, robust, clear, seamless) | Delete, or replace with a concrete behavior or number |
+| Several bold phrases in one paragraph | At most one per paragraph, only for words a reader would miss |
+| Sentences chained with dashes | Split, or use a colon or parentheses |
 
-## 不放的
+## What to leave out
 
-- 出處：使用者原話、誰哪天定的、日期與段號、依據連結。規範只寫現在的規則，不追溯哪條出自哪裡。
-- 出處表（`map.md`、`map/`）。
-- 「擬」「待審」這類過程標記。
+- Sources: the user's words, who decided what on which day, dates and paragraph numbers, links to the basis. A spec states only the current rules; it does not trace where each rule came from.
+- Source tables (`map.md`, `map/`).
+- Status labels such as "draft" or "pending review".
 
-## 版面
+## Layout
 
-一份規範檔從上到下：
+A spec file, from top to bottom:
 
 ```
-<一句話：這份是什麼>
+<one sentence: what this file is>
 
-# <名>：<短題>
+# <name>: <short title>
 
-← [上一層](../readme.md)
+← [one level up](../readme.md)
 
-<簡介幾句，點到主線的大題>
+<a few sentences of intro, naming the topics of main>
 
-## 由來
-## 主線
-<用到的詞>
-### <一條的標題>
-## 支線
-## 細項
-### <同一條的標題>
+## Why
+## Main
+<terms used>
+### <a rule's heading>
+## Branches
+## Details
+### <the same rule's heading>
 ```
 
-四塊照 [readme.md](readme.md) 的「怎麼分」；沒內容的塊不寫。夾的 readme.md 最後一節是 `## 夾裡有什麼`（太長時在 index.md）。
+The four blocks follow "How to split" in [readme.md](readme.md); omit blocks with no content. The last section of a folder's readme.md is `## Contents` (in index.md when too long).
 
-- 由來：只在 readme.md，可省。寫為什麼有它、解決什麼，兩三句。用現在式，不出現「原本」「後來」「改成」「以前」、日期、人名、段號；照先後順序，盡量不提排在後面的規範。
-- 用到的詞：哪些詞見哪份、X 是什麼，可省。放在那個檔第一條之前的一段，不開節，不屬簡介；整份還在 readme.md 時放在 `## 主線` 底下。
-- `#` 一份只有一個，在第一行那句話下面。`##` 給由來、四塊與大題，底下的條文與小題用 `###`、`####` 分層，不用到 `#####`。一塊搬成自己的檔（main.md、main-detail.md、支線的檔）時，那個檔的 `#` 寫「<名>：<塊或那條支線>」，條從 `##` 起；分了大題的檔，大題 `##`、條 `###`（見 [structure.md](structure.md) 的「大題」）。一條底下還要分，用下一層子標題。
-- 條文不編「1. 2. 3.」：一條一個標題，標題頂多帶「一、二、」，底下可以再分子標題。段內寫一般段落或 `-` 清單，清單也不用 `1.`。
-- 提到別處的某一條，寫它的標題名，不寫「第N條」，也不帶「一、二、」。
-- 用 markdown 本身的格式排版：標題、清單、表格、程式碼區塊、引用區塊。不自己發明編號或縮排格式，例如四格縮排的純文字條文塊。
-- 表格只用在對照：每列同樣幾欄、要橫著比。只有一欄要講的寫成清單。
-- 指令、路徑樹、檔案內容的例子放程式碼區塊；檔名、指令、鍵名在句子裡用 `` ` `` 包起來。
-- 一段一件事，三四句內。
+- Why: only in readme.md, optional. Why the spec exists and what it solves, in two or three sentences. Present tense; no "originally", "later", "changed to", "used to", "previously", no dates, names of people, or paragraph numbers. Follow the order: try not to mention specs that come later.
+- Terms used: which terms are defined in which spec, and what X stands for; optional. One paragraph before the first rule of the file, not its own section or part of the intro. While the whole spec is in readme.md, it goes under `## Main`.
+- One `#` per file, right below the first-line sentence. `##` is for why, the four blocks, and topics; rules and subtopics under them use `###` and `####`; never `#####`. When a block moves to its own file (main.md, main-detail.md, a branch file), that file's `#` reads "<name>: <block or that branch>" and rules start at `##`; in a file with topics, topics are `##` and rules `###` (see "Topics" in [structure.md](structure.md)). To split a rule further, use the next subheading level.
+- Rules are not numbered "1. 2. 3.": one heading per rule. A heading may start with `(1)`, `(2)`, …, but no other numbering; it can have subheadings under it. Inside a section, write plain paragraphs or `-` lists; lists do not use `1.` either.
+- To mention a rule elsewhere, write its heading text. Do not write "rule N", and do not include the `(1)`, `(2)` prefix.
+- Use markdown's own formatting: headings, lists, tables, code blocks, block quotes. Do not invent numbering or indentation formats, such as plain-text rule blocks indented four spaces.
+- Use tables only for comparison: every row has the same columns and is read across. When only one column has something to say, write a list.
+- Examples of commands, path trees, and file contents go in code blocks; file names, commands, and key names inside a sentence go in `` ` ``.
+- One thing per paragraph, within three or four sentences.
 
-## 連結
+## Links
 
-- 只連三種：同一夾的檔（`structure.md`）、上一層（`../readme.md`）、下一層（`<子夾>/readme.md`）。
-- 不一次跳兩層以上：`../../…`、`../<別的夾>/…`、`<子夾>/<孫夾>/…` 都不連。
-- 提到別的規範寫名字、不上連結，格式 `aos規範/<路徑>`；盡量只寫排在你前面的規範（見 [readme.md](readme.md) 的「先後順序」）。例：agent/goal 裡提到 kernel，寫 `aos規範/proc/kernel`。
-- 提到規範以外的東西寫 repo 裡的路徑、不上連結，例 `proto9/iface`。
-- 不放「上一份」「下一份」導航。標題下那行 ← 只指往上一層：夾裡的檔指同夾的 readme.md，readme.md 指上一層的入口。
+- Link only to three kinds of files: files in the same folder (`structure.md`), one level up (`../readme.md`), or one level down (`<subfolder>/readme.md`).
+- Never jump two levels or more: no `../../…`, `../<other folder>/…`, or `<subfolder>/<grandchild folder>/…`.
+- To mention another spec, write its name without a link, in the form `aos-spec/<path>`; where possible, mention only specs that come before yours (see "Order" in [readme.md](readme.md)). Example: agent/goal mentioning kernel writes `aos-spec/proc/kernel`.
+- To mention something outside the specs, write its path in the repo without a link, e.g. `proto9/iface`.
+- No "previous" or "next" navigation. The ← line under the heading only points one level up: a file in a folder points to that folder's readme.md; a readme.md points to the entry one level up.
 
-## 用詞
+## Word choice
 
-- kernel、daemon 照實叫，不拿比喻當名字。
-- handle 寫「遙控器」。
-- 寫「編譯」「重新編譯」，不寫「生成」「重生」；寫「靜態連結」「動態連結」，不寫「抄」「借」。
-- 程式裡的識別字（變數名、檔名、鍵名）照原樣寫。
+- Call kernel and daemon by their real names; do not use metaphors as names.
+- Write handle as "handle"; do not swap in another name for it.
+- Write "compile" and "recompile", not "generate" or "regenerate"; write "static linking" and "dynamic linking", not "copy" or "borrow".
+- Identifiers in programs (variable names, file names, key names) are written as they are.

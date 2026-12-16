@@ -1,112 +1,112 @@
-這份是請求規範的主線：請求是什麼、發請求的兩種方式、在哪收請求由各領域寫、返回碼與框、請求過去的只有 argv 與 stdin、不替人挑邊、附的程式是包裝。
+This file contains main of the request spec: what a request is, two ways to send a request, each domain says where it accepts requests, exit codes and frames, only argv and stdin go with a request, no falling back between run and request, and the bundled program is a wrapper.
 
-# req：主線
+# req: main
 
 ← [req](readme.md)
 
-物件、unix 路徑、meta 與 `"mapping"`、exec 見 aos規範/base。
+Object, unix path, meta and `"mapping"`, exec: see aos-spec/base.
 
-## 請求是什麼
+## What a request is
 
-一次請求＝根基＋argv＋stdin，得到回覆與返回碼。
+One request = endpoint + argv + stdin, giving a reply and an exit code.
 
-- 根基：一個物件（unix 路徑），是請求的入口。
-- argv：要執行的函數。先放子領域、子指令，之後是參數與修正。參數與修正是同一種東西（例如 `--xxx yyy`），寫法、順序與規則以 python 的 argparse 為準。
-- stdin：真正的輸入。
-- 回覆：真正的輸出，分 stdout、stderr 兩種框；返回碼也走這裡（見「返回碼與框」）。
+- endpoint: an object (a unix path), the entry point for the request.
+- argv: the function to run. Subdomains and subcommands come first, then arguments and modifiers. Arguments and modifiers are the same kind of thing (for example `--xxx yyy`); their spelling, order, and rules follow python's argparse.
+- stdin: the actual input.
+- reply: the actual output, in two kinds of frames, stdout and stderr; the exit code also comes this way (see "Exit codes and frames").
 
-記法：各規範寫 `X a b c`，就是對根基 X 發請求，argv 是 `a b c`。要跑（exec）的那幾處，在那一條寫明是跑。
+Notation: when a spec writes `X a b c`, it means sending a request to endpoint X with argv `a b c`. When something is run (exec) instead, the rule says so.
 
-## 發請求的兩種方式
+## Two ways to send a request
 
-N 是根基。發請求有 sock 與讀寫分開兩種方式。
+N is the endpoint. There are two ways to send a request: sock, and separate write and read.
 
 ### sock
 
-- N 是檔案：N 本身就是 sock。
-- N 是資料夾：先看 N 的 meta 的 `"mapping"` 有沒有 `".sock"`（meta 與 `"mapping"` 見 aos規範/base 的「檔名與找法」）。指到的是 sock 就用它；沒指，或指到的不是 sock，用 `N/.sock`。
+- If N is a file, N itself is the sock.
+- If N is a folder, first check whether `"mapping"` in N's meta has `".sock"` (meta and `"mapping"`: see "File names and lookup" in aos-spec/base). If what it points to is a sock, use that; if it points nowhere, or to something that is not a sock, use `N/.sock`.
 
-連上後，第一行寫 argv（用空白分隔），之後才是 stdin。回覆從同一條連線讀。
+After connecting, write argv on the first line (separated by spaces), then stdin. Read the reply from the same connection.
 
-### 讀寫分開
+### Separate write and read
 
-往 `N/.in` 寫，內容的格式同 sock；回覆從 `N/.out` 讀。回覆的框與收尾寫在 `.out`（見「返回碼與框」）。
+Write to `N/.in`, in the same format as for sock; read the reply from `N/.out`. The reply's frames, including the end frame, are written to `.out` (see "Exit codes and frames").
 
-根基就是檔案 X 本身時，X 自己是 sock，沒辦法分開讀寫。
+When the endpoint is file X itself, X is the sock, and write and read cannot be separated.
 
-### 另一種寫法
+### Alternative spelling
 
-- `N.sock` 與 `N/.sock` 相同。
-- `N.in`、`N.out` 與 `N/.in`、`N/.out` 相同。
+- `N.sock` is the same as `N/.sock`.
+- `N.in`, `N.out` are the same as `N/.in`, `N/.out`.
 
-### 兩種都有時
+### When both exist
 
-`.sock` 與 `.in`／`.out` 都有時，用 `.sock`。
+When both `.sock` and `.in` / `.out` exist, use `.sock`.
 
-### 收拾
+### Cleanup
 
-開了 `.sock`、`.in`／`.out` 等人來發請求的，是收請求的那一方。它自己正常停下來時，要把自己開的這些拿掉。
+Whoever opens `.sock`, `.in` / `.out`, and so on and waits for requests is the accepting side. When it stops normally, it removes what it opened.
 
-### 連不上
+### Cannot connect
 
-連的人連不上（sock 拒絕連線），就當它沒在跑。`.in`／`.out` 沒人接時，自行處理（見「請求過去的只有 argv 與 stdin」）。
+When the caller cannot connect (the sock refuses the connection), treat the other side as not running. When no one accepts requests on `.in` / `.out`, handle it yourself (see "Only argv and stdin go with a request").
 
-## 在哪收請求由各領域寫
+## Each domain says where it accepts requests
 
-一個根基在哪幾個路徑收請求、各收什麼 argv，由各領域的規範寫。
+Each domain's spec defines the paths on which an endpoint accepts requests and the argv each path accepts.
 
-## 返回碼與框
+## Exit codes and frames
 
-返回碼：原則上 0 表示一切正常，其他值怎麼用都可以。
+Exit code: as a rule, 0 means everything is fine; other values may be used in any way.
 
-回覆一框一框送。每一框先是一行框頭（ASCII，換行結束），有資料的接著是資料：
+The reply is sent frame by frame. Each frame starts with a one-line frame header (ASCII, ending with a newline), followed by data when there is any:
 
-| 框頭 | 意思 |
+| Frame header | Meaning |
 |---|---|
-| `o <n>` | 後面 n 個 byte 是 stdout 的一段 |
-| `e <n>` | 後面 n 個 byte 是 stderr 的一段 |
-| `x <N>` | 收尾。N 是這次請求的返回碼（0 到 255） |
+| `o <n>` | The next n bytes are a piece of stdout |
+| `e <n>` | The next n bytes are a piece of stderr |
+| `x <N>` | End frame. N is the exit code of this request (0 to 255) |
 
-收尾一定是最後一框，送完就關。
+The end frame is always the last frame; close the connection after sending it.
 
-### 發起端怎麼收
+### How the caller receives
 
-`o` 的資料照原樣當輸出，`e` 的當錯誤輸出（自己分不開兩條時，接在一起也可以），收尾的 N 當返回碼。
+Use the data from `o` unchanged as output, the data from `e` as error output (if the caller cannot keep the two apart, joining them is fine), and the N of the end frame as the exit code.
 
-### 回覆不完整
+### Incomplete reply
 
-下面三種算失敗：
+These three cases count as failures:
 
-- 沒收到收尾就結束：對方當掉、回到一半斷線、對方沒照這條做。
-- 框頭讀不懂。
-- 收尾後面還有東西。
+- The reply ends without an end frame: the other side crashed, the connection broke halfway, or the other side does not follow this rule.
+- A frame header cannot be read.
+- Something comes after the end frame.
 
-發起端自己給返回碼 125，已經收到的照樣交出去，另起一行用英文說明回覆不完整、請人去看對方的 log。
+The caller supplies exit code 125, passes on what it has received, and explains on a new line in English that the reply is incomplete, asking the reader to look at the other side's log.
 
-### .in／.out 的框
+### Frames over .in and .out
 
-同樣的框寫在 `.out`，寫完收尾才關 `.out`。
+The same frames are written to `.out`; close `.out` only after writing the end frame.
 
-### 跑與讀檔沒有框
+### Running and reading files have no frames
 
-跑（見 aos規範/base 的「exec」）與讀檔不是請求，沒有框，也沒有收尾。
+Running (see "exec" in aos-spec/base) and reading a file are not requests; they have no frames and no end frame.
 
-## 請求過去的只有 argv 與 stdin
+## Only argv and stdin go with a request
 
-請求過去的只有 argv 與 stdin。下面幾件事 aos 不管，一律採最簡預設。要不同行為的，自己支援並說明。
+Only argv and stdin go with a request. aos does not cover the things below; each uses the simplest default. Whoever wants different behavior supports it and says so.
 
-- 回覆分 `o`、`e` 兩種框：哪些放 `e` 由對方定，全放 `o` 也可以。
-- env 過不去：對方用對方的 env。
-- 路徑同理，cwd 是對方的。
-- `.in` 何時結束、多個來源同時寫入或讀取：自行處理。
+- The reply has two kinds of frames, `o` and `e`: what goes in `e` is up to the other side; putting everything in `o` is fine.
+- env is not sent: the other side uses its own env.
+- Likewise for paths: cwd is the other side's.
+- When the input written to `.in` counts as ended, and what happens when several sources write or read at the same time: handle these yourself.
 
-## 不替人挑邊
+## No falling back between run and request
 
-跑與請求兩樣不互相頂替（同 aos規範/base 的「七個以外不算操作」）。請求連不上就是失敗，不會改成跑；跑不起來也不會改成請求。
+Running and requesting do not stand in for each other (as in "Nothing else is an operation" in aos-spec/base). If a request cannot connect, it fails; it does not turn into running. If running fails to start, it does not turn into a request.
 
-## 附的程式是包裝
+## The bundled program is a wrapper
 
-收請求的 proc（kernel、agent），功能的本體是請求。它附給別人跑的程式是方便用的包裝：底下仍是發請求，只多做「一定要在叫的人這邊做」的那一步。
+For a proc that accepts requests (kernel, agent), the actual function is the request. The program it bundles for others to run is a wrapper for convenience: it still sends a request and only adds the one step that must be done on the caller's side.
 
-- 範圍只到跑著的 kernel、agent。還沒跑的定義、工具、hook 本來就是程式，沒有 sock 可包，不算這條說的包裝。
-- 寄信不在這條的範圍，照 aos規範/agent/mail。
+- This applies only to running kernels and agents. Definitions not yet running, tools, and hooks are programs to begin with; they have no sock to wrap, so they are not the wrappers this rule means.
+- Sending mail is outside the scope of this rule; it follows aos-spec/agent/mail.

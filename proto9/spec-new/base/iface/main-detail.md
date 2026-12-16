@@ -1,64 +1,64 @@
-這份是介面通用規範的細項：「比佈局」的邊角；每一節的標題就是主線那一條的標題。
+This file contains the details of the interface spec: edge cases of "Comparing layouts"; each section uses the corresponding rule's heading from main.
 
-# iface：細項
+# iface: details
 
 ← [iface](readme.md)
 
-## 比佈局
+## Comparing layouts
 
-比佈局用的詞寫在 iface 領域的 meta 裡，`.aosm` 照舊只指路。
+Layout comparison settings go in the iface domain's meta; `.aosm` still only points.
 
-### 怎麼指到 meta
+### How to point to the meta
 
-- 介面夾 A 每一層資料夾自己的 `.aosm` 可以寫 `"meta": {"iface": "<路徑>"}`，指到這一層用的 iface 領域的 meta。
-- `"meta"` 寫成字串，是只指這一夾自己的 meta（見 aos規範/base 的「.aosm 的 "meta"」），等於沒指 iface，不算寫錯。
-- 這是 aos規範/base 的「.aosm 的 "meta"」的物件寫法：鍵是領域名、路徑怎麼算、只管那一層不往下傳，都照那一條。這份只看 `"iface"`。
-- 這份 meta 照 aos規範/base 的「領域的 meta」。目前認一個鍵 `"layout"`（物件），收下面的詞；iface 領域以後別的設定也放這份 meta。
-- 指到的 meta 就在這一層裡（跟這份 `.aosm` 同一個資料夾）時，它不算這一層的成員：同 `.aosm`，不算對 target 的要求，不照前四條判。
-- iface 領域的 meta 沒有預設：沒指就是沒有，這一層的 `meta.json` 照舊是成員、照舊要比。
-- 沒指 meta、或 meta 裡沒寫 `"layout"` 的那一層照舊：A 有的 target 要有，A 沒有的不管。
+- Each folder level of interface folder A can write `"meta": {"iface": "<path>"}` in its own `.aosm`, pointing to the iface domain's meta for this level.
+- `"meta"` written as a string points only to this folder's own meta (see "The meta key in .aosm" in aos-spec/base); it is the same as not pointing to iface, and is not an error.
+- This uses the object form of "The meta key in .aosm" in aos-spec/base: keys are domain names; path resolution and coverage of only that level, without passing down, follow that rule. This spec looks only at `"iface"`.
+- This meta follows "A domain's meta" in aos-spec/base. For now it accepts one key, `"layout"` (an object), holding the settings below; other settings of the iface domain will also go in this meta.
+- When the referenced meta is at this level (in the same folder as this `.aosm`), it is not a member of this level: like `.aosm`, it is not a requirement on target and is not judged by the first four rules.
+- The iface domain's meta has no default: if nothing points to it, there is none, and this level's `meta.json` is still a member and is still compared.
+- A level with no referenced meta, or whose meta has no `"layout"`, works as before: what A has, target must have; what A does not have does not matter.
 
-### layout 的鍵
+### The keys of layout
 
-`"layout"` 認五個鍵。名單裡寫的都是 target 那邊的名字（A 的 `.aosmi` 對到 `".aosm"`）。
+`"layout"` accepts five keys. Names in the lists are names on the target side (A's `.aosmi` maps to `".aosm"`).
 
-必須有、可以缺：
+Required and optional entries:
 
-- `"all_optional": true／false`：A 這一層有、又沒列在 `"optional"`、`"required"`、`"callable"` 的格，target 可不可以缺。不寫或 false：都要有（同沒寫 `"layout"`）。true：都可以缺；有，就照 A 的那一格判。
-- `"optional": [名字…]`：列到的，target 可以缺；有，就照 A 的那一格判。
-- `"required": [名字…]`：列到的，target 要有；照 A 的那一格判。
-- 兩張名單不管 `"all_optional"` 是 true 還是 false 都能寫；寫的是例外還是重述一次，都照名單。
-- 名單可以點 A 這層沒有的名字：optional＝准有，required＝要有；是檔是夾都行，裡面不管。所以介面夾放不進去的名字（`.exec`、`.iface`）、檔或夾都行的名字都點得到。
-- 同一個名字同時在 `"optional"` 與 `"required"`，算介面寫錯。
+- `"all_optional": true / false`: whether target may be missing entries that A has at this level and that are not listed in `"optional"`, `"required"`, or `"callable"`. If absent or false, all must be there (same as having no `"layout"`). If true, all may be missing; when present, each is judged by A's entry.
+- `"optional": [names…]`: the listed entries may be missing in target; when present, they are judged by A's entry.
+- `"required": [names…]`: the listed entries must be in target and are judged by A's entry.
+- Both lists can be written whether `"all_optional"` is true or false; the lists apply whether they state exceptions or repeat its setting.
+- A list can include names that A does not have at this level: optional means allowed; required means it must be there. Either a file or a folder is accepted, without checking its contents. This allows names that cannot be put in an interface folder (`.exec`, `.iface`) and names that may be either a file or a folder.
+- The same name in both `"optional"` and `"required"` is an interface error.
 
-`"others": true／false／"<介面路徑>"`：沒被點到的成員。
+`"others": true / false / "<interface path>"`: unnamed members.
 
-- 沒寫或 true：不管。false：不准有。介面路徑：每一個都要合那個介面（照這五條判 `target/<成員>`）。
-- 被點到＝A 這一層有同名的格，或列在 `"optional"`、`"required"`、`"callable"`。target 的 `.aosm` 永遠不算。
-- 介面路徑：絕對路徑照用；`$AOS_HOME/` 開頭換成 `AOS_HOME` 的值；其餘從這份 meta 所在的資料夾算。
+- If absent or true, they are not checked. If false, they are not allowed. If an interface path is given, each must match that interface (judge `target/<member>` by these five rules).
+- Named means A has an entry of the same name at this level, or the name is listed in `"optional"`, `"required"`, or `"callable"`. target's `.aosm` never counts.
+- Interface path: absolute paths are used as they are; a path starting with `$AOS_HOME/` has that part replaced by the value of `AOS_HOME`; anything else is relative to the folder containing this meta.
 
-`"callable": [名字…]`：要跑得動。列到的名字 target 要有（除非也列在 `"optional"`），而且是下面其中一種：
+`"callable": [names…]`: entries that must be runnable. Each listed name must be in target (unless it is also listed in `"optional"`), and must be one of:
 
-- 可執行檔。
-- 資料夾，裡面有可執行的 `.exec`。
+- An executable file.
+- A folder with an executable `.exec` in it.
 
-另外：
+Also:
 
-- 只看型態與執行權，不執行；只能讀的普通檔不算。
-- `"."` 是 target 這一夾自己。讓它跑得動的那個名字（`.exec`）算被點到。
-- A 這一層也有那一格時，兩邊都要過。
-- 「真的叫一次看看」目前不認。
-- 別的規範可以替 `"callable"` 多認別的形狀，上面兩種不是全部。
+- Only type and execute permission are checked; nothing is run. An ordinary file that can only be read does not count.
+- `"."` is target's own folder. The name that makes it runnable (`.exec`) counts as named.
+- When A also has an entry of that name at this level, the target entry must pass both: this check and the judgment by A's entry.
+- "Actually calling it once to see" is not accepted for now.
+- Other specs may make `"callable"` accept other shapes; the two above are not exhaustive.
 
-### 判的順序
+### Order of checks
 
-- 先判完這一層缺的、種類不對的、不准有的、跑不動的，全部列出；都沒有，才跑檢查程式與 `"others"` 的介面。
-- 帶入口的資料夾只跑入口，它指的 meta 不生效，提醒一行。
-- 只讀介面這邊的 `.aosm` 與 meta；target 的 `.aosm` 寫什麼都不影響判斷。
+- First check for everything missing, of the wrong kind, not allowed, or not runnable at this level, and list all such problems. Only if there are none, run the checkers and the `"others"` interface.
+- For a folder with an entry, only the entry runs; the meta it points to has no effect, and a one-line note is given.
+- Only `.aosm` and meta on the interface side are read; whatever target's `.aosm` says does not affect the judgment.
 
-### 不合與寫錯
+### Mismatches and interface errors
 
-不合的原因一行一個：
+Reasons for a mismatch, one per line:
 
 ```
 T/x: missing
@@ -66,11 +66,11 @@ T/x: not allowed (not in the interface)
 T/x: not callable (want an executable file, or a folder with .exec)
 ```
 
-介面寫錯，答 `error:`、返回碼 2：
+For an interface error, answer `error:` and exit with code 2:
 
-- 介面這邊的 `.aosm` 不是 JSON 物件；`"meta"` 是空字串、不是字串也不是物件，或 `"iface"` 不是字串。
-- meta 不在、不是普通檔、不是 JSON 物件，或有不認得的鍵；`"layout"` 不是物件，或有不認得的鍵；`"all_optional"` 不是 true、false。
-- 名單不是字串陣列、名字空的、含 `/`、是 `..`、同一張裡重複；同一個名字在 `"optional"` 與 `"required"`；`"."` 寫在 `"optional"` 或 `"required"`。
-- `"others"` 不是 true、false、字串；介面路徑不在。
+- `.aosm` on the interface side is not a JSON object; `"meta"` is an empty string, neither a string nor an object, or `"iface"` is not a string.
+- The meta is absent, is not an ordinary file, is not a JSON object, or has an unknown key; `"layout"` is not an object or has an unknown key; `"all_optional"` is not true or false.
+- A list is not an array of strings, or a name is empty, contains `/`, is `..`, or repeats within one list; the same name is in both `"optional"` and `"required"`; `"."` is written in `"optional"` or `"required"`.
+- `"others"` is not true, false, or a string; the interface path does not exist.
 
-`.aosm` 裡會改變判斷結果的，只有 `"meta"` 底下的 `"iface"`；其他鍵照舊只讀、只列。
+The only thing in `.aosm` that changes the result is `"iface"` under `"meta"`; other keys are still only read and listed.

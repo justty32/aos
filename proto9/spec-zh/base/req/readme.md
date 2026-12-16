@@ -1,0 +1,20 @@
+這份是 aos 請求規範：對一個有行程在接的物件（`.sock`、`.in`／`.out`）寫 argv 與 stdin，讀回覆與返回碼。
+
+# req：請求規範
+
+← [base](../readme.md)
+
+一次請求＝根基＋argv＋stdin，得到回覆與返回碼。根基是一個物件，有行程在它的 `.sock`（或 `.in`／`.out`）上接。回覆一框一框送，最後一框是收尾，帶返回碼。
+
+發請求的、收請求的、轉發請求的程式都要讀。
+
+## 夾裡有什麼
+
+| 組 | 名字 | 是什麼 |
+|---|---|---|
+| 主線 | [main.md](main.md) | 請求是什麼、發請求的兩種方式、在哪收請求由各領域寫、返回碼與框、請求過去的只有 argv 與 stdin、不替人挑邊、附的程式是包裝 |
+| 細項 | [main-detail.md](main-detail.md) | 主線兩條的邊角：第一行的引號、收拾、框頭的寫法、轉發、回覆不完整時那行英文 |
+| 支線 | [callable.md](callable.md) | 介面的 `"callable"` 名單也認收請求 |
+| 支線 | [top.md](top.md) | 根基的頂層建議只放哪些名字；檢查的程式 layout-check |
+
+會跑的：沒有。發請求的實作在夾外，是 `proto9/aos/` 的 aos 指令；layout-check 在 `proto9/experiments/agent-1207/layout-check`。

@@ -1,33 +1,33 @@
-這份是 aos kernel 規範：kernel 起 proc、收掉 proc、把現成的 proc 納進來管，記著底下每一隻，停了能再起。
+This file is the aos kernel spec: the kernel starts procs, kills procs, takes existing procs under its management, keeps track of every proc under it, and can start them again after they stop.
 
-# kernel：kernel 規範
+# kernel: kernel spec
 
 ← [proc](../readme.md)
 
-kernel 的領域名是 `kernel`，它是 aos規範/proc 說的「起它的那一方」。`exec` 起一隻 proc，`kill` 收掉；`add`、`rm` 把現成的 proc 納入、移出管理；`ls` 列出；`procs` 把請求轉給底下的 proc。底下每一隻的本體在 `X/kernel/procs/<proc id>`。
+The kernel's domain name is `kernel`; it serves as "what starts it" in aos-spec/proc. `exec` starts a proc and `kill` kills one; `add` and `rm` take an existing proc into and out of management; `ls` lists procs; `procs` passes requests on to the procs under it. The instance of each proc under it is at `X/kernel/procs/<proc id>`.
 
-exec 起的 proc 停了之後還留著，可以 `start` 再起。kernel 自己停時把還在跑的收掉，再起時叫醒。kernel 也可以起在另一個 kernel 底下。
+A proc started by exec stays after it stops and can be started again with `start`. When the kernel itself stops, it kills those still running, and wakes them when it starts again. A kernel can also be started under another kernel.
 
-做 kernel 的人，與要請 kernel 起、收、列 proc 的人要讀。
+Read this if you build a kernel or ask one to start, kill, or list procs.
 
-## 由來
+## Why
 
-aos規範/proc 把一隻 proc 怎麼起、怎麼收掉、停了怎麼再起，留給起它的那一方的規範寫。kernel 就是一種起它的那一方，這份寫它：用同一組請求起、收、列 proc，記著底下每一隻，停了能再起。
+aos-spec/proc leaves how a proc is started, killed, and started again after a stop to the spec of what starts it. The kernel is one kind of what starts it, and this spec describes it: start, kill, and list procs with one set of requests, keep track of every proc under it, and start them again after they stop.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | 收請求、exec 與 kill（含 target 一起來就結束、`AOS_KERNEL`、只收絕對路徑）、共通的規矩、`add`、`rm`、`ls`、`procs`、本體放哪 |
-| 主線 | [main-restart.md](main-restart.md) | 停了再起：名單與狀態（停了之後留著什麼、狀態、`ls -l`）、再起（`start`、`sleep`、`wake`、kernel 停時與再起時）、收拾（proc 結束時）、多層 kernel（kernel 底下的 kernel） |
-| 細項 | [main-detail.md](main-detail.md) | 主線兩個檔幾條的邊角 |
-| 支線 | [exec.md](exec.md) | exec 的旗標：`--cwd`、`--name`、`--env` |
-| 支線 | [log.md](log.md) | log：預設不寫、`exec --log`、起之前開檔、kernel 自己的 log |
-| 支線 | [rename.md](rename.md) | `rename`：替底下一隻 proc 改 proc id |
-| 支線 | [registry.md](registry.md) | 名單存檔的開關：`X/kernel/conf.json` |
-| 支線 | [ls.md](ls.md) | `ls` 分頁（`-c`、`-p`）與 `-j` |
-| 支線 | [askernel.md](askernel.md) | as-kernel：X 這一級多帶一個 kernel 領域，帶了的 agent 也是 kernel |
+| Main | [main.md](main.md) | Accepting requests, exec and kill (including target exits right after start, `AOS_KERNEL`, only absolute paths), common rules, `add`, `rm`, `ls`, `procs`, where instances live |
+| Main | [main-restart.md](main-restart.md) | Starting again after a stop: registry list and state (what is kept after stopping, state, `ls -l`), starting again (`start`, `sleep`, `wake`, when the kernel stops and starts again), cleanup (when a proc ends), nested kernels (a kernel under a kernel) |
+| Details | [main-detail.md](main-detail.md) | Edge cases of some rules in the two main files |
+| Branch | [exec.md](exec.md) | exec flags: `--cwd`, `--name`, `--env` |
+| Branch | [log.md](log.md) | log: none by default, `exec --log`, opening the file before start, the kernel's own log |
+| Branch | [rename.md](rename.md) | `rename`: change the proc id of a proc under it |
+| Branch | [registry.md](registry.md) | Switch for saving the registry list: `X/kernel/conf.json` |
+| Branch | [ls.md](ls.md) | `ls` paging (`-c`, `-p`) and `-j` |
+| Branch | [askernel.md](askernel.md) | as-kernel: level X carries one more domain, kernel; an agent that carries it is also a kernel |
 
-六條支線的細項都在各自的檔尾。
+The details of all six branches are at the end of their own files.
 
-會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 kernel。
+Runnable files: none. The implementation is outside the folder: the kernel of `proto9/experiments/agent-1207`.

@@ -1,68 +1,68 @@
-這份是擴充通用規範的細項：主線幾條的邊角；每一節的標題就是主線那一條的標題。
+This file contains the details of the extension spec: edge cases of several rules in main; each section uses the corresponding rule's heading from main.
 
-# ext：細項
+# ext: details
 
 ← [ext](readme.md)
 
-## 當場帶上：add
+## Add now: add
 
-已經帶了的再 `add`：返回碼 0，不做事。
+`add` on something already carried returns exit code 0 and does nothing.
 
-本體裡那一級的 `meta.json` 被改壞時（見「本體裡的清單」）：不覆寫它，`add` 只在這次有效，停了就沒了。
+When that level's `meta.json` in the instance is broken (see "The list in the instance"), it is not overwritten; `add` applies only to this run, and its effect is lost after a stop.
 
-## 當場拿掉：rm
+## Remove now: rm
 
-返回碼：
+Exit codes:
 
-- 拿掉了：0。
-- 這一級認得、現在沒帶的：也是 0，不做事，同 `add` 已經帶了的。
-- 這一級不認得的名字：非 0。
+- Removed: 0.
+- A name this level knows but does not currently carry: also 0; do nothing, like `add` on something already carried.
+- A name this level does not know: non-zero.
 
-三種都在 stdout 印一行英文。
+All three cases print one English line on stdout.
 
-另外：
+Also:
 
-- 不查還有誰需要它。拿掉之後，需要它的照沒帶它的走。可以在 stdout 多說一句誰還需要它，返回碼照樣 0。
-- 拿掉的可以再 `add` 回來。回來時是什麼樣子照那一級的規範；沒寫的，就跟第一次帶上一樣。
-- 本體裡那一級的 `meta.json` 被改壞時（見「本體裡的清單」）：不覆寫它，`rm` 只在這次有效。
+- It does not check who else needs it. After removal, whatever needs it continues as if it were not carried. stdout may add a sentence on who still needs it; the exit code remains 0.
+- What was removed can be added back with `add`. Its behavior when added back follows that level's spec; if unspecified, it behaves as it did the first time it was added.
+- When that level's `meta.json` in the instance is broken (see "The list in the instance"), it is not overwritten; `rm` applies only to this run.
 
-## 原始碼夾裡怎麼寫
+## What to write in the source folder
 
-那一級的 meta 是哪一份：
+Which meta a level uses:
 
-| 那一級的 `.aosm` | meta 是哪一份 |
+| That level's `.aosm` | Which meta |
 |---|---|
-| 沒有 `.aosm`，或 `.aosm` 裡沒有 `"meta"`（含 `{}`） | 那一級夾裡的 `meta.json` |
-| `"meta"` 是字串，或物件裡有 `"."` 那一格 | 它指的那個檔。路徑照 aos規範/base 的「.aosm 的 "meta"」算：絕對路徑照用，`$AOS_HOME/` 開頭換成 `AOS_HOME` 的值，其餘從這份 `.aosm` 所在的夾算 |
-| `"meta"` 是物件、沒有 `"."` 那一格 | 這一級算沒寫，照預設的 `meta.json`。目前物件裡沒有管 `ext` 的那一格 |
-| `"meta"` 是空字串、不是字串也不是物件（數字、null…），或 `"."` 那一格是空字串、不是字串 | 算寫錯：這一級什麼都不帶，並警告 |
-| `.aosm` 讀不成 JSON 物件 | 警告一行，照預設的 `meta.json` |
+| No `.aosm`, or no `"meta"` in `.aosm` (including `{}`) | `meta.json` in that level's folder |
+| `"meta"` is a string, or the object has a `"."` entry | The file it points to. Resolve the path per "The meta key in .aosm" in aos-spec/base: absolute paths are used as they are; a path starting with `$AOS_HOME/` has that part replaced by the value of `AOS_HOME`; anything else is relative to the folder containing this `.aosm` |
+| `"meta"` is an object with no `"."` entry | This level counts as not written; the default `meta.json` is used. For now the object has no entry for `ext` |
+| `"meta"` is an empty string, neither a string nor an object (a number, null…), or the `"."` entry is an empty string or not a string | An error: this level carries nothing, with a warning |
+| `.aosm` cannot be read as a JSON object | A one-line warning; the default `meta.json` is used |
 
-meta 不在或寫錯時：
+When the meta is absent or invalid:
 
-- 預設的 `meta.json` 不在：這一級什麼都不帶，不警告。
-- `"meta"` 指到的檔不在：這一級什麼都不帶，不退回去讀 `meta.json`。
-- meta 讀不成 JSON 物件，或 `"ext"` 不是一串名字：這一級什麼都不帶，並警告。
+- If the default `meta.json` is absent, this level carries nothing, with no warning.
+- If the file `"meta"` points to is absent, this level carries nothing; it does not fall back to reading `meta.json`.
+- If the meta cannot be read as a JSON object, or `"ext"` is not a list of names, this level carries nothing, with a warning.
 
-## 本體裡的清單
+## The list in the instance
 
-`"ext-original"`：第一次起來時，從原始碼夾那份抄進來（「從原始碼夾那份抄」這半句是暫定的）。那邊的鍵照舊叫 `"ext"`。本體裡還沒有這份 `meta.json`，就是第一次起來。
+`"ext-original"`: on the first start, it is copied from the list in the source folder (only this part, copying from the source folder, is provisional). The key there is still called `"ext"`. If the instance has no `meta.json` yet, it is the first start.
 
-檔裡別的鍵（例如 aos規範/base「檔名與找法」的 `"mapping"`）不歸這份管，寫檔時照留。
+Other keys in the file (for example `"mapping"` from "File names and lookup" in aos-spec/base) are outside this spec's scope; they are kept when the file is written.
 
-起來時本體裡那一級的 `meta.json` 被改壞（讀不成）：
+When that level's `meta.json` in the instance is broken (cannot be read) on start:
 
-- 不覆寫它。
-- 這次照原始碼夾那一級的清單跑（見「原始碼夾裡怎麼寫」），並警告。
-- 這時 `add`、`rm` 只在這次有效，停了就沒了。
+- It is not overwritten.
+- This run uses that level's list from the source folder (see "What to write in the source folder"), with a warning.
+- Then `add` and `rm` apply only to this run, and their effects are lost after a stop.
 
-寫檔時四個鍵一致：`"ext"`＝`"ext-original"` 加 `"ext-added"`，減掉 `"ext-deleted"`。
+When writing the file, keep the four keys consistent: `"ext"` = `"ext-original"` plus `"ext-added"`, minus `"ext-deleted"`.
 
-- `add`：把名字記進 `"ext"` 與 `"ext-added"`，當場寫檔。原本就在 `"ext-original"` 裡的只記進 `"ext"`。名字原本在 `"ext-deleted"` 裡的，先從那裡拿掉。
-- `rm`：把名字從 `"ext"` 拿掉，記進 `"ext-deleted"`，當場寫檔。`"ext-original"` 與 `"ext-added"` 不動。
-- 停著時手改 `"ext"`：下次起來照改的帶。另外三個不替他補齊；跟 `"ext"` 對不上時，以 `"ext"` 為準。
+- `add`: record the name in `"ext"` and `"ext-added"`, and write the file at once. A name already in `"ext-original"` is recorded only in `"ext"`. First remove a name from `"ext-deleted"` if it is there.
+- `rm`: remove the name from `"ext"`, record it in `"ext-deleted"`, and write the file at once. Do not change `"ext-original"` or `"ext-added"`.
+- If `"ext"` is edited by hand while stopped, the next start carries what the edit specifies. The other three keys are not updated to match; when they disagree with `"ext"`, `"ext"` decides.
 
-放在本體的哪裡：
+Locations in the instance:
 
-- 那一級在，才有那一級的檔：本體沒有那個領域，就不寫 `X/<領域>/meta.json`。
-- 本體每一級的 meta 就在這個位置，不另寫 `.aosm`，也不看 `.aosm`。預設與用 `.aosm` 指別處，只管原始碼夾。
+- A level's file exists only if that level exists: if the instance does not have that domain, `X/<domain>/meta.json` is not written.
+- Each level's meta in the instance is in exactly this location; no `.aosm` is written for it, and `.aosm` is not read. The default and the option to point elsewhere with `.aosm` apply only to the source folder.

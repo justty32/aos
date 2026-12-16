@@ -1,17 +1,17 @@
-這份是 aos 介面通用規範：拿一個物件 A 描述另一個物件 target 該長什麼樣，並判 target 合不合。
+This file is the aos interface spec: use one object A to describe what another object target should look like, and judge whether target matches.
 
-# iface：介面通用規範
+# iface: the interface spec
 
 ← [base](../readme.md)
 
-A 可以是可執行檔、可讀的檔、可寫的檔或資料夾，照主線的五條依序判；資料夾還可以直接拿佈局去比。寫介面的人與做檢查程式的人要讀。
+A can be an executable file, a readable file, a writable file, or a folder. Apply the five rules in main in order; a folder can also be compared directly by its layout. This spec is for interface authors and checker authors.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | 五條判法：可執行檔、可讀的檔、可寫的檔、有入口的資料夾、比佈局 |
-| 細項 | [main-detail.md](main-detail.md) | 「比佈局」的邊角：怎麼指到 meta、layout 的鍵、判的順序、不合與寫錯 |
-| 子領域 | 介面檢查程式（iface-check） | 照這五條判的檢查程式，另一份規範；還在 `proto9/iface/other/iface/iface-check` |
+| Main | [main.md](main.md) | Five ways to judge: executable file, readable file, writable file, folder with an entry, comparing layouts |
+| Details | [main-detail.md](main-detail.md) | Edge cases of "Comparing layouts": how to point to the meta, the keys of layout, order of checks, mismatches and interface errors |
+| Subdomain | Interface checker (iface-check) | The checker that judges by these five rules, a separate spec; still in `proto9/iface/other/iface/iface-check` |
 
-會跑的：沒有。
+Runnable files: none.

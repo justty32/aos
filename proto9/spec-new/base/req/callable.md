@@ -1,42 +1,42 @@
-這份是請求規範的支線「callable 認收請求」：介面的 `"callable"` 名單除了跑得動，也認收請求的形狀。
+This file covers the branch "callable accepts request takers" of the request spec: besides runnable shapes, the interface's `"callable"` list also accepts shapes that accept requests.
 
-# req：callable 認收請求
+# req: callable accepts request takers
 
 ← [req](readme.md)
 
-`"callable"` 是 aos規範/base/iface「比佈局」裡 `"layout"` 的一個鍵，那邊寫的是跑得動的形狀。這條替它多認收請求的形狀。寫介面的人與做檢查程式的人才要讀這條。
+`"callable"` is a key of `"layout"` in "Comparing layouts" in aos-spec/base/iface; that rule defines the runnable shapes. This branch adds shapes that accept requests. Only interface authors and checker authors need to read it.
 
-A、target、`"layout"` 的 `"optional"`、`"others"` 見 aos規範/base/iface；sock、`.in`、`.out` 見主線「發請求的兩種方式」。
+A, target, and `"optional"` and `"others"` of `"layout"`: see aos-spec/base/iface; sock, `.in`, `.out`: see "Two ways to send a request" in main.
 
-## 收請求的形狀
+## Shapes that accept requests
 
-一個名字是下面其中一種，就算收請求：
+A name counts as accepting requests if it is one of these:
 
-- 它是 sock。
-- 它是資料夾，裡面有 sock 的 `.sock`，或 `.in` 與 `.out`（兩個都是 FIFO）。
-- 它旁邊有 `<名字>.sock`，或 `<名字>.in` 與 `<名字>.out`。
+- A sock.
+- A folder holding a `.sock` that is a sock, or `.in` and `.out` (both FIFOs).
+- A name with `<name>.sock`, or `<name>.in` and `<name>.out`, next to it.
 
-## callable 也認收請求
+## callable also counts shapes that accept requests
 
-`"callable"` 列到的名字，是「收請求的形狀」其中一種也算過。所以 `"callable"` 的意思是「要跑得動或收請求」：列到的名字 target 要有（除非也列在 `"optional"`），而且是下面其中一種：
+A name listed in `"callable"` also passes if it is one of the "Shapes that accept requests". Thus `"callable"` means "runnable or accepts requests": each listed name must be in target (unless it is also listed in `"optional"`), and must be one of:
 
-- aos規範/base/iface 認的跑得動：可執行檔，或裡面有可執行 `.exec` 的資料夾。
-- 「收請求的形狀」其中一種。
+- Runnable as accepted by aos-spec/base/iface: an executable file, or a folder with an executable `.exec` in it.
+- One of the "Shapes that accept requests".
 
-另外：
+Also:
 
-- 只看型態與執行權，不執行、不連線、不寫入；只能讀的普通檔不算。所以 `.sock` 檔還在、程式已經死了，也判成收請求。停的那一方要照主線「發請求的兩種方式」的「收拾」收乾淨。
-- `"."` 是 target 這一夾自己。讓它跑得動或收請求的那幾個名字（`.exec`、`.sock`、`.in`、`.out`、`<名字>.sock`…）都算被點到。
-- A 這一層也有那一格時，兩邊都要過。
-- 「真的叫一次看看」目前不認。
+- Only type and execute permission are checked: nothing is run, connected to, or written. An ordinary file that can only be read does not count. Thus a `.sock` file left behind after its program died is also judged as accepting requests. The side that stops must clean up per "Cleanup" under "Two ways to send a request" in main.
+- `"."` is target's own folder. The names that make it runnable or able to accept requests (`.exec`, `.sock`, `.in`, `.out`, `<name>.sock`…) all count as named.
+- When A also has an entry of that name at this level, the target entry must pass both: this check and the judgment by A's entry.
+- "Actually calling it once to see" is not accepted for now.
 
-## 細項
+## Details
 
-### callable 也認收請求
+### callable also counts shapes that accept requests
 
-判的順序：先判完這一層缺的、種類不對的、不准有的、跑不動也不收請求的，全部列出；都沒有，才跑檢查程式與 `"others"` 的介面。
+Order of checks: first check for everything missing, of the wrong kind, not allowed, or neither runnable nor accepting requests at this level, and list all such problems. Only if there are none, run the checkers and the `"others"` interface.
 
-不合時那一行：
+The line on a mismatch:
 
 ```
 T/x: not callable (want an executable file, or a folder with .exec, .sock, or .in and .out)

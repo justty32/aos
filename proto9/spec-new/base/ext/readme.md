@@ -1,22 +1,22 @@
-這份是 aos 擴充通用規範：一個跑著的東西每一級實際帶了哪些平級領域或擴充，怎麼看、怎麼當場帶上、怎麼拿掉、原始碼夾裡怎麼寫。
+This file is the aos extension spec: which sibling domains or extensions each level of a running thing actually carries; how to see them, add them now, and remove them, and what to write in the source folder.
 
-# ext：擴充通用規範
+# ext: the extension spec
 
 ← [base](../readme.md)
 
-每一級都可以有一個請求 `ext`，管那一級底下帶了什麼：`ls` 列出、`add` 當場帶上、`rm` 當場拿掉。一開始帶哪些，寫在原始碼夾每一級的 meta 裡；跑起來之後，記在本體每一級的 `meta.json`。
+Each level can have an `ext` request covering what that level carries: `ls` lists, `add` adds now, and `rm` removes now. What is carried at the start is written in the meta at each level of the source folder; once running, it is recorded in `meta.json` at each level of the instance.
 
-不是每一級都要有：哪一級要用，由那一級的規範寫明。寫那一級規範的人，與做 `ext` 這個請求的人要讀。
+Not every level needs this request: a level that uses it says so in its spec. This spec is for those writing that level's spec and those implementing the `ext` request.
 
-## 由來
+## Why
 
-跑著的東西帶了哪些領域或擴充，要看得到，要能不重起就帶上或拿掉，停了再起也照樣。這份定下每一級共用的 `ext` 請求，與一開始帶哪些、跑起來之後改了什麼記在哪。
+Which domains or extensions a running thing carries must be visible, must be possible to add and remove without a restart, and must stay the same after a stop and start. This spec defines the `ext` request shared by every level and where to record what is carried at the start and what changes while running.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | `ext` 請求與 `ls`、`add`、`rm`；原始碼夾裡怎麼寫；本體裡的清單；清單是登記 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`add` 與 `rm` 的返回碼、meta 被改壞時、`.aosm` 的 `"meta"` 寫錯時、四個鍵怎麼記 |
+| Main | [main.md](main.md) | The `ext` request with `ls`, `add`, `rm`; what to write in the source folder; the list in the instance; the list is a record |
+| Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: exit codes of `add` and `rm`, when the meta is broken, when the `"meta"` key of `.aosm` is wrong, how the four keys are recorded |
 
-支線：沒有。會跑的：沒有。
+Branches: none. Runnable files: none.

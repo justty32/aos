@@ -1,0 +1,19 @@
+這夾（spec-zh）是規範的中文版：規範怎麼分、怎麼擺、怎麼寫見 spec/；base（與它底下的 iface、req、ext、hook、home）、proc（與它底下的 kernel）已經搬進來，其餘還沒搬。
+
+# spec-zh
+
+← [proto9](../README.md)
+
+版本：0.1.0。整個 spec-new 一個版本，各份規範不寫自己的版號，也不寫需要別份幾版以上。
+
+這夾是中文版；主版是英文的 `proto9/spec-new`，以它為準。
+
+還沒搬的規範仍在 `proto9/iface`。
+
+## 夾裡有什麼
+
+| 檔 | 是什麼 |
+|---|---|
+| [spec/](spec/readme.md) | 這夾裡的規範怎麼分、怎麼擺、怎麼寫：四塊與先後順序、檔名與大小、用字與版面 |
+| [base/](base/readme.md) | 基礎通用規範；底下的子領域依序是 iface、req、ext、hook、home |
+| [proc/](proc/readme.md) | proc 規範：跑著的東西共通要答的呼叫；底下的子領域是 kernel |

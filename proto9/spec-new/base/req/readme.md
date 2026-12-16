@@ -1,20 +1,20 @@
-這份是 aos 請求規範：對一個有行程在接的物件（`.sock`、`.in`／`.out`）寫 argv 與 stdin，讀回覆與返回碼。
+This file is the aos request spec: write argv and stdin to an object whose process accepts them (`.sock`, `.in` / `.out`), then read back the reply and exit code.
 
-# req：請求規範
+# req: the request spec
 
 ← [base](../readme.md)
 
-一次請求＝根基＋argv＋stdin，得到回覆與返回碼。根基是一個物件，有行程在它的 `.sock`（或 `.in`／`.out`）上接。回覆一框一框送，最後一框是收尾，帶返回碼。
+One request = endpoint + argv + stdin, giving a reply and an exit code. The endpoint is an object with a process accepting requests on its `.sock` (or `.in` / `.out`). The reply is sent frame by frame; the last frame is the end frame, carrying the exit code.
 
-發請求的、收請求的、轉發請求的程式都要讀。
+This spec is for programs that send, accept, or forward requests.
 
-## 夾裡有什麼
+## Contents
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | 請求是什麼、發請求的兩種方式、在哪收請求由各領域寫、返回碼與框、請求過去的只有 argv 與 stdin、不替人挑邊、附的程式是包裝 |
-| 細項 | [main-detail.md](main-detail.md) | 主線兩條的邊角：第一行的引號、收拾、框頭的寫法、轉發、回覆不完整時那行英文 |
-| 支線 | [callable.md](callable.md) | 介面的 `"callable"` 名單也認收請求 |
-| 支線 | [top.md](top.md) | 根基的頂層建議只放哪些名字；檢查的程式 layout-check |
+| Main | [main.md](main.md) | What a request is, two ways to send a request, each domain says where it accepts requests, exit codes and frames, only argv and stdin go with a request, no falling back between run and request, the bundled program is a wrapper |
+| Details | [main-detail.md](main-detail.md) | Edge cases of two rules in main: quotes in the first line, cleanup, how frame headers are written, forwarding, the English line on an incomplete reply |
+| Branch | [callable.md](callable.md) | The interface's `"callable"` list also accepts shapes that accept requests |
+| Branch | [top.md](top.md) | Which names the endpoint's top level should hold; the checker layout-check |
 
-會跑的：沒有。發請求的實作在夾外，是 `proto9/aos/` 的 aos 指令；layout-check 在 `proto9/experiments/agent-1207/layout-check`。
+Runnable files: none. The implementation that sends requests is outside the folder, in the aos command in `proto9/aos/`; layout-check is in `proto9/experiments/agent-1207/layout-check`.

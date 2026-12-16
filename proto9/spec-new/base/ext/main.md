@@ -1,87 +1,87 @@
-這份是擴充通用規範的主線：`ext` 請求與 `ls`、`add`、`rm`，一開始帶哪些寫在原始碼夾哪裡，跑起來之後記在本體哪裡。
+This file contains main of the extension spec: the `ext` request with `ls`, `add`, `rm`; where the source folder specifies what is carried at the start; and where the instance records it once running.
 
-# ext：主線
+# ext: main
 
 ← [ext](readme.md)
 
-請求、根基、返回碼見 aos規範/base/req；領域、meta、`.aosm` 的 `"meta"` 見 aos規範/base。下面的 X 是跑起來的本體（根基），S 是它的原始碼夾。
+Request, endpoint, exit code: see aos-spec/base/req; domain, meta, and the `"meta"` key of `.aosm`: see aos-spec/base. Below, X is the running instance (the endpoint), and S is its source folder.
 
-## 每一級各管自己底下的
+## Each level manages its own
 
-`ext` 是每一級都可以有的一個請求，管的是那一級底下帶了什麼。一級只管自己底下的，不替別級列，不替別級帶。
+`ext` is a request every level can have; it covers what that level carries. A level manages only its own: it does not list or carry anything for other levels.
 
-- `X ext …`：X 這個根基身上帶了哪些平級的領域。平級的幾個領域，都由上一級的 `ext` 管。
-- `X <領域> ext …`：那個領域裡面帶了哪些擴充。哪個領域要用，都是這樣接在自己的領域名後面。
+- `X ext …`: which domains endpoint X itself carries; these domains are siblings of one another. Sibling domains are all managed by the `ext` of the level above them.
+- `X <domain> ext …`: which extensions that domain carries. Any domain that uses `ext` puts it after its own domain name in this way.
 
-## 列出：ls
+## List: ls
 
-`ls`：列出這一級帶了哪些。
+`ls`: list what this level carries.
 
-## 當場帶上：add
+## Add now: add
 
-`add <名字>`：當場帶上，不重起。
+`add <name>`: add it now, without a restart.
 
-- 帶上之後記進本體裡的清單（見「本體裡的清單」），停了再起還在。
-- 不回寫原始碼夾。
-- 哪些能當場帶上、帶不上時怎樣，由用到這份的那一級自己的規範寫。
+- Once added, it is recorded in the list in the instance (see "The list in the instance") and remains after a stop and start.
+- Nothing is written back to the source folder.
+- The spec of the level using this spec defines what can be added now and what happens when it cannot be added.
 
-## 當場拿掉：rm
+## Remove now: rm
 
-`rm <名字>`：當場拿掉，不重起。
+`rm <name>`: remove it now, without a restart.
 
-- 拿掉之後從本體裡的清單銷掉（見「本體裡的清單」），停了再起也不帶。
-- 不回寫原始碼夾。那邊還列著也一樣：起來之後只看本體這份。
-- 先拿掉，成功了才銷登記（見「清單是登記」）。
-- 拿不掉的：返回碼非 0，stdout 用英文說明為什麼、要怎麼辦，什麼都不動。
-- 哪些能當場拿掉、拿掉時連帶做什麼、拿不掉時怎樣，由用到這份的那一級自己的規範寫。
-- 那一級沒另外寫的：拿掉之後，下一個呼叫起就當沒帶它；正在做的那一次照樣做完。
+- Once removed, it is struck from the list in the instance (see "The list in the instance") and is not carried after a stop and start either.
+- Nothing is written back to the source folder. Even if it is still listed there, only the instance's list counts once started.
+- Remove it first; strike the record only on success (see "The list is a record").
+- If it cannot be removed, return a non-zero exit code, explain in English on stdout why and what to do, and change nothing.
+- The spec of the level using this spec defines what can be removed now, what else happens on removal, and what happens when removal fails.
+- If that level says nothing more, treat it as not carried from the next call after removal; a call in progress finishes as usual.
 
-## 原始碼夾裡怎麼寫
+## What to write in the source folder
 
-一開始帶哪些，寫在原始碼夾 S 的 meta 裡。一級一份：每一級只寫自己底下那一層有什麼，不把下面幾層的都寫在最上層。
+What is carried at the start is written in the meta of source folder S. There is one meta per level: each level writes only what it has one layer down; the lower layers are not all written at the top.
 
-- X 這一級：最上層那份 meta（預設 `S/meta.json`），寫這一級有哪些領域，也就是起來時要帶哪些。例如 agent、kernel；agent 也寫。
-- 任何一個子領域那一級：那一級自己的 meta（預設 `S/<領域>/meta.json`），寫那一級有哪些。哪個子領域都一樣。
+- The level of X: the topmost meta (default `S/meta.json`) specifies which domains this level has, that is, which to carry on start. For example agent and kernel; agent is written too.
+- The level of any subdomain: that level's own meta (default `S/<domain>/meta.json`) specifies what that level has. This applies to every subdomain.
 
-meta 是一個 JSON 物件，`"ext"` 是一串名字。列了的才帶，沒列的不帶。
+The meta is a JSON object; `"ext"` is a list of names. Only what is listed is carried; what is not listed is not.
 
-每一級的 meta 預設是那一級夾裡的 `meta.json`。要放別處，才在那一級的 `.aosm` 用 `"meta"` 指。
+Each level's meta defaults to `meta.json` in that level's folder. That level's `.aosm` points with `"meta"` only when the meta is elsewhere.
 
-- `.aosm` 只管自己那一級：上一層的 `.aosm` 不替下面各級指路。
-- 清單不直接寫在 `.aosm` 裡。
-- `meta.json` 不是保留字，照舊是那一級的成員。
+- `.aosm` covers only its own level: the `.aosm` one layer up does not point for the levels below.
+- The list is not written directly in `.aosm`.
+- `meta.json` is not a reserved name and is still a member of that level.
 
-例：`S/meta.json` 是 `{"ext": ["a", "b"]}`、`S/a/meta.json` 是 `{"ext": ["c", "d"]}`，兩級都不用 `.aosm`。
+Example: `S/meta.json` is `{"ext": ["a", "b"]}`, `S/a/meta.json` is `{"ext": ["c", "d"]}`, and neither level uses `.aosm`.
 
-## 本體裡的清單
+## The list in the instance
 
-每一級的清單在跑起來的本體裡也有一份 `meta.json`，一個檔四個鍵：
+Each level's list is also stored in `meta.json` in the running instance: one file, four keys:
 
-| 鍵 | 記什麼 |
+| Key | What it records |
 |---|---|
-| `"ext"` | 現在有的全部 |
-| `"ext-original"` | 一開始有的 |
-| `"ext-added"` | 後來 `add` 帶上的；原本就在 `"ext-original"` 裡的不算 |
-| `"ext-deleted"` | 被 `rm` 移除掉的 |
+| `"ext"` | Everything there now |
+| `"ext-original"` | What was there at the start |
+| `"ext-added"` | What `add` added later; what was already in `"ext-original"` does not count |
+| `"ext-deleted"` | What `rm` removed |
 
-- 四個鍵都在這一個檔，不另外存在別的檔。
-- 起來之後（含停了再起）只看本體這份，不回寫原始碼夾。
-- 起來時以 `"ext"` 為準，另外三個是記錄。
+- All four keys are in this one file, not stored in another file.
+- Once started (including after a stop and start), only the instance's copy counts; nothing is written back to the source folder.
+- On start, `"ext"` decides; the other three are records.
 
-放在本體的哪裡：
+Locations in the instance:
 
-- X 這一級是 `X/meta.json`。
-- 任何一個子領域那一級都是 `X/<領域>/meta.json`，哪個子領域都一樣。
+- For the level of X: `X/meta.json`.
+- For the level of any subdomain: `X/<domain>/meta.json`. This applies to every subdomain.
 
-## 清單是登記
+## The list is a record
 
-一個物件具備哪些領域，不是純看 `meta.json`。`meta.json` 是結果：先有了領域，才去 `meta.json` 登記。
+Which domains an object has is not decided purely by `meta.json`. `meta.json` records the result: first the domain is there, then it is recorded in `meta.json`.
 
-- 物件可以有某個領域卻沒登記。
-- 程式可以靠 `meta.json`，但要自己承擔這個風險。
+- An object can have a domain without a record of it.
+- A program can rely on `meta.json`, but does so at its own risk.
 
-所以：
+So:
 
-- 原始碼夾的清單是「起來時要帶哪些」。
-- 本體的清單是登記：先帶上，成功了才登記；拿掉也一樣，先拿掉，成功了才銷登記。
-- 有沒有某個領域，照 aos規範/base 的「物件具備領域」，以實際為準。
+- The list in the source folder is "what to carry on start".
+- The list in the instance is a record: add first, record only on success; removal works the same way: remove first, strike the record only on success.
+- Whether a domain is there follows "Objects have domains" in aos-spec/base: what is actually there decides.

@@ -1,81 +1,81 @@
-這份是安裝佈局的主線：`$AOS_HOME` 裡各夾放什麼、什麼不放進去、怎麼安裝、指進來的路徑算介面、照名字找節點介面的定義。
+This file contains main of the install layout: what each folder in `$AOS_HOME` holds, what stays out, how to install, paths pointing in as an interface, and finding node interface definitions by name.
 
-# home：主線
+# home: main
 
 ← [home](readme.md)
 
-`AOS_HOME` 這個環境變數見 aos規範/base 的「AOS_HOME」；介面見 aos規範/base 的「介面」。
+The environment variable `AOS_HOME`: see "AOS_HOME" in aos-spec/base; interface: see "Interface" in aos-spec/base.
 
-## 各夾放什麼
+## What each folder holds
 
 ### bin/
 
-`$AOS_HOME/bin/`：人會打的指令，也包括 iface-check 這類檢查器。
+`$AOS_HOME/bin/`: commands people type, including checkers such as iface-check.
 
-### bin/ 只放指令
+### bin/ holds only commands
 
-`$AOS_HOME/bin/` 只放人會打的指令，可以是符號連結，例如指到 `lib/` 裡的程式。程式本身與程式庫放 `lib/`。
+`$AOS_HOME/bin/` holds only commands people type; they can be symbolic links, for example to programs in `lib/`. The programs themselves and libraries go in `lib/`.
 
-### kernel 是指令
+### kernel is a command
 
-kernel 是指令，放 `bin/`。`src/` 放能被 kernel exec 起的原始碼夾。
+kernel is a command and goes in `bin/`. `src/` holds the source folders kernel can start with exec.
 
 ### lib/
 
-`$AOS_HOME/lib/`：程式庫。
+`$AOS_HOME/lib/`: libraries.
 
 ### src/
 
-`$AOS_HOME/src/`：出廠的原始碼（定義）。
+`$AOS_HOME/src/`: shipped sources (definitions).
 
 ### tool/
 
-`$AOS_HOME/tool/`：出廠的工具包，一包一個夾：`tool/<包>/<工具>/`。每支合 tooldef 介面。
+`$AOS_HOME/tool/`: shipped toolkits, one folder per kit: `tool/<kit>/<tool>/`. Each tool matches the tooldef interface.
 
-### 工具包叫 tool
+### The toolkit is called tool
 
-出廠的工具包就叫 tool，不用別的名字。
+The shipped toolkit is called tool, with no other name.
 
 ### iface/
 
-`$AOS_HOME/iface/`：介面定義，就是 aos 各領域規範的全文。
+`$AOS_HOME/iface/`: interface definitions containing the full text of the specs for aos's domains.
 
-- 第一層一個節點介面一夾，其餘在 `iface/other`。
-- 不帶每一條的出處。
+- At the first level, one folder per node interface; the rest go in `iface/other`.
+- The source of each rule is not included.
 
-### 照名字找節點介面的定義
+### Finding node interface definitions by name
 
-要照名字找節點介面 `<名>` 的定義時，先依序找 `AOS_IFACE_DEFS` 列的夾，再找 `$AOS_HOME/iface/`（見「iface/」）。先找到的算數。
+To find the definition of node interface `<name>` by name, first look in the folders listed in `AOS_IFACE_DEFS`, in order, then in `$AOS_HOME/iface/` (see "iface/"). The first one found counts.
 
 ### doc/
 
-`$AOS_HOME/doc/`：文件。
+`$AOS_HOME/doc/`: documents.
 
-## 不放進去的
+## What stays out
 
-### 執行中的東西不放
+### No running things
 
-執行中的東西（跑著的東西的本體、log）不放 `$AOS_HOME`，放別處，例如 `~/.aos/`。
+Running things (instances of running things, logs) do not go in `$AOS_HOME`; they go elsewhere, for example `~/.aos/`.
 
-### 程式不往裡寫
+### Programs do not write into it
 
-`$AOS_HOME` 裡全是裝進去的東西，aos 的程式不往裡寫。整棵可以整個換掉、整個刪掉。
+Everything in `$AOS_HOME` is installed content; aos's programs do not write into it. The whole tree can be replaced or deleted at once.
 
-### 金鑰與機器的設定不放
+### No keys or machine settings
 
-金鑰與每台機器自己的設定也不放 `$AOS_HOME`。
+Keys and machine-specific settings do not go in `$AOS_HOME` either.
 
-## 安裝與換版
+## Install and switch versions
 
-### 安裝
+### Install
 
-安裝時目的夾不是空的就拒絕，什麼都不動。要換新的，整棵刪掉再裝（見「程式不往裡寫」）。
+If the target folder is not empty at installation time, refuse and change nothing. To install a new version, delete the whole tree and install again (see "Programs do not write into it").
 
-### 指進來的路徑算介面
+### Paths pointing in are an interface
 
-跑起來的樹會記著指進 `$AOS_HOME` 的絕對路徑：`bin/<指令>`、`src/<名>`、`tool/<包>/<工具>`、`lib/` 裡被連到的檔。
+Running trees remember absolute paths pointing into `$AOS_HOME`: `bin/<command>`, `src/<name>`, `tool/<kit>/<tool>`, and files in `lib/` that something links to.
 
-這些路徑算介面：
+These paths are an interface:
 
-- 改名或拿掉，用到它的樹就得重做。
-- 路徑不變，換版後樹原樣接得回來。
+- Renaming or removing one means the trees that use it must be rebuilt.
+- If the paths stay unchanged, trees connect again without changes after switching versions.

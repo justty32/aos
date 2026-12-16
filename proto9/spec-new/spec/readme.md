@@ -1,69 +1,69 @@
-這份是 spec-new 裡的規範怎麼分、怎麼擺、怎麼寫：怎麼分寫在這裡（四塊、先後順序），怎麼擺見 structure.md，怎麼寫見 writing.md。
+This file explains how the specs in spec-new are split, laid out, and written: splitting is covered here (the four blocks and their order), layout in structure.md, and writing in writing.md.
 
-# spec：規範怎麼分、怎麼擺、怎麼寫
+# spec: how specs are split, laid out, and written
 
 ← [spec-new](../readme.md)
 
-寫或改 spec-new 裡的規範前要讀這三份。這三份是規則，自己不分四塊。
+Read these three files before writing or changing a spec in spec-new. These three files are rules; they are not themselves split into the four blocks.
 
-## 怎麼分
+## How to split
 
-- 怎麼分：一份規範分成哪幾塊、誰先誰後，寫在這一節。
-- 怎麼擺：分好的塊放進哪些檔、檔名、大小、什麼時候變成夾，見 [structure.md](structure.md)。
-- 怎麼寫：檔裡的用字、版面、連結、用詞，見 [writing.md](writing.md)。
+- Splitting: which blocks a spec has and which comes first. This section.
+- Layout: which files the blocks go in, file names, sizes, and when a file becomes a folder. See [structure.md](structure.md).
+- Writing: wording, layout inside a file, links, and word choice. See [writing.md](writing.md).
 
-### 一份規範固定四塊
+### A spec has four blocks
 
-照這個順序寫、照這個順序讀：
+Write them in this order and read them in this order:
 
-| 塊 | 放什麼 |
+| Block | What goes in it |
 |---|---|
-| 簡介 | 幾句話就說完：這是什麼、給誰用；為什麼有它寫在「由來」 |
-| 主線 | 少了它這份規範就不成立的：主要的宗旨概念與那幾條 |
-| 支線 | 拿掉它主線照樣成立、沒走到那裡不用讀的，例如 agent 的給圖、hook 與事件 |
-| 細項 | 不改那一條的意思，只把它補到能照著做的，例如格式、旗標、返回碼、上限、出錯時、整組的例子 |
+| Intro | A few sentences: what this is and who it is for. Why it exists goes in "Why" |
+| Main | What the spec cannot stand without: the main idea and its few rules |
+| Branches | What main still stands without, and what you need not read unless you get there, for example an agent's maps, hooks and events |
+| Details | What does not change a rule's meaning and only fills it in so it can be followed, for example formats, flags, exit codes, limits, what happens on error, full sets of examples |
 
-- 看它在這份規範裡做什麼用來判，不看它是哪一種東西：同樣講旗標，拿掉它主線照樣成立的是支線，只把某一條補到能照著做的是細項。
-- 支線不分種類。
-- 每個檔裡都是先主要的、後細項。
-- 支線、細項沒有內容就不寫那一段、不開那個檔，不放空殼。
-- 「主線」只指這一塊，不拿來指一整份規範。
+- Decide by what the text does in this spec, not by what kind of thing it is. For two texts about flags, the one main still stands without is a branch; the one that only fills in a rule so it can be followed is a detail.
+- Branches are not divided into kinds.
+- In every file, the main things come first and the details last.
+- If a branch or detail has no content, do not write that section or create that file. No empty shells.
+- "Main" means only this block. It does not mean a whole spec.
 
-### 子領域不算支線
+### Subdomains are not branches
 
-子領域（例如 agent 底下的 timer、mail）是另一份規範，放在上層領域的夾裡，自己裡面也分這四塊。
+A subdomain (for example timer or mail under agent) is another spec. It sits in the parent domain's folder and is itself split into the four blocks.
 
-### 先後順序
+### Order
 
-規範之間、一份規範的四塊之間都有先後：後面的可以提到前面的，前面的盡量不提到後面的。
+Specs have an order, as do the four blocks of a spec: later ones may mention earlier ones; earlier ones try not to mention later ones.
 
-#### 規範之間
+#### Between specs
 
-- 後面的可以提到、用到前面的。盡量不要兩份互相用到，也盡量不要繞成一圈（A 用到 B、B 用到 C、C 又用到 A）。
-- 兩份互相需要時，先把共通的部分抽出來，放到排在兩份前面的地方，兩邊都只提抽出來的那份，像寫 Java 時把共通的抽成介面。抽不出來才互相提到。
-- base 最先，盡量不提到任何別的規範，連自己底下的子領域也不提。
-- 子領域排在上層後面：可以提到上層，例如 base/iface 提到 base；上層盡量不提子領域。
-- 誰先誰後：從 spec-new 的 `## 夾裡有什麼`（或搬去的 index.md）由上到下讀，遇到夾先讀完它底下的，再往下。例：base → base/iface → 下一份。spec/ 不算，它是寫規範的規則，不在這個順序裡。
+- A later spec may mention and use an earlier one. Try not to let two specs use each other, and try not to create a loop (A uses B, B uses C, C uses A).
+- When two specs need each other, first pull out the shared part and put it somewhere earlier than both. Both then mention only that shared part, as when extracting a shared interface in Java. They may mention each other only when the shared part cannot be pulled out.
+- base comes first. It tries not to mention any other spec, not even its own subdomains.
+- A subdomain comes after its parent: it may mention the parent, for example base/iface mentions base; the parent tries not to mention the subdomain.
+- To find the order, read spec-new's `## Contents` (or index.md if it has moved there) from top to bottom. When you reach a folder, finish everything under it before continuing. Example: base → base/iface → the next spec. spec/ does not count: it contains the rules for writing specs and is not part of this order.
 
-#### 一份規範裡
+#### Inside one spec
 
-照四塊的順序：簡介與主線盡量不提支線、細項，支線盡量不提細項。細項可以提主線與支線，支線可以提主線。
+Follow the order of the four blocks: intro and main try not to mention branches or details; branches try not to mention details. Details may mention main and branches; branches may mention main.
 
-詞先講好才用：主線的條之間，後面的可以用前面的詞，前面的盡量不用後面的。
+Define a term before using it: among the rules in main, a later rule may use an earlier rule's terms; an earlier rule tries not to use a later rule's terms.
 
-#### 什麼算提到
+#### What counts as a mention
 
-- 寫名字（`aos規範/<路徑>`）、上連結，都算。
-- 用到後面那份的概念也算：它的名詞、格式、規則；舉例、旁註、對照也算。例：base 裡不出現 kernel、agent、請求。
-- 不算：`## 夾裡有什麼`、index.md 這類只列檔名和一句它是什麼的目錄，與只列、只指路的 usage.md。
+- Writing its name (`aos-spec/<path>`) or linking to it counts.
+- Using a later spec's concepts also counts: its nouns, formats, and rules. Examples, side notes, and comparisons count too. Example: base does not contain kernel, agent, or request.
+- These do not count: a listing that only gives file names and one sentence on what each is, such as `## Contents` or index.md, and a usage.md that only lists and points.
 
-### 領域自己的分法
+### A domain's own split
 
-領域的 readme.md 寫明自己的分法，就照它；沒寫的照這三份。
+If a domain's readme.md states its own way to split, follow it; otherwise, follow these three files.
 
-## 夾裡有什麼
+## Contents
 
-| 檔 | 是什麼 |
+| File | What it is |
 |---|---|
-| [structure.md](structure.md) | 規範怎麼擺：支線與細項放哪、檔名與大小、什麼時候變成夾、入口、會跑的、標題與大題 |
-| [writing.md](writing.md) | 規範怎麼寫：用字、不放的、版面（含由來、用到的詞）、連結、用詞 |
+| [structure.md](structure.md) | How specs are laid out: where branches and details go, file names and sizes, when a file becomes a folder, the entry file, runnable files, headings and topics |
+| [writing.md](writing.md) | How specs are written: wording, what to leave out, layout (with why and terms used), links, word choice |

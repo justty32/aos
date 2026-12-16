@@ -1,103 +1,103 @@
-這份是 kernel 規範的細項：主線（main.md、main-restart.md）幾條的邊角；每一節的標題就是主線那一條的標題。
+This file contains the details of the kernel spec: edge cases of some rules in main (main.md, main-restart.md); each section uses the corresponding rule's heading from main.
 
-# kernel：細項
+# kernel: details
 
 ← [kernel](readme.md)
 
-X 是 kernel 的根基，P 是底下一隻 proc 的本體。
+X is the kernel's endpoint, and P is the instance of a proc under it.
 
 ## exec
 
-- stdout 可以多放內容，只規範最後一行。
-- 回完的意思：最後一行是 proc id，接著是收尾（見 aos規範/base/req 的「返回碼與框」）。
-- `<target>` 是資料夾時，照 aos規範/base 的「檔名與找法」找 exec 的 metatable，用 kernel 自己 env 裡的 `AOS_MTPP`。
-- `AOS_PROC_SELF` 是絕對路徑，由 kernel 決定。它是 kernel 規範自己加的，不是基礎操作 exec 的預設。
-- kernel 起 proc 時（`exec`，與 `start`、`wake`、再起時叫醒），env 不帶 `AOS_MT_BUSY`（見 aos規範/base 的「防遞迴」）。
-- exec 多帶的旗標：`--cwd`、`--name`、`--env` 見支線 [exec.md](exec.md)，`--log` 見支線 [log.md](log.md)。
+- stdout may contain more; only the last line is specified.
+- Finishing the reply means printing the proc id on the last line, followed by the end frame (see "Exit codes and frames" in aos-spec/base/req).
+- When `<target>` is a folder, find the exec metatable per "File names and lookup" in aos-spec/base, using `AOS_MTPP` from the kernel's own env.
+- `AOS_PROC_SELF` is an absolute path chosen by the kernel. The kernel spec adds it; it is not part of the default behavior of the base operation exec.
+- When the kernel starts a proc (`exec`, `start`, `wake`, or waking on restart), env does not carry `AOS_MT_BUSY` (see "Recursion guard" in aos-spec/base).
+- More exec flags: `--cwd`, `--name`, `--env` in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
 
-## target 一起來就結束
+## target exits right after start
 
-- 多久內結束算一起來就結束，由 kernel 自己定。
-- 不算起來的，它的本體（P，連同裡面的 log）不留。
+- The kernel decides how soon an exit counts as exiting right after start.
+- If the proc does not count as started, its instance (P, including the log) is not kept.
 
 ## AOS_KERNEL
 
-- `start`、`wake` 再起時也帶。
-- 跟 `AOS_PROC_SELF` 一樣是 kernel 規範自己加的，不是基礎操作 exec 的預設。
+- Also carried by `start` and `wake` when starting again.
+- Like `AOS_PROC_SELF`, the kernel spec adds it; it is not part of the default behavior of the base operation exec.
 
-## kill 先讓它自己停
+## kill lets it stop itself first
 
-- 怎麼通知它停是實作，例如送 SIGTERM。強制收掉，例如 SIGKILL。
-- `sleep`（收法同 `kill`）與「kernel 停時與再起時」收掉還在跑的，也照這條。
-- 收的那隻本身也是 kernel 時，5 秒不夠：它停時要先照這條把自己底下的收完，才結束。給它多久是實作，至少要夠它收完底下的再結束；到了還沒結束，才強制收掉。本身也是 kernel 的有兩種：「kernel 底下的 kernel」，與帶了 kernel 領域的 agent（見支線 [askernel.md](askernel.md)）。
-- 返回碼與輸出照「kill」。所以 `kill` 最多要等 5 秒多才回；收的那隻本身也是 kernel 時，照上一點多等。
+- How the proc is told to stop is up to the implementation, for example by sending SIGTERM. Killing by force means, for example, sending SIGKILL.
+- `sleep` (which kills the same way as `kill`) and killing the procs still running in "When the kernel stops and starts again" also follow this rule.
+- When the proc being killed is itself a kernel, 5 seconds is not enough: before ending, it first kills the procs under it per this rule. How long it gets is up to the implementation, but must be long enough to kill those under it and then end; kill it by force only if it has not ended by then. This covers two kinds of kernel: "A kernel under a kernel", and an agent that carries the kernel domain (see the branch [askernel.md](askernel.md)).
+- Exit code and output follow "kill". Thus `kill` can take a little over 5 seconds to answer; when the proc being killed is itself a kernel, it waits longer per the point above.
 
-## 指令不往 stderr 印
+## Commands do not print to stderr
 
-這條管的是指令的回覆。kernel 的常駐行程往自己的 stderr 記 log 不違反這條，見 aos規範/proc 的 log「內容從哪來」。
+This rule governs the commands' replies. The kernel's long-running process logging to its own stderr does not break this rule; see "Where the content comes from" in the log of aos-spec/proc.
 
-## add 與 rm
+## add and rm
 
-只有 `.exec` 的（只能跑、不收請求）不收：返回碼非 0，stdout 用英文說明它不收請求。這種要用 `exec` 起成 proc。
+An object with only `.exec` (runnable, but not accepting requests) is not accepted: return a non-zero exit code and explain in English on stdout that it does not accept requests. Start such an object as a proc with `exec`.
 
 ## ls
 
-一次只要一部分，或要每隻的細節時，用 `-c`、`-p`、`-j`，見支線 [ls.md](ls.md)。
+To get only part at a time, or details for each proc, use `-c`, `-p`, `-j`; see the branch [ls.md](ls.md).
 
 ## procs
 
-kernel 把 proc 的收尾換成自己的（見 aos規範/base/req 的「返回碼與框」）。
+The kernel replaces the proc's end frame with its own (see "Exit codes and frames" in aos-spec/base/req).
 
-## exec 起的本體就在這裡
+## An exec-started instance lives here
 
-底下實際放在哪是實作，規範不綁死。例如直接住在這個資料夾；有 FUSE 時，也可以直接接到 `/proc/<PID>`。
+The underlying storage location is up to the implementation; the spec does not fix it. For example, it may live directly in this folder; with FUSE, it may also map directly to `/proc/<PID>`.
 
-## 停了之後留著
+## Kept after stopping
 
-名單存檔關掉時（見支線 [registry.md](registry.md)）：名單只在 kernel 這次跑著時留著。kernel 再起後不認得它：`ls` 不列，`start`、`rm --kill` 都找不到它。本體夾照留在碟上，kernel 不碰。
+When saving the registry list is switched off (see the branch [registry.md](registry.md)), the registry list is kept only for the current kernel run. After restarting, the kernel does not know the proc: `ls` does not list it, and `start` and `rm --kill` cannot find it. The instance folder stays on disk; the kernel does not touch it.
 
-## 名單與狀態存在哪
+## Where the list and state are stored
 
-名單存檔關掉時（見支線 [registry.md](registry.md)）：名單與狀態只放在 kernel 的記憶體裡，不寫檔、不讀檔。
+When saving the registry list is switched off (see the branch [registry.md](registry.md)), the registry list and state live only in the kernel's memory; no file is written or read.
 
-## kernel 停時與再起時
+## When the kernel stops and starts again
 
-名單上還記 `running` 的（上次沒來得及收），kernel 再起時也跟記 `sleeping` 的一起照樣起。
+Procs still recorded as `running` on the registry list (not cleaned up in time on the previous run) are also started as usual when the kernel restarts, together with those recorded as `sleeping`.
 
-照樣起之前，先確認那隻舊的不在了：
+Before starting them as usual, first make sure the old process is gone:
 
-- 同一個根基上舊的還活著，就不起第二隻，也不收掉舊的。那一步算失敗：記 `sleeping`，kernel 的 log 記一句英文。
-- 之後對它 `start`、`wake`，舊的還活著時一樣失敗：返回碼非 0，stdout 用英文說明。
-- 怎麼確認舊的在不在是實作。
+- If the old process at the same endpoint is still alive, do not start a second one or kill the old one. That start counts as failed: record `sleeping` and write one English sentence in the kernel's log.
+- Later `start` or `wake` calls fail the same way while the old process is alive: return a non-zero exit code and explain in English on stdout.
+- How to check whether the old process is there is up to the implementation.
 
-名單存檔關掉時（見支線 [registry.md](registry.md)）：
+When saving the registry list is switched off (see the branch [registry.md](registry.md)):
 
-- kernel 再起時不認得以前的 proc，一隻也不叫醒；記 `sleeping` 的、還記 `running` 的都一樣。它們的本體夾照留著，kernel 不碰。
-- kernel 被 `kill -9` 之類沒來得及收就死了，它起的 proc 還活著的，kernel 再起後也不認得、管不到：不收、不 kill，`ls` 不列。要人自己去停。
+- After restarting, the kernel does not know earlier procs and wakes none of them, whether they were recorded as `sleeping` or still recorded as `running`. Their instance folders stay; the kernel does not touch them.
+- When the kernel dies before cleaning up, for example from `kill -9`, any procs it started that are still alive are unknown to it after restart and out of its reach. It does not clean them up or kill them, and `ls` does not list them. People must stop them themselves.
 
-## proc 結束時收拾
+## Cleanup when a proc ends
 
-哪些算結束：自己停的、被 `kill` 或 `sleep` 收掉的、kernel 停時收掉的、當掉的、被別人 SIGKILL 的。
+Ending includes stopping by itself, being killed by `kill` or `sleep`, being killed when the kernel stops, crashing, or being SIGKILLed by someone else.
 
-拿掉的入口是這些，只看這兩層：
+Remove these entries, looking only at these two levels:
 
 ```
 P/.sock          P/.in          P/.out
-P/<名字>.sock    P/<名字>.in    P/<名字>.out
-P/<名字>/.sock   P/<名字>/.in   P/<名字>/.out
+P/<name>.sock    P/<name>.in    P/<name>.out
+P/<name>/.sock   P/<name>/.in   P/<name>/.out
 ```
 
-- `P/kernel/procs` 底下的（它起的 proc 的）不碰。
-- 領域自己的狀態檔（例如 `P/<領域>/status`）kernel 不拿：誰寫的誰收。正常停時它自己拿掉；被 SIGKILL 之類留下的不管。`P/state` 不在，就別信領域的狀態檔。
-- 時機：proc 是 kernel 起的子行程，結束時 kernel 馬上知道。
-- `kill`、`sleep` 照「kill 先讓它自己停」等它結束（最多 5 秒；本身也是 kernel 的多等）再收拾，收拾完才回。
+- Do not touch entries under `P/kernel/procs` (belonging to procs it started).
+- The kernel does not remove a domain's own state file (for example `P/<domain>/status`): whoever writes it removes it. On a normal stop, the writer removes it; anything left after a SIGKILL or similar event is not handled. If `P/state` is absent, do not trust the domain's state file.
+- Timing: a proc is a child process started by the kernel, so the kernel knows at once when it ends.
+- `kill` and `sleep` wait for the proc to end per "kill lets it stop itself first" (at most 5 seconds; longer for a proc that is itself a kernel), then clean up, and answer only after cleanup.
 
-## kernel 自己沒來得及收就死了
+## The kernel dies before cleaning up
 
-「kernel 停時與再起時」的細項說的照樣起還記 `running` 的那幾隻，是起，不是收拾。
+Starting procs still recorded as `running` as usual, as specified in the details of "When the kernel stops and starts again", is starting, not cleanup.
 
-## kernel 底下的 kernel
+## A kernel under a kernel
 
-- 起它的也可以是帶了 kernel 領域的 agent（見支線 [askernel.md](askernel.md)）。
-- 它的 log 由起它的那一方照 `--log` 開好、接好（見支線 [log.md](log.md)）；沒給就沒有，它自己不另開。
-- 它自己的名單存檔關掉時（見支線 [registry.md](registry.md)）：被上一層 `start`、`wake` 時，它不認得以前的 proc，底下的一隻也不醒。一層層往下就斷在它這裡。
+- What starts it may also be an agent that carries the kernel domain (see the branch [askernel.md](askernel.md)).
+- What starts it opens and connects its log per `--log` (see the branch [log.md](log.md)); if no log is given, there is none, and the proc does not open its own.
+- When its own saving of the registry list is switched off (see the branch [registry.md](registry.md)), it does not know earlier procs when `start`ed or `wake`d by the level above, and none under it wake. The chain downward breaks there.

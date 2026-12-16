@@ -1,107 +1,107 @@
-這份是 spec-new 裡的規範怎麼擺：支線與細項放哪、檔名與大小、什麼時候拆檔與變成夾，與入口、會跑的、標題與大題的規矩。
+This file explains how the specs in spec-new are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, runnable files, headings and topics.
 
-# structure：規範怎麼擺
+# structure: how specs are laid out
 
-← [入口](readme.md)
+← [entry](readme.md)
 
-## 支線與細項放哪
+## Where branches and details go
 
-小時放 `## 支線`，一條一個標題；搬出去時一條支線一個檔（見「檔名與大小」）。細項的鍵對到各條支線。
+While small, branches go in `## Branches`, with one heading per branch. When moved out, each branch gets its own file (see "File names and sizes"). In details, each key matches the heading of one branch.
 
-- 細項跟著它掛的那個檔：`<名>.md` 的細項放檔尾 `## 細項`，搬出去是 `<名>-detail.md`。
-- 主線的細項，與跨好幾條的邊角（例如返回碼的完整清單）：搬出去是 `main-detail.md`。
-- 拆出來的 `<名>-<字>.md`，細項也放 `<名>-detail.md`。
-- 整份還是一個檔時，全部的細項都放最後那一節 `## 細項`。
+- Details stay with the file they belong to: the details of `<name>.md` go in `## Details` at the end of the file; when moved out, they go in `<name>-detail.md`.
+- Details of main and edge cases that span several rules (for example the full list of exit codes) go in `main-detail.md` when moved out.
+- For a split-off `<name>-<word>.md`, the details also go in `<name>-detail.md`.
+- While the whole spec is one file, all details go in the last section, `## Details`.
 
-## 檔名與大小
+## File names and sizes
 
-### 檔名
+### File names
 
-| 檔 | 放什麼 |
+| File | What goes in it |
 |---|---|
-| `readme.md` | 入口：簡介、`## 夾裡有什麼` |
-| `index.md` | `## 夾裡有什麼` 太長時搬來這裡 |
-| `usage.md` | 用法一覽，可選：只列用法、指到寫它的條，不帶規則 |
-| `main.md` | 主線 |
-| `<字>.md` | 一條支線，例 `hook.md` |
-| `<名>-<字>.md` | 從 `<名>.md` 按概念拆出來的，例 `main-exec.md` |
-| `<名>-detail.md` | `<名>.md` 的細項，例 `main-detail.md`、`hook-detail.md` |
+| `readme.md` | Entry: intro, `## Contents` |
+| `index.md` | `## Contents` moves here when it is too long |
+| `usage.md` | Usage summary, optional: only lists usages and points to the rules that define them; no rules of its own |
+| `main.md` | Main |
+| `<word>.md` | One branch, e.g. `hook.md` |
+| `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-exec.md` |
+| `<name>-detail.md` | Details of `<name>.md`, e.g. `main-detail.md`, `hook-detail.md` |
 
-- 檔名用英文小寫單字，越短越好。不用中文，不編號（不放 `NN-`）。
-- `readme`、`index`、`usage`、`main` 不拿來當支線、子領域的名字；`detail` 只給細項用。
+- File names are lowercase English words, as short as possible. No Chinese, no numbering (no `NN-`).
+- `readme`, `index`, `usage`, `main` are not used as names of branches or subdomains; `detail` is only for details.
 
-### 大小
+### Sizes
 
-建議的上限：`readme.md` 4 KB，其他每個檔 8 KB。
+Suggested limits: `readme.md` 4 KB, every other file 8 KB.
 
-- 整份還小（四塊都放進 readme.md 也在 4 KB 內）：四塊都留在 readme.md。
-- readme.md 超過 4 KB：主線搬到 `main.md`，它的細項搬到 `main-detail.md`，支線一條搬成一個檔。readme.md 只留簡介（由來算簡介塊）與 `## 夾裡有什麼`。
-- `<名>.md` 超過 8 KB：細項搬到 `<名>-detail.md`，其餘按概念切出 `<名>-<字>.md`，最先要讀的留在 `<名>.md`。不按長度對半切。
-- `<名>-detail.md` 超過 8 KB：同樣切成 `<名>-detail-<字>.md`。跟 `<名>-<字>.md` 對得上就用同一個字。
-- `## 夾裡有什麼` 超過十列，或會讓 readme.md 超過 4 KB：搬到 `index.md`，readme.md 留一行指過去。
-- 可以往回併：變小了就併回去；`index.md` 剩不到十列就併回 readme.md。
+- If the whole spec is still small (all four blocks fit in readme.md within 4 KB), keep all four blocks in readme.md.
+- If readme.md is over 4 KB, main moves to `main.md`, its details to `main-detail.md`, and each branch to its own file. readme.md keeps only the intro ("Why" counts as part of the intro block) and `## Contents`.
+- If `<name>.md` is over 8 KB, details move to `<name>-detail.md`; split the rest by concept into `<name>-<word>.md`, keeping what must be read first in `<name>.md`. Do not cut it in half by length.
+- If `<name>-detail.md` is over 8 KB, split it the same way into `<name>-detail-<word>.md`. If it matches a `<name>-<word>.md`, use the same word.
+- If `## Contents` has more than ten rows or would push readme.md over 4 KB, move it to `index.md` and leave one line in readme.md pointing there.
+- You can merge back: when things get small, merge them back; when `index.md` has fewer than ten rows, merge it back into readme.md.
 
-### 什麼時候變成夾
+### When it becomes a folder
 
-`<名>-*` 的檔超過五個，`<名>` 就變成夾 `<名>/`，夾裡照同一套擺。例：`hook-*.md` 有六個，就變成 `hook/`。
+When there are more than five `<name>-*` files, `<name>` becomes the folder `<name>/`, with the same layout inside. Example: six `hook-*.md` files make `hook/`.
 
-細項底下又要再分細項時（會出現 `<名>-detail-<字>-detail` 這種名字），`<名>` 一定要變成夾。
+When details need their own details (a name like `<name>-detail-<word>-detail` would appear), `<name>` must become a folder.
 
-- 一份規範長出會跑的東西、有子領域時，檔不多也是夾。
-- 有夾就不另放同名的 `.md`：`hook.md` 變夾後，入口是 `hook/readme.md`。
-- 最小的規範可以是一支小程式（三位一體）：四塊寫在程式開頭的說明裡。
+- A spec that gains runnable files or has subdomains is a folder even with few files.
+- A folder has no `.md` of the same name next to it: once `hook.md` becomes a folder, its entry is `hook/readme.md`.
+- The smallest spec can be one small program (three-in-one): the four blocks go in the comment at the top of the program.
 
-長到最大的樣子：
+The largest form:
 
 ```
-<名>/
-├── readme.md            一定有
-├── index.md             夾裡有什麼太長時
-├── usage.md             用法一覽，可選
-├── main.md、main-<字>.md、main-detail.md
-├── <字>.md、<字>-<字>.md、<字>-detail.md   一條支線
-├── <字>/                `<字>-*` 超過五個的支線
-├── .exec .iface .aosm   會跑的與指路
-└── <子領域>/            另一份規範，不算支線
+<name>/
+├── readme.md            always
+├── index.md             when contents is too long
+├── usage.md             usage summary, optional
+├── main.md, main-<word>.md, main-detail.md
+├── <word>.md, <word>-<word>.md, <word>-detail.md   one branch
+├── <word>/              a branch with more than five `<word>-*`
+├── .exec .iface .aosm   runnable files and pointers
+└── <subdomain>/         another spec, not a branch
 ```
 
-## readme.md 與 index.md
+## readme.md and index.md
 
-readme.md 是先讀的入口：一句話、簡介、`## 由來`（可省），最後一節是 `## 夾裡有什麼`。整份還小時四塊也在這裡。
+readme.md is the entry you read first: one sentence, the intro, `## Why` (optional), and finally `## Contents`. While the whole spec is small, the four blocks are here too.
 
-`## 夾裡有什麼`：這夾頂層除了 readme.md 每一樣一列，寫它是什麼。分組列：主線、支線、子領域，細項跟在它掛的那一樣後面；另列會跑的。`.exec`、`.iface` 用 `ls` 看不到，一定要列。
+`## Contents` has one row for each item at the top of the folder except readme.md, saying what it is. List in groups: main, branches, subdomains; details follow the item they belong to. List runnable files separately. `.exec` and `.iface` do not show in `ls`, so they must be listed.
 
-搬到 index.md 後，readme.md 最後留一行「夾裡有什麼見 index.md」，上連結。
+After it moves to index.md, readme.md ends with one line, "For contents see index.md", with a link.
 
-## 會跑的
+## Runnable files
 
-| 位子 | 放什麼 |
+| Place | What goes in it |
 |---|---|
-| `.exec` | 跑它。只有規範時放檢查器（`<夾> <target>`）；一支程式同時是規範與基礎實作時也放這 |
-| `.iface` | `.exec` 放了實作時，檢查器放這 |
-| `.aosm` | 上面幾樣不在這些位置時才寫，平常不放；也不放 `meta.json` |
+| `.exec` | Runs it. When there is only a spec, the checker goes here (`<folder> <target>`); when one program is both the spec and the base implementation, it also goes here |
+| `.iface` | When `.exec` holds the implementation, the checker goes here |
+| `.aosm` | Written only when the things above are not in these places; normally absent. No `meta.json` either |
 
-- 概念→規範→實作：有文字＝概念；帶一個 target 去跑會照約定答＝規範；夾裡的規範量夾裡的實作答 `ok`＝實作。看的是有沒有會跑的，跟四塊的深淺無關。
-- 文字與檢查器都在時，以文字為準。
-- 實作小的住夾裡；大的留在夾外，`.exec` 用符號連結指過去。
+- Concept → spec → implementation: if there is text, it is a concept; if running it with a target gives the agreed answers, it is a spec; if the spec in the folder checks the implementation in the folder and answers `ok`, it is an implementation. What counts is whether there is something that runs, not how deep the four blocks go.
+- When both text and checker exist, the text wins.
+- A small implementation lives in the folder; a large one stays outside, and `.exec` points to it with a symlink.
 
-## 標題
+## Headings
 
-條文不編「1. 2. 3.」，一條一個標題。
+Rules are not numbered "1. 2. 3."; each rule has one heading.
 
-- 主線、支線的每一條是一個標題，底下可以再分子標題。
-- 細項不另起名字：在 `## 細項` 底下用同一個標題名，當作對應的鍵。鍵只對標題名，不看標題的層級。
-- 一份規範裡（所有檔合起來）條的標題不重名，細項的鍵才對得到唯一一條。兩條講的東西名字一樣時，把標題寫具體一點分開，不加編號或小節名。
-- 新的條放在內容相近的地方；帶「一、二、」的跟著重排。
-- 從屬的條緊跟所屬那條。新寫的標題盡量用所屬那條的名字開頭，已有的不改名。屬於兩條的跟第一條，後面那條用標題名提它，例：屬於 exec 與 add 的跟 exec。
-- 拿掉一條就整個標題拿掉，細項裡同名的那段一起拿掉，不留空殼。
-- 改一條的標題名時，細項裡同名的標題與別處提到它的地方一起改。
-- 重寫時不併條、不拿掉條：現行的一條變成一個標題，只拆成主要的句子與它的細項。
+- Every rule in main and in branches has a heading; it can have subheadings under it.
+- Details do not get their own names: under `## Details`, use the same heading text as the key for the matching rule. The key matches only the heading text, not the heading level.
+- Within one spec (all its files together), rule headings are unique, so each detail key matches exactly one rule. When two rules would have the same name, make the headings more specific to tell them apart; do not add numbers or section names.
+- A new rule goes near rules with similar content; headings that carry `(1)`, `(2)` are renumbered to match.
+- A dependent rule comes right after the rule it belongs to. A new heading should start with that rule's name where possible; existing headings are not renamed. A rule that belongs to two rules follows the first; the later one mentions it by heading text. Example: a rule that belongs to exec and add follows exec.
+- To remove a rule, remove the whole heading and the detail section with the same name. No empty shells.
+- To rename a rule's heading, change the same-named heading in details and every place that mentions it.
+- When rewriting, do not merge or remove rules: each current rule becomes one heading, split only into its main sentences and its details.
 
-### 大題
+### Topics
 
-大題是一組功能的名字，底下只放條。
+A topic is the name of a set of features; it holds only rules.
 
-- 按檔算：主線或支線的一個檔超過八條就照功能分大題，八條以內不分。細項的檔與 readme.md 不分。
-- 分了大題的檔，大題用 `##`、條用 `###`；沒分的照舊，條從 `##` 起。
-- 大題不是條，不當細項的鍵。
+- Count rules per file: a main or branch file with more than eight rules is split into topics by feature; with eight or fewer, it has no topics. Detail files and readme.md are not split.
+- In a file with topics, topics are `##` and rules are `###`; without topics, rules start at `##` as before.
+- A topic is not a rule and is not a detail key.
