@@ -6,7 +6,7 @@ agent 不用重猜的事。always-on 鐵律在 [AGENTS.md](../../../AGENTS.md)�
 
 | 項目 | 設定 |
 |------|------|
-| 語言 | 回覆與 `wf/`／`docs/` 一律繁體中文；程式碼沿用各檔既有語言；**程式的輸出（訊息、usage、寫進檔的文字、log）一律英文**（11-05「全都用英文吧」，細節 [conventions](conventions.md)） |
+| 語言 | 回覆與 `wf/` 一律繁體中文；程式碼沿用各檔既有語言；**程式的輸出（訊息、usage、寫進檔的文字、log）一律英文**（11-05「全都用英文吧」，細節 [conventions](conventions.md)） |
 | 分支慣例 | **本地與遠端都只有一個 `main` 分支**（使用者 2026-11-03 晚：「我希望不管是遠端或本地，都只有一個main分支。寫進記憶吧」）：直接 commit `main`，不開分支、不開 worktree 分支、不 push 別的分支；做到一半要跨機器帶走的，收工前收斂成能進 main 的狀態，或只留在本機工作樹。push 見下方「push 授權」 |
 | 直接做、不用問 | 改 `wf/` 文件、跑唯讀指令、build、開子 agent 隊、做原型讓他試 |
 | commit 怎麼交 | **走 `wf/tools/commit-request`**（鐵律 3；11-14 專區「q1:fix」）：`claim`／`submit --line … --files … --rm … --msg-file …`，排隊只提交給的檔，各線不 `git add`（用法見 [aos-teams/07](../dispatch/aos-teams/07-預設流程與agent-fsm.md)）。生成器 `index_gen`、`index_check` 與全部 `_index.json` 12-14 晚整套拿掉（使用者 12-14 晚「整套都拿掉，_index.json 全刪」）；連結檢查器 `check_anchors.py` 12-14 刪了，連結斷了就斷了（第 680 段） |

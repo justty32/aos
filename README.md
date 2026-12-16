@@ -20,12 +20,10 @@ repo 根沒有 CMake：08～09 月那一代單一執行檔 `aos`（根目錄 CMa
 ## repo 佈局
 
 ```
-spec/       aos 的概念與規範（不屬於任何一版原型）
+spec/       aos 的概念（不屬於任何一版原型；現行規範在 proto9/spec/）
 proto9/     現在的開發：規範、原型、安裝程式、工具包（一覽在 proto9/README）
 proto8/     上一版本體（程式、條文、知識庫；一覽在 proto8/README）
-impl_cpp/   使用者 11-09 起手寫重寫的 C++ 實作
 thinking/   討論與調查紀錄（12-09 從 proto8/ 搬到頂層）
-docs/       網站（GitHub Pages）
 wf/         分層工作流文件（開發流程用，給 agent 看）
 AGENTS.md   agent 的最頂層入口（CLAUDE.md 指向它）
 ```
