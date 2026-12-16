@@ -25,6 +25,8 @@
 - **webchat-llm**（`webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`，[wca](../../iface/wca/README.md) 0.4.3）：一支 llm 轉接。照 llm 介面讀 stdin，把整段對話（`[aos]`、`[system]`、各則訊息、工具說明）用 `send --throwaway` 貼進 W 的一段新對話，讀頁面的回答；回答裡有 ` ```aos-calls ` 區塊就當工具呼叫。沒有本體（一次性問答、compact 那一趟）答完那段由 W 刪掉（`--keep` 留著）。給 wca 呼叫時（`AOS_AGENT_SELF=X`、stdin 有 `round`）則**接著同一段對話**：只送新的幾則，一律帶 `--from X`，記錄在 `X/wca/session.json`（指紋，不存內容）；工具清單變了不換段（下一句前面帶新的說明）；對不上（system、模型、思考程度、被改過的歷史、`X/wca/new`、半截回答、頁面上那段不見了）就 `--new` 另開一段、整段貼（最多一半上限），答到後舊的由 W 刪；超過 W 的 `limit` 或 W 回 6（那段放不下）回 6 一次（agent 去 `compact -k 0` 再重試，帶一句請它寫全的英文指示），再超過就截（最舊的整則先截，最前面的 compact 摘要留著、從它後面截起；只剩一則還放不下就留頭尾、截中間；最後一則連一個字都放不下才截摘要）。返回碼：0 答到、1 沒問成、2 叫法不對、5 要人處理、6 超過上限（要 compact）。
 - **wca**（webchat agent，`agentwca.py`）：llm 是 `webchat-llm` 而且帶了擴充 `llm-self` 的 agent 就算 wca（看實際，不看清單）。多一個領域 `X wca session [-j]`（看現在接著哪個 W 的哪一段）、`X wca new`（下一句換新的一段）、`X wca ext ls`；轉接的警告寫進 status 與 `X/log`；收到返回碼 6 而且帶 compact 就自己 compact 再 `ctl retry` 那一輪（agent 第16條的唯一例外）。
 
+**12-16 加兩份範例（從 aos-comp-wsl 的 eca-agy、fsm-sol 拉來，不進出廠）**：[`defs/agy`](defs/agy) 是 agy（Antigravity CLI）的 eca，`agent/llm` 是 `eca-llm agy`（`agy` 從 PATH 找，要指定就加 `--bin`；模型不寫）；[`defs/fsm`](defs/fsm) 是沒有殼的 fsm agent，`agent/llm` 接 `llm/litellm`，模型名是佔位的 `set-a-model-here`，用前改掉。兩份都帶十支基本工具與收信 hook；機器自己的路徑、模型與派工提示沒帶（使用者 12-16「就照這樣做。litellm可以留著，但那種模仿codex/claude的那種，就拿掉」）。
+
 wca 的**原始碼夾範本**是 [`defs/wca`](defs/wca)（12-15 起；**不進出廠**，跟 W 一樣在 `$AOS_HOME` 外面自己做一份，使用者 12-15 早選項框「不進出廠」）：最上層清單 `agent`、`wca`；agent 帶 `llm-self`、`compact`、`goal`、`tools-call`；收信的 hook `new_mail/notify/mail_notify`；工具只有 `mail_ls`、`mail_show`、`mail_send`、`now`；系統提示一小段英文；**不帶 `agent/llm`**（W 的路徑每台不同，起來後用第二行設）。在已裝好的樹上做一份（只做一次）：
 
 ```sh
