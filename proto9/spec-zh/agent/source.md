@@ -4,7 +4,7 @@
 
 ← [agent](readme.md)
 
-exec、「檔名與找法」「物件具備領域」見 aos規範/base；原始碼夾的 meta、本體裡的清單見 aos規範/base/ext；「不認得的呼叫」、`src`、cwd 見 aos規範/proc；kernel exec、`AOS_PROC_SELF`、`exec --cwd` 見 aos規範/proc/kernel；tooldef 見 aos規範/llm 的支線 tooldef。llm、system、tools、ask 見主線，hook 見支線 [hook.md](hook.md)。下面的 S 是一份 agent 的原始碼，X 是它起成的那隻的根基。
+exec、「檔名與找法」「物件具備領域」見 aos規範/base；「寫在檔裡的」「帶 $ 的字」見 aos規範/base/req；原始碼夾的 meta、本體裡的清單見 aos規範/base/ext；「不認得的呼叫」、`src`、cwd 見 aos規範/proc；kernel exec、`AOS_PROC_SELF`、`exec --cwd` 見 aos規範/proc/kernel；tooldef 見 aos規範/llm 的支線 tooldef。llm、system、tools、ask 見主線，hook 見支線 [hook.md](hook.md)。下面的 S 是一份 agent 的原始碼，X 是它起成的那隻的根基。
 
 ## 起成一隻
 
@@ -31,7 +31,7 @@ S 必須能用 `kernel exec <S>` 起成一隻；起來的那隻合這份規範�
 
 S 是資料夾時，預設也可以直接擺在 `S/agent/` 底下，打開就看得到；`S/agent/system` 就是直接讀的檔。
 
-- `S/agent/llm`：一行，路徑與參數，同 `S agent llm` 印的。
+- `S/agent/llm`：一行，路徑與參數，同 `S agent llm` 印的；照 aos規範/base/req 的「寫在檔裡的」讀。
 - `S/agent/system`：系統提示文字。
 - `S/agent/llm-timeout`：一行秒數，問模型一次的上限（見支線 [timeout.md](timeout.md)）；沒有這個檔就用預設。
 - `S/agent/tools/`：一支工具一個（合 tooldef 介面的檔案、資料夾或連結）。
@@ -68,3 +68,10 @@ agent 沒有自己的 cwd，cwd 只有 kernel 與 proc 有（kernel 的 `exec --
 
 - 名字 N 可以帶任意副檔名。同時有好幾個時只取一個，順序：`N > N.json > N.md > N.txt > 其他（照字母與數字的預設排序）`。
 - `.json` 會自動識別：內容合 `{"role": ..., "text": ...}` 這種一則（或一串這種則）就照則讀；不合就當一般文字。
+
+`S/agent/llm` 那一行：
+
+- 路徑可以是相對路徑，從那個檔所在的夾算。
+- 「帶 $ 的字」裡會換的字照原樣留著，不接那個夾；起成的那隻每次問模型才換。
+
+`S/agent/tools/`、`S/agent/hooks/` 裡的一個就是一個 target，不帶 argv。

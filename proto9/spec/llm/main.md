@@ -11,7 +11,7 @@ Run (exec): see aos-spec/base. Request and exit code: see aos-spec/base/req. Eac
 An llm is a model: something that takes stdin and returns stdout and an exit code per this spec.
 
 - It may be a program run with exec (see "exec" in aos-spec/base) or an object called by request (see "What a request is" in aos-spec/base/req).
-- The spec of the side recording it states which form to record. For example, an agent's llm is always a program.
+- The spec of the side recording it states which form to record. For example, an agent's llm is always a program. When a program is recorded, its string of words is written per "Programs to run later" in aos-spec/base/req.
 - The llm handles conversion to its model vendor's format.
 
 ## The caller

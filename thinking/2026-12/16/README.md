@@ -34,3 +34,4 @@
 | [agent-guide-1216](agent-guide-1216/README.md) | 給 agent 的 aos 指南規劃：系統提示只放五樣、doc/agent.md 改成查找地圖、照結構查；六題待裁 |
 | [impl-layout-1216](impl-layout-1216/README.md) | experiments 轉正後的程式架構規劃：規範路徑對程式路徑、115 檔分 23 夾、只搬不改的十步、十題待裁 |
 | [spec-argon-tail-1216](spec-argon-tail-1216/README.md) | （家機晚上）Argon 審查尾巴收完：盤點 40＋A＋C、base 與 proc 補細項、hook 搬到 proc/hook；七題待裁 |
+| [later-1216](later-1216/README.md) | （家機晚上）「登記的一行」寫進規範：base/req/later.md「之後要跑的程式」，各處引它、工具與 hook 可帶 argv；程式 12 處待跟上 |

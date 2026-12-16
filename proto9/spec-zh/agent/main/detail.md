@@ -58,7 +58,9 @@ ctl pause is not supported by this agent; "agent ctl pause" is a different thing
 
 ## llm
 
-- 對收請求的 llm 發請求的例子：`X agent llm set $AOS_HOME/bin/aos req /abs/L llm call fast`。
+- 對收請求的 llm 發請求的例子：`X agent llm set $AOS_HOME/bin/aos req /abs/L llm call fast`。在殼裡這樣打，殼會先把 `$AOS_HOME` 換掉，記下的是換過的路徑；要記下沒換的樣子，寫成 `'$AOS_HOME/bin/aos'`。
+- `X agent llm` 印的是沒換的樣子，照 aos規範/base/req 細項的「帶 $ 的字」印。
+- llm 叫不起來（見 aos規範/base/req 的「叫不起來與跑了失敗」）算主線的沒問成。
 - 接 llm kernel 時沒有人替 agent 補 `--from`：要帶就寫在 `llm set` 那行。
 - `<路徑>` 是 unix 路徑卻是相對路徑時：返回碼非 0，stdout 用英文說明，並提醒改用絕對路徑（例如 `$(realpath x)`）。
 
@@ -68,10 +70,12 @@ stdout 的原因寫 `llm failed` 或 `blocked`，後面接原因原樣，幾行�
 
 ## tools
 
-`add <target>`：
+`add [--] <target> [argv...]`：
 
+- `add` 自己有旗標：要帶 argv，就在 target 前面寫 `--`；不帶 argv 可以不寫。
+- 帶了 argv、target 是檔的：讀描述是跑 `<target> [argv...] tooldef`，agent 加的 `tooldef` 接在登記的 argv 後面。target 是資料夾的照舊讀它的 `tooldef.json`。
 - target 要合 tooldef 介面，而且要跑得動（可執行檔，或照 aos規範/base 的「檔名與找法」找得到 exec 的 metatable 的資料夾），否則加不進去。
-- `<target>` 只收絕對路徑：是 unix 路徑卻是相對路徑時，返回碼非 0，stdout 用英文說明並提醒改用絕對路徑（例如 `$(realpath x)`）。
+- `<target>` 只收絕對路徑，或 aos規範/base/req 的「帶 $ 的字」裡會換的字：是 unix 路徑卻是相對路徑時，返回碼非 0，stdout 用英文說明並提醒改用絕對路徑（例如 `$(realpath x)`）。
 - 送給模型的說明預設照 tooldef 的 description 原樣；`--desc TEXT` 改用加的人自己寫的，不信任那支工具的說明時用。
 
 ## 被停時的 ask

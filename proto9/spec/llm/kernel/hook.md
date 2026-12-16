@@ -11,7 +11,7 @@ Hook, event, register, remove, list, notify-only, blocking: see aos-spec/proc/ho
 Hooks follow aos-spec/proc/hook under L's domain name `llm`:
 
 ```
-L llm hook <event> add [-b|--blockable] [-t|--timeout S] <target>
+L llm hook <event> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 L llm hook <event> rm <name>
 L llm hook <event> ls
 L llm hook ls [-a]

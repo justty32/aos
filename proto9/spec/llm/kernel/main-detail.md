@@ -13,6 +13,7 @@ A stale `L/llm/status` left after a forced kill such as SIGKILL is not handled. 
 ## Model list
 
 - In a list file, resolve relative paths from its folder.
+- When another llm is behind a name, that program and its arguments are written per "Programs to run later" in aos-spec/base/req; in a list file they follow "Written in a file" there, and a replaced word is not joined to that folder.
 - Skip entries that violate this spec (for example key-file permissions or preset names) and write one line to L's log. Still start L.
 
 ## llm call asks the model once

@@ -4,7 +4,7 @@ This file contains main of the agent spec (llm, tools, cwd): how its model is se
 
 ← [agent](../readme.md)
 
-llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see aos-spec/llm. llm kernel: see aos-spec/llm/kernel. exec and "File names and lookup": see aos-spec/base. cwd and "How absolute paths are recognized": see aos-spec/proc. tooldef: see the branch tooldef in aos-spec/llm. Round, exit code 3, ask, chat, listen: see [main.md](main.md). ctl retry, status: see [ctl.md](ctl.md). Below, X is the endpoint of a running agent.
+llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see aos-spec/llm. llm kernel: see aos-spec/llm/kernel. exec and "File names and lookup": see aos-spec/base. "Programs to run later", "Words with $", and "A registered program is always run": see aos-spec/base/req. cwd and "How absolute paths are recognized": see aos-spec/proc. tooldef: see the branch tooldef in aos-spec/llm. Round, exit code 3, ask, chat, listen: see [main.md](main.md). ctl retry, status: see [ctl.md](ctl.md). Below, X is the endpoint of a running agent.
 
 ## The model
 
@@ -15,10 +15,11 @@ llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see 
 - `X agent llm`: print the current llm (path and arguments).
 - `X agent llm set <path> [arguments and modifiers...]`: switch to another llm. Record the arguments too and pass them on every call. Changing model or effort means using the same path with different arguments.
 
-`<path>` is the program to run: an executable file, or a folder with an exec metatable found per "File names and lookup" in aos-spec/base. Each model call runs `<path> [arguments...]` once (exec).
+`<path> [arguments and modifiers...]` is the program to run and the arguments passed on every call, written per "Programs to run later" in aos-spec/base/req. Each model call runs `<path> [arguments...]` once (exec).
 
+- `set` has no flags of its own: everything after `<path>` is arguments, and no `--` is needed. A `--` written before `<path>` is accepted too.
 - To send requests to an llm that accepts them (for example the llm kernel), register a program that sends requests (for an example, see details).
-- `<path>` accepts only absolute paths, recognized per "How absolute paths are recognized" in aos-spec/proc.
+- `<path>` accepts only an absolute path (recognized per "How absolute paths are recognized" in aos-spec/proc), or a replaced word per "Words with $".
 
 ### Calling the llm
 
@@ -59,7 +60,7 @@ The agent itself does not distinguish between non-zero llm exit codes (for examp
 
 `X agent tools`: the tools it can use. A tool is a function; registering a tool means registering a function.
 
-- `add <target>`: add a tool. Use the name from its tooldef; a name clash causes failure. Use `--name N` for another name. Record the target's path without copying it.
+- `add [--] <target> [argv...]`: add a tool. Use the name from its tooldef; a name clash causes failure. Use `--name N` for another name. Record the target's path without copying it. `<target> [argv...]` is written per "Programs to run later" in aos-spec/base/req; to pass argv, write `--` before target.
 - `rm <name>`: remove it.
 - `ls`: one tool per line (name TAB description).
 - `get <name>`: print its tooldef.
@@ -68,7 +69,7 @@ For the conditions of `add` and `--desc`, see details.
 
 ### Calling a tool
 
-Calling a tool runs the target once (exec). For a tool that sends requests, register a small program that sends them, for example a shell script containing the line `exec aos req …`.
+Calling a tool runs `<target> [argv...]` once (exec). For a tool that sends requests, register a program that sends them, for example `aos req` (see "A registered program is always run" in aos-spec/base/req).
 
 - Before the call, check the arguments against inputSchema. If the check fails, return the error to the model as this call's result and do not run the tool.
 - When calling a tool, env has one extra variable, `AOS_AGENT_SELF`, whose value is this agent's endpoint (an absolute path). A tool uses it to find the agent. The agent spec adds this variable; it is not exec's default.

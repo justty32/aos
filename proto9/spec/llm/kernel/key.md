@@ -25,7 +25,7 @@ Before forwarding errors or output from called endpoints, replace any string equ
 
 ## Keys for another llm
 
-An llm behind a model name is always a program. L runs it (see "exec" in aos-spec/base) and passes the key in env, not recorded arguments.
+An llm behind a model name is always a program. L runs it (see "exec" in aos-spec/base) and passes the key in env, not recorded arguments. The name of the environment variable carrying the key does not start with `AOS_` (see "Words with $" in the details of aos-spec/base/req).
 
 For an llm accepting requests, record a request-sending program. The key then stays on the other side; L does not supply it.
 

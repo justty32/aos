@@ -4,7 +4,7 @@ This file contains main of the hook interface: what a hook is, which domain uses
 
 ← [hook](readme.md)
 
-Request, endpoint, exit code: see aos-spec/base/req; exec: see "exec" in aos-spec/base. Below, R is the endpoint of the one that holds the hooks, and D is the domain name under which the hooks are registered: `R D hook …`.
+Request, endpoint, exit code, "Programs to run later", and "Cannot be called, and ran and failed": see aos-spec/base/req; exec: see "exec" in aos-spec/base. Below, R is the endpoint of the one that holds the hooks, and D is the domain name under which the hooks are registered: `R D hook …`.
 
 ## Hooks and events
 
@@ -14,7 +14,7 @@ hook: when something happens, run a program (see "exec" in aos-spec/base), with 
 
 When a hook is called, env has one extra variable, `AOS_HOOK_EVENT`, whose value is the event's name. A hook registered on several events can therefore tell them apart.
 
-A hook is called under this spec's own contract, of the kind described in "What is not called with words" in aos-spec/base: it runs without words and takes no `<domain> <action>` words.
+A hook is called under this spec's own contract, of the kind described in "What is not called with words" in aos-spec/base: it runs with only its recorded arguments (usually none) and takes no `<domain> <action>` words.
 
 ### Which domain uses it
 
@@ -31,12 +31,12 @@ An event is an id containing only English letters, digits, underscores, and `-`,
 ### Register: add
 
 ```
-R D hook <event> add [-b|--blockable] [-t|--timeout S] <target>
+R D hook <event> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 ```
 
 - The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`.
 - The path is recorded, not copied.
-- `<target>` is the program to run; only absolute paths are accepted.
+- `<target> [argv...]` is the program to run and the arguments passed on every run, written per "Programs to run later" in aos-spec/base/req. To pass argv, write `--` before target.
 
 ### Remove: rm
 
@@ -50,7 +50,7 @@ R D hook <event> rm <name>
 R D hook <event> ls
 ```
 
-One per line: name TAB `blockable` or `notify` TAB target.
+One per line: name TAB `blockable` or `notify` TAB target. With argv, the target column is the whole string of words (target and argv).
 
 ### List the events
 
@@ -90,6 +90,6 @@ When a hook blocks, its stdout is the reason.
 
 If the program the hook points to is gone or cannot run, let the action through; this does not count as a block.
 
-- Cannot be called = never started at all.
+- Cannot be called = never started at all, per "Cannot be called, and ran and failed" in aos-spec/base/req.
 - A hook that starts but does not end properly (crashed, killed by a signal, timed out), or finishes with a non-zero exit code, counts as a block per "Blocking hooks".
 - When a hook cannot be called, R prints one English warning line on its own stderr.

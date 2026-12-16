@@ -14,14 +14,12 @@ Suggestion: tell programs things through events, not the log; the log is for peo
 
 ## Register: add
 
-`<target>` accepts only absolute paths. For a relative unix path, return a non-zero exit code and explain in English on stdout, reminding the caller to use an absolute path instead (for example `$(realpath x)`).
+`<target> [argv...]` is written per "Programs to run later" in aos-spec/base/req:
 
-`<target>` is the program to run, one of:
-
-- An executable file.
-- A folder whose exec metatable can be found per "File names and lookup" in aos-spec/base.
-
-To send a request, register a small program that sends it (for example a shell script).
+- `add` has flags of its own: to pass argv, write `--` before target; without argv it may be left out.
+- `<target>` accepts only an absolute path, or a replaced word per "Words with $" there. For a relative unix path, return a non-zero exit code and explain in English on stdout, reminding the caller to use an absolute path instead (for example `$(realpath x)`).
+- The target column printed by `ls` follows the details there: the unreplaced form.
+- To send a request, register a program that sends requests, for example `aos req` (see "A registered program is always run" there).
 
 ## Notify-only hooks
 
@@ -37,13 +35,9 @@ When a `-b` hook returns exit code 0, R does not look at its stdout, so a hook c
 
 ## A hook cannot be called
 
-Cannot be called = never started at all, for one of these reasons:
+What counts as "cannot be called" is listed under "Cannot be called, and ran and failed" in the details of aos-spec/base/req.
 
-- target is absent, including a broken link.
-- It is a file but cannot be run: it is not an executable file (see "What an executable file is" in aos-spec/base), the system says it is not a program, or the program named by `#!` is absent.
-- It is a folder, but no exec metatable is found per "File names and lookup" in aos-spec/base.
-
-When the hook is a small program that sends a request, and the destination cannot be connected to or does not accept requests, that counts as the program having run and failed (non-zero). A `-b` hook still blocks; this is not "cannot be called".
+When the hook is a program that sends a request, and the destination cannot be connected to or does not accept requests, that counts as the program having run and failed (non-zero). A `-b` hook still blocks; this is not "cannot be called".
 
 An example warning line:
 

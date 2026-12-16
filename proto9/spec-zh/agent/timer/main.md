@@ -4,7 +4,7 @@
 
 ← [timer](readme.md)
 
-請求、在哪收請求、收尾見 aos規範/base/req；exec、「檔名與找法」見 aos規範/base；proc、`ctl stop`、log 見 aos規範/proc；kernel 的 `kill`、`sleep`、`wake`、`X/kernel/procs`、`ls` 見 aos規範/proc/kernel；事件 id 見 aos規範/proc/hook。say、`--queue`、status、cwd、`AOS_AGENT_SELF`、`before_tool`、`started`、emit、擱著、「接著本體裡的東西」見 aos規範/agent。下面的 X 是一隻 agent 的根基。
+請求、在哪收請求、收尾、「之後要跑的程式」見 aos規範/base/req；exec、「檔名與找法」見 aos規範/base；proc、`ctl stop`、log 見 aos規範/proc；kernel 的 `kill`、`sleep`、`wake`、`X/kernel/procs`、`ls` 見 aos規範/proc/kernel；事件 id 見 aos規範/proc/hook。say、`--queue`、status、cwd、`AOS_AGENT_SELF`、`before_tool`、`started`、emit、擱著、「接著本體裡的東西」見 aos規範/agent。下面的 X 是一隻 agent 的根基。
 
 ## 跑在哪
 
@@ -45,7 +45,7 @@ agent 沒了（例如被 `kill -9`），timer 那隻 proc 自己結束，不留�
 
 ### timer add
 
-`add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> [argv...]`：到點跑 `<target> [argv...]` 一次（exec）。add 時的 stdin 存下來，每次原樣當 stdin 交過去。返回碼 0 表示加好了，stdout 最後一行是名字。
+`add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> [argv...]`：到點跑 `<target> [argv...]` 一次（exec）；這一串照 aos規範/base/req 的「之後要跑的程式」寫。add 時的 stdin 存下來，每次原樣當 stdin 交過去。返回碼 0 表示加好了，stdout 最後一行是名字。
 
 - `--every D`：每 D 叫一次，第一次在 D 之後。`--after D`：D 之後叫一次。`--at T`：在 T 叫一次；再加 `--every D`，從 T 起每 D 一次。
 - `--missed`：錯過了補不補（見「錯過的」）。`once` 補一次，`skip` 不補；不給就是 `once`。
@@ -83,7 +83,7 @@ D、T 的寫法與 `<target>` 見細項。
 
 ### 失敗
 
-失敗（返回碼非 0、跑不起來、逾時）：不重試，照排的等下一次。用 emit 發事件 `timer_failed`，內容 JSON：`"agent"`、`"name"`、`"target"`、`"exit"`、`"output"`：stdout 最後幾行。
+失敗（返回碼非 0、叫不起來、逾時）：不重試，照排的等下一次。叫不起來見 aos規範/base/req 的「叫不起來與跑了失敗」。用 emit 發事件 `timer_failed`，內容 JSON：`"agent"`、`"name"`、`"target"`、`"exit"`、`"output"`：stdout 最後幾行。`"target"` 印沒換的樣子，同 `ls` 的目標那一欄。
 
 ## log、agent 忙時、叫醒、誰能用
 

@@ -58,7 +58,9 @@ ctl pause is not supported by this agent; "agent ctl pause" is a different thing
 
 ## llm
 
-- Example of sending requests to an llm that accepts requests: `X agent llm set $AOS_HOME/bin/aos req /abs/L llm call fast`.
+- Example of sending requests to an llm that accepts requests: `X agent llm set $AOS_HOME/bin/aos req /abs/L llm call fast`. Typed this way in a shell, the shell replaces `$AOS_HOME` first and the replaced path is recorded; to record the unreplaced form, write `'$AOS_HOME/bin/aos'`.
+- `X agent llm` prints the unreplaced form, per "Words with $" in the details of aos-spec/base/req.
+- An llm that cannot be called (see "Cannot be called, and ran and failed" in aos-spec/base/req) counts as a failed llm call in main.
 - When it connects to an llm kernel, nobody adds `--from` for the agent: to carry one, write it in the `llm set` line.
 - If `<path>` is a relative unix path, return a non-zero exit code, explain in English on stdout, and suggest using an absolute path instead (for example `$(realpath x)`).
 
@@ -68,10 +70,12 @@ On stdout, write `llm failed` or `blocked`, followed by the reason unchanged, in
 
 ## tools
 
-`add <target>`:
+`add [--] <target> [argv...]`:
 
+- `add` has flags of its own: to pass argv, write `--` before target; without argv it may be left out.
+- With argv and a target that is a file: the description is read by running `<target> [argv...] tooldef`; the `tooldef` the agent adds goes after the registered argv. A target that is a folder still has its `tooldef.json` read.
 - The target must match the tooldef interface and be runnable (an executable file, or a folder with an exec metatable found per "File names and lookup" in aos-spec/base). Otherwise, it cannot be added.
-- `<target>` accepts only absolute paths. For a relative unix path, return a non-zero exit code, explain in English on stdout, and suggest using an absolute path instead (for example `$(realpath x)`).
+- `<target>` accepts only an absolute path, or a replaced word per "Words with $" in aos-spec/base/req. For a relative unix path, return a non-zero exit code, explain in English on stdout, and suggest using an absolute path instead (for example `$(realpath x)`).
 - By default, send the tooldef's description to the model unchanged. `--desc TEXT` uses text written by the person adding it instead; use this when you do not trust the tool's own description.
 
 ## ask at stop

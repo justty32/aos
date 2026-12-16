@@ -4,7 +4,7 @@ This file contains main of the timer spec: connecting the timer proc to agent; `
 
 ← [timer](readme.md)
 
-Request, where requests are accepted, end frame: see aos-spec/base/req. exec, "File names and lookup": see aos-spec/base. proc, `ctl stop`, log: see aos-spec/proc. The kernel's `kill`, `sleep`, `wake`, `X/kernel/procs`, `ls`: see aos-spec/proc/kernel. Event ids: see aos-spec/proc/hook. say, `--queue`, status, cwd, `AOS_AGENT_SELF`, `before_tool`, `started`, emit, park, "Carry on from the instance": see aos-spec/agent. Below, X is an agent's endpoint.
+Request, where requests are accepted, end frame, "Programs to run later": see aos-spec/base/req. exec, "File names and lookup": see aos-spec/base. proc, `ctl stop`, log: see aos-spec/proc. The kernel's `kill`, `sleep`, `wake`, `X/kernel/procs`, `ls`: see aos-spec/proc/kernel. Event ids: see aos-spec/proc/hook. say, `--queue`, status, cwd, `AOS_AGENT_SELF`, `before_tool`, `started`, emit, park, "Carry on from the instance": see aos-spec/agent. Below, X is an agent's endpoint.
 
 ## Where it runs
 
@@ -45,7 +45,7 @@ If the agent is gone (for example after `kill -9`), the timer proc ends by itsel
 
 ### timer add
 
-`add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> [argv...]`: run `<target> [argv...]` once when due (exec). Save add's stdin and pass it unchanged as stdin on each run. Exit code 0 means added; the last line of stdout is the name.
+`add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> [argv...]`: run `<target> [argv...]` once when due (exec); this string is written per "Programs to run later" in aos-spec/base/req. Save add's stdin and pass it unchanged as stdin on each run. Exit code 0 means added; the last line of stdout is the name.
 
 - `--every D`: call every D, first after D. `--after D`: call once after D. `--at T`: call once at T; with `--every D`, call every D starting at T.
 - `--missed`: whether to make up missed runs (see "Missed"). `once` makes up one run; `skip` makes up none. Default `once`.
@@ -83,7 +83,7 @@ For a call on every agent start, use a hook on `started`, not timer. The impleme
 
 ### Failure
 
-On failure (non-zero exit code, cannot run, timeout), do not retry; wait for the next scheduled run. Use emit to send `timer_failed` with JSON content: `"agent"`, `"name"`, `"target"`, `"exit"`, and `"output"` (the last few lines of stdout).
+On failure (non-zero exit code, cannot be called, timeout), do not retry; wait for the next scheduled run. For "cannot be called", see "Cannot be called, and ran and failed" in aos-spec/base/req. Use emit to send `timer_failed` with JSON content: `"agent"`, `"name"`, `"target"`, `"exit"`, and `"output"` (the last few lines of stdout). `"target"` prints the unreplaced form, like the target column of `ls`.
 
 ## log, busy agent, waking, who can use it
 

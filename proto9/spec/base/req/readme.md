@@ -15,6 +15,8 @@ This spec is for programs that send, accept, or forward requests.
 | Main | [main.md](main.md) | What a request is, two ways to send a request, each domain says where it accepts requests, exit codes and frames, only argv and stdin go with a request, no falling back between run and request, the bundled program is a wrapper |
 | Details | [main-detail.md](main-detail.md) | Edge cases of two ways to send a request: the two kinds of sock, blanks and quotes in the first line, the order of alternative spellings, cleanup, cannot connect |
 | Details | [main-detail-frame.md](main-detail-frame.md) | Edge cases of exit codes and frames: how frame headers are written, forwarding, the English line on an incomplete reply |
+| Branch | [later.md](later.md) | Programs to run later: the `<target> [argv...]` registered first and run once each time by the side that took it; words with `$`, registered by a request, written in a file, a registered program is always run, cannot be called versus ran and failed, timeout and cancel |
+| Details | [later-detail.md](later-detail.md) | Edge cases of later.md: whose env is used, how listing prints, single quotes in a shell, what counts as "cannot be called" |
 | Branch | [callable.md](callable.md) | The interface's `"callable"` list also accepts shapes that accept requests |
 | Branch | [top.md](top.md) | Which names the endpoint's top level should hold; the checker layout-check |
 

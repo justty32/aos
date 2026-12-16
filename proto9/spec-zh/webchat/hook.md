@@ -11,7 +11,7 @@ hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規
 hook 可有可無（見「可有可無的」）。照 aos規範/proc/hook，掛在 W 的 `webchat` 這個領域名底下：
 
 ```
-W webchat hook <事件> add [-b|--blockable] [-t|--timeout S] <target>
+W webchat hook <事件> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 W webchat hook <事件> rm <名字>
 W webchat hook <事件> ls
 W webchat hook ls [-a]

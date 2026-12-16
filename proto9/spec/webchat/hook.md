@@ -11,7 +11,7 @@ Hook, event, register, remove, list, notify-only, blocking: see aos-spec/proc/ho
 Hooks are optional (see "Optional items"). They follow aos-spec/proc/hook under W's domain name `webchat`:
 
 ```
-W webchat hook <event> add [-b|--blockable] [-t|--timeout S] <target>
+W webchat hook <event> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 W webchat hook <event> rm <name>
 W webchat hook <event> ls
 W webchat hook ls [-a]

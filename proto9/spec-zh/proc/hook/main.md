@@ -4,7 +4,7 @@
 
 ← [hook](readme.md)
 
-請求、根基、返回碼見 aos規範/base/req；exec 見 aos規範/base 的「exec」。下面把掛 hook 的那一隻的根基寫成 R，掛在的領域名寫成 D：`R D hook …`。
+請求、根基、返回碼、「之後要跑的程式」「叫不起來與跑了失敗」見 aos規範/base/req；exec 見 aos規範/base 的「exec」。下面把掛 hook 的那一隻的根基寫成 R，掛在的領域名寫成 D：`R D hook …`。
 
 ## hook 與事件
 
@@ -14,7 +14,7 @@ hook：某件事發生時，去跑一支程式（見 aos規範/base 的「exec�
 
 叫 hook 時 env 多一個 `AOS_HOOK_EVENT`，值是這次的事件名。一支 hook 掛在好幾個事件上也分得出來。
 
-hook 照這份的約定叫，是 aos規範/base 的「不帶字叫的」那種：不帶字跑，不收 `<領域> <動作>` 這種字。
+hook 照這份的約定叫，是 aos規範/base 的「不帶字叫的」那種：只帶替它記下的參數跑（多半沒有），不收 `<領域> <動作>` 這種字。
 
 ### 哪個領域採用
 
@@ -31,12 +31,12 @@ hook 照這份的約定叫，是 aos規範/base 的「不帶字叫的」那種�
 ### 掛上：add
 
 ```
-R D hook <事件> add [-b|--blockable] [-t|--timeout S] <target>
+R D hook <事件> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 ```
 
 - 名字取自 target 的檔名。同一個事件裡撞名就失敗；要換名用 `--name N`。
 - 記的是路徑，不複製。
-- `<target>` 是要跑的程式，只收絕對路徑。
+- `<target> [argv...]` 是要跑的程式與每次都帶上的參數，照 aos規範/base/req 的「之後要跑的程式」寫。要帶 argv，就在 target 前面寫 `--`。
 
 ### 拿掉：rm
 
@@ -50,7 +50,7 @@ R D hook <事件> rm <名字>
 R D hook <事件> ls
 ```
 
-一行一個：名字 TAB `blockable` 或 `notify` TAB target。
+一行一個：名字 TAB `blockable` 或 `notify` TAB target。帶了 argv 的，target 那一欄是整串字（target 與 argv）。
 
 ### 列出有哪些事件
 
@@ -90,6 +90,6 @@ R D hook ls
 
 hook 指的那支程式不見了，或跑不起來：放行，不算擋。
 
-- 叫不起來＝根本沒跑起來。
+- 叫不起來＝根本沒跑起來，照 aos規範/base/req 的「叫不起來與跑了失敗」。
 - 跑起來了、沒好好結束（當掉、被訊號收掉、逾時），或跑完回非 0：照「擋得下的」算擋。
 - 叫不起來時，R 往自己的 stderr 印一行英文警告。

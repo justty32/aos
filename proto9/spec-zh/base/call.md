@@ -89,7 +89,7 @@ aos exec <物件> <領域>… <動作> [參數]
 
 | 什麼 | 怎麼叫 | 定在哪 |
 |---|---|---|
-| 工具 | 不帶字跑；參數是 stdin 的 JSON。拿來當工具的檔收 `tooldef` 這一個字，印出它的描述 | aos規範/llm 的支線 tooldef |
+| 工具 | 帶著替它記下的參數跑（多半沒有）；參數的 JSON 走 stdin。拿來當工具的檔，在那些參數後面多收 `tooldef` 這一個字，印出它的描述 | aos規範/llm 的支線 tooldef |
 | llm | 帶著替它記下的參數跑；對話是 stdin 的 JSON | aos規範/llm |
 | kernel exec 的 target | 不帶字跑；env 告訴它本體在哪 | aos規範/proc/kernel |
 | 檢查器（介面的、規範夾的） | 帶一個 `<target>` 跑 | aos規範/base/iface |

@@ -4,7 +4,7 @@ This file covers the branch "Source" of the agent spec: starting an agent defini
 
 ← [agent](readme.md)
 
-exec, "File names and lookup", "Objects have domains": see aos-spec/base. The meta of the source folder, the list in the instance: see aos-spec/base/ext. "Unknown calls", `src`, cwd: see aos-spec/proc. kernel exec, `AOS_PROC_SELF`, `exec --cwd`: see aos-spec/proc/kernel. tooldef: see the branch tooldef in aos-spec/llm. llm, system, tools, ask: see main; hooks: see the branch [hook.md](hook.md). Below, S is an agent's source, and X is the endpoint of the agent started from it.
+exec, "File names and lookup", "Objects have domains": see aos-spec/base. "Written in a file" and "Words with $": see aos-spec/base/req. The meta of the source folder, the list in the instance: see aos-spec/base/ext. "Unknown calls", `src`, cwd: see aos-spec/proc. kernel exec, `AOS_PROC_SELF`, `exec --cwd`: see aos-spec/proc/kernel. tooldef: see the branch tooldef in aos-spec/llm. llm, system, tools, ask: see main; hooks: see the branch [hook.md](hook.md). Below, S is an agent's source, and X is the endpoint of the agent started from it.
 
 ## Starting as an agent
 
@@ -31,7 +31,7 @@ All of these run S (exec), passing the following words as argv: `S agent llm` ru
 
 When S is a folder, defaults can also be placed directly under `S/agent/`, visible on opening; `S/agent/system` is a file read directly.
 
-- `S/agent/llm`: one line containing the path and arguments, as printed by `S agent llm`.
+- `S/agent/llm`: one line containing the path and arguments, as printed by `S agent llm`; read per "Written in a file" in aos-spec/base/req.
 - `S/agent/system`: the system prompt text.
 - `S/agent/llm-timeout`: one line containing seconds, the limit for one model call (see the branch [timeout.md](timeout.md)); without this file, use the default.
 - `S/agent/tools/`: one entry per tool (a file, folder, or link that follows the tooldef interface).
@@ -68,3 +68,10 @@ File lookup: `system` is the first file to use this rule; every name under `S/ag
 
 - A name N can have any extension. If several files exist, choose only one, in this order: `N > N.json > N.md > N.txt > others (in the default sort of letters and digits)`.
 - Detect `.json` automatically: if its content matches one `{"role": ..., "text": ...}` message (or a list of them), read it as messages; otherwise, read it as plain text.
+
+The line in `S/agent/llm`:
+
+- The path may be relative, counted from the folder holding that file.
+- A replaced word per "Words with $" is kept as written and not joined to that folder; the agent started from S replaces it at each model call.
+
+Each entry in `S/agent/tools/` and `S/agent/hooks/` is one target, without argv.

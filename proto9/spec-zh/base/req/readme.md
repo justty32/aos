@@ -15,6 +15,8 @@
 | 主線 | [main.md](main.md) | 請求是什麼、發請求的兩種方式、在哪收請求由各領域寫、返回碼與框、請求過去的只有 argv 與 stdin、不替人挑邊、附的程式是包裝 |
 | 細項 | [main-detail.md](main-detail.md) | 發請求的兩種方式的邊角：sock 的兩種、第一行的空白與引號、另一種寫法的順序、收拾、連不上 |
 | 細項 | [main-detail-frame.md](main-detail-frame.md) | 返回碼與框的邊角：框頭的寫法、轉發、回覆不完整時那行英文 |
+| 支線 | [later.md](later.md) | 之後要跑的程式：先登記、之後由收下的那一方每次跑一次的 `<target> [argv...]`；帶 `$` 的字、經請求登記的、寫在檔裡的、登記的一律是跑、叫不起來與跑了失敗、逾時與被取消 |
+| 細項 | [later-detail.md](later-detail.md) | later.md 幾條的邊角：用誰的 env 換、列出時怎麼印、殼裡的單引號、哪些算叫不起來 |
 | 支線 | [callable.md](callable.md) | 介面的 `"callable"` 名單也認收請求 |
 | 支線 | [top.md](top.md) | 根基的頂層建議只放哪些名字；檢查的程式 layout-check |
 

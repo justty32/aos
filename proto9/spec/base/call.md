@@ -89,7 +89,7 @@ Some programs follow their own calling contract. They take no `<domain> <action>
 
 | What | How it is called | Defined in |
 |---|---|---|
-| A tool | Run without words; arguments are JSON on stdin. A file used as a tool takes the single word `tooldef` and prints its description | aos-spec/llm, the branch tooldef |
+| A tool | Run with its recorded arguments (usually none); the arguments JSON goes on stdin. A file used as a tool also takes the single word `tooldef` after those arguments and prints its description | aos-spec/llm, the branch tooldef |
 | An llm | Run with its recorded arguments; the conversation is JSON on stdin | aos-spec/llm |
 | A kernel exec target | Run without words; env gives its instance location | aos-spec/proc/kernel |
 | An interface or spec-folder checker | Run with one `<target>` | aos-spec/base/iface |

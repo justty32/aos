@@ -11,7 +11,7 @@ hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規
 hook 照 aos規範/proc/hook，掛在 L 的 `llm` 這個領域名底下：
 
 ```
-L llm hook <事件> add [-b|--blockable] [-t|--timeout S] <target>
+L llm hook <事件> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 L llm hook <事件> rm <名字>
 L llm hook <事件> ls
 L llm hook ls [-a]

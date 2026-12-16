@@ -47,7 +47,7 @@ hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、
 - `exit` 就是 llm 回的數。接 llm kernel 時各個數的意思見 aos規範/llm/kernel 的「llm call 的返回碼」：1 是晚點再試可能會好，2 是叫法不對，5 是被 llm kernel 的 hook 擋下、再試也沒用。
 - 125 是 llm 那支程式自己發請求、對方沒收尾時回的（見 aos規範/base/req 的「返回碼與框」）。
 - llm 回了 0、回覆卻不是一則 `{"text", "calls"}`：`exit` 是 0。
-- 沒設 llm、llm 跑不起來（路徑不在、不能跑）：`exit` 是 null。
+- 沒設 llm、llm 叫不起來（路徑不在、不能跑等，見 aos規範/base/req 的「叫不起來與跑了失敗」）：`exit` 是 null。
 
 要重試的，在 `llm_failed` 掛一支 hook，自己看 `"exit"` 決定要不要叫 `"agent"` 的 `ctl retry`；隔多久、最多幾次都由那支 hook 定。
 

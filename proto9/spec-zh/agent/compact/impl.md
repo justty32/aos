@@ -8,7 +8,7 @@
 
 ## 不做自動壓
 
-出廠兩支通知 hook，在 `$AOS_HOME/lib/agent-1207/builtin/`。預設都沒掛。要掛就給絕對路徑，例如 `X agent hook llm add $AOS_HOME/lib/agent-1207/builtin/compact_auto`。
+出廠兩支通知 hook，在 `$AOS_HOME/lib/agent-1207/builtin/`。預設都沒掛。要掛就給絕對路徑或會換的字（見 aos規範/base/req 的「帶 $ 的字」），例如 `X agent hook llm add $AOS_HOME/lib/agent-1207/builtin/compact_auto`。
 
 ### compact_auto
 

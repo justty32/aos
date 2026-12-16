@@ -47,7 +47,7 @@ The event JSON also has the exit code: `{"agent", "exit": exit code of this llm 
 - `exit` is the number the llm returned. For an llm kernel, see "llm call exit codes" in aos-spec/llm/kernel: 1 means trying later may work; 2 means the call is wrong; 5 means an llm kernel hook blocked it and retrying will not help.
 - The llm program returns 125 when it sends a request itself and the other side sends no end frame (see "Exit codes and frames" in aos-spec/base/req).
 - If the llm returns 0 but the reply is not one `{"text", "calls"}` message, `exit` is 0.
-- If no llm is set or it cannot run (path missing, not runnable), `exit` is null.
+- If no llm is set or it cannot be called (path missing, not runnable, and so on; see "Cannot be called, and ran and failed" in aos-spec/base/req), `exit` is null.
 
 To retry, register a hook on `llm_failed`. It reads `"exit"` and decides whether to call `ctl retry` on `"agent"`. The hook decides how long to wait and the maximum number of attempts.
 
