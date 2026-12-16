@@ -1,4 +1,4 @@
-This file is the branch "hook" of the llm kernel: hooks are registered under L's llm domain name, the only event is `before_call`, a block gives exit code 5, and a hook that cannot be called lets the call through; details at the end of the file.
+This file is the "hook" branch of the llm kernel spec: registration, `before_call`, blocking with exit code 5, and letting calls through when a hook cannot run; details are at the end.
 
 # kernel: hook
 
@@ -8,7 +8,7 @@ Hook, event, register, remove, list, notify-only, blocking: see aos-spec/base/ho
 
 ## Hooks are under L's llm
 
-Hooks follow aos-spec/base/hook and are registered under L's domain name `llm`:
+Hooks follow aos-spec/base/hook under L's domain name `llm`:
 
 ```
 L llm hook <event> add [-b|--blockable] [-t|--timeout S] <target>
@@ -17,14 +17,14 @@ L llm hook <event> ls
 L llm hook ls [-a]
 ```
 
-Registered hooks are stored under `L/llm/`; how is implementation. When L stops and starts again, they stay registered.
+Store registrations under `L/llm/`; storage is up to the implementation. Keep them across restarts.
 
 ## before_call
 
-There is one event: `before_call`, fired once before an `llm call` enters the queue. A wrong call (exit code 2) gets 2 right away; the event is not fired.
+The only event is `before_call`, fired once before an `llm call` enters the queue. Reject invalid calls with 2 immediately, without firing it.
 
 - There is no emit.
-- Registering on any event other than `before_call`: non-zero exit code, and stdout explains in English and lists the existing events.
+- For registration on any other event, return a non-zero exit code. Explain in English on stdout and list existing events.
 
 ## before_call event JSON
 
@@ -32,38 +32,38 @@ There is one event: `before_call`, fired once before an `llm call` enters the qu
 {"llm": L's endpoint, "from": given name (- if not given), "preset": preset name or null, "model": model name, "args": the combined flags}
 ```
 
-No conversation content (none of system, history, tools from stdin).
+Include no conversation content: none of stdin's system, history, or tools.
 
 ## Hooks block but do not change
 
-With and without `-b` follow "Notify and block" in aos-spec/base/hook; what a `-b` hook blocks is this `llm call`.
+Hooks with and without `-b` follow "Notify and block" in aos-spec/base/hook. A `-b` hook blocks this `llm call`.
 
-On exit code 0, stdout is not read: L's hooks only block; they do not change arguments.
+Ignore stdout on exit code 0: hooks can block but cannot change arguments.
 
 ## Blocked
 
-Exit code 5, meaning "blocked; trying again will not help", unlike 1, where trying again later may work. This adds one more code to "llm call exit codes" in main.
+Return 5: blocked, so retrying will not help, unlike 1, which may succeed later. This adds a code to "llm call exit codes" in main.
 
-- stdout explains in English which hook blocked it, followed by its reason.
-- A blocked call does not enter the queue and is not sent. The ledger still gets one line, with `rc` 5 and `in`, `out` null.
+- Explain in English on stdout which hook blocked the call, followed by its reason.
+- Do not queue or send the call. Still add one ledger line with `rc` 5 and `in`, `out` null.
 
 ## Blocking by quota with a hook
 
-A hook that blocks by quota calls `L llm tokens` itself to see the numbers, and decides itself whether to block.
+A quota hook reads `L llm tokens` and decides whether to block.
 
-Anyone who can call L can register and remove hooks. Names are self-given (`--from`); a different name gets past a hook that looks at names. This only guards against mistakes.
+Anyone who can call L can register or remove hooks. Names are self-reported (`--from`); changing names bypasses a name-based hook. This guards only against mistakes.
 
 ## When L's hook cannot be called
 
-When the program a hook points to is gone or cannot run, follow "A hook cannot be called" in aos-spec/base/hook: let it through, it is not a block. L prints one line of warning in English to its own stderr, which goes into `L/log`.
+If a hook's program is missing or cannot run, follow "A hook cannot be called" in aos-spec/base/hook: let the call through. Write one English warning line to L's stderr, which goes into `L/log`.
 
-The call let through enters the queue and is recorded in the ledger as usual.
+Queue and record the allowed call as usual.
 
 ## Details
 
 ### before_call event JSON
 
-The keys of `"args"` are the flag names without the leading `--`, with inner `-` changed to `_`, for example `{"temperature": 0.2, "top_p": 0.9, "effort": "high"}`. `--model` and `--from` are not in it; each has its own key.
+For `"args"` keys, remove the flag's leading `--` and replace internal `-` with `_`, for example `{"temperature": 0.2, "top_p": 0.9, "effort": "high"}`. Omit `--model` and `--from`; each has its own key.
 
 ### Blocked
 
@@ -75,4 +75,4 @@ llm kernel /home/u/.aos/k/kernel/procs/2: blocked by before_call hook quota: ali
 
 ### When L's hook cannot be called
 
-So: if a hook registered to block by quota is deleted or moved, everyone's calls go through, and L's log only gets one more line.
+If a quota-blocking hook is deleted or moved, everyone's calls go through, and L only adds a log line.

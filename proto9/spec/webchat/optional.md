@@ -1,4 +1,4 @@
-This file is the branch "required and optional" of the webchat interface: what every webchat proc has, what is optional, and `features`, `models`, `reload-page`, and subcommands of your own.
+This file is the "required and optional" branch of the webchat interface: required and optional features, feature and model lists, reloading, and custom subcommands.
 
 # webchat: required and optional
 
@@ -16,32 +16,32 @@ Every webchat proc has:
 
 ## Optional items
 
-These are optional and differ by site: `rm`; `send`'s `--model` and `--effort`; `models`; hooks; `reload-page`.
+These vary by site and are optional: `rm`; `send`'s `--model` and `--effort`; `models`; hooks; `reload-page`.
 
-- Calling one a webchat proc does not have returns exit code 2, and stdout says in English that this webchat proc does not have it.
-- A webchat proc without `rm` cannot delete anything on the page: the conversations "What W deletes itself" would delete become `rm-by-hand` directly.
+- Calling an unsupported item returns 2, with stdout explaining in English that this webchat proc lacks it.
+- Without `rm`, W cannot delete page conversations. Those covered by "What W deletes itself" immediately become `rm-by-hand`.
 
 ## features
 
-`features`: lists what this webchat proc does beyond the required, one per line: name TAB one sentence in English. With none, it prints nothing and returns exit code 0.
+`features`: list features beyond the required set, one per line: name TAB one English sentence. If none exist, print nothing and return 0.
 
-- The optional items above use the names this spec gives: `rm`, `model`, `effort`, `models`, `hook`, `reload-page`.
-- For what a webchat proc adds itself (for example file upload, or one of the site's tools), it picks the name and says how to call it in that sentence. Names use only lowercase English letters, digits, and `-`.
-- A reader may ignore a name it does not know.
+- Use these names for the optional items above: `rm`, `model`, `effort`, `models`, `hook`, `reload-page`.
+- For custom features (for example file upload or a site tool), choose a name and explain how to call it in the sentence. Names contain only lowercase English letters, digits, and `-`.
+- Readers may ignore unknown names.
 
 ## models
 
-`models`: one per line: name TAB one sentence. These are the models that can be selected on the page now.
+`models`: list models currently selectable on the page, one per line: name TAB one sentence.
 
 ## reload-page
 
-`reload-page [-t <seconds>]`: W has the page reloaded and waits until it is connected to the page again. It is for after what W runs in the page was changed, or when the page is stuck.
+`reload-page [-t <seconds>]`: reload the page and wait for W to reconnect. Use it after changing the program W runs in the page or when the page is stuck.
 
-- It waits its turn behind the sends ahead of it, but puts nothing onto the page: it does not count toward the limit on sends since W started, and no hook is asked.
-- Exit code 0: reloaded and connected again. stdout is one line saying what W is connected through now, for example its version.
-- 1: W is not connected to the page, or is stopping. 2: what W has in the page cannot reload it. 5: the page reloaded but W was not connected again within `-t`; a person must look.
-- `-t`: how long to wait for the connection to come back. The default is implementation.
+- Wait behind earlier sends, but send no message. Do not count this toward sends since startup or call a hook.
+- 0: reloaded and reconnected. Print one stdout line identifying what W now connects through, for example its version.
+- 1: W is disconnected or stopping. 2: the program W runs in the page cannot reload it. 5: the page reloaded, but W did not reconnect within `-t`; a person must check.
+- `-t` limits the wait for reconnection. The implementation sets its default.
 
 ## Subcommands and flags of your own
 
-This spec does not cover subcommands and flags a webchat proc adds itself. They must not clash with the names this spec defines.
+This spec does not cover custom subcommands and flags. They must not clash with names defined here.

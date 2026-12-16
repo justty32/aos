@@ -1,4 +1,4 @@
-This file contains the details of the branch "calling" of the base spec: edge cases of some rules of call.md and call-help.md; each section's heading is that rule's heading.
+This file contains details of the branch "calling" of the base spec: edge cases in call.md and call-help.md, keyed by rule heading.
 
 # base: details of calling
 
@@ -6,27 +6,27 @@ This file contains the details of the branch "calling" of the base spec: edge ca
 
 ## One way to call
 
-Whether an object accepts requests is told by what is there (a sock, or `.in` and `.out`; see "Two ways to send a request" in aos-spec/base/req), not by trying it. A sock left behind by a process that was killed still counts: a request to it cannot connect, and fails.
+Determine request support by inspecting entries (a sock, or `.in` and `.out`; see "Two ways to send a request" in aos-spec/base/req), not by trying a request. A sock left by a killed process still counts, though connecting fails.
 
 ## Words that need the caller's side
 
-- Only the first word after X is looked at. `aos exec X a b …` can reach `X/a/.exec`, never `X/a/b/.exec`.
-- A subdomain further in that has such words is reached through the program attached by the domain above it.
-- A program a spec fixes at a place further in is not reached by this routing: it is run by its own path. Example: the delivery program of aos-spec/agent/mail, `R/agent/mail/.exec`.
-- When X has an exec metatable of its own, X is run with all the words, and its own program sees to them.
-- The attached program is run as the exec metatable of `X/<domain>`: its `AOS_OBJ` is `X/<domain>`, the folder whose metatable was found (see "Who runs the metatable program" in main), not X.
-- A domain's spec says which of its words need the caller's side and what its attached program does for them.
+- Inspect only the first word after X. `aos exec X a b …` can reach `X/a/.exec`, never `X/a/b/.exec`.
+- Reach deeper subdomains needing caller-side work through their parent domain's attached program.
+- Programs fixed by a spec at deeper paths are not routed this way; run them by path. Example: aos-spec/agent/mail's delivery program, `R/agent/mail/.exec`.
+- If X has its own exec metatable, run X with all words and let its program handle them.
+- Run the attached program as `X/<domain>`'s exec metatable. Its `AOS_OBJ` is `X/<domain>`, where the metatable was found (see "Who runs the metatable program" in main), not X.
+- Each domain's spec defines which words need caller-side work and what its attached program does.
 
 ## What is not called with words
 
 A checker's `help`:
 
-- It is `help` only when it is the single argument and has no `/` in it. To check a target named help, write the target with a `/`, for example `./help`.
-- The lines say what the checker takes: its `<target>`, and each flag it has.
+- Recognize it only as a single argument without `/`. To check a target named help, include `/`, for example `./help`.
+- List the checker's `<target>` and supported flags.
 
 ## help
 
-Example: a level with the action words `ls` and `add <name>` and one domain `a` under it prints three lines.
+Example: a level with actions `ls` and `add <name>` and child domain `a` prints three lines.
 
 ```
 ls	list what is here
@@ -34,16 +34,16 @@ add <name>	take one in
 a	the domain a
 ```
 
-- The usage is what is typed after the level to make the call: the word, then its arguments and flags. A word alone is a usage. It has no TAB in it.
-- A usage in parentheses is a remark, not words to type. Example: `(no words)` for something that takes none.
-- The sentence is one line with no TAB in it.
-- The order of the lines is up to the level. A word with words of its own under it is listed once; its own `help` lists those.
-- A level under this one whose name someone chooses is listed once, with a placeholder as its usage, for example `<event>`.
-- Levels answer `help`: the object, its domains and subdomains, and the names a domain's spec declares as levels. An action word is not a level, even when words follow it (`ctl`, `status`): it lists nothing of its own, unless its own spec says it does, as `ext` does in aos-spec/base/ext. `help` before it or right after it explains that one action (see "help followed by words").
+- Usage is what follows the level when calling: word, arguments, and flags. A word alone counts. Include no TABs.
+- Parenthesized usage is a remark, not text to type. Example: `(no words)` for a call without words.
+- Each sentence is one line without TABs.
+- Line order is up to the level. List a word with child words once; its own `help` lists the children.
+- List user-named child levels once, with a placeholder for usage, for example `<event>`.
+- Levels answer `help`: object, domains, subdomains, and names defined as levels by a domain's spec. Actions are not levels even with following words (`ctl`, `status`); they list nothing themselves unless their spec says otherwise, as `ext` does in aos-spec/base/ext. `help` before or immediately after an action explains it (see "help followed by words").
 
 ## help followed by words
 
-Example: the level of the example above is `X a`. `X a help add`, `X help a add`, and `X a add help` all print this.
+Example: for level `X a` above, `X a help add`, `X help a add`, and `X a add help` all print:
 
 ```
 add <name>	take one in
@@ -52,23 +52,23 @@ stdin	what is taken in
 example	echo text | aos req X a add n1
 ```
 
-- The first line is the action's line from the list, unchanged. Every line after it has the same form, "usage TAB sentence", with no indentation. Its first field is a flag, an argument, or a name for what the line is about, such as `stdin` or `example`.
-- Suggested order of the lines after it: one line per flag and argument, what stdin takes, what the last line of stdout is, the action's own exit codes (4 and up), one example, where its spec is. Suggested size: twenty lines or fewer.
-- After an action, `help` is this call only when it is the only word there. What an action does with `help` followed by more words is up to its own spec.
+- Start with the action's list line, unchanged. Subsequent lines use the same "usage TAB sentence" form without indentation. The first field is a flag, argument, or topic name, such as `stdin` or `example`.
+- Suggested order afterward: flags and arguments, one per line; stdin; stdout's last line; action-specific exit codes (4 upward); one example; spec location. Suggested length: at most twenty lines.
+- After an action, only a sole `help` means this query. The action's spec defines `help` followed by more words.
 
 ## A folder run with help only prints
 
-- It is `help` only when it is the single argument. What a folder that takes no words does with any other argv is up to its own contract.
-- Whoever asks may give it an empty stdin and stop waiting for it.
-- A folder that is started as a running thing (the target of a kernel's exec) is not started by this: given `help`, it prints how it is started and ends.
+- Recognize `help` only as the single argument. A wordless folder's own contract defines other argv.
+- The caller may supply empty stdin and stop waiting.
+- Do not start a running thing (a kernel exec target) this way: given `help`, print startup usage and end.
 
 ## help of an attached program
 
-Example: a domain `a` whose `open -a` needs the caller's side. `aos exec X a help` prints one line; `aos req X a help` prints the lines of the level `a`, `open` among them.
+Example: domain `a` has caller-side `open -a`. `aos exec X a help` prints one line; `aos req X a help` lists level `a`, including `open`.
 
 ```
 open -a	open it and put this terminal on it
 ```
 
-- A line carries what makes the word need the caller's side: `open -a`, not `open`.
-- A program a spec fixes at a place further in (see "Words that need the caller's side") answers `help` the same way: it prints the words it does itself.
+- Include what makes the word caller-side: `open -a`, not `open`.
+- A program fixed at a deeper path (see "Words that need the caller's side") answers `help` the same way, listing words it handles itself.

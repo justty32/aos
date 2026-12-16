@@ -1,34 +1,34 @@
-This file contains main of the interface checker spec: role (what the interface checker is, a program or a proc, how it is called) and check and answers (`check`, the answer, waiting too long, `timeout`, checking and testing, env, the interface side).
+This file contains main of the interface checker spec: role, program or proc, calls, answers, timeouts, checking versus testing, env, and the interface side.
 
 # check: main
 
 ← [check](readme.md)
 
-A, target, the five rules, "Executable file", "Writable file", "Comparing layouts": see aos-spec/base/iface. exec, `.aosm`, meta: see aos-spec/base. Request, endpoint, `.sock`, `.in` / `.out`: see aos-spec/base/req. proc, `state`, log, `ctl stop`: see aos-spec/proc. Below, C is the endpoint of an interface checker. Rules and `readonly` are in [main-rules.md](main-rules.md); `kind` and the promise are in [main-kind.md](main-kind.md).
+A, target, the five rules, "Executable file", "Writable file", "Comparing layouts": see aos-spec/base/iface. exec, `.aosm`, meta: see aos-spec/base. Request, endpoint, `.sock`, `.in` / `.out`: see aos-spec/base/req. proc, `state`, log, `ctl stop`: see aos-spec/proc. Below, C is an interface checker's endpoint. Rules and `readonly` are in [main-rules.md](main-rules.md); `kind` and the promise are in [main-kind.md](main-kind.md).
 
 ## Role
 
 ### What the interface checker is
 
-The interface checker is the thing that judges: someone asks "does target match this interface"; it judges, and it answers.
+An interface checker judges whether target matches a given interface and returns an answer.
 
-- This spec covers only what C looks like from outside: how it is called, how it answers, and what it keeps to while judging. What it is written in and how it works inside are not covered; with another implementation, the calls stay the same.
-- This spec does not replace aos-spec/base/iface: how an object A judges target is still the five rules there. This spec covers the thing that runs those five rules.
+- This spec defines only C's external behavior: calls, answers, and constraints while judging. Language and internals are unspecified; implementations may differ without changing calls.
+- This does not replace aos-spec/base/iface, whose five rules still define how A judges target. It defines the program applying those rules.
 
 ### C is a program or a proc
 
-C can be a program that is run (an executable file, or a folder with an exec metatable; see "exec" in aos-spec/base), or a proc that accepts requests (`.sock`, `.in` / `.out`; see "Two ways to send a request" in aos-spec/base/req). The caller must say whether it runs C or sends C a request.
+C may be a runnable program (executable file or folder with an exec metatable; see "exec" in aos-spec/base) or a proc accepting requests (`.sock`, `.in` / `.out`; see "Two ways to send a request" in aos-spec/base/req). The caller must say whether it runs C or sends a request.
 
-- One that accepts requests is a proc: `state`, log, and `ctl stop` follow aos-spec/proc, and when it stops it cleans up per "Cleanup" in aos-spec/base/req.
-- A program that is run has none of these.
+- A request-accepting C is a proc: `state`, log, and `ctl stop` follow aos-spec/proc; stopping follows "Cleanup" in aos-spec/base/req.
+- A runnable program has none of these.
 
 ### How C is called
 
-`C iface <subcommand>`: when C is run, this is its argv; when a request is sent to C, this is the request's argv.
+`C iface <subcommand>`: use these words as argv when running C or sending it a request.
 
-C keeps all its own files under `C/iface/` (see "Wrap the endpoint's top level" in aos-spec/base/req).
+Keep C's files under `C/iface/` (see "Wrap the endpoint's top level" in aos-spec/base/req).
 
-`C/iface/` belongs to the program C. The iface domain's meta that an interface folder's `.aosm` points to (see "Comparing layouts" in aos-spec/base/iface) is a setting of the interface side. The two are not the same thing.
+`C/iface/` belongs to program C. The iface meta referenced by an interface folder's `.aosm` is an interface-side setting (see "Comparing layouts" in aos-spec/base/iface), not the same thing.
 
 ## check and answers
 
@@ -36,55 +36,55 @@ C keeps all its own files under `C/iface/` (see "Wrap the endpoint's top level" 
 
 `check [-t|--timeout S] <interface> <target>`: judge whether target matches `<interface>`.
 
-- `<interface>` is an object A: C judges by the five rules of aos-spec/base/iface. A's entries follow that spec (an executable file: A itself, `A/.iface`, `A/.exec`); `.sock` and `.in` / `.out` are not accepted as entries.
-- An executable entry given the single word `help` in place of a target prints how it is called and judges nothing (see "What is not called with words" in aos-spec/base). C always passes target as an absolute path, so target is never taken for that word.
-- `<interface>` and `<target>` accept only absolute paths (recognized per "How absolute paths are recognized" in aos-spec/proc). C may be one that accepts requests, where a relative path would be resolved from C's cwd (see "Only argv and stdin go with a request" in aos-spec/base/req).
-- An implementation may add arguments and modifiers of its own, for example `--run=no`: compare layouts only and run nothing on the interface side. What it adds, it must explain.
+- `<interface>` is object A, judged by the five rules of aos-spec/base/iface. Its entries follow that spec (executable file A itself, `A/.iface`, or `A/.exec`); `.sock` and `.in` / `.out` cannot be entries.
+- An executable entry given only `help` instead of a target prints its usage without judging (see "What is not called with words" in aos-spec/base). C always passes an absolute target path, avoiding confusion with that word.
+- `<interface>` and `<target>` accept only absolute paths (per "How absolute paths are recognized" in aos-spec/proc). For C accepting requests, relative paths would resolve against C's cwd (see "Only argv and stdin go with a request" in aos-spec/base/req).
+- Implementations may add arguments and modifiers, for example `--run=no` to compare layouts without running interface-side programs. Explain all additions.
 
 ### The answer
 
-The answer follows "Executable file" in aos-spec/base/iface and is read from the first line of stdout:
+Read the first stdout line per "Executable file" in aos-spec/base/iface:
 
 | First line | Meaning | Exit code |
 |---|---|---|
 | `ok` | target matches | 0 |
-| `error: <explanation in English>` | Cannot tell, or the interface is written wrong | 2 |
-| Anything else | target does not match; one reason per line, suggested form `path: reason` | 1 |
+| `error: <explanation in English>` | Cannot tell, or the interface is invalid | 2 |
+| Anything else | target does not match; one reason per line, preferably `path: reason` | 1 |
 
-- C's first line is always the answer; it is never left empty. Lines after the first do not affect the answer.
-- A wrong call (a missing argument, a relative path, an unknown flag) also answers `error: …` with exit code 2.
-- Commands of the iface domain never print to stderr.
+- Always put the answer on the first line; never leave it empty. Later lines do not affect the answer.
+- Invalid calls (missing argument, relative path, unknown flag) also return `error: …` with exit code 2.
+- iface commands never print to stderr.
 
 ### Waiting too long is cannot tell
 
-Waiting too long counts as "cannot tell", not as a mismatch.
+A timeout means "cannot tell", not a mismatch.
 
-- One `check`, from its start to its answer, waits at most T seconds in all. T has a default and can be changed (see "timeout").
-- Running the interface side's checker, waiting for the answer of "Writable file" in aos-spec/base/iface, and C's own calls on target (see "kind") all count within these T seconds.
-- `check -t S`: use S seconds for this one check; the default is not changed.
-- When the time is up, C stops (whatever is still running is ended) and answers `error: …`, saying what it was waiting for and for how many seconds.
+- Limit the entire `check`, from start to answer, to T seconds. T has a changeable default (see "timeout").
+- Include interface-side checkers, waits for "Writable file" answers in aos-spec/base/iface, and C's target calls (see "kind") within T.
+- `check -t S` uses S seconds for this check without changing the default.
+- On timeout, stop the check and end anything still running. Answer `error: …`, naming what it awaited and for how many seconds.
 
 ### timeout
 
-`timeout`: see and change the default of T.
+`timeout`: inspect or change T's default.
 
-- `C iface timeout`: one line on stdout, the current default in seconds.
-- `C iface timeout S`: change it to S; from then on every `check` without `-t` uses it. On success, exit code 0 and nothing on stdout.
-- After C stops and starts again, or the next time it is run, the changed value still holds; how it is stored is implementation. Anyone who can call C can change it.
-- S is a number of seconds greater than 0 and may have decimals. Anything else: non-zero exit code, stdout explains in English, and nothing is changed.
+- `C iface timeout`: print the current default in seconds on one stdout line.
+- `C iface timeout S`: set it to S for subsequent `check` calls without `-t`. On success, return 0 with empty stdout.
+- Persist changes across restarts or subsequent runs; storage is up to the implementation. Anyone able to call C can change it.
+- S is a positive number of seconds, optionally fractional. Otherwise, return a non-zero exit code, explain in English on stdout, and change nothing.
 
 ### Checking and testing
 
-What can only be judged with calls that change things (for example, whether `ctl stop` really stops it) is not checking; it is testing.
+Judging behavior that requires changes (for example whether `ctl stop` stops the target) is testing, not checking.
 
-- Testing is done only on one you started yourself, never on a target someone else hands over.
-- `check` does no testing, and there is no subcommand that tests.
-- So the `ok` of `check` only means: the part that can be seen without changing anything is right.
+- Test only instances you started, never targets others supply.
+- `check` does no testing; no testing subcommand exists.
+- `check` answering `ok` therefore covers only behavior observable without changes.
 
 ### env when running the interface side
 
-When C runs the interface side's checker, the env does not carry `AOS_PROC_SELF` and `AOS_AGENT_SELF` (the variables aos-spec/proc/kernel and aos-spec/agent add). These two tell about C itself, not about the thing being checked.
+When running interface-side checkers, omit `AOS_PROC_SELF` and `AOS_AGENT_SELF` from env (added by aos-spec/proc/kernel and aos-spec/agent). They identify C, not the target.
 
 ### The interface side is not restricted
 
-aos-spec/base/iface still does not say which calls may be made while judging: interface authors are not restricted by this spec. What this spec restricts is C itself (see "The promise").
+aos-spec/base/iface still does not restrict calls made while judging. This spec restricts C itself, not interface authors (see "The promise").

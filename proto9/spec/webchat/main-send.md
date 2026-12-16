@@ -1,4 +1,4 @@
-This file contains main of the webchat interface, the part on sending: `send` (the message, which conversation, how a new one is tidied up, `--keep`, `--model` and `--effort`, the answer, `-t`, too long, does not fit), its exit codes, and cancelling.
+This file is the sending part of the webchat interface's main block: messages, conversation selection and cleanup, flags, answers, timeouts, size limits, exit codes, and cancellation.
 
 # webchat: main (send)
 
@@ -14,76 +14,76 @@ W, the page, the caller, conversation, id: see [main.md](main.md). The queue, `-
 send [--session <id> | --new | --throwaway] [--keep] [-t S] [--from <name>] [-j] [--model <name>] [--effort <level>] [message...]
 ```
 
-Sends one message to one conversation, waits until the page has finished answering, and gives the answer on stdout.
+Send one message to one conversation, wait for the page to finish answering, and return the answer on stdout.
 
-- It replies only when the answer is finished; there is no streaming. W decides when an answer is finished (sites differ).
-- A conversation that is to be deleted is deleted by W after it has replied; the caller does not wait for that.
+- Reply only after the answer is complete; no streaming. W decides when an answer is complete (sites differ).
+- W deletes a conversation due for deletion after replying; the caller does not wait for deletion.
 
 ### The message
 
-The message goes on stdin, as plain text in UTF-8. A person may also write it on argv after the flags (`W webchat send hello`); several words are joined back into one message with spaces.
+Read the message from stdin as UTF-8 plain text. A person may instead put it in argv after the flags (`W webchat send hello`). Join multiple words with spaces.
 
 ### Which conversation send uses
 
-Three flags say which conversation. Write at most one; with two or more, exit code 2.
+Three flags select the conversation. Accept at most one; return exit code 2 for two or more.
 
-- None of them: the message goes to the current conversation of this name (the name given with `--from`, or `-`). Only this one message is sent; the earlier text is what the page itself remembers.
-- `--session <id>`: the message goes after the given conversation; only this one message is sent. Who opened it does not matter, and no name's current conversation changes.
-- `--new`: open a new conversation and send to it.
-- `--throwaway`: use once and discard. Open a new conversation and send this message; once it is answered (exit code 0 or 3), W deletes that conversation. No name's current conversation is touched.
+- None: use this name's current conversation (the name from `--from`, or `-`). Send only this message; the page remembers earlier text.
+- `--session <id>`: continue the given conversation with this message. Its opener does not matter; change no name's current conversation.
+- `--new`: open a conversation and send to it.
+- `--throwaway`: open a conversation for this message, then delete it after the answer (exit code 0 or 3). Change no name's current conversation.
 
-With none of the three:
+With none of these flags:
 
-- If this name has no current conversation (none opened yet, removed by `rm` or `forget`, or gone from the page), a new one is opened and the message sent to it.
-- Which conversation is decided when this message's turn to be sent comes, not when it enters the queue. When two messages of one name arrive together, the second goes to the conversation the first one opened.
+- If the name has no current conversation (none opened, removed by `rm` or `forget`, or gone from the page), open one and send to it.
+- Select the conversation when the message reaches its turn, not when queued. If two messages from one name arrive together, the second uses the conversation opened by the first.
 
 ### How a new conversation is tidied up
 
-What happens to the new conversation and to the one that was current depends on whether the opener gave a name.
+The new and previous conversations are handled according to whether the opener gave a name.
 
-- A name was given (programs always give one; see "--from"): the new conversation becomes this name's current one only when it is answered (exit code 0), and W then deletes the previous current one from the page. If it is not answered (exit code 3, or the caller disconnects midway), W deletes the newly opened one and the previous current one stays current.
-- No name (`-`, a person typing the command): W does not delete for a person. The new conversation becomes current once the message has gone in, answered or not. The previous current one stays, with keep-or-delete `kept`; to delete it, `rm` it yourself.
+- With a name (programs always give one; see "--from"), make the new conversation current only after an answer (exit code 0), then delete the previous current conversation. Without an answer (exit code 3 or disconnection midway), delete the new one and keep the previous one current.
+- Without a name (`-`, a person typing), W does not delete for the person. Make the new conversation current once the message is sent, answered or not. Keep the previous one with keep-or-delete `kept`; a person deletes it with `rm`.
 
 ### --keep
 
-`--keep`: the conversation W would delete this time is not deleted. It stays on the page, with keep-or-delete `kept`.
+`--keep`: keep the conversation W would otherwise delete on this call. Leave it on the page with keep-or-delete `kept`.
 
-- With a name and `--new`, the previous current conversation stays. With `--throwaway`, the newly opened one stays.
-- When there is nothing W would delete this time, writing `--keep` is not an error.
+- With a name and `--new`, keep the previous current conversation. With `--throwaway`, keep the new one.
+- If W would delete nothing, `--keep` is not an error.
 
 ### --model and --effort
 
-`--model`, `--effort`: which model and which thinking level this conversation uses. They are optional (see "Optional items"). They are accepted only together with `--new` or `--throwaway`: this spec offers no way to change the model of a conversation once it is opened.
+`--model` and `--effort` select the conversation's model and effort. They are optional (see "Optional items") and accepted only with `--new` or `--throwaway`. This spec provides no way to change an existing conversation's model.
 
-- Given when continuing an old conversation (no flag, or `--session`): exit code 2; stdout says that a conversation's model is not changed after it is opened and that adding `--new` changes it.
-- Not given: W does not touch what is selected on the page; the page's own default applies.
-- Values are given in the page's own words (on some sites the thinking levels are in Chinese).
-- A value that cannot be selected on the page: the message is not sent (see details).
+- When continuing a conversation (no flag or `--session`), return exit code 2. stdout explains that its model cannot change after opening and suggests `--new`.
+- If omitted, leave the page's selection untouched; its own default applies.
+- Use values as shown on the page (some sites show effort in Chinese).
+- If a value cannot be selected, do not send the message (see details).
 
 ### The answer
 
-The answer is the body of what the page answered this time, as plain text. Whether the page's extras (thinking, panels of the site's tools, choices it asks back) count as part of the answer, and how they are handled, is up to that webchat proc.
+Return the body of this answer as plain text. The webchat proc decides whether to include extras (thinking, site-tool panels, follow-up choices) and how to handle them.
 
-`-j`: stdout is one line of JSON, `{"session": that conversation's id, "text": the answer}`. W may add other keys.
+With `-j`, stdout is one JSON line: `{"session": that conversation's id, "text": the answer}`. W may add keys.
 
 ### send -t
 
-`-t S` (`--timeout S`): wait at most S seconds, counted from when W receives this call, queueing included. Without it, W's default applies; how long is implementation.
+`-t S` (`--timeout S`): wait at most S seconds from receipt by W, including queueing. Without it, use W's default, chosen by the implementation.
 
-- Time is up while the message is still in the queue: exit code 1.
-- Time is up after the message went in: W presses the page's stop for it; exit code 3.
+- Timeout while queued: exit code 1.
+- Timeout after sending: W presses stop on the page; exit code 3.
 
 ### Too long
 
-A message over the limit (see "limit") is not sent: exit code 2. W does not split it into several messages for the caller, and does not turn it into a file upload.
+If the message exceeds "limit", do not send it; return exit code 2. Do not split it or turn it into a file upload.
 
 ### Does not fit
 
-The message itself is within the limit, but the conversation's character total plus this message is over it (see "Character total"): the message is not sent, exit code 6. W does not quietly switch to another conversation for the caller.
+If the message fits but the conversation's character total plus this message exceeds the limit (see "Character total"), do not send it; return exit code 6. Do not silently switch conversations.
 
 ### One message per conversation at a time
 
-A conversation takes one message at a time. A message that arrives while that conversation is sending or being answered waits behind it (see "Queue").
+A conversation accepts one message at a time. Messages arriving while one is being sent or answered wait behind it (see "Queue").
 
 ## Exit codes and cancelling
 
@@ -92,35 +92,35 @@ A conversation takes one message at a time. A message that arrives while that co
 | Exit code | Meaning |
 |---|---|
 | 0 | Answered |
-| 1 | Not sent in; the conversation on the page is unchanged; trying again later may work |
-| 2 | The call is wrong; it works only after you change it |
-| 3 | Sent in, but no complete answer received. The conversation already holds this message, maybe with half an answer; do not send it again as it is |
-| 4 | No such conversation. The message is not sent |
-| 5 | Trying again will not help; a person must step in. The message is not sent |
-| 6 | The conversation is full (see "Does not fit"). The message is not sent; the conversation is unchanged |
+| 1 | Not sent; the page conversation is unchanged; retrying later may work |
+| 2 | The call is wrong; change it before retrying |
+| 3 | Sent, but no complete answer received. The conversation contains this message, possibly with part of an answer; do not resend it unchanged |
+| 4 | No such conversation; the message was not sent |
+| 5 | Retrying will not help; a person must intervene. The message was not sent |
+| 6 | The conversation is full (see "Does not fit"). The message was not sent; the conversation is unchanged |
 
-A `send` without `--session` never gets 4: when the current conversation is gone, a new one is opened per "Which conversation send uses". The reasons for each code are in details.
+Without `--session`, `send` never returns 4: a missing current conversation is replaced per "Which conversation send uses". Details list the reasons for each code.
 
 ### stdout on non-zero
 
-On non-zero, stdout explains the reason in English, on as many lines as it takes. For W's own reasons, the first line is `webchat <W's endpoint>: …`.
+On non-zero, explain the reason in English on stdout, in as many lines as needed. For W's own failures, start with `webchat <W's endpoint>: …`.
 
-On 3, the page's own error message is attached as it is, and the last line is that conversation's id. The half answer already written is not given.
+On 3, attach the page's error message unchanged and print the conversation id on the last line. Do not return the partial answer.
 
 ### Other subcommands use the same codes
 
-Other subcommands use the same set of codes; they have no use for 3 and 6. An unknown subcommand follows "Unknown calls" in aos-spec/proc.
+Other subcommands use the same codes, except 3 and 6. Unknown subcommands follow "Unknown calls" in aos-spec/proc.
 
 ### webchat's 3 is not an llm's 3
 
-webchat's 3 and the 3 of "Exit code" in aos-spec/llm do not mean the same thing. An adapter that makes a webchat proc into an llm must not pass this 3 on as the llm's exit code.
+webchat's 3 differs from "Exit code" 3 in aos-spec/llm. An adapter exposing webchat as an llm must not pass 3 through as the llm's exit code.
 
-Such an adapter may pass 6 on as it is, with the same meaning: it does not fit, so compact first.
+It may pass 6 through unchanged: the content does not fit, so compact first.
 
 ### Cancelling
 
-Over a sock: when the caller closes the whole connection before it has received the whole reply, W stops waiting. A message still in the queue is taken out; for one already sent into the page, W presses the page's stop. Closing only the write half (stdin is finished) does not count. A call through `.in` / `.out` cannot be cancelled.
+Over a sock, W stops waiting if the caller fully disconnects before receiving the complete reply. Remove a queued message; for a sent message, press stop on the page. Closing only the write half after stdin does not count. Calls over `.in` / `.out` cannot be cancelled.
 
-- The message already sent in stays in that conversation on the page; W does not take it back.
-- Disconnecting while a new conversation is opened and not yet answered: that conversation is tidied up per "How a new conversation is tidied up". W deletes it when a name was given and leaves it when none was.
-- Disconnecting while continuing an old conversation: that conversation stays, and its keep-or-delete does not change.
+- A sent message stays in the page conversation; do not withdraw it.
+- If disconnected before a new conversation is answered, follow "How a new conversation is tidied up": delete it for a named caller and keep it for an unnamed one.
+- If disconnected while continuing an old conversation, keep it and leave its keep-or-delete unchanged.

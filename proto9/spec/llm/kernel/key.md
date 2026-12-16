@@ -1,4 +1,4 @@
-This file is the branch "Keys" of the llm kernel: keys stay on L's side, where they never appear, masking before replies go back, and how keys reach another llm behind a name; details at the end of the file.
+This file is the "Keys" branch of the llm kernel spec: storage, prohibited locations, masking, and passing keys to another llm; details are at the end.
 
 # kernel: keys
 
@@ -8,35 +8,35 @@ Model list, model names: see main. Run (exec): see aos-spec/base. Below, L is th
 
 ## Keys stay on L's side
 
-L reads keys from its own env, or from a file named when the model is recorded.
+L reads keys from its own env or a file specified in the model record.
 
-- That file is readable only by its owner (on unix: mode 0600).
-- A key read from env is removed from L's own env after reading. Hooks L calls cannot get keys.
+- Only the owner may read that file (on unix: mode 0600).
+- Remove keys read from env from L's own env afterward. Hooks called by L cannot get them.
 
 ## Where keys never appear
 
-Keys never appear in: argv, stdin, stdout, state, log, any file under `L/llm/`.
+Never include keys in argv, stdin, stdout, state, log, or files under `L/llm/`.
 
-L has no subcommand that takes or prints keys.
+L has no subcommand that accepts or prints keys.
 
 ## Masking keys
 
-Before errors and output from behind are passed to the caller, any string equal to a key is replaced with `***`.
+Before forwarding errors or output from called endpoints, replace any string equal to a key with `***`.
 
 ## Keys for another llm
 
-When a name leads to another llm, that llm is always a program: L runs it (see "exec" in aos-spec/base) and passes the key through env, not in the arguments of the record.
+An llm behind a model name is always a program. L runs it (see "exec" in aos-spec/base) and passes the key in env, not recorded arguments.
 
-To connect an llm that accepts requests, record a program that sends requests. Then the key is on the other side, and L does not give it.
+For an llm accepting requests, record a request-sending program. The key then stays on the other side; L does not supply it.
 
 ## Keys only guard against mistakes
 
-Agents, tools, and hooks that call L by the rules cannot touch the keys. Programs under the same user account can still read that file and L's env; to stop them, use the runtime environment.
+Agents, tools, and hooks using L as specified cannot access keys. Programs under the same account can still read the key file and L's env. Use the runtime environment to prevent that.
 
 ## Details
 
 ### Keys stay on L's side
 
-- On a system whose files have no permission bits (Windows), "readable only by its owner" means no other account can read the file; how L checks this is up to the implementation.
-- It is suggested not to put the key file under any endpoint.
-- kernel's `exec` passes the kernel's env to every proc it starts (see aos-spec/proc/kernel): do not put keys in the env of the kernel that starts L; use the key file.
+- On systems without file permission bits (Windows), "readable only by its owner" means no other account can read it. How L checks this is up to the implementation.
+- Recommendation: keep key files outside endpoints.
+- A kernel's `exec` passes its env to every proc it starts (see aos-spec/proc/kernel). Keep keys out of the env of the kernel starting L; use a key file.

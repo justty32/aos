@@ -1,4 +1,4 @@
-This file covers "say what can be called" split off from the branch "the aos command" of the base spec: `aos help X [words…]` looks at X once, asks the side that accepts requests and the side that is run, and prints the answers in groups.
+This file covers "say what can be called", split from the branch "the aos command" of the base spec: `aos help X [words…]` inspects X, queries its request and run sides, and groups their answers.
 
 # base: the aos command saying what can be called
 
@@ -8,9 +8,9 @@ This file covers "say what can be called" split off from the branch "the aos com
 
 ## aos help
 
-`aos help X [words…]` prints what can be called on X. Not sure what can be done with X: type `help` where `req` or `exec` would go. To look deeper, put the words after X.
+`aos help X [words…]` prints available calls on X. To discover them, type `help` instead of `req` or `exec`. Add words after X to look deeper.
 
-This file says what the shipped `aos help` does. It is the recommended way, not a requirement: another `aos` command should do the same, and may ask or print differently.
+This file recommends behavior for the shipped `aos help`; it is not required. Other `aos` implementations should do the same, but may query or print differently.
 
 ```
 $ aos help X
@@ -28,62 +28,62 @@ close	close it
 open -a	open it and put this terminal on it
 ```
 
-- It looks at X once, the way `aos call` does, and tries nothing. Then it asks each side that is there and prints the answers together.
-- `help` is still answered by what is asked. `aos help` only picks the sides, puts the answers together, and says one sentence for what cannot answer.
-- `aos help` with no X prints the usage of `aos` itself (see "Its own output and exit code").
-- `aos help <word>`, where the word has no `/` in it and is a subcommand of `aos`, explains that subcommand. An object with such a name is written with a `/`, for example `./ls`.
+- Inspect X once, as `aos call` does, without trying a call. Then query each available side and combine the answers.
+- Each queried side still answers `help` itself. `aos help` only selects sides, combines answers, and explains unavailable answers in one sentence.
+- Without X, print `aos` usage (see "Its own output and exit code").
+- `aos help <word>` explains an `aos` subcommand when the word has no `/`. To query an object with that name, include `/`, for example `./ls`.
 
 ### What aos help asks
 
-Each row that holds is asked, in this order; the others are skipped.
+Apply every matching row in order; skip the others.
 
 | X | What `aos help` does | Header line |
 |---|---|---|
-| Accepts requests (per "Find where requests are accepted") | Sends X the request `help [words…]` | `# aos req X [words…]` |
-| A folder with an exec metatable and no `tooldef.json` | Runs it with the argv `help [words…]` | `# aos exec X [words…]` |
-| A folder with an exec metatable and a `tooldef.json`: a tool | Runs nothing. Reads `tooldef.json` and prints one line | `# aos exec X` |
-| A folder with no exec metatable; no words given | Runs nothing. Prints one line for each folder `X/<word>` that has an exec metatable | `# aos exec X` |
-| A folder with no exec metatable; the first word names a folder `X/<word>` that has one | Does to `X/<word>` what the two rows above for a folder with an exec metatable say, with the words after `<word>` | `# aos exec X <word> […]` |
-| A file that accepts no requests | Runs nothing; see "aos help of what cannot be called" | none |
+| Accepts requests (per "Find where requests are accepted") | Send X `help [words…]` | `# aos req X [words…]` |
+| Folder with an exec metatable, without `tooldef.json` | Run with argv `help [words…]` | `# aos exec X [words…]` |
+| Folder with an exec metatable and `tooldef.json`: a tool | Run nothing; read `tooldef.json` and print one line | `# aos exec X` |
+| Folder without an exec metatable; no words given | Run nothing; list folders `X/<word>` with exec metatables | `# aos exec X` |
+| Folder without an exec metatable; first word names `X/<word>` with one | Apply the two executable-folder rows above to `X/<word>` with words after `<word>` | `# aos exec X <word> […]` |
+| File accepting no requests | Run nothing; see "aos help of what cannot be called" | none |
 
-- The first row and one of the others can both hold, for example a running thing with an attached program. Both groups are printed, the request first.
-- The rows for `X/<word>` follow the routing of "aos exec": only the first word is looked at.
-- A tool takes no words. Its line says so, says that its arguments are JSON on stdin, and gives the first sentence of its description.
-- In the list of `X/<word>`, the usage is `<word>`. For a tool the sentence is the first sentence of its description; for any other it says that a program is attached there. The lines are in the order of the names.
-- Running things under X are not listed: each is another object. The metatables of the other base operations are not listed either: `aos which` explains them.
+- Both the first row and another row may match, for example a running thing with an attached program. Print both groups, request first.
+- `X/<word>` rows follow "aos exec" routing: inspect only the first word.
+- A tool takes no words. Its line states this, says arguments are JSON on stdin, and gives its description's first sentence.
+- In `X/<word>` listings, usage is `<word>`. For tools, use the description's first sentence; otherwise, say a program is attached there. Sort lines by name.
+- Do not list running things under X: each is another object. Do not list other base-operation metatables; `aos which` explains them.
 
 ### What aos help prints
 
-- Each group starts with one header line, `# aos req …` or `# aos exec …`. It is the line the caller typed, with `help` replaced. X is written as it was typed.
-- Under it come the lines the asked side printed, unchanged: "usage TAB sentence" per "help".
-- To make a call, take the header line without `# ` and put a line's usage after it. When the words end at an action, the header line is that call.
-- All of this is on stdout. What `aos` says itself is on stderr, per "Its own output and exit code".
-- Asking again about an X that has not changed prints the same.
+- Begin each group with `# aos req …` or `# aos exec …`: the typed command with `help` replaced. Preserve X as typed.
+- Follow with the queried side's unchanged "usage TAB sentence" lines per "help".
+- To call, remove `# ` from the header and append a line's usage. If words already end at an action, the header itself is the call.
+- Print this on stdout. `aos`'s own messages go to stderr per "Its own output and exit code".
+- Repeated queries to unchanged X print the same answer.
 
 ### aos help starts nothing
 
-- It sends at most one request and runs at most one program. For the list of `X/<word>` it only looks at what is there and reads `tooldef.json`.
-- It starts nothing and wakes nothing: X is asked only as it is now.
-- The program it runs gets an empty stdin. `aos` waits for neither side without end: it gives up and says so on stderr. How long it waits is up to the implementation.
-- A file is never run, executable or not.
+- Send at most one request and run at most one program. For `X/<word>` listings, only inspect entries and read `tooldef.json`.
+- Start and wake nothing; query X only in its current state.
+- Give programs empty stdin. Do not wait indefinitely for either side; give up and explain on stderr. The timeout is up to the implementation.
+- Never run a file, even if executable.
 
 ### aos help of what cannot be called
 
-X is there, but X itself can be called neither way: it accepts no requests and has no exec metatable of its own. This rule holds unless the first word names a folder `X/<word>` that has one; that program is then asked, per "What aos help asks".
+X exists but neither accepts requests nor has its own exec metatable. This rule applies unless the first word names `X/<word>` with an exec metatable, queried per "What aos help asks".
 
-- stderr gets one sentence that says what X is and what to type next. Example: a thing that is not running; a plain folder, with `aos ls X` to look inside.
-- When X is a folder and no words were given, the list of `X/<word>` is still printed on stdout under its header line: a toolbox lists each of its tools. With nothing attached, stdout is empty.
-- For a file, the sentence says to run it with `aos exec X` when it is an executable file, taking what its own contract says, and to read it with `aos read X` otherwise.
+- Print one stderr sentence stating what X is and what to type next. Example: a stopped thing; a plain folder, with `aos ls X` to inspect it.
+- For folders with no words given, still print the `X/<word>` list under its stdout header: a toolbox lists its tools. If nothing is attached, stdout is empty.
+- For executable files, suggest `aos exec X` according to the file's own contract; otherwise, suggest `aos read X`.
 - Exit code 1.
 
 ### Exit codes of aos help
 
 | Exit code | When |
 |---|---|
-| 0 | A group was printed, and "aos help of what cannot be called" does not hold |
+| 0 | A group was printed and "aos help of what cannot be called" does not apply |
 | 1 | X itself cannot be called; see "aos help of what cannot be called" |
-| 2 | The call is wrong: X is not there, or no side that was asked knows the words |
+| 2 | The call is wrong: X does not exist or no queried side knows the words |
 
-- One side answers and another does not know the words: only the group that answered is printed, and the exit code is 0.
-- One side answers and another fails in some other way: the group that answered is printed, stderr gets one sentence for the other, and the exit code is 0.
-- No side knows the words: what the asked level printed on stdout is passed on unchanged, with no header line.
+- If one side answers and another does not know the words, print only the answer group and return 0.
+- If one side answers and another fails otherwise, print the answer group, explain the other failure in one stderr sentence, and return 0.
+- If no side knows the words, pass queried levels' stdout through unchanged without headers.

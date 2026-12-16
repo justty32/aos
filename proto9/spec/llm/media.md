@@ -1,4 +1,4 @@
-This file is the branch "Images" of the llm interface: how the `"media"` of a user message is written, no silent dropping, and not asking at all when images cannot be passed on; details at the end of the file.
+This file is the "Images" branch of the llm interface: message media, no silent dropping, and rejecting calls when images cannot be passed on; details are at the end.
 
 # llm: images
 
@@ -8,30 +8,30 @@ stdin, message, the caller, exit code: see main.
 
 ## Images attached to a message
 
-A user message may also carry `"media": [item, ...]`, the images attached to it.
+A user message may carry `"media": [item, ...]` for its attached images.
 
 ```
 {"type": "image", "mime": "image/png", "path": "/absolute/path"}
 ```
 
-- An item may also carry `"name"` (the original file name) and `"bytes"` (the size).
-- path is a file the caller prepared. The llm only reads it; it does not change or delete it.
+- An item may also carry `"name"` (original file name) and `"bytes"` (size).
+- path identifies a file prepared by the caller. The llm only reads it; it does not change or delete it.
 
 ## media cannot be ignored
 
-`"media"` is not a key that may be ignored when unused (see "stdin may carry other keys" in main); follow "Do not drop images silently". A copy of the same message in a field the caller adds counts too, for example the `"media"` in the `"round"` item an agent adds.
+`"media"` cannot be ignored merely because it is unused (see "stdin may carry other keys" in main). Follow "Do not drop images silently". This also applies to copies of the message in caller-added fields, for example `"media"` in an agent's `"round"` item.
 
 ## Do not drop images silently
 
-When the llm passes a message to the model, the `"media"` of that message must reach the model too.
+When the llm passes a message to the model, its `"media"` must reach the model too.
 
-If it cannot, the whole call is not asked: the exit code is non-zero (not 3), and stdout says in English which message, which image, and why.
+If this is impossible, do not send any part of the call. Return a non-zero exit code (not 3), with stdout explaining in English which message, which image, and why.
 
 ## How images are passed to the model
 
-The llm decides how to convert images to the vendor's format and whether they go before or after the text.
+The llm decides how to convert images to the vendor's format and whether they precede or follow the text.
 
-If the model reads files itself (for example, a CLI with a file-reading tool), the llm may write the path into the message it passes and ask the model to read it; that also counts as passed. Before passing, the llm checks that the file can be read.
+If the model can read files itself (for example a CLI with a file-reading tool), the llm may put the path in the message and ask the model to read it. This also counts as passing the image. First check that the file is readable.
 
 ## Details
 
@@ -42,5 +42,5 @@ If the model reads files itself (for example, a CLI with a file-reading tool), t
 
 ### Do not drop images silently
 
-- Examples of "cannot": this llm takes no images, this model takes no images, this mime is not taken, the file cannot be read, the file is too large.
-- "Which message" is the message's position in the history, counting from 1.
+- Examples of "cannot": the llm or model accepts no images, the mime is unsupported, the file is unreadable, or the file is too large.
+- "Which message" means its position in history, counting from 1.

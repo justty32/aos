@@ -1,4 +1,4 @@
-This file covers the branch "Hooking up ext" of the agent spec: two levels of `ext` under the common extension spec, for sibling domains at level X and extensions at the agent level.
+This file covers the "Hooking up ext" branch of the agent spec: ext for sibling domains at level X and extensions at the agent level.
 
 # agent: hooking up ext
 
@@ -8,19 +8,19 @@ This file covers the branch "Hooking up ext" of the agent spec: two levels of `e
 
 ## Two levels of ext
 
-The agent hooks up `ext` per aos-spec/base/ext at two levels:
+The agent uses `ext` per aos-spec/base/ext at two levels:
 
-- `X ext ls`, `X ext add <name>`, `X ext rm <name>`: the sibling domains endpoint X carries, for example agent itself, domains it has through its actual behavior, and kernel when it carries the kernel domain.
+- `X ext ls`, `X ext add <name>`, `X ext rm <name>`: sibling domains carried by X, such as agent itself, domains supplied by its behavior, and kernel if carried.
 - `X agent ext ls`, `X agent ext add <name>`, `X agent ext rm <name>`: the agent's own extensions.
 
 ## What X's level can add and remove
 
-While running, it may add or remove whatever it chooses, for example kernel (see as-kernel in aos-spec/proc/kernel), eca, or wca. Only agent itself cannot be removed; return a non-zero exit code. agent is this instance.
+While running, the agent may add or remove domains of its choice, for example kernel (see as-kernel in aos-spec/proc/kernel), eca, or wca. Only agent itself cannot be removed: return a non-zero exit code. agent is this instance.
 
-Adding and removing are its own declaration. Nobody checks whether that matches what it can actually do; whether to trust it is up to whoever reads it, and it bears the risk of what it cannot do (see "Objects have domains" in aos-spec/base).
+Adding and removing are declarations. Nobody verifies that they match actual capabilities. Readers decide whether to trust them; the agent bears the risk of missing capabilities (see "Objects have domains" in aos-spec/base).
 
 ## Extensions at the agent level
 
-An added extension takes effect from the next call. A removed extension no longer applies from the next call; a call in progress finishes as usual (for example compacting a summary, running an outside tool call, or calling an llm).
+Adding or removing an extension takes effect at the next call. A call in progress finishes as usual (for example compacting, an outside tool call, or an llm call).
 
-Each extension's spec defines any other effects of removal.
+Each extension's spec defines other effects of removal.

@@ -1,70 +1,70 @@
-This file is the implementation file of the llm kernel spec, the choices of the standard llm kernel: its limits; `llm limit` and `L/llm/limits.json`, the readings it can measure, when it judges, a preset with a list of models, and a 5 from behind; details at the end of the file.
+This file records the standard llm kernel's implementation choices: limits, readings, when limits are checked, presets with model lists, and forwarding exit code 5; details are at the end.
 
 # kernel: implementation
 
 ← [kernel](readme.md)
 
-Nothing in this file is required by the spec: another llm kernel may choose differently, or have no limits at all (see aos-spec/impl/std).
+Nothing here is required by the spec. Another llm kernel may choose differently or have no limits (see aos-spec/impl/std).
 
 Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit", "A broken table lets nothing through": see aos-spec/impl/std/limit. `llm call`, preset, `--model`, `--from`, the queue, `llm presets`, "llm call exit codes": see main; the ledger: see the branch tokens; `before_call`: see the branch hook. Below, L is the endpoint of the standard llm kernel.
 
 ## llm limit
 
-The standard llm kernel takes limits under its `llm` domain name: `L llm limit ls`, and the file `L/llm/limits.json`.
+The standard llm kernel provides limits under its `llm` domain: `L llm limit ls`, with the file `L/llm/limits.json`.
 
-Without the file it has no limits: usage is recorded and no one is refused because of it.
+Without this file, there are no limits: record usage, but refuse no calls because of it.
 
 ## Readings of the llm kernel
 
-Every call passes through L, so L measures these itself.
+Every call passes through L, so L measures these readings itself.
 
 | Reading | Kind | From |
 |---|---|---|
-| `running` | held | Calls being sent at once |
+| `running` | held | Calls being sent concurrently |
 | `calls` | used | Lines in the ledger |
 | `in`, `out` | used | The ledger's `in`, `out` |
 | `sec` | used | The ledger's `sec` |
-| `stdin` | per call | The bytes of this call's stdin |
+| `stdin` | per call | This call's stdin size in bytes |
 
 ## When the llm kernel judges
 
-L judges a call after a wrong call has been answered with 2, and before the `before_call` hooks and the queue.
+First reject invalid calls with 2. For valid calls, L checks limits before `before_call` hooks and queueing.
 
-- Blocked by a limit: exit code 5. The call does not enter the queue and is not sent. The ledger gets one line, with `rc` 5 and `in`, `out` null.
-- A held reading at its limit with `wait`: the call waits in the queue, first come, first sent.
-- Usage can pass a limit by at most the calls being sent at that moment: L counts what the ledger already holds.
+- If a limit blocks the call, return exit code 5 without queueing or sending it. Add one ledger line with `rc` 5 and `in`, `out` null.
+- If a held reading reaches a limit set to `wait`, queue the call, first come, first sent.
+- Usage can exceed a limit by at most the calls currently being sent: L counts only what is already in the ledger.
 
 ## A preset with a list of models
 
-A preset may name several models, in order. A call with that preset uses the first model no limit blocks.
+A preset may list several models in order. Use the first model not blocked by a limit.
 
-- All of them blocked: the call is blocked by a limit.
-- L never picks a model on its own. A model given with `--model` is not replaced. A preset that names one model is not replaced.
-- The reply carries one more key, `"model"`: the name of the model used.
+- If all models are blocked, a limit blocks the call.
+- L never picks a model on its own. Do not replace a model given with `--model` or the model in a single-model preset.
+- Add `"model"` to the reply: the name of the model used.
 
 ## A 5 from behind is passed back
 
-When what is behind a model name returns 5 (another llm kernel that blocked the call, for example), L passes the 5 back as it is, with its stdout and without a line of its own.
+If what is behind a model name returns 5 (for example another llm kernel blocking the call), pass back 5 and its stdout unchanged. Add no line from L.
 
-"llm call exit codes" in main passes back only 3 and turns every other non-zero into 1. The standard llm kernel keeps 5 as well, so that a call blocked by an upper kernel is not taken for one worth trying again.
+"llm call exit codes" in main passes through only 3 and maps other non-zero codes to 1. The standard llm kernel also preserves 5, so a call blocked by an upper kernel is not mistaken for a retryable failure.
 
 ## Details
 
 ### Readings of the llm kernel
 
-- A limit may carry one more key, `"model"`: only that model's calls are counted.
-- A `"who"` name is the name given with `--from`. It is self-given, so such a limit only guards against mistakes.
-- `"run"` counts since L last started; `"day"` and `"total"` are added up from the ledger files.
-- A call whose reply has no usage adds 0 to `in` and `out`. For a model that never reports usage, limit `calls`.
-- Deleting a ledger file lowers the totals, and so gives back what a limit had counted.
+- A limit may also have `"model"`: count only that model's calls.
+- `"who"` matches the name given with `--from`. It is self-reported, so this limit only guards against mistakes.
+- `"run"` counts from L's latest start; sum `"day"` and `"total"` from ledger files.
+- A call without usage adds 0 to `in` and `out`. For models that never report usage, limit `calls` instead.
+- Deleting a ledger file lowers the totals and restores the corresponding allowance.
 
 ### When the llm kernel judges
 
-- The `before_call` hooks see the model picked.
-- In `llm queue`, a waiting call is waiting on `running`.
+- The `before_call` hooks see the selected model.
+- A waiting call in `llm queue` is waiting on `running`.
 
 ### A preset with a list of models
 
-- In `llm presets` and `L/llm/presets`, the model names are joined with `,`, in order. A model name in such a list contains no `,`.
-- Every model in the list must accept the preset's flags. A preset where one does not is not recorded, and L's log gets one line.
-- Flags given with the call must be accepted by the model used; otherwise the call is wrong (2).
+- In `llm presets` and `L/llm/presets`, join model names with `,` in order. Names in such a list cannot contain `,`.
+- Every listed model must accept the preset's flags. Otherwise, do not record the preset, and write one line to L's log.
+- The selected model must accept flags supplied with the call. Otherwise, the call is wrong (2).

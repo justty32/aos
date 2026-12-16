@@ -1,4 +1,4 @@
-This file contains the details of the namespace spec: edge cases of some rules in main; each section uses the corresponding rule's heading from main.
+This file contains details of namespace rules in main; each section uses the corresponding rule's heading.
 
 # ns: details
 
@@ -8,83 +8,83 @@ X is a proc's endpoint.
 
 ## Shutting in
 
-- This spec needs a system that can set, for one tree of processes, what it sees and how much it may use, without administrator rights. What the standard implementation relies on for each component is in impl.md.
-- An implementation may do only some components. A component it does not do counts, per "Not started when it cannot be done", as one this machine cannot do.
-- The list is read by what starts it, and paths are recognized as that one sees them.
-- What is not a proc has no endpoint and gets no record; whoever runs it decides where its temp folder is.
+- This spec needs a system that can control one process tree's visibility and usage without administrator rights. See impl.md for the standard implementation's requirements for each component.
+- An implementation may support only some components. Treat an unsupported component as unavailable on this machine per "Not started when it cannot be done".
+- What starts it reads the list and resolves paths as seen from its side.
+- A non-proc has no endpoint or record; whoever runs it chooses its temp folder.
 
 ## The list
 
-- The list is a JSON object in UTF-8. `{}` is a list too: shut in, with nothing controlled.
-- A list cannot refer to another list. To combine lists, what starts it merges them per "Merging".
-- When `env` is not written, which environment variables the target gets follows the spec of what starts it.
+- The list is a UTF-8 JSON object. `{}` also counts: shut in, with nothing controlled.
+- A list cannot reference another list. What starts it combines lists per "Merging".
+- Without `env`, environment variables follow the spec of what starts it.
 
 ## fs: which paths can be seen
 
-How paths are written:
+Path format:
 
-- Absolute paths are recognized per "How absolute paths are recognized" in aos-spec/proc. No `..`; `~` and `$NAME` are not expanded.
+- Recognize absolute paths per "How absolute paths are recognized" in aos-spec/proc. No `..`; do not expand `~` or `$NAME`.
 - A path may be a folder or a single file.
-- A path listed in `ro` or `rw` must exist; one listed in `hide` need not.
-- The same path in both `ro` and `rw`: writable. Also in `hide`: not seen.
-- When a path is a link, what it points to is given; both the path as written and the real path are there inside.
-- When `/a/b/c` is given, the names `/a` and `/a/b` can be seen inside, holding only the way to `c`.
+- A path in `ro` or `rw` must exist; one in `hide` need not.
+- A path in both `ro` and `rw` is writable. If also in `hide`, it is hidden.
+- For a link, give access to its target. Both the written path and real path exist inside.
+- Giving `/a/b/c` makes `/a` and `/a/b` visible inside, containing only the path to `c`.
 
 Names of places:
 
-- `sys`. On unix: `/usr`, `/etc`, and `/bin`, `/sbin`, `/lib`, `/lib64`. On Windows: the system folder and the folders programs are installed in (`%SystemRoot%`, `%ProgramFiles%`).
-- `home`: the home folder of the account that runs it. On unix: `$HOME`. On Windows: `%USERPROFILE%`.
+- `sys`. On unix: `/usr`, `/etc`, `/bin`, `/sbin`, `/lib`, `/lib64`. On Windows: system and program installation folders (`%SystemRoot%`, `%ProgramFiles%`).
+- `home`: the running account's home folder. On unix: `$HOME`. On Windows: `%USERPROFILE%`.
 
 `rest`:
 
-- `"ro"`: everything not listed is read only; other people's files and the home folder can be read too. Hide what it must not read with `hide`.
-- `"open"`: what is not listed is as outside; what could be written can still be written. Use it to hide only a few places, for example `{"fs": {"rest": "open", "hide": ["home"]}}`.
-- `"ro"` and `"open"` do not stop requests: a request can still be sent to any sock it can see. To keep it from reaching other procs, use `"hidden"`.
+- `"ro"`: unlisted paths are read only, including other people's files and the home folder. Use `hide` for paths it must not read.
+- `"open"`: unlisted paths are as outside, retaining write access. Use this to hide only a few places, for example `{"fs": {"rest": "open", "hide": ["home"]}}`.
+- `"ro"` and `"open"` do not block requests to visible socks. Use `"hidden"` to keep other procs inaccessible.
 
-What "not seen" looks like differs by system and by how it is done; all of these count:
+The system and implementation determine what "not seen" looks like. All these count:
 
-- It does not exist.
-- It shows as an empty folder or file that cannot be opened or listed.
-- It is there, and there is no permission to open or list it.
+- The path does not exist.
+- It appears as an empty folder or file that cannot be opened or listed.
+- It exists, but opening or listing it is denied.
 
 ## What fs always gives
 
-- The temp folder is `X/ns/tmp`, emptied before each start. On unix: `/tmp` inside is this folder. On Windows: `TEMP` and `TMP` point to it.
-- When `rest` is `"open"`, no separate temp folder is given; it is as outside.
-- The cwd is the one what starts it gives this time. If the home folder is given as cwd, the home folder is writable, and `hide` cannot hide it.
-- On unix, when `rest` is `"hidden"`: `/dev` is a copy made for it, with only the likes of `null`, `zero`, `random`, `tty`; `/proc` is its own; `/sys` is not given. These three cannot be listed.
-- On unix, when `rest` is `"ro"` or `"open"`: `/proc` and `/sys` are as outside; `/dev` is such a copy for `"ro"` and the outside one for `"open"`. `/proc` becomes its own only with `"ps": "own"`.
+- The temp folder is `X/ns/tmp`, emptied before each start. On unix, `/tmp` inside points to it. On Windows, `TEMP` and `TMP` point to it.
+- With `rest` `"open"`, give no separate temp folder; use the outside one.
+- Use the cwd given by what starts it for this run. If that is the home folder, the home folder is writable and cannot be hidden by `hide`.
+- On unix with `rest` `"hidden"`, `/dev` is a private copy with only such entries as `null`, `zero`, `random`, and `tty`; `/proc` is its own; `/sys` is absent. These three cannot be named in the list.
+- On unix with `rest` `"ro"` or `"open"`, `/proc` and `/sys` are as outside. `/dev` is a private copy for `"ro"` and the outside one for `"open"`. `/proc` becomes its own only with `"ps": "own"`.
 
 ## net: network
 
-- The only value is `"off"`. Nothing outside this machine can be reached. On unix, no port opened by others on this machine can be reached either.
-- A sock that is a unix socket is a file: `fs` controls it, and `net` does not affect it.
-- On Windows: connections on this machine stay open. A sock is a pointer file there, so requests go over local TCP, and so does telling a proc to stop. Other services on this machine therefore stay reachable too; `"off"` cuts off only what is outside this machine.
+- The only value is `"off"`. Nothing outside this machine is reachable. On unix, ports opened by others on this machine are also unreachable.
+- A unix socket is a file controlled by `fs`; `net` does not affect it.
+- On Windows, local connections remain available. Socks are pointer files, so requests and stop notifications use local TCP. Other local services therefore remain reachable too; `"off"` blocks only connections outside this machine.
 
 ## ps: processes
 
 - The only value is `"own"`.
-- Other processes cannot be listed or signalled, and their memory and env cannot be read.
+- Other processes cannot be listed or signalled; their memory and env cannot be read.
 
 ## mem and cpu: usage limits
 
-- `mem`: a positive integer (bytes), or a string of a number followed by `K`, `M` or `G`, in multiples of 1024. `"2G"` is 2147483648.
-- `cpu`: a number greater than 0. `2` is two CPUs' worth, `0.5` is half of one.
-- A proc killed by the system for going past `mem` counts as a proc that ended; what starts it records it per its own spec.
+- `mem`: a positive integer in bytes, or a string containing a number followed by `K`, `M`, or `G`, in multiples of 1024. `"2G"` is 2147483648.
+- `cpu`: a number greater than 0. `2` means two CPUs' worth; `0.5` means half of one.
+- If the system kills a proc for exceeding `mem`, what starts it records its end per its own spec.
 - Only memory and CPU are controlled. Model usage is outside this spec.
 
 ## env: environment variables
 
-- The value is a JSON array; each item is one name. A name accepts only English letters, digits, and `_`, and the first character cannot be a digit. For a name that does not fit, "Not started when it cannot be done" applies.
-- Names are written in full; there are no wildcards.
-- A name listed but missing from the env of what starts it: there is nothing to pass, and it is not an error.
-- Reminder: the likes of `PATH` and `AOS_HOME` are there only if listed.
-- Only what is passed down at the moment of start is controlled. What the target sets later is not.
-- Every system can do it. On Windows: names ignore letter case.
+- Use a JSON array of names. Names contain only English letters, digits, and `_`, and cannot start with a digit. Invalid names follow "Not started when it cannot be done".
+- Write names in full; no wildcards.
+- A listed name absent from the env of what starts it has nothing to pass; this is not an error.
+- Variables such as `PATH` and `AOS_HOME` are passed only if listed.
+- Control only variables passed at start, not those the target sets later.
+- Every system supports this. Windows names are case-insensitive.
 
 ## Merging
 
-The order does not affect the result. Example:
+Order does not affect the result. Example:
 
 ```
 {"fs": {"ro": ["/data"]}, "net": "off", "mem": "4G"}
@@ -99,26 +99,26 @@ Merged:
 
 ## Only narrower
 
-- In a list written inside, paths are recognized as seen inside. A path it cannot see is a path that does not exist: "Not started when it cannot be done" applies.
-- `rest` written as `"open"` inside follows its own namespace, not the outermost one.
-- Where the system does not let a proc shut in add another layer, "Not started when it cannot be done" applies.
-- `mem` and `cpu`: whether an outer limit also covers a proc shut in again inside depends on the system and on how the implementation does it.
+- Resolve paths in an inside list as seen inside. An invisible path counts as missing; follow "Not started when it cannot be done".
+- Inside, `rest` `"open"` uses its own namespace, not the outermost one.
+- If the system cannot add another layer from inside, follow "Not started when it cannot be done".
+- Whether outer `mem` and `cpu` limits cover a proc shut in again inside depends on the system and implementation.
 
 ## Not started when it cannot be done
 
-- Everything is checked before the start. If a check fails, nothing is started and nothing is left half done.
-- A component not written is not checked: on a machine that cannot do `mem`, a list without `mem` still starts.
+- Check everything before starting. On failure, start nothing and leave nothing half done.
+- Do not check absent components: a machine without `mem` support can still start a list without `mem`.
 - The explanation gives only keys and paths, nothing else.
 
 ## A proc shut in is still a proc
 
-- The notice that lets it stop itself must reach the target itself, as when it is not shut in; it must not stop at the layer wrapped around it. For example SIGTERM.
-- The target's exit code (or signal) still comes out.
-- The log is as before: stdout and stderr are opened outside and connected by what starts it (see log in aos-spec/proc).
-- To send it a request, one outside must be able to see X.
+- The stop notification must reach the target, not stop at a wrapper layer, just as without shutting in. For example SIGTERM.
+- Return the target's exit code or signal as usual.
+- Logging stays unchanged: what starts it opens and connects stdout and stderr outside (see log in aos-spec/proc).
+- To send a request from outside, X must be visible there.
 
 ## The record is at X/ns/list.json
 
-- The content is the merged list, one JSON object. Names of places are written as they are, not replaced by paths.
-- It is written again before every start. To know how a proc is shut in, read this file.
-- `X/ns/` holds two things: `list.json` and `tmp/`.
+- Store the merged list as one JSON object. Keep place names unchanged; do not replace them with paths.
+- Rewrite it before each start. Read it to see how the proc is shut in.
+- `X/ns/` holds `list.json` and `tmp/`.

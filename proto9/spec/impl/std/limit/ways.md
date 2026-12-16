@@ -1,89 +1,89 @@
-This file is the branch "Ways" of cost and limits: advice for any implementation, not rules; three ways to judge by cost (a limit table, a hook, a cost interface), using a declared cost, where each cost is measured, limits on running things, rules that keep judging predictable and visible, and stacked levels.
+This file covers the branch "Ways" of cost and limits: advice, not rules, on limit tables, hooks, cost interfaces, declared costs, measurement, running things, predictable decisions, and stacked levels.
 
 # limit: ways
 
 ← [limit](readme.md)
 
-Reading, cost, the three kinds of readings, the manager, `limit`, `limits.json`: see main. hook, blocking hooks, "A hook cannot be called": see aos-spec/base/hook; kernel, `exec`, `start`, `wake`, `sleep`, `sleeping`: see aos-spec/proc/kernel; namespace, `mem`, `cpu`: see aos-spec/proc/ns. `.cost`, "The cost table", "One cost", "A .cost program", "A declared cost is a claim": see aos-spec/base. Everything in this file is advice. The standard implementation does not do all of it.
+Reading, cost, the three kinds of readings, the manager, `limit`, `limits.json`: see main. hook, blocking hooks, "A hook cannot be called": see aos-spec/base/hook; kernel, `exec`, `start`, `wake`, `sleep`, `sleeping`: see aos-spec/proc/kernel; namespace, `mem`, `cpu`: see aos-spec/proc/ns. `.cost`, "The cost table", "One cost", "A .cost program", "A declared cost is a claim": see aos-spec/base. Everything here is advice; the standard implementation does not do all of it.
 
 ## Three ways
 
 | Way | What it is | Fits |
 |---|---|---|
-| A limit table | Limits written as rows in a file; the manager judges by them in a fixed way. This is what main describes | Costs the manager measures itself |
-| A hook | A blocking hook reads the numbers and decides | A rule a table cannot say |
-| A cost interface | Objects report their own readings; programs can be attached as readings | Costs the manager cannot measure itself |
+| A limit table | Limits in a file, applied predictably by the manager, as described in main | Costs the manager measures itself |
+| A hook | A blocking hook reads numbers and decides | Rules a table cannot express |
+| A cost interface | Objects report readings; programs can supply readings | Costs the manager cannot measure itself |
 
-They can be mixed. An implementation may also have no limits at all.
+These can be combined. An implementation may also have no limits.
 
 ## Blocking with a hook
 
-A blocking hook on a `before_` event reads the numbers itself (from `llm tokens`, for example) and blocks or lets through.
+A blocking hook on a `before_` event reads numbers (from `llm tokens`, for example) and allows or blocks the call.
 
-A hook that cannot be called lets the call through (aos-spec/base/hook). So a hook is not a limit that always holds; a limit table is.
+An uncallable hook lets the call through (aos-spec/base/hook). A hook therefore cannot guarantee a limit; a limit table can.
 
 ## A cost interface
 
-An object can report its own readings: it answers `readings` with one line of JSON on stdout, each key the name of a reading, each value the number so far.
+An object can report readings by answering `readings` with one JSON line on stdout: keys name readings; values give numbers so far.
 
 ```
 {"calls": 12, "in": 48000, "out": 3100}
 ```
 
-- The cost between two moments is the difference of two answers. Numbers are subtracted; a reading that is not a number says how two of them differ.
-- Reported readings are not verified. A manager that needs a number it can rely on measures it itself.
-- A program can be attached as a reading: run without words, the last line of its stdout is one number. Costs nothing passes through (how long a text takes to read, the share of an account's quota used) come in this way.
+- Cost between two moments is the difference between two answers. Subtract numeric readings; a nonnumeric reading defines how to compare two values.
+- Reported readings are unverified. A manager needing a reliable number measures it itself.
+- A program can supply a reading: run it without words, taking one number from stdout's last line. This covers costs that pass through no manager (reading time for text, the share of an account's quota used).
 
 ## Using a declared cost
 
-An object may declare what a call to it costs, in its `.cost`. A manager can read that before the call. It is a claim, so it is used beside the measured numbers, never in their place.
+An object may declare call costs in `.cost`. A manager can read them before a call. Declarations are claims: use them alongside measured numbers, never instead.
 
 | Use | How |
 |---|---|
-| Show it | `limit check` prints what the call declares next to how much is left |
-| A per-call reading | A declared number is known before the call, like the size of stdin. A limit on it blocks a call that is too big by its own claim |
-| Compare afterwards | When what was measured is far from what was declared, one line goes in the log |
+| Show it | `limit check` prints declared cost beside the amount remaining |
+| A per-call reading | Like stdin size, a declared number is known before the call. A limit can block calls too large by their own claim |
+| Compare afterwards | Log one line when measured and declared costs differ greatly |
 
-- The ledger holds only what was measured. A declared number is not counted as used, and a low claim does not loosen a limit on measured numbers.
-- A manager reads tables only. Running a `.cost` program would run someone else's program as the manager, and its answer can differ from one moment to the next.
-- From `[low, high]` the manager takes high. `null`, and a kind that is not written, give no number.
-- A limit on a declared number says what happens to a call that declares none.
+- The ledger records only measurements. Do not count declarations as used or let low claims loosen measurement-based limits.
+- A manager reads only tables. A `.cost` program would run someone else's code as the manager, and could give different answers at different moments.
+- Use high from `[low, high]`. `null` and omitted kinds give no number.
+- A limit on declarations states what happens when a call declares no number.
 
 ## Where each cost is measured
 
 | Cost | Measured by | Why there |
 |---|---|---|
-| Tokens, calls, calls sent at once | The llm kernel | Every call passes through it |
-| A human's attention | An llm kernel in front of the human | Asking a human is a call too |
-| Procs running at once, times started, how long one has run, space its instance holds | The kernel | It starts and stops them |
-| Memory, CPU | The system, through a namespace | A limit that must never be passed cannot wait for someone to look |
-| What an object does out of everyone's sight | The object itself, reported | No one else can see it |
+| Tokens, calls, concurrent calls | The llm kernel | Every call passes through it |
+| Human attention | An llm kernel in front of the human | Asking a human is also a call |
+| Concurrent procs, startup counts, runtime, instance space | The kernel | It starts and stops procs |
+| Memory, CPU | The system, through a namespace | A strict limit cannot wait for polling |
+| Activity hidden from everyone else | The object itself, reported | Nobody else can see it |
 
 ## Limits on running things
 
-A kernel is passed through only when a proc starts or stops. While a proc runs, the kernel has to look.
+A proc passes through a kernel only at start or stop. While it runs, the kernel must poll.
 
-- Before `exec`, `start`, and `wake`: over a limit, nothing is started, and the call returns 5.
-- While procs run: look at a fixed interval. A proc over a used limit is put to sleep (`sleep`, state `sleeping`), and the reason is kept where `ls -j` can show it. A proc can pass a limit by at most one interval.
-- A proc put to sleep by a limit is not woken when the window changes; someone calls `wake`. Nothing starts that no one expected.
+- Before `exec`, `start`, and `wake`, an exceeded limit prevents startup and returns 5.
+- While procs run, poll at a fixed interval. Put a proc exceeding a used limit to sleep (`sleep`, state `sleeping`) and retain the reason for `ls -j`. A proc can go over a limit by at most what it uses in one interval.
+- Do not wake it automatically when the window changes; someone must call `wake`. Nothing starts unexpectedly.
 
 ## Rules for judging
 
-These keep the outcome the same every time, and visible.
+Keep decisions predictable and visible.
 
-- Take as inputs only the limits, the readings, the words of the call, and the time.
-- A rule may be written by anyone, an agent included. Once written it is a fixed rule: no model is asked while judging.
-- Block by numbers already measured. Use estimates only to record. Say by how much a limit can be passed at most.
-- Use windows with fixed edges, so anyone can tell when a limit starts over. A sliding window gives a different answer every moment.
-- Do not quietly change what the caller asked for. A cheaper stand-in is used only where whoever set things up wrote it down.
-- Every time a call is not let through, say which limit and the two numbers.
-- Let people look before they call: `limit status` prints each limit with how much is used; `limit check` tells what would happen to a call now, without making it.
+- Use only limits, readings, call words, and time as inputs.
+- Anyone, including an agent, may write a rule. Once written, it is fixed: ask no model during decisions.
+- Block using measurements. Record estimates only. State the maximum possible overshoot.
+- Use fixed window boundaries so anyone can tell when a limit resets. Sliding windows give different answers at each moment.
+- Do not silently change the request. Use cheaper substitutes only where explicitly configured.
+- For every blocked call, name the limit and give both numbers.
+- Allow inspection before calling: `limit status` shows limits and usage; `limit check` predicts a call's outcome without making it.
 
 ## Stacked levels
 
-Managers can be stacked: one in front of another.
+Managers can be stacked, one before another.
 
-- Each level counts only what passes through it. A call must pass the limits of every level.
-- A block from an upper level comes back down with its exit code unchanged.
-- A name the caller gives itself is not verified. To hold a unit to a limit, give it a manager of its own, and use a namespace to keep the upper one out of its reach.
-- A kernel sees a kernel under it as one proc. To count everything under it, the one below reports its readings, or the system enforces the limit.
+- Each counts only what passes through it. A call must satisfy every level's limits.
+- Return an upper level's block with its exit code unchanged.
+- Caller-supplied names are unverified. To enforce a unit's limit, give it its own manager and use a namespace to prevent it reaching the upper manager.
+- A kernel sees a child kernel as one proc. To count everything below it, obtain the child kernel's readings or enforce limits through the system.

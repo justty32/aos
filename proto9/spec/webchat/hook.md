@@ -1,4 +1,4 @@
-This file is the branch "hook" of the webchat interface: hooks are registered under W's webchat domain name, the only event is `before_send`, a block gives exit code 5, and a hook that cannot be called lets the message through.
+This file is the "hook" branch of the webchat interface: registration under webchat, `before_send`, blocking with exit code 5, and letting messages through when a hook cannot run.
 
 # webchat: hook
 
@@ -8,7 +8,7 @@ Hook, event, register, remove, list, notify-only, blocking: see aos-spec/base/ho
 
 ## Hooks are under W's webchat
 
-Hooks are optional (see "Optional items"). They follow aos-spec/base/hook and are registered under W's domain name `webchat`:
+Hooks are optional (see "Optional items"). They follow aos-spec/base/hook under W's domain name `webchat`:
 
 ```
 W webchat hook <event> add [-b|--blockable] [-t|--timeout S] <target>
@@ -17,14 +17,14 @@ W webchat hook <event> ls
 W webchat hook ls [-a]
 ```
 
-Registered hooks are stored under `W/webchat/`; how is implementation. When W stops and starts again, they stay registered.
+Store registrations under `W/webchat/`; storage is up to the implementation. Keep them across restarts.
 
 ## before_send
 
-There is one event: `before_send`, fired once before a message enters the queue. A wrong call (exit code 2) gets 2 right away; the event is not fired.
+The only event is `before_send`, fired once before queueing a message. Reject invalid calls with 2 immediately, without firing it.
 
 - There is no emit.
-- Registering on any event other than `before_send`: non-zero exit code, and stdout explains in English and lists the existing events.
+- For registration on any other event, return a non-zero exit code. Explain in English on stdout and list existing events.
 
 ## before_send event JSON
 
@@ -32,20 +32,20 @@ There is one event: `before_send`, fired once before a message enters the queue.
 {"webchat": W's endpoint, "from": given name (- if not given), "session": conversation id, "chars": number of characters in this message}
 ```
 
-The content of the message is not in it.
+Include no message content.
 
-`"session"` has a value only when `--session` was written. In every other case (no flag, `--new`, `--throwaway`) it is null: the event fires before the message enters the queue, when it is not yet known which conversation the message will go to at its turn. A hook that tells callers apart reads `"from"`.
+`"session"` has a value only with `--session`. Otherwise (no flag, `--new`, or `--throwaway`), it is null: before queueing, the destination conversation is not yet known. A hook distinguishing callers reads `"from"`.
 
 ## Blocked by a hook
 
-What a `-b` hook blocks is this `send`: exit code 5, and stdout says which hook blocked it, followed by its reason. The message is not sent, and this `send` does not count toward the limit on sends since W started.
+A `-b` hook blocks this `send`: return 5, with stdout identifying the hook and giving its reason. Do not send the message or count this toward sends since W started.
 
-On exit code 0, the stdout of a `-b` hook is not read.
+Ignore stdout from a `-b` hook returning 0.
 
 ## When W's hook cannot be called
 
-Follow "A hook cannot be called" in aos-spec/base/hook: let the message through; it is not a block. W prints one line of warning in English to its own stderr, which goes into `W/log`.
+Follow "A hook cannot be called" in aos-spec/base/hook: let the message through; this is not a block. Write one English warning line to W's stderr, which goes into `W/log`.
 
 ## A hook only guards against mistakes
 
-The name is self-given (`--from`): a different name gets past a hook that looks at names. This only guards against mistakes.
+Names are self-reported (`--from`); a different name bypasses a name-based hook. This guards only against mistakes.

@@ -1,4 +1,4 @@
-This file covers the "how a kernel shuts in" branch of the namespace spec: which lists a kernel uses to shut in the procs it starts: `exec --ns`, the shared list, the kernel itself is never given away, programs those outside run from P, shutting in again on a start after a stop, `ns` in `ls -j`; details are at the end.
+This file covers the "how a kernel shuts in" branch of the namespace spec: `exec --ns`, the shared list, keeping the kernel inaccessible, programs run from outside, restarting, and `ns` in `ls -j`; details are at the end.
 
 # ns: how a kernel shuts in
 
@@ -8,98 +8,98 @@ kernel, `exec`, `start`, `wake`, `add`, `ls -j`, proc id, instance, `AOS_KERNEL`
 
 ## exec --ns
 
-`exec --ns <list file> <target>`: shut this proc in by this list. `<list file>` is the absolute path of a list file.
+`exec --ns <list file> <target>`: shut this proc in using this list. `<list file>` is the list file's absolute path.
 
-- Several may be given: `--ns /a.json --ns /b.json`; they are merged into one per "Merging" in main.
-- It may be given together with `--cwd`, `--name`, `--env`, `--log`, in any order.
-- `--ns` stays with this proc: `start`, `wake`, and waking when the kernel starts again all keep it. Which files are given cannot be changed after start.
-- The kernel records the paths and reads the files again before every start. So after a list file is changed, the next start uses the new one.
+- Several may be given: `--ns /a.json --ns /b.json`; merge them per "Merging" in main.
+- Combine it with `--cwd`, `--name`, `--env`, and `--log` in any order.
+- `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. Which files are given cannot change after start.
+- The kernel records the paths and rereads the files before each start. Changes to a list file take effect at the next start.
 
-Without `--ns` and without a shared list, the proc is not shut in.
+Without `--ns` or a shared list, the proc is not shut in.
 
 ## The shared list
 
-When `X/kernel/ns.json` exists, every proc this kernel starts is shut in. It is a list, in the format of "The list" in main.
+If `X/kernel/ns.json` exists, shut in every proc this kernel starts. It is a list in the format of "The list" in main.
 
-- It applies to every proc. What `--ns` gives is merged with it per "Merging" in main: the limits it writes (`hide`, `rest`, `net`, `ps`, `mem`, `cpu`) cannot be loosened by `--ns`; `--ns` can only give that one proc more paths and more `env` names.
-- The kernel reads it before every start of a proc. Put there, changed or removed while running, it counts from the next proc started; those already running do not change.
-- Added procs are not shut in: this kernel did not start them.
+- Apply it to every proc. Merge `--ns` with it per "Merging" in main: `--ns` cannot loosen its limits (`hide`, `rest`, `net`, `ps`, `mem`, `cpu`). It can only add paths and `env` names for that proc.
+- Read it before each proc start. Adding, changing, or removing it takes effect at the next proc start, without changing running procs.
+- Do not shut in added procs: this kernel did not start them.
 
-The same holds for an agent that carries the kernel domain: the list is at its own `X/kernel/ns.json`.
+For an agent carrying the kernel domain, the same list is at its own `X/kernel/ns.json`.
 
 ## The kernel itself is never given away
 
-A proc shut in cannot see the kernel that manages it. Under X it sees nothing but its own instance P, whatever the list says:
+A proc shut in cannot see its managing kernel. Under X, it sees only its instance P, whatever the list says:
 
-- With `rest` as `"ro"` or `"open"`, or with a path given that contains X: what is under X outside P is still not seen.
-- With `ro` or `rw` listing X itself or something under X outside P: the proc is not started. A folder or file inside another proc's instance may be listed.
-- With no `"fs"` in the lists: paths are as outside, but what is under X outside P is still not seen. "What fs always gives" in main applies only when `"fs"` is written.
-- The `AOS_KERNEL` it gets is still X, but it cannot connect.
+- With `rest` as `"ro"` or `"open"`, or a listed path containing X, paths under X outside P remain hidden.
+- If `ro` or `rw` lists X or something under X outside P, do not start the proc. A folder or file inside another proc's instance may be listed.
+- Without `"fs"` in the lists, paths are as outside, but paths under X outside P remain hidden. "What fs always gives" in main applies only when `"fs"` is present.
+- It still gets X as `AOS_KERNEL`, but cannot connect.
 
-To have the kernel do something for it, one outside sends the request. For it to start things itself, let it carry the kernel domain: what it starts sits under P, per "Only narrower" in main.
+To have the kernel act for it, someone outside sends the request. To let it start things itself, give it the kernel domain: what it starts lives under P, per "Only narrower" in main.
 
 ## Programs those outside run from P
 
-Some programs under P are run by those outside in their own process, not asked by request: for example a delivery program another spec fixes at a place in the instance. A proc shut in that could replace one would have its own program run outside.
+Some programs under P are run by callers outside in their own processes, not through requests. One example is a delivery program whose instance location another spec fixes. If a proc shut in could replace such a program, its own program would run outside.
 
-For every proc it shuts in, the kernel puts these programs in place itself before each start. From inside they can be read and run, not changed, replaced or moved away.
+For each proc it shuts in, the kernel installs these programs itself before every start. Inside, they can be read and run, but not changed, replaced, or moved away.
 
 ## Shutting in again on a start after a stop
 
-`start`, `wake`, and waking when the kernel starts again all read the lists again (the shared one and those of `--ns`), shut the proc in again, and write the record again.
+`start`, `wake`, and waking when the kernel restarts all reread the lists (shared and `--ns`), shut the proc in again, and rewrite the record.
 
-- If the lists cannot be done then ("Not started when it cannot be done" in main), that proc is not started: `start` and `wake` return a non-zero exit code and explain in English on stdout, and its state stays as it was.
-- When this happens while waking on restart: that proc is recorded `sleeping`, the kernel's log gets one line in English, and the others are woken as usual.
-- `kill`, `sleep`, and the kernel stopping kill per aos-spec/proc/kernel; a proc shut in is killed together with the whole tree inside.
+- If the lists cannot be applied ("Not started when it cannot be done" in main), do not start the proc. `start` and `wake` return a non-zero exit code with an English explanation on stdout; keep its state unchanged.
+- If this happens while waking on restart, record the proc as `sleeping`, write one English line in the kernel's log, and wake the others as usual.
+- `kill`, `sleep`, and stopping the kernel follow aos-spec/proc/kernel: kill the proc and its entire process tree inside.
 
 ## ns in ls -j
 
-`ls -j` has one more key, `"ns"`: present only for a proc started shut in; its value is the paths of the list files used, as an array, with the shared list first.
+`ls -j` adds `"ns"` only for a proc started shut in. Its value is an array of the list file paths used, with the shared list first.
 
-`ls` and `ls -l` do not change.
+`ls` and `ls -l` stay unchanged.
 
 ## Details
 
 ### exec --ns
 
-- `<list file>` accepts only absolute paths, recognized per "How absolute paths are recognized" in aos-spec/proc. For a relative path, a missing file, or one that is not a regular file, return a non-zero exit code, explain in English on stdout, and start nothing.
-- The same file given twice counts once.
-- A list that cannot be done follows "Not started when it cannot be done" in main and, as with "target exits right after start" in aos-spec/proc/kernel, the proc does not count as started: no proc id is given, it is not listed in `ls`, and its instance is not kept.
-- The cwd of "What fs always gives" in main is the one given by `--cwd`; without it, the instance P.
-- `env` in a list controls the kernel's own env. What the kernel gives this proc in addition is still given: `AOS_PROC_SELF`, `AOS_KERNEL`, and what `--env` gives.
-- A list carried in the target's source folder is not read by the kernel. Whether a proc is shut in is decided by the caller of `exec` and the kernel, not by the one being shut in.
-- After `rename`, the kernel does not change the paths recorded for `--ns`. If one points inside the old instance, the caller is responsible.
-- When saving the registry list is switched off: after restarting, the kernel does not know this proc, so there is no `--ns` to keep.
+- `<list file>` accepts only absolute paths per "How absolute paths are recognized" in aos-spec/proc. For a relative path, missing file, or non-regular file, return a non-zero exit code with an English explanation on stdout and start nothing.
+- Count the same file only once.
+- If a list cannot be applied, follow "Not started when it cannot be done" in main. As in "target exits right after start" in aos-spec/proc/kernel, the proc does not count as started: give no proc id, omit it from `ls`, and keep no instance.
+- The cwd in "What fs always gives" in main is the `--cwd` path, or P if omitted.
+- A list's `env` controls the kernel's own env. Still give this proc the extra variables: `AOS_PROC_SELF`, `AOS_KERNEL`, and those from `--env`.
+- The kernel does not read lists in the target's source folder. The `exec` caller and kernel decide whether to shut it in, not the target.
+- `rename` does not change recorded `--ns` paths. If one points inside the old instance, the caller is responsible.
+- With registry list saving off, the kernel forgets this proc after restart, so there is no `--ns` to keep.
 
 ### The shared list
 
-- When it cannot be read, is not a list, or cannot be done: no proc is started until it is fixed or removed. `exec`, `start` and `wake` all return a non-zero exit code and explain in English on stdout.
-- The kernel itself never writes or deletes this file.
-- Its `ro` and `rw` are given to every proc. Each proc's instance, cwd and temp folder follow "What fs always gives" in main, each its own.
-- It controls what this kernel starts, not the kernel itself. To shut in the kernel itself, what starts the kernel does it.
-- A kernel under a kernel: the level above can shut it in; it can have an `ns.json` of its own, per "Only narrower" in main.
-- After an agent that carries the kernel domain removes kernel, `X/kernel/` stays and so does `ns.json`; when kernel is carried again, it applies as before.
+- If it is unreadable, not a list, or cannot be applied, start no proc until it is fixed or removed. `exec`, `start`, and `wake` return a non-zero exit code with an English explanation on stdout.
+- The kernel never writes or deletes this file.
+- Give its `ro` and `rw` paths to every proc. Each proc gets its own instance, cwd, and temp folder per "What fs always gives" in main.
+- It controls procs this kernel starts, not the kernel itself. To shut in the kernel, what starts the kernel does so.
+- A kernel under another kernel can be shut in by the level above and have its own `ns.json`, per "Only narrower" in main.
+- If an agent removes the kernel domain, keep `X/kernel/` and `ns.json`. Apply it again when kernel is added back.
 
 ### The kernel itself is never given away
 
-- Whoever can reach X's sock can ask the kernel to start a proc that is not shut in; whoever can reach `X/kernel/ns.json` can change the list. So neither is given.
-- Giving another proc's sock lets this proc send requests to it. Whether to give it is the responsibility of whoever writes the list.
-- For a path inside the instance of a proc under this kernel, a path with a link on the way is refused: what is inside an instance can be changed by that proc itself.
-- From inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away.
-- Only this kernel itself is kept away. Whether the sock of another kernel can be seen follows the list.
+- Anyone reaching X's sock can request a proc that is not shut in; anyone reaching `X/kernel/ns.json` can change the list. Give access to neither.
+- Giving another proc's sock allows requests to it. The list's author decides whether to give it.
+- Refuse a path inside a proc instance under this kernel if it passes through a link: the proc itself can change its instance's contents.
+- Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away.
+- Only this kernel is kept inaccessible. Visibility of another kernel's sock follows the list.
 
 ### Programs those outside run from P
 
-- One such program: the delivery program of aos-spec/agent/mail, `P/agent/mail/.exec`. Inside, `P/agent/mail` is read only except where letters are stored.
-- It is done whether or not the proc is an agent: one that is not could put a program at the same place.
-- When one cannot be put in place, "Not started when it cannot be done" in main applies.
+- One such program is the delivery program in aos-spec/agent/mail: `P/agent/mail/.exec`. Inside, `P/agent/mail` is read only except for letter storage.
+- Do this even for a non-agent: it could put a program at the same location.
+- If a program cannot be installed, follow "Not started when it cannot be done" in main.
 
 ### Shutting in again on a start after a stop
 
-- The temp folder is emptied before every start, per "What fs always gives" in the details of main.
-- The list files as they are then are used. If a list file is gone, "Not started when it cannot be done" applies.
+- Empty the temp folder before each start per "What fs always gives" in the details of main.
+- Use the list files as they are then. If a file is gone, follow "Not started when it cannot be done".
 
 ### ns in ls -j
 
-- Only paths are listed, not contents. For the merged content, read `P/ns/list.json`.
-- A proc not started shut in has no such key.
+- List paths only, not contents. Read `P/ns/list.json` for the merged content.
+- Omit this key for a proc not started shut in.

@@ -1,4 +1,4 @@
-This file contains main of the webchat interface: role (what a webchat proc is, W is a proc, where it accepts requests, what stays on the page, who tidies up, log, success and failure) and conversations (ids, `ls`, `rm`, `forget`).
+This file is the main block of the webchat interface: its role, requests, page-side storage, cleanup, log, success and failure, and conversation commands.
 
 # webchat: main
 
@@ -10,11 +10,11 @@ Request, endpoint, exit code, `.sock`: see aos-spec/base/req. proc, state, log, 
 
 ### What a webchat proc is
 
-webchat: one web chat page (logged in in a browser, the kind a person types into by hand), wrapped as a proc that can be called. That proc is a webchat proc.
+webchat wraps a web chat page, logged into a browser and normally used by a person, as a callable proc. This is a webchat proc.
 
-- One webchat proc is one site and one logged-in account.
-- The webchat proc itself converts to whichever site it uses, as an llm does with its vendor. How the page is operated (how many tabs it opens, how it tells that an answer is finished, how it connects to the browser) is up to that webchat proc.
-- This spec covers only how the caller and the webchat proc talk.
+- One webchat proc represents one site and one logged-in account.
+- The proc handles site-specific conversion, as an llm does for its vendor. It decides how to operate the page: tabs, answer completion, and browser connection.
+- This spec covers only communication between the caller and webchat proc.
 
 ### W is a proc
 
@@ -23,40 +23,40 @@ webchat: one web chat page (logged in in a browser, the kind a person types into
 
 ### Where W accepts requests
 
-W is called with words that start with `webchat`: `W webchat <subcommand>` (see "Order of words" in aos-spec/base).
+Call W with words starting with `webchat`: `W webchat <subcommand>` (see "Order of words" in aos-spec/base).
 
-W keeps all its own files under `W/webchat/` (see "Wrap the endpoint's top level" in aos-spec/base/req). That is layout, not a second way to call it: `W/webchat` takes the same words without the leading `webchat`, and specs and examples write `W webchat …`.
+Keep its files under `W/webchat/` (see "Wrap the endpoint's top level" in aos-spec/base/req). This is layout, not a second call form. `W/webchat` accepts the same words without the leading `webchat`; specs and examples write `W webchat …`.
 
 ### W manages sending to the page
 
-A webchat proc manages "sending messages to the page". The page cannot answer many messages at once, so sends wait in a queue at W (see "Queue").
+W manages sending messages to the page. Since the page cannot answer many at once, sends wait in W's queue (see "Queue").
 
 ### The conversation stays on the page
 
-The earlier text of a conversation stays on the page's side (the platform's side); W stores no conversation content. The caller cannot see everything the page remembers. Whoever uses this interface accepts that.
+Earlier conversation text stays on the page's platform; W stores no conversation content. The caller cannot see everything the page remembers. Users of this interface accept this.
 
 ### W tidies up what it opened
 
-Of the conversations W opens on the page, W deletes the ones opened by programs; it does not delete for a person the ones a person opened (see "Keep-or-delete"). A calling program only says each time whether to keep one; it need not remember to come back and delete.
+W deletes conversations it opens for programs, not those it opens for people (see "Keep-or-delete"). A calling program states whether to keep a conversation on each call; it need not return later to delete it.
 
 ### W's log
 
-Follows the log of aos-spec/proc: lines W writes itself are `<time> webchat: …`. No conversation content (neither messages nor answers); only lengths and times.
+Follow the log of aos-spec/proc. Lines W writes are `<time> webchat: …`. Include no conversation content, whether messages or answers; only lengths and times.
 
 ### Success and failure
 
-Success or failure is told by the exit code; on failure, stdout explains the reason in English. webchat's commands never print to stderr.
+The exit code indicates success or failure. On failure, explain in English on stdout. webchat commands never print to stderr.
 
 ## Conversations
 
 ### Conversation
 
-A conversation is one conversation on the page. W gives it an id of its own (`s1`, `s2`, …; the numbering goes on and no id is used twice). The page's own number for it is W's business and is not shown.
+A conversation is one conversation on the page. W assigns its own id (`s1`, `s2`, …), continuing without reuse. Do not show the page's own conversation number; W handles it internally.
 
-- W knows only the conversations it opened itself (the ones `send` opened). A conversation a person opened on the page is not known.
-- W records a conversation as soon as it is really opened on the page, without waiting for its answer.
-- For each conversation W records who opened it (the name the opener gave, see "--from"), its keep-or-delete (see "Keep-or-delete"), and its character total (see "Character total").
-- When W stops and starts again, it still knows them. They are stored under `W/webchat/`; how is implementation.
+- W knows only conversations it opened through `send`, not those a person opened on the page.
+- Record a conversation as soon as it opens on the page, without waiting for an answer.
+- Record its opener's given name (see "--from"), keep-or-delete (see "Keep-or-delete"), and character total (see "Character total").
+- Keep these records across restarts under `W/webchat/`; storage is up to the implementation.
 
 ### ls
 
@@ -66,27 +66,27 @@ A conversation is one conversation on the page. W gives it an id of its own (`s1
 id TAB idle|busy TAB time opened TAB time of the last send TAB name the opener gave TAB keep-or-delete TAB character total
 ```
 
-- `busy` means that conversation is sending or being answered.
-- Times are written as in "Format" in the log of aos-spec/proc. A conversation that has had no message sent yet has `-` as the time of the last send.
-- Keep-or-delete is one of the four words in "Keep-or-delete", or `-` when not decided yet.
-- No conversation content is printed.
-- `-j`: one JSON per line. The key of keep-or-delete is `"stage"` (null when not decided yet) and the key of the character total is `"used"`. W may add other keys, for example the address of that conversation on the page, so a person can open it.
+- `busy` means a message is being sent or answered in that conversation.
+- Times follow "Format" in the log of aos-spec/proc. If no message has been sent, the last-send time is `-`.
+- Keep-or-delete is one of the four words in "Keep-or-delete", or `-` if undecided.
+- Print no conversation content.
+- `-j`: one JSON object per line. Use `"stage"` for keep-or-delete (null if undecided) and `"used"` for the character total. W may add keys, for example the page URL so a person can open it.
 
 ### rm
 
-`rm <id>`: delete that conversation from the page; W no longer knows it either. `rm` is optional (see "Optional items").
+`rm <id>`: delete the page conversation and remove W's record. `rm` is optional (see "Optional items").
 
-- Exit code 0 means the conversation is not on the page: it was deleted, it was already gone, or W is sure it never appeared on the page (the message had not been sent).
-- The message was sent but W never got the page's number for it: it cannot be deleted. Exit code 1, and its keep-or-delete becomes `rm-by-hand`.
-- W does not know the id: exit code 4.
-- The conversation is sending or being answered: exit code 1; it is not deleted.
-- It cannot be deleted (W is not connected to the page, deleting failed halfway, a person must step in): exit code 1 or 5 as in "send's exit codes", and stdout explains in English. W still knows the conversation; `rm` can be tried again later.
-- If the removed conversation was the current one of some name, that name has no current one any more; its next message opens a new one per "Which conversation send uses".
+- 0: the conversation is absent from the page: deleted, already gone, or known never to have appeared (the message was not sent).
+- 1 if a message was sent but W never obtained the page's conversation number: it cannot be deleted. Set keep-or-delete to `rm-by-hand`.
+- 4: W does not know the id.
+- 1 if a message is being sent or answered: do not delete the conversation.
+- If deletion fails (W is disconnected, deletion fails midway, or a person must intervene), return 1 or 5 per "send's exit codes" and explain in English on stdout. Keep the record so `rm` can be retried.
+- If it was a name's current conversation, that name now has none. Its next message opens a new conversation per "Which conversation send uses".
 
 ### forget
 
-`forget <id>`: W no longer knows that conversation; the conversation on the page is not touched.
+`forget <id>`: remove W's record without touching the page conversation.
 
 - Exit code 0.
-- W does not know the id: exit code 4.
-- The conversation is sending or being answered: exit code 1.
+- If W does not know the id: exit code 4.
+- If a message is being sent or answered: exit code 1.

@@ -1,10 +1,10 @@
-This file contains main of the C++ part of the implementation spec: project layout, headers and sources, build, errors, ownership, processes, style, and checking.
+This file contains main of the C++ implementation spec: projects, headers and sources, builds, errors, ownership, processes, style, and checks.
 
 # cpp: main
 
 ← [cpp](readme.md)
 
-Entry, module, and the rules for every language: see aos-spec/impl. Exit code: see aos-spec/base/req. Below, a project is one folder that builds one library or one program.
+Entry, module, and rules for every language: see aos-spec/impl. Exit code: see aos-spec/base/req. Below, a project is a folder building one library or program.
 
 ## Layout
 
@@ -20,58 +20,58 @@ Entry, module, and the rules for every language: see aos-spec/impl. Exit code: s
     └── <part>.cpp            what it defines
 ```
 
-A part is the C++ form of a module: one `.hpp` and one `.cpp` of the same name, with one job. The 300-line limit applies to each file.
+A part is a module in C++: one `.hpp` and one `.cpp` sharing a name and job. Each file has the 300-line limit.
 
 ### Other projects see only include/
 
-A project includes another project's `include/aos/…` headers and links its library. It never includes a file from another project's `src/`.
+Include another project's public `include/aos/…` headers and link its library, never files from its `src/`.
 
 ### One namespace per project
 
-Everything in a project is in `aos::<name>`. A helper used by one `.cpp` only goes in an unnamed namespace in that file.
+Put project code in `aos::<name>`. Put helpers private to one `.cpp` in that file's unnamed namespace.
 
 ## Headers and sources
 
 ### A header declares, a source defines
 
-A header holds declarations and types, plus what has to be in a header: templates, `inline` and `constexpr` functions. Other function bodies go in the `.cpp`. A header starts with `#pragma once` and has no `using namespace` at file level.
+Headers contain declarations, types, and definitions that require headers: templates, `inline` and `constexpr` functions. Put other function bodies in `.cpp`. Start headers with `#pragma once`; use no file-level `using namespace`.
 
 ### A header includes what it uses
 
-Each header compiles on its own: it includes every header it needs and none it does not. To keep this true, a `.cpp` includes its own header first. Where a pointer or a reference is enough, declare the type (`class Table;`) instead of including its header.
+Each header compiles independently, including all and only required headers. Include a `.cpp`'s own header first to check this. Where pointers or references suffice, forward-declare types (`class Table;`) instead of including their headers.
 
 ## Build
 
 ### C++20, one Makefile
 
-Code is C++20 (`-std=c++20`). One Makefile at the top builds every project; no other build tool is needed. A third-party library is a single file kept in the repo under `third_party/`, and follows "Standard library first" in aos-spec/impl.
+Use C++20 (`-std=c++20`). One top-level Makefile builds every project without other build tools. Keep third-party libraries as single files under `third_party/`, following "Standard library first" in aos-spec/impl.
 
 ### Warnings are fixed
 
-Build with `-Wall -Wextra`. A warning is fixed, not switched off. When one cannot be fixed, the line that silences it has a comment saying why.
+Build with `-Wall -Wextra`. Fix warnings instead of disabling them. If one cannot be fixed, explain why in a comment on the line suppressing it.
 
 ### Build output stays out of the source
 
-Object files and programs go to a `build/` folder that is not committed.
+Put object files and programs in an uncommitted `build/` folder.
 
 ## Errors
 
 ### One error type, caught in main
 
-An expected failure is thrown as one type that carries the explanation, for example `Error{code, message}`. `main` catches it, prints the explanation, and returns the exit code. `main` also catches `std::exception` and `...`, so nothing leaves the program as an abort.
+Throw expected failures as one type carrying an explanation, for example `Error{code, message}`. `main` catches it, prints the explanation, and returns the exit code. Also catch `std::exception` and `...` in `main` so nothing leaves the program as an abort.
 
-- Do not call `exit()` below `main`: destructors do not run.
-- Do not throw from a destructor, across a C interface, or out of a signal handler.
+- Do not call `exit()` below `main`: destructors would not run.
+- Do not throw from destructors, across C interfaces, or from signal handlers.
 
 ### Check every system call
 
-Check the result of every call into the system (`open`, `read`, `write`, `fork`, `rename`). The explanation names the call, the path, and `strerror(errno)`. Repeat a call that failed with `EINTR`. A `read` or `write` that moved fewer bytes than asked is continued, not treated as done.
+Check every system call's result (`open`, `read`, `write`, `fork`, `rename`). Explain the call, path, and `strerror(errno)`. Retry calls failing with `EINTR`. Continue partial `read` or `write` operations until complete.
 
 ## Ownership
 
 ### Values first
 
-Hold things by value: as locals, as members, in `std::vector` and `std::string`. Return by value. The code has no `new` and no `delete`.
+Hold things by value: as locals, as members, and in `std::vector` and `std::string`. Return by value. Use no `new` or `delete`.
 
 ### The type says who owns
 
@@ -79,39 +79,39 @@ Hold things by value: as locals, as members, in `std::vector` and `std::string`.
 |---|---|
 | `T`, `std::unique_ptr<T>` | Owns it; it goes away with the owner |
 | `T&`, `const T&`, `T*`, `std::string_view`, `std::span<T>` | Borrows it; must not outlive the owner |
-| `std::shared_ptr<T>` | Several owners with unrelated lifetimes; a comment says why |
+| `std::shared_ptr<T>` | Multiple owners with unrelated lifetimes; explain why in a comment |
 
-Do not keep a `std::string_view` or a `std::span` after the call that received it returns.
+Do not retain `std::string_view` or `std::span` after the receiving call returns.
 
 ### A resource is released by a destructor
 
-A file descriptor, a lock, a child process, a temporary file: each is held by a small class that releases it in its destructor and that can be moved but not copied. No path through the code has to remember to call `close`.
+Wrap each resource (file descriptor, lock, child process, temporary file) in a small, movable but noncopyable class whose destructor releases it. No code path must remember to call `close`.
 
 ## Processes
 
 ### Between fork and exec
 
-After `fork` and before `execve`, call only async-signal-safe functions: no memory allocation, no `setenv`, no string building. Prepare argv, envp, and paths before `fork`.
+Between `fork` and `execve`, call only async-signal-safe functions: no allocation, `setenv`, or string building. Prepare argv, envp, and paths before `fork`.
 
 ## Style
 
 ### Plain code
 
-Easy to read comes before clever, and clever before fast. Use plain functions, plain structs, `if` and `for`; a function does one thing. Leave out template tricks, macros that hide control flow, and inheritance more than one level deep. Every `if` has `{}`.
+Readability comes before cleverness, and cleverness before speed. Use plain functions and structs, `if`, and `for`; each function does one thing. Avoid template tricks, macros hiding control flow, and inheritance deeper than one level. Every `if` uses `{}`.
 
 ### C++ names
 
-Types are `CapWords`. Functions, variables, and file names are `snake_case`. A member variable ends with `_`. A macro, when one cannot be avoided, is `AOS_UPPER_CASE`.
+Use `CapWords` for types and `snake_case` for functions, variables, and files. End member variables with `_`. Unavoidable macros use `AOS_UPPER_CASE`.
 
 ### Say it in the type
 
-- `const` on whatever does not change.
-- `explicit` on a constructor that takes one argument.
-- `override` on every function that overrides.
-- `enum class`, not plain `enum`; `nullptr`, not `0`.
+- Use `const` for anything unchanged.
+- Use `explicit` on single-argument constructors.
+- Use `override` on every overriding function.
+- Use `enum class`, not plain `enum`; `nullptr`, not `0`.
 
 ## Checking
 
 ### Build clean, then run
 
-Build with no warnings. After a change to memory or process code, also build with `-fsanitize=address,undefined` and run the same calls. Then follow "Run it before handing it in" in aos-spec/impl.
+Build without warnings. After changing memory or process code, also build with `-fsanitize=address,undefined` and run the same calls. Then follow "Run it before handing it in" in aos-spec/impl.

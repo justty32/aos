@@ -1,4 +1,4 @@
-This file is the main part of the namespace spec: namespace and list (what it is, shutting in, the list), components (`fs`, `net`, `ps`, `mem` and `cpu`, `env`), rules (merging, only narrower, not started when it cannot be done, a proc shut in is still a proc, the record).
+This file is the main block of the namespace spec: the namespace, list, components, merging, nested restrictions, startup failures, proc behavior, and record.
 
 # ns: main
 
@@ -10,33 +10,33 @@ proc, what starts it, target, `ctl stop`, `state`, how absolute paths are recogn
 
 ### What a namespace is
 
-A proc's namespace is the world it can see and use: which paths are there, which can be written, whether the network can be reached, whether other processes can be seen, how much memory and CPU it may use, and which environment variables it gets.
+A proc's namespace defines what it can see and use: paths, write access, network access, other processes, memory and CPU, and environment variables.
 
-A proc that is not shut in has the same namespace as what starts it.
+A proc not shut in has the same namespace as what starts it.
 
 ### Shutting in
 
-When what starts it starts the target, it can shut the target in by a list. The target and everything it runs inside have only what the list gives.
+What starts the target can shut it in using a list. The target and everything it runs inside get only what the list gives.
 
-- It is set at the moment of start and does not change while running. To change it, change the list and start again.
-- On a start after a stop, it is shut in again by the list as it is then.
+- Set this at start; it stays unchanged while running. To change it, edit the list and restart.
+- After a stop, shut it in again using the current list.
 - A proc shut in cannot change its own namespace.
-- Whether it is shut in, and where the list comes from, is written by the spec of what starts it.
-- What is not a proc can be shut in too: whoever runs (exec) a program can shut it in by the same kind of list.
+- The spec of what starts it states whether to shut it in and where the list comes from.
+- Non-procs can also be shut in: whoever runs a program (exec) can use the same kind of list.
 
 ### The list
 
-The list is a JSON object. Each key is a component that controls one thing; a key not written controls nothing, and that thing stays the same as for what starts it. So components combine freely.
+The list is a JSON object. Each key controls one component. Absent keys leave that component as it is for what starts it, so components combine freely.
 
 | Key | What it controls |
 |---|---|
-| `"fs"` | Which paths can be seen, and which can be written |
-| `"net"` | Whether the network can be reached |
-| `"ps"` | Whether other processes can be seen |
-| `"mem"`, `"cpu"` | The most memory and CPU it may use |
-| `"env"` | Which environment variables are passed down |
+| `"fs"` | Visible and writable paths |
+| `"net"` | Network access |
+| `"ps"` | Visibility of other processes |
+| `"mem"`, `"cpu"` | Maximum memory and CPU usage |
+| `"env"` | Environment variables passed down |
 
-Example: it sees only `/data/ref` (read only) and `/data/out` (writable), cannot reach the network, and may use at most 2 GiB of memory.
+Example: see only `/data/ref` (read only) and `/data/out` (writable), with no network and at most 2 GiB of memory.
 
 ```
 {"fs": {"ro": ["/data/ref"], "rw": ["/data/out"]}, "net": "off", "mem": "2G"}
@@ -46,112 +46,112 @@ Example: it sees only `/data/ref` (read only) and `/data/out` (writable), cannot
 
 ### fs: which paths can be seen
 
-`"fs"` is an object; none of its four keys is required:
+`"fs"` is an object with four optional keys:
 
 | Key | Value | Meaning |
 |---|---|---|
-| `"rest"` | `"hidden"`, `"ro"`, `"open"` | What happens to paths not listed: not seen, read only, as outside. Not written means `"hidden"` |
-| `"ro"` | A list of paths | Seen, read only |
-| `"rw"` | A list of paths | Seen, writable |
-| `"hide"` | A list of paths | Not seen |
+| `"rest"` | `"hidden"`, `"ro"`, `"open"` | Unlisted paths: hidden, read only, or as outside. Defaults to `"hidden"` |
+| `"ro"` | A list of paths | Visible, read only |
+| `"rw"` | A list of paths | Visible, writable |
+| `"hide"` | A list of paths | Hidden |
 
-- A path covers everything under it. What is listed again below follows the entry below: under a `ro` `/data`, `/data/out` can be listed as `rw`.
-- `hide` is strongest: under a hidden path, listing something again does not open it. Example: with `"hide": ["home"]`, `"rw": ["/home/u/work"]` does not open `/home/u/work`; the same holds when both name the same path. To give that folder, do not hide what contains it.
-- A path is an absolute path, or the name of a place: `sys` (the system's programs and libraries), `home` (the home folder).
-- Not seen means it cannot be opened or listed. Its name may still show, as an entry that is empty or cannot be opened.
-- A write to a place that cannot be written fails at once. Nothing is kept aside for it, and nobody is asked.
+- A path covers all its contents. A separately listed child follows its own entry: `/data/out` may be `rw` under `ro` `/data`.
+- `hide` overrides other entries, including children. With `"hide": ["home"]`, `"rw": ["/home/u/work"]` does not expose `/home/u/work`. The same applies if both list the same path. To give access to a folder, do not hide its parent.
+- Use an absolute path or place name: `sys` (system programs and libraries), `home` (home folder).
+- Hidden paths cannot be opened or listed. Their names may still appear as empty or inaccessible entries.
+- Writes to unwritable paths fail immediately. Do not stage them or ask a person.
 
 ### What fs always gives
 
-When `"fs"` is written, these are there without being listed:
+With `"fs"` present, give these without listing them:
 
 - Its own endpoint X: writable.
 - Its cwd: writable.
-- A temp folder of its own: empty at every start.
-- What it needs to run, read only: the target and its source folder, `$AOS_HOME`, `sys`.
+- Its own temp folder: empty at each start.
+- Runtime requirements, read only: the target, its source folder, `$AOS_HOME`, and `sys`.
 
-`hide` cannot hide these: when a hidden path contains them, they are still there.
+`hide` cannot hide these, even through a hidden parent path.
 
 ### Paths do not change
 
-Shutting in changes no path: what can be seen has the same path inside as outside. A path obtained inside points to the same thing outside, and the other way round.
+Shutting in does not change visible paths. A path points to the same thing inside and outside.
 
-The exception is its own temp folder: the path where the system usually keeps temp files points, inside, to its own.
+The exception is the private temp folder: the system's usual temp path points to it inside.
 
 ### net: network
 
-`"net": "off"`: the network cannot be reached.
+`"net": "off"`: no network access.
 
-Requests to a sock it can see still work.
+Requests to visible socks still work.
 
 ### ps: processes
 
-`"ps": "own"`: it can see and touch only its own tree of processes, that is, the target and what the target starts inside.
+`"ps": "own"`: see and access only its own process tree: the target and what it starts inside.
 
 ### mem and cpu: usage limits
 
-- `"mem"`: the most memory the whole tree of processes may use together. Example: `"2G"`.
-- `"cpu"`: the most CPU the whole tree of processes may use together, counted in CPUs. Examples: `2`, `0.5`.
+- `"mem"`: maximum memory for the whole process tree. Example: `"2G"`.
+- `"cpu"`: maximum CPU for the whole process tree, in CPUs. Examples: `2`, `0.5`.
 
-Past `mem`, the system gives no more, or kills it. At the `cpu` limit it only gets slower; it is not killed.
+Past `mem`, the system refuses more memory or kills it. At the `cpu` limit, it slows down but is not killed.
 
 ### env: environment variables
 
-`"env"` is a list of names: of the env of what starts it, only the variables listed are passed down. Example: `["PATH", "HOME", "LANG"]`.
+`"env"` lists names to pass from the env of what starts it. Example: `["PATH", "HOME", "LANG"]`.
 
-- What is not listed is not passed; the target does not get it.
-- What the one that starts it gives this proc in addition is still given, without being listed.
-- `[]`: none is passed.
+- Do not pass unlisted variables to the target.
+- Still pass extra variables supplied specifically for this proc, without listing them.
+- `[]`: pass none.
 
 ## Rules
 
 ### Merging
 
-Several lists can be merged into one to shut a proc in. What is given adds up; of the limits, the stricter one is taken:
+Merge lists by combining access and taking stricter limits:
 
 | Key | How it is merged |
 |---|---|
-| `ro`, `rw`, `hide` of `fs` | Each adds up |
-| `rest` of `fs` | The stricter one: `hidden` is strictest, `open` is loosest |
-| `net`, `ps` | Counts if one list writes it |
-| `mem`, `cpu` | The smaller one |
-| `env` | The names add up |
+| `ro`, `rw`, `hide` of `fs` | Combine each list |
+| `rest` of `fs` | Take the stricter value: `hidden` is strictest, `open` loosest |
+| `net`, `ps` | Apply if present in any list |
+| `mem`, `cpu` | Take the smaller value |
+| `env` | Combine names |
 
-If one list writes `fs` or `env` and another does not, the one that writes it is used. The merged list is then read per "fs: which paths can be seen".
+If only one list has `fs` or `env`, use it. Interpret the merged list per "fs: which paths can be seen".
 
 ### Only narrower
 
-When a proc shut in starts something or shuts something in, it can give only what it has itself:
+A proc shut in can give things it starts or shuts in only access it has itself:
 
-- A path it cannot see cannot be given; a path it can only read cannot be given as writable.
-- If it cannot reach the network, that cannot be turned back on.
-- `mem` and `cpu` are counted per level: each limit covers the tree of processes it was set on. This spec does not promise that an outer limit also covers what is shut in again inside with a `mem` or `cpu` of its own.
+- It cannot give invisible paths or write access to read-only paths.
+- It cannot restore network access it lacks.
+- `mem` and `cpu` apply per level, to the process tree they were set on. This spec does not guarantee that an outer limit covers an inner namespace with its own `mem` or `cpu`.
 
-So for a boundary on paths and the network that no list written inside can loosen, shut in the one that starts things.
+To set path and network boundaries that no inside list can loosen, shut in what starts things.
 
 ### Not started when it cannot be done
 
-If one thing on the list cannot be done, the proc is not started:
+Do not start the proc if any part of the list cannot be applied:
 
-- The list cannot be read, is written wrong, or has an unknown key or value.
-- A path listed in `ro` or `rw` does not exist.
-- This machine cannot do a component that is written.
+- The list is unreadable, invalid, or has unknown keys or values.
+- A path in `ro` or `rw` is absent.
+- This machine cannot support a listed component.
 
-Return a non-zero exit code and explain in English on stdout which key of which list, and why. Never quietly leave one thing out.
+Return a non-zero exit code. Explain in English on stdout which key in which list failed and why. Never silently leave out any part of the list.
 
 ### A proc shut in is still a proc
 
-Shut in or not, it follows aos-spec/proc:
+Shut in or not, follow aos-spec/proc:
 
-- It still answers `ctl stop` and writes `X/state`.
-- Its entry points (`.sock` and the like) are still under X, and those outside still send it requests.
-- What starts it can still kill it, together with the whole tree it started inside.
-- When the target ends, the processes still left inside are killed with it.
+- Answer `ctl stop` and write `X/state`.
+- Keep entry points (`.sock` and the like) under X so callers outside can send requests.
+- What starts it can kill it and its entire process tree inside.
+- When the target ends, kill remaining processes inside.
 
 ### The record is at X/ns/list.json
 
-Before every start, what starts it writes the list actually used this time (the merged one) to `X/ns/list.json`. Inside, it can only be read, not changed.
+Before each start, what starts it writes the actual merged list to `X/ns/list.json`. Inside, this file is read only.
 
-- For a start that is not shut in, the old `X/ns/list.json` is removed before the start.
-- This is a record: how it is really shut in is what the one that starts it did.
-- Everything of ns goes under `X/ns/`. ns accepts no requests.
+- For a start without shutting in, first remove the old `X/ns/list.json`.
+- This is a record; actual restrictions are those applied by what starts it.
+- Keep all ns files under `X/ns/`. ns accepts no requests.

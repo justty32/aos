@@ -1,67 +1,67 @@
-This file is the implementation file of the claude extension: which flags, settings, env, and hook events of Claude Code the standard adapter uses for each rule; each section's heading is that rule's heading.
+This file records how the standard claude adapter uses Claude Code flags, settings, env, and hooks; each section uses the corresponding rule's heading.
 
 # claude: implementation
 
 ← [claude](readme.md)
 
-Nothing in this file is required by the spec: it says how the standard adapter (eca-llm) gets Claude Code to do what the rules ask. Another adapter, or another version of the CLI, may do it differently.
+Nothing here is required by the spec. This file describes how the standard adapter (eca-llm) implements the rules in Claude Code. Other adapters or CLI versions may differ.
 
 ## The user's own settings are left alone
 
-- The user's config folder: the one env `CLAUDE_CONFIG_DIR` names, or `~/.claude` when unset. The login data is in it too; the adapter neither reads nor copies it.
-- How the adapter hands over settings: `--settings <a file in the instance>`. For the same key it overrides the user's and the project's settings files; list-type keys (for example hooks) are merged.
+- Use the config folder named by `CLAUDE_CONFIG_DIR` in env, or `~/.claude` if unset. It also holds login data, which the adapter neither reads nor copies.
+- Pass settings with `--settings <a file in the instance>`. These override matching keys in user and project settings; list keys (for example hooks) are merged.
 - "Carry their own settings file" means the llm line has `--settings`.
 
 ## system is appended
 
-- How: `--append-system-prompt`.
-- Claude Code records the first system prompt on the conversation and reuses it. When the adapter sees that system differs from what it handed over last time, it tells the CLI to read it again for that start (`--system-prompt-snapshot off`).
+- Use `--append-system-prompt`.
+- Claude Code records and reuses the conversation's first system prompt. If system differs from the last text passed, tell the CLI to reread it for this start (`--system-prompt-snapshot off`).
 
 ## Auto memory is off by default
 
-How: `"autoMemoryEnabled": false` in the settings the adapter hands over.
+Set `"autoMemoryEnabled": false` in the supplied settings.
 
 ## The memory item
 
-How: `"autoMemoryEnabled": true` in the settings the adapter hands over, and `"autoMemoryDirectory"` set to the absolute path of `X/eca/claude/memory`. Create the folder first if it is missing.
+Set `"autoMemoryEnabled": true` and `"autoMemoryDirectory"` to the absolute path of `X/eca/claude/memory` in the supplied settings. Create the folder first if missing.
 
 ## Skills come from the source
 
-How they are handed over is up to the implementation. Example: the adapter writes a plugin folder under `X/eca/claude/` for this start only and hands it over with `--plugin-dir`; skills handed over this way carry the plugin's name in front of their own.
+How to supply skills is up to the implementation. For example, write a plugin folder under `X/eca/claude/` for this start only and pass it with `--plugin-dir`. Such skills have the plugin name prefixed to their own names.
 
 ## The CLI's own tools are blocked with the CLI's hooks
 
-- How they are handed over: written into `"hooks"` in the settings the adapter hands over.
-- How to block and how to change arguments follow Claude Code's hooks: the event before a tool call is `PreToolUse`.
-- `claude -p` ends without waiting for hooks that are still running: at the end of a round off screen, a slow hook may be cut off.
+- Put hooks in `"hooks"` in the supplied settings.
+- Blocking and argument changes follow Claude Code's hooks. The event before a tool call is `PreToolUse`.
+- `claude -p` exits without waiting for running hooks. A slow hook may be cut off at the end of a round off screen.
 
 ## Three CLI events become aos events
 
-The matching Claude Code hook events: `eca_session` is `SessionStart`; `eca_stop` is `Stop` and `StopFailure`; `eca_compacted` is `PostCompact`.
+Map Claude Code hooks as follows: `SessionStart` to `eca_session`, `Stop` and `StopFailure` to `eca_stop`, and `PostCompact` to `eca_compacted`.
 
 ## The compact item
 
-- How to ask the CLI to compact: start the CLI once off screen on the same conversation and hand it `/compact <instructions>`.
-- The summary comes from the CLI's `PostCompact` hook.
+- Start the CLI once off screen in the same conversation and pass `/compact <instructions>`.
+- Get the summary from its `PostCompact` hook.
 
 ## The conversation's content is on the CLI's side
 
-- Where the transcript is: `projects/<project>/<the conversation's id>.jsonl` under the config folder; by default `<project>` comes from cwd.
-- The adapter can keep all of one agent's transcripts under the same `<project>`, whatever the cwd (env `CLAUDE_CODE_PROJECT_DIR_NAME`); whether it does is up to the implementation.
-- How long old transcripts are kept is the user's setting `cleanupPeriodDays`.
+- The transcript is `projects/<project>/<the conversation's id>.jsonl` under the config folder. By default, `<project>` comes from cwd.
+- The adapter may use `CLAUDE_CODE_PROJECT_DIR_NAME` in env to keep all an agent's transcripts under one `<project>`, regardless of cwd. This is up to the implementation.
+- The user's `cleanupPeriodDays` setting controls transcript retention.
 
 ## A new conversation when it cannot be continued
 
-Continuing a conversation after only the signed-in account changed: `--allow-account-switch`.
+Use `--allow-account-switch` to continue after only the signed-in account changes.
 
 ## The inbox is only for eca-a2a
 
-How: `"crossSessionInbound"` in the settings the adapter hands over, `"accept"` to accept and `"refuse"` to refuse.
+Set `"crossSessionInbound"` in the supplied settings to `"accept"` or `"refuse"`.
 
 ## Subagents and agent teams are not agents
 
-Agent-team teammates can each open a tmux pane on a separate tmux server, which eca does not reach when it closes the screen. When the adapter starts the CLI, it sets teammates to run in the same process (`"teammateMode": "in-process"`).
+Agent-team teammates may open tmux panes on separate tmux servers that eca cannot close with the screen. At CLI start, set `"teammateMode": "in-process"` to keep teammates in the same process.
 
 ## Timing still uses aos timer
 
-How it is turned off: `CLAUDE_CODE_DISABLE_CRON=1` in the env of a round off screen.
+Set `CLAUDE_CODE_DISABLE_CRON=1` in env for a round off screen.

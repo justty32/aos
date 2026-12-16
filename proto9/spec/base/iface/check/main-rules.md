@@ -1,4 +1,4 @@
-This file contains main of the interface checker spec, the part on rules: the shape every kind of rule has, `rules`, and `readonly` (its entries, `ls`, `add`, `rm`, what read-only means).
+This file contains main of the interface checker spec on rules: their shared form, `rules`, and `readonly` entries, actions, and meaning.
 
 # check: main (rules)
 
@@ -8,7 +8,7 @@ C, `check`, `timeout`: see [main.md](main.md). `kind`: see [main-kind.md](main-k
 
 ## The shape of a rule
 
-Rules are what C goes by while judging. There are several kinds, each with a name. Every kind is seen and changed in the same shape:
+C uses rules when judging. Each kind of rule has a name and the same inspection and editing form:
 
 ```
 C iface <rule name> ls
@@ -16,56 +16,56 @@ C iface <rule name> add <…>
 C iface <rule name> rm <…>
 ```
 
-- `ls` lists what this kind holds now, one per line, columns separated by TAB; which columns is up to that kind. With none, it prints nothing and returns exit code 0.
-- `add` adds one and `rm` removes one; how `<…>` is written is up to that kind. On success, exit code 0 and nothing on stdout.
-- `ls` is required. `add` and `rm` may be unsupported: then the exit code is non-zero and stdout says in English that this checker does not support it.
-- After `add` or `rm` succeeds, the next `check` and `ls` go by the new state. After C stops and starts again, or the next time it is run, it still holds. How it is stored is implementation.
-- How it is stored inside, and whether it is a table at all, is not covered. Only this is promised: what `ls` prints is what C goes by now.
-- Anyone who can call C can `add` and `rm`. Success or failure is told by the exit code; on failure, stdout explains in English.
+- `ls` lists current entries, one per line with TAB-separated columns defined by that kind. If empty, print nothing and return exit code 0.
+- `add` adds one entry; `rm` removes one. Each kind defines `<…>`. On success, return 0 with empty stdout.
+- `ls` is required. Unsupported `add` or `rm` returns a non-zero exit code and an English explanation on stdout.
+- Successful changes apply to the next `check` and `ls` and persist across restarts or subsequent runs. Storage is up to the implementation.
+- Internal storage, including whether a table exists at all, is unspecified. The promise is only that `ls` shows the rules C currently uses.
+- Anyone who can call C can `add` and `rm`. The exit code indicates success; failures are explained in English on stdout.
 
 ## rules
 
-`rules`: lists the kinds of rules this checker has, one per line: rule name TAB supported actions (`ls`, or `ls,add,rm`, separated by commas) TAB one sentence in English.
+`rules`: list rule kinds, one per line: name TAB supported actions (`ls` or `ls,add,rm`, comma-separated) TAB one English sentence.
 
-- A rule name uses only lowercase English letters, digits, and `-`. It cannot be `check`, `rules`, or `timeout`.
-- `timeout` is a setting, not a rule; it is not listed by `rules`.
-- A new kind of rule is one more name in the shape above, with its columns and how its `add` and `rm` are written. A reader may ignore a rule name it does not know.
+- Names use only lowercase English letters, digits, and `-`, excluding `check`, `rules`, and `timeout`.
+- `timeout` is a setting, not a rule, so omit it.
+- A new rule kind adds a name in the shared form, defining its columns and `add` and `rm` syntax. Readers may ignore unknown names.
 
 ## readonly
 
-`readonly`: the calls C takes as read-only.
+`readonly`: calls C considers read-only.
 
-One entry is one call, written as the whole argv that follows the endpoint (the domain first, then the subcommand), at least one word. Examples: `state`, `kernel ls -l`, `agent history ls`.
+Each entry is an entire argv following the endpoint (domain, then subcommand), with at least one word. Examples: `state`, `kernel ls -l`, `agent history ls`.
 
-- A word contains no space, TAB, or newline: `readonly ls` prints one entry per line with one space between words, and could not write such a word.
-- Entries are compared word by word: having `agent goal` does not mean `agent goal set` is there too.
-- A call with an argument that varies (for example `agent tools get <name>`) cannot be written.
-- A call with no argv cannot be written.
+- Words cannot contain spaces, TABs, or newlines: `readonly ls` separates words with single spaces and could not represent such a word.
+- Compare entries word by word; `agent goal` does not include `agent goal set`.
+- Calls with variable arguments (for example `agent tools get <name>`) cannot be represented.
+- Calls without argv cannot be represented.
 
 ## readonly ls, add, rm
 
-- `readonly ls`: one entry per line, that argv, one space between words.
-- `readonly add <argv...>`, `readonly rm <argv...>`: everything after `add` or `rm` is the call; no quotes are needed.
-- Adding an entry that is already there, or removing one that is not: non-zero exit code, and stdout explains in English.
+- `readonly ls`: one argv per line, words separated by single spaces.
+- `readonly add <argv...>`, `readonly rm <argv...>`: everything after the action is the call; no quotes needed.
+- Adding an existing entry or removing an absent one returns a non-zero exit code and an English explanation on stdout.
 
 ## What read-only means
 
 A read-only call:
 
-- Does not change anything of the other side that people can see: it does not start or stop anything, takes in no message, calls no llm, changes no setting, and writes none of the other side's data.
-- Returns right away, without waiting for anyone else to do something.
-- Gives the same result when called again.
+- Makes no externally visible changes: it starts or stops nothing, accepts no message, calls no llm, changes no setting, and writes none of the other side's data.
+- Returns immediately without waiting for anyone else to act.
+- Gives the same result when repeated.
 
-The other side running a program or touching its own scratch files in order to answer does not count as a change.
+The other side running a program or touching its own scratch files to answer does not count as a change.
 
 ## C does not verify readonly
 
-C does not verify that an added call really is read-only; it cannot. The spec does not stop anyone from adding a call that does change things; whoever adds it is responsible.
+C cannot verify that added calls are read-only. The spec does not forbid adding a modifying call; whoever adds it is responsible.
 
-This only guards against mistakes. To really stop such calls, use the runtime environment.
+This guards only against mistakes. Enforce restrictions through the runtime environment.
 
 ## readonly is not what C calls
 
-An entry on `readonly` only says "C takes calling this as read-only". Whom C actually calls, and with which calls, is in "kind".
+A `readonly` entry only states that C considers the call read-only. "kind" defines which targets C calls and with what words.
 
-Another checker, or a program on the interface side, that wants to go by the same list can ask `readonly ls` itself. Not asking is not an error.
+Another checker or interface-side program may query `readonly ls` to use the same list. Not doing so is not an error.

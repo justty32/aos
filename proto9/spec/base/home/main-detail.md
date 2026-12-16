@@ -13,18 +13,18 @@ Libraries used by tools and interface files go in `$AOS_HOME/lib/<name>/`. How t
 `AOS_IFACE_DEFS` may be left unset. Its value is a comma-separated list of folders, each an absolute path; paths cannot contain commas.
 
 - An unset variable, an empty string, and empty items do not count.
-- An item that is not an absolute path is an error (on unix: it does not start with `/`; for other systems see "The file system and objects" in the details of aos-spec/base).
-- A missing folder is skipped. A missing `$AOS_HOME/iface/` is also skipped.
+- A nonabsolute item is an error (on unix, it does not start with `/`; for other systems, see "The file system and objects" in the details of aos-spec/base).
+- Skip missing folders, including a missing `$AOS_HOME/iface/`.
 
-Each folder is a tree laid out like "iface/" in main, and the whole tree is searched:
+Each folder has the tree layout of "iface/" in main. Search the whole tree:
 
-- A folder named `<name>` that has a readme.md, at any depth, is the definition of node interface `<name>`. A folder without one (for example a `main/` that only holds split files) is not.
-- A file does not count: `<name>.md` is not a definition, at the top of the tree or anywhere else.
-- When one tree has several such folders, none is chosen, by depth or by order: the lookup fails there and does not go on to the next tree. The program that searches returns a non-zero exit code and says in English which folders carry the name and to write the path of one.
-- `<name>` may be written as a path from the top of the tree, with `/`: `proc/kernel`. Then only the folder at that path is looked at; it must have a readme.md.
-- A link to a folder counts as that folder. The search does not go down into a linked folder.
+- A folder named `<name>` with readme.md, at any depth, defines node interface `<name>`. A folder without readme.md (for example `main/` holding split files) does not.
+- Files never count: `<name>.md` is not a definition at any depth.
+- If multiple folders match within a tree, choose none by depth or order. Fail there without searching the next tree. Return a non-zero exit code, name the matching folders in English, and ask for one folder's path.
+- `<name>` may instead be a path from the tree's top using `/`, such as `proc/kernel`. Inspect only that folder; it must have readme.md.
+- A folder symlink counts as that folder, but do not descend into it.
 
-The program that searches defines how the definition is used once found.
+The searching program defines how to use the definition once found.
 
 ## Programs do not write into it
 

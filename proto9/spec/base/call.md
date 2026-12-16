@@ -1,4 +1,4 @@
-This file is the branch "calling" of the base spec: the one form every call is written in, the order of the words, words that need the caller's side, the action words every level shares, the exit codes every call shares, and what is not called with words; `help` is split off in call-help.md; details are in call-detail.md.
+This file covers the branch "calling" of the base spec: call format, word order, caller-side words, shared actions and exit codes, and programs called without words; `help` is in call-help.md; details are in call-detail.md.
 
 # base: calling
 
@@ -6,56 +6,56 @@ This file is the branch "calling" of the base spec: the one form every call is w
 
 Object, domain, exec, metatable: see main ([main.md](main.md), [main-metatable.md](main-metatable.md)). Request, endpoint, reply: see aos-spec/base/req. `aos req`, `aos exec`, `aos call`: see the branch [cmd/](cmd/readme.md). Below, X is the object being called.
 
-These rules bind what the aos specs define: every domain's requests, and every program a spec says is called with words. A program that is only run keeps its own habits.
+These rules bind calls defined by aos specs: every domain's requests and every program a spec says takes words. Programs that are only run keep their own conventions.
 
 ## One way to call
 
-Every call is written in one form: req or exec, the object, then the words.
+Write every call in one form: req or exec, the object, then words.
 
 ```
 aos req <object> <domain>… <action> [arguments]
 aos exec <object> <domain>… <action> [arguments]
 ```
 
-- The object is always written. It is a path. Example: `aos req X a ls`, not `aos req a ls`.
-- An agent that calls itself writes its own root, which it finds in `AOS_AGENT_SELF` (see aos-spec/agent). Its cwd is the folder it works in, not its root; `.` is only the ordinary current folder.
-- `req` sends the words to the object as a request; the object must accept requests. `exec` runs the object with the words.
-- Input goes in through stdin. The result comes out on stdout, and so does the explanation when the call fails. The exit code says whether it worked (see "Common exit codes").
-- The two do not stand in for each other. A request that cannot connect fails and does not turn into running. A run that cannot start fails and does not turn into a request.
-- A request is carried out by the other side, with its env and cwd. A run is carried out by the caller, with the caller's env and cwd.
-- The words are the same in both and mean the same thing. Something that can be reached both ways, for example a definition and the running thing started from it, uses the same words for the same thing.
+- Always write the object as a path. Example: `aos req X a ls`, not `aos req a ls`.
+- An agent calling itself writes its own endpoint, found in `AOS_AGENT_SELF` (see aos-spec/agent). Its cwd is its working folder, not its endpoint; `.` means only the current folder.
+- `req` sends words as a request; the object must accept requests. `exec` runs the object with those words.
+- Input comes through stdin. Results and failure explanations go to stdout. The exit code indicates success (see "Common exit codes").
+- Neither substitutes for the other. A request that cannot connect fails, without running the object. A run that cannot start fails, without sending a request.
+- A request runs on the other side with its env and cwd. A run is carried out by the caller, with the caller's env and cwd.
+- Both use the same words with the same meanings. Something reachable both ways, for example a definition and the running thing started from it, uses the same words for the same thing.
 
-The form is written here the way the shipped command takes it. A program that sends the request or runs the object itself gives the same object and the same words.
+This format matches the shipped command. Programs sending requests or running objects themselves use the same object and words.
 
-`aos call <object> <words>` is a simplification on top of this form: it looks at the object and picks one of the two lines for the caller (see "aos call" in the branch cmd).
+`aos call <object> <words>` simplifies this format: it inspects the object and chooses one of the two forms for the caller (see "aos call" in the branch cmd).
 
 ## Order of words
 
-Words go from the outside in, one level at a time. The action comes after the last level. Arguments and flags come after the action.
+Words go from the outside in, one level at a time. The action follows the last level; arguments and flags follow the action.
 
-- A level is the object itself, a domain on it, a subdomain of that domain, and so on. Example: in `aos req X a b ls`, the levels are X, `a`, and `b`; the action is `ls`.
-- A name inside a domain can be a level too, when that domain's spec says so. Example: in `aos req X a <name> rm <item>`, `<name>` is a level under `a`.
-- An action word is not a level, even when words follow it. Example: in `aos req X ctl stop`, `ctl` is the action and `stop` is its argument.
-- A domain is named by a word after the object, not by a path into the object. Where a domain keeps its things (`X/<domain>/`) is layout, not a way to call it.
-- Arguments and flags follow "What a request is" in aos-spec/base/req, for a request and for a run alike.
+- A level is the object, a domain on it, a subdomain of that domain, and so on. Example: in `aos req X a b ls`, the levels are X, `a`, and `b`; the action is `ls`.
+- A name within a domain can also be a level if its spec says so. Example: in `aos req X a <name> rm <item>`, `<name>` is a level under `a`.
+- An action word is not a level, even with words after it. Example: in `aos req X ctl stop`, `ctl` is the action and `stop` its argument.
+- Name a domain with a word after the object, not a path into it. Its storage location (`X/<domain>/`) is layout, not a way to call it.
+- Arguments and flags follow "What a request is" in aos-spec/base/req for both requests and runs.
 
 ## Words that need the caller's side
 
-Some words can only be done where the caller is, for example putting the caller's terminal on something. They are called with exec: `aos exec X <domain> <action> [arguments]`.
+Some words require work on the caller's side, for example attaching the caller's terminal. Call them with exec: `aos exec X <domain> <action> [arguments]`.
 
-- A domain that has such words attaches a program for them in the object, at `X/<domain>/.exec` (the exec metatable of `X/<domain>`).
-- The caller's side does the routing, in `aos exec`: when X is a folder with no exec metatable of its own and `X/<domain>` has one, running X with the words `<domain> …` runs that program with the words after `<domain>`.
-- The attached program does on the caller's side what must be done there. Words of its domain that need nothing there it passes on unchanged as a request to X, so `aos exec X <domain> <words>` then gives what `aos req X <domain> <words>` gives. `help` is the exception: the program should answer it itself (see "help of an attached program" in [call-help.md](call-help.md)).
-- A request carrying such words is refused: exit code 2, and stdout says in English to call them with `aos exec`.
-- `aos call X <domain> …` looks for the attached program first, before it looks whether X accepts requests. It therefore reaches these words on a running X too, and the domain's other words still end up as requests.
+- A domain with such words attaches a program at `X/<domain>/.exec` (the exec metatable of `X/<domain>`).
+- `aos exec` routes the call on the caller's side: if X is a folder without its own exec metatable but `X/<domain>` has one, running X with `<domain> …` runs that program with the words after `<domain>`.
+- The attached program performs the necessary caller-side work. It forwards words needing no such work unchanged as requests to X, so `aos exec X <domain> <words>` gives the same result as `aos req X <domain> <words>`. `help` is the exception: the program should answer it itself (see "help of an attached program" in [call-help.md](call-help.md)).
+- Refuse requests carrying caller-side words: return exit code 2 and explain in English on stdout that they require `aos exec`.
+- `aos call X <domain> …` looks for the attached program before checking whether X accepts requests. It therefore reaches these words on a running X too, while other domain words still become requests.
 
 ## Shared action words
 
-These words mean the same thing at every level. A level that has the thing uses the word and does not pick another word for it.
+These words mean the same thing at every level. A level with that feature uses the shared word, not another.
 
 | Word | Meaning |
 |---|---|
-| no action | After a name that stands for one value: print it |
+| no action | After a name representing one value: print it |
 | `ls` | List what this level holds, one per line |
 | `add` | Take one more in |
 | `rm` | Take one out |
@@ -64,39 +64,39 @@ These words mean the same thing at every level. A level that has the thing uses 
 | `status` | This level's own state |
 | `ctl` | Control this level |
 | `ext` | What this level carries; see aos-spec/base/ext |
-| `hook` | The programs run when something happens at this level; see aos-spec/base/hook |
+| `hook` | Programs run when something happens at this level; see aos-spec/base/hook |
 | `help` | What this level accepts; see "help" in [call-help.md](call-help.md) |
 
-- A level need not have all of them. Which ones it has, and their arguments, are in its own spec.
-- A different meaning takes a different word. Example: printing one item and removing it in the same call is not `get`.
+- A level need not have every action. Its spec defines which ones it has and their arguments.
+- Different meanings require different words. Example: printing and removing an item in one call is not `get`.
 
 ## Common exit codes
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Done. For a call that asks yes or no: yes |
-| 1 | Not done. For a call that asks yes or no: no |
-| 2 | The call is wrong: a word this level does not know, a wrong argument, or a call it refuses. Change the call before sending it again |
-| 3 | Accepted, not finished yet. Do not send it again |
-| 4 and up | What the domain's own spec says |
-| 125, 126, 127 | Given on the caller's side: the call could not be delivered or started, or its reply was incomplete |
+| 0 | Done. For a yes-or-no call: yes |
+| 1 | Not done. For a yes-or-no call: no |
+| 2 | The call is wrong: an unknown word, invalid argument, or refused call. Change it before sending again |
+| 3 | Accepted, not finished yet. Do not send again |
+| 4 and up | Defined by the domain's spec |
+| 125, 126, 127 | Supplied on the caller's side: delivery or startup failed, or the reply was incomplete |
 
-- A domain may give 1 a narrower meaning and may define codes from 4 up. It does not give 0, 2, or 3 another meaning.
-- What is called does not return 125, 126, or 127 itself, unless its spec names the case.
+- A domain may narrow the meaning of 1 and define codes from 4 upward. It cannot redefine 0, 2, or 3.
+- The called object does not return 125, 126, or 127 itself unless its spec names the case.
 
 ## What is not called with words
 
-Some programs are called by a contract of their own. They take no `<domain> <action>` words and do not answer `help`. The spec that defines each one says how it is called and how its exit code is read.
+Some programs follow their own calling contract. They take no `<domain> <action>` words and do not answer `help`. Each program's spec defines its calls and exit codes.
 
 | What | How it is called | Defined in |
 |---|---|---|
-| A tool | Run with no words; its arguments are JSON on stdin. A file used as a tool takes the one word `tooldef` and prints its description | aos-spec/llm, the branch tooldef |
-| A hook | Run with no words; the event is JSON on stdin, and env names the event | aos-spec/base/hook |
-| An llm | Run with the arguments recorded for it; the conversation is JSON on stdin | aos-spec/llm |
-| The target of a kernel's exec | Run with no words; env tells it where its instance is | aos-spec/proc/kernel |
-| A checker, of an interface or of a spec folder | Run with one `<target>` | aos-spec/base/iface |
+| A tool | Run without words; arguments are JSON on stdin. A file used as a tool takes the single word `tooldef` and prints its description | aos-spec/llm, the branch tooldef |
+| A hook | Run without words; the event is JSON on stdin, and env names it | aos-spec/base/hook |
+| An llm | Run with its recorded arguments; the conversation is JSON on stdin | aos-spec/llm |
+| A kernel exec target | Run without words; env gives its instance location | aos-spec/proc/kernel |
+| An interface or spec-folder checker | Run with one `<target>` | aos-spec/base/iface |
 
-Two cases still answer the single word `help`, and only print:
+Two cases still answer the single word `help` by printing only:
 
-- A checker answers per "help" in [call-help.md](call-help.md) and checks nothing.
-- Any of the others that is a folder that is run, a tool excepted, follows "A folder run with help only prints" there.
+- A checker answers per "help" in [call-help.md](call-help.md) without checking anything.
+- Any other program in the table above that is a folder run as a program, except a tool, follows "A folder run with help only prints" there.

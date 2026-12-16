@@ -1,4 +1,4 @@
-This file covers "send requests on behalf of the user" split off from the branch "the aos command" of the base spec: `aos req` finds where X accepts requests, sends the request, and prints the reply; `aos call`, a simplification, looks at X first and then does what `aos req` or `aos exec` does.
+This file covers "send requests on behalf of the user", split from the branch "the aos command" of the base spec: `aos req` sends requests and prints replies; `aos call` inspects X first, then chooses `aos req` or `aos exec`.
 
 # base: the aos command sending requests on behalf of the user
 
@@ -8,7 +8,7 @@ Request, endpoint, and frame: see aos-spec/base/req. "Its own output and exit co
 
 ## aos req
 
-`aos req X [argv…]`: sends a request to X per aos-spec/base/req.
+`aos req X [argv…]`: send a request to X per aos-spec/base/req.
 
 ### Find where requests are accepted
 
@@ -24,36 +24,36 @@ Look in this order:
 ### Send and receive
 
 - Write the first line per "Two ways to send a request" in aos-spec/base/req, then send stdin.
-- Split the reply into frames as it arrives (see "Exit codes and frames" in aos-spec/base/req): print `o` frames to stdout and `e` frames to stderr as soon as data arrives. The N of the end frame is the exit code.
+- Split the arriving reply into frames (see "Exit codes and frames" in aos-spec/base/req). Print `o` data to stdout and `e` data to stderr immediately. Use N from the end frame as the exit code.
 
 ### When aos req fails
 
-The note is printed on stderr per "Its own output and exit code".
+Print the note on stderr per "Its own output and exit code".
 
 | Case | Exit code |
 |---|---|
-| No place that accepts requests | 127 |
-| Cannot connect (see "Cannot connect" in aos-spec/base/req): the sock refuses the connection or does not answer in time, or `.in` / `.out` cannot be opened | 126 |
-| Incomplete reply: no end frame, an unreadable frame header, or something after the end frame | 125 |
+| No request entry found | 127 |
+| Cannot connect (see "Cannot connect" in aos-spec/base/req): sock refuses or times out, or `.in` / `.out` cannot be opened | 126 |
+| Incomplete reply: missing end frame, unreadable header, or data after the end frame | 125 |
 
 ### No switching to run
 
-It does not check whether X has a `.exec`: if X does not accept requests or cannot be connected to, it never switches to running (see "No falling back between run and request" in aos-spec/base/req).
+Do not check for X's `.exec` or switch to running when X cannot accept a request or be connected to (see "No falling back between run and request" in aos-spec/base/req).
 
 ## aos call
 
-`aos call X [argv…]` is a simplification on top of the form in "One way to call": it looks at X once and picks `aos req` or `aos exec` for the caller.
+`aos call X [argv…]` simplifies "One way to call": inspect X once and choose `aos req` or `aos exec` for the caller.
 
-- First look for an attached program: X is a folder with no exec metatable of its own, and the first word names a folder `X/<word>` that has one (see "aos exec" in main.md). It is there: from here on it is `aos exec X [argv…]`, even when X accepts requests.
-- It is not there: look for a place that accepts requests, per "Find where requests are accepted". One is found: from here on it is `aos req X [argv…]`, "When aos req fails" included.
-- None is found: from here on it is `aos exec X [argv…]`.
-- X must be given; leaving it out is a usage error (exit code 2). `aos` does not parse the words after X.
+- First look for an attached program: X is a folder without its own exec metatable, and the first word names a folder `X/<word>` with one (see "aos exec" in main.md). If found, use `aos exec X [argv…]`, even if X accepts requests.
+- Otherwise, look for a request entry per "Find where requests are accepted". If found, use `aos req X [argv…]`, including "When aos req fails".
+- If neither is found, use `aos exec X [argv…]`.
+- X is required; omission is a usage error (exit code 2). `aos` does not parse words after X.
 
 ### aos call chooses once
 
-The choice is made before anything is sent or run, and it is not made again.
+Choose before sending or running anything. Never choose again.
 
-- After choosing the request: a sock that cannot be connected to gives 126, and an incomplete reply gives 125. `aos` does not go on to run X.
-- After choosing to run: when X cannot be run, the result is what `aos exec` gives. `aos` does not go on to send a request.
-- An attached program that passes words on as a request does that itself; it is not a second choice by `aos`. So `aos call X <domain> …` reaches both the words done on the caller's side and the domain's other words.
-- To say which one yourself, type `aos req` or `aos exec`.
+- After choosing a request, connection failure gives 126 and an incomplete reply gives 125. Do not then run X.
+- After choosing to run, an unrunnable X gives the result defined by `aos exec`. Do not then send a request.
+- An attached program forwards words as a request itself; this is not a second `aos` choice. Thus `aos call X <domain> …` reaches both caller-side words and the domain's other words.
+- To choose explicitly, use `aos req` or `aos exec`.

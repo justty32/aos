@@ -1,4 +1,4 @@
-This file is the "what stays with aos" branch of the claude extension: letters between agents, goals, and timing still use aos's, and how Claude Code's own session messaging, subagents, agent teams, goal, and scheduling count on an eca.
+This file is the "what stays with aos" branch of the claude extension: letters, goals, and timing still use aos; how CLI session messaging, subagents, agent teams, goals, and scheduling fit an eca.
 
 # claude: what stays with aos
 
@@ -6,32 +6,32 @@ This file is the "what stays with aos" branch of the claude extension: letters b
 
 "Starting other procs", the llm time limit, and a round: see aos-spec/agent. Letters: see aos-spec/agent/mail. goal: see aos-spec/agent/goal. timer: see aos-spec/agent/timer. The kernel's `ls`: see aos-spec/proc/kernel. The CLI adapter, the screen, "Three things left alone", and "When eca is stopped": see aos-spec/agent/eca. The inbox, "Each message names its sender", and "Delivered": see aos-spec/agent/eca/eca-a2a. Starting the CLI, a round off screen, and "Agents still talk through aos": see main. Below, X is the endpoint of an eca carrying claude.
 
-Session messaging: the Claude Code feature that lets the sessions one user has open pass messages to each other.
+Session messaging: the Claude Code feature for passing messages between sessions one user has open.
 
 ## Letters still go by aos letters
 
-Letters between agents follow aos-spec/agent/mail. Session messaging is not a letter: the other side must be open at that moment; there is no status and no "reply to which letter"; nothing goes into a mailbox, and the receiving side keeps no record; an agent on another kind of CLI cannot receive it.
+Letters between agents follow aos-spec/agent/mail. Session messaging is not a letter: the other side must be open at that moment, there is no status or reply reference, nothing enters a mailbox, and the receiving side keeps no record. An agent using another kind of CLI cannot receive it.
 
-When the CLI uses session messaging by itself to reach other sessions, this spec leaves it alone: aos does not see it and does not guarantee delivery. For another agent to receive something, send a letter.
+This spec leaves the CLI's own use of session messaging alone: aos does not see it or guarantee delivery. To reach another agent, send a letter.
 
 A message to a session on another machine passes through Anthropic's servers; aos letters do not leave this machine.
 
 ## The inbox is only for eca-a2a
 
-On Claude Code, eca-a2a's inbox is the entry where session messaging receives messages.
+On Claude Code, eca-a2a's inbox is the entry that receives session messages.
 
-- A screen with eca-a2a: the adapter sets it to accept.
-- A round off screen, and a screen without eca-a2a: the adapter sets it to refuse. That run answers only what the agent hands it.
-- The entry only checks for the same operating-system user, not who put the message in: other sessions can put messages into an open screen too. The sender's name is not proof of identity (see "Each message names its sender" in eca-a2a).
-- The CLI has its own limits on incoming messages: an identical one within a short time is dropped as a repeat, too many at once are refused, and one that is too long is refused. For a dropped or refused message, wait T seconds per "Delivered" in eca-a2a; after that it could not be put in.
+- For a screen with eca-a2a, the adapter sets it to accept.
+- For a round off screen or a screen without eca-a2a, the adapter sets it to refuse. That run answers only what the agent passes to it.
+- The entry checks only for the same operating-system user, not who sent the message. Other sessions can put messages into an open screen too. The sender's name is not proof of identity (see "Each message names its sender" in eca-a2a).
+- The CLI limits incoming messages: it drops identical messages received close together as duplicates, refuses too many at once, and refuses messages that are too long. For a dropped or refused message, wait T seconds per "Delivered" in eca-a2a, then count delivery as failed.
 
 ## Subagents and agent teams are not agents
 
-Subagents, agent-team teammates, and background sessions that the CLI starts by itself during a round count as the CLI's own tools (see "Three things left alone" in aos-spec/agent/eca).
+Subagents, agent-team teammates, and background sessions the CLI starts itself during a round count as its own tools (see "Three things left alone" in aos-spec/agent/eca).
 
-- They are not aos agents: no endpoint, no mailbox, and the kernel's `ls` does not show them.
+- They are not aos agents: they have no endpoint or mailbox and do not appear in the kernel's `ls`.
 - Their usage counts toward this round.
-- When this round is killed or eca is stopped, they should end with it; for whether those running in other processes are cleaned up, see the same heading in impl.md.
+- They should end when the round is killed or eca stops. For cleanup of those running in other processes, see the same heading in impl.md.
 
 For an aos agent, ask the kernel to start one per "Starting other procs" in aos-spec/agent.
 
@@ -39,13 +39,13 @@ For an aos agent, ask the kernel to start one per "Starting other procs" in aos-
 
 `X agent goal` follows aos-spec/agent/goal; it does not become the CLI's own goal.
 
-- The CLI's own goal (`X agent say /goal …`, or typed by a person in the screen) is the CLI's business: it runs entirely inside one round, the agent sees only one very long model call, `X agent goal` does not show it, and it is still killed at the llm time limit.
-- Do not set the same goal on both sides: after the CLI's side finishes its round, the agent's goal reminds it once more. Nobody checks this.
+- The CLI's own goal (`X agent say /goal …`, or typed in the screen) is the CLI's business. It runs entirely within one round; the agent sees one long model call. `X agent goal` does not show it, and the llm time limit still kills it.
+- Do not set the same goal on both sides: after the CLI finishes its round, the agent's goal reminds it again. Nobody checks this.
 
 ## Timing still uses aos timer
 
-Timed work follows aos-spec/agent/timer. The CLI's own scheduling fires only while that one CLI is running and idle:
+Timed work follows aos-spec/agent/timer. The CLI's own scheduling fires only while that CLI is running and idle:
 
-- A round off screen: the adapter turns the CLI's scheduling off. The CLI ends as soon as that round is answered, so anything scheduled would never fire.
-- While the screen is open it stays on, and this spec leaves it alone. A turn it starts is the CLI's own, not an agent round, like one a person types in the screen. Once the screen is closed nothing fires any more, and there is no catching up on what was missed.
+- For a round off screen, the adapter turns CLI scheduling off. The CLI ends when the round is answered, so scheduled work would never fire.
+- While the screen is open, scheduling stays on; this spec leaves it alone. A scheduled turn belongs to the CLI, not the agent, just like a person's turn in the screen. After the screen closes, nothing fires or makes up missed runs.
 - Timed tasks in the vendor's cloud run on other machines and do not belong to this agent.

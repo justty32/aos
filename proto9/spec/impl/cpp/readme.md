@@ -1,12 +1,12 @@
-This file is the entry of the C++ part of the implementation spec: how C++ code for aos is laid out, built, and written, on top of the rules for every language.
+This file introduces the C++ implementation spec: C++ code layout, builds, and writing rules, in addition to shared language rules.
 
 # cpp: C++
 
 ← [impl](../readme.md)
 
-C++ code follows main of aos-spec/impl first. This spec adds what is particular to C++: the layout of a project, what goes in a header and what in a source file, how it is built, how a failure travels, who owns what, the calls allowed between fork and exec, style, and the check to run.
+C++ code first follows main of aos-spec/impl. This spec adds project layout, header and source contents, builds, failure propagation, ownership, calls allowed between fork and exec, style, and checks.
 
-The rules are general: they fit a small command as well as a daemon.
+These rules apply to small commands and daemons alike.
 
 ## Contents
 

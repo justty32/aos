@@ -1,20 +1,20 @@
-This file contains main of the Python part of the implementation spec: entries and modules, imports, errors, processes and files, style, and checking.
+This file contains main of the Python implementation spec: entries and modules, imports, errors, processes and files, style, and checking.
 
 # py: main
 
 ← [py](readme.md)
 
-Entry, module, and the rules for every language: see aos-spec/impl. Exit code and request: see aos-spec/base/req.
+Entry, module, and rules for every language: see aos-spec/impl. Exit code and request: see aos-spec/base/req.
 
 ## Entries and modules
 
 ### An entry has no suffix, a module has .py
 
-An entry is an executable file named as the command, with no `.py`, starting with `#!/usr/bin/env python3` (`kernel`, `eca-usage`). A module is `<name>.py`: lowercase letters and digits, no `-`, so it can be imported. Modules of one family share a prefix: `kernlib.py`, `kernreg.py`, `kernenv.py`.
+An entry is an executable named after its command, without `.py`, starting with `#!/usr/bin/env python3` (`kernel`, `eca-usage`). Modules are `<name>.py`, using lowercase letters and digits without `-` so they can be imported. Related modules share a prefix: `kernlib.py`, `kernreg.py`, `kernenv.py`.
 
 ### An entry finds its modules by its real path
 
-A command in `$AOS_HOME/bin/` can be a link to the program in `lib/` (see "bin/ holds only commands" in aos-spec/base/home). An entry therefore adds its own real folder to the search path. It does not rely on the cwd or on `PYTHONPATH`.
+A command in `$AOS_HOME/bin/` may link to a program in `lib/` (see "bin/ holds only commands" in aos-spec/base/home). Each entry therefore adds its real folder to the search path instead of relying on cwd or `PYTHONPATH`.
 
 ```python
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -32,72 +32,72 @@ if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))
 ```
 
-`main` returns the exit code. Nothing below `main` calls `sys.exit`.
+`main` returns the exit code. Code below `main` never calls `sys.exit`.
 
 ### Importing a module does nothing
 
-Importing a module only defines names. It does not read argv, open files, start threads, or print. Any module can then be imported on its own for a check.
+Importing only defines names; it does not read argv, open files, start threads, or print. This allows modules to be imported independently for checks.
 
 ### A family can be a package
 
-A family of modules can be a package `lib/<name>/` with an `__init__.py`; the entry stays outside it. Example: `proto9/tool/speccheck` has the entry `speccheck` and the package `lib/aosspeccheck/`.
+Related modules may form a package `lib/<name>/` with `__init__.py`; the entry stays outside. Example: `proto9/tool/speccheck` has entry `speccheck` and package `lib/aosspeccheck/`.
 
 ## Imports
 
 ### Runs with python3 as installed
 
-A program runs with the `python3` of the machine: no virtual environment, no `pip install`. A third-party module follows "Standard library first" in aos-spec/impl.
+Use the machine's `python3`, without virtual environments or `pip install`. Third-party modules follow "Standard library first" in aos-spec/impl.
 
 ### Say where a name comes from
 
-Write `import kernreg` or `from aoswire import argv_line`. Do not write `from m import *`: the reader cannot tell where a name comes from, and a new name in `m` can replace another without anyone seeing. The exception is a module whose only job is to pass names on under one name, such as `aoslib.py`.
+Use `import kernreg` or `from aoswire import argv_line`, not `from m import *`: wildcard imports hide name origins and can silently replace names when `m` changes. The exception is a module whose sole job is re-exporting names under one name, such as `aoslib.py`.
 
 ## Errors
 
 ### Two ways to report an expected failure
 
-A module uses one of these two, and the docstring says which:
+Each module uses one approach, stated in its docstring:
 
-- Return it: `(value, '')` on success, `(None, why)` on failure, where `why` is the English explanation. This fits a check whose caller answers at once. Example: `kernenv.parse`.
-- Raise the module's own exception class when the failure has to pass through several callers. Example: `kernreg.Unreadable`.
+- Return `(value, '')` on success or `(None, why)` on failure, with an English explanation in `why`. This suits checks answered immediately by the caller. Example: `kernenv.parse`.
+- Raise a module-specific exception when failures must pass through several callers. Example: `kernreg.Unreadable`.
 
-The entry, or the code that answers a request, turns either one into the explanation and the exit code.
+The entry or request handler converts either form into an explanation and exit code.
 
 ### Catch the class you expect
 
-Catch `OSError`, `json.JSONDecodeError`, or your own class. Do not write a bare `except:`, or an `except Exception:` that carries on: it makes a bug look like an expected failure. A bug goes up to the top and leaves its trace in the log.
+Catch `OSError`, `json.JSONDecodeError`, or your own class. Do not use bare `except:` or continue after `except Exception:`: this disguises bugs as expected failures. Let bugs reach the top and leave a trace in the log.
 
 ### Code that serves requests does not exit
 
-Code that answers requests never calls `sys.exit`, and does not let a library do it. Example: `argparse` exits on a bad argument; the class `AP` in `aosargs.py` raises `UsageError` instead, and the caller turns that into a reply.
+Request handlers never call `sys.exit` or allow libraries to do so. Example: `argparse` exits on invalid arguments; class `AP` in `aosargs.py` raises `UsageError` instead, which the caller converts into a reply.
 
 ## Processes and files
 
 ### Run programs with an argv list
 
-Start another program with a list: `subprocess.run([prog, arg])`. Do not build a shell string, and do not pass `shell=True`. Look at the return code every time. Give a `timeout` when the other side may never answer.
+Start programs with lists: `subprocess.run([prog, arg])`. Do not build shell strings or use `shell=True`. Always check the return code. Set a `timeout` if the other side might never answer.
 
 ### Text is UTF-8 and says so
 
-Open text with `encoding='utf-8'`. Data from a sock or a pipe stays `bytes` until its format says it is text.
+Open text with `encoding='utf-8'`. Keep sock and pipe data as `bytes` until its format identifies it as text.
 
 ### Replace with os.replace
 
-"Replace, do not overwrite in place" in aos-spec/impl is `os.replace(tmp, path)` in Python, with `tmp` in the same folder as `path`.
+Implement "Replace, do not overwrite in place" in aos-spec/impl with `os.replace(tmp, path)`, keeping `tmp` in the same folder as `path`.
 
 ## Style
 
 ### PEP 8 names
 
-Functions and variables are `snake_case`, classes are `CapWords`, constants are `UPPER_CASE`. A name starting with `_` belongs to the module itself.
+Use `snake_case` for functions and variables, `CapWords` for classes, and `UPPER_CASE` for constants. A leading `_` marks a module-private name.
 
 ### A docstring states the contract
 
-A function that other modules call has a docstring: what it takes, what it returns, and what a failure looks like. Example: `-> (dict name -> value, '') or (None, why in English)`.
+Functions called by other modules have docstrings describing inputs, return values, and failures. Example: `-> (dict name -> value, '') or (None, why in English)`.
 
 ### Constants have names
 
-A number or string with a meaning gets a name at the top of the module, with the unit or the reason in a comment:
+Name meaningful numbers and strings at the module's top, with a comment giving the unit or reason:
 
 ```python
 WAIT = 15.0         # seconds to wait for the panel after Enter
@@ -107,4 +107,4 @@ WAIT = 15.0         # seconds to wait for the panel after Enter
 
 ### Compile, then run
 
-Run `python3 -m py_compile <file>` on every file you changed: it catches syntax errors in the paths you did not run. Then follow "Run it before handing it in" in aos-spec/impl.
+Run `python3 -m py_compile <file>` for every changed file to catch syntax errors in unexecuted paths. Then follow "Run it before handing it in" in aos-spec/impl.

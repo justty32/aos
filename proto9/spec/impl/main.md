@@ -1,81 +1,81 @@
-This file contains main of the implementation spec, for every language: layout, sizes, names, errors and output, files a program writes, dependencies, checking, and comments.
+This file contains main of the implementation spec for every language: layout, sizes, names, errors and output, written files, dependencies, checks, and comments.
 
 # impl: main
 
 ← [impl](readme.md)
 
-Exit code and request: see aos-spec/base/req. proc: see aos-spec/proc. `$AOS_HOME`: see aos-spec/base/home. Below, an entry is a file that is run, and a module is a file that other code imports or includes.
+Exit code and request: see aos-spec/base/req. proc: see aos-spec/proc. `$AOS_HOME`: see aos-spec/base/home. Below, an entry is a runnable file; a module is a file other code imports or includes.
 
 ## Layout
 
 ### One folder per program
 
-A program lives in one folder, together with the programs that ship with it. The folder holds the entries, the modules they share, and a `README.md` that says what the folder is and how to run it. Example: `proto9/aos` holds the entry `aos` and the modules `aos*.py`.
+Keep a program and its bundled programs in one folder, with entries, shared modules, and a `README.md` explaining the folder and how to run it. Example: `proto9/aos` holds the entry `aos` and modules `aos*.py`.
 
 ### Entries stay thin
 
-An entry reads argv, stdin, and the environment, calls modules, prints the result, and returns the exit code. The work is in modules, so another entry can use it. Example: the entry `kernel` takes the calls; starting and stopping procs is in the module `kernlib`.
+An entry reads argv, stdin, and env, calls modules, prints results, and returns an exit code. Put the work in modules so other entries can reuse it. Example: the entry `kernel` accepts calls; the module `kernlib` starts and stops procs.
 
 ### One module, one job
 
-A module does one job, and the first line of the file says which. When that sentence has to join unrelated things with "and", the module is two modules.
+A module does one job, stated in its first line. If that sentence needs "and" to join unrelated jobs, split the module.
 
 ### Dependencies point one way
 
-Modules form layers: entries on top, the modules of one domain below them, shared modules at the bottom. A module uses only modules below it. Nothing imports an entry, and no two modules import each other.
+Layer modules: entries on top, domain modules below, shared modules at the bottom. A module uses only lower layers. Nothing imports an entry; no two modules import each other.
 
 ### Shared logic lives in one place
 
-The same logic in two places goes into a shared module; do not write a second copy. Before writing a helper, search the folder for one that already does it. A review of a change asks whether it added a duplicate.
+Move duplicated logic into a shared module; do not copy it. Before writing a helper, search the folder for an existing one. Reviews check for new duplicates.
 
 ### Plan the files before writing
 
-Before writing a new program or splitting an old one, write the list of files: each name, one sentence on its job, and which files it uses. A file whose sentence cannot be written is not a file yet. Each sentence then becomes the first line of its file.
+Before writing a program or splitting one, list each file, its job in one sentence, and its dependencies. A file without such a sentence is not ready to exist. Use each sentence as its file's first line.
 
 ## Sizes
 
 ### Code files stay within 300 lines
 
-A code file over 300 lines should be split. A file you change must end within 300 lines; if it was already over, split it in the same change. Every line counts, including comments and blank lines.
+Code files over 300 lines should be split. Every file changed must end within 300 lines; split an already oversized file in the same change. Count all lines, including comments and blanks.
 
 ### Lines stay within 200 characters
 
-No line is over 200 characters. Do not get under the line limit with long lines: no statements joined on one line, no table packed into one line.
+Keep every line within 200 characters. Do not evade the line limit by joining statements or packing tables onto one line.
 
 ### Split code by job
 
-Split a file by job, not in half by length. Move one group of functions that change together into a new module named after its job; the old file keeps what must be read first. Callers use the new module, and no copy stays behind.
+Split by job, not length. Move functions that change together into a module named for their job, leaving what must be read first in the old file. Update callers and leave no copy behind.
 
-Example: `aosargs.py` holds the words of a call, `aoslog.py` a proc's log, `aosserve.py` the serving side of a sock. None is named "part 2" of another.
+Example: `aosargs.py` holds call words, `aoslog.py` a proc's log, `aosserve.py` the sock's serving side. None is another file's "part 2".
 
 ### Documents stay within 4 KB and 8 KB
 
-For the documents that sit with code (`README.md`, files under `docs/`): `README.md` within 4 KB, every other file within 8 KB. A file over the limit becomes a `README.md` plus a folder: the `README.md` keeps the intro and a table of the parts. Specs follow "Sizes" in aos-spec/spec.
+For documents beside code (`README.md`, files under `docs/`), keep `README.md` within 4 KB and other files within 8 KB. An oversized file becomes a `README.md` plus a folder; keep the intro and a table of parts in `README.md`. Specs follow "Sizes" in aos-spec/spec.
 
 ## Names
 
 ### Names say the job
 
-- Files and folders: lowercase English, with the family first so that related files sort together (`kernlib`, `kernreg`, `kernenv`).
-- Commands that people type: words joined with `-` (`aos-boot`, `eca-usage`).
-- Environment variables: uppercase with `_`; aos's own start with `AOS_`.
-- Names inside code follow the language's own habit; see the language folder.
+- Files and folders: lowercase English, family prefix first so related files sort together (`kernlib`, `kernreg`, `kernenv`).
+- Commands people type: hyphenated words (`aos-boot`, `eca-usage`).
+- Environment variables: uppercase with `_`; aos variables start with `AOS_`.
+- Code names follow language conventions; see the language folder.
 
 ### Use the spec's words
 
-A thing that a spec names keeps that name in code, in messages, and in file names. If the spec says proc id, the variable is `proc_id`, not `pid` or `handle`. One thing has one name everywhere.
+Keep spec names in code, messages, and file names. If the spec says proc id, use `proc_id`, not `pid` or `handle`. Use one name for one thing everywhere.
 
 ## Errors and output
 
 ### Exit code 0 means success
 
-Exit code 0 means everything is fine; anything else is a failure (see "Exit codes and frames" in aos-spec/base/req). A code that a spec gives a fixed meaning keeps only that meaning, for example 125 (see "Incomplete reply" in aos-spec/base/req). Each code a program uses is a named constant, defined once.
+Exit code 0 means success; anything else means failure (see "Exit codes and frames" in aos-spec/base/req). A code a spec gives a fixed meaning keeps only that meaning, for example 125 (see "Incomplete reply" in aos-spec/base/req). Define every exit code used as a named constant, once.
 
 ### Failure is explained in English
 
-A failing program says why, in English. The spec it implements states where: a call to a proc explains on stdout (see "Unknown calls" in aos-spec/proc); the `aos` command prints one line on stderr (see "Its own output and exit code" in aos-spec/base).
+Explain failures in English, in the place the implemented spec states: proc calls use stdout (see "Unknown calls" in aos-spec/proc); `aos` prints one line on stderr (see "Its own output and exit code" in aos-spec/base).
 
-The explanation names what failed, the value that caused it, and what to do instead. Example:
+Name what failed, the value causing it, and what to do instead. Example:
 
 ```
 kernel exec --env: the value of X starts with "~", which the kernel does not expand; give the absolute path, e.g. $HOME/...; nothing was started
@@ -83,52 +83,52 @@ kernel exec --env: the value of X starts with "~", which the kernel does not exp
 
 ### All output is in English
 
-Everything a program puts out is in English: messages, usage, logs, and text it writes into files.
+Use English for all output: messages, usage, logs, and text written to files.
 
 ### Check input where it comes in
 
-Check argv, stdin, and files from outside once, at the place they come in, before anything is changed. A refused call changes nothing and says so. Code further in trusts what it is given.
+Validate external argv, stdin, and files once at entry, before changing anything. Refused calls change nothing and say so. Internal code trusts validated input.
 
 ### Expected failures are not crashes
 
-A bad argument, a missing file, or a refused path gives an explanation and an exit code. A stack trace or an abort is only for a bug in the program itself.
+Bad arguments, missing files, and refused paths produce explanations and exit codes. Reserve stack traces and aborts for program bugs.
 
 ### No silent fallback
 
-When a program cannot do what was asked, it fails and says so. It does not quietly do something else, drop part of the input, or treat one special value as a different behavior.
+If a program cannot do what was asked, fail and explain. Do not silently substitute another action, drop input, or give a special value a different behavior.
 
 ### Values that may be secrets are not printed
 
-A message names the variable or key and leaves out its value when the value may be a secret (an `--env` value, a token, a key).
+Name variables or keys without printing potentially secret values (`--env` values, tokens, keys).
 
 ## Files a program writes
 
 ### Replace, do not overwrite in place
 
-To change a file that others read, write the new content to a temporary file in the same folder and rename it over the old one. A reader then sees the old file or the new one, never half of one.
+To update a file others read, write a temporary file in the same folder, then rename it over the old file. Readers see either complete version, never a partial one.
 
 ### Write where the spec says
 
-A program does not write into its own installed folder (see "Programs do not write into it" in aos-spec/base/home). A file that is only appended to has a limit (see "Write little, and nothing that grows forever" in aos-spec/proc).
+Programs do not write into their installed folder (see "Programs do not write into it" in aos-spec/base/home). Append-only files have limits (see "Write little, and nothing that grows forever" in aos-spec/proc).
 
 ## Dependencies
 
 ### Standard library first
 
-Use the language's standard library where it does the job. Before writing a large piece yourself, look for an existing open-source one. A third-party library must have a license that fits this repo's MIT license (MIT, BSD, Apache), and the folder's `README.md` lists it with the reason.
+Use the language's standard library when suitable. Before writing substantial code, look for an existing open-source library. Third-party licenses must fit this repo's MIT license (MIT, BSD, Apache); list dependencies and reasons in the folder's `README.md`.
 
 ## Checking
 
 ### Run it before handing it in
 
-Run what you changed: at least one call that should succeed and one that should fail, and look at the exit code and the output of both. When the spec the program implements has a checker, run the checker too. The language folder adds the check for that language.
+Run changed code with at least one successful and one failing call. Inspect both exit codes and outputs. Run the implemented spec's checker if one exists. The language folder adds language-specific checks.
 
 ## Comments
 
 ### The first line says what the file is
 
-The first line of every file is one sentence on what the file is (in a script, the line after `#!`). This line also keeps to "Lines stay within 200 characters": move what does not fit into the comments below. Change it when the file's job changes.
+Start every file with one sentence describing it (after `#!` in scripts). Keep it within "Lines stay within 200 characters"; move excess detail to later comments. Update it when the file's job changes.
 
 ### Comments say why
 
-A comment says why the code is written this way: a constraint, a trap, the rule it follows. It does not say who asked, when, or in which round of work; that is in git. Name a rule by its heading, for example `"Unknown calls" in aos-spec/proc`.
+Explain constraints, traps, or rules behind the code, not who requested it, when, or in which work round; git records that. Cite rules by heading, for example `"Unknown calls" in aos-spec/proc`.

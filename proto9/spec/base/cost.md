@@ -1,4 +1,4 @@
-This file is the branch "declared cost" of the base spec: an object may say in `.cost` what calling it costs; `.cost` is a table or a program; how one cost is written, which entry answers, the lines an answer has, and why a declared cost is only a claim; details at the end of the file.
+This file covers the branch "declared cost" of the base spec: `.cost` tables and programs, cost values, entry selection, answer lines, and why declarations are only claims; details are at the end.
 
 # base: declared cost
 
@@ -6,21 +6,21 @@ This file is the branch "declared cost" of the base spec: an object may say in `
 
 Object, metatable, "File names and lookup", "Who runs the metatable program", executable file: see main ([main.md](main.md), [main-metatable.md](main-metatable.md)). "One way to call", "Common exit codes": see [call.md](call.md). `aos cost`: see the branch [cmd/](cmd/readme.md). Below, X is the object asked about.
 
-An object may say what calling it costs: what running it costs, what a request to it costs, or anything else it wants to say. It says so itself, in `.cost`. Whoever wants to know before calling asks with X and words, and nothing is called. The rules here say what `.cost` holds and what an answer looks like. The shipped command that asks is "aos cost" in the branch cmd.
+An object may declare costs in `.cost`: running costs, request costs, or anything else it chooses. Before calling, a caller can query X and words without making the call. These rules define `.cost` and its answers. The shipped query command is "aos cost" in the branch cmd.
 
 ## .cost
 
-`X/.cost` holds what X declares about its own costs. It is X's own statement.
+`X/.cost` contains X's own cost declarations.
 
-- Declaring is optional. An object with no `.cost` declares nothing.
-- `.cost` is one of two things. An executable file is a program: it is run with the words asked about (see "A .cost program"). Any other file is a table (see "The cost table").
-- It is found the way a metatable is found, per "File names and lookup", with the name `cost`. So it sits where X's `.exec` sits.
-- Only a folder has one. Lookup does not go upward, and `.cost` is not passed down.
-- `.cost` is not a reserved name, and asking about a cost is not a base operation.
+- Declarations are optional. An object without `.cost` declares nothing.
+- `.cost` is either an executable program, run with the queried words (see "A .cost program"), or any other file, treated as a table (see "The cost table").
+- Find it like a metatable per "File names and lookup", using the name `cost`. It therefore sits where X's `.exec` sits.
+- Only folders have `.cost`. Lookup does not go upward, and declarations are not passed down.
+- `.cost` is not reserved, and querying cost is not a base operation.
 
 ## The cost table
 
-A table is a JSON object. Each key is the words of a call; its value is the cost of making that call once (see "One cost").
+A table is a JSON object. Each key contains call words; its value is the cost of one call (see "One cost").
 
 ```
 {
@@ -33,101 +33,101 @@ A table is a JSON object. Each key is the words of a call; its value is the cost
 
 | Key | What it is about |
 |---|---|
-| `exec`, or `exec` and more words | Running X with those words: `aos exec X <words>` |
-| `req`, or `req` and more words | Sending X those words as a request: `aos req X <words>` |
-| Any other words | What X says they mean |
-| `.` | X as a whole, not one call. What it means is up to X |
+| `exec`, or `exec` followed by words | Running X with those words: `aos exec X <words>` |
+| `req`, or `req` followed by words | Sending X those words as a request: `aos req X <words>` |
+| Any other words | Whatever X defines them to mean |
+| `.` | X as a whole, not one call; meaning chosen by X |
 
-- The words in a key are joined by one space, in the order they have in the call.
-- A key also answers for longer calls that start with its words (see "Which entry answers"). So arguments need not be in a key.
+- Join key words with single spaces in call order.
+- A key also covers longer calls beginning with its words (see "Which entry answers"), so arguments need not appear in the key.
 
 ## One cost
 
-A cost is a JSON object. Each key names one kind of cost; its value says how much of it one call takes.
+A cost is a JSON object. Each key names a kind of cost; its value gives the amount for one call.
 
 | Value | Meaning |
 |---|---|
-| A number | About this much |
-| `[low, high]` | Between these two numbers |
-| `null` | Some, and X does not say how much |
-| An object | The same kind split finer; each of its values is again one of these |
-| A string | Words for people. A program does not compute with it |
+| A number | Approximately this amount |
+| `[low, high]` | Between these numbers |
+| `null` | Some, without an amount declared |
+| An object | Finer divisions of the same kind, each using one of these value forms |
+| A string | Text for people, not computation |
 
-- A kind that is not written is not declared. It is not zero: a kind that costs nothing is written `0`.
-- Each kind keeps its own unit. Kinds are not converted into one number.
-- X picks the names. To be understood by something that measures a cost, X uses the name that one uses.
-- A whole cost may be one number in place of the object: a coarse cost, whose meaning is up to X.
+- An omitted kind is undeclared, not zero. Declare a free kind as `0`.
+- Each kind keeps its own unit; do not combine kinds into one number.
+- X chooses names. To be understood by a cost-measuring program, use that program's names.
+- The entire cost may instead be a number: a coarse cost whose meaning X defines.
 
 Example: `{"token": 10, "sec": 1}`; finer, `{"token": {"in": 6, "out": 4}, "sec": 1}`; coarse, `7`.
 
 ## Which entry answers
 
-A cost is asked about with X and words: the words of a call, starting with `exec` or `req`, or any other words.
+Query with X and words: call words beginning with `exec` or `req`, or any other words.
 
-- The entry whose key is all the words answers. When there is none, the last word is dropped and the rest is tried, down to the first word alone.
-- The `.` entry does not answer for other words.
-- No entry found: X declares nothing for these words.
-- Asked with no words, a table answers with all its entries: `.` first, then the others sorted by key.
+- Use the entry matching all words. If absent, drop the last word and try again, down to the first word alone.
+- The `.` entry does not answer other words.
+- If no entry matches, X declares nothing for these words.
+- Without words, a table returns all entries: `.` first, then the rest sorted by key.
 
-Example: with the table above, `req a say hello` is answered by `req a say`, `req a ls` by `req`, and `stat` by nothing.
+Example: in the table above, `req a say hello` matches `req a say`, `req a ls` matches `req`, and `stat` matches nothing.
 
 ## The cost lines
 
-An answer is on stdout, one line per entry: the key that answered, a TAB, and the cost as one line of JSON. The exit code is 0.
+Answer on stdout with one line per entry: matching key, TAB, cost as single-line JSON. Exit code 0.
 
 ```
 req a say	{"calls": [1, 50], "out": [1, 32000]}
 ```
 
-- The first field shows how close the answer is. Asked `req a ls`, a line that starts with `req` is what X says of every request.
-- When X declares nothing for the words, stdout is empty and the exit code is 1.
-- The same table and the same words give the same lines.
+- The first field shows how specific the answer is. For `req a ls`, a line beginning with `req` declares a cost for every request.
+- If X declares nothing for the words, leave stdout empty and return exit code 1.
+- The same table and words give the same lines.
 
 ## A .cost program
 
-A `.cost` that is an executable file is run with the words asked about as its argv. It answers on stdout.
+Run an executable `.cost` with the queried words as argv. It answers on stdout.
 
-- With words, it prints lines per "The cost lines" and ends with 0; the first field is the words it answers for. When it declares nothing for them, it prints nothing on stdout and ends with 1.
-- With no words, what it prints is up to it. It should print all it declares, in the same lines.
-- It only answers: it changes nothing, starts nothing, spends nothing, does not wait for stdin, and ends quickly.
-- It is run like a metatable program, per "Who runs the metatable program": by whoever asks, with that one's env, cwd, and permissions. `AOS_OBJ` is X, and `AOS_OP` is `cost`.
-- Whoever asks need not wait for it without end. Giving up counts as X declaring nothing.
+- With words, print lines per "The cost lines" and return 0; the first field contains the words covered by the answer. If nothing is declared, print nothing and return 1.
+- Without words, output is up to the program. It should print all declarations in the same line format.
+- Only answer: change nothing, start nothing, spend nothing, do not wait for stdin, and finish quickly.
+- Run as a metatable per "Who runs the metatable program": on the querying side, with its env, cwd, and permissions. `AOS_OBJ` is X; `AOS_OP` is `cost`.
+- The querying side need not wait indefinitely. Giving up counts as X declaring nothing.
 
 ## A declared cost is a claim
 
-A declared cost is what X says about itself before the call. Nobody verifies it.
+A declared cost is X's statement about itself before a call. Nobody verifies it.
 
-- Whether to rely on it is up to whoever reads it, and each side bears its own risk.
-- It is not a measurement. What a call took is what is measured afterwards; the two can be compared.
-- It is not a promise. `.cost` can change at any time, and an answer is what it says at that moment.
-- Asking does not look at whether X can be called that way now. A thing that is not running can still say what a request to it costs.
-- Asking a table calls nothing: only files are read.
+- Readers decide whether to rely on it, each at their own risk.
+- It is not a measurement. Measure actual cost afterward; the two can be compared.
+- It is not a promise. `.cost` may change at any time; an answer reflects only that moment.
+- Queries do not check whether X currently supports the call. A stopped object can still declare request costs.
+- Querying a table calls nothing; it only reads files.
 
 ## Details
 
 ### .cost
 
-With `AOS_MTPP=.aos`, the places are tried in this order. A `".cost"` key in the `"mapping"` of X's meta points to one more place, tried first.
+With `AOS_MTPP=.aos`, try these locations in order. A `".cost"` key in X's meta `"mapping"` adds a location tried first.
 
 ```
 X/.aoscost  X/.aos/cost  X/.cost
 ```
 
-- The first place that holds a file is X's `.cost`, with links followed to the end. A folder there is treated as absent.
-- Whether it is a program is decided per "What an executable file is" in the details of main.
-- An object that is a file has no `.cost`.
+- Use the first file found, following links to the end. Treat folders as absent.
+- Determine executability per "What an executable file is" in the details of main.
+- File objects have no `.cost`.
 
 ### The cost table
 
-A table that cannot be read, is not a JSON object, or holds a value that is not a cost per "One cost" declares nothing at all. Whoever asks says in one English line on stderr which file and why, and does not answer from the entries that could still be read.
+An unreadable table, non-JSON object, or table containing an invalid cost per "One cost" declares nothing. The querying side prints one English line on stderr naming the file and reason; do not use even its readable entries.
 
 ### One cost
 
-- In `[low, high]`, both are numbers and low is not above high.
-- A cost that is an empty object says the call costs nothing X knows of.
+- In `[low, high]`, both values are numbers and low does not exceed high.
+- An empty cost object declares no costs known to X.
 
 ### A .cost program
 
-- Its argv is the words, unchanged and in the same order. Its stdin is empty. Its stderr goes where the asker's goes.
-- "Recursion guard" does not apply, and no entry is added to `AOS_MT_BUSY`.
-- An exit code other than 0 and 1 is passed back as it is.
+- Pass argv unchanged in the same order, with empty stdin. Route stderr to the querying side's stderr.
+- "Recursion guard" does not apply; add nothing to `AOS_MT_BUSY`.
+- Pass exit codes other than 0 and 1 back unchanged.

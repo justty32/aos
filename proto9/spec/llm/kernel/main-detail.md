@@ -1,4 +1,4 @@
-This file contains the details of the llm kernel: edge cases of some rules in main; each section's heading is the heading of that rule in main.
+This file contains details of llm kernel rules in main; each section uses the corresponding rule's heading.
 
 # kernel: details
 
@@ -8,16 +8,16 @@ L is the endpoint of the llm kernel.
 
 ## llm status
 
-A stale `L/llm/status` left behind after a SIGKILL or the like is not handled: if `L/state` is not there, do not trust `L/llm/status`.
+A stale `L/llm/status` left after a forced kill such as SIGKILL is not handled. If `L/state` is absent, do not trust `L/llm/status`.
 
 ## Model list
 
-- When the list is in a file, relative paths in it are relative to the folder of that file.
-- A recorded entry that does not follow this spec (for example, the permissions of a key file, or a preset's name) is not recorded, and L writes one line to its log; L still starts.
+- In a list file, resolve relative paths from its folder.
+- Skip entries that violate this spec (for example key-file permissions or preset names) and write one line to L's log. Still start L.
 
 ## llm call asks the model once
 
-When the caller's llm must be recorded as a program, record this program that sends requests:
+If the caller must record its llm as a program, record this request-sending program:
 
 ```
 $AOS_HOME/bin/aos req /abs/L llm call <preset> [--from <own name>]
@@ -31,24 +31,24 @@ $AOS_HOME/bin/aos req /abs/L llm call --model <name> [flags...]
 
 ## llm call flags
 
-Whether the model takes a flag is judged after the preset and the later flags are combined.
+Check flag support after combining preset flags and call flags.
 
 ## llm call --from
 
-- The name contains no spaces or TABs, at most 256 characters. It can be a word, or the caller's endpoint.
-- When it is recorded as a program, nobody adds `--from` for the caller: to carry one, write it in the recorded line.
+- The name has at most 256 characters and no spaces or TABs. It may be a word or the caller's endpoint.
+- Nobody adds `--from` for a caller using a recorded program; include it in the recorded line.
 
 ## llm call exit codes
 
-Reasons for 1: something behind failed, the upstream said "too fast", L is stopping.
+Reasons for 1: a called endpoint failed, the upstream reported "too fast", or L is stopping.
 
 Reasons for 2:
 
-- argv is not understood.
-- The preset or model is not in the list.
-- Neither a preset nor `--model` is given.
-- A flag is unknown, or the model does not take it.
-- The history carries images and the model is not recorded as taking images.
+- Invalid argv.
+- Unknown preset or model.
+- Neither a preset nor `--model` was given.
+- Unknown or unsupported flag.
+- History has images, but the model is not recorded as accepting images.
 - stdin is not a JSON object.
 
 ## stdout on non-zero

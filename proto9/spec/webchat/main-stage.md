@@ -1,4 +1,4 @@
-This file contains main of the webchat interface, the part on keep-or-delete: how many conversations stay on the page and who deletes them (the four words, what W deletes itself, who deletes, after W stops and starts again).
+This file is the keep-or-delete part of the webchat interface's main block: conversation states, automatic deletion, responsibility for cleanup, and restarting.
 
 # webchat: main (keep-or-delete)
 
@@ -8,39 +8,39 @@ W, the page, conversation, `ls`, `rm`, `forget`: see [main.md](main.md). `send`,
 
 ## Keep-or-delete
 
-Every conversation W knows has a keep-or-delete, which `ls` prints:
+Every conversation W knows has a keep-or-delete value printed by `ls`:
 
 | Word | Meaning |
 |---|---|
-| `current` | The conversation some name currently uses; a `send` with no flag goes to it. A name has at most one |
-| `kept` | Kept: by an explicit `--keep`, or replaced by `--new` from a caller without a name. W never deletes it itself; it waits for a person to `rm` or `forget` it. `--session` still reaches it |
-| `removing` | W is to delete it and has not yet. It takes no more messages (exit code 4) |
-| `rm-by-hand` | W cannot delete it, and trying again will not help: the page gave it no number, the site has no way to delete, or this webchat proc has no `rm`. A person deletes it on the page, then uses `forget` |
+| `current` | A name's current conversation; `send` without a flag uses it. Each name has at most one |
+| `kept` | Retained by `--keep`, or replaced by an unnamed caller's `--new`. W never deletes it automatically; a person uses `rm` or `forget`. `--session` still reaches it |
+| `removing` | Waiting for W to delete it. Accept no more messages (exit code 4) |
+| `rm-by-hand` | W cannot delete it and retrying will not help: no page conversation number, no site deletion feature, or no `rm` in this proc. A person deletes it on the page, then calls `forget` |
 
-Not decided yet (a new conversation waiting for its first answer, or a throwaway one being sent): `ls` shows `-`.
+If undecided (a new conversation awaiting its first answer, or a throwaway send in progress), `ls` prints `-`.
 
 ## What W deletes itself
 
-W deletes only three kinds itself:
+W automatically deletes only:
 
-- The old conversation replaced by `--new`.
-- A throwaway conversation that has been answered.
-- A new conversation that was opened but not answered.
+- An old conversation replaced by `--new`.
+- An answered throwaway conversation.
+- A newly opened conversation that received no answer.
 
-The first and the third apply only to conversations opened by a caller with a name.
+The first and third apply only to named callers.
 
-- A conversation opened without a name (`-`) is never deleted by W itself, except one the caller explicitly made `--throwaway`.
-- `current` and `kept` conversations are never deleted by W itself.
-- W touches only what it opened (see "Conversation").
+- Never automatically delete unnamed (`-`) conversations unless explicitly made `--throwaway`.
+- Never automatically delete `current` or `kept` conversations.
+- Touch only conversations W opened (see "Conversation").
 
 ## Who deletes
 
-`removing` conversations are W's to delete.
+W is responsible for deleting `removing` conversations.
 
-- When W cannot delete one now (the page is busy, W is not connected to the page, deleting failed halfway), it keeps it and tries again later. After W stops and starts again, it goes on trying.
-- When to try, and after how many tries it becomes `rm-by-hand`, is implementation.
-- While there are `rm-by-hand` conversations, `webchat status` lists one line after its first line saying how many.
+- If deletion is temporarily impossible (page busy, disconnected, or deletion failed midway), keep the record and retry later, including after restarting W.
+- The implementation decides when to retry and how many attempts lead to `rm-by-hand`.
+- While any conversations are `rm-by-hand`, add one line after the first line of `webchat status` giving their count.
 
 ## After W stops and starts again
 
-Sends in progress when W stops get 3 per "When W stops". A conversation not decided yet at that moment is treated, after W starts again, as not answered, and is tidied up per "How a new conversation is tidied up".
+Sends in progress at stop return 3 per "When W stops". On restart, treat conversations undecided at stop as unanswered and clean up per "How a new conversation is tidied up".

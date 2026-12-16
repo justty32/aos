@@ -1,24 +1,24 @@
-This file is the aos interface checker spec: the thing that judges whether a target matches an interface, how it is called, how it answers, and what it keeps to while judging.
+This file is the aos interface checker spec: judging whether a target matches an interface, calls, answers, and constraints while judging.
 
 # check: interface checker
 
 ← [iface](../readme.md)
 
-The interface checker is the thing that judges: someone asks whether target matches an interface; it judges, and it answers. `check` asks it; the answer is `ok`, the reasons for a mismatch, or `error:`, and waiting too long counts as "cannot tell". The checker shows what it goes by: `rules` lists its kinds of rules, `readonly` the calls it takes as read-only, and `kind` the kinds of object it knows and what it calls on each. On a target it makes only calls that are on both lists.
+An interface checker answers whether target matches an interface. Call `check` to get `ok`, mismatch reasons, or `error:`; a timeout means "cannot tell". The checker exposes its decision rules: `rules` lists rule kinds, `readonly` lists calls considered read-only, and `kind` lists known object kinds and their calls. It calls target only with calls on both lists.
 
-Read this if you build an interface checker or ask one.
+Read this if you build or call an interface checker.
 
 ## Why
 
-The interface spec says how an object A judges a target, not what the thing that runs those rules looks like from outside, nor what it may do to a target that is running. This spec fixes how the checker is called and how it answers, so another implementation can take its place with the calls unchanged. It also makes the checker show what it will call on a target, so that asking changes nothing.
+The interface spec defines how A judges target, not the external behavior of a program applying those rules or its actions on running targets. Shared calls and answers allow checker implementations to be replaced. Exposing target calls lets callers check without changing the target.
 
 ## Contents
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Role (what the interface checker is, a program or a proc, how it is called) and check and answers (`check`, the answer, waiting too long, `timeout`, checking and testing, env, the interface side) |
-| Main | [main-rules.md](main-rules.md) | Rules: the shape every kind of rule has, `rules`, `readonly` and what read-only means |
-| Main | [main-kind.md](main-kind.md) | `kind`, a kind name as the interface, and the promise: which calls the checker itself makes on a target |
-| Implementation | [impl.md](impl.md) | Not required by the spec: the standard implementation's default for T, how long one `check` waits |
+| Main | [main.md](main.md) | Role, program or proc, calls, `check`, answers, timeouts, checking versus testing, env, interface side |
+| Main | [main-rules.md](main-rules.md) | Rule forms, `rules`, `readonly`, and read-only meaning |
+| Main | [main-kind.md](main-kind.md) | `kind`, kind names as interfaces, and the promise about C's target calls |
+| Implementation | [impl.md](impl.md) | Not required by the spec: standard default T, the timeout for one `check` |
 
 Runnable files: none.
