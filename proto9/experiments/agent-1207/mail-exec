@@ -33,9 +33,13 @@ def running():
 
 
 def main(argv):
-    if argv == ['help']:      # "help" in aos-spec/base/call
-        sys.stdout.write(M.PUT_HELP)
-        return 0
+    try:      # "help" in aos-spec/base/call: help, help put, put help print what it takes and do nothing
+        rc = L.help_at(argv, [M.PUT_ROW], sys.stdout)
+    except L.UsageError as e:
+        sys.stdout.write(L.err_text(str(e)))
+        return 2
+    if rc is not None:
+        return rc
     if argv != ['put']:
         sys.stdout.write(f'usage: {X}/agent/mail/.exec put   (the letter on stdin; "put" in aos-spec/agent/mail). Other mail commands are '
                          f'requests to the agent: aos req {X} agent mail ...\n')

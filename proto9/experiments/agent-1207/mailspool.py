@@ -11,7 +11,8 @@ import json, os, stat, time, unicodedata
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # "status" in aos-spec/agent/mail
 MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # "Letters" in aos-spec/agent/mail
 TOPIC_MAX = 80        # "Letters" in aos-spec/agent/mail: "topic" is one line, not empty, at most 80 characters
-PUT_HELP = 'put\tdeliver one letter, a JSON object on stdin, to this mailbox\n'     # "help" in aos-spec/base/call
+PUT_ROW = ('put', 'deliver one letter, a JSON object on stdin, to this mailbox')     # "help" in aos-spec/base/call
+PUT_HELP = '\t'.join(PUT_ROW) + '\n'
 MAIL_MAX = 1 << 20    # ours: a letter through the door, or a file in the spool, is at most 1 MiB
 SAID_MAX = 200        # ours: what the receiver's side said is shown cut to 200 characters, one line
 REPLY_MAX = 64 << 10  # ... and its reply is read to 64 KiB at most (more: a failure)

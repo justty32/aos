@@ -10,7 +10,7 @@ import io, json, os, struct, socket, threading, time, zipfile
 import aoslib as L
 import mailspool as M
 from mailput import OLD_WAY, old_put, put_to      # noqa: F401  (the sender's side: mailput.py)
-from mailspool import PUT_HELP
+from mailspool import PUT_ROW
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 DOOR_PROG = os.path.join(HERE, 'mail-put')      # door/.exec while older senders are about (they run it): put_to too
@@ -161,9 +161,9 @@ class DoorMixin:
 
     def door_call(self, argv, stdin, out):
         """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put ("put" in aos-spec/agent/mail); nothing else."""
-        if argv == ['help']:      # "help" in aos-spec/base/call: what it takes, nothing done
-            out.write(PUT_HELP)
-            return 0
+        rc = L.help_at(argv, [PUT_ROW], out)      # "help" in aos-spec/base/call: help, help put, put help; nothing done
+        if rc is not None:
+            return rc
         if argv != ['put']:
             if argv:      # an empty call is someone looking whether it answers (an older door/.exec, mail-exec): not said
                 self.door_refused(argv, stdin)

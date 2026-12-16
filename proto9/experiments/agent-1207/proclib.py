@@ -66,13 +66,13 @@ class Proc:
 
     def handle(self, argv, stdin, out):
         """X/.sock: the proc's own calls, or "<domain> ..."."""
-        rows = [('ctl', 'ctl stop: stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
-                ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain'),
-                (L.HELP, 'what this level accepts')]
+        rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
+                ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain'), L.HELP_ROW]
         if not argv:
             raise L.unknown_word('', rows)
-        if argv[0] == L.HELP:      # "help" in aos-spec/base/call
-            return L.answer_help(argv, rows, out)
+        rc = L.help_at(argv, rows, out, '', lambda a: self.handle(a, stdin, out), (self.DOMAIN,).__contains__)
+        if rc is not None:      # "help" in aos-spec/base/call: help <domain> ... goes down to the domain
+            return rc
         if argv == ['ctl', 'stop']:          # proc rule 1
             self.stop()
             return 0

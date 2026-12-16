@@ -47,8 +47,9 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         if not argv:
             raise L.unknown_word('', HELP, 'llm')
         sub, rest = argv[0], argv[1:]
-        if sub == L.HELP:      # "help" in aos-spec/base/call
-            return L.answer_help(argv, HELP, out, 'llm')
+        rc = L.help_at(argv, HELP, out, 'llm', lambda a: self.dom1(a, stdin, out), ('hook',).__contains__)
+        if rc is not None:      # "help" in aos-spec/base/call: help <word> goes down, <action> help explains it
+            return rc
         if sub == 'models' and not rest:
             out.write(self.models_text())
             return 0
@@ -242,6 +243,9 @@ def main(argv):
     os.environ.pop('AOS_OBJ', None)
     os.environ.pop('AOS_OP', None)
     root = os.environ.get(P.PROC_ENV, '')
+    if argv == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
+        sys.stdout.write(L.help_text([L.source_row('llm')]))
+        return 0
     if argv or not root.startswith('/'):
         sys.stdout.write(L.err_text(f'llm-kernel: run me as the .exec of a source folder S (S/llm/conf.json lists the '
                                     f'models) by kernel exec S: no argv, {P.PROC_ENV}=<the proc\'s root>; then call '

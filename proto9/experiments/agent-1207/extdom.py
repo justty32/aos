@@ -13,8 +13,8 @@ import aoslib as L
 
 USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '
          'rm takes one off now and registers that)')
-HELP = [('ls', 'what this level carries, one a line'), ('add', 'add <name>: take one on now and register it'),
-        ('rm', 'rm <name>: take one off now and register that')]      # "help" in aos-spec/base/call
+HELP = [('ls', 'what this level carries, one a line'), ('add <name>', 'take one on now and register it'),
+        ('rm <name>', 'take one off now and register that')]      # "help" in aos-spec/base/call
 DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aosm: this file in the level's folder ("What to write in the source folder" in aos-spec/base/ext)
 
 
@@ -254,9 +254,9 @@ class ExtList:
             if argv == ['ls']:
                 out.write(''.join(n + '\n' for n in self.names()))
                 return 0
-            if argv == ['help']:      # "help" in aos-spec/base/call
-                out.write(L.help_text(HELP))
-                return 0
+            rc = L.help_at(argv, HELP, out, 'ext')      # "help" in aos-spec/base/call
+            if rc is not None:
+                return rc
             if len(argv) == 2 and argv[0] in ('add', 'rm'):
                 rc, text = (self.add if argv[0] == 'add' else self.rm)(argv[1])
                 out.write(L.err_text(text) if rc else text + '\n')

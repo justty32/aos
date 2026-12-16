@@ -24,7 +24,7 @@ class CallsMixin:
                  'wca ... (a wca) | help')
         if not argv:
             raise L.UsageError(usage)
-        rc = self.help_check(argv, out)      # "help" in aos-spec/base/call: help at each level, an unknown word is 2
+        rc = self.help_check(argv, out, lambda a: self.handle1(a, stdin, out))      # "help" in aos-spec/base/call
         if rc is not None:
             return rc
         head, rest = argv[0], argv[1:]

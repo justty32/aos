@@ -16,7 +16,7 @@ import aoslib as L
 from aosmt import obj_of_self
 import proclib as P
 import wcconf
-from wcbase import FEATURES, HELP, OPTIONAL, Bad
+from wcbase import FEATURES, OPTIONAL, Bad, help_rows
 from wcsession import SessionMixin
 from wcsend import SendMixin
 from wcpage import PageMixin
@@ -49,12 +49,14 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
             return P.reply(out, 2, self.fail_text(str(e)))
 
     def dom1(self, argv, stdin, out):
-        rows = [(w, t) for w, t in HELP if w not in OPTIONAL or OPTIONAL[w] in self.conf['features']]
+        rows = help_rows(self.conf['features'])
         if not argv:                                     # "Unknown calls" in aos-spec/proc: exit 2
             raise L.unknown_word('', rows, 'webchat')
         sub, rest = argv[0], argv[1:]
-        if sub == L.HELP:                                # "help" in aos-spec/base/call
-            return L.answer_help(argv, rows, out, 'webchat')
+        is_level = ('hook',).__contains__                # "help" in aos-spec/base/call: help <word>, <action> help
+        rc = L.help_at(argv, rows, out, 'webchat', lambda a: self.dom1(a, stdin, out), is_level)
+        if rc is not None:
+            return rc
         if sub in OPTIONAL:                              # "Optional items" in spec webchat/optional: not had -> 2
             self.feature(OPTIONAL[sub], sub)
         if sub == 'send':
@@ -166,6 +168,9 @@ def main(argv):
     os.environ.pop('AOS_OBJ', None)
     os.environ.pop('AOS_OP', None)
     root = os.environ.get(P.PROC_ENV, '')
+    if argv == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
+        sys.stdout.write(L.help_text([L.source_row('webchat')]))
+        return 0
     if argv or not root.startswith('/'):
         sys.stdout.write(L.err_text(f'webchat: run me as the .exec of a source folder S (S/webchat/conf.json holds the '
                                     f'settings) by kernel exec S: no argv, {P.PROC_ENV}=<the proc\'s root>; then call '

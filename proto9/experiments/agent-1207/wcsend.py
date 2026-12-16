@@ -8,7 +8,7 @@ import json, time
 
 import aoslib as L
 import proclib as P
-from wcbase import SEND_HELP, Bad, OVER, REMOVING, chars, parse_flags
+from wcbase import Bad, OVER, REMOVING, chars, parse_flags
 from wcpage import Job
 
 FLAGS = ('--session', '--new', '--throwaway', '--keep', '-t', '--timeout', '--from', '-j', '--model', '--effort')
@@ -17,11 +17,8 @@ FLAGS = ('--session', '--new', '--throwaway', '--keep', '-t', '--timeout', '--fr
 class SendMixin:
     def c_send(self, argv, stdin, out):
         t0 = time.time()
-        if argv[:1] == [L.HELP]:      # "help" in aos-spec/base/call; the text "help" goes on stdin or after --
-            rows = [(w, t) for w, t in SEND_HELP if w not in ('--model', '--effort') or w[2:] in self.conf['features']]
-            return L.answer_help(argv, rows, out, 'webchat send')
         got, words = parse_flags(argv, FLAGS)
-        start = len(argv) - len(words)      # where the words begin; argv[0] is no help here, so start is 1 or more
+        start = len(argv) - len(words)      # where the words begin; "send help" was answered before (webchat dom1), so start is 1 or more
         if words[:1] == [L.HELP] and argv[start - 1] != '--':
             raise Bad('help goes right after send, alone; to send the text "help", give it on stdin or after --')
         hows = [h for h in ('session', 'new', 'throwaway') if h in got]

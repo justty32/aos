@@ -25,12 +25,28 @@ USAGE = ('usage: AOS_PROC_SELF=<absolute proc root> S   (no argv: what kernel ex
          '       S agent llm | system | tools ls [-j] | tools get <name> | hook ls [-a] | hook <event> ls\n')
 
 SRC_WORDS = {(): [('agent', 'the defaults of this agent source, read-only; agent ask runs it once')],
-             ('agent',): [('ask', 'ask <words>: start it once, give it the message, print the answer, end it'),
+             ('agent',): [('ask [--queue] [--from <abs>] [--image <abs>]... [-t S] [-k] [text...]',
+                           'start it once, give it the message (the words, or stdin), print the answer, end it'),
                           ('llm', 'the default model command'), ('system', 'the default system text'),
                           ('tools', 'the default tools: tools ls [-j], tools get <name>'),
                           ('hook', 'the default hooks: hook ls [-a], hook <event> ls')],
-             ('agent', 'tools'): [('ls', 'ls [-j]: the default tools, one a line'), ('get', 'get <name>: one default tool')],
-             ('agent', 'hook'): [('ls', 'ls [-a]: each event and how many hooks it has; -a every hook')]}
+             ('agent', 'tools'): [('ls [-j]', 'the default tools, one a line'), ('get <name>', 'one default tool')],
+             ('agent', 'hook'): [('ls [-a]', 'each event and how many hooks it has; -a every hook'),
+                                 ('<event> ls', 'the default hooks of one event')]}
+
+
+def src_help(argv):
+    """"help" in aos-spec/base/call at a level of S: "help [word...]" or "<action> help" -> its exit code (the lines on
+    stdout), None for any other call; a word a level does not know raises UsageError (exit 2)."""
+    for k in range(len(argv)):
+        lv = tuple(argv[:k])
+        if lv not in SRC_WORDS:
+            return None
+        rc = L.help_at(argv[k:], SRC_WORDS[lv], sys.stdout, ' '.join(lv), lambda a, lv=lv: src_help(list(lv) + a),
+                       lambda w, lv=lv: lv + (w,) in SRC_WORDS)
+        if rc is not None:
+            return rc
+    return None
 
 
 def warn(d):
@@ -53,9 +69,9 @@ def main(argv):
             sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
             sys.stdout.flush()
             return 1
-    if argv[-1:] == [L.HELP] and tuple(argv[:-1]) in SRC_WORDS:      # "help" in aos-spec/base/call
-        sys.stdout.write(L.help_text(SRC_WORDS[tuple(argv[:-1])]))
-        return 0
+    rc = src_help(argv)      # "help" in aos-spec/base/call: a folder run with only help prints and does nothing
+    if rc is not None:
+        return rc
     if argv[:1] != ['agent'] or len(argv) < 2:
         sys.stdout.write(L.err_text(USAGE))
         return 2

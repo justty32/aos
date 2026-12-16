@@ -28,3 +28,4 @@
 | [help-plan-1216](help-plan-1216/README.md) | 通用 help：aos help <物件> [字…]，看一次兩邊都問、help 後接字深看；使用者已裁、規範與程式在做 |
 | [help-spec-1216](help-spec-1216/README.md) | 通用 help 進規範：base/cmd/help.md、base/call-help.md；動作後 help 說明動作、不縮排、多為建議 |
 | [cost-decl-1216](cost-decl-1216/README.md) | X/.cost 自己宣稱的成本：aos cost X [字…]，檔與程式都收，沒宣稱回 1；已裁、待寫進規範 |
+| [impl-help-1216](impl-help-1216/README.md) | aos help 的程式：看一次兩邊都問、各級 help 往下走、動作後 help 講動作、被跑的夾只印 |

@@ -2,7 +2,7 @@
 # eca-attach: X/eca/.exec of an eca agent, run on the caller's side by `aos exec X eca <words>` ("open -a" in aos-spec/agent/eca).
 # open -a [--wait [S]] (or --attach) opens the agent's screen (the request "eca open") and puts this terminal on it
 # (ecalib.attach): the agent behind the socket has no terminal, so attaching is the caller's ("Words that need the caller's
-# side" in aos-spec/base/call). Any other words need nothing here: they go on unchanged as the request "eca <words>" to X,
+# side" in aos-spec/base/call); help, help open and open help say so (nothing done). Any other words need nothing here: they go on unchanged as the request "eca <words>" to X,
 # so `aos exec X eca <words>` gives what `aos req X eca <words>` gives ("The bundled program is a wrapper" in aos-spec/base/req).
 import os, sys
 
@@ -22,8 +22,23 @@ def find_x():
     return root
 
 
+# "help" in aos-spec/base/call: the attached program answers help with only the words it does here, on the caller's side
+ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
+
+
 def main(argv):
     X = find_x()
+    if argv[:1] == [L.HELP] and argv[1:] not in ([], ['open']):      # another word's help is the request's, not ours
+        print(f'eca help {" ".join(argv[1:])}: this program does only open -a here (nothing done); the other eca words '
+              f'are requests: aos req {X} eca help {" ".join(argv[1:])}')
+        return 2
+    try:
+        rc = L.help_at(argv, ROWS, sys.stdout, 'eca')
+    except L.UsageError as e:      # open help <more>: the word help goes alone
+        print(f'error: {e}')
+        return 2
+    if rc is not None:
+        return rc
     try:
         import agenteca      # open -a with --wait [S], passed on to eca open
         att, wait = agenteca.open_args(argv[1:]) if argv[:1] == ['open'] else (False, None)

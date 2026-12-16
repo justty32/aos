@@ -32,12 +32,14 @@ class HookMixin:
         P.write_file(self.hpath, json.dumps(self.hooks, ensure_ascii=False))
 
     def h_hook(self, argv, out):
-        rows = [('ls', 'list the hooks (-a: of every event, empty ones too)')] + \
-            [(ev, f'the hooks run on {ev}') for ev in self.hevents] + [(L.HELP, 'what this level accepts')]
+        rows = [('ls [-a]', 'list the hooks (-a: of every event, empty ones too)')] + \
+            [(ev, f'the hooks run on {ev}') for ev in self.hevents] + [L.HELP_ROW]
         if not argv:
             raise L.unknown_word('', rows, f'{self.hdomain} hook')
-        if argv[0] == L.HELP:      # "help" in aos-spec/base/call
-            return L.answer_help(argv, rows, out, f'{self.hdomain} hook')
+        rc = L.help_at(argv, rows, out, f'{self.hdomain} hook', lambda a: self.h_hook(a, out),
+                       self.hevents.__contains__)      # "help" in aos-spec/base/call: an event is a level, help <event> goes down
+        if rc is not None:
+            return rc
         if argv[0] == 'ls':
             p = L.AP(f'{self.hdomain} hook ls')
             p.add_argument('-a', '--all', action='store_true')
@@ -50,13 +52,14 @@ class HookMixin:
             return P.reply(out, 2, self.fail_text(f'bad event id "{ev}": only letters, digits, _ and - (hook rule 3)'))
         if ev not in self.hevents:          # only the events it names: a word this level does not know (exit 2)
             raise L.unknown_word(ev, rows, f'{self.hdomain} hook')
-        ev_rows = [('add', f'run a program on {ev} ([-b] [-t S] [--name N] <target>)'), ('rm', 'take a hook off by its name'),
-                   ('ls', f'list the hooks on {ev}'), (L.HELP, 'what this level accepts')]
+        ev_rows = [('add [-b] [-t S] [--name N] <target>', f'run a program on {ev}'), ('rm <name>', 'take a hook off by its name'),
+                   ('ls', f'list the hooks on {ev}'), L.HELP_ROW]
         if not rest:
             raise L.unknown_word('', ev_rows, f'{self.hdomain} hook {ev}')
+        rc = L.help_at(rest, ev_rows, out, f'{self.hdomain} hook {ev}')
+        if rc is not None:
+            return rc
         sub, rest = rest[0], rest[1:]
-        if sub == L.HELP:
-            return L.answer_help([sub] + rest, ev_rows, out, f'{self.hdomain} hook {ev}')
         if sub == 'ls' and not rest:
             with self.cv:
                 out.write(hook_lines(self.hooks, event=ev))

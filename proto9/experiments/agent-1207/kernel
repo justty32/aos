@@ -21,6 +21,11 @@ import extdom
 SELF = os.environ.get('AOS_PROC_SELF', '')
 as_source = os.path.basename(sys.argv[0]) == '.exec'      # run as S/.exec (a source folder): only what kernel exec does
 LOGNAME = None      # kernel rule 38: the top kernel's --log <name> (before K, so "<home>/bin/kernel ... K" ends with K)
+if sys.argv[1:] == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
+    sys.stdout.write(L.help_text([L.source_row('kernel')] if as_source else [
+        ('kernel [--log <name>] K', 'serve the folder K (made if missing) as a top kernel; --log: one file name in K'),
+        ('AOS_PROC_SELF=<absolute root> kernel', 'no words: what kernel exec runs, a kernel under a kernel')]))
+    sys.exit(0)
 if len(sys.argv) == 1 and SELF.startswith('/'):
     K, started = os.path.normpath(SELF), True
 elif len(sys.argv) in (2, 4) and not as_source and (len(sys.argv) == 2 or sys.argv[1] == '--log'):
@@ -67,9 +72,9 @@ except kernreg.Unreadable as e:      # changed since check() a moment ago: said 
     L.logline('kernel', f'error: {e}: not started, the file is left as it is')
     sys.exit(1)
 STATE = os.path.join(K, 'state')
-TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext', 'what this kernel carries (only kernel)'),
+TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext ls', 'what this kernel carries (only kernel)'),
             ('state', 'this proc\'s state'), ('status', 'the same as state'), ('log', 'the last lines of its log'),
-            ('ctl', 'ctl stop: stop this kernel; the procs it runs are put to sleep'), (L.HELP, 'what this level accepts')]
+            ('ctl stop', 'stop this kernel; the procs it runs are put to sleep'), L.HELP_ROW]
 KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'eca'))     # K ext: the domains on K (12-09 paragraphs 313, 314)
 KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel (ext-common rule 4)
 
@@ -87,6 +92,9 @@ done = threading.Event()
 def top(argv, stdin, out):
     """K/.sock: "kernel ..." goes to the kernel; the top kernel is a proc nobody started, so it also answers the proc calls
     it can (proc rules 1, 2, 4, 16): state (= status), log, ctl stop. Anything else: 2, nothing done (proc rule 6)."""
+    rc = L.help_at(argv, TOP_HELP, out, '', lambda a: top(a, stdin, out), ('kernel', 'ext').__contains__)
+    if rc is not None:      # "help" in aos-spec/base/call: help <word> goes down, <action> help explains it
+        return rc
     if argv[:1] == ['kernel']:
         return k.cmd(argv[1:], stdin, out)
     if argv[:1] == ['ext']:
@@ -108,8 +116,6 @@ def top(argv, stdin, out):
         return 0
     if argv[:1] == ['ctl']:
         raise L.UsageError(f'ctl {" ".join(argv[1:])}: the only ctl word here is "ctl stop" (nothing done)')
-    if argv[:1] == [L.HELP]:
-        return L.answer_help(argv, TOP_HELP, out)
     raise L.unknown_word(argv[0] if argv else '', TOP_HELP)     # "help" in aos-spec/base/call: exit 2
 
 

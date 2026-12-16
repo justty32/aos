@@ -2,6 +2,8 @@
 # limits and timeouts, the usage line and the words of help, Bad (a bad call, exit 2) and utc_day.
 import re, time
 
+from aoshelp import HELP_ROW
+
 FLAGS = {'--temperature': ('temperature', float), '--top-p': ('top_p', float), '--top-k': ('top_k', int),
          '--max-tokens': ('max_tokens', int), '--effort': ('effort', str)}      # llm kernel rule 3: the flags the spec names
 EVENTS = ['before_call']       # llm kernel rule 15: the only event; no emit
@@ -17,9 +19,13 @@ USAGE = ('usage: llm models | presets | status (= state) | call [<preset>] [--mo
          'hook <event> rm <name> | hook <event> ls')
 
 HELP = [('models', 'list the models'), ('presets', 'list the presets'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
-        ('state', 'the same as status'), ('call', 'send a conversation (JSON on stdin) to a model'),
-        ('queue', 'list the calls waiting and sending'), ('tokens', 'add up a day\'s tokens (--day YYYY-MM-DD)'),
-        ('hook', 'the programs run before a call'), ('help', 'what this level accepts')]      # "help" in aos-spec/base/call
+        ('state', 'the same as status'),
+        ('call [<preset>] [--model <name>] [flags...] [--from <name>]', 'send a conversation (JSON on stdin) to a model', [
+            ('<preset>', 'a preset name: its model and flags'), ('--model <name>', 'the model, by its name in llm models'),
+            ('flags', ' '.join(FLAGS) + ': passed to the model'), ('--from <name>', 'who calls (kept in the ledger)'),
+            ('stdin', 'the conversation, JSON')]),
+        ('queue', 'list the calls waiting and sending'), ('tokens [--day YYYY-MM-DD]', 'add up a day\'s tokens (UTC)'),
+        ('hook', 'the programs run before a call'), HELP_ROW]      # "help" in aos-spec/base/call
 
 
 class Bad(Exception):

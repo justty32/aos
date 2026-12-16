@@ -1,21 +1,34 @@
-# aoshelp.py: the answer to `help` at one level of a call, and the refusal of a word that level does not know.
-# "help" in aos-spec/base/call: exit 0, one line per word, "<word> TAB <one sentence>"; a word the level does not know:
-# exit 2, nothing done, stdout says what the level takes. A level writes its words once, as rows [(word, sentence)], and
-# uses both functions with them, so its help and its refusal never disagree. Exit codes: "Common exit codes" there.
+# aoshelp.py: the answer to `help` at one level of a call (the list, a walk down, an action explained) and the refusal of a word that level does not know.
+# "help" in aos-spec/base/call: exit 0, one line a word, "<usage> TAB <one sentence>" (the usage starts with the word).
+# "help <word>..." walks down from this level: a word that is a level asks that level's help, an action is explained
+# (its line, then a line for each flag or argument it has). "<action> help" alone explains the action too; to give the
+# word "help" itself to an action, put it on stdin or after -- (as "webchat send help"). A level writes its words once,
+# as rows [(usage, sentence[, details])], details being rows of the same kind, and uses these functions with them, so
+# its help and its refusal never disagree. Exit codes: "Common exit codes" there.
 from aosargs import UsageError
 
 HELP = 'help'
 OK, NOT_DONE, WRONG_CALL = 0, 1, 2      # "Common exit codes" in aos-spec/base/call
+HELP_ROW = ('help [WORD...]', 'what this level takes; words after help go down to that level, or explain that action')
+
+
+def word_of(row):
+    """The word a row is for: the first word of its usage."""
+    return row[0].split()[0]
 
 
 def help_text(rows):
-    """rows: [(word, sentence)] -> the lines of `help` ("word\\tsentence\\n" each; a TAB or newline in the sentence
-    becomes a blank, so each stays one line)."""
-    return ''.join(f'{w}\t{" ".join(s.split())}\n' for w, s in rows)
+    """rows -> the lines of `help` ("usage\\tsentence\\n" each; blanks, TABs and newlines inside become one blank, so each
+    stays one line of two fields)."""
+    return ''.join(f'{" ".join(r[0].split())}\t{" ".join(r[1].split())}\n' for r in rows)
+
+
+def find(rows, word):
+    return next((r for r in rows if word_of(r) == word), None)
 
 
 def words_of(rows):
-    return ', '.join(w for w, _ in rows)
+    return ', '.join(word_of(r) for r in rows)
 
 
 def unknown_word(word, rows, level=''):
@@ -26,11 +39,48 @@ def unknown_word(word, rows, level=''):
     return UsageError(f'{what.strip()} (nothing done). It takes: {words_of(rows)}; "{at}help" says what each does')
 
 
-def answer_help(argv, rows, out, level=''):
-    """argv starts with "help": write help_text(rows) to out and return 0; "help" with more words after it raises
-    UsageError (help takes no arguments: exit 2)."""
-    if argv[1:]:
-        at = f'{level} ' if level else ''
-        raise UsageError(f'{at}help takes no arguments (nothing done); call "{at}help" alone')
-    out.write(help_text(rows))
+def answer_help(argv, rows, out, level='', down=None, is_level=None):
+    """argv starts with "help". Alone: help_text(rows). "help <word> [more...]": a word is_level says is a level goes on
+    as down([word, "help", more...]) (the same call one level lower, so that level answers); an action word with
+    nothing after it is explained (its line, then its details); anything else raises UsageError (exit 2)."""
+    at = f'{level} ' if level else ''
+    if not argv[1:]:
+        out.write(help_text(rows))
+        return OK
+    w, more = argv[1], argv[2:]
+    if down is not None and is_level is not None and is_level(w):
+        return down([w, HELP] + more)
+    row = HELP_ROW if w == HELP else find(rows, w)
+    if row is None:
+        raise unknown_word(w, rows, level)
+    if more:
+        raise UsageError(f'{at}{w} is an action, with no words under it (nothing done); "{at}help {w}" explains it')
+    out.write(help_text([row]) + help_text(row[2] if len(row) > 2 else ()))
     return OK
+
+
+def action_help(argv, rows, out, level='', is_level=None):
+    """"<action> help" -> explain the action (as "help <action>"), 0; "<action> help <more>" raises UsageError (exit
+    2: the word help goes on stdin or after --); anything else -> None (the call goes on as usual)."""
+    if argv[1:2] != [HELP] or argv[0] == HELP or find(rows, argv[0]) is None or (is_level is not None and is_level(argv[0])):
+        return None
+    if argv[2:]:
+        at = f'{level} ' if level else ''
+        raise UsageError(f'{at}{argv[0]} help: help goes right after {argv[0]}, alone (nothing done); to give the word '
+                         f'"help" itself, put it on stdin or after --')
+    return answer_help([HELP, argv[0]], rows, out, level)
+
+
+def help_at(argv, rows, out, level='', down=None, is_level=None):
+    """The two ways help is asked at a level, in one call: "help ..." (answer_help) or "<action> help" (action_help).
+    -> the exit code when it was one of them, None when the call goes on as usual."""
+    if argv[:1] == [HELP]:
+        return answer_help(argv, rows, out, level, down, is_level)
+    return action_help(argv, rows, out, level, is_level) if argv else None
+
+
+def source_row(domain):
+    """The one line a source folder's .exec that takes no words prints for the single word help (a folder that is run
+    and given only "help" says what it takes and does nothing; aos-spec/base/call "help")."""
+    return ('(no words)', f'what kernel exec runs: aos req <a kernel> kernel exec <this folder>; then ask the proc: '
+                          f'aos help <its root> {domain}')

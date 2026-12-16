@@ -13,17 +13,23 @@ USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [
          'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
-HELP = [('exec', 'start a target as a new proc and print its proc id (--cwd, --name, --env, --log, --ns)'),
-        ('kill', 'stop a proc; it is kept, stopped'),
-        ('add', 'take in a running thing that accepts requests as a proc'),
-        ('rm', 'take a proc out of the list (--kill: stop it and delete its instance)'),
-        ('ls', 'list the procs, one per line (-l: id, state, target; -j: one JSON object each)'),
-        ('start', 'start a stopped or sleeping proc again on its instance'),
-        ('sleep', 'stop a proc and record it sleeping, to be woken when the kernel starts again'),
-        ('wake', 'start a sleeping proc again'),
-        ('procs', 'send the words after <proc id> to that proc as a request'),
-        ('rename', 'give a stopped or sleeping proc a new proc id'),
-        (L.HELP, 'what this level accepts')]
+HELP = [('exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target>',
+         'start a target as a new proc and print its proc id', [
+             ('--cwd <abs>', 'the folder it works in'), ('--name <id>', 'its proc id (else one is made from the target)'),
+             ('--env NAME=VALUE', 'one more environment variable; can be given again'),
+             ('--log <name>', 'one file name in its instance: its stdout and stderr go there'),
+             ('--ns <list file>', 'what it may see and use (aos-spec/proc/ns); can be given again'),
+             ('<target>', 'an absolute path: a program, or a folder with an exec metatable (an agent source)')]),
+        ('kill <id>', 'stop a proc; it is kept, stopped'),
+        ('add <target>', 'take in a running thing that accepts requests as a proc'),
+        ('rm [--kill] <id>', 'take a proc out of the list (--kill: stop it and delete its instance)'),
+        ('ls [-l|-j] [-c <count> [-p <page>]]', 'list the procs, one per line (-l: id, state, target; -j: one JSON object each)'),
+        ('start <id>', 'start a stopped or sleeping proc again on its instance'),
+        ('sleep <id>', 'stop a proc and record it sleeping, to be woken when the kernel starts again'),
+        ('wake <id>', 'start a sleeping proc again'),
+        ('procs <id> <argv...>', 'send the words after <proc id> to that proc as a request'),
+        ('rename <id> <new id>', 'give a stopped or sleeping proc a new proc id'),
+        L.HELP_ROW]
 
 
 def positive(flag, v):
@@ -73,8 +79,9 @@ class KernelCalls:
         if not argv:
             raise L.unknown_word('', HELP, 'kernel')
         sub, rest = argv[0], argv[1:]
-        if sub == L.HELP:
-            return L.answer_help(argv, HELP, out, 'kernel')
+        rc = L.help_at(argv, HELP, out, 'kernel')      # "help" in aos-spec/base/call
+        if rc is not None:
+            return rc
         if sub == 'exec':
             return kernexec.c_exec(self, rest, out)
         if sub in ('start', 'wake', 'sleep', 'kill'):
