@@ -14,7 +14,7 @@ exec 起的 proc 停了之後還留著，可以 `start` 再起。kernel 自己�
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | 在哪收請求、`exec`、`kill`、`AOS_KERNEL`、共通的規矩、`add`、`rm`、`ls`、`procs`、本體放哪 |
+| 主線 | [main.md](main.md) | 在哪收請求、`exec`（含 target 一起來就結束）、`kill`、`AOS_KERNEL`、共通的規矩、`add`、`rm`、`ls`、`procs`、本體放哪 |
 | 主線 | [main-restart.md](main-restart.md) | 停了再起：停了之後留著什麼、狀態、`ls -l`、`start`、`sleep`、`wake`、kernel 停時與再起時、proc 結束時收拾、kernel 底下的 kernel |
 | 細項 | [main-detail.md](main-detail.md) | 主線兩個檔幾條的邊角 |
 | 支線 | [exec.md](exec.md) | exec 的旗標：`--cwd`、`--name`、`--env` |

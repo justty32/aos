@@ -39,8 +39,6 @@ kernel 自己的 log 預設不寫。kernel 要記就往自己的 stderr 印，�
 - 被別人 `exec` 起的：照那一方給的 `--log`；沒給就是 `/dev/null`。
 - 最上層的 kernel（沒有人起它的）：用 `kernel --log <名字> X` 起來時，才自己把 stdout、stderr 接到 `X/<名字>`；沒帶就接到 `/dev/null`。
 
-最上層的 kernel 也是一隻 proc，答 aos規範/proc 的必答呼叫：`ctl stop`、`state`（`status`）、`log`。
-
 ## 細項
 
 ### log 預設不寫

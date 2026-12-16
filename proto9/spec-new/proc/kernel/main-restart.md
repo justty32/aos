@@ -90,7 +90,7 @@ kernel 自己沒來得及收就死了：它起的 proc 留下的照舊留著。k
 
 kernel 自己也可以被另一個 kernel 用 exec 起，成為它底下的一隻 proc：照「exec」，不帶 argv，以 `AOS_PROC_SELF` 為自己的根基。
 
-- 它照 aos規範/proc 答必答的呼叫：`ctl stop`、`state`、`log`。最上層的 kernel 也一樣。
+- 它照 aos規範/proc 答必答的呼叫：`ctl stop`、`state`（`status`）、`log`。最上層的 kernel 也一樣。
 - 它起的 proc 拿到的 `AOS_KERNEL` 是它自己的根基。
 - 被上一層 `kill`、`sleep`，或自己 `ctl stop`，就是「kernel 停時」：還在跑的先收掉、記 `sleeping`，再結束。
 - 被上一層 `start`、`wake`，就是「kernel 再起時」：叫醒記 `sleeping` 的，一層層往下。
