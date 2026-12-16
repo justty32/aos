@@ -10,20 +10,6 @@
     "since": "YYYY-MM-DD；11-18 從 SESSION-LOG.md 搬來的條目取的是那一行最後改寫的日子（git blame），不是事情開始的日子"
   },
   "open": {
-    "workspace-stack-alloc": {
-      "title": "家機舊檔清理：等使用者點頭（_stack 那串的其餘部分 11-23 已結）",
-      "status": "等使用者",
-      "flow": "",
-      "what": "12-12 家機實查（du、ls）：搬家退路 `~/aos-home.old-1122/` 與 `~/aos-home` 都已不在；`~/.aos/scratch` 414M（12-12 08:05 清過，不再是 9.1G）；還剩 `~/.claude/projects` 3.0G、`~/.cache/aos-*` 六夾（`aos-commit-queue` 是 commit-request 在用，不算，其餘五夾）、`~/.stack` 20K（只剩 11-10 的舊信箱）。刪不刪等使用者本人說（刪檔要他說）；判準照公司那台 11-25 那次（見 next）。來歷：_stack 那串的線 6～9 與題 4 11-22～11-23 已結，換機那套 11-23 退場（線 dot-stack-1123、rm-stack-commit-1123）；home-cleanup 使用者 11-18 晚選「先不清」，`~/.aos/scratch` 用完怎麼收他 11-15 說之後自己定。",
-      "next": "使用者 11-25 早（逐字）「一、可以，都可以動手」→ 公司這台 11-25 已清：~/.aos/scratch 刪完成的五夾（ok-fsmwrap、switch-1124、tri-split-1124、tri-split-1124b、eca-aos-kb-1123；正在用的 core／kb／templates 三夾留著），2.8G→1.7G；~/.claude/projects 刪 35 個指向已不存在測試路徑的夾（/mnt/c 與 repo-aos 等真專案留著），1.2G→1.1G；~/.cache/aos-commit-queue 是 commit-request 在用，不刪；~/.stack、~/aos-home.old-1122 這台本來就沒有。家機那份（9.1G 那批與 aos-home.old-1122）等家機時照同一判準清。",
-      "see": [
-        "[_stack 規劃](../thinking/2026-11/22/工作區與stack-1122/02-規劃.md)",
-        "[每台設定說明書](workflows/dev-env/03-換機.md)",
-        "[留底 38](../thinking/2026-11/17/session-log-瘦身留底/04-第35到38條.md#t38)",
-        "[progress 整理-1122](../thinking/2026-11/22/progress整理-1122/README.md)"
-      ],
-      "since": "2026-11-18"
-    },
     "arknights-kb": {
       "title": "arknights-kb",
       "status": "凍結",
@@ -82,29 +68,6 @@
         "[34 第五回](ws/cmain/p9-wca-1214/34-真頁面第五回.md)"
       ],
       "since": "2026-12-15"
-    },
-    "eca-usage-install": {
-      "title": "量額度工具 eca-usage 還沒裝進活樹的 home",
-      "status": "等使用者",
-      "flow": "",
-      "what": "12-16：公司那台換成 ~/aos/home，bin/ 也沒有它。eca-usage（對一個閒著的 Claude Code eca 畫面送 /usage、印一行 JSON 的已用百分比）12-12 10:45 交了、真機驗過；12-12 管家實查 ~/aos9/home 的 bin/ 沒有它（12-15 公司這台換版後的 bin/ 也沒有），現在要從 repo 的 proto9/experiments/agent-1207/eca-usage 帶 AOS_HOME=~/aos9/home 跑。裝新版要 aos-shutdown／aos-boot 重起，等他說。",
-      "next": "",
-      "see": [
-        "[eca-aos 筆記](ws/eca-aos/notes.md)",
-        "[手冊第 4 節](company/README.md)"
-      ],
-      "since": "2026-12-12"
-    },
-    "clear-session-id-check": {
-      "title": "/clear 之後 eca 的 session id 寫回：真機還沒驗",
-      "status": "等使用者",
-      "flow": "",
-      "what": "437a49fbb 讓 eca-a2a-hook 在 SessionStart 把 Claude Code 當下的 session id 寫回 X/eca/session.json，已裝進 home-20261212b；壓縮（不換 id）那條 12-12 10:04 看過對。換 id 的 /clear 那條要等他下次在 eca 畫面裡 /clear，之後看 session.json 是不是新 id、重起後 --resume 接不接得回。不追問，碰到再看。",
-      "next": "",
-      "see": [
-        "[eca-aos 筆記](ws/eca-aos/notes.md)"
-      ],
-      "since": "2026-12-12"
     },
     "p9-talk-later": {
       "title": "他說「先記下來」、還沒談的規範題（不追問）",

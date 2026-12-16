@@ -159,7 +159,7 @@ for s in eca-claude; do
 done
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm; do
+for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage; do
   ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
 done
 ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
