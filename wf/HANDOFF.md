@@ -12,21 +12,20 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 晚 21:45（家機）——`main` compact 前交接
+## 2026-12-16 晚 22:50（家機）——`main` 睡前重裝前交接
 
-寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟使用者交流，內容派子 agent；子 agent 不交件，我用 `commit-request` 交（共用索引檔 `thinking/2026-12/README.md` 只能走 `--ops-file` 的 month_bump／month_set）。
+寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟使用者交流，內容派子 agent；子 agent 不交件，我用 `commit-request` 交（共用索引檔 `thinking/2026-12/README.md` 只走 op）。
 
-**授權**：在家 23:00 push（今晚還沒推，origin 之後已有 6 個以上 commit），其他時間推先問；只 main、不 force。往 `$AOS_HOME` 加東西要他確認。刪檔要他說——今晚他說「該刪的都刪」：`~/.aos` 已整個刪掉（以後暫存只放 session scratchpad）。fable 用量不用省（他有 reset 機會）。
+**授權**：在家 23:00 push（今晚 22:55 前推，因為重裝會先斷掉 main），其他時間推先問；只 main、不 force。往 `$AOS_HOME` 加東西要他確認。刪檔要他說。fable 用量不用省。
 
-**今晚交的（都已 commit）**：a4dd66b6d hook 搬到 proc/hook＋Argon 尾巴；8e6449a1a 文件對上現況；d13f46e2c install 帶 eca-usage、結三條 progress；0e13bd088 agent 入門指南（系統提示、doc/agent.md 地圖、規範「怎麼讀」、三份 impl.md）＋讀檔工具認 `$AOS_HOME`／`$AOS_AGENT_SELF`／`$AOS_KERNEL`；22f359ed0 七題照推薦（ext 四鍵、kill 對 add 的不記狀態、aosmt 物件 meta 與 `$AOS_HOME/`、aos misuse、which.md、iface .aosmi）；2d966d1c1 新條 `base/req/later.md`「之後要跑的程式」（原「登記的一行」，程式 12 處落差在 thinking/2026-12/16/later-1216）。家機活樹：補了 `bin/eca-usage`；argon 掛在 repo-aos 底下，原始碼夾 `~/repo/aos-private/argon`（新開的本機 git repo，沒有遠端）；`/clear` 寫回 session id 驗過、通過。活樹其餘仍是舊版，重裝等他說。
+**今晚 compact 後交的**：2d94aa732 llm 第一步程式（aoslater 換字、`$AOS_LLM_KERNEL` 相對路徑算叫不起來、切不成字留原因、`llm set` 只查 target、src/fsm-text、`llm models` 四欄）；11689536f 規範 agent/hook.md 的 done 四鍵、structure.md 寫明頂層 readme 可有「怎麼讀」；fd355c5a8 二乙（litellm 拆成 openai-text／openai-image、oaicli／oaimedia、金鑰旗標與遮蔽、2 與 5 原樣轉回、compact 認新名）＋空的 agent/llm 算叫不起來＋defs/fsm 系統提示連 system-noshell＋doc/agent.md 拆成 agent.md／agent-tree.md；最後一筆是 doc-drift 五題照推薦（code map 整條拿掉、規矩卡 12 KB、審查只留一句、不在時記 progress、LICENSE-docs 與「量額度時」）。
 
-**還在跑（compact 後會收到通知）**
-- fable 改 llm 規範（審過、必修一處＋七條建議＋他三題的答案：通用格式名 OK、not kept 那樣分 OK、`$AOS_LLM_KERNEL` 相對路徑算叫不起來）。改完 → 交件（兩棵樹 llm/、agent/image/ 新子領域、agent/image.md 刪掉等）。
-- opus 審 llm 第一步的程式（aoslater.py、agentsrc／agentcalls／agentext／agentround／agentcompact／agenthelp、llm-kernel 四欄與 -j、install 的 mkfsm→src/fsm-text）。審過 → 修必修 → 交件；`$AOS_LLM_KERNEL` 相對路徑要擋（他裁的）；`llm set` 檢查範圍照規範只查 target 還是整行，看審查。
-- llm 介面接著的步：二乙（直連改名 openai-text 拆開、後面回的 2 原樣轉回）→ 三（擴充 image）→ 四、五（生圖）；程式清單在 scratchpad `llm-spec-1216.md`、計畫在 `llm-iface-1216.md`（scratchpad 會清，要用先搬進 thinking）。
+**睡前重裝**：他在另一個終端機分頁跑 `bash /tmp/claude-1000/s/791820443842/scratchpad/reinstall-1216.sh`（停樹→搬開舊 home 到 scratchpad→裝 HEAD→起→驗→換 main 與 argon 的系統提示成新出廠版，argon 原始碼夾 `~/repo/aos-private/argon` 那份一起換）。停樹時 main 的 Claude Code 會被關掉；接回用 `aos exec ~/aos/run/kernel/procs/repo-aos/kernel/procs/main/eca open -a`，再在畫面裡打一次 `/compact` 讓新系統提示生效（Claude Code 續接時沿用舊提示；argon 的 agy 對話腳本會搬開 session.json 讓它開新的），最後 `aos-mount`。session id 在 run 的 `eca/session.json`，重裝不碰。舊 home 備份在 scratchpad（tmpfs，重開機就沒；真要退回從 git 重裝 4207ebb）。計畫全文 scratchpad `reinstall-plan.md`。接回後先驗：MCP（叫一次 `now`）、系統提示是不是新的。
 
-**他今晚定的**：裝和更新晚點談，版本以後走 git release；experiments 轉正、wca 等明天；公開／私有 repo 等之後；llm：看圖做成擴充 image、生圖檔名 image-gen.md、其餘照推薦；七題全照推薦、讀檔工具多認兩個變數、write_file 跟著換但只准寫 cwd。
+**他今晚定的**：環境變數和相對路徑哪個方便用哪個、沒有先後；空的 agent/llm 算叫不起來；done 事件四鍵寫進規範；文件類照推薦；wca 不換 system-noshell（它沒有讀檔工具），明天 wca 一起看；main、argon 系統提示換新。
 
-**等他的**：doc-drift 五題（code-map 那條鏈、8 KB 門檻、persist 審查流程、「只記進度」那句、LICENSE-docs 與規矩卡 eca-usage 例外）；agent 指南兩題（structure.md 要不要寫明頂層 readme 可多一節「怎麼讀」、defs/fsm 與 wca 的 system 要不要換成 system-noshell）；`install/agent.md` 只剩 4 bytes。
+**明天**：later.md 的 12 處程式落差（thinking/2026-12/16/later-1216）；experiments 轉正；wca（含它的系統提示與工具）；llm 第三步（擴充 image）→ 四、五（生圖），清單 thinking/2026-12/16/llm-iface-1216/02。
 
-**學到的**：這個殼裡 `aos`、`aos-boot` 是 alias 到活樹的 bin，子 agent 測試要用完整路徑；`aos-comp-wsl` 在 GitHub 上是空的；共用索引檔 commit-request 不收檔、只收 op。
+**記著沒做的**：`agent hook llm add '$AOS_HOME/…'` 被當相對路徑拒（later-1216 那批）；程式有、規範沒寫的：事件帶 `"event"`、llm_failed 的 reason／sec／timeout、單次 ask 也發 done（沒實測）；install 拒非空目的夾時訊息尾多印「 2」；AGENTS.md、user.md 括號歷史瘦身另開一輪；extdom 停著手加又 rm 少記 ext-added；`aos stat` 不給路徑跟 which 不一致；argon 寄信與多輪沒測；llm_proxy 12-16 加了 gpt-6.3-astra（未實打，astra／sol 別名先指 6.2，實打步驟在 llm_proxy 的 wf/WAIT_USER.md），他說先記著——以後給 aos 的 llm kernel 登記真模型時用。
+
+**學到的**：這個殼裡 `aos`、`aos-boot` 是 alias 到活樹，子 agent 測試用完整路徑；zsh 裡 `$VAR` 裝的檔名清單不會分字，交件用 `$(…)` 直接展開；eca 停時會 kill 自己的 tmux，重裝不能在 main 裡跑。
