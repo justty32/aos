@@ -12,7 +12,7 @@ p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（F
 
 ```sh
 P=~/repo/aos/proto9/tool/p9ft
-$P/p9ft.sh up                        # 掛 ~/aos9/run/main 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
+$P/p9ft.sh up                        # 掛 ~/aos/run/root 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
 cd ~/.aos/scratch/p9ft/mnt/normals   # 照 kernel 一層層往下逛
 $P/p9ft.sh status                    # up / down，殘留的掛載也會說
 $P/p9ft.sh down                      # 卸掉

@@ -91,7 +91,7 @@ exit
 
 ```sh
 P=~/repo/aos/proto9/tool/p9ft
-$P/p9ft.sh up                        # 掛 ~/aos9/run/main 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
+$P/p9ft.sh up                        # 掛 ~/aos/run/root 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
 cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 規則當夾名，逗號寫法不用引號
 cd @real                             # 節點夾裡：@real 過去就是真的本體（在那寫就是真的寫）；@state 是唯讀副本
 $P/p9ft.sh down

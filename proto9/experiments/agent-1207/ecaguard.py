@@ -18,7 +18,7 @@ import ecastepsrun as R
 
 COMMAND_MAX = 65536               # a longer command is not read: unsure
 RULES = ('no-destroy-outside-scratch', 'no-heredoc-into-repo', 'no-bare-ls')
-SCRATCH = ['~/.aos/scratch/', '~/aos9/scratch/', '/tmp/', '$TMPDIR/']      # X/eca/guard/conf.json "scratch" overrides
+SCRATCH = ['~/.aos/scratch/', '/tmp/', '$TMPDIR/']                         # X/eca/guard/conf.json "scratch" overrides
 REPOS = ['~/repo/']                                                        # ... and "repos"
 ORDER = {'allow': 0, 'note': 1, 'unsure': 2, 'deny': 3}
 TMPRE = re.compile(r'^\$\{?TMPDIR\}?(/.*)$')

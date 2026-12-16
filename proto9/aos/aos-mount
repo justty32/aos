@@ -2,7 +2,7 @@
 # aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] <root> [<mount point>]`; the plan: thinking/2026-12/15/aos-mount施工-1215) -- checks the words (a --view name must be a node interface defined in AOS_IFACE_DEFS or $AOS_HOME/iface/: aosiface.py, home.md rule 16), starts the p9ft next to it (lib/p9ft/p9ft) in the background with a clean env, waits until it is mounted and prints the mount point. Not in any spec: a tool of this install, like aos-boot.
 """usage: aos-mount [--view <view>] <root> [<mount point>]
   Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
-    cd "$(aos-mount ~/aos9/run/root)"
+    cd "$(aos-mount ~/aos/run/root)"
   In it each proc is a folder (its child procs in it, flat: root-normal/aaa/bbb), with @state (a copy of its state
   file), .sock (its socket) and @real (the real place: what you write under @real is really written).
   <root>         a kernel root: a folder with kernel/ in it (a real folder, not a link). It need not be running; a

@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import ctl, fuselow, rules, tree
 
 USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P2,P3=X,..]... [--cache S] MOUNTPOINT
-  Mounts a read-only tree of the aos kernel K (default ~/aos9/run/main) on MOUNTPOINT (an empty folder) and serves it
+  Mounts a read-only tree of the aos kernel K (default ~/aos/run/root) on MOUNTPOINT (an empty folder) and serves it
   in the foreground until SIGTERM or Ctrl-C, then unmounts it.
   --have A,B     keep only the procs fitting every one of A, B (in every top folder)
   --nohave Q,K   leave out the procs fitting any one of Q, K (in every top folder)
@@ -62,7 +62,7 @@ def control(argv):
 def main(argv):
     if argv[:1] == ['--ctl']:
         return control(argv[1:])
-    root, views, rest, have, nohave, ttl = os.path.expanduser('~/aos9/run/main'), [], [], [], [], 1.0
+    root, views, rest, have, nohave, ttl = os.path.expanduser('~/aos/run/root'), [], [], [], [], 1.0
     it = iter(argv)
     for a in it:
         if a in ('-h', '--help'):
