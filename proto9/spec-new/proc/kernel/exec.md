@@ -26,6 +26,7 @@ Without `--name`, the kernel picks the proc id itself.
 
 - If the kernel's own env has the same name, use the given value.
 - Several may be given: `--env A=1 --env B=2`.
+- Reminder: the kernel does not expand `~`. A value that starts with `~/` or is just `~` is refused; for the home folder, write the expanded absolute path, for example `--env CLAUDE_CONFIG_DIR=$HOME/.claude`.
 - This set of env variables stays with the proc: `start`, `wake`, and waking when the kernel starts again all carry the same set. It cannot be changed after start.
 
 Without `--env`, nothing is added.
@@ -61,6 +62,7 @@ Form:
 - If the same name is given twice, use the later value.
 - `<name>` accepts only English letters, digits, and `_`; the first character cannot be a digit, and the name cannot be empty.
 - `<value>` is everything after the first `=`: it may be empty or contain more `=`, but cannot contain a newline.
+- `<value>` cannot start with `~/` or be just `~`: passed on as it is, the program that uses it takes it as a relative path, a `~` folder under the cwd.
 - For an `--env` argument that does not fit this form (including one with no `=`), return a non-zero exit code, explain in English on stdout, and start nothing.
 
 These names are not accepted; if one is given, return a non-zero exit code, explain in English on stdout, and start nothing:

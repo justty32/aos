@@ -27,6 +27,10 @@ def parse(pairs):
         if '\n' in value:
             return None, (f'kernel exec --env: the value of {name} has a line break (not taken; the value is not repeated '
                           'here); nothing was started')
+        if value == '~' or value.startswith('~/'):
+            return None, (f'kernel exec --env: the value of {name} starts with "~", which the kernel does not expand (a '
+                          'program would take it as a relative path under the cwd); give the absolute path, e.g. '
+                          '$HOME/...; nothing was started')
         env[name] = value
     return env, ''
 
