@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令怎麼照七個基礎操作轉派、怎麼只解釋不執行，與代發請求（在 req.md）、只打 `aos` 進的特殊模式（在 shell.md）。
+這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令有哪些子指令、自己印什麼、怎麼照七個基礎操作轉派；其他子指令切出去了：req.md、help.md、cost.md、which.md、shell.md。
 
 # base：aos 指令
 
@@ -26,7 +26,8 @@
 | `aos req X [argv…]` | 不是基礎操作：發請求，見 [req.md](req.md) 的「aos req」 |
 | `aos call X [argv…]` | 不是基礎操作：先看 X，再發請求或跑它，見 [req.md](req.md) 的「aos call」 |
 | `aos help [X [字…]]` | 不是基礎操作：說出 X 能叫什麼，見 [help.md](help.md) 的「aos help」 |
-| `aos which …` | 只解釋，不執行，見「aos which」 |
+| `aos cost X [字…]` | 不是基礎操作：印出 X 宣稱一次呼叫要花多少，見 [cost.md](cost.md) 的「aos cost」 |
+| `aos which …` | 只解釋，不執行，見 [which.md](which.md) 的「aos which」 |
 | `aos`（不帶參數） | 特殊模式，見 [shell.md](shell.md) 的「進出特殊模式」 |
 
 - 不認得的子指令：在 stderr 印用法，返回碼 2。
@@ -42,7 +43,7 @@
 |---|---|
 | 2 | 用法錯或被拒絕 |
 | 125、126、127 | 見「找與跑」「aos exec」、req.md 的「aos req」「aos call」，與 shell.md 的「進出特殊模式」 |
-| 1 | 沒料到的錯；`aos which` 的 0 與 1 見「aos which」 |
+| 1 | 沒料到的錯；`aos which` 的 0 與 1 見 which.md 的「aos which」；`aos cost` 的 1 見 cost.md 的「aos cost 的返回碼」 |
 | 130 | Ctrl-C |
 | 其餘 | 被跑的程式或請求的返回碼 |
 
@@ -110,24 +111,3 @@ stat、ls、read、cat、remove、rm、create、touch、mkdir：不以 `-` 開�
 - X 是夾、找不到 exec 的 metatable，而 X 後面第一個字指到的 `X/<字>` 是夾、有 exec 的 metatable：跑那一個，argv 是 `<字>` 後面的字（見 [call.md](../call.md) 的「要在叫的人這邊做的字」）。只看第一個字：`aos exec X a b` 不會去跑 `X/a/b`。
 - X 是可執行檔：跑它，把繼承來的 `AOS_OBJ`、`AOS_OP` 拿掉。
 - 跑起來的程式，stdin、stdout、stderr 直接接叫的人的，stderr 不混進 stdout（見主線「exec」）。
-
-## 只解釋不執行
-
-### aos which
-
-只解釋，不執行：不跑任何 metatable，也不發請求。
-
-#### 照操作字解釋
-
-`aos which <操作字> [參數…]`：參數跟真的要打的那一串一樣，例 `aos which rm X/a`。操作字收 stat、ls、read、cat、write、create、touch、mkdir、remove、rm、wstat、mv、exec。
-
-- 照「參數怎麼分」到「aos mv」同一套找法，每個路徑印一行。
-- 有 metatable 回 0，沒有回 1。好幾個路徑時，其中一個有就回 0。
-
-#### -a：列出找過的位置
-
-`aos which -a <操作字> [參數…]`：每個路徑照順序列出找過的每個位置。
-
-#### --any：這一夾有沒有
-
-`aos which --any <夾>`：七個操作任何一個在這個夾有 metatable（meta 指的也算）就回 0，否則回 1。不印東西。

@@ -1,10 +1,10 @@
-This file is the branch "Ways" of cost and limits: advice for any implementation, not rules; three ways to judge by cost (a limit table, a hook, a cost interface), where each cost is measured, limits on running things, rules that keep judging predictable and visible, and stacked levels.
+This file is the branch "Ways" of cost and limits: advice for any implementation, not rules; three ways to judge by cost (a limit table, a hook, a cost interface), using a declared cost, where each cost is measured, limits on running things, rules that keep judging predictable and visible, and stacked levels.
 
 # limit: ways
 
 ← [limit](readme.md)
 
-Reading, cost, the three kinds of readings, the manager, `limit`, `limits.json`: see main. hook, blocking hooks, "A hook cannot be called": see aos-spec/base/hook; kernel, `exec`, `start`, `wake`, `sleep`, `sleeping`: see aos-spec/proc/kernel; namespace, `mem`, `cpu`: see aos-spec/proc/ns. Everything in this file is advice. The standard implementation does not do all of it.
+Reading, cost, the three kinds of readings, the manager, `limit`, `limits.json`: see main. hook, blocking hooks, "A hook cannot be called": see aos-spec/base/hook; kernel, `exec`, `start`, `wake`, `sleep`, `sleeping`: see aos-spec/proc/kernel; namespace, `mem`, `cpu`: see aos-spec/proc/ns. `.cost`, "The cost table", "One cost", "A .cost program", "A declared cost is a claim": see aos-spec/base. Everything in this file is advice. The standard implementation does not do all of it.
 
 ## Three ways
 
@@ -24,7 +24,7 @@ A hook that cannot be called lets the call through (aos-spec/base/hook). So a ho
 
 ## A cost interface
 
-An object can report its own readings: it answers `cost` with one line of JSON on stdout, each key the name of a reading, each value the number so far.
+An object can report its own readings: it answers `readings` with one line of JSON on stdout, each key the name of a reading, each value the number so far.
 
 ```
 {"calls": 12, "in": 48000, "out": 3100}
@@ -33,6 +33,21 @@ An object can report its own readings: it answers `cost` with one line of JSON o
 - The cost between two moments is the difference of two answers. Numbers are subtracted; a reading that is not a number says how two of them differ.
 - Reported readings are not verified. A manager that needs a number it can rely on measures it itself.
 - A program can be attached as a reading: run without words, the last line of its stdout is one number. Costs nothing passes through (how long a text takes to read, the share of an account's quota used) come in this way.
+
+## Using a declared cost
+
+An object may declare what a call to it costs, in its `.cost`. A manager can read that before the call. It is a claim, so it is used beside the measured numbers, never in their place.
+
+| Use | How |
+|---|---|
+| Show it | `limit check` prints what the call declares next to how much is left |
+| A per-call reading | A declared number is known before the call, like the size of stdin. A limit on it blocks a call that is too big by its own claim |
+| Compare afterwards | When what was measured is far from what was declared, one line goes in the log |
+
+- The ledger holds only what was measured. A declared number is not counted as used, and a low claim does not loosen a limit on measured numbers.
+- A manager reads tables only. Running a `.cost` program would run someone else's program as the manager, and its answer can differ from one moment to the next.
+- From `[low, high]` the manager takes high. `null`, and a kind that is not written, give no number.
+- A limit on a declared number says what happens to a call that declares none.
 
 ## Where each cost is measured
 

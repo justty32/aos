@@ -18,7 +18,8 @@ aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是�
 | 支線 | [call.md](call.md) | 叫法：每次呼叫都寫成的那一個樣子（`aos req` 或 `aos exec`、物件、再來是字）、字的順序、要在叫的人這邊做的字、共用的動作字、共通的返回碼、不帶字叫的 |
 | 支線 | [call-help.md](call-help.md) | 從 call.md 切出來的 `help`：每一級都收 `help`、`help` 後面接字就往深處看、被跑的夾只收到 `help` 時只印、附的程式答什麼 |
 | 細項 | [call-detail.md](call-detail.md) | call.md 與 call-help.md 幾條的邊角：怎樣算收請求、只轉第一個字、檢查器的 `help`、`help` 印的那幾行、說明一個動作的那幾行 |
-| 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、先看再選的 `aos call`、說出能叫什麼的 `aos help`、只打 `aos` 進的特殊模式；它的細項也在夾裡 |
+| 支線 | [cost.md](cost.md) | 宣稱的成本：物件可以在 `.cost` 裡說叫它要花多少；是表或程式、一條成本怎麼寫、哪一條來答、答的那幾行、宣稱的成本只是一句話；細項在檔尾 |
+| 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、先看再選的 `aos call`、說出能叫什麼的 `aos help`、說出要花多少的 `aos cost`、只打 `aos` 進的特殊模式；它的細項也在夾裡 |
 | 子領域 | [iface/](iface/readme.md) | 介面通用規範，另一份規範 |
 | 子領域 | [req/](req/readme.md) | 請求規範，另一份規範 |
 | 子領域 | [ext/](ext/readme.md) | 擴充通用規範：跑著的東西每一級帶了哪些領域或擴充，怎麼看、帶上、拿掉 |

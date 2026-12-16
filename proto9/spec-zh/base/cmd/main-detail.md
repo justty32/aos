@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md、help.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md、help.md、which.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
 
 # base：aos 指令的細項
 

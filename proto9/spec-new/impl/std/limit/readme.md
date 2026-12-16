@@ -21,6 +21,6 @@ Costs in aos are more than memory and CPU: tokens, calls, space held, and asking
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | Cost is the difference of two readings, three kinds of readings, `limit`, `limits.json`, judging, blocked by a limit, a broken table; details at the end of the file |
-| Branch | [ways.md](ways.md) | Ways to do it (advice): a limit table, a hook, a cost interface; where each cost is measured; limits on running things; rules for judging; stacked levels |
+| Branch | [ways.md](ways.md) | Ways to do it (advice): a limit table, a hook, a cost interface; using a declared cost; where each cost is measured; limits on running things; rules for judging; stacked levels |
 
 Runnable files: none.

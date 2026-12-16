@@ -1,4 +1,4 @@
-This file covers the branch "the aos command" of the base spec: how the shipped `aos` command dispatches by the seven base operations and explains without executing, plus sending requests on behalf of the user (in req.md) and the special mode entered by typing just `aos` (in shell.md).
+This file covers the branch "the aos command" of the base spec: the subcommands of the shipped `aos` command, what it prints itself, and how it dispatches by the seven base operations; the other subcommands are split off: req.md, help.md, cost.md, which.md, shell.md.
 
 # base: the aos command
 
@@ -26,7 +26,8 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos req X [argv…]` | Not a base operation: sends a request; see "aos req" in [req.md](req.md) |
 | `aos call X [argv…]` | Not a base operation: looks at X, then sends a request or runs it; see "aos call" in [req.md](req.md) |
 | `aos help [X [words…]]` | Not a base operation: says what can be called on X; see "aos help" in [help.md](help.md) |
-| `aos which …` | Explains only, runs nothing; see "aos which" |
+| `aos cost X [words…]` | Not a base operation: prints what X declares a call costs; see "aos cost" in [cost.md](cost.md) |
+| `aos which …` | Explains only, runs nothing; see "aos which" in [which.md](which.md) |
 | `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [shell.md](shell.md) |
 
 - For an unknown subcommand, print usage on stderr and exit with code 2.
@@ -42,7 +43,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 |---|---|
 | 2 | Usage error or refusal |
 | 125, 126, 127 | See "Find and run", "aos exec", "aos req" and "aos call" in req.md, and "Entering and leaving special mode" in shell.md |
-| 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" |
+| 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" in which.md; for exit code 1 of `aos cost`, see "Exit codes of aos cost" in cost.md |
 | 130 | Ctrl-C |
 | Anything else | The exit code of the program that ran, or of the request |
 
@@ -110,24 +111,3 @@ The commands named are the unix ones; for a system without them, see details.
 - If X is a folder with no exec metatable, and the first word after X names a folder `X/<word>` that has one, run that one with the words after `<word>` as argv (see "Words that need the caller's side" in [call.md](../call.md)). Only the first word is looked at: `aos exec X a b` never runs `X/a/b`.
 - If X is an executable file, run it, removing the inherited `AOS_OBJ` and `AOS_OP`.
 - For the program being run, stdin, stdout, and stderr connect directly to the caller's; stderr is not mixed into stdout (see "exec" in main).
-
-## Explain only
-
-### aos which
-
-Explains only, runs nothing: it runs no metatable and sends no request.
-
-#### Explain by operation word
-
-`aos which <operation word> [arguments…]`: the arguments are the same as in the command you would actually run, for example `aos which rm X/a`. Accepted operation words: stat, ls, read, cat, write, create, touch, mkdir, remove, rm, wstat, mv, exec.
-
-- Uses the same lookup as "How arguments are split" through "aos mv", printing one line per path.
-- Returns 0 if there is a metatable, 1 if not. With several paths, returns 0 if any has one.
-
-#### -a: list the places tried
-
-`aos which -a <operation word> [arguments…]`: for each path, lists every place tried, in order.
-
-#### --any: does this folder have one
-
-`aos which --any <folder>`: returns 0 if this folder has a metatable for any of the seven operations (one the meta points to also counts), otherwise 1. Prints nothing.
