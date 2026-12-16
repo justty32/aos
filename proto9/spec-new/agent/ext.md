@@ -15,9 +15,9 @@ The agent hooks up `ext` per aos-spec/base/ext at two levels:
 
 ## What X's level can add and remove
 
-kernel can be added and removed while running; see askernel in aos-spec/proc/kernel.
+While running, it may add or remove whatever it chooses, for example kernel (see askernel in aos-spec/proc/kernel), eca, or wca. Only agent itself cannot be removed; return a non-zero exit code. agent is this instance.
 
-Neither agent itself nor a domain it has through its actual behavior can be removed; return a non-zero exit code. agent is this instance. Whether it has such a domain depends on its actual behavior (see "Objects have domains" in aos-spec/base); to make it no longer have that domain, change the llm.
+Adding and removing are its own declaration. Nobody checks whether that matches what it can actually do; whether to trust it is up to whoever reads it, and it bears the risk of what it cannot do (see "Objects have domains" in aos-spec/base).
 
 ## Extensions at the agent level
 

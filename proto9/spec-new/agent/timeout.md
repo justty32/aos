@@ -18,7 +18,7 @@ The limit on one model call (calling the llm in main) is 300 seconds by default.
 
 - The source folder can provide a value in `S/agent/llm-timeout`: one line containing seconds, found per the branch [source.md](source.md). Ignore an unreadable value and put a one-line warning in status.
 - Other specs can give their agents a different default.
-- A set value (`X agent llm timeout <seconds>` or one from the source) takes priority.
+- A set value (`X agent llm timeout <seconds>` or one from the source) takes priority over the default. If both exist, `X agent llm timeout` wins: the source gives the value at start, and the command overrides it.
 
 ## When the limit is hit
 

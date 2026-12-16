@@ -8,11 +8,12 @@
 
 ## 哪一隻是 wca
 
-一隻 agent 的 X 這一級帶 wca。是不是 wca 以實際為準，不是純看清單（見 aos規範/base/ext 的「清單是登記」）：llm 是 webchat 轉接、而且帶了擴充 llm-self 的 agent 就算 wca，原始碼夾最上層清單沒寫 wca 也算，起來後照實際登記。
+一隻 agent 的 X 這一級帶 wca。算不算 wca 由它自己宣告：清單寫了 wca 就算，沒寫就不算。不檢查 llm 是不是 webchat 轉接、有沒有帶擴充 llm-self；沒有的話 wca 的功能可能用不了，風險自己承擔（見 aos規範/agent 的「X 這一級能帶上、拿掉的」）。
 
-- 要它起來就是 wca，就把 wca 寫進原始碼夾的最上層清單（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），跟 agent 同一套；本體的清單是登記。
-- 清單寫了 wca、llm 卻不是 webchat 轉接或沒帶 llm-self：不算 wca、不登記，警告一行。對不是 wca 的 agent 叫 `X wca …`，返回碼非 0。
-- 跑著時不能 `X ext add wca`、`X ext rm wca`，見 aos規範/agent 的「X 這一級能帶上、拿掉的」。要它不是 wca，換掉 llm，或拿掉 llm-self。
+- 要它起來就是 wca，就把 wca 寫進原始碼夾的最上層清單（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），跟 agent 同一套。
+- 跑著時也可以 `X ext add wca`、`X ext rm wca`。
+- 跑著時換掉 llm 或拿掉 llm-self：還是 wca，`X/wca/` 留著，功能可能失效。
+- 對沒宣告 wca 的 agent 叫 `X wca …`，返回碼非 0；llm 是 webchat 轉接也一樣。
 
 ## wca 的東西在哪
 
@@ -33,6 +34,6 @@ wca 那一級照 aos規範/base/ext 接上 ext：`X wca ext ls`、`X wca ext add
 
 - 一開始帶哪些，寫在 wca 那一級自己的 meta：預設 `S/wca/meta.json`（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」）。agent 的擴充寫在 agent 那一級的。
 - wca 要靠 agent 的兩個擴充：llm-self（見主線「轉接靠 AOS_AGENT_SELF」與「哪一隻是 wca」）、compact（見「強制壓」）。沒帶 compact 的照「強制壓」不壓直接重跑、照「強制截斷前面的」截，起來時警告一行。
-- 跑著時 llm-self 被拿掉（見 aos規範/base/ext 的「當場拿掉：rm」），當場就不算 wca（見「哪一隻是 wca」）；compact 被拿掉，照沒帶的走。
+- 跑著時 llm-self 被拿掉（見 aos規範/base/ext 的「當場拿掉：rm」），還是 wca，轉接可能失效（見「哪一隻是 wca」）；compact 被拿掉，照沒帶的走。
 - 擴充 goal 在 wca 上照舊，不必另外處理：`goal set`、`goal clear` 改的是工具清單，不換段（見主線「工具的說明什麼時候貼」）；提醒的那一句是一則新的話，照主線「一隻 wca 對著一段對話」只送新的；模型說做完了要叫 `goal_done`，走主線「頁面回的字怎麼讀」約定的格式。
 - 信也照舊：原始碼夾掛了 `new_mail` 的通知 hook（見 aos規範/agent/mail 的「預設的通知 hook 放哪」）的，信進來就是對它 say 一句、帶 from，照主線「一隻 wca 對著一段對話」送進同一段；它要寄信，就帶上寄信的工具，走主線「工具」。

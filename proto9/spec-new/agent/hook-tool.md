@@ -68,4 +68,4 @@ Then the agent prints one English warning line on its own stderr (which goes int
 <time> agent: before_tool hook <name> printed something other than {"args": {...}}; ignored it
 ```
 
-When the agent runs a hook, it joins the hook's stderr with its stdout (the agent's own rule). If a passing hook printed text or wrote anything to stderr, its rewrite does not count. Redirect any other output elsewhere.
+When the agent runs a hook, it joins the hook's stderr with its stdout (the agent's own rule). If the joined output has any text besides the rewrite (including text written to stderr), it counts as "something else" above, and the rewrite does not count. Redirect any other output elsewhere.

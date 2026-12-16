@@ -8,11 +8,12 @@
 
 ## 哪一隻是 eca
 
-一隻 agent 的 X 這一級帶 eca。是不是 eca 以實際為準，不是純看清單（見 aos規範/base/ext 的「清單是登記」）：llm（`X agent llm` 印的那個）是 CLI 轉接的 agent 就算 eca，原始碼夾最上層清單沒寫 eca 也算，起來後照實際登記。
+一隻 agent 的 X 這一級帶 eca。算不算 eca 由它自己宣告：清單寫了 eca 就算，沒寫就不算。不檢查 llm（`X agent llm` 印的那個）是不是 CLI 轉接；不是的話 eca 的功能可能用不了，風險自己承擔（見 aos規範/agent 的「X 這一級能帶上、拿掉的」）。
 
-- 要它起來就是 eca，就把 eca 寫進原始碼夾的最上層清單（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），跟 agent 同一套；本體的清單是登記。
-- 清單寫了 eca、llm 卻不是 CLI 轉接：不算 eca、不登記，警告一行。對不是 eca 的 agent 叫 `X eca …`，返回碼非 0。
-- 跑著時不能 `X ext add eca`、`X ext rm eca`，見 aos規範/agent 的「X 這一級能帶上、拿掉的」。要它不是 eca，換掉 llm。
+- 要它起來就是 eca，就把 eca 寫進原始碼夾的最上層清單（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），跟 agent 同一套。
+- 跑著時也可以 `X ext add eca`、`X ext rm eca`。
+- 跑著時 `llm set` 換成不是 CLI 轉接的：還是 eca，`X/eca/` 留著，功能可能失效。
+- 對沒宣告 eca 的 agent 叫 `X eca …`，返回碼非 0；llm 是 CLI 轉接也一樣。
 
 ## eca 的東西在哪
 

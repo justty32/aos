@@ -8,11 +8,12 @@ This file is the "as-wca" branch of the wca spec: when an agent carries wca at l
 
 ## Which agent is a wca
 
-An agent carries wca at level X. Whether it is a wca depends on what it actually does, not just the list (see "The list is a record" in aos-spec/base/ext). An agent whose llm is a webchat adapter and that carries llm-self is a wca, even if the source folder's top-level list does not name wca. After it starts, record what it actually is.
+An agent carries wca at level X. Whether it is a wca is its own declaration: it is one if its list names wca, and not otherwise. Nobody checks whether its llm is a webchat adapter or whether it carries the llm-self extension; if not, wca's features may not work, and the agent bears that risk (see "What X's level can add and remove" in aos-spec/agent).
 
-- To start it as a wca, put wca in the source folder's top-level list (see "What to write in the source folder" in aos-spec/base/ext), just as for agent; the instance's list is a record.
-- If the list names wca but the llm is not a webchat adapter or llm-self is absent, it is not a wca: do not record wca, and give a one-line warning. Calling `X wca …` on an agent that is not a wca returns a non-zero exit code.
-- While running, `X ext add wca` and `X ext rm wca` are not allowed; see "What X's level can add and remove" in aos-spec/agent. To stop it being a wca, change the llm or remove llm-self.
+- To start it as a wca, put wca in the source folder's top-level list (see "What to write in the source folder" in aos-spec/base/ext), just as for agent.
+- While running, `X ext add wca` and `X ext rm wca` are also allowed.
+- If the llm is changed or llm-self is removed while running, it is still a wca and `X/wca/` stays; its features may stop working.
+- Calling `X wca …` on an agent that has not declared wca returns a non-zero exit code, even if its llm is a webchat adapter.
 
 ## Where wca's things are
 
@@ -33,6 +34,6 @@ The wca level uses ext per aos-spec/base/ext: `X wca ext ls`, `X wca ext add <na
 
 - The wca level's own meta lists what it carries from the start: by default, `S/wca/meta.json` (see "What to write in the source folder" in aos-spec/base/ext). The agent level lists the agent's extensions.
 - wca relies on two agent extensions: llm-self (see "The adapter uses AOS_AGENT_SELF" in main and "Which agent is a wca") and compact (see "Forced compacting"). Without compact, rerun without compacting per "Forced compacting" and cut per "Forced cutting from the front"; give a one-line warning at start.
-- If llm-self is removed while running (see "Remove now: rm" in aos-spec/base/ext), it immediately stops being a wca (see "Which agent is a wca"). If compact is removed, continue as without it.
+- If llm-self is removed while running (see "Remove now: rm" in aos-spec/base/ext), it is still a wca, and the adapter may stop working (see "Which agent is a wca"). If compact is removed, continue as without it.
 - The goal extension works on wca unchanged: `goal set` and `goal clear` change the tool list without switching conversations (see "When the tool description is sent" in main). A reminder is a new message, sent as new per "One wca, one conversation" in main. When the model says it is done, it calls `goal_done` in the format agreed in "How the page's text is read" in main.
 - Letters work as usual too. If the source folder registers the notify hook on `new_mail` (see "Where the default notify hook lives" in aos-spec/agent/mail), an incoming letter becomes a say message with from, sent into the same conversation per "One wca, one conversation" in main. To send letters, carry the letter-sending tool and use "Tools" in main.

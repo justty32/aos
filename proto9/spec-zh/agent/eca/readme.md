@@ -23,7 +23,7 @@ agent 規範每一條在 eca 上照舊，不換讀法；這份只加 eca 自己�
 | 支線 | [aseca.md](aseca.md) | as-eca：哪一隻是 eca、東西在哪、被停時、eca 這一級的擴充 |
 | 支線 | [timeout.md](timeout.md) | llm 的上限：CLI 轉接預設三小時 |
 | 支線 | [ledger.md](ledger.md) | 用量的紀錄：`X/eca/usage.jsonl` |
-| 支線 | [fresh.md](fresh.md) | 每一輪一段新對話 |
+| 支線 | [restart.md](restart.md) | 每一輪一段新對話 |
 | 支線 | [events.md](events.md) | hook 寫的事件檔：只寫有人讀的、steps 的事件檔與上限 |
 | 子領域 | [eca-a2a/](eca-a2a/readme.md) | 擴充 eca-a2a：畫面開著時，把話投進畫面裡的 CLI |
 

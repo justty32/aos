@@ -665,7 +665,7 @@ Terms: 畫面 screen; CLI 轉接 CLI adapter; webchat 轉接 webchat adapter; �
 | eca/aseca | as-eca / 哪一隻是 eca / eca 的東西在哪 / eca 被停 / 帶哪些 eca 的擴充 | as-eca / Which agent is an eca / Where eca's things are / When eca is stopped / Which eca extensions it carries |
 | eca/timeout | （檔）llm 的上限 / CLI 轉接的上限 | the llm time limit / The CLI adapter's limit |
 | eca/ledger | （檔）用量的紀錄 / usage.jsonl / 轉接回的 usage | the usage record / usage.jsonl / usage returned by the adapter |
-| eca/fresh | （檔）每一輪一段新對話 / 每一輪一段新對話 / 每一輪一段新對話的不壓 | a new conversation every round / A new conversation every round / No compacting with a new conversation every round |
+| eca/restart | （檔）每一輪一段新對話 / 每一輪一段新對話 / 每一輪一段新對話的不壓 | a new conversation every round / A new conversation every round / No compacting with a new conversation every round |
 | eca/events | （檔）hook 寫的事件檔 / hook 只寫有人讀的 / steps 的事件檔 / steps 事件檔的上限 | event files written by hooks / Hooks write only what is read / The steps event file / The steps event file's limit |
 | eca-a2a/readme | （檔）擴充 eca-a2a | `# eca-a2a: the eca-a2a extension` |
 | eca-a2a/main | 當擴充（大題）/ 誰能帶 eca-a2a / eca-a2a 的帶上與拿掉 / eca-a2a 的東西在哪 / X 停與再起時的 eca-a2a | As an extension / Who can add eca-a2a / Adding and removing eca-a2a / Where eca-a2a's things are / eca-a2a when X stops and starts again |

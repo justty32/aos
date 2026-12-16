@@ -18,7 +18,7 @@
 
 - 原始碼夾也可以先給：`S/agent/llm-timeout`，一行秒數，找檔照支線 [source.md](source.md)。讀不懂的不用，警告一行寫進 status。
 - 別的規範可以給它的 agent 另一個預設。
-- 設的（`X agent llm timeout <秒數>` 與原始碼給的）優先。
+- 設的（`X agent llm timeout <秒數>` 與原始碼給的）優先於預設。兩個都有時聽 `X agent llm timeout` 的：原始碼給的是起來時的值，指令設的蓋過它。
 
 ## 到了上限
 

@@ -23,7 +23,7 @@ A coding CLI calls tools, edits files, and completes a whole task itself. eca us
 | Branch | [aseca.md](aseca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
 | Branch | [timeout.md](timeout.md) | The llm time limit: three hours by default for the CLI adapter |
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
-| Branch | [fresh.md](fresh.md) | A new conversation every round |
+| Branch | [restart.md](restart.md) | A new conversation every round |
 | Branch | [events.md](events.md) | Event files written by hooks: write only what is read, the steps event file and its limit |
 | Subdomain | [eca-a2a/](eca-a2a/readme.md) | The eca-a2a extension: while the screen is open, put messages into the CLI in the screen |
 

@@ -64,7 +64,7 @@ Only what is listed is carried. S's list is "what to carry at start"; the runnin
 
 ### Folder layout
 
-File lookup: `system` is the first file to use this rule; any name with one content, such as `llm`, follows it too.
+File lookup: `system` is the first file to use this rule; every name under `S/agent/` that holds one content (a single-file setting, such as `llm` or `llm-timeout`) follows it too; a folder holding several (such as `tools/` or `hooks/`) does not.
 
 - A name N can have any extension. If several files exist, choose only one, in this order: `N > N.json > N.md > N.txt > others (in the default sort of letters and digits)`.
 - Detect `.json` automatically: if its content matches one `{"role": ..., "text": ...}` message (or a list of them), read it as messages; otherwise, read it as plain text.

@@ -45,7 +45,7 @@ The name is text supplied by the side putting in the message, not proof of ident
 
 ### Delivered
 
-Delivered means the CLI has taken the message into the conversation (for example its hook has seen it). If the CLI is idle after the message is put in and has not taken it in within T seconds, delivery has failed. T defaults to 30 seconds and can be changed; how is up to the implementation.
+Delivered means the CLI has taken the message into the conversation (for example its hook has seen it). If the CLI has not taken it in within T seconds after it is put in, delivery has failed. T counts from the moment it is put in, whether the CLI is busy or not. T defaults to 30 seconds and can be changed; how is up to the implementation.
 
 ### Put in even while the CLI answers
 
@@ -59,7 +59,7 @@ When resending a CLI adapter round killed by the time limit (see the branch time
 
 ### Getting the answer
 
-After all messages put in are delivered, use the CLI's final answer for the completed turn as this llm call's reply `{"text"}` (see "stdout" in aos-spec/llm), with exit code 0. If the CLI answers several turns in a row after delivery, join their answers in order.
+After all messages put in are delivered, use the CLI's final answer for the completed turn as this llm call's reply `{"text"}` (see "stdout" in aos-spec/llm), with exit code 0. If the CLI answers several turns in a row after delivery, join their answers in order until the CLI goes idle, including turns asked by a person on the screen in between.
 
 - If merged into a turn with a person's question on the screen, return that turn's answer, which may also answer the person.
 - The reply carries no calls (as in eca's "CLI adapter"); include `"usage"` only if available.

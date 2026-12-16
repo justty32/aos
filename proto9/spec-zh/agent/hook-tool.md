@@ -68,4 +68,4 @@ hook 介面、擋得下的、好幾支擋得下的見 aos規範/base/hook。叫�
 <時間> agent: before_tool hook <名字> printed something other than {"args": {...}}; ignored it
 ```
 
-agent 跑 hook 時，把 hook 的 stderr 跟 stdout 接在一起（這是 agent 自己的規定）：放行時印了字、或 stderr 有東西，這支的改寫就不算數。要印別的東西，自己導開。
+agent 跑 hook 時，把 hook 的 stderr 跟 stdout 接在一起（這是 agent 自己的規定）：接起來的輸出裡，除了那一份改寫還有任何字（stderr 印的也算），就算上面的「別的」，這支的改寫不算數。要印別的東西，自己導開。

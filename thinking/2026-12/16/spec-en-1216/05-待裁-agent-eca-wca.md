@@ -39,3 +39,23 @@ agent 的那批他已「照建議」（見 04 最後一節）。下面是之後�
 - webchat 還沒搬，eca／wca 引用寫成 `proto9/iface/webchat`。
 - wca 舊文裡「暫定，洞 NNN」標記拿掉了，句子照留；要追看 `proto9/iface/wca`。
 - agent/readme.md 簡介還沒提 eca、wca 子領域。
+
+## 使用者裁定（12-16 下午 compact 後，選項框）
+
+- 新檔名：照建議，只有 eca 的 `fresh` 改 `restart`（已改名，glossary 跟著改）。
+- 推出來的答案：照推的寫；但「X 這一級能帶上、拿掉的」改掉，見下一條。
+- 算不算 eca／wca：**自己宣告**。清單寫了就算、跑著時可以 `X ext add／rm eca／wca`；不檢查 llm 是不是 CLI／webchat 轉接、有沒有 llm-self；跑著時換 llm、拿掉 llm-self 還算、`X/eca/`、`X/wca/` 留著，功能可能失效、自己承擔。原話：「還算eca，但是eca的功能可能失效，要自己承擔風險」「都隨意。以後會有相關規範。但目前來說就是隨意，風險自己承擔，要不要相信對方、自己如何宣稱，都隨意。」→ agent/ext.md「X 這一級能帶上、拿掉的」改成什麼都隨它、只有 agent 本身拿不掉；base「物件具備領域」補一句「登記隨物件自己、沒人檢查、信不信由看的那方、以後另有規範」。wca 同款（「跟 eca 一樣」）。
+- 其餘缺口（session.json、busy、「誰能帶」只到 X 這一級）：之後再說。
+- hook-tool stderr：接起來的輸出除了改寫還有任何字就算「別的」、改寫不算數（意思不變，講清楚）。
+- source 找檔規則：`S/agent/` 底下單一檔的設定都照，`tools/`、`hooks/` 這種夾不算。
+- mail「沒有信不算錯」：只管 `ls`。
+- timeout：兩個都有時聽 `X agent llm timeout` 的。
+- eca-a2a T：從投入那刻算起，不管 CLI 忙不忙（使用者選的；CLI 正忙很久時會算投不進去，T 可調）。
+- eca-a2a 接連幾輪：接到 CLI 閒下來為止，中間人在畫面上問的也接。
+- agent/readme 簡介補一句 eca、wca。
+
+### 實作還沒跟上（proto9/experiments/agent-1207）
+
+- 現在照 llm 自動判斷是不是 eca／wca、跑著時擋 `X ext add／rm eca／wca`、清單寫了但 llm 不對就不登記：要改成照宣告。
+- eca-a2a 的 T 現在怎麼算、接幾輪接到哪，沒對過。
+- 要不要改、何時改，等使用者說。
