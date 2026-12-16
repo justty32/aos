@@ -12,18 +12,16 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 下午 15:45（公司）——`alt` 第五次 compact 前交接
+## 2026-12-16 下午 16:15（公司）——`alt` 第六次 compact 前交接
 
-**授權**：今天一律 16:57 push（cron `ef80113d`，session-only；compact 後先 CronList，不在就重排 `57 16 16 12 *`，只推已 commit 的）。程式「測過就裝」：alt 先 scratch 從 HEAD 裝測，再備份 live（`~/.aos/scratch/home-backup-*`）、rsync 換。刪檔要使用者親口說。comp-wsl 的 win-proc／win-ns 使用者自己跟它說，不用管（只有規範的事找我）。
+**授權**：今天一律 16:57 push（cron `ef80113d`，session-only；compact 後先 CronList，不在就重排 `57 16 16 12 *`，只推已 commit 的）。程式「測過就裝」：scratch 從 HEAD 裝測→備份 live→rsync。刪檔要使用者親口說。comp-wsl 的實作事使用者自己跟它說，規範的事找我。
 
-**今天下午已交**：std-impl 併回規範（各領域 impl.md、impl/std/limit、llm/kernel/impl.md；spec/structure-impl.md）；proto9/iface、tool/speccheck 已刪；原話搬 thinking/quotes/；**spec-new 已改名 proto9/spec**（線名 spec-new-1216 照用；中文 proto9/spec-zh）；spec-fix（ns、eca/claude、webchat）；webchat 程式照規範；通用 help（base/cmd/help.md、base/call-help.md，多為建議；程式 aos help、各級 help 往下走、`<動作> help` 講動作）；X/.cost（base/cost.md、base/cmd/cost.md；程式 aos cost，aoscost.py、aosquick.py）；builtin/compact_idle。~/aos/home 已裝到 5ef37477a（help）；aos cost 與之後的還沒裝。跑著的 kernel／agent 仍是早上的舊碼，要重起才換，何時重起使用者定。
+**下午已交、已裝**：~/aos/home 已裝到 a9366ef1e（備份 ~/.aos/scratch/home-backup-1216-1604）：含 aos help、aos cost、compact_idle、潤好的英文規範。規範潤稿 6ec3c6ce5（sol／sol2 潤 61 檔，opus 對照改回 26 處意思跑掉的）；九條衝突照「全照建議改」b176acb3b（含 base/impl.md 標準 aos cost 的細節）；Windows ns 例外 a9366ef1e（comp-wsl 信 #38：瀏覽器的洞、沒寫 fs 照樣起；七處實作差異記進 proc/ns/impl.md，使用者還沒逐條定），已回 comp-wsl #39。筆記 thinking/2026-12/16/spec-polish-1216。
 
-**下一步**：
-1. **sol、sol2 潤英文**（信 #21、#25；材料 `~/.aos/scratch/spec-polish-1216/`）：sol 管 spec/、base/、impl/，sol2 管 agent/、proc/、llm/、webchat/。它們沒 shell：DONE 後 alt 跑 `python3 proto9/spec/spec/.exec proto9/spec` 與 `… proto9/spec-zh --same-as proto9/spec`，失敗回給它；然後交（線 spec-new-1216）。意思問題它們只列不改，拿來問使用者。
-2. **sol 交件後**補 base/impl.md（使用者「都按照建議…規範裡提不提都可以」）：`.cost` 程式最多等 2 秒、程式回 1 時 stdout 丟掉、起不來回 126、表裡 NaN／無限大不擋、AOS_OBJ 是絕對路徑。
-3. **潤完後**：sol、sol2 掛 compact_auto（`X agent hook llm add <lib>/builtin/compact_auto`；使用者「等它們潤完再掛」）。門檻已寫 X/agent/compact_at = 54400（使用者「看他的上下文上限，調整到20%」：LiteLLM 報 chatgpt-gpt-6.1-sol 輸入上限 272000）。compact_idle 已掛（1h）。
-4. 裝 aos cost＋潤好的規範進 ~/aos/home（scratch 先測）。
-5. 疑點待問：impl-split 只搬時間預設、四個 impl.md 只一兩行要不要併回；base/cmd 要不要也拆 impl；名叫 help 的工具／timer 會變成講動作（走 `--`）；agent 各級不列 help 自己那行而 kernel 有列。
-6. 舊待辦：Esc 中斷 a2a、agent-1207 README 超大、progress.json、eca_stop 的 hook 鍵 ecaclaudehook 沒帶。
+**重啟**：跑著的 kernel／agent 多是早上 08 點的舊碼（aos help／cost 這種每次叫的指令已是新的）。使用者要「能只針對特定 kernel 或 proc 重啟」（他說這是很好的功能）：做法是對管它的 kernel `kernel kill <id>` 再 `kernel start <id>`。sol2 16:10 已這樣重啟試過：hook、timer、對話紀錄都在，問它先前的事答得出，agent help 是新的。其他（argon、sol、eca 的 Claude 們、三層 kernel）還沒重啟，等使用者說；eca 重啟會打斷視窗裡的對話。
 
-**跑著的**：無子 agent。aos agent：argon、comp-wsl、sol、sol2（後兩個在潤）。
+**sol／sol2**：潤完。都掛了 compact_auto（llm，門檻 X/agent/compact_at=54400＝272000 的 20%）與 compact_idle（done，閒 1h）。sol2 重啟後問了一次，用量 31.5 萬，compact_auto 應會壓一次——還沒確認壓成功（看 X/agent/save.json 的 history 長度，原 376）。
+
+**待問／舊待辦**：base/cmd 要不要拆 impl；名叫 help 的工具／timer 會變成講動作；agent 各級不列 help 那行；comp-wsl 七處 Windows 實作差異要不要正式定；Esc 中斷 a2a；agent-1207 README 超大；progress.json；ecaclaudehook 的 eca_stop 沒帶 hook 鍵；cost-kernel-1216/02 12 KB。
+
+**跑著的**：無子 agent。
