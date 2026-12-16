@@ -88,6 +88,8 @@ readme.md is the entry you read first: one sentence, the intro, `## Why` (option
 
 After it moves to index.md, readme.md ends with one line, "For contents see index.md", with a link.
 
+The readme.md at the top of the whole tree may also have `## How to read`, right before `## Contents`: where to start and which files to read.
+
 ## Headings
 
 Rules are not numbered "1. 2. 3."; each rule has one heading.

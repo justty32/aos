@@ -26,7 +26,7 @@ When one object is both an agent and an llm kernel, both sides use the same hook
 Event ids follow "Events" in aos-spec/proc/hook. The agent sends these built-in events:
 
 - `received`: a message is accepted.
-- `done`: a round finishes; the event JSON also has `"tools"`, the number of tool calls in the round.
+- `done`: a round is answered.
 - `tool`: a tool call finishes.
 - `llm_failed`: an llm call fails.
 - `status`: the status changes.
@@ -35,6 +35,17 @@ Event ids follow "Events" in aos-spec/proc/hook. The agent sends these built-in 
 - `before_received`: before accepting a message. `before_tool`: before calling a tool. `before_llm`: before asking the model.
 
 Events identified as built-in by other branches also count.
+
+### done
+
+Send this when a round is answered. A round that ends without an answer (for example a failed llm call or `ctl cancel`) sends no `done`.
+
+The event JSON also has:
+
+- `"ids"`: `[id of a message this round answered, ...]`. These are the messages it took in, including those of a stopped round that went along with it.
+- `"answer"`: the answer, the same text ask and listen give for these messages.
+- `"tools"`: the number of tool calls in the round.
+- `"pending"`: how many messages are accepted but not yet taken into any round when this one is answered, for example those queued with `--queue` and those said after its last model call started.
 
 ### cancelled
 
