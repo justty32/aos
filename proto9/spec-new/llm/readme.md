@@ -18,6 +18,7 @@ Models are called from several places, and there are several model vendors. This
 |---|---|---|
 | Main | [main.md](main.md) | What an llm is, the caller; stdin, stdout, exit code; extra keys in stdin and in the reply |
 | Branch | [media.md](media.md) | Images: the `"media"` of a message, no silent dropping, when images cannot be passed on; details at the end of the file |
+| Branch | [tooldef.md](tooldef.md) | tooldef: how a tool describes itself, how it is called, only stdout is the result |
 | Subdomain | [kernel/](kernel/readme.md) | llm kernel: the kernel that sits in front of model endpoints and schedules calls; a separate spec |
 
 Runnable files: none.

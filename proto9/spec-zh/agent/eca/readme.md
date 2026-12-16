@@ -1,0 +1,30 @@
+這份是 agent 的子領域 eca 的規範：一隻有畫面的 agent，把畫面裡的 CLI 當 llm 用。
+
+# eca：eca 規範
+
+← [agent](../readme.md)
+
+eca（external coding agent）是一隻有畫面的 agent：畫面是跑在 tmux 裡的 CLI（例如 Claude Code），一個畫面開在自己的一台 tmux 伺服器。它的 llm 是一支 CLI 轉接，把每一次問模型交給這支 CLI 做完。eca 的領域名是 `eca`，只在 X 收請求（字以 `eca` 開頭）。
+
+agent 規範每一條在 eca 上照舊，不換讀法；這份只加 eca 自己的。主線是 CLI 轉接與畫面（open、close、watch、peek）；支線有 as-eca、llm 的上限、用量的紀錄、每一輪一段新對話、hook 寫的事件檔。eca 自己的擴充 eca-a2a 是子領域。
+
+要把 CLI 接成 agent、要開畫面看它做事或接手的人要讀。
+
+## 由來
+
+會寫程式的 CLI 自己會叫工具、改檔，一次做完一整件事。eca 把這支 CLI 當 agent 的模型用，agent 的對話、信、timer、hook 照舊；人也能打開同一段對話的畫面，看它做事或自己接手。
+
+## 夾裡有什麼
+
+| 組 | 名字 | 是什麼 |
+|---|---|---|
+| 主線 | [main.md](main.md) | CLI 轉接、收圖、同一個對話、畫面開著時擋掉、不管的三樣、`AOS_AGENT_SELF` |
+| 主線 | [main-screen.md](main-screen.md) | 畫面：`open`（`-a`、`--wait`）、`close`、`watch`、`peek` |
+| 支線 | [aseca.md](aseca.md) | as-eca：哪一隻是 eca、東西在哪、被停時、eca 這一級的擴充 |
+| 支線 | [timeout.md](timeout.md) | llm 的上限：CLI 轉接預設三小時 |
+| 支線 | [ledger.md](ledger.md) | 用量的紀錄：`X/eca/usage.jsonl` |
+| 支線 | [fresh.md](fresh.md) | 每一輪一段新對話 |
+| 支線 | [events.md](events.md) | hook 寫的事件檔：只寫有人讀的、steps 的事件檔與上限 |
+| 子領域 | [eca-a2a/](eca-a2a/readme.md) | 擴充 eca-a2a：畫面開著時，把話投進畫面裡的 CLI |
+
+會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 eca（eca-llm 等）。

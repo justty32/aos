@@ -1,0 +1,76 @@
+This file contains main of the agent spec (starting again): carrying on from the instance, messages unanswered at stop, being cut off, and replies to listen, ask, and chat calls still waiting at stop.
+
+# agent: main (starting again)
+
+← [agent](readme.md)
+
+`ctl stop` and "Answer pending calls before stopping": see aos-spec/proc. start, wake, sleep, kill, `AOS_KERNEL`: see aos-spec/proc/kernel. The instance goes under `X/agent/`: see "Wrap the endpoint's top level" in aos-spec/base/req. Round, exit code 3, listen, ask, chat: see [main.md](main.md). Failed llm call: see [main-llm.md](main-llm.md). Below, X is the endpoint of an agent.
+
+## Starting again after a stop
+
+### Carry on from the instance
+
+When a kernel starts the agent again (start, wake), it carries on from the history and settings in the old instance: system, llm, tools, hook, and cwd. It does not start over from the source.
+
+- The agent therefore stores these under `X/agent/` in its own instance. Storage methods and formats are up to the implementation.
+- A cwd changed by `cwd set` stays in use. This is the cwd of the proc.
+- Anything another rule calls "carried on" is also stored and carried on per this rule.
+
+### Message ids keep counting
+
+After starting again, message ids keep counting and do not repeat ids from before the stop.
+
+### Messages unanswered at stop
+
+Messages not yet answered at stop stay in history, as in "Failed llm call", and are sent along with the next round. After starting again, the agent is idle, not paused.
+
+- The same holds for messages not yet taken into the round at stop (waiting for the next model call, including those queued with `--queue`): after starting again, send them all with the next message, not in separate rounds.
+
+### Stopped rounds and answers are saved too
+
+Save stopped rounds in the instance together with the message ids. After starting again, `listen <id>` still works.
+
+Also save answers that were ready before the stop but not yet fetched. After starting again, `listen <id>` still gets them.
+
+### Cut off
+
+Being cut off (for example by `kill -9`, with no chance to clean up) follows the same rules. Treat it as stopping at the moment of the last save to the instance.
+
+- Save the round running at that time too. After starting again, it is a stopped round with the reason `the agent was cut off`; write a line in `X/log` saying so plainly.
+- The agent does not rerun it on its own, and a tool cut off mid-run is not run again.
+
+### Starting other procs
+
+To start another proc, the agent asks the kernel that manages it through `AOS_KERNEL`. The new proc sits next to the agent, not under it. The only exception is when level X also carries the kernel domain: see askernel in aos-spec/proc/kernel.
+
+## Callers still waiting at stop
+
+"The agent is stopped" means `ctl stop`, or a kernel taking it down by letting it stop itself (the kernel's `kill`, `sleep`, or the kernel stopping). All rules below follow "Answer pending calls before stopping" in aos-spec/proc: reply immediately, send the end frame, then stop.
+
+### listen at stop
+
+On `ctl stop`, reply immediately to a `listen` still waiting for an answer: return exit code 1 and explain in English on stdout that the agent stopped (for example `agent stopped`). Send the end frame, then stop.
+
+### ask at stop
+
+When the agent is stopped, reply immediately to an ask still waiting for an answer, with exit code 3. Send the end frame, then stop.
+
+- Per the meaning of exit code 3, the message was accepted; do not send it again. Per "Messages unanswered at stop", keep it and answer it after starting again.
+- stdout explains in English that the agent stopped, the message is kept, it will be answered after starting again, and it can be fetched later with `listen <id>`. The last line is the message's id (for an example, see details).
+- A message still queued and not taken into a round also gets 3. Keep all messages unanswered at stop; do not withdraw them as with the `-t` timeout of ask.
+- An ask with `-k` also gets 3. `-k` waits until answered or the `-t` timeout, but calls still waiting at stop must be answered immediately.
+- An agent killed by force (for example SIGKILL after a kernel waits the full 5 seconds; see "kill lets it stop itself first" in aos-spec/proc/kernel) cannot answer; this rule does not cover it. The caller gets what "Exit codes and frames" in aos-spec/base/req specifies.
+
+### chat at stop
+
+When the agent is stopped, reply to the message chat is waiting on as in "ask at stop": chat reads no more messages and ends immediately with exit code 3. Send the end frame, then stop.
+
+- A message still queued and not taken into a round, and a chat with `-k`, also get 3.
+- stdout is the same as in "ask at stop".
+- An agent killed by force cannot answer, as in "ask at stop".
+
+### Exit code of chat ended at stop
+
+A chat that ends per "chat at stop" always returns 3, even if earlier messages were rejected or failed (exit code 1), as in "Both 1 and 3 when chat ends".
+
+The last line of stdout is the id of the message chat was waiting on at stop. Earlier messages stuck in rounds whose llm call failed remain per "Messages unanswered at stop"; the last line still identifies the message chat was waiting on.

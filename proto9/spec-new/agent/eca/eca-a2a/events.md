@@ -1,0 +1,28 @@
+This file is the "event file" branch of the eca-a2a extension: the lines in `X/eca/a2a/events.jsonl`, its limit, and who truncates it and when.
+
+# eca-a2a: event file
+
+← [eca-a2a](readme.md)
+
+"Write little, and nothing that grows forever": see aos-spec/proc. The CLI adapter, open, and "Hooks write only what is read": see aos-spec/agent/eca. The inbox, putting in, and waiting for the answer: see main. Below, X is the endpoint of an eca; the CLI is the program running in the screen.
+
+## The a2a event file
+
+`X/eca/a2a/events.jsonl` has only three kinds of lines. Write them only if someone reads them (see eca's "Hooks write only what is read"):
+
+| Line | When it is written | Who reads it |
+|---|---|---|
+| `start` | Whenever the CLI starts a conversation (at start, after `/clear`, after compact) | The CLI adapter, to find the inbox |
+| `prompt` | The CLI has taken in a message put in by the CLI adapter | The round waiting for the receipt |
+| `stop` | The CLI has finished a turn, and a CLI adapter round is waiting | The round waiting for the answer |
+
+- The CLI adapter creates `X/eca/a2a/waiting` before putting messages into the inbox and removes it when done waiting. A round counts as waiting only while this file exists.
+- To tell whether the CLI is running a turn, read `X/eca/busy`, not this file.
+
+## The a2a event file's limit
+
+- Each `start` line restarts the file with only that line: no one reads anything older.
+- If adding a line would exceed 1 MiB, restart the file too: first write the last `start` line with `"carried": true` added, then the new line.
+- To restart, write the whole file alongside the old one, then rename it into place. The writing hook does this only while holding the lock `X/eca/a2a/.lock`.
+- A reader following the file must handle replacement: read the old file to the end, then the new file from the start. Skip `carried` lines, which it has already seen.
+- eca open deletes `events.jsonl` and `waiting`.

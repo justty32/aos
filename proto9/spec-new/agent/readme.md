@@ -1,0 +1,17 @@
+This file is the aos agent spec: how a running agent converses, is controlled, asks the model, uses tools, and registers hooks; how it starts again after a stop; how its source is laid out; and its extensions and subdomains.
+
+# agent: agent spec
+
+← [spec-new](../readme.md)
+
+The agent domain name is `agent`. A running agent is a proc and accepts `X agent …` requests: `say`, `ask`, `listen`, `chat` to send messages and get answers; `ctl`, `status` to control it and see its state; `history`, `system` to see and change the conversation; `llm`, `tools` to set the model and tools. When a kernel starts it again, it carries on from the instance.
+
+The branches cover hooks and events, parking, the speaker, usage, images, the llm time limit, ext, and source. The agent's own extensions, timer, and mail are subdomains; each is a separate spec.
+
+Read this if you build an agent, talk to one, or change its settings.
+
+## Why
+
+A model on its own only answers one question at a time. An agent keeps the model, conversation record, tools, and hooks in one running proc. People and other programs use one set of requests to talk to it and control it, and it can carry on after a stop and a start.
+
+For the contents of this folder, see [index.md](index.md).

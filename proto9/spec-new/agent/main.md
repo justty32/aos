@@ -1,0 +1,69 @@
+This file contains main of the agent spec: conversation (say, ask, listen, chat) and success and failure (exit codes, exit code 3).
+
+# agent: main
+
+← [agent](readme.md)
+
+Request, endpoint, exit code, end frame: see aos-spec/base/req. proc: see aos-spec/proc. "Failed llm call": see [main-llm.md](main-llm.md). Below, X is the endpoint of a running agent. A round starts when the agent takes in messages and continues through model and tool calls until those messages are answered.
+
+## Conversation
+
+### say
+
+`X agent say`: send it one message through stdin. A person may also write the message after argv, for example `X agent say please check the log`.
+
+- It replies as soon as it accepts the message, without waiting for the work to finish. Exit code 0 means accepted; the last line of stdout is the message's id.
+- When the message is written after argv, see details for how it is split from flags.
+- For an unknown word starting with `-` (for example `-x`), return exit code 2 (the call is wrong), reject the message, and explain in English on stdout.
+
+### ask
+
+`X agent ask`: like say, but waits for an answer; stdout is the answer.
+
+### ask waits too long
+
+`-t S` (`--timeout S`) sets the limit; the default is 600 seconds. On timeout, the exit code is non-zero and depends on how far the message got:
+
+- Not yet taken in (in the queue, or waiting for the next model call): withdraw it automatically, as if it had never been said. The exit code is not 3.
+- Already taken into this round: it cannot be withdrawn and will still be answered. Return exit code 3; the last line of stdout is the message's id.
+
+Both cases explain in English on stdout; for examples, see details.
+
+### listen
+
+`X agent listen <id>`: get the answer to a message sent with say; if there is no answer yet, wait. Optional.
+
+### How many messages a round takes
+
+If someone speaks while the agent is working on a message, the new message is added before the next model call by default. Messages taken into the same round share one answer.
+
+Both say and ask accept `--queue` to queue the message instead: take it in only after the round finishes, with one answer per message.
+
+### chat
+
+`X agent chat`: a loop of say and listen. Read a message, say it, listen until the answer is printed, then read the next message, until stdin ends. Others speaking in the middle are ignored.
+
+When this round's llm call fails, chat does not just wait; see "chat on a failed llm call".
+
+### Exit code when chat ends
+
+- Every message was answered: exit code 0.
+- Some message was rejected or failed: exit code 1.
+- The last message is stuck in a round whose llm call failed: exit code 3; the last line of stdout is that message's id.
+
+### Both 1 and 3 when chat ends
+
+If there are both rejected or failed messages (exit code 1) and a message stuck in a round whose llm call failed (exit code 3), return 3. The last line of stdout is the id of the message still stopped, which is not necessarily the last message chat read.
+
+## Success and failure
+
+### Exit code tells success
+
+The exit code indicates success or failure. This is the same for running (exec), `.sock`, and `.in`/`.out` (see "Exit codes and frames" in aos-spec/base/req). On failure, stdout explains the reason in English, in any number of lines.
+
+- Exit code 3: this message (or request) was accepted but is not done yet; do not send it again. For anything about a message, the last line of stdout is the message's id; use `listen <id>` later to get the answer.
+- Any other non-zero code: it was not accepted or not done; you may send it again if you want.
+
+### Exit code 3 only where stated
+
+Use exit code 3 only where a rule explicitly says to return 3. All such cases are listed in details.

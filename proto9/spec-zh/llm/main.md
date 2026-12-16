@@ -4,7 +4,7 @@
 
 ← [llm](readme.md)
 
-跑（exec）見 aos規範/base；請求、返回碼見 aos規範/base/req；tools 裡的一項是 tooldef（`proto9/iface/other/tooldef`）。下面把叫 llm 的一方寫成「叫的人」。
+跑（exec）見 aos規範/base；請求、返回碼見 aos規範/base/req；tools 裡的一項是 tooldef，見支線 [tooldef.md](tooldef.md)。下面把叫 llm 的一方寫成「叫的人」。
 
 ## llm 是什麼
 

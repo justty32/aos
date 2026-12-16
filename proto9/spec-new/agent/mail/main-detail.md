@@ -1,0 +1,55 @@
+This file contains the details of the mail spec; each section uses the corresponding rule's heading from main.
+
+# mail: details
+
+← [mail](readme.md)
+
+## put
+
+- `"title"` must be one nonempty line without TAB or other control characters.
+- If present, `"topic"` must be a string: one nonempty line of at most 80 characters, without TAB or other control characters.
+- Do not check other keys' formats or compare `"to"`.
+
+## When R is running or stopped
+
+Do not recheck stored letters for control characters when taking them into the mailbox. Mailbox `"title"` and `"topic"` values may therefore contain control characters; `ls` and `mail_notify` print these as spaces.
+
+## send
+
+The `-j` JSON:
+
+- The mailbox fills in `"id"`, `"from"`, and `"at"`; they cannot be supplied.
+- `"to"` and `"status"` cannot be included either; supply them only through `--to` and `--status`.
+- Supply `"re"` only once, not through both `--re` and JSON `"re"`.
+
+## Replies and topic in send
+
+- `--re` accepts only received letters. If the number identifies a sent letter, return a non-zero exit code and explain in English on stdout.
+- `--re` cannot find a letter already read and removed. To reply, use `--to` and include `"re"` in the `-j` JSON yourself.
+
+## ls
+
+One letter per line:
+
+```
+number TAB in|out TAB new|seen|- TAB status TAB other side TAB at TAB title
+```
+
+For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in title and topic as spaces to preserve the column count.
+
+## show and rm
+
+- `show`: one "key: value" per line, with the body last. `-j` prints the letter unchanged.
+- If `"re"` identifies a letter still in the mailbox, print an extra line with its number and title.
+
+## mail_notify
+
+An example line:
+
+```
+[mail] 2 new: #7 REQUEST from main/repo-aos/main (/…/run/main/kernel/procs/repo-aos/kernel/procs/main) [dept-1212]: <title>; #8 DONE from bob (/…/bob): <title>. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.
+```
+
+- Write the sender as a short name, followed by the full, unshortened endpoint in parentheses. The short name: the one path part just before the first `kernel/procs` in the endpoint (only that part, not the whole prefix), followed by the part after each `kernel/procs`, joined with `/` (`main/repo-aos/main` above). If there is no `kernel/procs`, use the last two parts.
+- If the letter has `"topic"`, write `[topic]` after the sender. Print control characters in title and topic as spaces.
+- If there is `"unread"`, append `N unread from before:` with one item per letter in the same format. If `"letters"` is empty, print only this part.

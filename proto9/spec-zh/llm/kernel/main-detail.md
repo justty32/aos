@@ -17,16 +17,16 @@ L 是 llm kernel 的根基。
 
 ## llm call 問一次模型
 
-叫的人要登記成一支程式時（例如 agent 的 llm 一律是程式），登記一支發請求的程式：
+叫的人那邊的 llm 要登記成一支程式時，登記這支發請求的程式：
 
 ```
-X agent llm set $AOS_HOME/bin/aos req /abs/L llm call <preset> [--from <自己的名字>]
+$AOS_HOME/bin/aos req /abs/L llm call <preset> [--from <自己的名字>]
 ```
 
 不用 preset 就是：
 
 ```
-X agent llm set $AOS_HOME/bin/aos req /abs/L llm call --model <名字> [旗標...]
+$AOS_HOME/bin/aos req /abs/L llm call --model <名字> [旗標...]
 ```
 
 ## llm call 的旗標
@@ -36,7 +36,7 @@ X agent llm set $AOS_HOME/bin/aos req /abs/L llm call --model <名字> [旗標..
 ## llm call 的 --from
 
 - 名字不含空白與 TAB，最多 256 字。可以是一個詞，也可以是叫的人的根基。
-- agent 叫 llm 時沒有人替它補 `--from`：要帶就寫在 `llm set` 那行。
+- 登記成程式時沒有人替叫的人補 `--from`：要帶就寫在登記的那行。
 
 ## llm call 的返回碼
 

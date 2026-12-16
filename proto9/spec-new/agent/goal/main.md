@@ -1,0 +1,76 @@
+This file contains main of the goal extension: the four parts of being an extension, `goal`, `set`, `done`, `clear`, `remind`, reminder counts, and the three events.
+
+# goal: main
+
+← [goal](readme.md)
+
+`ext` and the meta of the source folder: see aos-spec/base/ext. say, splitting messages from flags, the `done` event, hook, tools, emit, `AOS_AGENT_SELF`, and "Carry on from the instance": see aos-spec/agent. Below, X is the endpoint of an agent.
+
+## As an extension
+
+### Who can add goal
+
+An agent can carry goal at the agent level (`X agent ext`); there are no other preconditions. Other domains and levels do not carry it.
+
+### Adding and removing goal
+
+- To carry goal from the start, list `goal` in `"ext"` in the source folder's agent-level meta (by default `S/agent/meta.json`).
+- While running, `X agent ext add goal` adds it immediately, with no goal set.
+- `X agent ext rm goal` removes it immediately. If a goal is set, first delete it per "goal clear" and remove its registered hook and tool, then remove the extension. Adding it back leaves no goal set.
+
+### Where goal's things are
+
+- Requests: `X agent goal …`, a request to agent.
+- Store the goal and counts under `X/agent/` in the agent's instance; storage is up to the implementation. Removing goal deletes these records.
+- Its registered hook and tool appear in `X agent hook ls` and `X agent tools ls`.
+
+### goal when X stops and starts again
+
+goal follows "Carry on from the instance" in aos-spec/agent: after a stop and a start, the goal, state, and counts carry on.
+
+## goal commands
+
+### goal
+
+`X agent goal`: print the current goal (state, content, consecutive reminders, total reminders). If none is set, print nothing.
+
+### goal set
+
+`goal set [-n|--nudges N] [-m|--max M]`: set a new goal. Read its content from stdin or after argv. Split content from flags as in agent's say, treating the content as that rule's message. Start the reminder count at 0.
+
+- N: pause after this many consecutive reminders without progress. Default 3.
+- M: pause after this many reminders in total since set. If not set, there is no limit.
+
+Also register one notify hook and one tool:
+
+- `done` event → call `X agent goal remind`, passing the event's `"tools"` (nudge).
+- Tool `goal_done` → call `X agent goal done`, so the agent can say it is done. The tool finds the agent through `AOS_AGENT_SELF` in env.
+
+### goal done and goal clear
+
+- `goal done`: mark the goal done; stop reminders.
+- `goal clear`: delete the goal and remove its hook and tool. The implementation handles a hook or tool already removed by someone else.
+
+### goal remind
+
+`goal remind [--tools K]`: intended for the hook; people can call it too (without `--tools`, K is 0).
+
+- K > 0 (tools were used in this round) counts as progress: reset the consecutive count to 0, but still nudge.
+- If no message is queued and the goal is still in progress, say `goal: <content> (reminder N)` to the agent.
+- After N consecutive reminders without progress or M reminders in total, pause the goal and send one more message saying it is paused. `goal set` starts again.
+
+### How reminders are counted
+
+In `goal: <content> (reminder N)`, N is the total reminder number since `goal set`, not the consecutive count. When tool use resets the consecutive count to 0, still nudge and increment N.
+
+This is the same count used by "M reminders in total" in `goal set -m M`. The message saying the goal is paused is not a reminder and is not counted.
+
+### The three goal events
+
+goal sends three events with emit:
+
+- `goal_set`: a new goal was set.
+- `goal_done`: the goal was marked done.
+- `goal_paused`: the goal was paused for lack of progress.
+
+The content is the current goal as JSON: `"agent"`, state, content, consecutive reminders, total reminders. The names are not reserved; others can emit them too.

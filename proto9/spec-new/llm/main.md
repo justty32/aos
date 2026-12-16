@@ -4,7 +4,7 @@ This file contains main of the llm interface: what an llm is, the caller; stdin,
 
 ← [llm](readme.md)
 
-Run (exec): see aos-spec/base. Request and exit code: see aos-spec/base/req. Each item in tools is a tooldef (`proto9/iface/other/tooldef`). Below, the side that calls an llm is "the caller".
+Run (exec): see aos-spec/base. Request and exit code: see aos-spec/base/req. Each item in tools is a tooldef; see the branch [tooldef.md](tooldef.md). Below, the side that calls an llm is "the caller".
 
 ## What an llm is
 

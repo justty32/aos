@@ -17,7 +17,7 @@ When everyone calls an llm endpoint directly, the real endpoint behind it takes 
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | Role (what the llm kernel is, L is a proc, where it accepts requests, llm status, log), the model list and presets, llm call, queue and stop, exit codes |
-| Details | [main-detail.md](main-detail.md) | Edge cases of rules in main: a stale status file, the list file, how an agent connects, the `--from` name, the reasons for exit codes 1 and 2, a stdout example |
+| Details | [main-detail.md](main-detail.md) | Edge cases of rules in main: a stale status file, the list file, recording it as a program, the `--from` name, the reasons for exit codes 1 and 2, a stdout example |
 | Branch | [key.md](key.md) | Keys: only on L's side, where they never appear, masking, when a name leads to another llm; details at the end of the file |
 | Branch | [tokens.md](tokens.md) | Usage (recorded, not enforced): `"usage"` in the reply, the ledger, `llm tokens`; details at the end of the file |
 | Branch | [hook.md](hook.md) | Hooks: `before_call`, exit code 5 when blocked, when a hook cannot be called; details at the end of the file |

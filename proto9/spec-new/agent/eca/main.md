@@ -1,0 +1,49 @@
+This file is the main block of the eca spec: eca's llm is a CLI adapter, and the screen runs the same CLI in the same conversation.
+
+# eca: main
+
+← [eca](readme.md)
+
+"stdin", "stdout", and "Exit code" of an llm: see aos-spec/llm. `"media"` and "Do not drop images silently": see the branch media of aos-spec/llm. say, ask, history, status, a failed llm call, `AOS_AGENT_SELF`, `X agent tools`, `before_tool`, `tool`: see aos-spec/agent. llm-self: see aos-spec/agent/llm-self. `X agent tools call`: see aos-spec/agent/tools-call. aos-mcp: see aos-spec/agent/aos-mcp. The mailbox: see aos-spec/agent/mail. The screen, open, close, and "When the screen is gone": see [main-screen.md](main-screen.md). Below, X is the endpoint of an eca.
+
+## CLI adapter
+
+eca's llm (the one `X agent llm` prints) is a CLI adapter: it is called per "stdin", "stdout", and "Exit code" in aos-spec/llm, passes this call to the CLI (for example Claude Code), and replies only when the CLI is done.
+
+- The CLI calls tools itself, so the reply carries no calls; text is the CLI's final answer for this call.
+- To use a tool from stdin's tools, the CLI calls it through aos-mcp, which calls it through `X agent tools call`.
+
+### Images to the CLI adapter
+
+When this round's messages carry `"media"`, write each image's path after its message, one image per line (with its mime and original file name). The CLI reads the images with its own file-reading tool. A message with images but no text is still passed to the CLI. The line format and which CLIs accept images are up to the implementation.
+
+- Before passing the messages to the CLI, check that every image is readable. If any is not, or this kind of CLI does not accept images, pass nothing per "Do not drop images silently" in aos-spec/llm: exit code 2, with stdout explaining in English which message, which image, and why.
+- This check comes before checking whether the screen is open: it does not count as "Blocked while the screen is open", and "When the screen is gone" does not automatically rerun it. If the check passes, pass the messages as above when the screen is closed; when it is open, follow "Blocked while the screen is open".
+- Pass only images carried by this round's messages, not earlier images in history (the CLI is in the same conversation). A rerun of the same round writes them again, so the CLI may read them twice.
+- The adapter arranges permission for the CLI to read the image folder when it starts the CLI or opens the screen; how is up to the implementation. If the CLI gets the path but does not read the image, return a non-zero exit code (not 3) if the adapter can detect this; otherwise, leave it alone.
+
+## Same conversation
+
+The screen runs the same CLI, in the same conversation as calls through the llm. While the screen is closed, messages must still be answered (say and ask follow agent).
+
+- How the conversation is shared and how the adapter matches history are up to the implementation.
+- If open runs before there is a conversation, whether the screen's conversation counts as the same one is up to the implementation. The guarantee starts with the first round through the llm.
+
+### Blocked while the screen is open
+
+While the screen is open, calls through the llm are blocked immediately without starting another CLI: return a non-zero exit code (not 3; see "Exit code" in aos-spec/llm), with one English sentence on stdout saying the screen is open. To the agent, this is a failed llm call: the round stops and the messages stay. Letters still go into the mailbox.
+
+- The screen is open if the screen xxx printed by open still exists: the tmux server named xxx contains xxx. Whether anyone is attached does not matter.
+- An eca extension may first put the messages into the open screen, per that extension's spec. Only if that fails does this rule block the call.
+
+## Three things left alone
+
+These three are left alone:
+
+- What a person types on the screen: it is not a round, and status, history, and events do not reflect it.
+- The CLI's own tools (for example Bash, Write): they do not go through the agent, arguments are not checked, and `before_tool` and `tool` do not fire. To block them, use the CLI's own hooks.
+- The CLI changing its own conversation (for example compacting itself, or a person typing `/clear` or `/compact`): history does not change with it.
+
+## The adapter uses AOS_AGENT_SELF
+
+The CLI adapter learns which agent it works for from `AOS_AGENT_SELF` in env (provided by the llm-self extension).

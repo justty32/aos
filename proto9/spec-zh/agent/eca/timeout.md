@@ -1,0 +1,16 @@
+這份是 eca 規範的支線「llm 的上限」：CLI 轉接問一次的預設上限是三小時。
+
+# eca：llm 的上限
+
+← [eca](readme.md)
+
+「llm timeout」「到了上限」「再送時的提醒」「別人問模型也用這個上限」、沒問成見 aos規範/agent；擴充 compact 見 aos規範/agent/compact。CLI 轉接見主線；哪一隻是 eca 見支線 [aseca.md](aseca.md)。
+
+## CLI 轉接的上限
+
+eca 的 llm（CLI 轉接）問一次的上限，預設 10800 秒（三小時），不是 agent 的 300 秒：CLI 在那一次裡自己做完整件事（叫工具、改檔），常常超過幾分鐘。
+
+- 是不是 eca 照支線 [aseca.md](aseca.md) 的「哪一隻是 eca」（以實際為準：llm 是 CLI 轉接）。
+- 要改照 aos規範/agent 的「llm timeout」（`X agent llm timeout`、`S/agent/llm-timeout`），設了的優先。
+- 逾時照 aos規範/agent 的「到了上限」：連 CLI 整組殺掉、算沒問成、寫 log；再送時前面加那行提醒（見 aos規範/agent 的「再送時的提醒」）。CLI 那邊的對話裡可能已經做了一半，提醒就是叫它先查。
+- compact 寫摘要那一次也用這個上限，同 aos規範/agent 的「別人問模型也用這個上限」。

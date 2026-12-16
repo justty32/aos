@@ -1,0 +1,24 @@
+This file is the spec for eca-a2a, an eca extension: while eca's screen is open, messages sent through the llm are put into the screen and answered by its CLI.
+
+# eca-a2a: the eca-a2a extension
+
+← [eca](../readme.md)
+
+eca-a2a exists only as an eca extension. While the screen is open, an eca carrying it does not immediately block calls through the llm. It first puts this round's messages into the screen CLI's inbox. After delivery, it waits for the CLI to finish and returns that turn's answer. Only if the messages cannot be put in does it block per eca.
+
+This spec covers only what eca does with it. The inbox location, message format, and which CLIs have an inbox are up to the implementation.
+
+Read this to let an eca keep taking in messages while its screen is open.
+
+## Why
+
+While the screen is open, calls through the llm cannot start another CLI: two CLIs would work on the same conversation at once. eca-a2a sends messages straight into the open screen, so people can watch while the agent's messages still get answered.
+
+## Contents
+
+| Group | Name | What it is |
+|---|---|---|
+| Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where its things are, stopping and starting again), putting into the screen, the answer, delivery failures, the switch |
+| Branch | [events.md](events.md) | Event file: the three kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
+
+Runnable files: none. The implementation is outside this folder: `ecaa2a.py` and `eca-a2a-hook` in `proto9/experiments/agent-1207`.

@@ -17,16 +17,16 @@ A stale `L/llm/status` left behind after a SIGKILL or the like is not handled: i
 
 ## llm call asks the model once
 
-When the caller must be recorded as a program (for example, an agent's llm is always a program), record a program that sends requests:
+When the caller's llm must be recorded as a program, record this program that sends requests:
 
 ```
-X agent llm set $AOS_HOME/bin/aos req /abs/L llm call <preset> [--from <own name>]
+$AOS_HOME/bin/aos req /abs/L llm call <preset> [--from <own name>]
 ```
 
 Without a preset:
 
 ```
-X agent llm set $AOS_HOME/bin/aos req /abs/L llm call --model <name> [flags...]
+$AOS_HOME/bin/aos req /abs/L llm call --model <name> [flags...]
 ```
 
 ## llm call flags
@@ -36,7 +36,7 @@ Whether the model takes a flag is judged after the preset and the later flags ar
 ## llm call --from
 
 - The name contains no spaces or TABs, at most 256 characters. It can be a word, or the caller's endpoint.
-- When an agent calls an llm, nobody adds `--from` for it: to carry one, write it in the `llm set` line.
+- When it is recorded as a program, nobody adds `--from` for the caller: to carry one, write it in the recorded line.
 
 ## llm call exit codes
 

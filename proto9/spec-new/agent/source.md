@@ -1,0 +1,70 @@
+This file covers the branch "Source" of the agent spec: starting an agent definition (the copy not yet running), read-only defaults, folder layout, one-shot agent ask, and extensions; details are at the end.
+
+# agent: source
+
+← [agent](readme.md)
+
+exec, "File names and lookup", "Objects have domains": see aos-spec/base. The meta of the source folder, the list in the instance: see aos-spec/base/ext. "Unknown calls", `src`, cwd: see aos-spec/proc. kernel exec, `AOS_PROC_SELF`, `exec --cwd`: see aos-spec/proc/kernel. tooldef: see the branch tooldef in aos-spec/llm. llm, system, tools, ask: see main; hooks: see the branch [hook.md](hook.md). Below, S is an agent's source, and X is the endpoint of the agent started from it.
+
+## Starting as an agent
+
+S must support starting an agent with `kernel exec <S>`. The resulting agent follows main of this spec, and its `src` points back to S.
+
+## Unknown calls to the source
+
+For unknown calls, return a non-zero exit code, explain in English on stdout, and do nothing, as in "Unknown calls" in aos-spec/proc.
+
+The same applies with no argv and no `AOS_PROC_SELF` in the environment (not started by kernel exec): S does not become an agent. When started by kernel exec (with `AOS_PROC_SELF`), it becomes an agent per "Starting as an agent".
+
+## Read-only defaults
+
+Use the same names as the running agent to read this definition's defaults: how it looks immediately after starting.
+
+- `S agent llm`: the default llm (path and arguments).
+- `S agent system`: the default system prompt text.
+- `S agent tools ls`, `S agent tools ls -j`, `S agent tools get <name>`: the default tools.
+- `S agent hook ls [-a]`, `S agent hook <event> ls`: the hooks registered by default.
+
+All of these run S (exec), passing the following words as argv: `S agent llm` runs S with argv `agent llm`. They only read; there is no set, add, or rm. Missing items print nothing. The source's internal layout is not specified.
+
+## Folder layout
+
+When S is a folder, defaults can also be placed directly under `S/agent/`, visible on opening; `S/agent/system` is a file read directly.
+
+- `S/agent/llm`: one line containing the path and arguments, as printed by `S agent llm`.
+- `S/agent/system`: the system prompt text.
+- `S/agent/llm-timeout`: one line containing seconds, the limit for one model call (see the branch [timeout.md](timeout.md)); without this file, use the default.
+- `S/agent/tools/`: one entry per tool (a file, folder, or link that follows the tooldef interface).
+- `S/agent/hooks/<event>/notify/`, `S/agent/hooks/<event>/blockable/`: one entry per hook; its folder determines its kind. Always use the default timeout of 60 seconds.
+
+For file lookup, see details.
+
+## The source has no cwd
+
+There is no `S agent cwd`. Do not read `S/agent/cwd`; a file there does not count as a default.
+
+The agent has no cwd of its own; only kernel and proc have cwd (kernel's `exec --cwd`, proc's `cwd` and `cwd set`). For the initial cwd, see "agent has no cwd of its own" in main.
+
+## One-shot agent ask
+
+`S agent ask`: start a temporary agent, give it this message, wait for the answer, print it on stdout, then stop the agent. Optional. This makes a definition itself a tool.
+
+This also runs S (exec), with argv `agent ask` and the words after it.
+
+## Which extensions the source carries
+
+Write what the agent started from this definition carries in S's meta, one per level, per "What to write in the source folder" in aos-spec/base/ext:
+
+- The top-level meta (`S/meta.json` by default) lists this level's domains, such as agent and kernel: what to carry at start.
+- The agent-level meta (`S/agent/meta.json` by default) lists the agent's extensions.
+
+Only what is listed is carried. S's list is "what to carry at start"; the running instance's list is a record. Whether the agent has a domain depends on its actual behavior (see "Objects have domains" in aos-spec/base).
+
+## Details
+
+### Folder layout
+
+File lookup: `system` is the first file to use this rule; any name with one content, such as `llm`, follows it too.
+
+- A name N can have any extension. If several files exist, choose only one, in this order: `N > N.json > N.md > N.txt > others (in the default sort of letters and digits)`.
+- Detect `.json` automatically: if its content matches one `{"role": ..., "text": ...}` message (or a list of them), read it as messages; otherwise, read it as plain text.

@@ -18,6 +18,7 @@ llm 是照這份收 stdin、回 stdout 與返回碼的東西。它可以是一�
 |---|---|---|
 | 主線 | [main.md](main.md) | llm 是什麼、叫的人；stdin、stdout、返回碼；stdin 與回覆可以多帶的鍵 |
 | 支線 | [media.md](media.md) | 給圖：一則附的 `"media"`、不准偷偷丟掉、交不到時；細項在檔尾 |
+| 支線 | [tooldef.md](tooldef.md) | tooldef：一支工具怎麼描述自己、怎麼被叫、結果只算 stdout |
 | 子領域 | [kernel/](kernel/readme.md) | llm kernel：擋在模型端點前面排程的 kernel，另一份規範 |
 
 會跑的：沒有。

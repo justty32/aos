@@ -641,7 +641,7 @@ Terms: 一輪 round; 停著的輪 stopped round; 擱著 park (parked round); 沒
 | tools-call | tools call 的返回碼 / 返回碼 4 / 跟一輪各跑各的 / 取消 tools call / 誰能叫 tools call / 外面叫的事件與 id | Exit codes of tools call / Exit code 4 / Separate from rounds / Cancelling tools call / Who can call tools call / Events and ids of outside calls |
 | llm-self | 叫 llm 時的 env / llm 發話時自己帶 from | env when calling the llm / The llm adds from itself |
 | aos-mcp | 一支只替一隻 agent / 列工具 / 叫工具 / 同時叫好幾個 / 清單變了要通知 | One server per agent / Listing tools / Calling tools / Several calls at once / Notify when the list changes |
-| timer | timer proc（大題同名）/ 接上 agent（大題）/ 子指令（大題）/ 到點、錯過、失敗（大題）/ log、agent 忙時、叫醒、誰能用（大題） | The timer proc / Hooking up to agent / Subcommands / Due, missed, failed / log, busy agent, waking, who can use it |
+| timer | 跑在哪（大題）→ Where it runs; timer proc（條）→ The timer proc/ 接上 agent（大題）/ 子指令（大題）/ 到點、錯過、失敗（大題）/ log、agent 忙時、叫醒、誰能用（大題） | The timer proc / Hooking up to agent / Subcommands / Due, missed, failed / log, busy agent, waking, who can use it |
 | timer | 在哪收 timer 的請求 / timer 算接著的設定 / agent 起停時的 timer / timer proc 當掉 / agent 沒了 | Where timer accepts requests / timer is carried on / timer when agent stops and starts / When the timer proc crashes / When the agent is gone |
 | timer | timer rm 與 ls / 到點 / 錯過的 / 失敗 / timer 的 log / agent 忙時照叫 / 叫不醒自己 / 誰能用 timer | timer rm and ls / Due / Missed / Failure / timer's log / Calls go on when agent is busy / It cannot wake itself / Who can use timer |
 | mail | 寄件人與收件人 / 信 / 投遞 / R 跑著與停著時 / 收 / 讀不懂的信直接刪 | Sender and recipient / Letters / Delivery / When R is running or stopped / Receiving / Unreadable letters are deleted |
@@ -650,3 +650,33 @@ Terms: 一輪 round; 停著的輪 stopped round; 擱著 park (parked round); 沒
 | mail | 誰能用信箱 / mail 的 log / mail 的成敗 / 信箱主人的請求 / 投遞程式一直在 / 信箱算接著的設定 / 起來時收信 / 預設的通知 hook 放哪 / 停的時候先拿掉 sock | Who can use the mailbox / mail's log / mail's success and failure / Requests of the mailbox owner / The delivery program is always there / The mailbox is carried on / Taking in letters at start / Where the default notify hook lives / Remove socks first when stopping |
 
 File titles: `# agent: main`, `# agent: main (ctl, status, history)`, `# agent: main (llm, tools, cwd)`, `# agent: main (starting again)`, `# agent: details`, `# agent: before_tool`, `# agent: contents`; subdomain readme `# goal: the goal extension` etc.; `# timer: the timer spec`, `# mail: the mail spec`, `# mail: main (numbers, sending, reading)`, `# mail: main (events and hooking up to agent)`. Cite subdomains as `aos-spec/agent/<name>`. llm headings: use the llm mover's English (check spec-new/llm).
+
+## agent/eca and agent/wca headings and terms (eca/wca mover, 12-16)
+
+Every heading under agent/eca (with eca-a2a) and agent/wca. Use exactly. Cite as `aos-spec/agent/eca`, `aos-spec/agent/eca/eca-a2a`, `aos-spec/agent/wca`. The webchat interface is not moved yet: write "the webchat interface (`proto9/iface/webchat`)".
+
+Terms: 畫面 screen; CLI 轉接 CLI adapter; webchat 轉接 webchat adapter; 收件口 inbox; 投（進畫面） put in (into the screen); 投到了 delivered; 寄件人 sender; 頁面 page; 一段對話 a conversation; 換一段 switch (conversations); 整段貼 paste everything; 用完就丟的送法 the throwaway way; 去留 keep-or-delete; 強制壓 forced compacting; 強制截斷 forced cutting; 事件檔 event file; 用量的紀錄 usage record; 思考程度 effort; 報名字 give a name.
+
+| file | zh | en |
+|---|---|---|
+| eca/readme | （檔）eca 規範 | `# eca: eca spec` |
+| eca/main | CLI 轉接 / CLI 轉接收圖 / 同一個對話 / 畫面開著時擋掉 / 不管的三樣 / 轉接靠 AOS_AGENT_SELF | CLI adapter / Images to the CLI adapter / Same conversation / Blocked while the screen is open / Three things left alone / The adapter uses AOS_AGENT_SELF |
+| eca/main-screen | （檔）主線（畫面）/ open / open -a / 畫面外正在跑時不開 / close / 畫面不在了 / watch / peek | `# eca: main (the screen)` / open / open -a / No open while running outside the screen / close / When the screen is gone / watch / peek |
+| eca/aseca | as-eca / 哪一隻是 eca / eca 的東西在哪 / eca 被停 / 帶哪些 eca 的擴充 | as-eca / Which agent is an eca / Where eca's things are / When eca is stopped / Which eca extensions it carries |
+| eca/timeout | （檔）llm 的上限 / CLI 轉接的上限 | the llm time limit / The CLI adapter's limit |
+| eca/ledger | （檔）用量的紀錄 / usage.jsonl / 轉接回的 usage | the usage record / usage.jsonl / usage returned by the adapter |
+| eca/fresh | （檔）每一輪一段新對話 / 每一輪一段新對話 / 每一輪一段新對話的不壓 | a new conversation every round / A new conversation every round / No compacting with a new conversation every round |
+| eca/events | （檔）hook 寫的事件檔 / hook 只寫有人讀的 / steps 的事件檔 / steps 事件檔的上限 | event files written by hooks / Hooks write only what is read / The steps event file / The steps event file's limit |
+| eca-a2a/readme | （檔）擴充 eca-a2a | `# eca-a2a: the eca-a2a extension` |
+| eca-a2a/main | 當擴充（大題）/ 誰能帶 eca-a2a / eca-a2a 的帶上與拿掉 / eca-a2a 的東西在哪 / X 停與再起時的 eca-a2a | As an extension / Who can add eca-a2a / Adding and removing eca-a2a / Where eca-a2a's things are / eca-a2a when X stops and starts again |
+| eca-a2a/main | 投進畫面（大題）/ 先投進畫面 / 每一則寫明寄件人 / 投到了 / CLI 正在答時照樣投 / 投進去的話也加提醒 | Putting into the screen / Put into the screen first / Each message names its sender / Delivered / Put in even while the CLI answers / The reminder goes in too |
+| eca-a2a/main | 回答（大題）/ 拿回答 / 投到了畫面就沒了 / 投進畫面的不記用量 | The answer / Getting the answer / Screen gone after delivery / No usage record for what is put in |
+| eca-a2a/main | 投不進去（大題）/ 投不進去就擋掉 / 斜線開頭的句子不投 / 開關（大題）/ eca-a2a 的開關 | Cannot put in / Blocked when it cannot put in / Slash messages are not put in / The switch / The eca-a2a switch |
+| eca-a2a/events | （檔）事件檔 / a2a 的事件檔 / a2a 事件檔的上限 | event file / The a2a event file / The a2a event file's limit |
+| wca/readme | （檔）wca 規範 | `# wca: wca spec` |
+| wca/main | webchat 轉接 / 模型與思考程度 / 對 W 送話報名字 / 轉接靠 AOS_AGENT_SELF / 沒有 AOS_AGENT_SELF 時 / 工具 / 工具的說明什麼時候貼 / 頁面回的字怎麼讀 / 叫了之後照 agent 走 | webchat adapter / Model and effort / Give a name when sending to W / The adapter uses AOS_AGENT_SELF / Without AOS_AGENT_SELF / Tools / When the tool description is sent / How the page's text is read / After the call, follow agent |
+| wca/main-session | （檔）主線（對上那一段對話）/ 一隻 wca 對著一段對話 / wca session / 對不上就換一段 / 換段的四種理由 / 整段貼 / wca new / 舊的不留 / 不算一輪的問模型 | `# wca: main (matching the conversation)` / One wca, one conversation / wca session / Switch when it does not match / Four reasons to switch / Paste everything / wca new / Old conversations are not kept / Model calls that are not a round |
+| wca/aswca | as-wca / 哪一隻是 wca / wca 的東西在哪 / wca 被停 / 帶哪些 wca 的擴充 | as-wca / Which agent is a wca / Where wca's things are / When wca is stopped / Which wca extensions it carries |
+| wca/long | （檔）太長 / 強制壓 / 強制截斷前面的 / 壓與截都要讓人知道 | too long / Forced compacting / Forced cutting from the front / Tell people about compacting and cutting |
+| wca/exit | （檔）轉接的返回碼 / 轉接的返回碼 | the adapter's exit codes / The adapter's exit codes |
+| wca/scope | （檔）不管的與沒有的 / wca 不管的 / wca 沒有的 | what it leaves alone and does not have / What wca leaves alone / What wca does not have |

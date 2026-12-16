@@ -10,3 +10,4 @@
 | [spec-文體-1216](spec-文體-1216/README.md) | 規範文體：由來、用到的詞、分大題、可選的 usage.md（提案、審查、裁定） |
 | [ext-可成擴充-1216](ext-可成擴充-1216/README.md) | base/ext 加「自身可以成為別人的擴充」：能被帶上的領域寫支線 as-<名>（檔名 as<名>.md），已進 spec |
 | [eca-events-上限-1216](eca-events-上限-1216/README.md) | eca 的 steps、a2a events.jsonl 只寫有人讀的、寫的 hook 自己截；steps 預設照記、兩份共 8 MiB，已換進活樹；條文草稿待放進 agent/eca |
+| [spec-en-1216](spec-en-1216/04-agent-plan.md) | spec-new 改英文正本：詞表、審查、llm 與 agent（含 eca、wca）的搬法；05 是 eca／wca 待裁 |

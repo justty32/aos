@@ -1,0 +1,54 @@
+This file is the main block of the eca spec for the screen: opening, closing, watching, and getting a command's result immediately.
+
+# eca: main (the screen)
+
+← [eca](readme.md)
+
+Requests and "The bundled program is a wrapper": see aos-spec/base/req. exec and metatable: see aos-spec/base. `X agent status`, `X agent tokens`, `X agent say`, `ctl retry`, parking, paused, `before_llm`, calls: see aos-spec/agent. The compact extension: see "Writing the summary" in aos-spec/agent/compact. The CLI adapter, "Same conversation", and "Blocked while the screen is open": see [main.md](main.md). Below, X is the endpoint of an eca.
+
+## open
+
+`X eca open`: open the screen; if it is already open, do not reopen it. The screen uses its own tmux server, named after the screen, not the user's usual server.
+
+The last line of stdout is the screen's name xxx; attach with `tmux -L xxx attach -t xxx`. Without `-a`, open is a request to X.
+
+### open -a
+
+`-a` (`--attach`): after opening, attach the caller's terminal to the screen. Attaching is only possible on the caller's side (the agent has no terminal), so `open -a` runs the program bundled with the eca instance rather than sending a request (see "The bundled program is a wrapper" in aos-spec/base/req).
+
+- The instance contains `X/eca/.exec` (the exec metatable of `X/eca`). The caller runs it with argv `open -a`: `X/eca open -a`.
+- If the caller's stdin and stdout are both terminals, the program sends the request `eca open` to X, takes the screen name xxx from the last line of stdout, and attaches the caller's terminal, even if the person is already in tmux. If open fails, return open's exit code without attaching; after attaching, return the attaching program's exit code.
+- If the caller's stdin and stdout are not both terminals, return a non-zero exit code, with one English sentence on stdout saying that attaching requires running on a terminal. Do not open the screen.
+- It accepts only `open -a` (`--attach`); any other words give a non-zero exit code, with stdout printing the usage and asking the caller to send a request to X instead (`X eca …`).
+- A request to X with `-a` (`X eca open -a`) returns a non-zero exit code, with one English sentence on stdout saying to run `X/eca open -a` on a terminal to attach. Do not open the screen.
+
+### No open while running outside the screen
+
+If the screen is closed and a model call is running outside it, open refuses: return a non-zero exit code, with one English sentence on stdout saying that a round is running outside the screen, when it started, and what to do (wait for its answer, then open, or use `--wait`). Do not open the screen or change anything. The CLI in the screen and the outside call share a conversation; if both worked on it at once, they would do the same work twice.
+
+- `--wait [seconds]`: wait for that model call to end, then open. Wait at most the given time, or 600 seconds if omitted. If the call ends in time, open as usual; otherwise, return a non-zero exit code, with stdout saying it is still running, and do not open the screen. This can be combined with `-a`: `X/eca open -a --wait [seconds]`; the bundled program forwards it as `eca open --wait`.
+- "Running outside the screen" means the agent has a model call that has not returned. Both a round's call and the compact extension's call to write a summary count (the CLI adapter starts a CLI for that too). The CLI calling its own tools within that call also counts.
+- These do not count: queued messages with no round running yet; a round between model calls (a `before_llm` hook, paused, or the agent running calls returned by the llm). The next model call first checks the screen per "Blocked while the screen is open" and starts no CLI if the screen is open.
+- A call that started while the screen was open and has not returned after the screen is gone also counts (rare; open is still blocked).
+- While the screen is opening, new model calls wait until it is open. No call can start outside the screen between open's check and the screen opening.
+
+## close
+
+`X eca close`: close the screen, killing its entire tmux server; keep the conversation. While it is answering, refuse to close and return a non-zero exit code.
+
+### When the screen is gone
+
+Once the screen is gone, automatically rerun rounds stopped by "Blocked while the screen is open", as with `X agent ctl retry`. Leave rounds stopped for other reasons and parked rounds alone. close does not wait for the rerun to finish; its exit code only reports whether the screen was closed.
+
+The screen is gone when "the screen is open" no longer holds, whether close closed it or something else did (the tmux server was closed or the CLI ended itself). If close did not close it, how and how soon this is detected are up to the implementation.
+
+## watch
+
+`X eca watch`: follow what it is doing; end when this round is answered. You can leave at any time without affecting it.
+
+## peek
+
+`X eca peek <command>`: return that command's result immediately, without queueing or adding it to the conversation. A missing leading `/` is added: `peek status` is `peek /status`.
+
+- Available commands: status and usage. The first line of status matches the first line of `X agent status`; the rest is up to the implementation. usage matches `X agent tokens`.
+- Other commands cannot be peeked (context needs the live screen; compact and clear change the conversation). Return a non-zero exit code, with stdout asking the caller to use `X agent say /xxx` instead and listing the commands available through peek. Do not turn the command into a queued message.

@@ -17,7 +17,7 @@ llm kernel 是一隻 proc，背後接真正的模型端點；它的 `llm call` �
 | 組 | 名字 | 是什麼 |
 |---|---|---|
 | 主線 | [main.md](main.md) | 定位（llm kernel 是什麼、L 是一隻 proc、在哪收請求、llm status、log）、模型名單與 preset、llm call、排隊與停、返回碼 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：舊的 status 檔、名單檔、agent 怎麼接、`--from` 的名字、返回碼 1 與 2 的原因、stdout 的例子 |
+| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：舊的 status 檔、名單檔、登記成程式、`--from` 的名字、返回碼 1 與 2 的原因、stdout 的例子 |
 | 支線 | [key.md](key.md) | 金鑰：只在 L 這邊、不出現在哪、遮掉、接另一個 llm 時；細項在檔尾 |
 | 支線 | [tokens.md](tokens.md) | 用量（只記不擋）：回覆的 `"usage"`、流水帳、`llm tokens`；細項在檔尾 |
 | 支線 | [hook.md](hook.md) | hook：`before_call`、被擋下的返回碼 5、hook 叫不起來時；細項在檔尾 |
