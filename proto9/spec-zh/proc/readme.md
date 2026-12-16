@@ -22,5 +22,6 @@
 | 支線 | [cwd.md](cwd.md) | 可選的 `cwd`、`cwd set`：看與換 cwd；細項在檔尾 |
 | 支線 | [log.md](log.md) | 可選的 log：給人看的經過，找哪個檔、誰開檔、上限、格式、怎麼讀；細項在檔尾 |
 | 子領域 | [kernel/](kernel/readme.md) | kernel 規範：起 proc、收掉 proc、管底下的 proc，另一份規範 |
+| 子領域 | [ns/](ns/readme.md) | namespace 規範：把一隻 proc 關起來跑，只給它清單上寫的路徑、網路、行程、記憶體與 CPU、環境變數，另一份規範 |
 
 會跑的：沒有。

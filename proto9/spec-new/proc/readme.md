@@ -22,5 +22,6 @@ Running things belong to many domains. Whoever stops one or reads its state shou
 | Branch | [cwd.md](cwd.md) | Optional `cwd`, `cwd set`: see and change cwd; details at the end of the file |
 | Branch | [log.md](log.md) | Optional log: a record for people to read; which file, who opens the file, limits, format, how to read it; details at the end of the file |
 | Subdomain | [kernel/](kernel/readme.md) | kernel spec: starts procs, kills procs, and manages the procs under it; a separate spec |
+| Subdomain | [ns/](ns/readme.md) | namespace spec: runs a proc shut in, with only the paths, network, processes, memory, CPU and environment variables a list gives it; a separate spec |
 
 Runnable files: none.
