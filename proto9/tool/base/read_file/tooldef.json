@@ -6,7 +6,7 @@
   "properties": {
    "path": {
     "type": "string",
-    "description": "the file, relative to the cwd or absolute"
+    "description": "the file, relative to the cwd or absolute; may start with $AOS_HOME, $AOS_AGENT_SELF or $AOS_KERNEL"
    },
    "start": {
     "type": "integer",

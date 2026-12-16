@@ -6,7 +6,7 @@
   "properties": {
    "path": {
     "type": "string",
-    "description": "FILE#/POINTER, e.g. cfg.json#/a"
+    "description": "FILE#/POINTER, e.g. cfg.json#/a; FILE may start with $AOS_HOME, $AOS_AGENT_SELF or $AOS_KERNEL"
    },
    "long": {
     "type": "boolean",

@@ -22,5 +22,6 @@ agent 之間只靠 say、ask，對方停著就說不上話，也沒有「這件�
 | 主線 | [main/send.md](main/send.md) | 號碼、寄（`send`）、讀（`ls`、`show`、`rm`） |
 | 主線 | [main/event.md](main/event.md) | 事件 `new_mail`、誰能用、log；接上 agent（請求、投遞程式、起來時收信、停的時候） |
 | 細項 | [main/detail.md](main/detail.md) | 主線幾條的邊角：`put` 的檢查、`send -j` 與 `--re`、`ls` 與 `show` 的格式、`mail_notify` 印的那句 |
+| 實作 | [impl.md](impl.md) | 規範不要求：出廠的 `mail_notify` 放在哪，與可以頂替它的 `mail_gate` |
 
 會跑的：沒有。

@@ -18,5 +18,6 @@ compact 只當 agent 的擴充存在。`X agent compact` 壓一次：先 `ctl pa
 |---|---|---|
 | 主線 | [main.md](main.md) | 當擴充（誰能帶、帶上與拿掉、東西在哪、停與再起）、停、換掉哪一段、寫摘要、換、接著做、失敗、事件、自動壓、用量 |
 | 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：status 那一行、切的地方、問 llm 的 stdin、摘要那則的樣子、失敗時 |
+| 實作 | [impl.md](impl.md) | 規範不要求：出廠的兩支自動壓的 hook `compact_auto`、`compact_idle`，放在哪、門檻怎麼設 |
 
 會跑的：沒有。

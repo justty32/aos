@@ -26,7 +26,7 @@ doc/   agent.md（給 agent 讀）、installed-from
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 ```
 
-`src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`（五百字內）。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
+`src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
 
 ## 起停
 
@@ -63,5 +63,13 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 | 檔 | 做什麼 |
 |---|---|
 | `install` | 安裝程式 |
-| `system.md`、`eca-claude-system.md` | 系統提示：通用那份、eca 多的兩句 |
-| `agent.md` | 裝成 `doc/agent.md` |
+| `system.md`、`eca-claude-system.md` | 系統提示：通用那份（有殼的）、eca-claude 多的那段 |
+| `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝不裝，寫原始碼夾的人自己接 |
+| `agent.md` | 裝成 `doc/agent.md`：一張「想知道什麼、先問什麼、讀規範哪一檔哪一條」的表，與起下一隻 agent 的做法 |
+
+## 改這幾份字的規矩
+
+- 大小：通用那份（`system.md`、`system-noshell.md`）200 words 內，一種 agent 多的那段 100 words 內，一隻拿到的合計 300 words 內；`agent.md` 4 KB 內。
+- 系統提示只放幾乎不會變的：三個指令、幾條原則、去哪查。旗標、規範的標題、入口以外的檔名不放：跑著的 agent 留著起來那時候的系統提示，重起才換。
+- `agent.md` 不抄 `help` 印得出來的用法，只寫先問什麼與規範的路徑和標題。路徑從 `iface/` 起算，每一個都要在 `proto9/spec` 找得到。
+- 改規範的檔名或標題時，`agent.md` 裡引到的一起改（照規範 `spec/structure.md` 的「標題」那節：提到它的地方一起改）。

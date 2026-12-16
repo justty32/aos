@@ -6,11 +6,11 @@
   "properties": {
    "path": {
     "type": "string",
-    "description": "the folder, FILE or FILE#/POINTER"
+    "description": "the folder, FILE or FILE#/POINTER; may start with $AOS_HOME, $AOS_AGENT_SELF or $AOS_KERNEL"
    },
    "index": {
     "type": "string",
-    "description": "read this index instead (or laid over path's)"
+    "description": "read this index instead (or laid over path's); may start with $AOS_HOME, $AOS_AGENT_SELF or $AOS_KERNEL"
    },
    "key": {
     "type": "string",

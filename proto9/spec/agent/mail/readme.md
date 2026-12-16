@@ -22,5 +22,6 @@ With only say and ask, agents cannot communicate while the other side is stopped
 | Main | [main/send.md](main/send.md) | Numbers, sending (`send`), reading (`ls`, `show`, `rm`) |
 | Main | [main/event.md](main/event.md) | The event `new_mail`, who can use it, log; hooking up to agent (requests, delivery program, taking in letters at start, stopping) |
 | Details | [main/detail.md](main/detail.md) | Edge cases of some rules in main: `put` checks, `send -j` and `--re`, `ls` and `show` formats, the line `mail_notify` prints |
+| Implementation | [impl.md](impl.md) | Not required by the spec: where the shipped `mail_notify` is, and `mail_gate`, a hook that can stand in for it |
 
 Runnable files: none.

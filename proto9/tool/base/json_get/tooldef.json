@@ -6,7 +6,7 @@
   "properties": {
    "path": {
     "type": "string",
-    "description": "FILE#/POINTER, e.g. cfg.json#/a/0"
+    "description": "FILE#/POINTER, e.g. cfg.json#/a/0; FILE may start with $AOS_HOME, $AOS_AGENT_SELF or $AOS_KERNEL"
    },
    "max_bytes": {
     "type": "integer",

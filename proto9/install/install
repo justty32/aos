@@ -127,7 +127,7 @@ EOF
 
 # src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
 # CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default; all its features, nothing asked), the ten base tools, the new_mail hook,
-# a system text: system.md (what every aos agent is told) then eca-claude-system.md (the eca's own two sentences),
+# a system text: system.md (what every aos agent is told) then eca-claude-system.md (the eca's own six sentences),
 # put together here (the user 12-14 evening: under 500 words; it points to $AOS_HOME/doc/). An eca starts the agents
 # under itself from this same folder (doc/agent.md).
 mkeca() {   # mkeca <folder>

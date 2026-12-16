@@ -5,6 +5,9 @@
 - 錯誤行只印 stdout（tooldef 第2條：stdout 是給模型看的結果；洞 181 使用者 12-09 定甲：agent 叫工具時只把 stdout 給模型，stderr 不給）。
   沒接住的例外也印一行錯誤到 stdout（start 裝的 excepthook），traceback 照舊去 stderr。
 - 相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent・執行中的本體第28條），不再有 $AOS_WS。
+- A path argument (path, index) that starts with `$AOS_HOME`, `$AOS_AGENT_SELF` or `$AOS_KERNEL` (or the `${...}` form) gets
+  that prefix replaced by the variable's value from the env, so an agent with no shell can be told paths like
+  `$AOS_HOME/iface/...`. Only that leading prefix; any other `$` stays literal (no general env expansion).
 """
 import json
 import os
@@ -12,6 +15,8 @@ import signal
 import sys
 
 NAME = "tool"
+PATH_KEYS = ("path", "index")       # argument keys that are paths: a leading $AOS_HOME is expanded
+PATH_VARS = ("AOS_HOME", "AOS_AGENT_SELF", "AOS_KERNEL")   # the env vars a path may start with
 _TYPES = {"string": str, "boolean": bool, "array": list, "object": dict, "null": type(None)}
 
 
@@ -81,4 +86,29 @@ def arguments(here):
             die("ArgumentsBad", "%s must be one of %s" % (k, ", ".join(map(str, p["enum"]))))
         if "minimum" in p and v < p["minimum"]:
             die("ArgumentsBad", "%s must be at least %s" % (k, p["minimum"]))
+    for k in PATH_KEYS:
+        if isinstance(args.get(k), str):
+            args[k] = expand_vars(args[k], k)
     return args
+
+
+def expand_vars(value, key="path"):
+    """value starting with $NAME or ${NAME} for a NAME in PATH_VARS (followed by "/", "#" or nothing) -> that prefix
+    replaced by the env value; anything else is returned as it is. That variable unset or empty: prints the error line
+    and exits 1."""
+    for name in PATH_VARS:
+        for word in ("${%s}" % name, "$" + name):
+            if not value.startswith(word):
+                continue
+            rest = value[len(word):]
+            if rest and rest[0] not in "/#":
+                return value                    # $AOS_HOMEX/...: another name, kept literal
+            got = os.environ.get(name, "")
+            if not got:
+                die("VarUnset", "%s starts with %s, but %s is not set for this tool; give the path without it "
+                    "(absolute, or relative to the cwd)" % (key, word, name))
+            if rest.startswith("/"):
+                got = got.rstrip("/") or "/"
+                return got + rest if got != "/" else rest
+            return got + rest
+    return value

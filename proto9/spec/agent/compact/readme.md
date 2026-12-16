@@ -18,5 +18,6 @@ As a conversation grows, each model call sends more content until it exceeds wha
 |---|---|---|
 | Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where things are, stop and start again), pause, which part is replaced, writing the summary, replacing, resuming, failure, events, automatic compacting, usage |
 | Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main: the status line, where to cut, llm call stdin, the summary entry's form, failure |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the two shipped compacting hooks, `compact_auto` and `compact_idle`, where they are and how their thresholds are set |
 
 Runnable files: none.
