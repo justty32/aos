@@ -52,4 +52,5 @@ There is no "list open items": letters disappear after reading, so they cannot b
 
 - `show [--keep] <number>`: print the letter, then remove it from the mailbox. With `--keep`, retain it and mark a received letter as seen. For the format, see details.
 - `rm <number>...`: delete.
-- If there is no such number, return a non-zero exit code and explain in English on stdout. An empty mailbox is not an error for `ls`: exit code 0. `show` and `rm` follow the previous sentence.
+- If there is no such number, `show` and `rm` return a non-zero exit code and explain in English on stdout. This holds when the mailbox is empty too.
+- An empty mailbox is not an error for `ls` only: `ls` returns exit code 0.

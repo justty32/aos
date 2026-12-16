@@ -1,4 +1,4 @@
-This file explains how the specs in spec-new are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, runnable files, headings and topics.
+This file explains how the specs in spec-new are laid out: where branches and details go, file names and sizes, when to split a file and when it becomes a folder, and the rules for the entry file, headings and topics. Runnable files are in structure-run.md.
 
 # structure: how specs are laid out
 
@@ -85,19 +85,6 @@ readme.md is the entry you read first: one sentence, the intro, `## Why` (option
 `## Contents` has one row for each item at the top of the folder except readme.md, saying what it is. List in groups: main, branches, subdomains; details follow the item they belong to. List runnable files separately. `.exec` and `.iface` do not show in `ls`, so they must be listed.
 
 After it moves to index.md, readme.md ends with one line, "For contents see index.md", with a link.
-
-## Runnable files
-
-| Place | What goes in it |
-|---|---|
-| `.exec` | Runs it. When there is only a spec, the checker goes here (`<folder> <target>`); when one program is both the spec and the base implementation, it also goes here |
-| `.iface` | When `.exec` holds the implementation, the checker goes here |
-| `.aosm` | Written only when the things above are not in these places; normally absent. No `meta.json` either |
-
-- Concept → spec → implementation: if there is text, it is a concept; if running it with a target gives the agreed answers, it is a spec; if the spec in the folder checks the implementation in the folder and answers `ok`, it is an implementation. What counts is whether there is something that runs, not how deep the four blocks go.
-- A checker answers the way "Executable file" in aos-spec/base/iface says. The target of the checker in spec/ is a spec folder.
-- When both text and checker exist, the text wins.
-- A small implementation lives in the folder; a large one stays outside, and `.exec` points to it with a symlink.
 
 ## Headings
 

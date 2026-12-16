@@ -12,6 +12,7 @@
 
 - 要它起來就是 eca，就把 eca 寫進原始碼夾的最上層清單（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），跟 agent 同一套。
 - 跑著時也可以 `X ext add eca`、`X ext rm eca`。
+- 畫面開著時 `X ext rm eca`：畫面不關，拿掉只是改宣告。返回碼 0，stdout 多一行英文提醒，說畫面還開著、怎麼關。之後 `X eca close` 跟沒宣告 eca 時的 `X eca …` 一樣返回碼非 0；畫面在 agent 停的時候關（見「eca 被停」），或先 `X ext add eca` 再 `X eca close`。
 - 跑著時 `llm set` 換成不是 CLI 轉接的：還是 eca，`X/eca/` 留著，功能可能失效。
 - 對沒宣告 eca 的 agent 叫 `X eca …`，返回碼非 0；llm 是 CLI 轉接也一樣。
 

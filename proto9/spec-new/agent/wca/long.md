@@ -4,7 +4,7 @@ This file is the "too long" branch of the wca spec: if content exceeds the limit
 
 ← [wca](readme.md)
 
-A failed llm call, "No automatic retry", "ask on a failed llm call", `ctl retry`, `listen`, `-k`, and "agent status": see aos-spec/agent. stderr going into `X/log`: see "Where the content comes from" in the log of aos-spec/proc. `X agent compact` and "Replacing with the summary": see aos-spec/agent/compact. W's limit and send's exit code 6: see the webchat interface (`proto9/iface/webchat`). Pasting everything, switching, "Model calls that are not a round", and "Without AOS_AGENT_SELF": see main. Below, X is the endpoint of a wca and W is the endpoint of the webchat proc it uses.
+A failed llm call, "No automatic retry", "ask on a failed llm call", `ctl retry`, `listen`, `-k`, and "agent status": see aos-spec/agent. stderr going into `X/log`: see "Where the content comes from" in the log of aos-spec/proc. `X agent compact` and "Replacing with the summary": see aos-spec/agent/compact. W's limit and send's exit code 6: see aos-spec/webchat. Pasting everything, switching, "Model calls that are not a round", and "Without AOS_AGENT_SELF": see main. Below, X is the endpoint of a wca and W is the endpoint of the webchat proc it uses.
 
 ## Forced compacting
 

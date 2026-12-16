@@ -12,6 +12,6 @@ A can be an executable file, a readable file, a writable file, or a folder. Appl
 |---|---|---|
 | Main | [main.md](main.md) | Five ways to judge: executable file, readable file, writable file, folder with an entry, comparing layouts |
 | Details | [main-detail.md](main-detail.md) | Edge cases of "Comparing layouts": how to point to the meta, the keys of layout, order of checks, mismatches and interface errors |
-| Subdomain | Interface checker (iface-check) | The checker that judges by these five rules, a separate spec; still in `proto9/iface/other/iface/iface-check` |
+| Subdomain | [check/](check/readme.md) | Interface checker (iface-check): the thing that judges by these five rules, how it is called and answers, and which calls it makes on a target; a separate spec |
 
 Runnable files: none.

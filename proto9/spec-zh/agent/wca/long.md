@@ -4,7 +4,7 @@
 
 ← [wca](readme.md)
 
-沒問成、「不自動重試」「沒問成時的 ask」、`ctl retry`、`listen`、`-k`、「agent status」見 aos規範/agent；stderr 進 `X/log` 見 aos規範/proc 的 log「內容從哪來」；`X agent compact`、「換成摘要」見 aos規範/agent/compact；W 的 limit、send 的返回碼 6 見 webchat 介面（`proto9/iface/webchat`）。整段貼、換一段、「不算一輪的問模型」「沒有 AOS_AGENT_SELF 時」見主線。下面的 X 是一隻 wca 的根基，W 是它用的 webchat proc 的根基。
+沒問成、「不自動重試」「沒問成時的 ask」、`ctl retry`、`listen`、`-k`、「agent status」見 aos規範/agent；stderr 進 `X/log` 見 aos規範/proc 的 log「內容從哪來」；`X agent compact`、「換成摘要」見 aos規範/agent/compact；W 的 limit、send 的返回碼 6 見 aos規範/webchat。整段貼、換一段、「不算一輪的問模型」「沒有 AOS_AGENT_SELF 時」見主線。下面的 X 是一隻 wca 的根基，W 是它用的 webchat proc 的根基。
 
 ## 強制壓
 

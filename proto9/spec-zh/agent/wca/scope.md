@@ -4,7 +4,7 @@
 
 ← [wca](readme.md)
 
-status、history、事件、`before_tool`、`tool`、「tokens」見 aos規範/agent；「不做自動壓」見 aos規範/agent/compact；aos-mcp 見 aos規範/agent/aos-mcp；open、close、watch、peek 見 aos規範/agent/eca；`send --session` 見 webchat 介面（`proto9/iface/webchat`）。`wca new`、「對不上就換一段」「工具」見主線；「強制壓」見支線 [long.md](long.md)。下面的 W 是 wca 用的 webchat proc 的根基。
+status、history、事件、`before_tool`、`tool`、「tokens」見 aos規範/agent；「不做自動壓」見 aos規範/agent/compact；aos-mcp 見 aos規範/agent/aos-mcp；open、close、watch、peek 見 aos規範/agent/eca；`send --session` 見 aos規範/webchat。`wca new`、「對不上就換一段」「工具」見主線；「強制壓」見支線 [long.md](long.md)。下面的 W 是 wca 用的 webchat proc 的根基。
 
 ## wca 不管的
 

@@ -4,7 +4,7 @@
 
 ← [wca](readme.md)
 
-llm 的「stdin」「stdout」「返回碼」見 aos規範/llm，`"media"` 與「不准偷偷丟掉圖」見 aos規範/llm 的支線 media；exec 見 aos規範/base；「請求過去的只有 argv 與 stdin」見 aos規範/base/req；「llm」、`llm set`、`AOS_AGENT_SELF`、`tools`、「叫工具」「agent status」、`before_tool`、`tool`、一次性的 `agent ask` 見 aos規範/agent；llm kernel 見 aos規範/llm/kernel；llm-self 見 aos規範/agent/llm-self；aos-mcp 見 aos規範/agent/aos-mcp；`goal set`、`goal clear` 見 aos規範/agent/goal。webchat proc、`send`（`--session`、`--new`、`--throwaway`、`--keep`、`--from`）、排隊、hook 見 webchat 介面（`proto9/iface/webchat`）。整段貼、換一段見 [main-session.md](main-session.md)。下面的 X 是一隻 wca 的根基，W 是它用的 webchat proc 的根基。
+llm 的「stdin」「stdout」「返回碼」見 aos規範/llm，`"media"` 與「不准偷偷丟掉圖」見 aos規範/llm 的支線 media；exec 見 aos規範/base；「請求過去的只有 argv 與 stdin」見 aos規範/base/req；「llm」、`llm set`、`AOS_AGENT_SELF`、`tools`、「叫工具」「agent status」、`before_tool`、`tool`、一次性的 `agent ask` 見 aos規範/agent；llm kernel 見 aos規範/llm/kernel；llm-self 見 aos規範/agent/llm-self；aos-mcp 見 aos規範/agent/aos-mcp；`goal set`、`goal clear` 見 aos規範/agent/goal。webchat proc、`send`（`--session`、`--new`、`--throwaway`、`--keep`、`--from`）、排隊、hook 見 aos規範/webchat。整段貼、換一段見 [main-session.md](main-session.md)。下面的 X 是一隻 wca 的根基，W 是它用的 webchat proc 的根基。
 
 ## webchat 轉接
 

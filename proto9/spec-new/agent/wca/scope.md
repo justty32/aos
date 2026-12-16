@@ -4,7 +4,7 @@ This file is the "what it leaves alone and does not have" branch of the wca spec
 
 ← [wca](readme.md)
 
-status, history, events, `before_tool`, `tool`, and "tokens": see aos-spec/agent. "No automatic compacting": see aos-spec/agent/compact. aos-mcp: see aos-spec/agent/aos-mcp. open, close, watch, peek: see aos-spec/agent/eca. `send --session`: see the webchat interface (`proto9/iface/webchat`). `wca new`, "Switch when it does not match", and "Tools": see main. "Forced compacting": see the branch [long.md](long.md). Below, W is the endpoint of the webchat proc wca uses.
+status, history, events, `before_tool`, `tool`, and "tokens": see aos-spec/agent. "No automatic compacting": see aos-spec/agent/compact. aos-mcp: see aos-spec/agent/aos-mcp. open, close, watch, peek: see aos-spec/agent/eca. `send --session`: see aos-spec/webchat. `wca new`, "Switch when it does not match", and "Tools": see main. "Forced compacting": see the branch [long.md](long.md). Below, W is the endpoint of the webchat proc wca uses.
 
 ## What wca leaves alone
 

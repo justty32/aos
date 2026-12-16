@@ -4,7 +4,7 @@
 
 ← [llm](readme.md)
 
-stdin、tools 見主線；exec、「檔名與找法」見 aos規範/base 的主線（metatable 與 exec）。下面的 X 是要拿來當工具的那個物件。檢查一個物件是不是工具的程式還在 `proto9/iface/other/tooldef`。
+stdin、tools 見主線；exec、「檔名與找法」見 aos規範/base 的主線（metatable 與 exec）。下面的 X 是要拿來當工具的那個物件。
 
 ## 描述
 

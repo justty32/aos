@@ -12,6 +12,7 @@ An agent carries eca at level X. Whether it is an eca is its own declaration: it
 
 - To start it as an eca, put eca in the source folder's top-level list (see "What to write in the source folder" in aos-spec/base/ext), just as for agent.
 - While running, `X ext add eca` and `X ext rm eca` are also allowed.
+- `X ext rm eca` while the screen is open does not close the screen: removing only changes the declaration. It returns exit code 0, and stdout carries one more line in English saying that the screen is still open and how to close it. After that `X eca close` returns a non-zero exit code, as every `X eca …` does on an agent that has not declared eca; the screen closes when the agent stops (see "When eca is stopped"), or after `X ext add eca` and then `X eca close`.
 - If `llm set` changes it to something that is not a CLI adapter while running, it is still an eca and `X/eca/` stays; its features may stop working.
 - Calling `X eca …` on an agent that has not declared eca returns a non-zero exit code, even if its llm is a CLI adapter.
 

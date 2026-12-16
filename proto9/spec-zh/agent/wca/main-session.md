@@ -4,7 +4,7 @@
 
 ← [wca](readme.md)
 
-history（`rm`、`set`、`summarize`、append）、`system set`、「ctl cancel」「llm」、`llm set`、from、`"round"`、「接著本體裡的東西」見 aos規範/agent；擴充 compact 見 aos規範/agent/compact 的「寫摘要」；`send`（`--session`、`--new`、`--throwaway`、`--keep`）、send 的返回碼、`rm`、`ls`、去留見 webchat 介面（`proto9/iface/webchat`）。webchat 轉接、工具的說明見 [main.md](main.md)。下面的 X 是一隻 wca 的根基，W 是它用的 webchat proc 的根基。
+history（`rm`、`set`、`summarize`、append）、`system set`、「ctl cancel」「llm」、`llm set`、from、`"round"`、「接著本體裡的東西」見 aos規範/agent；擴充 compact 見 aos規範/agent/compact 的「寫摘要」；`send`（`--session`、`--new`、`--throwaway`、`--keep`）、send 的返回碼、`rm`、`ls`、去留見 aos規範/webchat。webchat 轉接、工具的說明見 [main.md](main.md)。下面的 X 是一隻 wca 的根基，W 是它用的 webchat proc 的根基。
 
 ## 一隻 wca 對著一段對話
 

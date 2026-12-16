@@ -4,7 +4,7 @@ This file is the main block of the wca spec for matching conversations: a wca us
 
 ← [wca](readme.md)
 
-history (`rm`, `set`, `summarize`, append), `system set`, "ctl cancel", "llm", `llm set`, from, `"round"`, and "Carry on from the instance": see aos-spec/agent. The compact extension: see "Writing the summary" in aos-spec/agent/compact. `send` (`--session`, `--new`, `--throwaway`, `--keep`), send's exit codes, `rm`, `ls`, and keep-or-delete: see the webchat interface (`proto9/iface/webchat`). The webchat adapter and the tool description: see [main.md](main.md). Below, X is the endpoint of a wca and W is the endpoint of the webchat proc it uses.
+history (`rm`, `set`, `summarize`, append), `system set`, "ctl cancel", "llm", `llm set`, from, `"round"`, and "Carry on from the instance": see aos-spec/agent. The compact extension: see "Writing the summary" in aos-spec/agent/compact. `send` (`--session`, `--new`, `--throwaway`, `--keep`), send's exit codes, `rm`, `ls`, and keep-or-delete: see aos-spec/webchat. The webchat adapter and the tool description: see [main.md](main.md). Below, X is the endpoint of a wca and W is the endpoint of the webchat proc it uses.
 
 ## One wca, one conversation
 

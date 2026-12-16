@@ -4,7 +4,7 @@
 
 ← [wca](readme.md)
 
-llm 的「返回碼」見 aos規範/llm；`llm_failed` 見 aos規範/agent；send 的返回碼見 webchat 介面（`proto9/iface/webchat`）。webchat 轉接、「對不上就換一段」見主線；「強制壓」「強制截斷前面的」見支線 [long.md](long.md)。下面的 W 是 wca 用的 webchat proc 的根基。
+llm 的「返回碼」見 aos規範/llm；`llm_failed` 見 aos規範/agent；send 的返回碼見 aos規範/webchat。webchat 轉接、「對不上就換一段」見主線；「強制壓」「強制截斷前面的」見支線 [long.md](long.md)。下面的 W 是 wca 用的 webchat proc 的根基。
 
 ## 轉接的返回碼
 

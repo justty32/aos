@@ -4,7 +4,7 @@
 
 ← [wca](readme.md)
 
-`ext`、清單、「原始碼夾裡怎麼寫」「當場拿掉：rm」「清單是登記」見 aos規範/base/ext；被停、「被停時還在等的」「停時沒答完的話」「X 這一級能帶上、拿掉的」見 aos規範/agent；compact 見 aos規範/agent/compact；llm-self 見 aos規範/agent/llm-self；goal、`goal_done` 見 aos規範/agent/goal；「預設的通知 hook 放哪」見 aos規範/agent/mail；webchat 的取消、`ls`、`rm`、`send --new` 見 webchat 介面（`proto9/iface/webchat`）。webchat 轉接、「轉接靠 AOS_AGENT_SELF」「一隻 wca 對著一段對話」「對不上就換一段」「舊的不留」「工具」「工具的說明什麼時候貼」「頁面回的字怎麼讀」見主線；「強制壓」「強制截斷前面的」見支線 [long.md](long.md)。下面的 X 是那隻 agent 的根基，S 是它的原始碼，W 是它用的 webchat proc 的根基。
+`ext`、清單、「原始碼夾裡怎麼寫」「當場拿掉：rm」「清單是登記」見 aos規範/base/ext；被停、「被停時還在等的」「停時沒答完的話」「X 這一級能帶上、拿掉的」見 aos規範/agent；compact 見 aos規範/agent/compact；llm-self 見 aos規範/agent/llm-self；goal、`goal_done` 見 aos規範/agent/goal；「預設的通知 hook 放哪」見 aos規範/agent/mail；webchat 的取消、`ls`、`rm`、`send --new` 見 aos規範/webchat。webchat 轉接、「轉接靠 AOS_AGENT_SELF」「一隻 wca 對著一段對話」「對不上就換一段」「舊的不留」「工具」「工具的說明什麼時候貼」「頁面回的字怎麼讀」見主線；「強制壓」「強制截斷前面的」見支線 [long.md](long.md)。下面的 X 是那隻 agent 的根基，S 是它的原始碼，W 是它用的 webchat proc 的根基。
 
 ## 哪一隻是 wca
 

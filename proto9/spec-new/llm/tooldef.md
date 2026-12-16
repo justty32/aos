@@ -4,7 +4,7 @@ This file covers the branch "tooldef" of the llm interface: how a tool describes
 
 ← [llm](readme.md)
 
-stdin, tools: see main. exec, "File names and lookup": see main (metatable and exec) in aos-spec/base. Below, X is the object to be used as a tool. The program that checks whether an object is a tool is still in `proto9/iface/other/tooldef`.
+stdin, tools: see main. exec, "File names and lookup": see main (metatable and exec) in aos-spec/base. Below, X is the object to be used as a tool.
 
 ## Description
 

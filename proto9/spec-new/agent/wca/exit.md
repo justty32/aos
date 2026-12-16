@@ -4,7 +4,7 @@ This file is the "the adapter's exit codes" branch of the wca spec: the webchat 
 
 ← [wca](readme.md)
 
-"Exit code" of an llm: see aos-spec/llm. `llm_failed`: see aos-spec/agent. send's exit codes: see the webchat interface (`proto9/iface/webchat`). The webchat adapter and "Switch when it does not match": see main. "Forced compacting" and "Forced cutting from the front": see the branch [long.md](long.md). Below, W is the endpoint of the webchat proc wca uses.
+"Exit code" of an llm: see aos-spec/llm. `llm_failed`: see aos-spec/agent. send's exit codes: see aos-spec/webchat. The webchat adapter and "Switch when it does not match": see main. "Forced compacting" and "Forced cutting from the front": see the branch [long.md](long.md). Below, W is the endpoint of the webchat proc wca uses.
 
 ## The adapter's exit codes
 
