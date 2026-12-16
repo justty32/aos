@@ -39,7 +39,7 @@ The last line is `total TAB - TAB count TAB in TAB out`. Totals are computed fro
 
 ## Usage is recorded, not enforced
 
-Calls are sent no matter how much was used; L refuses no one because of usage.
+Calls are sent no matter how much was used: this spec does not make L refuse anyone because of usage; an implementation may (how it decides is its own).
 
 ## Details
 

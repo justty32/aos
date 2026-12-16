@@ -21,3 +21,4 @@
 | [call-unify-1216](call-unify-1216/README.md) | 呼叫統一：一種正式叫法 aos req／exec <物件> <領域>… <動作>，help、返回碼 0/1/2/3、aos call 是簡化；argon 審過；proc 那幾列與程式待補 |
 | [spec-leftover-1216](spec-leftover-1216/README.md) | 規範尾巴：proc 的 help 與回 2、路徑只算擺法、iface/ 裝 spec-new 同名要寫路徑、stdout／stderr 分兩邊、指標檔回 ok |
 | [impl-1216](impl-kernel-1216/README.md) | 程式跟上：aos call 與轉送、指標檔 ok、--view 同名退 2、install 裝 spec-new；kernel 的 ns（bwrap）與 help；agent 各級 help；eca/claude（筆記另有 impl-aos、impl-agent、impl-eca-claude） |
+| [cost-kernel-1216](cost-kernel-1216/README.md) | 成本當 kernel 判斷依據：不設限制、規範只放寬；標準實作 proto9/std-impl（limit、limits.json、被擋回 5、表壞不放行、preset 模型依序用） |

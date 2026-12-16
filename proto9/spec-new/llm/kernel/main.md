@@ -149,7 +149,7 @@ On `ctl stop`: calls that are waiting, and new calls that come in while stopping
 | 2 | The call is wrong; it works only after you change it |
 | 3 | A 3 from behind, passed back as it is |
 
-L does not use 3 itself. A 3 from behind is passed back as it is (the meaning of 3 is in "Exit code" in aos-spec/llm); any other non-zero from behind becomes 1.
+L does not use 3 itself. A 3 from behind is passed back as it is (the meaning of 3 is in "Exit code" in aos-spec/llm); any other non-zero from behind becomes 1, unless the implementation passes some codes back as they are (for example 5 when a limit blocked the call; how an implementation decides is its own).
 
 ### stdout on non-zero
 
