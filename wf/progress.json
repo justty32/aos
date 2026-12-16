@@ -81,19 +81,6 @@
       ],
       "since": "2026-12-12"
     },
-    "company-cmain-calt": {
-      "title": "公司那台：只起了 root（12-15 已換成 aos-boot 那版），沒照 cmain、calt 的頁搭",
-      "status": "open",
-      "flow": "",
-      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 以下是之前的：他 12-13 第 588 段要在公司那台 WSL 搭同一套公司體制，alt 備了 wf/ws/cmain/（01-setup、02-handoff）與 wf/ws/calt/。12-14 實際（體系外的 Claude Code 對話，原話第 623～642 段）：~/aos9 早上整個刪掉重裝，只起 root。12-15 這台已照換版操作單換成同路徑重裝、用 aos-boot 起著（9e3bd7c1d，裝自 da13aa56d）：root 底下 eca-claude、guanyu、repo-aos、webchat-maigpt；cmain、calt、user 都沒搭。實況寫在 ws/cmain/03-1214實況.md。",
-      "next": "文件對齊新佈局做到一半（見 HANDOFF 12-16）；公司那台要不要再搭窗口 main，或照他 12-13 第 611 段往下加，他還沒說。",
-      "see": [
-        "[12-14 實況](ws/cmain/03-1214實況.md)",
-        "[cmain 的地盤](ws/cmain/README.md)",
-        "[calt 的地盤](ws/calt/README.md)"
-      ],
-      "since": "2026-12-12"
-    },
     "doc-drift-1212": {
       "title": "12-12 對齊之後仍跟現況對不上的文件",
       "status": "open",
@@ -167,11 +154,11 @@
       "since": "2026-12-15"
     },
     "llm-iface-3": {
-      "title": "llm 介面分三節（純文字／看圖／生圖）＋兩條路：設計收完三棒審查，等他確認 $AOS_HOME 清單，還沒施工",
-      "status": "等使用者",
+      "title": "llm 介面分三節＋兩條路：12-16 晚開工，第一步程式與整份規範在審",
+      "status": "open",
       "flow": "",
-      "what": "他的框架（原話第 714～718 段）：llm 呼叫是函數、規範是宣告；每節兩條路——fsm 自己跑直連的（對接 OpenAI API 格式、model 給真名）、走 aos req 找 llm kernel（model 給能力名，真名只在 llm kernel 一處）。設計 06 收了內部審查 07、gpt astra high 08、Argon 09、exec-req 與 experiments 盤點的發現（527e514ee）。直連三支叫 openai-text／-image／-image-gen；設計裡不出現任何一家服務的名字（只准當範例）。施工：一（fsm 指 llm kernel、能力名、純文字能跑）、二甲（條文）、二乙（直連改名拆開）、三（收圖搬成擴充 image）、四、五（生圖）。",
-      "next": "他確認清單（淨增 3 個範本夾、4 個程式檔、1 份條文，減舊的直連程式）→ 從第一步派施工（每步一隻 opus、另一隻審）。fsm 毛病 4（截斷標記）與 8 的另一半要改規範，跟著排。",
+      "what": "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式照 12-15 改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。第一步（fsm 指 llm kernel、能力名、純文字）程式做完在審；二甲規範（兩棵樹整份，含 agent/image/ 子領域、llm/image-gen.md、llm/impl.md）審過在改。之後二乙→三→四、五。設計 06 在 thinking/2026-12/15/gpt-image-1215。",
+      "next": "收兩隻的結果交件；把 scratchpad 的 llm-iface-1216.md、llm-spec-1216.md 搬進 thinking/2026-12/16/ 再派二乙。",
       "see": [
         "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
         "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)"
@@ -179,11 +166,11 @@
       "since": "2026-12-15"
     },
     "eca-agy": {
-      "title": "agy（Argon）的 eca：起給他了，名字 argon",
-      "status": "暫停",
+      "title": "agy（Argon）的 eca：家機 12-16 晚掛在 repo-aos 底下，名字 argon",
+      "status": "open",
       "flow": "",
-      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 argon 的原始碼夾在 persist，跟著沒了，這台 PATH 上也沒有 agy；他說審查「先用 Claude 代審」。以下是之前的：12-15 16:32 在活樹起了：root 底下、名字 argon、cwd ~/repo/aos、原始碼夾 ~/aos9/persist/src/eca-agy（agy.exe 的路徑只寫在那夾的 agent/llm 一行）；問一句「回 ok」有回。用法 aos req ~/aos9/mnt/argon agent ask \"…\"。沒有畫面（eca open 回錯）；帶 eca claude 同一組十支 aos 工具（含 write_file，aos 的工具自動放行；agy 其他要批准的一律拒絕）——已告訴他，他沒說要拿掉。程式 0eb4ba8c3。proxy 那條他定不啟用；~/repo/llm_proxy 工作樹留著那隻寫的草稿（沒 commit）。",
-      "next": "要不要重起 argon 等他說。",
+      "what": "12-16 晚（家機）：照 defs/agy 做原始碼夾，放在 ~/repo/aos-private/argon（本機 git repo，沒有遠端；他說家裡就放 aos-private），exec 在 repo-aos kernel 底下，cwd ~/repo/aos；模型 gemini-pro-orchestrator-argon；reply ok 有回。寄信、多輪還沒測；eca-a2a 照範例留著。公司那台的 argon 12-16 已不在。",
+      "next": "",
       "see": [
         "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
         "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"
@@ -213,10 +200,10 @@
       "since": "2026-12-15"
     },
     "iface-rewrite": {
-      "title": "proto9/iface 搬進 spec-new：base 一整組與 proc、proc/kernel 搬完；Argon 審的四題與後半分揀停在半路",
+      "title": "規範重寫：spec-new 已改名 proto9/spec（英文正本）＋spec-zh；12-16 晚 Argon 尾巴、七題、hook 搬 proc/hook、later.md 都交了",
       "status": "open",
       "flow": "",
-      "what": "12-15 晚家機：spec-new 規則（structure.md、writing.md）定了；搬進 spec-new：base（main、main-detail、支線 domain.md、cmd.md）與子領域 iface、req、ext、hook、home，proc/ 與 proc/kernel；舊夾各自標凍結；map.md 全刪。Argon 審了全部：前半 12 條已改（aa54c5d4d）；他用選項框裁四題 A 手寫概念照現行規則改寫、B iface 洞留到 iface-check、C 程式有做的邊角照實際行為補、D main-* 不變夾改拆支線（都還沒做）。後半分揀做到一半被停（工作樹 12 檔小改＋spec-new-argon-1215/02，未交、未審）。他：「別動了，收尾」。",
+      "what": "12-16 晚（家機）：Argon 審查尾巴收完（a4dd66b6d，盤點在 thinking/2026-12/16/spec-argon-tail-1216）、七題照推薦（22f359ed0）、hook 搬到 proc/hook、新條 base/req/later.md（2d966d1c1，程式 12 處落差在 later-1216）。剩：iface-check 重做（Argon B 題的洞）、later.md 的程式跟上、hook 細項第 9 行與 #14 #15。",
       "next": "12-16 早上他說：先不要急著搬後續的；後半那 12 檔（4ccc4a240）他選「先用 Claude 代審」，派的 opus 被停，要重派。 先處理工作樹半成品（做完交或問他丟掉），再做 A、C、D；接著搬 llm → agent（帶 tooldef）→ eca、wca、webchat；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc／kernel 的支線檔名。",
       "see": [
         "[spec-new-argon-1215](../thinking/2026-12/15/spec-new-argon-1215/01-前半.md)",

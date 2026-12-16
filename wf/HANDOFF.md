@@ -12,16 +12,21 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 下午 16:15（公司）——`alt` 第六次 compact 前交接
+## 2026-12-16 晚 21:45（家機）——`main` compact 前交接
 
-**授權**：今天一律 16:57 push（cron `ef80113d`，session-only；compact 後先 CronList，不在就重排 `57 16 16 12 *`，只推已 commit 的）。程式「測過就裝」：scratch 從 HEAD 裝測→備份 live→rsync。刪檔要使用者親口說。comp-wsl 的實作事使用者自己跟它說，規範的事找我。
+寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟使用者交流，內容派子 agent；子 agent 不交件，我用 `commit-request` 交（共用索引檔 `thinking/2026-12/README.md` 只能走 `--ops-file` 的 month_bump／month_set）。
 
-**下午已交、已裝**：~/aos/home 已裝到 a9366ef1e（備份 ~/.aos/scratch/home-backup-1216-1604）：含 aos help、aos cost、compact_idle、潤好的英文規範。規範潤稿 6ec3c6ce5（sol／sol2 潤 61 檔，opus 對照改回 26 處意思跑掉的）；九條衝突照「全照建議改」b176acb3b（含 base/impl.md 標準 aos cost 的細節）；Windows ns 例外 a9366ef1e（comp-wsl 信 #38：瀏覽器的洞、沒寫 fs 照樣起；七處實作差異記進 proc/ns/impl.md，使用者還沒逐條定），已回 comp-wsl #39。筆記 thinking/2026-12/16/spec-polish-1216。
+**授權**：在家 23:00 push（今晚還沒推，origin 之後已有 6 個以上 commit），其他時間推先問；只 main、不 force。往 `$AOS_HOME` 加東西要他確認。刪檔要他說——今晚他說「該刪的都刪」：`~/.aos` 已整個刪掉（以後暫存只放 session scratchpad）。fable 用量不用省（他有 reset 機會）。
 
-**重啟**：跑著的 kernel／agent 多是早上 08 點的舊碼（aos help／cost 這種每次叫的指令已是新的）。使用者要「能只針對特定 kernel 或 proc 重啟」（他說這是很好的功能）：做法是對管它的 kernel `kernel kill <id>` 再 `kernel start <id>`。sol2 16:10 已這樣重啟試過：hook、timer、對話紀錄都在，問它先前的事答得出，agent help 是新的。其他（argon、sol、eca 的 Claude 們、三層 kernel）還沒重啟，等使用者說；eca 重啟會打斷視窗裡的對話。
+**今晚交的（都已 commit）**：a4dd66b6d hook 搬到 proc/hook＋Argon 尾巴；8e6449a1a 文件對上現況；d13f46e2c install 帶 eca-usage、結三條 progress；0e13bd088 agent 入門指南（系統提示、doc/agent.md 地圖、規範「怎麼讀」、三份 impl.md）＋讀檔工具認 `$AOS_HOME`／`$AOS_AGENT_SELF`／`$AOS_KERNEL`；22f359ed0 七題照推薦（ext 四鍵、kill 對 add 的不記狀態、aosmt 物件 meta 與 `$AOS_HOME/`、aos misuse、which.md、iface .aosmi）；2d966d1c1 新條 `base/req/later.md`「之後要跑的程式」（原「登記的一行」，程式 12 處落差在 thinking/2026-12/16/later-1216）。家機活樹：補了 `bin/eca-usage`；argon 掛在 repo-aos 底下，原始碼夾 `~/repo/aos-private/argon`（新開的本機 git repo，沒有遠端）；`/clear` 寫回 session id 驗過、通過。活樹其餘仍是舊版，重裝等他說。
 
-**sol／sol2**：潤完。都掛了 compact_auto（llm，門檻 X/agent/compact_at=54400＝272000 的 20%）與 compact_idle（done，閒 1h）。sol2 重啟後問了一次，用量 31.5 萬，compact_auto 應會壓一次——還沒確認壓成功（看 X/agent/save.json 的 history 長度，原 376）。
+**還在跑（compact 後會收到通知）**
+- fable 改 llm 規範（審過、必修一處＋七條建議＋他三題的答案：通用格式名 OK、not kept 那樣分 OK、`$AOS_LLM_KERNEL` 相對路徑算叫不起來）。改完 → 交件（兩棵樹 llm/、agent/image/ 新子領域、agent/image.md 刪掉等）。
+- opus 審 llm 第一步的程式（aoslater.py、agentsrc／agentcalls／agentext／agentround／agentcompact／agenthelp、llm-kernel 四欄與 -j、install 的 mkfsm→src/fsm-text）。審過 → 修必修 → 交件；`$AOS_LLM_KERNEL` 相對路徑要擋（他裁的）；`llm set` 檢查範圍照規範只查 target 還是整行，看審查。
+- llm 介面接著的步：二乙（直連改名 openai-text 拆開、後面回的 2 原樣轉回）→ 三（擴充 image）→ 四、五（生圖）；程式清單在 scratchpad `llm-spec-1216.md`、計畫在 `llm-iface-1216.md`（scratchpad 會清，要用先搬進 thinking）。
 
-**待問／舊待辦**：base/cmd 要不要拆 impl；名叫 help 的工具／timer 會變成講動作；agent 各級不列 help 那行；comp-wsl 七處 Windows 實作差異要不要正式定；Esc 中斷 a2a；agent-1207 README 超大；progress.json；ecaclaudehook 的 eca_stop 沒帶 hook 鍵；cost-kernel-1216/02 12 KB。
+**他今晚定的**：裝和更新晚點談，版本以後走 git release；experiments 轉正、wca 等明天；公開／私有 repo 等之後；llm：看圖做成擴充 image、生圖檔名 image-gen.md、其餘照推薦；七題全照推薦、讀檔工具多認兩個變數、write_file 跟著換但只准寫 cwd。
 
-**跑著的**：無子 agent。
+**等他的**：doc-drift 五題（code-map 那條鏈、8 KB 門檻、persist 審查流程、「只記進度」那句、LICENSE-docs 與規矩卡 eca-usage 例外）；agent 指南兩題（structure.md 要不要寫明頂層 readme 可多一節「怎麼讀」、defs/fsm 與 wca 的 system 要不要換成 system-noshell）；`install/agent.md` 只剩 4 bytes。
+
+**學到的**：這個殼裡 `aos`、`aos-boot` 是 alias 到活樹的 bin，子 agent 測試要用完整路徑；`aos-comp-wsl` 在 GitHub 上是空的；共用索引檔 commit-request 不收檔、只收 op。
