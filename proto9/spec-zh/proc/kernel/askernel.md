@@ -8,7 +8,7 @@ agent 見 agent 規範（`proto9/iface/agent`）；`ext`、平級領域、原始
 
 ## 帶法
 
-kernel 是 X 這一級的平級領域（見 aos規範/base/ext 的「每一級各管自己底下的」），不是 agent 的擴充。
+kernel 是 X 這一級的平級領域（見 aos規範/base/ext 的「每一級各管自己底下的」），不是 agent 的擴充。任何一級都能帶，沒有前提。
 
 - 原始碼夾的最上層 meta 列了 `kernel`（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」），就一開始帶。
 - 跑著時 `X ext add kernel` 當場帶上（見 aos規範/base/ext 的「當場帶上：add」），不重起。

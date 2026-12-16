@@ -16,7 +16,7 @@
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | 起與停（起它的那一方、`ctl stop`、停之前先回完）、狀態與原始碼（`state`、`src`、有 sock 的也收 state 與 log）、共通的規矩（不認得的呼叫、`ctl` 與 `state` 歸 proc、絕對路徑怎麼認） |
+| 主線 | [main.md](main.md) | 起與停（起它的那一方、`ctl stop`、停之前先回完）、狀態與原始碼（`state`、`src`、有 sock 的也收 state 與 log）、共通的規矩（不認得的呼叫、`ctl` 與 `state` 歸 proc、絕對路徑怎麼認、少寫、不要一直長） |
 | 細項 | [main-detail.md](main-detail.md) | 主線三條的邊角：`state` 拿掉與沒拿掉時、`X log` 沒有 log 時、`ctl` 與 `state` 還可以怎麼用 |
 | 支線 | [pause.md](pause.md) | 可選的 `ctl pause`、`ctl resume`：停住與接著做 |
 | 支線 | [cwd.md](cwd.md) | 可選的 `cwd`、`cwd set`：看與換 cwd；細項在檔尾 |

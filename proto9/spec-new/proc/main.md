@@ -1,4 +1,4 @@
-This file contains main of the proc spec: start and stop (what starts it, `ctl stop`, answer pending calls before stopping), state and source (`state`, `src`, the requests a proc with a sock accepts), and common rules (unknown calls, who owns `ctl` and `state`, how absolute paths are recognized).
+This file contains main of the proc spec: start and stop (what starts it, `ctl stop`, answer pending calls before stopping), state and source (`state`, `src`, the requests a proc with a sock accepts), and common rules (unknown calls, who owns `ctl` and `state`, how absolute paths are recognized, write little, nothing that grows forever).
 
 # proc: main
 
@@ -80,3 +80,9 @@ Wherever a spec says "only absolute paths are accepted", recognize them by this 
 | Starts with `/` | A unix path and an absolute path, even if it contains `://` | `/data/a://b` |
 | Does not start with `/`, and contains `://` | Not a unix path | `xxx://…` |
 | Anything else | A relative path | `./x`, `../x`, `x` |
+
+### Write little, and nothing that grows forever
+
+Recommended: a subdomain writes files under the endpoint only when needed, and minds how often it writes. Its files should not keep growing the longer it runs while nothing cleans them up.
+
+- For a file that is only ever appended to (a running record and the like), set a limit; when it is reached, cut the old part or switch to a new file. The subdomain's own spec states the limit, who cuts, and when.

@@ -8,7 +8,7 @@ agent: see the agent spec (`proto9/iface/agent`). `ext`, sibling domains, the me
 
 ## How to carry it
 
-kernel is a sibling domain at level X (see "Each level manages its own" in aos-spec/base/ext), not an extension of agent.
+kernel is a sibling domain at level X (see "Each level manages its own" in aos-spec/base/ext), not an extension of agent. Any level can carry it; there is no precondition.
 
 - If the top-level meta of the source folder lists `kernel` (see "What to write in the source folder" in aos-spec/base/ext), it is carried from the start.
 - While running, `X ext add kernel` adds it immediately (see "Add now: add" in aos-spec/base/ext), without a restart.

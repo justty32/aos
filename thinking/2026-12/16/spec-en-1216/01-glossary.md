@@ -356,6 +356,10 @@ base/ 每個標題的英文（含沒被引用的），引用時一字不差。�
 | base/ext | 原始碼夾裡怎麼寫 | What to write in the source folder |
 | base/ext | 本體裡的清單 | The list in the instance |
 | base/ext | 清單是登記 | The list is a record |
+| base/ext/as | （檔標題）as | as |
+| base/ext/as | 能被帶上的領域要寫自己被帶上時怎樣 | A domain that can be added says what happens when it is added |
+| base/ext/as | 被帶上時最少寫四件 | At least four things about being added |
+| base/ext/as | 寫在那個領域裡就算那一級寫了 | Written in that domain counts as written by that level |
 | base/hook | hook 與事件（大題） | Hooks and events |
 | base/hook | hook 是什麼 | What a hook is |
 | base/hook | 哪個領域採用 | Which domain uses it |
@@ -402,6 +406,7 @@ proc/ 每個標題的英文（含沒被引用的），引用時一字不差。�
 | proc/main | 不認得的呼叫 | Unknown calls |
 | proc/main | ctl 與 state 歸 proc | ctl and state belong to proc |
 | proc/main | 絕對路徑怎麼認 | How absolute paths are recognized |
+| proc/main | 少寫，也不要一直長 | Write little, and nothing that grows forever |
 | proc/pause | ctl pause、ctl resume | ctl pause, ctl resume |
 | proc/cwd | cwd 與 cwd set | cwd and cwd set |
 | proc/log | 有沒有與找哪個檔（大題） | Whether it exists and which file |
@@ -470,6 +475,64 @@ proc/ 每個標題的英文（含沒被引用的），引用時一字不差。�
 
 標題序號：中文的「一、二、」在英文寫成 `(1)`、`(2)` 放在標題最前面，例 `## (5) Comparing layouts`；引用時不帶。
 
+### llm/ 全部標題（llm 譯者定，12-16）
+
+llm/ 每個標題的英文，引用時一字不差。詞：叫的人 the caller、一則 message、給圖 images、流水帳 ledger、金鑰 key、用量 usage、叫法不對 the call is wrong、報的名字 given name。
+
+| 檔 | 中文 | 英文 |
+|---|---|---|
+| llm/main | llm 是什麼 | What an llm is |
+| llm/main | 叫的人 | The caller |
+| llm/main | stdin / stdout | 照原樣 |
+| llm/main | 返回碼 | Exit code |
+| llm/main | stdin 可以多帶別的鍵 | stdin may carry other keys |
+| llm/main | 回覆可以多帶別的鍵 | The reply may carry other keys |
+| llm/media | （檔標題、支線名）給圖 | Images（檔標題 `llm: images`） |
+| llm/media | 一則附的圖 | Images attached to a message |
+| llm/media | media 不能不理 | media cannot be ignored |
+| llm/media | 不准偷偷丟掉圖 | Do not drop images silently |
+| llm/media | 圖怎麼交給模型 | How images are passed to the model |
+| llm/kernel/main | 定位（大題） | Role |
+| llm/kernel/main | llm kernel 是什麼 | What the llm kernel is |
+| llm/kernel/main | L 是一隻 proc | L is a proc |
+| llm/kernel/main | 在哪收請求 | Where it accepts requests |
+| llm/kernel/main | llm status / llm models / preset / llm presets / llm queue | 照原樣 |
+| llm/kernel/main | llm kernel 的 log | The llm kernel's log |
+| llm/kernel/main | 模型名單與 preset（大題） | Model list and presets |
+| llm/kernel/main | 模型名單 | Model list |
+| llm/kernel/main | 模型名字 | Model names |
+| llm/kernel/main | llm call（大題） | llm call |
+| llm/kernel/main | llm call 問一次模型 | llm call asks the model once |
+| llm/kernel/main | llm call 用哪個模型 | Which model llm call uses |
+| llm/kernel/main | llm call 的旗標 | llm call flags |
+| llm/kernel/main | llm call 的 --from | llm call --from |
+| llm/kernel/main | llm call 帶的圖 | Images in llm call |
+| llm/kernel/main | 排隊與停（大題） | Queue and stop |
+| llm/kernel/main | 排隊 | Queue |
+| llm/kernel/main | llm kernel 停時 | When the llm kernel stops |
+| llm/kernel/main | 返回碼（大題） | Exit codes |
+| llm/kernel/main | llm call 的返回碼 | llm call exit codes |
+| llm/kernel/main | 非 0 時的 stdout | stdout on non-zero |
+| llm/kernel/main | L 不自己重試 | L does not retry |
+| llm/kernel/key | （檔標題）金鑰 | keys |
+| llm/kernel/key | 金鑰只在 L 這邊 | Keys stay on L's side |
+| llm/kernel/key | 金鑰不出現在哪 | Where keys never appear |
+| llm/kernel/key | 金鑰遮掉 | Masking keys |
+| llm/kernel/key | 金鑰給另一個 llm | Keys for another llm |
+| llm/kernel/key | 金鑰只擋失手 | Keys only guard against mistakes |
+| llm/kernel/tokens | （檔標題）用量 | usage |
+| llm/kernel/tokens | 回覆帶的 usage | usage in the reply |
+| llm/kernel/tokens | 流水帳 | Ledger |
+| llm/kernel/tokens | llm tokens | 照原樣 |
+| llm/kernel/tokens | 用量只記不擋 | Usage is recorded, not enforced |
+| llm/kernel/hook | hook 掛在 L 的 llm 底下 | Hooks are under L's llm |
+| llm/kernel/hook | before_call | 照原樣 |
+| llm/kernel/hook | before_call 的事件 JSON | before_call event JSON |
+| llm/kernel/hook | hook 只擋不改 | Hooks block but do not change |
+| llm/kernel/hook | 被擋下 | Blocked |
+| llm/kernel/hook | 用 hook 擋額度 | Blocking by quota with a hook |
+| llm/kernel/hook | L 的 hook 叫不起來 | When L's hook cannot be called |
+
 ## Changes after sol's review (12-16)
 
 sol (chatgpt-gpt-6.1-sol-high) reviewed the key terms; these override the table above:
@@ -483,3 +546,107 @@ sol (chatgpt-gpt-6.1-sol-high) reviewed the key terms; these override the table 
 | 代發（請求） | send on behalf | send on behalf of |
 
 Kept: 根基 → endpoint; 本體 → instance; 主線／支線／細項 → Main / Branches / Details; 由來 → Why; 用到的詞 → terms used; 大題 → topic. 帶它的那一方 stays unresolved (not used yet).
+
+## agent/ headings and terms (agent mover, 12-16)
+
+Every heading under agent/ (including its subdomains). Use exactly; references in "…" use the English column. Identifiers stay as-is (`say`, `ask`, `listen`, `chat`, `ctl cancel <id>`, `tools ls -j`, `llm_failed`, `cancelled`, `started`, `emit`, `--from`, `tokens`, `llm timeout`, `put`, `send`, `ls`, `status`, `mail_notify`, `new_mail`, `goal`, `goal set`, `goal remind`, `compact`, `tools call`, `timer add`, `timer proc`, `history`, `system`).
+
+Terms: 一輪 round; 停著的輪 stopped round; 擱著 park (parked round); 沒問成 the llm call failed → heading "Failed llm call"; 收話 take in a message; 話 message; 回答 answer; 催 nudge; 提醒 reminder; 摘要 summary; 壓 compact; 信 letter; 信箱 mailbox; 投遞程式 delivery program; 寄件人 sender; 收件人 recipient; 號碼 number; 到點 due; 錯過 missed; 格子 schedule grid; 被切斷 cut off; 接著本體裡的東西 carry on from the instance; 用量 usage; 帳 ledger; 給圖 images; 附圖 attach images; 原始碼 source; 擴充 extension; 當擴充 as an extension; 語法糖 syntactic sugar.
+
+| file | zh | en |
+|---|---|---|
+| main | 對話（大題） | Conversation |
+| main | 一輪收幾句 | How many messages a round takes |
+| main | ask 等太久 | ask waits too long |
+| main | chat 結束時的返回碼 | Exit code when chat ends |
+| main | chat 結束時 1 與 3 並存 | Both 1 and 3 when chat ends |
+| main | 成敗（大題） | Success and failure |
+| main | 成敗看返回碼 | Exit code tells success |
+| main | 返回碼 3 只用在寫明的地方 | Exit code 3 only where stated |
+| main-ctl | agent ctl（大題） / status（大題） / history 與 system（大題） | agent ctl / status / history and system |
+| main-ctl | agent ctl 跟 proc 的 ctl 各管各的 | agent ctl and proc's ctl are separate |
+| main-ctl | X ctl pause 不是 agent ctl pause | X ctl pause is not agent ctl pause |
+| main-ctl | 被丟掉的話 | Cancelled messages |
+| main-ctl | agent status | agent status |
+| main-ctl | agent 的指令不往 stderr 印 | agent commands do not print to stderr |
+| main-ctl | history 被改時 | When history is changed |
+| main-llm | 模型（大題）/ 工具（大題）/ cwd（大題） | The model / Tools / cwd |
+| main-llm | 呼叫 llm | Calling the llm |
+| main-llm | 沒問成 | Failed llm call |
+| main-llm | 沒問成時的 ask | ask on a failed llm call |
+| main-llm | 沒問成時的 chat | chat on a failed llm call |
+| main-llm | llm 回覆多帶的鍵 | Extra keys in the llm reply |
+| main-llm | 不自動重試 | No automatic retry |
+| main-llm | 叫工具 | Calling a tool |
+| main-llm | agent 沒有自己的 cwd | agent has no cwd of its own |
+| main-llm | agent 自身靠 AOS_AGENT_SELF | The agent itself is found by AOS_AGENT_SELF |
+| main-restart | 停了再起（大題） | Starting again after a stop |
+| main-restart | 接著本體裡的東西 | Carry on from the instance |
+| main-restart | 話的 id 接著編 | Message ids keep counting |
+| main-restart | 停時沒答完的話 | Messages unanswered at stop |
+| main-restart | 停著的輪與答案也存 | Stopped rounds and answers are saved too |
+| main-restart | 被切斷 | Cut off |
+| main-restart | 起別的 proc | Starting other procs |
+| main-restart | 被停時還在等的（大題） | Callers still waiting at stop |
+| main-restart | 被停時的 listen / ask / chat | listen at stop / ask at stop / chat at stop |
+| main-restart | 被停時 chat 結束的返回碼 | Exit code of chat ended at stop |
+| hook | （檔）hook 與事件 | Hooks and events |
+| hook | 掛 hook（大題）/ 事件（大題） | Registering hooks / Events |
+| hook | hook 掛在 agent 底下 | Hooks are registered under agent |
+| hook | 內建事件 | Built-in events |
+| hook | before_ 保留給內建 | before_ is reserved for built-ins |
+| hook | 被擋下時 | When blocked |
+| hook | hook 叫不起來時放行 | A hook that cannot be called lets it pass |
+| hook | emit 發的只通知 | Emitted events only notify |
+| hook | emit 的名字不保留 | Emitted names are not reserved |
+| hook | started 什麼時候發 / started 只通知 / started 收得到的 hook | When started fires / started only notifies / Hooks that receive started |
+| hook-tool | before_tool 的 -b 能改參數 | A before_tool -b hook can change arguments |
+| hook-tool | 改過的參數不再驗 | Changed arguments are not checked again |
+| hook-tool | 好幾支 -b 一支接一支改 | Several -b hooks change in turn |
+| hook-tool | 誰看到改過的參數 | Who sees the changed arguments |
+| hook-tool | 只有 before_tool 看 stdout | Only before_tool reads stdout |
+| hook-tool | before_tool 叫不起來時 | When before_tool cannot be called |
+| hook-tool | 會跑指令的工具在 before_tool 擋 | Block command-running tools in before_tool |
+| hook-tool | before_tool 與 tool 的事件 JSON | Event JSON of before_tool and tool |
+| park | （檔）擱著與重跑 | Parking and rerunning |
+| park | 呼叫 llm 時帶 round / 答完時帶 ids | round in the llm call / ids when answered |
+| park | llm 回 3 時擱著 | Park when the llm returns 3 |
+| park | 擱著的輪不併 | Parked rounds are not merged |
+| park | 擱著時的 ask / chat | ask when parked / chat when parked |
+| park | 擱著的輪也算停著 | Parked rounds count as stopped |
+| park | 停了再起時擱著的 | Parked rounds after starting again |
+| from | （檔）發話者 --from | Speaker --from |
+| from | 沒寫就沒有 from / from 記在哪 | No --from, no from / Where from is recorded |
+| tokens | （檔）用量 | Usage |
+| tokens | agent 讀 usage / usage 多帶的五個鍵 / agent 記 last 與 total | agent reads usage / Five extra usage keys / agent keeps last and total |
+| tokens | llm 事件 / 每一次的帳不記 | The llm event / No per-call ledger |
+| image | （檔）給圖 | Images |
+| image | 附圖 / 圖記在哪 / 抄的圖存在本體 | Attaching images / Where images are recorded / Copied images live in the instance |
+| image | 那一則不在了圖就不留 | No entry, no image |
+| image | history 碰到圖 / llm 不收圖時 | history with images / When the llm takes no images |
+| timeout | （檔）llm 的上限 | The llm time limit |
+| timeout | 上限從哪來 / 到了上限 / 再送時的提醒 | Where the limit comes from / When the limit is hit / Reminder when sent again |
+| timeout | 別人問模型也用這個上限 | Others asking the model use the same limit |
+| ext | （檔）接上 ext | Hooking up ext |
+| ext | 兩級 ext / X 這一級能帶上、拿掉的 / agent 這一級的擴充 | Two levels of ext / What X's level can add and remove / Extensions at the agent level |
+| source | （檔）原始碼 | Source |
+| source | 起成一隻 / 原始碼不認得的呼叫 / 唯讀查預設 | Starting as an agent / Unknown calls to the source / Read-only defaults |
+| source | 資料夾裡的擺法 / 原始碼沒有 cwd / 一次性的 agent ask / 原始碼帶哪些擴充 | Folder layout / The source has no cwd / One-shot agent ask / Which extensions the source carries |
+| goal etc. | 當擴充（大題） | As an extension |
+| goal etc. | 誰能帶 <名> / <名> 的帶上與拿掉 / <名> 的東西在哪 / X 停與再起時的 <名> | Who can add <name> / Adding and removing <name> / Where <name>'s things are / <name> when X stops and starts again |
+| goal | goal 指令（大題）/ goal done 與 goal clear / 提醒怎麼數 / goal 的三個事件 | goal commands / goal done and goal clear / How reminders are counted / The three goal events |
+| compact | 壓一次（大題）/ 事件與用量（大題） | Compacting once / Events and usage |
+| compact | compact 先停 / 換掉哪一段 / 寫摘要 / 換成摘要 / compact 接著做 / compact 失敗 | compact pauses first / Which part is replaced / Writing the summary / Replacing with the summary / compact resumes / compact fails |
+| compact | compact 的兩個事件 / 不做自動壓 / compact 的用量 | The two compact events / No automatic compacting / compact's usage |
+| tools-call | tools call 的返回碼 / 返回碼 4 / 跟一輪各跑各的 / 取消 tools call / 誰能叫 tools call / 外面叫的事件與 id | Exit codes of tools call / Exit code 4 / Separate from rounds / Cancelling tools call / Who can call tools call / Events and ids of outside calls |
+| llm-self | 叫 llm 時的 env / llm 發話時自己帶 from | env when calling the llm / The llm adds from itself |
+| aos-mcp | 一支只替一隻 agent / 列工具 / 叫工具 / 同時叫好幾個 / 清單變了要通知 | One server per agent / Listing tools / Calling tools / Several calls at once / Notify when the list changes |
+| timer | timer proc（大題同名）/ 接上 agent（大題）/ 子指令（大題）/ 到點、錯過、失敗（大題）/ log、agent 忙時、叫醒、誰能用（大題） | The timer proc / Hooking up to agent / Subcommands / Due, missed, failed / log, busy agent, waking, who can use it |
+| timer | 在哪收 timer 的請求 / timer 算接著的設定 / agent 起停時的 timer / timer proc 當掉 / agent 沒了 | Where timer accepts requests / timer is carried on / timer when agent stops and starts / When the timer proc crashes / When the agent is gone |
+| timer | timer rm 與 ls / 到點 / 錯過的 / 失敗 / timer 的 log / agent 忙時照叫 / 叫不醒自己 / 誰能用 timer | timer rm and ls / Due / Missed / Failure / timer's log / Calls go on when agent is busy / It cannot wake itself / Who can use timer |
+| mail | 寄件人與收件人 / 信 / 投遞 / R 跑著與停著時 / 收 / 讀不懂的信直接刪 | Sender and recipient / Letters / Delivery / When R is running or stopped / Receiving / Unreadable letters are deleted |
+| mail | 號碼 / send 的回信與 topic / send 的返回碼 / 讀完就沒 / show 與 rm | Numbers / Replies and topic in send / Exit code of send / Gone after reading / show and rm |
+| mail | 事件、誰能用、log（大題）/ 接上 agent（大題） | Events, who can use it, log / Hooking up to agent |
+| mail | 誰能用信箱 / mail 的 log / mail 的成敗 / 信箱主人的請求 / 投遞程式一直在 / 信箱算接著的設定 / 起來時收信 / 預設的通知 hook 放哪 / 停的時候先拿掉 sock | Who can use the mailbox / mail's log / mail's success and failure / Requests of the mailbox owner / The delivery program is always there / The mailbox is carried on / Taking in letters at start / Where the default notify hook lives / Remove socks first when stopping |
+
+File titles: `# agent: main`, `# agent: main (ctl, status, history)`, `# agent: main (llm, tools, cwd)`, `# agent: main (starting again)`, `# agent: details`, `# agent: before_tool`, `# agent: contents`; subdomain readme `# goal: the goal extension` etc.; `# timer: the timer spec`, `# mail: the mail spec`, `# mail: main (numbers, sending, reading)`, `# mail: main (events and hooking up to agent)`. Cite subdomains as `aos-spec/agent/<name>`. llm headings: use the llm mover's English (check spec-new/llm).

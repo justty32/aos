@@ -1,0 +1,25 @@
+這份是 aos llm kernel：llm 領域的 kernel，擋在模型端點前面排程，管模型名單、preset、call、排隊、返回碼、金鑰、用量與 hook。
+
+# kernel：llm kernel 規範
+
+← [llm](../readme.md)
+
+llm kernel 是一隻 proc，背後接真正的模型端點；它的 `llm call` 就是一個 llm。它只認登記過的模型，可以在模型上套 preset。同時往後面送的有上限，超過的排隊。金鑰只在它這邊，用量只記不擋，`before_call` 的 hook 可以擋下一次呼叫。
+
+做 llm kernel 的人，與要透過它問模型、查用量、掛 hook 的人要讀。
+
+## 由來
+
+大家都直接叫某個 llm 端點，背後那個實際的端點就要承壓。llm kernel 擋在中間當降壓器：請求進到最後的端點之前，先在它這裡排程。
+
+## 夾裡有什麼
+
+| 組 | 名字 | 是什麼 |
+|---|---|---|
+| 主線 | [main.md](main.md) | 定位（llm kernel 是什麼、L 是一隻 proc、在哪收請求、llm status、log）、模型名單與 preset、llm call、排隊與停、返回碼 |
+| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：舊的 status 檔、名單檔、agent 怎麼接、`--from` 的名字、返回碼 1 與 2 的原因、stdout 的例子 |
+| 支線 | [key.md](key.md) | 金鑰：只在 L 這邊、不出現在哪、遮掉、接另一個 llm 時；細項在檔尾 |
+| 支線 | [tokens.md](tokens.md) | 用量（只記不擋）：回覆的 `"usage"`、流水帳、`llm tokens`；細項在檔尾 |
+| 支線 | [hook.md](hook.md) | hook：`before_call`、被擋下的返回碼 5、hook 叫不起來時；細項在檔尾 |
+
+會跑的：沒有。
