@@ -12,29 +12,24 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 上午（公司）——`alt` compact 前交接（11:0x）
+## 2026-12-16 中午（公司）——`alt` 第二次 compact 前交接
 
-寫的人：`alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。今天交了 9 個 commit，最後一個 5dcf1957f；都還沒 push，公司這台 17:00 前推。
+寫的人：`alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。今天交了十幾個 commit，最後一個是 0a31e2552（spec-new-1216 線），**都還沒 push，公司 17:00 前要推**。
 
-**規範現況**：`proto9/spec-new` 是英文正本，`proto9/spec-zh` 是中文版，兩邊檔案佈局一樣。已經搬進來的有 spec/、base/、proc/、llm/。寫規範的規則在 spec-new/spec/，共四份：readme、main（怎麼分）、structure、writing。詞表在 `thinking/2026-12/16/spec-en-1216/01-glossary.md`，最後一節優先於前面的表。連結檢查用 `/tmp/claude-1000/s/950370115448/scratchpad/linkcheck.py <樹>`；這是 scratch，重開機會消失，消失了就重寫一支。
+**規範現況**：`proto9/spec-new` 是英文正本，`proto9/spec-zh` 是中文版，兩邊佈局一樣。已搬：spec/、base/、proc/、llm/（tooldef 是 llm 的支線 `llm/tooldef.md`）、agent/（含擴充 goal／compact／tools-call／llm-self／aos-mcp、子領域 timer、mail、eca（含 eca-a2a）、wca）。詞表 `thinking/2026-12/16/spec-en-1216/01-glossary.md`（最後幾節優先）。連結檢查 `/tmp/claude-1000/s/950370115448/scratchpad/linkcheck.py <樹>`（scratch，沒了就重寫）；現在兩棵樹各 302 個連結 0 壞。還沒搬的：webchat 等其餘 iface。
 
-**還在跑的子 agent（compact 後通知照樣會來）**
-- **搬 agent**：iface/agent 搬進 spec-zh/agent 與 spec-new/agent。計畫在 `spec-en-1216/04-agent-plan.md`。已告訴它的事：支線檔名用 `as<名>.md`；eca、wca 兩個夾名留空。交了以後要做四件事：
-  1. 審一遍，看有沒有改到意思、中英是否一致。
-  2. 照 sol 那次的做法潤色（給 sol 設 goal；它回一句話就停，要再 say 一次催它）。
-  3. 交件。
-  4. 派人把 iface/eca、iface/wca 搬到 agent 底下當子領域，各寫支線 as-eca、as-wca。wca 的示意見 `ext-可成擴充-1216/08`。
-- **fable 處理 eca 流水帳無限長**：eca 的 steps/events.jsonl 和 a2a/events.jsonl 一直往後加、沒人清（alt 的已經 2 MB）。他說「讓fable去做」，又補一句「要考慮寫入頻率，非必要不寫」。fable 寫方案（`thinking/2026-12/16/eca-events-上限-1216/`）後直接改 repo 原始碼並跑測試；不 commit，不裝進 ~/aos/home（裝之前要問他）。規範條文等 eca 搬進 agent/eca 時再放。
+**待他定（還沒問，整理在 `thinking/2026-12/16/spec-en-1216/05-待裁-agent-eca-wca.md`）**：eca、wca 的新檔名；推出來的答案；四個缺口；sol／sol2 列的六句含糊句。compact 後用選項框問他。
 
-**待他定、待做**
-- llm 裡有幾處拿 agent 當例子，但 agent 排在 llm 後面。我打算改成不點名 agent 的說法，還沒做；見 `spec-en-1216/03-llm.md`。
-- tooldef 還沒搬，llm 先寫成指向 `proto9/iface/other/tooldef`。
-- 舊的 `proto9/iface/{llm,agent,…}` 留著，等他說了再刪。
-- progress.json 還沒更新：wca、argon、sol 都已重建並起好；iface-rewrite 改成指向 spec-new。
+**今天已定、已做**
+- agent 那批「照建議」（04 最後一節）；「只是建議不要互相引用」：舉例提到後面的領域可以留。
+- `kernel exec --env` 的值以 `~/` 開頭或是 `~` 就退回（d97ae2523，kernenv.py 已裝進 ~/aos/home；跑著的 kernel 重起才生效）；規範 proc/kernel/exec.md 有提醒。
+- eca 流水帳上限（fable，50627b126）：steps 預設照記、兩份共 8 MiB，a2a 只寫有人讀的；五個檔已換進 ~/aos/home/lib/agent-1207（舊檔備份 ~/.aos/scratch/eca-events-1216/home-backup/）。
 
 **樹上的東西（公司這台）**
-- `repo-aos` 底下：alt、argon（agy 助手，負責審東西；只能用 aos 工具，不能 run_command）、sol（fsm，用 `chatgpt-gpt-6.1-sol-high`，要本機 LiteLLM 代理 :4000，起法見 ~/repo/llm_proxy/start_litellm.sh）。
-- root 底下有 `webchats-maigpt` kernel，裡面跑著 W `webchat` 和 wca `test`。W 目前離線，等他重載分頁。
-- 原始碼夾都在 `~/repo/aos-comp-wsl`（eca-agy、wca-maigpt、webchat-maigpt、fsm-sol），各自 commit 過，沒有 remote。
+- `repo-aos` 底下：alt；argon（agy 助手，只能用 aos 工具）；sol、sol2（fsm，`chatgpt-gpt-6.1-sol-high`，要 LiteLLM :4000；潤英文用，給 goal set 再 say 催；兩隻都已交件，閒著）；**comp-wsl**（新：eca claude ＋ kernel，工作夾 `~/repo/aos-comp-wsl`，**不設 CLAUDE_CONFIG_DIR**——設成 ~/.claude 會去讀 ~/.claude/.claude.json 而變成新安裝；已寄信說明角色，公司的東西由使用者交給它；畫面 `tmux -L aos-eca-7522423887`，等他按信任資料夾）。
+- root 底下 `webchats-maigpt` kernel：W `webchat` 與 wca `test`；W 離線，等他重載分頁。
+- 原始碼夾在 `~/repo/aos-comp-wsl`（eca-agy、wca-maigpt、webchat-maigpt、fsm-sol），沒有 remote。
 
-**授權與邊界**：人在公司，17:00 前 push；新名字由他定；不在 `~/` 底下放東西。
+**還沒做**：progress.json 更新（wca、argon、sol 重建、comp-wsl 新起、iface-rewrite 指向 spec-new）；舊 `proto9/iface/*` 留著等他說刪。
+
+**授權與邊界**：人在公司，17:00 前 push；新名字由他定；不在 `~/` 底下放東西；裝進 ~/aos/home 要先問。
