@@ -16,8 +16,9 @@
       wf/progress.json 的 open 那一鍵整條換掉，沒有就加在最後；key 小寫英數與 -；title、status、what 必填，
       status 是 open｜等使用者｜暫停｜凍結；flow、next、see、since 可省（since 省了就沿用舊的，新條用今天）
       what、next 也可以寫成 {"$ref": "progress/<key>.md"}：大段內文放 md，路徑照 $ref 慣例從 wf/ 算；只查形狀，不查檔在不在
+      what、next 也可以寫成字串陣列（大段用陣列，一句一個元素）：非空陣列，每個元素是非空、不含換行的字串
   {"op": "progress_delete", "key": "short-name"}                 刪那一鍵（沒有這鍵只警告）
-  {"op": "progress_desc_set", "text": "…"}                       wf/progress.json 頂層的 _description 整段換成 text（非空字串；一樣就什麼都不改）
+  {"op": "progress_desc_set", "text": "…"}                       wf/progress.json 頂層的 _description 整段換成 text（非空字串，或同 what／next 的字串陣列；一樣就什麼都不改）
 路徑：--files／--rm 的相對路徑從 repo 根算（不管 cwd）；--msg-file、--ops-file 從 cwd 算。
 單檔大小：--files 點名的每個檔在工作樹的大小（bytes；符號連結看連結本身）超過門檻，整個申請不收（FAILED RequestBad，exit 3），什麼都不 commit。
   太大＝本該放 temp/ 的東西被交進來（使用者 11-22 決定 C）。門檻預設 1 MB（MAX_FILE_BYTES）；wf/tools/commit_queue.json 的 max_file_bytes 改門檻、

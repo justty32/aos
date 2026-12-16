@@ -3,6 +3,7 @@
 # 輸出：使用者偏好全文（wf/workflows/common/user.md 入口＋user/ 底下所有分檔）＋最新一條 compact 交接（wf/HANDOFF.md 第一個「## 」段）＋提醒。
 # HANDOFF.md 沒有條目時，改印 wf/progress.json 的 open 條目（一條兩行：狀態｜標題：現況，下一行細節連結）。從任何 cwd 都能跑。
 # what／next 寫成 {"$ref": "progress/x.md"}（路徑從 wf/ 算）時，印那份 md 的第一行加全文路徑，不印全文。
+# what／next 寫成字串陣列（一句一個元素）時，接回一行印。
 # subagent（AOS_PARENT_STACK 不是空的）不貼 HANDOFF／progress（那是上層的），改印一句指向自己的筆記（$AOS_STACK/notes_path）；user.md 照貼。
 # 最後印 wf/user（使用者專屬區）還沒讀的檔名、不印全文：還沒交的改動，加上「上次讀到的 commit」之後交過的；讀到哪記在 agent 自己地盤的 user-seen.json
 # （筆記檔 notes_path 同一夾；頂層沒有 notes_path 就用 wf/ws/eca-aos/）。沒有 wf/user 夾或不是 git 工作樹就整段不印。
@@ -23,6 +24,9 @@ base = os.path.dirname(os.path.abspath(sys.argv[1]))
 root = os.path.dirname(base)
 def text(v):
     # {"$ref": "progress/x.md"} -> first line of that file + where the full text is
+    # a list of one-line strings (one sentence each) -> joined back into one line
+    if isinstance(v, list) and all(isinstance(x, str) for x in v):
+        return "".join(v)
     if not (isinstance(v, dict) and isinstance(v.get("$ref"), str)):
         return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
     path = os.path.normpath(os.path.join(base, v["$ref"].split("#", 1)[0]))

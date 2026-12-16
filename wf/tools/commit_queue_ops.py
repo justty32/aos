@@ -26,6 +26,11 @@ def check_op(op):
     if kind == "month_set" and (isinstance(op.get("count"), bool) or not isinstance(op.get("count"), int) or op["count"] < 0):
         raise Stop("FAILED", "OpBad", EXIT["invalid"], "month_set: count must be a non-negative integer")
     for k in need[kind]:
+        if kind == "progress_desc_set" and is_lines(op.get(k)):
+            continue
+        if kind == "progress_desc_set" and isinstance(op.get(k), list):
+            raise Stop("FAILED", "OpBad", EXIT["invalid"],
+                       f"{kind}: {k} must be a string or a non-empty list of non-empty one-line strings")
         if not isinstance(op.get(k), str) or not op[k].strip():
             raise Stop("FAILED", "OpBad", EXIT["invalid"], f"{kind}: {k} missing or empty")
     if "date" in op and not re.fullmatch(r"\d{4}-\d\d-\d\d", op["date"]):
@@ -46,6 +51,12 @@ def is_ref(v):
             and v["$ref"].strip() != "" and "\n" not in v["$ref"])
 
 
+def is_lines(v):
+    """非空陣列，每個元素是非空、不含換行的字串：what／next 的大段內文一句一個元素的寫法。"""
+    return (isinstance(v, list) and len(v) > 0
+            and all(isinstance(x, str) and x.strip() != "" and "\n" not in x for x in v))
+
+
 def check_progress_entry(e):
     def bad(msg):
         raise Stop("FAILED", "OpBad", EXIT["invalid"], f"progress_upsert: {msg}")
@@ -54,14 +65,17 @@ def check_progress_entry(e):
     extra = sorted(set(e) - set(PROGRESS_FIELDS))
     if extra:
         bad(f"unknown fields {extra} (allowed: {', '.join(PROGRESS_FIELDS)})")
+    long_form = ' or {"$ref": PATH} or a non-empty list of non-empty one-line strings'
     for k in ("title", "status", "what"):
-        if k == "what" and is_ref(e.get(k)):
+        if k == "what" and (is_ref(e.get(k)) or is_lines(e.get(k))):
             continue
+        if k == "what" and isinstance(e.get(k), list):
+            bad(f"entry.what must be a string{long_form}")
         if not isinstance(e.get(k), str) or not e[k].strip():
             bad(f"entry.{k} missing or empty")
     for k in ("flow", "next", "since"):
-        if k in e and not isinstance(e[k], str) and not (k == "next" and is_ref(e[k])):
-            bad(f"entry.{k} must be a string" + (' or {"$ref": PATH}' if k == "next" else ""))
+        if k in e and not isinstance(e[k], str) and not (k == "next" and (is_ref(e[k]) or is_lines(e[k]))):
+            bad(f"entry.{k} must be a string" + (long_form if k == "next" else ""))
     if "\n" in e["title"]:
         bad("entry.title must be one line")
     if e["status"] not in PROGRESS_STATUS:
