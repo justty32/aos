@@ -14,7 +14,7 @@ proto9＝照 `iface/` 規範做的 aos 第九版：規範、照規範的原型�
 | [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身與 wca 在 agent-1207） |
 | [install/](install/README.md) | 安裝程式：把 agent-1207、工具包照 `iface/other/home/` 抄成一棵 `$AOS_HOME` |
 | [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
-| [user-advice/](user-advice/) | 使用者的規範原稿與口述稿（他的地盤，一字不動） |
+| [早期原稿與原話](../thinking/quotes/user-advice/README.md) | 原 `proto9/user-advice/`，12-16 併入 quotes；保留親筆草稿與口述選錄，完整原檔在 git 歷史 |
 | [archive/](archive/README.md) | 舊的實驗、實作與舊規範，照原相對路徑擺，不再維護；索引在它的 README |
 
 討論紀錄在 repo 頂層的 [thinking/](../thinking/README.md)。
