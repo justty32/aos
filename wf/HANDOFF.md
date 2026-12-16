@@ -12,24 +12,21 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 中午（公司）——`alt` 第二次 compact 前交接
+## 2026-12-16 下午（公司）——`alt` 第三次 compact 前交接
 
-寫的人：`alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。今天交了十幾個 commit，最後一個是 0a31e2552（spec-new-1216 線），**都還沒 push，公司 17:00 前要推**。
+寫的人：`alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。
 
-**規範現況**：`proto9/spec-new` 是英文正本，`proto9/spec-zh` 是中文版，兩邊佈局一樣。已搬：spec/、base/、proc/、llm/（tooldef 是 llm 的支線 `llm/tooldef.md`）、agent/（含擴充 goal／compact／tools-call／llm-self／aos-mcp、子領域 timer、mail、eca（含 eca-a2a）、wca）。詞表 `thinking/2026-12/16/spec-en-1216/01-glossary.md`（最後幾節優先）。連結檢查 `/tmp/claude-1000/s/950370115448/scratchpad/linkcheck.py <樹>`（scratch，沒了就重寫）；現在兩棵樹各 302 個連結 0 壞。還沒搬的：webchat 等其餘 iface。
+**push**：使用者「今天一律16:57推」。已排一次性 cron 16:57 `git push origin main`（session 內，compact 後用 CronList 看還在不在，不在就重排）。現在沒推的：ce5ec3683（impl 規範）、f322bf89f（agent-1207 照宣告）、本交接。
 
-**待他定（還沒問，整理在 `thinking/2026-12/16/spec-en-1216/05-待裁-agent-eca-wca.md`）**：eca、wca 的新檔名；推出來的答案；四個缺口；sol／sol2 列的六句含糊句。compact 後用選項框問他。
+**規範現況**：`proto9/spec-new` 英文正本、`proto9/spec-zh` 中文，佈局一樣。已搬 spec/ base/ proc/ llm/ agent/（含 eca、wca），新增 **impl/**（實作規範：主線＋py/、cpp/，300 行、一行 200 字元、文件 4/8 KB；檔頭第一行也守 200、註解引用寫標題）。連結檢查 `/tmp/claude-1000/s/950370115448/scratchpad/linkcheck.py <樹>`。還沒搬：webchat 等其餘 iface。
 
-**今天已定、已做**
-- agent 那批「照建議」（04 最後一節）；「只是建議不要互相引用」：舉例提到後面的領域可以留。
-- `kernel exec --env` 的值以 `~/` 開頭或是 `~` 就退回（d97ae2523，kernenv.py 已裝進 ~/aos/home；跑著的 kernel 重起才生效）；規範 proc/kernel/exec.md 有提醒。
-- eca 流水帳上限（fable，50627b126）：steps 預設照記、兩份共 8 MiB，a2a 只寫有人讀的；五個檔已換進 ~/aos/home/lib/agent-1207（舊檔備份 ~/.aos/scratch/eca-events-1216/home-backup/）。
+**今天下午已定、已做**
+- 05 待裁全部問完（`thinking/2026-12/16/spec-en-1216/05-待裁-agent-eca-wca.md` 最後兩節）：fresh 改 restart；**eca／wca 照自己宣告**（清單寫了就算、跑著可 ext add／rm、不看 llm，功能失效自負；base「物件具備領域」補「登記隨物件自己、沒人檢查、以後另有規範」）；含糊句照建議；eca-a2a T 從投入算、接連幾輪接到閒（人問的也接）。commit 6f70ed111。
+- agent-1207 照上面改完（opus），已裝進 ~/aos/home/lib/agent-1207（備份 ~/.aos/scratch/agent-decl-1216/home-backup/），f322bf89f。跑著的 agent 重起才用到。待辦：畫面按 Esc 中斷時 a2a 等到時限；README 114 KB、docs/自己定的.md 83 KB 超過上限未拆。
+- comp-wsl 寄 #9（fable 研究 Windows 原生 aos：只搬最底層，sock 改成寫位址＋token 的普通檔）、#10（~/repo/aos-comp-wsl/win-proc 第一步五項都過，連線上限 1 秒）。
+
+**還在跑**：fable（背景 Agent）把規範改成不綁作業系統：使用者「應該改成…後續有些規範要綁作業系統，那就是他的事」「照建議，派fable去改」——主線寫要做到什麼，unix／Windows 做法放細項或 impl/（它在寫 impl/py/os.md）；ns、掛載、tmux 照舊。筆記會在 `thinking/2026-12/16/os-neutral-1216/README.md`。**工作樹裡 proto9/spec-new 的改動是它的，不要交**；它回來後：看過、拿它自己定的用選項框問使用者、中文版同步、讓 sol 潤英文、查標題不變與連結、再 commit（線 spec-new-1216，日索引用 day_upsert）。
 
 **樹上的東西（公司這台）**
-- `repo-aos` 底下：alt；argon（agy 助手，只能用 aos 工具）；sol、sol2（fsm，`chatgpt-gpt-6.1-sol-high`，要 LiteLLM :4000；潤英文用，給 goal set 再 say 催；兩隻都已交件，閒著）；**comp-wsl**（新：eca claude ＋ kernel，工作夾 `~/repo/aos-comp-wsl`，**不設 CLAUDE_CONFIG_DIR**——設成 ~/.claude 會去讀 ~/.claude/.claude.json 而變成新安裝；已寄信說明角色，公司的東西由使用者交給它；畫面 `tmux -L aos-eca-7522423887`，等他按信任資料夾）。
-- root 底下 `webchats-maigpt` kernel：W `webchat` 與 wca `test`；W 離線，等他重載分頁。
-- 原始碼夾在 `~/repo/aos-comp-wsl`（eca-agy、wca-maigpt、webchat-maigpt、fsm-sol），沒有 remote。
-
-**還沒做**：progress.json 更新（wca、argon、sol 重建、comp-wsl 新起、iface-rewrite 指向 spec-new）；舊 `proto9/iface/*` 留著等他說刪。
-
-**授權與邊界**：人在公司，17:00 前 push；新名字由他定；不在 `~/` 底下放東西；裝進 ~/aos/home 要先問。
+- `repo-aos` 底下：alt；argon；sol、sol2（fsm 潤英文，要 LiteLLM :4000，閒著）；comp-wsl（eca claude＋kernel，工作夾 ~/repo/aos-comp-wsl，不設 CLAUDE_CONFIG_DIR）。
+- root 底下 `webchats-maigpt` kernel：W 與 wca `test`；W 離線，等他重載分頁。
