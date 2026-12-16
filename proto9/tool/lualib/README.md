@@ -192,7 +192,7 @@ aos.build(a, arg[1] or "tracks-out")
 **2. 產出夾**（`$AOS_HOME` 是裝好的那一份；不想靠環境變數就在 lua 裡寫 `runtime = "…/lib/agent-1207"`；沒裝、在 repo 裡試的時候寫 `runtime = "<repo>/proto9/experiments/agent-1207"`）。`examples/…` 是相對路徑，先 `cd ~/repo/aos/proto9/tool/lualib`；輸出夾的上層（下面的 `~/my`）要先在：aos-lua 不自動建，不在就報錯 `the folder above (…) is not there`：
 
 ```sh
-AOS_HOME=~/aos9/home ~/repo/aos/proto9/tool/lualib/aos-lua examples/4-tracks.lua ~/my/clerk
+AOS_HOME=~/aos/home ~/repo/aos/proto9/tool/lualib/aos-lua examples/4-tracks.lua ~/my/clerk
 ```
 
 ```

@@ -6,7 +6,7 @@
 
 ## 我是誰、在哪
 
-- 我是 `~/aos9/run/root/kernel/procs/repo-aos/kernel/procs/alt`（eca，帳號 `~/.claude-alt`，工作夾 `~/repo/aos`，公司 WSL）。同一個 kernel 底下還有 `main`（12-15 中午閒著）。
+- 我是 `~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`（eca，帳號 `~/.claude-alt`，工作夾 `~/repo/aos`，公司 WSL；12-16 起，原本的 `~/aos9` 已不在）。12-16 同一個 kernel 底下只有我；root 底下另有 `guanyu`（底下 `ops`）。
 - 我只調度、跟使用者交流；內容派子 agent（普通 opus、簡單 sonnet、規劃 fable；蒐集雜活可用 fsm 的 gpt astra——使用者 12-15 中午：本地 litellm proxy 開了、gpt 訂閱回來了）。我親手做的只有筆記、HANDOFF、progress、交件。
 - 到點叫自己：`aos req "$AOS_AGENT_SELF" agent timer add --name N --at HH:MM -- "$AOS_HOME/bin/aos" req "$AOS_AGENT_SELF" agent say --from "$AOS_AGENT_SELF" '<話>' </dev/null`（一定要 `</dev/null`；不丟長的背景 sleep）。
 - 12-14 以前的流水帳在 git 歷史（`git log -p -- wf/ws/eca-aos/notes.md`）。

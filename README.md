@@ -1,13 +1,13 @@
 # aos
 
-「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[proto9/](proto9/README.md)**（第九版：規範、原型、安裝程式；家機實際跑的是它裝出來的 `~/aos9`；12-12 對齊現況，第 438 段）。
+「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[proto9/](proto9/README.md)**（第九版：規範、原型、安裝程式；兩台實際跑的是它裝出來的 `~/aos`（公司那台 12-16 起也是）；12-12 對齊現況，第 438 段）。
 上一版本體是 **[proto8/](proto8/README.md)**（第八版原型，程式 12-04 後沒再改）：
 C／C++ 的基礎層與標準庫（aos-exec、aos-loop、aos-fsm、aos-daemon、aos-llm 等）在 `proto8/cpp/`，
 給人打的指令、腦叫的工具、agent 範本是 Python／sh，概念／規範／慣例條文在 `proto8/docs/`。
 
 ## 建置與安裝
 
-proto9：`proto9/install/install ~/aos9/home` 裝成一棵 `$AOS_HOME`（全用複製、裝完不靠 repo），殼設定 `export AOS_HOME=~/aos9/home`、`PATH=$AOS_HOME/bin:$PATH`，`aos-boot`／`aos-shutdown ~/aos9/run/root` 起停；全文見 [proto9/install/README.md](proto9/install/README.md)。
+proto9：`proto9/install/install ~/aos/home` 裝成一棵 `$AOS_HOME`（全用複製、裝完不靠 repo），殼設定 `export AOS_HOME=~/aos/home`、`PATH=$AOS_HOME/bin:$PATH`，`aos-boot`／`aos-shutdown ~/aos/run/root` 起停（路徑照公司那台 12-16 的現況）；全文見 [proto9/install/README.md](proto9/install/README.md)。
 
 proto8（上一版）：
 需要 Python 3.11 以上、支援 C++20 的 g++（10 以上）與 make；不用 CMake、不用 vcpkg（nlohmann json 已收進 `proto8/cpp/third_party/`）。

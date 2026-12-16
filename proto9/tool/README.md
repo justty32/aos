@@ -69,7 +69,7 @@ ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原�
 在終端機直接打 `aos`（不帶參數）會進一個**還是你自己的 zsh**；`exit` 或 Ctrl-D 出來。提示字前面多一段 `[aos <最後兩層>]`，這一夾有任何 metatable 時是 `[aos* …]`。
 
 ```sh
-cd ~/aos9/run/root/kernel/procs/eca-claude   # 一隻跑著的 agent 的根（樹裡一隻跑著的 eca）
+cd ~/aos/run/root/kernel/procs/eca-claude    # 一隻跑著的 agent 的根（樹裡一隻跑著的 eca）
 aos                                    # 進去
 req . agent say "hello world"          # = aos req . agent say "hello world"
 aos exec eca open -a                   # 接畫面（跑這一夾的 eca/.exec；不用寫 ./eca）

@@ -273,17 +273,6 @@
         "[spec-new-proc-kernel-1215](../thinking/2026-12/15/spec-new-proc-kernel-1215/README.md)"
       ],
       "since": "2026-12-15"
-    },
-    "alt-config-dir": {
-      "title": "公司 alt 起的時候 CLAUDE_CONFIG_DIR 寫成 ~/.claude-alt 沒展開，寫進 repo 根的 ~ 夾",
-      "status": "等使用者",
-      "flow": "",
-      "what": "12-16 早上：repo-aos 的 registry 給 alt 的 env 是 CLAUDE_CONFIG_DIR: \"~/.claude-alt\"，Claude Code 把設定、對話、/login 登入資料寫進 repo 根的 ~/.claude-alt（真的 /home/guanyu/.claude-alt 有在）。他說要馬上重開。",
-      "next": "重開後確認不再寫進 repo，再刪 repo 根的 ~ 夾（他已說「刪掉」）；那個夾有登入資料，絕不交件。",
-      "see": [
-        "[HANDOFF](HANDOFF.md)"
-      ],
-      "since": "2026-12-16"
     }
   }
 }

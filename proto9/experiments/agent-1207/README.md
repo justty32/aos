@@ -289,7 +289,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 
 ## 實作現況：步（`eca-steps-hook`／`eca-steps-view`，數字只寫在這）
 
-12-13（線 alt-steps-1213，做法頁 `~/aos9/persist/company/tasks/007-lua-lib/view-steps-plan.md`）。只做 Claude Code（codex、pi 沒有對等的 hook，不支援）；只看、不擋。設定是開畫面時寫的，要換版、重開畫面才開始記。
+12-13（線 alt-steps-1213，做法頁 `~/aos9/persist/company/tasks/007-lua-lib/view-steps-plan.md`，12-16 隨 persist 不在了）。只做 Claude Code（codex、pi 沒有對等的 hook，不支援）；只看、不擋。設定是開畫面時寫的，要換版、重開畫面才開始記。
 
 | 什麼 | 數字／做法 | 在哪 |
 |---|---|---|

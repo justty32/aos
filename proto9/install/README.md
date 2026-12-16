@@ -7,11 +7,11 @@ aos 的安裝程式：把原型 `proto9/experiments/agent-1207` 照安裝佈局�
 ## 怎麼裝
 
 ```sh
-proto9/install/install ~/aos9/home                  # 目的夾要不存在或是空的，不然退 2、什麼都不動
-export AOS_HOME=~/aos9/home PATH=~/aos9/home/bin:$PATH   # 寫進殼設定，安裝程式不碰
+proto9/install/install ~/aos/home                  # 目的夾要不存在或是空的，不然退 2、什麼都不動
+export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安裝程式不碰
 ```
 
-例子用 `~/aos9`；活樹那個夾放哪都可以（使用者 12-15 晚（家機）：「放哪都沒差。」），家機放 `~/aos`、根是 `~/aos/run`。
+例子照公司那台寫（12-16 起 `~/aos`、根 `~/aos/run/root`；原本的 `~/aos9` 已不在）；活樹那個夾放哪都可以（使用者 12-15 晚（家機）：「放哪都沒差。」），家機也放 `~/aos`、根是 `~/aos/run`。
 
 全部用複製的，裝完 repo 拿掉也能跑。`--commit 雜湊` 只是記下來源；來源寫在 `doc/installed-from`。
 
@@ -31,11 +31,11 @@ iface/ 規範全文（proto9/iface）
 ## 起停
 
 ```sh
-aos-boot ~/aos9/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外面，不在就建最後一層
-aos req ~/aos9/run/root kernel exec --name eca-claude --cwd ~/repo/aos $AOS_HOME/src/eca-claude   # 第一次：起 eca
-aos exec ~/aos9/run/root/kernel/procs/eca-claude/eca open -a   # 接畫面；離開 Ctrl-] d
-aos-mount ~/aos9/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-normal，印出路徑；卸：fusermount3 -u <路徑>
-aos-shutdown ~/aos9/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
+aos-boot ~/aos/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外面，不在就建最後一層
+aos req ~/aos/run/root kernel exec --name eca-claude --cwd ~/repo/aos $AOS_HOME/src/eca-claude   # 第一次：起 eca
+aos exec ~/aos/run/root/kernel/procs/eca-claude/eca open -a   # 接畫面；離開 Ctrl-] d
+aos-mount ~/aos/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-normal，印出路徑；卸：fusermount3 -u <路徑>
+aos-shutdown ~/aos/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
 ```
 
 `aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。

@@ -16,4 +16,4 @@ kernel 的 planning 管線（idea → roadmap → 詳規 → 執行）在本專�
 
 ## 交接
 
-- 為什麼選 A 不選 B → [decisions](decisions.json)（→ thinking 的決定）；卡在使用者一句話 → 新題當場問他，或由窗口 main/main、alt/main 寄他的信箱（見 [common/user.md](common/user.md)），進度記在 [progress.json](../progress.json)、標「等使用者」；跨 session → [progress.json](../progress.json)。
+- 為什麼選 A 不選 B → [decisions](decisions.json)（→ thinking 的決定）；卡在使用者一句話 → 新題當場問他，或由窗口 main/main、alt/main 寄他的信箱（12-16 起沒有信箱，他不在就只記進度）（見 [common/user.md](common/user.md)），進度記在 [progress.json](../progress.json)、標「等使用者」；跨 session → [progress.json](../progress.json)。

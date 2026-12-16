@@ -3,7 +3,7 @@
 ## Done when
 
 - 下表標「改完必跑」的指令回傳 0。
-- 「誰跑」是使用者的列，已各當場問他，或由窗口 main/main、alt/main 寄一封到他的信箱（只有這兩個窗口可以寄，第 440 段；見 [common/user.md](../common/user.md)；進度記在 [progress.json](../../progress.json)、標「等使用者」）（寫明跑什麼、什麼算過）。
+- 「誰跑」是使用者的列，已各當場問他，或由窗口 main/main、alt/main 寄一封到他的信箱（只有這兩個窗口可以寄，第 440 段；12-16 起沒有信箱，他不在就只記進度；見 [common/user.md](../common/user.md)；進度記在 [progress.json](../../progress.json)、標「等使用者」）（寫明跑什麼、什麼算過）。
 
 ## 驗證表
 
@@ -11,9 +11,9 @@
 |------|------|------|
 | proto9（沒有測試，12-14 起） | `bash -n`／`python3 -m py_compile` 改過的檔，再手跑；見下面「proto9」 | agent |
 | **proto8 cpp（改完必跑）** | 見下面「proto8」 | agent |
-| 要真模型、外部 CLI agent、跨機的 | 照該實驗檔的步驟 | 使用者 → 新題當場問或由窗口寄他的信箱（只有窗口 main/main、alt/main 可以寄，第 440 段；見 [規矩卡「問他的題目」](../common/rules-card.md)），進度記在 [progress.json](../../progress.json)、標「等使用者」；本機 LM Studio 跑得動的部分我自己跑 |
+| 要真模型、外部 CLI agent、跨機的 | 照該實驗檔的步驟 | 使用者 → 新題當場問或由窗口寄他的信箱（只有窗口 main/main、alt/main 可以寄，第 440 段；12-16 起沒有信箱，他不在就只記進度；見 [規矩卡「問他的題目」](../common/rules-card.md)），進度記在 [progress.json](../../progress.json)、標「等使用者」；本機 LM Studio 跑得動的部分我自己跑 |
 
-「誰跑」只有兩種值：**agent**（本機跑得動）、**使用者**（要實機、外部服務、帳號、付費、目視；新題當場問或由窗口寄他的信箱，進度記在 `wf/progress.json`、標「等使用者」）。判不準就當後者。
+「誰跑」只有兩種值：**agent**（本機跑得動）、**使用者**（要實機、外部服務、帳號、付費、目視；新題當場問或由窗口寄他的信箱（12-16 起沒有信箱，他不在就只記進度），進度記在 `wf/progress.json`、標「等使用者」）。判不準就當後者。
 
 <a id="proto9"></a>
 

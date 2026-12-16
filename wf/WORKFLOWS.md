@@ -26,7 +26,7 @@
 - roadmap →「接下來做什麼」看 [progress.json](progress.json)（open 進度與下一步）。
 - workshop、hackathon → 要再辦得照現在的隊形（[dispatch](workflows/dispatch/README.md)）重寫。
 - experiments、investigation、digest → 要驗假設就直接跑、只讀就直接查，紀錄與筆記寫進 thinking。
-- decide-page → 要使用者裁的題當場問他或由窗口寄他的信箱，見 [dispatch/aos-teams](workflows/dispatch/aos-teams.md) 第 2 件。
+- decide-page → 要使用者裁的題當場問他或由窗口寄他的信箱（12-16 起沒有信箱，他不在就只記進度），見 [dispatch/aos-teams](workflows/dispatch/aos-teams.md) 第 2 件。
 
 ### kernel 內建
 
@@ -39,7 +39,7 @@
 | 「我的偏好是…」「以後直接做 / 先問」 | **user** | [workflows/common/user.md](workflows/common/user.md) |
 | 「對 aos 本身有改進意見」「這個 aos 設計不好用」 | **advices**（對 aos 的意見，精簡成三個小檔） | [advices/README.md](advices/README.md) |
 | 「交件」「commit」 | **commit-request**（交件排隊，鐵律 3） | [aos-teams/07](workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)（`wf/tools/commit-request` 的 claim／submit） |
-| 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就由窗口 main/main、alt/main 寄他的信箱） | [common/user.md](workflows/common/user.md)「回覆風格」 |
+| 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就由窗口 main/main、alt/main 寄他的信箱；12-16 起沒有信箱，他不在就只記進度） | [common/user.md](workflows/common/user.md)「回覆風格」 |
 
 ### multi-agent flavor
 
@@ -64,7 +64,7 @@
 
 | 在等誰 | 記哪裡 |
 |--------|--------|
-| 等**使用者**做 / 驗證 / 決定 | [progress.json](progress.json) 一條、status 寫「等使用者」；新題當場問他，或由窗口 main/main、alt/main 寄他的信箱（見 [common/user.md](workflows/common/user.md)） |
+| 等**使用者**做 / 驗證 / 決定 | [progress.json](progress.json) 一條、status 寫「等使用者」；新題當場問他，或由窗口 main/main、alt/main 寄他的信箱（12-16 起沒有信箱，他不在就只記進度）（見 [common/user.md](workflows/common/user.md)） |
 | 等**同 repo 另一個 session / fork**、或我自己還沒做完的 | [progress.json](progress.json) 一條 open（使用者 11-17 待裁網頁 wf-3、wf-3b a） |
 | 等**別資料夾的 agent** | 信件軸：樹內走 aos 信箱，樹外專案的放信處 [`wf/inbox/`](inbox/)，使用方式 [workflows/inbox.json](workflows/inbox.json) |
 
