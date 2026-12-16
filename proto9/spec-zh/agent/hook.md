@@ -1,4 +1,4 @@
-這份是 agent 規範的支線「hook 與事件」：hook 掛在 agent 底下、內建事件、before_ 保留、被擋下時、emit、started。
+這份是 agent 規範的支線「hook 與事件」：hook 掛在 agent 底下、同時是 llm kernel 時、內建事件、before_ 保留、被擋下時、emit、started。
 
 # agent：hook 與事件
 
@@ -14,6 +14,10 @@ hook 介面（掛上、拿掉、列出、只通知與擋得下的、事件 id、
 
 - 事件內容 JSON 裡一定有 `"agent"`：這隻的根基（絕對路徑）。hook 要回頭找它（say、status…）就用這個。工具被叫時不帶。
 - 叫 hook 時 env 多的 `AOS_HOOK_EVENT`，內建事件與 emit 發的都帶。
+
+### 一個物件同時是 agent 和 llm kernel
+
+一個物件同時是 agent 和 llm kernel 時，兩邊用的是同一個 hook 介面，撞名的風險必須自己承擔。
 
 ## 事件
 

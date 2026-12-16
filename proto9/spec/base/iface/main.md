@@ -35,7 +35,6 @@ Supporting either `>` (overwrite) or `>>` (append) is enough.
 If A is a folder with `A/.iface`, use it to judge as in "Executable file". Without `A/.iface`, look for `A/.exec` (`.exec` is the exec metatable; see "File names and lookup" in aos-spec/base).
 
 - Whichever one is used, `.iface` or `.exec`, must be an executable file that can be judged as in "Executable file". If it is not, this rule fails, and the check does not go on to "Comparing layouts".
-- Another spec may later move `.iface` and `.exec` to other paths, written in the meta that `.aosm` points to.
 
 ## (5) Comparing layouts
 
@@ -44,4 +43,4 @@ If A is a folder, compare its layout directly with target's.
 - What A has, target must also have; what A does not have does not matter.
 - Compare only whether something exists and whether it is a folder; do not compare permissions, file attributes, or rwx.
 - After comparing, judge every node (object) in the whole tree by the four rules above; it matches only if all pass.
-- There may be an escape-like spelling: for example `.aosm` does not count in the judgment, so requiring it may need a name such as `.aosma`.
+- `.aosm` does not count in the judgment. To require target to have `.aosm`, put `.aosmi` in A (see ".aosm is the reserved name" in aos-spec/base).

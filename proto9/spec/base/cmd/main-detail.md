@@ -1,4 +1,4 @@
-This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md, req.md, help.md, which.md, and shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
+This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md, req.md, help.md, and shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
 
 # base: details of the aos command
 
@@ -6,7 +6,8 @@ This file contains the details of the branch "the aos command" of the base spec:
 
 ## Its own output and exit code
 
-- A usage error is `aos`'s own: a subcommand it does not know, or a missing X. Before the usage, one `aos: ` line on stderr says what is wrong.
+- A usage error is `aos`'s own: no subcommand, a subcommand it does not know, or a known subcommand used wrongly (for example a missing X). In each case, one `aos: ` line on stderr says what is wrong, and the exit code is 2.
+- With no subcommand or an unknown one, the full usage follows on stderr. For a known subcommand used wrongly, only that one line is printed.
 - A word after X that the called level does not know is not `aos`'s error. That level reports it on stdout, in its reply or in its own output, and `aos` passes that through with the exit code (see "help" in [call-help.md](../call-help.md)).
 - A refused part of `AOS_MTPP` (see "File names and lookup" in main) also gives exit code 2 and prints:
 
@@ -70,20 +71,6 @@ When it cannot run:
 | X is a folder with no exec metatable found, and the first word after X names no folder `X/<word>` that has one | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
 | X is a file but not an executable file (see "What an executable file is" in the details of main) | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X is an executable file but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
-
-## aos which
-
-### Explain by operation word
-
-The line printed for each path:
-
-- With a metatable: `<operation> <path>: <absolute path of the metatable file>`. When X's meta points to it (see "File names and lookup" in main), add ` (mapping in <absolute path of the meta>)` at the end of the line.
-- Without: `<operation> <path>: default (<default command>)`.
-
-### -a: list the places tried
-
-- One `<place> <yes|no>` per line; yes marks the match.
-- The place the meta points to comes first. The end of the line is the same as in "Explain by operation word".
 
 ## aos req
 

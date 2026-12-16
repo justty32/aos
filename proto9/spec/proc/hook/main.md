@@ -22,10 +22,6 @@ A domain that uses the hook interface defines in its own spec the domain name un
 
 A level with hooks uses the word `hook` for them: programs run when something happens at this level. Per "Shared action words" in aos-spec/base, it uses no other word for this.
 
-### One object that is both agent and llm kernel
-
-When one object is both an agent and an llm kernel, both sides use the same hook interface, and the object itself bears the risk of name clashes.
-
 ### Events
 
 An event is an id containing only English letters, digits, underscores, and `-`, with no spaces. It must be given explicitly; there is no default.

@@ -14,11 +14,15 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 |---|---|---|---|---|---|
 | `start` | 失敗 | 再起 | 再起 | 失敗 | 失敗 |
 | `wake` | 失敗 | 失敗 | 再起 | 失敗 | 失敗 |
+| `kill` | 收掉，記 `stopped` | 失敗 | 改記 `stopped` | 叫它停 | 失敗 |
+| `sleep` | 收掉，記 `sleeping` | 失敗 | 失敗 | 失敗 | 失敗 |
 | `rm` | 拒絕 | 拒絕 | 拒絕 | 拿掉連結 | 失敗 |
 | `rm --kill` | 收掉，再刪本體 | 刪本體 | 刪本體 | 拿掉連結，再叫它停 | 失敗 |
 | `procs` | 轉過去 | 轉過去，多一行提示 | 轉過去，多一行提示 | 轉過去 | 127 |
 
-- 失敗、拒絕：返回碼非 0，stdout 用英文說明。`start`、`wake`、`rm`、`rm --kill` 成功時返回碼 0，stdout 不輸出東西。
+- 失敗、拒絕：返回碼非 0，stdout 用英文說明。`start`、`wake`、`kill`、`sleep`、`rm`、`rm --kill` 成功時返回碼 0，stdout 不輸出東西。
+- `kill` 睡著的：它已經沒在跑，不用收，只改記 `stopped`。kernel 再起時不再叫醒它。
+- `kill` 對 add 進來的：對它發請求 `ctl stop`，最多等 10 秒回覆；它回 0 就回 0。不等它停完，不強制收掉，kernel 也不記它的狀態。送不到或它沒回 0：返回碼非 0，stdout 用英文說明。
 - `rm --kill` 收掉 `running` 的，照「kill 先讓它自己停」。
 - `rm --kill` 對 add 進來的：先拿掉連結、移出名單，再對它發請求 `ctl stop`，最多等 10 秒回覆。它沒回 0（或沒回完）時返回碼非 0，stdout 用英文說明；它照樣已經移出名單。
 - `procs` 照 aos規範/base/req 的「發請求的兩種方式」找那隻的入口，所以只有 `.in`／`.out` 的也轉得過去。
@@ -31,6 +35,7 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 - `<target>` 是資料夾時，照 aos規範/base 的「檔名與找法」找 exec 的 metatable，用 kernel 自己 env 裡的 `AOS_MTPP`。
 - `AOS_PROC_SELF` 是絕對路徑，由 kernel 決定。它是 kernel 規範自己加的，不是基礎操作 exec 的預設。
 - kernel 不給 target argv。target 是夾、被人帶著 `help` 這一個字跑時，不會變成 proc：它印出它怎麼被起，以返回碼 0 結束（見 aos規範/base 的「被跑的夾只收到 help 時只印」）。
+- 返回碼 0 的意思是：行程起來了，`exec` 回的時候還活著。不保證 `P/.sock` 已經開好：要對它發請求的，自己等 `P/.sock` 出現，或連不上時再試。`start`、`wake` 也一樣。
 - kernel 起 proc 時（`exec`，與 `start`、`wake`、再起時叫醒），env 不帶 `AOS_MT_BUSY`（見 aos規範/base 的「防遞迴」）。
 - exec 多帶的旗標：`--cwd`、`--name`、`--env` 見支線 [exec.md](exec.md)，`--log` 見支線 [log.md](log.md)。
 

@@ -37,7 +37,7 @@
 
 - `aos` 自己印的錯誤與說明一律英文、一行、開頭 `aos: `，印在 stderr。
 - 被跑的程式的輸出、請求的回覆照舊走 stdout。
-- 用法一行一個子指令：`aos -h`、`aos help` 印在 stdout，用法錯時印在 stderr。
+- 用法一行一個子指令：`aos -h`、`aos help` 印在 stdout，沒給子指令或不認得時印在 stderr。
 
 | 返回碼 | 什麼時候 |
 |---|---|

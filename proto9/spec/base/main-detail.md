@@ -31,6 +31,7 @@ Errors:
 
 - `"meta"` is an empty string, or neither a string nor an object (a number, null, and so on).
 - The `"."` entry of the object is an empty string or is not a string.
+- The path starts with `$AOS_HOME/`, but `AOS_HOME` is not in env.
 - The spec that reads it defines what happens on such an error or when `.aosm` cannot be read as a JSON object. For this spec, see "File names and lookup".
 
 ## aoslua
@@ -58,6 +59,7 @@ On a system whose files have no permission bits (Windows), wstat cannot change p
 - Currently accepted: `".exec"` (exec), `".ls"` (read), and `".cost"` (the `.cost` of the branch [cost.md](cost.md), which says itself what counts). This spec ignores other keys and does not count them as errors.
 - The target is checked against "What counts"; if it does not qualify, treat the mapping as absent and continue with the prefixes.
 - If the meta is absent, is not an ordinary file, cannot be read as a JSON object, or has no `"mapping"`, silently treat the mapping as absent.
+- Invalid: `"mapping"` is not a JSON object; a value is an empty string or not a string; a value starts with `$AOS_HOME/`, but `AOS_HOME` is not in env.
 - If `"mapping"` or one of its values is invalid, or `.aosm` cannot be read as a JSON object, explain in one English line and treat the invalid mapping as absent.
 - If the `"meta"` key of `.aosm` is invalid (see "The meta key in .aosm"), explain in one English line; X has no meta for this operation, and no mappings apply.
 

@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md、help.md、which.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md、help.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
 
 # base：aos 指令的細項
 
@@ -6,7 +6,8 @@
 
 ## 自己印的字與返回碼
 
-- 用法錯是 `aos` 自己的：它不認得的子指令，或沒寫 X。印用法之前，先在 stderr 印一行 `aos: ` 開頭的字說哪裡不對。
+- 用法錯是 `aos` 自己的：沒給子指令、不認得的子指令，或認得的子指令用錯（例如沒寫 X）。都先在 stderr 印一行 `aos: ` 開頭的字說哪裡不對，返回碼 2。
+- 沒給子指令或不認得時，接著在 stderr 印整份用法。認得的子指令用錯，只印那一行。
 - X 後面的字，被叫的那一級不認得，不算 `aos` 的錯。那一級在 stdout 說明（在回覆裡，或在它自己的輸出裡），`aos` 連同返回碼原樣交出來（見 [call-help.md](../call-help.md) 的「help」）。
 - `AOS_MTPP` 有被拒的段（見主線「檔名與找法」）也是返回碼 2，印：
 
@@ -70,20 +71,6 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 | X 是夾，找不到 exec 的 metatable，X 後面第一個字也沒指到有 exec 的 metatable 的 `X/<字>` | 126 | `aos: <X> is a folder with no exec metatable: nothing to run (to look inside: aos ls <X>)` |
 | X 是檔，但不是可執行檔（見主線細項「可執行檔是什麼」） | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X 是可執行檔卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
-
-## aos which
-
-### 照操作字解釋
-
-每個路徑印的那一行：
-
-- 有 metatable：`<操作> <路徑>: <metatable 檔的絕對路徑>`。是 X 的 meta 指的（見主線「檔名與找法」）時，行尾再加 ` (mapping in <meta 的絕對路徑>)`。
-- 沒有：`<操作> <路徑>: default (<預設的指令>)`。
-
-### -a：列出找過的位置
-
-- 一行一個 `<位置> <yes|no>`，yes 是中了的那個。
-- meta 指的排第一。行尾同「照操作字解釋」。
 
 ## aos req
 

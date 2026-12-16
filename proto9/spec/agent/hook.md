@@ -1,4 +1,4 @@
-This file covers the branch "Hooks and events" of the agent spec: registering hooks under agent, built-in events, reserved before_ names, blocking, emit, and started.
+This file covers the branch "Hooks and events" of the agent spec: registering hooks under agent, an object that is also an llm kernel, built-in events, reserved before_ names, blocking, emit, and started.
 
 # agent: hooks and events
 
@@ -14,6 +14,10 @@ Per aos-spec/proc/hook, register hooks under the domain name agent: `X agent hoo
 
 - The event JSON always has `"agent"`: this agent's endpoint (absolute path). A hook uses it to call back (say, status…). It is not passed when a tool is called.
 - Set the extra env variable `AOS_HOOK_EVENT` when calling hooks for both built-in and emitted events.
+
+### One object that is both agent and llm kernel
+
+When one object is both an agent and an llm kernel, both sides use the same hook interface, and the object itself bears the risk of name clashes.
 
 ## Events
 

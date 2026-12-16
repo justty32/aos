@@ -41,7 +41,7 @@ Which meta a level uses:
 | No `.aosm`, or no `"meta"` in `.aosm` (including `{}`) | `meta.json` in that level's folder |
 | `"meta"` is a string, or the object has a `"."` entry | The file it points to. Resolve the path per "The meta key in .aosm" in aos-spec/base: absolute paths are used as they are; a path starting with `$AOS_HOME/` has that part replaced by the value of `AOS_HOME`; anything else is relative to the folder containing this `.aosm` |
 | `"meta"` is an object with no `"."` entry | This level counts as not written; the default `meta.json` is used. For now the object has no entry for `ext` |
-| `"meta"` is an empty string, neither a string nor an object (a number, null…), or the `"."` entry is an empty string or not a string | An error: this level carries nothing, with a warning |
+| `"meta"` is an empty string, neither a string nor an object (a number, null…), the `"."` entry is an empty string or not a string, or the path starts with `$AOS_HOME/` but `AOS_HOME` is not in env | An error: this level carries nothing, with a warning |
 | `.aosm` cannot be read as a JSON object | A one-line warning; the default `meta.json` is used |
 
 When the meta is absent or invalid:
@@ -71,7 +71,7 @@ When writing the file, keep the four keys consistent: `"ext"` = `"ext-original"`
 
 - `add`: record the name in `"ext"` and `"ext-added"`, and write the file at once. A name already in `"ext-original"` is recorded only in `"ext"`. First remove a name from `"ext-deleted"` if it is there.
 - `rm`: remove the name from `"ext"`, record it in `"ext-deleted"`, and write the file at once. Do not change `"ext-original"` or `"ext-added"`.
-- If `"ext"` is edited by hand while stopped, the next start carries what the edit specifies. The other three keys are not updated to match; when they disagree with `"ext"`, `"ext"` decides.
+- If `"ext"` is edited by hand while stopped, the next start carries what the edit specifies. The next time the file is written, the other three keys are brought into line: a name that was added is recorded as `add` records it, and a name that was removed goes into `"ext-deleted"`.
 
 Locations in the instance:
 

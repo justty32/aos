@@ -53,14 +53,21 @@ def warn(s):
 
 
 def usage(why=None, rc=2):
-    """The help lines: on stdout with exit 0 when asked for, on stderr after why for a usage error (exit 2). A bare
-    aos on a terminal is the interactive mode (base cmd shell)."""
+    """The help lines: on stdout with exit 0 when asked for, on stderr after why when the subcommand is missing or
+    unknown (exit 2; misuse for the rest). A bare aos on a terminal is the interactive mode (base cmd shell)."""
     if why:
         say(why)
     f = sys.stdout if rc == 0 else sys.stderr
     f.write(''.join('%s\t%s\n' % h for h in HELP))
     f.flush()
     return rc
+
+
+def misuse(why):
+    """A subcommand known but used wrong (base cmd "Its own output and exit code"): one line on stderr, exit 2; the
+    help lines are for no subcommand or an unknown one only."""
+    say(why)
+    return 2
 
 
 def do_help(args, env):
@@ -71,7 +78,7 @@ def do_help(args, env):
     row = [h for h in HELP if h[0] == args[0]] if '/' not in args[0] else []
     if row:
         if args[1:]:
-            return usage('help %s: a subcommand takes no more words here (an object named so: aos help ./%s)'
+            return misuse('help %s: a subcommand takes no more words here (an object named so: aos help ./%s)'
                          % (args[0], args[0]))
         print('%s\t%s' % row[0])
         return 0
@@ -102,7 +109,7 @@ def check_mtpp(env):
 
 def do_req(args):
     if not args:
-        return usage('req needs X')
+        return misuse('req needs X')
     for i, a in enumerate(args[1:], 1):     # bytes that are not UTF-8 arrive as lone surrogates; the request line is UTF-8
         try:
             a.encode()
@@ -134,7 +141,7 @@ def do_call(args, env):
     """aos call X [WORDS...] (base cmd "aos call"): chooses once, before anything is sent or run -- the attached
     program (aos exec), else a place that takes requests (aos req), else aos exec. Never the other one after a failure."""
     if not args:
-        return usage('call needs X')
+        return misuse('call needs X')
     rc = check_mtpp(env)
     if rc:
         return rc
@@ -196,13 +203,13 @@ def which_one(op, label, args, flag_a, env):
 def do_which(args, env):
     if args[:1] == ['--any']:
         if len(args) != 2:
-            return usage('which --any needs one folder')
+            return misuse('which --any needs one folder')
         rc = check_mtpp(env)
         return rc or (0 if any(aosmt.find_mt(args[1], o, env) for o in aosmt.OPS) else 1)
     flag_a = args[:1] == ['-a']
     args = args[1:] if flag_a else args
     if not args or args[0] not in OPWORDS:
-        return usage('which needs a subcommand word: ' + ' '.join(OPWORDS))
+        return misuse('which needs a subcommand word: ' + ' '.join(OPWORDS))
     rc = check_mtpp(env)
     if rc:
         return rc
@@ -236,7 +243,7 @@ def main(argv):
         return do_call(args, env)
     if w == 'cost':      # base cmd "aos cost"
         if not args:
-            return usage('cost needs X')
+            return misuse('cost needs X')
         return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say)
     if w == 'which':
         return do_which(args, env)

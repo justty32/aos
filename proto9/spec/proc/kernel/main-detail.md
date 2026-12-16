@@ -14,11 +14,15 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 |---|---|---|---|---|---|
 | `start` | Fails | Starts again | Starts again | Fails | Fails |
 | `wake` | Fails | Fails | Starts again | Fails | Fails |
+| `kill` | Kills it, records `stopped` | Fails | Records `stopped` instead | Tells it to stop | Fails |
+| `sleep` | Kills it, records `sleeping` | Fails | Fails | Fails | Fails |
 | `rm` | Refused | Refused | Refused | Removes the link | Fails |
 | `rm --kill` | Kills it, then deletes the instance | Deletes the instance | Deletes the instance | Removes the link, then tells it to stop | Fails |
 | `procs` | Passes the request on | Passes it on, plus a note | Passes it on, plus a note | Passes the request on | 127 |
 
-- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `rm`, and `rm --kill` return exit code 0 with empty stdout.
+- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `kill`, `sleep`, `rm`, and `rm --kill` return exit code 0 with empty stdout.
+- `kill` on a sleeping proc: it is no longer running, so there is nothing to kill; the kernel only records it as `stopped` instead. When the kernel starts again, it does not wake it.
+- `kill` on an added proc: send it the request `ctl stop` and wait at most 10 seconds for the reply; if it answers 0, return 0. Do not wait for it to finish stopping and do not kill it by force; the kernel does not record its state either. If the request is not delivered or it does not answer 0, return a non-zero exit code and explain in English on stdout.
 - `rm --kill` kills a `running` proc per "kill lets it stop itself first".
 - `rm --kill` on an added proc: first remove the link and take it off the registry list, then send it the request `ctl stop` and wait at most 10 seconds for the reply. If it does not answer 0 (or does not answer in full), return a non-zero exit code and explain in English on stdout; it is off the registry list all the same.
 - `procs` finds that proc's entry per "Two ways to send a request" in aos-spec/base/req, so a proc with only `.in`/`.out` is reached too.
@@ -31,6 +35,7 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 - When `<target>` is a folder, find the exec metatable per "File names and lookup" in aos-spec/base, using `AOS_MTPP` from the kernel's own env.
 - `AOS_PROC_SELF` is an absolute path chosen by the kernel. The kernel spec adds it; it is not part of the default behavior of the base operation exec.
 - The kernel never gives a target argv. A target that is a folder, run by someone with the single word `help`, becomes no proc: it prints how it is started and ends with exit code 0 (see "A folder run with help only prints" in aos-spec/base).
+- Exit code 0 means the process has started and is still alive when `exec` answers. It does not guarantee that `P/.sock` is open yet: whoever sends it requests waits for `P/.sock` to appear, or tries again when it cannot connect. The same goes for `start` and `wake`.
 - When the kernel starts a proc (`exec`, `start`, `wake`, or waking on restart), env does not carry `AOS_MT_BUSY` (see "Recursion guard" in aos-spec/base).
 - More exec flags: `--cwd`, `--name`, `--env` in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
 

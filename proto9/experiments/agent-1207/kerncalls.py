@@ -20,7 +20,7 @@ HELP = [('exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] 
              ('--log <name>', 'one file name in its instance: its stdout and stderr go there'),
              ('--ns <list file>', 'what it may see and use (aos-spec/proc/ns); can be given again'),
              ('<target>', 'an absolute path: a program, or a folder with an exec metatable (an agent source)')]),
-        ('kill <id>', 'stop a proc; it is kept, stopped'),
+        ('kill <id>', 'stop a proc; it is kept, stopped (an added one is asked to ctl stop)'),
         ('add <target>', 'take in a running thing that accepts requests as a proc'),
         ('rm [--kill] <id>', 'take a proc out of the list (--kill: stop it and delete its instance)'),
         ('ls [-l|-j] [-c <count> [-p <page>]]', 'list the procs, one per line (-l: id, state, target; -j: one JSON object each)'),
@@ -188,21 +188,18 @@ class KernelCalls:
         return 0
 
     def c_kill(self, i, e, out):
-        """kernel v0.1.0 kill: nothing printed on success; afterwards the proc is kept, stopped (v0.1.4)."""
-        if e['status'] == 'stopped':
-            return self.fail(out, f'{i} is stopped already')
+        """kernel v0.1.0 kill: nothing printed on success; afterwards the proc is kept, stopped (v0.1.4). An added one is
+        asked to ctl stop; its state is not recorded (someone else starts it, the kernel would not hear of it)."""
         if e['kind'] == 'add':
             rc, msg = self.stop_added(e)
-            if rc:
-                return self.fail(out, f'{i} did not stop: {msg.strip()}')
-            with self.lock:
-                e['status'] = 'stopped'
-        else:
-            with self.lock:
-                e['ending'] = 'stopped'
-            self.terminate(e)      # kernel rules 3, 30: it ended and what it left is taken away before we answer
-            with self.lock:
-                e['status'] = 'stopped'
+            return self.fail(out, f'{i} did not stop: {msg.strip()}') if rc else 0
+        if e['status'] == 'stopped':
+            return self.fail(out, f'{i} is stopped already')
+        with self.lock:
+            e['ending'] = 'stopped'
+        self.terminate(e)      # kernel rules 3, 30: it ended and what it left is taken away before we answer
+        with self.lock:
+            e['status'] = 'stopped'
         self.save()
         return 0
 
@@ -225,7 +222,7 @@ class KernelCalls:
                 os.unlink(path)
             except OSError:
                 pass
-            if kill and e['status'] != 'stopped':
+            if kill:
                 rc, msg = self.stop_added(e)
         else:
             e['ending'] = 'stopped'

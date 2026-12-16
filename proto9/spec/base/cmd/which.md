@@ -1,4 +1,4 @@
-This file covers "explain only" split off from the branch "the aos command" of the base spec: `aos which` says which metatable an operation would run, and runs nothing.
+This file covers "explain only" split off from the branch "the aos command" of the base spec: `aos which` says which metatable an operation would run, and runs nothing; details at the end of the file.
 
 # base: the aos command explaining without executing
 
@@ -24,3 +24,17 @@ Explains only, runs nothing: it runs no metatable and sends no request.
 ### --any: does this folder have one
 
 `aos which --any <folder>`: returns 0 if this folder has a metatable for any of the seven operations (one the meta points to also counts), otherwise 1. Prints nothing.
+
+## Details
+
+### Explain by operation word
+
+The line printed for each path:
+
+- With a metatable: `<operation> <path>: <absolute path of the metatable file>`. When X's meta points to it (see "File names and lookup" in main of base), add ` (mapping in <absolute path of the meta>)` at the end of the line.
+- Without: `<operation> <path>: default (<default command>)`.
+
+### -a: list the places tried
+
+- One `<place> <yes|no>` per line. yes means the place counts (see "What counts" in the details of main of base); no means it is not there or does not count. The first yes in order is the one that would run.
+- The place the meta points to comes first. The end of the line is the same as in "Explain by operation word".

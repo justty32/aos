@@ -34,9 +34,41 @@ def json_file(p):
     return json.loads(b.decode('utf-8'))
 
 
+HOME = '$AOS_HOME/'
+
+
+def home_path(v, env=None):
+    """A path written in a file (.aosm "meta", meta "mapping"; aos-spec/base ".aosm 'meta'"): one starting with
+    $AOS_HOME/ gets that part replaced by AOS_HOME's value. -> the path, or None: AOS_HOME is not in env."""
+    if not v.startswith(HOME):
+        return v
+    h = (os.environ if env is None else env).get('AOS_HOME')
+    return os.path.join(h, v[len(HOME):]) if h else None
+
+
+def aosm_meta(m, d, env=None):
+    """X's own meta from a .aosm read as the JSON object m, for the folder d (aos-spec/base ".aosm 'meta'"): the string
+    form, or the object form's "." entry (the string is short for it). -> (path, why): path None and why '' when it
+    points nowhere (no "meta", or an object with no "."): the caller's default; why set when it is written wrong."""
+    v = m.get('meta')
+    if v is None and 'meta' not in m:
+        return None, ''
+    if isinstance(v, dict):
+        if '.' not in v:
+            return None, ''
+        v = v['.']
+    if not isinstance(v, str) or not v:
+        return None, '"meta" is not a path to a meta file'
+    h = home_path(v, env)
+    if h is None:
+        return None, '"meta" starts with $AOS_HOME/ but AOS_HOME is not set'
+    return os.path.normpath(os.path.join(d, h)), ''
+
+
 def meta_of(d):
-    """The path of d's meta (ext-common rule 5's way): d/meta.json unless d/.aosm has a "meta" string; None when the
-    .aosm's "meta" is written wrong (one warning). A .aosm that is not a regular JSON object: one warning, d/meta.json."""
+    """The path of d's meta (ext-common rule 5's way): d/meta.json unless d/.aosm's "meta" points elsewhere (aosm_meta);
+    None when the .aosm's "meta" is written wrong (one warning). A .aosm that is not a regular JSON object: one warning,
+    d/meta.json."""
     dflt = os.path.join(d, 'meta.json')
     a = os.path.join(d, '.aosm')
     if not os.path.exists(a):
@@ -52,19 +84,17 @@ def meta_of(d):
     if not isinstance(m, dict):
         _warn('%s: not a JSON object; using %s' % (a, dflt))
         return dflt
-    rel = m.get('meta')
-    if rel is None and 'meta' not in m or isinstance(rel, dict):
-        return dflt
-    if not isinstance(rel, str) or not rel:
-        _warn('%s: "meta" is not a path to a meta file; no mapping for %s' % (a, d))
+    p, why = aosm_meta(m, d)
+    if why:
+        _warn('%s: %s; no mapping for %s' % (a, why, d))
         return None
-    return os.path.normpath(os.path.join(d, rel))
+    return p or dflt
 
 
 def meta_map(d):
     """({key: path} for the keys of KEYS that d's meta "mapping" points at, the meta's absolute path). A meta not there,
     not a regular file, not a JSON object, or with no "mapping": nothing, said nothing. Values count from d (joined to d
-    as given; absolute ones as they are)."""
+    as given; absolute ones as they are; $AOS_HOME/ as in home_path)."""
     if not os.path.isdir(d):
         return {}, None
     p = meta_of(d)
@@ -89,8 +119,12 @@ def meta_map(d):
         if not isinstance(v, str) or not v:
             _warn('%s: "mapping" "%s" is not a path; ignored' % (p, k))
             continue
-        f = os.path.join(d, v)
-        out[k] = f if '..' in v.split('/') else os.path.normpath(f)
+        h = home_path(v)
+        if h is None:
+            _warn('%s: "mapping" "%s" starts with $AOS_HOME/ but AOS_HOME is not set; ignored' % (p, k))
+            continue
+        f = os.path.join(d, h)
+        out[k] = f if '..' in h.split('/') else os.path.normpath(f)
     return out, p
 
 

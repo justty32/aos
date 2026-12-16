@@ -10,6 +10,7 @@
 import errno, json, os, threading
 
 import aoslib as L
+from aosmt import aosm_meta
 
 USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '
          'rm takes one off now and registers that)')
@@ -20,12 +21,12 @@ DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aos
 
 def read_ext(d, level):
     """One level's list from a source folder (d: the folder of that level, e.g. S or S/agent; "What to write in the source folder" in aos-spec/base/ext): (the
-    names as written, dropping repeats; warnings). Its meta is d/meta.json unless d/.aosm has a "meta" string: then
-    that (from d; absolute as it is). No .aosm, no "meta" in it, or a "meta" object (an interface's, keyed by domain; it
-    has no key for ext) is not written: d/meta.json. A .aosm not read as a JSON object: one warning, then d/meta.json.
-    A "meta" that is no path (empty, a number, null, ...): one warning, none. The meta not there, or no "ext" in it, is
-    none and says nothing (a "meta" pointing at a file not there does not fall back to d/meta.json); a meta or a list
-    written wrong is none too, with one warning."""
+    names as written, dropping repeats; warnings). Its meta is d/meta.json unless d/.aosm's "meta" points elsewhere: a
+    string, or an object's "." entry (aosmt.aosm_meta: from d, absolute as it is, $AOS_HOME/ replaced). No .aosm, no
+    "meta" in it, or an object with no "." is not written: d/meta.json. A .aosm not read as a JSON object: one warning,
+    then d/meta.json. A "meta" written wrong (empty, a number, null, $AOS_HOME/ with AOS_HOME unset, ...): one warning,
+    none. The meta not there, or no "ext" in it, is none and says nothing (a "meta" pointing at a file not there does
+    not fall back to d/meta.json); a meta or a list written wrong is none too, with one warning."""
     ws = []
     a = os.path.join(d, '.aosm')
     try:
@@ -37,12 +38,10 @@ def read_ext(d, level):
         m, ws = {}, [f'{a}: cannot read it as JSON ({e}); taking the {level} ext list from {DEFAULT}']
     if not isinstance(m, dict):
         m, ws = {}, [f'{a}: not a JSON object; taking the {level} ext list from {DEFAULT}']
-    rel = m.get('meta', DEFAULT)
-    if isinstance(rel, dict):
-        rel = DEFAULT
-    if not isinstance(rel, str) or not rel:
-        return [], [f'{a}: "meta" is not a path to a meta file; nothing in the {level} ext list']
-    p = os.path.normpath(rel if os.path.isabs(rel) else os.path.join(d, rel))
+    p, why = aosm_meta(m, d)
+    if why:
+        return [], [f'{a}: {why}; nothing in the {level} ext list']
+    p = p or os.path.join(d, DEFAULT)
     if not os.path.isfile(p):
         return [], ws
     try:
@@ -114,8 +113,7 @@ def first_doc(names):
 
 def enlist(doc, names):
     """Register `names` (what it carries now) in doc, in place: "ext" = names; one new to it goes into "ext-added" (out
-    of "ext-deleted"), one gone into "ext-deleted", so the four keys agree."""
-    old = carried(doc)
+    of "ext-deleted"), one gone into "ext-deleted", so the four keys agree (after a hand edit of "ext" too)."""
     doc['ext'] = list(names)
     had = names_of(doc.get('ext-original')) + names_of(doc.get('ext-added'))
     for n in names:
@@ -123,8 +121,8 @@ def enlist(doc, names):
             doc['ext-deleted'] = [x for x in names_of(doc['ext-deleted']) if x != n]
         if n not in had:
             doc['ext-added'] = names_of(doc.get('ext-added')) + [n]
-    for n in old:
-        if n not in names and n in had and n not in names_of(doc.get('ext-deleted')):
+    for n in had:       # a name taken out of "ext" by hand while stopped counts as gone too
+        if n not in names and n not in names_of(doc.get('ext-deleted')):
             doc['ext-deleted'] = names_of(doc.get('ext-deleted')) + [n]
 
 

@@ -37,7 +37,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 
 - Errors and notes that `aos` prints itself are always in English, on one line starting with `aos: `, on stderr.
 - Output from the program being run and the reply to a request go to stdout as usual.
-- Usage has one subcommand per line: on stdout for `aos -h` and `aos help`, on stderr for a usage error.
+- Usage has one subcommand per line: on stdout for `aos -h` and `aos help`, on stderr when the subcommand is missing or unknown.
 
 | Exit code | When |
 |---|---|

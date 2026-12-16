@@ -15,11 +15,11 @@
 | 組 | 名字 | 是什麼 |
 |---|---|---|
 | 主線 | [main.md](main.md) | 這條支線最先要讀的：子指令與印的字、照七個基礎操作轉派 |
-| 細項 | [main-detail.md](main-detail.md) | main.md、req.md、help.md、which.md 與 shell.md 幾條的邊角，多半是印的那幾行英文 |
+| 細項 | [main-detail.md](main-detail.md) | main.md、req.md、help.md 與 shell.md 幾條的邊角，多半是印的那幾行英文 |
 | 支線 | [req.md](req.md) | 切出來的代發請求：`aos req`；先看再選的 `aos call` |
 | 支線 | [help.md](help.md) | 切出來的說出能叫什麼：`aos help` 看 X 一次，收請求的那邊與被跑的那邊都問，分組印出能叫什麼 |
 | 支線 | [cost.md](cost.md) | 切出來的說出要花多少：`aos cost` 去讀 X 在 `.cost` 裡宣稱的，印出來，不叫 X；細項在檔尾 |
-| 支線 | [which.md](which.md) | 切出來的只解釋不執行：`aos which` 說出一個操作會跑哪個 metatable，什麼都不跑 |
+| 支線 | [which.md](which.md) | 切出來的只解釋不執行：`aos which` 說出一個操作會跑哪個 metatable，什麼都不跑；細項在檔尾 |
 | 支線 | [shell.md](shell.md) | 切出來的特殊模式：只打 `aos` 進的子 zsh |
 
 會跑的：沒有；實作在夾外，是 `proto9/aos/` 的 aos 指令。

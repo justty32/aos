@@ -36,7 +36,7 @@ Whoever performs these seven operations uses the same lookup rules.
 
 - File name = prefix + operation name. The operation names are those seven; read also accepts `ls`, and within one prefix `ls` is tried before `read`.
 - Before looking at prefixes, check whether X's meta (see "The meta key in .aosm") points this name somewhere.
-  - `"mapping"` in the meta is a JSON object: each key is a name under X, and its value is that name's actual location. Values are relative to X, not to the folder containing the meta; absolute paths are used as they are.
+  - `"mapping"` in the meta is a JSON object: each key is a name under X, and its value is that name's actual location. Values are relative to X, not to the folder containing the meta; absolute paths are used as they are; a value starting with `$AOS_HOME/` has that part replaced by the value of `AOS_HOME`.
 - The prefixes come from the environment variable `AOS_MTPP`: a list of prefixes separated by `:`, tried in order. The default `.` is always tried once more, last.
 - Only when none of these exists is "Default behavior" used.
 
