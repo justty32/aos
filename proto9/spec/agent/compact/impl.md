@@ -14,7 +14,7 @@ Two notify hooks ship in `$AOS_HOME/lib/agent-1207/builtin/`. Neither is registe
 
 - Event: `llm`. When the call's usage `ctx` (`in` when there is no `ctx`) is over the line, it calls `X agent compact`.
 - The line is the number in `X/agent/compact_at` (one line); 100000 when there is none.
-- It leaves alone the summary's own call, a call with no usage, an agent on `eca-llm --fresh` or `litellm --fresh`, and an eca on claude that carries the compact item (see "Automatic compacting is the CLI's" in aos-spec/agent/eca/claude).
+- It leaves alone the summary's own call, a call with no usage, an agent on an llm run with `--fresh` (`eca-llm`, and the three direct programs in the implementation file of aos-spec/llm), and an eca on claude that carries the compact item (see "Automatic compacting is the CLI's" in aos-spec/agent/eca/claude).
 - Right after a compact it waits until 12 entries follow the summary, unless the usage is over 1.5 times the line.
 
 ### compact_idle

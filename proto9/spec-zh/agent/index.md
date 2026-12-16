@@ -16,10 +16,10 @@
 | 支線 | [park.md](park.md) | 擱著與重跑：`"round"`、llm 回 3 時擱著、擱著的輪 |
 | 支線 | [from.md](from.md) | 發話者 `--from` |
 | 支線 | [tokens.md](tokens.md) | 用量：usage、`agent tokens`、`llm` 事件；細項在檔尾 |
-| 支線 | [image.md](image.md) | 給圖：`--image`、`"media"`、存與清、llm 不收圖 |
 | 支線 | [timeout.md](timeout.md) | llm 的上限：問模型一次最多多久、逾時殺掉、再送時的提醒；細項在檔尾 |
 | 支線 | [ext.md](ext.md) | 接上 ext：兩級 `ext`，哪些拿得掉 |
 | 支線 | [source.md](source.md) | 原始碼：起成一隻、唯讀查預設、`S/agent/` 的擺法、一次性的 `agent ask`；細項在檔尾 |
+| 子領域 | [image/](image/readme.md) | 擴充 image：帶了才收圖，`--image`、`"media"`、存與清、llm 不收圖、模型回的圖 |
 | 子領域 | [goal/](goal/readme.md) | 擴充 goal：給它一個目標，它停下來時就提醒它 |
 | 子領域 | [compact/](compact/readme.md) | 擴充 compact：對話太長時把前面一大段換成一則摘要 |
 | 子領域 | [tools-call/](tools-call/readme.md) | 擴充 tools-call：外面的人經 agent 叫它的一支工具 |

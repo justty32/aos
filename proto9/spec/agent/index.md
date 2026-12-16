@@ -16,10 +16,10 @@ This file lists the contents of the agent spec folder.
 | Branch | [park.md](park.md) | Parking and rerunning: `"round"`, parking when the llm returns 3, parked rounds |
 | Branch | [from.md](from.md) | Speaker `--from` |
 | Branch | [tokens.md](tokens.md) | Usage: usage, `agent tokens`, the `llm` event; details at the end |
-| Branch | [image.md](image.md) | Images: `--image`, `"media"`, storage and deletion, llms that take no images |
 | Branch | [timeout.md](timeout.md) | The llm time limit: maximum model call duration, killing on timeout, reminders when sent again; details at the end |
 | Branch | [ext.md](ext.md) | Hooking up ext: two levels of `ext`, which domains can be removed |
 | Branch | [source.md](source.md) | Source: starting as an agent, read-only defaults, `S/agent/` layout, one-shot `agent ask`; details at the end |
+| Subdomain | [image/](image/readme.md) | The image extension: take images only when carried; `--image`, `"media"`, storage and deletion, llms that take no images, images returned by the model |
 | Subdomain | [goal/](goal/readme.md) | The goal extension: give an agent a goal and remind it when it stops |
 | Subdomain | [compact/](compact/readme.md) | The compact extension: replace a large earlier part of a long conversation with one summary |
 | Subdomain | [tools-call/](tools-call/readme.md) | The tools-call extension: call a tool from outside through the agent |

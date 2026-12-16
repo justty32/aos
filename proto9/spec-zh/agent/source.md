@@ -73,5 +73,8 @@ agent 沒有自己的 cwd，cwd 只有 kernel 與 proc 有（kernel 的 `exec --
 
 - 路徑可以是相對路徑，從那個檔所在的夾算。
 - 「帶 $ 的字」裡會換的字照原樣留著，不接那個夾；起成的那隻每次問模型才換。
+- 例：`$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model smart-good`。這一份定義不寫死是哪一隻 llm kernel：起成一隻時用 `exec --env AOS_LLM_KERNEL=<根基>` 給（見 aos規範/llm/kernel 細項的「llm call 問一次模型」）。
+- 起成一隻時那一行叫不起來（見 aos規範/base/req 的「叫不起來與跑了失敗」，含切不成字，例如引號沒關）：照樣起成一隻，status 警告一行，用英文寫為什麼。
+- 之後每次問模型，沒問成的原因寫同一個為什麼，不寫成沒設 llm。修好了（給了缺的 env 再起，或 `llm set` 換一行）就照常問。
 
 `S/agent/tools/`、`S/agent/hooks/` 裡的一個就是一個 target，不帶 argv。

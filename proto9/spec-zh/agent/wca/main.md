@@ -12,7 +12,7 @@ wca 的 llm（`X agent llm` 印的那個）是一支 webchat 轉接（webchat-ll
 
 - `X agent llm` 印的是：轉接的路徑、W 的絕對路徑、帶的參數（`--model`、`--effort`、`-t`、`--keep`）。換 W、換模型、換思考程度，就是 `X agent llm set` 同一支轉接換參數（見 aos規範/agent 的「llm」）。
 - 轉接是一支程式（agent 跑它，exec），它直接對 W 發請求，不經 llm kernel。往頁面送話的排隊由 W 管；要擋誰能用，hook 掛在 W。
-- 轉接不收圖（webchat 介面是純文字）：stdin 的 history 裡有帶 `"media"` 的一則，就照 aos規範/llm 的「不准偷偷丟掉圖」不送，回返回碼 5（再試也沒用），不回 6（不觸發強制壓）。
+- 轉接不收圖（webchat 介面是純文字）：stdin 的 history 裡有帶 `"media"` 的一則，就照 aos規範/llm 的「不准偷偷丟掉圖」不送，回返回碼 5（再試也沒用），不回 6（不觸發強制壓）。wca 用不著擴充 image（見 aos規範/agent/image）：沒帶時圖在門口就退回。
 
 ### 模型與思考程度
 

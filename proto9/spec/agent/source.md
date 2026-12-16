@@ -73,5 +73,8 @@ The line in `S/agent/llm`:
 
 - The path may be relative, counted from the folder holding that file.
 - A replaced word per "Words with $" is kept as written and not joined to that folder; the agent started from S replaces it at each model call.
+- Example: `$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model smart-good`. This definition does not fix which llm kernel: give it when starting the agent with `exec --env AOS_LLM_KERNEL=<endpoint>` (see "llm call asks the model once" in the details of aos-spec/llm/kernel).
+- If the line cannot be called when the agent starts (see "Cannot be called, and ran and failed" in aos-spec/base/req; this includes a line that cannot be split into words, for example an unclosed quote), still start the agent and write one warning line to status, stating why in English.
+- Each later model call then fails with that same reason, not with "no llm set". Once fixed (the missing env given at a new start, or another line set with `llm set`), calls proceed as usual.
 
 Each entry in `S/agent/tools/` and `S/agent/hooks/` is one target, without argv.

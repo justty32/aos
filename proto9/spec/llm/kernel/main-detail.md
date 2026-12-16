@@ -16,6 +16,15 @@ A stale `L/llm/status` left after a forced kill such as SIGKILL is not handled. 
 - When another llm is behind a name, that program and its arguments are written per "Programs to run later" in aos-spec/base/req; in a list file they follow "Written in a file" there, and a replaced word is not joined to that folder.
 - Skip entries that violate this spec (for example key-file permissions or preset names) and write one line to L's log. Still start L.
 
+## llm models
+
+- Join several kinds taken or returned with `,`.
+- In `-j`, `"media"` and `"media_out"` are empty arrays when there are no kinds; the keys are still present. Example:
+
+```
+{"name": "smart-and-can-see-image", "media": ["image"], "media_out": [], "about": "strong, takes pictures"}
+```
+
 ## llm call asks the model once
 
 If the caller must record its llm as a program, record this request-sending program:
@@ -30,6 +39,16 @@ Without a preset:
 $AOS_HOME/bin/aos req /abs/L llm call --model <name> [flags...]
 ```
 
+L's endpoint may be written as the replaced word `$AOS_LLM_KERNEL` (see "Words with $" in aos-spec/base/req), so the same line works in different trees:
+
+```
+$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model <name>
+```
+
+- `AOS_LLM_KERNEL`: the endpoint of the llm kernel to use, an absolute path. It is in the env of the side that runs this line.
+- When that side is a proc, give it at start: `exec --env AOS_LLM_KERNEL=<endpoint>` (see "exec --env" in aos-spec/proc/kernel). If it is in the env of the kernel above, everything that kernel starts carries it.
+- If it is absent from the env, empty, or not an absolute path, the line cannot be called (see "Cannot be called, and ran and failed" in aos-spec/base/req). The side that runs the line checks this when it replaces the word, without waiting for the request-sending program to connect.
+
 ## llm call flags
 
 Check flag support after combining preset flags and call flags.
@@ -39,9 +58,15 @@ Check flag support after combining preset flags and call flags.
 - The name has at most 256 characters and no spaces or TABs. It may be a word or the caller's endpoint.
 - Nobody adds `--from` for a caller using a recorded program; include it in the recorded line.
 
+## Images in llm call
+
+- When L is confined in a namespace (see aos-spec/proc/ns), L must be able to read the folder where the caller puts images; otherwise the file counts as unreadable. Likewise, a caller confined in a namespace must be able to read images written behind L.
+- A model's record of returning images is only for `llm models`: L always passes back images returned from behind, per "Do not drop returned images silently" in aos-spec/llm, and does not block them by that record.
+- For a model recorded as returning images but not taking them, an assistant message with images in history is still not sent, as for any model not recorded as accepting images.
+
 ## llm call exit codes
 
-Reasons for 1: a called endpoint failed, the upstream reported "too fast", or L is stopping.
+Reasons for 1: a called endpoint failed (a non-zero code other than 2 and 3 that the implementation does not preserve), the upstream reported "too fast", or L is stopping.
 
 Reasons for 2:
 
@@ -51,6 +76,7 @@ Reasons for 2:
 - Unknown or unsupported flag.
 - History has images, but the model is not recorded as accepting images.
 - stdin is not a JSON object.
+- A called endpoint returned 2: it says the call is wrong, for example a flag passed to it that it does not know.
 
 ## stdout on non-zero
 

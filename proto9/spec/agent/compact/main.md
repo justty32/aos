@@ -4,7 +4,7 @@ This file contains main of the compact extension: the four parts of being an ext
 
 ← [compact](readme.md)
 
-`ext` and the meta of the source folder: see aos-spec/base/ext. How times are written: see "Format" in the log of aos-spec/proc. timer: see aos-spec/agent/timer. ctl pause, ctl resume, the reply on ctl stop, history summarize, llm, a failed llm call, parking, `"round"`, `"media"`, `before_llm`, `llm_failed`, `parked`, the `llm` event, emit, usage, "Carry on from the instance", and the llm time limit: see aos-spec/agent. Below, X is the endpoint of an agent.
+`ext` and the meta of the source folder: see aos-spec/base/ext. How times are written: see "Format" in the log of aos-spec/proc. timer: see aos-spec/agent/timer. ctl pause, ctl resume, the reply on ctl stop, history summarize, llm, a failed llm call, parking, `"round"`, `before_llm`, `llm_failed`, `parked`, the `llm` event, emit, usage, "Carry on from the instance", and the llm time limit: see aos-spec/agent. `"media"`: see aos-spec/agent/image. Below, X is the endpoint of an agent.
 
 ## As an extension
 
@@ -58,6 +58,7 @@ Ask the agent's own llm once (the one printed by `X agent llm`, with arguments r
 
 - Include no `"round"` (this is not a round) or extra marker: to the llm, this is an ordinary call. Do not put the final request entry in history.
 - Send the replacement range unchanged, including `"media"` in entries with images. If the llm takes no images, treat it as a failed llm call under "compact fails" and leave history unchanged.
+- A reply carrying `"media"` (the model returned images while writing the summary) is like a reply containing calls: it counts as "compact fails", and the images are not taken in.
 - Use the normal model-call path: send `before_llm` (which a `-b` hook can block) and `llm_failed`, with the extra key `"compact": true` in event JSON.
 - Use the same llm time limit: on timeout, kill the call per agent's llm limit, write the log line, and send `llm_failed` with `"timeout"`. This counts as "compact fails".
 
@@ -78,7 +79,7 @@ A `ctl pause` from someone else during compact cannot be distinguished (pause do
 
 ### compact fails
 
-If no llm is set, the llm call fails (any non-zero code, including 3), `before_llm` blocks it, the summary is empty, the reply contains calls, or history changed, leave history entirely unchanged. Return exit code 1 with the reason in English on stdout. Continue the earlier work per "compact resumes". For edge cases, see details.
+If no llm is set, the llm call fails (any non-zero code, including 3), `before_llm` blocks it, the summary is empty, the reply contains calls or images, or history changed, leave history entirely unchanged. Return exit code 1 with the reason in English on stdout. Continue the earlier work per "compact resumes". For edge cases, see details.
 
 ## Events and usage
 

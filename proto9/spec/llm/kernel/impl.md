@@ -1,4 +1,4 @@
-This file records the standard llm kernel's implementation choices: limits, readings, when limits are checked, presets with model lists, and forwarding exit code 5; details are at the end.
+This file records the standard llm kernel's implementation choices: how the model list is recorded, the three agreed model names, limits, readings, when limits are checked, presets with model lists, and forwarding exit code 5; details are at the end.
 
 # kernel: implementation
 
@@ -7,6 +7,34 @@ This file records the standard llm kernel's implementation choices: limits, read
 Nothing here is required by the spec. Another llm kernel may choose differently or have no limits (see aos-spec/impl/std).
 
 Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit", "A broken table lets nothing through": see aos-spec/impl/std/limit. `llm call`, preset, `--model`, `--from`, the queue, `llm presets`, "llm call exit codes": see main; the ledger: see the branch tokens; `before_call`: see the branch hook. Below, L is the endpoint of the standard llm kernel.
+
+## Model list
+
+The standard llm kernel's list is in `llm/conf.json` in its source folder, read once at start: a change counts only after a restart. One entry per model:
+
+| Key | What it is |
+|---|---|
+| `"name"`, `"about"` | The model name, and the one sentence `llm models` prints |
+| `"media": ["image"]` | It takes images; absent means no |
+| `"media_out": ["image"]` | It returns images; absent means no. Separate from `"media"`: a model that returns images but takes none can be recorded |
+| `"openai": {"url", "model"}` | L calls the upstream itself: the whole endpoint URL and the upstream's real name. This way returns no images |
+| `"llm": [program, arguments...]` | Another llm is behind the name; a model that returns images uses `openai-image-gen` from the implementation file of aos-spec/llm |
+| `"flags"`, `"efforts"` | The flags and thinking levels this model accepts |
+| `"key_file"`, `"key_env"`, `"key_to_env"` | The file or environment variable the key is read from; the environment variable that passes it to another llm |
+| `"timeout"` | Maximum seconds to wait for what is behind |
+
+## Model names
+
+The shipped fsm source folders write only capability names; which llm kernel is given with `$AOS_LLM_KERNEL` (see "llm call asks the model once" in [main-detail.md](main-detail.md)). An L meant for them records these three names; L may choose any other names:
+
+| Name | Must be able to | Source folder using it |
+|---|---|---|
+| `smart-good` | Text only | `$AOS_HOME/src/fsm-text` |
+| `smart-and-can-see-image` | Take images | `$AOS_HOME/src/fsm-image` |
+| `smart-and-can-draw-image` | Take and return images | `$AOS_HOME/src/fsm-image-gen` |
+
+- The shipped llm kernel source folder does not carry these three names: real names, URLs, and keys differ per machine and stay out of `$AOS_HOME` (see "No keys or machine settings" in aos-spec/base/home).
+- Naming advice: lowercase English and `-`; state how strong first, then what it can do; no vendor, model number, or version.
 
 ## llm limit
 
@@ -46,7 +74,7 @@ A preset may list several models in order. Use the first model not blocked by a 
 
 If what is behind a model name returns 5 (for example another llm kernel blocking the call), pass back 5 and its stdout unchanged. Add no line from L.
 
-"llm call exit codes" in main passes through only 3 and maps other non-zero codes to 1. The standard llm kernel also preserves 5, so a call blocked by an upper kernel is not mistaken for a retryable failure.
+"llm call exit codes" in main passes through only 3 and 2 and maps other non-zero codes to 1. The standard llm kernel also preserves 5, so a call blocked by an upper kernel is not mistaken for a retryable failure.
 
 ## Details
 

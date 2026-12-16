@@ -12,7 +12,7 @@ wca's llm (the one `X agent llm` prints) is a webchat adapter (webchat-llm). It 
 
 - `X agent llm` prints the adapter's path, W's absolute path, and the arguments (`--model`, `--effort`, `-t`, `--keep`). To change W, the model, or the effort, use `X agent llm set` with the same adapter and different arguments (see "llm" in aos-spec/agent).
 - The adapter is a program (the agent runs it with exec). It sends requests directly to W, not through the llm kernel. W manages the queue for sending to the page; to restrict who can use it, register hooks on W.
-- The adapter accepts no images (the webchat interface is plain text). If any message in stdin's history carries `"media"`, send nothing per "Do not drop images silently" in aos-spec/llm and return exit code 5 (retrying will not help), not 6 (do not trigger forced compacting).
+- The adapter accepts no images (the webchat interface is plain text). If any message in stdin's history carries `"media"`, send nothing per "Do not drop images silently" in aos-spec/llm and return exit code 5 (retrying will not help), not 6 (do not trigger forced compacting). A wca has no use for the image extension (see aos-spec/agent/image); without it, images are refused at the door.
 
 ### Model and effort
 

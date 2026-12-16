@@ -6,7 +6,7 @@ This file is the aos agent spec: how a running agent converses, is controlled, a
 
 The agent domain name is `agent`. A running agent is a proc and accepts `X agent …` requests: `say`, `ask`, `listen`, `chat` to send messages and get answers; `ctl`, `status` to control it and see its state; `history`, `system` to see and change the conversation; `llm`, `tools` to set the model and tools. When a kernel starts it again, it carries on from the instance.
 
-The branches cover hooks and events, parking, the speaker, usage, images, the llm time limit, ext, and source. The agent's own extensions, timer, and mail are subdomains; each is a separate spec. So are eca (a CLI screen as the llm) and wca (a web chat as the llm).
+The branches cover hooks and events, parking, the speaker, usage, the llm time limit, ext, and source. An agent by itself is text only: taking images is the image extension, and only an agent carrying it takes images. The agent's own extensions, timer, and mail are subdomains; each is a separate spec. So are eca (a CLI screen as the llm) and wca (a web chat as the llm).
 
 Read this if you build an agent, talk to one, or change its settings.
 

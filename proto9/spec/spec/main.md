@@ -18,7 +18,7 @@ Write them in this order and read them in this order:
 |---|---|
 | Intro | A few sentences: what this is and who it is for. Why it exists goes in "Why" |
 | Main | What the spec cannot stand without: the main idea and its few rules |
-| Branches | What main still stands without, and what you need not read unless you get there, for example an agent's maps, hooks and events |
+| Branches | What main still stands without, and what you need not read unless you get there, for example the llm interface's images, an agent's hooks and events |
 | Details | What does not change a rule's meaning and only fills it in so it can be followed, for example formats, flags, exit codes, limits, what happens on error, full sets of examples |
 
 - Decide by what the text does in this spec, not by what kind of thing it is. For two texts about flags, the one main still stands without is a branch; the one that only fills in a rule so it can be followed is a detail.

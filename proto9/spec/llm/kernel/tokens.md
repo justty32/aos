@@ -15,7 +15,7 @@ An `llm call` reply may carry `"usage": {"in": N, "out": N}`: input and output t
 
 ## Ledger
 
-Whenever an `llm call` ends (answered, unanswered, or disconnected by the caller), append one JSON line to `L/llm/ledger/<date>`. Do not record invalid calls (exit code 2). Use UTC dates in `YYYY-MM-DD` format, one file per day.
+Whenever an `llm call` ends (answered, unanswered, or disconnected by the caller), append one JSON line to `L/llm/ledger/<date>`. Do not record calls L itself finds wrong (exit code 2); record a call that was sent and got 2 from behind. Use UTC dates in `YYYY-MM-DD` format, one file per day.
 
 ```
 {"t": time, "from": given name, "preset": preset name or null, "model": model name, "in": N, "out": N, "sec": seconds taken, "rc": exit code}

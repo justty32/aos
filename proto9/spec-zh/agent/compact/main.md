@@ -4,7 +4,7 @@
 
 ← [compact](readme.md)
 
-`ext`、原始碼夾的 meta 見 aos規範/base/ext；時間的寫法見 aos規範/proc 的 log「格式」；timer 見 aos規範/agent/timer。ctl pause、ctl resume、ctl stop 時的回覆、history summarize、llm、沒問成、擱著、`"round"`、`"media"`、`before_llm`、`llm_failed`、`parked`、`llm` 事件、emit、用量、「接著本體裡的東西」、llm 的上限見 aos規範/agent。下面的 X 是一隻 agent 的根基。
+`ext`、原始碼夾的 meta 見 aos規範/base/ext；時間的寫法見 aos規範/proc 的 log「格式」；timer 見 aos規範/agent/timer。ctl pause、ctl resume、ctl stop 時的回覆、history summarize、llm、沒問成、擱著、`"round"`、`before_llm`、`llm_failed`、`parked`、`llm` 事件、emit、用量、「接著本體裡的東西」、llm 的上限見 aos規範/agent；`"media"` 見 aos規範/agent/image。下面的 X 是一隻 agent 的根基。
 
 ## 當擴充
 
@@ -58,6 +58,7 @@
 
 - 不帶 `"round"`（這不是一輪），也不另加記號：llm 看到的就是一次普通的呼叫。最後那則請求不進 history。
 - 要換掉的那一段照原樣送，帶圖的則照樣帶 `"media"`。llm 不收圖，就是「compact 失敗」的沒問成，history 不改。
+- 回覆帶了 `"media"`（寫摘要時模型回了圖）：同回覆帶了 calls，算「compact 失敗」；圖不收。
 - 跟它平常問模型走同一條路：照樣發 `before_llm`（`-b` 擋得下）、`llm_failed`，事件 JSON 多帶 `"compact": true`。
 - 用同一個 llm 的上限：逾時照 agent 的 llm 上限殺掉、寫 log、發 `llm_failed` 帶 `"timeout"`，算「compact 失敗」。
 
@@ -78,7 +79,7 @@
 
 ### compact 失敗
 
-沒設 llm、沒問成（llm 回非 0 都算，3 也是）、被 `before_llm` 擋下、摘要是空的、回覆帶了 calls、history 被改了：history 一個字不改；返回碼 1，原因在 stdout（英文）；照「compact 接著做」接著做原本的事。邊角見細項。
+沒設 llm、沒問成（llm 回非 0 都算，3 也是）、被 `before_llm` 擋下、摘要是空的、回覆帶了 calls 或圖、history 被改了：history 一個字不改；返回碼 1，原因在 stdout（英文）；照「compact 接著做」接著做原本的事。邊角見細項。
 
 ## 事件與用量
 

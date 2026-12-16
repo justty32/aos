@@ -1,4 +1,4 @@
-This file is the main block of the llm interface: the llm, the caller, stdin, stdout, exit codes, and extra input and reply keys.
+This file is the main block of the llm interface: the llm, the caller, `--model` in argv, stdin, stdout, exit codes, and extra input and reply keys.
 
 # llm: main
 
@@ -18,6 +18,22 @@ An llm is a model: something that takes stdin and returns stdout and an exit cod
 
 This spec covers only communication between the caller and llm. The caller's own spec defines what it does with the reply and exit code.
 
+## argv: which model
+
+A call may carry `--model <name>`: the model to use this time. A name cannot start with `-` or contain spaces or TABs.
+
+The llm defines what a name refers to:
+
+- An llm that calls an upstream directly: the upstream's real name. The caller knows which one it wants.
+- An llm with its own model list: a name it chose for that list, for example `smart-good`, which states only a capability. Real names stay on its side; it lists its names and what each can do.
+
+A wrong name must never go unnoticed:
+
+- If the llm does not know the name, or requires a name and gets none, the call is wrong: return a non-zero exit code (not 3) and explain in English on stdout. If the llm can list the names it knows, also say how.
+- An llm with a single model need not require a name. If one is given, it must be that model's own name; the llm cannot ignore it.
+
+This is the only argv this spec defines. Each llm defines its other argv (for example a URL, a key, or sampling); they are not part of this spec. When the llm is recorded as a program, `--model <name>` is written in the recorded string of words.
+
 ## stdin
 
 ```
@@ -28,11 +44,13 @@ A message is `{"role": "user|assistant|tool", "text": "..."}`:
 
 - An assistant message may also carry `"calls": [{"id", "name", "args"}]`.
 - A tool message must carry `"id"`: the call it answers.
-- A user message may also carry `"media"`: its attached images (see the branch [media.md](media.md)).
+- A message may also carry `"media"`, its attached images: for a user message see the branch [media.md](media.md), for an assistant message see the branch [image-gen.md](image-gen.md).
 
 ## stdout
 
 One reply `{"text": "...", "calls": [...]}`. A reply without `calls` is the final answer.
+
+One call returns one complete reply; there is no streaming.
 
 ## Exit code
 
@@ -44,10 +62,14 @@ One reply `{"text": "...", "calls": [...]}`. A reply without `calls` is the fina
 
 stdin, including history messages, may carry other keys, for example `"round"`, `"ids"`, and `"from"` added by an agent. The llm ignores keys it does not use.
 
-`"media"` cannot be ignored merely because it is unused; see the branch [media.md](media.md).
+`"media"` cannot be ignored merely because it is unused. If an llm that takes no images finds a history message carrying it (with a non-empty list), it sends no part of the call: return a non-zero exit code (not 3), with stdout stating in English which message (counting from 1) and that this llm takes only text.
+
+- Check the whole history as received, before the llm trims any message.
+- This also applies to copies of the message in caller-added fields, for example `"media"` in an agent's `"round"` item.
+- An llm that takes images follows the branch [media.md](media.md).
 
 ## The reply may carry other keys
 
 The llm's reply on stdout may carry other keys, for example `"usage": {"in": N, "out": N}`.
 
-The reply does not carry `"media"`: models do not return images.
+`"media"` holds images returned by the model; see the branch [image-gen.md](image-gen.md). An llm that returns no images omits this key.

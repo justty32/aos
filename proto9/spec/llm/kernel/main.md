@@ -1,4 +1,4 @@
-This file is the main block of the llm kernel spec: its role, model list, presets, model calls, queue, stopping, and exit codes.
+This file is the main block of the llm kernel spec: its role, model list (names, `llm models`), presets, model calls, queue, stopping, and exit codes.
 
 # kernel: main
 
@@ -43,17 +43,28 @@ Follow the log of aos-spec/proc. Lines L writes are `<time> llm: …`, with no c
 
 ### Model list
 
-L knows only recorded models. Each model name records where to send calls, the key, accepted flags, and image support (absent means no). Record a model before calling it.
+L knows only recorded models. Each model name records where to send calls, the key, accepted flags, and whether it takes images and returns images (recorded separately; absent means no). Record a model before calling it.
 
 How to record models and change the list is up to the implementation.
 
 ### Model names
 
-L chooses its own names; do not print the upstream's real names. What each name represents is up to the implementation: another llm (an endpoint and arguments), or a model L calls directly.
+L chooses its own names, which follow "argv: which model" in aos-spec/llm. The upstream's real names stay on L's side; do not print them.
+
+- A name may state only a capability, not which model it is, for example `smart-good`. The model behind it can then change without callers changing anything.
+- What each name represents is up to the implementation: another llm (an endpoint and arguments), or a model L calls directly.
 
 ### llm models
 
-`llm models`: list recorded models, one per line: name TAB one sentence. There is no default model.
+`llm models`: list the models available, that is, the names usable as `--model`. One per line:
+
+```
+name TAB kinds taken TAB kinds returned TAB one sentence
+```
+
+- The only kind is `image`; write `-` for none. Text is always taken and returned and is not listed.
+- `llm models -j`: one JSON per line, `{"name", "media": [kinds taken], "media_out": [kinds returned], "about"}`; it may carry other keys.
+- Neither form prints the upstream's real names. There is no default model.
 
 The readable file `L/llm/models` has the same content.
 
@@ -93,7 +104,7 @@ The spec defines these flags; the implementation may add others.
 
 | Flag | What it is |
 |---|---|
-| `--model <name>` | A recorded model name |
+| `--model <name>` | A recorded model name: the name of "argv: which model" in aos-spec/llm |
 | `--temperature <number>`, `--top-p <number>`, `--top-k <integer>` | Sampling |
 | `--max-tokens <integer>` | Maximum tokens this call may produce |
 | `--effort <level>` | Thinking level, for example `low`, `medium`, `high`; the model's record lists accepted values |
@@ -106,10 +117,11 @@ An unknown flag or one the model does not accept makes the call wrong. Do not si
 
 ### Images in llm call
 
-Pass a message's `"media"` unchanged (see the branch "Images" of aos-spec/llm), including its paths. Both L and whatever it calls must be able to read the files.
+Pass a message's `"media"` unchanged (see the branch "Images in" of aos-spec/llm), including its paths. Both L and whatever it calls must be able to read the files.
 
 - If any message in stdin's history has `"media"` but the model is not recorded as accepting images, send nothing. The call is wrong; do not silently drop images.
 - When L calls the upstream model directly, pass images per "Do not drop images silently" in aos-spec/llm.
+- Pass back `"media"` in the reply from behind unchanged (see the branch "Images out" of aos-spec/llm), including its paths: the caller must be able to read the files. L does not copy or delete them.
 
 ## Queue and stop
 
@@ -149,7 +161,7 @@ On `ctl stop`, immediately return `stopping` with exit code 1 for queued calls a
 | 2 | The call is wrong; change it before retrying |
 | 3 | Passed through unchanged from the called endpoint |
 
-L does not generate 3 itself. Pass it through unchanged (see "Exit code" in aos-spec/llm). Map other non-zero codes from called endpoints to 1 unless the implementation preserves some codes, for example 5 when a limit blocks a call. The implementation decides which to preserve.
+L does not generate 3 itself. Pass it through unchanged (see "Exit code" in aos-spec/llm). Also pass through 2 from a called endpoint: it says the call is wrong. Map other non-zero codes from called endpoints to 1 unless the implementation preserves some codes, for example 5 when a limit blocks a call. The implementation decides which to preserve.
 
 ### stdout on non-zero
 

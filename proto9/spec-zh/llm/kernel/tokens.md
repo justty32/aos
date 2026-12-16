@@ -15,7 +15,7 @@
 
 ## 流水帳
 
-每次 `llm call` 結束（回了、沒問成、呼叫的人斷線），往 `L/llm/ledger/<日期>` 加一行 JSON。叫法不對（返回碼 2）的不記。日期是 UTC 的 `YYYY-MM-DD`，一天一檔。
+每次 `llm call` 結束（回了、沒問成、呼叫的人斷線），往 `L/llm/ledger/<日期>` 加一行 JSON。L 自己判叫法不對（返回碼 2）的不記；送出去了、後面回 2 的照記。日期是 UTC 的 `YYYY-MM-DD`，一天一檔。
 
 ```
 {"t": 時間, "from": 報的名字, "preset": preset名字或null, "model": 模型名字, "in": N, "out": N, "sec": 花了幾秒, "rc": 返回碼}

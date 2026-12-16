@@ -1,6 +1,6 @@
-This file is the "Images" branch of the llm interface: message media, no silent dropping, and rejecting calls when images cannot be passed on; details are at the end.
+This file is the "Images in" branch of the llm interface: message media, no silent dropping, and rejecting calls when images cannot be passed on; details are at the end.
 
-# llm: images
+# llm: images in
 
 ← [llm](readme.md)
 
@@ -19,7 +19,10 @@ A user message may carry `"media": [item, ...]` for its attached images.
 
 ## media cannot be ignored
 
-`"media"` cannot be ignored merely because it is unused (see "stdin may carry other keys" in main). Follow "Do not drop images silently". This also applies to copies of the message in caller-added fields, for example `"media"` in an agent's `"round"` item.
+`"media"` cannot be ignored merely because it is unused. An llm that takes no images sends no part of the call, per "stdin may carry other keys" in main; an llm that takes images follows "Do not drop images silently".
+
+- An empty list (`"media": []`) does not count as carrying images.
+- This also applies to copies of the message in caller-added fields, for example `"media"` in an agent's `"round"` item.
 
 ## Do not drop images silently
 

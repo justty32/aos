@@ -4,7 +4,7 @@ This file is the aos llm kernel spec: schedule model calls and manage models, pr
 
 ← [llm](../readme.md)
 
-The llm kernel is a proc in front of model endpoints; its `llm call` is an llm. It knows only recorded models, with presets providing additional flags. It limits concurrent calls and queues the rest. Keys stay on its side. Usage is recorded, not enforced; `before_call` hooks can block calls.
+The llm kernel is a proc in front of model endpoints; its `llm call` is an llm. It knows only recorded models: it chooses their names, which may state only a capability, and real names stay on its side. `llm models` lists the available models and whether each takes or returns images. Presets provide additional flags. It limits concurrent calls and queues the rest. Keys stay on its side. Usage is recorded, not enforced; `before_call` hooks can block calls.
 
 Read this to build an llm kernel or use it to call models, check usage, or register hooks.
 
@@ -17,10 +17,10 @@ Direct calls put all load on the final model endpoint. The llm kernel schedules 
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | Role, model list and presets, model calls, queue, stopping, exit codes |
-| Details | [main-detail.md](main-detail.md) | Stale status, list files, request-sending programs, caller names, exit-code reasons, stdout example |
+| Details | [main-detail.md](main-detail.md) | Stale status, list files, `llm models -j`, request-sending programs and `$AOS_LLM_KERNEL`, caller names, images and namespaces, exit-code reasons, stdout example |
 | Branch | [key.md](key.md) | Key storage, prohibited locations, masking, passing keys; details at the end |
 | Branch | [tokens.md](tokens.md) | Reply usage, ledger, `llm tokens`, recorded but not enforced; details at the end |
 | Branch | [hook.md](hook.md) | `before_call`, blocking with 5, unavailable hooks; details at the end |
-| Implementation | [impl.md](impl.md) | Not required by the spec: standard limits, readings, checks, model-list presets, forwarding 5 |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the list file and its keys, the three agreed model names, standard limits, readings, checks, model-list presets, forwarding 5 |
 
 Runnable files: none.

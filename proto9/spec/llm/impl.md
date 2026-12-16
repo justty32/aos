@@ -1,0 +1,53 @@
+This file is the implementation file of the llm interface: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and the names the two test llms know.
+
+# llm: implementation
+
+← [llm](readme.md)
+
+Nothing in this file is required by the spec: another implementation may ship other llms, choose other names, or accept other flags.
+
+"argv: which model", "stdin may carry other keys": see main. "Returned images are files written by the llm", "When drawing fails": see the branch image-gen. The programs are all in `$AOS_HOME/lib/agent-1207/`.
+
+## The three that call an upstream directly
+
+All three are programs that call endpoints in the OpenAI API format. `openai` in their names means that format, not a service: what is behind depends only on the URL and key given by whoever starts them, and another service with the same format needs no program change.
+
+| Program | Layer | Endpoint |
+|---|---|---|
+| `llm/openai-text` | Plain text | chat completions |
+| `llm/openai-image` | Images in | chat completions |
+| `llm/openai-image-gen` | Images out, also images in | Responses, always with its image generation tool |
+
+- `openai-text` has no code to read or convert images: with images in history it returns 2 per "stdin may carry other keys" in main.
+- A service with only a chat completions endpoint works with the first two, not with the image generation one.
+- No other kind of image generation endpoint is supported.
+
+## Flags of the direct programs
+
+| Flag | What it is |
+|---|---|
+| `--url <endpoint>` | Required, no default. The whole endpoint URL; the program appends no path |
+| `--model <name>` | Required; the upstream's real name |
+| `--key-file <file>` | The key is in this file, readable only by its owner |
+| `--key-env <variable name>` | The key is in this environment variable |
+| `--fresh` | Send only this round's messages: every round is a new conversation |
+| `--effort`, `--temperature`, `--max-tokens`, `--timeout` | Thinking level, sampling, maximum output, maximum seconds to wait |
+
+- Without either key flag, no key is sent. If the file is unreadable or open to others, or the variable is not set: exit code 2, without printing the key.
+- In everything printed, replace strings equal to the key with `***`.
+- Connecting may take at most 10 seconds, counted separately from `--timeout` (waiting for the answer).
+- When the upstream reports "too fast": print its wait time if it gives one; otherwise, do not guess.
+
+## argv: which model
+
+- The three direct programs pass the `--model` name to the upstream unchanged; if the upstream does not know it, they return its error.
+- The test llm `fake-llm` knows only `fake`, and `human-llm` only `human`: the name may be omitted; any other name returns exit code 2.
+
+## Returned images are files written by the llm
+
+`openai-image-gen` writes images under `aos-openai-media-<uid>/` in the system's temporary folder, first under a temporary name, then renamed. Each call deletes files older than one hour.
+
+## When drawing fails
+
+- If the upstream returns a URL instead of the image content, do not download it; the drawing failed.
+- Do not add the image generation tool's usage to `in` and `out` in the reply's `"usage"`; put it unchanged under another key in `"usage"`.

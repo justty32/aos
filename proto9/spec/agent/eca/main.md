@@ -15,7 +15,7 @@ eca's llm (the one `X agent llm` prints) is a CLI adapter: it is called per "std
 
 ### Images to the CLI adapter
 
-When this round's messages carry `"media"`, write each image's path after its message, one image per line (with its mime and original file name). The CLI reads the images with its own file-reading tool. A message with images but no text is still passed to the CLI. The line format and which CLIs accept images are up to the implementation.
+An eca agent gets images only if it carries the image extension (see aos-spec/agent/image). When this round's messages carry `"media"`, write each image's path after its message, one image per line (with its mime and original file name). The CLI reads the images with its own file-reading tool. A message with images but no text is still passed to the CLI. The line format and which CLIs accept images are up to the implementation.
 
 - Before passing the messages to the CLI, check that every image is readable. If any is not, or this kind of CLI does not accept images, pass nothing per "Do not drop images silently" in aos-spec/llm: exit code 2, with stdout explaining in English which message, which image, and why.
 - This check comes before checking whether the screen is open: it does not count as "Blocked while the screen is open", and "When the screen is gone" does not automatically rerun it. If the check passes, pass the messages as above when the screen is closed; when it is open, follow "Blocked while the screen is open".
