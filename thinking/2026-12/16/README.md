@@ -25,3 +25,4 @@
 | [spec-fix-1216](spec-fix-1216/README.md) | 規範照做得到的補清楚：ns 遮法與巢狀上限、eca/claude 的 compact 與 session、webchat 的 max_sends 與 reload-page、動作字不是一級 |
 | [impl-webchat-1216](impl-webchat-1216/README.md) | webchat 程式跟上規範：各級 help、-t 含 hook、斷線不收佇列、停時回 3；真瀏覽器沒測 |
 | [impl-split-1216](impl-split-1216/README.md) | 規範分出實作：各領域 impl.md、std-impl 併成 impl/std/limit 與 llm/kernel/impl.md；webchat 四點與 Windows 的 net off |
+| [help-plan-1216](help-plan-1216/README.md) | 通用 help：aos help <物件> [字…]，看一次兩邊都問、help 後接字深看；使用者已裁、規範與程式在做 |
