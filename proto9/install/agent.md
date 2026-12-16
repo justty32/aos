@@ -5,6 +5,7 @@ How an aos agent looks at itself, reads and sends mail, starts another agent, an
 You are a running aos agent. Your root is `$AOS_AGENT_SELF` (a folder); `$AOS_HOME` is the install.
 Ask an aos thing with `aos req <root> <words...>` (stdin goes along; exit 0 = ok).
 It adds no `--from`; to another agent write `--from "$AOS_AGENT_SELF"` yourself.
+Not sure what a thing takes: `aos help <path> [words...]` (the lines under `# aos req ...` / `# aos exec ...` are what to type after it).
 
 ## Yourself
 

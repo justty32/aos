@@ -20,6 +20,7 @@ stdout 最後一行是畫面的名字 xxx；要接上用 `open -a`。不帶 `-a`
 - 叫的人的 stdin、stdout 都是終端機時：它對 X 發請求 `eca open`，拿 stdout 最後一行的畫面名 xxx，在叫的人的終端機接上。open 失敗時返回碼是它的、不接；接上之後返回碼是接畫面那支的。
 - 叫的人的 stdin、stdout 不都是終端機：返回碼非 0，stdout 一句英文說明只有在終端機上跑才接得上，畫面不開。
 - 別的字（不是帶 `-a`、`--attach` 的 `open`）不用在叫的人這邊做事：它在前面加上 `eca`，原樣轉成對 X 的請求，stdout 與返回碼就是那次回覆的。所以 `aos exec X eca <字>` 得到的跟 `aos req X eca <字>` 一樣。
+- `help` 除外：它自己答，印 `open -a` 那一行（見 aos規範/base 的「附的程式的 help」）。eca 別的字在請求 `X eca help` 的回答裡。
 - `aos call X eca open -a` 跑到的是同一支：`aos call` 先找附的程式，再看 X 收不收請求（見 aos規範/base 的「aos call」）。`aos call X eca open` 走同一條路，最後變成請求。
 - 對 X 發請求帶 `-a`（`aos req X eca open -a`）：返回碼 2，stdout 一句英文說明要在終端機上跑 `aos exec X eca open -a` 才接得上，畫面不開。
 

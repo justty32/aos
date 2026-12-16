@@ -57,6 +57,7 @@ A proc with a sock also accepts `help`, per "help" in aos-spec/base: `X help` pr
 
 - One line per word: proc's own words (`ctl`, `state`, `status`, `log`, and `src` when it has one) and each domain X carries.
 - To see inside a domain, call `X <domain> help`.
+- X should also answer `X help <word>…` and `X <action> help`, which look deeper and explain one action, per "help followed by words" in aos-spec/base.
 
 ## Common rules
 

@@ -19,7 +19,7 @@
 ## eca 的東西在哪
 
 - 收請求：只在 X，字以 `eca` 開頭。
-- `X/eca/.exec`：`aos exec X eca …` 跑的那支附的程式。`open -a` 它在叫的人這邊做，eca 別的字它原樣轉成對 X 的請求；見主線「open -a」。
+- `X/eca/.exec`：`aos exec X eca …` 跑的那支附的程式。`open -a` 它在叫的人這邊做，eca 別的字它原樣轉成對 X 的請求，`help` 除外（它自己答）；見主線「open -a」。
 - `X/eca/usage.jsonl`：見支線 [ledger.md](ledger.md)。
 - `X/eca/steps/`：見支線 [events.md](events.md)。
 

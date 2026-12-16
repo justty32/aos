@@ -116,5 +116,5 @@ For a proc that accepts requests (kernel, agent), the actual function is the req
 
 - This applies only to running kernels and agents. Definitions not yet running, tools, and hooks are programs to begin with; they have no sock to wrap, so they are not the wrappers this rule means.
 - The wrapper of a domain is attached in the instance at `X/<domain>/.exec` and is called by running X with that domain's words (see "Words that need the caller's side" in aos-spec/base).
-- Words that need no step on the caller's side: the wrapper passes them on unchanged as a request, and its stdout and exit code are that reply's. Running the wrapper with those words gives what the request gives.
+- Words that need no step on the caller's side: the wrapper passes them on unchanged as a request, and its stdout and exit code are that reply's. Running the wrapper with those words gives what the request gives. `help` is the exception: the wrapper should answer it itself (see "help of an attached program" in aos-spec/base).
 - Sending mail is outside the scope of this rule; it follows aos-spec/agent/mail.

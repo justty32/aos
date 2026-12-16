@@ -1,4 +1,4 @@
-This file is the branch "calling" of the base spec: the one form every call is written in, the order of the words, words that need the caller's side, the action words every level shares, the exit codes every call shares, `help`, and what is not called with words; details are in call-detail.md.
+This file is the branch "calling" of the base spec: the one form every call is written in, the order of the words, words that need the caller's side, the action words every level shares, the exit codes every call shares, and what is not called with words; `help` is split off in call-help.md; details are in call-detail.md.
 
 # base: calling
 
@@ -45,7 +45,7 @@ Some words can only be done where the caller is, for example putting the caller'
 
 - A domain that has such words attaches a program for them in the object, at `X/<domain>/.exec` (the exec metatable of `X/<domain>`).
 - The caller's side does the routing, in `aos exec`: when X is a folder with no exec metatable of its own and `X/<domain>` has one, running X with the words `<domain> …` runs that program with the words after `<domain>`.
-- The attached program does on the caller's side what must be done there. Words of its domain that need nothing there it passes on unchanged as a request to X, so `aos exec X <domain> <words>` then gives what `aos req X <domain> <words>` gives.
+- The attached program does on the caller's side what must be done there. Words of its domain that need nothing there it passes on unchanged as a request to X, so `aos exec X <domain> <words>` then gives what `aos req X <domain> <words>` gives. `help` is the exception: the program should answer it itself (see "help of an attached program" in [call-help.md](call-help.md)).
 - A request carrying such words is refused: exit code 2, and stdout says in English to call them with `aos exec`.
 - `aos call X <domain> …` looks for the attached program first, before it looks whether X accepts requests. It therefore reaches these words on a running X too, and the domain's other words still end up as requests.
 
@@ -65,7 +65,7 @@ These words mean the same thing at every level. A level that has the thing uses 
 | `ctl` | Control this level |
 | `ext` | What this level carries; see aos-spec/base/ext |
 | `hook` | The programs run when something happens at this level; see aos-spec/base/hook |
-| `help` | What this level accepts; see "help" |
+| `help` | What this level accepts; see "help" in [call-help.md](call-help.md) |
 
 - A level need not have all of them. Which ones it has, and their arguments, are in its own spec.
 - A different meaning takes a different word. Example: printing one item and removing it in the same call is not `get`.
@@ -84,17 +84,6 @@ These words mean the same thing at every level. A level that has the thing uses 
 - A domain may give 1 a narrower meaning and may define codes from 4 up. It does not give 0, 2, or 3 another meaning.
 - What is called does not return 125, 126, or 127 itself, unless its spec names the case.
 
-## help
-
-Every level answers `help`: it prints on stdout what this level accepts and changes nothing.
-
-- Exit code 0. One line per word: the word, a TAB, one sentence in English.
-- The lines cover this level's action words and the levels right under it. To see inside one of those levels, call its `help`.
-- A word this level does not know gives exit code 2 and does nothing. stdout says in English what this level accepts, or says to call `help`. The level that was called prints this, whether it took a request or was run as a program.
-- The `aos` command is the caller's side, not a called level. Its own usage errors (a subcommand it does not know, a missing object) go to stderr; its `help` goes to stdout like any other (see "Its own output and exit code" in the branch cmd).
-- Every level of an object that accepts requests answers `help`. A program that is run with words answers it too when it can.
-- A name that someone chooses and that is used as a level cannot be `help`.
-
 ## What is not called with words
 
 Some programs are called by a contract of their own. They take no `<domain> <action>` words and do not answer `help`. The spec that defines each one says how it is called and how its exit code is read.
@@ -107,4 +96,7 @@ Some programs are called by a contract of their own. They take no `<domain> <act
 | The target of a kernel's exec | Run with no words; env tells it where its instance is | aos-spec/proc/kernel |
 | A checker, of an interface or of a spec folder | Run with one `<target>` | aos-spec/base/iface |
 
-A checker given the single word `help` answers per "help" and checks nothing.
+Two cases still answer the single word `help`, and only print:
+
+- A checker answers per "help" in [call-help.md](call-help.md) and checks nothing.
+- Any of the others that is a folder that is run, a tool excepted, follows "A folder run with help only prints" there.

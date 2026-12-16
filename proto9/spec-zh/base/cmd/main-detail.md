@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md、help.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
 
 # base：aos 指令的細項
 
@@ -7,7 +7,7 @@
 ## 自己印的字與返回碼
 
 - 用法錯是 `aos` 自己的：它不認得的子指令，或沒寫 X。印用法之前，先在 stderr 印一行 `aos: ` 開頭的字說哪裡不對。
-- X 後面的字，被叫的那一級不認得，不算 `aos` 的錯。那一級在 stdout 說明（在回覆裡，或在它自己的輸出裡），`aos` 連同返回碼原樣交出來（見 [call.md](../call.md) 的「help」）。
+- X 後面的字，被叫的那一級不認得，不算 `aos` 的錯。那一級在 stdout 說明（在回覆裡，或在它自己的輸出裡），`aos` 連同返回碼原樣交出來（見 [call-help.md](../call-help.md) 的「help」）。
 - `AOS_MTPP` 有被拒的段（見主線「檔名與找法」）也是返回碼 2，印：
 
   ```
@@ -105,6 +105,21 @@ aos: <X> takes no requests now and has no exec metatable: it is not running, and
 ```
 
 其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
+
+## aos help 問誰
+
+- 連不上的 sock 當成不收請求：stderr 說一句，其他幾列照樣看。
+- 夾 `X/<字>` 算不算，看找不找得到它的 exec 的 metatable，找法跟「aos exec」一樣。
+- 工具那一行的用法是括號裡的說明（見「help」的細項），例如 `(no words; JSON on stdin)`。描述的第一句寫在那一句話裡。
+
+## aos help 遇到不能叫的
+
+那一句是一行 `aos: ` 開頭的字。它寫出 X、說 X 是什麼，最後是接著打什麼：夾是 `aos ls <X>`，檔是 `aos read <X>` 或 `aos exec <X>`。
+
+## aos help 的返回碼
+
+- X 不存在：一行 `aos: ` 開頭的字說明。返回碼是 2，不是「aos exec」給的 127。
+- 帶著 `help` 跑的程式回的不是 0，或 `aos` 等不到放棄了：那一邊算失敗。
 
 ## 進出特殊模式
 

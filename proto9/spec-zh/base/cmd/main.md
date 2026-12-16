@@ -25,6 +25,7 @@
 | `aos exec X [argv…]` | exec，見「aos exec」 |
 | `aos req X [argv…]` | 不是基礎操作：發請求，見 [req.md](req.md) 的「aos req」 |
 | `aos call X [argv…]` | 不是基礎操作：先看 X，再發請求或跑它，見 [req.md](req.md) 的「aos call」 |
+| `aos help [X [字…]]` | 不是基礎操作：說出 X 能叫什麼，見 [help.md](help.md) 的「aos help」 |
 | `aos which …` | 只解釋，不執行，見「aos which」 |
 | `aos`（不帶參數） | 特殊模式，見 [shell.md](shell.md) 的「進出特殊模式」 |
 

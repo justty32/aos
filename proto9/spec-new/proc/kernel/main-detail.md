@@ -12,6 +12,7 @@ X is the kernel's endpoint, and P is the instance of a proc under it.
 - Finishing the reply means printing the proc id on the last line, followed by the end frame (see "Exit codes and frames" in aos-spec/base/req).
 - When `<target>` is a folder, find the exec metatable per "File names and lookup" in aos-spec/base, using `AOS_MTPP` from the kernel's own env.
 - `AOS_PROC_SELF` is an absolute path chosen by the kernel. The kernel spec adds it; it is not part of the default behavior of the base operation exec.
+- The kernel never gives a target argv. A target that is a folder, run by someone with the single word `help`, becomes no proc: it prints how it is started and ends with exit code 0 (see "A folder run with help only prints" in aos-spec/base).
 - When the kernel starts a proc (`exec`, `start`, `wake`, or waking on restart), env does not carry `AOS_MT_BUSY` (see "Recursion guard" in aos-spec/base).
 - More exec flags: `--cwd`, `--name`, `--env` in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
 

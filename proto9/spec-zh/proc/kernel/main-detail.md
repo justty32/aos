@@ -12,6 +12,7 @@ X 是 kernel 的根基，P 是底下一隻 proc 的本體。
 - 回完的意思：最後一行是 proc id，接著是收尾（見 aos規範/base/req 的「返回碼與框」）。
 - `<target>` 是資料夾時，照 aos規範/base 的「檔名與找法」找 exec 的 metatable，用 kernel 自己 env 裡的 `AOS_MTPP`。
 - `AOS_PROC_SELF` 是絕對路徑，由 kernel 決定。它是 kernel 規範自己加的，不是基礎操作 exec 的預設。
+- kernel 不給 target argv。target 是夾、被人帶著 `help` 這一個字跑時，不會變成 proc：它印出它怎麼被起，以返回碼 0 結束（見 aos規範/base 的「被跑的夾只收到 help 時只印」）。
 - kernel 起 proc 時（`exec`，與 `start`、`wake`、再起時叫醒），env 不帶 `AOS_MT_BUSY`（見 aos規範/base 的「防遞迴」）。
 - exec 多帶的旗標：`--cwd`、`--name`、`--env` 見支線 [exec.md](exec.md)，`--log` 見支線 [log.md](log.md)。
 

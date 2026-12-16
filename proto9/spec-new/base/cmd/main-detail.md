@@ -1,4 +1,4 @@
-This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md, req.md, and shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
+This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md, req.md, help.md, and shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
 
 # base: details of the aos command
 
@@ -7,7 +7,7 @@ This file contains the details of the branch "the aos command" of the base spec:
 ## Its own output and exit code
 
 - A usage error is `aos`'s own: a subcommand it does not know, or a missing X. Before the usage, one `aos: ` line on stderr says what is wrong.
-- A word after X that the called level does not know is not `aos`'s error. That level reports it on stdout, in its reply or in its own output, and `aos` passes that through with the exit code (see "help" in [call.md](../call.md)).
+- A word after X that the called level does not know is not `aos`'s error. That level reports it on stdout, in its reply or in its own output, and `aos` passes that through with the exit code (see "help" in [call-help.md](../call-help.md)).
 - A refused part of `AOS_MTPP` (see "File names and lookup" in main) also gives exit code 2 and prints:
 
   ```
@@ -105,6 +105,21 @@ aos: <X> takes no requests now and has no exec metatable: it is not running, and
 ```
 
 Every other failure prints what `aos req` or `aos exec` prints.
+
+## What aos help asks
+
+- A sock that cannot be connected to counts as accepting no requests: stderr gets one sentence, and the other rows are still looked at.
+- A folder `X/<word>` counts when an exec metatable is found for it, the way "aos exec" finds one.
+- The usage of a tool's line is a remark in parentheses (see the details of "help"), for example `(no words; JSON on stdin)`. The first sentence of the description is in the sentence.
+
+## aos help of what cannot be called
+
+The sentence is one `aos: ` line. It names X, says what X is, and ends with what to type: `aos ls <X>` for a folder, `aos read <X>` or `aos exec <X>` for a file.
+
+## Exit codes of aos help
+
+- X is not there: one `aos: ` line says so. The exit code is 2, not the 127 that "aos exec" gives.
+- The program run with `help` ends with a code other than 0, or `aos` gave up waiting for it: that side has failed.
 
 ## Entering and leaving special mode
 
