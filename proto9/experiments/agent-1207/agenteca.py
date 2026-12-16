@@ -1,11 +1,11 @@
-# agenteca.py: the eca's screen (eca rules 1-4, 6; round 16: the screen of eca-a2a, and the rounds it stopped run again when it goes, hole 180; user 12-09 paragraph 294: the screen closes when the eca stops, screen_stop_start; user 12-12 paragraphs 461, 462: no screen opened while a model call runs without it, eca open --wait): "X eca open [-a] [--wait [S]] | close | watch | peek <command>" for an agent whose llm is eca-llm (its CLI in a tmux session on the same conversation as the llm path, ecalib.py); a mixin of agent.Agent.
-import hashlib
+# agenteca.py: "X eca open [-a] [--wait [S]] | close | watch | peek <command>" on an agent that declared eca; a mixin of agent.Agent.
+# An eca is one by its own declaration: X's ext list names eca ("Which agent is an eca" in aos-spec/agent/eca/aseca); the
+# llm is not looked at for that, only where a call needs the CLI (open, peek): with another llm those fail, they do not
+# crash. The screen is the CLI in a tmux session on the same conversation as the llm path (ecalib.py); with eca-a2a,
+# eca-llm puts the round's words into it. No screen opens while a model call runs without it (eca open --wait). Closing
+# the screen, closing it when the agent stops, and rerunning the rounds it stopped are in agentscreen.py.
 import os
 import shlex
-import signal
-import stat
-import subprocess
-import threading
 import time
 
 import aoslib as L
@@ -13,71 +13,13 @@ import ecaa2a as A2A
 import ecalib as E
 import kernlib
 from agentbase import log, reply
+from agentscreen import tmux
 
 PEEKABLE = ('status', 'usage')
-SCREEN_POLL = 1.0      # hole 180: how often a round the screen stopped looks whether the screen is still there
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours; hole 170)
 SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
 USAGE = 'usage: eca open [-a] [--wait [S]] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
 OPEN_WAIT = 600        # eca rule 1 (ours): eca open --wait with no number waits at most 600 s for the model call to end
-
-
-def tmux(root, *argv):
-    """tmux on the screen's own server (ecalib.tmux_argv: tmux -L <screen name>, never the user's default server); the
-    server it starts keeps no Claude Code session's names in its env (E.FOREIGN_ENV)."""
-    try:
-        p = subprocess.run(E.tmux_argv(root) + list(argv), env=E.cli_env(), stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return 127, str(e)
-    return p.returncode, p.stdout.decode('utf-8', 'replace')
-
-
-def drop_socket(root):
-    """After the screen's tmux server was ended: its socket file ($TMUX_TMPDIR or /tmp, tmux-<uid>/<screen name>) when
-    tmux left it there -- only a socket, ours, with no server answering on it. Nothing else is touched; an error is
-    left as it is (the next eca open makes a new server all the same)."""
-    p = os.path.join(os.environ.get('TMUX_TMPDIR') or '/tmp', f'tmux-{os.getuid()}', E.screen_name(root))
-    try:
-        st = os.lstat(p)
-        if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
-            return
-        if tmux(root, 'list-sessions')[0] == 0:      # a server answers there again: not ours to take away
-            return
-        os.remove(p)
-    except OSError:
-        pass
-
-
-def alive(pid):
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    try:
-        with open(f'/proc/{pid}/stat') as fh:
-            return fh.read().rsplit(')', 1)[1].split()[0] != 'Z'
-    except OSError:
-        return False
-
-
-def end_cli(pids, waits=(5.0, 3.0, 2.0)):
-    """The CLI in the pane gets SIGHUP from tmux but may take seconds to end (Claude Code does): wait up to waits[0] s,
-    then SIGTERM (waits[1] s), then SIGKILL (waits[2] s), so close returns with the CLI (and the aos-mcp it started) gone
-    (ours)."""
-    for sig, wait in zip((None, signal.SIGTERM, signal.SIGKILL), waits):
-        left = [p for p in pids if alive(p)]
-        if not left:
-            return
-        for p in left:
-            if sig is not None:
-                try:
-                    os.kill(p, sig)
-                except OSError:
-                    pass
-        end = time.time() + wait
-        while time.time() < end and any(alive(p) for p in left):
-            time.sleep(0.1)
 
 
 def open_args(rest):
@@ -101,10 +43,10 @@ def open_args(rest):
 
 
 class EcaMixin:
-    """eca rules 1-4 and 6 (the screen; since round 16 also eca-a2a's --settings and hole 180); rule 5 (the llm) is ./eca-llm. An agent is an eca when its llm is
-    eca-llm (ours: no separate mark in the source)."""
+    """The screen calls of an eca (main and aseca in aos-spec/agent/eca); the llm itself is ./eca-llm."""
 
     def eca_cli(self):
+        """(the CLI, its flags) when the llm is eca-llm, else None. Not whether it is an eca (ext_here('eca') says that)."""
         with self.cv:
             return E.split_llm(list(self.llm))
 
@@ -120,15 +62,19 @@ class EcaMixin:
         return tmux(self.root(), 'has-session', '-t', '=' + self.screen_name())[0] == 0
 
     def h_eca(self, argv, stdin, out):
+        if not self.ext_here('eca'):      # not declared: non-zero even when its llm is eca-llm
+            return reply(out, 2, 'eca: this agent has not declared eca ("X ext ls" has no eca; "X ext add eca" declares it); '
+                                 'nothing done')
         cli = self.eca_cli()
-        if cli is None:
-            return reply(out, 2, 'this agent is no eca: its llm is not eca-llm (agent llm set <eca-llm> claude|codex|pi '
-                                 '[flags])')
         if not self.proc:
             return reply(out, 2, 'eca: a one-shot agent has no screen')
         if not argv:
             raise L.UsageError(USAGE)
         sub, rest = argv[0], argv[1:]
+        if sub in ('open', 'peek') and cli is None:     # declared, but its llm is not a CLI adapter: a plain failure
+            return reply(out, 1, f'eca {sub}: this agent declares eca, but its llm is not eca-llm, so there is no CLI '
+                                 f'to {"open" if sub == "open" else "ask"} (agent llm set <eca-llm> claude|codex|pi '
+                                 '[flags]); nothing done')
         if sub == 'open':
             try:
                 att, wait = open_args(rest)
@@ -265,116 +211,6 @@ class EcaMixin:
         log(f'eca: screen open: {name} ({kind}; attach: {E.attach_cmd(self.root())})')
         out.write(attach + f'{name}\n')
         return 0
-
-
-    def eca_close(self, out):
-        """eca rule 2: close the screen, the conversation kept; refused while it answers."""
-        if not self.screen_up():
-            out.write('no screen open\n')
-            return 0
-        with self.cv:
-            busy = self.state == 'busy'
-        if busy:
-            return reply(out, 1, 'eca close: it is answering (agent status: busy); close it after this round')
-        rc, msg = self.screen_shut()
-        if rc != 0:
-            return reply(out, 1, f'eca close: {msg}')
-        log(f'eca: screen closed: {self.screen_name()}')
-        self.retry_screen_blocked('closed by eca close')
-        return 0
-
-    def screen_shut(self, waits=(5.0, 3.0, 2.0)):
-        """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
-        server is the screen's own), then the CLI in it waited for (end_cli), then the socket file tmux left taken away
-        (drop_socket). (0, '') or (rc, what went wrong)."""
-        rc, pids = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
-        pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
-        rc, msg = tmux(self.root(), 'kill-server')
-        if rc != 0:
-            return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
-        end_cli(pids, waits)
-        drop_socket(self.root())
-        return 0, ''
-
-    # ----- user 12-09 paragraph 294: the screen is part of the eca, it closes when the eca stops -----
-    def screen_stop_start(self):
-        """stop() (ctl stop; SIGTERM: kernel kill, the kernel stopping): close the open screen in a thread, busy or not (the
-        stop cuts a round in hand as always, agent rule 26); inside the kernel's 5 s before SIGKILL (1.5 + 1.5 + 0.5 s)."""
-        if not self.proc or self.oneshot:
-            return
-
-        def shut():
-            if not self.screen_up():
-                return
-            rc, msg = self.screen_shut((1.5, 1.5, 0.5))
-            log(f'eca: screen closed with the agent stopping: {self.screen_name()}' if rc == 0 else
-                f'eca: warning: could not close the screen as it stopped: {msg}')
-        self.screen_stopper = threading.Thread(target=shut, daemon=True)
-        self.screen_stopper.start()
-
-    def screen_stop_wait(self, timeout):     # run() before it ends
-        t = getattr(self, 'screen_stopper', None)
-        if t is not None:
-            t.join(timeout)
-
-    def screen_after_start(self):
-        """Started again: no screen is opened (eca open does). A round its screen stopped runs again now (eca rule 2, hole
-        180), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
-        if not self.proc:
-            return
-        with self.cv:
-            ids = self.screen_blocked()
-            reason = self.stalled.get('reason') if ids else ''
-        if not ids:
-            return
-        if self.screen_up():
-            self.screen_watch(reason)
-        else:
-            self.retry_screen_blocked('not open when it started again')
-
-    # ----- hole 180 (user 12-09 paragraph 259, choice a): the rounds the open screen stopped run again when it goes -----
-    def screen_blocked(self):
-        """(with self.cv held) the ids of the stopped round when the screen stopped it (its reason has
-        ecalib.SCREEN_MARK: eca-llm blocked it while the screen was open, eca-a2a could not put it in, or the screen went
-        before the CLI answered it); else []."""
-        st = self.stalled
-        return list(st['ids']) if st and E.SCREEN_MARK in (st.get('reason') or '') else []
-
-    def retry_screen_blocked(self, why):
-        """The screen is gone: what it stopped runs again (as agent ctl retry); a round stopped for another reason waits."""
-        with self.cv:
-            ids = self.screen_blocked()
-        if not ids:
-            return
-        rc, _ = self.ctl('retry', mid=ids[0])
-        if rc == 0:
-            log(f'eca: screen {why}: the round it stopped runs again ({len(ids)} sentences)')
-
-    def screen_watch(self, reason):
-        """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
-        SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
-        the CLI quit), then run it again (hole 180)."""
-        if E.SCREEN_MARK not in (reason or '') or not self.proc:
-            return
-        with self.cv:
-            if getattr(self, 'screen_watching', False):
-                return
-            self.screen_watching = True
-
-        def watch():
-            try:
-                while True:
-                    with self.cv:
-                        if self.stopping or not self.screen_blocked():
-                            return
-                    if not self.screen_up():
-                        self.retry_screen_blocked('gone (not by eca close)')
-                        return
-                    time.sleep(SCREEN_POLL)
-            finally:
-                with self.cv:
-                    self.screen_watching = False
-        threading.Thread(target=watch, daemon=True).start()
 
     def eca_watch(self, out):
         """eca rule 3: follow what it does, until this round is answered (ours: the history lines added, one a line

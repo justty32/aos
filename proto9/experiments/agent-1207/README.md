@@ -66,6 +66,8 @@ W 是另一隻 proc，有自己的原始碼夾（`.exec` 連到 `webchat`、`web
 
 **第 417、418 段續**（12-11，線 p9-extrm-impl-1212）：**`ext rm`**（「補rm」）：`X ext rm <名字>`、`X agent ext rm <名字>`、`X eca ext rm <名字>`，照 add 的分級。拿掉了回 0、印 `took off <名>`，還有擴充需要它時多一行；沒帶的回 0；`agent`、`eca`、`wca` 拿不掉回 1（eca、wca 說要換 llm）；不認得、那一級正在停回 1；少名字多名字回 2。拿掉的名字從 `"ext"` 拿掉、進 `"ext-deleted"`（停著時手改進 `"ext"` 的也補），`ext-original`、`ext-added` 不動；先拿掉、成功了才寫檔，原始碼夾不寫。**拿掉 kernel**（第 418 段甲）：先摘下（`X kernel …` 馬上回 2）再收，子 agent 一起睡（記 sleeping）、`X/kernel/` 留著、sock 拿掉，收不成就放回去；再 `ext add kernel` 自動把它們叫醒；單純的 kernel `K ext rm kernel` 回 1。**拿掉 goal**（第 418 段甲）：有目標時先照 `goal clear` 清掉。機制在 `extdom.py` 的 `ExtList.rm`，各擴充的收尾在 `agentext.py`（`kernel_take_off`、`note_*`、`FIXED_WHY`）、`agentgoal.py`（`goal_take_off`）。測試第 34c 節。
 
+**12-16 改（spec-new agent/ext.md「What X's level can add and remove」、eca/aseca.md、wca/aswca.md，使用者 12-16「自己宣告」）**：**是不是 eca／wca 看它自己的宣告**，不再看 llm：X 這一級的清單寫了 eca（wca）就是，沒寫就不是；不看 llm 是不是 `eca-llm`／`webchat-llm`、有沒有 llm-self，清單寫了而 llm 不對也照登記、不警告。跑著時 `X ext add|rm eca|wca` 都可以（`add` 建 `X/eca/`（含 `.exec`）或登記那一級的 `meta.json`；`rm` 不刪 `X/eca/`、`X/wca/`，畫面開著時不關、多一行說怎麼關）；X 這一級只有 agent 拿不掉（回 1）。沒宣告的 `X eca …`、`X wca …`、`X eca ext …` 回 2（llm 是 CLI 轉接也一樣）；宣告了但 llm 不是 `eca-llm` 的，`eca open`、`eca peek` 回 1、`close`、`watch` 照常。eca 的 llm 時限預設 10800 秒也看宣告；eca-a2a 只有宣告了 eca 而且 eca 那一級帶著它才開。跑著時換 llm、拿掉 llm-self 還是 eca／wca（`X agent ext rm llm-self` 對 wca 多一行「may stop working」）。上面 12-09、12-11 兩段裡「看 llm」「拿不掉」「not registered 的警告」的說法以這段為準。
+
 **12-09 補（線 p9-human-src-1209，第 303、304、307 段）**：**人當一隻 agent**：`defs/human`（裝好是 `src/human`）是一個沒有模型的 agent，`agent/llm` 是 `./human-llm --mode ack`：每一輪馬上回一句固定的英文（「這是人，話收到了，回覆會用信寄回」）；`--mode park` 時把這一輪寫到 `X/human-desk/pending/`、回 3（agent 第30條擱著），人寫好答案、`agent ctl retry` 後腳本把人的字當回答。清單只列 `llm-self`（park 要 `AOS_AGENT_SELF` 找桌面）；不掛新信通知 hook（第 304、307 段：不需要提醒）。人用的小幫手 `./hu`（`hu wait`／`answer`／`cancel`／`mode ack|park`，`X` 是那隻的根）；`agent ctl cancel` 掉的那一輪，下次 `hu wait` 從桌面拿掉。測試在 `install/test-human.sh`（`install/test.sh` 第 7 節）。
 
 **12-09 補（線 p9-split-1209，第 316 段）**：**拆檔，行為不變**（每個程式檔、測試也算，不超過 300 行）：`aoslib.py` 拆成 `aosargs`、`aoslog`、`aosfind`、`aostrail`、`aoscaller`、`aosserve`、`aosdata` 七個模組，`aoslib.py` 只剩把名字轉出去（`import aoslib as L` 照用）；`llm-kernel` 拆出 `llmkbase`、`llmkconf`、`llmksend`、`llmkhook`（12-10 起叫 `prochook`，llm kernel 與 webchat 共用）；`timerproc` 拆出 `timercmds.py`；`agentmail.py` 拆出 `mailspool.py`（`mail-exec` 改 import 它）；測試第 15、16 節各拆成兩個檔（`tests/15b-round11-agent.sh`、`tests/16b-round12-timer-mail.sh`，`run.sh` 緊接著 source）。三套測試的數字跟拆之前一樣。
@@ -168,11 +170,13 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `kernrename.py` | 12-14（kernel 第37條）：`kernel rename <id> <新名字>`：檢查、日誌 `K/kernel/rename.json`、搬本體（add 進來的只搬連結）、改名冊 |
 | `kernreg.py` | 12-14 從 `kernlib.py` 拆出來：名冊 `K/kernel/registry.json` 的寫（暫存檔一建出來就是 0600，因為名冊記著 `--env` 的值）與讀；kernel 起來讀名冊時把做到一半的 rename 補完或退回。12-14 晚（kernel 第39條）：名冊預設開，`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關（`registry_on`，kernel 起來時讀一次）；關著時不讀不寫、rename 不寫日誌；名冊多記 `log`（`--log` 的檔名） |
 | `kernold.py` | 12-09：kernel 再起時看上次的 proc 還在不在（pid 與 env 的 `AOS_PROC_SELF`，或 `X/.sock` 還收連線），`kernlib` 起 proc 前用；12-14 加 `alive_under`：rename 前看舊本體底下還有沒有活著的（同上，再掃 `/proc` 看有沒有行程的 env 裡 `AOS_PROC_SELF`、`AOS_AGENT_SELF`、`AOS_KERNEL` 指在這個本體或它底下） |
-| `agent.py` | `Agent` 類別本身（狀態、status、警告、存檔與再起 `save.json`）、`run`（起成一隻跑著的 agent：開 sock、當 kernel、收 spool、發 started、開 timer、停）、`ask_once`（一次性 ask）；`agent-src` 只 import 它 |
+| `agent.py` | `Agent` 類別本身（狀態、status、警告；存檔與再起 `save.json` 12-16 起在 `agentsave.py`）、`run`（起成一隻跑著的 agent：開 sock、當 kernel、收 spool、發 started、開 timer、停）、`ask_once`（一次性 ask）；`agent-src` 只 import 它 |
 | `agentbase.py` | 大家共用的常數（內建事件、env 名、返回碼、逾時、timer／mail／compact 的設定）、行程 log、事件 id 檢查、ask／停的英文、`reply` 等小工具 |
 | `agentsrc.py` | 原始碼夾：`load_source` 讀預設（llm、system、tools/、hooks/），與 `hook ls`、`tools ls [-j]`、`tools get` 的列法 |
 | `agenttalk.py` | 說話：say、listen、ask（`-t`、`-k`）、chat |
 | `agentround.py` | 迴圈與一輪：收話、問 llm、跑工具呼叫、結束（答到、停下等下一句、擱著、cancel、agent 停） |
+| `agenttimeout.py` | 12-16 從 `agentround.py` 拆出：llm 的時限（`llm_limit`：設了的優先，`S/agent/llm-timeout` 第一次起來時讀、`X agent llm timeout` 之後設的存在 `save.json`、再起時蓋過原始碼夾的；預設 300，宣告了 eca 的 10800）、`agent llm timeout`、被時限切掉那輪再送時前面那行提醒 |
+| `agentsave.py` | 12-16 從 `agent.py` 拆出：`save.json` 的寫與讀（`save`、`restore`、停著的輪怎麼存） |
 | `agenttools.py` | 工具：送給模型的 tooldef、跑模型的工具呼叫、擴充 tools-call（`agent tools call`）、`agent tools …` |
 | `agenthook.py` | hook：notify 一列、能擋的 gate、before_tool 換參數、emit、`agent hook …`、停時讓 notify 跑完 |
 | `agentusage.py` | 用量：讀回覆的 `usage`、`last`／`total`、`llm` 事件、`agent tokens`；12-12：last 印 `turns N`（以前是 `calls N`；舊資料的 `calls` 讀得進來、不印；agent 第38、40條） |
@@ -180,7 +184,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `agentcompact.py` | 擴充 compact：`agent compact [-k K] [指示]` |
 | `agentgoal.py` | 擴充 goal：`agent goal …`、提醒 |
 | `extdom.py` | 12-09（第 309～314 段）：ext 自己一份，不靠 agent：`read_ext` 讀原始碼夾某一級的清單（12-14 晚起預設那一級的 `meta.json`，`.aosm` 的 `"meta"` 是字串才改看它指的；`.aosm` 讀不成 JSON 物件時警告一行、照預設）；本體的那份 meta.json（`meta_path`、`read_meta`、`carried`、`enlist`、`write_meta`；12-14 晚起不再寫 `.aosm`，第 321～323、338～340 段）；`ExtList` 是一級的一份清單（`ext ls`、`ext add <名字>`：先帶上、成功才登記；`ext rm <名字>`（`rm`，12-12 第 417、418 段）：先拿掉、成功才寫檔，四鍵照改、`ext-deleted` 補名字，agent／eca／wca 拿不掉，拿掉時還有人需要的多印一行；本來就有的、認得但不能當場帶上的、帶上時要做的事由擁有者登記；也開 `X/ext/.sock`）。agent（三級）與單純的 kernel 都用它 |
-| `agentext.py` | 12-09（第 336 段起）：子領域的登記表 `DOMS`、`register`（agent、eca 各一筆；`read_levels` 照它讀原始碼夾）。12-09（第 299 段）：帶哪些擴充：`read_ext` 讀那一級 meta（預設 `meta.json`）的 `"ext"`；`ExtMixin` 的 `has_ext`、沒帶時的回覆、as-kernel 的開與收（`kernel_open` 等，要時才建 `X/kernel/`）、工具的 `AOS_KERNEL`、eca 的 `--a2a-unlisted`；第 309～314 段：三級清單接到 `extdom`（`ext_plug`、`ext_call`），`X ext add kernel` 當場帶上（`kernel_take_on`：建、開 sock，不重起）；第 321～323、340 段：`ext_load` 起來時照本體的 meta.json（沒有就照原始碼夾）去帶，帶上了的才登記；12-12（第 417、418 段）：`ext rm`：`kernel_take_off`（先摘下再收，子 agent 記 sleeping、`X/kernel/` 留著）、`kernel_take_on` 帶回來時叫醒記 sleeping 的、`note_*`（拿掉時還有人需要的那一行）、`FIXED_WHY`（agent、eca、wca 拿不掉的原因）|
+| `agentext.py` | 12-16 起：子領域的表 `DOMS`（agent、eca、wca）只寫各自認得的擴充，eca、wca 在不在看 X 清單的宣告（`ext_here`），跑著時可 `ext add|rm`（`dom_take_on`、`note_eca_off`），只有 agent 拿不掉。12-09（第 336 段起）：子領域的登記表 `DOMS`（`read_levels` 照它讀原始碼夾）。12-09（第 299 段）：帶哪些擴充：`read_ext` 讀那一級 meta（預設 `meta.json`）的 `"ext"`；`ExtMixin` 的 `has_ext`、沒帶時的回覆、as-kernel 的開與收（`kernel_open` 等，要時才建 `X/kernel/`）、工具的 `AOS_KERNEL`、eca 的 `--a2a-unlisted`；第 309～314 段：三級清單接到 `extdom`（`ext_plug`、`ext_call`），`X ext add kernel` 當場帶上（`kernel_take_on`：建、開 sock，不重起）；第 321～323、340 段：`ext_load` 起來時照本體的 meta.json（沒有就照原始碼夾）去帶，帶上了的才登記；12-12（第 417、418 段）：`ext rm`：`kernel_take_off`（先摘下再收，子 agent 記 sleeping、`X/kernel/` 留著）、`kernel_take_on` 帶回來時叫醒記 sleeping 的、`note_*`（拿掉時還有人需要的那一行）、`FIXED_WHY`（agent、eca、wca 拿不掉的原因；12-16 起拿掉，只剩 agent 拿不掉）|
 | `agentcalls.py` | 收到的呼叫怎麼分：proc 自己的（`ctl stop`、`state`、`src`、`log`、`cwd`）、`kernel …` 交給 kernlib（帶 as-kernel 的）、`agent …` 分給各部分、`agent history …` |
 | `agentmedia.py` | 12-11 給圖（agent 第62～66條）：`--image` 的檢查（絕對路徑、看檔頭認 png／jpeg／gif／webp、每張 ≤ 5 MiB、一句最多 8 張；12-15 起再讀檔頭的寬高與結構：寬×高 ≤ 2500 萬像素、截斷的不收，免得模型拒收卡住）、把圖存進 agent 自己的夾、history 與 round 項的 `media`、不被指到的圖檔清掉；一次性 ask 的圖放暫存夾、問完刪 |
 | `agenthist.py` | 12-11：`agent history ls|append|rm …` 從 `agentcalls.py` 搬出來（為了壓行數）；`ls` 印 `[image png 97B red.png] 原本的話`，`append --image` 只收 user |
@@ -191,7 +195,8 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `proclib.py` | 第十三輪：不是 agent 的 proc 的共用部分（現在只有 `llm-kernel` 用）（寫 `X/state`、開 `X/.sock` 與 `X/<領域>/.sock`、`ctl stop`／`state`／`log`、SIGTERM、看叫的人有沒有整個斷線） |
 | `oailib.py` | 第十三輪：llm 介面 ⇄ OpenAI chat completions 的轉換（從 `llm/litellm` 搬出來，`llm-kernel` 也用） |
 | `ecalib.py` | 第十四輪：`eca-llm` 與 `agenteca.py` 共用：三家 CLI 的命令列（一輪的、畫面的）、怎麼接 `aos-mcp`、對話 id 記在 `X/eca/session.json`；第十六輪：`eca-llm` 自己的旗標 `--a2a`、`--a2a-wait` |
-| `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件、把話投進 Claude Code 的收件口、等收到與答完；12-12：沒開 eca-a2a 的畫面的 `--settings`（`X/eca/screen-settings.json`，只掛記 session id 的 hook）；12-13：兩種 `--settings` 都多掛 PreToolUse、PostToolUse、PostToolUseFailure 到 `eca-steps-hook X`（`steps_hooks`，matcher `*`） |
+| `ecaa2a.py` | 第十六輪：擴充 eca-a2a：寫畫面的 `--settings`、讀 hook 記的事件（12-16 起把話投進收件口、等收到與答完拆到 `ecaa2arun.py`）；12-12：沒開 eca-a2a 的畫面的 `--settings`（`X/eca/screen-settings.json`，只掛記 session id 的 hook）；12-13：兩種 `--settings` 都多掛 PreToolUse、PostToolUse、PostToolUseFailure 到 `eca-steps-hook X`（`steps_hooks`，matcher `*`） |
+| `ecaa2arun.py` | 12-16 從 `ecaa2a.py` 拆出：把一輪的話投進畫面 CLI 的收件口、等它答（`run`、`answer`）。T（`--a2a-wait`，預設 30 秒）從投進去那刻算，不管 CLI 忙不忙，T 秒內沒全收到就算投不進去；全收到、答完一輪後，1 秒內 CLI 又開始一輪（排隊的話、人在畫面上問的）就接著等，各輪的回答照順序用空行接起來，直到 CLI 閒下來（spec-new eca-a2a「Delivered」「Getting the answer」） |
 | `ecasteps.py` | 12-13（線 alt-steps-1213）：`eca-steps-view` 的本體：讀事件（型別不對的欄拿掉、記 `bad_fields`）、配成一步（`steps`、`line`：done／interrupted／failed／no-post／open，`pre_seen`；一步翻的時候出任何錯只那一步 `unknown`，`safe_line`）、各工具怎麼翻（`translate`）、寫 view 與它的上限（`write`，0600） |
 | `ecastepsrun.py` | 12-13（同上，品管後拆出）：Bash 的一步（`bash`：每個程式、重導向、`cd`／`pushd`／`popd` 之後的夾與「不一定 cd 了」、`cleared` 清了哪些環境變數、`partial` 沒讀懂的部分） |
 | `ecastepsbash.py`、`ecastepstable.py`、`ecastepsgit.py` | 12-13（同上）：Bash 裡每個程式讀了寫了什麼（`program_io`：讀的、寫的、只看名字的、find、sed、jq…；表外的 `known: false`）、選項怎麼拆（`split`：帶值的、黏在一起的、不認得的）、路徑怎麼接（`join`、`norm`，跟 anchor-1213 的 `events.norm` 同規則）；程式表在 `ecastepstable.py`，git 與 aos 在 `ecastepsgit.py` |
@@ -202,7 +207,8 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `ecashell.py`、`ecashellparse.py`、`ecashellword.py` | 12-13（同上）：anchor-1213 `lib/shell.lua` 的規則用 Python 重寫（分辨「當程式跑的字」與「資料」：`commands`、`program`、`reaches`；切指令在 `ecashellparse.py`、切一個字在 `ecashellword.py`，為了 300 行拆開）；比 shell.lua 多的見「實作現況：步」的「跟 shell.lua 不同的地方」。`tests/34j-steps-view.sh` 34j.14 對 shell.lua 比兩邊該相同的部分 |
 | `ecamedia.py` | 12-11 eca 收圖（eca 第5條、eca-a2a 第8條，原話第 415 段）：`eca-llm` 把這一輪的圖寫成 `[aos image i/n] 路徑 (mime, "原檔名")` 幾行接在那句話後面、再一行請 CLI 自己讀；送前查檔（查不過回 2）、`--add-dir` 的夾、`permission_denials` 判斷、錯誤訊息的 `history entry N` |
 | `ecausage.py` | 12-12（原話第 431 段）：`eca-usage` 用的：`parse_usage`（面板的字 → 窗的清單，純函式）、輸入框空不空（`input_state`，照抄 proto8 `screen_slash.py`）、`busy_shown`（`esc to interrupt`）、`typed_shown`、對畫面那台 tmux 的 `capture-pane`／`send-keys` |
-| `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`）；12-12：close（與 eca 被停時關畫面）後拿掉 tmux 留下的 socket 檔（`drop_socket`：只拿自己的、沒有伺服器在答的 socket） |
+| `agenteca.py` | 第十四輪：eca 領域（`EcaMixin`；12-16 起沒宣告 eca 回 2，關畫面、停時關畫面、重跑畫面停下的輪拆到 `agentscreen.py`）：`X eca open|close|watch|peek`，畫面是 tmux（12-09 起每個畫面自己一台伺服器 `tmux -L <畫面名>`，不開在使用者平常那台；`ecalib.tmux_argv`、`attach_cmd`）；12-12：close（與 eca 被停時關畫面）後拿掉 tmux 留下的 socket 檔（`drop_socket`：只拿自己的、沒有伺服器在答的 socket） |
+| `agentscreen.py` | 12-16 從 `agenteca.py` 拆出：畫面開了之後的事（`ScreenMixin`）：`eca close`、agent 停時關畫面、起來時與畫面沒了時重跑它停下的輪（洞 180）；tmux 的小工具 `tmux`、`drop_socket`、`end_cli` |
 | `agenttimer.py` | agent 這邊的 timer：`TimerLink` 起 `./timerproc`、用 JSON 行講話、當掉再開、把 `agent timer …` 交給它 |
 | `timercmds.py` | 12-09 從 `timerproc` 拆出來：timer proc 的 `agent timer add|rm|ls`（`TimerCmds`，`timerproc` 的 `Timers` 的 mixin）與讀時間（D、T、本地時間、格點） |
 | `llmkbase.py` | 12-09 從 `llm-kernel` 拆出來：llm kernel 各部分共用的旗標、上限、逾時、usage、`Bad`、`utc_day` |
@@ -216,7 +222,7 @@ aos req $X agent hook eca_stop add "$(realpath builtin/mail_gate)"   # eca 才�
 | `wcsend.py` | 12-14（`wcconv.py` 拆出）：`send`（旗標、檢查、hook、`max_sends`、排隊、輪到才看接哪段、`max_sessions` 回 5、放不下回 6、等分頁、逾時按停）；`queue`、`limit` 在 `webchat` 本身；`SendMixin` |
 | `wcpage.py` | 12-10：頁面那半：`Job`、127.0.0.1 上給分頁腳本的 HTTP（`/script/next` 長輪詢、`/script/beat` 心跳、`/script/answer`、`/script/log`、`/status`），分頁在不在線；`PageMixin` |
 | `wcllmtext.py`、`wcllmcall.py`、`wcllmsession.py` | 12-10：`webchat-llm` 拆出來的三塊：貼上去的字與讀回答（攤平、工具說明與變了時的新說明、`aos-calls` 區塊、切到上限）；對 W 的呼叫與返回碼對應（一份總預算 `-t`）；接著同一段（`X/wca/session.json`、只送新的、整段貼只用一半上限、超過上限或 W 回 6 就回 6） |
-| `agentwca.py` | 12-10：wca 在跑著的 agent 上：怎麼算是 wca（`wca_llm`）、`X wca session|new`、轉接的警告進 status 與 `X/log`、起來時「not registered」的警告在變成 wca 後拿掉、返回碼 6 → compact → `ctl retry`；`agent.Agent` 的 mixin |
+| `agentwca.py` | 12-10：wca 在跑著的 agent 上：`X wca session|new`（12-16 起沒宣告 wca 回 2，不看 llm）、轉接的警告進 status 與 `X/log`、返回碼 6 → compact → `ctl retry`（都只對宣告了 wca 的）；`agent.Agent` 的 mixin |
 
 範例與出廠的：
 

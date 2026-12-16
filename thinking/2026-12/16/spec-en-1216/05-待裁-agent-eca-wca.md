@@ -59,3 +59,11 @@ agent 的那批他已「照建議」（見 04 最後一節）。下面是之後�
 - 現在照 llm 自動判斷是不是 eca／wca、跑著時擋 `X ext add／rm eca／wca`、清單寫了但 llm 不對就不登記：要改成照宣告。
 - eca-a2a 的 T 現在怎麼算、接幾輪接到哪，沒對過。
 - 要不要改、何時改，等使用者說。
+
+### 實作已跟上（12-16 公司，opus 改、選項框裁定）
+
+- 照宣告判斷 eca／wca、跑著時可 ext add／rm、T 從投入算、接連幾輪接到閒下來；timeout、mail 本來就對。拆檔：agentsave、agentscreen、agenttimeout、ecaa2arun 新檔。
+- spec 殘留兩句「以實際為準」（eca/aseca、eca/timeout）已改成照宣告。
+- 使用者裁定：跑著時 `ext rm eca` 畫面開著不關、印一行提醒；「閒下來」= 一輪答完 1 秒內沒新一輪；補宣告 eca 時 eca 那一級照「沒寫就不帶」；裝。
+- 待辦：人在畫面按 Esc 中斷一輪時 Claude Code 不跑 Stop hook，busy 留著，那次 a2a 會等到時限（eca 三小時）或畫面沒了；之後想怎麼偵測。
+- 沒動：沒宣告 eca 但 llm 用 eca-llm 時，eca-llm 自己還是建 `X/eca/`；kernel 程式 `fixed=('agent','eca')`；README 114 KB、docs/自己定的.md 83 KB 超過文件上限沒拆。

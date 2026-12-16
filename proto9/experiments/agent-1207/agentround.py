@@ -1,11 +1,11 @@
-# agentround.py: the loop of a running agent and one round in it -- take the messages in, ask the llm, run the tool calls, finish (answered, stopped and waiting for the next one, parked, cancelled, the agent stopping); a mixin of agent.Agent.
+# agentround.py: the loop of a running agent and one round in it; a mixin of agent.Agent.
+# A round takes the messages in, asks the llm, runs the tool calls, and finishes: answered, stopped and waiting for the
+# next one, parked, cancelled, or the agent stopping. The llm's time limit is in agenttimeout.py.
 import copy, json, threading, time
 
 import aoslib as L
-from agentbase import ECA_LLM_TIMEOUT, LLM_PARKED, LLM_TIMEOUT, log
+from agentbase import LLM_PARKED, log
 
-# agent rule 67: put in front of the words of a round cut off by the time limit when they go to the model again
-CUT_NOTE = '(the last try at this was cut off after {:g} s; check what is already done before doing it again)'
 # agent rules 26, 34: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
 CUT_OFF = 'the agent was cut off'
 
@@ -207,66 +207,6 @@ class RoundMixin:
                     self.add(r, {'role': 'tool', 'id': c.get('id', '') if isinstance(c, dict) else '',
                                          'name': name, 'ok': ok, 'text': text})
                 self.save()
-
-    def llm_limit(self):
-        """agent rule 67: the seconds one llm call may take -- the one set (agent llm timeout, S/agent/llm-timeout), else
-        an eca's 10800 (eca rule 12: its llm is a CLI adapter, eca rule 9 -- eca_cli), else 300."""
-        with self.cv:
-            t = self.llm_timeout
-        if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0:
-            return t
-        return ECA_LLM_TIMEOUT if self.eca_cli() is not None else LLM_TIMEOUT
-
-    def h_llm_timeout(self, rest, out):
-        """agent rule 67: X agent llm timeout [<seconds> | default] -- print the limit (and where it comes from), set one
-        (kept across a restart: save.json), or go back to the default."""
-        from agentbase import reply
-        if not rest:
-            with self.cv:
-                t = self.llm_timeout
-            eca = self.eca_cli() is not None
-            dflt = ECA_LLM_TIMEOUT if eca else LLM_TIMEOUT
-            if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0:
-                out.write(f'{t:g} s (set; "agent llm timeout default" goes back to {dflt:g} s)\n')
-            else:
-                out.write(f'{dflt:g} s (the default{" of an eca" if eca else ""})\n')
-            return 0
-        if len(rest) == 1 and rest[0] == 'default':
-            with self.cv:
-                self.llm_timeout = None
-            return 0
-        try:
-            v = float(rest[0]) if len(rest) == 1 else 0.0
-        except ValueError:
-            v = 0.0
-        if not 0 < v < float('inf'):
-            return reply(out, 2, 'usage: agent llm timeout [<seconds> | default]   (seconds: a number more than 0)')
-        with self.cv:
-            self.llm_timeout = int(v) if v == int(v) else v
-        return 0
-
-    @staticmethod
-    def timed_out(rc, sec, limit, ns):
-        """run_capture killed the llm at the limit (124 after the limit; an llm that exits 124 by itself earlier is not)."""
-        return rc == 124 and 'why' not in ns and sec >= limit
-
-    def cut_note(self, r, req):
-        """(with self.cv held) agent rule 67: the words of a round cut off by the time limit go to the model again with
-        CUT_NOTE as a line in front of the round's first sentence (the cut one's go first), both in "round" and in its
-        entry of the history sent -- only in what is sent, not in the history kept (it is not something anyone said)."""
-        first = next((i for i in r['ids'] if i in r['entries']), None)
-        if first is None:
-            return
-        note = CUT_NOTE.format(r['cut']) + '\n'
-        e = r['entries'][first]
-        for k, h in enumerate(self.history):
-            if h is e:
-                req['history'][k]['text'] = note + str(req['history'][k].get('text', ''))
-                break
-        for item in req['round']:
-            if item['id'] == first:
-                item['text'] = note + item['text']
-                break
 
     def finish(self, r, rc, text, stall=False, park=False, cut=None):
         """stall (agent rule 14: the llm call failed, or before_llm blocked it): the round stops and goes back to idle; its

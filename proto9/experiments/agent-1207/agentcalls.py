@@ -1,4 +1,6 @@
-# agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock -- the proc's own (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, and "agent ..." dispatched to the parts, a mixin of agent.Agent.
+# agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock, dispatched to its parts; a mixin of agent.Agent.
+# The proc's own calls (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, "ext", "eca", "wca", and
+# "agent ..." to the parts.
 import os
 
 import aoslib as L
@@ -71,7 +73,7 @@ class CallsMixin:
             return 0
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
-        if head == 'eca':          # eca rules 1-4: the screen, for an agent whose llm is eca-llm (agenteca.py)
+        if head == 'eca':          # the screen, for an agent that declared eca (agenteca.py; non-zero when it did not)
             return self.h_eca(rest, stdin, out)
         if head == 'wca': return self.h_wca(rest, stdin, out)      # wca rules 4, 7: session, new (agentwca.py)
         raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # proc rule 6

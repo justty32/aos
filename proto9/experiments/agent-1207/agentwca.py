@@ -1,4 +1,9 @@
-# agentwca.py: the wca (webchat agent 0.1.0, proto9/iface/wca/; 04b of line p9-wca-1210) on a running agent -- what makes an agent a wca (wca_llm: its llm is webchat-llm and it carries llm-self; the one place that tells, registered in agentext, rule 15), "X wca session [-j] | new" (rules 4, 7; X/wca/session.json, line p9-wca-1214 03h), the start warning that wca is "not registered" taken away once it is one (its llm set to webchat-llm <W> after the start: at its next wca call or model call), and what it does with webchat-llm's answers: the warnings into status and X/log (rules 3, 8, 11), exit 6 -> compact -k 0 (with a note asking for a full summary) when it carries it, then ctl retry of that round (rule 10, the one exception to agent rule 16); a mixin of agent.Agent.
+# agentwca.py: the wca on a running agent (a mixin of agent.Agent): "X wca session [-j] | new" and what it does with webchat-llm's answers.
+# A wca is one by its own declaration: X's ext list names wca ("Which agent is a wca" in aos-spec/agent/wca/aswca); its llm
+# and llm-self are not looked at, so with another llm its features may not work. X/wca/session.json is the record of the
+# conversation on W ("One wca, one conversation" in aos-spec/agent/wca). webchat-llm's warnings go into status and X/log;
+# its exit 6 (over W's limit) -> compact -k 0 when it carries compact, then ctl retry of that round ("Forced compacting"
+# in aos-spec/agent/wca/long). The adapter itself is ./webchat-llm (wcllm*.py).
 import json
 import os
 import threading
@@ -6,7 +11,6 @@ import threading
 from agentbase import log, reply
 import aoslib as L
 
-LLM_NAME = 'webchat-llm'     # the webchat transfer's file name (wca rule 1)
 OVER = 6                     # wca rule 12: what is to be sent is over W's limit; compact first (rule 10)
 USAGE = 'usage: wca session [-j] | new | ext ls|add ...'
 NO_COMPACT = 'wca carries no compact: an over-long turn is cut, not compacted'
@@ -18,36 +22,15 @@ FORCED_NOTE = ('This summary is all a new conversation will see of the entries a
 class WcaMixin:
     """wca rules 4, 7, 10, 11, 15, 17 on the agent's side; the rest is ./webchat-llm (wcllm*.py)."""
 
-    def wca_llm(self):
-        """(W, the transfer's other args) when this agent is a wca (rule 15: llm = webchat-llm <W> ..., with llm-self),
-        else None."""
-        with self.cv:
-            llm = list(self.llm)
-        if len(llm) < 2 or os.path.basename(llm[0]) != LLM_NAME or not self.has_ext('llm-self'):
-            return None
-        return llm[1], llm[2:]
-
     def wca_dir(self):
         return os.path.join(self.proc, 'wca')
 
-    def wca_settled(self):
-        """A wca started from a source folder with no llm warned at its start that "wca" is not there (agentext); once
-        its llm is webchat-llm <W> (the second of the two lines that start one), that warning goes."""
-        with self.cv:
-            ws = [w for w in self.warnings if not w.startswith('"wca" is in the top-level ext list but it is not there')]
-            if ws == self.warnings:
-                return
-            self.warnings = ws
-        log('wca: its llm is webchat-llm now; the "not registered" warning is gone')
-        self.update_state()
-
     def h_wca(self, argv, stdin, out):
-        if self.wca_llm() is None:
-            return reply(out, 2, 'this agent is no wca: its llm is not webchat-llm, or it does not carry llm-self '
-                                 '(agent llm set <webchat-llm> <W> [flags]; agent ext add llm-self)')
+        if not self.ext_here('wca'):      # not declared: non-zero even when its llm is webchat-llm
+            return reply(out, 2, 'wca: this agent has not declared wca ("X ext ls" has no wca; "X ext add wca" declares it); '
+                                 'nothing done')
         if not self.proc:
             return reply(out, 2, 'wca: a one-shot agent has no session of its own (each call opens a new one)')
-        self.wca_settled()
         sub, rest = (argv[0], argv[1:]) if argv else ('', [])
         if sub == 'session' and rest in ([], ['-j']):      # rule 4: W's root TAB the session's id; nothing yet: no line
             try:
@@ -67,17 +50,21 @@ class WcaMixin:
         raise L.UsageError(USAGE)
 
     def wca_after_start(self):
-        """rule 17: a wca without compact says so once (an over-long turn is then only cut, rule 11)."""
-        if self.proc and self.wca_llm() is not None and not self.has_ext('compact'):
+        """A wca without compact says so once at start (an over-long turn is then only cut: "Forced cutting from the
+        front" in aos-spec/agent/wca/long)."""
+        if self.ext_here('wca'):
+            self.wca_warn_compact()
+
+    def wca_warn_compact(self):
+        if self.proc and not self.has_ext('compact'):
             self.warn(NO_COMPACT)
             log('warning: ' + NO_COMPACT)
 
     def wca_warnings(self, rep):
         """rules 8, 11: webchat-llm's reply may carry "warnings" (cut): into status and
         X/log (only counts and ids there, never text: the transfer writes them so)."""
-        if self.wca_llm() is None:
+        if not self.ext_here('wca'):
             return
-        self.wca_settled()
         ws = rep.get('warnings') if isinstance(rep, dict) else None
         if not isinstance(ws, list):
             return
@@ -91,10 +78,8 @@ class WcaMixin:
         """rule 10: webchat-llm exited 6 (over W's limit): the round has stopped like any failed call (agent rule 14: an
         ask gets 3, a listen the answer later); then compact if it carries it, and ctl retry that round, whatever compact
         did. Once a round: the transfer itself cuts the second time (rule 11), it never answers 6 twice for one round.
-        Called on every call that reached the llm and failed: a wca that is one by now loses the start warning here too."""
-        if self.wca_llm() is not None:
-            self.wca_settled()
-        if rc != OVER or self.oneshot or self.stopping or not ids or self.wca_llm() is None:
+        Only for a declared wca: exit 6 of another llm means nothing here."""
+        if rc != OVER or self.oneshot or self.stopping or not ids or not self.ext_here('wca'):
             return
         threading.Thread(target=self.wca_compact_retry, args=(list(ids),), daemon=True).start()
 

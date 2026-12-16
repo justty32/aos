@@ -41,19 +41,20 @@ def fail(rc, msg):
 
 
 def into_screen(cli, req, root, wait):
-    """eca-a2a 0.2.0 (round 16): the screen is open and the extension is carried: put this round's sentences into the
-    screen's CLI (rule 1) and answer with its turn (rule 5); what cannot go in is blocked as eca rule 6 says (rule 7)."""
+    """The screen is open and eca-a2a is carried: put this round's sentences into the screen's CLI and answer with its
+    turns ("Putting into the screen", "The answer" in eca-a2a); what cannot go in is blocked ("Cannot put in")."""
     import ecaa2a as A
+    import ecaa2arun as R
     name = E.screen_name(root)
     head = f'the eca screen is open (tmux session {name})'
     then = 'close it (X eca close: the round then runs again by itself, hole 180)'
     items = M.round_items(req)
     if cli not in A.HAS_INBOX:
         return fail(1, f'{head} and {cli} has no inbox to put the words into (eca-a2a rule 7: blocked); {then}')
-    if A.slashed(items):
+    if R.slashed(items):
         return fail(1, f'{head} and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type '
                        f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
-    rc, text = A.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root))
+    rc, text = R.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root))
     if rc == 0:
         sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')
         return 0

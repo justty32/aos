@@ -1,0 +1,186 @@
+# agentscreen.py: the life of an eca's screen after it is open: close it, close it when the agent stops, rerun what it stopped.
+# A mixin of agent.Agent beside agenteca.py. The screen has a tmux server of its own (ecalib.tmux_argv), so ending it
+# touches nothing of the user's. "close" and "When the screen is gone" are in main of aos-spec/agent/eca, "When eca is
+# stopped" in aos-spec/agent/eca/aseca; a round the screen stopped runs again once the screen is gone.
+import os
+import signal
+import stat
+import subprocess
+import threading
+import time
+
+import ecalib as E
+from agentbase import log, reply
+
+SCREEN_POLL = 1.0      # seconds: how often a round the screen stopped looks whether the screen is still there
+
+
+def tmux(root, *argv):
+    """tmux on the screen's own server (ecalib.tmux_argv: tmux -L <screen name>, never the user's default server); the
+    server it starts keeps no Claude Code session's names in its env (E.FOREIGN_ENV)."""
+    try:
+        p = subprocess.run(E.tmux_argv(root) + list(argv), env=E.cli_env(), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+    return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def drop_socket(root):
+    """After the screen's tmux server was ended: its socket file ($TMUX_TMPDIR or /tmp, tmux-<uid>/<screen name>) when
+    tmux left it there -- only a socket, ours, with no server answering on it. Nothing else is touched; an error is
+    left as it is (the next eca open makes a new server all the same)."""
+    p = os.path.join(os.environ.get('TMUX_TMPDIR') or '/tmp', f'tmux-{os.getuid()}', E.screen_name(root))
+    try:
+        st = os.lstat(p)
+        if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
+            return
+        if tmux(root, 'list-sessions')[0] == 0:      # a server answers there again: not ours to take away
+            return
+        os.remove(p)
+    except OSError:
+        pass
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    try:
+        with open(f'/proc/{pid}/stat') as fh:
+            return fh.read().rsplit(')', 1)[1].split()[0] != 'Z'
+    except OSError:
+        return False
+
+
+def end_cli(pids, waits=(5.0, 3.0, 2.0)):
+    """The CLI in the pane gets SIGHUP from tmux but may take seconds to end (Claude Code does): wait up to waits[0] s,
+    then SIGTERM (waits[1] s), then SIGKILL (waits[2] s), so close returns with the CLI (and the aos-mcp it started) gone
+    (ours)."""
+    for sig, wait in zip((None, signal.SIGTERM, signal.SIGKILL), waits):
+        left = [p for p in pids if alive(p)]
+        if not left:
+            return
+        for p in left:
+            if sig is not None:
+                try:
+                    os.kill(p, sig)
+                except OSError:
+                    pass
+        end = time.time() + wait
+        while time.time() < end and any(alive(p) for p in left):
+            time.sleep(0.1)
+
+
+class ScreenMixin:
+    """Closing the screen and what waits on it going (eca close, the agent stopping and starting again)."""
+
+    def eca_close(self, out):
+        """eca rule 2: close the screen, the conversation kept; refused while it answers."""
+        if not self.screen_up():
+            out.write('no screen open\n')
+            return 0
+        with self.cv:
+            busy = self.state == 'busy'
+        if busy:
+            return reply(out, 1, 'eca close: it is answering (agent status: busy); close it after this round')
+        rc, msg = self.screen_shut()
+        if rc != 0:
+            return reply(out, 1, f'eca close: {msg}')
+        log(f'eca: screen closed: {self.screen_name()}')
+        self.retry_screen_blocked('closed by eca close')
+        return 0
+
+    def screen_shut(self, waits=(5.0, 3.0, 2.0)):
+        """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
+        server is the screen's own), then the CLI in it waited for (end_cli), then the socket file tmux left taken away
+        (drop_socket). (0, '') or (rc, what went wrong)."""
+        rc, pids = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
+        pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
+        rc, msg = tmux(self.root(), 'kill-server')
+        if rc != 0:
+            return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
+        end_cli(pids, waits)
+        drop_socket(self.root())
+        return 0, ''
+
+    # ----- user 12-09 paragraph 294: the screen is part of the eca, it closes when the eca stops -----
+    def screen_stop_start(self):
+        """stop() (ctl stop; SIGTERM: kernel kill, the kernel stopping): close the open screen in a thread, busy or not (the
+        stop cuts a round in hand as always, agent rule 26); inside the kernel's 5 s before SIGKILL (1.5 + 1.5 + 0.5 s)."""
+        if not self.proc or self.oneshot:
+            return
+
+        def shut():
+            if not self.screen_up():
+                return
+            rc, msg = self.screen_shut((1.5, 1.5, 0.5))
+            log(f'eca: screen closed with the agent stopping: {self.screen_name()}' if rc == 0 else
+                f'eca: warning: could not close the screen as it stopped: {msg}')
+        self.screen_stopper = threading.Thread(target=shut, daemon=True)
+        self.screen_stopper.start()
+
+    def screen_stop_wait(self, timeout):     # run() before it ends
+        t = getattr(self, 'screen_stopper', None)
+        if t is not None:
+            t.join(timeout)
+
+    def screen_after_start(self):
+        """Started again: no screen is opened (eca open does). A round its screen stopped runs again now (eca rule 2, hole
+        180), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
+        if not self.proc:
+            return
+        with self.cv:
+            ids = self.screen_blocked()
+            reason = self.stalled.get('reason') if ids else ''
+        if not ids:
+            return
+        if self.screen_up():
+            self.screen_watch(reason)
+        else:
+            self.retry_screen_blocked('not open when it started again')
+
+    # ----- hole 180 (user 12-09 paragraph 259, choice a): the rounds the open screen stopped run again when it goes -----
+    def screen_blocked(self):
+        """(with self.cv held) the ids of the stopped round when the screen stopped it (its reason has
+        ecalib.SCREEN_MARK: eca-llm blocked it while the screen was open, eca-a2a could not put it in, or the screen went
+        before the CLI answered it); else []."""
+        st = self.stalled
+        return list(st['ids']) if st and E.SCREEN_MARK in (st.get('reason') or '') else []
+
+    def retry_screen_blocked(self, why):
+        """The screen is gone: what it stopped runs again (as agent ctl retry); a round stopped for another reason waits."""
+        with self.cv:
+            ids = self.screen_blocked()
+        if not ids:
+            return
+        rc, _ = self.ctl('retry', mid=ids[0])
+        if rc == 0:
+            log(f'eca: screen {why}: the round it stopped runs again ({len(ids)} sentences)')
+
+    def screen_watch(self, reason):
+        """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
+        SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
+        the CLI quit), then run it again (hole 180)."""
+        if E.SCREEN_MARK not in (reason or '') or not self.proc:
+            return
+        with self.cv:
+            if getattr(self, 'screen_watching', False):
+                return
+            self.screen_watching = True
+
+        def watch():
+            try:
+                while True:
+                    with self.cv:
+                        if self.stopping or not self.screen_blocked():
+                            return
+                    if not self.screen_up():
+                        self.retry_screen_blocked('gone (not by eca close)')
+                        return
+                    time.sleep(SCREEN_POLL)
+            finally:
+                with self.cv:
+                    self.screen_watching = False
+        threading.Thread(target=watch, daemon=True).start()

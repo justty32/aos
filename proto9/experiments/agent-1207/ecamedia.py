@@ -69,7 +69,7 @@ def speakable(items):
 
 
 def a2a_items(items):
-    """-> [{"text": the sentence's body, "from"?}] for ecaa2a.run (the body has the picture lines; "from" is the sender)."""
+    """-> [{"text": the sentence's body, "from"?}] for ecaa2arun.run (the body has the picture lines; "from" is the sender)."""
     return [{'text': body_of(i), 'from': i.get('from')} for i in speakable(items)]
 
 

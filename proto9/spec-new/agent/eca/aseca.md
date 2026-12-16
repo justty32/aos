@@ -35,4 +35,4 @@ When eca is stopped (the cases in "Callers still waiting at stop" in aos-spec/ag
 The eca level uses ext per aos-spec/base/ext: `X eca ext ls`, `X eca ext add <name>`, and `X eca ext rm <name>` list, add, and remove eca's own extensions. Each extension's spec states what else happens when it is added or removed.
 
 - The eca level's own meta lists the extensions it carries from the start: by default, `S/eca/meta.json` (see "What to write in the source folder" in aos-spec/base/ext). Only listed extensions are carried. The agent level lists the agent's extensions (see "Which extensions the source carries" in aos-spec/agent).
-- To carry eca from the start, put it in the top-level list; whether it is an eca depends on what it actually does (see "Which agent is an eca").
+- To carry eca from the start, put it in the top-level list; whether it is an eca is its own declaration (see "Which agent is an eca").
