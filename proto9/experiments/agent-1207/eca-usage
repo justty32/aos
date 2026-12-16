@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# eca-usage: measure how much of the Claude account's quota is used (user 12-12 paragraph 431) -- `eca-usage [-t S] X`, X the root of a running eca whose screen is open on an idle Claude Code (best a spare one that does nothing else): types /usage into the screen, reads the panel's windows, closes it with Escape, and prints one JSON line {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model. Before typing it asks the eca (aos req X eca peek status: the CLI is claude, the agent is idle, the screen is open), the eca-a2a receipts when on (no turn running), and the screen (no "esc to interrupt", an empty input box); any doubt: refused with nothing typed. Exit 0 read; 1 refused, nothing typed; 2 bad usage; 4 typed /usage but no window could be read (Escape sent). Errors: one "error: " line on stderr.
+# eca-usage: measure how much of the Claude account's quota is used (user 12-12 paragraph 431) -- `eca-usage [-t S] X`, X the root of a running eca whose screen is open on an idle Claude Code (best a spare one that does nothing else): types /usage into the screen, reads the panel's windows, closes it with Escape, and prints one JSON line {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model. Before typing it asks the eca (aos req X eca peek status: the CLI is claude, the agent is idle, the screen is open), the mark of a running turn when eca-a2a is on (X/eca/busy, put by the screen's hooks: none), and the screen (no "esc to interrupt", an empty input box); any doubt: refused with nothing typed. Exit 0 read; 1 refused, nothing typed; 2 bad usage; 4 typed /usage but no window could be read (Escape sent). Errors: one "error: " line on stderr.
 import argparse
 import json
 import os
@@ -45,8 +45,8 @@ def ready(x, st):
         return f'the agent is not idle (agent status: {st["state"] or "unknown"}); try when it is'
     if not st.get('screen', '').startswith('open'):
         return f'no screen open (open one with: aos req {x} eca open)'
-    if st.get('a2a', '').startswith('on') and A2A.busy_of(A2A.read_events(x)[0]):
-        return 'the CLI in the screen is in a turn (eca-a2a: a prompt taken in, no stop yet); try when it is idle'
+    if st.get('a2a', '').startswith('on') and A2A.is_busy(x):
+        return 'the CLI in the screen is in a turn (its hooks\' mark X/eca/busy is there: a prompt taken in, no stop yet); try when it is idle'
     rc, screen = U.capture(x, True)
     if rc != 0:
         return f'cannot read the screen (tmux capture-pane exited {rc})'

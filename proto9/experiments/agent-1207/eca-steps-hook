@@ -7,7 +7,10 @@
 # and named in bad_fields), the fields a subagent may carry (agent_id, agent_type, up to AGENT_MAX other top-level
 # scalars whose name has "agent" or "parent" in it), tool_input with what looks like a key masked to *** (ecastepsmask.py)
 # and cut to INPUT_MAX bytes (then cut: true, input_len, input_sha256), and after the tool only done / interrupted --
-# never what the tool gave back, never a value of the environment. A line is at most LINE_MAX bytes. Fast on any input
+# never what the tool gave back, never a value of the environment. A line is at most LINE_MAX bytes. Written as little
+# as it can be (12-16, user: no write that is not needed): the line after the tool says only which step it ends
+# (POST_KEEP; the input, the folder and the rest are in the line before it) unless it has no tool_use_id to pair it
+# by, and the seq is read from the end of the file, not kept in a second file -- one write a line. Fast on any input
 # (README: the limits): stdin read to STDIN_MAX, strings bounded before masking. events.jsonl past EVENTS_MAX: renamed
 # events.1.jsonl (the older one goes) and started anew. X/eca/steps/off there: nothing kept. Standard library and
 # ecastepsmask.py only, no request, no other program; it only watches: whatever goes wrong it ends quietly, prints
@@ -26,14 +29,14 @@ import ecastepsmask as M  # noqa: E402
 INPUT_MAX = 4096                  # bytes of tool_input (as JSON) kept
 LINE_MAX = 8192                   # bytes of one line, at most
 STDIN_MAX = 32 * 1024 * 1024      # bytes of stdin read as JSON; past it the rest is read and thrown away (not_read)
-EVENTS_MAX = 16 * 1024 * 1024     # bytes of events.jsonl before it is renamed events.1.jsonl
+EVENTS_MAX = 4 * 1024 * 1024      # bytes of events.jsonl before it is renamed events.1.jsonl (so at most twice this)
 LOCK_S = 2.0                      # how long to wait for the lock; then the line goes in with seq null
 AGENT_MAX = 8                     # other fields named *agent* / *parent* kept (names to 64 characters)
-SEQ_MAX = 10 ** 15                # a seq in .lock or events.jsonl at or past this is junk (as a negative one is)
-SEQ = re.compile(rb'[ \t]{0,32}(\d{1,15})[ \t]{0,32}\n?$')
+SEQ_MAX = 10 ** 15                # a seq in events.jsonl at or past this is junk (as a negative one is)
 EVENTS, OLD, LOCK, OFF = 'events.jsonl', 'events.1.jsonl', '.lock', 'off'
 HOOKS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')
 KEEP = ('session_id', 'transcript_path', 'cwd', 'permission_mode', 'tool_name', 'tool_use_id', 'agent_id', 'agent_type')
+POST_KEEP = ('session_id', 'tool_name', 'tool_use_id', 'agent_id', 'agent_type')     # of KEEP, in the line after the tool
 SALVAGE = re.compile(r'(?<!\\)"(hook_event_name|session_id|transcript_path|cwd|permission_mode|tool_name|tool_use_id|'
                      r'agent_id|agent_type)"[ \t\r\n]{0,16}:[ \t\r\n]{0,16}"((?:[^"\\\n]|\\.){0,1024})"')
 
@@ -114,8 +117,9 @@ def regular_or_none(path):
 
 
 def append(d, row):
-    """One line into d/events.jsonl: under d/.lock (which also holds the last seq) the seq, the rename at EVENTS_MAX
-    and one write with O_APPEND, so hooks at the same time neither break a line nor lose the file."""
+    """One line into d/events.jsonl: under d/.lock (only locked, never written) the seq (one past the file's last),
+    the rename at EVENTS_MAX and one write with O_APPEND, so hooks at the same time neither break a line nor lose the
+    file."""
     import fcntl
     f = os.path.join(d, EVENTS)
     if not regular_or_none(f) or not regular_or_none(os.path.join(d, LOCK)):
@@ -131,14 +135,7 @@ def append(d, row):
                 if time.time() > end:
                     break
                 time.sleep(0.002)
-        row['seq'] = None
-        if locked:
-            m = SEQ.match(os.pread(lk, 32, 0))
-            if m:
-                row['seq'] = int(m.group(1)) + 1
-            else:      # .lock new, emptied or junk (not a number, below 0, past SEQ_MAX): go on from the last line
-                row['seq'] = last_seq(d) + 1
-            os.pwrite(lk, b'%-20d\n' % row['seq'], 0)
+        row['seq'] = last_seq(d) + 1 if locked else None
         line = dumps(row) + b'\n'
         if locked:
             try:
@@ -185,9 +182,11 @@ def build(p):
     ev = p['hook_event_name']
     row = {'at': round(time.time(), 3), 'hook': ev}
     bad, extra = [], 0
+    # the line after the tool: only what pairs it with the line before it (which has the rest), when it can be paired
+    slim = ev != 'PreToolUse' and isinstance(p.get('tool_use_id'), (str, int, float)) and p.get('tool_use_id') != ''
     for k, v in p.items():
         named = 'agent' in k or 'parent' in k
-        if k not in KEEP and not named:
+        if (k not in KEEP and not named) or (slim and k not in POST_KEEP):
             continue
         if isinstance(v, (dict, list)):
             if k in KEEP:
@@ -199,7 +198,7 @@ def build(p):
         row['bad_fields'] = bad
     if 'not_read' in p:
         row.update(cut=True, not_read=p['not_read'])
-    if 'tool_input' in p:
+    if 'tool_input' in p and not slim:
         cut(row, p['tool_input'])
     if ev == 'PostToolUse':
         r = p.get('tool_response')

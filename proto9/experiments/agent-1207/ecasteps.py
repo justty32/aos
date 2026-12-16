@@ -2,7 +2,8 @@
 # (one line per hook call, written by ./eca-steps-hook; events.1.jsonl before it) turned into X/eca/steps/view.jsonl:
 # one line a step (a PreToolUse and its PostToolUse, paired by session and tool_use_id) saying what it read, wrote, ran
 # and asked (an aos req, a letter, a subagent), each item sure true|false; a step it cannot read says unknown and why
-# (any error while reading one step, too: the other steps go on). The same events give the same bytes every time
+# (any error while reading one step, too: the other steps go on). A step whose PreToolUse line is gone (older than the
+# events kept) is unknown: the line after the tool has no input (12-16). The same events give the same bytes every time
 # (nothing of the clock, keys sorted). How each tool is read: TOOLS below and README.md (eca-steps); Bash: ecastepsrun.
 import json
 import os
@@ -157,6 +158,9 @@ def line(n, st, last):
     cwd = e.get('cwd') if isinstance(e.get('cwd'), str) and e.get('cwd') else None
     if not isinstance(d['tool'], str):
         d['unknown'] = 'no tool_name'
+    elif pre is None and 'tool_input' not in e and not e.get('cut'):
+        # eca-steps-hook keeps the input in the line before the tool only (12-16: written once)
+        d['unknown'] = 'its PreToolUse line is not here (older than the events kept): the input was only there'
     else:
         try:
             d.update(translate(d['tool'], e.get('tool_input'), cwd, bool(e.get('cut'))))

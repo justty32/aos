@@ -1,4 +1,4 @@
-# ecaa2a.py: the extension eca-a2a 0.2.0 (round 16): while the eca's screen is open, eca-llm puts this round's sentences into the inbox of the CLI in the screen (Claude Code's cross-session socket), one sentence a message with its sender, waits for the receipts (the screen's hooks, ./eca-a2a-hook, write X/eca/a2a/events.jsonl) and answers with the turn the CLI finished; what cannot be put in is blocked as eca rule 6 says. Only Claude Code has an inbox here.
+# ecaa2a.py: the extension eca-a2a 0.2.0 (round 16): while the eca's screen is open, eca-llm puts this round's sentences into the inbox of the CLI in the screen (Claude Code's cross-session socket), one sentence a message with its sender, waits for the receipts (the screen's hooks, ./eca-a2a-hook, write X/eca/a2a/events.jsonl) and answers with the turn the CLI finished; what cannot be put in is blocked as eca rule 6 says. Only Claude Code has an inbox here. events.jsonl is written as little as it can be and has a size limit (12-16, user: no write that is not needed, no file that only grows): put_event below says which lines are kept and when the file starts anew; Tail reads it across that.
 import json
 import os
 import shlex
@@ -17,6 +17,10 @@ STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both s
 GUARD_HOOK = os.path.join(HERE, 'eca-guard-hook')     # 12-13 (line alt-guard-1213): PreToolUse of Bash, off unless X/eca/guard/mode
 NOTIFY = 'aos-notify'          # eca-a2a rule 2: the sender when a sentence has no "from" (user 12-09 paragraph 256)
 EVENTS = 'events.jsonl'
+EVENTS_MAX = 1024 * 1024       # bytes of X/eca/a2a/events.jsonl: a line that would pass it starts the file anew (put_event)
+LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew; never written
+LOCK_S = 2.0                   # how long the hook waits for it; then it writes all the same
+WAITING = 'waiting'            # X/eca/a2a/waiting: an eca-llm round waits for the screen's answer (run); only then a stop line is kept
 SETTINGS = 'settings.json'
 SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen without eca-a2a (the session hook only)
 SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
@@ -42,7 +46,8 @@ def a2a_dir(root):
 
 def reset(root):
     """eca open: what an earlier screen left (its socket, its receipts, its busy mark) does not count."""
-    for f in (os.path.join(a2a_dir(root), EVENTS), os.path.join(root, 'eca', BUSY)):
+    d = a2a_dir(root)
+    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(root, 'eca', BUSY)):
         try:
             os.remove(f)
         except OSError:
@@ -66,6 +71,12 @@ def mark_busy(root, on):
         json.dump({'at': round(time.time(), 3)}, fh)
         fh.write('\n')
     os.replace(tmp, f)
+
+
+def is_busy(root):
+    """Is a turn of the screen's CLI running: the mark X/eca/busy (mark_busy) is there. What events.jsonl was read for
+    until 12-16; a prompt that is not ours is no longer written there."""
+    return os.path.lexists(os.path.join(root, 'eca', BUSY))
 
 
 def steps_hooks(root):
@@ -124,24 +135,128 @@ def write_session_settings(root):
     return f
 
 
-def read_events(root, offset=0):
-    """-> (the events written after byte offset, the new offset); a line not ended yet waits for the next read."""
+def wanted(root, row):
+    """Is this line of the hook read by anyone (user 12-16: no write that is not needed): a start always (the inbox), a
+    prompt when it is the receipt of one of our envelopes, a stop while an eca-llm round waits for it (WAITING). Whether
+    a turn runs is not read from here (is_busy)."""
+    ev = row.get('ev')
+    if ev == 'prompt':
+        return row.get('ack') is not None
+    if ev == 'stop':
+        return os.path.lexists(os.path.join(root, 'eca', 'a2a', WAITING))
+    return ev == 'start'
+
+
+def last_start(f):
+    """The last start line of the events file f, marked carried: true (bytes, with its newline); b'' when none."""
+    found = b''
     try:
-        with open(os.path.join(root, 'eca', 'a2a', EVENTS), 'rb') as fh:
-            fh.seek(offset)
-            data = fh.read()
+        with open(f, 'rb') as fh:
+            for line in fh:
+                if b'"start"' in line:
+                    try:
+                        d = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(d, dict) and d.get('ev') == 'start':
+                        d['carried'] = True
+                        found = (json.dumps(d, ensure_ascii=False) + '\n').encode('utf-8')
     except OSError:
-        return [], offset
-    end = data.rfind(b'\n') + 1
-    evs = []
-    for line in data[:end].splitlines():
+        pass
+    return found
+
+
+def put_event(root, row):
+    """The hook's one line into X/eca/a2a/events.jsonl, under X/eca/a2a/.lock. The file never only grows: a start line
+    starts it anew (nothing before the last start is read by anyone), and so does a line that would take it past
+    EVENTS_MAX -- then the last start line goes first, marked carried: true (the inbox is still told; who follows the
+    file skips it). Anew = written whole beside it and renamed in, so a reader has either file whole (Tail)."""
+    import fcntl
+    d = a2a_dir(root)
+    f = os.path.join(d, EVENTS)
+    line = (json.dumps(row, ensure_ascii=False) + '\n').encode('utf-8')
+    lk = os.open(os.path.join(d, LOCK), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        end = time.time() + LOCK_S
+        while True:
+            try:
+                fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() > end:
+                    break
+                time.sleep(0.002)
+        anew, head = row.get('ev') == 'start', b''
+        if not anew:
+            try:
+                anew = os.stat(f).st_size + len(line) > EVENTS_MAX
+            except OSError:
+                pass
+            if anew:
+                head = last_start(f)
+        if anew:
+            tmp = f + '.tmp'
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        else:
+            fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
         try:
-            d = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(d, dict):
-            evs.append(d)
-    return evs, offset + end
+            os.write(fd, head + line)
+        finally:
+            os.close(fd)
+        if anew:
+            os.replace(tmp, f)
+    finally:
+        os.close(lk)
+
+
+class Tail:
+    """X/eca/a2a/events.jsonl followed: read() -> the events written since the last read. The file is kept open, so
+    when the hook starts it anew (put_event: renamed in) the old one is read to its end first and the new one from its
+    start: no line is lost and none comes twice (two files started between two reads would lose the one in the middle:
+    the file starts anew at a SessionStart or at EVENTS_MAX, and run reads every POLL_S). A line not ended yet waits
+    for the next read."""
+
+    def __init__(self, root):
+        self.path = os.path.join(root, 'eca', 'a2a', EVENTS)
+        self.fh, self.buf = None, b''
+
+    def close(self):
+        if self.fh is not None:
+            self.fh.close()
+        self.fh, self.buf = None, b''
+
+    def lines(self):
+        self.buf += self.fh.read()
+        end = self.buf.rfind(b'\n') + 1
+        whole, self.buf = self.buf[:end], self.buf[end:]
+        evs = []
+        for line in whole.splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(d, dict):
+                evs.append(d)
+        return evs
+
+    def read(self):
+        evs = []
+        for _ in range(64):      # each turn of the loop is one file; more than a few in one read is no real case
+            if self.fh is None:
+                try:
+                    self.fh = open(self.path, 'rb')
+                except OSError:
+                    return evs
+            evs += self.lines()
+            try:
+                st, mine = os.stat(self.path), os.fstat(self.fh.fileno())
+                if (st.st_ino, st.st_dev) == (mine.st_ino, mine.st_dev):
+                    return evs
+            except OSError:      # taken away (eca open's reset): what comes next is a new file
+                pass
+            evs += self.lines()      # ours is no longer the one written to: nothing more comes into it
+            self.close()
+        return evs
 
 
 def inbox_of(evs):
@@ -154,16 +269,6 @@ def inbox_of(evs):
         return path if path and stat.S_ISSOCK(os.stat(path).st_mode) else ''
     except OSError:
         return ''
-
-
-def busy_of(evs, busy=False):
-    """Is the CLI in a turn after these events: a prompt starts one, a stop (or a new start) ends it."""
-    for e in evs:
-        if e.get('ev') == 'prompt':
-            busy = True
-        elif e.get('ev') in ('stop', 'start'):
-            busy = False
-    return busy
 
 
 def sender(frm):
@@ -231,41 +336,55 @@ def slashed(items):
 def run(root, items, wait, screen_alive):
     """eca-a2a rules 1, 3-7 for the sentences items (each {"text", "from"?}). -> (0, the answer) or (1, why in English:
     blocked, or the screen went). screen_alive() says whether the screen of eca rule 1 is still there."""
-    evs, off = read_events(root)
-    path = inbox_of(evs)
-    if not path:
-        return 1, ('blocked: the CLI in the screen has told no inbox yet (no SessionStart seen: the screen was opened '
-                   'without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to look)')
-    busy = busy_of(evs)
-    ids, data = wire(items)
+    tail = Tail(root)
+    mark = os.path.join(a2a_dir(root), WAITING)
     try:
-        deliver(path, data)
-    except OSError as e:
-        return 1, f'blocked: cannot write to the CLI\'s inbox {path}: {e.strerror or e}'
+        path = inbox_of(tail.read())
+        if not path:
+            return 1, ('blocked: the CLI in the screen has told no inbox yet (no SessionStart seen: the screen was '
+                       'opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to '
+                       'look)')
+        ids, data = wire(items)
+        with open(mark, 'w'):      # before the words go in: from here on the hook keeps the stop lines (wanted)
+            pass
+        try:
+            deliver(path, data)
+        except OSError as e:
+            return 1, f'blocked: cannot write to the CLI\'s inbox {path}: {e.strerror or e}'
+        return answer(root, tail, ids, wait, screen_alive)
+    finally:
+        tail.close()
+        try:
+            os.remove(mark)
+        except OSError:
+            pass
+
+
+def answer(root, tail, ids, wait, screen_alive):
+    """run()'s wait, after the words were put into the inbox: the receipts and then the turn's end, from the events."""
     want, acked, turns, started = set(ids), set(), [], False
-    idle_since = None if busy else time.time()
+    idle_since = None if is_busy(root) else time.time()
     next_screen = time.time() + SCREEN_EVERY_S
+    late = []                             # read when the screen was found gone: gone through first
     while True:
-        new, off = read_events(root, off)
+        new, late = late + tail.read(), []
         for e in new:
             ev = e.get('ev')
+            if e.get('carried'):          # a start line copied over when the file started anew: seen already
+                continue
             if ev == 'prompt':
-                busy = True
                 a = e.get('ack')
                 if a in want:
                     acked.add(a)
                     started = True
             elif ev == 'stop':
-                busy = False
                 if started:
                     turns.append(str(e.get('text') or ''))
                     if acked == want:     # rule 5: the turn finished after all were taken in (earlier ones joined)
                         return 0, '\n\n'.join(t for t in turns if t)
-            elif ev == 'start':           # the CLI started again (a new process): what was not taken in is lost
-                busy = False
         now = time.time()
         if acked != want:
-            if busy:
+            if is_busy(root):
                 idle_since = None
             else:
                 idle_since = idle_since or now
@@ -276,8 +395,8 @@ def run(root, items, wait, screen_alive):
         if now >= next_screen:
             next_screen = now + SCREEN_EVERY_S
             if not screen_alive():
-                new, off = read_events(root, off)
-                if new:
+                late = tail.read()
+                if late:
                     continue
                 if started:      # rule 6: taken in, not finished, the screen is gone
                     return 1, ('the eca screen closed before the CLI finished the turn it took the words into '
