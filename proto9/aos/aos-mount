@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] <root> [<mount point>]`; the plan: thinking/2026-12/15/aos-mount施工-1215) -- checks the words (a --view name must be a node interface defined in AOS_IFACE_DEFS or $AOS_HOME/iface/: aosiface.py, home.md rule 16), starts the p9ft next to it (lib/p9ft/p9ft) in the background with a clean env, waits until it is mounted and prints the mount point. Not in any spec: a tool of this install, like aos-boot.
+# aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] <root> [<mount point>]`) through the p9ft next to it (lib/p9ft/p9ft); a tool of this install, in no spec.
 """usage: aos-mount [--view <view>] <root> [<mount point>]
   Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
     cd "$(aos-mount ~/aos/run/root)"
@@ -9,10 +9,10 @@
                  stopped one shows no @state.
   <mount point>  an empty folder, or not there yet (made; the folder above it must be there). Without it:
                  $XDG_RUNTIME_DIR/aos-mount/<the root's name>-<view>, e.g. .../aos-mount/root-normal
-  --view <view>  normal (the default): the whole tree. Any other word names a node interface: <name>/ or <name>.md
-                 at the top of a folder of AOS_IFACE_DEFS or of $AOS_HOME/iface/ (agent, kernel, eca, ..). Only the
-                 procs fitting it (still told by their own meta.json "ext" and folders) are kept, the ones under a proc
-                 left out lifted up to its place. (An interface called normal cannot be picked here.) Anywhere.
+  --view <view>  normal (the default): the whole tree. Else a node interface: a folder <name>/ with a readme.md anywhere
+                 in AOS_IFACE_DEFS or $AOS_HOME/iface/ (agent, eca; a name found twice fails: write its path, proc/kernel).
+                 Only the procs fitting it (their meta.json "ext", their folders) are kept, the ones under a proc left
+                 out lifted up to its place; the mount point and p9ft use the last name. (No interface can be normal.)
   Mounted already on that mount point for the same root and view: prints the mount point again, exit 0.
   A p9ft-run control socket <mount point>.ctl sits next to the mount point while it is mounted.
   env     AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its iface/.
@@ -20,13 +20,7 @@
           The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
   exit    0 mounted, or mounted already | 1 not mounted | 2 bad use, no such interface (nothing made or started)
   To unmount: fusermount3 -u <mount point>   (add -z when a shell still sits inside)"""
-import errno
-import fcntl
-import os
-import select
-import subprocess
-import sys
-import time
+import errno, fcntl, os, select, subprocess, sys, time
 
 sys.dont_write_bytecode = True
 PROG = 'aos-mount'
@@ -49,16 +43,18 @@ def inside(a, b):
 
 
 def view_spec(v, rules, iface):
-    """--view word -> the p9ft --view value: normal -> normal (keeps all), NAME -> NAME=NAME (a defined NAME only)."""
+    """--view word -> the p9ft --view value: normal -> normal (keeps all), NAME or a/b/NAME -> NAME=NAME (defined only)."""
     if v == 'normal':
         return 'normal'
-    if not rules.iface_ok(v):
-        die(f'--view {v}: want normal or an interface name (letters, digits, "_", "-"), e.g. --view agent', 2)
+    if not all(rules.iface_ok(w) for w in v.split('/')):
+        die(f'--view {v}: want normal, an interface name (letters, digits, "_", "-") or its path in the specs, '
+            f'e.g. --view agent, --view proc/kernel', 2)
     try:
         iface.need(v, os.environ, note)
     except ValueError as e:
         die(str(e), 2)
-    return f'{v}={v}'
+    n = v.rsplit('/', 1)[-1]
+    return f'{n}={n}'
 
 
 def root_check(r):
@@ -256,7 +252,7 @@ def main(argv):
     import aosiface                        # next to this file (python puts its real folder first on sys.path)
     spec = view_spec(view, rules, aosiface)
     rroot = root_check(rest[0])
-    given = os.path.abspath(rest[1]) if len(rest) == 2 else default_mnt(rroot, view)
+    given = os.path.abspath(rest[1]) if len(rest) == 2 else default_mnt(rroot, spec.split('=')[0])
     # the folder above, as a real path: the mount table and p9ft's command line show it that way
     mnt = os.path.join(os.path.realpath(os.path.dirname(given)), os.path.basename(given))
     if any(c.isspace() for c in mnt):

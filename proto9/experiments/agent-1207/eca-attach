@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-# eca-attach: X/eca/.exec of an eca agent -- `aos exec X/eca open -a [--wait [S]]` (or --attach) opens the agent's screen ("eca open", a request) and puts this terminal on it (ecalib.attach); the agent behind the socket has no terminal, so attaching is the caller's (eca rule 1, request spec rule 11: a wrapper that only does what must be done on the caller's side).
+# eca-attach: X/eca/.exec of an eca agent, run on the caller's side by `aos exec X eca <words>` ("open -a" in aos-spec/agent/eca).
+# open -a [--wait [S]] (or --attach) opens the agent's screen (the request "eca open") and puts this terminal on it
+# (ecalib.attach): the agent behind the socket has no terminal, so attaching is the caller's ("Words that need the caller's
+# side" in aos-spec/base/call). Any other words need nothing here: they go on unchanged as the request "eca <words>" to X,
+# so `aos exec X eca <words>` gives what `aos req X eca <words>` gives ("The bundled program is a wrapper" in aos-spec/base/req).
 import os, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -18,19 +22,17 @@ def find_x():
     return root
 
 
-def main():
+def main(argv):
     X = find_x()
-    words = sys.argv[2:] if sys.argv[1:2] == ['open'] else None
     try:
-        import agenteca      # eca rule 1: -a with --wait [S] (user 12-12 paragraphs 461, 462), passed on to eca open
-        att, wait = agenteca.open_args(words) if words is not None else (False, None)
-    except ValueError:
+        import agenteca      # open -a with --wait [S], passed on to eca open
+        att, wait = agenteca.open_args(argv[1:]) if argv[:1] == ['open'] else (False, None)
+    except ValueError:      # not open's words: the request says why (exit 2)
         att = False
     if not att:
-        print('usage: aos exec <X>/eca open -a [--wait [S]]   (other eca commands are requests: aos req <X> eca ...)')
-        return 2
+        return forward(X, argv)
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
-        print('eca open -a attaches this terminal: run it on one (or open the screen with: aos req <X> eca open)')
+        print(f'eca open -a attaches this terminal: run it on one (or open the screen with: aos req {X} eca open)')
         return 2
     rc, text = L.req_capture(X, ['eca', 'open'] + ([] if wait is None else ['--wait', f'{wait:g}']))
     sys.stdout.write(text)
@@ -49,5 +51,19 @@ def main():
     return 0
 
 
+def forward(X, argv):
+    """The request "eca <argv>" to X, stdin passed on, its stdout frames to ours, its stderr to ours; its exit code is ours
+    (125-127 with the caller's English line when it could not be delivered)."""
+    def write(b):
+        sys.stdout.buffer.write(b)
+        sys.stdout.buffer.flush()
+
+    def write_err(b):
+        sys.stderr.buffer.write(b)
+        sys.stderr.buffer.flush()
+    rc = L.req_stream(X, ['eca'] + argv, sys.stdin.buffer, write, write_err)
+    os._exit(rc)     # do not wait for the stdin pump thread (as mail-exec)
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -1,4 +1,4 @@
-# aoswire.py: the wire format of a request (shared by the side that sends and the side that receives) -- the first line (argv_line, read_argv_line), the reply in frames o, e and the closing frame x (frame, trailer, Unframe, unframe) and the English line when it is not whole.
+# aoswire.py: the wire format of a request, both sides -- the first line (argv_line, read_argv_line), the reply in frames o, e, x (frame, trailer, Unframe, unframe), the line when it is not whole.
 import json, os, re
 
 
@@ -88,14 +88,14 @@ def one_line(text, n=None):
     return t if n is None else t[:n]
 
 
-NO_TRAILER = 125     # request spec rule 6: the reply is not whole (no closing frame, not in frames) -> the caller's own exit code
+NO_TRAILER = 125     # request spec "Incomplete reply": the reply is not whole (no closing frame, not in frames) -> the caller's own exit code
 HEAD_MAX = 32        # a frame head ("o 12\n") is at most 32 bytes, its newline in
 N_MAX = 2147483647   # the largest n of an o or e frame; more is a head not understood
 CHUNK = 65536        # ours: a sender cuts what it writes into frames of at most this much (not in the spec)
 HEAD_RE = re.compile(rb'([oex]) (0|[1-9][0-9]*)\n')
 
 
-# ----- rule 6: the reply in frames "o n\n<n bytes>" (stdout), "e n\n<n bytes>" (stderr), last "x N\n" (the closing frame) -----
+# ----- request spec "Exit codes and frames": the reply in frames "o n\n<n bytes>" (stdout), "e n\n<n bytes>" (stderr), last "x N\n" (the closing frame) -----
 
 def trailer(rc):
     """The closing frame a server sends last: "x N\n", N the exit code (decimal 0-255; anything else is sent as 1)."""
@@ -108,7 +108,7 @@ def frame(kind, b):
 
 
 class Unframe:
-    """The caller's side of rule 6, as the reply comes: feed(b) hands the data of o frames to out and of e frames to err
+    """The caller's side ("How the caller receives"), as the reply comes: feed(b) hands the data of o frames to out and of e frames to err
     (to out when err is None) at once, not waiting for a frame to be whole. end() -> (N, None) when the reply ended right
     after its closing frame, else (None, why) -- why is None when it just ended before the closing frame, or an English
     reason when it is not in frames (a head not understood, bytes after the closing frame). last: the last byte handed
@@ -180,7 +180,7 @@ def no_trailer_text(target, newline_first=False, root=None, why=None):
     AI-decided)."""
     what = (f'is not in frames ({why})' if why else 'ended without its closing frame "x N"')
     head = (('\n' if newline_first else '') +
-            f'the reply from {target} {what} (request spec, rule 6), so this call counts as failed (exit {NO_TRAILER}). '
+            f'the reply from {target} {what} (request spec "Incomplete reply"), so this call counts as failed (exit {NO_TRAILER}). '
             'The other side may have crashed or cut the reply short' + (', or speaks an older format; ' if why else '; '))
     if root is not None and os.path.abspath(root) == target:
         return head + 'the root is itself a socket file, so there is no <root>/log to point at; ask whoever runs it.\n'

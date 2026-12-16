@@ -1,37 +1,10 @@
-# aosreq.py: sending one request (request spec) -- find where X takes requests (.sock, the one X's meta "mapping" points at, or .in/.out), then stream (output goes to write) or capture (all at once, with a timeout and a cancel).
+# aosreq.py: sending one request (request spec) -- find where X takes requests (a sock: aossock; .in/.out), then stream (output to write) or capture (all at once, a timeout, a cancel).
 import os, select, socket, stat, threading, time
 
 import aosmt
+from aossock import NotOk, addr_once, connect, is_sock, unix_addr  # noqa: F401 (addr_once, unix_addr: for the servers that import them here)
 
 from aoswire import NO_TRAILER, Unframe, argv_line, no_trailer_text
-
-
-def unix_addr(path, op):
-    """op(addr) for a unix socket path (bind or connect). An AF_UNIX path holds at most 107 bytes, and roots nest
-    (K/kernel/procs/<id>/kernel/procs/<id>/...); a longer one goes through /proc/self/fd/<the folder's fd>/<name> (Linux).
-    A signal caught while it binds (EINTR: Python does not retry bind) tries again (a SIGTERM to an agent starting up)."""
-    while True:
-        try:
-            return addr_once(path, op)
-        except InterruptedError:
-            continue
-
-
-def addr_once(path, op):
-    if len(path.encode()) < 100:
-        return op(path)
-    fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        return op(f'/proc/self/fd/{fd}/{os.path.basename(path)}')
-    finally:
-        os.close(fd)
-
-
-def is_sock(p):
-    try:
-        return stat.S_ISSOCK(os.stat(p).st_mode)
-    except OSError:
-        return False
 
 
 def is_fifo(p):
@@ -42,9 +15,9 @@ def is_fifo(p):
 
 
 def find(x):
-    """Where X takes requests: ('sock', path) | ('inout', base) | None. Order: X itself a socket; X a folder whose meta
-    "mapping" has a ".sock" that is a socket (request spec rule 3a, base spec operation rule 5); X/.sock, X.sock, then
-    X/.in with X/.out (base X/.), then X.in with X.out (base X.), both FIFOs."""
+    """Where X takes requests (base cmd "Find where requests are accepted"): ('sock', path) | ('inout', base) | None.
+    Order: X itself a sock; the ".sock" X's meta "mapping" points at; X/.sock, X.sock; X/.in with X/.out, X.in with
+    X.out (both FIFOs). A sock is a unix socket or a pointer file (request spec detail "sock")."""
     x = os.path.abspath(x)
     if is_sock(x):
         return ('sock', x)
@@ -172,16 +145,18 @@ def stream(x, argv, in_file, write, note=None, write_err=None):
             _tell(_not_running(x, e), b'', write, note)
             return 126
     else:
-        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            c.settimeout(5)
-            unix_addr(target, c.connect)
-            c.settimeout(None)
-            c.sendall(argv_line(argv))      # an argument with a blank goes as a JSON string
+            c = connect(target)      # a unix socket, or a pointer file (its token line sent, "ok" read)
         except OSError as e:
-            c.close()
             _tell(_not_running(x, e), b'', write, note)
             return 126
+        except NotOk as e:
+            _tell(no_trailer_text(target, False, x, str(e)).rstrip('\n'), b'', write, note)
+            return NO_TRAILER
+        try:
+            c.sendall(argv_line(argv))      # an argument with a blank goes as a JSON string
+        except OSError:
+            pass      # it closed on us: what it sent (or nothing: not whole, 125) is read below
 
         def pump():
             try:
@@ -244,15 +219,17 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False):
         except OSError as e:
             return 126, 'error: ' + _not_running(x, e) + '\n'
     else:
-        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            c.settimeout(5)
-            unix_addr(target, c.connect)
+            c = connect(target)
+        except OSError as e:
+            return 126, 'error: ' + _not_running(x, e) + '\n'
+        except NotOk as e:
+            return NO_TRAILER, 'error: ' + no_trailer_text(target, False, x, str(e))
+        try:
             c.sendall(argv_line(argv) + data)
             c.shutdown(socket.SHUT_WR)
-        except OSError as e:
-            c.close()
-            return 126, 'error: ' + _not_running(x, e) + '\n'
+        except OSError:
+            pass      # it closed on us: what it sent (or nothing: not whole, 125) is read below
         c.settimeout(0.05)
         while True:
             if expired():

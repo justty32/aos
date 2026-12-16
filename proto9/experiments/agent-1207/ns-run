@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
-# ns-run: what the kernel runs for a proc shut in by a namespace (kernns.py) -- `ns-run BWRAP [bwrap options...] -- PROGRAM`: starts bwrap in a process group of its own (passing it the fds the kernel opened for --bind-fd and --ro-bind-fd) (so the kernel's SIGTERM to this one's group reaches only this one), passes SIGTERM and SIGINT on to the program inside (bwrap's own pid 1 there passes nothing on; the program is pid 2 and handles them as it would outside), and ends with the program's exit code (one killed by a signal: this one ends by the same signal, so the kernel sees it as it would see an unconfined proc). Killed itself (SIGKILL): bwrap --die-with-parent takes everything inside with it. The kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
+# ns-run: what the kernel runs for a proc shut in (kernns.py): signals in, the target's exit code out, nothing left behind.
+# `ns-run [systemd-run ... --] BWRAP [bwrap options...] -- PROGRAM` ("A proc shut in is still a proc" in aos-spec/proc/ns):
+# bwrap starts in a process group of its own (the kernel's SIGTERM to this one's group reaches only this one), with the
+# fds the kernel opened for it; SIGTERM and SIGINT go on to the program itself, not to the layer around it (with a pid
+# namespace bwrap's pid 1 passes nothing on; the program is its child); it ends with the program's exit code, or by the
+# same signal. When the program ends, what is left inside is killed: with a pid namespace bwrap does it, without one
+# this kills bwrap's process group. Killed itself (SIGKILL): bwrap --die-with-parent takes the program with it. The
+# kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
 import json, os, signal, subprocess, sys, threading, time
 
-KILL_WAIT = 5       # the kernel's own wait (kernel rule 3) when the kernel is gone and cannot do it
+KILL_WAIT = 5       # the kernel's own wait ("kill lets it stop itself first" in aos-spec/proc/kernel) when it is gone
+FD_OPTS = ('--bind-fd', '--ro-bind-fd', '--ro-bind-data')     # bwrap options followed by an fd the kernel opened
 
 
 def children(pid):
@@ -27,14 +35,16 @@ def children(pid):
 
 
 def main(argv):
-    if '--' not in argv or len(argv) < 3:
-        print('usage: ns-run BWRAP [bwrap options...] -- PROGRAM   (what the kernel runs for a proc shut in by a namespace)')
+    b = next((i for i, x in enumerate(argv) if os.path.basename(x) == 'bwrap'), None)
+    if b is None or '--' not in argv[b:] or len(argv) < b + 3:
+        print('usage: ns-run [systemd-run ... --] BWRAP [bwrap options...] -- PROGRAM   (what the kernel runs for a proc shut in)')
         return 2
     parent = os.getppid()
     r, w = os.pipe()
-    opts = argv[1:argv.index('--')]      # the fds the kernel opened for bwrap to bind (--bind-fd, --ro-bind-fd FD DEST)
-    fds = tuple(int(opts[i + 1]) for i, o in enumerate(opts[:-1]) if o in ('--bind-fd', '--ro-bind-fd'))
-    p = subprocess.Popen([argv[0], '--info-fd', str(w)] + argv[1:], pass_fds=(w,) + fds, process_group=0)
+    opts = argv[b + 1:b + argv[b:].index('--')]      # the fds the kernel opened for bwrap (FD after these options)
+    fds = tuple(dict.fromkeys(int(opts[i + 1]) for i, o in enumerate(opts[:-1]) if o in FD_OPTS))
+    pidns = '--unshare-pid' in opts
+    p = subprocess.Popen(argv[:b + 1] + ['--info-fd', str(w)] + argv[b + 1:], pass_fds=(w,) + fds, process_group=0)
     for fd in fds:
         os.close(fd)
     os.close(w)
@@ -53,7 +63,10 @@ def main(argv):
     found = []
 
     def program():
-        """The program's pid out here: the first child of bwrap's pid 1 inside (init); found once, kept."""
+        """The program's pid out here: the first child of bwrap's pid 1 inside (init), or init itself when there is no
+        pid namespace (then bwrap runs the program as its first child); found once, kept."""
+        if not pidns:
+            return init
         end = time.time() + 1
         while not found and init and time.time() < end and p.poll() is None:
             c = children(init)
@@ -90,6 +103,10 @@ def main(argv):
             time.sleep(0.2)
     threading.Thread(target=orphan_watch, daemon=True).start()
     rc = p.wait()
+    try:      # without a pid namespace: what the program left running in bwrap's group goes with it
+        os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
     if rc < 0:
         rc = 128 - rc
     if 128 < rc < 128 + 65 and rc - 128 not in (signal.SIGSTOP, signal.SIGTSTP):     # the program died of a signal

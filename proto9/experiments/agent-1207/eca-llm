@@ -17,7 +17,9 @@
 # usage.iterations holds that last one only); and every JSON the CLI gives back with a usage is kept, without its
 # "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to
 # usage.jsonl.1 first; a write that fails is one warning line in X's log when it keeps one (never made here), the
-# round goes on; nothing kept by the eca-a2a path, which has no usage). Exit 0 answered; 1 the CLI failed (the reason
+# round goes on; nothing kept by the eca-a2a path, which has no usage). An eca carrying claude (aos-spec/agent/eca/claude,
+# ecaclaude.py, ecaclaudellm.py): each run gets its settings file, a lost conversation is replaced with a recap, and with
+# the compact item compact's call is the CLI's own /compact. Exit 0 answered; 1 the CLI failed (the reason
 # in English on stdout); 2 a bad call.
 import json
 import os
@@ -27,6 +29,8 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ecaclaude as C  # noqa: E402
+import ecaclaudellm as CL     # noqa: E402
 import ecalib as E     # noqa: E402
 import ecamedia as M   # noqa: E402
 
@@ -138,6 +142,10 @@ def main(argv):
         return fail(2, bad)
     root = os.environ.get(E.SELF_ENV, '')
     root = root if root.startswith('/') and os.path.isdir(root) else ''
+    cl = cli == 'claude' and C.carried(root)      # the claude extension (aos-spec/agent/eca/claude; ecaclaude*.py)
+    comp = cl and CL.is_compact(root, req)        # its compact item: the CLI's own /compact (compact.md)
+    if comp and E.screen_open(root):              # compact.md "No compacting for them while the screen is open"
+        return fail(1, CL.SCREEN_COMPACT)
     if root and E.screen_open(root):
         if opts['a2a']:
             return into_screen(cli, req, root, opts['wait'])
@@ -167,6 +175,9 @@ def main(argv):
         sys.stdout.write(json.dumps(reply, ensure_ascii=False) + '\n')
         return 0
     sid = E.read_session(root, cli) if root and not opts['fresh'] else ''     # --fresh: a new conversation each round
+    if comp and not sid:       # compact.md "When there is no conversation to compact"
+        return fail(1, 'nothing to compact: the CLI has no conversation for this agent yet')
+    plain, text = text, CL.compact_prompt(text) if comp else CL.owed(root, req, text) if cl else text
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
     try:
@@ -175,17 +186,29 @@ def main(argv):
             E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
         if not on_stdin:
             cmd = cmd + ['--', text]
+        env = E.cli_env()        # not the names of a Claude Code session we may run under (line alt-leak-1212)
+        if cl:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start)
+            try:
+                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp)
+            except C.Blocked as e:      # hook.md: hooks.json unreadable, the CLI is not started (a failed llm call)
+                return fail(1, str(e))
+            cmd[1:1] = more
+            env.update(add)
+        cur = sid or keep
         try:
             t0 = time.time()
-            env = E.cli_env()        # not the names of a Claude Code session we may run under (line alt-leak-1212)
             p = subprocess.run(cmd, input=text.encode() if on_stdin else b'', stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, env=env)
             out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
-            if cli == 'claude' and sid and p.returncode != 0 and 'No conversation found' in out + err:
+            if cli == 'claude' and sid and p.returncode != 0 and CL.NOT_FOUND in out + err and not comp:
                 # the id was taken when the screen opened and nothing was typed there: no such conversation yet, so
-                # start it under the same id (eca rule 6; hole 165)
-                i = cmd.index('--resume')
-                cmd = cmd[:i] + ['--session-id', sid] + cmd[i + 2:]
+                # start it under the same id (eca rule 6; hole 165); with claude, one it had saved is lost: a new one
+                # with a recap (session.md)
+                if cl:
+                    cur, text = CL.lost(root, sid, req, text, plain, req.get('system') or '')
+                    if cur != sid:
+                        E.write_session(root, cli, cur)
+                cmd = CL.new_argv(cmd, cur)
                 p = subprocess.run(cmd, input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
                 out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
         except OSError as e:
@@ -198,9 +221,18 @@ def main(argv):
             # eca rule 13: kept whether or not the turn went well (a turn that failed may have used tokens too); a round
             # carries "round" (agent rule 29), compact's call for the summary does not (compact rule 3)
             keep_usage(root, d, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
+            summary = CL.compact_end(root) if comp else None      # compact.md details: from its PostCompact hook
             if p.returncode != 0 or not isinstance(d, dict) or d.get('is_error'):
                 why = d.get('result') if isinstance(d, dict) else tail(err or out)
                 return fail(1, f'claude exited {p.returncode}: {str(why)[:1500]}')
+            if comp:
+                if summary is None:
+                    return fail(1, 'the CLI did not compact (no PostCompact hook ran: this version does not take '
+                                   f'/compact here, or the llm line has its own --settings): {str(d.get("result"))[:300]}')
+                sys.stdout.write(json.dumps({'text': summary}, ensure_ascii=False) + '\n')
+                return 0
+            if cl:
+                CL.answered(root, cur)
             lost = M.denied(req, d)      # the CLI was not allowed to read a picture of this round (not always told)
             if lost:
                 n = M.entry_of(req, lost.get('path'))

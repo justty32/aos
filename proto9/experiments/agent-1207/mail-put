@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-# mail-put: the caller's own tool that puts one letter into an agent's mail door (line alt-mailb-1213; was mail-door) -- `mail-put <R>`, the letter (the JSON of mail rule 2) on stdin: done in this process, this runtime's way (mailput.put_to: nothing of R's is run; below R nothing is followed through a link; R running: its door's .sock, else its door's spool; an agent from before the door: mailput.old_put, one English line more). For tests and scripts; an agent's mail send does the same in its own process. While older senders are still about, it is also R's X/agent/mail/door/.exec (maildoor.packed: a zip of it and what it imports; run as `<R>/agent/mail/door/.exec put`, R from its own path, not followed). Exit 0: what R said, or "R is not running; ..." (and the old-way line first); a failure: "error: " and why in English on stdout (what R said, labeled "R said:"); nothing on stderr; no log (proc rule 11: the caller runs it).
+# mail-put: the caller's own tool that puts one letter into an agent's mail door -- `mail-put <R>`, the letter on stdin.
+# Done in this process (mailput.put_to: nothing of R's is run; below R nothing is followed through a link; R running: its
+# door's .sock, else its door's spool; an agent from before the door: mailput.old_put, one English line more). For tests
+# and scripts; an agent's mail send does the same in its own process. While older senders are still about, it is also
+# R's X/agent/mail/door/.exec (maildoor.packed: a zip of it and what it imports; run as `<R>/agent/mail/door/.exec put`,
+# R from its own path, not followed). Exit 0: what R said, or "R is not running; ..."; a failure: "error: " and why in
+# English on stdout (what R said, labeled "R said:"); nothing on stderr; no log (the caller runs it). `help`: what it takes.
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # the zip itself, or this folder
@@ -9,12 +15,16 @@ import mailspool as M
 
 def main(argv):
     me = os.path.abspath(sys.argv[0])      # do not follow a link: R is where it was called from
+    if argv == ['help']:      # "help" in aos-spec/base/call (a root is absolute, so it is never the word help)
+        sys.stdout.write(M.PUT_HELP if os.path.basename(me) == '.exec' else
+                         '<root>\tput one letter, a JSON object on stdin, into the mailbox of the agent at that absolute root\n')
+        return 0
     if argv == ['put'] and os.path.basename(me) == '.exec':      # run as R/agent/mail/door/.exec put (an older sender)
         R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(me))))
     elif len(argv) == 1 and argv[0].startswith('/'):
         R = argv[0]
     else:
-        sys.stdout.write('usage: mail-put <root>   (the letter, a JSON object, on stdin: mail rules 2, 4; the root an '
+        sys.stdout.write('usage: mail-put <root>   (the letter, a JSON object, on stdin: "Letters" in aos-spec/agent/mail and "put" in aos-spec/agent/mail; the root an '
                          'absolute path). As <root>/agent/mail/door/.exec it takes only put.\n')
         return 2
     raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)

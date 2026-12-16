@@ -1,7 +1,8 @@
-# aosiface: where the node interface definitions are and finding one by name (home.md rule 16: the folders of AOS_IFACE_DEFS, then $AOS_HOME/iface/; at the top of each, <name>/ or <name>.md) -- for aos-mount --view. A program importing it sets sys.dont_write_bytecode (nothing is written under AOS_HOME, home.md rule 12).
+# aosiface: finding a node interface definition by name for aos-mount --view (base home "Finding node interface definitions by name"): AOS_IFACE_DEFS, then $AOS_HOME/iface/, each a whole tree.
+# A program importing it sets sys.dont_write_bytecode (programs do not write into AOS_HOME: base home "Programs do not write into it").
 import os
 
-NOT_NAMES = ('README', 'map', 'other')   # a folder's entry, the maps, the folder of the rest (home.md rule 6)
+README = 'readme.md'      # only a folder with one is a definition (a main/ split folder has none)
 
 
 def places(env):
@@ -23,15 +24,31 @@ def places(env):
     return out
 
 
+def search(top, name):
+    """The folders <name>/ with a readme.md anywhere under top (links not followed into: no loops), or the one at the
+    path name when it has a /, e.g. proc/kernel. -> [path, ..] sorted; more than one is for the caller to refuse."""
+    if '/' in name:
+        if any(w in ('', '.', '..') for w in name.split('/')):
+            return []
+        p = os.path.join(top, name)
+        return [p] if os.path.isfile(os.path.join(p, README)) else []
+    out = []
+    for d, subs, _ in os.walk(top):
+        subs[:] = sorted(n for n in subs if not n.startswith('.'))
+        if os.path.basename(d) == name and d != top and os.path.isfile(os.path.join(d, README)):
+            out.append(d)
+    return out
+
+
 def need(name, env, warn):
-    """The definition of the node interface name -> its path (links followed). warn(text) is told of each folder that
-    is not there (skipped). Raises ValueError (the message says why) when there is none."""
+    """The definition of the node interface name (or its path in the specs, a/b/name) -> its path. The first folder
+    that has it counts; a name in more than one place there is refused (base home "Finding node interface definitions
+    by name"). warn(text) is told of each folder that is not there
+    (skipped). Raises ValueError (the message says why) when there is none."""
     where = places(env)
     if not where:
         raise ValueError(f'--view {name}: nowhere to look for interface definitions: set AOS_HOME (its iface/ folder) '
                          f'or AOS_IFACE_DEFS (absolute folders split by commas)')
-    if name in NOT_NAMES:
-        raise ValueError(f'--view {name}: {name} is not a node interface name (README, map and other are not)')
     home_i = len(where) - 1 if env.get('AOS_HOME') else -1     # the last one is $AOS_HOME/iface when it is set
     seen = []
     for i, d in enumerate(where):
@@ -42,9 +59,12 @@ def need(name, env, warn):
                 warn(f'warning: AOS_IFACE_DEFS: {d} is not a folder; skipped')
             continue
         seen.append(d)
-        if os.path.isdir(os.path.join(d, name)):
-            return os.path.join(d, name)
-        if os.path.isfile(os.path.join(d, name + '.md')):
-            return os.path.join(d, name + '.md')
-    raise ValueError(f'--view {name}: no interface {name} defined (looked for {name}/ and {name}.md in: '
-                     f'{", ".join(seen) or "no folder"})')
+        found = search(d, name)
+        if len(found) > 1:
+            rel = ', '.join(os.path.relpath(p, d) for p in found)
+            raise ValueError(f'--view {name}: {name} is in more than one place in {d}: {rel}; write the one you mean '
+                             f'as its path, e.g. --view {os.path.relpath(found[0], d)}')
+        if found:
+            return found[0]
+    raise ValueError(f'--view {name}: no interface {name} defined (looked for a folder {name}/ with a readme.md '
+                     f'in: {", ".join(seen) or "no folder"})')

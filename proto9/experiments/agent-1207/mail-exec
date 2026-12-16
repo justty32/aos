@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-# mail-exec: the X/agent/mail/.exec of a running agent (spec-1208 mail.md rule 4, agent rule 57; X/agent/mail/.exec is a symlink to this file, put there by the agent when it first starts) -- run by whoever calls, never by X; it takes only `put` (anything else: usage, exit 2; other mail commands are requests: aos req X agent mail ...). When X's agent answers on X/agent/.sock, the letter goes there as the request "mail put"; when it does not (X stopped or asleep: X/.sock and X/agent/.sock are gone), it checks the letter on stdin (mail rule 4) and puts it in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). No log (proc rule 11: the caller runs it); a failure says why in English on stdout ("error: " in front, our habit); nothing on stderr.
+# mail-exec: the X/agent/mail/.exec of a running agent, the delivery program: `put` (the letter on stdin) or `help`.
+# "The delivery program is always there" in aos-spec/agent/mail; X/agent/mail/.exec is a symlink to this file, put there
+# by the agent when it first starts. Run by whoever calls, never by X; it takes only `put` and `help` (anything else:
+# usage, exit 2; other mail commands are requests: aos req X agent mail ...). When X's agent answers on X/agent/.sock, the
+# letter goes there as the request "mail put"; when it does not (X stopped or asleep), it checks the letter and puts it
+# in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). No log (the caller runs it); a
+# failure says why in English on stdout ("error: " in front); nothing on stderr.
 import os, socket, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -12,7 +18,7 @@ ASOCK = os.path.join(X, 'agent', '.sock')
 
 
 def running():
-    """X's agent answers on X/agent/.sock (a socket that refuses = nobody there: request spec rule 3)."""
+    """X's agent answers on X/agent/.sock (a socket that refuses = nobody there: "Cannot connect" in aos-spec/base/req)."""
     if not L.is_sock(ASOCK):
         return False
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -27,8 +33,11 @@ def running():
 
 
 def main(argv):
+    if argv == ['help']:      # "help" in aos-spec/base/call
+        sys.stdout.write(M.PUT_HELP)
+        return 0
     if argv != ['put']:
-        sys.stdout.write(f'usage: {X}/agent/mail/.exec put   (the letter on stdin; mail rule 4). Other mail commands are '
+        sys.stdout.write(f'usage: {X}/agent/mail/.exec put   (the letter on stdin; "put" in aos-spec/agent/mail). Other mail commands are '
                          f'requests to the agent: aos req {X} agent mail ...\n')
         return 2
     if running():      # hand it to the agent on its .sock; its o frames to our stdout, e to our stderr, its N is ours
@@ -41,14 +50,14 @@ def main(argv):
             sys.stderr.buffer.flush()
         rc = L.req_stream(ASOCK, ['mail', 'put'], sys.stdin.buffer, write, write_err)
         os._exit(rc)     # do not wait for the stdin pump thread (a stdin left open made python abort, 134)
-    raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)      # line alt-mailb-1213: 1 MiB, as through the door
+    raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)      # 1 MiB, as through the door
     why = M.check_letter(raw)[1] if len(raw) <= M.MAIL_MAX else M.too_big_why()
     if why:
         sys.stdout.write(L.err_text(f'mail put: not taken: {why}'))
         return 1
     try:      # the spool folder opened without following a link; a cap on the whole spool (mailspool.spool_put)
         d = os.open(M.spool_dir(X), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-        try:      # the very bytes checked (line alt-mailb-1213b: written out again they could be larger than checked)
+        try:      # the very bytes checked (written out again they could be larger than checked)
             M.spool_put(d, raw)
         finally:
             os.close(d)

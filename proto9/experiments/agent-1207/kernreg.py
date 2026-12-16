@@ -1,7 +1,12 @@
-# kernreg.py: the kernel's registry K/kernel/registry.json (kernel rule 26) -- written owner-only (0600) from the moment the file is made, since it keeps the --env values (kernel rule 36); read back when the kernel starts; and a kernel rename cut off half-way (K/kernel/rename.json, kernel rule 37) finished or undone then. On unless K/kernel/conf.json says {"registry": "off"} (kernel rule 39, read once when the kernel starts): off, nothing is read or written here (the names live in memory only). A registry this kernel cannot read (not JSON, not an object of procs, a proc without kind, target, cwd or status, or with one it cannot use) stops the kernel before it starts: Unreadable, the file left as it is (user 12-14 evening: what it cannot read, it stops and says so, nothing overwritten).
+# kernreg.py: the kernel's registry K/kernel/registry.json ("Where the list and state are stored" in aos-spec/proc/kernel).
+# Written owner-only (0600) from the moment the file is made, since it keeps the --env values; read back when the
+# kernel starts; a kernel rename cut off half-way (K/kernel/rename.json) finished or undone then. Off when
+# K/kernel/conf.json says {"registry": "off"} (the branch registry): nothing read or written. A registry this kernel
+# cannot read stops the kernel before it starts: Unreadable, the file left as it is.
 import json, os
 
 KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given (kernel rule 38), null when none
+NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
 CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off (kernel rule 39)
 
@@ -60,6 +65,12 @@ def entry_why(i, e):
     if env is not None and not (isinstance(env, dict) and all(isinstance(k, str) and isinstance(v, str)
                                                              for k, v in env.items())):
         return f'proc {json.dumps(i)}: "env" is not an object of names and string values'
+    for key in NS_KEYS:
+        v = e.get(key)
+        if key == 'ns' and isinstance(v, str):      # an older kernel's record of the list it used: still "shut in"
+            continue
+        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) and x.startswith('/') for x in v)):
+            return f'proc {json.dumps(i)}: "{key}" is not an array of absolute paths'
     if e.get('pid') is not None and (not isinstance(e['pid'], int) or isinstance(e['pid'], bool)):
         return f'proc {json.dumps(i)}: "pid" is neither a number nor null'
     return ''
@@ -112,13 +123,13 @@ def write_private(path, text):
 
 def save(k):
     """The registry of kernel k (under k.lock). pid (ours): of one running now, so a kernel started again after a cut-off
-    can tell it is still alive; ns: the list it was last started with (shut in); env: its --env (kernel rule 36)."""
+    can tell it is still alive; nsopt: its exec --ns files; ns: the list files its last start used; env: its --env."""
     if not k.registry_on:      # kernel rule 39: off, nothing written
         return
     with k.lock:
         d = {i: dict({x: e.get(x) for x in KEPT},
                      pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
-                     **({'ns': e['ns']} if e.get('ns') else {}), **({'env': e['env']} if e.get('env') else {}))
+                     **{x: e[x] for x in NS_KEYS if e.get(x)}, **({'env': e['env']} if e.get('env') else {}))
              for i, e in k.procs.items()}
         write_private(k.reg, json.dumps(d, indent=1))
 

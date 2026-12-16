@@ -4,36 +4,40 @@
 import os
 
 import aoslib as L
-from agentbase import ASK_TIMEOUT, COMPACT_KEEP, from_check, not_absolute, read_file, read_text, reply
+from agentbase import ASK_TIMEOUT, from_check, not_absolute, read_file, read_text, reply
 
 
 class CallsMixin:
-    """the calls (proc rules 1, 4, 6, 16; "agent ..." and "agent history ..."): a mixin of agent.Agent."""
+    """the calls (aos-spec/proc and its log; "agent ..." and "agent history ..."): a mixin of agent.Agent."""
 
     # ----- the calls -----
     def handle(self, argv, stdin, out):
-        """PROC/.sock: the proc's own (ctl stop|pause|resume, state, status, src, log, cwd), the kernel domain (agent
-        v0.1.10: it is a kernel for its subagents) and the agent domain. Whatever changed is saved (kept across a restart)."""
+        """PROC/.sock: the proc's own (ctl stop|pause|resume, state, status, src, log, cwd), the kernel domain (aos-spec/proc/kernel/as-kernel:
+        it is a kernel for its subagents) and the agent domain. Whatever changed is saved (kept across a restart)."""
         try:
             return self.handle1(argv, stdin, out)
         finally:
             self.save()
 
     def handle1(self, argv, stdin, out):
-        usage = 'usage: ctl stop | state | status | src | log | cwd [set <abs>] | ext ls|add ... | kernel ... | agent ... | eca ... (an eca) | wca ... (a wca)'
+        usage = ('usage: ctl stop | status | src | log | cwd [set <abs>] | ext ls|add ... | kernel ... | agent ... | eca ... (an eca) | '
+                 'wca ... (a wca) | help')
         if not argv:
             raise L.UsageError(usage)
+        rc = self.help_check(argv, out)      # "help" in aos-spec/base/call: help at each level, an unknown word is 2
+        if rc is not None:
+            return rc
         head, rest = argv[0], argv[1:]
-        if head == 'ctl':     # proc rule 1 stop
+        if head == 'ctl':     # "ctl stop" in aos-spec/proc
             u = ('usage: ctl stop   (the proc\'s ctl; pause, resume, cancel, retry are "agent ctl ...")')
             if rest == ['stop']:
                 self.stop()
                 return 0
-            if rest[:1] in (['pause'], ['resume']):     # agent rule 12: this agent does not do the proc's pause / resume
+            if rest[:1] in (['pause'], ['resume']):     # "X ctl pause is not agent ctl pause" in aos-spec/agent: this agent does not do the proc's pause / resume
                 return reply(out, 2, f'ctl {rest[0]} is not supported by this agent; "agent ctl {rest[0]}" is a different '
                                      'thing')
             raise L.UsageError(u)
-        if head == 'cwd':     # proc v0.1.2 (optional): cwd, cwd set <abs>
+        if head == 'cwd':     # "cwd and cwd set" in aos-spec/proc/cwd (optional): cwd, cwd set <abs>
             if not rest:
                 out.write((self.cwd or os.getcwd()) + '\n')
                 return 0
@@ -46,15 +50,15 @@ class CallsMixin:
                     return reply(out, 1, f'cwd set: {c} is not a folder')
                 with self.cv:
                     self.cwd = self.cwd_set = c
-                if self.timer is not None:      # timer rule 4: a target it runs itself runs in the agent's cwd now
+                if self.timer is not None:      # "Due" in aos-spec/agent/timer: a target it runs itself runs in the agent's cwd now
                     self.timer.set_cwd(c)
                 return 0
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
-        if head == 'ext':        # X ext: the domains on X (user 12-09 paragraphs 313, 314; extdom.py, agentext.ext_plug)
+        if head == 'ext':        # X ext: the domains on X ("Each level manages its own" in aos-spec/base/ext; extdom.py, agentext.ext_plug)
             return self.ext_call('X', rest, out)
         if rest[:1] == ['ext'] and self.ext_here(head):     # X <subdomain> ext (registered in agentext.DOMS)
             return self.ext_call(head, rest[1:], out)
-        if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here (as-kernel rule 1)
+        if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here ("How to carry it" in aos-spec/proc/kernel/as-kernel)
             if self.kernel is None:
                 raise L.UsageError(self.ext_missing('kernel'))
             return self.kernel.cmd(rest, stdin, out)
@@ -64,8 +68,8 @@ class CallsMixin:
         if head == 'src':
             out.write(self.src + '\n')
             return 0
-        if head == 'log' and not rest:     # proc rules 4, 16: the last 20 lines (at most 1 KB, from a whole line)
-            b = L.log_tail(L.find_log(self.proc)) if self.proc else None     # proc rule 10: X/log, then X/log.*
+        if head == 'log' and not rest:     # "How to read it" in aos-spec/proc/log: the last 20 lines (at most 1 KB, from a whole line)
+            b = L.log_tail(L.find_log(self.proc)) if self.proc else None     # "Finding the file" in aos-spec/proc/log: X/log, then X/log.*
             if b is None:
                 return reply(out, 1, f'{self.root()} keeps no log (no {self.root()}/log nor {self.root()}/log.*: started '
                                      'without --log, or with a name X log does not find)')
@@ -73,10 +77,14 @@ class CallsMixin:
             return 0
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
+        if head == 'eca' and rest[:1] == ['claude'] and self.ext_here('eca'):      # X eca claude ext (aos-spec/agent/eca/claude)
+            import ecaclaude      # not carried: its own "does not carry claude", 2
+            if rest[1:2] == ['ext'] or not ecaclaude.carried(self.proc):
+                return ecaclaude.ext_call(self.proc, self.src, rest[2:], out)
         if head == 'eca':          # the screen, for an agent that declared eca (agenteca.py; non-zero when it did not)
             return self.h_eca(rest, stdin, out)
-        if head == 'wca': return self.h_wca(rest, stdin, out)      # wca rules 4, 7: session, new (agentwca.py)
-        raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # proc rule 6
+        if head == 'wca': return self.h_wca(rest, stdin, out)      # "wca session", "wca new" in aos-spec/agent/wca (agentwca.py)
+        raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # "Unknown calls" in aos-spec/proc
 
     def h_agent(self, argv, stdin, out):
         if not argv:
@@ -86,15 +94,15 @@ class CallsMixin:
         if sub in ('say', 'ask'):
             p = L.AP(f'agent {sub}')
             p.add_argument('--queue', action='store_true')
-            p.add_argument('--from', dest='frm')     # agent rule 35: who said it (an absolute root; not checked)
-            p.add_argument('--image', action='append', default=[])     # agent rule 62: a picture, an absolute path; can be given again
+            p.add_argument('--from', dest='frm')     # "--from" in aos-spec/agent/from: who said it (an absolute root; not checked)
+            p.add_argument('--image', action='append', default=[])     # "Attaching images" in aos-spec/agent/image: a picture, an absolute path; can be given again
             if sub == 'ask':
                 p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
-                p.add_argument('-k', '--keep-waiting', action='store_true')    # rule 14: do not end when the round stops
-            # hole 179 (user 12-09 paragraphs 259-261, choice a): the words may be several; a word starting with "-" is
+                p.add_argument('-k', '--keep-waiting', action='store_true')    # "ask on a failed llm call" in aos-spec/agent: do not end when the round stops
+            # "say" in aos-spec/agent (its details): the words may be several; a word starting with "-" is
             # read as a flag wherever it is (before, after or among the words: "hi -t 5 there" = the words "hi there",
             # 5 s); after "--" all is words; one quoted argument ("fix the -t bug") is one word; an unknown -x is a usage
-            # error. Round 15 (hole 173) took everything from the first word on as words; this replaces it.
+            # error ("say" in aos-spec/agent).
             p.add_argument('text', nargs='*')
             a = L.parse_words(p, rest)
             if sub == "ask" and a.timeout <= 0:
@@ -103,7 +111,7 @@ class CallsMixin:
                 return reply(out, *from_check(a.frm))
             frm = os.path.normpath(a.frm) if a.frm else None
             text = read_text(a.text, stdin)
-            if not text.strip() and not a.image:      # agent rule 62: with a picture the words can be none
+            if not text.strip() and not a.image:      # "Attaching images" in aos-spec/agent/image: with a picture the words can be none
                 raise L.UsageError(f'agent {sub}: empty message (give it in argv or on stdin)')
             media = []
             if a.image:      # taken in before the message is: one that is not right = the message is not taken (exit 2)
@@ -120,8 +128,8 @@ class CallsMixin:
             return reply(out, *self.listen(rest[0]))
         if sub == 'chat':
             p = L.AP('agent chat')
-            p.add_argument('-k', '--keep-waiting', action='store_true')    # rule 14: as ask -k
-            p.add_argument('--from', dest='frm')       # rule 35: for every line it reads
+            p.add_argument('-k', '--keep-waiting', action='store_true')    # "chat on a failed llm call" in aos-spec/agent: as ask -k
+            p.add_argument('--from', dest='frm')       # "--from" in aos-spec/agent/from: for every line it reads
             a = p.parse_args(rest)
             if a.frm is not None and from_check(a.frm):
                 return reply(out, *from_check(a.frm))
@@ -138,7 +146,7 @@ class CallsMixin:
                     raise L.UsageError(usage)
                 return reply(out, *self.ctl(rest[0]))
             p = L.AP('agent ctl pause')
-            p.add_argument('-t', '--timeout', type=float)       # v0.1.1: none = no limit
+            p.add_argument('-t', '--timeout', type=float)       # "ctl pause" in aos-spec/agent: none = no limit
             a = p.parse_args(rest[1:])
             if a.timeout is not None and a.timeout <= 0:
                 raise L.UsageError('agent ctl pause: -t must be more than 0 seconds')
@@ -166,7 +174,7 @@ class CallsMixin:
                 with self.cv:
                     out.write(' '.join(self.llm) + '\n')
                 return 0
-            if rest[0] == 'timeout':        # agent rule 67: how long one llm call may take
+            if rest[0] == 'timeout':        # "llm timeout" in aos-spec/agent/timeout: how long one llm call may take
                 return self.h_llm_timeout(rest[1:], out)
             if rest[:2] == ['set', '--']:    # "--" before the path is taken and dropped (argparse habit)
                 rest = ['set'] + rest[2:]
@@ -185,11 +193,11 @@ class CallsMixin:
             return self.h_tools(rest, stdin, out, getattr(out, 'c', None))
         if sub == 'hook':
             return self.h_hook(rest, out)
-        if sub in ('goal', 'compact') and not self.has_ext(sub):     # user 12-09 paragraph 299: not in the ext list
+        if sub in ('goal', 'compact') and not self.has_ext(sub):     # not in the ext list ("Extensions at the agent level" in aos-spec/agent/ext)
             raise L.UsageError(self.ext_missing(sub))
         if sub == 'goal':
             return self.h_goal(rest, stdin, out)
-        if sub == 'tokens':      # agent rule 40
+        if sub == 'tokens':      # "tokens" in aos-spec/agent/tokens
             p = L.AP('agent tokens')
             p.add_argument('-j', '--json', action='store_true')
             a = p.parse_args(rest)
@@ -197,22 +205,22 @@ class CallsMixin:
             return 0
         if sub == 'compact':     # extension compact
             p = L.AP('agent compact')
-            p.add_argument('-k', '--keep', type=int, default=COMPACT_KEEP)
+            p.add_argument('-k', '--keep', type=int)      # none: COMPACT_KEEP (agentcompact; claude's compact item takes no -k)
             p.add_argument('note', nargs='*')
-            a = L.parse_words(p, rest, 'note')     # hole 179: flags among or after the words too, -- as say/ask
-            if a.keep < 0:
+            a = L.parse_words(p, rest, 'note')     # "say" in aos-spec/agent: flags among or after the words too, -- as say/ask
+            if a.keep is not None and a.keep < 0:
                 raise L.UsageError('agent compact: -k must be 0 or more')
             return reply(out, *self.compact(a.keep, read_text(a.note, stdin)))
-        if sub == 'timer':       # agent rule 51: handed to the timer proc, its trailer is ours
+        if sub == 'timer':       # "Where timer accepts requests" in aos-spec/agent/timer: handed to the timer proc, its trailer is ours
             if self.timer is None:
                 return reply(out, 1, 'agent timer: this agent has no timer proc (a one-shot agent has none)')
-            data = stdin.read() if stdin is not None and rest[:1] == ['add'] else b''     # only add keeps a stdin (timer rule 2)
+            data = stdin.read() if stdin is not None and rest[:1] == ['add'] else b''     # only add keeps a stdin ("timer add" in aos-spec/agent/timer)
             rc, text = self.timer.call(rest, data)
             out.write(text)
             return rc
         if sub == 'ext':         # X agent ext: goal, compact, tools-call, llm-self, aos-mcp
             return self.ext_call('agent', rest, out)
-        if sub == 'mail':        # agent rule 56
+        if sub == 'mail':        # "Requests of the mailbox owner" in aos-spec/agent/mail
             return self.h_mail(rest, stdin, out)
         if sub == 'emit':
             if len(rest) != 1:

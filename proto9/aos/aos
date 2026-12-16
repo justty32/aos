@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos: the entry of the aos command -- stat ls read cat write create touch mkdir remove rm wstat mv exec (aosops), req (aosreq), which (find only); a bare `aos` on a terminal is the interactive mode (aosshell).
+# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call (req or exec, chosen once), which, help; a bare `aos` on a terminal is the interactive mode (aosshell).
 import os
 import sys
 
@@ -10,24 +10,25 @@ import aosops
 import aosreq
 from aoswire import one_line
 
-USAGE = """usage: aos SUBCOMMAND [ARGS...]
-  aos stat [OPTIONS] [X]                   stat (metatable of X, a folder)
-  aos ls [OPTIONS] [X]                     read (metatable of X, a folder)
-  aos read X | aos cat X...                read (a file: its content; a folder: ls)
-  aos write X                              write (stdin becomes the content)
-  aos create [-d] P | aos touch P | aos mkdir P
-                                           create (metatable of P's folder)
-  aos remove [OPTIONS] P | aos rm [OPTIONS] P
-                                           remove (metatable of P's folder)
-  aos wstat P name=NEW | aos wstat P mode=OCTAL
-                                           wstat (metatable of P's folder)
-  aos mv A B                               rename in one folder = wstat; else mv
-  aos exec X [ARGV...]                     run X (a program, or a folder with an exec metatable)
-  aos req X [WORDS...]                     send one request to X (stdin goes to X)
-  aos which [-a] SUBCOMMAND [ARGS...]      say which metatable would run (0 found, 1 default), run nothing
-  aos which --any DIR                      0 when DIR has a metatable of any operation, else 1
-  aos -h | aos help                        this text
-  aos                                      on a terminal: the interactive mode"""
+HELP = (     # base calling "help": a word, a TAB, one sentence; also the usage (base cmd "Its own output and exit code")
+    ('stat', 'aos stat [OPTIONS] [X]: stat (the metatable of X, a folder; else stat)'),
+    ('ls', 'aos ls [OPTIONS] [X]: read (the metatable of X, a folder; else ls)'),
+    ('read', 'aos read X: read (a file: its content; a folder: as ls)'),
+    ('cat', 'aos cat X...: as read, several paths'),
+    ('write', 'aos write X: write (stdin becomes the content)'),
+    ('create', 'aos create [-d] P: create (the metatable of the folder of P; else touch, -d mkdir)'),
+    ('touch', 'aos touch P: as create'),
+    ('mkdir', 'aos mkdir P: as create -d'),
+    ('remove', 'aos remove [OPTIONS] P: remove (the metatable of the folder of P; else rm)'),
+    ('rm', 'aos rm [OPTIONS] P: as remove'),
+    ('wstat', 'aos wstat P name=NEW | aos wstat P mode=OCTAL: wstat (the metatable of the folder of P)'),
+    ('mv', 'aos mv A B: a rename in one folder is wstat; else mv'),
+    ('exec', 'aos exec X [WORDS...]: run X (a program, a folder with an exec metatable, or the attached X/<word>/.exec)'),
+    ('req', 'aos req X [WORDS...]: send one request to X (stdin goes to X)'),
+    ('call', 'aos call X [WORDS...]: look at X once, then do aos exec (an attached program, or nothing takes requests) or aos req'),
+    ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which --any DIR: say which metatable would run, run nothing'),
+    ('help', 'aos help | aos -h: this list'),
+)
 
 OPWORDS = tuple(aosops.BASE)
 
@@ -49,10 +50,13 @@ def warn(s):
 
 
 def usage(why=None, rc=2):
+    """The help lines: on stdout with exit 0 when asked for, on stderr after why for a usage error (exit 2). A bare
+    aos on a terminal is the interactive mode (base cmd shell)."""
     if why:
         say(why)
-    sys.stderr.write(USAGE + '\n')
-    sys.stderr.flush()
+    f = sys.stdout if rc == 0 else sys.stderr
+    f.write(''.join('%s\t%s\n' % h for h in HELP))
+    f.flush()
     return rc
 
 
@@ -106,6 +110,24 @@ def do_req(args):
     sys.stdout.flush()
     rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=say, write_err=write_err)
     os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
+
+
+def do_call(args, env):
+    """aos call X [WORDS...] (base cmd "aos call"): chooses once, before anything is sent or run -- the attached
+    program (aos exec), else a place that takes requests (aos req), else aos exec. Never the other one after a failure."""
+    if not args:
+        return usage('call needs X')
+    rc = check_mtpp(env)
+    if rc:
+        return rc
+    x = args[0]
+    if aosmt.attached(x, args[1:], env) is None:
+        if aosreq.find(x) is not None:
+            return do_req(args)
+        if os.path.isdir(x) and aosmt.exec_target(x, env) is None:
+            say('%s takes no requests now and has no exec metatable: it is not running, and there is nothing to run' % x)
+            return 126
+    return aosops.main('exec', args, env)
 
 
 # ---- which ----
@@ -190,6 +212,8 @@ def main(argv):
         return usage(rc=0)
     if w == 'req':
         return do_req(args)
+    if w == 'call':
+        return do_call(args, env)
     if w == 'which':
         return do_which(args, env)
     if w in OPWORDS:

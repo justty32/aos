@@ -1,4 +1,6 @@
-# prochook.py: the hooks of a proc's own domain (hook.md; llm kernel rules 15-19, webchat rule 12; from llmkhook.py of the llm kernel, 12-09) -- a mixin for a P.Proc that is given its domain, its events and its file at set-up (hook_setup): "<domain> hook ls|add|rm", the blockable gate and the notify queue.
+# prochook.py: the hooks of a proc's own domain, a mixin for a P.Proc (aos-spec/base/hook; used by the llm kernel, webchat).
+# Given its domain, its events and its file at set-up (hook_setup): "<domain> hook ls|help|<event> add|rm|ls|help",
+# the blockable gate and the notify queue.
 import json, os, re, threading, time
 
 import aoslib as L
@@ -30,8 +32,12 @@ class HookMixin:
         P.write_file(self.hpath, json.dumps(self.hooks, ensure_ascii=False))
 
     def h_hook(self, argv, out):
+        rows = [('ls', 'list the hooks (-a: of every event, empty ones too)')] + \
+            [(ev, f'the hooks run on {ev}') for ev in self.hevents] + [(L.HELP, 'what this level accepts')]
         if not argv:
-            raise L.UsageError(f'usage: {self.hdomain} hook ls [-a] | {self.hdomain} hook <event> add|rm|ls ...')
+            raise L.unknown_word('', rows, f'{self.hdomain} hook')
+        if argv[0] == L.HELP:      # "help" in aos-spec/base/call
+            return L.answer_help(argv, rows, out, f'{self.hdomain} hook')
         if argv[0] == 'ls':
             p = L.AP(f'{self.hdomain} hook ls')
             p.add_argument('-a', '--all', action='store_true')
@@ -42,12 +48,15 @@ class HookMixin:
         ev, rest = argv[0], argv[1:]
         if not EVENT_RE.match(ev):
             return P.reply(out, 2, self.fail_text(f'bad event id "{ev}": only letters, digits, _ and - (hook rule 3)'))
-        if ev not in self.hevents:          # llm kernel rule 15: only the events it names
-            return P.reply(out, 1, self.fail_text(f'no event "{ev}" here; the events of the {self.hwhat} are: '
-                                                  f'{" ".join(self.hevents)}'))
+        if ev not in self.hevents:          # only the events it names: a word this level does not know (exit 2)
+            raise L.unknown_word(ev, rows, f'{self.hdomain} hook')
+        ev_rows = [('add', f'run a program on {ev} ([-b] [-t S] [--name N] <target>)'), ('rm', 'take a hook off by its name'),
+                   ('ls', f'list the hooks on {ev}'), (L.HELP, 'what this level accepts')]
         if not rest:
-            raise L.UsageError(f'usage: {self.hdomain} hook {ev} add|rm|ls ...')
+            raise L.unknown_word('', ev_rows, f'{self.hdomain} hook {ev}')
         sub, rest = rest[0], rest[1:]
+        if sub == L.HELP:
+            return L.answer_help([sub] + rest, ev_rows, out, f'{self.hdomain} hook {ev}')
         if sub == 'ls' and not rest:
             with self.cv:
                 out.write(hook_lines(self.hooks, event=ev))
@@ -90,7 +99,9 @@ class HookMixin:
                 self.hooks_save()
             self.log(f'hook {rest[0]} taken off {ev}')
             return 0
-        raise L.UsageError(f'usage: {self.hdomain} hook {ev} add [-b] [-t S] [--name N] <target> | rm <name> | ls')
+        if sub in ('ls', 'rm'):
+            raise L.UsageError(f'usage: {self.hdomain} hook {ev} ls | rm <name> (nothing done)')
+        raise L.unknown_word(sub, ev_rows, f'{self.hdomain} hook {ev}')
 
     def call_hook(self, event, n, h, ev):
         ns = {}

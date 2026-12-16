@@ -3,7 +3,7 @@
 # X eca ext (eca-a2a), X wca ext (none yet). A start takes on what the list says (the source's on a level's first start,
 # then the level's own register X/meta.json, X/<subdomain>/meta.json) and registers what it took on.
 # Whether it is an eca or a wca is its own declaration: the list names it, nothing else is looked at ("Which agent is an
-# eca" in aos-spec/agent/eca/aseca, "Which agent is a wca" in aos-spec/agent/wca/aswca). While running anything at X's
+# eca" in aos-spec/agent/eca/as-eca, "Which agent is a wca" in aos-spec/agent/wca/as-wca). While running anything at X's
 # level may be added or removed except agent itself ("What X's level can add and remove" in aos-spec/agent).
 # ExtMixin (a mixin of agent.Agent): has_ext, the calls, X/ext/.sock, the switches of kernel (X/kernel/, AOS_KERNEL for
 # its tools, its procs put to sleep and woken), eca and wca (their folder and register), llm-self, eca-a2a.
@@ -18,7 +18,7 @@ from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ex
 
 # The subdomains with an ext list of their own, in the order "X ext ls" lists them; registered here and nowhere else.
 # name -> the extensions that level knows.
-DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp'), 'eca': ('eca-a2a',), 'wca': ()}
+DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp'), 'eca': ('eca-a2a', 'claude'), 'wca': ()}
 DECLARED = ('eca', 'wca')        # subdomains that are there only while X's list names them (their own declaration)
 TOP = ('kernel',) + DECLARED     # what X ext can add and remove; agent is there anyway and cannot be removed
 UNLISTED = '--a2a-unlisted'      # eca-llm's own flag (ours): eca-a2a is not carried at the eca level
@@ -140,7 +140,7 @@ class ExtMixin:
             if self.kernel_open():
                 self.kernel_serve()
                 self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
-                self.kernel.wake_all()      # askernel: taken off and back, the ones it put to sleep wake
+                self.kernel.wake_all()      # as-kernel: taken off and back, the ones it put to sleep wake
         except OSError as e:
             return f'its kernel part could not be made ({e})'
         except (kernreg.Unreadable, kernold.RootTaken) as e:      # its registry cannot be read; another kernel holds its root
@@ -149,7 +149,7 @@ class ExtMixin:
         return ''
 
     def kernel_take_off(self):
-        """X ext rm kernel (ExtList on_rm, before it is unregistered; askernel in aos-spec/proc/kernel): taken off first
+        """X ext rm kernel (ExtList on_rm, before it is unregistered; "Remove" in aos-spec/proc/kernel/as-kernel): taken off first
         under the lock (no X kernel ... starts a proc from then on), then stopped: X/kernel/*.sock go, the procs it runs go
         to sleep (up to 5 s); X/kernel/ stays. When stopping it fails it is put back, serving again. -> '' or why not."""
         with self.cv:
@@ -209,10 +209,10 @@ class ExtMixin:
             log('warning: ' + w)
             self.warn(w)
 
-    # ----- the kernel domain (askernel in aos-spec/proc/kernel; without it: no X/kernel, its tools ask the kernel over it) -----
+    # ----- the kernel domain (as-kernel in aos-spec/proc/kernel; without it: no X/kernel, its tools ask the kernel over it) -----
     def kernel_env(self):
         """AOS_KERNEL for its tools: itself when it is a kernel too; else the kernel that manages it (the AOS_KERNEL it was
-        started with, kernel rule 4), none when it had none."""
+        started with, "AOS_KERNEL" in aos-spec/proc/kernel), none when it had none."""
         if not self.proc:
             return {}
         if self.kernel is not None:
@@ -221,9 +221,9 @@ class ExtMixin:
 
     def kernel_open(self):
         """The kernel part is made only when needed and only once: on a start whose list has kernel (ext_load), or "X ext
-        add kernel" while it runs (kernel_take_on, then kernel_serve). Taken off and back on while it runs (as-kernel rule
-        3): the one taken off comes back, its names as they were (kernel rule 39: with the registry off they are in its
-        memory only; its X/kernel/conf.json is not read again). True = made (or brought back) now."""
+        add kernel" while it runs (kernel_take_on, then kernel_serve). Taken off and back on while it runs ("Remove" in
+        aos-spec/proc/kernel/as-kernel): the one taken off comes back, its names as they were ("Switch for saving the registry
+        list" in aos-spec/proc/kernel/registry: with the registry off they are in its memory only; its X/kernel/conf.json is not read again). True = made (or brought back) now."""
         with self.cv:
             if self.kernel is None and self.proc:
                 k = getattr(self, 'kernel_kept', None)
@@ -240,13 +240,13 @@ class ExtMixin:
             self.kernel.serve()
 
     def kernel_wake(self):
-        """as-kernel rule 2: on a start the procs it started wake before started is sent."""
+        """"One more step when stopping and starting again" in aos-spec/proc/kernel/as-kernel: on a start the procs it started wake before started is sent."""
         if self.kernel is not None:
             self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc})')
             self.kernel.wake_all()
 
     def kernel_down(self):
-        """as-kernel rule 1: on a stop the procs it started go to sleep (they wake when it starts again)."""
+        """"How to carry it" in aos-spec/proc/kernel/as-kernel: on a stop the procs it started go to sleep (they wake when it starts again)."""
         if self.kernel is not None:
             self.kernel.shutdown()
 

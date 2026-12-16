@@ -1,9 +1,9 @@
 #!/bin/bash
 # install: copies the agent-1207 prototype (proto9/experiments/agent-1207) into a new
-# $AOS_HOME laid out as proto9/iface/other/home/README.md says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
+# $AOS_HOME laid out as proto9/spec-new/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, doc/agent.md,
-# the specs in iface/ (a copy of proto9/iface) and the start/stop commands aos-boot, aos-shutdown
+# the specs in iface/ (a copy of proto9/spec-new as it is) and the start/stop commands aos-boot, aos-shutdown
 # (from proto9/aos, in lib/aos/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
 # Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
@@ -166,8 +166,8 @@ ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
 for c in aos-boot aos-shutdown aos-mount; do ln -s "../lib/aos/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
 # doc/: agent.md (what an agent reads first; the system text points here). iface/: the specs as they are in the repo's
-# proto9/iface, so an agent reads the version it runs, with no network.
-cp "$IN/agent.md" "$D/doc/agent.md" && cp -a "$REPO/proto9/iface" "$D/iface" \
+# proto9/spec-new (the English master, laid out as it is: iface/readme.md first), so an agent reads the version it runs.
+cp "$IN/agent.md" "$D/doc/agent.md" && cp -a "$REPO/proto9/spec-new" "$D/iface" \
   || die "copy doc and iface failed"
 
 # doc/installed-from: what this tree was installed from (see the usage above)

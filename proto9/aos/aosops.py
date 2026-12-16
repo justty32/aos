@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import aosmt
+import aossock
 
 BASE = {'stat': 'stat', 'ls': 'read', 'read': 'read', 'cat': 'read', 'write': 'write',
         'create': 'create', 'touch': 'create', 'mkdir': 'create', 'remove': 'remove',
@@ -132,7 +133,7 @@ def _default_cmd(op, args):
 def _plan_write(p, env, s):
     if os.path.exists(p):
         m = os.stat(p).st_mode
-        if st.S_ISSOCK(m):
+        if aossock.is_sock(p):      # a unix socket, or a pointer file (request spec detail "sock")
             return _refuse(2, '%s is a socket: write does not send requests (use: aos req %s ...)' % (p, p), s)
         if st.S_ISDIR(m):
             return _refuse(2, '%s is a folder: nothing written' % p, s)
@@ -198,6 +199,9 @@ def _plan_exec(args, env):
         return _refuse(2, 'exec needs a path')
     x, argv = args[0], args[1:]
     t = aosmt.exec_target(x, env)
+    a = aosmt.attached(x, argv, env) if t is None else None
+    if a is not None:      # the attached program of the domain argv[0], with the words after it
+        return _mt(a[0], a[1], 'exec', argv[1:], [(x, 'exec'), (a[1], 'exec')])
     if t is None:
         return _refuse(127 if not os.path.exists(x) else 126, aosmt.cannot_run_why(x, env))
     f, obj = t

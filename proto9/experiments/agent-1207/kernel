@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-# kernel: a tiny aos kernel daemon (spec-1208 kernel.md, kernel 0.2.0, on the base spec's call rules; the work is kernlib.Kernel) -- `kernel K` serves K/.sock (argv "kernel ..."; and, as the top proc nobody started, the proc calls state, status, log, ctl stop), K/kernel/.sock (the same without "kernel"; the only .sock under K/kernel/, user 12-13); exec'd procs live in K/kernel/procs/<id> (their stdout+stderr go to the log asked for with exec --log, else /dev/null), stopped ones are kept (start, rm --kill); `kernel --log <name> K` (12-14: --log before K, one file name in K's top level, kernel rule 38) joins its own stdout and stderr to K/<name>, else to /dev/null (kernel rule 29: no log unless asked); with no argv and AOS_PROC_SELF=K (kernel exec of a source folder whose .exec links here, e.g. defs/kernel) it is a proc under another kernel: its stdout and stderr were joined by that one (to the --log it was exec'd with, or /dev/null), it is put to sleep and woken with the tree under it (user 12-09 paragraph 297); every reply is in frames and ends with the closing frame "x N" (request spec rule 6). Runs until SIGTERM or "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its own call entries away (request spec rule 3). Also ext (extdom.py, user 12-09 paragraphs 310-314): K ext ls (the domains on K: kernel) on K/.sock and K/ext/.sock; nothing can be taken on or off. Before anything else (user 12-14 evening, the aos-boot plan) it locks K/kernel/pid and writes its pid there (kernold.take_root; held while it runs, emptied when it ends, never removed): another kernel holding it (tried again for 2 s) -> exit 3 and one line "error: kernel: K is served by another kernel already (...)"; then it reads its registry: one it cannot read (not JSON, a proc without kind, target, cwd or status ...) -> exit 1 and one "error: " line, the file left as it is. Both lines go to the stdout it was started with, before its output goes to K/<log name> or /dev/null (a kernel under another kernel: to what that one joined, the --log it was exec'd with or /dev/null).
+# kernel: the aos kernel daemon (aos-spec/proc/kernel): `kernel [--log <name>] K` serves K, or, with no argv and
+# AOS_PROC_SELF=K, it is a proc another kernel started ("A kernel under a kernel"). The work is kernlib.Kernel.
+# K/.sock takes "kernel ...", "ext ..." and the proc calls (state, status, log, ctl stop, help); K/kernel/.sock the same
+# without "kernel". Before anything else it locks K/kernel/pid (kernold.take_root): another kernel holding it -> exit 3;
+# then it reads its registry: one it cannot read -> exit 1, the file left as it is. Both say why on the stdout it was
+# started with, before its output goes to K/<log name> or /dev/null (no log unless asked). It runs until SIGTERM or
+# "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its entries away.
 import os, signal, sys, threading
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -61,7 +67,9 @@ except kernreg.Unreadable as e:      # changed since check() a moment ago: said 
     L.logline('kernel', f'error: {e}: not started, the file is left as it is')
     sys.exit(1)
 STATE = os.path.join(K, 'state')
-PROC_USAGE = 'the proc calls here: state | status | log | ctl stop; ext ls'
+TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext', 'what this kernel carries (only kernel)'),
+            ('state', 'this proc\'s state'), ('status', 'the same as state'), ('log', 'the last lines of its log'),
+            ('ctl', 'ctl stop: stop this kernel; the procs it runs are put to sleep'), (L.HELP, 'what this level accepts')]
 KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'eca'))     # K ext: the domains on K (12-09 paragraphs 313, 314)
 KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel (ext-common rule 4)
 
@@ -98,7 +106,11 @@ def top(argv, stdin, out):
     if argv == ['ctl', 'stop']:
         done.set()
         return 0
-    raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done): {kernlib.USAGE}; {PROC_USAGE}')
+    if argv[:1] == ['ctl']:
+        raise L.UsageError(f'ctl {" ".join(argv[1:])}: the only ctl word here is "ctl stop" (nothing done)')
+    if argv[:1] == [L.HELP]:
+        return L.answer_help(argv, TOP_HELP, out)
+    raise L.unknown_word(argv[0] if argv else '', TOP_HELP)     # "help" in aos-spec/base/call: exit 2
 
 
 set_state('running')

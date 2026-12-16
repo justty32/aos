@@ -1,15 +1,25 @@
-# extdom.py: ext on its own, apart from agents (user 12-09 paragraphs 299, 309-314, 337-340; ext-common rules 1-7) -- every level may have an ext that says what the level under it carries: X ext (the domains on X side by side: agent, eca, kernel), X agent ext (goal, compact, ...), X eca ext (eca-a2a). A source folder's level keeps its meta in meta.json in that level's folder unless its own .aosm "meta" points elsewhere (user 12-14 evening; ext-common rule 5); read_ext reads one level's list from a source folder (nothing written = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried, enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list (the unit: ext ls, ext add <name>, ext rm <name> (user 12-11 paragraph 417); what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain kernel uses it too.
+# extdom.py: ext on its own, apart from agents: one level's list of what the level under it carries (ext ls, add, rm, help).
+# "ext" in aos-spec/base/ext. Every level may have an ext: X ext (the domains on X side by side: agent, eca, kernel),
+# X agent ext (goal, compact, ...), X eca ext (eca-a2a). A source folder's level keeps its meta in meta.json in that level's
+# folder unless its own .aosm "meta" points elsewhere; read_ext reads one level's list from a source folder (nothing written
+# = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried,
+# enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list
+# (what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and
+# only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain
+# kernel uses it too.
 import errno, json, os, threading
 
 import aoslib as L
 
 USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '
          'rm takes one off now and registers that)')
-DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aosm: this file in the level's folder (ext-common rule 5)
+HELP = [('ls', 'what this level carries, one a line'), ('add', 'add <name>: take one on now and register it'),
+        ('rm', 'rm <name>: take one off now and register that')]      # "help" in aos-spec/base/call
+DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aosm: this file in the level's folder ("What to write in the source folder" in aos-spec/base/ext)
 
 
 def read_ext(d, level):
-    """One level's list from a source folder (d: the folder of that level, e.g. S or S/agent; ext-common rule 5): (the
+    """One level's list from a source folder (d: the folder of that level, e.g. S or S/agent; "What to write in the source folder" in aos-spec/base/ext): (the
     names as written, dropping repeats; warnings). Its meta is d/meta.json unless d/.aosm has a "meta" string: then
     that (from d; absolute as it is). No .aosm, no "meta" in it, or a "meta" object (an interface's, keyed by domain; it
     has no key for ext) is not written: d/meta.json. A .aosm not read as a JSON object: one warning, then d/meta.json.
@@ -49,11 +59,12 @@ def read_ext(d, level):
     return names_of(doc['ext']), ws
 
 
-# ----- the running thing's own copy, the register (ext-common rules 6, 7; user 12-09 paragraphs 321-323, 335, 340): one
+# ----- the running thing's own copy, the register ("The list in the instance", "The list is a record" in aos-spec/base/ext): one
 # meta.json a level, keys "ext" (all it carries now), "ext-original" (what it had on its first start), "ext-added" (taken
 # on later), "ext-deleted" (gone since). Written after a thing is taken on; what is there is told by what is there, not
-# by this file. Taken off (rm): out of "ext", into "ext-deleted"; "ext-original" and "ext-added" stay as they are. Where: X's own list in X/meta.json (paragraph 333), a domain's in X/<domain>/meta.json; no .aosm is
-# written or read for it (ext-common rule 6: the place is fixed; user 12-14 evening).
+# by this file. Taken off (rm): out of "ext", into "ext-deleted"; "ext-original" and "ext-added" stay as they are.
+# Where: X's own list in X/meta.json, a domain's in X/<domain>/meta.json; no .aosm is
+# written or read for it ("The list in the instance": the place is fixed).
 KEYS = ('ext', 'ext-original', 'ext-added', 'ext-deleted')
 
 
@@ -131,7 +142,7 @@ def write_json(p, out, tmpdir=None):
 
 
 def write_meta(p, doc, tmpdir=None):
-    """The level's meta.json (no .aosm: ext-common rule 6 fixes the place). Only the four keys are ours: what else the
+    """The level's meta.json (no .aosm: "The list in the instance" in aos-spec/base/ext fixes the place). Only the four keys are ours: what else the
     file has now (another writer's keys) is kept as it is. tmpdir: where the temp file goes (X's in X/agent/, so the top
     of X gets no stray file even for a moment)."""
     d = os.path.dirname(p)
@@ -149,14 +160,14 @@ def unknown(known, level, names):
 
 
 class ExtList:
-    """One level's list (the unit; user 12-09 paragraphs 313, 314: every level may have an ext, and it says what the level
+    """One level's list (the unit; "Each level manages its own" in aos-spec/base/ext: every level may have an ext, and it says what the level
     under it carries): X ext (the domains side by side on X: agent, eca, kernel), X agent ext (goal, compact, ...),
     X eca ext (eca-a2a). level: its name in messages; known: the names that can be taken on; items(): the list of what
     was taken on (changed in place); base(): what is there anyway, not kept in the list (e.g. "agent" for a running
     agent); fixed: names known here that cannot be taken on while running; lock; on_add: {name: fn() -> '' or why it
     could not be taken on}, run before it is registered; can_add(): '' or why nothing can be added now; after(): run after
-    every call (e.g. save); meta: (path or None, doc[, tmpdir]) of the register (rule 6), written once it was taken on.
-    Taking off (ext-common rule 4; user 12-11 paragraph 417): on_rm: {name: fn() -> '' or why it could not be taken off},
+    every call (e.g. save); meta: (path or None, doc[, tmpdir]) of the register ("The list in the instance"), written once it was taken on.
+    Taking off ("Remove now: rm" in aos-spec/base/ext): on_rm: {name: fn() -> '' or why it could not be taken off},
     run outside the lock before it is unregistered (one that takes long, e.g. a kernel putting its procs to sleep);
     on_rm_locked: the same, run under the lock together with unregistering it (nothing can come in between); notes:
     {name: fn() -> '' or one more line said once it was taken off (who still needs it)}; why_fixed: {name: why it cannot
@@ -187,7 +198,7 @@ class ExtList:
         with self.lock:
             why = self.can_add() if self.can_add else ''
         if not why and self.on_add.get(name):
-            why = self.on_add[name]()       # take it on first (paragraph 340: registered only once it is there)
+            why = self.on_add[name]()       # take it on first ("The list is a record" in aos-spec/base/ext: registered only once it is there)
         if why:
             return 1, f'ext add: {why}; nothing registered'
         with self.lock:
@@ -203,7 +214,7 @@ class ExtList:
     def rm(self, name):
         """-> (rc, text): 0 taken off now and unregistered (into "ext-deleted"), or not carried; 1 cannot be taken off (a
         fixed or base name), not known here, cannot now (stopping), or taking it off failed (nothing changed). Taken off
-        first, unregistered only once it is off (ext-common rules 4, 7); the source folder is not written."""
+        first, unregistered only once it is off ("Remove now: rm", "The list is a record" in aos-spec/base/ext); the source folder is not written."""
         with self.lock:
             base = list(self.base()) if self.base else []
         if name in self.fixed or name in base:
@@ -217,7 +228,7 @@ class ExtList:
                 return 0, f'it does not carry {name}'
             why = self.can_add() if self.can_add else ''
         if not why and self.on_rm.get(name):
-            why = self.on_rm[name]()        # take it off first (paragraph 340, the other way round)
+            why = self.on_rm[name]()        # take it off first ("The list is a record", the other way round)
         if why:
             return 1, f'ext rm: {why}; nothing changed'
         with self.lock:
@@ -243,6 +254,9 @@ class ExtList:
             if argv == ['ls']:
                 out.write(''.join(n + '\n' for n in self.names()))
                 return 0
+            if argv == ['help']:      # "help" in aos-spec/base/call
+                out.write(L.help_text(HELP))
+                return 0
             if len(argv) == 2 and argv[0] in ('add', 'rm'):
                 rc, text = (self.add if argv[0] == 'add' else self.rm)(argv[1])
                 out.write(L.err_text(text) if rc else text + '\n')
@@ -253,7 +267,7 @@ class ExtList:
                 self.after()
 
     def serve(self, root, name):
-        """root/ext/.sock (argv after "ext"), so "X/ext ls" is a cut too (ext-common rule 1). -> the server."""
+        """root/ext/.sock (argv after "ext"), so "X/ext ls" is a cut too ("Each level manages its own" in aos-spec/base/ext). -> the server."""
         d = os.path.join(root, 'ext')
         os.makedirs(d, exist_ok=True)
         return L.serve(os.path.join(d, '.sock'), lambda argv, stdin, out: self.call(argv, out), name)

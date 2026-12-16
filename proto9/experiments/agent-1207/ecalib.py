@@ -131,7 +131,7 @@ SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-]', ';', 'set-option', '-g', 'pr
 
 def attach(name):
     """Put the person's terminal on the screen NAME (session NAME on the server tmux -L NAME) and never return: the one
-    piece "aos exec X/eca open -a" uses (user 12-09 paragraphs 288-290). The prefix is set
+    piece "aos exec X eca open -a" uses ("open -a" in aos-spec/agent/eca). The prefix is set
     again (a screen opened before it was set at open); inside tmux ($TMUX set) it attaches nested, TMUX cleared for this
     one command. The exit code is tmux attach's (0 after a detach); 127 when tmux cannot be run."""
     subprocess.run(['tmux', '-L', name] + list(SCREEN_KEYS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

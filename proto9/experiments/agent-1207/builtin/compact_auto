@@ -18,6 +18,9 @@ if n > line:
 [ -n "$1" ] || exit 0
 E=$(dirname "$(dirname "$(realpath "$0")")")
 AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+# an eca carrying claude with its compact item: the CLI decides when to compact (claude compact.md "Automatic compacting is the CLI's")
+python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import ecaclaude as C
+sys.exit(0 if C.carried(sys.argv[2]) and "compact" in C.items(sys.argv[2]) else 1)' "$E" "$1" 2>/dev/null && exit 0
 # an eca on eca-llm --fresh: every round a new conversation, nothing to compact (its own flags come right after the CLI's name);
 # llm/litellm --fresh the same (the model sees each round alone; 12-13)
 "$AOS" req "$1" agent llm </dev/null 2>/dev/null | python3 -c 'import os, sys

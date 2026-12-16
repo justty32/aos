@@ -1,68 +1,70 @@
-# agentbase.py: what every part of the running agent (agent.py and its agent*.py mixins) shares -- the constants (built-in events, env names, exit codes, timeouts, the timer, mail and compact settings), the process log, the event id checks, the English texts of ask/stop, --from, and small helpers (reply with the exit code, ranges, read/write a file).
+# agentbase.py: what every part of the running agent (agent.py and its agent*.py mixins) shares: constants, log, checks, texts.
+# The constants: built-in events, env names, exit codes, timeouts, the timer, mail and compact settings; the process log;
+# the event id checks; the English texts of ask/stop, --from; small helpers (reply with the exit code, ranges, read/write a file).
 import errno, json, os, re
 
 import aoslib as L
 
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-# agent rule 19: the built-in events (12 since spec-1208; "llm" is fired since round 12: agent rule 41).
+# "Built-in events" in aos-spec/agent/hook: the built-in events (12; "llm": "The llm event" in aos-spec/agent/tokens).
 EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'cancelled', 'started', 'parked', 'llm',
           'before_received', 'before_tool', 'before_llm']
-BEFORE_EVENTS = [e for e in EVENTS if e.startswith('before_')]     # v0.1.5: before_ names are kept for these
+BEFORE_EVENTS = [e for e in EVENTS if e.startswith('before_')]     # "before_ is reserved for built-ins" in aos-spec/agent/hook
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
-GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind'))}      # v0.1.7: event -> (hook name, target)
+GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind'))}      # "goal set" in aos-spec/agent/goal: event -> (hook name, target)
 GOAL_TOOL = os.path.join(HERE, 'builtin', 'goal_done')
-SELF_ENV = 'AOS_AGENT_SELF'   # v0.1.4: put in the env of the tools it calls = this agent's root (absolute)
-PROC_ENV = 'AOS_PROC_SELF'    # kernel v0.1.0: kernel exec runs the target with no argv and this = the proc's root (absolute)
-HOOK_ENV = 'AOS_HOOK_EVENT'   # v0.1.5: put in the env of a hook = the event's name (built-in and emitted alike)
+SELF_ENV = 'AOS_AGENT_SELF'   # "Calling a tool" in aos-spec/agent: put in the env of the tools it calls = this agent's root (absolute)
+PROC_ENV = 'AOS_PROC_SELF'    # "exec" in aos-spec/proc/kernel: kernel exec runs the target with no argv and this = the proc's root (absolute)
+HOOK_ENV = 'AOS_HOOK_EVENT'   # "Registering hooks" in aos-spec/agent/hook: put in the env of a hook = the event's name (built-in and emitted alike)
 MAX_WARNINGS = 10      # status keeps the last 10 distinct warnings (lines after the first)
-LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm: agent rule 67 (the default); tool: ours (no spec); hook: source v0.1.3, v0.1.5
-ECA_LLM_TIMEOUT = 10800    # eca rule 12: an eca's llm (a CLI adapter doing the whole turn) gets 3 hours (user 12-12 paragraph 462)
+LLM_TIMEOUT, TOOL_TIMEOUT, HOOK_TIMEOUT = 300, 300, 60    # llm: "llm timeout" in aos-spec/agent/timeout; tool: ours (no spec); hook: "Blocking hooks" in aos-spec/base/hook
+ECA_LLM_TIMEOUT = 10800    # "The CLI adapter's limit" in aos-spec/agent/eca/timeout: an eca's llm (a CLI adapter doing the whole turn) gets 3 hours
 LOG = {'on': False}     # a running agent logs into PROC/log (its own file); a one-shot or read-only S command logs nowhere
-ASK_TIMEOUT = 600      # v0.1.0 ask -t default
-GOAL_NUDGES = 3        # v0.1.7 goal set -n default
+ASK_TIMEOUT = 600      # "ask waits too long" in aos-spec/agent: ask -t default
+GOAL_NUDGES = 3        # "goal set" in aos-spec/agent/goal: -n default
 TIMED_OUT = 124        # our exit code for an ask that timed out and was withdrawn (as timeout(1))
-TAKEN = 3              # agent rule 5: taken (the sentence or the request), not done yet; do not send it again
-TOOL_FAILED = 4        # tools-call rule 2: the tool ran but failed (it may have done part of it)
-LLM_PARKED = 3         # llm rule 5: taken, no answer yet -> the round is parked (agent rule 30)
-TIMERPROC = os.path.join(HERE, 'timerproc')       # agent rule 51, timer rule 1: the timer proc
-MAIL_EXEC = os.path.join(HERE, 'mail-exec')       # agent rule 57: X/agent/mail/.exec is a symlink to this
-TIMER_WAIT = 15        # ours: a timer command waits at most 15 s for the timer proc to be up (agent rule 53)
-TIMER_TRIES = 3        # agent rule 54: three failed starts in a row and it is not started again
+TAKEN = 3              # "Exit code tells success" in aos-spec/agent: taken (the sentence or the request), not done yet; do not send it again
+TOOL_FAILED = 4        # "Exit code 4" in aos-spec/agent/tools-call: the tool ran but failed (it may have done part of it)
+LLM_PARKED = 3         # "Exit code" in aos-spec/llm: taken, no answer yet -> parked ("Park when the llm returns 3" in aos-spec/agent/park)
+TIMERPROC = os.path.join(HERE, 'timerproc')       # "The timer proc" in aos-spec/agent/timer
+MAIL_EXEC = os.path.join(HERE, 'mail-exec')       # "The delivery program is always there" in aos-spec/agent/mail: X/agent/mail/.exec links here
+TIMER_WAIT = 15        # ours: a timer command waits at most 15 s for the timer proc to be up ("timer when agent stops and starts" in aos-spec/agent/timer)
+TIMER_TRIES = 3        # "When the timer proc crashes" in aos-spec/agent/timer: three failed starts in a row and it is not started again
 TIMER_FAILED_START = 5     # ours: a timer proc that ends before it says it is up, or within 5 s, did not come up
-MEDIA_MAX_BYTES = 5 << 20     # agent rule 62 (the limits are ours): one picture at most 5 MiB ...
+MEDIA_MAX_BYTES = 5 << 20     # "Attaching images" in aos-spec/agent/image (the limits are ours): one picture at most 5 MiB ...
 MEDIA_MAX_COUNT = 8           # ... and at most 8 pictures in one message
-COMPACT_KEEP = 6       # compact rule 2: the last K entries stay (6 by default)
+COMPACT_KEEP = 6       # "Which part is replaced" in aos-spec/agent/compact: the last K entries stay (6 by default)
 COMPACT_ASK = ('Write a summary of the conversation above. It will replace those entries in the history, so keep what is '
                'needed to go on: facts, decisions, names, file paths, numbers, and what is still to be done. Reply with the '
-               'summary only.')      # compact rule 3: the English asking for it (the caller's instructions follow it)
+               'summary only.')      # "Writing the summary" in aos-spec/agent/compact: the English asking for it (the caller's instructions follow it)
 
 
 def log(msg):
-    """The process log: a running agent writes its own, PROC/log (the kernel keeps none of a target's output, user-advice
-    12-07); a one-shot has no PROC, so nothing. Never the output of a call: warnings go into status (v0.1.1)."""
-    if LOG['on']:      # proc rules 11, 14: "<time> agent: <one sentence>" on our stderr, which the kernel joined to PROC/log
+    """The process log: a running agent writes its own, PROC/log (the kernel keeps none of a target's output: "No log by
+    default" in aos-spec/proc/kernel/log); a one-shot has no PROC, so nothing. Never the output of a call: warnings go into status."""
+    if LOG['on']:      # "Where the content comes from", "Format" in aos-spec/proc/log: "<time> agent: <one sentence>" on our stderr, which the kernel joined to PROC/log
         L.logline('agent', msg)
 
 
 def not_absolute(what, path):
-    """v0.1.3 llm set, v0.1.4 tools add, v0.1.5 hook add (as kernel exec/add): only absolute paths; one that does not start
-    with "/" and has "://" is not a unix path (user-advice 12-07, part 97), and what the agent calls is a root, a unix path.
+    """llm set, tools add, hook add (as kernel exec/add): only absolute paths; one that does not start
+    with "/" and has "://" is not a unix path ("How absolute paths are recognized" in aos-spec/proc), and what the agent calls is a root, a unix path.
     -> (exit code, English stdout) or None."""
     return L.path_check(what, path, 'the agent calls roots, which are unix paths (give an absolute one)')
 
 
 def check_event(ev):
-    """v0.1.5 rules for an event id; since v0.1.6 any valid id can take hooks, not only the eight in EVENTS."""
+    """The rules for an event id ("Events" in aos-spec/base/hook); any valid id can take hooks, not only the eight in EVENTS."""
     if not EVENT_RE.match(ev or ''):
         return f'bad event id "{ev}": only letters, digits, _ and -'
-    if ev == 'ls':
-        return 'an event cannot be called "ls"'
+    if ev in ('ls', 'help'):      # "List the events" in aos-spec/base/hook: ls and help are words of the hook level
+        return f'an event cannot be called "{ev}"'
     return None
 
 
 def check_hook_event(ev):
-    """v0.1.5: before_ names are kept for the built-in ones: a hook on a before_ event that does not exist is refused."""
+    """"before_ is reserved for built-ins" in aos-spec/agent/hook: before_ names are kept for the built-in ones: a hook on a before_ event that does not exist is refused."""
     if ev.startswith('before_') and ev not in BEFORE_EVENTS:
         return (f'"{ev}" is not a built-in before_ event; before_ names are kept for the agent\'s own, and the ones there '
                 f'are: {" ".join(BEFORE_EVENTS)}')
@@ -70,7 +72,7 @@ def check_hook_event(ev):
 
 
 def check_emit(ev):
-    """v0.1.6: what `agent emit` may not send -> (exit code, reason) or None."""
+    """"emit" in aos-spec/agent/hook: what `agent emit` may not send -> (exit code, reason) or None."""
     bad = check_event(ev)
     if bad:
         return 2, bad
@@ -82,7 +84,7 @@ def check_emit(ev):
 
 
 def ask_timeout_text(t, mid, where, root):
-    """v0.1.0 ask -t: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn: exit 124)
+    """"ask waits too long" in aos-spec/agent: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn: exit 124)
     or 'round' | 'stalled:<reason>' (taken in: exit 3, the last line is the id)."""
     head = f'ask timed out after {t:g}s. '
     if where == 'gate':
@@ -105,7 +107,7 @@ def ask_timeout_text(t, mid, where, root):
 
 
 def ask_stalled_text(reason, mid, root):
-    """v0.1.3 "the one who asks does not just wait": an ask (no -k) whose round stopped (llm failed / blocked) ends at once
+    """"ask on a failed llm call" in aos-spec/agent: an ask (no -k) whose round stopped (llm failed / blocked) ends at once
     with exit 3 (taken, do not send it again). "llm failed|blocked: <reason>" (the reason as it is, any number of lines);
     then, in English, what became of the message; the last line is its id."""
     why = ('a before_llm hook blocked the model call' if reason.startswith('llm blocked:')
@@ -119,7 +121,7 @@ def ask_stalled_text(reason, mid, root):
 
 
 def ask_parked_text(reason, mid, root):
-    """agent rule 30: an ask (no -k) whose round got exit 3 from the llm (taken, no answer yet) ends at once with exit 3:
+    """"ask when parked" in aos-spec/agent/park: an ask (no -k) whose round got exit 3 from the llm (taken, no answer yet) ends at once with exit 3:
     the reason as it is (the llm's stdout), then what became of the message; the last line is its id."""
     reason = reason.rstrip('\n')
     return (f'{reason}\nThe model took the round with this message (id {mid}) but has no answer yet (it exited 3), so the '
@@ -129,13 +131,13 @@ def ask_parked_text(reason, mid, root):
 
 
 def stopped_text(mid, root):
-    """agent rules 44, 47: an ask (or the line a chat waits on) still waiting when the agent is stopped: exit 3."""
+    """"ask at stop", "chat at stop" in aos-spec/agent: an ask (or the line a chat waits on) still waiting when the agent is stopped: exit 3."""
     return (f'agent stopped. The message (id {mid}) is kept: it will be answered after the agent is started again. Use '
             f'"{root} agent listen {mid}" to get the answer then.\n{mid}')
 
 
 def from_check(frm):
-    """agent rule 35: --from <root> takes absolute paths only (as kernel rule 9 reads them) -> (exit code, English) or None."""
+    """"--from" in aos-spec/agent/from: --from <root> takes absolute paths only ("How absolute paths are recognized" in aos-spec/proc) -> (exit code, English) or None."""
     return L.path_check('--from', frm, 'a --from is the root of who said it (give an absolute path)')
 
 
@@ -158,8 +160,8 @@ def read_text(words, stdin):
 
 
 def reply(out, rc, text):
-    """Write a command's result; the exit code goes back in the trailer (call format v0.0.9 rule 6). A failure says why in
-    English, with "error: " in front as our habit (agent v0.1.0 #5 asks for none; nothing on stderr ever); exit 3 (taken,
+    """Write a command's result; the exit code goes back in the trailer ("Exit codes and frames" in aos-spec/base/req). A failure says why in
+    English, with "error: " in front as our habit ("Exit code tells success" in aos-spec/agent asks for none; nothing on stderr ever); exit 3 (taken,
     not done yet) is not a failure, so it has no "error: "."""
     if rc and rc != TAKEN:
         out.write(L.err_text(text))
@@ -170,8 +172,8 @@ def reply(out, rc, text):
 
 def write_file(path, text, tmpdir=None):
     """Write by a temp file and a rename. tmpdir: where the temp file goes (PROC/state's goes in PROC/agent/, so not even
-    for a moment is there anything at the top level but the proc entries the recommended layout keeps there, base spec
-    0.2.0 request spec rule 9)."""
+    for a moment is there anything at the top level but the proc entries the recommended layout keeps there,
+    "Wrap the endpoint's top level" in aos-spec/base/req/top)."""
     tmp = os.path.join(tmpdir or os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
     with open(tmp, 'w') as fh:
         fh.write(text)
@@ -207,7 +209,7 @@ def read_file(path):
 
 
 def drop_files(*paths):
-    """Take these files away if they are there (user 12-09 paragraph 297: an agent that ended leaves no PROC/state and no
+    """Take these files away if they are there ("agent status" in aos-spec/agent: an agent that ended leaves no PROC/state and no
     PROC/agent/status saying it is still there)."""
     for p in paths:
         try:
@@ -217,7 +219,7 @@ def drop_files(*paths):
 
 
 def place_mail_exec(proc):
-    """agent rule 57: X/agent/mail/.exec (a link to ./mail-exec), so a letter goes in while it is stopped (mail rule 4)."""
+    """"The delivery program is always there" in aos-spec/agent/mail: X/agent/mail/.exec (a link to ./mail-exec), so a letter goes in while it is stopped ("Delivery" there)."""
     d = os.path.join(proc, 'agent', 'mail')
     os.makedirs(d, exist_ok=True)
     e = os.path.join(d, '.exec')

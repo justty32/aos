@@ -100,14 +100,17 @@ def write_settings(root):
     """The settings the screen's Claude Code is started with (--settings <this file>; nothing of the user's own settings
     is written): crossSessionInbound accept (a message from outside is taken in, not held for a person to approve) and
     the hooks that tell us its inbox, the receipts and the answers, and (task 004) when a turn runs; and (12-13) the
-    steps (steps_hooks) and the guard (guard_hooks). -> the file's path."""
+    steps (steps_hooks) and the guard (guard_hooks); claude's (ecaclaude.screen_merge) when the eca carries it, which
+    raises ecaclaude.Blocked (eca open fails, nothing started) when S/eca/claude/hooks.json cannot be read. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root)
     hooks = {ev: [{'hooks': [{'type': 'command', 'command': cmd}]}] for ev in HOOK_EVENTS}
     add_hooks(hooks, root)
+    import ecaclaude as C     # here: the hooks that import this module need none of it
+    doc = C.screen_merge(root, {'crossSessionInbound': 'accept', 'hooks': hooks}, True)     # claude's when carried
     f = os.path.join(a2a_dir(root), SETTINGS)
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
-        json.dump({'crossSessionInbound': 'accept', 'hooks': hooks}, fh, indent=1)
+        json.dump(doc, fh, indent=1)
         fh.write('\n')
     os.replace(tmp, f)
     return f
@@ -122,9 +125,11 @@ def write_session_settings(root):
     f = os.path.join(E.eca_dir(root), SESSION_SETTINGS)
     hooks = {'SessionStart': [{'hooks': [{'type': 'command', 'command': cmd}]}]}
     add_hooks(hooks, root)
+    import ecaclaude as C
+    doc = C.screen_merge(root, {'hooks': hooks}, False)     # claude's when carried (its inbox refused)
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
-        json.dump({'hooks': hooks}, fh, indent=1)
+        json.dump(doc, fh, indent=1)
         fh.write('\n')
     os.replace(tmp, f)
     return f

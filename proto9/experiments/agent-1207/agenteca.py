@@ -1,5 +1,5 @@
 # agenteca.py: "X eca open [-a] [--wait [S]] | close | watch | peek <command>" on an agent that declared eca; a mixin of agent.Agent.
-# An eca is one by its own declaration: X's ext list names eca ("Which agent is an eca" in aos-spec/agent/eca/aseca); the
+# An eca is one by its own declaration: X's ext list names eca ("Which agent is an eca" in aos-spec/agent/eca/as-eca); the
 # llm is not looked at for that, only where a call needs the CLI (open, peek): with another llm those fail, they do not
 # crash. The screen is the CLI in a tmux session on the same conversation as the llm path (ecalib.py); with eca-a2a,
 # eca-llm puts the round's words into it. No screen opens while a model call runs without it (eca open --wait). Closing
@@ -10,16 +10,18 @@ import time
 
 import aoslib as L
 import ecaa2a as A2A
+import ecaclaude as C
+import ecaclaudellm as CL
 import ecalib as E
 import kernlib
 from agentbase import log, reply
 from agentscreen import tmux
 
 PEEKABLE = ('status', 'usage')
-# what the screen's CLI gets from this agent's env, not from the tmux server's (ours; hole 170)
+# what the screen's CLI gets from this agent's env, not from the tmux server's (ours)
 SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
 USAGE = 'usage: eca open [-a] [--wait [S]] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
-OPEN_WAIT = 600        # eca rule 1 (ours): eca open --wait with no number waits at most 600 s for the model call to end
+OPEN_WAIT = 600        # "No open while running outside the screen" in aos-spec/agent/eca: eca open --wait with no number waits at most 600 s for the model call to end
 
 
 def open_args(rest):
@@ -43,7 +45,7 @@ def open_args(rest):
 
 
 class EcaMixin:
-    """The screen calls of an eca (main and aseca in aos-spec/agent/eca); the llm itself is ./eca-llm."""
+    """The screen calls of an eca (main-screen and as-eca in aos-spec/agent/eca); the llm itself is ./eca-llm."""
 
     def eca_cli(self):
         """(the CLI, its flags) when the llm is eca-llm, else None. Not whether it is an eca (ext_here('eca') says that)."""
@@ -51,12 +53,12 @@ class EcaMixin:
             return E.split_llm(list(self.llm))
 
     def eca_a2a(self):
-        """eca-llm's own options ({'a2a', 'wait'}; round 16) or None."""
+        """eca-llm's own options ({'a2a', 'wait'}) or None."""
         with self.cv:
             return self.ext_a2a(E.a2a_of(list(self.llm)))     # eca-a2a off when the source does not list it
 
     def screen_name(self):
-        return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF (eca rule 6)
+        return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF ("Blocked while the screen is open" in aos-spec/agent/eca)
 
     def screen_up(self):
         return tmux(self.root(), 'has-session', '-t', '=' + self.screen_name())[0] == 0
@@ -71,19 +73,19 @@ class EcaMixin:
         if not argv:
             raise L.UsageError(USAGE)
         sub, rest = argv[0], argv[1:]
+        if sub == 'open' and ('-a' in rest or '--attach' in rest):      # "open -a" in aos-spec/agent/eca: exit 2 before all else
+            return reply(out, 2, f'open -a attaches only from a terminal: run "aos exec {self.root()} eca open -a" on one '
+                                 f'(the caller attaches, not the agent); nothing opened. Open it '
+                                 f'with "eca open", then run "{E.attach_cmd(self.root())}"')
         if sub in ('open', 'peek') and cli is None:     # declared, but its llm is not a CLI adapter: a plain failure
             return reply(out, 1, f'eca {sub}: this agent declares eca, but its llm is not eca-llm, so there is no CLI '
                                  f'to {"open" if sub == "open" else "ask"} (agent llm set <eca-llm> claude|codex|pi '
                                  '[flags]); nothing done')
         if sub == 'open':
             try:
-                att, wait = open_args(rest)
+                att, wait = open_args(rest)      # -a was refused above
             except ValueError:
                 raise L.UsageError(USAGE)
-            if att:     # eca rule 1: eca-attach (aos exec X/eca open -a) on a terminal attaches itself; this came from a caller that cannot
-                return reply(out, 2, f'open -a attaches only from a terminal: run "aos exec <root>/eca open -a" on one '
-                                     f'(the caller attaches, not the agent); nothing opened. Open it '
-                                     f'with "eca open", then run "{E.attach_cmd(self.root())}"')
             return self.eca_open(cli, out, wait)
         if sub == 'close' and not rest:
             return self.eca_close(out)
@@ -94,12 +96,12 @@ class EcaMixin:
         raise L.UsageError(USAGE)
 
     def eca_open(self, cli, out, wait=None):
-        """eca rule 1: open the screen (not again when it is open); the last line is its name, the line before it the
-        command that attaches to it (the screen has a tmux server of its own, tmux -L <name>: user 12-09 paragraph 287).
-        Not while a model call runs without the screen (user 12-12 paragraphs 461, 462): refused, or with --wait (wait =
+        """"open" in aos-spec/agent/eca: open the screen (not again when it is open); the last line is its name, the line before it the
+        command that attaches to it (the screen has a tmux server of its own, tmux -L <name>).
+        Not while a model call runs without the screen ("No open while running outside the screen"): refused, or with --wait (wait =
         seconds) waited for; while it opens, no model call starts (llm_begin), so none can start without it either."""
         name = self.screen_name()
-        attach = f'attach: {E.attach_cmd(self.root())}\n'     # ours: how to see it; the last line is the name (rule 1)
+        attach = f'attach: {E.attach_cmd(self.root())}\n'     # ours: how to see it; the last line is the name ("open")
         if self.screen_up():
             out.write(attach + name + '\n')
             return 0
@@ -121,14 +123,14 @@ class EcaMixin:
                 self.screen_opening = False
                 self.cv.notify_all()
 
-    # ----- eca rule 1 (user 12-12 paragraphs 461, 462): a screen and a model call without it never run together -----
+    # ----- "No open while running outside the screen" in aos-spec/agent/eca: a screen and a model call without it never run together -----
     # What counts: a model call in flight (llm_begin .. llm_end) while the screen is not open. It is a round's call
     # (agentround) or compact's summary (agentcompact: eca-llm runs the same CLI conversation for it). Not counted:
     # messages waiting in the inbox with no round running, and a round between two calls (its before_llm hooks, paused,
     # its tools: an eca's CLI calls its tools itself, inside the call, so for an eca a tool running is a call in flight):
     # eca-llm looks at the screen when it starts, so a call started after the screen opened goes into the screen
-    # (eca-a2a) or is blocked (eca rule 6), never a second CLI. A call that started while the screen was open (into the
-    # screen) and is still waiting when the screen went (eca rule 2) counts too: refused the same (ours, rare).
+    # (eca-a2a) or is blocked ("Blocked while the screen is open"), never a second CLI. A call that started while the screen was open (into the
+    # screen) and is still waiting when the screen went ("close") counts too: refused the same (ours, rare).
     def llm_begin(self, what):
         """Before the llm is run (what: 'round' | 'compact'): wait while eca open is opening the screen (seconds at most),
         then mark the call in flight. Every agent does this; only an eca's open looks at it."""
@@ -170,32 +172,41 @@ class EcaMixin:
                 self.cv.wait(0.5 if end is None else max(0.01, min(0.5, end - time.time())))
 
     def screen_make(self, kind, flags, name, attach, out):
-        """eca rule 1: start the CLI in a new screen (the conversation kept in X/eca/session.json)."""
+        """"open" in aos-spec/agent/eca: start the CLI in a new screen (the conversation kept in X/eca/session.json)."""
         with self.cv:
             system = self.system
         sid = E.read_session(self.proc, kind)
+        try:
+            if kind == 'claude' and C.carried(self.proc):      # aos-spec/agent/eca/claude: session.md, memory.md details
+                sid, more = CL.screen_session(self.proc, sid, system)
+                flags = flags + more
+            return self.screen_start(kind, flags, sid, system, name, attach, out)
+        except C.Blocked as e:      # hooks.json unreadable: the CLI is not started (aos-spec/agent/eca/claude/hook)
+            return reply(out, 1, f'eca open: {e}; nothing opened')
+
+    def screen_start(self, kind, flags, sid, system, name, attach, out):
         a2a = self.eca_a2a() or {}
         if a2a.get('a2a') and kind in A2A.HAS_INBOX:
-            # eca-a2a (round 16): the screen's Claude Code takes messages from outside (crossSessionInbound accept) and
+            # eca-a2a (aos-spec/agent/eca/eca-a2a): the screen's Claude Code takes messages from outside (crossSessionInbound accept) and
             # its hooks tell us the inbox, the receipts and the answers; only through --settings <a file of this agent>,
             # nothing of the user's own settings is written
             A2A.reset(self.proc)
             flags = flags + ['--settings', A2A.write_settings(self.proc)]
         elif kind == 'claude' and not any(f == '--settings' or f.startswith('--settings=') for f in flags):
             # no eca-a2a: still the one hook that keeps the session id (a /clear in the screen starts another one);
-            # not when the CLI's flags have their own --settings (hole 197: theirs is neither merged nor overridden)
+            # not when the CLI's flags have their own --settings (theirs is neither merged nor overridden)
             flags = flags + ['--settings', A2A.write_session_settings(self.proc)]
         argv, keep = E.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
-            E.write_session(self.proc, kind, keep)     # eca rule 6: the llm path goes on with this conversation
+            E.write_session(self.proc, kind, keep)     # "Same conversation" in aos-spec/agent/eca: the llm path goes on with this conversation
         # the pane's env is the tmux server's, not ours (a server someone else started keeps its own): the names that
-        # pick the CLI's account and the aos tree go over as ours, set or unset (step 6, hole 170); AOS_KERNEL as the
-        # tools get it (llm-self 0.3.0 rule 1), not ours
+        # pick the CLI's account and the aos tree go over as ours, set or unset; AOS_KERNEL as the
+        # tools get it ("env when calling the llm" in aos-spec/agent/llm-self), not ours
         env = {v: os.environ.get(v) for v in SCREEN_ENV}
         env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
         envs = [a for v, val in env.items() if val is not None for a in ('-e', f'{v}={val}')]
         # and never a Claude Code session's own names (E.FOREIGN_ENV): taken away on the CLI's own command line, the
-        # layer that holds whoever started the tmux server (line alt-leak-1212)
+        # layer that holds whoever started the tmux server
         unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \
                 [a for v in E.FOREIGN_ENV for a in ('-u', v)]
         cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + argv)
@@ -204,7 +215,7 @@ class EcaMixin:
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
         # the server is this screen's own: its prefix is Ctrl-], not the Ctrl-b of the user's own tmux, so a nested attach
-        # does not clash (user 12-09 paragraphs 288, 292); the status line says how to detach, also when attached by hand
+        # does not clash; the status line says how to detach, also when attached by hand
         rc2, msg2 = tmux(self.root(), *E.SCREEN_KEYS)
         if rc2 != 0:
             log(f'eca: warning: could not set the screen\'s keys (tmux exited {rc2}: {msg2.strip()[:200]})')
@@ -213,7 +224,7 @@ class EcaMixin:
         return 0
 
     def eca_watch(self, out):
-        """eca rule 3: follow what it does, until this round is answered (ours: the history lines added, one a line
+        """"watch" in aos-spec/agent/eca: follow what it does, until this round is answered (ours: the history lines added, one a line
         "<role>: <first line>"; no round running: one line saying so). Leaving does not touch it."""
         with self.cv:
             n0, busy = len(self.history), self.state == 'busy'
@@ -232,7 +243,7 @@ class EcaMixin:
             time.sleep(0.2)
 
     def eca_peek(self, cli, what, out):
-        """eca rule 4: answered at once, not queued, not in the conversation; only status and usage."""
+        """"peek" in aos-spec/agent/eca: answered at once, not queued, not in the conversation; only status and usage."""
         w = what.lstrip('/')
         if w not in PEEKABLE:
             return reply(out, 2, f'cannot peek /{w}: it needs the live conversation or changes it; use "X agent say /{w}" '
@@ -245,8 +256,8 @@ class EcaMixin:
             scr = (f'open ({E.attach_cmd(self.root())})' if self.screen_up() else 'closed')
             a2a = self.eca_a2a() or {}
             more = ''
-            if kind in A2A.HAS_INBOX:      # round 17: on by default; a fifth line either way (codex, pi: none, as before)
+            if kind in A2A.HAS_INBOX:      # "The eca-a2a switch" in aos-spec/agent/eca/eca-a2a: on by default; a fifth line either way (codex, pi: none, as before)
                 more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n')
             out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0
-        return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says (agent rule 40)
+        return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says ("tokens" in aos-spec/agent/tokens)

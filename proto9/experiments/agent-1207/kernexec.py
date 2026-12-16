@@ -1,0 +1,121 @@
+# kernexec.py: the kernel's `exec` call -- its flags checked where they come in (--cwd, --name, --env, --log, --ns), then the start.
+# aos-spec/proc/kernel main ("exec") and the branch exec.md (--cwd, --name, --env); --ns: the branch kernel.md of
+# aos-spec/proc/ns. A refused call starts nothing and leaves nothing (no proc id, nothing in ls, no instance).
+import json, os, re, shutil
+
+import aoslib as L
+import kernenv
+import kernns
+
+NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # "exec --name": no "/", never "." or ".."
+WIN_RESERVED = re.compile(r'(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?', re.I)      # device names, any case, any extension
+NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
+
+
+def exec_of(target):
+    """(m, why): m = L.exec_target(target, os.environ) = (file, obj) or None; why = the English tail when AOS_MTPP is bad."""
+    try:
+        return L.exec_target(target, os.environ), ''
+    except L.MtppError:
+        return None, ': ' + L.cannot_run_why(target, os.environ)
+
+
+def name_why(name):
+    """'' when name can be a proc id ("exec --name" in the details of exec.md), else why. The names Windows cannot hold
+    as a folder are refused only on Windows: on unix they are ordinary names."""
+    if not NAME_RE.fullmatch(name):
+        return ('ASCII letters, digits, "_", "-" and "." only, not starting with "-" or ".", 1 to 64 of them')
+    if os.name == 'nt' and (name.endswith('.') or WIN_RESERVED.fullmatch(name)):
+        return 'this file system cannot hold it as a folder name (a reserved device name, or ending in ".")'
+    return ''
+
+
+def parse(rest):
+    """exec's words -> (a dict of what the proc keeps, '') or (None, (exit code, why)). UsageError for a flag that is not
+    one of exec's."""
+    p = L.AP('kernel exec')
+    for f in ('--cwd', '--name', '--log'):
+        p.add_argument(f)
+    p.add_argument('--env', action='append')
+    p.add_argument('--ns', action='append')
+    p.add_argument('target')
+    a = p.parse_args(rest)
+    if a.log is not None:      # one file name in its instance's top level, kept with the proc
+        why = L.log_name_why(a.log)
+        if why:
+            return None, (2, f'kernel exec {why}; nothing was started')
+    bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
+    if bad:
+        return None, bad
+    cwd = None
+    if a.cwd is not None:
+        bad = L.path_check('kernel exec --cwd', a.cwd, 'a cwd is a unix folder')
+        if bad:
+            return None, bad
+        cwd = os.path.normpath(a.cwd)
+        if not os.path.isdir(cwd):
+            return None, (1, f'kernel exec --cwd: {cwd} is not a folder')
+    if a.name is not None and name_why(a.name):
+        return None, (1, f'kernel exec --name: {json.dumps(a.name)} is not a name this kernel takes: {name_why(a.name)}; '
+                         'nothing was started')
+    env, why = kernenv.parse(a.env)
+    if env is None:
+        return None, (1, why)
+    for f in a.ns or ():
+        why = kernns.ns_file_why(f)
+        if why:
+            return None, (1, why)
+    nsopt = list(dict.fromkeys(os.path.normpath(f) for f in a.ns or ()))      # "The same file given twice counts once"
+    d = {'target': os.path.normpath(a.target), 'cwd': cwd, 'name': a.name}
+    d.update({'env': env} if env else {}, **({'log': a.log} if a.log is not None else {}), **({'nsopt': nsopt} if nsopt else {}))
+    return d, ''
+
+
+def pick_id(k, name, target):
+    """(proc id, why) under k.lock: no --name -> a new one from the target's name; --name N -> N, or why (English) when
+    a proc N or k.pdir/N is there already: a name given is never numbered."""
+    if name is None:
+        return k.new_id(os.path.basename(target.rstrip('/'))), ''
+    if name in k.procs:
+        e = k.procs[name]
+        st = 'added' if e['kind'] == 'add' else e['status']
+        return name, (f'kernel exec --name: there is a proc "{name}" already ({st}); nothing was started. A name given '
+                      'is used as it is, never numbered: pick another, or rm that one first')
+    if os.path.lexists(os.path.join(k.pdir, name)):
+        return name, f'kernel exec --name: {os.path.join(k.pdir, name)} is there already (not a proc of this kernel); nothing was started'
+    return name, ''
+
+
+def c_exec(k, rest, out):
+    """`exec` on kernel k: the proc id on stdout and 0, or not 0 and why ("target exits right after start": it does not
+    count as started, its instance goes)."""
+    d, bad = parse(rest)
+    if d is None:
+        return k.fail(out, bad[1], bad[0])
+    target = d.pop('target')
+    m, why = exec_of(target)
+    if not m:
+        return k.fail(out, NOT_RUN.format(t=target) + why)
+    with k.lock:
+        pid_, taken = pick_id(k, d.pop('name'), target)
+        if not taken:
+            os.makedirs(os.path.join(k.pdir, pid_))
+            # busy: no kernel rename until this call has answered
+            e = k.procs[pid_] = {'kind': 'exec', 'target': target, 'status': 'stopped', 'popen': None, 'done': None,
+                                 'busy': 1, **d}
+    if taken:
+        return k.fail(out, taken)
+    try:
+        rc, msg = k.launch(pid_)
+    except BaseException:
+        k.release(e)
+        raise
+    if rc:
+        with k.lock:
+            k.procs.pop(pid_, None)
+        shutil.rmtree(os.path.join(k.pdir, pid_), ignore_errors=True)
+        k.save()
+        return k.fail(out, msg)
+    k.release(e)
+    out.write(pid_ + '\n')
+    return 0

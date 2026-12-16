@@ -192,6 +192,20 @@ def exec_target(t, env):
     return None
 
 
+def attached(t, argv, env):
+    """The attached program `aos exec t <word> ...` reaches (base cmd "aos exec"; base calling "Words that need the
+    caller's side"): t a folder with no exec metatable of its own, t/<first word> a folder that has one. Only the first
+    word is looked at, and only a plain name. -> (file, the folder t/<word>) or None."""
+    if not argv or not os.path.isdir(t) or find_mt(t, 'exec', env):
+        return None
+    w = argv[0]
+    if not w or '/' in w or w in ('.', '..'):
+        return None
+    d = os.path.join(t, w)
+    f = find_mt(d, 'exec', env) if os.path.isdir(d) else None
+    return (f, os.path.abspath(d)) if f else None
+
+
 def exec_env(env, obj):
     new = dict(env)
     if obj is None:

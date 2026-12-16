@@ -1,9 +1,16 @@
-# maildoor.py: the agent's mail door (line alt-door-1212) -- X/agent/mail/door/ holds only what a sender needs: .sock and spool/ (a sender puts a letter there itself, running nothing of X's: deliver -> mailput.put_to, line alt-mailb-1213), and while older senders are still about .exec (the delivery program they run, a zip of ./mail-put and what it imports, a real file: a proc shut in by a namespace sees only this folder); .sock (takes one call, put: one letter; anything else is refused, exit 2, and said in X/log, at most once a minute for the same caller and call) and spool/ (letters put while X is stopped; X/agent/mail/spool, where older senders and the old way put them, is taken in too). DoorMixin (a mixin of agent.Agent): the door's .sock and taking in the spool; place_door: making the folder when the agent starts.
+# maildoor.py: the agent's mail door X/agent/mail/door/: its .sock (one letter a call) and taking in its spool; a mixin.
+# The door holds only what a sender needs: .sock and spool/ (a sender puts a letter there itself, running nothing of X's:
+# deliver -> mailput.put_to), and while older senders are still about .exec (the delivery program they run, a zip of
+# ./mail-put and what it imports, a real file: a proc shut in by a namespace sees only this folder). .sock takes put (one
+# letter) and help; anything else is refused, exit 2, and said in X/log, at most once a minute for the same caller and
+# call. spool/ holds letters put while X is stopped (X/agent/mail/spool, where older senders put them, is taken in too).
+# DoorMixin (a mixin of agent.Agent): the door's .sock and taking in the spool; place_door: making the folder at start.
 import io, json, os, struct, socket, threading, time, zipfile
 
 import aoslib as L
 import mailspool as M
 from mailput import OLD_WAY, old_put, put_to      # noqa: F401  (the sender's side: mailput.py)
+from mailspool import PUT_HELP
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 DOOR_PROG = os.path.join(HERE, 'mail-put')      # door/.exec while older senders are about (they run it): put_to too
@@ -13,16 +20,16 @@ PACKED = (('__main__.py', DOOR_PROG), ('mailput.py', os.path.join(HERE, 'mailput
 NOTE_EVERY = 60       # ours: the same refusal (caller, call) is said in X/log at most once in 60 s ...
 NOTE_MAX = 20         # ... and at most 20 lines of the door in X/log in 60 s, all callers together
 ARGV_SHOWN = 100      # ours: the refused call is cut to 100 characters in the log
-DOOR_CONNS = 32       # ours (line alt-door-1212): the door's .sock answers at most 32 calls at once (more: closed unread),
+DOOR_CONNS = 32       # ours: the door's .sock answers at most 32 calls at once (more: closed unread),
 DOOR_WAIT = 10        # a call's whole request (first line and letter) must come within 10 s,
 DOOR_LINE = 4096      # its first line is at most 4 KiB (a letter's put is 4 bytes),
 DOOR_BODY = 2 * M.MAIL_MAX     # and at most 2 MiB is read after it (one too big is read to here, so its sender hears why)
-BOX_LETTERS = 2000    # ours (line alt-door-1212): a mailbox takes no new letter while it holds 2000 unread ones ...
+BOX_LETTERS = 2000    # ours: a mailbox takes no new letter while it holds 2000 unread ones ...
 BOX_BYTES = 32 << 20  # ... or 32 MiB of unread letters (their JSON); it takes them again once some are read
 
 
 def deliver(to, data):
-    """mail rule 4, the sender's side (mail send; line alt-mailb-1213): put the letter (data) into the receiver's mail
+    """"Delivery" in aos-spec/agent/mail, the sender's side (mail send): put the letter (data) into the receiver's mail
     door in this process -- nothing of the receiver's is run (mailput.put_to; a receiver from before the door:
     mailput.old_put while OLD_WAY). -> mailput.Put (rc, text, kind, old). Kept in one function: whoever changes how a
     sender delivers changes this."""
@@ -50,7 +57,7 @@ def packed():
 
 def place_door(proc):
     """X/agent/mail/door/ when the agent starts (the same time as X/agent/mail/.exec): .exec (written whole, then renamed
-    in; left as it is when it is already the same; still put there for older senders, line alt-mailb-1213) and spool/;
+    in; left as it is when it is already the same; still put there for older senders) and spool/;
     X/agent/mail/spool too (where ./mail-exec and the old way put a letter): both are taken in (DoorMixin.spool_dirs), nothing put before is lost."""
     d = door_dir(proc)
     if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):
@@ -106,9 +113,9 @@ class DoorMixin:
         return [M.door_spool_dir(self.proc), M.spool_dir(self.proc)]
 
     def mail_take_spool(self):
-        """agent rule 58: take in what was put in the spool while it was stopped (in the order it came), read as input
+        """"Taking in letters at start" in aos-spec/agent/mail: take in what was put in the spool while it was stopped (in the order it came), read as input
         nobody vouches for (mailspool.spool_take). One it cannot read is deleted: no number, no event, nobody told; one
-        English line in X/log, the reason only (mail rule 5). -> the rows taken in."""
+        English line in X/log, the reason only ("Unreadable letters are deleted" in aos-spec/agent/mail). -> the rows taken in."""
         rows = []
         with self.cv:
             use = self.mail_box_use()
@@ -127,7 +134,7 @@ class DoorMixin:
                 self.door_note(('spool', what), what)
                 continue
             try:
-                letter, why = M.check_letter(raw, new=False)      # put before: taken as the .exec took it (mail 0.6.0, 0.7.0 rule 4)
+                letter, why = M.check_letter(raw, new=False)      # put before: taken as the .exec took it ("When R is running or stopped" in aos-spec/agent/mail)
             except Exception as e:      # whatever a sender wrote there must not stop the agent from starting
                 letter, why = None, f'cannot be read ({type(e).__name__})'
             if why:
@@ -147,18 +154,21 @@ class DoorMixin:
         return rows
 
     def door_serve(self):
-        """X/agent/mail/door/.sock (taken away with the others the moment it starts to stop: agent rule 60)."""
+        """X/agent/mail/door/.sock (taken away with the others the moment it starts to stop: "Remove socks first when stopping" in aos-spec/agent/mail)."""
         self.door_notes, self.door_lock = {}, threading.Lock()
         lim = L.SockLimits(line_max=DOOR_LINE, wait=DOOR_WAIT, conns=DOOR_CONNS, body_max=DOOR_BODY, whole=True)
         self.srvs.append(L.serve(os.path.join(door_dir(self.proc), '.sock'), self.door_call, 'agent', lim))
 
     def door_call(self, argv, stdin, out):
-        """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put (mail rule 4); nothing else."""
+        """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put ("put" in aos-spec/agent/mail); nothing else."""
+        if argv == ['help']:      # "help" in aos-spec/base/call: what it takes, nothing done
+            out.write(PUT_HELP)
+            return 0
         if argv != ['put']:
             if argv:      # an empty call is someone looking whether it answers (an older door/.exec, mail-exec): not said
                 self.door_refused(argv, stdin)
             out.write(L.err_text(f'{door_dir(self.proc)} is a mail door: it takes letters only (put, the letter on stdin: '
-                                 'mail rule 4). Nothing was done; this call is not passed on to the agent'))
+                                 '"put" in aos-spec/agent/mail). Nothing was done; this call is not passed on to the agent'))
             return 2
         data = stdin.read(M.MAIL_MAX + 1)
         if len(data) > M.MAIL_MAX:
@@ -180,7 +190,7 @@ class DoorMixin:
                        f'the mail door refused a call that is not a letter from {who}: "{call}"')
 
     def door_note(self, key, line):
-        """One line in X/log (mail rule 11's form), at most once in NOTE_EVERY s for the same key and NOTE_MAX lines in
+        """One line in X/log (the form of "mail's log" in aos-spec/agent/mail), at most once in NOTE_EVERY s for the same key and NOTE_MAX lines in
         NOTE_EVERY s in all; what was left out is counted on the next line said."""
         now = time.monotonic()
         lock = getattr(self, 'door_lock', None) or threading.Lock()

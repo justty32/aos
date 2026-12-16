@@ -1,7 +1,11 @@
-# kernrename.py: kernel rename <proc id> <new name> (kernel rule 37) -- the one way to rename a proc: an exec'd one only when stopped or sleeping, nothing of it alive and no call on it in flight; an added one only has its link renamed; all or nothing, a journal (kernreg.py) so a kernel cut off half-way finishes or undoes it when it starts again (with the registry off, kernel rule 39, no journal: a kernel started again knows neither name). Its --log is a name in its root, so it moves along (kernel rule 38).
+# kernrename.py: `kernel rename <proc id> <new id>` (the branch rename of aos-spec/proc/kernel), all or nothing.
+# An exec'd proc only when stopped or sleeping, nothing of it alive and no call on it in flight; an added one only has
+# its link renamed. A journal (kernreg.py) lets a kernel cut off half-way finish or undo it when it starts again (with
+# the registry off, no journal). Its --log is a name in its instance, so it moves along.
 import json, os
 
 import aoslib as L
+import kernexec
 import kernold
 import kernreg
 
@@ -10,7 +14,6 @@ USAGE = 'usage: kernel rename <id> <new id>'
 
 def rename(k, argv, out):
     """kernel rule 37 on kernel k. Success: exit 0, nothing printed. Any refusal: not 0, English, nothing changed."""
-    from kerncalls import NAME_OK      # here, not at the top: kerncalls imports this file
     if len(argv) != 2:
         raise L.UsageError(USAGE)
     i, new = argv
@@ -18,9 +21,8 @@ def rename(k, argv, out):
         e = k.procs.get(i)
         if not e:
             return k.fail(out, f'kernel rename: no proc "{i}"; nothing was changed')
-        if not NAME_OK.fullmatch(new):
-            return k.fail(out, f'kernel rename: {json.dumps(new)} is not a name this kernel takes (kernel rules 35, 37): ASCII '
-                               'letters, digits, "_", "-" and "." only, not starting with "-" or ".", 1 to 64 of them; '
+        if kernexec.name_why(new):
+            return k.fail(out, f'kernel rename: {json.dumps(new)} is not a name this kernel takes: {kernexec.name_why(new)}; '
                                'nothing was changed')
         if new == i:
             return k.fail(out, f'kernel rename: "{i}" is its name already; nothing was changed')

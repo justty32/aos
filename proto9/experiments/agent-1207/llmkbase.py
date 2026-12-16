@@ -1,4 +1,5 @@
-# llmkbase.py: what the parts of the llm kernel (llm-kernel and its mixins llmkconf, llmksend; the hooks are prochook's) share (from llm-kernel, 12-09: the 300-line limit) -- the flags, limits and timeouts, the usage line, Bad (a bad call, exit 2) and utc_day.
+# llmkbase.py: what the parts of the llm kernel share (llm-kernel and its mixins llmkconf, llmksend) -- the flags,
+# limits and timeouts, the usage line and the words of help, Bad (a bad call, exit 2) and utc_day.
 import re, time
 
 FLAGS = {'--temperature': ('temperature', float), '--top-p': ('top_p', float), '--top-k': ('top_k', int),
@@ -14,6 +15,11 @@ DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 USAGE = ('usage: llm models | presets | status (= state) | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
          'tokens [--day YYYY-MM-DD] | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] <target> | '
          'hook <event> rm <name> | hook <event> ls')
+
+HELP = [('models', 'list the models'), ('presets', 'list the presets'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
+        ('state', 'the same as status'), ('call', 'send a conversation (JSON on stdin) to a model'),
+        ('queue', 'list the calls waiting and sending'), ('tokens', 'add up a day\'s tokens (--day YYYY-MM-DD)'),
+        ('hook', 'the programs run before a call'), ('help', 'what this level accepts')]      # "help" in aos-spec/base/call
 
 
 class Bad(Exception):

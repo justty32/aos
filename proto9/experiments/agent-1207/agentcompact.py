@@ -1,8 +1,10 @@
-# agentcompact.py: the extension compact 0.1.0 on a running agent: "agent compact [-k K] [instructions]" (pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh or an agent on llm/litellm --fresh: exit 0, nothing to compact); a mixin of agent.Agent.
+# agentcompact.py: compact on a running agent (aos-spec/agent/compact): "agent compact [-k K] [instructions]"; a mixin.
+# Pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh or an agent on llm/litellm
+# --fresh: exit 0, nothing to compact. An eca carrying claude's compact item: the CLI compacts its own (no -k).
 import copy, json, os, threading, time
 
 import aoslib as L
-from agentbase import COMPACT_ASK, LLM_PARKED, log
+from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log
 
 
 def fresh_litellm(argv):
@@ -11,13 +13,19 @@ def fresh_litellm(argv):
 
 
 class CompactMixin:
-    """the extension compact 0.1.0: a mixin of agent.Agent."""
+    """the extension compact: a mixin of agent.Agent."""
 
-    # ----- compact (extension compact 0.1.0) -----
+    # ----- compact -----
     def compact(self, keep, note):
         """X agent compact [-k K] [instructions]: ctl pause (unless paused already), ask its own llm once for a summary of
         the entries before the last K (and before the first sentence not answered yet), history summarize them into one,
-        ctl resume (unless it was paused already); waits until done. -> (exit code, text)."""
+        ctl resume (unless it was paused already); waits until done. keep None: COMPACT_KEEP. -> (exit code, text)."""
+        if self.cli_compacts():      # "The compact item" in aos-spec/agent/eca/claude/compact: the CLI compacts its own
+            rc, why = self.cli_compact_check(keep)
+            if why:
+                return rc, why
+            keep = 0      # no last K kept besides: what is not answered yet stays (compact1)
+        keep = COMPACT_KEEP if keep is None else keep
         with self.cv:
             if self.compacting:
                 return 1, 'compact: one is running already (one at a time); call it again when that one is done'
@@ -28,7 +36,7 @@ class CompactMixin:
             was_paused = self.paused
         self.update_state()
         try:
-            if not was_paused:      # compact rule 1: pause first (it stops between two steps)
+            if not was_paused:      # "compact pauses first" in aos-spec/agent/compact: (it stops between two steps)
                 rc, msg = self.ctl('pause')
                 if rc:
                     return 1, ('agent stopped' if self.stopping else
@@ -42,11 +50,33 @@ class CompactMixin:
             with self.cv:
                 self.compacting = False
                 self.compact_ev = None
-                if not was_paused and not self.stopping:     # compact rule 5: go on (one paused before stays paused)
+                if not was_paused and not self.stopping:     # "compact resumes" in aos-spec/agent/compact: go on (one paused before stays paused)
                     self.paused = False
                 self.cv.notify_all()
             self.update_state()
             self.save()
+
+    def cli_compacts(self):
+        """An eca on Claude Code carrying claude's compact item (eca-llm then hands the call to the CLI's /compact)."""
+        import ecaclaude as C
+        cli = self.eca_cli()
+        return bool(self.proc) and cli is not None and cli[0] == 'claude' and C.carried(self.proc) \
+            and 'compact' in C.items(self.proc, self.src)
+
+    def cli_compact_check(self, keep):
+        """aos-spec/agent/eca/claude/compact, before anything is done -> (exit code, why) or (0, ''): -k refused (2); the
+        screen open (1); no conversation yet (0, "nothing to compact", no event)."""
+        import ecalib as E
+        from ecaclaudellm import SCREEN_COMPACT
+        if keep is not None:
+            return 2, ('agent compact -k: this eca carries claude\'s compact item, so Claude Code compacts its own '
+                       'conversation and decides how much to keep; call it without -k (nothing done)')
+        if self.screen_up():
+            return 1, SCREEN_COMPACT
+        sid = E.read_session(self.proc, 'claude')
+        if not sid or not E.claude_saved(sid):
+            return 0, 'nothing to compact: Claude Code has no conversation for this agent yet'
+        return 0, ''
 
     def compact1(self, keep, note):
         import ecalib as E
@@ -54,7 +84,7 @@ class CompactMixin:
         if o and o.get('fresh'):     # eca-llm --fresh: every round is a new conversation, there is none to shorten
             return 0, ('nothing to compact: its llm is eca-llm --fresh (a new conversation every round; notes.md is its '
                        'memory), so the history is left as it is')
-        if fresh_litellm(self.llm_argv()):     # llm/litellm --fresh (12-13): the model sees each round alone
+        if fresh_litellm(self.llm_argv()):     # llm/litellm --fresh: the model sees each round alone
             return 0, ('nothing to compact: its llm is litellm --fresh (the model sees each round alone; notes.md is '
                        'its memory), so the history is left as it is')
         with self.cv:
@@ -62,12 +92,12 @@ class CompactMixin:
             open_ = {id(e) for g in self.stopped_groups() + ([self.round] if self.round else []) for e in g['entries'].values()}
             end = max(len(h) - keep, 0)
             first = next((i for i, e in enumerate(h) if id(e) in open_), None)
-            if first is not None:      # compact rule 2: what is not answered yet stays, and all after it
+            if first is not None:      # "Which part is replaced" in aos-spec/agent/compact: what is not answered yet stays, and all after it
                 end = min(end, first)
             while 0 < end < len(h) and h[end].get('role') == 'tool':     # not between a call and its results
                 end -= 1
             if end < 2:
-                return 0, 'nothing to compact'      # compact rule 2: no event; it goes on (rule 5)
+                return 0, 'nothing to compact'      # no event; it goes on ("compact resumes")
             snap = list(h[:end])
             seg = copy.deepcopy(snap)
             system, llm = self.system, self.llm_argv()
@@ -76,13 +106,13 @@ class CompactMixin:
             self.fire('llm_failed', {'exit': None, 'reason': 'no llm set', 'compact': True})
             return 1, 'no llm set'
         ask = COMPACT_ASK + ('\n' + note.strip() if note and note.strip() else '')
-        req = {'system': system, 'history': seg + [{'role': 'user', 'text': ask}], 'tools': []}    # no "round" (rule 3)
+        req = {'system': system, 'history': seg + [{'role': 'user', 'text': ask}], 'tools': []}    # no "round" ("Writing the summary")
         blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True})
         if blocked is not None:
             return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'
         ns = {}
-        limit = self.llm_limit()      # agent rule 67: the same limit as a round's call
-        self.llm_begin('compact')     # eca rule 1: eca-llm runs the CLI for the summary too; no screen opened meanwhile
+        limit = self.llm_limit()      # the llm time limit (aos-spec/agent/timeout): the same limit as a round's call
+        self.llm_begin('compact')     # "No open while running outside the screen" in aos-spec/agent/eca: eca-llm runs the CLI for the summary too; no screen opened meanwhile
         t0 = time.time()
         try:
             rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
@@ -91,13 +121,13 @@ class CompactMixin:
         finally:
             self.llm_end()
         sec = round(time.time() - t0, 3)
-        if self.stopping:      # compact rule 6: a ctl stop half way: given up, the history stays
+        if self.stopping:      # "compact fails" in aos-spec/agent/compact: a ctl stop half way: given up, the history stays
             return 1, 'agent stopped'
-        if self.timed_out(rc, sec, limit, ns):      # agent rule 67 (nothing goes again: compact is not a round)
+        if self.timed_out(rc, sec, limit, ns):      # aos-spec/agent/timeout (nothing goes again: compact is not a round)
             log(f'llm timed out after {limit:g} s (compact): killed')
             self.fire('llm_failed', {'exit': rc, 'reason': out.strip(), 'sec': sec, 'timeout': limit, 'compact': True})
             return 1, f'llm failed: {out.strip()} (killed, with all it started)'
-        if rc == LLM_PARKED and 'why' not in ns:      # rule 6: not parked, no parked event (it is not a round)
+        if rc == LLM_PARKED and 'why' not in ns:      # "compact fails": not parked, no parked event (it is not a round)
             return 1, f'the llm exited 3 (taken, no answer yet), so there is no summary: {L.one_line(out, 300)}'
         reply_ = None
         if rc == 0:
@@ -119,12 +149,12 @@ class CompactMixin:
         summary = reply_.get('text', '').strip()
         if not summary:
             return 1, 'the summary is empty'
-        with self.cv:      # compact rule 4: compare, then change (same objects and the same content as when asked)
+        with self.cv:      # "Replacing with the summary" in aos-spec/agent/compact: compare, then change (same objects and the same content as when asked)
             h = self.history
             if len(h) < end or any(a is not b for a, b in zip(h[:end], snap)) or h[:end] != seg:
                 return 1, 'the history changed while the summary was being written (history rm, set, a cancel ...)'
             h[:end] = [{'role': 'user', 'text': f'(summary of {end} earlier entries, compacted {L.now_ts()})\n{summary}'}]
             kept = len(h) - 1
-            self.usage['last'] = None      # compact rule 11: not known again until the next model call
+            self.usage['last'] = None      # "compact's usage" in aos-spec/agent/compact: not known again until the next model call
         self.emit('compacted', json.dumps({'agent': self.proc, 'replaced': end, 'kept': kept}, ensure_ascii=False).encode())
         return 0, f'compacted {end} entries into 1, kept {kept}'

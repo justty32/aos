@@ -1,13 +1,21 @@
-# mailspool.py: what the agent's mail (mail.md) and its X/agent/mail/.exec (mail-exec) share (from agentmail.py, 12-09: the 300-line limit) -- the letter check of put (mail rules 2-4: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one), the topic and title checks send uses too (mail rules 2, 7; 0.6.0, 0.7.0: no control characters in the topic, the title), the spools where a sender puts a letter while the agent is stopped or asleep (X/agent/mail/door/spool/, line alt-door-1212, and X/agent/mail/spool/; one file a letter, written through the folder's fd with a cap on the whole spool, line alt-mailb-1213: spool_put; the agent takes them in when it starts and on every mail command, agent rule 58, reading them as input nobody vouches for: spool_take), the size limit of a letter through the door (as sent and as kept: line alt-mailb-1213b, with no lone surrogate), the English of "X is not running" and shown (a path or words nobody vouches for, fit to print).
+# mailspool.py: what the agent's mail and its delivery programs share: the letter check, the spools, the size limit, texts.
+# Shared by agentmail.py, mail-exec (X/agent/mail/.exec) and the door. The letter check of put ("Letters" and "put" in
+# aos-spec/agent/mail: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one); the
+# topic and title checks send uses too (no control characters in them); the spools where a sender puts a letter while the
+# agent is stopped or asleep (X/agent/mail/door/spool/ and X/agent/mail/spool/; one file a letter, written through the
+# folder's fd with a cap on the whole spool: spool_put; the agent takes them in when it starts and on every mail command,
+# reading them as input nobody vouches for: spool_take); the size limit of a letter through the door (as sent and as
+# kept, with no lone surrogate); the English of "X is not running", shown (fit to print) and the help of put.
 import json, os, stat, time, unicodedata
 
-STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # mail rule 3
-MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # mail rule 2
-TOPIC_MAX = 80        # mail rule 2: "topic" is one line, not empty, at most 80 characters
-MAIL_MAX = 1 << 20    # ours (line alt-door-1212): a letter through the door, or a file in the spool, is at most 1 MiB
-SAID_MAX = 200        # ours (line alt-door-1212): what the receiver's side said is shown cut to 200 characters, one line
+STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # "status" in aos-spec/agent/mail
+MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # "Letters" in aos-spec/agent/mail
+TOPIC_MAX = 80        # "Letters" in aos-spec/agent/mail: "topic" is one line, not empty, at most 80 characters
+PUT_HELP = 'put\tdeliver one letter, a JSON object on stdin, to this mailbox\n'     # "help" in aos-spec/base/call
+MAIL_MAX = 1 << 20    # ours: a letter through the door, or a file in the spool, is at most 1 MiB
+SAID_MAX = 200        # ours: what the receiver's side said is shown cut to 200 characters, one line
 REPLY_MAX = 64 << 10  # ... and its reply is read to 64 KiB at most (more: a failure)
-SPOOL_LETTERS = 2000  # ours (line alt-mailb-1213): a sender puts no letter in a spool holding 2000 entries ...
+SPOOL_LETTERS = 2000  # ours: a sender puts no letter in a spool holding 2000 entries ...
 SPOOL_BYTES = 32 << 20  # ... or 32 MiB (all its files together, the new one too); the agent's own mailbox has the same caps
 OLD_DOT = 3600        # ours: a name starting with "." in the spool (a temp file) older than this many seconds is taken away
 
@@ -18,34 +26,34 @@ def is_ctl(c):
 
 
 def topic_why(t, ctl=True):
-    """mail rule 2 (0.5.0; 0.6.0: no TAB or other control character): what is wrong with a "topic", or None when it is
-    fine. ctl=False: the 0.5.0 check only, for letters taken before 0.6.0 (the spool; they are not checked again)."""
+    """"Letters" in aos-spec/agent/mail (no TAB or other control character): what is wrong with a "topic", or None when it is
+    fine. ctl=False: no control-character check, for letters put before (the spool; not checked again: "When R is running or stopped" in aos-spec/agent/mail)."""
     if not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t:
-        return 'the topic is not one line of text (it must be one line, not empty: mail rule 2)'
+        return 'the topic is not one line of text (it must be one line, not empty: "Letters" in aos-spec/agent/mail)'
     if len(t) > TOPIC_MAX:
-        return f'the topic is longer than {TOPIC_MAX} characters (mail rule 2)'
+        return f'the topic is longer than {TOPIC_MAX} characters ("Letters" in aos-spec/agent/mail)'
     if ctl and any(is_ctl(c) for c in t):
         return f'the topic {CTL_WHY}'
     return None
 
 
-CTL_WHY = 'has a TAB or another control character (it must be one line of plain text: mail rule 2)'
+CTL_WHY = 'has a TAB or another control character (it must be one line of plain text: "Letters" in aos-spec/agent/mail)'
 
 
 def title_ctl_why(t):
-    """mail 0.7.0 rule 2: "title" (one line, not empty, checked apart) with a TAB or another control character -> why."""
+    """"Letters" in aos-spec/agent/mail: "title" (one line, not empty, checked apart) with a TAB or another control character -> why."""
     return f'the title {CTL_WHY}' if isinstance(t, str) and any(is_ctl(c) for c in t) else None
 
 
 def plain(t):
-    """mail 0.7.0 rule 8: a title as ls and mail_notify print it: a control character (in a letter taken before 0.7.0)
+    """"ls" in aos-spec/agent/mail: a title as ls and mail_notify print it: a control character (in a letter put before)
     printed as a blank, so the columns stay as they are; not a string -> as str() prints it."""
     return ''.join(' ' if is_ctl(c) else c for c in t) if isinstance(t, str) else str(t)
 
 
 def topic_shown(t):
-    """mail rule 8: the topic as ls prints it, or None when it has none: a control character (a TAB in a letter
-    taken before 0.6.0) is printed as a blank, so the columns stay as they are."""
+    """"ls" in aos-spec/agent/mail: the topic as ls prints it, or None when it has none: a control character (a TAB in a
+    letter put before) is printed as a blank, so the columns stay as they are."""
     if topic_why(t, ctl=False):
         return None
     return plain(t)
@@ -65,8 +73,8 @@ def too_big_why():
 
 def letter_bytes(d):
     """The letter d as the mailbox keeps it (its JSON, UTF-8) -> (bytes, None), or (None, English why) when it cannot be
-    written so: a string in it (a key or a value, at any depth) holds a lone surrogate (JSON "\\ud800" with no pair; line
-    alt-mailb-1213b: one such letter made save.json unwritable and the agent unusable)."""
+    written so: a string in it (a key or a value, at any depth) holds a lone surrogate (JSON "\\ud800" with no pair:
+    one such letter made save.json unwritable and the agent unusable)."""
     try:
         return json.dumps(d, ensure_ascii=False).encode('utf-8'), None
     except UnicodeEncodeError:
@@ -85,11 +93,11 @@ def letter_bytes(d):
 
 
 def check_letter(raw, new=True):
-    """mail rule 4 (put's check): readable as a JSON object, has every key rule 2 says it must, status one of the six.
-    "to" is not compared. Ours on top (the rule-2 shape, so ls stays one line a letter): "title" a string, one line, not
+    """"put" in aos-spec/agent/mail: readable as a JSON object, has every key "Letters" says it must, status one of the six.
+    "to" is not compared. Ours on top (the "Letters" shape, so ls stays one line a letter): "title" a string, one line, not
     empty; no lone surrogate in any string, and at most MAIL_MAX bytes as the mailbox keeps it (its JSON written out
-    again: "1e9" is kept as "1000000000.0"; line alt-mailb-1213b). new=False: a letter put before (the spool), its
-    "title" and "topic" not checked again for control characters (mail 0.6.0, 0.7.0 rule 4).
+    again: "1e9" is kept as "1000000000.0"). new=False: a letter put before (the spool), its
+    "title" and "topic" not checked again for control characters ("When R is running or stopped" in aos-spec/agent/mail).
     -> (letter, None) or (None, English why it is refused)."""
     sent = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogatepass'))      # its size as sent
     if isinstance(raw, bytes):
@@ -107,16 +115,16 @@ def check_letter(raw, new=True):
         return None, 'not a JSON object'
     miss = [k for k in MUST if k not in d]
     if miss:
-        return None, f'no {", ".join(json.dumps(k) for k in miss)} (a letter must have {", ".join(MUST)}: mail rule 2)'
+        return None, f'no {", ".join(json.dumps(k) for k in miss)} (a letter must have {", ".join(MUST)}: "Letters" in aos-spec/agent/mail)'
     if d['status'] not in STATUSES:
         return None, (f'status {json.dumps(d["status"], ensure_ascii=False)} is not one of the six: '
-                      f'{" ".join(STATUSES)} (mail rule 3)')
+                      f'{" ".join(STATUSES)} ("Letters" in aos-spec/agent/mail)')
     t = d['title']
     if not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t:
-        return None, 'the title is not one line of text (it must be one line, not empty: mail rule 2)'
-    if new and title_ctl_why(t):      # mail 0.7.0 rule 4; a letter put before (the spool) is not checked again
+        return None, 'the title is not one line of text (it must be one line, not empty: "Letters" in aos-spec/agent/mail)'
+    if new and title_ctl_why(t):      # "put" in aos-spec/agent/mail; a letter put before (the spool) is not checked again
         return None, title_ctl_why(t)
-    if 'topic' in d:      # mail rule 4: a letter without one is taken as before
+    if 'topic' in d:      # "put" in aos-spec/agent/mail: a letter without one is taken as before
         why = topic_why(d['topic'], ctl=new)
         if why:
             return None, why
@@ -135,7 +143,7 @@ class SpoolFull(Exception):
 
 
 def spool_put(dfd, data):
-    """Put a checked letter into a spool folder (line alt-mailb-1213): dfd is an fd of it, opened by the caller without
+    """Put a checked letter into a spool folder: dfd is an fd of it, opened by the caller without
     following a link (a name is only used inside it). First the whole spool is counted (every entry, temp files too;
     lstat: nothing followed): at SPOOL_LETTERS entries, or over SPOOL_BYTES with this one, SpoolFull. Then a temp file
     (".<name>.tmp": O_EXCL, O_NOFOLLOW, 0600; the agent skips names starting with "."), renamed to <name> once written;
@@ -182,7 +190,7 @@ def _kind(mode):
 
 def spool_take(dirs, maxb=MAIL_MAX):
     """Take out what is in the spool folders dirs, as input nobody vouches for (a proc shut in by a namespace may write
-    X/agent/mail/door/spool; line alt-door-1212): in the order of the names, all folders together; a name is only used
+    X/agent/mail/door/spool): in the order of the names, all folders together; a name is only used
     inside its folder (opened through the folder's fd); a link is not followed (O_NOFOLLOW), a FIFO does not block
     (O_NONBLOCK), only a plain file is read, at most maxb bytes; each entry is taken away once looked at (unlink does
     not follow a link; a folder is left, it is said once more each time). A name starting with "." is a temp file:

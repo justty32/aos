@@ -4,6 +4,8 @@
 
 ← [proto9/tool](../README.md)｜規範全文：[proto9/iface](../../iface/README.md)
 
+**12-16 起不是必要的一步**：它只看凍結的舊夾 `proto9/iface`，不裝、沒有程式或流程叫它；新的規範樹用 `proto9/spec-new/spec/.exec` 檢查（線 impl-aos-1216）。留著，等舊夾整夾刪時一起處理。
+
 12-12 任務 006（規範整理）做的：整理規則第 4 條「版號只有一個來源：各份規範檔頭……之後由檢查工具 `proto9/tool/speccheck` 對」，與第 5 步品管要驗的幾項（任務夾 `persist/company/tasks/006-spec-refactor/plan.md`，不在 repo 裡）。
 
 ## 夾裡有什麼

@@ -1,4 +1,8 @@
-# proclib.py: the proc part of a stand-alone proc that is not an agent (round 13; used by llm-kernel, the llm kernel L) -- a proc started by kernel exec (AOS_PROC_SELF = its root X; its stdout and stderr already joined by the kernel: to the log asked for with --log, else /dev/null, proc rules 11-12): X/state written by a temp file in its domain folder (request spec rule 9, recommended: nothing but proc entries at the top level, even for a moment), X/.sock (all argv) and X/<domain>/.sock (the argv after "<domain>", request spec rule 9) served, the proc's own calls (ctl stop, state / status, log, proc rules 1, 2, 4, 16; anything else not its own: exit 2, rule 6), SIGTERM / SIGINT = the kernel's kill (kernel rule 3), the hang-up watch (a caller that closed the whole connection, not only its writing half), and its log lines "<time> <domain>: ..." on stderr (proc rules 11, 14).
+# proclib.py: the proc part of a stand-alone proc that is not an agent (used by llm-kernel, the llm kernel L).
+# A proc started by kernel exec (AOS_PROC_SELF = its instance X; stdout and stderr joined by the kernel): X/state written
+# through a temp file in its domain folder, X/.sock (all words) and X/<domain>/.sock (the words after "<domain>") served,
+# the proc's own calls (ctl stop, state, status, log, help; anything else: exit 2, "Unknown calls" in aos-spec/proc),
+# SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr.
 import os, select, signal, threading
 
 import aoslib as L
@@ -62,9 +66,13 @@ class Proc:
 
     def handle(self, argv, stdin, out):
         """X/.sock: the proc's own calls, or "<domain> ..."."""
-        usage = f'usage: ctl stop | state | status | log | {self.DOMAIN} ...'
+        rows = [('ctl', 'ctl stop: stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
+                ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain'),
+                (L.HELP, 'what this level accepts')]
         if not argv:
-            return reply(out, 2, f'no command; {usage}')
+            raise L.unknown_word('', rows)
+        if argv[0] == L.HELP:      # "help" in aos-spec/base/call
+            return L.answer_help(argv, rows, out)
         if argv == ['ctl', 'stop']:          # proc rule 1
             self.stop()
             return 0
@@ -84,7 +92,9 @@ class Proc:
             return 0
         if argv[0] == self.DOMAIN:
             return self.dom(argv[1:], stdin, out)
-        return reply(out, 2, f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # proc rule 6
+        if argv[0] == 'ctl':
+            raise L.UsageError(f'ctl {" ".join(argv[1:])}: the only ctl word here is "ctl stop" (nothing done)')
+        raise L.unknown_word(argv[0], rows)     # "Unknown calls" in aos-spec/proc: exit 2
 
     def dom(self, argv, stdin, out):
         raise NotImplementedError

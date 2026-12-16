@@ -1,4 +1,6 @@
-# agentmail.py: the agent's mail (spec-1208 mail.md, mail 0.2.1; 0.5.0: "topic", ls --topic, "unread" at start; 0.6.0, 0.7.0: no control characters in the topic, the title), the agent's side: MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm, the mailbox kept in save.json, the new_mail event (taking in the spool and the mail door: maildoor.py); the letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py (split off 12-09, the 300-line limit).
+# agentmail.py: the agent's side of mail (aos-spec/agent/mail): MailMixin, a mixin of agent.Agent -- put, send, ls, show, rm.
+# Also the mailbox kept in save.json and the new_mail event (taking in the spool and the mail door: maildoor.py); the
+# letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py.
 import json, re
 
 import aoslib as L
@@ -13,27 +15,27 @@ def one_line_ok(t):
 
 
 class MailMixin:
-    """mail 0.2.1 on a running agent X: put, send, ls, show, rm; the mailbox (letters in and out, one row of numbers) is
-    kept with the agent (self.mail, in PROC/agent/save.json: agent rule 58); letters the .exec put in the spool while X was
-    stopped are taken in when it starts and on every mail command (agent rule 58)."""
+    """mail on a running agent X: put, send, ls, show, rm; the mailbox (letters in and out, one row of numbers) is
+    kept with the agent (self.mail, in PROC/agent/save.json: "The mailbox is carried on" in aos-spec/agent/mail); letters the .exec put in the spool while X was
+    stopped are taken in when it starts and on every mail command ("Taking in letters at start" in aos-spec/agent/mail)."""
 
     def mail_new(self):
         return {'next': 1, 'box': []}      # box: [{"n", "dir": "in"|"out", "seen": bool, "letter"}]
 
     def mail_alloc(self):
-        """(with self.cv held) mail rule 6: the next number, never used again."""
+        """(with self.cv held) "Numbers" in aos-spec/agent/mail: the next number, never used again."""
         n = self.mail['next']
         self.mail['next'] = n + 1
         return n
 
     def mail_unread(self):
-        """mail rule 9 (0.5.0): the received letters not seen yet that are in the mailbox (at start: from before it stopped)."""
+        """"new_mail" in aos-spec/agent/mail: the received letters not seen yet that are in the mailbox (at start: from before it stopped)."""
         with self.cv:
             return [r for r in self.mail['box'] if r['dir'] == 'in' and not r['seen']]
 
     def mail_event(self, rows, unread=None):
-        """mail rule 9: new_mail through emit (not a built-in event): {"agent", "letters": [{"n", "from", "status",
-        "title", "re", "topic"}]} -- one event for a batch; at start also "unread" (0.5.0: what was not seen before it
+        """"new_mail" in aos-spec/agent/mail: new_mail through emit (not a built-in event): {"agent", "letters": [{"n", "from", "status",
+        "title", "re", "topic"}]} -- one event for a batch; at start also "unread" (what was not seen before it
         stopped), sent then even with no new letter."""
         if not rows and not unread:
             return
@@ -57,12 +59,12 @@ class MailMixin:
         if not argv:
             raise L.UsageError(usage)
         sub, rest = argv[0], argv[1:]
-        while not self.up.wait(1) and not self.stopping:      # agent rule 58 (0.2.2): what came while it was stopped is
+        while not self.up.wait(1) and not self.stopping:      # "Taking in letters at start" in aos-spec/agent/mail: what came while it was stopped is
             pass      # taken in (and told) at start first; mail commands wait until then, with no cap (was at most 10 s)
-        if sub == 'put':      # mail rule 4: called by send; takes it in at once (a running agent)
+        if sub == 'put':      # "put" in aos-spec/agent/mail: called by send; takes it in at once (a running agent)
             if rest:
                 raise L.UsageError('usage: agent mail put   (the letter, a JSON object, on stdin)')
-            raw = stdin.read(MAIL_MAX + 1)      # line alt-mailb-1213: at most 1 MiB here too (R/agent/.sock: the old way)
+            raw = stdin.read(MAIL_MAX + 1)      # ours: at most 1 MiB here too (R/agent/.sock: the old way)
             if len(raw) > MAIL_MAX:
                 for _ in range(256):      # read on a little (16 MiB at most), so the sender is not cut off before it hears why
                     if not stdin.read(1 << 16):
@@ -72,7 +74,7 @@ class MailMixin:
             if why:
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.mail_event(self.mail_take_spool())
-            size = len(letter_bytes(letter)[0])      # line alt-mailb-1213b: the size it is kept at (checked: at most 1 MiB)
+            size = len(letter_bytes(letter)[0])      # ours: the size it is kept at (checked: at most 1 MiB)
             with self.cv:
                 why = self.mail_full_why(size)
                 if not why:
@@ -85,7 +87,7 @@ class MailMixin:
             self.save()
             self.mail_event([row])
             return 0
-        self.mail_event(self.mail_take_spool())      # agent rule 58: every mail command takes in the spool too
+        self.mail_event(self.mail_take_spool())      # "Taking in letters at start" in aos-spec/agent/mail: every mail command takes in the spool too
         if sub == 'send':
             return self.mail_send(rest, stdin, out)
         if sub == 'ls':
@@ -120,7 +122,7 @@ class MailMixin:
             for k in keys:
                 v = l[k]
                 s += f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n'
-                if k == 're' and re_row is not None:      # mail rule 8: the letter it answers, still here
+                if k == 're' and re_row is not None:      # "show and rm" in aos-spec/agent/mail (details): the letter it answers, still here
                     s += f're letter: #{re_row["n"]} {re_row["letter"].get("title", "")}\n'
             if 'text' in l:
                 t = l['text'] if isinstance(l['text'], str) else json.dumps(l['text'], ensure_ascii=False)
@@ -163,7 +165,7 @@ class MailMixin:
         a = p.parse_args(rest)
         with self.cv:
             rows = [dict(r) for r in self.mail['box']]
-        if a.topic is not None:      # mail rule 8: only those of that topic (filters first, then the last K)
+        if a.topic is not None:      # "ls" in aos-spec/agent/mail: only those of that topic (filters first, then the last K)
             rows = [r for r in rows if r['letter'].get('topic') == a.topic]
         if a.new:
             rows = [r for r in rows if r['dir'] == 'in' and not r['seen']]
@@ -183,15 +185,15 @@ class MailMixin:
                 continue
             seen = '-' if r['dir'] == 'out' else 'seen' if r['seen'] else 'new'
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
-            top = topic_shown(l.get('topic'))      # mail rule 8: a column more, when it has one (0.6.0: TAB -> blank)
+            top = topic_shown(l.get('topic'))      # "ls" in aos-spec/agent/mail: a column more, when it has one (TAB -> blank)
             top = '' if top is None else f'\t{top}'
-            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{plain(l.get("title"))}{top}\n'      # 0.7.0: TAB -> blank
+            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{plain(l.get("title"))}{top}\n'      # TAB -> blank
         out.write(s)
         return 0
 
     def mail_send(self, rest, stdin, out):
-        """mail rule 7. The letter: "id" = its number here, "from" = this agent (rule 1: whoever called send), "at" now;
-        put into R's mail door by this process (rule 4: maildoor.deliver, mailput.put_to); --keep keeps a copy (out)."""
+        """Sending ("send" in aos-spec/agent/mail). The letter: "id" = its number here, "from" = this agent (whoever called send), "at" now;
+        put into R's mail door by this process ("Delivery": maildoor.deliver, mailput.put_to); --keep keeps a copy (out)."""
         p = L.AP('agent mail send')
         p.add_argument('--to')
         p.add_argument('--status', required=True)
@@ -200,9 +202,9 @@ class MailMixin:
         p.add_argument('--keep', action='store_true')
         p.add_argument('-j', '--json', action='store_true')
         p.add_argument('title', nargs='*')
-        a = L.parse_words(p, rest, 'title')     # hole 179: flags among or after the words too, -- as say/ask
+        a = L.parse_words(p, rest, 'title')     # flags among or after the words too, -- as say/ask
         if a.status not in STATUSES:
-            raise L.UsageError(f'agent mail send: --status must be one of {" ".join(STATUSES)} (mail rule 3)')
+            raise L.UsageError(f'agent mail send: --status must be one of {" ".join(STATUSES)} ("Letters" in aos-spec/agent/mail)')
         if a.to is None and a.re is None:
             raise L.UsageError('agent mail send: give --to <root> or --re <n> (at least one)')
         if a.to is not None:
@@ -221,7 +223,7 @@ class MailMixin:
             if not isinstance(extra, dict):
                 return self.mail_reply(out, 1, 'mail send -j: stdin is not a JSON object; nothing sent')
             own = [k for k in ('id', 'from', 'at', 'to', 'status') if k in extra]
-            if own:      # rule 7: id, from, at are the mailbox's; to and status come from --to/--re and --status (ours)
+            if own:      # "send": id, from, at are the mailbox's; to and status come from --to/--re and --status (ours)
                 return self.mail_reply(out, 1, f'mail send -j: {", ".join(json.dumps(k) for k in own)} cannot be given in the JSON '
                                                '(id, from, at are filled in by the mailbox; to and status come from --to / '
                                                '--re and --status); nothing sent')
@@ -243,11 +245,11 @@ class MailMixin:
         if not one_line_ok(title):
             return self.mail_reply(out, 1, 'mail send: no title (one line, not empty: the first line of stdin, the words '
                                            'after the options, or "title" in the -j JSON); nothing sent')
-        if title_ctl_why(title.strip()):      # mail 0.7.0 rules 2, 7
+        if title_ctl_why(title.strip()):      # "Letters" in aos-spec/agent/mail
             return self.mail_reply(out, 1, f'mail send: {title_ctl_why(title.strip())}; nothing sent')
         if a.topic is not None:
             extra['topic'] = a.topic
-        if 'topic' in extra and topic_why(extra['topic']):      # mail rules 2, 7
+        if 'topic' in extra and topic_why(extra['topic']):      # "Letters" in aos-spec/agent/mail
             return self.mail_reply(out, 1, f'mail send: {topic_why(extra["topic"])}; nothing sent')
         to = (root_why(a.to)[0] or a.to) if a.to else None      # one put_to refuses (a ".." in it, ...) is left as given
         if a.re is not None:
@@ -259,7 +261,7 @@ class MailMixin:
                                                'that is gone, use --to and put "re" in the -j JSON; nothing sent')
             l = row['letter']
             extra['re'] = l.get('id')
-            if 'topic' not in extra and not topic_why(l.get('topic')):      # mail rule 7: a reply keeps its topic
+            if 'topic' not in extra and not topic_why(l.get('topic')):      # "Replies and topic in send" in aos-spec/agent/mail: a reply keeps its topic
                 extra['topic'] = l['topic']
             if to is None:
                 to = l.get('reply_to') or l.get('from')
@@ -267,17 +269,17 @@ class MailMixin:
                     return self.mail_reply(out, 1, f'mail send --re {n}: that letter has no reply_to or from to answer '
                                                    'to; use --to; nothing sent')
         with self.cv:
-            n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it, rule 7)
+            n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it: "send")
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
         letter.update(extra)
         # put into the receiver's mail door by this process, nothing of the receiver's run (maildoor.deliver, mailput.py);
         # what it says back is shown as its words, labeled; what this side found out is said as ours
-        data, why = letter_bytes(letter)      # a lone surrogate (from -j or argv): said, not a crash (line alt-mailb-1213b)
+        data, why = letter_bytes(letter)      # a lone surrogate (from -j or argv): said, not a crash
         if why:
             return self.mail_reply(out, 1, f'mail send: {why}; nothing sent')
         r, to = deliver(to, data), shown(to)      # to: as it is printed and logged from here on (one line, cut)
         old = [old_line(root_why(letter['to'])[0] or to)] if r.old else []
-        if r.old:      # proc rule 15: no title, no text
+        if r.old:      # "What stays out of the log" in aos-spec/proc/log: no title, no text
             L.logline('mail', f'letter {n} to {to}: used the old delivery way (no mail door)')
         if r.rc != 0:
             rc = r.rc if r.rc not in (3, 4) else 1

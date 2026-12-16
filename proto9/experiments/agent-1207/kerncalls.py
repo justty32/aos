@@ -1,26 +1,29 @@
-# kerncalls.py: the calls a kernel answers (exec [--cwd] [--name] [--env] [--log], kill, add, rm, ls [-l|-j] [-c K [-p P]], start, sleep, wake, procs, rename) -- a mixin of kernlib.Kernel (which has the registry, the serving and the running of a proc); USAGE is the kernel's usage line.
-import json, os, re, shutil
+# kerncalls.py: the calls a kernel answers, a mixin of kernlib.Kernel (which has the registry, the serving, the running).
+# aos-spec/proc/kernel: exec (kernexec.py), kill, add, rm, ls [-l|-j] [-c K [-p P]], start, sleep, wake, procs, rename
+# (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word this
+# level does not know). USAGE is the kernel's usage line.
+import json, os, shutil
 
 import aoslib as L
 from aosreq import find
-import kernenv     # exec --env (kernel rule 36)
-import kernrename  # rename (kernel rule 37)
+import kernexec
+import kernrename
 
-NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
-NAME_OK = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # kernel rule 35: exec --name; ASCII only, so no "/", "." or ".."
-
-
-def exec_of(target):
-    """(m, why): m = L.exec_target(target, os.environ) = (file, obj) or None; why = the English tail when AOS_MTPP is bad."""
-    try:
-        return L.exec_target(target, os.environ), ''
-    except L.MtppError:
-        return None, ': ' + L.cannot_run_why(target, os.environ)
-
-USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] <target> | kill <id> | '
+USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target> | kill <id> | '
          'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
+HELP = [('exec', 'start a target as a new proc and print its proc id (--cwd, --name, --env, --log, --ns)'),
+        ('kill', 'stop a proc; it is kept, stopped'),
+        ('add', 'take in a running thing that accepts requests as a proc'),
+        ('rm', 'take a proc out of the list (--kill: stop it and delete its instance)'),
+        ('ls', 'list the procs, one per line (-l: id, state, target; -j: one JSON object each)'),
+        ('start', 'start a stopped or sleeping proc again on its instance'),
+        ('sleep', 'stop a proc and record it sleeping, to be woken when the kernel starts again'),
+        ('wake', 'start a sleeping proc again'),
+        ('procs', 'send the words after <proc id> to that proc as a request'),
+        ('rename', 'give a stopped or sleeping proc a new proc id'),
+        (L.HELP, 'what this level accepts')]
 
 
 def positive(flag, v):
@@ -33,12 +36,12 @@ def positive(flag, v):
 
 
 def ls_json(i, e):
-    """kernel rule 40: one proc as one JSON line: id, kind, status ("added" for an added one), target; cwd, log, ns, env
-    only when there; env as its names only, never the values (kernel rule 36)."""
+    """One proc as one JSON line: id, kind, status ("added" for an added one), target; cwd, log, ns, env only when there;
+    ns: the list files its last start used, the shared one first ("ns in ls -j"); env: names only, never the values."""
     d = {'id': i, 'kind': e['kind'], 'status': 'added' if e['kind'] == 'add' else e['status'], 'target': e['target']}
     for x in ('cwd', 'log', 'ns'):
         if e.get(x):
-            d[x] = e[x]
+            d[x] = e[x] if x != 'ns' or isinstance(e[x], list) else [e[x]]
     if e.get('env'):
         d['env'] = sorted(e['env'])
     return json.dumps(d, ensure_ascii=False)
@@ -68,66 +71,12 @@ class KernelCalls:
 
     def cmd(self, argv, stdin, out):
         if not argv:
-            raise L.UsageError(USAGE)
+            raise L.unknown_word('', HELP, 'kernel')
         sub, rest = argv[0], argv[1:]
+        if sub == L.HELP:
+            return L.answer_help(argv, HELP, out, 'kernel')
         if sub == 'exec':
-            p = L.AP('kernel exec')
-            p.add_argument('--cwd')
-            p.add_argument('--name')
-            p.add_argument('--env', action='append')
-            p.add_argument('--log')
-            p.add_argument('target')
-            a = p.parse_args(rest)
-            if a.log is not None:      # kernel rule 38: one file name in its root's top level, kept with the proc
-                why = L.log_name_why(a.log)
-                if why:
-                    return self.fail(out, f'kernel exec {why}; nothing was started', 2)
-            bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
-            if bad:
-                return self.fail(out, bad[1], bad[0])
-            cwd = None
-            if a.cwd is not None:
-                bad = L.path_check('kernel exec --cwd', a.cwd, 'a cwd is a unix folder')
-                if bad:
-                    return self.fail(out, bad[1], bad[0])
-                cwd = os.path.normpath(a.cwd)
-                if not os.path.isdir(cwd):
-                    return self.fail(out, f'kernel exec --cwd: {cwd} is not a folder')
-            if a.name is not None and not NAME_OK.fullmatch(a.name):
-                return self.fail(out, f'kernel exec --name: {json.dumps(a.name)} is not a name this kernel takes (kernel '
-                                      'rule 35): ASCII letters, digits, "_", "-" and "." only, not starting with "-" or ".", '
-                                      '1 to 64 of them; nothing was started')
-            env, why = kernenv.parse(a.env)
-            if env is None:
-                return self.fail(out, why)
-            target = os.path.normpath(a.target)
-            m, why = exec_of(target)
-            if not m:
-                return self.fail(out, NOT_RUN.format(t=target) + why)
-            with self.lock:
-                pid_, taken = self.pick_id(a.name, target)
-                if not taken:
-                    os.makedirs(os.path.join(self.pdir, pid_))
-                    # busy: no kernel rename until this call has answered (kernel rule 37)
-                    e = self.procs[pid_] = {'kind': 'exec', 'target': target, 'cwd': cwd, 'status': 'stopped',
-                                            'popen': None, 'done': None, 'busy': 1, **({'env': env} if env else {}),
-                                            **({'log': a.log} if a.log is not None else {})}
-            if taken:
-                return self.fail(out, taken)
-            try:
-                rc, msg = self.launch(pid_)
-            except BaseException:
-                self.release(e)
-                raise
-            if rc:      # kernel rule 27: it does not count as started -- no id, not in ls (its root goes too)
-                with self.lock:
-                    self.procs.pop(pid_, None)
-                shutil.rmtree(os.path.join(self.pdir, pid_), ignore_errors=True)
-                self.save()
-                return self.fail(out, msg)
-            self.release(e)
-            out.write(pid_ + '\n')
-            return 0
+            return kernexec.c_exec(self, rest, out)
         if sub in ('start', 'wake', 'sleep', 'kill'):
             if len(rest) != 1:
                 raise L.UsageError(f'usage: kernel {sub} <id>')
@@ -184,8 +133,7 @@ class KernelCalls:
                         out.write(ls_json(i, e) + '\n')
                         continue
                     st = 'added' if e['kind'] == 'add' else e['status']     # kernel rule 21: not read, not called
-                    ns = '\tns' if e.get('ns') else ''      # a 4th column "ns": shut in by a namespace (kernns.py)
-                    out.write(f'{i}\t{st}\t{e["target"]}{ns}\n' if a.long else i + '\n')
+                    out.write(f'{i}\t{st}\t{e["target"]}\n' if a.long else i + '\n')
             return 0
         if sub == 'procs':
             if not rest:
@@ -202,22 +150,7 @@ class KernelCalls:
             return rc
         if sub == 'rename':
             return kernrename.rename(self, rest, out)
-        raise L.UsageError(f'unknown command "{sub}" (nothing done); {USAGE}')     # kernel rule 10
-
-    def pick_id(self, name, target):
-        """(id, why) for exec, under self.lock: no --name -> new_id(the basename), as before; --name N (kernel rule 35)
-        -> N, or why (English) when a proc N is there already or K/kernel/procs/N is: a name given is never numbered."""
-        if name is None:
-            return self.new_id(os.path.basename(target.rstrip('/'))), ''
-        if name in self.procs:
-            e = self.procs[name]
-            st = 'added' if e['kind'] == 'add' else e['status']
-            return name, (f'kernel exec --name: there is a proc "{name}" already ({st}); nothing '
-                          'was started. A name given is used as it is, never numbered: pick another, or rm that one first')
-        if os.path.lexists(os.path.join(self.pdir, name)):
-            return name, (f'kernel exec --name: {os.path.join(self.pdir, name)} is there already (not a proc of this '
-                          'kernel); nothing was started')
-        return name, ''
+        raise L.unknown_word(sub, HELP, 'kernel')
 
     def c_start(self, i, e, out):
         if e['kind'] != 'exec':

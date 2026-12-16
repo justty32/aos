@@ -1,4 +1,4 @@
-# aos-shell.zsh: sourced by the zsh that a bare `aos` starts (after the user's own .zshrc) -- "[aos <dir>]" on the prompt ("[aos* <dir>]" when the folder has a metatable), and ls rm mv mkdir touch stat exec go to `aos` when the path has a metatable (else to what they were before).
+# aos-shell.zsh: sourced by the zsh a bare `aos` starts (after the user's .zshrc) -- the "[aos <dir>]" prompt; ls rm mv mkdir touch stat exec go to `aos` when a metatable applies; req, call.
 # Needs $_aos_bin (the aos program), set by the temporary .zshrc that sources this.
 autoload -Uz add-zsh-hook
 typeset -gA _aos_orig        # the user's alias of a covered word, kept to be run when no metatable applies
@@ -13,6 +13,7 @@ aos() {
 }
 
 req() { "$_aos_bin" req "$@" }
+call() { "$_aos_bin" call "$@" }      # base cmd shell "Overridden words": aos call, chooses req or exec once
 
 # _aos_do WORD ARGS...: aos when a metatable applies to these arguments, else what the word was before.
 # Only the command line uses this (through the aliases below): functions and plugins of the user keep their own words.

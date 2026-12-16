@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-# agent-src: the `.exec` of an agent source folder S (spec-1208 agent-src.md, agent source 0.2.0; S/.exec is a symlink to this file): run with no argv and AOS_PROC_SELF=PROC (what kernel exec does, kernel rule 1) it becomes a running agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only; anything else (tools call too: tools-call rule 8) exits 2 and does nothing (source rule 2). A failure exits non-0 and says why in English on stdout ("error: " in front, our habit); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); only a tool or hook link to nothing in the source goes to stderr, a "warning: " line each. An agent that is a kernel too whose registry cannot be read, or whose root another kernel holds (K/kernel/pid), does not start: one "error: " line, exit 1 (in its --log if it was exec'd with one; the kernel over it says it in its own log when it does not wake).
+# agent-src: the `.exec` of an agent source folder S: with no argv it becomes a running agent; with words it shows S's defaults.
+# S/.exec is a symlink to this file. Run with no argv and AOS_PROC_SELF=PROC (what kernel exec does) it becomes a running
+# agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only
+# ("Read-only defaults" in aos-spec/agent/source); `help` at each level says what it takes ("help" in aos-spec/base/call);
+# anything else (tools call too) exits 2 and does nothing. A failure exits non-0 and says why in English on stdout
+# ("error: " in front); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); only a
+# tool or hook link to nothing in the source goes to stderr, a "warning: " line each. An agent that is a kernel too whose
+# registry cannot be read, or whose root another kernel holds (K/kernel/pid), does not start: one "error: " line, exit 1
+# (in its --log if it was exec'd with one; the kernel over it says it in its own log when it does not wake).
 import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -15,6 +23,14 @@ os.environ.pop('AOS_OP', None)
 USAGE = ('usage: AOS_PROC_SELF=<absolute proc root> S   (no argv: what kernel exec does)\n'
          '       S agent ask [--queue] [--from <abs>] [--image <abs>]... [-t S] [-k] [text...]\n'
          '       S agent llm | system | tools ls [-j] | tools get <name> | hook ls [-a] | hook <event> ls\n')
+
+SRC_WORDS = {(): [('agent', 'the defaults of this agent source, read-only; agent ask runs it once')],
+             ('agent',): [('ask', 'ask <words>: start it once, give it the message, print the answer, end it'),
+                          ('llm', 'the default model command'), ('system', 'the default system text'),
+                          ('tools', 'the default tools: tools ls [-j], tools get <name>'),
+                          ('hook', 'the default hooks: hook ls [-a], hook <event> ls')],
+             ('agent', 'tools'): [('ls', 'ls [-j]: the default tools, one a line'), ('get', 'get <name>: one default tool')],
+             ('agent', 'hook'): [('ls', 'ls [-a]: each event and how many hooks it has; -a every hook')]}
 
 
 def warn(d):
@@ -37,6 +53,9 @@ def main(argv):
             sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
             sys.stdout.flush()
             return 1
+    if argv[-1:] == [L.HELP] and tuple(argv[:-1]) in SRC_WORDS:      # "help" in aos-spec/base/call
+        sys.stdout.write(L.help_text(SRC_WORDS[tuple(argv[:-1])]))
+        return 0
     if argv[:1] != ['agent'] or len(argv) < 2:
         sys.stdout.write(L.err_text(USAGE))
         return 2
