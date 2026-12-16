@@ -1,5 +1,5 @@
 {
-  "_description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（新題他在畫面上就當場問，不在就由窗口 main/main、alt/main 寄他的信箱 `~/aos9/run/user/kernel/procs/main`；使用者專區 12-12 退場，第 439、440 段）。11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。某工作流的條目 flow 填工作流名，不屬任何工作流的留空。",
+  "_description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（新題他在畫面上就當場問，不在就記在這裡等他；他的信箱隨公司那台的 ~/aos9 在 12-16 一起沒了，他說信箱「以後再說」）。11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。某工作流的條目 flow 填工作流名，不屬任何工作流的留空。",
   "_fields": {
     "title": "一句標題",
     "status": "open｜等使用者｜暫停｜凍結",
@@ -73,10 +73,10 @@
     },
     "wca-real-page": {
       "title": "wca（網頁聊天 agent）：wca-maigpt 起給他了；他第一次用就撞到「叫工具沒被認出來」，在查",
-      "status": "open",
+      "status": "暫停",
       "flow": "",
-      "what": "12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。今天真頁面三回叫工具 4 次都成（分頁在背景）。0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。",
-      "next": "看 35 號紀錄（wf/ws/cmain/p9-wca-1214/35）的根因與修法；修轉接程式要換版、修分頁腳本要他重貼。問到他當時分頁是不是在前景了沒。真頁面再送話每回都要他放行。",
+      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 wca-maigpt、webchat-maigpt 的原始碼夾在 persist 裡，跟著沒了；~/repo/aos-maigpt 這台也不在。以下是之前的：12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。今天真頁面三回叫工具 4 次都成（分頁在背景）。0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。",
+      "next": "要不要重搭等他說。",
       "see": [
         "[28 步驟單](ws/cmain/p9-wca-1214/28-起一隻給他試用.md)",
         "[34 第五回](ws/cmain/p9-wca-1214/34-真頁面第五回.md)"
@@ -84,10 +84,10 @@
       "since": "2026-12-15"
     },
     "eca-usage-install": {
-      "title": "量額度工具 eca-usage 還沒裝進 ~/aos9/home",
+      "title": "量額度工具 eca-usage 還沒裝進活樹的 home",
       "status": "等使用者",
       "flow": "",
-      "what": "eca-usage（對一個閒著的 Claude Code eca 畫面送 /usage、印一行 JSON 的已用百分比）12-12 10:45 交了、真機驗過；12-12 管家實查 ~/aos9/home 的 bin/ 沒有它（12-15 公司這台換版後的 bin/ 也沒有），現在要從 repo 的 proto9/experiments/agent-1207/eca-usage 帶 AOS_HOME=~/aos9/home 跑。裝新版要 aos-shutdown／aos-boot 重起，等他說。",
+      "what": "12-16：公司那台換成 ~/aos/home，bin/ 也沒有它。eca-usage（對一個閒著的 Claude Code eca 畫面送 /usage、印一行 JSON 的已用百分比）12-12 10:45 交了、真機驗過；12-12 管家實查 ~/aos9/home 的 bin/ 沒有它（12-15 公司這台換版後的 bin/ 也沒有），現在要從 repo 的 proto9/experiments/agent-1207/eca-usage 帶 AOS_HOME=~/aos9/home 跑。裝新版要 aos-shutdown／aos-boot 重起，等他說。",
       "next": "",
       "see": [
         "[eca-aos 筆記](ws/eca-aos/notes.md)",
@@ -122,8 +122,8 @@
       "title": "公司那台：只起了 root（12-15 已換成 aos-boot 那版），沒照 cmain、calt 的頁搭",
       "status": "open",
       "flow": "",
-      "what": "他 12-13 第 588 段要在公司那台 WSL 搭同一套公司體制，alt 備了 wf/ws/cmain/（01-setup、02-handoff）與 wf/ws/calt/。12-14 實際（體系外的 Claude Code 對話，原話第 623～642 段）：~/aos9 早上整個刪掉重裝，只起 root。12-15 這台已照換版操作單換成同路徑重裝、用 aos-boot 起著（9e3bd7c1d，裝自 da13aa56d）：root 底下 eca-claude、guanyu、repo-aos、webchat-maigpt；cmain、calt、user 都沒搭。實況寫在 ws/cmain/03-1214實況.md。",
-      "next": "公司那台要不要再搭 cmain、calt，或照他 12-13 第 611 段 root → llm kernel → 其他 kernel 往下加，他還沒說；公司手冊怎麼在兩台之間保持一致、公司那台哪個窗口主導也還沒談。",
+      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 以下是之前的：他 12-13 第 588 段要在公司那台 WSL 搭同一套公司體制，alt 備了 wf/ws/cmain/（01-setup、02-handoff）與 wf/ws/calt/。12-14 實際（體系外的 Claude Code 對話，原話第 623～642 段）：~/aos9 早上整個刪掉重裝，只起 root。12-15 這台已照換版操作單換成同路徑重裝、用 aos-boot 起著（9e3bd7c1d，裝自 da13aa56d）：root 底下 eca-claude、guanyu、repo-aos、webchat-maigpt；cmain、calt、user 都沒搭。實況寫在 ws/cmain/03-1214實況.md。",
+      "next": "文件對齊新佈局做到一半（見 HANDOFF 12-16）；公司那台要不要再搭窗口 main，或照他 12-13 第 611 段往下加，他還沒說。",
       "see": [
         "[12-14 實況](ws/cmain/03-1214實況.md)",
         "[cmain 的地盤](ws/cmain/README.md)",
@@ -158,9 +158,9 @@
     },
     "wca-no-repaste": {
       "title": "免重貼腳本：載入殼＋webchat reload-page＋deploy，施工做到一半",
-      "status": "open",
+      "status": "暫停",
       "flow": "",
-      "what": "使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；「允許存取檔案網址」他已開；「然後不要硬指到桌面。」；新版上到公司頁面選「agent 自己上版」。計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。 12-15 下午：他同意 wcreload.py 進 $AOS_HOME；0.3.9 與載入殼仍卡在 maigpt 搬家（他說先放著）。",
+      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 跟 maigpt 搬家一起停。以下是之前的：使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；「允許存取檔案網址」他已開；「然後不要硬指到桌面。」；新版上到公司頁面選「agent 自己上版」。計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。 12-15 下午：他同意 wcreload.py 進 $AOS_HOME；0.3.9 與載入殼仍卡在 maigpt 搬家（他說先放著）。",
       "next": "wca 線交件；殼與 0.3.9 要他一起裝 1 步（先講清楚總共幾步）；跟 maigpt 搬家（maigpt-private-repo）一起落地。",
       "see": [
         "[20 計畫](ws/cmain/p9-wca-1214/20-計畫-免重貼腳本.md)",
@@ -170,10 +170,10 @@
     },
     "maigpt-private-repo": {
       "title": "maigpt 與整隻網頁聊天程式搬到私有 repo ~/repo/aos-maigpt，公司本機安裝腳本放 ~/aos9/tool/：擴大後的範圍還沒審、還沒動手",
-      "status": "open",
+      "status": "暫停",
       "flow": "",
-      "what": "使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；aos 裡原本那幾份「搬走，從 aos 刪掉」；aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段，已寫進 user.md「換版時能刪什麼」）。計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。",
-      "next": "照擴大後的範圍改計畫、送審；過了照任務書動手（等 wca 線交接齊）。",
+      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 計畫裡的 ~/aos9/tool/ 與 ~/repo/aos-maigpt 這台都不在。以下是之前的：使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；aos 裡原本那幾份「搬走，從 aos 刪掉」；aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段，已寫進 user.md「換版時能刪什麼」）。計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。",
+      "next": "等他說還做不做。",
       "see": [
         "[計畫](../thinking/2026-12/15/maigpt搬私有repo-1215/README.md)",
         "[09 審查](../thinking/2026-12/15/maigpt搬私有repo-1215/09-審查.md)",
@@ -196,7 +196,7 @@
       "title": "~/aos9 改名（走丙）：第 1 步補丁在公司那台暫存；家機的阻礙已解",
       "status": "open",
       "flow": "",
-      "what": "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。補丁 ~/.aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。另外它動到 agent.py（317 行），要順手拆到 300 行內。他 12-15 晚說活樹「放哪都沒差。」",
+      "what": "12-16：公司那台也換成 ~/aos 了；補丁 ~/.aos/scratch/home-ref-1215/step1.patch 還在。他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。補丁 ~/.aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。另外它動到 agent.py（317 行），要順手拆到 300 行內。他 12-15 晚說活樹「放哪都沒差。」",
       "next": "回公司那台：在 HEAD 抄本上套補丁、agent.py 顧到 300 行內、重跑 A～J，再交。",
       "see": [
         "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
@@ -217,10 +217,10 @@
     },
     "eca-agy": {
       "title": "agy（Argon）的 eca：起給他了，名字 argon",
-      "status": "open",
+      "status": "暫停",
       "flow": "",
-      "what": "12-15 16:32 在活樹起了：root 底下、名字 argon、cwd ~/repo/aos、原始碼夾 ~/aos9/persist/src/eca-agy（agy.exe 的路徑只寫在那夾的 agent/llm 一行）；問一句「回 ok」有回。用法 aos req ~/aos9/mnt/argon agent ask \"…\"。沒有畫面（eca open 回錯）；帶 eca claude 同一組十支 aos 工具（含 write_file，aos 的工具自動放行；agy 其他要批准的一律拒絕）——已告訴他，他沒說要拿掉。程式 0eb4ba8c3。proxy 那條他定不啟用；~/repo/llm_proxy 工作樹留著那隻寫的草稿（沒 commit）。",
-      "next": "他說不要它能寫檔就 agent tools rm write_file。沒驗：圖片、長對話。常駐一隻合不合那家的條款，他自己確認。",
+      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 argon 的原始碼夾在 persist，跟著沒了，這台 PATH 上也沒有 agy；他說審查「先用 Claude 代審」。以下是之前的：12-15 16:32 在活樹起了：root 底下、名字 argon、cwd ~/repo/aos、原始碼夾 ~/aos9/persist/src/eca-agy（agy.exe 的路徑只寫在那夾的 agent/llm 一行）；問一句「回 ok」有回。用法 aos req ~/aos9/mnt/argon agent ask \"…\"。沒有畫面（eca open 回錯）；帶 eca claude 同一組十支 aos 工具（含 write_file，aos 的工具自動放行；agy 其他要批准的一律拒絕）——已告訴他，他沒說要拿掉。程式 0eb4ba8c3。proxy 那條他定不啟用；~/repo/llm_proxy 工作樹留著那隻寫的草稿（沒 commit）。",
+      "next": "要不要重起 argon 等他說。",
       "see": [
         "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
         "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"
@@ -266,13 +266,24 @@
       "status": "open",
       "flow": "",
       "what": "12-15 晚家機：spec-new 規則（structure.md、writing.md）定了；搬進 spec-new：base（main、main-detail、支線 domain.md、cmd.md）與子領域 iface、req、ext、hook、home，proc/ 與 proc/kernel；舊夾各自標凍結；map.md 全刪。Argon 審了全部：前半 12 條已改（aa54c5d4d）；他用選項框裁四題 A 手寫概念照現行規則改寫、B iface 洞留到 iface-check、C 程式有做的邊角照實際行為補、D main-* 不變夾改拆支線（都還沒做）。後半分揀做到一半被停（工作樹 12 檔小改＋spec-new-argon-1215/02，未交、未審）。他：「別動了，收尾」。",
-      "next": "先處理工作樹半成品（做完交或問他丟掉），再做 A、C、D；接著搬 llm → agent（帶 tooldef）→ eca、wca、webchat；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc／kernel 的支線檔名。",
+      "next": "12-16 早上他說：先不要急著搬後續的；後半那 12 檔（4ccc4a240）他選「先用 Claude 代審」，派的 opus 被停，要重派。 先處理工作樹半成品（做完交或問他丟掉），再做 A、C、D；接著搬 llm → agent（帶 tooldef）→ eca、wca、webchat；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc／kernel 的支線檔名。",
       "see": [
         "[spec-new-argon-1215](../thinking/2026-12/15/spec-new-argon-1215/01-前半.md)",
         "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
         "[spec-new-proc-kernel-1215](../thinking/2026-12/15/spec-new-proc-kernel-1215/README.md)"
       ],
       "since": "2026-12-15"
+    },
+    "alt-config-dir": {
+      "title": "公司 alt 起的時候 CLAUDE_CONFIG_DIR 寫成 ~/.claude-alt 沒展開，寫進 repo 根的 ~ 夾",
+      "status": "等使用者",
+      "flow": "",
+      "what": "12-16 早上：repo-aos 的 registry 給 alt 的 env 是 CLAUDE_CONFIG_DIR: \"~/.claude-alt\"，Claude Code 把設定、對話、/login 登入資料寫進 repo 根的 ~/.claude-alt（真的 /home/guanyu/.claude-alt 有在）。他說要馬上重開。",
+      "next": "重開後確認不再寫進 repo，再刪 repo 根的 ~ 夾（他已說「刪掉」）；那個夾有登入資料，絕不交件。",
+      "see": [
+        "[HANDOFF](HANDOFF.md)"
+      ],
+      "since": "2026-12-16"
     }
   }
 }

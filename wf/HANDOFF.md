@@ -12,20 +12,18 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-15 晚（家機）——`main` 收工交接（23:10）
+## 2026-12-16 早（公司）——`alt` 重開前交接（08:4x）
 
-寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟使用者交流；內容派子 agent（普通 opus、簡單 sonnet、規劃 fable），子 agent 不交件，我用 `commit-request` 交（progress 與日索引用 `--ops-file`；檔名清單用 `$(tr '\n' ' ' < 檔)` 展開，zsh 的 `$F` 不會拆字）。
+寫的人：公司這台的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。他要馬上重開這隻。
 
-**授權與邊界**：在家 23:00 push（今晚已推到 aa54c5d4d），其他時間推先問。只有 `main`，不 force。往 `$AOS_HOME` 加東西要他確認。不在 `~/` 底下放東西。要他動手的只給正規一行。
+**這台的現況（12-16 早上實查）**：`~/aos9` 整個不在了，換成跟家機一樣的 `~/aos`（07:58 裝、08:00 起；`AOS_HOME=~/aos/home`，根 `~/aos/run/root`）。root 底下：`repo-aos`（只有 `alt`）、`guanyu`（底下一隻 `ops`，cwd `/mnt/c/code/guanyu/ops-notes`）。他用選項框裁：`~/aos9/persist`（手冊、地盤圖、wca-maigpt／webchat-maigpt 原始碼）「故意不要了」；他的信箱「以後再說」——現在沒有信箱，問他就當場問，不在就記 progress「等使用者」。`~/repo/aos-maigpt` 也不在這台。`~/.aos/scratch/home-ref-1215/` 的補丁還在。
 
-**今晚做的（都已 commit）**：開 `proto9/spec-new`，規則在 `structure.md`、`writing.md`；map.md 全刪；搬進 spec-new 的有 base（main、main-detail、支線 domain.md、cmd.md）與子領域 iface、req、ext、hook、home，以及 `proc/`、`proc/kernel/`；舊夾各自標凍結。他定的規則與裁決全文在 `proto9/spec/aos-濃縮版原話/README.md`「12-15 家機，睡前」。進度在 progress `iface-rewrite`。
+**重開的原因**：`repo-aos` 的 registry 給 `alt` 的 env 是 `CLAUDE_CONFIG_DIR: "~/.claude-alt"`，`~` 沒展開，Claude Code 把設定、對話、/login 的登入資料寫進 repo 根的 `~/.claude-alt` 夾（真的 `/home/guanyu/.claude-alt` 有在）。重開時 env 寫絕對路徑；重開後確認不再寫進 repo，再刪 repo 根的 `~` 夾（他已說「刪掉」；裡面有登入資料，絕不交件）。
 
-**停在半路（他說「別動了，收尾」，兩隻 agent 被我停掉）**
-- Argon 後半意見的分揀做到一半（base/ext、base/home、base/hook、proc、proc/kernel 共 12 檔小改，與 `thinking/2026-12/15/spec-new-argon-1215/02-後半.md`）：他說「這些小修也推上去」，已原樣交件、推上去，但**沒審、沒做完**。下次照 02 接著把剩下的條目分揀完，再派一隻審這批。Argon 後半原文在 scratchpad `argon-outB.txt`（可能已清掉，要重跑就照 01-前半 的做法分兩半貼內容跑 agy）。
-- 他用選項框裁的 Argon 四題（都還沒做）：A 手寫概念段照現行規則改寫；B iface 判法的洞留到重做 iface-check；C 程式有做、規範沒寫的邊角先跑 `proto9/aos/` 照實際行為補進細項；D `main-*` 太多不變夾、改拆支線（structure.md 補一句，它只剩約 30 B，要先縮）。細節在 `spec-new-argon-1215/01-前半.md`。
+**做了一半、都停了、工作樹沒改**
+- 對齊路徑：要改的現行文件（只改講現況的句子，工作紀錄與原話不動）：AGENTS.md、README.md、common/user.md、user/01、rules-card、aos-teams/06、dev-env/04、testing/02、proto9/install/README、proto9/tool/README、experiments/agent-1207/README、ws/eca-aos/notes、ws/cmain/03-1214實況（只在檔頭加「12-16 起過時」）。程式裡的 `~/aos9`（aos-mount 註解、install 第 185 行、p9ft 預設路徑）只回報、要不要改問他。progress 這次已改。
+- 代審昨晚 Argon 後半那 12 檔小改（4ccc4a240）：他說「argon可以繼續審」，這台沒有 agy、argon 也跟 `~/aos9` 一起沒了，他選「先用 Claude 代審」。派了一隻 opus 被停，要重派：對 `spec-new-argon-1215/02-後半.md` 每條「採」查改得對不對、有沒有改到規則意思、新的前後打架、程式行為查證。
 
-**接著**：上面兩件做完；剩下的照批搬（llm → agent（tooldef 跟 agent）→ eca、wca、webchat；tool-shell、user 是空殼不搬）；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc 與 kernel 的支線檔名。
+**他的指示**：「先把路徑和信箱對齊現況。然後能做的先做。先不要急著搬後續的。我要繼續聊一些東西」——spec-new 的搬遷（llm → agent…）先別動；Argon 四題 A～D、後半剩下的分揀照舊等著（細節見 progress `iface-rewrite`）。
 
-**今晚學到的**
-- agy 背景跑不給讀檔權限：內容直接貼進 `-p`（單一參數上限約 128 KB，太大就分兩半）；模型名偶爾說不認得，重跑就好。
-- 他一邊看一邊連續改規則，派出去的 agent 要即時用 SendMessage 轉，改同一檔的兩隻要分清楚誰改哪個檔。
+**授權與邊界**：在公司；23:00 push 照常，其他時間推先問。不在 `~/` 底下放東西。要他動手的只給正規一行。
