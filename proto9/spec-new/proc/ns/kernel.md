@@ -1,4 +1,4 @@
-This file covers the "how a kernel shuts in" branch of the namespace spec: which lists a kernel uses to shut in the procs it starts: `exec --ns`, the shared list, the kernel itself is never given away, shutting in again on a start after a stop, `ns` in `ls -j`; details are at the end.
+This file covers the "how a kernel shuts in" branch of the namespace spec: which lists a kernel uses to shut in the procs it starts: `exec --ns`, the shared list, the kernel itself is never given away, programs those outside run from P, shutting in again on a start after a stop, `ns` in `ls -j`; details are at the end.
 
 # ns: how a kernel shuts in
 
@@ -33,9 +33,16 @@ A proc shut in cannot see the kernel that manages it. Under X it sees nothing bu
 
 - With `rest` as `"ro"` or `"open"`, or with a path given that contains X: what is under X outside P is still not seen.
 - With `ro` or `rw` listing X itself or something under X outside P: the proc is not started. A folder or file inside another proc's instance may be listed.
+- With no `"fs"` in the lists: paths are as outside, but what is under X outside P is still not seen. "What fs always gives" in main applies only when `"fs"` is written.
 - The `AOS_KERNEL` it gets is still X, but it cannot connect.
 
 To have the kernel do something for it, one outside sends the request. For it to start things itself, let it carry the kernel domain: what it starts sits under P, per "Only narrower" in main.
+
+## Programs those outside run from P
+
+Some programs under P are run by those outside in their own process, not asked by request: for example a delivery program another spec fixes at a place in the instance. A proc shut in that could replace one would have its own program run outside.
+
+For every proc it shuts in, the kernel puts these programs in place itself before each start. From inside they can be read and run, not changed, replaced or moved away.
 
 ## Shutting in again on a start after a stop
 
@@ -80,6 +87,12 @@ To have the kernel do something for it, one outside sends the request. For it to
 - For a path inside the instance of a proc under this kernel, a path with a link on the way is refused: what is inside an instance can be changed by that proc itself.
 - From inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away.
 - Only this kernel itself is kept away. Whether the sock of another kernel can be seen follows the list.
+
+### Programs those outside run from P
+
+- One such program: the delivery program of aos-spec/agent/mail, `P/agent/mail/.exec`. Inside, `P/agent/mail` is read only except where letters are stored.
+- It is done whether or not the proc is an agent: one that is not could put a program at the same place.
+- When one cannot be put in place, "Not started when it cannot be done" in main applies.
 
 ### Shutting in again on a start after a stop
 

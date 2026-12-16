@@ -56,9 +56,9 @@ Example: it sees only `/data/ref` (read only) and `/data/out` (writable), cannot
 | `"hide"` | A list of paths | Not seen |
 
 - A path covers everything under it. What is listed again below follows the entry below: under a `ro` `/data`, `/data/out` can be listed as `rw`.
-- `hide` is strongest: under a hidden path, listing something again does not open it.
+- `hide` is strongest: under a hidden path, listing something again does not open it. Example: with `"hide": ["home"]`, `"rw": ["/home/u/work"]` does not open `/home/u/work`; the same holds when both name the same path. To give that folder, do not hide what contains it.
 - A path is an absolute path, or the name of a place: `sys` (the system's programs and libraries), `home` (the home folder).
-- Not seen means it cannot be opened or listed.
+- Not seen means it cannot be opened or listed. Its name may still show, as an entry that is empty or cannot be opened.
 - A write to a place that cannot be written fails at once. Nothing is kept aside for it, and nobody is asked.
 
 ### What fs always gives
@@ -125,9 +125,9 @@ When a proc shut in starts something or shuts something in, it can give only wha
 
 - A path it cannot see cannot be given; a path it can only read cannot be given as writable.
 - If it cannot reach the network, that cannot be turned back on.
-- `mem` and `cpu` never exceed its own.
+- `mem` and `cpu` are counted per level: each limit covers the tree of processes it was set on. This spec does not promise that an outer limit also covers what is shut in again inside with a `mem` or `cpu` of its own.
 
-So for a boundary that no list written inside can loosen, shut in the one that starts things.
+So for a boundary on paths and the network that no list written inside can loosen, shut in the one that starts things.
 
 ### Not started when it cannot be done
 

@@ -41,9 +41,9 @@ X 是一隻 proc 的根基。
 - `"open"`：沒列的照外面，原來能寫的照樣能寫。只想遮幾個地方時用，例 `{"fs": {"rest": "open", "hide": ["home"]}}`。
 - `"ro"`、`"open"` 擋不住請求：看得到的 sock 照樣發得了請求。要讓它碰不到別的 proc，用 `"hidden"`。
 
-看不到的樣子各系統不同，兩種都算：
+看不到的樣子各系統不同，這幾種都算：
 
-- 在 Linux 上：像不存在。靠 user namespace 加 mount namespace，例如 bwrap；系統關掉非特權 user namespace 的做不到。
+- 在 Linux 上：遮在看得到的東西底下的，是一個打不開、列不出的空夾或空檔；其餘看不到的路徑就是不存在。靠 user namespace 加 mount namespace，例如 bwrap；系統關掉非特權 user namespace 的做不到。
 - 在 Windows 上：沒權限。靠權限擋，例如 AppContainer。
 - 其他 unix（例如 macOS）：沒權限。靠系統的沙箱擋讀寫。
 
@@ -53,6 +53,7 @@ X 是一隻 proc 的根基。
 - `rest` 是 `"open"` 時不另給暫存夾，照外面。
 - cwd 是起它的那一方這次給的那一個。給了家目錄當 cwd，家目錄就能寫，`hide` 也遮不掉。
 - 在 unix 上，`rest` 是 `"hidden"` 時：`/dev` 是給它的一份，只有 `null`、`zero`、`random`、`tty` 這類；`/proc` 是它自己的；`/sys` 不給。這三個不能列在清單裡。
+- 在 unix 上，`rest` 是 `"ro"` 或 `"open"` 時：`/proc`、`/sys` 照外面；`/dev` 在 `"ro"` 時也是給它的一份，在 `"open"` 時是外面的。寫了 `"ps": "own"`，`/proc` 才換成它自己的。
 
 ## net：網路
 
@@ -104,6 +105,7 @@ X 是一隻 proc 的根基。
 - 裡面寫的清單，路徑照裡面看到的認。列到自己看不到的，就是路徑不在，照「做不到就不起」。
 - 裡面寫 `rest` 是 `"open"`：照的是它自己的，不是最外面的。
 - 系統不讓關著的再關一層時，照「做不到就不起」。
+- `mem`、`cpu`：外層的上限管不管得到裡面再關的那一隻，看系統。在 Linux 上用 systemd 的使用者工作階段時：裡面的碰得到工作階段，它的 cgroup 就開在外層的旁邊、不在底下，外層的上限不算它；碰不到的，`mem`、`cpu` 根本做不到。要外層的上限完整，就別讓它碰到工作階段（遮掉 `/run/user/<uid>`）。
 
 ## 做不到就不起
 

@@ -1,4 +1,4 @@
-This file contains main of the webchat interface, the part on the queue, the limit, and status: the queue, `queue`, `--from`, the limit on conversations opened under a name, stopping, `limit`, the character total, and `webchat status`.
+This file contains main of the webchat interface, the part on the queue, the limit, and status: taking sends (the queue, `queue`, `--from`, the limit on conversations opened under a name, the limit on sends since W started, stopping) and limit and status (`limit`, the character total, `webchat status`).
 
 # webchat: main (queue, limit, status)
 
@@ -6,14 +6,16 @@ This file contains main of the webchat interface, the part on the queue, the lim
 
 W, the page, the caller, conversation, `ls`: see [main.md](main.md). `send`, its exit codes, "Which conversation send uses", "How a new conversation is tidied up", "Too long", "Does not fit": see [main-send.md](main-send.md). "Answer pending calls before stopping" and `W/state`: see aos-spec/proc.
 
-## Queue
+## Taking sends
+
+### Queue
 
 The number of messages being sent to the page at once has a limit; how many is implementation and can be configured. Messages over the limit wait in a queue, first come first sent.
 
 - Whether to leave a gap between two messages (so as not to send faster than a person types) is also implementation and can be configured.
 - While W is not connected to the page (`offline` in "webchat status"), `send` does not queue: it returns 1 right away, or 5 when W knows a person must step in (for example, the login has expired).
 
-## webchat queue
+### webchat queue
 
 `queue`: the first line is `running <number being sent>/<limit> waiting <number waiting>`. Then one per line, first those being sent, then those waiting in order:
 
@@ -23,7 +25,7 @@ running|waiting TAB seconds so far TAB conversation id (- when not opened yet) T
 
 No conversation content is printed.
 
-## --from
+### --from
 
 `--from <name>`: a name the caller gives for itself. It is not checked. When not given, it is recorded as `-`. The name contains no spaces or TABs and has at most 256 characters.
 
@@ -33,7 +35,7 @@ The name is used in four places: for people reading the queue and `ls`; to recor
 - Programs (adapters, scripts) always give a name. W cannot tell a person from a program; a program that gives no name lands in the person's conversation.
 - Because the name is not checked, another name is another caller: it does not reach the first name's conversation.
 
-## Limit on conversations opened under a name
+### Limit on conversations opened under a name
 
 The number of conversations W knows at once that were opened by callers who gave a name has a limit; how many is implementation and can be configured.
 
@@ -41,27 +43,38 @@ The number of conversations W knows at once that were opened by callers who gave
 - `webchat status` then lists one line for it after its first line.
 - Conversations opened without a name (`-`) do not count toward this number and are not held back by it.
 
-## When W stops
+### Limit on sends since W started
+
+A webchat proc may limit how many sends it takes after it starts (`max_sends`). How many is implementation and can be configured; by default there is no limit.
+
+- Every `send` that joins the queue counts, whatever its result. A `send` turned away before it joins the queue does not.
+- At the limit, a `send` is not sent: exit code 5. stdout says in English that W takes no more sends until it is started again.
+- `webchat status` then lists one line for it after its first line.
+- The count starts from zero every time W starts.
+
+### When W stops
 
 When W stops (see "Answer pending calls before stopping" in aos-spec/proc):
 
 - Sends that are waiting, and new sends that come in while stopping, get `stopping` right away with exit code 1.
 - For a send in progress, W presses the page's stop and returns 3. W sends the end frames, then stops.
 
-## limit
+## Limit and status
+
+### limit
 
 `limit`: one line on stdout, one number: the most characters one message may have, and also the most characters a conversation may total. The two are the same number, and it does not vary by model. When there is no limit, it prints `-`.
 
 - The readable file `W/webchat/limit` has the same content.
 - The number is that webchat proc's setting (sites differ); how it is set is implementation.
 
-## Character total
+### Character total
 
 A conversation's character total is the characters of every message W sent into it plus the characters of every answer W got back from the page. What the page adds itself and W never handles (thinking, panels of the site's tools) is not counted, so the total is an estimated lower bound.
 
 Characters are counted W's way, which is the way the page's input box counts: in UTF-16 units, so one Chinese character or one English letter counts 1. What a caller counts beforehand is only an estimate; W checks again (see "Too long" and "Does not fit").
 
-## webchat status
+### webchat status
 
 `webchat status` (= `webchat state`) is W's state in the webchat domain, separate from `W/state` of aos-spec/proc. The first line is one of:
 

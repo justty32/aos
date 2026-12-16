@@ -41,9 +41,9 @@ Names of places:
 - `"open"`: what is not listed is as outside; what could be written can still be written. Use it to hide only a few places, for example `{"fs": {"rest": "open", "hide": ["home"]}}`.
 - `"ro"` and `"open"` do not stop requests: a request can still be sent to any sock it can see. To keep it from reaching other procs, use `"hidden"`.
 
-What "not seen" looks like differs by system; both count:
+What "not seen" looks like differs by system; all of these count:
 
-- On Linux: as if it did not exist. It relies on a user namespace plus a mount namespace, for example bwrap; it cannot be done where the system turns off unprivileged user namespaces.
+- On Linux: a hidden path that lies under something it can see shows as an empty folder or file that cannot be opened or listed; any other path not seen does not exist. It relies on a user namespace plus a mount namespace, for example bwrap; it cannot be done where the system turns off unprivileged user namespaces.
 - On Windows: no permission. It relies on permissions, for example AppContainer.
 - Other unix systems (for example macOS): no permission. It relies on the system's sandbox to block reads and writes.
 
@@ -53,6 +53,7 @@ What "not seen" looks like differs by system; both count:
 - When `rest` is `"open"`, no separate temp folder is given; it is as outside.
 - The cwd is the one what starts it gives this time. If the home folder is given as cwd, the home folder is writable, and `hide` cannot hide it.
 - On unix, when `rest` is `"hidden"`: `/dev` is a copy made for it, with only the likes of `null`, `zero`, `random`, `tty`; `/proc` is its own; `/sys` is not given. These three cannot be listed.
+- On unix, when `rest` is `"ro"` or `"open"`: `/proc` and `/sys` are as outside; `/dev` is such a copy for `"ro"` and the outside one for `"open"`. `/proc` becomes its own only with `"ps": "own"`.
 
 ## net: network
 
@@ -104,6 +105,7 @@ Merged:
 - In a list written inside, paths are recognized as seen inside. A path it cannot see is a path that does not exist: "Not started when it cannot be done" applies.
 - `rest` written as `"open"` inside follows its own namespace, not the outermost one.
 - Where the system does not let a proc shut in add another layer, "Not started when it cannot be done" applies.
+- `mem` and `cpu`: whether an outer limit also covers a proc shut in again inside depends on the system. On Linux with a systemd user session: a proc inside that reaches the session gets a cgroup beside the outer one, not under it, so the outer limit does not count it; one that cannot reach the session cannot do `mem` or `cpu` at all. To keep the outer limit whole, keep the session out of reach (hide `/run/user/<uid>`).
 
 ## Not started when it cannot be done
 

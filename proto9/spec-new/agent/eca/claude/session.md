@@ -22,7 +22,7 @@ If the CLI cannot find the conversation to continue, or refuses to continue it, 
 
 The agent's history stays in the instance for exactly this: to fill in when the conversation cannot be continued.
 
-If it cannot be continued when opening the screen, likewise start a new one, write the log line, and emit the event; the recap is added at the next round off screen.
+If the recorded conversation is gone when the screen is opened: open the screen on a new conversation with a new id, record the new id, write the log line, and emit the event. The recap is put before the messages of the next round off screen, once.
 
 ## A person switches the conversation in the screen
 

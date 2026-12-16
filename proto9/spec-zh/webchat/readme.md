@@ -18,10 +18,10 @@ webchat proc 包著一個網頁聊天頁面：在瀏覽器裡登入好、人平�
 |---|---|---|
 | 主線 | [main.md](main.md) | 定位（webchat proc 是什麼、W 是一隻 proc、在哪收請求、什麼留在頁面那邊、誰收、log、成敗）與對話（id、`ls`、`rm`、`forget`） |
 | 主線 | [main-send.md](main-send.md) | `send`：話、接哪一段、新開的一段怎麼收、`--keep`、`--model` 與 `--effort`、回答、`-t`、太長、放不下；返回碼與取消 |
-| 主線 | [main-queue.md](main-queue.md) | 排隊、`queue`、`--from`、報了名字的人開的對話的上限、停、`limit`、累計字數、`webchat status` |
+| 主線 | [main-queue.md](main-queue.md) | 收 send（排隊、`queue`、`--from`、報了名字的人開的對話的上限、W 起來之後收的 send 的上限、停）與上限與狀態（`limit`、累計字數、`webchat status`） |
 | 主線 | [main-stage.md](main-stage.md) | 去留：四個字、W 自己刪的、誰收、W 停了再起 |
 | 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：話寫在 argv、各個返回碼的原因、stdout 的例子、舊的 status 檔 |
-| 支線 | [optional.md](optional.md) | 每隻 webchat proc 都有的與可有可無的；`features`、`models`、自己加的子指令 |
+| 支線 | [optional.md](optional.md) | 每隻 webchat proc 都有的與可有可無的；`features`、`models`、`reload-page`、自己加的子指令 |
 | 支線 | [hook.md](hook.md) | hook：`before_send`、被擋下的返回碼 5、hook 叫不起來時 |
 
 會跑的：沒有。實作在夾外：`proto9/experiments/agent-1207` 的 webchat proc（`webchat`）。

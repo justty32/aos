@@ -26,16 +26,16 @@ With `compact`, `X agent compact [instructions]` asks the CLI to compact its own
 - Ask the CLI to compact, handing it the instructions as they are.
 - On success, replace the part of the agent's history to be replaced (per "Which part is replaced", messages not answered yet are not replaced; no last K entries are kept besides) with one entry shaped per "Replacing with the summary", whose text is the summary the CLI wrote this time. If the summary cannot be obtained, write one sentence saying that everything before this was compacted by the CLI.
 - Resume per "compact resumes" and emit `compacted`, with `"replaced"` and `"kept"` counted from the agent's history. `eca_compacted` fires on the CLI's side as usual.
-- `-k`: how much to keep is up to the CLI and cannot be given. With `-k`, return a non-zero exit code, explain in English on stdout, and do nothing.
+- `-k`: how much to keep is up to the CLI and cannot be given. With `-k`, return exit code 2, explain in English on stdout, and do nothing.
 - If the CLI returns usage for that run, record it per the usage record in aos-spec/agent/eca, with `kind` `compact`.
 
 ## No compacting for them while the screen is open
 
-With `compact` and the screen open, `X agent compact` returns a non-zero exit code; stdout says in English to ask for it in the screen, or to close the screen and call again. A command cannot be put into the screen (see "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a).
+With `compact` and the screen open, `X agent compact` returns exit code 1; stdout says in English to ask for it in the screen, or to close the screen and call again. Nothing was started, so this is not "compact fails": the agent is not paused and no `compact_failed` is emitted. A command cannot be put into the screen (see "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a).
 
 ## When there is no conversation to compact
 
-With no conversation yet, or an agent that starts a new conversation every round: follow "No compacting with a new conversation every round" in aos-spec/agent/eca. Return exit code 0 with one line on stdout starting with `nothing to compact`, and fire no events.
+With `compact` and no conversation on the CLI's side yet, or with an agent that starts a new conversation every round: follow "No compacting with a new conversation every round" in aos-spec/agent/eca. Return exit code 0 with one line on stdout starting with `nothing to compact`, and fire no events.
 
 ## The CLI fails to compact
 

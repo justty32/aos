@@ -38,7 +38,7 @@ W webchat hook ls [-a]
 
 ## 被 hook 擋下
 
-加 `-b` 的 hook 擋下的是這次 `send`：返回碼 5，stdout 寫出是哪個 hook 擋的，後面接它的理由。話沒送。
+加 `-b` 的 hook 擋下的是這次 `send`：返回碼 5，stdout 寫出是哪個 hook 擋的，後面接它的理由。話沒送，這次 `send` 也不算進 W 起來之後收的 send 的上限。
 
 返回碼 0 時，加 `-b` 的 hook 的 stdout 不看。
 

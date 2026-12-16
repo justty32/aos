@@ -56,6 +56,7 @@ Reasons for 5:
 - The page wants a person to verify.
 - The page changed and W no longer recognizes it.
 - A hook blocked it (see "Blocked by a hook").
+- A limit is reached (see "Limit on conversations opened under a name" and "Limit on sends since W started").
 
 When the trouble is found only after the message went in, the code is 3, not 5.
 

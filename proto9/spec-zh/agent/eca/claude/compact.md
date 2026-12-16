@@ -26,16 +26,16 @@ CLI 那邊的對話不會因此變短：寫摘要那一次也進了那段對話�
 - 叫 CLI 壓，指示原樣交給它。
 - 壓成了，把 agent 這邊 history 裡要換掉的那一段（照「換掉哪一段」，還沒答到的話不換；最後不另留 K 則）換成一則，樣子照「換成摘要」，文字是 CLI 這次寫的摘要。拿不到摘要就寫一句，說這之前的已經由 CLI 壓過。
 - 照「compact 接著做」接著做，發 `compacted`，`"replaced"`、`"kept"` 照 agent 這邊的 history 算。CLI 那邊照樣發 `eca_compacted`。
-- `-k`：留多少由 CLI 自己定，不能指定。給了 `-k`，返回碼非 0，stdout 用英文說明，什麼都不做。
+- `-k`：留多少由 CLI 自己定，不能指定。給了 `-k`，返回碼 2，stdout 用英文說明，什麼都不做。
 - 那一次 CLI 有回用量的，照 aos規範/agent/eca 的用量的紀錄記，`kind` 是 `compact`。
 
 ## 畫面開著時不替他壓
 
-帶了 `compact`、畫面開著：`X agent compact` 返回碼非 0，stdout 用英文說請在畫面上自己叫它壓，或關掉畫面再叫。指令投不進畫面（見 aos規範/agent/eca/eca-a2a 的「斜線開頭的句子不投」）。
+帶了 `compact`、畫面開著：`X agent compact` 返回碼 1，stdout 用英文說請在畫面上自己叫它壓，或關掉畫面再叫。什麼都還沒開始做，所以不算「compact 失敗」：不停住 agent，不發 `compact_failed`。指令投不進畫面（見 aos規範/agent/eca/eca-a2a 的「斜線開頭的句子不投」）。
 
 ## 沒有對話可壓時
 
-還沒有對話，或這一隻每一輪是一段新對話：照 aos規範/agent/eca 的「每一輪一段新對話的不壓」，返回碼 0，stdout 一行 `nothing to compact` 開頭，不發事件。
+帶了 `compact`、CLI 那邊還沒有對話，或這一隻每一輪是一段新對話：照 aos規範/agent/eca 的「每一輪一段新對話的不壓」，返回碼 0，stdout 一行 `nothing to compact` 開頭，不發事件。
 
 ## CLI 沒壓成
 

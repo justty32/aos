@@ -35,6 +35,7 @@ Words go from the outside in, one level at a time. The action comes after the la
 
 - A level is the object itself, a domain on it, a subdomain of that domain, and so on. Example: in `aos req X a b ls`, the levels are X, `a`, and `b`; the action is `ls`.
 - A name inside a domain can be a level too, when that domain's spec says so. Example: in `aos req X a <name> rm <item>`, `<name>` is a level under `a`.
+- An action word is not a level, even when words follow it. Example: in `aos req X ctl stop`, `ctl` is the action and `stop` is its argument.
 - A domain is named by a word after the object, not by a path into the object. Where a domain keeps its things (`X/<domain>/`) is layout, not a way to call it.
 - Arguments and flags follow "What a request is" in aos-spec/base/req, for a request and for a run alike.
 
@@ -88,7 +89,7 @@ These words mean the same thing at every level. A level that has the thing uses 
 Every level answers `help`: it prints on stdout what this level accepts and changes nothing.
 
 - Exit code 0. One line per word: the word, a TAB, one sentence in English.
-- The lines cover this level's action words and the levels right under it. To see inside one of those, call its `help`.
+- The lines cover this level's action words and the levels right under it. To see inside one of those levels, call its `help`.
 - A word this level does not know gives exit code 2 and does nothing. stdout says in English what this level accepts, or says to call `help`. The level that was called prints this, whether it took a request or was run as a program.
 - The `aos` command is the caller's side, not a called level. Its own usage errors (a subcommand it does not know, a missing object) go to stderr; its `help` goes to stdout like any other (see "Its own output and exit code" in the branch cmd).
 - Every level of an object that accepts requests answers `help`. A program that is run with words answers it too when it can.

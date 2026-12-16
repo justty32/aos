@@ -36,7 +36,7 @@ CLI 自己的工具（例如 Bash、Write）不經 agent，agent 的 `before_too
 | 事件 | 什麼時候 | 事件 JSON 多帶 |
 |---|---|---|
 | `eca_session` | CLI 開始一段對話：剛起來、接回一段、清掉重來、壓完 | `"session"`：那一段的識別；`"source"`：`startup`、`resume`、`clear`、`compact` 之一 |
-| `eca_stop` | CLI 答完一輪；出錯結束的也算 | 出錯結束時 `"error": true` |
+| `eca_stop` | CLI 答完一輪；出錯結束的也算 | `"hook"`：它來自 CLI 的哪個 hook 事件，`Stop` 或 `StopFailure`；出錯結束時 `"error": true` |
 | `eca_compacted` | CLI 壓完一次對話 | `"trigger"`：`manual` 或 `auto` |
 
 - 都只通知（見 aos規範/agent 的「emit 發的只通知」），名字不保留。
@@ -50,6 +50,7 @@ CLI 自己的工具（例如 Bash、Write）不經 agent，agent 的 `before_too
 
 - 交的做法：寫進轉接交的設定的 `"hooks"`。
 - 擋與改參數怎麼回，照 Claude Code 的 hook：叫工具之前那個事件是 `PreToolUse`。
+- `claude -p` 結束時不等還在跑的 hook：畫面外那一輪結束時，慢的 hook 可能被收掉。
 
 ### CLI 的三件事轉成 aos 事件
 

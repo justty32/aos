@@ -1,4 +1,4 @@
-This file contains the details of the branch "calling" of the base spec: edge cases of four of its rules; each section's heading is that rule's heading.
+This file contains the details of the branch "calling" of the base spec: edge cases of some of its rules; each section's heading is that rule's heading.
 
 # base: details of calling
 
@@ -14,6 +14,7 @@ Whether an object accepts requests is told by what is there (a sock, or `.in` an
 - A subdomain further in that has such words is reached through the program attached by the domain above it.
 - A program a spec fixes at a place further in is not reached by this routing: it is run by its own path. Example: the delivery program of aos-spec/agent/mail, `R/agent/mail/.exec`.
 - When X has an exec metatable of its own, X is run with all the words, and its own program sees to them.
+- The attached program is run as the exec metatable of `X/<domain>`: its `AOS_OBJ` is `X/<domain>`, the folder whose metatable was found (see "Who runs the metatable program" in main), not X.
 - A domain's spec says which of its words need the caller's side and what its attached program does for them.
 
 ## help
@@ -29,6 +30,7 @@ a	the domain a
 - The sentence is one line with no TAB in it.
 - The order of the lines is up to the level. A word with words of its own under it is listed once; its own `help` lists those.
 - `help` takes no arguments.
+- Levels answer `help`: the object, its domains and subdomains, and the names a domain's spec declares as levels. An action word is not a level, even when words follow it (`ctl`, `status`): it need not answer `help`, unless its own spec says it does, as `ext` does in aos-spec/base/ext.
 
 ## What is not called with words
 

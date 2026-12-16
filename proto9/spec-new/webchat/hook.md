@@ -38,7 +38,7 @@ The content of the message is not in it.
 
 ## Blocked by a hook
 
-What a `-b` hook blocks is this `send`: exit code 5, and stdout says which hook blocked it, followed by its reason. The message is not sent.
+What a `-b` hook blocks is this `send`: exit code 5, and stdout says which hook blocked it, followed by its reason. The message is not sent, and this `send` does not count toward the limit on sends since W started.
 
 On exit code 0, the stdout of a `-b` hook is not read.
 

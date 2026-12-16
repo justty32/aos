@@ -18,10 +18,10 @@ A chat page answers only a few messages at a time, keeps the conversations on it
 |---|---|---|
 | Main | [main.md](main.md) | Role (what a webchat proc is, W is a proc, where it accepts requests, what stays on the page, who tidies up, log, success and failure) and conversations (ids, `ls`, `rm`, `forget`) |
 | Main | [main-send.md](main-send.md) | `send`: the message, which conversation, how a new one is tidied up, `--keep`, `--model` and `--effort`, the answer, `-t`, too long, does not fit; exit codes and cancelling |
-| Main | [main-queue.md](main-queue.md) | The queue, `queue`, `--from`, the limit on conversations opened under a name, stopping, `limit`, the character total, `webchat status` |
+| Main | [main-queue.md](main-queue.md) | Taking sends (the queue, `queue`, `--from`, the limit on conversations opened under a name, the limit on sends since W started, stopping) and limit and status (`limit`, the character total, `webchat status`) |
 | Main | [main-stage.md](main-stage.md) | Keep-or-delete: the four words, what W deletes itself, who deletes, after W stops and starts again |
 | Details | [main-detail.md](main-detail.md) | Edge cases of rules in main: the message on argv, the reasons for each exit code, an stdout example, a stale status file |
-| Branch | [optional.md](optional.md) | What every webchat proc has and what is optional; `features`, `models`, subcommands of your own |
+| Branch | [optional.md](optional.md) | What every webchat proc has and what is optional; `features`, `models`, `reload-page`, subcommands of your own |
 | Branch | [hook.md](hook.md) | Hooks: `before_send`, exit code 5 when blocked, when a hook cannot be called |
 
 Runnable files: none. The implementation is outside this folder: the webchat proc in `proto9/experiments/agent-1207` (`webchat`).

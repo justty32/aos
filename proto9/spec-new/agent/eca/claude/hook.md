@@ -36,7 +36,7 @@ With claude, the hooks the adapter registers emit three CLI events as agent even
 | Event | When | Extra keys in the event JSON |
 |---|---|---|
 | `eca_session` | The CLI begins a conversation: just started, continued one, cleared and started over, or compacted | `"session"`: that conversation's id; `"source"`: one of `startup`, `resume`, `clear`, `compact` |
-| `eca_stop` | The CLI finishes a turn; a turn ended by an error counts too | `"error": true` when it ended by an error |
+| `eca_stop` | The CLI finishes a turn; a turn ended by an error counts too | `"hook"`: the CLI hook event it came from, `Stop` or `StopFailure`; `"error": true` when it ended by an error |
 | `eca_compacted` | The CLI finishes compacting the conversation once | `"trigger"`: `manual` or `auto` |
 
 - They only notify (see "Emitted events only notify" in aos-spec/agent), and the names are not reserved.
@@ -50,6 +50,7 @@ With claude, the hooks the adapter registers emit three CLI events as agent even
 
 - How they are handed over: written into `"hooks"` in the settings the adapter hands over.
 - How to block and how to change arguments follow Claude Code's hooks: the event before a tool call is `PreToolUse`.
+- `claude -p` ends without waiting for hooks that are still running: at the end of a round off screen, a slow hook may be cut off.
 
 ### Three CLI events become aos events
 
