@@ -1,5 +1,11 @@
 {
-  "_description": "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（新題他在畫面上就當場問，不在就記在這裡等他；他的信箱隨公司那台的 ~/aos9 在 12-16 一起沒了，他說信箱「以後再說」）。11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。某工作流的條目 flow 填工作流名，不屬任何工作流的留空。",
+  "_description": [
+    "進度（hub）：只放「還沒完成」的活狀態，一條一個鍵，完成就刪那一鍵（每日日誌 11-17 起停寫；哪天做了什麼看 thinking 的日索引）；",
+    "等使用者親自驗、做、裁的也記在這裡，status 寫「等使用者」（新題他在畫面上就當場問，不在就記在這裡等他；他的信箱隨公司那台的 ~/aos9 在 12-16 一起沒了，他說信箱「以後再說」）。",
+    "11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。",
+    "某工作流的條目 flow 填工作流名，不屬任何工作流的留空。",
+    "what、next 可以是字串或字串陣列（大段用陣列，一句一個元素）"
+  ],
   "_fields": {
     "title": "一句標題",
     "status": "open｜等使用者｜暫停｜凍結",
@@ -25,8 +31,24 @@
       "title": "wf/org 工作室分工 11-23 定案後的尾巴",
       "status": "凍結",
       "flow": "",
-      "what": "12-12 凍結：公司改成帽子制（第 438 段，見 wf/company），wf/org 的位子（kb、templates、core、frontend）是 proto8 那一代的；③ 規矩卡 12-12 量是 10711 bytes，12-12 對齊現況後仍超過 8 KB（管家 12-12 建議，董事長看過清單說「改」）。以下是凍結前的內容：11-23 使用者答七題（1、2、4～7 照推薦，第 3 題改成開 py／cpp 的核心程式位子），`wf/org` 已定稿、舊文件十個檔已對齊。剩：① 打雜工在公司 WSL 掛得起來前的四關（真模型端點、`sol-high` 包名、配給包 `.env` 的 `AOS_LLM_KERNEL`、eca-aos 要先有 `subagent` 與 `agent_def` 工具），打通前蒐集雜活實際由 sonnet 的 Claude 子 agent 做；② `wf/public/`（recipes、活樹旁邊、改文件與知識庫、patch-and-commit、sol-crew、等隊員與讀信、README）、`common/user/03`、`aos-teams/04` 還寫「部長」，沒改；③ 規矩卡 9206 bytes，超過它自己說的 8 KB（改之前 8919），要砍哪些沒定；④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。",
-      "next": "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；④ AGENTS.md、user/01 的斷連結 11-23 晚已拿掉（b51f8745c 等），aos-teams.md 與 07 檔頭的「本夾 archive/」11-24 派 sonnet 改中；① 打雜工 11-23 已在公司機跑通兩次（eca-aos-sol-1、-2，stack 11-24 已刪）。還開著：③ 規矩卡 9206 bytes 超過 8 KB、⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。",
+      "what": [
+        "12-12 凍結：公司改成帽子制（第 438 段，見 wf/company），wf/org 的位子（kb、templates、core、frontend）是 proto8 那一代的；",
+        "③ 規矩卡 12-12 量是 10711 bytes，12-12 對齊現況後仍超過 8 KB（管家 12-12 建議，董事長看過清單說「改」）。",
+        "以下是凍結前的內容：11-23 使用者答七題（1、2、4～7 照推薦，第 3 題改成開 py／cpp 的核心程式位子），`wf/org` 已定稿、舊文件十個檔已對齊。",
+        "剩：① 打雜工在公司 WSL 掛得起來前的四關（真模型端點、`sol-high` 包名、配給包 `.env` 的 `AOS_LLM_KERNEL`、eca-aos 要先有 `subagent` 與 `agent_def` 工具），打通前蒐集雜活實際由 sonnet 的 Claude 子 agent 做；",
+        "② `wf/public/`（recipes、活樹旁邊、改文件與知識庫、patch-and-commit、sol-crew、等隊員與讀信、README）、`common/user/03`、`aos-teams/04` 還寫「部長」，沒改；",
+        "③ 規矩卡 9206 bytes，超過它自己說的 8 KB（改之前 8919），要砍哪些沒定；",
+        "④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；",
+        "`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；",
+        "⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；",
+        "⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。"
+      ],
+      "next": [
+        "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；",
+        "④ AGENTS.md、user/01 的斷連結 11-23 晚已拿掉（b51f8745c 等），aos-teams.md 與 07 檔頭的「本夾 archive/」11-24 派 sonnet 改中；",
+        "① 打雜工 11-23 已在公司機跑通兩次（eca-aos-sol-1、-2，stack 11-24 已刪）。",
+        "還開著：③ 規矩卡 9206 bytes 超過 8 KB、⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。"
+      ],
       "see": [
         "[eca-aos 筆記](ws/eca-aos/notes.md)"
       ],
@@ -36,7 +58,12 @@
       "title": "proto8 時期的尾巴 28 條（12-08 收進留底）",
       "status": "凍結",
       "flow": "",
-      "what": "12-12 改成凍結（proto8 的程式 12-04 後沒改，方向都在 proto9；管家 12-12 建議，董事長看過清單說「改」）。方向轉 proto9 後沒動；回 proto8 時從留底挑回來；含 mine_arena／ops 的回信對象",
+      "what": [
+        "12-12 改成凍結（proto8 的程式 12-04 後沒改，方向都在 proto9；管家 12-12 建議，董事長看過清單說「改」）。",
+        "方向轉 proto9 後沒動；",
+        "回 proto8 時從留底挑回來；",
+        "含 mine_arena／ops 的回信對象"
+      ],
       "next": "",
       "see": [
         "[留底](../thinking/2026-12/08/progress-proto8尾巴留底.md)"
@@ -47,7 +74,19 @@
       "title": "proto9／aos9：還沒排的待辦（12-12 更新）",
       "status": "open",
       "flow": "",
-      "what": "12-10 版之後：wca 拆到 wca-real-page；aoscall 12-11 已拿掉（409fc4e0e），它的介面條文草稿與洞 204（停著的 agent 補不出子指令）不再算；12-11 已用真 claude（haiku）驗過 eca 的 tmux 畫面（HANDOFF 12-11 14:5x 那條）；ext rm 12-12 交完（fa38ff163 等）；搬 thinking 12-09 已做（38840c400）。還開著：規範的洞（洞那一頁 wf/ws/eca-aos/p9-holes-1210/題目.md 35 題，他只答了 1、2、3、5、17；另有新洞 253、255～260 與舊的 185／186／188／199～201）；namespace kernel（七件事等他談）；「可以帶哪些擴充」的指令與洞 232（等他談）；eca 當 kernel（他 12-09 晚在家做了些沒 push，放著）；整理 proto9 留下的過時字樣。12-10 已做完的（iface 重做、aos9-down 後 tmux 伺服器、「人怎麼當一隻 agent」）不再列。",
+      "what": [
+        "12-10 版之後：wca 拆到 wca-real-page；",
+        "aoscall 12-11 已拿掉（409fc4e0e），它的介面條文草稿與洞 204（停著的 agent 補不出子指令）不再算；",
+        "12-11 已用真 claude（haiku）驗過 eca 的 tmux 畫面（HANDOFF 12-11 14:5x 那條）；",
+        "ext rm 12-12 交完（fa38ff163 等）；",
+        "搬 thinking 12-09 已做（38840c400）。",
+        "還開著：規範的洞（洞那一頁 wf/ws/eca-aos/p9-holes-1210/題目.md 35 題，他只答了 1、2、3、5、17；另有新洞 253、255～260 與舊的 185／186／188／199～201）；",
+        "namespace kernel（七件事等他談）；",
+        "「可以帶哪些擴充」的指令與洞 232（等他談）；",
+        "eca 當 kernel（他 12-09 晚在家做了些沒 push，放著）；",
+        "整理 proto9 留下的過時字樣。",
+        "12-10 已做完的（iface 重做、aos9-down 後 tmux 伺服器、「人怎麼當一隻 agent」）不再列。"
+      ],
       "next": "他挑要談的題；現況在 ws/eca-aos/notes.md",
       "see": [
         "[待辦清單](ws/eca-aos/原型下一輪-待辦清單.md)",
@@ -61,7 +100,17 @@
       "title": "wca（網頁聊天 agent）：wca-maigpt 起給他了；他第一次用就撞到「叫工具沒被認出來」，在查",
       "status": "暫停",
       "flow": "",
-      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 wca-maigpt、webchat-maigpt 的原始碼夾在 persist 裡，跟著沒了；~/repo/aos-maigpt 這台也不在。以下是之前的：12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。今天真頁面三回叫工具 4 次都成（分頁在背景）。0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。",
+      "what": [
+        "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+        "他裁 ~/aos9/persist「故意不要了」。 ",
+        "wca-maigpt、webchat-maigpt 的原始碼夾在 persist 裡，跟著沒了；",
+        "~/repo/aos-maigpt 這台也不在。",
+        "以下是之前的：12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。",
+        "W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。",
+        "他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。",
+        "今天真頁面三回叫工具 4 次都成（分頁在背景）。",
+        "0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。"
+      ],
       "next": "要不要重搭等他說。",
       "see": [
         "[28 步驟單](ws/cmain/p9-wca-1214/28-起一隻給他試用.md)",
@@ -73,7 +122,16 @@
       "title": "他說「先記下來」、還沒談的規範題（不追問）",
       "status": "等使用者",
       "flow": "",
-      "what": "都只記了、沒說要做：eca 畫面關著時中途插話（第 376 段「這個功能必須有」）；東西累積太多就清舊的 hook（第 377 段）；tooldef.json 與 X tooldef 共存（第 381～383 段）；誠信（第 389 段）；擴充與子領域是同一種東西、timer 要不要進 ext 清單、eca 跑 -p 途中用 a2a 灌話（第 420、421 段）；審核 kernel、eca 不要 llm 層（12-09 晚）；公司成員用什麼模型。namespace、可帶擴充名單、洞那幾批在 proto9-next，不重列。",
+      "what": [
+        "都只記了、沒說要做：eca 畫面關著時中途插話（第 376 段「這個功能必須有」）；",
+        "東西累積太多就清舊的 hook（第 377 段）；",
+        "tooldef.json 與 X tooldef 共存（第 381～383 段）；",
+        "誠信（第 389 段）；",
+        "擴充與子領域是同一種東西、timer 要不要進 ext 清單、eca 跑 -p 途中用 a2a 灌話（第 420、421 段）；",
+        "審核 kernel、eca 不要 llm 層（12-09 晚）；",
+        "公司成員用什麼模型。",
+        "namespace、可帶擴充名單、洞那幾批在 proto9-next，不重列。"
+      ],
       "next": "",
       "see": [
         "[待辦清單](ws/eca-aos/原型下一輪-待辦清單.md)",
@@ -85,7 +143,17 @@
       "title": "12-12 對齊之後仍跟現況對不上的文件",
       "status": "open",
       "flow": "",
-      "what": "管家 12-12 核對後還對不上的（只列沒改，派誰改等祕書）：規矩卡九條硬規則第 1、4、5 條仍以 proto8 的 ~/aos-home／.stack／install.py 為活樹，沒寫 ~/aos9；規矩卡「回報」「交件」還寫寄 eca-aos、eca-aos-kb，且 10711 bytes 超過它自稱的 8 KB；手冊第 2 節（公司有自己的 cwd、cwd 待他定）、第 4 節（/usage 量不到、沒有工具）、第 5 節（副本待他定）、第 8 節 Q4「工具在做」、Q9「之後再說」跟第 0 節不合，第 0 節自己說範本 src/alt 還在（實際只剩 src-alt）；AGENTS 開場叫 index_view、json_get、mailbox_peek（家機 PATH 上沒有），也沒有指到 wf/company；根 README 佈局列已刪的 archive/、沒列 thinking/、連到不存在的 wf/INDEX.md；testing、dev-env 寫「當場問或寄他的信箱」，沒講明第 440 段只有兩個窗口可寄、被派的 agent 要回報給窗口；progress 自己的 _description 還寫「有使用者專區的機器，新題照舊寄專區」；HANDOFF 最上面那條停在 12-11 16:40；月索引 thinking/2026-12/README.md 缺 12-06 那列。",
+      "what": [
+        "管家 12-12 核對後還對不上的（只列沒改，派誰改等祕書）：規矩卡九條硬規則第 1、4、5 條仍以 proto8 的 ~/aos-home／.stack／install.py 為活樹，沒寫 ~/aos9；",
+        "規矩卡「回報」「交件」還寫寄 eca-aos、eca-aos-kb，且 10711 bytes 超過它自稱的 8 KB；",
+        "手冊第 2 節（公司有自己的 cwd、cwd 待他定）、第 4 節（/usage 量不到、沒有工具）、第 5 節（副本待他定）、第 8 節 Q4「工具在做」、Q9「之後再說」跟第 0 節不合，第 0 節自己說範本 src/alt 還在（實際只剩 src-alt）；",
+        "AGENTS 開場叫 index_view、json_get、mailbox_peek（家機 PATH 上沒有），也沒有指到 wf/company；",
+        "根 README 佈局列已刪的 archive/、沒列 thinking/、連到不存在的 wf/INDEX.md；",
+        "testing、dev-env 寫「當場問或寄他的信箱」，沒講明第 440 段只有兩個窗口可寄、被派的 agent 要回報給窗口；",
+        "progress 自己的 _description 還寫「有使用者專區的機器，新題照舊寄專區」；",
+        "HANDOFF 最上面那條停在 12-11 16:40；",
+        "月索引 thinking/2026-12/README.md 缺 12-06 那列。"
+      ],
       "next": "",
       "see": [
         "[規矩卡](workflows/common/rules-card.md)",
@@ -98,8 +166,28 @@
       "title": "wca 正規調查（線 p9-wca-1214）：規劃走完、給他看過，等他說做不做；沒動程式",
       "status": "open",
       "flow": "",
-      "what": "他 12-14 第 653～655 段：wca 要符合 agent 介面（say／listen／ask／寄信）、不要每次開一段網頁對話；預設接舊對話、--conv 改名；追加工具、模型與 effort、compact、goal；context 一律 30 萬字。照正統規劃流程走完：蒐集 01、01a～01i；匯總 02；fable 設計 03、03a～03m；審查三輪 04、06、07；設計者回應 05、05a；最後一版 f144ae118。新名字三輪審過定案（--session 取代 --conv 等，03e）。第 662 段他定：不管員工那套，wca 不當員工、兩行起。全程沒碰真頁面與 41319。",
-      "next": "他還沒說做。說了做才照 03m 五步派施工（W 與轉接一起改 → 字數與返回碼 → 工具 → src/wca 與兩行起一隻 → 規範搬進去、換版、真頁面驗證一回 8 句上限 10）；換版他自己打；真頁面驗證要他當場另外放行。12-14 15:15 起由 repo-aos 底下的 alt 接（HANDOFF）。",
+      "what": [
+        "他 12-14 第 653～655 段：wca 要符合 agent 介面（say／listen／ask／寄信）、不要每次開一段網頁對話；",
+        "預設接舊對話、--conv 改名；",
+        "追加工具、模型與 effort、compact、goal；",
+        "context 一律 30 萬字。",
+        "照正統規劃流程走完：蒐集 01、01a～01i；",
+        "匯總 02；",
+        "fable 設計 03、03a～03m；",
+        "審查三輪 04、06、07；",
+        "設計者回應 05、05a；",
+        "最後一版 f144ae118。",
+        "新名字三輪審過定案（--session 取代 --conv 等，03e）。",
+        "第 662 段他定：不管員工那套，wca 不當員工、兩行起。",
+        "全程沒碰真頁面與 41319。"
+      ],
+      "next": [
+        "他還沒說做。",
+        "說了做才照 03m 五步派施工（W 與轉接一起改 → 字數與返回碼 → 工具 → src/wca 與兩行起一隻 → 規範搬進去、換版、真頁面驗證一回 8 句上限 10）；",
+        "換版他自己打；",
+        "真頁面驗證要他當場另外放行。",
+        "12-14 15:15 起由 repo-aos 底下的 alt 接（HANDOFF）。"
+      ],
       "see": [
         "[線的地盤](ws/cmain/p9-wca-1214/03-設計.md)",
         "[上一條線](ws/eca-aos/p9-wca-1210/05-實作.md)"
@@ -110,8 +198,24 @@
       "title": "免重貼腳本：載入殼＋webchat reload-page＋deploy，施工做到一半",
       "status": "暫停",
       "flow": "",
-      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 跟 maigpt 搬家一起停。以下是之前的：使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；「允許存取檔案網址」他已開；「然後不要硬指到桌面。」；新版上到公司頁面選「agent 自己上版」。計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。 12-15 下午：他同意 wcreload.py 進 $AOS_HOME；0.3.9 與載入殼仍卡在 maigpt 搬家（他說先放著）。",
-      "next": "wca 線交件；殼與 0.3.9 要他一起裝 1 步（先講清楚總共幾步）；跟 maigpt 搬家（maigpt-private-repo）一起落地。",
+      "what": [
+        "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+        "他裁 ~/aos9/persist「故意不要了」。 ",
+        "跟 maigpt 搬家一起停。",
+        "以下是之前的：使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；",
+        "「允許存取檔案網址」他已開；",
+        "「然後不要硬指到桌面。」；",
+        "新版上到公司頁面選「agent 自己上版」。",
+        "計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。",
+        "wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。 ",
+        "12-15 下午：他同意 wcreload.py 進 $AOS_HOME；",
+        "0.3.9 與載入殼仍卡在 maigpt 搬家（他說先放著）。"
+      ],
+      "next": [
+        "wca 線交件；",
+        "殼與 0.3.9 要他一起裝 1 步（先講清楚總共幾步）；",
+        "跟 maigpt 搬家（maigpt-private-repo）一起落地。"
+      ],
       "see": [
         "[20 計畫](ws/cmain/p9-wca-1214/20-計畫-免重貼腳本.md)",
         "[21 審查](ws/cmain/p9-wca-1214/21-審查-免重貼腳本.md)"
@@ -122,7 +226,18 @@
       "title": "maigpt 與整隻網頁聊天程式搬到私有 repo ~/repo/aos-maigpt，公司本機安裝腳本放 ~/aos9/tool/：擴大後的範圍還沒審、還沒動手",
       "status": "暫停",
       "flow": "",
-      "what": "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；他裁 ~/aos9/persist「故意不要了」。 計畫裡的 ~/aos9/tool/ 與 ~/repo/aos-maigpt 這台都不在。以下是之前的：使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；aos 裡原本那幾份「搬走，從 aos 刪掉」；aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段，已寫進 user.md「換版時能刪什麼」）。計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。",
+      "what": [
+        "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+        "他裁 ~/aos9/persist「故意不要了」。 ",
+        "計畫裡的 ~/aos9/tool/ 與 ~/repo/aos-maigpt 這台都不在。",
+        "以下是之前的：使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；",
+        "aos 裡原本那幾份「搬走，從 aos 刪掉」；",
+        "aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。",
+        "之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；",
+        "換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段，已寫進 user.md「換版時能刪什麼」）。",
+        "計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；",
+        "擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。"
+      ],
       "next": "等他說還做不做。",
       "see": [
         "[計畫](../thinking/2026-12/15/maigpt搬私有repo-1215/README.md)",
@@ -135,7 +250,11 @@
       "title": "方向：之後新開一個公開展示用的 aos repo，內部開發改用另一個 private repo（沒有排程）",
       "status": "等使用者",
       "flow": "",
-      "what": "使用者 12-15（第 710 段）：「未來我會新開一個aos repo，用於公開展示，然後我們內部的開發我會用另一個private repo。」只記方向，沒有排程；在那之前今天的檔照常進公開的 aos（他說「沒關係的」）。12-14 他也說過拆成「一個aos，一個aos-private」。",
+      "what": [
+        "使用者 12-15（第 710 段）：「未來我會新開一個aos repo，用於公開展示，然後我們內部的開發我會用另一個private repo。」只記方向，沒有排程；",
+        "在那之前今天的檔照常進公開的 aos（他說「沒關係的」）。",
+        "12-14 他也說過拆成「一個aos，一個aos-private」。"
+      ],
       "next": "等他說什麼時候開。",
       "see": [
         "[原話入口](../thinking/quotes/aos-原話/README.md)"
@@ -146,7 +265,15 @@
       "title": "~/aos9 改名（走丙）：第 1 步補丁在公司那台暫存；家機的阻礙已解",
       "status": "open",
       "flow": "",
-      "what": "12-16：公司那台也換成 ~/aos 了；補丁 ~/.aos/scratch/home-ref-1215/step1.patch 還在。他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。補丁 ~/.aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。另外它動到 agent.py（317 行），要順手拆到 300 行內。他 12-15 晚說活樹「放哪都沒差。」",
+      "what": [
+        "12-16：公司那台也換成 ~/aos 了；",
+        "補丁 ~/.aos/scratch/home-ref-1215/step1.patch 還在。",
+        "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。",
+        "補丁 ~/.aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。",
+        "原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。",
+        "另外它動到 agent.py（317 行），要順手拆到 300 行內。",
+        "他 12-15 晚說活樹「放哪都沒差。」"
+      ],
       "next": "回公司那台：在 HEAD 抄本上套補丁、agent.py 顧到 300 行內、重跑 A～J，再交。",
       "see": [
         "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
@@ -157,8 +284,22 @@
       "title": "llm 介面分三節＋兩條路：12-16 晚開工，第一步程式與整份規範在審",
       "status": "open",
       "flow": "",
-      "what": "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式照 12-15 改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。第一步（fsm 指 llm kernel、能力名、純文字）程式做完在審；二甲規範（兩棵樹整份，含 agent/image/ 子領域、llm/image-gen.md、llm/impl.md）審過在改。之後二乙→三→四、五。設計 06 在 thinking/2026-12/15/gpt-image-1215。",
-      "next": "收兩隻的結果交件；把 scratchpad 的 llm-iface-1216.md、llm-spec-1216.md 搬進 thinking/2026-12/16/ 再派二乙。",
+      "what": [
+        "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；",
+        "看圖做成擴充 image（甲）；",
+        "生圖支線 image-gen.md；",
+        "litellm 留在範例 defs/fsm、直連程式照 12-15 改名 openai-text 等；",
+        "通用格式名（OpenAI API 格式）可以寫；",
+        "$AOS_LLM_KERNEL 相對路徑算叫不起來。",
+        "第一步（fsm 指 llm kernel、能力名、純文字）程式做完在審；",
+        "二甲規範（兩棵樹整份，含 agent/image/ 子領域、llm/image-gen.md、llm/impl.md）審過在改。",
+        "之後二乙→三→四、五。",
+        "設計 06 在 thinking/2026-12/15/gpt-image-1215。"
+      ],
+      "next": [
+        "收兩隻的結果交件；",
+        "把 scratchpad 的 llm-iface-1216.md、llm-spec-1216.md 搬進 thinking/2026-12/16/ 再派二乙。"
+      ],
       "see": [
         "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
         "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)"
@@ -169,7 +310,14 @@
       "title": "agy（Argon）的 eca：家機 12-16 晚掛在 repo-aos 底下，名字 argon",
       "status": "open",
       "flow": "",
-      "what": "12-16 晚（家機）：照 defs/agy 做原始碼夾，放在 ~/repo/aos-private/argon（本機 git repo，沒有遠端；他說家裡就放 aos-private），exec 在 repo-aos kernel 底下，cwd ~/repo/aos；模型 gemini-pro-orchestrator-argon；reply ok 有回。寄信、多輪還沒測；eca-a2a 照範例留著。公司那台的 argon 12-16 已不在。",
+      "what": [
+        "12-16 晚（家機）：照 defs/agy 做原始碼夾，放在 ~/repo/aos-private/argon（本機 git repo，沒有遠端；他說家裡就放 aos-private），exec 在 repo-aos kernel 底下，cwd ~/repo/aos；",
+        "模型 gemini-pro-orchestrator-argon；",
+        "reply ok 有回。",
+        "寄信、多輪還沒測；",
+        "eca-a2a 照範例留著。",
+        "公司那台的 argon 12-16 已不在。"
+      ],
       "next": "",
       "see": [
         "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
@@ -181,8 +329,23 @@
       "title": "proto9/experiments 轉正：分兩段做，第一段的刪除補丁待審",
       "status": "open",
       "flow": "",
-      "what": "他 12-15「照建議分兩段做」「六題都按照推薦」。盤點：亂但不用重寫（5 處重複、9 支超過 300 行、README 113 KB、12-11 後 73 個 commit 沒整套驗）。第一段（拆檔、去重複）跟著各線做，規矩寫進程式碼慣例（f5302a0d0）。六題：名字窗口擬了送審；腳本不回 repo、放一份整套驗法清單；tracks-llm 刪；舊送信端相容分支拿掉；測試樣本刪四組（defs/wca 留）；註解出處跟著拆檔收。刪除在暫存區做成補丁（線 experiments-tidy-1215），12-15 沒進 main。",
-      "next": "審那份補丁再交；擬轉正後的夾名送審；第二段（搬夾、改名、README 重寫、剩下的超長檔）等 home-ref 進了、跟 ~/aos9 搬家同一次換版。",
+      "what": [
+        "他 12-15「照建議分兩段做」「六題都按照推薦」。",
+        "盤點：亂但不用重寫（5 處重複、9 支超過 300 行、README 113 KB、12-11 後 73 個 commit 沒整套驗）。",
+        "第一段（拆檔、去重複）跟著各線做，規矩寫進程式碼慣例（f5302a0d0）。",
+        "六題：名字窗口擬了送審；",
+        "腳本不回 repo、放一份整套驗法清單；",
+        "tracks-llm 刪；",
+        "舊送信端相容分支拿掉；",
+        "測試樣本刪四組（defs/wca 留）；",
+        "註解出處跟著拆檔收。",
+        "刪除在暫存區做成補丁（線 experiments-tidy-1215），12-15 沒進 main。"
+      ],
+      "next": [
+        "審那份補丁再交；",
+        "擬轉正後的夾名送審；",
+        "第二段（搬夾、改名、README 重寫、剩下的超長檔）等 home-ref 進了、跟 ~/aos9 搬家同一次換版。"
+      ],
       "see": [
         "[experiments-audit-1215](../thinking/2026-12/15/experiments-audit-1215/README.md)"
       ],
@@ -192,7 +355,13 @@
       "title": "換版只給正規那一行；停樹時不提醒網頁聊天那隻在送話（小洞，待排）",
       "status": "open",
       "flow": "",
-      "what": "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。12-15 16:23 他用正規那一行換版成功（裝 b05884318）。還留著的事實：早上那次掛載的舊 p9ft 行程換版後沒退（新的掛載是另一對行程），不影響使用，沒人動；aos-shutdown 不提醒 W 正在送話。",
+      "what": [
+        "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。",
+        "之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。",
+        "12-15 16:23 他用正規那一行換版成功（裝 b05884318）。",
+        "還留著的事實：早上那次掛載的舊 p9ft 行程換版後沒退（新的掛載是另一對行程），不影響使用，沒人動；",
+        "aos-shutdown 不提醒 W 正在送話。"
+      ],
       "next": "要他做的事只給正規的一行，不往上疊東西。W 送話中被停的提醒要不要做，有空再問他。",
       "see": [
         "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
@@ -203,8 +372,18 @@
       "title": "規範重寫：spec-new 已改名 proto9/spec（英文正本）＋spec-zh；12-16 晚 Argon 尾巴、七題、hook 搬 proc/hook、later.md 都交了",
       "status": "open",
       "flow": "",
-      "what": "12-16 晚（家機）：Argon 審查尾巴收完（a4dd66b6d，盤點在 thinking/2026-12/16/spec-argon-tail-1216）、七題照推薦（22f359ed0）、hook 搬到 proc/hook、新條 base/req/later.md（2d966d1c1，程式 12 處落差在 later-1216）。剩：iface-check 重做（Argon B 題的洞）、later.md 的程式跟上、hook 細項第 9 行與 #14 #15。",
-      "next": "12-16 早上他說：先不要急著搬後續的；後半那 12 檔（4ccc4a240）他選「先用 Claude 代審」，派的 opus 被停，要重派。 先處理工作樹半成品（做完交或問他丟掉），再做 A、C、D；接著搬 llm → agent（帶 tooldef）→ eca、wca、webchat；全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。新名字待審：cmd-shell、proc／kernel 的支線檔名。",
+      "what": [
+        "12-16 晚（家機）：Argon 審查尾巴收完（a4dd66b6d，盤點在 thinking/2026-12/16/spec-argon-tail-1216）、七題照推薦（22f359ed0）、hook 搬到 proc/hook、新條 base/req/later.md（2d966d1c1，程式 12 處落差在 later-1216）。",
+        "剩：iface-check 重做（Argon B 題的洞）、later.md 的程式跟上、hook 細項第 9 行與 #14 #15。"
+      ],
+      "next": [
+        "12-16 早上他說：先不要急著搬後續的；",
+        "後半那 12 檔（4ccc4a240）他選「先用 Claude 代審」，派的 opus 被停，要重派。 ",
+        "先處理工作樹半成品（做完交或問他丟掉），再做 A、C、D；",
+        "接著搬 llm → agent（帶 tooldef）→ eca、wca、webchat；",
+        "全搬完改 install、speccheck、aosmt.py、iface-check、home 的 iface/ 擺法，最後刪舊夾。",
+        "新名字待審：cmd-shell、proc／kernel 的支線檔名。"
+      ],
       "see": [
         "[spec-new-argon-1215](../thinking/2026-12/15/spec-new-argon-1215/01-前半.md)",
         "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
@@ -216,7 +395,19 @@
       "title": "做完明天那四件之後的點子（使用者 12-16 晚「都挺好的，記下來吧」）",
       "status": "open",
       "flow": "",
-      "what": "只是點子、還不是計畫（他 11-14：需求不清時先發想）：1 讓樹自己跑日常雜事（23:00 push、收工總結、早上整理信與進度，用 timer 交給樹裡的 agent）——main 最推這條，拿 aos 管 aos 自己；2 家機與公司兩棵樹互相掛載、互寄信，換機器直接問對面的 main；3 沙盒（他 11-07「未來還是要找時間做」）；4 給沒碰過 aos 的人用：讓新人或全新 agent 從零裝起、看卡在哪（12-16 晚已先做一頁給新手的 artifact）；5 生圖做好後讓 agent 畫架構圖、狀況頁。 使用者接著加（12-16 晚原話）：「添加關於使用者相關的東西。然後是一些特殊成本，包括token額度，人類可理解性/專注力，確定性等，然後去做一些特殊的kernel。然後還有使用不同的llm。還有弄一些llm preset。」→ 6 使用者相關的東西（樹裡怎麼放、放什麼他還沒說）；7 特殊成本：token 額度、人看得懂／要花多少專注力、確定性等，拿它們做判斷的特殊 kernel（接 cost-kernel-1216、cost-decl-1216）；8 用不同的 llm（llm_proxy 的 gpt-6.3-astra、sol 6.2 等）；9 llm preset（std-impl 已有「preset 模型依序用」可接）。 再加（原話）：「弄一些能快速建樹的範本，並且是用腳本配lib的方式。添加portable這個規範。」→ 10 快速建樹的範本：腳本配 lib；11 新規範 portable（名字是他給的；內容他還沒說）。",
+      "what": [
+        "只是點子、還不是計畫（他 11-14：需求不清時先發想）：1 讓樹自己跑日常雜事（23:00 push、收工總結、早上整理信與進度，用 timer 交給樹裡的 agent）——main 最推這條，拿 aos 管 aos 自己；",
+        "2 家機與公司兩棵樹互相掛載、互寄信，換機器直接問對面的 main；",
+        "3 沙盒（他 11-07「未來還是要找時間做」）；",
+        "4 給沒碰過 aos 的人用：讓新人或全新 agent 從零裝起、看卡在哪（12-16 晚已先做一頁給新手的 artifact）；",
+        "5 生圖做好後讓 agent 畫架構圖、狀況頁。 ",
+        "使用者接著加（12-16 晚原話）：「添加關於使用者相關的東西。然後是一些特殊成本，包括token額度，人類可理解性/專注力，確定性等，然後去做一些特殊的kernel。然後還有使用不同的llm。還有弄一些llm preset。」→ 6 使用者相關的東西（樹裡怎麼放、放什麼他還沒說）；",
+        "7 特殊成本：token 額度、人看得懂／要花多少專注力、確定性等，拿它們做判斷的特殊 kernel（接 cost-kernel-1216、cost-decl-1216）；",
+        "8 用不同的 llm（llm_proxy 的 gpt-6.3-astra、sol 6.2 等）；",
+        "9 llm preset（std-impl 已有「preset 模型依序用」可接）。 ",
+        "再加（原話）：「弄一些能快速建樹的範本，並且是用腳本配lib的方式。添加portable這個規範。」→ 10 快速建樹的範本：腳本配 lib；",
+        "11 新規範 portable（名字是他給的；內容他還沒說）。"
+      ],
       "next": "明天那四件（程式落差、experiments 轉正、wca、llm 三到五步）做完再拿出來跟他聊；先後他沒定。",
       "see": [
         "[HANDOFF](HANDOFF.md)"
