@@ -129,15 +129,15 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
                  f'{len(self.sess["sessions"])} sessions known)')
 
     def stopping_now(self):
-        """"When W stops": the waiting ones answer stopping (1); a send on the page gets stop pressed (3); W's own rm and
-        reload jobs on the page end with 1."""
+        """"When W stops": the waiting ones answer stopping (1); a send on the page gets stop pressed: 3 once its text
+        went in, else 1 (nothing went in); W's own rm and reload jobs on the page end with 1."""
         with self.cv:
             for j in list(self.q):
                 if j.state == 'waiting':
                     self.end_job(j, 1, 'stopping')
                 else:
                     j.cancel = 'stopping'
-                    self.end_job(j, 3 if j.op == 'send' else 1, 'W is stopping; it pressed stop on the page')
+                    self.end_job(j, 3 if j.op == 'send' and j.phase == 'sent' else 1, 'W is stopping; it pressed stop on the page')
         self.status_changed()
 
     def wait_done(self):

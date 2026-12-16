@@ -87,8 +87,8 @@ class SessionMixin:
         if job.op == 'reload':              # wcreload: no session
             return
         r, now = job.result, time.time()
-        if job.opens:      # a send stopped by "When W stops" before it went in (3 all the same) opened nothing
-            if job.phase == 'sent' or job.seen or r['rc'] == 0 or (r['rc'] == 3 and job.cancel != 'stopping'):
+        if job.opens:
+            if job.phase == 'sent' or job.seen or r['rc'] in (0, 3):
                 self.job_opened(job)
             s = self.ses(job.sid)
             if s is None:                    # it never got onto the page: nothing to keep

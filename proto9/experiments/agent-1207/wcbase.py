@@ -21,6 +21,17 @@ HELP = [('send', 'send one message (stdin, or words after the flags) and print t
         ('reload-page', "reload-page [-t S]: have the tab reload the page (W's own)"),
         ('help', 'what this level accepts')]
 OPTIONAL = {'rm': 'rm', 'hook': 'hook', 'reload-page': 'reload-page', 'models': 'models'}   # word -> feature name
+# "webchat send help": send's flags, one a line ("help" in aos-spec/base/call); --model, --effort only when had.
+SEND_HELP = [('--session', '--session ID: send after that conversation'),
+             ('--new', 'open a new conversation and send to it'),
+             ('--throwaway', 'open a new conversation, send, and W deletes it once answered'),
+             ('--keep', 'the conversation W would delete this time stays, kept'),
+             ('-t', '-t S (--timeout S): wait at most S seconds, counted from when W receives the call'),
+             ('--from', '--from NAME: the name the caller gives itself (no blanks, at most 256 characters)'),
+             ('-j', 'print one line of JSON: {"session", "text"}'),
+             ('--model', '--model NAME: the model of a new conversation (with --new or --throwaway)'),
+             ('--effort', '--effort LEVEL: the thinking level of a new conversation (with --new or --throwaway)'),
+             ('help', 'what send accepts; to send the text "help", give it on stdin or after --')]
 FROM_MAX = 256           # "--from" in spec webchat/main-queue
 ONLINE_GRACE = 5         # ours (04a): the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
