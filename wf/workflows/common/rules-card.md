@@ -68,7 +68,6 @@
 ## 要更多去哪查
 
 - 碰程式 → [conventions](conventions.md)。
-- 公司、帽子、誰派誰 → 原本在 `~/aos9/persist/company/handbook/README.md`（12-12 第 438 段；地盤圖 `~/aos9/persist/company/layout.md`：公司與員工的東西不放 repo，第 467、468 段）；**12-16 起不在了**（使用者裁 persist「故意不要了」），現在沒有手冊。
 - 當線隊長、要派隊員 → [aos-teams](../dispatch/aos-teams.md)（細節 [07](../dispatch/aos-teams/07-預設流程與agent-fsm.md)）。
 - 坑與做法 → [wf/public](../../public/README.md)（先看 [recipes](../../public/recipes.md)）。
 - 鐵律與使用者偏好的原文 → [AGENTS.md](../../../AGENTS.md)、[user.md](user.md) 與 `user/01～03`。
