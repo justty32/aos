@@ -8,9 +8,9 @@
 # "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its entries away.
 import os, signal, sys, threading
 
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/; from the repo's experiments/: proto9/lib)
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
-    _L = os.path.join(_L, 'lib') if os.path.isfile(os.path.join(_L, 'lib', 'base', 'aospath.py')) else os.path.dirname(_L)
+    _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aoslib as L

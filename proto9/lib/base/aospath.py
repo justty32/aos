@@ -13,7 +13,8 @@ _OLD = {'agent-1207': os.path.join(_TOP, 'experiments', 'agent-1207') if REPO el
 
 # the folders of modules, bottom up; they go first on sys.path, in this order (a module is found where it is, not
 # through an old name's link: install/old-names.tsv)
-DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/iface', 'agent-1207')
+DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/iface', 'proc', 'proc/hook', 'proc/kernel', 'proc/ns', 'llm',
+        'llm/kernel', 'webchat', 'agent-1207')
 
 # a program a module runs or writes down -> the folder it is in
 PROGS = {
@@ -28,7 +29,7 @@ PROGS = {
     'eca-steps-hook': 'agent-1207',
     'eca-guard-hook': 'agent-1207',
     'ecaclaudehook.py': 'agent-1207',
-    'ns-run': 'agent-1207',
+    'ns-run': 'proc/ns',
 }
 
 
