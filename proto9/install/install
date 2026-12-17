@@ -6,7 +6,7 @@
 # source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), the agent's handbook doc/handbook/ (doc/agent.md is a link to its readme.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
-# (in lib/proc/kernel/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
+# (in lib/proc/kernel/), and aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
 # bin/ links to each command by its name, wherever under lib/ the one file of that name is.
 # Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
@@ -64,9 +64,10 @@ if [ -d "$LIBD" ]; then
   cp -a "$LIBD/." "$D/lib/" && find "$D/lib" -name __pycache__ -prune -exec rm -rf {} + || die "copy proto9/lib failed"
 fi
 
-# lib/p9ft: aos-mount and the p9ft it runs (proto9/tool/p9ft: the programs and the modules; not p9ft.sh, not README.md).
-cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP"/p9ft/*.py "$D/lib/p9ft/" && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" \
-  || die "copy p9ft failed"
+# lib/p9ft: aos-mount, aos-unmount and the p9ft they run (proto9/tool/p9ft: the programs and the modules; not p9ft.sh,
+# not README.md).
+cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "$D/lib/p9ft/" \
+  && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" "$D/lib/p9ft/aos-unmount" || die "copy p9ft failed"
 
 # tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
@@ -90,7 +91,7 @@ cp -a "$SRC/." "$D/src/" || die "copy src failed"
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path):
 # each to the one file of that name under lib/, wherever it is.
-for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount; do
+for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount; do
   w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
   case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac
   ln -s "../lib/${w#./}" "$D/bin/$c" || die "link bin/$c failed"

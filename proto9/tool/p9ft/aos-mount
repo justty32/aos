@@ -19,13 +19,15 @@
           AOS_IFACE_DEFS (optional): folders (absolute, split by commas) --view looks in before $AOS_HOME/iface/.
           The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
   exit    0 mounted, or mounted already | 1 not mounted | 2 bad use, no such interface (nothing made or started)
-  To unmount: fusermount3 -u <mount point>   (add -z when a shell still sits inside)"""
-import errno, fcntl, os, select, subprocess, sys, time
+  To unmount: aos-unmount <mount point>   (add --lazy when a shell still sits inside)"""
+import fcntl, os, select, subprocess, sys, time
 
 sys.dont_write_bytecode = True
 PROG = 'aos-mount'
 WAIT = 15        # s: mounted by then, or not
 P9FT = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'p9ft')
+sys.path.insert(0, os.path.dirname(P9FT))
+from mntinfo import mounted  # noqa: E402  (shared with aos-unmount)
 
 
 def note(s):
@@ -87,43 +89,6 @@ def default_mnt(rroot, v):
     return os.path.join(os.path.realpath(x), PROG, f'{os.path.basename(rroot)}-{v}')
 
 
-def p9ft_pids(mnt):
-    """[(pid, argv)] of the p9ft processes serving mnt (the server and its watchdog share one command line)."""
-    out = []
-    for n in (x for x in os.listdir('/proc') if x.isdigit()):
-        try:
-            with open(f'/proc/{n}/cmdline', 'rb') as fh:
-                a = [w.decode('utf-8', 'replace') for w in fh.read().split(b'\0')[:-1]]
-        except OSError:
-            continue
-        if len(a) > 2 and os.path.basename(a[1]) == 'p9ft' and a[-1] == mnt:
-            out.append((int(n), a))
-    return sorted(out)
-
-
-def mounted(mnt):
-    """-> None (no p9ft mount on mnt), ('stale', None), or ('up', the root it serves, or None when not found)."""
-    try:
-        with open('/proc/self/mounts', encoding='utf-8', errors='replace') as fh:
-            there = any(ln.split()[1:3] == [mnt, 'fuse.p9ft'] for ln in fh if len(ln.split()) > 2)
-    except OSError:
-        there = False
-    if not there:
-        return None
-    try:
-        os.stat(mnt)
-    except OSError as e:
-        if e.errno == errno.ENOTCONN:
-            return ('stale', None)
-    for _, a in p9ft_pids(mnt):
-        if '--root' in a[:-1]:
-            return ('up', os.path.realpath(a[a.index('--root') + 1]))
-    try:                                   # not started by us (or its command line is not readable): ask the mount
-        return ('up', os.path.realpath(os.readlink(os.path.join(mnt, '@real'))))
-    except OSError:
-        return ('up', None)
-
-
 def view_now(mnt, ctl):
     """The view the mount point keeps now, as p9ft words (normal, agent=agent, or several split by commas), or None
     when its control socket does not answer."""
@@ -143,14 +108,14 @@ def already(mnt, rroot, spec, ctl):
     st, r = mounted(mnt)
     if st == 'stale':
         die(f'{mnt} is a mount left behind by a p9ft that was killed (Transport endpoint is not connected); '
-            f'take it away first: fusermount3 -u {mnt}', 1)
+            f'take it away first: aos-unmount {mnt}', 1)
     if r != rroot:
         die(f'{mnt} is mounted for another root ({r or "unknown"}); unmount it first '
-            f'(fusermount3 -u {mnt}) or give another mount point', 1)
+            f'(aos-unmount {mnt}) or give another mount point', 1)
     v = view_now(mnt, ctl)
     if v is not None and v != spec:
         shown = v.split('=')[0] if v.count('=') == 1 and v.split('=')[0] == v.split('=')[1] else v
-        die(f'{mnt} is mounted with view {shown}; unmount it first: fusermount3 -u {mnt}', 1)
+        die(f'{mnt} is mounted with view {shown}; unmount it first: aos-unmount {mnt}', 1)
     print(mnt, flush=True)
     note(f'mounted already: {mnt} (root {rroot})')
     sys.exit(0)
@@ -212,7 +177,7 @@ def start(rroot, spec, mnt, made):
                 note(f'mounted already: {mnt} (root {rroot})')
                 return 0
             die(f'{mnt} is mounted for another root ({m[1] or "unknown"}); unmount it first '
-                f'(fusermount3 -u {mnt}) or give another mount point', 1)
+                f'(aos-unmount {mnt}) or give another mount point', 1)
         print(mnt, flush=True)
         return 0
     if made:
@@ -246,7 +211,6 @@ def main(argv):
         die('usage: aos-mount [--view <view>] <root> [<mount point>]   (aos-mount --help)', 2)
     if not os.path.isfile(P9FT):
         die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
-    sys.path.insert(0, os.path.dirname(P9FT))
     import ctl
     import rules
     _L = os.path.dirname(os.path.realpath(__file__))      # up to lib/ (installed lib/p9ft/; in the repo tool/p9ft/, beside proto9/lib)
