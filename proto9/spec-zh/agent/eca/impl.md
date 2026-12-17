@@ -1,4 +1,4 @@
-這份是 eca 規範的實作檔，寫標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關、怎麼發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage`；補某一條的那一節用那一條的標題。
+這份是 eca 規範的實作檔，寫標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關、怎麼發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面；補某一條的那一節用那一條的標題。
 
 # eca：實作
 
@@ -54,12 +54,24 @@ Claude Code 回的 `usage.iterations` 只有最後一趟，數它的筆數不是
 
 標準的轉接 eca-llm 用它自己的旗標 `--fresh` 設成這樣。
 
-## eca-usage
+## 叫 eca-usage
 
-這個還沒有規範。`eca-usage [-t S] X` 從 Claude Code 的 `/usage` 面板讀 Claude 帳號的額度用了多少，不叫模型。
+- 程式是 `eca-usage` 與它的模組 `ecausage.py`，在 `proto9/experiments/agent-1207`；安裝放進 `bin/`。
+- `-t` 預設 15 秒。
 
-- X 是一隻 Claude Code 的 eca，畫面開著、閒著；最好專門開一隻空的來量。下面任一不成立就拒絕（返回 1，一個鍵都不按）：`X eca peek status` 說是 claude、idle、畫面開著；帶 eca-a2a 時畫面裡沒有正在跑的一輪；畫面上沒有 `esc to interrupt`、輸入框是空的。
-- 打 `/usage`，確認輸入框裡就是這幾個字才按 Enter；不是就把自己打的刪回去、返回 1。之後每 0.5 秒讀一次畫面，讀到兩次一樣或過了 `-t` 秒（預設 15）為止，再按 Escape。
-- stdout 一行 JSON：`{"at": <unix 秒>, "windows": [{"title", "used_pct", "resets"}]}`。有 `N% used` 的一行是一窗；標題是它上面最近一行不空的；`resets` 取它下面的 `Resets …` 那行，沒有就 null。
-- 返回碼：0 讀到；1 拒絕；2 叫法不對；4 已經送了 `/usage` 卻讀不到任何一窗。錯誤是 stderr 一行 `error: `。
-- 數字是整個帳號的，別處用的也算進來。它認的記號（面板的行、`esc to interrupt`、輸入框）是 Claude Code 現在的樣子；改了的話，eca-usage 會拒絕或回 4，不會亂打字。
+## 只在閒著的畫面上做
+
+- eca-usage 問 `X eca peek status`（最多 20 秒）。問不到就是 X 沒在跑、或不是有畫面的 eca。Claude Code 是 `cli:` 那行第一個字是 `claude`；畫面開著是 `screen:` 那行以 `open` 開頭；eca-a2a 開著是 `a2a:` 那行以 `on` 開頭。
+- 它用畫面自己那台 tmux 讀畫面（`capture-pane`，帶跳脫碼）。畫面上有 `esc to interrupt` 就是正在跑一輪。
+- 輸入框是最後兩條整行 `─` 之間的行，第一行以 `❯` 開頭，下面那條線底下不空的行最多 3 行。那一行 `❯` 之後除了暗色的提示字沒有字，就是空的。超過一行算有字；其他算看不出來，拒絕。
+
+## 送 /usage
+
+- 用 `send-keys -l` 打 `/usage`，等 1 秒，有一行讀起來是 `❯ /usage`（暗色的字不算）才按 Enter；不是就按 6 個退格把自己打的拿回來。
+- 按 Enter 之後每 0.5 秒讀一次畫面（`capture-pane -J`），直到連續兩次讀到的窗一樣。時間到了，有讀到窗就印最後讀到的。最後按 Escape。
+
+## eca-usage 印的
+
+- 有 `N% used` 的一行是一窗。標題是它上面最近一行不空的；那一行也有 `N% used` 時，這一行不算一窗。
+- `resets` 是它下面最近一行不空的、以 `Resets` 開頭時，`Resets` 之後到 ` · ` 之前的字。
+- 它認的記號（面板的行、`esc to interrupt`、`❯`、`─`）是 Claude Code 現在的樣子；改了的話，eca-usage 會拒絕或回 4，不會亂打字。

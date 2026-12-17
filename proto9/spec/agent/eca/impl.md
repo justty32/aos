@@ -1,4 +1,4 @@
-This file is the implementation file of the eca spec, the standard eca's own choices: the screen is a tmux session (its name, keys, and env), closing and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, and `eca-usage`; a section that fills in a rule has that rule's heading.
+This file is the implementation file of the eca spec, the standard eca's own choices: the screen is a tmux session (its name, keys, and env), closing and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, and how `eca-usage` reads the screen; a section that fills in a rule has that rule's heading.
 
 # eca: implementation
 
@@ -54,12 +54,24 @@ Claude Code's `usage.iterations` contains only the last trip, so counting its en
 
 The standard adapter eca-llm is set to it with its own flag `--fresh`.
 
-## eca-usage
+## Calling eca-usage
 
-No spec covers this yet. `eca-usage [-t S] X` reads how much of the Claude account's quota is used, from Claude Code's `/usage` panel. It calls no model.
+- The program is `eca-usage` with its module `ecausage.py`, in `proto9/experiments/agent-1207`; install puts it in `bin/`.
+- `-t` defaults to 15 seconds.
 
-- X is an eca on Claude Code whose screen is open and idle; best a spare eca that does nothing else. It refuses (exit 1, no key typed) unless `X eca peek status` says claude, idle, and screen open; and, with eca-a2a on, no turn is running in the screen; and the screen shows no `esc to interrupt` and an empty input box.
-- It types `/usage`, checks that the input box holds just that, then presses Enter; otherwise it erases what it typed and returns 1. It reads the screen every 0.5 seconds until two reads match or `-t` seconds pass (15 by default), then presses Escape.
-- stdout is one JSON line, `{"at": <unix seconds>, "windows": [{"title", "used_pct", "resets"}]}`. A window is a line with `N% used`; its title is the nearest non-empty line above; `resets` comes from a `Resets …` line below, or null.
-- Exit codes: 0 read; 1 refused; 2 wrong usage; 4 `/usage` was sent but no window could be read. An error is one `error: ` line on stderr.
-- The numbers are for the whole account, wherever else it is used. The marks it looks for (the panel's lines, `esc to interrupt`, the input box) are those Claude Code shows now; if they change, eca-usage refuses or returns 4 rather than typing at random.
+## Only on an idle screen
+
+- eca-usage asks `X eca peek status` (20 seconds at most). If that fails, X is not running or not an eca with a screen. Claude Code means the first word of the `cli:` line is `claude`; open means the `screen:` line starts with `open`; eca-a2a is on when the `a2a:` line starts with `on`.
+- It reads the screen with tmux on the screen's own server (`capture-pane` with escapes). A turn is running when `esc to interrupt` is on the screen.
+- The input box is the lines between the last two full-width `─` rules, the first starting with `❯`, with at most 3 non-empty lines below the lower rule. It is empty when that one line holds nothing after `❯` but the dim placeholder. More than one line counts as typed; anything else is unknown, which refuses.
+
+## Sending /usage
+
+- It types `/usage` with `send-keys -l`, waits 1 second, and sends Enter only if a line reads `❯ /usage` (dim text left out). Otherwise it takes its text back with 6 backspaces.
+- After Enter it reads the screen every 0.5 seconds (`capture-pane -J`) until two reads in a row give the same windows. If time runs out, it prints the last windows it read, if any. Then it presses Escape.
+
+## Output of eca-usage
+
+- A window is a line with `N% used`. Its title is the nearest non-empty line above it; when that line also has `N% used`, this line is not a window.
+- `resets` is the next non-empty line below when it starts with `Resets`: the text after `Resets`, up to ` · `.
+- The marks it reads (the panel's lines, `esc to interrupt`, `❯`, `─`) are those Claude Code shows now. If they change, eca-usage refuses or returns 4 rather than typing at random.
