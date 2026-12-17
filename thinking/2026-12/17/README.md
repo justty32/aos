@@ -19,5 +19,5 @@
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
 | [user-butler-1217](user-butler-1217/README.md) | 使用者要 user 變成 kernel、底下掛一隻執事篩信；七題、翻譯七題、翻譯員三題都裁了（常駐 eca、sonnet、auto compact 用預設）；只是計畫 |
-| [user-attention-1217](user-attention-1217/README.md) | 在 user 節點加擴充 attention 管誰能找你；十六題、語言五題、「經過執事」六題都裁了，剩一題（代回後 listen 拿到什麼）；只是計畫 |
+| [user-attention-1217](user-attention-1217/README.md) | 在 user 節點加擴充 attention 管誰能找你；十六題、語言五題、「經過執事」六題與代回後 listen 回 proxied 都裁了，沒有待裁；只是計畫 |
 | [win-root-1217](win-root-1217/README.md) | Windows 的根：全部已答——一隻他每天自己開關的 kernel（C:/code/aos/run/root），三個信箱與登記一起刪、不接港口；PowerShell 的字他自己弄；待做 |
