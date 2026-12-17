@@ -9,7 +9,7 @@
 | [wca-1217](wca-1217/README.md) | wca 的系統提示與工具規劃：跟 fsm 一樣十支、通用那份改三處加 wca 一段共 243 words；六題待裁 |
 | [promote-1217](promote-1217/README.md) | experiments 轉正的可執行計畫：134 支分 25 夾（對照表 moves.tsv）、十二批與每批的比對、65 個呼叫的整套驗法實跑過、活樹靠舊名連結照正規那一行換；十四題待裁 |
 | [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊規劃：四層（對象 → what／req／exec／works → 標題 → 答案），每條落在規範的指標上，建議吸收 doc/agent.md 兩份地圖、放 doc/handbook/；英文正本、中文只做審閱譯本（已裁）；樣本用讀檔工具實打過；八題待裁 |
-| [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表；今天先走一遍抓到兩個卡點）與「使用者相關」六種可能的意思；十一題待裁 |
+| [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表）與「使用者相關」六種可能的意思；兩個卡點已修、第 4 站照 argon 審查拆三段；十題待裁 |
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：照 alt 兩天半的軌跡挑五支不用模型的腳本（hand-in、tree-check、repo-check、push-main、scratch-sweep）加一隻掛鐘的 chores；早上只看不拉、push 要工作樹全乾淨；照 argon 審查改；施工排在轉正之後 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化（使用者中途給的方向：可選的 AOS_MNT_NORMAL、aos-boot --mnt）：印的時候換成掛載路徑，mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aosmnt.py；照 argon 審查改三處；九題待裁 |
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本（短腳本寫樹的形狀、共用做法在 lib，接 lualib；建前先查名單、讀回讀 meta.json）與 portable、updatable 兩份新規範各四種意思；照 argon 審查改；九題待裁 |
