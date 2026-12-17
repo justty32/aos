@@ -21,3 +21,4 @@
 | [user-butler-1217](user-butler-1217/README.md) | user 當 kernel、底下一隻執事：全裁；程式那半施工了（mail_copy、wrap、translate，eca-butler、eca-translator），真 CLI 未驗；下班前出港做了（第六支工具 leave_set 他准了，19、20），暫存樹驗過、活樹還沒換上；執事與翻譯員都用 claude-alt（20） |
 | [user-attention-1217](user-attention-1217/README.md) | 使用者注意力當 kernel 擴充 attention：全裁；第一版施工了（attention、user-state、me，暫存樹驗過）；工具 user_ask 收下了退 0 他准了（23 末），規範兩棵樹照寫 |
 | [win-root-1217](win-root-1217/README.md) | Windows 的根：全部已答——一隻他每天自己開關的 kernel（C:/code/aos/run/root），三個信箱與登記一起刪、不接港口；PowerShell 的字他自己弄；待做 |
+| [old-ideas-1217](old-ideas-1217/README.md) | 翻舊點子：十月到十二月上半他講過、後來沒做或放著的三份（20、22、24 條）；他挑「資源與標準都是自由的json」與視角／信任，削掉 LLM 會自然發生、不排成工作；state 的差是 proc 的影響、不確定性拆兩份講到一半，未決在 04 |

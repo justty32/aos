@@ -12,27 +12,31 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-17 21:xx（家機）——`main` 收工交接（他要 /clear、換 fable 聊天）
+## 2026-12-17 23:4x（家機）——`main`（fable）收工交接，他去睡了
 
-寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟他交流，事情派 agent。回覆繁中、白話、短。
+寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`），今晚後半是 fable、只聊天。回覆繁中、白話、短。
 
 ### 授權與狀態
 
-- **push**：本機比 origin 多 10 個 commit（09c5f54eb 起到本條交接的更新），**他說「等23:00推」**。舊 session 排的 23:00 排程 /clear 後可能不在：接手的人 23:00 照常設例外推（先 fetch、有衝突就停、不 force）。
-- 他接下來要跟 fable「聊一些東西」，題目還沒說。
+- **push**：23:00 的常設 push 推了 10 個；之後他說「弄一弄就push吧」，收尾這個 commit 也推了。本機與 origin 一樣。這句只管今晚這一次。
+- 沒有還在跑的子 agent、沒有排程。活樹沒動（argon 停著、港口每 30 分一班）。
 
-### 今晚做完的
+### 今晚聊的（紀錄在 [old-ideas-1217](../thinking/2026-12/17/old-ideas-1217/README.md)）
 
-- **家機港口上線**：`peer-setup comp-wsl --self manjaro --root ~/aos/run --ports ~/aos/peer`，`peer-comp-wsl` 在根底下、`peer-clock` 每 30 分；第一班收到公司 alt 的測試信，main 回了一行、`sync` 印 `sent 1`。**公司那台收回信才算兩邊通**，明天公司開機後看 alt 有沒有收到。港口的模型還沒醒過。家機 argon 停著但進了清單；這台 hostname 是 `nien`，不影響。
-- **`~/.aos` 引用全改成 `~/aos/scratch`**（09c5f54eb）。家機沒有 `~/.aos`，也還沒有 `~/aos/scratch`。
-- **活樹改正成 `~/aos/run`**（他：「aos/run就是aos proc們的所在，不要亂動。活樹是~/aos/run」）；`~/aos` 底下各夾是什麼寫進 user.md 與 aos-teams/06。
-- **刪 `wf/ws/`、`wf/user/`**（他說的）；AGENTS.md 開場改兩軸。
-- **規矩精簡**：user.md、user/01～03、rules-card 併成一份 4.7 KB 的 user.md，rules-card 與分檔刪了；舊版看 git 歷史 ff9d77f70。
+- 他說「聊進度裏面的，idea相關的」。十三條點子（進度檔 `ideas-after-1216`）當天幾乎都規劃、裁完，沒動的只剩生圖那條。
+- 他說「去翻翻更前面的」：十月、十一月、十二月上半的舊點子翻成三份（01～03），只收他本人講過、後來沒做或放著的。
+- 他挑兩堆想多談：**「資源與標準都是自由的json」**與**視角／信任**。削掉 LLM 這條他說「其實是會自然而然的發生的」，不排成工作。
+- 他開了頭、沒講完（逐字在第 722 段，整理在 04）：state 之間的差是這段 proc 的影響，不只是成本；不確定性拆兩份（客觀的機率、不符合需求或不在掌控內，骰子的例子）；引出兩點只講了「沒有要做絕對不會犯錯/全知全能的AI」，第二點「另一個是」沒說；關鍵字「確定性的測算就是多跑幾次，記錄幾次符合要求」。
+- 窗口攤了四個邊緣狀況（量要花錢所以他觀是會過期的快取、自己報的有理由報少、信任會轉手、粗化的公式也是視角），他回「hmmm」。**不追問**，他想談再接。
 
-- **spec 分清「帶上」與「起／掛」**（他：「加掛一隻，跟擴充成X…我希望不同」）：base/ext 主線加「帶上不是底下多一隻」；base/main 的 Godot 比方改用「帶」；cost-llm-1217 的 `10-加掛.md` 改名 `10-一個節點.md`，12-17 各夾把「加掛」當帶上用的改成帶上（原話不動）。掛 hook、掛鐘這類他說不管。
-- **llm-proxy 的形狀**記在進度檔 `llm-proxy-shape`：以後是 `~/aos/mnt/root/llm-proxy` 一個物件，既是 llm kernel 也是 agent。家機先不架 llm-proxy、執事、翻譯員，argon 不起。
+### 他說等明天的
 
-### 公司那台明天要知道的
+1. **llm-proxy 一個物件兩種身分**（進度檔 `llm-proxy-shape`）：cost-llm-1217 的 13～19 是照兩個分開寫的，要重對。
+2. **一排第一版怎麼上活樹**：執事、翻譯員、attention、chores、藍圖都停在暫存樹驗過；先上哪個他還沒說。
 
+### 公司那台明天要知道的（上一條交接留下的，還有效）
+
+- 家機港口上線了，回了公司 alt 的測試信（`sent 1`）；**公司那台收到回信才算兩邊通**，開機後看 alt 的信箱。
 - pull 之後 `wf/ws`、`wf/user` 底下 git 沒收的東西（temp/、private/）會留在磁碟，要不要刪問他。
-- 公司那份 17:00 交接的「明天」0～5 項照舊（換版補完、argon 審查、Windows、llm-proxy、流水線）；第 0 項「派 fable 改 `~/.aos` 的引用」今晚已做完。
+- 公司 17:00 交接的「明天」0～5 項照舊（換版補完、argon 審查、Windows、llm-proxy、流水線）；第 0 項（`~/.aos` 的引用）已做完。
+- 家機先不架 llm-proxy、執事、翻譯員，argon 不起。
