@@ -12,33 +12,37 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-17 12:15（公司）——`alt` 第二次 compact 前交接
+## 2026-12-17 下午（公司）——`alt` 第三次 compact 前交接
 
-寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。只調度、跟使用者交流，事情交 agent（「老規矩，事情盡量交給agent做」「你就負責跟我交流」「可以派多個fable」）。回覆繁中、白話、短（他今天又說兩次「用繁體中文跟我對話」）。
+寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。只調度、跟他交流，事情交 agent（「老規矩，事情盡量交給agent做」「你就負責跟我交流」「可以派多個fable」）。回覆繁中、白話、短。
 
 ### session 內授權與規矩
 
 - push：今天**還沒 push**，等他說。只有 `main`。aos-comp-wsl `2b5119a` 也未 push。
-- 每份交件要審（「每隻跑完後都讓argon去審」）；argon 的 agy 額度約 15:00 恢復，之前派「沒寫過的 opus 代審」。**藍圖 `6543ca9b4` 等 argon 回來再複審一次**（opus 已審過、五條已修）。
-- 交件：agent 寫 `~/.aos/scratch/<名>.files` 與 `.msg`；計畫用 scratchpad 的 `plan-commit.sh <名> "日索引一句"`，程式用 `wf/tools/commit-request submit --line main --msg-file … --files …`。Co-Authored-By 一律 Claude Opus 5.5（Fable 那行刪掉）。
-- **待裁一律派 agent 做成桌面網頁**（他 12-17：「派agent去做網頁說明，圖多、只講結論、白話、細節摺疊，放到桌面。」），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`。
-- 裝 `~/aos/home`：scratch 試裝、備份、再裝；**裝之前問他**。agent 不裝。
-- **agent 的殼繼承他的 alias**：`aos-boot`、`aos-mount`、`aos-shutdown`、`aos` 都指活樹；派 agent 時一律交代 `env -i` 加全路徑。
-- 改 `~/.zshrc` 要他說；不改 `~/repo/aos-comp-wsl`（寄信給 comp-wsl）；新名字由他定；agent 文件英文。
+- 每份交件要審（「每隻跑完後都讓argon去審」）；argon 額度約 15:00 回來，之前派「沒寫過的 opus 代審」。**藍圖 `6543ca9b4` 等 argon 複審**。
+- 交件：agent 寫 `~/.aos/scratch/<名>.files`（`M/A/D 路徑`）與 `.msg`；用 bash 陣列送 `wf/tools/commit-request submit --line main --msg-file … --ops-file … --files … [--rm …]`（zsh 不分詞）；日索引用 `day_upsert` op（只能加或改，不能刪）。Co-Authored-By 一律 Claude Opus 5.5。**plan-commit.sh 第二參數是日索引摘要，別亂填**（今天誤填 x 多一列，他准直接 git commit 刪：`e6eec3ae1`）。
+- 待裁做成桌面網頁（`/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`）；這輪他是聽我在對話裡列表直接答的。
+- 裝 `~/aos/home` 先問他；agent 殼帶活樹 alias，派 agent 一律交代 `env -i` 全路徑；改 `~/.zshrc` 要他說；不改 aos-comp-wsl；新名字他定。
+- **新原則（他 12-17 下午）**：「agent之間的溝通可以都用英文，但是我在user中看的東西必須是中文」「agent自己做事的時候也可以用英文」。會動到 wf/ 與 AGENTS.md 的語言規矩：等執事／attention 計畫列出「跟著要改的規矩文字」，先給他看再改。
 
-### 今天下午前交的（main，未 push）
+### 今天下午裁的（四頁都答完）
 
-- 程式：unmount（`0fbd48e66`＋修 `e8ac5efb4`，審過）；ext-register 第 1 批（`19807210a`＋`0525cf9f0`：信的 plug 選甲 deliver 搬 mailput、BODY 改名 CORE，他說「mixin是啥？body？」後選 CORE；審過）；藍圖（`6543ca9b4`，參數名他說照用）；lib 競態 ext_serve 兩次 bind（`721dd45ee`＋`56d1326d9`，審過，藍圖的等待已拿掉）。
-- 計畫：管家 `user-butler-1217`（`a56502c03`，七題加六名）；user 注意力領域 `user-attention-1217`（`562a6cdcc`＋`1cb055d0a`＋`04879f943`，審過；十六題。他的原話：「讓fable去規劃，關於使用者注意力、可理解力、空閒時間等等的資源分配，去做一個kernel (或ext)…以後其他人有事要找使用者，就得從這邊跑系統呼叫」「給使用者的東西，有一些標準：繁體中文、白話、只講結論、細節摺疊(另外弄檔案)、圖多(ascii？…)，這是成本評估的一環，系統呼叫那塊的格式錯誤應該算"非中文的話就格是錯誤"」「ascii art」）。
+- 短址＋exec-real：照推薦，模組名改 `aos_mnt.py`（「啊，應該是aos_mnt.py」）。`8c7057a29`。待施工：轉正第 12 批後先 exec-real 再短址。
+- 執事（英文 `butler`）＋attention：`cba9413fd`、`31ca3ae1d`（審過）。他的話：「簡體字算貴。圖太寬不行…2.目前先乙，以後我打算全部都算授權…在我的回信中現在先加上固定前綴後綴…3.me ls。4.可以…至少要用opus等級以上…5.先不併…叫他"執事"…注意力這塊，算成user kernel的擴充，叫attention…me afk, me bak…標準的正本我希望能脫離wf/。剩下都按照推薦」；名字 butler、`me back`/`bak` 都認、第 4 題丙要非常謹慎、標準通用的出廠、個人的放 aos-comp-wsl。新待裁 14 題他答「照推薦」，attention 狀態檔叫 `user-state`，執事可聘翻譯員、成本算寄信者。
+- link-sandbox：`4a98bcd96`、`d90579bb8`（審過）、`efb204236`（港口節點）。他的話：接整棵樹；「~/aos/peer/manjaro是一個節點…從github pull…依據內部的協議，把信轉送…--from ~/aos/peer/comp-wsl/root/repo-aos/alt…默認是走mnt normal…得另外弄一個規範」「出港時機…先用半小時一次…讓它本身就是一個eca」；WSL 與 Windows 算兩台，Windows 放 `C:/code/aos/peer`；「網頁這件事還沒影，所以先走這塊」；第 5 題授權跟執事同一套。
+- cost-llm：照推薦，但「root/llm_proxy那個agent就直接讓他加掛這個kernel」，「確定性先放著…可能是個更加遠大的計畫」。
 
-### 等他的（他說「我要慢慢看」）
+### 還在跑的 agent（compact 後收到通知照做）
 
-桌面 `aos-待裁/` 四頁：`cost-llm.html`（12 題）、`link-sandbox.html`（15 題）、`short-addr-exec-real.html`（9＋12 題；短址 9 其實 unmount 已裁「不卸」）、`user-butler-attention.html`（管家 7＋6 名、注意力 16 題；6b、6h 要他明說）。各頁 agent 抓到的計畫不一致處寫在頁內細節。他回了就照答案改計畫、commit。
+1. fable 改 cost-llm（交 `cost-decide.files/.msg`）→ commit、日索引、派 opus 審。
+2. fable 改執事＋attention（答新待裁、user-state、翻譯員、英文原則；交 `attn-decide.files/.msg`）→ commit、日索引、派 opus 審。
+3. opus 審 `efb204236`（港口節點）→ 不過就交回寫的 fable 改。
+4. 之後列給他：link-sandbox 新待裁十題加名字表（在 `link-sandbox-1217/12`），以及 1、2 新冒的題。
 
-### 換版（他選「等藍圖跑完再裝」，藍圖已完）
+### 換版（等他說「裝」）
 
-下一版含轉正第 11 批、手冊、unmount、ext-register 第 1 批、lib 修。**問他「裝」才做**：scratch 試裝、備份、裝；重起兩隻 alt（alt 自己最後或讓他做）；關開 comp-wsl、ops、model-entry-se、control_sender 的 eca 畫面；系統提示第三點擇時拿掉。家機換版前：pull 兩 repo、換 save.json、改 aos-private/argon 的 .exec／mail_notify／agent/llm、重開 eca 畫面、再掃。
+含轉正第 11 批、手冊、unmount、ext-register 第 1 批、lib 修。scratch 試裝、備份、裝；重起兩隻 alt（alt 自己最後或讓他做）；關開 comp-wsl、ops、model-entry-se、control_sender 的 eca 畫面；系統提示第三點擇時拿掉。家機換版前：pull 兩 repo、換 save.json、改 aos-private/argon 的 .exec／mail_notify／agent/llm、重開 eca 畫面、再掃。
 
 ### 記著沒做的
 
-ext-register 第 0 批（static.py、checkplugs.sh）沒寫、第 2 批起照計畫（審查建議：plug 與核心重名要在程式裡檢查；README 與 agent.py 檔頭第 6 批改）；p9ft.sh 路徑有空白報 did not mount；install/README.md 9.4 KB 超 4 KB；after-promote-fixes（human-llm --help、eca-sleep 連結、舊條號、steps/guard 檔頭）；aos help 少字、llm limit 沒程式；webchat s1 forget；ns 擋路；chores 以後可擔警報廣播。
+ext-register 第 0 批與第 2 批起；p9ft.sh 路徑有空白；install/README.md 超 4 KB；after-promote-fixes；aos help 少字、llm limit 沒程式；webchat s1 forget；ns 擋路；chores 警報廣播。
