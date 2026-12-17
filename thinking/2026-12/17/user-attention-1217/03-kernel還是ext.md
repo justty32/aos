@@ -1,93 +1,93 @@
-這份回答「做成 kernel 還是 ext」：四種做法各長怎樣、差在哪、推薦哪一種與理由、別人怎麼找到它、東西放在哪。
+這份回答「做成 kernel 還是 ext」：12-17 裁了做成 user kernel 的擴充 `attention`；下面是它長怎樣、當初四種做法差在哪、別人怎麼找到它、東西放在哪。
 
 # 03 kernel 還是 ext
 
 ← [入口](README.md)｜上一份 [02-資源與讀數](02-資源與讀數.md)｜下一份 [04-系統呼叫](04-系統呼叫.md)
 
-名字都是提案，還沒裁（[14](14-待裁.md)）。下面 `$U` 是你那個節點（`~/aos/run/root/kernel/procs/user`），新領域暫時寫 `user`。
+下面 `$U` 是你那個節點（`~/aos/run/root/kernel/procs/user`）。「擴充」就是規範裡節點帶上的一個領域（`ext add`）。
 
-## 先講結論
+## 裁了什麼
 
-**推薦做成一個領域（ext），由 user 那個節點帶上（`aos req $U ext add user`，跟 `ext add kernel` 同一級）；帶上之後，user 就是「管你這個資源的 kernel」。** user 現在只帶 `agent` 一個領域，還不是任何一種 kernel。 兩個詞不衝突：規範裡一隻 agent 帶上 `kernel` 領域就「也是 kernel」；這裡同理，帶上 `user` 領域就也是管你的那個 kernel。別人打的是 `aos req $U user ask …`，就是你說的「從這邊跑系統呼叫」。
+使用者 12-17：「注意力這塊，算成user kernel的擴充，叫attention。環境變數的話就是AOS_USER_KERNEL指向整個user。」
+
+- 做法：對跑著的 user 發 `aos req $U ext add attention`，跟 `ext add kernel` 同一級，不用停。
+- 別人打的是 `aos req "$AOS_USER_KERNEL" attention ask …`，就是你說的「從這邊跑系統呼叫」。
+- **user kernel 是整個節點；attention 是它底下的一個擴充。** 在不在的狀態是 user kernel 自己的，不在 attention 裡（[07](07-在不在.md)）。
 
 ```
 ~/aos/run/root                      root kernel
-└ kernel/procs/user                 你這一隻（human）
-   ├ agent/     信箱、擱著的題        （本來就有）
-   ├ kernel/    底下的管家            （管家計畫加的）
-   └ user/      排隊、帳、上限表、在不在   （這份加的；別人從這裡進）
+└ kernel/procs/user                 你這一隻（human）＝ user kernel；AOS_USER_KERNEL 指到這裡
+   ├ agent/       信箱、擱著的題          （本來就有）
+   ├ （在不在）   afk 還是 back            （user kernel 自己的，誰都讀得到）
+   ├ kernel/      底下的執事              （執事計畫加的）
+   └ attention/   排隊、帳、上限表、標準   （這份加的）
 ```
 
-## 四種做法
+user 現在只帶 `agent` 一個領域，還不是任何一種 kernel；執事計畫給它加 `kernel`，這份給它加 `attention`。
 
-| | 甲 領域，user 那一隻帶上（推薦） | 乙 另起一支獨立的 kernel 程式，放 user 底下 | 丙 把 user 換成一支新的 kernel 程式 | 丁 不寫程式，只掛 hook |
+## 當初的四種做法（紀錄）
+
+| | 甲 擴充，user 那一隻帶上（裁了這個） | 乙 另起一支獨立的 kernel 程式放 user 底下 | 丙 把 user 換成新的 kernel 程式 | 丁 不寫程式，只掛 hook |
 |---|---|---|---|---|
-| 別人打到哪 | `$U user ask` | `$U/kernel/procs/<名> user ask` | `$U user ask` | 照舊寄信 |
-| 你的信箱地址 | 不變 | 不變 | **會變**（kernel 沒有信箱，你那一隻要搬到底下） | 不變 |
-| 跟管家計畫 | 合（它推薦原地加掛） | 合 | 等於選它的乙案 | 合 |
-| 換上去要停嗎 | 不用，`ext add user` | 不用，`kernel exec` | 要，先刪現在的 user | 不用 |
-| 信、當面問這些舊路怎麼接 | 同一支程式裡，直接接 | 隔一層，靠 hook 與請求 | 隔一層 | 就是 hook |
-| 要動 agent 本體的程式嗎 | 一點點（登記一個 plug） | 不用 | 不用 | 不用 |
-| 它壞了會連累誰 | 你那一隻（信照收，交信的程式不靠它） | 只有它自己 | 整個 user | 沒有 |
-| 做得到排隊、上限、格式檢查嗎 | 能 | 能 | 能 | 很勉強：信沒有能擋的事件，hook 叫不到就放行 |
-| 退回今天 | `ext rm user` | `kernel rm` | 要搬信箱 | 拿掉 hook |
+| 別人打到哪 | `$U attention ask` | `$U/kernel/procs/<名> … ask` | `$U … ask` | 照舊寄信 |
+| 你的信箱地址 | 不變 | 不變 | **會變** | 不變 |
+| 換上去要停嗎 | 不用 | 不用 | 要，先刪現在的 user | 不用 |
+| 舊路怎麼接 | 同一支程式裡，直接接 | 隔一層 | 隔一層 | 就是 hook |
+| 它壞了會連累誰 | 你那一隻（信照收） | 只有它自己 | 整個 user | 沒有 |
+| 退回今天 | `ext rm attention` | `kernel rm` | 要搬信箱 | 拿掉 hook |
 
-## 為什麼推薦甲
+甲的理由：地址就是 user；跟執事計畫（user 原地加掛）不打架；跑著就能加、能拿掉；信箱與擱著的題都在同一隻身上，轉進隊伍不用隔著行程繞；eca、wca、kernel 都是節點那一級帶的領域，有先例（goal、compact 是 agent 底下的另一級）。
 
-1. **地址就是 user。** 你的話是「更新 user 這個 kernel」「從這邊跑系統呼叫」。甲與丙做得到，丙要搬信箱。
-2. **跟管家計畫不打架。** [user-butler-1217](../user-butler-1217/README.md) 推薦 user 原地加掛、信箱地址不動。甲只是同一隻再多帶一個領域。
-3. **跑著就能加、能拿掉。** `ext add user`、`ext rm user`，不停任何一隻。
-4. **舊路在同一支程式裡。** 信箱與擱著的題都在你那一隻身上；新領域要把它們收進同一條隊伍，不用隔著行程繞。
-5. **有先例。** eca（背後是一支 CLI）、wca（背後是網頁）、kernel 都是節點那一級帶的領域（`X ext add …`，規範 `agent/ext.md`）；goal、compact 那種是 agent 底下的擴充（`X agent ext add …`），是另一級。這個領域放前一級。你 12-09 說過背後是人的也算一種 eca：這次是同一種東西，背後是人，多一組管人的呼叫。
-
-甲的代價：程式要進 `lib/agent/`，得等 [ext-register-1217](../ext-register-1217/README.md) 的登記方式（plug）做完才好接；它出錯會連累你那一隻。所以驗法裡有一條：沒帶這個領域的 agent，65 個呼叫一行不差（[16](16-暫存樹驗法.md)）。
-
-乙比甲好的只有「壞了不連累」與「今天就能寫」。如果你想先看到東西，可以先用乙在暫存樹試排隊與上限的數字，定案再照甲做進去；只要別人不把路徑寫死（下一節），地址換了它們不用改。這條列在 [14](14-待裁.md) 第 1 題的選項裡。
+甲的代價：程式要進 `lib/agent/`，得等 [ext-register-1217](../ext-register-1217/README.md) 的登記方式（plug）做完；它出錯會連累你那一隻。所以驗法裡有一條：沒帶這個擴充的 agent，65 個呼叫一行不差（[16](16-暫存樹驗法.md)）。
 
 ## 為什麼不是「擋在人前面的一隻 llm kernel」
 
-規範的建議與 [cost-llm-1217/05](../cost-llm-1217/05-特殊kernel.md) 第三隻原本想的是：在你前面擋一隻 llm kernel，模型用 `human-llm`。這份沒照那樣做，理由是 llm 呼叫的形狀不夠：
-
-| 要的 | llm 呼叫有嗎 |
-|---|---|
-| 通知（不用回） | 沒有，每次呼叫都等一個答案 |
-| 選項、推薦、期限、急不急 | 沒有欄位 |
-| 撤回一題、看排到哪 | 沒有 |
-| 你在不在 | 沒有 |
-
-上限表、被擋回 5、判斷不問模型這幾條原樣沿用。以後要讓「人」當某隻 agent 的模型，可以在 llm kernel 的名單裡登記一個模型，後面接 `user ask`，兩邊疊得起來。
+規範的建議與 [cost-llm-1217/05](../cost-llm-1217/05-特殊kernel.md) 第三隻原本想的是在你前面擋一隻 llm kernel。沒照那樣做，因為 llm 呼叫的形狀不夠：沒有「不用回的通知」，沒有選項、推薦、期限、急不急的欄，不能撤回一題、看排到哪，也沒有你在不在。上限表、被擋回 5、判斷不問模型這幾條原樣沿用。以後要讓「人」當某隻 agent 的模型，可以在 llm kernel 的名單裡登記一個模型，後面接 `attention ask`。
 
 ## 別人怎麼找到它
 
-呼叫一律寫 `aos req "$AOS_USER_KERNEL" user ask …`（變數名是提案），不寫死路徑。**這個變數怎麼進到每一隻的環境，現在沒有現成的路**，是 [14](14-待裁.md) 第 15 題：
+呼叫一律寫 `aos req "$AOS_USER_KERNEL" attention ask …`，不寫死路徑。這個變數怎麼進到每一隻的環境，第 15 題裁了「先丁加甲」（照推薦）：
 
-| 做法 | 要動什麼 | 什麼時候生效 |
-|---|---|---|
-| 甲 起每一隻時各自帶：`kernel exec --env AOS_USER_KERNEL=…`（`AOS_LLM_KERNEL` 現在就是這樣給的） | 不改程式；起 agent 的人多打一個旗標 | 新起的馬上有；跑著的要重起那一隻 |
-| 乙 放進起 root kernel 的那個環境（你的殼設定 export 一行）。規範：kernel 環境裡有的，它起的都帶著 | 你的殼設定（你的檔） | 整棵停了再起之後 |
-| 丙 `aos-boot` 加一個旗標 | 改 `aos-boot`（[13](13-步驟與驗法.md) 的檔表有列） | 整棵停了再起之後 |
-| 丁 不用變數，手冊寫「`<根>/kernel/procs/user`」 | 手冊一頁 | 馬上 |
+| 做法 | 要動什麼 | 什麼時候生效 | 裁的 |
+|---|---|---|---|
+| 甲 起每一隻時各自帶：`kernel exec --env AOS_USER_KERNEL=…`（`AOS_LLM_KERNEL` 現在就是這樣給的） | 不改程式 | 新起的馬上有 | 做 |
+| 乙 你的殼設定 export 一行 | 你的檔 | 整棵停了再起之後 | 下次換版再看 |
+| 丙 `aos-boot` 加一個旗標 | 改 `aos-boot` | 整棵停了再起之後 | 下次換版再看 |
+| 丁 手冊寫位置「`<根>/kernel/procs/user`」 | 手冊一頁 | 馬上 | 做 |
 
-推薦：先丁加甲（不用重起整棵），下次換版本來就要整棵重起時再看要不要乙或丙。沒有殼的 agent（fsm、wca、管家）用兩支工具 `user_ask`、`user_notify`，工具自己照同一個順序找：先看變數，沒有就用手冊寫的那個位置。
+沒有殼的 agent（fsm、wca、執事）用兩支工具 `user_ask`、`user_notify`，工具自己照同一個順序找：先看變數，沒有就用手冊寫的那個位置。
 
 ## 東西放哪
 
-全部在 `$U/user/` 底下（規範：領域的東西放 `X/<領域>/`）。
+全部在 `$U/attention/` 底下（規範：領域的東西放 `X/<領域>/`）。
 
 | 檔 | 放什麼 | 誰寫 |
 |---|---|---|
-| `items/` | 排著的每一筆，一筆一個檔 | kernel |
-| `ledger/<日期>.jsonl` | 帳，一天一個檔，只有數字 | kernel |
-| `limits.json` | 上限表；正本同下一列 | 窗口從正本抄 |
-| `standard.json` | 給你的東西的標準：語言、字數、圖寬。正本在 repo，這裡是抄過來的一份（[14](14-待裁.md) 第 16 題） | 窗口從正本抄 |
-| `presence.json` | 在不在的最新讀數 | 量的那支程式 |
-| `conf.json` | 接線：管家的地址、幾個秒數 | 窗口照你的話改 |
-| `.sock` | 這個領域自己收請求的口 | kernel |
+| `items/` | 排著的每一筆，一筆一個檔 | attention |
+| `ledger/<日期>.jsonl` | 帳，一天一個檔，只有數字 | attention |
+| `limits.json` | 上限表：你個人的那一份（抄本） | 窗口從 `aos-comp-wsl` 抄 |
+| `standard.json` | 給你的東西的標準：你個人的那一份（抄本） | 窗口從 `aos-comp-wsl` 抄 |
+| `conf.json` | 接線：執事的地址、幾個秒數 | 窗口照你的話改 |
+| `.sock` | 這個擴充自己收請求的口 | attention |
 
-- 這些都在跑著的那一隻身上（`run/` 裡），不在 `$AOS_HOME`。標準與上限是「這位使用者的」，不是出廠的；別人裝的樹可以寫別的語言。`run/` 不進 git、家機也沒有，所以這兩個檔只是抄本，正本留在 repo。
-- 領域自己有一個 `.sock`，是為了以後關起來時能只露這一個夾（[10](10-擋繞路.md)）。
+- 在不在不放這裡：它是 user kernel 的，attention 沒帶上時照樣在（[07](07-在不在.md)）。
+- 擴充自己有一個 `.sock`，是為了以後關起來時能只露這一個夾（[10](10-先轉給attention.md)）。
 - 停了再起：隊伍、號碼、帳都接著用。
+
+## 標準與上限表放哪
+
+你 12-17：「標準的正本我希望能脫離wf/」，接著答：「通用的放出廠預設，只適用於我的一些個人設定就放aos-comp-wsl」。
+
+| 哪一份 | 在哪 | 放什麼 |
+|---|---|---|
+| 出廠預設 | repo 的 `proto9/lib/agent/attention/`，裝進 `$AOS_HOME` 同一處 | 通用的：圖寬與行數、標題欄數、一批多大、幾個秒數、全部只記的上限表。不指定語言 |
+| 你個人的正本 | `~/repo/aos-comp-wsl`（哪一格是 [18](18-裁決.md) 新待裁第 5 題） | 只適用於你的：要繁體中文、六成；一筆 500 字會擋；「不再說」的詞；窗口的額度 |
+| 活樹的抄本 | `$U/attention/standard.json`、`limits.json` | 窗口從你個人的正本抄過來 |
+
+- 怎麼疊（提案，同一題）：先讀出廠預設；活樹有 `standard.json` 就逐鍵蓋過去；有 `limits.json` 就整張換掉。
+- 換版只換出廠預設；你個人的那一份不受影響。
+- `wf/` 裡的 `user.md` 不動：它是寫給在這個 repo 做事的 agent 讀的白話，不是這裡的資料檔（新待裁第 6 題）。
 
 ## 規範要寫什麼
 
-照 `base/ext/as.md`，能被帶上的領域要答四件事：誰能帶（一隻 agent，在節點那一級，跟 kernel、eca、wca 並排；`X ext add user`，不是 `X agent ext add`）、加與拿掉時怎樣（拿掉後 `$U/user/` 留著，排著的不丟）、東西與請求在哪、停起時怎樣。新規範放 `agent/user/`，跟 `agent/eca/`、`agent/wca/` 並排；程式放 `lib/agent/user/`。
+照 `base/ext/as.md`，能被帶上的領域要答四件事：誰能帶（一隻 agent，在節點那一級，跟 kernel、eca、wca 並排；`X ext add attention`，不是 `X agent ext add`）、加與拿掉時怎樣（拿掉後 `$U/attention/` 留著，排著的不丟；轉信的 hook 跟著拿掉）、東西與請求在哪、停起時怎樣。新規範放 `agent/attention/`，跟 `agent/eca/`、`agent/wca/` 並排；程式放 `lib/agent/attention/`。
