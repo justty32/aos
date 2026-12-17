@@ -16,5 +16,5 @@
 | [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 llm preset：三條共用第一步是活樹起一隻 llm kernel（不改程式），之後補上限表與 preset 串；十二題待裁 |
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 指令規劃：獨立指令、不設預設掛點、叫法跟 aos-mount 一樣，底下用 fusermount3 -u；有人在裡面先不卸；aos-shutdown 不順便卸（跟 short-addr 對齊）；照 argon 審查改；八題待裁 |
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連與沙盒，加 WSL 與 Windows 本機互通：同台跨樹本來就通，建議先只過信、走另開私人 git repo；WSL↔Windows 只差 Windows 叫 WSL，用 C: 上的夾加指標檔補、等要用再做；沙盒重現兩個擋路並多查到一個；十四題待裁 |
-| [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：現在掛載路徑 exec 不通、req 通；推薦 X 落在掛載裡時先換成 @real 指的真路徑再做，mail send --to 與 kernel add 存前也換；跟 short-addr 共用 aosmnt.py；十二題待裁 |
+| [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑 exec 不通、req 通；推薦 X 落在掛載裡時先換成 @real 指的真路徑（含路徑中已有 @real 的一併消掉），real_of 放 _plan_exec，mail send --to 與 kernel add 存前也換；跟 short-addr 共用 aosmnt.py；照 argon 審查改；十二題待裁 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 的提案：擴充在自己模組寫常數 PART 登記，本體只在十二個固定點照表叫，不再寫死擴充名；圖算本體下一層、mail 自己登記 help、mail_gate 傳函式；七批施工；十四題待裁 |
