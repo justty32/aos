@@ -1,4 +1,4 @@
-這份是第 8 條「用不同的 llm」的做法：活樹起一隻真的 llm kernel，fsm 都經過它，真名只寫一處；四步、名字怎麼取、做完看得到什麼。
+這份是第 8 條「用不同的 llm」的做法：活樹要有一隻真的 llm kernel（12-17 裁了掛在 `llm-proxy` 上），fsm 都經過它，真名只寫一處；四步、名字怎麼取、做完看得到什麼。
 
 # 02 用不同的 llm（第 8 條）
 
@@ -8,9 +8,9 @@
 
 ## 結論
 
-先在活樹起一隻真的 llm kernel（下面叫 L），三隻 fsm 都改成經過它。proxy 上的真名只寫在 L 的名單一處。之後要換模型、加一家，只改那一個檔。
+活樹要有一隻真的 llm kernel（下面叫 L），三隻 fsm 都改成經過它。proxy 上的真名只寫在 L 的名單一處。之後要換模型、加一家，只改那一個檔。
 
-**現在的程式就做得到，這一步不用改程式。**
+**12-17 你裁了：L 不另起一隻，掛在 root 底下現有的 `llm-proxy` 上**（[09](09-裁決.md)）。名單、preset、流水帳、排隊的程式都有；「kernel 多帶一個 llm」這一塊還沒有，要先補規範與程式（[10](10-加掛.md)）。所以第 1 步的後半、第 3 步要等它。
 
 ## 為什麼走這條路
 
@@ -33,7 +33,7 @@
 
 ## 四步
 
-**1. 寫名單、起 L。** 名單是一個原始碼夾裡的 `llm/conf.json`。一個模型一項，例：
+**1. 寫名單、加掛。** 名單是範例夾 `proto9/example/llm-local/` 裡的 `llm/conf.json`（第 2 題）。一個模型一項，例：
 
 ```
 {"name": "sol", "about": "general work",
@@ -41,14 +41,20 @@
  "flags": ["effort", "max_tokens"], "efforts": ["low", "medium", "high", "xhigh"], "timeout": 600}
 ```
 
-再 `aos req <上面的 kernel> kernel exec --name <名字> <那個夾>`。名單放哪、L 叫什麼、掛哪，是待裁第 2、3 題。同時幾個在送（`"limit"`）先設成 fsm 的隻數。
-
-**2. 每個模型實際打一遍，記成一張表。** 一列一個模型：純文字一輪、叫工具一輪、有沒有回用量、每一檔思考程度有沒有用、收不收圖、最久等了幾秒。只把真的有用的旗標登記進名單。六到十個模型、每個約五次呼叫。6.2、6.3 那三組要你先重起 proxy。表放名單那個夾的小 README，寫日期。
-
-**3. 換 fsm 的 llm 行。** 窗口做，你在座的時候：
+名單現在就可以寫。上活樹是一個請求，等加掛的程式做好：
 
 ```
-aos req <sol> agent llm set $AOS_HOME/bin/aos req <L 的根基> llm call <preset> --from sol
+aos req ~/aos/run/root/kernel/procs/llm-proxy ext add llm
+```
+
+加掛的 L 從哪讀名單是新待裁第 3 題。同時幾個在送（`"limit"`）先設成 fsm 的隻數。
+
+**2. 每個模型實際打一遍，記成一張表。** 現在就可以做：在暫存樹用同一份名單起一隻 L，對真的 proxy 打，不碰活樹。一列一個模型：純文字一輪、叫工具一輪、有沒有回用量、每一檔思考程度有沒有用、收不收圖、最久等了幾秒。只把真的有用的旗標登記進名單。六到十個模型、每個約五次呼叫。6.2、6.3 那三組要你先重起 proxy。表放名單那個夾的小 README，寫日期。
+
+**3. 換 fsm 的 llm 行。** 加掛之後，窗口做，你在座的時候。L 的位址就是 `llm-proxy` 那個節點：
+
+```
+aos req <sol> agent llm set $AOS_HOME/bin/aos req /home/guanyu/aos/run/root/kernel/procs/llm-proxy llm call <preset> --from sol
 ```
 
 同一次把那隻的上限也調開，不然 agent 自己的預設 300 秒會先掐斷（`lib/agent/agenttimeout.py` 的 `llm_default`；只在名單裡給模型 600 秒沒有用）：
@@ -57,9 +63,9 @@ aos req <sol> agent llm set $AOS_HOME/bin/aos req <L 的根基> llm call <preset
 aos req <sol> agent llm timeout 600
 ```
 
-原始碼夾也寫一份 `agent/llm-timeout`（一行 `600`），之後從這個夾起的都帶。換完問一句、看 `L llm tokens` 多一行、`agent llm timeout` 印 600。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子，不用先改成 `openai-text` 再改一次。
+原始碼夾也寫一份 `agent/llm-timeout`（一行 `600`），之後從這個夾起的都帶。換完問一句、看 `L llm tokens` 多一行、`agent llm timeout` 印 600。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子；要只改一次，就讓那一行等加掛（[06](06-先後與驗法.md)）。
 
-**4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單可以同一份。
+**4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單同一份。家機的樹沒有 `llm-proxy` 這個節點，掛哪是新待裁第 4 題。
 
 ## 名字怎麼取
 
@@ -68,7 +74,7 @@ aos req <sol> agent llm timeout 600
 - **模型名字說是誰**：家族名，不帶版本。`sol` 現在指 6.1，6.2 打通了改名單一行，用的人不用動。
 - **preset 名字說拿來做什麼**：見 [03](03-preset.md)。
 
-第一批的模型名字（都是提案，待裁第 4 題）：
+第一批的模型名字（第 4 題裁了甲）：
 
 | L 的名字 | 指到 proxy 的 | 給誰用 |
 |---|---|---|
@@ -80,14 +86,15 @@ aos req <sol> agent llm timeout 600
 
 terra 不登記：`wf/workflows/common/user.md` 記著 11-14 定的「不走 codex、不用 terra」。
 
-**跟昨天寫的一句建議不合，要你知道**：`llm/kernel/impl.md`「取名的建議」寫「不寫廠牌、型號、版本」。`sol`、`astra` 是型號。我的理由：能力名留給出廠的 fsm（換後面的模型時它們不用改）；家族名是給「這次就是要這一家」的時候用，例如找不同廠牌的來外審。那句是建議不是規則，選了家族名的話把那句補成「要指名哪一家時可以用家族名」。
+**跟昨天寫的一句建議不合，要你知道**：`llm/kernel/impl.md`「取名的建議」寫「不寫廠牌、型號、版本」。`sol`、`astra` 是型號。我的理由：能力名留給出廠的 fsm（換後面的模型時它們不用改）；家族名是給「這次就是要這一家」的時候用，例如找不同廠牌的來外審。那句是建議不是規則。第 4 題裁了甲，所以那句要補成「要指名哪一家時可以用家族名」。
 
 ## 做完看得到什麼
 
 - `L llm models`：有哪些模型、各收不收圖。
 - `L llm queue`：現在誰在送、誰在排。
 - `L llm tokens`：今天每個模型、每個報的名字各幾次、in、out 多少。現在這個數字散在三隻身上，加不起來。
-- 換模型：改名單一行，重起 L。
+- 換模型：改名單一行，把 llm 拿掉再加回來（`ext rm llm`、`ext add llm`）；節點與底下的 alt 不用停。
+- 管 proxy 的那隻 agent 用自己的 `$AOS_KERNEL` 也看得到上面這幾樣（[10](10-加掛.md)）。
 
 第三樣就是第 7 條要的讀數。所以這一步是三條共用的第一步。
 
@@ -96,4 +103,5 @@ terra 不登記：`wf/workflows/common/user.md` 記著 11-14 定的「不走 cod
 - 不替 eca、wca 多墊一層：它們的模型在 CLI 與頁面那一邊。
 - 不寫新的直連程式：proxy 已經把五個來源轉成同一種格式，`"openai"` 那條路就夠。
 - 生圖那支與 `smart-and-can-draw-image`：歸 `llm-iface-3`。
-- 走 proxy 的 `claude-`、`anthropic-`、`openai-`、`deepseek-` 第一批不登記，原因與選項在待裁第 7 題。
+- 走 proxy 的 `claude-`、`anthropic-`、`openai-`、`deepseek-` 第一批不登記（第 7 題裁了甲），等上限表做好再開。
+- 不在 root 另起一隻 `llm-kernel`（第 3 題）。
