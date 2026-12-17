@@ -1,4 +1,4 @@
-This file contains main of the extension spec: the `ext` request with `ls`, `add`, `rm`; where the source folder specifies what is carried at the start; and where the instance records it once running.
+This file contains main of the extension spec: the `ext` request with `ls`, `add`, `rm`; how carrying differs from one more under it; where the source folder specifies what is carried at the start; and where the instance records it once running.
 
 # ext: main
 
@@ -12,6 +12,14 @@ Request, endpoint, exit code: see aos-spec/base/req; domain, meta, and the `"met
 
 - `X ext …`: which domains endpoint X itself carries; these domains are siblings of one another. Sibling domains are all managed by the `ext` of the level above them.
 - `X <domain> ext …`: which extensions that domain carries. Any domain that uses `ext` puts it after its own domain name in this way.
+
+## Carrying is not one more under it
+
+Carrying: X itself has one more domain or extension. The endpoint is still X alone, and requests still go to X.
+
+One more under it: a new proc is started. It has its own endpoint, and requests for it go to that endpoint. Example: a proc started by a kernel sits at `X/kernel/procs/<proc id>` (see "Instances are in X/kernel/procs" in aos-spec/proc/kernel).
+
+The words are kept apart: "carry" is used only for the first; "start" a proc and it "sits under" X are used only for the second.
 
 ## List: ls
 
