@@ -9,3 +9,4 @@
 | [wca-1217](wca-1217/README.md) | wca 的系統提示與工具規劃：跟 fsm 一樣十支、通用那份改三處加 wca 一段共 243 words；六題待裁 |
 | [promote-1217](promote-1217/README.md) | experiments 轉正的可執行計畫：134 支分 25 夾（對照表 moves.tsv）、十二批與每批的比對、65 個呼叫的整套驗法實跑過、活樹靠舊名連結照正規那一行換；十四題待裁 |
 | [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊規劃：照目的查，四層（對象 → req／exec／know → 動作字 → 一行、短段或指到規範），建議吸收 doc/agent.md 兩份地圖、放 doc/handbook/；入口與六條樣本用讀檔工具實打過；六題待裁 |
+| [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表；今天先走一遍抓到兩個卡點）與「使用者相關」六種可能的意思；十一題待裁 |
