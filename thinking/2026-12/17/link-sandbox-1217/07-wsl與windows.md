@@ -12,9 +12,9 @@
 
 - **路線**（第 13 題甲）：請求走 `127.0.0.1` 的指標檔，信走檔案信箱，照 win-proc、win-mail 現在的做法。缺的那一塊等點子第 13 條（Windows 上操控 Chrome）要用時再做。
 - **Windows 那側的夾放 `C:/code/aos/peer`**，不是原本提的 `C:\Users\…\aos\peer`。底下照這邊的樣子：`C:/code/aos/peer/comp-wsl/root/<從根算起的路徑>/`（WSL 看是 `/mnt/c/code/…`），指標檔 `.sock` 放那個夾，跟信同一個位址（已裁）。WSL 這邊那支程式叫 `win-peer`。
-- **算兩台**：Windows 本機叫 `comp-win`（已裁），位址從它自己的根算起（[09](09-位址與中轉.md)）。它現在沒有根，這條等它有根才用得上；那之前信照 win-mail。
-- **這兩題不因為「Windows 那側以後直接用網頁」的粗想法拿掉。** 使用者 12-17（公司）：「網頁這件事還沒影，所以先走這塊」。
-- `aosmail` 夾先不動（已裁，[13](13-新待裁的裁決.md)）。Windows 的根另有計畫：[win-root-1217](../win-root-1217/README.md)。
+- **算兩台**：Windows 本機叫 `comp-win`（已裁），位址從它自己的根算起（[09](09-位址與中轉.md)）。它的根怎麼來在 [win-root-1217](../win-root-1217/README.md)。
+- **這兩題不因為「Windows 以後直接用網頁」的粗想法拿掉。** 他說：「網頁這件事還沒影，所以先走這塊」。
+- **同一天稍後他改了信那一半**：「windows上的這三個信箱都先不要管，先刪掉，但原始碼留著。」Windows 的信箱刪掉、win-mail 停用、不做 `comp-win` 的港口（[win-root 08](../win-root-1217/08-裁決.md)）。下面講信的地方是刪之前的樣子；請求那一半不變。
 
 ## 結論
 
@@ -33,7 +33,7 @@
 | WSL → Windows | 跑程式：eca-agy 的 `--bin /mnt/c/…/agy.exe` | WSL 能直接跑 `.exe` |
 | Windows → WSL | 發請求 | **沒有**。win-proc 說明寫「要經過 `wsl.exe`，這次不做」；win-kernel 的 `add` 也不收 WSL 裡的 proc |
 
-Claude Desktop 接的是 win-mail 的 MCP：能收寄信，不會被信叫醒。Windows 那邊現在沒有 kernel 的根（`C:\Users\…\aos\run` 底下只有一個 `hello` 夾）。
+Claude Desktop 接的是 win-mail 的 MCP：能收寄信，不會被信叫醒。Windows 那邊寫的時候沒有 kernel 的根。
 
 ## 今天試的
 
@@ -72,14 +72,14 @@ Windows 那邊的 unix socket 是直接叫 winsock 試的。
 - 每一隻：聽 `127.0.0.1` 的一個埠、產生一次性的密碼、在 `C:` 那個夾寫好指標檔。連進來的先對密碼、回 `ok`，之後原樣接到真的 `.sock`。停的時候把指標檔拿掉。
 - 估 60 行，只用標準庫。放 `~/repo/aos-comp-wsl/win-peer/`，跟 win-mail 同一排（只有這台用得到）。
 - Windows 那邊不用改：`aos req <那個夾>` 就通；那個夾是磁碟上的資料夾、有 `.sock`，win-kernel 的 `add` 應該收得進去（沒試）。
-- 信門不接，信照 win-mail：WSL 沒開時 Windows 照樣寄得出去。
+- 信門不接。
 - 驗：照 win-proc「驗過的」那一串（`state`、大的二進位、同時幾十個、密碼不對的不理、對方停掉時說沒在跑）。
 
 沒選的：`wsl.exe`（第 13 題丙）；讓 WSL 的 proc 自己多開一個指標檔（要改規範與每支收請求的程式）。
 
 ## 風險
 
-1. **給了 `.sock` 就是把那一隻交給 Windows 上讀得到那個夾的所有程式**，跟 [03](03-相連-網路與風險.md) 講的一樣。交出 `.sock` 的只接要的那幾隻（這是發請求，不是信；信照第 4 題接整棵樹）。`C:/code/aos/peer` 不在使用者資料夾底下：`C:` 底下新建的夾，預設別的 Windows 帳號也讀得到，而指標檔裡有密碼。要做時先看那個夾的權限。
+1. **給了 `.sock` 就是把那一隻交給 Windows 上讀得到那個夾的所有程式**，跟 [03](03-相連-網路與風險.md) 講的一樣。交出 `.sock` 的只接要的那幾隻。`C:/code/aos/peer` 不在使用者資料夾底下：`C:` 底下新建的夾，預設別的 Windows 帳號也讀得到，而指標檔裡有密碼。要做時先看那個夾的權限。
 2. **只綁 `127.0.0.1`。** mirrored 網路下綁到全部位址，區網上的別台可能連得到。
 3. **靠 mirrored 網路。** 哪天 `.wslconfig` 改掉，WSL 連 Windows 的 `127.0.0.1` 就不通，現在已經通的那幾樣一起斷。
 4. **籠子裡的 Windows proc** 連不連得到這個埠沒試。win-proc 說明寫的是這台上的埠都還連得到，推的是可以。
