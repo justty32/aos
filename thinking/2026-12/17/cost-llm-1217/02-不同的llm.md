@@ -10,7 +10,7 @@
 
 活樹要有一隻真的 llm kernel（下面叫 L），三隻 fsm 都改成經過它。proxy 上的真名只寫在 L 的名單一處。之後要換模型、加一家，只改那一個檔。
 
-**12-17 你裁了：L 不另起一隻；`llm-proxy` 這個節點本身是 agent、管 `~/repo/llm_proxy`、同時是 L，底下的 alt 拿掉**（[09](09-裁決.md)、[10](10-加掛.md)）。名單、preset、流水帳、排隊的程式都有；「agent 多帶一個 llm」這一塊還沒有，要先補規範與程式（[11](11-帶上llm.md)）。所以第 1 步的後半、第 3 步要等它。
+**12-17 你裁了：L 不另起一隻；`llm-proxy` 這個節點本身是 agent、管 `~/repo/llm_proxy`、同時是 L，底下的 alt 拿掉**（[09](09-裁決.md)、[10](10-一個節點.md)）。名單、preset、流水帳、排隊的程式都有；「agent 多帶一個 llm」這一塊還沒有，要先補規範與程式（[11](11-帶上llm.md)）。所以第 1 步的後半、第 3 步要等它。
 
 ## 為什麼走這條路
 
@@ -41,7 +41,7 @@
  "flags": ["effort", "max_tokens"], "efforts": ["low", "medium", "high", "xhigh"], "timeout": 600}
 ```
 
-名單現在就可以寫。節點 12-17 已經換成一隻 agent（[10](10-加掛.md)）；等程式做好，再一個請求：
+名單現在就可以寫。節點 12-17 已經換成一隻 agent（[10](10-一個節點.md)）；等程式做好，再一個請求：
 
 ```
 aos req ~/aos/run/root/kernel/procs/llm-proxy ext add llm
@@ -94,7 +94,7 @@ terra 不登記：`wf/workflows/common/user.md` 記著 11-14 定的「不走 cod
 - `L llm queue`：現在誰在送、誰在排。
 - `L llm tokens`：今天每個模型、每個報的名字各幾次、in、out 多少。現在這個數字散在三隻身上，加不起來。
 - 換模型：改名單一行，把 llm 拿掉再加回來（`ext rm llm`、`ext add llm`）；節點自己不用停，它的對話不受影響。
-- 管 proxy 的那隻 agent 就是 L 自己，上面這幾樣它問自己就有（[10](10-加掛.md)）。
+- 管 proxy 的那隻 agent 就是 L 自己，上面這幾樣它問自己就有（[10](10-一個節點.md)）。
 
 第三樣就是第 7 條要的讀數。所以這一步是三條共用的第一步。
 

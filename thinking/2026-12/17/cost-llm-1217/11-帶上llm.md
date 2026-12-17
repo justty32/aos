@@ -2,15 +2,15 @@
 
 # 11 agent 帶上 llm 要補什麼
 
-← [入口](README.md)｜上一份 [10-加掛](10-加掛.md)
+← [入口](README.md)｜上一份 [10-一個節點](10-一個節點.md)
 
-你 12-17 定了 `llm-proxy` 本身是 agent 又是 llm kernel（[10](10-加掛.md)）。所以帶的那一邊是 agent。agent 加掛是走過的路：加掛 kernel 就是這樣做的（`lib/agent/agentext.py` 的 `TOP`、`on_add`、`kernel_take_on`，帶了什麼會記在節點上）。kernel 那一側帶別的領域沒有人做過，這次不做。
+你 12-17 定了 `llm-proxy` 本身是 agent 又是 llm kernel（[10](10-一個節點.md)）。所以帶的那一邊是 agent。agent 帶上別的領域是走過的路：帶上 kernel 就是這樣做的（`lib/agent/agentext.py` 的 `TOP`、`on_add`、`kernel_take_on`，帶了什麼會記在節點上）。kernel 那一側帶別的領域沒有人做過，這次不做。
 
 ## 現在卡在哪
 
 | # | 卡在哪 | 出處 |
 |---|---|---|
-| 1 | 規範：別人加得上的領域，要自己寫明被加掛時怎麼算；沒寫的不能當它加得上。kernel 寫了（`as-kernel`），llm kernel 沒寫 | `base/ext/as.md` |
+| 1 | 規範：別人帶得上的領域，要自己寫明被帶上時怎麼算；沒寫的不能當它帶得上。kernel 寫了（`as-kernel`），llm kernel 沒寫 | `base/ext/as.md` |
 | 2 | agent 的 `ext` 只認 kernel、eca、wca；`ext add llm` 現在回 1 | `lib/agent/agentext.py` 的 `TOP` |
 | 3 | `llm-kernel` 只能自己當一隻 proc：它要佔整個節點的 `.sock` | `lib/llm/kernel/llm-kernel` |
 | 4 | 名單從原始碼夾讀；出廠的 `src/eca-claude` 不能放真名 | `llm/kernel/impl.md`、`base/home` |

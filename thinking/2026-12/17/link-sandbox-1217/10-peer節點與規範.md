@@ -41,7 +41,7 @@
 | `… peer ls` | 那台有哪些位址、各小夾裡等著幾封 |
 | `… peer status` | 上次出港的時間與結果、連續失敗幾次、等著的總數 |
 
-為什麼不是領域（`aos req <節點> peer sync`）：現在掛不上。`proto9/lib/agent/agentext.py` 把節點那一級能加的寫死成 kernel、eca、wca。要做成領域得改 agent 的程式與規範；用 `aos exec`，aos 不用改。
+為什麼不是領域（`aos req <節點> peer sync`）：現在帶不上。`proto9/lib/agent/agentext.py` 把節點那一級能加的寫死成 kernel、eca、wca。要做成領域得改 agent 的程式與規範；用 `aos exec`，aos 不用改。
 
 用 `aos exec` 帶來的三件事：
 

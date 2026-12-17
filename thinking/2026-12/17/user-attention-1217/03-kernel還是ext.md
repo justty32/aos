@@ -36,7 +36,7 @@ user 現在只帶 `agent` 一個領域，還不是任何一種 kernel；執事�
 | 它壞了會連累誰 | 你那一隻（信照收） | 只有它自己 | 整個 user | 沒有 |
 | 退回今天 | `ext rm attention` | `kernel rm` | 要搬信箱 | 拿掉 hook |
 
-甲的理由：地址就是 user；跟執事計畫（user 原地加掛）不打架；跑著就能加、能拿掉；信箱與擱著的題都在同一隻身上，轉進隊伍不用隔著行程繞；eca、wca、kernel 都是節點那一級帶的領域，有先例（goal、compact 是 agent 底下的另一級）。
+甲的理由：地址就是 user；跟執事計畫（user 原地帶上 kernel）不打架；跑著就能加、能拿掉；信箱與擱著的題都在同一隻身上，轉進隊伍不用隔著行程繞；eca、wca、kernel 都是節點那一級帶的領域，有先例（goal、compact 是 agent 底下的另一級）。
 
 甲的代價：程式要進 `lib/agent/`，得等 [ext-register-1217](../ext-register-1217/README.md) 的登記方式（plug）做完；它出錯會連累你那一隻。所以驗法裡有一條：沒帶這個擴充的 agent，65 個呼叫一行不差（[16](16-暫存樹驗法.md)）。
 
