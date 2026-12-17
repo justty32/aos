@@ -12,8 +12,8 @@ p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（F
 
 ```sh
 P=~/repo/aos/proto9/tool/p9ft
-$P/p9ft.sh up                        # 掛 ~/aos/run/root 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
-cd ~/.aos/scratch/p9ft/mnt/normals   # 照 kernel 一層層往下逛
+$P/p9ft.sh up                        # 掛 ~/aos/run/root 到 ~/aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
+cd ~/aos/scratch/p9ft/mnt/normals   # 照 kernel 一層層往下逛
 $P/p9ft.sh status                    # up / down，殘留的掛載也會說
 $P/p9ft.sh down                      # 卸掉
 ```
@@ -28,10 +28,10 @@ $P/p9ft.sh down                      # 卸掉
 ## 規則當夾名（不用宣告，`ls` 不列）
 
 ```sh
-cd ~/.aos/scratch/p9ft/mnt/have=agent,eca             # 只留同時是 agent 和 eca 的
-cd ~/.aos/scratch/p9ft/mnt/nohave=kernel
-cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 逗號寫法，不用引號
-cd ~/.aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號，不然殼把它當成指令的結尾
+cd ~/aos/scratch/p9ft/mnt/have=agent,eca             # 只留同時是 agent 和 eca 的
+cd ~/aos/scratch/p9ft/mnt/nohave=kernel
+cd ~/aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 逗號寫法，不用引號
+cd ~/aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號，不然殼把它當成指令的結尾
 ```
 
 單一 `--view` 掛的，規則夾寫在掛載點最上層、前面加 `@-`：`cd MNT/@-have=agent`（同樣不列）。兩種寫法都留（第 354 段）。跟全域的 `--have`／`--nohave` 疊加。寫錯的、或同一個名字又要又不要的（`have=a,nohave=a`），就當不存在（No such file or directory）——跟選項 `--have a --nohave a` 被拒絕一致。
@@ -63,7 +63,7 @@ say(){ aos req . agent say "$*"; }
 ## 卡住或殘留時
 
 - `aos-mount` 掛的：`aos-unmount <掛載點>`；有殼站在裡面時它退 1、列出是誰，加 `--lazy` 才硬卸；殘留的斷掉掛載也卸得掉，順手清掉 `<掛載點>.ctl`。
-- `$P/p9ft.sh down` 卸不掉：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`；有殼站在裡面時加 `-z`。
+- `$P/p9ft.sh down` 卸不掉：`fusermount3 -u ~/aos/scratch/p9ft/mnt`；有殼站在裡面時加 `-z`。
 - p9ft 跟它的看門行程一起被砍（例如 `kill -9` 兩個都砍）會留下一個斷掉的掛載（Transport endpoint is not connected）。這時 `p9ft.sh status`、`p9ft.sh up`、`p9ft` 都會直接印要打的那行：`fusermount3 -u <掛載點>`；`p9ft.sh down` 也會把它拿掉。只砍 p9ft 本身的話，看門行程會自己卸。
 
 ## 檔案

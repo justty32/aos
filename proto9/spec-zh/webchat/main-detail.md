@@ -69,7 +69,7 @@ W webchat send --new -- -1 是負數
 W 自己的原因，例如：
 
 ```
-webchat /home/u/.aos/k/kernel/procs/3: unknown session "s9"
+webchat /home/u/aos/run/root/kernel/procs/3: unknown session "s9"
 ```
 
 ## webchat status

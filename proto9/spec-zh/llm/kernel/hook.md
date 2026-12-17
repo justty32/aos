@@ -70,7 +70,7 @@ hook 指的那支程式不見了、或跑不起來，照 aos規範/proc/hook 的
 例如：
 
 ```
-llm kernel /home/u/.aos/k/kernel/procs/2: blocked by before_call hook quota: alice used 200000 tokens today
+llm kernel /home/u/aos/run/root/kernel/procs/2: blocked by before_call hook quota: alice used 200000 tokens today
 ```
 
 ### L 的 hook 叫不起來

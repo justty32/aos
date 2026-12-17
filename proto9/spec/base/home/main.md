@@ -59,7 +59,7 @@ A name that several folders of one tree carry is not chosen among: the lookup fa
 
 ### No running things
 
-Running things (instances of running things, logs) do not go in `$AOS_HOME`; they go elsewhere, for example `~/.aos/`.
+Running things (instances of running things, logs) do not go in `$AOS_HOME`; they go elsewhere, for example `~/aos/run/`.
 
 ### Programs do not write into it
 

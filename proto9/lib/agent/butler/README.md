@@ -80,4 +80,4 @@ aos req $U agent hook new_mail add --name mail_copy -- $AOS_HOME/lib/agent/butle
 
 ## 怎麼試
 
-暫存樹（不碰活樹、不叫模型）：使用者、寄件人、頂替執事的一隻都用 `src/human`，翻譯員用一支假的 llm 頂替。12-17 試過的在 `~/.aos/scratch/butler-attn-1217/butler/` 的 `t1.sh`～`t10.sh`。
+暫存樹（不碰活樹、不叫模型）：使用者、寄件人、頂替執事的一隻都用 `src/human`，翻譯員用一支假的 llm 頂替。12-17 試過的在 `~/aos/scratch/butler-attn-1217/butler/` 的 `t1.sh`～`t10.sh`。

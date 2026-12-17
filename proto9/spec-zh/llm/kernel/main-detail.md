@@ -83,5 +83,5 @@ $AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model <名字>
 L 自己的原因，例如：
 
 ```
-llm kernel /home/u/.aos/k/kernel/procs/2: unknown preset "x"; presets: fast, strong
+llm kernel /home/u/aos/run/root/kernel/procs/2: unknown preset "x"; presets: fast, strong
 ```

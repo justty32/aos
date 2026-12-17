@@ -16,7 +16,7 @@
 **全部以 [`wf/HANDOFF.md`](../../HANDOFF.md) 最上面那條為準**（下班前交接：換版後依序要做的 4 件、等他回的、各線現況、今天學到的）；待辦在 [`wf/progress.json`](../../progress.json)。
 
 - 今天各線的夾都在 `thinking/2026-12/15/`（日索引 `README.md`）；wca 的紀錄在 `wf/ws/cmain/p9-wca-1214/` 23～34。
-- 只在公司這台的暫存：`~/.aos/scratch/home-ref-1215/step1.patch`（換版後交）、`eca-agy-1215/`（原始碼夾樣板與探針）、`experiments-tidy-1215/tidy.patch`（待審）。
+- 只在公司這台的暫存：`~/aos/scratch/home-ref-1215/step1.patch`（換版後交）、`eca-agy-1215/`（原始碼夾樣板與探針）、`experiments-tidy-1215/tidy.patch`（待審）。
 - 交件：`wf/tools/commit-request submit --line <線> --files … --msg-file … </dev/null`；檔名有中文時用 `git -c core.quotepath=false ls-files -m -o --exclude-standard -- <夾>` 取清單，zsh 用 `${=F}` 展開。
 - 續派同一隻子 agent 用 SendMessage（給 agentId），它保留脈絡。
 - 外面的模型：gpt astra 走本機 proxy（`chatgpt-gpt-astra-high` 就是思考 high）；Argon 用 Windows 側的 `agy`（WSL 可直接跑那個路徑，材料從 stdin 送）。

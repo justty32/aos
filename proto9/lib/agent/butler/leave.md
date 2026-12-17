@@ -19,4 +19,4 @@ aos req $B agent timer add --name leave-ask --every 30m -- '$AOS_HOME/lib/agent/
 
 ## 怎麼試
 
-暫存樹、假的港口程式（`<夾>/peer/.exec` 印一行 `sync …`）、`src/human` 頂替執事：12-17 試過的在 `~/.aos/scratch/butler-attn-1217/attn/t30.sh`。
+暫存樹、假的港口程式（`<夾>/peer/.exec` 印一行 `sync …`）、`src/human` 頂替執事：12-17 試過的在 `~/aos/scratch/butler-attn-1217/attn/t30.sh`。

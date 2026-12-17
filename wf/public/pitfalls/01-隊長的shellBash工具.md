@@ -21,7 +21,7 @@ eca 隊長用 Bash 工具（實際是 zsh）驅動暫存樹、派隊員時：
 
 ## Read／Glob／Edit 在工作區外被擋
 
-eca 的工作區不是 repo 根、必讀檔在工作區外時會撞到（常見的是要讀 `~/.aos/scratch/…` 暫存樹裡的檔）；Claude 子 agent 也一樣。家機的 agent 工作區是 repo 根 `~/repo/aos`（[wf/ws](../../ws/README.md)），讀 repo 裡的檔不撞這條。don't ask 模式下 Read、Glob 讀工作區外的檔被拒，Edit 又要求先 Read；子 agent 被擋後有的不回報、停在那裡（[claude子agent](../claude子agent.md)）。改用 Bash 的 `cat` 讀；要改檔用 python 寫同目錄暫存檔再改名；派子 agent 時任務書寫明「讀檔用 bash，不要用 Read 讀暫存樹」。
+eca 的工作區不是 repo 根、必讀檔在工作區外時會撞到（常見的是要讀 `~/aos/scratch/…` 暫存樹裡的檔）；Claude 子 agent 也一樣。家機的 agent 工作區是 repo 根 `~/repo/aos`（[wf/ws](../../ws/README.md)），讀 repo 裡的檔不撞這條。don't ask 模式下 Read、Glob 讀工作區外的檔被拒，Edit 又要求先 Read；子 agent 被擋後有的不回報、停在那裡（[claude子agent](../claude子agent.md)）。改用 Bash 的 `cat` 讀；要改檔用 python 寫同目錄暫存檔再改名；派子 agent 時任務書寫明「讀檔用 bash，不要用 Read 讀暫存樹」。
 
 ## `pgrep -af aos-daemon` 會多列幾行，不一定是多了 daemon
 
@@ -35,10 +35,10 @@ eca 的工作區不是 repo 根、必讀檔在工作區外時會撞到（常見�
 
 **目標名不用加 `_main`**：頂層 `proto8/cpp/Makefile` 的目標名就是執行檔名，`make aos-exec` 會連帶重編它要的庫、出執行檔。
 
-要注意的是**執行檔落在哪**：不給 `BINDIR` 時在 `cpp/build/bin/`，C++ 測試卻到 `proto8/bin/` 找，跑到的是舊的，看起來像改壞了。在暫存樹（`~/.aos/scratch/<線名-日期>/`，不放 `~/code`；使用者 11-15 裁「4.a」）改了 aos-exec、aos-loop、aos-llm 這類 C++、要再跑 `cpp/*/tests` 時：
+要注意的是**執行檔落在哪**：不給 `BINDIR` 時在 `cpp/build/bin/`，C++ 測試卻到 `proto8/bin/` 找，跑到的是舊的，看起來像改壞了。在暫存樹（`~/aos/scratch/<線名-日期>/`，不放 `~/code`；使用者 11-15 裁「4.a」）改了 aos-exec、aos-loop、aos-llm 這類 C++、要再跑 `cpp/*/tests` 時：
 
 ```
-cd ~/.aos/scratch/<線名-日期>/src/proto8
+cd ~/aos/scratch/<線名-日期>/src/proto8
 python3 install.py                       # 或只重編幾支：
 make -C cpp -j8 BINDIR=$PWD/bin aos-exec aos-loop aos-llm
 ls -la bin                               # 時間要是剛剛

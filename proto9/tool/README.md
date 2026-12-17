@@ -92,13 +92,13 @@ exit
 
 ```sh
 P=~/repo/aos/proto9/tool/p9ft
-$P/p9ft.sh up                        # 掛 ~/aos/run/root 到 ~/.aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
-cd ~/.aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 規則當夾名，逗號寫法不用引號
+$P/p9ft.sh up                        # 掛 ~/aos/run/root 到 ~/aos/scratch/p9ft/mnt；夾 normals（不篩）、agents（只留 agent）
+cd ~/aos/scratch/p9ft/mnt/have=agent,nohave=kernel   # 規則當夾名，逗號寫法不用引號
 cd @real                             # 節點夾裡：@real 過去就是真的本體（在那寫就是真的寫）；@state 是唯讀副本
 $P/p9ft.sh down
 ```
 
-卡住時：`fusermount3 -u ~/.aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。全部用法（選項、`view` 換頂層夾、快取、殘留的掛載）見 [`p9ft/README.md`](p9ft/README.md)。
+卡住時：`fusermount3 -u ~/aos/scratch/p9ft/mnt`（有殼站在裡面加 `-z`）。全部用法（選項、`view` 換頂層夾、快取、殘留的掛載）見 [`p9ft/README.md`](p9ft/README.md)。
 
 ## 12-09 第十五輪改的
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# scratch-sweep：列出 ~/.aos/scratch 第一層 N 天沒動、沒被點名、沒有行程在用的項目，照大小排；--apply 才刪（照 thinking/2026-12/17/chores-1217/08）。
+# scratch-sweep：列出 ~/aos/scratch 第一層 N 天沒動、沒被點名、沒有行程在用的項目，照大小排；--apply 才刪（照 thinking/2026-12/17/chores-1217/08）。
 """scratch-sweep [--days N] [--apply] [--mail-to ROOT] [--dir D] [--repo R]
 
 Kept (never listed): names mentioned in wf/HANDOFF.md, wf/progress.json or wf/ws/;
@@ -214,7 +214,7 @@ def main():
     ap.add_argument("--days", type=float, default=7, help="untouched for more than N days (default 7)")
     ap.add_argument("--apply", action="store_true", help="delete the listed items")
     ap.add_argument("--mail-to", metavar="ROOT", help="also mail the report to this agent root")
-    ap.add_argument("--dir", default=os.path.expanduser("~/.aos/scratch"), help="scratch folder (default ~/.aos/scratch)")
+    ap.add_argument("--dir", default=os.path.expanduser("~/aos/scratch"), help="scratch folder (default ~/aos/scratch)")
     ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)), help="repo to read the mentions from (default: this repo)")
     a = ap.parse_args()
     if a.mail_to:
@@ -226,8 +226,8 @@ def main():
     if not os.path.isdir(d):
         print(f"scratch-sweep: no such folder: {d}", file=sys.stderr)
         return 2
-    if a.apply:   # 只准刪 ~/.aos/scratch 或它底下的夾
-        top = os.path.realpath(os.path.expanduser("~/.aos/scratch"))
+    if a.apply:   # 只准刪 ~/aos/scratch 或它底下的夾
+        top = os.path.realpath(os.path.expanduser("~/aos/scratch"))
         if d != top and not d.startswith(top + "/"):
             print(f"scratch-sweep: --apply only works on {top} or a folder under it, not {d}", file=sys.stderr)
             return 2

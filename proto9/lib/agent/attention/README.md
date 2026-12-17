@@ -48,4 +48,4 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 
 ## 怎麼試
 
-暫存樹（不碰活樹、不叫模型），12-17 試過的腳本在 `~/.aos/scratch/butler-attn-1217/attn/`：`up.sh` 起樹，`t7.sh`～`t21e.sh` 照計畫 16 的二十一件逐件跑，`walk.sh` 是「沒帶這個擴充的 agent 一行不差」的 65 個呼叫。
+暫存樹（不碰活樹、不叫模型），12-17 試過的腳本在 `~/aos/scratch/butler-attn-1217/attn/`：`up.sh` 起樹，`t7.sh`～`t21e.sh` 照計畫 16 的二十一件逐件跑，`walk.sh` 是「沒帶這個擴充的 agent 一行不差」的 65 個呼叫。

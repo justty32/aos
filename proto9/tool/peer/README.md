@@ -46,7 +46,7 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 - 模型：`claude --model haiku --fresh`（每次醒來一段新對話）。工具只有四支 aos 的（`mail_ls`、`mail_send`、`mail_show`、`now`）與殼。
 - **殼只准跑六種指令**，一條一條寫在它的 llm 那一行（`--tools Bash --allowedTools "Bash(<aos> exec <位址>/peer status)" …`）：
   `status`、`ls`、`sync`、`go`、`hold`、`hold <字…>`。別的指令、接在一起的、轉向、`$( )`、前面加變數，CLI 都會擋。
-  12-17 用 Claude Code 2.1.351 試過四十種寫法（紀錄在 `~/.aos/scratch/peer-live-1217/t/`）：該擋的都擋了。擋的是 CLI 的權限檢查，
+  12-17 用 Claude Code 2.1.351 試過四十種寫法（紀錄在 `~/aos/scratch/peer-live-1217/t/`）：該擋的都擋了。擋的是 CLI 的權限檢查，
   CLI 換版後要再試一次。
 - `eca-peer/agent/llm` 只有前半（沒有准的指令）；`peer-setup` 照港口的位址補上六條。所以只有 `peer-setup` 架出來的港口，殼才打得出指令。
 - 提示在 `eca-peer/agent/system.md`，`{MACHINE}`、`{ADDR}`、`{AOS}`、`{WINDOW}` 由 `peer-setup` 填。

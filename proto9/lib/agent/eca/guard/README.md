@@ -16,7 +16,7 @@ eca 畫面的護欄：Claude Code 的 PreToolUse hook，在 Bash 指令跑之前
 ## 這夾自己的做法
 
 - **三條規矩**（只判 Bash，別的工具與事件一律放行、不記）：`no-destroy-outside-scratch`（`rm -r`、`find -delete`、`git reset --hard`、`git clean -f` 之類的，目標在暫存夾外）、`no-heredoc-into-repo`（`cat`／`echo`／`printf`／`tee` 等把內容寫進 repo 的檔，該用 Write 工具）、`no-bare-ls`（裸的 `ls` 在 `$( )`、管線左邊等處；單獨一條只記 note）。
-- **暫存夾與 repo**：預設暫存夾 `~/.aos/scratch/`、`/tmp/`、`$TMPDIR/`，repo 是 `~/repo/` 底下；`X/eca/guard/conf.json` 寫 `{"scratch": […], "repos": […]}` 就換掉那張清單（讀不懂用預設，log 那行多 `conf_error`）。
+- **暫存夾與 repo**：預設暫存夾 `~/aos/scratch/`、`/tmp/`、`$TMPDIR/`，repo 是 `~/repo/` 底下；`X/eca/guard/conf.json` 寫 `{"scratch": […], "repos": […]}` 就換掉那張清單（讀不懂用預設，log 那行多 `conf_error`）。
 - **mode**：`--mode` 優先，否則 `X/eca/guard/mode` 的第一個字；沒這檔、不是一般檔、或不是這三個字都是 `off`。`off` 什麼都不做；`log` 照判不擋，判到的（deny、unsure、note）寫一行進 `X/eca/guard/log.jsonl`（指令只留前 512 字、先遮金鑰；過 8 MiB 改名 `log.1.jsonl`）；`block` 一樣記，deny 照 `DENY_STYLE`（預設 `json`：stdout 印 `permissionDecision: deny` 與給模型的一句英文、退 0）擋下。改 mode 檔下一次 Bash 就生效；settings 是開畫面時寫的。
 - **unsure 現在一律放行**（記一行）。
 - **自己壞了就放行**：輸入讀不懂、太大（stdin 過 8 MiB）、任何例外、超過 1.8 秒，都退 0、記一行 `verdict: "error"`。讀資料夾的那段沒在動時，規矩一、二判 unsure，理由 `folder tracking not active`。

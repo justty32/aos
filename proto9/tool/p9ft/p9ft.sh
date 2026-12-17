@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # p9ft.sh: starts and stops the p9ft mount in the background (pid and log next to the mount point) -- up [p9ft options], down, status; view / unview change its top folders while it is mounted.
 # usage: p9ft.sh up [--root K] [--have A,B] [--nohave Q,K] [--view P1,P2=X] [--cache S]   (p9ft options, passed on;
-#          mounts on $P9FT_MNT, default ~/.aos/scratch/p9ft/mnt; pid in MNT.pid, log in MNT.log, control socket MNT.ctl)
+#          mounts on $P9FT_MNT, default ~/aos/scratch/p9ft/mnt; pid in MNT.pid, log in MNT.log, control socket MNT.ctl)
 #        p9ft.sh down | status | view [NAME[=IFACE],..] | unview NAME,..   (view / unview change top folders while mounted; one --view: no top folders, added ones are @-NAME)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-MNT=${P9FT_MNT:-$HOME/.aos/scratch/p9ft/mnt}
+MNT=${P9FT_MNT:-$HOME/aos/scratch/p9ft/mnt}
 case $MNT in /*) ;; *) MNT=$PWD/$MNT ;; esac
 MNT=${MNT%/}
 PIDF=$MNT.pid LOGF=$MNT.log

@@ -69,7 +69,7 @@ After 6, continue with `--new` to open another conversation. The page does not c
 An example of W's own reason:
 
 ```
-webchat /home/u/.aos/k/kernel/procs/3: unknown session "s9"
+webchat /home/u/aos/run/root/kernel/procs/3: unknown session "s9"
 ```
 
 ## webchat status

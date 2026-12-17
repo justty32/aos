@@ -83,5 +83,5 @@ Reasons for 2:
 An example of L's own reason:
 
 ```
-llm kernel /home/u/.aos/k/kernel/procs/2: unknown preset "x"; presets: fast, strong
+llm kernel /home/u/aos/run/root/kernel/procs/2: unknown preset "x"; presets: fast, strong
 ```

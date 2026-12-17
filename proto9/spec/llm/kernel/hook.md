@@ -70,7 +70,7 @@ For `"args"` keys, remove the flag's leading `--` and replace internal `-` with 
 For example:
 
 ```
-llm kernel /home/u/.aos/k/kernel/procs/2: blocked by before_call hook quota: alice used 200000 tokens today
+llm kernel /home/u/aos/run/root/kernel/procs/2: blocked by before_call hook quota: alice used 200000 tokens today
 ```
 
 ### When L's hook cannot be called
