@@ -49,7 +49,7 @@ agent=$(printf '%s\n' "$line" | sed -n 1p)
 from=$(printf '%s\n' "$line" | sed -n 2p)
 [ -n "$agent" ] || exit 0
 E=$(dirname "$(dirname "$(realpath "$0")")")
-AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+AOS=$E/../base/cmd/aos; [ -x "$AOS" ] || AOS=$E/../../lib/base/cmd/aos
 text=$(printf '%s\n' "$line" | sed 1,2d)
 printf '%s\n' "$text" | "$AOS" req "$agent" agent say --from "$from"; rc=$?
 # a sender's root say does not take (exit 2: a usage error, nothing said): say it --from the agent itself, as before 0.5.0

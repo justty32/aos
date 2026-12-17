@@ -6,7 +6,7 @@
 # source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
-# (from proto9/aos, in lib/aos/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
+# (in lib/proc/kernel/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # Of the prototype's defs/ only human and kernel go to src/ (alice stays an example of the prototype).
 # Old names: each row of install/old-names.tsv (the moved programs, "old TAB new", both under lib/) becomes a relative
 # link lib/<old> -> lib/<new>, so a path written before the move still runs the program. bin/ links to each command by
@@ -85,8 +85,9 @@ if [ -d "$AOSD" ]; then
     || die "copy aos failed"
 fi
 
-# lib/p9ft: the p9ft that aos-mount runs (proto9/tool/p9ft: the program and its modules; not p9ft.sh, not README.md).
-cp "$TP/p9ft/p9ft" "$TP"/p9ft/*.py "$D/lib/p9ft/" && chmod 755 "$D/lib/p9ft/p9ft" || die "copy p9ft failed"
+# lib/p9ft: aos-mount and the p9ft it runs (proto9/tool/p9ft: the programs and the modules; not p9ft.sh, not README.md).
+cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP"/p9ft/*.py "$D/lib/p9ft/" && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" \
+  || die "copy p9ft failed"
 
 # tool/demo: the prototype's example tools (one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools failed"

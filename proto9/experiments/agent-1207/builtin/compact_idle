@@ -10,7 +10,7 @@ except Exception:
     pass')
 [ -n "$X" ] || exit 0
 E=$(dirname "$(dirname "$(realpath "$0")")")
-AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+AOS=$E/../base/cmd/aos; [ -x "$AOS" ] || AOS=$E/../../lib/base/cmd/aos
 IDLE=$(head -n 1 "$X/agent/compact_idle" 2>/dev/null); [ -n "$IDLE" ] || IDLE=1h
 "$AOS" req "$X" agent timer rm compact-idle </dev/null >/dev/null 2>&1
 exec "$AOS" req "$X" agent timer add --name compact-idle --after "$IDLE" -t 600 -- "$AOS" req "$X" agent compact </dev/null >/dev/null

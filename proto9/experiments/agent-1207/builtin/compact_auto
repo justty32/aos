@@ -26,7 +26,7 @@ if n > line:
     print(a, "big" if 2 * n > 3 * line else "")')
 [ -n "$1" ] || exit 0
 E=$(dirname "$(dirname "$(realpath "$0")")")
-AOS=$E/../aos/aos; [ -x "$AOS" ] || AOS=$E/../../aos/aos
+AOS=$E/../base/cmd/aos; [ -x "$AOS" ] || AOS=$E/../../lib/base/cmd/aos
 B=$E/../base; [ -f "$B/aospath.py" ] || B=$E/../../lib/base     # the modules: base/aospath.py puts them on sys.path
 # an eca carrying claude with its compact item: the CLI decides when to compact (claude compact.md "Automatic compacting is the CLI's")
 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import aospath, ecaclaude as C

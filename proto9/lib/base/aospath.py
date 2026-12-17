@@ -1,7 +1,7 @@
 # aospath.py: the one place that knows where aos's programs and modules are (DIRS, PROGS, prog()); puts the module folders on sys.path; imports nothing of ours.
 # It is LIB/base/aospath.py: LIB is proto9/lib in the repo, $AOS_HOME/lib installed, its folders named as the spec's
-# domains; laid out the same in both but for two folders that are still where they were: the prototype (repo
-# proto9/experiments/agent-1207, installed lib/agent-1207) and the aos command (repo proto9/aos, installed lib/aos).
+# domains; laid out the same in both but for one folder that is still where it was: the prototype (repo
+# proto9/experiments/agent-1207, installed lib/agent-1207).
 # An entry finds it by going up from its own real path to the folder holding base/aospath.py, puts that base/ on
 # sys.path and imports it. Moving a file is changing its row here (thinking/2026-12/17/promote-1217).
 import os, sys
@@ -9,16 +9,15 @@ import os, sys
 LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 _TOP = os.path.dirname(LIB)                     # proto9 in the repo, $AOS_HOME installed
 REPO = os.path.isdir(os.path.join(_TOP, 'experiments'))
-_OLD = {'agent-1207': os.path.join(_TOP, 'experiments', 'agent-1207') if REPO else os.path.join(LIB, 'agent-1207'),
-        'aos': os.path.join(_TOP, 'aos') if REPO else os.path.join(LIB, 'aos')}
+_OLD = {'agent-1207': os.path.join(_TOP, 'experiments', 'agent-1207') if REPO else os.path.join(LIB, 'agent-1207')}
 
 # the folders of modules, bottom up; they go first on sys.path, in this order (a module is found where it is, not
 # through an old name's link: install/old-names.tsv)
-DIRS = ('base', 'base/req', 'base/ext', 'agent-1207', 'aos')
+DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/iface', 'agent-1207')
 
 # a program a module runs or writes down -> the folder it is in
 PROGS = {
-    'aos': 'aos',
+    'aos': 'base/cmd',
     'timerproc': 'agent-1207',
     'mail-exec': 'agent-1207',
     'goal_remind': 'agent-1207/builtin',
@@ -61,5 +60,5 @@ def roots():
 _ds = [where(_d) for _d in DIRS]
 sys.path[:] = _ds + [_p for _p in sys.path if _p not in _ds]
 
-AOS_DIR = where('aos')
+AOS_DIR = where('base/cmd')
 AOS_BIN = prog('aos')
