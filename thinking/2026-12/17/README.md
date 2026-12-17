@@ -8,7 +8,7 @@
 |---|---|
 | [wca-1217](wca-1217/README.md) | wca 的系統提示與工具規劃：跟 fsm 一樣十支、通用那份改三處加 wca 一段共 243 words；六題待裁 |
 | [promote-1217](promote-1217/README.md) | experiments 轉正的可執行計畫：134 支分 25 夾（對照表 moves.tsv）、十二批與每批的比對、65 個呼叫的整套驗法實跑過、活樹靠舊名連結照正規那一行換；十四題待裁 |
-| [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊規劃：照目的查，四層（對象 → req／exec／know → 動作字 → 一行、短段或指到規範），建議吸收 doc/agent.md 兩份地圖、放 doc/handbook/；入口與六條樣本用讀檔工具實打過；六題待裁 |
+| [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊規劃：四層（對象 → what／req／exec／works → 標題 → 答案），每條落在規範的指標上，建議吸收 doc/agent.md 兩份地圖、放 doc/handbook/；英文正本、中文只做審閱譯本（已裁）；樣本用讀檔工具實打過；八題待裁 |
 | [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表；今天先走一遍抓到兩個卡點）與「使用者相關」六種可能的意思；十一題待裁 |
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事的計畫：零件都有但沒有常設的鐘；先小試三支不用模型的腳本（推、早上那一頁、收工清單）加一隻掛鐘的 agent；八題待裁 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化：長路徑都是信的 from 欄、只給人與模型看；存的不動只換印的，有掛載且對得上才印 ~/aos/mnt 路徑，否則照舊；aos-boot 加可選 --mnt；九題待裁 |
