@@ -29,8 +29,14 @@
 - 重啟過（kill＋start）：argon、chores、comp-wsl、sol、sol2、guanyu 底下 6 隻、webchats-maigpt；llm-proxy 等 18:40 額度。alt 與 repo-aos kernel、root 沒重啟（跑舊程式）。
 - 港口：`peer-manjaro`（root 底下，`~/.claude-alt`，peer-clock 每 30 分）；舊的改名 `peer-manjaro-old-1217` 停著留底，刪要他說。`aos-hub` 私人 repo 已開，第一封測試信（alt → 家機 repo-aos/main）在 hub 上。家機清單在 link-sandbox-1217/15-上線.md。
 
+### 17:00 之後（推完之後才發生，已 commit 未 push）
+
+- **他：「~/.aos刪掉。相關的東西放入~/aos/scratch。以後不要再有~/.aos」**。已做：`~/.aos/scratch` 整個搬到 `~/aos/scratch`（377 項，內容沒動）、`~/.aos` 刪。**本檔與舊交接裡的 `~/.aos/scratch/…` 一律讀成 `~/aos/scratch/…`**。repo 裡約 100 檔還寫 `~/.aos`（guard 的 SCRATCH 預設、wf/tools/hand-in、scratch-sweep、wf 規矩 user.md／rules-card、規範 base/home 與 cost、tool README、.gitignore）：明天派 fable 全改，規矩文字先給他看；thinking/ 與 proto8 是歷史不動。
+- 他 17:20 關機。換版沒全好：alt、repo-aos kernel、root 跑舊程式，llm-proxy 沒重啟——明早 aos-boot 後都是新的；開機後先確認全部起來。
+
 ### 明天
 
+0. 開機後確認全部節點起來（新程式）；派 fable 改 `~/.aos` 的引用。
 1. 重裝補 `e4efa81f2`（leave_set、下班前出港；執事照新原始碼夾重起、掛 leave-ask 的 timer），先改實例舊路徑。
 2. argon 在審：24a8e48b2、8cbdbda22+82e4a10f4、79566fe26+530eda091（+3116a931d）、65ca9fbef+e4efa81f2；收到照審查派修。
 3. comp-wsl 在做 Windows：先從 WSL 裝到 `C:\code\aos\home`（C:/code 當 ~/），再寫 Windows 上 git clone 後在 PowerShell 跑的 install。他要設 `AOS_HOME=C:\code\aos\home`、PATH 加 `...\home\bin`。舊 `C:\Users\WG-Guanyu\aos\` 刪要他說。
