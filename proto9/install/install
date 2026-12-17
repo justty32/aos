@@ -1,13 +1,13 @@
 #!/bin/bash
-# install: copies proto9/lib (when there) and what of the agent-1207 prototype (proto9/experiments/agent-1207) is not
-# moved there yet into a new $AOS_HOME laid out as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
+# install: copies the programs (proto9/lib) and the shipped source folders (proto9/src) into a new $AOS_HOME laid out
+# as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, the fsm
 # source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
-# Of the prototype's defs/ only human and kernel go to src/ (alice stays an example of the prototype).
+# proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
 # Old names: each row of install/old-names.tsv (the moved programs, "old TAB new", both under lib/) becomes a relative
 # link lib/<old> -> lib/<new>, so a path written before the move still runs the program. bin/ links to each command by
 # its name, wherever under lib/ the one file of that name is.
@@ -24,12 +24,12 @@
 set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
-P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
 TP=$REPO/proto9/tool                         # the base tool pack
 AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
 IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, doc/agent-tree.md, old-names.tsv
 LIBD=$REPO/proto9/lib                        # the programs moved out of the prototype, laid out as the spec's domains
-LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
+SRC=$REPO/proto9/src                         # the shipped source folders
+EX=$REPO/proto9/example                      # the examples: only their tools are installed (tool/demo/)
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
 case "${1:-}" in -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
@@ -51,7 +51,7 @@ fi
 mkdir -p "$D" || die "cannot make $D"
 D=$(cd "$D" && pwd) || die "cannot enter $D"
 case "$D" in *[[:space:]]*) die "$D has white space in it; AOS_HOME cannot (home.md rule 1)" 2;; esac
-[ -d "$P" ] || die "the prototype is not at $P"
+[ -d "$LIBD" ] && [ -d "$SRC" ] || die "proto9/lib or proto9/src is not there"
 # where the files come from (doc/installed-from): the commit given, else this repo's HEAD when it is a git checkout of
 # its own (not a folder inside some other repo), and whether proto9 has changes not committed (untracked files too)
 if [ -n "$COMMIT" ]; then DIRTY=no
@@ -60,24 +60,12 @@ elif command -v git >/dev/null 2>&1 && [ "$(git -C "$REPO" rev-parse --show-topl
   if [ -n "$(git -C "$REPO" status --porcelain -- proto9 2>/dev/null)" ]; then DIRTY=yes; else DIRTY=no; fi
 else COMMIT=unknown; DIRTY=unknown; fi
 
-L=$D/lib/$LIBNAME
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$L" "$D/lib/aos" "$D/lib/p9ft" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/aos" "$D/lib/p9ft" || die "mkdir failed"
 
 # lib/: proto9/lib as it is (no __pycache__), when there.
 if [ -d "$LIBD" ]; then
   cp -a "$LIBD/." "$D/lib/" && find "$D/lib" -name __pycache__ -prune -exec rm -rf {} + || die "copy proto9/lib failed"
 fi
-
-# lib/agent-1207: what is still in the prototype: the programs and the Python modules, plus builtin/ and llm/ (found by
-# their place next to the programs). Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs,
-# the last outputs, __pycache__.
-for f in "$P"/*; do
-  b=$(basename "$f")
-  case "$b" in
-    defs|tools|tests|docs|__pycache__|run.sh|run-webchat.sh|real.sh|eca.sh|out.txt|real-out.txt|eca-out.txt|README.md) continue;;
-  esac
-  cp -a "$f" "$L/" || die "copy $b failed"
-done
 
 # lib/aos: the aos command (proto9/aos, while it is there) without its tests.
 if [ -d "$AOSD" ]; then
@@ -89,8 +77,8 @@ fi
 cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP"/p9ft/*.py "$D/lib/p9ft/" && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" \
   || die "copy p9ft failed"
 
-# tool/demo: the prototype's example tools (one pack); file tools stay files, folder tools stay folders.
-mkdir -p "$D/tool/demo" && cp -a "$P/tools/." "$D/tool/demo/" || die "copy tools failed"
+# tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
+mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
 
 # tool/base + lib/aostool: the base tool pack (proto9/tool/README.md: each tool finds lib/aostool/ above it).
 mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
@@ -112,109 +100,17 @@ if [ -f "$IN/old-names.tsv" ]; then
   done < "$IN/old-names.tsv"
 fi
 
-# src/<name>: the source folders of defs/ that ship (human, kernel; alice is the prototype's example). Links into the prototype are made again as relative links to the same
-# file in this tree (tools/ -> tool/demo/, the rest -> lib/agent-1207/); a relative llm path in agent/llm likewise.
-map() {   # map <absolute path inside the prototype> -> the same thing in $D
-  case "$1" in
-    "$P"/tools/*) echo "$D/tool/demo/${1#"$P"/tools/}";;
-    "$P"/defs/*) echo "$D/src/${1#"$P"/defs/}";;
-    "$P"/*) echo "$L/${1#"$P"/}";;
-    *) echo "$1";;
-  esac
-}
-for n in human kernel; do
-  cp -a "$P/defs/$n" "$D/src/$n" || die "copy defs/$n failed"
-  while IFS= read -r -d '' ln; do
-    rel=${ln#"$D/src/$n"}
-    orig=$P/defs/$n$rel
-    tgt=$(realpath -m "$(dirname "$orig")/$(readlink "$orig")")
-    new=$(map "$tgt")
-    rm -f "$ln" && ln -s "$(realpath -m --relative-to="$(dirname "$ln")" "$new")" "$ln" || die "relink $ln failed"
-  done < <(find "$D/src/$n" -type l -print0)
-  lf=$D/src/$n/agent/llm
-  if [ -f "$lf" ] && [ ! -L "$lf" ]; then
-    read -r first rest < "$lf"
-    case "$first" in
-      ''|/*) ;;
-      *) tgt=$(realpath -m "$P/defs/$n/agent/$first"); new=$(map "$tgt")
-         nl=$(realpath -m --relative-to="$D/src/$n/agent" "$new")
-         printf '%s%s\n' "$nl" "${rest:+ $rest}" > "$lf" || die "rewrite $lf failed";;
-    esac
-  fi
-done
-
-# src/llm: a source folder for the llm kernel (llm-kernel.md: S/.exec -> llm-kernel, S/llm/conf.json). As shipped it
-# lists one example model, the fake model of the prototype, and no key (home.md rule 13): put your own models and key
-# files in a copy of this folder outside AOS_HOME. The fake model's path is relative, from the folder conf.json is in
-# (llm kernel rule 1), so the tree can be moved (hole 161).
-mkdir -p "$D/src/llm/llm" && ln -s ../../lib/$LIBNAME/llm-kernel "$D/src/llm/.exec" || die "make src/llm failed"
-cat > "$D/src/llm/llm/conf.json" <<EOF || die "write conf.json failed"
-{"models": [
-  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["../../../lib/$LIBNAME/fake-llm"], "flags": [], "media": ["image"]}
- ],
- "presets": []}
-EOF
-
-# src/eca-claude: the eca to use (plan R4): its llm is the tree's eca-llm on Claude Code (the account is the env's
-# CLAUDE_CONFIG_DIR, none = ~/.claude; the model is Claude Code's own default; all its features, nothing asked), the ten base tools, the new_mail hook,
-# a system text: system.md (what every aos agent is told) then eca-claude-system.md (the eca's own six sentences),
-# put together here (the user 12-14 evening: under 500 words; it points to $AOS_HOME/doc/). An eca starts the agents
-# under itself from this same folder (doc/agent.md).
-mkeca() {   # mkeca <folder>
-  local E=$1 t
-  mkdir -p "$E/agent/tools" "$E/agent/hooks/new_mail/notify" || die "make $E failed"
-  ln -s ../../lib/$LIBNAME/agent-src "$E/.exec" || die "link $E/.exec failed"
-  # round 17 (the user's parts 266-267): Claude Code as when the person starts it by hand, every feature on and nothing
-  # asked: no --tools/--permission-mode/--allowedTools limits, --dangerously-skip-permissions (it does anything without
-  # asking, also when no one is watching); eca-llm still adds --mcp-config <aos-mcp> --allowedTools mcp__aos itself
-  echo "../../../lib/$LIBNAME/eca-llm claude --dangerously-skip-permissions" \
-    > "$E/agent/llm" || die "write $E/agent/llm failed"
-  for t in "$D"/tool/base/*/; do
-    t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$E/agent/tools/$t" || die "link tool $t failed"
-  done
-  ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$E/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
-  { cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$E/agent/system.md" || die "write $E/agent/system.md failed"
-}
-mkeca "$D/src/eca-claude"
-
-# The eca says what they carry, a meta a level, each the meta.json in that level's folder (ext-common rule 5: the
-# default, no .aosm; user 12-09 paragraphs 299, 338, 339, 12-14 evening): the top one lists the domains to take on,
-# agent and eca -- no kernel (paragraph 300), so an eca is no kernel until "X ext add kernel": what it starts goes
-# under the kernel over it; agent/ lists all that every agent carried before and image ("Images to the CLI adapter" in
-# aos-spec/agent/eca), eca/ lists eca-a2a.
-for s in eca-claude; do
-  echo '{"ext": ["agent", "eca"]}' > "$D/src/$s/meta.json" \
-    && echo '{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp", "image"]}' > "$D/src/$s/agent/meta.json" \
-    && mkdir -p "$D/src/$s/eca" && echo '{"ext": ["eca-a2a"]}' > "$D/src/$s/eca/meta.json" \
-    || die "write src/$s/meta.json failed"
-done
-
-# src/fsm-text: an fsm (no shell; the agent loop asks its llm once a step) on an llm kernel, by a capability name only.
-# Which llm kernel is not written here: its agent/llm line says $AOS_LLM_KERNEL, given when the fsm is started
-# (kernel exec --env AOS_LLM_KERNEL=<root of an llm kernel>); the line is kept as written and its $AOS_... words are
-# replaced at each call ("Programs to run later" in aos-spec/base/req). The shipped llm kernel (src/llm) registers none
-# of the capability names (smart-good, smart-and-can-see-image, ...): the user registers them in that llm kernel's
-# llm/conf.json ("Model names" in aos-spec/llm/kernel/impl: real names, URLs and keys stay out of AOS_HOME).
-# The system text has no shell in it (system-noshell.md); the ten base tools and the new_mail hook as the eca has.
-# The third argument says whether it carries image (aos-spec/agent/image): src/fsm-image does, on a model that takes
-# images ("Model names" in aos-spec/llm/kernel/impl); src/fsm-text does not (--image is refused at its door).
-mkfsm() {   # mkfsm <folder> <capability name> image|noimage
-  local F=$1 t img=
-  case $3 in image) img=', "image"';; noimage) ;; *) die "mkfsm $1: third argument image or noimage, not \"$3\"";; esac
-  mkdir -p "$F/agent/tools" "$F/agent/hooks/new_mail/notify" || die "make $F failed"
-  ln -s ../../lib/$LIBNAME/agent-src "$F/.exec" || die "link $F/.exec failed"
-  echo "\$AOS_HOME/bin/aos req \$AOS_LLM_KERNEL llm call --model $2" > "$F/agent/llm" || die "write $F/agent/llm failed"
-  for t in "$D"/tool/base/*/; do
-    t=$(basename "$t"); ln -s "../../../../tool/base/$t" "$F/agent/tools/$t" || die "link tool $t failed"
-  done
-  ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$F/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
-  cp "$IN/system-noshell.md" "$F/agent/system.md" || die "write $F/agent/system.md failed"
-  echo '{"ext": ["agent"]}' > "$F/meta.json" \
-    && echo "{\"ext\": [\"goal\", \"compact\", \"tools-call\", \"llm-self\"$img]}" > "$F/agent/meta.json" \
-    || die "write $F/meta.json failed"
-}
-mkfsm "$D/src/fsm-text" smart-good noimage
-mkfsm "$D/src/fsm-image" smart-and-can-see-image image
+# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-claude, fsm-text, fsm-image) as they are; their
+# links and relative llm paths lead to the same thing here as in the repo. src/llm lists one example model, the
+# prototype's fake one, and no key (home.md rule 13): put your own models and key files in a copy of it outside
+# AOS_HOME. The fsm ones name a capability only, on an llm kernel given at start (--env AOS_LLM_KERNEL=<its root>);
+# the user registers the names in that llm kernel's llm/conf.json. Their system texts are made here from install/:
+# eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
+# it points to $AOS_HOME/doc/), the two fsm ones' is system-noshell.md (no shell in it).
+cp -a "$SRC/." "$D/src/" || die "copy src failed"
+{ cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \
+  && cp "$IN/system-noshell.md" "$D/src/fsm-text/agent/system.md" \
+  && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path):
 # each to the one file of that name under lib/ (not a link: the old names are links), wherever it is.

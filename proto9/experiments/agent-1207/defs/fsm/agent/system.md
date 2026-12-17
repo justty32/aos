@@ -1,1 +1,0 @@
-../../../../../install/system-noshell.md

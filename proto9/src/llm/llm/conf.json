@@ -1,0 +1,4 @@
+{"models": [
+  {"name": "fake", "about": "the prototype's fake model (no network; an example)", "llm": ["../../../lib/llm/fake-llm"], "flags": [], "media": ["image"]}
+ ],
+ "presets": []}

@@ -1,0 +1,1 @@
+$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model smart-and-can-see-image
