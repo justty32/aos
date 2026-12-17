@@ -12,20 +12,20 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-16 晚 22:50（家機）——`main` 睡前重裝前交接
+## 2026-12-17 上午（公司）——`alt` compact 前交接
 
-寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟使用者交流，內容派子 agent；子 agent 不交件，我用 `commit-request` 交（共用索引檔 `thinking/2026-12/README.md` 只走 op）。
+寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。只調度、跟使用者交流（他 12-17「老規矩，事情盡量交給agent做」「你就負責跟我交流」）；子 agent 不交件，我用 `commit-request` 交。
 
-**授權**：在家 23:00 push（今晚 22:55 前推，因為重裝會先斷掉 main），其他時間推先問；只 main、不 force。往 `$AOS_HOME` 加東西要他確認。刪檔要他說。fable 用量不用省。
+**授權**：在公司；push 先問（今天還沒推）；裝 `~/aos/home` 先 scratch 測、備份再裝（他「裝吧，沒差」）；刪檔要他說；多開 agent 可以（「轉正那塊可以多開agent做」）。
 
-**今晚 compact 後交的**：2d94aa732 llm 第一步程式（aoslater 換字、`$AOS_LLM_KERNEL` 相對路徑算叫不起來、切不成字留原因、`llm set` 只查 target、src/fsm-text、`llm models` 四欄）；11689536f 規範 agent/hook.md 的 done 四鍵、structure.md 寫明頂層 readme 可有「怎麼讀」；fd355c5a8 二乙（litellm 拆成 openai-text／openai-image、oaicli／oaimedia、金鑰旗標與遮蔽、2 與 5 原樣轉回、compact 認新名）＋空的 agent/llm 算叫不起來＋defs/fsm 系統提示連 system-noshell＋doc/agent.md 拆成 agent.md／agent-tree.md；最後一筆是 doc-drift 五題照推薦（code map 整條拿掉、規矩卡 12 KB、審查只留一句、不在時記 progress、LICENSE-docs 與「量額度時」）。
+**今早**：機器 07:57 重開、home 07:58 自動裝成 06aba175e；sol、sol2、eli5-sol 的 agent/llm 從已拆的 litellm 改成 `$AOS_HOME/lib/agent-1207/llm/openai-text --url http://localhost:4000/v1/chat/completions --model chatgpt-gpt-6.1-sol-high --timeout 900`（litellm 代理 localhost:4000 今早沒起，要他開）。
 
-**睡前重裝**：他在另一個終端機分頁跑 `bash /tmp/claude-1000/s/791820443842/scratchpad/reinstall-1216.sh`（停樹→搬開舊 home 到 scratchpad→裝 HEAD→起→驗→換 main 與 argon 的系統提示成新出廠版，argon 原始碼夾 `~/repo/aos-private/argon` 那份一起換）。停樹時 main 的 Claude Code 會被關掉；接回用 `aos exec ~/aos/run/kernel/procs/repo-aos/kernel/procs/main/eca open -a`，再在畫面裡打一次 `/compact` 讓新系統提示生效（Claude Code 續接時沿用舊提示；argon 的 agy 對話腳本會搬開 session.json 讓它開新的），最後 `aos-mount`。session id 在 run 的 `eca/session.json`，重裝不碰。舊 home 備份在 scratchpad（tmpfs，重開機就沒；真要退回從 git 重裝 4207ebb）。計畫全文 scratchpad `reinstall-plan.md`。接回後先驗：MCP（叫一次 `now`）、系統提示是不是新的。
+**今天交的**：e6f4c0850 收圖（llm 第三步）；236383dd0 later-1216 十二處落差；cb3c0e7cb wca 範本（十支工具、新提示、spec agent/wca/impl.md）；11b1a5253／8c4f7b322／7100c4dd4 wca-1217 規劃與真頁面驗證；761b26a7e wca 提示補兩句（system.md 誤併進 967fbd2a0）；f23cb68b9 promote-1217 規劃；轉正第 0～4 批 54f8554f7、f9217636c、9355538ac、f2b6bf755、967fbd2a0；7101c1b4d 第 9、10 題（README 自己定的 155 條逐條分去向，35 條進 impl.md）；a78d78629、5784a39ce、9b92411b6 progress（點子 12 updatable、13 Windows kernel 開 Chrome；after-promote-fixes）。
 
-**他今晚定的**：環境變數和相對路徑哪個方便用哪個、沒有先後；空的 agent/llm 算叫不起來；done 事件四鍵寫進規範；文件類照推薦；wca 不換 system-noshell（它沒有讀檔工具），明天 wca 一起看；main、argon 系統提示換新。
+**活樹**：08:35 裝 236383dd0（備份 `~/.aos/scratch/home-backup-1217-0835`），guanyu、webchats-maigpt、repo-aos 三棵都重啟過；guanyu 六隻 eca 與 alt、comp-wsl、argon 都 `ext add image`。活的 wca（webchats-maigpt/test）：ext add wca、新提示 245 words、加 read_file、list_dir、json_ls、json_get（namespace 先不關）。真頁面六句：①②④過、⑤半、③⑥不過，疑似「字＋框」被腳本讀丟，W 沒帶 --log 查不到。
 
-**明天**：later.md 的 12 處程式落差（thinking/2026-12/16/later-1216）；experiments 轉正；wca（含它的系統提示與工具）；llm 第三步（擴充 image）→ 四、五（生圖），清單 thinking/2026-12/16/llm-iface-1216/02。
+**他今天定的**：轉正 14 題全選推薦（promote-1217/07 有記；第 3 題 agent-1207 README 與 docs/ 刪）；wca 六題全推薦；later 三題（工具與 timer 叫不起來 exit null、繼承的名字照現在）；收圖規範補一句；comp-wsl 的整理（webchat --log、腳本看門狗、.exec 相對連結、fsm-sol 的 llm）排在轉正之後；hook_drain 接回去（轉正後）；eca-usage 補正式規範。
 
-**記著沒做的**：`agent hook llm add '$AOS_HOME/…'` 被當相對路徑拒（later-1216 那批）；程式有、規範沒寫的：事件帶 `"event"`、llm_failed 的 reason／sec／timeout、單次 ask 也發 done（沒實測）；install 拒非空目的夾時訊息尾多印「 2」；AGENTS.md、user.md 括號歷史瘦身另開一輪；extdom 停著手加又 rm 少記 ext-added；`aos stat` 不給路徑跟 which 不一致；argon 寄信與多輪沒測；llm_proxy 12-16 加了 gpt-6.3-astra（未實打，astra／sol 別名先指 6.2，實打步驟在 llm_proxy 的 wf/WAIT_USER.md），他說先記著——以後給 aos 的 llm kernel 登記真模型時用。
+**還在跑的子 agent**（compact 後通知照樣會來）：轉正搬檔那隻（一批一停：我用 `~/.aos/scratch/promote-run-1217/commit-batch.sh N` 交 batch-N.files／.msg，交完叫它做下一批；現在做第 5 批 proto9/aos；第 8 批搬 defs；第 9 批起等我看）；eca-usage 規範（交件檔 `~/.aos/scratch/eca-usage-spec.msg`／`.files`）；fable 規劃 handbook（`thinking/2026-12/17/handbook-1217/`，他 12-17 原話：分層找、目標→exec 或 req→動作→一行或指向規範，想了解的答案是一串規範連結；交件後要 day_upsert 一列、帶題目問他）。
 
-**學到的**：這個殼裡 `aos`、`aos-boot` 是 alias 到活樹，子 agent 測試用完整路徑；zsh 裡 `$VAR` 裝的檔名清單不會分字，交件用 `$(…)` 直接展開；eca 停時會 kill 自己的 tmux，重裝不能在 main 裡跑。
+**記著沒做的**：轉正後活樹換版（舊名連結照跑）；webchat 頁面 s1 要他手動刪再 `webchat forget s1`；ns 的兩個擋路（同 kernel 的 sock 比規範嚴、絕對路徑 .exec 在 bwrap 起不來）；家機 HANDOFF 那批（later 程式落差之外的：llm 第四、五步生圖等）。
