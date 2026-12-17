@@ -12,37 +12,24 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-17 17:00（公司）——`alt` 收工交接（push 前）
+## 2026-12-17 21:xx（家機）——`main` 收工交接（他要 /clear、換 fable 聊天）
 
-寫的人：公司的 `alt`。只調度、跟他交流；什麼都可以派 agent。回覆繁中、白話、短。他 17:20 下班，17:00 說「可以推了」。
+寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`）。只調度、跟他交流，事情派 agent。回覆繁中、白話、短。
 
-### 授權與規矩（本 session）
+### 授權與狀態
 
-- 審查交 argon（寄信，標題「審 <commit>」）。交件 `--rm` 只給一次；`wf/progress.json` 用 `progress_upsert` op。
-- 他同意：執事、翻譯員、港口都用 `~/.claude-alt`（「執事和翻譯員以後都用claude-alt」「港口也改用claude-alt」）；`~/.zshrc` 可以改（「zshrc也可以改」）。
-- 他另開了一個 aos 體系外的 Claude session（名「AOS體系外身分」）幫忙裝活樹，用 SendMessage 聯繫；紀錄在 `~/.aos/scratch/live-1217.md`（每步與怎麼退）。
+- **push**：本機比 origin 多 5 個 commit（09c5f54eb、ff9d77f70、f543ab94e、65cb208e5、本條交接），**他說「等23:00推」**。舊 session 排的 23:00 排程 /clear 後可能不在：接手的人 23:00 照常設例外推（先 fetch、有衝突就停、不 force）。
+- 他接下來要跟 fable「聊一些東西」，題目還沒說。
 
-### 今天傍晚上了活樹的
+### 今晚做完的
 
-- `~/aos/home` 換成 `82e4a10f4`（備份 `~/.aos/scratch/home-backup-1217-1653`）。舊名路徑斷了：alt、comp-wsl、smr、smr_ht 的實例檔還指 `lib/agent-1207/*`、跑著的 aos-mcp 找 `lib/aos/aos`，**窗口在新 home 補了相容連結** `lib/agent-1207/{aos-mcp,eca-a2a-hook,eca-guard-hook,eca-steps-hook,timerproc}`、`lib/aos/aos`。**明天**：改實例檔路徑後拿掉相容連結（重裝會把它們蓋掉，重裝後要再補或先改實例）。
-- user 節點：`ext add kernel`、`attention`；底下 butler（opus）、translator（sonnet），都帶 `CLAUDE_CONFIG_DIR=~/.claude-alt`；`hook new_mail mail_copy`；執事真模型驗收第 1 條過。`~/.zshrc` 的 `me()` 換成呼叫 `$AOS_HOME/bin/me`（備份 `zshrc-backup-1217-1653`）。**沒做**：寄一封真信從頭驗執事；個人 standard.json／limits.json。
-- 重啟過（kill＋start）：argon、chores、comp-wsl、sol、sol2、guanyu 底下 6 隻、webchats-maigpt；llm-proxy 等 18:40 額度。alt 與 repo-aos kernel、root 沒重啟（跑舊程式）。
-- 港口：`peer-manjaro`（root 底下，`~/.claude-alt`，peer-clock 每 30 分）；舊的改名 `peer-manjaro-old-1217` 停著留底，刪要他說。`aos-hub` 私人 repo 已開，第一封測試信（alt → 家機 repo-aos/main）在 hub 上。家機清單在 link-sandbox-1217/15-上線.md。
+- **家機港口上線**：`peer-setup comp-wsl --self manjaro --root ~/aos/run --ports ~/aos/peer`，`peer-comp-wsl` 在根底下、`peer-clock` 每 30 分；第一班收到公司 alt 的測試信，main 回了一行、`sync` 印 `sent 1`。**公司那台收回信才算兩邊通**，明天公司開機後看 alt 有沒有收到。港口的模型還沒醒過。家機 argon 停著但進了清單；這台 hostname 是 `nien`，不影響。
+- **`~/.aos` 引用全改成 `~/aos/scratch`**（09c5f54eb）。家機沒有 `~/.aos`，也還沒有 `~/aos/scratch`。
+- **活樹改正成 `~/aos/run`**（他：「aos/run就是aos proc們的所在，不要亂動。活樹是~/aos/run」）；`~/aos` 底下各夾是什麼寫進 user.md 與 aos-teams/06。
+- **刪 `wf/ws/`、`wf/user/`**（他說的）；AGENTS.md 開場改兩軸。
+- **規矩精簡**：user.md、user/01～03、rules-card 併成一份 4.7 KB 的 user.md，rules-card 與分檔刪了；舊版看 git 歷史 ff9d77f70。
 
-### 17:00 之後（推完之後才發生，已 commit 未 push）
+### 公司那台明天要知道的
 
-- **他：「~/.aos刪掉。相關的東西放入~/aos/scratch。以後不要再有~/.aos」**。已做：`~/.aos/scratch` 整個搬到 `~/aos/scratch`（377 項，內容沒動）、`~/.aos` 刪。**本檔與舊交接裡的 `~/.aos/scratch/…` 一律讀成 `~/aos/scratch/…`**。repo 裡約 100 檔還寫 `~/.aos`（guard 的 SCRATCH 預設、wf/tools/hand-in、scratch-sweep、wf 規矩 user.md／rules-card、規範 base/home 與 cost、tool README、.gitignore）：明天派 fable 全改，規矩文字先給他看；thinking/ 與 proto8 是歷史不動。
-- 他 17:20 關機。換版沒全好：alt、repo-aos kernel、root 跑舊程式，llm-proxy 沒重啟——明早 aos-boot 後都是新的；開機後先確認全部起來。
-
-### 明天
-
-0. 開機後確認全部節點起來（新程式）；派 fable 改 `~/.aos` 的引用。
-1. 重裝補 `e4efa81f2`（leave_set、下班前出港；執事照新原始碼夾重起、掛 leave-ask 的 timer），先改實例舊路徑。
-2. argon 在審：24a8e48b2、8cbdbda22+82e4a10f4、79566fe26+530eda091（+3116a931d）、65ca9fbef+e4efa81f2；收到照審查派修。
-3. comp-wsl 在做 Windows：先從 WSL 裝到 `C:\code\aos\home`（C:/code 當 ~/），再寫 Windows 上 git clone 後在 PowerShell 跑的 install。他要設 `AOS_HOME=C:\code\aos\home`、PATH 加 `...\home\bin`。舊 `C:\Users\WG-Guanyu\aos\` 刪要他說。
-4. llm-proxy 新節點 18:40 後讀信 82–85、89（修 start_litellm.sh 的乾淨環境；那 repo 提交要他同意）。
-5. 流水線員工（cost-llm 14–19）全裁；施工排在第二段之後，還沒派。
-
-### 記著沒做的
-
-ext-register 第 0、2 批起；規範 timer 補 cannot-be-called；fake-llm --help；tool/ 底下舊條號與大 README；eca-sleep（不急）；llm limit 沒程式；webchat s1 forget；ns 擋路；chores 警報。
+- pull 之後 `wf/ws`、`wf/user` 底下 git 沒收的東西（temp/、private/）會留在磁碟，要不要刪問他。
+- 公司那份 17:00 交接的「明天」0～5 項照舊（換版補完、argon 審查、Windows、llm-proxy、流水線）；第 0 項「派 fable 改 `~/.aos` 的引用」今晚已做完。

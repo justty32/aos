@@ -23,4 +23,8 @@
 
 活樹「放哪都沒差。」exec/req 變數選「收成一條」。iface 新結構：一份規範「簡介、主線、支線、細項」，「擴充…當支線」。開 `proto9/spec`（「直接用小寫就好」），寫法另一份：「講人話…只講結論，精簡，盡量不要有AI味，不要參雜我說的話或決策」、連結只連上下層、提別的寫「aos規範/kernel」、條文用「#標題，頂多加上一、二、」。「map.md…直接退廠」「哪條出自哪裏...不用追溯」。「盡量」不要互相引用，互相需要就「將共通的東西提取出來」，同一份裡主線不提支線、支線不提細項。檔名 `main.md`、`xxx-detail`、`xxx-*` 超過五個變夾、`xxx-detail-yyy-detail` 一定變夾、導航太多弄 `index.md`；「整份spec一個版本」，「擴充跟題目不用分了」。搬進 spec：base（含 `domain.md`、`cmd.md`）與 base/iface、req、ext、hook、home，`proc/`、`proc/kernel`；條文「重寫，意思不動」；收請求拆去 req，AOS_HOME 定義進 base，"meta" 物件為準、字串當簡寫，$AOS_HOME/ 兩種都認；tooldef 留給 agent。argon 審：手寫概念照現行規則改寫、iface 的洞留到 iface-check、程式有做的邊角照實際行為補、main-* 不變夾改拆支線（四件都還沒做）。最後「別動了，收尾」。
 
+## 12-17 家機，晚上
+
+家機港口架好，第一封信收到、回了。`~/.aos` 改成 `~/aos/scratch`。「aos/run就是aos proc們的所在，不要亂動。活樹是~/aos/run，~/aos底下那些是啥你要自己去查。」「ws整個刪掉。wf/user也刪掉。」「user.md看起來可以刪掉了。rules-card也是。或是精簡」→ 併成一份短的，「我懶的看草稿，去吧」。「等23:00推。」
+
 12-06～12-08 的早期親筆草稿與第 1～215 段原話選錄在 [user-advice](../user-advice/README.md)；原 `proto9/user-advice/` 已於 12-16 併入 quotes。
