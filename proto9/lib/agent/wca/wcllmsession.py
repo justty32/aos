@@ -1,4 +1,10 @@
-# wcllmsession.py: webchat-llm going on in the same session (wca rules 1, 4, 5, 8, 10, 11; 04b "原型怎麼做"; line p9-wca-1214 03h, 03i) -- for a wca (AOS_AGENT_SELF=X and a "round" on stdin): the record X/wca/session.json (which session on which W, what was sent and answered in it, as fingerprints), whether this call still fits it (a changed tools list does: a new tools note goes first; else send --new and the whole paste, in at most half of W's limit; W takes the old one off the page once the new one answered, the transfer never calls rm), send --session with only the new messages (and a one-line reminder of the tools) when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
+# wcllmsession.py: webchat-llm going on in the same session, for a wca (AOS_AGENT_SELF=X and a "round" on stdin).
+# "One wca, one conversation" and the sections after it in aos-spec/agent/wca. The record X/wca/session.json (which session on which W,
+# what was sent and answered in it, as fingerprints), whether this call still fits it (a changed tools list does: a new
+# tools note goes first; else send --new and the whole paste, in at most half of W's limit; W takes the old one off the
+# page once the new one answered, the transfer never calls rm), send --session with only the new messages (and a one-line
+# reminder of the tools) when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the
+# session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
 import hashlib
 import json
 import os
@@ -67,11 +73,11 @@ class Record:
 
 def fits(d, w, args, sysfp, fps, hist, newmark):
     """-> how many history entries were sent and answered already (the new ones follow), or None: a new session
-    (rule 5; when in doubt, a new one)."""
+    ("Switch when it does not match"; when in doubt, a new one)."""
     old = d.get('fp')
     if (newmark or d.get('state') != 'answered' or not d.get('session') or d.get('webchat') != w
             or d.get('model') != args.model or d.get('effort') != args.effort
-            or d.get('sys') != sysfp or not isinstance(old, list)):      # the tools: no new session (rule 3)
+            or d.get('sys') != sysfp or not isinstance(old, list)):      # the tools: no new session ("When the tool description is sent")
         return None
     if len(old) >= len(fps) or fps[:len(old)] != old:
         return None
@@ -97,7 +103,7 @@ def answer(req, args, budget, x):
     rc, text = shape(req, hist, k, lim, ids, rec, warnings, note)
     if rc:
         return rc, text
-    if text is None:      # cut: in a new session (rule 11; the cut one counts as sent, rule 5)
+    if text is None:      # cut: in a new session ("Forced cutting from the front" in aos-spec/agent/wca/long; the cut one counts as sent)
         sid, text = None, warnings[-1][1]
         warnings[-1] = warnings[-1][0]
     d.update(state='pending', webchat=w, model=args.model, effort=args.effort)
@@ -105,7 +111,7 @@ def answer(req, args, budget, x):
         d.update(session=None, sys=sysfp, tools=tfp, fp=[])
     rec.save()
     rc, got, said, went = send(w, sid, text, args, budget, x)
-    if rc == 4 and sid is not None:           # rule 5: the session is not on the page any more: a new one, at once
+    if rc == 4 and sid is not None:           # "Four reasons to switch": the session is not on the page any more: a new one, at once
         keep['session'] = sid = None          # (W forgot it: nothing to take off)
         d.update(session=None, sys=sysfp, tools=tfp, fp=[])
         rec.save()
@@ -118,7 +124,7 @@ def answer(req, args, budget, x):
         rc, got, said, went = send(w, None, text, args, budget, x)
     if rc and not went:                       # nothing went in (W's 1, 2, 5, 6; or it could not be called): as it was
         rec.d = keep
-        if rc == OVER:                        # rule 10: the session is full: compact, and the retry is in a new one
+        if rc == OVER:                        # "Forced compacting" in aos-spec/agent/wca/long: the session is full: compact, and the retry is in a new one
             rec.d['over'] = ids               # (X/wca/new, as X wca new); once a round, then the cut (shape)
             open(rec.newmark, 'w').close()
         rec.save()
@@ -126,7 +132,7 @@ def answer(req, args, budget, x):
     if rc:                                    # it went in, no whole answer (W's 3): pending stays, so the next call
         if sid is None:                       # opens a new one; W still has the one this wca had as its current one
             d['session'] = keep.get('session') if keep.get('webchat') == w else None    # (a new one that got no
-        rec.save()                            # answer W takes off itself, rule 8)
+        rec.save()                            # answer W takes off itself, "Old conversations are not kept")
         return 1, got
     out, calls, bad = T.read_calls(got, req.get('tools'), int(d.get('n') or 0) + 1)
     warnings += [bad] if bad else []
@@ -145,17 +151,17 @@ def answer(req, args, budget, x):
 
 
 def shape(req, hist, k, lim, ids, rec, warnings, note=''):
-    """What to send: the new ones (k sent before) or the whole paste, which has half of W's limit (rule 10: a new session
-    keeps half for what follows). Over: 6 the first time in this round (rule 10, over = its ids), else the whole paste cut
-    to half the limit in a new session (rule 11; 5 when even the system text and the tools note do not fit).
-    note: a new tools note before the new ones (rule 3: the list changed, the session goes on).
+    """What to send: the new ones (k sent before) or the whole paste, which has half of W's limit ("Forced compacting" in aos-spec/agent/wca/long: a new
+    session keeps half for what follows). Over: 6 the first time in this round (over = its ids), else the whole paste cut
+    to half the limit in a new session ("Forced cutting from the front"; 5 when even the system text and the tools note do not fit).
+    note: a new tools note before the new ones ("When the tool description is sent": the list changed, the session goes on).
     -> (0, text) | (0, None) with (warning, cut text) put last in warnings | (rc, message)."""
     text = '\n\n'.join([note] * bool(note) + [T.render(m) for m in hist[k:]] + [new_tail(req.get('tools'))]) if k is not None else T.paste(req)
     room = lim if lim is None or k is not None else lim // 2
     if lim is None or chars(text) <= room:
         return 0, text
     over = rec.d.get('over')
-    if not (isinstance(over, list) and over and set(over) <= set(ids)):     # rule 10: once a round, then the cut
+    if not (isinstance(over, list) and over and set(over) <= set(ids)):     # once a round, then the cut
         rec.d['over'] = ids
         rec.save()
         return OVER, (f'what is to be sent is {chars(text)} chars, over {"the page limit" if room == lim else "half the page limit"} '
@@ -171,7 +177,7 @@ def shape(req, hist, k, lim, ids, rec, warnings, note=''):
 def send(w, sid, text, args, budget, x):
     """-> (rc, answer text or reason, session id, went): rc is the llm's (0, 1, 2, 5, 6) or 4 (W does not know sid); went
     = it went into the page (W's 3: no whole answer); the session it went into (a new one's id; None when W's 3 left
-    it unnamed). --from X always (rule 1): W's current session of this wca is the one --new replaces."""
+    it unnamed). --from X always ("Give a name when sending to W" in aos-spec/agent/wca): W's current session of this wca is the one --new replaces."""
     if sid is None:
         rc, new, got, went = C.send_open(w, text, '--new', budget, x, args.model, args.effort)
         return rc, got, new, went

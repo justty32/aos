@@ -1,4 +1,4 @@
-# agenthist.py: agent history ls|append|rm|set|summarize (agent rules 13, 65): a mixin of agent.Agent.
+# agenthist.py: agent history ls|append|rm|set|summarize ("history" in aos-spec/agent): a mixin of agent.Agent.
 import copy, json
 
 import aoslib as L
@@ -7,7 +7,7 @@ from agentmedia import media_mark, to_marks
 
 
 class HistMixin:
-    """agent history ... (agent rules 13, 65): a mixin of agent.Agent."""
+    """agent history ...: a mixin of agent.Agent."""
 
     def h_history(self, argv, stdin, out):
         if not argv:
@@ -51,8 +51,8 @@ class HistMixin:
                 t = t.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
                 if not a.long and len(t) > 200:
                     t = t[:200] + '...'
-                t = ''.join(media_mark(m) + ' ' for m in e.get('media') or []) + t      # agent rule 65
-                role = e['role'] + (f' (from {e["from"]})' if e.get('from') else '')     # agent rule 37 (the form is ours)
+                t = ''.join(media_mark(m) + ' ' for m in e.get('media') or []) + t      # "history with images" in aos-spec/agent/image
+                role = e['role'] + (f' (from {e["from"]})' if e.get('from') else '')     # "Where from is recorded" in aos-spec/agent/from (the form is ours)
                 out.write(f'{i + 1}\t{role}\t{t}\n')
             return 0
         if sub == 'append':
@@ -100,7 +100,7 @@ class HistMixin:
                 if len(i) != 1:
                     raise L.UsageError('agent history set takes one line number')
                 self.history[i[0]]['text'] = text
-                self.history[i[0]].pop('media', None)      # agent rule 65: what is put there is words only
+                self.history[i[0]].pop('media', None)      # "history with images": what is put there is words only
             return 0
         if sub == 'summarize':
             p = L.AP('agent history summarize')

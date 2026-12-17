@@ -1,8 +1,8 @@
-# ecastepsgit.py: what one git or aos call read, wrote and asked, for eca-steps-view's Bash reading (ecastepsbash.py;
-# README.md, eca-steps). git: diff / show / blame read their paths; status, log... only look; a subcommand that writes
-# says where when it can (git mv a b, git rm a, git restore a, git checkout -- a, git clone URL D, git init D, git worktree
-# add D, git config --file F) and is known: true only then; every other writing one (commit, push, fetch, reset, stash,
-# branch -D, remote set-url, config...) says what: repo, sure: false and is known: false, and so is a subcommand not here.
+# ecastepsgit.py: what one git or aos call read, wrote and asked, for eca-steps-view's Bash reading (ecastepsbash.py).
+# git: diff / show / blame read their paths; status, log... only look; a subcommand that writes says where when it can
+# (git mv a b, git rm a, git restore a, git checkout -- a, git clone URL D, git init D, git worktree add D, git config
+# --file F) and is known: true only then; every other writing one (commit, push, fetch, reset, stash, branch -D,
+# remote set-url, config...) says what: repo, sure: false and is known: false, and so is a subcommand not here.
 import re
 
 from ecastepsbash import join, split

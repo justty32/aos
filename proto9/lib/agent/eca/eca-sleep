@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-# eca-sleep: the sleep an eca agent finds first on its PATH, as the link X/eca/bin/sleep (line p9-sleep-1214, plan section 2 and review) -- up to 30 s the real sleep; 30-600 s slept here, ending early (exit 75) when X/agent/status has a "pending:" line or can no longer be read; over 600 s or infinity not slept (exit 75); what it did and a timer line to copy on stderr. Anything else (not called as .../eca/bin/sleep, no status, another agent's AOS_AGENT_SELF or AOS_PROC_SELF, --help, --version, a bad operand) is /usr/bin/sleep with the same argv.
+# eca-sleep: the sleep an eca agent finds first on its PATH, as the link X/eca/bin/sleep (no spec yet; see README.md).
+# Up to 30 s the real sleep; 30-600 s slept here, ending early (exit 75) when X/agent/status has a "pending:" line or
+# can no longer be read; over 600 s or infinity not slept (exit 75); what it did and a timer line to copy on stderr.
+# Anything else (not called as .../eca/bin/sleep, no status, another agent's AOS_AGENT_SELF or AOS_PROC_SELF, --help,
+# --version, a bad operand) is /usr/bin/sleep with the same argv.
 import os
 import signal
 import sys

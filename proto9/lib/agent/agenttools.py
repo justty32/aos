@@ -1,4 +1,5 @@
-# agenttools.py: the tools of a running agent (spec-1208 tooldef.md, agent rules 17-18, 22-24) and the extension tools-call: the tooldefs sent to the model, running a tool call, "agent tools call" from outside, and the "agent tools" calls; a mixin of agent.Agent.
+# agenttools.py: the tools of a running agent and the extension tools-call; a mixin of agent.Agent.
+# The tooldefs sent to the model, running a tool call, "agent tools call" from outside, and the "agent tools" calls.
 import json, os, tempfile, threading, time
 
 import aoslib as L
@@ -8,9 +9,9 @@ from agentsrc import tool_def, tool_get, tool_jsons, tool_lines, tool_run_words,
 
 
 def stderr_away(name, fh):
-    """Hole 181 (user 12-09 paragraph 259, choice a): a tool's stderr is not given to the model (tooldef rule 2: stdout is
+    """A tool's stderr is not given to the model ("Only stdout is the result" in aos-spec/llm/tooldef: stdout is
     the result; a tool that wants the model to see an error prints it on stdout). Ours: it is dropped; the process log gets
-    one line with how many bytes, not what they say (proc rule 15: no conversation in the log)."""
+    one line with how many bytes, not what they say ("What stays out of the log" in aos-spec/proc/log)."""
     try:
         n = fh.seek(0, os.SEEK_END)
         fh.close()
@@ -21,9 +22,9 @@ def stderr_away(name, fh):
 
 
 def watch_hangup(conn, ev, why):
-    """tools-call rule 4: the caller closed the whole connection (not just its writing half, which is how stdin ends)
-    before the reply was read -> set ev (the tool is stopped). Ends when ev is set. A unix socket shows POLLHUP only when
-    both halves are shut."""
+    """The caller closed the whole connection (not just its writing half, which is how stdin ends) before the reply was
+    read ("Cancelling tools call" in aos-spec/agent/tools-call) -> set ev (the tool is stopped). Ends when ev is set.
+    A unix socket shows POLLHUP only when both halves are shut."""
     import select
     try:
         po = select.poll()
@@ -42,7 +43,7 @@ def watch_hangup(conn, ev, why):
 
 
 class ToolsMixin:
-    """tools (agent rules 17-18, 22-24, extension tools-call) and "agent tools ...": a mixin of agent.Agent."""
+    """tools, the extension tools-call and "agent tools ...": a mixin of agent.Agent."""
 
     def tooldefs(self):
         with self.cv:
@@ -69,18 +70,18 @@ class ToolsMixin:
         return env
 
     def llm_env(self):
-        """extension llm-self rule 1: the llm gets AOS_AGENT_SELF and AOS_KERNEL too (the same as the tools,
-        agent rule 17; AOS_KERNEL: kernel_env, none when no kernel manages it). Only when the llm is run
-        (exec): over .sock or .in/.out env does not cross (request rule 7)."""
+        """The llm gets AOS_AGENT_SELF and AOS_KERNEL too ("env when calling the llm" in aos-spec/agent/llm-self; the same
+        as the tools, "Calling a tool" in aos-spec/agent; AOS_KERNEL: kernel_env, none when no kernel manages it). Only when the llm is run
+        (exec): over .sock or .in/.out env does not cross ("Only argv and stdin go with a request" in aos-spec/base/req)."""
         env = dict(os.environ)
-        if self.proc and self.has_ext('llm-self'):     # only with the extension (user 12-09 paragraph 299)
+        if self.proc and self.has_ext('llm-self'):     # only with the extension
             env[SELF_ENV] = self.proc
             env.update(self.kernel_env())
         return env
 
     def run_tool(self, r, c):
-        """A tool call of the model: find, check the inputSchema (agent rule 17), before_tool (rule 22: -b may block or
-        change the args), run, the event tool (rule 24). The history keeps the model's own args."""
+        """A tool call of the model: find, check the inputSchema ("Calling a tool" in aos-spec/agent), before_tool (-b may block or
+        change the args), run, the event tool ("Event JSON of before_tool and tool" in aos-spec/agent/hook-tool). The history keeps the model's own args."""
         name, args, cid = c.get('name'), c.get('args', {}), c.get('id', '')
         with self.cv:
             path = self.tools.get(name)
@@ -91,7 +92,7 @@ class ToolsMixin:
         except ValueError as e:
             return f'error: {e}', False
         errs = L.validate(args, td.get('inputSchema'))
-        if errs:   # agent rule 17: not run; the error goes back to the model as the result
+        if errs:   # "Calling a tool" in aos-spec/agent: not run; the error goes back to the model as the result
             return 'invalid arguments: ' + '; '.join(errs), False
         blocked, args2, orig = self.gate_tool(name, cid, args)
         if blocked is not None:
@@ -117,11 +118,11 @@ class ToolsMixin:
             ok = rc == 0
             text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
-                           'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # agent rule 41: "sec"
+                           'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # "sec": as in "The llm event" in aos-spec/agent/tokens
         return text, ok
 
     def tools_call(self, name, data, conn=None):
-        """tools-call rules 1-7: a tool called from outside (X agent tools call <name>, the args JSON on stdin): the same
+        """aos-spec/agent/tools-call: a tool called from outside (X agent tools call <name>, the args JSON on stdin): the same
         way as the model's (find, inputSchema, before_tool, run, the event tool) but apart from the rounds: not in the
         history, not counted in done's "tools", any number at once, busy or paused. -> (exit code, stdout, raw):
         0 = it ran and exited 0 (stdout = its stdout as it is); 4 = it ran and failed; other = it did not run."""
@@ -146,7 +147,7 @@ class ToolsMixin:
             return 1, 'tools call: invalid arguments: ' + '; '.join(errs) + '; the tool did not run', False
         with self.cv:
             self.ext_n += 1
-            cid = f'ext-{self.ext_n}'      # tools-call rules 6, 7: ours, apart from the model's ids (c<N>-<K>)
+            cid = f'ext-{self.ext_n}'      # "Events and ids of outside calls" in aos-spec/agent/tools-call: ours, apart from the model's ids (c<N>-<K>)
             ev = threading.Event()
             self.ext[cid] = ev
         try:
@@ -154,7 +155,7 @@ class ToolsMixin:
             if blocked is not None:
                 return 1, f'tools call: the before_tool hook "{blocked[0]}" blocked it: {blocked[1]}', False
             why = {}
-            if conn is not None:      # tools-call rule 4: the caller closed the whole connection -> stop the tool
+            if conn is not None:      # "Cancelling tools call" in aos-spec/agent/tools-call: the caller closed the whole connection -> stop the tool
                 threading.Thread(target=watch_hangup, args=(conn, ev, why), daemon=True).start()
             ns = {}
             t0 = time.time()
@@ -195,19 +196,19 @@ class ToolsMixin:
         sub, rest = argv[0], argv[1:]
         if sub == 'ls':
             p = L.AP('agent tools ls')
-            p.add_argument('-j', '--json', action='store_true')     # agent rule 18
+            p.add_argument('-j', '--json', action='store_true')     # "tools ls -j" in aos-spec/agent
             a = p.parse_args(rest)
             with self.cv:
                 tools, descs = dict(self.tools), dict(self.descs)
             out.write(tool_jsons(tools, descs, self.warn) if a.json else tool_lines(tools, descs))
             return 0
-        if sub == 'call':     # the extension tools-call (only when the source lists it, user 12-09 paragraph 299)
+        if sub == 'call':     # the extension tools-call (only when the source lists it)
             if not self.has_ext('tools-call'):
                 raise L.UsageError(self.ext_missing('tools call'))
             if len(rest) != 1:
                 raise L.UsageError('usage: agent tools call <name>   (the args JSON on stdin; none = {})')
             rc, text, raw = self.tools_call(rest[0], stdin.read().decode('utf-8', 'replace'), conn)
-            if raw:            # tools-call rule 2: 0 and 4 print what the tool printed, as it is
+            if raw:            # "Exit codes of tools call" in aos-spec/agent/tools-call: 0 and 4 print what the tool printed, as it is
                 out.write(text)
                 return rc
             return reply(out, rc, text)
@@ -228,7 +229,7 @@ class ToolsMixin:
                                        'the agent calls roots, which are unix paths (give an absolute one)')
             if bad:
                 return reply(out, *bad)
-            if a.desc == '-':      # our own (from round 11, when blanks could not ride over .sock; since request spec rule 3a they can)
+            if a.desc == '-':      # our own (from when blanks could not ride over .sock; now they can, "The first line" in aos-spec/base/req)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
             path = tool_value(words)      # kept unreplaced; read now with our env (later-detail.md)
             try:
@@ -236,7 +237,7 @@ class ToolsMixin:
             except ValueError as e:
                 return reply(out, 1, f'not a tool (tooldef v0.1.0): {e}')
             name = a.name or td['name']
-            if not L.TOOL_NAME.fullmatch(name):     # the name sent to the model (tools ls -j), so tooldef rule 1 too
+            if not L.TOOL_NAME.fullmatch(name):     # the name sent to the model (tools ls -j), so "What the description holds" in aos-spec/llm/tooldef too
                 return reply(out, 2, f'--name is 1-64 of A-Z a-z 0-9 _ - (tooldef rule 1), not {json.dumps(name)[:80]}')
             with self.cv:
                 if name in self.tools:

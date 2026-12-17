@@ -12,7 +12,7 @@ from agentbase import log, no_lone_surrogate, write_file
 class SaveMixin:
     """save, restore, and how a stopped round is written into save.json and read back."""
 
-    # ----- kept across a restart (kernel start / wake, agent rules 26, 34): PROC/agent/save.json -----
+    # ----- kept across a restart (kernel start / wake, "Carry on from the instance" in aos-spec/agent): PROC/agent/save.json -----
     SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
 
     def group_out(self, g, where):
@@ -21,7 +21,7 @@ class SaveMixin:
         return {'ids': list(g['ids']), 'added': [at[id(e)] for e in g['added'] if id(e) in at],
                 'entries': {i: at[id(e)] for i, e in g['entries'].items() if id(e) in at},
                 'reason': g.get('reason', ''), 'seq': g.get('seq', 0), 'where': where,
-                **({'cut': g['cut']} if g.get('cut') else {})}      # agent rule 67: it was cut off by the time limit
+                **({'cut': g['cut']} if g.get('cut') else {})}      # it was cut off by the time limit (aos-spec/agent/timeout)
 
     def group_in(self, d):
         h = self.history
@@ -35,24 +35,24 @@ class SaveMixin:
         if not self.proc:
             return
         with self.cv:
-            self.media_gc()      # agent rule 64: a picture no message points to goes (under the lock the snapshot is taken in)
+            self.media_gc()      # "Copied images live in the instance" in aos-spec/agent/image: a picture no message points to goes (under the lock the snapshot is taken in)
             d = {k: getattr(self, k) for k in self.SAVED}
-            # agent rule 34: the stopped rounds go with the ids; ones put back by ctl retry but not run yet go back
+            # "Stopped rounds and answers are saved too" in aos-spec/agent: the stopped rounds go with the ids; ones put back by ctl retry but not run yet go back
             # where they came from; who was answered what (so listen <id> still works after a restart)
             gs = ([self.group_out(self.stalled, 'stalled')] if self.stalled else []) + \
                  [self.group_out(g, 'parked') for g in self.parked] + \
                  [self.group_out(g, g.get('kind', 'stalled')) for g in self.retryq]
-            if self.round is not None:      # agent rule 34: the round running now too (kill -9 gives finish() no chance)
+            if self.round is not None:      # the round running now too (kill -9 gives finish() no chance)
                 r = self.round
                 gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
             d.update(groups=gs, known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
-            d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # line alt-mailb-1213b: a lone surrogate as U+FFFD, so it is written
+            d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
         with self.save_lock:
             write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
 
     def restore(self):
         """After apply_source: what the agent had when it stopped wins over the source's defaults. False = nothing
-        readable kept (then it starts from its source: started's "init" is true, agent rule 21)."""
+        readable kept (then it starts from its source: started's "init" is true, "started" in aos-spec/agent/hook)."""
         try:
             with open(os.path.join(self.proc, 'agent', 'save.json'), encoding='utf-8') as fh:
                 d = no_lone_surrogate(json.load(fh), fh.name)      # one kept from before: U+FFFD, so the agent starts
@@ -72,7 +72,7 @@ class SaveMixin:
                     continue
                 self.seq = max(self.seq, g['seq'])
                 if gd.get('where') == 'running':
-                    # agent rule 26: the round running when it was cut off (kill -9): as if it had stopped normally
+                    # "Cut off" in aos-spec/agent: the round running when it was cut off (kill -9): as if it had stopped normally
                     # at its last save -- it waits for the next message (a parked one run again is parked again)
                     g['reason'] = agentround.CUT_OFF
                     self.keep_group(g, 'parked' if gd.get('kind') == 'parked' else 'stalled')

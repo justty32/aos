@@ -12,19 +12,19 @@ import kernold
 import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) and a kernel rename cut off half-way
 import kernns      # a proc shut in: X/kernel/ns.json and exec --ns (aos-spec/proc/ns, the branch kernel)
 from kernclean import cleanup_entries     # "Cleanup when a proc ends"
-import kernfd      # nothing inside a proc's root is followed (line alt-ns-1212b)
+import kernfd      # nothing inside a proc's root is followed
 from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernexec import NOT_RUN, exec_of
 
-PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # kernel v0.1.0, v0.1.5
-KILL_WAIT = 5          # user-advice 12-07: kill waits 5 s after SIGTERM before SIGKILL
-KERNEL_WAIT = 20       # kernel rule 3: a proc that is a kernel too (PROC/kernel/ is there) first puts its own to sleep, 5 s each
-TAIL = 20              # kernel rule 27: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
+PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # "exec", "AOS_KERNEL" in aos-spec/proc/kernel
+KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: kill waits 5 s after SIGTERM before SIGKILL
+KERNEL_WAIT = 20       # "kill lets it stop itself first" in aos-spec/proc/kernel/impl: a proc that is a kernel too (PROC/kernel/ is there) first puts its own to sleep, 5 s each
+TAIL = 20              # "target exits right after start" in aos-spec/proc/kernel: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
 
 
 def is_kernel(proc):
-    """The proc on root proc is a kernel too: proc/kernel/ is a folder (not a link) -- a kernel under a kernel (kernel rule
-    34), or an agent that took on kernel (as-kernel rule 1). None: no."""
+    """The proc on root proc is a kernel too: proc/kernel/ is a folder (not a link) -- a kernel under a kernel ("A kernel under a
+    kernel" in aos-spec/proc/kernel), or an agent that took on kernel ("How to carry it" in aos-spec/proc/kernel/as-kernel). None: no."""
     import stat as _st
     try:
         return bool(proc) and _st.S_ISDIR(os.lstat(os.path.join(proc, 'kernel')).st_mode)
@@ -33,7 +33,7 @@ def is_kernel(proc):
 
 
 def ended(rc):
-    """kernel rule 27: how it ended -- its exit code, or the signal."""
+    """How it ended ("target exits right after start" in aos-spec/proc/kernel) -- its exit code, or the signal."""
     if rc is not None and rc < 0:
         try:
             return f'signal {signal.Signals(-rc).name}'
@@ -54,9 +54,10 @@ def tail_lines(fd, start, n=TAIL):
 
 
 class Kernel(KernelCalls):
-    """One kernel rooted at K: everything of its own is under K/kernel/ (the recommended "wrapped in subdomains" layout,
-    request rule 9). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen",
-    "env" (--env, kernel rule 36), "busy" (calls on it in flight, kernel rule 37)}."""
+    """One kernel rooted at K: everything of its own is under K/kernel/ ("Wrap the endpoint's top level" in
+    aos-spec/base/req/top). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen",
+    "env" (--env, "exec --env" in aos-spec/proc/kernel/exec), "busy" (calls on it in flight, "rename" in
+    aos-spec/proc/kernel/rename)}."""
 
     def __init__(self, root, lockfd=None):
         """lockfd: K/kernel/pid locked already (`kernel` takes it before anything else); None: taken here (an agent that is
@@ -71,23 +72,23 @@ class Kernel(KernelCalls):
         self.procs = {}
         self.servers = []
         self.closed = False      # set by shutdown: no proc starts from then on (one already inside a call is refused too)
-        self.registry_on, note = kernreg.registry_on(self.dir)      # kernel rule 39: read once, here
+        self.registry_on, note = kernreg.registry_on(self.dir)      # "Switch for saving the registry list" in aos-spec/proc/kernel/registry: read once, here
         if note:
             self.log(note)
         self.load()
 
     def log(self, msg):
-        """kernel rule 29: the kernel's own log is its stderr, joined to its log when one was asked for (--log: by whoever
-        started it, or by the top kernel itself), else /dev/null; a line is "<time> kernel: <one sentence>" (proc rule 14).
+        """The kernel's own log ("The kernel's own log" in aos-spec/proc/kernel/log) is its stderr, joined to its log when one was asked for (--log: by whoever
+        started it, or by the top kernel itself), else /dev/null; a line is "<time> kernel: <one sentence>" ("Format" in aos-spec/proc/log).
         An agent that is a kernel too writes the same lines into its one log."""
         L.logline('kernel', msg)
 
     def fail(self, out, msg, rc=1):
-        """A failure says who failed (user-advice 12-07: the kernel, by its root) -- a forwarded reply is the proc's own."""
+        """A failure says who failed ("Success and failure" in aos-spec/proc/kernel: the kernel, by its root) -- a forwarded reply is the proc's own."""
         out.write(L.err_text(f'kernel {self.K}: {msg}'))
         return rc
 
-    # ----- the registry (stopped procs are kept, kernel v0.1.4): kernreg.py (0600; a rename cut off half-way) -----
+    # ----- the registry (stopped procs are kept, "Kept after stopping" in aos-spec/proc/kernel): kernreg.py (0600; a rename cut off half-way) -----
     def save(self):
         kernreg.save(self)
 
@@ -96,14 +97,14 @@ class Kernel(KernelCalls):
 
     # ----- serving -----
     def serve(self):
-        """K/kernel/.sock (argv without "kernel"), the only call entry under K/kernel/ (user 12-13: no K/kernel/<sub>.sock;
+        """K/kernel/.sock (argv without "kernel"), the only call entry under K/kernel/ ("Where it accepts requests" in aos-spec/proc/kernel: no K/kernel/<sub>.sock;
         "K/kernel/ls" is no root, "K/kernel ls" is)."""
         sp = os.path.join(self.dir, '.sock')
         self.servers.append(L.serve(sp, self.cmd, 'kernel'))
 
     def wake_all(self):
-        """kernel v0.1.4: the procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
-        it was running when it was cut off (user 12-09 paragraph 295; load() marked them sleeping)."""
+        """The procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
+        it was running when it was cut off ("When the kernel stops and starts again" in aos-spec/proc/kernel; load() marked them sleeping)."""
         with self.lock:
             ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
         for i in ids:
@@ -152,8 +153,8 @@ class Kernel(KernelCalls):
 
     def launch(self, pid_):
         """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): no argv; env
-        AOS_PROC_SELF=PROC, AOS_KERNEL=K (v0.1.5); cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
-        (kernel rule 38), or to /dev/null when it has none.
+        AOS_PROC_SELF=PROC, AOS_KERNEL=K; cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
+        ("exec --log" in aos-spec/proc/kernel/log), or to /dev/null when it has none.
         The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. -> (exit code, English)."""
         with self.lock:
             e = self.procs[pid_]
@@ -167,23 +168,23 @@ class Kernel(KernelCalls):
             if os.path.islink(proc) or not os.path.isdir(proc):      # K/kernel/procs: only the kernel writes there
                 return 1, f'{pid_} not started: its root {proc} is not a folder (a link, or missing)'
             sp = os.path.join(proc, '.sock')
-            if os.path.islink(sp):     # line alt-ns-1212b: nothing in its root is followed (kernold would connect)
+            if os.path.islink(sp):     # nothing in its root is followed (kernold would connect)
                 return 1, f'cannot start {e["target"]}: ' + kernfd.refusal(sp, os.lstat(sp), 'a socket', os.readlink(sp))
             old = kernold.still_there(proc, e.get('pid'), PROC_ENV)
-            if old:     # user 12-09 paragraph 295: never two on one root; the old one is not ours to kill (kernel rule 32)
+            if old:     # never two on one root; the old one is not ours to kill ("The kernel dies before cleaning up" in aos-spec/proc/kernel)
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
                            f'on {proc}; it stays {e["status"]} here (stop the old one, then "kernel start {pid_}")')
-            # kernel rule 36: its --env over the kernel's own env (never put in a log line)
+            # "exec --env": its --env over the kernel's own env (never put in a log line)
             make_env = lambda base: L.exec_env({**base, **e.get('env', {}), PROC_ENV: proc, KERNEL_ENV: self.K}, m[1])
             try:      # "Shutting in again on a start after a stop": the lists as they are now, or not started
                 ns = kernns.plan(self, pid_, e, e['cwd'] or proc, m, make_env)
             except kernns.NsError as x:
                 return 1, f'{pid_} not started: it cannot be shut in as its lists say: {x}.'
             fds = ns[2] if ns else ()
-            # kernel rule 38: the --log name as given, read against its root as it is now (a rename moves it along)
+            # "exec --log": the --log name as given, read against its root as it is now (a rename moves it along)
             lp = os.path.join(proc, e['log']) if e.get('log') else None
             try:
-                # kernel rules 27, 28, proc rules 12-13: asked for a log (--log): open PROC/<name> (appending, 0600; never
+                # "Opening the file before start" in aos-spec/proc/kernel/log: asked for a log (--log): open PROC/<name> (appending, 0600; never
                 # through a link), trim it, write the separator, join it; not asked: /dev/null
                 try:
                     lf = L.open_proc_log(lp, 'kernel', e['target']) if lp else L.devnull_out()
@@ -192,7 +193,7 @@ class Kernel(KernelCalls):
                 except OSError as x:
                     return 1, f'cannot start {e["target"]}: its log {lp} cannot be opened ({x.strerror or x})'
                 with lf:
-                    mark = lf.tell() if lp else 0     # this start's lines begin here (kernel rule 28: a failure's tail)
+                    mark = lf.tell() if lp else 0     # this start's lines begin here (a failure's tail)
                     tfd = os.dup(lf.fileno()) if lp else -1      # its tail, if it ends at once, from this file, not by name
                     env = ns[1] if ns else make_env(os.environ)
                     env.pop('AOS_MT_BUSY', None)
@@ -222,7 +223,7 @@ class Kernel(KernelCalls):
         try:
             if p.poll() is not None:
                 e['done'].wait(5)
-                if not lp:     # kernel rule 27: no log, the exit code is all there is
+                if not lp:     # "No log by default": the exit code is all there is
                     return 1, (f'{pid_} ended at once ({ended(p.returncode)}); it keeps no log (started without --log), so '
                                'that is all there is to tell: to see why, start it again with --log, e.g. kernel exec '
                                '--log log.txt <target>\n')
@@ -236,10 +237,10 @@ class Kernel(KernelCalls):
 
     def watch(self, pid_, e, p, done):
         """The proc ended (on its own, kill, sleep, the kernel stopping, a crash, someone's SIGKILL): first take away the
-        call entries it left (kernel rule 30), then mark it (stopped, or sleeping when that is why it was ended)."""
+        call entries it left ("Cleanup when a proc ends" in aos-spec/proc/kernel), then mark it (stopped, or sleeping when that is why it was ended)."""
         p.wait()
         gone = cleanup_entries(os.path.join(self.pdir, pid_))
-        try:      # user 12-09 paragraph 297: one cut off (kill -9) leaves its PROC/state saying running; it ended, so it goes
+        try:      # one cut off (kill -9) leaves its PROC/state saying running; it ended, so it goes
             os.unlink(os.path.join(self.pdir, pid_, 'state'))
         except OSError:
             pass
@@ -252,10 +253,10 @@ class Kernel(KernelCalls):
         done.set()
 
     def terminate(self, e):
-        """kernel rule 3: SIGTERM to its process group (it stops by itself and answers its calls in flight), at most
-        KILL_WAIT s, then SIGKILL; then wait for watch() to take away what it left (kernel rule 30). A proc that is a kernel
+        """SIGTERM to its process group ("kill lets it stop itself first" in aos-spec/proc/kernel) (it stops by itself and answers its calls in flight), at most
+        KILL_WAIT s, then SIGKILL; then wait for watch() to take away what it left ("Cleanup when a proc ends"). A proc that is a kernel
         too (a kernel, an agent that took on kernel: PROC/kernel/ is a folder) gets KERNEL_WAIT s, so it can put the procs
-        under it to sleep first (5 s each) instead of being cut off with them left running (aos-boot plan, 12-14)."""
+        under it to sleep first (5 s each) instead of being cut off with them left running (aos-spec/proc/kernel/impl)."""
         p, done = e.get('popen'), e.get('done')
         if p is None:
             return
@@ -275,6 +276,6 @@ class Kernel(KernelCalls):
     def stop_added(self, e):
         """An added proc is not ours (no PID): ask it to ctl stop. -> (0 or 1, English)."""
         rc, out = L.req_capture(e['target'], ['ctl', 'stop'], b'', timeout=10)
-        if rc == L.NO_TRAILER:      # v0.0.9 rule 6: no trailer = it did not answer in full
+        if rc == L.NO_TRAILER:      # "Incomplete reply" in aos-spec/base/req: no closing frame = it did not answer in full
             out = 'it did not answer in full: ' + out
         return (1 if rc else 0), out

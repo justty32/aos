@@ -1,4 +1,5 @@
-# agentctl.py: stopping and steering a running agent (proc rule 1; agent rules 7, 9-12, 31, 32): stop, "agent ctl pause|resume|cancel|retry", dropping stopped rounds; a mixin of agent.Agent.
+# agentctl.py: stopping and steering a running agent: stop, "agent ctl pause|resume|cancel|retry", dropping stopped rounds; a mixin of agent.Agent.
+# "ctl stop" in aos-spec/proc, "agent ctl" in aos-spec/agent.
 import time
 
 import aoslib as L
@@ -6,9 +7,9 @@ from agentbase import TAKEN
 
 
 class CtlMixin:
-    """stop and "agent ctl ..." (agent rules 7, 9-12, 31, 32): a mixin of agent.Agent."""
+    """stop and "agent ctl ...": a mixin of agent.Agent."""
 
-    # ----- ctl (proc rule 1; agent rules 7, 9-12, 31, 32) -----
+    # ----- ctl ("ctl stop" in aos-spec/proc, "agent ctl" in aos-spec/agent) -----
     def stop(self):
         with self.cv:
             if self.stopping:
@@ -16,16 +17,16 @@ class CtlMixin:
             self.stopping = True
             if self.round:
                 self.round['cancel'].set()
-            for ev in self.ext.values():      # tools-call rule 3: the calls from outside still running are ended (exit 4)
+            for ev in self.ext.values():      # "Separate from rounds" in aos-spec/agent/tools-call: the calls from outside still running are ended (exit 4)
                 ev.set()
-            if self.compact_ev is not None:     # compact rule 6: a compact half done gives up, the history stays
+            if self.compact_ev is not None:     # "compact fails" in aos-spec/agent/compact: a compact half done gives up, the history stays
                 self.compact_ev.set()
             self.cv.notify_all()
-        # agent rule 60: X/.sock and X/agent/.sock go the moment it starts to stop (the calls in hand are still answered);
-        # a put after this finds X/agent/mail/.exec (mail rule 4)
+        # "Remove socks first when stopping" in aos-spec/agent/mail: X/.sock and X/agent/.sock go the moment it starts to stop (the calls in hand are still answered);
+        # a put after this finds X/agent/mail/.exec ("Delivery" in aos-spec/agent/mail)
         L.stop_listening(self.srvs)
-        self.screen_stop_start()        # eca (user 12-09 paragraph 294): its screen closes with it, a round in hand or not
-        if self.timer is not None:      # agent rule 53: the timer first (no more times; the calls it runs are ended)
+        self.screen_stop_start()        # eca ("When eca is stopped" in aos-spec/agent/eca/as-eca): its screen closes with it, a round in hand or not
+        if self.timer is not None:      # "timer when agent stops and starts" in aos-spec/agent/timer: the timer first (no more times; the calls it runs are ended)
             self.timer.stop()
         self.update_state()
 
@@ -48,8 +49,8 @@ class CtlMixin:
         return list(g['ids'])
 
     def drop_one(self, g, mid):
-        """agent rule 10 (with self.cv held): drop just that sentence of a stopped round -- its line in the history goes,
-        its listen (and ask -k) get "cancelled"; the others keep waiting. When it was the last one, the rest of that round
+        """(with self.cv held) drop just that sentence of a stopped round ("ctl cancel <id>" in aos-spec/agent) -- its line
+        in the history goes, its listen (and ask -k) get "cancelled"; the others keep waiting. When it was the last one, the rest of that round
         (the model's calls and their results) goes too."""
         e = g['entries'].pop(mid, None)
         if e is not None:
@@ -66,12 +67,12 @@ class CtlMixin:
             L.killpg(p)
 
     def ctl(self, what, timeout=None, mid=None):
-        """agent rule 7 X agent ctl pause|resume|cancel|retry (no stop: that is the proc's X ctl stop). pause -t S: wait at
-        most S s for it to stop; then exit 3 (the request stays, it stops later). Rules 9, 10, 32 cancel [<id>]: no id =
-        the round running and every stopped round (along-with-the-next, parked, put back by retry); an id = just that
-        sentence of a stopped round. Fires cancelled {"ids"} for what it dropped (a running round's ids go out when the
-        round has ended). Rule 31 retry [<id>]: put the stopped rounds (or the one with that id) back, in the order they
-        stopped; they run after the round running now, before the messages not taken in."""
+        """X agent ctl pause|resume|cancel|retry ("agent ctl" in aos-spec/agent; no stop: that is the proc's X ctl stop).
+        pause -t S: wait at most S s for it to stop; then exit 3 (the request stays, it stops later). cancel [<id>] ("ctl
+        cancel" in aos-spec/agent, "Parked rounds count as stopped" in aos-spec/agent/park): no id = the round running and
+        every stopped round (along-with-the-next, parked, put back by retry); an id = just that sentence of a stopped round.
+        Fires cancelled {"ids"} for what it dropped (a running round's ids go out when the round has ended). retry [<id>]
+        ("ctl retry" in aos-spec/agent): put the stopped rounds (or the one with that id) back, in the order they stopped; they run after the round running now, before the messages not taken in."""
         dropped = None
         with self.cv:
             if what == 'pause':
@@ -129,7 +130,7 @@ class CtlMixin:
                     return 1, 'the agent is stopping'
                 if not self.paused:
                     return 1, 'resumed (by someone else) before it came to a stop'
-                if end is not None and time.time() >= end:     # agent rule 7 pause -t: 3, the request stays
+                if end is not None and time.time() >= end:     # "ctl pause" in aos-spec/agent: -t gives 3, the request stays
                     return TAKEN, (f'pause timed out after {timeout:g}s: the agent is still inside a step (a tool or the '
                                    'model call is running). The pause request stays: it stops at the next point between '
                                    f'two steps (watch "{self.root()} agent status" for paused). "{self.root()} agent ctl '

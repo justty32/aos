@@ -33,7 +33,7 @@ HELP = [('exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] 
 
 
 def positive(flag, v):
-    """kernel rule 40: -c, -p take a whole number 1 or more. -> the number (None when not given), or UsageError."""
+    """-c, -p ("ls paging and -j" in aos-spec/proc/kernel/ls) take a whole number 1 or more. -> the number (None when not given), or UsageError."""
     if v is None:
         return None
     if not v.isdigit() or int(v) < 1:
@@ -54,7 +54,7 @@ def ls_json(i, e):
 
 
 class KernelCalls:
-    """The calls of kernlib.Kernel (kernel rules 1-27): cmd(argv, stdin, out) dispatches; c_<sub> does one."""
+    """The calls of kernlib.Kernel (aos-spec/proc/kernel): cmd(argv, stdin, out) dispatches; c_<sub> does one."""
 
     def get(self, i):
         with self.lock:
@@ -62,7 +62,7 @@ class KernelCalls:
 
     def hold(self, i, status=None):
         """Look the proc i up and mark it busy in one step under self.lock: a call on it (exec, start, wake, kill, sleep;
-        a kernel waking it) has not answered yet, and kernel rename counts it as running (kernel rule 37). -> its entry, or
+        a kernel waking it) has not answered yet, and kernel rename counts it as running ("rename" in aos-spec/proc/kernel/rename). -> its entry, or
         None (no such proc; or not in that status). Every hold is followed by one release."""
         with self.lock:
             e = self.procs.get(i)
@@ -132,22 +132,22 @@ class KernelCalls:
                 raise L.UsageError(f'kernel ls -p {a.p}: -p needs -c (how many a page); {LS_USAGE}')
             with self.lock:
                 ids = sorted(self.procs)
-                if n is not None:      # kernel rule 40: page pg (from 1) of n each; past the last page: nothing, exit 0
+                if n is not None:      # "ls paging and -j" in aos-spec/proc/kernel/ls: page pg (from 1) of n each; past the last page: nothing, exit 0
                     ids = ids[((pg or 1) - 1) * n:(pg or 1) * n]
                 for i in ids:
                     e = self.procs[i]
                     if a.json:
                         out.write(ls_json(i, e) + '\n')
                         continue
-                    st = 'added' if e['kind'] == 'add' else e['status']     # kernel rule 21: not read, not called
+                    st = 'added' if e['kind'] == 'add' else e['status']     # "Added procs in ls -l" in aos-spec/proc/kernel: not read, not called
                     out.write(f'{i}\t{st}\t{e["target"]}\n' if a.long else i + '\n')
             return 0
         if sub == 'procs':
             if not rest:
                 raise L.UsageError('usage: kernel procs <id> <argv...>')
-            if not self.get(rest[0]):      # v0.1.2: no such proc -> 127 (as "nothing to call there")
+            if not self.get(rest[0]):      # no such proc -> 127 (as "nothing to call there")
                 return self.fail(out, f'no proc "{rest[0]}"', 127)
-            # kernel rule 13 + request rule 6: o stays o, e stays e; req_stream takes the proc's closing frame and gives
+            # "procs" in aos-spec/proc/kernel, "Forwarding replies" in aos-spec/base/req: o stays o, e stays e; req_stream takes the proc's closing frame and gives
             # its N; serve sends ours
             rc = L.req_stream(os.path.join(self.pdir, rest[0]), rest[1:], stdin, out.write, out.err.write)
             e = self.get(rest[0]) or {}
@@ -162,7 +162,7 @@ class KernelCalls:
     def c_start(self, i, e, out):
         if e['kind'] != 'exec':
             return self.fail(out, f'{i} was added, not started by this kernel: there is nothing here to run')
-        if e['status'] not in ('stopped', 'sleeping'):     # kernel rule 22: stopped or sleeping, both
+        if e['status'] not in ('stopped', 'sleeping'):     # "start" in aos-spec/proc/kernel: stopped or sleeping, both
             return self.fail(out, f'{i} is {e["status"]}, not stopped or sleeping')
         rc, msg = self.launch(i)
         return self.fail(out, msg + f' It is kept, {e["status"]}: "kernel start {i}" runs it again, "kernel rm --kill {i}" '
@@ -188,7 +188,7 @@ class KernelCalls:
         return 0
 
     def c_kill(self, i, e, out):
-        """kernel v0.1.0 kill: nothing printed on success; afterwards the proc is kept, stopped (v0.1.4). An added one is
+        """kill ("kill" in aos-spec/proc/kernel): nothing printed on success; afterwards the proc is kept, stopped ("Kept after stopping"). An added one is
         asked to ctl stop; its state is not recorded (someone else starts it, the kernel would not hear of it)."""
         if e['kind'] == 'add':
             rc, msg = self.stop_added(e)
@@ -197,14 +197,14 @@ class KernelCalls:
             return self.fail(out, f'{i} is stopped already')
         with self.lock:
             e['ending'] = 'stopped'
-        self.terminate(e)      # kernel rules 3, 30: it ended and what it left is taken away before we answer
+        self.terminate(e)      # "kill lets it stop itself first", "Cleanup when a proc ends" in aos-spec/proc/kernel: it ended and what it left is taken away before we answer
         with self.lock:
             e['status'] = 'stopped'
         self.save()
         return 0
 
     def c_rm(self, i, kill, out):
-        """v0.1.3: rm on an exec'd proc is refused (its root lives here); rm --kill stops it and deletes its root. An added
+        """rm on an exec'd proc is refused ("rm does not delete exec-started procs" in aos-spec/proc/kernel) (its root lives here); rm --kill stops it and deletes its root. An added
         one: rm takes the link away; --kill asks it to ctl stop first."""
         with self.lock:
             e = self.procs.get(i)

@@ -1,5 +1,6 @@
-# ecalib.py: what eca-llm (the eca's llm, eca rule 5) and agenteca.py (the screen, eca rules 1-4, 6) share.
-# The CLIs (claude, codex, pi, agy): the argv of a turn without a screen and of the screen, on one conversation (eca rule 6: its id in X/eca/session.json), aos-mcp attached (eca rule 5).
+# ecalib.py: what eca-llm (the eca's llm) and agenteca.py (the screen) share: X/eca, session.json, the CLI's env, the screen's tmux.
+# The CLIs (claude, codex, pi, agy) go on one conversation ("Same conversation" in aos-spec/agent/eca: its id in X/eca/session.json);
+# the argv of a run is in ecaargv.py; eca-llm's own flags (own_opts) are here too.
 import glob
 import subprocess
 import hashlib
@@ -11,12 +12,12 @@ import uuid
 import aospath
 
 AOS_MCP = aospath.prog('aos-mcp')
-ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a symlink to this (eca rule 1, -a)
+ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a symlink to this ("open -a" in aos-spec/agent/eca/main-screen)
 CLIS = ('claude', 'codex', 'pi', 'agy')     # agy: the Antigravity CLI, through its ACP server (ecaagy.py)
 SELF_ENV = 'AOS_AGENT_SELF'
-A2A_WAIT = 30.0       # eca-a2a rule 3: T, 30 s unless --a2a-wait says otherwise
+A2A_WAIT = 30.0       # T of "Delivered" in aos-spec/agent/eca/eca-a2a: 30 s unless --a2a-wait says otherwise
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
-# when the screen goes (hole 180, agenteca.py)
+# when the screen goes ("When the screen is gone" in aos-spec/agent/eca/main-screen; agentscreen.py)
 SCREEN_MARK = 'the eca screen'
 
 
@@ -35,7 +36,7 @@ def eca_dir(root):
 # for it, its session ids, its pid, "a child of a Claude Code session"): a CLI we start (a screen, a turn without one)
 # is not that session, so it never gets them -- run from under a live session (a test, a person's shell in it), the
 # screen's SessionStart hook would otherwise keep that session's inbox as the screen's and eca-a2a would talk into the
-# live session (line alt-leak-1212). A real Claude Code sets its own; CLAUDE_CONFIG_DIR (the account) is kept.
+# live session. A real Claude Code sets its own; CLAUDE_CONFIG_DIR (the account) is kept.
 FOREIGN_ENV = ('CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ID',
                'CLAUDE_CODE_BRIDGE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_PID', 'CLAUDECODE')
 
@@ -77,39 +78,14 @@ def claude_saved(sid):
     return bool(glob.glob(os.path.join(glob.escape(conf), 'projects', '*', glob.escape(sid) + '.jsonl')))
 
 
-def mcp_argv(cli, root):
-    """The flags that attach aos-mcp (the agent's own tools) to one run of the CLI. root '' = no running agent: none."""
-    if not root:
-        return []
-    if cli == 'claude':
-        f = os.path.join(eca_dir(root), 'mcp.json')
-        with open(f, 'w') as fh:
-            json.dump({'mcpServers': {'aos': {'command': AOS_MCP, 'args': [root]}}}, fh)
-            fh.write('\n')
-        # not --strict-mcp-config: the person's own MCP servers stay (proto8 cli_mcp.py)
-        return ['--mcp-config', f, '--allowedTools', 'mcp__aos']
-    if cli == 'codex':
-        # codex does not hand its own env to an MCP server (proto8, 11-11): the root goes in args, PATH in env
-        env = '{%s = %s, PATH = %s}' % (SELF_ENV, json.dumps(root), json.dumps(os.environ.get('PATH', os.defpath)))
-        return ['-c', 'mcp_servers.aos.command=' + json.dumps(AOS_MCP), '-c', 'mcp_servers.aos.args=' + json.dumps([root]),
-                '-c', 'mcp_servers.aos.env=' + env, '-c', 'mcp_servers.aos.default_tools_approval_mode="approve"']
-    # pi: a one-line extension registering the server (proto8 cli_pi.py)
-    f = os.path.join(eca_dir(root), 'pi-aos-mcp.mjs')
-    server = {'command': AOS_MCP, 'args': [root], 'exposure': 'direct', 'description': 'the aos tools of this agent'}
-    with open(f, 'w') as fh:
-        fh.write('// written by eca-llm before each pi run; do not edit\n'
-                 'export default function (pi) { pi.registerMcpServer("aos", %s); }\n' % json.dumps(server))
-    return ['-e', f]
-
-
 def found(cli):
     return shutil.which(cli) is not None
 
 
 def screen_name(root):
-    """The tmux session of eca rule 1 for the agent at root (ours: one per root, a name tmux takes, no dots or colons).
+    """The tmux session of the screen ("open" in aos-spec/agent/eca/main-screen) for the agent at root (ours: one per root, a name tmux takes, no dots or colons).
     It is also the name of the tmux server it runs on (tmux -L <name>: one server per screen, never the user's default
-    server; user 12-09 paragraph 287, choice a), so that server can be ended alone, nothing of the user's with it."""
+    server), so that server can be ended alone, nothing of the user's with it."""
     return 'aos-eca-' + hashlib.sha1(root.encode()).hexdigest()[:10]
 
 
@@ -124,7 +100,7 @@ def attach_cmd(root):
     return f'tmux -L {n} attach -t {n}'
 
 
-# set on the screen's own server when it opens (user 12-09 paragraphs 288, 292): prefix Ctrl-] (Ctrl-] Ctrl-] sends one to
+# set on the screen's own server when it opens: prefix Ctrl-] (Ctrl-] Ctrl-] sends one to
 # the CLI), no Ctrl-b, and the detach keys on the status line; attach() below sets them again
 SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-]', ';', 'set-option', '-g', 'prefix2', 'None', ';', 'unbind-key', 'C-b',
                ';', 'bind-key', 'C-]', 'send-prefix', ';', 'set-option', '-g', 'status-right', ' detach: Ctrl-] d ')
@@ -148,7 +124,7 @@ def attach(name):
 
 
 def screen_open(root):
-    """eca rule 6: the screen of rule 1 is still there (tmux has that session), whether anyone is attached or not."""
+    """The screen is still there (tmux has that session), whether anyone is attached or not."""
     if not root or not found('tmux'):
         return False
     try:
@@ -159,81 +135,6 @@ def screen_open(root):
     return p.returncode == 0
 
 
-def turn_argv(cli, flags, root, sid, system, last_file=None, add_dirs=()):
-    """One turn without a screen (the llm path). -> (argv, the prompt goes on stdin?, the session id to keep or None).
-    sid '' = a new conversation (claude and pi: we name it; codex names its own thread, read back from its events).
-    add_dirs: the folders of this round's pictures; claude is let read them (--add-dir, eca rule 5), none: no flag."""
-    keep = None
-    if cli == 'claude':
-        argv = ['claude', '-p', '--output-format', 'json'] + flags + (['--add-dir'] + list(add_dirs) if add_dirs else [])
-        if root:
-            if sid:
-                argv += ['--resume', sid]
-            else:
-                keep = new_id()
-                argv += ['--session-id', keep]
-        else:
-            argv += ['--no-session-persistence']
-        if system:
-            argv += ['--append-system-prompt', system]
-        return argv + mcp_argv(cli, root), True, keep
-    if cli == 'codex':
-        argv = ['codex', 'exec'] + (['resume', sid] if sid else []) + flags
-        if system:
-            argv += ['-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False)]
-        argv += mcp_argv(cli, root) + ['--skip-git-repo-check', '--json', '-o', last_file]
-        if not root:
-            argv += ['--ephemeral']
-        return argv + ['-'], True, None
-    argv = ['pi', '-p', '--no-approve'] + flags
-    if root:
-        keep = sid or new_id()
-        argv += ['--session-dir', os.path.join(eca_dir(root), 'pi-sessions'), '--session-id', keep]
-        keep = None if sid else keep
-    else:
-        argv += ['--no-session']
-    if system:
-        argv += ['--append-system-prompt', system]
-    return argv + mcp_argv(cli, root), False, keep
-
-
-def screen_argv(cli, flags, root, sid, system):
-    """The interactive CLI in the screen, on the same conversation as the llm path (eca rule 6). -> (argv, the session
-    id to keep or None). codex with no conversation yet: a new one that the llm path does not know (codex names it)."""
-    keep = None
-    if cli == 'claude':
-        # the pictures of the agent are read from its own folder (eca rule 5): a Read rule, not --add-dir (in the screen
-        # --add-dir stops on a question whether to trust that folder, seen 12-11 with 2.1.345); "//" = an absolute path
-        media = os.path.join(root, 'agent', 'media')
-        os.makedirs(media, exist_ok=True)
-        argv = ['claude'] + flags + ['--allowedTools', f'Read(/{media}/**)']
-        if sid and claude_saved(sid):
-            argv += ['--resume', sid]
-        elif sid:
-            # the id is kept but Claude Code saved nothing under it (a screen left before the first words, seen 12-11:
-            # every later --resume died with "No conversation found"): the same id as a new conversation, as eca-llm does
-            argv += ['--session-id', sid]
-        else:
-            keep = new_id()
-            argv += ['--session-id', keep]
-        if system:
-            argv += ['--append-system-prompt', system]
-        return argv + mcp_argv(cli, root), keep
-    if cli == 'codex':
-        argv = ['codex'] + (['resume', sid] if sid else []) + flags
-        if system:
-            argv += ['-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False)]
-        return argv + mcp_argv(cli, root), None
-    if cli == 'agy':      # its interactive mode cannot take the agent's tools: no screen, session.json left as it is
-        return ['sh', '-c', 'echo "eca open: agy has no screen here: its interactive mode cannot take the aos tools"; exit 1'], None
-    keep = sid or new_id()
-    argv = ['pi', '--no-approve'] + flags + ['--session-dir', os.path.join(eca_dir(root), 'pi-sessions'),
-                                              '--session-id', keep]
-    if system:
-        argv += ['--append-system-prompt', system]
-    return argv + mcp_argv(cli, root), (None if sid else keep)
-
-
 A2A_CLIS = ('claude',)     # eca-a2a: the CLIs with an inbox here (codex and pi: none), the implementation's to say
 
 
@@ -242,12 +143,12 @@ UNLISTED_WHY = 'its eca ext list has no eca-a2a ("X eca ext add eca-a2a" takes i
 
 def own_opts(flags, cli=None):
     """eca-llm's own flags, before the CLI's: --no-a2a / --a2a (the last counts; eca-a2a is on where the CLI has an inbox,
-    A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (eca-a2a rule 3's T), --fresh (a new
+    A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (T of "Delivered" in aos-spec/agent/eca/eca-a2a), --fresh (a new
     conversation each round without a screen), --bin P (agy's program). -> (opts, the CLI's flags); bad value: ValueError."""
     opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': ''}, 0, False, False
     while i < len(flags):
         f = flags[i]
-        if f == '--a2a-unlisted':     # put in by the agent: its source does not list eca-a2a (user 12-09 paragraph 299)
+        if f == '--a2a-unlisted':     # put in by the agent: its source does not list eca-a2a
             unlisted, i = True, i + 1
         elif f == '--fresh':
             opts['fresh'], i = True, i + 1

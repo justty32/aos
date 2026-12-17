@@ -13,7 +13,7 @@ USAGE = 'usage: kernel rename <id> <new id>'
 
 
 def rename(k, argv, out):
-    """kernel rule 37 on kernel k. Success: exit 0, nothing printed. Any refusal: not 0, English, nothing changed."""
+    """rename ("rename" in aos-spec/proc/kernel/rename) on kernel k. Success: exit 0, nothing printed. Any refusal: not 0, English, nothing changed."""
     if len(argv) != 2:
         raise L.UsageError(USAGE)
     i, new = argv

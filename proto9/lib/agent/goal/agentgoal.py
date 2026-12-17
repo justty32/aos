@@ -1,4 +1,4 @@
-# agentgoal.py: the goal of a running agent (extension goal, was agent v0.1.7): goal set/clear/done/remind and the "agent goal" calls; a mixin of agent.Agent.
+# agentgoal.py: the goal of a running agent (aos-spec/agent/goal): goal set/clear/done/remind and the "agent goal" calls; a mixin of agent.Agent.
 import json, os
 
 import aoslib as L
@@ -16,7 +16,7 @@ def same_prog(a, b):
 class GoalMixin:
     """goal (extension goal) and "agent goal ...": a mixin of agent.Agent."""
 
-    # ----- goal (v0.1.7) -----
+    # ----- goal -----
     def goal_text(self):
         g = self.goal
         return '' if not g else (f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\n'
@@ -24,7 +24,7 @@ class GoalMixin:
                                  f'goal: {g["text"]}\n')
 
     def goal_emit(self, event):
-        """v0.1.7: goal_set / goal_done / goal_paused go out through emit; the content is the goal as JSON."""
+        """goal_set / goal_done / goal_paused go out through emit ("The three goal events" in aos-spec/agent/goal); the content is the goal as JSON."""
         with self.cv:
             g = dict(self.goal or {})
         data = {'agent': self.proc, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
@@ -32,7 +32,7 @@ class GoalMixin:
         self.emit(event, json.dumps(data, ensure_ascii=False).encode())
 
     def goal_set(self, text, nudges=GOAL_NUDGES, max_=None):
-        """v0.1.7: a new goal; hangs one notify hook (done -> goal remind --tools K) and the goal_done tool.
+        """A new goal ("goal set" in aos-spec/agent/goal); hangs one notify hook (done -> goal remind --tools K) and the goal_done tool.
         A name someone else already has is left alone (not hung). nudges: -n N (in a row); max_: -m M (in all; None = no cap)."""
         with self.cv:
             self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges, 'total': 0, 'max': max_}
@@ -58,7 +58,7 @@ class GoalMixin:
                 self.descs.pop('goal_done', None)
 
     def goal_take_off(self):
-        """X agent ext rm goal (agent rule 61; user 12-11 paragraph 418, choice a): a goal there is cleared as goal clear
+        """X agent ext rm goal ("Adding and removing goal" in aos-spec/agent/goal): a goal there is cleared as goal clear
         does (the goal, its hook and its tool go), then goal is taken off; added back it has no goal. Run under the lock
         with unregistering it (ExtList.on_rm_locked), so no goal set comes in between. -> ''."""
         with self.cv:
@@ -67,9 +67,9 @@ class GoalMixin:
         return ''
 
     def goal_remind(self, tools=0):
-        """v0.1.7 `goal remind [--tools K]` (the done hook calls it with the event's "tools"; people may too, K = 0):
-        K > 0 = progress: the count in a row goes back to 0, and it reminds all the same (user-advice 12-07, part 82: 5th
-        question b). When nothing is waiting and the goal is on, say the reminder; after N reminders in a row without
+        """`goal remind [--tools K]` ("goal remind" in aos-spec/agent/goal) (the done hook calls it with the event's "tools"; people may too, K = 0):
+        K > 0 = progress: the count in a row goes back to 0, and it reminds all the same ("How reminders are
+        counted"). When nothing is waiting and the goal is on, say the reminder; after N reminders in a row without
         progress, or M in all (goal set -m M; none = no cap), pause it and say so. -> (exit code, text)."""
         with self.cv:
             g = self.goal
@@ -93,7 +93,7 @@ class GoalMixin:
             else:
                 g['count'] += 1
                 g['total'] += 1
-                msg = f'goal: {g["text"]} (reminder {g["total"]})'      # user-advice 12-07: N counts them all
+                msg = f'goal: {g["text"]} (reminder {g["total"]})'      # N counts them all
         if paused:
             self.goal_emit('goal_paused')
         return self.say(msg)
@@ -107,9 +107,9 @@ class GoalMixin:
         if sub == 'set':
             p = L.AP('agent goal set')
             p.add_argument('-n', '--nudges', type=int, default=GOAL_NUDGES)
-            p.add_argument('-m', '--max', type=int)      # v0.1.7: reminders in all; none = no cap
+            p.add_argument('-m', '--max', type=int)      # reminders in all; none = no cap
             p.add_argument('text', nargs='*')
-            a = L.parse_words(p, rest)     # hole 179: flags among or after the words too, -- as say/ask
+            a = L.parse_words(p, rest)     # flags among or after the words too, -- as say/ask
             if a.nudges < 1:
                 raise L.UsageError('agent goal set: -n must be 1 or more')
             if a.max is not None and a.max < 1:

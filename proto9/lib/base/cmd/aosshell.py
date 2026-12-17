@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# aosshell: the interactive mode of a bare `aos` on a terminal -- enter() execs a child zsh that reads the user's own zsh setup first (a temporary ZDOTDIR that removes itself) and then sources aos-shell.zsh.
+# aosshell: the interactive mode of a bare `aos` on a terminal: enter() execs a child zsh that then sources aos-shell.zsh.
+# The child reads the user's own zsh setup first (through a temporary ZDOTDIR that removes itself).
 import os, shlex, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))

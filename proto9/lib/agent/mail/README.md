@@ -17,6 +17,9 @@ agent 的信：信箱、收件口（mail door）、交信程式與新信通知�
 - `maildoor.py`：收件口 `X/agent/mail/door/`（`.sock` 一次收一封、收進 spool 裡的）。
 - `mailput.py`：寄件的一方把信放進收件口（`put_to`），agent 的 mail send 與 `mail-put` 共用。
 - `mailspool.py`：信的檢查、spool、大小上限與字樣，以上幾支共用。
+- `mailgatetell.py`：`mail_gate` 對 agent 說什麼：新信時、agent 閒下來時的摘要（字樣同 `mail_notify`）。
+- `mailgaterules.py`：`mail_gate` 的規則檔、記下說過哪些信、它的 log 行、每封信怎麼判。
+- `mailgatefree.py`：`mail_gate` 看 agent 現在能不能說（閒著、eca 畫面裡沒有一輪在跑）、context 多大，與對 agent 發的請求。
 
 ## 這夾自己的上限
 

@@ -1,4 +1,5 @@
-# aoswire.py: the wire format of a request, both sides -- the first line (argv_line, read_argv_line), the reply in frames o, e, x (frame, trailer, Unframe, unframe), the line when it is not whole.
+# aoswire.py: the wire format of a request, both sides: the first line, the reply in frames o, e, x, the line when it is not whole.
+# The first line: argv_line, read_argv_line; frames: frame, trailer, Unframe, unframe.
 import json, os, re
 
 
@@ -6,10 +7,10 @@ ERR = 'error: '      # err_text's prefix (bad_line_text uses err_text)
 
 
 class LineError(ValueError):
-    """The first line (the argv) of a call over .sock or .in/.out is not well formed (request spec, rule 3a)."""
+    """The first line (the argv) of a call over .sock or .in/.out is not well formed ("The first line" in aos-spec/base/req)."""
 
 
-BAD_LINE_RC = 2      # a first line that is not well formed: nothing done, exit 2 (rule 3a says "not 0"; ours, round 17)
+BAD_LINE_RC = 2      # a first line that is not well formed: nothing done, exit 2 (the spec says "not 0"; 2 is ours)
 _JSON = json.JSONDecoder()      # strict: a raw control character inside a quoted argument is not a JSON string
 
 
@@ -22,7 +23,7 @@ def _quoted(a):
 
 
 def argv_line(argv):
-    """Rule 3a (request spec), the caller's side: the first line written to .sock or .in -- the arguments joined with
+    """The caller's side of "The first line" in aos-spec/base/req: the first line written to .sock or .in -- the arguments joined with
     one blank, each written by _quoted, then a newline. Bytes. read_argv_line reads it back to the same list."""
     return (' '.join(_quoted(a) for a in argv) + '\n').encode()
 
@@ -33,7 +34,7 @@ def read_argv_line(line):
     with " is read as a JSON string up to its closing ", which must be followed by white space or the end of the line;
     a " anywhere else is a plain character (a"b is a"b). Raises LineError (English) when the quote is not closed, the
     closing " is followed by another character, or an escape is wrong -- also for an argument that would hold a NUL or
-    a lone surrogate (\\u0000, \\ud800-\\udfff: no program can be given that; ours, round 17)."""
+    a lone surrogate (\\u0000, \\ud800-\\udfff: no program can be given that; ours)."""
     line = line[:-1] if line.endswith('\n') else line
     argv, i, n = [], 0, len(line)
     while True:
@@ -69,7 +70,7 @@ def read_argv_line(line):
 
 
 def bad_line_text(why):
-    """What the side that receives says about a first line that is not well formed (rule 3a): nothing was done."""
+    """What the side that receives says about a first line that is not well formed ("The first line" in aos-spec/base/req): nothing was done."""
     return err_text(f'the first line (the argv) is not well formed: {why}. Nothing was done. An argument with a blank, '
                     f'a newline or a leading ", or an empty one, is written as a JSON string ("a b", "", "say \\"hi\\""); '
                     'only double quotes count (request spec, rule 3a)')
@@ -77,7 +78,7 @@ def bad_line_text(why):
 
 def err_text(text):
     """The stdout of a failed command: line 1 starts with "error: " (added unless it is there already). Only a habit of
-    ours since call format v0.0.9: the exit code tells failure, over .sock and .in/.out too."""
+    ours: the exit code tells failure, over .sock and .in/.out too."""
     text = text if text.endswith('\n') else text + '\n'
     return text if text.startswith(ERR) else ERR + text
 
@@ -88,14 +89,14 @@ def one_line(text, n=None):
     return t if n is None else t[:n]
 
 
-NO_TRAILER = 125     # request spec "Incomplete reply": the reply is not whole (no closing frame, not in frames) -> the caller's own exit code
+NO_TRAILER = 125     # "Incomplete reply" in aos-spec/base/req: the reply is not whole (no closing frame, not in frames) -> the caller's own exit code
 HEAD_MAX = 32        # a frame head ("o 12\n") is at most 32 bytes, its newline in
 N_MAX = 2147483647   # the largest n of an o or e frame; more is a head not understood
 CHUNK = 65536        # ours: a sender cuts what it writes into frames of at most this much (not in the spec)
 HEAD_RE = re.compile(rb'([oex]) (0|[1-9][0-9]*)\n')
 
 
-# ----- request spec "Exit codes and frames": the reply in frames "o n\n<n bytes>" (stdout), "e n\n<n bytes>" (stderr), last "x N\n" (the closing frame) -----
+# ----- "Exit codes and frames" in aos-spec/base/req: the reply in frames "o n\n<n bytes>" (stdout), "e n\n<n bytes>" (stderr), last "x N\n" (the closing frame) -----
 
 def trailer(rc):
     """The closing frame a server sends last: "x N\n", N the exit code (decimal 0-255; anything else is sent as 1)."""
@@ -166,7 +167,8 @@ def unframe(b):
 
 def root_of(target):
     """The root a .sock / .in-.out target belongs to (N/.sock, N.sock, N/., N. -> N): where its log would be, if it keeps
-    one (proc rule 10: N/log or N/log.*; since 12-14 none unless asked with --log, kernel rule 38)."""
+    one (N/log or N/log.*, "Finding the file" in aos-spec/proc/log; none unless asked with --log, "exec --log" in
+    aos-spec/proc/kernel/log)."""
     for suf in ('/.sock', '.sock', '/.', '.'):
         if target.endswith(suf):
             return target[:-len(suf)]
@@ -176,8 +178,7 @@ def root_of(target):
 def no_trailer_text(target, newline_first=False, root=None, why=None):
     """The English line a caller adds when a reply is not whole (on a line of its own): it ended without its closing
     frame, or (why given) it is not in frames. root: the root the caller was given; when that root is itself the socket
-    file (request spec rule 3a), there is no root folder to find a log in, so no log path is made up (user-advice 12-07,
-    AI-decided)."""
+    file ("sock" in aos-spec/base/req), there is no root folder to find a log in, so no log path is made up."""
     what = (f'is not in frames ({why})' if why else 'ended without its closing frame "x N"')
     head = (('\n' if newline_first else '') +
             f'the reply from {target} {what} (request spec "Incomplete reply"), so this call counts as failed (exit {NO_TRAILER}). '

@@ -1,4 +1,4 @@
-# agenttalk.py: talking to a running agent (agent rules 1-6, 14, 30, 35-37, 43-50): say, listen, ask (-t, -k), chat; a mixin of agent.Agent.
+# agenttalk.py: talking to a running agent ("Conversation" in aos-spec/agent): say, listen, ask (-t, -k), chat; a mixin of agent.Agent.
 import threading, time
 
 import aoslib as L
@@ -7,11 +7,11 @@ from agentmedia import to_marks
 
 
 class TalkMixin:
-    """say, listen, ask, chat (agent rules 1-6, 14, 30, 35-37, 43-50): a mixin of agent.Agent."""
+    """say, listen, ask, chat: a mixin of agent.Agent."""
 
-    # ----- talking (agent rules 1-6, 14, 30, 35-37, 43-50) -----
+    # ----- talking ("Conversation" in aos-spec/agent) -----
     def say(self, text, queue=False, box=None, frm=None, media=None):
-        """media: the pictures given with it (agent rule 62), already copied and held (agentmedia): the hold is let go when
+        """media: the pictures given with it ("Giving images" in aos-spec/agent/image), already copied and held (agentmedia): the hold is let go when
         it is in the inbox, turned away or withdrawn."""
         try:
             return self.say1(text, queue, box, frm, media)
@@ -20,14 +20,14 @@ class TalkMixin:
 
     def say1(self, text, queue, box, frm, media):
         """box (from ask -t): box['abort'] set = the ask gave up while the before_received hooks ran, so do not take it in;
-        box['mid'] is set the moment it is taken in. frm: --from (agent rule 35), kept with the message (rule 37)."""
+        box['mid'] is set the moment it is taken in. frm: --from ("--from" in aos-spec/agent/from), kept with the message."""
         if self.stopping:
             return 1, 'agent is stopping'
         fd = {'from': frm} if frm else {}
-        if media:      # agent rule 63: the events and the inbox carry the pictures too
+        if media:      # "Where images are recorded" in aos-spec/agent/image: the events and the inbox carry the pictures too
             fd['media'] = media
         blocked = self.gate('before_received', {'text': text, 'queue': queue, **fd})
-        if blocked is not None:     # say "taken" = past the blockable before_received hooks (user-advice 12-07)
+        if blocked is not None:     # say "taken" = past the blockable before_received hooks
             return 1, f'not taken: the before_received hook "{blocked[0]}" blocked it: {blocked[1]}'
         with self.cv:
             if box is not None and box.get('abort'):
@@ -49,8 +49,8 @@ class TalkMixin:
         return 0, mid
 
     def listen(self, mid, end=None):
-        """Wait for the answer; with end (a time.time()), give up then and return None. Agent rule 43: when the agent is
-        stopped, a listen still waiting ends now, exit 1 "agent stopped" (the message is kept: listen again after a restart)."""
+        """Wait for the answer; with end (a time.time()), give up then and return None. "listen at stop" in aos-spec/agent: when the
+        agent is stopped, a listen still waiting ends now, exit 1 "agent stopped" (the message is kept: listen again after a restart)."""
         with self.cv:
             if mid not in self.known:
                 return 1, f'unknown id "{mid}"'
@@ -67,11 +67,11 @@ class TalkMixin:
             return self.answers[mid]
 
     def ask(self, text, queue=False, timeout=ASK_TIMEOUT, keep=False, frm=None, media=None):
-        """agent rule 2: say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet
-        (exit 124), else exit 3 (taken: do not send it again; the last line is its id). Rule 14: when the round it is in
+        """ask ("ask" in aos-spec/agent): say, wait for the answer at most timeout s; on timeout withdraw it if it was not taken in yet
+        (exit 124), else exit 3 (taken: do not send it again; the last line is its id). "ask on a failed llm call": when the round it is in
         stops (llm failed / before_llm blocked) it ends at once with exit 3 ("llm failed|blocked: ...", the message stays);
-        rule 30: so when the round is parked (the llm exited 3); keep (-k, --keep-waiting) waits on for the answer or the -t
-        instead. Rule 44: when the agent is stopped, exit 3 at once (kept; -k too)."""
+        "ask when parked" in aos-spec/agent/park: so when the round is parked (the llm exited 3); keep (-k, --keep-waiting) waits on for the answer or the -t
+        instead. "ask at stop": when the agent is stopped, exit 3 at once (kept; -k too)."""
         end = time.time() + timeout
         box = {}
         th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box, frm, media)), daemon=True)
@@ -104,7 +104,7 @@ class TalkMixin:
                 if m['id'] == mid:
                     del self.inbox[i]
                     msg = ask_timeout_text(timeout, mid, 'queue' if m['queue'] else 'next', self.root())
-                    self.answers[mid] = (1, 'withdrawn: ' + msg)     # listen on it: exit 1, "withdrawn: ..." (user-advice 12-07)
+                    self.answers[mid] = (1, 'withdrawn: ' + msg)     # listen on it: exit 1, "withdrawn: ..."
                     self.cv.notify_all()
                     return TIMED_OUT, msg
             if self.stalled and mid in self.stalled['ids']:
@@ -112,11 +112,11 @@ class TalkMixin:
             return TAKEN, ask_timeout_text(timeout, mid, 'round', self.root())
 
     def chat(self, stdin, out, keep=False, frm=None):
-        """agent rule 4: read a line, say it, print its answer, the next line... until stdin ends. Rule 14: when the round of
+        """chat ("chat" in aos-spec/agent): read a line, say it, print its answer, the next line... until stdin ends. "chat on a failed llm call": when the round of
         a line stops (llm failed / blocked), print "(llm failed: <reason>)" (or "(llm blocked: ...)") and read the next
-        line; that one takes the stopped ones along and their one answer is printed once. Rule 30: a parked round prints
-        "(parked: <reason>)" and the next line starts a round of its own. keep (-k): wait as before. Rule 47: when the agent
-        is stopped while a line waits for its answer, end at once with exit 3 (the line is kept). Exit (rules 4, 6, 48):
+        line; that one takes the stopped ones along and their one answer is printed once. "chat when parked" in aos-spec/agent/park: a parked round prints
+        "(parked: <reason>)" and the next line starts a round of its own. keep (-k): wait as before. "chat at stop": when the agent
+        is stopped while a line waits for its answer, end at once with exit 3 (the line is kept). Exit ("Exit code when chat ends", "Exit code of chat ended at stop"):
         0 all answered; 1 a line was refused or failed; 3 a line still waits in a stopped or parked round (the last line
         printed is its id; 3 wins over 1)."""
         bad, pending = False, []      # pending: the ids of our lines whose rounds stopped or were parked (not answered yet)

@@ -32,7 +32,7 @@ def fail(rc, msg):
 
 def image_entry(req):
     """Where the call first carries images (a non-empty "media"), or '': the history (from 1) and the copies an agent adds
-    in "round" ("stdin may carry other keys" in aos-spec/llm); a webchat page takes none (wca rule 1)."""
+    in "round" ("stdin may carry other keys" in aos-spec/llm); a webchat page takes none ("webchat adapter" in aos-spec/agent/wca)."""
     for key, what in (('history', 'history message'), ('round', 'round item')):
         v = req.get(key) if isinstance(req, dict) else None
         for n, m in enumerate(v if isinstance(v, list) else [], 1):
@@ -42,7 +42,7 @@ def image_entry(req):
 
 
 def answer_once(req, args, budget):
-    """A throwaway session, the whole paste, the answer; W takes it off the page (unless --keep), wca rules 2, 9.
+    """A throwaway session, the whole paste, the answer; W takes it off the page (unless --keep), "Model calls that are not a round" in aos-spec/agent/wca.
     -> (rc, reply dict or message)."""
     rc, lim = C.page_limit(args.w, budget)
     if rc:
@@ -90,7 +90,7 @@ def main(argv):
     try:
         req = json.loads(sys.stdin.buffer.read().decode('utf-8'))
         n = image_entry(req)
-        if n:      # 5: needs a person or cannot fit (llm interface rule 8: not sent at all, not dropped quietly)
+        if n:      # 5: needs a person or cannot fit ("Do not drop images silently" in aos-spec/llm/media: not sent at all)
             return fail(5, f'webchat does not accept images ({n}): this llm takes only text, nothing was sent')
         T.check(req)
     except (ValueError, UnicodeDecodeError) as e:

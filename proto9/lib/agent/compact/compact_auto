@@ -1,14 +1,14 @@
 #!/bin/sh
 # compact_auto: a notify hook on the event llm that calls "X agent compact" when the last call's usage "ctx" (the prefix
 # of its last API round trip; "in" when it has no ctx: an eca's "in" adds up every round trip of the turn, so it is far
-# bigger than the conversation) is over a line (extension compact rule 8: shipped as sugar, not hung by default) -- X =
+# bigger than the conversation) is over a line ("No automatic compacting" in aos-spec/agent/compact: shipped as sugar, not hung by default) -- X =
 # the event's "agent"; the line is the number in X/agent/compact_at (one line), 100000 when there is none; the summary's
 # own call ("compact": true), a call with no usage, an eca on eca-llm --fresh (a new conversation every round) and an
 # agent on a direct llm (llm/openai-text, openai-image, openai-image-gen) with --fresh are left alone, and so is a
 # history that is a summary and fewer than 2 x COMPACT_KEEP (agentbase.py, 12) entries after it (the last compact kept 6
-# and fewer than 6 came since: a compact now would fold little, 12-15) unless the usage is over 1.5 x the line. Not
-# twice at once: compact itself refuses a second one (compact rule 1), and after it the usage is not known until the
-# next call (compact rule 11).
+# and fewer than 6 came since: a compact now would fold little) unless the usage is over 1.5 x the line. Not
+# twice at once: compact itself refuses a second one ("compact pauses first"), and after it the usage is not known until the
+# next call ("compact's usage").
 set -- $(python3 -c 'import json, os, sys
 try:
     e = json.load(sys.stdin)
@@ -39,9 +39,9 @@ fresh = len(w) > 2 and os.path.basename(w[0]) == "eca-llm" and "--fresh" in w[2:
 fresh = fresh or (len(w) > 1 and os.path.basename(w[0]) in ("openai-text", "openai-image", "openai-image-gen")
                   and "--fresh" in w[1:])
 sys.exit(0 if fresh else 1)' && exit 0
-# right after a compact the history is its summary and the last COMPACT_KEEP (agentbase.py:35, 6; compact rule 2); over the
+# right after a compact the history is its summary and the last COMPACT_KEEP (agentbase.py, 6; "Which part is replaced"); over the
 # line again before COMPACT_KEEP more came means those alone are over it: a compact now folds only the summary and a few entries
-# again -- a model call every round for little (fsm-try-1215 bug 5). So it waits until 2 x COMPACT_KEEP (12) entries follow the
+# again -- a model call every round for little. So it waits until 2 x COMPACT_KEEP (12) entries follow the
 # summary. Safety valve: over 1.5 x the line it compacts however few came (a model with a small limit must not fail the round).
 # A history it cannot read, or COMPACT_KEEP not found: compact as before.
 [ "$2" = big ] && exec "$AOS" req "$1" agent compact </dev/null

@@ -16,7 +16,7 @@ import aosops
 import aosreq
 from aoswire import one_line
 
-HELP = (     # base calling "help": a word, a TAB, one sentence; also the usage (base cmd "Its own output and exit code")
+HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also the usage ("Its own output and exit code" in aos-spec/base/cmd)
     ('stat', 'aos stat [OPTIONS] [X]: stat (the metatable of X, a folder; else stat)'),
     ('ls', 'aos ls [OPTIONS] [X]: read (the metatable of X, a folder; else ls)'),
     ('read', 'aos read X: read (a file: its content; a folder: as ls)'),
@@ -58,7 +58,7 @@ def warn(s):
 
 def usage(why=None, rc=2):
     """The help lines: on stdout with exit 0 when asked for, on stderr after why when the subcommand is missing or
-    unknown (exit 2; misuse for the rest). A bare aos on a terminal is the interactive mode (base cmd shell)."""
+    unknown (exit 2; misuse for the rest). A bare aos on a terminal is the interactive mode (aos-spec/base/cmd/shell)."""
     if why:
         say(why)
     f = sys.stdout if rc == 0 else sys.stderr
@@ -68,7 +68,7 @@ def usage(why=None, rc=2):
 
 
 def misuse(why):
-    """A subcommand known but used wrong (base cmd "Its own output and exit code"): one line on stderr, exit 2; the
+    """A subcommand known but used wrong ("Its own output and exit code" in aos-spec/base/cmd): one line on stderr, exit 2; the
     help lines are for no subcommand or an unknown one only."""
     say(why)
     return 2
@@ -142,7 +142,7 @@ def do_req(args):
 
 
 def do_call(args, env):
-    """aos call X [WORDS...] (base cmd "aos call"): chooses once, before anything is sent or run -- the attached
+    """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd): chooses once, before anything is sent or run -- the attached
     program (aos exec), else a place that takes requests (aos req), else aos exec. Never the other one after a failure."""
     if not args:
         return misuse('call needs X')
@@ -245,7 +245,7 @@ def main(argv):
         return do_req(args)
     if w == 'call':
         return do_call(args, env)
-    if w == 'cost':      # base cmd "aos cost"
+    if w == 'cost':      # "aos cost" in aos-spec/base/cmd/cost
         if not args:
             return misuse('cost needs X')
         return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say)

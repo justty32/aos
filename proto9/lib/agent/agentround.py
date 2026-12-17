@@ -6,12 +6,12 @@ import copy, json, threading, time
 import aoslib as L
 from agentbase import LLM_PARKED, log
 
-# agent rules 26, 34: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
+# "Cut off" in aos-spec/agent: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
 CUT_OFF = 'the agent was cut off'
 
 
 class RoundMixin:
-    """the loop and one round (agent rules 14-16, 26, 29-31, 33): a mixin of agent.Agent."""
+    """the loop and one round: a mixin of agent.Agent."""
 
     # ----- the loop -----
     def loop(self):
@@ -21,7 +21,7 @@ class RoundMixin:
                     self.cv.wait()
                 if self.stopping:
                     break
-                if self.retryq:     # agent rule 31: a round put back by ctl retry goes before the messages not taken in
+                if self.retryq:     # "ctl retry" in aos-spec/agent: a round put back by ctl retry goes before the messages not taken in
                     g = self.retryq.pop(0)
                     r = {'ids': list(g['ids']), 'cancel': threading.Event(), 'tools_used': 0, 'added': list(g['added']),
                          'entries': dict(g['entries']), 'retry': True, 'kind': g.get('kind', 'stalled'),
@@ -29,24 +29,24 @@ class RoundMixin:
                 else:
                     m = self.inbox.pop(0)
                     r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': [], 'entries': {}}
-                    if self.stalled:    # agent rule 14: the sentences of a stopped round ride along, share this round's answer
+                    if self.stalled:    # "Failed llm call" in aos-spec/agent: the sentences of a stopped round ride along, share this round's answer
                         r['ids'][:0] = self.stalled['ids']
                         r['added'] = list(self.stalled['added'])
                         r['entries'].update(self.stalled['entries'])
-                        r['cut'] = self.stalled.get('cut')     # agent rule 67: it was cut off by the time limit
+                        r['cut'] = self.stalled.get('cut')     # it was cut off by the time limit
                         self.stalled = None
                     self.take(r, m)
                 self.round = r
             self.update_state()
-            self.save()     # agent rule 34: on disk from its start (a kill -9 now keeps it: restore makes it a stopped round)
+            self.save()     # "Stopped rounds and answers are saved too" in aos-spec/agent: on disk from its start (a kill -9 now keeps it: restore makes it a stopped round)
             try:
                 self.run_round(r)
             except Exception as e:
                 log(f'round failed: {type(e).__name__}')
                 self.warn(f'a round failed inside the agent: {e!r}')
                 self.finish(r, 1, f'internal error: {e!r}')
-        # agent rule 26: what was not answered when it stopped stays in the history, as a round that did not go through
-        # (it goes with the next message after a restart); the messages not taken in yet too (rule 44 keeps them)
+        # "Messages unanswered at stop" in aos-spec/agent: what was not answered when it stopped stays in the history, as a round that did not go through
+        # (it goes with the next message after a restart); the messages not taken in yet too
         with self.cv:
             if self.inbox:
                 g = {'ids': [], 'added': [], 'entries': {}, 'reason': 'the agent stopped'}
@@ -62,7 +62,7 @@ class RoundMixin:
             self.cv.notify_all()
 
     def keep_group(self, g, kind):
-        """(with self.cv held) a stopped round goes back where it waits: parked (rule 30) or along with the next one."""
+        """(with self.cv held) a stopped round goes back where it waits: parked (aos-spec/agent/park) or along with the next one."""
         if kind == 'parked':
             self.seq += 1
             g['seq'] = self.seq
@@ -76,11 +76,11 @@ class RoundMixin:
 
     def take(self, r, m):
         """A sentence into the round's history; its entry is kept by id (ctl cancel <id> drops just that one). Its --from
-        goes into that history entry (agent rule 37)."""
+        goes into that history entry ("Where from is recorded" in aos-spec/agent/from)."""
         e = {'role': 'user', 'text': m['text']}
         if m.get('from'):
             e['from'] = m['from']
-        if m.get('media'):      # agent rule 63
+        if m.get('media'):      # "Where images are recorded" in aos-spec/agent/image
             e['media'] = copy.deepcopy(m['media'])
         self.add(r, e)
         r['entries'][m['id']] = e
@@ -91,7 +91,7 @@ class RoundMixin:
 
     def step(self, r, absorb):
         """Between two steps: wait while paused; before asking the model, take in the new non-queued messages (not in a
-        round put back by ctl retry: agent rule 31). False = drop this round."""
+        round put back by ctl retry). False = drop this round."""
         with self.cv:
             while self.paused and not r['cancel'].is_set() and not self.stopping:
                 self.gate_waiting = True
@@ -111,7 +111,7 @@ class RoundMixin:
                 self.inbox[:] = keep
         self.update_state()
         if took:
-            self.save()     # agent rule 34: the sentences taken into the running round are on disk too
+            self.save()     # "Stopped rounds and answers are saved too" in aos-spec/agent: the sentences taken into the running round are on disk too
         return not (r['cancel'].is_set() or self.stopping)
 
     def run_round(self, r):
@@ -126,12 +126,12 @@ class RoundMixin:
             with self.cv:
                 llm = self.llm_argv()     # eca-a2a unlisted: eca-llm gets --a2a-unlisted (agentext)
             llm, why = self.llm_run(llm)
-            if why:      # agent rule 16: never called out (no llm set, or it cannot be called): "exit" is null
+            if why:      # "llm_failed" in aos-spec/agent/hook: never called out (no llm set, or it cannot be called): "exit" is null
                 self.fire('llm_failed', {'exit': None, 'reason': why})
                 return self.finish(r, 1, f'llm failed: {why}', stall=True)
             tools = self.tooldefs()
             with self.cv:
-                # agent rule 29: "round" = the sentences this round answers (with their --from, rule 37)
+                # "round in the llm call" in aos-spec/agent/park: the sentences this round answers (with their --from)
                 rnd = []
                 for i in r['ids']:
                     e = r['entries'].get(i) or {}
@@ -142,7 +142,7 @@ class RoundMixin:
                     self.cut_note(r, req)
             ns = {}
             limit = self.llm_limit()
-            self.llm_begin('round')      # eca rule 1: eca open is refused (or waits) while this runs without the screen
+            self.llm_begin('round')      # "No open while running outside the screen" in aos-spec/agent/eca: eca open is refused (or waits) while this runs without the screen
             t0 = time.time()
             try:
                 rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
@@ -154,13 +154,13 @@ class RoundMixin:
             if r['cancel'].is_set() or self.stopping:
                 return self.finish(r, 1, self.halted())
             if self.timed_out(rc, sec, limit, ns):
-                # agent rule 67: killed at the limit (with all it started): said in X/log, llm_failed says "timeout", the
-                # round stops as rule 14 says and its words go again with the reminder (CUT_NOTE)
+                # "When the limit is hit" in aos-spec/agent/timeout: killed at the limit (with all it started): said in X/log, llm_failed says "timeout", the
+                # round stops as a failed llm call does and its words go again with the reminder (CUT_NOTE)
                 log(f'llm timed out after {limit:g} s (round {" ".join(r["ids"])}): killed')
                 self.fire('llm_failed', {'exit': rc, 'reason': out.strip(), 'sec': sec, 'timeout': limit})
                 return self.finish(r, 1, f'llm failed: {out.strip()} (killed, with all it started)', stall=True, cut=limit)
             if rc == LLM_PARKED and 'why' not in ns and not self.oneshot:
-                # agent rule 30: taken, no answer yet -> parked; no llm_failed, the event parked (reason = its stdout)
+                # "Park when the llm returns 3" in aos-spec/agent/park: taken, no answer yet -> parked; no llm_failed, the event parked (reason = its stdout)
                 self.fire('parked', {'ids': list(r['ids']), 'reason': out})
                 return self.finish(r, 1, out, park=True)
             reply = None
@@ -169,34 +169,34 @@ class RoundMixin:
                     reply = json.loads(out)
                 except ValueError:
                     pass
-                # agent rule 15: keys the agent does not know are left alone (not an error)
+                # "Extra keys in the llm reply" in aos-spec/agent: keys the agent does not know are left alone (not an error)
                 if not isinstance(reply, dict) or not isinstance(reply.get('text', ''), str) \
                         or not isinstance(reply.get('calls') or [], list):
                     reply, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
             if reply is None:
                 reason = ns.get('why') or out.strip() or f'exit {rc}'
-                # agent rule 16: "exit" = the llm's exit code (0 when its reply was not readable; 125 no trailer);
-                # null when it could not be called at all (no path, not executable, nobody on its socket); rule 41: "sec"
+                # "llm_failed" in aos-spec/agent/hook: "exit" = the llm's exit code (0 when its reply was not readable; 125 no trailer);
+                # null when it could not be called at all (no path, not executable, nobody on its socket); "The llm event" in aos-spec/agent/tokens: "sec"
                 # too, but not with a null exit (it never went out)
                 self.fire('llm_failed', {'exit': None, 'reason': reason} if 'why' in ns else
                           {'exit': rc, 'reason': reason, 'sec': sec})
                 done = self.finish(r, 1, f'llm failed: {reason}', stall=True)
                 if 'why' not in ns:
-                    self.wca_over(rc, r['ids'])     # wca rule 10: webchat-llm's 6 -> compact, then ctl retry (agentwca)
+                    self.wca_over(rc, r['ids'])     # "Forced compacting" in aos-spec/agent/wca/long: webchat-llm's 6 -> compact, then ctl retry (agentwca)
                 return done
             self.llm_done(reply, sec)
-            self.wca_warnings(reply)      # wca rules 8, 11: webchat-llm's warnings into status and X/log (agentwca)
+            self.wca_warnings(reply)      # "Tell people about compacting and cutting" in aos-spec/agent/wca/long: webchat-llm's warnings into status and X/log (agentwca)
             calls = reply.get('calls') or []
             entry = {'role': 'assistant', 'text': reply.get('text', '')}
             if calls:
                 entry['calls'] = calls
-            else:      # agent rule 33: the round's last assistant entry carries the ids it answers
+            else:      # "ids when answered" in aos-spec/agent/park: the round's last assistant entry carries the ids it answers
                 entry['ids'] = list(r['ids'])
             with self.cv:
                 self.add(r, entry)
             if not calls:
                 return self.finish(r, 0, entry['text'])
-            self.save()     # agent rule 34: on disk after each step of the round (the reply with its calls, each result)
+            self.save()     # "Stopped rounds and answers are saved too" in aos-spec/agent: on disk after each step of the round (the reply with its calls, each result)
             for c in calls:
                 if not self.step(r, False):
                     return self.finish(r, 1, self.halted())
@@ -210,10 +210,10 @@ class RoundMixin:
                 self.save()
 
     def finish(self, r, rc, text, stall=False, park=False, cut=None):
-        """stall (agent rule 14: the llm call failed, or before_llm blocked it): the round stops and goes back to idle; its
-        sentences stay in the history unanswered and go with the next one (listen keeps waiting). park (rule 30: the llm
-        exited 3): the same, but the round waits on its own until ctl retry. The agent stopping (rule 26): the round is
-        kept as one that did not go through (it goes with the next message after a restart). cut (agent rule 67): the
+        """stall ("Failed llm call" in aos-spec/agent: the llm call failed, or before_llm blocked it): the round stops and goes back to idle; its
+        sentences stay in the history unanswered and go with the next one (listen keeps waiting). park (the llm
+        exited 3): the same, but the round waits on its own until ctl retry. The agent stopping ("Messages unanswered at stop"): the round is
+        kept as one that did not go through (it goes with the next message after a restart). cut ("When the limit is hit" in aos-spec/agent/timeout): the
         llm was killed at that many seconds; a round kept keeps the mark (also one carried from before) until answered."""
         cancelled = None
         with self.cv:
@@ -258,4 +258,4 @@ class RoundMixin:
             self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending})
         self.save()
         if stall and not self.oneshot and not self.stopping:
-            self.screen_watch(text)     # hole 180 (agenteca.py): a round an eca's open screen stopped runs when it goes
+            self.screen_watch(text)     # "When the screen is gone" in aos-spec/agent/eca (agenteca.py): a round an eca's open screen stopped runs when it goes

@@ -1,4 +1,6 @@
-# agentsrc.py: an agent source folder S (spec-1208 agent-src.md, source v0.1.3-0.1.5): load_source reads its defaults (S/agent/llm, system, tools/, hooks/), and the listings shared by `S agent ...` (agent-src) and the running agent (hook ls, tools ls [-j], tools get).
+# agentsrc.py: an agent source folder S (aos-spec/agent/source): load_source reads its defaults, and the shared listings.
+# The defaults: S/agent/llm, system, tools/, hooks/. The listings are shared by `S agent ...` (agent-src) and the running
+# agent (hook ls, tools ls [-j], tools get).
 import json, os
 
 import aoslib as L
@@ -7,7 +9,7 @@ from agentext import read_levels
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 
 
-# ---------- the source folder (source v0.1.3) ----------
+# ---------- the source folder ----------
 
 def load_source(S):
     """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}, and the extensions
@@ -16,9 +18,9 @@ def load_source(S):
     to nothing among them are in d['broken'] too, which agent-src prints on stderr for the one-shot S commands."""
     ad = os.path.join(S, 'agent')
     d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'broken': []}
-    d['ext'], ws = read_levels(S)     # user 12-09 paragraphs 299, 313, 314: each level's meta (default its meta.json) -> "ext"
+    d['ext'], ws = read_levels(S)     # "Which extensions the source carries" in aos-spec/agent/source: each level's meta (default its meta.json) -> "ext"
     d['warnings'] += ws
-    log = d['warnings'].append       # no S/agent/cwd any more (source v0.1.5, part 126): the cwd is the proc's, not the agent's
+    log = d['warnings'].append       # no S/agent/cwd ("agent has no cwd of its own" in aos-spec/agent): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')
     if p:
         lines = raw.strip().splitlines()
@@ -30,7 +32,7 @@ def load_source(S):
         except aoslater.CannotCall as e:    # agent/source.md: it starts anyway; this one line in status, and each call
             d['llm_warn'] = f'source llm {p}: it cannot be called as things are: {e}'    # fails with it (not "no llm set")
             log(d['llm_warn'])
-    p, raw, _ = L.read_named(ad, 'llm-timeout')      # agent rule 67: one line, the seconds one llm call may take
+    p, raw, _ = L.read_named(ad, 'llm-timeout')      # "Where the limit comes from" in aos-spec/agent/timeout: one line, the seconds one llm call may take
     if p:
         try:
             v = float(raw.strip().split()[0])
@@ -50,7 +52,7 @@ def load_source(S):
         if n.startswith('.'):
             continue
         path = os.path.join(td_dir, n)
-        if os.path.islink(path) and not os.path.exists(path):     # user 12-09 paragraph 297: said plainly
+        if os.path.islink(path) and not os.path.exists(path):     # a broken link: said plainly
             log(f'source tool skipped: {path}: a link to nothing ({os.readlink(path)})')
             d['broken'].append(d['warnings'][-1])
             continue
@@ -59,7 +61,7 @@ def load_source(S):
         except ValueError as e:
             log(f'source tool skipped: {e}')
             continue
-        if name in d['tools']:      # user-advice 12-07: the first in sorted order wins, the others become warnings
+        if name in d['tools']:      # the first in sorted order wins, the others become warnings
             log(f'source tool skipped: {path}: name "{name}" already taken by {d["tools"][name]} (the first in sorted order)')
             continue
         d['tools'][name] = path
@@ -78,7 +80,7 @@ def load_source(S):
                 continue
             for n in sorted(os.listdir(kd)):
                 hp = os.path.join(kd, n)
-                if not n.startswith('.') and os.path.islink(hp) and not os.path.exists(hp):    # user 12-09 paragraph 297
+                if not n.startswith('.') and os.path.islink(hp) and not os.path.exists(hp):    # a broken link: said plainly
                     log(f'source hook {hp}: a link to nothing ({os.readlink(hp)}); it is kept and fails when called')
                     d['broken'].append(d['warnings'][-1])
                 if not n.startswith('.'):
@@ -142,7 +144,7 @@ def hook_lines(hooks, all_=False, event=None):
 
 
 def tool_jsons(tools, descs=None, warn=None):
-    """agent rule 18: tools ls -j -- one tooldef JSON a line, the one sent to the model (name = the registered name,
+    """tools ls -j ("tools ls -j" in aos-spec/agent) -- one tooldef JSON a line, the one sent to the model (name = the registered name,
     description = the --desc one when given); one that cannot be read is left out (warn(msg) when given)."""
     out = ''
     for name, path in tools.items():
@@ -166,7 +168,7 @@ def tool_lines(tools, descs=None):
             desc = tool_def(path)['description']
         except ValueError as e:
             desc = f'(broken: {e})'
-        if descs and name in descs:     # v0.1.4 tools add --desc
+        if descs and name in descs:     # tools add --desc
             desc = descs[name]
         out += f'{name}\t{" ".join(desc.split())}\n'
     return out

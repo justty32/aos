@@ -1,6 +1,5 @@
 # aoshelpobj.py: `aos help X [WORDS...]` -- look at X once, ask both sides (the request "help", the exec metatable run with "help"), print each answer under its header.
-# The plan: thinking/2026-12/16/help-plan-1216 (user's ruling 12-16); the spec branch is base/cmd ("aos help"), "help"
-# in base/call. Order: the request side first, then the exec side; what is attached under X sorted by name. Runs at
+# "aos help" in aos-spec/base/cmd/help, "help" in aos-spec/base/call. Order: the request side first, then the exec side; what is attached under X sorted by name. Runs at
 # most one request and one program, each for at most WAIT seconds; a tool (a folder with tooldef.json) is never run,
 # its tooldef.json is read; a file is never run; nothing is started (no kernel, no start, no wake).
 import json

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-# aos-shutdown: stops the top kernel of a root and waits until it and everything under it is gone (`aos-shutdown <root>`; the plan: thinking/2026-12/14/aos-boot規劃-1214) -- finds the kernel by the lock it holds on <root>/kernel/pid (and checks that pid's command line is that kernel), asks it "ctl stop" (SIGTERM when it cannot be called), waits at most 30 s, then lists what is still alive under <root>; never kills. The kernel itself marks what it ran sleeping, so aos-boot wakes it. Not in any spec: a tool of this install, like install.
+# aos-shutdown: stops the top kernel of a root and waits until it and everything under it is gone (`aos-shutdown <root>`).
+# Finds the kernel by the lock it holds on <root>/kernel/pid (and checks that pid's command line is that kernel), asks it
+# "ctl stop" (SIGTERM when it cannot be called), waits at most 30 s, then lists what is still alive under <root>; never
+# kills. The kernel itself marks what it ran sleeping, so aos-boot wakes it. Not in any spec: a tool of this install, like install.
 """usage: aos-shutdown <root>
   Stops the top kernel of <root>: "aos req <root> ctl stop" (SIGTERM to it when it cannot be called), then waits until
   it has ended and nothing it ran is left (at most 30 s from the start). What was running is marked sleeping and wakes

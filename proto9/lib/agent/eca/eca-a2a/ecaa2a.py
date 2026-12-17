@@ -14,10 +14,10 @@ import ecalib as E
 import aospath
 
 HOOK = aospath.prog('eca-a2a-hook')
-STEPS_HOOK = aospath.prog('eca-steps-hook')     # 12-13 (line alt-steps-1213): one line a step into X/eca/steps/
+STEPS_HOOK = aospath.prog('eca-steps-hook')     # one line a step into X/eca/steps/ (agent/eca/steps)
 STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both settings files, with eca-a2a or without; a tool
-# that fails comes as PostToolUseFailure, not PostToolUse (real Claude Code 2.1.346, 12-13): without it a failed step looks unfinished
-GUARD_HOOK = aospath.prog('eca-guard-hook')     # 12-13 (line alt-guard-1213): PreToolUse of Bash, off unless X/eca/guard/mode
+# that fails comes as PostToolUseFailure, not PostToolUse (Claude Code 2.1.346): without it a failed step looks unfinished
+GUARD_HOOK = aospath.prog('eca-guard-hook')     # PreToolUse of Bash, off unless X/eca/guard/mode (agent/eca/guard)
 EVENTS = 'events.jsonl'
 EVENTS_MAX = 1024 * 1024       # bytes of X/eca/a2a/events.jsonl: a line that would pass it starts the file anew (put_event)
 LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew; never written
@@ -28,7 +28,7 @@ SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen
 SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
 # StopFailure (a turn ended by an API error; Claude Code runs no Stop then): only the busy mark below is taken off for it
 HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure')
-BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>}; task 004)
+BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>}; read by mail_gate)
 STOP_EVENT = 'eca_stop'       # emitted on the agent (agent emit) when the screen's CLI ends a turn (Stop, StopFailure)
 ENVELOPE_FROM = '<cross-session-message from="aos-'     # how our envelope starts (ecaa2arun.envelope, ack_id)
 HAS_INBOX = E.A2A_CLIS          # eca-a2a: which CLIs have an inbox is the implementation's (codex and pi: none here)
@@ -70,8 +70,8 @@ def mark_busy(root, on):
 
 
 def is_busy(root):
-    """Is a turn of the screen's CLI running: the mark X/eca/busy (mark_busy) is there. What events.jsonl was read for
-    until 12-16; a prompt that is not ours is no longer written there."""
+    """Is a turn of the screen's CLI running: the mark X/eca/busy (mark_busy) is there. Not read from events.jsonl: a
+    prompt that is not ours is not written there."""
     return os.path.lexists(os.path.join(root, 'eca', BUSY))
 
 
@@ -82,7 +82,7 @@ def steps_hooks(root):
 
 
 def guard_hooks(root):
-    """The hook of ./eca-guard-hook X (12-13, line alt-guard-1213): PreToolUse, matcher Bash (it judges Bash only, so no
+    """The hook of ./eca-guard-hook X: PreToolUse, matcher Bash (it judges Bash only, so no
     other tool starts it), next to the steps' hook. Behind `test -e X/eca/guard/mode`: with no mode file (the default,
     off) only that test runs, no Python. -> {'PreToolUse': [group]}, to be added after steps_hooks' group."""
     q = shlex.quote(os.path.join(root, 'eca', 'guard', 'mode'))
@@ -100,7 +100,7 @@ def add_hooks(hooks, root):
 def write_settings(root):
     """The settings the screen's Claude Code is started with (--settings <this file>; nothing of the user's own settings
     is written): crossSessionInbound accept (a message from outside is taken in, not held for a person to approve) and
-    the hooks that tell us its inbox, the receipts and the answers, and (task 004) when a turn runs; and (12-13) the
+    the hooks that tell us its inbox, the receipts and the answers, and when a turn runs (for mail_gate); and the
     steps (steps_hooks) and the guard (guard_hooks); claude's (ecaclaude.screen_merge) when the eca carries it, which
     raises ecaclaude.Blocked (eca open fails, nothing started) when S/eca/claude/hooks.json cannot be read. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root)
@@ -118,9 +118,9 @@ def write_settings(root):
 
 
 def write_session_settings(root):
-    """The settings of a Claude Code screen opened without eca-a2a (user 12-12: after /clear in the screen the next open
-    went back to the conversation before it): one SessionStart hook, eca-a2a-hook X session, that keeps the CLI's session
-    id in X/eca/session.json; no inbox, no events; and (12-13) the steps (steps_hooks) and the guard (guard_hooks).
+    """The settings of a Claude Code screen opened without eca-a2a ("A person switches the conversation in the screen" in
+    aos-spec/agent/eca/claude/session): one SessionStart hook, eca-a2a-hook X session, that keeps the CLI's session
+    id in X/eca/session.json; no inbox, no events; and the steps (steps_hooks) and the guard (guard_hooks).
     Nothing of the user's own settings is written. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root) + ' ' + SESSION_ONLY
     f = os.path.join(E.eca_dir(root), SESSION_SETTINGS)
@@ -137,7 +137,7 @@ def write_session_settings(root):
 
 
 def wanted(root, row):
-    """Is this line of the hook read by anyone (user 12-16: no write that is not needed): a start always (the inbox), a
+    """Is this line of the hook read by anyone ("Hooks write only what is read" in aos-spec/agent/eca/events): a start always (the inbox), a
     prompt when it is the receipt of one of our envelopes, a stop while an eca-llm round waits for it (WAITING). Whether
     a turn runs is not read from here (is_busy)."""
     ev = row.get('ev')

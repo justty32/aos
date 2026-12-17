@@ -1,10 +1,10 @@
 # ecashellparse.py: the reading part of ecashell.py (split off for the 300-line limit): parse(src, base, scope, ctx,
 # st, out) cuts a bash command line into simple commands (words with their quotes taken off and their byte offsets,
-# scopes, subshells, here-documents) by the rules of anchor-1213's lib/shell.lua, plus what shell.lua does not do (the
-# Python one is the one the view trusts; README.md, eca-steps): <(...) and >(...) parsed as commands (the word is
-# "procsub"), the commands of a case (patterns left out), $(...) and `...` in an unquoted here-document parsed as
-# commands, each command's "before" / "after" (the operator around it: && || | ; & newline), nesting past DEPTH_MAX
-# raises TooDeep. ecashellword.py reads one word; ecashell.py says which word is run.
+# scopes, subshells, here-documents) by the rules of the lib/shell.lua it was rewritten from, plus what shell.lua does
+# not do (the Python one is the one the view trusts): <(...) and >(...) parsed as commands (the word is "procsub"),
+# the commands of a case (patterns left out), $(...) and `...` in an unquoted here-document parsed as commands, each
+# command's "before" / "after" (the operator around it: && || | ; & newline), nesting past DEPTH_MAX raises TooDeep.
+# ecashellword.py reads one word; ecashell.py says which word is run.
 import re
 
 from ecashellword import META, WordReader

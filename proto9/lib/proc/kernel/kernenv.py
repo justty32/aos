@@ -1,9 +1,10 @@
-# kernenv.py: kernel exec --env NAME=VALUE (kernel rule 36): checks the pairs and makes the dict the proc keeps (start, wake and a kernel started again give it the same); a value is never put in a message (it may be a secret), only the name.
+# kernenv.py: kernel exec --env NAME=VALUE ("exec --env" in aos-spec/proc/kernel/exec): checks the pairs, makes the dict the proc keeps.
+# Start, wake and a kernel started again give it the same; a value is never put in a message (it may be a secret), only the name.
 import json, re
 
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
-# AOS_PROC_SELF, AOS_KERNEL: the kernel's own (kernel rules 1, 4); AOS_MT_BUSY: not passed on (kernel rule 1); AOS_OBJ,
-# AOS_OP: set by the one that runs it (base spec, operation rule 6)
+# AOS_PROC_SELF, AOS_KERNEL: the kernel's own ("exec", "AOS_KERNEL" in aos-spec/proc/kernel); AOS_MT_BUSY: not passed on ("exec"); AOS_OBJ,
+# AOS_OP: set by the one that runs it ("Who runs the metatable program" in aos-spec/base)
 RESERVED = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_MT_BUSY', 'AOS_OBJ', 'AOS_OP')
 
 

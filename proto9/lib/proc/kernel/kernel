@@ -19,12 +19,12 @@ import kernold
 import kernreg
 import extdom
 
-# user 12-09 paragraph 297: with no argv and an absolute AOS_PROC_SELF it is a proc another kernel (or an agent) started
+# "A kernel under a kernel" in aos-spec/proc/kernel: with no argv and an absolute AOS_PROC_SELF it is a proc another kernel (or an agent) started
 # with kernel exec: K = that root, and the one that started it has joined its stdout and stderr already (its --log, or
 # /dev/null)
 SELF = os.environ.get('AOS_PROC_SELF', '')
 as_source = os.path.basename(sys.argv[0]) == '.exec'      # run as S/.exec (a source folder): only what kernel exec does
-LOGNAME = None      # kernel rule 38: the top kernel's --log <name> (before K, so "<home>/bin/kernel ... K" ends with K)
+LOGNAME = None      # "exec --log" in aos-spec/proc/kernel/log: the top kernel's --log <name> (before K, so "<home>/bin/kernel ... K" ends with K)
 if sys.argv[1:] == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
     sys.stdout.write(L.help_text([L.source_row('kernel')] if as_source else [
         ('kernel [--log <name>] K', 'serve the folder K (made if missing) as a top kernel; --log: one file name in K'),
@@ -49,21 +49,21 @@ for v in ('AOS_AGENT_SELF', 'AOS_PROC_SELF', 'AOS_HOOK_EVENT', 'AOS_KERNEL'):   
     os.environ.pop(v, None)
 try:
     os.makedirs(os.path.join(K, 'kernel'), exist_ok=True)
-    LOCK = kernold.take_root(os.path.join(K, 'kernel'))     # never two kernels on one root (aos-boot plan question 1)
+    LOCK = kernold.take_root(os.path.join(K, 'kernel'))     # never two kernels on one root ("One kernel per endpoint" in aos-spec/proc/kernel/impl)
 except kernold.RootTaken as e:
     print(f'error: kernel: {e}')
     sys.exit(kernold.BUSY)
 except OSError as e:     # K is a file, K/kernel/pid is a link or a folder, not writable ...
     print(f'error: kernel: cannot take {K} as its root: {e.strerror or e}' + (f' ({e.filename})' if e.filename else ''))
     sys.exit(1)
-try:     # read before the output goes away, so the one who started it is told why (user 12-14: it stops, nothing overwritten)
+try:     # read before the output goes away, so the one who started it is told why ("A registry list it cannot read" in aos-spec/proc/kernel/impl)
     kernreg.check(os.path.join(K, 'kernel'))
 except kernreg.Unreadable as e:
     print(f'error: kernel {K}: {e}: not started, the file is left as it is (mend it or move it away, then start again)')
     sys.exit(1)
-if not started and LOGNAME is None:      # kernel rule 29 (12-14): no --log, no log: stdout and stderr to /dev/null
+if not started and LOGNAME is None:      # "The kernel's own log" in aos-spec/proc/kernel/log: no --log, no log: stdout and stderr to /dev/null
     L.quiet()
-elif not started:     # kernel rules 29, 38 / proc rules 12-13: the top kernel asked for a log joins its own stdout and stderr to K/<name>
+elif not started:     # the same, "exec --log"; "Who opens the file" in aos-spec/proc/log: the top kernel asked for a log joins its own stdout and stderr to K/<name>
     try:
         L.open_log(os.path.join(K, LOGNAME), 'kernel', K)
     except (L.LogRefused, OSError) as e:      # a link, a FIFO, a folder, not writable ...: one line, not a traceback
@@ -79,12 +79,12 @@ STATE = os.path.join(K, 'state')
 TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext ls', 'what this kernel carries (only kernel)'),
             ('state', 'this proc\'s state'), ('status', 'the same as state'), ('log', 'the last lines of its log'),
             ('ctl stop', 'stop this kernel; the procs it runs are put to sleep'), L.HELP_ROW]
-KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'eca'))     # K ext: the domains on K (12-09 paragraphs 313, 314)
-KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel (ext-common rule 4)
+KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'eca'))     # K ext: the domains on K ("Each level manages its own" in aos-spec/base/ext)
+KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel ("Remove now: rm" in aos-spec/base/ext)
 
 
 def set_state(s):
-    tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level (recommended layout, request spec rule 9)
+    tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level ("Wrap the endpoint's top level" in aos-spec/base/req/top)
     with open(tmp, 'w') as fh:
         fh.write(s + '\n')
     os.replace(tmp, STATE)
@@ -95,7 +95,7 @@ done = threading.Event()
 
 def top(argv, stdin, out):
     """K/.sock: "kernel ..." goes to the kernel; the top kernel is a proc nobody started, so it also answers the proc calls
-    it can (proc rules 1, 2, 4, 16): state (= status), log, ctl stop. Anything else: 2, nothing done (proc rule 6)."""
+    it can (aos-spec/proc): state (= status), log, ctl stop. Anything else: 2, nothing done ("Unknown calls")."""
     rc = L.help_at(argv, TOP_HELP, out, '', lambda a: top(a, stdin, out), ('kernel', 'ext').__contains__)
     if rc is not None:      # "help" in aos-spec/base/call: help <word> goes down, <action> help explains it
         return rc
@@ -108,7 +108,7 @@ def top(argv, stdin, out):
             out.write(fh.read())
         return 0
     if argv == ['log']:
-        b = L.log_tail(L.find_log(K))      # proc rule 10: K/log, then K/log.* (a --log under another name is not found)
+        b = L.log_tail(L.find_log(K))      # "Finding the file" in aos-spec/proc/log: K/log, then K/log.* (a --log under another name is not found)
         if b is None:
             out.write(L.err_text(f'{K} keeps no log (no {K}/log nor {K}/log.*: started without --log, or with a '
                                  'name X log does not find)'))
@@ -126,7 +126,7 @@ def top(argv, stdin, out):
 set_state('running')
 signal.signal(signal.SIGTERM, lambda *_: done.set())
 signal.signal(signal.SIGINT, lambda *_: done.set())
-k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too (rule 4 looks deep first)
+k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too ("Order of opening several socks" in aos-spec/base/req)
 ext_srv = KEXT.serve(K, 'kernel')      # K/ext/.sock
 top_srv = L.serve(os.path.join(K, '.sock'), top, 'kernel')
 k.log(f'up: {K}')
@@ -134,8 +134,8 @@ k.wake_all()
 while not done.wait(0.2):
     pass
 set_state('stopping')
-k.shutdown([top_srv, ext_srv])     # stop_serving takes our own .sock entries away (request spec rule 3)
-try:      # user 12-09 paragraph 297: ended, K/state goes too, so "K state" is not answered (127) instead of an old "stopping"
+k.shutdown([top_srv, ext_srv])     # stop_serving takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
+try:      # "Cleanup when a proc ends" in aos-spec/proc/kernel: ended, K/state goes too, so "K state" is not answered (127) instead of an old "stopping"
     os.unlink(STATE)
 except OSError:
     pass

@@ -25,7 +25,8 @@ aos/aos-boot	proc/kernel/aos-boot
 aos/aos-shutdown	proc/kernel/aos-shutdown
 aos/aos-mount	p9ft/aos-mount
 agent-1207/proclib.py	proc/proclib.py
-agent-1207/aoslog.py	proc/aoslog.py
+agent-1207/aoslog.py	base/aoslog.py
+proc/aoslog.py	base/aoslog.py
 agent-1207/prochook.py	proc/hook/prochook.py
 agent-1207/kernel	proc/kernel/kernel
 agent-1207/kernlib.py	proc/kernel/kernlib.py

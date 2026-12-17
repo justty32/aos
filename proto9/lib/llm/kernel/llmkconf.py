@@ -1,4 +1,6 @@
-# llmkconf.py: the llm kernel's models and presets and how a call's argv is read (from llm-kernel, 12-09: the 300-line limit) -- S/llm/conf.json (llm kernel rules 1, 2; registering them there is ours), llm models and llm presets, llm call's argv (rule 3): the preset, --model, the flags, --from.
+# llmkconf.py: the llm kernel's models and presets and how a call's argv is read: S/llm/conf.json, llm models, llm presets.
+# "Model list", "preset" in aos-spec/llm/kernel (registering them in S/llm/conf.json is ours); llm call's argv ("llm call"): the preset,
+# --model, the flags, --from.
 import json, os
 
 import aoslater
@@ -10,7 +12,7 @@ from oaicli import key_bad
 class ConfMixin:
     """The models and presets, and reading a call (a mixin of llm-kernel's LLMKernel)."""
 
-    # ----- the list of models and presets (llm kernel rules 1, 2; how they are registered is ours: S/llm/conf.json) -----
+    # ----- the list of models and presets (how they are registered is ours: S/llm/conf.json) -----
     def load(self):
         path = os.path.join(self.src, 'llm', 'conf.json')
         try:
@@ -21,7 +23,7 @@ class ConfMixin:
             conf = {}
         if not isinstance(conf, dict):
             conf = {}
-        self.conf_dir = os.path.dirname(path)      # llm kernel rule 1: a relative path in the list is from its folder
+        self.conf_dir = os.path.dirname(path)      # a relative path in the list is from its folder ("Model list" in aos-spec/llm/kernel)
         lim = conf.get('limit', LIMIT)
         self.limit = lim if isinstance(lim, int) and lim >= 1 else LIMIT
         for m in conf.get('models') or []:
@@ -33,13 +35,13 @@ class ConfMixin:
             if why:
                 self.log(f'preset {str(p.get("name") if isinstance(p, dict) else p)[:60]!r} left out: {why}')
         for m in conf.get('models') or []:     # ours: a key read from L's env leaves it, so the hooks and models L runs
-            if isinstance(m, dict) and isinstance(m.get('key_env'), str):     # do not get it (only a model's own, rule 9)
+            if isinstance(m, dict) and isinstance(m.get('key_env'), str):     # do not get it (only a model's own, "Keys for another llm" in aos-spec/llm/kernel/key)
                 os.environ.pop(m['key_env'], None)
-        P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # rule 1: the same as "llm models"
-        P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # rule 2: the same as "llm presets"
+        P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # the same as "llm models"
+        P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # the same as "llm presets"
 
     def from_conf(self, p):
-        """llm kernel rule 1: a relative path written in S/llm/conf.json is from the folder that file is in."""
+        """A relative path written in S/llm/conf.json is from the folder that file is in."""
         return p if p.startswith('/') else os.path.normpath(os.path.join(self.conf_dir, p))
 
     def model_in(self, m):
@@ -73,7 +75,7 @@ class ConfMixin:
         if not isinstance(media, list) or any(x != 'image' for x in media):
             return '"media" is a list; the only kind is "image" (["image"] = the model takes pictures)'
         key = None
-        if m.get('key_file') is not None:      # rule 6: a file outside any root, 0600
+        if m.get('key_file') is not None:      # "Keys stay on L's side" in aos-spec/llm/kernel/key: a file outside any root, 0600
             kf = m['key_file']
             if not isinstance(kf, str) or not kf:
                 return '"key_file" is a path (a relative one is from the folder of conf.json)'
@@ -90,7 +92,7 @@ class ConfMixin:
                 key = fh.read().strip()
             if key and key_bad(key):      # it would go in a header (or an env): refused here, never printed
                 return f'the key in its key file {kf} cannot be sent: {key_bad(key)}'
-        elif m.get('key_env') is not None:     # rule 6: or L's own env
+        elif m.get('key_env') is not None:     # or L's own env
             key = os.environ.get(str(m['key_env']), '').strip() or None
             if key is None:
                 return f'its key is to come from ${m["key_env"]}, which is not set or empty'
@@ -144,7 +146,7 @@ class ConfMixin:
     def presets_text(self):
         return ''.join(f'{n}\t{p["model"]}\t{" ".join(p["args"])}\n' for n, p in self.presets.items())
 
-    # ----- llm call: the argv (rule 3) -----
+    # ----- llm call: the argv ("llm call flags", "llm call --from" in aos-spec/llm/kernel) -----
     def parse(self, argv):
         """-> (preset or None, --model or None, {flag key: value} in the order given, --from or None); raises Bad."""
         preset = mod = frm = None
@@ -205,7 +207,7 @@ class ConfMixin:
         merged = dict(self.presets[preset]['flags']) if preset is not None else {}
         for k, v in fl.items():
             merged[k] = v
-        self.check_flags(model, merged)      # rule 3: the preset's and the call's together, as that model sees them
+        self.check_flags(model, merged)      # the preset's and the call's together, as that model sees them
         return preset, model, merged, frm or '-'
 
     def fail_text(self, msg):

@@ -1,4 +1,5 @@
-# aoscaller.py: one call from the caller's side (from aoslib.py, 12-09; rewritten 12-11 on aos/) -- run_capture runs a file or an exec metatable with all output collected (timeout, cancel, "could not be started"); req_capture and req_stream send a request to a .sock or .in/.out through aosreq.
+# aoscaller.py: one call from the caller's side -- run_capture runs a file or an exec metatable with all output collected
+# (timeout, cancel, "could not be started"); req_capture and req_stream send a request to a .sock or .in/.out through aosreq.
 import os, signal, subprocess, threading, time
 
 import aospath
@@ -29,10 +30,10 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
                 partial=False, stderr=subprocess.STDOUT, maxout=None):
     """Run t (a file, or a folder with an exec metatable) with all of stdin given and all output collected: (exit code,
     text). 127 = t is not there, 126 = cannot be run. 124 = timed out, 130 = cancelled (both kill the process group).
-    nostart (a dict): for hooks and the llm, where "could not be started" is its own case (hook rule 12, agent rule 16):
+    nostart (a dict): for hooks and the llm, where "could not be started" is its own case ("A hook cannot be called" in aos-spec/proc/hook, "Failed llm call" in aos-spec/agent):
     then nostart['why'] is set (English) -- nothing to run, an exec metatable that is unusable, Popen failed.
     partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled".
-    stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, tooldef 0.3.0).
+    stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, "Only stdout is the result" in aos-spec/llm/tooldef).
     maxout: at most this many bytes of output are taken; more kills the process group: 1, an English line (ours)."""
     env = env or os.environ
     try:

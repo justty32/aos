@@ -1,7 +1,7 @@
 # agentscreen.py: the life of an eca's screen after it is open: close it, close it when the agent stops, rerun what it stopped.
 # A mixin of agent.Agent beside agenteca.py. The screen has a tmux server of its own (ecalib.tmux_argv), so ending it
-# touches nothing of the user's. "close" and "When the screen is gone" are in main of aos-spec/agent/eca, "When eca is
-# stopped" in aos-spec/agent/eca/aseca; a round the screen stopped runs again once the screen is gone.
+# touches nothing of the user's. "close" and "When the screen is gone" are in aos-spec/agent/eca/main-screen, "When eca
+# is stopped" in aos-spec/agent/eca/as-eca; a round the screen stopped runs again once the screen is gone.
 import os
 import signal
 import stat
@@ -77,7 +77,7 @@ class ScreenMixin:
     """Closing the screen and what waits on it going (eca close, the agent stopping and starting again)."""
 
     def eca_close(self, out):
-        """eca rule 2: close the screen, the conversation kept; refused while it answers."""
+        """"close" in aos-spec/agent/eca/main-screen: close the screen, the conversation kept; refused while it answers."""
         if not self.screen_up():
             out.write('no screen open\n')
             return 0
@@ -105,10 +105,10 @@ class ScreenMixin:
         drop_socket(self.root())
         return 0, ''
 
-    # ----- user 12-09 paragraph 294: the screen is part of the eca, it closes when the eca stops -----
+    # ----- "When eca is stopped" in aos-spec/agent/eca/as-eca: the screen is part of the eca, it closes with it -----
     def screen_stop_start(self):
         """stop() (ctl stop; SIGTERM: kernel kill, the kernel stopping): close the open screen in a thread, busy or not (the
-        stop cuts a round in hand as always, agent rule 26); inside the kernel's 5 s before SIGKILL (1.5 + 1.5 + 0.5 s)."""
+        stop cuts a round in hand as always); inside the kernel's 5 s before SIGKILL (1.5 + 1.5 + 0.5 s)."""
         if not self.proc or self.oneshot:
             return
 
@@ -127,8 +127,8 @@ class ScreenMixin:
             t.join(timeout)
 
     def screen_after_start(self):
-        """Started again: no screen is opened (eca open does). A round its screen stopped runs again now (eca rule 2, hole
-        180), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
+        """Started again: no screen is opened (eca open does). A round its screen stopped runs again now ("When eca is
+        stopped" in aos-spec/agent/eca/as-eca), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
         if not self.proc:
             return
         with self.cv:
@@ -141,7 +141,7 @@ class ScreenMixin:
         else:
             self.retry_screen_blocked('not open when it started again')
 
-    # ----- hole 180 (user 12-09 paragraph 259, choice a): the rounds the open screen stopped run again when it goes -----
+    # ----- "When the screen is gone" in aos-spec/agent/eca/main-screen: the rounds the screen stopped run again -----
     def screen_blocked(self):
         """(with self.cv held) the ids of the stopped round when the screen stopped it (its reason has
         ecalib.SCREEN_MARK: eca-llm blocked it while the screen was open, eca-a2a could not put it in, or the screen went
@@ -162,7 +162,7 @@ class ScreenMixin:
     def screen_watch(self, reason):
         """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
         SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
-        the CLI quit), then run it again (hole 180)."""
+        the CLI quit), then run it again."""
         if E.SCREEN_MARK not in (reason or '') or not self.proc:
             return
         with self.cv:

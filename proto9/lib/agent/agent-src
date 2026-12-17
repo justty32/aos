@@ -54,7 +54,7 @@ def src_help(argv):
 
 
 def warn(d):
-    """user 12-09 paragraph 297: a tool or hook link to nothing in S is said on stderr, one "warning: " line each, for the
+    """A tool or hook link to nothing in S is said on stderr, one "warning: " line each, for the
     one-shot S commands (the other warnings stay quiet here; the running agent has them all in its status and log)."""
     for w in d['broken']:
         sys.stderr.write(f'warning: {w}\n')
@@ -84,11 +84,11 @@ def main(argv):
         p = L.AP('agent ask')
         p.add_argument('--queue', action='store_true')
         p.add_argument('-t', '--timeout', type=float, default=A.ASK_TIMEOUT)
-        p.add_argument('--from', dest='frm')     # agent rule 35: kept with the message
-        p.add_argument('--image', action='append', default=[])    # agent rule 62; a one-shot keeps the copies until the ask is over
+        p.add_argument('--from', dest='frm')     # "--from" in aos-spec/agent/from: kept with the message
+        p.add_argument('--image', action='append', default=[])    # "Giving images" in aos-spec/agent/image; a one-shot keeps the copies until the ask is over
         p.add_argument('-k', '--keep-waiting', action='store_true')   # taken for the same argv as a running ask; a one-shot
         p.add_argument('text', nargs='*')                              # has no next round, so a failed llm call fails at once
-        a = L.parse_words(p, rest)     # hole 179 (choice a): flags among or after the words too
+        a = L.parse_words(p, rest)     # flags among or after the words too ("say" in aos-spec/agent)
         if a.timeout <= 0:
             raise L.UsageError('agent ask: -t must be more than 0 seconds')
         text = A.read_text(a.text, sys.stdin.buffer if not a.text else None)
@@ -114,10 +114,10 @@ def main(argv):
     if sub == 'tools' and rest == ['ls']:
         sys.stdout.write(A.tool_lines(d['tools']))
         return 0
-    if sub == 'tools' and rest in (['ls', '-j'], ['ls', '--json']):     # agent rule 18: S agent tools ls -j too
+    if sub == 'tools' and rest in (['ls', '-j'], ['ls', '--json']):     # "tools ls -j" in aos-spec/agent: S agent tools ls -j too
         sys.stdout.write(A.tool_jsons(d['tools']))
         return 0
-    if sub == 'tools' and rest[:1] == ['call']:     # tools-call rule 8: a source has no call (it is read-only)
+    if sub == 'tools' and rest[:1] == ['call']:     # "Read-only defaults" in aos-spec/agent/source: a source has no call
         sys.stdout.write(L.err_text('agent tools call: an agent source is read-only and runs no tools; start it (kernel '
                                     'exec) and call the tool on the running agent (nothing done)'))
         return 2

@@ -1,12 +1,15 @@
-# agentmedia.py: receives, stores and cleans the pictures given with a message (aos-spec/agent/image, the extension image): --image paths are checked (refused at the door when image is not carried) and copied into X/agent/media/ (a one-shot: a folder of its own, taken away at the end), the history entry points to the copy by "media", "ext rm image" turns every picture into its mark, and a copy no message points to any more goes at the next save; a mixin of agent.Agent.
+# agentmedia.py: receives, stores and cleans the pictures given with a message (aos-spec/agent/image); a mixin of agent.Agent.
+# --image paths are checked (refused at the door when image is not carried) and copied into X/agent/media/ (a one-shot:
+# a folder of its own, taken away at the end), the history entry points to the copy by "media", "ext rm image" turns
+# every picture into its mark, and a copy no message points to any more goes at the next save.
 import hashlib, os, shutil, struct, tempfile
 
 import aoslib as L
 from agentbase import MEDIA_MAX_BYTES, MEDIA_MAX_COUNT, log
 
 EXT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}
-MEDIA_MAX_PIXELS = 25_000_000    # agent rule 62 (the limits are ours): width x height at most 25 million (5000 x 5000);
-                                 # a model takes a picture of 8000 x 8000 (64 million) in, then refuses the call (12-15)
+MEDIA_MAX_PIXELS = 25_000_000    # "Attaching images" in aos-spec/agent/image (the limits are ours): width x height at most 25 million (5000 x 5000);
+                                 # a model takes a picture of 8000 x 8000 (64 million) in, then refuses the call
 
 
 def sniff(b):
@@ -24,7 +27,7 @@ def sniff(b):
 
 # Only what surely cannot go is turned away: no width and height in the headers, or too many pixels. An odd end (no IEND,
 # no FF D9, no ";", bytes after it) is let through: a decoder takes most of those, and turning away a good picture is
-# worse than letting one bad one reach the model, whose refusal llm/openai-image explains (12-15 review).
+# worse than letting one bad one reach the model, whose refusal llm/openai-image explains.
 def _png(b):
     if len(b) < 24 or b[12:16] != b'IHDR':
         return 'no IHDR header at the start'
@@ -92,7 +95,7 @@ def media_mark(m):
 
 def check_one(p):
     """One --image path -> (0, mime, bytes) or (exit code, English). Only absolute paths of files; no URLs; a picture
-    with no readable width and height, or larger than MEDIA_MAX_PIXELS, is turned away here, before a model refuses it (12-15)."""
+    with no readable width and height, or larger than MEDIA_MAX_PIXELS, is turned away here, before a model refuses it."""
     bad = L.path_check('--image', p, 'this version takes no URLs, only the absolute path of a file')
     if bad:
         return 2, bad[1]
@@ -132,7 +135,7 @@ def to_marks(e):
 
 
 class MediaMixin:
-    """the pictures given with a message (agent rules 62-64): a mixin of agent.Agent."""
+    """the pictures given with a message ("Giving images" in aos-spec/agent/image): a mixin of agent.Agent."""
 
     def media_dir(self):
         if self.proc:

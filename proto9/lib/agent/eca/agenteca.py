@@ -10,6 +10,7 @@ import time
 
 import aoslib as L
 import ecaa2a as A2A
+import ecaargv as EA
 import ecaclaude as C
 import ecaclaudellm as CL
 import ecalib as E
@@ -196,7 +197,7 @@ class EcaMixin:
             # no eca-a2a: still the one hook that keeps the session id (a /clear in the screen starts another one);
             # not when the CLI's flags have their own --settings (theirs is neither merged nor overridden)
             flags = flags + ['--settings', A2A.write_session_settings(self.proc)]
-        argv, keep = E.screen_argv(kind, flags, self.proc, sid, system)
+        argv, keep = EA.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
             E.write_session(self.proc, kind, keep)     # "Same conversation" in aos-spec/agent/eca: the llm path goes on with this conversation
         # the pane's env is the tmux server's, not ours (a server someone else started keeps its own): the names that

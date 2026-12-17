@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-# aos-mcp: an MCP server (stdio JSON-RPC) that shows one running agent's tools to an outside CLI (Claude Code, codex, pi) -- `aos-mcp [X]` (X = the agent's root, absolute; none = $AOS_AGENT_SELF): tools/list = `X agent tools ls -j` (asked again each time), tools/call = `X agent tools call <name>` with the arguments on stdin (extension tools-call; 0 = the result, 4 = isError: it ran and failed, other = isError: it did not run, the agent's English reason); each call in its own thread; notifications/cancelled closes that call's connection (tools-call rule 4: the agent stops the tool); after a call, a changed list sends notifications/tools/list_changed. Copied in shape from proto8's aos-mcp (proto8/py/aos/apps/mcp/), standard library only. Our own (no spec has aos mcp yet): docs/自己定的.md.
+# aos-mcp: an MCP server (stdio JSON-RPC) that shows one running agent's tools to an outside CLI (aos-spec/agent/aos-mcp).
+# `aos-mcp [X]` (X = the agent's root, absolute; none = $AOS_AGENT_SELF): tools/list = `X agent tools ls -j` (asked again
+# each time), tools/call = `X agent tools call <name>` with the arguments on stdin (extension tools-call; 0 = the result,
+# 4 = isError: it ran and failed, other = isError: it did not run, the agent's English reason); each call in its own
+# thread; notifications/cancelled closes that call's connection ("Cancelling tools call" in aos-spec/agent/tools-call:
+# the agent stops the tool); after a call, a changed list sends notifications/tools/list_changed. Copied in shape from
+# proto8's aos-mcp (proto8/py/aos/apps/mcp/), standard library only.
 import json
 import os
 import re
@@ -8,7 +14,7 @@ import sys
 import threading
 
 NAME = 'aos-mcp'
-TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef rule 1: a name the agent gives that is not this is left out
+TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # "Description" in aos-spec/llm/tooldef: a name the agent gives that is not this is left out
 PROTOCOL = '2025-06-18'          # answered when the client names no version
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
@@ -153,7 +159,7 @@ class Server:
             job['cancelled'] = True
             p = job['proc']
         if p is not None and p.poll() is None:
-            p.terminate()        # aos req ends: the connection closes whole (tools-call rule 4)
+            p.terminate()        # aos req ends: the connection closes whole ("Cancelling tools call")
 
     def serve(self):
         for line in sys.stdin:

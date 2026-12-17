@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 # eca-guard-hook: the Claude Code PreToolUse hook of an eca screen that stops three slips before a Bash command runs
-# (12-13, line alt-guard-1213; README.md "護欄（guard）") -- `eca-guard-hook X [--mode off|log|block]`, the hook's JSON
-# on stdin. The mode: --mode, else the first word of X/eca/guard/mode (a mode that is not a plain file: off), else off.
-# off: nothing at all (stdin read and dropped for at most LIMIT_S, nothing printed, exit 0; only os, sys, time and
-# select imported). log: judged (ecaguard.py: no-destroy-outside-scratch,
-# no-heredoc-into-repo, no-bare-ls), never stopped; anything judged (deny, unsure, note) is one line in
-# X/eca/guard/log.jsonl. block: the same, and a deny is given to Claude Code as DENY_STYLE says, with a sentence for the
-# model. Only tool_name Bash of a PreToolUse is judged; any other tool or event passes without a line. Whatever goes
-# wrong (input not JSON, too big, an error, past LIMIT_S) passes too, with a line (verdict error): a broken guard must
-# not stop the worker. The scratch folders and repos: X/eca/guard/conf.json {"scratch": [...], "repos": [...]} or
-# ecaguard's defaults; ~ is $HOME (else the home in transcript_path). "unsure" passes for now (README).
+# (README.md) -- `eca-guard-hook X [--mode off|log|block]`, the hook's JSON on stdin. The mode: --mode, else the first
+# word of X/eca/guard/mode (a mode that is not a plain file: off), else off. off: nothing at all (stdin read and
+# dropped for at most LIMIT_S, nothing printed, exit 0; only os, sys, time and select imported). log: judged
+# (ecaguard.py: no-destroy-outside-scratch, no-heredoc-into-repo, no-bare-ls), never stopped; anything judged (deny,
+# unsure, note) is one line in X/eca/guard/log.jsonl. block: the same, and a deny is given to Claude Code as
+# DENY_STYLE says, with a sentence for the model. Only tool_name Bash of a PreToolUse is judged; any other tool or
+# event passes without a line. Whatever goes wrong (input not JSON, too big, an error, past LIMIT_S) passes too, with
+# a line (verdict error): a broken guard must not stop the worker. The scratch folders and repos:
+# X/eca/guard/conf.json {"scratch": [...], "repos": [...]} or ecaguard's defaults; ~ is $HOME (else the home in
+# transcript_path). "unsure" passes for now (README.md, "這夾自己的做法").
 import os
 import sys
 
 MODES = ('off', 'log', 'block')
-# How a deny is said (README): 'json' prints {"hookSpecificOutput": {"hookEventName": "PreToolUse",
-# "permissionDecision": "deny", "permissionDecisionReason": R}} on stdout and exits 0 (tried on the real CLI 2.1.346,
-# 12-13: the step is stopped and R reaches the model); 'exit2' writes R on stderr and exits 2 (not tried).
+# How a deny is said (README.md, mode): 'json' prints {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+# "permissionDecision": "deny", "permissionDecisionReason": R}} on stdout and exits 0 (tried on the real CLI 2.1.346:
+# the step is stopped and R reaches the model); 'exit2' writes R on stderr and exits 2 (not tried).
 DENY_STYLE = 'json'
 LIMIT_S = 1.8                      # the hook's own cap (2 s with room to spare); past it the step passes (with a line)
 STDIN_MAX = 8 * 1024 * 1024        # bytes of stdin read as JSON; more: passes (with a line), the rest read and dropped

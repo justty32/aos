@@ -5,15 +5,12 @@
 # Whether it is an eca or a wca is its own declaration: the list names it, nothing else is looked at ("Which agent is an
 # eca" in aos-spec/agent/eca/as-eca, "Which agent is a wca" in aos-spec/agent/wca/as-wca). While running anything at X's
 # level may be added or removed except agent itself ("What X's level can add and remove" in aos-spec/agent).
-# ExtMixin (a mixin of agent.Agent): has_ext, the calls, X/ext/.sock, the switches of kernel (X/kernel/, AOS_KERNEL for
-# its tools, its procs put to sleep and woken), eca and wca (their folder and register), llm-self, eca-a2a.
+# ExtMixin (a mixin of agent.Agent): has_ext, the calls, X/ext/.sock, the switches of eca and wca (their folder and
+# register), llm-self, eca-a2a; the kernel part itself is in agentextkern.py.
 import os
 
 import aoslater
 import ecalib
-import kernlib
-import kernold
-import kernreg
 from agentbase import log
 from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ext, read_meta, unknown, write_meta
 
@@ -178,44 +175,6 @@ class ExtMixin:
         self.srvs.append(self.ext_plug()['X'].serve(self.proc, 'agent'))
         self.kernel_serve()
 
-    def kernel_take_on(self):
-        """X ext add kernel (ExtList on_add, before it is registered): make and serve the kernel part now -> '' or why not."""
-        if not self.proc:
-            return 'a one-shot agent cannot be a kernel'
-        try:
-            if self.kernel_open():
-                self.kernel_serve()
-                self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
-                self.kernel.wake_all()      # as-kernel: taken off and back, the ones it put to sleep wake
-        except OSError as e:
-            return f'its kernel part could not be made ({e})'
-        except (kernreg.Unreadable, kernold.RootTaken) as e:      # its registry cannot be read; another kernel holds its root
-            return f'its kernel part could not be made: {e}'
-        log('ext add: kernel (a kernel from now on)')
-        return ''
-
-    def kernel_take_off(self):
-        """X ext rm kernel (ExtList on_rm, before it is unregistered; "Remove" in aos-spec/proc/kernel/as-kernel): taken off first
-        under the lock (no X kernel ... starts a proc from then on), then stopped: X/kernel/*.sock go, the procs it runs go
-        to sleep (up to 5 s); X/kernel/ stays. When stopping it fails it is put back, serving again. -> '' or why not."""
-        with self.cv:
-            k, self.kernel = self.kernel, None
-        if k is None:
-            return ''       # not one (an rm at the same time took it off)
-        try:
-            n = k.shutdown()
-        except OSError as e:
-            with self.cv:
-                k.closed, self.kernel = False, k
-            try:
-                k.serve()
-            except OSError:
-                pass
-            return f'its kernel part could not be stopped ({e})'
-        self.kernel_kept = k      # taken back on, the same one (its names in memory: the registry may be off)
-        log(f'ext rm: kernel (no kernel from now on; {n} put to sleep)')
-        return ''
-
     def ext_load(self):
         """After the source and save.json are in ("The list in the instance" in aos-spec/base/ext): each level takes on
         what its list says -- its own register's "ext" when it has one, else (its first start) the source's -- then
@@ -254,47 +213,6 @@ class ExtMixin:
         for w in ws:
             log('warning: ' + w)
             self.warn(w)
-
-    # ----- the kernel domain (as-kernel in aos-spec/proc/kernel; without it: no X/kernel, its tools ask the kernel over it) -----
-    def kernel_env(self):
-        """AOS_KERNEL for its tools: itself when it is a kernel too; else the kernel that manages it (the AOS_KERNEL it was
-        started with, "AOS_KERNEL" in aos-spec/proc/kernel), none when it had none."""
-        if not self.proc:
-            return {}
-        if self.kernel is not None:
-            return {kernlib.KERNEL_ENV: self.proc}
-        return {kernlib.KERNEL_ENV: self.up_kernel} if self.up_kernel else {}
-
-    def kernel_open(self):
-        """The kernel part is made only when needed and only once: on a start whose list has kernel (ext_load), or "X ext
-        add kernel" while it runs (kernel_take_on, then kernel_serve). Taken off and back on while it runs ("Remove" in
-        aos-spec/proc/kernel/as-kernel): the one taken off comes back, its names as they were ("Switch for saving the registry
-        list" in aos-spec/proc/kernel/registry: with the registry off they are in its memory only; its X/kernel/conf.json is not read again). True = made (or brought back) now."""
-        with self.cv:
-            if self.kernel is None and self.proc:
-                k = getattr(self, 'kernel_kept', None)
-                if k is not None:
-                    self.kernel_kept, k.closed = None, False
-                    self.kernel = k
-                else:
-                    self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
-                return True
-        return False
-
-    def kernel_serve(self):
-        if self.kernel is not None:
-            self.kernel.serve()
-
-    def kernel_wake(self):
-        """"One more step when stopping and starting again" in aos-spec/proc/kernel/as-kernel: on a start the procs it started wake before started is sent."""
-        if self.kernel is not None:
-            self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc})')
-            self.kernel.wake_all()
-
-    def kernel_down(self):
-        """"How to carry it" in aos-spec/proc/kernel/as-kernel: on a stop the procs it started go to sleep (they wake when it starts again)."""
-        if self.kernel is not None:
-            self.kernel.shutdown()
 
     # ----- eca-a2a: eca-llm learns it from its argv -----
     def a2a_on(self):

@@ -1,23 +1,25 @@
-# timercmds.py: the commands of the timer proc (from timerproc, 12-09: the 300-line limit) -- "X agent timer add|rm|ls" (timer rules 2, 3) as TimerCmds, a mixin of timerproc's Timers (self.cv, self.timers, self.n, self.save), and the times they read and print: D (dur), T (when), local time with the zone (local), the next time on a grid.
+# timercmds.py: the commands of the timer proc, "X agent timer add|rm|ls", and the times they read and print.
+# "timer add", "timer rm and ls" in aos-spec/agent/timer. TimerCmds is a mixin of timerproc's Timers (self.cv, self.timers,
+# self.n, self.save); the times: D (dur), T (when), local time with the zone (local), the next time on a grid.
 import base64, datetime, json, re, time
 
 import aoslib as L
 import aoslater
 
-NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # hook rule 3 (an event id)
+NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # an event id ("Events" in aos-spec/proc/hook)
 DUR_RE = re.compile(r'^([1-9][0-9]*)([smhd]?)$')
 UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
-DEFAULT_T = 60          # timer rule 2: -t S, 60 by default
+DEFAULT_T = 60          # "timer add" in aos-spec/agent/timer: -t S, 60 by default
 
 
 def dur(s):
-    """timer rule 2: D = a positive whole number of seconds, or with s, m, h, d; at least 1 s. -> seconds or None."""
+    """D ("timer add" in aos-spec/agent/timer) = a positive whole number of seconds, or with s, m, h, d; at least 1 s. -> seconds or None."""
     m = DUR_RE.match(s or '')
     return int(m.group(1)) * UNIT[m.group(2)] if m else None
 
 
 def when(s, now):
-    """timer rule 2: T = 09:00 (the next 09:00) or ISO 8601 with no blanks (no zone = local time). -> epoch or None."""
+    """T ("timer add" in aos-spec/agent/timer) = 09:00 (the next 09:00) or ISO 8601 with no blanks (no zone = local time). -> epoch or None."""
     if not s or any(c.isspace() for c in s):
         return None
     m = re.fullmatch(r'(\d{1,2}):(\d{2})(?::(\d{2}))?', s)
@@ -40,7 +42,7 @@ def when(s, now):
 
 
 def local(t):
-    """timer rule 3: times in local time with the zone."""
+    """Times in local time ("timer rm and ls" in aos-spec/agent/timer) with the zone."""
     return datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
 
 
@@ -69,7 +71,7 @@ class TimerCmds:
                 with self.cv:
                     if rest[0] not in self.timers:
                         return 1, L.err_text(f'agent timer rm: no timer named "{rest[0]}" (agent timer ls lists them)')
-                    del self.timers[rest[0]]      # a call running now is not stopped (timer rule 3)
+                    del self.timers[rest[0]]      # a call running now is not stopped ("timer rm and ls")
                     self.cv.notify_all()
                 self.save()
                 return 0, ''
@@ -103,7 +105,7 @@ class TimerCmds:
         if bool(a.after) + bool(a.every or a.at) != 1 or (a.after and (a.every or a.at)):
             raise L.UsageError('agent timer add: give one of --every D, --after D, --at T (--at T may take --every D too)')
         tgt, bad = L.later_words('agent timer add', tgt, 'a timer calls a root, a unix path (give an absolute one)')
-        if bad:      # timer rule 2: <target> an absolute path or a replaced word ($AOS_..., kept as written; "Registered
+        if bad:      # "timer add": <target> an absolute path or a replaced word ($AOS_..., kept as written; "Registered
             return bad[0], L.err_text(bad[1])      # by a request" in aos-spec/base/req); not checked to be there
         now = time.time()
         t = {'missed': a.missed, 'timeout': a.timeout, 'target': tgt[0], 'argv': tgt[1:],
@@ -123,7 +125,7 @@ class TimerCmds:
                 t.update(period=d, anchor=at, next=next_on_grid(at, d, now) if at <= now else at,
                          sched=f'at {local(at)} every {a.every}')
             else:
-                if at <= now:      # timer rule 2: a one-time T that is past
+                if at <= now:      # "timer add": a one-time T that is past
                     return 1, L.err_text(f'agent timer add: {a.at} ({local(at)}) is past already; a timer that is called '
                                          'once needs a time to come (add --every D to call it from then on, on that grid)')
                 t.update(period=None, anchor=at, next=at, sched=f'at {local(at)}')

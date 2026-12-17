@@ -1,12 +1,12 @@
-# ecastepsmask.py: what eca-steps-hook masks in a tool_input before it keeps it (12-13, line alt-steps-1213; README.md
-# "遮金鑰"): bound(v) first cuts the input to a size masking can do fast (each string to MASK_MAX characters, all strings
-# together to MASK_BUDGET, lists and objects to ITEMS_MAX, nesting to DEPTH_MAX), then mask(v) applies MASKS to every
-# string and puts *** for the whole value of a key named like a secret. Every pattern is written so that it cannot
-# backtrack far: each starts only where a word starts (a look-behind) and every repeat has an upper bound, so the time
-# grows with the length of the string, not its square; the rules written as functions (NAME=value read as a shell word
-# by word_end, curl -d fields) only go forward. The value's own quotes and the = are kept (*** in place of what was
-# between them), so the view reads the command as it was. A white list: a key in free text (a letter's body) is not
-# seen. Standard library only.
+# ecastepsmask.py: what eca-steps-hook masks in a tool_input before it keeps it (README.md "遮金鑰"): bound(v) first cuts
+# the input to a size masking can do fast (each string to MASK_MAX characters, all strings together to MASK_BUDGET,
+# lists and objects to ITEMS_MAX, nesting to DEPTH_MAX), then mask(v) applies MASKS to every string and puts *** for
+# the whole value of a key named like a secret. Every pattern is written so that it cannot backtrack far: each starts
+# only where a word starts (a look-behind) and every repeat has an upper bound, so the time grows with the length of
+# the string, not its square; the rules written as functions (NAME=value read as a shell word by word_end, curl -d
+# fields) only go forward. The value's own quotes and the = are kept (*** in place of what was between them), so the
+# view reads the command as it was. A white list: a key in free text (a letter's body) is not seen. Standard library
+# only.
 import re
 
 MASK_MAX = 16384          # characters of one string looked at; the rest is cut before masking (the hook keeps 4 KiB)
@@ -128,7 +128,7 @@ def data_fields(s):
     return ''.join(out) + s[k:] if out else s
 
 
-MASKS = (     # (what, pattern or None, replacement or a function of the string): in this order (README: the table)
+MASKS = (     # (what, pattern or None, replacement or a function of the string): in this order; the first item of each says what it masks
     ('PEM private key', re.compile(r'-----BEGIN ([A-Z ]{0,64})PRIVATE KEY-----.*?(?:-----END [A-Z ]{0,64}PRIVATE KEY-----|\Z)',
                                    re.S), r'-----BEGIN \1PRIVATE KEY-----***'),
     ('user:password@ in a URL', re.compile(

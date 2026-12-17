@@ -51,7 +51,7 @@ class Proc:
         os.makedirs(self.dir, exist_ok=True)
         self.cv = threading.Condition(threading.RLock())
         self.stopping = False
-        self.killed = False          # SIGTERM (kernel kill, kernel rule 3): at most 5 s, so the ones in flight are cut
+        self.killed = False          # SIGTERM (kernel kill, "kill lets it stop itself first" in aos-spec/proc/kernel): at most 5 s, so the ones in flight are cut
         self.end = threading.Event()
         self.state_text = None
         self.srvs = []
@@ -73,18 +73,18 @@ class Proc:
         rc = L.help_at(argv, rows, out, '', lambda a: self.handle(a, stdin, out), (self.DOMAIN,).__contains__)
         if rc is not None:      # "help" in aos-spec/base/call: help <domain> ... goes down to the domain
             return rc
-        if argv == ['ctl', 'stop']:          # proc rule 1
+        if argv == ['ctl', 'stop']:          # "ctl stop" in aos-spec/proc
             self.stop()
             return 0
-        if argv in (['state'], ['status']):  # proc rules 2, 4
+        if argv in (['state'], ['status']):  # "state", "A proc with a sock also accepts state and log" in aos-spec/proc
             try:
                 with open(os.path.join(self.root, 'state')) as fh:
                     out.write(fh.read())
             except OSError:
                 out.write('running\n')
             return 0
-        if argv == ['log']:                  # proc rules 4, 16
-            b = L.log_tail(L.find_log(self.root))      # proc rule 10: X/log, then X/log.*
+        if argv == ['log']:                  # the same; "How to read it" in aos-spec/proc/log
+            b = L.log_tail(L.find_log(self.root))      # "Finding the file" in aos-spec/proc/log: X/log, then X/log.*
             if b is None:
                 return reply(out, 1, f'{self.root} keeps no log (no {self.root}/log nor {self.root}/log.*: started '
                                      'without --log, or with a name X log does not find)')
@@ -136,7 +136,7 @@ class Proc:
             pass
         L.stop_serving_all(self.srvs, 2)
         self.down()
-        try:      # user 12-09 paragraph 297: ended, X/state goes too ("X state" is not answered, 127)
+        try:      # "state" in aos-spec/proc: ended, X/state goes too ("X state" is not answered, 127)
             os.unlink(os.path.join(self.root, 'state'))
         except OSError:
             pass

@@ -1,9 +1,9 @@
-# ecastepsinterp.py: what an interpreter call of a Bash step reads (eca-steps-view; ecastepsbash.py calls run(); README.md,
-# eca-steps) -- python / node / perl / ruby / lua by their option tables: -c / -e CODE (code on the command line: no
-# script), -m MODULE (runs a module: no file read, the words after it are its arguments), options that take a value
-# (-W ignore, -X dev, -r ts-node/register, -I lib: the value is not the script), flags; the first word after them is the
-# script (read; sure false when an option not in the table came before it). sh / bash / zsh by ecashell.shell_args:
-# -c STRING (its commands are read as commands), a script file (read; what it runs is not known: partial), stdin (a
+# ecastepsinterp.py: what an interpreter call of a Bash step reads (eca-steps-view; ecastepsbash.py calls run()) --
+# python / node / perl / ruby / lua by their option tables: -c / -e CODE (code on the command line: no script), -m
+# MODULE (runs a module: no file read, the words after it are its arguments), options that take a value (-W ignore, -X
+# dev, -r ts-node/register, -I lib: the value is not the script), flags; the first word after them is the script
+# (read; sure false when an option not in the table came before it). sh / bash / zsh by ecashell.shell_args: -c STRING
+# (its commands are read as commands), a script file (read; what it runs is not known: partial), stdin (a
 # here-document is read as commands; a pipe is not known: partial). An interpreter is always known: false (what the
 # code does is not read), except a shell whose commands are all read.
 import ecashell as S

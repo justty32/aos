@@ -1,8 +1,8 @@
 # aospath.py: the one place that knows where aos's programs and modules are (DIRS, PROGS, prog()); puts the module folders on sys.path; imports nothing of ours.
 # It is LIB/base/aospath.py: LIB is proto9/lib in the repo, $AOS_HOME/lib installed, laid out the same in both, its
 # folders named as the spec's domains. An entry finds it by going up from its own real path to the folder holding
-# base/aospath.py, puts that base/ on sys.path and imports it. Moving a file is changing its row here
-# (thinking/2026-12/17/promote-1217); its old name is a link in an installed tree (install/old-names.tsv).
+# base/aospath.py, puts that base/ on sys.path and imports it. Moving a file is changing its row here;
+# its old name is a link in an installed tree (install/old-names.tsv).
 import os, sys
 
 LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))

@@ -201,8 +201,8 @@ def write_file(path, text, tmpdir=None):
 def no_lone_surrogate(d, what):
     """d as read from JSON (save.json), with each lone surrogate in it (a "\\ud800" escape with no pair, in a key or a
     value at any depth: not a character, UTF-8 cannot hold it) as U+FFFD, said once in the log (what: the file). A d
-    with none is given back as it is, the same object: nothing in a good file is changed (task 010 exp1, item 2: one
-    such letter kept from before stopped the agent from starting)."""
+    with none is given back as it is, the same object: nothing in a good file is changed (one such letter
+    kept from before stopped the agent from starting)."""
     s = json.dumps(d, ensure_ascii=False)
     try:
         s.encode('utf-8')

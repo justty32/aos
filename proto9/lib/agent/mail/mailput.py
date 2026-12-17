@@ -1,4 +1,11 @@
-# mailput.py: a sender puts a letter into a receiver's mail door itself, in its own process, running nothing of the receiver's (line alt-mailb-1213, mail fix b step 1) -- put_to(R, raw): the letter checked first (1 MiB), then a walk from R (R itself may be a link; below it nothing is followed: O_NOFOLLOW at each name), R/agent/mail/door and door/spool must be real folders of this user, the letter handed to door/.sock (5 s to connect, 20 s for the answer, at most 64 KiB of it) or, when nobody answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole spool). Line alt-mailb-1213b: R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an exception; R and paths in what it says are made fit to print (mailspool.shown). Standard library, mailspool, kernfd and aoswire only.
+# mailput.py: a sender puts a letter into a receiver's mail door itself, in its own process, running nothing of the receiver's.
+# "put" in aos-spec/agent/mail. put_to(R, raw): the letter checked first (1 MiB), then a walk from R (R itself may be a
+# link; below it nothing is followed: O_NOFOLLOW at each name), R/agent/mail/door and door/spool must be real folders of
+# this user, the letter handed to door/.sock (5 s to connect, 20 s for the answer, at most 64 KiB of it) or, when nobody
+# answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
+# spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
+# exception; R and paths in what it says are made fit to print (mailspool.shown). Standard library, mailspool, kernfd and
+# aoswire only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 
@@ -26,7 +33,7 @@ def unsure(R):
         'ls), or it may get it twice.'
 
 
-def busy(R, how):      # line alt-mailb-1213b: whatever the way it was told, it is surely not in
+def busy(R, how):      # whatever the way it was told, it is surely not in
     return f'{_s(R)} is busy ({how}: too many senders at once?): the letter is not in; send it again in a little while'
 
 
@@ -53,7 +60,7 @@ def _below(fd, n, path, R, want_dir=True):
     except OSError as e:
         raise _No(1, f'cannot look at {_s(path)} ({e.strerror or e}); not tried another way. Whoever runs {_s(R)} can fix '
                      'its mail door (each folder on the way must be readable and searchable)')
-    try:      # nfd closed whatever goes wrong (line alt-mailb-1213b)
+    try:      # nfd closed whatever goes wrong
         st = os.fstat(nfd)
         to = os.readlink(n, dir_fd=fd) if stat.S_ISLNK(st.st_mode) else None
         if to is not None or (want_dir and not stat.S_ISDIR(st.st_mode)):
@@ -109,7 +116,7 @@ def _guarded(R, raw, way):
 
 
 def put_to(R, raw):
-    """mail rule 4, the sender's side: the letter raw (bytes) into R's mail door by this process, nothing of R's run. ->
+    """The sender's side of "put" in aos-spec/agent/mail: the letter raw (bytes) into R's mail door by this process, nothing of R's run. ->
     Put. R/agent/mail/door not there: not sent."""
     def way(R, fds):
         mfd = _walk(R, fds)[2]
@@ -135,7 +142,7 @@ def put_to(R, raw):
 
 def _hand_sock(fd, path, argv, raw, R):
     """Hand the letter to the socket .sock in the folder fd (not followed). -> Put, or None: nobody there (no socket,
-    or it refuses: request spec rule 3), so the caller puts it in the spool."""
+    or it refuses: "Two ways to send a request" in aos-spec/base/req), so the caller puts it in the spool."""
     try:
         kfd = os.open('.sock', kernfd.PATH_FLAGS, dir_fd=fd)
     except FileNotFoundError:

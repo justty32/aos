@@ -1,4 +1,4 @@
-# aosdata.py: reading what a source folder and a tool hold (from aoslib.py, 12-09) -- the find-a-file rule and role JSON (agent source), a small JSON Schema subset (validate), tooldef reading (read_tooldef, TOOL_NAME).
+# aosdata.py: reading what a source folder and a tool hold -- the find-a-file rule and role JSON (agent source), a small JSON Schema subset (validate), tooldef reading (read_tooldef, TOOL_NAME).
 import json, os, re, subprocess
 
 import aospath
@@ -6,7 +6,7 @@ from aoscaller import run_capture
 from aosmt import runnable
 
 
-# ---------- agent source v0.1.3: find-a-file rule, role JSON ----------
+# ---------- agent source (aos-spec/agent/source): find-a-file rule, role JSON ----------
 
 def find_named(d, name):
     """N > N.json > N.md > N.txt > other N.* (sorted). Only regular files count."""
@@ -110,12 +110,12 @@ def validate(v, s, path='$'):
     return errs
 
 
-# ---------- tooldef v0.1.0 ----------
+# ---------- tooldef (aos-spec/llm/tooldef) ----------
 
 def read_tooldef(target, timeout=10, argv=()):
-    """tooldef rule 1. Folder: X/tooldef.json and X itself callable. File: callable (a plain file that cannot
-    be run is no tool), `X [argv...] tooldef` prints the JSON on stdout (stderr apart; argv: the tool's registered argv,
-    "tools" in aos-spec/agent/main/detail.md). Raises ValueError."""
+    """A tool's tooldef ("Description" in aos-spec/llm/tooldef). Folder: X/tooldef.json and X itself callable. File:
+    callable (a plain file that cannot be run is no tool), `X [argv...] tooldef` prints the JSON on stdout (stderr apart;
+    argv: the tool's registered argv, "tools" in aos-spec/agent/main/detail). Raises ValueError."""
     if os.path.isdir(target):
         if not runnable(target):
             raise ValueError(f'{target}: folder has no exec metatable (cannot be run)')
@@ -127,7 +127,7 @@ def read_tooldef(target, timeout=10, argv=()):
     else:
         if not runnable(target):
             raise ValueError(f'{target}: not executable (cannot be run)')
-        rc, out = run_capture(target, list(argv) + ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only (0.3.0)
+        rc, out = run_capture(target, list(argv) + ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only ("Only stdout is the result" in aos-spec/llm/tooldef)
         cmd = ' '.join([target] + list(argv) + ['tooldef'])
         if rc != 0:
             raise ValueError(f'`{cmd}` exited {rc}: {out.strip()[:200]}')
@@ -145,4 +145,4 @@ def read_tooldef(target, timeout=10, argv=()):
     return td
 
 
-TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # tooldef rule 1
+TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # "What the description holds" in aos-spec/llm/tooldef

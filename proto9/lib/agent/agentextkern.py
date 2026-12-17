@@ -1,0 +1,93 @@
+# agentextkern.py: the kernel part of an agent that carries kernel at X's level (aos-spec/proc/kernel/as-kernel).
+# Without it: no X/kernel, its tools ask the kernel over it. KernelExtMixin (a mixin of agent.Agent): taking kernel on
+# and off while running ("X ext add|rm kernel"), making it once, serving X/kernel/*.sock, AOS_KERNEL for its tools, and
+# its procs put to sleep on a stop and woken on a start. agentext.py calls these from the ext switches and ext_load.
+import kernlib
+import kernold
+import kernreg
+from agentbase import log
+
+
+class KernelExtMixin:
+    """The kernel part of an agent: a mixin of agent.Agent (self.cv, self.proc, self.kernel, self.up_kernel)."""
+
+    def kernel_take_on(self):
+        """X ext add kernel (ExtList on_add, before it is registered): make and serve the kernel part now -> '' or why not."""
+        if not self.proc:
+            return 'a one-shot agent cannot be a kernel'
+        try:
+            if self.kernel_open():
+                self.kernel_serve()
+                self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
+                self.kernel.wake_all()      # as-kernel: taken off and back, the ones it put to sleep wake
+        except OSError as e:
+            return f'its kernel part could not be made ({e})'
+        except (kernreg.Unreadable, kernold.RootTaken) as e:      # its registry cannot be read; another kernel holds its root
+            return f'its kernel part could not be made: {e}'
+        log('ext add: kernel (a kernel from now on)')
+        return ''
+
+    def kernel_take_off(self):
+        """X ext rm kernel (ExtList on_rm, before it is unregistered; "Remove" in aos-spec/proc/kernel/as-kernel): taken off
+        first under the lock (no X kernel ... starts a proc from then on), then stopped: X/kernel/*.sock go, the procs it runs go
+        to sleep (up to 5 s); X/kernel/ stays. When stopping it fails it is put back, serving again. -> '' or why not."""
+        with self.cv:
+            k, self.kernel = self.kernel, None
+        if k is None:
+            return ''       # not one (an rm at the same time took it off)
+        try:
+            n = k.shutdown()
+        except OSError as e:
+            with self.cv:
+                k.closed, self.kernel = False, k
+            try:
+                k.serve()
+            except OSError:
+                pass
+            return f'its kernel part could not be stopped ({e})'
+        self.kernel_kept = k      # taken back on, the same one (its names in memory: the registry may be off)
+        log(f'ext rm: kernel (no kernel from now on; {n} put to sleep)')
+        return ''
+
+    def kernel_env(self):
+        """AOS_KERNEL for its tools: itself when it is a kernel too; else the kernel that manages it (the AOS_KERNEL it was
+        started with, "AOS_KERNEL" in aos-spec/proc/kernel), none when it had none."""
+        if not self.proc:
+            return {}
+        if self.kernel is not None:
+            return {kernlib.KERNEL_ENV: self.proc}
+        return {kernlib.KERNEL_ENV: self.up_kernel} if self.up_kernel else {}
+
+    def kernel_open(self):
+        """The kernel part is made only when needed and only once: on a start whose list has kernel (ext_load), or "X ext
+        add kernel" while it runs (kernel_take_on, then kernel_serve). Taken off and back on while it runs ("Remove" in
+        aos-spec/proc/kernel/as-kernel): the one taken off comes back, its names as they were ("Switch for saving the
+        registry list" in aos-spec/proc/kernel/registry: with the registry off they are in its memory only; its
+        X/kernel/conf.json is not read again). True = made (or brought back) now."""
+        with self.cv:
+            if self.kernel is None and self.proc:
+                k = getattr(self, 'kernel_kept', None)
+                if k is not None:
+                    self.kernel_kept, k.closed = None, False
+                    self.kernel = k
+                else:
+                    self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
+                return True
+        return False
+
+    def kernel_serve(self):
+        if self.kernel is not None:
+            self.kernel.serve()
+
+    def kernel_wake(self):
+        """On a start the procs it started wake before started is sent ("One more step when stopping and starting again"
+        in aos-spec/proc/kernel/as-kernel)."""
+        if self.kernel is not None:
+            self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc})')
+            self.kernel.wake_all()
+
+    def kernel_down(self):
+        """On a stop the procs it started go to sleep, they wake when it starts again ("How to carry it" in
+        aos-spec/proc/kernel/as-kernel)."""
+        if self.kernel is not None:
+            self.kernel.shutdown()

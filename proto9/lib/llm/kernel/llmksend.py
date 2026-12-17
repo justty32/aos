@@ -1,6 +1,7 @@
-# llmksend.py: the llm kernel sending a call to its model and keeping the ledger (from llm-kernel, 12-09: the 300-line limit)
+# llmksend.py: the llm kernel sending a call to its model and keeping the ledger 
 # -- another llm (a root and its argv, the key in its env; its 2, 3 and 5 passed back) or an OpenAI-format URL asked by
-# L itself through oaicli (llm kernel rules 1, 5, 8, 9; keys replaced by ***), the ledger and llm tokens (rules 11-14).
+# L itself through oaicli ("Model list" in aos-spec/llm/kernel, "Masking keys" and
+# "Keys for another llm" in aos-spec/llm/kernel/key), the ledger and llm tokens (aos-spec/llm/kernel/tokens).
 import json, os, time
 
 import aoslib as L
@@ -14,7 +15,7 @@ from llmkbase import TAIL, Bad, utc_day
 class SendMixin:
     """Sending to the model, the ledger (a mixin of llm-kernel's LLMKernel)."""
 
-    # ----- sending it to the model (rules 1, 5, 8, 9) -----
+    # ----- sending it to the model -----
     def redact(self, s, model):
         k = self.keys.get(model)
         return s.replace(k, '***') if k else s
@@ -45,7 +46,7 @@ class SendMixin:
             argv += ['--' + k.replace('_', '-'), str(v)]
         env = dict(os.environ)
         if name in self.keys:
-            env[m['key_to_env']] = self.keys[name]      # rule 9: a self-executed model gets the key in its env
+            env[m['key_to_env']] = self.keys[name]      # "Keys for another llm" in aos-spec/llm/kernel/key: a self-executed model gets the key in its env
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now from L's own env (not the key added for it)
             words = aoslater.replace(list(m['llm'])) + argv[len(m['llm']) - 1:]     # the flags L adds go after, as given
@@ -61,15 +62,15 @@ class SendMixin:
         if rc == 124:
             return 1, self.fail_text(f'model "{name}" failed: no reply in {m["timeout"]:g} s')
         text = self.redact(text, name)
-        if rc in (0, 3, 5):       # 3 passed back as it is (rule 5); 5 too, with its stdout, no line from L (impl.md)
+        if rc in (0, 3, 5):       # 3 passed back as it is ("llm call exit codes" in aos-spec/llm/kernel); 5 too, with its stdout, no line from L (aos-spec/llm/kernel/impl)
             return rc, text
         return self.failed(name, rc, text, 2 if rc == 2 else 1)      # 2 from behind: the call is wrong, passed back
 
     def ask_openai(self, m, fl, req, cancel, msgs):
-        """rule 1: L asks the upstream itself (an OpenAI-format chat completions endpoint) with oaicli's post and answer, the
+        """L asks the upstream itself ("Model list" in aos-spec/llm/kernel) (an OpenAI-format chat completions endpoint) with oaicli's post and answer, the
         same error handling as the direct llms (aos-spec/llm/kernel/impl.md "Model list"); images through oaimedia when the
         model is recorded as taking them. The key, when there is one, in the Authorization header only. Errors (a 429 "too
-        fast" too, with its wait only when the upstream gives one) are 1; L does not try again (rule 5)."""
+        fast" too, with its wait only when the upstream gives one) are 1; L does not try again ("L does not retry" in aos-spec/llm/kernel)."""
         name, o = m['name'], m['openai']
         key = self.keys.get(name)
         body = {'model': o['model'], 'messages': msgs}
@@ -88,7 +89,7 @@ class SendMixin:
             return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, name)}{note}')
         return 0, json.dumps(O.from_reply(full, msg), ensure_ascii=False)
 
-    # ----- the ledger (rules 11-14) -----
+    # ----- the ledger (aos-spec/llm/kernel/tokens) -----
     def ledger(self, row, t0, usage, rc):
         ok = isinstance(usage, dict) and all(isinstance(usage.get(k), int) and not isinstance(usage.get(k), bool)
                                              and usage[k] >= 0 for k in ('in', 'out'))
@@ -130,6 +131,6 @@ class SendMixin:
             r[2] += d['out'] or 0
         s = ''.join(f'{m}\t{f}\t{n}\t{i}\t{o}\n' for (m, f), (n, i, o) in sorted(rows.items()))
         if bad:
-            s += f'({bad} bad lines skipped)\n'      # rule 13, word for word (1 too)
+            s += f'({bad} bad lines skipped)\n'      # "llm tokens" in aos-spec/llm/kernel/tokens, word for word (1 too)
         tot = [sum(r[k] for r in rows.values()) for k in range(3)]
         return s + f'total\t-\t{tot[0]}\t{tot[1]}\t{tot[2]}\n'

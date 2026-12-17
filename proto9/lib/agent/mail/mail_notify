@@ -1,5 +1,8 @@
 #!/bin/sh
-# mail_notify: the notify hook on new_mail that an agent source has by default (mail rule 9, agent rule 59): says one line to the agent itself: "[mail] N new: #n STATUS from <short name> (<the whole root>) [topic]: <title>; ... [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each), --from the letters' sender when they all have one (mail 0.5.0), else the event's "agent" (a hook has no AOS_AGENT_SELF, agent rule 36).
+# mail_notify: the notify hook on new_mail that an agent source has by default ("mail_notify" in aos-spec/agent/mail).
+# Says one line to the agent itself: "[mail] N new: #n STATUS from <short name> (<the whole root>) [topic]: <title>; ...
+# [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each), --from the letters' sender when they
+# all have one, else the event's "agent" (a hook has no AOS_AGENT_SELF, "No --from, no from" in aos-spec/agent/from).
 line=$(python3 -c 'import json, os, sys, unicodedata
 try:
     e = json.load(sys.stdin)
@@ -52,6 +55,6 @@ E=$(dirname "$(dirname "$(realpath "$0")")")
 AOS=$E/../base/cmd/aos
 text=$(printf '%s\n' "$line" | sed 1,2d)
 printf '%s\n' "$text" | "$AOS" req "$agent" agent say --from "$from"; rc=$?
-# a sender's root say does not take (exit 2: a usage error, nothing said): say it --from the agent itself, as before 0.5.0
+# a sender's root say does not take (exit 2: a usage error, nothing said): say it --from the agent itself
 [ $rc = 2 ] && [ "$from" != "$agent" ] && { printf '%s\n' "$text" | exec "$AOS" req "$agent" agent say --from "$agent"; }
 exit $rc

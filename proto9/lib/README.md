@@ -17,12 +17,12 @@
 
 | 夾 | 放什麼 |
 |---|---|
-| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法） |
+| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、`aoslog`（proc 的 log：一行的格式、修剪、開檔） |
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help 與存進本體的那份），agent、eca、kernel 各級共用 |
 | `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用） |
-| `proc/` | `proclib.py`（不是 agent 的 proc 共用的那半，llm kernel 用）、`aoslog.py`（proc 的 log） |
+| `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用） |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
 | [proc/ns/](proc/ns/README.md) | 關起來跑（`--ns`） |

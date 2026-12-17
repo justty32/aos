@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-# eca-steps-hook: the Claude Code hook of an eca screen that keeps one line a step (12-13, task 007 view-steps-plan;
-# line alt-steps-1213) -- `eca-steps-hook X`, the hook's JSON on stdin (PreToolUse, PostToolUse; PostToolUseFailure is
-# taken too when it comes): one JSON line appended to X/eca/steps/events.jsonl, as it came, not read into anything (the
-# "machine code"; ./eca-steps-view turns it into the view). Kept: seq (one up per line, under a lock), at, hook,
-# session_id, transcript_path, cwd, permission_mode, tool_name, tool_use_id (each a string or a number, else left out
-# and named in bad_fields), the fields a subagent may carry (agent_id, agent_type, up to AGENT_MAX other top-level
-# scalars whose name has "agent" or "parent" in it), tool_input with what looks like a key masked to *** (ecastepsmask.py)
-# and cut to INPUT_MAX bytes (then cut: true, input_len, input_sha256), and after the tool only done / interrupted --
-# never what the tool gave back, never a value of the environment. A line is at most LINE_MAX bytes. Written as little
-# as it can be (12-16, user: no write that is not needed): the line after the tool says only which step it ends
-# (POST_KEEP; the input, the folder and the rest are in the line before it) unless it has no tool_use_id to pair it
-# by, and the seq is read from the end of the file, not kept in a second file -- one write a line. Fast on any input
-# (README: the limits): stdin read to STDIN_MAX, strings bounded before masking. events.jsonl past EVENTS_MAX: renamed
-# events.1.jsonl (the older one goes) and started anew. X/eca/steps/off there: nothing kept. Standard library and
-# ecastepsmask.py only, no request, no other program; it only watches: whatever goes wrong it ends quietly, prints
-# nothing and exits 0 (an exit 2 would stop the step).
+# eca-steps-hook: the Claude Code hook of an eca screen that keeps one line a step ("The steps event file" in
+# aos-spec/agent/eca/events) -- `eca-steps-hook X`, the hook's JSON on stdin (PreToolUse, PostToolUse;
+# PostToolUseFailure is taken too when it comes): one JSON line appended to X/eca/steps/events.jsonl, as it came, not
+# read into anything (the "machine code"; ./eca-steps-view turns it into the view). Kept: seq (one up per line, under
+# a lock), at, hook, session_id, transcript_path, cwd, permission_mode, tool_name, tool_use_id (each a string or a
+# number, else left out and named in bad_fields), the fields a subagent may carry (agent_id, agent_type, up to
+# AGENT_MAX other top-level scalars whose name has "agent" or "parent" in it), tool_input with what looks like a key
+# masked to *** (ecastepsmask.py) and cut to INPUT_MAX bytes (then cut: true, input_len, input_sha256), and after the
+# tool only done / interrupted -- never what the tool gave back, never a value of the environment. A line is at most
+# LINE_MAX bytes. Written as little as it can be ("Hooks write only what is read" in aos-spec/agent/eca/events): the
+# line after the tool says only which step it ends (POST_KEEP; the input, the folder and the rest are in the line
+# before it) unless it has no tool_use_id to pair it by, and the seq is read from the end of the file, not kept in a
+# second file -- one write a line. Fast on any input (the limits are the constants below): stdin read to STDIN_MAX,
+# strings bounded before masking. events.jsonl past EVENTS_MAX: renamed events.1.jsonl (the older one goes) and
+# started anew. X/eca/steps/off there: nothing kept. Standard library and ecastepsmask.py only, no request, no other
+# program; it only watches: whatever goes wrong it ends quietly, prints nothing and exits 0 (an exit 2 would stop the
+# step).
 import hashlib
 import json
 import os

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # eca-steps-view: `eca-steps-view X` (or the path of an events file) -- turns X/eca/steps/events.jsonl (and the
 # events.1.jsonl before it), what ./eca-steps-hook kept, into X/eca/steps/view.jsonl (next to the events file): one
-# line a step, what it read, wrote, ran and asked (ecasteps.py; README.md, eca-steps). Run it again at any time: the
+# line a step, what it read, wrote, ran and asked (ecasteps.py). Run it again at any time: the
 # same events give the same bytes. --stdout: print the lines instead of writing the files. Prints one line: how many
 # steps from how many events (and lines that were not events). Exit 0, 2 bad usage or nothing to read.
 import os

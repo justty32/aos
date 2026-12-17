@@ -27,8 +27,8 @@ KNOWN = ('memory', 'compact')      # "Items at the claude level" in main
 LEVEL = 'eca claude'
 HOOK_EVENTS = ('SessionStart', 'Stop', 'StopFailure', 'PostCompact')    # hook.md details: the three events
 PLUGIN = 'plugin'                  # X/eca/claude/plugin/: the skills handed over (skills.md details: --plugin-dir's shape)
-PLUGIN_NAME = 'aos'                # a skill <name> is "aos:<name>" in the CLI (seen 12-16 with 2.1.348)
-PLUGIN_ENV = 'CLAUDE_CODE_PLUGIN_DIRS'     # the settings' env takes it like --plugin-dir (seen 12-16 with 2.1.348)
+PLUGIN_NAME = 'aos'                # a skill <name> is "aos:<name>" in the CLI (seen with 2.1.348)
+PLUGIN_ENV = 'CLAUDE_CODE_PLUGIN_DIRS'     # the settings' env takes it like --plugin-dir (seen with 2.1.348)
 EMIT_S = 10
 _src = {}
 
@@ -203,7 +203,7 @@ def merge(root, doc, a2a, offscreen, who):
     hooks = doc.setdefault('hooks', {})
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root) + (' a2a' if a2a and not offscreen else '')
     for ev in HOOK_EVENTS:      # off the CLI's path (setsid -f): Claude Code -p ends, and ends a hook still running, right
-        # after StopFailure (seen 12-16 with 2.1.348); PostCompact's summary is read as soon as the CLI ends: waited for
+        # after StopFailure (seen with 2.1.348); PostCompact's summary is read as soon as the CLI ends: waited for
         c = cmd if ev == 'PostCompact' else f'setsid -f {cmd} >/dev/null 2>&1'
         hooks.setdefault(ev, []).append({'hooks': [{'type': 'command', 'command': c}]})
     for ev, groups in extra.items():

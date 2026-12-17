@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-# human-llm: the "llm" of an agent that a human runs (no model): --mode ack answers every round at once with a fixed line; --mode park leaves the round on a desk and parks it (exit 3) until the human writes an answer (see hu).
+# human-llm: the "llm" of an agent that a human runs (no model): --mode ack answers every round at once with a fixed line;
+# --mode park leaves the round on a desk and parks it (exit 3) until the human writes an answer (see hu).
 """Usage: human-llm --mode ack|park [--desk DIR] [--model human]
 
-Called by the agent (llm rules 3-5): stdin {"system", "history", "tools", "round": [{"id", "text", "from"?}, ...]}.
+Called by the agent ("stdin", "stdout", "Exit code" in aos-spec/llm): stdin {"system", "history", "tools", "round": [{"id", "text", "from"?}, ...]}.
 ack : prints {"text": "This is a human. ..."} and exits 0.
 park: the round's key is its ids joined with "+". If DESK/answer/<key> is there, prints it as the reply (and moves
       it to DESK/done/); otherwise writes DESK/pending/<key>.json (the round, with each "from") and exits 3
-      (taken, no answer yet: the agent parks the round, agent rule 30). The human answers with hu, which writes
+      (taken, no answer yet: the agent parks the round, "Park when the llm returns 3" in aos-spec/agent/park). The human answers with hu, which writes
       the answer file and calls "agent ctl retry <id>".
 DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_SELF, extension llm-self).
 """

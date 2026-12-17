@@ -43,12 +43,12 @@ def help_rows(features):
     flags = [r for r in SEND_HELP if word_of(r) not in ('--model', '--effort') or word_of(r)[2:] in features]
     return [(r[0], r[1], flags) if word_of(r) == 'send' else r for r in HELP if had(word_of(r))]
 FROM_MAX = 256           # "--from" in spec webchat/main-queue
-ONLINE_GRACE = 5         # ours (04a): the tab is online this long after its last /script/next ended
+ONLINE_GRACE = 5         # ours: the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
 MAX_BODY = 8 << 20       # ours: 8 MiB a request
 MAX_QUIET = 600          # ours: a tab may say it goes quiet for at most this long
 CODES = {'notsent': 1, 'bad': 2, 'sent': 3, 'gone': 4, 'human': 5}   # the page's codes -> "send's exit codes";
-# bad (12-15): nothing sent, the page cannot do what the job asks (a model or effort it cannot pick, over the limit)
+# bad: nothing sent, the page cannot do what the job asks (a model or effort it cannot pick, over the limit)
 NOID = 'aos-no-id'       # what the tab says for a chat it sent to but whose id it has not seen: W takes it as no id
 OVER = 6                 # "Does not fit": what the conversation holds and this message are over the limit
 CONF_DEFAULT = {'port': 41319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout': 240, 'token_file': None,
@@ -76,7 +76,7 @@ def chars(s):
 
 
 def ts(t):
-    """"Format" in the log of aos-spec/proc: UTC, written 2026-12-07T14:46:38Z."""
+    """The time of a log line ("Format" in aos-spec/proc/log): UTC, written 2026-12-07T14:46:38Z."""
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
 
 

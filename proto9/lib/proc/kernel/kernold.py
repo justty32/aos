@@ -1,4 +1,9 @@
-# kernold.py: is a proc of an earlier kernel run still alive on its root? (user 12-09 paragraph 295: a kernel started again starts the procs it lost when it was cut off, but never a second one on the same root) -- used by kernlib.Kernel.launch; is anything alive under a root at all (kernel rule 37: kernel rename leaves such a root as it is; aos-boot, aos-shutdown list what is left), used by kernrename.py; and the lock every kernel holds on its own root while it runs, K/kernel/pid with its pid in it (never two kernels on one root; user 12-14 evening, aos-boot plan question 1), read by aos-boot and aos-shutdown.
+# kernold.py: is a proc of an earlier kernel run still alive on its root, is anything alive under a root, and the root's lock.
+# A kernel started again starts the procs it lost when it was cut off, but never a second one on the same root ("When the
+# kernel stops and starts again" in aos-spec/proc/kernel/impl): used by kernlib.Kernel.launch. Anything alive under a root
+# ("rename" in aos-spec/proc/kernel/rename: kernel rename leaves such a root as it is; aos-boot, aos-shutdown list what is
+# left): used by kernrename.py. The lock every kernel holds on its own root while it runs, K/kernel/pid with its pid in it
+# ("One kernel per endpoint" in aos-spec/proc/kernel/impl): read by aos-boot and aos-shutdown.
 import errno
 import fcntl
 import os
@@ -49,7 +54,7 @@ ROOT_ENVS = (b'AOS_PROC_SELF', b'AOS_AGENT_SELF', b'AOS_KERNEL')     # what a ke
 
 
 def alive_under(proc, pid, env_name):
-    """kernel rule 37: -> None when nothing is alive on the root proc or under it; else a short English description of
+    """-> None when nothing is alive on the root proc or under it; else a short English description of
     one that is: still_there (the pid kept in the registry, proc/.sock taking connections), or any process of ours whose
     env, as it was started, has AOS_PROC_SELF, AOS_AGENT_SELF or AOS_KERNEL at proc or below it -- a proc that did not
     end cleanly, one a kernel at proc started (still alive after that kernel was cut off), their tools, an eca's CLI in
@@ -102,8 +107,8 @@ def ancestors(pid=None):
     return out
 
 
-# ----- K/kernel/pid: the lock a kernel holds on its root (user 12-14 evening, aos-boot plan question 1) -----
-PIDFILE = 'pid'      # K/kernel/pid (kernel rule 26: what the kernel keeps lies under X/kernel/; request spec rule 9)
+# ----- K/kernel/pid: the lock a kernel holds on its root ("One kernel per endpoint" in aos-spec/proc/kernel/impl) -----
+PIDFILE = 'pid'      # K/kernel/pid ("Where the list and state are stored" in aos-spec/proc/kernel: under X/kernel/)
 BUSY = 3             # `kernel` exits 3, saying BUSY_SAYS, when another kernel holds the lock (aos-boot reads both)
 BUSY_SAYS = 'is served by another kernel already'
 TAKE_WAIT = 2.0      # held: tried again for 2 s first (aos-shutdown holds it a moment when it looks, then lets go)

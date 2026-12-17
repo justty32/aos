@@ -1,4 +1,7 @@
-# kernfd.py: the kernel never follows a link inside a proc's root (line alt-ns-1212b) -- a proc (one shut in by a namespace too) can write its own root, so a link, a FIFO or a folder it put there must not make the kernel, which runs outside, write, delete or bind something else: open_path() and walk() give an O_PATH fd of the very thing checked (bwrap binds that fd: nothing changes between the check and the use), following links only outside the roots of the kernel's procs; real() is where an fd really is.
+# kernfd.py: the kernel never follows a link inside a proc's root: open_path() and walk() give an O_PATH fd of the very thing checked.
+# A proc (one shut in by a namespace too) can write its own root, so a link, a FIFO or a folder it put there must not make the
+# kernel, which runs outside, write, delete or bind something else: bwrap binds that fd (nothing changes between the check
+# and the use), following links only outside the roots of the kernel's procs; real() is where an fd really is.
 import errno, os, stat
 
 PATH_FLAGS = os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC

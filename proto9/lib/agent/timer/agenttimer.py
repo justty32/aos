@@ -1,4 +1,4 @@
-# agenttimer.py: the agent's side of its timer proc (agent rules 51-55, timer rule 1): TimerLink starts ./timerproc, talks to it in JSON lines, starts it again when it ends, hands "agent timer ..." to it.
+# agenttimer.py: the agent's side of its timer proc (aos-spec/agent/timer): TimerLink starts ./timerproc, talks to it in JSON lines, starts it again when it ends, hands "agent timer ..." to it.
 import base64, json, subprocess, sys, threading, time
 
 import aoslib as L
@@ -6,12 +6,12 @@ from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, lo
 
 
 class TimerLink:
-    """agent rules 51-55, timer rule 1: the agent's side of its timer proc (./timerproc X), a child of the agent (its own
-    session; not in any kernel), talked to on its stdin and stdout (JSON lines). Started after started (rule 53); a
+    """The agent's side of its timer proc (./timerproc X), a child of the agent (its own
+    session; not in any kernel), talked to on its stdin and stdout (JSON lines). Started after started ("timer when agent stops and starts"); a
     "X agent timer ..." that comes before it is up waits for it (at most TIMER_WAIT s). When it ends it is started again;
     TIMER_TRIES failed starts in a row (ended before it said it is up, or within TIMER_FAILED_START s) and it is not
-    (rule 54: a warning in status, "X agent timer ..." fails). Its stderr is the agent's (X/log, timer rule 7). When the
-    agent stops, its stdin is closed (rule 53); when the agent is gone (kill -9), its stdin ends all the same (rule 55)."""
+    ("When the timer proc crashes": a warning in status, "X agent timer ..." fails). Its stderr is the agent's (X/log, "timer's log"). When the
+    agent stops, its stdin is closed; when the agent is gone (kill -9), its stdin ends all the same ("When the agent is gone")."""
 
     def __init__(self, a):
         self.a = a
@@ -65,7 +65,7 @@ class TimerLink:
                         with self.cv:
                             self.ready = True
                             self.cv.notify_all()
-                    elif 'emit' in m:       # timer rule 6: timer_failed goes out through emit
+                    elif 'emit' in m:       # "Failure" in aos-spec/agent/timer: timer_failed goes out through emit
                         self.a.emit(str(m['emit']), json.dumps(m.get('data'), ensure_ascii=False).encode())
                     elif 'id' in m:
                         with self.cv:
@@ -83,7 +83,7 @@ class TimerLink:
                 log(f'the timer proc ended (exit {rc}); starting it again')
                 continue
             fails += 1
-            if fails >= TIMER_TRIES:      # agent rule 54
+            if fails >= TIMER_TRIES:      # "When the timer proc crashes" in aos-spec/agent/timer
                 with self.cv:
                     self.gave_up = True
                     self.cv.notify_all()
@@ -98,8 +98,8 @@ class TimerLink:
         self.send({'op': 'cwd', 'cwd': c})
 
     def call(self, argv, stdin):
-        """Hand "agent timer <argv>" (and its stdin) to the timer proc; its reply and exit code are ours (timer rule 1,
-        request spec rule 6). -> (exit code, text)."""
+        """Hand "agent timer <argv>" (and its stdin) to the timer proc; its reply and exit code are ours ("Where timer
+        accepts requests" in aos-spec/agent/timer, "Exit codes and frames" in aos-spec/base/req). -> (exit code, text)."""
         end = time.time() + TIMER_WAIT
         with self.cv:
             while not (self.ready or self.gave_up or self.quit) and time.time() < end:

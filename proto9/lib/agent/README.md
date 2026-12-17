@@ -17,6 +17,7 @@
 - `agentcalls.py`：`PROC/.sock` 與 `PROC/agent/.sock` 收的呼叫，分給各部分。
 - `agentctl.py`：停，`agent ctl pause|resume|cancel|retry`。
 - `agentext.py`：各級的 ext 清單（X、X agent、X eca、X wca），帶上與拿掉各名字的效果。
+- `agentextkern.py`：X 那一級帶 kernel 時的 kernel 部分：執行中帶上與拿掉、做一次、開 `X/kernel/*.sock`、給工具的 `AOS_KERNEL`、停時讓它起的 proc 睡、起時叫醒。
 - `agenthelp.py`：每一級的 `help`。
 - `agenthist.py`：`agent history ls|append|rm|set|summarize`。
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。

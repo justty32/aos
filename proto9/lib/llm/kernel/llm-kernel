@@ -59,7 +59,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         if sub == 'presets' and not rest:
             out.write(self.presets_text())
             return 0
-        if sub in ('status', 'state') and not rest:      # llm kernel 0.3.0: its own status, apart from the proc's L/state
+        if sub in ('status', 'state') and not rest:      # "llm status" in aos-spec/llm/kernel: its own status, apart from the proc's L/state
             try:
                 with open(os.path.join(self.dir, 'status')) as fh:
                     out.write(fh.read())
@@ -88,7 +88,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         raise L.unknown_word(sub, HELP, 'llm')
 
     def queue_text(self):
-        """rule 4: running <n>/<limit> waiting <n>, then the running ones, then the waiting ones in order. No content."""
+        """llm queue ("llm queue" in aos-spec/llm/kernel): running <n>/<limit> waiting <n>, then the running ones, then the waiting ones in order. No content."""
         now = time.time()
         with self.cv:
             run = [e for e in self.q if e['state'] == 'running']
@@ -103,7 +103,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
             return 'stopping' if self.stopping else 'busy' if self.q else 'idle'
 
     def update_state(self):
-        """llm kernel 0.3.0: idle / busy / stopping go in L/llm/status (written when it changes, as L/llm/models is
+        """idle / busy / stopping ("llm status" in aos-spec/llm/kernel) go in L/llm/status (written when it changes, as L/llm/models is
         written); the proc's L/state holds only running / stopping (proclib)."""
         with self.cv:
             s = self.status_now()
@@ -128,13 +128,13 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
                         raise Bad(f'model "{model}" does not accept images (history message {n})')
             msgs = self.openai_msgs(self.models[model], req)     # L asks it itself: an image that cannot go is a bad call
         except Bad as e:
-            return P.reply(out, 2, self.fail_text(str(e)))      # rule 12: a bad call is not in the ledger
+            return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger
         row = {'from': frm, 'preset': preset, 'model': model}
-        if self.stopping:            # rule 4: new ones while stopping: "stopping", 1
+        if self.stopping:            # "When the llm kernel stops" in aos-spec/llm/kernel: new ones while stopping: "stopping", 1
             self.ledger(row, t0, None, 1)
             return P.reply(out, 1, self.fail_text('stopping'))
         blocked = self.gate('before_call', {'llm': self.root, 'from': frm, 'preset': preset, 'model': model, 'args': merged})
-        if blocked:                  # rule 17: 5, not queued; in the ledger with rc 5
+        if blocked:                  # "Blocked" in aos-spec/llm/kernel/hook: 5, not queued; in the ledger with rc 5
             self.ledger(row, t0, None, 5)
             return P.reply(out, 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}'))
         with self.cv:
@@ -145,7 +145,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
         self.update_state()
         try:
             got = self.wait_turn(e, out)
-            if got == 'hup':         # rule 4: the caller left while it waited: out of the queue; rc null (rule 12)
+            if got == 'hup':         # "Queue" in aos-spec/llm/kernel: the caller left while it waited: out of the queue; rc null ("Ledger")
                 self.ledger(row, t0, None, None)
                 return 0
             if got == 'stopping':
@@ -159,7 +159,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
             if done and e['why'] == 'hup':
                 self.ledger(row, t0, None, None)
                 return 0
-            if done and e['why'] == 'kill':     # rule 4: cut on kernel kill: "stopping", 1
+            if done and e['why'] == 'kill':     # "When the llm kernel stops": cut on kernel kill: "stopping", 1
                 self.ledger(row, t0, None, 1)
                 return P.reply(out, 1, self.fail_text('stopping'))
             u = None
@@ -179,7 +179,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
             self.update_state()
 
     def wait_turn(self, e, out):
-        """rule 4: first come, first sent, at most self.limit at once; no timeout. -> 'go', 'hup' or 'stopping'."""
+        """The queue ("Queue" in aos-spec/llm/kernel): first come, first sent, at most self.limit at once; no timeout. -> 'go', 'hup' or 'stopping'."""
         with self.cv:
             while True:
                 if self.stopping:
@@ -195,20 +195,20 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
 
     def watch_hup(self, e, out):
         while not e['cancel'].wait(0.1):
-            if P.hung_up(out):      # rule 4: the caller left: the model's side is cut too
+            if P.hung_up(out):      # "Queue": the caller left: the model's side is cut too
                 e['why'] = 'hup'
                 e['cancel'].set()
 
-    # ----- start and stop (proc rules 1, 5; llm kernel rule 4) -----
+    # ----- start and stop (aos-spec/proc; "When the llm kernel stops" in aos-spec/llm/kernel) -----
     def up(self):
-        self.set_state('running')    # proc rule 2
+        self.set_state('running')    # "state" in aos-spec/proc
         self.update_state()
         self.log(f'up: {self.root} (src {self.src}; {len(self.models)} models, {len(self.presets)} presets, '
                  f'at most {self.limit} at once)')
 
     def down(self):
         """Ended (its sockets gone): L/llm/status goes too, as an agent takes X/agent/status away -- the one who wrote a
-        domain's status file takes it away (user 12-10 paragraph 343, holes 213, 214); one left by a kill -9 stays."""
+        domain's status file takes it away; one left by a kill -9 stays."""
         with self.cv:
             self.llm_status = 'ended'
         try:
@@ -225,7 +225,7 @@ class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
             threading.Thread(target=self.cut_later, daemon=True).start()
 
     def cut_later(self):
-        """rule 4: on kernel kill the ones in flight get KILL_GRACE s; then the model's side is cut, they answer stopping."""
+        """On kernel kill ("When the llm kernel stops" in aos-spec/llm/kernel) the ones in flight get KILL_GRACE s; then the model's side is cut, they answer stopping."""
         end = time.time() + KILL_GRACE
         with self.cv:
             while any(e['state'] == 'running' for e in self.q) and time.time() < end:

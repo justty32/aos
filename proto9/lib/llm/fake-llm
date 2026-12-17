@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-# fake-llm: a deterministic stand-in model (spec-1208 llm.md: stdin {"system","history","tools"} and the agent's extra
-# "round", stdout {"text","calls"}, exit 3 = taken, no answer yet). When none of the round's sentences is among the user
+# fake-llm: a deterministic stand-in model, for tests and for a tree with no real model yet.
+# As aos-spec/llm: stdin {"system","history","tools"} and the agent's extra
+# "round", stdout {"text","calls"}, exit 3 = taken, no answer yet. When none of the round's sentences is among the user
 # lines since the last assistant and no tool result is there (a parked round run again by ctl retry), it looks at the
 # round's sentences instead; park / parkuntil look at the round's sentences only. "park" exits 3; "parkuntil PATH" exits
 # 3 while PATH is not there; "extrakeys" adds keys to its reply; "show round|from". Looks at the user lines since the
 # last assistant: "use NAME {json}" -> a call; "slow S" sleeps; "slowonce PATH S" sleeps S s when PATH is not there (and
-# makes it first: the next call does not sleep; agent rule 67 tests); "llmfail" exits 1; "badjson" prints junk; "show
+# makes it first: the next call does not sleep; "llm timeout" in aos-spec/agent/timeout tests); "llmfail" exits 1; "badjson" prints junk; "show
 # system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool
 # results: ...". Its own argv (e.g. --model fake) is shown with "show args"; --model other than "fake" exits 2. --fail
 # always fails. --no-media exits 2 when a history entry has a picture (media; "only text"), otherwise every picture in
-# the history is read from its file and shown as " [image MIME NB]" after the reply (the summary's too). Usage (llm rule
-# 7, agent rule 38): every reply carries "usage": {"in": <the history's JSON length / 4>, "out": <the text's length / 4,
+# the history is read from its file and shown as " [image MIME NB]" after the reply (the summary's too). Usage ("The reply may carry
+# other keys" in aos-spec/llm, "agent reads usage" in aos-spec/agent/tokens): every reply carries "usage": {"in": <the history's JSON length / 4>, "out": <the text's length / 4,
 # at least 1>}; "usage A B" in the user lines makes it {"in": A, "out": B} ("usage A B k=N ..." adds each key k with the
 # number N, e.g. cache_read=9 ctx=5); "nousage" leaves it out; "badusage" sends one that is not readable. A request
-# whose last user line starts with compact's "Write a summary of the conversation above" (extension compact rule 3) is
+# whose last user line starts with compact's "Write a summary of the conversation above" ("Writing the summary" in aos-spec/agent/compact) is
 # answered with "summary of N entries: role:text / ..."; in that line "sumfail" exits 1, "sumpark" exits 3, "sumcalls"
 # answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
 import json, os, re, sys, time
@@ -33,8 +34,8 @@ hist = req.get('history') or []
 
 
 def marks(entries):
-    """The pictures the entries carry (agent rule 63), each read from its file: ' [image image/png 97B]' ...; a file that
-    cannot be read fails the call (llm rule 8: nothing is dropped quietly)."""
+    """The pictures the entries carry ("Where images are recorded" in aos-spec/agent/image), each read from its file: ' [image image/png 97B]' ...; a file that
+    cannot be read fails the call ("Do not drop images silently" in aos-spec/llm/media)."""
     out = ''
     for e in entries:
         for m in e.get('media') or []:
@@ -67,7 +68,7 @@ def usage_for(text, joined):
 
 
 last = hist[-1].get('text', '') if hist and hist[-1].get('role') == 'user' else ''
-if last.startswith('Write a summary of the conversation above'):      # extension compact rule 3
+if last.startswith('Write a summary of the conversation above'):      # "Writing the summary" in aos-spec/agent/compact
     m = re.search(r'\bsumslow (\d+(?:\.\d+)?)', last)
     if m:
         time.sleep(float(m.group(1)))
@@ -112,7 +113,7 @@ m = re.search(r'\bslowonce (\S+) (\d+(?:\.\d+)?)', joined)
 if m and not os.path.exists(m.group(1)):
     open(m.group(1), 'w').close()
     time.sleep(float(m.group(2)))
-if 'park' in pj.split():      # llm rule 5: taken, no answer yet (exit 3; stdout = why)
+if 'park' in pj.split():      # "Exit code" in aos-spec/llm: taken, no answer yet (exit 3; stdout = why)
     print('fake-llm: taken, no answer yet (park)')
     sys.exit(3)
 if 'llmfail' in joined:
@@ -140,18 +141,18 @@ elif 'show descs' in joined:
     text = 'descs=' + ' | '.join(f"{t.get('name', '?')}: {t.get('description', '')}" for t in req.get('tools') or [])
 elif 'show history' in joined:
     text = 'history=' + ' / '.join(f'{e.get("role")}:{e.get("text", "")}' for e in hist)
-elif 'show self' in joined:      # the AOS_AGENT_SELF the llm got (agent v0.1.4 gives it to tools only)
+elif 'show self' in joined:      # the AOS_AGENT_SELF the llm got (the agent gives it to tools only)
     text = 'self=' + os.environ.get('AOS_AGENT_SELF', 'none')
-elif 'show round' in joined:     # agent rule 29: "round" in the stdin (ids, and from when given)
+elif 'show round' in joined:     # "round in the llm call" in aos-spec/agent/park: "round" in the stdin (ids, and from when given)
     text = 'round=' + json.dumps(req.get('round'), ensure_ascii=False)
-elif 'show from' in joined:      # agent rule 37: the "from" of the last user entry in the history
+elif 'show from' in joined:      # "Where from is recorded" in aos-spec/agent/from: the "from" of the last user entry in the history
     text = 'from=' + str(([e.get('from') for e in hist if e.get('role') == 'user'] or [None])[-1])
 elif 'show args' in joined:
     text = 'args=' + ' '.join(args)
 else:
     text = 'echo: ' + joined
-text += marks(hist)      # every picture in the history, read from its file (agent rules 63, 64)
+text += marks(hist)      # every picture in the history, read from its file ("Copied images live in the instance" in aos-spec/agent/image)
 out = {'text': text, **usage_for(text, joined)}
-if 'extrakeys' in joined:        # llm rule 7, agent rule 15: keys the agent does not know are left alone
+if 'extrakeys' in joined:        # "The reply may carry other keys" in aos-spec/llm, "Extra keys in the llm reply" in aos-spec/agent: keys the agent does not know are left alone
     out.update(usage={'in': 1, 'out': 2, 'cached': 1}, mood='fine', calls=[])
 print(json.dumps(out, ensure_ascii=False))

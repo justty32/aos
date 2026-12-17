@@ -1,7 +1,7 @@
 # ecastepsbash.py: what one program of a Bash command read, wrote, ran and asked (for eca-steps-view; ecastepsrun.py
-# walks the command) -- each program by the table (ecastepstable.py; git and aos in ecastepsgit.py; README.md,
-# eca-steps: "Bash 怎麼翻"). What it cannot be sure of it says sure: false (a path from a variable, a glob, a {a,b}, the
-# word after an option it does not know); a program not in the table is listed in ran with known: false.
+# walks the command) -- each program by the table (ecastepstable.py; git and aos in ecastepsgit.py). What it cannot be
+# sure of it says sure: false (a path from a variable, a glob, a {a,b}, the word after an option it does not know); a
+# program not in the table is listed in ran with known: false.
 import re
 
 import ecashell as S
@@ -13,7 +13,7 @@ SED_IO = re.compile(r'(?:^|[;\n{}/0-9$!])[ \t]*([wWrRe])(?:[ \t]+([^;\n}]*))?(?=
 
 
 def norm(p):
-    """Fold . and .. (no file system access), as anchor-1213's events.norm."""
+    """Fold . and .. (no file system access), as the shell.lua reader's events.norm."""
     out = []
     for part in p.split('/'):
         if part == '..':

@@ -51,8 +51,8 @@ def sender(frm):
 
 
 def envelope(name, text, ident):
-    """One message as Claude Code shows a cross-session one ("Message from @name"); not in its documentation (proto8
-    02-a2a, 12-09 again with 2.1.340). The closing tag inside the text is broken up so it cannot end the message early."""
+    """One message as Claude Code shows a cross-session one ("Message from @name"); not in its documentation (as
+    seen with 2.1.340). The closing tag inside the text is broken up so it cannot end the message early."""
     body = text.replace('</cross-session-message', '< /cross-session-message')
     return f'{A.ENVELOPE_FROM}{ident}" from-name="{name}">\n{body}\n{NOTE}\n</cross-session-message>'
 
@@ -70,7 +70,7 @@ def wire(items):
 
 
 def deliver(path, data):
-    """Connect, write all, close (the socket answers nothing: proto8 and 12-09). OSError when it cannot."""
+    """Connect, write all, close (the socket answers nothing, as seen). OSError when it cannot."""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         s.settimeout(CONNECT_S)

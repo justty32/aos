@@ -1,4 +1,5 @@
-# aosreq.py: sending one request (request spec) -- find where X takes requests (a sock: aossock; .in/.out), then stream (output to write) or capture (all at once, a timeout, a cancel).
+# aosreq.py: sending one request (aos-spec/base/req): find where X takes requests (a sock: aossock; .in/.out), then send it.
+# stream: output to write; capture: all at once, with a timeout and a cancel.
 import os, select, socket, stat, threading, time
 
 import aosmt
@@ -15,9 +16,9 @@ def is_fifo(p):
 
 
 def find(x):
-    """Where X takes requests (base cmd "Find where requests are accepted"): ('sock', path) | ('inout', base) | None.
+    """Where X takes requests ("Find where requests are accepted" in aos-spec/base/cmd/req): ('sock', path) | ('inout', base) | None.
     Order: X itself a sock; the ".sock" X's meta "mapping" points at; X/.sock, X.sock; X/.in with X/.out, X.in with
-    X.out (both FIFOs). A sock is a unix socket or a pointer file (request spec detail "sock")."""
+    X.out (both FIFOs). A sock is a unix socket or a pointer file ("sock" in aos-spec/base/req)."""
     x = os.path.abspath(x)
     if is_sock(x):
         return ('sock', x)
@@ -47,7 +48,7 @@ def _read1(f):
 
 def fifo_only(fd, path):
     """.in and .out are opened without following a link (O_NOFOLLOW: ELOOP) and must be FIFOs (whoever can write that folder
-    could have put a link or a file there since find() looked: a request is never written into a file; line alt-ns-1212b)."""
+    could have put a link or a file there since find() looked: a request is never written into a file)."""
     if not stat.S_ISFIFO(os.fstat(fd).st_mode):
         raise OSError(f'{path} is not a FIFO (nothing written to it, nothing read from it)')
 
@@ -116,8 +117,8 @@ def inout_call(base, argv, data, end=None, cancel=None):
 
 
 def _tell(s, last, write, note):
-    """A failure of the request itself (127, 126, 125): the English s, no prefix, on a line of its own (request spec
-    rule 6): when the output so far did not end with a newline, a newline goes first. To note(s, first) when given (aos:
+    """A failure of the request itself (127, 126, 125): the English s, no prefix, on a line of its own ("Exit codes and frames"
+    in aos-spec/base/req): when the output so far did not end with a newline, a newline goes first. To note(s, first) when given (aos:
     stderr), else written to write as an "error: " line."""
     first = '\n' if last not in (b'', b'\n') else ''
     if note is not None:
@@ -129,8 +130,8 @@ def _tell(s, last, write, note):
 def stream(x, argv, in_file, write, note=None, write_err=None):
     """One request, streaming both ways (stdin from in_file; the data of the reply's o frames to write, of its e frames
     to write_err, or to write too when there is none). Returns the exit code: the N of the closing frame; 127 = X takes
-    no requests, 126 = cannot connect, 125 = the reply is not whole (no closing frame, not in frames, request spec rule
-    6). For 127, 126, 125 see _tell: the one-line English goes to note, or to write when there is no note."""
+    no requests, 126 = cannot connect, 125 = the reply is not whole (no closing frame, not in frames, "Exit codes and
+    frames" in aos-spec/base/req). For 127, 126, 125 see _tell: the one-line English goes to note, or to write when there is no note."""
     t = find(x)
     if t is None:
         _tell(_no_target(x), b'', write, note)

@@ -1,18 +1,22 @@
-# aoslog.py: a proc's log (from aoslib.py, 12-09) -- the log line "<time> <domain>: ..." (proc rules 11, 14), trimming the log (rule 13), opening it for a proc or a daemon (rule 12; never through a link, line alt-ns-1212b), finding X's log (rule 10: log, then log.*), X log's tail (rule 16); since 12-14 nobody keeps a log unless asked (--log <name>, one file name in X's top level, kernel rule 38): log_name_why checks that name, append_log adds a line only to a log that is there.
+# aoslog.py: a proc's log -- the log line, trimming the log, opening it for a proc or a daemon, finding X's log, its tail.
+# In aos-spec/proc/log: the line "<time> <domain>: ..." ("Format"), trimming ("Limits"), opening ("Who opens the file";
+# never through a link), finding ("Finding the file": log, then log.*), X log's tail ("How to read it"). Nobody keeps a
+# log unless asked ("exec --log" in aos-spec/proc/kernel/log: one file name in X's top level): log_name_why checks that
+# name, append_log adds a line only to a log that is there.
 import fcntl, os, sys, time
 
 
-LOG_MAX, LOG_KEEP, LOG_SHOW_LINES, LOG_SHOW_BYTES = 1 << 20, 64 << 10, 20, 1024     # proc rules 13, 16
+LOG_MAX, LOG_KEEP, LOG_SHOW_LINES, LOG_SHOW_BYTES = 1 << 20, 64 << 10, 20, 1024     # "Limits", "How to read it" in aos-spec/proc/log
 
 
 def now_ts():
-    """proc rule 14: UTC, written 2026-12-07T14:46:38Z."""
+    """UTC, written 2026-12-07T14:46:38Z ("Format" in aos-spec/proc/log)."""
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 
 def logline(domain, msg):
-    """proc rules 11, 14: a log line of aos's own programs is "<time> <domain>: <one sentence>", printed on the process's
-    own stderr (whoever started it has joined that to X/log). Never the content of a conversation (proc rule 15)."""
+    """A log line of aos's own programs ("Where the content comes from", "Format" in aos-spec/proc/log) is "<time> <domain>: <one sentence>", printed on the process's
+    own stderr (whoever started it has joined that to X/log). Never the content of a conversation ("What stays out of the log")."""
     try:
         sys.stderr.write(f'{now_ts()} {domain}: {msg}\n')
         sys.stderr.flush()
@@ -26,8 +30,8 @@ class LogRefused(Exception):
 
 
 def trim_fd(fd, size):
-    """proc rule 13: over 1 MiB -> keep only the last 64 KiB, starting at a whole line (in place on the open file fd,
-    not opened for appending yet: the inode stays, so whoever has it open for appending goes on)."""
+    """Over 1 MiB -> keep only the last 64 KiB, starting at a whole line ("Limits" in aos-spec/proc/log; in place on the open
+    file fd, not opened for appending yet: the inode stays, so whoever has it open for appending goes on)."""
     if size <= LOG_MAX:
         return
     b = os.pread(fd, LOG_KEEP, size - LOG_KEEP)
@@ -45,11 +49,11 @@ def log_refusal(path, how):
 
 
 def open_proc_log(path, domain, target):
-    """proc rules 12, 13: the one who starts a proc opens its X/log (the name with no extension; appending, O_APPEND;
-    mode 0600), trims it (rule 13), writes the separator line "<time> <domain>: starting <target>", and gives back the open
+    """The one who starts a proc opens its X/log ("Who opens the file", "Limits" in aos-spec/proc/log) (the name with no extension; appending, O_APPEND;
+    mode 0600), trims it, writes the separator line "<time> <domain>: starting <target>", and gives back the open
     file (binary; read and write: its offset is where this start's lines begin). X/log itself is never followed (a link
     there is refused, not written through) and must be a plain file with one name (a FIFO would hang the opener, a hard
-    link is another file's too): else LogRefused, nothing written (line alt-ns-1212b)."""
+    link is another file's too): else LogRefused, nothing written."""
     import stat
     d, n = os.path.split(path)
     dfd = os.open(d or '.', os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
@@ -88,7 +92,7 @@ def open_proc_log(path, domain, target):
 
 
 def open_log(path, domain='kernel', target=''):
-    """A daemon nobody opened a log for (the top kernel, proc rule 12) joins its own stdout and stderr to its X/log."""
+    """A daemon nobody opened a log for (the top kernel; "Who opens the file" in aos-spec/proc/log) joins its own stdout and stderr to its X/log."""
     f = open_proc_log(path, domain, target)
     os.dup2(f.fileno(), 1)
     os.dup2(f.fileno(), 2)
@@ -97,7 +101,7 @@ def open_log(path, domain='kernel', target=''):
 
 
 def log_name_why(name):
-    """kernel rule 38: --log takes one file name in the root's top level (relative, no "/"), never a path. -> '' when
+    """--log takes one file name in the root's top level (relative, no "/"), never a path ("exec --log" in aos-spec/proc/kernel/log). -> '' when
     name is one, else why not (English)."""
     if name.startswith('/'):
         return (f'--log {name}: an absolute path is not taken; --log takes one file name in the root\'s top level '
@@ -110,11 +114,11 @@ def log_name_why(name):
     return ''
 
 
-LOG_FIRST = ('log', 'log.json', 'log.md', 'log.txt')       # proc rule 10: the order, then the other log.* sorted
+LOG_FIRST = ('log', 'log.json', 'log.md', 'log.txt')       # "Finding the file" in aos-spec/proc/log: the order, then the other log.* sorted
 
 
 def find_log(root):
-    """proc rule 10: X's log is X/log or X/log.<anything> (a plain file, not followed through a link); several there:
+    """X's log ("Finding the file" in aos-spec/proc/log) is X/log or X/log.<anything> (a plain file, not followed through a link); several there:
     log > log.json > log.md > log.txt > the other log.* (sorted). A log under another name (--log out.txt) is not found.
     -> its path, or None."""
     import stat
@@ -138,7 +142,7 @@ def find_log(root):
 
 
 def append_log(root, line):
-    """One line added to X's log (proc rule 10) only when there is one: never made, never through a link, never a FIFO
+    """One line added to X's log ("Finding the file" in aos-spec/proc/log) only when there is one: never made, never through a link, never a FIFO
     (nothing waits). For the few programs that write X's log themselves. -> True when written."""
     import stat
     p = find_log(root)
@@ -160,12 +164,12 @@ def append_log(root, line):
 
 
 def devnull_out():
-    """Nobody asked for a log (kernel rules 27, 29): stdout and stderr go to /dev/null. -> a file to give Popen."""
+    """Nobody asked for a log ("No log by default", "The kernel's own log" in aos-spec/proc/kernel/log): stdout and stderr go to /dev/null. -> a file to give Popen."""
     return open(os.devnull, 'ab')
 
 
 def quiet():
-    """The top kernel without --log (kernel rule 29): its own stdout and stderr go to /dev/null."""
+    """The top kernel without --log ("The kernel's own log" in aos-spec/proc/kernel/log): its own stdout and stderr go to /dev/null."""
     fd = os.open(os.devnull, os.O_WRONLY)
     os.dup2(fd, 1)
     os.dup2(fd, 2)
@@ -175,7 +179,7 @@ def quiet():
 
 
 def log_tail(path):
-    """proc rule 16: X log prints the last 20 lines; when those are over 1 KB (1024 bytes), only the last 1 KB starting at
+    """X log prints the last 20 lines ("How to read it" in aos-spec/proc/log); when those are over 1 KB (1024 bytes), only the last 1 KB starting at
     a whole line (when the last line alone is over 1 KB, that line's last 1 KB). -> bytes, or None when there is no file
     (path None: no log found)."""
     if path is None:

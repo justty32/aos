@@ -1,4 +1,4 @@
-# aossock: the two kinds of sock a caller connects to (request spec detail "sock"): a unix socket, or a pointer file ("tcp 127.0.0.1:<port> <token>": send the token line, read "ok").
+# aossock: the two kinds of sock a caller connects to ("sock" in aos-spec/base/req): a unix socket, or a pointer file ("tcp 127.0.0.1:<port> <token>": send the token line, read "ok").
 import os
 import re
 import socket
@@ -94,7 +94,7 @@ def connect(path):
 
 def _hello(c, token):
     """After connecting through a pointer file: send the token line, then one line "ok" must come back within TCP_WAIT
-    (request spec detail "sock"); no time limit after that. Anything else, or nothing: NotOk (the caller's 125: a
+    ("sock" in aos-spec/base/req); no time limit after that. Anything else, or nothing: NotOk (the caller's 125: a
     reused port, or a wrong token, which the other side answers by closing). Read a byte at a time: no frame is eaten."""
     got = b''
     try:

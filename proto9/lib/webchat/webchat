@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# webchat: the webchat proc W (spec webchat; aos-spec/proc; prochook for hooks): one web chat page made a proc you can call.
+# webchat: the webchat proc W (aos-spec/webchat; aos-spec/proc; prochook for hooks): one web chat page made a proc you can call.
 # It is the .exec of a source folder S (S/.exec links here; S/webchat/conf.json holds its settings, wcconf), run with no
 # argv and AOS_PROC_SELF=W by kernel exec. It serves W/.sock and W/webchat/.sock (the proc's calls ctl stop, state, log,
 # help; and "webchat send|ls|rm|forget|queue|limit|status|features|hook|reload-page|help") and, for the tab's script,
-# HTTP on 127.0.0.1 (wcpage). Exit codes: "send's exit codes" in spec webchat/main-send; W's own: max_sends reached is 5.
+# HTTP on 127.0.0.1 (wcpage). Exit codes: "send's exit codes" in aos-spec/webchat; W's own: max_sends reached is 5.
 # Files: W/webchat/status ("webchat status"), limit, port, sessions.json. Log lines "<time> webchat: ..." go to stderr
 # (W/log), never a message, an answer or a page's id ("W's log"). The parts: wcbase (constants, the words of help),
 # wcconf (settings), wcsession (conversations and keep-or-delete), wcsend (send and the queue), wcpage (the tab),

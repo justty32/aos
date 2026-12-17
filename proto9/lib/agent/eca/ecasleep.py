@@ -1,4 +1,6 @@
-# ecasleep.py: the shared part of eca-sleep, the sleep an eca agent gets on its PATH (line p9-sleep-1214, plan section 2 and review) -- the two thresholds, X from the path it was called by, GNU sleep's arguments, the "pending:" line of X/agent/status, the wait that ends early, and the English lines on stderr.
+# ecasleep.py: the shared part of eca-sleep, the sleep an eca agent gets on its PATH (no spec yet; see README.md).
+# The two thresholds, X from the path it was called by, GNU sleep's arguments, the "pending:" line of X/agent/status,
+# the wait that ends early, and the English lines on stderr.
 import math
 import os
 import re

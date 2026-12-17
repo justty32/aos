@@ -210,7 +210,7 @@ def main(prog, images=None):
     key = None
 
     def die(msg, rc=1):
-        print(mask(f'{prog}: {msg}', key))     # the reason on stdout (aos-spec/llm "Exit code"); never the key
+        print(mask(f'{prog}: {msg}', key))     # the reason on stdout ("Exit code" in aos-spec/llm); never the key
         sys.exit(rc)
     usage = (f'usage: {prog} --url <endpoint> --model <name> [--key-file <file> | --key-env <variable>] [--fresh] '
              '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]')

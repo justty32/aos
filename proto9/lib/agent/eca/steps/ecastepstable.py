@@ -1,6 +1,6 @@
-# ecastepstable.py: the program table of eca-steps-view's Bash reading (ecastepsbash.py; README.md, eca-steps "Bash 怎麼翻"):
-# which programs read, write or touch nothing, which options take a value (OPTARG), and which options are known to take
-# none (NOARG: an option of a program listed there that is in neither makes the word after it sure: false).
+# ecastepstable.py: the program table of eca-steps-view's Bash reading (ecastepsbash.py): which programs read, write
+# or touch nothing, which options take a value (OPTARG), and which options are known to take none (NOARG: an option of
+# a program listed there that is in neither makes the word after it sure: false).
 import re
 
 NOEFFECT = set('cd pushd popd echo printf true false : test [ [[ ]] export unset set local declare typeset read exit '

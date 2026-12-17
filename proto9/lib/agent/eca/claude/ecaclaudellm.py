@@ -1,6 +1,6 @@
 # ecaclaudellm.py: the claude extension on eca-llm's side (a round off screen) and the marks its hook keeps in X/eca/claude/.
 # A start off screen: the settings file X/eca/claude/settings-llm.json (ecaclaude.merge), --allow-account-switch on a
-# resume, --system-prompt-snapshot off once system differs from what the conversation recorded (memory.md details),
+# resume, --system-prompt-snapshot off once system differs from what the conversation recorded ("system is appended" in claude/impl.md),
 # CLAUDE_CODE_DISABLE_CRON=1 (keep.md "Timing still uses aos timer"). A conversation that cannot be continued (session.md):
 # a new one, a log line, a recap of the last history entries, eca_session with "lost" (told by the hook, LOST); one never
 # saved keeps its id, no recap. The compact item (compact.md): the CLI's own /compact on the same conversation, the
@@ -39,7 +39,7 @@ def sha(text):
 
 
 def snapshot(root, sid, system, new):
-    """memory.md details: the CLI reuses the system it recorded on the conversation's first request (until it is
+    """claude/impl.md "system is appended": the CLI reuses the system it recorded on the conversation's first request (until it is
     compacted); when this start's differs, it is told to render it again (--system-prompt-snapshot off)."""
     rec = mark(root, SYSTEM)
     if new or rec.get('session') != sid or not rec.get('sha'):
@@ -134,7 +134,7 @@ def screen_session(root, sid, system):
     """The screen opens on sid -> (the id to open it on, more argv). One the CLI had saved and has no more: a new one, the
     log line, eca_session with "lost" (by the hook), the recap owed at the next round off screen (session.md "A new
     conversation when it cannot be continued"); one never saved keeps its id; a system changed since the conversation
-    recorded it: --system-prompt-snapshot off (memory.md details)."""
+    recorded it: --system-prompt-snapshot off ("system is appended" in claude/impl.md)."""
     if sid and not E.claude_saved(sid):
         if mark(root, SAID).get('session') != sid:
             return sid, []

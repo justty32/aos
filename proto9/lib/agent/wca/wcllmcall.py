@@ -1,4 +1,7 @@
-# wcllmcall.py: the calls webchat-llm makes on a webchat proc W (wca rule 12; line p9-wca-1214 03h, 03i) -- one total budget (-t) shared by every call, limit, send --new or --throwaway (a new session, the paste once more on a 4; W takes the old or this one off the page, the transfer never calls rm), and the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5, 6 6; 124, 125, 126, 127 and anything else 1).
+# wcllmcall.py: the calls webchat-llm makes on a webchat proc W, and W's exit codes mapped to the llm's.
+# "The adapter's exit codes" in aos-spec/agent/wca/exit. One total budget (-t) shared by every call, limit, send --new or --throwaway
+# (a new session, the paste once more on a 4; W takes the old or this one off the page, the transfer never calls rm), and
+# the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5, 6 6; 124, 125, 126, 127 and anything else 1).
 import json
 import time
 
@@ -42,9 +45,10 @@ def page_limit(w, budget):
 
 def send_open(w, prompt, how, budget, frm=None, model=None, effort=None, keep=False):
     """Open a session with the whole prompt: how is "--new" (a wca's; W takes its old one off once this one answered)
-    or "--throwaway" (W takes this one off after its answer; keep: send --keep leaves it), wca rules 1, 5, 8, 9; frm:
-    --from, who it is done for (rule 1). -> (rc, session id or None, text-or-reason, went): rc is the llm's code (W's
-    3 is 1, a 4 opens once more, rule 12); went: the prompt went into the page (W's 0 or 3)."""
+    or "--throwaway" (W takes this one off after its answer; keep: send --keep leaves it); "Old conversations are not
+    kept" and "Model calls that are not a round" in aos-spec/agent/wca. frm: --from, who it is done for ("Give a name
+    when sending to W"). -> (rc, session id or None, text-or-reason, went): rc is the llm's code (W's 3 is 1, a 4 opens
+    once more, "The adapter's exit codes"); went: the prompt went into the page (W's 0 or 3)."""
     for _ in range(2):
         argv = ['webchat', 'send', how, '-j', '-t', f'{max(budget.left() - 1, 1):.1f}']
         argv += ['--from', frm] if frm else []

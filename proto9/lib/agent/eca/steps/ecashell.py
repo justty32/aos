@@ -1,9 +1,9 @@
 # ecashell.py: read a bash command line well enough to tell "this word is run as a program" from "this word is data"
-# (an argument, a quoted string, a comment, a here-document fed to cat) -- the rules of anchor-1213's lib/shell.lua,
-# rewritten in Python for eca-steps-view (ecasteps.py). Not a full bash parser; what it cannot tell is listed in
-# README.md (eca-steps). More than shell.lua: a redirection's target word keeps its operator ("op": ">", ">>", "<",
-# "<<<", ">&", "&>", ...), so a writer can tell `> f` (writes f) from `< f` (reads f); and what ecashellparse.py and
-# ecashellword.py list (case, <(...), $(...) in a here-document, $X in double quotes is subst, {a,b} is brace).
+# (an argument, a quoted string, a comment, a here-document fed to cat) -- the rules of a lib/shell.lua it was
+# rewritten from in Python for eca-steps-view (ecasteps.py). Not a full bash parser; what it cannot tell the callers
+# mark partial or sure: false. More than shell.lua: a redirection's target word keeps its operator ("op": ">", ">>",
+# "<", "<<<", ">&", "&>", ...), so a writer can tell `> f` (writes f) from `< f` (reads f); and what ecashellparse.py
+# and ecashellword.py list (case, <(...), $(...) in a here-document, $X in double quotes is subst, {a,b} is brace).
 # commands(src) -> list of simple commands in the order bash would start them (a $(...) before the command it sits in;
 #   the inside of `bash -c '...'`, `eval '...'` and a here-document fed to bash/sh right after that command). Each:
 #   {"words": [{text, raw, start, quoted, subst, redir, op, brace?, procsub?}...], "scope": "0" | "0/3"..., "sub": bool
@@ -13,7 +13,7 @@
 #   start is the UTF-8 byte offset in src counted from 1 (as in shell.lua).
 # program(cmd) -> None (not a program call) or {name, path, word, args, env: {clear_all, unset, assign}, via, dynamic,
 #   repl (xargs -I / -i / --replace / -J's word)}
-# shell_args(args) -> how sh / bash / zsh is called: -c STRING, a script file, or stdin (12-13, second QA: bash -e x.sh)
+# shell_args(args) -> how sh / bash / zsh is called: -c STRING, a script file, or stdin (also bash -e x.sh)
 import re
 
 from ecashellparse import DEPTH_MAX, TooDeep, parse  # noqa: F401 (TooDeep: for the callers)

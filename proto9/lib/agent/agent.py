@@ -15,7 +15,7 @@ import aoslib as L
 import kernlib
 import agentmail, maildoor
 import agentcalls, agentcompact, agentctl, agentgoal, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
-import agenteca, agentext, agenthelp, agentsave, agentscreen, agenttimeout, agentwca
+import agenteca, agentext, agentextkern, agenthelp, agentsave, agentscreen, agenttimeout, agentwca
 from agentbase import (ASK_TIMEOUT, HOOK_ENV, LOG, MAX_WARNINGS, PROC_ENV, SELF_ENV, TAKEN, TIMED_OUT,
                        drop_files, from_check, log, place_mail_exec, read_text, write_file)     # agent-src reads some of these off agent
 from agentsrc import hook_lines, load_source, tool_get, tool_jsons, tool_lines     # agent-src reads some of these off agent
@@ -27,7 +27,7 @@ class Agent(agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, age
             agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcompact.CompactMixin,
             agentgoal.GoalMixin, agentcalls.CallsMixin, agenthist.HistMixin, agentmedia.MediaMixin, agentmail.MailMixin,
             maildoor.DoorMixin, agenteca.EcaMixin, agentscreen.ScreenMixin, agentwca.WcaMixin, agentext.ExtMixin,
-            agentsave.SaveMixin, agenthelp.HelpMixin):
+            agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin):
     def __init__(self, proc=None, src=''):
         # AOS_AGENT_SELF goes to tools only ("The agent itself is found by AOS_AGENT_SELF" in aos-spec/agent); one inherited
         # from whoever started us (e.g. a one-shot `S agent ask` run inside another agent's tool) must not reach our hooks,

@@ -1,4 +1,7 @@
-# aosserve.py: the server side of a .sock (from aoslib.py, 12-09) -- read the first line (rule 3a; at most so long, within so long: SockLimits), run the handler, send its output in o and e frames and the closing frame x (rule 6); accept goes on when fds or memory run out; stop listening, end the calls in flight and wait for them.
+# aosserve.py: the server side of a .sock -- read the first line, run the handler, send its output back in frames.
+# The first line ("The first line" in aos-spec/base/req; at most so long, within so long: SockLimits); o and e frames and
+# the closing frame x ("Exit codes and frames" in aos-spec/base/req); accept goes on when fds or memory run out; stop
+# listening, end the calls in flight and wait for them.
 import errno, io, os, socket, threading, time
 
 import aospath
@@ -11,7 +14,7 @@ from aoslog import logline
 # ---------- server side of .sock ----------
 
 class Out:
-    """What a handler writes to: str or bytes, sent as o frames (request spec rule 6); out.err takes what goes as e
+    """What a handler writes to: str or bytes, sent as o frames ("Exit codes and frames" in aos-spec/base/req); out.err takes what goes as e
     frames. One lock for both: a frame's head and its data go out together, whichever thread writes. Once a send fails
     (the caller gone, a timeout, only part of a frame out) the reply is dead: nothing more is sent, not even the closing
     frame, so the caller cannot take it for whole (it counts it 125). After finish (the closing frame) writes are dropped."""
@@ -60,7 +63,7 @@ class _Err:
         self.out.send(b'e', s)
 
 
-LINE_MAX = 4 << 20     # ours (line alt-door-1212): the first line of a request is at most 4 MiB (argv; the largest a
+LINE_MAX = 4 << 20     # ours: the first line of a request is at most 4 MiB (argv; the largest a
 LINE_WAIT = 60         # program can be given is 2 MiB in all) and comes within 60 s of connecting; else the call is cut off
 ACCEPT_PAUSE = 0.1     # accept failing for want of fds or memory: wait 0.1 s, try again (never stop serving)
 ACCEPT_LATER = (errno.EMFILE, errno.ENFILE, errno.ENOBUFS, errno.ENOMEM, errno.ECONNABORTED)
@@ -68,7 +71,7 @@ NOTE_EVERY = 60        # a server's own trouble (no fds, too many callers) said 
 
 
 class SockLimits:
-    """What one served socket takes (ours, line alt-door-1212): line_max bytes in the first line and wait s for it;
+    """What one served socket takes (ours): line_max bytes in the first line and wait s for it;
     for a socket open to callers nobody vouches for (the mail door) also at most conns calls at once and at most
     body_max bytes after the first line, all of the request within wait s."""
     def __init__(self, line_max=LINE_MAX, wait=LINE_WAIT, conns=None, body_max=None, whole=False):
@@ -137,13 +140,13 @@ class Server:
 
 
 class _TooLong(LineError):
-    """A first line over the limit (line alt-mailb-1213): said as it is, without rule 3a's hint about quoting."""
+    """A first line over the limit: said as it is, without the hint about quoting a not well formed line gets."""
 
 
 def serve(path, handler, name='', limits=None):
     """Serve path as a unix socket: first line = argv (read_argv_line: split on white space, a piece starting with " is a
-    JSON string, request spec rule 3a), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
-    the closing frame "x N" after the reply's o and e frames (Out; request spec rule 6). A first line that is not well formed is not
+    JSON string, "The first line" in aos-spec/base/req), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
+    the closing frame "x N" after the reply's o and e frames (Out; "Exit codes and frames" in aos-spec/base/req). A first line that is not well formed is not
     run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text, in o
     frames).
     limits (SockLimits; default: the first line only): a first line too long or too slow is cut off, exit 2, not run;
@@ -178,12 +181,12 @@ def serve(path, handler, name='', limits=None):
                 if not lim.whole:
                     raw.end = None
                     c.settimeout(None)
-                argv = read_argv_line(line.decode('utf-8', 'replace'))     # rule 3a
+                argv = read_argv_line(line.decode('utf-8', 'replace'))     # "The first line" in aos-spec/base/req
                 rc = handler(argv, f, out)
             except TooSlow:      # too slow to send what it may: nothing more is read from it
                 out.write(err_text(f'the request did not come within {lim.wait:g} s (the call is cut off here)'))
                 rc = 2
-            except LineError as e:      # rule 3a: not well formed -> not run, not 0, English on stdout
+            except LineError as e:      # not well formed -> not run, not 0, English on stdout
                 out.write(err_text(str(e)) if isinstance(e, _TooLong) else bad_line_text(str(e)))
                 rc = BAD_LINE_RC
             except UsageError as e:
@@ -191,7 +194,7 @@ def serve(path, handler, name='', limits=None):
                 rc = 2
             except Exception as e:      # a bug must not kill the server
                 out.write(err_text(f'internal error: {e!r}'))
-                # proc rule 15: no conversation in the log -- only the command words, never the text that came with them
+                # "What stays out of the log" in aos-spec/proc/log: no conversation in the log -- only the command words, never the text that came with them
                 logline(name or 'proc', f'BUG in {" ".join(argv[:2])!r}: {type(e).__name__}')
                 rc = 1
             out.finish(rc)
@@ -242,8 +245,8 @@ def serve(path, handler, name='', limits=None):
 
 
 def stop_listening(srvs):
-    """Take no new connections and take the socket files away now (agent rule 60: the moment it starts to stop); the
-    calls in flight go on (stop_serving_all later ends them and waits)."""
+    """Take no new connections and take the socket files away now, the moment it starts to stop ("Answer pending calls
+    before stopping" in aos-spec/proc); the calls in flight go on (stop_serving_all later ends them and waits)."""
     for srv in srvs:
         try:
             srv.sock.shutdown(socket.SHUT_RDWR)
@@ -262,7 +265,8 @@ def stop_serving(srv, path=None, wait=0):
 
 def stop_serving_all(srvs, wait=0):
     """Stop taking connections on all of them; end the input of the calls still being answered (a chat waiting for its
-    next line sees the end of its stdin and finishes, user-advice 12-07: a stopping proc finishes its calls in flight);
+    next line sees the end of its stdin and finishes: a stopping proc finishes its calls in flight, "Answer pending calls before
+    stopping" in aos-spec/proc);
     then wait at most `wait` s, for all of them together, for those replies (their trailers) to go out."""
     for srv in srvs:
         try:

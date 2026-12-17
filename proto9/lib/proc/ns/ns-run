@@ -87,7 +87,7 @@ def main(argv):
     signal.signal(signal.SIGTERM, pass_on)
     signal.signal(signal.SIGINT, pass_on)
 
-    def orphan_watch():      # the kernel was killed (kill -9): stop it as kernel rule 3 does, then make sure all of it is gone
+    def orphan_watch():      # the kernel was killed (kill -9): stop it as "kill lets it stop itself first" in aos-spec/proc/kernel says, then make sure all of it is gone
         while p.poll() is None:
             if os.getppid() != parent:
                 pass_on(signal.SIGTERM)

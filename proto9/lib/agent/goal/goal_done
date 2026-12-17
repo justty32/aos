@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# goal_done: the tool that `agent goal set` adds (agent spec v0.1.7): the model calls it to say the goal is done; it calls `$AOS_AGENT_SELF agent goal done` (AOS_AGENT_SELF = the root of the agent that called this tool, agent spec v0.1.4).
+# goal_done: the tool that `agent goal set` adds ("goal set" in aos-spec/agent/goal): the model calls it to say the goal is done.
+# It calls `$AOS_AGENT_SELF agent goal done` (AOS_AGENT_SELF = the root of the agent that called this tool, "Calling a tool" in aos-spec/agent).
 import json, os, subprocess, sys
 if sys.argv[1:] == ['tooldef']:
     print(json.dumps({'name': 'goal_done', 'description': 'Call this when the current goal is done.',

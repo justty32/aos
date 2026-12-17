@@ -1,7 +1,9 @@
-# agentusage.py: the usage of a running agent (agent rules 38-42): read a reply's "usage", keep last and total (in, out, and cache_read, cache_write, fresh when given: agent 0.11.0), fire the event llm, "agent tokens" (with the cache, turns and ctx numbers when known); a mixin of agent.Agent.
+# agentusage.py: the usage of a running agent (aos-spec/agent/tokens); a mixin of agent.Agent.
+# Reads a reply's "usage", keeps last and total (in, out, and cache_read, cache_write, fresh when given), fires the event
+# llm, answers "agent tokens" (with the cache, turns and ctx numbers when known).
 import copy, json
 
-EXTRA = ('cache_read', 'cache_write', 'fresh')      # agent rule 39: added up in total too, when a usage has them
+EXTRA = ('cache_read', 'cache_write', 'fresh')      # "Five extra usage keys" in aos-spec/agent/tokens: added up in total too, when a usage has them
 
 
 def whole(v):
@@ -9,7 +11,7 @@ def whole(v):
 
 
 def extra_text(u, more):
-    """The numbers after in and out on a line of X/agent tokens (rule 40), only those known, each a TAB field:
+    """The numbers after in and out on a line of X/agent tokens ("tokens" in aos-spec/agent/tokens), only those known, each a TAB field:
     "cache read R write W", "fresh F", then (last only) "turns N", "ctx N" (a "calls" in a last from before is not
     printed: it was the count of the CLI's iterations, which is always 1)."""
     c = ' '.join(f'{n} {u[k]}' for k, n in (('cache_read', 'read'), ('cache_write', 'write')) if whole(u.get(k)))
@@ -18,8 +20,8 @@ def extra_text(u, more):
 
 
 def usage_of(reply):
-    """agent rule 38: the reply's "usage" when it is an object whose in and out are whole numbers 0 or more (other keys
-    such as "cached", turns, ctx are kept as they are; cache_read, cache_write, fresh are added up too, rule 39); else
+    """The reply's "usage" ("agent reads usage" in aos-spec/agent/tokens) when it is an object whose in and out are whole numbers 0 or more (other keys
+    such as "cached", turns, ctx are kept as they are; cache_read, cache_write, fresh are added up too); else
     None (taken as not given: not an error, not guessed)."""
     u = reply.get('usage') if isinstance(reply, dict) else None
     ok = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0
@@ -27,12 +29,12 @@ def usage_of(reply):
 
 
 class UsageMixin:
-    """usage (agent rules 38-42): a mixin of agent.Agent."""
+    """usage: a mixin of agent.Agent."""
 
     def llm_done(self, reply, sec, compact=False):
-        """A model call that went through (exit 0, a readable reply): agent rules 38, 39 -- last (not for compact's call:
-        compact rule 11) and total; rule 41 -- the event llm {"agent", "sec"} (+ "usage" as it is when it has one;
-        + "compact": true for compact's call, compact rule 12)."""
+        """A model call that went through (exit 0, a readable reply): last (not for compact's call:
+        "compact's usage" in aos-spec/agent/compact) and total; the event llm ("The llm event" in aos-spec/agent/tokens) {"agent", "sec"} (+ "usage" as it is when it has one;
+        + "compact": true for compact's call)."""
         u = usage_of(reply)
         with self.cv:
             us = self.usage
@@ -49,7 +51,7 @@ class UsageMixin:
         self.fire('llm', {'sec': sec, **({'usage': u} if u is not None else {}), **({'compact': True} if compact else {})})
 
     def tokens(self, as_json):
-        """agent rule 40: X agent tokens."""
+        """X agent tokens ("tokens" in aos-spec/agent/tokens)."""
         with self.cv:
             us = copy.deepcopy(self.usage)
         last, k = us['last'], us['known']

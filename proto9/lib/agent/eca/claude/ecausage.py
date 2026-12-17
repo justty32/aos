@@ -1,4 +1,8 @@
-# ecausage.py: what ./eca-usage needs (user 12-12 paragraph 431: measure the account's used quota by typing /usage into an idle eca screen and reading its panel) -- the pure pieces (read the usage windows out of the panel's text; is Claude Code's input box empty; did "/usage" show in it as typed; is a turn running) and the tmux calls on the screen's own server. The input-box reading is proto8's screen_slash.py (Claude Code 2.1.325, 11-16), copied: this prototype stands on its own.
+# ecausage.py: what ./eca-usage needs (aos-spec/agent/eca/eca-usage): the panel's reading and the tmux calls on the screen.
+# Measure the account's used quota by typing /usage into an idle eca screen and reading its panel: the pure pieces
+# (read the usage windows out of the panel's text; is Claude Code's input box empty; did "/usage" show in it as typed;
+# is a turn running) and the tmux calls on the screen's own server. The input-box reading is a copy of proto8's
+# screen_slash.py (Claude Code 2.1.325), so this stands on its own.
 import re
 import subprocess
 
@@ -13,7 +17,7 @@ USED = re.compile(r'(\d{1,3}(?:\.\d+)?)\s*%\s*used\b', re.I)
 RESETS = 'Resets'
 
 
-# ----- the panel (Claude Code 2.1.346, seen 12-12: Settings > Usage) -----
+# ----- the panel (Claude Code 2.1.346: Settings > Usage) -----
 def parse_usage(text):
     """The usage windows in the text of a /usage panel (capture-pane -p, no escapes): every bar line with "N% used",
     its title the nearest non-blank line above it (not itself a bar line), its reset the next non-blank line below it

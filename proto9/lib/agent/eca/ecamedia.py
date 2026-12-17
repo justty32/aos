@@ -1,4 +1,7 @@
-# ecamedia.py: what eca-llm needs to hand pictures to a CLI (eca rule 5 "CLI adapter takes pictures", eca-a2a rule 8, llm interface rule 8; design addendum 12-11): this round's sentences as blocks (the words, then one line a picture with its path), the check that each file can be read before anything is started, and which history entry a picture belongs to for the error line.
+# ecamedia.py: what eca-llm needs to hand pictures to a CLI: this round's sentences, each picture's check, its history entry.
+# "Images to the CLI adapter" in aos-spec/agent/eca, "Do not drop images silently" in aos-spec/llm/media: this round's
+# sentences as blocks (the words, then one line a picture with its path), the check that each file can be read before
+# anything is started, and which history entry a picture belongs to for the error line.
 import json
 import os
 import stat
@@ -8,7 +11,7 @@ DENY_TOOLS = ('Read',)          # the tool of Claude Code whose refusal on a pic
 
 
 def round_items(req):
-    """This round's sentences, each {"text", "from"?, "media"?} (agent rule 29 "round"; without it, the user lines after
+    """This round's sentences, each {"text", "from"?, "media"?} ("round in the llm call" in aos-spec/agent/park; without it, the user lines after
     the last assistant line of "history": the same sentences the round was made of)."""
     rnd = req.get('round')
     if isinstance(rnd, list) and rnd:
@@ -74,7 +77,7 @@ def a2a_items(items):
 
 
 def entry_of(req, path):
-    """The history entry (1 from, as history ls shows it; llm rule 8) of the last user line that has this picture, or 0."""
+    """The history entry (1 from, as history ls shows it) of the last user line that has this picture, or 0."""
     n = 0
     for k, h in enumerate(req.get('history') or [], 1):
         if isinstance(h, dict) and h.get('role') == 'user' and any(m.get('path') == path for m in media_of(h)):
@@ -93,8 +96,8 @@ def label(req, m):
 
 
 def check(req, cli):
-    """Before anything is started (eca rule 5): every picture of this round can be handed to cli. -> None, or the English
-    line why not (exit 2, llm interface rule 8). Not for codex and pi; a file that cannot be read by us."""
+    """Before anything is started ("Images to the CLI adapter" in aos-spec/agent/eca): every picture of this round can be handed to cli. -> None, or the English
+    line why not (exit 2, "Do not drop images silently" in aos-spec/llm/media). Not for codex and pi; a file that cannot be read by us."""
     for m in [m for i in round_items(req) for m in media_of(i)]:
         if cli != 'claude':
             return f'{cli} does not take images yet ({label(req, m)})'

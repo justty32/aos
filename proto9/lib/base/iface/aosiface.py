@@ -1,5 +1,6 @@
-# aosiface: finding a node interface definition by name for aos-mount --view (base home "Finding node interface definitions by name"): AOS_IFACE_DEFS, then $AOS_HOME/iface/, each a whole tree.
-# A program importing it sets sys.dont_write_bytecode (programs do not write into AOS_HOME: base home "Programs do not write into it").
+# aosiface: finding a node interface definition by name for aos-mount --view: AOS_IFACE_DEFS, then $AOS_HOME/iface/, each a whole tree.
+# "Finding node interface definitions by name" in aos-spec/base/home. A program importing it sets sys.dont_write_bytecode
+# (programs do not write into AOS_HOME: "Programs do not write into it" in aos-spec/base/home).
 import os
 
 README = 'readme.md'      # only a folder with one is a definition (a main/ split folder has none)
@@ -42,8 +43,8 @@ def search(top, name):
 
 def need(name, env, warn):
     """The definition of the node interface name (or its path in the specs, a/b/name) -> its path. The first folder
-    that has it counts; a name in more than one place there is refused (base home "Finding node interface definitions
-    by name"). warn(text) is told of each folder that is not there
+    that has it counts; a name in more than one place there is refused ("Finding node interface
+    definitions by name" in aos-spec/base/home). warn(text) is told of each folder that is not there
     (skipped). Raises ValueError (the message says why) when there is none."""
     where = places(env)
     if not where:

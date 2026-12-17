@@ -5,7 +5,7 @@ import stat as _stat
 
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
-MAPPED = {'exec': '.exec', 'read': '.ls', 'cost': '.cost'}     # operation (or cost, base ".cost") -> its key in "mapping"
+MAPPED = {'exec': '.exec', 'read': '.ls', 'cost': '.cost'}     # operation (or cost, ".cost" in aos-spec/base/cost) -> its key in "mapping"
 KEYS = ('.exec', '.ls', '.sock', '.cost')             # the keys this version reads; others are left for later
 META_MAX = 1 << 20
 
@@ -38,7 +38,7 @@ HOME = '$AOS_HOME/'
 
 
 def home_path(v, env=None):
-    """A path written in a file (.aosm "meta", meta "mapping"; aos-spec/base ".aosm 'meta'"): one starting with
+    """A path written in a file (.aosm "meta", meta "mapping"; "The meta key in .aosm" in aos-spec/base): one starting with
     $AOS_HOME/ gets that part replaced by AOS_HOME's value. -> the path, or None: AOS_HOME is not in env."""
     if not v.startswith(HOME):
         return v
@@ -47,7 +47,7 @@ def home_path(v, env=None):
 
 
 def aosm_meta(m, d, env=None):
-    """X's own meta from a .aosm read as the JSON object m, for the folder d (aos-spec/base ".aosm 'meta'"): the string
+    """X's own meta from a .aosm read as the JSON object m, for the folder d ("The meta key in .aosm" in aos-spec/base): the string
     form, or the object form's "." entry (the string is short for it). -> (path, why): path None and why '' when it
     points nowhere (no "meta", or an object with no "."): the caller's default; why set when it is written wrong."""
     v = m.get('meta')
@@ -66,7 +66,7 @@ def aosm_meta(m, d, env=None):
 
 
 def meta_of(d):
-    """The path of d's meta (ext-common rule 5's way): d/meta.json unless d/.aosm's "meta" points elsewhere (aosm_meta);
+    """The path of d's meta ("A domain's meta" in aos-spec/base): d/meta.json unless d/.aosm's "meta" points elsewhere (aosm_meta);
     None when the .aosm's "meta" is written wrong (one warning). A .aosm that is not a regular JSON object: one warning,
     d/meta.json."""
     dflt = os.path.join(d, 'meta.json')
@@ -195,7 +195,7 @@ def find_mt(d, op, env):
 
 
 def find_cost(d, env):
-    """X's .cost (base ".cost", its details): looked up as a metatable named cost, but the first place that holds a file
+    """X's .cost (".cost" in aos-spec/base/cost, its details): looked up as a metatable named cost, but the first place that holds a file
     wins, executable or not (links followed; a folder there is absent). Only a folder has one. -> the path, or None."""
     if not os.path.isdir(d):
         return None
@@ -235,8 +235,8 @@ def exec_target(t, env):
 
 
 def attached(t, argv, env):
-    """The attached program `aos exec t <word> ...` reaches (base cmd "aos exec"; base calling "Words that need the
-    caller's side"): t a folder with no exec metatable of its own, t/<first word> a folder that has one. Only the first
+    """The attached program `aos exec t <word> ...` reaches ("aos exec" in aos-spec/base/cmd; "Words that need
+    the caller's side" in aos-spec/base/call): t a folder with no exec metatable of its own, t/<first word> a folder that has one. Only the first
     word is looked at, and only a plain name. -> (file, the folder t/<word>) or None."""
     if not argv or not os.path.isdir(t) or find_mt(t, 'exec', env):
         return None

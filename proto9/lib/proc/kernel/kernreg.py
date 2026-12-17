@@ -5,14 +5,14 @@
 # cannot read stops the kernel before it starts: Unreadable, the file left as it is.
 import json, os
 
-KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given (kernel rule 38), null when none
+KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
 NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
-CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off (kernel rule 39)
+CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off ("Switch for saving the registry list" in aos-spec/proc/kernel/registry)
 
 
 def registry_on(kdir):
-    """kernel rule 39: the registry is on unless K/kernel/conf.json is a JSON object whose "registry" is "off". No file,
+    """The registry is on ("Switch for saving the registry list" in aos-spec/proc/kernel/registry) unless K/kernel/conf.json is a JSON object whose "registry" is "off". No file,
     no key, a file that cannot be read, or any other value: on. -> (on, a note for the kernel's log or '')."""
     p = os.path.join(kdir, CONF)
     try:
@@ -102,7 +102,7 @@ def read(kdir):
 
 def check(kdir):
     """What the kernel reads first (before its output goes to its log): Unreadable when the registry is on and cannot be
-    used; off (kernel rule 39), nothing read."""
+    used; off, nothing read."""
     if registry_on(kdir)[0]:
         read(kdir)
 
@@ -124,7 +124,7 @@ def write_private(path, text):
 def save(k):
     """The registry of kernel k (under k.lock). pid (ours): of one running now, so a kernel started again after a cut-off
     can tell it is still alive; nsopt: its exec --ns files; ns: the list files its last start used; env: its --env."""
-    if not k.registry_on:      # kernel rule 39: off, nothing written
+    if not k.registry_on:      # the switch is off: nothing written
         return
     with k.lock:
         d = {i: dict({x: e.get(x) for x in KEPT},
@@ -136,7 +136,7 @@ def save(k):
 
 def load(k):
     """Read the registry back into k.procs (a new kernel, nothing running yet); a rename cut off half-way is finished or
-    undone first (finish_rename), and the registry written again if that changed it. One it cannot read: Unreadable. Off (kernel rule 39): nothing read,
+    undone first (finish_rename), and the registry written again if that changed it. One it cannot read: Unreadable. Off: nothing read,
     the registry and a journal left there are neither read nor deleted."""
     if not k.registry_on:
         k.log(f'the registry is off ({os.path.join(k.dir, CONF)}): nothing read or written; the procs of a run before '
@@ -146,7 +146,7 @@ def load(k):
     for i, e in d.items():
         e = dict(e, popen=None, done=None)
         if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
-            e['status'] = 'sleeping'       # user 12-09 paragraph 295: it starts again, with the sleeping ones
+            e['status'] = 'sleeping'       # "When the kernel stops and starts again" in aos-spec/proc/kernel: it starts again, with the sleeping ones
             k.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
         k.procs[i] = e
     if finish_rename(k):
@@ -154,7 +154,7 @@ def load(k):
 
 
 def finish_rename(k):
-    """kernel rule 37: a rename the kernel did not finish (it died between the steps: journal, rename the root, registry,
+    """A rename ("rename" in aos-spec/proc/kernel/rename) the kernel did not finish (it died between the steps: journal, rename the root, registry,
     journal gone). Never both names, never neither: the root moved -> the registry follows it (finished); the root did not
     move -> nothing changed (undone). -> True when k.procs changed."""
     j = os.path.join(k.dir, JOURNAL)
@@ -183,7 +183,7 @@ def finish_rename(k):
 
 
 def journal(k, a, b):
-    if not k.registry_on:      # kernel rule 39: off, the rename is done in memory and on disk, no journal
+    if not k.registry_on:      # the switch is off: the rename is done in memory and on disk, no journal
         return
     write_private(os.path.join(k.dir, JOURNAL), json.dumps({'from': a, 'to': b}))
 

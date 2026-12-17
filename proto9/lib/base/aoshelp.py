@@ -81,6 +81,6 @@ def help_at(argv, rows, out, level='', down=None, is_level=None):
 
 def source_row(domain):
     """The one line a source folder's .exec that takes no words prints for the single word help (a folder that is run
-    and given only "help" says what it takes and does nothing; aos-spec/base/call "help")."""
+    and given only "help" says what it takes and does nothing; "help" in aos-spec/base/call)."""
     return ('(no words)', f'what kernel exec runs: aos req <a kernel> kernel exec <this folder>; then ask the proc: '
                           f'aos help <its root> {domain}')

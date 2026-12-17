@@ -4,7 +4,7 @@
 # eca-llm or eca open marked that conversation as replacing a lost one, session.md). Stop and StopFailure mark the
 # conversation as saved (X/eca/claude/said.json) and emit eca_stop (+ "error": true for StopFailure), except in a screen
 # with eca-a2a (a2a: eca-a2a-hook emits it there). PostCompact emits eca_compacted {"trigger"}, keeps the summary while an
-# X agent compact waits for it (compact.md details), and lets the next start record system anew (memory.md details).
+# X agent compact waits for it (compact.md details), and lets the next start record system anew ("system is appended" in claude/impl.md).
 # Every event carries "event" and "agent": X. Prints nothing and always exits 0 (a hook must never break the CLI); an
 # event that cannot be emitted is dropped.
 import json

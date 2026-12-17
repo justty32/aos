@@ -133,7 +133,7 @@ def _default_cmd(op, args):
 def _plan_write(p, env, s):
     if os.path.exists(p):
         m = os.stat(p).st_mode
-        if aossock.is_sock(p):      # a unix socket, or a pointer file (request spec detail "sock")
+        if aossock.is_sock(p):      # a unix socket, or a pointer file ("sock" in aos-spec/base/req)
             return _refuse(2, '%s is a socket: write does not send requests (use: aos req %s ...)' % (p, p), s)
         if st.S_ISDIR(m):
             return _refuse(2, '%s is a folder: nothing written' % p, s)

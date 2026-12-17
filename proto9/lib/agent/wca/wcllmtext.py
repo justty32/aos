@@ -1,7 +1,10 @@
-# wcllmtext.py: the text side of webchat-llm (wca rules 3, 6, 11, "how the prototype does it") -- the pasted prompt (flatten: [aos], [system], the tools note with the list in a ```text fence, one
-# header a message with the calls an assistant made and their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new messages, a new tools
-# note when the list changed mid-session (wca rule 3), reading the page's reply (a ```aos-calls fence -> calls, any tool name; a fence that cannot be read -> the whole reply and a warning), and
-# cutting to the page's limit (the oldest whole messages, a compact summary at the front kept, then the middle of the last one), all counted in UTF-16 units.
+# wcllmtext.py: the text side of webchat-llm: what is pasted into the page, reading its reply, cutting to its limit.
+# "Tools", "Paste everything" in aos-spec/agent/wca, "Forced cutting from the front" in aos-spec/agent/wca/long. The pasted prompt (flatten: [aos],
+# [system], the tools note with the list in a ```text fence, one header a message with the calls an assistant made and
+# their args, a closing note that with tools says how to call them), the one-line tools reminder after a session's new
+# messages, a new tools note when the list changed mid-session, reading the page's reply (a ```aos-calls fence -> calls,
+# any tool name; a fence that cannot be read -> the whole reply and a warning), and cutting to the page's limit (the
+# oldest whole messages, a compact summary at the front kept, then the middle of the last one), all counted in UTF-16 units.
 import json
 import re
 
@@ -9,7 +12,7 @@ from wcbase import chars
 
 TAIL = ('---\nAbove is a conversation. Reply to the last message above, as the assistant. '
         'Write the reply text only, without any [tag] lines.')
-# 12-15: the page model's own tool list has none of aos's tools, and a long message after the note may bury it: the
+# the page model's own tool list has none of aos's tools, and a long message after the note may bury it: the
 # closing note says how to call them, and a session's later messages end with a one-line reminder
 CALL_HINT = 'To call an aos tool, end your reply with one ```aos-calls block, as agreed above.'
 NAMES_MAX = 300           # the reminder's tool names, at most this many characters
@@ -18,7 +21,7 @@ FENCE = re.compile(r'```aos-calls[ \t]*\n(.*?)\n?```', re.S)
 # a JSON list to the end of the reply; taken only when it reads and every name is in the tool list
 BARE = re.compile(r'(?:^|\n)[ \t]*aos-calls[ \t]*\n[ \t]*(\[.*\])\s*$', re.S | re.I)
 ROLES = ('user', 'assistant', 'tool')
-SUMMARY = re.compile(r'\(summary of \d+ earlier entries, compacted [^)\n]*\)(\n|$)')     # extension compact rule 4
+SUMMARY = re.compile(r'\(summary of \d+ earlier entries, compacted [^)\n]*\)(\n|$)')     # "Replacing with the summary" in aos-spec/agent/compact
 
 
 def tail(tools):
@@ -28,7 +31,7 @@ def tail(tools):
 
 
 def reminder(tools):
-    """One line after the new messages of a session that has tools (wca rule 3 stays: the full note is not pasted
+    """One line after the new messages of a session that has tools ("When the tool description is sent" in aos-spec/agent/wca: the full note is not pasted
     again): which aos tools there are, by name, and how to call them; '' with none."""
     if not tools:
         return ''
@@ -43,7 +46,7 @@ class TooBig(Exception):
 
 
 def check(req):
-    """Validate the llm interface rule 3 shape; raises ValueError (English) when it is not."""
+    """Validate the shape of "stdin" in aos-spec/llm; raises ValueError (English) when it is not."""
     if not isinstance(req, dict):
         raise ValueError('stdin is not a JSON object')
     if not isinstance(req.get('system', ''), str):
@@ -76,9 +79,9 @@ def render(m):
 
 
 def tools_note(tools, changed=False):
-    """The tools as one paragraph with the fence agreement (wca rule 3); '' when there are none. changed: the list is
+    """The tools as one paragraph with the fence agreement ("Tools" in aos-spec/agent/wca); '' when there are none. changed: the list is
     not the one pasted before in this session (it is sent before the next message, the session goes on). The list
-    itself goes in a ```text fence (12-15: the page drew it as markdown, the $ in a pattern as math); every line in it
+    itself goes in a ```text fence (the page drew it as markdown, the $ in a pattern as math); every line in it
     starts with '- ', so nothing in it closes the fence. The aos-calls example stays outside it."""
     if not tools:
         return '[tools]\nThe tools have changed: there are no tools now; any list given before is void.' if changed else ''
@@ -135,7 +138,7 @@ def paste(req, msgs=None, cut=0, at=0):
 
 
 def summary_first(hist):
-    """1 when history starts with a compact summary (extension compact rule 4: its fixed first line; no from) and more follows."""
+    """1 when history starts with a compact summary ("Replacing with the summary" in aos-spec/agent/compact: its fixed first line; no from) and more follows."""
     return int(len(hist) > 1 and hist[0].get('role') == 'user' and not hist[0].get('from')
                and bool(SUMMARY.match(hist[0].get('text', ''))))
 
@@ -144,7 +147,7 @@ def fit(req, limit):
     """-> (prompt, warning or None). limit None = no limit. Cuts the oldest whole messages (a marker line first), then
     the middle of the last one (its start and end kept, half the room each, a marker line between). A compact summary at
     the front stays, like the head; only when even then there is no room for the last one is it cut too. TooBig when the
-    system text and the tools note alone leave no room (rule 11)."""
+    system text and the tools note alone leave no room ("Forced cutting from the front" in aos-spec/agent/wca/long)."""
     full = paste(req)
     if limit is None or chars(full) <= limit:
         return full, None
@@ -179,7 +182,7 @@ def cut(req, limit, s):
     if room < 1 or not text:
         raise TooBig(f'the system text and the tools note alone are {chars(paste(req, [], 0))} chars; '
                      f'the page limit is {limit}')
-    cutm = {**last, 'text': head_fit(text, room // 2) + mark2 + tail_fit(text, room - room // 2)}   # 12-15: rule 11 0.4.1
+    cutm = {**last, 'text': head_fit(text, room // 2) + mark2 + tail_fit(text, room - room // 2)}   # "Forced cutting from the front": the middle of the last one
     return paste(req, hist[:s] + [cutm], k, s), k, True
 
 
@@ -194,7 +197,7 @@ def _calls(lst, n0, names=None):
 
 
 def read_calls(text, tools, n0=1):
-    """The page's reply -> (text outside the fence, calls, warning or None), wca rule 3. With tools, one ```aos-calls
+    """The page's reply -> (text outside the fence, calls, warning or None), "Tools" in aos-spec/agent/wca. With tools, one ```aos-calls
     fence that reads as [{"name", "args"}...] becomes calls with ids w<n0>, w<n0+1>... -- a name not in the list too (the
     agent answers it with an error); a fence that does not read so: the whole reply is the answer, with a warning."""
     m = FENCE.search(text) if tools else None

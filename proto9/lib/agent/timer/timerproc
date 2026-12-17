@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-# timerproc: the timer proc of a running agent (spec-1208 timer.md, timer 0.2.0; agent rules 51-55) -- `timerproc X`, started by the agent X (not by a kernel: not in any kernel's procs, no ctl, state or log of its own). Talks with the agent on its stdin and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc", "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, agent rule 52). At the time it runs the target (timer rule 2; it runs in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>: timer rule 4); its stdin is the agent's pipe: when that ends (the agent stopped, or is gone: agent rules 53, 55) it ends the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only failures, skips, missed ones and its own start and stop (timer rule 7). The commands (add, rm, ls) and the times they read are in timercmds.py (split off 12-09, the 300-line limit).
+# timerproc: the timer proc of a running agent ("The timer proc" in aos-spec/agent/timer): `timerproc X`, started by the agent X.
+# Not started by a kernel: not in any kernel's procs, no ctl, state or log of its own. Talks with the agent on its stdin
+# and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc",
+# "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the
+# agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, "timer is carried on"). At the time it
+# runs the target (in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>, "Due"); its stdin is the agent's pipe:
+# when that ends (the agent stopped, or is gone: "timer when agent stops and starts", "When the agent is gone") it ends
+# the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only
+# failures, skips, missed ones and its own start and stop ("timer's log"). The commands (add, rm, ls) and the times they
+# read are in timercmds.py.
 import base64, json, os, sys, threading, time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
@@ -11,8 +20,8 @@ import aoslib as L
 import aoslater
 from timercmds import TimerCmds, local, next_on_grid
 
-LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed (timer rule 5)
-TICK = 1.0              # it looks at the clock at least once a second (timer rule 4: at most 1 s late; and a clock set forward is seen)
+LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed ("Missed" in aos-spec/agent/timer)
+TICK = 1.0              # it looks at the clock at least once a second ("Due" in aos-spec/agent/timer: at most 1 s late; and a clock set forward is seen)
 TAIL = 5                # timer_failed "output": the last 5 lines
 
 
@@ -29,13 +38,13 @@ class Timers(TimerCmds):
         self.out_lock = threading.Lock()
         self.save_lock = threading.Lock()     # one writer of list.json at a time: they share the temp file
         self.timers = {}        # name -> timer (insertion order = add order)
-        self.n = 0              # the last t<N> given (timer rule 2: on, never again)
+        self.n = 0              # the last t<N> given ("timer add" in aos-spec/agent/timer: on, never again)
         self.cwd = os.getcwd()
         self.quit = threading.Event()
         self.calls = []         # the threads of calls running
-        self.running = set()    # names with a call running (timer rule 4: skip the next time while one runs)
+        self.running = set()    # names with a call running ("Due": skip the next time while one runs)
 
-    # ----- kept (agent rule 52) -----
+    # ----- kept ("timer is carried on" in aos-spec/agent/timer) -----
     def load(self):
         os.makedirs(self.dir, exist_ok=True)
         try:
@@ -82,7 +91,7 @@ class Timers(TimerCmds):
                     continue
                 late = now - t['next']
                 missed = startup or late > LATE
-                if t['period'] is None:      # called once: called now however late (timer rule 5), then off the list
+                if t['period'] is None:      # called once: called now however late ("Missed"), then off the list
                     del self.timers[name]
                     if missed:
                         log(f'{name} missed its time ({local(t["next"])}); calling it now (it is called once)')
@@ -101,7 +110,7 @@ class Timers(TimerCmds):
                         log(f'{name} missed {k} time(s); not calling it (--missed skip)')
                     continue
                 t['next'] = next_on_grid(t['anchor'], t['period'], max(now, t['next']))
-                if name in self.running:      # timer rule 4: the last call has not ended -> skip this time
+                if name in self.running:      # "Due": the last call has not ended -> skip this time
                     log(f'{name} skipped: its last call has not ended')
                     continue
                 fire.append(t)
@@ -123,7 +132,7 @@ class Timers(TimerCmds):
         with self.cv:
             cwd = self.cwd
         argv = [t['target']] + list(t['argv'])
-        ns = {}      # could not be started: why (ours, not the target's output, so it may go in the log: timer rule 7)
+        ns = {}      # could not be started: why (ours, not the target's output, so it may go in the log: "timer's log")
         try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_AGENT_SELF, AOS_TIMER)
             words = aoslater.replace(argv)
         except aoslater.CannotCall as e:
@@ -137,10 +146,10 @@ class Timers(TimerCmds):
             self.running.discard(name)
             if name in self.timers:
                 self.timers[name]['last'] = rc
-        if self.quit.is_set() and rc == 130:      # the timer proc is stopping: the call was ended (agent rule 53)
+        if self.quit.is_set() and rc == 130:      # the timer proc is stopping: the call was ended ("timer when agent stops and starts")
             return
         self.save()
-        if rc != 0:      # timer rule 6: not tried again; the event timer_failed through emit, a line in the log
+        if rc != 0:      # "Failure" in aos-spec/agent/timer: not tried again; the event timer_failed through emit, a line in the log
             why = (f'timed out after {t["timeout"]:g} s' if rc == 124 else
                    f'could not be called: {L.one_line(ns["why"], 300)}' if ns.get('why') else f'exit {rc}')
             log(f'{name} failed ({why}): {aoslater.text(argv)}')
@@ -200,7 +209,7 @@ def main():
                 log(f'BUG in {" ".join((m.get("argv") or [])[:1])!r}: {type(e).__name__}')
                 rc, out = 1, L.err_text(f'internal error in the timer proc: {e!r}')
             T.send({'id': m['id'], 'rc': rc, 'out': out})
-    T.quit.set()       # the agent is stopping or gone (agent rules 53, 55): no more times; calls running are ended
+    T.quit.set()       # the agent is stopping or gone: no more times; calls running are ended
     with T.cv:
         T.cv.notify_all()
     th.join(3)         # the clock ends before the process does (a daemon thread writing at exit is a crash)

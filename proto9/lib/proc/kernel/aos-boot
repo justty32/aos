@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-# aos-boot: starts the top kernel of a root in the background and waits until it answers (`aos-boot [--log <name>] <root>`; the plan: thinking/2026-12/14/aos-boot規劃-1214) -- the kernel locks <root>/kernel/pid itself, reads its registry and wakes what was sleeping; this only checks the root, starts `$AOS_HOME/bin/kernel [--log <name>] <root>` with a clean env and relays the kernel's own "error: " line when it does not come up. Not in any spec: a tool of this install, like install.
+# aos-boot: starts the top kernel of a root in the background and waits until it answers (`aos-boot [--log <name>] <root>`).
+# The kernel locks <root>/kernel/pid itself, reads its registry and wakes what was sleeping; this only checks the root,
+# starts `$AOS_HOME/bin/kernel [--log <name>] <root>` with a clean env and relays the kernel's own "error: " line when it
+# does not come up. Not in any spec: a tool of this install, like install.
 """usage: aos-boot [--log <name>] <root>
   Starts the top kernel of <root> ($AOS_HOME/bin/kernel [--log <name>] <root>) in the background and waits until it
   answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
@@ -29,7 +32,7 @@ import aosreq
 
 PROG = 'aos-boot'
 WAIT = 15        # s: the kernel answers "state" by then, or it did not come up
-# kernenv.RESERVED (kernel rule 36: the kernel's own, or set by whoever runs it) and the two an agent's shell carries
+# kernenv.RESERVED ("exec --env" in aos-spec/proc/kernel/exec: the kernel's own, or set by whoever runs it) and the two an agent's shell carries
 DROP = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_MT_BUSY', 'AOS_OBJ', 'AOS_OP', 'AOS_AGENT_SELF', 'AOS_HOOK_EVENT')
 
 

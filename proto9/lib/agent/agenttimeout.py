@@ -26,8 +26,8 @@ class TimeoutMixin:
         return self.llm_default()
 
     def h_llm_timeout(self, rest, out):
-        """agent rule 67: X agent llm timeout [<seconds> | default] -- print the limit (and where it comes from), set one
-        (kept across a restart: save.json), or go back to the default."""
+        """X agent llm timeout [<seconds> | default] ("llm timeout" in aos-spec/agent/timeout) -- print the limit (and where
+        it comes from), set one (kept across a restart: save.json), or go back to the default."""
         from agentbase import reply
         if not rest:
             with self.cv:
@@ -59,7 +59,7 @@ class TimeoutMixin:
         return rc == 124 and 'why' not in ns and sec >= limit
 
     def cut_note(self, r, req):
-        """(with self.cv held) agent rule 67: the words of a round cut off by the time limit go to the model again with
+        """(with self.cv held) "Reminder when sent again" in aos-spec/agent/timeout: the words of a round cut off by the time limit go to the model again with
         CUT_NOTE as a line in front of the round's first sentence (the cut one's go first), both in "round" and in its
         entry of the history sent -- only in what is sent, not in the history kept (it is not something anyone said)."""
         first = next((i for i in r['ids'] if i in r['entries']), None)

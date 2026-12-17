@@ -1,4 +1,6 @@
-# agenthook.py: the hooks of a running agent (spec-1208 hook.md, agent rules 19-25): notify hooks in one line, blockable gates, before_tool changing the args, emit, the "agent hook" calls, and letting the notify line run out at the end; a mixin of agent.Agent.
+# agenthook.py: the hooks of a running agent (aos-spec/agent/hook, aos-spec/agent/hook-tool); a mixin of agent.Agent.
+# Notify hooks in one line, blockable gates, before_tool changing the args, emit, the "agent hook" calls, and letting
+# the notify line run out at the end.
 import json, os, threading, time
 
 import aoslib as L
@@ -8,9 +10,9 @@ from agentsrc import hook_lines, hook_words
 
 
 class HookMixin:
-    """hooks (hook.md, agent rules 19-25), emit and "agent hook ...": a mixin of agent.Agent."""
+    """hooks, emit and "agent hook ...": a mixin of agent.Agent."""
 
-    # ----- hooks (v0.1.5) -----
+    # ----- hooks -----
     def _hooks(self, event, blockable):
         with self.cv:
             return [(n, dict(h)) for n, h in self.hooks.get(event, {}).items() if h['blockable'] == blockable]
@@ -37,7 +39,7 @@ class HookMixin:
             self.cv.notify_all()
 
     def hook_loop(self):
-        """v0.1.5: one notify hook at a time; each has its timeout (60 s or -t): when it runs out it is killed, the next goes."""
+        """One notify hook at a time; each has its timeout (60 s or -t): when it runs out it is killed, the next goes."""
         while True:
             with self.cv:
                 while not self.hookq and not self.hook_quit:
@@ -53,7 +55,7 @@ class HookMixin:
             self.call_hook(event, n, h, ev)
 
     def call_hook(self, event, n, h, ev):
-        """Run one hook -> (exit code, stdout), or None when it could not be started at all (hook rule 12: the target is
+        """Run one hook -> (exit code, stdout), or None when it could not be started at all ("A hook cannot be called" in aos-spec/proc/hook: the target is
         not there, cannot be executed, or nobody answers its socket): then the agent logs one English warning line and
         lets it through, blockable or not."""
         ns = {}
@@ -71,7 +73,8 @@ class HookMixin:
 
     def gate(self, event, data):
         """Queue the notify hooks, then run the blockable ones in order; the first non-0 (or crash, or timeout) blocks
-        (hook rules 9, 10); one that could not be started lets it through and the next one runs (hook rule 12).
+        ("Blocking hooks", "Several blocking hooks on one event" in aos-spec/proc/hook); one that could not be started lets
+        it through and the next one runs ("A hook cannot be called").
         Returns (hook name, reason) or None."""
         self.fire(event, data)
         ev = json.dumps({'event': event, 'agent': self.proc, **data}, ensure_ascii=False).encode()
@@ -85,11 +88,11 @@ class HookMixin:
         return None
 
     def gate_tool(self, name, cid, args):
-        """agent rule 22: before_tool. The notify hooks get the event as it is now (the args before any change); then the
+        """before_tool ("A before_tool -b hook can change arguments" in aos-spec/agent/hook-tool). The notify hooks get the event as it is now (the args before any change); then the
         blockable ones in order, each with the args as the ones before it left them ("orig_args" = the first ones, once
         changed). A blockable hook: non-0 / crash / timeout blocks; 0 with an empty stdout lets it through unchanged; 0 with
         {"args": {...}} lets it through with those args; 0 with anything else lets it through unchanged and logs a warning
-        (never told to the model). One that could not be started counts as no change (agent rule 25).
+        (never told to the model). One that could not be started counts as no change ("When before_tool cannot be called").
         -> (blocked (name, reason) or None, args, orig_args or None)."""
         base = {'name': name, 'id': cid, 'args': args}
         self.fire('before_tool', base)
@@ -117,7 +120,7 @@ class HookMixin:
             log(f'before_tool hook {n} printed something other than {{"args": {{...}}}}; ignored it')
         return None, cur, (orig if cur is not orig else None)
 
-    # ----- emit (v0.1.6) -----
+    # ----- emit ("emit" in aos-spec/agent/hook) -----
     def emit(self, event, data):
         bad = check_emit(event)
         if bad:
@@ -155,7 +158,7 @@ class HookMixin:
             p.add_argument('--name')
             a, words = L.parse_later(p, rest)
             reserved = check_hook_event(ev)
-            if reserved:      # v0.1.5: with or without -b
+            if reserved:      # with or without -b
                 return reply(out, 1, reserved)
             if a.blockable and not ev.startswith('before_'):
                 return reply(out, 1, f'only before_ events can take a blockable hook, not "{ev}"')

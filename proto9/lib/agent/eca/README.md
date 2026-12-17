@@ -14,7 +14,8 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 
 ## 模組
 
-- `ecalib.py`：`eca-llm` 與畫面共用：各 CLI 的 argv（一輪的、畫面的）、對話 id 的讀寫、接上 aos-mcp、畫面名、`eca-llm` 的旗標。
+- `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、畫面名、`eca-llm` 的旗標。
+- `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
 - `agenteca.py`：`X eca open|close|watch|peek` 的 mixin（`agent.Agent` 用）。
 - `agentscreen.py`：畫面開了以後：關、agent 停時關、畫面不在時把被它停下的那輪重跑。
 - `ecamedia.py`：把這輪的圖交給 CLI（只有 claude）。

@@ -1,14 +1,14 @@
-# ecaguard.py: eca-guard-hook's judging (12-13, line alt-guard-1213; README.md "護欄（guard）") -- one Bash command of a
-# PreToolUse, read with eca-steps-view's reading (ecastepsrun.bash: ecashell, the folder after cd, what each program
-# reads and writes), judged by three rules before it runs: no-destroy-outside-scratch, no-heredoc-into-repo (both as
-# anchor-1213's anchors-view/*.lua judge them, but with the command's own text: which program a redirection belongs to
-# is known here) and no-bare-ls. Each rule says allow | deny | unsure (| note: a bare ls on its own) with why.
-# judge(command, cwd, places) -> {verdict, rules: {name: verdict}, why: [...], reason: the English sentence(s) for the
-# model when denied}. The folder of each command is taken from ecastepsrun.bash itself: folder_at is wrapped below (it
-# is looked up in that module each time it is called; when it was not called at all the command is unsure: "folder
-# tracking not active"); tests/34m-guard.sh pins that this still works. $HOME is written out before the command is
-# read, $PWD is the folder of its command, `env -C DIR` moves its program, git's --work-tree / --git-dir are targets,
-# and a bare ls in a ( ) / { } group piped or in a $(...) is seen (ecaguardscan.py, 12-13 line alt-guard-1213b).
+# ecaguard.py: eca-guard-hook's judging (README.md) -- one Bash command of a PreToolUse, read with eca-steps-view's
+# reading (ecastepsrun.bash: ecashell, the folder after cd, what each program reads and writes), judged by three rules
+# before it runs: no-destroy-outside-scratch, no-heredoc-into-repo (both as the anchors-view/*.lua of an earlier
+# prototype judged them, but with the command's own text: which program a redirection belongs to is known here) and
+# no-bare-ls. Each rule says allow | deny | unsure (| note: a bare ls on its own) with why. judge(command, cwd,
+# places) -> {verdict, rules: {name: verdict}, why: [...], reason: the English sentence(s) for the model when denied}.
+# The folder of each command is taken from ecastepsrun.bash itself: folder_at is wrapped below (it is looked up in
+# that module each time it is called; when it was not called at all the command is unsure: "folder tracking not
+# active"); $HOME is written out before the command is read, $PWD is the folder of its command, `env -C DIR` moves its
+# program, git's --work-tree / --git-dir are targets, and a bare ls in a ( ) / { } group piped or in a $(...) is seen
+# (ecaguardscan.py).
 import re
 
 import ecaguardscan as X
@@ -46,8 +46,8 @@ R.folder_at = _recording_folder_at
 
 
 class Places:
-    """Where a path is: under a scratch folder, in a repo, elsewhere, or not known (anchor-1213 lib/view.lua's place and
-    under_any). home: for ~ (None: ~ stays as it is); tmpdir: $TMPDIR (None: a path saying $TMPDIR counts as scratch)."""
+    """Where a path is: under a scratch folder, in a repo, elsewhere, or not known (as an earlier prototype's lib/view.lua
+    place and under_any). home: for ~ (None: ~ stays as it is); tmpdir: $TMPDIR (None: a path saying $TMPDIR counts as scratch)."""
 
     def __init__(self, home=None, tmpdir=None, scratch=None, repos=None):
         self.home, self.tmpdir = home, tmpdir

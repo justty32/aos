@@ -8,7 +8,7 @@ import aoslater
 import proclib as P
 
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
-HOOK_TIMEOUT = 60              # hook rules 8, 9
+HOOK_TIMEOUT = 60              # seconds, the default timeout (aos-spec/proc/hook/impl)
 
 
 class HookMixin:
@@ -121,14 +121,15 @@ class HookMixin:
         else:
             rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children,
                                      env=dict(os.environ, AOS_HOOK_EVENT=event), nostart=ns)
-        if 'why' in ns:     # hook rule 12, llm kernel rule 19, webchat rule 12: let it through; one English warning line in L/log
+        if 'why' in ns:     # "A hook cannot be called" in aos-spec/proc/hook: let it through; one English warning line in the log
             self.log(f'{event} hook {n} could not be started ({ns["why"]}); let the call through')
             return None
         return rc, out
 
     def gate(self, event, data):
-        """llm kernel rule 15: the event -- the notify hooks queued (one line, hook rule 8), then the blockable ones in ls order:
-        the first non-0 (a crash or a timeout too) blocks (hook rules 9-11). -> (name, reason) or None."""
+        """The event -- the notify hooks queued ("Notify-only hooks" in aos-spec/proc/hook), then the blockable ones in ls order:
+        the first non-0 (a crash or a timeout too) blocks ("Blocking hooks", "Several blocking hooks on one event", "The
+        reason for a block"). -> (name, reason) or None."""
         ev = json.dumps(data, ensure_ascii=False).encode()
         with self.cv:
             hs = list(self.hooks.get(event, {}).items())
@@ -173,7 +174,7 @@ class HookMixin:
 
 
 def hook_lines(hooks, all_=False, event=None):
-    """hook rules 6, 7 (the same lists as the agent's hook ls)."""
+    """The hook lists ("List the hooks of one event", "List the events" in aos-spec/proc/hook; the same as the agent's hook ls)."""
     out = []
     for ev in sorted(hooks):
         hs = hooks[ev]
