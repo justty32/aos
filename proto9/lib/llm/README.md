@@ -1,0 +1,21 @@
+出廠的幾支 llm：直接對 OpenAI 格式端點的兩支、測試用的假模型、人來當的 llm 與它的小幫手。
+
+# lib/llm
+
+← [lib](../README.md)｜規範：[spec/llm](../../spec/llm/readme.md)（這幾支的旗標與名字見 [impl.md](../../spec/llm/impl.md)）
+
+## 入口
+
+都是 agent 的 llm 那行（或 llm kernel 名單裡的模型）叫的，stdin 一個 JSON、stdout 一個 JSON。
+
+- `openai-text`：純文字，對 chat completions 端點。`--url`、`--model` 必給；歷史裡有圖就退 2、什麼都不送。
+- `openai-image`：同上，另把使用者訊息的圖讀出來、當 data URL 送。
+- `fake-llm`：不連網的假模型，只認 `fake`；看最後幾句使用者的話決定怎麼答（`echo:`、`use NAME {json}` 叫工具、`park` 退 3、`slow S` 等），給測試與例子用。出廠的 `src/llm` 名單裡的 `fake` 就是它。
+- `human-llm`：人來當的 agent 的 llm，`--mode ack|park`；出廠的 `src/human` 用 `--mode ack`。
+- `hu`：給人打的小幫手，`X=<agent 的根> hu <指令>`（或 `hu -x <根> …`）：`wait`、`answer`、丟掉一輪、換模式。
+
+## 模組
+
+- `oaicli.py`：直接對端點的幾支共用的：旗標、金鑰（輸出裡一律 `***`）、一次 POST、上游的錯誤。`openai-text`、`openai-image` 與 llm kernel 用。
+- `oailib.py`：llm 介面的 JSON 與 chat completions 互換（文字的部分）。
+- `oaimedia.py`：圖：從檔讀出來包成 data URL，送不了時說哪一則、哪一張、為什麼。`openai-image` 與 llm kernel 用。

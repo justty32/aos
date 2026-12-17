@@ -6,7 +6,7 @@
 
 Python 程式碼先照 aos規範/impl 的主線。這份補 Python 自己的：入口與模組長什麼樣、模組怎麼找與怎麼 import、失敗在程式裡怎麼往上傳、怎麼跑別的程式與寫檔、寫法、要跑的檢查。unix 與 Windows 不一樣的地方在支線 os.md。
 
-例子取自 `proto9/lib`、`proto9/tool/speccheck`。
+例子取自 `proto9/lib`、`proto9/spec/spec/.exec`。
 
 ## 夾裡有什麼
 

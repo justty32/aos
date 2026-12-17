@@ -25,7 +25,6 @@ set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 TP=$REPO/proto9/tool                         # the base tool pack
-AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
 IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, doc/agent-tree.md, old-names.tsv
 LIBD=$REPO/proto9/lib                        # the programs moved out of the prototype, laid out as the spec's domains
 SRC=$REPO/proto9/src                         # the shipped source folders
@@ -60,17 +59,11 @@ elif command -v git >/dev/null 2>&1 && [ "$(git -C "$REPO" rev-parse --show-topl
   if [ -n "$(git -C "$REPO" status --porcelain -- proto9 2>/dev/null)" ]; then DIRTY=yes; else DIRTY=no; fi
 else COMMIT=unknown; DIRTY=unknown; fi
 
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/aos" "$D/lib/p9ft" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/p9ft" || die "mkdir failed"
 
 # lib/: proto9/lib as it is (no __pycache__), when there.
 if [ -d "$LIBD" ]; then
   cp -a "$LIBD/." "$D/lib/" && find "$D/lib" -name __pycache__ -prune -exec rm -rf {} + || die "copy proto9/lib failed"
-fi
-
-# lib/aos: the aos command (proto9/aos, while it is there) without its tests.
-if [ -d "$AOSD" ]; then
-  cp -a "$AOSD/." "$D/lib/aos/" && rm -rf "$D/lib/aos/tests" "$D/lib/aos/test.sh" && find "$D/lib/aos" -name __pycache__ -prune -exec rm -rf {} + \
-    || die "copy aos failed"
 fi
 
 # lib/p9ft: aos-mount and the p9ft it runs (proto9/tool/p9ft: the programs and the modules; not p9ft.sh, not README.md).

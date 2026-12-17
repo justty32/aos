@@ -1,0 +1,16 @@
+kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、在 Linux 上照做。
+
+# lib/proc/ns
+
+← [lib](../../README.md)｜規範：[spec/proc/ns](../../../spec/proc/ns/readme.md)
+
+## 入口
+
+- `ns-run`：kernel 起一個要關起來的 proc 時跑的是它，不是人打的。`ns-run [systemd-run ... --] BWRAP [bwrap 的選項...] -- PROGRAM`：讓 bwrap 自成一個行程組，SIGTERM、SIGINT 轉給裡面的程式本身，退出碼照程式的回，不留東西。`kernns` 經 `aospath.prog('ns-run')` 找到它。
+
+## 模組
+
+- `nslist.py`：命名空間的清單：讀一個清單檔並檢查、把幾份合成一份、寫紀錄。出錯時說清單檔與鍵，不說 env 的值。
+- `nsbwrap.py`：合好的清單在 Linux 上怎麼做：fs、net、ps 用 bwrap，mem、cpu 用 systemd 的使用者 scope（cgroup v2）；起之前先說這台做不到什麼。
+- `kernns.py`：kernel 怎麼關它起的 proc：讀哪幾份清單（共用的 `X/kernel/ns.json` 在前，再來是 `exec --ns` 的檔，每次起之前重讀）、一定給的、把 kernel 自己藏起來、紀錄寫在 `P/ns/list.json`。kernel 的 `kernexec`、`kernlib` 用它。
+- `kernmailguard.py`：關起來的 proc 的本體裡，寄信的人會跑或會寫的那幾處（`agent/mail/.exec` 等），kernel 每次起之前在外面重做一份，`kernns` 再把那幾個夾綁回原處、`agent/mail` 唯讀。不管是不是 agent 都做。

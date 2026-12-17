@@ -1,0 +1,32 @@
+agent 的信：信箱、收件口（mail door）、交信程式與新信通知的 hook。
+
+# lib/agent/mail
+
+← [lib](../../README.md)｜規範：[spec/agent/mail](../../../spec/agent/mail/readme.md)、實作在 [impl.md](../../../spec/agent/mail/impl.md)（mail_notify、mail_gate）
+
+## 入口
+
+- `mail-exec`：`X/agent/mail/.exec`，agent 第一次起來時連到這裡。只收 `put`（信在 stdin）與 `help`，由寄件的一方跑、不是 X 跑；X 在跑就交給它，沒在跑就放進 spool。
+- `mail-put <R>`：寄件的一方自己把一封信（stdin）放進 R 的收件口，在自己的行程裡做、不跑 R 的任何東西；給測試與腳本用。
+- `mail_notify`：`new_mail` 上的通知 hook（sh），出廠的原始碼夾預設掛著（`S/agent/hooks/new_mail/notify/mail_notify` 連到這裡），對 agent 自己說一行新信摘要。
+- `mail_gate`：可以頂替 `mail_notify` 的通知 hook，預設不掛；掛法見 impl.md。
+
+## 模組
+
+- `agentmail.py`：agent 這邊的信（put、send、ls、show、rm）、存在 save.json 的信箱、`new_mail` 事件。
+- `maildoor.py`：收件口 `X/agent/mail/door/`（`.sock` 一次收一封、收進 spool 裡的）。
+- `mailput.py`：寄件的一方把信放進收件口（`put_to`），agent 的 mail send 與 `mail-put` 共用。
+- `mailspool.py`：信的檢查、spool、大小上限與字樣，以上幾支共用。
+
+## 這夾自己的上限
+
+規範只說要有上限、超過怎麼拒，數字是這份程式的：
+
+| 什麼 | 上限 | 常數 |
+|---|---|---|
+| 一封信 | 1 MiB（送來的與照信箱存的樣子重寫的都算） | `mailspool.MAIL_MAX` |
+| 一個 spool | 2000 個項目或 32 MiB，滿了回 1 | `mailspool.SPOOL_LETTERS`、`SPOOL_BYTES` |
+| 信箱（沒讀的） | 2000 封或 32 MiB，滿了不收、spool 裡的等著 | `maildoor.BOX_LETTERS`、`BOX_BYTES` |
+| 交信 | 連上 5 秒，之後 20 秒內交完、回完，超過回 124 | `mailput.CONNECT_WAIT`、`REPLY_WAIT` |
+| 收件人的回覆 | 最多讀 64 KiB；給人看的切成一行 200 字 | `mailspool.REPLY_MAX`、`SAID_MAX` |
+| 收件口的 `.sock` | 同時 32 條、10 秒內送完、第一行 4 KiB、之後最多 2 MiB | `maildoor.DOOR_*` |

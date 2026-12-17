@@ -31,7 +31,7 @@ iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 ## 起停
 
 ```sh
-aos-boot ~/aos/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外面，不在就建最後一層
+aos-boot ~/aos/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外面，不在就建，上層缺的整條都建
 aos req ~/aos/run/root kernel exec --name eca-claude --cwd ~/repo/aos $AOS_HOME/src/eca-claude   # 第一次：起 eca
 aos exec ~/aos/run/root/kernel/procs/eca-claude/eca open -a   # 接畫面；離開 Ctrl-] d
 aos-mount ~/aos/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-normal，印出路徑；卸：fusermount3 -u <路徑>

@@ -2,7 +2,7 @@
 
 # proto9/tool/lualib：lua 表 → aos 資料夾
 
-← [proto9/tool](../README.md)｜規範：[基礎通用規範](../../iface/other/base/README.md)（`.aosm`、`.exec`）、[擴充通用規範](../../iface/other/ext-common/README.md) 第 5 條（每一級預設的 meta.json）、[tooldef](../../iface/other/tooldef/README.md)、[agent・原始碼](../../iface/agent/agent-src/README.md)
+← [proto9/tool](../README.md)｜規範：[base](../../spec/base/readme.md)（`.aosm`、`.exec`）、[base/ext](../../spec/base/ext/main.md)「What to write in the source folder」（每一級預設的 meta.json）、[tooldef](../../spec/llm/tooldef.md)、[agent 的原始碼夾](../../spec/agent/source.md)
 
 12-12 線 alt-lua-1212 做的（使用者第 483、484 段：「資料夾可以用lua表述……我可以寫很多個程式，並給出各程式的權重，然後他可以幫我弄出相應的aos資料夾結構」「llm是混沌的，我就寫出多個確定性的軌跡」）。照權重挑軌跡的那一段（`a:track`、`pick`、`tracks_llm`、範例 `4-tracks.lua`）12-17 隨 `tracks-llm` 一起拿掉（使用者 12-15 裁 tracks 刪、12-17 promote-1217 第 11 題甲；看 git 歷史）。參考了 10-24 的 proto8 原型 `proto8/archive/langs/lua/`（那份產的是 proto8 的格式）。**還沒進安裝**（`proto9/install` 不帶它）。
 

@@ -1,0 +1,19 @@
+agent 的 timer：跟著 agent 起的 timer proc，與 agent 跟它講話的那半。
+
+# lib/agent/timer
+
+← [lib](../../README.md)｜規範：[spec/agent/timer](../../../spec/agent/timer/readme.md)
+
+## 入口
+
+- `timerproc X`：agent X 自己起的 timer proc（不是 kernel 起的：不在任何 kernel 的 procs 裡，沒有自己的 ctl、state、log）。跟 agent 用 stdin、stdout 講話，一行一個 JSON：agent 交給它 `X agent timer add|rm|ls …`，它回結果、起好時說 `{"ready": true}`、叫不起來時請 agent 發 `timer_failed`。
+
+## 模組
+
+- `agenttimer.py`：agent 這邊（`TimerLink`）：起 `timerproc`、轉交 `agent timer …`、它結束了再起。
+- `timercmds.py`：timer proc 裡 `add`、`rm`、`ls` 的做法與時間的讀法、印法。
+
+## 這夾自己的做法
+
+- 清單存在 `X/agent/timer/list.json`。
+- 數字（在 `agentbase.py`）：timer 的指令最多等 timer proc 起好 15 秒（`TIMER_WAIT`）；起來 5 秒內就結束、或沒說起好就結束，算沒起成（`TIMER_FAILED_START`）；連三次沒起成就不再起（`TIMER_TRIES`）。
