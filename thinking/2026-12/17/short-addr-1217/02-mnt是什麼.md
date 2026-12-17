@@ -26,7 +26,7 @@
 | 寫法 | 例 | 能不能當位址 |
 |---|---|---|
 | 真路徑 | `/home/guanyu/aos/run/root/kernel/procs/guanyu/kernel/procs/ops` | 什麼都行 |
-| 掛載路徑 | `/home/guanyu/aos/mnt/guanyu/ops` | `aos req` 可以；`mail send --to` 不行（見下） |
+| 掛載路徑 | `/home/guanyu/aos/mnt/guanyu/ops` | `aos req` 可以；`mail send --to` 現在不行（見下），推薦做完後行 |
 | 掛載路徑寫 `~` | `~/aos/mnt/guanyu/ops` | 殼會展開就行；但 `--from`、`--to` 只收 `/` 開頭（`proc/main-detail.md`「How absolute paths are recognized」），要先展開 |
 | 短名 | `root/guanyu/ops` | 不行：不是絕對路徑；而且丟掉了 `/home/guanyu/aos/run` 這段，換不回來 |
 
@@ -42,9 +42,11 @@ aos req ~/aos/mnt/guanyu/ops agent status   → idle
 
 行得通，因為 `aos req` 找位址時會跟著 `X/.sock` 這條連結（`proto9/lib/base/req/aosreq.py` 的 `find`）。
 
-## 照程式看會失敗的
+## 會失敗的
 
-`mail send --to /home/guanyu/aos/mnt/guanyu/ops`：寄信是寄件那一側直接把信放進 `R/agent/mail/door/`（`proto9/lib/agent/mail/mailput.py` 的 `put_to`），而掛載裡沒有 `agent/`。會回「has no mail door … an agent from before mail 0.8.0; start it again」，說法還會誤導人。沒實際寄，免得真寄出一封。
+`mail send --to /home/guanyu/aos/mnt/guanyu/ops`：寄信是寄件那一側直接把信放進 `R/agent/mail/door/`（`proto9/lib/agent/mail/mailput.py` 的 `put_to`），而掛載裡沒有 `agent/`。現行的 `mailput.py` 第 80 行會回 `has no mail door (<路徑>/agent is not there): it does not look like an agent; not sent`。這份沒實際寄；[exec-real-1217](../exec-real-1217/README.md) 在暫存樹實測過，就是退 1、回這一句。
+
+這條對沒有殼的 wca、fsm，和用 MCP `mail_send` 的 eca 是常見的路：窗口用 `agent say --from` 派工叫它寄回，或者信沒 `--keep` 已經讀掉、不能 `--re`，它就會拿畫面上的路徑直接 `mail_send(to=…)`。所以畫面上一旦印掛載路徑，`--to` 就得認得它（見 04「反方向」）。
 
 ## 沒掛、掛壞、在籠子裡
 
