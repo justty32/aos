@@ -4,8 +4,8 @@
   Starts the top kernel of <root> ($AOS_HOME/bin/kernel [--log <name>] <root>) in the background and waits until it
   answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
   returns: see it with  aos req <root> kernel ls -l.
-  <root>  a folder outside AOS_HOME: not there yet (made; the folder above it must be there), empty, or a kernel root
-          (has kernel/ in it). Anything else is refused.
+  <root>  a folder outside AOS_HOME: not there yet (made, with the folders above it that are not there either, like
+          mkdir -p), empty, or a kernel root (has kernel/ in it). Anything else is refused.
   --log   one file name in <root> (e.g. log.txt): the kernel writes its log there; without it, no log. Not kept: give it
           each time.
   env     AOS_HOME (required): the install this aos-boot is part of. The kernel gets this shell's env, without
@@ -111,9 +111,11 @@ def main(argv):
     if os.path.lexists(root) and not os.path.isdir(root):
         die(f'{root} is not a folder', 2)
     if not os.path.lexists(root):
-        if not os.path.isdir(os.path.dirname(root)):
-            die(f'{os.path.dirname(root)} does not exist: make it first (only {os.path.basename(root)} itself is made)',
-                2)
+        up = os.path.dirname(root)          # the nearest one above that is there must be a folder (a link to one counts)
+        while not os.path.lexists(up):
+            up = os.path.dirname(up)
+        if not os.path.isdir(up):
+            die(f'{up} is not a folder: {root} cannot be made under it', 2)
         made = True
     else:
         made = False
@@ -132,7 +134,7 @@ def main(argv):
     left = [p for p, _ in kernold.procs_under(root, skip)]
     if made:
         try:
-            os.mkdir(root)
+            os.makedirs(root)       # with the folders above it that are not there; mode 0777 less the umask, as mkdir -p
         except OSError as e:
             die(f'cannot make {root}: {e.strerror or e}', 1)
     env = {k: v for k, v in os.environ.items() if k not in DROP}
