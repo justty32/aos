@@ -1,4 +1,4 @@
-webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc，頁面那半的腳本在 `proto9/experiments/maigpt-1209`。
+webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc；頁面那半的腳本不在這個 repo（MaiGPT 的在 aos-comp-wsl 那個 repo 的 `maigpt-page/`），這裡只有它跟 W 之間的協定 `wcpage.py`。
 
 # lib/webchat
 

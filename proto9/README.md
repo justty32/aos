@@ -12,7 +12,7 @@ proto9＝照 `spec/` 規範做的 aos 第九版：規範、照規範的原型與
 | [lib/](lib/README.md) | 照規範做的程式（12-17 起原型與 aos 指令都搬進這裡）：夾照規範的領域擺，`spec/<路徑>` 的程式在 `lib/<同一個路徑>`（base、proc、llm、webchat、agent） |
 | [src/](src/) | 出廠的原始碼夾：kernel、human、llm（llm kernel）、eca-claude、fsm-text、fsm-image；安裝整夾複製，eca-claude 與兩個 fsm 的 `agent/system.md` 由安裝從 `install/` 寫進去。eca-claude 與 fsm 帶十支基本工具與新信通知 hook；human 沒有工具、也不掛新信通知 hook（人用 `lib/llm/hu` 自己看信） |
 | [example/](example/) | 不出廠的範例原始碼夾（alice、wca、agy、fsm）與範例工具（`tool/`，安裝成 `tool/demo`） |
-| [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身在 `lib/webchat`，wca 在 `lib/agent/wca`） |
+| webchat 的頁面那半（不在這個 repo） | MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）12-17 搬到 aos-comp-wsl 那個 repo 的 `maigpt-page/`（原本在這裡的 `experiments/maigpt-1209`，`experiments/` 整夾已刪）；這裡留的是腳本跟 webchat proc 之間的協定，在 [lib/webchat/wcpage.py](lib/webchat/wcpage.py)（webchat proc 本身在 [lib/webchat](lib/webchat/README.md)，wca 在 `lib/agent/wca`） |
 | [install/](install/README.md) | 安裝程式：把 `lib/`、`src/`、工具包照 `spec/base/home/` 抄成一棵 `$AOS_HOME` |
 | [blueprints/](blueprints/README.md) | 藍圖：把一棵樹寫成一支 Python 短腳本，`aos-blueprint` 看（show）、建（build，只補缺的）、讀回（read）；出廠三份在 `examples/`；不裝 |
 | [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
