@@ -40,7 +40,7 @@
 ### 還在跑的子 agent
 
 - 藍圖施工 opus（proto9/blueprints/；他 12-17：「藍圖可以開工了。…基本上人不太會再去碰code了，所以藍圖這塊，初步的函數規劃先不用考慮人類(但取名、結構、架構啥的建議還是整齊一點…要考量AI的認知負擔)，後續有需要的話，再去依據這份初步的函數接口，去做一份人類能輕鬆寫的上層接口lib」）→ 交件 `blueprint-build`。
-- 轉正 mover 做第 11 批（拿掉舊名連結；他「3.總之我先允許。」；家機還沒掃）→ 之後裝活樹前問他。
+- 轉正第 11 批已交（`77ae12978`：install 不再做舊名連結、old-names.tsv 刪）。**裝活樹前問他**；裝後要重起兩隻 alt（.exec 連結重做）並關開 comp-wsl、ops、model-entry-se、control_sender 的 eca 畫面（a2a/settings.json 還指舊名）。家機換版前步驟在 mover 回報：pull 兩 repo、照 scan-11.md A 段換 save.json、改 ~/repo/aos-private/argon 的 .exec／mail_notify／agent/llm、換版後重開 eca 畫面、再掃一次。
 - fable 規劃管家（user 變 kernel、底下 eca claude 篩信）→ `thinking/2026-12/17/user-butler-1217/`，交件 `user-butler-1217`。
 - 每件交回：commit → 審（argon 或代審）→ 轉回作者改 → 有待裁就問他。
 
