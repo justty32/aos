@@ -1,13 +1,16 @@
 #!/bin/bash
-# install: copies the agent-1207 prototype (proto9/experiments/agent-1207) into a new
-# $AOS_HOME laid out as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
+# install: copies proto9/lib (when there) and what of the agent-1207 prototype (proto9/experiments/agent-1207) is not
+# moved there yet into a new $AOS_HOME laid out as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, the fsm
 # source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (from proto9/aos, in lib/aos/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
-# Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
+# Of the prototype's defs/ only human and kernel go to src/ (alice stays an example of the prototype).
+# Old names: each row of install/old-names.tsv (the moved programs, "old TAB new", both under lib/) becomes a relative
+# link lib/<old> -> lib/<new>, so a path written before the move still runs the program. bin/ links to each command by
+# its name, wherever under lib/ the one file of that name is.
 # Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
 # usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
@@ -24,7 +27,8 @@ REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 P=$REPO/proto9/experiments/agent-1207        # the prototype: read only, never changed
 TP=$REPO/proto9/tool                         # the base tool pack
 AOSD=$REPO/proto9/aos                       # the aos command (lib/aos)
-IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, doc/agent-tree.md
+IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, doc/agent-tree.md, old-names.tsv
+LIBD=$REPO/proto9/lib                        # the programs moved out of the prototype, laid out as the spec's domains
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
@@ -59,8 +63,14 @@ else COMMIT=unknown; DIRTY=unknown; fi
 L=$D/lib/$LIBNAME
 mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$L" "$D/lib/aos" "$D/lib/p9ft" || die "mkdir failed"
 
-# lib/agent-1207: the programs and the Python modules, plus builtin/ and llm/ (found by their place next to the programs).
-# Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs, the last outputs, __pycache__.
+# lib/: proto9/lib as it is (no __pycache__), when there.
+if [ -d "$LIBD" ]; then
+  cp -a "$LIBD/." "$D/lib/" && find "$D/lib" -name __pycache__ -prune -exec rm -rf {} + || die "copy proto9/lib failed"
+fi
+
+# lib/agent-1207: what is still in the prototype: the programs and the Python modules, plus builtin/ and llm/ (found by
+# their place next to the programs). Left out: defs/ (goes to src/), tools/ (goes to tool/demo/), the tests, the docs,
+# the last outputs, __pycache__.
 for f in "$P"/*; do
   b=$(basename "$f")
   case "$b" in
@@ -69,9 +79,11 @@ for f in "$P"/*; do
   cp -a "$f" "$L/" || die "copy $b failed"
 done
 
-# lib/aos: the aos command (proto9/aos) without its tests; bin/aos links to it.
-cp -a "$AOSD/." "$D/lib/aos/" && rm -rf "$D/lib/aos/tests" "$D/lib/aos/test.sh" && find "$D/lib/aos" -name __pycache__ -prune -exec rm -rf {} + \
-  || die "copy aos failed"
+# lib/aos: the aos command (proto9/aos, while it is there) without its tests.
+if [ -d "$AOSD" ]; then
+  cp -a "$AOSD/." "$D/lib/aos/" && rm -rf "$D/lib/aos/tests" "$D/lib/aos/test.sh" && find "$D/lib/aos" -name __pycache__ -prune -exec rm -rf {} + \
+    || die "copy aos failed"
+fi
 
 # lib/p9ft: the p9ft that aos-mount runs (proto9/tool/p9ft: the program and its modules; not p9ft.sh, not README.md).
 cp "$TP/p9ft/p9ft" "$TP"/p9ft/*.py "$D/lib/p9ft/" && chmod 755 "$D/lib/p9ft/p9ft" || die "copy p9ft failed"
@@ -84,7 +96,22 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
 
-# src/<name>: the source folders of defs/ that ship (human, kernel; alice and eca are the prototype's examples). Links into the prototype are made again as relative links to the same
+# lib/<old>: the old names (install/old-names.tsv: "old<TAB>new" under lib/, # lines and empty lines skipped), each a
+# relative link to where the program is now; the new one must be there and the old one must not.
+if [ -f "$IN/old-names.tsv" ]; then
+  while IFS=$'\t' read -r old new rest || [ -n "$old" ]; do
+    case "$old" in ''|'#'*) continue;; esac
+    [ -n "$new" ] && [ -z "$rest" ] || die "old-names.tsv: \"$old\": a row is old<TAB>new"
+    case "$old/$new" in /*|*/../*|../*|*/..) die "old-names.tsv: \"$old\": both paths are below lib/";; esac
+    [ -e "$D/lib/$new" ] || die "old-names.tsv: lib/$new (for lib/$old) is not there"
+    [ -e "$D/lib/$old" ] || [ -L "$D/lib/$old" ] && die "old-names.tsv: lib/$old is still there (moved and not moved?)"
+    mkdir -p "$(dirname "$D/lib/$old")" \
+      && ln -s "$(realpath -m --relative-to="$(dirname "$D/lib/$old")" "$D/lib/$new")" "$D/lib/$old" \
+      || die "link lib/$old failed"
+  done < "$IN/old-names.tsv"
+fi
+
+# src/<name>: the source folders of defs/ that ship (human, kernel; alice is the prototype's example). Links into the prototype are made again as relative links to the same
 # file in this tree (tools/ -> tool/demo/, the rest -> lib/agent-1207/); a relative llm path in agent/llm likewise.
 map() {   # map <absolute path inside the prototype> -> the same thing in $D
   case "$1" in
@@ -188,12 +215,13 @@ mkfsm() {   # mkfsm <folder> <capability name> image|noimage
 mkfsm "$D/src/fsm-text" smart-good noimage
 mkfsm "$D/src/fsm-image" smart-and-can-see-image image
 
-# bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage; do
-  ln -s "../lib/$LIBNAME/$c" "$D/bin/$c" || die "link bin/$c failed"
+# bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path):
+# each to the one file of that name under lib/ (not a link: the old names are links), wherever it is.
+for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount; do
+  w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
+  case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac
+  ln -s "../lib/${w#./}" "$D/bin/$c" || die "link bin/$c failed"
 done
-ln -s ../lib/aos/aos "$D/bin/aos" || die "link bin/aos failed"
-for c in aos-boot aos-shutdown aos-mount; do ln -s "../lib/aos/$c" "$D/bin/$c" || die "link bin/$c failed"; done
 
 # doc/: agent.md (what an agent reads first; the system text points here) and agent-tree.md (the map's second half,
 # agent.md points there). iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it
@@ -205,8 +233,19 @@ cp "$IN/agent.md" "$IN/agent-tree.md" "$D/doc/" && cp -a "$REPO/proto9/spec" "$D
 printf 'commit %s\ndirty %s\ninstalled %s\n' "$COMMIT" "$DIRTY" "$(date -Iseconds)" > "$D/doc/installed-from" \
   || die "write doc/installed-from failed"
 
-# compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12).
-python3 -m compileall -q "$D/lib" >/dev/null || die "compileall failed"
+# compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12). As
+# compileall does, but not the links (an old name: its file is compiled where it is) nor through a linked folder.
+python3 - "$D/lib" >/dev/null <<'EOF' || die "compileall failed"
+import compileall, os, sys
+ok = True
+for d, ds, fs in os.walk(sys.argv[1]):
+    ds[:] = sorted(x for x in ds if not os.path.islink(os.path.join(d, x)) and x != '__pycache__')
+    for f in sorted(fs):
+        p = os.path.join(d, f)
+        if f.endswith('.py') and not os.path.islink(p):
+            ok = compileall.compile_file(p, quiet=1) and ok
+sys.exit(0 if ok else 1)
+EOF
 
 # no write permission left for anyone but the owner; nothing under $D is written by aos itself (home.md rule 12).
 chmod -R go-w "$D" || die "chmod failed"

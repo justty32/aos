@@ -1,0 +1,1 @@
+# old-names.tsv: the programs moved out of the prototype, one row "old<TAB>new" (both under $AOS_HOME/lib/); install makes lib/<old> a relative link to lib/<new>. Rows come with each moving batch (thinking/2026-12/17/promote-1217); taken away when no one uses the old names and the user says so.
