@@ -3,6 +3,8 @@
 holding it was pushed (peersync). Two kinds do leave at once, because no later sync could carry them either: a file
 that is not a letter (deleted, one line in the log), and a letter whose "from" or "reply_to" cannot be written for
 another machine (answered here with a FAILED letter, then deleted)."""
+import os
+
 import peeraddr
 import peernode
 import peerstub
@@ -57,7 +59,8 @@ def gather(trip):
 def notice(trip, cargo):
     """The line said to the port's agent before a ship a timer started sails: envelopes only, and the three commands."""
     conf = trip.conf
-    peer = f'$AOS_HOME/bin/aos exec {conf.addr}/peer'
+    # the path of aos is written out, with no word holding "$": a shell that runs only these lines takes them as given
+    peer = f'{os.path.join(os.environ.get("AOS_HOME", ""), "bin", "aos")} exec {conf.addr}/peer'
     lines = [f'[peer {conf.peer}] A ship to {conf.peer} sails in {conf.wait} s with {len(cargo)} letter(s). Envelopes only; '
              'the ship does not wait for an answer and you need not give one:']
     lines += ['  ' + peernode.envelope(c[3], c[4]) for c in cargo[:20]]

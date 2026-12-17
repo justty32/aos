@@ -16,6 +16,16 @@ The hub is a private git repo named `aos-hub`, branch `main`. A port pushes with
 
 The port's agent is named `peer-<M>` in the tree. Any agent serves: the program needs only its say, its `mail send`, and its timer. `N` is the address `<folder of ports>/<M>`, a link to that agent's endpoint; the folder of ports is beside the tree, outside `$AOS_HOME`.
 
+Our port's agent is an eca: a Claude Code CLI on a small model, a new conversation each round, with its mail tools and a shell. `proto9/tool/peer/peer-setup` sets a port up from the files in
+`proto9/tool/peer/eca-peer`: it puts the agent's source together in `<folder of ports>/.src/eca-peer-<M>` with links into `$AOS_HOME`, starts the agent, and makes the link, `N/peer`, and the
+timer. Nothing is installed.
+
+- The shell runs six lines and nothing else: `<aos> exec N/peer` followed by `status`, `ls`, `sync`, `go`, `hold`, or `hold <words>`. Each is one allow rule of the CLI, written on the
+  agent's llm line. `<aos>` is the full path of the install's `aos`; the message before a ship writes its lines the same way.
+- This makes the port's agent the caller "whose shell runs nothing but this program" in the details of hold. The wall is the CLI's own permission check: it was tried with Claude Code 2.1.351
+  and is tried again when the CLI changes.
+- When the model cannot be called, loading and unloading go on: the message stays with the agent and the ship sails.
+
 `N/peer/` holds:
 
 | File | What it is |

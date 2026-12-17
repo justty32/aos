@@ -16,6 +16,13 @@ hub 是一個私人的 git repo，叫 `aos-hub`，分支 `main`。港口推的�
 
 港口那隻 agent 在樹裡叫 `peer-<M>`。哪一種 agent 都可以：程式只用到它的 say、`mail send` 與 timer。`N` 是位址 `<放港口的夾>/<M>`，一條連到那隻 agent 根基的連結；放港口的夾在樹的旁邊，在 `$AOS_HOME` 外面。
 
+我們港口的那隻 agent 是一隻 eca：Claude Code 的 CLI 配小的模型，每一輪一段新對話，有信的工具與一個殼。
+`proto9/tool/peer/peer-setup` 拿 `proto9/tool/peer/eca-peer` 裡的檔架一個港口：在 `<放港口的夾>/.src/eca-peer-<M>` 組出那隻 agent 的原始碼夾（連結連進 `$AOS_HOME`）、起那隻 agent、建連結、`N/peer` 與 timer。什麼都不裝。
+
+- 殼只跑六種指令，別的都不跑：`<aos> exec N/peer` 後面接 `status`、`ls`、`sync`、`go`、`hold` 或 `hold <字>`。每一種是 CLI 的一條准許，寫在那隻 agent 的 llm 那一行。`<aos>` 是安裝裡 `aos` 的完整路徑；出港前那一句裡的指令也這樣寫。
+- 這樣港口那隻 agent 就是 hold 細項裡說的「殼只跑這支程式」的呼叫者。擋的是 CLI 自己的權限檢查：用 Claude Code 2.1.351 試過，CLI 換版時再試一次。
+- 模型叫不動的時候，裝卸照做：那一句留在那隻 agent 身上，船照開。
+
 `N/peer/` 裡有：
 
 | 檔 | 是什麼 |

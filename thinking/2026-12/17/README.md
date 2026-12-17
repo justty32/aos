@@ -15,7 +15,7 @@
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹的藍圖（blueprint）與 portable、updatable：全部已裁；程式在 proto9/tool/blueprint/（aos-blueprint、aos_blueprint*.py），藍圖範例在 proto9/blueprints/example/ |
 | [cost-llm-1217](cost-llm-1217/README.md) | llm-proxy 節點擋下或轉送 localhost:4000（13）；它的 agent 是流水線上可偷懶的員工，十二題裁了（19）：停不設上限、停線狀態跨開關機、免打擾自己開、挪前叫 move_to |
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 八題已裁（獨立指令、busy 退 1 加 --lazy、沒掛退 0、空夾留著、shutdown 不卸、mntinfo.py、規範不補），補施工步驟 |
-| [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：全部已裁；港口第一版施工了（規範 spec/other/peer、程式 tool/peer，暫存樹驗過）；開 aos-hub、定時 push、上活樹要他一句 |
+| [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：全部已裁；港口傍晚上了公司 WSL 的活樹（peer-setup、eca-peer，每半小時一班，第一封信已推上私人的 aos-hub），家機還沒架（15） |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
 | [user-butler-1217](user-butler-1217/README.md) | user 當 kernel、底下一隻執事：全裁；程式那半施工了（mail_copy、wrap、translate，eca-butler、eca-translator），真 CLI 未驗；下班前出港只規劃（19） |

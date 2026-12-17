@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+# peer-setup: set up one port on this machine: its agent (an eca from eca-peer/), the link in the folder of ports, N/peer, the timer peer-clock.
+"""usage: peer-setup <machine> --self <name> --root <root> --ports <folder> --repo <hub> [--window <endpoint>]
+                  [--every <time>] [--no-timer] [--env NAME=VALUE]...
+  Sets up the port that stands for <machine> on this machine, under the top kernel of <root>. Every step is skipped
+  when it is done already, so it can be run again (then it also gives the running agent the source's llm line and
+  system text again). It starts one agent and makes no sync: the first trip is  aos exec <ports>/<machine>/peer sync.
+  <machine>  the other machine's name          --self    this machine's name (letters, digits, "_", ".", "-")
+  --root     this machine's root, a running top kernel (absolute path)
+  --ports    the folder of ports (absolute path, outside AOS_HOME and the root; made when missing): the port's address
+             is <ports>/<machine>; the agent's source is put together in <ports>/.src/eca-peer-<machine>
+  --repo     the hub: a git URL or path          --window  the endpoint the port reports to (none: nothing is mailed)
+  --every    how often peer-clock runs sync (default 30m)          --no-timer  add no timer
+  --env      one more environment variable for the agent, as `kernel exec --env` takes it (say, the CLI's own
+             CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when the agent is started
+  env        AOS_HOME (required): the install the port's agent runs from; nothing is written there
+  exit       0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use, nothing done"""
+import json
+import os
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import peeraddr  # noqa: E402
+import peerfile  # noqa: E402
+
+TEMPLATE = os.path.join(HERE, 'eca-peer')
+PLAIN = ('meta.json', 'agent/meta.json', 'eca/meta.json')      # copied as they are
+ACTIONS = ('status', 'ls', 'sync', 'go', 'hold', 'hold *')     # the only lines the model's shell runs: one rule each
+LINKS = {'.exec': 'lib/agent/agent-src',                       # in the source -> in the install
+         'agent/tools/mail_ls': 'tool/base/mail_ls', 'agent/tools/mail_send': 'tool/base/mail_send',
+         'agent/tools/mail_show': 'tool/base/mail_show', 'agent/tools/now': 'tool/base/now',
+         'agent/hooks/new_mail/notify/mail_notify': 'lib/agent/mail/mail_notify'}
+TIMER = 'peer-clock'
+REQ_WAIT = 60
+
+
+class Stop(Exception):
+    """A step failed: the English reason."""
+
+
+def aos(home, words, data=b''):
+    """Run $AOS_HOME/bin/aos with a clean environment (no AOS_* of the caller but AOS_HOME). -> (exit code, output)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_')}
+    env['AOS_HOME'] = home
+    try:
+        r = subprocess.run([os.path.join(home, 'bin', 'aos')] + words, input=data, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, env=env, timeout=REQ_WAIT)
+    except subprocess.TimeoutExpired:
+        return 124, f'no answer within {REQ_WAIT} s'
+    return r.returncode, r.stdout.decode('utf-8', 'replace').strip()
+
+
+def must(home, words, data=b''):
+    rc, out = aos(home, words, data)
+    if rc != 0:
+        raise Stop(f'aos {" ".join(words[:6])} ... failed ({rc}): {out.splitlines()[-1] if out else "no output"}')
+    return out
+
+
+def llm_words(home, addr):
+    """The agent's llm command, a word each: the template's line (words without blanks), plus one allow rule for each
+    line the model's shell may run."""
+    with open(os.path.join(TEMPLATE, 'agent', 'llm'), encoding='utf-8') as f:
+        head = f.read().split()
+    peer = f'{os.path.join(home, "bin", "aos")} exec {addr}/peer'
+    return head + ['--allowedTools'] + [f'Bash({peer} {a})' for a in ACTIONS]
+
+
+def llm_line(words):
+    """The words as one line of a file ("Written in a file" in aos-spec/base/req: a word with a blank in it is written
+    as a JSON string; only double quotes count)."""
+    return ' '.join(json.dumps(w, ensure_ascii=False) if not w or any(c in w for c in ' \t"\\') else w for w in words)
+
+
+def system_text(home, o):
+    with open(os.path.join(TEMPLATE, 'agent', 'system.md'), encoding='utf-8') as f:
+        text = f.read()
+    for key, value in (('{MACHINE}', o['machine']), ('{ADDR}', o['addr']), ('{AOS}', os.path.join(home, 'bin', 'aos')),
+                       ('{WINDOW}', o['window'] or '(none set: keep your reports short and say them as your answer)')):
+        text = text.replace(key, value)
+    return text
+
+
+def build_source(home, o):
+    """Put the agent's source together in <ports>/.src/eca-peer-<machine>: the template's plain files, the llm line
+    and the system text for this port, and links into the install. -> its path."""
+    src = os.path.join(o['ports'], '.src', f'eca-peer-{o["machine"]}')
+    for rel in PLAIN:
+        os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
+        with open(os.path.join(TEMPLATE, rel), 'rb') as f:
+            peerfile.replace(os.path.join(src, rel), f.read())
+    peerfile.replace(os.path.join(src, 'agent', 'llm'), (llm_line(llm_words(home, o['addr'])) + '\n').encode('utf-8'))
+    peerfile.replace(os.path.join(src, 'agent', 'system.md'), system_text(home, o).encode('utf-8'))
+    for rel, target in LINKS.items():
+        link, to = os.path.join(src, rel), os.path.join(home, target)
+        if not os.path.exists(to):
+            raise Stop(f'the install has no {target}: this program follows the install and may need changing with it')
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        if os.path.islink(link) and os.readlink(link) != to:
+            os.unlink(link)
+        if not os.path.lexists(link):
+            os.symlink(to, link)
+    return src
+
+
+def start_agent(home, o, src, say):
+    """Start the port's agent under the root's top kernel unless a proc of that name is there. -> True when started."""
+    name = f'peer-{o["machine"]}'
+    rows = [x.split('\t') for x in must(home, ['req', o['root'], 'kernel', 'ls', '-l']).splitlines()]
+    row = [r for r in rows if r and r[0] == name]
+    if row:
+        if len(row[0]) < 3 or row[0][2] != src:
+            raise Stop(f'{o["root"]} already has a proc named {name} that was not started from {src}: nothing changed')
+        say(f'agent {name}: there already ({row[0][1]})')
+        return False
+    work = os.path.join(o['ports'], '.work', o['machine'])
+    os.makedirs(work, exist_ok=True)
+    more = [w for e in o['env'] for w in ('--env', e)]
+    must(home, ['req', o['root'], 'kernel', 'exec', '--name', name, '--cwd', work] + more + [src])
+    say(f'agent {name}: started from {src}, working in {work}')
+    return True
+
+
+def link_port(o, node, say):
+    if os.path.islink(o['addr']) and os.readlink(o['addr']) == node:
+        return say(f'link {o["addr"]}: there already')
+    if os.path.lexists(o['addr']):
+        raise Stop(f'{o["addr"]} is there and is not a link to {node}: nothing changed')
+    os.symlink(node, o['addr'])
+    say(f'link {o["addr"]} -> {node}')
+
+
+def peer_folder(o, node, say):
+    """N/peer with .exec and conf.json, and N/root. A conf.json that is there is left as it is."""
+    d = os.path.join(node, 'peer')
+    for p in (d, os.path.join(node, peeraddr.ROOT_WORD)):
+        os.makedirs(p, mode=0o700, exist_ok=True)
+    link, prog = os.path.join(d, '.exec'), os.path.join(HERE, 'peer')
+    if os.path.islink(link) and os.readlink(link) != prog:
+        os.unlink(link)
+    if not os.path.lexists(link):
+        os.symlink(prog, link)
+    conf = {'self': o['self'], 'addr': o['addr'], 'root': o['root'], 'repo': o['repo']}
+    if o['window']:
+        conf['window'] = o['window']
+    p = os.path.join(d, 'conf.json')
+    if os.path.lexists(p):
+        have = peerfile.read_json(p, {})
+        same = all(have.get(k) == v for k, v in conf.items())
+        return say(f'{p}: there already' + ('' if same else ', and NOT what was asked for; left as it is: ' +
+                                            json.dumps({k: have.get(k) for k in conf}, ensure_ascii=False)))
+    peerfile.write_json(p, conf)
+    say(f'{p}: written')
+
+
+def instance_like_source(home, o, node, src, say):
+    """Give a running agent the source's llm line and system text again (an agent keeps its own from its first start)."""
+    must(home, ['req', node, 'agent', 'llm', 'set'] + llm_words(home, o['addr']))
+    with open(os.path.join(src, 'agent', 'system.md'), 'rb') as f:
+        must(home, ['req', node, 'agent', 'system', 'set'], f.read())
+    say('agent: llm line and system text set again from the source')
+
+
+def timer(home, o, node, say):
+    if any(x.split('\t')[0] == TIMER for x in must(home, ['req', node, 'agent', 'timer', 'ls']).splitlines()):
+        return say(f'timer {TIMER}: there already (to change it: agent timer rm {TIMER}, then run this again)')
+    must(home, ['req', node, 'agent', 'timer', 'add', '--name', TIMER, '--every', o['every'], '-t', '600', '--',
+                '$AOS_HOME/bin/aos', 'exec', o['addr'] + '/peer', 'sync'])
+    say(f'timer {TIMER}: every {o["every"]}')
+
+
+def options(argv):
+    """-> the options, or raises ValueError(why)."""
+    o = {'machine': '', 'self': '', 'root': '', 'ports': '', 'repo': '', 'window': '', 'every': '30m', 'timer': True,
+         'env': []}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '--no-timer':
+            o['timer'] = False
+        elif a in ('--self', '--root', '--ports', '--repo', '--window', '--every', '--env'):
+            if i + 1 >= len(argv):
+                raise ValueError(f'{a} needs a value')
+            i += 1
+            if a == '--env':
+                o['env'].append(argv[i])
+            else:
+                o[a[2:]] = argv[i]
+        elif a.startswith('-') or o['machine']:
+            raise ValueError(f'unknown word "{a}"')
+        else:
+            o['machine'] = a
+        i += 1
+    for k in ('machine', 'self', 'root', 'ports', 'repo'):
+        if not o[k]:
+            raise ValueError('it needs <machine>, --self, --root, --ports and --repo')
+    if not peeraddr.name_ok(o['machine']) or not peeraddr.name_ok(o['self']) or o['machine'] == o['self']:
+        raise ValueError('<machine> and --self are two different machine names: letters, digits, "_", ".", "-"')
+    for k in ('root', 'ports') + (('window',) if o['window'] else ()):
+        if not o[k].startswith('/') or o[k] != os.path.normpath(o[k]):
+            raise ValueError(f'--{k} must be an absolute path without "..", "." or a trailing "/"')
+    o['addr'] = os.path.join(o['ports'], o['machine'])
+    return o
+
+
+def main(argv):
+    if argv[:1] in (['help'], ['-h'], ['--help']) or not argv:
+        print(__doc__)
+        return 0 if argv else 2
+    home = os.environ.get('AOS_HOME', '')
+    try:
+        o = options(argv)
+        if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
+            raise ValueError('AOS_HOME must name an aos install (it has no bin/aos)')
+        inside = [d for d in (os.path.realpath(home), os.path.realpath(o['root']))
+                  if (os.path.realpath(o['ports']) + '/').startswith(d + '/')]
+        if inside:
+            raise ValueError(f'--ports must be outside AOS_HOME and the root (it is in {inside[0]})')
+    except ValueError as e:
+        print(f'error: peer-setup: {e} (peer-setup --help)')
+        return 2
+
+    def say(s):
+        print(f'peer-setup: {s}', flush=True)
+    try:
+        rc, out = aos(home, ['req', o['root'], 'state'])
+        if rc != 0 or out != 'running':
+            raise Stop(f'{o["root"]} does not answer "state" with running ({out or rc}): start it with aos-boot first')
+        os.makedirs(o['ports'], exist_ok=True)
+        src = build_source(home, o)
+        say(f'source {src}: put together')
+        node = os.path.join(o['root'], *peeraddr.BETWEEN, f'peer-{o["machine"]}')
+        if not start_agent(home, o, src, say):
+            instance_like_source(home, o, node, src, say)
+        link_port(o, node, say)
+        peer_folder(o, node, say)
+        if o['timer']:
+            timer(home, o, node, say)
+    except (Stop, OSError) as e:
+        print(f'error: peer-setup: {e if isinstance(e, Stop) else f"{e.strerror}: {e.filename}"}')
+        return 1
+    say(f'done. First trip: {os.path.join(home, "bin", "aos")} exec {o["addr"]}/peer sync')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
