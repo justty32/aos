@@ -17,6 +17,15 @@ proto9＝照 `spec/` 規範做的 aos 第九版：規範、照規範的原型與
 | [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
 | [早期原稿與原話](../thinking/quotes/user-advice/README.md) | 原 `proto9/user-advice/`，12-16 併入 quotes；保留親筆草稿與口述選錄，完整原檔在 git 歷史 |
 
+## 第一次用：先準備一個真模型
+
+照 [install/README.md](install/README.md) 裝好、起好以後，出廠的 llm（[src/llm/llm/conf.json](src/llm/llm/conf.json)）是 **fake**：只會回 `echo: <你說的話>`，不是真的回答。要真的用，**至少準備一項**：
+
+- 能打通的 OpenAI 相容 API 端點：起 `src/fsm-text`，把它的 llm（[src/fsm-text/agent/llm](src/fsm-text/agent/llm)）換成 `lib/llm/openai-text --url <端點> --model <上游的真名> --key-file <金鑰檔>`；
+- eca 支援的 CLI 之一（Claude Code、codex、pi、agy；程式在 [lib/agent/eca](lib/agent/eca/README.md)）：有 Claude Code 就直接起 `src/eca-claude`（[agent/llm](src/eca-claude/agent/llm)）。
+
+指令一行一行寫在 install/README.md 的「[先接一個模型](install/README.md#先接一個模型出廠的-llm-是假的)」。
+
 討論紀錄在 repo 頂層的 [thinking/](../thinking/README.md)。
 
 ## 為什麼開這一版

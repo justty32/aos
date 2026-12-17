@@ -145,3 +145,6 @@ echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/
 echo "      then aos-boot <root> starts a kernel on <root> (a folder outside AOS_HOME, e.g. ~/aos/run/root),"
 echo "      aos-shutdown <root> stops it (aos-boot --help)"
 echo "to update: aos-shutdown <root>, rm -rf $D, install to $D again, aos-boot <root>"
+echo "note: the shipped llm (src/llm) is FAKE: it only answers echo: <your words>. For real answers you need at least"
+echo "      one of: an OpenAI-compatible API endpoint you can reach (lib/llm/openai-text --url --model --key-file),"
+echo "      or a CLI the eca supports (Claude Code: src/eca-claude; codex, pi, agy: eca-llm <cli>); see proto9/install/README.md"
