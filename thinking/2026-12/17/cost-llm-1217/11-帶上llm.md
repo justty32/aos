@@ -53,6 +53,8 @@
 - `lib/llm/kernel/`：把 L 拆成別的程式帶得動的一塊，不佔 X 的 `.sock`、不管行程自己的 `state`。自己當一隻的用法不變。
 - `lib/agent/agentext.py`：`TOP` 多認 `llm`；接上去的那一段照 `agentextkern.py` 的樣子寫。
 - [ext-register-1217](../ext-register-1217/README.md) 正在把 agent 的擴充改成自己登記；這一段排在它後面、照它的樣子寫成一個 plug。
+- `lib/llm/kernel/llmkconf.py` 的 `load`：先讀 `X/llm/conf.json`，沒有才讀原始碼夾的（現在只讀原始碼夾）。
+- 同一支：相對路徑要從連結指到的真檔那個夾算（先 `realpath`）；現在 `conf_dir` 取的是打開的路徑的夾，名單是連結時會算到 `X/llm/` 去。
 - 沒估行數。
 
 ## 驗法（全在暫存樹，用 `fake-llm`）
@@ -77,6 +79,6 @@
 
 家機的活樹我看不到，三樣都當不知道：樹上有沒有 `llm-proxy`、有沒有已經在跑的 L、`~/aos/home/src/llm` 在不在。
 
-- 出廠的 `src/llm` 只登記一個假模型，在不在都不影響：真的名單在 `llm_proxy` 那個 repo，兩台同一個。
+- 出廠的 `src/llm` 只登記一個假模型，在不在都不影響：真的名單在 `llm_proxy` 那個 repo，通常兩台同一份；家機的 proxy 位址與模型名字一不一樣沒看過，起節點時對一次。
 - 要是家機已經有人用別的名單夾起過一隻真的 L：到時候多一個做法，沿用那一隻。
 - 開工前請窗口在家機看一眼 `~/aos/run/kernel/procs/` 再定。
