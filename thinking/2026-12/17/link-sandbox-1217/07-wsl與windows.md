@@ -2,7 +2,7 @@
 
 # 07 WSL 與 Windows 本機
 
-← [入口](README.md)｜上一份 [06-待裁題](06-待裁題.md)（這份的題目是第 13、14 題，已裁）｜下一份 [08-裁決](08-裁決.md)
+← [入口](README.md)｜上一份 [06-待裁題](06-待裁題.md)（第 13、14 題，已裁）｜下一份 [08-裁決](08-裁決.md)
 
 依據：使用者 12-17（公司）「兩樹相連這塊，讓fable去額外想想，wsl與window本機的交流」。只有公司那台有這件事（家機是原生 Linux）。
 
@@ -10,18 +10,18 @@
 
 依據：使用者 12-17（公司）「WSL和windows算兩台。」「WSL與windows這塊，windows這塊要放C:/code/aos/peer」；第 13、14 題其餘照推薦。
 
-- **路線**（第 13 題甲）：請求走 `127.0.0.1` 的指標檔，信走檔案信箱，就是 win-proc、win-mail 現在的做法，不換。缺的那一塊等點子第 13 條（Windows 上開 kernel 操控 Chrome）要用時再做。
-- **Windows 那側的夾放 `C:/code/aos/peer`**，不是原本提的 `C:\Users\WG-Guanyu\aos\peer`。底下照 WSL 這邊的樣子分機器名：`C:/code/aos/peer/comp-wsl/`（WSL 看是 `/mnt/c/code/aos/peer/comp-wsl/`）。WSL 這邊那支程式叫 `win-peer`。
+- **路線**（第 13 題甲）：請求走 `127.0.0.1` 的指標檔，信走檔案信箱，照 win-proc、win-mail 現在的做法。缺的那一塊等點子第 13 條（Windows 上開 kernel 操控 Chrome）要用時再做。
+- **Windows 那側的夾放 `C:/code/aos/peer`**，不是原本提的 `C:\Users\WG-Guanyu\aos\peer`。底下照 WSL 這邊的樣子：`C:/code/aos/peer/comp-wsl/root/<從根算起的路徑>/`（WSL 看是 `/mnt/c/code/…`），指標檔 `.sock` 放那個夾，跟信同一個位址。WSL 這邊那支程式叫 `win-peer`。
 - **算兩台**：Windows 本機有自己的機器名（新待裁，推薦 `comp-win`），位址從它自己的根算起（[09](09-位址與中轉.md)）。它現在沒有根，這條等它有根才用得上；那之前信照 win-mail。
 - **這兩題不因為「Windows 那側以後直接用網頁」的粗想法拿掉。** 使用者 12-17（公司）：「網頁這件事還沒影，所以先走這塊」。
-- 還沒定的三樣（那台的名字、`aosmail` 夾搬不搬、`C:` 那個夾底下怎麼擺）在 [08](08-裁決.md) 新待裁第 6 到 8 題。
+- 還沒定的兩樣（那台的名字、`aosmail` 夾搬不搬）在 [12](12-新待裁.md) 第 9、10 題。
 
 ## 結論
 
 1. **已經通的**：WSL 叫 Windows 的 proc、兩邊互寄信、WSL 直接跑 Windows 的程式。
 2. **沒通的只有一塊：Windows 叫 WSL 裡的 proc。**
 3. **跨得過的只有三樣**：檔案、`127.0.0.1` 的埠、互相叫對方的程式。unix socket 兩個方向都不行，named pipe 從 WSL 開不到。
-4. **缺的那一塊用同一招補**：在 `C:` 給 WSL 那隻一個夾，`.sock` 是指標檔，WSL 這邊一支小程式接到真的 socket（試通了）。這是 [02](02-相連-做法.md) 第二級「一隻一個夾」的做法，ssh 換成本機的埠。
+4. **缺的那一塊用同一招補**：在 `C:` 給 WSL 那隻一個夾，`.sock` 是指標檔，WSL 這邊一支小程式接到真的 socket。這是 [02](02-相連-做法.md) 第二級「一隻一個夾」的做法，ssh 換成本機的埠。
 
 ## 現在有的（都在 `~/repo/aos-comp-wsl/`，只讀）
 
@@ -37,7 +37,7 @@ Claude Desktop 接的是 win-mail 的 MCP：能收寄信，不會被信叫醒。
 
 ## 今天試的
 
-Windows 11（26300）、WSL2、`.wslconfig` 寫 mirrored 網路；Windows 那邊用 Python 3.13。腳本在 `~/.aos/scratch/link-sandbox-1217/win/`，Windows 的暫存夾已刪。
+Windows 11（26300）、WSL2、`.wslconfig` 寫 mirrored 網路；Windows 那邊用 Python 3.13。腳本在 `~/.aos/scratch/link-sandbox-1217/win/`。
 
 | 試什麼 | 結果 |
 |---|---|
@@ -51,7 +51,7 @@ Windows 11（26300）、WSL2、`.wslconfig` 寫 mirrored 網路；Windows 那邊
 | **`C:` 上一個夾，`.sock` 是指標檔，WSL 一支 40 行的程式接到真的 socket；Windows 跑 `aos.cmd req <那個夾> agent status`** | **通，win-proc 的 `aos` 一行沒改** |
 | 同樣的做法接信門，Windows 跑 `aos.cmd req <那個夾>\agent\mail\door put < 信` | 通，信當場進 WSL 那隻的信箱 |
 
-Windows 那邊的 unix socket 是直接叫 winsock 試的（它的 Python 沒有）。
+Windows 那邊的 unix socket 是直接叫 winsock 試的。
 
 ## 路徑怎麼對
 
