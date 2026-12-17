@@ -1,14 +1,15 @@
 # maildoor.py: the agent's mail door X/agent/mail/door/: its .sock (one letter a call) and taking in its spool; a mixin.
 # The door holds only what a sender needs: .sock and spool/ (a sender puts a letter there itself, running nothing of X's:
-# deliver -> mailput.put_to). .sock takes put (one letter) and help; anything else is refused, exit 2, and said in X/log,
+# mailput.deliver -> put_to). .sock takes put (one letter) and help; anything else is refused, exit 2, and said in X/log,
 # at most once a minute for the same caller and call. spool/ holds letters put while X is stopped (X/agent/mail/spool,
 # where ./mail-exec puts them, is taken in too).
 # DoorMixin (a mixin of agent.Agent): the door's .sock and taking in the spool; place_door: making the folder at start.
+# PLUG: mail's plug (agentmail's MailMixin and DoorMixin).
 import io, json, os, struct, socket, threading, time
 
 import aoslib as L
 import mailspool as M
-from mailput import put_to      # the sender's side: mailput.py
+from agentmail import MailMixin
 from mailspool import PUT_ROW
 
 NOTE_EVERY = 60       # ours: the same refusal (caller, call) is said in X/log at most once in 60 s ...
@@ -20,13 +21,6 @@ DOOR_LINE = 4096      # its first line is at most 4 KiB (a letter's put is 4 byt
 DOOR_BODY = 2 * M.MAIL_MAX     # and at most 2 MiB is read after it (one too big is read to here, so its sender hears why)
 BOX_LETTERS = 2000    # ours: a mailbox takes no new letter while it holds 2000 unread ones ...
 BOX_BYTES = 32 << 20  # ... or 32 MiB of unread letters (their JSON); it takes them again once some are read
-
-
-def deliver(to, data):
-    """"Delivery" in aos-spec/agent/mail, the sender's side (mail send): put the letter (data) into the receiver's mail
-    door in this process -- nothing of the receiver's is run (mailput.put_to). -> mailput.Put (rc, text, kind). Kept in one function: whoever changes how a
-    sender delivers changes this."""
-    return put_to(to, data)
 
 
 def door_dir(proc):
@@ -193,3 +187,6 @@ def caller_of(stdin):
         r = ''.join('?' if M.is_ctl(c) else c for c in root.decode('utf-8', 'replace'))[:200]
         return f'pid {pid} (which says it is {r})', r
     return f'pid {pid}', None
+
+
+PLUG = {'name': 'mail', 'mixins': (MailMixin, DoorMixin)}     # this extension's plug (agent_plug.py)

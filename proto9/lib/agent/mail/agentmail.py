@@ -4,8 +4,7 @@
 import json, re
 
 import aoslib as L
-from maildoor import deliver
-from mailput import root_why
+from mailput import deliver, root_why
 from mailspool import (MAIL_MAX, STATUSES, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
                        topic_why)
 
@@ -193,7 +192,7 @@ class MailMixin:
 
     def mail_send(self, rest, stdin, out):
         """Sending ("send" in aos-spec/agent/mail). The letter: "id" = its number here, "from" = this agent (whoever called send), "at" now;
-        put into R's mail door by this process ("Delivery": maildoor.deliver, mailput.put_to); --keep keeps a copy (out)."""
+        put into R's mail door by this process ("Delivery": mailput.deliver, mailput.put_to); --keep keeps a copy (out)."""
         p = L.AP('agent mail send')
         p.add_argument('--to')
         p.add_argument('--status', required=True)
@@ -272,7 +271,7 @@ class MailMixin:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it: "send")
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
         letter.update(extra)
-        # put into the receiver's mail door by this process, nothing of the receiver's run (maildoor.deliver, mailput.py);
+        # put into the receiver's mail door by this process, nothing of the receiver's run (mailput.deliver, mailput.py);
         # what it says back is shown as its words, labeled; what this side found out is said as ours
         data, why = letter_bytes(letter)      # a lone surrogate (from -j or argv): said, not a crash
         if why:

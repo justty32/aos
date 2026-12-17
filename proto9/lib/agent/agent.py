@@ -2,20 +2,19 @@
 # run is a running agent: one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent"), PROC/ext/.sock
 # (X ext, extdom) and, when it is a kernel too, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping),
 # PROC/agent/status (the agent's: idle|busy|paused|stopping) and its log lines; PROC = AOS_PROC_SELF from kernel exec.
-# ask_once is a one-shot `S agent ask`, run in-process. Agent is the body's mixins (BODY: agent_state, agenthook,
+# ask_once is a one-shot `S agent ask`, run in-process. Agent is the body's mixins (CORE: agent_state, agenthook,
 # agenttalk, agentround, agenttimeout, agenttools, agentusage, agentctl, agentcalls, agenthist, agentmedia, agentext,
-# agentextkern, agentsave, agenthelp), mail's (MAIL: agentmail, maildoor) and the plugs' (PLUGGED: each module's PLUG,
-# agent_plug.py); with agentbase (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer
-# proc). Exit codes go back in the reply's trailer; 3 = taken, do not send again (ask, ctl pause -t).
+# agentextkern, agentsave, agenthelp) and the plugs' (PLUGGED: each module's PLUG, agent_plug.py); with agentbase
+# (shared constants and helpers), agentsrc (a source folder) and agenttimer (the timer proc). Exit codes go back in the
+# reply's trailer; 3 = taken, do not send again (ask, ctl pause -t).
 import os, signal, threading
 
 import aospath  # noqa: F401  (the folders of the modules: an entry imported it first)
 import aoslib as L
-import agentmail, maildoor
 import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
 import agentext, agentextkern, agenthelp, agentsave, agenttimeout
 import agent_state
-import agentcompact, agenteca, agentgoal, agenttimer, agentwca
+import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
 from agent_plug import mixins
 from agentbase import ASK_TIMEOUT, LOG, TAKEN, TIMED_OUT, drop_files, log, place_mail_exec, write_file
 from agentsrc import load_source
@@ -23,14 +22,13 @@ from agenttimer import TimerLink
 
 # ---------- the running agent ----------
 
-BODY = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttimeout.TimeoutMixin,
+CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttimeout.TimeoutMixin,
         agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcalls.CallsMixin, agenthist.HistMixin,
         agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin)
-MAIL = (agentmail.MailMixin, maildoor.DoorMixin)
-PLUGGED = (agentcompact, agentgoal, agenteca, agentwca, agenttimer)      # the plug modules, in this order
+PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer)      # the plug modules, in this order
 
 
-class Agent(*BODY, *MAIL, *mixins(m.PLUG for m in PLUGGED)):
+class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
     PLUGS = tuple(m.PLUG for m in PLUGGED)
 
 

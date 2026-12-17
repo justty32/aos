@@ -4,8 +4,8 @@
 # this user, the letter handed to door/.sock (5 s to connect, 20 s for the answer, at most 64 KiB of it) or, when nobody
 # answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
 # spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
-# exception; R and paths in what it says are made fit to print (mailspool.shown). Standard library, mailspool, kernfd and
-# aoswire only.
+# exception; R and paths in what it says are made fit to print (mailspool.shown). deliver(to, data): mail send's way in
+# (put_to). Standard library, mailspool, kernfd and aoswire only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 
@@ -138,6 +138,13 @@ def put_to(R, raw):
         r = _hand_sock(dfd, os.path.join(door, '.sock'), ['put'], raw, R)
         return r if r is not None else _spool(R, dfd, os.path.join(door, 'spool'), raw)
     return _guarded(R, raw, way)
+
+
+def deliver(to, data):
+    """"Delivery" in aos-spec/agent/mail, the sender's side (mail send): put the letter (data) into the receiver's mail
+    door in this process -- nothing of the receiver's is run (mailput.put_to). -> mailput.Put (rc, text, kind). Kept in one function: whoever changes how a
+    sender delivers changes this."""
+    return put_to(to, data)
 
 
 def _hand_sock(fd, path, argv, raw, R):
