@@ -1,0 +1,9 @@
+[{"cost": "chars",      "who": "each", "per": "call", "max": 500,  "then": "warn"},
+ {"cost": "lines",      "who": "each", "per": "call", "max": 12,   "then": "warn"},
+ {"cost": "waiting",    "who": "all",  "per": "now",  "max": 10,   "then": "warn"},
+ {"cost": "waiting",    "who": "each", "per": "now",  "max": 3,    "then": "warn"},
+ {"cost": "asks",       "who": "all",  "per": "day",  "max": 14,   "then": "warn"},
+ {"cost": "high",       "who": "each", "per": "day",  "max": 0,    "then": "warn"},
+ {"cost": "do",         "who": "all",  "per": "day",  "max": 1,    "then": "warn"},
+ {"cost": "chars_used", "who": "all",  "per": "day",  "max": 3000, "then": "warn"},
+ {"cost": "tr_chars",   "who": "each", "per": "day",  "max": 2000, "then": "warn"}]

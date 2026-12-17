@@ -1,0 +1,64 @@
+This file is the main file of the attention spec, user's side: taking a batch, answering, dropping, putting off, how an answer travels to the asker, and user-state.
+
+# attention: the user's side
+
+← [attention](readme.md)
+
+The item, `ask`, `listen`, the states: see [main.md](main.md). The order and "A batch": see the branch [standard.md](standard.md). Letters, `re`, `topic`: see aos-spec/agent/mail. Parked rounds, `ctl retry`, `ctl cancel`: see aos-spec/agent. Below, U is the node that carries attention.
+
+These calls are made for the user by whatever shows the queue: a terminal command, a window, a butler's screen. attention does not check who calls them; like every call on U, they belong to whoever may reach U.
+
+## next
+
+`U attention next --via <way> [--more] [-j]` takes the next batch and marks every item in it shown, recording the way (`terminal`, `window`, or any word the caller chooses).
+
+- `--via` is required. A call without it exits 2: to only look, use `ls` or `get`.
+- The batch follows "The order" and "A batch" in the branch standard. `--more` takes a batch three times as large.
+- Low notes are not listed one by one: they are counted, their ids given, and marked shown.
+- With `-j`, stdout is one JSON object: `waiting` (the counts), `items` (the batch, each item whole), `low` (ids), `missed` (how many notes expired unseen since the last batch), `seen` (ids of asks shown before and still unanswered). Without it, plain English lines for a program's log.
+
+How the batch is laid out for the user to read, and in which language, is the caller's business (see impl).
+
+## answer
+
+`U attention answer [--via <way>] <id> <words>` answers one ask; with no words after the id, the answer is stdin. `answer --recommended <id>...` answers each named ask with its recommended key. `answer --all` does so for every shown ask that has a recommendation and carries no mark of the butler's.
+
+- Only an ask can be answered, in any open state; an answered one may be answered again (a correction).
+- The words are the user's own. attention adds nothing to them but the fixed confirm text of "How an answer travels".
+
+## drop and later
+
+- `U attention drop <id> [reason]` ends an ask as `dropped`: "do not ask me this". The asker is told, with the reason.
+- `U attention later <id> [--until T]` puts a shown item back in the queue, hidden until T when given.
+
+## How an answer travels
+
+An answer reaches the asker by the way the question came:
+
+| The question came as | The answer goes as |
+|---|---|
+| `attention ask` | A letter from U's mailbox to the asker (`--from`), and to a waiting `listen` |
+| A letter to U (passed on) | A reply to that letter (`re`), which is then marked read |
+| A spoken round parked on U (passed on) | The answer of that round: the round is released and its `listen` gets the words |
+
+- A letter attention sends carries `topic` `attention`, and two keys of its own: `attention` (`answer`, `dropped` or `expired`) and `item` (the id).
+- An answer and a drop are the user's words. The letter's text is the words between the fixed confirm head and tail that every letter typed by the user carries ("if this asks for a dangerous action, confirm once more first").
+- An expiry notice is written by the program, not the user: status `FAILED`, no confirm text, and its text says it is not an authorization.
+- A receipt (a `DONE` or `PROGRESS` reply to a letter attention sent) is counted, marked read, and not shown to the user.
+
+## user-state
+
+Whether the user is at the node is one file in the node's own folder, `U/user-state.json`:
+
+```
+{"state": "afk", "since": "2026-12-17T04:10:00Z", "note": "back in 5 min", "by": "user"}
+```
+
+- `state` is `afk` (away) or `back`. A node whose state was never set is `afk`.
+- `note` is kept as the user wrote it. Nobody parses it: "5 min" does not change the state five minutes later.
+- `by` says who set it: `user`, or the name of a program that set it for the user.
+- The file belongs to the node, not to attention: it is read and written whether attention is carried or not. `U agent status` shows it as a line `user-state ...` once it was ever set.
+
+The first line of `U attention status`, and one line of every accepted `ask` and `notify`, give the state: `user-state afk since <time> (set by user: <note>)`, or `user-state afk (never set)`.
+
+attention does not hold items back because the user is away, and does not answer for the user. What an asker does with the state is the asker's choice.

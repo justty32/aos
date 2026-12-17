@@ -19,6 +19,14 @@ SEND_FLAGS = [('--to <root>', "the receiving agent's root (absolute)"),
               ('-j', 'stdin is a JSON object (title, text, ...) instead of the text'),
               ('stdin', 'the text of the letter'),
               ('example', 'echo hi | aos req X agent mail send --to /abs/root --status DONE hello')]
+TIMER_FLAGS = [('--name N', 'its name (letters, digits, _ and -); else t1, t2, ...'),
+               ('-t S', 'a run may take at most S seconds (60); then it is ended and counts as failed'),
+               ('--missed once|skip', 'runs missed while the agent was stopped: made up once (the default), or not'),
+               ('--every D', 'every D from now on: seconds, or with s, m, h, d (90, 10m, 1d)'),
+               ('--after D', 'once, D from now'),
+               ('--at T', 'once at T (09:00, or ISO 8601 with no blanks); with --every D, every D from T on'),
+               ('-- <target> [argv...]', 'what is run: an absolute path or a $AOS_X word, then its arguments'),
+               ('stdin', 'kept and given to each run')]
 # level (the words from X down to it) -> [(usage, sentence[, details])]; the order is the order help prints.
 WORDS = {
     (): [('ctl stop', 'stop this agent (pausing a round is "agent ctl")'),
@@ -31,14 +39,17 @@ WORDS = {
          ('kernel', 'the kernel domain: the procs this agent started as a kernel'),
          ('agent', 'the agent domain: talk to it, steer it, its conversation, model, tools, hooks, timer, mail'),
          ('eca', 'the CLI screen of this eca: open, close, watch, peek'),
-         ('wca', 'the web chat session of this wca: session, new')],
+         ('wca', 'the web chat session of this wca: session, new'),
+         ('attention', 'the queue for the user behind this node: ask, notify, listen, status')],
     ('ctl',): [('stop', 'stop this agent; the calls in hand are still answered')],
     ('cwd',): [('set <absolute folder>', 'the folder the agent and what it runs work in from now on')],
     ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS),
                  ('ask [flags] [-t S] [-k] <words>', 'give it a message and wait for the answer', SAY_FLAGS + [
                      ('-t S', 'wait at most S seconds'), ('-k', 'keep waiting when the round stops on a failed model call')]),
                  ('listen <id>', 'wait for the answer to that message'),
-                 ('chat', 'one message a line on stdin, the answers on stdout'),
+                 ('chat [-k] [--from <root>]', 'one message a line on stdin, the answers on stdout', [
+                     ('-k', 'keep waiting when a round stops on a failed model call'),
+                     ('--from <root>', 'who says every line: an absolute root, kept with each message')]),
                  ('ctl', 'steer the rounds: pause, resume, cancel, retry'),
                  ('status', "the agent's state, one line first, then details"),
                  ('history', 'the conversation: ls, append, rm, set, summarize'),
@@ -49,7 +60,9 @@ WORDS = {
                  ('emit <event>', 'fire an event of your own, its content on stdin'),
                  ('tokens [-j]', 'what the model calls used; -j for JSON'),
                  ('goal', 'a goal it is reminded of until done: set, done, clear, remind'),
-                 ('compact [-k N]', 'replace older history with a summary; -k keeps the last lines'),
+                 ('compact [-k N] [words]', 'replace older history with a summary; -k keeps the last lines', [
+                     ('-k N', 'keep the last N entries as they are'),
+                     ('[words]', 'what the summary should mind, given to the model with the request; or on stdin')]),
                  ('timer', 'calls run at set times: add, rm, ls'),
                  ('mail', 'the mailbox: send, ls, show, rm, put'),
                  ('ext ls | add <name> | rm <name>', 'what the agent level carries')],
@@ -82,7 +95,8 @@ WORDS = {
                         ('done', 'mark the goal done'),
                         ('clear', 'drop the goal'),
                         ('remind [--tools K]', 'remind the model of the goal now')],
-    ('agent', 'timer'): [('add [--name N] (--every D | --after D | --at T) -- <target> [argv...]', 'a new timer'),
+    ('agent', 'timer'): [('add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> '
+                          '[argv...]', 'a new timer; prints its name', TIMER_FLAGS),
                          ('rm <name>', 'take a timer out'),
                          ('ls [-j]', 'the timers, one a line')],
     ('agent', 'mail'): [('send --to <root> | --re <n> --status S [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
@@ -102,7 +116,7 @@ WORDS = {
                ('ext ls | add <name> | rm <name>', 'what the wca level carries')]}
 HIDDEN = {('ctl',): ('pause', 'resume'), ('agent',): ('state',)}     # taken, not listed (status; refused there)
 OPEN = {('agent', 'hook')}     # a level whose next word may be a name (an event), not only its own words
-ELSEWHERE = ('kernel', 'ext')  # levels answered by another part (kerncalls, extdom): "help <word>" goes on to them
+ELSEWHERE = ('kernel', 'ext', 'attention')  # levels answered by another part (kerncalls, extdom, attention_plug): "help <word>" goes on to them
 
 
 def level_of(words):
@@ -140,6 +154,8 @@ class HelpMixin:
             return self.kernel is not None
         if lv == () and w in ('eca', 'wca'):
             return self.ext_here(w)
+        if lv == () and w == 'attention':
+            return self.attention_on()
         if lv == ('eca',) and w == 'claude':
             return self.eca_has('claude')
         if lv == ('agent',) and w in ('goal', 'compact'):
@@ -174,6 +190,7 @@ class HelpMixin:
                 return None
             name = ' '.join(argv[:k])
             rows = [self.row_here(r) for r in WORDS[lv] if self.word_here(lv, L.word_of(r))]      # what this agent does not carry: not listed
+            rows.append(L.HELP_ROW)      # help is a word every level takes: listed as the kernel's and the llm kernel's levels list it
             is_level = lambda w, lv=lv: self.is_level(lv, w)
             rc = L.help_at(argv[k:], rows, out, name, lambda a, k=k: down(argv[:k] + a), is_level)
             if rc is not None:

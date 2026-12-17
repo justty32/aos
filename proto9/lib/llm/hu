@@ -5,6 +5,7 @@
 #   hu answer <id> <text>   answer the parked round that has message <id> (the asker's listen, or ask -k, gets it)
 #   hu cancel <id>          drop that round (agent ctl cancel) and take it off the desk
 #   hu mode ack|park        ack: every say/ask gets a fixed line at once; park: it waits on the desk for your answer
+#   hu afk|back|bak [note]  set this node's user-state (X/user-state.json): away, or back; the note is kept as given
 # Reading and sending mail is plain aos req: aos req $X agent mail ls / show --keep <n> / send --re <n> | --to <root>.
 set -e
 [ "${1:-}" = -x ] && { X=$2; shift 2; }
@@ -45,5 +46,6 @@ case $cmd in
   mode)
     case "${1:-}" in ack|park) ;; *) echo "hu: usage: hu mode ack|park"; exit 2;; esac
     "$AOS" req "$X" agent llm set "$LIB/human-llm" --mode "$1" ;;
-  *) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  afk|back|bak) exec python3 "$LIB/userstate.py" "$X" "$cmd" "$@" ;;
+  *) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

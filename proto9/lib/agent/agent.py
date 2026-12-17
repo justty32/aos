@@ -15,6 +15,7 @@ import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agent
 import agentext, agentextkern, agenthelp, agentsave, agenttimeout
 import agent_state
 import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
+import attention_plug
 from agent_plug import mixins
 from agentbase import ASK_TIMEOUT, LOG, TAKEN, TIMED_OUT, drop_files, log, place_mail_exec, write_file
 from agentsrc import load_source
@@ -25,7 +26,7 @@ from agenttimer import TimerLink
 CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttimeout.TimeoutMixin,
         agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcalls.CallsMixin, agenthist.HistMixin,
         agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin)
-PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer)      # the plug modules, in this order
+PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug)      # the plug modules, in this order
 
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):

@@ -1,0 +1,50 @@
+{
+ "name": "user_notify",
+ "description": "Tell the user one thing through their queue; no answer comes. The last line printed is the item's id. A failure says why: \"bad format\" lines say what to fix; \"over limit\" means sending the same again does not help.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "replace": {
+    "type": "string",
+    "description": "a key of yours: this note replaces your earlier one with the same key that the user has not seen yet (a progress line)"
+   },
+   "level": {
+    "type": "string",
+    "enum": [
+     "high",
+     "normal",
+     "low"
+    ]
+   },
+   "by": {
+    "type": "string",
+    "description": "a UTC time like 2026-12-17T04:10:00Z after which it is no use"
+   },
+   "topic": {
+    "type": "string",
+    "description": "which piece of work; items of one topic are shown together"
+   },
+   "check": {
+    "type": "boolean",
+    "description": "true: only judge it (same lines and exit code), nothing is queued or counted"
+   },
+   "item": {
+    "type": "object",
+    "description": "the item: {\"title\": one line, \"text\": the body, \"options\": [{\"key\",\"text\",\"then\"}], \"recommend\": a key, \"why\", \"steps\": [..], \"figures\": [{\"type\":\"ascii\",\"text\"}], \"detail\": a file path}; written in the user's language, the conclusion first",
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "title"
+    ]
+   }
+  },
+  "required": [
+   "item"
+  ],
+  "additionalProperties": false
+ }
+}

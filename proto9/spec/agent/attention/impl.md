@@ -1,0 +1,66 @@
+This file is the implementation file of the attention spec: where our attention keeps its things, the shipped standard and limits, what the user sees, the sweep, and the `me` command.
+
+# attention: implementation
+
+← [attention](readme.md)
+
+Nothing in this file is required by the spec: another implementation may keep its files, word its lines, and show a batch in other ways.
+
+The code is in `$AOS_HOME/lib/agent/attention/`; the butler's side (the copy hook, the confirm text, translating) is in `$AOS_HOME/lib/agent/butler/`. attention runs inside the agent's own process, as a plug of the agent; the two hooks are small programs that hand their event back with `X attention forward mail|talk`.
+
+## Files in X/attention
+
+| File | What |
+|---|---|
+| `items/<id>.json` | One item: the JSON given, its cost, notes, state, when and by which way it was shown, the answer |
+| `state.json` | The next id, which letters and rounds were handled, letters held for the butler, the totals |
+| `ledger/<UTC date>.jsonl` | One line an event: in, bad, over, shown, answer, receipt, held, screened, proxied, state |
+| `standard.json`, `limits.json` | The node's own, when it has them |
+| `conf.json` | Optional: `butler` (its root; `null` for none), `butler_wait`, `copy_per_hour`, `copies`, `translations` |
+| `line` | One line for a shell prompt: how many wait, in the standard's words |
+| `.sock` | The extension's own endpoint while carried |
+
+Ids are `u1`, `u2`, ... and are never used again. Ended items are kept 30 days and ledger files 90 (`keep_days` in the standard).
+
+## The shipped standard and limits
+
+`standard.json` in the code folder is language-neutral: `"lang": null`, title 80 columns, figure 76 columns and 40 lines, text 12 lines, a batch of 3 asks, 5 notes and 500 chars, notes kept 3 days, English words. `limits.json` there holds the starting rows with every `then` set to `warn`: nothing is blocked until the node's own table says so.
+
+`standard.zh-hant.json` in the same folder is a ready overlay for a reader of Traditional Chinese: it turns on the language rule at 0.6, and gives the marks and every word shown to the user in Chinese. Copy it to `X/attention/standard.json` and edit.
+
+Every string meant for the user is in the standard's `words` and `marks`; none is in the code. What agents read (stdout of the calls, the log, letters the program writes) is English.
+
+## Simplified characters
+
+`lang-hant` looks characters up in `hans-only.txt`, a table of characters used only in Simplified Chinese. The shipped table is a small hand-made seed; a full one should be generated from a character database.
+
+## What the user sees
+
+`attention next -j` gives the batch as data; `attention_show.py` lays it out with the standard's words: one head line with the counts, each item (id, marks, title, sender, text, figures, options with the recommended one marked, steps, the detail file's path and size, the original letter's number), then the low notes' ids, the asks shown before, and how to answer. An item that came in another language and was not translated shows as one line: who, and which letter or round.
+
+## me
+
+`$AOS_HOME/bin/me` is the user's command on their node (`AOS_AGENT_SELF`, or `me -x <root>`):
+
+| Words | Does |
+|---|---|
+| `me ls [--more]`, `me ls <id>` | `attention next --via terminal`, laid out; or one item again |
+| `me answer ...`, `me drop <id>`, `me later <id>` | The same calls of attention, with `--via terminal` |
+| `me afk [note]`, `me back [note]` (`bak`) | Set user-state |
+| `me mail send ...` | `agent mail send` with the confirm text around the words |
+| anything else | passed on as `aos req <node> agent ...` |
+
+On a node without attention, `me ls` lists the butler's unread notes from the mailbox instead. `hu afk|back|bak` sets user-state as well.
+
+## The sweep
+
+A thread in the agent looks every 15 s, and every call looks first when the last look is older than 2 s: items past `--by` expire (an ask's sender gets the notice); letters and asks held for the butler past the wait come in; a round answered on the desk ends its item; an original letter read in the mailbox marks its item shown; a change of user-state is written to the ledger; old items and ledger files are pruned once a day.
+
+## Choices of ours
+
+- `then: wait` in the limit table is treated as `refuse`: a call is not held open for a human's day.
+- `usual answer` in `status` is the median time from shown to answered per kind over 30 days, given only with five answers or more.
+- A copy to the butler carries `orig` with the item's id, so the butler's translating tool can find the asker; the hourly brake is 10 copies an asker.
+- A note of the butler's is marked read in the mailbox when it is shown through the queue; an original letter only when it is answered.
+- The tools `user_ask` and `user_notify` exit 0 for "taken", because an agent shows every other exit of a tool to its model as a failure.
+- A node killed without cleanup loses its `.sock` to the kernel that started it, so a call to it exits 127, as for a stopped one.

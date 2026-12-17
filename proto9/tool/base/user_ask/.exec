@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+# user_ask/.exec: ask the user one thing through the attention queue of the user node (the logic is in lib/aostool/userask.py).
+import os, sys
+sys.dont_write_bytecode = True                  # nothing is written into the tool folder or lib/
+HERE = os.path.dirname(os.path.realpath(__file__))
+LIB = HERE                                      # up to the first folder holding lib/aostool/: proto9/tool in the repo, $AOS_HOME installed
+while LIB != os.path.dirname(LIB) and not os.path.isfile(os.path.join(LIB, "lib", "aostool", "__init__.py")):
+    LIB = os.path.dirname(LIB)
+sys.path.insert(0, os.path.join(LIB, "lib"))
+try:
+    from aostool import userask  # noqa: E402
+except ModuleNotFoundError as e:
+    if e.name != "aostool":
+        raise
+    print("user_ask: error: ModuleMissing no lib/aostool/ in any folder above this tool (%s)" % HERE)
+    sys.exit(1)
+userask.main("ask", HERE)

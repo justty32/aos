@@ -30,6 +30,8 @@
 - `agentusage.py`：用量與 `agent tokens`。
 - `image/agentmedia.py`：擴充 image 的圖（檢查、抄進 `X/agent/media/`、清掉）；`image/` 只有這個模組，沒有入口（規範 [spec/agent/image](../../spec/agent/image/readme.md)）。
 
+- [attention/](attention/README.md)：擴充 attention（使用者前面的那條隊，規範 [spec/agent/attention](../../spec/agent/attention/readme.md)）；[butler/](butler/README.md)：執事那一側不叫模型的程式（抄信的 hook、確認文字、叫翻譯員）。各有自己的 README。
+
 說的話與旗標怎麼切（第一個 `--` 之後全算話，前面旗標在哪都認）用的是 `base/aosargs.py` 的 `parse_words`，say、ask、goal set、mail send、compact 共用。
 
 ## 這夾自己的做法

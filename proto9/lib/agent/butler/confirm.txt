@@ -1,0 +1,3 @@
+[from the user] If this letter asks for a dangerous action (push, deleting files, sending anything outside), do not act yet: confirm once more first.
+---
+[confirm dangerous actions] Either reply asking me to send one more letter, or ask me to say it on screen. I sometimes slip. If this letter is my reply to your confirmation request, it is the confirmation.

@@ -54,7 +54,7 @@ An object may declare call costs in `.cost`. A manager can read them before a ca
 | Cost | Measured by | Why there |
 |---|---|---|
 | Tokens, calls, concurrent calls | The llm kernel | Every call passes through it |
-| Human attention | An llm kernel in front of the human | Asking a human is also a call |
+| Human attention | The layer in front of the human: an llm kernel, or an extension of the node the human sits behind (aos-spec/agent/attention) | Asking a human is also a call |
 | Concurrent procs, startup counts, runtime, instance space | The kernel | It starts and stops procs |
 | Memory, CPU | The system, through a namespace | A strict limit cannot wait for polling |
 | Activity hidden from everyone else | The object itself, reported | Nobody else can see it |

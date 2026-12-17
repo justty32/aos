@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# mail_copy: the notify hook on the user's new_mail that copies each letter to the butler (the work is in mailcopy.py).
+"""usage: mail_copy <butler root> <topic> [<copies of one sender an hour>]     (a new_mail event on stdin)
+       mail_copy --mark-seen <user root>
+
+Hung on the user's agent: `aos req <user> agent hook new_mail add --name mail_copy -- <this file> <butler root> butler-in`.
+Each received letter is sent on once, from the user's mailbox, with the topic given; who wrote it and its number are
+in the copy's "orig". Letters of the butler itself and of the user are not copied; a sender with more than the limit
+(10) copied within an hour is held back. What it did is in <user>/agent/mail_copy/copies.jsonl (mailcopy.py).
+--mark-seen records what is in the mailbox now as handled, so hanging the hook does not copy old letters.
+Exit 0 always as a hook (a letter that could not be copied is tried again at the next event); what went wrong is one
+English line each on stdout. --mark-seen: 0 done, 1 the mailbox could not be read, 2 bad use.
+"""
+import json
+import os
+import sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+import mailcopy  # noqa: E402
+
+
+def main(argv):
+    if argv[:1] == ['--mark-seen'] and len(argv) == 2 and argv[1].startswith('/'):
+        n, why = mailcopy.mark_seen(os.path.normpath(argv[1]))
+        print(f'error: mail_copy: {why}' if why else f'marked {n} letters as handled')
+        return 1 if why else 0
+    if len(argv) not in (2, 3) or not argv[0].startswith('/') or not argv[1]:
+        print('usage: mail_copy <butler root> <topic> [<copies of one sender an hour>] | mail_copy --mark-seen <user root>')
+        return 2
+    limit = mailcopy.PER_HOUR
+    if len(argv) == 3:
+        if not argv[2].isdigit():
+            print('mail_copy: the third word is a count (copies of one sender an hour)')
+            return 2
+        limit = int(argv[2])
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    if not isinstance(event, dict):
+        return 0
+    for line in mailcopy.run(event, os.path.normpath(argv[0]), argv[1], limit):
+        print('mail_copy: ' + line)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

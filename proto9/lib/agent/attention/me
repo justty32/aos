@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# me: what the user types on the node they are behind: me ls | answer | drop | later | afk | back | bak; every other word goes on to "agent".
+"""me: the user's short words for their own node ($AOS_AGENT_SELF, or me -x <root> ...).
+
+  me ls [--more] | me ls <id>    the next batch waiting for you (attention next --via terminal); or one item again
+  me answer <id> <words>         answer one; me answer --recommended <id>... ; me answer --all
+  me drop <id> [why] | later <id>   "do not ask me this"; or put it back in the queue
+  me afk [note] | back [note]    say you are away, or back (bak = back); the note is kept as you wrote it
+  me mail send ...               as "agent mail send", with the fixed confirm text put around your words
+  me <anything else>             passed on: aos req <your node> agent <the words>
+
+What is printed for you is in the words of your node's standard (attention/standard.json); a node that carries no
+attention lists the butler's notes for "me ls" instead."""
+import json
+import os
+import subprocess
+import sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402
+import attention_show as show  # noqa: E402
+import attention_std as stdlib  # noqa: E402
+import userstate  # noqa: E402
+
+AOS = aospath.AOS_BIN
+
+
+def req(root, argv, data=None):
+    p = subprocess.run([AOS, 'req', root] + argv, input=data or b'', stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def standard(root):
+    try:
+        return stdlib.load(os.path.join(root, 'attention'))
+    except stdlib.Broken:
+        return stdlib.shipped()
+
+
+def ls(root, rest):
+    std = standard(root)
+    if rest and not rest[0].startswith('-'):      # me ls <id>: one item again, as it was shown
+        rc, text = req(root, ['attention', 'get', '-j', rest[0]])
+        sys.stdout.write('\n'.join(show.one(json.loads(text), std)) + '\n' if rc == 0 else text)
+        return rc
+    rc, text = req(root, ['attention', 'next', '--via', 'terminal', '-j'] + rest)
+    if rc == 2 and 'unknown call "attention' in text:      # no attention on this node: the butler's notes, as before
+        print(stdlib.word(std, 'no_attention'))
+        return os.spawnv(os.P_WAIT, AOS, [AOS, 'req', root, 'agent', 'mail', 'ls', '--new', '--topic', 'butler'])
+    if rc != 0:
+        sys.stdout.write(text)
+        return rc
+    sys.stdout.write(show.batch(json.loads(text), std))
+    return 0
+
+
+def answer(root, rest):
+    words = [w for w in rest if not w.startswith('-')]      # an id alone: the words are on stdin (a long answer, a pasted one)
+    data = sys.stdin.buffer.read() if len(words) == 1 and not set(rest) & {'--recommended', '--all'} and not sys.stdin.isatty() else b''
+    rc, text = req(root, ['attention', 'answer', '--via', 'terminal'] + rest, data)
+    if rc != 0:
+        sys.stdout.write(text)
+        return rc
+    std = standard(root)
+    for line in text.splitlines():
+        iid = line.split()[1].rstrip(':') if line.startswith('answered ') else None
+        print(stdlib.word(std, 'answered', id=iid) if iid else line)
+    return 0
+
+
+def state(root, what, rest):
+    d = userstate.write(root, what, ' '.join(rest))
+    print(stdlib.word(standard(root), d['state'], note=d['note']))
+    return 0
+
+
+def mail_send(root, rest):
+    """agent mail send with the confirm text around the user's words (butlerwrap); a title given on stdin's first line
+    stays the first line, a -j letter gets it around its "text"."""
+    import butlerwrap
+    data = sys.stdin.read()
+    words = [w for w in rest[:rest.index('--')] if not w.startswith('-')] + rest[rest.index('--') + 1:] if '--' in rest else \
+        [w for i, w in enumerate(rest) if not w.startswith('-') and (i == 0 or rest[i - 1] not in ('--to', '--re', '--status', '--topic'))]
+    if '-j' in rest or '--json' in rest:
+        doc = json.loads(data)
+        doc['text'] = butlerwrap.wrap(doc.get('text') or '')
+        data = json.dumps(doc, ensure_ascii=False)
+    else:
+        data = butlerwrap.wrap(data, title_line=not words)
+    p = subprocess.run([AOS, 'req', root, 'agent', 'mail', 'send'] + rest, input=data.encode())
+    return p.returncode
+
+
+def main(argv):
+    root = os.environ.get('AOS_AGENT_SELF', '')
+    if argv[:1] == ['-x'] and len(argv) >= 2:
+        root, argv = argv[1], argv[2:]
+    if not argv or argv[0] in ('help', '-h', '--help'):
+        print(__doc__)
+        return 0 if argv else 2
+    if not root.startswith('/'):
+        print('me: set AOS_AGENT_SELF to your node\'s root (or me -x <root> ...)')
+        return 2
+    w, rest = argv[0], argv[1:]
+    if w == 'ls':
+        return ls(root, rest)
+    if w == 'answer':
+        return answer(root, rest)
+    if w in ('drop', 'later'):
+        rc, text = req(root, ['attention', w] + rest)
+        print(stdlib.word(standard(root), 'dropped' if w == 'drop' else 'later', id=rest[0]) if rc == 0 and rest else text.rstrip('\n'))
+        return rc
+    if w in ('afk', 'back', 'bak'):
+        return state(root, w, rest)
+    if argv[:2] == ['mail', 'send']:
+        return mail_send(root, argv[2:])
+    os.execv(AOS, [AOS, 'req', root, 'agent'] + argv)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError) as e:
+        print(f'me: {e}')
+        sys.exit(1)

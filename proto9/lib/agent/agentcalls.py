@@ -5,6 +5,7 @@ import os
 
 import aoslib as L
 import aoslater
+import userstate
 from agentbase import ASK_TIMEOUT, from_check, not_absolute, read_file, read_text, reply
 
 
@@ -85,6 +86,7 @@ class CallsMixin:
         if head == 'eca':          # the screen, for an agent that declared eca (agenteca.py; non-zero when it did not)
             return self.h_eca(rest, stdin, out)
         if head == 'wca': return self.h_wca(rest, stdin, out)      # "wca session", "wca new" in aos-spec/agent/wca (agentwca.py)
+        if head == 'attention': return self.h_attention(rest, stdin, out)      # aos-spec/agent/attention (attention_plug.py)
         raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # "Unknown calls" in aos-spec/proc
 
     def h_agent(self, argv, stdin, out):
@@ -154,7 +156,7 @@ class CallsMixin:
             return reply(out, *self.ctl('pause', a.timeout))
         if sub in ('status', 'state'):
             with self.cv:
-                out.write(self.state_text)
+                out.write(self.state_text + userstate.status_line(self.proc))     # "user-state" in aos-spec/agent/attention
             return 0
         if sub == 'history':
             return self.h_history(rest, stdin, out)

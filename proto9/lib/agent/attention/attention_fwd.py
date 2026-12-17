@@ -1,0 +1,268 @@
+# attention_fwd.py: what reaches the user by the old ways, turned into items: letters, spoken rounds, and the butler's notes about them.
+# "Letters are passed on", "Spoken rounds are passed on", "With a butler" in aos-spec/agent/attention. The two hooks
+# (mail_to_user, talk_to_user) call "attention forward mail|talk" with their event on stdin; the work is here, in the
+# agent's own process, where the mailbox is. A letter is never changed, moved or marked read here. With a butler named
+# in conf.json, a letter waits for the butler's note about it (found by the note's "re", never by its words) and comes
+# in by itself, marked unscreened, when the butler is not running or has not read its copy within the wait.
+import json
+import os
+
+import aoslib as L
+import attention_item as item
+import attention_queue as queue
+from attention_store import now, parse_ts, read_json, ts
+
+BY_STATUS = {'NEEDS-USER': ('ask', 'open'), 'BLOCKED': ('ask', 'open'), 'REQUEST': ('ask', 'do')}      # the rest: a note
+NOTE_TOPIC, COPY_TOPIC = 'butler', 'attention-in'
+RECEIPT = ('DONE', 'PROGRESS')
+
+
+def conf(A):
+    c = read_json(os.path.join(A.folder, 'conf.json'), {})
+    c = c if isinstance(c, dict) else {}
+    b = c.get('butler') if isinstance(c.get('butler'), str) and c['butler'].startswith('/') else None
+    near = os.path.join(A.root, 'kernel', 'procs', 'butler')      # not named: the proc called butler under this node, when there is one
+    b = near if 'butler' not in c and os.path.isdir(near) else b
+    return {'butler': b, 'wait': c.get('butler_wait', 600), 'per_hour': c.get('copy_per_hour', 10),
+            'copies': c.get('copies') or os.path.join(A.root, 'agent', 'mail_copy', 'copies.jsonl'),
+            'translations': c.get('translations') or (os.path.join(b, 'translated', 'ledger.jsonl') if b else None)}
+
+
+def jsonl(path):
+    out = []
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    out.append(d)
+    except (OSError, TypeError):
+        pass
+    return out
+
+
+def running(root):
+    try:
+        with open(os.path.join(root, 'state'), encoding='utf-8') as fh:
+            return fh.read().startswith('running')
+    except OSError:
+        return False
+
+
+def unread_at(A, butler):
+    """The ids of the letters from this node the butler has not read yet -> a set, None when it cannot be asked."""
+    rc, text = A.host.req(butler, ['agent', 'mail', 'ls', '--new', '-a', '-j'])
+    if rc != 0:
+        return None
+    return {d.get('id') for d in map(json.loads, [x for x in text.split('\n') if x.startswith('{')]) if d.get('from') == A.root}
+
+
+def translated(A, c, orig, w):
+    """The characters translated for original letter orig on its sender w's account (the translator's ledger) -> a number or None."""
+    rows = [r for r in jsonl(c['translations']) if r.get('orig') == orig and r.get('ok') and r.get('from') == w]
+    return rows[-1].get('chars_out', 0) if rows else None
+
+
+def tr_used(A, w, per):
+    c = conf(A)
+    day = ts()[:10]
+    return sum(r.get('chars_out', 0) for r in jsonl(c['translations']) if r.get('ok') and (w is None or r.get('from') == w)
+               and (per != 'day' or str(r.get('at', '')).startswith(day)))
+
+
+def make(A, typ, kind, frm, doc, src, level='normal', **more):
+    """Queue an item that came by an old way: never refused; what breaks the standard is marked (fit false, untranslated
+    when it is the language), and it counts on its sender's account."""
+    std = A.std()
+    bad = sorted({r for r, _ in item.check(doc, typ, 'open' if typ == 'ask' else None, std)})
+    cost = item.cost(doc)
+    it = {'id': A.store.new_id(), 'type': typ, 'kind': kind, 'level': level, 'from': frm, 'origin': None, 'topic': None,
+          'by': ts(now() + std['notify_days'] * 86400) if typ == 'notify' else None, 'at': ts(), 'state': 'queued', 'doc': doc,
+          'cost': cost, 'notes': [n for n, _ in item.notes(doc, typ, kind, cost, std)], 'src': src}
+    if bad:
+        it.update(fit=False, rules=bad, untranslated='lang-zh' in bad)
+    it.update(more)
+    A.store.put(it)
+    A.store.ledger('in', id=it['id'], way=src['kind'], rules=bad or None, **dict(cost, **{'from': frm, 'type': typ, 'kind': kind,
+                                                                                         'level': level}))
+    A.count_in(it)
+    return it
+
+
+def letter_item(A, n, l, unscreened):
+    typ, kind = BY_STATUS.get(l.get('status'), ('notify', None))
+    doc = {'title': L.one_line(str(l.get('title') or ''), 200)}
+    if isinstance(l.get('text'), str) and l['text'].strip():
+        doc['text'] = l['text'].strip()
+    return make(A, typ, kind, l.get('from') or 'unknown', doc, {'kind': 'mail', 'n': n}, unscreened=unscreened or None)
+
+
+def mark_of(title, std):
+    """The mark a note's title starts with -> (what it means, the title without it); ('', title) when it has none."""
+    for m, what in sorted((std.get('note_marks') or {}).items(), key=lambda kv: -len(kv[0])):
+        if title.startswith(m):
+            return what, title[len(m):].strip()
+    return '', title
+
+
+def note(A, n, l, c):
+    """A note of the butler's (a letter from it, topic butler). Its "re" is the number of the copy it answers: a copy of
+    an ask (the verdict on that ask) or a copy of a letter (the note stands for that letter); neither: a plain note."""
+    std = A.std()
+    what, title = mark_of(str(l.get('title') or ''), std)
+    doc = {'title': title or '-', **({'text': l['text'].strip()} if isinstance(l.get('text'), str) and l['text'].strip() else {})}
+    re_ = l.get('re')
+    ask = next((x for x in A.store.all() if x.get('copy') == re_ and re_ is not None), None)
+    if ask is not None:
+        ask['hold'] = None
+        A.host.mail_seen(n)      # what it says is on the ask from here on; the letter is done
+        if ask.get('untranslated'):      # a spoken round in another language: the note is its translation
+            ask.update(doc=doc, untranslated=None, verdict=n, state='queued' if ask['state'] == 'shown' else ask['state'])
+        elif what == 'note' and ask['state'] in ('queued', 'shown'):
+            ask.update(state='proxied', proxy={'at': ts(), 'note': n, 'title': title, 'text': doc.get('text', '')}, reported=None)
+            A.store.ledger('proxied', id=ask['id'], **{'from': queue.who(ask)})
+        elif what in ('suspect', 'unsure'):
+            ask['marks'] = list(dict.fromkeys((ask.get('marks') or []) + [what]))
+        A.store.put(ask)
+        return 'verdict'
+    row = next((r for r in jsonl(c['copies']) if r.get('copy') == re_ and re_ is not None), None)
+    orig = row.get('orig') if row else None
+    if orig is not None:
+        A.store.state['held'].pop(str(orig), None)
+        for x in A.store.open_items():
+            if (x.get('src') or {}) == {'kind': 'mail', 'n': orig} and x['state'] == 'queued':
+                A.end(x, 'replaced')
+    frm = (row.get('from') if row else None) or l.get('from') or 'unknown'
+    typ, kind = ('ask', 'decide') if what == 'decide' else ('ask', 'open') if what == 'high' else ('notify', None) if what else \
+        BY_STATUS.get(l.get('status'), ('notify', None))
+    more = {'marks': [what]} if what in ('suspect', 'unsure') else {}
+    tr = translated(A, c, orig, frm) if orig is not None else None
+    it = make(A, typ, kind, frm, doc, {'kind': 'note', 'n': n, 'orig': orig}, 'high' if what == 'high' else 'normal', **more)
+    if tr is not None:
+        it.update(notes=it['notes'] + ['translated'], tr_chars=tr)
+        A.store.put(it)
+        A.store.add_totals(tr_chars=tr)
+    return 'note'
+
+
+def mail(A, stdin, out):
+    """forward mail: the new_mail event on stdin; every letter in it not handled yet is handled once."""
+    try:
+        ev = json.loads(stdin.read().decode('utf-8', 'replace') or '{}')
+    except ValueError:
+        raise L.UsageError('attention forward mail: stdin is not the new_mail event (JSON)')
+    c, done = conf(A), A.store.state['mail']
+    for e in list(ev.get('letters') or []) + list(ev.get('unread') or []):
+        n = e.get('n')
+        if not isinstance(n, int) or str(n) in done:
+            continue
+        l = A.host.mail_letter(n)
+        if l is None:
+            continue
+        if str(l.get('re')) in A.store.state['sent'] and l.get('status') in RECEIPT:
+            done[str(n)] = 'receipt'      # "got it" to a letter of ours: counted, not shown
+            A.host.mail_seen(n)
+            A.store.ledger('receipt', n=n, **{'from': l.get('from')})
+        elif c['butler'] and l.get('from') == c['butler'] and l.get('topic') == NOTE_TOPIC:
+            done[str(n)] = note(A, n, l, c)
+        elif c['butler'] and running(c['butler']) and l.get('from') != c['butler']:
+            done[str(n)] = 'held'
+            A.store.state['held'][str(n)] = ts()
+            A.store.ledger('held', n=n, **{'from': l.get('from')})
+        else:
+            done[str(n)] = letter_item(A, n, l, bool(c['butler']) and l.get('from') != c['butler'])['id']
+    A.store.save_state()
+    A.changed()
+    return 0
+
+
+def talk(A, stdin, out):
+    """forward talk: the parked event on stdin; the round becomes one ask, answered later by "attention answer"."""
+    try:
+        ev = json.loads(stdin.read().decode('utf-8', 'replace') or '{}')
+    except ValueError:
+        raise L.UsageError('attention forward talk: stdin is not the parked event (JSON)')
+    ids = [str(i) for i in ev.get('ids') or []]
+    key = '+'.join(ids)
+    if not ids or key in A.store.state['talk']:
+        return 0
+    rnd = A.host.talk_round(ids)
+    text = '\n'.join(str(r.get('text') or '') for r in rnd).strip() or '(nothing was said)'
+    first = text.split('\n')[0]
+    doc = {'title': first[:60], **({'text': text} if text != first[:60] else {})}
+    frm = next((r['from'] for r in rnd if isinstance(r.get('from'), str) and r['from'].startswith('/')), 'unknown')
+    it = make(A, 'ask', 'open', frm, doc, {'kind': 'talk', 'ids': ids})
+    A.store.state['talk'][key] = it['id']
+    A.store.save_state()
+    if it.get('untranslated'):      # not in the user's language: the butler gets a copy to translate, and it waits for that
+        A.copy_to_butler(it)
+    A.changed()
+    return 0
+
+
+def copy_to_butler(A, it, hold=True):
+    """An ask taken in is copied to the butler (a letter, topic attention-in) so it can mark it or answer a plain fact;
+    an urgent one does not wait for it. Not copied: no butler named, it is not running, or this asker had its share
+    of copies this hour."""
+    c = conf(A)
+    if not c['butler'] or not running(c['butler']):
+        return
+    w, t = queue.who(it), now()
+    log = [x for x in A.store.state['copies'] if x[0] > t - 3600]
+    if sum(1 for x in log if x[1] == w) >= c['per_hour']:
+        A.store.ledger('nocopy', id=it['id'], why='rate', **{'from': w})
+        return
+    d = it['doc']
+    body = '\n'.join([d.get('text', '')] + [f'{o["key"]} {o["text"]} -> {o["then"]}' for o in d.get('options') or ()]
+                     + ([f'recommend {d["recommend"]}: {d.get("why", "")}'] if d.get('recommend') else [])
+                     + [f'step: {s}' for s in d.get('steps') or ()]).strip()
+    n, why = A.host.mail_send(to=c['butler'], status='NEEDS-USER', title=f'{it["id"]} {it.get("kind")} {d.get("title", "")}',
+                              text=body, topic=COPY_TOPIC,
+                              extra={'orig': {'n': it['id'], 'from': w, 'status': 'NEEDS-USER', 'kind': it.get('kind'),
+                                              'level': it.get('level'), 'way': (it.get('src') or {}).get('kind', 'ask')}})
+    if n is None:
+        A.log(f'{it["id"]}: not copied to the butler ({L.one_line(why or "", 200)})')
+        return
+    A.store.state['copies'] = log + [[t, w]]
+    A.store.save_state()
+    it['copy'] = n
+    if hold and it.get('level') != 'high':
+        it['hold'] = ts(t + c['wait'])
+    A.store.put(it)
+
+
+def sweep(A):
+    """What time brings: letters and asks the butler did not look at in time come in marked unscreened; a letter whose
+    copy it read without writing a note stays out; a round answered with hu ends its item; a letter read in the mailbox
+    marks its item shown."""
+    c, t, unread = conf(A), now(), False
+    for n, at in list(A.store.state['held'].items()):
+        late = t - (parse_ts(at) or 0) >= c['wait']
+        if c['butler'] and running(c['butler']) and not late:
+            continue
+        unread = unread_at(A, c['butler']) if unread is False and c['butler'] and running(c['butler']) else unread
+        row = next((r for r in jsonl(c['copies']) if r.get('orig') == int(n)), None)
+        del A.store.state['held'][n]
+        l = A.host.mail_letter(int(n))
+        if unread not in (None, False) and row and row.get('copy') is not None and row['copy'] not in unread:
+            A.store.state['mail'][n] = 'screened'      # the butler read it and wrote nothing: not for the user
+            A.store.ledger('screened', n=int(n))
+        elif l is not None:
+            A.store.state['mail'][n] = letter_item(A, int(n), l, True)['id']
+    for it in A.store.open_items():
+        src = it.get('src') or {}
+        if it.get('hold') and (parse_ts(it['hold']) or 0) <= t:
+            unread = unread_at(A, c['butler']) if unread is False and c['butler'] and running(c['butler']) else unread
+            it.update(hold=None, unscreened=True if unread in (None, False) or it.get('copy') in unread else None)
+            A.store.put(it)
+        if (src.get('kind') == 'talk' and t - (parse_ts(it['at']) or t) > 10 and not set(src['ids']) & A.host.parked_ids()):
+            it.update(state='answered', answer={'at': ts(), 'text': None, 'via': 'hu'}, ended=ts())
+            A.store.put(it)
+            A.store.ledger('answer', id=it['id'], kind=it.get('kind'), via='hu')
+        if src.get('kind') == 'mail' and it['state'] == 'queued' and A.host.mail_read(src['n']):
+            it.update(state='shown', shown={'at': ts(), 'via': 'mailbox'})
+            A.store.put(it)
+    A.store.save_state()

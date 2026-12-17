@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+# mail_translate: the butler's tool program: translate one copied letter into Chinese through the translator (mailtranslate.py).
+"""usage: mail_translate <n>      (n: the number of a copy in the butler's own mailbox; AOS_AGENT_SELF = the butler)
+
+Asks the translator (a resident agent next to the butler, or the root in <butler>/translate.json) for a translation of
+that copy's title and text, checks it without a model, keeps it in <butler>/translated/<original's number>.md and books
+one line on the original's sender in <butler>/translated/ledger.jsonl. No model is asked when n is not a whole number,
+the letter is no copy of the user's node, its sender is not a running proc of this tree, it is Chinese already, or it
+was translated before (the kept one is printed).
+Exit 0: stdout line 1 says what was done, the translation follows. 1: not translated, line 1 says why. 2: bad use.
+"""
+import os
+import sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+import mailtranslate  # noqa: E402
+
+
+def main(argv):
+    if len(argv) != 1 or not argv[0].isdigit() or int(argv[0]) < 1:
+        print('mail_translate: error: ArgumentsBad give one whole number: the number of a copy in your mailbox; nothing done')
+        return 2
+    me = os.environ.get('AOS_AGENT_SELF', '')
+    if not me.startswith('/'):
+        print('mail_translate: error: SelfMissing AOS_AGENT_SELF is not set (an agent sets it when it runs its tools)')
+        return 2
+    rc, text = mailtranslate.run(os.path.normpath(me), int(argv[0]))
+    print(('mail_translate: error: NotTranslated not translated: ' if rc else '') + text.rstrip('\n'))
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

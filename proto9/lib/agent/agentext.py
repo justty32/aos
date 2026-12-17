@@ -18,7 +18,8 @@ from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ex
 # name -> the extensions that level knows.
 DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp', 'image'), 'eca': ('eca-a2a', 'claude'), 'wca': ()}
 DECLARED = ('eca', 'wca')        # subdomains that are there only while X's list names them (their own declaration)
-TOP = ('kernel',) + DECLARED     # what X ext can add and remove; agent is there anyway and cannot be removed
+PLUGS = ('attention',)           # X-level extensions a plug brings whole: its <name>_take_on, _take_off, _open, _serve
+TOP = ('kernel',) + DECLARED + PLUGS     # what X ext can add and remove; agent is there anyway and cannot be removed
 UNLISTED = '--a2a-unlisted'      # eca-llm's own flag (ours): eca-a2a is not carried at the eca level
 CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
 
@@ -71,6 +72,8 @@ class ExtMixin:
         top.on_rm['kernel'] = self.kernel_take_off         # outside the lock: putting its procs to sleep takes up to 5 s
         for n in DECLARED:
             top.on_add[n] = lambda n=n: self.dom_take_on(n)
+        for n in PLUGS:
+            top.on_add[n], top.on_rm[n] = getattr(self, n + '_take_on'), getattr(self, n + '_take_off')
         top.notes['eca'] = self.note_eca_off
         top.why_fixed['agent'] = 'it is this agent itself'
         self.extd = {'X': top}
@@ -172,8 +175,11 @@ class ExtMixin:
 
     def ext_serve(self):
         """X/ext/.sock, put with the other sockets of a running agent (taken away with them when it stops)."""
-        self.srvs.append(self.ext_plug()['X'].serve(self.proc, 'agent'))
+        d = getattr(self, 'extd', None) or self.ext_plug()      # not made again: an "X ext ..." on X/.sock may hold them already
+        self.srvs.append(d['X'].serve(self.proc, 'agent'))
         self.kernel_serve()
+        for n in PLUGS:
+            getattr(self, n + '_serve')()
 
     def ext_load(self):
         """After the source and save.json are in ("The list in the instance" in aos-spec/base/ext): each level takes on
@@ -197,7 +203,7 @@ class ExtMixin:
         if 'kernel' in want['X']:
             self.kernel_open()
         with self.cv:
-            self.extl['X'] = [n for n in want['X'] if n in DECLARED or (n == 'kernel' and self.kernel is not None)]
+            self.extl['X'] = [n for n in want['X'] if n in DECLARED + PLUGS or (n == 'kernel' and self.kernel is not None)]
             for lv in ['X'] + list(DOMS):
                 p, doc, tmp = self.extdocs[lv]
                 has = ['agent'] + self.extl['X'] if lv == 'X' else self.extl[lv]
@@ -210,6 +216,9 @@ class ExtMixin:
                 self.extdocs[lv] = (p, doc, tmp)
         if self.proc and self.ext_here('eca'):
             ecalib.eca_dir(self.proc)       # X/eca/.exec from the start ("Where eca's things are")
+        for n in PLUGS:
+            if self.proc and n in self.extl['X']:
+                getattr(self, n + '_open')()
         for w in ws:
             log('warning: ' + w)
             self.warn(w)

@@ -6,7 +6,7 @@
 
 agent 的領域名是 `agent`。一隻跑著的 agent 是一個 proc，收 `X agent …` 的請求：`say`、`ask`、`listen`、`chat` 交話與拿回答，`ctl`、`status` 控制與看狀態，`history`、`system` 看與改對話，`llm`、`tools` 設模型與工具。被 kernel 再起時接著本體裡的東西。
 
-支線有 hook 與事件、擱著、發話者、用量、llm 的上限、ext、原始碼。agent 本身是純文字的：收圖是擴充 image，帶了才收。agent 自己的擴充與 timer、mail 是子領域，各是一份規範；eca（讓 CLI 畫面當 llm）、wca（讓網頁對話當 llm）也是。
+支線有 hook 與事件、擱著、發話者、用量、llm 的上限、ext、原始碼。agent 本身是純文字的：收圖是擴充 image，帶了才收。agent 自己的擴充與 timer、mail 是子領域，各是一份規範；eca（讓 CLI 畫面當 llm）、wca（讓網頁對話當 llm）、attention（在使用者前面排的一條隊）也是。
 
 做 agent 的人，與要跟 agent 說話、改它設定的人要讀。
 

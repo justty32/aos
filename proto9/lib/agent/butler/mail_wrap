@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+# mail_wrap: a filter that puts the fixed "confirm dangerous actions" lines around a letter's text (butlerwrap.py).
+"""usage: mail_wrap [--title-line] [--confirm <file>] < text > wrapped text
+
+--title-line   the first line of stdin is the letter's title: it stays first, the lines go around the rest
+               (as `agent mail send` reads stdin when no title is given in argv)
+--confirm      another confirm file than the confirm.txt next to this program (head, a line "---", tail)
+Exit 0 wrapped; 1 the confirm file cannot be used (stdout: one English line, nothing else); 2 bad use.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import butlerwrap  # noqa: E402
+
+
+def main(argv):
+    title, path = False, None
+    while argv:
+        if argv[0] == '--title-line':
+            title, argv = True, argv[1:]
+        elif argv[0] == '--confirm' and len(argv) >= 2:
+            path, argv = argv[1], argv[2:]
+        else:
+            print('usage: mail_wrap [--title-line] [--confirm <file>] < text')
+            return 2
+    text = sys.stdin.buffer.read().decode('utf-8', 'replace')
+    try:
+        sys.stdout.write(butlerwrap.wrap(text, title, path))
+    except (OSError, ValueError) as e:
+        print(f'error: mail_wrap: {e}')
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

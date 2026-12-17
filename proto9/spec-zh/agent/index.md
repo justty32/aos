@@ -29,6 +29,7 @@
 | 子領域 | [mail/](mail/readme.md) | mail：把一封信放進另一隻 agent 的信箱 |
 | 子領域 | [eca/](eca/readme.md) | eca：一隻有畫面的 agent，把畫面裡的 CLI 當 llm 用 |
 | 子領域 | [wca/](wca/readme.md) | wca：一隻腦在網頁聊天頁面上的 agent，把 webchat proc 上的一段對話當 llm 用 |
+| 子領域 | [attention/](attention/readme.md) | attention：在使用者前面排一條隊，agent 要使用者看的、要回的都進這條隊；由使用者坐在後面的那個節點帶 |
 | 實作 | [impl.md](impl.md) | 規範不要求：標準的 agent 預設的時間上限（問模型一次、`ask`）、status 第一行之後、叫工具（上限、stderr、認得的 schema 關鍵字）、為被切斷而存、丟掉繼承來的環境變數 |
 
 會跑的：沒有。實作在夾外，是 `proto9/lib/agent` 的 agent。

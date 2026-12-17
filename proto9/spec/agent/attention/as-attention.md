@@ -1,0 +1,64 @@
+This file is the "as-attention" branch of the attention spec: which node carries attention, where its things are, how letters and spoken rounds are passed on to it, how other agents find the user node, the two tools, and stop and start.
+
+# attention: as-attention
+
+← [attention](readme.md)
+
+`ext`, the list, "Remove now: rm", "The list is a record": see aos-spec/base/ext. "What X's level can add and remove": see aos-spec/agent. Notify hooks, `new_mail`, `parked`: see aos-spec/agent (hook) and aos-spec/agent/mail. Parking: see aos-spec/agent (park). Tools: see aos-spec/agent. The calls: see [main.md](main.md) and [main-user.md](main-user.md). Below, X is the endpoint of the agent that carries attention.
+
+## Which node carries it
+
+attention is carried at level X: `X ext add attention`, `X ext rm attention`, or named in the source folder's top-level list. It is meant for the one node the user sits behind, whose llm is the user (a human agent). Nobody checks that: an agent with a model as its llm may carry it, and then queues what is meant for whoever reads its queue.
+
+One-shot agents cannot carry it (they have no endpoint).
+
+## Where its things are
+
+- Requests: at X, words starting with `attention`; and at `X/attention/.sock`, the same calls without that first word. Both exist only while it is carried.
+- `X/attention/`: its own folder: the items, the ledger, the node's own standard and limit table when it has them (see the branch standard). The folder stays when attention is taken off and is read again when it is put back.
+- `X/user-state.json` is the node's, not attention's (see "user-state" in main-user).
+
+## Letters are passed on
+
+While attention is carried, a notify hook `mail_to_user` is on `new_mail`. Every letter that arrives in X's mailbox becomes one item, so a letter does not get around the queue:
+
+| The letter's status | Becomes |
+|---|---|
+| `NEEDS-USER`, `BLOCKED` | an ask, kind `open` |
+| `REQUEST` | an ask, kind `do` |
+| anything else | a note |
+
+- The letter itself is not changed, moved or marked read. The item names its number, so the user can read the original in the mailbox.
+- A letter is never rejected: the sender did not call attention and cannot be answered with exit 2. What breaks the standard is marked on the item instead. A letter not in the user's language is shown as one line (who, which letter), never as its text.
+- The item counts on the sender's account like one sent with `ask`.
+- Answering the item replies to the letter and marks it read (see "How an answer travels" in main-user).
+- Letters already in the mailbox when attention is put on stay as they are: only letters arriving after that are passed on.
+
+## Spoken rounds are passed on
+
+While attention is carried, a notify hook `talk_to_user` is on `parked`. When somebody speaks to the user node directly (`X agent ask`) and the round is parked waiting for the human, the round becomes one ask of kind `open`, from the speaker. Answering the item answers the round and releases it; dropping the item cancels the round. Nothing is blocked: the speaker's call goes through as before.
+
+A round answered the old way (written on the human's desk directly) ends its item as answered.
+
+## When it is taken off
+
+`X ext rm attention` removes the two hooks and `X/attention/.sock`, and ends every waiting `listen`. From then on `X attention ...` exits 2 with `unknown call`, letters arrive in the mailbox as before attention existed, and spoken rounds park as before. Nothing in `X/attention/` is deleted; `ext add` brings the queue back as it was.
+
+## Finding the user node
+
+Other agents reach the user node through the env name `AOS_USER_KERNEL`: the root of the whole user node, not of the extension. The call is written `aos req "$AOS_USER_KERNEL" attention ask --from "$AOS_AGENT_SELF" ...`, never a fixed path.
+
+- The name is given to an agent when it is started (`kernel exec --env AOS_USER_KERNEL=...`), as `AOS_LLM_KERNEL` is.
+- An agent started without it finds the node where the handbook of its tree says it is.
+
+## Tools
+
+Agents with no shell use two tools, `user_ask` and `user_notify`. Their arguments are the flags of `ask` and `notify` (`kind`, `level`, `by`, `topic`, `replace`), `item` (the item), and `check` (judge only). The tool finds the user node by `AOS_USER_KERNEL`, and without it by the nearest `kernel/procs/user` above the agent; `--from` is always the agent itself.
+
+A tool prints what the call printed. Taken (exit 3 of `ask`) is a success of the tool; every other non-zero exit is its failure, with the same lines.
+
+## Stop and start
+
+Everything attention knows is in `X/attention/` and is written when it changes. After the node stops and starts, by itself or with the whole tree, the queue, the ids, what was shown and by which way, and the ledger are as they were; no item appears twice. A `listen` cut off by the stop is made again by its caller.
+
+While the node is stopped, `X attention ...` answers as any stopped proc does (aos-spec/base/req), and letters wait in the mail door as usual; they are passed on when it starts.

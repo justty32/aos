@@ -18,6 +18,6 @@
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：全部已裁；港口第一版施工了（規範 spec/other/peer、程式 tool/peer，暫存樹驗過）；開 aos-hub、定時 push、上活樹要他一句 |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
-| [user-butler-1217](user-butler-1217/README.md) | 使用者要 user 變成 kernel、底下掛一隻執事篩信；七題、翻譯七題、翻譯員三題都裁了（常駐 eca、sonnet、auto compact 用預設）；只是計畫 |
-| [user-attention-1217](user-attention-1217/README.md) | 在 user 節點加擴充 attention 管誰能找你；十六題、語言五題、「經過執事」六題與代回後 listen 回 proxied 都裁了，沒有待裁；只是計畫 |
+| [user-butler-1217](user-butler-1217/README.md) | user 當 kernel、底下一隻執事：全裁；程式那半施工了（mail_copy、wrap、translate，eca-butler、eca-translator），真 CLI 未驗；下班前出港只規劃（19） |
+| [user-attention-1217](user-attention-1217/README.md) | 使用者注意力當 kernel 擴充 attention：全裁；第一版施工了（attention、user-state、me，暫存樹驗過），上活樹要他一句 |
 | [win-root-1217](win-root-1217/README.md) | Windows 的根：全部已答——一隻他每天自己開關的 kernel（C:/code/aos/run/root），三個信箱與登記一起刪、不接港口；PowerShell 的字他自己弄；待做 |

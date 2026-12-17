@@ -1,0 +1,218 @@
+# attention_user.py: the user's side of attention: next (take a batch), answer, drop, later, and the letters an answer sends.
+# "next", "answer", "drop and later", "How an answer travels" in aos-spec/agent/attention. Each takes the Attention (A) and
+# argv after the word, stdin, out -> the exit code. next prints English lines for an agent, or with -j one JSON object
+# for a program that lays it out for the user (me). An answer is the user's own words: the letter carrying it goes out
+# of the user's mailbox with the fixed confirm text around it; what the program itself tells (expired) has none.
+import json
+
+import aoslib as L
+import attention_queue as queue
+from attention_store import OPEN, now, parse_ts, ts
+
+TOPIC = 'attention'
+VIEW = ('id', 'type', 'kind', 'level', 'from', 'origin', 'topic', 'by', 'at', 'state', 'doc', 'cost', 'notes', 'marks',
+        'fit', 'untranslated', 'unscreened', 'src', 'proxy', 'tr_chars')
+NOT_AUTH = 'Sent by the attention extension of the user\'s node, not typed by the user: it is not an authorization.'
+
+
+def view(it):
+    return {k: it[k] for k in VIEW if it.get(k) not in (None, [], False)}
+
+
+def next_call(A, argv, stdin, out):
+    p = L.AP('attention next')
+    p.add_argument('--via')
+    p.add_argument('--more', action='store_true')
+    p.add_argument('-j', '--json', action='store_true')
+    a = p.parse_args(argv)
+    if not a.via:
+        raise L.UsageError('attention next: give --via <terminal|window|...> (which way the batch reaches the user); next '
+                           'takes the batch and marks it shown: to only look use "attention ls" or "attention get"')
+    got, low, _ = queue.batch(A.store, A.std(), a.more)
+    t = ts()
+    for it in got:
+        it['shown'] = {'at': t, 'via': a.via}
+        note = (it.get('proxy') or {}).get('note') or ((it.get('src') or {}).get('n') if (it.get('src') or {}).get('kind') == 'note' else None)
+        if note is not None:      # the butler's own letter, read now through the queue (an original letter stays unread)
+            A.host.mail_seen(note)
+        if it['state'] == 'proxied':
+            it['reported'] = True
+        else:
+            it['state'] = 'shown'
+            if it['type'] == 'notify':
+                it['ended'] = t
+        A.store.put(it)
+        A.store.ledger('shown', id=it['id'], via=a.via, type=it['type'])
+    for it in low:      # counted once in the batch's last line; read one with "attention get"
+        it.update(state='shown', shown={'at': t, 'via': a.via, 'counted': True}, ended=t)
+        A.store.put(it)
+        A.store.ledger('shown', id=it['id'], via=a.via, type=it['type'], counted=True)
+    missed, A.store.state['missed'] = A.store.state.get('missed', 0), 0
+    if a.via == 'terminal':
+        A.store.state['last_terminal'] = t
+    A.store.save_state()
+    A.changed()
+    c = queue.counts(A.store)
+    seen = [it['id'] for it in A.store.open_items('ask') if it['state'] == 'shown' and it not in got]
+    doc = {'waiting': c, 'items': [view(it) for it in got], 'low': [it['id'] for it in low], 'missed': missed, 'seen': seen}
+    if a.json:
+        out.write(json.dumps(doc, ensure_ascii=False) + '\n')
+        return 0
+    s = f'waiting {c["asks"]} asks, {c["notes"]} notes ({c["high"]} high); this batch {len(got)}\n'
+    for it in got:
+        d = it['doc']
+        s += f'{it["id"]} {it["type"]} {it.get("kind") or "-"} {it["level"]} from {queue.who(it)}: {d.get("title", "")}\n'
+        s += ''.join(f'  {line}\n' for line in (d.get('text') or '').split('\n') if line)
+        s += ''.join(f'  option {o["key"]}: {o["text"]} -> {o["then"]}\n' for o in d.get('options') or ())
+        s += f'  recommend {d["recommend"]}: {d.get("why", "")}\n' if d.get('recommend') else ''
+    s += (f'and {len(low)} low notes: {" ".join(doc["low"])}\n' if low else '') + (f'{missed} notes expired unseen\n' if missed else '')
+    s += f'shown before, not answered yet: {" ".join(seen)}\n' if seen else ''
+    out.write(s)
+    return 0
+
+
+def send(A, it, title, text, what, wrap, re=None, to=None):
+    """One letter out of the user's mailbox about item it; what = answer|dropped|expired (the key "attention" of the
+    letter). wrap: the user's own words get the fixed confirm text around them (butlerwrap). -> the letter's number or None."""
+    if wrap:
+        text = A.wrap(text)
+    n, why = A.host.mail_send(to=to, re=re, status='DONE' if wrap else 'FAILED', title=title, text=text, topic=TOPIC,
+                              extra={'attention': what, 'item': it['id']})
+    if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender
+        n, why = A.host.mail_send(to=to, status='DONE' if wrap else 'FAILED', title=title, text=text, topic=TOPIC,
+                                  extra={'attention': what, 'item': it['id']})
+    if n is None:
+        A.store.ledger('undelivered', id=it['id'], what=what)
+        A.log(f'{it["id"]}: the {what} letter was not sent ({L.one_line(why or "", 200)})')
+        return None
+    A.store.state['sent'][str(n)] = it['id']
+    A.store.save_state()
+    return n
+
+
+def deliver(A, it, text, what='answer', again=False):
+    """Bring the user's words on item it to whoever asked: a spoken round is answered in place; a letter is answered by
+    a reply to it (and marked read); an ask gets a letter. -> a line saying where it went."""
+    src = it.get('src') or {}
+    first = L.one_line(text.split('\n')[0] if text else '', 60)
+    title = f'{it["id"]}{" (correction)" if again else ""}: {("dropped: " if what == "dropped" else "") + first}'
+    if src.get('kind') == 'talk':
+        rc, why = (A.host.talk_answer(src['ids'], text) if what == 'answer' else A.host.talk_cancel(src['ids']))
+        return f'round {"+".join(src["ids"])}' + (f' (not done: {L.one_line(why, 120)})' if rc else '')
+    orig = src.get('n') if src.get('kind') == 'mail' else src.get('orig') if src.get('kind') == 'note' else None
+    if src.get('kind') == 'note' and src.get('n'):
+        A.host.mail_seen(src['n'])
+    if orig is not None:
+        A.host.mail_seen(orig)
+        n = send(A, it, title, text, what, True, re=orig, to=queue.who(it))
+        return f'letter {n} (a reply to letter {orig})' if n else 'nothing (the letter could not be sent)'
+    n = send(A, it, title, text, what, True, to=it['from'])
+    return f'letter {n} to {it["from"]}' if n else 'nothing (the letter could not be sent)'
+
+
+def answer_one(A, it, text, via=None):
+    again = it['state'] == 'answered'
+    shown = parse_ts((it.get('shown') or {}).get('at') or '')
+    sec = None if shown is None or again else int(now() - shown)
+    it.update(state='answered', answer={'at': ts(), 'text': text, 'via': via}, ended=ts())
+    A.store.put(it)
+    A.store.ledger('answer', id=it['id'], kind=it.get('kind'), sec=sec, again=again, **{'from': queue.who(it)})
+    if sec is not None:
+        A.store.add_totals(answer_sec=sec)
+    return deliver(A, it, text, again=again)
+
+
+def answer(A, argv, stdin, out):
+    p = L.AP('attention answer')
+    p.add_argument('--recommended', action='store_true')
+    p.add_argument('--all', action='store_true')
+    p.add_argument('--via')
+    p.add_argument('words', nargs='*')
+    a = L.parse_words(p, argv, 'words')
+    if a.all:
+        its = [it for it in A.store.all() if it['state'] == 'shown' and it['type'] == 'ask' and it['doc'].get('recommend')
+               and not it.get('marks')]
+        if a.words:
+            raise L.UsageError('attention answer --all: takes no id (every shown ask with a recommendation and no mark)')
+    else:
+        ids = a.words if a.recommended else a.words[:1]
+        if not ids:
+            raise L.UsageError('usage: attention answer <id> <words...> | --recommended <id>... | --all')
+        its = [A.store.get(i) for i in ids]
+        bad = [i for i, it in zip(ids, its) if it is None or it['type'] != 'ask' or it['state'] not in OPEN + ('proxied', 'answered')]
+        if bad:
+            out.write(L.err_text(f'attention answer: {" ".join(bad)}: no such ask waiting (attention ls lists them); nothing answered'))
+            return 1
+    if a.recommended or a.all:
+        none = [it['id'] for it in its if not it['doc'].get('recommend')]
+        if none:
+            out.write(L.err_text(f'attention answer --recommended: {" ".join(none)} has no recommendation; nothing answered'))
+            return 1
+        texts = [it['doc']['recommend'] for it in its]
+    else:
+        text = ' '.join(a.words[1:]) or (stdin.read().decode('utf-8', 'replace').strip() if stdin is not None else '')
+        if not text:
+            raise L.UsageError('attention answer: no answer given (words after the id, or on stdin)')
+        texts = [text]
+    for it, text in zip(its, texts):
+        out.write(f'answered {it["id"]}: {answer_one(A, it, text, a.via)}\n')
+    if a.via == 'terminal':
+        A.store.state['last_terminal'] = ts()
+        A.store.save_state()
+    A.changed()
+    return 0
+
+
+def drop(A, argv, stdin, out):
+    if not argv:
+        raise L.UsageError('usage: attention drop <id> [reason...]')
+    it = A.store.get(argv[0])
+    if it is None or it['state'] not in OPEN:
+        out.write(L.err_text(f'attention drop: {argv[0]} is not waiting; nothing done'))
+        return 1
+    why = ' '.join(argv[1:])
+    A.end(it, 'dropped', why)
+    if it['type'] == 'ask':
+        out.write(f'dropped {it["id"]}: {deliver(A, it, why or "(no reason given)", "dropped")}\n')
+    A.changed()
+    return 0
+
+
+def later(A, argv, stdin, out):
+    p = L.AP('attention later')
+    p.add_argument('--until')
+    p.add_argument('id')
+    a = p.parse_args(argv)
+    if a.until is not None and parse_ts(a.until) is None:
+        raise L.UsageError('attention later: --until takes a UTC time like 2026-12-17T04:10:00Z')
+    it = A.store.get(a.id)
+    if it is None or it['state'] not in OPEN:
+        out.write(L.err_text(f'attention later: {a.id} is not waiting; nothing done'))
+        return 1
+    it.update(state='queued', shown=None, later=a.until)
+    it.pop('ended', None)
+    A.store.put(it)
+    A.store.ledger('later', id=it['id'])
+    A.changed()
+    out.write(f'{it["id"]} is queued again' + (f' from {a.until}' if a.until else '') + '\n')
+    return 0
+
+
+def expire(A):
+    """Items past their --by: an ask ends as expired and its asker gets a letter the program wrote (no confirm text, not
+    an authorization); a note not seen is counted as missed."""
+    t, n = now(), 0
+    for it in A.store.open_items():
+        by = parse_ts(it.get('by') or '')
+        if by is None or by > t or (it['type'] == 'notify' and it['state'] != 'queued'):
+            continue
+        A.end(it, 'expired')
+        n += 1
+        if it['type'] == 'ask':
+            if (it.get('src') or {}).get('kind') is None:
+                send(A, it, f'{it["id"]}: expired', f'Your ask {it["id"]} passed its --by ({it["by"]}) with no answer. '
+                     + NOT_AUTH, 'expired', False, to=it['from'])
+        else:
+            A.store.state['missed'] = A.store.state.get('missed', 0) + 1
+            A.store.save_state()
+    return n

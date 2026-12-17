@@ -1,0 +1,18 @@
+{
+ "name": "mail_translate",
+ "description": "Translate one copied letter in your mailbox into Traditional Chinese (by the translator). Give only the copy's number; prints the translation, or one line saying why there is none.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "n": {
+    "type": "integer",
+    "minimum": 1,
+    "description": "number of the copy in your mailbox (still there: not read away)"
+   }
+  },
+  "required": [
+   "n"
+  ],
+  "additionalProperties": false
+ }
+}

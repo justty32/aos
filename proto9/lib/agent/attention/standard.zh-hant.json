@@ -1,0 +1,29 @@
+{
+ "lang": {"need": "zh", "share": 0.6},
+ "marks": {"decide": "[裁]", "review": "[看]", "do": "[做]", "open": "[問]", "high": "[急]", "note": "[報備]",
+           "suspect": "[可疑]", "unsure": "[不確定]", "untranslated": "[未譯]", "translated": "〔譯〕",
+           "unscreened": "[沒篩過]", "unfit": "[不合規格]", "proxied": "[報備] 已代回"},
+ "note_marks": {"[裁]": "decide", "[急]": "high", "[報備]": "note", "[可疑]": "suspect", "[不確定]": "unsure"},
+ "words": {
+  "head": "等你回的共 {asks} 題（急 {high}）。這一批 {basks} 題、{bnotes} 則通知：",
+  "empty": "現在沒有東西在等你。",
+  "low": "另有 {n} 則報備沒列出來：{ids}（看一則：me ls <號碼>）",
+  "seen": "看過還沒回的 {n} 題：{ids}（再看一次：me ls <號碼>）",
+  "missed": "這幾天你錯過 {n} 則通知（已過期）。",
+  "recommend": "（推薦：{why}）",
+  "detail": "細節：{path}（{size}）",
+  "step": "第 {n} 步：{text}",
+  "untranslated": "{mark} 不是中文的信 ← {who}　原信 #{n}",
+  "untranslated_talk": "{mark} 不是中文的當面問 ← {who}　那一輪：{n}",
+  "original": "原信 #{n}",
+  "how": "回：me answer {id} <你的話>",
+  "how_rec": "照推薦回：me answer --recommended {id}",
+  "answered": "已回 {id}。",
+  "dropped": "{id} 不用問了。",
+  "later": "{id} 放回隊伍了。",
+  "afk": "記下了：你離開了（afk）。{note}",
+  "back": "記下了：你回來了（back）。{note}",
+  "line": "待你 {asks}（急 {high}）",
+  "no_attention": "這個節點沒帶 attention；下面是執事篩過、你還沒看的條子："
+ }
+}
