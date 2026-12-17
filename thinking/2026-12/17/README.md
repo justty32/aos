@@ -12,7 +12,7 @@
 | [newcomer-user-1217](newcomer-user-1217/README.md) | 新人與使用者相關：甲小實驗三條路做完（信 4 行、當面問 2 行、Desktop 一句話 15 秒但 pump 壞了卡住），結果在 11；包裝 me 已加進 zshrc；pump 交 comp-wsl 修 |
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：規劃定案並施工——wf/tools 五支（hand-in、tree-check、repo-check、push-main、scratch-sweep）加 aos-clean，在暫存樹與假遠端驗過；活樹的 chores agent 與鐘待窗口上 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化：印的時候換成掛載路徑（AOS_MNT_NORMAL、aos-boot --mnt），mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aos_mnt.py；已裁（照推薦）、待施工，排在 exec-real 之後 |
-| [template-portable-1217](template-portable-1217/README.md) | 快速建樹的藍圖（blueprint）與 portable、updatable：全部已裁、名字全定（aos-blueprint、proto9/blueprints/、examples/、aos_blueprint*.py、blueprint()） |
+| [template-portable-1217](template-portable-1217/README.md) | 快速建樹的藍圖（blueprint）與 portable、updatable：全部已裁；程式在 proto9/tool/blueprint/（aos-blueprint、aos_blueprint*.py），藍圖範例在 proto9/blueprints/example/ |
 | [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 preset：全裁（確定性先放著）；llm-proxy 一節點是 agent 又是 L、alt 拿掉、名單放它自己的 repo、不墊；帶 llm 待補 as-llm 與程式 |
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 八題已裁（獨立指令、busy 退 1 加 --lazy、沒掛退 0、空夾留著、shutdown 不卸、mntinfo.py、規範不補），補施工步驟 |
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：全部已裁（港口有貨才通知、模型可用 hold／go 延後或放行整班船）；待施工 |
