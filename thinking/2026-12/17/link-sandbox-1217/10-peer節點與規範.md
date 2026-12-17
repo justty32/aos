@@ -51,7 +51,7 @@
 
 ## 多久出港一次
 
-- **預設半小時**，定時器叫 `peer-clock`（都是他定的），用 agent 本來就有的：`X agent timer add --name peer-clock --every 30m -t 600 -- $AOS_HOME/bin/aos exec <節點>/peer sync`；目標也可以直接寫那個有 `.exec` 的夾，`-- <節點>/peer sync`（`base/req/later.md`），兩種都行。定時器本身不叫醒模型，它跑的是程式；有要寄出去的信時，程式在開船前 2 分鐘跟模型說一聲，到點照開（已裁，[11](11-節點是eca.md)）；延後與暫停的指令在 [14](14-四小題的裁決.md)。等多久是設定檔裡的數字，可調，`-t` 給 600。
+- **預設半小時**，定時器叫 `peer-clock`（都是他定的），用 agent 本來就有的：`X agent timer add --name peer-clock --every 30m -t 600 -- $AOS_HOME/bin/aos exec <節點>/peer sync`；目標也可以直接寫那個有 `.exec` 的夾，`-- <節點>/peer sync`（`base/req/later.md`），兩種都行。定時器本身不叫醒模型，它跑的是程式；有要寄出去的信時，程式在開船前 2 分鐘跟模型說一聲，到點照開（已裁，[11](11-節點是eca.md)）；`hold`、`go` 在 [14](14-四小題的裁決.md)。等多久是設定檔裡的數字，可調，`-t` 給 600。
 - **調整**（他說可調）：定時器 `rm` 掉、用新的間隔再 `add`。
 - **臨時要快**：誰都可以跑上表第一行，當場出港一次。
 - 停著或睡著的節點，定時器不跑；起來後補跑一次（`--missed once`）。別隻手動叫的不受影響。
@@ -99,7 +99,7 @@
 | 檔 | 內容 |
 |---|---|
 | `readme.md` | 是什麼、為什麼、目錄 |
-| `main.md` | 節點與 `root/`；小夾是什麼、誰擺誰拿；位址怎麼對（09 的表）；`peer/.exec` 的 `sync`、`ls`、`status`；授權那幾句（11） |
+| `main.md` | 節點與 `root/`；小夾是什麼、誰擺誰拿；位址怎麼對（09 的表）；`peer/.exec` 的 `sync`、`ls`、`status`、`hold`、`go`；授權那幾句（11） |
 | `wire.md` | repo 裡的擺法、一包的格式、清單檔、版本、卸完才刪 |
 | `main-detail.md` | 失敗的表、返回碼、換不出位址的情形 |
 | `impl.md` | 我們的選擇：git、半小時、clone 放哪、怎麼換這台的位址 |
