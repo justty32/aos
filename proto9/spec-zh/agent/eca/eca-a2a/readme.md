@@ -22,4 +22,4 @@ eca-a2a 只當 eca 的擴充存在。帶了它的 eca，畫面開著時不直接
 | 支線 | [events.md](events.md) | 事件檔：`X/eca/a2a/events.jsonl` 的三種行與上限 |
 | 實作 | [impl.md](impl.md) | 規範不要求：哪些 CLI 有收件口、投給 Claude Code 的話怎麼包、「投到了」的 T 預設多久、開關怎麼關 |
 
-會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 `ecaa2a.py`、`eca-a2a-hook`。
+會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca/eca-a2a` 的 `ecaa2a.py`、`eca-a2a-hook`。

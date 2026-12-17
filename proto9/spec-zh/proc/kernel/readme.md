@@ -32,4 +32,4 @@ aos規範/proc 把一隻 proc 怎麼起、怎麼收掉、停了怎麼再起，�
 
 六條支線的細項都在各自的檔尾。
 
-會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 kernel。
+會跑的：沒有。實作在夾外，是 `proto9/lib/proc/kernel` 的 kernel。

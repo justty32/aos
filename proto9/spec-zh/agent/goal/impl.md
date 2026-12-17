@@ -8,5 +8,5 @@
 
 ## goal set
 
-- `done` 上的 hook 是 `$AOS_HOME/lib/agent-1207/builtin/goal_remind`，名字 `goal_remind`。
-- 工具是 `$AOS_HOME/lib/agent-1207/builtin/goal_done`，名字 `goal_done`。
+- `done` 上的 hook 是 `$AOS_HOME/lib/agent/goal/goal_remind`，名字 `goal_remind`。
+- 工具是 `$AOS_HOME/lib/agent/goal/goal_done`，名字 `goal_done`。

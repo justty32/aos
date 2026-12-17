@@ -31,4 +31,4 @@
 | 子領域 | [wca/](wca/readme.md) | wca：一隻腦在網頁聊天頁面上的 agent，把 webchat proc 上的一段對話當 llm 用 |
 | 實作 | [impl.md](impl.md) | 規範不要求：標準的 agent 預設的時間上限（問模型一次、`ask`）、status 第一行之後、叫工具（上限、stderr、認得的 schema 關鍵字）、為被切斷而存、丟掉繼承來的環境變數 |
 
-會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 agent。
+會跑的：沒有。實作在夾外，是 `proto9/lib/agent` 的 agent。

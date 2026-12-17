@@ -24,4 +24,4 @@ webchat proc 包著一個網頁聊天頁面：在瀏覽器裡登入好、人平�
 | 支線 | [optional.md](optional.md) | 每隻 webchat proc 都有的與可有可無的；`features`、`models`、`reload-page`、自己加的子指令 |
 | 支線 | [hook.md](hook.md) | hook：`before_send`、被擋下的返回碼 5、hook 叫不起來時 |
 
-會跑的：沒有。實作在夾外：`proto9/experiments/agent-1207` 的 webchat proc（`webchat`）。
+會跑的：沒有。實作在夾外：`proto9/lib/webchat` 的 webchat proc（`webchat`）。

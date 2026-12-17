@@ -333,16 +333,16 @@ end
 
 -- ---------- agent source folders ----------
 
--- aos.runtime{ runtime = ... }: the folder of the agent program (agent-src, fake-llm...): runtime if given
--- (absolute), else $AOS_HOME/lib/agent-1207; else an error
+-- aos.runtime{ runtime = ... }: the folder of the agent program (agent-src): runtime if given
+-- (absolute), else $AOS_HOME/lib/agent; else an error
 function M.runtime(t)
   local r = t and t.runtime
   if r == nil then
     local h = os.getenv("AOS_HOME")
     if h == nil or h == "" then
-      fail("aos.agent: no runtime: give runtime = \"<AOS_HOME>/lib/agent-1207\" (the folder holding agent-src) or set AOS_HOME")
+      fail("aos.agent: no runtime: give runtime = \"<AOS_HOME>/lib/agent\" (the folder holding agent-src) or set AOS_HOME")
     end
-    r = h:gsub("/+$", "") .. "/lib/agent-1207"
+    r = h:gsub("/+$", "") .. "/lib/agent"
   end
   if type(r) ~= "string" or r:sub(1, 1) ~= "/" then fail("aos.agent: runtime must be an absolute path, not " .. tostring(r)) end
   if has_ctl(r) then fail("aos.agent: runtime has a control character") end

@@ -31,4 +31,4 @@ This file lists the contents of the agent spec folder.
 | Subdomain | [wca/](wca/readme.md) | wca: an agent whose brain is on a web chat page, using one conversation on a webchat proc as its llm |
 | Implementation | [impl.md](impl.md) | Not required by the spec: the standard agent's default time limits (one model call, `ask`), the lines after the first in status, calling a tool (its limit, stderr, the schema keywords), saving for being cut off, inherited env dropped |
 
-Runnable files: none. The implementation is outside this folder: the agent in `proto9/experiments/agent-1207`.
+Runnable files: none. The implementation is outside this folder: the agent in `proto9/lib/agent`.

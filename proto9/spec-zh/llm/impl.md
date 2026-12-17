@@ -6,7 +6,7 @@
 
 這個檔裡的規範都不要求：別的實作可以出別的 llm、取別的名字、收別的旗標。
 
-「argv：用哪個模型」「stdin 可以多帶別的鍵」見主線；「回的圖是 llm 寫的檔」「要畫沒畫成」見支線 image-gen。程式都在 `$AOS_HOME/lib/agent-1207/`。
+「argv：用哪個模型」「stdin 可以多帶別的鍵」見主線；「回的圖是 llm 寫的檔」「要畫沒畫成」見支線 image-gen。程式都在 `$AOS_HOME/lib/llm/`。
 
 ## 直接對接上游的三支
 
@@ -14,9 +14,9 @@
 
 | 程式 | 哪一層 | 用的端點 |
 |---|---|---|
-| `llm/openai-text` | 純文字 | chat completions |
-| `llm/openai-image` | 給圖 | chat completions |
-| `llm/openai-image-gen` | 生圖，也收圖 | Responses，每次都帶它的生圖工具 |
+| `openai-text` | 純文字 | chat completions |
+| `openai-image` | 給圖 | chat completions |
+| `openai-image-gen` | 生圖，也收圖 | Responses，每次都帶它的生圖工具 |
 
 - `openai-text` 裡沒有讀圖、轉圖的程式：history 有圖就照主線「stdin 可以多帶別的鍵」回 2。
 - 只有 chat completions 端點的服務接得了前兩支，接不了生圖那支。

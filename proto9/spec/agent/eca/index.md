@@ -18,4 +18,4 @@ This file lists the contents of the eca spec folder.
 | Subdomain | [claude/](claude/readme.md) | The claude extension: when the CLI is Claude Code, which duties its own features take over and how aos stays in charge |
 | Implementation | [impl.md](impl.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session (name, keys, env), closing it and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen |
 
-Runnable files: none. The implementation is outside this folder: the eca in `proto9/experiments/agent-1207` (eca-llm and others).
+Runnable files: none. The implementation is outside this folder: the eca in `proto9/lib/agent/eca` (eca-llm and others).

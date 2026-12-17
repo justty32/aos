@@ -91,13 +91,13 @@ shout/tooldef.json	file	168
 ```lua
 local aos = require "aos"
 
-local rt = aos.runtime { runtime = arg[2] }                -- arg[2], else $AOS_HOME/lib/agent-1207
+local rt = aos.runtime { runtime = arg[2] }                -- arg[2], else $AOS_HOME/lib/agent
 local a = aos.agent {
   name = "desk-clerk",
   runtime = rt,
   system = "You are a desk clerk.\n",
   tools = { aos.tool { name = "now", description = "UTC time.", exec = aos.cmd "date -u +%Y-%m-%dT%H:%M:%SZ" } },
-  llm = rt .. "/fake-llm --model fake",
+  llm = rt .. "/../llm/fake-llm --model fake",
 }
 io.write(aos.show(a))
 aos.build(a, arg[1] or "agent-out")
@@ -107,9 +107,9 @@ aos.build(a, arg[1] or "agent-out")
 
 ```
 .aos-lua-built	file	70
-.exec	link	/opt/aos/lib/agent-1207/agent-src
+.exec	link	/opt/aos/lib/agent/agent-src
 agent	dir
-agent/llm	file	46
+agent/llm	file	48
 agent/system.md	file	22
 agent/tools	dir
 agent/tools/now	dir
@@ -147,7 +147,7 @@ meta.json	file	19
   - `tools`：陣列項是 `aos.tool{…}`（夾名＝工具名）或一個路徑字串（連到那個現成工具，名字取最後一段）；鍵值項 `名 = aos.tool/路徑/aos.link/aos.copy…`。這裡的字串是「連到那個路徑」，不是檔案內容。
   - `hooks = { 事件 = { notify = { 名 = 程式 }, blockable = { … } } }` → `agent/hooks/<事件>/<notify|blockable>/<名>`；程式是 `aos.exec`/`aos.cmd`/`aos.copy`/`aos.link`；值是字串＝連到那個路徑（現成的 hook，例如 builtin/mail_notify）；陣列項只收字串，名字取最後一段。
   - `runtime`：見「規則」。回傳的仍是一個夾，可以再 `a:add("agent/x", …)`。
-- **`aos.runtime{ runtime = … }`**：照 agent 的規則算出 runtime 的路徑（給例子用來拼 `fake-llm` 之類的路徑）。
+- **`aos.runtime{ runtime = … }`**：照 agent 的規則算出 runtime 的路徑（給例子用來拼 `../llm/fake-llm` 之類的路徑）。
 - **`aos.build(t, 路徑[, { force = true }])`**：真的寫出來，回傳路徑；見「規則」。
 - **`aos.show(t)`**：不寫任何東西，回傳樹的文字（不自己印）：一行一項「路徑 TAB 種類 TAB 大小（位元組）或連結目標或抄的來源」，種類是 `dir`、`file`、`exec`（有任何 x 位）、`link`、`copy`；檔案模式不是 0644／0755 時多第四欄（`0600`）。順序固定：深度優先、同一夾裡照名字的位元組排。包含 build 會放的標記檔。`aos-lua --show` 下 `aos.build` 印 `# aos.build <路徑> (--show: nothing written)` 加這份樹。
 - **`aos.json(v)`**：一行 JSON（見「規則」）；`aos.array(t)`、`aos.object(t)` 標明陣列／物件，`aos.null` 是 null。
@@ -162,7 +162,7 @@ exec = aos.exec "#!/bin/sh\n...\n"           -- the script itself
 exec = "#!/usr/bin/env python3\n..."          -- a string must start with #! (it is the script)
 exec = aos.cmd "python3 /opt/x/run.py --fast" -- one sh line: exec ... "$@"
 exec = aos.cmd { "python3", "/opt/x y/run.py" } -- argv, each word quoted
-exec = aos.link "/opt/aos/lib/agent-1207/builtin/mail_notify" -- a link to a program already installed
+exec = aos.link "/opt/aos/lib/agent/mail/mail_notify" -- a link to a program already installed
 exec = aos.copy "progs/greet.sh"             -- copy a program (its x bit kept)
 ```
 
@@ -177,7 +177,7 @@ exec = aos.copy "progs/greet.sh"             -- copy a program (its x bit kept)
 - **build 與 force**：目標已經在就拒絕。`force = true` 只換掉「上次由 aos.build 寫出來的夾」：根有 `.aos-lua-built` 這個一般檔（build 每次都放）。沒有這個標記的夾、一個檔、一個連結（就算連到建好的夾）都**絕不蓋、絕不刪**。換的時候整夾換掉（舊夾裡多的檔不會留下）。上層夾要已經在（不自動建）。
 - **不留半套**：先在目標旁邊建 `.<名>.aos-lua-tmp.<亂數>` 寫完整份（夾、檔、連結、抄、模式），最後一次 `rename` 進位置；force 時先把舊夾 rename 開、新夾 rename 進來、再刪舊的。任何一步失敗就刪掉暫存夾、舊夾不動，然後 `error`。暫存夾一建好先放標記檔。被 `kill -9` 或斷電留下的暫存夾：下次對**同一個目標** build 時順手清掉，條件全部要合——超過一小時沒動、是夾不是連結、名字正好是 `.<名>.aos-lua-tmp.<六位數字>`（或後面再加 `.old`）、裡面有標記檔或是空的；不合的一律不碰（例如沒有標記、裡面有東西的）。
 - **錯誤**：一律 `error("aos: <哪個函式或路徑>: <為什麼>")`，前面不加 lua 的位置。`aos-lua` 印成一行 `aos-lua: aos: …`、退 1；目標是檔或連結時說 `(a link)` 或 `(a file or other non-folder)`（不是 aos 丟的錯才附 traceback）；用法錯退 2。
-- **runtime**（agent 程式所在的夾）：`aos.agent{ runtime = "/…/lib/agent-1207" }`（必須是絕對路徑），沒給就用 `$AOS_HOME/lib/agent-1207`，兩個都沒有就報錯說要給哪個。不檢查那裡有沒有東西（夾可能在別台機器上用）。
+- **runtime**（agent 程式所在的夾）：`aos.agent{ runtime = "/…/lib/agent" }`（必須是絕對路徑），沒給就用 `$AOS_HOME/lib/agent`，兩個都沒有就報錯說要給哪個。不檢查那裡有沒有東西（夾可能在別台機器上用）。
 - **檔案模式**：一般檔 0644、可執行 0755、夾 0755，明寫設定（不看 umask）；copy 來的保留原本的。
 - 外部指令：`sh`、`mkdir`、`ln`、`chmod`、`cp`、`rm`、`[`；lua 只用標準庫（`io`、`os`、`string`、`table`）。
 

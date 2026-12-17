@@ -22,4 +22,4 @@
 | 支線 | [which.md](which.md) | 切出來的只解釋不執行：`aos which` 說出一個操作會跑哪個 metatable，什麼都不跑；細項在檔尾 |
 | 支線 | [shell.md](shell.md) | 切出來的特殊模式：只打 `aos` 進的子 zsh |
 
-會跑的：沒有；實作在夾外，是 `proto9/aos/` 的 aos 指令。
+會跑的：沒有；實作在夾外，是 `proto9/lib/base/cmd/` 的 aos 指令。

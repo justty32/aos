@@ -24,4 +24,4 @@ Chat pages handle few messages at once, store conversations themselves, and diff
 | Branch | [optional.md](optional.md) | Required and optional features, `features`, `models`, `reload-page`, custom subcommands |
 | Branch | [hook.md](hook.md) | `before_send`, blocking with exit code 5, unavailable hooks |
 
-Runnable files: none. The implementation is outside this folder: the webchat proc in `proto9/experiments/agent-1207` (`webchat`).
+Runnable files: none. The implementation is outside this folder: the webchat proc in `proto9/lib/webchat` (`webchat`).

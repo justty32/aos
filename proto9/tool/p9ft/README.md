@@ -6,7 +6,7 @@ p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（F
 
 只用 Python 標準庫，直接講 `/dev/fuse` 的協定、經 `fusermount3` 掛上；從 repo 直接跑；install 只把 `p9ft` 與模組裝進 `lib/p9ft/` 給 `aos-mount` 用（`p9ft.sh` 不裝）。給人用的，不是 agent 的工具。
 
-給人打的前端是 `aos-mount`（`proto9/aos/`，12-15）：`aos-mount <根>` 把 p9ft 丟到背景、等掛上、印出掛載點；這份是它底下那一層。`log()` 寫不出去（叫它的那頭關了管子）時照樣服務。
+給人打的前端是 `aos-mount`（`proto9/tool/p9ft/`，12-15）：`aos-mount <根>` 把 p9ft 丟到背景、等掛上、印出掛載點；這份是它底下那一層。`log()` 寫不出去（叫它的那頭關了管子）時照樣服務。
 
 ## 打法
 

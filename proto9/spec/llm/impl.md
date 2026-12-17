@@ -6,7 +6,7 @@ This file is the implementation file of the llm interface: the llms the standard
 
 Nothing in this file is required by the spec: another implementation may ship other llms, choose other names, or accept other flags.
 
-"argv: which model", "stdin may carry other keys": see main. "Returned images are files written by the llm", "When drawing fails": see the branch image-gen. The programs are all in `$AOS_HOME/lib/agent-1207/`.
+"argv: which model", "stdin may carry other keys": see main. "Returned images are files written by the llm", "When drawing fails": see the branch image-gen. The programs are all in `$AOS_HOME/lib/llm/`.
 
 ## The three that call an upstream directly
 
@@ -14,9 +14,9 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 
 | Program | Layer | Endpoint |
 |---|---|---|
-| `llm/openai-text` | Plain text | chat completions |
-| `llm/openai-image` | Images in | chat completions |
-| `llm/openai-image-gen` | Images out, also images in | Responses, always with its image generation tool |
+| `openai-text` | Plain text | chat completions |
+| `openai-image` | Images in | chat completions |
+| `openai-image-gen` | Images out, also images in | Responses, always with its image generation tool |
 
 - `openai-text` has no code to read or convert images: with images in history it returns 2 per "stdin may carry other keys" in main.
 - A service with only a chat completions endpoint works with the first two, not with the image generation one.

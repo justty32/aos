@@ -82,7 +82,7 @@ exit
 - **不認得的字**：不轉給資料夾，照 zsh 原本的 `command not found`（含 Ubuntu 的 command-not-found）。要對這一夾發請求打 `req . agent say hi`，要跑它打 `exec . …`。
 - **Tab**：zsh 原本的補全，不對 sock 送東西、不跑任何人的程式。
 - 在裡面再打一次不帶參數的 `aos`：不會再進一層，印一行 `aos: already inside (exit or Ctrl-D leaves)`、退 0。不是在終端機上（腳本、管線、`< /dev/null`）不帶參數：印用法、退 2。沒裝 zsh：印 `aos: zsh not found …`、退 127。
-- 程式在 `proto9/aos/`（`aos`、`aosshell.py`、`aos-shell.zsh`，安裝後在 `$AOS_HOME/lib/aos/`）。不支援 bash。
+- 程式在 `proto9/lib/base/cmd/`（`aos`、`aosshell.py`、`aos-shell.zsh`，安裝後在 `$AOS_HOME/lib/base/cmd/`）。不支援 bash。
 
 ## 給人用的：`p9ft/` 掛樹（12-09，使用者第 317～332 段；12-10 第 354 段修）
 

@@ -18,4 +18,4 @@
 | 子領域 | [claude/](claude/readme.md) | 擴充 claude：CLI 是 Claude Code 時，哪些職責交給它自己的功能做、aos 怎麼作主 |
 | 實作 | [impl.md](impl.md) | 規範不要求，標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關與發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面 |
 
-會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 eca（eca-llm 等）。
+會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca` 的 eca（eca-llm 等）。

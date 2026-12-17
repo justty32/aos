@@ -26,4 +26,4 @@ Every domain must follow this spec; every other spec builds on its operations.
 | Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |
 | Implementation | [impl.md](impl.md) | Not required by the spec: how long the shipped `aos help` waits for an answer; how the shipped `aos cost` runs a `.cost` program |
 
-Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/aos/`.
+Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.

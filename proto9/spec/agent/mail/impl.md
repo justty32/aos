@@ -8,11 +8,11 @@ Nothing in this file is required by the spec: another implementation may tell an
 
 ## mail_notify
 
-The file is `$AOS_HOME/lib/agent-1207/builtin/mail_notify`. The shipped sources link it as `S/agent/hooks/new_mail/notify/mail_notify`. Each part of its line lists at most 5 letters.
+The file is `$AOS_HOME/lib/agent/mail/mail_notify`. The shipped sources link it as `S/agent/hooks/new_mail/notify/mail_notify`. Each part of its line lists at most 5 letters.
 
 ## mail_gate
 
-`$AOS_HOME/lib/agent-1207/builtin/mail_gate` is a notify hook that can stand in for `mail_notify`. It is not registered by default. Register the same file on three events of one agent: `new_mail`, `status`, and `eca_stop`. Before registering it, remove `mail_notify` from `new_mail` (`X agent hook new_mail rm mail_notify`); otherwise both tell the agent about the same letters.
+`$AOS_HOME/lib/agent/mail/mail_gate` is a notify hook that can stand in for `mail_notify`. It is not registered by default. Register the same file on three events of one agent: `new_mail`, `status`, and `eca_stop`. Before registering it, remove `mail_notify` from `new_mail` (`X agent hook new_mail rm mail_notify`); otherwise both tell the agent about the same letters.
 
 - On `new_mail` each letter goes through the rules; the first rule that matches wins, else `"default"`. `drop`: never told; the letter stays in the mailbox. `now`: told at once, in the words of `mail_notify`. `hold`: told at once when the agent is free, else kept for the summary.
 - The summary: when the agent turns idle (`status`) or the CLI in its eca screen ends a turn (`eca_stop`), and the agent is free, the letters not told yet are told in one line, `[mail] N unread: ...`.

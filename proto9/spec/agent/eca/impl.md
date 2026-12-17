@@ -56,7 +56,7 @@ The standard adapter eca-llm is set to it with its own flag `--fresh`.
 
 ## Calling eca-usage
 
-- The program is `eca-usage` with its module `ecausage.py`, in `proto9/experiments/agent-1207`; install puts it in `bin/`.
+- The program is `eca-usage` with its module `ecausage.py`, in `proto9/lib/agent/eca/claude`; install puts it in `bin/`.
 - `-t` defaults to 15 seconds.
 
 ## Only on an idle screen

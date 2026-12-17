@@ -6,7 +6,7 @@ import kernfd
 import mailspool as M
 try:
     from aoswire import argv_line, unframe
-except ImportError:      # run from the prototype's folder (mail-put): proto9/aos holds it
+except ImportError:      # aoswire is in base/req, not on the path yet: aospath puts it there
     import aospath      # noqa: F401
     from aoswire import argv_line, unframe
 

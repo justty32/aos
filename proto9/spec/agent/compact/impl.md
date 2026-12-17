@@ -8,7 +8,7 @@ Nothing in this file is required by the spec: another implementation may ship ot
 
 ## No automatic compacting
 
-Two notify hooks ship in `$AOS_HOME/lib/agent-1207/builtin/`. Neither is registered by default. Register one with its absolute path or a replaced word (see "Words with $" in aos-spec/base/req), for example `X agent hook llm add $AOS_HOME/lib/agent-1207/builtin/compact_auto`.
+Two notify hooks ship in `$AOS_HOME/lib/agent/compact/`. Neither is registered by default. Register one with its absolute path or a replaced word (see "Words with $" in aos-spec/base/req), for example `X agent hook llm add $AOS_HOME/lib/agent/compact/compact_auto`.
 
 ### compact_auto
 

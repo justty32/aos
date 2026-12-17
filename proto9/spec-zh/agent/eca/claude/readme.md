@@ -27,4 +27,4 @@ eca 把 CLI 當模型用，agent 的規則照舊。Claude Code 自己也會記�
 | 支線 | [keep.md](keep.md) | 留在 aos 的：信、收件口、subagent 與 agent team、goal、定時 |
 | 實作 | [impl.md](impl.md) | 規範不要求：標準的轉接替每一條用了 Claude Code 的哪些旗標、設定、env 與 hook 事件 |
 
-會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 eca-llm（`claude` 那一支）與它掛的 hook。
+會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca` 的 eca-llm（`claude` 那一支）與它掛的 hook。

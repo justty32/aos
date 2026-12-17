@@ -9,9 +9,11 @@ proto9＝照 `spec/` 規範做的 aos 第九版：規範、照規範的原型與
 | 東西 | 是什麼 |
 |---|---|
 | [spec/](spec/readme.md) | 現行規範（英文正本，12-16 由 spec-new 改名、換掉舊夾）；中文版在 [spec-zh/](spec-zh/readme.md)。使用者對規範說的原話在 [thinking/quotes/](../thinking/quotes/aos-原話/README.md) |
-| [experiments/agent-1207/](experiments/agent-1207/README.md) | 照規範 tag `spec-1209` 做的 agent 原型：kernel、agent、llm kernel、eca、aos mcp |
-| [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身與 wca 在 agent-1207） |
-| [install/](install/README.md) | 安裝程式：把 agent-1207、工具包照 `spec/base/home/` 抄成一棵 `$AOS_HOME` |
+| [lib/](lib/) | 照規範做的程式（12-17 起原型與 aos 指令都搬進這裡）：夾照規範的領域擺，`spec/<路徑>` 的程式在 `lib/<同一個路徑>`（base、proc、llm、webchat、agent） |
+| [src/](src/) | 出廠的原始碼夾：kernel、human、llm（llm kernel）、eca-claude、fsm-text、fsm-image；安裝整夾複製 |
+| [example/](example/) | 不出廠的範例原始碼夾（alice、wca、agy、fsm）與範例工具（`tool/`，安裝成 `tool/demo`） |
+| [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身在 `lib/webchat`，wca 在 `lib/agent/wca`） |
+| [install/](install/README.md) | 安裝程式：把 `lib/`、`src/`、工具包照 `spec/base/home/` 抄成一棵 `$AOS_HOME` |
 | [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
 | [早期原稿與原話](../thinking/quotes/user-advice/README.md) | 原 `proto9/user-advice/`，12-16 併入 quotes；保留親筆草稿與口述選錄，完整原檔在 git 歷史 |
 

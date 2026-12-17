@@ -32,4 +32,4 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 
 The details of all six branches are at the end of their own files.
 
-Runnable files: none. The implementation is outside the folder: the kernel of `proto9/experiments/agent-1207`.
+Runnable files: none. The implementation is outside the folder: the kernel in `proto9/lib/proc/kernel`.

@@ -22,4 +22,4 @@ Read this if you use the `aos` command or write one of your own.
 | Branch | [which.md](which.md) | Split off: explain only, `aos which` says which metatable an operation would run and runs nothing; details at the end of the file |
 | Branch | [shell.md](shell.md) | Split off: the special mode, the sub-zsh you enter by typing just `aos` |
 
-Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/aos/`.
+Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.

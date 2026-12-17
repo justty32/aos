@@ -1,4 +1,4 @@
-# aoslib.py: the shared pieces of the agent-1207 prototype under one name: it only passes on the names of the modules
+# aoslib.py: the shared pieces of the agent programs under one name: it only passes on the names of the modules
 # below, so `import aoslib as L` and L.<name> work everywhere.
 from aospath import AOS_DIR, AOS_BIN
 from aosargs import *     # argparse that raises, words, rule 3a's line, error text (the last two from aoswire)

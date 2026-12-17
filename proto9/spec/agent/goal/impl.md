@@ -8,5 +8,5 @@ Nothing in this file is required by the spec: another implementation may put the
 
 ## goal set
 
-- The hook on `done` is `$AOS_HOME/lib/agent-1207/builtin/goal_remind`, named `goal_remind`.
-- The tool is `$AOS_HOME/lib/agent-1207/builtin/goal_done`, named `goal_done`.
+- The hook on `done` is `$AOS_HOME/lib/agent/goal/goal_remind`, named `goal_remind`.
+- The tool is `$AOS_HOME/lib/agent/goal/goal_done`, named `goal_done`.

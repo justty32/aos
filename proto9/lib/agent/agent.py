@@ -1,4 +1,4 @@
-# agent.py: the running agent of the agent-1207 prototype: the Agent class (state, status, warnings), run and ask_once.
+# agent.py: the running agent: the Agent class (state, status, warnings), run and ask_once.
 # run is a running agent: one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent"), PROC/ext/.sock
 # (X ext, extdom) and, when it is a kernel too, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping),
 # PROC/agent/status (the agent's: idle|busy|paused|stopping) and its log lines; PROC = AOS_PROC_SELF from kernel exec.

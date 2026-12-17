@@ -22,4 +22,4 @@ While the screen is open, calls through the llm cannot start another CLI: two CL
 | Branch | [events.md](events.md) | Event file: the three kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
 | Implementation | [impl.md](impl.md) | Not required by the spec: which CLIs have an inbox, how a message is wrapped for Claude Code, the default for T in "Delivered", how the switch is turned off |
 
-Runnable files: none. The implementation is outside this folder: `ecaa2a.py` and `eca-a2a-hook` in `proto9/experiments/agent-1207`.
+Runnable files: none. The implementation is outside this folder: `ecaa2a.py` and `eca-a2a-hook` in `proto9/lib/agent/eca/eca-a2a`.
