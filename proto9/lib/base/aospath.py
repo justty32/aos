@@ -1,43 +1,38 @@
 # aospath.py: the one place that knows where aos's programs and modules are (DIRS, PROGS, prog()); puts the module folders on sys.path; imports nothing of ours.
-# It is LIB/base/aospath.py: LIB is proto9/lib in the repo, $AOS_HOME/lib installed, its folders named as the spec's
-# domains; laid out the same in both but for one folder that is still where it was: the prototype (repo
-# proto9/experiments/agent-1207, installed lib/agent-1207).
-# An entry finds it by going up from its own real path to the folder holding base/aospath.py, puts that base/ on
-# sys.path and imports it. Moving a file is changing its row here (thinking/2026-12/17/promote-1217).
+# It is LIB/base/aospath.py: LIB is proto9/lib in the repo, $AOS_HOME/lib installed, laid out the same in both, its
+# folders named as the spec's domains. An entry finds it by going up from its own real path to the folder holding
+# base/aospath.py, puts that base/ on sys.path and imports it. Moving a file is changing its row here
+# (thinking/2026-12/17/promote-1217); its old name is a link in an installed tree (install/old-names.tsv).
 import os, sys
 
 LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-_TOP = os.path.dirname(LIB)                     # proto9 in the repo, $AOS_HOME installed
-REPO = os.path.isdir(os.path.join(_TOP, 'experiments'))
-_OLD = {'agent-1207': os.path.join(_TOP, 'experiments', 'agent-1207') if REPO else os.path.join(LIB, 'agent-1207')}
 
 # the folders of modules, bottom up; they go first on sys.path, in this order (a module is found where it is, not
-# through an old name's link: install/old-names.tsv)
+# through an old name's link)
 DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/iface', 'proc', 'proc/hook', 'proc/kernel', 'proc/ns', 'llm',
-        'llm/kernel', 'webchat', 'agent-1207')
+        'llm/kernel', 'webchat', 'agent', 'agent/image', 'agent/mail', 'agent/timer', 'agent/goal', 'agent/compact',
+        'agent/eca', 'agent/eca/eca-a2a', 'agent/eca/claude', 'agent/eca/steps', 'agent/eca/guard', 'agent/wca')
 
 # a program a module runs or writes down -> the folder it is in
 PROGS = {
     'aos': 'base/cmd',
-    'timerproc': 'agent-1207',
-    'mail-exec': 'agent-1207',
-    'goal_remind': 'agent-1207/builtin',
-    'goal_done': 'agent-1207/builtin',
-    'aos-mcp': 'agent-1207',
-    'eca-attach': 'agent-1207',
-    'eca-a2a-hook': 'agent-1207',
-    'eca-steps-hook': 'agent-1207',
-    'eca-guard-hook': 'agent-1207',
-    'ecaclaudehook.py': 'agent-1207',
+    'timerproc': 'agent/timer',
+    'mail-exec': 'agent/mail',
+    'goal_remind': 'agent/goal',
+    'goal_done': 'agent/goal',
+    'aos-mcp': 'agent/aos-mcp',
+    'eca-attach': 'agent/eca',
+    'eca-a2a-hook': 'agent/eca/eca-a2a',
+    'eca-steps-hook': 'agent/eca/steps',
+    'eca-guard-hook': 'agent/eca/guard',
+    'ecaclaudehook.py': 'agent/eca/claude',
     'ns-run': 'proc/ns',
 }
 
 
 def where(place):
-    """A folder named as in DIRS and PROGS ("agent-1207/builtin", "agent/mail") -> its absolute path."""
-    first, _, rest = place.partition('/')
-    d = _OLD.get(first, os.path.join(LIB, first))
-    return os.path.join(d, rest) if rest else d
+    """A folder named as in DIRS and PROGS ("agent/mail") -> its absolute path."""
+    return os.path.join(LIB, place)
 
 
 def prog(name):
@@ -48,14 +43,8 @@ def prog(name):
 
 
 def roots():
-    """The folders all of aos's programs and modules are in (to bind into a cage): LIB when it is there, and each
-    folder of DIRS that is not under it."""
-    out = [LIB] if os.path.isdir(LIB) else []
-    for d in DIRS:
-        p = where(d)
-        if os.path.isdir(p) and not any(p == r or p.startswith(r + os.sep) for r in out):
-            out.append(p)
-    return out
+    """The folders all of aos's programs and modules are in (to bind into a cage): LIB."""
+    return [LIB]
 
 
 _ds = [where(_d) for _d in DIRS]
