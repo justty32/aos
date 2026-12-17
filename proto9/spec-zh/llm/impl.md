@@ -1,4 +1,4 @@
-這份是 llm 介面的實作檔：標準實作自己出的幾支 llm，直接對接上游的三支、它們的旗標、圖寫在哪，與測試用的兩支認的名字。
+這份是 llm 介面的實作檔：標準實作自己出的幾支 llm，直接對接上游的三支、它們的旗標、圖寫在哪、測試用的兩支認的名字，與人來當 agent 時用的 llm `human-llm`。
 
 # llm：實作
 
@@ -51,3 +51,11 @@
 
 - 上游回的是網址而不是圖的內容：不下載，算沒畫成。
 - 生圖工具的用量不加進回覆 `"usage"` 的 `in`、`out`，原樣放在 `"usage"` 的另一個鍵。
+
+## human-llm
+
+`human-llm --mode ack|park [--desk <夾>]` 是人來當的 agent 用的 llm：沒有模型，人用寄信答。出廠的原始碼夾 `human` 用它。
+
+- `ack`（出廠預設）每一輪馬上回一句固定的英文：這是人、話收到了、回覆會用寄信回來。
+- `park` 把那一輪放上桌面，成為 `pending/<ids 用 + 接起來>.json`，返回 3，agent 就把它擱著。`answer/<同一個鍵>` 在時，把它印成回答，再搬到 `done/`。桌面預設是 `$AOS_AGENT_SELF/human-desk`，所以那隻 agent 要帶 llm-self。
+- 小幫手 `hu`（`X=<根基> hu …` 或 `hu -x <根基> …`）包人最常打的幾件：`wait`（擱著等你的輪與新信）、`answer <id> <字>`（寫答案再 `agent ctl retry`）、`cancel <id>`（`agent ctl cancel` 再拿下桌面）、`mode ack|park`（`agent llm set`；停了再起照舊）。沒經 `hu` 就被 cancel 的輪，下一次 `hu wait` 時拿下桌面。

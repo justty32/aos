@@ -20,6 +20,8 @@
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 ```
 
+模組分在 `lib/` 的好幾個夾時，入口從自己真正所在的夾往上找，找到底下有 `base/aospath.py` 的那一夾，把那個 `base/` 加進搜尋路徑，再 `import aospath`：它是唯一知道每個夾在哪的模組，由它把其餘的夾加進路徑。
+
 ### 入口的樣子
 
 ```python

@@ -28,6 +28,7 @@ aos規範/proc 把一隻 proc 怎麼起、怎麼收掉、停了怎麼再起，�
 | 支線 | [registry.md](registry.md) | 名單存檔的開關：`X/kernel/conf.json` |
 | 支線 | [ls.md](ls.md) | `ls` 分頁（`-c`、`-p`）與 `-j` |
 | 支線 | [as-kernel.md](as-kernel.md) | as-kernel：X 這一級多帶一個 kernel 領域，帶了的 agent 也是 kernel |
+| 實作 | [impl.md](impl.md) | 規範不要求：exec 等多久、它取的 proc id、標準的 kernel 怎麼收掉 proc、怎麼看舊的行程還活著、一個根基只有一個 kernel、讀不懂的名冊、丟掉繼承來的環境變數 |
 
 六條支線的細項都在各自的檔尾。
 

@@ -1,4 +1,4 @@
-This file is the implementation file of the llm interface: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and the names the two test llms know.
+This file is the implementation file of the llm interface: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, the names the two test llms know, and `human-llm`, the llm of an agent a person runs.
 
 # llm: implementation
 
@@ -51,3 +51,11 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 
 - If the upstream returns a URL instead of the image content, do not download it; the drawing failed.
 - Do not add the image generation tool's usage to `in` and `out` in the reply's `"usage"`; put it unchanged under another key in `"usage"`.
+
+## human-llm
+
+`human-llm --mode ack|park [--desk <folder>]` is the llm of an agent that a person runs: no model, the person answers by mail. The shipped source `human` uses it.
+
+- `ack` (the shipped default) answers every round at once with one fixed English line: this is a human, the message was received, and the reply comes by mail.
+- `park` puts the round on a desk as `pending/<ids joined by +>.json` and returns 3, so the agent parks it. When `answer/<the same key>` is there, it prints that as the reply and moves it to `done/`. The desk defaults to `$AOS_AGENT_SELF/human-desk`, so the agent must carry llm-self.
+- The helper `hu` (`X=<endpoint> hu …` or `hu -x <endpoint> …`) does what a person types most: `wait` (parked rounds and new mail), `answer <id> <text>` (writes the answer, then `agent ctl retry`), `cancel <id>` (`agent ctl cancel`, and takes it off the desk), `mode ack|park` (`agent llm set`; kept after a restart). A round cancelled without `hu` leaves the desk at the next `hu wait`.

@@ -10,7 +10,7 @@ Exit code and request: see aos-spec/base/req. proc: see aos-spec/proc. `$AOS_HOM
 
 ### One folder per program
 
-Keep a program and its bundled programs in one folder, with entries, shared modules, and a `README.md` explaining the folder and how to run it. Example: `proto9/aos` holds the entry `aos` and modules `aos*.py`.
+Keep a program and its bundled programs in one folder, with entries, shared modules, and a `README.md` explaining the folder and how to run it. Example: `proto9/aos` holds the entry `aos` and modules `aos*.py`. With many programs, lay out their folders as the spec's folders are laid out: the code for the spec `spec/<path>` lives in `lib/<the same path>` (`spec/agent/eca/` → `lib/agent/eca/`), so a spec's code is found without a table.
 
 ### Entries stay thin
 

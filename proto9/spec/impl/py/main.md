@@ -20,6 +20,8 @@ A command in `$AOS_HOME/bin/` may link to a program in `lib/` (see "bin/ holds o
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 ```
 
+When the modules are spread over several folders of `lib/`, the entry walks up from its real folder to the folder that holds `base/aospath.py`, puts that `base/` on the search path, and imports `aospath`: the one module that knows where each folder is, which puts the others on the path.
+
 ### The shape of an entry
 
 ```python

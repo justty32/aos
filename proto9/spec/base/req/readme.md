@@ -19,5 +19,6 @@ This spec is for programs that send, accept, or forward requests.
 | Details | [later-detail.md](later-detail.md) | Edge cases of later.md: whose env is used, how listing prints, single quotes in a shell, what counts as "cannot be called" |
 | Branch | [callable.md](callable.md) | The interface's `"callable"` list also accepts shapes that accept requests |
 | Branch | [top.md](top.md) | Which names the endpoint's top level should hold; the checker layout-check |
+| Implementation | [impl.md](impl.md) | Not required by the spec: reaching a unix socket with a long path, non-ASCII characters in a JSON-string argument |
 
 Runnable files: none. The implementation that sends requests is outside the folder, in the aos command in `proto9/aos/`; layout-check is in `proto9/experiments/agent-1207/layout-check`.

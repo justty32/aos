@@ -27,6 +27,6 @@ llm 是照這份收 stdin、回 stdout 與返回碼的東西。它可以是一�
 | 支線 | [image-gen.md](image-gen.md) | 生圖：回覆帶的 `"media"`、那個檔誰寫誰清、assistant 那則的圖、要畫沒畫成；細項在檔尾 |
 | 支線 | [tooldef.md](tooldef.md) | tooldef：一支工具怎麼描述自己、怎麼被叫、結果只算 stdout |
 | 子領域 | [kernel/](kernel/readme.md) | llm kernel：擋在模型端點前面排程的 kernel，另一份規範 |
-| 實作 | [impl.md](impl.md) | 規範不要求：標準實作出的幾支 llm，直接對接上游的三支與它們的旗標、圖寫在哪 |
+| 實作 | [impl.md](impl.md) | 規範不要求：標準實作出的幾支 llm，直接對接上游的三支與它們的旗標、圖寫在哪、`human-llm` 與小幫手 `hu` |
 
 會跑的：沒有。

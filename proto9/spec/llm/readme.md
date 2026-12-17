@@ -27,6 +27,6 @@ Many callers use models from different vendors. This spec provides one interface
 | Branch | [image-gen.md](image-gen.md) | Images out: reply images, who writes and deletes the files, images in assistant messages, failed drawing; details at the end |
 | Branch | [tooldef.md](tooldef.md) | Tool descriptions, calls, and stdout-only results |
 | Subdomain | [kernel/](kernel/readme.md) | llm kernel: schedules calls before model endpoints; a separate spec |
-| Implementation | [impl.md](impl.md) | Not required by the spec: the llms the standard implementation ships, the three that call an upstream directly, their flags, and where images are written |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and `human-llm` with its helper `hu` |
 
 Runnable files: none.

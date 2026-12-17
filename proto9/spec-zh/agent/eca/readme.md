@@ -27,6 +27,6 @@ agent 規範每一條在 eca 上照舊，不換讀法；這份只加 eca 自己�
 | 支線 | [events.md](events.md) | hook 寫的事件檔：只寫有人讀的、steps 的事件檔與上限 |
 | 子領域 | [eca-a2a/](eca-a2a/readme.md) | 擴充 eca-a2a：畫面開著時，把話投進畫面裡的 CLI |
 | 子領域 | [claude/](claude/readme.md) | 擴充 claude：CLI 是 Claude Code 時，哪些職責交給它自己的功能做、aos 怎麼作主 |
-| 實作 | [impl.md](impl.md) | 規範不要求，標準的 eca 自己的選擇：畫面是 tmux、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標 |
+| 實作 | [impl.md](impl.md) | 規範不要求，標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關與發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage`（還沒有規範） |
 
 會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 eca（eca-llm 等）。

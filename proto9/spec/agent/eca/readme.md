@@ -27,6 +27,6 @@ A coding CLI calls tools, edits files, and completes a whole task itself. eca us
 | Branch | [events.md](events.md) | Event files written by hooks: write only what is read, the steps event file and its limit |
 | Subdomain | [eca-a2a/](eca-a2a/readme.md) | The eca-a2a extension: while the screen is open, put messages into the CLI in the screen |
 | Subdomain | [claude/](claude/readme.md) | The claude extension: when the CLI is Claude Code, which duties its own features take over and how aos stays in charge |
-| Implementation | [impl.md](impl.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag |
+| Implementation | [impl.md](impl.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session (name, keys, env), closing it and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, `eca-usage` (no spec yet) |
 
 Runnable files: none. The implementation is outside this folder: the eca in `proto9/experiments/agent-1207` (eca-llm and others).

@@ -19,5 +19,6 @@
 | 細項 | [later-detail.md](later-detail.md) | later.md 幾條的邊角：用誰的 env 換、列出時怎麼印、殼裡的單引號、哪些算叫不起來 |
 | 支線 | [callable.md](callable.md) | 介面的 `"callable"` 名單也認收請求 |
 | 支線 | [top.md](top.md) | 根基的頂層建議只放哪些名字；檢查的程式 layout-check |
+| 實作 | [impl.md](impl.md) | 規範不要求：怎麼連到路徑很長的 unix socket、參數寫成 JSON 字串時非 ASCII 的字 |
 
 會跑的：沒有。發請求的實作在夾外，是 `proto9/aos/` 的 aos 指令；layout-check 在 `proto9/experiments/agent-1207/layout-check`。

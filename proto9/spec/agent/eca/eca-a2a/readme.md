@@ -20,6 +20,6 @@ While the screen is open, calls through the llm cannot start another CLI: two CL
 |---|---|---|
 | Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where its things are, stopping and starting again), putting into the screen, the answer, delivery failures, the switch |
 | Branch | [events.md](events.md) | Event file: the three kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
-| Implementation | [impl.md](impl.md) | Not required by the spec: the standard implementation's default for T in "Delivered" |
+| Implementation | [impl.md](impl.md) | Not required by the spec: which CLIs have an inbox, how a message is wrapped for Claude Code, the default for T in "Delivered", how the switch is turned off |
 
 Runnable files: none. The implementation is outside this folder: `ecaa2a.py` and `eca-a2a-hook` in `proto9/experiments/agent-1207`.
