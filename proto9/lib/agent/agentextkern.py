@@ -18,8 +18,12 @@ class KernelExtMixin:
         try:
             if self.kernel_open():
                 self.kernel_serve()
-                self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
-                self.kernel.wake_all()      # as-kernel: taken off and back, the ones it put to sleep wake
+                with self.cv:
+                    k = self.kernel
+                if k is None:       # an "ext rm kernel" took it off in between (it was listed by a second add at the same time)
+                    return 'an ext rm kernel took it off at the same time'
+                k.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
+                k.wake_all()        # as-kernel: taken off and back, the ones it put to sleep wake
         except OSError as e:
             return f'its kernel part could not be made ({e})'
         except (kernreg.Unreadable, kernold.RootTaken) as e:      # its registry cannot be read; another kernel holds its root
@@ -40,10 +44,10 @@ class KernelExtMixin:
         except OSError as e:
             with self.cv:
                 k.closed, self.kernel = False, k
-            try:
-                k.serve()
-            except OSError:
-                pass
+                try:
+                    self.kernel_serve()     # once, as every other way in (shutdown emptied its servers)
+                except OSError:
+                    pass
             return f'its kernel part could not be stopped ({e})'
         self.kernel_kept = k      # taken back on, the same one (its names in memory: the registry may be off)
         log(f'ext rm: kernel (no kernel from now on; {n} put to sleep)')
