@@ -16,6 +16,7 @@
 |---|---|
 | [01-驗證表與proto9及proto8](testing/01-驗證表與proto9及proto8.md) | Done when ／ 驗證表 ／ proto9 ／ proto8 |
 | [02-不碰跑著的樹](testing/02-不碰跑著的樹.md) | 不碰跑著的樹 ／ 綠燈不等於有檢查 ／ 交接 |
+| [03-整套驗法](testing/03-整套驗法.md) | proto9 換版、搬夾前後的 65 個呼叫清單（腳本不進 repo） |
 
 <a id="proto9"></a>
 <a id="proto8"></a>

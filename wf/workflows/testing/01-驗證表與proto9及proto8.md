@@ -19,7 +19,7 @@
 
 ## proto9
 
-12-14 起 proto9 沒有測試：各夾的 `test*.sh`、`tests/`、原型的 `run.sh`、`run-webchat.sh`、`real.sh`、`eca.sh` 都刪了（使用者第 679 段「測試通通刪掉。」，選項框選「proto9 全部測試」）。改完只做 `bash -n`／`python3 -m py_compile`，要確認行為就照各夾 README 手跑（先清 `AOS_*`，見 [02「不碰跑著的樹」](02-不碰跑著的樹.md)）。
+12-14 起 proto9 沒有測試：各夾的 `test*.sh`、`tests/`、原型的 `run.sh`、`run-webchat.sh`、`real.sh`、`eca.sh` 都刪了（使用者第 679 段「測試通通刪掉。」，選項框選「proto9 全部測試」）。改完只做 `bash -n`／`python3 -m py_compile`，要確認行為就照各夾 README 手跑（先清 `AOS_*`，見 [02「不碰跑著的樹」](02-不碰跑著的樹.md)）。換版、搬夾前後整體比一次，照 [03 整套驗法](03-整套驗法.md)（清單在 repo、腳本在各台暫存夾）。
 
 <a id="proto8"></a>
 <a id="proto8不在-ctest-裡"></a>
