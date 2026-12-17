@@ -18,6 +18,6 @@
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：十五題與後來十二題都已裁（港口、aos-hub、peer-clock、出港前通知模型），剩四個小題 |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
-| [user-butler-1217](user-butler-1217/README.md) | 執事篩信：七題與七個新小題都裁了；他看的一定是中文，英文信由執事叫翻譯員、成本記寄件人；翻譯七題待裁 |
-| [user-attention-1217](user-attention-1217/README.md) | attention 擴充：十六題與七個新小題都裁了，在不在存 user-state.json；呼叫照舊要中文、信不因英文而退；語言五題待裁 |
+| [user-butler-1217](user-butler-1217/README.md) | 執事篩信：翻譯七題裁了，翻譯員是常駐的一隻 eca、掛 auto compact；剩三個小題（用哪一級模型、兩個名字、對話清不清） |
+| [user-attention-1217](user-attention-1217/README.md) | attention 擴充：語言五題照推薦，wf/ 文件可用英文；「一些指令經過執事」逐個列了選項，六題待裁 |
 | [win-root-1217](win-root-1217/README.md) | Windows 的根：先定位置與名單、信照從根算起的位址走，kernel 要用時才開；七題待裁 |
