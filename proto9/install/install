@@ -4,7 +4,7 @@
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, the fsm
 # source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
-# --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
+# --env AOS_LLM_KERNEL=<its root>), the agent's handbook doc/handbook/ (doc/agent.md is a link to its readme.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
@@ -25,7 +25,7 @@ set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 TP=$REPO/proto9/tool                         # the base tool pack
-IN=$REPO/proto9/install                      # this folder: the system texts, doc/agent.md, doc/agent-tree.md, old-names.tsv
+IN=$REPO/proto9/install                      # this folder: the system texts, the handbook (doc/handbook/), old-names.tsv
 LIBD=$REPO/proto9/lib                        # the programs moved out of the prototype, laid out as the spec's domains
 SRC=$REPO/proto9/src                         # the shipped source folders
 EX=$REPO/proto9/example                      # the examples: only their tools are installed (tool/demo/)
@@ -113,11 +113,12 @@ for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-
   ln -s "../lib/${w#./}" "$D/bin/$c" || die "link bin/$c failed"
 done
 
-# doc/: agent.md (what an agent reads first; the system text points here) and agent-tree.md (the map's second half,
-# agent.md points there). iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it
-# is: iface/readme.md first), so an agent reads the version it runs.
-cp "$IN/agent.md" "$IN/agent-tree.md" "$D/doc/" && cp -a "$REPO/proto9/spec" "$D/iface" \
-  || die "copy doc and iface failed"
+# doc/: handbook/ (what an agent reads to look things up; the system text points to handbook/readme.md) as it is, and
+# agent.md, a relative link to handbook/readme.md for agents still holding an older system text that names doc/agent.md.
+# iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it is: iface/readme.md
+# first), so an agent reads the version it runs.
+cp -a "$IN/handbook" "$D/doc/handbook" && ln -s handbook/readme.md "$D/doc/agent.md" \
+  && cp -a "$REPO/proto9/spec" "$D/iface" || die "copy doc and iface failed"
 
 # doc/installed-from: what this tree was installed from (see the usage above)
 printf 'commit %s\ndirty %s\ninstalled %s\n' "$COMMIT" "$DIRTY" "$(date -Iseconds)" > "$D/doc/installed-from" \

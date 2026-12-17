@@ -1,0 +1,49 @@
+The aos handbook: one short page per thing, in the manner of tldr. What it is, lines that do things with it, how it works; every answer ends in the spec rule behind it.
+
+# how
+
+- See what X is:
+  `aos help X`
+- See the parts of a page:
+  `json_ls $AOS_HOME/doc/handbook/mail.md`
+- See every task of a part, with depth 2:
+  `json_ls $AOS_HOME/doc/handbook/mail.md#/req`
+- Get one answer:
+  `json_get $AOS_HOME/doc/handbook/mail.md#/req/mail send`
+- Search all pages, with a shell:
+  `grep -rni timer $AOS_HOME/doc/handbook`
+
+A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel`, `llm`, `webchat`...) is a page here. Only `# aos exec X` means X is a source or a tool. Every page can be read whole.
+
+# parts
+
+- what: what the thing is, in a sentence or two.
+- req: lines that ask a running thing to do something (`aos req`). A heading is the words you type.
+- exec: lines you run yourself, on a folder or with your own terminal (`aos exec`).
+- works: how it works inside, a few steps in the order they happen.
+
+`req` and `exec` are the two groups `aos help X` prints. Starting a thing is a request to a kernel whose word happens to be `exec`: page kernel, part `req`.
+
+# read
+
+- paths: a pointer starts at `$AOS_HOME`. `iface/...md#/<heading>` is one spec rule, and `json_get` takes it as it is. How the specs are laid out is in `iface/readme.md#/How to read`
+- X: the root of the thing you aim at. Yourself is `$AOS_AGENT_SELF`. The kernel over you is `$AOS_KERNEL`. Other capitals (K, S, R, L, W...) are said in the first line of their page.
+- flags: a line is one way that works. For all flags write `help` where `req` or `exec` is. If `help` answers `unknown call`, X runs older code and the usage is in the error. `iface/base/call-help.md#/help`
+- no shell: `what` and `works` are all yours. A `req` or `exec` line you cannot send, so mail it to an agent that has a shell.
+- the spec wins: the specs are the rules. Where a line here and a spec differ, the spec is right.
+
+# things
+
+- agent: a running agent, you or another. Talk to it, pause and cancel, compacting, goals, its model and tools. `doc/handbook/agent.md`
+- mail: letters between agents. Send, read, answer; what a status means. `doc/handbook/mail.md`
+- timer: run a program for an agent later or again and again. `doc/handbook/timer.md`
+- hook: run a program when something happens; the events. `doc/handbook/hook.md`
+- eca: an agent with a CLI screen. Open, close, look; what the CLI does itself. `doc/handbook/eca.md`
+- wca: an agent whose model is a web chat. `doc/handbook/wca.md`
+- kernel: what starts things and keeps them. Start, kill, list, sleep, wake; an agent under you. `doc/handbook/kernel.md`
+- proc: any running thing. Stop, state, log, what it may see, what a call costs. `doc/handbook/proc.md`
+- llm: an llm kernel. Its models, one call, use, the queue. `doc/handbook/llm.md`
+- webchat: a web chat page as a running thing. Send, conversations, limits. `doc/handbook/webchat.md`
+- source: a folder a kernel starts from. See its defaults, make your own. `doc/handbook/source.md`
+- tool: a tool an agent may call. What it takes, where the shipped ones are, giving one to an agent. `doc/handbook/tool.md`
+- home: what is installed. The `aos` command, the folders, the three env names, which version. `doc/handbook/home.md`

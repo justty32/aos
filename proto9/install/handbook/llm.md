@@ -1,0 +1,128 @@
+llm: an llm kernel L stands in front of the real models, queues the calls and keeps the keys. You ask L; L is a full path, often `$AOS_LLM_KERNEL`, and P is a preset. An agent's own model line is on page agent.
+
+# what
+
+## llm kernel
+
+A running thing that takes `llm call` and sends it on to a model it has recorded, a few at a time. It is not a kernel of procs: it starts nothing.
+Spec: `iface/llm/kernel/readme.md`
+
+## llm
+
+Anything that takes a conversation as JSON on stdin and prints one reply. `llm call` of L is one; so is the program in an agent's model line.
+Spec: `iface/llm/readme.md`
+
+## model name
+
+L's own name for a model, such as `smart-good`, which may say only what it can do. The real upstream name stays inside L.
+Spec: `iface/llm/kernel/main.md#/Model names`
+
+## preset
+
+A ready set of a model and flags, called by its name.
+Spec: `iface/llm/kernel/main.md#/preset`
+
+## AOS_LLM_KERNEL
+
+The env name a model line uses for which L to call, so the same line works in any tree. Give it when the thing is started.
+Spec: `iface/llm/kernel/main-detail.md#/llm call asks the model once`
+
+## files
+
+`L/llm/` holds the readable files `models`, `presets`, `status`, and the ledger of calls by day.
+Spec: `iface/llm/kernel/main.md#/llm status`
+Spec, the ledger: `iface/llm/kernel/tokens.md#/Ledger`
+
+# req
+
+## llm models
+
+- See the models you may call:
+  `aos req L llm models`
+- See them as JSON, with what each takes and gives back:
+  `aos req L llm models -j`
+
+Spec: `iface/llm/kernel/main.md#/llm models`
+
+## llm presets
+
+- See the presets:
+  `aos req L llm presets`
+
+Spec: `iface/llm/kernel/main.md#/llm presets`
+
+## llm call
+
+- Ask a model once:
+  `echo '{"system": "be short", "history": [{"role": "user", "text": "hello"}]}' | aos req L llm call --model smart-good --from me`
+- Ask through a preset:
+  `echo '{"history": [{"role": "user", "text": "hello"}]}' | aos req L llm call P --from me`
+
+Mind: exit 1 may work later, 2 means change the call. `iface/llm/kernel/main.md#/llm call exit codes`
+Mind: exit 5 means blocked, so retrying will not help: by a hook, or by a limit of ours. `iface/llm/kernel/hook.md#/Blocked` `iface/llm/kernel/impl.md#/When the llm kernel judges`
+Spec: `iface/llm/kernel/main.md#/llm call asks the model once`
+Spec, the conversation on stdin: `iface/llm/main.md#/stdin`
+
+## AOS_LLM_KERNEL
+
+- Start an fsm whose model line calls L:
+  `aos req "$AOS_KERNEL" kernel exec --env AOS_LLM_KERNEL=L --cwd "$PWD" $AOS_HOME/src/fsm-text`
+
+Spec: `iface/llm/kernel/main-detail.md#/llm call asks the model once`
+
+## llm tokens
+
+- See today's use, per model and caller name:
+  `aos req L llm tokens`
+- See another day's use:
+  `aos req L llm tokens --day 2026-12-01`
+
+Mind: use is recorded, not stopped; a caller name is whatever `--from` said. `iface/llm/kernel/tokens.md#/Usage is recorded, not enforced`
+Spec: `iface/llm/kernel/tokens.md#/llm tokens`
+
+## llm queue
+
+- See the calls being sent and waiting:
+  `aos req L llm queue`
+
+Spec: `iface/llm/kernel/main.md#/llm queue`
+
+## llm status
+
+- See whether L is idle, busy or stopping:
+  `aos req L llm status`
+
+Spec: `iface/llm/kernel/main.md#/llm status`
+
+## llm hook
+
+- Run a program before each call, able to block it:
+  `aos req L llm hook before_call add -b -- <program> [argv...]`
+- See the hooks:
+  `aos req L llm hook ls -a`
+
+Mind: a hook can block a call but not change it. `iface/llm/kernel/hook.md#/Hooks block but do not change`
+Spec: `iface/llm/kernel/hook.md#/Hooks are under L's llm`
+
+# works
+
+## llm call
+
+How one call goes through L, in the order it happens:
+
+1. A call naming no known model, or a flag the model does not take, is refused with 2 at once. `iface/llm/kernel/main.md#/Which model llm call uses`
+2. The `before_call` hooks run, and a blocking one stops the call with 5. `iface/llm/kernel/hook.md#/before_call`
+3. The call waits in a first-come queue for a free place. `iface/llm/kernel/main.md#/Queue`
+4. L sends it on with the key it keeps on its side. `iface/llm/kernel/key.md#/Keys stay on L's side`
+5. One reply comes back, and L does not retry a failure. `iface/llm/kernel/main.md#/L does not retry`
+6. One line goes into the ledger. `iface/llm/kernel/tokens.md#/Ledger`
+
+Ours, not the spec's: the model list, keys and limits are in `iface/llm/kernel/impl.md#/Model list`
+
+## names
+
+How an agent ends up on a real model:
+
+1. A shipped fsm source writes only a capability name and `$AOS_LLM_KERNEL`. `iface/llm/kernel/impl.md#/Model names`
+2. The agent is started with that env name set to an L. `iface/llm/kernel/main-detail.md#/llm call asks the model once`
+3. That L records the name with the real model behind it. `iface/llm/kernel/main.md#/Model list`

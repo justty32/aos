@@ -1,0 +1,144 @@
+Eca: an agent whose model is a CLI, such as Claude Code, in a screen a person can open. Everything on the agent page works on it too; this page is the screen and the CLI. X is the eca's root.
+
+# what
+
+## eca
+
+An agent whose llm passes each call to a CLI that runs in a screen a person can attach to. Its conversation, mail, timer and hooks work as for any agent.
+Spec: `iface/agent/eca/readme.md`
+
+## screen
+
+The CLI in a terminal that stays open, in the same conversation as the agent's rounds. While it is open, a round through the llm fails, and runs again once the screen is gone.
+Spec: `iface/agent/eca/main.md#/Same conversation`
+
+## duties
+
+Which jobs the CLI does itself and which aos does, on an eca carrying claude: notes, instructions, tools, hooks, compacting, timing.
+Spec: `iface/agent/eca/claude/main.md#/The duty table`
+Spec: `iface/agent/eca/claude/main.md#/Which duty is done by whom`
+
+## eca-a2a
+
+An eca extension that puts messages into the open screen instead of failing the round. Letters still go into the mailbox either way.
+Spec: `iface/agent/eca/eca-a2a/readme.md`
+
+## left alone
+
+What a person types in the screen, the CLI's own tools, and the CLI changing its own conversation are not seen by the agent.
+Spec: `iface/agent/eca/main.md#/Three things left alone`
+
+## compact
+
+With claude's `compact` item, `agent compact` asks the CLI to compact, and fails while the screen is open. Without it, compact works as for any agent.
+Spec: `iface/agent/eca/claude/compact.md#/The compact item`
+
+## files
+
+`X/eca/usage.jsonl` records the model's use and `X/eca/steps/` what hooks write. Carrying claude, `X/eca/claude/` holds what Claude Code is handed.
+Spec: `iface/agent/eca/as-eca.md#/Where eca's things are`
+Spec: `iface/agent/eca/claude/main.md#/Where claude's things are`
+
+# req
+
+## open
+
+- Open the screen and print its name:
+  `aos req X eca open`
+- Wait up to a minute for a round outside the screen, then open:
+  `aos req X eca open --wait 60`
+
+Mind: while the screen is open, rounds through the llm fail; they run again once it is closed. `iface/agent/eca/main.md#/Blocked while the screen is open`
+Spec: `iface/agent/eca/main-screen.md#/open`
+Spec: `iface/agent/eca/main-screen.md#/No open while running outside the screen`
+
+## close
+
+- Close the screen, keeping the conversation:
+  `aos req X eca close`
+
+Mind: it is refused while the CLI is answering.
+Spec: `iface/agent/eca/main-screen.md#/close`
+Spec, what runs again after: `iface/agent/eca/main-screen.md#/When the screen is gone`
+
+## watch
+
+- Follow what it does until this round is answered:
+  `aos req X eca watch`
+
+Spec: `iface/agent/eca/main-screen.md#/watch`
+
+## peek
+
+- See its state at once, without waiting in line:
+  `aos req X eca peek status`
+- See its use at once:
+  `aos req X eca peek usage`
+
+Mind: only these two. Any other CLI command goes in line as a message, `aos req X agent say /context`.
+Spec: `iface/agent/eca/main-screen.md#/peek`
+
+## ext ls
+
+- See the eca extensions X carries:
+  `aos req X eca ext ls`
+- Take on claude, from the next CLI start:
+  `aos req X eca ext add claude`
+- Let Claude Code do the compacting:
+  `aos req X eca claude ext add compact`
+
+Spec: `iface/agent/eca/as-eca.md#/Which eca extensions it carries`
+Spec: `iface/agent/eca/claude/main.md#/Items at the claude level`
+
+## ext add eca
+
+- Make a running agent an eca:
+  `aos req X ext add eca`
+
+Mind: its llm must be a CLI adapter; nobody checks. `iface/agent/eca/main.md#/CLI adapter`
+Spec: `iface/agent/eca/as-eca.md#/Which agent is an eca`
+
+# exec
+
+## open -a
+
+- Open the screen and put your own terminal on it:
+  `aos exec X eca open -a`
+- Wait first for a round outside the screen:
+  `aos exec X eca open -a --wait 60`
+
+Mind: only on a terminal, so it is run, not asked. Without `-a` it is a request, `aos req X eca open`.
+Spec: `iface/agent/eca/main-screen.md#/open -a`
+
+## eca-usage
+
+- See the Claude Code account's use, on a spare eca:
+  `eca-usage X`
+
+Mind: a plain command, not `aos exec`; only on an idle open screen that nobody types in.
+Spec: `iface/agent/eca/eca-usage.md#/Calling eca-usage`
+
+# works
+
+## round
+
+How a round goes through the CLI, in the order it happens:
+
+1. The agent calls its llm, which on an eca is a CLI adapter. `iface/agent/eca/main.md#/CLI adapter`
+2. If the screen is open, the call fails at once and the round stops. `iface/agent/eca/main.md#/Blocked while the screen is open`
+3. Otherwise the adapter passes it to the CLI, in the same conversation. `iface/agent/eca/main.md#/Same conversation`
+4. The CLI calls tools itself, and the agent's tools through aos-mcp. `iface/agent/eca/main.md#/CLI adapter`
+5. The adapter answers when the CLI is done, within its own time limit. `iface/agent/eca/timeout.md#/The CLI adapter's limit`
+6. The use the CLI reports is recorded. `iface/agent/eca/ledger.md#/usage.jsonl`
+
+Ours, not the spec's: `iface/agent/eca/impl.md`
+
+## screen
+
+What happens around the screen:
+
+1. `open` refuses while a model call runs outside the screen. `iface/agent/eca/main-screen.md#/No open while running outside the screen`
+2. `open` prints the screen's name, and `open -a` attaches your terminal. `iface/agent/eca/main-screen.md#/open -a`
+3. While it is open, rounds through the llm stop. `iface/agent/eca/main.md#/Blocked while the screen is open`
+4. Once it is gone, the rounds it stopped run again. `iface/agent/eca/main-screen.md#/When the screen is gone`
+5. When the eca stops, its screen closes and the conversation is kept. `iface/agent/eca/as-eca.md#/When eca is stopped`

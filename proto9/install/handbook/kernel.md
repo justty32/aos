@@ -1,0 +1,156 @@
+Kernel: what starts procs, stops them and starts them again. K is a kernel's root: the top one, `$AOS_KERNEL` over you, or an agent that carries kernel. Each proc under K has its root at `K/kernel/procs/<id>`.
+
+# what
+
+## kernel
+
+A proc that starts procs, kills them, lists them and starts them again; each has its root at `K/kernel/procs/<id>`. Any agent can carry kernel and be one too.
+Spec: `iface/proc/kernel/readme.md`
+
+## states
+
+In `ls -l` a proc is `running`, `stopped`, `sleeping`, or `added` when K took it in. A sleeping one wakes when K starts again.
+Spec: `iface/proc/kernel/main-restart.md#/Each proc's state`
+Spec, added: `iface/proc/kernel/main-restart.md#/Added procs in ls -l`
+
+## registry
+
+K's list of its procs, kept after they stop so they can start again. `{"registry": "off"}` in `K/kernel/conf.json` keeps it in memory only.
+Spec: `iface/proc/kernel/registry.md#/Switch for saving the registry list`
+
+## AOS_KERNEL
+
+Every proc a kernel starts gets `AOS_KERNEL`, that kernel's root, to start more with.
+Spec: `iface/proc/kernel/main.md#/AOS_KERNEL`
+
+# req
+
+## exec
+
+- Start a running thing from a source folder S under kernel K:
+  `aos req K kernel exec --cwd "$PWD" S`
+- Give it an id, a log file and one more env name:
+  `aos req K kernel exec --name worker --log log.txt --env NAME=VALUE S`
+- Shut it in, with a list of what it may see:
+  `aos req K kernel exec --ns /abs/list.json S`
+- Start an agent under you and give it work, step by step:
+  the page `doc/handbook/kernel-agent.md`
+
+Mind: the last line it prints is the id, and the new root is `K/kernel/procs/<id>`. S is a full path.
+Spec: `iface/proc/kernel/main.md#/exec`
+Spec, its flags: `iface/proc/kernel/exec.md`
+Spec: `iface/proc/kernel/log.md#/exec --log`
+Spec: `iface/proc/ns/kernel.md#/exec --ns`
+
+## kill
+
+- Stop proc `<id>`, keeping its root:
+  `aos req K kernel kill <id>`
+
+Mind: it first lets the proc stop itself. `iface/proc/kernel/main.md#/kill lets it stop itself first`
+Spec: `iface/proc/kernel/main.md#/kill`
+
+## start
+
+- Start a stopped or sleeping one again on its root:
+  `aos req K kernel start <id>`
+
+Spec: `iface/proc/kernel/main-restart.md#/start`
+
+## sleep
+
+- Stop one now, to be woken when K starts again:
+  `aos req K kernel sleep <id>`
+
+Spec: `iface/proc/kernel/main-restart.md#/sleep and wake`
+
+## wake
+
+- Wake a sleeping one now:
+  `aos req K kernel wake <id>`
+
+Mind: a stopped one is started with `start`; `wake` refuses it.
+Spec: `iface/proc/kernel/main-restart.md#/sleep and wake`
+
+## ls
+
+- List the ids:
+  `aos req K kernel ls`
+- See each one's state and source:
+  `aos req K kernel ls -l`
+- Get one JSON a line:
+  `aos req K kernel ls -j`
+- See them twenty at a time, page 2:
+  `aos req K kernel ls -l -c 20 -p 2`
+
+Spec: `iface/proc/kernel/main-restart.md#/ls -l`
+Spec: `iface/proc/kernel/ls.md#/ls paging and -j`
+
+## rm
+
+- Delete a proc and its root:
+  `aos req K kernel rm --kill <id>`
+- Take an added one off the list, its root left where it is:
+  `aos req K kernel rm <id>`
+
+Mind: without `--kill`, one that K started is refused. `iface/proc/kernel/main.md#/rm does not delete exec-started procs`
+Spec: `iface/proc/kernel/main.md#/add and rm`
+
+## add
+
+- Put a running thing that takes requests under K:
+  `aos req K kernel add /abs/root`
+
+Mind: K neither starts nor cleans up an added one, and `kill` only asks it to `ctl stop`. `iface/proc/kernel/main-restart.md#/Added procs are not cleaned up`
+Spec: `iface/proc/kernel/main.md#/add and rm`
+
+## procs
+
+- Send a request to proc `<id>` through K:
+  `aos req K kernel procs <id> state`
+
+Spec: `iface/proc/kernel/main.md#/procs`
+
+## rename
+
+- Give a stopped or sleeping one a new id:
+  `aos req K kernel rename <id> <new id>`
+
+Mind: a running one must be stopped or put to sleep first.
+Spec: `iface/proc/kernel/rename.md#/rename`
+
+## ext add kernel
+
+- Be a kernel yourself:
+  `aos req "$AOS_AGENT_SELF" ext add kernel`
+- Stop being one, your procs put to sleep:
+  `aos req "$AOS_AGENT_SELF" ext rm kernel`
+- See whether X is one:
+  `aos req X ext ls`
+
+Spec: `iface/proc/kernel/as-kernel.md#/How to carry it`
+Spec: `iface/proc/kernel/as-kernel.md#/Remove`
+
+# works
+
+## exec
+
+How K starts a proc, in the order it happens:
+
+1. K runs the target once, with no words and `AOS_PROC_SELF` set to the new root. `iface/proc/kernel/main.md#/exec`
+2. The proc also gets `AOS_KERNEL`, the root of K. `iface/proc/kernel/main.md#/AOS_KERNEL`
+3. With `--log`, K opens the log file before the start. `iface/proc/kernel/log.md#/Opening the file before start`
+4. If the target exits at once, exec fails and gives no id. `iface/proc/kernel/main.md#/target exits right after start`
+5. Otherwise the last line is the id, and the proc is on the list as `running`. `iface/proc/kernel/main-restart.md#/Each proc's state`
+
+Ours, not the spec's: `iface/proc/kernel/impl.md`
+
+## restart
+
+How procs stop and start again with their kernel:
+
+1. A proc that is killed or ends by itself is recorded `stopped`, and its root is kept. `iface/proc/kernel/main-restart.md#/Kept after stopping`
+2. When K stops, it kills the procs still running and records them `sleeping`. `iface/proc/kernel/main-restart.md#/When the kernel stops and starts again`
+3. When K starts again, it wakes the sleeping ones; `stopped` ones stay stopped. `iface/proc/kernel/main-restart.md#/When the kernel stops and starts again`
+4. A kernel under a kernel does the same, level by level down. `iface/proc/kernel/main-restart.md#/A kernel under a kernel`
+5. An agent that is a kernel stops its procs when it stops and wakes them when it starts. `iface/proc/kernel/as-kernel.md#/How to carry it`

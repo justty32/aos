@@ -1,0 +1,100 @@
+Tool: a program an agent's model may call, with arguments as JSON on stdin and its stdout as the result. Tools are added to one agent X, so the lines ask X's `agent`; tool T is a full path.
+
+# what
+
+## tool
+
+A file or folder that describes itself as a tooldef: a name, a description and a JSON Schema of its arguments. Registering a tool registers a function for the model.
+Spec: `iface/llm/tooldef.md#/What the description holds`
+
+## shipped
+
+`$AOS_HOME/tool/base/` holds ten tools: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`. `$AOS_HOME/tool/demo/` holds examples.
+Spec: `iface/base/home/main.md#/The toolkit is called tool`
+
+## tooldef
+
+A folder tool keeps it in `T/tooldef.json` and must be runnable; a file tool prints it when run with the word `tooldef`.
+Spec: `iface/llm/tooldef.md#/Description`
+
+## AOS_AGENT_SELF
+
+The env name a tool gets: the root of the agent that called it. A tool runs in that agent's cwd.
+Spec: `iface/agent/main/llm.md#/Calling a tool`
+
+## aos-mcp
+
+An agent extension that serves X's tools to an outside CLI over MCP, as an eca's are. It needs `tools-call` too.
+Spec: `iface/agent/aos-mcp/readme.md`
+
+# req
+
+## tools ls
+
+- See the tools X's model may call:
+  `aos req X agent tools ls`
+- See them as the model gets them:
+  `aos req X agent tools ls -j`
+- See the tooldef of one:
+  `aos req X agent tools get read_file`
+
+Spec: `iface/agent/main/llm.md#/tools`
+
+## tools add
+
+- Give X a shipped tool:
+  `aos req X agent tools add '$AOS_HOME/tool/base/now'`
+- Give it under another name:
+  `aos req X agent tools add --name clock -- '$AOS_HOME/tool/base/now'`
+- Give it with your own description for the model:
+  `aos req X agent tools add --desc 'the time now' -- '$AOS_HOME/tool/base/now'`
+
+Mind: T is a full path, or a word like `$AOS_HOME/...` in quotes, kept as written; it is recorded, not copied. `iface/agent/main/detail.md#/tools`
+Spec: `iface/agent/main/llm.md#/tools`
+
+## tools rm
+
+- Take tool now away from X:
+  `aos req X agent tools rm now`
+
+Spec: `iface/agent/main/llm.md#/tools`
+
+## tools call
+
+- Run X's tool now as its model would:
+  `echo '{"local": true}' | aos req X agent tools call now`
+
+Mind: X must carry `tools-call`; `aos req X agent ext ls` says. `iface/agent/tools-call/main.md#/Adding and removing tools-call`
+Mind: exit 4 means the tool ran and failed, maybe after doing some work. `iface/agent/tools-call/main.md#/Exit codes of tools call`
+Spec: `iface/agent/tools-call/main.md#/tools call`
+
+## hook before_tool
+
+- Run a program before each tool call, able to block it or change its arguments:
+  `aos req X agent hook before_tool add -b -- <program> [argv...]`
+
+Spec: `iface/agent/hook-tool.md#/A before_tool -b hook can change arguments`
+
+# exec
+
+## T
+
+- Run a tool yourself, its arguments on stdin:
+  `echo '{}' | aos exec $AOS_HOME/tool/base/now`
+- Without a shell:
+  call it, if it is one of your tools
+
+Spec: `iface/llm/tooldef.md#/Calling`
+
+# works
+
+## call
+
+How one tool call goes, from the model or from `tools call`:
+
+1. The tool is found by the name `tools ls` prints. `iface/agent/tools-call/main.md#/tools call`
+2. The arguments are checked against its inputSchema; a failed check goes back as the result. `iface/agent/main/llm.md#/Calling a tool`
+3. `before_tool` hooks run, and a `-b` one may block it or change the arguments. `iface/agent/hook-tool.md#/A before_tool -b hook can change arguments`
+4. The tool runs once in X's cwd, with `AOS_AGENT_SELF` set and the arguments on stdin. `iface/agent/main/llm.md#/Calling a tool`
+5. Its stdout is the result, also on failure; stderr never reaches the model. `iface/llm/tooldef.md#/Only stdout is the result`
+6. The `tool` event fires. `iface/agent/tools-call/main.md#/Events and ids of outside calls`
