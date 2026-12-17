@@ -1,0 +1,80 @@
+這份寫讓一隻 agent 帶上 llm（`ext add llm`）要補什麼：現在卡在哪、規範新分支 `as-llm` 的提案、主線那幾句怎麼分、名單從哪讀的兩種做法、要補的程式與驗法、程式補好之前墊不墊、家機看不到的。
+
+# 11 agent 帶上 llm 要補什麼
+
+← [入口](README.md)｜上一份 [10-加掛](10-加掛.md)
+
+你 12-17 定了 `llm-proxy` 本身是 agent 又是 llm kernel（[10](10-加掛.md)）。所以帶的那一邊是 agent。agent 加掛是走過的路：加掛 kernel 就是這樣做的（`lib/agent/agentext.py` 的 `TOP`、`on_add`、`kernel_take_on`，帶了什麼會記在節點上）。kernel 那一側帶別的領域沒有人做過，這次不做。
+
+## 現在卡在哪
+
+| # | 卡在哪 | 出處 |
+|---|---|---|
+| 1 | 規範：別人加得上的領域，要自己寫明被加掛時怎麼算；沒寫的不能當它加得上。kernel 寫了（`as-kernel`），llm kernel 沒寫 | `base/ext/as.md` |
+| 2 | agent 的 `ext` 只認 kernel、eca、wca；`ext add llm` 現在回 1 | `lib/agent/agentext.py` 的 `TOP` |
+| 3 | `llm-kernel` 只能自己當一隻 proc：它要佔整個節點的 `.sock` | `lib/llm/kernel/llm-kernel` |
+| 4 | 名單從原始碼夾讀；出廠的 `src/eca-claude` 不能放真名 | `llm/kernel/impl.md`、`base/home` |
+
+## 規範：新分支 `llm/kernel/as-llm.md`
+
+`base/ext/as.md` 要每個加得上的領域答四件事。提案：
+
+| 要答的 | 提案 |
+|---|---|
+| 誰帶得動 | agent（X 那一層，跟 kernel、eca 並排）。程式做到哪，規範就寫到哪；不寫成「哪一層都可以」 |
+| 加與拿掉 | `X ext add llm` 馬上有，不用重起。`X ext rm llm` 照「llm kernel 停的時候」：在送的等回完，排著的回 1；`X/llm/` 留著。改名單就是拿掉再加回來，agent 自己的對話不受影響 |
+| 放哪、哪裡收請求 | `X llm …` 與 `X/llm/.sock`，跟自己一隻時一樣；檔都在 `X/llm/` |
+| 停了再起 | X 記著自己帶 llm，再起照舊帶上。停的時候先停 llm 這一塊，再做 agent 本來的收尾；起的時候 llm 這一塊先能答，才送 `started` |
+
+**主線那幾句怎麼分。** `llm/kernel/main.md` 寫「L 是一隻 proc」：L 自己收請求，`state`、log、`ctl stop` 照 proc 的規矩。被帶上之後這三樣是 agent 的，不是 llm 這一塊的。`as-llm` 要寫明：
+
+- `X state`、`X ctl stop` 歸 agent；停 agent，llm 跟著停。
+- `llm status` 與 `X/llm/status` 照舊歸 llm，跟 agent 忙不忙（`agent status`）是兩回事。
+- log 只有一份，llm 寫的行以 `llm:` 開頭（agent 帶 kernel 時也是這樣，`proc/kernel/log.md`）。
+- main 那一節要不要補半句指過來，寫的時候定。
+
+## 名單從哪讀（新待裁第 2 題）
+
+規範 `llm/kernel/impl.md`「Model list」現在寫：名單在原始碼夾的 `llm/conf.json`，起來時讀一次。
+
+| 看什麼 | 甲 讀節點自己的 `X/llm/conf.json` | 乙 節點用自己的原始碼夾，名單照舊在原始碼夾 |
+|---|---|---|
+| 規範那一句 | **要改**：被帶上時讀 X 的。`as-kernel` 的 `X/kernel/conf.json` 只放登記表的開關、不是名單，只能當「設定放節點自己的夾」的先例 | 不用改，補半句「被帶上時，是帶它的那一隻的原始碼夾」 |
+| 節點從哪起 | 出廠的 `src/eca-claude`；換版自動跟上 | 自己一個夾（照 `src/eca-claude` 的樣子，多一個 `llm/conf.json`）。出廠的改了，這個夾要跟著對；執事的 `eca-butler` 也是這樣 |
+| 名單檔在哪 | 活樹 `run` 底下放一個連結，指到 repo 的範例夾；刪節點時連結跟著沒了 | 那個夾裡放連結，指到 repo 的範例夾；不在 `run` 底下 |
+| 多的名字 | 沒有 | 那個夾的名字與位置（候選 `~/repo/aos-comp-wsl/` 底下，跟著名字審查） |
+
+推薦乙：節點反正要重起一隻，規範那一句不用動，名單不放在跑出來的夾裡。
+
+## 程式（排在轉正之後）
+
+- `lib/llm/kernel/`：把 L 拆成別的程式帶得動的一塊，不佔 X 的 `.sock`、不管行程自己的 `state`。自己當一隻的用法不變。
+- `lib/agent/agentext.py`：`TOP` 多認 `llm`；接上去的那一段照 `agentextkern.py` 的樣子寫。
+- [ext-register-1217](../ext-register-1217/README.md) 正在把 agent 的擴充改成自己登記；這一段排在它後面、照它的樣子寫成一個 plug。
+- 沒估行數。
+
+## 驗法（全在暫存樹，用 `fake-llm`）
+
+1. 一隻 agent `ext add llm` 回 0；`ext ls` 列得出 llm；它自己的對話、信箱沒被動到。
+2. `X llm models`、`X llm call` 跟自己一隻的 L 答得一樣；agent 正在一輪裡（忙）的時候照樣答。
+3. `X agent llm`（它自己用哪個模型）與 `X llm`（它當 L）互不影響。
+4. `ext rm llm`：在送的回完、排著的回 1、`X/llm/` 還在、agent 還在跑。再 `ext add llm`：讀到改過的名單，帳接著記。
+5. 整棵停再起：X 還帶著 llm，不用再加一次。
+6. 名單不在或壞了時怎麼答（照第 2 題定的寫）。
+7. 自己當一隻 proc 的 L：轉正那張 65 個呼叫的單子一行不差。
+
+## 程式補好之前墊不墊（新待裁第 3 題）
+
+- 甲 不墊：fsm 照現在直連，等 `ext add llm`。fsm 的行只改一次。
+- 乙 墊：節點換成 agent 之後先 `ext add kernel`，在它底下起一隻標準的 L（`…/llm-proxy/kernel/procs/<名字>`），fsm 先經過它。不改程式，帳馬上有數字。之後搬到節點上：三隻 fsm 的行改兩次、帳的檔搬一次、墊的那隻要刪。
+
+推薦甲：你要的是一個節點；墊的那隻正是你說不要多掛的。帳晚幾天有，第二段本來就排在轉正之後。
+
+## 家機：這裡看不到的
+
+家機的活樹我看不到，三樣都當不知道：樹上有沒有 `llm-proxy`、有沒有已經在跑的 L、`~/aos/home/src/llm` 在不在。
+
+- 出廠的 `src/llm` 只登記一個假模型，在不在都不影響：真的名單還是從 repo 的範例夾來。
+- 要是家機已經有人用別的名單夾起過一隻真的 L：新待裁第 4 題多一格「沿用那一隻」。
+- 第 2 題選乙的話，家機要有同一個原始碼夾（`aos-comp-wsl` 是公司這台的，家機要另找地方）。
+- 開工前請窗口在家機看一眼 `~/aos/run/kernel/procs/` 再定。

@@ -1,4 +1,4 @@
-這份是第 8 條「用不同的 llm」的做法：活樹要有一隻真的 llm kernel（12-17 裁了掛在 `llm-proxy` 上），fsm 都經過它，真名只寫一處；四步、名字怎麼取、做完看得到什麼。
+這份是第 8 條「用不同的 llm」的做法：活樹要有一隻真的 llm kernel（12-17 裁了：`llm-proxy` 這個節點本身是 agent 又是 L），fsm 都經過它，真名只寫一處；四步、名字怎麼取、做完看得到什麼。
 
 # 02 用不同的 llm（第 8 條）
 
@@ -10,7 +10,7 @@
 
 活樹要有一隻真的 llm kernel（下面叫 L），三隻 fsm 都改成經過它。proxy 上的真名只寫在 L 的名單一處。之後要換模型、加一家，只改那一個檔。
 
-**12-17 你裁了：L 不另起一隻，掛在 root 底下現有的 `llm-proxy` 上**（[09](09-裁決.md)）。名單、preset、流水帳、排隊的程式都有；「kernel 多帶一個 llm」這一塊還沒有，要先補規範與程式（[10](10-加掛.md)）。所以第 1 步的後半、第 3 步要等它。
+**12-17 你裁了：L 不另起一隻；`llm-proxy` 這個節點本身是 agent、管 `~/repo/llm_proxy`、同時是 L，底下的 alt 拿掉**（[09](09-裁決.md)、[10](10-加掛.md)）。名單、preset、流水帳、排隊的程式都有；「agent 多帶一個 llm」這一塊還沒有，要先補規範與程式（[11](11-帶上llm.md)）。所以第 1 步的後半、第 3 步要等它。
 
 ## 為什麼走這條路
 
@@ -33,7 +33,7 @@
 
 ## 四步
 
-**1. 寫名單、加掛。** 名單是範例夾 `proto9/example/llm-local/` 裡的 `llm/conf.json`（第 2 題）。一個模型一項，例：
+**1. 寫名單、帶上 llm。** 名單是範例夾 `proto9/example/llm-local/` 裡的 `llm/conf.json`（第 2 題）。一個模型一項，例：
 
 ```
 {"name": "sol", "about": "general work",
@@ -41,17 +41,17 @@
  "flags": ["effort", "max_tokens"], "efforts": ["low", "medium", "high", "xhigh"], "timeout": 600}
 ```
 
-名單現在就可以寫。上活樹是一個請求，等加掛的程式做好：
+名單現在就可以寫。上活樹分兩步：節點先換成一隻 agent（[10](10-加掛.md)「怎麼換過去」，不用改程式）；等程式做好，再一個請求：
 
 ```
 aos req ~/aos/run/root/kernel/procs/llm-proxy ext add llm
 ```
 
-加掛的 L 從哪讀名單是新待裁第 3 題。同時幾個在送（`"limit"`）先設成 fsm 的隻數。
+帶上的 L 從哪讀名單是新待裁第 2 題。同時幾個在送（`"limit"`）先設成 fsm 的隻數。
 
 **2. 每個模型實際打一遍，記成一張表。** 現在就可以做：在暫存樹用同一份名單起一隻 L，對真的 proxy 打，不碰活樹。一列一個模型：純文字一輪、叫工具一輪、有沒有回用量、每一檔思考程度有沒有用、收不收圖、最久等了幾秒。只把真的有用的旗標登記進名單。六到十個模型、每個約五次呼叫。6.2、6.3 那三組要你先重起 proxy。表放名單那個夾的小 README，寫日期。
 
-**3. 換 fsm 的 llm 行。** 加掛之後，窗口做，你在座的時候。L 的位址就是 `llm-proxy` 那個節點：
+**3. 換 fsm 的 llm 行。** 帶上 llm 之後，窗口做，你在座的時候。L 的位址就是 `llm-proxy` 那個節點：
 
 ```
 aos req <sol> agent llm set $AOS_HOME/bin/aos req /home/guanyu/aos/run/root/kernel/procs/llm-proxy llm call <preset> --from sol
@@ -63,9 +63,9 @@ aos req <sol> agent llm set $AOS_HOME/bin/aos req /home/guanyu/aos/run/root/kern
 aos req <sol> agent llm timeout 600
 ```
 
-原始碼夾也寫一份 `agent/llm-timeout`（一行 `600`），之後從這個夾起的都帶。換完問一句、看 `L llm tokens` 多一行、`agent llm timeout` 印 600。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子；要只改一次，就讓那一行等加掛（[06](06-先後與驗法.md)）。
+原始碼夾也寫一份 `agent/llm-timeout`（一行 `600`），之後從這個夾起的都帶。換完問一句、看 `L llm tokens` 多一行、`agent llm timeout` 印 600。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子；要只改一次，就讓那一行等這一步（[06](06-先後與驗法.md)）。
 
-**4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單同一份。家機的樹沒有 `llm-proxy` 這個節點，掛哪是新待裁第 4 題。
+**4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單同一份。家機的樹我看不到，怎麼做是新待裁第 4 題。
 
 ## 名字怎麼取
 
@@ -93,8 +93,8 @@ terra 不登記：`wf/workflows/common/user.md` 記著 11-14 定的「不走 cod
 - `L llm models`：有哪些模型、各收不收圖。
 - `L llm queue`：現在誰在送、誰在排。
 - `L llm tokens`：今天每個模型、每個報的名字各幾次、in、out 多少。現在這個數字散在三隻身上，加不起來。
-- 換模型：改名單一行，把 llm 拿掉再加回來（`ext rm llm`、`ext add llm`）；節點與底下的 alt 不用停。
-- 管 proxy 的那隻 agent 用自己的 `$AOS_KERNEL` 也看得到上面這幾樣（[10](10-加掛.md)）。
+- 換模型：改名單一行，把 llm 拿掉再加回來（`ext rm llm`、`ext add llm`）；節點自己不用停，它的對話不受影響。
+- 管 proxy 的那隻 agent 就是 L 自己，上面這幾樣它問自己就有（[10](10-加掛.md)）。
 
 第三樣就是第 7 條要的讀數。所以這一步是三條共用的第一步。
 

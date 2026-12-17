@@ -21,7 +21,7 @@
 
 你第 563 段：「電力部門，就是負責管理token額度/同時間的llm session或eca session的。」
 
-就是 L，多一個檔 `L/llm/limits.json`。L 掛在 `llm-proxy` 上（[10](10-加掛.md)），所以是 `…/procs/llm-proxy/llm/limits.json`。例：
+就是 L，多一個檔 `L/llm/limits.json`。L 就是 `llm-proxy` 那個節點（[10](10-加掛.md)），所以是 `…/procs/llm-proxy/llm/limits.json`。例：
 
 ```
 [{"cost": "running", "who": "all",  "per": "now", "max": 3,       "then": "wait"},
