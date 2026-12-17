@@ -18,5 +18,5 @@
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連與沙盒，加 WSL 與 Windows 本機互通：同台跨樹本來就通，建議先只過信、走另開私人 git repo、pump 把 from／to／reply_to 換成收件那台的寫法；WSL↔Windows 只差 Windows 叫 WSL；沙盒三個擋路；照 argon 審查改；十五題待裁 |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
-| [user-butler-1217](user-butler-1217/README.md) | 執事（英文 butler）：user 原地加掛 kernel、執事篩信寫條子給他；已裁，授權先乙加再確認的頭尾字、事實題可代回（opus 以上、要謹慎）、me ls；六個新待裁 |
+| [user-butler-1217](user-butler-1217/README.md) | 執事（英文 butler）：user 原地加掛 kernel、執事篩信寫條子給他；已裁，授權先乙加再確認的頭尾字、事實題可代回（opus 以上、要謹慎）、me ls；七個新待裁 |
 | [user-attention-1217](user-attention-1217/README.md) | attention：user kernel 的擴充，有人找他先轉給它；格式標準、上限、afk/back 狀態；已裁，標準正本出廠放 proto9、個人放 aos-comp-wsl；七個新待裁 |
