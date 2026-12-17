@@ -13,3 +13,4 @@
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事的計畫：零件都有但沒有常設的鐘；先小試三支不用模型的腳本（推、早上那一頁、收工清單）加一隻掛鐘的 agent；八題待裁 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化：長路徑都是信的 from 欄、只給人與模型看；存的不動只換印的，有掛載且對得上才印 ~/aos/mnt 路徑，否則照舊；aos-boot 加可選 --mnt；九題待裁 |
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本（短腳本寫樹的形狀、共用做法在 lib，接 lualib）與 portable、updatable 兩份新規範各四種意思；暫存樹實測根基改名與 home 改名；九題待裁 |
+| [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 llm preset：三條共用第一步是活樹起一隻 llm kernel（不改程式），之後補上限表與 preset 串；十二題待裁 |
