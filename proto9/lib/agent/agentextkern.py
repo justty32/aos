@@ -76,8 +76,11 @@ class KernelExtMixin:
         return False
 
     def kernel_serve(self):
-        if self.kernel is not None:
-            self.kernel.serve()
+        """X/kernel/.sock, once: the start (ext_serve) and an "X ext add kernel" that came in on X/.sock before it can
+        both get here; the second finds it served and leaves it (two binds at once failed with EADDRINUSE)."""
+        with self.cv:
+            if self.kernel is not None and not self.kernel.servers:
+                self.kernel.serve()
 
     def kernel_wake(self):
         """On a start the procs it started wake before started is sent ("One more step when stopping and starting again"

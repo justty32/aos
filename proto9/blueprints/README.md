@@ -35,7 +35,7 @@ proto9/blueprints/aos-blueprint read  ~/aos/run/root > tree.py                 #
 - **建**：先檢查（根的 kernel 在跑、target 與 cwd 在、`env` 的名字殼裡有、`--src` 寫得進去、`ref` 指得到前面的），外面現成的原始碼夾連結沒斷，有一樣不對就一個呼叫都不發、一次列完。再做原始碼夾，再一層一層問 `kernel ls -j`：沒有就 `exec`，在跑就跳過，停著或睡著就停下、印叫醒那一行；名單沒有但夾在也停下。已經在的只報不一樣（`differs`），從不改、不刪（擴充只補從沒有過的；人拿掉的不加回），所以可以重跑。
 - **原始碼夾**：寫在旁邊的暫存夾，寫完才換進位置。指出 base 的相對連結改成絕對的；`agent/llm` 開頭的相對路徑在 home 裡就寫成 `$AOS_HOME/…`。夾已經在就只比對、報哪裡不一樣；要換新的自己移走再跑。
 - **讀回**：`kernel ls -j` 加各級 `meta.json` 的 `ext-added`、`ext-deleted`。照 id 排；`ref` 讀不回來（只寫 env 的名字）；起來後才改的（llm、工具、目標）不讀；`kernel add` 進來的寫成註解。
-- 暫時的繞法：剛起的 agent 在擴充還沒接好前就收請求，這時送 `ext add kernel` 它會退出（lib 的毛病）。所以對剛起的那隻先等 `X/ext/.sock` 出現（規範沒寫，靠 lib 現在的做法），再多等半秒才送；等不到會印一行 note。lib 修好就拿掉。
+- 剛起的那隻，`kernel exec` 一回來就送它的 `ext` 請求，不用等（以前 lib 在這時收 `ext add kernel` 會退出，所以要先等 `X/ext/.sock`；lib 已修，這段等待拿掉了）。
 - `--env` 的值經 argv 交給 `aos`，跑的當下 `ps` 看得到；藍圖檔與輸出都不放值。
 
 ## 檔

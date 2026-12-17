@@ -8,7 +8,6 @@ there. Failures: check() returns why; build() raises Stop when it has to stop pa
 import json
 import os
 import subprocess
-import time
 
 import aos_blueprint_src as bsrc
 from aos_blueprint import ROOT_LEVEL, Ref, Src, check_refs, expand, root_of, walk
@@ -16,8 +15,6 @@ from aos_blueprint import ROOT_LEVEL, Ref, Src, check_refs, expand, root_of, wal
 CALL_TIMEOUT = 60      # s: one 'aos req' call; 'kernel exec' answers once the proc has started
 NO_ANSWER = 124        # exit code given back when aos did not answer within CALL_TIMEOUT (as timeout(1) does)
 HIDDEN = '...'         # printed instead of an env value that may be a secret
-UP_WAIT = 10.0         # s: at most, for a proc started now to serve X/ext/.sock before ext calls are sent to it
-UP_SETTLE = 0.5        # s: after that, for its start to finish taking on what its lists say
 
 
 class Stop(Exception):
@@ -218,8 +215,6 @@ def _level(procs, proc_ids, root, home, src_dir, say, started):
                 raise Stop(f'stopped at {x}: kernel exec failed (exit {rc}): {out}')
             say(f'done {shown}')
             started.append(x)
-            if p.ext_add or p.ext_rm:
-                _wait_up(x, say)
         elif entry['status'] in ('stopped', 'sleeping'):
             raise Stop(f"stopped at {x}: it is {entry['status']}; nothing was sent to it or below it. "
                        f'If it should run, start it: aos req {k} kernel start {proc_id}')
@@ -230,19 +225,6 @@ def _level(procs, proc_ids, root, home, src_dir, say, started):
         _ext(p, x, new, home, say)
         if p.procs:
             _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started)
-
-
-def _wait_up(x, say):
-    """An agent answers on X/.sock before its start has served X/ext/.sock and its kernel: an 'ext add kernel' sent in
-    that gap makes the start serve the kernel a second time and the agent exits (seen with src/human). So wait.
-    A stopgap for that lib bug, keyed to how the lib serves (no spec says X/ext/.sock comes last): remove it once fixed."""
-    end = time.monotonic() + UP_WAIT
-    while not os.path.exists(os.path.join(x, 'ext', '.sock')):
-        if time.monotonic() > end:
-            say(f'note: {x} did not serve X/ext/.sock in {UP_WAIT:g} s; sending its ext calls anyway')
-            return
-        time.sleep(0.05)
-    time.sleep(UP_SETTLE)
 
 
 def _differs(entry, p, home, src_dir):
