@@ -15,6 +15,6 @@
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本（python、有經驗的人在全新電腦 clone 後幾步搭起整棵樹含原始碼夾；看、做原始碼夾、建、讀回）與 portable、updatable（八題已裁：兩塊都是、接得上加跟得上、宣稱型、proc/ 底下、範本先）；三題新待裁（lib 放哪、名字、原始碼夾寫到哪） |
 | [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 llm preset：三條共用第一步是活樹起一隻 llm kernel（不改程式，同時調 agent llm timeout 600），之後補上限表與 preset 串；照 argon 審查改；十二題待裁 |
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 指令規劃：獨立指令、不設預設掛點、叫法跟 aos-mount 一樣，底下用 fusermount3 -u；有人在裡面先不卸；aos-shutdown 不順便卸（跟 short-addr 對齊）；照 argon 審查改；八題待裁 |
-| [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連與沙盒，加 WSL 與 Windows 本機互通：同台跨樹本來就通，建議先只過信、走另開私人 git repo；WSL↔Windows 只差 Windows 叫 WSL，用 C: 上的夾加指標檔補、等要用再做；沙盒重現兩個擋路並多查到一個；十四題待裁 |
+| [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連與沙盒，加 WSL 與 Windows 本機互通：同台跨樹本來就通，建議先只過信、走另開私人 git repo、pump 把 from／to／reply_to 換成收件那台的寫法；WSL↔Windows 只差 Windows 叫 WSL；沙盒三個擋路；照 argon 審查改；十五題待裁 |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑 exec 不通、req 通；推薦 X 落在掛載裡時先換成 @real 指的真路徑（含路徑中已有 @real 的一併消掉），real_of 放 _plan_exec，mail send --to 與 kernel add 存前也換；跟 short-addr 共用 aosmnt.py；照 argon 審查改；十二題待裁 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 的提案：擴充在自己模組寫常數 PART 登記，本體只在十二個固定點照表叫，不再寫死擴充名；圖算本體下一層、mail 自己登記 help、mail_gate 傳函式；七批施工；十四題待裁 |
