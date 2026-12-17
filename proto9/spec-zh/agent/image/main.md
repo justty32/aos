@@ -39,7 +39,7 @@
 
 history 連同 `"media"`、抄的圖，都算 aos規範/agent 的「接著本體裡的東西」：停了再起照樣在。
 
-停著時有人手改清單拿掉了 image，而 history 裡還有圖：圖照留、照送。起來時警告一行（英文），說 `ext add image` 或 `ext rm image`。
+停著時有人手改清單拿掉了 image，而 history 裡還有圖：圖照留、照送。起來時警告一行（英文），說 `ext add image` 或 `ext rm image`。這時 `ext rm image` 照樣照「拿掉 image 時清掉圖」清掉圖，清單不動（不寫 `"ext-deleted"`）。
 
 ### 沒帶 image 時
 

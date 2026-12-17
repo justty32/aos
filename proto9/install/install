@@ -3,7 +3,8 @@
 # $AOS_HOME laid out as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, the fsm
-# source folder src/fsm-text (on an llm kernel given at start: --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
+# source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
+# --env AOS_LLM_KERNEL=<its root>), doc/agent.md (and agent-tree.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (from proto9/aos, in lib/aos/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # Of the prototype's defs/ only human and kernel go to src/ (alice and eca stay examples of the prototype).
@@ -27,7 +28,7 @@ IN=$REPO/proto9/install                      # this folder: the system texts, do
 LIBNAME=agent-1207                           # lib/agent-1207/ keeps the prototype's own relative layout
 
 die() { echo "error: install: $*"; exit "${2:-1}"; }
-case "${1:-}" in -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
@@ -151,10 +152,11 @@ mkeca "$D/src/eca-claude"
 # The eca says what they carry, a meta a level, each the meta.json in that level's folder (ext-common rule 5: the
 # default, no .aosm; user 12-09 paragraphs 299, 338, 339, 12-14 evening): the top one lists the domains to take on,
 # agent and eca -- no kernel (paragraph 300), so an eca is no kernel until "X ext add kernel": what it starts goes
-# under the kernel over it; agent/ lists all that every agent carried before, eca/ lists eca-a2a.
+# under the kernel over it; agent/ lists all that every agent carried before and image ("Images to the CLI adapter" in
+# aos-spec/agent/eca), eca/ lists eca-a2a.
 for s in eca-claude; do
   echo '{"ext": ["agent", "eca"]}' > "$D/src/$s/meta.json" \
-    && echo '{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp"]}' > "$D/src/$s/agent/meta.json" \
+    && echo '{"ext": ["goal", "compact", "tools-call", "llm-self", "aos-mcp", "image"]}' > "$D/src/$s/agent/meta.json" \
     && mkdir -p "$D/src/$s/eca" && echo '{"ext": ["eca-a2a"]}' > "$D/src/$s/eca/meta.json" \
     || die "write src/$s/meta.json failed"
 done
@@ -162,10 +164,15 @@ done
 # src/fsm-text: an fsm (no shell; the agent loop asks its llm once a step) on an llm kernel, by a capability name only.
 # Which llm kernel is not written here: its agent/llm line says $AOS_LLM_KERNEL, given when the fsm is started
 # (kernel exec --env AOS_LLM_KERNEL=<root of an llm kernel>); the line is kept as written and its $AOS_... words are
-# replaced at each call ("Programs to run later" in aos-spec/base/req). The llm kernel registers smart-good itself.
+# replaced at each call ("Programs to run later" in aos-spec/base/req). The shipped llm kernel (src/llm) registers none
+# of the capability names (smart-good, smart-and-can-see-image, ...): the user registers them in that llm kernel's
+# llm/conf.json ("Model names" in aos-spec/llm/kernel/impl: real names, URLs and keys stay out of AOS_HOME).
 # The system text has no shell in it (system-noshell.md); the ten base tools and the new_mail hook as the eca has.
-mkfsm() {   # mkfsm <folder> <capability name>
-  local F=$1 t
+# The third argument says whether it carries image (aos-spec/agent/image): src/fsm-image does, on a model that takes
+# images ("Model names" in aos-spec/llm/kernel/impl); src/fsm-text does not (--image is refused at its door).
+mkfsm() {   # mkfsm <folder> <capability name> image|noimage
+  local F=$1 t img=
+  case $3 in image) img=', "image"';; noimage) ;; *) die "mkfsm $1: third argument image or noimage, not \"$3\"";; esac
   mkdir -p "$F/agent/tools" "$F/agent/hooks/new_mail/notify" || die "make $F failed"
   ln -s ../../lib/$LIBNAME/agent-src "$F/.exec" || die "link $F/.exec failed"
   echo "\$AOS_HOME/bin/aos req \$AOS_LLM_KERNEL llm call --model $2" > "$F/agent/llm" || die "write $F/agent/llm failed"
@@ -175,10 +182,11 @@ mkfsm() {   # mkfsm <folder> <capability name>
   ln -s ../../../../../../lib/$LIBNAME/builtin/mail_notify "$F/agent/hooks/new_mail/notify/mail_notify" || die "link mail_notify failed"
   cp "$IN/system-noshell.md" "$F/agent/system.md" || die "write $F/agent/system.md failed"
   echo '{"ext": ["agent"]}' > "$F/meta.json" \
-    && echo '{"ext": ["goal", "compact", "tools-call", "llm-self"]}' > "$F/agent/meta.json" \
+    && echo "{\"ext\": [\"goal\", \"compact\", \"tools-call\", \"llm-self\"$img]}" > "$F/agent/meta.json" \
     || die "write $F/meta.json failed"
 }
-mkfsm "$D/src/fsm-text" smart-good
+mkfsm "$D/src/fsm-text" smart-good noimage
+mkfsm "$D/src/fsm-image" smart-and-can-see-image image
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
 for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage; do

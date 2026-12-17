@@ -1,8 +1,8 @@
-# agentmedia.py: receives, stores and cleans the pictures given with a message (agent rules 62-64): --image paths are checked and copied into X/agent/media/ (a one-shot: a folder of its own, taken away at the end), the history entry points to the copy by "media", and a copy no message points to any more goes at the next save; a mixin of agent.Agent.
+# agentmedia.py: receives, stores and cleans the pictures given with a message (aos-spec/agent/image, the extension image): --image paths are checked (refused at the door when image is not carried) and copied into X/agent/media/ (a one-shot: a folder of its own, taken away at the end), the history entry points to the copy by "media", "ext rm image" turns every picture into its mark, and a copy no message points to any more goes at the next save; a mixin of agent.Agent.
 import hashlib, os, shutil, struct, tempfile
 
 import aoslib as L
-from agentbase import MEDIA_MAX_BYTES, MEDIA_MAX_COUNT
+from agentbase import MEDIA_MAX_BYTES, MEDIA_MAX_COUNT, log
 
 EXT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}
 MEDIA_MAX_PIXELS = 25_000_000    # agent rule 62 (the limits are ours): width x height at most 25 million (5000 x 5000);
@@ -120,6 +120,17 @@ def check_one(p):
     return 0, mime, b
 
 
+def to_marks(e):
+    """One entry or message without its pictures: "media" goes, one mark a picture before its words (the kind history ls
+    prints; "Removing image clears the images" in aos-spec/agent/image). Changed in place -> how many pictures it had."""
+    if 'media' not in e:
+        return 0
+    ms = [m for m in e.pop('media') or [] if isinstance(m, dict)]
+    if ms:
+        e['text'] = ' '.join(media_mark(m) for m in ms) + (' ' + e['text'] if e.get('text') else '')
+    return len(ms)
+
+
 class MediaMixin:
     """the pictures given with a message (agent rules 62-64): a mixin of agent.Agent."""
 
@@ -135,7 +146,10 @@ class MediaMixin:
 
     def media_take(self, paths):
         """Check every path first (one that is not right: the whole message is not taken, nothing is written), then copy.
-        -> (0, [media item, ...]) with each copy held (it is not cleaned until media_release), or (exit code, English)."""
+        -> (0, [media item, ...]) with each copy held (it is not cleaned until media_release), or (exit code, English).
+        Without image ("Without image" in aos-spec/agent/image): exit 2 at the door, no file is read."""
+        if not self.has_ext('image'):
+            return 2, self.image_missing()
         if len(paths) > MEDIA_MAX_COUNT:
             return 2, f'--image: too many pictures: {len(paths)}, limit {MEDIA_MAX_COUNT}'
         got = []
@@ -163,6 +177,58 @@ class MediaMixin:
                 self.media_release(items)
                 return 1, f'--image: cannot keep a copy of the picture: {e.strerror or e}'
         return 0, items
+
+    def image_missing(self):
+        """The --image of an agent without image: what it lacks and how to take it on (a one-shot goes by S's list)."""
+        if self.oneshot:
+            return ('--image: this agent does not carry the extension image (a one-shot "S agent ask" goes by the source\'s '
+                    'list: add "image" to "ext" in S/agent/meta.json, or ask a running agent that has "X agent ext add '
+                    'image"); nothing taken')
+        X = self.root()
+        return (f'--image: this agent does not carry the extension image ("{X} agent ext ls" has no image; '
+                f'"{X} agent ext add image" takes it on); nothing taken')
+
+    def media_strip(self):
+        """"Removing image clears the images" in aos-spec/agent/image: every picture in the history and in the messages
+        not taken in yet goes, the words stay with one mark a picture before them (the kind history ls prints); the
+        entries are changed in place (a round in progress holds the same ones: its next model call has no pictures). The
+        copies go at the next save (media_gc). Under self.cv. -> (pictures, entries, of those pictures drawn by the model:
+        the ones on assistant entries)."""
+        n = k = drawn = 0
+        with self.cv:
+            for e in list(self.history) + list(self.inbox):
+                c = to_marks(e)
+                if c:
+                    n, k = n + c, k + 1
+                    drawn += c if e.get('role') == 'assistant' else 0
+        return n, k, drawn
+
+    def media_left(self):
+        """How many history entries and messages not taken in yet carry pictures."""
+        with self.cv:
+            return sum(1 for e in list(self.history) + list(self.inbox) if e.get('media'))
+
+    def image_start_warn(self):
+        """At start ("image when X stops and starts again" in aos-spec/agent/image): image was taken off the list by hand
+        while stopped and the history still has pictures. They are kept and still sent; one warning (status and log)."""
+        k = self.media_left()
+        if k and not self.has_ext('image'):
+            X = self.root()
+            w = (f'the history has pictures ({k} entr{"ies" if k != 1 else "y"}) but this agent does not carry the '
+                 'extension image (taken off its list while stopped): they are kept and still sent to the model; '
+                 f'"{X} agent ext add image" to take pictures again, or "{X} agent ext rm image" to turn them into marks')
+            log('warning: ' + w)
+            self.image_warn = w
+            self.warn(w)
+
+    def image_unwarn(self):
+        """ext add image or ext rm image settled it: the start's warning (image_start_warn) leaves status."""
+        with self.cv:
+            w, self.image_warn = getattr(self, 'image_warn', None), None
+            if w in self.warnings:
+                self.warnings.remove(w)
+        if w:
+            self.update_state()
 
     def media_release(self, items):
         """Let go of the hold media_take put on these (the message is in the inbox or the history now, or was turned away)."""

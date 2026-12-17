@@ -3,6 +3,7 @@ import threading, time
 
 import aoslib as L
 from agentbase import ASK_TIMEOUT, TAKEN, TIMED_OUT, ask_parked_text, ask_stalled_text, ask_timeout_text, stopped_text
+from agentmedia import to_marks
 
 
 class TalkMixin:
@@ -35,12 +36,16 @@ class TalkMixin:
                 return 1, 'agent is stopping'
             self.n += 1
             mid = f'm{self.n}'
-            self.inbox.append({'id': mid, 'text': text, 'queue': queue, **fd})
+            m = {'id': mid, 'text': text, 'queue': queue, **fd}
+            if m.get('media') and not self.has_ext('image'):     # "ext rm image" came while this one was being taken in:
+                to_marks(m)                                      # its marks only
+            ev = dict(m)        # received tells what was taken in (marks, not pictures, after an ext rm image)
+            self.inbox.append(m)
             self.known.add(mid)
             if box is not None:
                 box['mid'] = mid
             self.cv.notify_all()
-        self.fire('received', {'id': mid, 'text': text, 'queue': queue, **fd})
+        self.fire('received', ev)
         return 0, mid
 
     def listen(self, mid, end=None):
@@ -94,7 +99,7 @@ class TalkMixin:
                 note = self.stall_notes[mid]
                 if note.startswith('parked: '):
                     return TAKEN, ask_parked_text(note[len('parked: '):], mid, self.root())
-                return TAKEN, ask_stalled_text(note, mid, self.root())
+                return TAKEN, ask_stalled_text(note, mid, self.root(), self.media_left())
             for i, m in enumerate(self.inbox):
                 if m['id'] == mid:
                     del self.inbox[i]

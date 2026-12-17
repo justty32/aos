@@ -39,7 +39,7 @@ When only one image is the problem (damaged, or rejected by the llm), do not use
 
 History with its `"media"`, and the copies, follow "Carry on from the instance" in aos-spec/agent: they remain after a stop and a start.
 
-If someone edits the list while the agent is stopped and removes image while history still has images: keep the images and keep sending them. At start, write one warning line in English suggesting `ext add image` or `ext rm image`.
+If someone edits the list while the agent is stopped and removes image while history still has images: keep the images and keep sending them. At start, write one warning line in English suggesting `ext add image` or `ext rm image`. Then `ext rm image` still clears the images per "Removing image clears the images" and leaves the list as it is (no `"ext-deleted"`).
 
 ### Without image
 

@@ -29,7 +29,7 @@ Paths start at `$AOS_HOME/iface/`; a quoted word is a heading there (`json_get F
 | The eca screen | `aos help X eca` | `agent/eca/main-screen.md` "open" |
 | CLI's or aos's job | | `agent/eca/claude/main.md` "The duty table" |
 | wca | | `agent/wca/main.md` |
-| An fsm (no shell) on an llm kernel | `cat $AOS_HOME/src/fsm-text/agent/llm` | `llm/kernel/impl.md` "Model names"; `llm/kernel/main-detail.md` "llm call asks the model once" |
+| An fsm (no shell) on an llm kernel | `cat $AOS_HOME/src/fsm-text/agent/llm` (`src/fsm-image`: the same, carrying image) | `llm/kernel/impl.md` "Model names"; `llm/kernel/main-detail.md` "llm call asks the model once" |
 
 ## An agent under you
 

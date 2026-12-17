@@ -3,7 +3,7 @@ import copy, json
 
 import aoslib as L
 from agentbase import parse_range, reply
-from agentmedia import media_mark
+from agentmedia import media_mark, to_marks
 
 
 class HistMixin:
@@ -59,13 +59,17 @@ class HistMixin:
             p = L.AP('agent history append')
             p.add_argument('--role', choices=['user', 'assistant', 'tool'], default='user')
             p.add_argument('--id', default='')
-            p.add_argument('--image', action='append', default=[])      # agent rule 65: a picture with a user entry
+            p.add_argument('--image', action='append', default=[])      # "history with images" in aos-spec/agent/image
             a = p.parse_args(rest)
-            if a.image and a.role != 'user':
-                return reply(out, 2, 'agent history append: --image goes with --role user only')
+            if a.image and not self.has_ext('image'):      # "Without image": refused at the door, before anything else
+                return reply(out, 2, self.image_missing())
+            if a.image and a.role == 'tool':
+                return reply(out, 2, 'agent history append: --image goes with --role user or assistant, not tool (a tool '
+                             'entry has no pictures); nothing appended')
             e = {'role': a.role, 'text': stdin.read().decode('utf-8', 'replace').rstrip('\n')}
             if a.role == 'tool':
                 e['id'] = a.id
+            media = []
             if a.image:
                 rc, media = self.media_take(a.image)
                 if rc:
@@ -73,10 +77,12 @@ class HistMixin:
                 e['media'] = media
             try:
                 with self.cv:
+                    if e.get('media') and not self.has_ext('image'):     # "ext rm image" came after media_take: marks only
+                        to_marks(e)
                     self.history.append(e)
                     out.write(f'{len(self.history)}\n')
             finally:
-                self.media_release(e.get('media'))
+                self.media_release(media)      # the hold, also when the pictures became marks
             return 0
         if sub == 'rm':
             if len(rest) != 1:

@@ -1,5 +1,5 @@
 # agentext.py: how an agent hooks up ext (extdom.py) at X's level and at each subdomain's, and what adding or removing each name does.
-# Levels: X ext (agent always; kernel, eca, wca as declared), X agent ext (goal, compact, tools-call, llm-self, aos-mcp),
+# Levels: X ext (agent always; kernel, eca, wca as declared), X agent ext (goal, compact, tools-call, llm-self, aos-mcp, image),
 # X eca ext (eca-a2a), X wca ext (none yet). A start takes on what the list says (the source's on a level's first start,
 # then the level's own register X/meta.json, X/<subdomain>/meta.json) and registers what it took on.
 # Whether it is an eca or a wca is its own declaration: the list names it, nothing else is looked at ("Which agent is an
@@ -19,7 +19,7 @@ from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ex
 
 # The subdomains with an ext list of their own, in the order "X ext ls" lists them; registered here and nowhere else.
 # name -> the extensions that level knows.
-DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp'), 'eca': ('eca-a2a', 'claude'), 'wca': ()}
+DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp', 'image'), 'eca': ('eca-a2a', 'claude'), 'wca': ()}
 DECLARED = ('eca', 'wca')        # subdomains that are there only while X's list names them (their own declaration)
 TOP = ('kernel',) + DECLARED     # what X ext can add and remove; agent is there anyway and cannot be removed
 UNLISTED = '--a2a-unlisted'      # eca-llm's own flag (ours): eca-a2a is not carried at the eca level
@@ -81,8 +81,10 @@ class ExtMixin:
             self.extd[n] = ExtList(n, known, lst(n), self.cv, can_add, self.save, meta=m.get(n))
         ag = self.extd['agent']
         ag.on_rm_locked['goal'] = self.goal_take_off       # under the lock: no goal set between clearing it and the rm
+        ag.on_rm_locked['image'] = self.image_take_off     # under the lock: no picture comes in between clearing and the rm
+        ag.on_add['image'] = self.image_take_on
         ag.notes.update({'tools-call': self.note_tools_call, 'llm-self': self.note_llm_self,
-                         'compact': self.note_compact})
+                         'compact': self.note_compact, 'image': self.note_image})
         return self.extd
 
     def dom_take_on(self, name):
@@ -101,6 +103,21 @@ class ExtMixin:
         log(f'ext add: {name} (declared; nothing checks that its llm fits)')
         return ''
 
+    def image_take_on(self):
+        """X agent ext add image: nothing to prepare; a start's warning about pictures kept without image goes. -> ''."""
+        self.image_unwarn()
+        return ''
+
+    def image_take_off(self):
+        """X agent ext rm image ("Removing image clears the images" in aos-spec/agent/image): every picture in the history
+        and in the messages not taken in yet becomes its mark (agentmedia.media_strip); the copies go at the save after
+        the call. Asks nothing, takes no flag. -> ''."""
+        self.image_cleared = self.media_strip()
+        n, k, drawn = self.image_cleared
+        self.image_unwarn()
+        log(f'ext rm: image ({n} pictures removed from {k} entries, {drawn} of them drawn by the model)')
+        return ''
+
     # ----- what an rm says once it is off ("Remove now: rm" in aos-spec/base/ext: not checked, said) -----
     def note_tools_call(self):
         return 'aos-mcp needs tools-call: the calls it makes fail from now on' if self.has_ext('aos-mcp') else ''
@@ -116,6 +133,17 @@ class ExtMixin:
         return ('a wca needs compact for an over-long turn: from now on such a turn is retried without compacting, then cut'
                 if self.ext_here('wca') else '')
 
+    def note_image(self):
+        """What ext rm image cleared (image_take_off), and that it does not come back."""
+        n, k, drawn = getattr(self, 'image_cleared', None) or (0, 0, 0)
+        self.image_cleared = None
+        if not n:
+            return 'no pictures were in the history or waiting: nothing removed'
+        return (f'removed {n} picture{"s" if n != 1 else ""} from {k} entr{"ies" if k != 1 else "y"} (history and messages '
+                f'not taken in yet), {drawn} of them drawn by the model; the words stay, each picture left as a mark like '
+                f'"[image png 97B red.png]". They do not come back: "{self.root()} agent ext add image" takes pictures again from '
+                'then on')
+
     def note_eca_off(self):
         """X ext rm eca leaves an open screen as it is (removing is a declaration only); say how to end it."""
         if not self.proc or not self.screen_up():
@@ -126,7 +154,24 @@ class ExtMixin:
     def ext_call(self, level, argv, out):
         """The thin entry: "ext ..." at X, "<subdomain> ext ..." (agentcalls)."""
         d = getattr(self, 'extd', None) or self.ext_plug()
+        if level == 'agent' and argv == ['rm', 'image'] and not self.has_ext('image') and self.media_left():
+            return self.image_rm_absent(out)
         return d[level].call(argv, out)
+
+    def image_rm_absent(self, out):
+        """"image when X stops and starts again" in aos-spec/agent/image: image was taken off the list by hand while stopped
+        and the history still has pictures; the warning at start suggests "ext rm image", which then clears them (the list
+        is left as it is: image is not carried)."""
+        with self.cv:
+            if self.stopping:
+                out.write('error: ext rm: the agent is stopping; nothing changed\n')
+                return 1
+            self.image_take_off()
+        try:
+            out.write('it does not carry image\n' + self.note_image() + '\n')
+        finally:
+            self.save()
+        return 0
 
     def ext_serve(self):
         """X/ext/.sock, put with the other sockets of a running agent (taken away with them when it stops)."""

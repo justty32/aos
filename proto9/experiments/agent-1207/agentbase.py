@@ -106,10 +106,12 @@ def ask_timeout_text(t, mid, where, root):
             f'drop the whole round (and every message in it).\n{mid}')
 
 
-def ask_stalled_text(reason, mid, root):
+def ask_stalled_text(reason, mid, root, pictures=0):
     """"ask on a failed llm call" in aos-spec/agent: an ask (no -k) whose round stopped (llm failed / blocked) ends at once
     with exit 3 (taken, do not send it again). "llm failed|blocked: <reason>" (the reason as it is, any number of lines);
-    then, in English, what became of the message; the last line is its id."""
+    then, in English, what became of the message; the last line is its id. pictures: how many entries (history, messages
+    not taken in) carry pictures; with some, a failed call says the other two ways out ("When the llm takes no images"
+    in aos-spec/agent/image)."""
     why = ('a before_llm hook blocked the model call' if reason.startswith('llm blocked:')
            else 'the model call did not go through')
     reason = reason.rstrip('\n')
@@ -117,7 +119,17 @@ def ask_stalled_text(reason, mid, root):
             f'it stays in the history and goes to the model again with the next message said to the agent, which answers it '
             f'too (one answer for all of them). Use "{root} agent listen {mid}" to get that answer later (listen keeps waiting), '
             f'or ask with -k (--keep-waiting) to wait for it instead of ending at once. To drop it instead, "{root} agent ctl '
-            f'cancel" before the next message (it drops every message waiting from that round).\n{mid}')
+            f'cancel" before the next message (it drops every message waiting from that round).'
+            + (image_way_out(root, pictures) if pictures and not reason.startswith('llm blocked:') else '') + f'\n{mid}')
+
+
+def image_way_out(root, pictures):
+    """The two sentences a failed call adds while the history has pictures: one bad picture, or no more pictures."""
+    return (f' The history has pictures ({pictures} entr{"ies" if pictures != 1 else "y"}); if the llm refused them: when '
+            f'only one picture is the problem (broken, or refused), remove that entry with "{root} agent history rm <n>" '
+            f'(the number "{root} agent history ls" shows); if the llm takes no pictures at all, switch to one that does '
+            f'("{root} agent llm set ...") and then "{root} agent ctl retry", or, when this agent should take no more '
+            f'pictures, "{root} agent ext rm image" (each picture becomes a mark, the words stay).')
 
 
 def ask_parked_text(reason, mid, root):

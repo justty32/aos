@@ -202,6 +202,7 @@ def run(S, proc):
         log(f'restored from {ad}/save.json ({len(a.history)} history lines)')
     a.media_gc()                 # "No entry, no image" in aos-spec/agent/image: what no message points to any more (before it can take a call)
     a.ext_load()                 # takes on what the lists say (kernel, eca's X/eca/.exec too), registers it (agentext)
+    a.image_start_warn()         # "image when X stops and starts again" in aos-spec/agent/image: pictures kept, image not listed
     a.wca_after_start()          # "Which wca extensions it carries" in aos-spec/agent/wca/as-wca: a wca without compact says so (agentwca)
     a.update_state()
     place_mail_exec(proc)

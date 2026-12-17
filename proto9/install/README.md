@@ -20,7 +20,7 @@ export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安�
 ```
 bin/   kernel aos aos-boot aos-shutdown aos-mount aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check
 lib/   程式（agent-1207/、aos/、aostool/、p9ft/）
-src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
+src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型）
 tool/  base/（十支基本工具）、demo/
 doc/   agent.md、agent-tree.md（給 agent 讀）、installed-from
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
@@ -56,7 +56,7 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 - **重起後 agent 沒回來？** 名單 `K/kernel/registry.json` 預設開；`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關，關了就不叫醒。
 - **另一個 Claude 帳號？** `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`，再往 alt 底下起 eca。
 - **接真模型？** 把 `src/llm` 複製到 `$AOS_HOME` 外面改 `llm/conf.json`，金鑰檔也放外面。不經 llm kernel 也行：`aos req X agent llm set $AOS_HOME/lib/agent-1207/llm/openai-text --url <整個端點> --model <上游的真名> --key-file <只有自己讀得到的金鑰檔>`（收圖的用 `llm/openai-image`；`--url` 沒有預設）。
-- **起一隻 fsm？** 先有一隻 llm kernel（上一條），它的 `llm/conf.json` 登記模型名 `smart-good`（`llm models` 對一次）；再 `aos req R kernel exec --name f1 --cwd <工作夾> --env AOS_LLM_KERNEL=<那隻 llm kernel 的根> $AOS_HOME/src/fsm-text`。`agent/llm` 那行存的是沒換的 `$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model smart-good`，每次問模型時才換；沒給 `--env` 也起得來，status 一行警告、每句都說缺什麼。
+- **起一隻 fsm？** 先有一隻 llm kernel（上一條）；出廠的 `src/llm` 不登記這些能力名（`smart-good`、`smart-and-can-see-image`），要自己在那隻 llm kernel 的 `llm/conf.json` 登記（真的模型名、網址、金鑰每台不同，不進 `$AOS_HOME`，見 spec `llm/kernel/impl.md`「Model names」；`llm models` 對一次）；用 `src/fsm-image` 的話登記 `smart-and-can-see-image`，而且那個模型要登記 `"media": ["image"]`；再 `aos req R kernel exec --name f1 --cwd <工作夾> --env AOS_LLM_KERNEL=<那隻 llm kernel 的根> $AOS_HOME/src/fsm-text`。`agent/llm` 那行存的是沒換的 `$AOS_HOME/bin/aos req $AOS_LLM_KERNEL llm call --model smart-good`，每次問模型時才換；沒給 `--env` 也起得來，status 一行警告、每句都說缺什麼。
 - **改了 `src/` 裡的東西？** 重裝會蓋回去：複製到外面再改，從那裡 `kernel exec`。
 
 ## 這夾的檔
