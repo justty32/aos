@@ -9,7 +9,7 @@
 | [wca-1217](wca-1217/README.md) | wca 的系統提示與工具規劃：跟 fsm 一樣十支、通用那份改三處加 wca 一段共 243 words；六題待裁 |
 | [promote-1217](promote-1217/README.md) | experiments 轉正的可執行計畫：134 支分 25 夾（對照表 moves.tsv）、十二批與每批的比對、65 個呼叫的整套驗法實跑過、活樹靠舊名連結照正規那一行換；十四題待裁 |
 | [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊：規劃定案並已施工——proto9/install/handbook/ 入口加十三頁英文（tldr 樣子）、裝成 doc/handbook/、doc/agent.md 改連結、系統提示指過去；中文審閱譯本在 譯本/ |
-| [newcomer-user-1217](newcomer-user-1217/README.md) | 新人與使用者相關：十一題已裁；甲小實驗第一條（信加 hu）做完，3 分 44 秒、4 行；使用者要「我就是 agent」的包裝（名字待挑 me／my／hu）、不主動叫人；丙的列表搬到 10 |
+| [newcomer-user-1217](newcomer-user-1217/README.md) | 新人與使用者相關：十一題已裁；甲小實驗信（4 行、3 分 44 秒）與當面問（2 行、1 分 38 秒內）做完；包裝名字定 me；丙的列表在 10；Desktop 那條在試 |
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：規劃定案並施工——wf/tools 五支（hand-in、tree-check、repo-check、push-main、scratch-sweep）加 aos-clean，在暫存樹與假遠端驗過；活樹的 chores agent 與鐘待窗口上 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化（使用者中途給的方向：可選的 AOS_MNT_NORMAL、aos-boot --mnt）：印的時候換成掛載路徑，mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aosmnt.py；照 argon 審查改三處；九題待裁 |
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹的藍圖（blueprint）與 portable、updatable：全部已裁；入口 aos-blueprint、lib 放 proto9/blueprints/、原始碼夾用 --src 給；中文用字改藍圖；四列模組與函式名標未問 |
