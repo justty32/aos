@@ -10,7 +10,7 @@
 | [promote-1217](promote-1217/README.md) | experiments 轉正的可執行計畫：134 支分 25 夾（對照表 moves.tsv）、十二批與每批的比對、65 個呼叫的整套驗法實跑過、活樹靠舊名連結照正規那一行換；十四題待裁 |
 | [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊規劃：四層（對象 → what／req／exec／works → 標題 → 答案），答案照 tldr 的樣子（兩句這是啥、最多四個「做某事：一行」、幾步流程），每條落在規範的指標上；吸收 doc/agent.md 兩份地圖、放 doc/handbook/、十三個對象、英文正本；題目都已裁；附施工順序 |
 | [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表）與「使用者相關」六種可能的意思；兩個卡點已修、第 4 站照 argon 審查拆三段；十題待裁 |
-| [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：照 alt 兩天半的軌跡挑五支不用模型的腳本（hand-in、tree-check、repo-check、push-main、scratch-sweep）加一隻掛鐘的 chores；早上只看不拉、push 要工作樹全乾淨；照 argon 審查改；施工排在轉正之後 |
+| [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：照 alt 軌跡挑五支不用模型的腳本（hand-in、tree-check、repo-check、push-main、scratch-sweep）加一隻用 human 範本起、掛鐘的 chores；早上只看不拉、push 要工作樹全乾淨；照 argon 兩輪審查改 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化（使用者中途給的方向：可選的 AOS_MNT_NORMAL、aos-boot --mnt）：印的時候換成掛載路徑，mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aosmnt.py；照 argon 審查改三處；九題待裁 |
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本（python、有經驗的人在全新電腦 clone 後幾步搭起整棵樹含原始碼夾；看、做原始碼夾、建、讀回）與 portable、updatable（八題已裁：兩塊都是、接得上加跟得上、宣稱型、proc/ 底下、範本先）；三題新待裁（lib 放哪、名字、原始碼夾寫到哪） |
 | [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 llm preset：三條共用第一步是活樹起一隻 llm kernel（不改程式，同時調 agent llm timeout 600），之後補上限表與 preset 串；照 argon 審查改；十二題待裁 |
