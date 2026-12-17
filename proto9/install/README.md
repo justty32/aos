@@ -65,7 +65,7 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 |---|---|
 | `install` | 安裝程式 |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份（有殼的）、eca-claude 多的那段 |
-| `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝把它原樣當成 `src/fsm-text` 的 `agent/system.md`；原型的範例 `defs/fsm` 的 `agent/system.md` 是連到它的連結；別的原始碼夾由寫的人自己接 |
+| `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝把它原樣當成 `src/fsm-text` 的 `agent/system.md`；原型的範例 `defs/fsm` 的 `agent/system.md` 是連到它的連結；`defs/wca/agent/system.md` 的前半是它的抄本，改這份要一起改那份；別的原始碼夾由寫的人自己接 |
 | `agent.md` | 裝成 `doc/agent.md`：一張「想知道什麼、先問什麼、讀規範哪一檔哪一條」的表（agent 那半），與起下一隻 agent 的做法 |
 | `agent-tree.md` | 裝成 `doc/agent-tree.md`：同一張表的另一半（呼叫、proc、kernel、llm kernel、webchat、安裝）；`agent.md` 指到它 |
 

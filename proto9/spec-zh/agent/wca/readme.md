@@ -30,5 +30,6 @@ agent 規範每一條在 wca 上照舊，不換讀法；只有返回碼 6 時自
 | 支線 | [long.md](long.md) | 太長：強制壓、強制截斷前面的 |
 | 支線 | [exit.md](exit.md) | 轉接的返回碼 |
 | 支線 | [scope.md](scope.md) | 不管的與沒有的 |
+| 實作 | [impl.md](impl.md) | 規範不要求：貼上去的版面、工具的說明與叫法怎麼讀、那句提醒、壓與截的英文字 |
 
 會跑的：沒有。實作在夾外，是 `proto9/experiments/agent-1207` 的 wca（webchat-llm 等）。

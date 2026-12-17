@@ -30,5 +30,6 @@ Some models are available only on a web chat page. wca uses one page conversatio
 | Branch | [long.md](long.md) | Too long: forced compacting, forced cutting from the front |
 | Branch | [exit.md](exit.md) | The adapter's exit codes |
 | Branch | [scope.md](scope.md) | What it leaves alone and does not have |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the layout of what is pasted, the tool description and how calls are read, the reminder, the English lines for compacting and cutting |
 
 Runnable files: none. The implementation is outside this folder: the wca in `proto9/experiments/agent-1207` (webchat-llm and others).

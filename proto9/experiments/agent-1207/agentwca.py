@@ -14,9 +14,9 @@ import aoslib as L
 OVER = 6                     # wca rule 12: what is to be sent is over W's limit; compact first (rule 10)
 USAGE = 'usage: wca session [-j] | new | ext ls|add ...'
 NO_COMPACT = 'wca carries no compact: an over-long turn is cut, not compacted'
-FORCED_NOTE = ('This summary is all a new conversation will see of the entries above, so the system text\'s "answer '
-               'briefly" does not apply to it: keep every fact, the exact words of short replies, and the latest messages '
-               'in most detail, since the next message may refer to them.')     # rule 10: compact -k 0 with this
+FORCED_NOTE = ('This summary is all a new conversation will see of the entries above, so write it in full, even though '
+               'the system text asks for short replies: keep every fact, the exact words of short replies, and the latest '
+               'messages in most detail, since the next message may refer to them.')     # rule 10: compact -k 0 with this
 
 
 class WcaMixin:

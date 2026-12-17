@@ -15,7 +15,7 @@
    "depth": {
     "type": "integer",
     "minimum": 1,
-    "description": "levels to list, default 1"
+    "description": "levels to list, default 1; in a .md file use 2 to see the headings under the top ones"
    },
    "offset": {
     "type": "integer",
