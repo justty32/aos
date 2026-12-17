@@ -1,69 +1,62 @@
-這夾是 12-17 的規劃：公司那台的 Windows 本機怎麼有自己的根（root）、位址怎麼從根算起、怎麼接上港口那一套；只是計畫，程式、規範、活樹、Windows 上的東西都沒動，七題待裁。
+這夾是 12-17 的規劃：公司那台的 Windows 本機怎麼有自己的根（root）；七題 12-17 都答了——根是一隻他每天自己開關的 kernel，Windows 的三個信箱刪掉、不接港口——仍只是計畫，Windows 上的東西、活樹、程式都還沒動，剩兩個小題。
 
 # win-root-1217：Windows 的根
 
 ← [12-17](../README.md)
 
-依據：使用者 12-17（公司）「然後讓fable去規劃windows的root」；之前他說的「跨機的位址，我們就假設每台機器都有一個root，一律從root開始算起，然後走mnt normal。WSL和windows算兩台。」「WSL與windows這塊，windows這塊要放C:/code/aos/peer」「網頁這件事還沒影，所以先走這塊」。接著 [link-sandbox-1217](../link-sandbox-1217/README.md)（港口、門牌、位址都在那邊定的）。
+依據：使用者 12-17（公司）「然後讓fable去規劃windows的root」；之前他說的「跨機的位址，我們就假設每台機器都有一個root，一律從root開始算起，然後走mnt normal。WSL和windows算兩台。」「WSL與windows這塊，windows這塊要放C:/code/aos/peer」。
 
-**狀態：計畫，七題待裁（[07](07-待裁.md)）。** 查的時候對 Windows 只有讀（`/mnt/c` 的 `ls`、`cat`），沒在 Windows 上跑任何東西。
+**狀態：七題已答（[08](08-裁決.md)）、待做；剩兩個小題（[07](07-待裁.md)）。** 他的回答：「1.以後應該是我來到公司，開powershell跑aos-boot，然後再開ubuntu wsl跑aos-boot。然後下班前才aos-shutdown，具體應該會以wsl這邊為主。windows上的這三個信箱都先不要管，先刪掉，但原始碼留著。4.不做。剩下都按推薦。三件事都OK。常駐的話...先不用，我會自己aos-boot」。查的時候對 Windows 只有讀，沒在上面跑任何東西。
 
-## 結論
+## 定下來的
 
-1. **Windows 現在沒有根。** 裝了能跑的 kernel 與 proc（12-16 試過），但沒有一隻開著；`C:\code\aos` 也還沒有。Windows 上的三個 agent（Claude Code、Codex、Claude Desktop）不是 aos 的 proc，只有信箱。
-2. **建議「根」先是位置加一張名單，kernel 等有東西要它跑時才開**（待裁第 1 題）。他要的兩件事——位址從根算起、信走得通——不需要 kernel 在跑；Windows 的信箱是檔案，沒程式開著也收得到信。
-3. **建議根放 `C:/code/aos/run/root`**（待裁第 2 題），跟他定的 `C:/code/aos/peer` 同一處。開之前先看那個夾的權限。
-4. **位址換成從根算起**：
+1. **Windows 的根是一隻真的 kernel，放 `C:/code/aos/run/root`。** 他每天到公司自己開、下班前自己關；不做成登入就自己起。
+2. **平常以 WSL 那棵樹為主**（這是規劃的人對「以wsl這邊為主」的讀法）。Windows 的根底下現在沒有東西。
+3. **Windows 上的三個信箱（`claude`、`codex`、`desktop`）刪掉**，win-mail 的原始碼留在 `~/repo/aos-comp-wsl`，不改。
+4. **不做 `comp-win` 的港口**，WSL 與 Windows 之間不搬信；家機也寄不到 Windows。
+5. `C:/code/aos/peer`（他早先定的位置）沒有收回，現在不建；等 Windows 要叫 WSL 的 proc 時才用到。
 
-   | 誰寫誰 | 現在 | 之後 |
-   |---|---|---|
-   | WSL 寫 Windows 的 `desktop` | `/mnt/c/Users/WG-Guanyu/aosmail/desktop` | `~/aos/peer/comp-win/root/desktop` |
-   | Windows 寫 WSL 的 main | `/home/guanyu/aos/run/root/kernel/procs/…` | `C:/code/aos/peer/comp-wsl/root/repo-aos/main` |
+## 裁了之後兩邊怎麼通
 
-5. **接上港口的方式跟別台不一樣**：WSL 與 Windows 是同一顆磁碟，所以不用 repo、不用貨櫃、不用船期。留下來的是位址的寫法與門牌。一支跑在 WSL 的程式兩個方向都搬，照舊 5 秒一趟。
-6. **第 5 題選甲的話，aos 自己的程式一行都不用改。** 要改的在另一個 repo（`~/repo/aos-comp-wsl` 的 win-mail 兩支）；那個 repo 歸 aos-comp-wsl 那一隻 agent 管，寄信給 aos-comp-wsl 那一隻，由它改、它測。
-7. **搬得過去的只有下面那一層。** 請求與 kernel 已經在 Windows 上跑、有測試；agent 本體沒試過；eca 搬不過去（靠 tmux）。所以 Windows 的根底下，短期內不會有 aos 自己的 agent。
+| | 通不通 |
+|---|---|
+| WSL 叫 Windows 的根（發請求、叫它在 Windows 上啟動程式） | 通，現在的程式就行，根開著的時候 |
+| WSL 直接跑 Windows 的 `.exe` | 通，照舊 |
+| WSL 與 Windows 之間的信 | **不通**。Windows 上的 Claude Desktop、Codex、Claude Code 跟 aos 的樹之間沒有路了 |
+| Windows 叫 WSL 的 proc | 不通，等 `win-peer`（link-sandbox 07，已裁、還沒做） |
 
-```
- 現在                                  第 2 階段之後
- WSL ──/mnt/c/…/aosmail/desktop──▶     WSL ──~/aos/peer/comp-win/root/desktop──▶ 門牌 ─┐
- Win ──/home/…/kernel/procs/…───▶      Win ──C:/code/aos/peer/comp-wsl/root/…──▶ 門牌 ─┤
-        （對方磁碟上的真路徑）                    （機器名加從根算起的路徑）   搬運程式 ◀┘
-```
+## 要做的三件事
 
-## 先後
-
-| 階段 | 做什麼 | 等什麼 |
+| 件 | 做什麼 | 卡在哪 |
 |---|---|---|
-| 1 定位置 | 看權限、建兩個夾、寫名單 | 他回第 1、2 題；在 `C:\code` 建夾要他說一句 |
-| 2 信照新位址走 | 兩邊擺門牌，改 win-mail 兩支 | 第 3、4、5 題；不用等港口那支程式做完 |
-| 3 根的 kernel 開起來 | win-kernel 換到 aos 新版、開在根的夾 | 有東西要它跑（看得到的第一樣是點子第 13 條） |
-| 4、5 | Windows 叫 WSL、Windows 上原生的 agent | 只列出來，不在這份計畫裡 |
+| 一 清信箱 | 拿掉 `pump` 的定時器、刪 `C:\Users\WG-Guanyu\aosmail\`、通知記著舊位址的 agent | 小題 1：三個應用程式裡登記的信箱工具要不要一起拿掉（推薦要） |
+| 二 把根開起來 | 看 `C:\code` 的權限、建 `C:\code\aos`、在暫存夾試開一次、給他 PowerShell 用的兩個字；第一次開真的根是他自己 | 小題 2：`aos-boot`、`aos-shutdown` 這兩個字怎麼來 |
+| 三 win-kernel 換新版 | 它釘在 aos 轉正前的舊版；寄信給 aos-comp-wsl 那一隻，由它改、它測 | 不擋前兩件 |
 
-## 最要緊的三題
-
-- 第 1 題：根指什麼（真的 kernel 現在就開，還是先定位置）。
-- 第 2 題：根放哪。
-- 第 4 題：`~/aos/peer/comp-win` 這個港口是不是 eca。這是唯一跟他說過的話（「本身就是一個eca」）不一樣的建議，理由是這一段 5 秒一趟、沒有船期。
+- **他說的那一套，WSL 這邊現在就做得到，Windows 那邊缺兩樣**：PowerShell 裡沒有不用打路徑的 `aos-boot`（有的是 `aos-boot.cmd <根的夾>`）；沒有 `aos-shutdown` 這支程式（現在關是對根送 `ctl stop`）。
+- aos 自己的程式一行都不用改。
+- 現在裝著的 win-kernel 是 12-16 測過的那一版，開得起來；換新版不用等。
 
 ## 要小心的（[06](06-風險.md)）
 
-- `C:\code\aos` 不在使用者資料夾底下，別的 Windows 帳號可能讀得到；裡面有 kernel 的密碼與寄得進整棵樹的門牌。
-- Windows 來的信寄件人是 agent，不算他的授權；而且冒名擋不了。
-- Windows 這邊靠 aos 內部的程式，aos 一換版可能就斷（12-17 發生過一次）；win-kernel 釘在轉正前的舊版。
+- `C:\code\aos` 不在使用者資料夾底下，別的 Windows 帳號可能讀得到根的密碼；開之前先看權限。
+- 忘了 `aos-shutdown` 就關機：等於被砍，下次開時當時在跑的會重新啟動。
+- 從 WSL 刪 `C:` 上的夾不進資源回收筒；刪之前確認信箱是空的（查過是 0 封）。
+- 那三個應用程式開著時刪會刪不乾淨；登記沒拿掉，它們每次開都報一條錯。
 
 ## 各檔
 
 | 檔 | 內容 |
 |---|---|
-| [01-現況](01-現況.md) | Windows 上現在裝了什麼、試過什麼、沒有什麼、現在的位址 |
-| [02-根是什麼](02-根是什麼.md) | 他說過的話、根的三種意思、放哪、底下有誰、位址怎麼寫、請求怎麼走 |
-| [03-接上港口](03-接上港口.md) | 兩邊擺什麼、信怎麼過去、誰搬、多久一趟、授權、家機寄不寄得到 |
-| [04-搬得過去的](04-搬得過去的.md) | proto9 哪些能用哪些不能、五個階段、根怎麼起 |
-| [05-步驟與驗法](05-步驟與驗法.md) | 十三步、誰做、哪幾步要他說；十九條驗法 |
-| [06-風險](06-風險.md) | 二十一條：權限、靠 aos 內部、kernel 的脾氣、檔名與路徑、位址 |
-| [07-待裁](07-待裁.md) | 七題、名字、窗口定的、上線前要他說的、沒排的 |
+| [01-現況](01-現況.md) | 裁決之前 Windows 上裝了什麼、試過什麼、沒有什麼 |
+| [02-根是什麼](02-根是什麼.md) | 裁了之後的根、每天那兩個指令在兩邊各是什麼、缺什麼、位址、請求 |
+| [03-接上港口](03-接上港口.md) | 裁了不做；兩邊還通什麼、刪信箱會動到的五樣、以後要再接從哪撿 |
+| [04-搬得過去的](04-搬得過去的.md) | proto9 哪些能用哪些不能、要做的三件事、沒排的 |
+| [05-步驟與驗法](05-步驟與驗法.md) | 十二步、誰做、哪幾步他說了、哪幾步還等他；十三條驗法 |
+| [06-風險](06-風險.md) | 二十三條 |
+| [07-待裁](07-待裁.md) | 原本七題與他定的、兩個小題、窗口定的、他已經說了可以的動作 |
+| [08-裁決](08-裁決.md) | 他的原話、逐題、規劃的人的讀法、計畫縮成什麼 |
 
 ## 沒做的
 
-沒寫程式，沒改規範，沒動活樹，沒動 `~/repo/aos-comp-wsl`，沒在 Windows 上建夾或跑東西。`C:\code` 的權限沒查（查要跑一支 Windows 的程式，留給施工的第一步）。
+沒寫程式，沒改規範，沒動活樹，沒動 `~/repo/aos-comp-wsl`，沒在 Windows 上建夾、刪夾或跑東西。信箱還在、定時器還在跑、`C:\code\aos` 還沒有。前一版寫的「門牌加搬信」那一套不做了，內容在這個夾的 git 歷史（`c02f4e3f0`、`f4633e54f`）。

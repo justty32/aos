@@ -20,4 +20,4 @@
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
 | [user-butler-1217](user-butler-1217/README.md) | 執事篩信：翻譯七題裁了，翻譯員是常駐的一隻 eca、掛 auto compact；剩三個小題（用哪一級模型、兩個名字、對話清不清） |
 | [user-attention-1217](user-attention-1217/README.md) | attention 擴充：語言五題照推薦，wf/ 文件可用英文；「一些指令經過執事」逐個列了選項，六題待裁 |
-| [win-root-1217](win-root-1217/README.md) | Windows 的根：先定位置與名單、信照從根算起的位址走，kernel 要用時才開；七題待裁 |
+| [win-root-1217](win-root-1217/README.md) | Windows 的根：七題已答——一隻他每天自己開關的 kernel（C:/code/aos/run/root），Windows 三個信箱刪掉、不接港口；剩兩個小題 |
