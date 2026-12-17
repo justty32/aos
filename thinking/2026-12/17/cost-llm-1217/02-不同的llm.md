@@ -51,7 +51,13 @@
 aos req <sol> agent llm set $AOS_HOME/bin/aos req <L 的根基> llm call <preset> --from sol
 ```
 
-換完問一句、看 `L llm tokens` 多一行。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子，不用先改成 `openai-text` 再改一次。
+同一次把那隻的上限也調開，不然 agent 自己的預設 300 秒會先掐斷（`lib/agent/agenttimeout.py` 的 `llm_default`；只在名單裡給模型 600 秒沒有用）：
+
+```
+aos req <sol> agent llm timeout 600
+```
+
+原始碼夾也寫一份 `agent/llm-timeout`（一行 `600`），之後從這個夾起的都帶。換完問一句、看 `L llm tokens` 多一行、`agent llm timeout` 印 600。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子，不用先改成 `openai-text` 再改一次。
 
 **4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單可以同一份。
 

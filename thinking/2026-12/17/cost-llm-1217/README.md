@@ -19,8 +19,8 @@
 
 | 段 | 什麼時候 | 做什麼 |
 |---|---|---|
-| 一 | 轉正第 8 批、活樹換版之後 | 寫名單與 preset、起 llm kernel、每個模型實打、換三隻 fsm 的 llm 行。不改程式 |
-| 二 | 轉正十二批與 after-promote-fixes 之後 | 補上限表、`llm limit ls`、preset 寫一串 |
+| 一 | 現在就可以（第 8 批已交、活樹已換版） | 寫名單與 preset、起 llm kernel、每個模型實打、換三隻 fsm 的 llm 行並調 `agent llm timeout`。不改程式 |
+| 二 | 轉正剩下的批與 after-promote-fixes 之後 | 補上限表、`llm limit ls`、preset 寫一串 |
 | 三 | 第一段跑起來之後，隨時 | 三個小實驗：訂閱額度提醒、專注力數數、看一週帳定數字 |
 
 ## 要你決定的
