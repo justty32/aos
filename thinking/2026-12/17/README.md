@@ -17,4 +17,4 @@
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 八題已裁（獨立指令、busy 退 1 加 --lazy、沒掛退 0、空夾留著、shutdown 不卸、mntinfo.py、規範不補），補施工步驟 |
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連與沙盒，加 WSL 與 Windows 本機互通：同台跨樹本來就通，建議先只過信、走另開私人 git repo、pump 把 from／to／reply_to 換成收件那台的寫法；WSL↔Windows 只差 Windows 叫 WSL；沙盒三個擋路；照 argon 審查改；十五題待裁 |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑 exec 不通、req 通；推薦 X 落在掛載裡時先換成 @real 指的真路徑（含路徑中已有 @real 的一併消掉），real_of 放 _plan_exec，mail send --to 與 kernel add 存前也換；跟 short-addr 共用 aosmnt.py；照 argon 審查改；十二題待裁 |
-| [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 的提案：擴充在自己模組寫常數 PART 登記，本體只在十二個固定點照表叫，不再寫死擴充名；圖算本體下一層、mail 自己登記 help、mail_gate 傳函式；七批施工；十四題待裁 |
+| [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 提案照審查改（argon 額度用完 opus 代審）：read_levels 搬進 agentsrc、ctl stop 拆鎖內／關 sock 後兩掛點、欄位也清零、順序一律寫排在誰後、mail_gate 照舊延後 import；掛點十五個；十四題待裁 |

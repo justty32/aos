@@ -29,18 +29,25 @@ Python 的 mixin 拼在一起後，本體可以 `self.xxx()` 叫擴充的方法�
 |---|---|
 | `agent.py`（`__init__`、`run`、`ask_once`） | mail：`mail_new`、`mail_unread`、`mail_take_spool`、`mail_event`、`door_serve`；image：`media_gc`、`image_start_warn`、`media_take`、`media_cleanup`；eca：`screen_after_start`、`screen_stop_wait`；wca：`wca_after_start`；timer：`TimerLink`、`timer.start/stop/join` |
 | `agentcalls.py` | `h_goal`、`compact`、`h_mail`、`h_eca`、`h_wca`、`media_take`、`timer.call`、`timer.set_cwd` |
-| `agentctl.py` | `screen_stop_start` |
+| `agentctl.py` | `ctl stop` 有三方、有先後（第 15～31 行）：鎖內 `compact_ev.set()`（compact）→ 鎖外關 sock → `screen_stop_start()`（eca）→ `timer.stop()`（timer） |
 | `agentext.py` | `eca_cli`、`screen_up`、`goal_take_off`、`media_strip`、`media_left`、`image_unwarn`、`wca_warn_compact` |
 | `agentround.py` | `llm_begin`、`llm_end`、`screen_watch`（eca）；`wca_over`、`wca_warnings`（wca） |
 | `agentsave.py` | `media_gc`；`SAVED` 裡的 `goal`、`mail` 兩個鍵 |
 | `agenttalk.py`、`agenthist.py` | `media_left`、`media_release`、`media_take`、`image_missing` |
-| `agenthelp.py` | 不叫方法，但 help 的列與 `level_here`、`word_here` 寫死 goal、compact、timer、mail、eca、wca、kernel |
+| `agenthelp.py` | 不叫方法，但 help 的列與 `level_here`、`word_here` 寫死 goal、compact、timer、mail、eca、wca、kernel；另外 `word_here` 的 tools-call（第 152 行）、`row_here` 的 image（第 162 行）是本體這層的 ext，不算往上 |
 
-另外 `Agent.__init__` 替擴充開欄位：`mail`、`media_pending`、`media_tmp`、`goal`、`compacting`、`compact_ev`、`timer`、`kernel`。
+另外 `Agent.__init__` 替擴充開欄位：`mail`、`media_pending`、`media_tmp`、`goal`、`compacting`、`compact_ev`、`timer`、`kernel`。本體不只開，還直接碰其中幾個：
+
+| 欄位 | 本體哪裡碰 |
+|---|---|
+| `compacting` | `agent.py` 第 110 行：status 第二行印 `compacting` |
+| `compact_ev` | `agentctl.py` 第 22 行：ctl stop 時叫停做到一半的 compact |
+| `timer` | `agentctl.py` 第 29 行（停）、`agentcalls.py` 第 54 行（`cwd set` 時 `set_cwd`）與第 226 行（`agent timer`）、`agenthelp.py` 第 134、148 行（有沒有 timer 這一級） |
 
 ## 三、幾個量過的事實
 
 - 21 個 mixin、153 個方法，**沒有兩個 mixin 定義同一個名字**。所以拼的順序不影響哪個方法被叫到，換拼法不會換掉行為。
-- 擴充之間也有往旁邊的：compact→eca/claude（上表）、wca→compact（`self.compact`）、eca→`h_agent`。前一個是 import，後兩個是 self 呼叫。
+- 擴充之間也有往旁邊的：compact→eca/claude（上表的 import）；compact→eca 的 self 呼叫 `eca_cli`、`screen_up`、`llm_begin`、`llm_end`（`agentcompact.py` 第 66、78、121、128 行）；wca→compact（`self.compact`）；eca→`h_agent`（本體，方向對）。
+- `agentsrc`（03 原本畫在本體下層）其實往上 import `agentext.read_levels`（`agentsrc.py` 第 8、21 行），而 `read_levels` 直接讀模組常數 `DOMS`。`agent-src` 的唯讀指令與一次性 `S agent ask` 都走這條。
 - 擴充往下用本體（`self.emit`、`self.save`、`self.llm_argv`…）是對的方向，不用動。
 - `agent-src`（入口）從 `agent` 模組讀 `run`、`ask_once`、`load_source`、`tool_lines` 等十一個名字；其中九個是 `agent.py` 從 `agentsrc`、`agentbase` 轉手出去的。
