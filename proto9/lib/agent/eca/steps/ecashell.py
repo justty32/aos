@@ -1,5 +1,5 @@
-# ecashell.py: read a bash command line well enough to tell "this word is run as a program" from "this word is data"
-# (an argument, a quoted string, a comment, a here-document fed to cat) -- the rules of a lib/shell.lua it was
+# ecashell.py: reads a bash command line well enough to tell "this word is run as a program" from "this word is data".
+# Data is an argument, a quoted string, a comment, a here-document fed to cat; the rules are those of a lib/shell.lua it was
 # rewritten from in Python for eca-steps-view (ecasteps.py). Not a full bash parser; what it cannot tell the callers
 # mark partial or sure: false. More than shell.lua: a redirection's target word keeps its operator ("op": ">", ">>",
 # "<", "<<<", ">&", "&>", ...), so a writer can tell `> f` (writes f) from `< f` (reads f); and what ecashellparse.py

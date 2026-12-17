@@ -140,7 +140,7 @@ def read_tooldef(target, timeout=10, argv=()):
         raise ValueError(f'{target}: tooldef needs "name" (string), "description" (string, may be empty), '
                          f'"inputSchema" (object)')
     if not TOOL_NAME.fullmatch(td['name']):
-        raise ValueError(f'{target}: tooldef "name" is 1-64 of A-Z a-z 0-9 _ - (tooldef rule 1), not '
+        raise ValueError(f'{target}: tooldef "name" is 1-64 of A-Z a-z 0-9 _ - ("What the description holds" in aos-spec/llm/tooldef), not '
                          f'{json.dumps(td["name"])[:80]}')
     return td
 

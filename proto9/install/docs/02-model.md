@@ -1,0 +1,23 @@
+出廠的 llm 是假的；這份說手上有 API 端點或 CLI 時怎麼接一個真的模型。
+
+← [入口](../README.md)｜涵蓋：先接一個模型（出廠的 llm 是假的）｜上一份 [01-tree-and-run](01-tree-and-run.md)｜下一份 [03-update-and-faq](03-update-and-faq.md)
+
+## 先接一個模型（出廠的 llm 是假的）
+
+出廠的 [`src/llm`](../../src/llm/llm/conf.json) 是 **fake**：只有假模型 `fake`，不連網，只回 `echo: <你說的話>`；`fsm-text` 要的 `smart-good` 它也沒有。要真的用，**至少準備一項**：
+
+| 你有的 | 怎麼接 | 要改的檔 |
+|---|---|---|
+| 能打通的 OpenAI 相容 API 端點（加金鑰） | 甲：起 `src/fsm-text` 後換它的 llm（下面第一行）；乙：自己做一隻 llm kernel 登記 `smart-good`，fsm 起時給 `--env AOS_LLM_KERNEL=<它的根>` | [fsm-text/agent/llm](../../src/fsm-text/agent/llm)、[llm/conf.json](../../src/llm/llm/conf.json) |
+| eca 支援的 CLI 之一（裝好、登入過）：Claude Code、codex、pi、agy | Claude Code 直接起 `src/eca-claude`（[01](01-tree-and-run.md)「起停」第二行）；agy 起範例 `proto9/example/agy`；codex、pi 照甲起 `src/eca-claude` 再 `agent llm set $AOS_HOME/bin/eca-llm codex`（或 `pi`） | [eca-claude/agent/llm](../../src/eca-claude/agent/llm)、[example/agy/agent/llm](../../example/agy/agent/llm) |
+
+```sh
+# 甲：起一隻 fsm-text（沒給 AOS_LLM_KERNEL 也起得來），換它的 llm；金鑰檔放 $AOS_HOME 外面
+aos req ~/aos/run/root kernel exec --name f1 --cwd <工作夾> $AOS_HOME/src/fsm-text
+aos req ~/aos/run/root/kernel/procs/f1 agent llm set $AOS_HOME/lib/llm/openai-text --url https://<主機>/v1/chat/completions --model <上游的真名> --key-file <金鑰檔>
+# 乙：$AOS_HOME 外面開夾 L，只放這個連結與 L/llm/conf.json，再 kernel exec L
+ln -s $AOS_HOME/lib/llm/kernel/llm-kernel L/.exec
+{"models": [{"name": "smart-good", "about": "…", "openai": {"url": "https://<主機>/v1/chat/completions", "model": "<上游的真名>"}, "key_file": "<金鑰檔>"}], "presets": []}
+```
+
+乙別整個複製 `src/llm`（`.exec` 是相對連結，搬出去就斷）；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`（規範 `llm/kernel/impl.md`）。

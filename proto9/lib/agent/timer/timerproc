@@ -144,8 +144,8 @@ class Timers(TimerCmds):
             rc, out = None, L.err_text(f'cannot be called: {ns["why"]}')
         with self.cv:
             self.running.discard(name)
-            if name in self.timers:
-                self.timers[name]['last'] = rc
+            if name in self.timers:      # "exit" null alone would read as not yet called in ls: kept apart
+                self.timers[name].update(last=rc, cannot_call=bool(ns.get('why')))
         if self.quit.is_set() and rc == 130:      # the timer proc is stopping: the call was ended ("timer when agent stops and starts")
             return
         self.save()

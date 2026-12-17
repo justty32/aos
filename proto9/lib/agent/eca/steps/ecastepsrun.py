@@ -1,5 +1,5 @@
-# ecastepsrun.py: one Bash command of a step read whole, for eca-steps-view (ecasteps.py) -- bash(command, cwd) cuts
-# it with ecashell, follows the folder (cd, pushd, popd; a cd that may not have happened makes the folder unknown
+# ecastepsrun.py: one Bash command of a step read whole, for eca-steps-view (ecasteps.py).
+# bash(command, cwd) cuts it with ecashell, follows the folder (cd, pushd, popd; a cd that may not have happened makes the folder unknown
 # after it), says what each program read, wrote, ran and asked (ecastepsbash.py) and what of the environment was
 # cleared for it, and names the parts it did not read (partial). The commands are made ready first (ecastepsprep.py:
 # {a,b} expanded, xargs -I's word, a list sent off with &); more than CMDS_MAX of them: not read one by one (partial),

@@ -1,5 +1,5 @@
-# ecaguardscan.py: the helpers of ecaguard.py (split off for the 300-line limit) -- what ecashell / ecastepsrun do not
-# keep and the guard needs: $HOME written out before the command is read (home_text), the folder `env -C DIR` runs its
+# ecaguardscan.py: the helpers of ecaguard.py, what ecashell / ecastepsrun do not keep and the guard needs.
+# They are $HOME written out before the command is read (home_text), the folder `env -C DIR` runs its
 # program in (env_dir), the folders git is pointed at with --work-tree / --git-dir (git_trees), and the nesting of (
 # ), { }, $( ), `...` and <( ) in the command's own text (Nest: is a word inside a $(...) or inside a group whose
 # output goes to a pipe); and the word tables of the first and third rules (rm_args, git_kind, find_kind, time_word).

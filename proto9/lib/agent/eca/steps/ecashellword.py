@@ -1,5 +1,5 @@
-# ecashellword.py: how ecashellparse reads one word of a bash command line (split off for the 300-line limit): the
-# quotes taken off, $(...) and `...` parsed as commands of their own, and what makes the word not known before it runs
+# ecashellword.py: how ecashellparse reads one word of a bash command line.
+# The quotes are taken off, $(...) and `...` parsed as commands of their own, and it says what makes the word not known before it runs
 # -- "subst": a $(...), `...`, $NAME, ${...}, $1, $@ ... in it (quoted or not; inside '...' a $ is only a $), "brace":
 # an unquoted {a,b} or {1..3} (bash makes more than one word of it), "doubt": $'...' with a backslash escape or $"..."
 # (what the word becomes is not worked out here).

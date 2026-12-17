@@ -9,10 +9,14 @@ MNT=${P9FT_MNT:-$HOME/.aos/scratch/p9ft/mnt}
 case $MNT in /*) ;; *) MNT=$PWD/$MNT ;; esac
 MNT=${MNT%/}
 PIDF=$MNT.pid LOGF=$MNT.log
-mounted() { grep -qF " $MNT fuse.p9ft " /proc/self/mounts; }
+# the mount table writes a backslash, blank, TAB and newline of a path as \134 \040 \011 \012: look for the path written so
+TAB=$'\t' NL=$'\n' BS=\\
+TABLED=${MNT//"$BS"/"${BS}134"}; TABLED=${TABLED// /"${BS}040"}; TABLED=${TABLED//"$TAB"/"${BS}011"}; TABLED=${TABLED//"$NL"/"${BS}012"}
+QMNT=$(printf '%q' "$MNT")      # the mount point as a line to copy needs it (quoted when it has a blank)
+mounted() { grep -qF " $TABLED fuse.p9ft " /proc/self/mounts; }
 alive() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2> /dev/null; }
 stale() { mounted && ! stat "$MNT" > /dev/null 2>&1; }      # p9ft killed with its watchdog: Transport endpoint is not connected
-left() { echo "error: $MNT is a mount left behind by a p9ft that was killed; take it away first: fusermount3 -u $MNT"; }
+left() { echo "error: $MNT is a mount left behind by a p9ft that was killed; take it away first: fusermount3 -u $QMNT"; }
 case ${1:-} in
 up)
   shift
@@ -25,7 +29,7 @@ up)
     echo "already up: pid $(cat "$PIDF"), mounted on $MNT"; exit 0
   fi
   stale && { left; exit 1; }
-  mounted && { echo "error: $MNT is still mounted by something else; run: fusermount3 -u $MNT"; exit 1; }
+  mounted && { echo "error: $MNT is still mounted by something else; run: fusermount3 -u $QMNT"; exit 1; }
   mkdir -p "$MNT"
   for v in $(compgen -e | grep '^AOS_'); do unset "$v"; done
   FROM=$(( $(stat -c %s "$LOGF" 2> /dev/null || echo 0) + 1 ))       # this run's part of the log starts here
@@ -33,7 +37,7 @@ up)
   echo $! > "$PIDF"
   for _ in $(seq 50); do mounted && break; kill -0 "$(cat "$PIDF")" 2> /dev/null || break; sleep 0.1; done
   if mounted; then echo "mounted on $MNT (pid $(cat "$PIDF"); log $LOGF)"
-    if [ -L "$MNT/@real" ]; then echo "  no top folders (one --view): cd $MNT"; else echo "  top folders: $(ls "$MNT" | tr "\n" " ")(cd $MNT/<one>)"; fi
+    if [ -L "$MNT/@real" ]; then echo "  no top folders (one --view): cd $QMNT"; else echo "  top folders: $(ls "$MNT" | tr "\n" " ")(cd $QMNT/<one>)"; fi
   else
     ERR=$(tail -c +"$FROM" "$LOGF" | grep -E '(^|: )error: ' | tail -n 1)
     if [ -n "$ERR" ]; then echo "error: did not mount: ${ERR#error: }"; else echo "error: did not mount; the end of $LOGF:"; tail -c +"$FROM" "$LOGF" | tail -n 5; fi
@@ -47,14 +51,14 @@ down)
   if alive; then echo "error: pid $(cat "$PIDF") did not end; it was left running"; exit 1; fi
   rm -f "$PIDF"
   if mounted; then fusermount3 -u "$MNT" 2> /dev/null || fusermount3 -u -z "$MNT"; fi
-  if mounted; then echo "error: $MNT is still mounted; run: fusermount3 -u -z $MNT"; exit 1; fi
+  if mounted; then echo "error: $MNT is still mounted; run: fusermount3 -u -z $QMNT"; exit 1; fi
   echo "unmounted $MNT" ;;
 view|unview)
   exec "$HERE/p9ft" --ctl "$MNT" "$@" ;;
 status)
   if alive; then echo "up: pid $(cat "$PIDF"), $(mounted && echo mounted || echo NOT mounted) on $MNT"
-  elif stale; then echo "down; but $MNT is a mount left behind by a p9ft that was killed: fusermount3 -u $MNT"
-  else echo "down$(mounted && echo "; but $MNT is still mounted: fusermount3 -u $MNT")"; fi ;;
+  elif stale; then echo "down; but $MNT is a mount left behind by a p9ft that was killed: fusermount3 -u $QMNT"
+  else echo "down$(mounted && echo "; but $MNT is still mounted: fusermount3 -u $QMNT")"; fi ;;
 *)
   sed -n '3,5p' "$0" | sed 's/^# //'; exit 2 ;;
 esac

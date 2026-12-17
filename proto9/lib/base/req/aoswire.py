@@ -73,7 +73,7 @@ def bad_line_text(why):
     """What the side that receives says about a first line that is not well formed ("The first line" in aos-spec/base/req): nothing was done."""
     return err_text(f'the first line (the argv) is not well formed: {why}. Nothing was done. An argument with a blank, '
                     f'a newline or a leading ", or an empty one, is written as a JSON string ("a b", "", "say \\"hi\\""); '
-                    'only double quotes count (request spec, rule 3a)')
+                    'only double quotes count ("The first line" in aos-spec/base/req)')
 
 
 def err_text(text):

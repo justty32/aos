@@ -1,5 +1,5 @@
-# ecaguard.py: eca-guard-hook's judging (README.md) -- one Bash command of a PreToolUse, read with eca-steps-view's
-# reading (ecastepsrun.bash: ecashell, the folder after cd, what each program reads and writes), judged by three rules
+# ecaguard.py: eca-guard-hook's judging of one Bash command of a PreToolUse before it runs (README.md).
+# The command is read with eca-steps-view's reading (ecastepsrun.bash: ecashell, the folder after cd, what each program reads and writes), judged by three rules
 # before it runs: no-destroy-outside-scratch, no-heredoc-into-repo (both as the anchors-view/*.lua of an earlier
 # prototype judged them, but with the command's own text: which program a redirection belongs to is known here) and
 # no-bare-ls. Each rule says allow | deny | unsure (| note: a bare ls on its own) with why. judge(command, cwd,

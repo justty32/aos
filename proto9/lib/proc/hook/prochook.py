@@ -50,7 +50,7 @@ class HookMixin:
             return 0
         ev, rest = argv[0], argv[1:]
         if not EVENT_RE.match(ev):
-            return P.reply(out, 2, self.fail_text(f'bad event id "{ev}": only letters, digits, _ and - (hook rule 3)'))
+            return P.reply(out, 2, self.fail_text(f'bad event id "{ev}": only letters, digits, _ and - ("Events" in aos-spec/proc/hook)'))
         if ev not in self.hevents:          # only the events it names: a word this level does not know (exit 2)
             raise L.unknown_word(ev, rows, f'{self.hdomain} hook')
         ev_rows = [('add [-b] [-t S] [--name N] [--] <target> [argv...]', f'run a program on {ev}'), ('rm <name>', 'take a hook off by its name'),

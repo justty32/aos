@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# eca-steps-hook: the Claude Code hook of an eca screen that keeps one line a step ("The steps event file" in
-# aos-spec/agent/eca/events) -- `eca-steps-hook X`, the hook's JSON on stdin (PreToolUse, PostToolUse;
+# eca-steps-hook: the Claude Code hook of an eca screen that keeps one line a step ("The steps event file" in aos-spec/agent/eca/events).
+# Called as `eca-steps-hook X`, the hook's JSON on stdin (PreToolUse, PostToolUse;
 # PostToolUseFailure is taken too when it comes): one JSON line appended to X/eca/steps/events.jsonl, as it came, not
 # read into anything (the "machine code"; ./eca-steps-view turns it into the view). Kept: seq (one up per line, under
 # a lock), at, hook, session_id, transcript_path, cwd, permission_mode, tool_name, tool_use_id (each a string or a

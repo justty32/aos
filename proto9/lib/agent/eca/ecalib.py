@@ -177,7 +177,7 @@ def own_opts(flags, cli=None):
     elif no:
         opts['off'] = '--no-a2a'
     elif any(f == '--settings' or f.startswith('--settings=') for f in rest):
-        opts['off'] = "the CLI's flags have their own --settings, left as they are (hole 197)"
+        opts['off'] = "the CLI's flags have their own --settings, left as they are"
     opts['a2a'] = not opts['off']
     return opts, rest
 

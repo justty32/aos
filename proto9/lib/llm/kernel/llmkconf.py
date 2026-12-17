@@ -111,7 +111,7 @@ class ConfMixin:
             return 'not an object'
         name = p.get('name')
         if not isinstance(name, str) or not name or name.startswith('-') or any(c.isspace() for c in name):
-            return 'a preset name does not start with "-" and has no blank or TAB (rule 2)'
+            return 'a preset name does not start with "-" and has no blank or TAB ("preset" in aos-spec/llm/kernel)'
         if name in self.presets:
             return 'the name is taken'
         args = p.get('args') or []

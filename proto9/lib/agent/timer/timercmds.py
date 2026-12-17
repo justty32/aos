@@ -10,6 +10,7 @@ NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # an event id ("Events" in aos-s
 DUR_RE = re.compile(r'^([1-9][0-9]*)([smhd]?)$')
 UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
 DEFAULT_T = 60          # "timer add" in aos-spec/agent/timer: -t S, 60 by default
+CANNOT_CALL = 'cannot-be-called'      # ours: the last exit code column of ls when the last call never started ("Failure")
 
 
 def dur(s):
@@ -136,7 +137,7 @@ class TimerCmds:
             if a.name is not None:
                 if not NAME_RE.match(a.name):
                     raise L.UsageError(f'agent timer add: bad name "{a.name}": only letters, digits, _ and - (as an event '
-                                       'id, hook rule 3)')
+                                       'id, "Events" in aos-spec/proc/hook)')
                 if a.name in self.timers:
                     return 1, L.err_text(f'agent timer add: the name "{a.name}" is taken (agent timer rm it first, or '
                                          'give another --name)')
@@ -158,11 +159,12 @@ class TimerCmds:
         out = ''
         for t in ts:
             tg = aoslater.text([t['target']] + list(t['argv']))     # unreplaced ("Words with $" in later-detail.md)
-            last = '-' if t.get('last') is None else str(t['last'])
+            cannot = bool(t.get('cannot_call'))      # its last time it could not be called: no exit code, yet not "-"
+            last = CANNOT_CALL if cannot else '-' if t.get('last') is None else str(t['last'])
             if as_json:
                 out += json.dumps({'name': t['name'], 'next': local(t['next']), 'schedule': t['sched'],
-                                   'missed': t['missed'], 'last': t.get('last'), 'target': t['target'], 'argv': t['argv'],
-                                   'timeout': t['timeout']}, ensure_ascii=False) + '\n'
+                                   'missed': t['missed'], 'last': t.get('last'), 'cannot_call': cannot,
+                                   'target': t['target'], 'argv': t['argv'], 'timeout': t['timeout']}, ensure_ascii=False) + '\n'
             else:
                 out += f'{t["name"]}\t{local(t["next"])}\t{t["sched"]}\t{t["missed"]}\t{last}\t{tg}\n'
         return out

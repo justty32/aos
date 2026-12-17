@@ -16,4 +16,5 @@ agent 的 timer：跟著 agent 起的 timer proc，與 agent 跟它講話的那�
 ## 這夾自己的做法
 
 - 清單存在 `X/agent/timer/list.json`。
+- `ls` 的「上次返回碼」那一欄：還沒叫過印 `-`（規範定的）；上次到點叫不起來（沒有返回碼）印 `cannot-be-called`，這個字規範沒定。`ls -j` 兩種的 `"last"` 都是 null，靠多的一個 `"cannot_call"`（true／false）分；清單裡每筆也存這個欄。
 - 數字（在 `agentbase.py`）：timer 的指令最多等 timer proc 起好 15 秒（`TIMER_WAIT`）；起來 5 秒內就結束、或沒說起好就結束，算沒起成（`TIMER_FAILED_START`）；連三次沒起成就不再起（`TIMER_TRIES`）。

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# eca-guard-hook: the Claude Code PreToolUse hook of an eca screen that stops three slips before a Bash command runs
-# (README.md) -- `eca-guard-hook X [--mode off|log|block]`, the hook's JSON on stdin. The mode: --mode, else the first
+# eca-guard-hook: the Claude Code PreToolUse hook of an eca screen that stops three slips before a Bash command runs (README.md).
+# Called as `eca-guard-hook X [--mode off|log|block]`, the hook's JSON on stdin. The mode: --mode, else the first
 # word of X/eca/guard/mode (a mode that is not a plain file: off), else off. off: nothing at all (stdin read and
 # dropped for at most LIMIT_S, nothing printed, exit 0; only os, sys, time and select imported). log: judged
 # (ecaguard.py: no-destroy-outside-scratch, no-heredoc-into-repo, no-bare-ls), never stopped; anything judged (deny,

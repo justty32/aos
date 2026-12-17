@@ -1,5 +1,5 @@
-# ecastepsbash.py: what one program of a Bash command read, wrote, ran and asked (for eca-steps-view; ecastepsrun.py
-# walks the command) -- each program by the table (ecastepstable.py; git and aos in ecastepsgit.py). What it cannot be
+# ecastepsbash.py: what one program of a Bash command read, wrote, ran and asked, for eca-steps-view.
+# ecastepsrun.py walks the command; each program is read by the table (ecastepstable.py; git and aos in ecastepsgit.py). What it cannot be
 # sure of it says sure: false (a path from a variable, a glob, a {a,b}, the word after an option it does not know); a
 # program not in the table is listed in ran with known: false.
 import re

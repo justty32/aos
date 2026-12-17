@@ -1,0 +1,20 @@
+裝好的樹怎麼換版，以及裝好以後常見的幾個問題。
+
+← [入口](../README.md)｜涵蓋：換版、常見問題｜上一份 [02-model](02-model.md)｜下一份 [04-files-and-texts](04-files-and-texts.md)
+
+## 換版
+
+```sh
+aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R
+```
+
+一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
+
+## 常見問題
+
+- **eca 做事會問人嗎？** 不會：`agent/llm` 帶 `--dangerously-skip-permissions`。不要就 `aos req X agent llm set …` 換旗標。
+- **第一次開畫面卡住？** Claude Code 在問信不信任這個夾：接畫面答一次，之前外面的話投不進去。
+- **log 在哪？** 預設不寫；`kernel exec --log log.txt …`（最上層 `aos-boot --log log.txt R`）才寫進本體的 `log.txt`。
+- **重起後 agent 沒回來？** 名單 `K/kernel/registry.json` 預設開；`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關，關了就不叫醒。
+- **另一個 Claude 帳號？** `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`，再往 alt 底下起 eca。
+- **改了 `src/` 裡的東西？** 重裝會蓋回去：複製到外面再改，從那裡 `kernel exec`。

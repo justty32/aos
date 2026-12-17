@@ -81,7 +81,7 @@ class Server:
                 continue
             if not TOOL_NAME.fullmatch(td['name']):
                 sys.stderr.write(f'{NAME}: warning: tool {json.dumps(td["name"])[:80]} left out: a name is 1-64 of '
-                                 f'A-Z a-z 0-9 _ - (tooldef rule 1)\n')
+                                 f'A-Z a-z 0-9 _ - ("What the description holds" in aos-spec/llm/tooldef)\n')
                 continue
             got.append({'name': td['name'], 'description': td.get('description') or '',
                         'inputSchema': td.get('inputSchema') or {'type': 'object', 'properties': {}}})

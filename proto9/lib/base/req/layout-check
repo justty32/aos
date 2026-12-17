@@ -30,7 +30,7 @@ def check(root, notes):
         kind = 'a link' if os.path.islink(p) else 'a folder' if os.path.isdir(p) else 'a file'
         notes.append(f'note: {p}: {kind} at the top level of {root}; the recommended layout keeps only {" ".join(CALL)} '
                      f'(call format), {" ".join(PROC)} (proc), {" ".join(EXT)} (ext) and domain folders there: it is best moved into {root}/<domain>/ '
-                     f'(request spec rule 9; a recommendation, not an error)')
+                     f'("Wrap the endpoint\'s top level" in aos-spec/base/req/top; a recommendation, not an error)')
     pd = os.path.join(root, 'kernel', 'procs')
     if os.path.isdir(pd):
         for n in sorted(os.listdir(pd)):
@@ -40,7 +40,7 @@ def check(root, notes):
 
 
 if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-    print('error: usage: layout-check ROOT...   (notes what is off the layout recommended by request spec rule 9, '
+    print('error: usage: layout-check ROOT...   (notes what is off the layout recommended by "Wrap the endpoint\'s top level" in aos-spec/base/req/top, '
           'one "note:" line each, or prints "ok"; exits 0 either way)')
     sys.exit(2)
 notes = []

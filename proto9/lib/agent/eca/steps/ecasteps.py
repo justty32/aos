@@ -1,5 +1,6 @@
-# ecasteps.py: eca-steps-view's work -- X/eca/steps/events.jsonl (one line per hook call, written by ./eca-steps-hook;
-# events.1.jsonl before it) turned into X/eca/steps/view.jsonl: one line a step (a PreToolUse and its PostToolUse,
+# ecasteps.py: eca-steps-view's work, the steps event file of an eca turned into the view, one line a step.
+# X/eca/steps/events.jsonl (one line per hook call, written by ./eca-steps-hook;
+# events.1.jsonl before it) is turned into X/eca/steps/view.jsonl: one line a step (a PreToolUse and its PostToolUse,
 # paired by session and tool_use_id) saying what it read, wrote, ran and asked (an aos req, a letter, a subagent),
 # each item sure true|false; a step it cannot read says unknown and why (any error while reading one step, too: the
 # other steps go on). A step whose PreToolUse line is gone (older than the events kept) is unknown: the line after the

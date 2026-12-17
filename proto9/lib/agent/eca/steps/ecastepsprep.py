@@ -1,5 +1,5 @@
-# ecastepsprep.py: the commands of one Bash step made ready before ecastepsrun.py reads them (eca-steps-view):
-# prepare(cmds) -- a word with a simple unquoted {a,b} / {1..3} is expanded into the words bash makes of it (a word
+# ecastepsprep.py: the commands of one Bash step made ready before ecastepsrun.py reads them (eca-steps-view).
+# prepare(cmds): a word with a simple unquoted {a,b} / {1..3} is expanded into the words bash makes of it (a word
 # too hard to expand keeps "brace": sure false); every word of a command run by xargs -I / -i / --replace / -J that
 # holds the replace string, also inside sh -c '...' under it at any depth, gets "repl" (not a path that is known); an
 # and-or list ended by & (cd /a && cat x & cat y) is put in a scope of its own, since bash runs it in a subshell: a cd

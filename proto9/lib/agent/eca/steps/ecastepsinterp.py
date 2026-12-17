@@ -1,4 +1,4 @@
-# ecastepsinterp.py: what an interpreter call of a Bash step reads (eca-steps-view; ecastepsbash.py calls run()) --
+# ecastepsinterp.py: what an interpreter call of a Bash step reads (eca-steps-view; ecastepsbash.py calls run()).
 # python / node / perl / ruby / lua by their option tables: -c / -e CODE (code on the command line: no script), -m
 # MODULE (runs a module: no file read, the words after it are its arguments), options that take a value (-W ignore, -X
 # dev, -r ts-node/register, -I lib: the value is not the script), flags; the first word after them is the script

@@ -11,7 +11,7 @@
 - `openai-text`：純文字，對 chat completions 端點。`--url`、`--model` 必給；歷史裡有圖就退 2、什麼都不送。
 - `openai-image`：同上，另把使用者訊息的圖讀出來、當 data URL 送。
 - `fake-llm`：不連網的假模型，只認 `fake`；看最後幾句使用者的話決定怎麼答（`echo:`、`use NAME {json}` 叫工具、`park` 退 3、`slow S` 等），給測試與例子用。出廠的 `src/llm` 名單裡的 `fake` 就是它。
-- `human-llm`：人來當的 agent 的 llm，`--mode ack|park`；出廠的 `src/human` 用 `--mode ack`。
+- `human-llm`：人來當的 agent 的 llm，`--mode ack|park`；出廠的 `src/human` 用 `--mode ack`。`--help`（`-h`）印用法、不讀 stdin；旗標少了值、stdin 不是 JSON 物件都說一行、退 2。
 - `hu`：給人打的小幫手，`X=<agent 的根> hu <指令>`（或 `hu -x <根> …`）：`wait`、`answer`、丟掉一輪、換模式。
 
 ## 模組

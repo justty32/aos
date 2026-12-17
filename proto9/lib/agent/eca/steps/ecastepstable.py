@@ -1,5 +1,5 @@
-# ecastepstable.py: the program table of eca-steps-view's Bash reading (ecastepsbash.py): which programs read, write
-# or touch nothing, which options take a value (OPTARG), and which options are known to take none (NOARG: an option of
+# ecastepstable.py: the program table of eca-steps-view's Bash reading (ecastepsbash.py).
+# It says which programs read, write or touch nothing, which options take a value (OPTARG), and which options are known to take none (NOARG: an option of
 # a program listed there that is in neither makes the word after it sure: false).
 import re
 

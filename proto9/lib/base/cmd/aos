@@ -34,7 +34,7 @@ HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also t
     ('call', 'aos call X [WORDS...]: look at X once, then do aos exec (an attached program, or nothing takes requests) or aos req'),
     ('cost', 'aos cost X [WORDS...]: what X declares a call costs, from its .cost; calls nothing'),
     ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which --any DIR: say which metatable would run, run nothing'),
-    ('help', 'aos help | aos -h: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides)'),
+    ('help', 'aos help | aos -h | aos --help: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides)'),
 )
 
 OPWORDS = tuple(aosops.BASE)

@@ -1,5 +1,5 @@
-# ecastepsmask.py: what eca-steps-hook masks in a tool_input before it keeps it (README.md "遮金鑰"): bound(v) first cuts
-# the input to a size masking can do fast (each string to MASK_MAX characters, all strings together to MASK_BUDGET,
+# ecastepsmask.py: what eca-steps-hook masks in a tool_input before it keeps it (README.md "遮金鑰").
+# bound(v) first cuts the input to a size masking can do fast (each string to MASK_MAX characters, all strings together to MASK_BUDGET,
 # lists and objects to ITEMS_MAX, nesting to DEPTH_MAX), then mask(v) applies MASKS to every string and puts *** for
 # the whole value of a key named like a secret. Every pattern is written so that it cannot backtrack far: each starts
 # only where a word starts (a look-behind) and every repeat has an upper bound, so the time grows with the length of

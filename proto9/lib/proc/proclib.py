@@ -125,8 +125,8 @@ class Proc:
         self.end.set()
 
     def run(self):
-        """Serve until stopped; then let the replies in flight get their trailers out, take the entries away (call rule
-        3), log "stopped"."""
+        """Serve until stopped; then let the replies in flight get their trailers out, take the entries away ("Cleanup"
+        in aos-spec/base/req), log "stopped"."""
         self.srvs = [L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN),
                      L.serve(os.path.join(self.dir, '.sock'), self.dom, self.DOMAIN)]
         signal.signal(signal.SIGTERM, lambda *_: self.stop(kill=True))

@@ -17,24 +17,45 @@ ACK = ('This is a human, not a model. Your message was received; '
        'the reply will come back by mail (agent mail), not here.')
 
 
+def value(args, flag):
+    """The word after flag, None when flag is not given; a flag given last has no word: a bad call."""
+    if flag not in args:
+        return None
+    i = args.index(flag)
+    if i + 1 >= len(args):
+        raise ValueError(f'{flag} needs a value')
+    return args[i + 1]
+
+
 def main():
     args = sys.argv[1:]
+    if '--help' in args or '-h' in args:      # asked how it is called: says so and reads nothing
+        print(__doc__.rstrip('\n'))
+        return 0
     # "argv: which model" in aos-spec/llm: it knows only "human" (--model human or --model=human); it may be left out
     for got in ([args[i + 1] if i + 1 < len(args) else '' for i, x in enumerate(args) if x == '--model']
                 + [x[len('--model='):] for x in args if x.startswith('--model=')]):
         if got != 'human':
             print(f'human-llm: unknown model "{got}": this llm knows only "human" (or give no --model)')
             return 2
-    mode = args[args.index('--mode') + 1] if '--mode' in args else 'ack'
-    req = json.load(sys.stdin)
-    rnd = req.get('round') or []
+    try:
+        mode, desk = value(args, '--mode') or 'ack', value(args, '--desk')
+    except ValueError as e:
+        print(f'human-llm: {e}; usage: human-llm --mode ack|park [--desk DIR] [--model human]')
+        return 2
+    try:
+        req = json.load(sys.stdin)
+        rnd = req.get('round') or []
+    except (ValueError, AttributeError):
+        print('human-llm: stdin is not a JSON object (the agent gives {"system", "history", "tools", "round"}); '
+              'human-llm --help says how it is called')
+        return 2
     if mode == 'ack':
         print(json.dumps({'text': ACK}))
         return 0
     if mode != 'park':
         print(f'human-llm: unknown mode {mode!r} (ack or park)')
         return 2
-    desk = args[args.index('--desk') + 1] if '--desk' in args else None
     if not desk:
         me = os.environ.get('AOS_AGENT_SELF')
         if not me:

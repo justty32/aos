@@ -15,7 +15,7 @@ from aosmt import aosm_meta
 USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '
          'rm takes one off now and registers that)')
 HELP = [('ls', 'what this level carries, one a line'), ('add <name>', 'take one on now and register it'),
-        ('rm <name>', 'take one off now and register that')]      # "help" in aos-spec/base/call
+        ('rm <name>', 'take one off now and register that'), L.HELP_ROW]      # "help" in aos-spec/base/call
 DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aosm: this file in the level's folder ("What to write in the source folder" in aos-spec/base/ext)
 
 

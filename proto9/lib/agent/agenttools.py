@@ -18,7 +18,7 @@ def stderr_away(name, fh):
     except (OSError, ValueError):
         return
     if n:
-        log(f'tool {name}: {n} bytes on stderr, not given to the model (stdout only, hole 181)')
+        log(f'tool {name}: {n} bytes on stderr, not given to the model ("Only stdout is the result" in aos-spec/llm/tooldef)')
 
 
 def watch_hangup(conn, ev, why):
@@ -238,7 +238,8 @@ class ToolsMixin:
                 return reply(out, 1, f'not a tool (tooldef v0.1.0): {e}')
             name = a.name or td['name']
             if not L.TOOL_NAME.fullmatch(name):     # the name sent to the model (tools ls -j), so "What the description holds" in aos-spec/llm/tooldef too
-                return reply(out, 2, f'--name is 1-64 of A-Z a-z 0-9 _ - (tooldef rule 1), not {json.dumps(name)[:80]}')
+                return reply(out, 2, f'--name is 1-64 of A-Z a-z 0-9 _ - ("What the description holds" in aos-spec/llm/tooldef), '
+                                     f'not {json.dumps(name)[:80]}')
             with self.cv:
                 if name in self.tools:
                     return reply(out, 1, f'name "{name}" is taken (use --name)')

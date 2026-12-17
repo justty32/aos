@@ -165,7 +165,7 @@ def shape(req, hist, k, lim, ids, rec, warnings, note=''):
         rec.d['over'] = ids
         rec.save()
         return OVER, (f'what is to be sent is {chars(text)} chars, over {"the page limit" if room == lim else "half the page limit"} '
-                      f'of {lim}: compact first, then retry (wca rule 10)')
+                      f'of {lim}: compact first, then retry ("Forced compacting" in aos-spec/agent/wca/long)')
     try:
         cut, warn = T.fit(req, lim // 2)
     except T.TooBig as e:

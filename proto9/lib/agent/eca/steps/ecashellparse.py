@@ -1,5 +1,5 @@
-# ecashellparse.py: the reading part of ecashell.py (split off for the 300-line limit): parse(src, base, scope, ctx,
-# st, out) cuts a bash command line into simple commands (words with their quotes taken off and their byte offsets,
+# ecashellparse.py: the reading part of ecashell.py, which cuts a bash command line into simple commands.
+# parse(src, base, scope, ctx, st, out) does it (words with their quotes taken off and their byte offsets,
 # scopes, subshells, here-documents) by the rules of the lib/shell.lua it was rewritten from, plus what shell.lua does
 # not do (the Python one is the one the view trusts): <(...) and >(...) parsed as commands (the word is "procsub"),
 # the commands of a case (patterns left out), $(...) and `...` in an unquoted here-document parsed as commands, each

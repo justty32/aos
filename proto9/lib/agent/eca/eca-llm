@@ -56,19 +56,19 @@ def into_screen(cli, req, root, wait):
     import ecaa2arun as R
     name = E.screen_name(root)
     head = f'the eca screen is open (tmux session {name})'
-    then = 'close it (X eca close: the round then runs again by itself, hole 180)'
+    then = 'close it (X eca close: the round then runs again by itself, "When the screen is gone" in aos-spec/agent/eca)'
     items = M.round_items(req)
     if cli not in A.HAS_INBOX:
-        return fail(1, f'{head} and {cli} has no inbox to put the words into (eca-a2a rule 7: blocked); {then}')
+        return fail(1, f'{head} and {cli} has no inbox to put the words into ("Blocked when it cannot put in" in aos-spec/agent/eca/eca-a2a); {then}')
     if R.slashed(items):
-        return fail(1, f'{head} and a sentence of this round starts with "/" (eca-a2a rule 8: not put in, blocked): type '
+        return fail(1, f'{head} and a sentence of this round starts with "/" (not put in, blocked: "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a): type '
                        f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
     rc, text = R.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root))
     if rc == 0:
         sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')
         return 0
     if text.startswith('blocked: '):
-        return fail(1, f'{head} and the words could not be put into it (eca-a2a rule 7): {text[9:]}; {then}')
+        return fail(1, f'{head} and the words could not be put into it ("Blocked when it cannot put in" in aos-spec/agent/eca/eca-a2a): {text[9:]}; {then}')
     return fail(1, text)
 
 
@@ -158,7 +158,7 @@ def main(argv):
         # aos-spec/llm): for the agent one llm call that failed ("Failed llm call" in aos-spec/agent/main/llm)
         return fail(1, f'the eca screen is open (tmux session {E.screen_name(root)}): no answer by this path while it is '
                        f'open (eca-a2a is off: {opts["off"]}); close it (X eca close: the round then runs again by '
-                       f'itself, hole 180)')
+                       f'itself, "When the screen is gone" in aos-spec/agent/eca)')
     exe = opts.get('bin') or cli      # --bin: the CLI's program given by the agent's llm line, not on PATH
     if not (os.access(exe, os.X_OK) if opts.get('bin') else E.found(cli)):
         return fail(1, f'{exe} cannot be run' if opts.get('bin') else f'{cli} is not on PATH')

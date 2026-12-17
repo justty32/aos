@@ -12,7 +12,7 @@ a, ls, un = e.get("agent") or "", e.get("letters") or [], e.get("unread") or []
 if not a or not (ls or un):
     sys.exit(0)
 def short(r):
-    """mail rule 9: the segment before the first kernel/procs, then the one after each kernel/procs; else the last two."""
+    """The short name ("mail_notify" in the details of aos-spec/agent/mail): the segment before the first kernel/procs, then the one after each kernel/procs; else the last two."""
     p = [x for x in r.split("/") if x]
     out, i = [], 0
     while i < len(p):
@@ -29,7 +29,7 @@ def who(f):
     f = " ".join(str(f if f is not None else "").split())
     return "%s (%s)" % (short(f), f) if f.startswith("/") else f
 def flat(s):
-    """mail 0.7.0 rule 9: a control character (a TAB in a letter taken before) as a blank, blanks run together."""
+    """Title and topic ("mail_notify" in the details of aos-spec/agent/mail): a control character (a TAB in a letter taken before) as a blank, blanks run together."""
     return " ".join("".join(" " if unicodedata.category(c) == "Cc" else c for c in str(s)).split())
 def item(l):
     t = l.get("topic")

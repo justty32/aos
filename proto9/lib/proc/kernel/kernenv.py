@@ -19,10 +19,10 @@ def parse(pairs):
             return None, (f'kernel exec --env: the {nth(n)} --env has no "=" (it takes NAME=VALUE; what was given is not '
                           'repeated here, it may be a secret); nothing was started')
         if not NAME_RE.fullmatch(name):
-            return None, (f'kernel exec --env: {json.dumps(name)} is not a name this kernel takes (kernel rule 36): ASCII '
+            return None, (f'kernel exec --env: {json.dumps(name)} is not a name this kernel takes ("exec --env" in aos-spec/proc/kernel/exec): ASCII '
                           'letters, digits and "_" only, not starting with a digit, not empty; nothing was started')
         if name in RESERVED:
-            return None, (f'kernel exec --env: {name} cannot be given (kernel rule 36): AOS_PROC_SELF and AOS_KERNEL are '
+            return None, (f'kernel exec --env: {name} cannot be given ("exec --env" in aos-spec/proc/kernel/exec): AOS_PROC_SELF and AOS_KERNEL are '
                           'set by the kernel, AOS_MT_BUSY is never passed on, AOS_OBJ and AOS_OP are set by the one that '
                           'runs it; nothing was started')
         if '\n' in value:
