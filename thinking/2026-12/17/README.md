@@ -19,3 +19,4 @@
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑 exec 不通、req 通；推薦 X 落在掛載裡時先換成 @real 指的真路徑（含路徑中已有 @real 的一併消掉），real_of 放 _plan_exec，mail send --to 與 kernel add 存前也換；跟 short-addr 共用 aosmnt.py；照 argon 審查改；十二題待裁 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
 | [user-butler-1217](user-butler-1217/README.md) | user 變 kernel、底下掛 eca 管家初篩信件的規劃；待裁七題加六個名字 |
+| [user-attention-1217](user-attention-1217/README.md) | 使用者注意力、理解力、空閒時間當資源分配的領域（user ask/notify 等呼叫、給使用者的格式標準）；待裁十四題 |
