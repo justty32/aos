@@ -12,7 +12,7 @@
 | [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表）與「使用者相關」六種可能的意思；兩個卡點已修、第 4 站照 argon 審查拆三段；十題待裁 |
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：照 alt 兩天半的軌跡挑五支不用模型的腳本（hand-in、tree-check、repo-check、push-main、scratch-sweep）加一隻掛鐘的 chores；早上只看不拉、push 要工作樹全乾淨；照 argon 審查改；施工排在轉正之後 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化（使用者中途給的方向：可選的 AOS_MNT_NORMAL、aos-boot --mnt）：印的時候換成掛載路徑，mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aosmnt.py；照 argon 審查改三處；九題待裁 |
-| [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本（短腳本寫樹的形狀、共用做法在 lib，接 lualib；建前先查名單、讀回讀 meta.json）與 portable、updatable 兩份新規範各四種意思；照 argon 審查改；九題待裁 |
+| [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本（python、有經驗的人在全新電腦 clone 後幾步搭起整棵樹含原始碼夾；看、做原始碼夾、建、讀回）與 portable、updatable（八題已裁：兩塊都是、接得上加跟得上、宣稱型、proc/ 底下、範本先）；三題新待裁（lib 放哪、名字、原始碼夾寫到哪） |
 | [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 llm preset：三條共用第一步是活樹起一隻 llm kernel（不改程式），之後補上限表與 preset 串；十二題待裁 |
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 指令規劃：獨立指令、不設預設掛點、叫法跟 aos-mount 一樣，底下用 fusermount3 -u；有人在裡面先不卸；暫存樹實測五種情形；八題待裁 |
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連與沙盒，加 WSL 與 Windows 本機互通：同台跨樹本來就通，建議先只過信、走另開私人 git repo；WSL↔Windows 只差 Windows 叫 WSL，用 C: 上的夾加指標檔補、等要用再做；沙盒重現兩個擋路並多查到一個；十四題待裁 |
