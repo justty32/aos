@@ -10,11 +10,11 @@
 
 依據：使用者 12-17（公司）「WSL和windows算兩台。」「WSL與windows這塊，windows這塊要放C:/code/aos/peer」；第 13、14 題其餘照推薦。
 
-- **路線**（第 13 題甲）：請求走 `127.0.0.1` 的指標檔，信走檔案信箱，照 win-proc、win-mail 現在的做法。缺的那一塊等點子第 13 條（Windows 上開 kernel 操控 Chrome）要用時再做。
-- **Windows 那側的夾放 `C:/code/aos/peer`**，不是原本提的 `C:\Users\WG-Guanyu\aos\peer`。底下照 WSL 這邊的樣子：`C:/code/aos/peer/comp-wsl/root/<從根算起的路徑>/`（WSL 看是 `/mnt/c/code/…`），指標檔 `.sock` 放那個夾，跟信同一個位址。WSL 這邊那支程式叫 `win-peer`。
-- **算兩台**：Windows 本機有自己的機器名（新待裁，推薦 `comp-win`），位址從它自己的根算起（[09](09-位址與中轉.md)）。它現在沒有根，這條等它有根才用得上；那之前信照 win-mail。
+- **路線**（第 13 題甲）：請求走 `127.0.0.1` 的指標檔，信走檔案信箱，照 win-proc、win-mail 現在的做法。缺的那一塊等點子第 13 條（Windows 上操控 Chrome）要用時再做。
+- **Windows 那側的夾放 `C:/code/aos/peer`**，不是原本提的 `C:\Users\…\aos\peer`。底下照這邊的樣子：`C:/code/aos/peer/comp-wsl/root/<從根算起的路徑>/`（WSL 看是 `/mnt/c/code/…`），指標檔 `.sock` 放那個夾，跟信同一個位址（暫定，他可以改）。WSL 這邊那支程式叫 `win-peer`。
+- **算兩台**：Windows 本機有自己的機器名（推薦 `comp-win`），位址從它自己的根算起（[09](09-位址與中轉.md)）。它現在沒有根，這條等它有根才用得上；那之前信照 win-mail。
 - **這兩題不因為「Windows 那側以後直接用網頁」的粗想法拿掉。** 使用者 12-17（公司）：「網頁這件事還沒影，所以先走這塊」。
-- 還沒定的兩樣（那台的名字、`aosmail` 夾搬不搬）在 [12](12-新待裁.md) 第 9、10 題。
+- 還沒定的三樣（那台的名字、`aosmail` 搬不搬、上面那個擺法）在 [12](12-新待裁.md) 第 9、10、12 題。
 
 ## 結論
 
