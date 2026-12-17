@@ -11,3 +11,4 @@
 | [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊規劃：照目的查，四層（對象 → req／exec／know → 動作字 → 一行、短段或指到規範），建議吸收 doc/agent.md 兩份地圖、放 doc/handbook/；入口與六條樣本用讀檔工具實打過；六題待裁 |
 | [newcomer-user-1217](newcomer-user-1217/README.md) | 新人從零裝起的試法（兩種新來的、四級環境、站表、卡點表；今天先走一遍抓到兩個卡點）與「使用者相關」六種可能的意思；十一題待裁 |
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事的計畫：零件都有但沒有常設的鐘；先小試三支不用模型的腳本（推、早上那一頁、收工清單）加一隻掛鐘的 agent；八題待裁 |
+| [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化：長路徑都是信的 from 欄、只給人與模型看；存的不動只換印的，有掛載且對得上才印 ~/aos/mnt 路徑，否則照舊；aos-boot 加可選 --mnt；九題待裁 |
