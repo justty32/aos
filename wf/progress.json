@@ -437,6 +437,21 @@
         "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
       ],
       "since": "2026-12-17"
+    },
+    "llm-proxy-shape": {
+      "title": "llm-proxy 改成一個物件：既是 llm kernel 也是 agent",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "使用者 12-17 晚（家機）：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」",
+        "現況：公司那台的 llm-proxy 是根底下一個 kernel、底下一隻 agent，手動架的，repo 沒有架它的程式；家機沒架（使用者同晚：「先不架」）。",
+        "cost-llm-1217 的規劃（13 節點與 proxy 的分工、14～19 流水線員工）是照兩個分開寫的，施工前要照這句對一遍。"
+      ],
+      "next": "cost-llm 施工時照這個形狀做，並寫成像 peer-setup 那樣一行架好的程式，家機再照抄。",
+      "see": [
+        "[cost-llm-1217](../thinking/2026-12/17/cost-llm-1217/README.md)"
+      ],
+      "since": "2026-12-17"
     }
   }
 }
