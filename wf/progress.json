@@ -423,7 +423,12 @@
       "flow": "",
       "what": [
         "1 prochook.py 的 hook_drain（agent 停時讓 notify hook 再跑最多 2 秒、剩下的丟掉）有寫但沒人叫，現在停時根本不等：使用者 12-17「1.好。」要接回去。",
-        "2 timer ls 的「上次返回碼」：叫不起來記成 null 時印 -，跟「還沒叫過」分不開（236383dd0 那批留的小題）。"
+        "2 timer ls 的「上次返回碼」：叫不起來記成 null 時印 -，跟「還沒叫過」分不開（236383dd0 那批留的小題）。",
+        "3 human-llm --help 丟 traceback（不認得 --help）。",
+        "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫。",
+        "5 印出去的字裡還帶舊 iface 條號約 20 處（例 (kernel rule 36)、hole 180、eca-a2a rule 7），mail_notify 的 python docstring 還寫 mail rule 9；改了會動到輸出，10b 沒碰。",
+        "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。",
+        "7 steps 與 guard 的檔頭第一行還不是完整一句。"
       ],
       "next": "experiments 轉正十二批做完、活樹換版之後，派 opus 照規範修並補實測。",
       "see": [
