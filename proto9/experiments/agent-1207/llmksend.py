@@ -4,6 +4,7 @@
 import json, os, time
 
 import aoslib as L
+import aoslater
 import oaicli as C
 import oailib as O
 import oaimedia as M
@@ -46,8 +47,13 @@ class SendMixin:
         if name in self.keys:
             env[m['key_to_env']] = self.keys[name]      # rule 9: a self-executed model gets the key in its env
         ns = {}
-        rc, text = L.run_capture(m['llm'][0], argv, raw, timeout=m['timeout'], cancel=cancel, env=env,
-                                  procs=self.children, nostart=ns)
+        try:      # "Words with $" in aos-spec/base/req: replaced now from L's own env (not the key added for it)
+            words = aoslater.replace(list(m['llm'])) + argv[len(m['llm']) - 1:]     # the flags L adds go after, as given
+        except aoslater.CannotCall as e:
+            ns['why'] = str(e)
+        else:
+            rc, text = L.run_capture(words[0], words[1:], raw, timeout=m['timeout'], cancel=cancel, env=env,
+                                      procs=self.children, nostart=ns)
         if 'why' in ns:
             return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')
         if cancel.is_set():

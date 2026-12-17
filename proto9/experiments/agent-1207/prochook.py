@@ -4,6 +4,7 @@
 import json, os, re, threading, time
 
 import aoslib as L
+import aoslater
 import proclib as P
 
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
@@ -52,7 +53,7 @@ class HookMixin:
             return P.reply(out, 2, self.fail_text(f'bad event id "{ev}": only letters, digits, _ and - (hook rule 3)'))
         if ev not in self.hevents:          # only the events it names: a word this level does not know (exit 2)
             raise L.unknown_word(ev, rows, f'{self.hdomain} hook')
-        ev_rows = [('add [-b] [-t S] [--name N] <target>', f'run a program on {ev}'), ('rm <name>', 'take a hook off by its name'),
+        ev_rows = [('add [-b] [-t S] [--name N] [--] <target> [argv...]', f'run a program on {ev}'), ('rm <name>', 'take a hook off by its name'),
                    ('ls', f'list the hooks on {ev}'), L.HELP_ROW]
         if not rest:
             raise L.unknown_word('', ev_rows, f'{self.hdomain} hook {ev}')
@@ -65,18 +66,22 @@ class HookMixin:
                 out.write(hook_lines(self.hooks, event=ev))
             return 0
         if sub == 'add':
-            p = L.AP(f'{self.hdomain} hook {ev} add')
+            p = L.AP(f'{self.hdomain} hook {ev} add',
+                     usage=f'{self.hdomain} hook {ev} add [-b] [-t S] [--name N] [--] <target> [argv...]')
             p.add_argument('-b', '--blockable', action='store_true')
             p.add_argument('-t', '--timeout', type=float, default=HOOK_TIMEOUT)
             p.add_argument('--name')
-            p.add_argument('target')
-            a = p.parse_args(rest)
-            bad = L.path_check(f'{self.hdomain} hook {ev} add', a.target, 'a hook is a root, a unix path (give an absolute one)')
+            a, words = L.parse_later(p, rest)      # "Registered by a request" in aos-spec/base/req
+            words, bad = L.later_words(f'{self.hdomain} hook {ev} add', words,
+                                       'a hook is a root, a unix path (give an absolute one)')
             if bad:
                 return P.reply(out, bad[0], self.fail_text(bad[1]))
             if a.timeout <= 0:
                 return P.reply(out, 2, self.fail_text('-t is more than 0 seconds'))
-            path = os.path.normpath(a.target)
+            try:      # checked with it replaced now; kept unreplaced (later-detail.md)
+                path = aoslater.replace(words[:1])[0]
+            except aoslater.CannotCall as e:
+                return P.reply(out, 1, self.fail_text(f'cannot call {words[0]}: {e}'))
             if not L.runnable(path):
                 return P.reply(out, 1, self.fail_text(f'cannot call {path}'))
             name = a.name or os.path.basename(path)
@@ -86,7 +91,8 @@ class HookMixin:
                 hs = self.hooks.setdefault(ev, {})
                 if name in hs:
                     return P.reply(out, 1, self.fail_text(f'hook "{name}" is already on {ev} (use --name)'))
-                hs[name] = {'target': path, 'blockable': a.blockable, 'timeout': a.timeout}
+                hs[name] = {'target': words[0], **({'argv': words[1:]} if words[1:] else {}), 'blockable': a.blockable,
+                            'timeout': a.timeout}
                 self.hooks_save()
             self.log(f'hook {name} added on {ev} ({"blockable" if a.blockable else "notify"})')
             out.write(name + '\n')
@@ -108,8 +114,13 @@ class HookMixin:
 
     def call_hook(self, event, n, h, ev):
         ns = {}
-        rc, out = L.run_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children,
-                                 env=dict(os.environ, AOS_HOOK_EVENT=event), nostart=ns)
+        try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
+            words = aoslater.replace([h['target']] + list(h.get('argv') or []))
+        except aoslater.CannotCall as e:
+            ns['why'] = str(e)
+        else:
+            rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children,
+                                     env=dict(os.environ, AOS_HOOK_EVENT=event), nostart=ns)
         if 'why' in ns:     # hook rule 12, llm kernel rule 19, webchat rule 12: let it through; one English warning line in L/log
             self.log(f'{event} hook {n} could not be started ({ns["why"]}); let the call through')
             return None
@@ -173,5 +184,6 @@ def hook_lines(hooks, all_=False, event=None):
             continue
         for n, h in hs.items():
             kind = 'blockable' if h['blockable'] else 'notify'
-            out.append(f'{n}\t{kind}\t{h["target"]}' if event is not None else f'{ev}\t{n}\t{kind}\t{h["target"]}')
+            tg = aoslater.text([h['target']] + list(h.get('argv') or []))     # unreplaced, the whole string of words
+            out.append(f'{n}\t{kind}\t{tg}' if event is not None else f'{ev}\t{n}\t{kind}\t{tg}')
     return ''.join(x + '\n' for x in out)

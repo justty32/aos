@@ -83,7 +83,7 @@ For a call on every agent start, use a hook on `started`, not timer. The impleme
 
 ### Failure
 
-On failure (non-zero exit code, cannot be called, timeout), do not retry; wait for the next scheduled run. For "cannot be called", see "Cannot be called, and ran and failed" in aos-spec/base/req. Use emit to send `timer_failed` with JSON content: `"agent"`, `"name"`, `"target"`, `"exit"`, and `"output"` (the last few lines of stdout). `"target"` prints the unreplaced form, like the target column of `ls`.
+On failure (non-zero exit code, cannot be called, timeout), do not retry; wait for the next scheduled run. For "cannot be called", see "Cannot be called, and ran and failed" in aos-spec/base/req. Use emit to send `timer_failed` with JSON content: `"agent"`, `"name"`, `"target"`, `"exit"`, and `"output"` (the last few lines of stdout). `"target"` prints the unreplaced form, like the target column of `ls`. When it cannot be called, `"exit"` is null and `"output"` explains why in English.
 
 ## log, busy agent, waking, who can use it
 

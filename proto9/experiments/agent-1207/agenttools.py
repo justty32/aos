@@ -2,8 +2,9 @@
 import json, os, tempfile, threading, time
 
 import aoslib as L
-from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, not_absolute, reply
-from agentsrc import tool_get, tool_jsons, tool_lines
+import aoslater
+from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, reply
+from agentsrc import tool_def, tool_get, tool_jsons, tool_lines, tool_run_words, tool_value
 
 
 def stderr_away(name, fh):
@@ -50,7 +51,7 @@ class ToolsMixin:
         out = []
         for name, path in items:
             try:
-                td = L.read_tooldef(path)
+                td = tool_def(path)
             except ValueError as e:
                 self.warn(f'tool "{name}" left out of the model call: {e}')
                 continue
@@ -86,7 +87,7 @@ class ToolsMixin:
         if not path:
             return f'error: no tool named "{name}"', False
         try:
-            td = L.read_tooldef(path)
+            td = tool_def(path)
         except ValueError as e:
             return f'error: {e}', False
         errs = L.validate(args, td.get('inputSchema'))
@@ -96,14 +97,25 @@ class ToolsMixin:
         if blocked is not None:
             return f'blocked: {blocked[1]}', False
         t0 = time.time()
-        err = tempfile.TemporaryFile()
-        rc, out = L.run_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
-                                 cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd, stderr=err)
-        stderr_away(name, err)
+        ns = {}
+        try:      # "Words with $" in aos-spec/base/req: replaced now, from our own env (not the tool's extra variables)
+            words = tool_run_words(path)
+        except aoslater.CannotCall as e:
+            ns['why'] = str(e)
+        if 'why' not in ns:
+            err = tempfile.TemporaryFile()
+            rc, out = L.run_capture(words[0], words[1:], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
+                                     cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd, stderr=err,
+                                     nostart=ns)
+            stderr_away(name, err)
         sec = round(time.time() - t0, 3)
         r['tools_used'] += 1
-        ok = rc == 0
-        text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
+        if 'why' in ns:      # "Cannot be called, and ran and failed" in aos-spec/base/req: its own layer, not an exit code
+            rc, ok = None, False
+            text = f'error: the tool could not be called ({ns["why"]}); it did not run'
+        else:
+            ok = rc == 0
+            text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
                            'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # agent rule 41: "sec"
         return text, ok
@@ -126,7 +138,7 @@ class ToolsMixin:
         if not isinstance(args, dict):
             return 1, 'tools call: the arguments on stdin are not a JSON object; the tool did not run', False
         try:
-            td = L.read_tooldef(path)
+            td = tool_def(path)
         except ValueError as e:
             return 1, f'tools call: {e}; the tool did not run', False
         errs = L.validate(args, td.get('inputSchema'))
@@ -146,18 +158,23 @@ class ToolsMixin:
                 threading.Thread(target=watch_hangup, args=(conn, ev, why), daemon=True).start()
             ns = {}
             t0 = time.time()
-            err = tempfile.TemporaryFile()
-            rc, out = L.run_capture(path, [], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
-                                     cancel=ev, env=self.tool_env(), procs=self.children, cwd=self.cwd, nostart=ns,
-                                     partial=True, stderr=err)
-            stderr_away(name, err)
+            try:      # "Words with $" in aos-spec/base/req
+                words = tool_run_words(path)
+            except aoslater.CannotCall as e:
+                ns['why'] = str(e)
+            if 'why' not in ns:
+                err = tempfile.TemporaryFile()
+                rc, out = L.run_capture(words[0], words[1:], json.dumps(args2, ensure_ascii=False).encode(),
+                                         timeout=TOOL_TIMEOUT, cancel=ev, env=self.tool_env(), procs=self.children,
+                                         cwd=self.cwd, nostart=ns, partial=True, stderr=err)
+                stderr_away(name, err)
             sec = round(time.time() - t0, 3)
         finally:
             with self.cv:
                 self.ext.pop(cid, None)
             ev.set()       # ends the hang-up watcher
-        if 'why' in ns:
-            return 1, f'tools call: the tool could not be started ({ns["why"]}); it did not run', False
+        if 'why' in ns:      # "Cannot be called, and ran and failed" in aos-spec/base/req
+            return 1, f'tools call: the tool could not be called ({ns["why"]}); it did not run', False
         ok = rc == 0
         text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
@@ -202,20 +219,20 @@ class ToolsMixin:
             rc, text = tool_get(tools, rest[0], descs)
             out.write(text)     # a failure is already "error: ..."
             return rc
-        if sub == 'add':
-            p = L.AP('agent tools add')
+        if sub == 'add':      # add [--name N] [--desc T] [--] <target> [argv...] ("Registered by a request" in aos-spec/base/req)
+            p = L.AP('agent tools add', usage='agent tools add [--name N] [--desc D] [--] <target> [argv...]')
             p.add_argument('--name')
             p.add_argument('--desc', help='the description sent to the model instead of the tooldef\'s; "-" = read it from stdin')
-            p.add_argument('target')
-            a = p.parse_args(rest)
-            bad = not_absolute('agent tools add', a.target)
+            a, words = L.parse_later(p, rest)
+            words, bad = L.later_words('agent tools add', words,
+                                       'the agent calls roots, which are unix paths (give an absolute one)')
             if bad:
                 return reply(out, *bad)
             if a.desc == '-':      # our own (from round 11, when blanks could not ride over .sock; since request spec rule 3a they can)
                 a.desc = stdin.read().decode('utf-8', 'replace').strip()
-            path = os.path.normpath(a.target)
+            path = tool_value(words)      # kept unreplaced; read now with our env (later-detail.md)
             try:
-                td = L.read_tooldef(path)
+                td = tool_def(path)
             except ValueError as e:
                 return reply(out, 1, f'not a tool (tooldef v0.1.0): {e}')
             name = a.name or td['name']

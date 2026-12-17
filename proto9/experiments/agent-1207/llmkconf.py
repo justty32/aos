@@ -1,6 +1,7 @@
 # llmkconf.py: the llm kernel's models and presets and how a call's argv is read (from llm-kernel, 12-09: the 300-line limit) -- S/llm/conf.json (llm kernel rules 1, 2; registering them there is ours), llm models and llm presets, llm call's argv (rule 3): the preset, --model, the flags, --from.
 import json, os
 
+import aoslater
 import proclib as P
 from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
 from oaicli import key_bad
@@ -56,13 +57,18 @@ class ConfMixin:
             if not (isinstance(m['llm'], list) and m['llm'] and all(isinstance(x, str) for x in m['llm'])
                     and m['llm'][0]):
                 return '"llm" is [a root, its argv...] (a relative root is from the folder of conf.json)'
-            m = dict(m, llm=[self.from_conf(m['llm'][0])] + list(m['llm'][1:]))
+            t = m['llm'][0]     # "Written in a file" in aos-spec/base/req: a word with $ ($AOS_..., or $HOME/x, which then
+            # cannot be called when run) is not joined to the folder (as aoslater.from_file)
+            m = dict(m, llm=[t if aoslater.word_kind(t) is not None else self.from_conf(t)] + list(m['llm'][1:]))
         elif not (isinstance(m['openai'], dict) and isinstance(m['openai'].get('url'), str)
                   and isinstance(m['openai'].get('model'), str)):
             return '"openai" is {"url", "model"}'
         flags = m.get('flags', [k for k, _ in FLAGS.values()])
         if not isinstance(flags, list) or any(f not in [k for k, _ in FLAGS.values()] for f in flags):
             return f'"flags" lists some of {", ".join(k for k, _ in FLAGS.values())}'
+        for k in ('key_env', 'key_to_env'):     # aos-spec/llm/kernel/key.md: a key is not carried in an AOS_... variable
+            if isinstance(m.get(k), str) and m[k].startswith('AOS_'):     # (a replaced word would put it in argv)
+                return f'"{k}" is {m[k]}: the variable carrying a key does not start with AOS_ (llm/kernel key.md)'
         media = m.get('media', [])
         if not isinstance(media, list) or any(x != 'image' for x in media):
             return '"media" is a list; the only kind is "image" (["image"] = the model takes pictures)'

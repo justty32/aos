@@ -68,12 +68,14 @@ WORDS = {
                        ('timeout [<seconds> | default]', 'how long one model call may take')],
     ('agent', 'tools'): [('ls [-j]', 'the tools, one a line'),
                          ('get <name>', 'one tool'),
-                         ('add [--name N] [--desc D] <target>', 'add a tool'),
+                         ('add [--name N] [--desc D] [--] <target> [argv...]', 'add a tool; argv needs "--" before the '
+                          'target; a word $AOS_X or $AOS_X/... is kept as written and replaced at each run'),
                          ('rm <name>', 'take a tool out'),
                          ('call <name>', 'run a tool as the model would, args JSON on stdin')],
     ('agent', 'hook'): [('ls [-a]', 'each event and how many hooks it has; -a every hook'),
                         (EVENT, 'the hooks of one event: add, rm, ls')],
-    ('agent', 'hook', EVENT): [('add', 'add a hook to this event'),
+    ('agent', 'hook', EVENT): [('add [-b] [-t S] [--name N] [--] <target> [argv...]', 'add a hook to this event; argv '
+                                'needs "--" before the target; a word $AOS_X or $AOS_X/... is replaced at each run'),
                                ('rm <name>', 'take a hook off this event'),
                                ('ls', 'the hooks of this event')],
     ('agent', 'goal'): [('set [-n N] [-m M] <words>', 'the goal; -n reminders a round, -m in all'),
@@ -148,6 +150,16 @@ class HelpMixin:
             return self.has_ext('tools-call')
         return True
 
+    def row_here(self, r):
+        """A row as this agent takes it: --image (say, ask, history append) only while it carries image
+        ("Without image" in aos-spec/agent/image)."""
+        if self.has_ext('image'):
+            return r
+        r = (r[0].replace(' [--image <abs>]...', ''),) + tuple(r[1:])
+        if len(r) > 2 and isinstance(r[2], list):
+            r = r[:2] + ([f for f in r[2] if not f[0].startswith('--image')],) + r[3:]
+        return r
+
     def is_level(self, lv, w):
         """w, said at level lv, is a level (of ours, or one another part answers), not an action."""
         return w in ELSEWHERE or lv in OPEN and w not in ('ls', L.HELP) or level_of(lv + (w,)) is not None
@@ -161,7 +173,7 @@ class HelpMixin:
             if lv is None or not self.level_here(lv):
                 return None
             name = ' '.join(argv[:k])
-            rows = [r for r in WORDS[lv] if self.word_here(lv, L.word_of(r))]      # what this agent does not carry: not listed
+            rows = [self.row_here(r) for r in WORDS[lv] if self.word_here(lv, L.word_of(r))]      # what this agent does not carry: not listed
             is_level = lambda w, lv=lv: self.is_level(lv, w)
             rc = L.help_at(argv[k:], rows, out, name, lambda a, k=k: down(argv[:k] + a), is_level)
             if rc is not None:

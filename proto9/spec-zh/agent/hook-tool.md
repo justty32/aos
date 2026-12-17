@@ -53,6 +53,7 @@ hook 介面、擋得下的、好幾支擋得下的見 aos規範/proc/hook。叫�
 
 - `before_tool`：`{"agent", "name": 工具名, "id": 這次呼叫的id, "args": 這次的參數}`；前面有 hook 改過時多帶 `"orig_args"`：模型原本給的那一份。
 - `tool`：同樣帶 `"agent"`、`"name"`、`"id"`、`"args"`（有改過時多帶 `"orig_args"`），再多帶 `"ok"`：成功與否、`"exit"`：工具的返回碼、`"result"`：結果文字。
+- 工具叫不起來時（見 aos規範/base/req 的「叫不起來與跑了失敗」），`tool` 的 `"ok"` 是 false、`"exit"` 是 null，`"result"` 用英文說原因。
 
 模型叫的，id 就是 calls 裡的 id。
 

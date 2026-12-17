@@ -112,9 +112,10 @@ def validate(v, s, path='$'):
 
 # ---------- tooldef v0.1.0 ----------
 
-def read_tooldef(target, timeout=10):
+def read_tooldef(target, timeout=10, argv=()):
     """tooldef rule 1. Folder: X/tooldef.json and X itself callable. File: callable (a plain file that cannot
-    be run is no tool), `X tooldef` prints the JSON on stdout (stderr apart). Raises ValueError."""
+    be run is no tool), `X [argv...] tooldef` prints the JSON on stdout (stderr apart; argv: the tool's registered argv,
+    "tools" in aos-spec/agent/main/detail.md). Raises ValueError."""
     if os.path.isdir(target):
         if not runnable(target):
             raise ValueError(f'{target}: folder has no exec metatable (cannot be run)')
@@ -126,13 +127,14 @@ def read_tooldef(target, timeout=10):
     else:
         if not runnable(target):
             raise ValueError(f'{target}: not executable (cannot be run)')
-        rc, out = run_capture(target, ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only (0.3.0)
+        rc, out = run_capture(target, list(argv) + ['tooldef'], b'', timeout=timeout, stderr=subprocess.DEVNULL)   # stdout only (0.3.0)
+        cmd = ' '.join([target] + list(argv) + ['tooldef'])
         if rc != 0:
-            raise ValueError(f'`{target} tooldef` exited {rc}: {out.strip()[:200]}')
+            raise ValueError(f'`{cmd}` exited {rc}: {out.strip()[:200]}')
         try:
             td = json.loads(out)
         except ValueError as e:
-            raise ValueError(f'`{target} tooldef` did not print JSON: {e}')
+            raise ValueError(f'`{cmd}` did not print JSON: {e}')
     if not isinstance(td, dict) or not isinstance(td.get('name'), str) or not td['name'] \
             or not isinstance(td.get('description'), str) or not isinstance(td.get('inputSchema'), dict):
         raise ValueError(f'{target}: tooldef needs "name" (string), "description" (string, may be empty), '

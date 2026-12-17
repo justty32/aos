@@ -87,6 +87,42 @@ def load_source(S):
     return d
 
 
+def hook_words(h):
+    """A hook's program as kept: target and its argv ("Programs to run later" in aos-spec/base/req; "argv" only when given)."""
+    return [h['target']] + list(h.get('argv') or [])
+
+
+def hook_target_text(h):
+    """The target column of hook ls: the whole string of words, unreplaced ("Words with $" in the details of aos-spec/base/req)."""
+    return aoslater.text(hook_words(h))
+
+
+def tool_words(v):
+    """A tool as kept in tools: a path (no argv, as before) or [target, argv...] ("tools add" with argv)."""
+    return [v] if isinstance(v, str) else list(v)
+
+
+def tool_value(words):
+    """The other way: what tools keeps for these words (a path alone stays a string, so a save.json reads as before)."""
+    return words[0] if len(words) == 1 else list(words)
+
+
+def tool_run_words(v):
+    """The tool's words as run now, its $AOS_... words replaced from our env ("Words with $" in aos-spec/base/req).
+    Raises aoslater.CannotCall."""
+    return aoslater.replace(tool_words(v))
+
+
+def tool_def(v):
+    """The tooldef of a kept tool: its words replaced now, then `<target> [argv...] tooldef` (or a folder's tooldef.json;
+    "tools" in aos-spec/agent/main/detail.md). Raises ValueError (one that cannot be called too)."""
+    try:
+        w = tool_run_words(v)
+    except aoslater.CannotCall as e:
+        raise ValueError(f'{aoslater.text(tool_words(v))}: cannot be called: {e}')
+    return L.read_tooldef(w[0], argv=w[1:])
+
+
 def hook_lines(hooks, all_=False, event=None):
     out = []
     for ev in sorted(hooks):
@@ -100,7 +136,8 @@ def hook_lines(hooks, all_=False, event=None):
             continue
         for n, h in hs.items():
             kind = 'blockable' if h['blockable'] else 'notify'
-            out.append(f'{n}\t{kind}\t{h["target"]}' if event is not None else f'{ev}\t{n}\t{kind}\t{h["target"]}')
+            tg = hook_target_text(h)
+            out.append(f'{n}\t{kind}\t{tg}' if event is not None else f'{ev}\t{n}\t{kind}\t{tg}')
     return ''.join(x + '\n' for x in out)
 
 
@@ -110,7 +147,7 @@ def tool_jsons(tools, descs=None, warn=None):
     out = ''
     for name, path in tools.items():
         try:
-            td = L.read_tooldef(path)
+            td = tool_def(path)
         except ValueError as e:
             if warn:
                 warn(f'tool "{name}" left out of tools ls -j: {e}')
@@ -126,7 +163,7 @@ def tool_lines(tools, descs=None):
     out = ''
     for name, path in tools.items():
         try:
-            desc = L.read_tooldef(path)['description']
+            desc = tool_def(path)['description']
         except ValueError as e:
             desc = f'(broken: {e})'
         if descs and name in descs:     # v0.1.4 tools add --desc
@@ -139,7 +176,7 @@ def tool_get(tools, name, descs=None):
     if name not in tools:
         return 1, L.err_text(f'no tool named "{name}"')
     try:
-        td = L.read_tooldef(tools[name])
+        td = tool_def(tools[name])
     except ValueError as e:
         return 1, L.err_text(str(e))
     td['name'] = name

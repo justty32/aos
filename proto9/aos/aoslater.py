@@ -9,6 +9,8 @@ _WORD = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?', re.S)     # "Words with 
 # names whose value must be an absolute path, else the line cannot be called: AOS_LLM_KERNEL ("request-sending programs and
 # $AOS_LLM_KERNEL" in aos-spec/llm/kernel/main-detail.md: absent, empty or not an absolute path)
 ABSOLUTE = ('AOS_LLM_KERNEL',)
+# names given only to the program at the moment it runs (tools, hooks, timer): not in the runner's own env, so not replaced
+RUN_ONLY = ('AOS_AGENT_SELF', 'AOS_TIMER', 'AOS_HOOK_EVENT')
 
 
 class CannotCall(ValueError):
@@ -63,6 +65,9 @@ def replace(words, env=None):
         if kind == 'bad':
             raise CannotCall(bad_word_why(w))
         v = env.get(name, '')
+        if not v and name in RUN_ONLY:
+            raise CannotCall(f'"{w}": {name} is given only to the program at the moment it runs, in its env; it is not '
+                             f'replaced in the line: read ${name} inside the program instead (e.g. a small script)')
         if not v:
             raise CannotCall(f'"{w}": {name} is {"empty" if name in env else "not set"} in the env of the one running '
                              f'this line; give {name}=<value> to it when it starts (for a proc: kernel exec --env '

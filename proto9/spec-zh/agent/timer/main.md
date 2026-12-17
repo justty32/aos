@@ -83,7 +83,7 @@ D、T 的寫法與 `<target>` 見細項。
 
 ### 失敗
 
-失敗（返回碼非 0、叫不起來、逾時）：不重試，照排的等下一次。叫不起來見 aos規範/base/req 的「叫不起來與跑了失敗」。用 emit 發事件 `timer_failed`，內容 JSON：`"agent"`、`"name"`、`"target"`、`"exit"`、`"output"`：stdout 最後幾行。`"target"` 印沒換的樣子，同 `ls` 的目標那一欄。
+失敗（返回碼非 0、叫不起來、逾時）：不重試，照排的等下一次。叫不起來見 aos規範/base/req 的「叫不起來與跑了失敗」。用 emit 發事件 `timer_failed`，內容 JSON：`"agent"`、`"name"`、`"target"`、`"exit"`、`"output"`：stdout 最後幾行。`"target"` 印沒換的樣子，同 `ls` 的目標那一欄。叫不起來時 `"exit"` 是 null，`"output"` 用英文說原因。
 
 ## log、agent 忙時、叫醒、誰能用
 

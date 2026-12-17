@@ -53,6 +53,7 @@ The hook must recognize which tools run commands and which argument fields conta
 
 - `before_tool`: `{"agent", "name": tool name, "id": id of this call, "args": arguments of this call}`. If an earlier hook changed the arguments, also include `"orig_args"`: the model's original copy.
 - `tool`: also has `"agent"`, `"name"`, `"id"`, `"args"` (plus `"orig_args"` if changed), and `"ok"` (success or failure), `"exit"` (the tool's exit code), and `"result"` (the result text).
+- When the tool cannot be called (see "Cannot be called, and ran and failed" in aos-spec/base/req), `tool` has `"ok"` false and `"exit"` null, and `"result"` explains why in English.
 
 For model calls, use the id in calls.
 

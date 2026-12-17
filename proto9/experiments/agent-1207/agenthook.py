@@ -2,8 +2,9 @@
 import json, os, threading, time
 
 import aoslib as L
-from agentbase import HOOK_ENV, HOOK_TIMEOUT, check_emit, check_event, check_hook_event, log, not_absolute, reply
-from agentsrc import hook_lines
+import aoslater
+from agentbase import HOOK_ENV, HOOK_TIMEOUT, check_emit, check_event, check_hook_event, log, reply
+from agentsrc import hook_lines, hook_words
 
 
 class HookMixin:
@@ -56,8 +57,13 @@ class HookMixin:
         not there, cannot be executed, or nobody answers its socket): then the agent logs one English warning line and
         lets it through, blockable or not."""
         ns = {}
-        rc, out = L.run_capture(h['target'], [], ev, timeout=h['timeout'], procs=self.children, env=self.hook_env(event),
-                                 cwd=self.cwd, nostart=ns)
+        try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
+            words = aoslater.replace(hook_words(h))
+        except aoslater.CannotCall as e:
+            ns['why'] = str(e)
+        else:
+            rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children,
+                                     env=self.hook_env(event), cwd=self.cwd, nostart=ns)
         if 'why' in ns:
             log(f'{event} hook {n} could not be started ({ns["why"]}); let it through')
             return None
@@ -142,22 +148,25 @@ class HookMixin:
             with self.cv:
                 out.write(hook_lines(self.hooks, event=ev))
             return 0
-        if sub == 'add':
-            p = L.AP(f'agent hook {ev} add')
+        if sub == 'add':      # add [-b] [-t S] [--name N] [--] <target> [argv...] ("Registered by a request" in aos-spec/base/req)
+            p = L.AP(f'agent hook {ev} add', usage=f'agent hook {ev} add [-b] [-t S] [--name N] [--] <target> [argv...]')
             p.add_argument('-b', '--blockable', action='store_true')
             p.add_argument('-t', '--timeout', type=float, default=HOOK_TIMEOUT)
             p.add_argument('--name')
-            p.add_argument('target')
-            a = p.parse_args(rest)
+            a, words = L.parse_later(p, rest)
             reserved = check_hook_event(ev)
             if reserved:      # v0.1.5: with or without -b
                 return reply(out, 1, reserved)
             if a.blockable and not ev.startswith('before_'):
                 return reply(out, 1, f'only before_ events can take a blockable hook, not "{ev}"')
-            bad = not_absolute(f'agent hook {ev} add', a.target)
+            words, bad = L.later_words(f'agent hook {ev} add', words,
+                                       'the agent calls roots, which are unix paths (give an absolute one)')
             if bad:
                 return reply(out, *bad)
-            path = os.path.normpath(a.target)
+            try:      # checked with it replaced now; kept unreplaced (later-detail.md)
+                path = aoslater.replace(words[:1])[0]
+            except aoslater.CannotCall as e:
+                return reply(out, 1, f'cannot call {words[0]}: {e}')
             if not L.runnable(path):
                 return reply(out, 1, f'cannot call {path}')
             name = a.name or os.path.basename(path)
@@ -165,7 +174,8 @@ class HookMixin:
                 hs = self.hooks.setdefault(ev, {})
                 if name in hs:
                     return reply(out, 1, f'hook "{name}" is already on {ev} (use --name)')
-                hs[name] = {'target': path, 'blockable': a.blockable, 'timeout': a.timeout}
+                hs[name] = {'target': words[0], **({'argv': words[1:]} if words[1:] else {}), 'blockable': a.blockable,
+                            'timeout': a.timeout}
             out.write(name + '\n')
             return 0
         if sub == 'rm':

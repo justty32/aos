@@ -1,7 +1,8 @@
 # timercmds.py: the commands of the timer proc (from timerproc, 12-09: the 300-line limit) -- "X agent timer add|rm|ls" (timer rules 2, 3) as TimerCmds, a mixin of timerproc's Timers (self.cv, self.timers, self.n, self.save), and the times they read and print: D (dur), T (when), local time with the zone (local), the next time on a grid.
-import base64, datetime, json, os, re, time
+import base64, datetime, json, re, time
 
 import aoslib as L
+import aoslater
 
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # hook rule 3 (an event id)
 DUR_RE = re.compile(r'^([1-9][0-9]*)([smhd]?)$')
@@ -101,11 +102,11 @@ class TimerCmds:
             raise L.UsageError('agent timer add: -t must be more than 0 seconds')
         if bool(a.after) + bool(a.every or a.at) != 1 or (a.after and (a.every or a.at)):
             raise L.UsageError('agent timer add: give one of --every D, --after D, --at T (--at T may take --every D too)')
-        bad = L.path_check('agent timer add', tgt[0], 'a timer calls a root, a unix path (give an absolute one)')
-        if bad:      # timer rule 2: <target> absolute paths only (as kernel rule 9); not checked to be there
-            return bad[0], L.err_text(bad[1])
+        tgt, bad = L.later_words('agent timer add', tgt, 'a timer calls a root, a unix path (give an absolute one)')
+        if bad:      # timer rule 2: <target> an absolute path or a replaced word ($AOS_..., kept as written; "Registered
+            return bad[0], L.err_text(bad[1])      # by a request" in aos-spec/base/req); not checked to be there
         now = time.time()
-        t = {'missed': a.missed, 'timeout': a.timeout, 'target': os.path.normpath(tgt[0]), 'argv': tgt[1:],
+        t = {'missed': a.missed, 'timeout': a.timeout, 'target': tgt[0], 'argv': tgt[1:],
              'stdin': base64.b64encode(stdin).decode(), 'last': None}
         if a.every is not None and dur(a.every) is None or a.after is not None and dur(a.after) is None:
             raise L.UsageError(f'agent timer add: bad D "{a.every or a.after}": a whole number of seconds (at least 1), '
@@ -154,7 +155,7 @@ class TimerCmds:
             ts = [dict(t) for t in self.timers.values()]
         out = ''
         for t in ts:
-            tg = ' '.join([t['target']] + list(t['argv']))
+            tg = aoslater.text([t['target']] + list(t['argv']))     # unreplaced ("Words with $" in later-detail.md)
             last = '-' if t.get('last') is None else str(t['last'])
             if as_json:
                 out += json.dumps({'name': t['name'], 'next': local(t['next']), 'schedule': t['sched'],

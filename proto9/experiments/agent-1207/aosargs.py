@@ -1,6 +1,7 @@
 # aosargs.py: the words of a call (from aoslib.py, 12-09: the 300-line limit; the line format and error text now live in aoswire.py, imported here so `from aosargs import *` still gives them) -- the argparse that raises (UsageError, AP), words and flags (parse_words, agent rule 1), request spec rule 3a's first line (argv_line, read_argv_line, LineError), the "error: " habit (err_text), one_line, the absolute-path check (path_check).
-import argparse
+import argparse, os
 
+import aoslater
 import aospath
 from aoswire import ERR, LineError, BAD_LINE_RC, argv_line, read_argv_line, bad_line_text, err_text, one_line
 
@@ -44,3 +45,37 @@ def path_check(what, t, not_unix):
         return 1, f'{what}: "{t}" is not a unix path (it does not start with "/" and has "://"); {not_unix}'
     return 2, (f'{what}: "{t}" is a relative path; only absolute paths are taken here (a relative one would be read '
                f'from the cwd of whoever runs this, not yours). Give an absolute path instead, e.g. $(realpath {t})')
+
+
+def parse_later(p, argv):
+    """"Registered by a request" in aos-spec/base/req, for an action with flags of its own (tools add, hook add):
+    `[flags] [--] <target> [argv...]`. After the first "--" every word is target and argv, not parsed; without "--"
+    the flags may come before or after the one target, and a second word is refused (argv needs "--").
+    -> (the parsed flags, the words)."""
+    if '--' in argv:
+        i = argv.index('--')
+        a, words = p.parse_args(argv[:i]), list(argv[i + 1:])
+        if not words:
+            raise UsageError(f'{p.prog}: no target after "--"\n{p.format_usage().strip()}')
+        return a, words
+    a, extra = p.parse_known_args(argv)
+    if not extra or len(extra) > 1 or extra[0].startswith('-'):
+        raise UsageError(f'{p.prog}: give one target, or "--" then the target and its argv ("--" is needed for argv)\n'
+                         f'{p.format_usage().strip()}')
+    return a, extra
+
+
+def later_words(what, words, not_unix):
+    """"Registered by a request" in aos-spec/base/req: a word of the not-replaced kind ($HOME/x) anywhere -> 2; target
+    is an absolute path (tidied, as before) or a replaced word ($AOS_..., kept as written) -> (the words to keep, None),
+    else (None, (exit code, English))."""
+    why = aoslater.refused(words)
+    if why:
+        return None, (2, f'{what}: {why}; nothing registered')
+    t = words[0]
+    if not aoslater.is_replaced(t):
+        bad = path_check(what, t, not_unix)
+        if bad:
+            return None, bad
+        t = os.path.normpath(t)
+    return [t] + list(words[1:]), None
