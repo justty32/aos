@@ -10,7 +10,7 @@
 | [promote-1217](promote-1217/README.md) | experiments 轉正的可執行計畫：134 支分 25 夾（對照表 moves.tsv）、十二批與每批的比對、65 個呼叫的整套驗法實跑過、活樹靠舊名連結照正規那一行換；十四題待裁 |
 | [handbook-1217](handbook-1217/README.md) | 給 agent 的 aos 手冊：規劃定案並已施工——proto9/install/handbook/ 入口加十三頁英文（tldr 樣子）、裝成 doc/handbook/、doc/agent.md 改連結、系統提示指過去；中文審閱譯本在 譯本/ |
 | [newcomer-user-1217](newcomer-user-1217/README.md) | 新人與使用者相關：十一題已裁（轉正後跑第一輪、兩隻對照、照推薦；使用者相關選一與三，甲先做小實驗、丙等列表）；新增 09-小實驗（暫存樹起 human 的三條路；公司這台不能丟的檔列表） |
-| [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：照 alt 軌跡挑五支不用模型的腳本（hand-in、tree-check、repo-check、push-main、scratch-sweep）加一隻用 human 範本起、掛鐘的 chores；早上只看不拉、push 要工作樹全乾淨；照 argon 兩輪審查改 |
+| [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：規劃定案並施工——wf/tools 五支（hand-in、tree-check、repo-check、push-main、scratch-sweep）加 aos-clean，在暫存樹與假遠端驗過；活樹的 chores agent 與鐘待窗口上 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化（使用者中途給的方向：可選的 AOS_MNT_NORMAL、aos-boot --mnt）：印的時候換成掛載路徑，mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aosmnt.py；照 argon 審查改三處；九題待裁 |
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹範本第五版：名字定為 blueprint（入口 aos-blueprint、lib 放 proto9/blueprints/、原始碼夾用 --src 給），待裁零題；四列模組與函式名標未問 |
 | [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 llm preset：三條共用第一步是活樹起一隻 llm kernel（不改程式，同時調 agent llm timeout 600），之後補上限表與 preset 串；照 argon 審查改；十二題待裁 |

@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+# tree-check：只發讀的請求走遍一棵 aos 樹，印一頁樹況（每隻狀態、記著的路徑在不在、裝的版本、網址通不通）；規格見 thinking/2026-12/17/chores-1217/08-施工步驟.md。
+import argparse, datetime, json, os, re, subprocess, sys, time, urllib.error, urllib.request
+
+DESC = ("Walk every kernel under the tree root with read-only requests in a cleaned env "
+        "(HOME, PATH, AOS_HOME only) and print one page. Exit 0 when the page is printed, "
+        "2 on usage errors, 1 when --mail-to was given and sending failed.")
+
+AOS_HOME = os.environ.get("AOS_HOME", "")
+CLEAN_ENV = {k: os.environ[k] for k in ("HOME", "PATH", "AOS_HOME") if k in os.environ}
+NAME_RE = re.compile(r"^\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?$")
+TIMEOUT = 10  # 一個請求最多等幾秒
+BUDGET = 60  # 全部請求加起來最多幾秒；用完的寫 unknown、頁照印（鐘的上限 120／180 秒，repo-check 等它 100 秒）
+START = time.monotonic()
+
+
+def aos(root, *words):
+    """對根基發一個請求；回 (返回碼, stdout)。問不到回 (None, 說明)。"""
+    left = BUDGET - (time.monotonic() - START)
+    if left < 1:
+        return None, "skipped: time budget (%ds) used up" % BUDGET
+    try:
+        p = subprocess.run([os.path.join(AOS_HOME, "bin", "aos"), "req", root, *words],
+                           env=CLEAN_ENV, stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=min(TIMEOUT, left))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+    if p.returncode != 0:
+        msg = (p.stdout.strip() or p.stderr.strip()).splitlines()
+        return p.returncode, msg[-1] if msg else "exit %d" % p.returncode
+    return 0, p.stdout
+
+
+def split_words(line):
+    """照 base/req「第一行怎麼寫」切字：空白分隔，以 " 開頭的那塊照 JSON 字串讀。"""
+    words, i, n = [], 0, len(line)
+    dec = json.JSONDecoder()
+    while i < n:
+        if line[i].isspace():
+            i += 1
+            continue
+        if line[i] == '"':
+            s, i = dec.raw_decode(line, i)
+            words.append(s)
+        else:
+            j = i
+            while j < n and not line[j].isspace():
+                j += 1
+            words.append(line[i:j])
+            i = j
+    return words
+
+
+def expand(word):
+    """照「帶 $ 的字」換：回 (換好的字, None) 或 (None, 說明)。沒帶 $ 的原樣回。"""
+    m = NAME_RE.match(word)
+    if not m:
+        return word, None
+    name = m.group(1)
+    if not name.startswith("AOS_"):
+        return None, "bad: $%s is never expanded (not AOS_), so this line cannot run" % name
+    val = CLEAN_ENV.get(name) if name == "AOS_HOME" else None
+    if not val:
+        return None, "unknown: needs $%s" % name
+    return val + (m.group(2) or ""), None
+
+
+def check_target(words, base=None):
+    """查一行「之後要跑的程式」：回 ("ok"|"missing"|"unknown"|"bad", 說明)。base 是寫在檔裡時那個檔所在的夾。"""
+    if not words:
+        return "bad", "empty line"
+    t, why = expand(words[0])
+    if t is None:
+        return ("unknown" if why.startswith("unknown") else "bad"), why
+    if not os.path.isabs(t):
+        if words[0].startswith("$") or base is None:
+            return "unknown", "relative target %s, cannot tell where it is from" % words[0]
+        t = os.path.normpath(os.path.join(base, t))
+    if not os.path.exists(t):
+        return "missing", "not found: %s" % t
+    if os.path.isfile(t) and not os.access(t, os.X_OK):
+        return "missing", "not executable: %s" % t
+    # 目標是 aos req <根基> 的，順便看那個根基還在不在（舊路徑最常斷在這裡）
+    if os.path.basename(t) == "aos" and len(words) > 2 and words[1] == "req":
+        r, why = expand(words[2])
+        if r is None:
+            return ("unknown" if why.startswith("unknown") else "bad"), "req root: " + why
+        if os.path.isabs(r) and not os.path.exists(r):
+            return "missing", "req root not found: %s" % r
+    return "ok", ""
+
+
+class Page:
+    def __init__(self):
+        self.problems, self.unknown = [], []
+        self.kernels = self.procs = self.agents = self.running = 0
+        self.targets = 0
+
+    def target(self, where, what, words, base=None):
+        self.targets += 1
+        st, why = check_target(words, base)
+        if st in ("missing", "bad"):
+            self.problems.append("%s: %s %s (%s)" % (where, what, why, " ".join(words)))
+        elif st == "unknown":
+            self.unknown.append("%s: %s %s" % (where, what, why))
+
+
+def ext_of(path):
+    rc, out = aos(path, "ext", "ls")
+    if rc == 0:
+        return out.split()
+    try:  # 停著的問不到，退回讀 meta.json
+        with open(os.path.join(path, "meta.json")) as f:
+            return list(json.load(f).get("ext", []))
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def ask(page, path, where, *words):
+    """發讀的請求；問不到記進 unknown、回 None。"""
+    rc, out = aos(path, *words)
+    if rc != 0:
+        page.unknown.append("%s: %s: %s" % (where, " ".join(words), out))
+        return None
+    return out
+
+
+def check_agent(page, path, where, src):
+    out = ask(page, path, where, "agent", "status")
+    if out is not None:
+        lines = out.rstrip("\n").splitlines() or ["(empty)"]
+        if lines[0] not in ("idle", "busy"):  # paused、stopping 也列出來
+            page.problems.append("%s: state %s" % (where, lines[0]))
+        page.problems += ["%s: status says: %s" % (where, l.strip()) for l in lines[1:] if l.strip()]
+    out = ask(page, path, where, "agent", "llm")
+    if out and out.strip():
+        # 相對路徑只會來自原始碼夾的 agent/llm 檔，從那個檔所在的夾算
+        base = os.path.join(src, "agent") if src and os.path.isabs(src) else None
+        page.target(where, "llm", split_words(out.strip().splitlines()[0]), base)
+    for l in (ask(page, path, where, "agent", "hook", "ls", "-a") or "").splitlines():
+        f = l.split("\t", 3)
+        if len(f) == 4:
+            page.target(where, "hook %s/%s" % (f[0], f[1]), split_words(f[3]))
+    out = ask(page, path, where, "agent", "tools", "ls")
+    if out:
+        # tools ls 不印路徑；看得到 save.json 就照它查（實作的檔，讀不到就算了）
+        try:
+            with open(os.path.join(path, "agent", "save.json")) as f:
+                tools = json.load(f).get("tools") or {}
+        except (OSError, ValueError, AttributeError):
+            tools = {}
+        for n in [l.split("\t")[0] for l in out.splitlines() if l.strip()]:
+            t = tools.get(n)
+            if t and isinstance(t, (str, list)):
+                page.target(where, "tool " + n, [t] if isinstance(t, str) else [str(x) for x in t])
+    for l in (ask(page, path, where, "agent", "timer", "ls", "-j") or "").splitlines():
+        try:
+            t = json.loads(l)
+        except ValueError:
+            page.unknown.append("%s: timer line not JSON: %s" % (where, l[:80]))
+            continue
+        name = t.get("name", "?")
+        page.target(where, "timer " + name, [t.get("target", "")] + list(t.get("argv") or []))
+        # 鐘叫不起來時實作把 last 記成 None，跟還沒叫過分不開；叫不起來的靠上面查目標與 timer_failed 的 hook
+        if t.get("last") not in (None, 0, "-"):
+            page.problems.append("%s: timer %s last exit %s" % (where, name, t.get("last")))
+
+
+def walk(page, path, where, depth=0):
+    """path 是一個 kernel 的根基；列它底下每一隻，是 kernel 的再往下走。"""
+    page.kernels += 1
+    rc, out = aos(path, "kernel", "ls", "-l")
+    if rc != 0:
+        page.unknown.append("%s: kernel ls -l: %s" % (where or "/", out))
+        return
+    for l in out.splitlines():
+        f = l.split("\t")
+        if len(f) < 2:
+            continue
+        name, state = f[0], f[1]
+        src = f[2] if len(f) > 2 else ""
+        child = os.path.join(path, "kernel", "procs", name)
+        cw = (where + "/" + name) if where else name
+        page.procs += 1
+        ext = ext_of(child) or []
+        if "agent" in ext:
+            page.agents += 1
+        if state not in ("running", "added"):  # add 進來的照樣去問
+            page.problems.append("%s: %s (not checked)" % (cw, state))
+            continue
+        page.running += 1
+        if "agent" in ext:
+            check_agent(page, child, cw, src)
+        if "kernel" in ext and depth < 20:
+            walk(page, child, cw, depth + 1)
+
+
+def installed_line():
+    try:
+        with open(os.path.join(AOS_HOME, "doc", "installed-from")) as f:
+            info = dict(l.strip().split(" ", 1) for l in f if " " in l.strip())
+    except OSError as e:
+        return "installed: unknown (%s)" % e.strerror
+    c = info.get("commit", "")
+    s = "installed: %s%s" % (c[:12] or "unknown", "" if info.get("dirty") in (None, "no") else " (dirty)")
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # wf/tools 的上兩層
+    try:
+        p = subprocess.run(["git", "-C", repo, "rev-list", "--count", c + "..HEAD"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        p = None
+    ok = c and p and p.returncode == 0
+    return s + (", %s commits behind %s HEAD" % (p.stdout.strip(), repo) if ok else ", behind repo: unknown")
+
+
+def url_line(url):
+    try:
+        urllib.request.urlopen(url, timeout=3).close()
+        return "url %s: ok" % url, True
+    except urllib.error.HTTPError as e:
+        return "url %s: ok (HTTP %d)" % (url, e.code), True
+    except Exception as e:  # 連不上、逾時、網址寫錯都算不通
+        return "url %s: NOT reachable (%s)" % (url, getattr(e, "reason", e)), False
+
+
+def report(root, urls):
+    page = Page()
+    rc, out = aos(root, "ext", "ls")
+    lines = ["tree-check %s at %s" % (root, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))]
+    if rc != 0:
+        page.unknown.append("/: ext ls: %s" % out)
+    else:
+        ext = out.split()
+        if "agent" in ext:
+            page.agents += 1
+            check_agent(page, root, "/", "")
+        if "kernel" in ext:
+            walk(page, root, "")
+    lines.append("kernels %d, procs %d (running %d), agents %d, targets checked %d"
+                 % (page.kernels, page.procs, page.running, page.agents, page.targets))
+    lines.append(installed_line())
+    for u in urls:
+        s, ok = url_line(u)
+        lines.append(s)
+        if not ok:
+            page.problems.append(s)
+    lines.append("problems: %d" % len(page.problems))
+    lines += ["- " + p for p in page.problems]
+    lines.append("unknown: %d" % len(page.unknown))
+    lines += ["- " + u for u in page.unknown]
+    return "\n".join(lines) + "\n"
+
+
+def mail(to, text, script):
+    """寄給 to；內文第一行固定是情報說明。回返回碼（0 寄成）。"""
+    self_ = os.environ.get("AOS_AGENT_SELF")
+    if not self_:
+        print("%s: --mail-to needs AOS_AGENT_SELF (run it from an agent's timer or tool)" % script,
+              file=sys.stderr)
+        return 2
+    title = "%s %s" % (script, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
+    body = "FYI only, no reply needed; keep it until the user comes.\n\n" + text
+    env = dict(CLEAN_ENV, AOS_AGENT_SELF=self_)
+    try:
+        p = subprocess.run([os.path.join(AOS_HOME, "bin", "aos"), "req", self_, "agent", "mail", "send",
+                            "--to", to, "--status", "DONE", "--topic", "chores", title],
+                           input=body, env=env, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print("%s: mail send failed: %s" % (script, e), file=sys.stderr)
+        return 1
+    if p.returncode != 0:
+        print("%s: mail send failed (exit %d): %s" % (script, p.returncode,
+              (p.stdout + p.stderr).strip()), file=sys.stderr)
+        return 1
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="tree-check", description=DESC)
+    ap.add_argument("--url", action="append", default=[], help="check this URL answers (repeatable)")
+    ap.add_argument("--mail-to", metavar="ROOT", help="also mail the page to this agent root")
+    ap.add_argument("root", help="the tree root (top kernel), e.g. ~/aos/run/root")
+    a = ap.parse_args()
+    if not AOS_HOME:
+        print("tree-check: AOS_HOME is not set", file=sys.stderr)
+        return 2
+    if a.mail_to and not os.environ.get("AOS_AGENT_SELF"):
+        return mail(a.mail_to, "", "tree-check")
+    text = report(os.path.abspath(os.path.expanduser(a.root)), a.url)
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    return mail(a.mail_to, text, "tree-check") if a.mail_to else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

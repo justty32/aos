@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+# scratch-sweep：列出 ~/.aos/scratch 第一層 N 天沒動、沒被點名、沒有行程在用的項目，照大小排；--apply 才刪（照 thinking/2026-12/17/chores-1217/08）。
+"""scratch-sweep [--days N] [--apply] [--mail-to ROOT] [--dir D] [--repo R]
+
+Kept (never listed): names mentioned in wf/HANDOFF.md, wf/progress.json or wf/ws/;
+items a process has as cwd or open file; the newest home-backup-*.
+Hand-in files (.files, .msg, .ops.json) are matched by their stem and go as a group.
+"""
+import argparse
+import datetime
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+SUFFIXES = (".ops.json", ".files", ".msg")
+FYI = "FYI only, no reply needed; keep it until the user comes."
+
+
+def stem(name):
+    for s in SUFFIXES:
+        if name.endswith(s) and len(name) > len(s):
+            return name[: -len(s)]
+    return name
+
+
+def human(n):
+    for unit in ("B", "K", "M", "G"):
+        if n < 1024 or unit == "G":
+            return f"{n:.0f}{unit}" if unit == "B" else f"{n:.1f}{unit}"
+        n /= 1024.0
+
+
+def measure(path, cutoff):
+    """(最新 mtime, 大小)；夾就走遍裡面，不跟著連結走。碰到比 cutoff 新的就不再走（反正不列，大小不用算）。"""
+    st = os.lstat(path)
+    newest, size = st.st_mtime, (st.st_size if not os.path.isdir(path) or os.path.islink(path) else 0)
+    if os.path.isdir(path) and not os.path.islink(path):
+        for root, dirs, files in os.walk(path, onerror=lambda e: None):
+            for n in dirs + files:
+                try:
+                    s = os.lstat(os.path.join(root, n))
+                except OSError:
+                    continue
+                newest = max(newest, s.st_mtime)
+                if newest > cutoff:
+                    return newest, size
+                if n in files:
+                    size += s.st_size
+    return newest, size
+
+
+def read_mentions(repo):
+    """點名的來源：HANDOFF、progress.json、wf/ws/ 底下所有檔的文字。回 (文字, 讀不到的清單)。"""
+    texts, missing = [], []
+
+    def read(path):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                texts.append(f.read())
+        except OSError as e:
+            missing.append(f"{path}: {e.strerror}")
+
+    for rel in ("wf/HANDOFF.md", "wf/progress.json"):
+        read(os.path.join(repo, rel))
+    ws = os.path.join(repo, "wf/ws")
+    if not os.path.isdir(ws):
+        missing.append(f"{ws}: not a folder")
+        return "\n".join(texts), missing
+    for root, _dirs, files in os.walk(ws, onerror=lambda e: missing.append(f"{e.filename}: {e.strerror}")):
+        for n in files:
+            read(os.path.join(root, n))
+    return "\n".join(texts), missing
+
+
+def is_named(name, text):
+    # 前後不能接字母、數字、_、-：x 不算點到 x-1217；後面接 . 或 / 算（x.msg、x/...）
+    return re.search(r"(?<![A-Za-z0-9_-])" + re.escape(name) + r"(?![A-Za-z0-9_-])", text) is not None
+
+
+def proc_paths():
+    """所有行程的 cwd 與開著的檔（讀得到的）。"""
+    seen = set()
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit() or int(pid) == os.getpid():
+            continue
+        base = f"/proc/{pid}"
+        try:
+            seen.add(os.readlink(f"{base}/cwd"))
+        except OSError:
+            pass
+        try:
+            fds = os.listdir(f"{base}/fd")
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                seen.add(os.readlink(f"{base}/fd/{fd}"))
+            except OSError:
+                pass
+    return seen
+
+
+def busy(path, paths):
+    real = os.path.realpath(path)
+    cands = {path, real}
+    return any(p == c or p.startswith(c + "/") for p in paths for c in cands)
+
+
+def scan(d, days, mentions):
+    now = time.time()
+    names = sorted(os.listdir(d))
+    info = {}
+    for n in names:
+        try:
+            info[n] = measure(os.path.join(d, n), now - days * 86400)
+        except OSError:
+            continue
+    backups = [n for n in info if n.startswith("home-backup-")]
+    newest_backup = max(backups, key=lambda n: (info[n][0], n)) if backups else None
+    procs = proc_paths()
+    groups = {}
+    for n in info:
+        groups.setdefault(stem(n), []).append(n)
+    listed, kept = [], {"recent": [], "named": [], "in use": [], "newest backup": []}
+    for key in sorted(groups):
+        members = sorted(groups[key])
+        why = None
+        if newest_backup in members:
+            why = "newest backup"
+        elif is_named(key, mentions):
+            why = "named"
+        elif any(now - info[m][0] <= days * 86400 for m in members):
+            why = "recent"
+        elif any(busy(os.path.join(d, m), procs) for m in members):
+            why = "in use"
+        if why:
+            kept[why].extend(members)
+            continue
+        size = sum(info[m][1] for m in members)
+        age = min((now - info[m][0]) / 86400 for m in members)
+        listed.append((size, age, members))
+    listed.sort(key=lambda x: (-x[0], x[2]))
+    return listed, kept
+
+
+def remove(d, name):
+    """只刪 d 第一層底下的這一項，不往上。"""
+    if not name or "/" in name or name in (".", ".."):
+        raise OSError(f"refusing odd name {name!r}")
+    path = os.path.join(d, name)
+    if os.path.dirname(path) != d:
+        raise OSError(f"refusing {path}: not directly under {d}")
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path)
+    else:
+        os.unlink(path)
+
+
+def report(d, days, listed, kept, apply_):
+    out = [f"scratch-sweep: {d}, untouched for more than {days} day(s)"]
+    total, failed = 0, 0
+    if not listed:
+        out.append("  nothing to list")
+    for size, age, members in listed:
+        line = f"  {human(size):>8}  {age:5.1f}d  {' + '.join(members)}"
+        if apply_:
+            procs = proc_paths()      # 刪前每項再查一次行程
+            if any(busy(os.path.join(d, m), procs) for m in members):
+                out.append(line + "  [skipped: now in use]")
+                continue
+            try:
+                for m in members:
+                    remove(d, m)
+                line += "  [deleted]"
+            except OSError as e:
+                failed += 1
+                line += f"  [FAILED: {e}]"
+        out.append(line)
+        total += size
+    verb = "deleted" if apply_ else "listed"
+    out.append(f"total {verb}: {human(total)} in {len(listed)} group(s)" + (f", {failed} failed" if failed else ""))
+    for why, ms in kept.items():
+        if ms and why != "recent":
+            out.append(f"kept ({why}): {', '.join(sorted(ms))}")
+    out.append(f"kept (recent): {len(kept['recent'])} item(s)")
+    if not apply_ and listed:
+        out.append("dry run: nothing deleted; rerun with --apply to delete the listed items")
+    return "\n".join(out), failed
+
+
+def send_mail(to, text):
+    env = {k: os.environ[k] for k in ("HOME", "PATH", "AOS_HOME", "AOS_AGENT_SELF") if k in os.environ}
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    aos = os.path.join(env["AOS_HOME"], "bin", "aos")
+    cmd = [aos, "req", env["AOS_AGENT_SELF"], "agent", "mail", "send", "--to", to,
+           "--status", "DONE", "--topic", "chores", f"scratch-sweep {stamp}"]
+    try:
+        p = subprocess.run(cmd, env=env, input=f"{FYI}\n\n{text}\n", capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"scratch-sweep: mail send failed: {e}", file=sys.stderr)
+        return False
+    if p.returncode != 0:
+        print(f"scratch-sweep: mail send failed (exit {p.returncode}): {p.stderr.strip()}", file=sys.stderr)
+        return False
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="scratch-sweep", description="List (or delete) stale items in the scratch folder.")
+    ap.add_argument("--days", type=float, default=7, help="untouched for more than N days (default 7)")
+    ap.add_argument("--apply", action="store_true", help="delete the listed items")
+    ap.add_argument("--mail-to", metavar="ROOT", help="also mail the report to this agent root")
+    ap.add_argument("--dir", default=os.path.expanduser("~/.aos/scratch"), help="scratch folder (default ~/.aos/scratch)")
+    ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)), help="repo to read the mentions from (default: this repo)")
+    a = ap.parse_args()
+    if a.mail_to:
+        for k in ("AOS_AGENT_SELF", "AOS_HOME"):
+            if not os.environ.get(k):
+                print(f"scratch-sweep: --mail-to needs ${k} in the environment", file=sys.stderr)
+                return 2
+    d = os.path.realpath(a.dir)
+    if not os.path.isdir(d):
+        print(f"scratch-sweep: no such folder: {d}", file=sys.stderr)
+        return 2
+    if a.apply:   # 只准刪 ~/.aos/scratch 或它底下的夾
+        top = os.path.realpath(os.path.expanduser("~/.aos/scratch"))
+        if d != top and not d.startswith(top + "/"):
+            print(f"scratch-sweep: --apply only works on {top} or a folder under it, not {d}", file=sys.stderr)
+            return 2
+    mentions, missing = read_mentions(os.path.realpath(a.repo))
+    for m in missing:
+        print(f"scratch-sweep: cannot read mention source {m}", file=sys.stderr)
+    if missing and a.apply:
+        print("scratch-sweep: not deleting anything while a mention source is unreadable", file=sys.stderr)
+        return 2
+    listed, kept = scan(d, a.days, mentions)
+    text, failed = report(d, a.days, listed, kept, a.apply)
+    if missing:
+        text = "\n".join(f"WARNING: cannot read mention source {m}" for m in missing) + "\n" + text
+    print(text)
+    rc = 1 if failed else 0
+    if a.mail_to and not send_mail(a.mail_to, text):
+        rc = 1
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

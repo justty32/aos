@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+# hand-in：讀 ~/.aos/scratch/NAME.files 與 NAME.msg 這對交件檔，檢查過了才叫 commit-request submit 交件。
+"""hand-in NAME [--line L] [--co "Name <mail>"] [--big-ok] [--day TEXT] [--dry-run] [--repo R] [--scratch DIR]
+
+規格：thinking/2026-12/17/chores-1217/08-施工步驟.md「hand-in NAME」；寫法：wf/workflows/dispatch/aos-teams/10-交件檔.md。
+  NAME.files     每行「A|M|D 路徑」（repo 根相對；空行、# 開頭略過）。A/M → --files，D → --rm。
+  NAME.msg       commit 訊息；要有「依據：」（段中、段尾都算），要有 Co-Authored-By: 行（--co 代補）。
+  NAME.ops.json  可選；原樣交給 commit-request 的 --ops-file。
+--co 補的時候不改 NAME.msg，在系統暫存開一份補過的交出去，結束（交完、擋下、dry-run）就刪。
+--dry-run 只檢查、不叫 commit-request。返回：檢查沒過 3；否則照轉 commit-request 的返回碼。
+stdout 最後一行是 JSON：交了就是 commit-request 的那一行；擋下或 dry-run 是 hand-in 自己的。
+"""
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DEFAULT_REPO = os.path.dirname(os.path.dirname(HERE))
+LIMIT = 8192
+BASIS = "依據："
+CO = "Co-Authored-By:"
+SPEC_TREES = ("proto9/spec/", "proto9/spec-zh/")
+DAY_RE = re.compile(r"^thinking/(\d{4}-\d{2})/(\d{2})/([^/]+)(?:/README\.md|\.md)$")
+
+
+def say(msg):
+    print("hand-in: " + msg, file=sys.stderr)
+
+
+class Check:
+    def __init__(self):
+        self.errors = []
+        self.warnings = []
+
+    def err(self, msg):
+        self.errors.append(msg)
+        say("STOP: " + msg)
+
+    def warn(self, msg):
+        self.warnings.append(msg)
+        say("warning: " + msg)
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True)
+
+
+def norm_path(repo, raw):
+    """回 (repo 根相對的路徑, 錯誤)；在 repo 外、碰 .git 的算錯。"""
+    p = raw if os.path.isabs(raw) else os.path.join(repo, raw)
+    p = os.path.normpath(p)
+    if p != repo and not p.startswith(repo + os.sep):
+        return None, "path outside the repo: %s" % raw
+    # 夾要在 repo 裡（擋住經連結跳出去的）；檔本身可以是連結
+    parent = os.path.realpath(os.path.dirname(p))
+    if parent != repo and not parent.startswith(repo + os.sep):
+        return None, "path resolves outside the repo: %s" % raw
+    rel = os.path.relpath(p, repo)
+    if rel == "." or rel == ".git" or rel.startswith(".git" + os.sep):
+        return None, "not a file in the work tree: %s" % raw
+    return rel, None
+
+
+def read_files_list(path, repo, ck):
+    entries = []
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError as e:
+        ck.err("cannot read %s: %s" % (path, e.strerror))
+        return entries
+    seen = set()
+    for n, line in enumerate(lines, 1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        parts = s.split(None, 1)
+        if len(parts) != 2 or parts[0] not in ("A", "M", "D"):
+            ck.err("%s line %d: expected 'A|M|D path', got %r" % (os.path.basename(path), n, s))
+            continue
+        kind, raw = parts[0], parts[1].strip()
+        rel, bad = norm_path(repo, raw)
+        if bad:
+            ck.err("%s line %d: %s" % (os.path.basename(path), n, bad))
+            continue
+        if rel in seen:
+            ck.err("%s line %d: listed twice: %s" % (os.path.basename(path), n, rel))
+            continue
+        seen.add(rel)
+        entries.append((kind, rel))
+    if not entries and not ck.errors:
+        ck.err("%s lists no files" % os.path.basename(path))
+    return entries
+
+
+def check_entries(entries, repo, ck, big_ok):
+    for kind, rel in entries:
+        full = os.path.join(repo, rel)
+        if kind in ("A", "M"):
+            if not os.path.lexists(full):
+                ck.err("%s %s: file is not in the work tree" % (kind, rel))
+                continue
+            if os.path.isdir(full) and not os.path.islink(full):
+                ck.err("%s %s: is a folder, list the files" % (kind, rel))
+                continue
+            in_head = git(repo, "cat-file", "-e", "HEAD:" + rel).returncode == 0
+            if kind == "A" and in_head:
+                ck.warn("A %s: already in HEAD (should it be M?)" % rel)
+            if kind == "M" and not in_head:
+                ck.warn("M %s: not in HEAD (should it be A?)" % rel)
+            if rel.endswith(".md") and rel.split("/")[0] in ("wf", "thinking") and not os.path.islink(full):
+                size = os.path.getsize(full)
+                if size > LIMIT:
+                    if kind == "A" and not big_ok:
+                        ck.err("A %s: %d bytes > %d (split it, or --big-ok)" % (rel, size, LIMIT))
+                    else:
+                        ck.warn("%s %s: %d bytes > %d" % (kind, rel, size, LIMIT))
+            if kind == "A" and rel.endswith(".md") and not os.path.islink(full):
+                with open(full, encoding="utf-8", errors="replace") as f:
+                    first = f.readline().rstrip("\n")
+                if not first.strip() or first.lstrip().startswith("#"):
+                    ck.warn("A %s: first line should be one sentence saying what the file is" % rel)
+        else:
+            if os.path.lexists(full):
+                ck.err("D %s: still in the work tree (delete it first)" % rel)
+            elif git(repo, "cat-file", "-e", "HEAD:" + rel).returncode != 0:
+                ck.err("D %s: not in HEAD, nothing to delete" % rel)
+
+
+def check_msg(path, name, co, ck):
+    """回要交的訊息檔路徑。"""
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError as e:
+        ck.err("cannot read %s: %s" % (path, e.strerror))
+        return path
+    lines = text.splitlines()
+    basis = [l[l.index(BASIS):].strip() for l in lines if BASIS in l]   # 段中、段尾都算
+    if basis:
+        for b in basis:
+            print("hand-in: basis: " + b, file=sys.stderr)
+    else:
+        ck.err("%s.msg has no %s" % (name, BASIS))
+    if any(l.strip().startswith(CO) for l in lines):
+        return path
+    if not co:
+        ck.err("%s.msg has no %s line (add it, or --co \"Name <mail>\")" % (name, CO))
+        return path
+    co = co.strip() if co.strip().startswith(CO) else CO + " " + co.strip()
+    try:
+        fd, out = tempfile.mkstemp(prefix="hand-in-%s-" % name, suffix=".msg")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text.rstrip("\n") + "\n\n" + co + "\n")
+    except OSError as e:
+        ck.err("cannot write a temp msg: %s" % e.strerror)
+        return path
+    say("added '%s' in a temp copy (%s.msg unchanged)" % (co, name))
+    return out
+
+
+def check_spec(entries, repo, ck):
+    if not any(rel.startswith(SPEC_TREES) for _, rel in entries):
+        return
+    p9 = os.path.join(repo, "proto9")
+    for a, b in (("spec", "spec-zh"), ("spec-zh", "spec")):
+        cmd = [sys.executable, "spec/spec/.exec", a, "--same-as", b]
+        try:
+            r = subprocess.run(cmd, cwd=p9, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            ck.err("spec check %s --same-as %s could not run: %s" % (a, b, e))
+            continue
+        if r.returncode != 0:
+            tail = (r.stdout + r.stderr).strip().splitlines()[-15:]
+            ck.err("spec trees differ (%s --same-as %s, exit %d):\n  %s"
+                   % (a, b, r.returncode, "\n  ".join(tail)))
+        else:
+            say("spec check %s --same-as %s: ok" % (a, b))
+
+
+def load_ops(path, ck):
+    if not os.path.exists(path):
+        return None, []
+    try:
+        ops = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        ops = "cannot read: %s" % e
+    if not isinstance(ops, list):
+        ck.err("%s must be a JSON array of ops (%s)" % (path, ops if isinstance(ops, str) else "not an array"))
+        return path, []
+    return path, ops
+
+
+def day_ops(entries, ops, day, ck):
+    """新的 thinking/<月>/<日>/<名>/README.md 或 <名>.md → day_upsert；已在 ops.json 裡的不重組。"""
+    new = []
+    for kind, rel in entries:
+        m = DAY_RE.match(rel) if kind == "A" else None
+        if not m:
+            continue
+        month, dd, nm = m.groups()
+        link = rel.split("/", 3)[3]          # <名>/README.md 或 <名>.md，相對於那天的日索引
+        if link == "README.md":              # 那天的日索引本身
+            continue
+        date = "%s-%s" % (month, dd)
+        if any(isinstance(o, dict) and o.get("op") == "day_upsert" and o.get("date") == date
+               and o.get("link") == link for o in ops):
+            continue
+        new.append({"op": "day_upsert", "date": date, "name": nm, "link": link})
+    if not new:
+        if day:
+            ck.warn("--day given but no new thinking entry needs a day-index row; ignored")
+        return []
+    if not day:
+        ck.err("new thinking entry %s needs a day-index row: give --day \"one sentence\""
+               % ", ".join("%s/%s" % (o["date"], o["link"]) for o in new))
+        return []
+    if len(new) > 1:
+        ck.err("%d new thinking entries but one --day; put the rows in %s instead"
+               % (len(new), "NAME.ops.json"))
+        return []
+    new[0]["summary"] = day.strip()
+    return new
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="hand-in", description="check a hand-in pair (NAME.files, NAME.msg) and submit it")
+    ap.add_argument("name")
+    ap.add_argument("--line", help="queue line name (default: NAME)")
+    ap.add_argument("--co", help='Co-Authored-By value to add when the msg has none, e.g. "Claude <noreply@...>"')
+    ap.add_argument("--big-ok", action="store_true", help="allow new .md over 8192 bytes")
+    ap.add_argument("--day", help="one-sentence summary for the new day-index row")
+    ap.add_argument("--dry-run", action="store_true", help="check only, do not submit")
+    ap.add_argument("--repo", default=DEFAULT_REPO)
+    ap.add_argument("--scratch", default=os.path.expanduser("~/.aos/scratch"))
+    a = ap.parse_args(argv)
+
+    repo = os.path.realpath(a.repo)
+    scratch = os.path.abspath(a.scratch)
+    name = a.name
+    if "/" in name or name.startswith("."):
+        say("bad NAME: %r" % name)
+        return emit({"status": "FAILED", "code": 3, "errors": ["bad NAME"]}, 3)
+    base = os.path.join(scratch, name)
+    ck = Check()
+
+    entries = read_files_list(base + ".files", repo, ck)
+    check_entries(entries, repo, ck, a.big_ok)
+    msg = check_msg(base + ".msg", name, a.co, ck)
+    try:
+        return submit(a, name, repo, entries, msg, ck)
+    finally:
+        if msg != base + ".msg":
+            os.unlink(msg)
+
+
+def submit(a, name, repo, entries, msg, ck):
+    check_spec(entries, repo, ck)
+    ops_path, ops = load_ops(os.path.join(os.path.abspath(a.scratch), name + ".ops.json"), ck)
+    extra = day_ops(entries, ops, a.day, ck)
+
+    if ck.errors:
+        say("%d problem(s); nothing handed in" % len(ck.errors))
+        return emit({"status": "FAILED", "code": 3, "errors": ck.errors, "warnings": ck.warnings}, 3)
+
+    cmd = [os.path.join(HERE, "commit-request"), "submit", "--repo", repo,
+           "--line", a.line or name, "--msg-file", msg]
+    add = [r for k, r in entries if k in ("A", "M")]
+    rm = [r for k, r in entries if k == "D"]
+    if add:
+        cmd += ["--files"] + add
+    if rm:
+        cmd += ["--rm"] + rm
+    if ops_path:
+        cmd += ["--ops-file", ops_path]
+    for o in extra:
+        cmd += ["--op", json.dumps(o, ensure_ascii=False)]
+
+    if a.dry_run:
+        say("dry run, would run: " + shlex.join(cmd))
+        return emit({"status": "CHECKED", "code": 0, "dry_run": True, "files": add, "rm": rm,
+                     "ops": extra, "warnings": ck.warnings}, 0)
+
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, text=True)
+    out = [l for l in r.stdout.splitlines() if l.strip()]
+    print(out[-1]) if out else say("commit-request printed nothing on stdout (exit %d)" % r.returncode)
+    return r.returncode
+
+
+def emit(obj, code):
+    print(json.dumps(obj, ensure_ascii=False))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

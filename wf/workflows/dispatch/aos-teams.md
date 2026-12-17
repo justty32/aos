@@ -16,6 +16,7 @@
 | [07-預設流程與agent-fsm](aos-teams/07-預設流程與agent-fsm.md) | 正統規劃流程、sol 走 agent-fsm、commit 與回報的細節 |
 | [08-誰做什麼](aos-teams/08-誰做什麼.md) | 誰做什麼 |
 | [09-五件常做的事](aos-teams/09-五件常做的事.md) | 五件常做的事、回報、經驗、意見 |
+| [10-交件檔](aos-teams/10-交件檔.md) | 交件檔（`.files`、`.msg`）的寫法，用 `wf/tools/hand-in` 交（12-17） |
 
 <a id="誰做什麼"></a>
 <a id="五件常做的事"></a>

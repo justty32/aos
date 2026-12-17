@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+# repo-check：只讀地印一頁 repo 現況（推拉差幾個、今天的 commit 與依據、日索引缺列、太大的 md、claim、進度檔），只做一次 git fetch、絕不拉；規格見 thinking/2026-12/17/chores-1217/08-施工步驟.md。
+import argparse, datetime, json, os, re, subprocess, sys, time
+
+DESC = ("Print one page about the repo, read-only except one 'git fetch origin' (never pulls). "
+        "Exit 0 when the page is printed, 2 on usage errors, 1 when --mail-to was given and sending failed.")
+HERE = os.path.dirname(os.path.realpath(__file__))
+AOS_HOME = os.environ.get("AOS_HOME", "")
+CLEAN_ENV = {k: os.environ[k] for k in ("HOME", "PATH", "AOS_HOME") if k in os.environ}
+BIG = 8192
+# 鐘的上限：wrapup 120 秒、morning 180 秒。頁（不含 tree）最多 PAGE_BUDGET 秒，tree 收在 TREE_END 秒前，再加寄信 30 秒
+PAGE_BUDGET, TREE_END = 80, 145
+START = time.monotonic()
+
+
+def left(cap):
+    """這一步最多能等幾秒：cap 與頁剩下的時間取小。"""
+    return min(cap, PAGE_BUDGET - (time.monotonic() - START))
+
+
+def git(repo, *args, timeout=10):
+    """回 (返回碼, stdout)；跑不起來回 (None, 說明)。"""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND=os.environ.get(
+        "GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=15"))
+    t = left(timeout)
+    if t < 1:
+        return None, "skipped: time budget (%ds) used up" % PAGE_BUDGET
+    try:  # quotepath=off：中文檔名照原樣印
+        p = subprocess.run(["git", "-c", "core.quotepath=off", "-C", repo, *args], capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL, env=env, timeout=t)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+    return p.returncode, p.stdout if p.returncode == 0 else (p.stderr.strip() or p.stdout.strip())
+
+
+def last_line(s):
+    s = (s or "").strip().splitlines()
+    return s[-1] if s else "no output"
+
+
+def sync_part(repo):
+    out = []
+    rc, msg = git(repo, "fetch", "origin", timeout=45)  # 只 fetch；這支腳本沒有拉的路
+    fetched = rc == 0
+    if not fetched:
+        out.append("fetch origin: FAILED (%s)" % last_line(msg))
+    rc, br = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    br = br.strip() if rc == 0 else "unknown"
+    if br != "main":
+        out.append("branch: %s (not main)" % br)
+    rc, cnt = git(repo, "rev-list", "--left-right", "--count", "HEAD...origin/main")
+    if rc == 0 and len(cnt.split()) == 2:
+        mine, theirs = cnt.split()
+        out.append("local ahead (not pushed): %s" % mine)
+        out.append("remote ahead (not pulled): %s" % (theirs if fetched else "unknown (fetch failed)"))
+    else:
+        out.append("local/remote ahead: unknown (%s)" % last_line(cnt))
+    rc, st = git(repo, "status", "--porcelain")
+    if rc == 0:
+        lines = [l for l in st.splitlines() if l.strip()]
+        new = sum(1 for l in lines if l.startswith("??"))
+        out.append("uncommitted: %d (%d changed, %d untracked)" % (len(lines), len(lines) - new, new))
+    else:
+        out.append("uncommitted: unknown (%s)" % last_line(st))
+    return out
+
+
+def basis_of(msg):
+    """commit 訊息裡「依據：」那一句，到「；線」或行尾為止。"""
+    i = msg.find("依據：")
+    if i < 0:
+        return "(no basis line)"
+    s = msg[i + 3:].splitlines()[0] if msg[i + 3:].strip() else ""
+    s = re.split(r"；線 ", s)[0].strip()
+    return s[:160] + ("…" if len(s) > 160 else "")
+
+
+def commits_part(repo, day):
+    d0 = datetime.datetime.strptime(day, "%Y-%m-%d")
+    d1 = d0 + datetime.timedelta(days=1)
+    rc, log = git(repo, "log", "HEAD", "--since=" + d0.strftime("%Y-%m-%d 00:00"),
+                  "--until=" + d1.strftime("%Y-%m-%d 00:00"), "--format=%h%x1f%s%x1f%B%x1e")
+    if rc != 0:
+        return ["commits on %s: unknown (%s)" % (day, last_line(log))]
+    recs = [r.strip("\n").split("\x1f", 2) for r in log.split("\x1e") if r.strip()]
+    out = ["commits on %s: %d" % (day, len(recs))]
+    for h, subj, body in (r for r in recs if len(r) == 3):
+        out.append("- %s %s%s" % (h, subj[:40], "…" if len(subj) > 40 else ""))
+        out.append("    basis: %s" % basis_of(body))
+    return out
+
+
+def quotes_part(repo, day):
+    f = os.path.join(repo, "thinking", "quotes", "aos-濃縮版原話", "README.md")
+    try:
+        heads = [l.rstrip() for l in open(f, encoding="utf-8") if l.startswith("## ")]
+    except OSError as e:
+        return ["quotes: unknown (%s)" % e.strerror]
+    if not heads:
+        return ["quotes: no '## ' entry"]
+    today = heads[-1][3:].startswith(day[5:])
+    return ["quotes last entry: %s (%s)" % (heads[-1][3:], "today" if today else "NOT today")]
+
+
+def day_index_part(repo, day):
+    d = os.path.join(repo, "thinking", day[:7], day[8:10])
+    if not os.path.isdir(d):
+        return ["day folder thinking/%s/%s: none" % (day[:7], day[8:10])]
+    subs = sorted(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
+    try:
+        idx = open(os.path.join(d, "README.md"), encoding="utf-8").read()
+    except OSError:
+        return ["day index thinking/%s/%s/README.md: MISSING (%d folders)" % (day[:7], day[8:10], len(subs))]
+    miss = [n for n in subs if "(%s/" % n not in idx]
+    out = ["day index: %d folders, %d without a row" % (len(subs), len(miss))]
+    return out + ["- missing row: %s" % n for n in miss]
+
+
+def big_md_part(repo):
+    big = []
+    for top in ("wf/ws", "wf/workflows"):
+        for dp, dns, fns in os.walk(os.path.join(repo, top)):
+            dns[:] = [x for x in dns if not x.startswith(".")]
+            for n in fns:
+                p = os.path.join(dp, n)
+                if n.endswith(".md") and os.path.isfile(p) and os.path.getsize(p) > BIG:
+                    big.append((os.path.relpath(p, repo), os.path.getsize(p)))
+    return ["md over %d bytes in wf/ws, wf/workflows: %d" % (BIG, len(big))] + \
+        ["- %s %d" % b for b in sorted(big)]
+
+
+def misc_part(repo):
+    out = []
+    rc, st = git(repo, "status", "--short", "--", "wf/user")
+    lines = st.splitlines() if rc == 0 else []
+    out.append("wf/user changes: %s" % (len(lines) if rc == 0 else "unknown (%s)" % last_line(st)))
+    out += ["- " + l for l in lines]
+    try:
+        p = subprocess.run([os.path.join(HERE, "commit-request"), "--repo", repo, "claims"],
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           timeout=max(1, left(15)))
+        claims = json.loads(p.stdout.strip().splitlines()[-1]).get("claims") or {}
+        out.append("claims: %d" % len(claims))
+        out += ["- %s (%s, %s)" % (k, v.get("line"), v.get("at")) for k, v in sorted(claims.items())]
+    except Exception as e:  # 排隊那支問不到不讓整頁失敗
+        out.append("claims: unknown (%s)" % e)
+    locks = os.path.expanduser("~/shared_agent_locks")
+    names = sorted(os.listdir(locks)) if os.path.isdir(locks) else None
+    out.append("shared locks: %s" % ("none (no folder)" if names is None else len(names)))
+    out += ["- " + n for n in names or []]
+    try:
+        with open(os.path.join(repo, "wf", "progress.json"), encoding="utf-8") as f:
+            items = json.load(f).get("open") or {}
+        items = list(items.values()) if isinstance(items, dict) else list(items)
+        cnt = {}
+        for it in items:
+            cnt[it.get("status", "?")] = cnt.get(it.get("status", "?"), 0) + 1
+        out.append("progress: " + ", ".join("%s %d" % kv for kv in sorted(cnt.items())))
+        out += ["- waiting for user: %s" % it.get("title") for it in items if it.get("status") == "等使用者"]
+    except (OSError, ValueError, AttributeError) as e:
+        out.append("progress: unknown (%s)" % e)
+    inbox = os.path.join(repo, "wf", "inbox")
+    n = len([x for x in os.listdir(inbox) if x.endswith(".md")]) if os.path.isdir(inbox) else 0
+    out.append("wf/inbox/*.md: %d" % n)
+    return out
+
+
+def tree_part(root, urls):
+    cmd = [os.path.join(HERE, "tree-check")] + sum((["--url", u] for u in urls), []) + [root]
+    try:
+        t = max(5, min(100, TREE_END - (time.monotonic() - START)))  # tree-check 最多等 100 秒
+        p = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=t)
+        return p.stdout.rstrip("\n").splitlines() + (
+            ["tree-check exit %d: %s" % (p.returncode, last_line(p.stderr))] if p.returncode else [])
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return ["tree-check: unknown (%s)" % e]
+
+
+def report(repo, day, tree, urls):
+    lines = ["repo-check %s for %s at %s" % (repo, day, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))]
+    for part in (lambda: sync_part(repo), lambda: commits_part(repo, day), lambda: quotes_part(repo, day),
+                 lambda: day_index_part(repo, day), lambda: big_md_part(repo), lambda: misc_part(repo)):
+        try:
+            lines += part()
+        except Exception as e:  # 一段出錯只寫 unknown，不讓整頁失敗
+            lines.append("unknown: %s" % e)
+    if tree:
+        lines += [""] + tree_part(tree, urls)
+    return "\n".join(lines) + "\n"
+
+
+def mail(to, text, script):
+    """寄給 to；內文第一行固定是情報說明。回返回碼（0 寄成）。"""
+    self_ = os.environ.get("AOS_AGENT_SELF")
+    if not self_:
+        print("%s: --mail-to needs AOS_AGENT_SELF (run it from an agent's timer or tool)" % script,
+              file=sys.stderr)
+        return 2
+    title = "%s %s" % (script, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
+    body = "FYI only, no reply needed; keep it until the user comes.\n\n" + text
+    env = dict(CLEAN_ENV, AOS_AGENT_SELF=self_)
+    try:
+        p = subprocess.run([os.path.join(AOS_HOME, "bin", "aos"), "req", self_, "agent", "mail", "send",
+                            "--to", to, "--status", "DONE", "--topic", "chores", title],
+                           input=body, env=env, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print("%s: mail send failed: %s" % (script, e), file=sys.stderr)
+        return 1
+    if p.returncode != 0:
+        print("%s: mail send failed (exit %d): %s" % (script, p.returncode,
+              (p.stdout + p.stderr).strip()), file=sys.stderr)
+        return 1
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="repo-check", description=DESC)
+    ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)),
+                    help="the repo (default: the one this script is in)")
+    ap.add_argument("--with-tree", metavar="ROOT", help="append tree-check ROOT")
+    ap.add_argument("--url", action="append", default=[], help="passed to tree-check (repeatable)")
+    ap.add_argument("--day", help="YYYY-MM-DD (default: today)")
+    ap.add_argument("--mail-to", metavar="ROOT", help="also mail the page to this agent root")
+    a = ap.parse_args()
+    day = a.day or datetime.date.today().isoformat()
+    try:
+        datetime.datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        print("repo-check: --day must be YYYY-MM-DD", file=sys.stderr)
+        return 2
+    repo = os.path.abspath(os.path.expanduser(a.repo))
+    rc, top = git(repo, "rev-parse", "--show-toplevel")
+    if rc != 0:
+        print("repo-check: not a git repo: %s" % repo, file=sys.stderr)
+        return 2
+    if a.mail_to and (not AOS_HOME or not os.environ.get("AOS_AGENT_SELF")):
+        if not AOS_HOME:
+            print("repo-check: --mail-to needs AOS_HOME", file=sys.stderr)
+            return 2
+        return mail(a.mail_to, "", "repo-check")
+    tree = os.path.abspath(os.path.expanduser(a.with_tree)) if a.with_tree else None
+    text = report(top.strip(), day, tree, a.url)
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    return mail(a.mail_to, text, "repo-check") if a.mail_to else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
