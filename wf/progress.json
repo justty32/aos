@@ -407,7 +407,9 @@
         "9 llm preset（std-impl 已有「preset 模型依序用」可接）。 ",
         "再加（原話）：「弄一些能快速建樹的範本，並且是用腳本配lib的方式。添加portable這個規範。」→ 10 快速建樹的範本：腳本配 lib；",
         "11 新規範 portable（名字是他給的；內容他還沒說）。",
-        "再加（12-17 公司原話）：「要做updatable規範，跟portable類似。」→ 12 新規範 updatable（名字是他給的；跟 portable 類似，內容他還沒說）。"
+        "再加（12-17 公司原話）：「要做updatable規範，跟portable類似。」→ 12 新規範 updatable（名字是他給的；跟 portable 類似，內容他還沒說）。",
+        "再加（12-17 公司）：使用者「我在windows開一個aos kernel，然後讓他幫忙操控chrome？我還有claude desktop可以用(他有接aos mcp，可以收信寄信)」→ 13 Windows 上開 aos kernel，掛一隻會操控 Chrome 的 agent（顧 webchat 分頁等網頁雜事；win-kernel 要先跟上版本、要新寫開 Chrome 的工具）；Claude Desktop 接了 aos MCP 能收寄信，但不會被信叫醒，適合他叫它時順便查信。",
+        "使用者 12-17 定先後：「等experiment轉正後，再來把aos-comp-wsl內的東西弄好」→ comp-wsl 的整理（含第 13 條、webchat 分頁看門狗、.exec 改相對連結、fsm-sol 的 agent/llm 改 openai-text）排在 experiments 轉正之後。"
       ],
       "next": "明天那四件（程式落差、experiments 轉正、wca、llm 三到五步）做完再拿出來跟他聊；先後他沒定。",
       "see": [
