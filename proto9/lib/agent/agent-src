@@ -19,6 +19,8 @@ import aoslib as L
 import agent as A
 import kernold
 import kernreg
+from agentbase import ASK_TIMEOUT, PROC_ENV, from_check, read_text
+from agentsrc import hook_lines, tool_get, tool_jsons, tool_lines
 
 from aosmt import obj_of_self
 S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))   # else argv[0] is S/.exec: do not follow the symlink
@@ -62,9 +64,9 @@ def warn(d):
 
 def main(argv):
     if not argv:
-        proc = os.environ.get(A.PROC_ENV, '')
+        proc = os.environ.get(PROC_ENV, '')
         if not proc.startswith('/'):
-            sys.stdout.write(L.err_text(f'no argv and no absolute {A.PROC_ENV}: kernel exec runs me with {A.PROC_ENV}=<the '
+            sys.stdout.write(L.err_text(f'no argv and no absolute {PROC_ENV}: kernel exec runs me with {PROC_ENV}=<the '
                                         f'proc\'s root>; by hand use an agent command\n{USAGE}'))
             return 2
         try:
@@ -83,7 +85,7 @@ def main(argv):
     if sub == 'ask':
         p = L.AP('agent ask')
         p.add_argument('--queue', action='store_true')
-        p.add_argument('-t', '--timeout', type=float, default=A.ASK_TIMEOUT)
+        p.add_argument('-t', '--timeout', type=float, default=ASK_TIMEOUT)
         p.add_argument('--from', dest='frm')     # "--from" in aos-spec/agent/from: kept with the message
         p.add_argument('--image', action='append', default=[])    # "Giving images" in aos-spec/agent/image; a one-shot keeps the copies until the ask is over
         p.add_argument('-k', '--keep-waiting', action='store_true')   # taken for the same argv as a running ask; a one-shot
@@ -91,11 +93,11 @@ def main(argv):
         a = L.parse_words(p, rest)     # flags among or after the words too ("say" in aos-spec/agent)
         if a.timeout <= 0:
             raise L.UsageError('agent ask: -t must be more than 0 seconds')
-        text = A.read_text(a.text, sys.stdin.buffer if not a.text else None)
+        text = read_text(a.text, sys.stdin.buffer if not a.text else None)
         if not text.strip() and not a.image:
             raise L.UsageError('agent ask: empty message (give it in argv or on stdin)')
-        if a.frm is not None and A.from_check(a.frm):
-            rc, msg = A.from_check(a.frm)
+        if a.frm is not None and from_check(a.frm):
+            rc, msg = from_check(a.frm)
             sys.stdout.write(L.err_text(msg))
             return rc
         warn(A.load_source(S))
@@ -112,27 +114,27 @@ def main(argv):
         sys.stdout.write(s if not s or s.endswith('\n') else s + '\n')
         return 0
     if sub == 'tools' and rest == ['ls']:
-        sys.stdout.write(A.tool_lines(d['tools']))
+        sys.stdout.write(tool_lines(d['tools']))
         return 0
     if sub == 'tools' and rest in (['ls', '-j'], ['ls', '--json']):     # "tools ls -j" in aos-spec/agent: S agent tools ls -j too
-        sys.stdout.write(A.tool_jsons(d['tools']))
+        sys.stdout.write(tool_jsons(d['tools']))
         return 0
     if sub == 'tools' and rest[:1] == ['call']:     # "Read-only defaults" in aos-spec/agent/source: a source has no call
         sys.stdout.write(L.err_text('agent tools call: an agent source is read-only and runs no tools; start it (kernel '
                                     'exec) and call the tool on the running agent (nothing done)'))
         return 2
     if sub == 'tools' and len(rest) == 2 and rest[0] == 'get':
-        rc, text = A.tool_get(d['tools'], rest[1])
+        rc, text = tool_get(d['tools'], rest[1])
         sys.stdout.write(text)
         return rc
     if sub == 'hook' and rest and rest[0] == 'ls':
         p = L.AP('agent hook ls')
         p.add_argument('-a', '--all', action='store_true')
         a = p.parse_args(rest[1:])
-        sys.stdout.write(A.hook_lines(d['hooks'], a.all))
+        sys.stdout.write(hook_lines(d['hooks'], a.all))
         return 0
     if sub == 'hook' and len(rest) == 2 and rest[1] == 'ls':
-        sys.stdout.write(A.hook_lines(d['hooks'], event=rest[0]))
+        sys.stdout.write(hook_lines(d['hooks'], event=rest[0]))
         return 0
     sys.stdout.write(L.err_text(f'unknown call (nothing done): an agent source is read-only here (no set, add, rm); {USAGE}'))
     return 2

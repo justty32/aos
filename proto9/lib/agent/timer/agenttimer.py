@@ -138,3 +138,6 @@ class TimerLink:
     def join(self, t):
         if self.thread is not None:
             self.thread.join(t)
+
+
+PLUG = {'name': 'timer', 'mixins': ()}     # this extension's plug (agent_plug.py); run() starts and stops its TimerLink

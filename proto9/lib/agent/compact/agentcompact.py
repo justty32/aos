@@ -164,3 +164,6 @@ class CompactMixin:
             self.usage['last'] = None      # "compact's usage" in aos-spec/agent/compact: not known again until the next model call
         self.emit('compacted', json.dumps({'agent': self.proc, 'replaced': end, 'kept': kept}, ensure_ascii=False).encode())
         return 0, f'compacted {end} entries into 1, kept {kept}'
+
+
+PLUG = {'name': 'compact', 'mixins': (CompactMixin,)}     # this extension's plug (agent_plug.py)

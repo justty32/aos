@@ -136,3 +136,6 @@ class GoalMixin:
             a = p.parse_args(rest)
             return reply(out, *self.goal_remind(a.tools))
         raise L.UsageError(f'agent goal: unknown command "{sub}"')
+
+
+PLUG = {'name': 'goal', 'mixins': (GoalMixin,)}     # this extension's plug (agent_plug.py)

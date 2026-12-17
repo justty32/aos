@@ -16,7 +16,7 @@ import ecaclaudellm as CL
 import ecalib as E
 import kernlib
 from agentbase import log, reply
-from agentscreen import tmux
+from agentscreen import ScreenMixin, tmux
 
 PEEKABLE = ('status', 'usage')
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours)
@@ -262,3 +262,6 @@ class EcaMixin:
             out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0
         return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says ("tokens" in aos-spec/agent/tokens)
+
+
+PLUG = {'name': 'eca', 'mixins': (EcaMixin, ScreenMixin)}     # this extension's plug (agent_plug.py)

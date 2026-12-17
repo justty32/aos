@@ -100,3 +100,6 @@ class WcaMixin:
         rc, text = self.ctl('retry', mid=ids[0])
         if rc:
             log(f'wca: retry after the forced compact: {L.one_line(text, 200)}')
+
+
+PLUG = {'name': 'wca', 'mixins': (WcaMixin,)}     # this extension's plug (agent_plug.py)
