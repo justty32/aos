@@ -3,6 +3,19 @@ import errno
 import os
 
 
+def unescape(s):
+    """A path as the mount table writes it (\\040 for a space, ...) -> the path."""
+    out, i = '', 0
+    while i < len(s):
+        if s[i] == '\\' and i + 3 < len(s) and s[i + 1:i + 4].isdigit():
+            out += chr(int(s[i + 1:i + 4], 8))
+            i += 4
+        else:
+            out += s[i]
+            i += 1
+    return out
+
+
 def p9ft_pids(mnt):
     """[(pid, argv)] of the p9ft processes serving mnt (the server and its watchdog share one command line)."""
     out = []
@@ -21,7 +34,8 @@ def mounted(mnt):
     """-> None (no p9ft mount on mnt), ('stale', None), or ('up', the root it serves, or None when not found)."""
     try:
         with open('/proc/self/mounts', encoding='utf-8', errors='replace') as fh:
-            there = any(ln.split()[1:3] == [mnt, 'fuse.p9ft'] for ln in fh if len(ln.split()) > 2)
+            there = any([unescape(w[1]), w[2]] == [mnt, 'fuse.p9ft']
+                        for w in (ln.split() for ln in fh) if len(w) > 2)
     except OSError:
         there = False
     if not there:

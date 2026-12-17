@@ -33,19 +33,6 @@ def die(s, rc):
     sys.exit(rc)
 
 
-def unescape(s):
-    """A path as the mount table writes it (\\040 for a space, ...) -> the path."""
-    out, i = '', 0
-    while i < len(s):
-        if s[i] == '\\' and i + 3 < len(s) and s[i + 1:i + 4].isdigit():
-            out += chr(int(s[i + 1:i + 4], 8))
-            i += 4
-        else:
-            out += s[i]
-            i += 1
-    return out
-
-
 def table():
     """[(mount point, type)] from /proc/self/mounts, in its order (the last one on a path is the one seen)."""
     out = []
@@ -54,7 +41,7 @@ def table():
             for ln in fh:
                 w = ln.split()
                 if len(w) > 2:
-                    out.append((unescape(w[1]), w[2]))
+                    out.append((mntinfo.unescape(w[1]), w[2]))
     except OSError as e:
         die(f'cannot read /proc/self/mounts: {e.strerror or e}', 1)
     return out
@@ -147,17 +134,19 @@ def drop_ctl(mnt):
 
 
 def main(argv):
-    lazy, rest = False, []
+    lazy, rest, opts = False, [], True
     for a in argv:
-        if a in ('-h', '--help'):
+        if not opts or a == '-' or not a.startswith('-'):
+            rest.append(a)
+        elif a == '--':
+            opts = False
+        elif a in ('-h', '--help'):
             print(__doc__)
             return 0
-        if a == '--lazy':
+        elif a == '--lazy':
             lazy = True
-        elif a.startswith('-') and a != '-':
-            die(f'unknown option {a} ({USAGE})', 2)
         else:
-            rest.append(a)
+            die(f'unknown option {a} ({USAGE})', 2)
     if len(rest) != 1 or not rest[0]:
         die(USAGE, 2)
     fm = shutil.which('fusermount3')
@@ -177,8 +166,11 @@ def main(argv):
     if not os.path.isdir(up):
         die(f'{mnt} does not exist', 2)
     # one at a time in this folder (aos-mount takes the same lock): a second one waits, then finds it not mounted
-    lk = os.open(up, os.O_RDONLY | os.O_DIRECTORY)
-    fcntl.flock(lk, fcntl.LOCK_EX)
+    try:
+        lk = os.open(up, os.O_RDONLY | os.O_DIRECTORY)
+        fcntl.flock(lk, fcntl.LOCK_EX)
+    except OSError as e:
+        die(f'cannot open {up}: {e.strerror or e}', 2)
     st = mntinfo.mounted(mnt)
     if st is None:
         if not os.path.lexists(mnt):
@@ -191,7 +183,7 @@ def main(argv):
     pids = mntinfo.p9ft_pids(mnt)
     hs = holders(mnt) if lazy else []
     r = subprocess.run([fm, '-u'] + (['-z'] if lazy else []) + ['--', mnt], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                       env=dict(os.environ, LC_ALL='C'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     said = r.stdout.decode('utf-8', 'replace').strip().splitlines()
     if r.returncode != 0:
         line = said[-1] if said else f'exit {r.returncode}'
@@ -200,7 +192,7 @@ def main(argv):
             who = f'in use by: {shown(hs)}' if hs else 'in use (no process found holding it)'
             die(f'{mnt} is {who}; cd out of it, or add --lazy', 1)
         die(f'not unmounted: {line}', 1)
-    if lazy and hs:
+    if lazy and hs and st[0] != 'stale':      # a killed p9ft has nothing left to end: on to the note below
         note(f'note: {mnt} is unmounted; its p9ft ends when these leave it: {shown(hs)}')
         return 0
     end = time.time() + WAIT

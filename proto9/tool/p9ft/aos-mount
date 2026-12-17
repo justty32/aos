@@ -26,8 +26,6 @@ sys.dont_write_bytecode = True
 PROG = 'aos-mount'
 WAIT = 15        # s: mounted by then, or not
 P9FT = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'p9ft')
-sys.path.insert(0, os.path.dirname(P9FT))
-from mntinfo import mounted  # noqa: E402  (shared with aos-unmount)
 
 
 def note(s):
@@ -211,6 +209,9 @@ def main(argv):
         die('usage: aos-mount [--view <view>] <root> [<mount point>]   (aos-mount --help)', 2)
     if not os.path.isfile(P9FT):
         die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
+    sys.path.insert(0, os.path.dirname(P9FT))
+    global mounted
+    from mntinfo import mounted  # shared with aos-unmount
     import ctl
     import rules
     _L = os.path.dirname(os.path.realpath(__file__))      # up to lib/ (installed lib/p9ft/; in the repo tool/p9ft/, beside proto9/lib)
