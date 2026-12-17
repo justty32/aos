@@ -33,7 +33,7 @@
 
 ## 四步
 
-**1. 寫名單、帶上 llm。** 名單是範例夾 `proto9/example/llm-local/` 裡的 `llm/conf.json`（第 2 題）。一個模型一項，例：
+**1. 寫名單、帶上 llm。** 範例名單寫在 `proto9/example/llm-local/` 的 `llm/conf.json`（第 2 題）；活樹上真的那一份由 `llm-proxy` 放在它自己的 repo（[12](12-裁決二.md)）。一個模型一項，例：
 
 ```
 {"name": "sol", "about": "general work",
@@ -47,7 +47,7 @@
 aos req ~/aos/run/root/kernel/procs/llm-proxy ext add llm
 ```
 
-帶上的 L 從哪讀名單是新待裁第 2 題。同時幾個在送（`"limit"`）先設成 fsm 的隻數。
+L 先讀節點夾裡的 `llm/conf.json`（一個連結，指到 `~/repo/llm_proxy` 裡的名單）。同時幾個在送（`"limit"`）先設成 fsm 的隻數。
 
 **2. 每個模型實際打一遍，記成一張表。** 現在就可以做：在暫存樹用同一份名單起一隻 L，對真的 proxy 打，不碰活樹。一列一個模型：純文字一輪、叫工具一輪、有沒有回用量、每一檔思考程度有沒有用、收不收圖、最久等了幾秒。只把真的有用的旗標登記進名單。六到十個模型、每個約五次呼叫。6.2、6.3 那三組要你先重起 proxy。表放名單那個夾的小 README，寫日期。
 
@@ -65,7 +65,7 @@ aos req <sol> agent llm timeout 600
 
 原始碼夾也寫一份 `agent/llm-timeout`（一行 `600`），之後從這個夾起的都帶。換完問一句、看 `L llm tokens` 多一行、`agent llm timeout` 印 600。行裡先直接寫 L 的絕對路徑；`$AOS_LLM_KERNEL` 要在起那隻 proc 時給，跑著的給不了（[07](07-邊緣狀況.md) 第 6 件）。comp-wsl 的 `fsm-sol` 那行直接改成這個樣子；要只改一次，就讓那一行等這一步（[06](06-先後與驗法.md)）。
 
-**4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單同一份。家機的樹我看不到，怎麼做是新待裁第 4 題。
+**4. 家機照做一次。** 兩台的 proxy 是同一個 repo、同一個埠、都不用金鑰，名單同一份。家機要用 fsm 時照同一個樣子起一隻 `llm-proxy`，到時候要你說（[12](12-裁決二.md) 第 4 題）。
 
 ## 名字怎麼取
 
