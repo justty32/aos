@@ -19,7 +19,7 @@ export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安�
 
 ```
 bin/   kernel aos aos-boot aos-shutdown aos-mount aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check
-lib/   程式：base/、proc/、llm/、webchat/、agent/（照規範的領域，proto9/lib 原樣）、aostool/、p9ft/；另有搬走前的舊名，是連到新位置的連結（old-names.tsv）
+lib/   程式：base/、proc/、llm/、webchat/、agent/（照規範的領域，proto9/lib 原樣）、aostool/、p9ft/
 src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型，見「先接一個模型」）
 tool/  base/（十支基本工具）、demo/
 doc/   handbook/（給 agent 查的手冊，從 handbook/readme.md 讀起）、agent.md（連到 handbook/readme.md 的相對連結）、installed-from
@@ -82,7 +82,6 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 | 檔 | 做什麼 |
 |---|---|
 | `install` | 安裝程式 |
-| `old-names.tsv` | 搬走的程式的舊名：一列「舊 TAB 新」（都從 `$AOS_HOME/lib/` 算），安裝做成 `lib/<舊>` 指到 `lib/<新>` 的相對連結，舊路徑照跑；每搬一批加那一批的列，沒人用、使用者說可以才拿掉（promote-1217 第 6 題） |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份（有殼的）、eca-claude 多的那段 |
 | `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝把它原樣當成 `src/fsm-text` 的 `agent/system.md`；範例 `proto9/example/fsm` 的 `agent/system.md` 是連到它的連結；`proto9/example/wca/agent/system.md` 的前半是它的抄本，改這份要一起改那份；別的原始碼夾由寫的人自己接 |
 | `handbook/` | 給 agent 的手冊，整夾裝成 `doc/handbook/`：入口 `readme.md`、十三個對象一個一頁（照 tldr 的樣子：開頭一句；`# what` 這是啥、`# req`／`# exec` 幾個「- 做某事：」各配一行、`# works` 怎麼運作），加做法檔 `kernel-agent.md`（在自己底下起一隻 agent）；只寫英文。`doc/agent.md` 是安裝做的連結，指到 `handbook/readme.md`，給還拿著舊系統提示的 agent 讀；跑著的都重起過、使用者說可以才拿掉（跟轉正第 11 批拿舊名連結同一天），不寫進 `old-names.tsv`（規劃：thinking/2026-12/17/handbook-1217） |

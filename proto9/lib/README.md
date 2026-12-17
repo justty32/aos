@@ -11,7 +11,6 @@
 - 入口從自己的真實路徑往上找到有 `base/aospath.py` 的夾（就是 `lib/`），把那個 `base/` 放進 `sys.path`、`import aospath`。
 - `aospath` 把 `DIRS` 列的模組夾依序放到 `sys.path` 最前面，所以模組彼此都用光名字 import。它是唯一知道東西在哪的地方：`prog(<名>)` 給一支程式的絕對路徑（不在 `PROGS` 裡就報錯，不猜），`roots()` 給要綁進籠子的夾（`lib/` 本身）。搬一個檔就是改它在 `DIRS` 或 `PROGS` 的那一列。
 - sh 寫的 hook 不走 aospath：從自己的真實路徑算相對位置（`../base/cmd/aos`）。
-- 搬家前的舊路徑：裝好的樹照 `install/old-names.tsv` 做成連到新位置的相對連結，舊路徑照跑。
 
 ## 夾
 

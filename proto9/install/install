@@ -8,9 +8,7 @@
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), and aos-mount with the p9ft it runs (proto9/tool/p9ft, in lib/p9ft/).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
-# Old names: each row of install/old-names.tsv (the moved programs, "old TAB new", both under lib/) becomes a relative
-# link lib/<old> -> lib/<new>, so a path written before the move still runs the program. bin/ links to each command by
-# its name, wherever under lib/ the one file of that name is.
+# bin/ links to each command by its name, wherever under lib/ the one file of that name is.
 # Nothing of one machine is taken (home.md rule 13): no notes path, no keys.
 # usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
@@ -25,7 +23,7 @@ set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
 TP=$REPO/proto9/tool                         # the base tool pack
-IN=$REPO/proto9/install                      # this folder: the system texts, the handbook (doc/handbook/), old-names.tsv
+IN=$REPO/proto9/install                      # this folder: the system texts, the handbook (doc/handbook/)
 LIBD=$REPO/proto9/lib                        # the programs moved out of the prototype, laid out as the spec's domains
 SRC=$REPO/proto9/src                         # the shipped source folders
 EX=$REPO/proto9/example                      # the examples: only their tools are installed (tool/demo/)
@@ -78,21 +76,6 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
 
-# lib/<old>: the old names (install/old-names.tsv: "old<TAB>new" under lib/, # lines and empty lines skipped), each a
-# relative link to where the program is now; the new one must be there and the old one must not.
-if [ -f "$IN/old-names.tsv" ]; then
-  while IFS=$'\t' read -r old new rest || [ -n "$old" ]; do
-    case "$old" in ''|'#'*) continue;; esac
-    [ -n "$new" ] && [ -z "$rest" ] || die "old-names.tsv: \"$old\": a row is old<TAB>new"
-    case "$old/$new" in /*|*/../*|../*|*/..) die "old-names.tsv: \"$old\": both paths are below lib/";; esac
-    [ -e "$D/lib/$new" ] || die "old-names.tsv: lib/$new (for lib/$old) is not there"
-    [ -e "$D/lib/$old" ] || [ -L "$D/lib/$old" ] && die "old-names.tsv: lib/$old is still there (moved and not moved?)"
-    mkdir -p "$(dirname "$D/lib/$old")" \
-      && ln -s "$(realpath -m --relative-to="$(dirname "$D/lib/$old")" "$D/lib/$new")" "$D/lib/$old" \
-      || die "link lib/$old failed"
-  done < "$IN/old-names.tsv"
-fi
-
 # src/: the shipped source folders (proto9/src: human, kernel, llm, eca-claude, fsm-text, fsm-image) as they are; their
 # links and relative llm paths lead to the same thing here as in the repo. src/llm lists one example model, the
 # prototype's fake one, and no key (home.md rule 13): put your own models and key files in a copy of it outside
@@ -106,7 +89,7 @@ cp -a "$SRC/." "$D/src/" || die "copy src failed"
   && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path):
-# each to the one file of that name under lib/ (not a link: the old names are links), wherever it is.
+# each to the one file of that name under lib/, wherever it is.
 for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount; do
   w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
   case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac
@@ -125,7 +108,7 @@ printf 'commit %s\ndirty %s\ninstalled %s\n' "$COMMIT" "$DIRTY" "$(date -Isecond
   || die "write doc/installed-from failed"
 
 # compile the modules now: python would otherwise write lib/*/__pycache__ on the first run (home.md rule 12). As
-# compileall does, but not the links (an old name: its file is compiled where it is) nor through a linked folder.
+# compileall does, but not the links (a link's file is compiled where it is) nor through a linked folder.
 python3 - "$D/lib" >/dev/null <<'EOF' || die "compileall failed"
 import compileall, os, sys
 ok = True

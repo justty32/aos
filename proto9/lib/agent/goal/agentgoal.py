@@ -6,8 +6,7 @@ from agentbase import GOAL_HOOKS, GOAL_NUDGES, GOAL_TOOL, HOOK_TIMEOUT, read_tex
 
 
 def same_prog(a, b):
-    """The same program: equal, or two paths that lead to the same file (one kept from before a move goes through the
-    old name's link: promote-1217)."""
+    """The same program: equal, or two paths that lead to the same file (one of them through a link)."""
     if a == b:
         return True
     return isinstance(a, str) and isinstance(b, str) and os.path.realpath(a) == os.path.realpath(b)
