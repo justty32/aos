@@ -416,6 +416,20 @@
         "[HANDOFF](HANDOFF.md)"
       ],
       "since": "2026-12-16"
+    },
+    "after-promote-fixes": {
+      "title": "轉正後要修的程式（轉正期間只搬不修，先記著）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "1 prochook.py 的 hook_drain（agent 停時讓 notify hook 再跑最多 2 秒、剩下的丟掉）有寫但沒人叫，現在停時根本不等：使用者 12-17「1.好。」要接回去。",
+        "2 timer ls 的「上次返回碼」：叫不起來記成 null 時印 -，跟「還沒叫過」分不開（236383dd0 那批留的小題）。"
+      ],
+      "next": "experiments 轉正十二批做完、活樹換版之後，派 opus 照規範修並補實測。",
+      "see": [
+        "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
+      ],
+      "since": "2026-12-17"
     }
   }
 }
