@@ -55,7 +55,7 @@ attention 在 X 這一級帶：`X ext add attention`、`X ext rm attention`，�
 
 沒有殼的 agent 用兩支工具 `user_ask` 與 `user_notify`。參數是 `ask`、`notify` 的旗標（`kind`、`level`、`by`、`topic`、`replace`）、`item`（那一筆）與 `check`（只判）。工具先看 `AOS_USER_KERNEL`，沒有就往上找最近的 `kernel/procs/user`；`--from` 一律是這隻 agent 自己。
 
-工具印出那個呼叫印的東西。收下了（`ask` 退 3）算工具成功；其餘不是 0 的都算工具失敗，印的還是那幾行。
+工具印出那個呼叫印的東西。返回碼就是那個呼叫的，只改一處：`ask` 退 3（收下了）的時候工具退 0，因為 agent 把工具任何不是 0 的返回碼都當成失敗給模型看。所以 `user_ask` 退 0 是收下了、還沒答：答案之後用信送來。其餘的返回碼原樣，算工具失敗，印的還是那幾行。
 
 ## 停了再起
 

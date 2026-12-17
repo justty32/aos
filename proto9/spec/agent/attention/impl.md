@@ -47,6 +47,7 @@ Every string meant for the user is in the standard's `words` and `marks`; none i
 | `me ls [--more]`, `me ls <id>` | `attention next --via terminal`, laid out; or one item again |
 | `me answer ...`, `me drop <id>`, `me later <id>` | The same calls of attention, with `--via terminal` |
 | `me afk [note]`, `me back [note]` (`bak`) | Set user-state |
+| `me leave <HH:MM \| none>` | Not attention's: runs the butler's `leave_set` (lib/agent/butler) for the proc `butler` under U |
 | `me mail send ...` | `agent mail send` with the confirm text around the words |
 | anything else | passed on as `aos req <node> agent ...` |
 
@@ -62,5 +63,5 @@ A thread in the agent looks every 15 s, and every call looks first when the last
 - `usual answer` in `status` is the median time from shown to answered per kind over 30 days, given only with five answers or more.
 - A copy to the butler carries `orig` with the item's id, so the butler's translating tool can find the asker; the hourly brake is 10 copies an asker.
 - A note of the butler's is marked read in the mailbox when it is shown through the queue; an original letter only when it is answered.
-- The tools `user_ask` and `user_notify` exit 0 for "taken", because an agent shows every other exit of a tool to its model as a failure.
+- The tools `user_ask` and `user_notify` exit 0 for "taken" ("Tools" in [as-attention.md](as-attention.md)): the user's decision of 12-17, after the first build did it against the plan.
 - A node killed without cleanup loses its `.sock` to the kernel that started it, so a call to it exits 127, as for a stopped one.

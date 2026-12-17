@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+# leave_set: the butler's tool program: keep the time the user leaves today and hang the timer that sails the ports before it.
+"""usage: leave_set <HH:MM | none>      (AOS_AGENT_SELF = the butler)
+
+Writes today's leave time into <butler>/leave.json and replaces the butler's one-shot timer leave-sail, which runs
+leave_sail five minutes before that time (<butler>/leave-conf.json "before", in seconds). none: no fixed time today,
+the timer is taken off and nobody is asked again today. Said again, the later time wins. Only the time is the caller's:
+the date (today, local time), the ports and the timer are the program's (butlerleave.py).
+Exit 0: one line saying what was set. 1: not set, the line says why (the time has passed, the timer failed). 2: bad use.
+"""
+import os
+import sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+import butlerleave  # noqa: E402
+
+NAME = 'leave_set'
+
+
+def butler():
+    me = os.environ.get('AOS_AGENT_SELF', '')
+    if not me.startswith('/'):
+        print(f'{NAME}: error: SelfMissing AOS_AGENT_SELF is not set (the butler runs this as its tool or its timer)')
+        sys.exit(2)
+    return os.path.normpath(me)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2 or sys.argv[1] in ('help', '-h', '--help'):
+        print(__doc__.strip())
+        sys.exit(0 if sys.argv[1:] in (['help'], ['-h'], ['--help']) else 2)
+    rc, line = butlerleave.set_leave(butler(), sys.argv[1].strip().lower())
+    print(line)
+    sys.exit(rc)

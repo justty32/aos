@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# me: what the user types on the node they are behind: me ls | answer | drop | later | afk | back | bak; every other word goes on to "agent".
+# me: what the user types on the node they are behind: me ls | answer | drop | later | afk | back | bak | leave; other words go on to "agent".
 """me: the user's short words for their own node ($AOS_AGENT_SELF, or me -x <root> ...).
 
   me ls [--more] | me ls <id>    the next batch waiting for you (attention next --via terminal); or one item again
@@ -7,6 +7,7 @@
   me drop <id> [why] | later <id>   "do not ask me this"; or put it back in the queue
   me afk [note] | back [note]    say you are away, or back (bak = back); the note is kept as you wrote it
   me mail send ...               as "agent mail send", with the fixed confirm text put around your words
+  me leave <HH:MM | none>        tell the butler when you leave today: the ports sail five minutes before
   me <anything else>             passed on: aos req <your node> agent <the words>
 
 What is printed for you is in the words of your node's standard (attention/standard.json); a node that carries no
@@ -117,6 +118,9 @@ def main(argv):
         return state(root, w, rest)
     if argv[:2] == ['mail', 'send']:
         return mail_send(root, argv[2:])
+    if w == 'leave':      # the same program the butler's tool leave_set runs; no model in between
+        b = os.path.join(root, 'kernel', 'procs', 'butler')
+        return subprocess.run([os.path.join(aospath.where('agent/butler'), 'leave_set')] + rest, env=dict(os.environ, AOS_AGENT_SELF=b)).returncode
     os.execv(AOS, [AOS, 'req', root, 'agent'] + argv)
 
 

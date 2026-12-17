@@ -1,4 +1,16 @@
 {
  "translated_head": "〔譯〕原信 #{n} ← {who}；機器翻的，以原信為準",
- "partial_note": "（太長，只譯了標題與開頭；全文看原信）"
+ "partial_note": "（太長，只譯了標題與開頭；全文看原信）",
+ "mark_high": "[急]",
+ "mark_note": "[報備]",
+ "ask_title": "今天幾點下班？",
+ "ask_text": "回一個時間（例如 18:00），我在下班前五分鐘叫港口出港。今天不一定就回「不一定」。",
+ "sail_ok_title": "下班前出港好了（{time} 下班，{n} 個港口）",
+ "sail_held_title": "下班前沒出港：港口 {ports} 扣著（{time} 下班）",
+ "sail_bad_title": "下班前出港沒有全部成功（{time} 下班）",
+ "sail_none_title": "下班前沒出港：沒有找到港口（{time} 下班）",
+ "sail_none_text": "執事這邊沒有設定港口，`~/aos/peer/` 底下也沒有。要設就在執事的夾裡放 `leave-conf.json`，寫 `ports`。",
+ "sail_row": "港口 `{port}`：`{line}`",
+ "sail_how": "要 `{port}` 現在出港：`aos exec {path}/peer go`，再 `aos exec {path}/peer sync`。沒有硬開，由你決定。",
+ "sail_busy_title": "下班前出港：有港口剛好有一班在開，沒有另外開（{time} 下班）"
 }

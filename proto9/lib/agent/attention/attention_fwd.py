@@ -121,6 +121,10 @@ def note(A, n, l, c):
         A.host.mail_seen(n)      # what it says is on the ask from here on; the letter is done
         if ask.get('untranslated'):      # a spoken round in another language: the note is its translation
             ask.update(doc=doc, untranslated=None, verdict=n, state='queued' if ask['state'] == 'shown' else ask['state'])
+            tr = translated(A, c, ask['id'], queue.who(ask))      # the translator's ledger names a copied ask by its id
+            if tr is not None:
+                ask.update(notes=(ask.get('notes') or []) + ['translated'], tr_chars=tr)
+                A.store.add_totals(tr_chars=tr)
         elif what == 'note' and ask['state'] in ('queued', 'shown'):
             ask.update(state='proxied', proxy={'at': ts(), 'note': n, 'title': title, 'text': doc.get('text', '')}, reported=None)
             A.store.ledger('proxied', id=ask['id'], **{'from': queue.who(ask)})
@@ -211,6 +215,8 @@ def copy_to_butler(A, it, hold=True):
     if not c['butler'] or not running(c['butler']):
         return
     w, t = queue.who(it), now()
+    if w == c['butler']:      # the butler's own question: it needs no look of its own
+        return
     log = [x for x in A.store.state['copies'] if x[0] > t - 3600]
     if sum(1 for x in log if x[1] == w) >= c['per_hour']:
         A.store.ledger('nocopy', id=it['id'], why='rate', **{'from': w})

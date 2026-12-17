@@ -18,6 +18,6 @@
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：全部已裁；港口傍晚上了公司 WSL 的活樹（peer-setup、eca-peer，每半小時一班，第一封信已推上私人的 aos-hub），家機還沒架（15） |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
-| [user-butler-1217](user-butler-1217/README.md) | user 當 kernel、底下一隻執事：全裁；程式那半施工了（mail_copy、wrap、translate，eca-butler、eca-translator），真 CLI 未驗；下班前出港只規劃（19） |
-| [user-attention-1217](user-attention-1217/README.md) | 使用者注意力當 kernel 擴充 attention：全裁；第一版施工了（attention、user-state、me，暫存樹驗過），上活樹要他一句 |
+| [user-butler-1217](user-butler-1217/README.md) | user 當 kernel、底下一隻執事：全裁；程式那半施工了（mail_copy、wrap、translate，eca-butler、eca-translator），真 CLI 未驗；下班前出港做了（第六支工具 leave_set 他准了，19、20），暫存樹驗過、活樹還沒換上；執事與翻譯員都用 claude-alt（20） |
+| [user-attention-1217](user-attention-1217/README.md) | 使用者注意力當 kernel 擴充 attention：全裁；第一版施工了（attention、user-state、me，暫存樹驗過）；工具 user_ask 收下了退 0 他准了（23 末），規範兩棵樹照寫 |
 | [win-root-1217](win-root-1217/README.md) | Windows 的根：全部已答——一隻他每天自己開關的 kernel（C:/code/aos/run/root），三個信箱與登記一起刪、不接港口；PowerShell 的字他自己弄；待做 |

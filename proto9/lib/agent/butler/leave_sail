@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+# leave_sail: run by the butler's timer leave-sail shortly before the user leaves: every port sails once, the user is told.
+"""usage: leave_sail      (AOS_AGENT_SELF = the butler; hung by leave_set, not called by hand)
+
+For each port (<butler>/leave-conf.json "ports", else every ~/aos/peer/*) runs its sync once. A port that is held is
+not forced: the user gets an urgent note saying who holds it and the two lines that would sail it. All sailed: a low
+note with each result line. The notes go through the attention queue of the user node (a letter marked as a note when
+that node carries no attention). What happened is kept in <butler>/leave.json and leave-log.jsonl (butlerleave.py).
+Exit 0: every port sailed or was held. 1: a port failed. Lines on stdout: one a port, then how the user was told.
+"""
+import os
+import sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+import butlerleave  # noqa: E402
+
+NAME = 'leave_sail'
+
+
+def butler():
+    me = os.environ.get('AOS_AGENT_SELF', '')
+    if not me.startswith('/'):
+        print(f'{NAME}: error: SelfMissing AOS_AGENT_SELF is not set (the butler runs this as its tool or its timer)')
+        sys.exit(2)
+    return os.path.normpath(me)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:]:
+        print(__doc__.strip())
+        sys.exit(0 if sys.argv[1:] in (['help'], ['-h'], ['--help']) else 2)
+    rc, text = butlerleave.sail(butler())
+    print(text)
+    sys.exit(rc)

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+# leave_set/.exec: the butler's tool: hand today's leave time (HH:MM, or none) to lib/agent/butler/leave_set (the work is there).
+import os, subprocess, sys
+sys.dont_write_bytecode = True                  # nothing is written into the tool folder or lib/ (home.md rule 12)
+HERE = os.path.dirname(os.path.realpath(__file__))
+LIB = HERE                                      # up to the first folder holding lib/aostool/: proto9/tool in the repo, $AOS_HOME installed
+while LIB != os.path.dirname(LIB) and not os.path.isfile(os.path.join(LIB, "lib", "aostool", "__init__.py")):
+    LIB = os.path.dirname(LIB)
+sys.path.insert(0, os.path.join(LIB, "lib"))
+try:
+    from aostool import toolio  # noqa: E402
+except ModuleNotFoundError as e:
+    if e.name != "aostool":
+        raise
+    print("leave_set: error: ModuleMissing no lib/aostool/ in any folder above this tool (%s)" % HERE)
+    sys.exit(1)
+toolio.start("leave_set")
+a = toolio.arguments(HERE)
+# the program: <three folders up>/lib/agent/butler/ (proto9/ in the repo, $AOS_HOME installed: the same in both)
+prog = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "lib", "agent", "butler", "leave_set")
+if not os.access(prog, os.X_OK):
+    toolio.die("ProgramMissing", "no %s" % prog)
+try:
+    p = subprocess.run([sys.executable, "-B", prog, a["time"]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, timeout=120)
+except subprocess.TimeoutExpired:
+    toolio.die("CallFailed", "timed out after 120 s")
+sys.stdout.buffer.write(p.stdout + p.stderr)
+sys.stdout.flush()
+sys.exit(1 if p.returncode else 0)

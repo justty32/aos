@@ -47,6 +47,7 @@
 | `me ls [--more]`、`me ls <id>` | `attention next --via terminal`，排好給人讀；或再看一次某一筆 |
 | `me answer ...`、`me drop <id>`、`me later <id>` | attention 的同名呼叫，帶 `--via terminal` |
 | `me afk [說明]`、`me back [說明]`（`bak`） | 設 user-state |
+| `me leave <HH:MM \| none>` | 不是 attention 的：對 U 底下叫 `butler` 的那一隻跑執事的 `leave_set`（lib/agent/butler） |
 | `me mail send ...` | `agent mail send`，話的前後加上確認文字 |
 | 其他 | 原樣交給 `aos req <節點> agent ...` |
 
@@ -62,5 +63,5 @@ agent 裡有一條執行緒每 15 秒看一次；每個呼叫如果離上次看�
 - `status` 的 `usual answer` 是最近 30 天各種類「拿給人看到回答」的中位數，滿五次才印。
 - 抄給執事的那一份帶 `orig`，裡面有這一筆的號碼，執事的翻譯工具才找得到問的人；每小時的煞車是每個問的人 10 份。
 - 執事的條子，經這條隊拿給人看過就在信箱裡標成讀過；原信要到回了才標。
-- 工具 `user_ask`、`user_notify` 在「收下了」時退 0，因為 agent 把工具其餘的返回碼都當成失敗給模型看。
+- 工具 `user_ask`、`user_notify` 在「收下了」時退 0（[as-attention.md](as-attention.md) 的「工具」）：使用者 12-17 裁的，第一版施工先做成這樣、跟計畫不一樣。
 - 沒收拾就被殺掉的節點，它的 `.sock` 會被起它的 kernel 拿掉，所以對它的呼叫退 127，跟停著的一樣。

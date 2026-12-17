@@ -55,7 +55,7 @@ Other agents reach the user node through the env name `AOS_USER_KERNEL`: the roo
 
 Agents with no shell use two tools, `user_ask` and `user_notify`. Their arguments are the flags of `ask` and `notify` (`kind`, `level`, `by`, `topic`, `replace`), `item` (the item), and `check` (judge only). The tool finds the user node by `AOS_USER_KERNEL`, and without it by the nearest `kernel/procs/user` above the agent; `--from` is always the agent itself.
 
-A tool prints what the call printed. Taken (exit 3 of `ask`) is a success of the tool; every other non-zero exit is its failure, with the same lines.
+A tool prints what the call printed. Its exit code is the call's, with one change: where `ask` exits 3 (taken), the tool exits 0, because an agent shows every non-zero exit of a tool to its model as a failure. So 0 from `user_ask` says taken, not answered: the answer comes later, as a letter. Every other exit code passes unchanged and is the tool's failure, with the same lines.
 
 ## Stop and start
 

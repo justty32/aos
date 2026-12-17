@@ -30,7 +30,7 @@ A letter to U is copied to B by a hook outside attention (a notify hook on `new_
 
 ## Asks are copied
 
-An item taken by `ask` is also sent to B as a letter (`topic` `attention-in`, the item's id and asker in the key `orig`), and held for B's look up to the same wait; an urgent one is copied and not held. B may answer with a note whose `re` is that copy:
+An item taken by `ask` is also sent to B as a letter (`topic` `attention-in`, the item's id and asker in the key `orig`), and held for B's look up to the same wait; an urgent one is copied and not held. An ask whose asker is B itself is not copied and not held. B may answer with a note whose `re` is that copy:
 
 | The note's mark | Effect |
 |---|---|

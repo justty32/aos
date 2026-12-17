@@ -10,7 +10,7 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 
 | 入口 | 誰叫 | 做什麼 |
 |---|---|---|
-| `me` | 使用者（裝好是 `$AOS_HOME/bin/me`） | `me ls`、`answer`、`drop`、`later`、`afk`、`back`（`bak`）、`mail send`；其他字交給 `agent` |
+| `me` | 使用者（裝好是 `$AOS_HOME/bin/me`） | `me ls`、`answer`、`drop`、`later`、`afk`、`back`（`bak`）、`mail send`、`leave`（交給執事的 `leave_set`）；其他字交給 `agent` |
 | `mail_to_user` | 帶著 attention 時掛在 `new_mail` 上的通知 hook（sh） | 把事件交回 `X attention forward mail` |
 | `talk_to_user` | 同上，掛在 `parked` 上 | 把事件交回 `X attention forward talk` |
 
