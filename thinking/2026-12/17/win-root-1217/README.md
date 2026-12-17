@@ -21,7 +21,7 @@
    | Windows 寫 WSL 的 main | `/home/guanyu/aos/run/root/kernel/procs/…` | `C:/code/aos/peer/comp-wsl/root/repo-aos/main` |
 
 5. **接上港口的方式跟別台不一樣**：WSL 與 Windows 是同一顆磁碟，所以不用 repo、不用貨櫃、不用船期。留下來的是位址的寫法與門牌。一支跑在 WSL 的程式兩個方向都搬，照舊 5 秒一趟。
-6. **aos 自己的程式一行都不用改。** 要改的在另一個 repo（`~/repo/aos-comp-wsl` 的 win-mail 兩支）。
+6. **第 5 題選甲的話，aos 自己的程式一行都不用改。** 要改的在另一個 repo（`~/repo/aos-comp-wsl` 的 win-mail 兩支）；那個 repo 歸 aos-comp-wsl 那一隻 agent 管，寄信給 aos-comp-wsl 那一隻，由它改、它測。
 7. **搬得過去的只有下面那一層。** 請求與 kernel 已經在 Windows 上跑、有測試；agent 本體沒試過；eca 搬不過去（靠 tmux）。所以 Windows 的根底下，短期內不會有 aos 自己的 agent。
 
 ```
