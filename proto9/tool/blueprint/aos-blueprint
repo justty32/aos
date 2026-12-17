@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos-blueprint: shows, builds, or reads back a tree of procs written as a blueprint (a Python file); not installed.
+# aos-blueprint: shows, builds, or reads back a tree of procs written as a blueprint (a Python file; the shipped ones are in proto9/blueprints/example); not installed.
 """usage: aos-blueprint show  <blueprint.py> <root> [--src <folder>]
        aos-blueprint build <blueprint.py> <root> [--src <folder>]
        aos-blueprint read  <root>
@@ -76,7 +76,8 @@ def main(argv):
         return STOPPED if missing else OK
     bp, why = aos_blueprint.load(path)
     if why:
-        err(why)
+        for one in why.split('\n'):
+            err(one)
         return BAD
     if action == 'show':
         if any(isinstance(p.target, aos_blueprint.Src) for _, p in aos_blueprint.walk(bp.procs)) and not src_dir:

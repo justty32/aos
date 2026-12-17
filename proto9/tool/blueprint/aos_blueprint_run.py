@@ -10,7 +10,7 @@ import os
 import subprocess
 
 import aos_blueprint_src as bsrc
-from aos_blueprint import ROOT_LEVEL, Ref, Src, check_refs, expand, root_of, walk
+from aos_blueprint import ROOT_LEVEL, Ref, Src, expand, root_of, walk
 
 CALL_TIMEOUT = 60      # s: one 'aos req' call; 'kernel exec' answers once the proc has started
 NO_ANSWER = 124        # exit code given back when aos did not answer within CALL_TIMEOUT (as timeout(1) does)
@@ -120,21 +120,18 @@ def show(bp, root, home, src_dir):
 
 
 def check(bp, root, home, src_dir):
-    """-> list of why (English) the blueprint cannot be built here now; empty when it can. Calls only 'kernel ls'."""
+    """-> list of why (English) the blueprint cannot be built here now; empty when it can. Calls only 'kernel ls'.
+    What needs no look at the disk (refs, one src() name with two contents) is checked by aos_blueprint.load()."""
     if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
         return [f'AOS_HOME ({home}) has no bin/aos: not an install']
     out = []
     _, why = kernel_ls(home, root)
     if why:
         out.append(f'the root kernel does not answer; start it with aos-boot {root} ({why})')
-    out += check_refs(bp)
     srcs = srcs_of(bp)
     dir_why = _check_src_dir(src_dir, home) if srcs else []
     out += dir_why
     for s in srcs:
-        twins = [p.target for _, p in walk(bp.procs) if isinstance(p.target, Src) and p.target.name == s.name]
-        if any(t != s for t in twins):
-            out.append(f'src({s.name!r}) is written twice with different contents; give each its own name')
         out += bsrc.check(s, home)
         if not dir_why and os.path.lexists(bsrc.dest_of(s, src_dir)) and not os.path.isdir(bsrc.dest_of(s, src_dir)):
             out.append(f'src({s.name!r}): {bsrc.dest_of(s, src_dir)} is there and is not a folder')
@@ -205,7 +202,7 @@ def _level(procs, proc_ids, root, home, src_dir, say, started):
         x, entry = root_of(root, proc_ids + (proc_id,)), listed.get(proc_id)
         words = exec_words(k, proc_id, p, root, home, src_dir, False)
         shown = line(exec_words(k, proc_id, p, root, home, src_dir, True))
-        new = entry is None
+        new, other = entry is None, False
         if new:
             if os.path.lexists(x):
                 raise Stop(f'stopped at {x}: the kernel does not list {proc_id}, but its folder is there; '
@@ -220,26 +217,38 @@ def _level(procs, proc_ids, root, home, src_dir, say, started):
                        f'If it should run, start it: aos req {k} kernel start {proc_id}')
         else:
             say(f'there {shown}')
-            for d in _differs(entry, p, home, src_dir):
+            diffs, other = _differs(entry, p, home, src_dir)
+            for d in diffs:
                 say(f'differs {x}: {d}')
-        _ext(p, x, new, home, say)
+        if other and (p.ext_add or p.ext_rm):
+            say(f'differs {x}: it is not the proc the blueprint describes; its ext calls are not sent')
+        elif not other:
+            _ext(p, x, new, home, say)
         if p.procs:
             _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started)
 
 
 def _differs(entry, p, home, src_dir):
+    """-> (what the proc already there differs in, other): other is True when it is not the proc the blueprint
+    describes (added with kernel add, or started from another target), so no ext call is sent to it."""
     out = []
     if entry.get('kind') == 'add':
-        return ['it was added with kernel add; the blueprint starts it with kernel exec']
+        return ['it was added with kernel add; the blueprint starts it with kernel exec'], True
     want = target_of(p, home, src_dir)
-    if os.path.normpath(entry.get('target', '')) != os.path.normpath(want):
+    other = os.path.normpath(entry.get('target') or '') != os.path.normpath(want)
+    if other:
         out.append(f"target is {entry.get('target')}, the blueprint says {want}")
-    if entry.get('cwd') != p.cwd:
+    if _norm(entry.get('cwd')) != _norm(p.cwd):
         out.append(f"cwd is {entry.get('cwd')}, the blueprint says {p.cwd}")
     names = sorted(list(p.env) + list(p.env_set))
     if sorted(entry.get('env', [])) != names:
         out.append(f"env names are {sorted(entry.get('env', []))}, the blueprint says {names}")
-    return out
+    return out, other
+
+
+def _norm(path):
+    """A cwd as compared: '/a/b/' is '/a/b'; none stays None."""
+    return os.path.normpath(path) if path else None
 
 
 def _ext(p, x, new, home, say):

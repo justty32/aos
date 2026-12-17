@@ -34,6 +34,7 @@
 
 - 窗口提的四列名字你 12-17 說「1.可以。」：函式 `blueprint()`、出廠三份藍圖放 `proto9/blueprints/examples/`、模組 `aos_blueprint.py`、lib 裡分的 `aos_blueprint_run.py`／`_src.py`／`_read.py`。
 - 我先假定的六件還在 07，你沒意見就照那樣。
+- **12-17 後來搬了**（使用者：「~/repo/aos/proto9/blueprints底下的實作，應該是放在tool/blueprint，而proto9/blueprints/example才是他應該有的內容。」）：lib 與入口現在在 `proto9/tool/blueprint/`，`proto9/blueprints/` 只放藍圖，出廠三份在 `proto9/blueprints/example/`（單數）。這夾其他檔寫的舊位置是搬之前的樣子。
 
 ## 各檔
 

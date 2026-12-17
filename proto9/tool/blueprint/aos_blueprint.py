@@ -6,7 +6,8 @@ A blueprint is a Python file that imports this module and calls blueprint() exac
     blueprint({'work': proc('$AOS_HOME/src/kernel', procs={'main': proc('$AOS_HOME/src/eca-claude', cwd='/abs/dir')})})
 
 Paths are absolute, or start with '$AOS_HOME/' (replaced with the value of AOS_HOME when the lib uses them); no other
-'$' word is replaced. Declaration errors raise BlueprintError at the call that is wrong. Importing this module does
+'$' word is replaced. Declaration errors raise BlueprintError at the call that is wrong; what only the whole tree
+shows (a ref() to a proc not started before, one src() name with two contents) is found by load(). Importing this module does
 nothing; calling blueprint() records the tree so that load() can return it.
 """
 import os
@@ -162,6 +163,7 @@ def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, p
         _path(call, 'cwd', cwd)
         if cwd.startswith('$'):
             _fail(call, f'cwd {cwd!r}: a cwd inside the install is not allowed; write an absolute path')
+        cwd = os.path.normpath(cwd)     # '/a/b/' and '/a/b' are one folder: build compares it with what the kernel lists
     env = _names(call, 'env', env, ENV_RE)
     env_set = dict(env_set or {})
     for k, v in env_set.items():
@@ -208,8 +210,9 @@ def walk(procs, proc_ids=()):
 
 
 def load(path):
-    """Run the blueprint file at path. -> (Blueprint, '') or (None, why in English): never raises for a mistake in
-    the file (BlueprintError, a wrong keyword or name, unreadable, blueprint() not called exactly once)."""
+    """Run the blueprint file at path. -> (Blueprint, '') or (None, why in English; one line a problem): never raises
+    for a mistake in the file (BlueprintError, a wrong keyword or name, unreadable, blueprint() not called exactly once,
+    a ref() that names no proc started before, one src() name written with two contents)."""
     del _recorded[:]
     try:
         runpy.run_path(os.path.abspath(path), run_name='__blueprint__')
@@ -226,6 +229,9 @@ def load(path):
         return None, f'{path}: {where}{type(e).__name__}: {e}'
     if len(_recorded) != 1:
         return None, f'{path}: calls blueprint() {len(_recorded)} times; call it exactly once'
+    problems = check_refs(_recorded[0]) + check_srcs(_recorded[0])
+    if problems:
+        return None, '\n'.join(f'{path}: {why}' for why in problems)
     return _recorded[0], ''
 
 
@@ -243,6 +249,16 @@ def check_refs(bp):
                 else:
                     out.append(f"{where}: env_set[{k!r}] = ref({'/'.join(v.proc_ids)!r}) names no proc of this blueprint")
         seen.add(proc_ids)
+    return out
+
+
+def check_srcs(bp):
+    """-> list of why (English) for a src() name written more than once with different contents."""
+    first, out = {}, []
+    for _, p in walk(bp.procs):
+        if isinstance(p.target, Src) and first.setdefault(p.target.name, p.target) != p.target:
+            why = f'src({p.target.name!r}) is written twice with different contents; give each its own name'
+            out += [why] if why not in out else []
     return out
 
 

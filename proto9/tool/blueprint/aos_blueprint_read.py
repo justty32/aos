@@ -1,14 +1,14 @@
 """aos_blueprint_read: reads a running tree back into the text of a blueprint that builds the same shape.
 
 What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names) and the instance's meta.json of each level
-(ext-added, ext-deleted). Targets inside the install are written as '$AOS_HOME/...'. It does not read what changed
+(ext-added, ext-deleted; only the levels carried now, down to X/eca/claude). Targets inside the install are written as '$AOS_HOME/...'. It does not read what changed
 after start (llm line, tools, goals, timers), env values (only names: the shell gives them at build), or procs added
 with 'kernel add'. A level it cannot read (a stopped kernel) becomes a comment in the text. Reads only; sends only
 'kernel ls -j'.
 """
 import os
 
-from aos_blueprint import ROOT_LEVEL, unexpand
+from aos_blueprint import LEVEL_RE, ROOT_LEVEL, unexpand
 from aos_blueprint_run import kernel_ls, read_meta
 
 INDENT = '    '
@@ -68,15 +68,28 @@ def _kwargs(entry, x):
 
 
 def _ext(x):
-    """-> (level -> names added after start, level -> names removed), from X/meta.json and X/<domain>/meta.json."""
+    """-> (level -> names added after start, level -> names removed), from X/meta.json and the meta.json of each
+    level under it that is carried now (X/eca/meta.json, X/eca/claude/meta.json, ...), parents first."""
     add, rm = {}, {}
-    top = read_meta(x, ROOT_LEVEL) or {}
-    levels = [ROOT_LEVEL] + [d for d in top.get('ext', []) + top.get('ext-deleted', []) if isinstance(d, str)]
-    for level in dict.fromkeys(levels):
-        meta = top if level == ROOT_LEVEL else (read_meta(x, level) or {})
+    for level, meta in _levels(x):
         if meta.get('ext-added'):
             add[level] = [n for n in meta['ext-added'] if n in meta.get('ext', [])]
         if meta.get('ext-deleted'):     # only what the source gave: one added and then removed again is nothing
             rm[level] = [n for n in meta['ext-deleted'] if n in meta.get('ext-original', []) and n not in meta.get('ext', [])]
     return {k: v for k, v in add.items() if v}, {k: v for k, v in rm.items() if v}
 
+
+def _levels(x):
+    """-> [(level, its meta.json)] of X's own level and every level under it that is there now: a name its parent's
+    "ext" lists now and that keeps a meta.json of its own. A level taken away (eca after 'ext rm eca') leaves its
+    meta.json on disk; it is not read, or the blueprint would send ext calls to a level that is not there."""
+    out, todo = [], [ROOT_LEVEL]
+    while todo:
+        level = todo.pop(0)
+        meta = read_meta(x, level)
+        if meta is None:
+            continue
+        out.append((level, meta))
+        ext = meta.get('ext') if isinstance(meta.get('ext'), list) else []
+        todo += [n if level == ROOT_LEVEL else f'{level}/{n}' for n in ext if isinstance(n, str) and LEVEL_RE.match(n)]
+    return out
