@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# aos-blueprint: shows, builds, or reads back a tree of procs written as a blueprint (a Python file); not installed.
+"""usage: aos-blueprint show  <blueprint.py> <root> [--src <folder>]
+       aos-blueprint build <blueprint.py> <root> [--src <folder>]
+       aos-blueprint read  <root>
+  show   print the source folders it would write and the aos calls it would send, in order; looks at nothing
+  build  check everything first (root kernel answers, targets, cwds, env names, --src): any problem, no call at all;
+         then write the missing source folders and start the missing procs, level by level. A proc already
+         running is skipped (only an ext_add it never had is sent); a stopped or sleeping one stops the build;
+         nothing there is changed or removed, so build can run again. Each line is show's line after: done | there (nothing needed) | differs (reported)
+  read   print a blueprint of the running tree under <root> (stdout)
+  <root>      the root of a running top kernel (aos-boot <root>)
+  --src       where the blueprint's own source folders (src()) are written: <folder>/<name>; no default
+  env         AOS_HOME (required): every call is $AOS_HOME/bin/aos; the env names a blueprint lists come from here
+  exit        0 done | 1 build stopped part way, or read could not read a level | 2 bad use, bad blueprint, check failed"""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aos_blueprint  # noqa: E402
+import aos_blueprint_read  # noqa: E402
+import aos_blueprint_run  # noqa: E402
+import aos_blueprint_src  # noqa: E402
+
+PROG = 'aos-blueprint'
+OK, STOPPED, BAD = 0, 1, 2
+
+
+def err(s):
+    print(f'{PROG}: {s}', file=sys.stderr, flush=True)
+
+
+def say(s):
+    print(s, flush=True)
+
+
+def parse(argv):
+    """-> (action, blueprint path or None, root, --src or None) or raises ValueError(why)."""
+    if not argv or argv[0] not in ('show', 'build', 'read'):
+        raise ValueError('the first word is show, build or read')
+    action, rest, src_dir = argv[0], argv[1:], None
+    if '--src' in rest:
+        i = rest.index('--src')
+        if action == 'read' or i + 1 >= len(rest):
+            raise ValueError('--src takes a folder, and only with show or build')
+        src_dir = os.path.abspath(rest[i + 1])
+        rest = rest[:i] + rest[i + 2:]
+    want = 1 if action == 'read' else 2
+    if len(rest) != want or any(not w or w.startswith('-') for w in rest):
+        raise ValueError(f'{action} takes {"<root>" if want == 1 else "<blueprint.py> <root>"}')
+    path = None if action == 'read' else rest[0]
+    return action, path, os.path.abspath(rest[-1]), src_dir
+
+
+def main(argv):
+    if argv[:1] in (['-h'], ['--help'], ['help']):
+        print(__doc__)
+        return OK
+    try:
+        action, path, root, src_dir = parse(argv)
+    except ValueError as e:
+        err(f'{e}  (aos-blueprint --help)')
+        return BAD
+    home = os.environ.get('AOS_HOME', '')
+    if not home or not os.path.isabs(home):
+        err('AOS_HOME is not set to an absolute path (export AOS_HOME=<the install>)')
+        return BAD
+    home = os.path.normpath(home)
+    if action == 'read':
+        lines, missing = aos_blueprint_read.read(root, home)
+        for s in lines:
+            say(s)
+        for why in missing:
+            err(f'not read: {why}')
+        return STOPPED if missing else OK
+    bp, why = aos_blueprint.load(path)
+    if why:
+        err(why)
+        return BAD
+    if action == 'show':
+        if any(isinstance(p.target, aos_blueprint.Src) for _, p in aos_blueprint.walk(bp.procs)) and not src_dir:
+            err('the blueprint makes source folders of its own (src()); give the folder for them: --src <folder>')
+            return BAD
+        for s in aos_blueprint_run.show(bp, root, home, src_dir):
+            say(s)
+        return OK
+    problems = aos_blueprint_run.check(bp, root, home, src_dir)
+    for why in problems:
+        err(why)
+    if problems:
+        err(f'{len(problems)} problem(s); nothing was done')
+        return BAD
+    try:
+        started = aos_blueprint_run.build(bp, root, home, src_dir, say)
+    except aos_blueprint_run.Stop as e:
+        err(str(e))
+        return STOPPED
+    except (OSError, aos_blueprint_src.SrcError) as e:
+        err(f'stopped while writing a source folder: {e}')
+        return STOPPED
+    for s in aos_blueprint_run.eca_notes(started):
+        say(s)
+    return OK
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

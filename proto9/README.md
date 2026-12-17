@@ -14,6 +14,7 @@ proto9＝照 `spec/` 規範做的 aos 第九版：規範、照規範的原型與
 | [example/](example/) | 不出廠的範例原始碼夾（alice、wca、agy、fsm）與範例工具（`tool/`，安裝成 `tool/demo`） |
 | [experiments/maigpt-1209/](experiments/maigpt-1209/README.md) | webchat proc 的頁面那半：MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）與測它的假聊天網頁（webchat proc 本身在 `lib/webchat`，wca 在 `lib/agent/wca`） |
 | [install/](install/README.md) | 安裝程式：把 `lib/`、`src/`、工具包照 `spec/base/home/` 抄成一棵 `$AOS_HOME` |
+| [blueprints/](blueprints/README.md) | 藍圖：把一棵樹寫成一支 Python 短腳本，`aos-blueprint` 看（show）、建（build，只補缺的）、讀回（read）；出廠三份在 `examples/`；不裝 |
 | [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好 |
 | [早期原稿與原話](../thinking/quotes/user-advice/README.md) | 原 `proto9/user-advice/`，12-16 併入 quotes；保留親筆草稿與口述選錄，完整原檔在 git 歷史 |
 
