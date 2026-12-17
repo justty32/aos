@@ -189,11 +189,12 @@ def build(bp, root, home, src_dir, say):
         for d in diff:
             say(f'  {d}')
     started = []
-    _level(bp.procs, (), root, home, src_dir, say, started)
+    _level(bp.procs, (), root, home, src_dir, say, started, [])
     return started
 
 
-def _level(procs, proc_ids, root, home, src_dir, say, started):
+def _level(procs, proc_ids, root, home, src_dir, say, started, left):
+    """left: the proc ids of procs already there that are not the blueprint's; nothing under them is built."""
     k = root_of(root, proc_ids)
     listed, why = kernel_ls(home, k)
     if why:
@@ -207,6 +208,7 @@ def _level(procs, proc_ids, root, home, src_dir, say, started):
             if os.path.lexists(x):
                 raise Stop(f'stopped at {x}: the kernel does not list {proc_id}, but its folder is there; '
                            'it was left by an earlier run: look at it, move it away yourself, and run build again')
+            _refs_built(p, x, left)
             rc, out = aos(home, words)
             if rc != 0:
                 raise Stop(f'stopped at {x}: kernel exec failed (exit {rc}): {out}')
@@ -220,17 +222,31 @@ def _level(procs, proc_ids, root, home, src_dir, say, started):
             diffs, other = _differs(entry, p, home, src_dir)
             for d in diffs:
                 say(f'differs {x}: {d}')
-        if other and (p.ext_add or p.ext_rm):
-            say(f'differs {x}: it is not the proc the blueprint describes; its ext calls are not sent')
-        elif not other:
-            _ext(p, x, new, home, say)
+        if other:       # someone else's (a kernel add points into another tree): no ext call, nothing started under it
+            if p.ext_add or p.ext_rm:
+                say(f'differs {x}: it is not the proc the blueprint describes; its ext calls are not sent')
+            if p.procs:
+                say(f'differs {x}: it is not the proc the blueprint describes; the {len(list(walk(p.procs)))} proc(s) '
+                    'the blueprint puts under it are not built')
+                left.append(proc_ids + (proc_id,))
+            continue
+        _ext(p, x, new, home, say)
         if p.procs:
-            _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started)
+            _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started, left)
+
+
+def _refs_built(p, x, left):
+    """Raises Stop when a proc about to be started refs a proc that was not built (it is under one in left)."""
+    for k, v in p.env_set.items():
+        if isinstance(v, Ref) and any(v.proc_ids[:len(ids)] == ids and len(v.proc_ids) > len(ids) for ids in left):
+            raise Stop(f"stopped at {x}: env_set[{k!r}] = ref({'/'.join(v.proc_ids)!r}) is under a proc that is not the "
+                       f"blueprint's, so it was not built; {x} was not started")
 
 
 def _differs(entry, p, home, src_dir):
     """-> (what the proc already there differs in, other): other is True when it is not the proc the blueprint
-    describes (added with kernel add, or started from another target), so no ext call is sent to it."""
+    describes (added with kernel add, or started from another target): no ext call is sent to it and nothing
+    the blueprint puts under it is built."""
     out = []
     if entry.get('kind') == 'add':
         return ['it was added with kernel add; the blueprint starts it with kernel exec'], True

@@ -7,6 +7,8 @@
   build  check everything first (root kernel answers, targets, cwds, env names, --src): any problem, no call at all;
          then write the missing source folders and start the missing procs, level by level. A proc already
          running is skipped (only an ext_add it never had is sent); a stopped or sleeping one stops the build;
+         one there under the same id that is not the blueprint's (added with kernel add, or another target) is
+         reported: no ext call is sent to it and nothing under it is built;
          nothing there is changed or removed, so build can run again. Each line is show's line after: done | there (nothing needed) | differs (reported)
   read   print a blueprint of the running tree under <root> (stdout)
   <root>      the root of a running top kernel (aos-boot <root>)
