@@ -13,7 +13,7 @@
 | [chores-1217](chores-1217/README.md) | 讓樹自己跑日常雜事：規劃定案並施工——wf/tools 五支（hand-in、tree-check、repo-check、push-main、scratch-sweep）加 aos-clean，在暫存樹與假遠端驗過；活樹的 chores agent 與鐘待窗口上 |
 | [short-addr-1217](short-addr-1217/README.md) | 通知裡長路徑的簡化：印的時候換成掛載路徑（AOS_MNT_NORMAL、aos-boot --mnt），mail send --to 收到掛載路徑先換回真的，跟 exec-real 共用 aos_mnt.py；已裁（照推薦）、待施工，排在 exec-real 之後 |
 | [template-portable-1217](template-portable-1217/README.md) | 快速建樹的藍圖（blueprint）與 portable、updatable：全部已裁；程式在 proto9/tool/blueprint/（aos-blueprint、aos_blueprint*.py），藍圖範例在 proto9/blueprints/example/ |
-| [cost-llm-1217](cost-llm-1217/README.md) | 特殊成本、不同 llm 與 preset：全裁；llm-proxy 節點擋下或轉送到 localhost:4000，proxy 沒開時可幫忙開、關與重起歸使用者；換節點 12-17 做完，舊節點已刪；帶 llm 待補 as-llm 與程式 |
+| [cost-llm-1217](cost-llm-1217/README.md) | llm-proxy 節點擋下或轉送 localhost:4000（13）；它的 agent 是流水線上可偷懶的員工，不照顆叫、積壓或出狀況才通知；按鈕、機器、通知規劃好，十二題待裁（18） |
 | [unmount-1217](unmount-1217/README.md) | aos-unmount 八題已裁（獨立指令、busy 退 1 加 --lazy、沒掛退 0、空夾留著、shutdown 不卸、mntinfo.py、規範不補），補施工步驟 |
 | [link-sandbox-1217](link-sandbox-1217/README.md) | 兩樹相連、沙盒、WSL↔Windows：全部已裁；港口第一版施工了（規範 spec/other/peer、程式 tool/peer，暫存樹驗過）；開 aos-hub、定時 push、上活樹要他一句 |
 | [exec-real-1217](exec-real-1217/README.md) | aos exec 認 @real：掛載路徑先換成真路徑，mail send --to 與 kernel add 也換；規範新檔 base/cmd/real.md、替身夾、real_of；已裁（照推薦）、待施工，轉正第 12 批後先做 |
