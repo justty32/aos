@@ -1,4 +1,4 @@
--- aos.lua: write an aos folder as a Lua table and build it for real (aos.dir, file, exec, cmd, link, copy, meta, tool, agent with tracks; build, show, json); pure Lua, runs on lua 5.1, 5.4, 5.5 and luajit.
+-- aos.lua: write an aos folder as a Lua table and build it for real (aos.dir, file, exec, cmd, link, copy, meta, tool, agent; build, show, json); pure Lua, runs on lua 5.1, 5.4, 5.5 and luajit.
 --
 --   local aos = require "aos"
 --   aos.build(aos.dir{ ["hello.txt"] = "hi\n", bin = { run = aos.cmd "echo hi" } }, "out")
@@ -295,7 +295,7 @@ function M.meta(t)
   return setmetatable({ text = text .. "\n" }, META)
 end
 
--- the .exec slot (a tool's .exec, a track's .exec, a track's when program): a node, or a string = script text with #!
+-- the .exec slot (a tool's .exec, a hook): a node, or a string = script text with #!
 local function prog(v, who)
   if type(v) == "string" then
     if v:sub(1, 2) ~= "#!" then
@@ -333,7 +333,7 @@ end
 
 -- ---------- agent source folders ----------
 
--- aos.runtime{ runtime = ... }: the folder of the agent program (agent-src, fake-llm, tracks-llm...): runtime if given
+-- aos.runtime{ runtime = ... }: the folder of the agent program (agent-src, fake-llm...): runtime if given
 -- (absolute), else $AOS_HOME/lib/agent-1207; else an error
 function M.runtime(t)
   local r = t and t.runtime
@@ -385,48 +385,27 @@ end
 
 local function basename(p) return (p:gsub("/+$", ""):match("([^/]+)$")) end
 
--- aos.agent{ name, system, llm, tools, hooks, llm_timeout, domains, ext, pick, runtime }: an agent source folder
--- (agent-src rules 4, 7). Returns a folder node; a:add(...) adds more, a:track{...} adds a track.
+-- aos.agent{ name, system, llm, tools, hooks, llm_timeout, domains, ext, runtime }: an agent source folder
+-- (agent-src rules 4, 7). Returns a folder node; a:add(...) adds more.
 function M.agent(t)
   if type(t) ~= "table" or kind(t) then fail("aos.agent needs a table") end
-  onekeys(t, set { "name", "system", "llm", "tools", "hooks", "llm_timeout", "domains", "ext", "pick", "runtime", "tracks_llm" }, "aos.agent")
+  onekeys(t, set { "name", "system", "llm", "tools", "hooks", "llm_timeout", "domains", "ext", "runtime" }, "aos.agent")
   local who = "aos.agent" .. (type(t.name) == "string" and (" " .. t.name) or "")
   if t.name ~= nil and type(t.name) ~= "string" then fail("aos.agent: name must be a string") end
   local rt = M.runtime(t)
   local d = newdir()
-  d.agent = { who = who, runtime = rt, tracks = {} }
+  d.agent = { who = who, runtime = rt }
   d.e[".exec"] = M.link(rt .. "/agent-src")
   put(d, nil, M.meta { ext = strlist(t.domains or { "agent" }, who .. ": domains") }, who)
   local ag = newdir()
   d.e.agent = ag
-  if t.ext ~= nil then
-    d.agent.ext = strlist(t.ext, who .. ": ext")
-    for _, e in ipairs(d.agent.ext) do
-      if e == "tracks" then fail(who .. ": ext: do not list tracks (the agent does not know it and warns; tracks-llm in agent/llm is what makes it)") end
-    end
-  end
-  if t.tracks_llm ~= nil then
-    local o = t.tracks_llm
-    if type(o) ~= "table" or kind(o) then fail(who .. ": tracks_llm must be { seed = N, when_timeout = S, run_timeout = S }") end
-    onekeys(o, set { "seed", "when_timeout", "run_timeout" }, who .. ": tracks_llm")
-    local w = {}
-    if o.seed ~= nil then
-      if type(o.seed) ~= "number" or o.seed % 1 ~= 0 or o.seed < 0 or o.seed > 2 ^ 53 then fail(who .. ": tracks_llm.seed must be a whole number 0..2^53") end
-      w[#w + 1] = "--seed " .. numtext(o.seed, who)
-    end
-    if o.when_timeout ~= nil then w[#w + 1] = "--when-timeout " .. posnum(o.when_timeout, who .. ": tracks_llm.when_timeout") end
-    if o.run_timeout ~= nil then w[#w + 1] = "--run-timeout " .. posnum(o.run_timeout, who .. ": tracks_llm.run_timeout") end
-    d.agent.tlopts = table.concat(w, " ")
-  end
+  if t.ext ~= nil then d.agent.ext = strlist(t.ext, who .. ": ext") end
   if t.system ~= nil then
     if type(t.system) ~= "string" then fail(who .. ": system must be a string") end
     ag.e["system.md"] = mkfile(t.system, "0644")
   end
   if t.llm ~= nil then d.agent.llm = oneline(t.llm, who .. ": llm") end
   if t.llm_timeout ~= nil then ag.e["llm-timeout"] = mkfile(posnum(t.llm_timeout, who .. ": llm_timeout") .. "\n", "0644") end
-  local pick = t.pick or "priority"
-  if pick ~= "priority" and pick ~= "random" then fail(who .. ": pick must be \"priority\" or \"random\", not " .. tostring(pick)) end
-  d.agent.pick = pick
   if t.tools ~= nil then
     if type(t.tools) ~= "table" or kind(t.tools) then fail(who .. ": tools must be a table") end
     local td = newdir()
@@ -475,87 +454,18 @@ function M.agent(t)
   return d
 end
 
-local TRACK_KEYS = set { "name", "weight", "when", "when_exec", "step", "run", "llm", "extra" }
-
--- a:track{ name, weight, when | when_exec, step, run | llm, extra }: agent/tracks/<name>/ (the picker tracks-llm reads it)
-function DIR:track(t)
-  if not self.agent then fail("track: only an aos.agent folder has tracks") end
-  if type(t) ~= "table" or kind(t) then fail("track needs a table") end
-  onekeys(t, TRACK_KEYS, "track")
-  chkname(t.name, "track")
-  local who = "track " .. t.name
-  if self.agent.tracks[t.name] then fail(who .. ": a track of that name is already there") end
-  local td = newdir()
-  td.e.weight = mkfile(posnum(t.weight, who .. ": weight", true) .. "\n", "0644")
-  if t.when ~= nil and t.when_exec ~= nil then fail(who .. ": give when (a pattern) or when_exec (a program), not both") end
-  if t.when ~= nil then
-    if type(t.when) ~= "string" then fail(who .. ": when is a pattern string; a program goes in when_exec") end
-    td.e.when = mkfile(oneline(t.when, who .. ": when") .. "\n", "0644")
-  end
-  if t.when_exec ~= nil then td.e.when = prog(t.when_exec, who .. ": when_exec") end
-  if t.step ~= nil then
-    if t.step ~= "first" and t.step ~= "any" then fail(who .. ": step must be \"first\" or \"any\", not " .. tostring(t.step)) end
-    td.e["when-step"] = mkfile(t.step .. "\n", "0644")
-  end
-  if (t.run == nil) == (t.llm == nil) then fail(who .. ": give exactly one of run (a program) and llm (one line)") end
-  if t.run ~= nil then td.e[".exec"] = prog(t.run, who .. ": run") end
-  if t.llm ~= nil then td.e.llm = mkfile(oneline(t.llm, who .. ": llm") .. "\n", "0644") end
-  if t.extra ~= nil then
-    if type(t.extra) ~= "table" or kind(t.extra) then fail(who .. ": extra must be { name = one line }") end
-    local keys = {}
-    for k in pairs(t.extra) do
-      if type(k) ~= "string" then fail(who .. ": extra: a key must be a name") end
-      keys[#keys + 1] = k
-    end
-    table.sort(keys)
-    for _, k in ipairs(keys) do
-      chkname(k, who .. ": extra")
-      if td.e[k] ~= nil then fail(who .. ": extra: " .. k .. " is already there") end
-      local v = t.extra[k]
-      if type(v) == "number" then v = numtext(v, who .. ": extra " .. k) end
-      td.e[k] = mkfile(oneline(v, who .. ": extra " .. k) .. "\n", "0644")
-    end
-  end
-  self:add("agent/tracks/" .. t.name, td)
-  self.agent.tracks[t.name] = true
-  return self
-end
-
--- the agent's files that depend on everything added: agent/llm, agent/tracks-llm, agent/tracks/pick and
--- agent/meta.json (with tracks the ext list gets llm-self: tracks-llm finds the running agent by AOS_AGENT_SELF). Returns a view (the nodes on
+-- the agent's files that depend on everything added: agent/llm and agent/meta.json. Returns a view (the nodes on
 -- the way copied), so the agent node itself does not change.
 local function finish_agent(d)
   local A = d.agent
   local ag = d.e.agent
   if kind(ag) ~= "dir" then fail(A.who .. ": agent/ is not a folder") end
-  local hastracks = next(A.tracks) ~= nil
   local v = newdir(); for k, c in pairs(d.e) do v.e[k] = c end
   local va = newdir(); for k, c in pairs(ag.e) do va.e[k] = c end
   v.e.agent = va
-  local line
-  if hastracks then
-    if A.llm then
-      fail(A.who .. ": llm = ... and tracks together: agent/llm is the track picker; put the model in a track, " ..
-        "a:track{ name = \"llm\", weight = 1, llm = \"...\" }")
-    end
-    line = "tracks-llm" .. ((A.tlopts and A.tlopts ~= "") and (" " .. A.tlopts) or "")
-    put(va, "tracks-llm", M.link(A.runtime .. "/tracks-llm"), A.who .. ": agent")
-    local tr = va.e.tracks
-    local vt = newdir(); for k, c in pairs(tr.e) do vt.e[k] = c end
-    va.e.tracks = vt
-    put(vt, "pick", mkfile(A.pick .. "\n", "0644"), A.who .. ": agent/tracks")
-  else
-    if not A.llm then fail(A.who .. ": llm is missing (one line: the llm program and its arguments)") end
-    if A.tlopts then fail(A.who .. ": tracks_llm given but no track (a:track{...})") end
-    line = A.llm
-  end
+  if not A.llm then fail(A.who .. ": llm is missing (one line: the llm program and its arguments)") end
+  local line = A.llm
   local ext = A.ext
-  if hastracks then
-    ext = M.array {}
-    local has = false
-    for i, e in ipairs(A.ext or {}) do ext[i] = e; if e == "llm-self" then has = true end end
-    if not has then ext[#ext + 1] = "llm-self" end
-  end
   if ext then put(va, nil, M.meta { ext = ext }, A.who .. ": agent") end
   put(va, "llm", mkfile(line .. "\n", "0644"), A.who .. ": agent")
   return v

@@ -1,3 +1,0 @@
-#!/bin/sh
-# notool: executable but not a tool -- `notool tooldef` prints no JSON, so tools add must refuse it.
-echo "I am not a tool"

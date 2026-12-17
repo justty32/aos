@@ -5,7 +5,7 @@ import json, re
 
 import aoslib as L
 from maildoor import deliver
-from mailput import old_line, root_why
+from mailput import root_why
 from mailspool import (MAIL_MAX, STATUSES, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
                        topic_why)
 
@@ -64,7 +64,7 @@ class MailMixin:
         if sub == 'put':      # "put" in aos-spec/agent/mail: called by send; takes it in at once (a running agent)
             if rest:
                 raise L.UsageError('usage: agent mail put   (the letter, a JSON object, on stdin)')
-            raw = stdin.read(MAIL_MAX + 1)      # ours: at most 1 MiB here too (R/agent/.sock: the old way)
+            raw = stdin.read(MAIL_MAX + 1)      # ours: at most 1 MiB here too (R/agent/.sock: the way mail-exec takes)
             if len(raw) > MAIL_MAX:
                 for _ in range(256):      # read on a little (16 MiB at most), so the sender is not cut off before it hears why
                     if not stdin.read(1 << 16):
@@ -278,23 +278,20 @@ class MailMixin:
         if why:
             return self.mail_reply(out, 1, f'mail send: {why}; nothing sent')
         r, to = deliver(to, data), shown(to)      # to: as it is printed and logged from here on (one line, cut)
-        old = [old_line(root_why(letter['to'])[0] or to)] if r.old else []
-        if r.old:      # "What stays out of the log" in aos-spec/proc/log: no title, no text
-            L.logline('mail', f'letter {n} to {to}: used the old delivery way (no mail door)')
         if r.rc != 0:
             rc = r.rc if r.rc not in (3, 4) else 1
             if r.kind == 'unsure':      # it may be in: not "not sent" (sent again it may come twice)
                 L.logline('mail', f'letter {n} to {to}: not sure it was taken (exit {r.rc})')
-                return self.mail_reply(out, rc, '\n'.join([f'mail send: {r.text} Nothing kept here.'] + old))
+                return self.mail_reply(out, rc, '\n'.join([f'mail send: {r.text} Nothing kept here.']))
             L.logline('mail', f'letter {n} to {to} was not taken (exit {r.rc})')
             if r.kind == 'said':
                 return self.mail_reply(out, rc, '\n'.join([f'mail send: {to} did not take the letter (its put exited '
                                                            f'{r.rc}); not sent, nothing kept here (send it again if you '
-                                                           f'want):', r.text] + old))
+                                                           f'want):', r.text]))
             return self.mail_reply(out, rc, '\n'.join([f'mail send: not sent, nothing kept here: '
-                                                       f'{r.text.removeprefix(L.ERR)}'] + old))
+                                                       f'{r.text.removeprefix(L.ERR)}']))
         if a.keep:
             with self.cv:
                 self.mail['box'].append({'n': n, 'dir': 'out', 'seen': False, 'letter': letter})
-        out.write(''.join(f'{l}\n' for l in old + [r.text] if l) + f'{n}\n')
+        out.write(''.join(f'{l}\n' for l in [r.text] if l) + f'{n}\n')
         return 0
