@@ -12,39 +12,31 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-17 16:30（公司）——`alt` 第五次 compact 前交接
+## 2026-12-17 17:00（公司）——`alt` 收工交接（push 前）
 
-寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。只調度、跟他交流；事情、小毛病、施工、規劃都可以派 agent（「小毛病都可以派出去做。施工這塊也可以派出去，都可以派。」「有要讓fable規劃的也可以」）。回覆繁中、白話、短。
+寫的人：公司的 `alt`。只調度、跟他交流；什麼都可以派 agent。回覆繁中、白話、短。他 17:20 下班，17:00 說「可以推了」。
 
-### session 內授權與規矩
+### 授權與規矩（本 session）
 
-- **push：他 17:20 下班，「五點十五要推」。** 本 session 有 17:08 一次性提醒（cron `baec460c`）：先提交跑完的交件，**推之前跟他確認一次**；aos-comp-wsl（`2b5119a`、`b80e0ee` 與 win-kernel 修改）寄信請 comp-wsl 自己推，也先問他。只有 `main`。
-- 審查：**argon 回來了**（auto compact 有掛），每份交件寄信給它審（`/home/guanyu/aos/run/root/kernel/procs/repo-aos/kernel/procs/argon`，標題「審 <commit>」，它回信到我信箱）。
-- 交件：`~/.aos/scratch/<名>.files`＋`.msg`，bash 陣列送 `commit-request`；**`--rm` 只能給一次、後面接全部路徑**（給多次只有最後一個生效，今天 `c0df6195e` 漏刪五檔、`1bf1cc7c2` 補）。`wf/progress.json` 不能當檔交，要 `progress_upsert` op（`{"op":"progress_upsert","key":…,"entry":{…}}`）。日索引 `day_upsert`。
-- 語言：agent 之間、agent 自己做事、**`wf/` 文件**都可以用英文；他在 user 看的、跟他說的仍是中文。規矩文字（common/user.md 語言列、rules-card 等）要改的表在 butler 15/17、attention 20/22，**還沒改，改前給他看**。
-- 不寫 `~/repo/llm_proxy`、`~/repo/aos-comp-wsl`（寄信給各自的 agent）；裝 home 先問他（他會開一個 aos 體系外的 Claude session 配合）；改 `~/.zshrc`、他的 PowerShell 設定與環境變數歸他。
+- 審查交 argon（寄信，標題「審 <commit>」）。交件 `--rm` 只給一次；`wf/progress.json` 用 `progress_upsert` op。
+- 他同意：執事、翻譯員、港口都用 `~/.claude-alt`（「執事和翻譯員以後都用claude-alt」「港口也改用claude-alt」）；`~/.zshrc` 可以改（「zshrc也可以改」）。
+- 他另開了一個 aos 體系外的 Claude session（名「AOS體系外身分」）幫忙裝活樹，用 SendMessage 聯繫；紀錄在 `~/.aos/scratch/live-1217.md`（每步與怎麼退）。
 
-### 今天下午到現在做完的（都審過）
+### 今天傍晚上了活樹的
 
-- 執事＋attention 計畫：五輪全裁、沒有待裁（翻譯員常駐 eca、sonnet、`translator`／`eca-translator`、auto compact 用預設；ask 先抄執事、代回後 listen 回 `proxied`）。最後 `4bc53a559`。
-- link-sandbox（港口）全裁：四小題照推薦，模型可一個指令延後或暫停整班船，名字 `hold`／`go`（他「等等，改hold/go」）。win-root 全答：他每天自己 PowerShell `aos-boot`、WSL `aos-boot`、下班 `aos-shutdown`，不常駐；Windows 三信箱與三 app 的登記刪；不做 comp-win 港口；PowerShell 的字他自己弄。最後 `6c4e85abe`。
-- **Windows 已動手做完**：三 app（Claude Desktop、Claude Code `.claude.json`、Codex `config.toml`）的 `aos` 登記拿掉（備份 `~/.aos/scratch/win-backup-1217/`）；`C:\Users\WG-Guanyu\aosmail\` 刪；comp-wsl 拿掉 `win-mail` 定時器；`C:\code\aos` 建好、權限收成只有他（另有帳號 WG-amy）；暫存根試開關正常。等他開 app 看有沒有報錯、他第一次開真的根。comp-wsl 在改 win-kernel（裝到 Windows 要他一句）。
-- 藍圖：程式搬 `proto9/tool/blueprint/`、範例 `proto9/blueprints/example/`，argon 必改修完（`314a5e4e9`、`ca92d7341`）。活樹 home 還沒裝 lib 修（721dd45ee），藍圖在活樹會偶爾撞。
-- `proto9/experiments` 刪光（maigpt 搬到 aos-comp-wsl `maigpt-page/`，`b80e0ee`；Tampermonkey 舊殼要他重貼）；程式碼慣例那條 experiments 規矩拿掉、archive 死連結清（「都清掉拿掉」）。`.work` 刪。
-- **llm-proxy 換節點做完**：舊節點刪（「舊節點直接刪掉」），新 `llm-proxy` 是 eca claude（cwd `~/repo/llm_proxy`），帳號 5 小時額度用完、**18:40 才會讀信**（信 82–85、89）。他的分工：「sol fsm的llm…丟給這個proxy節點，這個proxy節點將請求擋下，或翻譯成openai api格式交給localhost:4000…」「他其實也可以幫忙開litellm proxy」；關／重開跑著的 proxy 歸他。`start_litellm.sh` 不乾淨（會帶起它的殼的 AOS_* 變數、擋 rename），修它是新節點第一件事（那 repo 提交要他同意）。計畫 cost-llm 13（`e9bdeac49`）。proxy 他已重開。
-- 小毛病 `24a8e48b2`（41 檔；**install、agentext.py、agenthelp.py 三檔跟執事施工同檔，等那邊交件一起交**）；progress `50888afc6`（eca-sleep「不急著做」）。
+- `~/aos/home` 換成 `82e4a10f4`（備份 `~/.aos/scratch/home-backup-1217-1653`）。舊名路徑斷了：alt、comp-wsl、smr、smr_ht 的實例檔還指 `lib/agent-1207/*`、跑著的 aos-mcp 找 `lib/aos/aos`，**窗口在新 home 補了相容連結** `lib/agent-1207/{aos-mcp,eca-a2a-hook,eca-guard-hook,eca-steps-hook,timerproc}`、`lib/aos/aos`。**明天**：改實例檔路徑後拿掉相容連結（重裝會把它們蓋掉，重裝後要再補或先改實例）。
+- user 節點：`ext add kernel`、`attention`；底下 butler（opus）、translator（sonnet），都帶 `CLAUDE_CONFIG_DIR=~/.claude-alt`；`hook new_mail mail_copy`；執事真模型驗收第 1 條過。`~/.zshrc` 的 `me()` 換成呼叫 `$AOS_HOME/bin/me`（備份 `zshrc-backup-1217-1653`）。**沒做**：寄一封真信從頭驗執事；個人 standard.json／limits.json。
+- 重啟過（kill＋start）：argon、chores、comp-wsl、sol、sol2、guanyu 底下 6 隻、webchats-maigpt；llm-proxy 等 18:40 額度。alt 與 repo-aos kernel、root 沒重啟（跑舊程式）。
+- 港口：`peer-manjaro`（root 底下，`~/.claude-alt`，peer-clock 每 30 分）；舊的改名 `peer-manjaro-old-1217` 停著留底，刪要他說。`aos-hub` 私人 repo 已開，第一封測試信（alt → 家機 repo-aos/main）在 hub 上。家機清單在 link-sandbox-1217/15-上線.md。
 
-### 還在跑的（compact 後收通知照做：提交→寄 argon 審→列給他）
+### 明天
 
-1. fable `a6d3d7102b1abe6ed` 港口施工（spec/other/peer、tool/peer，暫存樹＋本機 bare repo 當 aos-hub），交 `peer-build`。另順手改 link-sandbox 10 第 1 行。
-2. fable `a987846489134470f` 執事＋attention 施工（暫存樹，不碰活的 user），交 `butler-build`；含 argon 兩條小修（attention 19:62、butler 16:45,73）。交了之後把小毛病留下的三檔（`~/.aos/scratch/fixes-1217.shared.patch`／`fixes-1217/only/`）一起處理。
-3. fable `aee2fd2d03f087b5b` 規劃「llm-proxy 的 agent 像可偷懶的流水線員工」（看隊、停線、降併發、丟、挪前；鼓勵自己寫 hook 當機器；不逐件叫醒，但積壓太多或出狀況要通知），交 `cost-worker`，在 cost-llm-1217 加檔；完了把待裁列給他。
-4. argon 在審 `24a8e48b2`（小毛病）。
-
-### 換版（他配合時）
-
-累積：轉正、手冊、unmount、ext-register 第 1 批、lib 修、藍圖、小毛病。scratch 試裝、備份、裝；重起兩隻 alt（alt 自己最後）；關開 comp-wsl、ops、model-entry-se、control_sender 的 eca 畫面。家機換版前：pull、換 save.json、改 aos-private/argon、重開 eca、再掃。
+1. 重裝補 `e4efa81f2`（leave_set、下班前出港；執事照新原始碼夾重起、掛 leave-ask 的 timer），先改實例舊路徑。
+2. argon 在審：24a8e48b2、8cbdbda22+82e4a10f4、79566fe26+530eda091（+3116a931d）、65ca9fbef+e4efa81f2；收到照審查派修。
+3. comp-wsl 在做 Windows：先從 WSL 裝到 `C:\code\aos\home`（C:/code 當 ~/），再寫 Windows 上 git clone 後在 PowerShell 跑的 install。他要設 `AOS_HOME=C:\code\aos\home`、PATH 加 `...\home\bin`。舊 `C:\Users\WG-Guanyu\aos\` 刪要他說。
+4. llm-proxy 新節點 18:40 後讀信 82–85、89（修 start_litellm.sh 的乾淨環境；那 repo 提交要他同意）。
+5. 流水線員工（cost-llm 14–19）全裁；施工排在第二段之後，還沒派。
 
 ### 記著沒做的
 
-ext-register 第 0、2 批起（after-promote 第 6 條）；規範 timer/main-detail.md 補 cannot-be-called 一句；fake-llm --help traceback；tool/ 底下舊條號與超 4 KB 的 README；eca-sleep（不急）；llm limit 沒程式；webchat s1 forget；ns 擋路；chores 警報。
+ext-register 第 0、2 批起；規範 timer 補 cannot-be-called；fake-llm --help；tool/ 底下舊條號與大 README；eca-sleep（不急）；llm limit 沒程式；webchat s1 forget；ns 擋路；chores 警報。
