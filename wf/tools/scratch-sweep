@@ -2,7 +2,7 @@
 # scratch-sweep：列出 ~/aos/scratch 第一層 N 天沒動、沒被點名、沒有行程在用的項目，照大小排；--apply 才刪（照 thinking/2026-12/17/chores-1217/08）。
 """scratch-sweep [--days N] [--apply] [--mail-to ROOT] [--dir D] [--repo R]
 
-Kept (never listed): names mentioned in wf/HANDOFF.md, wf/progress.json or wf/ws/;
+Kept (never listed): names mentioned in wf/HANDOFF.md or wf/progress.json;
 items a process has as cwd or open file; the newest home-backup-*.
 Hand-in files (.files, .msg, .ops.json) are matched by their stem and go as a group.
 """
@@ -54,7 +54,7 @@ def measure(path, cutoff):
 
 
 def read_mentions(repo):
-    """點名的來源：HANDOFF、progress.json、wf/ws/ 底下所有檔的文字。回 (文字, 讀不到的清單)。"""
+    """點名的來源：HANDOFF、progress.json 的文字（wf/ws/ 12-17 整個刪了，不再讀）。回 (文字, 讀不到的清單)。"""
     texts, missing = [], []
 
     def read(path):
@@ -66,13 +66,6 @@ def read_mentions(repo):
 
     for rel in ("wf/HANDOFF.md", "wf/progress.json"):
         read(os.path.join(repo, rel))
-    ws = os.path.join(repo, "wf/ws")
-    if not os.path.isdir(ws):
-        missing.append(f"{ws}: not a folder")
-        return "\n".join(texts), missing
-    for root, _dirs, files in os.walk(ws, onerror=lambda e: missing.append(f"{e.filename}: {e.strerror}")):
-        for n in files:
-            read(os.path.join(root, n))
     return "\n".join(texts), missing
 
 

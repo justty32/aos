@@ -2,7 +2,7 @@
 
 ← [AGENTS.md](../../../AGENTS.md)｜[user.md](user.md)
 
-這張卡是 `AGENTS.md`、`user.md`、`aos-teams.md` 等原文的濃縮，**原文為準**；每條後面的連結是出處，改原文的人順手改卡（使用者 11-17）。派工時讀「知識庫入口＋本卡＋任務書」：入口是 `$AOS_HOME/knowledge/aos/_description.md`，跑在 proto9 活樹的 home 裡沒有 `knowledge/`，改讀 repo 的 `proto8/knowledge/aos/`；簡單工作與雜活可免讀（[aos-teams](../dispatch/aos-teams.md#誰做什麼)）。
+這張卡是 `AGENTS.md`、`user.md`、`aos-teams.md` 等原文的濃縮，**原文為準**；每條後面的連結是出處，改原文的人順手改卡（使用者 11-17）。派工時讀「知識庫入口＋本卡＋任務書」：入口是 `$AOS_HOME/knowledge/aos/_description.md`，跑在 proto9 的安裝（`~/aos/home`）裡沒有 `knowledge/`，改讀 repo 的 `proto8/knowledge/aos/`；簡單工作與雜活可免讀（[aos-teams](../dispatch/aos-teams.md#誰做什麼)）。
 
 ## 鐵律（[AGENTS.md](../../../AGENTS.md#分層思想本專案的組織原則)）
 
@@ -22,7 +22,7 @@
 - **一定先問**：push、刪檔、開新工作；方向性裁決（擺選項與後果，他拍板）。
 - **交件**：走 `commit-request` 的 `claim`／`submit`（見下面「交件」）（`index_check` 12-14 晚隨 `_index.json` 刪掉；連結檢查器 12-14 刪了，第 680 段）。
 - **問他的題目**：他在畫面上就當場用選項框問；不在就記 `wf/progress.json`「等使用者」（原本寄到他的信箱 `~/aos9/run/user/kernel/procs/main`，**12-16 起兩台都沒有信箱**，使用者「以後再說」；使用者專區 12-12 退場，第 439 段）。原本**只有兩個窗口 main/main、alt/main 可以寄**（第 440 段）：被派出去的 agent 不寄，把題目回報給派你的窗口。不催，那一題等他答，不先照自己的推薦做。
-- **`wf/user/` 是使用者的地盤**（11-22）：只讀、叫了才寫，代寫要標記；裡面的檔他隨時會改名或刪，別處不連到裡面的單一檔，引用就抄原文、註明日期與檔名（[user.md](user.md)「wf/user」那列）。
+- **`wf/user/` 與 `wf/ws/` 12-17 整個刪了**（使用者 12-17「ws整個刪掉。wf/user也刪掉。」；內容看 git 歷史）：`wf/user/` 原本是使用者的地盤，開場不用再掃（[user.md](user.md)「wf/user」那列）；`wf/ws/` 原本是各 agent 的私有地盤，草稿、任務書以後放哪他還沒說，不進 git 的暫存放 `~/aos/scratch/<線名-日期>/`。
 - **他沒回答的邊緣狀況**：不追問、不列待辦。
 - **proto8 一律當成沒有舊版**：不寫遷移、不做舊格式相容、不留舊名提示。
 - **不寫 Claude Code 自動記憶**：值得留的寫進 `wf/` 對應的檔。
@@ -37,15 +37,15 @@
 
 ## 活樹旁九條硬規則（[06](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#任務書必貼的硬規則)，全文照貼進任務書；純改文件的線貼第 1、7 條）
 
-1. 活樹不碰（不寫、不下令、不寄信）：活樹那個夾（兩台都是 `~/aos`，公司 12-16 起）——`run`（跑著的 kernel 與底下的 agent）、`home`（與還沒刪的 `home-<日期>`、`home-backup`）、`persist`（12-16 起沒有；有的話任務書點名的帳檔除外）、`mnt`（與 `mnt.ctl`）；proto8 那一代的 `.stack`、`wf/tree/`、`~/aos-home`、`~/aos-home.old-1122/`（家機這兩個已不在，公司那台沒查）。 例外（第 440、441 段）：量額度時，可以用 `eca-usage` 對任務書點名的那隻閒著的 eca 畫面下 `/usage`，別的不做。
+1. 活樹不碰（不寫、不下令、不寄信）：活樹是 `~/aos/run`，aos 的 proc 們都在這（跑著的 kernel、底下的 agent，與它們的對話、信、log；根：公司 `~/aos/run/root`、家機 `~/aos/run`），不要亂動（使用者 12-17「aos/run就是aos proc們的所在，不要亂動。活樹是~/aos/run」）。`~/aos` 底下其他的不是活樹，也不是你的：`home`＝安裝（`$AOS_HOME`，活樹跑的程式都在這；還沒刪的 `home-<日期>`、`home-backup` 同），不改、不刪、不重裝；`peer`＝港口（跟另一台過信；`peer/<機器名>` 是連進活樹那隻港口的連結，走進去就是活樹；`.src`、`.work` 是那隻的原始碼夾與工作夾），不改、不刪；`mnt`、`mnt.ctl`＝`aos-mount` 把活樹掛成唯讀的夾給人逛、與它的控制 socket（家機有；公司那台有沒有掛不知道），可以看，不寫、不卸，裡面的 `@real` 通到活樹；`scratch`＝暫存（第 3 條；公司那台有，家機 12-17 還沒有這個夾），只動自己那一夾；`persist` 12-16 起沒有。公司那台 `~/aos` 底下還有沒有別的不知道，看到這裡沒列的先問。proto8 那一代的 `.stack`、`wf/tree/`、`~/aos-home`、`~/aos-home.old-1122/`（家機這兩個已不在，公司那台沒查）也不碰。 例外（第 440、441 段）：量額度時，可以用 `eca-usage` 對任務書點名的那隻閒著的 eca 畫面下 `/usage`，別的不做。
 2. 先清環境：aos 指令與測試一律經 bash 腳本 unset 所有 `AOS_*`。
-3. 暫存樹起在 `~/.aos/scratch/<線名-日期>/`。
+3. 暫存樹起在 `~/aos/scratch/<線名-日期>/`（在 `~/aos` 底下，不算活樹；`~/.aos` 12-17 起不再有）。
 4. 收行程只准兩種（shutdown 自己的 stack，這是 proto8 的；kill 自己記的 pid）；禁 `pkill`、`killall`。proto9：只 kill 自己記下的 pid，或用 `aos-shutdown <自己的根>`。
-5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：活樹的 `home` 是裝出來的複本，改 `proto9/` 不動活樹；裝、重起由窗口做（12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
+5. proto8：改 `py/`、`cpp/` 要 `install.py` 之後才生效，在 repo 裡跑 `install.py`＝換掉活樹那份，先回報。proto9：`~/aos/home` 是裝出來的複本，改 `proto9/` 不動它、也不動活樹；裝、重起由窗口做（12-12 第 456 段：有成果就換版重起是常設授權，他說「我在用其他的東西」才暫停），被派出去的 agent 不做。
 6. 測試在 `git archive` 抄出的乾淨複本上跑。
 7. git：走 `commit-request`；不 `git add -A`／`.`／`stash`／`reset --hard`／`checkout -- .`／`clean -fdx`；只動領地清單上的檔。
 8. 叫真模型只給真的小工作；不編理由、不繞限制。
-9. 開工前與收尾各跑一次 `pgrep`／`ls` 核對（proto9 看 `pgrep -af` 活樹那個夾，例 `"$HOME/aos"`），對不上停手回報。
+9. 開工前與收尾各跑一次 `pgrep`／`ls` 核對（proto9 看 `pgrep -u "$USER" -af "$HOME/aos/"`：寫 `~/aos/` 不寫 `~/aos/run`，因為活樹的行程跑的是 `~/aos/home` 與 `~/aos/peer/.src` 裡的程式，命令列上不一定有 `run`；列出來的活樹行程（kernel、各隻的 eca、timerproc、aos-mcp、港口那隻）與 `aos-mount` 的掛載都不是你的，一台不少、不動；你在 `~/aos/scratch` 起的一台不剩），對不上停手回報。
 
 另：不把整份環境變數寫進檔、log、信（[aos-teams 第 5 件](../dispatch/aos-teams.md#五件常做的事)）。
 

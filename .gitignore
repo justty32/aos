@@ -30,9 +30,9 @@ wf/workflows/dispatch/trial/archive/sandbox/**/.aos/agents/*/log.md
 wf/workflows/dispatch/trial/archive/sandbox/**/.aos/agents/*/say/
 
 # 頂層分給掛在 repo-aos 底下的 kernel 的工作區（使用者 11-14「你可以在wf弄temp/xxx分給他們」），不進版控
-# 任何一層叫 temp 的資料夾都不進（wf/temp/ 也被這行蓋到；私有地盤 wf/ws/ 裡的 temp/ 同理，使用者 11-22 決定 C「*/temp/就是一律不進」）
+# 任何一層叫 temp 的資料夾都不進（wf/temp/ 也被這行蓋到；私有地盤 wf/ws/（12-17 整個刪了）裡的 temp/ 同理，使用者 11-22 決定 C「*/temp/就是一律不進」）
 temp/
-# 使用者專屬區裡不公開的私人那格（要留、只是不公開；換台不會跟著走，使用者 11-22 待裁第 1 題選 a）
+# 使用者專屬區裡不公開的私人那格（要留、只是不公開；換台不會跟著走，使用者 11-22 待裁第 1 題選 a）；wf/user/ 12-17 整個刪了，這行留著防別台還有那一格被 git 收進去
 /wf/user/private/
 # repo 根的 .stack：以前 repo-aos 那棵樹的 stack 放這裡（11-23 起）；現在兩台都搬到 ~/aos-home/.stack/procs/repo-aos，repo 裡已經沒有。規則留著，防哪天又在 repo 裡起 stack 被 git 收進去
 /.stack/

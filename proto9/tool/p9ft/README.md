@@ -2,7 +2,7 @@ p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（F
 
 # p9ft：掛樹
 
-← [proto9/tool](../README.md)｜來龍去脈：線 p9-fuse-tree-1209、p9-fuse-fix-1210 的回報（`wf/ws/eca-aos/` 底下）；使用者原話第 317～332、354 段
+← [proto9/tool](../README.md)｜來龍去脈：線 p9-fuse-tree-1209、p9-fuse-fix-1210 的回報（原本在 `wf/ws/eca-aos/` 底下，12-17 隨 `wf/ws/` 刪了，看 git 歷史）；使用者原話第 317～332、354 段
 
 只用 Python 標準庫，直接講 `/dev/fuse` 的協定、經 `fusermount3` 掛上；從 repo 直接跑；install 只把 `p9ft` 與模組裝進 `lib/p9ft/` 給 `aos-mount`、`aos-unmount` 用（`p9ft.sh` 不裝）。給人用的，不是 agent 的工具。
 

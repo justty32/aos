@@ -118,23 +118,19 @@ def day_index_part(repo, day):
 
 def big_md_part(repo):
     big = []
-    for top in ("wf/ws", "wf/workflows"):
+    for top in ("wf/workflows",):
         for dp, dns, fns in os.walk(os.path.join(repo, top)):
             dns[:] = [x for x in dns if not x.startswith(".")]
             for n in fns:
                 p = os.path.join(dp, n)
                 if n.endswith(".md") and os.path.isfile(p) and os.path.getsize(p) > BIG:
                     big.append((os.path.relpath(p, repo), os.path.getsize(p)))
-    return ["md over %d bytes in wf/ws, wf/workflows: %d" % (BIG, len(big))] + \
+    return ["md over %d bytes in wf/workflows: %d" % (BIG, len(big))] + \
         ["- %s %d" % b for b in sorted(big)]
 
 
 def misc_part(repo):
     out = []
-    rc, st = git(repo, "status", "--short", "--", "wf/user")
-    lines = st.splitlines() if rc == 0 else []
-    out.append("wf/user changes: %s" % (len(lines) if rc == 0 else "unknown (%s)" % last_line(st)))
-    out += ["- " + l for l in lines]
     try:
         p = subprocess.run([os.path.join(HERE, "commit-request"), "--repo", repo, "claims"],
                            capture_output=True, text=True, stdin=subprocess.DEVNULL,

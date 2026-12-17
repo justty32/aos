@@ -2,7 +2,7 @@
 
 ← [WORKFLOWS](../WORKFLOWS.md)
 
-這台機器上要能開發需要什麼、怎麼裝、跑什麼指令；外部工具與 env var 也收在這裡。現在跑的是 proto9：不用建，`proto9/install/install` 裝成活樹（放哪都可以；兩台都在 `~/aos`，公司那台 12-16 起），見下面「proto9」。proto8 要建的只有 `proto8/cpp/`（C／C++，在 proto8 跑 `python3 install.py`）；各專案的細節在 [proto8/cpp/README](../../proto8/cpp/README.md)，本檔是 agent 照著做的清單。
+這台機器上要能開發需要什麼、怎麼裝、跑什麼指令；外部工具與 env var 也收在這裡。現在跑的是 proto9：不用建，`proto9/install/install` 裝到 `~/aos/home`、活樹起在 `~/aos/run`（放哪都可以；兩台都是，公司那台 12-16 起），見下面「proto9」。proto8 要建的只有 `proto8/cpp/`（C／C++，在 proto8 跑 `python3 install.py`）；各專案的細節在 [proto8/cpp/README](../../proto8/cpp/README.md)，本檔是 agent 照著做的清單。
 
 **何時用**：fresh clone、換機器、裝不起來、忘了指令、要加一個外部工具或環境變數。
 **何時不用**：驗證／測試怎麼跑 → [testing](testing.md)；程式碼慣例 → [common/conventions](common/conventions.md)。

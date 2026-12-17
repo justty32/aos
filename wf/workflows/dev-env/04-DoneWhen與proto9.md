@@ -8,7 +8,7 @@
 
 ## proto9：裝、起停、換版（現在跑的）
 
-指令照 [proto9/install/README](../../../proto9/install/README.md)。proto9 是 Python 與 sh，不用建；用安裝程式整棵複製成一個 `$AOS_HOME`，裝完不靠 repo。下面用公司的路徑；活樹那個夾放哪都可以（使用者 12-15 晚（家機）：「放哪都沒差。」），家機是 `~/aos/home`、根 `~/aos/run`。
+指令照 [proto9/install/README](../../../proto9/install/README.md)。proto9 是 Python 與 sh，不用建；用安裝程式整棵複製成一個 `$AOS_HOME`，裝完不靠 repo。下面用公司的路徑；`~/aos` 這個夾放哪都可以（使用者 12-15 晚（家機）：「放哪都沒差。」），家機是 `~/aos/home`、根 `~/aos/run`。
 
 ```sh
 cd ~/repo/aos
@@ -19,6 +19,6 @@ aos-shutdown ~/aos/run/root      # 停；agent 記成 sleeping
 ```
 
 - 換版：`aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R`（一定裝回同一個路徑；退回＝拿舊 commit 再裝一次）。
-- 跑起來的東西（kernel 的根、對話、信、log）在活樹的 `run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，原本寫在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`（12-16 隨 persist 不在了）。
-- 家機：12-15 晚換成新佈局，活樹 `~/aos`（home、run、mnt、mnt.ctl；root kernel 底下 repo-aos、它底下 main；沒有 persist、user 信箱）。殼設定（`~/.zshrc`）設 `AOS_HOME`，`aos`、`aos-boot`、`aos-shutdown`、`aos-mount` 是 alias（後三個帶好 `~/aos/run`），沒把 `$AOS_HOME/bin` 放進 PATH。
-- 公司那台：12-16 起也換成 `~/aos`（`AOS_HOME=~/aos/home`、根 `~/aos/run/root`；root 底下 repo-aos（底下 alt）、guanyu（底下 ops）；沒有 persist、user 信箱）；原本的 `~/aos9` 已不在，12-14 的舊樣子見 [cmain/03-1214實況](../../ws/cmain/03-1214實況.md)（已過時）。
+- 跑起來的東西（kernel 的根、對話、信、log）就是活樹，在 `~/aos/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，原本寫在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`（12-16 隨 persist 不在了）。
+- 家機：12-15 晚換成新佈局，在 `~/aos`（home、run、mnt、mnt.ctl，12-17 起多 peer；活樹是 `run`：root kernel 底下 repo-aos、它底下 main；沒有 persist、user 信箱；各是什麼見 [aos-teams/06「現況」](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#現況)）。殼設定（`~/.zshrc`）設 `AOS_HOME`，`aos`、`aos-boot`、`aos-shutdown`、`aos-mount` 是 alias（後三個帶好 `~/aos/run`），沒把 `$AOS_HOME/bin` 放進 PATH。
+- 公司那台：12-16 起也換成 `~/aos`（`AOS_HOME=~/aos/home`、根 `~/aos/run/root`；root 底下 repo-aos（底下 alt）、guanyu（底下 ops）；沒有 persist、user 信箱）；原本的 `~/aos9` 已不在，12-14 的舊樣子原本記在 `wf/ws/cmain/03-1214實況.md`（12-17 隨 `wf/ws` 刪了，看 git 歷史）。
