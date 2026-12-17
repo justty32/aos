@@ -18,7 +18,7 @@
 
 ### 授權與狀態
 
-- **push**：本機比 origin 多 5 個 commit（09c5f54eb、ff9d77f70、f543ab94e、65cb208e5、本條交接），**他說「等23:00推」**。舊 session 排的 23:00 排程 /clear 後可能不在：接手的人 23:00 照常設例外推（先 fetch、有衝突就停、不 force）。
+- **push**：本機比 origin 多 10 個 commit（09c5f54eb 起到本條交接的更新），**他說「等23:00推」**。舊 session 排的 23:00 排程 /clear 後可能不在：接手的人 23:00 照常設例外推（先 fetch、有衝突就停、不 force）。
 - 他接下來要跟 fable「聊一些東西」，題目還沒說。
 
 ### 今晚做完的
@@ -28,6 +28,9 @@
 - **活樹改正成 `~/aos/run`**（他：「aos/run就是aos proc們的所在，不要亂動。活樹是~/aos/run」）；`~/aos` 底下各夾是什麼寫進 user.md 與 aos-teams/06。
 - **刪 `wf/ws/`、`wf/user/`**（他說的）；AGENTS.md 開場改兩軸。
 - **規矩精簡**：user.md、user/01～03、rules-card 併成一份 4.7 KB 的 user.md，rules-card 與分檔刪了；舊版看 git 歷史 ff9d77f70。
+
+- **spec 分清「帶上」與「起／掛」**（他：「加掛一隻，跟擴充成X…我希望不同」）：base/ext 主線加「帶上不是底下多一隻」；base/main 的 Godot 比方改用「帶」；cost-llm-1217 的 `10-加掛.md` 改名 `10-一個節點.md`，12-17 各夾把「加掛」當帶上用的改成帶上（原話不動）。掛 hook、掛鐘這類他說不管。
+- **llm-proxy 的形狀**記在進度檔 `llm-proxy-shape`：以後是 `~/aos/mnt/root/llm-proxy` 一個物件，既是 llm kernel 也是 agent。家機先不架 llm-proxy、執事、翻譯員，argon 不起。
 
 ### 公司那台明天要知道的
 
