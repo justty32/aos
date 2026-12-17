@@ -13,6 +13,7 @@ exec、metatable、`AOS_MTPP` 見 aos規範/base；log 見 aos規範/proc；star
 - 寄件人一律是信箱的主人：`X agent mail send` 寄出的信，`"from"` 就是 X 的根基，不管是誰叫的 send（它的腦經工具、hook、timer、tools call）。send 不收 `--from`。
 - 不是 agent 的（腳本、kernel…）不能自己當寄件人；要寄，經過某隻 agent 的 send，寄件人就是那隻。
 - 收件人不驗寄件人：`put` 收到的信，`"from"` 是不是 agent、是不是真的叫 `put` 的那一個，都不查。
+- 收件人可以是一個代表別處某隻 agent 的夾：夾裡有那隻的投遞程式，替它收信，再由別的東西把信送過去。寄給它跟寄給 agent 一樣；這種夾只收信，別的都不收。
 
 ## 信
 

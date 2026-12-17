@@ -1,4 +1,4 @@
-This folder (spec) holds the new specs: spec/ covers how specs are split, laid out, and written; base (with iface, req, ext, home under it) proc (with hook, kernel, ns under it), llm, webchat, and agent are here; "How to read" says where to start and which files to read.
+This folder (spec) holds the new specs: spec/ covers how specs are split, laid out, and written; base (with iface, req, ext, home under it) proc (with hook, kernel, ns under it), llm, webchat, agent, and other (with peer under it) are here; "How to read" says where to start and which files to read.
 
 # spec
 
@@ -15,7 +15,7 @@ This English version is the master. The Chinese version is `proto9/spec-zh` and 
 - A heading is the name of a rule. Most action words are headings: `say`, `ask`, `timer add`, `exec`, `ctl stop`. In one spec no two rules share a heading.
 - One heading is in at most three files of a spec: the rule in main or a branch, its details under the same heading, and our choice in `impl.md`. Search the spec's folder for the heading once to find all three.
 - `"<heading>" in aos-spec/<path>` is that heading in the folder `<path>` of this tree. Links go only one level up or down, so walk down one level at a time.
-- The specs come in the order of the table below: base, proc, llm, webchat, agent, then impl. A later spec uses the words of earlier ones: a word not explained where you read it is explained earlier, most often in base.
+- The specs come in the order of the table below: base, proc, llm, webchat, agent, other, then impl. A later spec uses the words of earlier ones: a word not explained where you read it is explained earlier, most often in base.
 
 ## Contents
 
@@ -27,4 +27,5 @@ This English version is the master. The Chinese version is `proto9/spec-zh` and 
 | [llm/](llm/readme.md) | The llm interface: how argv, stdin, stdout, and the exit code are written when calling an llm; branches for images in, images out, and tooldef; its subdomain is llm kernel |
 | [webchat/](webchat/readme.md) | The webchat interface: a web chat page wrapped as a proc that can be called; `send` one message and wait for the answer, conversations, the queue and the limit, keep-or-delete; branches for required and optional, hook |
 | [agent/](agent/readme.md) | The agent spec: how a running agent converses, is controlled, asks the model, uses tools, registers hooks, and starts again; its extensions and timer, mail under it |
+| [other/](other/readme.md) | Specs outside the domains above: peer, a port that stands for another machine and carries letters between the trees of two machines |
 | [impl/](impl/readme.md) | The implementation spec: how the code that implements aos is laid out, sized, named, and checked; rules for every language, with py and cpp under it; std under it holds the choices of our standard implementation |

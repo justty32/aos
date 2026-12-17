@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# peer: the program of a port (N/peer/.exec links here): sync, ls, status, hold, go for the port it was run through.
+"""usage: aos exec <port>/peer sync | ls | status | hold [<time>] [why...] | go | help
+  sync     one trip now: fetch the hub repo, unload what came for this machine into the mailboxes, match the stubs to
+           the other machine's list, load the letters waiting in the stubs into one bundle, push. One result line.
+           Run by an agent's timer (AOS_TIMER is set) and with letters to send, it first tells the port's agent
+           (envelopes only) and waits "wait" seconds; nobody's answer is waited for.
+  ls       one line a stub: its address, TAB, the letters waiting in it
+  status   the last sync and its result, failures in a row, letters waiting, the hold
+  hold     hold sending (receiving goes on): `hold 30m` delays it 30 minutes (a whole number with s, m, h or d),
+           `hold` pauses it until go; never longer than "hold_max" in all since a ship last sailed
+  go       release the hold. go sails nothing: the next ship sails as scheduled; to sail at once run sync
+  <port>   the folder N of a port; this program is N/peer/.exec and reads N/peer/conf.json (README.md beside it)
+  env      AOS_HOME (required): requests go through $AOS_HOME/bin/aos, letters through the install's mail modules
+  exit     0 done (also: held, or another sync is running) | 1 failed or refused, said in English | 2 bad use or settings"""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import peerconf  # noqa: E402
+import peerhold  # noqa: E402
+import peernode  # noqa: E402
+import peersync  # noqa: E402
+import peertrip  # noqa: E402
+import peerview  # noqa: E402
+
+OK, FAILED, BAD = 0, 1, 2
+HELP = ('sync\tone trip now: unload what came for this machine, load what waits in the stubs, push\n'
+        'ls\tone line a stub: its address, TAB, the letters waiting in it\n'
+        'status\tthe last sync and its result, failures in a row, letters waiting, the hold\n'
+        'hold [<time>] [why...]\thold sending for <time> (30m), or until go; receiving goes on\n'
+        'go\trelease the hold; sails nothing\n'
+        'help\tprint these lines')
+
+
+def peer_dir(argv0, env):
+    """The folder N/peer this run is for: the folder of the .exec it was run as (the link is not followed), else the
+    folder `aos exec` names in AOS_OBJ. -> the path, or None."""
+    here = os.path.abspath(argv0)
+    if os.path.basename(here) == '.exec':
+        return os.path.dirname(here)
+    obj = env.get('AOS_OBJ', '')
+    return obj if obj and os.path.isfile(os.path.join(obj, 'conf.json')) else None
+
+
+def hold_or_go(conf, argv, env):
+    """-> (exit code, lines). A hold or a go that changed something is reported to the window as the port."""
+    now = peerconf.now()
+    if argv[0] == 'go':
+        if len(argv) > 1:
+            return BAD, ['error: go takes no words (usage: go)']
+        code, lines, report = peerhold.release(conf, env, now)
+    else:
+        seconds = peerhold.span(argv[1]) if len(argv) > 1 else None
+        if seconds is None and len(argv) > 1 and argv[1][:1].isdigit():      # meant as a time: not taken as a reason
+            return BAD, [f'error: hold: "{peernode.plain(argv[1])}" is not a time: write a whole number with s, m, h or '
+                         'd (30m, 2h); nothing changed (usage: hold [<time>] [why...])']
+        why = ' '.join(argv[2:] if seconds is not None else argv[1:])
+        code, lines, report = peerhold.place(conf, env, seconds, peernode.plain(why), now)
+    if report:
+        lock = peerconf.take_lock(conf)      # the state file is a sync's while one runs: then nothing is kept in it
+        state = peerconf.load_state(conf) if lock is not None else None
+        peernode.report(conf, state, report[0], report[1], lambda s: peerconf.log(conf, s))
+        if lock is not None:
+            peerconf.save_state(conf, state)
+            os.close(lock)
+        peerconf.log(conf, lines[0])
+    return code, lines
+
+
+def main(argv, argv0, env):
+    if argv[:1] in (['help'], ['-h'], ['--help']):
+        print(HELP if argv[0] == 'help' else __doc__)
+        return OK
+    if not argv or argv[0] not in ('sync', 'ls', 'status', 'hold', 'go'):
+        print('error: the first word is sync, ls, status, hold, go or help (usage: aos exec <port>/peer <word>)')
+        return BAD
+    d = peer_dir(argv0, env)
+    if d is None:
+        print('error: run it through a port: aos exec <port>/peer ' + argv[0] + ' (this program is the .exec of a '
+              'port\'s peer folder; see proto9/tool/peer/README.md)')
+        return BAD
+    if not os.path.isfile(os.path.join(env.get('AOS_HOME', ''), 'bin', 'aos')):
+        print('error: AOS_HOME must name an aos install (it has no bin/aos): set it and run again')
+        return BAD
+    try:
+        conf = peerconf.load(d)
+        if argv[0] in ('ls', 'status'):
+            if len(argv) > 1:
+                print(f'error: {argv[0]} takes no words')
+                return BAD
+            lines = peerview.ls(conf) if argv[0] == 'ls' else peerview.status(conf)
+            if lines:
+                print('\n'.join(lines))
+            return OK
+        if argv[0] == 'sync':
+            if len(argv) > 1:
+                print('error: sync takes no words')
+                return BAD
+            code, line = peersync.run(conf, env)
+            print(line)
+            return code
+        code, lines = hold_or_go(conf, argv, env)
+        print('\n'.join(lines))
+        return code
+    except peerconf.ConfError as e:
+        print(f'error: {e}')
+        return BAD
+    except peertrip.NoInstall as e:
+        print(f'error: {e}')
+        return BAD
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:], sys.argv[0], os.environ))

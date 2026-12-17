@@ -1,0 +1,64 @@
+This file is the implementation file of the peer spec: git as the hub, the schedule, where the program and its files are, the settings and their numbers.
+
+# peer: implementation
+
+← [peer](readme.md)
+
+Nothing in this file is required by the spec: another implementation may use another store, another schedule, and other numbers. The program is `proto9/tool/peer`; it runs from the repo and is not installed into `$AOS_HOME`.
+
+## The hub
+
+The hub is a private git repo named `aos-hub`, branch `main`. A port pushes with the key the user's own git pushes use. Fetch is `git fetch`; a push refused because the hub changed is followed by `git fetch`, `git rebase`, and another push, three times in all.
+
+`N/peer/repo/` is the port's working copy. It is a cache: every `sync` first makes it equal to the hub's branch and throws away what was not pushed. What must survive is in `N/peer/state.json` and in the stubs.
+
+## Port
+
+The port's agent is named `peer-<M>` in the tree. Any agent serves: the program needs only its say, its `mail send`, and its timer. `N` is the address `<folder of ports>/<M>`, a link to that agent's endpoint; the folder of ports is beside the tree, outside `$AOS_HOME`.
+
+`N/peer/` holds:
+
+| File | What it is |
+|---|---|
+| `.exec` | A link to `proto9/tool/peer/peer` |
+| `conf.json` | The settings below; written by whoever sets the port up |
+| `state.json` | What one `sync` leaves for the next: the bundle number, settled letters of bundles still in the hub, failures in a row, what is kept for the port's agent |
+| `hold.json` | The hold and when the first hold of the chain was placed |
+| `lock`, `phase` | The lock of a `sync` (flock) and whether it is waiting or loading |
+| `log` | One line a thing worth knowing; renamed to `log.1` at 1 MiB |
+| `repo/` | The working copy |
+
+## Settings
+
+`conf.json` is one JSON object.
+
+| Key | What it is | Default |
+|---|---|---|
+| `self` | This machine's name | required |
+| `addr` | The port's address, an absolute path; its last part is M's name | required |
+| `root` | This machine's root, an absolute path | required |
+| `repo` | The hub: a git URL or path | required |
+| `branch` | The hub's branch | `main` |
+| `window` | The endpoint reports are mailed to | none |
+| `wait` | Seconds between the message and loading, in a `sync` run by a timer | 120 |
+| `hold_max` | The limit of a hold, in seconds | 86400 |
+| `tell_after` | Failures in a row before the port's agent is told | 3 |
+| `stuck_after` | Seconds a letter may stay not settled before the port's agent is told | 21600 |
+
+## sync
+
+The schedule is a timer of the port's agent, named `peer-clock`, every half hour:
+
+```
+N agent timer add --name peer-clock --every 30m -t 600 -- $AOS_HOME/bin/aos exec N/peer sync
+```
+
+To change the interval, remove the timer and add it again. One bundle holds at most 500 letters or 16 MiB; a bundle over 64 MiB is not read.
+
+## Addresses
+
+The program works an address out by the rule in details (`kernel/procs` between the names). It does not read a mount, so a proc taken in from outside the root has no address.
+
+## Stubs
+
+The delivery program in a stub is a link to the install's own (`mail-exec`). To put a letter into a mailbox and learn whether it surely went in, the program calls the install's `mailput.put_to` and checks letters with `mailspool.check_letter`, both found through `$AOS_HOME/lib/base/aospath.py`. These belong to the install, not to a spec: a new version of aos may require changes here.

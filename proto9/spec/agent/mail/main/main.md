@@ -13,6 +13,7 @@ Sender and recipient must both be agent instances that follow aos-spec/agent.
 - The sender is always the mailbox owner: a letter sent by `X agent mail send` has X's endpoint as `"from"`, regardless of who called send (its brain through a tool, a hook, timer, tools call). send does not accept `--from`.
 - A non-agent (a script, a kernel…) cannot be a sender itself. It must use an agent's send, making that agent the sender.
 - The recipient does not verify the sender: for a letter received by `put`, do not check whether `"from"` is an agent or actually called `put`.
+- A recipient may be a folder that stands for an agent elsewhere: it holds that agent's delivery program and takes letters for it, and something else carries them on. Sending to it is the same as sending to an agent; such a folder takes nothing but letters.
 
 ## Letters
 
