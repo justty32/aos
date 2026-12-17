@@ -1,1 +1,10 @@
 # old-names.tsv: the programs moved out of the prototype, one row "old<TAB>new" (both under $AOS_HOME/lib/); install makes lib/<old> a relative link to lib/<new>. Rows come with each moving batch (thinking/2026-12/17/promote-1217); taken away when no one uses the old names and the user says so.
+agent-1207/aospath.py	base/aospath.py
+agent-1207/aoslib.py	base/aoslib.py
+agent-1207/aosargs.py	base/aosargs.py
+agent-1207/aoshelp.py	base/aoshelp.py
+agent-1207/aosdata.py	base/aosdata.py
+agent-1207/layout-check	base/req/layout-check
+agent-1207/aoscaller.py	base/req/aoscaller.py
+agent-1207/aosserve.py	base/req/aosserve.py
+agent-1207/extdom.py	base/ext/extdom.py

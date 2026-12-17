@@ -6,8 +6,11 @@
 # so `aos exec X eca <words>` gives what `aos req X eca <words>` gives ("The bundled program is a wrapper" in aos-spec/base/req).
 import os, sys
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, HERE)
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/; from the repo's experiments/: proto9/lib)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.join(_L, 'lib') if os.path.isfile(os.path.join(_L, 'lib', 'base', 'aospath.py')) else os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
 import aoslib as L
 from aosmt import obj_of_self
 

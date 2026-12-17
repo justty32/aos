@@ -2,8 +2,11 @@
 # timerproc: the timer proc of a running agent (spec-1208 timer.md, timer 0.2.0; agent rules 51-55) -- `timerproc X`, started by the agent X (not by a kernel: not in any kernel's procs, no ctl, state or log of its own). Talks with the agent on its stdin and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc", "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, agent rule 52). At the time it runs the target (timer rule 2; it runs in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>: timer rule 4); its stdin is the agent's pipe: when that ends (the agent stopped, or is gone: agent rules 53, 55) it ends the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only failures, skips, missed ones and its own start and stop (timer rule 7). The commands (add, rm, ls) and the times they read are in timercmds.py (split off 12-09, the 300-line limit).
 import base64, json, os, sys, threading, time
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-sys.path.insert(0, HERE)
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/; from the repo's experiments/: proto9/lib)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.join(_L, 'lib') if os.path.isfile(os.path.join(_L, 'lib', 'base', 'aospath.py')) else os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
 import aoslib as L
 import aoslater
 from timercmds import TimerCmds, local, next_on_grid

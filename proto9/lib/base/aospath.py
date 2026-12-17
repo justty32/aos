@@ -1,23 +1,20 @@
 # aospath.py: the one place that knows where aos's programs and modules are (DIRS, PROGS, prog()); puts the module folders on sys.path; imports nothing of ours.
-# Laid out the same in the repo and in an installed tree, but for two folders that are still where they were: the
-# prototype (repo proto9/experiments/agent-1207, installed lib/agent-1207) and the aos command (repo proto9/aos,
-# installed lib/aos). Everything else is a folder under LIB (repo proto9/lib, installed $AOS_HOME/lib), named as the
-# spec's domains. Moving a file is changing its row here (thinking/2026-12/17/promote-1217).
+# It is LIB/base/aospath.py: LIB is proto9/lib in the repo, $AOS_HOME/lib installed, its folders named as the spec's
+# domains; laid out the same in both but for two folders that are still where they were: the prototype (repo
+# proto9/experiments/agent-1207, installed lib/agent-1207) and the aos command (repo proto9/aos, installed lib/aos).
+# An entry finds it by going up from its own real path to the folder holding base/aospath.py, puts that base/ on
+# sys.path and imports it. Moving a file is changing its row here (thinking/2026-12/17/promote-1217).
 import os, sys
 
-_HERE = os.path.dirname(os.path.realpath(__file__))
-_UP = os.path.dirname(_HERE)
-if os.path.basename(_UP) == 'experiments':      # repo: proto9/experiments/agent-1207/aospath.py
-    LIB = os.path.join(os.path.dirname(_UP), 'lib')
-else:                                           # LIB/base/aospath.py, or installed lib/agent-1207/aospath.py
-    LIB = _UP
+LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 _TOP = os.path.dirname(LIB)                     # proto9 in the repo, $AOS_HOME installed
 REPO = os.path.isdir(os.path.join(_TOP, 'experiments'))
 _OLD = {'agent-1207': os.path.join(_TOP, 'experiments', 'agent-1207') if REPO else os.path.join(LIB, 'agent-1207'),
         'aos': os.path.join(_TOP, 'aos') if REPO else os.path.join(LIB, 'aos')}
 
-# the folders of modules, in the order they go on sys.path (after the entry's own folder)
-DIRS = ('agent-1207', 'aos')
+# the folders of modules, bottom up; they go first on sys.path, in this order (a module is found where it is, not
+# through an old name's link: install/old-names.tsv)
+DIRS = ('base', 'base/req', 'base/ext', 'agent-1207', 'aos')
 
 # a program a module runs or writes down -> the folder it is in
 PROGS = {
@@ -61,10 +58,8 @@ def roots():
     return out
 
 
-for _d in reversed(DIRS):      # right after the entry's own folder, in the order of DIRS
-    _p = where(_d)
-    if _p not in sys.path:
-        sys.path.insert(1, _p)
+_ds = [where(_d) for _d in DIRS]
+sys.path[:] = _ds + [_p for _p in sys.path if _p not in _ds]
 
 AOS_DIR = where('aos')
 AOS_BIN = prog('aos')

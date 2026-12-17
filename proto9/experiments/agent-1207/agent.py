@@ -10,7 +10,7 @@
 # taken, do not send again (ask, ctl pause -t).
 import collections, copy, os, signal, sys, threading
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aospath  # noqa: F401  (the folders of the modules: an entry imported it first)
 import aoslib as L
 import kernlib
 import agentmail, maildoor
