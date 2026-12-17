@@ -17,14 +17,11 @@ import subprocess
 import time
 
 import extdom as D
+import aospath
 from aosargs import UsageError
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-HOOK = os.path.join(HERE, 'ecaclaudehook.py')
-AOS = os.path.join(HERE, '..', 'aos', 'aos')
-if not os.access(AOS, os.X_OK):
-    AOS = os.path.join(HERE, '..', '..', 'aos', 'aos')
-AOS = os.path.normpath(AOS)
+HOOK = aospath.prog('ecaclaudehook.py')
+AOS = aospath.prog('aos')
 NAME = 'claude'
 KNOWN = ('memory', 'compact')      # "Items at the claude level" in main
 LEVEL = 'eca claude'

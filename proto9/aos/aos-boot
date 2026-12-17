@@ -51,7 +51,11 @@ def home_check():
     real = os.path.realpath(h)
     if not HERE.startswith(real + os.sep):
         die(f'this {PROG} ({os.path.realpath(__file__)}) is not part of AOS_HOME ({h}): use $AOS_HOME/bin/{PROG}', 2)
-    sys.path.insert(0, os.path.join(real, 'lib', 'agent-1207'))
+    for d in ('base', 'agent-1207'):      # lib/base/aospath.py once it is moved there (promote-1217), else the prototype's
+        if os.path.isfile(os.path.join(real, 'lib', d, 'aospath.py')):
+            sys.path.insert(0, os.path.join(real, 'lib', d))
+            break
+    import aospath      # noqa: F401  (puts the folders of the modules on sys.path)
     return h, real
 
 

@@ -8,9 +8,10 @@ import os
 import shutil
 import uuid
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-AOS_MCP = os.path.join(HERE, 'aos-mcp')
-ECA_ATTACH = os.path.join(HERE, 'eca-attach')       # X/eca/.exec is a symlink to this (eca rule 1, -a)
+import aospath
+
+AOS_MCP = aospath.prog('aos-mcp')
+ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a symlink to this (eca rule 1, -a)
 CLIS = ('claude', 'codex', 'pi', 'agy')     # agy: the Antigravity CLI, through its ACP server (ecaagy.py)
 SELF_ENV = 'AOS_AGENT_SELF'
 A2A_WAIT = 30.0       # eca-a2a rule 3: T, 30 s unless --a2a-wait says otherwise

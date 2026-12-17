@@ -5,15 +5,15 @@
 # that is not could make an agent/mail/.exec of its own). Nothing in the instance is followed (kernfd.py).
 import os, stat
 
+import aospath
 import kernfd
 from nslist import NsError
 
-HERE = os.path.dirname(os.path.realpath(__file__))
 # (parts, kind), a folder before what is in it; X/agent stays writable (its save.json, status ...) but cannot be renamed
 # away; agent/mail is read only (no .exec, no door of its own making there).
 MAIL_GUARD = ((('agent',), 'rw'), (('agent', 'mail'), 'ro'), (('agent', 'mail', 'spool'), 'rw'),
               (('agent', 'mail', 'door'), 'rw'), (('agent', 'mail', 'door', 'spool'), 'rw'))
-MAIL_EXEC = os.path.join(HERE, 'mail-exec')
+MAIL_EXEC = aospath.prog('mail-exec')
 
 
 def mail_guard(pfd, proc, below, keep):

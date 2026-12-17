@@ -1,8 +1,16 @@
 # agentgoal.py: the goal of a running agent (extension goal, was agent v0.1.7): goal set/clear/done/remind and the "agent goal" calls; a mixin of agent.Agent.
-import json
+import json, os
 
 import aoslib as L
 from agentbase import GOAL_HOOKS, GOAL_NUDGES, GOAL_TOOL, HOOK_TIMEOUT, read_text, reply
+
+
+def same_prog(a, b):
+    """The same program: equal, or two paths that lead to the same file (one kept from before a move goes through the
+    old name's link: promote-1217)."""
+    if a == b:
+        return True
+    return isinstance(a, str) and isinstance(b, str) and os.path.realpath(a) == os.path.realpath(b)
 
 
 class GoalMixin:
@@ -41,11 +49,11 @@ class GoalMixin:
             self.goal = None
             for ev, (name, target) in GOAL_HOOKS.items():   # only take away what goal set put there
                 hs = self.hooks.get(ev, {})
-                if hs.get(name, {}).get('target') == target:
+                if same_prog(hs.get(name, {}).get('target'), target):
                     del hs[name]
                 if not hs:
                     self.hooks.pop(ev, None)
-            if self.tools.get('goal_done') == GOAL_TOOL:
+            if same_prog(self.tools.get('goal_done'), GOAL_TOOL):
                 del self.tools['goal_done']
                 self.descs.pop('goal_done', None)
 

@@ -4,16 +4,16 @@
 import errno, json, os, re
 
 import aoslib as L
+import aospath
 
 
-HERE = os.path.dirname(os.path.realpath(__file__))
 # "Built-in events" in aos-spec/agent/hook: the built-in events (12; "llm": "The llm event" in aos-spec/agent/tokens).
 EVENTS = ['received', 'done', 'tool', 'llm_failed', 'status', 'cancelled', 'started', 'parked', 'llm',
           'before_received', 'before_tool', 'before_llm']
 BEFORE_EVENTS = [e for e in EVENTS if e.startswith('before_')]     # "before_ is reserved for built-ins" in aos-spec/agent/hook
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
-GOAL_HOOKS = {'done': ('goal_remind', os.path.join(HERE, 'builtin', 'goal_remind'))}      # "goal set" in aos-spec/agent/goal: event -> (hook name, target)
-GOAL_TOOL = os.path.join(HERE, 'builtin', 'goal_done')
+GOAL_HOOKS = {'done': ('goal_remind', aospath.prog('goal_remind'))}      # "goal set" in aos-spec/agent/goal: event -> (hook name, target)
+GOAL_TOOL = aospath.prog('goal_done')
 SELF_ENV = 'AOS_AGENT_SELF'   # "Calling a tool" in aos-spec/agent: put in the env of the tools it calls = this agent's root (absolute)
 PROC_ENV = 'AOS_PROC_SELF'    # "exec" in aos-spec/proc/kernel: kernel exec runs the target with no argv and this = the proc's root (absolute)
 HOOK_ENV = 'AOS_HOOK_EVENT'   # "Registering hooks" in aos-spec/agent/hook: put in the env of a hook = the event's name (built-in and emitted alike)
@@ -27,8 +27,8 @@ TIMED_OUT = 124        # our exit code for an ask that timed out and was withdra
 TAKEN = 3              # "Exit code tells success" in aos-spec/agent: taken (the sentence or the request), not done yet; do not send it again
 TOOL_FAILED = 4        # "Exit code 4" in aos-spec/agent/tools-call: the tool ran but failed (it may have done part of it)
 LLM_PARKED = 3         # "Exit code" in aos-spec/llm: taken, no answer yet -> parked ("Park when the llm returns 3" in aos-spec/agent/park)
-TIMERPROC = os.path.join(HERE, 'timerproc')       # "The timer proc" in aos-spec/agent/timer
-MAIL_EXEC = os.path.join(HERE, 'mail-exec')       # "The delivery program is always there" in aos-spec/agent/mail: X/agent/mail/.exec links here
+TIMERPROC = aospath.prog('timerproc')      # "The timer proc" in aos-spec/agent/timer
+MAIL_EXEC = aospath.prog('mail-exec')      # "The delivery program is always there" in aos-spec/agent/mail: X/agent/mail/.exec links here
 TIMER_WAIT = 15        # ours: a timer command waits at most 15 s for the timer proc to be up ("timer when agent stops and starts" in aos-spec/agent/timer)
 TIMER_TRIES = 3        # "When the timer proc crashes" in aos-spec/agent/timer: three failed starts in a row and it is not started again
 TIMER_FAILED_START = 5     # ours: a timer proc that ends before it says it is up, or within 5 s, did not come up

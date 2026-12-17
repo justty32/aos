@@ -11,12 +11,13 @@ import time
 
 import ecalib as E
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-HOOK = os.path.join(HERE, 'eca-a2a-hook')
-STEPS_HOOK = os.path.join(HERE, 'eca-steps-hook')     # 12-13 (line alt-steps-1213): one line a step into X/eca/steps/
+import aospath
+
+HOOK = aospath.prog('eca-a2a-hook')
+STEPS_HOOK = aospath.prog('eca-steps-hook')     # 12-13 (line alt-steps-1213): one line a step into X/eca/steps/
 STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both settings files, with eca-a2a or without; a tool
 # that fails comes as PostToolUseFailure, not PostToolUse (real Claude Code 2.1.346, 12-13): without it a failed step looks unfinished
-GUARD_HOOK = os.path.join(HERE, 'eca-guard-hook')     # 12-13 (line alt-guard-1213): PreToolUse of Bash, off unless X/eca/guard/mode
+GUARD_HOOK = aospath.prog('eca-guard-hook')     # 12-13 (line alt-guard-1213): PreToolUse of Bash, off unless X/eca/guard/mode
 EVENTS = 'events.jsonl'
 EVENTS_MAX = 1024 * 1024       # bytes of X/eca/a2a/events.jsonl: a line that would pass it starts the file anew (put_event)
 LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew; never written

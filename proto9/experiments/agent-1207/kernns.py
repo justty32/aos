@@ -14,8 +14,7 @@ import nsbwrap
 import nslist
 from nslist import NsError
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-SHIM = os.path.join(HERE, 'ns-run')        # between the kernel and bwrap: SIGTERM in, the exit code out
+SHIM = aospath.prog('ns-run')       # between the kernel and bwrap: SIGTERM in, the exit code out
 SHARED = 'ns.json'                         # X/kernel/ns.json
 NS_DIR, RECORD, TMP = 'ns', 'list.json', 'tmp'     # P/ns/list.json, P/ns/tmp ("The record is at X/ns/list.json")
 under = nslist.under
@@ -181,10 +180,10 @@ def _build(pl, m, origin, k, P, cwd, m_target, env):
 
 def _needed(m_target):
     """What it needs to run, read only: the target, its source folder, the program and every link on the way to it, the
-    folder of this kernel's programs and of the aos command they import (a source folder's .exec leads there), $AOS_HOME,
+    folders of aos's programs and modules (aospath.roots(): all of lib/, a source folder's .exec leads there), $AOS_HOME,
     sys. Not the folder a plain program sits in: only the target itself."""
     prog, src = m_target
-    out = [os.path.realpath(prog), HERE, aospath.AOS_DIR]
+    out = [os.path.realpath(prog)] + aospath.roots()
     out += [src] if src else []
     hop, n = prog, 0
     while os.path.islink(hop) and n < 40:

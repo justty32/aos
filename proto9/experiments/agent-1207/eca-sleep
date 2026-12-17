@@ -26,7 +26,7 @@ def main():
     else:
         code, slept, pending = S.wait(x, n)
     if code:
-        sys.stderr.write(''.join(s + '\n' for s in S.lines(x, S.aos_path(HERE), n, slept, pending, started)))
+        sys.stderr.write(''.join(s + '\n' for s in S.lines(x, S.aos_path(), n, slept, pending, started)))
     return code
 
 

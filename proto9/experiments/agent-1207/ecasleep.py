@@ -5,6 +5,8 @@ import re
 import shlex
 import time
 
+import aospath
+
 SHORT_S = 30          # up to this: the real sleep (deaf for at most 30 s, like eca-a2a's T)
 LONG_S = 600          # over this (or infinity): not slept at all (Claude Code's foreground cap, eca open --wait's default)
 EARLY = 75            # the exit code of a sleep that did not sleep its whole time
@@ -104,10 +106,10 @@ def wait(x, n, short=SHORT_S, tick=1.0):
             return EARLY, time.monotonic() - t0, p
 
 
-def aos_path(here):
-    """-> the aos command for the timer line: bin/aos of the installed tree, two folders over lib/agent-1207 (where
-    eca-sleep is), not from AOS_HOME (unset in a worker's Bash); 'aos' when there is none there."""
-    p = os.path.normpath(os.path.join(here, '..', '..', 'bin', 'aos'))
+def aos_path():
+    """-> the aos command for the timer line: bin/aos of the installed tree this program is in (aospath.LIB/../bin),
+    not from AOS_HOME (unset in a worker's Bash); 'aos' when there is none there."""
+    p = os.path.join(os.path.dirname(aospath.LIB), 'bin', 'aos')
     return p if os.path.isfile(p) and os.access(p, os.X_OK) else 'aos'
 
 

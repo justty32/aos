@@ -34,11 +34,10 @@
 # Says to the agent with "aos req <agent> agent say --from ..." like mail_notify; exits 0 when there is nothing to say.
 import calendar, fnmatch, glob, json, os, subprocess, sys, time, unicodedata
 
-HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-AOS = os.path.join(HERE, '..', 'aos', 'aos')
-if not os.access(AOS, os.X_OK):
-    AOS = os.path.join(HERE, '..', '..', 'aos', 'aos')
-AOS = os.path.normpath(AOS)
+HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))      # the modules: one folder up
+sys.path.insert(0, HERE)
+import aospath      # noqa: E402
+AOS = aospath.prog('aos')
 DOS = ('drop', 'now', 'hold')
 FIELDS = ('from', 'status', 'topic', 'title')
 TOLD_FILE = 'mail-gate-told.json'
@@ -130,7 +129,6 @@ def screen_open(agent):
     """The eca screen of this agent is still there (ecalib.screen_open: its own tmux server); True when that cannot be
     asked (the mark then counts until BUSY_MAX_S)."""
     try:
-        sys.path.insert(0, HERE)
         import ecalib
         return ecalib.screen_open(agent)
     except Exception:      # noqa: BLE001 -- a check that cannot run must not stop the hook
