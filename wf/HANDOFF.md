@@ -12,42 +12,33 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-17 中午（公司）——`alt` compact 前交接
+## 2026-12-17 12:15（公司）——`alt` 第二次 compact 前交接
 
-寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。只調度、跟使用者交流，事情交 agent（「老規矩，事情盡量交給agent做」「你就負責跟我交流」「可以派多個fable」）。回覆繁中、白話、短。
+寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。只調度、跟使用者交流，事情交 agent（「老規矩，事情盡量交給agent做」「你就負責跟我交流」「可以派多個fable」）。回覆繁中、白話、短（他今天又說兩次「用繁體中文跟我對話」）。
 
 ### session 內授權與規矩
 
-- push：今天**還沒 push**，等他說。只有 `main`。
-- 每份交件讓 argon 審（「每隻跑完後都讓argon去審」）；argon 的 agy 額度 12-17 上午用完（約 15:00 恢復），期間他選「派沒寫過的 opus 代審」。argon 已掛 compact_auto（新路徑）。
-- 交件：agent 寫 `~/.aos/scratch/<名>.files`（`A|M|D 路徑`）與 `.msg`，alt 用 scratchpad 的 `plan-commit.sh`（只收 A/M）或手寫 `commit-request submit … --files … --rm …`（有 D 時，用 bash 跑 mapfile）。Co-Authored-By 一律 Claude Opus 5.5。
-- 裝 `~/aos/home`：先 scratch 試裝、備份、再裝；**手冊要裝之前先提醒他**（「手冊啥時候裝就隨你，反正你要裝之前提醒我一下就好」）；系統提示第三點（`aos req <root> ext ls`）隨 alt 時機拿掉。
-- 改他的 `~/.zshrc` 要他說（今天已說「好啊」加了 me 包裝，備份 `~/.aos/scratch/zshrc-backup-1217`）。
-- 不改 `~/repo/aos-comp-wsl`：要改就寄信給 `comp-wsl` 那隻做（「repo-aos底下應該有aos-comp-wsl？讓他做事」）。
-- 新名字由他定；agent 文件英文、中文只給他審。
+- push：今天**還沒 push**，等他說。只有 `main`。aos-comp-wsl `2b5119a` 也未 push。
+- 每份交件要審（「每隻跑完後都讓argon去審」）；argon 的 agy 額度約 15:00 恢復，之前派「沒寫過的 opus 代審」。**藍圖 `6543ca9b4` 等 argon 回來再複審一次**（opus 已審過、五條已修）。
+- 交件：agent 寫 `~/.aos/scratch/<名>.files` 與 `.msg`；計畫用 scratchpad 的 `plan-commit.sh <名> "日索引一句"`，程式用 `wf/tools/commit-request submit --line main --msg-file … --files …`。Co-Authored-By 一律 Claude Opus 5.5（Fable 那行刪掉）。
+- **待裁一律派 agent 做成桌面網頁**（他 12-17：「派agent去做網頁說明，圖多、只講結論、白話、細節摺疊，放到桌面。」），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`。
+- 裝 `~/aos/home`：scratch 試裝、備份、再裝；**裝之前問他**。agent 不裝。
+- **agent 的殼繼承他的 alias**：`aos-boot`、`aos-mount`、`aos-shutdown`、`aos` 都指活樹；派 agent 時一律交代 `env -i` 加全路徑。
+- 改 `~/.zshrc` 要他說；不改 `~/repo/aos-comp-wsl`（寄信給 comp-wsl）；新名字由他定；agent 文件英文。
 
-### 今天交的（main，未 push）
+### 今天下午前交的（main，未 push）
 
-轉正 5～10b 批、handbook 規劃與施工（`2f5dbf1a5`，proto9/install/handbook/ 15 頁英文，譯本在 thinking/…/handbook-1217/譯本/；**還沒裝進活樹**）、雜事腳本（`8931cee6c`，wf/tools 五支加 aos-clean）、aos-boot 建上層夾（`c302526a5`）、各規劃：chores、short-addr、exec-real、cost-llm、link-sandbox、unmount（八題已裁 `68044b282`）、ext-register（十四題已裁 `34fdfb8dd`：plug／PLUG、agent_state、agent_plug、eca_ext、eca_claude_compact，新模組用底線，現有檔名不改）、template-portable（藍圖，全裁全定 `a96ba6e9e`）、newcomer-user（小實驗三條路做完 `c143f3f40`）。
+- 程式：unmount（`0fbd48e66`＋修 `e8ac5efb4`，審過）；ext-register 第 1 批（`19807210a`＋`0525cf9f0`：信的 plug 選甲 deliver 搬 mailput、BODY 改名 CORE，他說「mixin是啥？body？」後選 CORE；審過）；藍圖（`6543ca9b4`，參數名他說照用）；lib 競態 ext_serve 兩次 bind（`721dd45ee`＋`56d1326d9`，審過，藍圖的等待已拿掉）。
+- 計畫：管家 `user-butler-1217`（`a56502c03`，七題加六名）；user 注意力領域 `user-attention-1217`（`562a6cdcc`＋`1cb055d0a`＋`04879f943`，審過；十六題。他的原話：「讓fable去規劃，關於使用者注意力、可理解力、空閒時間等等的資源分配，去做一個kernel (或ext)…以後其他人有事要找使用者，就得從這邊跑系統呼叫」「給使用者的東西，有一些標準：繁體中文、白話、只講結論、細節摺疊(另外弄檔案)、圖多(ascii？…)，這是成本評估的一環，系統呼叫那塊的格式錯誤應該算"非中文的話就格是錯誤"」「ascii art」）。
 
-### 活樹
+### 等他的（他說「我要慢慢看」）
 
-- `~/aos/home` 12-17 09:53 換成 `3748e492c`（備份 `~/.aos/scratch/home-backup-1217-0953`），舊名連結還在。除 alt、webchat、llm-proxy 外都重起；全部 save.json 的 llm／hook 已換新路徑（兩隻 alt 的 eca/.exec、mail/.exec 連結下次起來自己重做）。eli5-sol 換完又停著。
-- 新起：`root/kernel/procs/user`（他本人，src/human，hu mode park；「直接幫我放~/aos/run/root/底下…root kernel底下的user。目前是誰都可以寄」）；`repo-aos/kernel/procs/chores`（src/human，鐘 morning 08:00、wrapup 16:30、scratch 每週，信寄 alt；他說之後也可擔警報、廣播）。
-- 他的 zshrc：`: ${AOS_AGENT_SELF:=$HOME/aos/run/root/kernel/procs/user}`、`hu` alias、`me()` 包裝（名字他定 me）。
-- comp-wsl 修好 win-mail/pump 與舊路徑（aos-comp-wsl `2b5119a`，未 push）。
+桌面 `aos-待裁/` 四頁：`cost-llm.html`（12 題）、`link-sandbox.html`（15 題）、`short-addr-exec-real.html`（9＋12 題；短址 9 其實 unmount 已裁「不卸」）、`user-butler-attention.html`（管家 7＋6 名、注意力 16 題；6b、6h 要他明說）。各頁 agent 抓到的計畫不一致處寫在頁內細節。他回了就照答案改計畫、commit。
 
-### 還在跑的子 agent
+### 換版（他選「等藍圖跑完再裝」，藍圖已完）
 
-- 藍圖施工 opus（proto9/blueprints/；他 12-17：「藍圖可以開工了。…基本上人不太會再去碰code了，所以藍圖這塊，初步的函數規劃先不用考慮人類(但取名、結構、架構啥的建議還是整齊一點…要考量AI的認知負擔)，後續有需要的話，再去依據這份初步的函數接口，去做一份人類能輕鬆寫的上層接口lib」）→ 交件 `blueprint-build`。
-- 轉正第 11 批已交（`77ae12978`：install 不再做舊名連結、old-names.tsv 刪）。**裝活樹前問他**；裝後要重起兩隻 alt（.exec 連結重做）並關開 comp-wsl、ops、model-entry-se、control_sender 的 eca 畫面（a2a/settings.json 還指舊名）。家機換版前步驟在 mover 回報：pull 兩 repo、照 scan-11.md A 段換 save.json、改 ~/repo/aos-private/argon 的 .exec／mail_notify／agent/llm、換版後重開 eca 畫面、再掃一次。
-- fable 規劃管家（user 變 kernel、底下 eca claude 篩信）→ `thinking/2026-12/17/user-butler-1217/`，交件 `user-butler-1217`。
-- 每件交回：commit → 審（argon 或代審）→ 轉回作者改 → 有待裁就問他。
-
-### 等他的
-
-待裁：cost-llm 12 題、link-sandbox 15 題、short-addr 9 題加 exec-real 12 題（合問）；他說「待裁的我想想...」。管家規劃寫完給他看。
+下一版含轉正第 11 批、手冊、unmount、ext-register 第 1 批、lib 修。**問他「裝」才做**：scratch 試裝、備份、裝；重起兩隻 alt（alt 自己最後或讓他做）；關開 comp-wsl、ops、model-entry-se、control_sender 的 eca 畫面；系統提示第三點擇時拿掉。家機換版前：pull 兩 repo、換 save.json、改 aos-private/argon 的 .exec／mail_notify／agent/llm、重開 eca 畫面、再掃。
 
 ### 記著沒做的
 
-after-promote-fixes（human-llm --help 出錯、eca-sleep 連結沒人做、約 20 處舊條號、steps/guard 檔頭）；aos help 的 compact／timer 參數少字、規範有 llm limit 程式沒有；ext-register 第 1 批可開工、unmount 可施工、exec-real 等裁；家機掃舊路徑與換版；webchat s1 forget；ns 擋路。
+ext-register 第 0 批（static.py、checkplugs.sh）沒寫、第 2 批起照計畫（審查建議：plug 與核心重名要在程式裡檢查；README 與 agent.py 檔頭第 6 批改）；p9ft.sh 路徑有空白報 did not mount；install/README.md 9.4 KB 超 4 KB；after-promote-fixes（human-llm --help、eca-sleep 連結、舊條號、steps/guard 檔頭）；aos help 少字、llm limit 沒程式；webchat s1 forget；ns 擋路；chores 以後可擔警報廣播。
