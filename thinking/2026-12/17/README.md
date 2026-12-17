@@ -20,3 +20,4 @@
 | [ext-register-1217](ext-register-1217/README.md) | 往上指的 import 十四題已裁：1–9 照推薦，新模組 agent_state、agent_plug、eca_ext、eca_claude_compact，登記的一塊叫 plug（PLUG）；第 1 批可開工 |
 | [user-butler-1217](user-butler-1217/README.md) | 執事篩信：七題與七個新小題都裁了；他看的一定是中文，英文信由執事叫翻譯員、成本記寄件人；翻譯七題待裁 |
 | [user-attention-1217](user-attention-1217/README.md) | attention 擴充：十六題與七個新小題都裁了，在不在存 user-state.json；呼叫照舊要中文、信不因英文而退；語言五題待裁 |
+| [win-root-1217](win-root-1217/README.md) | Windows 的根：先定位置與名單、信照從根算起的位址走，kernel 要用時才開；七題待裁 |
