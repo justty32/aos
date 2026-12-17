@@ -34,7 +34,7 @@
 
 ### 還在跑的 agent（compact 後收到通知照做）
 
-1. fable 改 cost-llm（交 `cost-decide.files/.msg`）→ commit、日索引、派 opus 審。
+1. cost-llm 已交 `4fb843697`（L 掛 llm-proxy 現在做不到：它是出廠 kernel 節點、規範沒 as-llm；新待裁四題）→ opus 審中，不過就交回寫的 fable（新開也行）改。
 2. fable 改執事＋attention（答新待裁、user-state、翻譯員、英文原則；交 `attn-decide.files/.msg`）→ commit、日索引、派 opus 審。
 3. opus 審 `efb204236`（港口節點）→ 不過就交回寫的 fable 改。
 4. 之後列給他：link-sandbox 新待裁十題加名字表（在 `link-sandbox-1217/12`），以及 1、2 新冒的題。
