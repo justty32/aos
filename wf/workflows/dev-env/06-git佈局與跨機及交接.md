@@ -8,7 +8,7 @@
 
 - **多條線同時改同一棵工作樹**：靠 `commit-request claim` 先宣告自己在改哪些檔，不靠 worktree 隔開；交件也走 `wf/tools/commit-request`（鐵律 3，用法見 [dispatch/aos-teams](../dispatch/aos-teams.md)「1. commit」）。
 - **不准自己刪 worktree 或分支**：真的看到有殘留的，回報、不自己清（清理可能清掉 gitdir、丟掉未 push 的 commit）。
-- **push 由頂層在使用者點頭後做**（鐵律 2；授權怎麼問見 [user/01「push 授權」](../common/user/01-說話授權與記憶.md)），各線不 push。還沒 push 的 commit 只存在本機，本機 gitdir 不算可靠。
+- **push 由頂層在使用者點頭後做**（鐵律 2；授權怎麼問見 [user.md「什麼要先問他」](../common/user.md#什麼要先問他)），各線不 push。還沒 push 的 commit 只存在本機，本機 gitdir 不算可靠。
 
 ## 跨機、外部工具、模型端點
 

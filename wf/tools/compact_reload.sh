@@ -1,6 +1,6 @@
 #!/bin/sh
 # compact 後重讀：Claude Code SessionStart（matcher=compact）hook 呼叫，stdout 會進 compact 後的上下文。
-# 輸出：使用者偏好全文（wf/workflows/common/user.md 入口＋user/ 底下所有分檔）＋最新一條 compact 交接（wf/HANDOFF.md 第一個「## 」段）＋提醒。
+# 輸出：使用者偏好與規矩全文（wf/workflows/common/user.md，12-17 起只有這一份）＋最新一條 compact 交接（wf/HANDOFF.md 第一個「## 」段）＋提醒。
 # HANDOFF.md 沒有條目時，改印 wf/progress.json 的 open 條目（一條兩行：狀態｜標題：現況，下一行細節連結）。從任何 cwd 都能跑。
 # what／next 寫成 {"$ref": "progress/x.md"}（路徑從 wf/ 算）時，印那份 md 的第一行加全文路徑，不印全文。
 # what／next 寫成字串陣列（一句一個元素）時，接回一行印。
@@ -111,13 +111,6 @@ fi
 echo
 echo "===== wf/workflows/common/user.md ====="
 if [ -f "$user" ]; then cat "$user"; else echo "（找不到 $user）"; fi
-# user.md 已拆成 user/NN-*.md 分檔（逐字），入口只留前言與目錄，所以分檔也要讀回
-for part in "${user%.md}"/*.md; do
-    [ -f "$part" ] || continue
-    echo
-    echo "===== wf/workflows/common/user/$(basename "$part") ====="
-    cat "$part"
-done
 echo
 
 if [ -n "$sub9" ]; then

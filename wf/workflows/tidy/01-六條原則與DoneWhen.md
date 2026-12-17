@@ -17,4 +17,4 @@
 - 精簡過的檔：[content-trim](content-trim.md) 的原文檢查 → 0 行 `LOST`；報告列每檔精簡前後 bytes。
 - `find <repo> -name '*.md' -not -path '*/archive/*' -size +8192c` 列出的檔逐個看過：該收斂或拆的處理掉，本質不可分的可以留著（8 KB 是觸發檢視的訊號、不是上限，導航表放寬到 16 KB，見 [STRUCTURE](../../STRUCTURE.md)）。
 - 報告附 `moves.tsv`（`舊路徑<TAB>新路徑`）。
-- 推薦（不是硬條件，開發階段不設行數上限，[user/02](../common/user/02-交接與收工.md#開發階段不設行數上限2026-10-09-定)）：子資料夾 `README.md` 300 行內、入口 `README.md` 100 行內；名冊／登記表 8 KB 左右；`wf/progress.json` 只列 open。
+- 推薦（不是硬條件，開發階段不設行數上限；這句原本在 `common/user/02`，12-17 併檔時沒留，看 git 歷史）：子資料夾 `README.md` 300 行內、入口 `README.md` 100 行內；名冊／登記表 8 KB 左右；`wf/progress.json` 只列 open。

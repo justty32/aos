@@ -8,7 +8,7 @@
  "local": {
   "where": [
    "「為什麼選 A 不選 B」記在 `thinking/<月>/<日>/` 那份討論檔的「決定」段：使用者原文逐字＋決定編號（D1、D2…）；AI 寫的理由與過程不留（判準 `wf/workflows/tidy/content-trim.md`）。",
-   "他定了什麼、叫做了什麼，窗口收工時另外寫進 `thinking/quotes/aos-濃縮版原話/README.md` 那一則本階段總結（使用者 12-14 晚「每天睡前，或下班的收尾前…做個本階段總結」；規矩在 `wf/workflows/common/user/02-交接與收工.md`「收工」）。thinking 檔記那次討論，總結記那個階段定了什麼。",
+   "他定了什麼、叫做了什麼，窗口收工時另外寫進 `thinking/quotes/aos-濃縮版原話/README.md` 那一則本階段總結（使用者 12-14 晚「每天睡前，或下班的收尾前…做個本階段總結」；規矩在 `wf/workflows/common/user.md`「compact 與收工」）。thinking 檔記那次討論，總結記那個階段定了什麼。",
    "定下的概念同步進 `proto8/docs/CONCEPTS.md`，規範同步進 `proto8/docs/NORMS.md`；當天的 thinking 日索引（`thinking/<月>/<日>/README.md`）那一列寫一句定了什麼。",
    "hackathon 各場的評審裁決在 `wf/workflows/archive/hackathon/`（11-17 集中封存；各場紀錄已隨舊 archive 刪掉，看 git 歷史） 的紀錄；舊的 ideas/verdicts（10-13 封存）與 `docs/roadmap.md` 的 D1～D10 是更早的決策序號，不再新增。"
   ],

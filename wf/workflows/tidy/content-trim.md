@@ -51,7 +51,7 @@
 
 ## 哪些檔適用
 
-適用：規矩與流程檔（`wf/` 的 workflows、STRUCTURE、WORKFLOWS、common/user 偏好、`wf/public/` 的坑頁）、`proto*/` 的概念／規範／README，以及場次紀錄（只留裁決、收穫的坑／好處／壞處、成形的方向、待決問題與使用者原文，刪各輪過程與被後續推翻的提案）。`thinking/` 是同一條規則，寫的時候就照做，細則在 [user/03](../common/user/03-討論紀錄與規劃.md)。
+適用：規矩與流程檔（`wf/` 的 workflows、STRUCTURE、WORKFLOWS、common/user 偏好、`wf/public/` 的坑頁）、`proto*/` 的概念／規範／README，以及場次紀錄（只留裁決、收穫的坑／好處／壞處、成形的方向、待決問題與使用者原文，刪各輪過程與被後續推翻的提案）。`thinking/` 是同一條規則，寫的時候就照做，細則原本在 `common/user/03`「討論紀錄只留原文、決定、結論」，12-17 併檔時沒留，看 git 歷史。
 
 不適用（本來就是紀錄，價值在時間順序）：
 

@@ -41,7 +41,8 @@
         "④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；",
         "`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；",
         "⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；",
-        "⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。"
+        "⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。",
+        "12-17：規矩卡併進短版 workflows/common/user.md、舊檔刪了，③ 不用再做。"
       ],
       "next": [
         "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；",
@@ -152,11 +153,12 @@
         "testing、dev-env 寫「當場問或寄他的信箱」，沒講明第 440 段只有兩個窗口可寄、被派的 agent 要回報給窗口；",
         "progress 自己的 _description 還寫「有使用者專區的機器，新題照舊寄專區」；",
         "HANDOFF 最上面那條停在 12-11 16:40；",
-        "月索引 thinking/2026-12/README.md 缺 12-06 那列。"
+        "月索引 thinking/2026-12/README.md 缺 12-06 那列。",
+        "12-17：規矩卡與 user/01～03 併進短版 workflows/common/user.md、舊檔刪了（看 git 歷史 ff9d77f70），上面講規矩卡的兩項不用再對。"
       ],
       "next": "",
       "see": [
-        "[規矩卡](workflows/common/rules-card.md)",
+        "[user.md](workflows/common/user.md)（規矩卡 12-17 併進這份，舊檔看 git 歷史 ff9d77f70）",
         "[手冊](company/README.md)",
         "[管家帽](company/hats/steward.md)"
       ],
