@@ -27,4 +27,4 @@ aos-mount ~/aos/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-no
 aos-shutdown ~/aos/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
 ```
 
-`aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。
+四支都可以不給路徑：`aos-boot`、`aos-shutdown`、`aos-mount` 的根預設 `~/aos/run/root`，`aos-mount`、`aos-unmount` 的掛載點預設 `~/aos/mnt`（只給根時 `aos-mount` 照舊掛到 `$XDG_RUNTIME_DIR` 底下）；預設的根不在就報錯、不建（要建就把路徑寫出來）。`aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。

@@ -6,7 +6,7 @@ p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（F
 
 只用 Python 標準庫，直接講 `/dev/fuse` 的協定、經 `fusermount3` 掛上；從 repo 直接跑；install 只把 `p9ft` 與模組裝進 `lib/p9ft/` 給 `aos-mount`、`aos-unmount` 用（`p9ft.sh` 不裝）。給人用的，不是 agent 的工具。
 
-給人打的前端是 `aos-mount`（`proto9/tool/p9ft/`，12-15）：`aos-mount <根>` 把 p9ft 丟到背景、等掛上、印出掛載點，`aos-unmount <掛載點>` 卸掉、等 p9ft 收掉；這份是它底下那一層。`log()` 寫不出去（叫它的那頭關了管子）時照樣服務。
+給人打的前端是 `aos-mount`（`proto9/tool/p9ft/`，12-15）：`aos-mount <根>` 把 p9ft 丟到背景、等掛上、印出掛載點，`aos-unmount <掛載點>` 卸掉、等 p9ft 收掉；什麼路徑都不給時 `aos-mount` 把 `~/aos/run/root` 掛到 `~/aos/mnt`、`aos-unmount` 卸 `~/aos/mnt`（12-18；只給根時掛載點照舊是 `$XDG_RUNTIME_DIR/aos-mount/<根名>-<檢視>`）；這份是它底下那一層。`log()` 寫不出去（叫它的那頭關了管子）時照樣服務。
 
 ## 打法
 
@@ -84,7 +84,7 @@ say(){ aos req . agent say "$*"; }
 
 ## 卡住或殘留時
 
-- `aos-mount` 掛的：`aos-unmount <掛載點>`；有殼站在裡面時它退 1、列出是誰，加 `--lazy` 才硬卸；殘留的斷掉掛載也卸得掉，順手清掉 `<掛載點>.ctl`。
+- `aos-mount` 掛的：`aos-unmount <掛載點>`（`~/aos/mnt` 可以不寫）；有殼站在裡面時它退 1、列出是誰，加 `--lazy` 才硬卸；殘留的斷掉掛載也卸得掉，順手清掉 `<掛載點>.ctl`。
 - `$P/p9ft.sh down` 卸不掉：`fusermount3 -u ~/aos/scratch/p9ft/mnt`；有殼站在裡面時加 `-z`。
 - p9ft 跟它的看門行程一起被砍（例如 `kill -9` 兩個都砍）會留下一個斷掉的掛載（Transport endpoint is not connected）。這時 `p9ft.sh status`、`p9ft.sh up`、`p9ft` 都會直接印要打的那行：`fusermount3 -u <掛載點>`；`p9ft.sh down` 也會把它拿掉。只砍 p9ft 本身的話，看門行程會自己卸。
 

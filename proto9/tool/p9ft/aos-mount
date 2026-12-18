@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
-# aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] <root> [<mount point>]`) through the p9ft next to it (lib/p9ft/p9ft); a tool of this install, in no spec.
-"""usage: aos-mount [--view <view>] <root> [<mount point>]
+# aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] [<root> [<mount point>]]`; none: ~/aos/run/root on ~/aos/mnt) through the p9ft next to it (lib/p9ft/p9ft); a tool of this install, in no spec.
+"""usage: aos-mount [--view <view>] [<root> [<mount point>]]
   Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
     cd "$(aos-mount ~/aos/run/root)"
+  With neither: $HOME/aos/run/root (which must be there) on $HOME/aos/mnt (made when not there; ~/aos must be there),
+  whatever the --view (one mount point: a second view needs its own, given).
   In it each proc is a folder (its child procs in it, flat: root-normal/aaa/bbb), with @state (a copy of its state
   file), .sock (its socket) and @real (the real place: what you write under @real is really written).
   <root>         a kernel root: a folder with kernel/ in it (a real folder, not a link). It need not be running; a
                  stopped one shows no @state.
-  <mount point>  an empty folder, or not there yet (made; the folder above it must be there). Without it:
-                 $XDG_RUNTIME_DIR/aos-mount/<the root's name>-<view>, e.g. .../aos-mount/root-normal
+  <mount point>  an empty folder, or not there yet (made; the folder above it must be there). Without it
+                 (a <root> given): $XDG_RUNTIME_DIR/aos-mount/<the root's name>-<view>, e.g. .../aos-mount/root-normal
   --view <view>  normal (the default): the whole tree. Else a node interface: a folder <name>/ with a readme.md anywhere
                  in AOS_IFACE_DEFS or $AOS_HOME/iface/ (agent, eca; a name found twice fails: write its path, proc/kernel).
                  Only the procs fitting it (their meta.json "ext", their folders) are kept, the ones under a proc left
                  out lifted up to its place; the mount point and p9ft use the last name. (No interface can be normal.)
   Mounted already on that mount point for the same root and view: prints the mount point again, exit 0.
   A p9ft-run control socket <mount point>.ctl sits next to the mount point while it is mounted.
-  env     AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its iface/.
+  env     HOME: where the two defaults are.
+          AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its iface/.
           AOS_IFACE_DEFS (optional): folders (absolute, split by commas) --view looks in before $AOS_HOME/iface/.
           The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
-  exit    0 mounted, or mounted already | 1 not mounted | 2 bad use, no such interface (nothing made or started)
-  To unmount: aos-unmount <mount point>   (add --lazy when a shell still sits inside)"""
+  exit    0 mounted, or mounted already | 1 not mounted | 2 bad use, no such interface, no <root> given and
+          ~/aos/run/root not there (nothing made or started)
+  To unmount: aos-unmount <mount point>   (alone: ~/aos/mnt; add --lazy when a shell still sits inside)"""
 import fcntl, os, select, subprocess, sys, time
 
 sys.dont_write_bytecode = True
@@ -65,6 +69,22 @@ def root_check(r):
     if not os.path.isdir(k) or os.path.islink(k):
         die(f'{r} has no kernel/ in it: not a kernel root', 2)
     return os.path.realpath(r)
+
+
+def defaults():
+    """No <root> and no <mount point>: [$HOME/aos/run/root, $HOME/aos/mnt]. The root must be there (exit 2); the mount
+    point is then as if given (made when not there; the folder above it must be there)."""
+    h = os.environ.get('HOME', '')
+    if not h.startswith('/'):
+        die('no <root> given, and HOME is not an absolute path, so there is no default (~/aos/run/root): '
+            'give one (aos-mount <root> [<mount point>])', 2)
+    r, m = os.path.join(h, 'aos', 'run', 'root'), os.path.join(h, 'aos', 'mnt')
+    if not os.path.lexists(r):
+        die(f'no <root> given, and the default {r} does not exist: give one (aos-mount <root> [<mount point>])', 2)
+    if not os.path.isdir(os.path.dirname(m)):
+        die(f'no <mount point> given, and the folder above the default {m} does not exist: '
+            'give both (aos-mount <root> <mount point>)', 2)
+    return [r, m]
 
 
 def default_mnt(rroot, v):
@@ -200,13 +220,15 @@ def main(argv):
         if a == '--view':
             view = next(it, None)
             if view is None:
-                die('--view takes a value (usage: aos-mount [--view <view>] <root> [<mount point>])', 2)
+                die('--view takes a value (usage: aos-mount [--view <view>] [<root> [<mount point>]])', 2)
         elif a.startswith('-'):
-            die(f'unknown option {a} (usage: aos-mount [--view <view>] <root> [<mount point>]; aos-mount --help)', 2)
+            die(f'unknown option {a} (usage: aos-mount [--view <view>] [<root> [<mount point>]]; aos-mount --help)', 2)
         else:
             rest.append(a)
-    if len(rest) not in (1, 2) or not all(rest):
-        die('usage: aos-mount [--view <view>] <root> [<mount point>]   (aos-mount --help)', 2)
+    if len(rest) > 2 or not all(rest):
+        die('usage: aos-mount [--view <view>] [<root> [<mount point>]]   (aos-mount --help)', 2)
+    if not rest:                           # both defaults: from then on as if given
+        rest = defaults()
     if not os.path.isfile(P9FT):
         die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
     sys.path.insert(0, os.path.dirname(P9FT))

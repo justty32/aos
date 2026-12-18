@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-# aos-shutdown: stops the top kernel of a root and waits until it and everything under it is gone (`aos-shutdown <root>`).
+# aos-shutdown: stops the top kernel of a root and waits until it and everything under it is gone (`aos-shutdown [<root>]`, <root> ~/aos/run/root when not given).
 # Finds the kernel by the lock it holds on <root>/kernel/pid (and checks that pid's command line is that kernel), asks it
 # "ctl stop" (SIGTERM when it cannot be called), waits at most 30 s, then lists what is still alive under <root>; never
 # kills. The kernel itself marks what it ran sleeping, so aos-boot wakes it. Not in any spec: a tool of this install, like install.
-"""usage: aos-shutdown <root>
+"""usage: aos-shutdown [<root>]
   Stops the top kernel of <root>: "aos req <root> ctl stop" (SIGTERM to it when it cannot be called), then waits until
   it has ended and nothing it ran is left (at most 30 s from the start). What was running is marked sleeping and wakes
   with the next aos-boot <root>. Nothing is killed: what is left is listed, a line each (its pid, the AOS_* name that
   puts it under <root>, the start of its command line), then all the pids (kill it yourself, then run this again).
   Under <root>: its env has AOS_PROC_SELF or AOS_KERNEL at <root> or below, or AOS_AGENT_SELF there with AOS_KERNEL or
   AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me, hu) is not counted.
-  <root>  a kernel root (a folder with kernel/ in it) that aos-boot started.
-  env     AOS_HOME (required): the install this aos-shutdown is part of.
-  exit    0 down, or down already, and nothing left | 1 did not stop in 30 s, or something is left | 2 bad use"""
+  <root>  a kernel root (a folder with kernel/ in it) that aos-boot started. Not given: $HOME/aos/run/root
+          (~/aos/run/root), which must be there.
+  env     AOS_HOME (required): the install this aos-shutdown is part of. HOME: where the default root is.
+  exit    0 down, or down already, and nothing left | 1 did not stop in 30 s, or something is left | 2 bad use,
+          or no <root> given and ~/aos/run/root not there"""
 import os
 import signal
 import sys
@@ -56,6 +58,18 @@ def home_check():
     return h, real
 
 
+def default_root():
+    """No <root> given: $HOME/aos/run/root, which must be there. Exit 2 otherwise."""
+    h = os.environ.get('HOME', '')
+    if not h.startswith('/'):
+        die('no <root> given, and HOME is not an absolute path, so there is no default (~/aos/run/root): '
+            'give one (aos-shutdown <root>)', 2)
+    r = os.path.join(h, 'aos', 'run', 'root')
+    if not os.path.lexists(r):
+        die(f'no <root> given, and the default {r} does not exist: give one (aos-shutdown <root>)', 2)
+    return r
+
+
 def cmdline(pid):
     try:
         with open(f'/proc/{pid}/cmdline', 'rb') as fh:
@@ -92,11 +106,11 @@ def main(argv):
     if argv[:1] in (['-h'], ['--help']):
         print(__doc__)
         return 0
-    if len(argv) != 1 or argv[0].startswith('-') or not argv[0]:
-        die('usage: aos-shutdown <root>   (aos-shutdown --help)', 2)
+    if len(argv) > 1 or argv and (argv[0].startswith('-') or not argv[0]):
+        die('usage: aos-shutdown [<root>]   (aos-shutdown --help)', 2)
     home_check()
     import kernold
-    root = os.path.abspath(argv[0])
+    root = os.path.abspath(argv[0]) if argv else default_root()
     kdir = os.path.join(root, 'kernel')
     if not os.path.isdir(root) or not os.path.isdir(kdir) or os.path.islink(kdir):
         die(f'{root} is not a kernel root (no kernel/ in it)', 2)

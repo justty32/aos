@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-# aos-unmount: unmounts one p9ft mount made by aos-mount (`aos-unmount [--lazy] <mount point>`) with fusermount3; a tool of this install, in no spec.
-"""usage: aos-unmount [--lazy] <mount point>
+# aos-unmount: unmounts one p9ft mount made by aos-mount (`aos-unmount [--lazy] [<mount point>]`, ~/aos/mnt when not given) with fusermount3; a tool of this install, in no spec.
+"""usage: aos-unmount [--lazy] [<mount point>]
   Unmounts the p9ft mount on <mount point> (fusermount3 -u) and waits for its p9ft to end. Prints nothing on stdout;
   notes and errors go to stderr. The empty folder is left there (mount on it again with aos-mount).
   <mount point>  the folder aos-mount mounted on, written as for aos-mount (a relative path, a "/" at the end are
-                 fine); for the default place give the line aos-mount printed, e.g. $XDG_RUNTIME_DIR/aos-mount/root-normal
+                 fine); for the default place give the line aos-mount printed, e.g. $XDG_RUNTIME_DIR/aos-mount/root-normal.
+                 Not given: $HOME/aos/mnt (~/aos/mnt, where aos-mount with no <root> mounts), which must be there.
   --lazy         unmount even when something still sits inside (fusermount3 -u -z): the mount is gone at once, its p9ft
                  ends when the last one leaves. Without it a busy mount is left as it is and who holds it is listed.
   Not mounted: a note, exit 0. A mount left behind by a p9ft that was killed is unmounted too. A control socket
   <mount point>.ctl next to it that no p9ft listens on any more is removed.
-  env     none (AOS_HOME is not looked at: a mount is unmounted the same with any install, or none)
+  env     HOME: where the default mount point is (AOS_HOME is not looked at: a mount is unmounted the same with any
+          install, or none)
   exit    0 unmounted, or not mounted | 1 not unmounted (busy, fusermount3 failed), or unmounted but its p9ft did not
           end (not killed) | 2 bad use: no such folder, not a p9ft mount, a path inside a mount, no fusermount3
           (nothing done)"""
@@ -21,7 +23,7 @@ WAIT = 5         # s: the p9ft serving it has ended by then, or it is told
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import mntinfo  # noqa: E402  (shared with aos-mount)
 
-USAGE = 'usage: aos-unmount [--lazy] <mount point>   (aos-unmount --help)'
+USAGE = 'usage: aos-unmount [--lazy] [<mount point>]   (aos-unmount --help)'
 
 
 def note(s):
@@ -58,6 +60,18 @@ def place(arg):
         return mnt
     t = os.path.abspath(os.path.join(os.path.dirname(mnt), to))
     return os.path.join(os.path.realpath(os.path.dirname(t)), os.path.basename(t))
+
+
+def default_mnt():
+    """No <mount point>: $HOME/aos/mnt, which must be there. Exit 2 otherwise."""
+    h = os.environ.get('HOME', '')
+    if not h.startswith('/'):
+        die('no <mount point> given, and HOME is not an absolute path, so there is no default (~/aos/mnt): '
+            'give one (aos-unmount <mount point>)', 2)
+    m = os.path.join(h, 'aos', 'mnt')
+    if not os.path.lexists(m):
+        die(f'no <mount point> given, and the default {m} does not exist: give one (aos-unmount <mount point>)', 2)
+    return m
 
 
 def holders(mnt):
@@ -147,8 +161,10 @@ def main(argv):
             lazy = True
         else:
             die(f'unknown option {a} ({USAGE})', 2)
-    if len(rest) != 1 or not rest[0]:
+    if len(rest) > 1 or rest and not rest[0]:
         die(USAGE, 2)
+    if not rest:
+        rest = [default_mnt()]
     fm = shutil.which('fusermount3')
     if not fm:
         die('fusermount3 is not on PATH (it comes with fuse3; aos-mount mounts with it too)', 2)

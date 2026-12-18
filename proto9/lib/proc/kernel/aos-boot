@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-# aos-boot: starts the top kernel of a root in the background and waits until it answers (`aos-boot [--log <name>] <root>`).
+# aos-boot: starts the top kernel of a root in the background and waits until it answers (`aos-boot [--log <name>] [<root>]`, <root> ~/aos/run/root when not given).
 # The kernel locks <root>/kernel/pid itself, reads its registry and wakes what was sleeping; this only checks the root,
 # starts `$AOS_HOME/bin/aos-kernel [--log <name>] <root>` with a clean env and relays the kernel's own "error: " line when it
 # does not come up. Not in any spec: a tool of this install, like install.
-"""usage: aos-boot [--log <name>] <root>
+"""usage: aos-boot [--log <name>] [<root>]
   Starts the top kernel of <root> ($AOS_HOME/bin/aos-kernel [--log <name>] <root>) in the background and waits until it
   answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
   returns: see it with  aos req <root> kernel ls -l.
   <root>  a folder outside AOS_HOME: not there yet (made, with the folders above it that are not there either, like
-          mkdir -p), empty, or a kernel root (has kernel/ in it). Anything else is refused.
+          mkdir -p), empty, or a kernel root (has kernel/ in it). Anything else is refused. Not given:
+          $HOME/aos/run/root (~/aos/run/root), which must be there already (not made: give it to have it made).
   --log   one file name in <root> (e.g. log.txt): the kernel writes its log there; without it, no log. Not kept: give it
           each time.
   env     AOS_HOME (required): the install this aos-boot is part of. The kernel gets this shell's env, without
           AOS_PROC_SELF, AOS_KERNEL, AOS_MT_BUSY, AOS_OBJ, AOS_OP, AOS_AGENT_SELF, AOS_HOOK_EVENT, and with
-          $AOS_HOME/bin first on PATH.
-  exit    0 up, or up already | 1 did not come up | 2 bad use (nothing made, nothing started)"""
+          $AOS_HOME/bin first on PATH. HOME: where the default root is.
+  exit    0 up, or up already | 1 did not come up | 2 bad use, or no <root> given and ~/aos/run/root not there
+          (nothing made, nothing started)"""
 import os
 import select
 import subprocess
@@ -61,6 +63,19 @@ def home_check():
     return h, real
 
 
+def default_root():
+    """No <root> given: $HOME/aos/run/root, which must be there (a default is not made). Exit 2 otherwise."""
+    h = os.environ.get('HOME', '')
+    if not h.startswith('/'):
+        die('no <root> given, and HOME is not an absolute path, so there is no default (~/aos/run/root): '
+            'give one (aos-boot <root>)', 2)
+    r = os.path.join(h, 'aos', 'run', 'root')
+    if not os.path.lexists(r):
+        die(f'no <root> given, and the default {r} does not exist: give one (aos-boot <root>; '
+            'a root given that is not there yet is made)', 2)
+    return r
+
+
 def wait_state(root, end):
     """Until end: does root answer "state" with running? -> True / False."""
     while True:
@@ -95,10 +110,10 @@ def main(argv):
     log = None
     if argv[:1] == ['--log']:
         if len(argv) < 2:
-            die('--log takes a file name (usage: aos-boot [--log <name>] <root>)', 2)
+            die('--log takes a file name (usage: aos-boot [--log <name>] [<root>])', 2)
         log, argv = argv[1], argv[2:]
-    if len(argv) != 1 or argv[0].startswith('-') or not argv[0]:
-        die('usage: aos-boot [--log <name>] <root>   (aos-boot --help)', 2)
+    if len(argv) > 1 or argv and (argv[0].startswith('-') or not argv[0]):
+        die('usage: aos-boot [--log <name>] [<root>]   (aos-boot --help)', 2)
     home, rhome = home_check()
     import kernold
     import aoslog
@@ -106,7 +121,7 @@ def main(argv):
         why = aoslog.log_name_why(log)
         if why:
             die(why, 2)
-    root = os.path.abspath(argv[0])
+    root = os.path.abspath(argv[0]) if argv else default_root()
     rroot = os.path.realpath(root)
     if rroot == rhome or rroot.startswith(rhome + os.sep):
         die(f'{root} is inside AOS_HOME ({home}): give a folder outside it (a new install removes AOS_HOME whole)', 2)
