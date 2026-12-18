@@ -112,17 +112,20 @@ def answer(got, key, where):
     (429: "too fast", with its wait when it gives one), an error object sent with HTTP 200, or anything that is not a chat
     completions reply."""
     status, headers, raw = got
-    detail = ' '.join(mask(raw.decode('utf-8', 'replace'), key).split())     # masked whole, before it is cut
+
+    def detail(n):      # only on a failure: the body masked whole, then cut. Decoded as json.loads(bytes) does (a BOM
+        text = raw.decode(json.detect_encoding(raw), 'replace')     # off), so a JSON body is judged JSON as it is
+        return ' '.join(mask(text, key).split())[:n]
     if status == 429:
         w = wait_of(headers)
         raise Failed(f'{where} says too fast (HTTP 429){f"; it asks to wait {w} before the next try" if w else ""}: '
-                     f'{detail[:500]}', heard=True, kind='too fast')
+                     f'{detail(500)}', heard=True, kind='too fast')
     if status != 200:
-        raise Failed(f'HTTP {status} from {where}: {detail[:500]}', heard=True, kind=f'HTTP {int(status)}')
+        raise Failed(f'HTTP {status} from {where}: {detail(500)}', heard=True, kind=f'HTTP {int(status)}')
     try:
         full = json.loads(raw)
     except ValueError:
-        raise Failed(f'not a chat completions reply from {where}: {detail[:300]}')
+        raise Failed(f'not a chat completions reply from {where}: {detail(300)}')
     err = full.get('error') if isinstance(full, dict) else None
     if err and not full.get('choices'):        # an error object with HTTP 200, not a reply
         m = err.get('message') if isinstance(err, dict) else err
@@ -132,7 +135,7 @@ def answer(got, key, where):
     try:
         return full, full['choices'][0]['message']
     except (KeyError, IndexError, TypeError):
-        raise Failed(f'not a chat completions reply from {where}: {detail[:300]}')
+        raise Failed(f'not a chat completions reply from {where}: {detail(300)}')
 
 
 def read_key(key_file, key_env):

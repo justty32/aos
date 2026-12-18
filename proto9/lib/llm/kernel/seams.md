@@ -4,7 +4,7 @@ llm kernel 程式的接縫：之後的人要改准入、排隊、定時、log、
 
 ← [lib/llm/kernel](README.md)
 
-- **准不准進來**：`call` 先看串裡有沒有一個收這通的旗標與圖片（`fits`；一個都沒有就是 `Bad`，2，不記帳、不讀上限表），再叫一次 `PickMixin.admit(row, models, merged, raw, req, why, out)`。順序是「停了沒（1）→ 上限表（挑模型；全擋 5、表壞 1）→ 挑到的不收這通（`Bad`，2，不記帳）→ `before_call` hook（5；掛的時候帶 `--content` 的多拿 `req`；`door_hooks` 在另一條線上問，等的時候停下回 1、呼叫的人掛掉記 null，hook 之後回的不算）」；回 `None` 就是給號碼、放進排隊，回 `(返回碼, 一句話)` 就是當場答掉並記一行帳（返回碼 None：人走了，不回）。停線不改這一段。
+- **准不准進來**：`call` 先看串裡有沒有一個收這通的旗標與圖片（`fits`；一個都沒有就是 `Bad`，2，不記帳、不讀上限表），再叫一次 `PickMixin.admit(row, models, merged, raw, req, why, out)`。順序是「停了沒（1）→ 上限表（挑模型；全擋 5、表壞 1）→ 挑到的不收這通（`Bad`，2，不記帳）→ `before_call` hook（5；掛的時候帶 `--content` 的多拿 `req`；`door_hooks` 在另一條線上問，等的時候停下回 1、呼叫的人掛掉記 null，hook 之後回的不算；每次醒來先看停下與掛掉、再看 hook 回的，掛掉就結束那支 hook；沒有可擋的 hook 就不開線）」；回 `None` 就是給號碼、放進排隊，回 `(返回碼, 一句話)` 就是當場答掉並記一行帳（返回碼 None：人走了，不回）。停線不改這一段。
 - **排頭重挑**：`my_turn` 用 `choose` 重挑（一次挑用同一份上限表、同一個時間，`Limits.snapshot`），新碰到的 warn 記一行（`warn_new`，同一通同一模型同一列只記一次）；挑到 hook 沒看過的模型，`wait_turn` 另開一條線叫 `hook_again` 再問一次 `before_call`，這通呼叫同時讓出隊頭（`hooking`：後面的可以先判、先送；停下、掛掉、drop 立刻結束它，hook 之後回的不算；停下與掛掉在 cv 裡當場記進 `why`，之後的 drop 被拒）：放行記進 `hooked`，擋下就把那個模型從 `models` 拿掉，再在原位重判。進來時挑的模型一直留著，串不會挑空。
 - **排隊**：`self.q` 裡一顆一個 dict（`n` 號碼、`state` waiting／running／done、`size` stdin 位元組、`msgs` 歷史幾則、`models` 排頭可改挑的、`hooked` hook 放行過的、`warned` 記過的 warn、`why`、`end`…，見 `llmkline` 檔頭）。`done` 是答案已經在手上，`drop` 這時就來不及。改順序、暫停都改 `my_turn` 與 `self.q`，改完 `self.cv.notify_all()`。
 - **先到先送**：排頭在等上限表 `"who": "each"` 那一列時，後面的人也一起等（不跳過它），先到先送照舊。

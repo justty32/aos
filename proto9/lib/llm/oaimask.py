@@ -5,8 +5,16 @@ import json, re
 
 # A JSON string as it stands, quotes and escapes in it. One with no closing quote runs to the end of the text (a
 # backslash last too): it is matched once, so the scan stays linear; it does not decode, so it is never let through.
-STR_RE = re.compile(r'"(?:[^"\\]|\\.)*(?:"|\\?\Z)', re.S)
+# Possessive (Python 3.11 and on): nothing kept to go back to, a 10 MB string takes no more memory than itself (the
+# plain "(?:[^"\\]|\\.)*" kept about 120 bytes for each character). Before 3.11 the same matches, unrolled: memory
+# for each escape, not each character.
+try:
+    STR_RE = re.compile(r'"(?:[^"\\]++|\\.)*+(?:"|\\?\Z)', re.S)
+except re.error:
+    STR_RE = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)', re.S)
+TOK_RE = re.compile(STR_RE.pattern + r'|-?[0-9][-+.0-9eE]*', re.S)      # a string, or a number outside them
 DEEP = json.dumps('(reply not shown: too deeply nested to mask its key)')
+BROKE = json.dumps('(reply not shown: its key stood outside its strings, where *** would break the JSON)')
 
 
 def is_json(s):
@@ -23,39 +31,49 @@ def is_json(s):
 
 def mask(s, key):
     """The key as *** ("Masking keys" in aos-spec/llm/kernel/key): where it stands as it is, and inside any string of a
-    JSON text once decoded. In a JSON text each string (or object key) that holds it once decoded is put back in its
-    place masked; nothing else of the text changes (numbers, blanks, a key twice in one object: each string is looked
-    at where it stands, nothing is read into a dict). A masked string keeps non-ASCII as it is, unless a lone surrogate
-    is in it (then every one as \\u....). Text that is not JSON stays as it is. A text too deeply nested for the reader
-    is looked at the same way; an escape in it that is not in a string that decodes leaves nothing of it going out
-    (one line saying so): never a hidden key."""
-    s = s.replace(key, '***')
-    if '\\' not in s:         # no escape: each string decodes to what stands, already masked
+    JSON text once decoded. Whether the text is JSON is judged on it as it came, before anything is masked. In a JSON
+    text each string (or object key) that holds it, as it stands or once decoded, is put back in its place masked;
+    nothing else of the text changes (numbers, blanks, a key twice in one object: each string is looked at where it
+    stands, nothing is read into a dict). A masked string keeps non-ASCII as it is, unless a lone surrogate is in it
+    (then every one as \\u....). Outside the strings, a number holding the key becomes a string, masked ("9***7"), so
+    the text stays JSON; any other hit there (true, or across two numbers) leaves nothing of it going out (one line
+    saying so). Text that is not JSON gets the plain replace. A text too deeply nested for the reader is looked at the
+    same way; an escape in it that is not in a string that decodes leaves nothing of it going out (one line saying
+    so): never a hidden key. (A key holds no blank, " or \\: key_bad in oaicli.)"""
+    if '\\' not in s and key not in s:     # no escape: each string decodes to what stands, and the key is not there
         return s
     ok = is_json(s)
     if ok is False:
-        return s
+        return s.replace(key, '***')
     bad = []
 
     def one(m):
         t = m.group(0)
         if '\\' not in t:
-            return t
+            return t.replace(key, '***')
         try:
             x = json.loads(t)
         except ValueError:
             bad.append(t)
-            return t
-        if key not in x:
-            return t
-        x = x.replace(key, '***')
-        y = json.dumps(x, ensure_ascii=False)
-        try:
-            y.encode('utf-8')
-        except UnicodeEncodeError:
-            y = json.dumps(x)
-        return y
+            return t.replace(key, '***')
+        if key in x:
+            x = x.replace(key, '***')
+            t = json.dumps(x, ensure_ascii=False)
+            try:
+                t.encode('utf-8')
+            except UnicodeEncodeError:
+                t = json.dumps(x)
+        return '"***"' if key in t else t     # the key standing across an escape ("\\nabc" for "nabc")
     out = STR_RE.sub(one, s)
     if ok is None and (bad or '\\' in STR_RE.sub('', s)):     # an escape outside the strings, or in one that does
         return DEEP                                            # not decode, could hide the key: not shown
+    if key in out:          # outside the strings now: in a number it becomes a string; anything else, BROKE
+        def num(m):
+            t = m.group(0)
+            return t if t[0] == '"' or key not in t else json.dumps(t.replace(key, '***'))
+        out = TOK_RE.sub(num, out)
+        if key in out:
+            out = out.replace(key, '***')
+            if ok:
+                return BROKE
     return out

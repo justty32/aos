@@ -12,6 +12,7 @@ import proclib as P
 
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 HOOK_TIMEOUT = 60              # seconds, the default timeout (aos-spec/proc/hook/impl)
+SEAL_WAIT = 5                  # seconds hook_seal waits at most for the hooks being started
 
 
 class HookMixin:
@@ -26,7 +27,7 @@ class HookMixin:
         self.hflags = dict(flags or {})
         self.hooks = {}              # event -> {name: {"target", "blockable", "timeout"[, key: true]}} (kept in self.hpath)
         self.hookq, self.hook_worker, self.hook_busy = [], None, False
-        self.hstarting, self.hsealed = 0, False     # hooks being started now; sealed: none starts any more (hook_seal)
+        self.hstarting, self.hsealed, self.hlate = 0, False, False     # starting now; none starts; gave up (hook_seal)
 
     def hooks_load(self):
         try:
@@ -149,15 +150,14 @@ class HookMixin:
             raise L.UsageError(f'usage: {self.hdomain} hook {ev} ls | rm <name> (nothing done)')
         raise L.unknown_word(sub, ev_rows, f'{self.hdomain} hook {ev}')
 
-    def call_hook(self, event, n, h, ev):
-        """Run one hook (outside the lock). -> None when it could not be started, SEALED when the proc is ending (hook_seal:
-        not started), else (exit code, its output). One the proc ended itself (killed after hook_seal) tells no outcome."""
+    def call_hook(self, event, n, h, ev, cancel=None):
+        """Run one hook (outside the lock). -> None: it could not be started; SEALED: the proc is ending (hook_seal) or cancel
+        (an Event) is set, not started; else (exit code, its output). One the proc ended (hook_seal, cancel): no outcome."""
         with self.cv:
-            if self.hsealed:
+            if self.hsealed or (cancel is not None and cancel.is_set()):
                 return SEALED
             self.hstarting += 1
-        st = Starting(self)
-        ns = {}
+        st, ns = Starting(self), {}
         try:
             try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
                 words = aoslater.replace([h['target']] + list(h.get('argv') or []))
@@ -165,7 +165,7 @@ class HookMixin:
                 ns['why'] = str(e)
             else:
                 t0 = time.monotonic()
-                rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=st,
+                rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=st, cancel=cancel,
                                          env=self.hook_env(event), nostart=ns)
         finally:
             st.settle()
@@ -173,18 +173,19 @@ class HookMixin:
             self.log(f'{event} hook {n} could not be started ({ns["why"]}); let the call through')
             self.hook_tell(self.hook_outcome, event, n, 'missing', dict(h))
             return None
-        if rc < 0 and self.hsealed:      # ended by the proc itself as it ends (hook_seal, then killed): not its outcome
+        if (rc < 0 and self.hsealed) or (cancel is not None and cancel.is_set()):     # ended by the proc: not its outcome
             return rc, out
         kind = ('ok' if rc == 0 else 'crashed' if rc < 0 else      # run_capture: 124 and the time used up = it was killed
                 'timeout' if rc == 124 and time.monotonic() - t0 >= h['timeout'] else 'blocked')
         self.hook_tell(self.hook_outcome, event, n, kind, dict(h))
         return rc, out
 
-    def gate(self, event, data, more=None):
+    def gate(self, event, data, more=None, cancel=None):
         """The event -- the notify hooks queued ("Notify-only hooks" in aos-spec/proc/hook), then the blockable ones in ls order:
         the first non-0 (a crash or a timeout too) blocks ("Blocking hooks", "Several blocking hooks on one event", "The
         reason for a block"). more: {key: value} for the hooks added with a domain flag of that key (the llm kernel's
-        "content"): their event is data plus those keys; every other hook gets data alone. -> (name, reason) or None."""
+        "content"): their event is data plus those keys; every other hook gets data alone. -> (name, reason) or None.
+        cancel (a threading.Event, the caller gone): once set the hook running is ended and no other starts."""
         evs = {}
 
         def ev_for(h):
@@ -208,11 +209,11 @@ class HookMixin:
         for n, h in hs:
             if not h['blockable']:
                 continue
-            res = self.call_hook(event, n, h, ev_for(h))
+            res = self.call_hook(event, n, h, ev_for(h), cancel)
             if res is None:
                 continue
-            if res is SEALED:      # the proc is ending: its caller answers that, not this
-                return n, 'not run: stopping'
+            if res is SEALED:      # the proc is ending, or the caller gone: its caller answers that, not this
+                return n, 'not run: stopping or cancelled'
             rc, out = res
             if rc != 0:
                 return n, out.strip() or f'exit {rc}'
@@ -233,12 +234,16 @@ class HookMixin:
 
     def hook_seal(self):
         """At the end, before the proc ends what still runs in self.children: no hook starts from now on (call_hook gives
-        SEALED), and -> once each one that was being started is in self.children or could not start. Not waited for to
-        end."""
+        SEALED), and -> once each one that was being started is in self.children or could not start, or after SEAL_WAIT s
+        (a start stuck that long: its process is ended the moment it is there, Starting.add). Not waited for to end."""
+        end = time.time() + SEAL_WAIT
         with self.cv:
             self.hsealed = True
-            while self.hstarting:
+            while self.hstarting and time.time() < end:
                 self.cv.wait(0.1)
+            late = self.hlate = self.hstarting
+        if late:
+            self.log(f'{late} hook(s) still being started after {SEAL_WAIT} s; not waited for, ended once started')
 
     def hook_drain(self):
         """At the end: let the notify hooks run out (at most 2 s), then drop what is left."""
@@ -260,8 +265,10 @@ class Starting:
         self.proc, self.done = proc, False
 
     def add(self, p):
-        self.proc.children.add(p)
+        self.proc.children.add(p)      # first: with hlate unset now, it is among those the proc ends after hook_seal
         self.settle()
+        if self.proc.hlate:      # hook_seal gave up on it: the proc may have ended its children already
+            L.killpg(p)
 
     def discard(self, p):
         self.proc.children.discard(p)

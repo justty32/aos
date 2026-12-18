@@ -89,35 +89,45 @@ class PickMixin:
             self.warn_new(v, row['model'], seen)
         return None
 
-    def ask_hooks(self, data, req, what):
+    def ask_hooks(self, data, req, what, cancel=None):
         """(out of self.cv) The before_call hooks asked about data -> None (let through) or (name, reason). What fails in
-        asking them is logged by its type only (its words may hold the event, the conversation too) and blocks."""
+        asking them is logged by its type only (its words may hold the event, the conversation too) and blocks. cancel
+        (a threading.Event): set, the hook running is ended and no other is started (prochook.gate)."""
         try:
-            return self.gate('before_call', data, more={'content': req})
+            return self.gate('before_call', data, more={'content': req}, cancel=cancel)
         except Exception as x:      # not to be
             self.log(f'before_call hooks could not be asked about {what} ({type(x).__name__}); not sent to it')
             return '-', 'the before_call hooks could not be asked'
 
     def door_hooks(self, data, req, out):
         """The before_call hooks asked as a call comes in, on a thread of their own, the caller waiting meanwhile ("before_call"
-        in aos-spec/llm/kernel/hook): -> 'stopping' or 'hup' the moment L stops or the caller hangs up (what the hooks say
-        then is not kept; their process is one of self.children: wait_done ends it with the rest), else what they said."""
-        box = []
-
-        def ask():
-            r = self.ask_hooks(data, req, f'a call from {W.clean(data["from"])}, model {data["model"]}')
-            with self.cv:
-                box.append(r)
-                self.cv.notify_all()
-        threading.Thread(target=ask, daemon=True).start()
+        in aos-spec/llm/kernel/hook): -> 'stopping' or 'hup' the moment L stops or the caller hangs up, else what they
+        said. Stopping and the hang-up are looked at before what they said, at every wake: a caller gone before a quick
+        block is 'hup' (nothing to answer), not 5. On a hang-up the hook running is ended (cancel: no outcome told); on
+        stopping it is one of self.children, wait_done ends it with the rest. With no blockable before_call hook there is
+        nothing to wait for: asked here (the notify ones only queued), no thread."""
+        box, cancel = [], threading.Event()
+        what = f'a call from {W.clean(data["from"])}, model {data["model"]}'
+        with self.cv:
+            some = any(h.get('blockable') for h in self.hooks.get('before_call', {}).values())
+        if not some:
+            box.append(self.ask_hooks(data, req, what))
+        else:
+            def ask():
+                r = self.ask_hooks(data, req, what, cancel)
+                with self.cv:
+                    box.append(r)
+                    self.cv.notify_all()
+            threading.Thread(target=ask, daemon=True).start()
         with self.cv:
             while True:
                 if self.is_stopping():
                     return 'stopping'
+                if P.hung_up(out):
+                    cancel.set()
+                    return 'hup'
                 if box:
                     return box[0]
-                if P.hung_up(out):
-                    return 'hup'
                 self.cv.wait(0.1)
 
     def warn_new(self, v, model, seen):
