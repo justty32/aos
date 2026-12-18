@@ -12,27 +12,30 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-18 16:15（公司）——`alt`（窗口、派工）下班前
+## 2026-12-18 晚（家機）——main（窗口）compact 前
 
-寫的人：公司的 `alt`。回覆繁中，白話、短。下一個讀這條的，多半是**家機**的窗口（12-19、12-20 他在家），或下週一公司的 alt。
+寫的人：家機的 main。回覆繁中，白話、短。他在家（12-19、12-20 也在家）。
 
-### 今天收的尾
+### 授權與額度
+- Claude 這週額度剩約一成，12-19 16:00 重置；原本說 12-19 13:00 後才開工，但他說 compact 完**馬上拆 progress**（他自己決定的，照做，省著用、派 sonnet）。
+- 美國高峰時段不做正事，改做理解／裁決／深聊。
+- push 照每晚 23:00。老規矩：事情盡量交給 agent，窗口負責跟他說話。
 
-- **llm kernel preset 一串模型**：審七輪，停在第七審（他同意只剩邊緣就停）；剩兩個邊緣記在 progress `llm-kernel-tails`。最後一筆 `25acec573`。
-- **eca 預設覆寫**：A `4c47e67e1`（claude 擴充預設開、關 auto memory）、D `97b57760d`（guard 畫面外）、C `0b3775f0f`（agy 續接系統提示）。astra #251 回了兩項必改（都要特定設定組合才觸發），記在 `thinking/2026-12/18/eca-override-1218/STATUS.md` 末尾；astra 其餘續審的回信可能還會來。
-- **B 段（歷史與取消對齊）與 fable 列的細部決定**：他說「應該都會是明後天假日在家裡做」。全部在 `thinking/2026-12/18/eca-override-1218/`（patch、派工書、筆記、兩份審查、STATUS）。
-- **llm_proxy**：Claude 訂閱那條拿掉了（他說不合 Claude 規定），只留 API key；preset `claude-chore/work/review/see` 指 `anthropic-*`；README 有「另一台只用 API key」一節。家機要另放一把 key（`./api_key_update.py anthropic`），效期開長。家機 ChatGPT 那條也有。
-- **wca**：分頁腳本 0.3.10 重貼後仍不 poll；它與「Windows 跑 agent（總管、wca）」都等下週（progress `user-to-win`）。
-- **公開 aos**：progress `aos-public`，等他看合約、問公司。他想開乾淨新 repo；窗口說清乾淨不解決權利歸屬。
-- **自動記憶**搬進 `wf/workflows/common/user.md`「從窗口自動記憶搬來的」一節（`7606505bc`）。
+### compact 後第一件：progress.json 拆檔（進度條 `progress-split`）
+- 用 aos 的 `$ref` 指示詞：`wf/progress.json` 留骨架，各類一檔放 `wf/progress/`，骨架用 `{"$ref": …}` 指過去。
+- 類別先照窗口擬的：進行中、等使用者、小事雜物、暫停、遠期、凍結；**進行中和等使用者他嫌多，要再往下拆**（進行中按題目：eca、llm、規範、程式尾巴…；等使用者按要他裁／要他做／要他談）。
+- 要改：`wf/tools/commit_queue*.py` 的 progress_upsert／delete 順著 `$ref` 找條目、新條指定類；`wf/tools/compact_reload.sh` 展開；AGENTS.md 等指路；順便逐條對 git log 清掉做完的。分好先給他看再交。
 
-### 重裝（16:12 做完）
+### 今晚裁的（都已進 progress、commit 到 489caeb5f）
+- **B 段**（`eca-override`）：走乙，eca 上 `history rm|set|summarize` 直接拒絕噴 error，match 整套拿掉；Esc 當失敗、Interrupt 發 eca_stop、/clear 作廢欠著的。開工前再跟他審一次。接手夾 `thinking/2026-12/18/eca-override-1218/STATUS.md` 末尾有初裁。
+- **eca-kernel**（新條）：eca 不脫離 agent 規範、eca-llm 留；eca-kernel 限一台電腦同時開的 CLI 數與 cpu/mem 總和；細節讓 fable 規劃初版給他看。
+- **插話**：opus 研究可行（`thinking/2026-12/18/eca-interject.md`，stream-json 輸入），要一次 haiku 實測；cost 要跟著改。
+- **規範題**（`p9-talk-later`）：hook 清舊的拿掉；tooldef 規範寫 X tooldef 優先（規範還沒改）；timer 不進擴充；審核 kernel、公司成員模型結掉；擴充＝子領域已結（base/main.md 的 Godot 比喻）；誠信等 C 與 kernel 之後，他補了比喻：`.decl` 像 C 函數宣告，宣稱符合介面像 C++ 繼承 virtual class（後者規範還沒寫法）。
 
-- 他關樹後跑了 `~/aos/scratch/reinstall-1218.sh`：裝的是 `d034dccaf`，舊的在 `~/aos/scratch/home-bak-1218-1612`，樹已開回來，六個 proc 都在。
-- 腳本的毛病：最後的 `aos-peer-setup` 要樹在跑，關樹時跑會停在那步（暫存夾沒清）。16:14 alt 手動重跑：港口 `.exec` 已指 `~/aos/home/lib/peer/peer`，`peer sync` 試過正常。下次重裝前把 peer-setup 移到開樹後。
-- 起來後各 Claude Code eca 帶 claude 擴充、auto memory 關（alt 自己已是）；記憶已搬進 `wf/workflows/common/user.md`。
+### 家機的樹（今晚掛的）
+- repo-aos 底下：main、argon（agy，重建、模型 `gemini-pro-orchestrator-neon`）、astra（**fsm**，不是 codex；preset review＝ChatGPT astra）、fsm-claude（preset claude-chore＝haiku）。源夾都在 `~/repo/aos-private/`（本機 git，無遠端）。
+- 頂層 kernel 底下 llm kernel `llm-proxy`；LiteLLM 背景跑（`setsid nohup ./start_litellm.sh`，log `~/aos/litellm.log`），Anthropic key 他放的、ChatGPT 登入已轉（到 12-28）。fsm 起時要 `--env AOS_LLM_KERNEL=$HOME/aos/run/kernel/procs/llm-proxy`。
+- 港口已重跑 aos-peer-setup，`.exec` 指安裝那份。
 
-### 授權
-
-- push：今天 17:00 那次由 alt 在他關樹前推（只推 main，不 force）。家機照每晚 23:00。
-- 額度：這個 Claude 帳號 12-19 16:00 重置。
+### 之後（額度重置後）
+修 A/D/C 必改 → astra 審 → 縮小版 B 段 → 插話 haiku 實測 → fable 規劃 eca-kernel → tooldef 規範那句。
