@@ -6,6 +6,6 @@
 
 | 份 | 一句話 |
 |---|---|
-| [llm-proxy-shape-1218](llm-proxy-shape-1218/README.md) | cost-llm-1217 的 13～19 照「llm-proxy 一個物件、兩種身分（agent、llm kernel）」重對：沒有要重裁的，十三處換說法、五樣要補；公司那台已經是一個物件、只差帶上 llm；合起來的樣子、架的程式、邊緣 33～42；四題待裁 |
+| [llm-proxy-shape-1218](llm-proxy-shape-1218/README.md) | cost-llm-1217 的 13～19 照「llm-proxy 一個物件、兩種身分（agent、llm kernel）」重對：沒有要重裁的，十三處換說法、五樣要補；公司那台已經是一個物件、只差帶上 llm；合起來的樣子、架的程式、邊緣 33～42；四題 12-18 都裁了（照推薦），施工在線 llm-carry-1218 |
 | [ext-facet-1218](ext-facet-1218/README.md) | 物件的面向與協議：本體清單 "ext" 列了的同名子夾就是面向夾，協議從登記起算，`aos exec X eca …` 與 `aos exec X/eca …` 是同一件事；十題 12-18 全照建議裁了、同一天施工完（掛載的節點夾長面向小夾與 `.exec`、`.sock` 連結；規範新檔 `base/ext/aspect.md`；`aos` 對面向夾多說一句怎麼打）；exec-real-1217 的「`aos` 指令那一半」先放著；活樹要重裝重掛才看得到 |
 | [call-abi-1218](call-abi-1218/README.md) | 統一的呼叫介面與宣告格式的規範草稿：以 exec、req 為底，物件身上放一份宣告 `.decl`（檔或夾，登記＝放一個檔），鍵沿用 `.cost` 的寫法，欄位全部可省、最小就是 help 的一列；十二題 12-18 都裁了（第 6 題 `aos call` 兩邊都答就報錯，其餘照建議），現在在線 call-abi 照 09 第 12 題的先後施工 |

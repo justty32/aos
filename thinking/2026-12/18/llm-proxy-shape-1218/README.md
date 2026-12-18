@@ -21,6 +21,8 @@
 
 ## 要你答的（[07](07-待裁.md)）
 
+**12-18 四題都裁了：照推薦**（「都照推薦，開工吧」，記在 07 第一節）。施工在線 `llm-carry-1218`。
+
 | # | 題 | 推薦 |
 |---|---|---|
 | 1 | 兩種身分是 agent 與 llm kernel，litellm 在外面，對不對 | 對 |
@@ -44,4 +46,4 @@
 
 ## 沒動的
 
-程式、規範、安裝、活樹、`localhost:4000`、`~/repo/llm_proxy`、`wf/` 都沒動。活樹只看過 `~/aos/run/root/kernel/procs/llm-proxy` 與 `peer-manjaro` 兩個夾的檔名與 `meta.json`、`state`、`agent/status`，還有 `~/aos/mnt` 的檔名。cost-llm-1217 只在 13～19 各檔頂上加一行；它的入口已經 7996 位元組，沒有加。
+程式、規範、安裝、活樹、`localhost:4000`、`~/repo/llm_proxy` 都沒動；`wf/` 只有進度檔 `llm-proxy-shape` 那一條跟著這一夾的交件改了。活樹只看過 `~/aos/run/root/kernel/procs/llm-proxy` 與 `peer-manjaro` 兩個夾的檔名與 `meta.json`、`state`、`agent/status`，還有 `~/aos/mnt` 的檔名。cost-llm-1217 只在 13～19 各檔頂上加一行；它的入口已經 7996 位元組，沒有加。
