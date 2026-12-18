@@ -12,38 +12,56 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-18 午前（公司）——`alt`（窗口、派工）compact 前
+## 2026-12-18 午後（公司）——`alt`（窗口、派工）第二次 compact 前
 
 寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。回覆繁中、白話、短。
 
-### 授權與分工（今天定的）
+### 授權與分工
 
-- **派工**：「小東西不用交給fable，讓opus去做就好，思考程度開高點」「fable就是作為規劃設計、統籌全局、指揮的高級長官。並且很貴」「比較大的施工，也就是fable指揮一個或多個opus動手做」。小修派 opus（effort high）；設計、草案、大施工派 fable 指揮。記在 alt 的記憶 `small-tasks-opus`。
-- **push**：aos repo 今天**沒有**說推；本機領先 origin 17 個（`f7c819cd6`～`38abfa712`）。`aos-comp-wsl` 早上推過 `b80e0ee`，之後 `40fc4f5`（Windows 安裝）、`8eabf01`（argon 模型名）沒推，等他說；`~/repo/llm_proxy` 的 `e772e70`（乾淨環境）沒推。
-- `~/.zshrc` 可以改（今天補了 `aos-unmount` 別名，備份 `~/aos/scratch/zshrc-backup-1218`）。
-- 刪過：`peer-manjaro-old-1217`（`kernel rm --kill`）、scratch 舊東西 5.3G、測試留下的 6 份小對話檔。
+- **派工**：小修派 opus（effort high）；設計、大施工派 fable 指揮 opus（記憶 `small-tasks-opus`）。
+- **push**：「push就等今天下班前」。下班前（17:00）推三處，只推 main、有衝突就停：
+  - `~/repo/aos`：今天全部，領先 origin 約 38 個；
+  - `~/repo/aos-comp-wsl`：`40fc4f5`、`8eabf01`；
+  - `~/repo/llm_proxy`：`e772e70`。
+- **刪 Windows 樹**：「關掉並刪掉」，指他 08:19 在 Windows 手動起、根在 `C:\code\aos\run`（pid 36076）的樹。已寄 comp-wsl #176 去做，要它刪前先看夾、別動 home，等它回 DONE。
 
-### 今天裁的
+### 今天午後裁的
 
-- **面向（ext-facet-1218）**：十題全照推薦，已施工（`e3bf5cf9f`、`24533234c`、`41ee7ff41`、`217ce99e8`，argon pass）。「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？」→ kernel proc 也要寫本體清單（派 opus 中）。替身夾「隨意」→ 搬 `base/real.md`。
-- **call-abi-1218**：第 6 題「exec和req不要混合…直接報錯」；「沒寫宣告、宣告過期，這些都是自己要承擔的風險」。其餘 11 題待裁（`d9167346a`）。今天的 `aos call` 兩邊都答會默默選一邊，草案 10「第零步」列了要改的。
-- **llm-proxy-shape-1218**：四題都照推薦、開工（fable 指揮中）。
-- **me leave**：「使用者設定了何時會關機離開」＋`me leave clear`（`9b0a02f32`）。
-- **aos-shutdown**：選 1（只帶 `AOS_AGENT_SELF` 的不算樹下）；擋不住的「當作eca有這個特權」（`cd2836c84`、`13bf050f7`）。
-- **bin 加 aos- 前綴**（`38abfa712`，舊名先留過渡連結）；lib 檔名不動，「aosxxx換成aos_xxx…不急」（進度 `lib-aos-underscore`）。
-- **aos-boot/shutdown/mount/unmount 沒給路徑時預設 `~/aos/run/root`、`~/aos/mnt`**（選 3），`.zshrc` 改成把 `$AOS_HOME/bin` 放進 PATH。還沒派（等上面幾條線交完再派 opus）。
-- 規範三句（timer cannot-be-called、peer 門牌、eca 沒畫面就拒絕）`398ad1142`。
+- **call-abi-1218**：其餘 11 題「都按照建議。」；檢查程式做成 `aos decl --check X`（他選的）；`aos_call` 的欄位叫 `args`、`argv`、`names`；旗標值 `-` 開頭照舊組成 `--to -x`（「剛剛按錯了，都按照推薦吧」）。
+- **aos-mount**：「這是可選的，沒給的話就mnt。然後如果mnt已經掛載了，那就報錯。」
+- **llm 通知不開新對話**（「不開新對話」），維持現狀。
 
-### 還在跑
+### 午後 commit（都在 main、沒 push）
 
-- fable 指揮 llm-carry-1218（agent 帶上 llm kernel、llm-proxy、流水線員工、`llm-setup`）：工作樹裡 `proto9/lib/agent/*`、`proto9/lib/llm/kernel/*` 的未交改動是它的；它還 claim 著 `proto9/lib/llm/kernel/README.md`（裡面那行 `bin/aos-llm-kernel` 是改名那條的，叫它一起交）。
-- opus 做 kernel proc 寫本體清單＋記替身夾與 lib 進度（交件名 `kernel-list`）。
-- comp-wsl：Windows 的 aos-shutdown、aos-mount/unmount（信 #126）。
-- argon 待回：`d9167346a`、`13bf050f7`＋`38abfa712`。
+- kernel 寫本體清單 `71743e883`；四支指令預設路徑 `8803e2191`；argon 備註小修 `ae03f0c11`；mount 已掛就報錯＋unmount 斷掉的掛載 `2bb8f490d`。
+- call-abi 十一筆：`de3dab5b6` `8646cbd95` `ceaed8e06` `39bb97906` `1d2c84d65` `feff01547` `d994c0377` `593f0678d` `18c78fafd` `3343832df` `3e5825af4` `f9e20be1f`。施工紀錄在 `thinking/2026-12/18/call-abi-1218/11-施工紀錄.md`；剩下要做的（補型別等）記在 progress `call-abi-rest`。
+- llm-carry：`c635e707f`（裁決）、`aa4844be6`（施工）、`eed8fd0be`（審查修正）。
+- argon 已過：`71743e883`、`8803e2191`（必改在 `2bb8f490d`）、`ae03f0c11`、`2bb8f490d`、`d9167346a`、`13bf050f7`、`38abfa712`（必改在 `ae03f0c11`）、`de3dab5b6`、`8646cbd95`、`ceaed8e06`（必改在 `39bb97906`）、`39bb97906`、`1d2c84d65`、`feff01547`（必改在 `d994c0377`）、`d994c0377`。
+- **argon 待回**：`593f0678d`、`18c78fafd`、`3343832df`、`3e5825af4`、`f9e20be1f`、`eed8fd0be`。有必改就派 opus 修。call-abi 的指揮已結束；要接著修就開新的 opus，看 11-施工紀錄。
+
+### 在跑的
+
+- comp-wsl：Windows aos-shutdown 做一半，掛載方案在查（之後會問他：ProjFS 要管理員一次，或裝 WinFsp）；預設路徑對齊成 `C:\code\aos\run\root`、`C:\code\aos\mnt`；外加刪 Windows 樹（#176）。
+- 子 agent 都收了。
 
 ### 下一步
 
-1. 收上面幾條的交件 → commit → 送 argon（每件都送）。
-2. 派 opus：四支指令預設路徑（選 3）；小修一批（argon 備註：`butlerleave.py:82-83` 切 "?"、`base/cmd/help.md` 提 meta.json、`aosaspect.py:14` 用詞、`p9ft/disk.py:133` 是否看 ext-original）。
-3. **重裝**（先暫存試、備份 home）：上面全部＋`leave_set`；換掉 instance 裡 `lib/agent-1207` 舊路徑後拿掉相容連結；照 `~/aos/scratch/bin-rename-live.txt` 換舊 bin 名（`.zshrc` 的 `me`、webchats-maigpt/test 的 llm 行），之後拿掉過渡舊名連結；`.zshrc` 改 PATH；重掛 p9ft；重起執事接 leave-ask timer；用真的信驗執事。不重起 alt 與 repo-aos kernel。
-4. Windows：使用者要設 `AOS_HOME=C:\code\aos\home`、PATH 加 `C:\code\aos\home\bin`；照 comp-wsl #122 的四行在 PowerShell 裝。
+1. 收 argon 的回信，有必改就派 opus 修、交件、再送審。
+2. 下班前推三處。
+3. **重裝**（argon 都過後；先在暫存環境試、備份 home）：
+   - 換掉 instance 裡 `lib/agent-1207` 的舊路徑，拿掉相容連結；
+   - 照 `~/aos/scratch/bin-rename-live.txt` 換掉舊 bin 名，之後拿掉過渡舊名；
+   - `.zshrc` 改成把 `$AOS_HOME/bin` 放進 PATH，拿掉那些 alias，`me()` 改叫 `aos-me`；
+   - 重掛 p9ft；
+   - 重起執事、接上 leave-ask timer，寄一封真的信驗；
+   - 不重起 alt 和 repo-aos kernel。
+   - 重裝後的變化：`aos call X eca …`、`aos call X/agent mail …` 會退 2，要明寫 exec 或 req；新起的 eca-claude、fsm 多 `aos_decl` 工具。
+4. **llm-proxy 上線**（重裝後、他在座）：
+   - llm-proxy 在自己 repo 放名單，對它跑 `llm-setup`；
+   - 提示草稿定稿；
+   - 三隻 fsm 的 llm 行換過去，`agent llm timeout` 設 600。
+5. **小尾巴**：
+   - `proto9/lib/base/req/layout-check:49` 還印舊名；
+   - `base/cmd/main-detail.md` 英文剩 6 B，`base/readme.md` 剩 18 B，下次加字先拆；
+   - `proto9/tool/README.md` 超過 8 KB；
+   - lib 檔名 aos_xxx（不急）。
