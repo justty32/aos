@@ -13,7 +13,7 @@ Determine request support by inspecting entries (a sock, or `.in` and `.out`; se
 - Inspect only the first word after X. `aos exec X a b …` can reach `X/a/.exec`, never `X/a/b/.exec`.
 - Reach deeper subdomains needing caller-side work through their parent domain's attached program.
 - Programs fixed by a spec at deeper paths are not routed this way; run them by path. Example: aos-spec/agent/mail's delivery program, `R/agent/mail/.exec`.
-- If X has its own exec metatable, run X with all words and let its program handle them.
+- If X has its own exec metatable, run X with all words and let its program handle them. When the first word names an aspect X carries, its program must handle it the same as running `X/<domain>` with the words after it (see "What X promises" in aos-spec/base/ext).
 - Run the attached program as `X/<domain>`'s exec metatable. Its `AOS_OBJ` is `X/<domain>`, where the metatable was found (see "Who runs the metatable program" in main), not X.
 - Each domain's spec defines which words need caller-side work and what its attached program does.
 

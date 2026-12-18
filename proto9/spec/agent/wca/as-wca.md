@@ -19,6 +19,7 @@ An agent carries wca at level X. Whether it is a wca is its own declaration: it 
 
 - Requests: only at X, with words starting with `wca`: `X wca session`, `X wca new`, `X wca ext`.
 - `X/wca/`: the record of which conversation on W it uses; see "One wca, one conversation" in main.
+- `X/wca` is X's wca aspect folder, with neither `X/wca/.exec` nor `X/wca/.sock`: call wca by its words on X (see "Two spellings of one call" in aos-spec/base/ext).
 
 ## When wca is stopped
 

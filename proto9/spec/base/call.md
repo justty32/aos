@@ -36,7 +36,7 @@ Words go from the outside in, one level at a time. The action follows the last l
 - A level is the object, a domain on it, a subdomain of that domain, and so on. Example: in `aos req X a b ls`, the levels are X, `a`, and `b`; the action is `ls`.
 - A name within a domain can also be a level if its spec says so. Example: in `aos req X a <name> rm <item>`, `<name>` is a level under `a`.
 - An action word is not a level, even with words after it. Example: in `aos req X ctl stop`, `ctl` is the action and `stop` its argument.
-- Name a domain with a word after the object, not a path into it. Its storage location (`X/<domain>/`) is layout, not a way to call it.
+- Name a domain with the word after the object; this is the canonical spelling. The path of its aspect folder (`X/<domain>`) is another spelling of the same call: see "Two spellings of one call" in aos-spec/base/ext.
 - Arguments and flags follow "What a request is" in aos-spec/base/req for both requests and runs.
 
 ## Words that need the caller's side

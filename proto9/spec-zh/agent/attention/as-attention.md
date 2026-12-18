@@ -14,7 +14,7 @@ attention 在 X 這一級帶：`X ext add attention`、`X ext rm attention`，�
 
 ## 東西在哪
 
-- 請求：在 X，字以 `attention` 開頭；另外在 `X/attention/.sock`，同樣的呼叫、少掉第一個字。兩個都只在帶著的時候有。
+- 請求：在 X，字以 `attention` 開頭；另外在 `X/attention/.sock`，同樣的呼叫、少掉第一個字。兩個都只在帶著的時候有。`X/attention` 是 X 的 attention 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）；沒有 `X/attention/.exec`。
 - `X/attention/`：它自己的夾：各筆、帳，還有這個節點自己的標準與上限表（有的話，見支線 standard）。把 attention 拿掉時這個夾留著，帶回來時再讀。
 - `X/user-state.json` 是節點的，不是 attention 的（見 main-user 的「user-state」）。
 

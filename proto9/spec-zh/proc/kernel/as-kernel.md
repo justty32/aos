@@ -15,7 +15,7 @@ kernel 是 X 這一級的平級領域（見 aos規範/base/ext 的「每一級�
 
 帶了 kernel 的 agent，執行中的本體也合 kernel 規範：
 
-- 收請求的路徑跟 kernel 一樣（見主線「在哪收請求」）。
+- 收請求的路徑跟 kernel 一樣（見主線「在哪收請求」）。`X/kernel` 是 X 的 kernel 面向夾：開 `X/kernel/.sock`，沒有 `X/kernel/.exec`；拿掉時 `X/kernel/.sock` 跟著拿掉（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。
 - 它起的子 agent（或任何 proc）掛在 `X/kernel/procs/<proc id>`，也就是 `$AOS_AGENT_SELF/kernel/procs/<proc id>`。
 - 它起的 proc 拿到的 `AOS_KERNEL` 就是它自己的根基。
 - agent 停時，它起的一起停。這就是主線「kernel 停時與再起時」的 kernel 停時：還在跑的收掉、記 `sleeping`，agent 再起時叫醒。

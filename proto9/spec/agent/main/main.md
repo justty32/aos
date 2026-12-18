@@ -1,10 +1,16 @@
-This file contains main of the agent spec: conversation (say, ask, listen, chat) and success and failure (exit codes, exit code 3).
+This file contains main of the agent spec: where it accepts requests, conversation (say, ask, listen, chat), and success and failure (exit codes, exit code 3).
 
 # agent: main
 
 ← [agent](../readme.md)
 
 Request, endpoint, exit code, end frame: see aos-spec/base/req. proc: see aos-spec/proc. "Failed llm call": see [llm.md](llm.md). Below, X is the endpoint of a running agent. A round starts when the agent takes in messages and continues through model and tool calls until those messages are answered.
+
+## Requests
+
+### Where agent accepts requests
+
+An agent is called at X with words starting with `agent`: `X agent <subcommand>`. A running agent also opens `X/agent/.sock`, which takes the same calls without the leading `agent`; it is one more place X takes requests, not another endpoint. `X/agent` is X's agent aspect folder (see "Two spellings of one call" in aos-spec/base/ext) and has no `X/agent/.exec`. Specs and examples write `X agent …`.
 
 ## Conversation
 

@@ -10,7 +10,7 @@ Request, where requests are accepted, end frame, "Programs to run later": see ao
 
 ### Where timer accepts requests
 
-timer is called as `X agent timer <subcommand>` (see "Order of words" in aos-spec/base). `X/agent` takes the same words without the leading `agent` (`X/agent timer <subcommand>`); that is layout, not a second way to call it. Keep everything under `X/agent/timer/`; list storage is up to the implementation.
+timer is called as `X agent timer <subcommand>` (see "Order of words" in aos-spec/base). `X/agent` takes the same words without the leading `agent` (`X/agent timer <subcommand>`): the same call, written by the path of X's agent aspect folder (see "Two spellings of one call" in aos-spec/base/ext). Specs and examples write `X agent timer …`. Keep everything under `X/agent/timer/`; list storage is up to the implementation.
 
 ### The timer proc
 

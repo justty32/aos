@@ -96,6 +96,8 @@ aos: <X> takes no requests now and has no exec metatable: it is not running, and
 
 其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
 
+X 是面向夾時，上面幾種失敗與 `aos help` 會多印一行：見 aos規範/base/ext 的「面向夾的提示」。
+
 ## aos help 問誰
 
 - 連不上的 sock 當成不收請求：stderr 說一句，其他幾列照樣看。

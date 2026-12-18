@@ -15,7 +15,7 @@ kernel is a sibling domain at level X (see "Each level manages its own" in aos-s
 
 The running instance of an agent that carries kernel also follows the kernel spec:
 
-- It accepts requests at the same paths as a kernel (see "Where it accepts requests" in main).
+- It accepts requests at the same paths as a kernel (see "Where it accepts requests" in main). `X/kernel` is X's kernel aspect folder: it opens `X/kernel/.sock` and has no `X/kernel/.exec`; on removal `X/kernel/.sock` is taken away (see "Two spellings of one call" in aos-spec/base/ext).
 - The child agents (or any procs) it starts sit at `X/kernel/procs/<proc id>`, that is, `$AOS_AGENT_SELF/kernel/procs/<proc id>`.
 - The `AOS_KERNEL` its procs get is its own endpoint.
 - When the agent stops, the procs it started stop with it. This is "when the kernel stops" in "When the kernel stops and starts again" in main: kill those still running, record `sleeping`, and wake them when the agent starts again.

@@ -18,7 +18,7 @@ If another instance can add a domain at some level, that domain's spec defines w
 
 - Who can carry it: instance kind, level, and prerequisites.
 - Adding and removing: initial inclusion, runtime `add` and `rm` support, and their effects (including whether `X/<name>/` stays).
-- Storage and requests: what goes under `X/<name>/` and where requests are accepted.
+- Storage and requests: what goes under `X/<name>/` and where requests are accepted; whether `X/<name>` is an aspect folder, which of `X/<name>/.exec` and `X/<name>/.sock` it opens, and what happens to them after `rm` (see the branch [aspect.md](aspect.md)).
 - Behavior when X stops and starts again.
 
 Answer all four, even with "cannot" or "none". Add other points only when relevant, for example required extensions.

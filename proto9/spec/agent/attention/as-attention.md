@@ -14,7 +14,7 @@ One-shot agents cannot carry it (they have no endpoint).
 
 ## Where its things are
 
-- Requests: at X, words starting with `attention`; and at `X/attention/.sock`, the same calls without that first word. Both exist only while it is carried.
+- Requests: at X, words starting with `attention`; and at `X/attention/.sock`, the same calls without that first word. Both exist only while it is carried. `X/attention` is X's attention aspect folder (see "Two spellings of one call" in aos-spec/base/ext); there is no `X/attention/.exec`.
 - `X/attention/`: its own folder: the items, the ledger, the node's own standard and limit table when it has them (see the branch standard). The folder stays when attention is taken off and is read again when it is put back.
 - `X/user-state.json` is the node's, not attention's (see "user-state" in main-user).
 

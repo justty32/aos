@@ -1,10 +1,16 @@
-這份是 agent 規範的主線：對話（say、ask、listen、chat）與成敗（返回碼、返回碼 3）。
+這份是 agent 規範的主線：在哪收請求、對話（say、ask、listen、chat）與成敗（返回碼、返回碼 3）。
 
 # agent：主線
 
 ← [agent](../readme.md)
 
 請求、根基、返回碼、收尾見 aos規範/base/req；proc 見 aos規範/proc。「沒問成」見 [llm.md](llm.md)。下面的 X 是一隻跑著的 agent 的根基。一輪是 agent 收進幾句話、問模型、叫工具，到答完那幾句為止的一次。
+
+## 請求
+
+### agent 在哪收請求
+
+叫 agent 是對 X 叫，字以 `agent` 開頭：`X agent <子指令>`。跑著的 agent 另外開 `X/agent/.sock`，收同樣的呼叫、少掉開頭的 `agent`；它是 X 多一個收請求的地方，不是另一個根基。`X/agent` 是 X 的 agent 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」），沒有 `X/agent/.exec`。規範與例子都寫 `X agent …`。
 
 ## 對話
 

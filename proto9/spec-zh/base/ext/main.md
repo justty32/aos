@@ -15,7 +15,7 @@
 
 ## 帶上不是底下多一隻
 
-帶上：X 自己多一個領域或擴充。根基還是 X 這一個，請求照舊對 X 發。
+帶上：X 自己多一個領域或擴充。根基還是 X 這一個，請求照舊對 X 發。帶上的名字的同名子夾 `X/<名>` 是 X 的一部分，叫面向夾：見支線 [aspect.md](aspect.md)。
 
 底下多一隻：起一隻新的 proc。它有自己的根基，請求對它的根基發。例：kernel 起的 proc 掛在 `X/kernel/procs/<proc id>`（見 aos規範/proc/kernel 的「本體在 X/kernel/procs」）。
 

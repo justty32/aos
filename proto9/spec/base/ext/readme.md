@@ -19,5 +19,6 @@ Which domains or extensions a running thing carries must be visible, must be pos
 | Main | [main.md](main.md) | The `ext` request with `ls`, `add`, `rm`; carrying is not one more under it; what to write in the source folder; the list in the instance; the list is a record |
 | Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: the order of `ls`, what `add` and `rm` print and their exit codes, when the meta is broken, when the `"meta"` key of `.aosm` is wrong, how the four keys are recorded |
 | Branch | [as.md](as.md) | as: a domain that others can add says in its own spec what happens when it is added (a branch `as-<name>`, or in main for a domain that exists only as an extension), covering at least four things |
+| Branch | [aspect.md](aspect.md) | aspect: a listed name's folder of the same name is an aspect folder of X; the agreement from registration to `rm`, what each side promises, two spellings of one call, the hints `aos` gives; details at the end |
 
 Runnable files: none.

@@ -10,7 +10,7 @@
 
 ### 在哪收 timer 的請求
 
-timer 的叫法是 `X agent timer <子指令>`（見 aos規範/base 的「字的順序」）。`X/agent` 收同樣的字、不帶開頭的 `agent`（`X/agent timer <子指令>`）；這是擺法，不是另一種叫法。它的東西都放 `X/agent/timer/` 底下，名單怎麼存是實作。
+timer 的叫法是 `X agent timer <子指令>`（見 aos規範/base 的「字的順序」）。`X/agent` 收同樣的字、不帶開頭的 `agent`（`X/agent timer <子指令>`）：這是同一個呼叫，用 X 的 agent 面向夾的路徑來寫（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。規範與例子都寫 `X agent timer …`。它的東西都放 `X/agent/timer/` 底下，名單怎麼存是實作。
 
 ### timer proc
 

@@ -18,8 +18,9 @@
 
 ## eca 的東西在哪
 
-- 收請求：只在 X，字以 `eca` 開頭。
+- 收請求：只在 X，字以 `eca` 開頭。沒有 `X/eca/.sock`。
 - `X/eca/.exec`：`aos exec X eca …` 跑的那支附的程式。`open -a` 它在叫的人這邊做，eca 別的字它原樣轉成對 X 的請求，`help` 除外（它自己答）；見主線「open -a」。
+- `X/eca` 是 X 的 eca 面向夾，所以 `aos exec X/eca …` 跟 `aos exec X eca …` 是同一個呼叫（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。`X ext rm eca` 之後 `X/eca/.exec` 留著；它先問 X，X 拒絕。
 - `X/eca/usage.jsonl`：見支線 [ledger.md](ledger.md)。
 - `X/eca/steps/`：見支線 [events.md](events.md)。
 

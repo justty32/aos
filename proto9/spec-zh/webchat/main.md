@@ -25,7 +25,7 @@ webchat：一個網頁聊天頁面（在瀏覽器裡登入好、人平常用手�
 
 叫 W 的字以 `webchat` 開頭：`W webchat <子指令>`（見 aos規範/base 的「字的順序」）。
 
-W 自己的檔都放 `W/webchat/` 底下（見 aos規範/base/req 的「根基的頂層建議包好」）。這是擺法，不是另一種叫法：`W/webchat` 收同樣的字、不帶開頭的 `webchat`，規範與例子都寫 `W webchat …`。
+W 自己的檔都放 `W/webchat/` 底下（見 aos規範/base/req 的「根基的頂層建議包好」）。`W/webchat` 收同樣的字、不帶開頭的 `webchat`：跟 `W webchat …` 是同一個呼叫，用路徑來寫。它是 W 多一個收請求的地方，不是另一個根基。規範與例子都寫 `W webchat …`。
 
 ### W 管往頁面送話
 

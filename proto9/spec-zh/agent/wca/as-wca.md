@@ -19,6 +19,7 @@
 
 - 收請求：只在 X，字以 `wca` 開頭：`X wca session`、`X wca new`、`X wca ext`。
 - `X/wca/`：它對著 W 上哪一段對話的記錄，見主線「一隻 wca 對著一段對話」。
+- `X/wca` 是 X 的 wca 面向夾，`X/wca/.exec`、`X/wca/.sock` 都沒有：wca 用字對 X 叫（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。
 
 ## wca 被停
 

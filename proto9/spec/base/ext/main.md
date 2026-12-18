@@ -15,7 +15,7 @@ Request, endpoint, exit code: see aos-spec/base/req; domain, meta, and the `"met
 
 ## Carrying is not one more under it
 
-Carrying: X itself has one more domain or extension. The endpoint is still X alone, and requests still go to X.
+Carrying: X itself has one more domain or extension. The endpoint is still X alone, and requests still go to X. A carried name's folder of the same name, `X/<name>`, is part of X, its aspect folder: see the branch [aspect.md](aspect.md).
 
 One more under it: a new proc is started. It has its own endpoint, and requests for it go to that endpoint. Example: a proc started by a kernel sits at `X/kernel/procs/<proc id>` (see "Instances are in X/kernel/procs" in aos-spec/proc/kernel).
 

@@ -12,10 +12,10 @@ proc, what starts it, target, state: see aos-spec/proc. Request, endpoint, exit 
 
 The kernel's domain name is `kernel`. It is called at X with words that start with `kernel`: `X kernel <subcommand>` (see "Order of words" in aos-spec/base, and "Each domain says where it accepts requests" in aos-spec/base/req).
 
-The kernel keeps its things under `X/kernel/`. That is layout, not a second way to call it:
+The kernel keeps its things under `X/kernel/`. A call through that path is the same call as at X, written another way:
 
-- Under `X/kernel/`, only `X/kernel/.sock` is opened; subcommands do not open their own sock. It takes the same subcommands, without the word `kernel`.
-- Specs and examples do not call the kernel through that path: they write `X kernel kill <proc id>`, not `X/kernel kill <proc id>`. Forms like `X/kernel/kill <proc id>` are not accepted at all.
+- Under `X/kernel/`, only `X/kernel/.sock` is opened; subcommands do not open their own sock. It takes the same subcommands, without the word `kernel`. It is one more place X takes requests, not another endpoint. When X's list names `kernel`, `X/kernel` is X's kernel aspect folder (see "Two spellings of one call" in aos-spec/base/ext).
+- Specs and examples write the words: `X kernel kill <proc id>`, not `X/kernel kill <proc id>`. Forms like `X/kernel/kill <proc id>` are not accepted at all.
 
 ### Success and failure
 

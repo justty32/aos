@@ -25,7 +25,7 @@ webchat wraps a web chat page, logged into a browser and normally used by a pers
 
 Call W with words starting with `webchat`: `W webchat <subcommand>` (see "Order of words" in aos-spec/base).
 
-Keep its files under `W/webchat/` (see "Wrap the endpoint's top level" in aos-spec/base/req). This is layout, not a second call form. `W/webchat` accepts the same words without the leading `webchat`; specs and examples write `W webchat …`.
+Keep its files under `W/webchat/` (see "Wrap the endpoint's top level" in aos-spec/base/req). `W/webchat` accepts the same words without the leading `webchat`: the same call as `W webchat …`, written by path. It is one more place W takes requests, not another endpoint. Specs and examples write `W webchat …`.
 
 ### W manages sending to the page
 

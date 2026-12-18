@@ -12,10 +12,10 @@ proc、起它的那一方、target、state 見 aos規範/proc；請求、根基�
 
 kernel 的領域名是 `kernel`。叫它是對 X 叫，字以 `kernel` 開頭：`X kernel <子指令>`（見 aos規範/base 的「字的順序」，與 aos規範/base/req 的「在哪收請求由各領域寫」）。
 
-kernel 的東西放在 `X/kernel/` 底下。這是擺法，不是另一種叫法：
+kernel 的東西放在 `X/kernel/` 底下。走這個路徑叫，是對 X 的同一個呼叫換一種寫法：
 
-- `X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。它收同樣的子指令，字裡不帶 `kernel`。
-- 規範與例子不走這個路徑叫 kernel：寫 `X kernel kill <proc id>`，不寫 `X/kernel kill <proc id>`。`X/kernel/kill <proc id>` 這種根本不收。
+- `X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。它收同樣的子指令，字裡不帶 `kernel`。它是 X 多一個收請求的地方，不是另一個根基。X 的清單列了 `kernel` 時，`X/kernel` 是 X 的 kernel 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。
+- 規範與例子都寫字的寫法：寫 `X kernel kill <proc id>`，不寫 `X/kernel kill <proc id>`。`X/kernel/kill <proc id>` 這種根本不收。
 
 ### 成敗
 

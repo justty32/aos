@@ -96,6 +96,8 @@ aos: <X> takes no requests now and has no exec metatable: it is not running, and
 
 Every other failure prints what `aos req` or `aos exec` prints.
 
+When X is an aspect folder, some failures above and `aos help` add one line: see "Hints about aspect folders" in aos-spec/base/ext.
+
 ## What aos help asks
 
 - A sock that cannot be connected to counts as accepting no requests: stderr gets one sentence, and the other rows are still looked at.
