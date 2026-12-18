@@ -106,6 +106,14 @@ def one_value(item, v):
     return word
 
 
+def flag_words(flag, word):
+    """A flag and its value -> its words. A value starting with "-" is joined to the flag ("--topic=-ops", "-t-5"), so
+    the program does not take it for a flag of its own."""
+    if not word.startswith("-"):
+        return [flag, word]
+    return [flag + "=" + word] if flag.startswith("--") else [flag + word]
+
+
 def values(item, v):
     """The values of one argument as a list: "many" takes a list (one value alone counts as a list of one)."""
     if item.get("many"):
@@ -115,9 +123,10 @@ def values(item, v):
 
 def typed(items, args):
     """args {name: value} -> the words, by "Composing a call from a declaration": flags first (bool alone when true, left
-    out when false; an optional value null -> the flag alone; many -> the pair repeated), then positionals in order; "--"
-    before a "dashdash" positional, or before the first positional when another one's value starts with "-"; one at most.
-    null is a value only for a flag with "value": "optional"; "many" given [] adds nothing (a required one is refused)."""
+    out when false; an optional value null -> the flag alone; many -> the pair repeated; a value starting with "-"
+    joined to its flag, flag_words), then positionals in order; "--" before a "dashdash" positional, or before the
+    first positional when another one's value starts with "-"; one at most. null is a value only for a flag with
+    "value": "optional"; "many" given [] adds nothing (a required one is refused)."""
     known = {i["name"] for i in items}
     extra = sorted(k for k in args if k not in known)
     if extra:
@@ -147,7 +156,7 @@ def typed(items, args):
             elif i.get("type") == "bool":
                 flags += [i["flag"]] if one_value(i, x) == "true" else []
             else:
-                flags += [i["flag"], one_value(i, x)]
+                flags += flag_words(i["flag"], one_value(i, x))
         if i.get("type") == "bool" and i.get("required") and True not in vs:
             no("ArgumentsBad", "%s is required: it must be true" % what)
     words, dd = flags, False

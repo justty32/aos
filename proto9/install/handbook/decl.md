@@ -45,7 +45,7 @@ Spec: `iface/base/decl-fields.md#/The fields of one call`
 
 ## compose
 
-From a typed entry the words go: the key's words, then flags (a `bool` alone when true), then the rest in order; `--` before a `dashdash` one, or before the first when a value starts with `-`; at most one `--`.
+From a typed entry the words go: the key's words, then flags (a `bool` alone when true; a value starting with `-` joined, `--topic=-ops`), then the rest in order; `--` before a `dashdash` one, or before the first when a value starts with `-`; at most one `--`.
 Spec: `iface/base/decl-fields.md#/Composing a call from a declaration`
 
 ## call

@@ -19,7 +19,7 @@ SEND_FLAGS = [('--to <root>', "the receiving agent's root (absolute)"),
               ('--topic T', 'which matter it is about; a reply keeps it'),
               ('--keep', 'keep a copy in this mailbox'),
               ('-j', 'stdin is a JSON object (title, text, ...) instead of the text'),
-              ('stdin', 'the text of the letter'),
+              ('stdin', 'the text of the letter; with -j a JSON object (title, text, ...)'),
               ('example', 'echo hi | aos req X agent mail send --to /abs/root --status DONE hello')]
 TIMER_FLAGS = [('--name N', 'its name (letters, digits, _ and -); else t1, t2, ...'),
                ('-t S', 'a run may take at most S seconds (60); then it is ended and counts as failed'),
@@ -47,7 +47,7 @@ SEND_TYPES = {'args': typed(SEND_FLAGS, {'--to <root>': {'name': 'to', 'flag': '
                                          '-j': {'name': 'json', 'flag': '-j', 'type': 'bool'}},
                             [{'name': 'title', 'many': True,
                               'help': 'the title; without it, the first line of stdin (or "title" in the -j JSON)'}]),
-              'stdin': {'type': 'text', 'help': dict(SEND_FLAGS)['stdin']},
+              'stdin': {'type': 'text', 'help': dict(SEND_FLAGS)['stdin']},      # with -j it is JSON: the help says so
               'stdout': {'type': 'text', 'last': "the letter's number in this mailbox"},
               'changes': True}
 STATUS_TYPES = {'args': [], 'stdin': None,

@@ -119,7 +119,7 @@ A line printed by `help` (usage and sentence, and the lines that explain an acti
 
 A reader holding "argument name to value" puts them into words by `"args"`. It composes only when every item has a `"name"`; `"args": []` is a call with no arguments. With no `"args"`, or an item without `"name"`, see "The minimal form".
 
-- Flags come before positional arguments. A flag is its `flag` followed by the value; a `bool` is the `flag` alone when true and left out when false; with `"value": "optional"` and a `null` value, the `flag` alone; with `"many"`, the whole pair repeats for each value.
+- Flags come before positional arguments. A flag is its `flag` followed by the value; a `bool` is the `flag` alone when true and left out when false; with `"value": "optional"` and a `null` value, the `flag` alone; with `"many"`, the whole pair repeats for each value. A value starting with `-` is joined to its flag, so it is not read as a flag: `--flag=value` for a `flag` starting with `--`, `-fvalue` for any other.
 - Positional arguments in `"args"` order; for `"many"`, the values one after another. A `"many"` with no values adds nothing, not even its `--`.
 - `null` is a value only for a flag with `"value": "optional"`. Any other `null`, a `"required"` argument left out, a `"required"` `"many"` with no values, or a `"required"` `bool` that is false: do not compose; refuse the call.
 - Put `--` before a `"dashdash"` positional. If another positional value starts with `-`, put `--` before the first positional. At most one `--` in all: once it is there, a later `"dashdash"` positional adds none.
