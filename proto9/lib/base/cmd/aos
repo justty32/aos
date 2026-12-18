@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call, cost (aoscost), which, help (aoshelpobj); a bare `aos` on a terminal is the interactive mode (aosshell).
+# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call (aoscall), cost (aoscost), which, help (aoshelpobj); a bare `aos` on a terminal is the interactive mode (aosshell).
 import os
 import sys
 
@@ -10,6 +10,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aosaspect
+import aoscall
 import aoscost
 import aoshelpobj
 import aosmt
@@ -32,7 +33,7 @@ HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also t
     ('mv', 'aos mv A B: a rename in one folder is wstat; else mv'),
     ('exec', 'aos exec X [WORDS...]: run X (a program, a folder with an exec metatable, or the attached X/<word>/.exec)'),
     ('req', 'aos req X [WORDS...]: send one request to X (stdin goes to X)'),
-    ('call', 'aos call X [WORDS...]: look at X once, then do aos exec (an attached program, or nothing takes requests) or aos req'),
+    ('call', 'aos call X [WORDS...]: look at X once; aos exec or aos req when only that side answers, an error (exit 2) when both do'),
     ('cost', 'aos cost X [WORDS...]: what X declares a call costs, from its .cost; calls nothing'),
     ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which --any DIR: say which metatable would run, run nothing'),
     ('help', 'aos help | aos -h | aos --help: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides)'),
@@ -157,24 +158,10 @@ def do_req(args):
 
 
 def do_call(args, env):
-    """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd): chooses once, before anything is sent or run -- the attached
-    program (aos exec), else a place that takes requests (aos req), else aos exec. Never the other one after a failure."""
+    """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd/req): aoscall -- only one side answers, that side; both, exit 2."""
     if not args:
         return misuse('call needs X')
-    rc = check_mtpp(env)
-    if rc:
-        return rc
-    x = args[0]
-    if aosmt.attached(x, args[1:], env) is None:
-        if aosreq.find(x) is not None:
-            return do_req(args)
-        if os.path.isdir(x) and aosmt.exec_target(x, env) is None:
-            say('%s takes no requests now and has no exec metatable: it is not running, and there is nothing to run' % x)
-            h = aosaspect.hint('call', x, args[1:])
-            if h:
-                say(h)
-            return 126
-    return aosops.main('exec', args, env)
+    return check_mtpp(env) or aoscall.main(args, env, say, do_req)
 
 
 # ---- which ----

@@ -69,6 +69,7 @@ Spec: `iface/base/cmd/main.md#/aos exec`
 - Let `aos` look once and then ask or run:
   `aos call X <words...>`
 
+Mind: when X both runs and takes requests (a running X with an attached program, e.g. `X/eca/.exec`), it does neither and exits 2; type `aos exec` or `aos req` yourself.
 Spec: `iface/base/cmd/req.md#/aos call`
 
 ## cost

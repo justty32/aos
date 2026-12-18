@@ -23,7 +23,7 @@ If X's CLI has no screen (which CLIs have one is up to the implementation), open
 - If the caller's stdin and stdout are not both terminals, return a non-zero exit code, with one English sentence on stdout saying that attaching requires running on a terminal. Do not open the screen.
 - Any other words (anything that is not `open` with `-a` or `--attach`) need nothing on the caller's side: the program puts `eca` in front, passes them on unchanged as a request to X, and gives back that reply's stdout and exit code. `aos exec X eca <words>` therefore gives what `aos req X eca <words>` gives.
 - `help` is the exception: the program answers it itself and prints the one line for `open -a` (see "help of an attached program" in aos-spec/base). eca's other words are in the answer to the request `X eca help`.
-- `aos call X eca open -a` reaches the same program, because `aos call` looks for the attached program before it looks whether X accepts requests (see "aos call" in aos-spec/base). `aos call X eca open` goes the same way and ends up as the request.
+- While X runs, both its attached program and its request entry exist, so `aos call X eca …` chooses neither and reports an error (see "aos call" in aos-spec/base): type `aos exec X eca open -a` for `open -a`, and `aos exec` or `aos req` for the other words.
 - A request to X with `-a` (`aos req X eca open -a`) returns exit code 2, with one English sentence on stdout saying to run `aos exec X eca open -a` on a terminal to attach. Do not open the screen.
 
 ### No open while running outside the screen

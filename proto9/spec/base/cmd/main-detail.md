@@ -94,6 +94,14 @@ X is a folder with no place that accepts requests and nothing `aos exec` would r
 aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
 ```
 
+Both sides exist (see "aos call" in req.md): exit code 2, nothing sent or run; the line names what each side rests on.
+
+```
+aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call does not choose: type aos exec <X> <words…> or aos req <X> <words…>
+```
+
+`<file>` is the absolute path `aos exec` would run; `<place>` is the sock, or `.in` and `.out`; `<words…>` are the words after X, shell-quoted.
+
 Every other failure prints what `aos req` or `aos exec` prints.
 
 When X is an aspect folder, some failures above and `aos help` add one line: see "Hints about aspect folders" in aos-spec/base/ext.

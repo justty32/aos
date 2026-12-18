@@ -42,11 +42,14 @@ Do not check for X's `.exec` or switch to running when X cannot accept a request
 
 ## aos call
 
-`aos call X [argv…]` simplifies "One way to call": inspect X once and choose `aos req` or `aos exec` for the caller.
+`aos call X [argv…]` simplifies "One way to call": inspect X once and, when only one side can be called, choose `aos req` or `aos exec` for the caller.
 
-- First look for an attached program: X is a folder without its own exec metatable, and the first word names a folder `X/<word>` with one (see "aos exec" in main.md). If found, use `aos exec X [argv…]`, even if X accepts requests.
-- Otherwise, look for a request entry per "Find where requests are accepted". If found, use `aos req X [argv…]`, including "When aos req fails".
-- If neither is found, use `aos exec X [argv…]`.
+- The exec side: `aos exec X [argv…]` has something to run (see "aos exec" in main.md). That is an attached program (X is a folder without its own exec metatable, and the first word names a folder `X/<word>` with one), or X runs itself (X is a folder with an exec metatable, or X is an executable file).
+- The req side: a request entry is found per "Find where requests are accepted".
+- Only the exec side: use `aos exec X [argv…]`.
+- Only the req side: use `aos req X [argv…]`, including "When aos req fails".
+- Both sides: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in main-detail.md).
+- Neither side: if X is a folder, exit code 126 (see "aos call" in main-detail.md); otherwise use `aos exec X [argv…]`.
 - X is required; omission is a usage error (exit code 2). `aos` does not parse words after X.
 
 ### aos call chooses once
@@ -55,5 +58,5 @@ Choose before sending or running anything. Never choose again.
 
 - After choosing a request, connection failure gives 126 and an incomplete reply gives 125. Do not then run X.
 - After choosing to run, an unrunnable X gives the result defined by `aos exec`. Do not then send a request.
-- An attached program forwards words as a request itself; this is not a second `aos` choice. Thus `aos call X <domain> …` reaches both caller-side words and the domain's other words.
+- An attached program forwards words as a request itself; this is not a second `aos` choice. While X runs, both its attached program and its request entry exist, so `aos call X <domain> …` finds both sides: type `aos exec` for caller-side words, and `aos exec` or `aos req` for the domain's other words.
 - To choose explicitly, use `aos req` or `aos exec`.

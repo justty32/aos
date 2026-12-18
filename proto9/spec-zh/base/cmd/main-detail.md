@@ -94,6 +94,14 @@ X 是夾，收請求的地方都沒有，`aos exec` 也沒有東西可跑：返�
 aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
 ```
 
+兩邊都有（見 req.md 的「aos call」）：返回碼 2，什麼都不送、不跑，那一行說兩邊各憑什麼。
+
+```
+aos: <X> answers both ways (exec: <檔>; req: <地方>); nothing done, aos call does not choose: type aos exec <X> <字…> or aos req <X> <字…>
+```
+
+`<檔>` 是 `aos exec` 會跑的那支的絕對路徑；`<地方>` 是 sock，或 `.in` 與 `.out`；`<字…>` 是 X 後面的字，照殼的引號規矩寫。
+
 其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
 
 X 是面向夾時，上面幾種失敗與 `aos help` 會多印一行：見 aos規範/base/ext 的「面向夾的提示」。

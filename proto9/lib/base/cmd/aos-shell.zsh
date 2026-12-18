@@ -13,7 +13,7 @@ aos() {
 }
 
 req() { "$_aos_bin" req "$@" }
-call() { "$_aos_bin" call "$@" }      # "Overridden words" in aos-spec/base/cmd/shell: aos call, chooses req or exec once
+call() { "$_aos_bin" call "$@" }      # "Overridden words" in aos-spec/base/cmd/shell: aos call, chooses req or exec once (neither, exit 2, when both answer)
 
 # _aos_do WORD ARGS...: aos when a metatable applies to these arguments, else what the word was before.
 # Only the command line uses this (through the aliases below): functions and plugins of the user keep their own words.

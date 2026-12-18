@@ -42,11 +42,14 @@
 
 ## aos call
 
-`aos call X [argv…]` 是在「叫法」那個樣子上面的簡化：它看 X 一次，替叫的人選 `aos req` 或 `aos exec`。
+`aos call X [argv…]` 是在「叫法」那個樣子上面的簡化：它看 X 一次，只有一邊叫得到時，替叫的人選 `aos req` 或 `aos exec`。
 
-- 先找附的程式：X 是夾、自己沒有 exec 的 metatable，而第一個字指到的 `X/<字>` 是夾、有 exec 的 metatable（見 main.md 的「aos exec」）。有：之後就是 `aos exec X [argv…]`，X 收請求也一樣。
-- 沒有：照「找收請求的地方」找收請求的地方。找到了：之後就是 `aos req X [argv…]`，「aos req 失敗時」也照樣。
-- 都沒有：之後就是 `aos exec X [argv…]`。
+- exec 那邊：`aos exec X [argv…]` 有東西可跑（見 main.md 的「aos exec」）。也就是有附的程式（X 是夾、自己沒有 exec 的 metatable，而第一個字指到的 `X/<字>` 是夾、有 exec 的 metatable），或 X 自己跑得動（X 是夾、有 exec 的 metatable，或 X 是可執行檔）。
+- req 那邊：照「找收請求的地方」找得到收請求的地方。
+- 只有 exec 那邊：之後就是 `aos exec X [argv…]`。
+- 只有 req 那邊：之後就是 `aos req X [argv…]`，「aos req 失敗時」也照樣。
+- 兩邊都有：不選，返回碼 2，什麼都不送、不跑；stderr 一行說兩邊各憑哪個檔，要人打 `aos exec X [argv…]` 或 `aos req X [argv…]`（見 main-detail.md 的「aos call」）。
+- 兩邊都沒有：X 是夾，返回碼 126（見 main-detail.md 的「aos call」）；X 不是夾，之後就是 `aos exec X [argv…]`。
 - X 一定要給，沒給是用法錯（返回碼 2）。X 後面的字 `aos` 不解析。
 
 ### aos call 只選一次
@@ -55,5 +58,5 @@
 
 - 選了請求之後：sock 連不上是 126，回覆不完整是 125。`aos` 不會接著去跑 X。
 - 選了跑之後：X 跑不了時，結果照 `aos exec` 的。`aos` 不會接著去發請求。
-- 附的程式把字轉成請求，是那支程式自己做的，不是 `aos` 再選一次。所以 `aos call X <領域> …` 叫得到要在叫的人這邊做的字，也叫得到那個領域別的字。
+- 附的程式把字轉成請求，是那支程式自己做的，不是 `aos` 再選一次。X 跑著時附的程式與收請求的地方都在，`aos call X <領域> …` 是兩邊都有：要在叫的人這邊做的字打 `aos exec`，別的字打 `aos exec` 或 `aos req` 都行。
 - 要自己指定是哪一種，打 `aos req` 或 `aos exec`。

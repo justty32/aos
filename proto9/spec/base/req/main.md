@@ -108,7 +108,7 @@ Only argv and stdin go with a request. aos does not cover the things below; each
 
 Running and requesting do not stand in for each other (as in "Nothing else is an operation" in aos-spec/base). If a request cannot connect, it fails; it does not turn into running. If running fails to start, it does not turn into a request.
 
-Looking first is not falling back. A caller may check whether the object accepts requests and then choose one of the two, as `aos call` does (see "aos call" in aos-spec/base). The choice is made once: after it, a request that cannot connect still fails, and a run that cannot start still fails.
+Looking first is not falling back. A caller may check whether the object accepts requests and then choose one of the two, as `aos call` does (see "aos call" in aos-spec/base). For an object that takes both, `aos call` chooses neither and reports an error asking which one. The choice is made once: after it, a request that cannot connect still fails, and a run that cannot start still fails.
 
 ## The bundled program is a wrapper
 

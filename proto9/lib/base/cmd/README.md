@@ -14,6 +14,7 @@
 ## 模組
 
 - `aosops.py`：七個操作的 plan（只找，什麼都不跑，`which` 用）與 main（找了再跑）。
+- `aoscall.py`：`aos call`：看 X 一次，exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做；兩邊都在退 2、說兩邊各憑哪個檔，什麼都不送不跑。現在只看檔案，`sides()` 是之後接宣告的地方。
 - `aoscost.py`：`aos cost`：照 metatable 的找法找 `.cost`，是表就印條目，可執行就帶著字跑；不叫 X。
 - `aoshelpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印。
 - `aosaspect.py`：一個夾是不是它上一層的面向（上一層的 `meta.json` 是 JSON 物件、有 `"ext-original"` 這個鍵、`"ext"` 列了它的名字；原始碼夾的清單沒有 `"ext-original"`，不算）；是的話，`req`、`exec`、`call` 走不通時與 `aos help` 答完後，多說一句該怎麼打（`aos req X N …` 那種字的寫法）；`aos help X` 列附的程式時，也看清單裡列了、`ls` 沒列出的名字（掛載裡的面向夾）。清單只拿來說話，不拿來決定跑什麼、送去哪。

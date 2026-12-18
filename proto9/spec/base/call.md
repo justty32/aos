@@ -27,7 +27,7 @@ aos exec <object> <domain>… <action> [arguments]
 
 This format matches the shipped command. Programs sending requests or running objects themselves use the same object and words.
 
-`aos call <object> <words>` simplifies this format: it inspects the object and chooses one of the two forms for the caller (see "aos call" in the branch cmd).
+`aos call <object> <words>` simplifies this format: it inspects the object and, when only one of the two forms can be called, chooses it for the caller; when both can, it chooses neither and reports an error asking for an explicit form (see "aos call" in the branch cmd).
 
 ## Order of words
 
@@ -47,7 +47,7 @@ Some words require work on the caller's side, for example attaching the caller's
 - `aos exec` routes the call on the caller's side: if X is a folder without its own exec metatable but `X/<domain>` has one, running X with `<domain> …` runs that program with the words after `<domain>`.
 - The attached program performs the necessary caller-side work. It forwards words needing no such work unchanged as requests to X, so `aos exec X <domain> <words>` gives the same result as `aos req X <domain> <words>`. `help` is the exception: the program should answer it itself (see "help of an attached program" in [call-help.md](call-help.md)).
 - Refuse requests carrying caller-side words: return exit code 2 and explain in English on stdout that they require `aos exec`.
-- `aos call X <domain> …` looks for the attached program before checking whether X accepts requests. It therefore reaches these words on a running X too, while other domain words still become requests.
+- While X runs, both its attached program and its request entry exist, so `aos call X <domain> …` can call both ways and therefore chooses neither and reports an error (see "aos call" in the branch cmd). Type these words as `aos exec X <domain> …`.
 
 ## Shared action words
 
