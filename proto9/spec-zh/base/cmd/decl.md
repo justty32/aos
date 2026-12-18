@@ -67,7 +67,7 @@ summary	8 entries, 8 checked, 0 skipped	1 mismatch, 1 not declared
 - 它是動作、又有細項（`"args"` 裡有 `"usage"` 的項、`"stdin"` 是物件、`"example"`）：再照「help 後面接字」問那個動作，後面那幾行每一項要有一行，第一格是它的 `"usage"`（`stdin`、`example`），那句話是它的 `"help"`（`"stdin"` 的 `"help"`、`"example"` 本身）。
 - `exec` 的一條：照「aos help 問誰」問被跑的那一邊（X 自己的 exec 的 metatable，或附的程式），比法一樣。照「aos exec」什麼都跑不起來的（沒有 exec 的 metatable，也沒有附的程式），算 mismatch。
 - 不比的列成 skipped：`.`、只有 `exec` 或 `req` 一個字的、鍵裡有 `<名字>` 的、`"usage"` 與 `"help"` 都沒寫的、該問的那一級是工具或 `aos help` 自己列的附的程式。
-- 另一個方向：每一條的上一級與再上面各級（帶字時只到那些字那一級），`help` 列的字沒有一條宣告（那個字的一條，或它底下的條）的，列成 not declared。這只是告知：不宣告是可以的。`help` 這個字不算。
+- 另一個方向：每一條的上一級與再上面各級（帶字時只到那些字那一級；有 `<名字>` 的那一級與它底下的不問），`help` 列的字沒有一條宣告（那個字的一條，或它底下的條）的，列成 not declared。這只是告知：不宣告是可以的。`help` 這個字不算。
 - 一件一行：種類（`mismatch`、`not declared`、`skipped`）、TAB、鍵、TAB、一句英文。最後一行是 `summary`。
 - 它只叫 `help`。`req` 的條要 X 跑著；只看 `exec` 那邊的（例如 `aos decl --check X exec`）不用。
 

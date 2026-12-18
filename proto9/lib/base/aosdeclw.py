@@ -171,7 +171,7 @@ def drop(d, name):
 
 
 def clear(d):
-    """A start: every declaration file in d goes (a *.json not starting with ".") and every .*.json.tmp left by a write
+    """A start: every declaration file in d goes (a *.json not starting with ".") and every .<name>.json.tmp left by a write
     cut short; other dot files, folders and other files stay. Going on past one that cannot go.
     -> ('' or why d could not be listed, [(file name, why)] not taken away)."""
     try:
@@ -180,10 +180,11 @@ def clear(d):
         return '', []
     except OSError as e:
         return why_of(e), []
-    kept = []
+    kept, tmp = [], '.json.tmp'
     for f in names:
         p = os.path.join(d, f)
-        if f.endswith('.json.tmp' if f.startswith('.') else '.json') and (os.path.islink(p) or os.path.isfile(p)):
+        ours = f.endswith(tmp) and len(f) > len(tmp) + 1 if f.startswith('.') else f.endswith('.json')      # .<name>.json.tmp: a name
+        if ours and (os.path.islink(p) or os.path.isfile(p)):
             try:
                 os.unlink(p)
             except OSError as e:

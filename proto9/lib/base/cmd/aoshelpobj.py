@@ -111,8 +111,8 @@ def decl_group(x, words, env, warn):
     return head + ''.join('%s\t%s\n' % (u, h if h is not None else '(declared without a sentence)') for u, h in ls)
 
 
-def why_line(side, x, rc, text):
-    if rc == TIMED_OUT:
+def why_line(side, x, rc, text):      # rc TIMED_OUT: no answer in time (a code X gave itself, 124 too, is said as a code)
+    if rc is TIMED_OUT:
         return '%s %s: no answer to help within %g s' % (side, x, WAIT)
     lines = [l for l in text.splitlines() if l.strip()]
     tail = ': ' + lines[-1].removeprefix('error: ') if lines else ''
@@ -137,8 +137,8 @@ def main(x, words, env, say, warn=None):
         elif rc in (126, 127) and not x_said:      # not reached (X itself answering 126 / 127 is said as any other code)
             notes.append(text.strip().removeprefix('error: '))      # "... is not running (cannot connect: ...)"
             asked = False
-        else:
-            notes.append(why_line('aos req', x, rc, text))
+        else:      # 124 not from X: capture gave up waiting
+            notes.append(why_line('aos req', x, TIMED_OUT if rc == 124 and not x_said else rc, text))
     if not asked and os.path.isdir(x):      # it takes no requests now: its declaration, if any, stands in
         g = decl_group(x, words, env, warn or (lambda s: say('warning: ' + s)))
         groups += [g] if g else []

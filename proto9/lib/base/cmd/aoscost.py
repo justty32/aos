@@ -90,7 +90,7 @@ def main(x, words, env, say, warn=None):
     if aosmt.usable(f):      # "A .cost program": run with the words, as the asker
         e = dict(env, AOS_OBJ=os.path.abspath(x), AOS_OP='cost')
         rc, out = run_quick([f] + list(words), e)
-        if rc == TIMED_OUT:
+        if rc is TIMED_OUT:
             return none('its .cost program %s gave no answer within %g s' % (f, WAIT))
         if rc == 126 and out.startswith('cannot run '):      # it could not be started at all (aosquick)
             say(out)

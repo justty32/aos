@@ -62,7 +62,7 @@ class Asker:
         rc, text = aosreq.capture(self.x, ['help'] + words, timeout=ASK_WAIT, answered=x_said)
         if rc in (126, 127) and not x_said:      # not reached; X itself answering 126 / 127 is a mismatch below
             raise Gone(rc, text.strip().removeprefix('error: '))
-        if rc == 124:
+        if rc == 124 and not x_said:      # capture gave up waiting; X itself answering 124 is a code like any other
             return 'bad', '%s: no answer within %g s' % (shown, ASK_WAIT)
         if rc != OK:
             return 'bad', '%s: exit code %d%s' % (shown, rc, tail(text))
@@ -81,7 +81,7 @@ class Asker:
             return 'skip', 'a file is not asked for help'
         shown = 'aos help %s (the exec side)' % shlex.join([self.x] + words)
         rc, text = run_help(*what, self.env)
-        if rc == TIMED_OUT:
+        if rc is TIMED_OUT:
             return 'bad', '%s: no answer within %g s' % (shown, WAIT)
         if rc != OK:
             return 'bad', '%s: exit code %d%s' % (shown, rc, tail(text))
@@ -150,15 +150,16 @@ def compare(k, e, ks, asker, got):
 
 def levels_of(keys, words):
     """The levels whose help is read for words not declared: for each key, its parent level and the levels above it,
-    down from where the words asked start."""
+    down from where the words asked start; a level with a <name> in it has no words to ask with, nor the ones under it."""
     side_given = bool(words) and words[0] in aosdecl.SIDES
     base = len(words) - 1 if side_given else len(words)
     out = []
     for k in keys:
         side, *w = k.split(' ')
-        if k == '.' or not w or any(aosdecl.is_name(v) for v in w[:-1]):
+        if k == '.' or not w:
             continue
-        for n in range(base, len(w)):      # with words, not above their level (the entry of the words itself is checked)
+        top = next((i for i, v in enumerate(w[:-1]) if aosdecl.is_name(v)), len(w) - 1)      # req a <n> rm: up to req a
+        for n in range(base, top + 1):      # with words, not above their level (the entry of the words itself is checked)
             if (side, tuple(w[:n])) not in out:
                 out.append((side, tuple(w[:n])))
     return out

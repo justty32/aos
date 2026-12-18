@@ -7,7 +7,7 @@ import signal
 import subprocess
 
 WAIT = 2.0          # seconds a program that only answers may take
-TIMED_OUT = 124     # what run_quick gives when it gave up (no program's own code: the caller says so in words)
+TIMED_OUT = None    # what run_quick gives as the code when it gave up: no program's code can be it (the caller says so in words)
 
 
 def run_quick(argv, env):
