@@ -12,6 +12,8 @@ Request, endpoint, exit code, end frame: see aos-spec/base/req. proc: see aos-sp
 
 An agent is called at X with words starting with `agent`: `X agent <subcommand>`. A running agent also opens `X/agent/.sock`, which takes the same calls without the leading `agent`; it is one more place X takes requests, not another endpoint. `X/agent` is X's agent aspect folder (see "Two spellings of one call" in aos-spec/base/ext) and has no `X/agent/.exec`. Specs and examples write `X agent …`.
 
+Once its `.sock`s are open, a running agent declares the words it takes in `X/.decl/`: `x.json` for X's own top-level words, and one file for each thing `X ext ls` prints (`agent.json`, `eca.json`, …) (see "How a running object writes" in aos-spec/base/decl).
+
 ## Conversation
 
 ### say

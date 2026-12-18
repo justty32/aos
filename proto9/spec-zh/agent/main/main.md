@@ -12,6 +12,8 @@
 
 叫 agent 是對 X 叫，字以 `agent` 開頭：`X agent <子指令>`。跑著的 agent 另外開 `X/agent/.sock`，收同樣的呼叫、少掉開頭的 `agent`；它是 X 多一個收請求的地方，不是另一個根基。`X/agent` 是 X 的 agent 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」），沒有 `X/agent/.exec`。規範與例子都寫 `X agent …`。
 
+跑著的 agent 在 `.sock` 開好之後，在 `X/.decl/` 宣告它收的字：`x.json` 是 X 自己頂層的字，`X ext ls` 印的每一樣各一個檔（`agent.json`、`eca.json`、…）（見 aos規範/base/decl 的「跑著的物件怎麼寫」）。
+
 ## 對話
 
 ### say

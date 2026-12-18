@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aoslib as L
 from aosmt import obj_of_self
+from ecalib import ATTACH_ROWS as ROWS      # "help" in aos-spec/base/call: only the words it does here, on the caller's side
 
 
 def find_x():
@@ -23,10 +24,6 @@ def find_x():
     os.environ.pop('AOS_OBJ', None)
     os.environ.pop('AOS_OP', None)
     return root
-
-
-# "help" in aos-spec/base/call: the attached program answers help with only the words it does here, on the caller's side
-ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
 
 
 def main(argv):

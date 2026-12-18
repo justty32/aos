@@ -4,9 +4,11 @@
 # the proc's own calls (ctl stop, state, status, log, help; anything else: exit 2, "Unknown calls" in aos-spec/proc),
 # SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr. A proc
 # that calls own_list() (the llm kernel; webchat does not) also has its own list: X/meta.json and "X ext ..." (OwnList).
+# declare(levels), from up(): X/.decl/x.json (top_rows, the same rows help prints) and X/.decl/<domain>.json (aosdeclw).
 import os, select, signal, threading
 
 import aoslib as L
+import aosdeclw
 import extdom
 
 PROC_ENV = 'AOS_PROC_SELF'
@@ -126,12 +128,28 @@ class Proc:
             self.state_text = s
             write_file(os.path.join(self.root, 'state'), s + '\n', self.dir)
 
-    def handle(self, argv, stdin, out):
-        """X/.sock: the proc's own calls, or "<domain> ..."."""
+    def top_rows(self):
+        """X's own top-level words ("help" in aos-spec/base/call): handle's help prints them, declare declares them."""
         rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
                 ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain')]
         rows += [('ext ls', f'what this proc carries (only {self.DOMAIN})')] if self.ext else []
-        rows += [L.HELP_ROW]
+        return rows + [L.HELP_ROW]
+
+    def declare(self, levels):
+        """X/.decl/ written anew (aos-spec/base/decl); call it from up(), once X's .socks are open: x.json (top_rows; ext
+        from extdom) and <domain>.json. levels: {words: rows} of the domain's levels, (domain,) first ([] for one whose
+        rows are not known here: only its entry). Left when it stops; failing to write: one log line, X goes on."""
+        lv = dict(levels)
+        if self.ext:
+            lv[('ext',)] = extdom.HELP
+        files = aosdeclw.by_aspect(aosdeclw.rows_to_calls('req', (), self.top_rows(), lv.get), [self.DOMAIN])
+        why = aosdeclw.write_all(self.root, {n: aosdeclw.envelope(n, c) for n, c in files.items()})[1]
+        if why:
+            self.log('warning: ' + why)
+
+    def handle(self, argv, stdin, out):
+        """X/.sock: the proc's own calls, or "<domain> ..."."""
+        rows = self.top_rows()
         if not argv:
             raise L.unknown_word('', rows)
         levels = (self.DOMAIN, 'ext') if self.ext else (self.DOMAIN,)

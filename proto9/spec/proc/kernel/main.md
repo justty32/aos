@@ -24,6 +24,7 @@ A running kernel is a proc like any object, and has the list in the instance lik
 - What X's level carries is `kernel`: registered in `X/meta.json` once `X/kernel/.sock` is open. On the first start `"ext"` and `"ext-original"` are both `["kernel"]`.
 - So `X/kernel` is X's kernel aspect folder (see "What an aspect folder is" in aos-spec/base/ext).
 - `X ext ls` prints `kernel`. `ext add` cannot take on anything else, and `ext rm kernel` cannot take it off: exit code 1, nothing done.
+- Once `X/.sock` is open it declares the words it takes in `X/.decl/`: `x.json` for its own top-level words, `kernel.json` for the kernel domain (see "How a running object writes" in aos-spec/base/decl).
 
 ### Success and failure
 

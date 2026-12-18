@@ -7,10 +7,14 @@ import os
 import aoslib as L
 import proclib as P
 from llmkbase import DAY_RE, USAGE, HELP, utc_day
+from llmkline import LIMIT_HELP
 
 
 BUTTONS = {'hold': 'h_hold', 'go': 'h_go', 'drop': 'h_drop', 'move_to': 'h_move_to', 'limit': 'h_limit',
            'quiet': 'h_quiet'}
+# the levels help walks down from "llm", their rows: help and the declaration (aos-spec/base/decl) read this one table;
+# hook's rows are prochook's own (only its entry is declared)
+LEVELS = {('llm',): HELP, ('llm', 'limit'): LIMIT_HELP, ('llm', 'hook'): []}
 
 
 class DomMixin:
@@ -26,7 +30,7 @@ class DomMixin:
         if not argv:
             raise L.unknown_word('', HELP, 'llm')
         sub, rest = argv[0], argv[1:]
-        rc = L.help_at(argv, HELP, out, 'llm', lambda a: self.dom1(a, stdin, out), ('hook', 'limit').__contains__)
+        rc = L.help_at(argv, HELP, out, 'llm', lambda a: self.dom1(a, stdin, out), lambda w: ('llm', w) in LEVELS)
         if rc is not None:      # "help" in aos-spec/base/call: help <word> goes down, <action> help explains it
             return rc
         if sub == 'models' and rest in ([], ['-j']):      # "list the models": text, or -j one JSON a line

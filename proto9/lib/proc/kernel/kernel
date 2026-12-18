@@ -2,7 +2,8 @@
 # kernel: the aos kernel daemon (aos-spec/proc/kernel): `kernel [--log <name>] K` serves K, or, with no argv and
 # AOS_PROC_SELF=K, it is a proc another kernel started ("A kernel under a kernel"). The work is kernlib.Kernel.
 # K/.sock takes "kernel ...", "ext ..." and the proc calls (state, status, log, ctl stop, help); K/kernel/.sock the same
-# without "kernel"; K/meta.json registers what it carries, kernel, as any object's list does. Before anything else it
+# without "kernel"; K/meta.json registers what it carries, kernel, as any object's list does, and K/.decl/ the words it
+# takes (x.json, kernel.json), once K/.sock is open. Before anything else it
 # locks K/kernel/pid (kernold.take_root): another kernel holding it -> exit 3; then it reads its registry: one it
 # cannot read -> exit 1, the file left as it is. Both say why on the stdout it was started with, before its output
 # goes to K/<log name> or /dev/null (no log unless asked). It runs until SIGTERM or "K ctl stop", then puts
@@ -19,6 +20,8 @@ import kernlib
 import kernold
 import kernreg
 import extdom
+import aosdeclw
+import kerncalls
 
 # "A kernel under a kernel" in aos-spec/proc/kernel: with no argv and an absolute AOS_PROC_SELF it is a proc another kernel (or an agent) started
 # with kernel exec: K = that root, and the one that started it has joined its stdout and stderr already (its --log, or
@@ -120,6 +123,17 @@ def register():
         k.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
 
 
+def declare():
+    """"Its own list" in aos-spec/proc/kernel; aos-spec/base/decl: K/.decl/ written anew once K/.sock is open, from the
+    tables its help prints: x.json (TOP_HELP: K's own top-level words; ext from extdom) and kernel.json (kerncalls.HELP).
+    Left when it stops. K/.decl a file or a link, or not writable: one log line, this run goes on."""
+    below = {('kernel',): kerncalls.HELP, ('ext',): extdom.HELP}
+    files = aosdeclw.by_aspect(aosdeclw.rows_to_calls('req', (), TOP_HELP, below.get), KEXT.names())
+    why = aosdeclw.write_all(K, {n: aosdeclw.envelope(n, c) for n, c in files.items()})[1]
+    if why:
+        k.log('warning: ' + why)
+
+
 def set_state(s):
     tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level ("Wrap the endpoint's top level" in aos-spec/base/req/top)
     with open(tmp, 'w') as fh:
@@ -167,6 +181,7 @@ k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deep
 register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)
 ext_srv = KEXT.serve(K, 'kernel')      # K/ext/.sock
 top_srv = L.serve(os.path.join(K, '.sock'), top, 'kernel')
+declare()     # K/.decl/: once K/.sock is open ("do, then write")
 k.log(f'up: {K}')
 k.wake_all()
 while not done.wait(0.2):

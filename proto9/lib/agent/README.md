@@ -16,6 +16,7 @@
 - `agentbase.py`：大家共用的常數（事件、env 名、返回碼、逾時、timer、mail、compact 的設定）、log、英文字樣與小工具。
 - `agentcalls.py`：`PROC/.sock` 與 `PROC/agent/.sock` 收的呼叫，分給各部分。
 - `agentctl.py`：停，`agent ctl pause|resume|cancel|retry`。
+- `agentdecl.py`：`X/.decl/` 的宣告（一個面向一個檔：`x.json`、`agent.json`、`eca.json`…）：`.sock` 開好之後整夾重寫，之後每次 ext 呼叫重寫變了的、刪拿掉的；字照 help 同一張表（`agenthelp.WORDS` 等，轉法在 `base/aosdeclw.py`）。
 - `agentext.py`：各級的 ext 清單（X、X agent、X eca、X wca），帶上與拿掉各名字的效果。
 - `agentextkern.py`：X 那一級帶 kernel 時的 kernel 部分：執行中帶上與拿掉、做一次、開 `X/kernel/*.sock`、給工具的 `AOS_KERNEL`、停時讓它起的 proc 睡、起時叫醒。
 - `agentextllm.py`：X 那一級帶 llm 時的那一塊（`lib/llm/kernel/llmkpart.py` 的 `LLMPart`）：`ext add llm` 當場開 `X/llm/.sock`、`ext rm llm` 像 llm kernel 停時、`X llm …` 不排 agent 的鎖、起時先能答再發 `started`、停時排在 timer 之後。

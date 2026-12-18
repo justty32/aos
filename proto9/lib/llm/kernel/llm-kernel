@@ -18,6 +18,7 @@ import aoslib as L
 from aosmt import obj_of_self
 import proclib as P
 from llmkhost import Host
+from llmkdom import LEVELS
 from llmkpart import LLMPart
 
 
@@ -38,6 +39,7 @@ class LLMKernel(P.Proc):
     def up(self):
         self.set_state('running')    # "state" in aos-spec/proc
         self.part.up()
+        self.declare(LEVELS)         # L/.decl/ (aos-spec/base/decl): x.json, llm.json, from the rows help prints
 
     def stopping_now(self):
         self.part.stop(kill=self.killed)

@@ -6,7 +6,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 
 ## 入口
 
-- `llm-kernel`：原始碼夾 S 的 `.exec`（出廠的 `src/llm` 連到它），由 `kernel exec` 不帶參數、`AOS_PROC_SELF=L` 起。它就是「一隻 proc＋一塊 `LLMPart`」：proc 那半（`L/.sock`、`state`、`ctl stop`、訊號、`L/state`）是 `proclib.Proc`，`llm …` 全交給那一塊。它跟任何物件一樣有自己的清單（`proclib` 的 `own_list`）：`L/llm/.sock` 開好之後在 `L/meta.json` 登記 `llm`，`L ext ls|add|rm|help` 在 `L/.sock` 與 `L/ext/.sock` 答；帶在 agent 身上時由 agent 的清單登記，那一塊不碰 `X/meta.json`。裝好在 `bin/aos-llm-kernel`。
+- `llm-kernel`：原始碼夾 S 的 `.exec`（出廠的 `src/llm` 連到它），由 `kernel exec` 不帶參數、`AOS_PROC_SELF=L` 起。它就是「一隻 proc＋一塊 `LLMPart`」：proc 那半（`L/.sock`、`state`、`ctl stop`、訊號、`L/state`）是 `proclib.Proc`，`llm …` 全交給那一塊。它跟任何物件一樣有自己的清單（`proclib` 的 `own_list`）：`L/llm/.sock` 開好之後在 `L/meta.json` 登記 `llm`，`L ext ls|add|rm|help` 在 `L/.sock` 與 `L/ext/.sock` 答；帶在 agent 身上時由 agent 的清單登記，那一塊不碰 `X/meta.json`。起來後在 `L/.decl/` 宣告它收的字（`x.json`、`llm.json`，`proclib` 的 `declare`）；帶在 agent 身上時由 agent 寫 `X/.decl/llm.json`。裝好在 `bin/aos-llm-kernel`。
 - 帶在 agent 身上的那一份在 `lib/agent/agentextllm.py`（`X ext add llm`、原始碼夾最上層列了 `llm`）。
 
 ## 模組
@@ -16,7 +16,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`（經暫存檔寫，重起還在；佇列不留），有時間的到點自己放開（`tick` 裡），起來時讀回、關機期間到點的起來就放開。
 - `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆、`ls`、`set`、`llm queue` 第一行的上限）；不認得 kernel，只拿夾、「正在送幾顆」的回呼、開始時間與名單上的名字。
 - `llmkhost.py`：`Host`，那一塊對帶它的程式要的幾樣：根基、帶它的停了沒、log、`say`／`mail`。
-- `llmkdom.py`：`DomMixin`，`llm` 後面的字怎麼分派（`dom`、`dom1`），加一個字就是 `dom1` 一個分支加 `llmkbase.HELP` 一列。
+- `llmkdom.py`：`DomMixin`，`llm` 後面的字怎麼分派（`dom`、`dom1`），加一個字就是 `dom1` 一個分支加 `llmkbase.HELP` 一列；`LEVELS` 是 help 往下走的那幾級（`limit`、`hook`），宣告也照它。
 - `llmkbase.py`：幾個部分共用的：旗標、上限與逾時、用法與 help 的字、`Bad`（退 2 的錯）、按鈕的參數怎麼讀（`button_args`：`--from` 放哪都行，`-1` 這種是字不是旗標）。
 - `llmknmix.py`：`NoteMixin`，把通知接上那一塊：第一次用到時做一個 `Notifier`，填 `llmkline` 留的那幾個點、prochook 的 `hook_outcome`／`hook_removed`，答 `llm quiet`。一顆呼叫怎麼結束對到通知的分類（ok、unreachable、timeout、failed 加 too fast／`HTTP <碼>`／other、cut）在 `outcome()`；分類是 `llmksend` 放在佇列那顆上的 `outcome`／`cls`，不留上游的字。
 - `llmknote.py`：`Notifier`，通知的總成：收事件、每秒一次 `tick`（讀設定、看佇列、輪到時說或寄）、`llm quiet`、`llm queue` 多的字。

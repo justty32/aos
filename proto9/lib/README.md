@@ -16,7 +16,7 @@
 
 | 夾 | 放什麼 |
 |---|---|
-| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、`aosdecl`（讀 X 的宣告 `.decl`：找、讀、合、哪一條來答，不叫 X）、`aoslog`（proc 的 log：一行的格式、修剪、開檔） |
+| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、`aosdecl`（讀 X 的宣告 `.decl`：找、讀、合、哪一條來答，不叫 X）、`aosdeclw`（寫的那邊：help 列變成宣告的條、跑著的本體寫 `X/.decl/`）、`aoslog`（proc 的 log：一行的格式、修剪、開檔） |
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help 與存進本體的那份），agent、eca、kernel 各級共用 |

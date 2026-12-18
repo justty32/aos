@@ -24,6 +24,7 @@ kernel 的東西放在 `X/kernel/` 底下。走這個路徑叫，是對 X 的同
 - X 這一級帶的就是 `kernel`：`X/kernel/.sock` 開好之後在 `X/meta.json` 登記。第一次起來 `"ext"`、`"ext-original"` 都是 `["kernel"]`。
 - 所以 `X/kernel` 是 X 的 kernel 面向夾（見 aos規範/base/ext 的「面向夾是什麼」）。
 - `X ext ls` 印 `kernel`。`ext add` 別的帶不上，`ext rm kernel` 拿不掉：返回碼 1，什麼都不動。
+- `X/.sock` 開好之後，它在 `X/.decl/` 宣告它收的字：`x.json` 是它自己頂層的字，`kernel.json` 是 kernel 領域的（見 aos規範/base/decl 的「跑著的物件怎麼寫」）。
 
 ### 成敗
 
