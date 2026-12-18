@@ -4,7 +4,7 @@
 
 ← [peer](readme.md)
 
-這個檔裡的規範都不要求：別的實作可以用別種放檔案的地方、別的班表、別的數字。程式是 `proto9/tool/peer`；從 repo 直接跑，不裝進 `$AOS_HOME`。
+這個檔裡的規範都不要求：別的實作可以用別種放檔案的地方、別的班表、別的數字。程式是 `proto9/tool/peer`；安裝程式把它裝進 `$AOS_HOME/lib/peer/`，港口跑的是那一份。
 
 ## hub
 
@@ -17,7 +17,7 @@ hub 是一個私人的 git repo，叫 `aos-hub`，分支 `main`。港口推的�
 港口那隻 agent 在樹裡叫 `peer-<M>`。哪一種 agent 都可以：程式只用到它的 say、`mail send` 與 timer。`N` 是位址 `<放港口的夾>/<M>`，一條連到那隻 agent 根基的連結；放港口的夾在樹的旁邊，在 `$AOS_HOME` 外面。
 
 我們港口的那隻 agent 是一隻 eca：Claude Code 的 CLI 配小的模型，每一輪一段新對話，有信的工具與一個殼。
-`proto9/tool/peer/peer-setup` 拿 `proto9/tool/peer/eca-peer` 裡的檔架一個港口：在 `<放港口的夾>/.src/eca-peer-<M>` 組出那隻 agent 的原始碼夾（連結連進 `$AOS_HOME`）、起那隻 agent、建連結、`N/peer` 與 timer。什麼都不裝。
+`aos-peer-setup` 拿 `$AOS_HOME/lib/peer/eca-peer` 裡的檔架一個港口：在 `<放港口的夾>/.src/eca-peer-<M>` 組出那隻 agent 的原始碼夾（連結連進 `$AOS_HOME`）、起那隻 agent、建連結、`N/peer` 與 timer。不寫進 `$AOS_HOME`，架出來的東西沒有一個指進 repo。
 
 - 殼只跑六種指令，別的都不跑：`<aos> exec N/peer` 後面接 `status`、`ls`、`sync`、`go`、`hold` 或 `hold <字>`。每一種是 CLI 的一條准許，寫在那隻 agent 的 llm 那一行。`<aos>` 是安裝裡 `aos` 的完整路徑；出港前那一句裡的指令也這樣寫。
 - 這樣港口那隻 agent 就是 hold 細項裡說的「殼只跑這支程式」的呼叫者。擋的是 CLI 自己的權限檢查：用 Claude Code 2.1.351 試過，CLI 換版時再試一次。
@@ -27,7 +27,7 @@ hub 是一個私人的 git repo，叫 `aos-hub`，分支 `main`。港口推的�
 
 | 檔 | 是什麼 |
 |---|---|
-| `.exec` | 連到 `proto9/tool/peer/peer` 的連結 |
+| `.exec` | 連到 `$AOS_HOME/lib/peer/peer` 的連結 |
 | `conf.json` | 下面的設定；架港口的人寫 |
 | `state.json` | 一次 `sync` 留給下一次的：貨櫃的號碼、還在 hub 的貨櫃裡哪幾封有著落了、連續失敗幾次、留著要給港口那隻 agent 的 |
 | `hold.json` | 擋，與這一串擋的第一次是什麼時候下的 |

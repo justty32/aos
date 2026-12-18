@@ -1,4 +1,4 @@
-港口（peer）的程式：`~/aos/peer/<機器名>` 這個節點底下掛的那一支，把寄到門牌的信裝成貨櫃推到 hub、把對面來的貨櫃卸進各信箱；不裝，從 repo 直接跑。
+港口（peer）的程式：`~/aos/peer/<機器名>` 這個節點底下掛的那一支，把寄到門牌的信裝成貨櫃推到 hub、把對面來的貨櫃卸進各信箱；安裝程式把它裝進 `$AOS_HOME/lib/peer/`，港口跑的是安裝裡那一份。
 
 # proto9/tool/peer：港口的程式
 
@@ -26,20 +26,20 @@ aos exec ~/aos/peer/manjaro/peer go            # 放開；go 不開船，要馬�
 港口是一隻 eca（N 是它的根基，`<放港口的夾>/<對面機器名>` 是連到它的連結）。一行架好，做過的步驟會跳過，可以重跑：
 
 ```sh
-AOS_HOME=~/aos/home proto9/tool/peer/peer-setup manjaro --self comp-wsl --root ~/aos/run/root --ports ~/aos/peer \
+AOS_HOME=~/aos/home aos-peer-setup manjaro --self comp-wsl --root ~/aos/run/root --ports ~/aos/peer \
     --repo git@github.com:justty32/aos-hub.git --window <窗口的根基>          # 路徑都要寫成絕對路徑
 aos exec ~/aos/peer/manjaro/peer sync                                          # 第一班：公布這台的清單
 ```
 
-它做五件事，都不寫進 `$AOS_HOME`：
+它做五件事，都不寫進 `$AOS_HOME`；用到的檔都從 `$AOS_HOME/lib/peer/` 拿（跑 repo 裡那支 `peer-setup` 也一樣），不連進 repo：
 
-1. 在 `<放港口的夾>/.src/eca-peer-<機器名>` 組出那隻 eca 的原始碼夾：`eca-peer/` 的檔，加上連進安裝的連結（`.exec`、四支信與時間的工具、`mail_notify`）。
+1. 在 `<放港口的夾>/.src/eca-peer-<機器名>` 組出那隻 eca 的原始碼夾：安裝裡 `lib/peer/eca-peer/` 的檔，加上連進安裝的連結（`.exec`、四支信與時間的工具、`mail_notify`）。
 2. 在根的 kernel 底下起 `peer-<機器名>`（工作夾 `<放港口的夾>/.work/<機器名>`）。`--env NAME=VALUE` 會交給 `kernel exec`，例如選 CLI 用哪個帳號。
 3. 建連結 `<放港口的夾>/<機器名>`。
-4. 建 `N/peer`（`.exec` 連到這夾的 `peer`、`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
+4. 建 `N/peer`（`.exec` 連到安裝裡的 `$AOS_HOME/lib/peer/peer`，原本指到別處（例如 repo）就改指過來；`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
 5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。
 
-`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：連結指的檔不在了它會說。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec` 連結每次 `sync` 都對一次：指到別處（安裝換了路徑）就改指回現在的安裝，不是連結的不動。
+`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：連結指的檔不在了它會說。安裝裡沒有 `lib/peer/`（舊版）它不做、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec` 連結每次 `sync` 都對一次：指到別處（安裝換了路徑）就改指回現在的安裝，不是連結的不動。
 
 ## 那隻 eca（`eca-peer/`）
 
@@ -79,8 +79,8 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 | `peernode.py` | 用港口的名義說話、寄信；發不出去的留到下次 |
 | `peertrip.py` | 一趟出港帶著走的東西；找安裝裡的信模組 |
 | `peerconf.py`、`peerfile.py` | 設定、狀態檔、log、鎖；共用的讀檔寫檔 |
-| `peer-setup` | 架一個港口（上面那一節） |
-| `eca-peer/` | 港口那隻 eca 的原始碼夾的檔：提示、llm 那一行的前半、三個 meta；連結由 `peer-setup` 補 |
+| `peer-setup` | 架一個港口（上面那一節）；裝成 `bin/aos-peer-setup` |
+| `eca-peer/` | 港口那隻 eca 的原始碼夾的檔：提示、llm 那一行的前半、三個 meta；連結由 `peer-setup` 補。是樣板不是原始碼夾，所以裝在 `lib/peer/eca-peer/`、不在 `src/` |
 
 只用 Python 標準庫與 git。
 

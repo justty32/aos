@@ -4,7 +4,7 @@ This file is the implementation file of the peer spec: git as the hub, the sched
 
 ← [peer](readme.md)
 
-Nothing in this file is required by the spec: another implementation may use another store, another schedule, and other numbers. The program is `proto9/tool/peer`; it runs from the repo and is not installed into `$AOS_HOME`.
+Nothing in this file is required by the spec: another implementation may use another store, another schedule, and other numbers. The program is `proto9/tool/peer`; the install puts it in `$AOS_HOME/lib/peer/`, and a port runs that copy.
 
 ## The hub
 
@@ -16,9 +16,9 @@ The hub is a private git repo named `aos-hub`, branch `main`. A port pushes with
 
 The port's agent is named `peer-<M>` in the tree. Any agent serves: the program needs only its say, its `mail send`, and its timer. `N` is the address `<folder of ports>/<M>`, a link to that agent's endpoint; the folder of ports is beside the tree, outside `$AOS_HOME`.
 
-Our port's agent is an eca: a Claude Code CLI on a small model, a new conversation each round, with its mail tools and a shell. `proto9/tool/peer/peer-setup` sets a port up from the files in
-`proto9/tool/peer/eca-peer`: it puts the agent's source together in `<folder of ports>/.src/eca-peer-<M>` with links into `$AOS_HOME`, starts the agent, and makes the link, `N/peer`, and the
-timer. Nothing is installed.
+Our port's agent is an eca: a Claude Code CLI on a small model, a new conversation each round, with its mail tools and a shell. `aos-peer-setup` sets a port up from the files in
+`$AOS_HOME/lib/peer/eca-peer`: it puts the agent's source together in `<folder of ports>/.src/eca-peer-<M>` with links into `$AOS_HOME`, starts the agent, and makes the link, `N/peer`, and the
+timer. It writes nothing into `$AOS_HOME`, and nothing it makes points into a repo.
 
 - The shell runs six lines and nothing else: `<aos> exec N/peer` followed by `status`, `ls`, `sync`, `go`, `hold`, or `hold <words>`. Each is one allow rule of the CLI, written on the
   agent's llm line. `<aos>` is the full path of the install's `aos`; the message before a ship writes its lines the same way.
@@ -30,7 +30,7 @@ timer. Nothing is installed.
 
 | File | What it is |
 |---|---|
-| `.exec` | A link to `proto9/tool/peer/peer` |
+| `.exec` | A link to `$AOS_HOME/lib/peer/peer` |
 | `conf.json` | The settings below; written by whoever sets the port up |
 | `state.json` | What one `sync` leaves for the next: the bundle number, settled letters of bundles still in the hub, failures in a row, what is kept for the port's agent |
 | `hold.json` | The hold and when the first hold of the chain was placed |

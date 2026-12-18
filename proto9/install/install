@@ -6,7 +6,8 @@
 # source folders src/fsm-text and src/fsm-image (the one that carries image; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), the agent's handbook doc/handbook/ (doc/agent.md is a link to its readme.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
-# (in lib/proc/kernel/), and aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/).
+# (in lib/proc/kernel/), aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/), and the port
+# program (proto9/tool/peer, in lib/peer/: peer, its modules, the template eca-peer/ and aos-peer-setup, which sets a port up).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
 # Each src/<S> gets its own declaration src/<S>/.decl, written here (install/decl-src; not kept in the repo).
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
@@ -31,7 +32,7 @@ SRC=$REPO/proto9/src                         # the shipped source folders
 EX=$REPO/proto9/example                      # the examples: only their tools are installed (tool/demo/)
 
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message
-case "${1:-}" in -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
@@ -59,7 +60,7 @@ elif command -v git >/dev/null 2>&1 && [ "$(git -C "$REPO" rev-parse --show-topl
   if [ -n "$(git -C "$REPO" status --porcelain -- proto9 2>/dev/null)" ]; then DIRTY=yes; else DIRTY=no; fi
 else COMMIT=unknown; DIRTY=unknown; fi
 
-mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/p9ft" || die "mkdir failed"
+mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/p9ft" "$D/lib/peer" || die "mkdir failed"
 
 # lib/: proto9/lib as it is (no __pycache__), when there.
 if [ -d "$LIBD" ]; then
@@ -70,6 +71,13 @@ fi
 # not README.md).
 cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "$D/lib/p9ft/" \
   && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" "$D/lib/p9ft/aos-unmount" || die "copy p9ft failed"
+
+# lib/peer: the port program (proto9/tool/peer: peer, peer-setup, the modules, and eca-peer/, the files peer-setup puts a
+# port's agent together from; not README.md). A port's N/peer/.exec links to lib/peer/peer, so a port runs what is
+# installed, not the repo; peer-setup is bin/aos-peer-setup. eca-peer/ is a template (its llm line has no allow rules, its
+# system text has blanks to fill), not a source folder kernel can start, so it is not in src/.
+cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a "$TP/peer/eca-peer" "$D/lib/peer/eca-peer" \
+  && chmod 755 "$D/lib/peer/peer" "$D/lib/peer/peer-setup" || die "copy peer failed"
 
 # tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
@@ -102,7 +110,8 @@ python3 -B "$IN/decl-src" "$D" "$D"/src/*/ || die "write src/*/.decl failed"
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
 # Every name in bin/ is aos or starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file
 # whose own name starts with aos- keeps it: bin/aos-boot to aos-boot).
-for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount me; do
+for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount me \
+         peer-setup; do
   w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
   case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac
   case "$c" in aos|aos-*) b=$c;; *) b=aos-$c;; esac

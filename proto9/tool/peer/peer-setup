@@ -13,7 +13,10 @@
   --every    how often peer-clock runs sync (default 30m)          --no-timer  add no timer
   --env      one more environment variable for the agent, as `kernel exec --env` takes it (say, the CLI's own
              CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when the agent is started
-  env        AOS_HOME (required): the install the port's agent runs from; nothing is written there
+  env        AOS_HOME (required): the install the port runs from; nothing is written there. Everything the port runs
+             is taken from it, whichever copy of this program is run: the template $AOS_HOME/lib/peer/eca-peer, the
+             links of the agent's source, and N/peer/.exec -> $AOS_HOME/lib/peer/peer (a link that points elsewhere,
+             say into a repo, is pointed there again)
   exit       0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use, nothing done"""
 import json
 import os
@@ -26,7 +29,7 @@ sys.path.insert(0, HERE)
 import peeraddr  # noqa: E402
 import peerfile  # noqa: E402
 
-TEMPLATE = os.path.join(HERE, 'eca-peer')
+PEER = 'lib/peer'                                              # in the install: the program and the template
 PLAIN = ('meta.json', 'agent/meta.json', 'eca/meta.json')      # copied as they are
 ACTIONS = ('status', 'ls', 'sync', 'go', 'hold', 'hold *')     # the only lines the model's shell runs: one rule each
 LINKS = {'.exec': 'lib/agent/agent-src',                       # in the source -> in the install
@@ -60,10 +63,15 @@ def must(home, words, data=b''):
     return out
 
 
+def template(home):
+    """The install's copy of eca-peer/ (what the agent's source is put together from)."""
+    return os.path.join(home, PEER, 'eca-peer')
+
+
 def llm_words(home, addr):
     """The agent's llm command, a word each: the template's line (words without blanks), plus one allow rule for each
     line the model's shell may run."""
-    with open(os.path.join(TEMPLATE, 'agent', 'llm'), encoding='utf-8') as f:
+    with open(os.path.join(template(home), 'agent', 'llm'), encoding='utf-8') as f:
         head = f.read().split()
     peer = f'{os.path.join(home, "bin", "aos")} exec {addr}/peer'
     return head + ['--allowedTools'] + [f'Bash({peer} {a})' for a in ACTIONS]
@@ -76,7 +84,7 @@ def llm_line(words):
 
 
 def system_text(home, o):
-    with open(os.path.join(TEMPLATE, 'agent', 'system.md'), encoding='utf-8') as f:
+    with open(os.path.join(template(home), 'agent', 'system.md'), encoding='utf-8') as f:
         text = f.read()
     for key, value in (('{MACHINE}', o['machine']), ('{ADDR}', o['addr']), ('{AOS}', os.path.join(home, 'bin', 'aos')),
                        ('{WINDOW}', o['window'] or '(none set: keep your reports short and say them as your answer)')):
@@ -90,7 +98,7 @@ def build_source(home, o):
     src = os.path.join(o['ports'], '.src', f'eca-peer-{o["machine"]}')
     for rel in PLAIN:
         os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
-        with open(os.path.join(TEMPLATE, rel), 'rb') as f:
+        with open(os.path.join(template(home), rel), 'rb') as f:
             peerfile.replace(os.path.join(src, rel), f.read())
     peerfile.replace(os.path.join(src, 'agent', 'llm'), (llm_line(llm_words(home, o['addr'])) + '\n').encode('utf-8'))
     peerfile.replace(os.path.join(src, 'agent', 'system.md'), system_text(home, o).encode('utf-8'))
@@ -136,13 +144,15 @@ def link_port(o, node, say):
     say(f'link {o["addr"]} -> {node}')
 
 
-def peer_folder(o, node, say):
-    """N/peer with .exec and conf.json, and N/root. A conf.json that is there is left as it is."""
+def peer_folder(home, o, node, say):
+    """N/peer with .exec (a link to the install's program) and conf.json, and N/root. A conf.json that is there is
+    left as it is."""
     d = os.path.join(node, 'peer')
     for p in (d, os.path.join(node, peeraddr.ROOT_WORD)):
         os.makedirs(p, mode=0o700, exist_ok=True)
-    link, prog = os.path.join(d, '.exec'), os.path.join(HERE, 'peer')
+    link, prog = os.path.join(d, '.exec'), os.path.join(home, PEER, 'peer')
     if os.path.islink(link) and os.readlink(link) != prog:
+        say(f'{link}: pointed at {prog} (it was {os.readlink(link)})')
         os.unlink(link)
     if not os.path.lexists(link):
         os.symlink(prog, link)
@@ -218,6 +228,9 @@ def main(argv):
         o = options(argv)
         if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
             raise ValueError('AOS_HOME must name an aos install (it has no bin/aos)')
+        if not os.path.isfile(os.path.join(home, PEER, 'peer')) or not os.path.isdir(template(home)):
+            raise ValueError(f'the install at AOS_HOME has no {PEER}/peer or {PEER}/eca-peer: install a version '
+                             'that carries the port program, then run this again')
         inside = [d for d in (os.path.realpath(home), os.path.realpath(o['root']))
                   if (os.path.realpath(o['ports']) + '/').startswith(d + '/')]
         if inside:
@@ -239,7 +252,7 @@ def main(argv):
         if not start_agent(home, o, src, say):
             instance_like_source(home, o, node, src, say)
         link_port(o, node, say)
-        peer_folder(o, node, say)
+        peer_folder(home, o, node, say)
         if o['timer']:
             timer(home, o, node, say)
     except (Stop, OSError) as e:
