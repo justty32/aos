@@ -5,8 +5,9 @@
 # where it is judged, under one hold of self.cv: the verdict that chose it is the one that lets it in or not. A model
 # chosen again at the head that the before_call hooks have not seen goes to them first (hook_again, on a thread of its
 # own, the call standing aside meanwhile).
-import json, time
+import json, threading, time
 
+import proclib as P
 from llmkbase import Bad
 import llmkwords as W
 
@@ -49,16 +50,17 @@ class PickMixin:
             first = first or (v, m)
         return first
 
-    def admit(self, row, models, merged, raw, req, why):
+    def admit(self, row, models, merged, raw, req, why, out):
         """The one place a call that is not wrong is let in or turned away, in this order: stopping ("When the llm kernel
         stops": 1), the limit table ("When the llm kernel judges" in aos-spec/llm/kernel/impl: refused 5, broken 1), the
         model chosen taking the call (Bad: 2, not booked), the before_call hooks ("Blocked" in aos-spec/llm/kernel/hook:
-        5; a --content hook gets req too). -> None (into the queue) or (rc, text): not queued, one ledger line with that
-        rc. row: from, preset, model, size (stdin bytes); row["model"] becomes the one chosen (choose; with no table the
-        first). models: the call's, in order; why: fits()'s why-nots; merged: its flags; raw: its stdin; req: it read as
-        JSON. The reading is told (tell_table) before anything can raise. Its warn lines (warn_new) go to the log
-        before a refusal, and otherwise once the hooks let the call through: none for a call they block. A hold does
-        not change any of this."""
+        5; a --content hook gets req too; asked aside, door_hooks: stopping meanwhile is 1, the caller hanging up rc
+        None). -> None (into the queue) or (rc, text): not queued, one ledger line with that rc (None: the caller left,
+        nothing to answer). row: from, preset, model, size (stdin bytes); row["model"] becomes the one chosen (choose;
+        with no table the first). models: the call's, in order; why: fits()'s why-nots; merged: its flags; raw: its
+        stdin; req: it read as JSON; out: the caller. The reading is told (tell_table) before anything can raise. Its
+        warn lines (warn_new) go to the log before a refusal, and otherwise once the hooks let the call through: none
+        for a call they block. A hold does not change any of this."""
         if self.is_stopping():
             return 1, self.fail_text('stopping')
         seen, v = row.setdefault('warned', set()), None
@@ -75,13 +77,48 @@ class PickMixin:
                 return v.rc, self.fail_text(v.line)
         if row['model'] in why:       # the one chosen does not take the call: it is wrong (2)
             raise Bad(why[row['model']])
-        blocked = self.gate('before_call', {'llm': self.root, 'from': row['from'], 'preset': row['preset'],
-                                            'model': row['model'], 'args': merged}, more={'content': req})
+        blocked = self.door_hooks({'llm': self.root, 'from': row['from'], 'preset': row['preset'],
+                                   'model': row['model'], 'args': merged}, req, out)
+        if blocked == 'stopping':
+            return 1, self.fail_text('stopping')
+        if blocked == 'hup':
+            return None, ''
         if blocked:
             return 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}')
         if v is not None:
             self.warn_new(v, row['model'], seen)
         return None
+
+    def ask_hooks(self, data, req, what):
+        """(out of self.cv) The before_call hooks asked about data -> None (let through) or (name, reason). What fails in
+        asking them is logged by its type only (its words may hold the event, the conversation too) and blocks."""
+        try:
+            return self.gate('before_call', data, more={'content': req})
+        except Exception as x:      # not to be
+            self.log(f'before_call hooks could not be asked about {what} ({type(x).__name__}); not sent to it')
+            return '-', 'the before_call hooks could not be asked'
+
+    def door_hooks(self, data, req, out):
+        """The before_call hooks asked as a call comes in, on a thread of their own, the caller waiting meanwhile ("before_call"
+        in aos-spec/llm/kernel/hook): -> 'stopping' or 'hup' the moment L stops or the caller hangs up (what the hooks say
+        then is not kept; their process is one of self.children: wait_done ends it with the rest), else what they said."""
+        box = []
+
+        def ask():
+            r = self.ask_hooks(data, req, f'a call from {W.clean(data["from"])}, model {data["model"]}')
+            with self.cv:
+                box.append(r)
+                self.cv.notify_all()
+        threading.Thread(target=ask, daemon=True).start()
+        with self.cv:
+            while True:
+                if self.is_stopping():
+                    return 'stopping'
+                if box:
+                    return box[0]
+                if P.hung_up(out):
+                    return 'hup'
+                self.cv.wait(0.1)
 
     def warn_new(self, v, model, seen):
         """The warn limits v is over, one log line each ("warn" in aos-spec/impl/std/limit), but those said already for
@@ -99,16 +136,14 @@ class PickMixin:
         judged and sent. Let through: m joins e["hooked"]; blocked: m leaves e["models"]. Either way e is judged again
         where it stands. The list never runs out: the model chosen at the door stays in it, let through already. A call
         that ended meanwhile (dropped, hung up, L stopping) left without waiting for this: what the hooks say is not
-        kept. The hook's process is one of self.children: wait_done ends it with the rest."""
+        kept. The hook's process is one of self.children: wait_done ends it with the rest. The notices hear that e is
+        back in its place (on_queue_change)."""
         preset, merged, req = e['ask']
-        try:
-            blocked = self.gate('before_call', {'llm': self.root, 'from': e['frm'], 'preset': preset, 'model': m,
-                                                'args': merged}, more={'content': req})
-        except Exception as x:      # not to be: the call would stand aside for ever; m is taken as blocked
-            self.log(f'before_call hooks could not be asked about call {e["n"]}, model {m} ({x!r}); not sent to it')
-            blocked = True
+        blocked = self.ask_hooks({'llm': self.root, 'from': e['frm'], 'preset': preset, 'model': m, 'args': merged},
+                                 req, f'call {e["n"]}, model {m}')     # failing to ask: m blocked, not stood aside for ever
         with self.cv:
-            if e['hooking'] != m or e['end'] is not None or e not in self.q or self.is_stopping():
+            if (e['hooking'] != m or e['end'] is not None or e['why'] is not None or e not in self.q
+                    or self.is_stopping()):
                 return
             if blocked is None:
                 e['hooked'].add(m)
@@ -116,6 +151,7 @@ class PickMixin:
                 e['models'] = [x for x in e['models'] if x != m]
             e['hooking'] = None
             self.cv.notify_all()
+        self.hook_tell(self.on_queue_change)
 
     @staticmethod
     def answer_text(text, model=None):

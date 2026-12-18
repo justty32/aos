@@ -26,6 +26,7 @@ class HookMixin:
         self.hflags = dict(flags or {})
         self.hooks = {}              # event -> {name: {"target", "blockable", "timeout"[, key: true]}} (kept in self.hpath)
         self.hookq, self.hook_worker, self.hook_busy = [], None, False
+        self.hstarting, self.hsealed = 0, False     # hooks being started now; sealed: none starts any more (hook_seal)
 
     def hooks_load(self):
         try:
@@ -149,20 +150,31 @@ class HookMixin:
         raise L.unknown_word(sub, ev_rows, f'{self.hdomain} hook {ev}')
 
     def call_hook(self, event, n, h, ev):
-        """Run one hook (outside the lock). -> None when it could not be started, else (exit code, its output)."""
+        """Run one hook (outside the lock). -> None when it could not be started, SEALED when the proc is ending (hook_seal:
+        not started), else (exit code, its output). One the proc ended itself (killed after hook_seal) tells no outcome."""
+        with self.cv:
+            if self.hsealed:
+                return SEALED
+            self.hstarting += 1
+        st = Starting(self)
         ns = {}
-        try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
-            words = aoslater.replace([h['target']] + list(h.get('argv') or []))
-        except aoslater.CannotCall as e:
-            ns['why'] = str(e)
-        else:
-            t0 = time.monotonic()
-            rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children,
-                                     env=self.hook_env(event), nostart=ns)
+        try:
+            try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
+                words = aoslater.replace([h['target']] + list(h.get('argv') or []))
+            except aoslater.CannotCall as e:
+                ns['why'] = str(e)
+            else:
+                t0 = time.monotonic()
+                rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=st,
+                                         env=self.hook_env(event), nostart=ns)
+        finally:
+            st.settle()
         if 'why' in ns:     # "A hook cannot be called" in aos-spec/proc/hook: let it through; one English warning line in the log
             self.log(f'{event} hook {n} could not be started ({ns["why"]}); let the call through')
             self.hook_tell(self.hook_outcome, event, n, 'missing', dict(h))
             return None
+        if rc < 0 and self.hsealed:      # ended by the proc itself as it ends (hook_seal, then killed): not its outcome
+            return rc, out
         kind = ('ok' if rc == 0 else 'crashed' if rc < 0 else      # run_capture: 124 and the time used up = it was killed
                 'timeout' if rc == 124 and time.monotonic() - t0 >= h['timeout'] else 'blocked')
         self.hook_tell(self.hook_outcome, event, n, kind, dict(h))
@@ -178,7 +190,11 @@ class HookMixin:
         def ev_for(h):
             ks = tuple(k for k in self.hflags.values() if h.get(k) is True and more and k in more)
             if ks not in evs:
-                evs[ks] = json.dumps(dict(data, **{k: more[k] for k in ks}), ensure_ascii=False).encode()
+                d = dict(data, **{k: more[k] for k in ks})
+                try:
+                    evs[ks] = json.dumps(d, ensure_ascii=False).encode()
+                except UnicodeEncodeError:      # a lone surrogate (an escape in what the caller sent): as \u....
+                    evs[ks] = json.dumps(d).encode()
             return evs[ks]
         with self.cv:
             hs = list(self.hooks.get(event, {}).items())
@@ -195,6 +211,8 @@ class HookMixin:
             res = self.call_hook(event, n, h, ev_for(h))
             if res is None:
                 continue
+            if res is SEALED:      # the proc is ending: its caller answers that, not this
+                return n, 'not run: stopping'
             rc, out = res
             if rc != 0:
                 return n, out.strip() or f'exit {rc}'
@@ -213,6 +231,15 @@ class HookMixin:
                 self.hook_busy = True
             self.call_hook(event, n, h, ev)
 
+    def hook_seal(self):
+        """At the end, before the proc ends what still runs in self.children: no hook starts from now on (call_hook gives
+        SEALED), and -> once each one that was being started is in self.children or could not start. Not waited for to
+        end."""
+        with self.cv:
+            self.hsealed = True
+            while self.hstarting:
+                self.cv.wait(0.1)
+
     def hook_drain(self):
         """At the end: let the notify hooks run out (at most 2 s), then drop what is left."""
         end = time.time() + 2
@@ -220,6 +247,31 @@ class HookMixin:
             while (self.hookq or self.hook_busy) and time.time() < end:
                 self.cv.wait(0.1)
             self.hookq.clear()
+
+
+SEALED = 'sealed'
+
+
+class Starting:
+    """The procs set given to run_capture for one hook: the process goes into the proc's children, and its start counts
+    as done (hstarting) the moment it is there, or when run_capture returns without one (settle)."""
+
+    def __init__(self, proc):
+        self.proc, self.done = proc, False
+
+    def add(self, p):
+        self.proc.children.add(p)
+        self.settle()
+
+    def discard(self, p):
+        self.proc.children.discard(p)
+
+    def settle(self):
+        with self.proc.cv:
+            if not self.done:
+                self.done = True
+                self.proc.hstarting -= 1
+                self.proc.cv.notify_all()
 
 
 def hook_lines(hooks, all_=False, event=None, flags=()):

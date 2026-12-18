@@ -100,6 +100,7 @@ class LineMixin:
                 self.tell_table(read)
             if got == 'hook':        # a model the before_call hooks have not seen: asked out of the cv
                 threading.Thread(target=self.hook_again, args=(e, e['hooking']), daemon=True).start()
+                self.hook_tell(self.on_queue_change)      # it stands aside: another call may be the head now
                 pause = False
                 continue
             if got is not None:
@@ -107,7 +108,8 @@ class LineMixin:
             pause = True
 
     def wait_turn1(self, e, out, pause):
-        """One stretch under self.cv -> (got, None), or (got or None, a table reading to tell): None = back after it."""
+        """One stretch under self.cv -> (got, None), or (got or None, a table reading to tell): None = back after it.
+        Stopping or a hang-up is marked on e (why) here, under the cv: a later drop is refused (find_call), not told 5."""
         with self.cv:
             if pause:
                 self.cv.wait(0.1)
@@ -115,8 +117,10 @@ class LineMixin:
                 if e['end'] is not None:
                     return 'end', None
                 if self.is_stopping():
+                    e['why'] = 'stopping'
                     return 'stopping', None
                 if P.hung_up(out):
+                    e['why'] = 'hup'
                     return 'hup', None
                 go = self.my_turn(e)
                 if go:
@@ -195,15 +199,6 @@ class LineMixin:
                 frm = ''.join('?' if c.isspace() else c for c in e['frm'])
                 s += f'{e["n"]}\t{"waiting" if e["state"] == "waiting" else "running"}\t{secs}\t{e["model"]}\t{frm}\t{e["size"]}\t{e["msgs"]}\n'
         return s
-
-    def queue_snapshot(self):
-        """For the notices: {"waiting", "head" (seconds the first waiting call has waited, 0 when none), "running", "limit"}."""
-        lim = self.max_running()[0]
-        now = time.time()
-        with self.cv:
-            wait = [e for e in self.q if not sending(e)]
-            return {'waiting': len(wait), 'head': now - wait[0]['t'] if wait else 0,
-                    'running': sum(1 for e in self.q if sending(e)), 'limit': lim}
 
     # ----- drop, move_to ("drop", "move_to" in aos-spec/llm/kernel/queue) -----
     def call_number(self, w, what):

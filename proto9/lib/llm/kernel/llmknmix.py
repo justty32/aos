@@ -1,9 +1,12 @@
 # llmknmix.py: the notices wired into the llm part -- builds its llmknote.Notifier and fills the points llmkline leaves empty (on_start ... queue_words), prochook's hook callbacks, and "llm quiet".
 # aos-spec/llm/kernel/impl/notify. A mixin of llmkpart.LLMPart, put before LineMixin (self.host, self.dir,
-# self.root, self.log, self.hold, self.skipped, self.queue_snapshot). Each point is called outside self.cv through
+# self.root, self.log, self.hold, self.skipped, self.max_running; queue_snapshot is here). Each point is called outside self.cv through
 # hook_tell. What reaches the notices is the envelope only: outcomes and classes (llmksend puts them on the queue
 # entry), counts, names, times; never the content of a call or the words an upstream sent.
+import time
+
 from llmkbase import button_args
+from llmkline import sending
 from llmknote import Notifier
 
 CUT = ('hup', 'stopping', 'kill', 'drop')     # how a call ended without the model's answer: not counted
@@ -86,3 +89,14 @@ class NoteMixin:
         """llm quiet [<duration>] [reason...] [--from <name>] | llm quiet off [--from <name>]."""
         words, frm = button_args(argv, 'quiet')
         return self.note().quiet_call(words, frm, out)
+
+    def queue_snapshot(self):
+        """For the notices: {"waiting", "head" (seconds the head, the first waiting call not standing aside, has waited;
+        0 when none), "running", "limit"}."""
+        lim = self.max_running()[0]
+        now = time.time()
+        with self.cv:
+            wait = [e for e in self.q if not sending(e)]
+            head = next((e for e in wait if e['hooking'] is None), None)
+            return {'waiting': len(wait), 'head': now - head['t'] if head else 0,
+                    'running': sum(1 for e in self.q if sending(e)), 'limit': lim}

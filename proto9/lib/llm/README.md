@@ -18,5 +18,6 @@
 ## 模組
 
 - `oaicli.py`：直接對端點的幾支共用的：旗標、金鑰（輸出裡一律 `***`）、一次 POST、上游的錯誤。`openai-text`、`openai-image` 與 llm kernel 用。
+- `oaimask.py`：金鑰遮成 `***`：原字照換，是 JSON 的話也看解開跳脫後的每個字串（太深讀不了的也照樣看，看不清就整段不給）。`oaicli`（上游的錯誤內容，先遮再截）與 llm kernel 用。
 - `oailib.py`：llm 介面的 JSON 與 chat completions 互換（文字的部分）。
 - `oaimedia.py`：圖：從檔讀出來包成 data URL，送不了時說哪一則、哪一張、為什麼。`openai-image` 與 llm kernel 用。

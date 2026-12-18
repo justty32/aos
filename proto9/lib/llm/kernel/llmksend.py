@@ -9,6 +9,7 @@ import aoslater
 import oaicli as C
 import oailib as O
 import oaimedia as M
+from oaimask import mask      # "Masking keys" in aos-spec/llm/kernel/key (the name kept here for those who import it)
 from llmkbase import TAIL, Bad, utc_day
 
 # What an llm behind a name (openai-text and its kin, through oaicli) printed first, after "<program>: ", told apart for
@@ -29,54 +30,6 @@ def behind_class(text):
         if m:
             return outcome, (f'HTTP {m.group(1)}' if cls == 'HTTP' else cls)
     return 'failed', 'other'
-
-
-STR_RE = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)      # a JSON string as it stands, quotes and escapes in it
-DEEP = json.dumps('(reply not shown: too deeply nested to mask its key)')
-
-
-def mask(s, key):
-    """The key as *** ("Masking keys" in aos-spec/llm/kernel/key): where it stands as it is, and inside any string of a
-    JSON text once decoded, where an escape ("abc\\u003123") hides it from the first. In a JSON text each string (or
-    object key) that holds it once decoded is put back in its place masked; nothing else of the text changes (numbers,
-    blanks, a key twice in one object: each string is looked at where it stands, nothing is read into a dict). A
-    masked string keeps non-ASCII as it is, unless a lone surrogate is in it (then every one as \\u....). Text that
-    is not JSON stays as it is. A text too deeply nested for the reader is looked at the same way; an escape in it that
-    is not in a string that decodes leaves nothing of it going out (one line saying so): never a hidden key."""
-    s = s.replace(key, '***')
-    if '\\' not in s:         # no escape: each string decodes to what stands, already masked
-        return s
-    try:
-        json.loads(s)
-        deep = False
-    except ValueError:
-        return s
-    except RecursionError:      # it may be JSON: its strings are looked at all the same, fail-safe
-        deep = True
-    bad = []
-
-    def one(m):
-        t = m.group(0)
-        if '\\' not in t:
-            return t
-        try:
-            x = json.loads(t)
-        except ValueError:
-            bad.append(t)
-            return t
-        if key not in x:
-            return t
-        x = x.replace(key, '***')
-        y = json.dumps(x, ensure_ascii=False)
-        try:
-            y.encode('utf-8')
-        except UnicodeEncodeError:
-            y = json.dumps(x)
-        return y
-    out = STR_RE.sub(one, s)
-    if deep and (bad or '\\' in STR_RE.sub('', s)):     # an escape outside the strings, or in one that does not
-        return DEEP                                      # decode, could hide the key: not read as JSON, not shown
-    return out
 
 
 class SendMixin:

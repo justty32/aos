@@ -145,6 +145,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             while self.q:
                 self.cv.wait(0.1)
         self.hook_drain()                # let the notify hooks run out (at most 2 s), then end what still runs
+        self.hook_seal()                 # no hook starts from now on; one being started is in self.children first
         for p in list(self.children):
             L.killpg(p)
 
@@ -193,12 +194,12 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             if not fit:          # none listed takes it: wrong (2) before anything is judged; else the one chosen must (admit)
                 raise Bad(why[models[0]])
             row = {'from': frm, 'preset': preset, 'model': models[0], 'size': size}
-            no = self.admit(row, models, merged, raw, req, why)      # row["model"]: the one chosen
+            no = self.admit(row, models, merged, raw, req, why, out)      # row["model"]: the one chosen
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger
         if no is not None:           # turned away before the queue: one ledger line with its rc, in in/out null
             self.book(row, t0, None, no[0])
-            return P.reply(out, no[0], no[1])
+            return 0 if no[0] is None else P.reply(out, no[0], no[1])      # None: hung up while the hooks were asked
         hist = req.get('history')
         with self.cv:                # "Call numbers" in aos-spec/llm/kernel/queue
             self.n += 1

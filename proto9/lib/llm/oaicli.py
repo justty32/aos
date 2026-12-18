@@ -7,6 +7,7 @@
 import argparse, http.client, json, os, re, socket, stat, sys, threading, urllib.parse
 
 import oailib as O
+import oaimask
 
 CONNECT_TIMEOUT = 10      # s to connect (and for TLS), counted apart from --timeout (the wait for the answer)
 ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
@@ -33,7 +34,9 @@ def key_bad(key):
 
 
 def mask(s, key):
-    return s.replace(key, '***') if key else s
+    """The key as ***, where it stands and inside a JSON text's strings once decoded (oaimask): an upstream's error body
+    may hold it escaped."""
+    return oaimask.mask(s, key) if key else s
 
 
 def post(url, body, key, timeout, where, cancel=None):
@@ -109,7 +112,7 @@ def answer(got, key, where):
     (429: "too fast", with its wait when it gives one), an error object sent with HTTP 200, or anything that is not a chat
     completions reply."""
     status, headers, raw = got
-    detail = mask(' '.join(raw.decode('utf-8', 'replace').split()), key)
+    detail = ' '.join(mask(raw.decode('utf-8', 'replace'), key).split())     # masked whole, before it is cut
     if status == 429:
         w = wait_of(headers)
         raise Failed(f'{where} says too fast (HTTP 429){f"; it asks to wait {w} before the next try" if w else ""}: '
