@@ -4,7 +4,6 @@
 # "notify_conf"). window.json the same, its incident "window_conf"; then no window is known and nothing is mailed.
 # Each change is said once in the log: which keys, from what to what.
 import json
-import math
 import os
 
 NOTIFY = {      # "Conditions" in aos-spec/llm/kernel/impl/notify: the readings that make a condition bad, and good again
@@ -20,8 +19,9 @@ PAIRS = (('backlog_ok_count', 'backlog_count'), ('backlog_ok_wait', 'backlog_wai
 
 
 def _num(v, zero_ok):
-    """A finite number (json reads Infinity and NaN too), above 0 or (zero_ok) 0 or more."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and (v >= 0 if zero_ok else v > 0)
+    """A finite number (json reads Infinity and NaN too; an int too big for a float is not one), above 0 or (zero_ok) 0
+    or more."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e308 and (v >= 0 if zero_ok else v > 0)
 
 
 def check_notify(d):
@@ -86,7 +86,7 @@ class ConfFile:
             try:
                 with open(self.path, encoding='utf-8') as fh:
                     new, why = self.check(json.load(fh))
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, RecursionError) as e:      # RecursionError: JSON nested too deep
                 new, why = None, f'cannot be read ({getattr(e, "strerror", None) or e})'
             if new is None:
                 new = dict(self.defaults)

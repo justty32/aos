@@ -8,7 +8,7 @@ import calendar, json, os, time
 import aoslib as L
 import proclib as P
 from llmkbase import button_args
-from llmkquiet import parse_duration
+from llmkquiet import BAD, parse_duration
 import llmkwords as W
 
 HOLD_FILE = 'hold.json'
@@ -92,11 +92,11 @@ class HoldMixin:
         """llm hold [<duration>] [<reason>...] [--from <name>]. Held already: who, until and reason are replaced, since
         stays (the line has been stopped since then)."""
         words, frm = button_args(argv, 'hold')
-        sec = parse_duration(words[0]) if words else None
-        if words and sec is None and words[0][:1].isdigit() and words[0].rstrip('smhd').replace('.', '', 1).isdigit():
-            raise L.UsageError(f'llm hold: a duration is more than 0: 90, 90s, 10m, 2h, 1d (nothing done)')
-        reason = W.one_line(' '.join(words[1:] if sec is not None else words))
         now = time.time()
+        sec = parse_duration(words[0], now) if words else None
+        if words and sec is None and words[0][:1].isdigit() and words[0].rstrip('smhd').replace('.', '', 1).isdigit():
+            raise L.UsageError(f'llm hold: {BAD}: 90, 90s, 10m, 2h, 1d (nothing done)')
+        reason = W.one_line(' '.join(words[1:] if sec is not None else words))
         with self.cv:
             old = self.hold
             self.hold = {'who': frm, 'since': old['since'] if old else now,

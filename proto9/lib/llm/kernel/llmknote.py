@@ -2,7 +2,8 @@
 # Notifier glues the pure watcher (llmkwatch) to the settings files (llmknconf), quiet (llmkquiet) and the sender
 # (llmktell). Event calls are cheap and thread-safe (no I/O but the log); saying and mailing happen in tick(), outside
 # the lock, so a call made by X's own agent in a round (#42) never waits on its own notice; so is the host's busy(),
-# asked only when a notice is waiting and quiet is off.
+# asked only when a notice is waiting and quiet is off. A tick of the thread that finds stop() begun once busy() is back
+# takes nothing (stop()'s own last tick does); the sender has a lock of its own, so two ticks never mail one letter twice.
 import os
 import threading
 import time
@@ -92,7 +93,8 @@ class Notifier:
             return self.quiet.line(self.clock())
 
     # ----- time -----
-    def tick(self):
+    def tick(self, last=False):
+        """One tick. last: stop()'s own last one (the thread's ticks are not)."""
         now = self.clock()
         with self.lock:
             win = self.settings(now)
@@ -100,19 +102,16 @@ class Notifier:
             if snap is not None:
                 self.watch.queue(now, snap.get('waiting', 0), snap.get('head', 0), snap.get('running', 0),
                                  snap.get('limit', '-'))
-            self.watch.tick(now)
+            self.watch.tick(now)    # busy() is asked only when there is something to tell and quiet is off
+            ask = bool(self.watch.untold) and self.sender.can_say() and not self.quiet.active(now)
+        free = ask and not self._busy()     # outside the lock: the events and the buttons never wait on it
+        with self.lock:
+            if self.stop_ev.is_set() and not last:
+                return      # stop() has begun (busy() may have kept this tick long): its last tick says and sends
             letters, logs = self.watch.drain()
-            note, ask = None, False
-            if self.watch.untold:       # busy() is asked only when there is something to tell and quiet is off
-                if not self.sender.can_say():
-                    note = self.watch.take(now, bool(win.get('window')))
-                else:
-                    ask = not self.quiet.active(now)
-        if ask and not self._busy():    # outside the lock: the events and the buttons never wait on it
-            with self.lock:     # it may have changed meanwhile: take() is None when nothing is left to tell
-                now = self.clock()
-                if not self.quiet.active(now):
-                    note = self.watch.take(now, bool(win.get('window')))
+            note, t = None, self.clock()
+            if self.watch.untold and (not self.sender.can_say() or (free and not self.quiet.active(t))):
+                note = self.watch.take(t, bool(win.get('window')))      # None when nothing is left to tell
         for m in logs:
             self.log(m)
         if note is not None and not self.sender.say(note[0]):
@@ -146,6 +145,6 @@ class Notifier:
         if self.th is not None:
             self.th.join(TICK + 1)
         try:
-            self.tick()
+            self.tick(last=True)
         except Exception as e:
             self.log(f'last tick failed: {type(e).__name__}: {e}')

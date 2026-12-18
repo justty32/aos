@@ -83,10 +83,11 @@ class LineMixin:
 
     def wait_turn(self, e, out):
         """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or a limit refused it at the head: e['end']).
-        The notices hear how the limit table read when the head was last judged (on_limits, as at the admission)."""
+        The notices hear how the limit table read when that judgement let the head go or ended it (on_limits, as at the
+        admission); one that leaves otherwise (hung up, stopping, dropped) tells nothing: its last reading may be old."""
         got = self.wait_turn1(e, out)
         ok = e.pop('table_ok', None)
-        if ok is not None:
+        if ok is not None and (got == 'go' or e['why'] in ('refused', 'broken')):
             self.hook_tell(self.on_limits, ok)
         return got
 

@@ -63,7 +63,7 @@ L llm quiet off [--from <name>]
 
 While quiet, notifications wait. When it ends, one notification is said if a condition that turned bad meanwhile is still bad; otherwise nothing.
 
-- A duration is `90`, `90s`, `10m`, `2h` or `1d`. Without one, quiet lasts until `quiet off`.
+- A duration is `90`, `90s`, `10m`, `2h` or `1d`, more than 0 and ending by the year 9999 (UTC); else a wrong call (2), and nothing changes. Without one, quiet lasts until `quiet off`.
 - It is kept in memory only: a restart ends it. Each switch is one log line with who, until and reason. It is not mailed.
 - While quiet, the first line of `llm queue` has one more part, `quiet until <time>` or `quiet`: after `running … waiting …`, before the hold part (last when not held; "llm queue lines" in [queue.md](../queue.md)).
 

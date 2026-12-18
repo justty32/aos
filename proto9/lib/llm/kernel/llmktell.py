@@ -4,6 +4,7 @@
 # lose it, and tried again every RETRY seconds. No say (a stand-alone L, no agent) or no window: the log only.
 import json
 import os
+import threading
 
 KEEP = 50       # the most letters kept for later; the oldest go first
 RETRY = 60      # seconds between two tries of a kept letter
@@ -23,6 +24,7 @@ class Sender:
     def __init__(self, host, path, log):
         self.host, self.path, self.log = host, path, log
         self.kept, self.next_try = [], 0
+        self.lock = threading.RLock()       # letter and flush: two ticks (the thread's and stop()'s) never mail one twice
         self.load()
 
     def can_say(self):
@@ -79,15 +81,20 @@ class Sender:
         if not to or not self.can_mail():
             self.log(f'letter not sent ({"no window set" if not to else "no agent mailbox"}): ' + flat(text))
             return
-        self.kept.append({'to': to, 'status': status, 'title': title, 'text': text, 'tries': 0})
-        if len(self.kept) > KEEP:
-            gone = self.kept[:-KEEP]
-            self.kept = self.kept[-KEEP:]
-            self.log(f'{len(gone)} kept letters dropped (more than {KEEP}): ' + '; '.join(g['title'] for g in gone))
-        self.flush(now, force=True)
+        with self.lock:
+            self.kept.append({'to': to, 'status': status, 'title': title, 'text': text, 'tries': 0})
+            if len(self.kept) > KEEP:
+                gone = self.kept[:-KEEP]
+                self.kept = self.kept[-KEEP:]
+                self.log(f'{len(gone)} kept letters dropped (more than {KEEP}): ' + '; '.join(g['title'] for g in gone))
+            self.flush(now, force=True)
 
     def flush(self, now, force=False):
         """Try the kept letters, oldest first (at most every RETRY s unless force); what still cannot go stays kept."""
+        with self.lock:
+            self._flush(now, force)
+
+    def _flush(self, now, force):
         if not self.kept or not self.can_mail() or (not force and now < self.next_try):
             return
         left = []

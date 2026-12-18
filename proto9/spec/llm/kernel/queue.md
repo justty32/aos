@@ -41,7 +41,7 @@ number TAB running|waiting TAB seconds so far TAB model name TAB given name TAB 
 
 - Calls being sent finish and answer. Waiting calls and new calls stay in the queue; a caller that disconnects leaves it, as in "Queue" in main.
 - Letting calls in does not change: a wrong call still gets 2, and a call that a limit or a hook blocks still gets 5 at once.
-- With a duration (`90s`, `10m`, `2h`, `1d`; a bare number is seconds), the hold ends by itself at that clock time. Without one, it lasts until `go`. There is no maximum. A duration of 0 is a wrong call (2).
+- With a duration (`90s`, `10m`, `2h`, `1d`; a bare number is seconds), the hold ends by itself at that clock time. Without one, it lasts until `go`. There is no maximum, except that it must end by the year 9999 (UTC). A duration of 0, or one ending later, is a wrong call (2), and nothing changes.
 - Holding while held replaces who, until, and reason; since stays.
 - Return 0 and say on stdout until when.
 

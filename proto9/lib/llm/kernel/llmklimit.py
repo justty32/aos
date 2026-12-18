@@ -3,7 +3,7 @@
 # "llm limit", "Readings of the llm kernel", "When the llm kernel judges" in aos-spec/llm/kernel/impl. No kernel class
 # here: Limits takes the folder, a callback for the calls being sent now, the call's words and the time. Used readings
 # come from the ledger files D/ledger/<UTC date> (llmksend.ledger), each read on from where it was read last.
-import json, math, os, re, tempfile, threading, time
+import json, os, re, tempfile, threading, time
 
 NAME = 'limits.json'
 KIND = {'running': 'held', 'calls': 'used', 'in': 'used', 'out': 'used', 'sec': 'used', 'stdin': 'call'}
@@ -21,7 +21,7 @@ class Broken(Exception):
 
 
 def num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e308    # NaN, inf, an int too big for a float: no
 
 
 def fmt(v):
@@ -101,7 +101,7 @@ class Limits:
             raise Broken(f'{self.path}: cannot read it ({e.strerror or e})')
         try:
             return json.loads(text, parse_constant=lambda c: float('nan'))
-        except ValueError as e:
+        except (ValueError, RecursionError) as e:
             raise Broken(f'{self.path}: not JSON ({e})')
 
     def table(self):
