@@ -93,3 +93,10 @@ At the end (16:06, checked by the commander): no scratch root, tmux server or fa
 1. compact/agentcompact.py:81、eca/eca-llm:99、agenttools.py:76：有歷史、已存 Claude 對話的預設 eca 被 `agent ext rm llm-self`（或 compact 的 before_llm 拿掉）時，仍走 CLI 壓、keep=0，env 沒 AOS_AGENT_SELF，adapter 當新對話只送摘要要求，回非空就把全部歷史換成沒看過歷史的答案。eca/eca-llm:141 同樣讓 guard=block（含自帶 --settings）照跑沒護欄。建議：--cli-compact 沒 root 直接失敗；要 guard 的 eca 缺 llm-self 先拒啟。
 2. eca/agenteca.py:74、184、195：帶 eca-a2a、原 llm 是自帶 --settings 的 claude，長輪中 `eca open --wait`，等待時 `agent llm set` 換成無 --settings 並設 guard block；醒來 flags 舊、eca_a2a 讀新，加第二份 --settings，跳過 G.unattached 拒啟。建議：claim 後同一次取 kind、flags、a2a、cl，有 --settings 的拒啟先於所有副作用。
 （astra 其餘續審，回信會再來。）
+
+## astra #252（12-18 16:30，A/D/C 審完，再補的必改）
+3. eca/claude/ecaclaudellm.py:47：活樹原本不帶 claude、已用 system A 建對話的 eca，升級後第一次續接前 `agent system set` 成 B：沒有 system.json 就把 B 當已錄下的，不傳 `--system-prompt-snapshot off`，CLI 續用 A，B 一直不生效。已有對話但不知原文時應強制 off。
+4. eca/agenteca.py:188、eca/claude/ecaclaudellm.py:148：已答過、transcript 過期、guard block、自帶 --settings 時，open 先 screen_session 換掉 session.json、清 said、記 lost/recap，才拒啟；之後接不回。拒啟檢查要先於動 session。
+5. tool/blueprint/aos_blueprint_read.py:99：來源是 codex eca、曾暫時 llm set claude 並 `eca claude ext add memory` 再切回 codex；read 只看沒 rm claude 就往下讀，build 時對沒 claude 的 codex 送 `eca claude ext add memory`，退 2、整次 build 中斷。要確認實際帶著才讀，或建時檢查。
+- (B) eca/ecaagy.py:149：system set 空 stdin 後 resume 不帶 _meta，沒送清除，真 agy 空 append 是否清除未驗，補 A→空的真測；:51 strip 會吃 cwd 末尾空白，改只去結尾單一換行。
+（以上 astra 靜態審，未跑測試。重裝照做：3 只在升級後改 system 才碰到，不毀資料。）
