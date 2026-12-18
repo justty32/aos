@@ -75,7 +75,7 @@ When a tool folder is read as a declaration with a single `exec` entry, `tooldef
 
 - The file written beside has a name starting with `.`, so readers ignore it (see "File or folder").
 - While the whole folder is rewritten, between clearing the old files and finishing the new ones, readers see the missing ones as absent: those domains are undeclared at that moment.
-- Rewriting the whole folder clears only the declaration files (names ending in `.json`) and files left beside by a write cut short. Files starting with `.`, subfolders, and other files stay; readers do not look at them anyway.
+- Rewriting the whole folder clears only the declaration files (names ending in `.json`, not starting with `.`) and files left beside by a write cut short; a file that cannot be cleared does not stop the others. Files starting with `.`, subfolders, and other files stay; readers do not look at them anyway.
 - A `.decl` that is a file or a link is not X's own. X leaves it alone, writes nothing, and says one line; readers still read what is there as X's declaration.
 - A `.decl` folder X cannot write to or clear: a domain whose file cannot be written gets no new file, old files that cannot be cleared stay, and readers still read the old ones. A stale declaration is X's own risk (see "A declaration is only a statement").
 

@@ -58,8 +58,9 @@ class Asker:
 
     def _req(self, words):
         shown = 'aos req %s' % shlex.join([self.x, 'help'] + words)
-        rc, text = aosreq.capture(self.x, ['help'] + words, timeout=ASK_WAIT)
-        if rc in (126, 127):
+        x_said = []
+        rc, text = aosreq.capture(self.x, ['help'] + words, timeout=ASK_WAIT, answered=x_said)
+        if rc in (126, 127) and not x_said:      # not reached; X itself answering 126 / 127 is a mismatch below
             raise Gone(rc, text.strip().removeprefix('error: '))
         if rc == 124:
             return 'bad', '%s: no answer within %g s' % (shown, ASK_WAIT)
@@ -157,7 +158,7 @@ def levels_of(keys, words):
         side, *w = k.split(' ')
         if k == '.' or not w or any(aosdecl.is_name(v) for v in w[:-1]):
             continue
-        for n in range(min(base, len(w) - 1), len(w)):
+        for n in range(base, len(w)):      # with words, not above their level (the entry of the words itself is checked)
             if (side, tuple(w[:n])) not in out:
                 out.append((side, tuple(w[:n])))
     return out

@@ -128,12 +128,13 @@ def main(x, words, env, say, warn=None):
     groups, wrong, notes = [], [], []
     asked = aosreq.find(x) is not None
     if asked:      # the request side ("Find where requests are accepted")
-        rc, text = aosreq.capture(x, ['help'] + list(words), timeout=WAIT)
+        x_said = []
+        rc, text = aosreq.capture(x, ['help'] + list(words), timeout=WAIT, answered=x_said)
         if rc == OK:
             groups.append(header('req', x, words) + text)
         elif rc == WRONG:
             wrong.append(text)
-        elif rc in (126, 127):
+        elif rc in (126, 127) and not x_said:      # not reached (X itself answering 126 / 127 is said as any other code)
             notes.append(text.strip().removeprefix('error: '))      # "... is not running (cannot connect: ...)"
             asked = False
         else:

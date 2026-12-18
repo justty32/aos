@@ -7,6 +7,7 @@
 | 檔 | 做什麼 |
 |---|---|
 | `install` | 安裝程式 |
+| `decl-src` | 安裝程式的一步：抄好 `src/*` 之後，照各原始碼夾 `S help` 印的那幾列寫它的 `S/.decl`（一個檔；規範 `base/decl` 的「Who writes declarations」）；`.decl` 不放 repo |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份（有殼的）、eca-claude 多的那段 |
 | `system-noshell.md` | 系統提示：沒有殼的（fsm、wca）用的通用那份；安裝把它原樣當成 `src/fsm-text` 的 `agent/system.md`；範例 `proto9/example/fsm` 的 `agent/system.md` 是連到它的連結；`proto9/example/wca/agent/system.md` 的前半是它的抄本，改這份要一起改那份；別的原始碼夾由寫的人自己接 |
 | `handbook/` | 給 agent 的手冊，整夾裝成 `doc/handbook/`：入口 `readme.md`、十三個對象一個一頁（照 tldr 的樣子：開頭一句；`# what` 這是啥、`# req`／`# exec` 幾個「- 做某事：」各配一行、`# works` 怎麼運作），加做法檔 `kernel-agent.md`（在自己底下起一隻 agent）；只寫英文。`doc/agent.md` 是安裝做的連結，指到 `handbook/readme.md`，給還拿著舊系統提示的 agent 讀；跑著的都重起過、使用者說可以才拿掉（跟轉正第 11 批拿舊名連結同一天），不寫進 `old-names.tsv`（規劃：thinking/2026-12/17/handbook-1217） |

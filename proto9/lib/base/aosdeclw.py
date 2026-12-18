@@ -3,7 +3,7 @@
 # entries of the minimal form (a help row: "help", "usage", "args" of "usage" + "help"; details named stdin, example
 # become those fields; fields, a dict help never prints, e.g. {"needs": ["tty"]}, merged in last), keyed "<side> <words>" up to the action word, a name someone else gives written as it is in the usage
 # (<event>). envelope wraps them, by_aspect splits one body's entries into its files (x.json: X's own top-level words).
-# Writing ("do, then write"): write_all on start clears the folder's *.json and writes one file an aspect; write_one
+# Writing ("do, then write"): write_all on start clears the folder's declaration files and writes one file an aspect; write_one
 # (beside, then renamed), drop; a X/.decl that is a file or a link is someone's own: place says so and nothing is
 # written. Every text is deterministic: an aspect that did not change is written again byte for byte the same.
 import json, os
@@ -21,9 +21,12 @@ def norm(s):
 
 
 def key_words(usage):
-    """The word of a row's usage that goes into its key: the first ("An action word is not a level, even with words
-    after it" in aos-spec/base/call: "ctl stop" -> ctl; "ext ls | add <name>" -> ext)."""
-    return norm(usage).split(' ')[:1]
+    """The words of a row's usage that go into its key: up to the first that is not a <name> ("An action word is not a
+    level, even with words after it" in aos-spec/base/call: "ctl stop" -> ctl; "ext ls | add <name>" -> ext; a <name>
+    first is a level, not an action: "<event> ls" -> <event> ls)."""
+    ws = norm(usage).split(' ')
+    n = next((i for i, w in enumerate(ws) if not (len(w) > 2 and w[0] == '<' and w[-1] == '>')), len(ws) - 1)
+    return ws[:n + 1]
 
 
 def key(side, words):
@@ -127,13 +130,13 @@ def why_of(e):
 def warning(d, failed, clearing='', kept=()):
     """One log line for a start or a change: failed [(file name, why)] not written, kept [(file name, why)] not taken
     away, each grouped by why; clearing: why the folder could not be cleared. -> '' when nothing failed."""
-    parts = [f'cannot clear it ({clearing})'] if clearing else []
-    for verb, pairs in (('write', failed), ('remove', kept)):
+    parts = [f'cannot clear it ({clearing}): its old files stay'] if clearing else []
+    for verb, pairs, then in (('write', failed, 'its old file, if any, stays'), ('remove', kept, 'left as it was')):
         whys = {}
         for n, w in pairs:
             whys.setdefault(w, []).append(n)
-        parts += [f'cannot {verb} {", ".join(ns)} ({w})' for w, ns in whys.items()]
-    return f'{d}: ' + '; '.join(parts) + '; those are not declared' if parts else ''
+        parts += [f'cannot {verb} {", ".join(ns)} ({w}): {then}' for w, ns in whys.items()]
+    return f'{d}: ' + '; '.join(parts) if parts else ''
 
 
 def write_one(d, name, text):
@@ -142,7 +145,9 @@ def write_one(d, name, text):
     p, tmp = os.path.join(d, name + '.json'), os.path.join(d, '.' + name + '.json.tmp')
     try:
         os.makedirs(d, exist_ok=True)
-        with open(tmp, 'w', encoding='utf-8') as fh:
+        if os.path.lexists(tmp):      # one left by a write cut short, or a link someone put there: not written through
+            os.unlink(tmp)
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666), 'w', encoding='utf-8') as fh:
             fh.write(text)
         os.replace(tmp, p)
         return ''
@@ -166,23 +171,24 @@ def drop(d, name):
 
 
 def clear(d):
-    """A start: every *.json file in d goes (and a .*.json.tmp left by a write cut short); folders and other files stay.
-    -> '' or why one could not."""
+    """A start: every declaration file in d goes (a *.json not starting with ".") and every .*.json.tmp left by a write
+    cut short; other dot files, folders and other files stay. Going on past one that cannot go.
+    -> ('' or why d could not be listed, [(file name, why)] not taken away)."""
     try:
         names = sorted(os.listdir(d))
     except FileNotFoundError:
-        return ''
+        return '', []
     except OSError as e:
-        return why_of(e)
+        return why_of(e), []
+    kept = []
     for f in names:
         p = os.path.join(d, f)
-        if f.endswith('.json') or (f.startswith('.') and f.endswith('.json.tmp')):
-            if os.path.isfile(p) or os.path.islink(p):
-                try:
-                    os.unlink(p)
-                except OSError as e:
-                    return why_of(e)
-    return ''
+        if f.endswith('.json.tmp' if f.startswith('.') else '.json') and (os.path.islink(p) or os.path.isfile(p)):
+            try:
+                os.unlink(p)
+            except OSError as e:
+                kept.append((f, why_of(e)))
+    return '', kept
 
 
 def write_all(root, docs):
@@ -193,6 +199,6 @@ def write_all(root, docs):
     if why:
         return {}, why
     texts = {n: dumps(docs[n]) for n in docs}
-    clearing = clear(d)
+    clearing, kept = clear(d)
     failed = [(n + '.json', w) for n, w in ((n, write_one(d, n, t)) for n, t in texts.items()) if w]
-    return texts, warning(d, failed, clearing)
+    return texts, warning(d, failed, clearing, [k for k in kept if k[0][:-5] not in texts])

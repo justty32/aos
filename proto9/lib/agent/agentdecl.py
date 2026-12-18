@@ -56,14 +56,12 @@ class DeclMixin:
         if not self.proc:
             return
         self.decl_lock = threading.Lock()
-        with self.decl_lock:
+        with self.decl_lock:      # the ext .socks are open already: an ext call done before the snapshot below is in it,
+            for lst in self.extd.values():       # one done after waits for this lock, then writes what changed (decl_sync)
+                lst.after = self.decl_after(lst.after)       # after taking on and registering, or taking off and unregistering
             self.decl_last, why = D.write_all(self.proc, self.decl_docs())
         if why:
             log('warning: ' + why)
-        if D.place(self.proc)[1]:
-            return
-        for lst in self.extd.values():       # after taking on and registering, or taking off and unregistering
-            lst.after = self.decl_after(lst.after)
 
     def decl_after(self, after):
         def both():

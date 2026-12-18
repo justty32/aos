@@ -27,6 +27,10 @@ class Decl:
         self.problems = []
 
 
+def finite(n):      # JSON has no NaN or Infinity, though Python's reader takes them; an integer is finite however long
+    return isinstance(n, numbers.Integral) or math.isfinite(n)
+
+
 def is_cost(v):
     """One cost ("One cost" in aos-spec/base/cost): a number, [low, high] with low not above high, null, a string, or an object of costs."""
     if isinstance(v, bool):
@@ -34,9 +38,9 @@ def is_cost(v):
     if v is None or isinstance(v, str):
         return True
     if isinstance(v, numbers.Real):
-        return math.isfinite(v)      # JSON has no NaN or Infinity, though Python's reader takes them
+        return finite(v)
     if isinstance(v, list):
-        return (len(v) == 2 and all(isinstance(n, numbers.Real) and not isinstance(n, bool) and math.isfinite(n) for n in v)
+        return (len(v) == 2 and all(isinstance(n, numbers.Real) and not isinstance(n, bool) and finite(n) for n in v)
                 and v[0] <= v[1])
     return isinstance(v, dict) and all(is_cost(c) for c in v.values())
 
@@ -258,11 +262,13 @@ def side_keys(d, side):      # {(the words after the side): key} of side's entri
 
 
 def under(ks, words):
-    """The words right under the level words (side_keys ks): {word: the key of its own entry, or None}, in key order."""
+    """The words right under the level words (side_keys ks): {word: the key of its own entry, or None}, in key order;
+    two keys of the same word (req 1 ls, req <n> ls at 1): the one answer() would pick, a word written out first."""
     n, out = len(words), {}
     for kw in sorted(ks):
         if len(kw) > n and fits(kw[:n], list(words)):
-            if len(kw) == n + 1:
+            old = out.get(kw[n])
+            if len(kw) == n + 1 and (old is None or [is_name(w) for w in kw] < [is_name(w) for w in old.split(' ')[1:]]):
                 out[kw[n]] = ks[kw]
             else:
                 out.setdefault(kw[n], None)
