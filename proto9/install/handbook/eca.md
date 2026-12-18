@@ -29,6 +29,12 @@ Spec: `iface/agent/eca/eca-a2a/readme.md`
 What a person types in the screen, the CLI's own tools, and the CLI changing its own conversation are not seen by the agent.
 Spec: `iface/agent/eca/main.md#/Three things left alone`
 
+## guard
+
+On Claude Code, `X/eca/guard/mode` (`off`, `log`, `block`; no file is off) switches eca's guard: a hook that judges each Bash step before it runs and, in `block`, stops three slips (deleting outside scratch, a heredoc into a repo, a bare `ls` whose output is read). It holds in the screen and in rounds off screen; judged steps go to `X/eca/guard/log.jsonl`. If the llm line has its own `--settings`, `block` refuses to start the CLI.
+Spec: `iface/agent/eca/guard.md#/The mode`
+Spec: `iface/agent/eca/guard.md#/When the guard cannot be attached`
+
 ## compact
 
 Carrying claude, `agent compact` asks the CLI to compact (claude's `compact` item, on unless taken off), and fails while the screen is open. Taken off, or without claude, compact works as for any agent.

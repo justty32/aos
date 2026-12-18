@@ -23,6 +23,7 @@ An agent carries eca at level X by declaration: it is an eca if its list names e
 - `X/eca` is X's eca aspect folder, so `aos exec X/eca …` is the same call as `aos exec X eca …` (see "Two spellings of one call" in aos-spec/base/ext). After `X ext rm eca`, `X/eca/.exec` stays; it asks X first, and X refuses.
 - `X/eca/usage.jsonl`: see the branch [ledger.md](ledger.md).
 - `X/eca/steps/`: see the branch [events.md](events.md).
+- `X/eca/guard/`: see the branch [guard.md](guard.md).
 
 ## When eca is stopped
 

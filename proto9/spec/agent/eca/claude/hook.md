@@ -10,7 +10,7 @@ The CLI's hooks are programs Claude Code runs on its own events (before and afte
 
 ## eca's own hooks stay
 
-The hooks eca and its extensions register on the CLI (for eca-a2a and steps) remain, with or without claude.
+The hooks eca and its extensions register on the CLI (for eca-a2a, steps, and the guard: aos-spec/agent/eca/guard) remain, with or without claude.
 
 ## The CLI's own tools are blocked with the CLI's hooks
 

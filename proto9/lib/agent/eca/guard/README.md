@@ -2,14 +2,15 @@ eca 畫面的護欄：Claude Code 的 PreToolUse hook，在 Bash 指令跑之前
 
 # lib/agent/eca/guard
 
-← [lib](../../../README.md)｜規範：還沒有規範（eca 畫面掛的 hook，預設關著）
+← [lib](../../../README.md)｜規範：[aos-spec/agent/eca/guard](../../../../spec/agent/eca/guard.md)（做法在 [eca/impl](../../../../spec/agent/eca/impl.md) 的「Every start of the CLI」與「Each judged step is one line」）
 
 ## 入口
 
-- `eca-guard-hook`：`eca-guard-hook X [--mode off|log|block]`，hook 的 JSON 在 stdin。由 `ecaa2a.guard_hooks` 掛進畫面的兩種 settings 檔，接在 steps 那組後面，`matcher "Bash"`，指令是 `test -e X/eca/guard/mode && exec eca-guard-hook X || :`：沒有 mode 檔時連 Python 都不起。不是人打的。
+- `eca-guard-hook`：`eca-guard-hook X [--mode off|log|block]`，hook 的 JSON 在 stdin。`matcher "Bash"`，指令是 `test -e X/eca/guard/mode && exec eca-guard-hook X || :`：沒有 mode 檔時連 Python 都不起。畫面：`ecaa2a.guard_hooks` 掛進畫面的兩種 settings 檔，接在 steps 那組後面。不在畫面的一輪（eca-llm 起 `claude -p`）：那次起動時 mode 是 log 或 block 才掛，帶 claude 掛進 `X/eca/claude/settings-llm.json`，不帶 claude 給一個只有護欄的暫時 settings 檔。llm 那一行自己帶 `--settings` 時掛不上：mode block 不起 CLI、log 在 X/log 記一行 warning（畫面也一樣）。不是人打的。
 
 ## 模組
 
+- `ecaguardstart.py`：護欄怎麼掛到 Claude Code 的一次起動：hook 那一組、起動時讀到的 mode、掛不上時怎麼辦（`offscreen` 給 eca-llm，`unattached` 給畫面）。
 - `ecaguard.py`：判一條 Bash 指令（讀指令用 `steps/` 的 `ecastepsrun.bash`），三條規矩各說 allow、deny、unsure 或 note，附理由。
 - `ecaguardscan.py`：`ecaguard.py` 的小幫手：先換掉 `$HOME`、`env -C` 的夾、git 的 `--work-tree`／`--git-dir`、括號與 `$( )` 的巢狀、規矩一三的字表。什麼都不跑。
 

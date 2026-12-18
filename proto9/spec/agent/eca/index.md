@@ -13,9 +13,10 @@ This file lists the contents of the eca spec folder.
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
 | Branch | [restart.md](restart.md) | A new conversation every round |
 | Branch | [events.md](events.md) | Event files written by hooks: write only what is read, the steps event file and its limit |
+| Branch | [guard.md](guard.md) | The guard: a hook that stops three slips before a Bash step of the CLI, its mode, every start of the CLI, when it cannot be attached |
 | Branch | [eca-usage.md](eca-usage.md) | The command `eca-usage`: read the Claude account's used quota from `/usage` in an idle screen; output and exit codes |
 | Subdomain | [eca-a2a/](eca-a2a/readme.md) | The eca-a2a extension: while the screen is open, put messages into the CLI in the screen |
 | Subdomain | [claude/](claude/readme.md) | The claude extension: when the CLI is Claude Code, which duties its own features take over and how aos stays in charge |
-| Implementation | [impl.md](impl.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session (name, keys, env), closing it and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen |
+| Implementation | [impl.md](impl.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session (name, keys, env), closing it and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen, how the guard is attached |
 
 Runnable files: none. The implementation is outside this folder: the eca in `proto9/lib/agent/eca` (eca-llm and others).

@@ -41,7 +41,7 @@ While the screen is open, calls through the llm are blocked immediately without 
 These three are left alone:
 
 - What a person types on the screen: it is not a round, and status, history, and events do not reflect it.
-- The CLI's own tools (for example Bash, Write): they do not go through the agent, arguments are not checked, and `before_tool` and `tool` do not fire. To block them, use the CLI's own hooks.
+- The CLI's own tools (for example Bash, Write): they do not go through the agent, arguments are not checked, and `before_tool` and `tool` do not fire. To block them, use the CLI's own hooks; eca's own guard stops three slips of Bash (guard).
 - The CLI changing its own conversation (for example compacting itself, or a person typing `/clear` or `/compact`): history does not change with it.
 
 ## The adapter uses AOS_AGENT_SELF

@@ -15,6 +15,7 @@ import ecaargv as EA
 import ecaclaude as C
 import ecaclaudellm as CL
 import ecalib as E
+import ecaguardstart as G
 import kernlib
 from agentbase import log, reply
 from agentscreen import ScreenMixin, tmux
@@ -202,6 +203,10 @@ class EcaMixin:
             # no eca-a2a: still the one hook that keeps the session id (a /clear in the screen starts another one);
             # not when the CLI's flags have their own --settings (theirs is neither merged nor overridden)
             flags = flags + ['--settings', A2A.write_session_settings(self.proc, cl)]
+        elif kind == 'claude':      # theirs only: the guard cannot go in ("When the guard cannot be attached")
+            why = G.unattached(self.proc, 'eca open')
+            if why:
+                return reply(out, 1, f'eca open: {why}; nothing opened')
         argv, keep = EA.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
             E.write_session(self.proc, kind, keep)     # "Same conversation" in aos-spec/agent/eca: the llm path goes on with this conversation

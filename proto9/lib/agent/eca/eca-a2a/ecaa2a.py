@@ -17,7 +17,6 @@ HOOK = aospath.prog('eca-a2a-hook')
 STEPS_HOOK = aospath.prog('eca-steps-hook')     # one line a step into X/eca/steps/ (agent/eca/steps)
 STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both settings files, with eca-a2a or without; a tool
 # that fails comes as PostToolUseFailure, not PostToolUse (Claude Code 2.1.346): without it a failed step looks unfinished
-GUARD_HOOK = aospath.prog('eca-guard-hook')     # PreToolUse of Bash, off unless X/eca/guard/mode (agent/eca/guard)
 EVENTS = 'events.jsonl'
 EVENTS_MAX = 1024 * 1024       # bytes of X/eca/a2a/events.jsonl: a line that would pass it starts the file anew (put_event)
 LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew; never written
@@ -82,12 +81,10 @@ def steps_hooks(root):
 
 
 def guard_hooks(root):
-    """The hook of ./eca-guard-hook X: PreToolUse, matcher Bash (it judges Bash only, so no
-    other tool starts it), next to the steps' hook. Behind `test -e X/eca/guard/mode`: with no mode file (the default,
-    off) only that test runs, no Python. -> {'PreToolUse': [group]}, to be added after steps_hooks' group."""
-    q = shlex.quote(os.path.join(root, 'eca', 'guard', 'mode'))
-    cmd = 'test -e %s && exec %s %s || :' % (q, shlex.quote(GUARD_HOOK), shlex.quote(root))
-    return {'PreToolUse': [{'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': cmd}]}]}
+    """The guard's hook group (ecaguardstart.hooks: PreToolUse, matcher Bash, behind `test -e X/eca/guard/mode`), to be
+    added after steps_hooks' group."""
+    import ecaguardstart as G
+    return G.hooks(root)
 
 
 def add_hooks(hooks, root):

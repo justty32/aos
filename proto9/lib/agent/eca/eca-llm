@@ -19,8 +19,9 @@
 # X/eca/usage.jsonl (ecallmusage.py; nothing kept by the eca-a2a path, which has no usage). On Claude Code with
 # --claude-carried and a root (aos-spec/agent/eca/claude, ecaclaude.py, ecaclaudellm.py): each run gets its settings
 # file, a lost conversation is replaced with a recap; with --cli-compact, compact's call (no "round") is the CLI's own
-# /compact. Neither is looked up here: without the flags it is plain eca. Exit 0 answered; 1 the CLI failed (the reason
-# in English on stdout); 2 a bad call.
+# /compact. Neither is looked up here: without the flags it is plain eca. On Claude Code with a root, the eca guard's
+# hook goes into this start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen). Exit 0
+# answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
 import subprocess
@@ -38,6 +39,7 @@ import ecaclaude as C  # noqa: E402
 import ecaclaudellm as CL     # noqa: E402
 import ecalib as E     # noqa: E402
 import ecamedia as M   # noqa: E402
+import ecaguardstart as G     # noqa: E402
 from ecallmusage import claude_usage, keep_usage, num   # noqa: E402
 
 TAIL = 8               # lines of the CLI's own output kept in a failure
@@ -134,6 +136,12 @@ def main(argv):
     if comp and not sid:       # compact.md "When there is no conversation to compact"
         return fail(1, 'nothing to compact: the CLI has no conversation for this agent yet')
     plain, text = text, CL.compact_prompt(req) if comp else CL.owed(root, req, text) if cl else text
+    # the eca guard (aos-spec/agent/eca/guard): its hook in this start's settings when the mode says log or block;
+    # the flags' own --settings: mode block, the CLI is not started (before a session id is kept); mode log, a warning
+    # line (ecaguardstart.py)
+    guard, why = G.offscreen(root, flags) if cli == 'claude' and root else ({}, None)
+    if why:
+        return fail(1, why)
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
     try:
@@ -145,11 +153,16 @@ def main(argv):
         env = E.cli_env()        # not the names of a Claude Code session we may run under (ecalib.FOREIGN_ENV)
         if cl:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start)
             try:
-                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp)
+                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp, guard)
             except C.Blocked as e:      # hook.md: hooks.json unreadable, the CLI is not started (a failed llm call)
                 return fail(1, str(e))
             cmd[1:1] = more
             env.update(add)
+        elif guard:      # not carrying claude: a settings file with the guard's hook alone, for this start only
+            gs = os.path.join(tmpd, 'settings.json')
+            with open(gs, 'w') as fh:
+                json.dump({'hooks': guard}, fh)
+            cmd[1:1] = ['--settings', gs]
         cur = sid or keep
         try:
             t0 = time.time()

@@ -1,4 +1,4 @@
-這份是 eca 規範的實作檔，寫標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關、怎麼發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面；補某一條的那一節用那一條的標題。
+這份是 eca 規範的實作檔，寫標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關、怎麼發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面、護欄怎麼掛；補某一條的那一節用那一條的標題。
 
 # eca：實作
 
@@ -76,3 +76,18 @@ Claude Code 回的 `usage.iterations` 只有最後一趟，數它的筆數不是
 - 有 `N% used` 的一行是一窗。標題是它上面最近一行不空的；那一行也有 `N% used` 時，這一行不算一窗。
 - `resets` 是它下面最近一行不空的、以 `Resets` 開頭時，`Resets` 之後到 ` · ` 之前的字。
 - 它認的記號（面板的行、`esc to interrupt`、`❯`、`─`）是 Claude Code 現在的樣子；改了的話，eca-usage 會拒絕或回 4，不會亂打字。
+
+## CLI 的每一次起動
+
+Claude Code 上的護欄（護欄）：`eca-guard-hook X`，`PreToolUse` 的 hook，matcher `Bash`，指令是 `test -e X/eca/guard/mode && exec eca-guard-hook X || :`（沒有 mode 檔時不起程式）。
+
+- 畫面：settings 檔裡一律有，接在 steps 的 hook 後面。
+- 不在畫面的一輪：只在那次起動時 mode 寫 `log` 或 `block` 才掛。帶 claude：掛進那次起動 claude 的 settings 檔，在 claude 的 hook 前面。不帶 claude：為那次起動做一個只有護欄的 settings 檔，用完就刪。mode `off` 或沒有 mode 檔又不帶 claude：完全沒有 `--settings`。
+- 誰受護：在 Claude Code 上跑 CLI 轉接、有 `AOS_AGENT_SELF` 的 agent；mode 檔就是開關，不再問別的。
+
+## 判到的步驟記一行
+
+- 檔：`X/eca/guard/mode`、`X/eca/guard/conf.json`（`{"scratch": [...], "repos": [...]}`；讀不懂用預設，那行多 `conf_error`）、`X/eca/guard/log.jsonl`（過 8 MiB 改名 `log.1.jsonl`；指令只留前 512 字、先遮金鑰）。
+- 預設暫存夾：`~/aos/scratch/`、`/tmp/`、`$TMPDIR/`；預設 repo：`~/repo/` 底下。`~` 是 `$HOME`，沒有就用 hook 的 `transcript_path` 裡的家目錄。
+- hook 自己的上限 1.8 秒；stdin 過 8 MiB 放行。壞掉的那行 verdict 是 `error`。
+- deny 印成 Claude Code 的 JSON（`permissionDecision: deny` 加給模型的一句），退 0。

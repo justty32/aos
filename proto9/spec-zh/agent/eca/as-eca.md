@@ -23,6 +23,7 @@
 - `X/eca` 是 X 的 eca 面向夾，所以 `aos exec X/eca …` 跟 `aos exec X eca …` 是同一個呼叫（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。`X ext rm eca` 之後 `X/eca/.exec` 留著；它先問 X，X 拒絕。
 - `X/eca/usage.jsonl`：見支線 [ledger.md](ledger.md)。
 - `X/eca/steps/`：見支線 [events.md](events.md)。
+- `X/eca/guard/`：見支線 [guard.md](guard.md)。
 
 ## eca 被停
 

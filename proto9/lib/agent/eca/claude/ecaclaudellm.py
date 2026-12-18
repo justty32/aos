@@ -50,15 +50,16 @@ def snapshot(root, sid, system, new):
     return [] if rec['sha'] == sha(system) else ['--system-prompt-snapshot', 'off']
 
 
-def start(root, flags, sid, keep, system, compact=False):
+def start(root, flags, sid, keep, system, compact=False, guard=None):
     """A round off screen (main "Starting the CLI") -> (more argv, more env). Raises C.Blocked (hooks.json unreadable).
-    compact: this start runs /compact (WAIT set; any other start clears a WAIT left behind)."""
+    compact: this start runs /compact (WAIT set; any other start clears a WAIT left behind). guard: eca's own hooks for
+    this start (ecaguardstart.offscreen), put in the settings file first."""
     more = []
     if C.own_settings(flags):      # main "The user's own settings are left alone": theirs, not ours
         C.warn(root, 'eca-llm', "the llm line has its own --settings: claude's settings (memory, hooks, skills, inbox) "
                                 'were not handed over')
     else:
-        doc = C.merge(root, {}, False, True, 'eca-llm')
+        doc = C.merge(root, {'hooks': dict(guard)} if guard else {}, False, True, 'eca-llm')
         p = C.path(root, SETTINGS)
         C.write_json(p, doc)
         more += ['--settings', p]

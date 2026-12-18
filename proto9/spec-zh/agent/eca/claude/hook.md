@@ -10,7 +10,7 @@ CLI 的 hook：Claude Code 在它自己的事件上（叫工具前後、一輪�
 
 ## eca 自己掛的照舊
 
-eca 與它的擴充掛在 CLI 上的 hook（eca-a2a 的、steps 的）照舊，帶不帶 claude 都一樣。
+eca 與它的擴充掛在 CLI 上的 hook（eca-a2a 的、steps 的、護欄：aos規範/agent/eca/guard）照舊，帶不帶 claude 都一樣。
 
 ## CLI 自己的工具用 CLI 的 hook 擋
 

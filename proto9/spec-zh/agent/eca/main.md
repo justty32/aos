@@ -41,7 +41,7 @@ eca 那隻 agent 帶了擴充 image（見 aos規範/agent/image）才收得到�
 下面三樣不管：
 
 - 人在畫面上自己打的：不算一輪，status、history、事件都不反映。
-- CLI 自己的工具（例如 Bash、Write）：不經 agent，不驗參數，不發 `before_tool`、`tool`；要擋，用 CLI 自己的 hook。
+- CLI 自己的工具（例如 Bash、Write）：不經 agent，不驗參數，不發 `before_tool`、`tool`；要擋，用 CLI 自己的 hook；eca 自己的護欄擋 Bash 的三種失手（護欄）。
 - CLI 自己動了它的對話（例如自己壓、人打 `/clear`、`/compact`）：history 不跟著改。
 
 ## 轉接靠 AOS_AGENT_SELF
