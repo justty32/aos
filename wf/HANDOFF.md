@@ -22,7 +22,7 @@
 
 ### compact 前做完的
 - **progress 拆檔**：`wf/progress.json` 是骨架，`categories` 用 `$ref` 指 `wf/progress/` 十一個分類檔（doing-eca／llm／spec／code、user-decide／do／talk、chores、paused、later、frozen）。commit-request 的 progress op 順著 `$ref`，新鍵要給 `category`；新增類別可以整檔交（窄口：新分類檔＋骨架只多那一類，他選的，8e33a96f8）。拆的那一次用暫存夾的工具副本繞過檢查、並 `release --force` 了 11-23 起卡著的舊占用（archive-links-1123c），都跟他說過。
-- 照他選的清了：aos-public 併入 public-private-repo、刪 experiments-tidy／progress-split／home-ref-1215、after-promote-fixes 與 doc-drift-1212 縮成剩下的。
+- 照他選的清了：public-private-repo 併入 aos-public、刪 experiments-tidy／progress-split／home-ref-1215、after-promote-fixes 與 doc-drift-1212 縮成剩下的。
 - **不同步的事**：llm-proxy-shape 其實程式公司 16:12 已裝，卡在沒對 llm-proxy 跑設定、`llm-setup` 沒進安裝（install 只抄 tool/base、demo）。他問「怎麽會出現這種不同步的狀況？」「乾，這太扯了」。記成進度 `install-sync`（doing-code）：甲 進度能標卡在換版、重裝後逐條改；乙 安裝後檢查 proto9/tool 每套裝了或明寫不裝；丙 窗口報進度前先對 git log（我自己照做）。他同意明天順便**全部 open 進度逐條對 git log 與安裝**清過時的。
 - 他裁的：wca 一定在公司做；idle-agent 是很後面的優化階段；llm-proxy-shape 等明天。p9-talk-later 今晚全裁完，明天結掉。
 - **深聊**（記在 `thinking/2026-12/18/decl-version-1218.md`，10.8 KB 超過 8 KB，等他想完拆成夾；進度 `decl-as-header` 在 user-talk）：誠信不用多談；.h／.a 對不上的 C、C++、Go 處理法；他提 .decl 擔 exec／req／interface，像 .h 的函數／變數／型別／巨集；巨集不要 ifdef、或 directive `$lua`；最底 read／write／exec，req 是疊上去的第一個慣例、慣例本身帶 .decl；規範可大幅精簡納進 .decl；.h／.c／readme 三個分開。他說「先記下來，我等等統一思考」，都沒裁。
