@@ -1,0 +1,81 @@
+This file holds the details of the branch "declarations" of the base spec: edge cases of rules in decl.md and decl-fields.md, mostly what happens when something is written wrong or does not match reality; each heading is the heading of that rule.
+
+# base: declaration details
+
+← [base](readme.md)
+
+## .decl
+
+With `AOS_MTPP=.aos`, try these locations in order. A `".decl"` key in X's meta `"mapping"` adds a location tried first.
+
+```
+X/.aosdecl  X/.aos/decl  X/.decl
+```
+
+- The first location that is a file or a folder is X's `.decl`, following links to the end. A link to nothing counts as absent; go on to the next.
+- An empty `.decl` folder counts as found: X declares, with no entry. Every call is undeclared; the next location is not tried.
+- File objects have no `.decl`.
+
+## File or folder
+
+- Links in the folder are followed to the end too. Links to nothing, and links to a folder, are ignored.
+- If two declarations declare the same key, that entry counts in neither and the key is undeclared. The reader prints one English line on stderr naming the key and the two files. Other entries of both files are used.
+
+## One declaration
+
+In these cases the whole declaration counts as undeclared. The reader prints one English line on stderr naming the file and the reason; other files in the folder are used.
+
+- It cannot be read, or cannot be read as a JSON object.
+- `"decl"` is missing, or is not a version the reader knows. A version newer than the reader knows is treated the same; the reader does not guess.
+- `"calls"` is missing, or is not a JSON object.
+
+Versions:
+
+- Adding fields or keys does not change the version: readers ignore what they do not know.
+- Only changing the meaning of an existing field, key, or value changes the version.
+
+## Declaration keys
+
+Some calls cannot be written as one key:
+
+- A flag decides the side (for example, only with `-a` must it be done on the caller's side): flags do not go in keys, so write one entry per side, `exec a open` and `req a open`. Asked without a side, both answer, and the caller must name the side.
+- A program attached one level deeper (the exec metatable of `X/a/b`): running X with words routes only to `X/<first word>` (see "Words that need the caller's side" in [call.md](call.md)), so X's `exec` keys cannot reach it. It may be declared in the `.decl` of `X/a/b` itself; to mention it on X, say in that entry's `"help"` to run that path directly.
+- A word that is a level and can also be called alone (for example printing a value, and `set` replacing it): write two entries, `req v` and `req v set`.
+
+## Which declaration entry answers
+
+- One `<name>` matches exactly one word, never none.
+- When two entries of the same length both match, compare word by word from the left: at the first position where they differ, the entry with the literal word answers. Example: `req a <name> rm` and `req a b <name>` both match `req a b rm`; the third word `b` is literal, so `req a b <name>` answers.
+
+## A declaration is only a statement
+
+- Declared but not accepted in fact: the call made by the declaration gets the exit code X returns, usually 2.
+- Accepted but not declared: it can still be called. A caller choosing a side uses its own means.
+- Declarations left by an object that was forcibly stopped are from the last time. On restart the whole folder is rewritten, so they are at most one round old.
+- X is stopped: its declarations stay, and its `req` entries cannot be called. A reader who needs to know whether it runs checks for itself.
+- Who can write in `.decl` follows the system's permissions. Files others put there do not make X accept more, but can mislead readers, only about which side to choose and how to compose the words. A declaration does not point to anything: what runs is still X's exec metatable, and requests still go to where X accepts them. When X restarts and rewrites the folder, files others put there are cleared too.
+
+## Who writes declarations
+
+When a tool folder is read as a declaration with a single `exec` entry, `tooldef.json` is carried over by this table:
+
+| tooldef | That `exec` entry |
+|---|---|
+| `name` | `"name"` |
+| `description` | `"help"` |
+| `inputSchema` | `"stdin": {"type": "json", "schema": <inputSchema>}` |
+
+- When the tool folder has a `.decl`, only `.decl` is read.
+- A tool that is a file (run with `tooldef` to print its description) is outside this rule.
+
+## How a running object writes
+
+- The file written beside has a name starting with `.`, so readers ignore it (see "File or folder").
+- While the whole folder is rewritten, between clearing the old files and finishing the new ones, readers see the missing ones as absent: those domains are undeclared at that moment.
+
+## The fields of one call
+
+- An entry whose value is not a JSON object, or with a field whose value does not fit decl-fields.md (for example `"args"` not an array, `"changes"` neither `true` nor `false`, `"type"` not one of the listed ones): that entry counts as undeclared. The reader prints one English line on stderr naming the file and the key; other entries of the same declaration are used.
+- The same holds when a value in an argument item, `"stdin"`, or `"stdout"` does not fit.
+- Unknown fields are ignored.
+- A `"cost"` that does not fit "One cost" in cost.md: that entry counts as undeclared.

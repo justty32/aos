@@ -56,7 +56,7 @@ On a system whose files have no permission bits (Windows), wstat cannot change p
 
 ### The mapping key in meta
 
-- Currently accepted: `".exec"` (exec), `".ls"` (read), and `".cost"` (the `.cost` of the branch [cost.md](cost.md), which says itself what counts). This spec ignores other keys and does not count them as errors.
+- Currently accepted: `".exec"` (exec), `".ls"` (read), `".cost"` (the `.cost` of the branch [cost.md](cost.md)), and `".decl"` (the `.decl` of the branch [decl.md](decl.md)); those two branches say themselves what counts. This spec ignores other keys and does not count them as errors.
 - The target is checked against "What counts"; if it does not qualify, treat the mapping as absent and continue with the prefixes.
 - If the meta is absent, is not an ordinary file, cannot be read as a JSON object, or has no `"mapping"`, silently treat the mapping as absent.
 - Invalid: `"mapping"` is not a JSON object; a value is an empty string or not a string; a value starts with `$AOS_HOME/`, but `AOS_HOME` is not in env.

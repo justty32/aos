@@ -56,7 +56,7 @@ unix 路徑怎麼寫，看系統：
 
 ### meta 的 "mapping"
 
-- 目前認 `".exec"`（exec）、`".ls"`（read）與 `".cost"`（支線 [cost.md](cost.md) 的 `.cost`，怎樣算數它自己寫）。別的鍵這份不看、不算錯。
+- 目前認 `".exec"`（exec）、`".ls"`（read）、`".cost"`（支線 [cost.md](cost.md) 的 `.cost`）與 `".decl"`（支線 [decl.md](decl.md) 的 `.decl`）；後兩個怎樣算數，那兩條自己寫。別的鍵這份不看、不算錯。
 - 指到的照「算數的條件」判；不算數就當沒指，接著照前綴找。
 - meta 不在、不是普通檔、讀不成 JSON 物件、沒有 `"mapping"`：當沒指，不說話。
 - 寫錯的：`"mapping"` 不是 JSON 物件；某個值是空字串或不是字串；某個值是 `$AOS_HOME/` 開頭，但 env 裡沒有 `AOS_HOME`。

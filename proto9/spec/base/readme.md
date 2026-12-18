@@ -18,7 +18,11 @@ Every domain must follow this spec; every other spec builds on its operations.
 | Branch | [call.md](call.md) | Calling: the one form every call is written in (`aos req` or `aos exec`, the object, then the words), the order of the words, words that need the caller's side, shared action words, common exit codes, what is not called with words |
 | Branch | [call-help.md](call-help.md) | Split off from call.md, `help`: every level answers `help`, `help` followed by words looks deeper, a folder run with `help` only prints, what an attached program answers |
 | Details | [call-detail.md](call-detail.md) | Edge cases of rules in call.md and call-help.md: what counts as accepting requests, only the first word is routed, a checker's `help`, the `help` lines, the lines that explain an action |
+| Branch | [call-abi.md](call-abi.md) | Split off from call.md, the calling convention: what each side of a call passes and returns, in one table; no new rule |
 | Branch | [cost.md](cost.md) | Declared cost: an object may say in `.cost` what calling it costs; a table or a program, how one cost is written, which entry answers, the lines of an answer, a declared cost is only a claim; details at the end of the file |
+| Branch | [decl.md](decl.md) | Declarations: an object may write in `.decl` (file or folder) how it can be called; keys, which entry answers, only a statement, who writes |
+| Branch | [decl-fields.md](decl-fields.md) | Split off from decl.md, the fields: of one call, one argument item, stdin and stdout, composing a call or tool description |
+| Details | [decl-detail.md](decl-detail.md) | Edge cases of decl.md and decl-fields.md: written wrong, not matching reality |
 | Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests on behalf of the user; `aos call`, which looks first and then sends a request or runs; `aos help`, which says what can be called; `aos cost`, which says what a call costs; the special mode entered by typing just `aos`; its details are in the folder too |
 | Subdomain | [iface/](iface/readme.md) | The interface spec, a separate spec |
 | Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
