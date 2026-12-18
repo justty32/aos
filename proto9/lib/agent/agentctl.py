@@ -63,8 +63,11 @@ class CtlMixin:
             self.drop_group(g)
 
     def kill_children(self):
-        for p in list(self.children):
-            L.killtree(p)      # with what it started in a session of its own
+        """End the hooks, tools, llm calls still running (run_capture's procs=self.children), with what they started in a
+        session of their own (killtree). A copy of the set (one step under the GIL; run_capture adds and discards from
+        its own threads); one whose run_capture reaped it meanwhile is skipped by killtree (its pid may be another's)."""
+        for p in self.children.copy():
+            L.killtree(p)
 
     def ctl(self, what, timeout=None, mid=None):
         """X agent ctl pause|resume|cancel|retry ("agent ctl" in aos-spec/agent; no stop: that is the proc's X ctl stop).

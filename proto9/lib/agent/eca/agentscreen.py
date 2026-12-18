@@ -43,38 +43,28 @@ def drop_socket(root):
         pass
 
 
-def alive(pid):
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    try:
-        with open(f'/proc/{pid}/stat') as fh:
-            return fh.read().rsplit(')', 1)[1].split()[0] != 'Z'
-    except OSError:
-        return False
-
-
-def end_cli(pids, waits=(5.0, 3.0, 2.0)):
-    """The CLI in the pane gets SIGHUP from tmux but may take seconds to end (Claude Code does): wait up to waits[0] s,
-    then SIGTERM (waits[1] s), then SIGKILL (waits[2] s), so close returns with the CLI (and the aos-mcp it started) gone
-    (ours). A CLI ended with SIGKILL cannot end what it started (its shell commands run in sessions of their own): those
-    get SIGKILL with it."""
+def end_cli(panes, below, waits=(5.0, 3.0, 2.0)):
+    """panes: [(pid, start time)] of the CLIs in the panes, taken when the server was listed, so a pid that ended and
+    was given out again is never signalled. The CLI gets SIGHUP from tmux but may take seconds to end (Claude Code
+    does): wait up to waits[0] s, then SIGTERM (waits[1] s), then SIGKILL with what is below it then (waits[2] s), so
+    close returns with the CLI (and the aos-mcp it started) gone (ours). below ({pid: start time}) gets what was below
+    the CLIs all along (looked at every 0.1 s while waiting): once a CLI ends, what it left running (a shell command in
+    a session of its own) goes to init and can no longer be found below it."""
+    def look():
+        below.update(L.procs_below(*[x[0] for x in panes if L.proc_alive(x)]))
     for sig, wait in zip((None, signal.SIGTERM, signal.SIGKILL), waits):
-        left = [p for p in pids if alive(p)]
+        left = [x for x in panes if L.proc_alive(x)]
         if not left:
             return
-        below = [x for p in left for x in L.procs_below(p)] if sig == signal.SIGKILL else []
-        for p in left:
-            if sig is not None:
-                try:
-                    os.kill(p, sig)
-                except OSError:
-                    pass
-        L.kill_procs(below)
+        look()
+        if sig == signal.SIGKILL:
+            L.stop_kill(left)
+        elif sig is not None:
+            L.kill_procs(left, sig)
         end = time.time() + wait
-        while time.time() < end and any(alive(p) for p in left):
+        while time.time() < end and any(L.proc_alive(x) for x in left):
             time.sleep(0.1)
+            look()
 
 
 class ScreenMixin:
@@ -99,16 +89,18 @@ class ScreenMixin:
     def screen_shut(self, waits=(5.0, 3.0, 2.0)):
         """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
         server is the screen's own), then the CLI in it waited for (end_cli), then the socket file tmux left taken away
-        (drop_socket). What the CLI had started and left running when it went (a shell command in a session of its own)
-        goes with it. (0, '') or (rc, what went wrong)."""
-        rc, pids = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
-        pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
-        below = [x for p in pids for x in L.procs_below(p)]      # looked up while the CLI is still their parent
+        (drop_socket). What the CLI had started and left running (a shell command in a session of its own) goes with
+        it: what was below it while it ran down, stopped and looked at again (stop_kill: what those started meanwhile
+        too). The server already gone (the CLI quit by itself just now): the same, without the error. (0, '') or (rc,
+        what went wrong: the server is still there)."""
+        rc, out = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
+        panes = [x for x in (L.proc_id(int(w)) for w in out.split() if w.isdigit()) if x] if rc == 0 else []
+        below = dict(L.procs_below(*[x[0] for x in panes]))     # looked up while the CLI is still their parent
         rc, msg = tmux(self.root(), 'kill-server')
-        if rc != 0:
+        if rc != 0 and tmux(self.root(), 'list-sessions')[0] == 0:
             return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
-        end_cli(pids, waits)
-        L.kill_procs(below)
+        end_cli(panes, below, waits)
+        L.stop_kill(below.items())
         drop_socket(self.root())
         return 0, ''
 

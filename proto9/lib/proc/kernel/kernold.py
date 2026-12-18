@@ -50,15 +50,20 @@ def still_there(proc, pid, env_name):
     return None
 
 
-ROOT_ENVS = (b'AOS_PROC_SELF', b'AOS_AGENT_SELF', b'AOS_KERNEL')     # what a kernel, an agent and an eca give what they start
+ROOT_ENVS = (b'AOS_PROC_SELF', b'AOS_KERNEL')     # what a kernel gives what it starts; an agent its tools, llm, screen
+AGENT_ENV, TIMER_ENV = b'AOS_AGENT_SELF', b'AOS_TIMER'
+# AOS_AGENT_SELF alone does not count: a person's own shell exports it (their node, for `me`, hu) and is not run by the
+# tree. What the tree runs with AOS_AGENT_SELF has AOS_KERNEL beside it (an agent's tools, llm and screen, under a
+# kernel: the kernel over the agent, which may be above proc), or AOS_TIMER (a timer's target: the timer proc has no
+# AOS_KERNEL to give).
 
 
 def alive_under(proc, pid, env_name):
     """-> None when nothing is alive on the root proc or under it; else a short English description of
-    one that is: still_there (the pid kept in the registry, proc/.sock taking connections), or any process of ours whose
-    env, as it was started, has AOS_PROC_SELF, AOS_AGENT_SELF or AOS_KERNEL at proc or below it -- a proc that did not
-    end cleanly, one a kernel at proc started (still alive after that kernel was cut off), their tools, an eca's CLI in
-    a screen left behind. Only /proc entries we may read are looked at; zombies do not count."""
+    one that is: still_there (the pid kept in the registry, proc/.sock taking connections), or any process of ours
+    procs_under finds -- a proc that did not end cleanly, one a kernel at proc started (still alive after that kernel
+    was cut off), their tools, an eca's CLI in a screen left behind. Only /proc entries we may read are looked at;
+    zombies do not count."""
     old = still_there(proc, pid, env_name)
     if old:
         return old
@@ -67,12 +72,18 @@ def alive_under(proc, pid, env_name):
 
 
 def procs_under(proc, skip=(), first=False):
-    """-> [(pid, "NAME=value")], sorted by pid: the processes of ours (not zombies, not in skip) whose env, as they were
-    started, has AOS_PROC_SELF, AOS_AGENT_SELF or AOS_KERNEL at proc or below it (alive_under's look; aos-boot and
-    aos-shutdown list them, skipping themselves and the processes above them). first: stop at the first one found."""
+    """-> [(pid, "NAME=value")], sorted by pid: the processes of ours (not zombies, not in skip) the tree runs at proc
+    or below it: their env, as they were started, has AOS_PROC_SELF or AOS_KERNEL there, or AOS_AGENT_SELF there with
+    AOS_KERNEL (any) or AOS_TIMER beside it. AOS_AGENT_SELF alone is a person's shell (see ROOT_ENVS), not counted.
+    alive_under's look; aos-boot and aos-shutdown list them, skipping themselves and the processes above them. first:
+    stop at the first one found."""
     at, below = proc.encode(), proc.encode() + b'/'
     found = []
-    for n in sorted((x for x in os.listdir('/proc') if x.isdigit()), key=int):
+    try:
+        names = os.listdir('/proc')
+    except OSError:
+        return found
+    for n in sorted((x for x in names if x.isdigit()), key=int):
         if int(n) in skip:
             continue
         try:
@@ -83,11 +94,22 @@ def procs_under(proc, skip=(), first=False):
                 env = fh.read().split(b'\0')
         except (OSError, ValueError, IndexError):
             continue
+        hit, agent, marked = None, None, False
         for kv in env:
             k, eq, v = kv.partition(b'=')
-            if eq and k in ROOT_ENVS and (v == at or v.startswith(below)):
-                found.append((int(n), f'{k.decode()}={v.decode("utf-8", "replace")}'))
-                break
+            if not eq:
+                continue
+            if k in (TIMER_ENV, b'AOS_KERNEL'):
+                marked = True
+            if (k in ROOT_ENVS or k == AGENT_ENV) and (v == at or v.startswith(below)):
+                if k == AGENT_ENV:
+                    agent = agent or kv
+                else:
+                    hit = hit or kv
+        kv = (agent if marked else None) or hit      # the agent it is for says more than the kernel over it
+        if kv:
+            k, _, v = kv.partition(b'=')
+            found.append((int(n), f'{k.decode()}={v.decode("utf-8", "replace")}'))
         if first and found:
             break
     return found

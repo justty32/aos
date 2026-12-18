@@ -8,6 +8,8 @@
   it has ended and nothing it ran is left (at most 30 s from the start). What was running is marked sleeping and wakes
   with the next aos-boot <root>. Nothing is killed: what is left is listed, a line each (its pid, the AOS_* name that
   puts it under <root>, the start of its command line), then all the pids (kill it yourself, then run this again).
+  Under <root>: its env has AOS_PROC_SELF or AOS_KERNEL at <root> or below, or AOS_AGENT_SELF there with AOS_KERNEL or
+  AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me, hu) is not counted.
   <root>  a kernel root (a folder with kernel/ in it) that aos-boot started.
   env     AOS_HOME (required): the install this aos-shutdown is part of.
   exit    0 down, or down already, and nothing left | 1 did not stop in 30 s, or something is left | 2 bad use"""
@@ -24,6 +26,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aosreq
+from aoswire import one_line
 
 PROG = 'aos-shutdown'
 WAIT = 30        # s, from the start: the kernel has ended and nothing is left under the root by then
@@ -142,7 +145,7 @@ def main(argv):
         for p, kv in left:      # what each one is, while it is still there to look at
             a = cmdline(p)
             if a is not None:
-                say(f'left: {p} ({kv}): ' + ' '.join(a)[:100])
+                say(f'left: {p} ({kv}): ' + one_line(' '.join(a), 100))
         die(f'still running under {root} (not killed): ' + ' '.join(str(p) for p, _ in left), 1)
     return 0
 

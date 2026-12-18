@@ -1,76 +1,14 @@
 # aoscaller.py: one call from the caller's side -- run_capture runs a file or an exec metatable with all output collected
 # (timeout, cancel, "could not be started"); req_capture and req_stream send a request to a .sock or .in/.out through aosreq.
-# Ending what it ran: killpg (the process group), killtree (the group and everything below it, in whatever session).
-import os, signal, subprocess, threading, time
+# Ending what it ran: aoskill (killpg, killtree, ...), its names given on from here (aoslib takes them with the rest).
+import os, subprocess, threading, time
 
 import aospath
 from aoswire import err_text
 from aosmt import MtppError, cannot_run_why, exec_env, exec_target
 import aosreq
-
-
-def killpg(p):
-    try:
-        os.killpg(p.pid, signal.SIGKILL)
-    except OSError:
-        pass
-
-
-def _stat(pid):
-    """(parent pid, start time) of the live process pid, or None (gone, a zombie)."""
-    try:
-        with open(f'/proc/{pid}/stat') as fh:
-            f = fh.read().rsplit(')', 1)[1].split()
-        return None if f[0] == 'Z' else (int(f[1]), f[19])
-    except (OSError, ValueError, IndexError):
-        return None
-
-
-def procs_below(pid):
-    """-> [(pid, start time)]: every live process below pid (its children, theirs, ...), whatever process group or
-    session they moved to. One that was handed over to init (its parent ended) is no longer below it."""
-    kids = {}
-    for n in os.listdir('/proc'):
-        if n.isdigit():
-            st = _stat(int(n))
-            if st:
-                kids.setdefault(st[0], []).append((int(n), st[1]))
-    out, todo = [], [pid]
-    while todo:
-        for c in kids.get(todo.pop(), ()):
-            out.append(c)
-            todo.append(c[0])
-    return out
-
-
-def kill_procs(procs, sig=signal.SIGKILL):
-    """sig to each (pid, start time) of procs_below that is still that process (not a pid given out again)."""
-    for pid, start in procs:
-        st = _stat(pid)
-        if st and st[1] == start:
-            try:
-                os.kill(pid, sig)
-            except OSError:
-                pass
-
-
-def killtree(p):
-    """SIGKILL to p's process group and to everything below p: what it started that moved to a session of its own goes
-    too (a CLI runs each shell command in a new session; killpg alone leaves those running after their parent is
-    gone). They are stopped first (SIGSTOP), so none starts another between the look and the kill."""
-    seen = {}
-    for _ in range(5):
-        try:
-            os.killpg(p.pid, signal.SIGSTOP)
-        except OSError:
-            pass
-        new = [x for x in procs_below(p.pid) if seen.get(x[0]) != x[1]]
-        if not new:
-            break
-        seen.update(new)
-        kill_procs(new, signal.SIGSTOP)
-    killpg(p)
-    kill_procs(seen.items())
+from aoskill import *      # killpg, killtree, stop_kill, kill_procs, procs_below, proc_id, proc_alive, signal_proc
+from aoskill import _exited, _reap      # run_capture reaps its own under p.aos_lock (aoskill._Held)
 
 
 def req_capture(t, argv, data=b'', timeout=None, cancel=None, partial=False):
@@ -93,7 +31,9 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     then nostart['why'] is set (English) -- nothing to run, an exec metatable that is unusable, Popen failed.
     partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled".
     stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, "Only stdout is the result" in aos-spec/llm/tooldef).
-    maxout: at most this many bytes of output are taken; more kills the process group: 1, an English line (ours)."""
+    maxout: at most this many bytes of output are taken; more ends it as a timeout does (killtree): 1, an English line (ours).
+    procs (a set): p is in it while it runs, for another thread's killtree/killpg (kill_children); p is reaped only under
+    p.aos_lock, so those never signal its pid once it was given out again."""
     env = env or os.environ
     try:
         found = exec_target(t, env)
@@ -125,6 +65,7 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
         if nostart is not None:
             nostart['why'] = f'{f}: {e.strerror or e}'
         return 126, err_text(f'cannot run {f}: {e}')
+    p.aos_lock = threading.Lock()
     if procs is not None:
         procs.add(p)
     buf = []
@@ -149,17 +90,17 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     td.start()
     try:
         while True:
-            try:
-                p.wait(timeout=0.03)
+            if _exited(p):
+                _reap(p)
                 break
-            except subprocess.TimeoutExpired:
-                if expired():
-                    killtree(p)
-                    p.wait()
-                    if partial:
-                        td.join(1)
-                        return why()[0], b''.join(buf).decode('utf-8', 'replace')
-                    return why()
+            if expired():
+                killtree(p)
+                _reap(p)
+                if partial:
+                    td.join(1)
+                    return why()[0], b''.join(buf).decode('utf-8', 'replace')
+                return why()
+            time.sleep(0.03)
         td.join(1)
         if over:
             return why()
