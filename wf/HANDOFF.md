@@ -12,68 +12,43 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-18 13:20（公司）——`alt`（窗口、派工）第三次 compact 前
+## 2026-12-18 15:35（公司）——`alt`（窗口、派工）第四次 compact 前
 
-寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。回覆用繁中，白話、短。
+寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。回覆繁中，白話、短。
 
-### 授權與分工
+### 授權與時間
 
-- **派工**：小修派 opus（effort high）；設計、大施工派 fable 指揮 opus（記憶 `small-tasks-opus`）。context 的百分比是他設定的 30% 上限裡的百分比，不必提早換手（記憶 `context-percent`）。
-- **審查**：他說「派opus審」「都審」。審查同時派 opus（Agent）和 **astra**。
-  - astra 是 repo-aos 底下的 fsm，原始碼夾在 `~/aos/scratch/fsm-astra`，現在經過 llm-proxy 的 preset `review`。他說「留著」。
-  - astra 沒有殼，所以要先把 `git show <c>` 寫到 `~/aos/scratch/astra-review-1218/<c>.diff`，再寄信請它審。
-  - argon（agy）早上額度用完，13:00 恢復，模型已經換成 neon。
-- **push**：「push就等今天下班前」。17:00 推三處，只推 main，有衝突就停：
-  - `~/repo/aos`：領先約 43 筆；
-  - `~/repo/aos-comp-wsl`：`40fc4f5`、`8eabf01`、`83af163`，加上 comp-wsl 之後交的；
-  - `~/repo/llm_proxy`：到 `d21aeed`。
+- **今天 17:00 他離開公司，這台週末可能關機**（他選「會關機或不確定」）。明後兩天（12-19、12-20）他在家，已告訴執事（#215）。
+- **17:00 前要做**：收 fable、寫交接、推 `~/repo/aos`（只推 main，有衝突就停、不 force）。`aos-comp-wsl` 已推（`d87e165`）；`llm_proxy` 由 llm-proxy 推了（到 `b747612`）。
+- **今天不重裝 `~/aos/home`**：下午這批還有線沒審完，他又不在這台。留到下週一。
+- **額度**：Claude 帳號只剩約 10%，明天 16:00 重置；他說「照跑」。審查優先交 astra 與 wca（不吃這個帳號）。
+- **真 CLI 測試**：他說「允許。反正只要用最便宜的haiku或luna，那想試多少次都可以」（記憶 `real-cli-cheap`）。「codex, pi先別動」。
+- **wca 上場**：`webchats-maigpt/test` 的模型改成 `GPT-6.1 Sol`，timeout 900。網頁分頁要他在 Windows 開著。寄了試信 #224，還沒回。下拉選單的名字：Claude Haiku 5.5、Claude Sonnet 5.5、Gemini 3.8、GPT-6.1 Sol、GPT-6.1 Terra、GPT-6 Luna、Grok 4.7。
+- **astra** 的自動 compact 門檻設成 80000（`agent/compact_at`）。
 
-### 今天做完的（13:20 前）
+### 今天下午交的（都在 main，沒重裝）
 
-- **審查**：call-abi 與 llm-carry 的 6 筆審了四輪，全部通過。
-  - 修正：`6d614834c`、`bd366fb5b`（call-abi）；`e4f38d587`、`3f304e196`、`7d29fa36e`（llm-carry）。
-  - astra 的報告在 `~/aos/scratch/astra-review-1218/astra-report*.md`。
-- **重裝**：`~/aos/home` 換成 `7d29fa36e`。
-  - 備份在 `~/aos/scratch/home-backup-1218-1241`。做法是在暫存夾裝好、試過，再整個換上。
-  - 相容連結補回了：`lib/agent-1207/*`、`lib/aos/aos`。alt、comp-wsl、smr、smr_ht 的實例還指著它們。
-  - 重起了這些：argon、sol、sol2、astra、chores；guanyu 底下 6 隻；執事、翻譯員；llm-proxy。
-  - 沒重起：alt、repo-aos kernel、root、comp-wsl、peer-manjaro、webchats。
-- **執事**：多了工具 `leave_set`，timer `leave-ask` 每 30 分鐘一次，帳號仍是 `~/.claude-alt`。
-  - 用真信驗過：執事寫了一張「[可疑]」條子，因為我在信裡指示它怎麼分類，反應是對的。
-- **`.zshrc`**：備份在 `~/aos/scratch/zshrc-backup-1218-*`。
-  - PATH 加了 `$AOS_HOME/bin`；
-  - 拿掉了 aos、aos-shutdown、aos-mount、aos-unmount 的 alias；
-  - `aos-boot` 改成函式，保留 `env -u CLAUDE_CONFIG_DIR`；
-  - `me()` 改叫 `aos-me`。
-- **p9ft**：重掛了。舊的行程卸載後沒有自己結束，我手動停掉。
-- **llm-proxy 上線**（他說「讓llm-proxy上線吧」，選項框選了「可以打」「可以 commit」「設成它的系統提示」）：
-  - 名單 `~/repo/llm_proxy/aos/conf.json`：模型 sol、astra、luna、smart-good、smart-and-can-see-image；preset chore、work、review、see。
-  - 提示接在它的 `agent system` 後面，舊的備份在 `~/aos/scratch/llm-proxy-system-backup-1218.md`。
-  - `llm-setup` 跑過了，窗口是 alt。
-  - sol、sol2 改走 `work`，astra 改走 `review`，timeout 都是 600。舊的 llm 行在 `~/aos/scratch/fsm-llm-backup-1218.txt`。
-  - 實測三隻都回 ok。
-- **comp-wsl**：
-  - Windows 的 `aos-shutdown` 做好了（`83af163`）。
-  - 刪了 Windows 樹 `C:\code\aos\run\kernel`（pid 36076）。
-  - `C:\code\aos\home\abin` 不是它建的，裡面沒有 `aos-shutdown.cmd`。已經告訴他，PATH 由他自己改。
-  - 他裁了：Windows 的 mount 用 **ProjFS**（他已經用管理員開好了），並且跟著改名成 `aos-kernel`。
+- 小尾巴：`6ed5968cf`、`4c00331b1`（文件拆分、舊名）。
+- 補型別第一批：`5b23b3eb9`、`c09b6c023`（審過）。
+- preset 一串模型（llm kernel），審了六輪：`5e6a16dcb`、`a7e754e60`、`bc9cb6539`、`c23eeb70a`、`2e929016c`、`bc876a71f`。他的裁決：「隊頭重挑」「換模型就再跑 hook」「hook 時讓出隊頭」。**他同意：第七審只剩邊緣狀況就停，記成待辦，跟著重裝上線。** 第六輪修正（opus）在跑，交件會寫到 `~/aos/scratch/tails-fix6.*`。astra #222 與 opus 的第六審內容在那份派工裡。
+- eca compact 預設走 `/compact`：`92821ca4f`。它的審查（astra #210、opus）交給 fable 一起修。
+- 港口改用安裝裡那份：`49567c99d`、`07263aebf`（審過）。名字 `aos-peer-setup` 是他定的。**重裝後**要跑：`AOS_HOME=~/aos/home ~/aos/home/bin/aos-peer-setup manjaro --self comp-wsl --root ~/aos/run/root --ports ~/aos/peer --repo git@github.com:justty32/aos-hub.git --window <alt 的根>`。
+- 記下的想法：`d8c30b3d3`（閒著的 agent：kernel 守入口、定時醒，他說「這個都很不錯」）、`3db5e2d25`（user 與執事可能搬到 Windows，等使用者）。
+- comp-wsl：`2e86e8d`（aos-kernel 改名）、`d87e165`（ProjFS 的 aos-mount），已推；comp-wsl 重起過。留給他的：`%TEMP%\pfx-exp` 重開機後刪、`C:\Users\WG-Guanyu\aos-mnt-probe` 不是我們的。
 
-### 在跑的
+### 在跑的（fable）
 
-- **comp-wsl 卡過一次**：它 12:02 起沒動。原因是畫面關著，那一輪背景派出的子 agent 隨那一輪結束就沒了，`win-kernel/projfs.py` 寫到一半、還沒 commit。
-  - 13:18 寄了 #197，請它在前景做完：先改名 commit 並回 PROGRESS，再做 ProjFS 真機測試並回 DONE。
-  - 盯著它。做完以後重起它。
+- **eca 施工**：他的原則「子類的實現會覆蓋掉父類」。他選了四項：
+  - 1：claude 擴充預設開，記憶「全部照規範開」；
+  - 2+5：歷史與取消跟 CLI 對齊；
+  - 4：agy 續接時系統提示生效；
+  - 6：guard 畫面外也有。
+  - 3 和 7 的 codex、pi 不做。
+- 15:30 請它 16:30 前收：做完的交 `~/aos/scratch/eca-ov-<X>.msg/.files`，沒做完的寫 `~/aos/scratch/eca-override-1218/STATUS.md`。工作區現在有它沒交的檔（`proto9/lib/agent/**`、`proto9/spec*/agent/**`）。
 
 ### 下一步
 
-1. 等 comp-wsl 交件，重起它。
-2. 17:00 推三處。
-3. 之後：
-   - 改掉實例裡 `lib/agent-1207` 的路徑；alt 重開前拿不掉相容連結。
-   - bin 的過渡舊名，照 `~/aos/scratch/bin-rename-live.txt` 收掉，例如 webchats 的 test 那隻還用 `bin/webchat-llm`。
-4. 小尾巴：
-   - `proto9/lib/base/req/layout-check:49` 還印舊名；
-   - `base/cmd/main-detail.md`（英文）、`base/readme.md` 快滿 8 KB；
-   - `proto9/tool/README.md` 已經超過 8 KB；
-   - 補型別（progress `call-abi-rest`）；
-   - preset 收陣列（llmkconf 還不收）。
+1. 收 llm 第六輪與 fable 的交件、commit、送 astra 審；17:00 推 main。
+2. 下週一（他在公司）：重裝，跑 `aos-peer-setup`，`lib/agent-1207` 舊路徑，bin 舊名。
+3. 家機：架港口那一頭（`thinking/2026-12/17/link-sandbox-1217/15-上線.md`），改用 `aos-peer-setup`。
+4. 待辦：超過 1000 隻的壓測他說不用；codex、pi 以後再說。
