@@ -309,7 +309,7 @@
       "since": "2026-12-15"
     },
     "eca-agy": {
-      "title": "agy（Argon）的 eca：家機 12-16 晚掛在 repo-aos 底下，名字 argon（12-18 晚查：重裝後停著、.exec 指向已不在的 lib/agent-1207，要照 astra 的做法從 src/eca-claude 重建）",
+      "title": "agy（Argon）的 eca：家機掛在 repo-aos 底下，名字 argon",
       "status": "open",
       "flow": "",
       "what": [
@@ -318,7 +318,8 @@
         "reply ok 有回。",
         "寄信、多輪還沒測；",
         "eca-a2a 照範例留著。",
-        "公司那台的 argon 12-16 已不在。"
+        "公司那台的 argon 12-16 已不在。",
+        "12-18 晚家機重建：重裝後 .exec 指向已不在的 lib/agent-1207，照現行 src/eca-claude 重做源夾（~/repo/aos-private/argon），模型換成 gemini-pro-orchestrator-neon（agy 1.5.32 已沒有 argon，他選 neon），實例 kernel start 保住歷史、agent llm set 換行，一句試通。"
       ],
       "next": "",
       "see": [
@@ -590,6 +591,19 @@
         "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
         "[插話研究](../thinking/2026-12/18/eca-interject.md)"
       ],
+      "since": "2026-12-18"
+    },
+    "progress-split": {
+      "title": "progress.json 拆成多檔（用 $ref 指示詞）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-18 晚他定：用 aos 的 $ref 指示詞拆；progress.json 留骨架，各類一檔放 wf/progress/，骨架用 {\"$ref\": …} 指過去。",
+        "分類先照窗口擬的：進行中、等使用者、小事雜物、暫停、遠期、凍結；他說進行中與等使用者都太多，要再往下拆（例如進行中按題目：eca、llm、規範、程式尾巴…；等使用者按要他裁／要他做／要他談）。",
+        "交件工具的 progress_upsert／delete 要順著 $ref 找條目、新條要指定類；compact 重讀 hook 要展開；AGENTS.md 等指路要改；順便逐條對 git log 清掉做完的。"
+      ],
+      "next": "12-19 13:00 後派 sonnet 做，分類結果給他看再交",
+      "see": [],
       "since": "2026-12-18"
     }
   }
