@@ -4,7 +4,7 @@ llm: an llm kernel L stands in front of the real models, queues the calls and ke
 
 ## llm kernel
 
-A running thing that takes `llm call` and sends it on to a model it has recorded, a few at a time. It is not a kernel of procs: it starts nothing.
+A running thing that takes `llm call` and sends it on to a model it has recorded, a few at a time. It is not a kernel of procs: it starts nothing. An agent can carry one at its own level; then L is that agent's root.
 Spec: `iface/llm/kernel/readme.md`
 
 ## llm
@@ -97,6 +97,16 @@ Spec: `iface/llm/kernel/queue.md#/llm queue lines`
 Mind: a hold stops the line for every caller; say so before you hold. A reason reaches the caller's model: keep it a short fixed sentence.
 Spec: `iface/llm/kernel/queue.md`
 
+## llm limit
+
+- See the limits, each with its number:
+  `aos req L llm limit ls`
+- Set limit 2's max to 4, from the next call judged:
+  `aos req L llm limit set 2 4 --from <you>`
+
+Mind: a max is 0 or more, but a limit on `running` stays 1 or more; to stop sending, hold. `iface/llm/kernel/impl/main.md#/llm limit`
+Spec: `iface/llm/kernel/impl/main.md#/When the llm kernel judges`
+
 ## notices, quiet, window letters
 
 - When the line goes bad (a backlog, a model unreachable, failing or timing out, a hook broken, ...), L says one line, starting `[llm line]`, to the agent that carries it (from `<X>/llm`). It holds only counts, names and times, never a call's content or an upstream's words. A stand-alone L only logs it.
@@ -121,8 +131,23 @@ Spec: `iface/llm/kernel/main.md#/llm status`
 - See the hooks:
   `aos req L llm hook ls -a`
 
+- Give a hook the calls' content too (the whole stdin of each call):
+  `aos req L llm hook before_call add --content --name <name> -- <program> [argv...]`
+
 Mind: a hook can block a call but not change it. `iface/llm/kernel/hook.md#/Hooks block but do not change`
+Mind: give `--content` only when the hook needs it; adding one is logged and the window gets a letter. `iface/llm/kernel/hook.md#/A hook that reads the content`
 Spec: `iface/llm/kernel/hook.md#/Hooks are under L's llm`
+
+## ext add llm
+
+- Make a running agent an llm kernel too, at once (it reads `X/llm/conf.json`, else its source's `llm/conf.json`):
+  `aos req X ext add llm`
+- Take it off (waiting and new calls get 1, calls in flight finish, `X/llm/` stays):
+  `aos req X ext rm llm`
+
+Mind: X's own model line must not point at X; do not stop X or put it to sleep to save cost, the line stops for everyone. `iface/llm/kernel/as-llm.md#/Not stopped to save`
+Spec: `iface/llm/kernel/as-llm.md#/How to carry it`
+Spec: `iface/llm/kernel/as-llm.md#/Remove`
 
 # works
 

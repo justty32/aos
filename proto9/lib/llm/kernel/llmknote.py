@@ -1,7 +1,8 @@
 # llmknote.py: the line's notices as one object for whoever carries L: the events it is told, a tick every second, "llm quiet", the words for "llm queue".
 # Notifier glues the pure watcher (llmkwatch) to the settings files (llmknconf), quiet (llmkquiet) and the sender
 # (llmktell). Event calls are cheap and thread-safe (no I/O but the log); saying and mailing happen in tick(), outside
-# the lock, so a call made by X's own agent in a round (#42) never waits on its own notice.
+# the lock, so a call made by X's own agent in a round (#42) never waits on its own notice; so is the host's busy(),
+# asked only when a notice is waiting and quiet is off.
 import os
 import threading
 import time
@@ -101,9 +102,17 @@ class Notifier:
                                  snap.get('limit', '-'))
             self.watch.tick(now)
             letters, logs = self.watch.drain()
-            note = None
-            if not self.sender.can_say() or (not self.quiet.active(now) and not self._busy()):
-                note = self.watch.take(now, bool(win.get('window')))
+            note, ask = None, False
+            if self.watch.untold:       # busy() is asked only when there is something to tell and quiet is off
+                if not self.sender.can_say():
+                    note = self.watch.take(now, bool(win.get('window')))
+                else:
+                    ask = not self.quiet.active(now)
+        if ask and not self._busy():    # outside the lock: the events and the buttons never wait on it
+            with self.lock:     # it may have changed meanwhile: take() is None when nothing is left to tell
+                now = self.clock()
+                if not self.quiet.active(now):
+                    note = self.watch.take(now, bool(win.get('window')))
         for m in logs:
             self.log(m)
         if note is not None and not self.sender.say(note[0]):

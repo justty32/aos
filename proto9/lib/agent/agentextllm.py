@@ -46,13 +46,18 @@ class AgentHost(Host):
 
     def mail(self, to, status, title, text):
         """From X's mailbox, as mail send -j (attention_host.mail_send). -> True sent, False not now (stopping, or the
-        receiver busy: exit 126; kept in outbox.json), None not taken (dropped; logged without the receiver's words)."""
+        receiver busy: exit 126; kept in outbox.json), None not taken (dropped; logged without the receiver's words).
+        Saved after, as a mail send on X/.sock is (agentcalls.handle): the sent letter's record survives a restart. Called
+        from the notices' tick only when a letter is sent or retried, with no lock of theirs held."""
         if self.agent.stopping:
             return False
         body = {'title': L.one_line(title, 200) or '-', 'text': text or ''}
         buf = Buf()
-        rc = self.agent.h_mail(['send', '--to', to, '--status', status, '-j'],
-                               io.BytesIO(json.dumps(body, ensure_ascii=False).encode()), buf)
+        try:
+            rc = self.agent.h_mail(['send', '--to', to, '--status', status, '-j'],
+                                   io.BytesIO(json.dumps(body, ensure_ascii=False).encode()), buf)
+        finally:
+            self.agent.save()
         if rc == 0:
             return True
         if rc == 126:

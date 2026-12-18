@@ -11,7 +11,7 @@ KEEP = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-')
 BUTTONS = [('llm queue', 'see the line: numbers, waits, models, names (no content)'),
            ('llm hold [<duration>] [reason]', 'stop sending; waiting calls stay; no duration = until "go"'),
            ('llm go', 'release a hold'),
-           ('llm limit set <row> <max>', 'change one limit row\'s "max" (not 0; to stop, hold)'),
+           ('llm limit set <row> <max>', 'change one limit\'s "max": 0 or more; a limit on running 1 or more (to stop, hold)'),
            ('llm drop <call> [reason]', 'drop one call (waiting or sending); its caller gets 5'),
            ('llm move_to <call> [<pos>]', 'move a waiting call: 0 (default) first, -1 last'),
            ('llm quiet [<duration>|off] [reason]', 'no notices for a while (letters to the window still go)')]

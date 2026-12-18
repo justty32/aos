@@ -49,7 +49,7 @@ class LineMixin:
         """A hook was added with --content (prochook logged it already)."""
 
     def on_limits(self, ok):
-        """The limit table was read at an admission: ok, or broken."""
+        """The limit table was read at an admission or for the head of the queue: ok, or broken."""
 
     def on_ledger(self, ok):
         """A ledger line was written (ok) or could not be (the error goes on as before)."""
@@ -82,7 +82,15 @@ class LineMixin:
         return self.limits.queue_limit(self.limit) if self.limits is not None else self.limit
 
     def wait_turn(self, e, out):
-        """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or a limit refused it at the head: e['end'])."""
+        """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or a limit refused it at the head: e['end']).
+        The notices hear how the limit table read when the head was last judged (on_limits, as at the admission)."""
+        got = self.wait_turn1(e, out)
+        ok = e.pop('table_ok', None)
+        if ok is not None:
+            self.hook_tell(self.on_limits, ok)
+        return got
+
+    def wait_turn1(self, e, out):
         with self.cv:
             while True:
                 if e['end'] is not None:
@@ -109,6 +117,7 @@ class LineMixin:
         if self.limits is None:
             return True
         v = self.limits.judge(e['model'], e['frm'], e['size'])
+        e['table_ok'] = v.action != 'broken'        # told after the cv is left (wait_turn)
         if v.action in ('refuse', 'broken'):
             e['end'], e['why'] = (v.rc, self.fail_text(v.line)), 'refused' if v.action == 'refuse' else 'broken'
             if v.action == 'refuse':

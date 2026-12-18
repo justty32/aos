@@ -1,9 +1,10 @@
 # llmknconf.py: the two settings files of the line's notices: X/llm/notify.json (thresholds, the worker's) and X/llm/window.json (the window and its four numbers).
-# Both are read again at every judgement when they changed (size or mtime); a missing file or key means the default.
+# Both are read again at every judgement when they changed (size, mtime, inode, mode or ctime); a missing file or key means the default.
 # notify.json that cannot be read or holds a wrong key or value: all defaults, and that is an incident (the watcher's
 # "notify_conf"). window.json the same, its incident "window_conf"; then no window is known and nothing is mailed.
 # Each change is said once in the log: which keys, from what to what.
 import json
+import math
 import os
 
 NOTIFY = {      # "Conditions" in aos-spec/llm/kernel/impl/notify: the readings that make a condition bad, and good again
@@ -19,7 +20,8 @@ PAIRS = (('backlog_ok_count', 'backlog_count'), ('backlog_ok_wait', 'backlog_wai
 
 
 def _num(v, zero_ok):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and (v >= 0 if zero_ok else v > 0)
+    """A finite number (json reads Infinity and NaN too), above 0 or (zero_ok) 0 or more."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and (v >= 0 if zero_ok else v > 0)
 
 
 def check_notify(d):
@@ -66,7 +68,7 @@ class ConfFile:
     def _sig(self):
         try:
             st = os.stat(self.path)
-            return (st.st_size, st.st_mtime_ns, st.st_ino)
+            return (st.st_size, st.st_mtime_ns, st.st_ino, st.st_mode, st.st_ctime_ns)     # mode, ctime: a chmod alone
         except FileNotFoundError:
             return None
         except OSError as e:

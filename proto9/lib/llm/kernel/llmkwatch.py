@@ -126,7 +126,8 @@ class Watcher:
 
     def hook(self, now, name, outcome, call=None, blockable=None):
         """outcome: passed | blocked | crashed | timeout | missing | removed. blockable: the hook may block (then a
-        crash or a timeout blocks the call), or None (not known)."""
+        crash or a timeout blocks the call), False (notify-only: its non-0 exit blocks nothing and is not counted), or
+        None (not known)."""
         if outcome in ('crashed', 'timeout'):
             self.good('hook_missing:' + name, now)
             self.bad('hook_broken:' + name, 'hook_broken', name, now, cls=outcome, call=call,
@@ -137,7 +138,7 @@ class Watcher:
         elif outcome in ('passed', 'blocked', 'removed'):
             self.good('hook_broken:' + name, now)
             self.good('hook_missing:' + name, now)
-        if outcome == 'blocked':
+        if outcome == 'blocked' and blockable is not False:
             th = self.th
             self._count('hook_blocks:' + name, 'hook_blocks', name, now, None, call,
                         th['blocks_count'], th['blocks_window'])

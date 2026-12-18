@@ -65,7 +65,7 @@ While quiet, notifications wait. When it ends, one notification is said if a con
 
 - A duration is `90`, `90s`, `10m`, `2h` or `1d`. Without one, quiet lasts until `quiet off`.
 - It is kept in memory only: a restart ends it. Each switch is one log line with who, until and reason. It is not mailed.
-- While quiet, the first line of `llm queue` ends with `quiet until <time>`, or `quiet`.
+- While quiet, the first line of `llm queue` has one more part, `quiet until <time>` or `quiet`: after `running … waiting …`, before the hold part (last when not held; "llm queue lines" in [queue.md](../queue.md)).
 
 ## Letters to the window
 

@@ -65,7 +65,7 @@ L llm quiet off [--from <名字>]
 
 - 多久寫 `90`、`90s`、`10m`、`2h` 或 `1d`。不寫就一直到 `quiet off`。
 - 只記在記憶體：重起就結束。每開關一次記一行 log（誰、到幾點、理由），不寄信。
-- 免打擾期間，`llm queue` 第一行最後多 `quiet until <時間>` 或 `quiet`。
+- 免打擾期間，`llm queue` 第一行多一段 `quiet until <時間>` 或 `quiet`：在 `running … waiting …` 之後、停線那一段之前（沒停線時就在最後；見 [queue.md](../queue.md) 的「llm queue 的每一行」）。
 
 ## 寄窗口的信
 
