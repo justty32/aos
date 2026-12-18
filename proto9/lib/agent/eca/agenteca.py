@@ -107,6 +107,9 @@ class EcaMixin:
             out.write(attach + name + '\n')
             return 0
         kind, flags = cli
+        if kind in E.NO_SCREEN:      # ours: no screen for this CLI at all, said before anything is looked for on PATH
+            return reply(out, 1, f"eca open: this agent's llm ({kind}) has no screen (its interactive mode cannot take the "
+                                 f'aos tools); talk to it by mail or "aos req {self.root()} agent say"; nothing opened')
         if not E.found('tmux'):
             return reply(out, 1, 'eca open: tmux is not on PATH')
         if not E.found(kind):

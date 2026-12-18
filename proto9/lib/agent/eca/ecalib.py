@@ -14,6 +14,7 @@ import aospath
 AOS_MCP = aospath.prog('aos-mcp')
 ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a symlink to this ("open -a" in aos-spec/agent/eca/main-screen)
 CLIS = ('claude', 'codex', 'pi', 'agy')     # agy: the Antigravity CLI, through its ACP server (ecaagy.py)
+NO_SCREEN = ('agy',)      # CLIs with no screen: the interactive mode cannot take the agent's tools (eca open refuses; ecaargv.screen_argv)
 SELF_ENV = 'AOS_AGENT_SELF'
 A2A_WAIT = 30.0       # T of "Delivered" in aos-spec/agent/eca/eca-a2a: 30 s unless --a2a-wait says otherwise
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
