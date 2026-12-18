@@ -15,7 +15,7 @@ iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 
 `bin/` 裡的名字是 `aos`，或以 `aos-` 開頭。**過渡用、活樹換成新名字後就拿掉**：舊名字 `kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me` 也裝在 `bin/`，各是連到新名字的相對連結（活樹的實例裡記著 `$AOS_HOME/bin/kernel`、`bin/eca-llm` 這類絕對路徑）。
 
-`src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
+`src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`。每個 `src/<名>` 多一個 `.decl`：安裝時照它 `help` 印的那幾列寫的宣告，說這個原始碼夾本身能怎麼叫（`aos decl $AOS_HOME/src/<名>` 看得到）。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
 
 ## 起停
 

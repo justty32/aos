@@ -8,6 +8,7 @@
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), and aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
+# Each src/<S> gets its own declaration src/<S>/.decl, written here (install/decl-src; not kept in the repo).
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
 # for now the old names without aos- are links to the new ones too (transitional, see proto9/install/docs/01).
 # Nothing of one machine is taken ("No keys or machine settings" in aos-spec/base/home): no notes path, no keys.
@@ -30,7 +31,7 @@ SRC=$REPO/proto9/src                         # the shipped source folders
 EX=$REPO/proto9/example                      # the examples: only their tools are installed (tool/demo/)
 
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message
-case "${1:-}" in -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
@@ -94,6 +95,9 @@ cp -a "$SRC/." "$D/src/" || die "copy src failed"
 # has a shell or file tools, so nothing of system.md goes in front.
 cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \
   && cp "$IN/eca-translator-system.md" "$D/src/eca-translator/agent/system.md" || die "write the butler system texts failed"
+# src/<S>/.decl: each source folder's own declaration (what can be done to S itself: aos-spec/base/decl), one file
+# written by install/decl-src from the rows `S help` prints, read from lib/ just installed; not kept in the repo.
+python3 -B "$IN/decl-src" "$D" "$D"/src/*/ || die "write src/*/.decl failed"
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
 # Every name in bin/ is aos or starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file

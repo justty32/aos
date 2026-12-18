@@ -1,12 +1,29 @@
 # agentsrc.py: an agent source folder S (aos-spec/agent/source): load_source reads its defaults, and the shared listings.
 # The defaults: S/agent/llm, system, tools/, hooks/. The listings are shared by `S agent ...` (agent-src) and the running
-# agent (hook ls, tools ls [-j], tools get).
+# agent (hook ls, tools ls [-j], tools get). SRC_WORDS: the words S itself takes (its help, its S/.decl).
 import json, os
 
 import aoslib as L
 import aoslater
 from agentext import read_levels
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
+
+
+# ---------- the words of S ----------
+
+# What S takes, level by level: `S help ...` prints these rows (agent-src) and the installer declares them in S/.decl
+# (proto9/install/decl-src; aos-spec/base/decl "Who writes declarations").
+SRC_WORDS = {(): [('agent', 'the defaults of this agent source, read-only; agent ask runs it once')],
+             ('agent',): [('ask [--queue] [--from <abs>] [--image <abs>]... [-t S] [-k] [text...]',
+                           'start it once, give it the message (the words, or stdin), print the answer, end it'),
+                          ('llm', 'the default model command'), ('system', 'the default system text'),
+                          ('tools', 'the default tools: tools ls [-j], tools get <name>'),
+                          ('hook', 'the default hooks: hook ls [-a], hook <event> ls')],
+             ('agent', 'tools'): [('ls [-j]', 'the default tools, one a line'), ('get <name>', 'one default tool')],
+             ('agent', 'hook'): [('ls [-a]', 'each event and how many hooks it has; -a every hook'),
+                                 ('<event> ls', 'the default hooks of one event')]}
+for _rows in SRC_WORDS.values():      # help is a word every level takes: listed as the agent's own levels list it
+    _rows.append(L.HELP_ROW)
 
 
 # ---------- the source folder ----------
