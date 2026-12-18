@@ -51,8 +51,8 @@
 印的那一行，`<X>` 照打的寫：
 
 - 照宣告選了一邊：`call <X>: <exec|req>, by the declaration "<鍵>" in <宣告檔的絕對路徑>`。
-- 照檔案選了一邊：`call <X>: <exec|req>, by <絕對路徑>`：`aos exec` 會跑的那支，或收請求的地方。
-- 兩邊都有：`call <X>: refused, both ways (exec: <…>; req: <…>)`，兩邊各照上面兩行 `by` 後面的寫法。
+- 照檔案選了一邊：`call <X>: <exec|req>, by <絕對路徑>`：`aos exec` 會跑的那支，或收請求的地方；收請求的是 `.in`／`.out` 時寫成 `<…>.in and <…>.out`。
+- 兩邊都有：`call <X>: refused, both ways (exec: <…>; req: <…>)`。照宣告的那一邊寫成 `"<鍵>" in <宣告檔的絕對路徑>`（前面沒有 `the declaration `），照檔案的那一邊寫法同上一行 `by` 後面。
 - 兩邊都沒有，X 是夾：`call <X>: nothing (no declaration answers, it takes no requests now, and there is nothing to run)`。
 - 兩邊都沒有，X 不是夾：`call <X>: exec, default (<X>)`。
 - 宣告寫錯的：跟 `aos call` 一樣在 stderr 印提醒行。

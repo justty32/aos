@@ -20,6 +20,7 @@ X/.aosdecl  X/.aos/decl  X/.decl
 
 - Links in the folder are followed to the end too. Links to nothing, and links to a folder, are ignored.
 - If two declarations declare the same key, that entry counts in neither and the key is undeclared. The reader prints one English line on stderr naming the key and the two files. Other entries of both files are used.
+- If `.decl` is a folder that cannot be listed, none of it is declared. The reader prints one English line on stderr naming the folder and the reason.
 
 ## One declaration
 
@@ -35,6 +36,8 @@ Versions:
 - Only changing the meaning of an existing field, key, or value changes the version.
 
 ## Declaration keys
+
+A key whose first word (cut at the first blank, TAB, or newline) is `exec` or `req`, or that is `.` once blanks at its ends are dropped, must be written exactly: one blank between words, no blank at either end, no TAB, newline, or other control character in a word. Otherwise that entry counts as undeclared, and the reader prints one English line on stderr naming the file and the key.
 
 Some calls cannot be written as one key:
 

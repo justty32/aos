@@ -1,12 +1,14 @@
 # aoshelpobj.py: `aos help X [WORDS...]` -- look at X once, ask both sides (the request "help", the exec metatable run with "help"), print each answer under its header.
 # "aos help" in aos-spec/base/cmd/help, "help" in aos-spec/base/call. Order: the request side first, then the exec side; what is attached under X sorted by name. Runs at
 # most one request and one program, each for at most WAIT seconds; a tool (a folder with tooldef.json) is never run,
-# its tooldef.json is read; a file is never run; nothing is started (no kernel, no start, no wake).
+# its tooldef.json is read; a file is never run; nothing is started (no kernel, no start, no wake). X taking no
+# requests now and having a .decl: the request side's lines come from the declaration (aosdecl), under a header saying so.
 import json
 import os
 import shlex
 
 import aosaspect
+import aosdecl
 import aosmt
 import aosreq
 from aosquick import TIMED_OUT, WAIT, run_quick
@@ -94,6 +96,21 @@ def exec_side(x, words, env):
     return header('exec', x, words), 'run', (a[0], a[1], words[1:])
 
 
+def decl_group(x, words, env, warn):
+    """X takes no requests now: the request side's group from X's declaration ("aos help when X takes no requests"),
+    its header saying so; '' when X declares nothing for the request side at these words."""
+    d = aosdecl.load(x, env)
+    if d is None or aosdecl.find(x, env) is None:      # a tool folder's tooldef.json declares no request
+        return ''
+    for p in d.problems:
+        warn(p)
+    ls = aosdecl.help_lines(d, 'req', list(words))
+    if not ls:
+        return ''
+    head = header('req', x, words)[:-1] + ' (from the declaration %s, not from X: it takes no requests now)\n' % d.where
+    return head + ''.join('%s\t%s\n' % (u, h if h is not None else '(declared without a sentence)') for u, h in ls)
+
+
 def why_line(side, x, rc, text):
     if rc == TIMED_OUT:
         return '%s %s: no answer to help within %g s' % (side, x, WAIT)
@@ -102,13 +119,15 @@ def why_line(side, x, rc, text):
     return '%s %s: help gave exit code %d%s' % (side, x, rc, tail)
 
 
-def main(x, words, env, say):
-    """aos help X [WORDS...] -> exit code. Groups on stdout; aos's own sentences through say (stderr)."""
+def main(x, words, env, say, warn=None):
+    """aos help X [WORDS...] -> exit code. Groups on stdout; aos's own sentences through say (stderr), what a
+    declaration has written wrong through warn."""
     if not os.path.lexists(x):
         say('%s: no such file or folder' % x)
         return WRONG
     groups, wrong, notes = [], [], []
-    if aosreq.find(x) is not None:      # the request side ("Find where requests are accepted")
+    asked = aosreq.find(x) is not None
+    if asked:      # the request side ("Find where requests are accepted")
         rc, text = aosreq.capture(x, ['help'] + list(words), timeout=WAIT)
         if rc == OK:
             groups.append(header('req', x, words) + text)
@@ -116,8 +135,12 @@ def main(x, words, env, say):
             wrong.append(text)
         elif rc in (126, 127):
             notes.append(text.strip().removeprefix('error: '))      # "... is not running (cannot connect: ...)"
+            asked = False
         else:
             notes.append(why_line('aos req', x, rc, text))
+    if not asked and os.path.isdir(x):      # it takes no requests now: its declaration, if any, stands in
+        g = decl_group(x, words, env, warn or (lambda s: say('warning: ' + s)))
+        groups += [g] if g else []
     head, kind, what = exec_side(x, words, env) or (None, None, None)
     if kind == 'run':
         rc, text = run_help(*what, env)
@@ -133,7 +156,7 @@ def main(x, words, env, say):
     elif kind == 'file':
         notes.append(what)
     listing = ''
-    if kind == 'attached' and groups:      # a running X: what is attached is one more group
+    if kind == 'attached' and groups:      # a running X, or its declaration: what is attached is one more group
         groups += [head + what] if what else []
     elif kind == 'attached':      # X itself cannot be called: say what it is, list what is attached, exit 1
         what_is = 'has no exec metatable' if notes else 'takes no requests now and has no exec metatable: not running, or a plain folder'

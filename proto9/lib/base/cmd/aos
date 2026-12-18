@@ -36,10 +36,10 @@ HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also t
     ('exec', 'aos exec X [WORDS...]: run X (a program, a folder with an exec metatable, or the attached X/<word>/.exec)'),
     ('req', 'aos req X [WORDS...]: send one request to X (stdin goes to X)'),
     ('call', 'aos call X [WORDS...]: look at X once; aos exec or aos req when only that side answers, an error (exit 2) when both do'),
-    ('cost', 'aos cost X [WORDS...]: what X declares a call costs, from its .cost; calls nothing'),
-    ('decl', 'aos decl X [WORDS...]: what X declares it takes, from its .decl; calls nothing'),
+    ('cost', 'aos cost X [WORDS...]: what X declares a call costs, from its .cost (none: its .decl); calls nothing'),
+    ('decl', 'aos decl [--check] X [WORDS...]: what X declares it takes, from its .decl, calling nothing; --check: asks the help of X entry by entry and lists what does not match (the request side needs X running)'),
     ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which call X [WORDS...] | aos which --any DIR: say which metatable would run or which side aos call would choose, run nothing'),
-    ('help', 'aos help | aos -h | aos --help: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides)'),
+    ('help', 'aos help | aos -h | aos --help: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides; the request side from its .decl when X takes no requests now)'),
 )
 
 OPWORDS = aoswhich.OPWORDS
@@ -93,7 +93,7 @@ def do_help(args, env):
         return 0
     if check_mtpp(env):
         return 2
-    rc = aoshelpobj.main(args[0], args[1:], env, say)
+    rc = aoshelpobj.main(args[0], args[1:], env, say, warn)
     h = aosaspect.hint('help', args[0], args[1:])      # an aspect folder: one last line, the call with its name
     if h:
         say(h)
@@ -190,7 +190,7 @@ def main(argv):
     if w == 'cost':      # "aos cost" in aos-spec/base/cmd/cost
         if not args:
             return misuse('cost needs X')
-        return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say)
+        return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say, warn)
     if w == 'decl':      # "aos decl" in aos-spec/base/cmd/decl
         return check_mtpp(env) or aosdeclcmd.main(args, env, say, warn)
     if w == 'which':

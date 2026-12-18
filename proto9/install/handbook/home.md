@@ -46,7 +46,7 @@ Spec: `iface/spec/main.md`
 - See the subcommands of `aos` itself:
   `aos help`
 
-Mind: help only says; it starts and changes nothing. `iface/base/cmd/help.md#/aos help starts nothing`
+Mind: help only says; it starts and changes nothing. `iface/base/cmd/help.md#/aos help starts nothing` When X is not running, its request side comes from its declaration, and the header says so.
 Spec: `iface/base/cmd/help.md#/aos help`
 
 ## req
@@ -77,13 +77,15 @@ Spec: `iface/base/cmd/req.md#/aos call`
 - See what X says a request costs, calling nothing:
   `aos cost X req agent say hello`
 
-Mind: it is X's own claim, and X may declare nothing. `iface/base/cmd/cost.md#/aos cost calls nothing`
+Mind: it is X's own claim, and X may declare nothing. `iface/base/cmd/cost.md#/aos cost calls nothing` With no `.cost`, the `"cost"` in X's declaration answers.
 Spec: `iface/base/cmd/cost.md#/aos cost`
 
 ## decl
 
 - See how X declares it can be called, calling nothing:
   `aos decl X agent mail`
+- Check a declaration against X's own help (the request side needs X running):
+  `aos decl --check X`
 
 Mind: it is X's own claim, and X may declare nothing; nothing declared does not mean X takes nothing. `iface/base/cmd/decl.md#/aos decl calls nothing`
 Spec: `iface/base/cmd/decl.md#/aos decl`

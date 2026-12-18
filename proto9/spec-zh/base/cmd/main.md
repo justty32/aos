@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令有哪些子指令、自己印什麼、怎麼照七個基礎操作轉派；其他子指令切出去了：req.md、help.md、cost.md、which.md、shell.md。
+這份是基礎通用規範的支線「aos 指令」：出廠的 `aos` 這支指令有哪些子指令、自己印什麼、怎麼照七個基礎操作轉派；其他子指令切出去了：req.md、help.md、cost.md、decl.md、which.md、shell.md。
 
 # base：aos 指令
 
@@ -27,7 +27,7 @@
 | `aos call X [argv…]` | 不是基礎操作：先看 X，再發請求或跑它，見 [req.md](req.md) 的「aos call」 |
 | `aos help [X [字…]]` | 不是基礎操作：說出 X 能叫什麼，見 [help.md](help.md) 的「aos help」 |
 | `aos cost X [字…]` | 不是基礎操作：印出 X 宣稱一次呼叫要花多少，見 [cost.md](cost.md) 的「aos cost」 |
-| `aos decl X [字…]` | 不是基礎操作：印出 X 宣告它能被怎麼叫，見 [decl.md](decl.md) 的「aos decl」 |
+| `aos decl [--check] X [字…]` | 不是基礎操作：印出 X 宣告它能被怎麼叫，見 [decl.md](decl.md) 的「aos decl」；`--check` 拿去問 X 的 `help`，見「aos decl --check」 |
 | `aos which …` | 只解釋，不執行，見 [which.md](which.md) 的「aos which」 |
 | `aos`（不帶參數） | 特殊模式，見 [shell.md](shell.md) 的「進出特殊模式」 |
 
@@ -44,7 +44,7 @@
 |---|---|
 | 2 | 用法錯或被拒絕 |
 | 125、126、127 | 見「找與跑」「aos exec」、req.md 的「aos req」「aos call」，與 shell.md 的「進出特殊模式」 |
-| 1 | 沒料到的錯；`aos which` 的 0 與 1 見 which.md 的「aos which」；`aos cost` 的 1 見 cost.md 的「aos cost 的返回碼」 |
+| 1 | 沒料到的錯；`aos which` 的 0 與 1 見 which.md 的「aos which」；`aos cost` 的 1 見 cost.md 的「aos cost 的返回碼」；`aos decl` 的 1 見 decl.md 的「aos decl 的返回碼」 |
 | 130 | Ctrl-C |
 | 其餘 | 被跑的程式或請求的返回碼 |
 

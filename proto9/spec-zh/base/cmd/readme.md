@@ -19,7 +19,7 @@
 | 支線 | [req.md](req.md) | 切出來的代發請求：`aos req`；先看再選的 `aos call` |
 | 支線 | [help.md](help.md) | 切出來的說出能叫什麼：`aos help` 看 X 一次，收請求的那邊與被跑的那邊都問，分組印出能叫什麼 |
 | 支線 | [cost.md](cost.md) | 切出來的說出要花多少：`aos cost` 去讀 X 在 `.cost` 裡宣稱的，印出來，不叫 X；細項在檔尾 |
-| 支線 | [decl.md](decl.md) | 切出來的說出宣告：`aos decl` 去讀 X 在 `.decl` 裡宣告的，一條一行印出來，不叫 X；細項在檔尾 |
+| 支線 | [decl.md](decl.md) | 切出來的說出宣告：`aos decl` 去讀 X 在 `.decl` 裡宣告的，一條一行印出來，不叫 X；`aos decl --check` 拿它去問 X 的 `help`；細項在檔尾 |
 | 支線 | [which.md](which.md) | 切出來的只解釋不執行：`aos which` 說出一個操作會跑哪個 metatable、`aos call` 會選哪一邊，什麼都不跑；細項在檔尾 |
 | 支線 | [shell.md](shell.md) | 切出來的特殊模式：只打 `aos` 進的子 zsh |
 

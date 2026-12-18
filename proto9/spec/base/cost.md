@@ -12,7 +12,7 @@ An object may declare costs in `.cost`: running costs, request costs, or anythin
 
 `X/.cost` contains X's own cost declarations.
 
-- Declarations are optional. An object without `.cost` declares nothing.
+- Declarations are optional. An object without `.cost` declares nothing here; an entry of its declaration may carry a cost (see "The fields of one call" in [decl-fields.md](decl-fields.md)).
 - `.cost` is either an executable program, run with the queried words (see "A .cost program"), or any other file, treated as a table (see "The cost table").
 - Find it like a metatable per "File names and lookup", using the name `cost`. It therefore sits where X's `.exec` sits.
 - Only folders have `.cost`. Lookup does not go upward, and declarations are not passed down.

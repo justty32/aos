@@ -23,7 +23,7 @@ Every domain must follow this spec; every other spec builds on its operations.
 | Branch | [decl.md](decl.md) | Declarations: an object may write in `.decl` (file or folder) how it can be called; keys, which entry answers, only a statement, who writes |
 | Branch | [decl-fields.md](decl-fields.md) | Split off from decl.md, the fields: of one call, one argument item, stdin and stdout, composing a call or tool description |
 | Details | [decl-detail.md](decl-detail.md) | Edge cases of decl.md and decl-fields.md: written wrong, not matching reality |
-| Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests on behalf of the user; `aos call`, which looks first and then sends a request or runs; `aos help`, which says what can be called; `aos cost`, which says what a call costs; the special mode entered by typing just `aos`; its details are in the folder too |
+| Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests for the user; `aos call`, which looks first, then sends or runs; `aos help`, what can be called; `aos cost`, what a call costs; `aos decl`, what is declared; the special mode of a bare `aos`; details in the folder too |
 | Subdomain | [iface/](iface/readme.md) | The interface spec, a separate spec |
 | Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
 | Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |

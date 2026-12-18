@@ -1,7 +1,9 @@
-# aosdecl.py: reading X's declaration ("decl" in aos-spec/base): find .decl, read the file or the folder, check, merge, which entry answers; never calls or runs X.
+# aosdecl.py: reading X's declaration ("decl" in aos-spec/base): find .decl, read the file or the folder, check, merge, which entry answers, the lines help would give; never calls or runs X.
 # decl.md (".decl", "File or folder", "One declaration", "The keys of a declaration", "Which entry answers", "Not saying
 # a side"), decl-fields.md (the fields, an argument, stdin and stdout) and decl-detail.md (what is written wrong). Each
 # entry kept carries the file it came from; what is written wrong is one line each in Decl.problems (the caller says them).
+import json
+import math
 import numbers
 import os
 
@@ -29,10 +31,13 @@ def is_cost(v):
     """One cost ("One cost" in aos-spec/base/cost): a number, [low, high] with low not above high, null, a string, or an object of costs."""
     if isinstance(v, bool):
         return False
-    if v is None or isinstance(v, (numbers.Real, str)):
+    if v is None or isinstance(v, str):
         return True
+    if isinstance(v, numbers.Real):
+        return math.isfinite(v)      # JSON has no NaN or Infinity, though Python's reader takes them
     if isinstance(v, list):
-        return len(v) == 2 and all(isinstance(n, numbers.Real) and not isinstance(n, bool) for n in v) and v[0] <= v[1]
+        return (len(v) == 2 and all(isinstance(n, numbers.Real) and not isinstance(n, bool) and math.isfinite(n) for n in v)
+                and v[0] <= v[1])
     return isinstance(v, dict) and all(is_cost(c) for c in v.values())
 
 
@@ -47,20 +52,10 @@ def find(x, env):
 
 # ---- the fields (decl-fields.md; "The fields of a call" in decl-detail.md): a value not as written there -> the entry is not declared ----
 
-def _str(v):
-    return isinstance(v, str)
-
-
-def _bool(v):
-    return isinstance(v, bool)
-
-
-def _strs(v):
-    return isinstance(v, list) and all(isinstance(s, str) for s in v)
-
-
-def _schema(v):
-    return isinstance(v, (dict, bool))
+_str = lambda v: isinstance(v, str)      # noqa: E731 (the checks of a field's value)
+_bool = lambda v: isinstance(v, bool)      # noqa: E731
+_strs = lambda v: isinstance(v, list) and all(isinstance(s, str) for s in v)      # noqa: E731
+_schema = lambda v: isinstance(v, (dict, bool))      # noqa: E731
 
 
 def _fields(v, checks):
@@ -82,7 +77,7 @@ def _args(v):
 
 
 def _exit(v):
-    return isinstance(v, dict) and all(k.isdigit() and isinstance(s, str) for k, s in v.items())
+    return isinstance(v, dict) and all(k.isascii() and k.isdigit() and isinstance(s, str) for k, s in v.items())
 
 
 FIELDS = {'help': _str, 'usage': _str, 'args': _args, 'stdin': lambda v: v is None or _fields(v, STDIN) is None,
@@ -96,8 +91,19 @@ def bad_field(v):
 
 
 def is_key(k):
-    """A key this reader looks at: ".", or exec/req, then the words of the call, one blank between."""
-    return k == '.' or k.split(' ')[0] in SIDES
+    """A key this reader looks at: its first word, cut at any white space, is exec or req, or it is "." give or take
+    white space. Others are not looked at ("The keys of a declaration")."""
+    w = k.split()
+    return bool(w) and (w[0] in SIDES or w == ['.'])
+
+
+def key_fault(k):
+    """What is wrong with a key looked at, or None: "." alone, or words one blank apart, none with white space or a
+    control character in it ("The keys of a declaration" in decl-detail)."""
+    bad = [c for c in k if c != ' ' and (c.isspace() or not c.isprintable())]
+    if bad:
+        return 'it holds %s' % json.dumps(bad[0])
+    return 'a blank at an end' if k != k.strip(' ') else 'two blanks together' if '  ' in k else None
 
 
 # ---- reading ----
@@ -121,6 +127,9 @@ def read_one(f):
     for k, e in calls.items():
         if not is_key(k):
             continue
+        if key_fault(k):
+            probs.append('%s: the key %s is not declared (%s)' % (f, json.dumps(k), key_fault(k)))
+            continue
         b = bad_field(e)
         if b is None:
             out[k] = e
@@ -132,11 +141,8 @@ def read_one(f):
 
 def folder_files(d):
     """The files of a .decl folder that are declarations: names ending in .json, not starting with "."; links followed,
-    a dangling one or one to a folder left out. Sorted by name."""
-    try:
-        names = sorted(os.listdir(d))
-    except OSError:
-        return []
+    a dangling one or one to a folder left out. Sorted by name. A folder that cannot be listed: OSError."""
+    names = sorted(os.listdir(d))
     return [os.path.join(d, n) for n in names
             if n.endswith('.json') and not n.startswith('.') and os.path.exists(os.path.join(d, n))
             and not os.path.isdir(os.path.join(d, n))]
@@ -178,7 +184,11 @@ def load(x, env):
     if p is None:
         return tool_entry(x) if os.path.isdir(x) else None
     d = Decl(p)
-    files = folder_files(p) if os.path.isdir(p) else [p]
+    try:
+        files = folder_files(p) if os.path.isdir(p) else [p]
+    except OSError as e:
+        d.problems.append('%s: the folder cannot be listed (%s); nothing of it is declared' % (p, e.strerror or e))
+        files = []
     seen = {}
     for f in files:
         es, probs = read_one(f)
@@ -195,7 +205,7 @@ def load(x, env):
 
 # ---- which entry answers ("Which entry answers" and its details) ----
 
-def is_name(w):
+def is_name(w):      # a <name> word of a key
     return len(w) > 2 and w[0] == '<' and w[-1] == '>'
 
 
@@ -236,3 +246,49 @@ def starting(d, words):
         if ok:
             out.append(k)
     return sorted(out, key=lambda k: (k != '.', k))
+
+
+# ---- the lines help would give, from the declaration (aos help when X takes no requests; aos decl --check) ----
+
+LEVEL = '(a level; what is under it is declared)'
+
+
+def side_keys(d, side):      # {(the words after the side): key} of side's entries
+    return {tuple(k.split(' ')[1:]): k for k in d.entries if k != '.' and k.split(' ')[0] == side}
+
+
+def under(ks, words):
+    """The words right under the level words (side_keys ks): {word: the key of its own entry, or None}, in key order."""
+    n, out = len(words), {}
+    for kw in sorted(ks):
+        if len(kw) > n and fits(kw[:n], list(words)):
+            if len(kw) == n + 1:
+                out[kw[n]] = ks[kw]
+            else:
+                out.setdefault(kw[n], None)
+    return out
+
+
+def entry_lines(e, word):
+    """An action's lines ("help with words after it" in base/call-help): (usage, sentence or None), its own line first
+    (the usage, else the word), then each argument with a "usage", "stdin" when it is an object, "example"."""
+    out = [(e.get('usage', word), e.get('help'))]
+    out += [(a['usage'], a.get('help')) for a in e.get('args', ()) if 'usage' in a]
+    if isinstance(e.get('stdin'), dict):
+        out.append(('stdin', e['stdin'].get('help')))
+    if 'example' in e:
+        out.append(('example', e['example']))
+    return out
+
+
+def help_lines(d, side, words):
+    """What side's help at words would print, from d: a level, a line for each word right under it (its entry's usage
+    and sentence, or LEVEL); an action, entry_lines. -> [(usage, sentence or None)], [] when nothing is declared there."""
+    ks = side_keys(d, side)
+    got = under(ks, words)
+    if got:
+        return [(d.entries[k][0].get('usage', w), d.entries[k][0].get('help')) if k else (w, LEVEL) for w, k in got.items()]
+    k = answer(d, side, words) if words else None
+    if k is None or len(k.split(' ')) != len(words) + 1:
+        return []
+    return entry_lines(d.entries[k][0], words[-1])

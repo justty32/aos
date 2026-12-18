@@ -61,6 +61,19 @@ open -a	open it and put this terminal on it
 - 這些都在 stdout。`aos` 自己的話照「自己印的字與返回碼」在 stderr。
 - 再問一次沒變的 X，印出來一樣。
 
+### X 不收請求時讀宣告
+
+X 現在不收請求（沒有收請求的地方，或連不上），又有 `.decl` 時，請求那一組改從宣告印。X 收請求時照舊問它，不看宣告；沒有宣告也照舊。`.decl` 與「哪一條宣告來答」見 [decl.md](../decl.md)。
+
+- 標頭行是 `# aos req X [字…] (from the declaration <.decl 的路徑>, not from X: it takes no requests now)`。要叫時去掉括號那一段。
+- 字走到一級：`req` 加這些字後面緊接的每個字一行，照鍵排。那個字自己有一條的，印那一條的 `"usage"`（沒寫就是那個字）與 `"help"`；只是更深的條經過的，那句話寫 `(a level; what is under it is declared)`。
+- 字走到一個動作（有一條剛好是這些字，底下沒有更深的條）：照「help 後面接字」印。先是那一條的那一行，再來 `"args"` 裡有 `"usage"` 的每一項一行；`"stdin"` 是物件的多一行 `stdin`，有 `"example"` 的多一行 `example`。
+- 沒寫 `"help"` 的，那句話寫 `(declared without a sentence)`。
+- 宣告對這些字沒有 `req` 的條：請求那一組不印，其餘照舊。
+- 連不上時，stderr 照舊說一句。宣告寫錯的，跟 `aos decl` 一樣一件一行提醒在 stderr。
+- 只有 `tooldef.json` 的工具夾不算有宣告。
+- 從宣告印出了一組，就不是「aos help 遇到不能叫的」：返回碼 0。
+
 ### aos help 不起任何東西
 
 - 它最多發一個請求、跑一支程式。列 `X/<字>` 時只看那裡有什麼、讀 `tooldef.json`。

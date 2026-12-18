@@ -1,4 +1,4 @@
-This file covers the branch "the aos command" of the base spec: the subcommands of the shipped `aos` command, what it prints itself, and how it dispatches by the seven base operations; the other subcommands are split off: req.md, help.md, cost.md, which.md, shell.md.
+This file covers the branch "the aos command" of the base spec: the subcommands of the shipped `aos` command, what it prints itself, and how it dispatches by the seven base operations; the other subcommands are split off: req.md, help.md, cost.md, decl.md, which.md, shell.md.
 
 # base: the aos command
 
@@ -27,7 +27,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos call X [argv…]` | Not a base operation: looks at X, then sends a request or runs it; see "aos call" in [req.md](req.md) |
 | `aos help [X [words…]]` | Not a base operation: says what can be called on X; see "aos help" in [help.md](help.md) |
 | `aos cost X [words…]` | Not a base operation: prints what X declares a call costs; see "aos cost" in [cost.md](cost.md) |
-| `aos decl X [words…]` | Not a base operation: prints how X declares it can be called; see "aos decl" in [decl.md](decl.md) |
+| `aos decl [--check] X [words…]` | Not a base operation: prints how X declares it can be called; see "aos decl" in [decl.md](decl.md); `--check` asks X's `help`, see "aos decl --check" |
 | `aos which …` | Explains only, runs nothing; see "aos which" in [which.md](which.md) |
 | `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [shell.md](shell.md) |
 
@@ -44,7 +44,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 |---|---|
 | 2 | Usage error or refusal |
 | 125, 126, 127 | See "Find and run", "aos exec", "aos req" and "aos call" in req.md, and "Entering and leaving special mode" in shell.md |
-| 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" in which.md; for exit code 1 of `aos cost`, see "Exit codes of aos cost" in cost.md |
+| 1 | An unexpected error; for exit codes 0 and 1 of `aos which`, see "aos which" in which.md; for exit code 1 of `aos cost`, see "Exit codes of aos cost" in cost.md; for exit code 1 of `aos decl`, see "Exit codes of aos decl" in decl.md |
 | 130 | Ctrl-C |
 | Anything else | The exit code of the program that ran, or of the request |
 

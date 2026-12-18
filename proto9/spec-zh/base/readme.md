@@ -23,7 +23,7 @@ aos 面向的是檔案系統：能用 unix 路徑指到的檔或資料夾就是�
 | 支線 | [decl.md](decl.md) | 宣告：物件可以在 `.decl`（檔或夾）裡寫它能被怎麼叫；一份宣告、鍵、哪一條來答、宣告只是一句話、誰寫 |
 | 支線 | [decl-fields.md](decl-fields.md) | 從 decl.md 切出來的欄位：一個呼叫的欄位、參數的一項、stdin 與 stdout、怎麼組出呼叫與工具描述 |
 | 細項 | [decl-detail.md](decl-detail.md) | decl.md 與 decl-fields.md 幾條的邊角：寫錯時、跟實際對不上時 |
-| 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、先看再選的 `aos call`、說出能叫什麼的 `aos help`、說出要花多少的 `aos cost`、只打 `aos` 進的特殊模式；它的細項也在夾裡 |
+| 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、先看再選的 `aos call`、說出能叫什麼的 `aos help`、說出要花多少的 `aos cost`、說出宣告的 `aos decl`、只打 `aos` 進的特殊模式；細項也在夾裡 |
 | 子領域 | [iface/](iface/readme.md) | 介面通用規範，另一份規範 |
 | 子領域 | [req/](req/readme.md) | 請求規範，另一份規範 |
 | 子領域 | [ext/](ext/readme.md) | 擴充通用規範：跑著的東西每一級帶了哪些領域或擴充，怎麼看、帶上、拿掉 |
