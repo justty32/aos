@@ -12,30 +12,27 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-18 晚（家機）——main（窗口）compact 前
+## 2026-12-18 22:30（家機）——main（窗口）第二次 compact 前
 
 寫的人：家機的 main。回覆繁中，白話、短。他在家（12-19、12-20 也在家）。
 
 ### 授權與額度
-- Claude 這週額度剩約一成，12-19 16:00 重置；原本說 12-19 13:00 後才開工，但他說 compact 完**馬上拆 progress**（他自己決定的，照做，省著用、派 sonnet）。
-- 美國高峰時段不做正事，改做理解／裁決／深聊。
-- push 照每晚 23:00。老規矩：事情盡量交給 agent，窗口負責跟他說話。
+- Claude 這週額度剩約一成，12-19 16:00 重置；重置前只做他點名的小事，省著用、派 sonnet。美國高峰時段不做正事，改做理解／裁決／深聊。
+- **23:00 照例推 main**（compact 時 14 筆沒推）。老規矩：事情交給 agent，窗口跟他說話。
 
-### compact 後第一件：progress.json 拆檔（進度條 `progress-split`）
-- 用 aos 的 `$ref` 指示詞：`wf/progress.json` 留骨架，各類一檔放 `wf/progress/`，骨架用 `{"$ref": …}` 指過去。
-- 類別先照窗口擬的：進行中、等使用者、小事雜物、暫停、遠期、凍結；**進行中和等使用者他嫌多，要再往下拆**（進行中按題目：eca、llm、規範、程式尾巴…；等使用者按要他裁／要他做／要他談）。
-- 要改：`wf/tools/commit_queue*.py` 的 progress_upsert／delete 順著 `$ref` 找條目、新條指定類；`wf/tools/compact_reload.sh` 展開；AGENTS.md 等指路；順便逐條對 git log 清掉做完的。分好先給他看再交。
+### compact 前做完的
+- **progress 拆檔**：`wf/progress.json` 是骨架，`categories` 用 `$ref` 指 `wf/progress/` 十一個分類檔（doing-eca／llm／spec／code、user-decide／do／talk、chores、paused、later、frozen）。commit-request 的 progress op 順著 `$ref`，新鍵要給 `category`；新增類別可以整檔交（窄口：新分類檔＋骨架只多那一類，他選的，8e33a96f8）。拆的那一次用暫存夾的工具副本繞過檢查、並 `release --force` 了 11-23 起卡著的舊占用（archive-links-1123c），都跟他說過。
+- 照他選的清了：aos-public 併入 public-private-repo、刪 experiments-tidy／progress-split／home-ref-1215、after-promote-fixes 與 doc-drift-1212 縮成剩下的。
+- **不同步的事**：llm-proxy-shape 其實程式公司 16:12 已裝，卡在沒對 llm-proxy 跑設定、`llm-setup` 沒進安裝（install 只抄 tool/base、demo）。他問「怎麽會出現這種不同步的狀況？」「乾，這太扯了」。記成進度 `install-sync`（doing-code）：甲 進度能標卡在換版、重裝後逐條改；乙 安裝後檢查 proto9/tool 每套裝了或明寫不裝；丙 窗口報進度前先對 git log（我自己照做）。他同意明天順便**全部 open 進度逐條對 git log 與安裝**清過時的。
+- 他裁的：wca 一定在公司做；idle-agent 是很後面的優化階段；llm-proxy-shape 等明天。p9-talk-later 今晚全裁完，明天結掉。
+- **深聊**（記在 `thinking/2026-12/18/decl-version-1218.md`，10.8 KB 超過 8 KB，等他想完拆成夾；進度 `decl-as-header` 在 user-talk）：誠信不用多談；.h／.a 對不上的 C、C++、Go 處理法；他提 .decl 擔 exec／req／interface，像 .h 的函數／變數／型別／巨集；巨集不要 ifdef、或 directive `$lua`；最底 read／write／exec，req 是疊上去的第一個慣例、慣例本身帶 .decl；規範可大幅精簡納進 .decl；.h／.c／readme 三個分開。他說「先記下來，我等等統一思考」，都沒裁。
 
-### 今晚裁的（都已進 progress、commit 到 489caeb5f）
-- **B 段**（`eca-override`）：走乙，eca 上 `history rm|set|summarize` 直接拒絕噴 error，match 整套拿掉；Esc 當失敗、Interrupt 發 eca_stop、/clear 作廢欠著的。開工前再跟他審一次。接手夾 `thinking/2026-12/18/eca-override-1218/STATUS.md` 末尾有初裁。
-- **eca-kernel**（新條）：eca 不脫離 agent 規範、eca-llm 留；eca-kernel 限一台電腦同時開的 CLI 數與 cpu/mem 總和；細節讓 fable 規劃初版給他看。
-- **插話**：opus 研究可行（`thinking/2026-12/18/eca-interject.md`，stream-json 輸入），要一次 haiku 實測；cost 要跟著改。
-- **規範題**（`p9-talk-later`）：hook 清舊的拿掉；tooldef 規範寫 X tooldef 優先（規範還沒改）；timer 不進擴充；審核 kernel、公司成員模型結掉；擴充＝子領域已結（base/main.md 的 Godot 比喻）；誠信等 C 與 kernel 之後，他補了比喻：`.decl` 像 C 函數宣告，宣稱符合介面像 C++ 繼承 virtual class（後者規範還沒寫法）。
+### 明天（額度重置後）的順序
+1. B 段初裁跟他再審一次（`thinking/2026-12/18/eca-override-1218/STATUS.md` 末尾）。
+2. 修 A/D/C 必改 → astra 審 → 縮小版 B 段。
+3. install-sync 甲乙＋全部 open 進度對一遍（派 sonnet／opus）。
+4. llm-proxy-shape：他在座跑設定（next 寫了步驟）；兩小題（通知要不要新對話、施工定的檔名返回碼）。
+5. 插話 haiku 實測、cost 跟著改；fable 規劃 eca-kernel；tooldef 規範那句改成 X tooldef 優先。
 
-### 家機的樹（今晚掛的）
-- repo-aos 底下：main、argon（agy，重建、模型 `gemini-pro-orchestrator-neon`）、astra（**fsm**，不是 codex；preset review＝ChatGPT astra）、fsm-claude（preset claude-chore＝haiku）。源夾都在 `~/repo/aos-private/`（本機 git，無遠端）。
-- 頂層 kernel 底下 llm kernel `llm-proxy`；LiteLLM 背景跑（`setsid nohup ./start_litellm.sh`，log `~/aos/litellm.log`），Anthropic key 他放的、ChatGPT 登入已轉（到 12-28）。fsm 起時要 `--env AOS_LLM_KERNEL=$HOME/aos/run/kernel/procs/llm-proxy`。
-- 港口已重跑 aos-peer-setup，`.exec` 指安裝那份。
-
-### 之後（額度重置後）
-修 A/D/C 必改 → astra 審 → 縮小版 B 段 → 插話 haiku 實測 → fable 規劃 eca-kernel → tooldef 規範那句。
+### 家機的樹
+repo-aos 底下 main、argon（agy，neon）、astra（fsm，preset review）、fsm-claude（preset claude-chore）；頂層有 llm kernel `llm-proxy`；LiteLLM 背景跑（log `~/aos/litellm.log`）。fsm 起時要 `--env AOS_LLM_KERNEL=$HOME/aos/run/kernel/procs/llm-proxy`。源夾在 `~/repo/aos-private/`。
