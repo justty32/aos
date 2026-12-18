@@ -9,6 +9,7 @@ import subprocess
 import threading
 import time
 
+import aoslib as L
 import ecalib as E
 from agentbase import log, reply
 
@@ -57,17 +58,20 @@ def alive(pid):
 def end_cli(pids, waits=(5.0, 3.0, 2.0)):
     """The CLI in the pane gets SIGHUP from tmux but may take seconds to end (Claude Code does): wait up to waits[0] s,
     then SIGTERM (waits[1] s), then SIGKILL (waits[2] s), so close returns with the CLI (and the aos-mcp it started) gone
-    (ours)."""
+    (ours). A CLI ended with SIGKILL cannot end what it started (its shell commands run in sessions of their own): those
+    get SIGKILL with it."""
     for sig, wait in zip((None, signal.SIGTERM, signal.SIGKILL), waits):
         left = [p for p in pids if alive(p)]
         if not left:
             return
+        below = [x for p in left for x in L.procs_below(p)] if sig == signal.SIGKILL else []
         for p in left:
             if sig is not None:
                 try:
                     os.kill(p, sig)
                 except OSError:
                     pass
+        L.kill_procs(below)
         end = time.time() + wait
         while time.time() < end and any(alive(p) for p in left):
             time.sleep(0.1)
@@ -95,13 +99,16 @@ class ScreenMixin:
     def screen_shut(self, waits=(5.0, 3.0, 2.0)):
         """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
         server is the screen's own), then the CLI in it waited for (end_cli), then the socket file tmux left taken away
-        (drop_socket). (0, '') or (rc, what went wrong)."""
+        (drop_socket). What the CLI had started and left running when it went (a shell command in a session of its own)
+        goes with it. (0, '') or (rc, what went wrong)."""
         rc, pids = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
         pids = [int(x) for x in pids.split() if x.isdigit()] if rc == 0 else []
+        below = [x for p in pids for x in L.procs_below(p)]      # looked up while the CLI is still their parent
         rc, msg = tmux(self.root(), 'kill-server')
         if rc != 0:
             return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
         end_cli(pids, waits)
+        L.kill_procs(below)
         drop_socket(self.root())
         return 0, ''
 

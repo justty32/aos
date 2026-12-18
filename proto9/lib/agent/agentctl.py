@@ -64,7 +64,7 @@ class CtlMixin:
 
     def kill_children(self):
         for p in list(self.children):
-            L.killpg(p)
+            L.killtree(p)      # with what it started in a session of its own
 
     def ctl(self, what, timeout=None, mid=None):
         """X agent ctl pause|resume|cancel|retry ("agent ctl" in aos-spec/agent; no stop: that is the proc's X ctl stop).
