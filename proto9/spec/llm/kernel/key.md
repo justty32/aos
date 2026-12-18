@@ -40,3 +40,7 @@ Agents, tools, and hooks using L as specified cannot access keys. Programs under
 - On systems without file permission bits (Windows), "readable only by its owner" means no other account can read it. How L checks this is up to the implementation.
 - Recommendation: keep key files outside endpoints.
 - A kernel's `exec` passes its env to every proc it starts (see aos-spec/proc/kernel). Keep keys out of the env of the kernel starting L; use a key file.
+
+### Masking keys
+
+- In output that is JSON, also look inside each string and object key as it reads once decoded: an escape such as `\u0031` must not hide a key. If one holds a key, write the JSON again with that string masked. Leave other output as it is.

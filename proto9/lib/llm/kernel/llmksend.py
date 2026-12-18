@@ -31,13 +31,52 @@ def behind_class(text):
     return 'failed', 'other'
 
 
+def mask(s, key):
+    """The key as *** ("Masking keys" in aos-spec/llm/kernel/key): where it stands as it is, and inside any string of a
+    JSON text once decoded, where an escape ("abc\\u003123") hides it from the first. A JSON text with a decoded string
+    (or object key) holding it is written again, those strings masked; non-ASCII as it is, unless a lone surrogate is
+    in it (then every one as \\u....); one with none stays byte for byte as it came."""
+    s = s.replace(key, '***')
+    if '\\' not in s:         # no escape: each string decodes to what stands, already masked
+        return s
+    try:
+        doc = json.loads(s)
+    except (ValueError, RecursionError):
+        return s
+    hit = []
+
+    def walk(x):
+        if isinstance(x, str):
+            if key in x:
+                hit.append(x)
+                return x.replace(key, '***')
+            return x
+        if isinstance(x, list):
+            return [walk(v) for v in x]
+        if isinstance(x, dict):
+            return {walk(a): walk(b) for a, b in x.items()}
+        return x
+    try:
+        doc = walk(doc)
+    except RecursionError:      # too deep to look into: nothing of it goes out
+        return json.dumps('(reply not shown: too deeply nested to mask its key)')
+    if not hit:
+        return s
+    out = json.dumps(doc, ensure_ascii=False)
+    try:
+        out.encode('utf-8')
+    except UnicodeEncodeError:
+        out = json.dumps(doc)
+    return out + s[len(s.rstrip()):]
+
+
 class SendMixin:
     """Sending to the model, the ledger (a mixin of llmkpart.LLMPart)."""
 
     # ----- sending it to the model -----
     def redact(self, s, model):
         k = self.keys.get(model)
-        return s.replace(k, '***') if k else s
+        return mask(s, k) if k else s
 
     def failed(self, name, rc, printed, code=1):
         lines = printed.rstrip('\n').split('\n') if printed.strip() else []

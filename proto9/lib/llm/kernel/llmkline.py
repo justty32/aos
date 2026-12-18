@@ -2,10 +2,12 @@
 # "Queue", "llm queue" in aos-spec/llm/kernel; "Call numbers", "llm queue lines", "drop", "move_to" in its branch queue;
 # "llm limit", "When the llm kernel judges" in its impl (the table itself is llmklimit). A mixin of llmkpart.LLMPart
 # (self.cv, self.table_lk, self.q, self.limits, self.limit, self.root, self.log, self.fail_text; held() and hold_words() are
-# llmkhold's; choose llmkpick's). A queue entry: {n, state waiting|running|done, t, sent, model, models, frm, size, msgs,
-# cancel, why, end}; "done" = its answer is in hand (a drop comes too late then); model: the one chosen, models: the
-# ones the head may choose among (llmkpick.fits). The on_* methods and queue_words are empty here: the notices
-# (llmknote) fill them; each is called once, in one place, outside self.cv, through hook_tell (what it raises is logged).
+# llmkhold's; choose, warn_new and hook_again llmkpick's). A queue entry: {n, state waiting|running|done, t, sent, model,
+# models, hooked, ask, warned, frm, size, msgs, cancel, why, end}; "done" = its answer is in hand (a drop comes too late
+# then); model: the one chosen, models: the ones the head may choose among (llmkpick.fits), hooked: the ones the
+# before_call hooks let through, ask: (preset, flags, stdin read) for them, warned: the warn lines said. The on_*
+# methods and queue_words are empty here: the notices (llmknote) fill them; each is called once, in one place, outside
+# self.cv, through hook_tell (what it raises is logged).
 import re, time
 
 import aoslib as L
@@ -94,6 +96,10 @@ class LineMixin:
             got, read = self.wait_turn1(e, out, pause)
             if read is not None:
                 self.tell_table(read)
+            if got == 'hook':        # a model the before_call hooks have not seen: asked here, out of the cv
+                self.hook_again(e)
+                pause = False
+                continue
             if got is not None:
                 return got
             pause = True
@@ -116,6 +122,8 @@ class LineMixin:
                 read = e.pop('table', None)
                 if go or e['end'] is not None:
                     return ('go' if go else 'end'), read
+                if e.pop('rehook', False):
+                    return 'hook', read
                 if read is not None:
                     return None, read
                 self.cv.wait(0.1)
@@ -139,7 +147,9 @@ class LineMixin:
         unless moved); fewer sending than the limit; the head judged again on the limit table, its model chosen again
         among e["models"] (llmkpick.choose: "A preset with a list of models"; it waits on a row of its own, "who"
         "each", and so do all behind it: first come, first sent). Kept out by a full queue, the head still tells how
-        the table read (the max came from it): a fixed table is heard while the queue stays full."""
+        the table read (the max came from it): a fixed table is heard while the queue stays full. Warn limits newly
+        over are logged (warn_new); a model chosen that the before_call hooks have not seen is not sent nor waited
+        for until they have (e["rehook"]: wait_turn asks them, out of the cv, and the head is judged again)."""
         if self.held() or next((x for x in self.q if x['state'] == 'waiting' and x['end'] is None), None) is not e:
             return False
         most, ok = self.max_running()
@@ -155,6 +165,11 @@ class LineMixin:
             e['end'], e['why'] = (v.rc, self.fail_text(v.line)), 'refused' if v.action == 'refuse' else 'broken'
             if v.action == 'refuse':
                 self.log(f'refused call {e["n"]} at the head of the queue (from {W.clean(e["frm"])}, model {e["model"]}): {v.line}')
+            return False
+        self.warn_new(v, e['model'], e['warned'])
+        if e['model'] not in e['hooked']:
+            e['rehook'] = True
+            return False
         return v.action == 'pass'
 
     # ----- llm queue ("llm queue lines" in aos-spec/llm/kernel/queue) -----

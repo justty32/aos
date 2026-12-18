@@ -108,10 +108,11 @@ def one_value(item, v):
 
 def flag_words(flag, word):
     """A flag and its value -> its words. A value starting with "-" is joined to the flag ("--topic=-ops", "-t-5"), so
-    the program does not take it for a flag of its own."""
+    the program does not take it for a flag of its own: with "=" for any flag longer than one letter ("-name=-5"; "-name-5"
+    would be read as another flag), right after it for one letter ("-t-5")."""
     if not word.startswith("-"):
         return [flag, word]
-    return [flag + "=" + word] if flag.startswith("--") else [flag + word]
+    return [flag + "=" + word] if len(flag) > 2 else [flag + word]
 
 
 def values(item, v):

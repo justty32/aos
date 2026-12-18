@@ -2,8 +2,9 @@
 # "When the llm kernel judges" and "A preset with a list of models" in aos-spec/llm/kernel/impl. A mixin of
 # llmkpart.LLMPart (self.cv, self.limits, self.models, self.log, self.fail_text, self.is_stopping; check_flags is
 # llmkconf's, openai_msgs llmksend's, table_read and tell_table llmkline's, gate prochook's). A call's model is chosen
-# where it is judged, under one hold of self.cv: the verdict that chose it is the one that lets it in or not.
-import json
+# where it is judged, under one hold of self.cv: the verdict that chose it is the one that lets it in or not. A model
+# chosen again at the head that the before_call hooks have not seen goes to them first (hook_again, outside self.cv).
+import json, time
 
 from llmkbase import Bad
 import llmkwords as W
@@ -37,10 +38,11 @@ class PickMixin:
     def choose(self, models, frm, size):
         """(under self.cv) The limit table on the call's models in order -> (Verdict, the model): the first one not
         refused (one it would only wait for is taken, and the call waits); all refused: the first's refusal; a broken
-        table: broken. One model: that one judged, as for any call."""
-        first = None
+        table: broken. One model: that one judged, as for any call. All are judged on one reading of the table at one
+        time (Limits.snapshot): a table swapped between two of them counts for none; each choosing reads it anew."""
+        rows, now, first = self.limits.snapshot(), time.time(), None
         for m in models:
-            v = self.limits.judge(m, frm, size)
+            v = self.limits.judge(m, frm, size, now, rows)
             if v.action != 'refuse':
                 return v, m
             first = first or (v, m)
@@ -60,8 +62,7 @@ class PickMixin:
             with self.cv:       # numbered as it is made, as the head's are (llmkline.tell_table)
                 v, row['model'] = self.choose(models, row['from'], row['size'])
                 read = self.table_read(v)
-            for w in v.warns:
-                self.log(w)
+            self.warn_new(v, row['model'], row.setdefault('warned', set()))
             self.tell_table(read)
             if v.action == 'refuse':      # "Blocked by a limit" in aos-spec/impl/std/limit: one log line each
                 self.log(f'refused a call from {W.clean(row["from"])} (model {row["model"]}): {v.line}')
@@ -74,6 +75,34 @@ class PickMixin:
         if blocked:
             return 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}')
         return None
+
+    def warn_new(self, v, model, seen):
+        """The warn limits v is over, one log line each ("warn" in aos-spec/impl/std/limit), but those said already for
+        this call and model (seen: kept with the call, its (model, limit) pairs): a head judged again and again while
+        it waits says a limit once, and one newly over, or over for a model chosen anew, when it is."""
+        for k, w in v.warns.items():
+            if (model, k) not in seen:
+                seen.add((model, k))
+                self.log(w)
+
+    def hook_again(self, e):
+        """(outside self.cv; e is the head of the queue, its thread's own) The head chose e["model"], which the
+        before_call hooks have not seen (e["hooked"]: the ones they let through): they are asked for it, as at the
+        door ("A preset with a list of models"). Let through: e goes on (judged again, then sent). Blocked: that model
+        leaves e["models"] and the head chooses again among the rest; none left: 5, the block's words."""
+        with self.cv:
+            m = e['model']
+        preset, merged, req = e['ask']
+        blocked = self.gate('before_call', {'llm': self.root, 'from': e['frm'], 'preset': preset, 'model': m,
+                                            'args': merged}, more={'content': req})
+        with self.cv:
+            if blocked is None:
+                e['hooked'].add(m)
+            else:
+                e['models'] = [x for x in e['models'] if x != m]
+                if not e['models'] and e['end'] is None:
+                    e['end'], e['why'] = (5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}')), 'refused'
+            self.cv.notify_all()
 
     @staticmethod
     def answer_text(text, model=None):

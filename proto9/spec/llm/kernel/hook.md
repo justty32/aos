@@ -21,9 +21,10 @@ Store registrations under `L/llm/`; storage is up to the implementation. Keep th
 
 ## before_call
 
-The only event is `before_call`, fired once before an `llm call` enters the queue. Reject invalid calls with 2 immediately, without firing it.
+The only event is `before_call`, fired before an `llm call` enters the queue. Reject invalid calls with 2 immediately, without firing it.
 
 - There is no emit.
+- If L later chooses a model for a waiting call that the hooks have not seen (as the standard llm kernel does for a preset with a list of models, see aos-spec/llm/kernel/impl), fire it again for that model before the call waits for it or is sent.
 - For registration on any other event, return a non-zero exit code. Explain in English on stdout and list existing events.
 
 ## before_call event JSON

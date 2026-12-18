@@ -3,7 +3,8 @@
 # agentextllm) owns X/.sock, X/state, the signals and the process; the part owns only its domain. What it needs of the
 # carrier is a llmkhost.Host. A call goes: the bad-call check (2), admit (llmkpick: stopping 1, the limit table 5 or 1
 # with its model chosen, 2 if that one does not take it, the before_call hooks 5), a number, the queue
-# (llmkline.wait_turn: not while held, at most "limit" at once, the head judged again, its model chosen again), then the
+# (llmkline.wait_turn: not while held, at most "limit" at once, the head judged again, its model chosen again and a new
+# one shown to the before_call hooks), then the
 # model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue, drop, move_to, llm limit, the notices'
 # points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkpick (the model, admit), llmksend (the model's
 # side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
@@ -189,7 +190,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
             fit, why = self.fits(models, merged, req)       # L asks it itself: an image that cannot go is a bad call
-            if len(models) == 1 and why:        # of a list, the one chosen must take it (admit)
+            if not fit:          # none listed takes it: wrong (2) before anything is judged; else the one chosen must (admit)
                 raise Bad(why[models[0]])
             row = {'from': frm, 'preset': preset, 'model': models[0], 'size': size}
             no = self.admit(row, models, merged, raw, req, why)      # row["model"]: the one chosen
@@ -203,6 +204,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             self.n += 1
             e = {'n': self.n, 'state': 'waiting', 't': t0, 'sent': None, 'model': row['model'], 'frm': frm, 'size': size,
                  'models': [m for m in models if m in fit],      # the head may choose again among these (llmkline)
+                 'hooked': {row['model']}, 'ask': (preset, merged, req), 'warned': row.get('warned', set()),
                  'msgs': len(hist) if isinstance(hist, list) else 0, 'cancel': threading.Event(), 'why': None, 'end': None}
             self.q.append(e)
         self.update_state()

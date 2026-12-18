@@ -5,7 +5,7 @@
 # come from the ledger files D/ledger/<UTC date> (llmksend.ledger), each read on from where it was read last.
 import json, os, re, tempfile, threading, time
 
-from llmkbase import num      # a finite number (not NaN, inf, nor an int too big for a float)
+from llmkbase import num, to_num      # a finite number (not NaN, inf, nor an int too big for a float); a word as one
 
 NAME = 'limits.json'
 KIND = {'running': 'held', 'calls': 'used', 'in': 'used', 'out': 'used', 'sec': 'used', 'stdin': 'call'}
@@ -65,10 +65,10 @@ def next_day(now):      # the ISO time a "day" window ends: the next 00:00:00 UT
 class Verdict:
     """One call judged. action: 'pass' | 'wait' | 'refuse' | 'broken'. rc: 0 (pass), None (wait), 5 (refuse),
     1 (broken). line: for refuse and broken, the first stdout line ('' otherwise). hit: (number, row, used, max) of the
-    limit named, or None. warns: the warn limits over, as lines for the log (one each)."""
+    limit named, or None. warns: the warn limits over, {their label: a line for the log} (one each)."""
 
     def __init__(self, action, line='', hit=None, warns=()):
-        self.action, self.line, self.hit, self.warns = action, line, hit, list(warns)
+        self.action, self.line, self.hit, self.warns = action, line, hit, dict(warns)
         self.rc = {'pass': 0, 'wait': None, 'refuse': 5, 'broken': 1}[action]
 
 
@@ -128,16 +128,24 @@ class Limits:
         return (min(ms) if ms else fallback), True
 
     # ----- judging -----
-    def judge(self, model, frm, stdin_size, now=None):
+    def snapshot(self):
+        """-> one reading of the table (table()), or the Broken it raised: one choice among a call's models judges
+        them all on it, so a file swapped between two of them is not half the old one and half the new."""
+        try:
+            return self.table()
+        except Broken as e:
+            return e
+
+    def judge(self, model, frm, stdin_size, now=None, rows=None):
         """One call: model (the one chosen), frm (--from, '-' when not given), stdin_size (bytes). -> Verdict.
         Used readings: what the ledger already holds (this call not in it); held: the calls being sent now plus this
-        one; per call: this call. The first refusing limit over, in file order, is named; else wait; else pass."""
+        one; per call: this call. The first refusing limit over, in file order, is named; else wait; else pass.
+        rows: a snapshot() (None: read now); now: the time (None: now)."""
         now = time.time() if now is None else now
-        try:
-            rows = self.table()
-        except Broken as e:
-            return Verdict('broken', f'limit table broken, nothing passes until it is fixed: {e}')
-        hit, waits, warns = None, [], []
+        rows = self.snapshot() if rows is None else rows
+        if isinstance(rows, Broken):
+            return Verdict('broken', f'limit table broken, nothing passes until it is fixed: {rows}')
+        hit, waits, warns = None, [], {}
         for i, row in enumerate(rows, 1):
             if ('model' in row and row['model'] != model) or row['who'] not in ('all', 'each', frm):
                 continue
@@ -148,7 +156,7 @@ class Limits:
             if used <= row['max']:
                 continue
             if row['then'] == 'warn':
-                warns.append(f'warn: {label(i, row)}: {fmt(used)} > max {fmt(row["max"])} (call from {frm}, model {model})')
+                warns[label(i, row)] = f'warn: {label(i, row)}: {fmt(used)} > max {fmt(row["max"])} (call from {frm}, model {model})'
             elif row['then'] == 'refuse' and hit is None:
                 hit = (i, row, used, row['max'])
             elif row['then'] == 'wait':
@@ -270,15 +278,6 @@ class Limits:
         except Broken as e:
             s += f'(still broken: {e})\n'
         return 0, s
-
-
-def to_num(s):
-    for f in (int, float):
-        try:
-            return f(s) if num(f(s)) else None
-        except ValueError:
-            pass
-    return None
 
 
 def write_atomic(path, text):

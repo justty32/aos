@@ -21,9 +21,10 @@ L llm hook ls [-a]
 
 ## before_call
 
-事件只有一個：`before_call`，一次 `llm call` 進隊伍之前問一次。叫法不對（返回碼 2）的直接回 2，不發。
+事件只有一個：`before_call`，一次 `llm call` 進隊伍之前問它。叫法不對（返回碼 2）的直接回 2，不發。
 
 - 沒有 emit。
+- 等著的呼叫，L 後來挑了 hook 還沒看過的模型時（標準的 llm kernel 對寫一串模型的 preset 就會，見 aos規範/llm/kernel/impl），在等它或送給它之前，為那個模型再發一次。
 - 掛在 `before_call` 以外的事件上：返回碼非 0，stdout 用英文說明並列出現有的事件。
 
 ## before_call 的事件 JSON

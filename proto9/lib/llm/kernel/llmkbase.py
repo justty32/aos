@@ -68,6 +68,16 @@ def num(v):
         return False
 
 
+def to_num(s):
+    """A word as a finite number (limit set's <max>): a whole number or a decimal one; else None."""
+    for f in (int, float):
+        try:
+            return f(s) if num(f(s)) else None
+        except ValueError:
+            pass
+    return None
+
+
 NEG_RE = re.compile(r'^-\d+$')      # a negative number is a word, not a flag (move_to 3 -1)
 
 
