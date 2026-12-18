@@ -1,7 +1,7 @@
 # aosdeclw.py: the writing side of a declaration (aos-spec/base/decl): help rows made into its entries, and a running body's folder X/.decl/ written one aspect a file.
-# A level's help rows [(usage, sentence[, details])] (aoshelp) are the one table: rows_to_calls makes them the entries of
-# the minimal form (a help row: "help", "usage", "args" of "usage" + "help"; details named stdin, example become those
-# fields), keyed "<side> <words>" up to the action word, a name someone else gives written as it is in the usage
+# A level's help rows [(usage, sentence[, details[, fields]])] (aoshelp) are the one table: rows_to_calls makes them the
+# entries of the minimal form (a help row: "help", "usage", "args" of "usage" + "help"; details named stdin, example
+# become those fields; fields, a dict help never prints, e.g. {"needs": ["tty"]}, merged in last), keyed "<side> <words>" up to the action word, a name someone else gives written as it is in the usage
 # (<event>). envelope wraps them, by_aspect splits one body's entries into its files (x.json: X's own top-level words).
 # Writing ("do, then write"): write_all on start clears the folder's *.json and writes one file an aspect; write_one
 # (beside, then renamed), drop; a X/.decl that is a file or a link is someone's own: place says so and nothing is
@@ -46,6 +46,13 @@ def entry(row):
     if args:
         e['args'] = args
     e.update(more)
+    return extra(e, row)
+
+
+def extra(e, row):
+    """e with the row's fields merged in (a 4th element, a dict of more declaration fields help does not print)."""
+    if len(row) > 3 and isinstance(row[3], dict):
+        e.update(row[3])
     return e
 
 
@@ -55,7 +62,7 @@ def level_entry(row, word):
     e = {'help': norm(row[1])}
     if norm(row[0]) != word:
         e['usage'] = norm(row[0])
-    return e
+    return extra(e, row)
 
 
 def rows_to_calls(side, level, rows, levels=None, keep=None, fix=None, out=None):

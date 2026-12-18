@@ -31,6 +31,7 @@ Explains only, runs nothing: it runs no metatable and sends no request.
 
 - Returns 0 if `aos call` would send a request or run something, 1 if it would not: both sides answer, neither does, or X is not a folder and has nothing to run.
 - `-a` does not take `call`: a usage error.
+- X is the first word after `call`; like `aos call`, `aos exec`, and `aos req`, it takes no flags: a word starting with `-`, and `--` too, is X.
 
 ## Details
 

@@ -6,6 +6,7 @@
 import json
 import shlex
 
+import aoscall
 import aosdecl
 import aosreq
 from aoshelpobj import exec_side, run_help
@@ -105,6 +106,8 @@ def check_entry(k, e, ks, asker):
     its detail lines in the action's help. No findings when it all matches; not checked, one "skipped"."""
     side, *w = k.split(' ')
     why = why_skipped(k, e)
+    if why is None and side == 'exec' and aoscall.exec_side(asker.x, w, asker.env) is None:
+        return True, [('mismatch', k, 'declared, but there is nothing to run for it (aos exec %s)' % shlex.join([asker.x] + w))]
     if why is None:
         st, why = asker.ask(side, w[:-1])
         if st == 'bad':

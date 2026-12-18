@@ -65,7 +65,7 @@ summary	8 entries, 8 checked, 0 skipped	1 mismatch, 1 not declared
 - Which entries: the ones printed without `--check`.
 - A `req` entry: ask the `help` of the level above it (`aos req X help <the words before>`), find the line whose first column starts with the key's last word, and compare `"usage"` and `"help"`, each only when written.
 - An action with details (`"args"` items with a `"usage"`, `"stdin"` an object, `"example"`): also ask about the action per "help followed by words"; each must have a following line whose first column is its `"usage"` (`stdin`, `example`) and whose sentence is its `"help"` (the `"help"` of `"stdin"`, the `"example"` itself).
-- An `exec` entry: ask the side that would be run per "What aos help asks" (X's own exec metatable, or the attached program), compared the same way.
+- An `exec` entry: ask the side that would be run per "What aos help asks" (X's own exec metatable, or the attached program), compared the same way. When nothing would run for it per "aos exec" (no exec metatable, no attached program), it is a mismatch.
 - Not compared, listed as skipped: `.`; a key that is only `exec` or `req`; a key with a `<name>`; an entry with neither `"usage"` nor `"help"`; a level to ask that is a tool, or attached programs that `aos help` lists itself.
 - The other direction: on each entry's level and the levels above it (with words, up to the level of those words), a word its `help` lists that no entry covers (an entry of that word, or one under it) is listed as not declared. This is information: not declaring is allowed. The word `help` does not count.
 - One finding a line: the kind (`mismatch`, `not declared`, `skipped`), a TAB, the key, a TAB, one English sentence. The last line is `summary`.

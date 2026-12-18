@@ -112,5 +112,5 @@ Write after doing: a declaration says what X really accepts now, and is written 
 - After carrying a domain and recording it, write its file; after removing it and dropping the record, delete its file. When the words a domain accepts change, rewrite that one file. Other files are not touched.
 - When stopped, keep them. What it accepts can still be read; since it is not running, its `req` entries cannot be called.
 - Write a file beside, then rename it into place; readers never see half a file.
-- Failing to write does not stop X from starting: say one line, and that domain is simply undeclared.
+- Failing to write does not stop X from starting: say one line; what readers then read: see details.
 - Rewriting touches only X's own `.decl`, not those of objects under X.

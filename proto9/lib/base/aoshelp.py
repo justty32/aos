@@ -3,8 +3,11 @@
 # "help <word>..." walks down from this level: a word that is a level asks that level's help, an action is explained
 # (its line, then a line for each flag or argument it has). "<action> help" alone explains the action too; to give the
 # word "help" itself to an action, put it on stdin or after -- (as "webchat send help"). A level writes its words once,
-# as rows [(usage, sentence[, details])], details being rows of the same kind, and uses these functions with them, so
-# its help and its refusal never disagree. Exit codes: "Common exit codes" there.
+# as rows [(usage, sentence[, details[, fields]])], details being rows of the same kind, and uses these functions with
+# them, so its help and its refusal never disagree. fields: an optional dict of more declaration fields for that call
+# (aos-spec/base/decl-fields, e.g. {'needs': ['tty']}); help never prints it, aosdeclw.entry merges it into the entry,
+# so the one table also carries what help cannot say (give details as () when there are none). Exit codes: "Common
+# exit codes" there.
 from aosargs import UsageError
 
 HELP = 'help'

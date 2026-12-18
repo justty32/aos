@@ -54,9 +54,9 @@ Some calls cannot be written as one key:
 
 - Declared but not accepted in fact: the call made by the declaration gets the exit code X returns, usually 2.
 - Accepted but not declared: it can still be called. A caller choosing a side uses its own means.
-- Declarations left by an object that was forcibly stopped are from the last time. On restart the whole folder is rewritten, so they are at most one round old.
+- Declarations left by an object that was forcibly stopped are from the last time. On restart the whole folder is rewritten, so, if the writing succeeds, they are at most one round old.
 - X is stopped: its declarations stay, and its `req` entries cannot be called. A reader who needs to know whether it runs checks for itself.
-- Who can write in `.decl` follows the system's permissions. Files others put there do not make X accept more, but can mislead readers, only about which side to choose and how to compose the words. A declaration does not point to anything: what runs is still X's exec metatable, and requests still go to where X accepts them. When X restarts and rewrites the folder, files others put there are cleared too.
+- Who can write in `.decl` follows the system's permissions. Files others put there do not make X accept more, but can mislead readers, only about which side to choose and how to compose the words. A declaration does not point to anything: what runs is still X's exec metatable, and requests still go to where X accepts them. When X restarts and rewrites the folder, declaration files others put there are cleared too; for files that cannot be cleared, and a `.decl` that is not X's own folder, see "How a running object writes".
 
 ## Who writes declarations
 
@@ -75,6 +75,9 @@ When a tool folder is read as a declaration with a single `exec` entry, `tooldef
 
 - The file written beside has a name starting with `.`, so readers ignore it (see "File or folder").
 - While the whole folder is rewritten, between clearing the old files and finishing the new ones, readers see the missing ones as absent: those domains are undeclared at that moment.
+- Rewriting the whole folder clears only the declaration files (names ending in `.json`) and files left beside by a write cut short. Files starting with `.`, subfolders, and other files stay; readers do not look at them anyway.
+- A `.decl` that is a file or a link is not X's own. X leaves it alone, writes nothing, and says one line; readers still read what is there as X's declaration.
+- A `.decl` folder X cannot write to or clear: a domain whose file cannot be written gets no new file, old files that cannot be cleared stay, and readers still read the old ones. A stale declaration is X's own risk (see "A declaration is only a statement").
 
 ## The fields of one call
 
