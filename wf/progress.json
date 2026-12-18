@@ -531,11 +531,11 @@
       "since": "2026-12-18"
     },
     "user-to-win": {
-      "title": "user 與執事這條線可能搬到 Windows",
+      "title": "user 與執事這條線可能搬到 Windows；先要 Windows 能跑 agent（總管、wca）",
       "status": "等使用者",
       "flow": "",
-      "what": "他 12-18 說「搞不好以後user和執事這條線，會被我移動到windows這邊」。要先有：Windows 跑得起 eca（執事是 Claude Code eca）；win-mail pump 夠穩（寄給他的信都走它）；翻譯員、attention、me 一起搬或分開；搬時要一個切換點，兩邊的 user 不能同時在。Windows 的根他每天開關，關著時信在 WSL 排隊。",
-      "next": "他說要搬時，先盤 Windows 上 eca 缺什麼，擬切換步驟給他裁。",
+      "what": "他 12-18 說「搞不好以後user和執事這條線，會被我移動到windows這邊」。同日下午又想在 Windows kernel 底下掛一隻總管，接 WSL 這邊的指令，由它在 Windows 起 wca；問到 Windows kernel（C:\\code\\aos\\home，aos-boot 起得來）只有 kernel、還不能跑 agent，他說「好吧，那只能等下週了。wca也等下周吧」。要先有：Windows 跑得起 agent（fsm 與 eca）；win-mail pump 夠穩；翻譯員、attention、me 一起搬或分開；搬時要一個切換點。wca（webchats-maigpt/test）同日補了 new_mail hook、模型 GPT-6.1 Sol，但分頁在 0.3.10 重貼後仍不 poll，沒查完；第七審 #238 沒審。",
+      "next": "下週在公司：派 comp-wsl 盤 Windows 跑 agent 缺什麼、要多久，擬步驟給他裁；同時查 wca 分頁不 poll（W 重起帶 --log）。",
       "see": [
         "[win-root-1217](../thinking/2026-12/17/win-root-1217/README.md)",
         "[user-butler-1217](../thinking/2026-12/17/user-butler-1217/README.md)"
