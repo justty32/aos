@@ -101,7 +101,7 @@ X 是夾，收請求的地方都沒有，`aos exec` 也沒有東西可跑：返�
 aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
 ```
 
-兩邊都有（見上面的「aos call」）：返回碼 2，什麼都不送、不跑，那一行說兩邊各憑什麼。
+兩邊都有（見本檔的規則「aos call」）：返回碼 2，什麼都不送、不跑，那一行說兩邊各憑什麼。
 
 ```
 aos: <X> answers both ways (exec: <檔>; req: <地方>); nothing done, aos call does not choose: type aos exec <X> <字…> or aos req <X> <字…>

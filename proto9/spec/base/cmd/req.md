@@ -101,7 +101,7 @@ X is a folder with no place that accepts requests and nothing `aos exec` would r
 aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
 ```
 
-Both sides exist (see "aos call" above): exit code 2, nothing sent or run; the line names what each side rests on.
+Both sides exist (see the rule "aos call" in this file): exit code 2, nothing sent or run; the line names what each side rests on.
 
 ```
 aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call does not choose: type aos exec <X> <words…> or aos req <X> <words…>
