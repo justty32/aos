@@ -1,7 +1,7 @@
 """aos_blueprint_read: reads a running tree back into the text of a blueprint that builds the same shape.
 
 What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names) and the instance's meta.json of each level
-(ext-added, ext-deleted; only the levels carried now, down to X/eca/claude). Targets inside the install are written as '$AOS_HOME/...'. It does not read what changed
+(ext-added, ext-deleted; only the levels carried now, down to X/eca/claude, also when claude is carried by default). Targets inside the install are written as '$AOS_HOME/...'. It does not read what changed
 after start (llm line, tools, goals, timers), env values (only names: the shell gives them at build), or procs added
 with 'kernel add'. A level it cannot read (a stopped kernel) becomes a comment in the text. Reads only; sends only
 'kernel ls -j'.
@@ -12,6 +12,9 @@ from aos_blueprint import LEVEL_RE, ROOT_LEVEL, unexpand
 from aos_blueprint_run import kernel_ls, read_meta
 
 INDENT = '    '
+# levels a parent may carry without listing them in "ext" ("Claude Code ecas carry claude by default" in
+# aos-spec/agent/eca/claude/main): read when their meta.json is there and the parent has not taken them off
+BY_DEFAULT = {'eca': ('claude',)}
 
 
 def read(root, home):
@@ -74,15 +77,16 @@ def _ext(x):
     for level, meta in _levels(x):
         if meta.get('ext-added'):
             add[level] = [n for n in meta['ext-added'] if n in meta.get('ext', [])]
-        if meta.get('ext-deleted'):     # only what the source gave: one added and then removed again is nothing
-            rm[level] = [n for n in meta['ext-deleted'] if n in meta.get('ext-original', []) and n not in meta.get('ext', [])]
+        if meta.get('ext-deleted'):     # every name off now: one carried by default is in no other key; an rm of
+            rm[level] = [n for n in meta['ext-deleted'] if n not in meta.get('ext', [])]   # one not carried does nothing
     return {k: v for k, v in add.items() if v}, {k: v for k, v in rm.items() if v}
 
 
 def _levels(x):
     """-> [(level, its meta.json)] of X's own level and every level under it that is there now: a name its parent's
-    "ext" lists now and that keeps a meta.json of its own. A level taken away (eca after 'ext rm eca') leaves its
-    meta.json on disk; it is not read, or the blueprint would send ext calls to a level that is not there."""
+    "ext" lists now (or carries by default, BY_DEFAULT, and has not in its "ext-deleted") and that keeps a meta.json
+    of its own. A level taken away (eca after 'ext rm eca') leaves its meta.json on disk; it is not read, or the
+    blueprint would send ext calls to a level that is not there."""
     out, todo = [], [ROOT_LEVEL]
     while todo:
         level = todo.pop(0)
@@ -91,5 +95,7 @@ def _levels(x):
             continue
         out.append((level, meta))
         ext = meta.get('ext') if isinstance(meta.get('ext'), list) else []
+        gone = meta.get('ext-deleted') if isinstance(meta.get('ext-deleted'), list) else []
+        ext = ext + [n for n in BY_DEFAULT.get(level, ()) if n not in ext and n not in gone]
         todo += [n if level == ROOT_LEVEL else f'{level}/{n}' for n in ext if isinstance(n, str) and LEVEL_RE.match(n)]
     return out

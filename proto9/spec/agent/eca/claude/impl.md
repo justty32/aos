@@ -6,6 +6,12 @@ This file records how the standard claude adapter uses Claude Code flags, settin
 
 Nothing here is required by the spec. This file describes how the standard adapter (eca-llm) implements the rules in Claude Code. Other adapters or CLI versions may differ.
 
+## Claude Code ecas carry claude by default
+
+- An eca on Claude Code: its llm line, with its `$AOS_…` words replaced (as set when they cannot be replaced now), is `eca-llm claude`.
+- Taken off: `"claude"` is in `"ext-deleted"` of `X/eca/meta.json`.
+- The agent works this out when it calls eca-llm and tells it with flags of eca-llm's own that the agent puts after the CLI's name: `--claude-carried` (it carries claude) and `--cli-compact` (this call runs `/compact`; only from `X agent compact`). eca-llm reads no list to decide; without the flags it is a plain eca. Only the agent gives them: ones written into the llm line by hand are dropped, and eca-llm run without `AOS_AGENT_SELF` ignores them. They are not in eca-llm's usage line, like `--a2a-unlisted`.
+
 ## The user's own settings are left alone
 
 - Use the config folder named by `CLAUDE_CONFIG_DIR` in env, or `~/.claude` if unset. It also holds login data, which the adapter neither reads nor copies.
@@ -43,9 +49,8 @@ Map Claude Code hooks as follows: `SessionStart` to `eca_session`, `Stop` and `S
 
 - Start the CLI once off screen in the same conversation and pass `/compact <instructions>`.
 - Get the summary from its `PostCompact` hook.
-- An eca on Claude Code: its llm line is `eca-llm claude`.
 - Taken off: `"compact"` is in `"ext-deleted"` of `X/eca/claude/meta.json`. An `"ext"` there that lists it counts as on.
-- On an eca not carrying claude, the settings file of the start that compacts holds only the `PostCompact` hook. Its rounds get no settings file.
+- Whether the CLI compacts is told to eca-llm with `--cli-compact` (see "Claude Code ecas carry claude by default" above).
 
 ## The conversation's content is on the CLI's side
 

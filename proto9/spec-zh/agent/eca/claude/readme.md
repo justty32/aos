@@ -18,7 +18,7 @@ eca 把 CLI 當模型用，agent 的規則照舊。Claude Code 自己也會記�
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | 當擴充（誰能帶、帶上與拿掉、這一級的項目、東西在哪、停與再起）、誰管什麼、職責一覽 |
+| 主線 | [main.md](main.md) | 當擴充（誰能帶、跑 Claude Code 的預設帶、帶上與拿掉、這一級的項目、東西在哪、停與再起）、誰管什麼、職責一覽 |
 | 支線 | [memory.md](memory.md) | 記憶：專案的指示不管、system 接在後面、預設關掉自動記憶、`memory` 項目 |
 | 支線 | [skills.md](skills.md) | skill：工具照舊經 aos-mcp、skill 由原始碼帶、做成工具還是 skill、怎麼叫 |
 | 支線 | [hook.md](hook.md) | hook：CLI 自己的工具用 CLI 的 hook 擋、沒有人能批准的那一步、CLI 的三件事轉成 aos 事件 |

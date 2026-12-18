@@ -36,5 +36,5 @@ eca 被停（見 aos規範/agent 的「被停時還在等的」那幾種：`ctl 
 
 eca 那一級照 aos規範/base/ext 接上 ext：`X eca ext ls`、`X eca ext add <名字>`、`X eca ext rm <名字>` 看、當場帶上、當場拿掉 eca 自己的擴充。帶上、拿掉時連帶做什麼，由那個擴充的規範寫。
 
-- 一開始帶哪些，寫在 eca 那一級自己的 meta：預設 `S/eca/meta.json`（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」）；列了的才帶，沒列的不帶。agent 的擴充寫在 agent 那一級的（見 aos規範/agent 的「原始碼帶哪些擴充」）。
+- 一開始帶哪些，寫在 eca 那一級自己的 meta：預設 `S/eca/meta.json`（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」）；列了的才帶，沒列的不帶；例外是跑 Claude Code 的 eca 的 claude（見 aos規範/agent/eca/claude 的「跑 Claude Code 的 eca 預設帶 claude」）。agent 的擴充寫在 agent 那一級的（見 aos規範/agent 的「原始碼帶哪些擴充」）。
 - 要它起來就帶 eca，寫進最上層清單；是不是 eca 照它自己的宣告（見「哪一隻是 eca」）。

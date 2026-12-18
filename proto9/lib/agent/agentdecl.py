@@ -5,7 +5,7 @@
 # extdom; kernel: kerncalls; attention: attention_plug; llm: llmkdom.LEVELS; one whose rows are not known here: only
 # its own entry); eca's "exec eca open" from eca-attach's rows (ecalib.ATTACH_ROWS). Not listed now (HIDDEN, an
 # extension not carried): not declared. decl_write_all, once X's .sock is open, writes the folder anew and from then on every X ext / X <sub> ext
-# call (add, rm at any level) and agent llm set (eca claude follows the llm) writes what changed: N.json written or dropped, agent.json written again when an agent
+# call (add, rm at any level) and agent llm set (eca claude follows the llm: agentclaude.claude_on) writes what changed: N.json written or dropped, agent.json written again when an agent
 # extension changes its words. A stop leaves the files. Failing to write never stops the agent: one log line.
 import threading
 

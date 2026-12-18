@@ -14,19 +14,29 @@ Starting the CLI: each time the CLI adapter runs the CLI, either to answer a rou
 
 An eca can carry claude at the eca level (`X eca ext`); there is no other precondition. Carrying it declares that its CLI is Claude Code; nobody checks this. If it is not, the features in this spec may not work, and the agent bears that risk (as in eca's "Which agent is an eca").
 
-An eca on Claude Code: an eca whose llm is the CLI adapter run with Claude Code. Nobody checks that the program really is Claude Code.
+An eca on Claude Code: an eca whose llm, as run now (its `$AOS_…` words replaced), is the CLI adapter run with Claude Code. Nobody checks that the program really is Claude Code.
 
-An eca without claude follows eca, not these rules, even if its CLI is Claude Code. The one exception is compacting: an eca on Claude Code carries the `compact` item whether or not it carries claude (see "compact is on by default" in compact.md).
+An eca without claude follows eca, not these rules, even if its CLI is Claude Code; compacting too.
+
+### Claude Code ecas carry claude by default
+
+An eca on Claude Code carries claude without listing it in `"ext"`, unless claude was taken off. `X eca ext ls` lists it. Other ecas carry claude only when it is listed.
+
+This is the exception to "Only what is listed is carried" (see "What to write in the source folder" in aos-spec/base/ext). The instance's `"ext"` does not record a claude carried by default: an object can have a domain without a record of it (see "The list is a record" in aos-spec/base/ext).
+
+- Taken off: `X eca ext rm claude`. It is recorded as taken off (`"ext-deleted"` in the eca level's list, aos-spec/base/ext) and stays off across restarts and llm changes.
+- `X eca ext add claude` carries it again; from then on it is listed. On an eca carrying it by default and never taking it off, it changes nothing and records nothing (it says claude is carried already).
+- Whether it carries claude is worked out when the agent calls its llm, at the call's start: a round off screen, the screen's opening, `X agent compact`. A hook changing a list during that call takes effect at the next one.
 
 ### Adding and removing claude
 
-- To carry it from the start, list `claude` in `"ext"` in the source folder's eca-level meta (by default `S/eca/meta.json`).
+- To carry it from the start, list `claude` in `"ext"` in the source folder's eca-level meta (by default `S/eca/meta.json`). An eca on Claude Code needs no listing (see "Claude Code ecas carry claude by default").
 - While running, `X eca ext add claude` and `X eca ext rm claude` add and remove it immediately, taking effect at the next CLI start. Do not reopen an open screen; its CLI keeps the settings it started with.
 - On removal, keep `X/eca/claude/`; adding claude again carries on with it.
 
 ### Items at the claude level
 
-The claude level uses ext per aos-spec/base/ext: `X eca claude ext ls`, `X eca claude ext add <name>`, `X eca claude ext rm <name>`. The claude-level meta (by default `S/eca/claude/meta.json`) lists what it carries from the start; only listed items are carried, except `compact`, which an eca on Claude Code carries unless it was taken off (see "compact is on by default" in compact.md).
+The claude level uses ext per aos-spec/base/ext: `X eca claude ext ls`, `X eca claude ext add <name>`, `X eca claude ext rm <name>`. The claude-level meta (by default `S/eca/claude/meta.json`) lists what it carries from the start; only listed items are carried, except `compact`, which is carried unless it was taken off (see "compact is on by default" in compact.md).
 
 There are two items: `memory` (see the branch [memory.md](memory.md)) and `compact` (see the branch [compact.md](compact.md)). Adding or removing one takes effect at the next CLI start.
 

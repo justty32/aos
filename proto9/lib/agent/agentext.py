@@ -6,11 +6,13 @@
 # eca" in aos-spec/agent/eca/as-eca, "Which agent is a wca" in aos-spec/agent/wca/as-wca). While running anything at X's
 # level may be added or removed except agent itself ("What X's level can add and remove" in aos-spec/agent).
 # ExtMixin (a mixin of agent.Agent): has_ext, the calls, X/ext/.sock, the switches of eca and wca (their folder and
-# register), llm-self, eca-a2a; the kernel part itself is in agentextkern.py.
+# register), llm-self, eca-a2a; claude's default (claude_on) and the llm line as called (llm_run_argv) are
+# agentclaude.py's (ClaudeLineMixin), the kernel part agentextkern.py's.
 import os
 
 import aoslater
 import ecalib
+from agentclaude import ClaudeLineMixin
 from agentbase import log
 from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ext, read_meta, unknown, write_meta
 
@@ -20,7 +22,6 @@ DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp', 'image
 DECLARED = ('eca', 'wca')        # subdomains that are there only while X's list names them (their own declaration)
 PLUGS = ('attention', 'llm')     # X-level domains a plug brings whole: its <name>_take_on, _take_off, _open, _serve
 TOP = ('kernel',) + DECLARED + PLUGS     # what X ext can add and remove; agent is there anyway and cannot be removed
-UNLISTED = '--a2a-unlisted'      # eca-llm's own flag (ours): eca-a2a is not carried at the eca level
 CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
 
 
@@ -35,7 +36,7 @@ def read_levels(S):
     return out, ws
 
 
-class ExtMixin:
+class ExtMixin(ClaudeLineMixin):
     """The switch of each extension: a mixin of agent.Agent. self.extl: {level: what it carries} ("X": kernel, eca,
     wca as taken on; each subdomain in DOMS: its extensions); filled by load_source, taken on and registered by
     ext_load."""
@@ -78,7 +79,9 @@ class ExtMixin:
         top.why_fixed['agent'] = 'it is this agent itself'
         self.extd = {'X': top}
         for n, known in DOMS.items():
-            self.extd[n] = ExtList(n, known, lst(n), self.cv, can_add, self.save, meta=m.get(n))
+            self.extd[n] = ExtList(n, known, lst(n), self.cv, can_add, self.save, meta=m.get(n),
+                                   defaults=self.claude_default if n == 'eca' else None,
+                                   reg=meta_path(self.proc, n) if self.proc else '')
         ag = self.extd['agent']
         ag.on_rm_locked['goal'] = self.goal_take_off       # under the lock: no goal set between clearing it and the rm
         ag.on_rm_locked['image'] = self.image_take_off     # under the lock: no picture comes in between clearing and the rm
@@ -96,7 +99,7 @@ class ExtMixin:
             lv = self.extd[name]
             if lv.meta and lv.meta[0]:
                 with self.cv:
-                    enlist(lv.meta[1], lv.names())
+                    enlist(lv.meta[1], lv.kept())      # a default (claude) is not written in "ext"
                     write_meta(*lv.meta)
         if name == 'wca':
             self.wca_warn_compact()     # the one-line warning a wca without compact gives ("Which wca extensions it carries")
@@ -240,15 +243,6 @@ class ExtMixin:
         """eca-a2a is an extension of the eca level: carried only by a declared eca that lists it."""
         with self.cv:
             return self.ext_here('eca') and 'eca-a2a' in self.extl.get('eca', ())
-
-    def llm_argv(self):
-        """The llm argv as called: eca-llm on an agent that does not carry eca-a2a gets --a2a-unlisted after the CLI's
-        name (agent llm still prints it as set)."""
-        with self.cv:
-            llm = list(self.llm)
-        if not self.a2a_on() and ecalib.split_llm(llm) is not None:
-            llm.insert(2, UNLISTED)
-        return llm
 
     def llm_run(self, llm):
         """"Words with $" in aos-spec/base/req: the llm line as run now, its $AOS_... words replaced from our own env ->

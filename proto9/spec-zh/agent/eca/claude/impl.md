@@ -6,6 +6,12 @@
 
 這個檔裡的規範都不要求：它寫標準的轉接（eca-llm）怎麼讓 Claude Code 做到各條要的。別的轉接、別版的 CLI 可以用別的做法。
 
+## 跑 Claude Code 的 eca 預設帶 claude
+
+- 跑 Claude Code 的 eca：llm 那一行把 `$AOS_…` 字換掉以後（這時換不掉就照寫的那一行）是 `eca-llm claude`。
+- 拿掉了：`X/eca/meta.json` 的 `"ext-deleted"` 有 `"claude"`。
+- 這件事由 agent 在叫 eca-llm 時算好，用 eca-llm 自己的旗標放在 CLI 名字後面告訴它：`--claude-carried`（帶著 claude）、`--cli-compact`（這一通跑 `/compact`；只有 `X agent compact` 會給）。eca-llm 不讀清單來判斷，沒給旗標就是一般的 eca。只有 agent 給：llm 那一行手寫的會拿掉，沒有 `AOS_AGENT_SELF` 跑的 eca-llm 也不理它們。這兩個跟 `--a2a-unlisted` 一樣不寫在 eca-llm 的用法那一行。
+
 ## 不動使用者自己的設定
 
 - 使用者的設定夾：env `CLAUDE_CONFIG_DIR` 指的那個，沒設是 `~/.claude`。登入資料也在裡面，轉接不讀、不抄。
@@ -43,9 +49,8 @@
 
 - 叫 CLI 壓的做法：畫面外起一次 CLI、接同一個對話，交 `/compact <指示>`。
 - 摘要從 CLI 的 `PostCompact` hook 拿。
-- 跑 Claude Code 的 eca：llm 那一行是 `eca-llm claude`。
 - 拿掉了：`X/eca/claude/meta.json` 的 `"ext-deleted"` 有 `"compact"`。那裡的 `"ext"` 列了它的，算帶著。
-- 沒帶 claude 的 eca，壓的那一次起 CLI 的設定檔只有 `PostCompact` 這個 hook；一般的一輪不給設定檔。
+- CLI 壓不壓，用 `--cli-compact` 告訴 eca-llm（見上面「跑 Claude Code 的 eca 預設帶 claude」）。
 
 ## 對話的內容在 CLI 那邊
 

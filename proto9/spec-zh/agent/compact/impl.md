@@ -14,7 +14,7 @@
 
 - 事件：`llm`。這次呼叫的用量 `ctx`（沒有 `ctx` 就看 `in`）超過門檻，就叫 `X agent compact`。
 - 門檻是 `X/agent/compact_at` 裡的數字（一行）；沒有這個檔就是 100000。
-- 不動的：摘要自己那次呼叫、沒有用量的呼叫、接在帶 `--fresh` 的 llm 上的 agent（`eca-llm`，與 aos規範/llm 實作檔那三支直連的）、帶了 compact 項目的跑 Claude Code 的 eca（預設就帶著；見 aos規範/agent/eca/claude 的「自動壓交給 CLI」「compact 預設帶著」）。
+- 不動的：摘要自己那次呼叫、沒有用量的呼叫、接在帶 `--fresh` 的 llm 上的 agent（`eca-llm`，與 aos規範/llm 實作檔那三支直連的）、CLI 自己壓的 eca：帶著 claude 又帶著 compact 項目的（預設就帶著；見 aos規範/agent/eca/claude 的「自動壓交給 CLI」「compact 預設帶著」）。是哪一種由它問 agent（`X agent compact --who`，help 裡不列）。
 - 剛壓完時，要等摘要後面再有 12 則才壓；用量超過門檻的 1.5 倍就不等。
 
 ### compact_idle

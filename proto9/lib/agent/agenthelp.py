@@ -89,7 +89,7 @@ WORDS = {
                  ('tokens [-j]', 'what the model calls used; -j for JSON'),
                  ('goal', 'a goal it is reminded of until done: set, done, clear, remind'),
                  ('compact [-k N] [words]', 'replace older history with a summary; -k keeps the last lines', [
-                     ('-k N', 'keep the last N entries as they are'),
+                     ('-k N', 'keep the last N entries as they are (refused where Claude Code compacts the eca itself)'),
                      ('[words]', 'what the summary should mind, given to the model with the request; or on stdin')]),
                  ('timer', 'calls run at set times: add, rm, ls'),
                  ('mail', 'the mailbox: send, ls, show, rm, put'),
@@ -140,7 +140,7 @@ WORDS = {
                ('ext ls | add <name> | rm <name>', 'what the eca level carries'),
                ('claude', 'what Claude Code as this eca is handed: claude ext ls | add <name> | rm <name>')],
     ('eca', 'claude'): [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
-                                                             'by default on Claude Code, the only one without claude')],
+                                                             'unless taken off')],
     ('wca',): [('session [-j]', 'the web chat and the session this agent talks in'),
                ('new', 'from the next model call on, a new session'),
                ('ext ls | add <name> | rm <name>', 'what the wca level carries')]}
@@ -160,21 +160,11 @@ def level_of(words):
 class HelpMixin:
     """help at every level of ours and the refusal of an unknown word: a mixin of agent.Agent."""
 
-    def eca_has(self, name):
-        """The eca level carries name (X eca ext ls)."""
-        with self.cv:
-            return name in self.extl.get('eca', ())
-
-    def claude_level(self):
-        """X eca claude is there: it carries claude, or its llm is eca-llm claude (compact alone: "compact is on by
-        default" in aos-spec/agent/eca/claude/compact)."""
-        return self.eca_has('claude') or (self.eca_cli() or ('',))[0] == 'claude'
-
     def level_here(self, lv):
         """A level that is there now: eca, wca only while declared, goal and timer only while carried (else the call goes
         on to its own explanation)."""
         if lv == ('eca', 'claude'):
-            return self.ext_here('eca') and self.claude_level()
+            return self.claude_on()      # a declared eca carrying claude, listed or by default (agentext)
         if lv[:1] in (('eca',), ('wca',)):
             return self.ext_here(lv[0])
         if lv == ('agent', 'goal'):
@@ -194,7 +184,7 @@ class HelpMixin:
         if lv == () and w == 'llm':
             return self.llm_on()
         if lv == ('eca',) and w == 'claude':
-            return self.claude_level()
+            return self.claude_on()
         if lv == ('agent',) and w in ('goal', 'compact'):
             return self.has_ext(w)
         if lv == ('agent',) and w == 'timer':

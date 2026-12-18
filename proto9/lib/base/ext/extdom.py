@@ -5,8 +5,9 @@
 # = none); the running thing keeps its own copy, the register, in a meta.json a level (meta_path, read_meta, carried,
 # enlist, write_meta: written after a thing is taken on, never read to tell what is there); ExtList is one level's list
 # (what taking one on or off does is the owner's, e.g. the agent makes its kernel part for kernel and stops it again, and
-# only what was taken on is registered, only what was taken off unregistered). It knows nothing of agents; the plain
-# kernel uses it too.
+# only what was taken on is registered, only what was taken off unregistered). A list may also carry names by default
+# (defaults(), worked out by the owner each time, never written in "ext"): carried unless taken off ("ext-deleted").
+# It knows nothing of agents; the plain kernel uses it too.
 import errno, json, os, threading
 
 import aoslib as L
@@ -169,19 +170,36 @@ class ExtList:
     run outside the lock before it is unregistered (one that takes long, e.g. a kernel putting its procs to sleep);
     on_rm_locked: the same, run under the lock together with unregistering it (nothing can come in between); notes:
     {name: fn() -> '' or one more line said once it was taken off (who still needs it)}; why_fixed: {name: why it cannot
-    be taken off}, for the fixed and base names (the owner fills it; nothing here knows what they are)."""
+    be taken off}, for the fixed and base names (the owner fills it; nothing here knows what they are). defaults(): the
+    names it carries by default now (the owner's to work out), listed and taken off like the others but never put in
+    "ext": rm registers one in "ext-deleted", and it stays off until add takes it on (then it is in "ext" as any other);
+    with no register to write that in (reg: its path, for the message), rm of one carried only by default does nothing."""
 
-    def __init__(self, level, known, items, lock=None, can_add=None, after=None, base=None, fixed=(), meta=None):
+    def __init__(self, level, known, items, lock=None, can_add=None, after=None, base=None, fixed=(), meta=None,
+                 defaults=None, reg=''):
         self.level, self.known, self.items = level, tuple(known), items
         self.lock = lock or threading.RLock()
         self.on_add, self.on_rm, self.on_rm_locked, self.notes, self.why_fixed = {}, {}, {}, {}, {}
         self.can_add, self.after, self.base, self.fixed = can_add, after, base, tuple(fixed)
-        self.meta = meta
+        self.meta, self.defaults, self.reg = meta, defaults, reg
 
-    def names(self):
+    def kept(self):
+        """What the list itself holds (base, then items): what the register's "ext" says."""
         with self.lock:
             b = list(self.base()) if self.base else []
             return b + [n for n in self.items() if n not in b]
+
+    def by_default(self):
+        """The defaults it carries now: not in the list itself, not taken off (the register's "ext-deleted")."""
+        with self.lock:
+            doc = self.meta[1] if self.meta else None
+            gone = names_of(doc.get('ext-deleted')) if isinstance(doc, dict) else []
+            k = self.kept()
+            return [n for n in (self.defaults() if self.defaults else []) if n not in gone and n not in k]
+
+    def names(self):
+        with self.lock:
+            return self.kept() + self.by_default()
 
     def add(self, name):
         """-> (rc, text): 0 taken on now and registered, or carried already; 1 not known here, cannot be taken on while
@@ -204,7 +222,7 @@ class ExtList:
                 self.items().append(name)
             if self.meta:
                 p, doc = self.meta[:2]
-                enlist(doc, self.names())
+                enlist(doc, self.kept())
                 if p:
                     write_meta(p, doc, *self.meta[2:])
         return 0, f'carries {name} now'
@@ -222,8 +240,11 @@ class ExtList:
             return 1, (f'ext rm: "{name}" is not known at this level ({self.level}; known: '
                        f'{", ".join(self.known + self.fixed) or "none"}); nothing done')
         with self.lock:
-            if name not in self.items():
+            if name not in self.items() and name not in self.by_default():
                 return 0, f'it does not carry {name}'
+            if name not in self.items() and not (self.meta and self.meta[0]):      # off by default only if registered
+                return 1, (f'ext rm: {name} is carried by default and taking it off cannot be registered: '
+                           f'{self.reg or "its register"} cannot be read or written (fix it, then call again); nothing changed')
             why = self.can_add() if self.can_add else ''
         if not why and self.on_rm.get(name):
             why = self.on_rm[name]()        # take it off first ("The list is a record", the other way round)
@@ -238,8 +259,8 @@ class ExtList:
                 self.items().remove(name)
             if self.meta:
                 p, doc = self.meta[:2]
-                enlist(doc, self.names())
-                if name not in names_of(doc.get('ext-deleted')):     # one put into "ext" by hand while it was stopped
+                enlist(doc, self.kept())
+                if name not in names_of(doc.get('ext-deleted')):     # one put into "ext" by hand, or carried by default
                     doc['ext-deleted'] = names_of(doc.get('ext-deleted')) + [name]
                 if p:
                     write_meta(p, doc, *self.meta[2:])

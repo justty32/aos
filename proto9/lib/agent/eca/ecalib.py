@@ -144,18 +144,42 @@ def screen_open(root):
 A2A_CLIS = ('claude',)     # eca-a2a: the CLIs with an inbox here (codex and pi: none), the implementation's to say
 
 
+# eca-llm's own flags the agent puts in, not set by hand -> the key of own_opts' opts
+AGENT_FLAGS = {'--claude-carried': 'claude', '--cli-compact': 'compact'}
 UNLISTED_WHY = 'its eca ext list has no eca-a2a ("X eca ext add eca-a2a" takes it on)'
+
+
+def agent_free(argv):
+    """argv (eca-llm <cli> ...) with the agent's own flags (--a2a-unlisted, AGENT_FLAGS) taken out of eca-llm's own-flag
+    prefix: only the agent says them (agentclaude.llm_run_argv), one written into the line by hand counts for nothing."""
+    out, i = list(argv[:2]), 2
+    while i < len(argv):
+        f = argv[i]
+        if f == '--a2a-unlisted' or f in AGENT_FLAGS:
+            i += 1
+        elif f in ('--a2a-wait', '--bin') and (f != '--bin' or argv[1] == 'agy'):     # as own_opts: a value follows
+            out, i = out + argv[i:i + 2], i + 2
+        elif f in ('--fresh', '--a2a', '--no-a2a') or f.startswith('--a2a-wait='):
+            out, i = out + [f], i + 1
+        else:
+            break
+    return out + list(argv[i:])
 
 
 def own_opts(flags, cli=None):
     """eca-llm's own flags, before the CLI's: --no-a2a / --a2a (the last counts; eca-a2a is on where the CLI has an inbox,
     A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (T of "Delivered" in aos-spec/agent/eca/eca-a2a), --fresh (a new
-    conversation each round without a screen), --bin P (agy's program). -> (opts, the CLI's flags); bad value: ValueError."""
-    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': ''}, 0, False, False
+    conversation each round without a screen), --bin P (agy's program); and the agent's own, put in by it at each call
+    (agentclaude.llm_run_argv): --a2a-unlisted, --claude-carried (opts "claude": it carries the claude extension),
+    --cli-compact (opts "compact": this call is the CLI's /compact). -> (opts, the CLI's flags); bad value: ValueError."""
+    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': '', 'claude': False,
+                             'compact': False}, 0, False, False
     while i < len(flags):
         f = flags[i]
         if f == '--a2a-unlisted':     # put in by the agent: its source does not list eca-a2a
             unlisted, i = True, i + 1
+        elif f in AGENT_FLAGS:        # put in by the agent: what it decided for this call (aos-spec/agent/eca/claude)
+            opts[AGENT_FLAGS[f]], i = True, i + 1
         elif f == '--fresh':
             opts['fresh'], i = True, i + 1
         elif f == '--bin' and i + 1 < len(flags) and cli in (None, 'agy'):     # the CLI's program, not on PATH

@@ -3,9 +3,10 @@
 # resume, --system-prompt-snapshot off once system differs from what the conversation recorded ("system is appended" in claude/impl.md),
 # CLAUDE_CODE_DISABLE_CRON=1 (keep.md "Timing still uses aos timer"). A conversation that cannot be continued (session.md):
 # a new one, a log line, a recap of the last history entries, eca_session with "lost" (told by the hook, LOST); one never
-# saved keeps its id, no recap. The compact item (compact.md; on by default on an eca on Claude Code, carrying claude or
-# not): the CLI's own /compact on the same conversation, the summary from its PostCompact hook (COMPACTED, kept only
-# while WAIT is there); not carrying claude, that start's settings file has the PostCompact hook alone.
+# saved keeps its id, no recap. The compact item (compact.md; carried unless taken off, decided by the agent and told to
+# eca-llm with --cli-compact): the CLI's own /compact on the same conversation, the summary from its PostCompact hook
+# (COMPACTED, kept only while WAIT is there; both cleared at every start off screen, so a mark left by a call that was
+# killed never holds a later summary).
 import hashlib
 
 import ecalib as E
@@ -49,23 +50,10 @@ def snapshot(root, sid, system, new):
     return [] if rec['sha'] == sha(system) else ['--system-prompt-snapshot', 'off']
 
 
-def is_compact(root, req, flags):
-    """compact.md "The compact item": a call without "round" (compact's call for the summary) on an eca on Claude Code
-    whose compact is on (C.cli_compacts; flags: the CLI's, without eca-llm's own)."""
-    return 'round' not in req and C.cli_compacts(root, 'claude', flags)
-
-
-def start(root, flags, sid, keep, system, compact=False, full=True):
+def start(root, flags, sid, keep, system, compact=False):
     """A round off screen (main "Starting the CLI") -> (more argv, more env). Raises C.Blocked (hooks.json unreadable).
-    full False: an eca not carrying claude, the start for its compact: the PostCompact hook alone, nothing else."""
+    compact: this start runs /compact (WAIT set; any other start clears a WAIT left behind)."""
     more = []
-    if not full:
-        p = C.path(root, SETTINGS)
-        C.write_json(p, C.compact_settings(root))
-        C.drop(C.path(root, COMPACTED))
-        with open(C.path(root, WAIT), 'w'):
-            pass
-        return ['--settings', p], {}
     if C.own_settings(flags):      # main "The user's own settings are left alone": theirs, not ours
         C.warn(root, 'eca-llm', "the llm line has its own --settings: claude's settings (memory, hooks, skills, inbox) "
                                 'were not handed over')
@@ -77,10 +65,12 @@ def start(root, flags, sid, keep, system, compact=False, full=True):
     if sid:
         more += ['--allow-account-switch']      # session.md details: only the signed-in account changed
     more += snapshot(root, sid or keep, system, not sid)
+    C.drop(C.path(root, COMPACTED))
     if compact:
-        C.drop(C.path(root, COMPACTED))
         with open(C.path(root, WAIT), 'w'):
             pass
+    else:
+        C.drop(C.path(root, WAIT))
     return more, {'CLAUDE_CODE_DISABLE_CRON': '1'}
 
 
@@ -159,11 +149,21 @@ def screen_session(root, sid, system):
     return sid, (snapshot(root, sid, system, False) if sid else [])
 
 
-def compact_prompt(text):
-    """compact.md details: /compact with the caller's instructions as they are (what came after the English ask)."""
+def compact_prompt(req):
+    """compact.md details: /compact with the caller's instructions as they are: what follows the English ask in the
+    summary request itself, the last history entry agentcompact puts (not the joined prompt: a user entry appended by
+    hand before it would come first there)."""
     from agentbase import COMPACT_ASK
+    h = req.get('history') or []
+    text = str(h[-1].get('text') or '') if h and isinstance(h[-1], dict) else ''
     note = text[len(COMPACT_ASK):] if text.startswith(COMPACT_ASK) else ''
     return ('/compact ' + note.strip()).strip()
+
+
+def compact_clear(root):
+    """The call that ran /compact is over, however it ended: no mark left to keep a later PostCompact's summary."""
+    C.drop(C.path(root, WAIT))
+    C.drop(C.path(root, COMPACTED))
 
 
 def compact_end(root):

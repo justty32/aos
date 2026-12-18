@@ -14,19 +14,29 @@
 
 一隻 eca 的 eca 這一級能帶 claude（`X eca ext`），沒有別的前提。帶了就是宣告它的 CLI 是 Claude Code；沒人檢查是不是真的。不是的話這份的功能可能用不了，風險自己承擔（同 eca 的「哪一隻是 eca」）。
 
-跑 Claude Code 的 eca：llm 是用 Claude Code 跑的 CLI 轉接的 eca。沒人檢查那支程式是不是真的 Claude Code。
+跑 Claude Code 的 eca：llm 照現在跑的樣子（`$AOS_…` 字換掉以後）是用 Claude Code 跑的 CLI 轉接的 eca。沒人檢查那支程式是不是真的 Claude Code。
 
-沒帶 claude 的 eca 不用這份的規則，CLI 是 Claude Code 也一樣，照 eca 走。唯一的例外是壓縮：跑 Claude Code 的 eca 帶不帶 claude 都帶著 `compact` 項目（見 compact.md 的「compact 預設帶著」）。
+沒帶 claude 的 eca 不用這份的規則，CLI 是 Claude Code 也一樣，照 eca 走；壓縮也是。
+
+### 跑 Claude Code 的 eca 預設帶 claude
+
+跑 Claude Code 的 eca 不用在 `"ext"` 列 claude 就帶著，除非拿掉過。`X eca ext ls` 會列出它。別的 eca 列了才帶。
+
+這是「列了才帶」的例外（見 aos規範/base/ext 的「原始碼夾裡怎麼寫」）。預設帶著的 claude 不記進本體的 `"ext"`：一個東西可以有某個域而沒有它的紀錄（見 aos規範/base/ext 的「清單是登記」）。
+
+- 拿掉：`X eca ext rm claude`。記成拿掉過（eca 這一級清單的 `"ext-deleted"`，aos規範/base/ext），重起、換 llm 都還是拿掉的。
+- `X eca ext add claude` 再帶上；從此就是列著的。預設帶著、從沒拿掉過的 eca 上，它什麼都不改、什麼都不記（說 claude 已經帶著）。
+- 帶不帶 claude 在 agent 叫它的 llm 那一刻、那一通開頭就定了：畫面外的一輪、開畫面、`X agent compact`。那一通中間有 hook 改了清單，下一通才算。
 
 ### claude 的帶上與拿掉
 
-- 一開始帶：原始碼夾 eca 那一級的 meta（預設 `S/eca/meta.json`）的 `"ext"` 列了 `claude`。
+- 一開始帶：原始碼夾 eca 那一級的 meta（預設 `S/eca/meta.json`）的 `"ext"` 列了 `claude`。跑 Claude Code 的 eca 不用列（見「跑 Claude Code 的 eca 預設帶 claude」）。
 - 跑著時 `X eca ext add claude`、`X eca ext rm claude` 當場帶上、拿掉：下一次起 CLI 起算。開著的畫面不替他重開，畫面裡那支 CLI 照它起來時的樣子。
 - 拿掉時 `X/eca/claude/` 留著不刪；再帶上接著用。
 
 ### claude 這一級的項目
 
-claude 這一級照 aos規範/base/ext 接上 ext：`X eca claude ext ls`、`X eca claude ext add <名字>`、`X eca claude ext rm <名字>`。一開始帶哪些寫在 claude 那一級的 meta（預設 `S/eca/claude/meta.json`）；列了才帶，只有 `compact` 例外：跑 Claude Code 的 eca 沒拿掉過就帶著（見 compact.md 的「compact 預設帶著」）。
+claude 這一級照 aos規範/base/ext 接上 ext：`X eca claude ext ls`、`X eca claude ext add <名字>`、`X eca claude ext rm <名字>`。一開始帶哪些寫在 claude 那一級的 meta（預設 `S/eca/claude/meta.json`）；列了才帶，只有 `compact` 例外：沒拿掉過就帶著（見 compact.md 的「compact 預設帶著」）。
 
 項目有兩個：`memory`（見支線 [memory.md](memory.md)）、`compact`（見支線 [compact.md](compact.md)）。帶上、拿掉都是下一次起 CLI 起算。
 

@@ -14,7 +14,8 @@ Spec: `iface/agent/eca/main.md#/Same conversation`
 
 ## duties
 
-Which jobs the CLI does itself and which aos does, on an eca carrying claude: notes, instructions, tools, hooks, compacting, timing.
+Which jobs the CLI does itself and which aos does, on an eca carrying claude (every eca on Claude Code, unless taken off): notes, instructions, tools, hooks, compacting, timing.
+Spec: `iface/agent/eca/claude/main.md#/Claude Code ecas carry claude by default`
 Spec: `iface/agent/eca/claude/main.md#/The duty table`
 Spec: `iface/agent/eca/claude/main.md#/Which duty is done by whom`
 
@@ -30,7 +31,7 @@ Spec: `iface/agent/eca/main.md#/Three things left alone`
 
 ## compact
 
-On Claude Code, `agent compact` asks the CLI to compact by default (claude's `compact` item, carried with or without claude), and fails while the screen is open. Taken off, compact works as for any agent.
+Carrying claude, `agent compact` asks the CLI to compact (claude's `compact` item, on unless taken off), and fails while the screen is open. Taken off, or without claude, compact works as for any agent.
 Spec: `iface/agent/eca/claude/compact.md#/compact is on by default`
 Spec: `iface/agent/eca/claude/compact.md#/The compact item`
 
@@ -83,7 +84,9 @@ Spec: `iface/agent/eca/main-screen.md#/peek`
 
 - See the eca extensions X carries:
   `aos req X eca ext ls`
-- Take on claude, from the next CLI start:
+- Take claude off (a plain eca, kept across restarts), from the next CLI start; on Claude Code it is carried by default:
+  `aos req X eca ext rm claude`
+- Take it on again:
   `aos req X eca ext add claude`
 - Compact with a summary call, as any agent, instead of Claude Code's own /compact:
   `aos req X eca claude ext rm compact`
@@ -91,6 +94,7 @@ Spec: `iface/agent/eca/main-screen.md#/peek`
   `aos req X eca claude ext add compact`
 
 Spec: `iface/agent/eca/as-eca.md#/Which eca extensions it carries`
+Spec: `iface/agent/eca/claude/main.md#/Claude Code ecas carry claude by default`
 Spec: `iface/agent/eca/claude/main.md#/Items at the claude level`
 
 ## ext add eca

@@ -123,9 +123,7 @@ class RoundMixin:
             blocked = self.gate('before_llm', {'history_len': n})
             if blocked is not None:
                 return self.finish(r, 1, f'llm blocked: the before_llm hook "{blocked[0]}" blocked it: {blocked[1]}', stall=True)
-            with self.cv:
-                llm = self.llm_argv()     # eca-a2a unlisted: eca-llm gets --a2a-unlisted (agentext)
-            llm, why = self.llm_run(llm)
+            llm, why = self.llm_run_argv()     # eca-llm gets its own flags: --a2a-unlisted, --claude-carried (agentext)
             if why:      # "llm_failed" in aos-spec/agent/hook: never called out (no llm set, or it cannot be called): "exit" is null
                 self.fire('llm_failed', {'exit': None, 'reason': why})
                 return self.finish(r, 1, f'llm failed: {why}', stall=True)

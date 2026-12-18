@@ -84,11 +84,11 @@ class CallsMixin:
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
         if head == 'eca' and rest[:1] == ['claude'] and self.ext_here('eca'):      # X eca claude ext (aos-spec/agent/eca/claude)
-            import ecaclaude      # not carried: compact alone on Claude Code, else its own "does not carry claude", 2
-            if rest[1:2] == ['ext']:
-                return ecaclaude.ext_call(self.proc, self.src, rest[2:], out, self.eca_cli())
-            if not ecaclaude.carried(self.proc):
-                return ecaclaude.ext_call(self.proc, self.src, rest[2:], out)
+            import ecaclaude, ecalib      # help first; not carried (claude_on): its own "does not carry claude", 2
+            on, ext = self.claude_on(), rest[1:2] == ['ext']
+            if ext or not on:
+                why = ecaclaude.compact_why(*(ecalib.split_llm(self.llm_seen()) or (None, []))) if on else ''
+                return ecaclaude.ext_call(self.proc, self.src, rest[2:] if ext else [], out, on, why)
         if head == 'eca':          # the screen, for an agent that declared eca (agenteca.py; non-zero when it did not)
             return self.h_eca(rest, stdin, out)
         if head == 'wca': return self.h_wca(rest, stdin, out)      # "wca session", "wca new" in aos-spec/agent/wca (agentwca.py)
@@ -207,7 +207,7 @@ class CallsMixin:
                 with self.cv:
                     self.llm = words
                 self.llm_unwarn()       # agent/source.md: fixed with llm set, the start's warning goes
-                self.decl_sync()        # X eca claude is listed on Claude Code whether or not it carries claude (agenthelp)
+                self.decl_sync()        # X eca claude follows the llm (claude's default: agentclaude.claude_on)
                 return 0
             raise L.UsageError('usage: agent llm [set <path> [args...] | timeout [<seconds> | default]]')
         if sub == 'tools':
@@ -225,6 +225,8 @@ class CallsMixin:
             out.write(self.tokens(a.json))
             return 0
         if sub == 'compact':     # extension compact
+            if rest == ['--who']:      # compact_auto's question, not in help: only as the one word (never a flag, nor a note)
+                return reply(out, *self.compact(None, '', True))
             p = L.AP('agent compact')
             p.add_argument('-k', '--keep', type=int)      # none: COMPACT_KEEP (agentcompact; claude's compact item takes no -k)
             p.add_argument('note', nargs='*')

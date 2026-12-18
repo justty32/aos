@@ -275,7 +275,8 @@ def _ext(p, x, new, home, say):
             for n in names:
                 meta = read_meta(x, level) or {}
                 ext, words = meta.get('ext') if isinstance(meta.get('ext'), list) else None, ext_words(x, level, op, n)
-                if ext is not None and (n in ext) == (op == 'add'):
+                gone = n in (meta.get('ext-deleted') or [])      # rm: off once registered off (a default is in no "ext")
+                if ext is not None and (n in ext if op == 'add' else n not in ext and gone):
                     say(f'there {line(words)}')
                     continue
                 if not new and op == 'rm':

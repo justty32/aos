@@ -4,7 +4,7 @@ This file is the "compacting" branch of the claude extension: the CLI's own comp
 
 ← [claude](readme.md)
 
-history, system, and the llm time limit: see aos-spec/agent. `X agent compact`, "compact pauses first", "Which part is replaced", "Replacing with the summary", "compact resumes", "compact fails", "The two compact events", and "No automatic compacting": see aos-spec/agent/compact. The CLI adapter, the screen, "Same conversation", "Three things left alone", "No compacting with a new conversation every round", and the usage record: see aos-spec/agent/eca. "Slash messages are not put in": see aos-spec/agent/eca/eca-a2a. Starting the CLI, "Say so when it cannot be done", and items at the claude level: see main. `eca_compacted`: see the branch [hook.md](hook.md). Below, X is the endpoint of an eca on Claude Code (see "Who can add claude" in main), carrying claude or not.
+history, system, and the llm time limit: see aos-spec/agent. `X agent compact`, "compact pauses first", "Which part is replaced", "Replacing with the summary", "compact resumes", "compact fails", "The two compact events", and "No automatic compacting": see aos-spec/agent/compact. The CLI adapter, the screen, "Same conversation", "Three things left alone", "No compacting with a new conversation every round", and the usage record: see aos-spec/agent/eca. "Slash messages are not put in": see aos-spec/agent/eca/eca-a2a. Starting the CLI, "Say so when it cannot be done", and items at the claude level: see main. `eca_compacted`: see the branch [hook.md](hook.md). Below, X is the endpoint of an eca carrying claude (see "Claude Code ecas carry claude by default" in main).
 
 ## The CLI compacts by itself
 
@@ -14,12 +14,12 @@ Per "Three things left alone" in aos-spec/agent/eca, the agent's history does no
 
 ## compact is on by default
 
-`X agent compact` means the same on every agent; on an eca on Claude Code, the CLI's own compacting is used instead of the summary call of aos-spec/agent/compact.
+`X agent compact` means the same on every agent; on an eca carrying claude, the CLI's own compacting is used instead of the summary call of aos-spec/agent/compact. Without claude, `X agent compact` follows aos-spec/agent/compact (see "Who can add claude" in main).
 
-- An eca on Claude Code carries `compact` unless it was taken off, whether or not it carries claude. Nothing registered means carried.
+- An eca carrying claude carries `compact` unless it was taken off. Nothing registered means carried.
 - `X eca claude ext rm compact` takes it off and registers that in the claude level's list in the instance (see "The list is a record" in aos-spec/base/ext). `X eca claude ext add compact` takes it on again. Either counts from the next `X agent compact`.
-- Without claude, the claude level takes `compact` alone: `X eca claude ext ls`, `X eca claude ext add compact`, `X eca claude ext rm compact`. Adding or removing another item returns exit code 1 and says in English that it needs claude. Nothing else of claude is handed to the CLI: only the start that compacts gets what compacting needs.
-- If the llm line carries its own settings file (see "The user's own settings are left alone" in main), the CLI's compacting cannot be seen: `compact` does not apply, and `X agent compact` follows aos-spec/agent/compact.
+- If the llm line carries its own settings file (see "The user's own settings are left alone" in main), the CLI's compacting cannot be seen; if the CLI is not Claude Code, it has none. Then `compact` does not apply, and `X agent compact` follows aos-spec/agent/compact. `X eca claude ext ls` still lists `compact`, followed by one English warning line saying that it does not apply and why.
+- Whether the CLI compacts is worked out at the start of `X agent compact`; a hook changing the list meanwhile takes effect at the next one.
 
 ## Without the compact item
 
@@ -44,7 +44,7 @@ With `compact` and the screen open, `X agent compact` returns exit code 1. stdou
 
 ## When there is no conversation to compact
 
-With `compact` and no CLI conversation yet, or with an agent that starts a new conversation every round, follow "No compacting with a new conversation every round" in aos-spec/agent/eca. Return exit code 0 with one line on stdout starting with `nothing to compact`, and fire no events.
+With `compact` and no CLI conversation yet, or with an agent that starts a new conversation every round (looked at first, before `-k` and the screen), follow "No compacting with a new conversation every round" in aos-spec/agent/eca. Return exit code 0 with one line on stdout starting with `nothing to compact`, and fire no events.
 
 ## The CLI fails to compact
 

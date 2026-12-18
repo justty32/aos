@@ -18,7 +18,7 @@ eca uses the CLI as its model while retaining agent rules. Claude Code also take
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | As an extension (adding, removing, items, storage, restarting), responsibilities, duty table |
+| Main | [main.md](main.md) | As an extension (adding, carried by default on Claude Code, removing, items, storage, restarting), responsibilities, duty table |
 | Branch | [memory.md](memory.md) | Project instructions, appended system, auto memory off by default, `memory` item |
 | Branch | [skills.md](skills.md) | aos-mcp tools, source skills, choosing a tool or skill, calling skills |
 | Branch | [hook.md](hook.md) | CLI tool hooks, approval without a person, three CLI events as aos events |

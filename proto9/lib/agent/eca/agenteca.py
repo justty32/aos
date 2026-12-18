@@ -1,7 +1,8 @@
 # agenteca.py: "X eca open [-a] [--wait [S]] | close | watch | peek <command>" on an agent that declared eca; a mixin of agent.Agent.
 # An eca is one by its own declaration: X's ext list names eca ("Which agent is an eca" in aos-spec/agent/eca/as-eca); the
 # llm is not looked at for that, only where a call needs the CLI (open, peek): with another llm those fail, they do not
-# crash. The screen is the CLI in a tmux session on the same conversation as the llm path (ecalib.py); with eca-a2a,
+# crash; the llm as run now ($AOS_... words replaced: agentclaude.llm_seen). The screen is the CLI in a tmux session
+# on the same conversation as the llm path (ecalib.py); with eca-a2a,
 # eca-llm puts the round's words into it. No screen opens while a model call runs without it (eca open --wait). Closing
 # the screen, closing it when the agent stops, and rerunning the rounds it stopped are in agentscreen.py.
 import os
@@ -49,14 +50,14 @@ class EcaMixin:
     """The screen calls of an eca (main-screen and as-eca in aos-spec/agent/eca); the llm itself is ./eca-llm."""
 
     def eca_cli(self):
-        """(the CLI, its flags) when the llm is eca-llm, else None. Not whether it is an eca (ext_here('eca') says that)."""
-        with self.cv:
-            return E.split_llm(list(self.llm))
+        """(the CLI, its flags) when the llm (as run now: agentclaude.llm_seen) is eca-llm, else None. Not whether it is
+        an eca (ext_here('eca') says that)."""
+        return E.split_llm(self.llm_seen())
 
     def eca_a2a(self):
         """eca-llm's own options ({'a2a', 'wait'}) or None."""
-        with self.cv:
-            return self.ext_a2a(E.a2a_of(list(self.llm)))     # eca-a2a off when the source does not list it
+        # eca-a2a off when the source does not list it; a hand-written --a2a-unlisted counts for nothing, as for eca-llm
+        return self.ext_a2a(E.a2a_of(E.agent_free(self.llm_seen())))
 
     def screen_name(self):
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF ("Blocked while the screen is open" in aos-spec/agent/eca)
@@ -181,25 +182,26 @@ class EcaMixin:
             system = self.system
         sid = E.read_session(self.proc, kind)
         try:
-            if kind == 'claude' and C.carried(self.proc):      # aos-spec/agent/eca/claude: session.md, memory.md details
+            cl = kind == 'claude' and self.claude_on()      # aos-spec/agent/eca/claude: session.md, memory.md details
+            if cl:
                 sid, more = CL.screen_session(self.proc, sid, system)
                 flags = flags + more
-            return self.screen_start(kind, flags, sid, system, name, attach, out)
+            return self.screen_start(kind, flags, sid, system, name, attach, out, cl)
         except C.Blocked as e:      # hooks.json unreadable: the CLI is not started (aos-spec/agent/eca/claude/hook)
             return reply(out, 1, f'eca open: {e}; nothing opened')
 
-    def screen_start(self, kind, flags, sid, system, name, attach, out):
+    def screen_start(self, kind, flags, sid, system, name, attach, out, cl=False):
         a2a = self.eca_a2a() or {}
         if a2a.get('a2a') and kind in A2A.HAS_INBOX:
             # eca-a2a (aos-spec/agent/eca/eca-a2a): the screen's Claude Code takes messages from outside (crossSessionInbound accept) and
             # its hooks tell us the inbox, the receipts and the answers; only through --settings <a file of this agent>,
             # nothing of the user's own settings is written
             A2A.reset(self.proc)
-            flags = flags + ['--settings', A2A.write_settings(self.proc)]
+            flags = flags + ['--settings', A2A.write_settings(self.proc, cl)]      # cl: with claude's (ecaclaude.screen_merge)
         elif kind == 'claude' and not any(f == '--settings' or f.startswith('--settings=') for f in flags):
             # no eca-a2a: still the one hook that keeps the session id (a /clear in the screen starts another one);
             # not when the CLI's flags have their own --settings (theirs is neither merged nor overridden)
-            flags = flags + ['--settings', A2A.write_session_settings(self.proc)]
+            flags = flags + ['--settings', A2A.write_session_settings(self.proc, cl)]
         argv, keep = EA.screen_argv(kind, flags, self.proc, sid, system)
         if keep:
             E.write_session(self.proc, kind, keep)     # "Same conversation" in aos-spec/agent/eca: the llm path goes on with this conversation

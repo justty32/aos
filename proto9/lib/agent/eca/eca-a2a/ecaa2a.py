@@ -97,17 +97,18 @@ def add_hooks(hooks, root):
         hooks.setdefault(ev, []).extend(groups)
 
 
-def write_settings(root):
+def write_settings(root, cl=False):
     """The settings the screen's Claude Code is started with (--settings <this file>; nothing of the user's own settings
     is written): crossSessionInbound accept (a message from outside is taken in, not held for a person to approve) and
     the hooks that tell us its inbox, the receipts and the answers, and when a turn runs (for mail_gate); and the
-    steps (steps_hooks) and the guard (guard_hooks); claude's (ecaclaude.screen_merge) when the eca carries it, which
+    steps (steps_hooks) and the guard (guard_hooks); claude's (ecaclaude.screen_merge) when the eca carries it (cl, the
+    agent's claude_on), which
     raises ecaclaude.Blocked (eca open fails, nothing started) when S/eca/claude/hooks.json cannot be read. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root)
     hooks = {ev: [{'hooks': [{'type': 'command', 'command': cmd}]}] for ev in HOOK_EVENTS}
     add_hooks(hooks, root)
     import ecaclaude as C     # here: the hooks that import this module need none of it
-    doc = C.screen_merge(root, {'crossSessionInbound': 'accept', 'hooks': hooks}, True)     # claude's when carried
+    doc = C.screen_merge(root, {'crossSessionInbound': 'accept', 'hooks': hooks}, True, cl)     # claude's when carried
     f = os.path.join(a2a_dir(root), SETTINGS)
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
@@ -117,17 +118,18 @@ def write_settings(root):
     return f
 
 
-def write_session_settings(root):
+def write_session_settings(root, cl=False):
     """The settings of a Claude Code screen opened without eca-a2a ("A person switches the conversation in the screen" in
     aos-spec/agent/eca/claude/session): one SessionStart hook, eca-a2a-hook X session, that keeps the CLI's session
-    id in X/eca/session.json; no inbox, no events; and the steps (steps_hooks) and the guard (guard_hooks).
+    id in X/eca/session.json; no inbox, no events; and the steps (steps_hooks) and the guard (guard_hooks); claude's
+    when the eca carries it (cl).
     Nothing of the user's own settings is written. -> the file's path."""
     cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root) + ' ' + SESSION_ONLY
     f = os.path.join(E.eca_dir(root), SESSION_SETTINGS)
     hooks = {'SessionStart': [{'hooks': [{'type': 'command', 'command': cmd}]}]}
     add_hooks(hooks, root)
     import ecaclaude as C
-    doc = C.screen_merge(root, {'hooks': hooks}, False)     # claude's when carried (its inbox refused)
+    doc = C.screen_merge(root, {'hooks': hooks}, False, cl)     # claude's when carried (its inbox refused)
     tmp = f + '.tmp'
     with open(tmp, 'w') as fh:
         json.dump(doc, fh, indent=1)
