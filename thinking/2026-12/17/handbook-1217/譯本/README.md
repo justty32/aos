@@ -1,4 +1,4 @@
-這夾是 aos 手冊（proto9/install/handbook/，12-17 未 commit 的工作樹）的中文審閱譯本，一檔對一檔、同檔名，給使用者審用；不是正本、不裝，英文改了不跟著更新。
+這夾是 aos 手冊（proto9/install/handbook/，12-17 未 commit 的工作樹）的中文審閱譯本，一檔對一檔、同檔名，給使用者審用；不是正本、不裝，英文改了不跟著更新。 只有手冊入口 readme.md 的譯本改名叫 `手冊入口-readme.md`：跟本夾的 README.md 只差大小寫，Windows 上會撞名（12-18）。
 
 # 手冊審閱譯本（12-17）
 
