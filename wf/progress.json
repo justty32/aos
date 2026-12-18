@@ -439,16 +439,18 @@
       "since": "2026-12-17"
     },
     "llm-proxy-shape": {
-      "title": "llm-proxy 改成一個物件：既是 llm kernel 也是 agent",
-      "status": "open",
+      "title": "llm-proxy 一個物件兩種身分：12-18 重對過，四題等他",
+      "status": "等使用者",
       "flow": "",
       "what": [
         "使用者 12-17 晚（家機）：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」",
-        "現況：公司那台的 llm-proxy 是根底下一個 kernel、底下一隻 agent，手動架的，repo 沒有架它的程式；家機沒架（使用者同晚：「先不架」）。",
-        "cost-llm-1217 的規劃（13 節點與 proxy 的分工、14～19 流水線員工）是照兩個分開寫的，施工前要照這句對一遍。"
+        "現況（12-18 早上看公司活樹）：公司那台 12-17 16:15 起已經是一個物件，一隻 agent（帶 agent、eca），底下沒有別隻；還沒帶 llm（agent 的 ext 不認 llm）。手動架的，repo 沒有架它的程式。家機沒架（使用者：「先不架」）。",
+        "12-18 把 cost-llm-1217 的 13～19 照一個物件對過：沒有要重裁的，十三處換說法、五樣要補；施工先讀新夾的 04 再讀那七檔。",
+        "等他答四題（新夾 07）：兩種身分是 agent 與 llm kernel、litellm 在外面，對不對；這個物件能不能被停、被 sleep；一行架好的程式做不做、叫什麼（推薦 llm-setup）；「帶上 llm」那一段開不開工。"
       ],
-      "next": "cost-llm 施工時照這個形狀做，並寫成像 peer-setup 那樣一行架好的程式，家機再照抄。",
+      "next": "他答了之後：照推薦的話，開「帶上 llm」那一段（as-llm 規範兩棵樹、agent 側的 plug、架的程式），暫存樹驗；活樹等換版、他在座。家機等他說要架。",
       "see": [
+        "[llm-proxy-shape-1218](../thinking/2026-12/18/llm-proxy-shape-1218/README.md)",
         "[cost-llm-1217](../thinking/2026-12/17/cost-llm-1217/README.md)"
       ],
       "since": "2026-12-17"
