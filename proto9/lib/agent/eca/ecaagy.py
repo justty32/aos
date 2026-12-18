@@ -1,6 +1,10 @@
 # ecaagy.py: eca-llm's agy path, one turn of the Antigravity CLI through its ACP server (`agy acp`, JSON-RPC on stdio).
 # The only way found to hand agy the agent's tools (aos-mcp as a client MCP server of the session; agy has no per-run
 # MCP flag) and a system text (the session's _meta systemPrompt append); the conversation goes on by session/resume <id>.
+# The system text goes with session/new and with every session/resume (agy 1.6.0: an append on resume replaces the
+# session's text and it stays), so `agent system set` takes effect at the next round; an empty system on resume sends
+# no _meta (whether an empty append clears agy's text is unverified). A Windows agy under WSL gets the cwd as a Windows
+# path (wslpath -w); given the Linux path it reads C:\home\... and says nothing.
 import json
 import os
 import subprocess
@@ -33,6 +37,24 @@ def mcp_servers(root, exe):
     if distro and exe.lower().endswith('.exe'):
         return [{'name': 'aos', 'command': 'wsl.exe', 'args': ['-d', distro, '-e', E.AOS_MCP, root], 'env': []}]
     return [{'name': 'aos', 'command': E.AOS_MCP, 'args': [root], 'env': []}]
+
+
+def agy_cwd(cwd, exe):
+    """The cwd as agy should see it: for a Windows agy (a .exe run under WSL) the `wslpath -w` form; the cwd as given
+    when it is not one, or when wslpath fails or is missing."""
+    if not (os.environ.get('WSL_DISTRO_NAME', '') and exe.lower().endswith('.exe')):
+        return cwd
+    try:
+        r = subprocess.run(['wslpath', '-w', cwd], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError, ValueError):     # ValueError: output that is not UTF-8
+        return cwd
+    w = r.stdout.strip()
+    return w if r.returncode == 0 and w and '\n' not in w else cwd
+
+
+def system_meta(system):
+    """The session's system text as agy takes it on session/new and session/resume."""
+    return {'antigravity': {'systemPrompt': {'append': system}}}
 
 
 class Acp:
@@ -123,13 +145,12 @@ def turn(exe, flags, root, sid, system, text, env):
         return 1, f'cannot run agy: {e}', '', None
     try:
         a.call('initialize', {'protocolVersion': 1, 'clientCapabilities': {}})
-        cwd, srv = os.getcwd(), mcp_servers(root, exe)
+        params = {'cwd': agy_cwd(os.getcwd(), exe), 'mcpServers': mcp_servers(root, exe)}
+        if system:
+            params['_meta'] = system_meta(system)
         if sid:
-            a.call('session/resume', {'sessionId': sid, 'cwd': cwd, 'mcpServers': srv})
+            a.call('session/resume', dict(params, sessionId=sid))
         else:
-            params = {'cwd': cwd, 'mcpServers': srv}
-            if system:
-                params['_meta'] = {'antigravity': {'systemPrompt': {'append': system}}}
             sid = a.call('session/new', params).get('sessionId') or ''
             if not sid:
                 return 1, 'agy acp gave no session id', '', None
