@@ -19,8 +19,9 @@ Spec: `iface/llm/kernel/main.md#/Model names`
 
 ## preset
 
-A ready set of a model and flags, called by its name.
+A ready set of a model and flags, called by its name. In the standard llm kernel its "model" may be a list in order: a call goes to the first one a limit does not block, and the reply says which in "model".
 Spec: `iface/llm/kernel/main.md#/preset`
+Spec, a list of models: `iface/llm/kernel/impl/main.md#/A preset with a list of models`
 
 ## AOS_LLM_KERNEL
 

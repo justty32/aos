@@ -1,11 +1,11 @@
 # llmkpart.py: the llm part -- the llm domain of an object X without the proc around it: X/llm/, X/llm/.sock and the words after "llm".
 # aos-spec/llm/kernel, and "as-llm" there: whoever carries it (llm-kernel as a stand-alone proc, or an agent through
 # agentextllm) owns X/.sock, X/state, the signals and the process; the part owns only its domain. What it needs of the
-# carrier is a llmkhost.Host. A call goes: the bad-call check (2), admit (stopping 1, the limit table 5 or 1, the
-# before_call hooks 5), a number, the queue (llmkline.wait_turn: not while held, at most "limit" at once, the head judged
-# again), then the model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue, drop, move_to, llm
-# limit, the notices' points), llmkhold (hold, go), llmkconf (the list, reading a call), llmksend (the model, the
-# ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; the shared constants in llmkbase.
+# carrier is a llmkhost.Host. A call goes: the bad-call check (2; its model picked then), admit (stopping 1, the limit
+# table 5 or 1, the before_call hooks 5), a number, the queue (llmkline.wait_turn: not while held, at most "limit" at
+# once, the head judged again), then the model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue,
+# drop, move_to, llm limit, the notices' points), llmkhold (hold, go), llmkconf (the list, reading a call), llmksend (the
+# model, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
 import json, os, threading, time
 
 import aoslib as L
@@ -178,7 +178,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
     def call(self, argv, stdin, out):
         t0 = time.time()
         try:
-            preset, model, merged, frm = self.resolve_call(argv)
+            preset, models, merged, frm = self.resolve_call(argv)
             raw = stdin.read()
             try:
                 req = json.loads(raw)
@@ -186,6 +186,8 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
                 raise Bad('stdin is not JSON (it is {"system", "history", "tools"})')
             if not isinstance(req, dict):
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
+            size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
+            model = self.pick(models, merged, frm, size)      # of a preset's list, the first a limit lets through
             if 'image' not in self.models[model]['media']:      # only "history" is looked at: a round's pictures are in it too
                 for n, e in enumerate(req.get('history') or [], 1):
                     if isinstance(e, dict) and e.get('media'):
@@ -193,7 +195,6 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
             msgs = self.openai_msgs(self.models[model], req)     # L asks it itself: an image that cannot go is a bad call
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger
-        size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
         row = {'from': frm, 'preset': preset, 'model': model, 'size': size}
         no = self.admit(row, merged, raw, req)
         if no is not None:           # turned away before the queue: one ledger line with its rc, in in/out null
@@ -245,7 +246,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
                 except (ValueError, AttributeError):
                     u = None
             self.book(row, t0, u, rc)
-            out.write(text if not text or text.endswith('\n') else text + '\n')
+            out.write(self.answer_text(text, model if rc == 0 and len(models) > 1 else None))
             return rc
         finally:
             with self.cv:

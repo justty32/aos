@@ -1,13 +1,20 @@
 # llmkconf.py: the llm kernel's models and presets and how a call's argv is read: the model list (conf.json), llm models, llm presets.
 # "Model list", "preset" in aos-spec/llm/kernel (registering them in a conf.json is ours: "Model list" in its impl):
 # X/llm/conf.json first (it may be a link), then llm/conf.json in the source folder; llm call's argv ("llm call"): the
-# preset, --model, the flags, --from.
+# preset, --model, the flags, --from. A preset's "model" is a name or a list of names in order; a call through a list
+# goes to the first the limit table does not refuse ("A preset with a list of models" in the impl: pick).
 import json, os
 
 import aoslater
 import proclib as P
 from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
 from oaicli import key_bad
+
+
+def cands(p):
+    """A preset's models in order: its "model" as a list (one name: a list of one)."""
+    return p['model'] if isinstance(p['model'], list) else [p['model']]
+
 
 ENV_KEYS = {}      # key_env name -> the key read from this process's env at a part's first start (popped from the env then)
 
@@ -159,14 +166,21 @@ class ConfMixin:
             return str(e)
         if mod is not None or frm is not None:
             return '--model and --from are not taken in "args" (the model is "model")'
-        model = p.get('model')
-        if model not in self.models:
-            return f'model "{model}" is not in the list'
-        try:
-            self.check_flags(model, fl)
-        except Bad as e:
-            return str(e)
-        self.presets[name] = {'model': model, 'args': list(args), 'flags': fl}
+        model = p.get('model')      # a name, or several in order ("A preset with a list of models" in aos-spec/llm/kernel/impl)
+        many = isinstance(model, list)
+        names = model if many else [model]
+        if not names or not all(isinstance(m, str) for m in names):
+            return '"model" is a model name, or a list of them in order (not empty)'
+        for m in names:
+            if m not in self.models:
+                return f'model "{m}" is not in the list'
+            if many and ',' in m:
+                return f'model "{m}" has a ",": a name in a list of models has none (llm presets joins them with ",")'
+            try:
+                self.check_flags(m, fl)      # every model listed takes the preset's flags
+            except Bad as e:
+                return str(e)
+        self.presets[name] = {'model': list(names) if many else model, 'args': list(args), 'flags': fl}
         return None
 
     def models_text(self):
@@ -180,7 +194,8 @@ class ConfMixin:
                                   ensure_ascii=False) + '\n' for n, m in self.models.items())
 
     def presets_text(self):
-        return ''.join(f'{n}\t{p["model"]}\t{" ".join(p["args"])}\n' for n, p in self.presets.items())
+        """llm presets: name TAB model TAB its flags as argv; a list of models joined with "," in order."""
+        return ''.join(f'{n}\t{",".join(cands(p))}\t{" ".join(p["args"])}\n' for n, p in self.presets.items())
 
     # ----- llm call: the argv ("llm call flags", "llm call --from" in aos-spec/llm/kernel) -----
     def parse(self, argv):
@@ -232,19 +247,49 @@ class ConfMixin:
                 raise Bad(f'model "{model}" takes --effort {"|".join(map(str, m["efforts"]))}, not "{v}"')
 
     def resolve_call(self, argv):
+        """-> (preset or None, the models to choose from in order: one, unless a preset lists several and no --model
+        is given, the merged flags, --from or '-'); raises Bad. One model: its flags are checked here; several: on the
+        one pick chooses."""
         preset, mod, fl, frm = self.parse(argv)
         if preset is not None and preset not in self.presets:
             raise Bad(f'unknown preset "{preset}"; presets: {", ".join(self.presets) or "(none)"}')
         if preset is None and mod is None:
             raise Bad('give a preset or --model (there is no default model)')
-        model = mod if mod is not None else self.presets[preset]['model']
-        if model not in self.models:
-            raise Bad(f'unknown model "{model}"; models: {", ".join(self.models) or "(none)"}')
+        models = [mod] if mod is not None else cands(self.presets[preset])
+        for model in models:
+            if model not in self.models:
+                raise Bad(f'unknown model "{model}"; models: {", ".join(self.models) or "(none)"}')
         merged = dict(self.presets[preset]['flags']) if preset is not None else {}
         for k, v in fl.items():
             merged[k] = v
-        self.check_flags(model, merged)      # the preset's and the call's together, as that model sees them
-        return preset, model, merged, frm or '-'
+        if len(models) == 1:
+            self.check_flags(models[0], merged)      # the preset's and the call's together, as that model sees them
+        return preset, models, merged, frm or '-'
+
+    def pick(self, models, merged, frm, size):
+        """The model a call goes to ("A preset with a list of models" in aos-spec/llm/kernel/impl): the only one; of
+        several, the first the limit table does not refuse (no table, or a broken one: the first; all refused: the
+        first, and admit refuses the call with 5), chosen once, as the call comes in. Its flags are checked then: one
+        it does not take makes the call wrong (Bad: 2)."""
+        model = models[0]
+        if len(models) > 1 and self.limits is not None:
+            with self.cv:
+                model = next((m for m in models if self.limits.judge(m, frm, size).action != 'refuse'), model)
+        self.check_flags(model, merged)
+        return model
+
+    @staticmethod
+    def answer_text(text, model=None):
+        """The text an answer is written as, ending in a newline (none when empty). model: the call went through a preset
+        with a list of models, and its reply, a JSON object, gets "model", the name of the one used ("A preset with a
+        list of models"); a reply that is not one stays as it is."""
+        if model is not None:
+            try:
+                d = json.loads(text)
+            except ValueError:
+                d = None
+            text = json.dumps(dict(d, model=model), ensure_ascii=False) if isinstance(d, dict) else text
+        return text if not text or text.endswith('\n') else text + '\n'
 
     def fail_text(self, msg):
         return f'llm kernel {self.root}: {msg}'

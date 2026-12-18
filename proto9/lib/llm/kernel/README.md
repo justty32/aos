@@ -25,7 +25,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmknconf.py`：`X/llm/notify.json`、`X/llm/window.json` 的預設、檢查與重讀（改了才讀，每改一次記一行）。
 - `llmkquiet.py`：`llm quiet` 的開關（只在記憶體，重起就沒了）與 `parse_duration`（`llm hold` 也用）。
 - `llmktell.py`：`Sender`，經 `Host.say` 對 X 的 agent 說、經 `Host.mail` 寄窗口；寄不出去的留在 `X/llm/outbox.json`（最多 50 封、每 60 秒再試，重起接著試）。`Host.has_agent` 是假的只寫 log。
-- `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀。
+- `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀；preset 的 `"model"` 可寫一串，一通進來時挑第一個上限表不擋的（`pick`），回覆多一個 `"model"`。
 - `llmksend.py`：把一次呼叫交給模型：另一支 llm（它的 2、3、5 照傳回），或自己經 `lib/llm/oaicli.py` 問 OpenAI 格式的網址；帳本與 `llm tokens`。
 
 ## 接縫（之後的人從這裡接）
