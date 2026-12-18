@@ -114,4 +114,4 @@ The log, `llm queue`, and the dropped line show who as `X itself (<the rest of t
 - The selected model must accept flags supplied with the call. Otherwise, the call is wrong (2).
 - A model a limit only makes wait is not skipped: the call waits for it.
 - Choosing again, consider only the listed models that accept the call's flags and images.
-- The `before_call` hooks see the model chosen when the call comes in. A model chosen later that they have not seen goes to them first; one they block leaves the list and L chooses again. None left: 5.
+- The `before_call` hooks see the model chosen when the call comes in. A model chosen later that they have not seen goes to them first; one they block leaves the list and L chooses again; the first one they saw stays: the list never runs out.

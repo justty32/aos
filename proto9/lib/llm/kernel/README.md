@@ -26,7 +26,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmkquiet.py`：`llm quiet` 的開關（只在記憶體，重起就沒了）與 `parse_duration`（`llm hold` 也用）。
 - `llmktell.py`：`Sender`，經 `Host.say` 對 X 的 agent 說、經 `Host.mail` 寄窗口；寄不出去的留在 `X/llm/outbox.json`（最多 50 封、每 60 秒再試，重起接著試）。`Host.has_agent` 是假的只寫 log。
 - `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀；preset 的 `"model"` 可寫一串。
-- `llmkpick.py`：`PickMixin`，一通去哪個模型、准不准進來：`fits`（能去的）、`choose`（照順序第一個上限表不擋的，一次挑只讀一次表；進來時與排頭各挑一次）、`admit`、`warn_new`（warn 每通每模型每列記一次）、`hook_again`（排頭換到 hook 沒看過的模型時再問 `before_call`）、`answer_text`（回覆加 `"model"`，不解開重寫）。
+- `llmkpick.py`：`PickMixin`，一通去哪個模型、准不准進來：`fits`（能去的）、`choose`（照順序第一個上限表不擋的，一次挑只讀一次表；進來時與排頭各挑一次）、`admit`、`warn_new`（warn 每通每模型每列記一次）、`hook_again`（排頭換到 hook 沒看過的模型時另開一條線再問 `before_call`，問的時候讓出隊頭）、`answer_text`（回覆加 `"model"`，不解開重寫）。
 - `llmksend.py`：把一次呼叫交給模型：另一支 llm（它的 2、3、5 照傳回），或自己經 `lib/llm/oaicli.py` 問 OpenAI 格式的網址；帳本與 `llm tokens`；回來的字遮金鑰（`mask`：原字照換，是 JSON 的話也看解開跳脫後的每個字串，有中才重寫）。
 
 ## 接縫

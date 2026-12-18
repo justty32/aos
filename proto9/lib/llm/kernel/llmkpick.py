@@ -3,7 +3,8 @@
 # llmkpart.LLMPart (self.cv, self.limits, self.models, self.log, self.fail_text, self.is_stopping; check_flags is
 # llmkconf's, openai_msgs llmksend's, table_read and tell_table llmkline's, gate prochook's). A call's model is chosen
 # where it is judged, under one hold of self.cv: the verdict that chose it is the one that lets it in or not. A model
-# chosen again at the head that the before_call hooks have not seen goes to them first (hook_again, outside self.cv).
+# chosen again at the head that the before_call hooks have not seen goes to them first (hook_again, on a thread of its
+# own, the call standing aside meanwhile).
 import json, time
 
 from llmkbase import Bad
@@ -55,15 +56,19 @@ class PickMixin:
         5; a --content hook gets req too). -> None (into the queue) or (rc, text): not queued, one ledger line with that
         rc. row: from, preset, model, size (stdin bytes); row["model"] becomes the one chosen (choose; with no table the
         first). models: the call's, in order; why: fits()'s why-nots; merged: its flags; raw: its stdin; req: it read as
-        JSON. The reading is told (tell_table) before anything can raise. A hold does not change any of this."""
+        JSON. The reading is told (tell_table) before anything can raise. Its warn lines (warn_new) go to the log
+        before a refusal, and otherwise once the hooks let the call through: none for a call they block. A hold does
+        not change any of this."""
         if self.is_stopping():
             return 1, self.fail_text('stopping')
+        seen, v = row.setdefault('warned', set()), None
         if self.limits is not None:
             with self.cv:       # numbered as it is made, as the head's are (llmkline.tell_table)
                 v, row['model'] = self.choose(models, row['from'], row['size'])
                 read = self.table_read(v)
-            self.warn_new(v, row['model'], row.setdefault('warned', set()))
             self.tell_table(read)
+            if v.action in ('refuse', 'broken'):
+                self.warn_new(v, row['model'], seen)
             if v.action == 'refuse':      # "Blocked by a limit" in aos-spec/impl/std/limit: one log line each
                 self.log(f'refused a call from {W.clean(row["from"])} (model {row["model"]}): {v.line}')
             if v.action in ('refuse', 'broken'):
@@ -74,6 +79,8 @@ class PickMixin:
                                             'model': row['model'], 'args': merged}, more={'content': req})
         if blocked:
             return 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}')
+        if v is not None:
+            self.warn_new(v, row['model'], seen)
         return None
 
     def warn_new(self, v, model, seen):
@@ -85,23 +92,29 @@ class PickMixin:
                 seen.add((model, k))
                 self.log(w)
 
-    def hook_again(self, e):
-        """(outside self.cv; e is the head of the queue, its thread's own) The head chose e["model"], which the
-        before_call hooks have not seen (e["hooked"]: the ones they let through): they are asked for it, as at the
-        door ("A preset with a list of models"). Let through: e goes on (judged again, then sent). Blocked: that model
-        leaves e["models"] and the head chooses again among the rest; none left: 5, the block's words."""
-        with self.cv:
-            m = e['model']
+    def hook_again(self, e, m):
+        """(on a thread of its own, out of self.cv) The head chose m for e, a model the before_call hooks have not seen
+        (e["hooked"]: the ones they let through): they are asked about it, as at the door ("A preset with a list of
+        models"), while e stands aside (e["hooking"]: llmkline.my_turn passes over it) and the calls behind it may be
+        judged and sent. Let through: m joins e["hooked"]; blocked: m leaves e["models"]. Either way e is judged again
+        where it stands. The list never runs out: the model chosen at the door stays in it, let through already. A call
+        that ended meanwhile (dropped, hung up, L stopping) left without waiting for this: what the hooks say is not
+        kept. The hook's process is one of self.children: wait_done ends it with the rest."""
         preset, merged, req = e['ask']
-        blocked = self.gate('before_call', {'llm': self.root, 'from': e['frm'], 'preset': preset, 'model': m,
-                                            'args': merged}, more={'content': req})
+        try:
+            blocked = self.gate('before_call', {'llm': self.root, 'from': e['frm'], 'preset': preset, 'model': m,
+                                                'args': merged}, more={'content': req})
+        except Exception as x:      # not to be: the call would stand aside for ever; m is taken as blocked
+            self.log(f'before_call hooks could not be asked about call {e["n"]}, model {m} ({x!r}); not sent to it')
+            blocked = True
         with self.cv:
+            if e['hooking'] != m or e['end'] is not None or e not in self.q or self.is_stopping():
+                return
             if blocked is None:
                 e['hooked'].add(m)
             else:
                 e['models'] = [x for x in e['models'] if x != m]
-                if not e['models'] and e['end'] is None:
-                    e['end'], e['why'] = (5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}')), 'refused'
+            e['hooking'] = None
             self.cv.notify_all()
 
     @staticmethod
@@ -110,12 +123,12 @@ class PickMixin:
         with a list of models, and a reply that is a JSON object gets "model", the name of the one used ("A preset with
         a list of models"), put in before its last "}": the reply is read only to see that it is one, never written
         again, so it stays as the model's side sent it (its keys masked, llmksend.redact). A reply with "model" already
-        keeps its own (for example another llm kernel behind, naming the one it used); one that is not an object stays
-        as it is."""
+        keeps its own (for example another llm kernel behind, naming the one it used); one that is not an object, or is
+        too deeply nested to be read, stays as it is."""
         if model is not None:
             try:
                 d = json.loads(text)
-            except ValueError:
+            except (ValueError, RecursionError):      # too deep to read: stays as it is
                 d = None
             if isinstance(d, dict) and 'model' not in d:
                 body = text.rstrip()        # an object: "}" last but for JSON blanks

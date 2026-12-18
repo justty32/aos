@@ -3,12 +3,13 @@
 # "llm limit", "When the llm kernel judges" in its impl (the table itself is llmklimit). A mixin of llmkpart.LLMPart
 # (self.cv, self.table_lk, self.q, self.limits, self.limit, self.root, self.log, self.fail_text; held() and hold_words() are
 # llmkhold's; choose, warn_new and hook_again llmkpick's). A queue entry: {n, state waiting|running|done, t, sent, model,
-# models, hooked, ask, warned, frm, size, msgs, cancel, why, end}; "done" = its answer is in hand (a drop comes too late
-# then); model: the one chosen, models: the ones the head may choose among (llmkpick.fits), hooked: the ones the
-# before_call hooks let through, ask: (preset, flags, stdin read) for them, warned: the warn lines said. The on_*
-# methods and queue_words are empty here: the notices (llmknote) fill them; each is called once, in one place, outside
-# self.cv, through hook_tell (what it raises is logged).
-import re, time
+# models, hooked, hooking, ask, warned, frm, size, msgs, cancel, why, end}; "done" = its answer is in hand (a drop comes
+# too late then); model: the one chosen (one the before_call hooks let through, but when a limit refused it at the
+# head), models: the ones the head may choose among (llmkpick.fits), hooked: the ones the hooks let through, hooking:
+# the one they are asked about now (the call stands aside meanwhile), ask: (preset, flags, stdin read) for them,
+# warned: the warn lines said. The on_* methods and queue_words are empty here: the notices (llmknote) fill them; each
+# is called once, in one place, outside self.cv, through hook_tell (what it raises is logged).
+import re, threading, time
 
 import aoslib as L
 import proclib as P
@@ -87,17 +88,18 @@ class LineMixin:
         return self.limits.queue_limit(self.limit) if self.limits is not None else (self.limit, True)
 
     def wait_turn(self, e, out):
-        """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or a limit refused it at the head: e['end']).
+        """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or refused at the head: e['end']).
         Each time the head reads the limit table (judged on it, or kept out by a full queue first), the notices hear
         how it read (on_limits, as at the admission), once the cv is left: a head that keeps waiting tells a table read
-        well again too. One that leaves without a new reading (hung up, stopping, dropped) tells nothing."""
+        well again too. One that leaves without a new reading (hung up, stopping, dropped) tells nothing. The hooks are
+        asked about a new model on a thread of their own (hook_again): stopping, a hang-up or a drop end it at once."""
         pause = False
         while True:
             got, read = self.wait_turn1(e, out, pause)
             if read is not None:
                 self.tell_table(read)
-            if got == 'hook':        # a model the before_call hooks have not seen: asked here, out of the cv
-                self.hook_again(e)
+            if got == 'hook':        # a model the before_call hooks have not seen: asked out of the cv
+                threading.Thread(target=self.hook_again, args=(e, e['hooking']), daemon=True).start()
                 pause = False
                 continue
             if got is not None:
@@ -144,13 +146,16 @@ class LineMixin:
 
     def my_turn(self, e):
         """(under self.cv) May the waiting call e be sent now? Not while held; first waiting (in queue order: first come,
-        unless moved); fewer sending than the limit; the head judged again on the limit table, its model chosen again
-        among e["models"] (llmkpick.choose: "A preset with a list of models"; it waits on a row of its own, "who"
-        "each", and so do all behind it: first come, first sent). Kept out by a full queue, the head still tells how
-        the table read (the max came from it): a fixed table is heard while the queue stays full. Warn limits newly
-        over are logged (warn_new); a model chosen that the before_call hooks have not seen is not sent nor waited
-        for until they have (e["rehook"]: wait_turn asks them, out of the cv, and the head is judged again)."""
-        if self.held() or next((x for x in self.q if x['state'] == 'waiting' and x['end'] is None), None) is not e:
+        unless moved; one the before_call hooks are being asked about stands aside); fewer sending than the limit; the
+        head judged again on the limit table, its model chosen again among e["models"] (llmkpick.choose: "A preset
+        with a list of models"; it waits on a row of its own, "who" "each", and so do all behind it: first come, first
+        sent). Kept out by a full queue, the head still tells how the table read: a fixed table is heard while the queue
+        stays full. Warn limits newly over are logged (warn_new), before a refusal too (as admit does); a model chosen
+        that the before_call hooks have not seen is not sent nor waited for, nor its warns said, until they let it
+        through: e stands aside (e["hooking"]; wait_turn has them asked), the calls behind may be judged and sent
+        meanwhile, and then e is judged again where it stands."""
+        if self.held() or next((x for x in self.q if x['state'] == 'waiting' and x['end'] is None
+                                and x['hooking'] is None), None) is not e:
             return False
         most, ok = self.max_running()
         if sum(1 for x in self.q if sending(x)) >= most:
@@ -159,17 +164,20 @@ class LineMixin:
             return False
         if self.limits is None:
             return True
-        v, e['model'] = self.choose(e['models'], e['frm'], e['size'])
+        v, m = self.choose(e['models'], e['frm'], e['size'])
         e['table'] = self.table_read(v)        # told after the cv is left (wait_turn)
         if v.action in ('refuse', 'broken'):
-            e['end'], e['why'] = (v.rc, self.fail_text(v.line)), 'refused' if v.action == 'refuse' else 'broken'
+            e['model'], e['end'], e['why'] = m, (v.rc, self.fail_text(v.line)), v.action.replace('refuse', 'refused')
+            self.warn_new(v, m, e['warned'])
             if v.action == 'refuse':
-                self.log(f'refused call {e["n"]} at the head of the queue (from {W.clean(e["frm"])}, model {e["model"]}): {v.line}')
+                self.log(f'refused call {e["n"]} at the head of the queue (from {W.clean(e["frm"])}, model {m}): {v.line}')
             return False
-        self.warn_new(v, e['model'], e['warned'])
-        if e['model'] not in e['hooked']:
-            e['rehook'] = True
+        if m not in e['hooked']:
+            e['hooking'] = e['rehook'] = m
+            self.cv.notify_all()        # the next waiting call may be the head now
             return False
+        e['model'] = m
+        self.warn_new(v, m, e['warned'])
         return v.action == 'pass'
 
     # ----- llm queue ("llm queue lines" in aos-spec/llm/kernel/queue) -----

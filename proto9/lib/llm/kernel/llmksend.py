@@ -31,43 +31,52 @@ def behind_class(text):
     return 'failed', 'other'
 
 
+STR_RE = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)      # a JSON string as it stands, quotes and escapes in it
+DEEP = json.dumps('(reply not shown: too deeply nested to mask its key)')
+
+
 def mask(s, key):
     """The key as *** ("Masking keys" in aos-spec/llm/kernel/key): where it stands as it is, and inside any string of a
-    JSON text once decoded, where an escape ("abc\\u003123") hides it from the first. A JSON text with a decoded string
-    (or object key) holding it is written again, those strings masked; non-ASCII as it is, unless a lone surrogate is
-    in it (then every one as \\u....); one with none stays byte for byte as it came."""
+    JSON text once decoded, where an escape ("abc\\u003123") hides it from the first. In a JSON text each string (or
+    object key) that holds it once decoded is put back in its place masked; nothing else of the text changes (numbers,
+    blanks, a key twice in one object: each string is looked at where it stands, nothing is read into a dict). A
+    masked string keeps non-ASCII as it is, unless a lone surrogate is in it (then every one as \\u....). Text that
+    is not JSON stays as it is. A text too deeply nested for the reader is looked at the same way; an escape in it that
+    is not in a string that decodes leaves nothing of it going out (one line saying so): never a hidden key."""
     s = s.replace(key, '***')
     if '\\' not in s:         # no escape: each string decodes to what stands, already masked
         return s
     try:
-        doc = json.loads(s)
-    except (ValueError, RecursionError):
+        json.loads(s)
+        deep = False
+    except ValueError:
         return s
-    hit = []
+    except RecursionError:      # it may be JSON: its strings are looked at all the same, fail-safe
+        deep = True
+    bad = []
 
-    def walk(x):
-        if isinstance(x, str):
-            if key in x:
-                hit.append(x)
-                return x.replace(key, '***')
-            return x
-        if isinstance(x, list):
-            return [walk(v) for v in x]
-        if isinstance(x, dict):
-            return {walk(a): walk(b) for a, b in x.items()}
-        return x
-    try:
-        doc = walk(doc)
-    except RecursionError:      # too deep to look into: nothing of it goes out
-        return json.dumps('(reply not shown: too deeply nested to mask its key)')
-    if not hit:
-        return s
-    out = json.dumps(doc, ensure_ascii=False)
-    try:
-        out.encode('utf-8')
-    except UnicodeEncodeError:
-        out = json.dumps(doc)
-    return out + s[len(s.rstrip()):]
+    def one(m):
+        t = m.group(0)
+        if '\\' not in t:
+            return t
+        try:
+            x = json.loads(t)
+        except ValueError:
+            bad.append(t)
+            return t
+        if key not in x:
+            return t
+        x = x.replace(key, '***')
+        y = json.dumps(x, ensure_ascii=False)
+        try:
+            y.encode('utf-8')
+        except UnicodeEncodeError:
+            y = json.dumps(x)
+        return y
+    out = STR_RE.sub(one, s)
+    if deep and (bad or '\\' in STR_RE.sub('', s)):     # an escape outside the strings, or in one that does not
+        return DEEP                                      # decode, could hide the key: not read as JSON, not shown
+    return out
 
 
 class SendMixin:
