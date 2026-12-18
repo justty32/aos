@@ -36,10 +36,10 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 1. 在 `<放港口的夾>/.src/eca-peer-<機器名>` 組出那隻 eca 的原始碼夾：安裝裡 `lib/peer/eca-peer/` 的檔，加上連進安裝的連結（`.exec`、四支信與時間的工具、`mail_notify`）。
 2. 在根的 kernel 底下起 `peer-<機器名>`（工作夾 `<放港口的夾>/.work/<機器名>`）。`--env NAME=VALUE` 會交給 `kernel exec`，例如選 CLI 用哪個帳號。
 3. 建連結 `<放港口的夾>/<機器名>`。
-4. 建 `N/peer`（`.exec` 連到安裝裡的 `$AOS_HOME/lib/peer/peer`，原本指到別處（例如 repo）就改指過來；`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
+4. 建 `N/peer`（`.exec` 連到安裝裡的 `$AOS_HOME/lib/peer/peer`，原本指到別處（例如 repo）就改指過來；`.exec` 若是一般檔或夾，原樣留著、說出來、退 1；`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
 5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。
 
-`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：連結指的檔不在了它會說。安裝裡沒有 `lib/peer/`（舊版）它不做、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec` 連結每次 `sync` 都對一次：指到別處（安裝換了路徑）就改指回現在的安裝，不是連結的不動。
+`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：連結指的檔不在了它會說。`AOS_HOME` 沒設、不是絕對路徑（例如 `.`、`home`）或含空白，或安裝裡沒有 `lib/peer/`（舊版）、`lib/peer/peer` 不能執行，它什麼都不動、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec` 連結每次 `sync` 都對一次：指到別處（安裝換了路徑）就改指回現在的安裝，不是連結的不動。
 
 ## 那隻 eca（`eca-peer/`）
 

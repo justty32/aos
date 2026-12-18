@@ -13,11 +13,13 @@
   --every    how often peer-clock runs sync (default 30m)          --no-timer  add no timer
   --env      one more environment variable for the agent, as `kernel exec --env` takes it (say, the CLI's own
              CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when the agent is started
-  env        AOS_HOME (required): the install the port runs from; nothing is written there. Everything the port runs
-             is taken from it, whichever copy of this program is run: the template $AOS_HOME/lib/peer/eca-peer, the
-             links of the agent's source, and N/peer/.exec -> $AOS_HOME/lib/peer/peer (a link that points elsewhere,
-             say into a repo, is pointed there again)
-  exit       0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use, nothing done"""
+  env        AOS_HOME (required, an absolute path without blanks): the install the port runs from; nothing is written
+             there. Everything the port runs is taken from it, whichever copy of this program is run: the template
+             $AOS_HOME/lib/peer/eca-peer, the links of the agent's source, and N/peer/.exec -> $AOS_HOME/lib/peer/peer
+             (a link that points elsewhere, say into a repo, is pointed there again; the installed peer must be there
+             and executable first)
+  exit       0 set up | 1 a step failed, said in English; the steps before it stay (also: N/peer/.exec is there and is
+             not a link: it is left as it is) | 2 bad use, nothing done"""
 import json
 import os
 import subprocess
@@ -37,6 +39,7 @@ LINKS = {'.exec': 'lib/agent/agent-src',                       # in the source -
          'agent/tools/mail_show': 'tool/base/mail_show', 'agent/tools/now': 'tool/base/now',
          'agent/hooks/new_mail/notify/mail_notify': 'lib/agent/mail/mail_notify'}
 TIMER = 'peer-clock'
+ME = os.path.basename(sys.argv[0]) or 'aos-peer-setup'        # the name it was run by, for help and errors
 REQ_WAIT = 60
 
 
@@ -151,6 +154,10 @@ def peer_folder(home, o, node, say):
     for p in (d, os.path.join(node, peeraddr.ROOT_WORD)):
         os.makedirs(p, mode=0o700, exist_ok=True)
     link, prog = os.path.join(d, '.exec'), os.path.join(home, PEER, 'peer')
+    if os.path.lexists(link) and not os.path.islink(link):
+        kind = 'folder' if os.path.isdir(link) else 'file'
+        raise Stop(f'{link} is there and is not a link (a {kind}): left as it is; move it away, then run this '
+                   f'again to link it to {prog}')
     if os.path.islink(link) and os.readlink(link) != prog:
         say(f'{link}: pointed at {prog} (it was {os.readlink(link)})')
         os.unlink(link)
@@ -221,26 +228,32 @@ def options(argv):
 
 def main(argv):
     if argv[:1] in (['help'], ['-h'], ['--help']) or not argv:
-        print(__doc__)
+        print(__doc__.replace('usage: peer-setup', f'usage: {ME}', 1))
         return 0 if argv else 2
     home = os.environ.get('AOS_HOME', '')
     try:
         o = options(argv)
+        if not home.startswith('/') or any(c.isspace() for c in home):
+            raise ValueError('AOS_HOME must be set to the install, an absolute path without blanks '
+                             f'(it is {json.dumps(home) if "AOS_HOME" in os.environ else "not set"})')
         if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
             raise ValueError('AOS_HOME must name an aos install (it has no bin/aos)')
         if not os.path.isfile(os.path.join(home, PEER, 'peer')) or not os.path.isdir(template(home)):
             raise ValueError(f'the install at AOS_HOME has no {PEER}/peer or {PEER}/eca-peer: install a version '
                              'that carries the port program, then run this again')
+        if not os.access(os.path.join(home, PEER, 'peer'), os.X_OK):
+            raise ValueError(f'{os.path.join(home, PEER, "peer")} is not executable: the install is broken; '
+                             'install again, then run this again')
         inside = [d for d in (os.path.realpath(home), os.path.realpath(o['root']))
                   if (os.path.realpath(o['ports']) + '/').startswith(d + '/')]
         if inside:
             raise ValueError(f'--ports must be outside AOS_HOME and the root (it is in {inside[0]})')
     except ValueError as e:
-        print(f'error: peer-setup: {e} (peer-setup --help)')
+        print(f'error: {ME}: {e} ({ME} --help)')
         return 2
 
     def say(s):
-        print(f'peer-setup: {s}', flush=True)
+        print(f'{ME}: {s}', flush=True)
     try:
         rc, out = aos(home, ['req', o['root'], 'state'])
         if rc != 0 or out != 'running':
@@ -256,7 +269,7 @@ def main(argv):
         if o['timer']:
             timer(home, o, node, say)
     except (Stop, OSError) as e:
-        print(f'error: peer-setup: {e if isinstance(e, Stop) else f"{e.strerror}: {e.filename}"}')
+        print(f'error: {ME}: {e if isinstance(e, Stop) else f"{e.strerror}: {e.filename}"}')
         return 1
     say(f'done. First trip: {os.path.join(home, "bin", "aos")} exec {o["addr"]}/peer sync')
     return 0

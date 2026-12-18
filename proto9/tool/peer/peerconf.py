@@ -60,7 +60,8 @@ def load(peer_dir):
         with open(p, encoding='utf-8') as f:
             d = json.load(f)
     except OSError as e:
-        raise ConfError(f'cannot read {p} ({e.strerror}): a port needs it; see proto9/tool/peer/README.md')
+        raise ConfError(f'cannot read {p} ({e.strerror}): a port needs it; aos-peer-setup writes '
+                        'it (proto9/tool/peer/README.md in the aos repo)')
     except ValueError as e:
         raise ConfError(f'{p} is not JSON ({e})')
     if not isinstance(d, dict):

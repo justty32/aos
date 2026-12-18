@@ -10,7 +10,8 @@
   hold     hold sending (receiving goes on): `hold 30m` delays it 30 minutes (a whole number with s, m, h or d),
            `hold` pauses it until go; never longer than "hold_max" in all since a ship last sailed
   go       release the hold. go sails nothing: the next ship sails as scheduled; to sail at once run sync
-  <port>   the folder N of a port; this program is N/peer/.exec and reads N/peer/conf.json (README.md beside it)
+  <port>   the folder N of a port; this program is N/peer/.exec and reads N/peer/conf.json (written by aos-peer-setup;
+           described in proto9/tool/peer/README.md in the aos repo)
   env      AOS_HOME (required): requests go through $AOS_HOME/bin/aos, letters through the install's mail modules
   exit     0 done (also: held, or another sync is running) | 1 failed or refused, said in English | 2 bad use or settings"""
 import os
