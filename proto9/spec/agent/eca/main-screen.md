@@ -12,6 +12,8 @@ Requests and "The bundled program is a wrapper": see aos-spec/base/req. exec and
 
 The last line of stdout is the screen's name xxx; to attach, use `open -a`. Without `-a`, open is a request to X.
 
+If X's CLI has no screen (which CLIs have one is up to the implementation), open refuses: return a non-zero exit code, with one English sentence on stdout saying this agent's llm has no screen and to talk to it by mail. Do not open anything.
+
 ### open -a
 
 `-a` (`--attach`): after opening, attach the caller's terminal to the screen. Attaching is only possible on the caller's side (the agent has no terminal), so `open -a` is run, not requested: `aos exec X eca open -a` (see "Words that need the caller's side" in aos-spec/base and "The bundled program is a wrapper" in aos-spec/base/req).

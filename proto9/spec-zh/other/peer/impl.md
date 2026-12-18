@@ -68,4 +68,4 @@ N agent timer add --name peer-clock --every 30m -t 600 -- $AOS_HOME/bin/aos exec
 
 ## 門牌
 
-門牌裡的投遞程式是連到安裝裡那一支（`mail-exec`）的連結。要把信放進信箱、又要知道它是不是確定進去了，程式叫安裝裡的 `mailput.put_to`，用 `mailspool.check_letter` 檢查信，兩個都經 `$AOS_HOME/lib/base/aospath.py` 找。這些是安裝的東西，不是哪份規範寫的：aos 換版時這裡可能要跟著改。
+門牌裡的投遞程式是連到安裝裡那一支（`mail-exec`）的連結；指到別處的連結，下一次 sync 指回來。要把信放進信箱、又要知道它是不是確定進去了，程式叫安裝裡的 `mailput.put_to`，用 `mailspool.check_letter` 檢查信，兩個都經 `$AOS_HOME/lib/base/aospath.py` 找。這些是安裝的東西，不是哪份規範寫的：aos 換版時這裡可能要跟著改。

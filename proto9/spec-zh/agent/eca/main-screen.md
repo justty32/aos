@@ -12,6 +12,8 @@
 
 stdout 最後一行是畫面的名字 xxx；要接上用 `open -a`。不帶 `-a` 的 open 是對 X 發請求。
 
+X 的 CLI 沒有畫面時（哪些 CLI 有畫面是實作），不開：返回碼非 0，stdout 一句英文說這隻 agent 的 llm 沒有畫面、請用信跟它說話。什麼都不開。
+
 ### open -a
 
 `-a`（`--attach`）：開完把叫的人的終端機接上畫面。接上只有在叫的人這邊做得到（agent 那邊沒有終端機），所以 `open -a` 是用跑的，不是請求：`aos exec X eca open -a`（見 aos規範/base 的「要在叫的人這邊做的字」與 aos規範/base/req 的「附的程式是包裝」）。

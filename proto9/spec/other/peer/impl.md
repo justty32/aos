@@ -71,4 +71,4 @@ The program works an address out by the rule in details (`kernel/procs` between 
 
 ## Stubs
 
-The delivery program in a stub is a link to the install's own (`mail-exec`). To put a letter into a mailbox and learn whether it surely went in, the program calls the install's `mailput.put_to` and checks letters with `mailspool.check_letter`, both found through `$AOS_HOME/lib/base/aospath.py`. These belong to the install, not to a spec: a new version of aos may require changes here.
+The delivery program in a stub is a link to the install's own (`mail-exec`); a link that points elsewhere is pointed at it again by the next sync. To put a letter into a mailbox and learn whether it surely went in, the program calls the install's `mailput.put_to` and checks letters with `mailspool.check_letter`, both found through `$AOS_HOME/lib/base/aospath.py`. These belong to the install, not to a spec: a new version of aos may require changes here.

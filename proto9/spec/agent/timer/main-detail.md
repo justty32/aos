@@ -19,6 +19,7 @@ The columns of `ls`: name TAB next TAB schedule TAB missed TAB last exit code TA
 
 - The missed column is `once` or `skip`.
 - For a timer not yet called, the exit code is `-`.
+- For a timer whose last run could not be called, the exit code is `cannot-be-called` (see "Failure" in main).
 - Times use local time with the time zone.
 - The target column prints the unreplaced form, per "Words with $" in the details of aos-spec/base/req.
 
