@@ -117,10 +117,11 @@ A line printed by `help` (usage and sentence, and the lines that explain an acti
 
 ## Composing a call from a declaration
 
-A reader holding "argument name to value" puts them into words by `"args"`:
+A reader holding "argument name to value" puts them into words by `"args"`. It composes only when every item has a `"name"`; `"args": []` is a call with no arguments. With no `"args"`, or an item without `"name"`, see "The minimal form".
 
 - Flags come before positional arguments. A flag is its `flag` followed by the value; a `bool` is the `flag` alone when true and left out when false; with `"value": "optional"` and a `null` value, the `flag` alone; with `"many"`, the whole pair repeats for each value.
-- Positional arguments in `"args"` order; for `"many"`, the values one after another.
+- Positional arguments in `"args"` order; for `"many"`, the values one after another. A `"many"` with no values adds nothing, not even its `--`.
+- `null` is a value only for a flag with `"value": "optional"`. Any other `null`, a `"required"` argument left out, a `"required"` `"many"` with no values, or a `"required"` `bool` that is false: do not compose; refuse the call.
 - Put `--` before a `"dashdash"` positional. If another positional value starts with `-`, put `--` before the first positional. At most one `--` in all: once it is there, a later `"dashdash"` positional adds none.
 - If `"stdin"` is an object (not `null`), that value goes on stdin; `json` is written as one line of JSON.
 - Put in front: `aos`, the key's first word, X, the rest of the key's words; a `<name>` position in the key becomes the name being called. Example: key `req a send` gives `aos req X a send --to /abs/root --status DONE hello`.

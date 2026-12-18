@@ -14,7 +14,7 @@ Spec: `iface/base/decl.md#/Which declaration entry answers`
 
 ## args
 
-An entry whose arguments all have a `name` is typed: each says its flag, type, whether it is required, many or one. Otherwise it is the minimal form: only `usage` and `help`, words you place yourself.
+An entry whose `args` all have a `name` is typed (`"args": []` takes none): each says its flag, type, whether it is required, many or one. Items with only `usage` and `help` are the minimal form, words you place yourself; no `args` means X did not say.
 Spec: `iface/base/decl-fields.md#/One argument item`
 
 ## a statement
@@ -60,7 +60,9 @@ Spec: `iface/base/cmd/req.md#/aos call looks at the declaration first`
 
 ## aos_call
 
-A tool that calls X by one entry: the key as `aos_decl` prints it, and `args` by name, or `argv` for the minimal form. It refuses a key not declared and an entry that needs `tty`. It is not given by default: someone gives it to X. `doc/handbook/tool.md#/req/tools add`
+A tool that calls X by one entry: the key as `aos_decl` prints it, and `args` by name, or `argv` for an entry with no `args` or unnamed ones. It refuses a key not declared and an entry that needs `tty`. No source gives it; someone gives it to X. `doc/handbook/tool.md#/req/tools add`
+
+Mind: it reaches everything this account can run, in the whole tree and on this machine: `object` is any path, every tool folder reads as an `exec` entry, a meta mapping or a hook can run any command. Give it only to an agent you trust, or put a whitelist in front of it with a `before_tool -b` hook. `iface/agent/hook-tool.md#/Block command-running tools in before_tool`
 Spec: `iface/base/decl-fields.md#/Composing a call from a declaration`
 
 # works

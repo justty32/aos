@@ -1,6 +1,6 @@
 {
  "name": "aos_call",
- "description": "Call an object by one entry of its declaration (read it first with aos_decl). An entry whose args all have a \"name\" takes args by name; any other takes argv, the words after the key, as its usage shows. It runs aos exec or aos req as the key says; the result is the call's stdout, then its stderr, and its exit code.",
+ "description": "Call an object by one entry of its declaration (read it first with aos_decl). An entry with \"args\" that all have a \"name\" (or \"args\": []) takes args by name; one with no \"args\", or unnamed ones, takes argv, the words after the key, as its usage shows. It runs aos exec or aos req as the key says, and so reaches anything this account can run; the result is the call's stdout, then its stderr, and its exit code.",
  "inputSchema": {
   "type": "object",
   "properties": {

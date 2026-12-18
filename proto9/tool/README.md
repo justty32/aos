@@ -21,7 +21,7 @@ proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、
 | `list_dir` | 列一個夾：一行「名字 TAB file／folder／link／fifo… TAB 大小或連結指到哪」；`depth`（最多 10）、`offset`、`limit`（預設 200） | 12-10 新寫 |
 | `write_file` | 寫檔，**只准寫在 cwd 底下**；`mode`：`new`（預設，已經有就不寫）、`replace`、`append`；缺的夾自己建 | 12-10 新寫 |
 | `aos_decl` | 讀一個物件的宣告（`.decl`），什麼都不叫：`object`（路徑）、`words`（只列這些字開頭的）；印的跟 `aos decl X 字…` 一字不差，宣告寫錯的每件後面多一行 `[warning] …`；沒宣告印一行 `[nothing declared] …`（還說可以問它的 help）、退 0；X 不在回 `NotFound` | 12-18 新寫（線 call-abi），接 `aos decl` |
-| `aos_call` | 照宣告的一條叫一個物件：`object`、`key`（`aos_decl` 印的那個鍵）、`args`（名字 → 值，給每個參數都有 `"name"` 的條）或 `argv`（鍵後面原樣接的字，給最小寫法的條）、`names`（鍵裡每個 `<…>` 依序填的字）、`stdin`；照規範「照宣告組出一次呼叫」組字，鍵是 exec 就 `aos exec`、是 req 就 `aos req`（不走 `aos call`）；結果是那次呼叫的 stdout 接 stderr、退碼照它；沒那一條、`needs` 有 `tty`、參數不合都拒絕、什麼都沒叫；限時 120 秒（到了連它起的整組行程一起收） | 12-18 新寫（線 call-abi）；**不連進任何原始碼夾**，要給的人自己加（見下面「怎麼加進一隻 agent」） |
+| `aos_call` | 照宣告的一條叫一個物件：`object`、`key`（`aos_decl` 印的那個鍵）、`args`（名字 → 值，給有 `"args"`、每個參數都有 `"name"` 的條；`"args": []` 也算，就是不帶參數）或 `argv`（鍵後面原樣接的字，給沒寫 `"args"` 或參數沒名字的條）、`names`（鍵裡每個 `<…>` 依序填的字）、`stdin`；照規範「照宣告組出一次呼叫」組字，鍵是 exec 就 `aos exec`、是 req 就 `aos req`（不走 `aos call`）；結果是那次呼叫的 stdout 接 stderr、退碼照它；沒那一條、`needs` 有 `tty`、參數不合都拒絕、什麼都沒叫（拒絕時宣告的警告照樣附上）；限時 120 秒（到了連它起的整組行程一起收）。**給了它就等於給了這個帳號在整棵樹與這台機器上能跑的一切**（見下面「怎麼加進一隻 agent」） | 12-18 新寫（線 call-abi）；**不連進任何原始碼夾**，要給的人自己加（見下面「怎麼加進一隻 agent」） |
 
 參數一律是 stdin 的一個 JSON 物件（tooldef 第2條），結果印 stdout；失敗印一行 `<工具>: error: <代號> <原因>`、退 1。相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent 第28條）。路徑參數（`path`、index_view 的 `index`）開頭可以寫 `$AOS_HOME`、`$AOS_AGENT_SELF`、`$AOS_KERNEL`（或 `${…}` 寫法），後面接 `/`、`#` 或什麼都不接，工具換成環境裡那個變數的值；只換開頭那一段，別處的 `$` 照字面；那個變數沒設或是空的回 `VarUnset`。write_file 也換，換完照舊只准寫在 cwd 底下。三支 mail 靠 env 的 `AOS_AGENT_SELF` 知道自己是哪隻（agent 第17條：agent 叫工具時會給），要那隻 agent 在跑（mail 第4條）。
 
@@ -68,7 +68,7 @@ aos req X agent tools add "$(realpath proto9/tool/base/now)"     # 跑著的 age
 ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原始碼夾，起來就有
 ```
 
-`aos_decl` 已連進 eca-claude、fsm-image、fsm-text 三個原始碼夾（跟讀檔那幾支一起）。`aos_call` 能叫任何宣告過的東西（包括會改東西的），所以沒連進任何原始碼夾；要給一隻 agent 時照上面兩種擇一：`aos req X agent tools add "$AOS_HOME/tool/base/aos_call"`（跑著的）或 `ln -s ../../../../tool/base/aos_call S/agent/tools/aos_call`（寫進原始碼夾）。
+`aos_decl` 已連進 eca-claude、fsm-image、fsm-text 三個原始碼夾（跟讀檔那幾支一起）。`aos_call` 沒連進任何原始碼夾，因為它不是「只叫宣告過的東西」那麼窄：`object` 不限路徑；`aos decl` 把每個工具夾的 `tooldef.json` 讀成一條 exec，所以它叫得到這隻 agent 沒被給的工具（`write_file`…）；寫一份 meta.json 的 "mapping" 指到 `/bin/sh` 再配一份 `.decl` 就能跑任何指令；替 agent 加 hook 再 emit 也一樣。**給一隻 agent `aos_call`，等於把這個帳號在整棵樹與這台機器上能跑的一切交給它**：只給信得過的 agent，或在它前面用 `before_tool` 的 `-b` hook 擺白名單（hook 非 0 退出就擋下、stdout 是理由；規範 agent 的 hook-tool.md「Block command-running tools in before_tool」，用法見 handbook `hook.md` 的 hook add）。要給一隻 agent 時照上面兩種擇一：`aos req X agent tools add "$AOS_HOME/tool/base/aos_call"`（跑著的）或 `ln -s ../../../../tool/base/aos_call S/agent/tools/aos_call`（寫進原始碼夾）。
 
 裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`。工具會往上找到 `$AOS_HOME/lib/aostool/`，搬到哪都不用改程式。
 

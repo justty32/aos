@@ -38,6 +38,8 @@ def object_path(value, key="object"):
 
 def run_decl(x, words):
     """`aos decl -- X words...` -> (exit code, stdout text, [stderr lines]). Exit 2 (no such X) is the NotFound line."""
+    if any("\0" in w for w in [x] + list(words)):
+        toolio.die("ArgumentsBad", "a NUL character in the object or the words; no word can hold one")
     try:
         p = subprocess.run([aos(), "decl", "--", x] + list(words), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, timeout=LIMIT)
