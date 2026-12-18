@@ -12,14 +12,24 @@ A node folder holds its child nodes, plus
     @real  -> the real place (a link; cd there -- from there on it is the real body: what you write there is written)
     @state    a read-only copy of the real X/state when it is there (cat @state: running / stopping; gone = stopped)
     .sock  -> the real X/.sock when it is there (so `aos req . agent say hi` works from inside the node folder)
-Each node's list is kept for ttl seconds (0: read every time): a change on the disk shows at most ttl seconds later."""
+and, not listed (found when looked up by name; ls shows what it showed before), so that aos finds what it finds in X:
+    .exec  -> the real X/.exec when it is there
+    meta.json  a read-only copy of the real X/meta.json when it is a plain file of at most FILE_MAX bytes (served
+              whole or not at all)
+    N/        one aspect folder (disk.py: N in the "ext" list of X/meta.json, X/N a folder): a small folder holding
+              only N/.exec -> X/N/.exec and N/.sock -> X/N/.sock, each when it is there (so `aos exec . eca open`,
+              `aos exec eca open`, `aos req agent status` work from inside the node folder). A child node named N
+              wins: then there is no small folder (the aspect is reached through @real/N).
+The links point at X's path as joined from the root (not resolved), as @real does. Each node's list is kept for ttl
+seconds (0: read every time), its aspect folders with it: a change on the disk shows at most ttl seconds later."""
 import os, threading, time
 
 import disk as D
 import rules as R
 
 MAXDEPTH = 16          # how deep one folder's list looks down through procs that are left out
-META = ('@real', '@state', '.sock')
+META = ('@real', '@state', '.sock')       # listed in a node folder
+HIDDEN = ('.exec', 'meta.json')           # found by name only
 
 
 class Tree:
@@ -109,7 +119,8 @@ class Tree:
         return out
 
     def info(self, rule, path):
-        """(path, real path, places on the way, kids) of the node at path (names under the top folder), or None."""
+        """(path, real path, places on the way, kids, slot) of the node at path (names under the top folder), or None.
+        slot: a dict kept with the rest, filled when first needed (aspects())."""
         now = time.monotonic()
         hit = self.cache.get((rule, path))
         if hit is not None and hit[0] > now:
@@ -123,7 +134,7 @@ class Tree:
                 return None
             joined, rx, via = k
             anc = up[2] | via | {rx}
-        got = (joined, rx, anc, self.kids(joined, rx, rule, anc))
+        got = (joined, rx, anc, self.kids(joined, rx, rule, anc), {})
         if self.ttl > 0:
             if len(self.cache) > 4096:
                 self.cache = {k: v for k, v in self.cache.items() if v[0] > now}
@@ -142,24 +153,50 @@ class Tree:
         return None if rule is None else self.info(rule, tuple(path[1:]))
 
     def meta(self, nd, name):
+        """The entry of one name in META or HIDDEN in the node folder of nd, or None (not there)."""
         joined, rx = nd[0], nd[1]
         if name == '@real':
             return ('link', joined)
         if name == '@state' and self.disk.lexists(rx, 'state'):
             return ('file', os.path.join(rx, 'state'))
-        if name == '.sock' and self.disk.lexists(rx, '.sock'):
-            return ('link', os.path.join(joined, '.sock'))
+        if name in ('.sock', '.exec') and self.disk.lexists(rx, name):
+            return ('link', os.path.join(joined, name))
+        if name == 'meta.json' and self.read(('whole', os.path.join(rx, 'meta.json'))) is not None:
+            return ('file', ('whole', os.path.join(rx, 'meta.json')))
         return None
 
-    def entries(self, path):
-        """name -> ('dir', None) | ('link', target) | ('file', real path) in the folder at path, or None."""
-        if path == () and self.flat is None:
-            return {v: ('dir', None) for v, _ in self.list_views()}
+    def aspects(self, nd):
+        """name -> {link name: target} for the aspect folders of the node nd that no child node's name takes."""
+        slot = nd[4]
+        if 'aspects' not in slot:
+            slot['aspects'] = {n: {m: os.path.join(nd[0], n, m) for m in has}
+                               for n, has in self.disk.aspects(nd[1]).items() if n not in nd[3]}
+        return slot['aspects']
+
+    def folder(self, path):
+        """('node', info) | ('aspect', {link name: target}) for the folder at path (not the top of a mount with top
+        folders), or None. An aspect folder is a name under a node folder that is not a child node."""
         if path and path[-1] in META:
             return None
         nd = self.node(path)
-        if nd is None:
+        if nd is not None:
+            return ('node', nd)
+        up = self.node(path[:-1]) if path else None
+        if up is None:
             return None
+        links = self.aspects(up).get(path[-1])
+        return None if links is None else ('aspect', links)
+
+    def entries(self, path):
+        """name -> ('dir', None) | ('link', target) | ('file', key for read()) in the folder at path, or None."""
+        if path == () and self.flat is None:
+            return {v: ('dir', None) for v, _ in self.list_views()}
+        f = self.folder(path)
+        if f is None:
+            return None
+        if f[0] == 'aspect':
+            return {m: ('link', t) for m, t in f[1].items()}
+        nd = f[1]
         ents = {n: ('dir', None) for n in nd[3]}
         for m in META:
             e = self.meta(nd, m)
@@ -170,22 +207,31 @@ class Tree:
         return ents
 
     def lookup(self, path, name):
-        """Like entries(path).get(name), but a top folder named as a rule is there without being listed (with flat:
-        @-RULE at the top; @-P, P the flat view itself, too)."""
+        """Like entries(path).get(name), but some names are there without being listed: a top folder named as a rule
+        (with flat: @-RULE at the top; @-P, P the flat view itself, too); in a node folder HIDDEN and the aspect
+        folders. Order in a node folder: child nodes, then META / HIDDEN, then aspect folders."""
         if path == () and (self.flat is None or name.startswith('@-')):
             return ('dir', None) if self.top_rule(name[2:] if self.flat else name) is not None else None
-        if path and path[-1] in META:
+        f = self.folder(path)
+        if f is None:
             return None
-        nd = self.node(path)
-        if nd is None:
-            return None
+        if f[0] == 'aspect':
+            t = f[1].get(name)
+            return None if t is None else ('link', t)
+        nd = f[1]
         if name in nd[3]:
             return ('dir', None)
-        return self.meta(nd, name) if name in META else None
+        if name in META or name in HIDDEN:
+            return self.meta(nd, name)
+        return ('dir', None) if name in self.aspects(nd) else None
 
-    def read(self, real):
-        """The bytes of a file entry (@state), or None when it is gone."""
-        b = self.disk.read(real, D.FILE_MAX)
+    def read(self, key):
+        """The bytes of a file entry, or None when it is gone. key: a real path (@state: at most FILE_MAX bytes of it),
+        or ('whole', real path) (meta.json: None when it is over FILE_MAX bytes, never cut short)."""
+        if isinstance(key, tuple):
+            b = self.disk.read(key[1], D.FILE_MAX)
+            return None if b is None or len(b) > D.FILE_MAX else b
+        b = self.disk.read(key, D.FILE_MAX)
         return None if b is None else b[:D.FILE_MAX]
 
     def warn_missing(self, names):

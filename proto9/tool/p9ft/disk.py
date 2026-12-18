@@ -1,4 +1,4 @@
-# disk.py: how p9ft reads the real aos tree -- following links by hand so nothing ever leads back into its own mount, the procs under a kernel, a node's registration and whether it fits an interface; reads only, calls nothing.
+# disk.py: how p9ft reads the real aos tree -- following links by hand so nothing ever leads back into its own mount, the procs under a kernel, a node's registration, whether it fits an interface and its aspect folders; reads only, calls nothing.
 """Why by hand: p9ft answers its mount on one thread. Had it asked the OS to follow a link that leads into that mount
 (`kernel add $PWD` run inside it stores such a link), the OS would ask p9ft and p9ft would wait on itself forever. So
 real() follows every link step by step and looks at each step's text before touching it: a step that is the mount
@@ -9,12 +9,24 @@ Fits (user paragraph 354: registration first, then the folder, nothing called):
         is a JSON object whose "ext" list holds the name. Read through real() like everything else.
     not registered (no X/meta.json, not readable, not a JSON object, not listed): by the folder --
         kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
-        any other name N: X/N is a folder (request spec rule 9: a domain's calls live in X/<domain>/)."""
+        any other name N: X/N is a folder (request spec rule 9: a domain's calls live in X/<domain>/).
+
+Aspect folders (aspects(); draft thinking/2026-12/18/ext-facet-1218, 06): the names N in the "ext" list of X/meta.json
+that are plain names (plain()) and for which X/N is a folder (links followed through real()); for each, which of
+X/N/.exec and X/N/.sock are there (anything named so, a link too, as for X/.sock). Nothing else of X/N is looked at."""
 import json, os, stat
 
 MAXLINKS = 40           # as the OS: more links than this on one path is a loop (ELOOP)
 JSON_MAX = 1 << 20      # as ifacekind: a meta over 1 MiB is not read
-FILE_MAX = 1 << 16      # @state is served from memory: at most this much of it
+FILE_MAX = 1 << 16      # @state is served from memory: at most this much of it (meta.json: whole or not at all)
+ASPECT_LINKS = ('.exec', '.sock')
+
+
+def plain(n):
+    """Is n a name an aspect folder may have: a non-empty string with no "/" (nor NUL), not starting with "." or "@"
+    (no ".", "..", no names of the node folder's own hidden entries), not "meta.json"? Others are skipped silently."""
+    return (isinstance(n, str) and n != '' and '/' not in n and '\0' not in n and not n.startswith(('.', '@'))
+            and n != 'meta.json')
 
 
 class Disk:
@@ -118,11 +130,27 @@ class Disk:
             return None
         return d if isinstance(d, dict) else None
 
-    def registered(self, rx, name):
-        """Is name in the "ext" list of rx/meta.json (ext-common rule 6)? False when it is not there or not read."""
+    def ext_list(self, rx):
+        """The "ext" list of rx/meta.json (ext-common rule 6), read now; [] when it is not there or not read."""
         d = self.read_json('meta.json', rx)
         lst = d.get('ext') if d else None
-        return isinstance(lst, list) and name in lst
+        return lst if isinstance(lst, list) else []
+
+    def registered(self, rx, name):
+        """Is name in the "ext" list of rx/meta.json? False when it is not there or not read."""
+        return name in self.ext_list(rx)
+
+    def aspects(self, rx):
+        """name -> the names of ASPECT_LINKS there, for each aspect folder of the node at rx (the module says which)."""
+        out = {}
+        for n in self.ext_list(rx):
+            if not plain(n) or n in out:
+                continue
+            r = self.real(n, rx)
+            if r is None or not os.path.isdir(r):
+                continue
+            out[n] = tuple(m for m in ASPECT_LINKS if os.path.lexists(os.path.join(r, m)))
+        return out
 
     def fits(self, rx, iface):
         if self.registered(rx, iface):
