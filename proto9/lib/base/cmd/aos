@@ -9,6 +9,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
+import aosaspect
 import aoscost
 import aoshelpobj
 import aosmt
@@ -86,7 +87,13 @@ def do_help(args, env):
                          % (args[0], args[0]))
         print('%s\t%s' % row[0])
         return 0
-    return check_mtpp(env) or aoshelpobj.main(args[0], args[1:], env, say)
+    if check_mtpp(env):
+        return 2
+    rc = aoshelpobj.main(args[0], args[1:], env, say)
+    h = aosaspect.hint('help', args[0], args[1:])      # an aspect folder: one last line, the call with its name
+    if h:
+        say(h)
+    return rc
 
 
 def excepthook(kind, e, tb):
@@ -136,8 +143,16 @@ def do_req(args):
 
     def write_err(b):      # e frames: stdout flushed first (it is, after each write), so 2>&1 keeps the order sent
         put(sys.stderr.buffer, b)
+    noted = []
+
+    def note(s, first=''):      # only "takes no requests now" (127) is said with a 127; a reply's own 127 says nothing here
+        noted.append(s)
+        say(s, first)
     sys.stdout.flush()
-    rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=say, write_err=write_err)
+    rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=note, write_err=write_err)
+    h = aosaspect.hint('req', args[0], args[1:]) if rc == 127 and noted else None
+    if h:
+        say(h)
     os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
 
 
@@ -155,6 +170,9 @@ def do_call(args, env):
             return do_req(args)
         if os.path.isdir(x) and aosmt.exec_target(x, env) is None:
             say('%s takes no requests now and has no exec metatable: it is not running, and there is nothing to run' % x)
+            h = aosaspect.hint('call', x, args[1:])
+            if h:
+                say(h)
             return 126
     return aosops.main('exec', args, env)
 

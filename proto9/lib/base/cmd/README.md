@@ -16,6 +16,7 @@
 - `aosops.py`：七個操作的 plan（只找，什麼都不跑，`which` 用）與 main（找了再跑）。
 - `aoscost.py`：`aos cost`：照 metatable 的找法找 `.cost`，是表就印條目，可執行就帶著字跑；不叫 X。
 - `aoshelpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印。
+- `aosaspect.py`：一個夾是不是它上一層的面向（上一層 `meta.json` 的 `"ext"` 列了它的名字）；是的話，`req`、`exec`、`call` 走不通時與 `aos help` 答完後，多說一句該怎麼打（`aos req X N …` 那種字的寫法）；`aos help X` 列附的程式時，也看清單裡列了、`ls` 沒列出的名字（掛載裡的面向夾）。清單只拿來說話，不拿來決定跑什麼、送去哪。
 - `aosquick.py`：跑一支只答話的程式（stdin 空、收 stdout、時間到就放棄），`aos help` 的 exec 那邊與 `.cost` 程式共用。
 - `aosshell.py`：互動模式的 `enter()`：建一個暫存的 `ZDOTDIR`（自己會刪），起 `zsh -i`，先讀使用者自己的 zsh 設定。
 - `aos-shell.zsh`：互動模式裡 zsh 讀的檔：`[aos <夾>]` 提示字、`ls rm mv mkdir touch stat exec` 在有 metatable 時轉給 `aos`、`req`、`call`、不疊兩層。用法與蓋掉哪些字寫在 [tool/README.md](../../../tool/README.md)。

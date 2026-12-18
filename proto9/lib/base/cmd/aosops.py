@@ -6,6 +6,7 @@ import stat as st
 import subprocess
 import sys
 
+import aosaspect
 import aosmt
 import aossock
 
@@ -273,7 +274,9 @@ def main(op, args, env):
     p = plan(op, args, env)
     k = p['kind']
     if k == 'refuse':
-        return _fail(p['msg'], p['code'])
+        rc = _fail(p['msg'], p['code'])     # 126 for exec on a folder: no exec metatable (an AOS_MTPP refusal is 2)
+        h = aosaspect.hint('exec', args[0], args[1:]) if op == 'exec' and rc == 126 else None
+        return _fail(h, rc) if h else rc
     if k == 'mt':
         return run_mt(p['file'], p['dir'], p['mop'], p['argv'], env)
     if k == 'cmd':

@@ -6,6 +6,7 @@ import json
 import os
 import shlex
 
+import aosaspect
 import aosmt
 import aosreq
 from aosquick import TIMED_OUT, WAIT, run_quick
@@ -45,15 +46,17 @@ def is_tool(d):
 
 def attached_lines(x, env):
     """One line for each X/<name> that has an exec metatable, sorted by name: a tool says its description, another program
-    says how to ask it."""
+    says how to ask it. The names: listing X, and the names in X/meta.json's "ext" list (a mount does not list its
+    aspect folders, but finds them by name)."""
     out = []
     try:
-        names = sorted(os.listdir(x))
+        names = os.listdir(x)
     except OSError:
         return ''
+    names = sorted(set(names) | set(aosaspect.ext_names(x)))
     for n in names:
         d = os.path.join(x, n)
-        if n.startswith('.') or not os.path.isdir(d) or not aosmt.find_mt(d, 'exec', env):
+        if not n or n.startswith('.') or '/' in n or not os.path.isdir(d) or not aosmt.find_mt(d, 'exec', env):
             continue
         if is_tool(d):
             out.append('%s\t%s (a tool)\n' % (n, tool_desc(d)))
