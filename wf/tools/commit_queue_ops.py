@@ -40,6 +40,8 @@ def check_op(op):
             raise Stop("FAILED", "OpBad", EXIT["invalid"], f"{kind}: {k} must not contain '|' or a newline (use ｜)")
     if kind in ("progress_upsert", "progress_delete") and not PROGRESS_KEY_RE.fullmatch(op["key"]):
         raise Stop("FAILED", "OpBad", EXIT["invalid"], f"{kind}: key must be lowercase letters, digits and '-' ({op['key']!r})")
+    if "category" in op and (kind not in ("progress_upsert", "progress_delete") or not isinstance(op["category"], str)):
+        raise Stop("FAILED", "OpBad", EXIT["invalid"], f"{kind}: category must be a string, and only on progress_upsert / progress_delete")
     if kind == "progress_upsert":
         check_progress_entry(op.get("entry"))
     return kind
@@ -88,22 +90,24 @@ def check_progress_entry(e):
 
 def op_target(op):
     if op["op"].startswith("progress_"):
-        return PROGRESS
+        return PROGRESS      # 先記在骨架；真正的分類檔由 commit_queue_progress.route 照 $ref 派
     return day_path(op["date"]) if op["op"] == "day_upsert" else month_path(op["date"])
 
 
 def apply_progress(text, op):
-    """progress.json 的三個 op：upsert／delete 只動 open 底下那一鍵，desc_set 只換頂層 _description；其餘鍵與順序照舊；寫回固定 indent=2。"""
+    """progress 的三個 op：upsert／delete 在分類檔（wf/progress/*.json）只動 open 底下那一鍵，desc_set 在骨架（wf/progress.json）只換頂層 _description；其餘鍵與順序照舊；寫回固定 indent=2。"""
     try:
         doc = json.loads(text)
     except ValueError as e:
         raise ValueError(f"{PROGRESS} is not JSON: {e}")
-    if not isinstance(doc, dict) or not isinstance(doc.get("open"), dict):
-        raise ValueError(f"no 'open' object in {PROGRESS}")
-    open_ = doc["open"]
+    if not isinstance(doc, dict):
+        raise ValueError("progress file is not a JSON object")
     key = op.get("key")
+    open_ = doc.get("open")
     if op["op"] == "progress_desc_set":
         doc["_description"] = op["text"]
+    elif not isinstance(open_, dict):
+        raise ValueError("no 'open' object in this progress file")
     elif op["op"] == "progress_delete":
         if key not in open_:
             return text, f"progress_delete: no key {key!r}"

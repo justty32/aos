@@ -1,0 +1,42 @@
+{
+  "_title": "進行中：llm",
+  "open": {
+    "llm-kernel-tails": {
+      "title": "llm kernel 收尾：第七審剩兩個邊緣，記待辦",
+      "status": "open",
+      "flow": "",
+      "what": "preset 一串模型那條（5e6a16dcb…25acec573）審了七輪；他同意第七審只剩邊緣就停。astra #250 剩：(1) oaicli.py:117 上游錯誤回 UTF-16LE JSON、內含非 ASCII 字又含明文金鑰時走 flat，只遮明文，JSON 跳脫寫的金鑰（\\u0031）留著；(2) prochook.py:169 與 aoscaller.py:42 run_capture 在 Popen 前再查一次 target，只有第二次查時掛載失聯，hook_seal 會無限等。另 llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出。",
+      "next": "跟著下週重裝上線；有空再修 (1)（flat 命中又非普通 UTF-8 時整段換固定字）與 (2)（把計數與封印檢查移進 run_capture 的 Popen 前）。",
+      "see": [
+        "~/aos/scratch/astra-review-1218/25acec573.diff"
+      ],
+      "since": "2026-12-18"
+    },
+    "llm-iface-3": {
+      "title": "llm 介面分三節＋兩條路：12-16 晚開工，第一步程式與整份規範在審",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；",
+        "看圖做成擴充 image（甲）；",
+        "生圖支線 image-gen.md；",
+        "litellm 留在範例 defs/fsm、直連程式照 12-15 改名 openai-text 等；",
+        "通用格式名（OpenAI API 格式）可以寫；",
+        "$AOS_LLM_KERNEL 相對路徑算叫不起來。",
+        "第一步（fsm 指 llm kernel、能力名、純文字）程式做完在審；",
+        "二甲規範（兩棵樹整份，含 agent/image/ 子領域、llm/image-gen.md、llm/impl.md）審過在改。",
+        "之後二乙→三→四、五。",
+        "設計 06 在 thinking/2026-12/15/gpt-image-1215。"
+      ],
+      "next": [
+        "收兩隻的結果交件；",
+        "把 scratchpad 的 llm-iface-1216.md、llm-spec-1216.md 搬進 thinking/2026-12/16/ 再派二乙。"
+      ],
+      "see": [
+        "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
+        "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)"
+      ],
+      "since": "2026-12-15"
+    }
+  }
+}

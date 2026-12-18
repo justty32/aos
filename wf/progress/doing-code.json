@@ -1,0 +1,63 @@
+{
+  "_title": "進行中：程式尾巴與工具",
+  "open": {
+    "after-promote-fixes": {
+      "title": "轉正後要修的程式（轉正期間只搬不修，先記著）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "1 （12-17 查過其實有接：llm-kernel:242、webchat:154 叫 hook_drain，agent 用 agenthook.wait_hooks(2)；不用改）",
+        "2 （24a8e48b2 修了：timer ls 印 cannot-be-called；規範 timer/main-detail.md 要補一句，待提）",
+        "3 （24a8e48b2 修了）",
+        "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
+        "5 （24a8e48b2 修了，印出的舊條號換成 aos-spec 出處；tool/ 底下註解與 lualib 的還在）",
+        "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。",
+        "7 （24a8e48b2 修了）"
+      ],
+      "next": "剩第 4 條（不急）、第 6 條（ext-register）；24a8e48b2 另有 install、agentext.py、agenthelp.py 三檔等執事施工一起交。",
+      "see": [
+        "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
+      ],
+      "since": "2026-12-17"
+    },
+    "experiments-tidy": {
+      "title": "proto9/experiments 轉正：分兩段做，第一段的刪除補丁待審",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "他 12-15「照建議分兩段做」「六題都按照推薦」。",
+        "盤點：亂但不用重寫（5 處重複、9 支超過 300 行、README 113 KB、12-11 後 73 個 commit 沒整套驗）。",
+        "第一段（拆檔、去重複）跟著各線做，規矩寫進程式碼慣例（f5302a0d0）。",
+        "六題：名字窗口擬了送審；",
+        "腳本不回 repo、放一份整套驗法清單；",
+        "tracks-llm 刪；",
+        "舊送信端相容分支拿掉；",
+        "測試樣本刪四組（defs/wca 留）；",
+        "註解出處跟著拆檔收。",
+        "刪除在暫存區做成補丁（線 experiments-tidy-1215），12-15 沒進 main。"
+      ],
+      "next": [
+        "審那份補丁再交；",
+        "擬轉正後的夾名送審；",
+        "第二段（搬夾、改名、README 重寫、剩下的超長檔）等 home-ref 進了、跟 ~/aos9 搬家同一次換版。"
+      ],
+      "see": [
+        "[experiments-audit-1215](../thinking/2026-12/15/experiments-audit-1215/README.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "progress-split": {
+      "title": "progress.json 拆成多檔（用 $ref 指示詞）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-18 晚他定：用 aos 的 $ref 指示詞拆；progress.json 留骨架，各類一檔放 wf/progress/，骨架用 {\"$ref\": …} 指過去。",
+        "分類先照窗口擬的：進行中、等使用者、小事雜物、暫停、遠期、凍結；他說進行中與等使用者都太多，要再往下拆（例如進行中按題目：eca、llm、規範、程式尾巴…；等使用者按要他裁／要他做／要他談）。",
+        "交件工具的 progress_upsert／delete 要順著 $ref 找條目、新條要指定類；compact 重讀 hook 要展開；AGENTS.md 等指路要改；順便逐條對 git log 清掉做完的。"
+      ],
+      "next": "12-19 13:00 後派 sonnet 做，分類結果給他看再交",
+      "see": [],
+      "since": "2026-12-18"
+    }
+  }
+}

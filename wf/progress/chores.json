@@ -1,0 +1,80 @@
+{
+  "_title": "小事雜物",
+  "open": {
+    "lib-aos-underscore": {
+      "title": "lib 的模組名 aosxxx 改成 aos_xxx（建議、不急，低優先）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "使用者 12-18（公司）：「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？就好比java的object這個最基礎最根本的class。替身夾？隨意。lib內的檔名不用動...不過我是建議aosxxx換成aos_xxx啦，這個不急。」",
+        "lib 裡的檔名照舊不動（bin/ 已經是 aos- 開頭，38abfa712）；只有 Python 模組名 aosxxx（aoslib、aosmt、aosaspect…）他建議哪天改成 aos_xxx。",
+        "不急、沒排；要改時一次改完 import 與各處引用。"
+      ],
+      "next": "",
+      "see": [
+        "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
+      ],
+      "since": "2026-12-18"
+    },
+    "switch-holes": {
+      "title": "換版只給正規那一行；停樹時不提醒網頁聊天那隻在送話（小洞，待排）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。",
+        "之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。",
+        "12-15 16:23 他用正規那一行換版成功（裝 b05884318）。",
+        "還留著的事實：早上那次掛載的舊 p9ft 行程換版後沒退（新的掛載是另一對行程），不影響使用，沒人動；",
+        "aos-shutdown 不提醒 W 正在送話。"
+      ],
+      "next": "要他做的事只給正規的一行，不往上疊東西。W 送話中被停的提醒要不要做，有空再問他。",
+      "see": [
+        "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "doc-drift-1212": {
+      "title": "12-12 對齊之後仍跟現況對不上的文件",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "管家 12-12 核對後還對不上的（只列沒改，派誰改等祕書）：規矩卡九條硬規則第 1、4、5 條仍以 proto8 的 ~/aos-home／.stack／install.py 為活樹，沒寫 ~/aos9；",
+        "規矩卡「回報」「交件」還寫寄 eca-aos、eca-aos-kb，且 10711 bytes 超過它自稱的 8 KB；",
+        "手冊第 2 節（公司有自己的 cwd、cwd 待他定）、第 4 節（/usage 量不到、沒有工具）、第 5 節（副本待他定）、第 8 節 Q4「工具在做」、Q9「之後再說」跟第 0 節不合，第 0 節自己說範本 src/alt 還在（實際只剩 src-alt）；",
+        "AGENTS 開場叫 index_view、json_get、mailbox_peek（家機 PATH 上沒有），也沒有指到 wf/company；",
+        "根 README 佈局列已刪的 archive/、沒列 thinking/、連到不存在的 wf/INDEX.md；",
+        "testing、dev-env 寫「當場問或寄他的信箱」，沒講明第 440 段只有兩個窗口可寄、被派的 agent 要回報給窗口；",
+        "progress 自己的 _description 還寫「有使用者專區的機器，新題照舊寄專區」；",
+        "HANDOFF 最上面那條停在 12-11 16:40；",
+        "月索引 thinking/2026-12/README.md 缺 12-06 那列。",
+        "12-17：規矩卡與 user/01～03 併進短版 workflows/common/user.md、舊檔刪了（看 git 歷史 ff9d77f70），上面講規矩卡的兩項不用再對。"
+      ],
+      "next": "",
+      "see": [
+        "[user.md](workflows/common/user.md)（規矩卡 12-17 併進這份，舊檔看 git 歷史 ff9d77f70）",
+        "[手冊](company/README.md)",
+        "[管家帽](company/hats/steward.md)"
+      ],
+      "since": "2026-12-12"
+    },
+    "home-ref-1215": {
+      "title": "~/aos9 改名（走丙）：第 1 步補丁在公司那台暫存；家機的阻礙已解",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-16：公司那台也換成 ~/aos 了；",
+        "補丁 ~/aos/scratch/home-ref-1215/step1.patch 還在。",
+        "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。",
+        "補丁 ~/aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。",
+        "原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。",
+        "另外它動到 agent.py（317 行），要順手拆到 300 行內。",
+        "他 12-15 晚說活樹「放哪都沒差。」"
+      ],
+      "next": "回公司那台：在 HEAD 抄本上套補丁、agent.py 顧到 300 行內、重跑 A～J，再交。",
+      "see": [
+        "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
+      ],
+      "since": "2026-12-15"
+    }
+  }
+}

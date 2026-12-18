@@ -1,0 +1,122 @@
+{
+  "_title": "暫停",
+  "open": {
+    "wca-real-page": {
+      "title": "wca（網頁聊天 agent）：wca-maigpt 起給他了；他第一次用就撞到「叫工具沒被認出來」，在查",
+      "status": "暫停",
+      "flow": "",
+      "what": [
+        "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+        "他裁 ~/aos9/persist「故意不要了」。 ",
+        "wca-maigpt、webchat-maigpt 的原始碼夾在 persist 裡，跟著沒了；",
+        "~/repo/aos-maigpt 這台也不在。",
+        "以下是之前的：12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。",
+        "W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。",
+        "他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。",
+        "今天真頁面三回叫工具 4 次都成（分頁在背景）。",
+        "0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。"
+      ],
+      "next": "要不要重搭等他說。",
+      "see": [
+        "28 步驟單：wf/ws/cmain/p9-wca-1214/28-起一隻給他試用.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
+        "34 第五回：wf/ws/cmain/p9-wca-1214/34-真頁面第五回.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+      ],
+      "since": "2026-12-15"
+    },
+    "wca-agent-1214": {
+      "title": "wca 正規調查（線 p9-wca-1214）：規劃走完、給他看過，等他說做不做；沒動程式",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "他 12-14 第 653～655 段：wca 要符合 agent 介面（say／listen／ask／寄信）、不要每次開一段網頁對話；",
+        "預設接舊對話、--conv 改名；",
+        "追加工具、模型與 effort、compact、goal；",
+        "context 一律 30 萬字。",
+        "照正統規劃流程走完：蒐集 01、01a～01i；",
+        "匯總 02；",
+        "fable 設計 03、03a～03m；",
+        "審查三輪 04、06、07；",
+        "設計者回應 05、05a；",
+        "最後一版 f144ae118。",
+        "新名字三輪審過定案（--session 取代 --conv 等，03e）。",
+        "第 662 段他定：不管員工那套，wca 不當員工、兩行起。",
+        "全程沒碰真頁面與 41319。"
+      ],
+      "next": [
+        "他還沒說做。",
+        "說了做才照 03m 五步派施工（W 與轉接一起改 → 字數與返回碼 → 工具 → src/wca 與兩行起一隻 → 規範搬進去、換版、真頁面驗證一回 8 句上限 10）；",
+        "換版他自己打；",
+        "真頁面驗證要他當場另外放行。",
+        "12-14 15:15 起由 repo-aos 底下的 alt 接（HANDOFF）。"
+      ],
+      "see": [
+        "線的地盤：wf/ws/cmain/p9-wca-1214/03-設計.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
+        "上一條線：wf/ws/eca-aos/p9-wca-1210/05-實作.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+      ],
+      "since": "2026-12-14"
+    },
+    "wca-no-repaste": {
+      "title": "免重貼腳本：載入殼＋webchat reload-page＋deploy，施工做到一半",
+      "status": "暫停",
+      "flow": "",
+      "what": [
+        "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+        "他裁 ~/aos9/persist「故意不要了」。 ",
+        "跟 maigpt 搬家一起停。",
+        "以下是之前的：使用者 12-15 問「以後改腳本不用你再貼<-怎麼做到的？」；",
+        "「允許存取檔案網址」他已開；",
+        "「然後不要硬指到桌面。」；",
+        "新版上到公司頁面選「agent 自己上版」。",
+        "計畫 20、審查 21（0a44de1a9，改完再過）：殼直接指 Windows 那份 aos-maigpt 複本裡的本體、本體自帶版號常數、上版只走 aos-maigpt 的 deploy、W 加 reload-page。",
+        "wca 線（p9-wca-1215）在工作樹施工到一半：腳本 0.3.9（耐摔）、載入殼、deploy、reload-page，假分頁驗過，紀錄在 22 號，都還沒交。 ",
+        "12-15 下午：他同意 wcreload.py 進 $AOS_HOME；",
+        "0.3.9 與載入殼仍卡在 maigpt 搬家（他說先放著）。"
+      ],
+      "next": [
+        "wca 線交件；",
+        "殼與 0.3.9 要他一起裝 1 步（先講清楚總共幾步）；",
+        "跟 maigpt 搬家（maigpt-private-repo）一起落地。"
+      ],
+      "see": [
+        "20 計畫：wf/ws/cmain/p9-wca-1214/20-計畫-免重貼腳本.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
+        "21 審查：wf/ws/cmain/p9-wca-1214/21-審查-免重貼腳本.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+      ],
+      "since": "2026-12-15"
+    },
+    "maigpt-private-repo": {
+      "title": "maigpt 與整隻網頁聊天程式搬到私有 repo ~/repo/aos-maigpt，公司本機安裝腳本放 ~/aos9/tool/：擴大後的範圍還沒審、還沒動手",
+      "status": "暫停",
+      "flow": "",
+      "what": [
+        "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+        "他裁 ~/aos9/persist「故意不要了」。 ",
+        "計畫裡的 ~/aos9/tool/ 與 ~/repo/aos-maigpt 這台都不在。",
+        "以下是之前的：使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；",
+        "aos 裡原本那幾份「搬走，從 aos 刪掉」；",
+        "aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。",
+        "之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；",
+        "換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段，已寫進 user.md「換版時能刪什麼」）。",
+        "計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；",
+        "擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。"
+      ],
+      "next": "等他說還做不做。",
+      "see": [
+        "[計畫](../thinking/2026-12/15/maigpt搬私有repo-1215/README.md)",
+        "[09 審查](../thinking/2026-12/15/maigpt搬私有repo-1215/09-審查.md)",
+        "[10 任務書](../thinking/2026-12/15/maigpt搬私有repo-1215/10-動手任務書與交接.md)"
+      ],
+      "since": "2026-12-15"
+    },
+    "idle-agent": {
+      "title": "閒著的 agent：kernel 守入口、定時醒",
+      "status": "暫停",
+      "flow": "",
+      "what": "他說記下來的兩個想法：kernel 替閒著的 agent 守 .sock 與 timer、有事才起 .exec；或 agent 每隔一段時間醒來看一次。沒裁、沒派。",
+      "next": "他說要做時，先寫邊緣狀況與要改的規範給他裁。",
+      "see": [
+        "[idle-agent-1218](../thinking/2026-12/18/idle-agent-1218/README.md)"
+      ],
+      "since": "2026-12-18"
+    }
+  }
+}

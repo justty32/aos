@@ -1,0 +1,55 @@
+{
+  "_title": "進行中：eca",
+  "open": {
+    "eca-override": {
+      "title": "eca 預設覆寫：修 A/D/C 的必改、做縮小版 B 段",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "A、D、C 已 commit（4c47e67e1、97b57760d、0b3775f0f）；astra #251、#252 審出五項必改，加 agy 一項小的，都還沒修。",
+        "B 段 12-18 晚他初裁走乙：eca 上 history rm／set／summarize 直接拒絕噴 error，match 整套拿掉；保留取消與 Esc（Esc 當失敗、Interrupt 發 eca_stop、/clear 作廢欠著的）。開工時再跟他審一次。"
+      ],
+      "next": "12-19 13:00 後（額度重置）派 fable 指揮：先修必改 → astra（家機已掛 fsm 版）審 → 交 → B 段縮小版 → 審 → 交",
+      "see": [
+        "[接手夾 STATUS](../thinking/2026-12/18/eca-override-1218/STATUS.md)"
+      ],
+      "since": "2026-12-18"
+    },
+    "eca-kernel": {
+      "title": "eca-kernel：限一台電腦同時開的 eca 數與 cpu/mem 總和",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-18 晚（家機）定大架構：eca 不脫離 agent 規範、eca-llm 留著；eca-kernel 管一台電腦同時開的 CLI 數（例如 claude code 最多 5 個）與 cpu/mem 總和，eca-llm 起 CLI 前向它拿名額。",
+        "細節他說都是工程抉擇：先讓 fable 規劃初版，他看過調整，之後用久了有問題再改。",
+        "窗口挖過的邊緣（給 fable 參考，不是定案）：名額佔多久（串流插話整輪、畫面開著閒著也算、跨輪常駐要能收回再 --resume）；滿了排隊或擱著（返回碼 3、ctl retry），eca open 滿了拒絕或等；cpu/mem 要含子程序（cgroup／systemd-run --user scope 能限，輪詢 RSS 只能量），硬限時 OOM 會殺掉 CLI；名額按種類或共用、優先序；Windows agy 從 WSL 起算哪台。窗口初步傾向：按種類分、畫面開著也算、滿了擱著重試、cpu/mem 先量不限。"
+      ],
+      "next": "額度重置後（12-19 13:00 起）派 fable 規劃初版給他看；跟插話（stream-json）一起想，cost 要跟著變",
+      "see": [
+        "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
+        "[插話研究](../thinking/2026-12/18/eca-interject.md)"
+      ],
+      "since": "2026-12-18"
+    },
+    "eca-agy": {
+      "title": "agy（Argon）的 eca：家機掛在 repo-aos 底下，名字 argon",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-16 晚（家機）：照 defs/agy 做原始碼夾，放在 ~/repo/aos-private/argon（本機 git repo，沒有遠端；他說家裡就放 aos-private），exec 在 repo-aos kernel 底下，cwd ~/repo/aos；",
+        "模型 gemini-pro-orchestrator-argon；",
+        "reply ok 有回。",
+        "寄信、多輪還沒測；",
+        "eca-a2a 照範例留著。",
+        "公司那台的 argon 12-16 已不在。",
+        "12-18 晚家機重建：重裝後 .exec 指向已不在的 lib/agent-1207，照現行 src/eca-claude 重做源夾（~/repo/aos-private/argon），模型換成 gemini-pro-orchestrator-neon（agy 1.5.32 已沒有 argon，他選 neon），實例 kernel start 保住歷史、agent llm set 換行，一句試通。"
+      ],
+      "next": "",
+      "see": [
+        "[eca-agy-1215](../thinking/2026-12/15/eca-agy-1215/README.md)",
+        "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"
+      ],
+      "since": "2026-12-15"
+    }
+  }
+}

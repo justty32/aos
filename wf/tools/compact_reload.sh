@@ -2,7 +2,7 @@
 # compact 後重讀：Claude Code SessionStart（matcher=compact）hook 呼叫，stdout 會進 compact 後的上下文。
 # 輸出：使用者偏好與規矩全文（wf/workflows/common/user.md，12-17 起只有這一份）＋最新一條 compact 交接（wf/HANDOFF.md 第一個「## 」段）＋提醒。
 # HANDOFF.md 沒有條目時，改印 wf/progress.json 的 open 條目（一條兩行：狀態｜標題：現況，下一行細節連結）。從任何 cwd 都能跑。
-# what／next 寫成 {"$ref": "progress/x.md"}（路徑從 wf/ 算）時，印那份 md 的第一行加全文路徑，不印全文。
+# what／next 寫成 {"$ref": "x.md"}（路徑從寫它的分類檔所在夾 wf/progress/ 算）時，印那份 md 的第一行加全文路徑，不印全文。
 # what／next 寫成字串陣列（一句一個元素）時，接回一行印。
 # subagent（AOS_PARENT_STACK 不是空的）不貼 HANDOFF／progress（那是上層的），改印一句指向自己的筆記（$AOS_STACK/notes_path）；user.md 照貼。
 # （原本最後還印 wf/user 還沒讀的檔名；wf/user 與 wf/ws 12-17 整個刪了，那一段拿掉，看 git 歷史。）
@@ -14,15 +14,15 @@ user="$root/wf/workflows/common/user.md"
 handoff="$root/wf/HANDOFF.md"
 progress="$root/wf/progress.json"
 
-# progress.json 的 open 條目印成人讀的幾行；沒有 python3 就整份照印
+# progress.json 骨架照 $ref 展開各分類檔的 open 條目、按類分組印成人讀的幾行；沒有 python3 就整份照印骨架
 print_progress() {
     if command -v python3 >/dev/null 2>&1; then
         python3 - "$1" <<'PY'
 import json, os, sys
-base = os.path.dirname(os.path.abspath(sys.argv[1]))
-root = os.path.dirname(base)
-def text(v):
-    # {"$ref": "progress/x.md"} -> first line of that file + where the full text is
+skel = os.path.abspath(sys.argv[1])
+root = os.path.dirname(os.path.dirname(skel))
+def text(v, base):
+    # {"$ref": "x.md"} (relative to the file it is written in) -> first line of that file + where the full text is
     # a list of one-line strings (one sentence each) -> joined back into one line
     if isinstance(v, list) and all(isinstance(x, str) for x in v):
         return "".join(v)
@@ -36,16 +36,36 @@ def text(v):
     except OSError:
         return f"(missing: {shown})"
     return f"{first} (full text: {shown})"
-d = json.load(open(sys.argv[1], encoding="utf-8")).get("open", {})
-if not d:
+def show(entries, base):
+    for k, e in entries.items():
+        flow = f" [{e['flow']}]" if e.get("flow") else ""
+        print(f"- {e.get('status', '')}｜{e.get('title', k)}{flow}：{text(e.get('what', ''), base)}")
+        if e.get("next"):
+            print(f"  next: {text(e['next'], base)}")
+        if e.get("see"):
+            print(f"  see: {'、'.join(e['see'])}")
+doc = json.load(open(skel, encoding="utf-8"))
+if isinstance(doc.get("open"), dict):       # old single-file shape
+    entries = doc["open"]
+    print("(no open entries)" if not entries else "", end="")
+    show(entries, os.path.dirname(skel))
+total = 0
+for name, ref in (doc.get("categories") or {}).items():
+    # skeleton $ref: left of # is a path relative to the skeleton's folder (same rule as aostool/refpath.py)
+    path = os.path.normpath(os.path.join(os.path.dirname(skel), ref.get("$ref", "").split("#", 1)[0])) if isinstance(ref, dict) else ""
+    try:
+        sub = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        print(f"## {name}\n(missing or not JSON: {os.path.relpath(path, root)})")
+        continue
+    entries = sub.get("open", {})
+    if not entries:
+        continue
+    total += len(entries)
+    print(f"## {sub.get('_title', name)}（{name}，{len(entries)}）")
+    show(entries, os.path.dirname(path))
+if not total and not doc.get("open"):
     print("(no open entries)")
-for k, e in d.items():
-    flow = f" [{e['flow']}]" if e.get("flow") else ""
-    print(f"- {e.get('status', '')}｜{e.get('title', k)}{flow}：{text(e.get('what', ''))}")
-    if e.get("next"):
-        print(f"  next: {text(e['next'])}")
-    if e.get("see"):
-        print(f"  see: {'、'.join(e['see'])}")
 PY
     else
         cat "$1"

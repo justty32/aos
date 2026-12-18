@@ -11,7 +11,7 @@ aos = **「資料夾＝程式」的 AI agent 體系**，現在的開發都在 **
 1. **aos 體系**：讀知識庫入口 `$AOS_HOME/knowledge/aos/_description.md`（八個詞、五條規則）；其餘用 aos 工具 `index_view` 看 `$AOS_HOME/knowledge/aos`，一行一項「名 TAB 一句話」，要哪項再 `json_get`（proto8 是 PATH 上的指令；aos9 的 agent 是 MCP 工具 `index_view`、`json_get`、`mail_ls` 等，見活樹 home 裡的 `doc/agent.md`、`tool/base/`；家機 PATH 上兩代都沒有這些指令；12-12 對齊現況，第 438 段）。`$AOS_HOME` 底下沒有 `knowledge/`（例如跑在 proto9 的 home 裡）時，改讀 repo 裡的 `proto8/knowledge/aos/_description.md`，其餘項目直接看 `proto8/knowledge/aos/` 那個夾。
 2. **本 repo 的規矩**：把 `wf/` 當成一套公共知識庫，從 [wf/WORKFLOWS.md](wf/WORKFLOWS.md) 與各夾的 README 往下走（`wf/…` 是 repo 根相對路徑；repo 裡的 `_index.json` 12-14 晚全刪，`index_view` 在 repo 裡沒有東西可看，使用者 12-14 晚「整套都拿掉，_index.json 全刪」）——`wf/workflows/` 底下是各工作流與共用區；`common` 那格是使用者偏好與慣例所在，`common/` 沒有自己的 index，直接讀 **`wf/workflows/common/user.md`**（這位使用者的偏好與確認邊界，每個 session 都要先讀）與 `common/conventions.md`（碰原始碼才讀）。其餘照下面各條的連結讀。
 
-- 每個 session 先掃兩軸：信（樹內 `mailbox_peek`（proto8；aos9 用 MCP 工具 `mail_ls`，殼裡 `aos req <自己的根> agent mail ls`）、樹外 `ls wf/inbox/*.md`；有信先讀，見 [inbox](wf/workflows/inbox.json)）→ [wf/progress.json](wf/progress.json)（open 進度；等使用者的條目 status 寫「等使用者」，新題他在畫面上就當場問、不在就記在進度檔「等使用者」（他的信箱 `~/aos9/run/user/kernel/procs/main` 12-16 起沒有了，使用者「以後再說」；原本是由窗口 main/main、alt/main 寄信過去，使用者專區 12-12 退場，第 439 段；只有兩個窗口可以寄，第 440 段）；使用者 11-18 選項框「併進進度檔後退場 (Recommended)」，`WAIT_USER.md` 退場）。兩份都只列 open，空就跳過。原本的第三軸 `wf/user/`（使用者本人的專屬區）12-17 整個刪了，不用再掃（使用者 12-17「wf/user也刪掉。」；內容看 git 歷史）。
+- 每個 session 先掃兩軸：信（樹內 `mailbox_peek`（proto8；aos9 用 MCP 工具 `mail_ls`，殼裡 `aos req <自己的根> agent mail ls`）、樹外 `ls wf/inbox/*.md`；有信先讀，見 [inbox](wf/workflows/inbox.json)）→ [wf/progress.json](wf/progress.json)（骨架，用 `$ref` 指到 [wf/progress/](wf/progress/) 的分類檔；條目在分類檔裡，`bash wf/tools/compact_reload.sh` 或 `json_get` 展開來看，用 commit-request 的 `progress_upsert`／`progress_delete` 改，新鍵要給 `category`；open 進度；等使用者的條目 status 寫「等使用者」，新題他在畫面上就當場問、不在就記在進度檔「等使用者」（他的信箱 `~/aos9/run/user/kernel/procs/main` 12-16 起沒有了，使用者「以後再說」；原本是由窗口 main/main、alt/main 寄信過去，使用者專區 12-12 退場，第 439 段；只有兩個窗口可以寄，第 440 段）；使用者 11-18 選項框「併進進度檔後退場 (Recommended)」，`WAIT_USER.md` 退場）。兩份都只列 open，空就跳過。原本的第三軸 `wf/user/`（使用者本人的專屬區）12-17 整個刪了，不用再掃（使用者 12-17「wf/user也刪掉。」；內容看 git 歷史）。
 - **使用者要你動手做某件事** → **[wf/WORKFLOWS.md](wf/WORKFLOWS.md)**：依意圖派發到對應工作流，再讀該工作流入口。
 - **想看專案長怎樣** → 本檔第一段與 [proto9/README](proto9/README.md)、[proto8/README](proto8/README.md)；`wf/` 頂層一覽直接看那個夾（`wf/INDEX.md` 11-17 退場，使用者 11-17 待裁網頁 wf-8 a；`wf/_index.json` 12-14 晚隨 index 整套刪掉）。
 - **碰原始碼前** → 慣例：[conventions](wf/workflows/common/conventions.md)（哪個夾負責什麼看各夾的 README 與檔頭那一句；proto9 的規範夾本身就是地圖）；環境與指令 → [dev-env](wf/workflows/dev-env.md)。
@@ -51,7 +51,7 @@ AGENTS.md（本檔，最頂）→ wf/WORKFLOWS.md → 各工作流入口 → 工
 
 事情告一段落、因應需求結束、或臨時中止時 → 把**還沒完成**的活狀態記到進度；需要**使用者親自做／驗證**的（實機環境、外部工具實跑、需權限／本機環境）→ 也記到進度、status 寫「等使用者」。都**只列 open**，完成即移除、不留已完成清單。
 
-- **進度**（我自己的 open in-flight）→ [wf/progress.json](wf/progress.json)
+- **進度**（我自己的 open in-flight）→ [wf/progress.json](wf/progress.json)（骨架）→ [wf/progress/](wf/progress/)（分類檔：doing-*、user-*、chores、paused、later、frozen；新條指定 category）
 - **等使用者**（等使用者親自做／驗證）→ 記在進度檔、status 寫「等使用者」；新題他在畫面上就當場問，不在就記進度檔等他（他的信箱 `~/aos9/run/user/kernel/procs/main` 12-16 起沒有了，使用者「以後再說」；原本由窗口 main/main、alt/main 寄過去，專區 12-12 退場，第 439 段；只有兩個窗口可以寄，第 440 段）
 - **日誌**：`wf/session_logs/` 11-17 起停寫、整夾凍結；哪天做了什麼看 `thinking/<月>/<日>/README.md` 的日索引（使用者 11-17 待裁網頁 wf-5i a）
 - **信件**（agent 之間的訊息交換，像 email；同一棵 aos 樹裡走 aos 信箱；樹外專案的信放進 [`wf/inbox/`](wf/inbox/)）→ 使用方式見 [wf/workflows/inbox.json](wf/workflows/inbox.json)

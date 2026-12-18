@@ -1,0 +1,60 @@
+{
+  "_title": "凍結",
+  "open": {
+    "arknights-kb": {
+      "title": "arknights-kb",
+      "status": "凍結",
+      "flow": "",
+      "what": "到至少 2026-12-14，`~/code/playground-ak5` 不刪",
+      "next": "",
+      "see": [
+        "[user](workflows/common/user.md)"
+      ],
+      "since": "2026-11-17"
+    },
+    "org-1123": {
+      "title": "wf/org 工作室分工 11-23 定案後的尾巴",
+      "status": "凍結",
+      "flow": "",
+      "what": [
+        "12-12 凍結：公司改成帽子制（第 438 段，見 wf/company），wf/org 的位子（kb、templates、core、frontend）是 proto8 那一代的；",
+        "③ 規矩卡 12-12 量是 10711 bytes，12-12 對齊現況後仍超過 8 KB（管家 12-12 建議，董事長看過清單說「改」）。",
+        "以下是凍結前的內容：11-23 使用者答七題（1、2、4～7 照推薦，第 3 題改成開 py／cpp 的核心程式位子），`wf/org` 已定稿、舊文件十個檔已對齊。",
+        "剩：① 打雜工在公司 WSL 掛得起來前的四關（真模型端點、`sol-high` 包名、配給包 `.env` 的 `AOS_LLM_KERNEL`、eca-aos 要先有 `subagent` 與 `agent_def` 工具），打通前蒐集雜活實際由 sonnet 的 Claude 子 agent 做；",
+        "② `wf/public/`（recipes、活樹旁邊、改文件與知識庫、patch-and-commit、sol-crew、等隊員與讀信、README）、`common/user/03`、`aos-teams/04` 還寫「部長」，沒改；",
+        "③ 規矩卡 9206 bytes，超過它自己說的 8 KB（改之前 8919），要砍哪些沒定；",
+        "④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；",
+        "`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；",
+        "⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；",
+        "⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。",
+        "12-17：規矩卡併進短版 workflows/common/user.md、舊檔刪了，③ 不用再做。"
+      ],
+      "next": [
+        "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；",
+        "④ AGENTS.md、user/01 的斷連結 11-23 晚已拿掉（b51f8745c 等），aos-teams.md 與 07 檔頭的「本夾 archive/」11-24 派 sonnet 改中；",
+        "① 打雜工 11-23 已在公司機跑通兩次（eca-aos-sol-1、-2，stack 11-24 已刪）。",
+        "還開著：③ 規矩卡 9206 bytes 超過 8 KB、⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。"
+      ],
+      "see": [
+        "eca-aos 筆記：wf/ws/eca-aos/notes.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+      ],
+      "since": "2026-11-23"
+    },
+    "proto8-tails": {
+      "title": "proto8 時期的尾巴 28 條（12-08 收進留底）",
+      "status": "凍結",
+      "flow": "",
+      "what": [
+        "12-12 改成凍結（proto8 的程式 12-04 後沒改，方向都在 proto9；管家 12-12 建議，董事長看過清單說「改」）。",
+        "方向轉 proto9 後沒動；",
+        "回 proto8 時從留底挑回來；",
+        "含 mine_arena／ops 的回信對象"
+      ],
+      "next": "",
+      "see": [
+        "[留底](../thinking/2026-12/08/progress-proto8尾巴留底.md)"
+      ],
+      "since": "2026-12-08"
+    }
+  }
+}

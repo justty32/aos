@@ -216,8 +216,8 @@ class Queue(Submit):
         rep = {"cache": self.cache, "holder": read_json(os.path.join(self.cache, "holder.json"), {}),
                "journal": read_json(self.journal, None), "claims": self.claims()}
         rep["staged_in_shared_index"] = [p for p in g.out(["diff", "--cached", "--name-only", "-z", REF]).split("\0") if p]
-        shared = [PROGRESS] + [p for p in g.out(["ls-files", "-z", "--", "thinking/*/README.md",
-                                                     "thinking/*/*/README.md"]).split("\0") if p]
+        shared = [PROGRESS] + [p for p in g.out(["ls-files", "-z", "--", "thinking/*/README.md", "thinking/*/*/README.md",
+                                                     "wf/progress/*.json"]).split("\0") if p]
         rep["shared_files_dirty"] = [p for p in g.out(["diff", "--name-only", "-z", REF, "--"] + shared).split("\0") if p]
         if repair:
             with Lock(self.cache, "doctor", wait):

@@ -7,6 +7,7 @@ import os
 from commit_queue_base import (CONFIG, DAY_TEMPLATE, EXIT, MAX_FILE_BYTES, PROGRESS, REF, SHARED_RE, Lock, Stop,
                                now, say, test_hook, write_file, write_json)
 from commit_queue_ops import apply_ops, check_op, op_target
+from commit_queue_progress import route
 
 
 class Submit:
@@ -101,6 +102,14 @@ class Submit:
 
     def build(self, a, files, rms, targets, old, msg_file, pre):
         g = self.git
+        if PROGRESS in targets:       # progress 的 op 先記在骨架名下；照 HEAD 骨架的 $ref 派到真正存那一鍵的分類檔
+            def read(path):
+                ent = g.tree_entries(old, [path]).get(path)
+                return g.cat(ent[1]).decode("utf-8") if ent else None
+            routed, warns = route(targets.pop(PROGRESS), read)
+            self.warnings += warns
+            for path, ops in routed.items():
+                targets.setdefault(path, []).extend(ops)
         head = g.tree_entries(old, files + rms + list(targets))
         # 驗：改動、刪除、忽略、claim
         bad = []

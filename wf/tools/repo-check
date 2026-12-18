@@ -145,15 +145,20 @@ def misc_part(repo):
     out.append("shared locks: %s" % ("none (no folder)" if names is None else len(names)))
     out += ["- " + n for n in names or []]
     try:
-        with open(os.path.join(repo, "wf", "progress.json"), encoding="utf-8") as f:
-            items = json.load(f).get("open") or {}
-        items = list(items.values()) if isinstance(items, dict) else list(items)
+        wf = os.path.join(repo, "wf")
+        with open(os.path.join(wf, "progress.json"), encoding="utf-8") as f:
+            skel = json.load(f)
+        items = dict(skel.get("open") or {})          # old single-file shape
+        for ref in (skel.get("categories") or {}).values():   # skeleton: {"$ref": "progress/x.json"}, path relative to wf/
+            with open(os.path.join(wf, ref["$ref"].split("#", 1)[0]), encoding="utf-8") as f:
+                items.update(json.load(f).get("open") or {})
+        items = list(items.values())
         cnt = {}
         for it in items:
             cnt[it.get("status", "?")] = cnt.get(it.get("status", "?"), 0) + 1
         out.append("progress: " + ", ".join("%s %d" % kv for kv in sorted(cnt.items())))
         out += ["- waiting for user: %s" % it.get("title") for it in items if it.get("status") == "等使用者"]
-    except (OSError, ValueError, AttributeError) as e:
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as e:
         out.append("progress: unknown (%s)" % e)
     inbox = os.path.join(repo, "wf", "inbox")
     n = len([x for x in os.listdir(inbox) if x.endswith(".md")]) if os.path.isdir(inbox) else 0
