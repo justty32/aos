@@ -145,7 +145,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             while self.q:
                 self.cv.wait(0.1)
         self.hook_drain()                # let the notify hooks run out (at most 2 s), then end what still runs
-        self.hook_seal()                 # no hook starts from now on; one being started is in self.children first
+        self.hook_seal()                 # no hook starts from now on; one being spawned is in self.children first
         for p in list(self.children):
             L.killpg(p)
 

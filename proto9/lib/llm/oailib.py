@@ -92,7 +92,7 @@ def from_reply(full, msg):
         f = tc.get('function') or {}
         try:
             args = json.loads(f.get('arguments') or '{}')
-        except ValueError:
+        except (ValueError, RecursionError):      # too deep to read too
             args = {'_unparsed_arguments': f.get('arguments')}   # the agent's schema check sends the error back
         calls.append({'id': tc.get('id') or f'call_{i}', 'name': f.get('name', ''), 'args': args})
     out = {'text': msg.get('content') or ''}

@@ -107,15 +107,28 @@ def wait_of(headers):
     return None
 
 
+def body_text(raw, key):
+    """An upstream's body (bytes) as text, its key masked. Decoded as json.loads(bytes) does (a BOM off, UTF-16 or 32 by
+    its first bytes), so a JSON body is judged JSON as it is. But where the key is in its bytes with the NULs taken out
+    (as plain bytes in a body read as UTF-16, it would show as mojibake, got back by encoding it again; as UTF-16 or 32,
+    either byte order, its letters with NULs between), and the body is not plain UTF-8 with no NUL, it is read as UTF-8
+    with every NUL dropped: the key then stands as it is, and is masked."""
+    enc = json.detect_encoding(raw)
+    flat = raw.replace(b'\0', b'')
+    if key and key.encode() in flat and (enc not in ('utf-8', 'utf-8-sig') or flat != raw):
+        flat = flat[2:] if flat[:2] in (b'\xff\xfe', b'\xfe\xff') else flat      # a UTF-16 or 32 BOM off too
+        return mask(flat.decode('utf-8-sig', 'replace'), key)
+    return mask(raw.decode(enc, 'replace'), key)
+
+
 def answer(got, key, where):
     """The upstream's answer (post's result) -> (the whole JSON, choices[0].message). Raises Failed (1) for an HTTP error
     (429: "too fast", with its wait when it gives one), an error object sent with HTTP 200, or anything that is not a chat
     completions reply."""
     status, headers, raw = got
 
-    def detail(n):      # only on a failure: the body masked whole, then cut. Decoded as json.loads(bytes) does (a BOM
-        text = raw.decode(json.detect_encoding(raw), 'replace')     # off), so a JSON body is judged JSON as it is
-        return ' '.join(mask(text, key).split())[:n]
+    def detail(n):      # only on a failure: the body masked whole (body_text), then cut
+        return ' '.join(body_text(raw, key).split())[:n]
     if status == 429:
         w = wait_of(headers)
         raise Failed(f'{where} says too fast (HTTP 429){f"; it asks to wait {w} before the next try" if w else ""}: '
@@ -124,7 +137,7 @@ def answer(got, key, where):
         raise Failed(f'HTTP {status} from {where}: {detail(500)}', heard=True, kind=f'HTTP {int(status)}')
     try:
         full = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):      # too deeply nested to read is no reply either
         raise Failed(f'not a chat completions reply from {where}: {detail(300)}')
     err = full.get('error') if isinstance(full, dict) else None
     if err and not full.get('choices'):        # an error object with HTTP 200, not a reply

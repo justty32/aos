@@ -89,12 +89,12 @@ class PickMixin:
             self.warn_new(v, row['model'], seen)
         return None
 
-    def ask_hooks(self, data, req, what, cancel=None):
+    def ask_hooks(self, data, req, what, cancel=None, hooks=None):
         """(out of self.cv) The before_call hooks asked about data -> None (let through) or (name, reason). What fails in
         asking them is logged by its type only (its words may hold the event, the conversation too) and blocks. cancel
-        (a threading.Event): set, the hook running is ended and no other is started (prochook.gate)."""
+        (a threading.Event): set, the hook running is ended and no other is started; hooks: the ones read (prochook.gate)."""
         try:
-            return self.gate('before_call', data, more={'content': req}, cancel=cancel)
+            return self.gate('before_call', data, more={'content': req}, cancel=cancel, hooks=hooks)
         except Exception as x:      # not to be
             self.log(f'before_call hooks could not be asked about {what} ({type(x).__name__}); not sent to it')
             return '-', 'the before_call hooks could not be asked'
@@ -105,16 +105,17 @@ class PickMixin:
         said. Stopping and the hang-up are looked at before what they said, at every wake: a caller gone before a quick
         block is 'hup' (nothing to answer), not 5. On a hang-up the hook running is ended (cancel: no outcome told); on
         stopping it is one of self.children, wait_done ends it with the rest. With no blockable before_call hook there is
-        nothing to wait for: asked here (the notify ones only queued), no thread."""
+        nothing to wait for: asked here (the notify ones only queued), no thread. The hooks are read once: the ones that
+        decided that are the ones asked (one added meanwhile is not, so no blockable one runs on the caller's thread)."""
         box, cancel = [], threading.Event()
         what = f'a call from {W.clean(data["from"])}, model {data["model"]}'
         with self.cv:
-            some = any(h.get('blockable') for h in self.hooks.get('before_call', {}).values())
-        if not some:
-            box.append(self.ask_hooks(data, req, what))
+            hs = [(n, dict(h)) for n, h in self.hooks.get('before_call', {}).items()]
+        if not any(h.get('blockable') for _, h in hs):
+            box.append(self.ask_hooks(data, req, what, hooks=hs))
         else:
             def ask():
-                r = self.ask_hooks(data, req, what, cancel)
+                r = self.ask_hooks(data, req, what, cancel, hs)
                 with self.cv:
                     box.append(r)
                     self.cv.notify_all()

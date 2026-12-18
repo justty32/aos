@@ -38,8 +38,9 @@ def mask(s, key):
     (then every one as \\u....). Outside the strings, a number holding the key becomes a string, masked ("9***7"), so
     the text stays JSON; any other hit there (true, or across two numbers) leaves nothing of it going out (one line
     saying so). Text that is not JSON gets the plain replace. A text too deeply nested for the reader is looked at the
-    same way; an escape in it that is not in a string that decodes leaves nothing of it going out (one line saying
-    so): never a hidden key. (A key holds no blank, " or \\: key_bad in oaicli.)"""
+    same way (a hit outside its strings left after its numbers: that one line too); an escape in it that is not in a
+    string that decodes leaves nothing of it going out (one line saying so): never a hidden key. (A key holds no
+    blank, " or \\: key_bad in oaicli.)"""
     if '\\' not in s and key not in s:     # no escape: each string decodes to what stands, and the key is not there
         return s
     ok = is_json(s)
@@ -72,8 +73,6 @@ def mask(s, key):
             t = m.group(0)
             return t if t[0] == '"' or key not in t else json.dumps(t.replace(key, '***'))
         out = TOK_RE.sub(num, out)
-        if key in out:
-            out = out.replace(key, '***')
-            if ok:
-                return BROKE
+        if key in out:      # JSON, or too deep to tell (then it may be): *** there could break it, so none of it
+            return BROKE
     return out
