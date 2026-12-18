@@ -1,4 +1,4 @@
-這份是 kernel 規範的主線前半：收請求、exec 與 kill（含 target 一起來就結束、`AOS_KERNEL`、只收絕對路徑）、共通的規矩、add、rm、ls、procs、本體放哪。
+這份是 kernel 規範的主線前半：收請求（含它自己的清單）、exec 與 kill（含 target 一起來就結束、`AOS_KERNEL`、只收絕對路徑）、共通的規矩、add、rm、ls、procs、本體放哪。
 
 # kernel：主線
 
@@ -16,6 +16,14 @@ kernel 的東西放在 `X/kernel/` 底下。走這個路徑叫，是對 X 的同
 
 - `X/kernel/` 底下只開 `X/kernel/.sock` 一個，各子指令不另開 sock。它收同樣的子指令，字裡不帶 `kernel`。它是 X 多一個收請求的地方，不是另一個根基。X 的清單列了 `kernel` 時，`X/kernel` 是 X 的 kernel 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。
 - 規範與例子都寫字的寫法：寫 `X kernel kill <proc id>`，不寫 `X/kernel kill <proc id>`。`X/kernel/kill <proc id>` 這種根本不收。
+
+### 它自己的清單
+
+跑起來的 kernel 跟任何物件一樣是一隻 proc，也有本體裡的清單（見 aos規範/base/ext 的「本體裡的清單」）。最上層的、kernel 底下的都一樣。
+
+- X 這一級帶的就是 `kernel`：`X/kernel/.sock` 開好之後在 `X/meta.json` 登記。第一次起來 `"ext"`、`"ext-original"` 都是 `["kernel"]`。
+- 所以 `X/kernel` 是 X 的 kernel 面向夾（見 aos規範/base/ext 的「面向夾是什麼」）。
+- `X ext ls` 印 `kernel`。`ext add` 別的帶不上，`ext rm kernel` 拿不掉：返回碼 1，什麼都不動。
 
 ### 成敗
 

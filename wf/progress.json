@@ -478,16 +478,31 @@
       "what": [
         "12-18 他裁「擴充協議草案那邊，都按照推薦。」，十題全照建議，記在 ext-facet-1218 的 08。",
         "做完的四份交件：aspect-decide（記已裁與補充）、aspect-mount（p9ft 的節點夾長面向小夾，裡面 .exec、.sock 連結，另有 meta.json 副本，都不列進 ls）、aspect-spec（規範兩棵樹新檔 base/ext/aspect.md 與十五處指引）、aspect-hint（aos req／exec／call／help 對面向夾多說一句怎麼打）。",
-        "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。"
+        "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。",
+        "kernel 的清單 12-18 補了（線 kernel-list）：kernel 起來時寫 K/meta.json，K/kernel 是面向夾，掛載裡 aos req M/kernel ls 通了；活樹要重裝、重起才有。"
       ],
       "next": [
         "活樹要重裝、重掛一次才看得到掛載裡的面向小夾與提示，由窗口做。",
         "規範 agent/ext.md 指到 aspect.md 的那一句、llm/kernel/main.md:28 的「是擺法，不是另一種叫法」還沒改（llm-carry-1218 claim 著），等那條線交完再補；要加的字在 ext-facet-1218 的 10。",
-        "單獨的 kernel 本體沒有 meta.json（跟規範「本體裡的清單」不合），所以 K/kernel 不算面向夾、掛載裡單獨 kernel 的節點沒有 kernel/ 小夾；要補就是讓 kernel 起來時寫清單，還沒排。",
-        "替身夾的規範建議從 12-17 裁的 base/cmd/real.md 改放 base/real.md（只剩收件那一側會用到）：動到已裁的位置，等他點頭；他沒說之前收件那條線照 12-17 的位置。"
+        "替身夾的規範放 base/real.md（他 12-18「替身夾？隨意。」，照建議），收件那條線施工時寫。"
       ],
       "see": [
         "[ext-facet-1218](../thinking/2026-12/18/ext-facet-1218/README.md)",
+        "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
+      ],
+      "since": "2026-12-18"
+    },
+    "lib-aos-underscore": {
+      "title": "lib 的模組名 aosxxx 改成 aos_xxx（建議、不急，低優先）",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "使用者 12-18（公司）：「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？就好比java的object這個最基礎最根本的class。替身夾？隨意。lib內的檔名不用動...不過我是建議aosxxx換成aos_xxx啦，這個不急。」",
+        "lib 裡的檔名照舊不動（bin/ 已經是 aos- 開頭，38abfa712）；只有 Python 模組名 aosxxx（aoslib、aosmt、aosaspect…）他建議哪天改成 aos_xxx。",
+        "不急、沒排；要改時一次改完 import 與各處引用。"
+      ],
+      "next": "",
+      "see": [
         "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
       ],
       "since": "2026-12-18"

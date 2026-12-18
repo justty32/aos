@@ -1,4 +1,4 @@
-This file is the first half of main of the kernel spec: accepting requests, exec and kill (including target exits right after start, `AOS_KERNEL`, only absolute paths), common rules, add, rm, ls, procs, and where instances live.
+This file is the first half of main of the kernel spec: accepting requests (including its own list), exec and kill (including target exits right after start, `AOS_KERNEL`, only absolute paths), common rules, add, rm, ls, procs, and where instances live.
 
 # kernel: main
 
@@ -16,6 +16,14 @@ The kernel keeps its things under `X/kernel/`. A call through that path is the s
 
 - Under `X/kernel/`, only `X/kernel/.sock` is opened; subcommands do not open their own sock. It takes the same subcommands, without the word `kernel`. It is one more place X takes requests, not another endpoint. When X's list names `kernel`, `X/kernel` is X's kernel aspect folder (see "Two spellings of one call" in aos-spec/base/ext).
 - Specs and examples write the words: `X kernel kill <proc id>`, not `X/kernel kill <proc id>`. Forms like `X/kernel/kill <proc id>` are not accepted at all.
+
+### Its own list
+
+A running kernel is a proc like any object, and has the list in the instance like any object (see "The list in the instance" in aos-spec/base/ext). The top kernel and a kernel under a kernel alike.
+
+- What X's level carries is `kernel`: registered in `X/meta.json` once `X/kernel/.sock` is open. On the first start `"ext"` and `"ext-original"` are both `["kernel"]`.
+- So `X/kernel` is X's kernel aspect folder (see "What an aspect folder is" in aos-spec/base/ext).
+- `X ext ls` prints `kernel`. `ext add` cannot take on anything else, and `ext rm kernel` cannot take it off: exit code 1, nothing done.
 
 ### Success and failure
 

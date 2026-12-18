@@ -2,10 +2,11 @@
 # kernel: the aos kernel daemon (aos-spec/proc/kernel): `kernel [--log <name>] K` serves K, or, with no argv and
 # AOS_PROC_SELF=K, it is a proc another kernel started ("A kernel under a kernel"). The work is kernlib.Kernel.
 # K/.sock takes "kernel ...", "ext ..." and the proc calls (state, status, log, ctl stop, help); K/kernel/.sock the same
-# without "kernel". Before anything else it locks K/kernel/pid (kernold.take_root): another kernel holding it -> exit 3;
-# then it reads its registry: one it cannot read -> exit 1, the file left as it is. Both say why on the stdout it was
-# started with, before its output goes to K/<log name> or /dev/null (no log unless asked). It runs until SIGTERM or
-# "K ctl stop", then puts the procs it runs to sleep (they wake when it starts again) and takes its entries away.
+# without "kernel"; K/meta.json registers what it carries, kernel, as any object's list does. Before anything else it
+# locks K/kernel/pid (kernold.take_root): another kernel holding it -> exit 3; then it reads its registry: one it
+# cannot read -> exit 1, the file left as it is. Both say why on the stdout it was started with, before its output
+# goes to K/<log name> or /dev/null (no log unless asked). It runs until SIGTERM or "K ctl stop", then puts
+# the procs it runs to sleep (they wake when it starts again) and takes its entries away.
 import os, signal, sys, threading
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
@@ -83,6 +84,33 @@ KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'e
 KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel ("Remove now: rm" in aos-spec/base/ext)
 
 
+def register():
+    """"Its own list" in aos-spec/proc/kernel: a kernel is an object like any other, so K/meta.json registers what K
+    carries ("The list in the instance" in aos-spec/base/ext): kernel, as K ext ls says. Called once K/kernel/.sock is up
+    (registered only once it is there). First start (no such file, or none of the four keys): "ext" and "ext-original"
+    are ["kernel"]; registered the same already: left as it is; anything else in "ext" (a hand edit): warned, taken
+    out; a file written wrong: not overwritten. The top kernel and a kernel under a kernel alike; another writer's
+    keys stay."""
+    p = extdom.meta_path(K, 'X')
+    doc, bad = extdom.read_meta(p)
+    if bad:
+        k.log(f'warning: {p}: cannot read it as a JSON object; not written (fix it and start again)')
+        return
+    has = KEXT.names()
+    if doc is None or not any(x in doc for x in extdom.KEYS):
+        doc = extdom.first_doc(has)
+    elif set(extdom.carried(doc)) != set(has):
+        for w in extdom.unknown(has, 'top-level', extdom.carried(doc)):
+            k.log('warning: ' + w)
+        extdom.enlist(doc, has)
+    else:
+        return
+    try:
+        extdom.write_meta(p, doc, os.path.join(K, 'kernel'))      # the temp file in K/kernel/, not at the top of K
+    except OSError as e:
+        k.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
+
+
 def set_state(s):
     tmp = os.path.join(K, 'kernel', '.state.tmp')      # the temp file is not at the top level ("Wrap the endpoint's top level" in aos-spec/base/req/top)
     with open(tmp, 'w') as fh:
@@ -127,6 +155,7 @@ set_state('running')
 signal.signal(signal.SIGTERM, lambda *_: done.set())
 signal.signal(signal.SIGINT, lambda *_: done.set())
 k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too ("Order of opening several socks" in aos-spec/base/req)
+register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)
 ext_srv = KEXT.serve(K, 'kernel')      # K/ext/.sock
 top_srv = L.serve(os.path.join(K, '.sock'), top, 'kernel')
 k.log(f'up: {K}')

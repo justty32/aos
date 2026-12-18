@@ -18,7 +18,7 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Accepting requests, exec and kill (including target exits right after start, `AOS_KERNEL`, only absolute paths), common rules, `add`, `rm`, `ls`, `procs`, where instances live |
+| Main | [main.md](main.md) | Accepting requests (including its own list), exec and kill (including target exits right after start, `AOS_KERNEL`, only absolute paths), common rules, `add`, `rm`, `ls`, `procs`, where instances live |
 | Main | [main-restart.md](main-restart.md) | Starting again after a stop: registry list and state (what is kept after stopping, state, `ls -l`), starting again (`start`, `sleep`, `wake`, when the kernel stops and starts again), cleanup (when a proc ends), nested kernels (a kernel under a kernel) |
 | Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main.md, and what each command does to each kind of proc (`start`, `wake`, `rm`, `procs`) |
 | Details | [main-detail-restart.md](main-detail-restart.md) | Edge cases of some rules in main-restart.md: when saving the registry list is off, an old process still alive on restart, which entries cleanup removes, nested kernels |
