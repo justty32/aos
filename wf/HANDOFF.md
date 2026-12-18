@@ -26,10 +26,11 @@
 - **公開 aos**：progress `aos-public`，等他看合約、問公司。他想開乾淨新 repo；窗口說清乾淨不解決權利歸屬。
 - **自動記憶**搬進 `wf/workflows/common/user.md`「從窗口自動記憶搬來的」一節（`7606505bc`）。
 
-### 重裝
+### 重裝（16:12 做完）
 
-- 他下班前 `aos-shutdown ~/aos/run/root` 後跑 `~/aos/scratch/reinstall-1218.sh`：舊安裝移到 `~/aos/scratch/home-bak-<時間>`，裝 `~/repo/aos` 的 HEAD，跑 `aos-peer-setup`；不開樹。下次開：`aos-boot ~/aos/run/root`。
-- 起來後：各 Claude Code eca 帶 claude 擴充、auto memory 關；開著的畫面重開才換新設定。
+- 他關樹後跑了 `~/aos/scratch/reinstall-1218.sh`：裝的是 `d034dccaf`，舊的在 `~/aos/scratch/home-bak-1218-1612`，樹已開回來，六個 proc 都在。
+- 腳本的毛病：最後的 `aos-peer-setup` 要樹在跑，關樹時跑會停在那步（暫存夾沒清）。16:14 alt 手動重跑：港口 `.exec` 已指 `~/aos/home/lib/peer/peer`，`peer sync` 試過正常。下次重裝前把 peer-setup 移到開樹後。
+- 起來後各 Claude Code eca 帶 claude 擴充、auto memory 關（alt 自己已是）；記憶已搬進 `wf/workflows/common/user.md`。
 
 ### 授權
 
