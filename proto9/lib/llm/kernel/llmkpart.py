@@ -1,11 +1,12 @@
 # llmkpart.py: the llm part -- the llm domain of an object X without the proc around it: X/llm/, X/llm/.sock and the words after "llm".
 # aos-spec/llm/kernel, and "as-llm" there: whoever carries it (llm-kernel as a stand-alone proc, or an agent through
 # agentextllm) owns X/.sock, X/state, the signals and the process; the part owns only its domain. What it needs of the
-# carrier is a llmkhost.Host. A call goes: the bad-call check (2; its model picked then), admit (stopping 1, the limit
-# table 5 or 1, the before_call hooks 5), a number, the queue (llmkline.wait_turn: not while held, at most "limit" at
-# once, the head judged again), then the model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue,
-# drop, move_to, llm limit, the notices' points), llmkhold (hold, go), llmkconf (the list, reading a call), llmksend (the
-# model, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
+# carrier is a llmkhost.Host. A call goes: the bad-call check (2), admit (llmkpick: stopping 1, the limit table 5 or 1
+# with its model chosen, 2 if that one does not take it, the before_call hooks 5), a number, the queue
+# (llmkline.wait_turn: not while held, at most "limit" at once, the head judged again, its model chosen again), then the
+# model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue, drop, move_to, llm limit, the notices'
+# points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkpick (the model, admit), llmksend (the model's
+# side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
 import json, os, threading, time
 
 import aoslib as L
@@ -17,15 +18,15 @@ from llmkhold import HoldMixin
 from llmklimit import Limits
 from llmkline import LineMixin, sending
 from llmknmix import NoteMixin
+from llmkpick import PickMixin
 from llmksend import SendMixin
 from prochook import HookMixin
-import llmkwords as W
 
 TICK = 0.2                     # ours: seconds between two ticks of the part (tick_loop)
 NOT_FOR_MODELS = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_OBJ', 'AOS_OP')     # the carrier's own; not given to the models it runs
 
 
-class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, HookMixin):
+class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, SendMixin, HookMixin):
     """The llm domain of X. Life: open() (hooks and the model list; '' or why not), up() (status, the log line, the tick),
     serve() when the carrier wants X/llm/.sock served by the part, dom() for every "llm ..." call; stop() (waiting and new
     calls answer stopping), wait_done() (the ones in flight finish), close() (status goes, X/llm/.sock goes)."""
@@ -41,7 +42,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
         self.end = threading.Event()     # close() was called: the part is over (prochook's hook_loop ends on it)
         self.models, self.presets, self.limit = {}, {}, LIMIT
         self.keys = {}               # model name -> its key (only in this process's memory)
-        self.q = []                  # the calls in the queue: dicts (llmkline: n, state, t, sent, model, frm, size, msgs, cancel, why, end)
+        self.q = []                  # the calls in the queue: dicts (llmkline: n, state, t, sent, model, models, frm, ...)
         self.n = 0                   # the last call number given (from 1 at each start of the part)
         self.hold, self.limits, self.started = None, None, None
         self.children = set()
@@ -187,23 +188,21 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
             if not isinstance(req, dict):
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
-            model = self.pick(models, merged, frm, size)      # of a preset's list, the first a limit lets through
-            if 'image' not in self.models[model]['media']:      # only "history" is looked at: a round's pictures are in it too
-                for n, e in enumerate(req.get('history') or [], 1):
-                    if isinstance(e, dict) and e.get('media'):
-                        raise Bad(f'model "{model}" does not accept images (history message {n})')
-            msgs = self.openai_msgs(self.models[model], req)     # L asks it itself: an image that cannot go is a bad call
+            fit, why = self.fits(models, merged, req)       # L asks it itself: an image that cannot go is a bad call
+            if len(models) == 1 and why:        # of a list, the one chosen must take it (admit)
+                raise Bad(why[models[0]])
+            row = {'from': frm, 'preset': preset, 'model': models[0], 'size': size}
+            no = self.admit(row, models, merged, raw, req, why)      # row["model"]: the one chosen
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger
-        row = {'from': frm, 'preset': preset, 'model': model, 'size': size}
-        no = self.admit(row, merged, raw, req)
         if no is not None:           # turned away before the queue: one ledger line with its rc, in in/out null
             self.book(row, t0, None, no[0])
             return P.reply(out, no[0], no[1])
         hist = req.get('history')
         with self.cv:                # "Call numbers" in aos-spec/llm/kernel/queue
             self.n += 1
-            e = {'n': self.n, 'state': 'waiting', 't': t0, 'sent': None, 'model': model, 'frm': frm, 'size': size,
+            e = {'n': self.n, 'state': 'waiting', 't': t0, 'sent': None, 'model': row['model'], 'frm': frm, 'size': size,
+                 'models': [m for m in models if m in fit],      # the head may choose again among these (llmkline)
                  'msgs': len(hist) if isinstance(hist, list) else 0, 'cancel': threading.Event(), 'why': None, 'end': None}
             self.q.append(e)
         self.update_state()
@@ -211,6 +210,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
         end = [None, 'hup', '']      # rc, how, text: for on_call_end
         try:
             got = self.wait_turn(e, out)
+            row['model'] = model = e['model']     # chosen at the head ("A preset with a list of models")
             if got == 'hup':         # "Queue" in aos-spec/llm/kernel: the caller left while it waited: out of the queue; rc null ("Ledger")
                 self.book(row, t0, None, None)
                 return 0
@@ -225,7 +225,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
             self.hook_tell(self.on_queue_change)
             watch = threading.Thread(target=self.watch_hup, args=(e, out), daemon=True)
             watch.start()
-            rc, text = self.send(self.models[model], merged, raw, req, e['cancel'], msgs, e)
+            rc, text = self.send(self.models[model], merged, raw, req, e['cancel'], fit[model], e)
             with self.cv:            # its answer is in hand: a drop from now on comes too late ("drop" in .../queue)
                 how = (e['why'] or 'answered') if e['cancel'].is_set() else 'answered'
                 if how == 'answered':
@@ -265,31 +265,6 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
             self.hook_tell(self.on_ledger, False)
             raise
         self.hook_tell(self.on_ledger, True)
-
-    def admit(self, row, merged, raw, req=None):
-        """The one place a call that is not wrong is let in or turned away, in this order: stopping ("When the llm kernel
-        stops": 1), the limit table ("When the llm kernel judges" in aos-spec/llm/kernel/impl: refused 5, broken 1), the
-        before_call hooks ("Blocked" in aos-spec/llm/kernel/hook: 5; a --content hook gets req too). -> None (into the
-        queue) or (rc, text): not queued, one ledger line with that rc. row: from, preset, model, size (stdin bytes);
-        merged: its flags; raw: its stdin; req: it read as JSON. A hold does not change any of this."""
-        if self.is_stopping():
-            return 1, self.fail_text('stopping')
-        if self.limits is not None:
-            with self.cv:       # numbered as it is made, as the head's are (llmkline.tell_table)
-                v = self.limits.judge(row['model'], row['from'], row['size'])
-                read = self.table_read(v)
-            for w in v.warns:
-                self.log(w)
-            self.tell_table(read)
-            if v.action == 'refuse':      # "Blocked by a limit" in aos-spec/impl/std/limit: one log line each
-                self.log(f'refused a call from {W.clean(row["from"])} (model {row["model"]}): {v.line}')
-            if v.action in ('refuse', 'broken'):
-                return v.rc, self.fail_text(v.line)
-        blocked = self.gate('before_call', {'llm': self.root, 'from': row['from'], 'preset': row['preset'],
-                                            'model': row['model'], 'args': merged}, more={'content': req})
-        if blocked:
-            return 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}')
-        return None
 
     def watch_hup(self, e, out):
         while not e['cancel'].wait(0.1):

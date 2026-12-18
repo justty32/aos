@@ -70,11 +70,11 @@ First reject invalid calls with 2. For valid calls, L checks limits before `befo
 
 ## A preset with a list of models
 
-A preset may list several models in order. Use the first model not blocked by a limit.
+A preset may list several models in order. Use the first model not blocked by a limit. Choose again when the first waiting call is judged again; the call is sent to the model chosen then.
 
 - If all models are blocked, a limit blocks the call.
 - L never picks a model on its own. Do not replace a model given with `--model` or the model in a single-model preset.
-- Add `"model"` to the reply: the name of the model used.
+- Add `"model"` to the reply: the name of the model used. A reply that already has `"model"` keeps its own.
 
 ## A 5 from behind is passed back
 
@@ -112,3 +112,6 @@ The log, `llm queue`, and the dropped line show who as `X itself (<the rest of t
 - In `llm presets` and `L/llm/presets`, join model names with `,` in order. Names in such a list cannot contain `,`.
 - Every listed model must accept the preset's flags. Otherwise, do not record the preset, and write one line to L's log.
 - The selected model must accept flags supplied with the call. Otherwise, the call is wrong (2).
+- A model a limit only makes wait is not skipped: the call waits for it.
+- Choosing again, consider only the listed models that accept the call's flags and images.
+- The `before_call` hooks see the model chosen when the call comes in.

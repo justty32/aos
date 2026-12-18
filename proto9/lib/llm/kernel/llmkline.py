@@ -2,8 +2,9 @@
 # "Queue", "llm queue" in aos-spec/llm/kernel; "Call numbers", "llm queue lines", "drop", "move_to" in its branch queue;
 # "llm limit", "When the llm kernel judges" in its impl (the table itself is llmklimit). A mixin of llmkpart.LLMPart
 # (self.cv, self.table_lk, self.q, self.limits, self.limit, self.root, self.log, self.fail_text; held() and hold_words() are
-# llmkhold's). A queue entry: {n, state waiting|running|done, t, sent, model, frm, size, msgs, cancel, why, end}; "done"
-# = its answer is in hand (a drop comes too late then). The on_* methods and queue_words are empty here: the notices
+# llmkhold's; choose llmkpick's). A queue entry: {n, state waiting|running|done, t, sent, model, models, frm, size, msgs,
+# cancel, why, end}; "done" = its answer is in hand (a drop comes too late then); model: the one chosen, models: the
+# ones the head may choose among (llmkpick.fits). The on_* methods and queue_words are empty here: the notices
 # (llmknote) fill them; each is called once, in one place, outside self.cv, through hook_tell (what it raises is logged).
 import re, time
 
@@ -135,9 +136,10 @@ class LineMixin:
 
     def my_turn(self, e):
         """(under self.cv) May the waiting call e be sent now? Not while held; first waiting (in queue order: first come,
-        unless moved); fewer sending than the limit; the head judged again on the limit table (it waits on a row of its
-        own, "who" "each", and so do all behind it: first come, first sent). Kept out by a full queue, the head still
-        tells how the table read (the max came from it): a fixed table is heard while the queue stays full."""
+        unless moved); fewer sending than the limit; the head judged again on the limit table, its model chosen again
+        among e["models"] (llmkpick.choose: "A preset with a list of models"; it waits on a row of its own, "who"
+        "each", and so do all behind it: first come, first sent). Kept out by a full queue, the head still tells how
+        the table read (the max came from it): a fixed table is heard while the queue stays full."""
         if self.held() or next((x for x in self.q if x['state'] == 'waiting' and x['end'] is None), None) is not e:
             return False
         most, ok = self.max_running()
@@ -147,7 +149,7 @@ class LineMixin:
             return False
         if self.limits is None:
             return True
-        v = self.limits.judge(e['model'], e['frm'], e['size'])
+        v, e['model'] = self.choose(e['models'], e['frm'], e['size'])
         e['table'] = self.table_read(v)        # told after the cv is left (wait_turn)
         if v.action in ('refuse', 'broken'):
             e['end'], e['why'] = (v.rc, self.fail_text(v.line)), 'refused' if v.action == 'refuse' else 'broken'

@@ -11,8 +11,8 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 
 ## 模組
 
-- `llmkpart.py`：`LLMPart`，llm 那一塊本身。不碰本體的 `.sock`、`X/state`、訊號與行程；自己開 `X/llm/.sock`、寫 `X/llm/status`，答 `llm` 後面的字。開（讀名單、上限表、停線狀態）、起、停、收，與一顆 `llm call` 從頭到尾（`call`、`admit`）都在這。
-- `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰（`wait_turn`、`my_turn`：停著不送、先到先送除非被挪過、同時送的少於上限、排頭再對一次上限表）、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`；hook 的環境（`hook_env`）；留給通知的那幾個點（見下）。
+- `llmkpart.py`：`LLMPart`，llm 那一塊本身。不碰本體的 `.sock`、`X/state`、訊號與行程；自己開 `X/llm/.sock`、寫 `X/llm/status`，答 `llm` 後面的字。開（讀名單、上限表、停線狀態）、起、停、收，與一顆 `llm call` 從頭到尾（`call`）都在這。
+- `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰（`wait_turn`、`my_turn`：停著不送、先到先送除非被挪過、同時送的少於上限、排頭再對一次上限表、模型再挑一次）、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`；hook 的環境（`hook_env`）；留給通知的那幾個點（見下）。
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`（經暫存檔寫，重起還在；佇列不留），有時間的到點自己放開（`tick` 裡），起來時讀回、關機期間到點的起來就放開。
 - `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆、`ls`、`set`、`llm queue` 第一行的上限與表讀得好不好）；不認得 kernel，只拿夾、「正在送幾顆」的回呼、開始時間與名單上的名字。
 - `llmkhost.py`：`Host`，那一塊對帶它的程式要的幾樣：根基、帶它的停了沒、log、`say`／`mail`。
@@ -25,13 +25,14 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmknconf.py`：`X/llm/notify.json`、`X/llm/window.json` 的預設、檢查與重讀（改了才讀，每改一次記一行）。
 - `llmkquiet.py`：`llm quiet` 的開關（只在記憶體，重起就沒了）與 `parse_duration`（`llm hold` 也用）。
 - `llmktell.py`：`Sender`，經 `Host.say` 對 X 的 agent 說、經 `Host.mail` 寄窗口；寄不出去的留在 `X/llm/outbox.json`（最多 50 封、每 60 秒再試，重起接著試）。`Host.has_agent` 是假的只寫 log。
-- `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀；preset 的 `"model"` 可寫一串，一通進來時挑第一個上限表不擋的（`pick`），回覆多一個 `"model"`。
+- `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀；preset 的 `"model"` 可寫一串。
+- `llmkpick.py`：`PickMixin`，一通去哪個模型、准不准進來：`fits`（能去的）、`choose`（照順序第一個上限表不擋的；進來時與排頭各挑一次）、`admit`、`answer_text`（回覆加 `"model"`，不解開重寫）。
 - `llmksend.py`：把一次呼叫交給模型：另一支 llm（它的 2、3、5 照傳回），或自己經 `lib/llm/oaicli.py` 問 OpenAI 格式的網址；帳本與 `llm tokens`。
 
 ## 接縫（之後的人從這裡接）
 
-- **准不准進來**：`LLMPart.admit(row, merged, raw, req)`，`call` 認得參數、選好模型之後叫一次。順序是「停了沒（1）→ 上限表（擋 5、表壞 1）→ `before_call` hook（5；掛的時候帶 `--content` 的多拿 `req`）」；回 `None` 就是給號碼、放進排隊，回 `(返回碼, 一句話)` 就是當場答掉並記一行帳。停線不改這一段。
-- **排隊**：`self.q` 裡一顆一個 dict（`n` 號碼、`state` waiting／running／done、`size` stdin 位元組、`msgs` 歷史幾則、`why`、`end`…，見 `llmkline` 檔頭）。`done` 是答案已經在手上，`drop` 這時就來不及。改順序、暫停都改 `my_turn` 與 `self.q`，改完 `self.cv.notify_all()`。
+- **准不准進來**：`PickMixin.admit(row, models, merged, raw, req, why)`，`call` 認得參數之後叫一次。順序是「停了沒（1）→ 上限表（挑模型；全擋 5、表壞 1）→ 挑到的不收這通（`Bad`，2，不記帳）→ `before_call` hook（5；掛的時候帶 `--content` 的多拿 `req`）」；回 `None` 就是給號碼、放進排隊，回 `(返回碼, 一句話)` 就是當場答掉並記一行帳。停線不改這一段。
+- **排隊**：`self.q` 裡一顆一個 dict（`n` 號碼、`state` waiting／running／done、`size` stdin 位元組、`msgs` 歷史幾則、`models` 排頭可改挑的、`why`、`end`…，見 `llmkline` 檔頭）。`done` 是答案已經在手上，`drop` 這時就來不及。改順序、暫停都改 `my_turn` 與 `self.q`，改完 `self.cv.notify_all()`。
 - **先到先送**：排頭在等上限表 `"who": "each"` 那一列時，後面的人也一起等（不跳過它），先到先送照舊。
 - **定時**：`LLMPart.tick()` 每 0.2 秒被 `tick_loop` 叫一次（現在只看停線到點沒），那條執行緒還順便看帶它的停了沒。通知另有一條，每秒一次（`Notifier.start`）：`on_start` 起，`on_stop` 收（在帶它的收尾之前，最後一次把該說的說掉或留進 `outbox.json`；那條執行緒上一次 tick 已經拿走的，`stop()` 等它說完、寄完或留進 `outbox.json` 才收，卡在 `busy()` 的不等）。
 - **log**：`LLMPart.log(msg)` 交給 `Host.log`，一行開頭是 `llm:`；自己一隻 proc 與帶著的都一樣。每按一下按鈕一行，寫誰按的（`llmkwords.who`：X 的根或底下的路徑是「X itself」）。
