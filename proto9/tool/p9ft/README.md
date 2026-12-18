@@ -42,10 +42,11 @@ cd ~/aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號�
 - **被篩掉的節點不出現，它底下符合的往上提**到它的位置。撞名時**這一層本來的保留原名**，提上來的才改叫 `名字@P`（P 是它原本在底下的那個 proc）。
 - **符不符合某個介面，不發任何呼叫**（第 354 段）：先看登記——本體的 `X/meta.json`（擴充通用規範第6條，位置固定、不看 `.aosm`；12-14 晚改）裡 `"ext"` 有列這個名字就算；沒登記（沒有 `X/meta.json`、讀不到、不是 JSON 物件、沒列）再看夾：`kernel` 看 `X/kernel/procs/` 是不是資料夾，其他名字 N 看 `X/N/`。介面名字沒寫死，`--have webchat`、`have=wca` 直接能用。樹裡沒有任何節點符合的名字，log 會印一行 warning（多半是打錯字），不擋：起來時查 `--have`／`--nohave`／`--view` 的、`view` 換規則時查新的、第一次走進規則夾（`have=bogus`）時查夾名裡的；規則夾裡的名字查過一次就不再查，不會每次查找都印。
 - 每個節點夾裡：子節點、`@state`（真的 `X/state` 的**唯讀副本**，`cat @state` 看 running；停了就沒有）、`.sock`（藏著，連到真的 `X/.sock`）、`@real`（連到真的位置）。
-- 節點夾裡還有三樣**唯讀、`ls` 不列、打名字才找得到**的（`ls -la` 跟以前一模一樣），讓 `aos` 在這裡找得到它在真夾找得到的：
+- 節點夾裡還有四樣**唯讀、`ls` 不列、打名字才找得到**的（`ls -la` 跟以前一模一樣），讓 `aos` 在這裡找得到它在真夾找得到的：
   - `meta.json`：真的 `X/meta.json` 的副本；是普通檔、不超過 64 KB 才有（不給切半的 JSON）。
   - **面向夾** `N/`：本體清單 `X/meta.json` 有 `"ext-original"` 這個鍵（跑著的東西自己的清單才有；原始碼夾的清單沒有，不算），它的 `"ext"` 列了 N（面向），真的 `X/N` 又是資料夾，就有。裡面只有 `.exec`、`.sock` 兩條連結，連到真的 `X/N/.exec`、`X/N/.sock`，真的有才有。例如 eca 的節點夾裡有 `eca/.exec`、`agent/.sock`。名字只認單純的（不帶 `/`、不以 `.`、`@` 開頭、不叫 `meta.json`），別的不理。
   - `.exec`：真的 `X/.exec` 在時連到它；今天的 agent 本體都沒有。
+  - `.decl`：X 的宣告（規範 base/decl）。真的 `X/.decl` 是檔或資料夾（連結跟到底）時連到它，`cat .decl/agent.json` 讀到的就是真的；不在、或是指到空的連結就沒有。面向夾裡沒有 `.decl`。
 - **撞名時子節點先**：節點帶著 kernel、底下剛好有一隻 proc 叫 `eca`（或 `agent`）時，這個名字給那隻 proc、沒有面向夾；要面向就打 `@real/eca`（例如 `aos exec @real/eca open`）。
 - **`@real` 是讓你過去真的位置的：`cd @real` 之後就是真的本體，在那裡寫就是真的寫。** 掛載本身是唯讀的（`mkdir`、`touch`、`echo x > @state` 都被拒）。
 - **繞圈**：連結指回路上已經走過的節點（例如 `lp/kernel/procs/back → lp`）不列，`find` 停得下來。同一個真位置在同一個夾裡只出現一次。
@@ -80,7 +81,7 @@ say(){ aos req . agent say "$*"; }
 - 程式拿到的 `AOS_OBJ` 是掛載裡的路徑；會存路徑的程式存到的是掛載路徑，卸了就指不到（eca 的 `eca/.exec` 不存）。
 - meta 用 `"mapping"` 指到別處的、`AOS_MTPP` 前綴下的 metatable 不帶過來，只帶 `.exec`、`.sock`。
 - 撞名時面向夾讓給子節點，打 `@real/<名>`。
-- 清單沒列 kernel 的節點（今天 kernel 本體沒有 `meta.json`）沒有 `kernel/` 面向夾，`aos req kernel ls` 不通，打 `aos req @real/kernel ls`。
+- 清單沒列 kernel 的節點沒有 `kernel/` 面向夾，`aos req kernel ls` 不通，打 `aos req @real/kernel ls`。kernel 起來時會自己在 `K/meta.json` 登記 kernel（12-18 起），所以新版起的 kernel 節點都有；舊版起的、還沒用新版重起過的才沒有。
 
 ## 卡住或殘留時
 

@@ -23,9 +23,10 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   becomes NAME@P, P the proc it was lifted out of). A link back up to a folder on the way is not shown (no loops).
   In every node folder: the child procs; @state, a read-only copy of its state file; .sock -> its socket; and
   @real -> the real place: cd @real takes you to the real body -- what you write there is really written.
-  Not listed, found by name: .exec -> its .exec; meta.json, a read-only copy of its meta.json; and for each name N
-  in its "ext" list with a folder X/N, an aspect folder N/ holding only .exec -> X/N/.exec and .sock -> X/N/.sock
-  (each when there), so aos exec . eca open / aos exec eca open work there. A child proc named N wins (use @real/N).
+  Not listed, found by name: .exec -> its .exec; .decl -> its declaration (a file or a folder); meta.json, a
+  read-only copy of its meta.json; and for each name N in its "ext" list with a folder X/N, an aspect folder N/
+  holding only .exec -> X/N/.exec and .sock -> X/N/.sock (each when there), so aos exec . eca open / aos exec eca
+  open work there. A child proc named N wins (use @real/N).
   Top folders named as rules work without being declared (not listed by ls), on top of --have/--nohave:
     have=A,B   nohave=Q   have=A,B,nohave=Q   or the same as 'have=A,B;nohave=Q' (quote it: ; ends a shell command)
   A bad one (or one naming an interface in both have and nohave) is simply not there.

@@ -14,6 +14,8 @@ A node folder holds its child nodes, plus
     .sock  -> the real X/.sock when it is there (so `aos req . agent say hi` works from inside the node folder)
 and, not listed (found when looked up by name; ls shows what it showed before), so that aos finds what it finds in X:
     .exec  -> the real X/.exec when it is there
+    .decl  -> the real X/.decl, its declaration (draft thinking/2026-12/18/call-abi-1218, 06; aos-spec/base/decl), when
+              that is a file or a folder (links followed through disk.py; a link to nothing gives none)
     meta.json  a read-only copy of the real X/meta.json when it is a plain file of at most FILE_MAX bytes (served
               whole or not at all)
     N/        one aspect folder (disk.py: N in the "ext" list of an X/meta.json with "ext-original", X/N a
@@ -30,7 +32,7 @@ import rules as R
 
 MAXDEPTH = 16          # how deep one folder's list looks down through procs that are left out
 META = ('@real', '@state', '.sock')       # listed in a node folder
-HIDDEN = ('.exec', 'meta.json')           # found by name only
+HIDDEN = ('.exec', 'meta.json', '.decl')  # found by name only
 
 
 class Tree:
@@ -161,6 +163,8 @@ class Tree:
         if name == '@state' and self.disk.lexists(rx, 'state'):
             return ('file', os.path.join(rx, 'state'))
         if name in ('.sock', '.exec') and self.disk.lexists(rx, name):
+            return ('link', os.path.join(joined, name))
+        if name == '.decl' and self.disk.filedir(rx, name):
             return ('link', os.path.join(joined, name))
         if name == 'meta.json' and self.read(('whole', os.path.join(rx, 'meta.json'))) is not None:
             return ('file', ('whole', os.path.join(rx, 'meta.json')))

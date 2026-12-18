@@ -81,6 +81,11 @@ class Disk:
         r = self.real(rel, rx)
         return r is not None and os.path.isdir(r)
 
+    def filedir(self, rx, name):
+        """Is rx/name, links followed (through real()), a plain file or a folder?"""
+        r = self.real(name, rx)
+        return r is not None and (os.path.isfile(r) or os.path.isdir(r))
+
     def lexists(self, rx, name):
         """Is there anything (a link too) named name in the real folder rx?"""
         return os.path.lexists(os.path.join(rx, name))
