@@ -518,6 +518,17 @@
         "[11-施工紀錄](../thinking/2026-12/18/call-abi-1218/11-施工紀錄.md)"
       ],
       "since": "2026-12-18"
+    },
+    "idle-agent": {
+      "title": "閒著的 agent：kernel 守入口、定時醒",
+      "status": "暫停",
+      "flow": "",
+      "what": "他說記下來的兩個想法：kernel 替閒著的 agent 守 .sock 與 timer、有事才起 .exec；或 agent 每隔一段時間醒來看一次。沒裁、沒派。",
+      "next": "他說要做時，先寫邊緣狀況與要改的規範給他裁。",
+      "see": [
+        "[idle-agent-1218](../thinking/2026-12/18/idle-agent-1218/README.md)"
+      ],
+      "since": "2026-12-18"
     }
   }
 }
