@@ -40,7 +40,7 @@ Every string meant for the user is in the standard's `words` and `marks`; none i
 
 ## me
 
-`$AOS_HOME/bin/me` is the user's command on their node (`AOS_AGENT_SELF`, or `me -x <root>`):
+`$AOS_HOME/bin/aos-me` (`me` below) is the user's command on their node (`AOS_AGENT_SELF`, or `me -x <root>`):
 
 | Words | Does |
 |---|---|

@@ -58,9 +58,9 @@ Spec: `iface/agent/wca/main-session.md#/wca new`
 - Make a running agent a wca:
   `aos req X ext add wca`
 - Have it talk through webchat W, a full path:
-  `aos req X agent llm set "$AOS_HOME/bin/webchat-llm" W`
+  `aos req X agent llm set "$AOS_HOME/bin/aos-webchat-llm" W`
 - Pick the model the page shows:
-  `aos req X agent llm set "$AOS_HOME/bin/webchat-llm" W --model <name>`
+  `aos req X agent llm set "$AOS_HOME/bin/aos-webchat-llm" W --model <name>`
 
 Mind: it also needs the llm-self extension to find its conversation. `iface/agent/wca/main.md#/The adapter uses AOS_AGENT_SELF`
 Spec: `iface/agent/wca/as-wca.md#/Which agent is a wca`

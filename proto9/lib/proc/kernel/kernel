@@ -24,7 +24,7 @@ import extdom
 # /dev/null)
 SELF = os.environ.get('AOS_PROC_SELF', '')
 as_source = os.path.basename(sys.argv[0]) == '.exec'      # run as S/.exec (a source folder): only what kernel exec does
-LOGNAME = None      # "exec --log" in aos-spec/proc/kernel/log: the top kernel's --log <name> (before K, so "<home>/bin/kernel ... K" ends with K)
+LOGNAME = None      # "exec --log" in aos-spec/proc/kernel/log: the top kernel's --log <name> (before K, so "<home>/bin/aos-kernel ... K" ends with K)
 if sys.argv[1:] == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
     sys.stdout.write(L.help_text([L.source_row('kernel')] if as_source else [
         ('kernel [--log <name>] K', 'serve the folder K (made if missing) as a top kernel; --log: one file name in K'),

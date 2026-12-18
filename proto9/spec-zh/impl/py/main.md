@@ -10,7 +10,7 @@
 
 ### 入口沒有副檔名，模組是 .py
 
-入口是可執行的檔，檔名就是指令名，不加 `.py`，第一行是 `#!/usr/bin/env python3`（`kernel`、`eca-usage`）。模組是 `<名>.py`：小寫英文字母與數字，不用 `-`，才 import 得進來。同一家的模組用同一個前綴：`kernlib.py`、`kernreg.py`、`kernenv.py`。
+入口是可執行的檔，檔名就是指令名，不加 `.py`（指令開頭的 `aos-` 可以不寫：`aos-kernel` 的入口叫 `kernel`），第一行是 `#!/usr/bin/env python3`（`kernel`、`eca-usage`）。模組是 `<名>.py`：小寫英文字母與數字，不用 `-`，才 import 得進來。同一家的模組用同一個前綴：`kernlib.py`、`kernreg.py`、`kernenv.py`。
 
 ### 入口照自己的真實路徑找模組
 

@@ -9,7 +9,7 @@
 | 你有的 | 怎麼接 | 要改的檔 |
 |---|---|---|
 | 能打通的 OpenAI 相容 API 端點（加金鑰） | 甲：起 `src/fsm-text` 後換它的 llm（下面第一行）；乙：自己做一隻 llm kernel 登記 `smart-good`，fsm 起時給 `--env AOS_LLM_KERNEL=<它的根>` | [fsm-text/agent/llm](../../src/fsm-text/agent/llm)、[llm/conf.json](../../src/llm/llm/conf.json) |
-| eca 支援的 CLI 之一（裝好、登入過）：Claude Code、codex、pi、agy | Claude Code 直接起 `src/eca-claude`（[01](01-tree-and-run.md)「起停」第二行）；agy 起範例 `proto9/example/agy`；codex、pi 照甲起 `src/eca-claude` 再 `agent llm set $AOS_HOME/bin/eca-llm codex`（或 `pi`） | [eca-claude/agent/llm](../../src/eca-claude/agent/llm)、[example/agy/agent/llm](../../example/agy/agent/llm) |
+| eca 支援的 CLI 之一（裝好、登入過）：Claude Code、codex、pi、agy | Claude Code 直接起 `src/eca-claude`（[01](01-tree-and-run.md)「起停」第二行）；agy 起範例 `proto9/example/agy`；codex、pi 照甲起 `src/eca-claude` 再 `agent llm set $AOS_HOME/bin/aos-eca-llm codex`（或 `pi`） | [eca-claude/agent/llm](../../src/eca-claude/agent/llm)、[example/agy/agent/llm](../../example/agy/agent/llm) |
 
 ```sh
 # 甲：起一隻 fsm-text（沒給 AOS_LLM_KERNEL 也起得來），換它的 llm；金鑰檔放 $AOS_HOME 外面

@@ -6,7 +6,7 @@
 
 這個檔裡的規範都不要求：別的實作可以用別的方式排頁面上的字、說明工具、寫那幾行。
 
-轉接是 `$AOS_HOME/bin/webchat-llm`；字的那半是 `$AOS_HOME/lib/agent/wca/` 裡的 `wcllmtext.py`。字數照 W 的算法，以 UTF-16 單位算。
+轉接是 `$AOS_HOME/bin/aos-webchat-llm`；字的那半是 `$AOS_HOME/lib/agent/wca/` 裡的 `wcllmtext.py`。字數照 W 的算法，以 UTF-16 單位算。
 
 ## 整段貼
 

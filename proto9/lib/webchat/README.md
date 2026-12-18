@@ -6,7 +6,7 @@ webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc；頁面
 
 ## 入口
 
-- `webchat`：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，設定在 `S/webchat/conf.json`），由 `kernel exec` 不帶參數、`AOS_PROC_SELF=W` 起。服務 `W/.sock` 與 `W/webchat/.sock`（proc 的呼叫，與 `webchat send|ls|rm|forget|queue|limit|status|features|hook|reload-page|help`），另在 127.0.0.1 開一個給分頁腳本輪詢的 HTTP 服務。出廠沒有它的原始碼夾，要自己做一個放在 `$AOS_HOME` 外面。裝好在 `bin/webchat`。
+- `webchat`：原始碼夾 S 的 `.exec`（`S/.exec` 連到它，設定在 `S/webchat/conf.json`），由 `kernel exec` 不帶參數、`AOS_PROC_SELF=W` 起。服務 `W/.sock` 與 `W/webchat/.sock`（proc 的呼叫，與 `webchat send|ls|rm|forget|queue|limit|status|features|hook|reload-page|help`），另在 127.0.0.1 開一個給分頁腳本輪詢的 HTTP 服務。出廠沒有它的原始碼夾，要自己做一個放在 `$AOS_HOME` 外面。裝好在 `bin/aos-webchat`。
 
 ## 模組
 

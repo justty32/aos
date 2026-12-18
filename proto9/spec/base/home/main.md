@@ -10,7 +10,7 @@ The environment variable `AOS_HOME`: see "AOS_HOME" in aos-spec/base; interface:
 
 ### bin/
 
-`$AOS_HOME/bin/`: commands people type, including checkers such as iface-check.
+`$AOS_HOME/bin/`: commands people type, including checkers such as aos-iface-check. Every name in it starts with `aos-`.
 
 ### bin/ holds only commands
 
@@ -18,7 +18,7 @@ The environment variable `AOS_HOME`: see "AOS_HOME" in aos-spec/base; interface:
 
 ### kernel is a command
 
-kernel is a command and goes in `bin/`. `src/` holds the source folders kernel can start with exec.
+kernel is a command and goes in `bin/`, as `aos-kernel`. `src/` holds the source folders kernel can start with exec.
 
 ### lib/
 

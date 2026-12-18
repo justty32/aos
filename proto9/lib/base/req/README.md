@@ -6,7 +6,7 @@
 
 ## 入口
 
-- `layout-check`：`layout-check ROOT...`，看一個根的最上層有沒有照建議的佈局擺（規範 base/req 的 top），不合的一條印一行 `note:`，都合就印 `ok`，兩種都退 0。裝好在 `bin/layout-check`。
+- `layout-check`：`layout-check ROOT...`，看一個根的最上層有沒有照建議的佈局擺（規範 base/req 的 top），不合的一條印一行 `note:`，都合就印 `ok`，兩種都退 0。裝好在 `bin/aos-layout-check`。
 
 ## 模組
 

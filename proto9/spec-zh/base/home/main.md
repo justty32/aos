@@ -10,7 +10,7 @@
 
 ### bin/
 
-`$AOS_HOME/bin/`：人會打的指令，也包括 iface-check 這類檢查器。
+`$AOS_HOME/bin/`：人會打的指令，也包括 aos-iface-check 這類檢查器。裡面的名字都以 `aos-` 開頭。
 
 ### bin/ 只放指令
 
@@ -18,7 +18,7 @@
 
 ### kernel 是指令
 
-kernel 是指令，放 `bin/`。`src/` 放能被 kernel exec 起的原始碼夾。
+kernel 是指令，放 `bin/`，叫 `aos-kernel`。`src/` 放能被 kernel exec 起的原始碼夾。
 
 ### lib/
 

@@ -5,13 +5,15 @@
 ## 裝出什麼
 
 ```
-bin/   kernel aos aos-boot aos-shutdown aos-mount aos-unmount aos-mcp eca-llm llm-kernel webchat webchat-llm layout-check
+bin/   aos aos-kernel aos-boot aos-shutdown aos-mount aos-unmount aos-mcp aos-eca-llm aos-eca-usage aos-llm-kernel aos-webchat aos-webchat-llm aos-layout-check aos-me
 lib/   程式：base/、proc/、llm/、webchat/、agent/（照規範的領域，proto9/lib 原樣）、aostool/、p9ft/
 src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型，見 [02](02-model.md)「先接一個模型」）
 tool/  base/（十支基本工具）、demo/
 doc/   handbook/（給 agent 查的手冊，從 handbook/readme.md 讀起）、agent.md（連到 handbook/readme.md 的相對連結）、installed-from
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 ```
+
+`bin/` 裡的名字都以 `aos-` 開頭。**過渡用、活樹換成新名字後就拿掉**：舊名字 `kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me` 也裝在 `bin/`，各是連到新名字的相對連結（活樹的實例裡記著 `$AOS_HOME/bin/kernel`、`bin/eca-llm` 這類絕對路徑）。
 
 `src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
 

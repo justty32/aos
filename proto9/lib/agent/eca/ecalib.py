@@ -20,6 +20,7 @@ A2A_WAIT = 30.0       # T of "Delivered" in aos-spec/agent/eca/eca-a2a: 30 s unl
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
 # when the screen goes ("When the screen is gone" in aos-spec/agent/eca/main-screen; agentscreen.py)
 SCREEN_MARK = 'the eca screen'
+LLM_NAMES = ('eca-llm', 'aos-eca-llm')     # eca-llm in lib/, aos-eca-llm its command in bin/ (and bin/eca-llm, for now)
 
 
 def eca_dir(root):
@@ -185,7 +186,7 @@ def own_opts(flags, cli=None):
 
 def split_llm(llm):
     """The agent's llm argv -> (cli, the CLI's flags without eca-llm's own, which a2a_of gives) when it is eca-llm, else None."""
-    if not llm or os.path.basename(os.path.realpath(llm[0])) != 'eca-llm' or len(llm) < 2 or llm[1] not in CLIS:
+    if not llm or os.path.basename(os.path.realpath(llm[0])) not in LLM_NAMES or len(llm) < 2 or llm[1] not in CLIS:
         return None
     try:
         return llm[1], own_opts(llm[2:])[1]

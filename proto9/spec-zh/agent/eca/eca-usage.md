@@ -10,7 +10,7 @@
 
 ## 叫 eca-usage
 
-`eca-usage [-t S] X`。X 是一隻跑著的 eca，CLI 是 Claude Code，畫面開著。
+`aos-eca-usage [-t S] X`。X 是一隻跑著的 eca，CLI 是 Claude Code，畫面開著。
 
 - `-t S`：送出 `/usage` 之後，最多等面板 S 秒。S 是大於 0 的數。沒給 `-t` 用實作的預設。
 - eca-usage 跑的時候畫面要閒著、沒有人在裡面打字。最好專門開一隻什麼都不做的 eca 來量。

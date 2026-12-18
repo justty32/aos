@@ -42,14 +42,14 @@ def die(s, rc):
 
 
 def home_check():
-    """The same as aos-boot: AOS_HOME set, absolute, with bin/kernel, and the install this program is in."""
+    """The same as aos-boot: AOS_HOME set, absolute, with bin/aos-kernel, and the install this program is in."""
     h = os.environ.get('AOS_HOME', '')
     if not h:
         die('AOS_HOME is not set (export AOS_HOME=<the install>)', 2)
     if not h.startswith('/'):
         die(f'AOS_HOME is not an absolute path: {h}', 2)
-    if not os.path.isfile(os.path.join(h, 'bin', 'kernel')):
-        die(f'AOS_HOME ({h}) has no bin/kernel: not an install', 2)
+    if not os.path.isfile(os.path.join(h, 'bin', 'aos-kernel')):
+        die(f'AOS_HOME ({h}) has no bin/aos-kernel: not an install', 2)
     real = os.path.realpath(h)
     if not HERE.startswith(real + os.sep):
         die(f'this {PROG} ({os.path.realpath(__file__)}) is not part of AOS_HOME ({h}): use $AOS_HOME/bin/{PROG}', 2)
@@ -73,13 +73,13 @@ def environ_has(pid, kv):
 
 
 def is_top_kernel(pid, root):
-    """pid's command line is a top kernel of root: ".../kernel [--log <name>] <root>" (the interpreter in front or not;
-    the program's file name is kernel, the last word is root as given or as its real path)."""
+    """pid's command line is a top kernel of root: ".../aos-kernel [--log <name>] <root>" (the interpreter in front or
+    not; the program's file name is aos-kernel, or kernel as before, the last word is root as given or as its real path)."""
     a = cmdline(pid)
     if not a:
         return False
     for i, w in enumerate(a):
-        if os.path.basename(w) == 'kernel':
+        if os.path.basename(w) in ('aos-kernel', 'kernel'):
             rest = a[i + 1:]
             if len(rest) == 3 and rest[0] == '--log':
                 rest = rest[2:]

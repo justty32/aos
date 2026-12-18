@@ -40,7 +40,7 @@
 
 ## me
 
-`$AOS_HOME/bin/me` 是使用者在自己節點上打的指令（`AOS_AGENT_SELF`，或 `me -x <根>`）：
+`$AOS_HOME/bin/aos-me`（下面寫 `me`）是使用者在自己節點上打的指令（`AOS_AGENT_SELF`，或 `me -x <根>`）：
 
 | 打什麼 | 做什麼 |
 |---|---|

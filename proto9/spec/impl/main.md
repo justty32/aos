@@ -57,7 +57,7 @@ For documents beside code (`README.md`, files under `docs/`), keep `README.md` w
 ### Names say the job
 
 - Files and folders: lowercase English, family prefix first so related files sort together (`kernlib`, `kernreg`, `kernenv`).
-- Commands people type: hyphenated words (`aos-boot`, `eca-usage`).
+- Commands people type: hyphenated words starting with `aos-` (`aos-boot`, `aos-eca-usage`).
 - Environment variables: uppercase with `_`; aos variables start with `AOS_`.
 - Code names follow language conventions; see the language folder.
 

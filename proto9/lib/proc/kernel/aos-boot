@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # aos-boot: starts the top kernel of a root in the background and waits until it answers (`aos-boot [--log <name>] <root>`).
 # The kernel locks <root>/kernel/pid itself, reads its registry and wakes what was sleeping; this only checks the root,
-# starts `$AOS_HOME/bin/kernel [--log <name>] <root>` with a clean env and relays the kernel's own "error: " line when it
+# starts `$AOS_HOME/bin/aos-kernel [--log <name>] <root>` with a clean env and relays the kernel's own "error: " line when it
 # does not come up. Not in any spec: a tool of this install, like install.
 """usage: aos-boot [--log <name>] <root>
-  Starts the top kernel of <root> ($AOS_HOME/bin/kernel [--log <name>] <root>) in the background and waits until it
+  Starts the top kernel of <root> ($AOS_HOME/bin/aos-kernel [--log <name>] <root>) in the background and waits until it
   answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
   returns: see it with  aos req <root> kernel ls -l.
   <root>  a folder outside AOS_HOME: not there yet (made, with the folders above it that are not there either, like
@@ -46,15 +46,15 @@ def die(s, rc):
 
 
 def home_check():
-    """AOS_HOME is set, absolute, has bin/kernel, and is the install this program is in (its real path, so a home that
+    """AOS_HOME is set, absolute, has bin/aos-kernel, and is the install this program is in (its real path, so a home that
     is a link counts as where it points). -> (AOS_HOME as given, its real path). Exit 2 otherwise."""
     h = os.environ.get('AOS_HOME', '')
     if not h:
         die('AOS_HOME is not set (export AOS_HOME=<the install>)', 2)
     if not h.startswith('/'):
         die(f'AOS_HOME is not an absolute path: {h}', 2)
-    if not os.path.isfile(os.path.join(h, 'bin', 'kernel')):
-        die(f'AOS_HOME ({h}) has no bin/kernel: not an install', 2)
+    if not os.path.isfile(os.path.join(h, 'bin', 'aos-kernel')):
+        die(f'AOS_HOME ({h}) has no bin/aos-kernel: not an install', 2)
     real = os.path.realpath(h)
     if not HERE.startswith(real + os.sep):
         die(f'this {PROG} ({os.path.realpath(__file__)}) is not part of AOS_HOME ({h}): use $AOS_HOME/bin/{PROG}', 2)
@@ -145,7 +145,7 @@ def main(argv):
     path = env.get('PATH', '')
     if path.split(':')[0] != hb:
         env['PATH'] = hb + (':' + path if path else '')
-    cmd = [os.path.join(home, 'bin', 'kernel')] + (['--log', log] if log is not None else []) + [root]
+    cmd = [os.path.join(home, 'bin', 'aos-kernel')] + (['--log', log] if log is not None else []) + [root]
     try:
         p = subprocess.Popen(cmd, cwd='/', env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, start_new_session=True)

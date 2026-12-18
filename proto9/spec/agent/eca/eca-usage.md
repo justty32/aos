@@ -10,7 +10,7 @@ The screen, open, and peek: see main-screen. "Which agent is an eca": see the br
 
 ## Calling eca-usage
 
-`eca-usage [-t S] X`. X is a running eca whose CLI is Claude Code, with its screen open.
+`aos-eca-usage [-t S] X`. X is a running eca whose CLI is Claude Code, with its screen open.
 
 - `-t S`: after sending `/usage`, wait at most S seconds for the panel. S is a number greater than 0. Without `-t`, the implementation's default applies.
 - The screen must be idle and nobody may type in it while eca-usage runs. Use a spare eca that does nothing else.

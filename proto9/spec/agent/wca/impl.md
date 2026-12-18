@@ -6,7 +6,7 @@ This file is the implementation file of the wca spec: how our adapter lays out w
 
 Nothing in this file is required by the spec: another implementation may lay out the page's text, describe tools, and word its lines in other ways.
 
-The adapter is `$AOS_HOME/bin/webchat-llm`; the text side is `wcllmtext.py` in `$AOS_HOME/lib/agent/wca/`. Counts are in UTF-16 units, as W counts.
+The adapter is `$AOS_HOME/bin/aos-webchat-llm`; the text side is `wcllmtext.py` in `$AOS_HOME/lib/agent/wca/`. Counts are in UTF-16 units, as W counts.
 
 ## Paste everything
 

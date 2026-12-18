@@ -57,7 +57,7 @@ Claude Code 回的 `usage.iterations` 只有最後一趟，數它的筆數不是
 
 ## 叫 eca-usage
 
-- 程式是 `eca-usage` 與它的模組 `ecausage.py`，在 `proto9/lib/agent/eca/claude`；安裝放進 `bin/`。
+- 程式是 `eca-usage` 與它的模組 `ecausage.py`，在 `proto9/lib/agent/eca/claude`；安裝放進 `bin/`，叫 `aos-eca-usage`。
 - `-t` 預設 15 秒。
 
 ## 只在閒著的畫面上做

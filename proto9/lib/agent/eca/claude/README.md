@@ -6,7 +6,7 @@ eca 的 claude 擴充（只對 Claude Code）與量帳號已用額度的 `eca-us
 
 ## 入口
 
-- `eca-usage`：`eca-usage [-t S] X`，X 是一隻畫面開著、閒著的 Claude Code eca：打 `/usage`、讀面板、按 Escape 關掉，印一行 JSON。不送東西給模型。裝好在 `bin/eca-usage`。
+- `eca-usage`：`eca-usage [-t S] X`，X 是一隻畫面開著、閒著的 Claude Code eca：打 `/usage`、讀面板、按 Escape 關掉，印一行 JSON。不送東西給模型。裝好在 `bin/aos-eca-usage`。
 - `ecaclaudehook.py`：帶 claude 的 eca 掛給 Claude Code 的 hook（`ecaclaudehook.py X [a2a]`，hook 的 JSON 在 stdin）：SessionStart、Stop、StopFailure、PostCompact 變成 aos 的事件。什麼都不印、一律退 0。由 `ecaclaude.py` 寫進每次起 CLI 的 settings，不是人打的。
 
 ## 模組

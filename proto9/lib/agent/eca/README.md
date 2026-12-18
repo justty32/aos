@@ -8,7 +8,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 
 ## 入口
 
-- `eca-llm`：eca 的 llm，一個 CLI 轉接。寫在 agent 的 `agent/llm` 那行：`eca-llm claude|codex|pi|agy [--bin P] [--no-a2a] [--a2a-wait S] [--fresh] [CLI 的旗標]`，照 llm 介面讀 stdin、印一個回覆；退 0 答了、1 CLI 失敗、2 叫錯。裝好在 `bin/eca-llm`。
+- `eca-llm`：eca 的 llm，一個 CLI 轉接。寫在 agent 的 `agent/llm` 那行：`eca-llm claude|codex|pi|agy [--bin P] [--no-a2a] [--a2a-wait S] [--fresh] [CLI 的旗標]`，照 llm 介面讀 stdin、印一個回覆；退 0 答了、1 CLI 失敗、2 叫錯。裝好在 `bin/aos-eca-llm`。
 - `eca-attach`：每隻 eca 的 `X/eca/.exec`（`ecalib.eca_dir` 連的），在呼叫端跑 `aos exec X eca …`：`open -a` 開畫面再把這個終端機接上去，其他字原樣轉成請求 `eca <字>`。
 - `eca-sleep`（還沒有規範）：給 eca 裡的 CLI 用的 `sleep`，要以 `X/eca/bin/sleep` 這個路徑被叫才生效：30 秒內照真的 sleep，30～600 秒在這裡睡、`X/agent/status` 有 `pending:` 行就提早退 75，超過 600 秒不睡、退 75；其他情況原樣交給 `/usr/bin/sleep`。這棵樹裡沒有誰幫 agent 做這個連結。
 

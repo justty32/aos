@@ -6,7 +6,7 @@ wca：拿一個網頁聊天（webchat proc W）當模型的 agent，它的 llm �
 
 ## 入口
 
-- `webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`：wca 的 llm（llm 規範的 stdin、stdout）。有 `AOS_AGENT_SELF` 又有 `round` 時接著同一段對話、只送新的幾則；不然（例如 compact 那一趟）整段貼進一段用完就丟的對話，`--keep` 留著。叫 W 時一律帶 `--from`。裝好在 `bin/webchat-llm`；寫在 wca 的 llm 那行。
+- `webchat-llm <W> [--model M] [--effort E] [-t S] [--keep]`：wca 的 llm（llm 規範的 stdin、stdout）。有 `AOS_AGENT_SELF` 又有 `round` 時接著同一段對話、只送新的幾則；不然（例如 compact 那一趟）整段貼進一段用完就丟的對話，`--keep` 留著。叫 W 時一律帶 `--from`。裝好在 `bin/aos-webchat-llm`；寫在 wca 的 llm 那行。
 
 ## 模組
 

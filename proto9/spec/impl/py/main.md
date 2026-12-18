@@ -10,7 +10,7 @@ Entry, module, and rules for every language: see aos-spec/impl. Exit code and re
 
 ### An entry has no suffix, a module has .py
 
-An entry is an executable named after its command, without `.py`, starting with `#!/usr/bin/env python3` (`kernel`, `eca-usage`). Modules are `<name>.py`, using lowercase letters and digits without `-` so they can be imported. Related modules share a prefix: `kernlib.py`, `kernreg.py`, `kernenv.py`.
+An entry is an executable named after its command, without `.py` (the command's leading `aos-` may be left off: `kernel` for `aos-kernel`), starting with `#!/usr/bin/env python3` (`kernel`, `eca-usage`). Modules are `<name>.py`, using lowercase letters and digits without `-` so they can be imported. Related modules share a prefix: `kernlib.py`, `kernreg.py`, `kernenv.py`.
 
 ### An entry finds its modules by its real path
 

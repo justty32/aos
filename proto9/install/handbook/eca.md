@@ -113,7 +113,7 @@ Spec: `iface/agent/eca/main-screen.md#/open -a`
 ## eca-usage
 
 - See the Claude Code account's use, on a spare eca:
-  `eca-usage X`
+  `aos-eca-usage X`
 
 Mind: a plain command, not `aos exec`; only on an idle open screen that nobody types in.
 Spec: `iface/agent/eca/eca-usage.md#/Calling eca-usage`

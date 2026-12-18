@@ -35,7 +35,7 @@ sys.exit(0 if C.carried(sys.argv[2]) and "compact" in C.items(sys.argv[2]) else 
 # a direct llm (llm/openai-text, openai-image, openai-image-gen) with --fresh the same (the model sees each round alone)
 "$AOS" req "$1" agent llm </dev/null 2>/dev/null | python3 -c 'import os, sys
 w = sys.stdin.read().split()
-fresh = len(w) > 2 and os.path.basename(w[0]) == "eca-llm" and "--fresh" in w[2:]
+fresh = len(w) > 2 and os.path.basename(w[0]) in ("eca-llm", "aos-eca-llm") and "--fresh" in w[2:]
 fresh = fresh or (len(w) > 1 and os.path.basename(w[0]) in ("openai-text", "openai-image", "openai-image-gen")
                   and "--fresh" in w[1:])
 sys.exit(0 if fresh else 1)' && exit 0
