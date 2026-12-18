@@ -12,31 +12,38 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-17 23:4x（家機）——`main`（fable）收工交接，他去睡了
+## 2026-12-18 午前（公司）——`alt`（窗口、派工）compact 前
 
-寫的人：家機的 `main`（`~/aos/run/kernel/procs/repo-aos/kernel/procs/main`），今晚後半是 fable、只聊天。回覆繁中、白話、短。
+寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。回覆繁中、白話、短。
 
-### 授權與狀態
+### 授權與分工（今天定的）
 
-- **push**：23:00 的常設 push 推了 10 個；之後他說「弄一弄就push吧」，收尾這個 commit 也推了。本機與 origin 一樣。這句只管今晚這一次。
-- 沒有還在跑的子 agent、沒有排程。活樹沒動（argon 停著、港口每 30 分一班）。
+- **派工**：「小東西不用交給fable，讓opus去做就好，思考程度開高點」「fable就是作為規劃設計、統籌全局、指揮的高級長官。並且很貴」「比較大的施工，也就是fable指揮一個或多個opus動手做」。小修派 opus（effort high）；設計、草案、大施工派 fable 指揮。記在 alt 的記憶 `small-tasks-opus`。
+- **push**：aos repo 今天**沒有**說推；本機領先 origin 17 個（`f7c819cd6`～`38abfa712`）。`aos-comp-wsl` 早上推過 `b80e0ee`，之後 `40fc4f5`（Windows 安裝）、`8eabf01`（argon 模型名）沒推，等他說；`~/repo/llm_proxy` 的 `e772e70`（乾淨環境）沒推。
+- `~/.zshrc` 可以改（今天補了 `aos-unmount` 別名，備份 `~/aos/scratch/zshrc-backup-1218`）。
+- 刪過：`peer-manjaro-old-1217`（`kernel rm --kill`）、scratch 舊東西 5.3G、測試留下的 6 份小對話檔。
 
-### 今晚聊的（紀錄在 [old-ideas-1217](../thinking/2026-12/17/old-ideas-1217/README.md)）
+### 今天裁的
 
-- 他說「聊進度裏面的，idea相關的」。十三條點子（進度檔 `ideas-after-1216`）當天幾乎都規劃、裁完，沒動的只剩生圖那條。
-- 他說「去翻翻更前面的」：十月、十一月、十二月上半的舊點子翻成三份（01～03），只收他本人講過、後來沒做或放著的。
-- 他挑兩堆想多談：**「資源與標準都是自由的json」**與**視角／信任**。削掉 LLM 這條他說「其實是會自然而然的發生的」，不排成工作。
-- 他開了頭、沒講完（逐字在第 722 段，整理在 04）：state 之間的差是這段 proc 的影響，不只是成本；不確定性拆兩份（客觀的機率、不符合需求或不在掌控內，骰子的例子）；引出兩點只講了「沒有要做絕對不會犯錯/全知全能的AI」，第二點「另一個是」沒說；關鍵字「確定性的測算就是多跑幾次，記錄幾次符合要求」。
-- 窗口攤了四個邊緣狀況（量要花錢所以他觀是會過期的快取、自己報的有理由報少、信任會轉手、粗化的公式也是視角），他回「hmmm」。**不追問**，他想談再接。
+- **面向（ext-facet-1218）**：十題全照推薦，已施工（`e3bf5cf9f`、`24533234c`、`41ee7ff41`、`217ce99e8`，argon pass）。「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？」→ kernel proc 也要寫本體清單（派 opus 中）。替身夾「隨意」→ 搬 `base/real.md`。
+- **call-abi-1218**：第 6 題「exec和req不要混合…直接報錯」；「沒寫宣告、宣告過期，這些都是自己要承擔的風險」。其餘 11 題待裁（`d9167346a`）。今天的 `aos call` 兩邊都答會默默選一邊，草案 10「第零步」列了要改的。
+- **llm-proxy-shape-1218**：四題都照推薦、開工（fable 指揮中）。
+- **me leave**：「使用者設定了何時會關機離開」＋`me leave clear`（`9b0a02f32`）。
+- **aos-shutdown**：選 1（只帶 `AOS_AGENT_SELF` 的不算樹下）；擋不住的「當作eca有這個特權」（`cd2836c84`、`13bf050f7`）。
+- **bin 加 aos- 前綴**（`38abfa712`，舊名先留過渡連結）；lib 檔名不動，「aosxxx換成aos_xxx…不急」（進度 `lib-aos-underscore`）。
+- **aos-boot/shutdown/mount/unmount 沒給路徑時預設 `~/aos/run/root`、`~/aos/mnt`**（選 3），`.zshrc` 改成把 `$AOS_HOME/bin` 放進 PATH。還沒派（等上面幾條線交完再派 opus）。
+- 規範三句（timer cannot-be-called、peer 門牌、eca 沒畫面就拒絕）`398ad1142`。
 
-### 他說等明天的
+### 還在跑
 
-1. **llm-proxy 一個物件兩種身分**（進度檔 `llm-proxy-shape`）：cost-llm-1217 的 13～19 是照兩個分開寫的，要重對。
-2. **一排第一版怎麼上活樹**：執事、翻譯員、attention、chores、藍圖都停在暫存樹驗過；先上哪個他還沒說。
+- fable 指揮 llm-carry-1218（agent 帶上 llm kernel、llm-proxy、流水線員工、`llm-setup`）：工作樹裡 `proto9/lib/agent/*`、`proto9/lib/llm/kernel/*` 的未交改動是它的；它還 claim 著 `proto9/lib/llm/kernel/README.md`（裡面那行 `bin/aos-llm-kernel` 是改名那條的，叫它一起交）。
+- opus 做 kernel proc 寫本體清單＋記替身夾與 lib 進度（交件名 `kernel-list`）。
+- comp-wsl：Windows 的 aos-shutdown、aos-mount/unmount（信 #126）。
+- argon 待回：`d9167346a`、`13bf050f7`＋`38abfa712`。
 
-### 公司那台明天要知道的（上一條交接留下的，還有效）
+### 下一步
 
-- 家機港口上線了，回了公司 alt 的測試信（`sent 1`）；**公司那台收到回信才算兩邊通**，開機後看 alt 的信箱。
-- pull 之後 `wf/ws`、`wf/user` 底下 git 沒收的東西（temp/、private/）會留在磁碟，要不要刪問他。
-- 公司 17:00 交接的「明天」0～5 項照舊（換版補完、argon 審查、Windows、llm-proxy、流水線）；第 0 項（`~/.aos` 的引用）已做完。
-- 家機先不架 llm-proxy、執事、翻譯員，argon 不起。
+1. 收上面幾條的交件 → commit → 送 argon（每件都送）。
+2. 派 opus：四支指令預設路徑（選 3）；小修一批（argon 備註：`butlerleave.py:82-83` 切 "?"、`base/cmd/help.md` 提 meta.json、`aosaspect.py:14` 用詞、`p9ft/disk.py:133` 是否看 ext-original）。
+3. **重裝**（先暫存試、備份 home）：上面全部＋`leave_set`；換掉 instance 裡 `lib/agent-1207` 舊路徑後拿掉相容連結；照 `~/aos/scratch/bin-rename-live.txt` 換舊 bin 名（`.zshrc` 的 `me`、webchats-maigpt/test 的 llm 行），之後拿掉過渡舊名連結；`.zshrc` 改 PATH；重掛 p9ft；重起執事接 leave-ask timer；用真的信驗執事。不重起 alt 與 repo-aos kernel。
+4. Windows：使用者要設 `AOS_HOME=C:\code\aos\home`、PATH 加 `C:\code\aos\home\bin`；照 comp-wsl #122 的四行在 PowerShell 裝。
