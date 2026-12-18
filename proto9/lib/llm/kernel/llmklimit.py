@@ -116,15 +116,16 @@ class Limits:
         return doc
 
     def queue_limit(self, fallback):
-        """What "llm queue" prints after running N/: the smallest max of the rows for running by everyone together
-        (who all, no model, then wait or refuse), else fallback (the model list's "limit"); fallback too when broken."""
+        """-> (what "llm queue" prints after running N/, the table read well). N: the smallest max of the rows for running
+        by everyone together (who all, no model, then wait or refuse), else fallback (the model list's "limit");
+        fallback too when broken (then False: the head kept out by it tells that, llmkline.my_turn)."""
         try:
             rows = self.table()
         except Broken:
-            return fallback
+            return fallback, False
         ms = [r['max'] for r in rows if r['cost'] == 'running' and r['who'] == 'all' and 'model' not in r
               and r['then'] != 'warn']
-        return min(ms) if ms else fallback
+        return (min(ms) if ms else fallback), True
 
     # ----- judging -----
     def judge(self, model, frm, stdin_size, now=None):

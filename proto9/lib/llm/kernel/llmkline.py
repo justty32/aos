@@ -80,13 +80,14 @@ class LineMixin:
                        and (who is None or x['frm'] == who))
 
     def max_running(self):
-        return self.limits.queue_limit(self.limit) if self.limits is not None else self.limit
+        """-> (how many may be sent at once, the limit table read well); with no table (self.limit, True)."""
+        return self.limits.queue_limit(self.limit) if self.limits is not None else (self.limit, True)
 
     def wait_turn(self, e, out):
         """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or a limit refused it at the head: e['end']).
-        Each time the head is judged on the limit table, the notices hear how it read (on_limits, as at the admission),
-        once the cv is left: a head that keeps waiting on a row tells a table read well again too. One that leaves
-        without a new judgement (hung up, stopping, dropped) tells nothing."""
+        Each time the head reads the limit table (judged on it, or kept out by a full queue first), the notices hear
+        how it read (on_limits, as at the admission), once the cv is left: a head that keeps waiting tells a table read
+        well again too. One that leaves without a new reading (hung up, stopping, dropped) tells nothing."""
         pause = False
         while True:
             got, read = self.wait_turn1(e, out, pause)
@@ -119,9 +120,10 @@ class LineMixin:
                 self.cv.wait(0.1)
 
     def table_read(self, v):
-        """(under self.cv, right after a judgement) -> (its number, the table read well): the numbers say their order."""
+        """(under self.cv, right after a reading) v: the Verdict, or whether the table read well -> (its number, the
+        table read well): the numbers say their order."""
         self.table_n += 1
-        return self.table_n, v.action != 'broken'
+        return self.table_n, (v if isinstance(v, bool) else v.action != 'broken')
 
     def tell_table(self, read):
         """(outside self.cv) One reading to the notices, unless a later one was told already (the order they were made)."""
@@ -134,10 +136,14 @@ class LineMixin:
     def my_turn(self, e):
         """(under self.cv) May the waiting call e be sent now? Not while held; first waiting (in queue order: first come,
         unless moved); fewer sending than the limit; the head judged again on the limit table (it waits on a row of its
-        own, "who" "each", and so do all behind it: first come, first sent)."""
+        own, "who" "each", and so do all behind it: first come, first sent). Kept out by a full queue, the head still
+        tells how the table read (the max came from it): a fixed table is heard while the queue stays full."""
         if self.held() or next((x for x in self.q if x['state'] == 'waiting' and x['end'] is None), None) is not e:
             return False
-        if sum(1 for x in self.q if sending(x)) >= self.max_running():
+        most, ok = self.max_running()
+        if sum(1 for x in self.q if sending(x)) >= most:
+            if self.limits is not None:
+                e['table'] = self.table_read(ok)        # told after the cv is left (wait_turn), as below
             return False
         if self.limits is None:
             return True
@@ -152,7 +158,7 @@ class LineMixin:
     # ----- llm queue ("llm queue lines" in aos-spec/llm/kernel/queue) -----
     def queue_text(self):
         more = self.queue_words()
-        lim = self.max_running()
+        lim = self.max_running()[0]
         now = time.time()
         with self.cv:
             run = [e for e in self.q if sending(e)]
@@ -167,7 +173,7 @@ class LineMixin:
 
     def queue_snapshot(self):
         """For the notices: {"waiting", "head" (seconds the first waiting call has waited, 0 when none), "running", "limit"}."""
-        lim = self.max_running()
+        lim = self.max_running()[0]
         now = time.time()
         with self.cv:
             wait = [e for e in self.q if not sending(e)]
