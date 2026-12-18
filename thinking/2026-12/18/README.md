@@ -16,3 +16,4 @@
 | [decl-version-1218](decl-version-1218.md) | 宣告與實作對不上時 C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）各怎麼處理，放到 aos 的想法：自己宣稱、形狀檢查、他觀記錄與一致性測試三層；他說先記下來統一思考，沒裁 |
 | [portable-updatable-1218](portable-updatable-1218.md) | portable 與 updatable 拿前人的坑對照：連結＝ELF rpath（home 外寫 $AOS_HOME/…、.exec 改成讀它的小程式）、跟上新預設＝Debian conffile（留當初的樣子做三方比對），他認了這兩個方向；版本握手（zlib）跟 .decl 一起談；條文沒擬 |
 | [proc-river-1218](proc-river-1218.md) | 接 722 段：aos 的終極用途（RSI 網路、把 LLM 蒸餾成人懂、可控、便宜的程式）、公開時五個賣點與「一切取決於你」；無始無終的 proc 用視角取視窗、狀態差當梯度；窗口對照 RL 的 TD、時間抽象、分叉重跑；都沒裁 |
+| [why-unix-plan9-1218](why-unix-plan9-1218.md) | 他說 aos 用 unix＋plan9 當基底是工程取捨、為了求快：LLM 熟、最大公約數與現成工具、人和笨模型好懂；後兩條以後會變，不然他會從零用 lisp／lua／python |
