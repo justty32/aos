@@ -2,7 +2,7 @@
   "_title": "等使用者：要他做（或他在座才能做）",
   "open": {
     "llm-proxy-shape": {
-      "title": "llm-proxy 帶上 llm：repo 做完、暫存樹驗過；上活樹等換版、他在座",
+      "title": "llm-proxy 帶上 llm：程式已裝（公司 16:12 d034dccaf、家機也有），還沒對 llm-proxy 跑設定",
       "status": "等使用者",
       "flow": "",
       "what": [
@@ -11,7 +11,7 @@
         "活樹沒動。公司那台的 llm-proxy 還是一隻沒帶 llm 的 agent。家機 12-18 晚架了：LiteLLM（setsid nohup ./start_litellm.sh，log ~/aos/litellm.log，key 他自己放、~/.config/llm_proxy/anthropic.env），llm kernel ~/aos/run/kernel/procs/llm-proxy（源夾 ~/repo/aos-private/llm-proxy），fsm-claude 在 repo-aos 底下（源夾 ~/repo/aos-private/fsm-claude，preset claude-chore，起時 --env AOS_LLM_KERNEL）；haiku 一句試通。astra 也是 fsm（他「不要codex，用astra fsm」）：源夾 ~/repo/aos-private/astra，preset review，chatgpt 登入已轉（token 到 12-28，之後 litellm 自己 refresh），一句試通。",
         "等他：一、通知要不要每次用新的對話（要的話 llm-proxy 的 llm 行加 --fresh，本業的對話也就不接續；沒替他選）。二、施工時定的幾個做法（X/llm/ 底下的檔名、兩個返回碼、邊角行為）列在 llm-carry-1218 的 03，不對請說。"
       ],
-      "next": "換版後、他在座：請 llm-proxy 在 ~/repo/llm_proxy 放好名單，對它跑 llm-setup（--conf 指過去、--window 給窗口位址）；提示草稿 proto9/tool/llm/prompt.md 由窗口定稿、放進它的 repo；換三隻 fsm 的 llm 行並把 agent llm timeout 調 600。之後才是第二段剩下的（preset 寫一串、preset 說明）與第三段（看一週帳定門檻）。家機等他說要架。",
+      "next": "12-18 晚查：帶上 llm 的程式公司 16:12 重裝已裝進去，不用再換版；但沒人對 llm-proxy 跑設定（家機 llm-proxy 只有 llm kernel 那一半），且 proto9/tool/llm/llm-setup 沒進安裝（install 只抄 tool/base、demo）。他在座時：放好名單、跑 llm-setup（--conf、--window）、提示 proto9/tool/llm/prompt.md 窗口定稿、換三隻 fsm 的 llm 行、agent llm timeout 調 600。之後才是第二段剩下的與第三段。",
       "see": [
         "[llm-carry-1218](../thinking/2026-12/18/llm-carry-1218/README.md)",
         "[llm-proxy-shape-1218](../thinking/2026-12/18/llm-proxy-shape-1218/README.md)",

@@ -15,6 +15,20 @@
         "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
       ],
       "since": "2026-12-17"
+    },
+    "install-sync": {
+      "title": "重裝後進度與安裝不同步：補流程與檢查",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-18 晚他問「怎麽會出現這種不同步的狀況？」。查到三個原因：一、公司 16:12 重裝後只寫了交接，沒人回頭改等換版的進度（llm-proxy-shape 還寫等換版）；二、新工具 proto9/tool/llm/llm-setup 沒進安裝（install 只抄 tool/base、demo），施工的 agent 在暫存樹用 repo 路徑跑所以沒發現；三、窗口報進度前沒對 git log，照抄了過時的說法。",
+        "要做：甲、進度條目能標「卡在換版」，重裝後（重裝腳本或窗口）列出這些條逐條改；乙、安裝後檢查 proto9/tool/ 每一套要嘛裝進去、要嘛明寫不裝，漏了就報；丙、窗口報進度前先對 git log（窗口自己照做，寫進 user.md 或窗口筆記）。"
+      ],
+      "next": "12-19 額度重置後派人做甲、乙；丙窗口自己記。",
+      "see": [
+        "[llm-proxy-shape 在 user-do](progress/user-do.json)"
+      ],
+      "since": "2026-12-18"
     }
   }
 }
