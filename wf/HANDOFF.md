@@ -12,56 +12,68 @@
 
 本檔沒有條目時，hook 改印 [progress.json](progress.json) 的 open 條目。
 
-## 2026-12-18 午後（公司）——`alt`（窗口、派工）第二次 compact 前
+## 2026-12-18 13:20（公司）——`alt`（窗口、派工）第三次 compact 前
 
-寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。回覆繁中、白話、短。
+寫的人：公司的 `alt`（`~/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt`）。回覆用繁中，白話、短。
 
 ### 授權與分工
 
-- **派工**：小修派 opus（effort high）；設計、大施工派 fable 指揮 opus（記憶 `small-tasks-opus`）。
-- **push**：「push就等今天下班前」。下班前（17:00）推三處，只推 main、有衝突就停：
-  - `~/repo/aos`：今天全部，領先 origin 約 38 個；
-  - `~/repo/aos-comp-wsl`：`40fc4f5`、`8eabf01`；
-  - `~/repo/llm_proxy`：`e772e70`。
-- **刪 Windows 樹**：「關掉並刪掉」，指他 08:19 在 Windows 手動起、根在 `C:\code\aos\run`（pid 36076）的樹。已寄 comp-wsl #176 去做，要它刪前先看夾、別動 home，等它回 DONE。
+- **派工**：小修派 opus（effort high）；設計、大施工派 fable 指揮 opus（記憶 `small-tasks-opus`）。context 的百分比是他設定的 30% 上限裡的百分比，不必提早換手（記憶 `context-percent`）。
+- **審查**：他說「派opus審」「都審」。審查同時派 opus（Agent）和 **astra**。
+  - astra 是 repo-aos 底下的 fsm，原始碼夾在 `~/aos/scratch/fsm-astra`，現在經過 llm-proxy 的 preset `review`。他說「留著」。
+  - astra 沒有殼，所以要先把 `git show <c>` 寫到 `~/aos/scratch/astra-review-1218/<c>.diff`，再寄信請它審。
+  - argon（agy）早上額度用完，13:00 恢復，模型已經換成 neon。
+- **push**：「push就等今天下班前」。17:00 推三處，只推 main，有衝突就停：
+  - `~/repo/aos`：領先約 43 筆；
+  - `~/repo/aos-comp-wsl`：`40fc4f5`、`8eabf01`、`83af163`，加上 comp-wsl 之後交的；
+  - `~/repo/llm_proxy`：到 `d21aeed`。
 
-### 今天午後裁的
+### 今天做完的（13:20 前）
 
-- **call-abi-1218**：其餘 11 題「都按照建議。」；檢查程式做成 `aos decl --check X`（他選的）；`aos_call` 的欄位叫 `args`、`argv`、`names`；旗標值 `-` 開頭照舊組成 `--to -x`（「剛剛按錯了，都按照推薦吧」）。
-- **aos-mount**：「這是可選的，沒給的話就mnt。然後如果mnt已經掛載了，那就報錯。」
-- **llm 通知不開新對話**（「不開新對話」），維持現狀。
-
-### 午後 commit（都在 main、沒 push）
-
-- kernel 寫本體清單 `71743e883`；四支指令預設路徑 `8803e2191`；argon 備註小修 `ae03f0c11`；mount 已掛就報錯＋unmount 斷掉的掛載 `2bb8f490d`。
-- call-abi 十一筆：`de3dab5b6` `8646cbd95` `ceaed8e06` `39bb97906` `1d2c84d65` `feff01547` `d994c0377` `593f0678d` `18c78fafd` `3343832df` `3e5825af4` `f9e20be1f`。施工紀錄在 `thinking/2026-12/18/call-abi-1218/11-施工紀錄.md`；剩下要做的（補型別等）記在 progress `call-abi-rest`。
-- llm-carry：`c635e707f`（裁決）、`aa4844be6`（施工）、`eed8fd0be`（審查修正）。
-- argon 已過：`71743e883`、`8803e2191`（必改在 `2bb8f490d`）、`ae03f0c11`、`2bb8f490d`、`d9167346a`、`13bf050f7`、`38abfa712`（必改在 `ae03f0c11`）、`de3dab5b6`、`8646cbd95`、`ceaed8e06`（必改在 `39bb97906`）、`39bb97906`、`1d2c84d65`、`feff01547`（必改在 `d994c0377`）、`d994c0377`。
-- **argon 待回**：`593f0678d`、`18c78fafd`、`3343832df`、`3e5825af4`、`f9e20be1f`、`eed8fd0be`。有必改就派 opus 修。call-abi 的指揮已結束；要接著修就開新的 opus，看 11-施工紀錄。
+- **審查**：call-abi 與 llm-carry 的 6 筆審了四輪，全部通過。
+  - 修正：`6d614834c`、`bd366fb5b`（call-abi）；`e4f38d587`、`3f304e196`、`7d29fa36e`（llm-carry）。
+  - astra 的報告在 `~/aos/scratch/astra-review-1218/astra-report*.md`。
+- **重裝**：`~/aos/home` 換成 `7d29fa36e`。
+  - 備份在 `~/aos/scratch/home-backup-1218-1241`。做法是在暫存夾裝好、試過，再整個換上。
+  - 相容連結補回了：`lib/agent-1207/*`、`lib/aos/aos`。alt、comp-wsl、smr、smr_ht 的實例還指著它們。
+  - 重起了這些：argon、sol、sol2、astra、chores；guanyu 底下 6 隻；執事、翻譯員；llm-proxy。
+  - 沒重起：alt、repo-aos kernel、root、comp-wsl、peer-manjaro、webchats。
+- **執事**：多了工具 `leave_set`，timer `leave-ask` 每 30 分鐘一次，帳號仍是 `~/.claude-alt`。
+  - 用真信驗過：執事寫了一張「[可疑]」條子，因為我在信裡指示它怎麼分類，反應是對的。
+- **`.zshrc`**：備份在 `~/aos/scratch/zshrc-backup-1218-*`。
+  - PATH 加了 `$AOS_HOME/bin`；
+  - 拿掉了 aos、aos-shutdown、aos-mount、aos-unmount 的 alias；
+  - `aos-boot` 改成函式，保留 `env -u CLAUDE_CONFIG_DIR`；
+  - `me()` 改叫 `aos-me`。
+- **p9ft**：重掛了。舊的行程卸載後沒有自己結束，我手動停掉。
+- **llm-proxy 上線**（他說「讓llm-proxy上線吧」，選項框選了「可以打」「可以 commit」「設成它的系統提示」）：
+  - 名單 `~/repo/llm_proxy/aos/conf.json`：模型 sol、astra、luna、smart-good、smart-and-can-see-image；preset chore、work、review、see。
+  - 提示接在它的 `agent system` 後面，舊的備份在 `~/aos/scratch/llm-proxy-system-backup-1218.md`。
+  - `llm-setup` 跑過了，窗口是 alt。
+  - sol、sol2 改走 `work`，astra 改走 `review`，timeout 都是 600。舊的 llm 行在 `~/aos/scratch/fsm-llm-backup-1218.txt`。
+  - 實測三隻都回 ok。
+- **comp-wsl**：
+  - Windows 的 `aos-shutdown` 做好了（`83af163`）。
+  - 刪了 Windows 樹 `C:\code\aos\run\kernel`（pid 36076）。
+  - `C:\code\aos\home\abin` 不是它建的，裡面沒有 `aos-shutdown.cmd`。已經告訴他，PATH 由他自己改。
+  - 他裁了：Windows 的 mount 用 **ProjFS**（他已經用管理員開好了），並且跟著改名成 `aos-kernel`。
 
 ### 在跑的
 
-- comp-wsl：Windows aos-shutdown 做一半，掛載方案在查（之後會問他：ProjFS 要管理員一次，或裝 WinFsp）；預設路徑對齊成 `C:\code\aos\run\root`、`C:\code\aos\mnt`；外加刪 Windows 樹（#176）。
-- 子 agent 都收了。
+- **comp-wsl 卡過一次**：它 12:02 起沒動。原因是畫面關著，那一輪背景派出的子 agent 隨那一輪結束就沒了，`win-kernel/projfs.py` 寫到一半、還沒 commit。
+  - 13:18 寄了 #197，請它在前景做完：先改名 commit 並回 PROGRESS，再做 ProjFS 真機測試並回 DONE。
+  - 盯著它。做完以後重起它。
 
 ### 下一步
 
-1. 收 argon 的回信，有必改就派 opus 修、交件、再送審。
-2. 下班前推三處。
-3. **重裝**（argon 都過後；先在暫存環境試、備份 home）：
-   - 換掉 instance 裡 `lib/agent-1207` 的舊路徑，拿掉相容連結；
-   - 照 `~/aos/scratch/bin-rename-live.txt` 換掉舊 bin 名，之後拿掉過渡舊名；
-   - `.zshrc` 改成把 `$AOS_HOME/bin` 放進 PATH，拿掉那些 alias，`me()` 改叫 `aos-me`；
-   - 重掛 p9ft；
-   - 重起執事、接上 leave-ask timer，寄一封真的信驗；
-   - 不重起 alt 和 repo-aos kernel。
-   - 重裝後的變化：`aos call X eca …`、`aos call X/agent mail …` 會退 2，要明寫 exec 或 req；新起的 eca-claude、fsm 多 `aos_decl` 工具。
-4. **llm-proxy 上線**（重裝後、他在座）：
-   - llm-proxy 在自己 repo 放名單，對它跑 `llm-setup`；
-   - 提示草稿定稿；
-   - 三隻 fsm 的 llm 行換過去，`agent llm timeout` 設 600。
-5. **小尾巴**：
+1. 等 comp-wsl 交件，重起它。
+2. 17:00 推三處。
+3. 之後：
+   - 改掉實例裡 `lib/agent-1207` 的路徑；alt 重開前拿不掉相容連結。
+   - bin 的過渡舊名，照 `~/aos/scratch/bin-rename-live.txt` 收掉，例如 webchats 的 test 那隻還用 `bin/webchat-llm`。
+4. 小尾巴：
    - `proto9/lib/base/req/layout-check:49` 還印舊名；
-   - `base/cmd/main-detail.md` 英文剩 6 B，`base/readme.md` 剩 18 B，下次加字先拆；
-   - `proto9/tool/README.md` 超過 8 KB；
-   - lib 檔名 aos_xxx（不急）。
+   - `base/cmd/main-detail.md`（英文）、`base/readme.md` 快滿 8 KB；
+   - `proto9/tool/README.md` 已經超過 8 KB；
+   - 補型別（progress `call-abi-rest`）；
+   - preset 收陣列（llmkconf 還不收）。
