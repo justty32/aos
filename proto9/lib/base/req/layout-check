@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # layout-check: notes what in a root's top level is off the recommended layout ("Wrap the endpoint's top level" in aos-spec/base/req/top).
-# A recommendation: a root laid out otherwise is not wrong, layout-check only notes it. `layout-check ROOT...`: the recommended top
+# A recommendation: a root laid out otherwise is not wrong, layout-check only notes it. `aos-layout-check ROOT...`: the recommended top
 # level of a root holds only the request format's entries (.sock .in .out .exec .iface .aosm and the metatable files .stat .ls
 # .read .write .create .remove .wstat) and the proc's (state log src; status, ctl, cwd laid out as files or folders; logs and a
 # log with an extension, "Logs of subdomains" in aos-spec/proc/log); everything else is recommended to go in a domain folder
@@ -46,7 +46,7 @@ if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
 notes = []
 for r in sys.argv[1:]:
     if not os.path.lexists(r):
-        print(f'error: layout-check: {r} is not there')
+        print(f'error: aos-layout-check: {r} is not there')
         sys.exit(2)
     check(os.path.abspath(r), notes)
 sys.stdout.write(''.join(x + '\n' for x in notes) or 'ok\n')

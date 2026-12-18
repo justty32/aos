@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」切出來的「代發請求」：`aos req` 找 X 收請求的地方、送出請求、印出回覆；簡化用的 `aos call` 先看 X，再照 `aos req` 或 `aos exec` 做。
+這份是基礎通用規範的支線「aos 指令」切出來的「代發請求」：`aos req` 找 X 收請求的地方、送出請求、印出回覆；簡化用的 `aos call` 先看 X，再照 `aos req` 或 `aos exec` 做；細項在檔尾。
 
 # base：aos 指令的代發請求
 
@@ -50,8 +50,8 @@
 - req 那邊：照「找收請求的地方」找得到收請求的地方。
 - 只有 exec 那邊：之後就是 `aos exec X [argv…]`。
 - 只有 req 那邊：之後就是 `aos req X [argv…]`，「aos req 失敗時」也照樣。
-- 兩邊都有：不選，返回碼 2，什麼都不送、不跑；stderr 一行說兩邊各憑哪個檔，要人打 `aos exec X [argv…]` 或 `aos req X [argv…]`（見 main-detail.md 的「aos call」）。
-- 兩邊都沒有：X 是夾，返回碼 126（見 main-detail.md 的「aos call」）；X 不是夾，之後就是 `aos exec X [argv…]`。
+- 兩邊都有：不選，返回碼 2，什麼都不送、不跑；stderr 一行說兩邊各憑哪個檔，要人打 `aos exec X [argv…]` 或 `aos req X [argv…]`（見下面細項的「aos call」）。
+- 兩邊都沒有：X 是夾，返回碼 126（見下面細項的「aos call」）；X 不是夾，之後就是 `aos exec X [argv…]`。
 - X 一定要給，沒給是用法錯（返回碼 2）。X 後面的字 `aos` 不解析。
 
 ### aos call 先看宣告
@@ -78,3 +78,37 @@ aos: aos call chose aos <exec|req> by the declaration "<鍵>" in <宣告檔的�
 - 照宣告選的也一樣：宣告過期、那一邊失敗，就是失敗，不換邊。
 - 附的程式把字轉成請求，是那支程式自己做的，不是 `aos` 再選一次。X 跑著時附的程式與收請求的地方都在，`aos call X <領域> …` 是兩邊都有：要在叫的人這邊做的字打 `aos exec`，別的字打 `aos exec` 或 `aos req` 都行。
 - 要自己指定是哪一種，打 `aos req` 或 `aos exec`。
+
+## 細項
+
+### 送與收
+
+- stdin 是終端機時不特別處理，照樣直接讀。
+- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
+- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
+
+### aos req 失敗時
+
+- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
+- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
+
+### aos call
+
+X 是夾，收請求的地方都沒有，`aos exec` 也沒有東西可跑：返回碼 126，那一行把兩樣都說出來。
+
+```
+aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
+```
+
+兩邊都有（見上面的「aos call」）：返回碼 2，什麼都不送、不跑，那一行說兩邊各憑什麼。
+
+```
+aos: <X> answers both ways (exec: <檔>; req: <地方>); nothing done, aos call does not choose: type aos exec <X> <字…> or aos req <X> <字…>
+```
+
+`<檔>` 是 `aos exec` 會跑的那支的絕對路徑；`<地方>` 是 sock，或 `.in` 與 `.out`；`<字…>` 是 X 後面的字，照殼的引號規矩寫。
+
+其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
+
+X 是面向夾時，上面幾種失敗與 `aos help` 會多印一行：見 aos規範/base/ext 的「面向夾的提示」。

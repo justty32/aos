@@ -1,6 +1,6 @@
 # aoscall.py: `aos call X [WORDS...]` -- look at X once, then aos exec or aos req; when both sides answer, neither (exit 2).
 # "aos call", "aos call looks at the declaration first" and "aos call chooses once" in aos-spec/base/cmd/req; the lines
-# it says in "aos call" of aos-spec/base/cmd/main-detail. X's declaration first (aosdecl), then the files (sides()).
+# it says in the details of "aos call" there. X's declaration first (aosdecl), then the files (sides()).
 import os
 import shlex
 

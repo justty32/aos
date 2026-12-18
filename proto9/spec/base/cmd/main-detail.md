@@ -1,4 +1,4 @@
-This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md, req.md, help.md, and shell.md, mostly the English lines printed; each section uses the corresponding rule's heading.
+This file contains the details of the branch "the aos command" of the base spec: edge cases of several rules in main.md and help.md, mostly the English lines printed; each section uses the corresponding rule's heading.
 
 # base: details of the aos command
 
@@ -72,40 +72,6 @@ When it cannot run:
 | X is a file but not an executable file (see "What an executable file is" in the details of main) | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X is an executable file but cannot run (for example a text file that is not a program) | 126 | `aos: cannot run <X>: <reason>` |
 
-## aos req
-
-### Send and receive
-
-- When stdin is a terminal, nothing special is done; it is read directly as usual.
-- When the other side closes the connection first, any stdin not yet sent is dropped silently; this is not an error.
-- A sock path longer than the system's limit for sock addresses can still be connected to.
-
-### When aos req fails
-
-- No place that accepts requests: `aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
-- Cannot connect: `aos: <X> is not running (cannot connect: <reason>)`
-- Incomplete reply: explain per "Incomplete reply" in aos-spec/base/req and ask the reader to look at the other side's log, for example `aos: the reply from <X> ended without its closing frame "x N" …`, `aos: the reply from <X> is not in frames …`. Print this line on stderr after all reply content has been printed.
-
-## aos call
-
-X is a folder with no place that accepts requests and nothing `aos exec` would run: exit code 126, and the line names both.
-
-```
-aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
-```
-
-Both sides exist (see "aos call" in req.md): exit code 2, nothing sent or run; the line names what each side rests on.
-
-```
-aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call does not choose: type aos exec <X> <words…> or aos req <X> <words…>
-```
-
-`<file>` is the absolute path `aos exec` would run; `<place>` is the sock, or `.in` and `.out`; `<words…>` are the words after X, shell-quoted.
-
-Every other failure prints what `aos req` or `aos exec` prints.
-
-When X is an aspect folder, some failures above and `aos help` add one line: see "Hints about aspect folders" in aos-spec/base/ext.
-
 ## What aos help asks
 
 - A sock that cannot be connected to counts as accepting no requests: stderr gets one sentence, and the other rows are still looked at.
@@ -120,25 +86,3 @@ The sentence is one `aos: ` line. It names X, says what X is, and ends with what
 
 - X is not there: one `aos: ` line says so. The exit code is 2, not the 127 that "aos exec" gives.
 - The program run with `help` ends with a code other than 0, or `aos` gave up waiting for it: that side has failed.
-
-## Entering and leaving special mode
-
-- If zsh cannot be found, print one English error line and exit with code 127.
-- If zsh exists but cannot start, likewise print one English error line and exit with code 126.
-
-## Settings read in special mode
-
-- Whether `ZDOTDIR` was set and whether it was exported stay the same inside.
-- Temporary files used by the implementation are removed before the user's `.zshrc` is read. The sub-zsh's environment variables retain nothing specific to the implementation.
-
-## Target and prompt
-
-This part remains even when the user's theme redraws the prompt each time.
-
-The last two levels are the same as zsh's `%2~`: the home folder is written `~`; a path with fewer than two levels is printed whole, for example `~`, `~/a`, `/etc`.
-
-## Overridden words
-
-- Only words typed on the command line are overridden: functions already defined in the user's zshrc or plugins keep using the original words (exec inside functions works as usual).
-- When a typed `exec` goes through a metatable, it runs in a new process and the sub-zsh comes back after it. When it does not, it is zsh's built-in `exec`: the whole sub-zsh is replaced, so when that program ends, the special mode is over too.
-- An exec typed on the command line with only redirections (`exec >file`) does not change the whole shell. To change the whole shell, type `builtin exec >file`.

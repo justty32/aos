@@ -1,4 +1,4 @@
-This file covers the "special mode" split off from the branch "the aos command" of the base spec: typing just `aos` enters an interactive sub-zsh, where words such as ls and rm first check for a metatable.
+This file covers the "special mode" split off from the branch "the aos command" of the base spec: typing just `aos` enters an interactive sub-zsh, where words such as ls and rm first check for a metatable; details at the end of the file.
 
 # base: special mode of the aos command
 
@@ -35,3 +35,27 @@ Subcommands, "How arguments are split", and "Find and run": see [main.md](main.m
 - Typing an unknown word does not forward it to the folder; zsh's usual command-not-found behavior applies.
 - To send a request to this folder, type `req . …`; to run it, type `exec . …`. To let `aos` look and choose, type `call . …`.
 - Tab uses zsh's usual completion. It sends nothing to any sock and runs no one's program.
+
+## Details
+
+### Entering and leaving special mode
+
+- If zsh cannot be found, print one English error line and exit with code 127.
+- If zsh exists but cannot start, likewise print one English error line and exit with code 126.
+
+### Settings read in special mode
+
+- Whether `ZDOTDIR` was set and whether it was exported stay the same inside.
+- Temporary files used by the implementation are removed before the user's `.zshrc` is read. The sub-zsh's environment variables retain nothing specific to the implementation.
+
+### Target and prompt
+
+This part remains even when the user's theme redraws the prompt each time.
+
+The last two levels are the same as zsh's `%2~`: the home folder is written `~`; a path with fewer than two levels is printed whole, for example `~`, `~/a`, `/etc`.
+
+### Overridden words
+
+- Only words typed on the command line are overridden: functions already defined in the user's zshrc or plugins keep using the original words (exec inside functions works as usual).
+- When a typed `exec` goes through a metatable, it runs in a new process and the sub-zsh comes back after it. When it does not, it is zsh's built-in `exec`: the whole sub-zsh is replaced, so when that program ends, the special mode is over too.
+- An exec typed on the command line with only redirections (`exec >file`) does not change the whole shell. To change the whole shell, type `builtin exec >file`.

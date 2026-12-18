@@ -1,4 +1,4 @@
-This file covers "send requests on behalf of the user", split from the branch "the aos command" of the base spec: `aos req` sends requests and prints replies; `aos call` inspects X first, then chooses `aos req` or `aos exec`.
+This file covers "send requests on behalf of the user", split from the branch "the aos command" of the base spec: `aos req` sends requests and prints replies; `aos call` inspects X first, then chooses `aos req` or `aos exec`; details at the end of the file.
 
 # base: the aos command sending requests on behalf of the user
 
@@ -50,8 +50,8 @@ X's declaration comes first (see "aos call looks at the declaration first"). Onl
 - The req side: a request entry is found per "Find where requests are accepted".
 - Only the exec side: use `aos exec X [argv…]`.
 - Only the req side: use `aos req X [argv…]`, including "When aos req fails".
-- Both sides: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in main-detail.md).
-- Neither side: if X is a folder, exit code 126 (see "aos call" in main-detail.md); otherwise use `aos exec X [argv…]`.
+- Both sides: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in Details below).
+- Neither side: if X is a folder, exit code 126 (see "aos call" in Details below); otherwise use `aos exec X [argv…]`.
 - X is required; omission is a usage error (exit code 2). `aos` does not parse words after X.
 
 ### aos call looks at the declaration first
@@ -78,3 +78,37 @@ Choose before sending or running anything. Never choose again.
 - The same holds when the declaration chose: a stale declaration whose side fails is a failure; the other side is not tried.
 - An attached program forwards words as a request itself; this is not a second `aos` choice. While X runs, both its attached program and its request entry exist, so `aos call X <domain> …` finds both sides: type `aos exec` for caller-side words, and `aos exec` or `aos req` for the domain's other words.
 - To choose explicitly, use `aos req` or `aos exec`.
+
+## Details
+
+### Send and receive
+
+- When stdin is a terminal, nothing special is done; it is read directly as usual.
+- When the other side closes the connection first, any stdin not yet sent is dropped silently; this is not an error.
+- A sock path longer than the system's limit for sock addresses can still be connected to.
+
+### When aos req fails
+
+- No place that accepts requests: `aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- Cannot connect: `aos: <X> is not running (cannot connect: <reason>)`
+- Incomplete reply: explain per "Incomplete reply" in aos-spec/base/req and ask the reader to look at the other side's log, for example `aos: the reply from <X> ended without its closing frame "x N" …`, `aos: the reply from <X> is not in frames …`. Print this line on stderr after all reply content has been printed.
+
+### aos call
+
+X is a folder with no place that accepts requests and nothing `aos exec` would run: exit code 126, and the line names both.
+
+```
+aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
+```
+
+Both sides exist (see "aos call" above): exit code 2, nothing sent or run; the line names what each side rests on.
+
+```
+aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call does not choose: type aos exec <X> <words…> or aos req <X> <words…>
+```
+
+`<file>` is the absolute path `aos exec` would run; `<place>` is the sock, or `.in` and `.out`; `<words…>` are the words after X, shell-quoted.
+
+Every other failure prints what `aos req` or `aos exec` prints.
+
+When X is an aspect folder, some failures above and `aos help` add one line: see "Hints about aspect folders" in aos-spec/base/ext.

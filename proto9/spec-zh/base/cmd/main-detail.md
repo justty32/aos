@@ -1,4 +1,4 @@
-這份是基礎通用規範的支線「aos 指令」的細項：main.md、req.md、help.md 與 shell.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
+這份是基礎通用規範的支線「aos 指令」的細項：main.md 與 help.md 幾條的邊角，多半是那幾行英文；每一節的標題就是那一條的標題。
 
 # base：aos 指令的細項
 
@@ -72,40 +72,6 @@ aos: mv across folders and <夾> has a <操作> metatable: not done (rename insi
 | X 是檔，但不是可執行檔（見主線細項「可執行檔是什麼」） | 126 | `aos: <X> is not executable (to see what is in it: aos read <X>)` |
 | X 是可執行檔卻跑不起來（例如不是程式的文字檔） | 126 | `aos: cannot run <X>: <原因>` |
 
-## aos req
-
-### 送與收
-
-- stdin 是終端機時不特別處理，照樣直接讀。
-- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
-- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
-
-### aos req 失敗時
-
-- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
-- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
-- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
-
-## aos call
-
-X 是夾，收請求的地方都沒有，`aos exec` 也沒有東西可跑：返回碼 126，那一行把兩樣都說出來。
-
-```
-aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
-```
-
-兩邊都有（見 req.md 的「aos call」）：返回碼 2，什麼都不送、不跑，那一行說兩邊各憑什麼。
-
-```
-aos: <X> answers both ways (exec: <檔>; req: <地方>); nothing done, aos call does not choose: type aos exec <X> <字…> or aos req <X> <字…>
-```
-
-`<檔>` 是 `aos exec` 會跑的那支的絕對路徑；`<地方>` 是 sock，或 `.in` 與 `.out`；`<字…>` 是 X 後面的字，照殼的引號規矩寫。
-
-其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
-
-X 是面向夾時，上面幾種失敗與 `aos help` 會多印一行：見 aos規範/base/ext 的「面向夾的提示」。
-
 ## aos help 問誰
 
 - 連不上的 sock 當成不收請求：stderr 說一句，其他幾列照樣看。
@@ -120,25 +86,3 @@ X 是面向夾時，上面幾種失敗與 `aos help` 會多印一行：見 aos�
 
 - X 不存在：一行 `aos: ` 開頭的字說明。返回碼是 2，不是「aos exec」給的 127。
 - 帶著 `help` 跑的程式回的不是 0，或 `aos` 等不到放棄了：那一邊算失敗。
-
-## 進出特殊模式
-
-- 找不到 zsh：印一行英文錯誤，返回碼 127。
-- 有 zsh 卻起不來：一樣印一行英文錯誤，返回碼 126。
-
-## 特殊模式讀的設定
-
-- `ZDOTDIR` 原本有沒有、有沒有 export，進去之後一樣。
-- 實作用的暫時檔，在讀使用者的 `.zshrc` 之前就收掉。子 zsh 的環境變數裡不留實作自己的東西。
-
-## 目標與提示字
-
-使用者的主題每次重畫提示字，這一段照樣在。
-
-最後兩層同 zsh 的 `%2~`：家目錄寫成 `~`；不到兩層的整段印，例如 `~`、`~/a`、`/etc`。
-
-## 蓋掉的字
-
-- 只蓋在指令列打的字：使用者 zshrc、外掛裡已經定義好的函式，照舊用原本的字（函式裡的 exec 照常）。
-- 打 `exec` 經過 metatable 時，是另起行程跑，跑完回到子 zsh。不經過時是 zsh 內建的 `exec`：整個子 zsh 被換掉，那支程式結束也就出了特殊模式。
-- 在指令列打只帶重導向的 exec（`exec >檔`），不會改到整個殼。要改整個殼打 `builtin exec >檔`。

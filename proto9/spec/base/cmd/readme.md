@@ -15,12 +15,12 @@ Read this if you use the `aos` command or write one of your own.
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | What to read first in this branch: subcommands and output, dispatch by the seven base operations |
-| Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main.md, req.md, help.md, and shell.md, mostly the English lines printed |
-| Branch | [req.md](req.md) | Split off: `aos req`, sending requests on behalf of the user; `aos call`, which looks first and then sends a request or runs |
+| Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main.md and help.md, mostly the English lines printed |
+| Branch | [req.md](req.md) | Split off: `aos req`, sending requests on behalf of the user; `aos call`, which looks first and then sends a request or runs; details at the end of the file |
 | Branch | [help.md](help.md) | Split off: `aos help`, which looks at X once, asks the side that accepts requests and the side that is run, and prints what can be called in groups |
 | Branch | [cost.md](cost.md) | Split off: `aos cost`, which reads what X declares in its `.cost` and prints it, without calling X; details at the end of the file |
 | Branch | [decl.md](decl.md) | Split off: `aos decl`, which reads what X declares in its `.decl` and prints it one entry a line, without calling X; `aos decl --check` asks X's `help` with it; details at the end of the file |
 | Branch | [which.md](which.md) | Split off: explain only, `aos which` says which metatable an operation would run or which side `aos call` would choose, and runs nothing; details at the end of the file |
-| Branch | [shell.md](shell.md) | Split off: the special mode, the sub-zsh you enter by typing just `aos` |
+| Branch | [shell.md](shell.md) | Split off: the special mode, the sub-zsh you enter by typing just `aos`; details at the end of the file |
 
 Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.
