@@ -1,0 +1,1173 @@
+diff -ruN -x __pycache__ proto9/install/handbook/agent.md ../work/proto9/install/handbook/agent.md
+--- a/proto9/install/handbook/agent.md	2026-12-18 14:56:53.553727797 +0800
++++ b/proto9/install/handbook/agent.md	2026-12-18 15:59:37.518914848 +0800
+@@ -88,6 +88,7 @@
+   `aos req X agent history rm 3-5`
+ 
+ Mind: pause X first when you change it while it runs. `iface/agent/main/ctl.md#/ctl pause`
++Mind: on an eca on Claude Code, the next round starts a new conversation with the history pasted. `iface/agent/eca/match.md#/Switch when it does not match`
+ Spec: `iface/agent/main/ctl.md#/history`
+ 
+ ## system
+diff -ruN -x __pycache__ proto9/install/handbook/eca.md ../work/proto9/install/handbook/eca.md
+--- a/proto9/install/handbook/eca.md	2026-12-18 15:31:01.548924055 +0800
++++ b/proto9/install/handbook/eca.md	2026-12-18 15:45:43.694600916 +0800
+@@ -29,6 +29,12 @@
+ What a person types in the screen, the CLI's own tools, and the CLI changing its own conversation are not seen by the agent.
+ Spec: `iface/agent/eca/main.md#/Three things left alone`
+ 
++## history follows
++
++Changing the agent's history (`agent history rm|set|summarize`) or cancelling a round takes effect on what the CLI remembers (Claude Code): when the history no longer matches what the conversation was given, the next round starts a new conversation with the whole history pasted. While the screen is open the switch waits until it closes; a cancelled or timed-out round in the screen gets one Escape, and a person's Escape on the agent's turn ends that round.
++Spec: `iface/agent/eca/match.md#/Switch when it does not match`
++Spec: `iface/agent/eca/eca-a2a/interrupt.md#/A cancelled round stops its turn`
++
+ ## guard
+ 
+ On Claude Code, `X/eca/guard/mode` (`off`, `log`, `block`; no file is off) switches eca's guard: a hook that judges each Bash step before it runs and, in `block`, stops three slips (deleting outside scratch, a heredoc into a repo, a bare `ls` whose output is read). It holds in the screen and in rounds off screen; judged steps go to `X/eca/guard/log.jsonl`. If the llm line has its own `--settings`, `block` refuses to start the CLI.
+diff -ruN -x __pycache__ proto9/lib/agent/agentround.py ../work/proto9/lib/agent/agentround.py
+--- a/proto9/lib/agent/agentround.py	2026-12-18 14:45:11.853568533 +0800
++++ b/proto9/lib/agent/agentround.py	2026-12-18 15:41:07.891453869 +0800
+@@ -1,6 +1,7 @@
+ # agentround.py: the loop of a running agent and one round in it; a mixin of agent.Agent.
+ # A round takes the messages in, asks the llm, runs the tool calls, and finishes: answered, stopped and waiting for the
+-# next one, parked, cancelled, or the agent stopping. The llm's time limit is in agenttimeout.py.
++# next one, parked, cancelled, or the agent stopping. The llm's time limit is in agenttimeout.py. A call ended by a
++# cancel or the time limit lets an eca interrupt its screen's turn (agentscreen.screen_interrupt).
+ import copy, json, threading, time
+ 
+ import aoslib as L
+@@ -150,8 +151,11 @@
+                 self.llm_end()
+             sec = round(time.time() - t0, 3)
+             if r['cancel'].is_set() or self.stopping:
++                if not self.stopping:      # at a stop the screen closes anyway
++                    self.screen_interrupt('cancelled')
+                 return self.finish(r, 1, self.halted())
+             if self.timed_out(rc, sec, limit, ns):
++                self.screen_interrupt('timed out')
+                 # "When the limit is hit" in aos-spec/agent/timeout: killed at the limit (with all it started): said in X/log, llm_failed says "timeout", the
+                 # round stops as a failed llm call does and its words go again with the reminder (CUT_NOTE)
+                 log(f'llm timed out after {limit:g} s (round {" ".join(r["ids"])}): killed')
+diff -ruN -x __pycache__ proto9/lib/agent/compact/agentcompact.py ../work/proto9/lib/agent/compact/agentcompact.py
+--- a/proto9/lib/agent/compact/agentcompact.py	2026-12-18 15:19:08.890510698 +0800
++++ b/proto9/lib/agent/compact/agentcompact.py	2026-12-18 15:48:59.077559652 +0800
+@@ -3,7 +3,8 @@
+ # (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0, nothing to compact (before all else). An eca
+ # carrying claude (agentclaude.claude_on) on Claude Code whose compact item is not taken off: the CLI compacts its own (no
+ # -k). Which way is fixed once, at the call's entry, from the llm line as run then: eca-llm is told by --cli-compact.
+-# --who (not in help; compact_auto asks it): prints who would compact now (cli, agent, none), does nothing.
++# --who (not in help; compact_auto asks it): prints who would compact now (cli, agent, none), does nothing. After the
++# CLI compacted, eca's record of what its conversation was given is the new history (ecamatch.rebase).
+ import copy, json, os, threading, time
+ 
+ import aoslib as L
+@@ -180,6 +181,9 @@
+                 return 1, 'the history changed while the summary was being written (history rm, set, a cancel ...)'
+             h[:end] = [{'role': 'user', 'text': f'(summary of {end} earlier entries, compacted {L.now_ts()})\n{summary}'}]
+             kept = len(h) - 1
++            if cli:      # the CLI compacted the same conversation: its record is the new history ("Switch when it does not match" in aos-spec/agent/eca)
++                import ecalib, ecamatch
++                ecamatch.rebase(self.proc, 'claude', ecalib.read_session(self.proc, 'claude'), h[:1], self.system)   # after it: never given
+             self.usage['last'] = None      # "compact's usage" in aos-spec/agent/compact: not known again until the next model call
+         self.emit('compacted', json.dumps({'agent': self.proc, 'replaced': end, 'kept': kept}, ensure_ascii=False).encode())
+         return 0, f'compacted {end} entries into 1, kept {kept}'
+diff -ruN -x __pycache__ proto9/lib/agent/eca/README.md ../work/proto9/lib/agent/eca/README.md
+--- a/proto9/lib/agent/eca/README.md	2026-12-18 15:19:08.906459154 +0800
++++ b/proto9/lib/agent/eca/README.md	2026-12-18 15:45:43.694600916 +0800
+@@ -16,6 +16,7 @@
+ 
+ - `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、畫面名、`eca-llm` 的旗標。
+ - `agentclaude.py`：agent 那邊（`agentext.ExtMixin` 的 mixin）：llm 照現在跑的樣子（`llm_seen`，`eca_cli`／`eca_a2a`／claude 的預設都看它）、帶不帶 claude 的唯一判斷 `claude_on`、叫 llm 的 argv（`llm_run_argv`：先拿掉行裡手寫的我們的旗標，再由 agent 自己加；整段在 agent 的鎖裡讀同一行）。
++- `ecamatch.py`：「對不上就換」（aos-spec/agent/eca/match）：`X/eca/given.json` 記這段對話拿到了 history 的哪些（每則一個指紋），對不上就開新對話、貼上整份 history（上限 200000 字元，從舊的切）；畫面開著時記成欠著，關了以後第一次畫面外起 CLI 才換。哪些 CLI 用它是檔裡的一張表 `CLIS`（現在只有 claude）；`eca-llm` 與 `agentcompact.py`（CLI 自己 `/compact` 後改紀錄）用。
+ - `ecallmusage.py`：`eca-llm` 記用量的那段（`X/eca/usage.jsonl`、Claude Code 回的 usage 換成我們的欄位）。
+ - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
+ - `agenteca.py`：`X eca open|close|watch|peek` 的 mixin（`agent.Agent` 用）。llm 是 agy 的沒有畫面（`ecalib.NO_SCREEN`），`open` 先拒絕、退 1，不查 PATH。
+diff -ruN -x __pycache__ proto9/lib/agent/eca/agentscreen.py ../work/proto9/lib/agent/eca/agentscreen.py
+--- a/proto9/lib/agent/eca/agentscreen.py	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/lib/agent/eca/agentscreen.py	2026-12-18 15:50:37.493398756 +0800
+@@ -159,6 +159,17 @@
+         if rc == 0:
+             log(f'eca: screen {why}: the round it stopped runs again ({len(ids)} sentences)')
+ 
++    def screen_interrupt(self, why):
++        """A round's model call was ended by ctl cancel or the time limit (why: 'cancelled' | 'timed out'): when its words
++        were in the screen and the CLI's turn on them still runs, one Escape stops it (ecaa2aesc.py; "A cancelled round
++        stops its turn" in aos-spec/agent/eca/eca-a2a/interrupt). Any agent calls it; only a declared eca with a root does anything."""
++        if not self.proc or not self.ext_here('eca'):
++            return
++        import ecaa2aesc
++        said = ecaa2aesc.interrupt(self.proc)
++        if said:
++            log(f'eca: the round was {why} while {said}')
++
+     def screen_watch(self, reason):
+         """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
+         SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
+diff -ruN -x __pycache__ proto9/lib/agent/eca/eca-a2a/README.md ../work/proto9/lib/agent/eca/eca-a2a/README.md
+--- a/proto9/lib/agent/eca/eca-a2a/README.md	2026-12-18 15:19:08.878549356 +0800
++++ b/proto9/lib/agent/eca/eca-a2a/README.md	2026-12-18 16:01:41.048316525 +0800
+@@ -6,16 +6,17 @@
+ 
+ ## 入口
+ 
+-- `eca-a2a-hook`：畫面裡 Claude Code 的 hook，`eca-a2a-hook X [session]`，hook 的 JSON 在 stdin。由 `eca open` 寫的 `--settings` 檔掛上，不是人打的。SessionStart 把 CLI 當下的對話 id 寫回 `X/eca/session.json`、記下收件口的 socket；UserPromptSubmit 是我們包的信才記一行收據；Stop、StopFailure 記這輪的答案（只在有 `eca-llm` 那輪在等時）並發 `eca_stop`。第二個字 `session`：只記對話 id，別的都不寫。
++- `eca-a2a-hook`：畫面裡 Claude Code 的 hook，`eca-a2a-hook X [session]`，hook 的 JSON 在 stdin。由 `eca open` 寫的 `--settings` 檔掛上，不是人打的。SessionStart 把 CLI 當下的對話 id 寫回 `X/eca/session.json`、記下收件口的 socket；UserPromptSubmit 是我們包的信才記一行收據（帶 CLI 的 `prompt_id`，`interrupt` 行也帶，用來認被停下的是不是我們那一輪）；Stop、StopFailure 記這輪的答案（只在有 `eca-llm` 那輪在等時）並發 `eca_stop`；Interrupt（一個 Escape 停下那一輪，不會有 Stop）在忙碌記號是那一輪的時候（記號裡存 UserPromptSubmit 的 `prompt_id`，跟 Interrupt 的比）才拿掉並發 `eca_stop`；有人在等時記一行 `interrupt`（等的那輪不帶回答就結束）。第二個字 `session`：只記對話 id，別的都不寫。
+ 
+ ## 模組
+ 
+ - `ecaa2a.py`：兩邊共用：畫面的兩種 settings 檔與掛的 hook（含 steps、guard 的）、事件檔、忙碌記號、收據 id。`agenteca.py`、`eca-llm`、`eca-usage` 用。
+-- `ecaa2arun.py`：`eca-llm` 那邊：把話包好投進收件口，再從事件檔等答案。
++- `ecaa2arun.py`：`eca-llm` 那邊：把話包好投進收件口，再從事件檔等答案；投進去以後叫 `eca-llm` 給的 `put`（`ecamatch.pending` 記紀錄）。
++- `ecaa2aesc.py`：agent 那邊（`agentscreen.screen_interrupt`）：投進畫面的那輪被取消或逾時，`eca-llm` 已被 SIGKILL，由 agent 看事件檔：我們的話收進了、那輪還在跑、忙碌記號在，才送一個 Escape（`tmux send-keys`，從不送兩個）；還排在別人那輪後面的不送。
+ 
+ ## 這夾自己的做法
+ 
+ - **兩種 settings 檔**（都在 `X/eca/` 下，人自己的 settings 一個字都不寫）：開 eca-a2a 的畫面用 `X/eca/a2a/settings.json`（`crossSessionInbound` 收、四個 hook、steps 與 guard 的 hook）；沒開 eca-a2a 的 Claude Code 畫面用 `X/eca/screen-settings.json`，只掛 SessionStart 的 `eca-a2a-hook X session`（加 steps、guard 的），所以在畫面裡 `/clear`、`/resume` 換了對話，下次開畫面、`eca-llm` 那條路都接最後那段。CLI 旗標自己帶了 `--settings` 的，這裡什麼都不掛（不併、不蓋；eca-a2a 也算關，見 impl.md）。帶 claude 時（`agentclaude.claude_on`：跑 Claude Code 的 eca 預設就帶）兩種都經 `ecaclaude.screen_merge` 再加 claude 的。
+ - **事件檔**：`X/eca/a2a/events.jsonl`，只寫有人讀的行；每次 SessionStart、或下一行會超過 1 MiB 時從頭開始，不會一直長。寫時拿 `X/eca/a2a/.lock`（flock），等 2 秒拿不到照寫。
+-- `X/eca/a2a/waiting`：有 `eca-llm` 那輪在等畫面的答案；只有這時才記 Stop 那行。
++- `X/eca/a2a/waiting`：有 `eca-llm` 那輪在等畫面的答案（內容 `{"ids": 收據 id}`，給 `ecaa2aesc.py` 認是不是我們那輪）；只有這時才記 Stop、Interrupt 那行。
+ - `X/eca/busy`：畫面裡的 CLI 正在跑一輪（`{"at": 秒}`）；`eca-usage` 看它。
+diff -ruN -x __pycache__ proto9/lib/agent/eca/eca-a2a/eca-a2a-hook ../work/proto9/lib/agent/eca/eca-a2a/eca-a2a-hook
+--- a/proto9/lib/agent/eca/eca-a2a/eca-a2a-hook	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/lib/agent/eca/eca-a2a/eca-a2a-hook	2026-12-18 16:01:18.906436075 +0800
+@@ -5,11 +5,13 @@
+ # id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox
+ # socket (CLAUDE_CODE_MESSAGING_SOCKET; '' when its name says it is another Claude Code's, inherited); UserPromptSubmit
+ # a receipt when the prompt is one of our envelopes (no line for any other prompt), Stop the turn's last answer while
+-# an eca-llm round waits for it (X/eca/a2a/waiting; no line otherwise); one JSON line each into
++# an eca-llm round waits for it (X/eca/a2a/waiting; no line otherwise), Interrupt (one Escape) an interrupt line on the
++# same terms, which ends that round without an answer; one JSON line each into
+ # X/eca/a2a/events.jsonl, which starts anew at every SessionStart and at its size limit (ecaa2a.put_event; "Hooks
+ # write only what is read" in aos-spec/agent/eca/events). For mail_gate (agent/mail): UserPromptSubmit puts the mark
+-# X/eca/busy (not for a prompt starting with "/": a command of the CLI may run no Stop), Stop, StopFailure and
+-# SessionStart take it off, and at Stop and StopFailure the event eca_stop {"event", "agent": X, "hook"; "error": true
++# X/eca/busy with its prompt_id (not for a prompt starting with "/": a command of the CLI may run no Stop), Stop,
++# StopFailure, SessionStart and an Interrupt of that same prompt_id take it off, and at those three ends the event
++# eca_stop {"event", "agent": X, "hook"; "error": true
+ # at StopFailure} is emitted on the agent (aos req X agent emit eca_stop; it is not waited for by the agent, and a
+ # failure is ignored). Prints nothing (UserPromptSubmit's stdout would go into the conversation) and always exits 0 (a
+ # hook must never break the CLI).
+@@ -25,9 +27,9 @@
+ import aospath  # noqa: E402,F401
+ 
+ 
+-def mark(A, root, on):
++def mark(A, root, on, prompt=None):
+     try:
+-        A.mark_busy(root, on)
++        A.mark_busy(root, on, prompt)
+     except OSError:
+         pass
+ 
+@@ -74,7 +76,7 @@
+     if not isinstance(p, dict):
+         return
+     ev = p.get('hook_event_name')
+-    row = {'at': round(time.time(), 3)}
++    row, ended = {'at': round(time.time(), 3)}, False
+     if ev == 'SessionStart':
+         mark(A, argv[0], False)      # a CLI just started: no turn of it is running
+         # "A person switches the conversation in the screen" in aos-spec/agent/eca/claude/session: the conversation the
+@@ -91,10 +93,18 @@
+         if sock and not mine:
+             row['foreign_socket'] = True     # not kept: not this CLI's (its path is not written)
+     elif ev == 'UserPromptSubmit':
+-        prompt = p.get('prompt')
++        prompt, pid = p.get('prompt'), p.get('prompt_id')
+         if not (isinstance(prompt, str) and prompt.lstrip().startswith('/')):
+-            mark(A, argv[0], True)
+-        row.update(ev='prompt', ack=A.ack_id(prompt))
++            mark(A, argv[0], True, pid if isinstance(pid, str) else None)
++        row.update(ev='prompt', ack=A.ack_id(prompt), prompt_id=pid if isinstance(pid, str) else None)
++    elif ev == 'Interrupt':          # one Escape ended the turn: no Stop comes (ecaa2aesc.py); a waiting round ends on it
++        # the busy mark (and eca_stop) only when the mark is this turn's: a queued prompt may start the next turn, and
++        # mark it, just before this hook runs (no prompt_id on either side: the mark is left alone)
++        pid = p.get('prompt_id')
++        ended = isinstance(pid, str) and bool(pid) and A.busy_prompt(argv[0]) == pid
++        if ended:
++            mark(A, argv[0], False)
++        row.update(ev='interrupt', prompt_id=pid if isinstance(pid, str) else None)     # whose turn it was
+     elif ev in ('Stop', 'StopFailure'):
+         mark(A, argv[0], False)      # before the stop line: eca-llm's round ends on it, and the agent is free then
+         text = p.get('last_assistant_message')
+@@ -110,7 +120,7 @@
+         if A.wanted(argv[0], row):   # only a line someone reads is written (ecaa2a.wanted, put_event)
+             A.put_event(argv[0], row)
+     finally:
+-        if ev == 'Stop':
++        if ev == 'Stop' or ev == 'Interrupt' and ended:
+             emit_stop(A, argv[0], ev)
+ 
+ 
+diff -ruN -x __pycache__ proto9/lib/agent/eca/eca-a2a/ecaa2a.py ../work/proto9/lib/agent/eca/eca-a2a/ecaa2a.py
+--- a/proto9/lib/agent/eca/eca-a2a/ecaa2a.py	2026-12-18 15:28:15.069643729 +0800
++++ b/proto9/lib/agent/eca/eca-a2a/ecaa2a.py	2026-12-18 15:49:39.395996767 +0800
+@@ -26,7 +26,8 @@
+ SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen without eca-a2a (the session hook only)
+ SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
+ # StopFailure (a turn ended by an API error; Claude Code runs no Stop then): only the busy mark below is taken off for it
+-HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure')
++# Interrupt (one Escape ended a turn; no Stop then, Claude Code 2.1.352): the busy mark goes and eca_stop is emitted
++HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt')
+ BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>}; read by mail_gate)
+ STOP_EVENT = 'eca_stop'       # emitted on the agent (agent emit) when the screen's CLI ends a turn (Stop, StopFailure)
+ ENVELOPE_FROM = '<cross-session-message from="aos-'     # how our envelope starts (ecaa2arun.envelope, ack_id)
+@@ -49,10 +50,11 @@
+             pass
+ 
+ 
+-def mark_busy(root, on):
++def mark_busy(root, on, prompt=None):
+     """Task 004 (builtin/mail_gate): X/eca/busy while a turn of the screen's CLI runs -- put at its UserPromptSubmit
+-    ({"at": now}), taken off at its Stop, StopFailure and SessionStart. A turn ended by an Esc runs no hook: the mark
+-    stays until the next turn; mail_gate reads that from the conversation, and an older mark than 3 h counts for none."""
++    ({"at": now}), taken off at its Stop, StopFailure, Interrupt (a turn ended by an Esc) and SessionStart; an older
++    mark than 3 h counts for none (mail_gate). prompt: the turn's prompt_id, kept so that an Interrupt takes off only
++    its own turn's mark (busy_prompt)."""
+     f = os.path.join(root, 'eca', BUSY)
+     if not on:
+         try:
+@@ -63,11 +65,21 @@
+     os.makedirs(os.path.dirname(f), exist_ok=True)
+     tmp = f + '.tmp'
+     with open(tmp, 'w') as fh:
+-        json.dump({'at': round(time.time(), 3)}, fh)
++        json.dump(dict({'at': round(time.time(), 3)}, **({'prompt': prompt} if prompt else {})), fh)
+         fh.write('\n')
+     os.replace(tmp, f)
+ 
+ 
++def busy_prompt(root):
++    """The prompt_id kept in the busy mark, or None."""
++    try:
++        with open(os.path.join(root, 'eca', BUSY)) as fh:
++            d = json.load(fh)
++        return d.get('prompt') if isinstance(d, dict) else None
++    except (OSError, ValueError):
++        return None
++
++
+ def is_busy(root):
+     """Is a turn of the screen's CLI running: the mark X/eca/busy (mark_busy) is there. Not read from events.jsonl: a
+     prompt that is not ours is not written there."""
+@@ -137,12 +149,12 @@
+ 
+ def wanted(root, row):
+     """Is this line of the hook read by anyone ("Hooks write only what is read" in aos-spec/agent/eca/events): a start always (the inbox), a
+-    prompt when it is the receipt of one of our envelopes, a stop while an eca-llm round waits for it (WAITING). Whether
++    prompt when it is the receipt of one of our envelopes, a stop or an interrupt while an eca-llm round waits for it (WAITING). Whether
+     a turn runs is not read from here (is_busy)."""
+     ev = row.get('ev')
+     if ev == 'prompt':
+         return row.get('ack') is not None
+-    if ev == 'stop':
++    if ev in ('stop', 'interrupt'):
+         return os.path.lexists(os.path.join(root, 'eca', 'a2a', WAITING))
+     return ev == 'start'
+ 
+diff -ruN -x __pycache__ proto9/lib/agent/eca/eca-a2a/ecaa2aesc.py ../work/proto9/lib/agent/eca/eca-a2a/ecaa2aesc.py
+--- a/proto9/lib/agent/eca/eca-a2a/ecaa2aesc.py	1970-01-01 08:00:00.000000000 +0800
++++ b/proto9/lib/agent/eca/eca-a2a/ecaa2aesc.py	2026-12-18 16:01:08.612808090 +0800
+@@ -0,0 +1,63 @@
++# ecaa2aesc.py: the agent's side when a round put into the open screen is cancelled or timed out: one Escape to the screen's CLI.
++# eca-llm is ended with SIGKILL (run_capture's killtree), so it cannot do this itself and leaves its waiting mark
++# X/eca/a2a/waiting ({"ids": the receipt ids of the words it put in}). The agent (agentscreen.screen_interrupt) calls
++# interrupt() once the call is over: when one of our words was taken in (its receipt, a prompt line) and no stop line
++# came after it, and a turn runs (X/eca/busy), it sends one Escape with tmux send-keys (never two: a second one clears a
++# draft or opens the rewind menu; never Ctrl-C or a signal: the CLI exits). Words still queued behind another turn get
++# none (an Escape would stop that turn and start ours): the CLI may still answer them. The waiting mark is taken away
++# either way; the busy mark goes at the CLI's Interrupt hook (eca-a2a-hook).
++import json
++import os
++import subprocess
++
++import ecaa2a as A
++import ecalib as E
++
++
++def our_turn(root, ids):
++    """Of the events read now: was one of ids taken in, with no stop line after the last such receipt?"""
++    t = A.Tail(root)
++    try:
++        evs = t.read()
++    finally:
++        t.close()
++    state, pid = None, None
++    for e in evs:
++        if e.get('carried'):
++            continue
++        if e.get('ev') == 'prompt' and e.get('ack') in ids:
++            state, pid = 'running', e.get('prompt_id')
++        elif e.get('ev') == 'prompt' and state == 'running':      # another envelope's turn began: ours is over
++            state = 'ended'
++        elif state == 'running' and (e.get('ev') == 'stop' or e.get('ev') == 'interrupt' and pid and e.get('prompt_id') == pid):
++            state = 'ended'
++    return state
++
++
++def interrupt(root):
++    """-> one English line for X/log, or '' when no round of ours was in the screen."""
++    mark = os.path.join(root, 'eca', 'a2a', A.WAITING)
++    try:
++        with open(mark) as fh:
++            d = json.load(fh)
++        ids = set(d.get('ids') or []) if isinstance(d, dict) else set()
++    except (OSError, ValueError):
++        return ''
++    try:
++        state = our_turn(root, ids)
++        if state is None:
++            return ('its words were put into the screen but the CLI had not taken them in (queued behind another turn): '
++                    'not interrupted; the CLI may still answer them')
++        if state == 'ended' or not A.is_busy(root) or not E.screen_open(root):
++            return ''
++        p = subprocess.run(E.tmux_argv(root) + ['send-keys', '-t', E.screen_name(root), 'Escape'],
++                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
++        return ('its turn in the screen was interrupted (one Escape)' if p.returncode == 0 else
++                f'its turn in the screen could not be interrupted (tmux send-keys exited {p.returncode})')
++    except (OSError, subprocess.TimeoutExpired) as e:
++        return f'its turn in the screen could not be interrupted ({e})'
++    finally:
++        try:
++            os.remove(mark)
++        except OSError:
++            pass
+diff -ruN -x __pycache__ proto9/lib/agent/eca/eca-a2a/ecaa2arun.py ../work/proto9/lib/agent/eca/eca-a2a/ecaa2arun.py
+--- a/proto9/lib/agent/eca/eca-a2a/ecaa2arun.py	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/lib/agent/eca/eca-a2a/ecaa2arun.py	2026-12-18 16:01:08.612808090 +0800
+@@ -1,7 +1,8 @@
+ # ecaa2arun.py: eca-a2a's putting in and waiting: a round's words into the screen CLI's inbox, then its answer from the events.
+ # Used by eca-llm while the screen is open and eca-a2a is carried ("Put in even while the CLI answers", "Delivered" and
+ # "Getting the answer" in aos-spec/agent/eca/eca-a2a). What both sides share (the events file, the busy mark, the
+-# receipt id) is in ecaa2a.py.
++# receipt id) is in ecaa2a.py. The waiting mark holds the receipt ids, for the agent's Escape when it cancels (ecaa2aesc.py);
++# an Escape in the screen on the turn that took our words in ends the wait without an answer (an interrupt line).
+ import json
+ import os
+ import socket
+@@ -91,10 +92,11 @@
+     return [str(it.get('text', '')) for it in items if str(it.get('text', '')).lstrip().startswith('/')]
+ 
+ 
+-def run(root, items, wait, screen_alive):
++def run(root, items, wait, screen_alive, put=None):
+     """Put the sentences items (each {"text", "from"?}) into the screen ("Putting into the screen" in eca-a2a) and wait
+     for the answer. -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went).
+-    screen_alive() says whether the eca's screen is still there."""
++    screen_alive() says whether the eca's screen is still there; put() is called once the words went into the inbox.
++    The waiting mark holds the receipt ids ({"ids"}): an agent that cancels the round reads them (ecaa2aesc.py)."""
+     tail = A.Tail(root)
+     mark = os.path.join(A.a2a_dir(root), A.WAITING)
+     try:
+@@ -104,12 +106,14 @@
+                        'opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to '
+                        'look)')
+         ids, data = wire(items)
+-        with open(mark, 'w'):      # before the words go in: from here on the hook keeps the stop lines (wanted)
+-            pass
++        with open(mark, 'w') as fh:      # before the words go in: from here on the hook keeps the stop lines (wanted)
++            json.dump({'ids': ids}, fh)
+         try:
+             deliver(path, data)
+         except OSError as e:
+             return 1, f'blocked: cannot write to the CLI\'s inbox {path}: {e.strerror or e}'
++        if put:
++            put()
+         return answer(root, tail, ids, wait, screen_alive)
+     finally:
+         tail.close()
+@@ -126,6 +130,7 @@
+     IDLE_S of the last end (a queued word, a person typing in the screen) is waited for and joined too ("Getting the
+     answer"). Idle = no busy mark (X/eca/busy, taken off by the Stop hook before it writes the stop line)."""
+     want, acked, turns, started, done = set(ids), set(), [], False, False
++    ours = set()                          # the prompt_ids of the turns that took our words in
+     put_at = time.time()
+     ended = None                          # when the last turn after all were taken in ended; None: none yet, or one runs
+     next_screen = put_at + SCREEN_EVERY_S
+@@ -141,6 +146,14 @@
+                 if a in want:
+                     acked.add(a)
+                     started = True
++                    if e.get('prompt_id'):
++                        ours.add(e['prompt_id'])
++            elif ev == 'interrupt' and started and e.get('prompt_id') in ours:      # an Escape on one of our turns
++                # (one without a prompt_id, or another turn's -- a person's, with ours queued behind it -- is not ours)
++                if not done:
++                    return 1, ('the turn that took the words in was stopped in the eca screen (Escape) before it '
++                               'finished; no answer (what it did before stays done)')
++                ended = time.time()       # a later turn (a person's) was stopped: ours were answered
+             elif ev == 'stop' and started:
+                 turns.append(str(e.get('text') or ''))      # turns before the last receipt are joined as well
+                 if acked == want:
+diff -ruN -x __pycache__ proto9/lib/agent/eca/eca-llm ../work/proto9/lib/agent/eca/eca-llm
+--- a/proto9/lib/agent/eca/eca-llm	2026-12-18 15:37:40.317806283 +0800
++++ b/proto9/lib/agent/eca/eca-llm	2026-12-18 15:59:06.358147309 +0800
+@@ -20,8 +20,10 @@
+ # --claude-carried and a root (aos-spec/agent/eca/claude, ecaclaude.py, ecaclaudellm.py): each run gets its settings
+ # file, a lost conversation is replaced with a recap; with --cli-compact, compact's call (no "round") is the CLI's own
+ # /compact. Neither is looked up here: without the flags it is plain eca. On Claude Code with a root, the eca guard's
+-# hook goes into this start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen). Exit 0
+-# answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
++# hook goes into this start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen). "Switch when
++# it does not match" (claude, not --fresh; ecamatch.py): the record X/eca/given.json of the history this conversation
++# was given; when the history no longer matches it, a new conversation with the history pasted (while the screen is
++# open: owed). Exit 0 answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
+ import json
+ import os
+ import subprocess
+@@ -38,6 +40,7 @@
+ import ecaclaude as C  # noqa: E402
+ import ecaclaudellm as CL     # noqa: E402
+ import ecalib as E     # noqa: E402
++import ecamatch as MT   # noqa: E402
+ import ecamedia as M   # noqa: E402
+ import ecaguardstart as G     # noqa: E402
+ from ecallmusage import claude_usage, keep_usage, num   # noqa: E402
+@@ -50,7 +53,7 @@
+     return rc
+ 
+ 
+-def into_screen(cli, req, root, wait):
++def into_screen(cli, req, root, wait, fresh=False):
+     """The screen is open and eca-a2a is carried: put this round's sentences into the screen's CLI and answer with its
+     turns ("Putting into the screen", "The answer" in eca-a2a); what cannot go in is blocked ("Cannot put in")."""
+     import ecaa2a as A
+@@ -64,8 +67,17 @@
+     if R.slashed(items):
+         return fail(1, f'{head} and a sentence of this round starts with "/" (not put in, blocked: "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a): type '
+                        f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
+-    rc, text = R.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root))
++    sid, mt = E.read_session(root, cli), None
++    if MT.on(cli, root, {'fresh': fresh}):      # "Switch when it does not match": a mismatch is owed while the screen is open
++        mt = MT.plan(cli, root, req, sid, items, screen=True)
++    put = (lambda: MT.pending(root, cli, mt, E.read_session(root, cli) or sid)) if mt else None
++    sends = M.a2a_items(items)
++    if mt and mt['extra']:      # user entries added to the history by hand: put in first, as one message
++        sends = [{'text': MT.EXTRA + '\n\n' + '\n\n'.join(MT.render(m) for m in mt['extra']), 'from': None}] + sends
++    rc, text = R.run(root, sends, wait, lambda: E.screen_open(root), put)
+     if rc == 0:
++        if mt:
++            MT.answered(root, cli, mt, E.read_session(root, cli) or sid, text)
+         sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')
+         return 0
+     if text.startswith('blocked: '):
+@@ -106,7 +118,7 @@
+         return fail(1, CL.SCREEN_COMPACT)
+     if root and E.screen_open(root):
+         if opts['a2a']:
+-            return into_screen(cli, req, root, opts['wait'])
++            return into_screen(cli, req, root, opts['wait'], opts['fresh'])
+         # "Blocked while the screen is open" in aos-spec/agent/eca: no CLI started; non-0 and not 3 ("Exit code" in
+         # aos-spec/llm): for the agent one llm call that failed ("Failed llm call" in aos-spec/agent/main/llm)
+         return fail(1, f'the eca screen is open (tmux session {E.screen_name(root)}): no answer by this path while it is '
+@@ -133,9 +145,14 @@
+         sys.stdout.write(json.dumps(reply, ensure_ascii=False) + '\n')
+         return 0
+     sid = E.read_session(root, cli) if root and not opts['fresh'] else ''     # --fresh: a new conversation each round
++    mt = MT.plan(cli, root, req, sid, M.round_items(req)) if MT.on(cli, root, opts) else None    # "Switch when it does not match"
++    if mt and mt['why']:      # a new conversation, the history pasted (also for compact's call: then a summary, not /compact)
++        sid, comp = '', False
+     if comp and not sid:       # compact.md "When there is no conversation to compact"
+         return fail(1, 'nothing to compact: the CLI has no conversation for this agent yet')
+-    plain, text = text, CL.compact_prompt(req) if comp else CL.owed(root, req, text) if cl else text
++    plain, text = text, CL.compact_prompt(req) if comp else CL.owed(root, req, text) if cl and not (mt and mt['paste']) else text
++    if mt and not comp:
++        text = MT.prompt(mt, req, M.round_items(req), text)
+     # the eca guard (aos-spec/agent/eca/guard): its hook in this start's settings when the mode says log or block;
+     # the flags' own --settings: mode block, the CLI is not started (before a session id is kept); mode log, a warning
+     # line (ecaguardstart.py)
+@@ -146,6 +163,9 @@
+     last = os.path.join(tmpd, 'last.txt')
+     try:
+         cmd, on_stdin, keep = EA.turn_argv(cli, flags, root, sid, req.get('system') or '', last, M.dirs_of(req))
++        cur = sid or keep
++        if mt and not comp:       # the record before the new id is kept: a stop in between cannot leave it on the old one
++            MT.pending(root, cli, mt, cur)      # the record: what this conversation is given (a switch: the log line)
+         if keep and root:
+             E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
+         if not on_stdin:
+@@ -163,7 +183,6 @@
+             with open(gs, 'w') as fh:
+                 json.dump({'hooks': guard}, fh)
+             cmd[1:1] = ['--settings', gs]
+-        cur = sid or keep
+         try:
+             t0 = time.time()
+             p = subprocess.run(cmd, input=text.encode() if on_stdin else b'', stdout=subprocess.PIPE,
+@@ -181,6 +200,8 @@
+                 p = subprocess.run(cmd, input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+                 out, err = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
+         except OSError as e:
++            if mt and not comp:
++                MT.restore(root, mt)
+             return fail(1, f'cannot run {cli}: {e}')
+         if cli == 'claude':
+             try:
+@@ -192,6 +213,8 @@
+             keep_usage(root, d, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
+             summary = CL.compact_end(root) if comp else None      # compact.md details: from its PostCompact hook
+             if p.returncode != 0 or not isinstance(d, dict) or d.get('is_error'):
++                if mt and not comp and not mt['why'] and (not isinstance(d, dict) or d.get('num_turns') == 0):
++                    MT.restore(root, mt)      # the CLI took no turn: nothing was given (a switch stays owed)
+                 why = d.get('result') if isinstance(d, dict) else tail(err or out)
+                 return fail(1, f'claude exited {p.returncode}: {str(why)[:1500]}')
+             if comp:
+@@ -207,6 +230,8 @@
+                 n = M.entry_of(req, lost.get('path'))
+                 return fail(1, 'claude was not allowed to read an image' + (f' (history entry {n})' if n else ''))
+             reply = {'text': str(d.get('result') or '')}
++            if mt:      # the answer the agent writes into its history: the record moves on
++                MT.answered(root, cli, mt, cur, reply['text'])
+             u = d.get('usage')
+             if isinstance(u, dict) and isinstance(u.get('input_tokens'), int):
+                 reply['usage'] = claude_usage(u, d.get('num_turns'))
+diff -ruN -x __pycache__ proto9/lib/agent/eca/ecamatch.py ../work/proto9/lib/agent/eca/ecamatch.py
+--- a/proto9/lib/agent/eca/ecamatch.py	1970-01-01 08:00:00.000000000 +0800
++++ b/proto9/lib/agent/eca/ecamatch.py	2026-12-18 15:48:45.358377130 +0800
+@@ -0,0 +1,225 @@
++# ecamatch.py: "Switch when it does not match" for an eca: the record of the aos history a CLI conversation was given, the match, the paste.
++# CLI-independent: which CLIs use it is the table CLIS (claude now; agy next); what a CLI does to start a new
++# conversation stays in eca-llm (sid '' = a new one). The record X/eca/given.json: {"cli", "session", "state":
++# "pending"|"answered", "fp": [one fingerprint a history entry given], "sys", "owed": null|why}. Written before the
++# CLI is run (pending: the request's history) and after its answer (answered: + the assistant entry the agent writes).
++# A round matches when the record's entries are still the front of the history and what follows them is user entries
++# only (sent along before the round's words). No record, or one of another conversation: it matches (adopted).
++# While the screen is open no new conversation can start: a mismatch is kept as "owed" and the switch happens at the
++# first start off screen. Not a round (compact's summary call): matched on the part both have, the record not moved.
++import hashlib
++import json
++import os
++import re
++import time
++
++# the CLIs that keep the record and switch; "system": a changed system needs a new conversation (claude: no, a carried
++# claude passes --system-prompt-snapshot off; stage C sets it for agy)
++CLIS = {'claude': {'system': False}}
++RECORD = 'given.json'
++PASTE_MAX = 200000          # characters of history pasted into a new conversation at most; older entries cut first
++# agenttimeout.CUT_NOTE: put before a cut-off round's first sentence in what is sent only, never in the history kept
++CUT = re.compile(r'\(the last try at this was cut off after [^\n]* s; check what is already done before doing it again\)\n')
++HEAD = ('(aos: this is a new conversation for this agent{why}. Below is the agent\'s whole history, oldest first, '
++        'then this round\'s words. Take it as what was said before.)')
++EXTRA = '(aos: entries added to this agent\'s history that you have not seen yet:)'
++
++
++def on(cli, root, opts):
++    """Does this call keep the record: a CLI of CLIS, an agent's root, not --fresh."""
++    return cli in CLIS and bool(root) and not opts.get('fresh')
++
++
++def fp(obj):
++    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()[:32]
++
++
++def norm(m):
++    """One history entry as compared: role, text (a cut-off note taken off), a user's from and pictures (path, name),
++    an assistant's calls (name, args), a tool result's id. The agent's "ids" and a tool's "ok" do not count."""
++    role, text = m.get('role'), str(m.get('text') or '')
++    if role == 'user':
++        text = CUT.sub('', text, count=1) if text.startswith('(the last try') else text
++    n = {'role': role, 'text': text}
++    if role == 'user' and m.get('from'):
++        n['from'] = m['from']
++    if m.get('media'):
++        n['media'] = [[x.get('path'), x.get('name')] for x in m['media'] if isinstance(x, dict)]
++    if role == 'assistant' and m.get('calls'):
++        n['calls'] = [[c.get('name'), c.get('args')] for c in m['calls'] if isinstance(c, dict)]
++    if role == 'tool':
++        n['id'] = m.get('id', '')
++    return n
++
++
++def fps(hist):
++    return [fp(norm(m)) for m in hist if isinstance(m, dict)]
++
++
++def own_index(hist, items):
++    """The indexes in hist of this round's own sentences (items: ecamedia.round_items), matched from the end."""
++    out, k = set(), len(hist)
++    for it in reversed(items):
++        key = (str(it.get('text') or ''), it.get('from'))
++        j = k - 1
++        while j >= 0 and not (hist[j].get('role') == 'user' and (str(hist[j].get('text') or ''), hist[j].get('from')) == key):
++            j -= 1
++        if j < 0:
++            continue
++        out.add(j)
++        k = j
++    return out
++
++
++def path(root):
++    return os.path.join(root, 'eca', RECORD)
++
++
++def read(root):
++    try:
++        with open(path(root), encoding='utf-8') as fh:
++            d = json.load(fh)
++        return d if isinstance(d, dict) else {}
++    except (OSError, ValueError):
++        return {}
++
++
++def write(root, d):
++    os.makedirs(os.path.dirname(path(root)), exist_ok=True)
++    tmp = path(root) + '.tmp'
++    with open(tmp, 'w', encoding='utf-8') as fh:
++        json.dump(d, fh)
++        fh.write('\n')
++    os.replace(tmp, path(root))
++
++
++def compare(rec, hist, is_round, sysfp, cli):
++    """-> (why it does not match or '', the history entries to send along). rec is of this conversation."""
++    g, h = rec.get('fp') if isinstance(rec.get('fp'), list) else [], fps(hist)
++    if CLIS[cli]['system'] and rec.get('sys') and rec['sys'] != sysfp:
++        return 'its system changed', []
++    if not is_round:        # compact's summary call: the part both have must agree; the record is not moved
++        n = min(len(g), len(h))
++        return ('' if g[:n] == h[:n] else 'an entry it was given is no longer in the history (history rm, set, '
++                'summarize or a cancel)'), []
++    if len(g) > len(h) or h[:len(g)] != g:
++        return 'an entry it was given is no longer in the history (history rm, set, summarize or a cancel)', []
++    rest = hist[len(g):]
++    if any(m.get('role') != 'user' for m in rest):
++        return 'an assistant or tool entry was added to the history by hand', []
++    return '', rest
++
++
++def plan(cli, root, req, sid, items, screen=False):
++    """Before the CLI is run -> {"why": switch now (''= no), "extra": entries to send along, "paste": paste the history,
++    "rec": the record as it was, "given": the fingerprints to record, "round"}."""
++    hist = [m for m in req.get('history') or [] if isinstance(m, dict)]
++    is_round = 'round' in req
++    body = hist if is_round else hist[:-1]          # not a round: the last entry is the ask, not in the history
++    sysfp = fp(req.get('system') or '')
++    rec = read(root)
++    p = {'why': '', 'extra': [], 'paste': False, 'rec': rec, 'round': is_round, 'given': fps(body), 'sys': sysfp,
++         'owed': rec.get('owed') if rec.get('cli') == cli and rec.get('session') == sid else None, 'old': sid}
++    own = own_index(hist, items)
++    others = [m for k, m in enumerate(hist) if k not in own and (is_round or k < len(hist) - 1)]
++    if not sid:          # a new conversation anyway: the history goes along when there is any
++        p['paste'] = bool(others)
++        p['owed'] = None
++        return p
++    if rec.get('cli') != cli or rec.get('session') != sid:      # no record of this conversation: adopted, no switch
++        return p
++    why, rest = compare(rec, body, is_round, sysfp, cli)
++    why = why or p['owed'] or ''
++    if why and screen:
++        if not p['owed']:
++            log(root, f'the conversation {sid} no longer matches this agent\'s history ({why}); the screen is open, so '
++                      'a new one starts at the first round off screen after it closes')
++        p['owed'] = why
++        why = ''
++    p['why'] = why
++    if why:
++        p['paste'], p['owed'] = True, None
++    else:
++        ownset = {id(hist[k]) for k in own}
++        p['extra'] = [m for m in rest if id(m) not in ownset]
++    return p
++
++
++def mark(m):
++    return ' '.join('[image %s %s] %s' % (str(x.get('mime') or '').split('/')[-1], x.get('name') or '', x.get('path') or '')
++                    for x in m.get('media') or [] if isinstance(x, dict))
++
++
++def render(m):
++    role, text = m.get('role'), str(m.get('text') or '')
++    head = f'[{role} from {m["from"]}]' if role == 'user' and m.get('from') else f'[{role}]'
++    if role == 'tool':
++        head = f'[tool result {m.get("id", "")} {m.get("name") or ""}]'.replace('  ', ' ')
++    mk = mark(m)
++    return head + '\n' + (mk + '\n' if mk else '') + text
++
++
++def paste(entries, why):
++    """The history pasted into a new conversation, cut from the front to PASTE_MAX characters."""
++    parts = [render(m) for m in entries]
++    cut = 0
++    while len(parts) > 1 and sum(len(x) + 2 for x in parts) > PASTE_MAX:
++        parts.pop(0)
++        cut += 1
++    if parts and len(parts[0]) > PASTE_MAX:
++        parts[0] = '... ' + parts[0][-PASTE_MAX:]
++    lines = [HEAD.format(why=f' (the previous one no longer matched its history: {why})' if why else '')]
++    if cut:
++        lines.append(f'(aos: the {cut} oldest entries were left out to keep this under {PASTE_MAX} characters)')
++    return '\n\n'.join(lines + parts + ['(aos: end of the history; this round follows)'])
++
++
++def prompt(p, req, items, text):
++    """The words for the CLI: the paste (a new conversation) or the entries to send along, then this round's (text)."""
++    if p['paste']:
++        hist = [m for m in req.get('history') or [] if isinstance(m, dict)]
++        own = own_index(hist, items)
++        body = [m for k, m in enumerate(hist) if k not in own and ('round' in req or k < len(hist) - 1)]
++        return paste(body, p['why']) + '\n\n' + text
++    if p['extra']:
++        return EXTRA + '\n\n' + '\n\n'.join(render(m) for m in p['extra']) + '\n\n' + text
++    return text
++
++
++def pending(root, cli, p, sid):
++    """Just before the CLI is run on sid: the record says what the conversation is given (a switch: the log line)."""
++    if p['why']:
++        log(root, f'the conversation {p["old"]} no longer matches this agent\'s history ({p["why"]}): a new one, {sid}, '
++                  'replaced it, with the history pasted')
++    if not p['round'] and not p['why'] and p['old']:
++        return          # compact's summary on the conversation as it is: the record is not moved
++    write(root, {'cli': cli, 'session': sid, 'state': 'pending', 'fp': p['given'], 'sys': p['sys'],
++                 'owed': p['why'] or p['owed'], 'at': round(time.time(), 3)})
++
++
++def answered(root, cli, p, sid, text):
++    """The CLI answered on sid: + the assistant entry the agent writes for it (a round)."""
++    if not p['round'] and not p['why'] and p['old']:
++        return
++    g = p['given'] + ([fp(norm({'role': 'assistant', 'text': text}))] if p['round'] else [])
++    write(root, {'cli': cli, 'session': sid, 'state': 'answered', 'fp': g, 'sys': p['sys'], 'owed': p['owed'],
++                 'at': round(time.time(), 3)})
++
++
++def restore(root, p):
++    """Nothing reached the CLI after all: the record as it was."""
++    if p['rec']:
++        write(root, p['rec'])
++
++
++def rebase(root, cli, sid, history, system):
++    """The CLI compacted the same conversation and the agent replaced its history by the summary (claude compact.md):
++    the record is that history, nothing owed."""
++    if cli in CLIS and sid:
++        write(root, {'cli': cli, 'session': sid, 'state': 'answered', 'fp': fps(history), 'sys': fp(system or ''),
++                     'owed': None, 'at': round(time.time(), 3)})
++
++
++def log(root, msg):
++    import aoslog
++    aoslog.append_log(root, time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()) + f' eca-llm: {msg}\n')
+diff -ruN -x __pycache__ proto9/spec/agent/eca/claude/compact.md ../work/proto9/spec/agent/eca/claude/compact.md
+--- a/proto9/spec/agent/eca/claude/compact.md	2026-12-18 14:56:07.140547690 +0800
++++ b/proto9/spec/agent/eca/claude/compact.md	2026-12-18 15:44:55.394352562 +0800
+@@ -25,7 +25,7 @@
+ 
+ With `compact` taken off, `X agent compact` follows aos-spec/agent/compact: ask the llm once for a summary and replace the earlier part of the agent's history.
+ 
+-This does not shorten the CLI's conversation: the summary request enters that conversation too.
++This does not shorten the CLI's conversation: the summary request enters that conversation too. The agent's history no longer matches what the conversation was given, so the next round starts a new conversation with the shortened history pasted (see "Switch when it does not match" in aos-spec/agent/eca/match).
+ 
+ ## The compact item
+ 
+@@ -34,6 +34,7 @@
+ - Pause first per "compact pauses first"; run only one compact at a time.
+ - Ask the CLI to compact, passing the instructions unchanged.
+ - On success, replace the relevant part of the agent's history with one entry per "Replacing with the summary". Follow "Which part is replaced", but keep only unanswered messages, not an additional last K entries. Use the summary the CLI just wrote as the entry's text. If it is unavailable, write one sentence saying that the CLI compacted everything before this.
++- The record of what the conversation was given now holds the shortened history, so the next round does not switch (see aos-spec/agent/eca/match). If the history already did not match before compacting, there is nothing of the CLI's to compact: start a new conversation with the history pasted and ask it for the summary instead.
+ - Resume per "compact resumes" and emit `compacted`. Count `"replaced"` and `"kept"` from the agent's history. `eca_compacted` fires on the CLI's side as usual.
+ - `-k`: the CLI decides how much to keep; it cannot be specified. If given, return exit code 2, explain in English on stdout, and do nothing.
+ - If the CLI returns usage for this run, record it per the usage record in aos-spec/agent/eca, with `kind` `compact`.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/claude/hook.md ../work/proto9/spec/agent/eca/claude/hook.md
+--- a/proto9/spec/agent/eca/claude/hook.md	2026-12-18 15:30:08.003376576 +0800
++++ b/proto9/spec/agent/eca/claude/hook.md	2026-12-18 15:44:27.734208121 +0800
+@@ -36,7 +36,7 @@
+ | Event | When | Extra keys in the event JSON |
+ |---|---|---|
+ | `eca_session` | The CLI starts, resumes, clears, or compacts a conversation | `"session"`: that conversation's id; `"source"`: one of `startup`, `resume`, `clear`, `compact` |
+-| `eca_stop` | The CLI finishes a turn, including one ended by an error | `"hook"`: the source CLI hook event, `Stop` or `StopFailure`; `"error": true` if it ended by an error |
++| `eca_stop` | The CLI finishes a turn, including one ended by an error or stopped | `"hook"`: the source CLI hook event, `Stop`, `StopFailure`, or `Interrupt` (the turn was stopped by one Escape); `"error": true` if it ended by an error |
+ | `eca_compacted` | The CLI finishes compacting a conversation | `"trigger"`: `manual` or `auto` |
+ 
+ - They only notify (see "Emitted events only notify" in aos-spec/agent), and their names are not reserved.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/claude/session.md ../work/proto9/spec/agent/eca/claude/session.md
+--- a/proto9/spec/agent/eca/claude/session.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec/agent/eca/claude/session.md	2026-12-18 15:44:42.203470700 +0800
+@@ -20,7 +20,7 @@
+ - Prepend a recap to the messages passed to the CLI this round: say the previous conversation could not be continued, then attach the last few entries from the agent's history. The implementation decides how many.
+ - Emit `eca_session` with `"source"` `startup` and an extra `"lost"`: the old conversation's id.
+ 
+-The agent keeps history in the instance to provide context when a conversation cannot be continued.
++The agent keeps history in the instance to provide context when a conversation cannot be continued. When the history no longer matches the conversation, the new conversation gets the whole history pasted instead of a recap (see aos-spec/agent/eca/match); the two are never both added.
+ 
+ If the recorded conversation is gone when opening the screen, open a new conversation with a new id. Record the id, write the log line, and emit the event. Prepend the recap once, to the next round off screen.
+ 
+diff -ruN -x __pycache__ proto9/spec/agent/eca/eca-a2a/events.md ../work/proto9/spec/agent/eca/eca-a2a/events.md
+--- a/proto9/spec/agent/eca/eca-a2a/events.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec/agent/eca/eca-a2a/events.md	2026-12-18 15:44:27.734208121 +0800
+@@ -8,13 +8,14 @@
+ 
+ ## The a2a event file
+ 
+-`X/eca/a2a/events.jsonl` has only three kinds of lines. Write them only if someone reads them (see eca's "Hooks write only what is read"):
++`X/eca/a2a/events.jsonl` has only four kinds of lines. Write them only if someone reads them (see eca's "Hooks write only what is read"):
+ 
+ | Line | When it is written | Who reads it |
+ |---|---|---|
+ | `start` | Whenever the CLI starts a conversation (at start, after `/clear`, after compact) | The CLI adapter, to find the inbox |
+ | `prompt` | The CLI has taken in a message put in by the CLI adapter | The round waiting for the receipt |
+ | `stop` | The CLI has finished a turn, and a CLI adapter round is waiting | The round waiting for the answer |
++| `interrupt` | The CLI's turn was stopped (one Escape: no turn end comes), and a CLI adapter round is waiting | The round waiting for the answer: it ends without one (see the branch [interrupt.md](interrupt.md)) |
+ 
+ - The CLI adapter creates `X/eca/a2a/waiting` before putting messages into the inbox and removes it when done waiting. A round counts as waiting only while this file exists.
+ - To tell whether the CLI is running a turn, read `X/eca/busy`, not this file.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/eca-a2a/interrupt.md ../work/proto9/spec/agent/eca/eca-a2a/interrupt.md
+--- a/proto9/spec/agent/eca/eca-a2a/interrupt.md	1970-01-01 08:00:00.000000000 +0800
++++ b/proto9/spec/agent/eca/eca-a2a/interrupt.md	2026-12-18 16:01:37.686262533 +0800
+@@ -0,0 +1,23 @@
++This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put words in is cancelled or times out, and when a person stops it.
++
++# eca-a2a: stopping the turn
++
++← [eca-a2a](readme.md)
++
++"ctl cancel", "When the limit is hit", and a failed llm call: see aos-spec/agent. The screen and the CLI adapter: see aos-spec/agent/eca. Putting into the screen, "Delivered", and "Getting the answer": see main. The event file: see the branch [events.md](events.md). `eca_stop`: see aos-spec/agent/eca/claude/hook. Below, X is the endpoint of an eca carrying eca-a2a.
++
++## A cancelled round stops its turn
++
++When a round whose messages were put into the screen is cancelled (`X agent ctl cancel`) or hits its time limit, the agent stops the CLI's turn that took them in, so the CLI does not go on with work the agent has dropped:
++
++- Only when the CLI took the messages in (their receipt was seen), no turn end and no other message's receipt came after that, and the CLI is running a turn. Then send the CLI one stop key (Claude Code: one Escape). Never two (a second one may clear what a person typed or open another menu), and never end the CLI.
++- If the messages are still queued behind another turn (a person's), send nothing: the key would stop that turn instead. The CLI may still answer them later; one English line in the agent's log says so.
++- Either way the round no longer waits.
++
++## A person stops the turn
++
++If the turn that took a waiting round's messages in is stopped in the screen (a person presses Escape), the round ends at once as a failed llm call, with an English reason saying the turn was stopped before it finished; it does not wait for the time limit. What the CLI did before the stop stays done.
++
++If the round's messages were already answered and a later turn (a person's) is stopped, the round keeps its answer. A stopped turn counts as the round's only when it is the turn that took the round's messages in (the CLI's id of that turn); a person's turn stopped while the round's messages wait behind it is not, even when they start right before.
++
++A turn stopped this way has no turn end of its own: the CLI's stop is seen as the `interrupt` line (see the branch [events.md](events.md)). The busy mark is taken off at it, and `eca_stop` emitted, only when the mark is that turn's: a message queued in the CLI may start the next turn, and mark it, just before.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/eca-a2a/readme.md ../work/proto9/spec/agent/eca/eca-a2a/readme.md
+--- a/proto9/spec/agent/eca/eca-a2a/readme.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec/agent/eca/eca-a2a/readme.md	2026-12-18 15:44:27.734208121 +0800
+@@ -19,7 +19,8 @@
+ | Group | Name | What it is |
+ |---|---|---|
+ | Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where its things are, stopping and starting again), putting into the screen, the answer, delivery failures, the switch |
+-| Branch | [events.md](events.md) | Event file: the three kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
++| Branch | [events.md](events.md) | Event file: the four kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
++| Branch | [interrupt.md](interrupt.md) | Stopping the turn: one Escape when a round put into the screen is cancelled or times out; a person's Escape ends the waiting round |
+ | Implementation | [impl.md](impl.md) | Not required by the spec: which CLIs have an inbox, how a message is wrapped for Claude Code, the default for T in "Delivered", how the switch is turned off |
+ 
+-Runnable files: none. The implementation is outside this folder: `ecaa2a.py` and `eca-a2a-hook` in `proto9/lib/agent/eca/eca-a2a`.
++Runnable files: none. The implementation is outside this folder: `ecaa2a.py`, `ecaa2arun.py`, `ecaa2aesc.py` and `eca-a2a-hook` in `proto9/lib/agent/eca/eca-a2a`.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/impl.md ../work/proto9/spec/agent/eca/impl.md
+--- a/proto9/spec/agent/eca/impl.md	2026-12-18 15:30:25.762637104 +0800
++++ b/proto9/spec/agent/eca/impl.md	2026-12-18 15:44:55.410292403 +0800
+@@ -91,3 +91,11 @@
+ - The default scratch folders: `~/aos/scratch/`, `/tmp/`, `$TMPDIR/`; the default repos: under `~/repo/`. `~` is `$HOME`, else the home in the hook's `transcript_path`.
+ - The hook's own cap is 1.8 s; stdin over 8 MiB passes. A broken guard's line has verdict `error`.
+ - A deny is printed as Claude Code's JSON (`permissionDecision: deny` with the sentence for the model), exit 0.
++
++## The record of what was given
++
++eca-llm keeps it in `X/eca/given.json` (`ecamatch.py`); which CLIs keep one is one table there (only Claude Code now). Each history entry is kept as a fingerprint of its role, its text without the time-limit reminder (see "Reminder when sent again" in aos-spec/agent), its sender, pictures, tool calls, and tool-result id. The paste is cut at 200000 characters, oldest entries first, with one line saying so.
++
++## The stop key
++
++The agent sends it (eca-llm is killed with its whole group, so it cannot), with `tmux send-keys` on the screen's own server, after the cancelled or timed-out call is over (`ecaa2aesc.py`). Claude Code runs its `Interrupt` hook on that Escape, not `Stop`.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/index.md ../work/proto9/spec/agent/eca/index.md
+--- a/proto9/spec/agent/eca/index.md	2026-12-18 15:30:08.003376576 +0800
++++ b/proto9/spec/agent/eca/index.md	2026-12-18 15:41:07.891453869 +0800
+@@ -9,6 +9,7 @@
+ | Main | [main.md](main.md) | CLI adapter, images, the same conversation, blocked while the screen is open, three things left alone, `AOS_AGENT_SELF` |
+ | Main | [main-screen.md](main-screen.md) | The screen: `open` (`-a`, `--wait`), `close`, `watch`, `peek` |
+ | Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
++| Branch | [match.md](match.md) | Switch when it does not match: the record of what the conversation was given, what does not match, paste everything, owed while the screen is open |
+ | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |
+ | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
+ | Branch | [restart.md](restart.md) | A new conversation every round |
+diff -ruN -x __pycache__ proto9/spec/agent/eca/main.md ../work/proto9/spec/agent/eca/main.md
+--- a/proto9/spec/agent/eca/main.md	2026-12-18 15:30:08.003376576 +0800
++++ b/proto9/spec/agent/eca/main.md	2026-12-18 15:41:07.891453869 +0800
+@@ -26,7 +26,7 @@
+ 
+ The screen runs the same CLI, in the same conversation as calls through the llm. While the screen is closed, messages must still be answered (say and ask follow agent).
+ 
+-- How the conversation is shared and how the adapter matches history are up to the implementation.
++- How the conversation is shared is up to the implementation. When the agent's history no longer matches what the conversation was given, the adapter starts a new one: see the branch [match.md](match.md).
+ - If open runs before there is a conversation, whether the screen's conversation counts as the same one is up to the implementation. The guarantee starts with the first round through the llm.
+ 
+ ### Blocked while the screen is open
+diff -ruN -x __pycache__ proto9/spec/agent/eca/match.md ../work/proto9/spec/agent/eca/match.md
+--- a/proto9/spec/agent/eca/match.md	1970-01-01 08:00:00.000000000 +0800
++++ b/proto9/spec/agent/eca/match.md	2026-12-18 15:59:31.111684147 +0800
+@@ -0,0 +1,42 @@
++This file is the "switch when it does not match" branch of the eca spec: the CLI's conversation follows the agent's history, so history changes and a cancel take effect on an eca too.
++
++# eca: switch when it does not match
++
++← [eca](readme.md)
++
++history (`rm`, `set`, `summarize`, append), "ctl cancel", "llm", and "Carry on from the instance": see aos-spec/agent. The compact extension: see aos-spec/agent/compact. "Switch when it does not match" and "Paste everything" in wca: see aos-spec/agent/wca/main-session. The CLI adapter, "Same conversation", "Blocked while the screen is open", and "Three things left alone": see main. A new conversation every round: see the branch [restart.md](restart.md). The claude extension's compacting: see aos-spec/agent/eca/claude/compact. Below, X is the endpoint of an eca.
++
++## Switch when it does not match
++
++On a resumed conversation the adapter passes only this round's messages; the CLI remembers the rest. So that "takes effect from its next model call" and "as if this round never happened" hold for what the CLI remembers, the adapter keeps a record of the history the conversation was given, as wca does.
++
++- Record it under `X/eca/` in the instance, once before passing the messages and once after the answer (it is carried on from the instance). The format is up to the implementation.
++- On each round, compare the request's history with the record. If the given history is still the front of the history, it matches: pass only what is new, as before.
++- If it does not match, start a new conversation, paste everything once (see "Paste everything"), write one English line to `X/log` saying what did not match and which conversation replaced which, and continue the new one from then on, the screen included.
++- With no record of the current conversation (an agent from before this rule, or a person switched the conversation in the screen), it matches: the current history counts as given.
++- An eca set to a new conversation every round has nothing to compare.
++
++### What does not match
++
++A new conversation costs the CLI everything it knows beyond the agent's history (its tool results, the files it read). So switch only when the agent's history really changed behind the CLI:
++
++- The given history is no longer the front of the history: history `rm`, `set`, `summarize` (the compact extension's summary included), or an assistant message appended by hand.
++- "ctl cancel" dropped a round, or one message of it, that had already reached the CLI.
++
++The compact extension's call for a summary is compared too, on the history it summarizes: if that no longer matches, the summary is asked for in a new conversation with the history pasted, and that is the switch.
++
++These do not switch:
++
++- A failed call (an error, the llm time limit) whose round runs again with the same messages: the same conversation goes on, and the CLI may see them twice. A call the CLI took no turn on (it failed to start) gave it nothing.
++- User messages appended by hand that the CLI never got: they go with this round, before its own messages (into the open screen: as one message before them).
++- What a person does in the screen, the CLI compacting itself, a person switching the conversation in the screen (see "Three things left alone" in main): the record is about the agent's history, not about what the CLI holds.
++- A changed tool list, or changed flags of the llm. Whether a changed system switches depends on the CLI and is up to the implementation.
++- The claude extension's compact item: the CLI compacted the same conversation; the record becomes the history with the summary.
++
++## Paste everything
++
++The new conversation gets the whole history once, before this round's own messages: each entry with its role, its from, and its text, images as their marks. system and tools go as for any start. Layout and an upper bound (cutting the oldest entries first, with a line saying so) are up to the implementation.
++
++## While the screen is open
++
++No new conversation can start in the screen: the CLI there is on its own. A mismatch found while the screen is open is owed: the round goes into the screen as usual, and the switch happens at the first start off screen after it is closed. Opening the screen while a switch is owed opens the conversation as it is.
+diff -ruN -x __pycache__ proto9/spec/agent/eca/readme.md ../work/proto9/spec/agent/eca/readme.md
+--- a/proto9/spec/agent/eca/readme.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec/agent/eca/readme.md	2026-12-18 15:41:07.891453869 +0800
+@@ -6,7 +6,7 @@
+ 
+ eca (external coding agent) is an agent with a screen: a CLI (for example Claude Code) running in a terminal that stays open and that a person can attach to. Its llm is a CLI adapter that passes each model call to this CLI to complete. eca's domain name is `eca`; it accepts requests only at X (words starting with `eca`).
+ 
+-Every agent rule applies to eca without any change in meaning; this spec adds only eca's own rules. Main covers the CLI adapter and screen (open, close, watch, peek). The branches cover as-eca, the llm time limit, the usage record, a new conversation every round, event files written by hooks, and the command eca-usage. eca's own extensions eca-a2a and claude are subdomains.
++Every agent rule applies to eca without any change in meaning; this spec adds only eca's own rules. Main covers the CLI adapter and screen (open, close, watch, peek). The branches cover as-eca, switching the conversation when it no longer matches the history, the llm time limit, the usage record, a new conversation every round, event files written by hooks, and the command eca-usage. eca's own extensions eca-a2a and claude are subdomains.
+ 
+ Read this to connect a CLI as an agent, or to open the screen to watch it work or take over.
+ 
+diff -ruN -x __pycache__ proto9/spec/agent/eca/timeout.md ../work/proto9/spec/agent/eca/timeout.md
+--- a/proto9/spec/agent/eca/timeout.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec/agent/eca/timeout.md	2026-12-18 15:44:27.734208121 +0800
+@@ -12,5 +12,5 @@
+ 
+ - Whether it is an eca follows "Which agent is an eca" in the branch [as-eca.md](as-eca.md) (its own declaration, not whether the llm is a CLI adapter).
+ - To change the limit, follow "llm timeout" in aos-spec/agent (`X agent llm timeout`, `S/agent/llm-timeout`); an explicit setting takes priority.
+-- On timeout, follow "When the limit is hit" in aos-spec/agent: kill the CLI's entire process group, count it as a failed llm call, and write the log line. When sending again, prepend the reminder line (see "Reminder when sent again" in aos-spec/agent). The CLI may already have done part of the work in its conversation; the reminder tells it to check first.
++- On timeout, follow "When the limit is hit" in aos-spec/agent: kill the CLI's entire process group, count it as a failed llm call, and write the log line. When sending again, prepend the reminder line (see "Reminder when sent again" in aos-spec/agent). The CLI may already have done part of the work in its conversation; the reminder tells it to check first. A round put into the open screen also stops its turn there: see aos-spec/agent/eca/eca-a2a/interrupt.
+ - The compact call that writes a summary uses this limit too, per "Others asking the model use the same limit" in aos-spec/agent.
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/claude/compact.md ../work/proto9/spec-zh/agent/eca/claude/compact.md
+--- a/proto9/spec-zh/agent/eca/claude/compact.md	2026-12-18 14:56:07.140547690 +0800
++++ b/proto9/spec-zh/agent/eca/claude/compact.md	2026-12-18 15:44:55.398337523 +0800
+@@ -25,7 +25,7 @@
+ 
+ 拿掉了 `compact`：`X agent compact` 照 aos規範/agent/compact：問一次 llm 寫摘要，換掉 agent 這邊 history 的前一段。
+ 
+-CLI 那邊的對話不會因此變短：寫摘要那一次也進了那段對話。
++CLI 那邊的對話不會因此變短：寫摘要那一次也進了那段對話。agent 的 history 跟那段對話拿到的對不上了，所以下一輪開一段新對話，貼上縮短後的 history（見 aos規範/agent/eca/match 的「對不上就換」）。
+ 
+ ## compact 項目
+ 
+@@ -34,6 +34,7 @@
+ - 先照「compact 先停」停住，同時只做一次。
+ - 叫 CLI 壓，指示原樣交給它。
+ - 壓成了，把 agent 這邊 history 裡要換掉的那一段（照「換掉哪一段」，還沒答到的話不換；最後不另留 K 則）換成一則，樣子照「換成摘要」，文字是 CLI 這次寫的摘要。拿不到摘要就寫一句，說這之前的已經由 CLI 壓過。
++- 那段對話拿到了什麼的紀錄，改成縮短後的 history，下一輪不換（見 aos規範/agent/eca/match）。壓之前 history 就已經對不上時，CLI 那邊沒有能壓的：開一段新對話、貼上 history，改叫它寫摘要。
+ - 照「compact 接著做」接著做，發 `compacted`，`"replaced"`、`"kept"` 照 agent 這邊的 history 算。CLI 那邊照樣發 `eca_compacted`。
+ - `-k`：留多少由 CLI 自己定，不能指定。給了 `-k`，返回碼 2，stdout 用英文說明，什麼都不做。
+ - 那一次 CLI 有回用量的，照 aos規範/agent/eca 的用量的紀錄記，`kind` 是 `compact`。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/claude/hook.md ../work/proto9/spec-zh/agent/eca/claude/hook.md
+--- a/proto9/spec-zh/agent/eca/claude/hook.md	2026-12-18 15:30:25.762637104 +0800
++++ b/proto9/spec-zh/agent/eca/claude/hook.md	2026-12-18 15:44:27.734208121 +0800
+@@ -36,7 +36,7 @@
+ | 事件 | 什麼時候 | 事件 JSON 多帶 |
+ |---|---|---|
+ | `eca_session` | CLI 開始一段對話：剛起來、接回一段、清掉重來、壓完 | `"session"`：那一段的識別；`"source"`：`startup`、`resume`、`clear`、`compact` 之一 |
+-| `eca_stop` | CLI 答完一輪；出錯結束的也算 | `"hook"`：它來自 CLI 的哪個 hook 事件，`Stop` 或 `StopFailure`；出錯結束時 `"error": true` |
++| `eca_stop` | CLI 答完一輪；出錯結束的、被停下的也算 | `"hook"`：它來自 CLI 的哪個 hook 事件，`Stop`、`StopFailure` 或 `Interrupt`（那一輪被一個 Escape 停下）；出錯結束時 `"error": true` |
+ | `eca_compacted` | CLI 壓完一次對話 | `"trigger"`：`manual` 或 `auto` |
+ 
+ - 都只通知（見 aos規範/agent 的「emit 發的只通知」），名字不保留。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/claude/session.md ../work/proto9/spec-zh/agent/eca/claude/session.md
+--- a/proto9/spec-zh/agent/eca/claude/session.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/claude/session.md	2026-12-18 15:44:55.398337523 +0800
+@@ -20,7 +20,7 @@
+ - 這一輪交給 CLI 的話前面加一段前情：說明前一段對話接不上，後面附 agent 這邊 history 的最後幾則。附多少是實作。
+ - 發 `eca_session`，`"source"` 是 `startup`，多帶 `"lost"`：原來那一段的識別。
+ 
+-agent 的 history 一直在本體，就是接不上時拿來補的。
++agent 的 history 一直在本體，就是接不上時拿來補的。history 跟那段對話對不上時，新的那段改貼上整份 history，不加前情（見 aos規範/agent/eca/match）；兩樣不會一起加。
+ 
+ 開畫面時記下的那一段已經不在：用新的識別另起一段開畫面，記下新的識別、寫 log、發事件。前情等下一次畫面外那一輪才加，只加一次。
+ 
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/eca-a2a/events.md ../work/proto9/spec-zh/agent/eca/eca-a2a/events.md
+--- a/proto9/spec-zh/agent/eca/eca-a2a/events.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/eca-a2a/events.md	2026-12-18 15:44:27.734208121 +0800
+@@ -8,13 +8,14 @@
+ 
+ ## a2a 的事件檔
+ 
+-`X/eca/a2a/events.jsonl` 只有三種行，有人讀才寫（見 eca 的「hook 只寫有人讀的」）：
++`X/eca/a2a/events.jsonl` 只有四種行，有人讀才寫（見 eca 的「hook 只寫有人讀的」）：
+ 
+ | 行 | 什麼時候寫 | 誰讀 |
+ |---|---|---|
+ | `start` | CLI 每開始一段對話（剛起來、`/clear`、compact 之後） | CLI 轉接找收件口 |
+ | `prompt` | CLI 收進一則，而且那一則是 CLI 轉接投的 | 等收據的那一輪 |
+ | `stop` | CLI 答完一輪，而且有一輪 CLI 轉接在等 | 等答案的那一輪 |
++| `interrupt` | CLI 那一輪被停下（一個 Escape：不會有結束），而且有一輪 CLI 轉接在等 | 等答案的那一輪：它不帶回答就結束（見支線 [interrupt.md](interrupt.md)） |
+ 
+ - CLI 轉接把話投進收件口之前放 `X/eca/a2a/waiting`，等完拿掉。它在，才算有一輪在等。
+ - CLI 有沒有在跑一輪，不從這個檔看，看 `X/eca/busy`。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/eca-a2a/interrupt.md ../work/proto9/spec-zh/agent/eca/eca-a2a/interrupt.md
+--- a/proto9/spec-zh/agent/eca/eca-a2a/interrupt.md	1970-01-01 08:00:00.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/eca-a2a/interrupt.md	2026-12-18 16:01:37.686262533 +0800
+@@ -0,0 +1,23 @@
++這份是擴充 eca-a2a 的支線「停下那一輪」：投話進畫面的那一輪被取消或逾時，或有人在畫面裡停掉時，CLI 那一輪怎麼辦。
++
++# eca-a2a：停下那一輪
++
++← [eca-a2a](readme.md)
++
++「ctl cancel」「到了上限」與沒問成見 aos規範/agent；畫面、CLI 轉接見 aos規範/agent/eca。投進畫面、「投到了」「拿回答」見主線。事件檔見支線 [events.md](events.md)。`eca_stop` 見 aos規範/agent/eca/claude/hook。下面的 X 是一隻帶 eca-a2a 的 eca 的根基。
++
++## 被取消的一輪停下它那一輪
++
++把話投進畫面的那一輪被取消（`X agent ctl cancel`）或到了上限，agent 停下收進那些話的 CLI 那一輪，免得 CLI 繼續做 agent 已經不要的事：
++
++- 只在 CLI 收進了那些話（看到收據）、之後沒有一輪結束也沒有別則的收據、而且 CLI 正在跑一輪時才做：送 CLI 一個停下的鍵（Claude Code：一個 Escape）。不送兩個（第二個可能清掉人打的字或開別的選單），也不結束 CLI。
++- 那些話還排在別的一輪（人的）後面時，什麼都不送：送了停的是那一輪。CLI 之後還可能答它們；agent 的 log 寫一行英文說明。
++- 不管哪種，這一輪都不再等。
++
++## 有人停下那一輪
++
++收進某個在等的一輪的話的那一輪，在畫面裡被停下（有人按 Escape），那一輪馬上結束、算沒問成，理由用英文說那一輪還沒做完就被停下；不等到上限。停下前 CLI 做了的照樣算做了。
++
++這一輪的話已經答完、被停下的是後面（人的）一輪時，這一輪留著它的回答。被停下的那一輪，只有是收進這一輪的話的那一輪（CLI 給那一輪的 id）才算這一輪的；這一輪的話排在人的一輪後面、那一輪被停下時不算，即使它們就在那之前開始。
++
++這樣停下的一輪沒有自己的結束：CLI 的停下看成 `interrupt` 行（見支線 [events.md](events.md)）。忙碌標記在那時拿掉、發 `eca_stop`，只在那個標記是那一輪的時候：CLI 裡排著的話可能就在那之前開了下一輪、標了記號。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/eca-a2a/readme.md ../work/proto9/spec-zh/agent/eca/eca-a2a/readme.md
+--- a/proto9/spec-zh/agent/eca/eca-a2a/readme.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/eca-a2a/readme.md	2026-12-18 15:44:34.190462069 +0800
+@@ -19,7 +19,8 @@
+ | 組 | 名字 | 是什麼 |
+ |---|---|---|
+ | 主線 | [main.md](main.md) | 當擴充（誰能帶、帶上與拿掉、東西在哪、停與再起）、投進畫面、回答、投不進去、開關 |
+-| 支線 | [events.md](events.md) | 事件檔：`X/eca/a2a/events.jsonl` 的三種行與上限 |
++| 支線 | [events.md](events.md) | 事件檔：`X/eca/a2a/events.jsonl` 的四種行與上限 |
++| 支線 | [interrupt.md](interrupt.md) | 停下那一輪：投進畫面的一輪被取消或逾時時送一個 Escape；人按的 Escape 結束在等的那一輪 |
+ | 實作 | [impl.md](impl.md) | 規範不要求：哪些 CLI 有收件口、投給 Claude Code 的話怎麼包、「投到了」的 T 預設多久、開關怎麼關 |
+ 
+-會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca/eca-a2a` 的 `ecaa2a.py`、`eca-a2a-hook`。
++會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca/eca-a2a` 的 `ecaa2a.py`、`ecaa2arun.py`、`ecaa2aesc.py`、`eca-a2a-hook`。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/impl.md ../work/proto9/spec-zh/agent/eca/impl.md
+--- a/proto9/spec-zh/agent/eca/impl.md	2026-12-18 15:30:25.762637104 +0800
++++ b/proto9/spec-zh/agent/eca/impl.md	2026-12-18 15:44:55.410292403 +0800
+@@ -91,3 +91,11 @@
+ - 預設暫存夾：`~/aos/scratch/`、`/tmp/`、`$TMPDIR/`；預設 repo：`~/repo/` 底下。`~` 是 `$HOME`，沒有就用 hook 的 `transcript_path` 裡的家目錄。
+ - hook 自己的上限 1.8 秒；stdin 過 8 MiB 放行。壞掉的那行 verdict 是 `error`。
+ - deny 印成 Claude Code 的 JSON（`permissionDecision: deny` 加給模型的一句），退 0。
++
++## 拿到了什麼的紀錄
++
++eca-llm 記在 `X/eca/given.json`（`ecamatch.py`）；哪些 CLI 記，是那裡的一張表（現在只有 Claude Code）。history 每一則記成一個指紋：角色、去掉逾時提醒的文字（見 aos規範/agent 的「再送時的提醒」）、誰說的、圖、工具呼叫、工具結果的 id。貼上的超過 200000 字元就從最舊的切掉，加一行說明。
++
++## 停下的鍵
++
++由 agent 送（eca-llm 被連整組殺掉，送不了），在被取消或逾時的那一次結束後，用 `tmux send-keys` 送到畫面自己的 server（`ecaa2aesc.py`）。Claude Code 對那個 Escape 跑的是 `Interrupt` hook，不是 `Stop`。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/index.md ../work/proto9/spec-zh/agent/eca/index.md
+--- a/proto9/spec-zh/agent/eca/index.md	2026-12-18 15:30:08.003376576 +0800
++++ b/proto9/spec-zh/agent/eca/index.md	2026-12-18 15:41:07.891453869 +0800
+@@ -9,6 +9,7 @@
+ | 主線 | [main.md](main.md) | CLI 轉接、收圖、同一個對話、畫面開著時擋掉、不管的三樣、`AOS_AGENT_SELF` |
+ | 主線 | [main-screen.md](main-screen.md) | 畫面：`open`（`-a`、`--wait`）、`close`、`watch`、`peek` |
+ | 支線 | [as-eca.md](as-eca.md) | as-eca：哪一隻是 eca、東西在哪、被停時、eca 這一級的擴充 |
++| 支線 | [match.md](match.md) | 對不上就換一段：記下這段對話被給過什麼、哪些算對不上、整段貼、畫面開著時欠著 |
+ | 支線 | [timeout.md](timeout.md) | llm 的上限：CLI 轉接有自己比較長的預設 |
+ | 支線 | [ledger.md](ledger.md) | 用量的紀錄：`X/eca/usage.jsonl` |
+ | 支線 | [restart.md](restart.md) | 每一輪一段新對話 |
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/main.md ../work/proto9/spec-zh/agent/eca/main.md
+--- a/proto9/spec-zh/agent/eca/main.md	2026-12-18 15:30:08.003376576 +0800
++++ b/proto9/spec-zh/agent/eca/main.md	2026-12-18 15:41:07.891453869 +0800
+@@ -26,7 +26,7 @@
+ 
+ 畫面裡跑的就是這支 CLI，跟 llm 那條路是同一個對話。畫面關著時，話照樣要答（say、ask 照 agent）。
+ 
+-- 怎麼接同一個對話、轉接怎麼對上 history，是實作。
++- 怎麼接同一個對話是實作。agent 的 history 跟這段被給過的對不上時，轉接另起一段：見支線 [match.md](match.md)。
+ - 還沒有對話時就 open：畫面上那段算不算同一個對話是實作；從 llm 那條路的第一輪起，才保證是同一個對話。
+ 
+ ### 畫面開著時擋掉
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/match.md ../work/proto9/spec-zh/agent/eca/match.md
+--- a/proto9/spec-zh/agent/eca/match.md	1970-01-01 08:00:00.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/match.md	2026-12-18 15:59:31.111684147 +0800
+@@ -0,0 +1,42 @@
++這份是 eca 規範的支線「對不上就換一段」：CLI 那段對話跟著 agent 的 history 走，所以改 history、cancel 在 eca 上一樣生效。
++
++# eca：對不上就換一段
++
++← [eca](readme.md)
++
++history（`rm`、`set`、`summarize`、append）、「ctl cancel」「llm」「從實例接著做」見 aos規範/agent；compact 擴充見 aos規範/agent/compact；wca 的「對不上就換一段」「整段貼」見 aos規範/agent/wca/main-session；CLI 轉接、「同一個對話」「畫面開著時擋掉」「不管的三樣」見主線；每一輪一段新對話見支線 [restart.md](restart.md)；claude 擴充的壓縮見 aos規範/agent/eca/claude/compact。以下 X 是一隻 eca 的端點。
++
++## 對不上就換一段
++
++接著原本那段對話時，轉接只交這一輪的話，其餘 CLI 自己記得。為了讓「從下一次問模型起生效」與「當這一輪沒發生過」對 CLI 記得的東西也成立，轉接跟 wca 一樣，記下這段對話被給過的 history。
++
++- 記在實例的 `X/eca/` 底下，交話之前記一次、答完再記一次（從實例接著做時接著用）；格式是實作。
++- 每一輪把請求的 history 跟紀錄比：給過的那些還原樣排在 history 最前面，就算對得上，照舊只交新的。
++- 對不上就開一段新對話，整段貼一次（見「整段貼」），在 `X/log` 寫一行英文說哪裡對不上、哪段換掉了哪段，之後（畫面也一樣）接新的那段。
++- 目前這段沒有紀錄（這條規則之前就在跑的 agent，或有人在畫面裡換了對話）：算對得上，現在的 history 就當作給過了。
++- 設成每一輪一段新對話的 eca 沒什麼好比。
++
++### 哪些算對不上
++
++開新對話，CLI 在 agent history 之外知道的東西（工具的結果、讀過的檔）全都沒了。所以只在 agent 的 history 真的在 CLI 背後變了才換：
++
++- 給過的 history 不再排在最前面：history `rm`、`set`、`summarize`（compact 擴充寫的摘要也是），或手動接上一筆 assistant。
++- 「ctl cancel」丟掉的一輪（或其中一句）已經交到 CLI 手上。
++
++compact 擴充要摘要的那一次也比，比它要摘要的那段 history：對不上時，在一段新對話裡貼上 history 再要摘要，那就是換。
++
++這些不換：
++
++- 問模型失敗（出錯、llm 時限到）而那一輪用同樣的話再跑：接著同一段，CLI 可能看到兩次。CLI 沒跑起那一輪的（起不來）不算給過。
++- 手動接上、CLI 沒拿到過的 user 訊息：跟著這一輪送，排在這一輪自己的話前面（投進開著的畫面時：在它們前面另成一則）。
++- 人在畫面上做的事、CLI 自己壓縮、人在畫面裡換對話（見主線「不管的三樣」）：紀錄管的是 agent 的 history，不是 CLI 手上有什麼。
++- 工具清單變了、llm 的旗標變了。system 變了換不換，看 CLI，是實作。
++- claude 擴充的 compact 項：CLI 壓的是同一段，紀錄改成帶著摘要的 history。
++
++## 整段貼
++
++新的那段在這一輪自己的話之前，一次拿到整份 history：每一筆的角色、from、文字，圖用它的標記。system 與工具照一般起動的方式給。版面與上限（超過從最舊的剪、留一行說剪了）是實作。
++
++## 畫面開著時
++
++畫面裡起不了新對話：那裡的 CLI 在它自己那段上。畫面開著時發現對不上，記成欠著：這一輪照常接進畫面，等畫面關了、第一次在畫面外起 CLI 時再換。欠著的時候開畫面，開的是原本那段。
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/readme.md ../work/proto9/spec-zh/agent/eca/readme.md
+--- a/proto9/spec-zh/agent/eca/readme.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/readme.md	2026-12-18 15:41:07.891453869 +0800
+@@ -6,7 +6,7 @@
+ 
+ eca（external coding agent）是一隻有畫面的 agent：畫面是一個一直開著、人可以接上去的終端機，裡面跑著 CLI（例如 Claude Code）。它的 llm 是一支 CLI 轉接，把每一次問模型交給這支 CLI 做完。eca 的領域名是 `eca`，只在 X 收請求（字以 `eca` 開頭）。
+ 
+-agent 規範每一條在 eca 上照舊，不換讀法；這份只加 eca 自己的。主線是 CLI 轉接與畫面（open、close、watch、peek）；支線有 as-eca、llm 的上限、用量的紀錄、每一輪一段新對話、hook 寫的事件檔、指令 eca-usage。eca 自己的擴充 eca-a2a、claude 是子領域。
++agent 規範每一條在 eca 上照舊，不換讀法；這份只加 eca 自己的。主線是 CLI 轉接與畫面（open、close、watch、peek）；支線有 as-eca、對不上就換一段、llm 的上限、用量的紀錄、每一輪一段新對話、hook 寫的事件檔、指令 eca-usage。eca 自己的擴充 eca-a2a、claude 是子領域。
+ 
+ 要把 CLI 接成 agent、要開畫面看它做事或接手的人要讀。
+ 
+diff -ruN -x __pycache__ proto9/spec-zh/agent/eca/timeout.md ../work/proto9/spec-zh/agent/eca/timeout.md
+--- a/proto9/spec-zh/agent/eca/timeout.md	2026-12-18 15:35:45.000000000 +0800
++++ b/proto9/spec-zh/agent/eca/timeout.md	2026-12-18 15:44:27.734208121 +0800
+@@ -12,5 +12,5 @@
+ 
+ - 是不是 eca 照支線 [as-eca.md](as-eca.md) 的「哪一隻是 eca」（照它自己的宣告，不看 llm 是不是 CLI 轉接）。
+ - 要改照 aos規範/agent 的「llm timeout」（`X agent llm timeout`、`S/agent/llm-timeout`），設了的優先。
+-- 逾時照 aos規範/agent 的「到了上限」：連 CLI 整組殺掉、算沒問成、寫 log；再送時前面加那行提醒（見 aos規範/agent 的「再送時的提醒」）。CLI 那邊的對話裡可能已經做了一半，提醒就是叫它先查。
++- 逾時照 aos規範/agent 的「到了上限」：連 CLI 整組殺掉、算沒問成、寫 log；再送時前面加那行提醒（見 aos規範/agent 的「再送時的提醒」）。CLI 那邊的對話裡可能已經做了一半，提醒就是叫它先查。投進開著的畫面的一輪，也停下它在畫面裡的那一輪：見 aos規範/agent/eca/eca-a2a/interrupt。
+ - compact 寫摘要那一次也用這個上限，同 aos規範/agent 的「別人問模型也用這個上限」。

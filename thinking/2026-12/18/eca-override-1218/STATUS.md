@@ -1,0 +1,95 @@
+Progress note of the eca-override-1218 build (commander: a fable subagent of the window `alt`), written 12-18 ~16:10 before the company machine is shut down; a new commander resumes from here.
+
+# The task
+
+The user's principle (12-18): 「子類的實現會覆蓋掉父類」 — a request is an interface; an eca on a given CLI makes it take effect its own way. He chose items 1, 2+5, 3+4+7, 6 and then narrowed 3+4+7: 「等等，只要管claude code就好，別管其他的」「啊，agy可以管一下」「codex, pi先別動。那個以後有空再說」. So: Claude Code and agy only; codex and pi untouched (no compact, no usage mapping, no real runs).
+
+Rules every worker got: `RULES.md` here. Briefs: `BRIEF-B.md`, `BRIEF-C.md`, `BRIEF-D.md`. Facts measured on the real CLIs: `real-facts/facts.md` (Claude Code 2.1.352, agy 1.6.0), docs-only pass `research-c/facts.md`.
+
+# State per stage
+
+| Stage | Item | State | Commit material |
+|---|---|---|---|
+| A | 1: claude extension on by default on Claude Code ecas + review fixes of 92821ca4f | DONE, independently reviewed (PASS after one fix round) | `~/aos/scratch/eca-ov-A.msg/.files` (37 files) |
+| D | 6: guard off screen + spec page | DONE, independently reviewed (one should-fix and one spec nit, both fixed by the commander, suite rerun 275 PASS) | `~/aos/scratch/eca-ov-D.msg/.files` (19 files) |
+| C | 4 (agy): system text on resume; cwd for a Windows agy under WSL | DONE, independently reviewed (one low-severity fix applied by the commander, reviewer's reproduction rerun) | `~/aos/scratch/eca-ov-C.msg/.files` (1 file) |
+| B | 2+5: history and cancel aligned with the CLI | NOT finished: work in progress in a private copy, reviewed FIX-NEEDED | none; see "Stage B" below |
+| — | agy compact, agy history/cancel alignment | not started (needs stage B's mechanism: one more row in `ecamatch.CLIS`) | — |
+| — | codex / pi (compact, usage) | dropped by the user | — |
+
+# Where the uncommitted edits are
+
+The working tree of `~/repo/aos` (checked at 15:50 on HEAD 25acec573 and again at 16:05 on HEAD 237165f02; no commit since the build started touched any of these paths) holds exactly stages A ∪ D ∪ C: 50 paths, 5 of them new files (`git status --short` showed these 50 and nothing else). The lists are `stage/A.files` (37), `stage/D.files` (19), `stage/C.files` (1). Nothing of stage B is in the repo tree. Any other modified file that shows up in `git status` belongs to another line.
+
+Stages A and D share seven files (eca-llm, agenteca.py, ecaclaudellm.py, ecaa2a.py, spec as-eca.md en+zh, handbook eca.md), so each stage has a frozen snapshot: `stage/<X>/` (the files as they are at the end of that stage), `stage/<X>.diff`. To commit them one by one:
+
+```
+~/aos/scratch/eca-override-1218/apply-stage A   # copies stage/A/ over the repo tree (shared files go back to their A state)
+wf/tools/hand-in eca-ov-A
+~/aos/scratch/eca-override-1218/apply-stage D
+wf/tools/hand-in eca-ov-D
+~/aos/scratch/eca-override-1218/apply-stage C
+wf/tools/hand-in eca-ov-C
+```
+
+Checked on a scratch clone (`clone/`, at 25acec573): the three hand-ins in this order say CHECKED with no warning, spec `--same-as` ok both ways, and the result equals the working tree for all our files. If A, D and C are committed as ONE commit instead, the working tree as it is now is already right (file list = the three lists together).
+
+Until they are committed: `apply-stage C` after `apply-stage D` after `apply-stage A` restores the tree if something overwrote it.
+
+# Stage A (done)
+
+Design and decisions: in `~/aos/scratch/eca-ov-A.msg` and the final report. Tests: `a/run-all.sh` (fake CLIs, 236 PASS), `a/t6-real.sh` (real Claude Code, haiku, 17 PASS), reviewer's scripts in `a-review/`.
+One known nit left open: `aos blueprint build` stops (exit 1) when a non-Claude eca holds an old claude-level register (X/eca/claude/meta.json) with changes; not reachable on the live tree today (only translator has that register, with no changes).
+
+# Stage D (done)
+
+`proto9/lib/agent/eca/guard/ecaguardstart.py` + spec `agent/eca/guard.md`. Tests: `d/run-all.sh` (stage A's suite + `d/t9-guard.sh`, 275 PASS; last run `d/run-all.commander.out` after the review fix). Reviewer's scripts in `d-review/`. Review nits left as they are: `--settings` as the value of another flag is taken as an own --settings (fails safe); with claude carried, mode log and an own --settings, X/log gets two warning lines per start; `eca open` refused by the guard may already have written lost/recap/session notes (CL.screen_session runs before the refusal).
+
+# Stage C (agy)
+
+Only `proto9/lib/agent/eca/ecaagy.py`: the system text (`_meta.antigravity.systemPrompt.append`) goes with every `session/resume` too; `agy_cwd()` translates the cwd with `wslpath -w` for a Windows agy under WSL. Tests: `c/t_direct.sh`, `c/t_ecallm.sh` (fake agy), `c/t_real_nomodel.sh`, `c/t_real_e2e.sh` (real agy 1.6.0, 2 model calls: "Hi! ZEBRA" → "Hi! OCELOT"); reviewer's cases in `c-review/`, rerun on the fixed file in `c-fix/` (t_direct 12, t_ecallm 5, t_mine 26 PASS, 0 FAIL; t_badcwd no exception).
+
+Open (not verified, each needs one real agy call or more):
+- an empty system after the first round: nothing is sent, so agy keeps the last text it was given (does `append: ""` clear it? if yes: `if system or sid:` where the `_meta` is built);
+- whether sending the same `_meta` on every resume resets agy's prompt cache (at most ~800 cached tokens a round);
+- the real agy with the translated UNC cwd AND the aos MCP server (the real run stubbed `mcp_servers` to `[]`); whether agy's own tools work in a `\\wsl.localhost\...` workspace.
+
+Not started for agy: compact (agy's own "/compact" compacts but returns no summary text — `real-facts/facts.md` Part 2; the plan in `BRIEF-C.md` is the generic compact + a new session seeded with the summary) and history/cancel alignment (stage B's `ecamatch.CLIS` gets an agy row; agy can take the system text on resume, so `'system': True`).
+
+# Stage B (not finished)
+
+Nothing of stage B is in the repo tree. It lives in worker b's private copy and as patches:
+
+- `b/base2/` = `git archive 25acec573` + stage A + stage D + stage C (stage C before the commander's two-line fix in `ecaagy.py`; the patch does not touch that file).
+- `stage/B-wip2.patch` (+ `stage/B-wip2.files`, 36 paths; notes `stage/B-wip2-NOTES.md`): the state the second review read. Apply: on a tree equal to base2 (= the repo once A, D, C are committed), `patch -p1 < stage/B-wip2.patch` from the repo root. Checked: applied to a copy of base2 it equals `b/work/`.
+- **`stage/B-wip3.patch`** (+ `stage/B-wip3.files`, 37 paths; notes `stage/B-wip3-NOTES.md` = `b/WIP-NOTES.md`): the LAST state (16:04), with the fixes for both reviews. Same base, same way to apply. Checked by the commander: applied to a copy of base2 (`stage/B-check/`) it equals `b/work/`; spec `--same-as` ok both ways there; no code file over 300 lines, no doc over 8 KB. Start from this one.
+- The brief: `BRIEF-B.md`. The worker's notes (design, done / not done, decisions, open review findings by number): `b/WIP-NOTES.md`.
+- Reviews: `stage/B-wip1-REVIEW.md` (first patch: FIX-NEEDED, findings 1–14), `stage/B-wip2-REVIEW.md` (second patch: FIX-NEEDED; the rebase onto stage D is intact; findings 3, 4, 6, 7 closed, 1 and 2 closed-but; new findings A–D). The third patch (fixes for 5, 8, A, 14) has NOT been reviewed by anyone but its author.
+
+What it builds: `proto9/lib/agent/eca/ecamatch.py` (record `X/eca/given.json` of what the CLI conversation was given, as fingerprints; mismatch → new conversation with the whole history pasted, capped at 200,000 characters; owed while the screen is open; Claude Code only, one table `CLIS`), `eca-a2a/ecaa2aesc.py` + `agentscreen.py` (one Escape into the pane on `ctl cancel` / time limit, only while our turn runs), the `Interrupt` hook handled in `eca-a2a-hook`, spec pages `eca/match.md`, `eca-a2a/interrupt.md` (en+zh).
+
+Tests so far (fake CLIs unless said): the worker's suite `b/run-all.sh` 91 PASS / 0 FAIL on the final code (`b/run-all.out`), a copy of stage D's suite against the work copy 277 PASS / 0 FAIL (`b/dcopy/run-all.out`), real Claude Code haiku off screen 4 PASS on the SECOND patch, not rerun on the third (`b/r1-haiku.out`: three plain rounds keep the session id; after `history rm` the word is gone, the session id changed, the log line is there).
+
+Left to do before it can be handed in:
+1. Open review findings (numbers of `stage/B-wip1-REVIEW.md`): fixed with a test each, by the worker's account: 1, 2, 3, 4, 5, 6, 7, 8, 14 and A of the second review. Still open: B (nit: a switch round killed between writing the record and the session id forgets the mismatch), C (decision: after an Escape in the screen the round's words are sent again), D (nit), 9 (part decision: `eca_stop` on Interrupt), nits 10–13.
+2. Not run on the real CLI: the screen + Escape path end to end (the real facts are in `real-facts/facts.md` Part 1 §c); the off-screen real pass on the third patch. Confirmed by the commander from the raw real log `real-facts/logs/t6/hooks.jsonl` (Claude Code 2.1.352): `UserPromptSubmit`, `PreToolUse` and `Interrupt` of one turn carry the same `prompt_id`, and in the race (a queued message's `UserPromptSubmit` 1 ms before the `Interrupt`) the `Interrupt` carries the interrupted turn's id, not the new turn's — what the busy-mark fix and the fix of A rely on.
+3. Tests not written: agent stop + start end to end, a picture round end to end, `--fresh` end to end, a multi-sentence screen round cancelled by Escape (the remaining queued envelopes start a new turn after the Escape — not addressed).
+4. A full re-read of the patch, an independent review of the final state, then the commit message (`eca-ov-B.msg/.files`).
+
+Decisions in it that are the user's (not asked yet): the switch is owed while the screen is open (alternatives: type /clear into the pane, refuse the round, switch at `eca open`); a failed / timed-out call re-sent identically is no mismatch; hand-appended user entries go along with the round instead of switching; a person's Esc on our turn counts as a failed call (its words go again with the next round) vs dropped like `ctl cancel`; a person's /clear in the screen drops an owed switch; `eca_stop` emitted on `Interrupt` (mail held for the agent then goes into the pane right after a person's Esc); the 200,000-character cap; names `given.json`, `match.md`, `interrupt.md`, the `interrupt` event line, the handbook section "history follows".
+
+# Things outside the scratch that this build wrote
+
+- `~/.claude/.claude.json` (193 KB, 12-18 15:00): created by Claude Code when a test script set `CLAUDE_CONFIG_DIR=~/.claude` explicitly (a mistake; the rule now says leave it unset). It is not the user's real config (that is `~/.claude.json`). Deleting it is the user's call.
+- `~/.claude/projects/-home-guanyu-aos-scratch-eca-override-1218-*` (four folders: a-cwd-real, b-rcwd, real-facts-cwd, real-facts-logs-t5-w): transcripts of the tiny real haiku runs. A trust entry for the real-facts cwd in `~/.claude.json`.
+- agy's own session records for the test sessions under `C:\Users\WG-Guanyu\.gemini\antigravity-cli\`.
+- Gemini weekly quota: 11% → 8% by the facts pass, then 2 more calls (stage C).
+
+# Processes
+
+At the end (16:06, checked by the commander): no scratch root, tmux server or fake CLI of this build is running; the live tree's kernels, agents, timerprocs and p9ft are as at the start. Scratch roots were under `a/`, `a-review/`, `b/`, `c/`, `d/`, `d-review/`, `b-review/`, `c-review/`, `real-facts/`; each can be removed when nobody needs the scripts (keep `stage/`, `b/`, the briefs, `real-facts/facts.md`).
+
+## astra #251（12-18 16:20，A/D/C 的必改，下週修）
+1. compact/agentcompact.py:81、eca/eca-llm:99、agenttools.py:76：有歷史、已存 Claude 對話的預設 eca 被 `agent ext rm llm-self`（或 compact 的 before_llm 拿掉）時，仍走 CLI 壓、keep=0，env 沒 AOS_AGENT_SELF，adapter 當新對話只送摘要要求，回非空就把全部歷史換成沒看過歷史的答案。eca/eca-llm:141 同樣讓 guard=block（含自帶 --settings）照跑沒護欄。建議：--cli-compact 沒 root 直接失敗；要 guard 的 eca 缺 llm-self 先拒啟。
+2. eca/agenteca.py:74、184、195：帶 eca-a2a、原 llm 是自帶 --settings 的 claude，長輪中 `eca open --wait`，等待時 `agent llm set` 換成無 --settings 並設 guard block；醒來 flags 舊、eca_a2a 讀新，加第二份 --settings，跳過 G.unattached 拒啟。建議：claim 後同一次取 kind、flags、a2a、cl，有 --settings 的拒啟先於所有副作用。
+（astra 其餘續審，回信會再來。）

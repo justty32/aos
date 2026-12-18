@@ -11,3 +11,4 @@
 | [call-abi-1218](call-abi-1218/README.md) | 統一的呼叫介面與宣告格式：以 exec、req 為底，物件身上放一份宣告 `.decl`（檔或夾，登記＝放一個檔），鍵沿用 `.cost` 的寫法，欄位全部可省、最小就是 help 的一列；十二題 12-18 都裁了（第 6 題 `aos call` 兩邊都答就報錯，其餘照建議），同一天在線 call-abi 做完：規範、`aos decl`（含 `--check`）、本體自己寫 `.decl/`、掛載的連結、工具 `aos_decl`／`aos_call` 都交了，沒 push、沒重裝；施工紀錄在 11 |
 | [llm-carry-1218](llm-carry-1218/README.md) | 照 llm-proxy-shape-1218 施工的紀錄：agent 帶得上 llm kernel（X ext add llm）、流水線的按鈕與通知、一行架好的 llm-setup、規範兩棵樹（as-llm、queue、impl 改成夾）都進 repo，暫存樹用假模型驗、另一隻獨立審過；活樹沒動，等換版、他在座；通知要不要每次新對話等他說 |
 | [idle-agent-1218](idle-agent-1218/README.md) | 閒著的 agent 怎麼變便宜（起因：問撐不撐得住一千隻）：kernel 替它守行程與入口、像 socket activation 有事才起；每隔一段時間醒來看一次（proto8 的樣子）；他說兩個都記下來，沒裁、沒派 |
+| [eca-override-1218](eca-override-1218/README.md) | eca 預設覆寫接手夾：B 段 patch、筆記、審查與待裁決定，給家機週末接手 |
