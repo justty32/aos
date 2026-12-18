@@ -30,7 +30,8 @@ Spec: `iface/agent/eca/main.md#/Three things left alone`
 
 ## compact
 
-With claude's `compact` item, `agent compact` asks the CLI to compact, and fails while the screen is open. Without it, compact works as for any agent.
+On Claude Code, `agent compact` asks the CLI to compact by default (claude's `compact` item, carried with or without claude), and fails while the screen is open. Taken off, compact works as for any agent.
+Spec: `iface/agent/eca/claude/compact.md#/compact is on by default`
 Spec: `iface/agent/eca/claude/compact.md#/The compact item`
 
 ## files
@@ -84,7 +85,9 @@ Spec: `iface/agent/eca/main-screen.md#/peek`
   `aos req X eca ext ls`
 - Take on claude, from the next CLI start:
   `aos req X eca ext add claude`
-- Let Claude Code do the compacting:
+- Compact with a summary call, as any agent, instead of Claude Code's own /compact:
+  `aos req X eca claude ext rm compact`
+- Let Claude Code do the compacting again (the default):
   `aos req X eca claude ext add compact`
 
 Spec: `iface/agent/eca/as-eca.md#/Which eca extensions it carries`

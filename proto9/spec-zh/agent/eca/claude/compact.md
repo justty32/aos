@@ -1,10 +1,10 @@
-這份是擴充 claude 的支線「壓縮」：CLI 自己會壓它的對話，`compact` 項目把 `X agent compact` 改成叫 CLI 壓，與畫面開著時、失敗、自動壓、壓完要補的；細項在檔尾。
+這份是擴充 claude 的支線「壓縮」：CLI 自己會壓它的對話，`compact` 項目把 `X agent compact` 改成叫 CLI 壓、這個項目預設帶著，與畫面開著時、失敗、自動壓、壓完要補的；細項在檔尾。
 
 # claude：壓縮
 
 ← [claude](readme.md)
 
-history、system、llm 的上限見 aos規範/agent；`X agent compact`、「compact 先停」「換掉哪一段」「換成摘要」「compact 接著做」「compact 失敗」「compact 的兩個事件」「不做自動壓」見 aos規範/agent/compact。CLI 轉接、畫面、「同一個對話」「不管的三樣」「每一輪一段新對話的不壓」、用量的紀錄見 aos規範/agent/eca；「斜線開頭的句子不投」見 aos規範/agent/eca/eca-a2a。起 CLI、「做不到時要說」、claude 這一級的項目見主線；`eca_compacted` 見支線 [hook.md](hook.md)。下面的 X 是一隻帶了 claude 的 eca 的根基。
+history、system、llm 的上限見 aos規範/agent；`X agent compact`、「compact 先停」「換掉哪一段」「換成摘要」「compact 接著做」「compact 失敗」「compact 的兩個事件」「不做自動壓」見 aos規範/agent/compact。CLI 轉接、畫面、「同一個對話」「不管的三樣」「每一輪一段新對話的不壓」、用量的紀錄見 aos規範/agent/eca；「斜線開頭的句子不投」見 aos規範/agent/eca/eca-a2a。起 CLI、「做不到時要說」、claude 這一級的項目見主線；`eca_compacted` 見支線 [hook.md](hook.md)。下面的 X 是一隻跑 Claude Code 的 eca 的根基（見主線「誰能帶 claude」），帶不帶 claude 都算。
 
 ## CLI 自己會壓
 
@@ -12,9 +12,18 @@ Claude Code 的對話快滿時自己壓，人也能在畫面上叫它壓。多�
 
 照 aos規範/agent/eca 的「不管的三樣」，agent 的 history 不跟著改。壓完發 `eca_compacted`。
 
+## compact 預設帶著
+
+`X agent compact` 對每一隻 agent 都是同一件事；跑 Claude Code 的 eca 上，用 CLI 自己的壓，取代 aos規範/agent/compact 那一次問模型寫摘要。
+
+- 跑 Claude Code 的 eca，不管帶不帶 claude，都帶著 `compact`，除非拿掉過。什麼都沒登記就是帶著。
+- `X eca claude ext rm compact` 拿掉，並登記在本體裡 claude 這一級的清單（見 aos規範/base/ext 的「清單是登記」）。`X eca claude ext add compact` 再帶上。兩個都從下一次 `X agent compact` 起算。
+- 沒帶 claude 時，claude 這一級只收 `compact`：`X eca claude ext ls`、`X eca claude ext add compact`、`X eca claude ext rm compact`。帶上、拿掉別的項目，返回碼 1，用英文說要先帶 claude。claude 別的東西都不交給 CLI：只有壓的那一次起 CLI，拿到壓要用的。
+- llm 那一行自己帶了設定檔的（見主線「不動使用者自己的設定」）：看不到 CLI 壓了沒，`compact` 不算數，`X agent compact` 照 aos規範/agent/compact。
+
 ## 沒帶 compact 項目時
 
-`X agent compact` 照 aos規範/agent/compact：問一次 llm 寫摘要，換掉 agent 這邊 history 的前一段。
+拿掉了 `compact`：`X agent compact` 照 aos規範/agent/compact：問一次 llm 寫摘要，換掉 agent 這邊 history 的前一段。
 
 CLI 那邊的對話不會因此變短：寫摘要那一次也進了那段對話。
 
@@ -43,7 +52,7 @@ CLI 回錯、到了 llm 的上限、這個版本不收這個指令：照「compa
 
 ## 自動壓交給 CLI
 
-帶了 `compact` 的，什麼時候壓由 CLI 自己看。出廠那支自動壓的 hook（見「不做自動壓」）遇到帶了 claude 這一級 `compact` 項的 agent 不叫 compact。
+帶了 `compact` 的，什麼時候壓由 CLI 自己看。出廠那支自動壓的 hook（見「不做自動壓」）遇到帶了 claude 這一級 `compact` 項的 eca 不叫 compact。
 
 ## 壓完要補的
 

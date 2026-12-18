@@ -22,7 +22,7 @@ eca 把 CLI 當模型用，agent 的規則照舊。Claude Code 自己也會記�
 | 支線 | [memory.md](memory.md) | 記憶：專案的指示不管、system 接在後面、預設關掉自動記憶、`memory` 項目 |
 | 支線 | [skills.md](skills.md) | skill：工具照舊經 aos-mcp、skill 由原始碼帶、做成工具還是 skill、怎麼叫 |
 | 支線 | [hook.md](hook.md) | hook：CLI 自己的工具用 CLI 的 hook 擋、沒有人能批准的那一步、CLI 的三件事轉成 aos 事件 |
-| 支線 | [compact.md](compact.md) | 壓縮：CLI 自己會壓、`compact` 項目、畫面開著時、失敗、自動壓、壓完要補的；細項在檔尾 |
+| 支線 | [compact.md](compact.md) | 壓縮：CLI 自己會壓、`compact` 項目（預設帶著）、畫面開著時、失敗、自動壓、壓完要補的；細項在檔尾 |
 | 支線 | [session.md](session.md) | 對話：內容在 CLI 那邊、接不上時換一段、人在畫面上換了對話；細項在檔尾 |
 | 支線 | [keep.md](keep.md) | 留在 aos 的：信、收件口、subagent 與 agent team、goal、定時 |
 | 實作 | [impl.md](impl.md) | 規範不要求：標準的轉接替每一條用了 Claude Code 的哪些旗標、設定、env 與 hook 事件 |

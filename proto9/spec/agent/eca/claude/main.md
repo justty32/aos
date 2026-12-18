@@ -14,7 +14,9 @@ Starting the CLI: each time the CLI adapter runs the CLI, either to answer a rou
 
 An eca can carry claude at the eca level (`X eca ext`); there is no other precondition. Carrying it declares that its CLI is Claude Code; nobody checks this. If it is not, the features in this spec may not work, and the agent bears that risk (as in eca's "Which agent is an eca").
 
-An eca without claude follows eca, not these rules, even if its CLI is Claude Code.
+An eca on Claude Code: an eca whose llm is the CLI adapter run with Claude Code. Nobody checks that the program really is Claude Code.
+
+An eca without claude follows eca, not these rules, even if its CLI is Claude Code. The one exception is compacting: an eca on Claude Code carries the `compact` item whether or not it carries claude (see "compact is on by default" in compact.md).
 
 ### Adding and removing claude
 
@@ -24,7 +26,7 @@ An eca without claude follows eca, not these rules, even if its CLI is Claude Co
 
 ### Items at the claude level
 
-The claude level uses ext per aos-spec/base/ext: `X eca claude ext ls`, `X eca claude ext add <name>`, `X eca claude ext rm <name>`. The claude-level meta (by default `S/eca/claude/meta.json`) lists what it carries from the start; only listed items are carried.
+The claude level uses ext per aos-spec/base/ext: `X eca claude ext ls`, `X eca claude ext add <name>`, `X eca claude ext rm <name>`. The claude-level meta (by default `S/eca/claude/meta.json`) lists what it carries from the start; only listed items are carried, except `compact`, which an eca on Claude Code carries unless it was taken off (see "compact is on by default" in compact.md).
 
 There are two items: `memory` (see the branch [memory.md](memory.md)) and `compact` (see the branch [compact.md](compact.md)). Adding or removing one takes effect at the next CLI start.
 
@@ -83,7 +85,7 @@ Agents communicate, send letters, and start other agents through aos as usual: s
 | How-to instructions | Skills, from the source | skills.md |
 | Blocking and watching the CLI's own tools | The CLI's hooks, from the source | hook.md |
 | The agent's events and hooks | aos's; three CLI events also become aos events | hook.md |
-| Compacting | Without `compact`: per aos-spec/agent/compact. With it: the CLI compacts | compact.md |
+| Compacting | By default the CLI compacts (`compact`, on unless taken off). Taken off: per aos-spec/agent/compact | compact.md |
 | Same conversation, starting again | aos records which conversation; its content is on the CLI's side | session.md |
 | Taking messages while the screen is open | eca-a2a; the inbox is the CLI's session messaging | keep.md |
 | Letters between agents | aos letters | keep.md |

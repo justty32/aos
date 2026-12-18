@@ -1,14 +1,17 @@
 # ecaclaude.py: the claude extension of an eca (aos-spec/agent/eca/claude): its level's list, the settings of each CLI start.
 # An eca carries claude when its eca-level register (X/eca/meta.json) lists it; the claude level has its own list
 # (X eca claude ext ls|add|rm; items memory, compact), registered in X/eca/claude/meta.json, read from
-# S/eca/claude/meta.json on its first start ("Items at the claude level" in main). Each start of the CLI (a round off
-# screen: eca-llm with ecaclaudellm.py; the screen: ecaa2a.write_settings) gets one settings file of this agent written
-# from S and X ("aos declares, the CLI does"): auto memory off, or on in X/eca/claude/memory/ with the memory item
-# (memory.md); the inbox refused off screen and in a screen without eca-a2a ("The inbox is only for eca-a2a" in keep.md);
+# S/eca/claude/meta.json on its first start ("Items at the claude level" in main). compact is on by default on an eca on
+# Claude Code (its llm is eca-llm claude), carrying claude or not: off only once taken off ("ext-deleted" in that
+# register; compact.md "compact is on by default"); on one not carrying claude the claude level takes compact alone.
+# Each start of the CLI (a round off screen: eca-llm with ecaclaudellm.py; the screen: ecaa2a.write_settings) gets one
+# settings file of this agent written from S and X ("aos declares, the CLI does"): auto memory off, or on in
+# X/eca/claude/memory/ with the memory item (memory.md); the inbox refused off screen and in a screen without eca-a2a ("The inbox is only for eca-a2a" in keep.md);
 # teammates in-process (keep.md details); S/eca/claude/hooks.json merged after eca's own hooks (hook.md; unreadable:
 # Blocked, the CLI is not started); the skills of S/eca/claude/skills/ as the plugin X/eca/claude/plugin/ (skills.md);
 # and ecaclaudehook.py on SessionStart, Stop, StopFailure, PostCompact (the three events, hook.md). Nothing of the user's
-# own settings is written ("The user's own settings are left alone").
+# own settings is written ("The user's own settings are left alone"). Not carrying claude, compact's start gets a
+# settings file with the PostCompact hook alone (compact_settings).
 import json
 import os
 import shlex
@@ -24,6 +27,7 @@ HOOK = aospath.prog('ecaclaudehook.py')
 AOS = aospath.prog('aos')
 NAME = 'claude'
 KNOWN = ('memory', 'compact')      # "Items at the claude level" in main
+COMPACT = 'compact'                # on unless taken off (compact.md "compact is on by default")
 LEVEL = 'eca claude'
 HOOK_EVENTS = ('SessionStart', 'Stop', 'StopFailure', 'PostCompact')    # hook.md details: the three events
 PLUGIN = 'plugin'                  # X/eca/claude/plugin/: the skills handed over (skills.md details: --plugin-dir's shape)
@@ -110,34 +114,94 @@ def source_of(root):
     return _src[root]
 
 
+def register(root):
+    """X/eca/claude/meta.json, read only (no folder made) -> the doc or None (not there, or written wrong)."""
+    return D.read_meta(os.path.join(root, 'eca', NAME, 'meta.json'))[0] if root else None
+
+
+def compact_off(doc):
+    """compact.md "compact is on by default": off only when the register has it taken off ("ext-deleted"; an "ext" that
+    lists it, a hand edit, counts as on)."""
+    if not isinstance(doc, dict) or COMPACT not in D.names_of(doc.get('ext-deleted')):
+        return False
+    return not (isinstance(doc.get('ext'), list) and COMPACT in D.names_of(doc['ext']))
+
+
+def compact_on(root):
+    return bool(root) and not compact_off(register(root))
+
+
+def cli_compacts(root, cli, flags):
+    """compact.md: X agent compact is the CLI's own /compact -> bool. An eca on Claude Code (its llm eca-llm claude:
+    cli, flags as ecalib.split_llm gives them), carrying claude or not, whose compact is not taken off, and whose llm line
+    has no --settings of its own (the PostCompact hook that brings the summary back could not be attached)."""
+    return bool(root) and cli == 'claude' and not own_settings(flags) and compact_on(root)
+
+
 def level(root, S=None):
     """The claude level's list -> (names, register doc or None when it cannot be written, its path, warnings). The register
-    X/eca/claude/meta.json when it has one; else (its first start) S/eca/claude/meta.json's, registered now."""
+    X/eca/claude/meta.json when it has one; else (its first start) S/eca/claude/meta.json's, registered now (less what
+    was taken off before claude was carried). compact is listed unless taken off."""
     p = path(root, 'meta.json')
     doc, bad = D.read_meta(p)
-    if doc is not None and any(k in doc for k in D.KEYS):
+    if doc is not None and any(k in doc for k in ('ext', 'ext-original', 'ext-added')):
         names, ws = D.carried(doc), []
     else:
         S = S or source_of(root)
         names, ws = D.read_ext(os.path.join(S, 'eca', NAME), NAME) if S else ([], [])
-        if not bad:          # not there, or another writer's keys only: registered now (only once S was found)
-            doc = dict(doc or {}, **D.first_doc([n for n in names if n in KNOWN]))
+        if not bad:          # not there, or another writer's keys only (or compact taken off alone): registered now
+            gone = D.names_of((doc or {}).get('ext-deleted'))
+            doc = dict(doc or {}, **D.first_doc([n for n in names if n in KNOWN and n not in gone]))
             if S:
                 D.write_meta(p, doc)
-    return [n for n in names if n in KNOWN], (None if bad else doc), p, bad + ws + D.unknown(KNOWN, NAME, names)
+    out = [n for n in names if n in KNOWN]
+    if COMPACT not in out and not compact_off(doc):
+        out.append(COMPACT)
+    return out, (None if bad else doc), p, bad + ws + D.unknown(KNOWN, NAME, names)
 
 
 def items(root, S=None):
     return level(root, S)[0] if root else []
 
 
-def ext_call(root, S, argv, out):
+def set_compact(root, on):
+    """Not carrying claude: compact taken on or off by hand in the register, "ext-deleted" (and "ext" when it has one)
+    only, so carrying claude later still takes S's list ("compact is on by default" in compact.md). -> '' or why not."""
+    p = os.path.join(root, 'eca', NAME, 'meta.json')
+    doc, bad = D.read_meta(p)
+    if bad:
+        return bad[0]
+    doc = doc or {}
+    gone = [n for n in D.names_of(doc.get('ext-deleted')) if n != COMPACT] + ([] if on else [COMPACT])
+    doc['ext-deleted'] = gone
+    if isinstance(doc.get('ext'), list):
+        doc['ext'] = [n for n in D.names_of(doc['ext']) if n != COMPACT] + ([COMPACT] if on else [])
+    try:
+        D.write_meta(p, doc)
+    except OSError as e:
+        return f'{p}: cannot write it ({e.strerror or e})'
+    return ''
+
+
+def ext_call(root, S, argv, out, cli=None):
     """X eca claude ext ls | add <name> | rm <name> ("Items at the claude level" in main): counts from the next start of
-    the CLI, so taking one on or off is only registering it. Not carried: exit 2, nothing done."""
+    the CLI, so taking one on or off is only registering it. Not carried: on an eca on Claude Code (cli: ecalib.split_llm
+    of its llm) compact alone (compact.md "compact is on by default"); else exit 2, nothing done."""
     if not carried(root):
-        out.write('error: eca claude: this eca does not carry claude ("X eca ext ls" has no claude; "X eca ext add claude" '
-                  'takes it on); nothing done\n')
-        return 2
+        if not root or not cli or cli[0] != 'claude':
+            out.write('error: eca claude: this eca does not carry claude ("X eca ext ls" has no claude; "X eca ext add '
+                      'claude" takes it on); nothing done\n')
+            return 2
+        if argv[:1] in (['add'], ['rm']) and argv[1:2] != [COMPACT] and len(argv) == 2:
+            out.write(f'error: eca claude ext {argv[0]}: this eca does not carry claude, so only compact can be taken on '
+                      f'or off here ({argv[1]} needs claude: "X eca ext add claude" takes it on, with all claude hands '
+                      'to the CLI); nothing done\n')
+            return 1
+        names = [COMPACT] if compact_on(root) else []
+        lst = D.ExtList(LEVEL, (COMPACT,), lambda: names)
+        lst.on_add[COMPACT] = lambda: set_compact(root, True)
+        lst.on_rm[COMPACT] = lambda: set_compact(root, False)
+        return lst.call(argv, out)
     names, doc, p, ws = level(root, S)
     for w in ws:
         warn(root, 'eca claude', w)
@@ -215,6 +279,13 @@ def merge(root, doc, a2a, offscreen, who):
     elif plug:
         doc['env'] = dict(doc.get('env') or {}, **{PLUGIN_ENV: plug})
     return doc
+
+
+def compact_settings(root):
+    """compact.md "compact is on by default": an eca not carrying claude, for the start that runs /compact: only the
+    PostCompact hook (it brings the summary back and fires eca_compacted); nothing else of claude's."""
+    cmd = shlex.quote(HOOK) + ' ' + shlex.quote(root)
+    return {'hooks': {'PostCompact': [{'hooks': [{'type': 'command', 'command': cmd}]}]}}
 
 
 def screen_merge(root, doc, a2a):

@@ -3,8 +3,9 @@
 # resume, --system-prompt-snapshot off once system differs from what the conversation recorded ("system is appended" in claude/impl.md),
 # CLAUDE_CODE_DISABLE_CRON=1 (keep.md "Timing still uses aos timer"). A conversation that cannot be continued (session.md):
 # a new one, a log line, a recap of the last history entries, eca_session with "lost" (told by the hook, LOST); one never
-# saved keeps its id, no recap. The compact item (compact.md): the CLI's own /compact on the same conversation, the
-# summary from its PostCompact hook (COMPACTED, kept only while WAIT is there).
+# saved keeps its id, no recap. The compact item (compact.md; on by default on an eca on Claude Code, carrying claude or
+# not): the CLI's own /compact on the same conversation, the summary from its PostCompact hook (COMPACTED, kept only
+# while WAIT is there); not carrying claude, that start's settings file has the PostCompact hook alone.
 import hashlib
 
 import ecalib as E
@@ -21,8 +22,8 @@ NOT_FOUND = 'No conversation found'
 RECAP_N, RECAP_CHARS = 6, 500     # session.md: how many entries and how long each is the implementation's
 GONE = ('the CLI has no saved conversation under that id (its transcript expired or was deleted, or the config folder '
         'changed)')
-SCREEN_COMPACT = ('compact: the eca screen is open and this eca carries the compact item: ask for it in the screen '
-                  '(/compact), or close the screen (X eca close) and call again')
+SCREEN_COMPACT = ('compact: the eca screen is open and Claude Code compacts this eca\'s conversation itself (the compact '
+                  'item): ask for it in the screen (/compact), or close the screen (X eca close) and call again')
 
 
 def log(root, msg):
@@ -48,14 +49,23 @@ def snapshot(root, sid, system, new):
     return [] if rec['sha'] == sha(system) else ['--system-prompt-snapshot', 'off']
 
 
-def is_compact(root, req):
-    """compact.md "The compact item": a call without "round" (compact's call for the summary) on an eca carrying it."""
-    return bool(root) and 'round' not in req and C.carried(root) and 'compact' in C.items(root)
+def is_compact(root, req, flags):
+    """compact.md "The compact item": a call without "round" (compact's call for the summary) on an eca on Claude Code
+    whose compact is on (C.cli_compacts; flags: the CLI's, without eca-llm's own)."""
+    return 'round' not in req and C.cli_compacts(root, 'claude', flags)
 
 
-def start(root, flags, sid, keep, system, compact=False):
-    """A round off screen (main "Starting the CLI") -> (more argv, more env). Raises C.Blocked (hooks.json unreadable)."""
+def start(root, flags, sid, keep, system, compact=False, full=True):
+    """A round off screen (main "Starting the CLI") -> (more argv, more env). Raises C.Blocked (hooks.json unreadable).
+    full False: an eca not carrying claude, the start for its compact: the PostCompact hook alone, nothing else."""
     more = []
+    if not full:
+        p = C.path(root, SETTINGS)
+        C.write_json(p, C.compact_settings(root))
+        C.drop(C.path(root, COMPACTED))
+        with open(C.path(root, WAIT), 'w'):
+            pass
+        return ['--settings', p], {}
     if C.own_settings(flags):      # main "The user's own settings are left alone": theirs, not ours
         C.warn(root, 'eca-llm', "the llm line has its own --settings: claude's settings (memory, hooks, skills, inbox) "
                                 'were not handed over')

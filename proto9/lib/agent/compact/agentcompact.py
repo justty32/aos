@@ -1,6 +1,7 @@
 # agentcompact.py: compact on a running agent (aos-spec/agent/compact): "agent compact [-k K] [instructions]"; a mixin.
 # Pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh or an agent on a direct llm
-# (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0, nothing to compact. An eca carrying claude's compact item: the CLI compacts its own (no -k).
+# (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0, nothing to compact. An eca on Claude Code (llm
+# eca-llm claude), carrying claude or not, whose compact item is not taken off: the CLI compacts its own (no -k).
 import copy, json, os, threading, time
 
 import aoslib as L
@@ -61,11 +62,11 @@ class CompactMixin:
             self.save()
 
     def cli_compacts(self):
-        """An eca on Claude Code carrying claude's compact item (eca-llm then hands the call to the CLI's /compact)."""
+        """An eca on Claude Code whose compact item is on, by default ("compact is on by default" in
+        aos-spec/agent/eca/claude/compact): eca-llm then hands the call to the CLI's /compact."""
         import ecaclaude as C
         cli = self.eca_cli()
-        return bool(self.proc) and cli is not None and cli[0] == 'claude' and C.carried(self.proc) \
-            and 'compact' in C.items(self.proc, self.src)
+        return cli is not None and C.cli_compacts(self.proc, *cli)
 
     def cli_compact_check(self, keep):
         """aos-spec/agent/eca/claude/compact, before anything is done -> (exit code, why) or (0, ''): -k refused (2); the
@@ -73,8 +74,9 @@ class CompactMixin:
         import ecalib as E
         from ecaclaudellm import SCREEN_COMPACT
         if keep is not None:
-            return 2, ('agent compact -k: this eca carries claude\'s compact item, so Claude Code compacts its own '
-                       'conversation and decides how much to keep; call it without -k (nothing done)')
+            return 2, ('agent compact -k: Claude Code compacts this eca\'s own conversation (claude\'s compact item, on by '
+                       'default) and decides how much to keep; call it without -k, or take the item off first (X eca '
+                       'claude ext rm compact) (nothing done)')
         if self.screen_up():
             return 1, SCREEN_COMPACT
         sid = E.read_session(self.proc, 'claude')

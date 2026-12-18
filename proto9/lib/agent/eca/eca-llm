@@ -18,8 +18,9 @@
 # "result", as one line {"at", "sec", "kind": round|compact, "cli"} in X/eca/usage.jsonl (over 1 MiB: moved to
 # usage.jsonl.1 first; a write that fails is one warning line in X's log when it keeps one (never made here), the
 # round goes on; nothing kept by the eca-a2a path, which has no usage). An eca carrying claude (aos-spec/agent/eca/claude,
-# ecaclaude.py, ecaclaudellm.py): each run gets its settings file, a lost conversation is replaced with a recap, and with
-# the compact item compact's call is the CLI's own /compact. Exit 0 answered; 1 the CLI failed (the reason
+# ecaclaude.py, ecaclaudellm.py): each run gets its settings file, a lost conversation is replaced with a recap. With
+# the compact item (on by default on claude, carrying claude or not: ecaclaude.cli_compacts) compact's call is the CLI's
+# own /compact. Exit 0 answered; 1 the CLI failed (the reason
 # in English on stdout); 2 a bad call.
 import json
 import os
@@ -148,7 +149,7 @@ def main(argv):
     root = os.environ.get(E.SELF_ENV, '')
     root = root if root.startswith('/') and os.path.isdir(root) else ''
     cl = cli == 'claude' and C.carried(root)      # the claude extension (aos-spec/agent/eca/claude; ecaclaude*.py)
-    comp = cl and CL.is_compact(root, req)        # its compact item: the CLI's own /compact (compact.md)
+    comp = cli == 'claude' and CL.is_compact(root, req, flags)     # the compact item: the CLI's own /compact (compact.md)
     if comp and E.screen_open(root):              # compact.md "No compacting for them while the screen is open"
         return fail(1, CL.SCREEN_COMPACT)
     if root and E.screen_open(root):
@@ -192,9 +193,9 @@ def main(argv):
         if not on_stdin:
             cmd = cmd + ['--', text]
         env = E.cli_env()        # not the names of a Claude Code session we may run under (ecalib.FOREIGN_ENV)
-        if cl:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start)
-            try:
-                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp)
+        if cl or comp:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start);
+            try:           # not carrying claude: compact's PostCompact hook alone
+                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp, cl)
             except C.Blocked as e:      # hook.md: hooks.json unreadable, the CLI is not started (a failed llm call)
                 return fail(1, str(e))
             cmd[1:1] = more

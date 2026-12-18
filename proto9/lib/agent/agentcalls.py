@@ -84,8 +84,10 @@ class CallsMixin:
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
         if head == 'eca' and rest[:1] == ['claude'] and self.ext_here('eca'):      # X eca claude ext (aos-spec/agent/eca/claude)
-            import ecaclaude      # not carried: its own "does not carry claude", 2
-            if rest[1:2] == ['ext'] or not ecaclaude.carried(self.proc):
+            import ecaclaude      # not carried: compact alone on Claude Code, else its own "does not carry claude", 2
+            if rest[1:2] == ['ext']:
+                return ecaclaude.ext_call(self.proc, self.src, rest[2:], out, self.eca_cli())
+            if not ecaclaude.carried(self.proc):
                 return ecaclaude.ext_call(self.proc, self.src, rest[2:], out)
         if head == 'eca':          # the screen, for an agent that declared eca (agenteca.py; non-zero when it did not)
             return self.h_eca(rest, stdin, out)
@@ -205,6 +207,7 @@ class CallsMixin:
                 with self.cv:
                     self.llm = words
                 self.llm_unwarn()       # agent/source.md: fixed with llm set, the start's warning goes
+                self.decl_sync()        # X eca claude is listed on Claude Code whether or not it carries claude (agenthelp)
                 return 0
             raise L.UsageError('usage: agent llm [set <path> [args...] | timeout [<seconds> | default]]')
         if sub == 'tools':

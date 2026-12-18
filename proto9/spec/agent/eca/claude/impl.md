@@ -43,6 +43,9 @@ Map Claude Code hooks as follows: `SessionStart` to `eca_session`, `Stop` and `S
 
 - Start the CLI once off screen in the same conversation and pass `/compact <instructions>`.
 - Get the summary from its `PostCompact` hook.
+- An eca on Claude Code: its llm line is `eca-llm claude`.
+- Taken off: `"compact"` is in `"ext-deleted"` of `X/eca/claude/meta.json`. An `"ext"` there that lists it counts as on.
+- On an eca not carrying claude, the settings file of the start that compacts holds only the `PostCompact` hook. Its rounds get no settings file.
 
 ## The conversation's content is on the CLI's side
 

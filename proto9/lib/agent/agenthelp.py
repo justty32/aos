@@ -139,7 +139,8 @@ WORDS = {
                ('peek status|usage', 'the answer at once, not queued'),
                ('ext ls | add <name> | rm <name>', 'what the eca level carries'),
                ('claude', 'what Claude Code as this eca is handed: claude ext ls | add <name> | rm <name>')],
-    ('eca', 'claude'): [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact)')],
+    ('eca', 'claude'): [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
+                                                             'by default on Claude Code, the only one without claude')],
     ('wca',): [('session [-j]', 'the web chat and the session this agent talks in'),
                ('new', 'from the next model call on, a new session'),
                ('ext ls | add <name> | rm <name>', 'what the wca level carries')]}
@@ -164,11 +165,16 @@ class HelpMixin:
         with self.cv:
             return name in self.extl.get('eca', ())
 
+    def claude_level(self):
+        """X eca claude is there: it carries claude, or its llm is eca-llm claude (compact alone: "compact is on by
+        default" in aos-spec/agent/eca/claude/compact)."""
+        return self.eca_has('claude') or (self.eca_cli() or ('',))[0] == 'claude'
+
     def level_here(self, lv):
         """A level that is there now: eca, wca only while declared, goal and timer only while carried (else the call goes
         on to its own explanation)."""
         if lv == ('eca', 'claude'):
-            return self.ext_here('eca') and self.eca_has('claude')
+            return self.ext_here('eca') and self.claude_level()
         if lv[:1] in (('eca',), ('wca',)):
             return self.ext_here(lv[0])
         if lv == ('agent', 'goal'):
@@ -188,7 +194,7 @@ class HelpMixin:
         if lv == () and w == 'llm':
             return self.llm_on()
         if lv == ('eca',) and w == 'claude':
-            return self.eca_has('claude')
+            return self.claude_level()
         if lv == ('agent',) and w in ('goal', 'compact'):
             return self.has_ext(w)
         if lv == ('agent',) and w == 'timer':

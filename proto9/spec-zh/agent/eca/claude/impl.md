@@ -43,6 +43,9 @@
 
 - 叫 CLI 壓的做法：畫面外起一次 CLI、接同一個對話，交 `/compact <指示>`。
 - 摘要從 CLI 的 `PostCompact` hook 拿。
+- 跑 Claude Code 的 eca：llm 那一行是 `eca-llm claude`。
+- 拿掉了：`X/eca/claude/meta.json` 的 `"ext-deleted"` 有 `"compact"`。那裡的 `"ext"` 列了它的，算帶著。
+- 沒帶 claude 的 eca，壓的那一次起 CLI 的設定檔只有 `PostCompact` 這個 hook；一般的一輪不給設定檔。
 
 ## 對話的內容在 CLI 那邊
 

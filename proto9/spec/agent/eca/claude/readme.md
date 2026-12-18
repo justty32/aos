@@ -22,7 +22,7 @@ eca uses the CLI as its model while retaining agent rules. Claude Code also take
 | Branch | [memory.md](memory.md) | Project instructions, appended system, auto memory off by default, `memory` item |
 | Branch | [skills.md](skills.md) | aos-mcp tools, source skills, choosing a tool or skill, calling skills |
 | Branch | [hook.md](hook.md) | CLI tool hooks, approval without a person, three CLI events as aos events |
-| Branch | [compact.md](compact.md) | CLI compacting, `compact` item, screen open, failure, automatic compacting, restoration; details at the end |
+| Branch | [compact.md](compact.md) | CLI compacting, `compact` item (on by default), screen open, failure, automatic compacting, restoration; details at the end |
 | Branch | [session.md](session.md) | CLI-side storage, lost conversations, a person's screen switch; details at the end |
 | Branch | [keep.md](keep.md) | What stays with aos: letters, inbox, subagents and teams, goal, timing |
 | Implementation | [impl.md](impl.md) | Not required by the spec: standard adapter flags, settings, env, and CLI hooks |
