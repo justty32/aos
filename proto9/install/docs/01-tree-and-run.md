@@ -13,7 +13,7 @@ doc/   handbook/（給 agent 查的手冊，從 handbook/readme.md 讀起）、a
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 ```
 
-`bin/` 裡的名字都以 `aos-` 開頭。**過渡用、活樹換成新名字後就拿掉**：舊名字 `kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me` 也裝在 `bin/`，各是連到新名字的相對連結（活樹的實例裡記著 `$AOS_HOME/bin/kernel`、`bin/eca-llm` 這類絕對路徑）。
+`bin/` 裡的名字是 `aos`，或以 `aos-` 開頭。**過渡用、活樹換成新名字後就拿掉**：舊名字 `kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me` 也裝在 `bin/`，各是連到新名字的相對連結（活樹的實例裡記著 `$AOS_HOME/bin/kernel`、`bin/eca-llm` 這類絕對路徑）。
 
 `src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
 
@@ -27,4 +27,4 @@ aos-mount ~/aos/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-no
 aos-shutdown ~/aos/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
 ```
 
-四支都可以不給路徑：`aos-boot`、`aos-shutdown`、`aos-mount` 的根預設 `~/aos/run/root`，`aos-mount`、`aos-unmount` 的掛載點預設 `~/aos/mnt`（只給根時 `aos-mount` 照舊掛到 `$XDG_RUNTIME_DIR` 底下）；預設的根不在就報錯、不建（要建就把路徑寫出來）。`aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。
+四支都可以不給路徑：`aos-boot`、`aos-shutdown`、`aos-mount` 的根預設 `~/aos/run/root`，`aos-mount`、`aos-unmount` 的掛載點預設 `~/aos/mnt`（只給根時 `aos-mount` 照舊掛到 `$XDG_RUNTIME_DIR` 底下；不給路徑而 `~/aos/mnt` 已經掛著時 `aos-mount` 報錯退 1，要另一種檢視就自己給掛載點，例如 `aos-mount --view agent ~/aos/run/root ~/aos/mnt-agent`）；預設的根不在就報錯、不建（要建就把路徑寫出來）。`aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。

@@ -69,7 +69,7 @@ def default_root():
     if not h.startswith('/'):
         die('no <root> given, and HOME is not an absolute path, so there is no default (~/aos/run/root): '
             'give one (aos-boot <root>)', 2)
-    r = os.path.join(h, 'aos', 'run', 'root')
+    r = os.path.abspath(os.path.join(h, 'aos', 'run', 'root'))   # HOME=/home/x/ or /home//x: one clean path
     if not os.path.lexists(r):
         die(f'no <root> given, and the default {r} does not exist: give one (aos-boot <root>; '
             'a root given that is not there yet is made)', 2)

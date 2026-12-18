@@ -63,14 +63,18 @@ def place(arg):
 
 
 def default_mnt():
-    """No <mount point>: $HOME/aos/mnt, which must be there. Exit 2 otherwise."""
+    """No <mount point>: $HOME/aos/mnt, which must be there (a mount left behind counts). Exit 2 otherwise."""
     h = os.environ.get('HOME', '')
     if not h.startswith('/'):
         die('no <mount point> given, and HOME is not an absolute path, so there is no default (~/aos/mnt): '
             'give one (aos-unmount <mount point>)', 2)
     m = os.path.join(h, 'aos', 'mnt')
-    if not os.path.lexists(m):
+    try:
+        os.lstat(m)
+    except (FileNotFoundError, NotADirectoryError):
         die(f'no <mount point> given, and the default {m} does not exist: give one (aos-unmount <mount point>)', 2)
+    except OSError:
+        pass       # there but not answering (a mount left by a killed p9ft: ENOTCONN): taken away like a given one
     return m
 
 

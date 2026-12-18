@@ -4,7 +4,8 @@
   Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
     cd "$(aos-mount ~/aos/run/root)"
   With neither: $HOME/aos/run/root (which must be there) on $HOME/aos/mnt (made when not there; ~/aos must be there),
-  whatever the --view (one mount point: a second view needs its own, given).
+  whatever the --view. ~/aos/mnt mounted already (any root or view): exit 1, nothing done; unmount it first, or give
+  a mount point (e.g. aos-mount --view agent ~/aos/run/root ~/aos/mnt-agent: a name of your own, none is made up).
   In it each proc is a folder (its child procs in it, flat: root-normal/aaa/bbb), with @state (a copy of its state
   file), .sock (its socket) and @real (the real place: what you write under @real is really written).
   <root>         a kernel root: a folder with kernel/ in it (a real folder, not a link). It need not be running; a
@@ -15,14 +16,14 @@
                  in AOS_IFACE_DEFS or $AOS_HOME/iface/ (agent, eca; a name found twice fails: write its path, proc/kernel).
                  Only the procs fitting it (their meta.json "ext", their folders) are kept, the ones under a proc left
                  out lifted up to its place; the mount point and p9ft use the last name. (No interface can be normal.)
-  Mounted already on that mount point for the same root and view: prints the mount point again, exit 0.
+  Mounted already on a given or $XDG_RUNTIME_DIR mount point for the same root and view: prints it again, exit 0.
   A p9ft-run control socket <mount point>.ctl sits next to the mount point while it is mounted.
   env     HOME: where the two defaults are.
           AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its iface/.
           AOS_IFACE_DEFS (optional): folders (absolute, split by commas) --view looks in before $AOS_HOME/iface/.
           The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
-  exit    0 mounted, or mounted already | 1 not mounted | 2 bad use, no such interface, no <root> given and
-          ~/aos/run/root not there (nothing made or started)
+  exit    0 mounted, or mounted already | 1 not mounted (or ~/aos/mnt busy) | 2 bad use, no such interface, no <root>
+          given and ~/aos/run/root not there (nothing made or started)
   To unmount: aos-unmount <mount point>   (alone: ~/aos/mnt; add --lazy when a shell still sits inside)"""
 import fcntl, os, select, subprocess, sys, time
 
@@ -121,19 +122,28 @@ def view_now(mnt, ctl):
     return flat[0] if flat else ','.join(x.split(' ')[0] for x in lines)
 
 
-def already(mnt, rroot, spec, ctl):
-    """mnt has a p9ft mount on it: the same root and view -> print it, exit 0; else exit 1."""
+def shown(v):      # p9ft view words -> the --view word: agent=agent -> agent; else as they are
+    return v.split('=')[0] if v.count('=') == 1 and v.split('=')[0] == v.split('=')[1] else v
+
+
+def already(mnt, rroot, spec, ctl, dflt=None):
+    """mnt has a p9ft mount on it: the same root and view -> print it, exit 0; else (or dflt: mnt is ~/aos/mnt) exit 1."""
     st, r = mounted(mnt)
     if st == 'stale':
         die(f'{mnt} is a mount left behind by a p9ft that was killed (Transport endpoint is not connected); '
             f'take it away first: aos-unmount {mnt}', 1)
+    if dflt is not None:
+        v = view_now(mnt, ctl)
+        alt = os.path.join(os.path.dirname(mnt), 'mnt-' + dflt.replace('/', '-'))
+        die(f'the default mount point {mnt} is mounted already (root {r or "unknown"}, view '
+            f'{shown(v) if v else "unknown"}); unmount it first (aos-unmount), or give a mount point: '
+            f'aos-mount --view {dflt} {rroot} {alt}', 1)
     if r != rroot:
         die(f'{mnt} is mounted for another root ({r or "unknown"}); unmount it first '
             f'(aos-unmount {mnt}) or give another mount point', 1)
     v = view_now(mnt, ctl)
     if v is not None and v != spec:
-        shown = v.split('=')[0] if v.count('=') == 1 and v.split('=')[0] == v.split('=')[1] else v
-        die(f'{mnt} is mounted with view {shown}; unmount it first: aos-unmount {mnt}', 1)
+        die(f'{mnt} is mounted with view {shown(v)}; unmount it first: aos-unmount {mnt}', 1)
     print(mnt, flush=True)
     note(f'mounted already: {mnt} (root {rroot})')
     sys.exit(0)
@@ -162,8 +172,8 @@ def read_some(fd, buf, wait):
         wait = 0
 
 
-def start(rroot, spec, mnt, made):
-    """Start p9ft in the background; wait until mnt is mounted. Exit 0 / 1."""
+def start(rroot, spec, mnt, made, busy):
+    """Start p9ft in the background; wait until mnt is mounted. Exit 0 / 1. busy(): another aos-mount was first."""
     env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_')}
     try:
         p = subprocess.Popen([sys.executable, P9FT, '--root', rroot, '--view', spec, mnt], cwd='/', env=env,
@@ -190,6 +200,7 @@ def start(rroot, spec, mnt, made):
     m = mounted(mnt)
     if m and m[0] == 'up':
         if p.poll() is not None:      # another aos-mount mounted it first; ours ended: same root, mounted already
+            busy and busy()
             if m[1] == rroot:
                 print(mnt, flush=True)
                 note(f'mounted already: {mnt} (root {rroot})')
@@ -227,7 +238,8 @@ def main(argv):
             rest.append(a)
     if len(rest) > 2 or not all(rest):
         die('usage: aos-mount [--view <view>] [<root> [<mount point>]]   (aos-mount --help)', 2)
-    if not rest:                           # both defaults: from then on as if given
+    dflt = None if rest else view          # both defaults: from then on as if given, but ~/aos/mnt busy is an error
+    if not rest:
         rest = defaults()
     if not os.path.isfile(P9FT):
         die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
@@ -268,7 +280,7 @@ def main(argv):
     lk = os.open(up, os.O_RDONLY | os.O_DIRECTORY)
     fcntl.flock(lk, fcntl.LOCK_EX)
     if mounted(mnt):
-        already(mnt, rroot, spec, ctl)
+        already(mnt, rroot, spec, ctl, dflt)
     if os.path.lexists(mnt):
         if os.path.islink(mnt) or not os.path.isdir(mnt):
             die(f'the mount point {mnt} is not a folder', 2)
@@ -281,7 +293,7 @@ def main(argv):
             made = True
         except OSError as e:
             die(f'cannot make {mnt}: {e.strerror or e}', 1)
-    return start(rroot, spec, mnt, made)
+    return start(rroot, spec, mnt, made, dflt and (lambda: already(mnt, rroot, spec, ctl, dflt)))
 
 
 if __name__ == '__main__':

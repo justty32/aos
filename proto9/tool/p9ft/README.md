@@ -6,7 +6,7 @@ p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（F
 
 只用 Python 標準庫，直接講 `/dev/fuse` 的協定、經 `fusermount3` 掛上；從 repo 直接跑；install 只把 `p9ft` 與模組裝進 `lib/p9ft/` 給 `aos-mount`、`aos-unmount` 用（`p9ft.sh` 不裝）。給人用的，不是 agent 的工具。
 
-給人打的前端是 `aos-mount`（`proto9/tool/p9ft/`，12-15）：`aos-mount <根>` 把 p9ft 丟到背景、等掛上、印出掛載點，`aos-unmount <掛載點>` 卸掉、等 p9ft 收掉；什麼路徑都不給時 `aos-mount` 把 `~/aos/run/root` 掛到 `~/aos/mnt`、`aos-unmount` 卸 `~/aos/mnt`（12-18；只給根時掛載點照舊是 `$XDG_RUNTIME_DIR/aos-mount/<根名>-<檢視>`）；這份是它底下那一層。`log()` 寫不出去（叫它的那頭關了管子）時照樣服務。
+給人打的前端是 `aos-mount`（`proto9/tool/p9ft/`，12-15）：`aos-mount <根>` 把 p9ft 丟到背景、等掛上、印出掛載點，`aos-unmount <掛載點>` 卸掉、等 p9ft 收掉；什麼路徑都不給時 `aos-mount` 把 `~/aos/run/root` 掛到 `~/aos/mnt`、`aos-unmount` 卸 `~/aos/mnt`（12-18；`~/aos/mnt` 已經掛著時不給路徑的 `aos-mount` 報錯退 1，第二種檢視要自己給掛載點，像 `~/aos/mnt-agent`，不自動取名；只給根時掛載點照舊是 `$XDG_RUNTIME_DIR/aos-mount/<根名>-<檢視>`）；這份是它底下那一層。`log()` 寫不出去（叫它的那頭關了管子）時照樣服務。
 
 ## 打法
 
@@ -44,7 +44,7 @@ cd ~/aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號�
 - 每個節點夾裡：子節點、`@state`（真的 `X/state` 的**唯讀副本**，`cat @state` 看 running；停了就沒有）、`.sock`（藏著，連到真的 `X/.sock`）、`@real`（連到真的位置）。
 - 節點夾裡還有三樣**唯讀、`ls` 不列、打名字才找得到**的（`ls -la` 跟以前一模一樣），讓 `aos` 在這裡找得到它在真夾找得到的：
   - `meta.json`：真的 `X/meta.json` 的副本；是普通檔、不超過 64 KB 才有（不給切半的 JSON）。
-  - **面向夾** `N/`：本體清單 `X/meta.json` 的 `"ext"` 列了 N（面向），真的 `X/N` 又是資料夾，就有。裡面只有 `.exec`、`.sock` 兩條連結，連到真的 `X/N/.exec`、`X/N/.sock`，真的有才有。例如 eca 的節點夾裡有 `eca/.exec`、`agent/.sock`。名字只認單純的（不帶 `/`、不以 `.`、`@` 開頭、不叫 `meta.json`），別的不理。
+  - **面向夾** `N/`：本體清單 `X/meta.json` 有 `"ext-original"` 這個鍵（跑著的東西自己的清單才有；原始碼夾的清單沒有，不算），它的 `"ext"` 列了 N（面向），真的 `X/N` 又是資料夾，就有。裡面只有 `.exec`、`.sock` 兩條連結，連到真的 `X/N/.exec`、`X/N/.sock`，真的有才有。例如 eca 的節點夾裡有 `eca/.exec`、`agent/.sock`。名字只認單純的（不帶 `/`、不以 `.`、`@` 開頭、不叫 `meta.json`），別的不理。
   - `.exec`：真的 `X/.exec` 在時連到它；今天的 agent 本體都沒有。
 - **撞名時子節點先**：節點帶著 kernel、底下剛好有一隻 proc 叫 `eca`（或 `agent`）時，這個名字給那隻 proc、沒有面向夾；要面向就打 `@real/eca`（例如 `aos exec @real/eca open`）。
 - **`@real` 是讓你過去真的位置的：`cd @real` 之後就是真的本體，在那裡寫就是真的寫。** 掛載本身是唯讀的（`mkdir`、`touch`、`echo x > @state` 都被拒）。
