@@ -16,13 +16,13 @@
       wf/progress.json 是骨架：categories 每鍵用 {"$ref": "progress/<類>.json"} 指到分類檔（wf/progress/，檔內 _title 是中文類名、open 是條目）。
       upsert 先照骨架的 $ref 找到存這一鍵的分類檔，把那一鍵整條換掉；鍵跨所有分類檔唯一。
       新鍵一定要給 category（骨架 categories 的鍵，例如 doing-eca、user-decide、chores、paused、later、frozen）；少了或不認得就 FAILED，錯誤訊息列出全部類名。
-      舊鍵可省 category；給了且跟原來不同＝搬家（原檔刪、新檔加）。新增一個類要手改骨架與建檔，op 做不到。
+      舊鍵可省 category；給了且跟原來不同＝搬家（原檔刪、新檔加）。新增一個類：把新的分類檔（wf/progress/<類>.json，{_title, open}）與只多一筆 {"$ref": "progress/<類>.json"} 的骨架用 --files 整檔交（窄口，見 commit_queue_gate）；op 做不到。
       key 小寫英數與 -；title、status、what 必填，status 是 open｜等使用者｜暫停｜凍結；flow、next、see、since 可省（since 省了就沿用舊的，新條用今天）
       what、next 也可以寫成 {"$ref": "x.md"}：大段內文放 md，路徑照 $ref 慣例從「分類檔所在夾」（wf/progress/）算；只查形狀，不查檔在不在
       what、next 也可以寫成字串陣列（大段用陣列，一句一個元素）：非空陣列，每個元素是非空、不含換行的字串
   {"op": "progress_delete", "key": "short-name"}                 照骨架找到那一鍵所在的分類檔、刪掉（沒有這鍵只警告）
   {"op": "progress_desc_set", "text": "…"}                       骨架 wf/progress.json 頂層的 _description 整段換成 text（非空字串，或同 what／next 的字串陣列；一樣就什麼都不改）
-  progress 的分類檔（wf/progress/*.json）與骨架一樣不收整檔，只收 op（wf/progress/*.md 之類照常用 --files）。
+  progress 的分類檔（wf/progress/*.json）與骨架一樣不收整檔，只收 op，唯一例外是上面新增分類的窄口（既有分類檔、骨架的其他改動一律拒；wf/progress/*.md 之類照常用 --files）。
 路徑：--files／--rm 的相對路徑從 repo 根算（不管 cwd）；--msg-file、--ops-file 從 cwd 算。
 單檔大小：--files 點名的每個檔在工作樹的大小（bytes；符號連結看連結本身）超過門檻，整個申請不收（FAILED RequestBad，exit 3），什麼都不 commit。
   太大＝本該放 temp/ 的東西被交進來（使用者 11-22 決定 C）。門檻預設 1 MB（MAX_FILE_BYTES）；wf/tools/commit_queue.json 的 max_file_bytes 改門檻、

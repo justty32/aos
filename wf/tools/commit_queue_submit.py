@@ -6,6 +6,7 @@ import os
 
 from commit_queue_base import (CONFIG, DAY_TEMPLATE, EXIT, MAX_FILE_BYTES, PROGRESS, REF, SHARED_RE, Lock, Stop,
                                now, say, test_hook, write_file, write_json)
+from commit_queue_gate import check_new_category, is_gated
 from commit_queue_ops import apply_ops, check_op, op_target
 from commit_queue_progress import route
 
@@ -37,7 +38,7 @@ class Submit:
                 bad.append(f"{p}: does not exist (to delete it use --rm)")
             elif os.path.isdir(full) and not os.path.islink(full):
                 bad.append(f"{p}: is a folder; list files one by one")
-            elif p == PROGRESS or SHARED_RE.fullmatch(p):
+            elif (p == PROGRESS or SHARED_RE.fullmatch(p)) and not is_gated(p):
                 bad.append(f"{p}: shared index file; send --op instead of the file")
         if bad:
             raise Stop("FAILED", "RequestBad", EXIT["invalid"], "; ".join(bad))
@@ -131,6 +132,12 @@ class Submit:
         if moved:
             raise Stop("BLOCKED", "ChangedWhileWaiting", EXIT["BLOCKED"], f"changed while waiting for the queue: {moved}",
                        files=moved, hint="finish editing, then submit again")
+        gated = [p for p in files if is_gated(p)]
+        if gated:       # 新分類的窄口：照這次真正用的 HEAD（old）查
+            def head_text(path):
+                ent = g.tree_entries(old, [path]).get(path)
+                return g.cat(ent[1]).decode("utf-8", "replace") if ent else None
+            check_new_category(gated, targets, head_text, lambda path: g.cat(snap[path][1]).decode("utf-8", "replace"))
         same = [p for p in files if head.get(p) == snap[p]]
         if same:
             if len(same) == len(files) and not rms and not targets and \
