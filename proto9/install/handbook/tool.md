@@ -9,7 +9,7 @@ Spec: `iface/llm/tooldef.md#/What the description holds`
 
 ## shipped
 
-`$AOS_HOME/tool/base/` holds ten tools: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`. `$AOS_HOME/tool/demo/` holds examples.
+`$AOS_HOME/tool/base/` holds, among others: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`, `aos_decl`, and `aos_call`, which no source gives (`doc/handbook/decl.md#/exec/aos_call`). `$AOS_HOME/tool/demo/` holds examples.
 Spec: `iface/base/home/main.md#/The toolkit is called tool`
 
 ## tooldef

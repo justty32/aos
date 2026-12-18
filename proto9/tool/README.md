@@ -1,4 +1,4 @@
-proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔，每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、掛樹 p9ft、lua lib、藍圖工具 blueprint、架 llm-proxy 的 llm-setup；只用 Python 標準庫（lua lib 除外）。
+proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔）加讀宣告、照宣告呼叫兩支（每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、掛樹 p9ft、lua lib、藍圖工具 blueprint、架 llm-proxy 的 llm-setup；只用 Python 標準庫（lua lib 除外）。
 
 # proto9/tool：最小工具包
 
@@ -20,6 +20,8 @@ proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、
 | `read_file` | 原樣印一個文字檔；`start`（第幾行起）、`lines`（幾行）、`max_bytes`（預設 20000、最多 200000）；印不完最後一行 `[more] … next: "start": N` | 12-10 新寫（使用者第 359 段） |
 | `list_dir` | 列一個夾：一行「名字 TAB file／folder／link／fifo… TAB 大小或連結指到哪」；`depth`（最多 10）、`offset`、`limit`（預設 200） | 12-10 新寫 |
 | `write_file` | 寫檔，**只准寫在 cwd 底下**；`mode`：`new`（預設，已經有就不寫）、`replace`、`append`；缺的夾自己建 | 12-10 新寫 |
+| `aos_decl` | 讀一個物件的宣告（`.decl`），什麼都不叫：`object`（路徑）、`words`（只列這些字開頭的）；印的跟 `aos decl X 字…` 一字不差，宣告寫錯的每件後面多一行 `[warning] …`；沒宣告印一行 `[nothing declared] …`（還說可以問它的 help）、退 0；X 不在回 `NotFound` | 12-18 新寫（線 call-abi），接 `aos decl` |
+| `aos_call` | 照宣告的一條叫一個物件：`object`、`key`（`aos_decl` 印的那個鍵）、`args`（名字 → 值，給每個參數都有 `"name"` 的條）或 `argv`（鍵後面原樣接的字，給最小寫法的條）、`names`（鍵裡每個 `<…>` 依序填的字）、`stdin`；照規範「照宣告組出一次呼叫」組字，鍵是 exec 就 `aos exec`、是 req 就 `aos req`（不走 `aos call`）；結果是那次呼叫的 stdout 接 stderr、退碼照它；沒那一條、`needs` 有 `tty`、參數不合都拒絕、什麼都沒叫；限時 120 秒（到了連它起的整組行程一起收） | 12-18 新寫（線 call-abi）；**不連進任何原始碼夾**，要給的人自己加（見下面「怎麼加進一隻 agent」） |
 
 參數一律是 stdin 的一個 JSON 物件（tooldef 第2條），結果印 stdout；失敗印一行 `<工具>: error: <代號> <原因>`、退 1。相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent 第28條）。路徑參數（`path`、index_view 的 `index`）開頭可以寫 `$AOS_HOME`、`$AOS_AGENT_SELF`、`$AOS_KERNEL`（或 `${…}` 寫法），後面接 `/`、`#` 或什麼都不接，工具換成環境裡那個變數的值；只換開頭那一段，別處的 `$` 照字面；那個變數沒設或是空的回 `VarUnset`。write_file 也換，換完照舊只准寫在 cwd 底下。三支 mail 靠 env 的 `AOS_AGENT_SELF` 知道自己是哪隻（agent 第17條：agent 叫工具時會給），要那隻 agent 在跑（mail 第4條）。
 
@@ -37,6 +39,8 @@ proto9/tool/
 │   ├── fsguard.py   read_file、list_dir、write_file 共用：限時 15 秒、錯誤、種類名、找不到時指最近一個在的夾
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   ├── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
+│   ├── decl.py      aos_decl 的本體，與讀宣告的共用部分：跑 `aos decl`、拆「鍵 TAB JSON」（不 import lib/base/aosdecl：repo 裡工具包的 lib 是 proto9/tool/lib，碰不到 proto9/lib）
+│   ├── declcall.py  aos_call 的本體：找那一條、照宣告組字、`aos exec|req`
 │   └── userask.py   `user_ask`、`user_notify` 的參數 → `<user 節點> attention ask|notify --from $AOS_AGENT_SELF …`（12-17；沒有殼的 agent 找使用者用；另兩支 `mail_translate`、`leave_set` 是執事專用，本體在 `lib/agent/butler/`）
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具；install 裝進 `lib/p9ft/` 給 `aos-mount`、`aos-unmount` 用）
@@ -63,6 +67,8 @@ proto9/tool/
 aos req X agent tools add "$(realpath proto9/tool/base/now)"     # 跑著的 agent，一支一支加（只收絕對路徑）
 ln -s /…/tool/base/now S/agent/tools/now                         # 寫進原始碼夾，起來就有
 ```
+
+`aos_decl` 已連進 eca-claude、fsm-image、fsm-text 三個原始碼夾（跟讀檔那幾支一起）。`aos_call` 能叫任何宣告過的東西（包括會改東西的），所以沒連進任何原始碼夾；要給一隻 agent 時照上面兩種擇一：`aos req X agent tools add "$AOS_HOME/tool/base/aos_call"`（跑著的）或 `ln -s ../../../../tool/base/aos_call S/agent/tools/aos_call`（寫進原始碼夾）。
 
 裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`。工具會往上找到 `$AOS_HOME/lib/aostool/`，搬到哪都不用改程式。
 
