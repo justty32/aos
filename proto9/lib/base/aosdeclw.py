@@ -52,6 +52,15 @@ def entry(row):
     return extra(e, row)
 
 
+def typed(details, types, more=()):
+    """A row's typed "args" (its 4th element's, aos-spec/base/decl-fields "One argument item"), made from its details so
+    the two never disagree: each detail whose usage is a key of types gives one item, types[usage] then that "usage" and
+    "help" as help prints them (aos decl --check still finds each line); stdin, example and details not in types give
+    none. more: items with no line of their own (a positional help does not explain), put after, in order."""
+    out = [dict(types[d[0]], usage=norm(d[0]), help=norm(d[1])) for d in details if d[0] in types]
+    return out + [dict(m) for m in more]
+
+
 def extra(e, row):
     """e with the row's fields merged in (a 4th element, a dict of more declaration fields help does not print)."""
     if len(row) > 3 and isinstance(row[3], dict):

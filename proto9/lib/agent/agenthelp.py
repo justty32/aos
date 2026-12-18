@@ -4,6 +4,7 @@
 # the level does not know is exit 2 with what the level takes (the texts: aoshelp, through aoslib). The kernel domain
 # answers its own (kerncalls), each ext level its own (extdom.ExtList.call: it has a .sock of its own too).
 import aoslib as L
+from aosdeclw import typed
 from mailspool import STATUSES
 
 EVENT = '<event>'
@@ -11,6 +12,7 @@ SAY_FLAGS = [('--from <root>', 'who says it: an absolute root, kept with the mes
              ('--image <abs>', 'a picture to go with it; can be given again'),
              ('--queue', 'take it in only after the round running ends, answered on its own'),
              ('-- <words>', 'everything after -- is words, "help" too; or give the message on stdin')]
+SAY_STDIN = ('stdin', 'the message, when no words are given')
 SEND_FLAGS = [('--to <root>', "the receiving agent's root (absolute)"),
               ('--re <n>', 'answer letter n of this mailbox (its sender, its topic)'),
               ('--status S', 'required: ' + ' | '.join(STATUSES)),
@@ -27,7 +29,31 @@ TIMER_FLAGS = [('--name N', 'its name (letters, digits, _ and -); else t1, t2, .
                ('--at T', 'once at T (09:00, or ISO 8601 with no blanks); with --every D, every D from T on'),
                ('-- <target> [argv...]', 'what is run: an absolute path or a $AOS_X word, then its arguments'),
                ('stdin', 'kept and given to each run')]
-# level (the words from X down to it) -> [(usage, sentence[, details])]; the order is the order help prints.
+# The typed declarations (a row's 4th element, aos-spec/base/decl-fields: aosdeclw.typed keeps "usage" and "help" as the
+# details say): say, mail send, status. Help never prints these; the agent's X/.decl/agent.json carries them.
+SAY_TYPES = {'args': typed(SAY_FLAGS, {'--from <root>': {'name': 'from', 'flag': '--from', 'type': 'path'},
+                                       '--image <abs>': {'name': 'image', 'flag': '--image', 'type': 'path', 'many': True},
+                                       '--queue': {'name': 'queue', 'flag': '--queue', 'type': 'bool'},
+                                       '-- <words>': {'name': 'words', 'many': True, 'dashdash': True}}),
+             'stdin': {'type': 'text', 'help': SAY_STDIN[1]},
+             'stdout': {'type': 'text', 'last': 'the id of the message (m1, m2, ...)'},
+             'changes': True}
+SEND_TYPES = {'args': typed(SEND_FLAGS, {'--to <root>': {'name': 'to', 'flag': '--to', 'type': 'path'},
+                                         '--re <n>': {'name': 're', 'flag': '--re', 'type': 'integer'},
+                                         '--status S': {'name': 'status', 'flag': '--status', 'required': True,
+                                                        'enum': list(STATUSES)},
+                                         '--topic T': {'name': 'topic', 'flag': '--topic'},
+                                         '--keep': {'name': 'keep', 'flag': '--keep', 'type': 'bool'},
+                                         '-j': {'name': 'json', 'flag': '-j', 'type': 'bool'}},
+                            [{'name': 'title', 'many': True,
+                              'help': 'the title; without it, the first line of stdin (or "title" in the -j JSON)'}]),
+              'stdin': {'type': 'text', 'help': dict(SEND_FLAGS)['stdin']},
+              'stdout': {'type': 'text', 'last': "the letter's number in this mailbox"},
+              'changes': True}
+STATUS_TYPES = {'args': [], 'stdin': None,
+                'stdout': {'type': 'lines', 'help': 'idle, busy, paused or stopping; then lines of details'},
+                'changes': False}
+# level (the words from X down to it) -> [(usage, sentence[, details[, typed fields]])]; the order is the order help prints.
 WORDS = {
     (): [('ctl stop', 'stop this agent (pausing a round is "agent ctl")'),
          ('state', "this proc's state (running); the agent's own state is \"agent status\""),
@@ -44,7 +70,8 @@ WORDS = {
          ('llm', 'the llm kernel this object is too: models, call, queue, hold, drop, limit, tokens, hook')],
     ('ctl',): [('stop', 'stop this agent; the calls in hand are still answered')],
     ('cwd',): [('set <absolute folder>', 'the folder the agent and what it runs work in from now on')],
-    ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS),
+    ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS + [SAY_STDIN],
+                  SAY_TYPES),
                  ('ask [flags] [-t S] [-k] <words>', 'give it a message and wait for the answer', SAY_FLAGS + [
                      ('-t S', 'wait at most S seconds'), ('-k', 'keep waiting when the round stops on a failed model call')]),
                  ('listen <id>', 'wait for the answer to that message'),
@@ -52,7 +79,7 @@ WORDS = {
                      ('-k', 'keep waiting when a round stops on a failed model call'),
                      ('--from <root>', 'who says every line: an absolute root, kept with each message')]),
                  ('ctl', 'steer the rounds: pause, resume, cancel, retry'),
-                 ('status', "the agent's state, one line first, then details"),
+                 ('status', "the agent's state, one line first, then details", (), STATUS_TYPES),
                  ('history', 'the conversation: ls, append, rm, set, summarize'),
                  ('system [set]', 'print the system text; system set takes a new one on stdin'),
                  ('llm [set | timeout]', 'print the model command; llm set, llm timeout change it'),
@@ -100,7 +127,8 @@ WORDS = {
                           '[argv...]', 'a new timer; prints its name', TIMER_FLAGS),
                          ('rm <name>', 'take a timer out'),
                          ('ls [-j]', 'the timers, one a line')],
-    ('agent', 'mail'): [('send --to <root> | --re <n> --status S [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
+    ('agent', 'mail'): [('send --to <root> | --re <n> --status S [title...]', 'send a letter, the text on stdin', SEND_FLAGS,
+                         SEND_TYPES),
                         ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
                         ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
                         ('rm <n>...', 'delete letters'),
@@ -177,6 +205,8 @@ class HelpMixin:
         r = (r[0].replace(' [--image <abs>]...', ''),) + tuple(r[1:])
         if len(r) > 2 and isinstance(r[2], list):
             r = r[:2] + ([f for f in r[2] if not f[0].startswith('--image')],) + r[3:]
+        if len(r) > 3 and isinstance(r[3], dict) and 'args' in r[3]:      # its typed declaration, the same
+            r = r[:3] + ({**r[3], 'args': [a for a in r[3]['args'] if a.get('flag') != '--image']},) + r[4:]
         return r
 
     def is_level(self, lv, w):
