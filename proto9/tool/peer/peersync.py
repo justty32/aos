@@ -54,13 +54,13 @@ def _match_stubs(trip):
         trip.tell(f'list {why}', f'the list of {conf.peer} in the repo cannot be read ({why}); the stubs stay as they are')
         return
     have = set(peerstub.stubs_there(conf.stubs))
-    for rel in agents:
-        if rel not in have:
-            try:
-                peerstub.make(conf.stubs, rel, trip.mail_exec)
+    for rel in agents:      # one there already too: make only looks at its link again (an install that has moved)
+        try:
+            peerstub.make(conf.stubs, rel, trip.mail_exec)
+            if rel not in have:
                 trip.count('stubs made')
-            except OSError as e:
-                trip.log(f'cannot make the stub of {rel} ({e.strerror})')
+        except OSError as e:
+            trip.log(f'cannot make the stub of {rel} ({e.strerror})')
     for rel in sorted(have - set(agents)):
         if peerstub.drop(conf.stubs, rel):
             trip.count('stubs gone')

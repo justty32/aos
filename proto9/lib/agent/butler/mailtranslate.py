@@ -131,7 +131,8 @@ def run(butler, n):
         'at': B.now(), 'orig': o['n'], 'copy': n, 'from': sender, 'chars_in': len(source),
         'chars_out': len(answer) if ok else 0, 'sec': round(time.time() - t0, 1), 'model': c['model'], 'ok': ok,
         'tokens': tokens(c['translator'], start, B.now())})
-    if not ok:
+    if not ok:      # 〔未譯〕: the mark the butler writes on its note (its system text says the same). "[未譯]" in the
+        # standard ("marks", untranslated) is another thing: attention's own line for a letter nobody translated
         return 1, f'{bad}. Write the note with 〔未譯〕 and one line of your own in Chinese'
     w = words()
     body = w['translated_head'].format(n=name, who=B.short(sender)) + '\n\n' + answer.strip() + '\n'

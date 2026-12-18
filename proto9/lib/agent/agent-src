@@ -39,6 +39,8 @@ SRC_WORDS = {(): [('agent', 'the defaults of this agent source, read-only; agent
              ('agent', 'tools'): [('ls [-j]', 'the default tools, one a line'), ('get <name>', 'one default tool')],
              ('agent', 'hook'): [('ls [-a]', 'each event and how many hooks it has; -a every hook'),
                                  ('<event> ls', 'the default hooks of one event')]}
+for _rows in SRC_WORDS.values():      # help is a word every level takes: listed as the agent's own levels list it
+    _rows.append(L.HELP_ROW)
 
 
 def src_help(argv):

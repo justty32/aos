@@ -114,6 +114,9 @@ def start_agent(home, o, src, say):
     if row:
         if len(row[0]) < 3 or row[0][2] != src:
             raise Stop(f'{o["root"]} already has a proc named {name} that was not started from {src}: nothing changed')
+        if row[0][1] != 'running':      # the steps after this one are requests to it: nobody would answer
+            raise Stop(f'agent {name} is there but not running ({row[0][1]}); start it, then run this again: '
+                       f'{os.path.join(home, "bin", "aos")} req {o["root"]} kernel start {name}')
         say(f'agent {name}: there already ({row[0][1]})')
         return False
     work = os.path.join(o['ports'], '.work', o['machine'])

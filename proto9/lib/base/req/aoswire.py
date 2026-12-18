@@ -15,8 +15,8 @@ _JSON = json.JSONDecoder()      # strict: a raw control character inside a quote
 
 
 def _quoted(a):
-    """Rule 3a, the caller: an argument with a blank (any white space: TAB, newline too), an empty one, or one starting
-    with " is written as a JSON string; any other as it is."""
+    """The caller's side of "The first line" in aos-spec/base/req: an argument with a blank (any white space: TAB,
+    newline too), an empty one, or one starting with " is written as a JSON string; any other as it is."""
     if a == '' or a.startswith('"') or any(ch.isspace() for ch in a):
         return json.dumps(a, ensure_ascii=False)
     return a
@@ -29,12 +29,12 @@ def argv_line(argv):
 
 
 def read_argv_line(line):
-    """Rule 3a, the side that receives: the first line (str, its newline taken off or not) -> the argv list. Arguments
-    are split on white space (a run of it is one gap, any at the ends is nothing: as it always was); a piece that starts
-    with " is read as a JSON string up to its closing ", which must be followed by white space or the end of the line;
-    a " anywhere else is a plain character (a"b is a"b). Raises LineError (English) when the quote is not closed, the
-    closing " is followed by another character, or an escape is wrong -- also for an argument that would hold a NUL or
-    a lone surrogate (\\u0000, \\ud800-\\udfff: no program can be given that; ours)."""
+    """The receiving side of "The first line" in aos-spec/base/req: the first line (str, its newline taken off or not)
+    -> the argv list. Arguments are split on white space (a run of it is one gap, any at the ends is nothing: as it
+    always was); a piece that starts with " is read as a JSON string up to its closing ", which must be followed by
+    white space or the end of the line; a " anywhere else is a plain character (a"b is a"b). Raises LineError (English)
+    when the quote is not closed, the closing " is followed by another character, or an escape is wrong -- also for an
+    argument that would hold a NUL or a lone surrogate (\\u0000, \\ud800-\\udfff: no program can be given that; ours)."""
     line = line[:-1] if line.endswith('\n') else line
     argv, i, n = [], 0, len(line)
     while True:

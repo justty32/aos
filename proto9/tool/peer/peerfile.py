@@ -18,7 +18,10 @@ def read_plain(path, most):
         if st.st_size > most:
             return None, f'larger than {most} bytes'
         with os.fdopen(os.dup(fd), 'rb') as f:
-            return f.read(most + 1), ''
+            data = f.read(most + 1)
+        if len(data) > most:      # it grew after its size was looked at
+            return None, f'larger than {most} bytes'
+        return data, ''
     except OSError as e:
         return None, f'cannot be read ({e.strerror})'
     finally:

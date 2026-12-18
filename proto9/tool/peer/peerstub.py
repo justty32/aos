@@ -25,10 +25,14 @@ def is_stub(stubs, rel):
 
 
 def make(stubs, rel, mail_exec):
-    """Make the stub of rel (nothing happens to one already there). Raises OSError."""
+    """Make the stub of rel. One already there stays as it is, but for its link when that points somewhere else (an
+    install that has moved): it is pointed at mail_exec again, as peer-setup does with N/peer/.exec. Something there
+    that is no link stays. Raises OSError."""
     for w in WHICH.values():
         os.makedirs(_dir(stubs, rel, *w), mode=0o700, exist_ok=True)
     link = _dir(stubs, rel, 'agent', 'mail', '.exec')
+    if os.path.islink(link) and os.readlink(link) != mail_exec:
+        os.unlink(link)
     if not os.path.lexists(link):
         os.symlink(mail_exec, link)
 

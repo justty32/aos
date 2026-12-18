@@ -25,7 +25,7 @@ def _unsendable(trip, rel, which, name, letter, size, why):
 def gather(trip):
     """-> [(rel, which, name, letter as the hub repo writes it, bytes)]: the letters to load now, oldest first in each
     stub, up to the size of one bundle; the rest wait for the next sync."""
-    conf, out, size = trip.conf, [], 0
+    conf, out, size, left = trip.conf, [], 0, 0
     for rel in peerstub.stubs_there(conf.stubs):
         for which, name, _ in peerstub.waiting(conf.stubs, rel):
             raw, why = peerstub.read(conf.stubs, rel, which, name)
@@ -49,10 +49,13 @@ def gather(trip):
                                                                 'stub of a port')
                     continue
             if len(out) >= peerwire.BUNDLE_LETTERS or (out and size + len(raw) > peerwire.BUNDLE_BYTES):
-                trip.count('left')
+                left += 1
                 continue
             out.append((rel, which, name, wire, len(raw)))
             size += len(raw)
+    trip.counts.pop('left', None)      # what this gather leaves for the next sync: a sync that gathers twice says it once
+    if left:
+        trip.count('left', left)
     return out
 
 

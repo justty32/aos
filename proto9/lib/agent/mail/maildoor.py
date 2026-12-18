@@ -113,7 +113,7 @@ class DoorMixin:
 
     def door_call(self, argv, stdin, out):
         """The door takes put (one letter on stdin, at most MAIL_MAX bytes), handled as any put ("put" in aos-spec/agent/mail); nothing else."""
-        rc = L.help_at(argv, [PUT_ROW], out)      # "help" in aos-spec/base/call: help, help put, put help; nothing done
+        rc = L.help_at(argv, [PUT_ROW, L.HELP_ROW], out)      # "help" in aos-spec/base/call: help, help put, put help; nothing done
         if rc is not None:
             return rc
         if argv != ['put']:

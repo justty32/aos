@@ -39,7 +39,7 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 4. 建 `N/peer`（`.exec` 連到這夾的 `peer`、`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
 5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。
 
-`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：連結指的檔不在了它會說。
+`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：連結指的檔不在了它會說。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec` 連結每次 `sync` 都對一次：指到別處（安裝換了路徑）就改指回現在的安裝，不是連結的不動。
 
 ## 那隻 eca（`eca-peer/`）
 

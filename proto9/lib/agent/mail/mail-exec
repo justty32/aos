@@ -38,7 +38,7 @@ def running():
 
 def main(argv):
     try:      # "help" in aos-spec/base/call: help, help put, put help print what it takes and do nothing
-        rc = L.help_at(argv, [M.PUT_ROW], sys.stdout)
+        rc = L.help_at(argv, [M.PUT_ROW, L.HELP_ROW], sys.stdout)
     except L.UsageError as e:
         sys.stdout.write(L.err_text(str(e)))
         return 2
