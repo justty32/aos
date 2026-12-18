@@ -7,3 +7,4 @@
 | 份 | 一句話 |
 |---|---|
 | [llm-proxy-shape-1218](llm-proxy-shape-1218/README.md) | cost-llm-1217 的 13～19 照「llm-proxy 一個物件、兩種身分（agent、llm kernel）」重對：沒有要重裁的，十三處換說法、五樣要補；公司那台已經是一個物件、只差帶上 llm；合起來的樣子、架的程式、邊緣 33～42；四題待裁 |
+| [ext-facet-1218](ext-facet-1218/README.md) | 物件的面向與協議的規範草稿：本體清單 "ext" 列了的同名子夾就是面向夾，協議從登記起算，`aos exec X eca …` 與 `aos exec X/eca …` 是同一件事；掛載推薦他說的 `.exec` 連結、放在面向那一層；十題待裁，規範與程式都沒動 |

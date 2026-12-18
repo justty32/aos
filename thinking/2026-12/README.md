@@ -21,4 +21,4 @@
 | [2026-12-15](15/README.md) | 22 | 公司 WSL：spec/aos 合併改名 proto9/iface、介面定義來源、maigpt 搬私有 repo 的計畫；下午 wca 0.4.2 真頁面過、~/aos9 改名走丙的計畫與補丁、fsm 試用與修毛病、llm 介面分三節加兩條路的設計（內部與 gpt astra、Argon 三棒審查）、agy 的 eca 進 main、exec 與 req 的釐清、experiments 盤點；晚上家機：家機活樹 ~/aos 寫進文件、exec／req 登記一行小規範、iface 新資料夾結構；晚上家機：家機活樹 ~/aos 寫進文件、exec／req 登記一行小規範、iface 新資料夾結構、開 proto9/spec-new 與 base 搬家規劃；晚上家機：開 proto9/spec-new（structure、writing），map.md 退場，base 一整組與 proc、proc/kernel 照新寫法搬進去，Argon 審過一輪 |
 | [2026-12-16](16/README.md) | 3 | spec-argon-tail-1216；later-1216；llm-iface-1216 |
 | [2026-12-17](17/README.md) | 16 | 晚（家機）：翻舊點子 old-ideas-1217 |
-| [2026-12-18](18/README.md) | 1 | llm-proxy-shape-1218（llm-proxy 一個物件兩種身分，重對 cost-llm 13～19，四題待裁） |
+| [2026-12-18](18/README.md) | 2 | llm-proxy-shape-1218（llm-proxy 一個物件兩種身分，重對 cost-llm 13～19，四題待裁）；ext-facet-1218（物件的面向與協議、掛載的 .exec 連結，十題待裁） |
