@@ -100,3 +100,11 @@ At the end (16:06, checked by the commander): no scratch root, tmux server or fa
 5. tool/blueprint/aos_blueprint_read.py:99：來源是 codex eca、曾暫時 llm set claude 並 `eca claude ext add memory` 再切回 codex；read 只看沒 rm claude 就往下讀，build 時對沒 claude 的 codex 送 `eca claude ext add memory`，退 2、整次 build 中斷。要確認實際帶著才讀，或建時檢查。
 - (B) eca/ecaagy.py:149：system set 空 stdin 後 resume 不帶 _meta，沒送清除，真 agy 空 append 是否清除未驗，補 A→空的真測；:51 strip 會吃 cwd 末尾空白，改只去結尾單一換行。
 （以上 astra 靜態審，未跑測試。重裝照做：3 只在升級後改 system 才碰到，不毀資料。）
+
+## 使用者初裁 B 段（12-18 晚，家機；明天開工前再審一次）
+- 歷史對不上：走乙——eca 的歷史在 CLI，aos 不改它。`agent history rm|set|summarize` 打在 eca 上**直接拒絕、噴 error**。所以 match 整套（`ecamatch.py`、`given.json`、`match.md`）拿掉；壓縮照舊請 CLI 自己壓、aos 換成 CLI 的摘要。
+- 畫面裡人按 Esc 打斷我們那輪：當失敗，話下輪再送。
+- Interrupt 時發 `eca_stop`：要。
+- 人在畫面 `/clear`：欠著的作廢（match 拿掉後大概用不到，開工時再看）。
+- 其餘照 worker 推薦（失敗／逾時原樣重送不算對不上、20 萬字上限等，多半隨 match 一起消失）。
+- B 段縮成：eca 上拒絕改歷史 ＋ 取消與 Esc（patch 裡 `ecaa2aesc.py`、Interrupt hook 那塊留用）。

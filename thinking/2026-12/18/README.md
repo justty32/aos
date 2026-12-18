@@ -12,3 +12,4 @@
 | [llm-carry-1218](llm-carry-1218/README.md) | 照 llm-proxy-shape-1218 施工的紀錄：agent 帶得上 llm kernel（X ext add llm）、流水線的按鈕與通知、一行架好的 llm-setup、規範兩棵樹（as-llm、queue、impl 改成夾）都進 repo，暫存樹用假模型驗、另一隻獨立審過；活樹沒動，等換版、他在座；通知要不要每次新對話等他說 |
 | [idle-agent-1218](idle-agent-1218/README.md) | 閒著的 agent 怎麼變便宜（起因：問撐不撐得住一千隻）：kernel 替它守行程與入口、像 socket activation 有事才起；每隔一段時間醒來看一次（proto8 的樣子）；他說兩個都記下來，沒裁、沒派 |
 | [eca-override-1218](eca-override-1218/README.md) | eca 預設覆寫接手夾：B 段 patch、筆記、審查與待裁決定，給家機週末接手 |
+| [eca-interject](eca-interject.md) | eca 畫面關著時中途插話的可行性：走 claude -p 的 stream-json 輸入、stdin 不關，待一次 haiku 實測（opus 研究、只讀） |

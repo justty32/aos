@@ -124,16 +124,16 @@
       "status": "等使用者",
       "flow": "",
       "what": [
-        "都只記了、沒說要做：eca 畫面關著時中途插話（第 376 段「這個功能必須有」）；",
-        "東西累積太多就清舊的 hook（第 377 段）；",
-        "tooldef.json 與 X tooldef 共存（第 381～383 段）；",
-        "誠信（第 389 段）；",
-        "擴充與子領域是同一種東西、timer 要不要進 ext 清單、eca 跑 -p 途中用 a2a 灌話（第 420、421 段）；",
-        "審核 kernel、eca 不要 llm 層（12-09 晚）；",
-        "公司成員用什麼模型。",
+        "12-18 晚他裁了一批（家機）：",
+        "hook 累積太多就清舊的（第 377 段）——拿掉：「hook的數量必須自己管理」；",
+        "tooldef.json 與 X tooldef 共存（第 381～383 段）——規範寫 X tooldef 優先，實作自行承擔風險（規範還沒改）；",
+        "timer 不進擴充清單：「只是一個小工具，範本裏面附贈的小禮品」；",
+        "審核 kernel、公司成員用什麼模型——拿掉結掉，不討論；",
+        "eca 畫面關著時中途插話（第 376 段「這個功能必須有」；第 420、421 段 eca 跑 -p 途中用 a2a 灌話）——opus 研究：可行，走 `claude -p` 的 stream-json 輸入、stdin 不關；要先花一次 haiku 實測中途能否收下；他說「明天再來做」，cost 要跟著改（多吃一點 cpu/mem）；報告 thinking/2026-12/18/eca-interject.md；",
+        "eca 不要 llm 層（12-09 晚）——12-18 晚裁：不脫離 agent 規範，eca-llm 留著；預期以後有 eca-kernel，限一台電腦同時開的 eca 數（例如 claude code CLI 最多 5 個）與 cpu/mem 總和（還在談細節）；擴充與子領域是同一種東西（第 420 段）——12-18 晚他說已結掉：base/main.md「物件具備領域」用 Godot 節點／子節點的比喻寫進去了；誠信（第 389 段）——他 12-12 第 512 段自己說等 C 語言和 kernel 搞定後再處理，base/main.md 已有「登記沒人檢查、信不信由看的那方、風險各自承擔」，cost 宣稱與實測對照是第一個看得見的地方，先放著；12-18 晚他補比喻：宣告像 C 的函數宣告（`.decl` 說我有 exec／req 哪些可叫，exec、req 最基礎、之後可擴），宣稱符合哪些介面像 C++ class 繼承 virtual class——後者規範還沒有成形的寫法（`.decl` 只有 from、spec 兩欄沾邊），誠信主要落在這層。",
         "namespace、可帶擴充名單、洞那幾批在 proto9-next，不重列。"
       ],
-      "next": "",
+      "next": "改規範：tooldef 那條寫 X tooldef 優先；看插話研究報告給他裁",
       "see": [
         "待辦清單：wf/ws/eca-aos/原型下一輪-待辦清單.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
         "eca-aos 筆記：wf/ws/eca-aos/notes.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
@@ -309,7 +309,7 @@
       "since": "2026-12-15"
     },
     "eca-agy": {
-      "title": "agy（Argon）的 eca：家機 12-16 晚掛在 repo-aos 底下，名字 argon",
+      "title": "agy（Argon）的 eca：家機 12-16 晚掛在 repo-aos 底下，名字 argon（12-18 晚查：重裝後停著、.exec 指向已不在的 lib/agent-1207，要照 astra 的做法從 src/eca-claude 重建）",
       "status": "open",
       "flow": "",
       "what": [
@@ -445,7 +445,7 @@
       "what": [
         "使用者 12-17 晚（家機）：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」12-18：四題「都照推薦，開工吧」。",
         "12-18 線 llm-carry-1218 做完（只動 repo）：agent 帶得上 llm（X ext add llm）、按鈕（hold、go、drop、move_to、limit set、quiet、hook --content）、通知與寄窗口、proto9/tool/llm/llm-setup、規範兩棵樹；暫存樹用假模型驗過，另一隻 opus 獨立審過。",
-        "活樹沒動。公司那台的 llm-proxy 還是一隻沒帶 llm 的 agent；家機沒架（使用者：「先不架」）。",
+        "活樹沒動。公司那台的 llm-proxy 還是一隻沒帶 llm 的 agent。家機 12-18 晚架了：LiteLLM（setsid nohup ./start_litellm.sh，log ~/aos/litellm.log，key 他自己放、~/.config/llm_proxy/anthropic.env），llm kernel ~/aos/run/kernel/procs/llm-proxy（源夾 ~/repo/aos-private/llm-proxy），fsm-claude 在 repo-aos 底下（源夾 ~/repo/aos-private/fsm-claude，preset claude-chore，起時 --env AOS_LLM_KERNEL）；haiku 一句試通。astra 也是 fsm（他「不要codex，用astra fsm」）：源夾 ~/repo/aos-private/astra，preset review，chatgpt 登入已轉（token 到 12-28，之後 litellm 自己 refresh），一句試通。",
         "等他：一、通知要不要每次用新的對話（要的話 llm-proxy 的 llm 行加 --fresh，本業的對話也就不接續；沒替他選）。二、施工時定的幾個做法（X/llm/ 底下的檔名、兩個返回碼、邊角行為）列在 llm-carry-1218 的 03，不對請說。"
       ],
       "next": "換版後、他在座：請 llm-proxy 在 ~/repo/llm_proxy 放好名單，對它跑 llm-setup（--conf 指過去、--window 給窗口位址）；提示草稿 proto9/tool/llm/prompt.md 由窗口定稿、放進它的 repo；換三隻 fsm 的 llm 行並把 agent llm timeout 調 600。之後才是第二段剩下的（preset 寫一串、preset 說明）與第三段（看一週帳定門檻）。家機等他說要架。",
@@ -560,6 +560,36 @@
       "what": "他 12-18 問要不要把 aos 公開、多處宣傳、靠開源改進；又說「尷尬，一大堆東西都跟公司有關。那假如我新開一個全新的repo，並且特地把各種commit啥的都清理乾淨？」。窗口的建議：清乾淨只解決看不出來，不解決權利歸屬；先看合約（職務發明、著作權歸屬、限不限本業），不清楚就問主管或人資拿書面同意；確定可以後開乾淨 repo（只放 proto9 核心與規範、英文 README、五分鐘範例、授權、私人帳號、新歷史），先小範圍發（如 Show HN）看反應。要清的：git 歷史、他的原話、機器名、公司內部網址（aos-comp-wsl 的 MaiGPT 設定）。",
       "next": "等他回報合約與公司的答覆；可以了再派 agent 清理、做發布用的新 repo，名字與授權他定。",
       "see": [],
+      "since": "2026-12-18"
+    },
+    "eca-override": {
+      "title": "eca 預設覆寫：修 A/D/C 的必改、做縮小版 B 段",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "A、D、C 已 commit（4c47e67e1、97b57760d、0b3775f0f）；astra #251、#252 審出五項必改，加 agy 一項小的，都還沒修。",
+        "B 段 12-18 晚他初裁走乙：eca 上 history rm／set／summarize 直接拒絕噴 error，match 整套拿掉；保留取消與 Esc（Esc 當失敗、Interrupt 發 eca_stop、/clear 作廢欠著的）。開工時再跟他審一次。"
+      ],
+      "next": "12-19 13:00 後（額度重置）派 fable 指揮：先修必改 → astra（家機已掛 fsm 版）審 → 交 → B 段縮小版 → 審 → 交",
+      "see": [
+        "[接手夾 STATUS](../thinking/2026-12/18/eca-override-1218/STATUS.md)"
+      ],
+      "since": "2026-12-18"
+    },
+    "eca-kernel": {
+      "title": "eca-kernel：限一台電腦同時開的 eca 數與 cpu/mem 總和",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-18 晚（家機）定大架構：eca 不脫離 agent 規範、eca-llm 留著；eca-kernel 管一台電腦同時開的 CLI 數（例如 claude code 最多 5 個）與 cpu/mem 總和，eca-llm 起 CLI 前向它拿名額。",
+        "細節他說都是工程抉擇：先讓 fable 規劃初版，他看過調整，之後用久了有問題再改。",
+        "窗口挖過的邊緣（給 fable 參考，不是定案）：名額佔多久（串流插話整輪、畫面開著閒著也算、跨輪常駐要能收回再 --resume）；滿了排隊或擱著（返回碼 3、ctl retry），eca open 滿了拒絕或等；cpu/mem 要含子程序（cgroup／systemd-run --user scope 能限，輪詢 RSS 只能量），硬限時 OOM 會殺掉 CLI；名額按種類或共用、優先序；Windows agy 從 WSL 起算哪台。窗口初步傾向：按種類分、畫面開著也算、滿了擱著重試、cpu/mem 先量不限。"
+      ],
+      "next": "額度重置後（12-19 13:00 起）派 fable 規劃初版給他看；跟插話（stream-json）一起想，cost 要跟著變",
+      "see": [
+        "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
+        "[插話研究](../thinking/2026-12/18/eca-interject.md)"
+      ],
       "since": "2026-12-18"
     }
   }
