@@ -3,7 +3,8 @@
 # (llmktell). Event calls are cheap and thread-safe (no I/O but the log); saying and mailing happen in tick(), outside
 # the lock, so a call made by X's own agent in a round (#42) never waits on its own notice; so is the host's busy(),
 # asked only when a notice is waiting and quiet is off. A tick of the thread that finds stop() begun once busy() is back
-# takes nothing (stop()'s own last tick does); the sender has a lock of its own, so two ticks never mail one letter twice.
+# takes nothing (stop()'s own last tick does); one that took something first is waited for by stop(), so all it took is
+# said, mailed or kept in outbox.json before stop() returns; the sender has a lock of its own (no letter mailed twice).
 import os
 import threading
 import time
@@ -30,6 +31,7 @@ class Notifier:
         self.watch.worker = self.sender.can_say()
         self.quiet = Quiet(self.log, x)
         self.stop_ev, self.th = threading.Event(), None
+        self.ticking = threading.Lock()     # held by the thread's tick from what it takes until it is said, mailed or kept
         with self.lock:
             self.settings(self.clock())
 
@@ -105,13 +107,24 @@ class Notifier:
             self.watch.tick(now)    # busy() is asked only when there is something to tell and quiet is off
             ask = bool(self.watch.untold) and self.sender.can_say() and not self.quiet.active(now)
         free = ask and not self._busy()     # outside the lock: the events and the buttons never wait on it
-        with self.lock:
-            if self.stop_ev.is_set() and not last:
-                return      # stop() has begun (busy() may have kept this tick long): its last tick says and sends
-            letters, logs = self.watch.drain()
-            note, t = None, self.clock()
-            if self.watch.untold and (not self.sender.can_say() or (free and not self.quiet.active(t))):
-                note = self.watch.take(t, bool(win.get('window')))      # None when nothing is left to tell
+        held = False
+        try:
+            with self.lock:
+                if self.stop_ev.is_set() and not last:
+                    return      # stop() has begun (busy() may have kept this tick long): its last tick says and sends
+                if not last:
+                    held = self.ticking.acquire()       # stop() waits for it
+                letters, logs = self.watch.drain()
+                note, t = None, self.clock()
+                if self.watch.untold and (not self.sender.can_say() or (free and not self.quiet.active(t))):
+                    note = self.watch.take(t, bool(win.get('window')))      # None when nothing is left to tell
+            self._hand_on(win, now, note, letters, logs)
+        finally:
+            if held:
+                self.ticking.release()
+
+    def _hand_on(self, win, now, note, letters, logs):
+        """What one tick took: logged, said, mailed (or kept in outbox.json)."""
         for m in logs:
             self.log(m)
         if note is not None and not self.sender.say(note[0]):
@@ -140,10 +153,16 @@ class Notifier:
         self.th.start()
 
     def stop(self):
-        """The thread ends; one last tick sends (or keeps in outbox.json) what is waiting."""
+        """The thread ends; one last tick sends (or keeps in outbox.json) what is waiting. A tick of the thread still in
+        busy() is not waited for (it takes nothing then); one that took something is: its log, say and mail last no
+        longer than the last tick's own."""
         self.stop_ev.set()
         if self.th is not None:
             self.th.join(TICK + 1)
+        with self.lock:         # a tick past its check holds self.ticking already; any later one finds stop() begun
+            pass
+        with self.ticking:      # what that tick took is said, mailed or kept first
+            pass
         try:
             self.tick(last=True)
         except Exception as e:

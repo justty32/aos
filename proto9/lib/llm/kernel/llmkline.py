@@ -1,7 +1,7 @@
 # llmkline.py: the queue of the llm part and its buttons -- whose turn it is (the hold, the limit table), llm queue, drop, move_to, llm limit, and the points the notices hook onto.
 # "Queue", "llm queue" in aos-spec/llm/kernel; "Call numbers", "llm queue lines", "drop", "move_to" in its branch queue;
 # "llm limit", "When the llm kernel judges" in its impl (the table itself is llmklimit). A mixin of llmkpart.LLMPart
-# (self.cv, self.q, self.limits, self.limit, self.root, self.log, self.fail_text; held() and hold_words() are
+# (self.cv, self.table_lk, self.q, self.limits, self.limit, self.root, self.log, self.fail_text; held() and hold_words() are
 # llmkhold's). A queue entry: {n, state waiting|running|done, t, sent, model, frm, size, msgs, cancel, why, end}; "done"
 # = its answer is in hand (a drop comes too late then). The on_* methods and queue_words are empty here: the notices
 # (llmknote) fill them; each is called once, in one place, outside self.cv, through hook_tell (what it raises is logged).
@@ -24,6 +24,7 @@ def sending(x):
 
 class LineMixin:
     """The queue and the buttons of the llm part (a mixin of llmkpart.LLMPart)."""
+    table_n = table_told = 0        # the number of the last limit table reading made, of the last one told (tell_table)
 
     # ----- for the notices (llmknote) to fill; empty here -----
     def on_start(self):
@@ -83,29 +84,52 @@ class LineMixin:
 
     def wait_turn(self, e, out):
         """The queue: no timeout. -> 'go', 'hup', 'stopping' or 'end' (dropped, or a limit refused it at the head: e['end']).
-        The notices hear how the limit table read when that judgement let the head go or ended it (on_limits, as at the
-        admission); one that leaves otherwise (hung up, stopping, dropped) tells nothing: its last reading may be old."""
-        got = self.wait_turn1(e, out)
-        ok = e.pop('table_ok', None)
-        if ok is not None and (got == 'go' or e['why'] in ('refused', 'broken')):
-            self.hook_tell(self.on_limits, ok)
-        return got
+        Each time the head is judged on the limit table, the notices hear how it read (on_limits, as at the admission),
+        once the cv is left: a head that keeps waiting on a row tells a table read well again too. One that leaves
+        without a new judgement (hung up, stopping, dropped) tells nothing."""
+        pause = False
+        while True:
+            got, read = self.wait_turn1(e, out, pause)
+            if read is not None:
+                self.tell_table(read)
+            if got is not None:
+                return got
+            pause = True
 
-    def wait_turn1(self, e, out):
+    def wait_turn1(self, e, out, pause):
+        """One stretch under self.cv -> (got, None), or (got or None, a table reading to tell): None = back after it."""
         with self.cv:
+            if pause:
+                self.cv.wait(0.1)
             while True:
                 if e['end'] is not None:
-                    return 'end'
+                    return 'end', None
                 if self.is_stopping():
-                    return 'stopping'
+                    return 'stopping', None
                 if P.hung_up(out):
-                    return 'hup'
-                if self.my_turn(e):
+                    return 'hup', None
+                go = self.my_turn(e)
+                if go:
                     e['state'], e['sent'] = 'running', time.time()
-                    return 'go'
-                if e['end'] is not None:
-                    return 'end'
+                read = e.pop('table', None)
+                if go or e['end'] is not None:
+                    return ('go' if go else 'end'), read
+                if read is not None:
+                    return None, read
                 self.cv.wait(0.1)
+
+    def table_read(self, v):
+        """(under self.cv, right after a judgement) -> (its number, the table read well): the numbers say their order."""
+        self.table_n += 1
+        return self.table_n, v.action != 'broken'
+
+    def tell_table(self, read):
+        """(outside self.cv) One reading to the notices, unless a later one was told already (the order they were made)."""
+        with self.table_lk:
+            if read[0] <= self.table_told:
+                return
+            self.table_told = read[0]
+            self.hook_tell(self.on_limits, read[1])
 
     def my_turn(self, e):
         """(under self.cv) May the waiting call e be sent now? Not while held; first waiting (in queue order: first come,
@@ -118,7 +142,7 @@ class LineMixin:
         if self.limits is None:
             return True
         v = self.limits.judge(e['model'], e['frm'], e['size'])
-        e['table_ok'] = v.action != 'broken'        # told after the cv is left (wait_turn)
+        e['table'] = self.table_read(v)        # told after the cv is left (wait_turn)
         if v.action in ('refuse', 'broken'):
             e['end'], e['why'] = (v.rc, self.fail_text(v.line)), 'refused' if v.action == 'refuse' else 'broken'
             if v.action == 'refuse':

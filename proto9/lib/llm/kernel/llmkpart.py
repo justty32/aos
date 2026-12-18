@@ -46,6 +46,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
         self.hold, self.limits, self.started = None, None, None
         self.children = set()
         self.ledger_lock = threading.Lock()
+        self.table_lk = threading.Lock()     # the limit table's readings told in the order they were made (llmkline)
         self.hook_setup('llm', EVENTS, os.path.join(self.dir, 'hooks.json'), 'llm kernel',   # X/llm/hooks.json
                         flags={'--content': 'content'})      # "A hook that reads the content" in aos-spec/llm/kernel/hook
         self.llm_status = None       # what X/llm/status holds now (idle|busy|stopping); 'ended' once it is taken away
@@ -273,10 +274,12 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, SendMixin, H
         if self.is_stopping():
             return 1, self.fail_text('stopping')
         if self.limits is not None:
-            v = self.limits.judge(row['model'], row['from'], row['size'])
+            with self.cv:       # numbered as it is made, as the head's are (llmkline.tell_table)
+                v = self.limits.judge(row['model'], row['from'], row['size'])
+                read = self.table_read(v)
             for w in v.warns:
                 self.log(w)
-            self.hook_tell(self.on_limits, v.action != 'broken')
+            self.tell_table(read)
             if v.action == 'refuse':      # "Blocked by a limit" in aos-spec/impl/std/limit: one log line each
                 self.log(f'refused a call from {W.clean(row["from"])} (model {row["model"]}): {v.line}')
             if v.action in ('refuse', 'broken'):

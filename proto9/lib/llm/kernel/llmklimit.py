@@ -5,6 +5,8 @@
 # come from the ledger files D/ledger/<UTC date> (llmksend.ledger), each read on from where it was read last.
 import json, os, re, tempfile, threading, time
 
+from llmkbase import num      # a finite number (not NaN, inf, nor an int too big for a float)
+
 NAME = 'limits.json'
 KIND = {'running': 'held', 'calls': 'used', 'in': 'used', 'out': 'used', 'sec': 'used', 'stdin': 'call'}
 PER = {'held': ('now',), 'used': ('day', 'run', 'total'), 'call': ('call',)}
@@ -18,10 +20,6 @@ HELP_ROWS = [('ls', 'list the limits: number TAB the limit as one JSON line'),
 
 class Broken(Exception):
     """limits.json cannot be used: every llm call answers 1 with this text until it is fixed."""
-
-
-def num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e308    # NaN, inf, an int too big for a float: no
 
 
 def fmt(v):

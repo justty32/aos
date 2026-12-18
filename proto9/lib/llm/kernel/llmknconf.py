@@ -6,6 +6,8 @@
 import json
 import os
 
+from llmkbase import num
+
 NOTIFY = {      # "Conditions" in aos-spec/llm/kernel/impl/notify: the readings that make a condition bad, and good again
     'backlog_count': 5, 'backlog_ok_count': 3,        # calls waiting: bad at 5 or more, good again at 3 or fewer
     'backlog_wait': 180, 'backlog_ok_wait': 120,      # seconds the first waiting call has waited: bad at 180, good at 120
@@ -19,9 +21,8 @@ PAIRS = (('backlog_ok_count', 'backlog_count'), ('backlog_ok_wait', 'backlog_wai
 
 
 def _num(v, zero_ok):
-    """A finite number (json reads Infinity and NaN too; an int too big for a float is not one), above 0 or (zero_ok) 0
-    or more."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e308 and (v >= 0 if zero_ok else v > 0)
+    """A finite number (llmkbase.num), above 0 or (zero_ok) 0 or more."""
+    return num(v) and (v >= 0 if zero_ok else v > 0)
 
 
 def check_notify(d):
