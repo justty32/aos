@@ -13,3 +13,4 @@
 | [idle-agent-1218](idle-agent-1218/README.md) | 閒著的 agent 怎麼變便宜（起因：問撐不撐得住一千隻）：kernel 替它守行程與入口、像 socket activation 有事才起；每隔一段時間醒來看一次（proto8 的樣子）；他說兩個都記下來，沒裁、沒派 |
 | [eca-override-1218](eca-override-1218/README.md) | eca 預設覆寫接手夾：B 段 patch、筆記、審查與待裁決定，給家機週末接手 |
 | [eca-interject](eca-interject.md) | eca 畫面關著時中途插話的可行性：走 claude -p 的 stream-json 輸入、stdin 不關，待一次 haiku 實測（opus 研究、只讀） |
+| [decl-version-1218](decl-version-1218.md) | 宣告與實作對不上時 C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）各怎麼處理，放到 aos 的想法：自己宣稱、形狀檢查、他觀記錄與一致性測試三層；他說先記下來統一思考，沒裁 |
