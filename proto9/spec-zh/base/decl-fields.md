@@ -121,8 +121,8 @@
 
 - 旗標放在位置參數前面。旗標的 `flag` 後面接值；`bool` 的，值是真的只放 `flag`、假的不放；`"value": "optional"` 的，值是 `null` 只放 `flag`；`"many"` 的，每個值重複一次整組。
 - 位置參數照 `"args"` 的順序放；`"many"` 的把值一個一個接上。
-- `"dashdash"` 的位置參數前面放 `--`。別的位置參數的值有 `-` 開頭的，在第一個位置參數前放 `--`。
-- `"stdin"` 有寫的，那個值走 stdin；`json` 的寫成一行 JSON。
+- `"dashdash"` 的位置參數前面放 `--`。別的位置參數的值有 `-` 開頭的，在第一個位置參數前放 `--`。整串最多放一個 `--`：前面已經放過，後面 `"dashdash"` 的就不再放。
+- `"stdin"` 是物件（不是 `null`）的，那個值走 stdin；`json` 的寫成一行 JSON。
 - 前面接上 `aos`、鍵的第一個字、X、鍵其餘的字；鍵裡 `<名字>` 的位置換成要叫的那個名字。例：鍵 `req a send` 組出 `aos req X a send --to /abs/root --status DONE hello`。
 
 ## 照宣告組出工具描述
@@ -130,6 +130,6 @@
 一條有 `"name"` 的，可以變成一份給模型的工具描述（`name`、`description`、`inputSchema`）：
 
 - `name` 是 `"name"`，`description` 是 `"help"`。
-- `inputSchema` 是一個 JSON 物件型的 schema：每個有 `"name"` 的參數是一個屬性；`"stdin"` 有寫的，多一個屬性 `stdin`。
+- `inputSchema` 是一個 JSON 物件型的 schema：每個有 `"name"` 的參數是一個屬性；`"stdin"` 是物件（不是 `null`）的，多一個屬性 `stdin`。
 - `"required"`、`"enum"`、型別照搬。
 - 沒有 `"args"`、`"stdin"` 是 `json` 而且有 `"schema"` 的（例如一個工具）：`inputSchema` 就是那份 schema。

@@ -1,10 +1,10 @@
-This file covers "explain only" split off from the branch "the aos command" of the base spec: `aos which` says which metatable an operation would run, and runs nothing; details at the end of the file.
+This file covers "explain only" split off from the branch "the aos command" of the base spec: `aos which` says which metatable an operation would run, or which side `aos call` would choose, and runs nothing; details at the end of the file.
 
 # base: the aos command explaining without executing
 
 ← [cmd](readme.md)
 
-"How arguments are split", "aos mv": see [main.md](main.md); metatable, meta: see main of base. Below, X is the target object.
+"How arguments are split", "aos mv": see [main.md](main.md); metatable, meta: see main of base; "aos call": see [req.md](req.md). Below, X is the target object.
 
 ## aos which
 
@@ -25,6 +25,13 @@ Explains only, runs nothing: it runs no metatable and sends no request.
 
 `aos which --any <folder>`: returns 0 if this folder has a metatable for any of the seven operations (one the meta points to also counts), otherwise 1. Prints nothing.
 
+### call: which side aos call would choose
+
+`aos which call X [words…]`: says which side `aos call X [words…]` would choose and what that rests on, per "aos call" (the declaration first, then the files). One line.
+
+- Returns 0 if `aos call` would send a request or run something, 1 if it would not: both sides answer, neither does, or X is not a folder and has nothing to run.
+- `-a` does not take `call`: a usage error.
+
 ## Details
 
 ### Explain by operation word
@@ -38,3 +45,14 @@ The line printed for each path:
 
 - One `<place> <yes|no>` per line. yes means the place counts (see "What counts" in the details of main of base); no means it is not there or does not count. The first yes in order is the one that would run.
 - The place the meta points to comes first. The end of the line is the same as in "Explain by operation word".
+
+### call: which side aos call would choose
+
+The line printed, `<X>` as typed:
+
+- A side chosen by the declaration: `call <X>: <exec|req>, by the declaration "<key>" in <absolute path of the declaration file>`.
+- A side chosen by the files: `call <X>: <exec|req>, by <absolute path>`: what `aos exec` would run, or where requests are accepted.
+- Both sides: `call <X>: refused, both ways (exec: <…>; req: <…>)`, each side written as in the two lines above after "by".
+- Neither, X a folder: `call <X>: nothing (no declaration answers, it takes no requests now, and there is nothing to run)`.
+- Neither, X not a folder: `call <X>: exec, default (<X>)`.
+- What is written wrong in the declaration: warning lines on stderr, as for `aos call`.

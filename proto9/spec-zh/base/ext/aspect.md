@@ -4,7 +4,7 @@
 
 ← [ext](readme.md)
 
-領域、「物件具備領域」、exec 的 metatable、`AOS_OBJ` 見 aos規範/base；請求、根基見 aos規範/base/req；`aos exec`、`aos req`、`aos call`、`aos help` 見 aos規範/base 的支線 cmd；帶、本體裡的清單、`add`、`rm` 見主線。下面的 X 是跑起來的本體（根基），N 是它某一級的 `"ext"` 清單裡的一個名字，S 是它的原始碼夾。
+領域、「物件具備領域」、exec 的 metatable、`AOS_OBJ` 見 aos規範/base；請求、根基見 aos規範/base/req；`aos exec`、`aos req`、`aos call`、`aos help`、`aos decl` 見 aos規範/base 的支線 cmd；帶、本體裡的清單、`add`、`rm` 見主線。下面的 X 是跑起來的本體（根基），N 是它某一級的 `"ext"` 清單裡的一個名字，S 是它的原始碼夾。
 
 ## 面向夾是什麼
 
@@ -73,7 +73,7 @@ N 的程式拿「叫它的那條路徑」的上一層當 X。面向夾是連結�
 
 ## 面向夾的提示
 
-呼叫指到一個面向夾 P、P 又接不了時，`aos` 說一句在 X 上該怎麼打：在現在印的那一行之後，stderr 多一行英文（見細項）。
+呼叫指到一個面向夾 P、P 又接不了時（`aos decl`：P 沒有宣告時），`aos` 說一句在 X 上該怎麼打：在現在印的那一行之後，stderr 多一行英文（見細項）。
 
 - 返回碼與現在印的每一行都不變。
 - 清單只拿來說這一句，不拿來決定跑什麼、送去哪。
@@ -95,5 +95,6 @@ N 的程式拿「叫它的那條路徑」的上一層當 X。面向夾是連結�
 | `aos exec P …`；P 沒有東西可跑（126） | `aos: <P> is the <N> aspect of <X> and has no program attached: aos req <X> <N> <words…>` |
 | `aos call P …`；兩樣都沒有（126） | `aos: <P> is the <N> aspect of <X>: aos call <X> <N> <words…>` |
 | `aos help P …`，不管誰答的；最後一行 | `aos: <P> is the <N> aspect of <X>; all its words: aos help <X> <N> <words…>` |
+| `aos decl P …`；P 沒有 `.decl`（1） | `aos: <P> is the <N> aspect of <X>; its calls are declared there: aos decl <X> <N> <words…>` |
 
 `aos which` 照現在印的，不加提示。

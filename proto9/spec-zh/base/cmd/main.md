@@ -27,6 +27,7 @@
 | `aos call X [argv…]` | 不是基礎操作：先看 X，再發請求或跑它，見 [req.md](req.md) 的「aos call」 |
 | `aos help [X [字…]]` | 不是基礎操作：說出 X 能叫什麼，見 [help.md](help.md) 的「aos help」 |
 | `aos cost X [字…]` | 不是基礎操作：印出 X 宣稱一次呼叫要花多少，見 [cost.md](cost.md) 的「aos cost」 |
+| `aos decl X [字…]` | 不是基礎操作：印出 X 宣告它能被怎麼叫，見 [decl.md](decl.md) 的「aos decl」 |
 | `aos which …` | 只解釋，不執行，見 [which.md](which.md) 的「aos which」 |
 | `aos`（不帶參數） | 特殊模式，見 [shell.md](shell.md) 的「進出特殊模式」 |
 

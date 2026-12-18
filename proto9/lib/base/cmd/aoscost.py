@@ -3,24 +3,13 @@
 # base/cmd/cost.md ("aos cost", "aos cost calls nothing", "Exit codes of aos cost"). A table is only read; a program
 # is run as the asker, stdin empty, AOS_OBJ=X, AOS_OP=cost, no recursion guard, given up after aosquick.WAIT seconds.
 import json
-import numbers
 import os
 
 import aosmt
+from aosdecl import is_cost      # "One cost": the same check where a declaration's "cost" is read
 from aosquick import TIMED_OUT, WAIT, run_quick
 
 OK, NONE, WRONG = 0, 1, 2      # answered; X declares nothing for these words; no X, or X is not there
-
-
-def is_cost(v):
-    """One cost ("One cost"): a number, [low, high] with low not above high, null, a string, or an object of costs."""
-    if isinstance(v, bool):
-        return False
-    if v is None or isinstance(v, (numbers.Real, str)):
-        return True
-    if isinstance(v, list):
-        return len(v) == 2 and all(isinstance(n, numbers.Real) and not isinstance(n, bool) for n in v) and v[0] <= v[1]
-    return isinstance(v, dict) and all(is_cost(c) for c in v.values())
 
 
 def read_table(f):

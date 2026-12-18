@@ -69,7 +69,7 @@ Spec: `iface/base/cmd/main.md#/aos exec`
 - Let `aos` look once and then ask or run:
   `aos call X <words...>`
 
-Mind: when X both runs and takes requests (a running X with an attached program, e.g. `X/eca/.exec`), it does neither and exits 2; type `aos exec` or `aos req` yourself.
+Mind: X's declaration comes first; when it (or, with none, the files) shows both sides, e.g. a running X with an attached program `X/eca/.exec`, it does neither and exits 2; type `aos exec` or `aos req` yourself. `aos which call X <words...>` says beforehand which side it would take.
 Spec: `iface/base/cmd/req.md#/aos call`
 
 ## cost
@@ -79,6 +79,14 @@ Spec: `iface/base/cmd/req.md#/aos call`
 
 Mind: it is X's own claim, and X may declare nothing. `iface/base/cmd/cost.md#/aos cost calls nothing`
 Spec: `iface/base/cmd/cost.md#/aos cost`
+
+## decl
+
+- See how X declares it can be called, calling nothing:
+  `aos decl X agent mail`
+
+Mind: it is X's own claim, and X may declare nothing; nothing declared does not mean X takes nothing. `iface/base/cmd/decl.md#/aos decl calls nothing`
+Spec: `iface/base/cmd/decl.md#/aos decl`
 
 ## which
 

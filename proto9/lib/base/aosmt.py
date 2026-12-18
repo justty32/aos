@@ -1,12 +1,12 @@
-# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target, X's .cost.
+# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target, X's .cost (X's .decl: aosdecl).
 import json
 import os
 import stat as _stat
 
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
-MAPPED = {'exec': '.exec', 'read': '.ls', 'cost': '.cost'}     # operation (or cost, ".cost" in aos-spec/base/cost) -> its key in "mapping"
-KEYS = ('.exec', '.ls', '.sock', '.cost')             # the keys this version reads; others are left for later
+MAPPED = {'exec': '.exec', 'read': '.ls', 'cost': '.cost', 'decl': '.decl'}     # operation (or cost, decl: aos-spec/base/cost, decl) -> its key in "mapping"
+KEYS = ('.exec', '.ls', '.sock', '.cost', '.decl')             # the keys this version reads; others are left for later
 META_MAX = 1 << 20
 
 warn = None     # the aos command sets this to say one line; unset (kernel, agent), warnings are dropped

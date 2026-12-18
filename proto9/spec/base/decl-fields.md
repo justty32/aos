@@ -121,8 +121,8 @@ A reader holding "argument name to value" puts them into words by `"args"`:
 
 - Flags come before positional arguments. A flag is its `flag` followed by the value; a `bool` is the `flag` alone when true and left out when false; with `"value": "optional"` and a `null` value, the `flag` alone; with `"many"`, the whole pair repeats for each value.
 - Positional arguments in `"args"` order; for `"many"`, the values one after another.
-- Put `--` before a `"dashdash"` positional. If another positional value starts with `-`, put `--` before the first positional.
-- If `"stdin"` is written, that value goes on stdin; `json` is written as one line of JSON.
+- Put `--` before a `"dashdash"` positional. If another positional value starts with `-`, put `--` before the first positional. At most one `--` in all: once it is there, a later `"dashdash"` positional adds none.
+- If `"stdin"` is an object (not `null`), that value goes on stdin; `json` is written as one line of JSON.
 - Put in front: `aos`, the key's first word, X, the rest of the key's words; a `<name>` position in the key becomes the name being called. Example: key `req a send` gives `aos req X a send --to /abs/root --status DONE hello`.
 
 ## Composing a tool description
@@ -130,6 +130,6 @@ A reader holding "argument name to value" puts them into words by `"args"`:
 An entry with `"name"` can become a tool description for a model (`name`, `description`, `inputSchema`):
 
 - `name` is `"name"`; `description` is `"help"`.
-- `inputSchema` is an object schema: each argument with a `"name"` is a property; if `"stdin"` is written, one more property `stdin`.
+- `inputSchema` is an object schema: each argument with a `"name"` is a property; if `"stdin"` is an object (not `null`), one more property `stdin`.
 - `"required"`, `"enum"`, and types are copied.
 - With no `"args"`, and `"stdin"` of type `json` with a `"schema"` (for example a tool): `inputSchema` is that schema.

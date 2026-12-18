@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call (aoscall), cost (aoscost), which, help (aoshelpobj); a bare `aos` on a terminal is the interactive mode (aosshell).
+# aos: the entry of the aos command -- the seven operations (aosops), req (aosreq), call (aoscall), cost (aoscost), decl (aosdeclcmd), which (aoswhich), help (aoshelpobj); a bare `aos` on a terminal is the interactive mode (aosshell).
 import os
 import sys
 
@@ -12,10 +12,12 @@ import aospath  # noqa: E402,F401
 import aosaspect
 import aoscall
 import aoscost
+import aosdeclcmd
 import aoshelpobj
 import aosmt
 import aosops
 import aosreq
+import aoswhich
 from aoswire import one_line
 
 HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also the usage ("Its own output and exit code" in aos-spec/base/cmd)
@@ -35,11 +37,12 @@ HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also t
     ('req', 'aos req X [WORDS...]: send one request to X (stdin goes to X)'),
     ('call', 'aos call X [WORDS...]: look at X once; aos exec or aos req when only that side answers, an error (exit 2) when both do'),
     ('cost', 'aos cost X [WORDS...]: what X declares a call costs, from its .cost; calls nothing'),
-    ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which --any DIR: say which metatable would run, run nothing'),
+    ('decl', 'aos decl X [WORDS...]: what X declares it takes, from its .decl; calls nothing'),
+    ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which call X [WORDS...] | aos which --any DIR: say which metatable would run or which side aos call would choose, run nothing'),
     ('help', 'aos help | aos -h | aos --help: this list; aos help SUBCOMMAND: its line; aos help X [WORDS...]: what X takes (both sides)'),
 )
 
-OPWORDS = tuple(aosops.BASE)
+OPWORDS = aoswhich.OPWORDS
 
 
 def say(s, first=''):
@@ -119,7 +122,8 @@ def check_mtpp(env):
     return 0
 
 
-def do_req(args):
+def do_req(args, after=None):
+    """aos req X [WORDS...]; after(): said once more when aos itself could not send it (aos call chose req by a declaration)."""
     if not args:
         return misuse('req needs X')
     for i, a in enumerate(args[1:], 1):     # bytes that are not UTF-8 arrive as lone surrogates; the request line is UTF-8
@@ -152,6 +156,8 @@ def do_req(args):
     sys.stdout.flush()
     rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=note, write_err=write_err)
     h = aosaspect.hint('req', args[0], args[1:]) if rc == 127 and noted else None
+    if after and noted:
+        after()
     if h:
         say(h)
     os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
@@ -161,76 +167,7 @@ def do_call(args, env):
     """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd/req): aoscall -- only one side answers, that side; both, exit 2."""
     if not args:
         return misuse('call needs X')
-    return check_mtpp(env) or aoscall.main(args, env, say, do_req)
-
-
-# ---- which ----
-
-def _labels(op, args):
-    """[(label, args of one plan)] : one per path (several paths: each on its own)."""
-    if op in ('exec', 'wstat', 'mv'):
-        return [(' '.join(args[:2] if op != 'exec' else args[:1]), args)]
-    opts, paths = aosops.split_args(args)
-    if not paths and op in ('stat', 'ls'):
-        paths = ['.']
-    if not paths:
-        return [('', args)]
-    return [(p, opts + ['--', p]) for p in paths]
-
-
-def _has_mt(p, env):
-    return any(aosmt.find_mt(d, o, env) for d, o in p['searched'])
-
-
-def _tail(f, m):
-    """' (mapping in <meta>)' when f is what the meta "mapping" m (aosmt.mapped) points at, else ''."""
-    return ' (mapping in %s)' % m[1] if m and os.path.abspath(f) == os.path.abspath(m[0]) else ''
-
-
-def which_one(op, label, args, flag_a, env):
-    p = aosops.plan(op, args, env)
-    k = p['kind']
-    if k == 'refuse' and not p['searched'] and p['code'] == 2:
-        say(p['msg'])
-        return 2
-    if flag_a:
-        for d, mop in p['searched']:
-            m = aosmt.mapped(d, mop)
-            for f in aosmt.candidates(d, mop, env):
-                print('%s %s%s' % (f, 'yes' if aosmt.usable(f) else 'no', _tail(f, m)))
-    elif k == 'mt':
-        m = aosmt.mapped(p['dir'], p['mop'])
-        print('%s %s: %s%s' % (op, label, os.path.abspath(p['file']), _tail(p['file'], m)))
-    elif k == 'refuse':
-        print('%s %s: refused (%s)' % (op, label, p['msg']))
-    else:
-        name = p['argv'][0] if k == 'cmd' else p['name']
-        print('%s %s: default (%s)' % (op, label, name))
-    return 0 if k == 'mt' or (k == 'refuse' and _has_mt(p, env)) else 1
-
-
-def do_which(args, env):
-    if args[:1] == ['--any']:
-        if len(args) != 2:
-            return misuse('which --any needs one folder')
-        rc = check_mtpp(env)
-        return rc or (0 if any(aosmt.find_mt(args[1], o, env) for o in aosmt.OPS) else 1)
-    flag_a = args[:1] == ['-a']
-    args = args[1:] if flag_a else args
-    if not args or args[0] not in OPWORDS:
-        return misuse('which needs a subcommand word: ' + ' '.join(OPWORDS))
-    rc = check_mtpp(env)
-    if rc:
-        return rc
-    op, rest = args[0], args[1:]
-    out = 1
-    for label, a in _labels(op, rest):
-        r = which_one(op, label, a, flag_a, env)
-        if r == 2:
-            return 2
-        out = min(out, r)
-    sys.stdout.flush()
-    return out
+    return check_mtpp(env) or aoscall.main(args, env, say, warn, do_req)
 
 
 def main(argv):
@@ -254,8 +191,10 @@ def main(argv):
         if not args:
             return misuse('cost needs X')
         return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say)
+    if w == 'decl':      # "aos decl" in aos-spec/base/cmd/decl
+        return check_mtpp(env) or aosdeclcmd.main(args, env, say, warn)
     if w == 'which':
-        return do_which(args, env)
+        return aoswhich.main(args, env, say, warn, check_mtpp)
     if w in OPWORDS:
         rc = check_mtpp(env)
         return rc or aosops.main(w, args, env)

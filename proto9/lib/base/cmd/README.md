@@ -1,4 +1,4 @@
-`aos` 指令：路徑上的七個基礎操作、發請求、`call`、`cost`、`which`、`help`，與不帶參數時的互動模式。
+`aos` 指令：路徑上的七個基礎操作、發請求、`call`、`cost`、`decl`、`which`、`help`，與不帶參數時的互動模式。
 
 # lib/base/cmd
 
@@ -8,13 +8,15 @@
 
 - `aos`：裝好在 `bin/aos`。不帶參數、又不是終端機時印子指令清單、退 2；`aos help` 印同一張清單，`aos help <子指令>` 印那一行，`aos help X [字…]` 問 X 收什麼。
   - 七個操作（stat、read、write、create、remove、wstat、exec，與 `ls`、`cat`、`rm`、`mv` 這些別名）照 metatable 的找法轉派，找不到就做檔案系統原本的事；`aos exec X <字> …` 在 X 沒有 exec 的 metatable 時跑附的 `X/<字>/.exec`。
-  - `req`、`call`、`which`、`cost`、`help` 見規範。發請求的那半在 [base/req](../req/README.md)，metatable 的找法在 `base/aosmt.py`。
+  - `req`、`call`、`which`、`cost`、`decl`、`help` 見規範。發請求的那半在 [base/req](../req/README.md)，metatable 的找法在 `base/aosmt.py`。
   - 不帶參數、stdin 與 stdout 都是終端機：進互動模式（下面兩個檔）。
 
 ## 模組
 
 - `aosops.py`：七個操作的 plan（只找，什麼都不跑，`which` 用）與 main（找了再跑）。
-- `aoscall.py`：`aos call`：看 X 一次，exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做；兩邊都在退 2、說兩邊各憑哪個檔，什麼都不送不跑。現在只看檔案，`sides()` 是之後接宣告的地方。
+- `aoscall.py`：`aos call`：看 X 一次，先看宣告（`base/aosdecl.py`），只有一邊有答的那一條就照那邊；宣告沒答的或沒有宣告，再看檔案：exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做。兩邊都在退 2、說兩邊各憑什麼，什麼都不送不跑。照宣告選的那邊 `aos` 自己送不出、跑不起來時多說一行照哪一條選的。`choose()` 也給 `aos which call` 用。
+- `aosdeclcmd.py`：`aos decl`：讀 X 的宣告（`base/aosdecl.py`），照字挑出條目，一條一行印「鍵 TAB 一行 JSON」；不叫 X。X 前面的旗標現在都不收。
+- `aoswhich.py`：`aos which`：一個操作會跑哪個 metatable（`-a`、`--any`），與 `aos which call`（`aos call` 會選哪一邊、憑什麼）；什麼都不跑。
 - `aoscost.py`：`aos cost`：照 metatable 的找法找 `.cost`，是表就印條目，可執行就帶著字跑；不叫 X。
 - `aoshelpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印。
 - `aosaspect.py`：一個夾是不是它上一層的面向（上一層的 `meta.json` 是 JSON 物件、有 `"ext-original"` 這個鍵、`"ext"` 列了它的名字；原始碼夾的清單沒有 `"ext-original"`，不算）；是的話，`req`、`exec`、`call` 走不通時與 `aos help` 答完後，多說一句該怎麼打（`aos req X N …` 那種字的寫法）；`aos help X` 列附的程式時，也看清單裡列了、`ls` 沒列出的名字（掛載裡的面向夾）。清單只拿來說話，不拿來決定跑什麼、送去哪。

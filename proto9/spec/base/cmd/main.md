@@ -27,6 +27,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 | `aos call X [argv…]` | Not a base operation: looks at X, then sends a request or runs it; see "aos call" in [req.md](req.md) |
 | `aos help [X [words…]]` | Not a base operation: says what can be called on X; see "aos help" in [help.md](help.md) |
 | `aos cost X [words…]` | Not a base operation: prints what X declares a call costs; see "aos cost" in [cost.md](cost.md) |
+| `aos decl X [words…]` | Not a base operation: prints how X declares it can be called; see "aos decl" in [decl.md](decl.md) |
 | `aos which …` | Explains only, runs nothing; see "aos which" in [which.md](which.md) |
 | `aos` (no arguments) | Special mode; see "Entering and leaving special mode" in [shell.md](shell.md) |
 
