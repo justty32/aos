@@ -2,10 +2,12 @@
 # A proc started by kernel exec (AOS_PROC_SELF = its instance X; stdout and stderr joined by the kernel): X/state written
 # through a temp file in its domain folder, X/.sock (all words) and X/<domain>/.sock (the words after "<domain>") served,
 # the proc's own calls (ctl stop, state, status, log, help; anything else: exit 2, "Unknown calls" in aos-spec/proc),
-# SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr.
+# SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr. A proc
+# that calls own_list() (the llm kernel; webchat does not) also has its own list: X/meta.json and "X ext ..." (OwnList).
 import os, select, signal, threading
 
 import aoslib as L
+import extdom
 
 PROC_ENV = 'AOS_PROC_SELF'
 
@@ -40,6 +42,29 @@ def hung_up(out):
         return True
 
 
+class OwnList(extdom.ExtList):
+    """X ext on a proc that carries its own domain and nothing else (as a kernel's "Its own list" in
+    aos-spec/proc/kernel; the llm kernel's: the details of "L is a proc" in aos-spec/llm/kernel): ls prints the domain;
+    add of it: 0, carried already; rm of it: 1, it is that domain itself; any other name: 1; nothing done."""
+
+    def __init__(self, domain, what):
+        super().__init__('X', (), list, base=lambda: [domain])
+        self.domain, self.what = domain, what
+        self.why_fixed[domain] = f'this is {what}: it is that domain itself'
+
+    def add(self, name):
+        if name == self.domain:
+            return super().add(name)
+        return 1, (f'ext add: {name} cannot be taken on ({self.what} carries {self.domain} and nothing else); '
+                   'nothing done')
+
+    def rm(self, name):
+        if name == self.domain:
+            return super().rm(name)
+        return 1, (f'ext rm: "{name}" is not known at this level ({self.what} carries {self.domain} and nothing '
+                   'else); nothing done')
+
+
 class Proc:
     """The proc part. A subclass sets DOMAIN and answers dom(argv, stdin, out) (the argv after the domain name); it may
     override stopping_now() (called once, when ctl stop or SIGTERM comes) and wait_done(kill) (blocks until it can end)."""
@@ -55,6 +80,43 @@ class Proc:
         self.end = threading.Event()
         self.state_text = None
         self.srvs = []
+        self.ext = None              # OwnList once own_list() is called; None: no list, no "ext" word (webchat)
+
+    def own_list(self, what):
+        """This proc has its own list, as any object ("The list in the instance" in aos-spec/base/ext): X/meta.json
+        registers its domain once X/<domain>/.sock is open (register), and X/.sock and X/ext/.sock answer "ext ...".
+        what: how it names itself ("an llm kernel"). Call it before run()."""
+        self.ext = OwnList(self.DOMAIN, what)
+
+    def register(self):
+        """X/meta.json, as a kernel's K/meta.json ("Its own list" in aos-spec/proc/kernel): first start (no such file,
+        or none of the four keys): "ext" and "ext-original" are [domain]; registered the same already: left as it is
+        (content and mtime); anything else in "ext" (a hand edit): warned, taken out; "ext" or "ext-original" missing
+        or not a list while other keys are there: warned, written again; a file that is not a JSON object: not
+        overwritten, one log line. Another writer's keys stay; the temp file goes in X/<domain>/."""
+        p = extdom.meta_path(self.root, 'X')
+        doc, bad = extdom.read_meta(p)
+        if bad:
+            self.log(f'warning: {p}: cannot read it as a JSON object; not written (fix it and start again)')
+            return
+        has = self.ext.names()
+        torn = doc is not None and [x for x in ('ext', 'ext-original') if not isinstance(doc.get(x), list)]
+        if doc is None or not any(x in doc for x in extdom.KEYS):
+            doc = extdom.first_doc(has)
+        elif torn or set(extdom.carried(doc)) != set(has):
+            if torn:
+                self.log(f'warning: {p}: {" and ".join(torn)} missing or not a list; written again')
+            for w in extdom.unknown(has, 'top-level', extdom.carried(doc)):
+                self.log('warning: ' + w)
+            if 'ext-original' in (torn or ()):
+                doc['ext-original'] = list(has)
+            extdom.enlist(doc, has)
+        else:
+            return
+        try:
+            extdom.write_meta(p, doc, self.dir)
+        except OSError as e:
+            self.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
 
     def log(self, msg):
         L.logline(self.DOMAIN, msg)
@@ -67,12 +129,17 @@ class Proc:
     def handle(self, argv, stdin, out):
         """X/.sock: the proc's own calls, or "<domain> ..."."""
         rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
-                ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain'), L.HELP_ROW]
+                ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain')]
+        rows += [('ext ls', f'what this proc carries (only {self.DOMAIN})')] if self.ext else []
+        rows += [L.HELP_ROW]
         if not argv:
             raise L.unknown_word('', rows)
-        rc = L.help_at(argv, rows, out, '', lambda a: self.handle(a, stdin, out), (self.DOMAIN,).__contains__)
+        levels = (self.DOMAIN, 'ext') if self.ext else (self.DOMAIN,)
+        rc = L.help_at(argv, rows, out, '', lambda a: self.handle(a, stdin, out), levels.__contains__)
         if rc is not None:      # "help" in aos-spec/base/call: help <domain> ... goes down to the domain
             return rc
+        if argv[0] == 'ext' and self.ext:    # "Each level manages its own" in aos-spec/base/ext
+            return self.ext.call(argv[1:], out)
         if argv == ['ctl', 'stop']:          # "ctl stop" in aos-spec/proc
             self.stop()
             return 0
@@ -127,8 +194,14 @@ class Proc:
     def run(self):
         """Serve until stopped; then let the replies in flight get their trailers out, take the entries away ("Cleanup"
         in aos-spec/base/req), log "stopped"."""
-        self.srvs = [L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN),
-                     L.serve(os.path.join(self.dir, '.sock'), self.dom, self.DOMAIN)]
+        if self.ext:      # X/<domain>/.sock first, registered once it is there, then X/ext/.sock, X/.sock last ("Order
+            self.srvs = [L.serve(os.path.join(self.dir, '.sock'), self.dom, self.DOMAIN)]      # of opening several socks")
+            self.register()
+            self.srvs += [self.ext.serve(self.root, self.DOMAIN),
+                          L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN)]
+        else:
+            self.srvs = [L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN),
+                         L.serve(os.path.join(self.dir, '.sock'), self.dom, self.DOMAIN)]
         signal.signal(signal.SIGTERM, lambda *_: self.stop(kill=True))
         signal.signal(signal.SIGINT, lambda *_: self.stop(kill=True))
         self.up()

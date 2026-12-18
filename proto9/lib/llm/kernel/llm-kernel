@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 # llm-kernel: the llm kernel L (aos-spec/llm, the llm kernel), the .exec of a source folder S (S/llm/conf.json: its
-# models and presets, read at each start). Run with no argv and AOS_PROC_SELF=L by kernel exec, it serves L/.sock and
-# L/llm/.sock: the proc's calls (ctl stop, state, log, help) and "llm models|presets|status|call|queue|tokens|hook|help".
-# A call: its words and stdin checked (2), the before_call hooks (5 when one blocks), the queue (at most "limit" at
-# once), then the model -- another llm, or an OpenAI chat completions URL asked by L itself. Exit codes: 0 answered,
-# 1 not answered, 2 bad call, 3 passed on from the model, 5 blocked by a hook. Keys stay here: never in argv, stdin,
-# stdout, state, log or under L/llm/; a model's output has them replaced by ***. Each call that ends adds one JSON line
-# to L/llm/ledger/<UTC date>. The parts are mixins: llmkconf (models, presets, reading a call), llmksend (the model,
-# the ledger), prochook (hooks), with the shared constants in llmkbase.
-import json, os, sys, threading, time
+# models and presets, read at each start; L/llm/conf.json first when L has one). Run with no argv and AOS_PROC_SELF=L by
+# kernel exec, it serves L/.sock and L/llm/.sock: the proc's calls (ctl stop, state, log, help), its own list
+# (L/meta.json registers llm; "ext ls|add|rm|help" on L/.sock and L/ext/.sock, proclib.OwnList) and
+# "llm models|presets|status|call|queue|hold|go|drop|move_to|limit|tokens|hook|help". It is proclib's Proc carrying the llm part (llmkpart.LLMPart,
+# with llmkhost.Host: the same part an agent carries, "as-llm" in aos-spec/llm/kernel); everything after "llm" is the
+# part's: exit codes 0 answered, 1 not answered, 2 bad call, 3 passed on from the model, 5 blocked by a hook; keys stay
+# in the process (never in argv, stdin, stdout, state, log or under L/llm/); one ledger line a call in L/llm/ledger/.
+import os, sys
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
@@ -18,230 +17,36 @@ import aospath  # noqa: E402,F401
 import aoslib as L
 from aosmt import obj_of_self
 import proclib as P
-from llmkbase import EVENTS, LIMIT, KILL_GRACE, DAY_RE, USAGE, HELP, Bad, utc_day
-from llmkconf import ConfMixin
-from prochook import HookMixin
-from llmksend import SendMixin
+from llmkhost import Host
+from llmkpart import LLMPart
 
 
-class LLMKernel(ConfMixin, SendMixin, HookMixin, P.Proc):
+class LLMKernel(P.Proc):
+    """A stand-alone L: a proc (proclib: X/.sock, X/state, the signals, the process) carrying the llm part and nothing
+    else; every "llm ..." call is the part's."""
     DOMAIN = 'llm'
 
     def __init__(self, root, src):
         super().__init__(root)
-        self.src = src
-        self.models, self.presets, self.limit = {}, {}, LIMIT
-        self.keys = {}               # model name -> its key (only in this process's memory)
-        self.q = []                  # the calls in the queue: dicts (state waiting|running, t, model, frm, cancel, why)
-        self.n = 0
-        self.children = set()
-        self.ledger_lock = threading.Lock()
-        self.hook_setup('llm', EVENTS, os.path.join(self.dir, 'hooks.json'), 'llm kernel')   # L/llm/hooks.json
-        self.llm_status = None       # what L/llm/status holds now (idle|busy|stopping); 'ended' once it is taken away
+        self.own_list('an llm kernel')      # its own list, as any object (the details of "L is a proc" in aos-spec/llm/kernel)
+        self.part = LLMPart(Host(self.root), src)
 
-    # ----- the calls of the llm domain -----
     def dom(self, argv, stdin, out):
-        try:
-            return self.dom1(argv, stdin, out)
-        except L.UsageError as e:
-            return P.reply(out, 2, self.fail_text(str(e)))
-
-    def dom1(self, argv, stdin, out):
-        if not argv:
-            raise L.unknown_word('', HELP, 'llm')
-        sub, rest = argv[0], argv[1:]
-        rc = L.help_at(argv, HELP, out, 'llm', lambda a: self.dom1(a, stdin, out), ('hook',).__contains__)
-        if rc is not None:      # "help" in aos-spec/base/call: help <word> goes down, <action> help explains it
-            return rc
-        if sub == 'models' and rest in ([], ['-j']):      # "list the models": text, or -j one JSON a line
-            out.write(self.models_json() if rest else self.models_text())
-            return 0
-        if sub == 'presets' and not rest:
-            out.write(self.presets_text())
-            return 0
-        if sub in ('status', 'state') and not rest:      # "llm status" in aos-spec/llm/kernel: its own status, apart from the proc's L/state
-            try:
-                with open(os.path.join(self.dir, 'status')) as fh:
-                    out.write(fh.read())
-            except OSError:
-                out.write(self.status_now() + '\n')
-            return 0
-        if sub == 'call':
-            return self.call(rest, stdin, out)
-        if sub == 'queue' and not rest:
-            out.write(self.queue_text())
-            return 0
-        if sub == 'tokens':
-            p = L.AP('llm tokens')
-            p.add_argument('--day')
-            a = p.parse_args(rest)
-            if a.day is not None and not DAY_RE.match(a.day):
-                return P.reply(out, 2, self.fail_text(f'--day is YYYY-MM-DD (UTC), not "{a.day}"'))
-            out.write(self.tokens(a.day or utc_day()))
-            return 0
-        if sub == 'hook':
-            return self.h_hook(rest, out)
-        if sub == 'models':
-            raise L.UsageError(f'llm models takes only -j (nothing done); {USAGE}')
-        if sub in ('presets', 'status', 'state', 'queue'):
-            raise L.UsageError(f'llm {sub} takes no arguments (nothing done); {USAGE}')
-        raise L.unknown_word(sub, HELP, 'llm')
-
-    def queue_text(self):
-        """llm queue ("llm queue" in aos-spec/llm/kernel): running <n>/<limit> waiting <n>, then the running ones, then the waiting ones in order. No content."""
-        now = time.time()
-        with self.cv:
-            run = [e for e in self.q if e['state'] == 'running']
-            wait = [e for e in self.q if e['state'] == 'waiting']
-            s = f'running {len(run)}/{self.limit} waiting {len(wait)}\n'
-            for e in run + wait:
-                s += f'{e["state"]}\t{int(now - (e["sent"] if e["state"] == "running" else e["t"]))}\t{e["model"]}\t{e["frm"]}\n'
-        return s
-
-    def status_now(self):
-        with self.cv:
-            return 'stopping' if self.stopping else 'busy' if self.q else 'idle'
-
-    def update_state(self):
-        """idle / busy / stopping ("llm status" in aos-spec/llm/kernel) go in L/llm/status (written when it changes, as L/llm/models is
-        written); the proc's L/state holds only running / stopping (proclib)."""
-        with self.cv:
-            s = self.status_now()
-            if s != self.llm_status and self.llm_status != 'ended':
-                self.llm_status = s
-                P.write_file(os.path.join(self.dir, 'status'), s + '\n')
-
-    def call(self, argv, stdin, out):
-        t0 = time.time()
-        try:
-            preset, model, merged, frm = self.resolve_call(argv)
-            raw = stdin.read()
-            try:
-                req = json.loads(raw)
-            except ValueError:
-                raise Bad('stdin is not JSON (it is {"system", "history", "tools"})')
-            if not isinstance(req, dict):
-                raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
-            if 'image' not in self.models[model]['media']:      # only "history" is looked at: a round's pictures are in it too
-                for n, e in enumerate(req.get('history') or [], 1):
-                    if isinstance(e, dict) and e.get('media'):
-                        raise Bad(f'model "{model}" does not accept images (history message {n})')
-            msgs = self.openai_msgs(self.models[model], req)     # L asks it itself: an image that cannot go is a bad call
-        except Bad as e:
-            return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger
-        row = {'from': frm, 'preset': preset, 'model': model}
-        if self.stopping:            # "When the llm kernel stops" in aos-spec/llm/kernel: new ones while stopping: "stopping", 1
-            self.ledger(row, t0, None, 1)
-            return P.reply(out, 1, self.fail_text('stopping'))
-        blocked = self.gate('before_call', {'llm': self.root, 'from': frm, 'preset': preset, 'model': model, 'args': merged})
-        if blocked:                  # "Blocked" in aos-spec/llm/kernel/hook: 5, not queued; in the ledger with rc 5
-            self.ledger(row, t0, None, 5)
-            return P.reply(out, 5, self.fail_text(f'blocked by before_call hook {blocked[0]}: {blocked[1]}'))
-        with self.cv:
-            self.n += 1
-            e = {'n': self.n, 'state': 'waiting', 't': t0, 'sent': None, 'model': model, 'frm': frm,
-                 'cancel': threading.Event(), 'why': None}
-            self.q.append(e)
-        self.update_state()
-        try:
-            got = self.wait_turn(e, out)
-            if got == 'hup':         # "Queue" in aos-spec/llm/kernel: the caller left while it waited: out of the queue; rc null ("Ledger")
-                self.ledger(row, t0, None, None)
-                return 0
-            if got == 'stopping':
-                self.ledger(row, t0, None, 1)
-                return P.reply(out, 1, self.fail_text('stopping'))
-            watch = threading.Thread(target=self.watch_hup, args=(e, out), daemon=True)
-            watch.start()
-            rc, text = self.send(self.models[model], merged, raw, req, e['cancel'], msgs)
-            done = e['cancel'].is_set()
-            e['cancel'].set()        # ends the watch
-            if done and e['why'] == 'hup':
-                self.ledger(row, t0, None, None)
-                return 0
-            if done and e['why'] == 'kill':     # "When the llm kernel stops": cut on kernel kill: "stopping", 1
-                self.ledger(row, t0, None, 1)
-                return P.reply(out, 1, self.fail_text('stopping'))
-            u = None
-            if rc == 0:
-                try:
-                    u = json.loads(text).get('usage')
-                except (ValueError, AttributeError):
-                    u = None
-            self.ledger(row, t0, u, rc)
-            out.write(text if not text or text.endswith('\n') else text + '\n')
-            return rc
-        finally:
-            with self.cv:
-                if e in self.q:
-                    self.q.remove(e)
-                self.cv.notify_all()
-            self.update_state()
-
-    def wait_turn(self, e, out):
-        """The queue ("Queue" in aos-spec/llm/kernel): first come, first sent, at most self.limit at once; no timeout. -> 'go', 'hup' or 'stopping'."""
-        with self.cv:
-            while True:
-                if self.stopping:
-                    return 'stopping'
-                if P.hung_up(out):
-                    return 'hup'
-                running = sum(1 for x in self.q if x['state'] == 'running')
-                head = next((x for x in self.q if x['state'] == 'waiting'), None)
-                if head is e and running < self.limit:
-                    e['state'], e['sent'] = 'running', time.time()
-                    return 'go'
-                self.cv.wait(0.1)
-
-    def watch_hup(self, e, out):
-        while not e['cancel'].wait(0.1):
-            if P.hung_up(out):      # "Queue": the caller left: the model's side is cut too
-                e['why'] = 'hup'
-                e['cancel'].set()
+        return self.part.dom(argv, stdin, out)
 
     # ----- start and stop (aos-spec/proc; "When the llm kernel stops" in aos-spec/llm/kernel) -----
     def up(self):
         self.set_state('running')    # "state" in aos-spec/proc
-        self.update_state()
-        self.log(f'up: {self.root} (src {self.src}; {len(self.models)} models, {len(self.presets)} presets, '
-                 f'at most {self.limit} at once)')
-
-    def down(self):
-        """Ended (its sockets gone): L/llm/status goes too, as an agent takes X/agent/status away -- the one who wrote a
-        domain's status file takes it away; one left by a kill -9 stays."""
-        with self.cv:
-            self.llm_status = 'ended'
-        try:
-            os.unlink(os.path.join(self.dir, 'status'))
-        except OSError:
-            pass
+        self.part.up()
 
     def stopping_now(self):
-        with self.cv:
-            self.cv.notify_all()        # the waiting ones answer "stopping"
-            killed = self.killed
-        self.update_state()
-        if killed:
-            threading.Thread(target=self.cut_later, daemon=True).start()
-
-    def cut_later(self):
-        """On kernel kill ("When the llm kernel stops" in aos-spec/llm/kernel) the ones in flight get KILL_GRACE s; then the model's side is cut, they answer stopping."""
-        end = time.time() + KILL_GRACE
-        with self.cv:
-            while any(e['state'] == 'running' for e in self.q) and time.time() < end:
-                self.cv.wait(0.1)
-            for e in self.q:
-                if e['state'] == 'running' and not e['cancel'].is_set():
-                    e['why'] = 'kill'
-                    e['cancel'].set()
+        self.part.stop(kill=self.killed)
 
     def wait_done(self):
-        with self.cv:
-            while self.q:
-                self.cv.wait(0.1)
-        self.hook_drain()                # let the notify hooks run out (at most 2 s), then end what still runs
-        for p in list(self.children):
-            L.killpg(p)
+        self.part.wait_done()
+
+    def down(self):
+        self.part.close()
 
 
 def main(argv):
@@ -260,8 +65,7 @@ def main(argv):
     os.environ.pop(P.PROC_ENV, None)      # not for the models and hooks it runs
     os.environ.pop('AOS_KERNEL', None)
     k = LLMKernel(root, S)
-    k.hooks_load()
-    k.load()
+    k.part.open()            # a list that cannot be used: one log line, no models (it starts all the same)
     return k.run()
 
 

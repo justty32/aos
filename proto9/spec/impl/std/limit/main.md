@@ -29,9 +29,15 @@ Managers with limits accept `limit` under their domain:
 
 ```
 R D limit ls
+R D limit set <number> <max>
 ```
 
-Print one limit per line in file order: its number (starting at 1), TAB, then single-line JSON.
+`ls` prints one limit per line in file order: its number (starting at 1), TAB, then single-line JSON.
+
+`set` changes the `"max"` of limit `<number>` (numbered as `ls` numbers it) in `limits.json`. Every other limit and key keeps its value. Like any change to the file, it applies from the next judged call.
+
+- Exit code 0: changed. 2: `<number>` or `<max>` is not a number, or the value is not allowed. 1: there is no such limit, or the file cannot be read or written. On a non-zero code nothing changes.
+- A manager's spec may forbid some values for a reading. `set` then returns 2.
 
 ## limits.json
 
@@ -75,9 +81,15 @@ If `limits.json` is unreadable, has the wrong form per "limits.json", contains u
 
 - Exit code 1. Explain the file and reason in English on stdout.
 - Do not silently skip invalid limits and apply the rest.
-- Continue answering read-only calls (`limit ls`, `status`, `help`).
+- Continue answering read-only calls (`limit ls`, `status`, `help`) and `limit set`.
 
 ## Details
+
+### limit
+
+- `set` replaces the whole file at once (a temporary file, then a rename), so a call is never judged on half a file. The file's layout may change; its values do not.
+- `set` is answered on a broken table too, as long as the file is a JSON array: it can fix the broken limit. After the change it says whether the table is still broken.
+- Lowering the `max` of a held reading below what is held now takes nothing back. What is held goes on; later calls follow the new `max`.
 
 ### limits.json
 

@@ -1,0 +1,142 @@
+# llmknote.py: the line's notices as one object for whoever carries L: the events it is told, a tick every second, "llm quiet", the words for "llm queue".
+# Notifier glues the pure watcher (llmkwatch) to the settings files (llmknconf), quiet (llmkquiet) and the sender
+# (llmktell). Event calls are cheap and thread-safe (no I/O but the log); saying and mailing happen in tick(), outside
+# the lock, so a call made by X's own agent in a round (#42) never waits on its own notice.
+import os
+import threading
+import time
+
+from llmknconf import files
+from llmkquiet import Quiet
+from llmktell import Sender
+from llmkwatch import Watcher
+
+TICK = 1.0      # seconds between two ticks
+
+
+class Notifier:
+    """llm_dir: X/llm/. x: X's root. host: None or an llmkhost.Host: has_agent, say(text) -> bool, mail(to, status,
+    title, text) -> True | False | None, busy() -> bool (X's agent is not free to be told now). log(msg): one line in X's log. snapshot() -> {"waiting",
+    "head" (s the first waiting call has waited), "running", "limit"} or None. clock: time.time (tests give a fake)."""
+
+    def __init__(self, llm_dir, x, host, log, snapshot=None, clock=time.time):
+        self.out, self.host, self.snapshot, self.clock = log, host, snapshot, clock
+        self.lock = threading.RLock()
+        self.watch = Watcher(x)
+        self.nconf, self.wconf = files(llm_dir, self.log)
+        self.sender = Sender(host, os.path.join(llm_dir, 'outbox.json'), self.log)
+        self.watch.worker = self.sender.can_say()
+        self.quiet = Quiet(self.log, x)
+        self.stop_ev, self.th = threading.Event(), None
+        with self.lock:
+            self.settings(self.clock())
+
+    def settings(self, now):
+        """(with self.lock) notify.json and window.json read again when they changed. -> window.json's settings."""
+        th, nwhy = self.nconf.get()
+        win, wwhy = self.wconf.get()
+        self.watch.settings(now, th, win, nwhy, wwhy)
+        return win
+
+    def log(self, msg):
+        self.out('notify: ' + msg)
+
+    # ----- events (any thread) -----
+    def _ev(self, name, *a):
+        with self.lock:
+            getattr(self.watch, name)(self.clock(), *a)
+
+    def call_ended(self, model, outcome, cls=None, call=None):
+        """A call ended. outcome: ok | unreachable | failed (cls: 'too fast', 'HTTP <status>', 'other') | timeout | cut."""
+        self._ev('call_ended', model, outcome, cls, call)
+
+    def hook(self, name, outcome, call=None, blockable=None):
+        """A hook ran or was removed. outcome: passed | blocked | crashed | timeout | missing | removed."""
+        self._ev('hook', name, outcome, call, blockable)
+
+    def limits(self, ok):
+        """The limit table was read (ok) or found broken (not ok)."""
+        self._ev('limits', ok)
+
+    def ledger(self, ok):
+        """A ledger line was written (ok) or could not be (not ok)."""
+        self._ev('ledger', ok)
+
+    def started(self, skipped=(), hold=None):
+        """L is up: the names of the model list entries skipped, the hold read from hold.json (or None)."""
+        self._ev('started', list(skipped), hold)
+
+    def hold_pressed(self, h, replaced=False):
+        """h: {"who", "since", "until" (None: no end), "reason"}; times as epoch seconds. replaced: it was held already
+        (who, until and reason replaced, since kept)."""
+        self._ev('hold_pressed', h, replaced)
+
+    def hold_released(self, by, how='go'):
+        """how: 'go' or 'expired'."""
+        self._ev('hold_released', by, how)
+
+    def content_hook(self, by, name, event, target):
+        """A hook given the calls' content (--content) was added."""
+        self._ev('content_hook', by, name, event, target)
+
+    # ----- llm quiet and llm queue -----
+    def quiet_call(self, words, frm, out):
+        """"llm quiet ..." with --from taken off (raises aoslib.UsageError on bad words: the caller answers 2)."""
+        with self.lock:
+            return self.quiet.call(words, frm, out, self.clock())
+
+    def queue_words(self):
+        """'' or 'quiet until 14:30Z' / 'quiet': to add to the first line of "llm queue"."""
+        with self.lock:
+            return self.quiet.line(self.clock())
+
+    # ----- time -----
+    def tick(self):
+        now = self.clock()
+        with self.lock:
+            win = self.settings(now)
+            snap = self.snapshot() if self.snapshot else None
+            if snap is not None:
+                self.watch.queue(now, snap.get('waiting', 0), snap.get('head', 0), snap.get('running', 0),
+                                 snap.get('limit', '-'))
+            self.watch.tick(now)
+            letters, logs = self.watch.drain()
+            note = None
+            if not self.sender.can_say() or (not self.quiet.active(now) and not self._busy()):
+                note = self.watch.take(now, bool(win.get('window')))
+        for m in logs:
+            self.log(m)
+        if note is not None and not self.sender.say(note[0]):
+            with self.lock:
+                self.watch.put_back(note[1])
+        for x in letters:
+            self.sender.letter(win.get('window'), x['title'], x['text'], now)
+        self.sender.flush(now)
+
+    def _busy(self):
+        f = getattr(self.host, 'busy', None)
+        try:
+            return bool(f()) if callable(f) else False
+        except Exception:
+            return False
+
+    def start(self):
+        """A thread that ticks every second until stop()."""
+        def run():
+            while not self.stop_ev.wait(TICK):
+                try:
+                    self.tick()
+                except Exception as e:      # one bad tick must not end the notices, nor the line
+                    self.log(f'tick failed: {type(e).__name__}: {e}')
+        self.th = threading.Thread(target=run, daemon=True)
+        self.th.start()
+
+    def stop(self):
+        """The thread ends; one last tick sends (or keeps in outbox.json) what is waiting."""
+        self.stop_ev.set()
+        if self.th is not None:
+            self.th.join(TICK + 1)
+        try:
+            self.tick()
+        except Exception as e:
+            self.log(f'last tick failed: {type(e).__name__}: {e}')

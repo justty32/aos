@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+# llm-setup: set up the object llm-proxy on this machine in one line: an agent from the shipped eca-claude, its model-list link, carrying llm, its window; then prints what a person still does.
+"""usage: llm-setup --root <root> --repo <folder> --conf <list file> [--window <endpoint>] [--env NAME=VALUE]...
+  Sets up llm-proxy, one object that is an agent and an llm kernel (aos-spec/llm/kernel/as-llm), under the top kernel
+  of <root>: X is <root>/kernel/procs/llm-proxy. Every step is skipped when it is done already, so it can be run
+  again; an X that is there is never restarted, its conversation and letters are left alone.
+    1  start X from $AOS_HOME/src/eca-claude, working in --repo, with its log in X/log
+    2  the link X/llm/conf.json -> --conf (the model list stays in the node's own place)
+    3  X ext add llm
+    4  "window" in X/llm/window.json (only with --window; its other keys are kept)
+    5  print the lines a person still does: the fsm llm lines, their timeout, where the prompt draft is
+  It never opens or closes litellm, never writes into --repo, never calls a model, changes no fsm.
+  --root    this machine's root, a running top kernel (absolute path; a mounted path is turned into the real one)
+  --repo    the folder X works in (absolute path, a folder that is there)
+  --conf    the model list, a readable JSON file (absolute path; put there by the node itself)
+  --window  the endpoint the line mails (absolute path; none: X/llm/window.json is left as it is)
+  --env     one more environment variable for X, as `kernel exec --env` takes it (say, the CLI's own
+            CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when X is started
+  env       AOS_HOME (required): the install X runs from; nothing is written there
+  exit      0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use, nothing done"""
+import errno
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+NAME = 'llm-proxy'
+SOURCE = 'src/eca-claude'      # in the install
+BETWEEN = ('kernel', 'procs')    # the two folders between a kernel and a proc under it
+REAL = '@real'                   # in a mounted tree: the link to the real place (proto9/tool/p9ft)
+HOPS = 8
+REQ_WAIT = 60
+TIMEOUT = 600                    # what each fsm's llm timeout is set to (a call may wait in the line's queue)
+ENV_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
+
+
+class Stop(Exception):
+    """A step failed: the English reason."""
+
+
+def aos(home, words, data=b''):
+    """Run $AOS_HOME/bin/aos with a clean environment (no AOS_* of the caller but AOS_HOME). -> (exit code, output)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_')}
+    env['AOS_HOME'] = home
+    try:
+        r = subprocess.run([os.path.join(home, 'bin', 'aos')] + words, input=data, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, env=env, timeout=REQ_WAIT)
+    except subprocess.TimeoutExpired:
+        return 124, f'no answer within {REQ_WAIT} s'
+    return r.returncode, r.stdout.decode('utf-8', 'replace').strip()
+
+
+def must(home, words, data=b''):
+    rc, out = aos(home, words, data)
+    if rc != 0:
+        raise Stop(f'aos {" ".join(words[:6])} ... failed ({rc}): {out.splitlines()[-1] if out else "no output"}')
+    return out
+
+
+def real_of(path):
+    """A path through a mounted tree -> the real place: the deepest folder on the way that has a link @real is replaced
+    by where that link points (a "@real" right after it goes too); again on the result, at most HOPS times. Reads links
+    only. A path with no @real on its way comes back as it is."""
+    p = os.path.normpath(path)
+    for _ in range(HOPS):
+        parts = [x for x in p.split('/') if x]
+        best = None
+        for i in range(len(parts) + 1):
+            if parts[i - 1:i] == [REAL]:
+                continue                      # P/@real is the link itself, not one more level
+            top = '/' + '/'.join(parts[:i])
+            try:
+                if stat.S_ISLNK(os.lstat(os.path.join(top, REAL)).st_mode):
+                    best = i
+            except OSError as e:
+                if e.errno == errno.ENOTCONN:
+                    raise Stop(f'{top}: a mount whose server is gone (unmount it: fusermount3 -u)')
+        if best is None:
+            return p
+        top = '/' + '/'.join(parts[:best])
+        to = os.readlink(os.path.join(top, REAL))
+        if not to.startswith('/'):
+            raise Stop(f'{top}/{REAL} does not point at an absolute path ({to})')
+        rest = parts[best:]
+        if rest[:1] == [REAL]:
+            rest = rest[1:]
+        if not os.path.isdir(to):
+            raise Stop(f'{path}: its real place {to} is not there')
+        p = os.path.normpath(os.path.join(to, *rest))
+    raise Stop(f'{path}: more than {HOPS} mounts on the way')
+
+
+def start_x(home, o, say):
+    """Step 1: start X under the root's top kernel unless a proc named llm-proxy is there (then it is left alone)."""
+    rows = [r.split('\t') for r in must(home, ['req', o['root'], 'kernel', 'ls', '-l']).splitlines()]
+    row = next((r for r in rows if r and r[0] == NAME), None)
+    src = os.path.join(home, SOURCE)
+    if row:
+        state, target = (row + ['', ''])[1:3]
+        if state != 'running':        # the steps after this one are requests to it: nobody would answer
+            raise Stop(f'{NAME} is there but not running ({state}); start it (kernel start, or wake when sleeping), '
+                       f'then run this again: {os.path.join(home, "bin", "aos")} req {o["root"]} kernel start {NAME}')
+        say(f'step 1, {NAME}: there already (running, from {target}{"" if target == src else "; not " + src})'
+            + ('; --env is used only when it is started: not applied' if o['env'] else ''))
+        return
+    if not os.path.isdir(src):
+        raise Stop(f'the install has no {SOURCE}: this program follows the install and may need changing with it')
+    more = [w for e in o['env'] for w in ('--env', e)]
+    must(home, ['req', o['root'], 'kernel', 'exec', '--name', NAME, '--cwd', o['repo'], '--log', 'log'] + more + [src])
+    say(f'step 1, {NAME}: started from {src}, working in {o["repo"]}')
+
+
+def link_conf(o, x, say):
+    """Step 2: X/llm/conf.json -> --conf. The list must be readable JSON; a link or file there that is not that link
+    stops this step."""
+    try:
+        with open(o['conf'], encoding='utf-8') as f:
+            json.load(f)
+    except (OSError, ValueError) as e:
+        raise Stop(f'step 2: the list {o["conf"]} cannot be read as JSON ({getattr(e, "strerror", None) or e}); '
+                   f'the node puts it there itself, then run this again')
+    link = os.path.join(x, 'llm', 'conf.json')
+    if os.path.islink(link) and os.readlink(link) == o['conf']:
+        return say(f'step 2, {link}: there already')
+    if os.path.lexists(link):
+        what = f'a link to {os.readlink(link)}' if os.path.islink(link) else 'not a link'
+        raise Stop(f'step 2: {link} is there and is {what}, not a link to {o["conf"]}: nothing changed '
+                   f'(to change it: remove it, then run this again; llm reads its list again at ext rm and add llm)')
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    os.symlink(o['conf'], link)
+    say(f'step 2, {link} -> {o["conf"]}')
+    return True
+
+
+def carry(home, x, linked, say):
+    """Step 3: X ext add llm, unless X carries llm already; then X llm models must answer."""
+    if 'llm' in must(home, ['req', x, 'ext', 'ls']).split():
+        say('step 3, llm: carried already' + (' (from before the link: the list is read again only at ext rm and '
+                                              'add llm or a restart of X; not done here)' if linked else ''))
+    else:
+        must(home, ['req', x, 'ext', 'add', 'llm'])
+        say('step 3, llm: carried (ext add llm)')
+    models = must(home, ['req', x, 'llm', 'models']).splitlines()
+    say(f'step 3, llm models: {len(models)} model(s)')
+
+
+def window(o, x, say):
+    """Step 4: "window" in X/llm/window.json, the other keys kept."""
+    p = os.path.join(x, 'llm', 'window.json')
+    have = {}
+    if os.path.lexists(p):
+        try:
+            with open(p, encoding='utf-8') as f:
+                have = json.load(f)
+        except (OSError, ValueError) as e:
+            raise Stop(f'step 4: {p} cannot be read ({getattr(e, "strerror", None) or e}): nothing changed')
+        if not isinstance(have, dict):
+            raise Stop(f'step 4: {p} is not a JSON object: nothing changed')
+    if not o['window']:
+        w = have.get('window')
+        return say(f'step 4, window: no --window; {p} left as it is: ' +
+                   (f'it names {w}' if w else 'no window, so nothing is mailed (the line tells only its log and X)'))
+    if have.get('window') == o['window']:
+        return say(f'step 4, window: there already ({o["window"]})')
+    old = have.get('window')
+    have['window'] = o['window']
+    tmp = p + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(have, ensure_ascii=False) + '\n')
+    os.replace(tmp, p)
+    say(f'step 4, window: {o["window"]}' + (f' (was {old})' if old else '') + f' in {p}')
+
+
+def next_lines(home, x, o, say):
+    """Step 5: what a person still does. Nothing is changed here."""
+    rows = [r.split('\t') for r in must(home, ['req', x, 'llm', 'presets']).splitlines() if r]
+    presets = ', '.join(r[0] for r in rows) or '(none: use --model <name>, see llm models)'
+    aosb = os.path.join(home, 'bin', 'aos')
+    say(f'step 5, done. X is {x}: an agent and an llm kernel. What a person still does (nothing of it is done here):')
+    print(f'''  1. for each fsm F that is to think through this line (F and X written as real paths, never mounted ones;
+     switch them only after step 3 is done):
+       {aosb} req F agent llm set '$AOS_HOME/bin/aos' req {x} llm call <preset> --from F
+       {aosb} req F agent llm timeout {TIMEOUT}
+     the line's presets: {presets}
+  2. X's own system prompt: the draft is {os.path.join(HERE, 'prompt.md')}; it goes into X's own place
+     ({o['repo']}), which this program never writes.
+  3. X's own model ({aosb} req {x} agent llm) must not point at X itself.
+  4. X carries llm: it is not stopped or put to sleep to save; before stopping it, look at
+       {aosb} req {x} llm queue''', flush=True)
+
+
+def options(argv):
+    """-> the options, or raises ValueError(why)."""
+    o = {'root': '', 'repo': '', 'conf': '', 'window': '', 'env': []}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a not in ('--root', '--repo', '--conf', '--window', '--env'):
+            raise ValueError(f'unknown word "{a}"')
+        if i + 1 >= len(argv):
+            raise ValueError(f'{a} needs a value')
+        i += 1
+        if a == '--env':
+            e = argv[i]
+            if not ENV_RE.match(e) or '\n' in e or e.split('=', 1)[1].startswith('~'):
+                raise ValueError(f'--env takes NAME=VALUE (no newline, no "~" at the start of VALUE): "{e}"')
+            o['env'].append(e)
+        else:
+            o[a[2:]] = argv[i]
+        i += 1
+    for k in ('root', 'repo', 'conf'):
+        if not o[k]:
+            raise ValueError('it needs --root, --repo and --conf')
+    for k in ('root', 'repo', 'conf') + (('window',) if o['window'] else ()):
+        if not o[k].startswith('/') or o[k] != os.path.normpath(o[k]):
+            raise ValueError(f'--{k} must be an absolute path without "..", "." or a trailing "/"')
+    if not os.path.isdir(o['repo']):
+        raise ValueError(f'--repo {o["repo"]} is not a folder')
+    return o
+
+
+def main(argv):
+    if argv[:1] in (['help'], ['-h'], ['--help']) or not argv:
+        print(__doc__)
+        return 0 if argv else 2
+    home = os.environ.get('AOS_HOME', '')
+    try:
+        o = options(argv)
+        if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
+            raise ValueError('AOS_HOME must name an aos install (it has no bin/aos)')
+    except ValueError as e:
+        print(f'error: llm-setup: {e} (llm-setup --help)')
+        return 2
+
+    def say(s):
+        print(f'llm-setup: {s}', flush=True)
+    try:
+        for k in ('root', 'window'):
+            if o[k] and real_of(o[k]) != o[k]:
+                say(f'--{k} {o[k]} is a mounted path: using its real place {real_of(o[k])}')
+                o[k] = real_of(o[k])
+        rc, out = aos(home, ['req', o['root'], 'state'])
+        if rc != 0 or out != 'running':
+            raise Stop(f'{o["root"]} does not answer "state" with running ({out or rc}): start it with aos-boot first')
+        x = os.path.join(o['root'], *BETWEEN, NAME)
+        start_x(home, o, say)
+        linked = link_conf(o, x, say)
+        carry(home, x, linked, say)
+        window(o, x, say)
+        next_lines(home, x, o, say)
+    except (Stop, OSError) as e:
+        print(f'error: llm-setup: {e if isinstance(e, Stop) else f"{e.strerror}: {e.filename}"}')
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

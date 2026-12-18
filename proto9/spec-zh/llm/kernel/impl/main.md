@@ -1,16 +1,16 @@
-這份是 llm kernel 規範的實作檔，寫標準的 llm kernel 自己的選擇：名單怎麼登記、出廠約定的三個模型名字、它的上限；`llm limit` 與 `L/llm/limits.json`、它量得到的讀數、什麼時候判斷、寫一串模型的 preset、後面回的 5；細項在檔尾。
+這份是 llm kernel 規範實作檔的主線，寫標準的 llm kernel 自己的選擇：名單怎麼登記、出廠約定的三個模型名字、它的上限；`llm limit` 與 `L/llm/limits.json`、它量得到的讀數、什麼時候判斷、寫一串模型的 preset、後面回的 5、停線的檔、誰按的怎麼顯示；細項在檔尾。
 
-# kernel：實作
+# kernel：實作（名單、上限、停線）
 
-← [kernel](readme.md)
+← [實作](readme.md)
 
-這個檔裡的規範都不要求：別的 llm kernel 可以選別的，也可以完全不設上限（見 aos規範/impl/std）。
+這個檔裡的規範都不要求：別的 llm kernel 可以選別的，也可以完全不設上限（見 aos規範/impl/std）。它的通知在支線 [notify.md](notify.md)。
 
 讀數、三種讀數、`limit`、`limits.json`、「怎麼判斷」「被上限擋下」「表壞了就都不放行」見 aos規範/impl/std/limit。`llm call`、preset、`--model`、`--from`、排隊、`llm presets`、「llm call 的返回碼」見主線；流水帳見支線 tokens；`before_call` 見支線 hook。下面的 L 是標準的 llm kernel 的根基。
 
 ## 模型名單
 
-標準的 llm kernel 的名單寫在它原始碼夾的 `llm/conf.json`，起來時讀一次：改了要重起才算。一個模型一項：
+標準的 llm kernel 的名單是一個檔 `conf.json`，放在節點自己挑的地方。它先看 `X/llm/conf.json`（X 是本體；這個檔可以是連到節點工作處某個檔的連結），沒有再看它原始碼夾的 `llm/conf.json`。llm 這一塊每起來一次就讀一次名單：proc 起來時，或每次 `ext add llm`；改了要等下一次才算。名單裡的相對路徑照連結指到的那個檔所在的夾算。一個模型一項：
 
 | 鍵 | 是什麼 |
 |---|---|
@@ -25,7 +25,7 @@
 
 ## 模型名字
 
-出廠的 fsm 原始碼夾只寫能力名，哪一隻 llm kernel 用 `$AOS_LLM_KERNEL` 給（見 [main-detail.md](main-detail.md) 的「llm call 問一次模型」）。要給它們用的 L 就登記這三個名字，別的名字隨 L 取：
+出廠的 fsm 原始碼夾只寫能力名，哪一隻 llm kernel 用 `$AOS_LLM_KERNEL` 給（見 [main-detail.md](../main-detail.md) 的「llm call 問一次模型」）。要給它們用的 L 就登記這三個名字，別的名字隨 L 取：
 
 | 名字 | 要會什麼 | 用它的原始碼夾 |
 |---|---|---|
@@ -41,6 +41,10 @@
 標準的 llm kernel 在它的 `llm` 領域名底下收上限：`L llm limit ls`，檔是 `L/llm/limits.json`。
 
 沒有這個檔就沒有上限：用量只記，不因為用量拒絕誰。
+
+`L llm limit set <第幾條> <最多>` 改一條上限的 `"max"`（見 aos規範/impl/std/limit 的「limit」），跟支線 queue 的按鈕一樣收 `--from`。`running` 的上限 `max` 至少是 1：表裡寫得比 1 小就是表壞了，`limit set` 要改成這樣回 2。要停送，用 `hold`。
+
+`llm queue` 第一行的上限，是給大家一起（`"who": "all"`、沒寫 `"model"`、不是 `warn`）的 `running` 上限裡最小的 `max`；沒有這種上限就是名單的 `"limit"`。
 
 ## llm kernel 的讀數
 
@@ -60,6 +64,8 @@
 
 - 被上限擋下：返回碼 5。這次呼叫不進隊伍、不送。流水帳記一行，`rc` 是 5，`in`、`out` 是 null。
 - 佔著的讀數到了上限、寫的是 `wait`：這次呼叫在隊伍裡等，先來先送。
+- 排最前面的那一個送出去之前再判斷一次。這時被上限擋下就回 5；表壞了回 1。
+- 停線不改這些；它只擋往後面送。
 - 用量最多會超過上限「那時正在送的那幾次」：L 算的是流水帳裡已經有的。
 
 ## preset 寫一串模型
@@ -76,11 +82,20 @@ preset 可以寫好幾個模型，有順序。用這個 preset 的呼叫，用�
 
 主線的「llm call 的返回碼」只把 3 與 2 原樣轉回，其他非 0 一律轉成 1。標準的 llm kernel 連 5 也留著，上面那個 kernel 擋下的呼叫才不會被當成晚點再試可能會好的。
 
+## 停線跨重起
+
+標準的 llm kernel 把停線狀態放在 `L/llm/hold.json`，經暫存檔寫：`{"who", "since", "until", "reason"}`，時間的寫法跟 `llm queue` 一樣，停到 `go` 的 `"until"` 是 null。沒有這個檔就是沒停著。檔讀不懂：當成停著、停到 `go`，log 記一行。
+
+## 誰按的
+
+log、`llm queue`、被丟的那一行裡，L 自己寫成 `X itself (<路徑剩下的部分>)`。其他名字裡字母、數字、`.`、`_`、`/`、`-` 以外的字換成 `?`，最多 40 個字；`-` 寫成 `unknown (no --from)`。理由變成一行，最多 200 個字。
+
 ## 細項
 
 ### llm kernel 的讀數
 
 - 一條上限可以多帶一個鍵 `"model"`：只算那個模型的呼叫。
+- `"model"` 寫了名單裡沒有的模型，表就算壞了。
 - `"who"` 的名字是 `--from` 報的名字。它是自己報的，所以這種上限只擋失手。
 - `"run"` 從 L 這次起來算起；`"day"`、`"total"` 從流水帳的檔加起來。
 - 回覆沒帶用量的呼叫，`in`、`out` 加 0。從來不回用量的模型，改用 `calls` 設上限。
@@ -90,6 +105,7 @@ preset 可以寫好幾個模型，有順序。用這個 preset 的呼叫，用�
 
 - `before_call` 的 hook 看到的是挑好的那個模型。
 - `llm queue` 裡等著的呼叫，等的是 `running`。
+- 排最前面的那一個在等 `"who": "each"` 的上限時，後面的也一起等：先來先送。
 
 ### preset 寫一串模型
 

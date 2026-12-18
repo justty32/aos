@@ -1,16 +1,16 @@
-This file records the standard llm kernel's implementation choices: how the model list is recorded, the three agreed model names, limits, readings, when limits are checked, presets with model lists, and forwarding exit code 5; details are at the end.
+This file is the main part of the standard llm kernel's implementation file: how the model list is recorded, the three agreed model names, limits, readings, when limits are checked, presets with model lists, forwarding exit code 5, the hold file, and how who pressed is shown; details are at the end.
 
-# kernel: implementation
+# kernel: implementation (model list, limits, hold)
 
-← [kernel](readme.md)
+← [implementation](readme.md)
 
-Nothing here is required by the spec. Another llm kernel may choose differently or have no limits (see aos-spec/impl/std).
+Nothing here is required by the spec. Another llm kernel may choose differently or have no limits (see aos-spec/impl/std). Its notices are in the branch [notify.md](notify.md).
 
 Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit", "A broken table lets nothing through": see aos-spec/impl/std/limit. `llm call`, preset, `--model`, `--from`, the queue, `llm presets`, "llm call exit codes": see main; the ledger: see the branch tokens; `before_call`: see the branch hook. Below, L is the endpoint of the standard llm kernel.
 
 ## Model list
 
-The standard llm kernel's list is in `llm/conf.json` in its source folder, read once at start: a change counts only after a restart. One entry per model:
+The standard llm kernel's list is one file, `conf.json`, in a place the node chooses. It looks at `X/llm/conf.json` first (X is the instance; the file may be a link to a file in the node's working place), then at `llm/conf.json` in its source folder. It reads the list once each time the llm part starts — the proc's start, or each `ext add llm`: a change counts only after that. Relative paths in the list resolve from the folder of the file the link points to. One entry per model:
 
 | Key | What it is |
 |---|---|
@@ -25,7 +25,7 @@ The standard llm kernel's list is in `llm/conf.json` in its source folder, read 
 
 ## Model names
 
-The shipped fsm source folders write only capability names; which llm kernel is given with `$AOS_LLM_KERNEL` (see "llm call asks the model once" in [main-detail.md](main-detail.md)). An L meant for them records these three names; L may choose any other names:
+The shipped fsm source folders write only capability names; which llm kernel is given with `$AOS_LLM_KERNEL` (see "llm call asks the model once" in [main-detail.md](../main-detail.md)). An L meant for them records these three names; L may choose any other names:
 
 | Name | Must be able to | Source folder using it |
 |---|---|---|
@@ -41,6 +41,10 @@ The shipped fsm source folders write only capability names; which llm kernel is 
 The standard llm kernel provides limits under its `llm` domain: `L llm limit ls`, with the file `L/llm/limits.json`.
 
 Without this file, there are no limits: record usage, but refuse no calls because of it.
+
+`L llm limit set <number> <max>` changes one limit's `"max"` (see "limit" in aos-spec/impl/std/limit); it takes `--from` like the buttons of the branch queue. A limit on `running` has a `max` of at least 1: a table with less there is broken, and `limit set` refuses it with 2. To stop sending, use `hold`.
+
+The limit in the first line of `llm queue` is the smallest `max` of the `running` limits for everyone together (`"who": "all"`, no `"model"`, not `warn`); without one, the list's `"limit"`.
 
 ## Readings of the llm kernel
 
@@ -60,6 +64,8 @@ First reject invalid calls with 2. For valid calls, L checks limits before `befo
 
 - If a limit blocks the call, return exit code 5 without queueing or sending it. Add one ledger line with `rc` 5 and `in`, `out` null.
 - If a held reading reaches a limit set to `wait`, queue the call, first come, first sent.
+- Judge the first waiting call again before sending it. If a limit now refuses it, it gets 5 then; a broken table, 1.
+- A hold changes none of this; it only stops sending onward.
 - Usage can exceed a limit by at most the calls currently being sent: L counts only what is already in the ledger.
 
 ## A preset with a list of models
@@ -76,11 +82,20 @@ If what is behind a model name returns 5 (for example another llm kernel blockin
 
 "llm call exit codes" in main passes through only 3 and 2 and maps other non-zero codes to 1. The standard llm kernel also preserves 5, so a call blocked by an upper kernel is not mistaken for a retryable failure.
 
+## The hold across a restart
+
+The standard llm kernel keeps the hold in `L/llm/hold.json`, written through a temporary file: `{"who", "since", "until", "reason"}`, times as in `llm queue`, `"until"` null until `go`. No file: not held. A file that cannot be read: held until `go`, with one log line.
+
+## Who pressed
+
+The log, `llm queue`, and the dropped line show who as `X itself (<the rest of the path>)` for L itself. Any other name is shown with characters other than letters, digits, `.`, `_`, `/`, `-` replaced by `?`, at most 40 characters; `-` as `unknown (no --from)`. A reason becomes one line of at most 200 characters.
+
 ## Details
 
 ### Readings of the llm kernel
 
 - A limit may also have `"model"`: count only that model's calls.
+- A `"model"` that is not in the model list makes the table broken.
 - `"who"` matches the name given with `--from`. It is self-reported, so this limit only guards against mistakes.
 - `"run"` counts from L's latest start; sum `"day"` and `"total"` from ledger files.
 - A call without usage adds 0 to `in` and `out`. For models that never report usage, limit `calls` instead.
@@ -90,6 +105,7 @@ If what is behind a model name returns 5 (for example another llm kernel blockin
 
 - The `before_call` hooks see the selected model.
 - A waiting call in `llm queue` is waiting on `running`.
+- The first waiting call that waits on a limit with `"who": "each"` holds up the calls behind it too: first come, first sent.
 
 ### A preset with a list of models
 

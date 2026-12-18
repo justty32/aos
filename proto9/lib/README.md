@@ -21,12 +21,12 @@
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help 與存進本體的那份），agent、eca、kernel 各級共用 |
 | `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用） |
-| `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用） |
+| `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用；`own_list` 讓 proc 有自己的清單，llm kernel 用） |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
 | [proc/ns/](proc/ns/README.md) | 關起來跑（`--ns`） |
 | [llm/](llm/README.md) | 出廠的 llm |
-| [llm/kernel/](llm/kernel/README.md) | llm kernel |
+| [llm/kernel/](llm/kernel/README.md) | llm kernel（自己一隻 proc，或帶在 agent 身上） |
 | [webchat/](webchat/README.md) | webchat proc |
 | [agent/](agent/README.md) | agent 本身；底下 `image/`（`agentmedia.py`，沒有入口）與各擴充的夾，見那份 |
 

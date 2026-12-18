@@ -6,13 +6,22 @@ This file contains details of llm kernel rules in main; each section uses the co
 
 L is the endpoint of the llm kernel.
 
+## L is a proc
+
+L has the list in the instance like any object (see "The list in the instance" in aos-spec/base/ext), as a kernel has its own list in aos-spec/proc/kernel.
+
+- What L's level carries is `llm`: registered in `L/meta.json` once `L/llm/.sock` is open. On the first start `"ext"` and `"ext-original"` are both `["llm"]`.
+- So `L/llm` is L's llm aspect folder (see "What an aspect folder is" in aos-spec/base/ext).
+- `L ext ls` prints `llm`, and `ext add llm` says it is carried already: exit code 0. `ext add` cannot take on anything else, and `ext rm llm` cannot take it off: exit code 1, nothing done.
+- When an object carries llm (see [as-llm.md](as-llm.md)), that object's own list names `llm` beside its other domains; the llm kernel does not write it a second time.
+
 ## llm status
 
 A stale `L/llm/status` left after a forced kill such as SIGKILL is not handled. If `L/state` is absent, do not trust `L/llm/status`.
 
 ## Model list
 
-- In a list file, resolve relative paths from its folder.
+- In a list file, resolve relative paths from its folder; when the file is a link, from the folder of the file it points to.
 - When another llm is behind a name, that program and its arguments are written per "Programs to run later" in aos-spec/base/req; in a list file they follow "Written in a file" there, and a replaced word is not joined to that folder.
 - Skip entries that violate this spec (for example key-file permissions or preset names) and write one line to L's log. Still start L.
 

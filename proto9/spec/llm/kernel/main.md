@@ -16,7 +16,7 @@ It does not manage procs and has none of the `exec`, `kill`, `ls`, or `procs` co
 
 ### L is a proc
 
-The llm kernel is a proc in front of the real model endpoints. Its `llm call` is an llm that accepts requests per aos-spec/llm.
+The llm kernel is a proc in front of the real model endpoints (an object can also carry it: see [as-llm.md](as-llm.md)). Its `llm call` is an llm that accepts requests per aos-spec/llm.
 
 - L itself accepts requests (`.sock`).
 - `state` (`status`), log, and `ctl stop` follow aos-spec/proc.
@@ -25,7 +25,7 @@ The llm kernel is a proc in front of the real model endpoints. Its `llm call` is
 
 Call the llm kernel at L with words starting with `llm`: `L llm <subcommand>` (see "Order of words" in aos-spec/base).
 
-Keep its files under `L/llm/` (see "Wrap the endpoint's top level" in aos-spec/base/req). This is layout, not a second call form. `L/llm` accepts the same words without the leading `llm`; specs and examples write `L llm …`.
+Keep its files under `L/llm/` (see "Wrap the endpoint's top level" in aos-spec/base/req). `L/llm` accepts the same words without the leading `llm`: it is L's llm aspect folder (see "Two spellings of one call" in aos-spec/base/ext). Specs and examples write `L llm …`.
 
 ### llm status
 
@@ -127,7 +127,7 @@ Pass a message's `"media"` unchanged (see the branch "Images in" of aos-spec/llm
 
 ### Queue
 
-Limit the number of calls sent onward at once; the limit counts only how many are being sent at the same time. Calls beyond that limit wait in a first-come, first-sent queue, with no priority.
+Limit the number of calls sent onward at once; the limit counts only how many are being sent at the same time. Calls beyond that limit wait in a first-come, first-sent queue, unless a call was moved (see the branch [queue.md](queue.md)).
 
 - The implementation chooses a configurable limit and decides whether to add other kinds of limits.
 - Waiting calls have no timeout.
@@ -135,13 +135,7 @@ Limit the number of calls sent onward at once; the limit counts only how many ar
 
 ### llm queue
 
-`llm queue`: the first line is `running <number being sent>/<limit> waiting <number waiting>`. List one call per line after it: calls being sent first, then waiting calls in order.
-
-```
-running|waiting TAB seconds so far TAB model name TAB given name
-```
-
-Include no conversation content.
+`llm queue`: a first line with how many calls are being sent and waiting, then one call per line, calls being sent first, then waiting calls in order. The lines are in "llm queue lines" in the branch [queue.md](queue.md). Include no conversation content.
 
 ### When the llm kernel stops
 

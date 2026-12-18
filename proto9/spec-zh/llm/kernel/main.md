@@ -16,7 +16,7 @@ llm kernel 是 llm 領域的 kernel。kernel 是管資源和排程的東西，ll
 
 ### L 是一隻 proc
 
-llm kernel 是一隻 proc，背後接真正的端點。它的 `llm call` 就是一個 llm（aos規範/llm 說的那種，收請求的）。
+llm kernel 是一隻 proc，背後接真正的端點（物件也能帶上它，見 [as-llm.md](as-llm.md)）。它的 `llm call` 就是一個 llm（aos規範/llm 說的那種，收請求的）。
 
 - L 本身收請求（`.sock`）。
 - `state`（`status`）、log、`ctl stop` 照 aos規範/proc。
@@ -25,7 +25,7 @@ llm kernel 是一隻 proc，背後接真正的端點。它的 `llm call` 就是�
 
 叫 llm kernel 是對 L 叫，字以 `llm` 開頭：`L llm <子指令>`（見 aos規範/base 的「字的順序」）。
 
-llm kernel 自己的檔都放 `L/llm/` 底下（見 aos規範/base/req 的「根基的頂層建議包好」）。這是擺法，不是另一種叫法：`L/llm` 收同樣的字、不帶開頭的 `llm`，規範與例子都寫 `L llm …`。
+llm kernel 自己的檔都放 `L/llm/` 底下（見 aos規範/base/req 的「根基的頂層建議包好」）。`L/llm` 收同樣的字、不帶開頭的 `llm`：它是 L 的 llm 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）。規範與例子都寫 `L llm …`。
 
 ### llm status
 
@@ -127,7 +127,7 @@ L 不認得的旗標，或那個模型不收的旗標，算叫法不對，不偷
 
 ### 排隊
 
-同時往後面送的有上限，上限只管同時幾個在送。超過的排隊，先來先送，不分先後。
+同時往後面送的有上限，上限只管同時幾個在送。超過的排隊，先來先送，除非被挪過（見支線 [queue.md](queue.md)）。
 
 - 幾個是實作，可設定；要不要再加別種上限也是實作。
 - 排著的不設逾時。
@@ -135,13 +135,7 @@ L 不認得的旗標，或那個模型不收的旗標，算叫法不對，不偷
 
 ### llm queue
 
-`llm queue`：第一行 `running <在送的個數>/<上限> waiting <排著的個數>`。之後一行一個，先列在送的、再照順序列排著的：
-
-```
-running|waiting TAB 已經幾秒 TAB 模型名字 TAB 報的名字
-```
-
-不印對話內容。
+`llm queue`：第一行說幾個在送、幾個排著，之後一行一個，先列在送的、再照順序列排著的。每一行長什麼樣見支線 [queue.md](queue.md) 的「llm queue 的每一行」。不印對話內容。
 
 ### llm kernel 停時
 

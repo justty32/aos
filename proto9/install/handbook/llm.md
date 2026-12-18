@@ -59,7 +59,7 @@ Spec: `iface/llm/kernel/main.md#/llm presets`
   `echo '{"history": [{"role": "user", "text": "hello"}]}' | aos req L llm call P --from me`
 
 Mind: exit 1 may work later, 2 means change the call. `iface/llm/kernel/main.md#/llm call exit codes`
-Mind: exit 5 means blocked, so retrying will not help: by a hook, or by a limit of ours. `iface/llm/kernel/hook.md#/Blocked` `iface/llm/kernel/impl.md#/When the llm kernel judges`
+Mind: exit 5 means blocked, so retrying will not help: by a hook, or by a limit of ours. `iface/llm/kernel/hook.md#/Blocked` `iface/llm/kernel/impl/main.md#/When the llm kernel judges`
 Spec: `iface/llm/kernel/main.md#/llm call asks the model once`
 Spec, the conversation on stdin: `iface/llm/main.md#/stdin`
 
@@ -82,10 +82,30 @@ Spec: `iface/llm/kernel/tokens.md#/llm tokens`
 
 ## llm queue
 
-- See the calls being sent and waiting:
+- See the calls being sent and waiting, each with its number, and whether the line is held:
   `aos req L llm queue`
 
-Spec: `iface/llm/kernel/main.md#/llm queue`
+Spec: `iface/llm/kernel/queue.md#/llm queue lines`
+
+## hold, go, drop, move_to
+
+- Stop sending (calls in flight finish; waiting and new calls wait), for 10 minutes or until go:
+  `aos req L llm hold 10m fixing the upstream --from <you>`, `aos req L llm go --from <you>`
+- Drop call 7 (its caller gets 5 and your reason), or move it first among the waiting:
+  `aos req L llm drop 7 too big --from <you>`, `aos req L llm move_to 7`
+
+Mind: a hold stops the line for every caller; say so before you hold. A reason reaches the caller's model: keep it a short fixed sentence.
+Spec: `iface/llm/kernel/queue.md`
+
+## notices, quiet, window letters
+
+- When the line goes bad (a backlog, a model unreachable, failing or timing out, a hook broken, ...), L says one line, starting `[llm line]`, to the agent that carries it (from `<X>/llm`). It holds only counts, names and times, never a call's content or an upstream's words. A stand-alone L only logs it.
+- Hold the notices for a while (letters to the window still go; a restart ends it):
+  `aos req L llm quiet 30m reading the logs --from <you>`, `aos req L llm quiet off --from <you>`
+- Thresholds are in `L/llm/notify.json`; the window that gets letters (a hold, a hold or a bad condition lasting long, a hook given the calls' content) is in `L/llm/window.json`. Unsent letters wait in `L/llm/outbox.json`.
+
+Mind: a notice is not an order; the line keeps running. If nothing gets better, the window hears of it.
+Spec: `iface/llm/kernel/impl/notify.md`
 
 ## llm status
 
@@ -117,12 +137,12 @@ How one call goes through L, in the order it happens:
 5. One reply comes back, and L does not retry a failure. `iface/llm/kernel/main.md#/L does not retry`
 6. One line goes into the ledger. `iface/llm/kernel/tokens.md#/Ledger`
 
-Ours, not the spec's: the model list, keys and limits are in `iface/llm/kernel/impl.md#/Model list`
+Ours, not the spec's: the model list, keys and limits are in `iface/llm/kernel/impl/main.md#/Model list`
 
 ## names
 
 How an agent ends up on a real model:
 
-1. A shipped fsm source writes only a capability name and `$AOS_LLM_KERNEL`. `iface/llm/kernel/impl.md#/Model names`
+1. A shipped fsm source writes only a capability name and `$AOS_LLM_KERNEL`. `iface/llm/kernel/impl/main.md#/Model names`
 2. The agent is started with that env name set to an L. `iface/llm/kernel/main-detail.md#/llm call asks the model once`
 3. That L records the name with the real model behind it. `iface/llm/kernel/main.md#/Model list`

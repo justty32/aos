@@ -40,7 +40,8 @@ WORDS = {
          ('agent', 'the agent domain: talk to it, steer it, its conversation, model, tools, hooks, timer, mail'),
          ('eca', 'the CLI screen of this eca: open, close, watch, peek'),
          ('wca', 'the web chat session of this wca: session, new'),
-         ('attention', 'the queue for the user behind this node: ask, notify, listen, status')],
+         ('attention', 'the queue for the user behind this node: ask, notify, listen, status'),
+         ('llm', 'the llm kernel this object is too: models, call, queue, hold, drop, limit, tokens, hook')],
     ('ctl',): [('stop', 'stop this agent; the calls in hand are still answered')],
     ('cwd',): [('set <absolute folder>', 'the folder the agent and what it runs work in from now on')],
     ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS),
@@ -116,7 +117,7 @@ WORDS = {
                ('ext ls | add <name> | rm <name>', 'what the wca level carries')]}
 HIDDEN = {('ctl',): ('pause', 'resume'), ('agent',): ('state',)}     # taken, not listed (status; refused there)
 OPEN = {('agent', 'hook')}     # a level whose next word may be a name (an event), not only its own words
-ELSEWHERE = ('kernel', 'ext', 'attention')  # levels answered by another part (kerncalls, extdom, attention_plug): "help <word>" goes on to them
+ELSEWHERE = ('kernel', 'ext', 'attention', 'llm')  # levels answered by another part (kerncalls, extdom, attention_plug, the llm part): "help <word>" goes on to them
 
 
 def level_of(words):
@@ -156,6 +157,8 @@ class HelpMixin:
             return self.ext_here(w)
         if lv == () and w == 'attention':
             return self.attention_on()
+        if lv == () and w == 'llm':
+            return self.llm_on()
         if lv == ('eca',) and w == 'claude':
             return self.eca_has('claude')
         if lv == ('agent',) and w in ('goal', 'compact'):

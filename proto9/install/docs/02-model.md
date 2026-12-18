@@ -20,4 +20,4 @@ ln -s $AOS_HOME/lib/llm/kernel/llm-kernel L/.exec
 {"models": [{"name": "smart-good", "about": "…", "openai": {"url": "https://<主機>/v1/chat/completions", "model": "<上游的真名>"}, "key_file": "<金鑰檔>"}], "presets": []}
 ```
 
-乙別整個複製 `src/llm`（`.exec` 是相對連結，搬出去就斷）；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`（規範 `llm/kernel/impl.md`）。
+乙別整個複製 `src/llm`（`.exec` 是相對連結，搬出去就斷）；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`（規範 `llm/kernel/impl/main.md`）。

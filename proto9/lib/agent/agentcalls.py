@@ -1,6 +1,6 @@
 # agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock, dispatched to its parts; a mixin of agent.Agent.
-# The proc's own calls (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, "ext", "eca", "wca", and
-# "agent ..." to the parts.
+# The proc's own calls (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, "ext", "eca", "wca",
+# "attention", "llm" (the llm part, agentextllm) and "agent ..." to the parts.
 import os
 
 import aoslib as L
@@ -15,7 +15,11 @@ class CallsMixin:
     # ----- the calls -----
     def handle(self, argv, stdin, out):
         """PROC/.sock: the proc's own (ctl stop|pause|resume, state, status, src, log, cwd), the kernel domain (aos-spec/proc/kernel/as-kernel:
-        it is a kernel for its subagents) and the agent domain. Whatever changed is saved (kept across a restart)."""
+        it is a kernel for its subagents) and the agent domain. Whatever changed is saved (kept across a restart). "llm ..."
+        (as-llm in aos-spec/llm/kernel) goes to the llm part at once: no lock of the agent's, nothing to save, so it is
+        answered while a round runs, a call from that round too."""
+        if argv[:1] == ['llm']:
+            return self.h_llm(argv[1:], stdin, out)
         try:
             return self.handle1(argv, stdin, out)
         finally:
@@ -23,7 +27,7 @@ class CallsMixin:
 
     def handle1(self, argv, stdin, out):
         usage = ('usage: ctl stop | status | src | log | cwd [set <abs>] | ext ls|add ... | kernel ... | agent ... | eca ... (an eca) | '
-                 'wca ... (a wca) | help')
+                 'wca ... (a wca) | llm ... (carries llm) | help')
         if not argv:
             raise L.UsageError(usage)
         rc = self.help_check(argv, out, lambda a: self.handle1(a, stdin, out))      # "help" in aos-spec/base/call
@@ -87,6 +91,7 @@ class CallsMixin:
             return self.h_eca(rest, stdin, out)
         if head == 'wca': return self.h_wca(rest, stdin, out)      # "wca session", "wca new" in aos-spec/agent/wca (agentwca.py)
         if head == 'attention': return self.h_attention(rest, stdin, out)      # aos-spec/agent/attention (attention_plug.py)
+        if head == 'llm': return self.h_llm(rest, stdin, out)      # "help llm" comes here (as-llm in aos-spec/llm/kernel; agentextllm.py)
         raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # "Unknown calls" in aos-spec/proc
 
     def h_agent(self, argv, stdin, out):

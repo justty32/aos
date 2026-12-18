@@ -1,7 +1,9 @@
-# llmkbase.py: what the parts of the llm kernel share (llm-kernel and its mixins llmkconf, llmksend) -- the flags,
-# limits and timeouts, the usage line and the words of help, Bad (a bad call, exit 2) and utc_day.
+# llmkbase.py: what the parts of the llm kernel share (llmkpart and its mixins llmkconf, llmksend) -- the flags,
+# limits and timeouts, the usage line and the words of help, Bad (a bad call, exit 2), utc_day, and button_args (the
+# words of hold, go, drop, move_to, limit set, quiet).
 import re, time
 
+from aosargs import UsageError
 from aoshelp import HELP_ROW
 
 FLAGS = {'--temperature': ('temperature', float), '--top-p': ('top_p', float), '--top-k': ('top_k', int),
@@ -15,8 +17,12 @@ TAIL = 20                      # "stdout on non-zero" in aos-spec/llm/kernel: at
 KEY_TO_ENV = 'LLM_API_KEY'     # ours: the env name a self-executed model gets its key in ("Keys for another llm" in aos-spec/llm/kernel/key), unless "key_to_env"
 DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 USAGE = ('usage: llm models [-j] | presets | status (= state) | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
-         'tokens [--day YYYY-MM-DD] | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] <target> | '
+         'hold [<duration>] [reason...] [--from <name>] | go [--from <name>] | drop <number> [reason...] [--from <name>] | '
+         'move_to <number> [<position>] [--from <name>] | quiet [<duration>] [reason...] [--from <name>] | '
+         'quiet off [--from <name>] | limit ls | limit set <number> <max> [--from <name>] | '
+         'tokens [--day YYYY-MM-DD] | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] [--content] <target> | '
          'hook <event> rm <name> | hook <event> ls')
+FROM_ROW = ('--from <name>', 'who presses it (kept in the log; X\'s root or a path under it is X itself)')
 
 HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB about (- for none; text is not listed)', [
             ('-j', 'one JSON a line: {"name", "media", "media_out", "about"}')]),
@@ -26,7 +32,23 @@ HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB abou
             ('<preset>', 'a preset name: its model and flags'), ('--model <name>', 'the model, by its name in llm models'),
             ('flags', ' '.join(FLAGS) + ': passed to the model'), ('--from <name>', 'who calls (kept in the ledger)'),
             ('stdin', 'the conversation, JSON')]),
-        ('queue', 'list the calls waiting and sending'), ('tokens [--day YYYY-MM-DD]', 'add up a day\'s tokens (UTC)'),
+        ('queue', 'list the calls sending and waiting: number, state, seconds, model, name, bytes, messages; the first line says a hold'),
+        ('hold [<duration>] [<reason>...] [--from <name>]', 'stop sending onward: calls in flight finish, waiting and new ones wait', [
+            ('<duration>', 'it releases itself then: 90, 90s, 10m, 2h, 1d; none = until go'),
+            ('<reason>', 'one short sentence, shown in llm queue (no content of calls)'), FROM_ROW]),
+        ('go [--from <name>]', 'release the hold: the waiting calls are sent in order', [FROM_ROW]),
+        ('drop <number> [<reason>...] [--from <name>]', 'drop one call: waiting, or cut while being sent; its caller gets 5', [
+            ('<number>', 'the call\'s number in llm queue'), ('<reason>', 'one short sentence; its caller reads it'), FROM_ROW]),
+        ('move_to <number> [<position>] [--from <name>]', 'move a waiting call to that place among the waiting calls', [
+            ('<number>', 'the call\'s number in llm queue'),
+            ('<position>', '0 (the default) first, 1 second, ...; -1 last, -2 the one before; out of range: the nearest end'),
+            FROM_ROW]),
+        ('quiet [<duration>|off] [<reason>...] [--from <name>]', 'no notices to X\'s agent for a while (memory only: '
+                                                                  'gone at a restart; letters to the window still go)', [
+            ('<duration>', 'how long: 90, 90s, 10m, 2h, 1d; none = until quiet off'), ('off', 'end quiet now'),
+            ('<reason>', 'one short sentence, kept in the log'), FROM_ROW]),
+        ('limit', 'the limit table (limits.json): ls, set'),
+        ('tokens [--day YYYY-MM-DD]', 'add up a day\'s tokens (UTC)'),
         ('hook', 'the programs run before a call'), HELP_ROW]      # "help" in aos-spec/base/call
 
 
@@ -36,3 +58,31 @@ class Bad(Exception):
 
 def utc_day(t=None):
     return time.strftime('%Y-%m-%d', time.gmtime(t))
+
+
+NEG_RE = re.compile(r'^-\d+$')      # a negative number is a word, not a flag (move_to 3 -1)
+
+
+def button_args(argv, what):
+    """The words of a button (hold, go, drop, move_to, limit set, quiet): --from <name> (or --from=<name>) anywhere, "-1" and
+    the like are words, any other word starting with "-" is an unknown flag, after "--" all is words.
+    -> (words, the name given or '-'). Raises UsageError (exit 2)."""
+    words, frm, i = [], '-', 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '--':
+            words += argv[i + 1:]
+            break
+        if a == '--from' or a.startswith('--from='):
+            if a == '--from' and i + 1 >= len(argv):
+                raise UsageError(f'llm {what}: --from needs a name (nothing done)')
+            frm = a[len('--from='):] if '=' in a else argv[i + 1]
+            i += 1 if '=' in a else 2
+            if not frm or len(frm) > FROM_MAX or any(c.isspace() for c in frm):
+                raise UsageError(f'llm {what}: --from is a name of 1 to {FROM_MAX} characters, no blanks (nothing done)')
+            continue
+        if a.startswith('-') and not NEG_RE.match(a):
+            raise UsageError(f'llm {what}: unknown flag "{a}" (nothing done; put words starting with "-" after --)')
+        words.append(a)
+        i += 1
+    return words, frm

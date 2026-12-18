@@ -2,7 +2,7 @@
 # -- another llm (a root and its argv, the key in its env; its 2, 3 and 5 passed back) or an OpenAI-format URL asked by
 # L itself through oaicli ("Model list" in aos-spec/llm/kernel, "Masking keys" and
 # "Keys for another llm" in aos-spec/llm/kernel/key), the ledger and llm tokens (aos-spec/llm/kernel/tokens).
-import json, os, time
+import json, os, re, time
 
 import aoslib as L
 import aoslater
@@ -11,9 +11,28 @@ import oailib as O
 import oaimedia as M
 from llmkbase import TAIL, Bad, utc_day
 
+# What an llm behind a name (openai-text and its kin, through oaicli) printed first, after "<program>: ", told apart for
+# the notices by these fixed words of oaicli's only; nothing of the text is kept (outcome, class).
+BEHIND = [(re.compile(r'(cannot reach|no connection to) '), 'unreachable', None),
+          (re.compile(r'no answer from '), 'timeout', None),
+          (re.compile(r'(its upstream|\S+) says too fast \(HTTP 429\)'), 'failed', 'too fast'),
+          (re.compile(r'HTTP ([1-5]\d\d) from '), 'failed', 'HTTP')]
+PROG_RE = re.compile(r'^[\w.-]+: ')
+
+
+def behind_class(text):
+    """A failed llm's stdout -> (outcome, class) for the notices: unreachable, timeout, or failed with too fast,
+    HTTP <status> or other."""
+    first = PROG_RE.sub('', (text or '').lstrip().split('\n', 1)[0], count=1)
+    for r, outcome, cls in BEHIND:
+        m = r.match(first)
+        if m:
+            return outcome, (f'HTTP {m.group(1)}' if cls == 'HTTP' else cls)
+    return 'failed', 'other'
+
 
 class SendMixin:
-    """Sending to the model, the ledger (a mixin of llm-kernel's LLMKernel)."""
+    """Sending to the model, the ledger (a mixin of llmkpart.LLMPart)."""
 
     # ----- sending it to the model -----
     def redact(self, s, model):
@@ -36,15 +55,18 @@ class SendMixin:
         except O.MediaError as e:
             raise Bad(f'model "{m["name"]}": {M.refused(e, 0)}')
 
-    def send(self, m, fl, raw, req, cancel, msgs=None):
+    def send(self, m, fl, raw, req, cancel, msgs=None, note=None):
+        """-> (rc, text). note (a dict, the queue entry): 'outcome' and 'cls' are put in it for the notices (llmknmix):
+        unreachable, timeout, failed (cls too fast, HTTP <status>, other); nothing when the model's side answered."""
+        note = {} if note is None else note
         name = m['name']
         if m['openai']:          # its English is L's own already (the key as ***): not wrapped again
-            rc, text = self.ask_openai(m, fl, req, cancel, msgs)
+            rc, text = self.ask_openai(m, fl, req, cancel, msgs, note)
             return rc, self.redact(text, name)
         argv = list(m['llm'][1:])
         for k, v in fl.items():
             argv += ['--' + k.replace('_', '-'), str(v)]
-        env = dict(os.environ)
+        env = self.base_env()      # without the carrier's AOS_PROC_SELF, AOS_KERNEL (llmkpart)
         if name in self.keys:
             env[m['key_to_env']] = self.keys[name]      # "Keys for another llm" in aos-spec/llm/kernel/key: a self-executed model gets the key in its env
         ns = {}
@@ -56,19 +78,23 @@ class SendMixin:
             rc, text = L.run_capture(words[0], words[1:], raw, timeout=m['timeout'], cancel=cancel, env=env,
                                       procs=self.children, nostart=ns)
         if 'why' in ns:
+            note['outcome'] = 'unreachable'
             return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')
         if cancel.is_set():
             return 1, ''
         if rc == 124:
+            note['outcome'] = 'timeout'
             return 1, self.fail_text(f'model "{name}" failed: no reply in {m["timeout"]:g} s')
         text = self.redact(text, name)
         if rc in (0, 3, 5):       # 3 passed back as it is ("llm call exit codes" in aos-spec/llm/kernel); 5 too, with its stdout, no line from L (aos-spec/llm/kernel/impl)
             return rc, text
+        if rc != 2:      # 2: the call was wrong, not the model's side failing
+            note['outcome'], note['cls'] = behind_class(text)
         return self.failed(name, rc, text, 2 if rc == 2 else 1)      # 2 from behind: the call is wrong, passed back
 
-    def ask_openai(self, m, fl, req, cancel, msgs):
+    def ask_openai(self, m, fl, req, cancel, msgs, note):
         """L asks the upstream itself ("Model list" in aos-spec/llm/kernel) (an OpenAI-format chat completions endpoint) with oaicli's post and answer, the
-        same error handling as the direct llms (aos-spec/llm/kernel/impl.md "Model list"); images through oaimedia when the
+        same error handling as the direct llms ("Model list" in aos-spec/llm/kernel/impl/main); images through oaimedia when the
         model is recorded as taking them. The key, when there is one, in the Authorization header only. Errors (a 429 "too
         fast" too, with its wait only when the upstream gives one) are 1; L does not try again ("L does not retry" in aos-spec/llm/kernel)."""
         name, o = m['name'], m['openai']
@@ -85,6 +111,7 @@ class SendMixin:
                 return 1, ''
             full, msg = C.answer(got, key, 'its upstream')
         except C.Failed as e:      # the upstream answered with an error: which messages carried images, as the direct llms say
+            note['outcome'], note['cls'] = (e.kind, None) if e.kind in ('unreachable', 'timeout') else ('failed', e.kind)
             note = M.media_note(req.get('history') or [], 0) if e.heard else ''
             return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, name)}{note}')
         return 0, json.dumps(O.from_reply(full, msg), ensure_ascii=False)

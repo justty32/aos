@@ -1,6 +1,7 @@
-# llmkconf.py: the llm kernel's models and presets and how a call's argv is read: S/llm/conf.json, llm models, llm presets.
-# "Model list", "preset" in aos-spec/llm/kernel (registering them in S/llm/conf.json is ours); llm call's argv ("llm call"): the preset,
-# --model, the flags, --from.
+# llmkconf.py: the llm kernel's models and presets and how a call's argv is read: the model list (conf.json), llm models, llm presets.
+# "Model list", "preset" in aos-spec/llm/kernel (registering them in a conf.json is ours: "Model list" in its impl):
+# X/llm/conf.json first (it may be a link), then llm/conf.json in the source folder; llm call's argv ("llm call"): the
+# preset, --model, the flags, --from.
 import json, os
 
 import aoslater
@@ -8,40 +9,75 @@ import proclib as P
 from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
 from oaicli import key_bad
 
+ENV_KEYS = {}      # key_env name -> the key read from this process's env at a part's first start (popped from the env then)
+
 
 class ConfMixin:
-    """The models and presets, and reading a call (a mixin of llm-kernel's LLMKernel)."""
+    """The models and presets, and reading a call (a mixin of llmkpart.LLMPart)."""
 
-    # ----- the list of models and presets (how they are registered is ours: S/llm/conf.json) -----
-    def load(self):
-        path = os.path.join(self.src, 'llm', 'conf.json')
+    # ----- the list of models and presets ("Model list" in aos-spec/llm/kernel/impl: which file is ours) -----
+    def conf_path(self):
+        """X/llm/conf.json when it is there (a link too, even one to nothing), else llm/conf.json in the source folder."""
+        mine = os.path.join(self.dir, 'conf.json')
+        return mine if os.path.lexists(mine) else os.path.join(self.src, 'llm', 'conf.json')
+
+    def conf_note(self):
+        """For the "up:" log line: which list, when it is not the source folder's."""
+        p = getattr(self, 'conf_from', None)
+        return f'; list {p}' if p and p != os.path.join(self.src, 'llm', 'conf.json') else ''
+
+    def conf_read(self, path):
+        """-> (the list, '') or (None, why it cannot be used, the error's type name)."""
         try:
             with open(path, encoding='utf-8') as fh:
                 conf = json.load(fh)
-        except (OSError, ValueError) as e:
-            self.log(f'no usable {path} ({type(e).__name__}); no models')
-            conf = {}
+        except FileNotFoundError as e:
+            if os.path.islink(path):
+                return None, f'{path} is a link to {os.readlink(path)}, which is not there', type(e).__name__
+            mine = os.path.join(self.dir, 'conf.json')
+            return None, f'no model list: neither {mine} nor {path} is there', type(e).__name__
+        except OSError as e:
+            return None, f'cannot read {path} ({e.strerror or e})', type(e).__name__
+        except ValueError as e:
+            return None, f'{path} is not JSON ({e})', type(e).__name__
         if not isinstance(conf, dict):
-            conf = {}
-        self.conf_dir = os.path.dirname(path)      # a relative path in the list is from its folder ("Model list" in aos-spec/llm/kernel)
+            return None, f'{path} is not a JSON object', ''
+        return conf, '', ''
+
+    def load(self, strict=False):
+        """Read the list once (each start of the part). -> '' or why it cannot be used. strict (an agent taking llm on):
+        nothing is read in then. Else (a stand-alone L) one log line and no models, and it starts all the same."""
+        path = self.conf_path()
+        conf, why, kind = self.conf_read(path)
+        if why and strict:
+            return why
+        if why and kind:
+            self.log(f'no usable {path} ({kind}); no models')
+        conf = conf or {}
+        self.conf_from = path
+        self.conf_dir = os.path.dirname(os.path.realpath(path))      # a relative path in the list is from the folder of the real file ("Model list" in aos-spec/llm/kernel)
+        self.skipped = []          # the names of the models left out (for the notices)
         lim = conf.get('limit', LIMIT)
         self.limit = lim if isinstance(lim, int) and lim >= 1 else LIMIT
         for m in conf.get('models') or []:
             why = self.model_in(m)
             if why:
+                self.skipped.append(str(m.get('name') if isinstance(m, dict) else m)[:60])
                 self.log(f'model {str(m.get("name") if isinstance(m, dict) else m)[:60]!r} left out: {why}')
         for p in conf.get('presets') or []:
             why = self.preset_in(p)
             if why:
                 self.log(f'preset {str(p.get("name") if isinstance(p, dict) else p)[:60]!r} left out: {why}')
         for m in conf.get('models') or []:     # ours: a key read from L's env leaves it, so the hooks and models L runs
-            if isinstance(m, dict) and isinstance(m.get('key_env'), str):     # do not get it (only a model's own, "Keys for another llm" in aos-spec/llm/kernel/key)
-                os.environ.pop(m['key_env'], None)
+            k = m.get('key_env') if isinstance(m, dict) else None     # do not get it (only a model's own, "Keys for another llm" in aos-spec/llm/kernel/key);
+            if isinstance(k, str) and k in os.environ:                # kept in ENV_KEYS for the next start of a part in this process (ext add llm again)
+                ENV_KEYS[k] = os.environ.pop(k)
         P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # the same as "llm models"
         P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # the same as "llm presets"
+        return ''
 
     def from_conf(self, p):
-        """A relative path written in S/llm/conf.json is from the folder that file is in."""
+        """A relative path written in the list is from the folder of the real file (a link to it is followed first)."""
         return p if p.startswith('/') else os.path.normpath(os.path.join(self.conf_dir, p))
 
     def model_in(self, m):
@@ -93,7 +129,7 @@ class ConfMixin:
             if key and key_bad(key):      # it would go in a header (or an env): refused here, never printed
                 return f'the key in its key file {kf} cannot be sent: {key_bad(key)}'
         elif m.get('key_env') is not None:     # or L's own env
-            key = os.environ.get(str(m['key_env']), '').strip() or None
+            key = (os.environ.get(str(m['key_env'])) or ENV_KEYS.get(str(m['key_env']), '')).strip() or None
             if key is None:
                 return f'its key is to come from ${m["key_env"]}, which is not set or empty'
             if key_bad(key):

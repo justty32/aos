@@ -439,17 +439,18 @@
       "since": "2026-12-17"
     },
     "llm-proxy-shape": {
-      "title": "llm-proxy 一個物件兩種身分：四題裁了（都照推薦），施工中",
-      "status": "open",
+      "title": "llm-proxy 帶上 llm：repo 做完、暫存樹驗過；上活樹等換版、他在座",
+      "status": "等使用者",
       "flow": "",
       "what": [
-        "使用者 12-17 晚（家機）：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」",
-        "12-18 他答了新夾 07 的四題：「都照推薦，開工吧」。兩種身分是 agent 與 llm kernel、litellm 在樹外；能不能被停只寫規矩；架的程式叫 llm-setup；「帶上 llm」開工。",
-        "現況：公司那台 12-17 16:15 起是一個物件，一隻 agent（帶 agent、eca），還沒帶 llm。家機沒架（使用者：「先不架」）。",
-        "施工在線 llm-carry-1218：fable 指揮、opus 動手；只動 repo，暫存樹用 fake-llm 驗；不碰活樹、~/aos/home、~/repo/llm_proxy。"
+        "使用者 12-17 晚（家機）：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」12-18：四題「都照推薦，開工吧」。",
+        "12-18 線 llm-carry-1218 做完（只動 repo）：agent 帶得上 llm（X ext add llm）、按鈕（hold、go、drop、move_to、limit set、quiet、hook --content）、通知與寄窗口、proto9/tool/llm/llm-setup、規範兩棵樹；暫存樹用假模型驗過，另一隻 opus 獨立審過。",
+        "活樹沒動。公司那台的 llm-proxy 還是一隻沒帶 llm 的 agent；家機沒架（使用者：「先不架」）。",
+        "等他：一、通知要不要每次用新的對話（要的話 llm-proxy 的 llm 行加 --fresh，本業的對話也就不接續；沒替他選）。二、施工時定的幾個做法（X/llm/ 底下的檔名、兩個返回碼、邊角行為）列在 llm-carry-1218 的 03，不對請說。"
       ],
-      "next": "施工交件之後：活樹要等換版、他在座（對現有的 llm-proxy 跑 llm-setup、換三隻 fsm 的 llm 行）。家機等他說要架。",
+      "next": "換版後、他在座：請 llm-proxy 在 ~/repo/llm_proxy 放好名單，對它跑 llm-setup（--conf 指過去、--window 給窗口位址）；提示草稿 proto9/tool/llm/prompt.md 由窗口定稿、放進它的 repo；換三隻 fsm 的 llm 行並把 agent llm timeout 調 600。之後才是第二段剩下的（preset 寫一串、preset 說明）與第三段（看一週帳定門檻）。家機等他說要架。",
       "see": [
+        "[llm-carry-1218](../thinking/2026-12/18/llm-carry-1218/README.md)",
         "[llm-proxy-shape-1218](../thinking/2026-12/18/llm-proxy-shape-1218/README.md)",
         "[cost-llm-1217](../thinking/2026-12/17/cost-llm-1217/README.md)"
       ],

@@ -37,6 +37,7 @@ R D hook <事件> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 - 名字取自 target 的檔名。同一個事件裡撞名就失敗；要換名用 `--name N`。
 - 記的是路徑，不複製。
 - `<target> [argv...]` 是要跑的程式與每次都帶上的參數，照 aos規範/base/req 的「之後要跑的程式」寫。要帶 argv，就在 target 前面寫 `--`。
+- 領域可以給 `add` 加自己的旗標，名字與意思寫在它的規範裡。給了的旗標跟著這個 hook 記下來，重起還在。
 
 ### 拿掉：rm
 
@@ -52,6 +53,8 @@ R D hook <事件> ls
 
 一行一個：名字 TAB `blockable` 或 `notify` TAB target。帶了 argv 的，target 那一欄是整串字（target 與 argv）。
 
+用領域自己的旗標掛上的 hook，target 後面每個這種旗標多一欄：寫領域規範給它的那個字。沒帶這種旗標的，就只印上面那幾欄。
+
 ### 列出有哪些事件
 
 ```
@@ -60,7 +63,7 @@ R D hook ls
 
 只列出有哪些事件，以及各事件底下有幾個：事件 TAB 個數。
 
-`ls -a` 或 `ls --all` 列出全部：事件 TAB 名字 TAB `blockable` 或 `notify` TAB target。
+`ls -a` 或 `ls --all` 列出全部：事件 TAB 名字 TAB `blockable` 或 `notify` TAB target，後面接領域自己旗標的欄，跟「列出一個事件的 hook」一樣。
 
 所以事件不能叫 `ls`。也不能叫 `help`（見 aos規範/base 的「help」）。
 

@@ -1,4 +1,4 @@
-這份是 llm kernel 的支線「hook」：掛在 L 的 llm 領域名底下，事件只有 `before_call`，擋下時返回碼 5，hook 叫不起來時放行；細項在檔尾。
+這份是 llm kernel 的支線「hook」：掛在 L 的 llm 領域名底下，事件只有 `before_call`，看內容的 hook，擋下時返回碼 5，hook 叫不起來時放行；細項在檔尾。
 
 # kernel：hook
 
@@ -11,7 +11,7 @@ hook、事件、掛上、拿掉、列出、只通知的、擋得下的見 aos規
 hook 照 aos規範/proc/hook，掛在 L 的 `llm` 這個領域名底下：
 
 ```
-L llm hook <事件> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
+L llm hook <事件> add [-b|--blockable] [-t|--timeout S] [--content] [--] <target> [argv...]
 L llm hook <事件> rm <名字>
 L llm hook <事件> ls
 L llm hook ls [-a]
@@ -32,7 +32,16 @@ L llm hook ls [-a]
 {"llm": L的根基, "from": 報的名字（沒寫是 -）, "preset": preset名字或null, "model": 模型名字, "args": 合起來之後的旗標}
 ```
 
-不帶對話內容（stdin 的 system、history、tools 都不帶）。
+不帶對話內容（stdin 的 system、history、tools 都不帶），除非這個 hook 掛的時候帶了 `--content`。
+
+## 看內容的 hook
+
+`--content` 是 L 自己給 `add` 加的旗標（見 aos規範/proc/hook 的「掛上：add」）。只有帶它掛上的 hook 拿得到對話：它的事件 JSON 多一個鍵 `"content"`，放這次呼叫 L 收到的 stdin。其他 hook 拿到的事件沒有這個鍵。加 `-b` 與只通知的都一樣。
+
+- `ls` 裡這種 hook 在 target 後面多一欄：`content`。
+- 每掛上一支，L 在自己的 log 記一行，寫是哪一支、掛在哪個事件。實作可以再往外報，例如報給照看 L 的那一方。
+- L 自己的 log、流水帳、自己寫的字裡都不放內容。
+- 這種 hook 印的理由原樣交給呼叫的那一方，它的模型可能會讀到。理由寫一句固定的短句，不引用內容。
 
 ## hook 只擋不改
 
@@ -64,6 +73,17 @@ hook 指的那支程式不見了、或跑不起來，照 aos規範/proc/hook 的
 ### before_call 的事件 JSON
 
 `"args"` 的鍵是旗標名去掉前面的 `--`、中間的 `-` 換成 `_`，例如 `{"temperature": 0.2, "top_p": 0.9, "effort": "high"}`。`--model`、`--from` 不在裡面，各有自己的鍵。
+
+### 看內容的 hook
+
+例如：
+
+```
+{"llm": "/home/u/aos/run/root/kernel/procs/2", "from": "alice", "preset": null, "model": "smart-good", "args": {}, "content": {"system": "...", "history": [...], "tools": [...]}}
+```
+
+- `"content"` 放最後，在每個 hook 都拿得到的那些鍵後面。
+- 只通知的 hook 輪到它的時候才拿到。在那之前 L 只把它放在記憶體裡，不寫到任何地方。
 
 ### 被擋下
 

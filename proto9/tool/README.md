@@ -1,4 +1,4 @@
-proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔，每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、掛樹 p9ft、lua lib、藍圖工具 blueprint；只用 Python 標準庫（lua lib 除外）。
+proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔，每支照 tooldef 0.2.0 包成一個工具夾，安裝程式會裝），另有給人與腳本用的原話工具 quotes、掛樹 p9ft、lua lib、藍圖工具 blueprint、架 llm-proxy 的 llm-setup；只用 Python 標準庫（lua lib 除外）。
 
 # proto9/tool：最小工具包
 
@@ -41,7 +41,8 @@ proto9/tool/
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
 ├── p9ft/            給人用的掛樹（見下面「給人用的：p9ft/ 掛樹」；不是 agent 的工具；install 裝進 `lib/p9ft/` 給 `aos-mount`、`aos-unmount` 用）
 ├── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
-└── blueprint/       藍圖工具：aos-blueprint（看、建、讀回一份藍圖）與藍圖裡 import 的 aos_blueprint*.py（見 [blueprint/README.md](blueprint/README.md)；藍圖本身在 `proto9/blueprints/`；12-17 從那一夾搬來；給 AI 與腳本用、不裝）
+├── blueprint/       藍圖工具：aos-blueprint（看、建、讀回一份藍圖）與藍圖裡 import 的 aos_blueprint*.py（見 [blueprint/README.md](blueprint/README.md)；藍圖本身在 `proto9/blueprints/`；12-17 從那一夾搬來；給 AI 與腳本用、不裝）
+└── llm/             llm-setup：一行架好 llm-proxy（一隻 agent，同時是 llm kernel）與它系統提示的草稿（見 [llm/README.md](llm/README.md)；12-18；給人用、不裝）
 ```
 
 跟 proto8 那幾支不一樣的地方：參數只走 stdin（沒有旗標、`--help`）；錯誤行只印 stdout；沒有 `$AOS_WS`（相對路徑照 cwd）；上限只看參數（不看 `AOS_JSON_MAX_*`）；`json_get`／`json_ls` 不再叫 `aos-json`。不依賴原型、proto8 的任何東西。

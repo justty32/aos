@@ -6,13 +6,22 @@
 
 L 是 llm kernel 的根基。
 
+## L 是一隻 proc
+
+L 跟任何物件一樣有本體裡的清單（見 aos規範/base/ext 的「本體裡的清單」），就像 aos規範/proc/kernel 裡 kernel 有它自己的清單。
+
+- L 這一級帶的就是 `llm`：`L/llm/.sock` 開好之後在 `L/meta.json` 登記。第一次起來 `"ext"`、`"ext-original"` 都是 `["llm"]`。
+- 所以 `L/llm` 是 L 的 llm 面向夾（見 aos規範/base/ext 的「面向夾是什麼」）。
+- `L ext ls` 印 `llm`，`ext add llm` 說已經帶著：返回碼 0。`ext add` 別的帶不上，`ext rm llm` 拿不掉：返回碼 1，什麼都不動。
+- 物件帶著 llm 時（見 [as-llm.md](as-llm.md)），那個物件自己的清單在它別的領域旁列 `llm`；llm kernel 不再寫一次。
+
 ## llm status
 
 被 SIGKILL 之類收掉而留下的舊 `L/llm/status` 不管：`L/state` 不在，就別信 `L/llm/status`。
 
 ## 模型名單
 
-- 名單放在檔裡時，裡面寫的相對路徑照那個檔所在的夾算。
+- 名單放在檔裡時，裡面寫的相對路徑照那個檔所在的夾算；那個檔是連結時，照它指到的檔所在的夾算。
 - 名字背後接另一個 llm 時，那支程式與帶的參數照 aos規範/base/req 的「之後要跑的程式」寫；寫在名單檔裡的照那裡的「寫在檔裡的」，會換的字不接那個夾。
 - 登記的東西不合本規範的（例如金鑰檔的權限、preset 的名字），那一項不登記，L 的 log 記一行；L 照樣起來。
 

@@ -1,5 +1,5 @@
 # agentext.py: how an agent hooks up ext (extdom.py) at X's level and at each subdomain's, and what adding or removing each name does.
-# Levels: X ext (agent always; kernel, eca, wca as declared), X agent ext (goal, compact, tools-call, llm-self, aos-mcp, image),
+# Levels: X ext (agent always; kernel, eca, wca as declared; the plugs attention, llm), X agent ext (goal, compact, tools-call, llm-self, aos-mcp, image),
 # X eca ext (eca-a2a), X wca ext (none yet). A start takes on what the list says (the source's on a level's first start,
 # then the level's own register X/meta.json, X/<subdomain>/meta.json) and registers what it took on.
 # Whether it is an eca or a wca is its own declaration: the list names it, nothing else is looked at ("Which agent is an
@@ -18,7 +18,7 @@ from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ex
 # name -> the extensions that level knows.
 DOMS = {'agent': ('goal', 'compact', 'tools-call', 'llm-self', 'aos-mcp', 'image'), 'eca': ('eca-a2a', 'claude'), 'wca': ()}
 DECLARED = ('eca', 'wca')        # subdomains that are there only while X's list names them (their own declaration)
-PLUGS = ('attention',)           # X-level extensions a plug brings whole: its <name>_take_on, _take_off, _open, _serve
+PLUGS = ('attention', 'llm')     # X-level domains a plug brings whole: its <name>_take_on, _take_off, _open, _serve
 TOP = ('kernel',) + DECLARED + PLUGS     # what X ext can add and remove; agent is there anyway and cannot be removed
 UNLISTED = '--a2a-unlisted'      # eca-llm's own flag (ours): eca-a2a is not carried at the eca level
 CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
@@ -185,14 +185,22 @@ class ExtMixin:
         """After the source and save.json are in ("The list in the instance" in aos-spec/base/ext): each level takes on
         what its list says -- its own register's "ext" when it has one, else (its first start) the source's -- then
         registers what it has: X's register always (agent; kernel when its kernel part came up; eca, wca as listed), a
-        subdomain's only while it is there. A warning (status, and a log line) for each name not known."""
-        self.extdocs, ws, want = {}, [], {}
+        subdomain's only while it is there. A warning (status, and a log line) for each name not known. A register whose
+        "ext" or "ext-original" is missing or not a list while other keys of ours are there (a hand edit): warned, both
+        written again ("ext-original" as on a first start: the source's list), another writer's keys kept."""
+        self.extdocs, ws, want, torn = {}, [], {}, {}
         for lv in ['X'] + list(DOMS):
             p = meta_path(self.proc, lv) if self.proc else None
             doc, bad = read_meta(p) if p else (None, [])
             ws += bad
             first = doc is None or not any(k in doc for k in KEYS)      # X/meta.json: another writer's keys only
-            want[lv] = list(self.extl.get(lv, [])) if first else carried(doc)
+            src = list(self.extl.get(lv, []))                            # the source's list for this level
+            torn[lv] = [] if first else [k for k in ('ext', 'ext-original') if not isinstance(doc.get(k), list)]
+            if torn[lv]:    # a hand edit left "ext" or "ext-original" out (or not a list): both written again, the rest kept
+                ws.append(f'{p}: {" and ".join(torn[lv])} missing or not a list; written again')
+                if 'ext-original' in torn[lv]:      # as on a first start: what the source lists and this level knows
+                    doc['ext-original'] = ['agent'] + [n for n in src if n in TOP] if lv == 'X' else [n for n in src if n in DOMS[lv]]
+            want[lv] = src if first else carried(doc)
             self.extdocs[lv] = (None if bad else p, None if first else doc,
                                 os.path.join(self.proc, 'agent') if lv == 'X' and self.proc else None)
         with self.cv:
@@ -202,12 +210,16 @@ class ExtMixin:
             ws += unknown(TOP + ('agent',), 'top-level', want['X'])
         if 'kernel' in want['X']:
             self.kernel_open()
+        llm_why = self.llm_open() if 'llm' in want['X'] else ''      # "Stop and start" in aos-spec/llm/kernel/as-llm: as ext add llm
+        if llm_why:
+            ws.append(f'llm in the top-level ext list was not taken on: {llm_why}')
         with self.cv:
-            self.extl['X'] = [n for n in want['X'] if n in DECLARED + PLUGS or (n == 'kernel' and self.kernel is not None)]
+            self.extl['X'] = [n for n in want['X'] if n in DECLARED + PLUGS and not (n == 'llm' and llm_why)
+                              or (n == 'kernel' and self.kernel is not None)]
             for lv in ['X'] + list(DOMS):
                 p, doc, tmp = self.extdocs[lv]
                 has = ['agent'] + self.extl['X'] if lv == 'X' else self.extl[lv]
-                new = doc is None or set(carried(doc)) != set(has)       # same as registered: the file is left as it is
+                new = doc is None or bool(torn[lv]) or set(carried(doc)) != set(has)     # same as registered: the file is left as it is
                 doc = first_doc(has) if doc is None else doc
                 if new:
                     enlist(doc, has)

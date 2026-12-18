@@ -1,6 +1,6 @@
 # agent.py: on top of the agent: lists its plugs, puts the Agent class together, run and ask_once.
 # run is a running agent: one process serving PROC/.sock (all argv), PROC/agent/.sock (argv after "agent"), PROC/ext/.sock
-# (X ext, extdom) and, when it is a kernel too, PROC/kernel/ (kernlib); writing PROC/state (the proc's: running|stopping),
+# (X ext, extdom), when it is a kernel too PROC/kernel/ (kernlib), when it carries llm PROC/llm/ (agentextllm); writing PROC/state (the proc's: running|stopping),
 # PROC/agent/status (the agent's: idle|busy|paused|stopping) and its log lines; PROC = AOS_PROC_SELF from kernel exec.
 # ask_once is a one-shot `S agent ask`, run in-process. Agent is the body's mixins (CORE: agent_state, agenthook,
 # agenttalk, agentround, agenttimeout, agenttools, agentusage, agentctl, agentcalls, agenthist, agentmedia, agentext,
@@ -15,7 +15,7 @@ import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agent
 import agentext, agentextkern, agenthelp, agentsave, agenttimeout
 import agent_state
 import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
-import attention_plug
+import agentextllm, attention_plug
 from agent_plug import mixins
 from agentbase import ASK_TIMEOUT, LOG, TAKEN, TIMED_OUT, drop_files, log, place_mail_exec, write_file
 from agentsrc import load_source
@@ -26,7 +26,7 @@ from agenttimer import TimerLink
 CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttimeout.TimeoutMixin,
         agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcalls.CallsMixin, agenthist.HistMixin,
         agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin)
-PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug)      # the plug modules, in this order
+PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug, agentextllm)      # the plug modules, in this order
 
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
@@ -75,8 +75,11 @@ def run(S, proc):
 
     def agent_sock(argv, stdin, out):      # PROC/agent/.sock: the same calls as "agent ..." on PROC/.sock (help too)
         return a.handle(['agent'] + argv, stdin, out)
-    signal.signal(signal.SIGTERM, lambda *_: a.stop())     # before it answers: a stop right after a call is not lost
-    signal.signal(signal.SIGINT, lambda *_: a.stop())
+    def killed(*_):      # before it answers: a stop right after a call is not lost; a kill cuts llm's calls in flight after a while
+        a.llm_kill()
+        a.stop()
+    signal.signal(signal.SIGTERM, killed)
+    signal.signal(signal.SIGINT, killed)
     srvs = a.srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
     a.door_serve()               # X/agent/mail/door/.sock: one letter a call, nothing else (maildoor)
     a.ext_serve()                # X/ext/.sock (extdom), and X/kernel/... when a kernel
@@ -101,6 +104,7 @@ def run(S, proc):
         t.join(0.2)
     a.timer.stop()           # "timer when agent stops and starts" in aos-spec/agent/timer: the timer first (stop() did it already), then the procs it started
     a.timer.join(5)
+    a.llm_down()             # "Stop and start" in aos-spec/llm/kernel/as-llm: then llm (in flight finish), then the agent's own wrap-up
     # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
     # the subagents go to sleep with it (they wake when it starts again)
     L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away ("Cleanup" in aos-spec/base/req)

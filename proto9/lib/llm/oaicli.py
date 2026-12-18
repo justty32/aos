@@ -14,11 +14,13 @@ ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 
 class Failed(Exception):
     """A call that cannot be answered: text = the English reason, rc = the exit code (1: try later, 2: a wrong call),
-    heard = the upstream answered (an HTTP error, or an error object with HTTP 200): only then a note on images helps."""
+    heard = the upstream answered (an HTTP error, or an error object with HTTP 200): only then a note on images helps.
+    kind = its class, never its words (the llm kernel's notices count by it): 'unreachable', 'timeout', 'too fast',
+    'HTTP <status>' or 'other'."""
 
-    def __init__(self, text, rc=1, heard=False):
+    def __init__(self, text, rc=1, heard=False, kind='other'):
         super().__init__(text)
-        self.text, self.rc, self.heard = text, rc, heard
+        self.text, self.rc, self.heard, self.kind = text, rc, heard, kind
 
 
 def key_bad(key):
@@ -59,16 +61,18 @@ def post(url, body, key, timeout, where, cancel=None):
             try:
                 conn.connect()
             except socket.timeout:
-                res['err'] = f'no connection to {where} within {CONNECT_TIMEOUT} s'
+                res['err'], res['kind'] = f'no connection to {where} within {CONNECT_TIMEOUT} s', 'unreachable'
                 return
+            res['connected'] = True
             conn.sock.settimeout(timeout)
             conn.request('POST', path, data, head)
             r = conn.getresponse()
             res['ok'] = (r.status, {k.lower(): v for k, v in r.getheaders()}, r.read())
         except socket.timeout:
-            res['err'] = f'no answer from {where} within {timeout:g} s (--timeout)'
+            res['err'], res['kind'] = f'no answer from {where} within {timeout:g} s (--timeout)', 'timeout'
         except (OSError, http.client.HTTPException) as e:
             res['err'] = f'cannot reach {where} ({type(e).__name__}: {e})'
+            res['kind'] = 'other' if res.get('connected') else 'unreachable'      # refused, no route, no such host
         except Exception as e:      # e.g. a header http.client refuses: its words may hold the key, so only the type
             res['err'] = f'cannot send to {where} ({type(e).__name__})'
     if cancel is None:
@@ -85,7 +89,7 @@ def post(url, body, key, timeout, where, cancel=None):
                 t.join(2)
                 return None
     if 'err' in res or 'ok' not in res:
-        raise Failed(mask(res.get('err') or f'cannot send to {where}', key))
+        raise Failed(mask(res.get('err') or f'cannot send to {where}', key), kind=res.get('kind', 'other'))
     return res['ok']
 
 
@@ -109,9 +113,9 @@ def answer(got, key, where):
     if status == 429:
         w = wait_of(headers)
         raise Failed(f'{where} says too fast (HTTP 429){f"; it asks to wait {w} before the next try" if w else ""}: '
-                     f'{detail[:500]}', heard=True)
+                     f'{detail[:500]}', heard=True, kind='too fast')
     if status != 200:
-        raise Failed(f'HTTP {status} from {where}: {detail[:500]}', heard=True)
+        raise Failed(f'HTTP {status} from {where}: {detail[:500]}', heard=True, kind=f'HTTP {int(status)}')
     try:
         full = json.loads(raw)
     except ValueError:

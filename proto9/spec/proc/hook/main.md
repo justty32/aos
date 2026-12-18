@@ -37,6 +37,7 @@ R D hook <event> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 - The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`.
 - The path is recorded, not copied.
 - `<target> [argv...]` is the program to run and the arguments passed on every run, written per "Programs to run later" in aos-spec/base/req. To pass argv, write `--` before target.
+- The domain may give `add` flags of its own, named with their meaning in its spec. A flag given is kept with the hook, across restarts.
 
 ### Remove: rm
 
@@ -52,6 +53,8 @@ R D hook <event> ls
 
 One per line: name TAB `blockable` or `notify` TAB target. With argv, the target column is the whole string of words (target and argv).
 
+A hook added with a flag of the domain's own has one more column after target for each such flag: the word the domain's spec gives it. A hook without them prints exactly the columns above.
+
 ### List the events
 
 ```
@@ -60,7 +63,7 @@ R D hook ls
 
 Lists only the events and how many hooks each has: event TAB count.
 
-`ls -a` or `ls --all` lists everything: event TAB name TAB `blockable` or `notify` TAB target.
+`ls -a` or `ls --all` lists everything: event TAB name TAB `blockable` or `notify` TAB target, then the columns of the domain's own flags as in "List the hooks of one event".
 
 An event therefore cannot be called `ls`. It cannot be called `help` either (see "help" in aos-spec/base).
 
