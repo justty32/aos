@@ -37,6 +37,20 @@
         "[old-ideas-1217](../thinking/2026-12/17/old-ideas-1217/README.md)"
       ],
       "since": "2026-12-17"
+    },
+    "decl-as-header": {
+      "title": ".decl 擴成整份 .h、規範精簡納進 .decl：12-18 晚談到一半，他要統一思考",
+      "status": "等使用者",
+      "flow": "",
+      "what": [
+        "12-18 晚從誠信談到宣告與實作對不上：C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）；他提 .decl 同時擔 exec／req／interface，像 .h 的函數、變數、型別、巨集；巨集不要 ifdef、或加 directive $lua；最底只有 read／write／exec（get／set／call），req 是第一個疊上去的慣例、慣例本身帶 .decl；最後他說「現有的spec其實要改掉很多，或者說精簡很多，很多都可以納進.decl」。",
+        "誠信他說不用多討論（用別人的 C 庫就是看 include，有問題就不用）。全部沒裁，他說「先記下來，我等等統一思考」。"
+      ],
+      "next": "他想好再談；窗口建議先挑一個小領域試做（規範改寫成 .decl＋一頁意思）。另：C 那段的便宜三條（安裝記 commit＋裝完 decl --check、港口互報版本、不認得的字回明確錯誤）第一條併進 install-sync。",
+      "see": [
+        "[decl-version-1218](../thinking/2026-12/18/decl-version-1218.md)"
+      ],
+      "since": "2026-12-18"
     }
   }
 }
