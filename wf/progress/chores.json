@@ -34,47 +34,20 @@
       "since": "2026-12-15"
     },
     "doc-drift-1212": {
-      "title": "12-12 對齊之後仍跟現況對不上的文件",
+      "title": "12-12 對齊後的文件漂移：12-18 重核，只剩零星字句",
       "status": "open",
       "flow": "",
       "what": [
-        "管家 12-12 核對後還對不上的（只列沒改，派誰改等祕書）：規矩卡九條硬規則第 1、4、5 條仍以 proto8 的 ~/aos-home／.stack／install.py 為活樹，沒寫 ~/aos9；",
-        "規矩卡「回報」「交件」還寫寄 eca-aos、eca-aos-kb，且 10711 bytes 超過它自稱的 8 KB；",
-        "手冊第 2 節（公司有自己的 cwd、cwd 待他定）、第 4 節（/usage 量不到、沒有工具）、第 5 節（副本待他定）、第 8 節 Q4「工具在做」、Q9「之後再說」跟第 0 節不合，第 0 節自己說範本 src/alt 還在（實際只剩 src-alt）；",
-        "AGENTS 開場叫 index_view、json_get、mailbox_peek（家機 PATH 上沒有），也沒有指到 wf/company；",
-        "根 README 佈局列已刪的 archive/、沒列 thinking/、連到不存在的 wf/INDEX.md；",
-        "testing、dev-env 寫「當場問或寄他的信箱」，沒講明第 440 段只有兩個窗口可寄、被派的 agent 要回報給窗口；",
-        "progress 自己的 _description 還寫「有使用者專區的機器，新題照舊寄專區」；",
-        "HANDOFF 最上面那條停在 12-11 16:40；",
-        "月索引 thinking/2026-12/README.md 缺 12-06 那列。",
-        "12-17：規矩卡與 user/01～03 併進短版 workflows/common/user.md、舊檔刪了（看 git 歷史 ff9d77f70），上面講規矩卡的兩項不用再對。"
+        "12-18 重核：規矩卡兩項（併進 user.md）、progress 的 _description、HANDOFF、月索引 12-06 列、根 README 的 archive/ 與 wf/INDEX.md、AGENTS 開場的工具名都已對上或加了註；手冊 wf/company/ 已不在，那幾節不用再對。",
+        "剩：testing/01、02 與 dev-env/01 還留「由窗口寄他的信箱」半句（已註 12-16 起沒有信箱），可順手刪掉那半句。"
       ],
-      "next": "",
+      "next": "有人順路改到那三份時刪掉那半句；之後可整條刪。",
       "see": [
         "[user.md](workflows/common/user.md)（規矩卡 12-17 併進這份，舊檔看 git 歷史 ff9d77f70）",
         "[手冊](company/README.md)",
         "[管家帽](company/hats/steward.md)"
       ],
       "since": "2026-12-12"
-    },
-    "home-ref-1215": {
-      "title": "~/aos9 改名（走丙）：第 1 步補丁在公司那台暫存；家機的阻礙已解",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-16：公司那台也換成 ~/aos 了；",
-        "補丁 ~/aos/scratch/home-ref-1215/step1.patch 還在。",
-        "他 12-15「走丙」：run 裡的 json 存 $AOS_HOME/…、讀檔時解開、.exec 不動。",
-        "補丁 ~/aos/scratch/home-ref-1215/step1.patch 只在公司那台（A～J 過；K 真的 eca 沒驗）。",
-        "原本不交的理由是家機沒換版、佈局沒測：12-15 晚家機已換成 ~/aos、home 是真的夾、~/.zshrc 有 export AOS_HOME=$HOME/aos/home，這個阻礙解了。",
-        "另外它動到 agent.py（317 行），要順手拆到 300 行內。",
-        "他 12-15 晚說活樹「放哪都沒差。」"
-      ],
-      "next": "回公司那台：在 HEAD 抄本上套補丁、agent.py 顧到 300 行內、重跑 A～J，再交。",
-      "see": [
-        "[home-ref-1215](../thinking/2026-12/15/home-ref-1215/README.md)"
-      ],
-      "since": "2026-12-15"
     }
   }
 }
