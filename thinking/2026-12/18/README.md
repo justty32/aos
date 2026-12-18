@@ -14,3 +14,4 @@
 | [eca-override-1218](eca-override-1218/README.md) | eca 預設覆寫接手夾：B 段 patch、筆記、審查與待裁決定，給家機週末接手 |
 | [eca-interject](eca-interject.md) | eca 畫面關著時中途插話的可行性：走 claude -p 的 stream-json 輸入、stdin 不關，待一次 haiku 實測（opus 研究、只讀） |
 | [decl-version-1218](decl-version-1218.md) | 宣告與實作對不上時 C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）各怎麼處理，放到 aos 的想法：自己宣稱、形狀檢查、他觀記錄與一致性測試三層；他說先記下來統一思考，沒裁 |
+| [portable-updatable-1218](portable-updatable-1218.md) | portable 與 updatable 拿前人的坑對照：連結＝ELF rpath（home 外寫 $AOS_HOME/…、.exec 改成讀它的小程式）、跟上新預設＝Debian conffile（留當初的樣子做三方比對），他認了這兩個方向；版本握手（zlib）跟 .decl 一起談；條文沒擬 |
