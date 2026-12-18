@@ -507,6 +507,17 @@
         "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
       ],
       "since": "2026-12-18"
+    },
+    "call-abi-rest": {
+      "title": "call-abi：重裝與補型別",
+      "status": "open",
+      "flow": "",
+      "what": "統一的呼叫介面與宣告（`.decl`）12-18 做完、都 commit 了（`8646cbd95`～`3e5825af4`），還沒 push、沒重裝；重裝後帶 eca 的 `aos call X eca open` 會報錯要明寫 exec 或 req，新起的 eca-claude、fsm-text、fsm-image 多一支工具 `aos_decl`。",
+      "next": "窗口重裝後看一次活樹的 `aos decl --check`；之後一個領域一批補型別（先 `agent say`、`agent mail send`、`agent status`），補了 `aos_call` 才能照名字組字、`mail_send` 等的 tooldef 才能從宣告產生。",
+      "see": [
+        "[11-施工紀錄](../thinking/2026-12/18/call-abi-1218/11-施工紀錄.md)"
+      ],
+      "since": "2026-12-18"
     }
   }
 }
