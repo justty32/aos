@@ -14,7 +14,7 @@
 | `mail_copy --mark-seen <使用者的根>` | 掛 hook 之前人打一次 | 把信箱裡現有的信都記成處理過，不抄 |
 | `mail_wrap [--title-line] [--confirm <檔>]` | 使用者寄信的那個指令（`me mail send`） | stdin 的內文頭尾各接一段 `confirm.txt` 的字，印到 stdout |
 | `mail_translate <抄本號碼>` | 執事的工具 `tool/base/mail_translate`（`AOS_AGENT_SELF` 是執事） | 叫翻譯員翻那一份抄本、檢查、存檔、記帳 |
-| `leave_set <HH:MM \| none>` | 執事的工具 `tool/base/leave_set`；使用者的 `me leave` | 記今天的下班時間，換掉執事身上只跑一次的 timer `leave-sail` |
+| `leave_set [HH:MM \| clear]` | 執事的工具 `tool/base/leave_set`；使用者的 `me leave` | 記今天的下班時間（使用者設定了何時會關機離開），換掉執事身上只跑一次的 timer `leave-sail`；`clear` 清空（`none` 同義），不給字是看 |
 | `leave_sail` | 那個 timer（下班前 5 分鐘） | 每個港口出港一次，經 attention 告訴使用者 |
 | `leave_ask` | 執事身上每 30 分鐘的 timer `leave-ask`（人掛一次） | 今天沒說下班時間就問一次 |
 

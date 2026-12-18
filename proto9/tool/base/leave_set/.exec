@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# leave_set/.exec: the butler's tool: hand today's leave time (HH:MM, or none) to lib/agent/butler/leave_set (the work is there).
+# leave_set/.exec: the butler's tool: hand today's leave time (HH:MM, or clear; none is the same) to lib/agent/butler/leave_set (the work is there).
 import os, subprocess, sys
 sys.dont_write_bytecode = True                  # nothing is written into the tool folder or lib/ ("Programs do not write into it" in aos-spec/base/home)
 HERE = os.path.dirname(os.path.realpath(__file__))

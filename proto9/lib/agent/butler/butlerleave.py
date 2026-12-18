@@ -1,5 +1,5 @@
-# butlerleave.py: the user's leave time for today, kept by the butler, and the sailing of the ports shortly before it.
-# What the user told the butler is written by leave_set into <butler>/leave.json; the model keeps nothing (each letter
+# butlerleave.py: the user's leave time for today (when they have set to shut down and leave), kept by the butler, and the sailing of the ports shortly before it.
+# What the user set (me leave, or told the butler) is written by leave_set into <butler>/leave.json; the model keeps nothing (each letter
 # is a new conversation). leave_set hangs one one-shot timer on the butler, leave-sail, a few minutes before that time;
 # it runs leave_sail, which makes each port sail once and tells the user through the attention queue how it went. A
 # port that is held is left alone: the user is told who holds it, and decides. leave_ask (a timer of the butler's)
@@ -78,15 +78,26 @@ def program(name):
     return '$AOS_HOME' + p[len(home):] if home and p.startswith(home + '/') else p
 
 
+def show(butler):
+    """leave_set with no word: today's leave time as kept -> (0, an English line)."""
+    d = today(butler)
+    if d.get('time'):
+        return 0, f'leave time today {d["time"]} (set at {(d.get("set_at") or "?")[11:16]}); the ports sail at ' \
+                  f'{(d.get("sail_at") or "?")[11:16]} (timer {TIMER})' + ('; sailed already' if d.get('sailed') else '')
+    if 'time' in d:
+        return 0, 'no leave time today: cleared (nothing will sail before leaving; nobody asks again today)'
+    return 0, 'no leave time set today' + ('; the user was asked' if d.get('asked') else '')
+
+
 def set_leave(butler, word):
-    """leave_set: word is HH:MM or none -> (exit code, an English line)."""
-    if word == 'none':
+    """leave_set: word is HH:MM, or clear (none: the same) -> (exit code, an English line)."""
+    if word in ('clear', 'none'):
         io.aos(butler, ['agent', 'timer', 'rm', TIMER])
         keep(butler, time=None, leave_at=None, sail_at=None, set_at=stamp(now()), sailed=None)
-        return 0, 'no leave time today: nothing will sail before leaving (the ports keep their own clock)'
+        return 0, 'leave time cleared: no leave time today, nothing will sail before leaving (the ports keep their own clock)'
     m = TIME_RE.fullmatch(word or '')
     if not m:
-        return 2, 'leave_set: error: ArgumentsBad give the time as HH:MM (24 h, like 18:00), or none; nothing changed'
+        return 2, 'leave_set: error: ArgumentsBad give the time as HH:MM (24 h, like 18:00), or clear; nothing changed'
     t, c = now(), conf(butler)
     leave = t.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
     if leave <= t:
@@ -160,7 +171,7 @@ def ask(butler):
     """leave_ask: once a day, when the user has been back for a while and gave no leave time, ask through attention."""
     d, c = today(butler), conf(butler)
     if 'time' in d or d.get('asked'):
-        return 0, 'nothing to ask: today is ' + ('set' if 'time' in d else 'asked already')
+        return 0, 'nothing to ask: today is ' + ('set' if d.get('time') else 'cleared' if 'time' in d else 'asked already')
     us = userstate.read(c['user'])
     try:
         since = datetime.datetime.fromisoformat((us['since'] or '').replace('Z', '+00:00')).astimezone()

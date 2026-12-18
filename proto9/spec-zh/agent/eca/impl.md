@@ -9,6 +9,7 @@
 ## open
 
 - 畫面是一個 tmux session，開在它自己的一台 tmux 伺服器，伺服器的名字就是畫面的名字，不是使用者平常那台。所以標準的 eca 只能跑在有 tmux 的地方：unix，Windows 上則是在 WSL 裡。
+- 標準的 eca 跑的 CLI（Claude Code、Codex、pi，還有 Antigravity 的 CLI agy）裡，agy 沒有畫面：它的互動模式接不上 aos 的工具，所以 open 拒絕它。
 - 自己動手接上：`tmux -L xxx attach -t xxx`，xxx 是 open 印的名字。`open -a` 在人已經在 tmux 裡時也照接。
 - 名字是 `aos-eca-` 接 X 根基的 sha1 前 10 個十六進位字。
 - 那台伺服器的前綴鍵是 Ctrl-]，不是 Ctrl-b；狀態列寫 `detach: Ctrl-] d`。

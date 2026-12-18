@@ -1,13 +1,13 @@
 {
  "name": "leave_set",
- "description": "Keep the time the user leaves today, as the user said it; \"none\" for no fixed time. A program then sails the ports five minutes before and tells the user.",
+ "description": "Keep when the user has set to shut down and leave today, as the user said it; \"clear\" when the user takes it back or has no fixed time (\"none\" is the same). A program then sails the ports five minutes before and tells the user.",
  "inputSchema": {
   "type": "object",
   "properties": {
    "time": {
     "type": "string",
-    "pattern": "^(([01]?[0-9]|2[0-3]):[0-5][0-9]|none)$",
-    "description": "HH:MM in 24 h local time (like 18:00), or none"
+    "pattern": "^(([01]?[0-9]|2[0-3]):[0-5][0-9]|clear|none)$",
+    "description": "HH:MM in 24 h local time (like 18:00), or clear"
    }
   },
   "required": [

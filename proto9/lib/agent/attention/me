@@ -7,7 +7,8 @@
   me drop <id> [why] | later <id>   "do not ask me this"; or put it back in the queue
   me afk [note] | back [note]    say you are away, or back (bak = back); the note is kept as you wrote it
   me mail send ...               as "agent mail send", with the fixed confirm text put around your words
-  me leave <HH:MM | none>        tell the butler when you leave today: the ports sail five minutes before
+  me leave [HH:MM | clear]       when you will shut down and leave today, set by you; the ports sail five minutes
+                                 before. clear empties it (none: the same); no word: show it
   me <anything else>             passed on: aos req <your node> agent <the words>
 
 What is printed for you is in the words of your node's standard (attention/standard.json); a node that carries no
@@ -80,11 +81,16 @@ def state(root, what, rest):
 
 
 def butler_of(root):
-    """The butler of this node: the root named in <root>/attention/conf.json "butler" (read as attention reads it,
-    attention_fwd.conf), else the proc called butler under the node."""
+    """The butler of this node, read as attention reads it (attention_fwd.conf): the root named in
+    <root>/attention/conf.json "butler"; "butler" there but not a root (null): no butler; not there: the proc called
+    butler under the node, when there is one. None: no butler."""
     c = read_json(os.path.join(root, 'attention', 'conf.json'), {})
-    b = c.get('butler') if isinstance(c, dict) else None
-    return b if isinstance(b, str) and b.startswith('/') else os.path.join(root, 'kernel', 'procs', 'butler')
+    c = c if isinstance(c, dict) else {}
+    if 'butler' in c:
+        b = c['butler']
+        return b if isinstance(b, str) and b.startswith('/') else None
+    near = os.path.join(root, 'kernel', 'procs', 'butler')
+    return near if os.path.isdir(near) else None
 
 
 def mail_send(root, rest):
@@ -128,8 +134,13 @@ def main(argv):
     if argv[:2] == ['mail', 'send']:
         return mail_send(root, argv[2:])
     if w == 'leave':      # the same program the butler's tool leave_set runs; no model in between
+        b = butler_of(root)
+        if not b:
+            print(f'me leave: this node has no butler ({os.path.join(root, "attention", "conf.json")} "butler" is null, '
+                  'or no proc butler under it); nothing set')
+            return 1
         return subprocess.run([os.path.join(aospath.where('agent/butler'), 'leave_set')] + rest,
-                              env=dict(os.environ, AOS_AGENT_SELF=butler_of(root))).returncode
+                              env=dict(os.environ, AOS_AGENT_SELF=b)).returncode
     os.execv(AOS, [AOS, 'req', root, 'agent'] + argv)
 
 

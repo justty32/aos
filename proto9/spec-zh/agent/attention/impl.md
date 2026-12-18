@@ -47,7 +47,7 @@
 | `me ls [--more]`、`me ls <id>` | `attention next --via terminal`，排好給人讀；或再看一次某一筆 |
 | `me answer ...`、`me drop <id>`、`me later <id>` | attention 的同名呼叫，帶 `--via terminal` |
 | `me afk [說明]`、`me back [說明]`（`bak`） | 設 user-state |
-| `me leave <HH:MM \| none>` | 不是 attention 的：對 U 底下叫 `butler` 的那一隻跑執事的 `leave_set`（lib/agent/butler） |
+| `me leave [HH:MM \| clear]` | 設使用者今天何時會關機離開；`clear` 清空（`none` 同義），不給字是看。不是 attention 的：對 U 的執事（`conf.json` 的 `butler`，沒寫就是 U 底下叫 `butler` 的那一隻）跑執事的 `leave_set`（lib/agent/butler）；`butler` 是 `null` 就說一句、退 1 |
 | `me mail send ...` | `agent mail send`，話的前後加上確認文字 |
 | 其他 | 原樣交給 `aos req <節點> agent ...` |
 

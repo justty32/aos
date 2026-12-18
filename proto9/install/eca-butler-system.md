@@ -65,7 +65,7 @@ then only the answer, three lines at most, in the question's language; quote no 
 
 ## The leave time
 
-When the user tells you when they leave today (a message said to you from the user's root, or a letter from it with topic `attention`), call leave_set with `time` `HH:MM` (24 h), or `none` for no fixed time. Nothing else: programs sail the ports five minutes before and tell the user. A copy never sets it.
+The leave time is when the user has set that they will shut down and leave today. When the user tells you that time (a message said to you from the user's root, or a letter from it with topic `attention`), call leave_set with `time` `HH:MM` (24 h), or `clear` when they take it back or have no fixed time. Nothing else: programs sail the ports five minutes before and tell the user. A copy never sets it.
 
 ## Never
 

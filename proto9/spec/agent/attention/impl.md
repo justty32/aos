@@ -47,7 +47,7 @@ Every string meant for the user is in the standard's `words` and `marks`; none i
 | `me ls [--more]`, `me ls <id>` | `attention next --via terminal`, laid out; or one item again |
 | `me answer ...`, `me drop <id>`, `me later <id>` | The same calls of attention, with `--via terminal` |
 | `me afk [note]`, `me back [note]` (`bak`) | Set user-state |
-| `me leave <HH:MM \| none>` | Not attention's: runs the butler's `leave_set` (lib/agent/butler) for the proc `butler` under U |
+| `me leave [HH:MM \| clear]` | Sets when the user will shut down and leave today; `clear` empties it (`none` is the same), no word shows it. Not attention's: runs the butler's `leave_set` (lib/agent/butler) for U's butler (`conf.json` `butler`, else the proc `butler` under U); with `butler` `null`, says so and exits 1 |
 | `me mail send ...` | `agent mail send` with the confirm text around the words |
 | anything else | passed on as `aos req <node> agent ...` |
 

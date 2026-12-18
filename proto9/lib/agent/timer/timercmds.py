@@ -10,7 +10,7 @@ NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # an event id ("Events" in aos-s
 DUR_RE = re.compile(r'^([1-9][0-9]*)([smhd]?)$')
 UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
 DEFAULT_T = 60          # "timer add" in aos-spec/agent/timer: -t S, 60 by default
-CANNOT_CALL = 'cannot-be-called'      # ours: the last exit code column of ls when the last call never started ("Failure")
+CANNOT_CALL = 'cannot-be-called'      # "timer rm and ls" in aos-spec/agent/timer: ls's exit code column when the last call never started ("Failure")
 
 
 def dur(s):

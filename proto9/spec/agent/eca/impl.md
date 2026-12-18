@@ -9,6 +9,7 @@ Nothing in this file is required by the spec: another eca may keep its screen an
 ## open
 
 - The screen is a tmux session on its own tmux server, named after the screen, not the user's usual server. The standard eca therefore runs only where tmux runs: on unix, and on Windows inside WSL.
+- Of the CLIs the standard eca runs (Claude Code, Codex, pi, and agy, the Antigravity CLI), agy has no screen: its interactive mode cannot take the aos tools, so open refuses it.
 - To attach by hand: `tmux -L xxx attach -t xxx`, where xxx is the name open prints. `open -a` attaches even if the person is already in tmux.
 - The name is `aos-eca-` and the first 10 hex digits of the sha1 of X's endpoint.
 - On that server the prefix key is Ctrl-] instead of Ctrl-b, and the status line says `detach: Ctrl-] d`.
