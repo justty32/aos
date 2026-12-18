@@ -78,12 +78,17 @@ def program(name):
     return '$AOS_HOME' + p[len(home):] if home and p.startswith(home + '/') else p
 
 
+def hhmm(at):
+    """The HH:MM of a kept time stamp; ? when it is missing or not a stamp."""
+    return at[11:16] if isinstance(at, str) and len(at) >= 16 else '?'
+
+
 def show(butler):
     """leave_set with no word: today's leave time as kept -> (0, an English line)."""
     d = today(butler)
     if d.get('time'):
-        return 0, f'leave time today {d["time"]} (set at {(d.get("set_at") or "?")[11:16]}); the ports sail at ' \
-                  f'{(d.get("sail_at") or "?")[11:16]} (timer {TIMER})' + ('; sailed already' if d.get('sailed') else '')
+        return 0, f'leave time today {d["time"]} (set at {hhmm(d.get("set_at"))}); the ports sail at ' \
+                  f'{hhmm(d.get("sail_at"))} (timer {TIMER})' + ('; sailed already' if d.get('sailed') else '')
     if 'time' in d:
         return 0, 'no leave time today: cleared (nothing will sail before leaving; nobody asks again today)'
     return 0, 'no leave time set today' + ('; the user was asked' if d.get('asked') else '')

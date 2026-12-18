@@ -1,4 +1,4 @@
-This file covers the branch "how to lay out the endpoint's top level" of the request spec: which names the endpoint's top level should hold, with everything else in each domain's folder; the checker is called layout-check.
+This file covers the branch "how to lay out the endpoint's top level" of the request spec: which names the endpoint's top level should hold, with everything else in each domain's folder; the checker is called aos-layout-check.
 
 # req: how to lay out the endpoint's top level
 
@@ -19,7 +19,7 @@ Other domains' things should go under `X/<domain>/`.
 
 This rule is a suggestion. A domain's spec can be stricter than this rule (for example, by saying all its things go under `X/<domain>/`); in that case, follow that domain's spec.
 
-The program that checks whether an endpoint is wrapped is called layout-check. For anything that does not follow this rule, layout-check gives only a note; it is not an error.
+The program that checks whether an endpoint is wrapped is called aos-layout-check. For anything that does not follow this rule, aos-layout-check gives only a note; it is not an error.
 
 ## Details
 

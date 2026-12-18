@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # me: what the user types on the node they are behind: me ls | answer | drop | later | afk | back | bak | leave; other words go on to "agent".
-"""me: the user's short words for their own node ($AOS_AGENT_SELF, or me -x <root> ...).
+"""aos-me: the user's short words for their own node ($AOS_AGENT_SELF, or aos-me -x <root> ...).
 
-  me ls [--more] | me ls <id>    the next batch waiting for you (attention next --via terminal); or one item again
-  me answer <id> <words>         answer one; me answer --recommended <id>... ; me answer --all
-  me drop <id> [why] | later <id>   "do not ask me this"; or put it back in the queue
-  me afk [note] | back [note]    say you are away, or back (bak = back); the note is kept as you wrote it
-  me mail send ...               as "agent mail send", with the fixed confirm text put around your words
-  me leave [HH:MM | clear]       when you will shut down and leave today, set by you; the ports sail five minutes
-                                 before. clear empties it (none: the same); no word: show it
-  me <anything else>             passed on: aos req <your node> agent <the words>
+  aos-me ls [--more] | aos-me ls <id>   the next batch waiting for you (attention next --via terminal); or one again
+  aos-me answer <id> <words>            answer one; aos-me answer --recommended <id>... ; aos-me answer --all
+  aos-me drop <id> [why] | later <id>   "do not ask me this"; or put it back in the queue
+  aos-me afk [note] | back [note]       say you are away, or back (bak = back); the note is kept as you wrote it
+  aos-me mail send ...                  as "agent mail send", with the fixed confirm text put around your words
+  aos-me leave [HH:MM | clear]          when you will shut down and leave today, set by you; the ports sail five
+                                        minutes before. clear empties it (none: the same); no word: show it
+  aos-me <anything else>                passed on: aos req <your node> agent <the words>
 
 What is printed for you is in the words of your node's standard (attention/standard.json); a node that carries no
-attention lists the butler's notes for "me ls" instead."""
+attention lists the butler's notes for "aos-me ls" instead."""
 import json
 import os
 import subprocess

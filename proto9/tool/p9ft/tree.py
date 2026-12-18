@@ -16,10 +16,11 @@ and, not listed (found when looked up by name; ls shows what it showed before), 
     .exec  -> the real X/.exec when it is there
     meta.json  a read-only copy of the real X/meta.json when it is a plain file of at most FILE_MAX bytes (served
               whole or not at all)
-    N/        one aspect folder (disk.py: N in the "ext" list of X/meta.json, X/N a folder): a small folder holding
-              only N/.exec -> X/N/.exec and N/.sock -> X/N/.sock, each when it is there (so `aos exec . eca open`,
-              `aos exec eca open`, `aos req agent status` work from inside the node folder). A child node named N
-              wins: then there is no small folder (the aspect is reached through @real/N).
+    N/        one aspect folder (disk.py: N in the "ext" list of an X/meta.json with "ext-original", X/N a
+              folder): a small folder holding only N/.exec -> X/N/.exec and N/.sock -> X/N/.sock, each when it is
+              there (so `aos exec . eca open`, `aos exec eca open`, `aos req agent status` work from inside the
+              node folder). A child node named N wins: then there is no small folder (the aspect is reached
+              through @real/N).
 The links point at X's path as joined from the root (not resolved), as @real does. Each node's list is kept for ttl
 seconds (0: read every time), its aspect folders with it: a change on the disk shows at most ttl seconds later."""
 import os, threading, time

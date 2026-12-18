@@ -50,6 +50,7 @@ Apply every matching row in order; skip the others.
 - `X/<word>` rows follow "aos exec" routing: inspect only the first word.
 - A tool takes no words. Its line states this, says arguments are JSON on stdin, and gives its description's first sentence.
 - In `X/<word>` listings, usage is `<word>`. For tools, use the description's first sentence; otherwise, say a program is attached there. Sort lines by name.
+- The `X/<word>` listing looks at the names X's folder lists and also at the names in X's aspect list, read as in "What an aspect folder is" in aos-spec/base/ext: a mount may not list an aspect folder but still finds it by name. A name still needs a folder with an exec metatable to be listed.
 - Do not list running things under X: each is another object. Do not list other base-operation metatables; `aos which` explains them.
 
 ### What aos help prints

@@ -8,7 +8,7 @@
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), and aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
-# bin/ links to each command, every name there starting with aos- (aos-kernel to the one file kernel under lib/);
+# bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
 # for now the old names without aos- are links to the new ones too (transitional, see proto9/install/docs/01).
 # Nothing of one machine is taken ("No keys or machine settings" in aos-spec/base/home): no notes path, no keys.
 # usage: install [--commit HASH] <dest>
@@ -96,7 +96,7 @@ cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \
   && cp "$IN/eca-translator-system.md" "$D/src/eca-translator/agent/system.md" || die "write the butler system texts failed"
 
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-# Every name in bin/ starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file
+# Every name in bin/ is aos or starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file
 # whose own name starts with aos- keeps it: bin/aos-boot to aos-boot).
 for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount me; do
   w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"

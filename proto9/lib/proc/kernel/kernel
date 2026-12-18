@@ -89,16 +89,25 @@ def register():
     carries ("The list in the instance" in aos-spec/base/ext): kernel, as K ext ls says. Called once K/kernel/.sock is up
     (registered only once it is there). First start (no such file, or none of the four keys): "ext" and "ext-original"
     are ["kernel"]; registered the same already: left as it is; anything else in "ext" (a hand edit): warned, taken
-    out; a file written wrong: not overwritten. The top kernel and a kernel under a kernel alike; another writer's
-    keys stay."""
+    out; "ext" or "ext-original" missing or not a list while other keys are there (a hand edit): warned, written again
+    ("ext-original" as on a first start); a file written wrong: not overwritten. The top kernel and a kernel under a
+    kernel alike; another writer's keys stay."""
     p = extdom.meta_path(K, 'X')
     doc, bad = extdom.read_meta(p)
     if bad:
         k.log(f'warning: {p}: cannot read it as a JSON object; not written (fix it and start again)')
         return
     has = KEXT.names()
+    torn = doc is not None and [x for x in ('ext', 'ext-original') if not isinstance(doc.get(x), list)]
     if doc is None or not any(x in doc for x in extdom.KEYS):
         doc = extdom.first_doc(has)
+    elif torn:      # a hand edit left "ext" or "ext-original" out (or not a list): both written again, the rest kept
+        k.log(f'warning: {p}: {" and ".join(torn)} missing or not a list; written again')
+        for w in extdom.unknown(has, 'top-level', extdom.carried(doc)):
+            k.log('warning: ' + w)
+        if 'ext-original' in torn:
+            doc['ext-original'] = list(has)      # what a kernel has at first is what it always has: kernel
+        extdom.enlist(doc, has)
     elif set(extdom.carried(doc)) != set(has):
         for w in extdom.unknown(has, 'top-level', extdom.carried(doc)):
             k.log('warning: ' + w)

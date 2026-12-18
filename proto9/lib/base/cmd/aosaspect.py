@@ -1,4 +1,4 @@
-# aosaspect.py: is a folder the N aspect of the running thing it is in (N in that folder's meta.json "ext", the register), and the one hint line aos says then.
+# aosaspect.py: is the folder X/N an aspect folder (X/meta.json is a JSON object with the key "ext-original", and its "ext" list holds N), and the one hint line aos says then.
 # The list is only used to say things (hints, aos help's attached lines), never to decide what to run or where to send.
 # Not extdom: importing it pulls in aoslib (the request client and server, logs, data), too much for every aos run.
 import os

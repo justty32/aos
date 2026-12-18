@@ -102,7 +102,7 @@ def measure(x, wait):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(prog='eca-usage', description='Read the Claude account\'s used quota from /usage in an '
+    ap = argparse.ArgumentParser(prog='aos-eca-usage', description='Read the Claude account\'s used quota from /usage in an '
                                  'idle eca screen; one JSON line on stdout.')
     ap.add_argument('-t', type=float, default=WAIT, metavar='S', help=f'wait for the panel this long (default {WAIT:g})')
     ap.add_argument('x', metavar='X', help='the root of a running eca whose screen is open on an idle Claude Code')

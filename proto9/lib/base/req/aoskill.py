@@ -69,11 +69,13 @@ def procs_below(*pids):
             st = _stat(int(n))
             if st:
                 kids.setdefault(st[0], []).append((int(n), st[1]))
-    out, todo = [], list(pids)
+    out, todo, seen = [], list(pids), set(pids)
     while todo:
         for c in kids.get(todo.pop(), ()):
-            out.append(c)
-            todo.append(c[0])
+            if c[0] not in seen:      # each once: /proc is read pid by pid, a pid given out again may look like a loop
+                seen.add(c[0])
+                out.append(c)
+                todo.append(c[0])
     return out
 
 

@@ -10,7 +10,7 @@ The environment variable `AOS_HOME`: see "AOS_HOME" in aos-spec/base; interface:
 
 ### bin/
 
-`$AOS_HOME/bin/`: commands people type, including checkers such as aos-iface-check. Every name in it starts with `aos-`.
+`$AOS_HOME/bin/`: commands people type, including checkers such as aos-iface-check. Every name in it is `aos` or starts with `aos-`.
 
 ### bin/ holds only commands
 

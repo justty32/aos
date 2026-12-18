@@ -40,7 +40,7 @@ def check(root, notes):
 
 
 if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
-    print('error: usage: layout-check ROOT...   (notes what is off the layout recommended by "Wrap the endpoint\'s top level" in aos-spec/base/req/top, '
+    print('error: usage: aos-layout-check ROOT...   (notes what is off the layout recommended by "Wrap the endpoint\'s top level" in aos-spec/base/req/top, '
           'one "note:" line each, or prints "ok"; exits 0 either way)')
     sys.exit(2)
 notes = []

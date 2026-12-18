@@ -92,12 +92,13 @@ class ScreenMixin:
         (drop_socket). What the CLI had started and left running (a shell command in a session of its own) goes with
         it: what was below it while it ran down, stopped and looked at again (stop_kill: what those started meanwhile
         too). The server already gone (the CLI quit by itself just now): the same, without the error. (0, '') or (rc,
-        what went wrong: the server is still there)."""
+        what went wrong: the server is still there, or tmux could not be run to tell)."""
         rc, out = tmux(self.root(), 'list-panes', '-a', '-F', '#{pane_pid}')
         panes = [x for x in (L.proc_id(int(w)) for w in out.split() if w.isdigit()) if x] if rc == 0 else []
         below = dict(L.procs_below(*[x[0] for x in panes]))     # looked up while the CLI is still their parent
         rc, msg = tmux(self.root(), 'kill-server')
-        if rc != 0 and tmux(self.root(), 'list-sessions')[0] == 0:
+        # gone only when tmux itself says no server (list-sessions fails); 127 = tmux not run or no answer: not known
+        if rc != 0 and tmux(self.root(), 'list-sessions')[0] in (0, 127):
             return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
         end_cli(panes, below, waits)
         L.stop_kill(below.items())

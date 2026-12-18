@@ -72,7 +72,8 @@ def turn_argv(cli, flags, root, sid, system, last_file=None, add_dirs=()):
 
 def screen_argv(cli, flags, root, sid, system):
     """The interactive CLI in the screen, on the same conversation as the llm path ("Same conversation" in aos-spec/agent/eca). -> (argv, the session
-    id to keep or None). codex with no conversation yet: a new one that the llm path does not know (codex names it)."""
+    id to keep or None). codex with no conversation yet: a new one that the llm path does not know (codex names it).
+    A CLI in E.NO_SCREEN (agy) never comes here: eca open refuses it first (agenteca.eca_open)."""
     keep = None
     if cli == 'claude':
         # the pictures of the agent are read from its own folder ("Images to the CLI adapter" in aos-spec/agent/eca): a Read
@@ -98,8 +99,6 @@ def screen_argv(cli, flags, root, sid, system):
         if system:
             argv += ['-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False)]
         return argv + mcp_argv(cli, root), None
-    if cli == 'agy':      # its interactive mode cannot take the agent's tools: no screen, session.json left as it is
-        return ['sh', '-c', 'echo "eca open: agy has no screen here: its interactive mode cannot take the aos tools"; exit 1'], None
     keep = sid or E.new_id()
     argv = ['pi', '--no-approve'] + flags + ['--session-dir', os.path.join(E.eca_dir(root), 'pi-sessions'),
                                               '--session-id', keep]
