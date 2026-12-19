@@ -18,17 +18,18 @@
     },
     "eca-kernel": {
       "title": "eca-kernel：限一台電腦同時開的 eca 數與 cpu/mem 總和",
-      "status": "open",
+      "status": "等使用者",
       "flow": "",
       "what": [
         "12-18 晚（家機）定大架構：eca 不脫離 agent 規範、eca-llm 留著；eca-kernel 管一台電腦同時開的 CLI 數（例如 claude code 最多 5 個）與 cpu/mem 總和，eca-llm 起 CLI 前向它拿名額。",
         "細節他說都是工程抉擇：先讓 fable 規劃初版，他看過調整，之後用久了有問題再改。",
         "窗口挖過的邊緣（給 fable 參考，不是定案）：名額佔多久（串流插話整輪、畫面開著閒著也算、跨輪常駐要能收回再 --resume）；滿了排隊或擱著（返回碼 3、ctl retry），eca open 滿了拒絕或等；cpu/mem 要含子程序（cgroup／systemd-run --user scope 能限，輪詢 RSS 只能量），硬限時 OOM 會殺掉 CLI；名額按種類或共用、優先序；Windows agy 從 WSL 起算哪台。窗口初步傾向：按種類分、畫面開著也算、滿了擱著重試、cpu/mem 先量不限。"
       ],
-      "next": "額度重置後（12-19 13:00 起）派 fable 規劃初版給他看；跟插話（stream-json）一起想，cost 要跟著變",
+      "next": "他看 plan.md 裁題目",
       "see": [
         "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
-        "[插話研究](../thinking/2026-12/18/eca-interject.md)"
+        "[插話研究](../thinking/2026-12/18/eca-interject.md)",
+        "[eca-kernel 初版規劃 12-19](../thinking/2026-12/19/eca-kernel-1219/plan.md)"
       ],
       "since": "2026-12-18"
     },

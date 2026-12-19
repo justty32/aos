@@ -9,3 +9,4 @@
 | [think-1219](think-1219/README.md) | fable、astra 各自想 12-18 沒裁的 .decl 與 portable／updatable 大小介面：都只攤選項（fable 八題、astra 四題）；argon 兩輪回空白沒留下；沒裁 |
 | [agy-slash-1219](agy-slash-1219.md) | agy 的 slash 指令：ACP 上能用 /usage、/compact、/goal；/status 沒有、/clear 在 ACP 上不清；/compact 的摘要不在回覆裡、在 brain/<sid>/…/transcript.jsonl 的 CHECKPOINT；自動 compact 只能用環境變數 AGY_CLI_AUTO_COMPACT_OVERRIDE 設；aos 壓 agy 的三個選項，沒裁 |
 | [tg-line-1219](tg-line-1219.md) | Telegram 專線做了：平常接管家、/connect 直接接一隻 agent、/over 回管家，管家改成 fsm 並拿到 shell；程式交了、暫存樹驗過，活樹還沒上，管家的提示沒跟真模型對過 |
+| [eca-kernel-1219](eca-kernel-1219/plan.md) | eca-kernel 初版規劃（fable）：root kernel 底下一隻 proc，一個名額是一條開著的請求，起 CLI 前套 eca-run 去拿；滿了畫面外排隊、eca open 拒絕；cpu/mem 用 cgroup 量、只在門口擋；等他裁兩題（硬上限、閒置畫面佔滿）與新名字；沒動工 |
