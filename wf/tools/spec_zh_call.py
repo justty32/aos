@@ -1,4 +1,4 @@
-# Calls the Claude Code CLI on a small model to translate one page: builds the env, argv and cwd, runs it, parses the JSON answer.
+# Calls a model to translate one page: sol/sol-high through the live llm-proxy (aos req), haiku/sonnet through the Claude Code CLI.
 """The call runs outside the repo (so no CLAUDE.md is loaded), with AOS_* variables removed and a separate config dir."""
 import json
 import os
@@ -7,6 +7,10 @@ import subprocess
 HERE = os.path.dirname(os.path.realpath(__file__))
 SYSTEM = os.path.join(HERE, 'spec_zh_system.md')
 TIMEOUT = 300
+PROXY_MODELS = {'sol': 'low', 'sol-high': 'high'}   # model name -> default effort; the others go to the claude CLI
+PROXY_ROOT = '/home/lorkhan/aos/run/kernel/procs/llm-proxy'      # override: SPEC_ZH_PROXY
+PROXY_FROM = '/home/lorkhan/aos/run/kernel/procs/repo-aos/kernel/procs/main'   # override: SPEC_ZH_FROM
+EFFORT = None   # set by the --effort flag
 
 
 class CallFailed(Exception):
@@ -33,8 +37,34 @@ def make_argv(model):
             '--no-session-persistence', '--system-prompt-file', SYSTEM, '--output-format', 'json']
 
 
+def call_proxy(model, message):
+    """-> the answer dict of one `llm call` on llm-proxy (cost 0: a subscription); raises CallFailed."""
+    aos = os.path.join(os.environ.get('AOS_HOME') or os.path.expanduser('~/aos/home'), 'bin', 'aos')
+    argv = [aos, 'req', os.environ.get('SPEC_ZH_PROXY') or PROXY_ROOT, 'llm', 'call', '--model', model.split('-')[0],
+            '--effort', EFFORT or PROXY_MODELS[model], '--from', os.environ.get('SPEC_ZH_FROM') or PROXY_FROM]
+    with open(SYSTEM, encoding='utf-8') as f:
+        body = json.dumps({'system': f.read(), 'history': [{'role': 'user', 'text': message}]})
+    try:
+        p = subprocess.run(argv, input=body, capture_output=True, text=True, timeout=TIMEOUT, cwd=scratch_dir())
+    except subprocess.TimeoutExpired:
+        raise CallFailed(f'timeout after {TIMEOUT} s') from None
+    except OSError as e:
+        raise CallFailed(f'cannot run aos req: {e.strerror}') from e
+    if p.returncode != 0:
+        raise CallFailed(f'llm call exit {p.returncode}: {(p.stderr or p.stdout).strip()[:200]}')
+    try:
+        data = json.loads(p.stdout)
+        usage = data.get('usage') or {}
+        return {'text': data['text'], 'cost': 0.0, 'in': usage.get('input_tokens', 0),
+                'cache': usage.get('cache_read_input_tokens', 0), 'out': usage.get('output_tokens', 0)}
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise CallFailed(f'cannot read the JSON answer: {e}') from e
+
+
 def call(model, message):
     """-> {'text', 'cost', 'in', 'cache', 'out'} for one answer; raises CallFailed with the reason."""
+    if model in PROXY_MODELS:
+        return call_proxy(model, message)
     try:
         p = subprocess.run(make_argv(model), input=message, capture_output=True, text=True, timeout=TIMEOUT,
                            cwd=scratch_dir(), env=make_env())

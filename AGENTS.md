@@ -17,7 +17,7 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 
 - 他要你動手做某件事 → [wf/WORKFLOWS.md](wf/WORKFLOWS.md)，依意圖派到工作流入口。
 - 碰原始碼 → [conventions](wf/workflows/common/conventions.md) 與 [proto9/spec/impl/](proto9/spec/impl/readme.md)（程式檔 300 行、8 KB 內，一行 200 字內）；環境與指令 → [dev-env](wf/workflows/dev-env.md)。
-- 改規範 → 只改英文 `proto9/spec/`；中文 `proto9/spec-zh/` 用 `wf/tools/spec-zh gen <改到的英文頁>` 叫 sonnet 產，不手改（最上層 readme.md 除外；他 12-19 晚「英文為正、haiku 產中文」，抽查後改用 sonnet）。
+- 改規範 → 只改英文 `proto9/spec/`；中文 `proto9/spec-zh/` 用 `wf/tools/spec-zh gen <改到的英文頁>` 叫 sol（經 llm-proxy）產，不手改（最上層 readme.md 除外；他 12-19 晚「乾脆上fsm sol好了」；`--model sonnet|haiku` 走 Claude CLI）。
 - 驗證 → [testing](wf/workflows/testing.md)。
 - 被派來當一條線、要派隊員、交 commit、回報 → [dispatch/aos-teams](wf/workflows/dispatch/aos-teams.md)；派哪級模型 → user.md「派工的模型」與 [team-model](wf/workflows/team-model.md)。
 - 要重構或整理結構 → [wf/STRUCTURE.md](wf/STRUCTURE.md)（被動參考，平時不讀）。

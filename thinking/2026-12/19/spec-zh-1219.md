@@ -41,3 +41,7 @@ spec-zh 改成「英文為正、haiku 產中文」的施工紀錄：規矩改了
 
 - haiku 的用詞會飄（紀錄 vs log、呼叫的人 vs 叫的人、子命令），檢查只抓得到列進禁字的。要更像手寫，可以換 sonnet 翻（一頁大概貴幾倍，仍是幾分錢），要他裁。
 - 其餘 199 頁還是手寫的；照規矩，英文動到哪頁才重產哪頁，不整批重產。
+
+## 12-19 夜：預設改 sol
+
+他說「乾脆上fsm sol好了」：`wf/tools/spec-zh` 預設改走活的 llm-proxy 的 `llm call --model sol --effort low`（`--model sol-high` 或 `--effort` 可調；`SPEC_ZH_PROXY`、`SPEC_ZH_FROM` 可換路徑），`--model haiku|sonnet` 仍走 Claude CLI、行為不變。重試帶原因與確定性檢查沒動。
