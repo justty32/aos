@@ -14,6 +14,7 @@ if len(sys.argv) < 3:
     sys.exit(2)
 sys.path.insert(0, os.path.join(os.path.abspath(sys.argv[1]), 'lib', 'base'))
 import aospath  # noqa: E402,F401
+import aosdeclfile as F  # noqa: E402
 import aosdeclw as D  # noqa: E402
 from aoshelp import source_row  # noqa: E402
 from agentsrc import SRC_WORDS  # noqa: E402
@@ -35,15 +36,16 @@ def calls_of(S):
 
 
 def write(S, calls):
-    """S/.decl written beside and renamed in; '' or why it failed."""
+    """S/.decl written beside and renamed in, every entry in full (no include: what a running body claims is its own,
+    aosdeclw.envelope); '' or why it failed."""
     p, tmp = os.path.join(S, '.decl'), os.path.join(S, '.decl.tmp')
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
-            f.write(D.dumps(D.envelope(os.path.basename(S), calls)))
+            f.write(F.dumps(F.doc(os.path.basename(S), calls)))
         os.replace(tmp, p)
         return ''
     except OSError as e:
-        return D.why_of(e)
+        return F.why_of(e)
 
 
 rc = 0

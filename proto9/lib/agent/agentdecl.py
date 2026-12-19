@@ -1,6 +1,6 @@
 # agentdecl.py: a running agent declares the words it takes in X/.decl/ (aos-spec/base/decl), one file an aspect, from the same tables its help prints; a mixin of agent.Agent.
 # The files: x.json (X's own top-level words: ctl stop, state, src, log, cwd, ext), and one for each thing X ext ls lists
-# now (agent.json, kernel.json, eca.json, wca.json, attention.json, ...). The words are what help lists now: agenthelp's
+# now (agent.json, kernel.json, eca.json, wca.json, attention.json, ...). The words are what help lists now: agenthelpwords'
 # WORDS through level_here, word_here and row_here; the levels another part answers from that part's own rows (ext:
 # extdom; kernel: kerncalls; attention: attention_plug; llm: llmkdom.LEVELS; one whose rows are not known here: only
 # its own entry); eca's "exec eca open" from eca-attach's rows (ecalib.ATTACH_ROWS). Not listed now (HIDDEN, an
@@ -9,6 +9,7 @@
 # extension changes its words. A stop leaves the files. Failing to write never stops the agent: one log line.
 import threading
 
+import aosdeclfile as F
 import aosdeclw as D
 import attention_plug
 import ecalib
@@ -78,16 +79,16 @@ class DeclMixin:
         docs = self.decl_docs() if docs is None else docs
         if name not in docs:
             return self.decl_drop(name)
-        text = D.dumps(docs[name])
+        text = F.dumps(docs[name])
         if self.decl_last.get(name) == text:
             return ''
         self.decl_last[name] = text      # failed too: not tried again until it changes (one warning, not one a call)
-        return D.write_one(D.place(self.proc)[0], name, text)
+        return F.write_one(F.place(self.proc)[0], name, text)
 
     def decl_drop(self, name):
         """X/.decl/<name>.json taken away (X ext rm name). -> '' or why it could not be."""
         self.decl_last.pop(name, None)
-        return D.drop(D.place(self.proc)[0], name)
+        return F.drop(F.place(self.proc)[0], name)
 
     def decl_sync(self):
         """What changed since the last write: each aspect's file written again if its text changed, the ones no longer
@@ -95,12 +96,12 @@ class DeclMixin:
         if not self.proc or getattr(self, 'decl_lock', None) is None:
             return
         with self.decl_lock:
-            d, why = D.place(self.proc)
+            d, why = F.place(self.proc)
             if why:
                 return
             docs = self.decl_docs()
             failed = [(n + '.json', self.decl_write(n, docs)) for n in docs]
             kept = [(n + '.json', self.decl_drop(n)) for n in list(self.decl_last) if n not in docs]
-        why = D.warning(d, [x for x in failed if x[1]], '', [x for x in kept if x[1]])
+        why = F.warning(d, [x for x in failed if x[1]], '', [x for x in kept if x[1]])
         if why:
             log('warning: ' + why)

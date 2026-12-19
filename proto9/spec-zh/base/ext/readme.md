@@ -20,5 +20,6 @@
 | 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`ls` 的順序、`add` 與 `rm` 印什麼與返回碼、meta 被改壞時、`.aosm` 的 `"meta"` 寫錯時、四個鍵怎麼記 |
 | 支線 | [as.md](as.md) | as：能讓別人帶上的領域，在自己的規範裡寫明被帶上時怎樣（支線 `as-<名>`，或只當擴充的寫在主線），最少四件 |
 | 支線 | [aspect.md](aspect.md) | aspect：清單列了的名字，它的同名子夾是 X 的面向夾；從登記到 `rm` 的協議、雙方各答應什麼、兩種寫法是同一個呼叫、`aos` 給的提示；細項在檔尾 |
+| 宣告 | `decl.json` | 這個介面 `aos-spec/base/ext` 的宣告，從 `ext` 這一級自己寫起（`req`、`req ls`、`req add`、`req rm`），include `aos-spec/base/req`。一律掛在以 `ext` 結尾的字底下 include（`at`）。字的意思看上面各頁。只在英文正本樹 |
 
 會跑的：沒有。

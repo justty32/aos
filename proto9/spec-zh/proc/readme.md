@@ -24,5 +24,6 @@
 | 子領域 | [hook/](hook/readme.md) | hook 介面：某件事發生時去跑一支程式，怎麼掛、怎麼叫、怎麼擋，另一份規範 |
 | 子領域 | [kernel/](kernel/readme.md) | kernel 規範：起 proc、收掉 proc、管底下的 proc，另一份規範 |
 | 子領域 | [ns/](ns/readme.md) | namespace 規範：把一隻 proc 關起來跑，只給它清單上寫的路徑、網路、行程、記憶體與 CPU、環境變數，另一份規範 |
+| 宣告 | `decl.json` | 這個介面 `aos-spec/proc` 的宣告：主線要有 sock 的 proc 都收的字（`ctl`、`state`、`status`、`log`），include `aos-spec/base/req`。可選的字（`src`、`cwd`、`ctl pause`）不在裡面。字的意思看上面各頁。只在英文正本樹 |
 
 會跑的：沒有。

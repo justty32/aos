@@ -1,0 +1,11 @@
+{"decl": 1,
+ "include": ["aos-spec/base/req"],
+ "calls": {
+  "req ctl": {"help": "stop this proc", "usage": "ctl stop", "changes": true},
+  "req state": {"help": "this proc's state", "usage": "state",
+                "stdout": {"type": "text", "help": "the content of X/state"}, "changes": false},
+  "req status": {"help": "the same as state", "usage": "status",
+                 "stdout": {"type": "text", "help": "the content of X/state"}, "changes": false},
+  "req log": {"help": "the last lines of its log", "usage": "log",
+              "stdout": {"type": "text"}, "changes": false}
+ }}
