@@ -2,7 +2,7 @@
 
 # layers-1219：aos 的三層
 
-← [12-19](../README.md)｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜原話：[第722段起](../../../quotes/aos-原話/第722段起.md)（723、724）、[第725段起](../../../quotes/aos-原話/第725段起.md)（725、726）
+← [12-19](../README.md)｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜想的 [fable](fable.md)、[astra](astra.md)｜審 [review](review.md)｜原話：[第722段起](../../../quotes/aos-原話/第722段起.md)（723、724）、[第725段起](../../../quotes/aos-原話/第725段起.md)（725、726）
 
 他說第一層的比喻不妥、之後再講精確；這份只整理，不替他定。
 
@@ -33,7 +33,7 @@
 
 ## 請 fable、astra 想的
 
-各自寫一份英文（`fable.md`、`astra.md`），不看彼此、只讀不改：
+各寫一份英文，不看彼此：
 
 1. 三層講得通嗎？哪裡跟現在的規範與程式對不上。
 2. kernel 層層疊：現在的 kernel 規範擋不擋得住；疊起來時 req 怎麼往下傳、帳怎麼算，照 plan9／Unix 前例能定的自己定。
