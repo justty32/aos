@@ -6,7 +6,7 @@
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | CLI 轉接、收圖、同一個對話、畫面開著時擋掉、不管的三樣、history rm、set、summarize 拒絕、`AOS_AGENT_SELF` |
+| 主線 | [main.md](main.md) | CLI 轉接、收圖、同一個對話、畫面開著時擋掉、中途接進正在跑的一輪、不管的三樣、history rm、set、summarize 拒絕、`AOS_AGENT_SELF` |
 | 主線 | [main-screen.md](main-screen.md) | 畫面：`open`（`-a`、`--wait`）、`close`、`watch`、`peek` |
 | 支線 | [as-eca.md](as-eca.md) | as-eca：哪一隻是 eca、東西在哪、被停時、eca 這一級的擴充 |
 | 支線 | [timeout.md](timeout.md) | llm 的上限：CLI 轉接有自己比較長的預設 |
@@ -17,6 +17,6 @@
 | 支線 | [eca-usage.md](eca-usage.md) | 指令 `eca-usage`：在閒著的畫面打 `/usage`，讀 Claude 帳號的已用額度；印什麼、返回碼 |
 | 子領域 | [eca-a2a/](eca-a2a/readme.md) | 擴充 eca-a2a：畫面開著時，把話投進畫面裡的 CLI |
 | 子領域 | [claude/](claude/readme.md) | 擴充 claude：CLI 是 Claude Code 時，哪些職責交給它自己的功能做、aos 怎麼作主 |
-| 實作 | [impl.md](impl.md) | 規範不要求，標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關與發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面、護欄怎麼掛 |
+| 實作 | [impl.md](impl.md) | 規範不要求，標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關與發現畫面不在了、peek 印的行、話怎麼中途接進正在跑的一輪（`X/eca/interject/`）、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面、護欄怎麼掛 |
 
 會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca` 的 eca（eca-llm 等）。

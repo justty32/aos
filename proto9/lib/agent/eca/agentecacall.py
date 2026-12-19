@@ -1,6 +1,7 @@
 # agentecacall.py: "No open while running outside the screen" in aos-spec/agent/eca: a screen and a model call without it never run together; a mixin of agent.Agent.
 # llm_begin / llm_end mark a model call in flight (every agent's rounds and compact call them); eca open claims the
-# screen only while none is (screen_claim), and no call starts while the screen is opening.
+# screen only while none is (screen_claim), and no call starts while the screen is opening. A round's call on an eca
+# also takes in sentences said meanwhile (agentinterject.py) from llm_begin to llm_end.
 import time
 
 OPEN_WAIT = 600        # "No open while running outside the screen" in aos-spec/agent/eca: eca open --wait with no number waits at most 600 s for the model call to end
@@ -24,8 +25,10 @@ class CallMixin:
             while getattr(self, 'screen_opening', False) and not self.stopping:
                 self.cv.wait(0.5)
             self.llm_call = {'what': what, 'since': time.time()}
+        self.interject_begin(what)      # "Joining a running turn" in aos-spec/agent/eca (agentinterject.py)
 
     def llm_end(self):
+        self.interject_end()
         with self.cv:
             self.llm_call = None
             self.cv.notify_all()

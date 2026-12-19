@@ -4,14 +4,16 @@
 # crash; the llm as run now ($AOS_... words replaced: agentclaude.llm_seen). The screen is the CLI in a tmux session
 # on the same conversation as the llm path (ecalib.py); with eca-a2a, eca-llm puts the round's words into it. Its
 # mixins of agent.Agent, by job: the words and eca open (here), what open starts (agentecaopen.py), no screen while a
-# model call runs without it (agentecacall.py), watch and peek (agentecapeek.py); closing the screen, closing it when
-# the agent stops, and rerunning the rounds it stopped (agentscreen.py).
+# model call runs without it (agentecacall.py), watch and peek (agentecapeek.py), sentences joining a running turn off
+# screen (agentinterject.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
+# (agentscreen.py).
 import aoslib as L
 import ecalib as E
 from agentbase import reply
 from agentecacall import OPEN_WAIT, CallMixin
 from agentecaopen import OpenMixin, no_cli
 from agentecapeek import PEEKABLE, PeekMixin
+from agentinterject import InterjectMixin
 from agentscreen import ScreenMixin, tmux
 
 USAGE = 'usage: eca open [-a] [--wait [S]] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
@@ -116,4 +118,5 @@ class EcaMixin:
                 self.cv.notify_all()
 
 
-PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, ScreenMixin)}     # this extension's plug (agent_plug.py)
+PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
+                                    ScreenMixin)}     # this extension's plug (agent_plug.py)

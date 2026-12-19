@@ -150,8 +150,9 @@ How a round goes through the CLI, in the order it happens:
 2. If the screen is open, the call fails at once and the round stops. `iface/agent/eca/main.md#/Blocked while the screen is open`
 3. Otherwise the adapter passes it to the CLI, in the same conversation. `iface/agent/eca/main.md#/Same conversation`
 4. The CLI calls tools itself, and the agent's tools through aos-mcp. `iface/agent/eca/main.md#/CLI adapter`
-5. The adapter answers when the CLI is done, within its own time limit. `iface/agent/eca/timeout.md#/The CLI adapter's limit`
-6. The use the CLI reports is recorded. `iface/agent/eca/ledger.md#/usage.jsonl`
+5. A message said meanwhile (not `--queue`, no images, not `/...`) joins this turn and shares its answer; one the CLI does not take in waits for the next round. `iface/agent/eca/main.md#/Joining a running turn`
+6. The adapter answers when the CLI is done, within its own time limit. `iface/agent/eca/timeout.md#/The CLI adapter's limit`
+7. The use the CLI reports is recorded. `iface/agent/eca/ledger.md#/usage.jsonl`
 
 Ours, not the spec's: `iface/agent/eca/impl.md`
 

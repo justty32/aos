@@ -1,4 +1,4 @@
-這份是 eca 規範的實作檔，寫標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關、怎麼發現畫面不在了、peek 印的行、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面、護欄怎麼掛；補某一條的那一節用那一條的標題。
+這份是 eca 規範的實作檔，寫標準的 eca 自己的選擇：畫面是 tmux（名字、按鍵、環境變數）、怎麼關、怎麼發現畫面不在了、peek 印的行、話怎麼中途接進正在跑的一輪、預設的時間上限、從 Claude Code 的回覆讀什麼、`--fresh` 旗標、`eca-usage` 怎麼讀畫面、護欄怎麼掛；補某一條的那一節用那一條的標題。
 
 # eca：實作
 
@@ -39,17 +39,26 @@ close 把那一台 tmux 伺服器整個收掉。被停時也一樣（見「eca �
 
 畫面 xxx 還在，就是名字叫 xxx 的那台 tmux 伺服器裡有 xxx。
 
+## 中途接進正在跑的一輪
+
+- 只有帶 `AOS_AGENT_SELF` 的 Claude Code、只有提示不是 `/` 開頭的一輪：`claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages`，stdin 一直開著。其他的照舊。
+- stdin 上每一則是一則 user 訊息，帶自己的 uuid、不帶 `priority`。收進去了：它的 replay，或它的 `command_lifecycle` `started`。答了：在某個 result 的 `user_message_uuids` 裡，或 `command_lifecycle` `completed`。寫進去的每一則都答了才關 stdin。
+- 兩邊在 `X/eca/interject/` 碰頭，轉接在這一輪開始時建這個夾。agent 寫 `<id>.json`（`{"text", "from"}`）交出一句；轉接寫進 CLI，收進去時寫 `<id>.taken`；agent 這時把它搬進這一輪。關 stdin 之前轉接先寫 `closed`，再看一次。檔案都先寫別的名字再改名。agent 每 0.2 秒看一次，每次問之前與之後清空這個夾。
+- 有好幾個 result：回覆的 text 是它們照順序、用一行空行接起來。
+
 ## CLI 轉接的上限
 
 CLI 轉接問一次的預設上限是 10800 秒（三小時）；agent 自己的預設是 300 秒（見 aos規範/agent 的 `impl.md`）。
 
 ## usage.jsonl
 
-Claude Code 的那一包用量，是 `claude -p --output-format json` 回的 JSON；回答本文是它的 `"result"`。
+Claude Code 的那一包用量，是 `claude -p --output-format json` 回的 JSON，或 stream-json 那一輪的每個 `result` 事件；回答本文是它的 `"result"`。一輪有好幾個 result 時，`usage` 從上一個 result 算起，`total_cost_usd` 與 `modelUsage` 從頭算起。
 
 ## 轉接回的 usage
 
 Claude Code 回的 `usage.iterations` 只有最後一趟，數它的筆數不是來回幾趟。
+
+有好幾個 result 時，各個數都加起來，`ctx` 用最後一個 result 的。
 
 ## 每一輪一段新對話
 

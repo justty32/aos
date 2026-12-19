@@ -52,10 +52,13 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
     guard, why = G.offscreen(root, flags) if cli == 'claude' and root else ({}, None)
     if why:
         return 1, why
+    # "Joining a running turn" in aos-spec/agent/eca: a round of claude with a root runs with stdin open; not compact's
+    # /compact, nor a prompt that is a slash command (as before: one `--output-format json` run)
+    stream = cli == 'claude' and bool(root) and not comp and not text.lstrip().startswith('/')
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
     try:
-        cmd, on_stdin, keep = EA.turn_argv(cli, flags, root, sid, req.get('system') or '', last, M.dirs_of(req))
+        cmd, on_stdin, keep = EA.turn_argv(cli, flags, root, sid, req.get('system') or '', last, M.dirs_of(req), stream)
         if keep and root:
             E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
         if not on_stdin:
@@ -74,7 +77,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
                 json.dump({'hooks': guard}, fh)
             cmd[1:1] = ['--settings', gs]
         if cli == 'claude':
-            return LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp)
+            return LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream)
         try:
             rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env)
         except OSError as e:

@@ -1,0 +1,77 @@
+# agentinterject.py: an eca's round takes in sentences said while its CLI turn runs off screen, through X/eca/interject/; a mixin of agent.Agent.
+# "Joining a running turn" in aos-spec/agent/eca: while a round's model call is in flight, the agent offers eca-llm
+# (ecainterject.py) each sentence said without --queue, with no pictures and not starting with "/" (eca-a2a does not
+# put those in either), never in a round put back by ctl retry (as step() in agentround.py). When eca-llm marks one taken
+# (the CLI took it in), it moves from the inbox into the running round as step() takes one in between two model calls,
+# and shares the round's one answer; a cancel or a failed call then treats it as the round's own. One offered and never
+# marked stays in the inbox and goes with the next round. No new model call: before_llm is not asked again.
+import threading
+
+import ecainterject as I
+from ecaa2arun import slashed
+
+
+def offerable(m):
+    return not m['queue'] and not m.get('media') and not slashed([m])
+
+
+class InterjectMixin:
+    """The watcher of one round's model call (llm_begin .. llm_end in agentecacall.py)."""
+
+    def interject_begin(self, what):
+        """(self.cv not held) A round's call on an eca: the folder cleared (one left by a call that was killed), the
+        watcher started; the agent offers only once eca-llm has made the folder, which only its stream-json turn does.
+        Compact's call (it may run beside a round's) changes nothing here."""
+        if not self.proc or what != 'round' or not self.ext_here('eca'):
+            return
+        I.clear(self.proc)
+        with self.cv:
+            r = self.round
+        if r is None or r.get('retry'):
+            return
+        stop = threading.Event()
+        th = threading.Thread(target=self.interject_watch, args=(r, stop), daemon=True)
+        th.start()
+        self.interject_run = (stop, th, threading.get_ident())
+
+    def interject_end(self):
+        """The call is over (the CLI has ended or was killed): the watcher's last look, then the folder cleared. Only
+        the thread that began it ends it (llm_end of compact's call beside it does not)."""
+        run = getattr(self, 'interject_run', None)
+        if run is None or run[2] != threading.get_ident():
+            return
+        self.interject_run = None
+        run[0].set()
+        run[1].join()
+        I.clear(self.proc)
+
+    def interject_watch(self, r, stop):
+        offered = set()
+        while not stop.wait(I.POLL):
+            self.interject_look(r, offered, True)
+        self.interject_look(r, offered, False)      # the marks eca-llm wrote last; nothing more is offered
+
+    def interject_look(self, r, offered, offering):
+        """Move each marked sentence into round r, then offer the ones said since the last look."""
+        marks = I.taken(self.proc) & offered
+        took, fresh = False, []
+        with self.cv:
+            keep = []
+            for m in self.inbox:
+                if m['id'] in marks:      # taken by the CLI: the round's own now, also when it is being cancelled
+                    r['ids'].append(m['id'])
+                    self.take(r, m)
+                    took = True
+                else:
+                    keep.append(m)
+            self.inbox[:] = keep
+            if offering and not r['cancel'].is_set() and not self.stopping:
+                fresh = [(m['id'], {'text': m['text'], **({'from': m['from']} if m.get('from') else {})})
+                         for m in self.inbox if m['id'] not in offered and offerable(m)]
+        if took:
+            self.update_state()
+            self.save()     # "Stopped rounds and answers are saved too" in aos-spec/agent: as step() does
+        if fresh and I.listening(self.proc):
+            for mid, item in fresh:
+                if I.offer(self.proc, mid, item):
+                    offered.add(mid)

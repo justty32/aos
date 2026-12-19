@@ -19,4 +19,4 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 | 分檔 | 涵蓋的段 |
 |---|---|
 | [docs/01-modules](docs/01-modules.md) | 模組：每支模組做哪件事 |
-| [docs/02-choices](docs/02-choices.md) | 這夾自己的做法：對話 id、擋下的字、接 aos-mcp、不改歷史、用量 |
+| [docs/02-choices](docs/02-choices.md) | 這夾自己的做法：對話 id、擋下的字、接 aos-mcp、不改歷史、用量、中途插話（`X/eca/interject/`） |

@@ -1,4 +1,4 @@
-This file is the implementation file of the eca spec, the standard eca's own choices: the screen is a tmux session (its name, keys, and env), closing and noticing it gone, peek's lines, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen, and how the guard is attached; a section that fills in a rule has that rule's heading.
+This file is the implementation file of the eca spec, the standard eca's own choices: the screen is a tmux session (its name, keys, and env), closing and noticing it gone, peek's lines, how a message joins a running turn, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen, and how the guard is attached; a section that fills in a rule has that rule's heading.
 
 # eca: implementation
 
@@ -39,17 +39,26 @@ The screen is also gone when something else closed its tmux server. While a roun
 
 The screen xxx still exists when the tmux server named xxx contains xxx.
 
+## Joining a running turn
+
+- Only Claude Code with `AOS_AGENT_SELF`, only a round whose prompt does not start with `/`: `claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages`, stdin kept open. Other calls run as before.
+- Each message on stdin is a user message with a uuid of its own and no `priority`. Taken in: its replay or its `command_lifecycle` `started`. Answered: in a result's `user_message_uuids`, or `command_lifecycle` `completed`. stdin closes once every message written is answered.
+- They meet in `X/eca/interject/`, made by the adapter when the turn starts. The agent offers `<id>.json` (`{"text", "from"}`); the adapter writes it to the CLI and writes `<id>.taken` when taken in; the agent then moves it into the round. Before closing stdin the adapter writes `closed` and looks once more. Files are renamed into place. The agent looks every 0.2 s and empties the folder before and after each call.
+- Several results: the reply's text is theirs in order, joined by a blank line.
+
 ## The CLI adapter's limit
 
 The default limit of one call to the CLI adapter is 10800 seconds (three hours); agent's own default is 300 seconds (see the `impl.md` of aos-spec/agent).
 
 ## usage.jsonl
 
-For Claude Code, the response containing usage is the JSON returned by `claude -p --output-format json`, and its answer text is `"result"`.
+For Claude Code, the response containing usage is the JSON returned by `claude -p --output-format json`, or each `result` event of a stream-json turn; its answer text is `"result"`. In a turn with several results, `usage` counts since the previous result, `total_cost_usd` and `modelUsage` since the start.
 
 ## usage returned by the adapter
 
 Claude Code's `usage.iterations` contains only the last trip, so counting its entries does not give the number of round trips.
+
+Over several results, every count is added up and `ctx` is the last result's.
 
 ## A new conversation every round
 

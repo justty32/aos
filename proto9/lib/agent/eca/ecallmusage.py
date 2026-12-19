@@ -36,6 +36,16 @@ def claude_usage(u, turns=None):
     return r
 
 
+def added(us):
+    """The reply's usage of one run from claude_usage of each of its results, in order: every key added up but ctx,
+    which is the last one's (one run, several results: "Joining a running turn" in aos-spec/agent/eca)."""
+    r = {}
+    for u in us:
+        for k, v in u.items():
+            r[k] = v if k == 'ctx' else r.get(k, 0) + v
+    return r
+
+
 def keep_usage(root, d, sec, kind):
     """"usage.jsonl" in aos-spec/agent/eca/ledger: one line in X/eca/usage.jsonl for a JSON of the CLI that has a usage (its "result", the answer, left
     out). A write that fails does not fail the call: one warning line in X's log instead, when there is one."""

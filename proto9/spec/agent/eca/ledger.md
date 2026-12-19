@@ -15,6 +15,7 @@ Whenever the CLI adapter receives a response containing usage from the CLI, appe
 ```
 
 - `at` is UTC, written as `2026-12-12T07:30:00Z`; `sec` may have decimals. `cli` is the CLI response unchanged except for removing the answer text.
+- One call may receive several such responses (see "Joining a running turn" in main): one line each, in order. `at` is the same for all of them; `sec` counts up to that response.
 - `kind`: `round` for a round; `compact` for the compact call that writes a summary (stdin has no `"round"`). Record usage even if the CLI reports that the call failed.
 - If the CLI returns no such response, or the response has no usage, record nothing.
 - If the file exceeds 1 MiB, first rename it to `X/eca/usage.jsonl.1` (replacing any old `.1`, so only one is kept), then write this line into a new file.

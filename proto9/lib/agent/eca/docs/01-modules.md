@@ -8,7 +8,9 @@ eca-llm 那邊（照它走的路）：
 
 - `ecallmscreen.py`：畫面開著、帶 eca-a2a 時：把這輪的話放進畫面裡的 CLI，放不進就擋。
 - `ecallmturn.py`：畫面外的一輪：讀對話 id、掛 guard、帶 claude 時的 settings 與回顧，起一次 CLI，讀 codex、pi 的回覆；agy 走 `ecaagy.py`。
-- `ecallmclaude.py`：Claude Code 那一次：跑、`--resume` 找不到對話時換成新的（`ecaclaudellm.lost`）、記用量、回覆（compact 時是摘要）。
+- `ecallmclaude.py`：Claude Code 那一次：跑（一輪走 stream-json、compact 與沒有 `AOS_AGENT_SELF` 的照舊一次 json）、`--resume` 找不到對話時換成新的（`ecaclaudellm.lost`）、每個 result 記一行用量、回覆（好幾個 result 用空行接起來、用量加總；compact 時是摘要）。
+- `ecallmstream.py`：stream-json 那一次：stdin 開著，邊跑邊看 `X/eca/interject/` 有沒有新的話、寫進 CLI，收進去了就標記；寫進去的都答了才說 `closed`、再看一次、關 stdin。
+- `ecainterject.py`：`X/eca/interject/` 這個夾的讀寫，兩邊共用。
 - `ecallmrun.py`：畫面外起 CLI 的唯一一處（`spawn`；agy 例外，在 `ecaagy.py`）、跑到結束、取輸出的尾巴。
 - `ecallmusage.py`：記用量的那段（`X/eca/usage.jsonl`、Claude Code 回的 usage 換成我們的欄位）。
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
@@ -23,5 +25,6 @@ agent 那邊（`agent.Agent` 的 mixin，`agenteca.PLUG` 列出）：
 - `agentecaopen.py`：`eca open` 起什麼：照哪一行 llm 開、對話與它的記號、在畫面的 tmux 裡起 CLI。
 - `agentecacall.py`：畫面與畫面外的模型呼叫不同時跑：`llm_begin`／`llm_end` 記下呼叫在跑，`eca open` 只在沒有呼叫時開（`screen_claim`）。
 - `agentecapeek.py`：`eca watch` 與 `eca peek status|usage`。
+- `agentinterject.py`：中途插話的 agent 那邊：一輪畫面外問模型時（`llm_begin('round')`）起一條執行緒，把這時說的、可以接的話交到 `X/eca/interject/`，看到 CLI 收進去的標記才把它從收件匣搬進這一輪；問完（`llm_end`）最後看一次再清掉這夾。
 - `agentscreen.py`：畫面開了以後：關（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid）、agent 停時關、畫面不在時把被它停下的那輪重跑；一輪每次問完模型後（`screen_after`）：被取消或逾時時給畫面裡它那一輪送一個 Escape，人按 Escape 停下了它那一輪時像 `ctl cancel` 一樣丟掉這一輪（`eca-a2a/ecaa2aesc.py`）。
 - `agentclaude.py`：agent 那邊（`agentext.ExtMixin` 的 mixin）：llm 照現在跑的樣子（`llm_seen`，`eca_cli`／`eca_a2a`／claude 的預設都看它）、帶不帶 claude 的唯一判斷 `claude_on`、叫 llm 的 argv（`llm_run_argv`：先拿掉行裡手寫的我們的旗標，再由 agent 自己加；整段在 agent 的鎖裡讀同一行）。

@@ -36,6 +36,17 @@ While the screen is open, calls through the llm are blocked immediately without 
 - The screen is open if the screen xxx printed by open still exists. Whether anyone is attached does not matter.
 - An eca extension may first put the messages into the open screen, per that extension's spec. Only if that fails does this rule block the call.
 
+## Joining a running turn
+
+While a round's call runs without the screen, a message said meanwhile may join that call: the adapter passes it to the CLI, which takes it into the same turn before its next model request. This is "How many messages a round takes" in aos-spec/agent: for a CLI adapter, the CLI's next model request is the next model call.
+
+- Only a message said without `--queue`, without images, and not starting with `/` may join. In a round put back by `ctl retry`, none joins.
+- It counts as taken in when the CLI has taken it in, not when it was passed. From then on it belongs to the round as a message taken in between two model calls does: it shares the round's one answer, a cancel drops it with the round, and a failed llm call keeps it with the round.
+- A message the CLI did not take in waits and goes with the next round. No message is answered twice.
+- When the CLI answers a message in a turn of its own within the same call, the adapter still replies once: the answers in order, with their usage added up.
+- `before_received` runs for it as always. `before_llm` is not asked again: no new model call is made.
+- Which CLIs can do this, and how, is up to the implementation. With any other CLI, messages wait for the next round.
+
 ## Three things left alone
 
 These three are left alone:

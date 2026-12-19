@@ -1,9 +1,13 @@
 # ecaargv.py: the argv of one CLI run on the agent's conversation: a turn without a screen, the screen's, and the flags that attach aos-mcp.
-# Used by eca-llm (turn_argv) and agenteca.py (screen_argv); what they share besides (session.json, the screen's name) is in ecalib.py.
+# Used by eca-llm (ecallmturn.py: turn_argv) and eca open (agentecaopen.py: screen_argv); what they share besides (session.json, the screen's name) is in ecalib.py.
 import json
 import os
 
 import ecalib as E
+
+# "Joining a running turn" in aos-spec/agent/eca: a round's claude with stdin open; --verbose is what -p wants for stream-json
+# output, --replay-user-messages tells when each message is taken in
+STREAM = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages']
 
 
 def mcp_argv(cli, root):
@@ -31,14 +35,16 @@ def mcp_argv(cli, root):
     return ['-e', f]
 
 
-def turn_argv(cli, flags, root, sid, system, last_file=None, add_dirs=()):
+def turn_argv(cli, flags, root, sid, system, last_file=None, add_dirs=(), stream=False):
     """One turn without a screen (the llm path). -> (argv, the prompt goes on stdin?, the session id to keep or None).
     sid '' = a new conversation (claude and pi: we name it; codex names its own thread, read back from its events).
     add_dirs: the folders of this round's pictures; claude is let read them (--add-dir; "Images to the CLI adapter" in
-    aos-spec/agent/eca), none: no flag."""
+    aos-spec/agent/eca), none: no flag. stream (claude): stdin and stdout in stream-json, stdin kept open
+    (ecallmstream.py), else one JSON result."""
     keep = None
     if cli == 'claude':
-        argv = ['claude', '-p', '--output-format', 'json'] + flags + (['--add-dir'] + list(add_dirs) if add_dirs else [])
+        argv = ['claude', '-p'] + (STREAM if stream else ['--output-format', 'json']) + flags + \
+            (['--add-dir'] + list(add_dirs) if add_dirs else [])
         if root:
             if sid:
                 argv += ['--resume', sid]
