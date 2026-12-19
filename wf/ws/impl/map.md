@@ -8,7 +8,7 @@ files: README.md 3.9K
 - proto9/lib/agent/attention/ — 20 files, 106.7K — attention 擴充的程式：在使用者前面排一條隊（收一筆、照標準退或記、算花多少、排順序、一批一批給、把答案送回去），與使用者打…
 - proto9/lib/agent/butler/ — 16 files, 56.3K — 執事（butler）這一側不叫模型的程式：把寄給使用者的信抄一份給執事的 hook、使用者寄信時頭尾那段固定的字、叫翻譯員翻一封信的工…
 - proto9/lib/agent/compact/ — 4 files, 17.6K — 擴充 compact：`agent compact` 本身，與兩支出廠不掛的自動 compact hook。
-- proto9/lib/agent/eca/ — 79 files, 450.1K — eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex、pi、agy），與它的畫面（tmux）。
+- proto9/lib/agent/eca/ — 79 files, 451.9K — eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex、pi、agy），與它的畫面（tmux）。
 - proto9/lib/agent/goal/ — 4 files, 9.7K — 擴充 goal：agent 的目標，與 `goal set` 掛上的 hook 和工具。
 - proto9/lib/agent/image/ — 1 files, 12.6K
 - proto9/lib/agent/mail/ — 12 files, 91.5K — agent 的信：信箱、收件口（mail door）、交信程式與新信通知的 hook。

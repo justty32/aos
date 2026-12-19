@@ -1,5 +1,7 @@
 # Pages of this tree made by wf/tools/spec-zh from the English master: page, English blob, English commit, date. Written by the tool; do not edit.
 agent/attention/main-user.md	5369fcc25a205a1bd71d1f710e92e603096bf420	1f36051b2	2026-12-19
+agent/eca/kernel/impl/main.md	e0276500a4cb664b26d4f92934ef8ca55624cc28	a86cb6d71	2026-12-19
+agent/eca/main.md	e1a624d9d33372fa1711337453af36c02474e682	a86cb6d71	2026-12-19
 agent/mail/main/event.md	c18ab57ddd866c99784d68abe767a78f49a8a1c1	1f36051b2	2026-12-19
 llm/kernel/queue.md	8aea66cee8e36f94308f0550c7927763a2f9eee4	1f36051b2	2026-12-19
 llm/tooldef.md	7a7d1fca7169356a04896c482732fe293e6490dd	1f36051b2	2026-12-19

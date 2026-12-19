@@ -10,33 +10,29 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-19 傍晚（家機）——main（窗口）第三次 compact 前（他還在外面，用 remote control）
+## 2026-12-19 晚（家機）——main（窗口）收工前
 
-寫的人：家機的 main。回覆繁中，白話、短。**他今天火氣大**：有前例可循的題（C、Unix、plan9）自己照慣例定，不拿去問；舉例站在「宣告＋程式＋規範三位一體」那層，不拿程式逐函數的例子。規矩在 user.md。
+寫的人：家機的 main。回覆繁中，白話、短，先講結論。他今天火氣大過：照前例能定的自己定（C、Unix、plan9），舉例站在「宣告＋程式＋規範三位一體」那層。派工照 user.md 新規矩：fable 規劃完離場、opus 帶隊、sonnet 做事，普通小任務也一樣；任務書寫明檔與段落，大檔先 grep。
 
-### 授權與額度
-- 不用省額度；我額度用完由 fsm `repo-aos/opus` 接手。Claude 主帳號週額度約 94%；`~/.claude-alt` 約 87%（只拿來起 eca／eca 的 CLI，不讀它的檔）。
-- 不換版、不 push（家機 23:00 例行照舊）。litellm 歸 llm-proxy，我們不碰。
+### 授權與狀況
+- 每週額度 12-19 傍晚重置，他說可以派。19:30 前收工（之後美國高峰）。不 push（家機 23:00 例行照舊）、不換版（等他說）。
+- 他授權過的刪除都做完了（舊 tg 狀態夾）。
 
-### 他同意的四件：都做完了，等他回來看
-1. **eca 覆寫**：c2d845b4f、579be6514、9c6ad2694。審過；要換版才在活樹生效（進度 eca-override「等換版」，裝完看的三件寫在那）。觀察：真畫面打斷後 haiku 三次把插話當別的 session 不答，/clear 後好，沒查。
-2. **插話 haiku 實測**：259c42cb8，`thinking/2026-12/19/eca-interject-test-1219.md`。收得下：stream-json 寫入的話在下一個工具邊界併進同一輪；帶 uuid、不帶 priority；now 會丟掉前一輪回答別用。照做法 A 做要開新工作，等他說。
-3. **tooldef**：462391cd5，llm/tooldef.md：先跑 `X tooldef`，資料夾的 `tooldef.json` 只在失敗或沒印時讀，不先跑就讀的自擔風險；agent/main/detail.md 跟著改。
-4. **eca-kernel 初版規劃**：a9b5533bd，`thinking/2026-12/19/eca-kernel-1219/plan.md`、detail.md。滿了排隊（照 llm kernel 前例，不是窗口原本傾向的擱著）、連不上就不起 CLI（改一行可反過來）。待他裁兩題：cpu/mem 要不要硬上限（建議只量）、閒著的畫面佔滿名額怎麼辦（建議不自動收）；一批新名字待點頭（eca-kernel、AOS_ECA_KERNEL、eca-run…）。公司 WSL 有沒有 systemd 使用者層還沒查。
+### 今天做完的（都在 main，沒裝）
+- **.decl v1 前五步**（70b97f3f0…057d3d86d）：.iface 退場、include／at／操作鍵／--claims、req ext proc 三份 decl.json、--check 當連結器、timer 試搬（70 條：留 49、搬 impl 8、拆 5、成形狀 8；要守的規範只少 6%）。版號要帶一律 `名字-x.y.z`；精簡逐條分實作面與通用共識。第 6～8 步等他點頭。說明頁 artifact https://claude.ai/artifact/CNsPL1KYk7744Q9s76oKJq 。
+- **tg**：做成使用者節點底下的 proc `tg`，整套搬到 `~/repo/aos-private/tg`（aos 刪掉 bce23aff3），活樹已換、他手機試過 OK、舊夾刪了。管家的 shell 與 user 上的 hook mail_copy 還連 aos repo，換版後照 aos-private/tg/setup.md 換。tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）還沒問。
+- **大小規矩**：程式檔加 8 KB 上限（0120252dd），動到才拆。
+- **token 調查**（thinking/2026-12/19/token-cost-1219/，a7d4ea0f2）：貴在做法不在程式、不重寫；他裁四題（da1feadfd）。
+- **工具箱**（1f36051b2）：wf/tools/scratch up|down、codemap、end-check、proto9/test/run（382 項）、wf/ws/{main,impl,keep}、AGENTS.md 17→7 KB（歷史在 wf/agents-history.md）。
+- **spec-zh**：英文為正、工具 wf/tools/spec-zh 產中文（預設直接叫 sol，提示加「用白話」，名詞表他說先不管）；收了 8 頁。
+- **spec-translator**：常駐 fsm（sol、無工具、ns：只看自己＋安裝＋llm-proxy 的 llm/.sock、不連網、128M、1 CPU、compact_at 40000），活樹已起（repo-aos 底下），源在 aos-private/spec-translator。`spec-zh gen --via <根>` 用它。
+- **eca-kernel 第 1～7 步＋插話做法 A**（1d9bbf45e…ef192c6f6、e14feb1b6…6cb93f03f）：假 CLI 整套全過、舊 eca 回歸 505 過、真 haiku 幾次小呼叫過、獨立審查四個小毛病修了。等換版；第 8 步上活樹照 proto9/install/docs/05-eca-kernel.md（根寫 ~/aos/run/root，家機是 ~/aos/run），要他說。沒帶 AOS_ECA_KERNEL 時 eca 跟以前一樣，所以只重裝也安全。兩題他裁（先只量、先不自動收）。
+- **eca 線新名字待他點頭**（計畫表外的）：`X/eca/interject/`（`<id>.json`、`<id>.taken`、`closed`）、規範標題「中途接進正在跑的一輪」、帳本鍵 `measured`、`X/eca/slot` 的鍵（state number since cli how kernel pid start）。
+- 兩頁 eca 中文已用 spec-zh（sol）重產；連結字 implementation 沒翻，名詞表他說以後再說。
 
-### .decl 第三輪（8fb958ca6，think-1219 README 已加 brief-3、fable-3、astra-3 三列）
-- 兩隻大致一致：v1 在現格式上加 include 與另外六個基礎操作當鍵；介面＝宣告＋頁＋程式一份；portable 是沒有呼叫的標記；`aos decl --check` 當連結器；.iface 先退、timer 先試。
-- 不同：版號 astra 寫進 id（`base/req@1`→`@2`，較貼他「開新版號」），fable 是開新夾；include 掛層 fable 用 `at`。
-- 留給他一題（fable）：精簡到哪——timer 形狀只佔約十分之一，要「精簡很多」得把規則降到 impl，介面變弱。
-- 已跟他講過要點；下一步排「規範精簡、.decl include 與版號、.iface 退場」計畫給他看，不自己開工。
-
-### telegram 專線：上活樹了（窗口照 setup.md 做）
-- aos-private d64ea54 有 `butler` 原始碼夾；`~/aos/run/kernel/procs/user` 建了（帶 kernel），底下 `butler`（fsm opus，cwd `~/aos/user`）在跑；user 上掛 new_mail hook `mail_copy`（repo 那支）；`tg setup` 收到他按的 Start；`tg-up serve` 起了（pid 318121，log `…/user/tg/serve.out`）；測試訊息已送。
-- 跑的是 repo 工作樹的 tg、shell、line_connect、mail_copy：改這些檔就是改正在跑的。換版後照 setup.md「換版之後」三步。機器重開要再 `tg-up serve`。
-- 管家的提示沒跟真模型對過，他前幾句就是驗收。信不驗寄件人、管家有 shell。
-- 進度 `tg-line`（doing-code.json）的 next 還寫著「活樹還沒上」，要改成已上、等他試。
-- tg-line 給他裁的五題（還沒問）：接通時別人的信一行〔待看〕或完全不出聲；tg serve 樹外常駐或做成節點；舊按鈕要不要回來；家機要不要掛 attention 與翻譯員；提示裡「Windows」「可以代答的事」兩格要不要填。
-
-### 等他的
-- 上面幾批題目與新名字（eca-kernel、tg-line、think-1219 一題）；兩條 fable 線取的新名字；llm-iface-3 能否結；agy 測試對話與 eca-override 暫存夾外寫到的東西（~/.claude/projects 四夾、~/.claude.json 一筆、~/.gemini 兩段、/tmp/tmux-1000/aos-eca-62696b0131）要不要刪；公司機還要跑 llm-setup。
-- 背景 agent：都收完了，沒有在跑的。
+### 等著的
+- **共用小工具**（原子寫檔與 json、時間與 log、限額模組）：他勾了，等 eca 線收完再派（明天）。
+- **kernel 的 bug**：`--ns` 起源夾時 `.exec` 是符號連結會被 bwrap 拒（spec-translator 先用 5 行 python 的 .exec 繞過）；修在 proto9/lib/proc/ns/kernns.py `_needed`，那檔 11.7 KB 要先拆，另開一件。
+- **換版**：eca-override、eca-kernel、插話、.decl v1、工具箱都要換版才在活樹生效；換版要他說。換完：活樹各本體跑 `aos decl --check`、管家 shell 與 mail_copy 改連安裝、eca-kernel 上活樹（步 8）。
+- 舊題：eca-override 外寫到的東西要不要刪（~/.claude/projects 四夾、~/.claude.json 一筆、~/.gemini 兩段、/tmp/tmux-1000/aos-eca-62696b0131）；公司機 llm-setup；think-1219 其餘。
+- ~/aos/scratch 底下各線的夾（eca 那兩夾約 1 GB），沒行程在用就可以清（scratch-sweep）；機器上留一個空的 aos-eca.slice。
