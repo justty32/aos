@@ -88,16 +88,20 @@ class OpenMixin:
         # tools get it ("env when calling the llm" in aos-spec/agent/llm-self), not ours
         env = {v: os.environ.get(v) for v in SCREEN_ENV}
         env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
+        env.update(self.slot_env())      # AOS_ECA_KERNEL, only when the screen holds a slot (agentecaslot)
         envs = [a for v, val in env.items() if val is not None for a in ('-e', f'{v}={val}')]
         # and never a Claude Code session's own names (E.FOREIGN_ENV): taken away on the CLI's own command line, the
         # layer that holds whoever started the tmux server
         unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \
                 [a for v in E.FOREIGN_ENV for a in ('-u', v)]
-        cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + argv)
+        cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + self.slot_argv(kind, argv))      # behind aos-eca-run --adopt
         rc, msg = tmux(self.root(), 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
                        '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
+        why = self.slot_handed()      # the pane's aos-eca-run took the slot over, else the screen is closed again
+        if why:
+            return reply(out, 1, why)
         # the server is this screen's own: its prefix is Ctrl-], not the Ctrl-b of the user's own tmux, so a nested attach
         # does not clash; the status line says how to detach, also when attached by hand
         rc2, msg2 = tmux(self.root(), *E.SCREEN_KEYS)

@@ -16,6 +16,7 @@ import ecaclaudellm as CL
 import ecalib as E
 import ecallmclaude as LC
 import ecallmrun as R
+import ecallmslot as SL
 import ecamedia as M
 import ecaguardstart as G
 from ecallmusage import keep_usage, num
@@ -79,9 +80,12 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
         if cli == 'claude':
             return LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream)
         try:
-            rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env)
+            rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env, cli)
         except OSError as e:
             return 1, f'cannot run {cli}: {e}'
+        why = SL.refused(rc, err, env)      # no slot at the eca kernel: the CLI never started
+        if why:
+            return 1, why
         if cli == 'codex':
             return codex_reply(root, sid, rc, out, err, last)
         if rc != 0:

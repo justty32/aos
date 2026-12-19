@@ -102,7 +102,7 @@ def event(line):
 def run(cmd, env, root, text):
     """The turn, text its prompt -> (exit code, [(the time it came, a result event)], stdout that is no event, stderr).
     OSError: not started."""
-    p = R.spawn(cmd, env)
+    p = R.spawn(cmd, env, 'claude')
     q, err = queue.Queue(), []
     ths = [threading.Thread(target=pump, args=(p.stdout, q), daemon=True),
            threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True)]

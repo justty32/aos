@@ -10,8 +10,8 @@ LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 # through a link)
 DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/iface', 'proc', 'proc/hook', 'proc/kernel', 'proc/ns', 'llm',
         'llm/kernel', 'webchat', 'agent', 'agent/image', 'agent/mail', 'agent/timer', 'agent/goal', 'agent/compact',
-        'agent/eca', 'agent/eca/eca-a2a', 'agent/eca/claude', 'agent/eca/steps', 'agent/eca/guard', 'agent/wca',
-        'agent/attention', 'agent/butler')
+        'agent/eca', 'agent/eca/kernel', 'agent/eca/eca-a2a', 'agent/eca/claude', 'agent/eca/steps', 'agent/eca/guard',
+        'agent/wca', 'agent/attention', 'agent/butler')
 
 # a program a module runs or writes down -> the folder it is in
 PROGS = {
@@ -22,6 +22,7 @@ PROGS = {
     'goal_done': 'agent/goal',
     'aos-mcp': 'agent/aos-mcp',
     'eca-attach': 'agent/eca',
+    'eca-run': 'agent/eca/kernel',
     'eca-a2a-hook': 'agent/eca/eca-a2a',
     'eca-steps-hook': 'agent/eca/steps',
     'eca-guard-hook': 'agent/eca/guard',

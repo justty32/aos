@@ -5,6 +5,7 @@ import aoslib as L
 import ecaa2a as A2A
 import ecalib as E
 from agentbase import reply
+from agentecaslot import slot_line
 
 PEEKABLE = ('status', 'usage')
 
@@ -47,6 +48,7 @@ class PeekMixin:
             more = ''
             if kind in A2A.HAS_INBOX:      # "The eca-a2a switch" in aos-spec/agent/eca/eca-a2a: on by default; a fifth line either way (codex, pi: none, as before)
                 more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n')
+            more += slot_line(self.proc)      # only with AOS_ECA_KERNEL: waiting, held or none (agentecaslot)
             out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0
         return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says ("tokens" in aos-spec/agent/tokens)

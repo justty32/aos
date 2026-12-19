@@ -15,3 +15,11 @@ lib/agent/eca 這夾自己的做法：規範留給實作、我們選的那些。
   - `closed`（eca-llm 寫）：寫進去的都答了，要關 stdin 了；之後不再交。agent 看到夾不在或有 `closed` 就不再寫 `.json`。
   - eca-llm 在一輪開始時建夾，每 0.2 秒看一次；agent 在問之前與之後各清一次。只交沒 `--queue`、沒圖、不是 `/` 開頭的；`ctl retry` 重跑的一輪不交。沒被標記的話留在收件匣，下一輪照常收。
   - 每則寫進 CLI 的訊息帶自己的 uuid4、不帶 `priority`；一支 CLI 可能回好幾個 result，回覆是它們的本文用空行接起來。
+- **eca kernel 的名額**（規劃與細節在 thinking 2026-12-19 eca-kernel；K 那邊的程式在 [kernel/](../kernel/README.md)）：只在環境有 `AOS_ECA_KERNEL` 時才問，沒有就跟以前一模一樣（argv、行程樹、窗格的指令、`peek status` 都不變）。
+  - 畫面外：每一次起 CLI（一輪的 json 與 stream-json、compact 那一通、「No conversation found」的第二次、codex、pi、agy 的 `agy acp`）前面都套 `aos-eca-run <cli> --`，一次一個名額；stream-json 中途收進來的話、出好幾個 result，都是同一個行程同一個名額。在 K 排隊的時間算在 llm 時限裡；取消、時限到照舊殺整組，名額跟著連線還。
+  - `aos-eca-run` 退 75 或 125、stderr 只有一行 `eca-run: …` 才算它自己拒絕（CLI 沒起來）：eca-llm 退 1、說 `no eca slot: <那行去掉 eca-run: >`（一次失敗的 llm call，不自動重試）；CLI 自己退 75、125 不會被當成它。
+  - `eca open`：原本的拒絕之後、開 tmux 之前，agent 自己 `take <cli> --how screen --from X`（沒 `--wait` 就 `--nowait`；有就在 K 排隊，跟等「畫面外那一輪」共用同一個期限）。K 連不上當場拒絕，不在這裡重試 30 秒。拿到後窗格是 `env … aos-eca-run --adopt <號碼> <key> --how screen <cli> -- <CLI>`，`AOS_ECA_KERNEL` 跟著交給窗格；agent 等 K 以 0 結束自己那條（最多 10 秒，`ADOPT_WAIT`），沒等到就關連線（還名額）、關畫面、退 1。拿到名額後才被拒（護欄、hooks.json 讀不了）或 tmux 起不來：名額當場還（帳本多一行）。
+  - 交棒以後名額跟著窗格裡的 eca-run：`eca close`、agent 停、人退出 CLI、tmux 被關都會讓它結束，不用告訴 K。agent 被 `kill -9` 而畫面還在：名額佔到那個 tmux 伺服器結束。
+  - 等 K 的時候畫面正在開（`screen_opening`），這隻 agent 新的一輪會在 `llm_begin` 等到開完或放棄（最多 `--wait` 那麼久）。
+  - `peek status` 多一行：`slot: none`、`slot: waiting <秒> s (<cli>, <how>)`、`slot: held <號碼> <秒> s (<cli>, <how>)`；讀 `X/eca/slot`，寫它的 eca-run 不在了算 none。畫面那支 eca-run 拿到名額後要等 scope 建好才寫 held，中間那一下會說 waiting。
+  - 宣告：`agenthelp.row_here` 在 eca 上給 `eca open`、`agent say`、`ask` 那幾列加 cost（`agentecacost.py`）；`sec` 的上限是寫宣告那時的 llm 時限（`agent llm timeout` 改了，等下一次寫宣告才跟上）。

@@ -1,18 +1,22 @@
 # ecallmrun.py: where eca-llm starts a CLI process for a turn without the screen (spawn, the one place), a run to its end, and the tail of its output.
-# agy is the exception: its ACP server is started by ecaagy.py.
+# agy is the exception: its ACP server is started by ecaagy.py. With AOS_ECA_KERNEL in env, behind aos-eca-run (ecallmslot).
 import subprocess
+
+import ecallmslot as SL
 
 TAIL = 8               # lines of the CLI's own output kept in a failure
 
 
-def spawn(cmd, env):
-    """Start the CLI of a turn without the screen: cmd (its argv) with env, stdin, stdout and stderr piped to us."""
-    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+def spawn(cmd, env, cli):
+    """Start the CLI (cli: its kind) of a turn without the screen: cmd (its argv) with env, stdin, stdout and stderr piped
+    to us; behind aos-eca-run when env names an eca kernel (its refusal: ecallmslot.refused)."""
+    return subprocess.Popen(SL.wrap(cli, cmd, env), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            env=env)
 
 
-def run(cmd, data, env):
+def run(cmd, data, env, cli):
     """One CLI run to its end, data (bytes) on its stdin -> (exit code, stdout, stderr) as text. OSError: not started."""
-    with spawn(cmd, env) as p:
+    with spawn(cmd, env, cli) as p:
         out, err = p.communicate(data)
     return p.returncode, out.decode('utf-8', 'replace'), err.decode('utf-8', 'replace')
 

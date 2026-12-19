@@ -6,6 +6,7 @@
 # The rows it answers from: agenthelpwords.WORDS (the agent domain's from agenthelpagent, the timer's from agenthelptimer).
 import aoslib as L
 from agenthelpagent import HISTORY_ECA
+from agentecacost import with_cost
 from agenthelpwords import ELSEWHERE, HIDDEN, OPEN, UNKNOWN, WORDS, level_of
 from agenthist import ECA_REFUSED
 
@@ -50,7 +51,10 @@ class HelpMixin:
 
     def row_here(self, r):
         """A row as this agent takes it: --image (say, ask, history append) only while it carries image
-        ("Without image" in aos-spec/agent/image); history without rm, set, summarize on an eca."""
+        ("Without image" in aos-spec/agent/image); history without rm, set, summarize on an eca; on an eca, the cost of
+        eca open, say and ask (agentecacost: declared, help does not print it)."""
+        if self.ext_here('eca'):
+            r = with_cost(r, self.llm_limit())
         if r[0] == 'history' and self.ext_here('eca'):
             return (r[0], HISTORY_ECA) + tuple(r[2:])
         if self.has_ext('image'):

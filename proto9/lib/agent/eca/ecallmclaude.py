@@ -14,6 +14,7 @@ import time
 import ecaclaudellm as CL
 import ecalib as E
 import ecallmrun as R
+import ecallmslot as SL
 import ecallmstream as S
 import ecamedia as M
 from ecallmusage import added, claude_usage, keep_usage
@@ -21,7 +22,7 @@ from ecallmusage import added, claude_usage, keep_usage
 
 def once(cmd, env, text):
     """One `--output-format json` run -> (exit code, [(the time it ended, its JSON)] or [], stdout, stderr)."""
-    rc, out, err = R.run(cmd, text.encode(), env)
+    rc, out, err = R.run(cmd, text.encode(), env, 'claude')
     try:
         d = json.loads(out)
     except ValueError:
@@ -63,6 +64,9 @@ def turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream=False):
         (rc, res, out, err), new = first_run(go, cmd, root, req, sid, text, plain, cl, comp)
     except OSError as e:
         return 1, f'cannot run claude: {e}'
+    why = SL.refused(rc, err, env)      # no slot at the eca kernel: the CLI never started (a failed llm call, no retry)
+    if why:
+        return 1, why
     ds = [d for _, d in res]
     # aos-spec/agent/eca/ledger: one line a result, kept whether or not the turn went well (a turn that failed may have
     # used tokens too); a round carries "round", compact's call for the summary does not ("Writing the summary" in

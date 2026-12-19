@@ -6,13 +6,16 @@
 # mixins of agent.Agent, by job: the words and eca open (here), what open starts (agentecaopen.py), no screen while a
 # model call runs without it (agentecacall.py), watch and peek (agentecapeek.py), sentences joining a running turn off
 # screen (agentinterject.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
-# (agentscreen.py).
+# (agentscreen.py); the screen's slot at the eca kernel, when AOS_ECA_KERNEL names one (agentecaslot.py).
+import time
+
 import aoslib as L
 import ecalib as E
 from agentbase import reply
 from agentecacall import OPEN_WAIT, CallMixin
 from agentecaopen import OpenMixin, no_cli
 from agentecapeek import PEEKABLE, PeekMixin
+from agentecaslot import SlotMixin
 from agentinterject import InterjectMixin
 from agentscreen import ScreenMixin, tmux
 
@@ -92,7 +95,8 @@ class EcaMixin:
         """"open" in aos-spec/agent/eca: open the screen (not again when it is open); the last line is its name, the line before it the
         command that attaches to it (the screen has a tmux server of its own, tmux -L <name>).
         Not while a model call runs without the screen ("No open while running outside the screen"): refused, or with --wait (wait =
-        seconds) waited for; while it opens, no model call starts (llm_begin), so none can start without it either."""
+        seconds) waited for; while it opens, no model call starts (llm_begin), so none can start without it either.
+        With an eca kernel, the screen's slot is taken before tmux starts (agentecaslot), --wait's one deadline for both."""
         name = self.screen_name()
         attach = f'attach: {E.attach_cmd(self.root())}\n'     # ours: how to see it; the last line is the name ("open")
         if self.screen_up():
@@ -101,6 +105,7 @@ class EcaMixin:
         refused = self.open_line()[1]      # what cannot open is refused at once, not after a wait
         if refused:
             return reply(out, *refused)
+        end = None if wait is None else time.time() + wait
         refused = self.screen_claim(wait)
         if refused:
             return reply(out, 1, refused)
@@ -111,12 +116,16 @@ class EcaMixin:
             line, refused = self.open_line()      # read again: agent llm set may have changed it while this waited
             if refused:
                 return reply(out, *refused)
+            refused = self.slot_take(line[0], wait, end)      # no eca kernel: None at once
+            if refused:
+                return reply(out, 1, refused)
             return self.screen_make(*line, name, attach, out)
         finally:
+            self.slot_drop()      # a slot not handed to the pane is returned
             with self.cv:
                 self.screen_opening = False
                 self.cv.notify_all()
 
 
 PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
-                                    ScreenMixin)}     # this extension's plug (agent_plug.py)
+                                    ScreenMixin, SlotMixin)}     # this extension's plug (agent_plug.py)

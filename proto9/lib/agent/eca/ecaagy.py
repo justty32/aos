@@ -5,13 +5,14 @@
 # session's text and it stays), so `agent system set` takes effect at the next round; an empty system on resume sends
 # no _meta: an empty append does not clear agy's text either (agy 1.6.1, 12-19: the text given before stays), so after
 # an empty `agent system set` agy keeps the last text it was given. A Windows agy under WSL gets the cwd as a Windows
-# path (wslpath -w); given the Linux path it reads C:\home\... and says nothing.
+# path (wslpath -w); given the Linux path it reads C:\home\... and says nothing. With AOS_ECA_KERNEL: behind aos-eca-run.
 import json
 import os
 import subprocess
 import tempfile
 
 import ecalib as E
+import ecallmslot as SL
 
 
 def split_model(flags):
@@ -62,8 +63,8 @@ class Acp:
     def __init__(self, argv, env):
         # stderr into a file, not a pipe no one reads while the turn runs (a full pipe would stall agy)
         self.err = tempfile.TemporaryFile(mode='w+', encoding='utf-8', errors='replace')
-        self.p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err,
-                                  env=env, text=True, encoding='utf-8', errors='replace', bufsize=1)
+        self.p = subprocess.Popen(SL.wrap('agy', argv, env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=self.err, env=env, text=True, encoding='utf-8', errors='replace', bufsize=1)
         self.n = 0
         self.text = []
         self.usage = None
@@ -157,6 +158,9 @@ def turn(exe, flags, root, sid, system, text, env):
         r = a.call('session/prompt', {'sessionId': sid, 'prompt': [{'type': 'text', 'text': text}]})
     except (RuntimeError, OSError) as e:
         err = a.close()
+        why = SL.refused(a.p.returncode, err, env)      # no slot at the eca kernel: agy never started
+        if why:
+            return 1, why, '', None
         tail = ' | '.join([x for x in err.strip().splitlines() if x.strip()][-4:])[:800]
         return 1, f'agy: {e}' + (f' ({tail})' if tail else ''), '', None
     a.close()

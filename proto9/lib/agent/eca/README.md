@@ -4,7 +4,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 
 ← [lib](../../README.md)｜規範：[spec/agent/eca](../../../spec/agent/eca/readme.md)（實作的選擇在 [impl.md](../../../spec/agent/eca/impl.md)）
 
-子夾：[claude/](claude/README.md)、[eca-a2a/](eca-a2a/README.md)、[guard/](guard/README.md)、[steps/](steps/README.md)。
+子夾：[claude/](claude/README.md)、[eca-a2a/](eca-a2a/README.md)、[guard/](guard/README.md)、[kernel/](kernel/README.md)（eca kernel 與 `aos-eca-run`：一台電腦同時開幾個 CLI）、[steps/](steps/README.md)。
 
 ## 入口
 
@@ -19,4 +19,4 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 | 分檔 | 涵蓋的段 |
 |---|---|
 | [docs/01-modules](docs/01-modules.md) | 模組：每支模組做哪件事 |
-| [docs/02-choices](docs/02-choices.md) | 這夾自己的做法：對話 id、擋下的字、接 aos-mcp、不改歷史、用量、中途插話（`X/eca/interject/`） |
+| [docs/02-choices](docs/02-choices.md) | 這夾自己的做法：對話 id、擋下的字、接 aos-mcp、不改歷史、用量、中途插話（`X/eca/interject/`）、eca kernel 的名額 |
