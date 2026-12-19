@@ -1,6 +1,6 @@
 這夾是他 12-19 晚運動回來口述的 aos 三層（原話第 723～726 段）的整理，對到現在 repo 裡已有的東西，與請 fable、astra 去想的題目。
 
-# layers-1219：aos 的三層
+# layers-1219：aos 的三層（之後是應用：RSI、愈用愈順手，726）
 
 ← [12-19](../README.md)｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜想的 [fable](fable.md)、[astra](astra.md)｜審 [review](review.md)｜原話：[第722段起](../../../quotes/aos-原話/第722段起.md)（723、724）、[第725段起](../../../quotes/aos-原話/第725段起.md)（725、726）
 
@@ -27,15 +27,11 @@
 - 「編譯器」可能的樣子：①一個 python lib，寫程式規劃檔案佈局；②人用自然語言講想要的 agent 架構，替他生成，背後的模型例如「公司」（llm＝電力、agent 數＝人力），優化＝按 token 與使用者偏好精簡，途中可以問人；③**把人用 agent 的軌跡當原始碼**，累積多次後去改 agent 設定與整個網路（常用的固化成工具、便宜模型能做的在 system prompt 說一句並加一隻 agent）。
 - 現在對到：還沒有這層的東西。近的是 token-cost-1219 的「愈用愈順手」、工具箱（scratch、codemap、end-check）、eca 的帳本、對話紀錄。
 
-## 之後（726）
-
-三層之外是應用：RSI 自我改進、愈用愈順手。
-
 ## 請 fable、astra 想的
 
-各寫一份英文，不看彼此：
+四題：三層哪裡跟現況對不上；kernel 疊起來請求怎麼往下傳、帳怎麼算；第三層 gcc／gdb 是什麼、哪種編譯器先做小樣；只留沒有明顯答案的方向題。結論與合併的第一步看 [review](review.md)。
 
-1. 三層講得通嗎？哪裡跟現在的規範與程式對不上。
-2. kernel 層層疊：現在的 kernel 規範擋不擋得住；疊起來時 req 怎麼往下傳、帳怎麼算，照 plan9／Unix 前例能定的自己定。
-3. 第三層：gcc／gdb 在 aos 裡各是什麼；三種「編譯器」裡哪一種最先做得出小樣，最小的第一步是什麼。
-4. 只留沒有明顯答案的方向題給他，越少越好。
+## 他的裁決（12-20 凌晨）
+
+- kernel 是一族：替別的 proc 管某種資源的 proc；佇列、限額、帳本是共同介面，管 proc 起停的是資源為「proc」的那一種。proc/kernel 的規範頁之後照這樣改。
+- eca（CLI 自己連模型）的 token 先不歸 token kernel 管，照舊只受 eca-kernel 名額管；疊層小樣用非 eca 的 agent。
