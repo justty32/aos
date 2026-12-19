@@ -39,16 +39,17 @@
       "since": "2026-12-17"
     },
     "decl-as-header": {
-      "title": ".decl 擴成整份 .h、規範精簡納進 .decl：12-18 晚談到一半，他要統一思考",
-      "status": "等使用者",
+      "title": ".decl 擴成整份 .h、規範精簡納進 .decl：12-19 下午他裁了第二輪的題",
+      "status": "open",
       "flow": "",
       "what": [
-        "12-18 晚從誠信談到宣告與實作對不上：C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）；他提 .decl 同時擔 exec／req／interface，像 .h 的函數、變數、型別、巨集；巨集不要 ifdef、或加 directive $lua；最底只有 read／write／exec（get／set／call），req 是第一個疊上去的慣例、慣例本身帶 .decl；最後他說「現有的spec其實要改掉很多，或者說精簡很多，很多都可以納進.decl」。",
-        "誠信他說不用多討論（用別人的 C 庫就是看 include，有問題就不用）。全部沒裁，他說「先記下來，我等等統一思考」。"
+        "12-18 晚從誠信談到宣告與實作對不上：C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）；他提 .decl 同時擔 exec／req／interface，像 .h 的函數、變數、型別、巨集；最底只有 read／write／exec，req 是第一個疊上去的慣例、慣例本身帶 .decl；「現有的spec其實要改掉很多，或者說精簡很多，很多都可以納進.decl」。",
+        "12-19 fable、astra、argon 想了兩輪（think-1219）。他下午裁：$lua 第一版不做；基礎操作仍是 plan9 那幾個、不加 walk；json 裡的一段當介面看宣稱支不支援；include 像 C、include 了就算宣稱；沒做到自己承擔風險；portable 只標記（另可標「用某支 exec 搬」）；改意思開新版號；.iface 全部退場，比佈局當一種實作留著借用。全文在 think-1219 README。"
       ],
-      "next": "他想好再談；窗口建議先挑一個小領域試做（規範改寫成 .decl＋一頁意思）。另：C 那段的便宜三條（安裝記 commit＋裝完 decl --check、港口互報版本、不認得的字回明確錯誤）第一條併進 install-sync。",
+      "next": "照這些裁決排下一步（規範精簡、.decl 的 include 與版號寫法、.iface 退場），排好拿給他看再動；不自己開工。C 那段的便宜三條第一條已併進 install-sync。",
       "see": [
-        "[decl-version-1218](../thinking/2026-12/18/decl-version-1218.md)"
+        "[decl-version-1218](../thinking/2026-12/18/decl-version-1218.md)",
+        "[think-1219](../thinking/2026-12/19/think-1219/README.md)"
       ],
       "since": "2026-12-18"
     }
