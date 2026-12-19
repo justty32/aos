@@ -17,16 +17,17 @@
       "since": "2026-12-18"
     },
     "eca-kernel": {
-      "title": "eca-kernel：限一台電腦同時開的 eca 數與 cpu/mem 總和",
-      "status": "等使用者",
+      "title": "eca-kernel：限一台電腦同時開的 eca 數與 cpu/mem 總和（施工中）",
+      "status": "open",
       "flow": "",
       "what": [
         "12-18 晚（家機）定大架構：eca 不脫離 agent 規範、eca-llm 留著；eca-kernel 管一台電腦同時開的 CLI 數（例如 claude code 最多 5 個）與 cpu/mem 總和，eca-llm 起 CLI 前向它拿名額。",
         "細節他說都是工程抉擇：先讓 fable 規劃初版，他看過調整，之後用久了有問題再改。",
         "窗口挖過的邊緣（給 fable 參考，不是定案）：名額佔多久（串流插話整輪、畫面開著閒著也算、跨輪常駐要能收回再 --resume）；滿了排隊或擱著（返回碼 3、ctl retry），eca open 滿了拒絕或等；cpu/mem 要含子程序（cgroup／systemd-run --user scope 能限，輪詢 RSS 只能量），硬限時 OOM 會殺掉 CLI；名額按種類或共用、優先序；Windows agy 從 WSL 起算哪台。窗口初步傾向：按種類分、畫面開著也算、滿了擱著重試、cpu/mem 先量不限。",
-        "12-19 傍晚他裁 plan.md 兩題：①cpu/mem「以後會需要，目前先只量」——初版只量、只在門口擋，硬上限以後再加（slice 已在，加是一行設定）；②閒著的畫面佔滿名額「以後可能會需要自動收，現在先如你所說」——初版不自動收，由人或窗口 eca close。新名字他還在看（問了 adopt 是什麼）。"
+        "12-19 傍晚他裁 plan.md 兩題：①cpu/mem「以後會需要，目前先只量」——初版只量、只在門口擋，硬上限以後再加（slice 已在，加是一行設定）；②閒著的畫面佔滿名額「以後可能會需要自動收，現在先如你所說」——初版不自動收，由人或窗口 eca close。",
+        "12-19 傍晚他點頭開工、新名字照 plan.md 那張表：fable 指揮 opus 照施工順序做第 1～7 步（線 eca-kernel-1219）；第 8 步上活樹由窗口做、要他說。同日新規矩：程式檔 300 行且 8 KB 以內，動到超過的檔要順手照工作拆。"
       ],
-      "next": "新名字等他點頭（他在看網頁、問了 adopt）；點頭後照 plan.md 施工順序，fable 指揮 opus",
+      "next": "施工中：kernel 本體與 eca-run（第 1、2、5、6 步）一隻 opus 在做；第 3、4 步等插話（線 eca-interject-1219）交了再接；之後規範、手冊、整套測試。做完改成等換版。",
       "see": [
         "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
         "[插話研究](../thinking/2026-12/18/eca-interject.md)",
@@ -53,6 +54,21 @@
         "[03 怎麼起一隻](../thinking/2026-12/15/eca-agy-1215/03-怎麼起一隻.md)"
       ],
       "since": "2026-12-15"
+    },
+    "eca-interject": {
+      "title": "eca 畫面關著時中途插話（做法 A）：施工中",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "他 12-18「這個功能必須有」、12-19 傍晚點頭照做法 A 做：畫面關著那一輪改用 claude -p 的 stream-json 輸入、stdin 不關，輪中說的話在下一個工具邊界併進同一輪（帶 uuid、不帶 priority）。",
+        "線 eca-interject-1219，一隻 opus 在做：先把 eca-llm、agenteca.py 照工作拆到 8 KB 以內（行為不變），再做插話；含假 CLI 測試、haiku 小實測、規範（英、中）與手冊。"
+      ],
+      "next": "施工中；交了以後要重裝才在活樹生效（做完改成等換版）。eca-kernel 第 3 步排在它後面。",
+      "see": [
+        "[插話研究](../thinking/2026-12/18/eca-interject.md)",
+        "[haiku 實測](../thinking/2026-12/19/eca-interject-test-1219.md)"
+      ],
+      "since": "2026-12-19"
     }
   }
 }
