@@ -33,4 +33,6 @@
 
 12-18 下午（公司）：llm kernel 審到第七輪就停；eca 照「子類的實現會覆蓋掉父類」預設帶各 CLI 的擴充。llm_proxy 的 Claude 訂閱拿掉（「其實是不合claude規定的」），只留 API key 給家機 fsm。wca 與 Windows 總管「等下周」；想公開 aos，先查合約。下班前關樹重裝。
 
+12-19（家機）：.decl 定成「宣告＋規範＋程式」一份、include 即宣稱、版號要帶就 名字-x.y.z；tg 做成 proc 搬進 aos-private；查出耗 token 在做法不在程式，改成 fable 規劃完離場、opus 帶隊、sonnet 做事，做了 scratch、codemap、end-check；中文規範改由 sol 產，起了 spec-translator。
+
 12-06～12-08 的早期親筆草稿與第 1～215 段原話選錄在 [user-advice](../user-advice/README.md)；原 `proto9/user-advice/` 已於 12-16 併入 quotes。
