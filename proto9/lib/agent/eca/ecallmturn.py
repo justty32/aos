@@ -1,0 +1,110 @@
+# ecallmturn.py: eca-llm's turn without the screen: one CLI run on the agent's conversation and its reply (agy: ecaagy.py; claude: ecallmclaude.py).
+# The conversation: the session id kept in X/eca/session.json (X = $AOS_AGENT_SELF; --fresh: a new conversation every
+# round, the newest one's id still kept there); no root: a conversation of its own that is not kept, no tools. On Claude
+# Code with --claude-carried and a root (aos-spec/agent/eca/claude, ecaclaude.py, ecaclaudellm.py): each run gets its
+# settings file, a recap owed is put before the round. On Claude Code with a root, the eca guard's hook goes into this
+# start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen; with no root the agent decides,
+# ecaguardstart.selfless). Every result is (0, the reply) or (rc, why in English).
+import json
+import os
+import tempfile
+import time
+
+import ecaargv as EA
+import ecaclaude as C
+import ecaclaudellm as CL
+import ecalib as E
+import ecallmclaude as LC
+import ecallmrun as R
+import ecamedia as M
+import ecaguardstart as G
+from ecallmusage import keep_usage, num
+
+
+def agy(exe, flags, root, opts, req, text):
+    """agy, through its ACP server (ecaagy.py): the tools and the system text go with the session."""
+    import ecaagy
+    sid = E.read_session(root, 'agy') if root and not opts['fresh'] else ''
+    t0 = time.time()
+    rc, msg, keep, u = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, E.cli_env())
+    if root and keep and keep != sid:
+        E.write_session(root, 'agy', keep)
+    if isinstance(u, dict):
+        keep_usage(root, {'usage': u}, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
+    if rc:
+        return 1, msg
+    reply = {'text': msg}
+    if isinstance(u, dict) and isinstance(u.get('inputTokens'), int):
+        reply['usage'] = {'in': num(u['inputTokens']), 'out': num(u.get('outputTokens')),
+                          'cache_read': num(u.get('cachedReadTokens'))}
+    return 0, reply
+
+
+def turn(cli, flags, root, opts, req, text, cl, comp):
+    """claude, codex or pi: one run. cl: it carries claude; comp: compact's call is the CLI's /compact."""
+    sid = E.read_session(root, cli) if root and not opts['fresh'] else ''     # --fresh: a new conversation each round
+    if comp and not sid:       # compact.md "When there is no conversation to compact"
+        return 1, 'nothing to compact: the CLI has no conversation for this agent yet'
+    plain, text = text, CL.compact_prompt(req) if comp else CL.owed(root, req, text) if cl else text
+    # the eca guard (aos-spec/agent/eca/guard): its hook in this start's settings when the mode says log or block;
+    # the flags' own --settings: mode block, the CLI is not started (before a session id is kept); mode log, a warning
+    # line (ecaguardstart.py)
+    guard, why = G.offscreen(root, flags) if cli == 'claude' and root else ({}, None)
+    if why:
+        return 1, why
+    tmpd = tempfile.mkdtemp(prefix='eca-llm-')
+    last = os.path.join(tmpd, 'last.txt')
+    try:
+        cmd, on_stdin, keep = EA.turn_argv(cli, flags, root, sid, req.get('system') or '', last, M.dirs_of(req))
+        if keep and root:
+            E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
+        if not on_stdin:
+            cmd = cmd + ['--', text]
+        env = E.cli_env()        # not the names of a Claude Code session we may run under (ecalib.FOREIGN_ENV)
+        if cl:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start)
+            try:
+                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp, guard)
+            except C.Blocked as e:      # hook.md: hooks.json unreadable, the CLI is not started (a failed llm call)
+                return 1, str(e)
+            cmd[1:1] = more
+            env.update(add)
+        elif guard:      # not carrying claude: a settings file with the guard's hook alone, for this start only
+            gs = os.path.join(tmpd, 'settings.json')
+            with open(gs, 'w') as fh:
+                json.dump({'hooks': guard}, fh)
+            cmd[1:1] = ['--settings', gs]
+        if cli == 'claude':
+            return LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp)
+        try:
+            rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env)
+        except OSError as e:
+            return 1, f'cannot run {cli}: {e}'
+        if cli == 'codex':
+            return codex_reply(root, sid, rc, out, err, last)
+        if rc != 0:
+            return 1, f'pi exited {rc}: {R.tail(err or out)}'
+        return 0, {'text': out.strip()}
+    finally:
+        if comp:      # however the call ended (an OSError, a CLI that failed): no compact-wait mark is left behind
+            CL.compact_clear(root)
+        for f in os.listdir(tmpd):
+            os.unlink(os.path.join(tmpd, f))
+        os.rmdir(tmpd)
+
+
+def codex_reply(root, sid, rc, out, err, last):
+    """codex names its own thread (its thread.started event, kept when new); its answer is the file -o wrote."""
+    thread = ''
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(ev, dict) and ev.get('type') == 'thread.started':
+            thread = ev.get('thread_id') or thread
+    if root and not sid and thread:
+        E.write_session(root, 'codex', thread)
+    if rc != 0 or not os.path.exists(last):
+        return 1, f'codex exited {rc}: {R.tail(err)}'
+    with open(last, encoding='utf-8', errors='replace') as fh:
+        return 0, {'text': fh.read().strip()}

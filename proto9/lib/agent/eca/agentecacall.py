@@ -1,0 +1,59 @@
+# agentecacall.py: "No open while running outside the screen" in aos-spec/agent/eca: a screen and a model call without it never run together; a mixin of agent.Agent.
+# llm_begin / llm_end mark a model call in flight (every agent's rounds and compact call them); eca open claims the
+# screen only while none is (screen_claim), and no call starts while the screen is opening.
+import time
+
+OPEN_WAIT = 600        # "No open while running outside the screen" in aos-spec/agent/eca: eca open --wait with no number waits at most 600 s for the model call to end
+
+
+class CallMixin:
+    """The model call in flight, as eca open sees it."""
+
+    # ----- "No open while running outside the screen" in aos-spec/agent/eca: a screen and a model call without it never run together -----
+    # What counts: a model call in flight (llm_begin .. llm_end) while the screen is not open. It is a round's call
+    # (agentround) or compact's summary (agentcompact: eca-llm runs the same CLI conversation for it). Not counted:
+    # messages waiting in the inbox with no round running, and a round between two calls (its before_llm hooks, paused,
+    # its tools: an eca's CLI calls its tools itself, inside the call, so for an eca a tool running is a call in flight):
+    # eca-llm looks at the screen when it starts, so a call started after the screen opened goes into the screen
+    # (eca-a2a) or is blocked ("Blocked while the screen is open"), never a second CLI. A call that started while the screen was open (into the
+    # screen) and is still waiting when the screen went ("close") counts too: refused the same (ours, rare).
+    def llm_begin(self, what):
+        """Before the llm is run (what: 'round' | 'compact'): wait while eca open is opening the screen (seconds at most),
+        then mark the call in flight. Every agent does this; only an eca's open looks at it."""
+        with self.cv:
+            while getattr(self, 'screen_opening', False) and not self.stopping:
+                self.cv.wait(0.5)
+            self.llm_call = {'what': what, 'since': time.time()}
+
+    def llm_end(self):
+        with self.cv:
+            self.llm_call = None
+            self.cv.notify_all()
+
+    def screen_claim(self, wait):
+        """(not with self.cv held) None = the screen may open now (no model call is in flight; none starts until it is
+        open: screen_opening), else why not (English). wait: None = refuse at once; S = wait at most S s (cv.wait gives
+        the lock up while it waits)."""
+        end = None if wait is None else time.time() + wait
+        with self.cv:
+            while True:
+                c = getattr(self, 'llm_call', None)
+                if c is None and not getattr(self, 'screen_opening', False):
+                    self.screen_opening = True
+                    return None
+                if self.stopping:
+                    return 'eca open: the agent is stopping; nothing opened'
+                if c is not None:
+                    what = 'round' if c['what'] == 'round' else 'compact (its summary)'
+                    since = time.strftime('%H:%M:%S', time.localtime(c['since']))
+                    if end is None:
+                        return (f'eca open: a {what} is running without the screen (since {since}); open it when the '
+                                f'{what.split()[0]} is done, or: eca open --wait [S] (waits for it, at most S s, '
+                                f'{OPEN_WAIT} by default). Nothing opened: the screen and that model call would work on '
+                                f'the same conversation at once')
+                    if time.time() >= end:
+                        return (f'eca open --wait: waited {wait:g} s and the {what} is still running without the screen '
+                                f'(since {since}; its model call may take up to {self.llm_limit():g} s); nothing opened. '
+                                f'Wait longer: eca open --wait <seconds>')
+                self.cv.wait(0.5 if end is None else max(0.01, min(0.5, end - time.time())))
+

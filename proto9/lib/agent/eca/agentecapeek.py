@@ -1,0 +1,53 @@
+# agentecapeek.py: "X eca watch" and "X eca peek status|usage" ("watch", "peek" in aos-spec/agent/eca/main-screen); a mixin of agent.Agent.
+import time
+
+import aoslib as L
+import ecaa2a as A2A
+import ecalib as E
+from agentbase import reply
+
+PEEKABLE = ('status', 'usage')
+
+
+class PeekMixin:
+    """watch and peek: answered at once, not in the conversation."""
+
+    def eca_watch(self, out):
+        """"watch" in aos-spec/agent/eca: follow what it does, until this round is answered (ours: the history lines added, one a line
+        "<role>: <first line>"; no round running: one line saying so). Leaving does not touch it."""
+        with self.cv:
+            n0, busy = len(self.history), self.state == 'busy'
+        if not busy:
+            out.write(f'no round running (agent status: {self.state})\n')
+            return 0
+        n = n0
+        while True:
+            with self.cv:
+                new, n, busy = self.history[n:], len(self.history), self.state == 'busy'
+            for h in new:
+                out.write(f'{h.get("role", "?")}: {L.one_line(str(h.get("text", "")), 300)}\n')
+            out.flush()
+            if not busy:
+                return 0
+            time.sleep(0.2)
+
+    def eca_peek(self, cli, what, out):
+        """"peek" in aos-spec/agent/eca: answered at once, not queued, not in the conversation; only status and usage."""
+        w = what.lstrip('/')
+        if w not in PEEKABLE:
+            return reply(out, 2, f'cannot peek /{w}: it needs the live conversation or changes it; use "X agent say /{w}" '
+                                 f'instead (it waits its turn). Can peek: {", ".join(PEEKABLE)}')
+        kind, flags = cli
+        if w == 'status':
+            with self.cv:
+                st = self.state
+            sid = E.read_session(self.proc, kind)
+            scr = (f'open ({E.attach_cmd(self.root())})' if self.screen_up() else 'closed')
+            a2a = self.eca_a2a(self.llm_seen())
+            more = ''
+            if kind in A2A.HAS_INBOX:      # "The eca-a2a switch" in aos-spec/agent/eca/eca-a2a: on by default; a fifth line either way (codex, pi: none, as before)
+                more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n')
+            out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
+            return 0
+        return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says ("tokens" in aos-spec/agent/tokens)
+
