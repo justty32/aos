@@ -30,6 +30,12 @@
 - **eca 線新名字待他點頭**（計畫表外的）：`X/eca/interject/`（`<id>.json`、`<id>.taken`、`closed`）、規範標題「中途接進正在跑的一輪」、帳本鍵 `measured`、`X/eca/slot` 的鍵（state number since cli how kernel pid start）。
 - 兩頁 eca 中文已用 spec-zh（sol）重產；連結字 implementation 沒翻，名詞表他說以後再說。
 
+### 收工後（12-19 晚～12-20 凌晨）
+- 他運動回來口述 aos 三層，逐字記成原話第 723～726 段。走正規調查：opus 帶 sonnet 寫簡報，fable、astra 各想一份，opus 審成 review.md，都在 thinking/2026-12/19/layers-1219/。
+- 他裁了兩題：kernel 是一族（管某種資源的 proc，共同介面是佇列、限額、帳本）；eca 的 token 先不歸 token kernel 管。
+- 明天他要決定派不派兩件小事：暫存樹用假模型疊兩層 llm kernel；「愈用愈順手」小樣（an.py 收進 repo，挑一項重複的事做成工具）。派就照 opus 帶隊、sonnet 做事。
+- 23:39 照例推了 main；之後本機還有 3 個小 commit，明晚 23:00 一起推。
+
 ### 等著的
 - **共用小工具**（原子寫檔與 json、時間與 log、限額模組）：他勾了，等 eca 線收完再派（明天）。
 - **kernel 的 bug**：`--ns` 起源夾時 `.exec` 是符號連結會被 bwrap 拒（spec-translator 先用 5 行 python 的 .exec 繞過）；修在 proto9/lib/proc/ns/kernns.py `_needed`，那檔 11.7 KB 要先拆，另開一件。
