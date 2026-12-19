@@ -1,5 +1,5 @@
 # ecakslotfile.py: eca-run's slot file X/eca/slot (X = AOS_AGENT_SELF) -- one JSON line saying whether it waits or holds.
-# "eca-run" item 2 in the eca-kernel plan's detail; the agent side reads it ("peek status"). Format, fixed:
+# "X/eca/slot" in aos-spec/agent/eca/kernel/impl/run; the agent side reads it ("peek status"). Format, fixed:
 # {"state": "waiting"|"held", "number": <n or null>, "since": <unix seconds this state began>, "cli", "how", "kernel": K,
 #  "pid": eca-run's pid, "start": its start time as aoskill records one (so a file left by a dead eca-run is told)}.
 # Written through a temp file and a rename; removed when eca-run ends (only while it is still its own). No X: no file.

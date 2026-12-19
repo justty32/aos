@@ -1,6 +1,6 @@
 # ecakjudge.py: judging one caller of take on the limit table -- the readings running, mem and cpu, and the verdict.
 # "Judging" in aos-spec/impl/std/limit (refuse first, then wait; warn only logs; a held reading counts this caller too;
-# exactly max is allowed); the readings and the keys "cli", "how" in "上限表" of the eca-kernel plan's detail.
+# exactly max is allowed); the readings and the keys "cli", "how" in "Readings of the eca kernel" and "When the eca kernel judges" in aos-spec/agent/eca/kernel/impl.
 # An entry is a dict of the queue (ecakturn): its cli, how, frm, and for a held one its last readings mem and cpu.
 from ecaklimit import fmt
 

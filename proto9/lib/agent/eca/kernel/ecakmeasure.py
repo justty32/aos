@@ -1,5 +1,5 @@
 # ecakmeasure.py: measuring the slots -- each one's cgroup (the scope eca-run made) read for memory and cpu, orphans watched.
-# "量 cpu/mem" in the eca-kernel plan's detail: memory.current, memory.peak, cpu.stat usage_usec, cgroup.procs, every
+# "Measuring" in aos-spec/agent/eca/kernel/impl: memory.current, memory.peak, cpu.stat usage_usec, cgroup.procs, every
 # READ_EVERY s (and when the scope line comes, and when the slot ends); K only reads, never writes there nor signals.
 # A mixin of ecakpart.EcaPart (self.cv, self.q, self.log, self.dispatch, self.finish).
 import os, time

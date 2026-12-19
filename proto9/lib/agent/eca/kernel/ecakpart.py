@@ -1,6 +1,6 @@
 # ecakpart.py: the eca-kernel part -- K/eca-kernel/, its status, its tick, starting and stopping; the words are its mixins'.
-# "它在樹裡是什麼" and "停、重起" in the eca-kernel plan: whoever carries it (eca-kernel, a stand-alone proc) owns K/.sock,
-# K/state, the signals and the process; the part owns its domain folder. Mixins: ecakdom (the words), ecaktake (take,
+# "What the eca kernel is", "K is a proc", "When the eca kernel stops" and "When the eca kernel starts again" in aos-spec/agent/eca/kernel:
+# whoever carries it (eca-kernel, a stand-alone proc) owns K/.sock, K/state, the signals and the process; the part owns its domain folder. Mixins: ecakdom (the words), ecaktake (take,
 # adopt, a slot's end), ecakturn (the queue, whose turn), ecakline (queue, drop, move_to, limit), ecakmeasure (the
 # scopes), ecakledger (the ledger); the table is ecaklimit. Nothing is kept across a restart: numbers start at 1.
 import os, threading, time

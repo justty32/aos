@@ -1,5 +1,5 @@
 # ecakturn.py: the eca kernel's queue -- its entries and whose turn it is (dispatch: the limit table, first come first given).
-# "拿名額、滿了怎麼辦" in the eca-kernel plan: the waiting are given slots in order; one waiting on a limit keeps those
+# "When no slot is free" in aos-spec/agent/eca/kernel and "When the eca kernel judges" in aos-spec/agent/eca/kernel/impl: the waiting are given slots in order; one waiting on a limit keeps those
 # behind it that the same limit counts waiting too (first come, first given), while a caller no waiting limit counts
 # (another kind of CLI) goes by. A mixin of ecakpart.EcaPart (self.cv, self.q, self.limits, self.log, self.fail_text).
 # An entry: {n, state waiting|held|orphan, t (came), got (given; None), cli, how, frm, key, owner (the connection that

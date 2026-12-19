@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # eca-run: aos-eca-run, put in front of every start of a coding CLI -- it holds a slot of the eca kernel while the CLI runs.
 # usage: aos-eca-run [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
-# "eca-run" in the eca-kernel plan's detail. No AOS_ECA_KERNEL: the command is exec'ed (the same process, nothing
+# "eca-run" in aos-spec/agent/eca/kernel/impl/run. No AOS_ECA_KERNEL: the command is exec'ed (the same process, nothing
 # asked or counted). Else: take (or adopt) at K = $AOS_ECA_KERNEL, --from $AOS_AGENT_SELF; once given, the CLI runs as
 # its child (in a scope of its own when it can be: ecakspawn) with stdin, stdout, stderr and the terminal untouched;
 # its exit code is passed on (128+N for a signal N). Own words on stderr, "eca-run: ..."; own exit codes: 75 K said
@@ -15,8 +15,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # its modules, ecak*.py (not in aospath.DIRS)
-from ecakbase import CANNOT_RUN, CLI_RE, ENV, HOWS, NOT_FOUND, RUN_FAILED  # noqa: E402
+from ecakbase import CANNOT_RUN, CLI_RE, ENV, HOWS, NOT_FOUND, RUN_FAILED, from_ok  # noqa: E402
 from ecakhold import Hold  # noqa: E402
 from ecakslotfile import SlotFile  # noqa: E402
 import ecakspawn as S  # noqa: E402
@@ -95,7 +94,7 @@ def main(argv):
     signal.pthread_sigmask(signal.SIG_BLOCK, ENDS | {signal.SIGCHLD})      # before any thread: they are waited for here
     x = os.environ.get('AOS_AGENT_SELF', '')
     sf, t0 = SlotFile(cli, how, K), time.time()
-    h = Hold(K, cli, how, x if x and not any(c.isspace() for c in x) else None, adopt, sf)
+    h = Hold(K, cli, how, x if from_ok(x) else None, adopt, sf)
     sf.write('waiting', None, t0)
     threading.Thread(target=h.first, args=(nowait,), daemon=True).start()
     while not h.done.is_set():
@@ -108,13 +107,13 @@ def main(argv):
         sf.remove()
         say(h.fail[1])
         return h.fail[0]
+    sf.write('held', h.number, h.since)
     try:
         pid, scope = S.start(path, cmd, f'aos-eca-{h.number}-{os.getpid()}')
     except OSError as e:
         sf.remove()
         say(f'{path}: cannot be run ({e.strerror or e})')
         return CANNOT_RUN
-    sf.write('held', h.number, h.since)
     threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
     rc = wait_child(pid)
     sf.remove()

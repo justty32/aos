@@ -1,5 +1,5 @@
 # ecakspawn.py: eca-run starting its CLI -- found on PATH, put in a systemd scope of its own when it can be, as a child.
-# "eca-run" items 3, "量 cpu/mem" in the eca-kernel plan's detail: systemd-run --user --scope --slice=aos-eca.slice
+# "Starting the CLI in a scope" in aos-spec/agent/eca/kernel/impl/run and "Measuring" in aos-spec/agent/eca/kernel/impl: systemd-run --user --scope --slice=aos-eca.slice
 # --unit=aos-eca-<number>-<pid>; stdin, stdout, stderr and the terminal are the CLI's as they are (eca-run never reads
 # or writes them). systemd-run's own words go nowhere: a small sh between it and the CLI says "in the scope" on fd 3
 # and gives the CLI back the real stderr (fd 4); no word on fd 3 = no scope (no user manager here): the CLI is started

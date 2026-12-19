@@ -1,5 +1,5 @@
 # ecallmslot.py: eca-llm's side of the eca kernel -- aos-eca-run put in front of the CLI it starts, and that program's refusal told apart from the CLI's own exit.
-# "eca-run" in the eca-kernel plan's detail (thinking 2026-12-19, until spec/agent/eca/kernel is written): with
+# "eca-run" in aos-spec/agent/eca/kernel/impl/run: with
 # AOS_ECA_KERNEL in the env, a CLI of a turn without the screen starts as `aos-eca-run <cli> -- <argv>`, which holds
 # a slot of that kernel while the CLI runs (waiting in its line first, inside the llm time limit as it is: a cancel
 # or the limit ends the whole tree, and the slot comes back with eca-run's connection); without it the argv is as it

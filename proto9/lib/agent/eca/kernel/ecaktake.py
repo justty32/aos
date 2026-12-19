@@ -1,5 +1,5 @@
 # ecaktake.py: take and adopt -- one slot held by one open connection, from the queue to its return (or its orphan).
-# "請求", "名額佔多久", "停、重起" in the eca-kernel plan's detail: take answers "slot <number> <key>" when the slot is
+# "take", "adopt", "How long a slot is held", "orphan" and "When the eca kernel stops" in aos-spec/agent/eca/kernel: take answers "slot <number> <key>" when the slot is
 # given and stays open; the slot is returned when the holding connection is gone (proclib.hung_up), not by a word;
 # its scope still holding processes makes it an orphan, counted until empty. adopt moves the slot to another
 # connection (the one before then ends, exit 0). At ctl stop the waiting and new ones answer stopping (1) and the

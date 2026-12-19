@@ -1,5 +1,5 @@
 # agentecacost.py: what an eca declares its CLI costs (aos-spec/base/cost): eca open holds a slot of the eca kernel, a round (agent say, ask) up to one and its llm time limit.
-# "cost 宣告怎麼跟著改" in the eca-kernel plan (thinking 2026-12-19): X/.decl/eca.json's "req eca open" gets
+# "How long a slot is held" in aos-spec/agent/eca/kernel: X/.decl/eca.json's "req eca open" gets
 # {"slot": 1, "mem": null} (the screen's CLI holds one slot while it runs; its memory not said yet) and the "1" of its
 # "exit" says no slot free too; on an eca, "req agent say" and "req agent ask" get {"slot": [0, 1], "sec": [0, the llm
 # time limit]} (a round may start the CLI, which then holds one slot, or answer without it). Fields help never prints

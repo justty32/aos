@@ -1,7 +1,7 @@
 # ecakbase.py: what the eca kernel's modules and eca-run share -- names, exit codes, timings, the word rules and say().
-# The eca kernel K (thinking 2026-12-19 eca-kernel plan, until its spec folder agent/eca/kernel is written): one slot is
-# one open "take" request; K never starts, signals or kills a CLI. Exit codes of K's words: "返回碼" in the plan's
-# detail; those of eca-run: 75 and 125 there.
+# The eca kernel K ("What the eca kernel is" and "take" in aos-spec/agent/eca/kernel): one slot is
+# one open "take" request; K never starts, signals or kills a CLI. Exit codes of K's words: "eca-kernel exit codes" in
+# aos-spec/agent/eca/kernel; those of eca-run: 75 and 125 in "eca-run exit codes" in aos-spec/agent/eca/kernel/impl/run.
 import re, time
 
 from aosargs import UsageError
@@ -12,7 +12,7 @@ OK, NOT_NOW, BAD, BLOCKED = 0, 1, 2, 5      # K's words: done; not now; a bad ca
 RUN_NOT_NOW, RUN_FAILED = 75, 125           # eca-run's own: K said not now; K unreachable, blocked, dropped, or itself
 CANNOT_RUN, NOT_FOUND = 126, 127            # eca-run: the command cannot be run / is not there (as a shell says)
 TICK = 1.0                     # ours: seconds between two looks at the orphans and at stopping
-READ_EVERY = 10.0              # seconds between two readings of the scopes ("量 cpu/mem" in the detail)
+READ_EVERY = 10.0              # seconds between two readings of the scopes ("Measuring" in aos-spec/agent/eca/kernel/impl)
 STOP_WAIT = 3.0                # ours: at ctl stop, how long K waits for the take handlers to close their connections
 FROM_MAX = 256                 # --from: at most so many characters, as the llm kernel's
 CLI_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')      # <cli>: one lowercase word of letters, digits and "-"
@@ -42,6 +42,11 @@ def clean(s):
     return ''.join('?' if c.isspace() else c for c in s)
 
 
+def from_ok(x):
+    """Whether x can ride as --from: 1 to FROM_MAX characters, no white space (else the caller gives no --from; K shows "-")."""
+    return bool(x) and len(x) <= FROM_MAX and not any(c.isspace() for c in x)
+
+
 def parse(argv, what, flags):
     """The words of take, adopt and the buttons. flags: {"--x": True when it takes a value}; a flag may come anywhere,
     as --x <v> or --x=<v>; "-1" and the like are words; after "--" all are words. -> (words, {flag: value or True}).
@@ -68,7 +73,7 @@ def parse(argv, what, flags):
         words.append(a)
         i += 1
     frm = got.get('--from', '-')
-    if not frm or len(frm) > FROM_MAX or any(c.isspace() for c in frm):
+    if not from_ok(frm):
         raise UsageError(f'{DOMAIN} {what}: --from is a name of 1 to {FROM_MAX} characters, no blanks (nothing done)')
     got['--from'] = frm
     return words, got

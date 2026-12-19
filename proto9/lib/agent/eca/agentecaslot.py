@@ -1,7 +1,6 @@
 # agentecaslot.py: an eca's slot at the eca kernel as the agent holds and sees it: eca open takes the screen's slot and hands it to the pane's aos-eca-run; peek's slot line.
-# "eca-run" (the screen's steps 1-4) in the eca-kernel plan's detail (thinking 2026-12-19, until spec/agent/eca/kernel
-# is written). Only when the agent's env has AOS_ECA_KERNEL (K): eca open, after its own refusals and before tmux
-# starts, asks K "take <cli> --how screen --from X" itself (--nowait, or with --wait waiting in K's line until the one
+# "eca-run" and "X/eca/slot" in aos-spec/agent/eca/kernel/impl/run, "adopt" in aos-spec/agent/eca/kernel. Only when the agent's env has AOS_ECA_KERNEL (K):
+# eca open, after its own refusals and before tmux starts, asks K "take <cli> --how screen --from X" itself (--nowait, or with --wait waiting in K's line until the one
 # deadline of that --wait); K unreachable is refused at once (no 30 s of retrying here). Given: the pane runs
 # `aos-eca-run --adopt <number> <key> --how screen <cli> -- <the CLI>` and the agent keeps its connection until K ends
 # it with 0 (adopted); not adopted within ADOPT_WAIT s, the connection is closed (the slot returned) and the screen
@@ -14,7 +13,7 @@ import time
 
 import aosreq
 from aoskill import proc_alive
-from ecakbase import DOMAIN, ENV
+from ecakbase import DOMAIN, ENV, from_ok
 from ecakconn import Conn, Unreachable
 from ecallmslot import RUN
 
@@ -83,7 +82,7 @@ class SlotMixin:
         if not K:
             return None
         c = Timed(K, end, lambda: self.stopping)
-        frm = ['--from', self.proc] if not any(ch.isspace() for ch in self.proc) else []
+        frm = ['--from', self.proc] if from_ok(self.proc) else []
         try:
             got = c.ask(['take', cli, '--how', 'screen'] + frm + (['--nowait'] if wait is None else []))
         except Unreachable as e:

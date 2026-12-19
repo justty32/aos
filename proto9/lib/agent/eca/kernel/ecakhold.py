@@ -1,5 +1,5 @@
 # ecakhold.py: eca-run's side of a slot -- getting it from K (retrying 30 s), keeping it, taking it again when K's connection drops.
-# "eca-run" items 2, 5, 6 and "停、重起" in the eca-kernel plan's detail: K's 1 before the slot is eca-run's 75 (not
+# "eca-run", "When the eca kernel cannot be reached" and "When the eca kernel starts again" in aos-spec/agent/eca/kernel/impl/run: K's 1 before the slot is eca-run's 75 (not
 # now), its 5 or 2 (and any refusal of adopt) eca-run's 125; K unreachable at the start is tried again for 30 s, then
 # 125. Once the CLI runs, a dropped connection (K stopped or died) leaves the CLI alone: every AGAIN_EVERY s eca-run
 # asks again with take --again, which K always grants, and tells the scope again.

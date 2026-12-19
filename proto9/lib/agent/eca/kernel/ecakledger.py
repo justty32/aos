@@ -1,5 +1,5 @@
 # ecakledger.py: the eca kernel's ledger K/eca-kernel/ledger/<UTC date> -- one JSON line a slot returned or a caller gone without one.
-# "帳本" in the eca-kernel plan's detail: keys t, from, cli, how, wait, sec, mem_peak, cpu_sec, rc, and "measured": false
+# "The ledger" in aos-spec/agent/eca/kernel/impl: keys t, from, cli, how, wait, sec, mem_peak, cpu_sec, rc, and "measured": false
 # for a slot that was never measured; values not measured are null; append only, no content. A slot returned has rc
 # null (K never learns how its CLI ended); a caller that left the line has sec and rc null; one refused has its exit
 # code. A mixin of ecakpart.EcaPart (self.dir, self.ledger_lock, self.log).

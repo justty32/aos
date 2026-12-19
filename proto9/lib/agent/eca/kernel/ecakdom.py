@@ -1,5 +1,5 @@
 # ecakdom.py: the words after "eca-kernel" -- which word goes where (take, adopt, queue, status, limit, move_to, drop, help).
-# "請求" in the eca-kernel plan's detail; a new word is one branch here and a row in ecakhelp.HELP. A mixin of
+# "Where K accepts requests" in aos-spec/agent/eca/kernel; a new word is one branch here and a row in ecakhelp.HELP. A mixin of
 # ecakpart.EcaPart: take and adopt are ecaktake's, the rest ecakline's.
 import os
 

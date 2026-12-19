@@ -1,5 +1,5 @@
 # ecakline.py: the eca kernel's queue as people see and move it -- queue, drop, move_to, limit ls|set.
-# "queue 的行" and "請求" in the eca-kernel plan's detail; the buttons mean what the llm kernel's do ("drop", "move_to"
+# "eca-kernel queue lines", "drop" and "move_to" in aos-spec/agent/eca/kernel/queue; the buttons mean what the llm kernel's do ("drop", "move_to"
 # in aos-spec/llm/kernel/queue; "limit" in aos-spec/impl/std/limit), but drop takes only a waiting caller: a held
 # slot is returned when its CLI ends, and K never stops a CLI. A mixin of ecakpart.EcaPart.
 import time

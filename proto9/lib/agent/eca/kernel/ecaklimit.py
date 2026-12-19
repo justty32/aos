@@ -1,6 +1,6 @@
 # ecaklimit.py: the eca kernel's limit table K/eca-kernel/limits.json -- reading and checking it, limit ls, limit set.
 # "limits.json", "A broken table lets nothing through", "limit" in aos-spec/impl/std/limit; the readings and the two
-# keys more ("cli", "how") in "上限表" of the eca-kernel plan's detail. Judging one caller on it is ecakjudge.
+# keys more ("cli", "how") in "eca-kernel limit" and "Readings of the eca kernel" in aos-spec/agent/eca/kernel/impl. Judging one caller on it is ecakjudge.
 import json, os, tempfile, threading
 
 from ecakbase import CLI_RE, HOWS

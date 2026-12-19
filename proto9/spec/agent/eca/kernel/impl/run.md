@@ -16,7 +16,7 @@ Run the command `<argv...>` as a CLI of kind `<cli>`, holding a slot of K while 
 
 - Without `AOS_ECA_KERNEL`, or with it empty, eca-run becomes the command itself, in the same process: nothing is asked or counted.
 - Else it first looks the command up on PATH; for one not found or not runnable it asks K nothing (127, 126).
-- It asks `take <cli> --how <how>`, with `--from X` when X is set and has no blanks, and `--nowait` when given. With `--adopt` it asks `adopt <number> <key>` instead.
+- It asks `take <cli> --how <how>`, with `--from X` when X is set, has no blanks, and is at most 256 characters (K refuses a longer name), and `--nowait` when given. With `--adopt` it asks `adopt <number> <key>` instead.
 - Once the slot is given, it starts the CLI as its child, sends K the scope line, and waits for the CLI to end. stdin, stdout, stderr, and the terminal are the CLI's as they are: eca-run never reads or writes them.
 - Its own words are on stderr, starting with `eca-run: `.
 

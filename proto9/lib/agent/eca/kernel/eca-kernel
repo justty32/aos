@@ -12,7 +12,6 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # its modules, ecak*.py (not in aospath.DIRS)
 import aoslib as L
 import proclib as P
 from ecakbase import DOMAIN

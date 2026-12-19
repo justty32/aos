@@ -1,6 +1,6 @@
 # ecakhelp.py: the words of the eca kernel's help -- its rows (help prints them, the declaration K/.decl/ is made of them).
-# "help" in aos-spec/base/call; the take entry's fields (stdout, exit, changes, cost) as "宣告的樣子" in the eca-kernel
-# plan's detail; the fields help does not print ride in each row's 4th element (aoshelp, aosdeclw).
+# "help" in aos-spec/base/call; the take entry's fields (stdout, exit, changes, cost) as "The source folder and command" in
+# aos-spec/agent/eca/kernel/impl; the fields help does not print ride in each row's 4th element (aoshelp, aosdeclw).
 from aoshelp import HELP_ROW
 from ecaklimit import HELP_ROWS
 

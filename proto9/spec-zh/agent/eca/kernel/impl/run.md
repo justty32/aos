@@ -16,7 +16,7 @@ aos-eca-run [--nowait] [--how turn|screen] [--adopt <號碼> <key>] <cli> -- <ar
 
 - 沒有 `AOS_ECA_KERNEL` 或是空的：eca-run 直接變成那個指令，同一個行程，不問、不算。
 - 不然先在 PATH 找那個指令；找不到或不能跑的，什麼都不問 K（127、126）。
-- 它問 `take <cli> --how <how>`；X 有設且不含空白時加 `--from X`，有給 `--nowait` 時加 `--nowait`。給了 `--adopt` 就改問 `adopt <號碼> <key>`。
+- 它問 `take <cli> --how <how>`；X 有設、不含空白且不超過 256 字（K 拒收更長的名字）時加 `--from X`，有給 `--nowait` 時加 `--nowait`。給了 `--adopt` 就改問 `adopt <號碼> <key>`。
 - 拿到名額後把 CLI 起成自己的子行程，送 K scope 那行，等 CLI 結束。stdin、stdout、stderr 與終端機原樣給 CLI：eca-run 不讀也不寫。
 - 它自己的字印在 stderr，以 `eca-run: ` 開頭。
 
