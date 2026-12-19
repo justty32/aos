@@ -34,10 +34,12 @@ proto9/tool/
 │   ├── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
 │   ├── decl.py      aos_decl 的本體，與讀宣告的共用部分：跑 `aos decl`、拆「鍵 TAB JSON」（不 import lib/base/aosdecl：repo 裡工具包的 lib 是 proto9/tool/lib，碰不到 proto9/lib）
 │   ├── declcall.py  aos_call 的本體：找那一條、照宣告組字、`aos exec|req`
+│   ├── shelltool.py  `shell` 的本體：在 cwd 跑一行 bash、乾淨的環境、限時連整組收、輸出留頭尾（12-19；`line_connect` 沒有本體，它叫 `tg/tg`）
 │   └── userask.py   `user_ask`、`user_notify` 的參數 → `<user 節點> attention ask|notify --from $AOS_AGENT_SELF …`（12-17；沒有殼的 agent 找使用者用；另兩支 `mail_translate`、`leave_set` 是執事專用，本體在 `lib/agent/butler/`）
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）
 ├── p9ft/            給人用的掛樹（見 docs/05-p9ft-and-1209.md；不是 agent 的工具；install 裝進 `lib/p9ft/` 給 `aos-mount`、`aos-unmount` 用）
 ├── peer/            港口的程式（見 [peer/README.md](peer/README.md)；install 裝進 `lib/peer/`，`peer-setup` 是 `bin/aos-peer-setup`）
+├── tg/              Telegram 橋：使用者在手機上跟管家講話、接通專線（`/connect`、`/over`）直接跟某隻 agent 講（見 [tg/README.md](tg/README.md)；install 裝進 `lib/tg/`，`tg` 是 `bin/aos-tg`；`fake/` 是測試用的假 API，不裝）
 ├── lualib/          lua 表 → aos 資料夾的 lib（aos.lua、aos-lua；見 [lualib/README.md](lualib/README.md)；給人與腳本用、不裝）
 ├── blueprint/       藍圖工具：aos-blueprint（看、建、讀回一份藍圖）與藍圖裡 import 的 aos_blueprint*.py（見 [blueprint/README.md](blueprint/README.md)；藍圖本身在 `proto9/blueprints/`；12-17 從那一夾搬來；給 AI 與腳本用、不裝）
 ├── docs/            這份 README 拆出來的分檔（見上面「其餘各段」；不裝）

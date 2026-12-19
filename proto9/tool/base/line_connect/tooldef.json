@@ -1,0 +1,20 @@
+{
+ "name": "line_connect",
+ "description": "Put the user through to an agent on Telegram: from then on what the user types goes to that agent and its letters go to the user, until the user hangs up. Give the name as the user said it. Prints the result (connected, or the names that match or can be connected); the program tells the user itself.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 80,
+    "pattern": "^[^\\n\\r]+$",
+    "description": "the agent's name as the user said it, e.g. opus or repo-aos/opus"
+   }
+  },
+  "required": [
+   "name"
+  ],
+  "additionalProperties": false
+ }
+}

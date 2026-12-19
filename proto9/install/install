@@ -7,7 +7,8 @@
 # --env AOS_LLM_KERNEL=<its root>), the agent's handbook doc/handbook/ (doc/agent.md is a link to its readme.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/), and the port
-# program (proto9/tool/peer, in lib/peer/: peer, its modules, the template eca-peer/ and aos-peer-setup, which sets a port up).
+# program (proto9/tool/peer, in lib/peer/: peer, its modules, the template eca-peer/ and aos-peer-setup, which sets a port up),
+# and the Telegram bridge (proto9/tool/tg, in lib/tg/; bin/aos-tg).
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
 # Each src/<S> gets its own declaration src/<S>/.decl, written here (install/decl-src; not kept in the repo).
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
@@ -34,11 +35,11 @@ EX=$REPO/proto9/example                      # the examples: only their tools ar
 
 # Every folder under proto9/tool/ is either installed or declared not installed here; a new one that is neither is
 # reported at the end (exit 3, the tree itself is complete). Installed: <set>:<where it lands in $D>.
-tool_installed="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer"
+tool_installed="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer tg:lib/tg"
 tool_not_installed="blueprint docs llm lualib quotes speccheck"   # run from the repo, or only docs (llm = llm-setup)
 
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message
-case "${1:-}" in -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
@@ -85,6 +86,11 @@ cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "
 cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a "$TP/peer/eca-peer" "$D/lib/peer/eca-peer" \
   && chmod 755 "$D/lib/peer/peer" "$D/lib/peer/peer-setup" || die "copy peer failed"
 
+# lib/tg: the Telegram bridge (proto9/tool/tg: tg, its modules, the words file and the letter head; not README.md, not
+# fake/, the test API). tg is bin/aos-tg; the butler's tool line_connect runs lib/tg/tg.
+mkdir -p "$D/lib/tg" && cp "$TP/tg/tg" "$TP"/tg/tg*.py "$TP/tg/tg-words.json" "$TP/tg/letter-head.txt" "$D/lib/tg/" \
+  && chmod 755 "$D/lib/tg/tg" || die "copy tg failed"
+
 # tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
 
@@ -117,7 +123,7 @@ python3 -B "$IN/decl-src" "$D" "$D"/src/*/ || die "write src/*/.decl failed"
 # Every name in bin/ is aos or starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file
 # whose own name starts with aos- keeps it: bin/aos-boot to aos-boot).
 for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount me \
-         peer-setup; do
+         peer-setup tg; do
   w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
   case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac
   case "$c" in aos|aos-*) b=$c;; *) b=aos-$c;; esac

@@ -1,0 +1,255 @@
+#!/bin/bash
+# tg-up: puts the Telegram line on an aos tree (user node, butler, hook, env lines, tg serve) step by step, each step idempotent.
+usage() { cat <<'EOF'
+usage: tg-up [--dry-run] check --root <tree root> [--name butler] [--env FILE]
+       tg-up [--dry-run] node  --root <tree root> --butler-src <folder> --cwd <abs folder> [--name butler]
+                               [--mail-copy <path>]
+       tg-up [--dry-run] env   --root <tree root> [--name butler] [--env FILE]
+       tg-up [--dry-run] serve [--env FILE] [--state DIR]
+       tg-up [--dry-run] stop  [--env FILE] [--state DIR]
+       tg-up undo  --root <tree root> [--name butler] [--env FILE]
+  The user node is <root>/kernel/procs/user, the butler <user>/kernel/procs/<name>. <root> must be a running kernel.
+  node   user from $AOS_HOME/src/human if not there; ext add kernel; the butler exec'd from --butler-src with its cwd
+         the folder given (it must exist and be outside <root>: write_file refuses an agent's own folder);
+         mail_copy --mark-seen; the mail_copy hook. A user or butler made from another source stops it (never replaced).
+  env    appends AOS_TG_FROM=<user>, AOS_TG_TO=<butler> when missing; other lines are not read out nor changed; mode 0600.
+  serve  starts `tg serve` (tg: $AOS_HOME/lib/tg/tg when installed, else the one next to tg-up) with nohup (pid in <state>/serve.pid, output in <state>/serve.out); stop ends that pid only.
+  undo   prints the lines that take it all off again; runs nothing.
+  --env  default ~/.config/aos/tg.env. --state default <AOS_TG_FROM of the env file>/tg. --dry-run: changes are
+         printed ("would run:"), not made; read-only looks still run. --mail-copy default $AOS_HOME/lib/agent/butler/mail_copy.
+  env    AOS_HOME (required): the install; aos is $AOS_HOME/bin/aos. Every other AOS_* is dropped first.
+  exit   0 done (or nothing to do) | 1 a step failed | 2 bad use, or the root is not a running kernel
+EOF
+}
+die() { echo "error: tg-up: $1"; exit "${2:-1}"; }
+bad() { echo "error: tg-up: $*"; exit 2; }
+[ -n "${AOS_HOME:-}" ] && [ -x "$AOS_HOME/bin/aos" ] || bad "AOS_HOME must be set to an install (with bin/aos)"
+for v in $(compgen -e | grep '^AOS_' | grep -vx 'AOS_HOME'); do unset "$v"; done
+AOS=$AOS_HOME/bin/aos
+HERE=$(dirname "$(realpath "$0")")
+TG_HOME=$AOS_HOME/lib/tg/tg TG_REPO=$HERE/tg
+if [ -x "$TG_HOME" ]; then TG=$TG_HOME TG_WHICH="installed: $TG_HOME"; else TG=$TG_REPO TG_WHICH="repo (not installed yet): $TG_REPO"; fi
+DRY=0 CMD= ROOT= NAME=butler ENVF=$HOME/.config/aos/tg.env STATE= SRC= CWD= MC=$AOS_HOME/lib/agent/butler/mail_copy
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1 ;;
+    --root|--name|--env|--state|--butler-src|--cwd|--mail-copy)
+      [ $# -ge 2 ] || bad "$1 needs a value"
+      case "$1" in --root) ROOT=$2 ;; --name) NAME=$2 ;; --env) ENVF=$2 ;; --state) STATE=$2 ;;
+        --butler-src) SRC=$2 ;; --cwd) CWD=$2 ;; --mail-copy) MC=$2 ;; esac; shift ;;
+    -h|--help|help) usage; exit 0 ;;
+    check|node|env|serve|stop|undo) [ -z "$CMD" ] || bad "one command at a time"; CMD=$1 ;;
+    *) usage; bad "unknown word: $1" ;;
+  esac; shift
+done
+[ -n "$CMD" ] || { usage; exit 2; }
+[[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || bad "--name must be one word (got $NAME)"
+q() { "$AOS" "$@" 2>&1; }                 # a read-only request: always runs
+say() { printf '%s\n' "$*"; }
+run() {                                    # a change: printed, and run unless --dry-run
+  if [ $DRY = 1 ]; then say "would run: $*"; return 0; fi
+  say "run: $*"; local out rc; out=$("$@" 2>&1); rc=$?; [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  /'
+  [ $rc = 0 ] || { say "error: tg-up: that step failed (exit $rc); stopped here"; exit 1; }
+}
+need_root() {
+  [ -n "$ROOT" ] || bad "--root <tree root> is needed"
+  case "$ROOT" in /*) ;; *) bad "--root must be absolute (got $ROOT)" ;; esac
+  ROOT=$(realpath -m "$ROOT"); U=$ROOT/kernel/procs/user; B=$U/kernel/procs/$NAME
+  [ -d "$ROOT/kernel" ] && [ "$(head -n1 "$ROOT/state" 2>/dev/null)" = running ] && q req "$ROOT" kernel ls >/dev/null \
+    || bad "$ROOT is not a running kernel (no kernel/, state not running, or it does not answer kernel ls)"
+}
+status_of() {                              # status_of <kernel root> <id> -> running|sleeping|stopped|"" (not listed)
+  q req "$1" kernel ls -j | python3 -c 'import json,sys
+for l in sys.stdin:
+    try: d = json.loads(l)
+    except ValueError: continue
+    if d.get("id") == sys.argv[1]: print(d.get("status", "")); break' "$2"
+}
+field_of() {                               # field_of <kernel root> <id> <key> -> that key of its kernel ls -j line
+  q req "$1" kernel ls -j | python3 -c 'import json,sys
+for l in sys.stdin:
+    try: d = json.loads(l)
+    except ValueError: continue
+    if d.get("id") == sys.argv[1]: print(d.get(sys.argv[2]) or ""); break' "$2" "$3"
+}
+has_kernel() { q req "$U" ext ls | grep -qx kernel; }
+hook_line() { q req "$U" agent hook new_mail ls | grep -w mail_copy; }
+same() { [ "$(realpath -m -- "$1")" = "$(realpath -m -- "$2")" ]; }   # two paths lead to the same place
+env_keys() { [ -r "$ENVF" ] && sed -n 's/^[[:space:]]*\(export[[:space:]]\+\)\?\([A-Za-z_][A-Za-z0-9_]*\)=.*/\2/p' "$ENVF"; }
+env_get() {                                # the value of one non-secret key (AOS_TG_FROM/TO only)
+  case "$1" in AOS_TG_FROM|AOS_TG_TO) ;; *) return 1 ;; esac
+  [ -r "$ENVF" ] && sed -n "s/^[[:space:]]*\(export[[:space:]]\+\)\?$1=//p" "$ENVF" | tail -n1 | sed "s/^[\"']//; s/[\"']\$//"
+}
+state_dir() {                              # sets ST: --state, else <AOS_TG_FROM of the env file>/tg
+  ST=$STATE; [ -n "$ST" ] && return
+  local f; f=$(env_get AOS_TG_FROM) || true
+  [ -n "$f" ] || die "no --state and no AOS_TG_FROM in $ENVF (run tg-up env first)" 2
+  ST=$f/tg
+}
+ours() {                                   # ours <pid>: alive and its command line is "... <a tg of ours> ... serve ..."
+  local p=$1 a r seen=0 h t; h=$(realpath -m "$TG_HOME"); t=$(realpath -m "$TG_REPO")
+  [ -n "$p" ] && [ -r "/proc/$p/cmdline" ] || return 1
+  while IFS= read -r -d '' a; do
+    [ $seen = 1 ] && [ "$a" = serve ] && return 0
+    r=$(realpath -m -- "$a" 2>/dev/null); [ "$r" = "$h" ] || [ "$r" = "$t" ] && seen=1
+  done 2>/dev/null < "/proc/$p/cmdline"
+  return 1
+}
+where() {                                  # where <path>: "installed" when it resolves into $AOS_HOME, else where it leads
+  local r h; r=$(realpath -m -- "$1"); h=$(realpath -m "$AOS_HOME")
+  case "$r" in "$h"/*) say "installed ($r)" ;; *) say "NOT installed: $r (remake the butler source after a reinstall)" ;; esac
+}
+expected_tools() { { ls "$AOS_HOME/tool/base"; printf 'line_connect\nshell\n'; } | sort -u; }
+
+do_check() {
+  need_root
+  say "root: $ROOT (running kernel)"
+  local s; s=$(status_of "$ROOT" user)
+  say "user: ${s:-not there} ($U)"
+  if [ "$s" = running ]; then
+    has_kernel && say "user carries kernel: yes" || say "user carries kernel: no"
+    local bs; bs=$(has_kernel && status_of "$U" "$NAME")
+    say "butler: ${bs:-not there} ($B)"
+    if [ "$bs" = running ]; then
+      say "butler source: $(field_of "$U" "$NAME" target)"
+      say "butler cwd: $(q req "$B" cwd)"
+      local miss; miss=$(comm -23 <(expected_tools) <(q req "$B" agent tools ls | awk '{print $1}' | sort -u) | tr '\n' ' ')
+      say "butler tools: $(q req "$B" agent tools ls | wc -l)${miss:+; missing: $miss}"
+      local n src; src=$(field_of "$U" "$NAME" target)
+      for n in line_connect shell; do               # where the source's link leads (what to remake after a reinstall)
+        [ -L "$src/agent/tools/$n" ] && say "  source tool $n: $(where "$src/agent/tools/$n")"
+      done
+      if [ "$(q req "$B" agent system)" = "$("$HERE/butler-src" --print-system --user "$U")" ]; then
+        say "butler system: same as butler-system.md (filled for $U)"
+      else say "butler system: differs from $HERE/butler-system.md (filled for $U)"; fi
+    fi
+    local h; h=$(hook_line); say "hook mail_copy on user: ${h:-not hung}"
+    [ -f "$U/agent/mail_copy/copies.jsonl" ] && say "copies.jsonl: $(wc -l < "$U/agent/mail_copy/copies.jsonl") rows"
+  fi
+  if [ -f "$ENVF" ]; then
+    say "env file: $ENVF (mode $(stat -c %a "$ENVF")); keys: $(env_keys | sort -u | tr '\n' ' ')"
+    local k; for k in AOS_TG_FROM AOS_TG_TO; do
+      local v; v=$(env_get $k); local want=$U; [ $k = AOS_TG_TO ] && want=$B
+      [ -z "$v" ] && say "  $k: missing (tg-up env)" || { [ "$v" = "$want" ] && say "  $k: this tree's" || say "  $k: $v (not $want)"; }
+    done
+    env_keys | grep -qx AOS_TG_TOKEN || say "next: put AOS_TG_TOKEN=<bot token> into $ENVF by hand (mode 0600)"
+    env_keys | grep -qx AOS_TG_CHAT || say "next: press Start in the bot on the phone, then run: $TG --env $ENVF setup"
+  else say "env file: $ENVF not there (tg-up env makes it; the token goes in by hand)"; fi
+  local st p; st=$(env_get AOS_TG_FROM); st=${STATE:-${st:+$st/tg}}
+  if [ -n "$st" ]; then p=$(cat "$st/serve.pid" 2>/dev/null)
+    ours "$p" && say "serve: running (pid $p, log $st/serve.out)" || say "serve: not running"; fi
+  say "tg used by serve: $TG_WHICH"
+}
+
+do_node() {
+  need_root
+  [ -n "$SRC" ] && [ -d "$SRC" ] || bad "--butler-src <folder> is needed (made by butler-src)"
+  SRC=$(realpath "$SRC")
+  case "$CWD" in /*) [ -d "$CWD" ] || bad "--cwd $CWD is not a folder (make it first)"; CWD=$(realpath "$CWD") ;;
+    *) bad "--cwd <absolute folder> is needed (a plain folder outside the tree, e.g. ~/aos/user)" ;; esac
+  case "$CWD/" in "$(realpath "$ROOT")"/*) bad "--cwd $CWD is inside the tree $ROOT; give a folder outside it" ;; esac
+  [ -x "$MC" ] || bad "mail_copy not found: $MC"
+  local s up=1; s=$(status_of "$ROOT" user)          # up: the user answers requests (in a dry run: it did already)
+  local ut; ut=$(field_of "$ROOT" user target)
+  [ -z "$s" ] || same "$ut" "$AOS_HOME/src/human" \
+    || die "user is there but made from $ut, not $AOS_HOME/src/human; tg-up does not replace it (look at it yourself)"
+  case "$s" in
+    running) say "user: running (kept)" ;;
+    sleeping) run "$AOS" req "$ROOT" kernel wake user ;;
+    stopped) run "$AOS" req "$ROOT" kernel start user ;;
+    '') run "$AOS" req "$ROOT" kernel exec --name user "$AOS_HOME/src/human" ;;
+    *) die "user: status $s" ;;
+  esac
+  [ $DRY = 1 ] && [ "$s" != running ] && up=0
+  if [ $up = 1 ] && has_kernel; then say "user carries kernel (kept)"
+  else run "$AOS" req "$U" ext add kernel; [ $DRY = 1 ] && up=0; fi
+  local bs=; [ $up = 1 ] && bs=$(status_of "$U" "$NAME")
+  local want=$CWD
+  if [ -n "$bs" ]; then local t; t=$(field_of "$U" "$NAME" target)
+    same "$t" "$SRC" || die "$NAME is there ($bs) but made from $t, not $SRC; tg-up does not replace it (kernel rm it yourself to start over)"
+  fi
+  case "$bs" in
+    running) say "butler: running (kept)" ;;
+    sleeping) run "$AOS" req "$U" kernel wake "$NAME" ;;
+    stopped) run "$AOS" req "$U" kernel start "$NAME" ;;
+    '') run "$AOS" req "$U" kernel exec --name "$NAME" --cwd "$CWD" "$SRC" ;;
+    *) die "butler: status $bs" ;;
+  esac
+  if [ $DRY = 0 ] || [ "$bs" = running ]; then
+    local now; now=$(q req "$B" cwd)
+    if [ "$now" = "$want" ]; then say "butler cwd: $now"
+    else run "$AOS" req "$B" cwd set "$want"; fi
+  fi
+  local h=; [ $up = 1 ] && h=$(hook_line)
+  if [ -n "$h" ]; then say "hook: $h (kept)"
+    [[ " $h " == *" $B "* ]] || say "warning: that hook copies to another butler, not $B; not changed (hook rm it to change)"
+  else
+    run "$MC" --mark-seen "$U"
+    run "$AOS" req "$U" agent hook new_mail add --name mail_copy -- "$MC" "$B" butler-in
+  fi
+  [ $DRY = 1 ] && say "dry run: nothing was changed"
+  return 0
+}
+
+do_env() {
+  need_root
+  local d; d=$(dirname "$ENVF")
+  [ -d "$d" ] || bad "$d is not a folder"
+  local k v want add=()
+  for k in AOS_TG_FROM AOS_TG_TO; do
+    want=$U; [ $k = AOS_TG_TO ] && want=$B
+    if env_keys | grep -qx "$k"; then v=$(env_get $k)
+      [ "$v" = "$want" ] && say "$k: already this tree's (kept)" || say "warning: $k is $v, not $want; left as it is (change it by hand)"
+    else add+=("$k=$want"); fi
+  done
+  [ ${#add[@]} = 0 ] && { say "env file: nothing to add"; return 0; }
+  if [ $DRY = 1 ]; then for k in "${add[@]}"; do say "would append to $ENVF: $k"; done; return 0; fi
+  ( umask 077
+    [ -s "$ENVF" ] && [ "$(tail -c1 "$ENVF" | od -An -c | tr -d ' ')" != '\n' ] && printf '\n' >> "$ENVF"
+    printf '%s\n' "${add[@]}" >> "$ENVF" ) || die "could not write $ENVF"
+  chmod 600 "$ENVF" || die "could not chmod 600 $ENVF"
+  for k in "${add[@]}"; do say "appended to $ENVF: $k"; done
+}
+
+do_serve() {
+  [ -x "$TG" ] || die "tg not found: neither $TG_HOME nor $TG_REPO"
+  say "tg: $TG_WHICH"
+  [ -r "$ENVF" ] || die "env file $ENVF not readable" 2
+  state_dir; local st=$ST
+  local p; p=$(cat "$st/serve.pid" 2>/dev/null)
+  ours "$p" && { say "serve: already running (pid $p); not started again"; return 0; }
+  if [ $DRY = 1 ]; then say "would run: nohup $TG --env $ENVF --state $st serve >> $st/serve.out (pid in $st/serve.pid)"; return 0; fi
+  ( umask 077; mkdir -p "$st" ) || die "cannot make $st"
+  ( umask 077; cd "$st" && exec setsid nohup "$TG" --env "$ENVF" --state "$st" serve >> "$st/serve.out" 2>&1 < /dev/null ) &
+  p=$!
+  sleep 1
+  if ours "$p"; then [ "$(cat "$st/serve.pid" 2>/dev/null)" = "$p" ] \
+      || ( umask 077; printf '%s\n' "$p" > "$st/serve.pid.tmp" && mv "$st/serve.pid.tmp" "$st/serve.pid" )
+    say "serve: started (pid $p); output in $st/serve.out"
+  else say "error: tg-up: tg serve ended at once; the end of $st/serve.out:"; tail -n 5 "$st/serve.out" | sed 's/^/  /'; exit 1; fi
+}
+
+do_stop() {
+  state_dir; local st=$ST
+  local p; p=$(cat "$st/serve.pid" 2>/dev/null)
+  [ -n "$p" ] || { say "serve: no pid file ($st/serve.pid); nothing stopped"; return 0; }
+  ours "$p" || { say "serve: pid $p is not a running tg serve; nothing killed"; [ $DRY = 1 ] || rm -f "$st/serve.pid"; return 0; }
+  [ $DRY = 1 ] && { say "would run: kill $p (tg serve)"; return 0; }
+  kill "$p"; local i; for i in $(seq 50); do ours "$p" || break; sleep 0.2; done
+  ours "$p" && { say "serve: pid $p did not end in 10 s; sending KILL"; kill -9 "$p"; }
+  rm -f "$st/serve.pid"; say "serve: stopped (pid $p)"
+}
+
+do_undo() {
+  need_root
+  say "# to take the Telegram line off $ROOT, in this order (tg-up runs none of them; removing is the user's call):"
+  say "$HERE/tg-up stop --env $ENVF --state $U/tg        # first: its pid file is in the user's folder"
+  say "$AOS req $U agent hook new_mail rm mail_copy"
+  say "$AOS req $U kernel rm --kill $NAME        # deletes the butler's folder, its mailbox and history"
+  say "$AOS req $U ext rm kernel"
+  say "$AOS req $ROOT kernel rm --kill user        # deletes the user node, its mailbox and $U/tg"
+  say "# then take the AOS_TG_FROM and AOS_TG_TO lines out of $ENVF by hand"
+  say "# the butler's cwd folder (the --cwd given to tg-up node) stays; it is not under the tree"
+}
+
+case "$CMD" in check) do_check ;; node) do_node ;; env) do_env ;; serve) do_serve ;; stop) do_stop ;; undo) do_undo ;; esac

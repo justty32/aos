@@ -1,0 +1,24 @@
+{
+ "name": "shell",
+ "description": "Run a bash command line in the cwd (bash -c, stdin closed, a small clean environment: no tokens or keys). Prints stdout and stderr together, then a last line \"exit: <code>\", or \"timeout after N s\" (then it and all it started were ended). Long output: the first 8 KB and the last 8 KB, with a line saying how many bytes were left out.",
+ "inputSchema": {
+  "type": "object",
+  "properties": {
+   "command": {
+    "type": "string",
+    "minLength": 1,
+    "description": "the bash command line; it may hold newlines"
+   },
+   "timeout": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 290,
+    "description": "seconds before it is ended, default 120, at most 290 (more is refused)"
+   }
+  },
+  "required": [
+   "command"
+  ],
+  "additionalProperties": false
+ }
+}

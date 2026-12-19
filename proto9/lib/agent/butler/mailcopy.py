@@ -1,10 +1,12 @@
 # mailcopy.py: the work of the mail_copy hook: copy each letter that reaches the user to the butler once, and keep the record.
 # The record is <user>/agent/mail_copy/copies.jsonl, one JSON line for every received letter it has handled:
 #   {"at", "orig": <its number in the user's mailbox>, "copy": <the user's number of the copy sent, or null>,
-#    "from": <who sent the original>, "status": <its status>, "why": null | "preexisting" | "butler" | "own" | "rate"}
+#    "from": <who sent the original>, "status": <its status>, "why": null | "preexisting" | "butler" | "own" | "skip" | "rate"}
 # why says a letter was not copied: it was in the mailbox before the hook's first run, the butler (or the user) wrote it,
-# or its sender had more than the limit copied within the last hour. A copy the butler's mailbox did not take is not
-# recorded, so the next run tries it again. The note the butler writes back answers the copy (its "re" is the copy's
+# its sender is in the skip list (<user>/agent/mail_copy/skip.json, {"from": [roots]}: written by the Telegram bridge
+# tool/tg while the user is on a line with that agent), or its sender had more than the limit copied within the last
+# hour. A skipped letter is handled for good: it is not copied later, when the list changes. A copy the butler's
+# mailbox did not take is not recorded, so the next run tries it again. The note the butler writes back answers the copy (its "re" is the copy's
 # number), which is how a reader of this record finds the original of a note. No model is asked; the original letters
 # are only looked at (`mail ls -j`), never read, changed or removed.
 import calendar
@@ -16,6 +18,7 @@ import butlerio as B
 
 STATE = os.path.join('agent', 'mail_copy')
 RECORD = 'copies.jsonl'
+SKIP = 'skip.json'
 PER_HOUR = 10          # copies of one sender within an hour before the brake holds the next ones back
 STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')
 ORIG_KEYS = ('id', 'from', 'at', 'topic', 'status', 're')
@@ -30,6 +33,20 @@ def seconds(ts):
         return calendar.timegm(time.strptime(ts, '%Y-%m-%dT%H:%M:%SZ'))
     except (TypeError, ValueError):
         return 0
+
+
+def skip_list(user):
+    """The normalized roots in <user>/agent/mail_copy/skip.json ({"from": [...]}); a file not there, not readable or not of
+    that shape is an empty list (nothing skipped)."""
+    try:
+        with open(os.path.join(user, STATE, SKIP), encoding='utf-8') as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return set()
+    roots = d.get('from') if isinstance(d, dict) else None
+    if not isinstance(roots, list):
+        return set()
+    return {os.path.normpath(r) for r in roots if isinstance(r, str) and r.startswith('/')}
 
 
 def recent(rows, sender, at):
@@ -60,13 +77,15 @@ def send_copy(user, butler, n, l, topic):
     return int(last), None
 
 
-def why_not(l, user, butler, rows, limit, at):
-    """Why this letter is not copied, or None when it is to be copied."""
+def why_not(l, user, butler, rows, limit, at, skip=()):
+    """Why this letter is not copied, or None when it is to be copied. skip: the roots of skip_list."""
     sender = l.get('from')
     if sender == butler:
         return 'butler'
     if sender == user:
         return 'own'
+    if isinstance(sender, str) and sender.startswith('/') and os.path.normpath(sender) in skip:
+        return 'skip'
     if recent(rows, sender, at) >= limit:
         return 'rate'
     return None
@@ -109,11 +128,12 @@ def run(event, butler, topic, limit=PER_HOUR):
             return [why]
         done = {r.get('orig') for r in rows}
         fresh = {l.get('n') for l in event.get('letters') or [] if isinstance(l, dict)}
+        skips = skip_list(user)
         for n in sorted(box):
             if n in done:
                 continue
             l = box[n]
-            skip = 'preexisting' if first and n not in fresh else why_not(l, user, butler, rows, limit, time.time())
+            skip = 'preexisting' if first and n not in fresh else why_not(l, user, butler, rows, limit, time.time(), skips)
             copy = None
             if skip is None:
                 copy, bad = send_copy(user, butler, n, l, topic)
