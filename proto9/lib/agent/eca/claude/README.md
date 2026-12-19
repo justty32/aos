@@ -22,5 +22,6 @@ eca 的 claude 擴充（只對 Claude Code）與量帳號已用額度的 `eca-us
 - `meta.json`：claude 這一級的清單（第一次起來從 `S/eca/claude/meta.json` 抄）；`"ext-deleted"` 有 `compact` 就是拿掉了，沒寫就是帶著。
 - `settings-llm.json`：畫面外那一輪的 settings。
 - `said.json`：`{"session"}`，那段對話有過一輪、CLI 存了它（Stop、StopFailure 時 hook 寫）。
+- `system.json`：`{"session", "sha"}`，那段對話在 CLI 上記下的 system（sha256 前 16 字）；跟這次的不同就帶 `--system-prompt-snapshot off`，每次都帶。`"sha"` 是 `unknown`：不知道記下哪份（對話在開始記之前就有了，或人在畫面上換過去的），也算不同；沒有 `"sha"`：PostCompact 剛壓縮過，下一次起 CLI 交的那份就記下。
 - `compacted.json`：`X agent compact` 在等的時候，PostCompact 給的 `{"trigger", "summary"}`。
 - `plugin/`：`S/eca/claude/skills/` 做成的 plugin；有 memory 項目時，記憶在 `memory/`。

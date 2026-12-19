@@ -4,7 +4,7 @@ This file is the "compacting" branch of the claude extension: the CLI's own comp
 
 ← [claude](readme.md)
 
-history, system, and the llm time limit: see aos-spec/agent. `X agent compact`, "compact pauses first", "Which part is replaced", "Replacing with the summary", "compact resumes", "compact fails", "The two compact events", and "No automatic compacting": see aos-spec/agent/compact. The CLI adapter, the screen, "Same conversation", "Three things left alone", "No compacting with a new conversation every round", and the usage record: see aos-spec/agent/eca. "Slash messages are not put in": see aos-spec/agent/eca/eca-a2a. Starting the CLI, "Say so when it cannot be done", and items at the claude level: see main. `eca_compacted`: see the branch [hook.md](hook.md). Below, X is the endpoint of an eca carrying claude (see "Claude Code ecas carry claude by default" in main).
+history, system, and the llm time limit: see aos-spec/agent. `X agent compact`, "compact pauses first", "Which part is replaced", "Replacing with the summary", "compact resumes", "compact fails", "The two compact events", and "No automatic compacting": see aos-spec/agent/compact. The CLI adapter, the screen, "Same conversation", "Three things left alone", "No compacting with a new conversation every round", "No compacting without AOS_AGENT_SELF", and the usage record: see aos-spec/agent/eca. "Slash messages are not put in": see aos-spec/agent/eca/eca-a2a. Starting the CLI, "Say so when it cannot be done", and items at the claude level: see main. `eca_compacted`: see the branch [hook.md](hook.md). Below, X is the endpoint of an eca carrying claude (see "Claude Code ecas carry claude by default" in main).
 
 ## The CLI compacts by itself
 
@@ -41,6 +41,10 @@ With `compact`, `X agent compact [instructions]` instead asks the CLI to compact
 ## No compacting for them while the screen is open
 
 With `compact` and the screen open, `X agent compact` returns exit code 1. stdout says in English to request compacting in the screen, or close the screen and call again. Nothing has started, so this is not "compact fails": do not pause the agent or emit `compact_failed`. A command cannot be put into the screen (see "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a).
+
+## Without AOS_AGENT_SELF
+
+With or without `compact`, when the call for the summary would go out without `AOS_AGENT_SELF`, follow "No compacting without AOS_AGENT_SELF" in aos-spec/agent/eca: the CLI is not started, and this is "compact fails". It holds also when the start of `X agent compact` worked out that the CLI compacts and a hook took llm-self off before the call.
 
 ## When there is no conversation to compact
 

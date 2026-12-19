@@ -4,7 +4,7 @@
 
 ← [claude](readme.md)
 
-history、system、llm 的上限見 aos規範/agent；`X agent compact`、「compact 先停」「換掉哪一段」「換成摘要」「compact 接著做」「compact 失敗」「compact 的兩個事件」「不做自動壓」見 aos規範/agent/compact。CLI 轉接、畫面、「同一個對話」「不管的三樣」「每一輪一段新對話的不壓」、用量的紀錄見 aos規範/agent/eca；「斜線開頭的句子不投」見 aos規範/agent/eca/eca-a2a。起 CLI、「做不到時要說」、claude 這一級的項目見主線；`eca_compacted` 見支線 [hook.md](hook.md)。下面的 X 是一隻帶著 claude 的 eca 的根基（見主線「跑 Claude Code 的 eca 預設帶 claude」）。
+history、system、llm 的上限見 aos規範/agent；`X agent compact`、「compact 先停」「換掉哪一段」「換成摘要」「compact 接著做」「compact 失敗」「compact 的兩個事件」「不做自動壓」見 aos規範/agent/compact。CLI 轉接、畫面、「同一個對話」「不管的三樣」「每一輪一段新對話的不壓」「沒有 AOS_AGENT_SELF 的不壓」、用量的紀錄見 aos規範/agent/eca；「斜線開頭的句子不投」見 aos規範/agent/eca/eca-a2a。起 CLI、「做不到時要說」、claude 這一級的項目見主線；`eca_compacted` 見支線 [hook.md](hook.md)。下面的 X 是一隻帶著 claude 的 eca 的根基（見主線「跑 Claude Code 的 eca 預設帶 claude」）。
 
 ## CLI 自己會壓
 
@@ -41,6 +41,10 @@ CLI 那邊的對話不會因此變短：寫摘要那一次也進了那段對話�
 ## 畫面開著時不替他壓
 
 帶了 `compact`、畫面開著：`X agent compact` 返回碼 1，stdout 用英文說請在畫面上自己叫它壓，或關掉畫面再叫。什麼都還沒開始做，所以不算「compact 失敗」：不停住 agent，不發 `compact_failed`。指令投不進畫面（見 aos規範/agent/eca/eca-a2a 的「斜線開頭的句子不投」）。
+
+## 沒有 AOS_AGENT_SELF 時
+
+不管帶不帶 `compact`，寫摘要那一通會在沒有 `AOS_AGENT_SELF` 的情況下送出時，照 aos規範/agent/eca 的「沒有 AOS_AGENT_SELF 的不壓」：不起 CLI，算「compact 失敗」。`X agent compact` 開頭已經定了由 CLI 壓、之後到那一通之前有 hook 拿掉 llm-self 的，也是這樣。
 
 ## 沒有對話可壓時
 

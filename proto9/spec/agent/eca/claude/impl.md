@@ -10,7 +10,7 @@ Nothing here is required by the spec. This file describes how the standard adapt
 
 - An eca on Claude Code: its llm line, with its `$AOS_…` words replaced (as set when they cannot be replaced now), is `eca-llm claude`.
 - Taken off: `"claude"` is in `"ext-deleted"` of `X/eca/meta.json`.
-- The agent works this out when it calls eca-llm and tells it with flags of eca-llm's own that the agent puts after the CLI's name: `--claude-carried` (it carries claude) and `--cli-compact` (this call runs `/compact`; only from `X agent compact`). eca-llm reads no list to decide; without the flags it is a plain eca. Only the agent gives them: ones written into the llm line by hand are dropped, and eca-llm run without `AOS_AGENT_SELF` ignores them. They are not in eca-llm's usage line, like `--a2a-unlisted`.
+- The agent works this out when it calls eca-llm and tells it with flags of eca-llm's own that the agent puts after the CLI's name: `--claude-carried` (it carries claude) and `--cli-compact` (this call runs `/compact`; only from `X agent compact`). eca-llm reads no list to decide; without the flags it is a plain eca. Only the agent gives them: ones written into the llm line by hand are dropped. eca-llm run without `AOS_AGENT_SELF` ignores `--claude-carried`; given `--cli-compact` then, it returns exit code 1 and starts no CLI. They are not in eca-llm's usage line, like `--a2a-unlisted`.
 
 ## The user's own settings are left alone
 
@@ -21,7 +21,8 @@ Nothing here is required by the spec. This file describes how the standard adapt
 ## system is appended
 
 - Use `--append-system-prompt`.
-- Claude Code records and reuses the conversation's first system prompt. If system differs from the last text passed, tell the CLI to reread it for this start (`--system-prompt-snapshot off`).
+- Claude Code records the system prompt at the conversation's first request and sends that record on every later request and resume, whatever text a later start passes, until the conversation is compacted. A start with `--system-prompt-snapshot off` renders it fresh and records nothing.
+- So the adapter keeps what the conversation recorded. While system differs from it, every start passes `--system-prompt-snapshot off`. When the adapter does not know what was recorded (the conversation began before it kept that, or a person switched to it in the screen), that counts as different. After a compaction, the next start's system is taken as the recorded one.
 
 ## Auto memory is off by default
 

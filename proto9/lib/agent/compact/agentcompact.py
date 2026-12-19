@@ -3,6 +3,8 @@
 # (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0, nothing to compact (before all else). An eca
 # carrying claude (agentclaude.claude_on) on Claude Code whose compact item is not taken off: the CLI compacts its own (no
 # -k). Which way is fixed once, at the call's entry, from the llm line as run then: eca-llm is told by --cli-compact.
+# Either way, an eca-llm whose call would go without AOS_AGENT_SELF (looked at as the call goes out) is not called:
+# compact fails, the history stays (agenttools.llm_selfless).
 # --who (not in help; compact_auto asks it): prints who would compact now (cli, agent, none), does nothing.
 import copy, json, os, threading, time
 
@@ -132,14 +134,18 @@ class CompactMixin:
         blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True})
         if blocked is not None:
             return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'
+        env = self.llm_env()      # as the call goes out, after before_llm (a hook may have taken llm-self off)
+        why = self.llm_selfless(llm, env, compact=True)      # eca-llm with no AOS_AGENT_SELF: no conversation to summarize
+        if why:
+            self.fire('llm_failed', {'exit': None, 'reason': why, 'compact': True})
+            return 1, why
         ns = {}
         limit = self.llm_limit()      # the llm time limit (aos-spec/agent/timeout): the same limit as a round's call
         self.llm_begin('compact')     # "No open while running outside the screen" in aos-spec/agent/eca: eca-llm runs the CLI for the summary too; no screen opened meanwhile
         t0 = time.time()
         try:
             rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
-                                     cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns,
-                                     env=self.llm_env())
+                                     cancel=ev, procs=self.children, cwd=self.cwd, nostart=ns, env=env)
         finally:
             self.llm_end()
             if cli:      # killed (time limit, stop) or failed: eca-llm may not have cleared its marks

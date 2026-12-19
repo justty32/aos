@@ -10,7 +10,7 @@
 
 - 跑 Claude Code 的 eca：llm 那一行把 `$AOS_…` 字換掉以後（這時換不掉就照寫的那一行）是 `eca-llm claude`。
 - 拿掉了：`X/eca/meta.json` 的 `"ext-deleted"` 有 `"claude"`。
-- 這件事由 agent 在叫 eca-llm 時算好，用 eca-llm 自己的旗標放在 CLI 名字後面告訴它：`--claude-carried`（帶著 claude）、`--cli-compact`（這一通跑 `/compact`；只有 `X agent compact` 會給）。eca-llm 不讀清單來判斷，沒給旗標就是一般的 eca。只有 agent 給：llm 那一行手寫的會拿掉，沒有 `AOS_AGENT_SELF` 跑的 eca-llm 也不理它們。這兩個跟 `--a2a-unlisted` 一樣不寫在 eca-llm 的用法那一行。
+- 這件事由 agent 在叫 eca-llm 時算好，用 eca-llm 自己的旗標放在 CLI 名字後面告訴它：`--claude-carried`（帶著 claude）、`--cli-compact`（這一通跑 `/compact`；只有 `X agent compact` 會給）。eca-llm 不讀清單來判斷，沒給旗標就是一般的 eca。只有 agent 給：llm 那一行手寫的會拿掉。沒有 `AOS_AGENT_SELF` 跑的 eca-llm 不理 `--claude-carried`；這時給了 `--cli-compact`，返回碼 1，不起 CLI。這兩個跟 `--a2a-unlisted` 一樣不寫在 eca-llm 的用法那一行。
 
 ## 不動使用者自己的設定
 
@@ -21,7 +21,8 @@
 ## system 接在後面
 
 - 做法：`--append-system-prompt`。
-- Claude Code 會把第一次的系統提示記在對話上、之後重用。轉接發現 system 跟上一次交的不一樣時，那一次起 CLI 叫它重讀（`--system-prompt-snapshot off`）。
+- Claude Code 在對話第一次問模型時把系統提示記在對話上，之後每次問、每次續接都送記下的那份，後來起 CLI 給了別的字也一樣，直到對話被壓縮。帶 `--system-prompt-snapshot off` 起的那一次重新算，什麼都不記。
+- 所以轉接自己記著對話記下的是哪一份。system 跟它不一樣時，每一次起 CLI 都帶 `--system-prompt-snapshot off`。轉接不知道記下的是哪一份時（對話在轉接開始記之前就有了，或人在畫面上換過去的），算不一樣。對話壓縮過，下一次起 CLI 交的那份就當成記下的。
 
 ## 預設關掉自動記憶
 

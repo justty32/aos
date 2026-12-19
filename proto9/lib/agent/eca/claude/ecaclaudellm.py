@@ -1,6 +1,7 @@
 # ecaclaudellm.py: the claude extension on eca-llm's side (a round off screen) and the marks its hook keeps in X/eca/claude/.
 # A start off screen: the settings file X/eca/claude/settings-llm.json (ecaclaude.merge), --allow-account-switch on a
-# resume, --system-prompt-snapshot off once system differs from what the conversation recorded ("system is appended" in claude/impl.md),
+# resume, --system-prompt-snapshot off at every start while system differs from what the conversation recorded or that
+# is not known ("system is appended" in claude/impl.md),
 # CLAUDE_CODE_DISABLE_CRON=1 (keep.md "Timing still uses aos timer"). A conversation that cannot be continued (session.md):
 # a new one, a log line, a recap of the last history entries, eca_session with "lost" (told by the hook, LOST); one never
 # saved keeps its id, no recap. The compact item (compact.md; carried unless taken off, decided by the agent and told to
@@ -16,7 +17,8 @@ SETTINGS = 'settings-llm.json'
 SAID = 'said.json'         # {"session"}: that conversation had a turn, so the CLI saved it (session.md details)
 LOST = 'lost.json'         # {"session", "lost"}: the next SessionStart of "session" is told with "lost"
 RECAP = 'recap.json'       # {"lost", "why"}: a recap is owed at the next round off screen (lost when the screen opened)
-SYSTEM = 'system.json'     # {"session", "sha"}: the system the CLI recorded on that conversation
+SYSTEM = 'system.json'     # {"session", "sha"}: the system the CLI recorded on that conversation (no "sha": compacted)
+UNKNOWN = 'unknown'        # the "sha" of a conversation whose recorded system is not known (never equals a real one)
 WAIT = 'compact-wait'      # X agent compact with the compact item is running: PostCompact keeps its summary
 COMPACTED = 'compacted.json'      # {"trigger", "summary"}: what PostCompact said while WAIT was there
 NOT_FOUND = 'No conversation found'
@@ -42,11 +44,17 @@ def sha(text):
 
 def snapshot(root, sid, system, new):
     """claude/impl.md "system is appended": the CLI reuses the system it recorded on the conversation's first request (until it is
-    compacted); when this start's differs, it is told to render it again (--system-prompt-snapshot off)."""
+    compacted; a start with --system-prompt-snapshot off records nothing); when this start's differs, it is told to render
+    it again (that flag), at every start while it differs. new: a new conversation (or one compacted, ecaclaudehook
+    leaves the record without "sha"): this start's system is recorded. An existing one with no record of it (begun before
+    the record was kept, or switched to in the screen): not known, recorded as UNKNOWN, so the flag goes at every start."""
     rec = mark(root, SYSTEM)
-    if new or rec.get('session') != sid or not rec.get('sha'):
+    if new or (rec.get('session') == sid and not rec.get('sha')):
         C.write_json(C.path(root, SYSTEM), {'session': sid, 'sha': sha(system)})
         return []
+    if rec.get('session') != sid:
+        rec = {'session': sid, 'sha': UNKNOWN}
+        C.write_json(C.path(root, SYSTEM), rec)
     return [] if rec['sha'] == sha(system) else ['--system-prompt-snapshot', 'off']
 
 
@@ -99,6 +107,7 @@ def lost(root, sid, req, text, plain, system):
     id as a new conversation, no recap (session.md details), the prompt `text` as it was. Else a new one, one recap before
     the round's own words `plain` (session.md "A new conversation when it cannot be continued")."""
     if mark(root, SAID).get('session') != sid:
+        snapshot(root, sid, system, True)      # started again as a new conversation: given this system
         return sid, text
     new = E.new_id()
     log(root, f'the conversation {sid} could not be continued ({GONE}); a new one, {new}, replaced it')
@@ -138,6 +147,7 @@ def screen_session(root, sid, system):
     recorded it: --system-prompt-snapshot off ("system is appended" in claude/impl.md)."""
     if sid and not E.claude_saved(sid):
         if mark(root, SAID).get('session') != sid:
+            snapshot(root, sid, system, True)      # the screen starts it as a new conversation (ecaargv.screen_argv)
             return sid, []
         new = E.new_id()
         C.warn(root, 'eca open', f'the conversation {sid} could not be continued ({GONE}); a new one, {new}, replaced it')

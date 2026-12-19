@@ -3,7 +3,8 @@
 # MCP flag) and a system text (the session's _meta systemPrompt append); the conversation goes on by session/resume <id>.
 # The system text goes with session/new and with every session/resume (agy 1.6.0: an append on resume replaces the
 # session's text and it stays), so `agent system set` takes effect at the next round; an empty system on resume sends
-# no _meta (whether an empty append clears agy's text is unverified). A Windows agy under WSL gets the cwd as a Windows
+# no _meta: an empty append does not clear agy's text either (agy 1.6.1, 12-19: the text given before stays), so after
+# an empty `agent system set` agy keeps the last text it was given. A Windows agy under WSL gets the cwd as a Windows
 # path (wslpath -w); given the Linux path it reads C:\home\... and says nothing.
 import json
 import os
@@ -48,7 +49,7 @@ def agy_cwd(cwd, exe):
         r = subprocess.run(['wslpath', '-w', cwd], capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.SubprocessError, ValueError):     # ValueError: output that is not UTF-8
         return cwd
-    w = r.stdout.strip()
+    w = r.stdout[:-1] if r.stdout.endswith('\n') else r.stdout      # only its own newline: a blank may be the cwd's
     return w if r.returncode == 0 and w and '\n' not in w else cwd
 
 

@@ -4,7 +4,7 @@
 
 ← [eca](readme.md)
 
-CLI、畫面、不在畫面的一輪、「不管的三樣」見主線。log 見 aos規範/proc。「使用者自己的 settings 不動」見 aos規範/agent/eca/claude 主線。下面的 X 是一隻 eca 的根基。
+CLI、畫面、不在畫面的一輪、「不管的三樣」「轉接靠 AOS_AGENT_SELF」見主線。llm-self 見 aos規範/agent/llm-self。log 見 aos規範/proc。「使用者自己的 settings 不動」見 aos規範/agent/eca/claude 主線。下面的 X 是一隻 eca 的根基。
 
 CLI 自己的工具不經過 agent（「不管的三樣」）。護欄是 eca 自己掛在 CLI 上的 hook：Bash 步驟跑之前看一眼，擋下面三種失手。它是 eca 的，不是哪個擴充的：帶不帶 claude、帶不帶 eca-a2a 的 eca 都有。
 
@@ -56,7 +56,12 @@ CLI 自己的工具不經過 agent（「不管的三樣」）。護欄是 eca �
 
 ## 護欄掛不上時
 
-護欄是經那次起動 aos 交給 CLI 的 settings 檔掛上的。CLI 的旗標自己帶 `--settings` 時，我們的什麼都不交（「使用者自己的 settings 不動」），護欄就掛不上。這時看 mode：
+護欄是經那次起動 aos 交給 CLI 的 settings 檔掛上的，掛給 CLI 轉接替它做事的那隻 agent。下面這些時候掛不上：
+
+- CLI 的旗標自己帶 `--settings`：我們的什麼都不交（「使用者自己的 settings 不動」）。
+- 一輪的 llm 呼叫會在沒有 `AOS_AGENT_SELF` 的情況下送出（agent 沒帶 llm-self）：轉接不知道是哪隻 agent（主線「轉接靠 AOS_AGENT_SELF」）。這由 agent 在那一通送出時看。compact 寫摘要那一通這時本來就不叫（[restart.md](restart.md) 的「沒有 AOS_AGENT_SELF 的不壓」）。
+
+這時看 mode：
 
 - `block`：不起 CLI。不在畫面的一輪算一次失敗的 llm 呼叫；`open` 退非 0，什麼都沒開。stdout 用英文說為什麼。該擋的護欄不能悄悄拿掉。
 - `log`：不帶護欄起 CLI；每一次這樣的起動在 X/log 記一行 warning。

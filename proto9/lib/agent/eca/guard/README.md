@@ -6,11 +6,11 @@ eca 畫面的護欄：Claude Code 的 PreToolUse hook，在 Bash 指令跑之前
 
 ## 入口
 
-- `eca-guard-hook`：`eca-guard-hook X [--mode off|log|block]`，hook 的 JSON 在 stdin。`matcher "Bash"`，指令是 `test -e X/eca/guard/mode && exec eca-guard-hook X || :`：沒有 mode 檔時連 Python 都不起。畫面：`ecaa2a.guard_hooks` 掛進畫面的兩種 settings 檔，接在 steps 那組後面。不在畫面的一輪（eca-llm 起 `claude -p`）：那次起動時 mode 是 log 或 block 才掛，帶 claude 掛進 `X/eca/claude/settings-llm.json`，不帶 claude 給一個只有護欄的暫時 settings 檔。llm 那一行自己帶 `--settings` 時掛不上：mode block 不起 CLI、log 在 X/log 記一行 warning（畫面也一樣）。不是人打的。
+- `eca-guard-hook`：`eca-guard-hook X [--mode off|log|block]`，hook 的 JSON 在 stdin。`matcher "Bash"`，指令是 `test -e X/eca/guard/mode && exec eca-guard-hook X || :`：沒有 mode 檔時連 Python 都不起。畫面：`ecaa2a.guard_hooks` 掛進畫面的兩種 settings 檔，接在 steps 那組後面。不在畫面的一輪（eca-llm 起 `claude -p`）：那次起動時 mode 是 log 或 block 才掛，帶 claude 掛進 `X/eca/claude/settings-llm.json`，不帶 claude 給一個只有護欄的暫時 settings 檔。llm 那一行自己帶 `--settings` 時掛不上：mode block 不起 CLI、log 在 X/log 記一行 warning（畫面也一樣）；agent 沒帶 llm-self、一輪要在沒有 `AOS_AGENT_SELF` 的情況下叫 eca-llm claude 時也掛不上，由 agent 自己照 mode 擋或記（`selfless`）。不是人打的。
 
 ## 模組
 
-- `ecaguardstart.py`：護欄怎麼掛到 Claude Code 的一次起動：hook 那一組、起動時讀到的 mode、掛不上時怎麼辦（`offscreen` 給 eca-llm，`unattached` 給畫面）。
+- `ecaguardstart.py`：護欄怎麼掛到 Claude Code 的一次起動：hook 那一組、起動時讀到的 mode、掛不上時怎麼辦（`offscreen` 給 eca-llm，`unattached` 給畫面，`selfless` 給 agent：llm 呼叫沒帶 `AOS_AGENT_SELF` 時）。
 - `ecaguard.py`：判一條 Bash 指令（讀指令用 `steps/` 的 `ecastepsrun.bash`），三條規矩各說 allow、deny、unsure 或 note，附理由。
 - `ecaguardscan.py`：`ecaguard.py` 的小幫手：先換掉 `$HOME`、`env -C` 的夾、git 的 `--work-tree`／`--git-dir`、括號與 `$( )` 的巢狀、規矩一三的字表。什麼都不跑。
 

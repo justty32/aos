@@ -37,9 +37,10 @@ Spec: `iface/agent/eca/guard.md#/When the guard cannot be attached`
 
 ## compact
 
-Carrying claude, `agent compact` asks the CLI to compact (claude's `compact` item, on unless taken off), and fails while the screen is open. Taken off, or without claude, compact works as for any agent.
+Carrying claude, `agent compact` asks the CLI to compact (claude's `compact` item, on unless taken off), and fails while the screen is open. Taken off, or without claude, compact works as for any agent. Either way it fails when the agent does not carry llm-self: the CLI would not have the history.
 Spec: `iface/agent/eca/claude/compact.md#/compact is on by default`
 Spec: `iface/agent/eca/claude/compact.md#/The compact item`
+Spec: `iface/agent/eca/restart.md#/No compacting without AOS_AGENT_SELF`
 
 ## files
 

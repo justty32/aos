@@ -22,7 +22,7 @@ If the CLI cannot find or refuses to continue the conversation, the adapter star
 
 The agent keeps history in the instance to provide context when a conversation cannot be continued.
 
-If the recorded conversation is gone when opening the screen, open a new conversation with a new id. Record the id, write the log line, and emit the event. Prepend the recap once, to the next round off screen.
+If the recorded conversation is gone when opening the screen, open a new conversation with a new id. Record the id, write the log line, and emit the event. Prepend the recap once, to the next round off screen. Only an open that goes ahead does this: when open refuses (for example "When the guard cannot be attached" in aos-spec/agent/eca/guard), the recorded conversation and its marks stay as they were.
 
 ## A person switches the conversation in the screen
 

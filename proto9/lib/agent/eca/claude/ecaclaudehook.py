@@ -49,7 +49,7 @@ def main(argv):
         if os.path.exists(C.path(root, CL.WAIT)):
             s = p.get('compact_summary')
             C.write_json(C.path(root, CL.COMPACTED), {'trigger': p.get('trigger'), 'summary': s if isinstance(s, str) else ''})
-        C.drop(C.path(root, CL.SYSTEM))
+        C.write_json(C.path(root, CL.SYSTEM), {'session': sid})      # no "sha": the next start records system anew
         name = 'eca_compacted'
     else:
         return

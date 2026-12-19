@@ -1,10 +1,10 @@
-This file is the "a new conversation every round" branch of the eca spec: while the screen is closed, each round starts a new conversation instead of continuing the last one.
+This file is the "a new conversation every round" branch of the eca spec: while the screen is closed, each round starts a new conversation instead of continuing the last one; and no compacting without `AOS_AGENT_SELF`.
 
 # eca: a new conversation every round
 
 ← [eca](readme.md)
 
-history and `X agent llm`: see aos-spec/agent. `X agent compact`, "Which part is replaced", and "compact resumes": see aos-spec/agent/compact. The CLI adapter, "Same conversation", and "Blocked while the screen is open": see main.
+history, `X agent llm`, and `before_llm`: see aos-spec/agent. llm-self: see aos-spec/agent/llm-self. `X agent compact`, "Which part is replaced", "compact resumes", and "compact fails": see aos-spec/agent/compact. The CLI adapter, "Same conversation", "Blocked while the screen is open", and "The adapter uses AOS_AGENT_SELF": see main.
 
 ## A new conversation every round
 
@@ -18,3 +18,9 @@ The CLI adapter can be set to "a new conversation every round": while the screen
 ### No compacting with a new conversation every round
 
 An eca set to a new conversation every round does not compact: `X agent compact` calls no model and leaves history unchanged. Return exit code 0, with one line on stdout starting with `nothing to compact` and saying this agent starts a new conversation every round. This is the "not done" case in "Which part is replaced" in aos-spec/agent/compact: fire no events, and continue per "compact resumes".
+
+### No compacting without AOS_AGENT_SELF
+
+Without `AOS_AGENT_SELF` the CLI adapter does not know the agent ("The adapter uses AOS_AGENT_SELF" in main), so it has no conversation of the agent: each call is a new conversation of its own. The CLI would answer the summary request without the entries it replaces.
+
+So when the call for the summary of `X agent compact` would go out without `AOS_AGENT_SELF` (the agent does not carry llm-self), the agent does not call the llm. This is "compact fails": history unchanged, exit code 1, stdout says why in English, `compact_failed` fires. It is looked at when the call goes out, after `before_llm`, so a hook that takes llm-self off meanwhile counts. "No compacting with a new conversation every round" is looked at first.

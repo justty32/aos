@@ -13,4 +13,4 @@
 
 ## 模組
 
-- `agentcompact.py`：`agent compact [-k K] [說明]`（agent.Agent 的 mixin）：暫停、請自己的 llm 寫摘要、`history summarize`、繼續；`--fresh` 的 eca 或直接接上游的 llm 帶 `--fresh` 時沒東西可 compact、回 0；帶 claude 的 compact 那項的 eca 交給 CLI 自己 compact（開頭就定，給 eca-llm `--cli-compact`）；先看 `--fresh`，再看 `-k`、畫面。
+- `agentcompact.py`：`agent compact [-k K] [說明]`（agent.Agent 的 mixin）：暫停、請自己的 llm 寫摘要、`history summarize`、繼續；`--fresh` 的 eca 或直接接上游的 llm 帶 `--fresh` 時沒東西可 compact、回 0；帶 claude 的 compact 那項的 eca 交給 CLI 自己 compact（開頭就定，給 eca-llm `--cli-compact`）；先看 `--fresh`，再看 `-k`、畫面；llm 是 eca-llm、寫摘要那一通送出時沒有 `AOS_AGENT_SELF`（沒帶 llm-self）就不叫，compact 失敗（`agenttools.llm_selfless`）。

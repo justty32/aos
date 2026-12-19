@@ -124,6 +124,8 @@ class RoundMixin:
             if blocked is not None:
                 return self.finish(r, 1, f'llm blocked: the before_llm hook "{blocked[0]}" blocked it: {blocked[1]}', stall=True)
             llm, why = self.llm_run_argv()     # eca-llm gets its own flags: --a2a-unlisted, --claude-carried (agentext)
+            env = self.llm_env()
+            why = why or self.llm_selfless(llm, env)      # eca-llm without AOS_AGENT_SELF: the eca guard's mode (agenttools)
             if why:      # "llm_failed" in aos-spec/agent/hook: never called out (no llm set, or it cannot be called): "exit" is null
                 self.fire('llm_failed', {'exit': None, 'reason': why})
                 return self.finish(r, 1, f'llm failed: {why}', stall=True)
@@ -145,7 +147,7 @@ class RoundMixin:
             try:
                 rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
                                          cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns,
-                                         env=self.llm_env())
+                                         env=env)
             finally:
                 self.llm_end()
             sec = round(time.time() - t0, 3)

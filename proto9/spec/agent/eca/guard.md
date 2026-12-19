@@ -4,7 +4,7 @@ This file is the "guard" branch of the eca spec: the hook that stops three slips
 
 ← [eca](readme.md)
 
-The CLI, the screen, a round off screen, and "Three things left alone": see main. log: see aos-spec/proc. "The user's own settings are left alone": see aos-spec/agent/eca/claude main. Below, X is the endpoint of an eca.
+The CLI, the screen, a round off screen, "Three things left alone", and "The adapter uses AOS_AGENT_SELF": see main. llm-self: see aos-spec/agent/llm-self. log: see aos-spec/proc. "The user's own settings are left alone": see aos-spec/agent/eca/claude main. Below, X is the endpoint of an eca.
 
 The CLI's own tools do not go through the agent ("Three things left alone"). The guard is eca's own hook on the CLI: it looks at a Bash step before it runs and stops the three slips below. It belongs to eca, not to an extension: an eca with or without claude, with or without eca-a2a, has it.
 
@@ -56,7 +56,12 @@ Input it cannot read, an error, or running too long: the step passes, with a lin
 
 ## When the guard cannot be attached
 
-The guard goes in through the settings file aos hands the CLI at that start. When the CLI's flags carry their own `--settings`, nothing of ours is handed over ("The user's own settings are left alone"), so the guard cannot be attached. Then, by the mode:
+The guard goes in through the settings file aos hands the CLI at that start, for the agent the CLI adapter works for. It cannot be attached when:
+
+- The CLI's flags carry their own `--settings`: nothing of ours is handed over ("The user's own settings are left alone").
+- A round's llm call would go out without `AOS_AGENT_SELF` (the agent does not carry llm-self): the adapter does not know the agent ("The adapter uses AOS_AGENT_SELF" in main). The agent looks at this as the call goes out. compact's call for the summary is refused then anyway ("No compacting without AOS_AGENT_SELF" in [restart.md](restart.md)).
+
+Then, by the mode:
 
 - `block`: the CLI is not started. A round off screen is a failed llm call; `open` returns non-zero, nothing opened. stdout says why in English. A guard that should block must not be dropped silently.
 - `log`: the CLI starts without the guard; one warning line in X/log at each such start.

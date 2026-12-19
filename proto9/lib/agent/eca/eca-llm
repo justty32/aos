@@ -19,8 +19,9 @@
 # X/eca/usage.jsonl (ecallmusage.py; nothing kept by the eca-a2a path, which has no usage). On Claude Code with
 # --claude-carried and a root (aos-spec/agent/eca/claude, ecaclaude.py, ecaclaudellm.py): each run gets its settings
 # file, a lost conversation is replaced with a recap; with --cli-compact, compact's call (no "round") is the CLI's own
-# /compact. Neither is looked up here: without the flags it is plain eca. On Claude Code with a root, the eca guard's
-# hook goes into this start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen). Exit 0
+# /compact (--cli-compact with no root: exit 1, no CLI started). Neither is looked up here: without the flags it is
+# plain eca. On Claude Code with a root, the eca guard's hook goes into this start's settings when X/eca/guard/mode
+# says log or block (ecaguardstart.offscreen; with no root the agent decides, ecaguardstart.selfless). Exit 0
 # answered; 1 the CLI failed (the reason in English on stdout); 2 a bad call.
 import json
 import os
@@ -100,6 +101,9 @@ def main(argv):
         return fail(2, bad)
     root = os.environ.get(E.SELF_ENV, '')
     root = root if root.startswith('/') and os.path.isdir(root) else ''
+    if opts['compact'] and not root:      # compact.md "The compact item": no conversation to compact, no CLI started
+        return fail(1, '--cli-compact without AOS_AGENT_SELF (the agent does not carry llm-self): there is no '
+                       'conversation of this agent to compact')
     cl = cli == 'claude' and bool(root) and opts['claude']     # the claude extension, as the agent decided (ecaclaude*.py)
     comp = cl and opts['compact'] and 'round' not in req       # the compact item: the CLI's own /compact (compact.md)
     if comp and E.screen_open(root):              # compact.md "No compacting for them while the screen is open"

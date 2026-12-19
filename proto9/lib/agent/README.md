@@ -28,7 +28,7 @@
 - `agentsrc.py`：讀原始碼夾 S 的預設，與 S 和跑著的那隻共用的列表。
 - `agenttalk.py`：say、listen、ask、chat。
 - `agenttimeout.py`：llm 的時限與 `agent llm timeout`。
-- `agenttools.py`：工具（給模型的 tooldef、叫工具、外面來的 `agent tools call`）。
+- `agenttools.py`：工具（給模型的 tooldef、叫工具、外面來的 `agent tools call`），與叫 llm 的 env（`llm_env`；eca-llm 沒拿到 `AOS_AGENT_SELF` 時擋不擋，`llm_selfless`）。
 - `agentusage.py`：用量與 `agent tokens`。
 - `image/agentmedia.py`：擴充 image 的圖（檢查、抄進 `X/agent/media/`、清掉）；`image/` 只有這個模組，沒有入口（規範 [spec/agent/image](../../spec/agent/image/readme.md)）。
 
