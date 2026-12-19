@@ -11,4 +11,4 @@
 | [fable](fable.md) | fable（anthropic-fable，effort high） | 規範裡已有四個慣例可先寫成 .decl 試格式；指令只在寫的時候跑；portable 是對哪種搬法的性質；八題 |
 | [astra](astra.md) | astra（ChatGPT astra） | 拿信箱當例：規範與實作已對不上（不跑對方程式算不算約定）；.decl 示例；大介面＝多保證連著做；三方比對會忘記人的意思；四題 |
 | [he-1219](he-1219.md) | 他 | 讀完第一份的原話（.iface 退場、指示詞也用 .decl、介面不一定是夾、include、portable 建在 read／write／exec 上、檔不進 .decl）與窗口當場的補充；第二輪照這份再想 |
-| — | argon（agy neon） | 兩輪都回空白、沒寫檔（第二輪 266 秒、約 3.5 萬輸出 token），想法沒留下 |
+| [argon](argon.md) | argon（agy neon） | 兩輪都被 eca 拒掉 agy 自己的工具（run_command、write_file）而整輪取消、回空白；這份是從 agy 對話庫裡被拒的那次 write_file 救回來的全文。要點：基底是可替換的外殼；.decl 補 implements、consts、types；組合別名；兩套「介面」搶名字、七個原語對不上三個、活 proc 邊跑邊改自己讓他觀記錄說謊；六題 |
