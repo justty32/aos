@@ -8,9 +8,11 @@ stdin, tools: see main. exec, "File names and lookup": see main (metatable and e
 
 ## Description
 
-When X is a folder, read `X/tooldef.json`. Use only that name, without lookup per "File names and lookup". X must also have an exec metatable that can be found.
+Run `X tooldef`; its stdout is the description, and stderr does not count. This comes first, whether X is a file or a folder.
 
-When X is a file, run `X tooldef`; its stdout is the description, and stderr does not count. A file that is not an executable file (see "What an executable file is" in aos-spec/base), for example a plain text file, is not a tool.
+A folder X may also hold `X/tooldef.json` (use only that name, without lookup per "File names and lookup"). Read it only when `X tooldef` exits non-zero or prints nothing. When both give a description, `X tooldef` wins. An implementation that reads `tooldef.json` without running `X tooldef` first does so at its own risk.
+
+A folder X must have an exec metatable that can be found. A file that is not an executable file (see "What an executable file is" in aos-spec/base), for example a plain text file, is not a tool.
 
 ## What the description holds
 
