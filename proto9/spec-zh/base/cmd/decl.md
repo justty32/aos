@@ -35,7 +35,7 @@ req a send	{"help": "send a letter, the text on stdin"}
 
 ### aos decl 不叫任何東西
 
-`--check` 除外，見 [decl-check.md](decl-check.md) 的「aos decl --check」。
+對物件帶 `--check` 除外，那會問它的 `help`，見 [decl-check.md](decl-check.md) 的「aos decl --check」。
 
 - 它不發請求，也不跑 X，也不跑別的程式。只讀檔。
 - 沒跑著的 X 一樣問。

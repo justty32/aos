@@ -15,8 +15,8 @@
 
 - `aosops.py`：七個操作的 plan（只找，什麼都不跑，`which` 用）與 main（找了再跑）。
 - `aoscall.py`：`aos call`：看 X 一次，先看宣告（`base/aosdeclload.py`），只有一邊有答的那一條就照那邊；宣告沒答的或沒有宣告，再看檔案：exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做。兩邊都在退 2、說兩邊各憑什麼，什麼都不送不跑。`choose()` 也給 `aos which call` 用。
-- `aosdeclcmd.py`：`aos decl`：讀 X 的宣告（`base/aosdeclload.py`），照字挑出條目，一條一行印「鍵 TAB 一行 JSON」；不叫 X；`.json` 檔當一份宣告讀。`--check` 交給 `aosdeclcheck.py`；`--claims` 一個 include 一行。
-- `aosdeclcheck.py`：`aos decl --check`：拿宣告一條一條去問 X 的 `help`（請求那邊發請求，exec 那邊照 `aos help` 的問法跑），一件一行印 mismatch、not declared、skipped，最後一行 summary；只叫 `help`。
+- `aosdeclcmd.py`：`aos decl`：讀 X 的宣告（`base/aosdeclload.py`），照字挑出條目，一條一行印「鍵 TAB 一行 JSON」；不叫 X；`.json` 檔當一份宣告讀。`--claims` 一個 include 一行。
+- `aosdeclcheck.py`：`aos decl --check`（宣告的連結器）的順序、summary、返回碼；只叫 `help`。`aosdeclask.py` 問 `help`（每級一次）；`aosdeclcmp.py` 一條對 `help`；`aosdecllink.py` 操作的鍵的 metatable 檔、解不開的 include、衝突的鍵。
 - `aoswhich.py`：`aos which`：一個操作會跑哪個 metatable（`-a`、`--any`），與 `aos which call`（`aos call` 會選哪一邊、憑什麼）；什麼都不跑。
 - `aoscost.py`：`aos cost`：照 metatable 的找法找 `.cost`，是表就印條目，可執行就帶著字跑；完全沒有 `.cost` 才讀宣告那一條的 `"cost"`；不叫 X。
 - `aoshelpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印；X 不收請求又有宣告時，請求那組從宣告印。

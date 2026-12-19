@@ -86,7 +86,7 @@ Spec: `iface/base/cmd/cost.md#/aos cost`
   `aos decl X agent mail`
 - See which interfaces X includes, one a line, calling nothing:
   `aos decl --claims X`
-- Check a declaration against X's own help (the request side needs X running):
+- Check a declaration against X: its help, its metatable files, its includes (the request side needs X running):
   `aos decl --check X`
 
 Mind: it is X's own claim, and X may declare nothing; nothing declared does not mean X takes nothing. `iface/base/cmd/decl.md#/aos decl calls nothing`

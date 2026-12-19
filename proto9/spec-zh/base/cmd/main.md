@@ -27,7 +27,7 @@
 | `aos call X [argv…]` | 不是基礎操作：先看 X，再發請求或跑它，見 [req.md](req.md) 的「aos call」 |
 | `aos help [X [字…]]` | 不是基礎操作：說出 X 能叫什麼，見 [help.md](help.md) 的「aos help」 |
 | `aos cost X [字…]` | 不是基礎操作：印出 X 宣稱一次呼叫要花多少，見 [cost.md](cost.md) 的「aos cost」 |
-| `aos decl [--check \| --claims] X [字…]` | 不是基礎操作：印出 X 宣告它能被怎麼叫，見 [decl.md](decl.md) 的「aos decl」；`--claims` 印 X include 了什麼，見「aos decl --claims」；`--check` 拿去問 X 的 `help`，見 [decl-check.md](decl-check.md) 的「aos decl --check」 |
+| `aos decl [--check \| --claims] X [字…]` | 不是基礎操作：印出 X 宣告它能被怎麼叫，見 [decl.md](decl.md) 的「aos decl」；`--claims` 印 X include 了什麼，見「aos decl --claims」；`--check` 拿宣告去對 X，並列出解不開的 include 與衝突的鍵，見 [decl-check.md](decl-check.md) 的「aos decl --check」 |
 | `aos which …` | 只解釋，不執行，見 [which.md](which.md) 的「aos which」 |
 | `aos`（不帶參數） | 特殊模式，見 [shell.md](shell.md) 的「進出特殊模式」 |
 

@@ -59,14 +59,15 @@ The entries of the included declaration, its own includes expanded. Its `.` entr
 - Then this declaration's own entry is laid over the included one, field by field at the entry's top level: its own fields win, and a field is replaced whole.
 - Between the files of one `.decl` folder, each already expanded: equal entries count once; unequal ones leave the key undeclared, with one line.
 - Equal means equal as JSON values.
+- `aos decl --check` lists each key left undeclared this way as a clash.
 
 ## Not found
 
-An include not reached, or reached but not read as a declaration, is unresolved: it declares nothing, and the reader says one English line naming the file that writes it and why. Nothing is run to find it. The rest of this declaration still counts; `aos decl --claims` still lists it.
+An include not reached, or reached but not read as a declaration, is unresolved: it declares nothing, and the reader says one English line naming the file that writes it and why. Nothing is run to find it. The rest of this declaration still counts; `aos decl --claims` still lists it, and `aos decl --check` lists it as unresolved.
 
 ## A loop
 
-A declaration already being expanded up the chain of includes declares nothing where it is met again, with one line. The same declaration reached on two branches is not a loop: it comes in on each, and its equal entries count once.
+A declaration already being expanded up the chain of includes declares nothing where it is met again, with one line. `aos decl --check` lists it as unresolved. The same declaration reached on two branches is not a loop: it comes in on each, and its equal entries count once.
 
 ## Details
 

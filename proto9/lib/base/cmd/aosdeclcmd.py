@@ -1,7 +1,7 @@
-# aosdeclcmd.py: `aos decl [--check | --claims] X [WORDS...]` -- print what X declares it takes, one entry a line, calling nothing; --check compares it with X's help, --claims prints its includes.
-# aos-spec/base/cmd/decl ("aos decl", "aos decl calls nothing", "Exit codes of aos decl", "aos decl --claims", "aos decl
-# --check"); the format in aos-spec/base/decl and decl-include. Any other flag before X is refused (exit 2). X a regular
-# file whose name ends in .json is read as one declaration (an interface file); --check does not take one yet.
+# aosdeclcmd.py: `aos decl [--check | --claims] X [WORDS...]` -- print what X declares it takes, one entry a line, calling nothing; --check links it against X, --claims prints its includes.
+# aos-spec/base/cmd/decl ("aos decl", "aos decl calls nothing", "Exit codes of aos decl", "aos decl --claims") and
+# decl-check; the format in aos-spec/base/decl and decl-include. Any other flag before X is refused (exit 2). X a regular
+# file whose name ends in .json is read as one declaration (an interface file); --check asks nothing live of one.
 import json
 import os
 
@@ -74,9 +74,6 @@ def main(args, env, say, warn):
         say('%s: no such file or folder' % x)
         return WRONG
     iface = is_iface(x)
-    if iface and flag == '--check':
-        say('%s: an interface file is not checked yet; aos decl --check takes an object (nothing asked)' % x)
-        return WRONG
     d = aosdeclload.load_file(x, env) if iface else aosdeclload.load(x, env)
     for p in d.problems if d else ():
         warn(p)
@@ -95,11 +92,10 @@ def main(args, env, say, warn):
     if flag == '--claims':
         return claims(x, d, say)
     keys = keys_for(d, words)
+    if flag == '--check' and (keys or d.unresolved or d.clashes):      # what is not linked is listed with no entry too
+        return aosdeclcheck.run(x, d, keys, words, env, say, iface)
     if not keys:
         say('%s: nothing declared (no entry of %s answers for them)' % (asked, d.where))
         return NONE
-    if flag == '--check':      # an operation key is not asked for help: as before operation keys were read
-        keys = [k for k in keys if k == '.' or k.split(' ')[0] in aosdecl.SIDES]
-        return aosdeclcheck.run(x, d, keys, words, env, say)
     print(''.join('%s\t%s\n' % (k, json.dumps(d.entries[k][0], ensure_ascii=False)) for k in keys), end='')
     return OK

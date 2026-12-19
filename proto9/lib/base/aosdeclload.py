@@ -17,7 +17,8 @@ class Decl:
     {key: (fields, the declaration it was written in)}, problems [one English line each]; and, as data:
     claims [{'address': as printed, 'at': words or '', 'where': the declaration reached or None, 'by': who includes}],
     in the order met, each (address, at) once; unresolved [{'address', 'at', 'by', 'why'}] (a loop too);
-    clashes [{'key', 'from': [declarations that disagree], 'in': where they met}], each a key that gives nothing."""
+    clashes [{'key', 'from': [declarations that disagree], 'in': where they met, 'at': the words 'in' is mounted under}],
+    each a key that gives nothing (the key in the words of 'in')."""
 
     def __init__(self, where):
         self.where = where
@@ -79,7 +80,7 @@ def merge(d, files, env):
         else:
             fs = [f for _, f in got]
             d.problems.append('the key "%s" is declared in %s; it is not declared' % (k, ' and '.join(fs)))
-            d.clashes.append({'key': k, 'from': fs, 'in': d.where})
+            d.clashes.append({'key': k, 'from': fs, 'in': d.where, 'at': ''})
 
 
 def load(x, env):

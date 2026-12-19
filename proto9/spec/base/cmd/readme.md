@@ -20,7 +20,7 @@ Read this if you use the `aos` command or write one of your own.
 | Branch | [help.md](help.md) | Split off: `aos help`, which looks at X once, asks the side that accepts requests and the side that is run, and prints what can be called in groups |
 | Branch | [cost.md](cost.md) | Split off: `aos cost`, which reads what X declares in its `.cost` and prints it, without calling X; details at the end of the file |
 | Branch | [decl.md](decl.md) | Split off: `aos decl`, which reads what X declares in its `.decl` and prints it one entry a line, without calling X; `aos decl --claims`, what X includes; details at the end of the file |
-| Branch | [decl-check.md](decl-check.md) | Split off: `aos decl --check`, which asks X's `help` entry by entry of its declaration and lists what does not match; details at the end of the file |
+| Branch | [decl-check.md](decl-check.md) | Split off: `aos decl --check`, which checks each entry of X's declaration, own or included, against X's `help` or metatable files, and lists includes not resolved and keys that clash; details at the end of the file |
 | Branch | [which.md](which.md) | Split off: explain only, `aos which` says which metatable an operation would run or which side `aos call` would choose, and runs nothing; details at the end of the file |
 | Branch | [shell.md](shell.md) | Split off: the special mode, the sub-zsh you enter by typing just `aos`; details at the end of the file |
 

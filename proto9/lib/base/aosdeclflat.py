@@ -94,7 +94,7 @@ def flatten(doc, name, f, env, chain, above, out):
             for g in got:
                 froms += [] if g[1] in froms else [g[1]]
             _say(out, '%s: the key "%s" is included unequal from %s; it is not declared' % (name, k, ' and '.join(froms)))
-            _note(out, 'clashes', {'key': k, 'from': froms, 'in': name})
+            _note(out, 'clashes', {'key': k, 'from': froms, 'in': name, 'at': ' '.join(above)})
     for k, e in own.items():      # its own entry over the included one, field by field at the top level
         flat[k] = ({**flat[k][0], **e} if k in flat else e, name)
     return flat

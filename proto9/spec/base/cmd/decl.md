@@ -35,7 +35,7 @@ req a send	{"help": "send a letter, the text on stdin"}
 
 ### aos decl calls nothing
 
-Except with `--check`; see "aos decl --check" in [decl-check.md](decl-check.md).
+Except with `--check` on an object, which asks its `help`; see "aos decl --check" in [decl-check.md](decl-check.md).
 
 - It sends no request, does not run X, and runs no other program. It only reads files.
 - An X that is not running is asked the same way.
