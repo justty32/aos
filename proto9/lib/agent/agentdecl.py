@@ -16,7 +16,7 @@ import extdom
 import kerncalls
 import llmkdom
 from agentbase import log
-from agenthelp import ELSEWHERE, WORDS
+from agenthelpwords import ELSEWHERE, WORDS
 
 BELOW = {('kernel',): kerncalls.HELP, ('attention',): attention_plug.HELP, **llmkdom.LEVELS}     # the levels another part answers, its rows
 
