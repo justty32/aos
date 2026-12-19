@@ -17,7 +17,7 @@
       "since": "2026-12-18"
     },
     "eca-kernel": {
-      "title": "eca-kernel：限一台電腦同時開的 eca 數與 cpu/mem 總和（施工中）",
+      "title": "eca-kernel：第 1～7 步做完交了，等換版（第 8 步上活樹要他說）",
       "status": "open",
       "flow": "",
       "what": [
@@ -25,9 +25,13 @@
         "細節他說都是工程抉擇：先讓 fable 規劃初版，他看過調整，之後用久了有問題再改。",
         "窗口挖過的邊緣（給 fable 參考，不是定案）：名額佔多久（串流插話整輪、畫面開著閒著也算、跨輪常駐要能收回再 --resume）；滿了排隊或擱著（返回碼 3、ctl retry），eca open 滿了拒絕或等；cpu/mem 要含子程序（cgroup／systemd-run --user scope 能限，輪詢 RSS 只能量），硬限時 OOM 會殺掉 CLI；名額按種類或共用、優先序；Windows agy 從 WSL 起算哪台。窗口初步傾向：按種類分、畫面開著也算、滿了擱著重試、cpu/mem 先量不限。",
         "12-19 傍晚他裁 plan.md 兩題：①cpu/mem「以後會需要，目前先只量」——初版只量、只在門口擋，硬上限以後再加（slice 已在，加是一行設定）；②閒著的畫面佔滿名額「以後可能會需要自動收，現在先如你所說」——初版不自動收，由人或窗口 eca close。",
-        "12-19 傍晚他點頭開工、新名字照 plan.md 那張表：fable 指揮 opus 照施工順序做第 1～7 步（線 eca-kernel-1219）；第 8 步上活樹由窗口做、要他說。同日新規矩：程式檔 300 行且 8 KB 以內，動到超過的檔要順手照工作拆。"
+        "12-19 傍晚他點頭開工、新名字照 plan.md 那張表：fable 指揮 opus 照施工順序做第 1～7 步（線 eca-kernel-1219）；第 8 步上活樹由窗口做、要他說。同日新規矩：程式檔 300 行且 8 KB 以內，動到超過的檔要順手照工作拆。",
+        "12-19 晚線 eca-kernel-1219 做完第 1～7 步，都只在 repo：1d9bbf45e（install 照工作拆）、dceebbce3（kernel 本體與 aos-eca-run）、3e8f844f4（規範 spec/agent/eca/kernel 英中）、58aabb20f（eca 這邊：eca-llm 起 CLI 前套 aos-eca-run、eca open 拿畫面名額並交給畫面、peek status 的 slot 行、cost 欄）、a36dfae92（收尾）、e5a707b94（eca 各頁、手冊 eca-kernel、安裝說明）、ef192c6f6（審查找到的兩個毛病）。",
+        "照他兩題裁決：cpu/mem 只量、只在門口擋（aos-eca.slice 留著，以後加硬上限是一行設定）；閒著的畫面不自動收。沒帶 AOS_ECA_KERNEL 的 eca 跟以前一模一樣。",
+        "驗（暫存樹、假 CLI，HEAD ef192c6f6）：kernel 99 PASS、eca 接上 kernel 85 PASS、舊五套 505 PASS、插話 137 PASS，都 0 FAIL；真 haiku 一趟（上限 1、兩輪同時：第二輪排隊後跑完，帳本兩行）。沒參與的 opus 獨立審過，找到四個小毛病都修了。",
+        "還開著的：中文鏡像 proto9/spec-zh/agent/eca/kernel/impl/main.md 少英文版「The ledger」新加的兩句（新規矩不手改，要跑 wf/tools/spec-zh gen proto9/spec/agent/eca/kernel/impl/main.md）；沒測到的：codex／pi 帶 kernel、真終端機 Ctrl-C、systemd-run 卡住 10 秒那條、公司 WSL 有沒有 systemd 使用者層。已知限制：CLI 最後不到 10 秒的 cpu/mem 量不到；CLI 留下背景行程時名額變 orphan，要等那個行程結束。"
       ],
-      "next": "施工中：kernel 本體與 eca-run（第 1、2、5、6 步）一隻 opus 在做；第 3、4 步等插話（線 eca-interject-1219）交了再接；之後規範、手冊、整套測試。做完改成等換版。",
+      "next": "等換版：重裝後程式才在安裝裡；第 8 步（起 eca-kernel、整棵樹帶 AOS_ECA_KERNEL、第一份 limits.json）由窗口做、要他說，步驟在 proto9/install/docs/05-eca-kernel.md（家機的根是 ~/aos/run，不是文件例子裡的 ~/aos/run/root）。起來後看三件：（1）aos req $K eca-kernel queue 第一行有 running／waiting；（2）一隻 eca 跑一輪時 peek status 有 slot: held；（3）上限設 1 時第二輪 slot: waiting、前一輪完就接著跑。另：補上面那頁中文鏡像。",
       "see": [
         "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
         "[插話研究](../thinking/2026-12/18/eca-interject.md)",
@@ -56,14 +60,17 @@
       "since": "2026-12-15"
     },
     "eca-interject": {
-      "title": "eca 畫面關著時中途插話（做法 A）：施工中",
+      "title": "eca 畫面關著時中途插話（做法 A）：做完交了，等換版",
       "status": "open",
       "flow": "",
       "what": [
         "他 12-18「這個功能必須有」、12-19 傍晚點頭照做法 A 做：畫面關著那一輪改用 claude -p 的 stream-json 輸入、stdin 不關，輪中說的話在下一個工具邊界併進同一輪（帶 uuid、不帶 priority）。",
-        "線 eca-interject-1219，一隻 opus 在做：先把 eca-llm、agenteca.py 照工作拆到 8 KB 以內（行為不變），再做插話；含假 CLI 測試、haiku 小實測、規範（英、中）與手冊。"
+        "線 eca-interject-1219 做完，都只在 repo：e14feb1b6（eca-llm、agenteca.py 照工作拆，行為不變）、02dfed861（插話本體、規範英中、手冊）、c58e7e2f1（已交給 CLI 的話收不回來，ask -t 時間到答 3）、6cb93f03f（審查找到的兩個：pause 掛著不再交話、沒有 round 的 call 不走 stream）。",
+        "做法：畫面關著的 Claude Code 那一輪用 stream-json 輸入、stdin 不關；輪中進收件匣的話經 X/eca/interject/（<id>.json 交、<id>.taken 收下、closed 不再收）交給正在跑的 CLI，在下一個工具邊界併進同一輪；回答接成一份。codex、pi、agy、開著畫面的、斜線指令那種輪都照舊。",
+        "驗（暫存樹、假 CLI，HEAD ef192c6f6）：插話 137 PASS、舊五套 505 PASS，0 FAIL；真 haiku 三次小呼叫：輪中插一句，同一個行程、一份回答（done 與 BANANA）、歷史是 user｜user｜assistant。沒用真 CLI 測到的：第二個 result 之後才到的話、stream 那輪中途取消與逾時。",
+        "等他點頭的新名字（計畫裡沒有、他會看到）：X/eca/interject/ 與裡面的 <id>.json、<id>.taken、closed；規範標題「Joining a running turn／中途接進正在跑的一輪」。"
       ],
-      "next": "施工中；交了以後要重裝才在活樹生效（做完改成等換版）。eca-kernel 第 3 步排在它後面。",
+      "next": "等換版：重裝後才在活樹生效。裝完看一件：對一隻畫面關著、正在跑工具的 eca 再 say 一句，這句要併進同一輪（歷史裡兩個 user 接一個 assistant），不是等下一輪。新名字等他點頭。",
       "see": [
         "[插話研究](../thinking/2026-12/18/eca-interject.md)",
         "[haiku 實測](../thinking/2026-12/19/eca-interject-test-1219.md)"

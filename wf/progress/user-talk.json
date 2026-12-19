@@ -11,11 +11,11 @@
         "tooldef.json 與 X tooldef 共存（第 381～383 段）——規範寫 X tooldef 優先，實作自行承擔風險（12-19 已改 llm/tooldef.md 與 agent/main/detail.md）；",
         "timer 不進擴充清單：「只是一個小工具，範本裏面附贈的小禮品」；",
         "審核 kernel、公司成員用什麼模型——拿掉結掉，不討論；",
-        "eca 畫面關著時中途插話（第 376 段「這個功能必須有」；第 420、421 段 eca 跑 -p 途中用 a2a 灌話）——opus 研究：可行，走 `claude -p` 的 stream-json 輸入、stdin 不關；要先花一次 haiku 實測中途能否收下；他說「明天再來做」，cost 要跟著改（多吃一點 cpu/mem）；報告 thinking/2026-12/18/eca-interject.md；12-19 haiku 實測（thinking/2026-12/19/eca-interject-test-1219.md）：收得下，寫進去的話在下一個工具邊界併進同一輪，帶 uuid、不帶 priority；",
+        "eca 畫面關著時中途插話（第 376 段「這個功能必須有」；第 420、421 段 eca 跑 -p 途中用 a2a 灌話）——opus 研究：可行，走 `claude -p` 的 stream-json 輸入、stdin 不關；要先花一次 haiku 實測中途能否收下；他說「明天再來做」，cost 要跟著改（多吃一點 cpu/mem）；報告 thinking/2026-12/18/eca-interject.md；12-19 haiku 實測（thinking/2026-12/19/eca-interject-test-1219.md）：收得下，寫進去的話在下一個工具邊界併進同一輪，帶 uuid、不帶 priority；12-19 傍晚他點頭照做法 A 做，做完交了，看進度 eca-interject；",
         "eca 不要 llm 層（12-09 晚）——12-18 晚裁：不脫離 agent 規範，eca-llm 留著；預期以後有 eca-kernel，限一台電腦同時開的 eca 數（例如 claude code CLI 最多 5 個）與 cpu/mem 總和（還在談細節）；擴充與子領域是同一種東西（第 420 段）——12-18 晚他說已結掉：base/main.md「物件具備領域」用 Godot 節點／子節點的比喻寫進去了；誠信（第 389 段）——他 12-12 第 512 段自己說等 C 語言和 kernel 搞定後再處理，base/main.md 已有「登記沒人檢查、信不信由看的那方、風險各自承擔」，cost 宣稱與實測對照是第一個看得見的地方，先放著；12-18 晚他補比喻：宣告像 C 的函數宣告（`.decl` 說我有 exec／req 哪些可叫，exec、req 最基礎、之後可擴），宣稱符合哪些介面像 C++ class 繼承 virtual class——後者規範還沒有成形的寫法（`.decl` 只有 from、spec 兩欄沾邊），誠信主要落在這層。",
         "namespace、可帶擴充名單、洞那幾批在 proto9-next，不重列。"
       ],
-      "next": "插話實測收得下：照做法 A 做要開新工作，等他說；其餘照舊不追問",
+      "next": "插話做完交了、等換版（進度 eca-interject）；其餘照舊不追問",
       "see": [
         "待辦清單：wf/ws/eca-aos/原型下一輪-待辦清單.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
         "eca-aos 筆記：wf/ws/eca-aos/notes.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
