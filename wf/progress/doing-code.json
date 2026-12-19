@@ -45,15 +45,16 @@
       "since": "2026-12-19"
     },
     "tg-line": {
-      "title": "Telegram 專線：程式已交，活樹還沒上、換版後要換到安裝裡",
+      "title": "Telegram 專線：12-19 傍晚上了家機活樹，等他用手機試；換版後要換到安裝裡",
       "status": "open",
       "flow": "",
       "what": [
         "12-19 他出門前說要用 Telegram 跟樹裡通話：平常接管家，跟管家說「幫我接通 opus」就一對一，/over 回管家。線 tg-line-1219 做了 proto9/tool/tg（橋、/connect /over /who /list /help）、工具 shell 與 line_connect、mail_copy 的 skip 清單、管家（fsm，走 llm-proxy 的 anthropic-opus）的提示與做原始碼夾的 butler-src、上樹的 tg-up。",
         "都在暫存樹驗過（假 Telegram API、假模型）；活樹沒動。權杖在 ~/.config/aos/tg.env（窗口放的）。",
-        "管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。"
+        "管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。",
+        "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、tg-up serve 起了、測試訊息已送。"
       ],
-      "next": "活樹：窗口照 proto9/tool/tg/setup.md「家機照打的」六步做（butler-src 做 ~/repo/aos-private/butler 並交進那個 repo、mkdir ~/aos/user、tg-up node、tg-up env、他按 Start 後 tg setup、tg-up serve），再照「怎麼驗」那張表在手機上試一輪。等換版：重裝後照 setup.md「換版之後」三步把橋、管家的兩支工具連結、mail_copy 的 hook 從 repo 路徑換到安裝裡。之後看他要不要：tg serve 做成樹裡的節點跟著樹起停、舊版的按鈕、attention 與翻譯員。",
+      "next": "他用手機試（/who、一句話、幫我接通 opus、/over）；他回來後問 tg-line 留的五題；換版後照 proto9/tool/tg/setup.md「換版之後」三步。",
       "see": [
         "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
         "[setup.md](../proto9/tool/tg/setup.md)"

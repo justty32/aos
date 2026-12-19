@@ -10,25 +10,33 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-19 下午（家機）——main（窗口）第二次 compact 前（他出門到晚上，用 remote control）
+## 2026-12-19 傍晚（家機）——main（窗口）第三次 compact 前（他還在外面，用 remote control）
 
-寫的人：家機的 main。回覆繁中，白話、短。**他今天火氣大**：有前例可循的題（C、Unix、plan9）自己照慣例定，不拿去問；舉例站在「宣告＋程式＋規範三位一體」那一層，不拿程式逐函數的例子（dup/dup2 被罵）。規矩已寫進 user.md。
+寫的人：家機的 main。回覆繁中，白話、短。**他今天火氣大**：有前例可循的題（C、Unix、plan9）自己照慣例定，不拿去問；舉例站在「宣告＋程式＋規範三位一體」那層，不拿程式逐函數的例子。規矩在 user.md。
 
 ### 授權與額度
-- 不用省額度；我額度用完由 fsm `repo-aos/opus` 接手。
-- 他准：起 Claude Code 的 eca 可用另一帳號 `~/.claude-alt`（`kernel exec … --env CLAUDE_CONFIG_DIR=/home/lorkhan/.claude-alt`），寫進 user.md。
-- 順序，一件做完才開下一件：① eca 覆寫（在跑）→ ② 插話 haiku 實測（用 ~/.claude-alt 起 eca）→ ③ tooldef 規範那句改成 X tooldef 優先 → ④ fable 規劃 eca-kernel。telegram 專線並行。
+- 不用省額度；我額度用完由 fsm `repo-aos/opus` 接手。Claude 主帳號週額度約 94%；`~/.claude-alt` 約 87%（只拿來起 eca／eca 的 CLI，不讀它的檔）。
 - 不換版、不 push（家機 23:00 例行照舊）。litellm 歸 llm-proxy，我們不碰。
 
-### 在跑的背景 agent（完成時通知窗口）
-1. **eca-override-1219**：fable 指揮官先回了一次「等五個 opus 工人」就停了（工人 p1a、p1b、p1c、b1、b2 還在跑，通知會到窗口）。工人都回報後，要用 SendMessage 叫醒 fable 指揮官接著整合、送審、交件。
-2. **tg-line-1219**（fable 指揮，工人 A 橋、B 工具與 mailcopy、C 管家與設定）：交回上活樹的步驟後窗口照做（建 user、起管家、起 tg serve、他按 Start、`tg setup`）。細節見上一版交接（git show c2aa7d543:wf/HANDOFF.md）。
-3. **think-1219 第三輪簡報**（opus 帶 sonnet 收 thinking/、spec、程式裡的 .decl、相關進度）→ 寫 `thinking/2026-12/19/think-1219/brief-3.md` 並 commit。已補兩次更正給它：別問有慣例答案的題；改意思＝整份介面換名字／新版號，站在三位一體那層。**收到後窗口寄信給 fable、astra**（`repo-aos/fable`、`repo-aos/astra`）請讀 brief-3 與 README 裁決想第三輪，寫 `<名>-3.md`、回信 DONE；收到再 commit、更新 README、跟他講要點。
+### 他同意的四件：都做完了，等他回來看
+1. **eca 覆寫**：c2d845b4f、579be6514、9c6ad2694。審過；要換版才在活樹生效（進度 eca-override「等換版」，裝完看的三件寫在那）。觀察：真畫面打斷後 haiku 三次把插話當別的 session 不答，/clear 後好，沒查。
+2. **插話 haiku 實測**：259c42cb8，`thinking/2026-12/19/eca-interject-test-1219.md`。收得下：stream-json 寫入的話在下一個工具邊界併進同一輪；帶 uuid、不帶 priority；now 會丟掉前一輪回答別用。照做法 A 做要開新工作，等他說。
+3. **tooldef**：462391cd5，llm/tooldef.md：先跑 `X tooldef`，資料夾的 `tooldef.json` 只在失敗或沒印時讀，不先跑就讀的自擔風險；agent/main/detail.md 跟著改。
+4. **eca-kernel 初版規劃**：a9b5533bd，`thinking/2026-12/19/eca-kernel-1219/plan.md`、detail.md。滿了排隊（照 llm kernel 前例，不是窗口原本傾向的擱著）、連不上就不起 CLI（改一行可反過來）。待他裁兩題：cpu/mem 要不要硬上限（建議只量）、閒著的畫面佔滿名額怎麼辦（建議不自動收）；一批新名字待點頭（eca-kernel、AOS_ECA_KERNEL、eca-run…）。公司 WSL 有沒有 systemd 使用者層還沒查。
 
-### 這段做完的（都 commit 了）
-- argon-old 已 `kernel rm --kill`。
-- fable、astra 第二輪收進 think-1219（9062860f5）。
-- 他對 .decl 的裁決記在 think-1219 README 末節，進度 decl-as-header 改成已裁、待排下一步：$lua 第一版不做；基礎操作仍是 plan9 那幾個、不加 walk；json 裡一段當介面看宣稱支不支援；include 像 C、include 了就算宣稱；沒做到用的人自擔風險；portable 只標記（另可標「用某支 exec 搬」），特殊物件各自宣稱；改意思＝整份介面換名字（新版號）；.iface 全退，比佈局當一種實作留著借。
+### .decl 第三輪（8fb958ca6，think-1219 README 已加 brief-3、fable-3、astra-3 三列）
+- 兩隻大致一致：v1 在現格式上加 include 與另外六個基礎操作當鍵；介面＝宣告＋頁＋程式一份；portable 是沒有呼叫的標記；`aos decl --check` 當連結器；.iface 先退、timer 先試。
+- 不同：版號 astra 寫進 id（`base/req@1`→`@2`，較貼他「開新版號」），fable 是開新夾；include 掛層 fable 用 `at`。
+- 留給他一題（fable）：精簡到哪——timer 形狀只佔約十分之一，要「精簡很多」得把規則降到 impl，介面變弱。
+- 已跟他講過要點；下一步排「規範精簡、.decl include 與版號、.iface 退場」計畫給他看，不自己開工。
+
+### telegram 專線：上活樹了（窗口照 setup.md 做）
+- aos-private d64ea54 有 `butler` 原始碼夾；`~/aos/run/kernel/procs/user` 建了（帶 kernel），底下 `butler`（fsm opus，cwd `~/aos/user`）在跑；user 上掛 new_mail hook `mail_copy`（repo 那支）；`tg setup` 收到他按的 Start；`tg-up serve` 起了（pid 318121，log `…/user/tg/serve.out`）；測試訊息已送。
+- 跑的是 repo 工作樹的 tg、shell、line_connect、mail_copy：改這些檔就是改正在跑的。換版後照 setup.md「換版之後」三步。機器重開要再 `tg-up serve`。
+- 管家的提示沒跟真模型對過，他前幾句就是驗收。信不驗寄件人、管家有 shell。
+- 進度 `tg-line`（doing-code.json）的 next 還寫著「活樹還沒上」，要改成已上、等他試。
+- tg-line 給他裁的五題（還沒問）：接通時別人的信一行〔待看〕或完全不出聲；tg serve 樹外常駐或做成節點；舊按鈕要不要回來；家機要不要掛 attention 與翻譯員；提示裡「Windows」「可以代答的事」兩格要不要填。
 
 ### 等他的
-- 兩條 fable 線取的新名字；llm-iface-3 能否結；agy 測試對話要不要刪；公司機還要跑 llm-setup。
+- 上面幾批題目與新名字（eca-kernel、tg-line、think-1219 一題）；兩條 fable 線取的新名字；llm-iface-3 能否結；agy 測試對話與 eca-override 暫存夾外寫到的東西（~/.claude/projects 四夾、~/.claude.json 一筆、~/.gemini 兩段、/tmp/tmux-1000/aos-eca-62696b0131）要不要刪；公司機還要跑 llm-setup。
+- 背景 agent：都收完了，沒有在跑的。
