@@ -113,3 +113,21 @@ At the end (16:06, checked by the commander): no scratch root, tmux server or fa
 - 拒絕改歷史套用到**所有 eca**（Claude Code、agy、codex、pi 都拒；codex、pi 只多一行拒絕，不實測）。
 - 畫面裡人按 Esc 打斷我們那輪：**改成跟 `ctl cancel` 一樣丟掉**（推翻 12-18 晚的「當失敗、下輪重送」）。
 - 其餘照 12-18 晚初裁：Interrupt 發 `eca_stop`；match 整套拿掉，`/clear` 那條隨之不用。
+
+## 線 eca-override-1219 做完的（12-19 下午，家機；fable 指揮、opus 動手與審）
+- **必改，`c2d845b4f`**：astra #251 的 1、2，#252 的 3、4、5 與 agy 那項小的都修了，各有改前失敗、改後通過的檢查；獨立審 PASS。
+  - 1：llm 是 eca-llm 而這次呼叫沒有 `AOS_AGENT_SELF` 時，compact（CLI 壓與一般摘要兩條路）直接失敗、歷史照舊；Claude Code 的一輪照護欄 mode（block 不起、log 記一行）。
+  - 2、4：`eca open` 等完重讀一次 llm 那行，全部出自同一次讀；拒啟移到動 session 與各記號之前。
+  - 3：沒記下 system 的舊對話記成 `unknown`，每次起 CLI 都帶 `--system-prompt-snapshot off`（真 haiku 證實：off 不會讓 CLI 重記，所以要每次帶；system 沒變時只有第一次多寫約五千 token 快取）。
+  - 5：`blueprint read` 看**原始碼夾**的 llm 那行決定讀不讀 claude 那一級（重建的那隻跑的是原始碼夾的 llm）。
+  - agy：`wslpath` 只去結尾一個換行。真 agy 1.6.1 實測：resume 送空的 `append` **不會**清掉先前的 system，所以沒改程式；`agent system set` 成空之後 agy 仍照最後給的那份，這點還開著。
+- **B 段縮小版，`579be6514`**：eca 上 `history rm|set|summarize` 退 2、一行 error（四種 CLI 同一條，看有沒有宣告 eca）；`ctl cancel`／時限時往畫面送一個 Escape；人按 Esc 停掉我們那輪＝跟 `ctl cancel` 一樣丟掉（eca-llm 留 `X/eca/a2a/stopped`，agent 讀到就走取消的收尾）；Interrupt 發 `eca_stop`。match 整套沒做。獨立審第一次 FIX-NEEDED（一項必改已修），複審 PASS。真 Claude Code 2.1.353 haiku 兩趟都過（畫面外拒改歷史與 CLI 壓縮；真畫面的取消與 Esc）。
+- 合起來的樹五套假 CLI 檢查 505 PASS、0 FAIL。檢查腳本只在暫存夾（`/tmp/claude-1000/s/671661597345/scratchpad/eca-override-1219/`，各 worker 一夾，`int2/run.sh` 一次跑完），repo 不放測試。
+
+還開著的（都不是必改）：
+- 重裝後才生效；活樹上沒有 `eca/claude/system.json` 的 eca（例如 main）重裝後每次起 CLI 會帶 off，到下一次壓縮為止。
+- 一輪投了好幾句、第一句那輪被停：剩下排著的幾句 CLI 仍可能答（規範有寫，沒做）。人按 Esc 與 `ctl cancel` 同一瞬間可能送出第二個 Escape（審查列為可接受）。
+- 真畫面那趟看到：一輪被打斷後，haiku 連三次把投進去的話當成「別的 session 來的」而不答，`/clear` 後才正常。只看到這一次，沒查原因。
+- b1 早先三次看到 `agent compact` 卡在 paused／compacting、CLI 沒被叫（原樣的樹也會），之後重跑五次與審查都沒再出現，原因沒找到。
+- 小點：`compact_auto` 遇到沒帶 llm-self 又不帶 claude 的 eca 會每輪觸發一次失敗的 compact（以前是把歷史洗掉）；`agenteca.py` 300 行、`ecaa2a.py` 298 行，下次動要先拆；`lib/llm/oaimedia.py` 的提示仍叫人 `history rm`（只有宣告 eca 卻換成 oai llm 才碰到）。
+- 這條線在暫存夾以外寫到的：`~/.claude/projects/` 下四個暫存 cwd 的對話夾（b1-real-cwd、p1b-real-cwd、b2-rcwd、cmd-realcwd）、`~/.claude.json` 裡 b2/rcwd 的信任紀錄、`~/.claude/history.jsonl` 一行 `/clear`；`~/.gemini/antigravity-cli/` 兩段測試對話與 log。要不要刪由他定。

@@ -2,14 +2,15 @@
   "_title": "進行中：eca",
   "open": {
     "eca-override": {
-      "title": "eca 預設覆寫：修 A/D/C 的必改、做縮小版 B 段",
+      "title": "eca 預設覆寫：必改與縮小版 B 段都已 commit，等重裝",
       "status": "open",
       "flow": "",
       "what": [
-        "A、D、C 已 commit（4c47e67e1、97b57760d、0b3775f0f），都在安裝（ce5538782）裡；astra #251、#252 審出五項必改，加 agy 一項小的，都還沒修（接手夾 STATUS 的 astra 兩節）。",
-        "B 段他 12-18 晚初裁走乙、12-19 上午複審（記在 STATUS，cb6eb9128）：eca 上 history rm／set／summarize 直接拒絕噴 error，現在套用到所有 eca（Claude Code、agy、codex、pi 都拒，codex、pi 只多一行、不實測）；match 整套拿掉；畫面裡按 Esc 改成跟 `ctl cancel` 一樣丟掉（推翻 12-18 晚的重送）；Interrupt 發 `eca_stop`；`/clear` 那條隨 match 不用做。這是裁定，B 段程式還沒寫。"
+        "12-19 線 eca-override-1219 做完兩段：c2d845b4f 修 astra #251、#252 的五項必改與 agy 一項小的；579be6514 做 B 段縮小版（eca 上 history rm／set／summarize 退 2 一行 error，四種 CLI 都拒；ctl cancel 與時限往畫面送一個 Escape；人按 Esc 停掉我們那輪跟 ctl cancel 一樣丟掉；Interrupt 發 eca_stop；match 整套沒做）。",
+        "兩段各由沒參與的 opus 獨立審過（必改 PASS；B 段一輪修正後 PASS）；合起來的樹五套假 CLI 檢查 505 PASS、0 FAIL；真 Claude Code haiku 三趟（system 改了有生效、畫面外拒改歷史與 CLI 壓縮、真畫面的取消與 Esc）都過。",
+        "都只在 repo，活樹與安裝沒動。還開著的小點與暫存夾以外寫到的東西列在接手夾 STATUS 最後一節。"
       ],
-      "next": "派 fable 指揮：先修必改（STATUS 的 astra #251、#252 五項＋agy 一項）→ astra 審 → 交 → B 段縮小版（拒絕改歷史＋取消與 Esc，patch 裡 ecaa2aesc.py、Interrupt hook 那塊留用）→ 審 → 交。原定 12-19 13:00 後派，今天有沒有派我沒查到；B 段已不必再問他。",
+      "next": "等換版：重裝後這兩個 commit 才在活樹生效。裝完看三件：（1）在一隻 eca 上打 agent history rm 1，要退 2、印一行 error；（2）main 這類沒有 eca/claude/system.json 的 eca，畫面外起 CLI 會帶 --system-prompt-snapshot off（預期的，到下次壓縮為止）；（3）開著畫面的 eca 投一輪後 ctl cancel，pane 要出現 Interrupted。之後這條可以收；STATUS 列的小點要不要做由他定。",
       "see": [
         "[接手夾 STATUS](../thinking/2026-12/18/eca-override-1218/STATUS.md)"
       ],
