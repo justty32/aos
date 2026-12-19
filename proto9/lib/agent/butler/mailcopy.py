@@ -3,8 +3,8 @@
 #   {"at", "orig": <its number in the user's mailbox>, "copy": <the user's number of the copy sent, or null>,
 #    "from": <who sent the original>, "status": <its status>, "why": null | "preexisting" | "butler" | "own" | "skip" | "rate"}
 # why says a letter was not copied: it was in the mailbox before the hook's first run, the butler (or the user) wrote it,
-# its sender is in the skip list (<user>/agent/mail_copy/skip.json, {"from": [roots]}: written by the Telegram bridge
-# tool/tg while the user is on a line with that agent), or its sender had more than the limit copied within the last
+# its sender is in the skip list (<user>/agent/mail_copy/skip.json, {"from": [roots]}: written by whatever puts the user
+# straight through to that agent, while that line is up), or its sender had more than the limit copied within the last
 # hour. A skipped letter is handled for good: it is not copied later, when the list changes. A copy the butler's
 # mailbox did not take is not recorded, so the next run tries it again. The note the butler writes back answers the copy (its "re" is the copy's
 # number), which is how a reader of this record finds the original of a note. No model is asked; the original letters

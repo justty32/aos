@@ -45,19 +45,21 @@
       "since": "2026-12-19"
     },
     "tg-line": {
-      "title": "Telegram 專線：橋改成使用者節點底下的 proc tg（repo 做好），活樹換過去等窗口",
+      "title": "Telegram 專線：整套在 aos-private/tg，活樹的 proc tg 從那裡跑，他 12-19 晚手機試過 OK",
       "status": "open",
       "flow": "",
       "what": [
         "12-19 他出門前說要用 Telegram 跟樹裡通話：平常接管家，跟管家說「幫我接通 opus」就一對一，/over 回管家。線 tg-line-1219 做了 proto9/tool/tg（橋、/connect /over /who /list /help）、工具 shell 與 line_connect、mail_copy 的 skip 清單、管家（fsm，走 llm-proxy 的 anthropic-opus）的提示與做原始碼夾的 butler-src、上樹的 tg-up。",
         "權杖在 ~/.config/aos/tg.env（窗口放的）。管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。",
         "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、樹外的 tg serve 起了（pid 318121，跑 repo 的 tg）、測試訊息已送。",
-        "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。"
+        "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。",
+        "12-19 晚他選「整套 tg 程式搬過去」：線 tg-private-1219 把橋、tg-up、butler-src、line_connect、測試、說明搬到 ~/repo/aos-private/tg（aos-private bf62120），aos 刪掉 proto9/tool/tg、src/tg、tool/base/line_connect，安裝不再帶 tg。proc 的原始碼夾 ~/repo/aos-private/tg/src/tg 直接從那裡跑，換過去不用等重裝。",
+        "12-19 晚窗口換活樹：停樹外 serve（318121）、kernel exec proc tg（aos-private/tg/src/tg，舊 state 抄過來一次）、管家 line_connect 改連 aos-private（aos-private 59d811b，管家沒重起）；他手機試過說「試過了，OK」；交 aos 刪除包、刪舊夾 user/tg。"
       ],
-      "next": "活樹換過去由窗口做：下次換版（重裝 ~/aos/home，裝進 src/tg）後照 proto9/tool/tg/setup.md「從樹外的 serve 換成 proc」三行（tg-up stop、tg-up serve --root、tg-up check）；他用手機試（/who、一句話、幫我接通 opus、/over）；舊夾 user/tg 刪不刪問他；管家原始碼夾與 hook 照「換版之後」換；他回來後問 tg-line 留的其他題。｜他 12-19 傍晚授權：換到 proc 之後刪舊夾 ~/aos/run/kernel/procs/user/tg（「刪」）；舊 tg 還在用它，換完、確認新 proc 接手了才刪。",
+      "next": "管家的 shell 與 user 上的 hook mail_copy 還連 aos repo，下次換版照 aos-private/tg/setup.md「aos 換版之後」換；tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
       "see": [
         "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
-        "[setup.md](../proto9/tool/tg/setup.md)"
+        "~/repo/aos-private/tg/setup.md"
       ],
       "since": "2026-12-19"
     }

@@ -65,3 +65,11 @@
 - 要重建什麼：state 夾從 `<使用者>/tg/` 搬到 `<使用者>/kernel/procs/tg/tg/`，檔與格式不變。proc 第一次起、自己的夾還空、舊夾有 `seen.json`，就把舊的抄一次（不能先手動搬：`kernel exec --name` 遇到夾已存在會拒絕）；舊夾留著，確認沒事再問他刪。舊的樹外 serve 還在跑，proc 不起。
 - 新名字：只有 proc 名 `tg`、原始碼夾 `src/tg`（同名）、proc 的字 `tg line`、`tg line names`（沿用指令的字）。拆檔多出的檔名（`tgstate.py`、`tgup-*.sh`、`butler-system-hands.md` 等）是 repo 裡的程式檔，見 `proto9/tool/tg/docs/03-files.md`。
 - 同時照新的大小規矩（程式檔 300 行、8 KB；README 4 KB）把 `proto9/tool/tg` 全夾拆過，行為不變（兩支假 API 的測試全綠、butler-src 產出逐檔相同）。
+
+## 12-19 晚：整套搬到 aos-private（線 tg-private-1219）
+
+他說「相關原始碼丟到~/repo/aos-private」，選「整套 tg 程式搬過去」：橋、`tg-up`、`butler-src` 與管家的提示、工具 `line_connect`、假 API 的測試、說明，都在 `~/repo/aos-private/tg/`，aos 不再裝（沒有 `lib/tg`、`src/tg`、`bin/aos-tg`、`tool/base/line_connect`）。留在 aos 的是通用的：工具 `shell`、`mail_copy` 與它的略過名單、使用者節點。
+
+- proc `tg` 的原始碼夾是 `~/repo/aos-private/tg/src/tg`（`.exec` 連到 `../../tg`，`.decl` 收在那個 repo），直接從那裡跑、不用裝；tg 從 `$AOS_HOME/lib` 拿 aos 的 proclib，所以換過去不必等重裝。
+- 要重建什麼：state 不動。proc 的目標從 `$AOS_HOME/src/tg` 換成上面那一夾；管家原始碼夾的 `line_connect` 連到 `~/repo/aos-private/tg/tool/line_connect`（只換連結，管家的對話留著）。`shell` 照舊，裝進安裝之後再換。
+- 說明與上樹步驟在 `~/repo/aos-private/tg/README.md`、`setup.md`。

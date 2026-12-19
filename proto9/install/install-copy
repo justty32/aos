@@ -17,11 +17,6 @@ cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "
 cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a "$TP/peer/eca-peer" "$D/lib/peer/eca-peer" \
   && chmod 755 "$D/lib/peer/peer" "$D/lib/peer/peer-setup" || die "copy peer failed"
 
-# lib/tg: the Telegram bridge (proto9/tool/tg: tg, its modules, the words file and the letter head; not README.md, not
-# fake/, the test API). tg is bin/aos-tg; the butler's tool line_connect runs lib/tg/tg.
-mkdir -p "$D/lib/tg" && cp "$TP/tg/tg" "$TP"/tg/tg*.py "$TP/tg/tg-words.json" "$TP/tg/letter-head.txt" "$D/lib/tg/" \
-  && chmod 755 "$D/lib/tg/tg" || die "copy tg failed"
-
 # tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
 
@@ -39,7 +34,6 @@ rm -rf "$D/lib/aostool/__pycache__"
 # eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
 # it points to $AOS_HOME/doc/), the two fsm ones' is system-noshell.md (no shell in it).
 cp -a "$SRC/." "$D/src/" || die "copy src failed"
-ln -sfn ../../lib/tg/tg "$D/src/tg/.exec" || die "link src/tg/.exec failed"     # the repo's leads to tool/tg/tg; installed, tg is lib/tg/tg
 { cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \
   && cp "$IN/system-noshell.md" "$D/src/fsm-text/agent/system.md" \
   && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"

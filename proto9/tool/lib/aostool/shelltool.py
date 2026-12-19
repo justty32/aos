@@ -3,7 +3,7 @@
 The agent starts a tool in its own cwd ("Calling a tool" in aos-spec/agent: the tool runs in X's cwd), so the command
 runs where the tool runs: no cwd argument. `bash -c <command>`, stdin /dev/null, in a process group of its own; the
 environment is a small clean one (KEEP, KEEP_PREFIX): nothing else of the agent's env is passed on (no tokens, keys,
-AOS_TG_*, ANTHROPIC_*, CLAUDE_*). Output: stdout and stderr together, as they came; more than HEAD + TAIL bytes keeps
+other AOS_*, ANTHROPIC_*, CLAUDE_*). Output: stdout and stderr together, as they came; more than HEAD + TAIL bytes keeps
 the first HEAD and the last TAIL with one line saying how many bytes were left out between; then a last line
 "exit: <code>" or "timeout after N s: ...". On a timeout the group and everything below the command (in any session)
 are stopped and killed. When the command has ended but something it left in the background still holds the output
