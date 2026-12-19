@@ -61,7 +61,8 @@ litellm（`localhost:4000`）歸 llm-proxy 管（它在 `~/repo/llm_proxy` 做�
 - **新的函數介面先為 AI 設計**：參數明確、名字一致、小而正交、少暗中魔法；名字與結構仍要整齊。人要用再另做上層。他說「基本上人不太會再去碰code了……後續有需要的話，再去依據這份初步的函數接口，去做一份人類能輕鬆寫的上層接口lib」。
 - **一堆待裁做成桌面網頁**：每份計畫一個自含的 HTML（圖多、只講結論、白話、細節摺疊、題號標好），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`。他說「派agent去做網頁說明，圖多、只講結論、白話、細節摺疊，放到桌面。」
 - **派工的模型**（12-19 傍晚改）：fable 負責架構規劃與複雜設計；opus 是主力，帶隊指揮；sonnet 是碼農與雜工（haiku 也可收資料）。他說「fable負責架構規劃與複雜設計，opus作爲主力帶隊指揮，sonnet作爲碼農和雜工」。小東西不用交給 fable。
-  - 實作：opus 帶隊，sonnet 寫；要架構或難的設計才請 fable 出規劃。
+  - 實作：opus 帶隊，sonnet 寫；要架構或難的設計才請 fable 出規劃，fable 規劃完就離場，不留著帶隊等人。實作中的漏洞由底下的人自己補；只有架構上的缺失才再請 fable 進場。他 12-19 晚：「fable主要是架構師角色……底下的人在實作的時候自然就能解決。除非是架構上的缺失，那才需要我重新進場規劃」。
+  - 任務書寫明要看的檔與段落；大檔先 `grep -n` 再讀需要的段，不整檔 cat。一個 agent 做一件事，約 60 輪或 context 約 10 萬就交接換人（token-cost-1219）。
   - 調查：opus-A 指揮；opus-B 帶幾隻 sonnet／haiku 收資料，整理匯總交 fable；fable 出結論，途中想多知道什麼由 opus-B 帶 sonnet／haiku 再去收；opus-B 審過、細化（一樣帶 sonnet／haiku）。
   - 所有 agent 都守 `wf/` 與 spec 的規矩，以及 py／c++ 的程式規矩（`proto9/spec/impl/`）。
 - **真 CLI 測試用最便宜的模型隨便試**：haiku、luna、最便宜的 flash；貴的每次要他說；不在活樹、不抄登入資料。他說「允許。反正只要用最便宜的haiku或luna，那想試多少次都可以」。
