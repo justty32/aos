@@ -34,9 +34,9 @@ Before writing a program or splitting one, list each file, its job in one senten
 
 ## Sizes
 
-### Code files stay within 300 lines
+### Code files stay within 300 lines and 8 KB
 
-Code files over 300 lines should be split. Every file changed must end within 300 lines; split an already oversized file in the same change. Count all lines, including comments and blanks.
+Code files over 300 lines or 8 KB should be split. Every file changed must end within 300 lines and 8 KB; split an already oversized file in the same change. Count all lines and bytes, including comments and blanks.
 
 ### Lines stay within 200 characters
 
