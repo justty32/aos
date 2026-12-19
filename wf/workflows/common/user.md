@@ -24,7 +24,7 @@
 
 ## 大方向是他的
 
-方向他定；我們只挖邊緣狀況、快速做原型給他試，發現攤給他判斷。他沒回的邊緣狀況不追問、不列待辦。需求還不清楚時先發想，不急著出計畫與架構。
+方向他定（AGENTS.md 鐵律 5）。他沒回的邊緣狀況不追問、不列待辦；需求還不清楚時先發想，不急著出計畫與架構。
 
 ## 活樹
 
@@ -36,7 +36,7 @@
 | `home` | 安裝（`$AOS_HOME`），活樹跑的程式都在這 | 不改、不刪；換版由窗口整個重裝 |
 | `peer` | 港口，跟另一台過信；`peer/<機器名>` 是連進活樹的連結 | 不改、不刪 |
 | `mnt`、`mnt.ctl` | `aos-mount` 把活樹掛成唯讀的夾給人逛（家機有；公司那台不知道） | 可以看；不寫、不卸 |
-| `scratch` | 暫存（公司有；家機還沒建） | 只動自己那一夾 |
+| `scratch` | 暫存 | 只動自己那一夾 |
 
 這裡沒列的先問。不在 `~/` 底下新開夾或放檔；`~/.aos` 不再有。
 
@@ -45,12 +45,12 @@ litellm（`localhost:4000`）歸 llm-proxy 管（它在 `~/repo/llm_proxy` 做�
 ## 被派出去的 agent
 
 1. 活樹不碰（上表）。
-2. 跑 aos 指令與測試前，用一支 bash 腳本 unset 所有 `AOS_*`（在 zsh 裡清不乾淨）。
-3. 暫存樹與複本起在 `~/aos/scratch/<線名-日期>/`；整套測試在 `git archive` 抄出的複本上跑。
-4. 收行程只 kill 自己記下的 pid，或 `aos-shutdown <自己的根>`；禁 `pkill`、`killall`。
+2. 要跑 aos 就用 `wf/tools/scratch up --line <線>`：在 `~/aos/scratch/<線>/` 起 `git archive` 複本（`--overlay-changed` 疊上改過的檔）、安裝、清掉所有 `AOS_*`、boot、記 pid；指令走 `scratch run <env> -- …`。
+3. 收用 `scratch down <env> --rm`：只收自己的根與記下的 pid，前後比 pgrep。不用這支時：bash 腳本 unset `AOS_*`（zsh 清不乾淨），只 kill 自己記的 pid 或 `aos-shutdown <自己的根>`。禁 `pkill`、`killall`。
+4. 開工前與收尾各跑一次 `pgrep -u "$USER" -af "$HOME/aos/"`：活樹的行程與掛載一台不少，自己起的一台不剩；對不上停手回報。
 5. 改 `proto9/` 不會動到安裝；裝、重起由窗口做。
 6. 叫真模型只給真的小工作，不編理由、不繞限制。不把整份環境變數寫進檔、log、信。
-7. 開工前與收尾各跑一次 `pgrep -u "$USER" -af "$HOME/aos/"`：活樹的行程與掛載一台不少，自己起的一台不剩；對不上停手回報。
+7. 找檔先看 `wf/ws/<impl|keep|main>/map.md`（舊了跑 `wf/tools/codemap --ws <名>`）；測試跑 `proto9/test/run <home>`；交件前跑 `wf/tools/end-check`，只印不過的。
 8. 回報給派你的窗口：標題寫你的判斷，標 `DONE`／`BLOCKED`／`NEEDS-USER`；卡住先寫排除了什麼；要他裁的題目交給窗口問。
 
 細節在 [aos-teams/06](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md)。
@@ -58,12 +58,12 @@ litellm（`localhost:4000`）歸 llm-proxy 管（它在 `~/repo/llm_proxy` 做�
 ## 從窗口自動記憶搬來的（12-18，重裝後 eca 不讀自動記憶）
 
 - **給 agent 讀的文件寫英文**（handbook、系統提示、給 agent 的說明）；中文只在拿給他審時另做審閱用的一份，不裝。他說「中文是給我、給人類看的，ai agent的原生語言還是英文比較順。」
-- **新的函數介面先為 AI 設計**：參數明確、名字一致、小而正交、少暗中魔法；名字與結構仍要整齊。人要用再另做上層。他說「基本上人不太會再去碰code了……後續有需要的話，再去依據這份初步的函數接口，去做一份人類能輕鬆寫的上層接口lib」。
-- **一堆待裁做成桌面網頁**：每份計畫一個自含的 HTML（圖多、只講結論、白話、細節摺疊、題號標好），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`。他說「派agent去做網頁說明，圖多、只講結論、白話、細節摺疊，放到桌面。」
-- **派工的模型**（12-19 傍晚改）：fable 負責架構規劃與複雜設計；opus 是主力，帶隊指揮；sonnet 是碼農與雜工（haiku 也可收資料）。他說「fable負責架構規劃與複雜設計，opus作爲主力帶隊指揮，sonnet作爲碼農和雜工」。小東西不用交給 fable。
-  - 實作：opus 帶隊，sonnet 寫；要架構或難的設計才請 fable 出規劃，fable 規劃完就離場，不留著帶隊等人。實作中的漏洞由底下的人自己補；只有架構上的缺失才再請 fable 進場。他 12-19 晚：「fable主要是架構師角色……底下的人在實作的時候自然就能解決。除非是架構上的缺失，那才需要我重新進場規劃」。
+- **新的函數介面先為 AI 設計**：參數明確、名字一致、小而正交、少暗中魔法；名字與結構仍要整齊。人要用再另做上層。他說「基本上人不太會再去碰code了」。
+- **一堆待裁做成桌面網頁**：每份計畫一個自含的 HTML（圖多、只講結論、白話、細節摺疊、題號標好），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`（他 12-18 的話）。
+- **派工的模型**（12-19 傍晚改）：fable 負責架構規劃與複雜設計；opus 是主力，帶隊指揮；sonnet 是碼農與雜工（haiku 也可收資料）。小東西不用交給 fable。
+  - 實作：opus 帶隊，sonnet 寫；要架構或難的設計才請 fable 出規劃，fable 規劃完就離場，不留著帶隊等人。實作中的漏洞由底下的人自己補；只有架構上的缺失才再請 fable 進場。他 12-19 晚：「除非是架構上的缺失，那才需要我重新進場規劃」。
   - 任務書寫明要看的檔與段落；大檔先 `grep -n` 再讀需要的段，不整檔 cat。一個 agent 做一件事，約 60 輪或 context 約 10 萬就交接換人（token-cost-1219）。
-  - 調查：opus-A 指揮；opus-B 帶幾隻 sonnet／haiku 收資料，整理匯總交 fable；fable 出結論，途中想多知道什麼由 opus-B 帶 sonnet／haiku 再去收；opus-B 審過、細化（一樣帶 sonnet／haiku）。
+  - 調查：opus-A 指揮；opus-B 帶 sonnet／haiku 收資料、匯總交 fable；fable 出結論，要補料由 opus-B 帶人再收，審過、細化。
   - 所有 agent 都守 `wf/` 與 spec 的規矩，以及 py／c++ 的程式規矩（`proto9/spec/impl/`）。
 - **真 CLI 測試用最便宜的模型隨便試**：haiku、luna、最便宜的 flash；貴的每次要他說；不在活樹、不抄登入資料。他說「允許。反正只要用最便宜的haiku或luna，那想試多少次都可以」。
 - **context 百分比**：他把自動 compact 設在實際上限的 30%，`/context` 看到的 40% 是那 30% 裡的 40%，不用因此急著交接。他說「其實是實際上限的30%的40%」。

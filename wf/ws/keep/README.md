@@ -1,0 +1,37 @@
+Workstation of keep, everything but the code: specs, wf (workflows, progress, tools) and the handbook; what it owns, which rules hold, where the tools are.
+
+# ws/keep
+
+← [AGENTS.md](../../../AGENTS.md)｜[now](now.md)｜[map](map.md)
+
+## Owns
+
+- `proto9/spec` (English, the master) and `proto9/spec-zh` (Chinese, made from the English), `proto9/install/handbook`.
+- `wf/`: workflows, `progress/`, `inbox/`, and the toolbox `wf/tools/`.
+- Not here: `proto9/lib`, `proto9/tool`, `proto9/src`, `proto9/test` (ws/impl).
+
+## Rules
+
+- Specs: how to write them is the spec of specs, [proto9/spec/spec/](../../../proto9/spec/spec/readme.md) (`main.md`, `writing.md`). A changed spec file has its pair in the other tree.
+- Spec checker: `python3 proto9/spec/spec/.exec proto9/spec --same-as proto9/spec-zh` (`end-check` runs it for you).
+- `wf/` docs: Traditional Chinese for the user, English for agents; a doc over 8 KB is split by `##` ([STRUCTURE](../../STRUCTURE.md)). Each layer points only to the next one down.
+- Progress entries change only via `commit-request --op progress_upsert|progress_delete`.
+
+## Toolbox
+
+- `wf/tools/`: `scratch`, `codemap`, `end-check`, `commit-request`, `scratch-sweep`, `repo-check`.
+- A new tool gets one line in [user.md](../../workflows/common/user.md) 「被派出去的 agent」 ("to do X use Y"); a tool no one used for a month goes.
+- Three agents redoing the same thing within a week: decide whether it becomes a tool.
+
+## How to work
+
+1. Find: [map.md](map.md); one folder in full: `wf/tools/codemap <folder>`; then `grep -n` and read only that range.
+2. Before hand-in: `wf/tools/end-check` prints ok. Overwrite [now.md](now.md) in the same hand-in.
+
+## Files
+
+| File | What |
+|---|---|
+| `README.md` | this |
+| `now.md` | the task in hand; overwrite, never append (≤4 KB) |
+| `map.md` | `wf/tools/codemap --ws keep` writes it; not edited by hand (≤8 KB) |

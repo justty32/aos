@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Print a compact markdown code map (path, files, first sentences, fn:line) of folders within a byte budget."""
+import os
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import codemap_scan as cs  # noqa: E402
+from codemap_render import assemble, visible  # noqa: E402
+
+USAGE = """usage: codemap [--max-bytes N] [--depth D] [-o FILE] PATH...
+       codemap --ws impl|keep|main [-o FILE]     (default -o wf/ws/<ws>/map.md)
+Maps folders: per file size, first sentence, top-level fn:line. Degrades detail to fit --max-bytes (default 8000).
+Exit: 0 ok, 1 map does not fit the budget, 2 bad usage."""
+PRESETS = {'impl': ['proto9/lib', 'proto9/tool', 'proto9/src'],
+           'keep': ['proto9/spec', 'wf', 'proto9/install/handbook']}
+
+
+def repo_root():
+    r = subprocess.run(['git', '-C', HERE, 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else os.path.abspath(os.path.join(HERE, '..', '..'))
+
+
+class Node:
+    def __init__(self, path, disp, depth=0):
+        self.path, self.disp, self.files, self.kids, self.depth = path, disp, [], [], depth
+        self.readme, self.level, self.flat, self.extra = '', 0, False, (0, 0)
+
+    def own(self):
+        return len(self.files), sum(f[1] for f in self.files)
+
+    def total(self):
+        n, b = self.own()
+        n, b = n + self.extra[0], b + self.extra[1]
+        for k in self.kids:
+            kn, kb = k.total()
+            n, b = n + kn, b + kb
+        return n, b
+
+
+def walk_totals(path):
+    n = b = 0
+    for d, dirs, names in os.walk(path):
+        dirs[:] = [x for x in dirs if x not in cs.SKIP_DIRS and not x.startswith('.')]
+        for x in names:
+            r = cs.info(os.path.join(d, x))
+            if r:
+                n, b = n + 1, b + r[0]
+    return n, b
+
+
+def build(path, disp, depth, limit):
+    node = Node(path, disp, depth)
+    try:
+        names = sorted(os.listdir(path))
+    except OSError:
+        return node
+    for x in names:
+        full = os.path.join(path, x)
+        if os.path.isdir(full):
+            if x in cs.SKIP_DIRS or x.startswith('.'):
+                continue
+            if depth >= limit:
+                node.extra = tuple(a + b for a, b in zip(node.extra, walk_totals(full)))
+            else:
+                node.kids.append(build(full, disp + x + '/', depth + 1, limit))
+        else:
+            r = cs.info(full)
+            if r:
+                node.files.append((x, r[0], r[1], r[2]))
+                if x.lower() == 'readme.md':
+                    node.readme = r[1]
+    return node
+
+
+def main(argv):
+    limit, depth, out, ws, paths, it = 8000, 99, None, None, [], iter(argv)
+    for a in it:
+        if a in ('-h', '--help', 'help'):
+            print(USAGE)
+            return 0
+        if a in ('--max-bytes', '--depth', '-o', '--ws'):
+            v = next(it, None)
+            if v is None:
+                print(USAGE, file=sys.stderr)
+                return 2
+            if a == '--max-bytes' or a == '--depth':
+                if not v.isdigit():
+                    print(f'codemap: {a} needs a number', file=sys.stderr)
+                    return 2
+                limit, depth = (int(v), depth) if a == '--max-bytes' else (limit, int(v))
+            elif a == '-o':
+                out = v
+            else:
+                ws = v
+        elif a.startswith('-'):
+            print(USAGE, file=sys.stderr)
+            return 2
+        else:
+            paths.append(a)
+    if bool(ws) == bool(paths) or (ws and ws not in ('impl', 'keep', 'main')):
+        print(USAGE, file=sys.stderr)
+        return 2
+    root = repo_root()
+    roots = []
+    if ws == 'main':
+        top = build(root, './', 0, 0)
+        top.level, top.files = 3, [f for f in top.files]
+        top.extra = (0, 0)
+        for x in sorted(os.listdir(root)):
+            full = os.path.join(root, x)
+            if os.path.isdir(full) and x not in cs.SKIP_DIRS and not x.startswith('.'):
+                top.kids.append(build(full, x + '/', 1, 1 if x in ('thinking', 'proto8') else 2))
+        for n in visible(top, []):
+            n.flat = n is not top
+        top.flat, roots = False, [top]
+        head = 'Folder map of the aos repo top level, 2 levels, for the main workstation (generated).\n'
+    else:
+        todo = PRESETS.get(ws) or paths
+        for p in todo:
+            full = p if os.path.isabs(p) else os.path.join(root, p)
+            rel = os.path.relpath(full, root)
+            disp = (full if rel.startswith('..') else rel).rstrip('/') + '/'
+            roots.append(build(os.path.normpath(full), disp, 0, depth))
+        what = ', '.join(todo)
+        head = f'Code map of {what} for the {ws} workstation (generated).\n' if ws else f'Code map of {what} (generated).\n'
+    head += f'<!-- generated by wf/tools/codemap {"--ws " + ws if ws else " ".join(paths)}; do not edit by hand -->\n\n'
+    text, used, ok = assemble(roots, head, limit)
+    if out is None and ws:
+        out = os.path.join(root, 'wf', 'ws', ws, 'map.md')
+    if out:
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        with open(out, 'w', encoding='utf-8') as f:
+            f.write(text)
+    else:
+        sys.stdout.write(text)
+    print(f'codemap: {len(text.encode())} bytes, degrade level {used}' + ('' if ok else ', STILL OVER BUDGET'), file=sys.stderr)
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,30 @@
+Workstation of main, the window: takes the user's words, splits them into tasks for impl and keep, keeps progress; does not read code.
+
+# ws/main
+
+← [AGENTS.md](../../../AGENTS.md)｜[now](now.md)｜[map](map.md)
+
+## Owns
+
+- Talking with the user ([user.md](../../workflows/common/user.md) whole), `wf/progress/`, `wf/HANDOFF.md`, the day index `thinking/<month>/<day>/README.md`.
+- Splitting work: code to [ws/impl](../impl/README.md), specs, wf and tools to [ws/keep](../keep/README.md).
+- The install and the live tree (only the window installs, reboots, writes to `~/aos/run`).
+
+## Dispatch
+
+- fable plans architecture and leaves once the plan is written; opus leads a line; sonnet writes code; haiku collects data.
+- A brief names the files and sections to read (big files: `grep -n` first), what to change, how to verify; ≤4 KB.
+- One agent, one job; about 60 turns or 100K context: hand over to a new one.
+- Reports come back ≤4 KB, titled with a verdict and DONE / BLOCKED / NEEDS-USER.
+
+## Tools
+
+- `wf/tools/commit-request` (hand-ins, `--op progress_upsert`), `wf/tools/end-check`, `wf/tools/codemap --ws main|impl|keep`, `wf/tools/scratch-sweep`, `wf/tools/repo-check`.
+
+## Files
+
+| File | What |
+|---|---|
+| `README.md` | this |
+| `now.md` | what is in hand now; overwrite, never append (≤4 KB) |
+| `map.md` | `wf/tools/codemap --ws main` writes it: the repo's top level (≤8 KB) |

@@ -9,7 +9,7 @@
 
 | 驗證 | 指令 | 誰跑 |
 |------|------|------|
-| proto9（沒有測試，12-14 起） | `bash -n`／`python3 -m py_compile` 改過的檔，再手跑；見下面「proto9」 | agent |
+| proto9 | `wf/tools/scratch up --line <線> --overlay-changed`，再 `proto9/test/run <env>/home`；改過的檔 `bash -n`／`python3 -m py_compile`，其餘手跑；見下面「proto9」 | agent |
 | **proto8 cpp（改完必跑）** | 見下面「proto8」 | agent |
 | 要真模型、外部 CLI agent、跨機的 | 照該實驗檔的步驟 | 使用者 → 新題當場問或由窗口寄他的信箱（只有窗口 main/main、alt/main 可以寄，第 440 段；12-16 起沒有信箱，他不在就只記進度；見 [user.md「什麼要先問他」](../common/user.md#什麼要先問他)），進度記在 [progress.json](../../progress.json)、標「等使用者」；本機 LM Studio 跑得動的部分我自己跑 |
 
@@ -19,7 +19,7 @@
 
 ## proto9
 
-12-14 起 proto9 沒有測試：各夾的 `test*.sh`、`tests/`、原型的 `run.sh`、`run-webchat.sh`、`real.sh`、`eca.sh` 都刪了（使用者第 679 段「測試通通刪掉。」，選項框選「proto9 全部測試」）。改完只做 `bash -n`／`python3 -m py_compile`，要確認行為就照各夾 README 手跑（先清 `AOS_*`，見 [02「不碰跑著的樹」](02-不碰跑著的樹.md)）。換版、搬夾前後整體比一次，照 [03 整套驗法](03-整套驗法.md)（清單在 repo、腳本在各台暫存夾）。
+12-19 晚起 proto9 的測試在 [proto9/test/](../../../proto9/test/README.md)（`aos decl` 讀法與連結器的固定輸出、新舊兩個家逐位元組比對；`--base <舊 home>` 才跑比對），一支 `proto9/test/run <home>` 跑全部、只印不過的與計數。在那之前，12-14 起 proto9 沒有測試：各夾的 `test*.sh`、`tests/`、原型的 `run.sh`、`run-webchat.sh`、`real.sh`、`eca.sh` 都刪了（使用者第 679 段「測試通通刪掉。」，選項框選「proto9 全部測試」）。改完只做 `bash -n`／`python3 -m py_compile`，要確認行為就照各夾 README 手跑（先清 `AOS_*`，見 [02「不碰跑著的樹」](02-不碰跑著的樹.md)）。換版、搬夾前後整體比一次，照 [03 整套驗法](03-整套驗法.md)（清單在 repo、腳本在各台暫存夾）。
 
 <a id="proto8"></a>
 <a id="proto8不在-ctest-裡"></a>

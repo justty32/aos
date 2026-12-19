@@ -62,6 +62,21 @@
         "~/repo/aos-private/tg/setup.md"
       ],
       "since": "2026-12-19"
+    },
+    "toolbox": {
+      "title": "工具箱：scratch、codemap、end-check、proto9/test、工位 wf/ws",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-19 晚做好 scratch up/down、codemap、end-check、proto9/test 與 wf/ws 三個工位，AGENTS.md 歷史搬出必讀鏈（線 toolbox-1219）。",
+        "剩：proto9/README 的表加 test/ 一列（那檔 spec-zh-1219 claim 著，等它交完）；共用小工具（原子寫檔與 json、時間與 log、限額模組）等 eca 線收工再做。"
+      ],
+      "next": "spec-zh-1219 交完後補 proto9/README 的 test/ 一列；eca 線收工後開共用小工具的線。",
+      "see": [
+        "[harden](../thinking/2026-12/19/token-cost-1219/harden.md)",
+        "[ws/keep](ws/keep/README.md)"
+      ],
+      "since": "2026-12-19"
     }
   }
 }
