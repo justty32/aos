@@ -28,7 +28,7 @@ The searching program defines how to use the definition once found.
 
 ## Programs do not write into it
 
-Anything a program must remember itself (for example timeout or readonly changed in the interface checker) is stored outside `$AOS_HOME`. The location is up to the implementation.
+Anything a program must remember itself is stored outside `$AOS_HOME`. The location is up to the implementation.
 
 ## Install
 

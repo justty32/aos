@@ -10,7 +10,7 @@
 
 ### bin/
 
-`$AOS_HOME/bin/`：人會打的指令，也包括 aos-iface-check 這類檢查器。裡面的名字是 `aos`，或以 `aos-` 開頭。
+`$AOS_HOME/bin/`：人會打的指令。裡面的名字是 `aos`，或以 `aos-` 開頭。
 
 ### bin/ 只放指令
 
