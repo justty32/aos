@@ -16,7 +16,7 @@
 
 | 夾 | 放什麼 |
 |---|---|
-| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、`aosdecl`（讀 X 的宣告 `.decl`：找、讀、合、哪一條來答，不叫 X）、`aosdeclw`（寫的那邊：help 列變成宣告的條、跑著的本體寫 `X/.decl/`）、`aoslog`（proc 的 log：一行的格式、修剪、開檔） |
+| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、讀宣告的六支（不叫 X）：`aosdecl`（鍵：哪些鍵看、寫得對不對、哪一條來答、哪些以這些字開頭、help 會印的那幾行）、`aosdeclfields`（一個呼叫的欄位該長怎樣、一條成本）、`aosdeclread`（一份宣告的 JSON：`decl`、`calls`、自己的條、`include` 的各項、`.decl` 夾裡的檔）、`aosdeclinc`（include 的位址：怎麼印、指到哪、讀出那份宣告）、`aosdeclflat`（一份宣告連同 include 攤平：照順序、`at`、一樣的只算一次、自己的條疊上去）、`aosdeclload`（載入 X 的宣告 `Decl`：找 `.decl`、檔或夾裡每個檔攤平再合、工具夾、`.json` 檔當一份）、`aosdeclw`（寫的那邊：help 列變成宣告的條、跑著的本體寫 `X/.decl/`）、`aoslog`（proc 的 log：一行的格式、修剪、開檔） |
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help 與存進本體的那份），agent、eca、kernel 各級共用 |

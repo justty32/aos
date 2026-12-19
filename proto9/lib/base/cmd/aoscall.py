@@ -1,11 +1,12 @@
 # aoscall.py: `aos call X [WORDS...]` -- look at X once, then aos exec or aos req; when both sides answer, neither (exit 2).
 # "aos call", "aos call looks at the declaration first" and "aos call chooses once" in aos-spec/base/cmd/req; the lines
-# it says in the details of "aos call" there. X's declaration first (aosdecl), then the files (sides()).
+# it says in the details of "aos call" there. X's declaration first (aosdeclload, aosdecl), then the files (sides()).
 import os
 import shlex
 
 import aosaspect
 import aosdecl
+import aosdeclload
 import aosmt
 import aosops
 import aosreq
@@ -45,7 +46,7 @@ def choose(x, words, env, warn):
     """Chooses, sends and runs nothing -> {'side': 'exec' | 'req' | 'both' | 'none', 'by': 'decl' | 'files', 'exec': what
     the exec side rests on or None, 'req': the same}. X's declaration first: an entry answering on one side or both
     decides; none answering (or no declaration), the files. What is written wrong in the declaration: warn, a line each."""
-    d = aosdecl.load(x, env)
+    d = aosdeclload.load(x, env)
     for p in d.problems if d else ():
         warn(p)
     a = aosdecl.answers(d, words)

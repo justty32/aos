@@ -2,13 +2,14 @@
 # base/cost.md (".cost", "The cost table", "One cost", "Which entry answers", "The cost lines", "A .cost program") and
 # base/cmd/cost.md ("aos cost", "aos cost calls nothing", "Exit codes of aos cost"). A table is only read; a program
 # is run as the asker, stdin empty, AOS_OBJ=X, AOS_OP=cost, no recursion guard, given up after aosquick.WAIT seconds.
-# Without a .cost, X's .decl (aosdecl) answers: the entry "Which entry answers" in base/decl.md picks, its "cost" field.
+# Without a .cost, X's .decl (aosdeclload, aosdecl) answers: the entry "Which entry answers" in base/decl.md picks, its "cost" field.
 import json
 import os
 
 import aosdecl
+import aosdeclload
 import aosmt
-from aosdecl import is_cost      # "One cost": the same check where a declaration's "cost" is read
+from aosdeclfields import is_cost      # "One cost": the same check where a declaration's "cost" is read
 from aosquick import TIMED_OUT, WAIT, run_quick
 
 OK, NONE, WRONG = 0, 1, 2      # answered; X declares nothing for these words; no X, or X is not there
@@ -49,7 +50,7 @@ def lines(t, keys):
 def from_decl(x, words, env, none, warn):
     """X has no .cost but a .decl: the entry that answers the words, its "cost"; no words, every entry that has one.
     What is written wrong in the declaration: a warning each."""
-    d = aosdecl.load(x, env)
+    d = aosdeclload.load(x, env)
     for p in d.problems:
         warn(p)
     if not words:
@@ -84,7 +85,7 @@ def main(x, words, env, say, warn=None):
         return none('%s is a file, and only a folder has a .cost' % x)
     f = aosmt.find_cost(x, env)
     if f is None:
-        if aosdecl.find(x, env) is not None:      # side by side: the declaration only when there is no .cost at all
+        if aosdeclload.find(x, env) is not None:      # side by side: the declaration only when there is no .cost at all
             return from_decl(x, words, env, none, warn or (lambda s: say('warning: ' + s)))
         return none('%s has no .cost' % x)
     if aosmt.usable(f):      # "A .cost program": run with the words, as the asker

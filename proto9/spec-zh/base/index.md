@@ -14,8 +14,9 @@
 | 細項 | [call-detail.md](call-detail.md) | call.md 與 call-help.md 幾條的邊角：怎樣算收請求、只轉第一個字、`help` 印的那幾行、說明一個動作的那幾行 |
 | 支線 | [call-abi.md](call-abi.md) | 從 call.md 切出來的呼叫慣例：一次呼叫兩邊各傳什麼、回什麼，收成一張表，不另定規則 |
 | 支線 | [cost.md](cost.md) | 宣稱的成本：物件可以在 `.cost` 裡說叫它要花多少；是表或程式、一條成本怎麼寫、哪一條來答、答的那幾行、宣稱的成本只是一句話；細項在檔尾 |
-| 支線 | [decl.md](decl.md) | 宣告：物件可以在 `.decl`（檔或夾）裡寫它能被怎麼叫；一份宣告、鍵、哪一條來答、宣告只是一句話、誰寫 |
+| 支線 | [decl.md](decl.md) | 宣告：物件可以在 `.decl`（檔或夾）裡寫它能被怎麼叫；一份宣告、include、鍵（exec、req 與另外六個操作）、哪一條來答、宣告只是一句話、誰寫 |
 | 支線 | [decl-fields.md](decl-fields.md) | 從 decl.md 切出來的欄位：一個呼叫的欄位、參數的一項、stdin 與 stdout、怎麼組出呼叫與工具描述 |
+| 支線 | [decl-include.md](decl-include.md) | 從 decl.md 切出來的 include：位址與它指到哪、`at`、什麼會進來、同一個鍵出現兩次、找不到、繞圈；細項在檔尾 |
 | 細項 | [decl-detail.md](decl-detail.md) | decl.md 與 decl-fields.md 幾條的邊角：寫錯時、跟實際對不上時 |
 | 支線 | [cmd/](cmd/readme.md) | aos 指令：出廠的 `aos` 怎麼照七個操作轉派、只解釋不執行；代發請求 `aos req`、先看再選的 `aos call`、說出能叫什麼的 `aos help`、說出要花多少的 `aos cost`、說出宣告的 `aos decl`、只打 `aos` 進的特殊模式；細項也在夾裡 |
 | 子領域 | [req/](req/readme.md) | 請求規範，另一份規範 |

@@ -19,7 +19,8 @@ X/.aosdecl  X/.aos/decl  X/.decl
 ## File or folder
 
 - Links in the folder are followed to the end too. Links to nothing, and links to a folder, are ignored.
-- If two declarations declare the same key, that entry counts in neither and the key is undeclared. The reader prints one English line on stderr naming the key and the two files. Other entries of both files are used.
+- If two declarations declare the same key with entries that are not equal, that entry counts in neither and the key is undeclared. The reader prints one English line on stderr naming the key and the two files. Other entries of both files are used.
+- Equal entries count once; the one kept is from the first file by name.
 - If `.decl` is a folder that cannot be listed, none of it is declared. The reader prints one English line on stderr naming the folder and the reason.
 
 ## One declaration
@@ -37,7 +38,7 @@ Versions:
 
 ## Declaration keys
 
-A key whose first word (cut at the first blank, TAB, or newline) is `exec` or `req`, or that is `.` once blanks at its ends are dropped, must be written exactly: one blank between words, no blank at either end, no TAB, newline, or other control character in a word. Otherwise that entry counts as undeclared, and the reader prints one English line on stderr naming the file and the key.
+A key whose first word (cut at the first blank, TAB, or newline) is `exec`, `req`, or one of the other six base operations, or that is `.` once blanks at its ends are dropped, must be written exactly: one blank between words, no blank at either end, no TAB, newline, or other control character in a word. Otherwise that entry counts as undeclared, and the reader prints one English line on stderr naming the file and the key.
 
 Some calls cannot be written as one key:
 
@@ -46,6 +47,8 @@ Some calls cannot be written as one key:
 - A word that is a level and can also be called alone (for example printing a value, and `set` replacing it): write two entries, `req v` and `req v set`.
 
 ## Which declaration entry answers
+
+Example: with entries `exec`, `req a say`, and `req a <name> rm`, `req a say hi` matches `req a say`, `req a b rm x` matches `req a <name> rm`, `exec a open` matches `exec`, and `req a ls` matches nothing.
 
 - One `<name>` matches exactly one word, never none.
 - When two entries of the same length both match, compare word by word from the left: at the first position where they differ, the entry with the literal word answers. Example: `req a <name> rm` and `req a b <name>` both match `req a b rm`; the third word `b` is literal, so `req a b <name>` answers.

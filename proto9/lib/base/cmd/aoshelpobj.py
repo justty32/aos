@@ -2,69 +2,24 @@
 # "aos help" in aos-spec/base/cmd/help, "help" in aos-spec/base/call. Order: the request side first, then the exec side; what is attached under X sorted by name. Runs at
 # most one request and one program, each for at most WAIT seconds; a tool (a folder with tooldef.json) is never run,
 # its tooldef.json is read; a file is never run; nothing is started (no kernel, no start, no wake). X taking no
-# requests now and having a .decl: the request side's lines come from the declaration (aosdecl), under a header saying so.
-import json
+# requests now and having a .decl: the request side's lines come from the declaration (aosdeclload, aosdecl), under a header saying so;
+# what is said of tools and attached programs: aoshelpatt.
 import os
 import shlex
 
-import aosaspect
 import aosdecl
+import aosdeclload
 import aosmt
 import aosreq
+from aoshelpatt import attached_lines, is_tool, tool_row
 from aosquick import TIMED_OUT, WAIT, run_quick
 
 OK, NOTHING, WRONG = 0, 1, 2      # at least one answer; X is there but nothing answered; a wrong call or word
-TOOLDEF = 'tooldef.json'
 
 
 def header(verb, x, words):
     """The line a group starts with: the call typed, with help put back as req or exec."""
     return '# aos %s %s\n' % (verb, shlex.join([x] + list(words)))
-
-
-def first_sentence(s):
-    s = ' '.join(str(s).split())
-    i = s.find('. ')
-    return s[:i + 1] if i >= 0 else s
-
-
-def tool_desc(d):
-    """The first sentence of a tool's description, from its tooldef.json (it is not run: a tool takes no words, "What
-    is not called with words" in base/call)."""
-    try:
-        with open(os.path.join(d, TOOLDEF), 'rb') as fh:
-            return first_sentence(json.loads(fh.read(aosmt.META_MAX).decode('utf-8')).get('description', ''))
-    except (OSError, ValueError, AttributeError):
-        return '(its tooldef.json cannot be read)'
-
-
-def tool_row(d):
-    return '(no words; JSON on stdin)', '%s (a tool; all of it: aos read %s)' % (tool_desc(d), os.path.join(d, TOOLDEF))
-
-
-def is_tool(d):
-    return os.path.isfile(os.path.join(d, TOOLDEF))
-
-
-def attached_lines(x, env):
-    """One line for each X/<name> that has an exec metatable, sorted by name: a tool says its description, another program
-    says how to ask it. The names: listing X, and the names in X/meta.json's "ext" list (a mount does not list its
-    aspect folders, but finds them by name)."""
-    out = []
-    try:
-        names = os.listdir(x)
-    except OSError:
-        return ''
-    names = sorted(set(names) | set(aosaspect.ext_names(x)))
-    for n in names:
-        d = os.path.join(x, n)
-        if not n or n.startswith('.') or '/' in n or not os.path.isdir(d) or not aosmt.find_mt(d, 'exec', env):
-            continue
-        if is_tool(d):
-            out.append('%s\t%s (a tool)\n' % (n, tool_desc(d)))
-        else:
-            out.append('%s\ta program attached here; ask: aos help %s\n' % (n, shlex.join([x, n])))
-    return ''.join(out)
 
 
 def run_help(f, obj, words, env):
@@ -99,8 +54,8 @@ def exec_side(x, words, env):
 def decl_group(x, words, env, warn):
     """X takes no requests now: the request side's group from X's declaration ("aos help when X takes no requests"),
     its header saying so; '' when X declares nothing for the request side at these words."""
-    d = aosdecl.load(x, env)
-    if d is None or aosdecl.find(x, env) is None:      # a tool folder's tooldef.json declares no request
+    d = aosdeclload.load(x, env)
+    if d is None or aosdeclload.find(x, env) is None:      # a tool folder's tooldef.json declares no request
         return ''
     for p in d.problems:
         warn(p)

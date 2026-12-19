@@ -84,6 +84,8 @@ Spec: `iface/base/cmd/cost.md#/aos cost`
 
 - See how X declares it can be called, calling nothing:
   `aos decl X agent mail`
+- See which interfaces X includes, one a line, calling nothing:
+  `aos decl --claims X`
 - Check a declaration against X's own help (the request side needs X running):
   `aos decl --check X`
 
