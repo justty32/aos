@@ -30,7 +30,8 @@
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。
 - `agentsave.py`：`PROC/agent/save.json` 的寫與讀。
 - `agentsrc.py`：讀原始碼夾 S 的預設，與 S 和跑著的那隻共用的列表。
-- `agenttalk.py`：say、listen、ask、chat。
+- `agenttalk.py`：say、listen；`TalkMixin` 繼承 `agentask.py` 的 ask、chat。
+- `agentask.py`：ask（-t、-k；已交給 eca 正在跑的 CLI 那一輪的話逾時答 3）、chat。
 - `agenttimeout.py`：llm 的時限與 `agent llm timeout`。
 - `agenttools.py`：工具（給模型的 tooldef、叫工具、外面來的 `agent tools call`），與叫 llm 的 env（`llm_env`；eca-llm 沒拿到 `AOS_AGENT_SELF` 時擋不擋，`llm_selfless`）。
 - `agentusage.py`：用量與 `agent tokens`。

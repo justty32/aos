@@ -2,7 +2,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 
 # lib/agent/eca
 
-← [lib](../../README.md)｜規範：[spec/agent/eca](../../../spec/agent/eca/readme.md)（實作的選擇在 [impl.md](../../../spec/agent/eca/impl.md)）
+← [lib](../../README.md)｜規範：[spec/agent/eca](../../../spec/agent/eca/readme.md)（實作的選擇在 [impl/](../../../spec/agent/eca/impl/readme.md)）
 
 子夾：[claude/](claude/README.md)、[eca-a2a/](eca-a2a/README.md)、[guard/](guard/README.md)、[kernel/](kernel/README.md)（eca kernel 與 `aos-eca-run`：一台電腦同時開幾個 CLI）、[steps/](steps/README.md)。
 

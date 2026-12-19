@@ -39,6 +39,7 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - timer: run a program for an agent later or again and again. `doc/handbook/timer.md`
 - hook: run a program when something happens; the events. `doc/handbook/hook.md`
 - eca: an agent with a CLI screen. Open, close, look; what the CLI does itself. `doc/handbook/eca.md`
+- eca-kernel: the slots for coding CLIs on one computer. Who holds, who waits, the limits. `doc/handbook/eca-kernel.md`
 - wca: an agent whose model is a web chat. `doc/handbook/wca.md`
 - attention: the queue in front of the user. Ask the user, tell the user, get the answer. `doc/handbook/attention.md`
 - kernel: what starts things and keeps them. Start, kill, list, sleep, wake; an agent under you. `doc/handbook/kernel.md`

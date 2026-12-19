@@ -2,7 +2,7 @@ eca 畫面的護欄：Claude Code 的 PreToolUse hook，在 Bash 指令跑之前
 
 # lib/agent/eca/guard
 
-← [lib](../../../README.md)｜規範：[aos-spec/agent/eca/guard](../../../../spec/agent/eca/guard.md)（做法在 [eca/impl](../../../../spec/agent/eca/impl.md) 的「Every start of the CLI」與「Each judged step is one line」）
+← [lib](../../../README.md)｜規範：[aos-spec/agent/eca/guard](../../../../spec/agent/eca/guard.md)（做法在 [eca/impl/guard.md](../../../../spec/agent/eca/impl/guard.md) 的「Every start of the CLI」與「Each judged step is one line」）
 
 ## 入口
 

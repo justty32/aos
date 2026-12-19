@@ -34,6 +34,7 @@ Once its `.sock`s are open, a running agent declares the words it takes in `X/.d
 
 - Not yet taken in (in the queue, or waiting for the next model call): withdraw it automatically, as if it had never been said. The exit code is not 3.
 - Already taken into this round: it cannot be withdrawn and will still be answered. Return exit code 3; the last line of stdout is the message's id.
+- Not yet taken in, but already passed to a CLI turn that is running (see "Joining a running turn" in aos-spec/agent/eca): it cannot be withdrawn either. Return exit code 3, as above.
 
 Both cases explain in English on stdout; for examples, see details.
 

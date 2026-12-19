@@ -1,4 +1,4 @@
-This file is the "as-eca" branch of the eca spec: declaring eca at level X, its files, stopping, and eca-level extensions.
+This file is the "as-eca" branch of the eca spec: declaring eca at level X, its files, what it declares a call costs, stopping, and eca-level extensions.
 
 # eca: as-eca
 
@@ -25,11 +25,19 @@ An agent carries eca at level X by declaration: it is an eca if its list names e
 - `X/eca/steps/`: see the branch [events.md](events.md).
 - `X/eca/guard/`: see the branch [guard.md](guard.md).
 
+## What eca declares a call costs
+
+X's declaration (`X/.decl/`, see "How a running object writes" in aos-spec/base/decl) gives a `"cost"` (see "One cost" in aos-spec/base/cost) to the calls that may start a CLI. The kind `slot` is how many slots of the eca kernel the call holds (see aos-spec/agent/eca/kernel). It is declared with or without `AOS_ECA_KERNEL`.
+
+- `req eca open`: `{"slot": 1, "mem": null}`: the screen's CLI holds one slot while it runs; its memory is not said. Its `"exit"` gives 1 as `not opened: no screen for this llm, a model call running without it, or no slot free`.
+- On an eca, `req agent say` and `req agent ask`: `{"slot": [0, 1], "sec": [0, <the llm time limit>]}`: a round may start the CLI, which then holds one slot, or be answered without it, within the llm time limit in seconds (see the branch [timeout.md](timeout.md)).
+
 ## When eca is stopped
 
 When eca stops (the cases in "Callers still waiting at stop" in aos-spec/agent: `ctl stop`, or the kernel letting it stop itself before killing it), close any open screen as with close in main. Keep the conversation.
 
 - Stop and close even while answering; close's refusal does not apply. Keep the round per "Messages unanswered at stop" in aos-spec/agent and send it with the next message after restart.
+- Its CLIs end with it, so the slots of the eca kernel they hold come back by themselves; nothing is told to the eca kernel (see "How long a slot is held" in aos-spec/agent/eca/kernel).
 - Do not automatically open the screen on restart; use open yourself.
 - For rounds stopped by "Blocked while the screen is open", rerun automatically at restart if the screen is gone, per "When the screen is gone". If it remains (for example eca was killed by SIGKILL before closing it), wait until it is gone, then rerun per that rule.
 

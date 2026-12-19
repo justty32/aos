@@ -36,6 +36,15 @@ X 的 CLI 沒有畫面時（哪些 CLI 有畫面是實作），不開：返回�
 - 畫面開著時起的那一次，畫面不在了還沒回的，也算（少見，照樣擋）。
 - 畫面正在開的那一下子，新的一次問模型等畫面開好才起：不會有一次在 open 查過之後、畫面開好之前，在畫面外起來。
 
+### 畫面的名額
+
+X 的 env 有 `AOS_ECA_KERNEL` 時，畫面裡的 CLI 佔 eca kernel 的一個名額（見 aos規範/agent/eca/kernel）。open 在它別的拒絕之後、開任何東西之前先拿這個名額。沒有這個變數就什麼都不問。
+
+- 拿不到名額（沒有空的，或 eca kernel 拒絕、正在停）：open 拒絕，返回碼非 0，stdout 一句英文帶 eca kernel 的原因（哪一條上限）與誰佔著名額。什麼都不開。
+- 帶 `--wait [秒數]` 時，open 改成在 eca kernel 的隊伍裡等。這段等與等畫面外那一次問模型共用同一個期限；到期還沒拿到，照上一條拒絕。
+- eca kernel 連不上：open 當場拒絕，帶 `--wait` 也一樣。
+- 畫面開起來之後，名額跟著畫面裡的 CLI，佔到它結束：畫面被關、agent 停、人自己退出 CLI。
+
 ## close
 
 `X eca close`：關掉畫面，連裡面跑的全部收掉，對話保留。正在回答時拒絕關，返回碼非 0。
@@ -55,4 +64,5 @@ X 的 CLI 沒有畫面時（哪些 CLI 有畫面是實作），不開：返回�
 `X eca peek <指令>`：馬上回那個指令的結果，不排隊、不進對話。前面的 `/` 可以省略，會自動補上：`peek status` 就是 `peek /status`。
 
 - 現有 status、usage。status 的第一行跟 `X agent status` 的第一行一樣，後面怎麼寫是實作；usage 跟 `X agent tokens` 一樣。
+- X 的 env 有 `AOS_ECA_KERNEL` 時，status 多一行：`slot: none`、`slot: waiting <秒數> s (<cli>, <how>)` 或 `slot: held <號碼> <秒數> s (<cli>, <how>)`，說 X 的 CLI 在等 eca kernel 的名額還是佔著一個、多久了、哪一種 CLI、是 `turn` 還是 `screen`。
 - 其他指令（context 要問活著的畫面；compact、clear 會改對話）不能 peek：返回碼非 0，stdout 說請改用 `X agent say /xxx`，並列出能 peek 的。不會自動轉成排隊。

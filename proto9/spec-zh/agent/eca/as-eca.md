@@ -1,4 +1,4 @@
-這份是 eca 規範的支線「as-eca」：agent 的 X 這一級怎樣算帶了 eca、eca 的東西在哪、被停時怎樣、eca 這一級帶哪些擴充。
+這份是 eca 規範的支線「as-eca」：agent 的 X 這一級怎樣算帶了 eca、eca 的東西在哪、宣告一次呼叫的成本、被停時怎樣、eca 這一級帶哪些擴充。
 
 # eca：as-eca
 
@@ -25,11 +25,19 @@
 - `X/eca/steps/`：見支線 [events.md](events.md)。
 - `X/eca/guard/`：見支線 [guard.md](guard.md)。
 
+## eca 宣告一次呼叫的成本
+
+X 的宣告（`X/.decl/`，見 aos規範/base/decl 的「跑著的物件怎麼寫」）在可能起 CLI 的呼叫上帶 `"cost"`（見 aos規範/base/cost 的「一條成本」）。種類 `slot` 是這次呼叫佔 eca kernel 幾個名額（見 aos規範/agent/eca/kernel）。有沒有 `AOS_ECA_KERNEL` 都這樣宣告。
+
+- `req eca open`：`{"slot": 1, "mem": null}`：畫面裡的 CLI 跑著時佔一個名額；記憶體不說多少。它的 `"exit"` 把 1 寫成 `not opened: no screen for this llm, a model call running without it, or no slot free`。
+- 在 eca 上，`req agent say` 與 `req agent ask`：`{"slot": [0, 1], "sec": [0, <llm 的上限>]}`：一輪可能起 CLI（那時佔一個名額），也可能不用它就答；秒數在 llm 的上限內（見支線 [timeout.md](timeout.md)）。
+
 ## eca 被停
 
 eca 被停（見 aos規範/agent 的「被停時還在等的」那幾種：`ctl stop`，或被 kernel 收掉時讓它自己停）時，畫面開著就跟著關：做法同主線的 close，對話保留。
 
 - 正在回答時照樣停、照樣關，不照 close 拒絕。那一輪照 aos規範/agent 的「停時沒答完的話」：留著，再起後跟下一句一起送。
+- 它的 CLI 跟著結束，所以它們佔著的 eca kernel 名額自己會還；不用告訴 eca kernel（見 aos規範/agent/eca/kernel 的「名額佔多久」）。
 - 再起時不自動開畫面，要畫面自己 open。
 - 畫面開著時照「畫面開著時擋掉」擋下而停著的輪：再起時畫面不在，照「畫面不在了」自動重跑；畫面還在（停的時候沒關成，例如被 SIGKILL 收掉），照「畫面不在了」等畫面不在了再重跑。
 

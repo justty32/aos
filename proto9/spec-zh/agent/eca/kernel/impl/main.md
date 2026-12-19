@@ -67,7 +67,7 @@ K 最多等 3 秒讓手上的 `take` 與 `adopt` 回完，然後停。結束時�
 
 eca-run 把每個 CLI 放進它自己的一個 systemd scope，都在 `aos-eca.slice` 底下（見支線 [run.md](run.md)），scope 那行送的就是它的 cgroup 夾。
 
-- K 讀那裡的 `memory.current`、`memory.peak`、`cpu.stat` 的 `usage_usec`：scope 那行到時、之後每 10 秒、名額結束時再一次。最後不到 10 秒的那段可能少算。
+- K 讀那裡的 `memory.current`、`memory.peak`、`cpu.stat` 的 `usage_usec`：scope 那行到時、之後所有名額照同一個鐘每 10 秒、名額結束時 scope 還在才再讀一次；它很少還在，因為 scope 跟著它的 CLI 結束。所以 CLI 最後那幾秒不算進去，跑不到 10 秒的 CLI，看到的差不多只有第一次讀數。
 - orphan 的 `cgroup.procs` 每秒看一次；空了名額就還。
 - `mem`、`cpu` 加的是 K 自己這些名額，不是整個 slice：同一台電腦上別的 eca kernel 也可能用同一個 slice。
 - K 只讀。不往 cgroup 裡寫，也不對行程送訊號。

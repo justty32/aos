@@ -2,7 +2,7 @@ eca 的 claude 擴充（只對 Claude Code）與量帳號已用額度的 `eca-us
 
 # lib/agent/eca/claude
 
-← [lib](../../../README.md)｜規範：[spec/agent/eca/claude](../../../../spec/agent/eca/claude/readme.md)；`eca-usage` 見 [spec/agent/eca/eca-usage.md](../../../../spec/agent/eca/eca-usage.md) 與 [impl.md](../../../../spec/agent/eca/impl.md)「Calling eca-usage」（標著還沒有規範的部分）
+← [lib](../../../README.md)｜規範：[spec/agent/eca/claude](../../../../spec/agent/eca/claude/readme.md)；`eca-usage` 見 [spec/agent/eca/eca-usage.md](../../../../spec/agent/eca/eca-usage.md) 與 [impl/eca-usage.md](../../../../spec/agent/eca/impl/eca-usage.md)「Calling eca-usage」（標著還沒有規範的部分）
 
 ## 入口
 

@@ -12,6 +12,7 @@ eca 的 llm（`X agent llm` 印的那個）是一支 CLI 轉接：照 aos規範/
 
 - CLI 自己叫工具，所以回覆不帶 calls，text 是 CLI 這次最後的回答。
 - stdin 的 tools 那幾支，CLI 要用時經 aos-mcp 叫，aos-mcp 再經 `X agent tools call` 叫。
+- env 有 `AOS_ECA_KERNEL` 時，轉接每起一個 CLI 之前先向 eca kernel 拿一個名額，佔到那個 CLI 結束：一輪的那一次、compact 那一次、同一次裡再起一次的 CLI 都是（見 aos規範/agent/eca/kernel）。拿不到名額（被拒、被 drop、eca kernel 正在停或連不上）就不起 CLI：算一次沒問成，返回碼非 0（不用 3），stdout 寫 `no eca slot:` 與原因。沒有這個變數就什麼都不問。
 
 ### CLI 轉接收圖
 

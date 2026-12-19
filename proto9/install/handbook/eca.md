@@ -56,6 +56,11 @@ Spec: `iface/agent/eca/restart.md#/No compacting without AOS_AGENT_SELF`
 Spec: `iface/agent/eca/as-eca.md#/Where eca's things are`
 Spec: `iface/agent/eca/claude/main.md#/Where claude's things are`
 
+## slot
+
+With `AOS_ECA_KERNEL`, each CLI first takes an eca kernel slot; a round may wait and `eca open` be refused. See `doc/handbook/eca-kernel.md`.
+Spec: `iface/agent/eca/main.md#/CLI adapter`
+
 # req
 
 ## open
@@ -154,7 +159,7 @@ How a round goes through the CLI, in the order it happens:
 6. The adapter answers when the CLI is done, within its own time limit. `iface/agent/eca/timeout.md#/The CLI adapter's limit`
 7. The use the CLI reports is recorded. `iface/agent/eca/ledger.md#/usage.jsonl`
 
-Ours, not the spec's: `iface/agent/eca/impl.md`
+Ours, not the spec's: `iface/agent/eca/impl/readme.md`
 
 ## screen
 
