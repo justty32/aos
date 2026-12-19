@@ -21,7 +21,8 @@
 #              HEAD, and "dirty yes" when proto9 has changes not committed; not a git checkout -> "unknown".
 #        What it was installed from goes into doc/installed-from, three lines: "commit <hash|unknown>",
 #        "dirty <no|yes|unknown>", "installed <date -Iseconds>" (to go back, install that commit again).
-# exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use.
+# exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use, 3 installed, but a set
+#       under proto9/tool/ is neither installed nor declared not installed (TOOL_INSTALLED, TOOL_NOT_INSTALLED).
 set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
@@ -31,8 +32,13 @@ LIBD=$REPO/proto9/lib                        # the programs moved out of the pro
 SRC=$REPO/proto9/src                         # the shipped source folders
 EX=$REPO/proto9/example                      # the examples: only their tools are installed (tool/demo/)
 
+# Every folder under proto9/tool/ is either installed or declared not installed here; a new one that is neither is
+# reported at the end (exit 3, the tree itself is complete). Installed: <set>:<where it lands in $D>.
+TOOL_INSTALLED="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer"
+TOOL_NOT_INSTALLED="blueprint docs llm lualib quotes speccheck"   # run from the repo, or only docs (llm = llm-setup)
+
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message
-case "${1:-}" in -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in
@@ -150,6 +156,17 @@ EOF
 
 # no write permission left for anyone but the owner; nothing under $D is written by aos itself ("Programs do not write into it" in aos-spec/base/home).
 chmod -R go-w "$D" || die "chmod failed"
+# check proto9/tool/: every set installed (and there) or declared not installed; anything else is reported
+UNSORTED=
+for t in "$TP"/*/; do
+  n=$(basename "$t"); ok=
+  for e in $TOOL_INSTALLED; do
+    [ "${e%%:*}" = "$n" ] || continue
+    ok=1; [ -d "$D/${e#*:}" ] || UNSORTED="$UNSORTED $n(declared installed, but ${e#*:} is missing)"
+  done
+  for e in $TOOL_NOT_INSTALLED; do [ "$e" = "$n" ] && ok=1; done
+  [ -n "$ok" ] || UNSORTED="$UNSORTED $n"
+done
 echo "installed: $D"
 echo "from: commit $COMMIT, dirty $DIRTY (written in doc/installed-from)"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"
@@ -159,3 +176,8 @@ echo "to update: aos-shutdown <root>, rm -rf $D, install to $D again, aos-boot <
 echo "note: the shipped llm (src/llm) is FAKE: it only answers echo: <your words>. For real answers you need at least"
 echo "      one of: an OpenAI-compatible API endpoint you can reach (lib/llm/openai-text --url --model --key-file),"
 echo "      or a CLI the eca supports (Claude Code: src/eca-claude; codex, pi, agy: aos-eca-llm <cli>); see proto9/install/README.md"
+if [ -n "$UNSORTED" ]; then
+  echo "warning: install: proto9/tool/ has sets neither installed nor declared not installed:$UNSORTED" >&2
+  echo "         declare each in TOOL_INSTALLED (and copy it) or TOOL_NOT_INSTALLED in proto9/install/install; the tree itself is complete." >&2
+  exit 3
+fi
