@@ -108,3 +108,8 @@ At the end (16:06, checked by the commander): no scratch root, tmux server or fa
 - 人在畫面 `/clear`：欠著的作廢（match 拿掉後大概用不到，開工時再看）。
 - 其餘照 worker 推薦（失敗／逾時原樣重送不算對不上、20 萬字上限等，多半隨 match 一起消失）。
 - B 段縮成：eca 上拒絕改歷史 ＋ 取消與 Esc（patch 裡 `ecaa2aesc.py`、Interrupt hook 那塊留用）。
+
+## 使用者複審 B 段（12-19 上午，家機）
+- 拒絕改歷史套用到**所有 eca**（Claude Code、agy、codex、pi 都拒；codex、pi 只多一行拒絕，不實測）。
+- 畫面裡人按 Esc 打斷我們那輪：**改成跟 `ctl cancel` 一樣丟掉**（推翻 12-18 晚的「當失敗、下輪重送」）。
+- 其餘照 12-18 晚初裁：Interrupt 發 `eca_stop`；match 整套拿掉，`/clear` 那條隨之不用。
