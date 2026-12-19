@@ -1,0 +1,31 @@
+eca-kernel 與 eca-run 的模組：每支一句話，與它們怎麼疊。
+
+# lib/agent/eca/kernel：模組
+
+← [lib/agent/eca/kernel](../README.md)
+
+上層用下層，不互相 import；入口最上，`ecakbase` 最下。
+
+## K 那邊
+
+- `ecakpart.py`：`EcaPart`，那一塊本身：`K/eca-kernel/`、`status`、每秒一次的 tick、起停；字由下面的 mixin 答。
+- `ecakdom.py`：`eca-kernel` 後面的字分派到哪；加一個字＝這裡一個分支、`ecakhelp.HELP` 一列。
+- `ecaktake.py`：`take`、`adopt`，與一個名額怎麼結束（還、變 `orphan`、K 停時關掉）。每條出口都還名額（`hold` 的 `finally`）。
+- `ecakturn.py`：佇列的條目與輪到誰（`dispatch`）：照表、先到先給；同一列擋住的後面的也等，別列管的照走。
+- `ecakline.py`：`queue` 的字、`drop`、`move_to`、`limit ls|set`。
+- `ecakjudge.py`：一個來拿的人在表上怎麼判：讀數 `running`、`mem`、`cpu`，refuse 先、wait 次、warn 只記。
+- `ecaklimit.py`：`limits.json` 的讀、檢查、`ls`、`set`（照 `impl/std/limit`）。
+- `ecakmeasure.py`：讀每個名額的 cgroup（`memory.current`、`memory.peak`、`cpu.stat`、`cgroup.procs`），看 orphan 空了沒。
+- `ecakledger.py`：帳本 `K/eca-kernel/ledger/<UTC 日期>` 的一行。
+- `ecakhelp.py`：help 的列（宣告 `K/.decl/` 也從它來）。
+
+## eca-run 那邊
+
+- `ecakhold.py`：拿名額（連不上重試 30 秒）、拿著、K 斷了就每 3 秒 `take --again`。
+- `ecakconn.py`：對 K 的一條連線：送字、讀到 `slot` 那行或結尾、之後開著。
+- `ecakspawn.py`：起 CLI：在 PATH 找、能放 scope 就放、不能就直接起。
+- `ecakslotfile.py`：`X/eca/slot` 與等太久時 `X/log` 的一行。
+
+## 兩邊共用
+
+- `ecakbase.py`：名字、返回碼、時間、字的規則、`say()`。

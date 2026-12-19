@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# eca-kernel: the eca kernel K, the .exec of the source folder src/eca-kernel -- how many coding CLIs run at once on this computer.
+# Run with no argv and AOS_PROC_SELF=K by kernel exec (kernel exec --name eca-kernel $AOS_HOME/src/eca-kernel), it
+# serves K/.sock and K/eca-kernel/.sock: the proc's calls (ctl stop, state, log, help), its own list (K/meta.json
+# registers eca-kernel; "ext ls|add|rm|help", proclib.OwnList) and "eca-kernel take|adopt|queue|status|limit|move_to|
+# drop|help". It is proclib's Proc carrying the eca-kernel part (ecakpart.EcaPart), as llm-kernel carries the llm part.
+# Exit codes of the words: 0 done, 1 not now, 2 bad call, 5 blocked by a limit or dropped. eca-run is its caller.
+import os, sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # its modules, ecak*.py (not in aospath.DIRS)
+import aoslib as L
+import proclib as P
+from ecakbase import DOMAIN
+from ecakhelp import LEVELS
+from ecakpart import EcaPart
+
+
+class EcaKernel(P.Proc):
+    """A stand-alone K: a proc (proclib: K/.sock, K/state, the signals, the process) carrying the eca-kernel part."""
+    DOMAIN = DOMAIN
+
+    def __init__(self, root):
+        super().__init__(root)
+        self.own_list('an eca kernel')      # its own list, as any object (as the llm kernel's)
+        self.part = EcaPart(self.root, lambda: self.stopping)
+
+    def dom(self, argv, stdin, out):
+        return self.part.dom(argv, stdin, out)
+
+    def up(self):
+        self.set_state('running')    # "state" in aos-spec/proc
+        self.part.up()
+        self.declare(LEVELS)         # K/.decl/ (aos-spec/base/decl): x.json, eca-kernel.json, from the rows help prints
+
+    def stopping_now(self):
+        self.part.stop()
+
+    def wait_done(self):
+        self.part.wait_done()
+
+    def down(self):
+        self.part.close()
+
+
+def main(argv):
+    root = os.environ.get(P.PROC_ENV, '')
+    if argv == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
+        sys.stdout.write(L.help_text([L.source_row(DOMAIN)]))
+        return 0
+    if argv or not root.startswith('/'):
+        sys.stdout.write(L.err_text(f'eca-kernel: run me as the .exec of a source folder by kernel exec: no argv, '
+                                    f'{P.PROC_ENV}=<the proc\'s root>; then call "<root> {DOMAIN} ..."'))
+        return 2
+    for k in (P.PROC_ENV, 'AOS_KERNEL', 'AOS_OBJ', 'AOS_OP'):      # K runs nothing; none of them is for later
+        os.environ.pop(k, None)
+    return EcaKernel(root).run()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

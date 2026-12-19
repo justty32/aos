@@ -8,7 +8,7 @@
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/), and the port
 # program (proto9/tool/peer, in lib/peer/: peer, its modules, the template eca-peer/ and aos-peer-setup, which sets a port up),
-# and the Telegram bridge (proto9/tool/tg, in lib/tg/; bin/aos-tg).
+# and the Telegram bridge (proto9/tool/tg, in lib/tg/; bin/aos-tg), the eca kernel (src/eca-kernel; bin/aos-eca-kernel) and aos-eca-run.
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
 # Each src/<S> gets its own declaration src/<S>/.decl, written here (install/decl-src; not kept in the repo).
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);

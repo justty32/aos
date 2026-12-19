@@ -1,0 +1,39 @@
+eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/eca/slot` 的格式、K 底下的檔。
+
+# lib/agent/eca/kernel：自己定的
+
+← [lib/agent/eca/kernel](../README.md)
+
+## K 底下的檔
+
+- `K/eca-kernel/limits.json`：上限表，照 `impl/std/limit`；讀數 `running`、`mem`、`cpu`（都是 held、`per` 只收 `now`），列上可多 `"cli"`、`"how"`。`running` 收 wait、refuse、warn，`max` 至少 1；`mem`、`cpu` 只收 wait、warn，`"who"` 只收 `"all"`。
+- `K/eca-kernel/status`：`idle`、`busy`、`stopping`。
+- `K/eca-kernel/ledger/<UTC 日期>`：一個名額還回來一行，沒拿到就走的也一行（`sec` null）。還回來的 `rc` 是 null（K 不知道 CLI 怎麼結束）；被拒的是 K 的碼（1、5）；排隊中走掉的是 null。拿到了卻沒收到 `scope` 那行的多一個 `"measured": false`。
+- `K/.decl/x.json`、`K/.decl/eca-kernel.json`（起來時由 `proclib.declare` 照 help 的列寫）、`K/meta.json`（自己的清單，同 llm kernel）。
+
+## `X/eca/slot`
+
+`AOS_AGENT_SELF` 是個夾時 eca-run 寫（經暫存檔 `slot.<pid>.tmp` 再改名），結束時刪（只刪 pid 與 start 是自己的）。一行 JSON：
+
+```
+{"state": "waiting"|"held", "number": <號碼或 null>, "since": <這個狀態開始的 unix 秒>, "cli": "claude", "how": "turn"|"screen",
+ "kernel": "<K>", "pid": <eca-run 的 pid>, "start": "<eca-run 的開始時間，aoskill.proc_id 那個字串>"}
+```
+
+等的時候 `number` 是 null（K 給了才說號碼）。K 重起後 `take --again` 換了號碼：`number` 改新的，`since` 不變。
+
+## 照慣例定的
+
+- 號碼在進佇列時就給（等的人也有，`queue`、`move_to`、`drop` 用它）；key 只在 `slot` 那行。
+- 先到先給：前面有人在某一列上等，後面「同一列也算到」的跟著等；別列管的（別種 CLI）照走。
+- 表壞了：新來的與排隊的都 1；`--again` 不看表，表壞了、超過上限都收。`warn` 只在判一個新來的人時記（limit 規範的「判」）。
+- `mem`、`cpu` 的總數是 K 自己這些名額的 scope 加起來，不讀整個 `aos-eca.slice`（同一台可能有別的 K 共用它）。
+- 量：`scope` 那行到時讀一次、之後每 10 秒、還的時候 scope 還在就再讀一次；最後不到 10 秒可能少算。orphan 每秒看一次空了沒。
+- K 停：排隊的與新來的回 1 `stopping`；佔著的連線由 K 關掉（1），每個名額記一行；orphan 在收尾記。重起號碼從 1。
+- `adopt` 成功：原本那條連線由 K 結束、退 0（交棒成功的訊號）；只收 `held`。eca-run 的 `adopt` 被拒一律 125。
+- eca-run：先在 PATH 找指令，找不到 127、不能跑 126，都不向 K 拿；拿名額時連不上每 1 秒重試，連續 30 秒才放棄；CLI 跑著時 K 斷了每 3 秒 `take --again`；K 結束連線且退 0（被 adopt 走）就不再拿。
+- 訊號：SIGTERM、SIGHUP 一定轉給 CLI；SIGINT、SIGQUIT 只轉別的行程送的（`si_code` 不是 SI_KERNEL）：終端機的 Ctrl-C 已經送到同一組的 CLI，再轉一次 Claude Code 會當成按兩次而退出。CLI 被訊號 N 結束，eca-run 退 128+N。
+- scope：`systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<號碼>-<pid>`，中間夾一小段 sh：在 fd 3 說「進去了」、把真的 stderr（fd 4）還給 CLI；systemd-run 自己的字丟掉。沒說「進去了」＝沒 scope，直接起、不量。環境沒有 `XDG_RUNTIME_DIR` 時只給 systemd-run，CLI 拿不到（同 `nsbwrap`）。
+- 沒有 `AOS_ECA_KERNEL`：exec 前把 Python 忽略的 SIGPIPE、SIGXFSZ 還成預設，跟殼起的一樣。
+- `<cli>`：小寫英數與 `-`，1～64 字。`--from` 照 llm kernel：1～256 字、不能有空白；eca-run 用 `AOS_AGENT_SELF`。
+- K 的拒絕第一行 `eca kernel <K>: …`，不加 `error: `（所以不用 `proclib.reply`，自己的 `say()`）。

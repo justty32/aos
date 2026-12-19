@@ -30,7 +30,7 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
 
-# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-claude, fsm-text, fsm-image, eca-butler,
+# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-kernel, eca-claude, fsm-text, fsm-image, eca-butler,
 # eca-translator) as they are; their
 # links and relative llm paths lead to the same thing here as in the repo. src/llm lists one example model, the
 # prototype's fake one, and no key ("No keys or machine settings" in aos-spec/base/home): put your own models and key files in a copy of it outside

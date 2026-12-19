@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# eca-run: aos-eca-run, put in front of every start of a coding CLI -- it holds a slot of the eca kernel while the CLI runs.
+# usage: aos-eca-run [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
+# "eca-run" in the eca-kernel plan's detail. No AOS_ECA_KERNEL: the command is exec'ed (the same process, nothing
+# asked or counted). Else: take (or adopt) at K = $AOS_ECA_KERNEL, --from $AOS_AGENT_SELF; once given, the CLI runs as
+# its child (in a scope of its own when it can be: ecakspawn) with stdin, stdout, stderr and the terminal untouched;
+# its exit code is passed on (128+N for a signal N). Own words on stderr, "eca-run: ..."; own exit codes: 75 K said
+# not now, 125 K unreachable for 30 s, blocked or dropped (K's 5), a bad call, or another failure of its own; 126, 127
+# the command cannot be run / is not there. SIGTERM and SIGHUP go on to the CLI, and SIGINT, SIGQUIT sent by a process
+# (from the terminal the CLI has its own already); eca-run then ends as the CLI does. X/eca/slot: ecakslotfile.
+import os, signal, sys, threading, time
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))      # its modules, ecak*.py (not in aospath.DIRS)
+from ecakbase import CANNOT_RUN, CLI_RE, ENV, HOWS, NOT_FOUND, RUN_FAILED  # noqa: E402
+from ecakhold import Hold  # noqa: E402
+from ecakslotfile import SlotFile  # noqa: E402
+import ecakspawn as S  # noqa: E402
+
+USAGE = 'usage: aos-eca-run [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>'
+ENDS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT}
+FROM_TTY = 0x80        # si_code SI_KERNEL: a signal the terminal sent to its whole foreground group, the CLI too
+
+
+def say(msg):
+    sys.stderr.write(f'eca-run: {msg}\n')
+
+
+def args(argv):
+    """-> (nowait, how, adopt or None, cli, the command's argv); ValueError (English) for a bad call."""
+    nowait, how, adopt, i = False, 'turn', None, 0
+    while i < len(argv) and argv[i].startswith('--') and argv[i] != '--':
+        a = argv[i]
+        if a == '--nowait':
+            nowait, i = True, i + 1
+        elif a == '--how' and i + 1 < len(argv) and argv[i + 1] in HOWS:
+            how, i = argv[i + 1], i + 2
+        elif a == '--adopt' and i + 2 < len(argv) and argv[i + 1].isdigit() and int(argv[i + 1]) >= 1:
+            adopt, i = (int(argv[i + 1]), argv[i + 2]), i + 3
+        else:
+            raise ValueError(f'"{a}" is not a flag here, or its value is missing or wrong')
+    rest = argv[i:]
+    if len(rest) < 3 or rest[1] != '--' or not CLI_RE.match(rest[0]):
+        raise ValueError('give <cli> (one lowercase word: claude, codex, pi, agy), then --, then the command')
+    return nowait, how, adopt, rest[0], rest[2:]
+
+
+def plain(cmd):
+    """No eca kernel: become the command (same pid), as if eca-run were not there."""
+    for s in S.DEFAULT:
+        signal.signal(s, signal.SIG_DFL)
+    try:
+        os.execvp(cmd[0], cmd)
+    except FileNotFoundError:
+        say(f'{cmd[0]}: not found')
+        return NOT_FOUND
+    except OSError as e:
+        say(f'{cmd[0]}: cannot be run ({e.strerror or e})')
+        return CANNOT_RUN
+
+
+def wait_child(pid):
+    """Until the CLI ends -> its exit code (128+N when a signal N ended it); the ending signals go on to it."""
+    while True:
+        info = signal.sigtimedwait(ENDS | {signal.SIGCHLD}, 0.5)
+        if info is not None and info.si_signo in ENDS:
+            if info.si_signo in (signal.SIGTERM, signal.SIGHUP) or info.si_code != FROM_TTY:
+                try:
+                    os.kill(pid, info.si_signo)
+                except OSError:
+                    pass
+        got, st = os.waitpid(pid, os.WNOHANG)
+        if got:
+            rc = os.waitstatus_to_exitcode(st)
+            return 128 - rc if rc < 0 else rc
+
+
+def main(argv):
+    try:
+        nowait, how, adopt, cli, cmd = args(argv)
+    except ValueError as e:
+        say(f'{e} (nothing started); {USAGE}')
+        return RUN_FAILED
+    K = os.environ.get(ENV, '')
+    if not K:
+        return plain(cmd)
+    path, bad = S.resolve(cmd[0])
+    if bad:
+        say(f'{bad[1]} (nothing asked of the eca kernel)')
+        return bad[0]
+    signal.pthread_sigmask(signal.SIG_BLOCK, ENDS | {signal.SIGCHLD})      # before any thread: they are waited for here
+    x = os.environ.get('AOS_AGENT_SELF', '')
+    sf, t0 = SlotFile(cli, how, K), time.time()
+    h = Hold(K, cli, how, x if x and not any(c.isspace() for c in x) else None, adopt, sf)
+    sf.write('waiting', None, t0)
+    threading.Thread(target=h.first, args=(nowait,), daemon=True).start()
+    while not h.done.is_set():
+        info = signal.sigtimedwait(ENDS, 0.2)
+        if info is not None:      # ended while it waited: nothing started, nothing held
+            sf.remove()
+            return 128 + info.si_signo
+        sf.note_wait(t0)
+    if h.fail:
+        sf.remove()
+        say(h.fail[1])
+        return h.fail[0]
+    try:
+        pid, scope = S.start(path, cmd, f'aos-eca-{h.number}-{os.getpid()}')
+    except OSError as e:
+        sf.remove()
+        say(f'{path}: cannot be run ({e.strerror or e})')
+        return CANNOT_RUN
+    sf.write('held', h.number, h.since)
+    threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
+    rc = wait_child(pid)
+    sf.remove()
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
