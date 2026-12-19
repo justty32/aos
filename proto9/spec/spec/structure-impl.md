@@ -38,7 +38,8 @@ These stay in the spec:
 - It comes after everything else: it may mention any block of its own spec and any other spec, including aos-spec/impl/std. The four blocks do not depend on it.
 - Use `impl` only for this, not as a branch or subdomain name. The sole exception is aos-spec/impl at the tree's top, the spec for writing code.
 - A spec with nothing to put there has no implementation file. No empty shells.
-- The file states our implementation's current choices. Follow spec writing rules (see [writing.md](writing.md)); a checker does not use this file to judge an implementation.
+- The file states our implementation's current choices. Follow spec writing rules (see [writing.md](writing.md)); nothing uses this file to judge an implementation.
+- When the program of the folder's interface is too large to live in the folder as `.exec`, this file names where it is (see [structure-run.md](structure-run.md)).
 
 ## When a heading moves
 

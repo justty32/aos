@@ -1,4 +1,4 @@
-This file explains runnable files in spec: `.exec`, `.iface`, `.aosm`; concept, spec, implementation; a checker's `ok`; and what spec folders are not for.
+This file explains runnable files in spec: `.exec` and `.aosm` in a spec folder, a program's other files, the two language trees, and checking a spec folder with the program of spec/.
 
 # structure: runnable files
 
@@ -10,14 +10,17 @@ For other files, see [structure.md](structure.md).
 
 | Place | What goes in it |
 |---|---|
-| `.exec` | Runs it. For a spec alone, put the checker here (`<folder> <target>`); also use this location when one program is both spec and base implementation |
-| `.iface` | The checker when `.exec` holds the implementation |
-| `.aosm` | Write only when the items above are elsewhere; normally absent. No `meta.json` either |
+| `.exec` | The program of the folder's interface, when it is small. A large one stays outside the folder, and `impl.md` names it |
+| `.aosm` | Write only when the program above is elsewhere; normally absent. No `meta.json` either |
 
-- Concept → spec → implementation: text makes a concept; running it with a target and getting the agreed answers makes a spec; a spec in the folder checking the implementation in the folder and answering `ok` makes an implementation. What counts is whether something runs, not the depth of the four blocks.
-- A checker answers per "Executable file" in aos-spec/base/iface. The checker in spec/ takes a spec folder as its target. Given only `help` instead of a target, a checker prints its usage and checks nothing (see "What is not called with words" in aos-spec/base).
-- When both text and checker exist, the text wins. A disagreement is an error in the spec itself.
-- A checker's `ok` means only that the parts measurable without changes conform. The implementation step requires only static targets (a tool, a source folder). Measuring something that must first be started (a kernel, an agent) is testing; there is no agreement for tests yet.
-- A small implementation lives in the folder; a large one stays outside, with `.exec` symlinked to it.
-- Do not put only `.exec` in a folder with an implementation but no checker: "Folder with an entry" in aos-spec/base/iface uses `.exec` as the checker when it finds no `.iface`.
-- A spec folder stores things; it is not a folder to use for "Comparing layouts" in aos-spec/base/iface. Do not use a spec folder without `.exec` or `.iface` to judge a target: it would require the target to have readme.md too. When writing a spec as an example folder, put the example tree in a subfolder of the spec folder.
+- A program in more than one file keeps its other files beside `.exec`. Name them as code is named (see aos-spec/impl), and list each with `.exec` under the runnable files in readme.md.
+- Programs, their other files and `decl.json` are in the master tree only. The other language's tree is a translation of the prose: it holds the same folders and `.md` files, each `.md` with the same order of heading levels. Its readme.md may name the master's program in backticks, without a link (see "Links" in [writing.md](writing.md)).
+
+## Checking a spec folder
+
+The program of spec/ is its `.exec`. Run on a target, it tells whether the target is laid out the way these files say. `<target>` is a spec folder or a whole tree of them; `--same-as <other>` adds the same folder in the other language's tree.
+
+- The answer is on stdout. Line 1 `ok`, exit code 0: the target passes; `note:` lines may follow. One reason a line, exit code 1: it does not. One line starting with `error:`, exit code 2: it cannot tell, for example a wrong argument or a folder that is not there.
+- Given the single word `help` without `/`, it prints its usage and checks nothing. A target named help is written with `/`, for example `./help`.
+- Its `ok` means only that what can be measured without changing anything conforms.
+- When these files and the program disagree, the text wins. A disagreement is an error in the spec itself.

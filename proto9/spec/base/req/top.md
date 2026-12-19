@@ -4,7 +4,7 @@ This file covers the branch "how to lay out the endpoint's top level" of the req
 
 ← [req](readme.md)
 
-Endpoint: see "What a request is" in main; below, X is the endpoint. metatable and `.aosm`: see aos-spec/base; `.iface`: see aos-spec/base/iface.
+Endpoint: see "What a request is" in main; below, X is the endpoint. metatable, `.aosm`, `.decl` and `.cost`: see aos-spec/base.
 
 ## Wrap the endpoint's top level
 
@@ -12,7 +12,7 @@ The top level under endpoint X (`X/<name>`) should hold only these:
 
 - The request format's own names: `.sock`, `.in`, `.out`.
 - Metatable files of the base operations (see "File names and lookup" in aos-spec/base).
-- `.aosm` (aos-spec/base) and `.iface` (aos-spec/base/iface).
+- `.aosm`, `.decl` and `.cost` (aos-spec/base).
 - Names from aos-spec/proc: `state`, `log`, `src`.
 
 Other domains' things should go under `X/<domain>/`.

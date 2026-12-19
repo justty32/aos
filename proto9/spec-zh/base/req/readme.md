@@ -17,7 +17,6 @@
 | 細項 | [main-detail-frame.md](main-detail-frame.md) | 返回碼與框的邊角：框頭的寫法、轉發、回覆不完整時那行英文 |
 | 支線 | [later.md](later.md) | 之後要跑的程式：先登記、之後由收下的那一方每次跑一次的 `<target> [argv...]`；帶 `$` 的字、經請求登記的、寫在檔裡的、登記的一律是跑、叫不起來與跑了失敗、逾時與被取消 |
 | 細項 | [later-detail.md](later-detail.md) | later.md 幾條的邊角：用誰的 env 換、列出時怎麼印、殼裡的單引號、哪些算叫不起來 |
-| 支線 | [callable.md](callable.md) | 介面的 `"callable"` 名單也認收請求 |
 | 支線 | [top.md](top.md) | 根基的頂層建議只放哪些名字；檢查的程式 layout-check |
 | 實作 | [impl.md](impl.md) | 規範不要求：怎麼連到路徑很長的 unix socket、參數寫成 JSON 字串時非 ASCII 的字 |
 

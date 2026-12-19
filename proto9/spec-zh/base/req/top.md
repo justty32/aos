@@ -4,7 +4,7 @@
 
 ← [req](readme.md)
 
-根基見主線「請求是什麼」，下面的 X 是根基；metatable、`.aosm` 見 aos規範/base，`.iface` 見 aos規範/base/iface。
+根基見主線「請求是什麼」，下面的 X 是根基；metatable、`.aosm`、`.decl`、`.cost` 見 aos規範/base。
 
 ## 根基的頂層建議包好
 
@@ -12,7 +12,7 @@
 
 - 請求格式自己的：`.sock`、`.in`、`.out`。
 - 基礎操作的 metatable 檔（見 aos規範/base 的「檔名與找法」）。
-- `.aosm`（aos規範/base）與 `.iface`（aos規範/base/iface）。
+- `.aosm`、`.decl`、`.cost`（aos規範/base）。
 - aos規範/proc 的：`state`、`log`、`src`。
 
 其他領域的東西建議放在 `X/<領域>/` 底下。

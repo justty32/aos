@@ -27,6 +27,7 @@
 | `<名>-<字>.md` | 從 `<名>.md` 按概念拆出來的，例 `main-metatable.md` |
 | `<名>-detail.md` | `<名>.md` 的細項，例 `main-detail.md`、`hook-detail.md` |
 | `impl.md` | 實作檔：別的實作可以做得不一樣的；不在四塊裡（見 [structure-impl.md](structure-impl.md)） |
+| `decl.json` | 這夾那個介面的宣告（見 aos規範/base 的支線 decl），手寫；只在正本那棵樹（見 [structure-run.md](structure-run.md)） |
 
 - 檔名用英文小寫單字，越短越好。不用中文，不編號（不放 `NN-`）。
 - `readme`、`index`、`usage`、`main` 不拿來當支線、子領域的名字；`detail` 只給細項用；`impl` 只給實作檔用。
@@ -76,7 +77,8 @@
 ├── <字>.md、<字>-<字>.md、<字>-detail.md   一條支線
 ├── <字>/                拆的檔多了的支線
 ├── impl.md              實作檔；大了是 impl/
-├── .exec .iface .aosm   會跑的與指路
+├── decl.json            宣告，只在正本那棵樹
+├── .exec .aosm          會跑的與指路
 └── <子領域>/            另一份規範，不算支線
 ```
 
@@ -84,7 +86,7 @@
 
 readme.md 是先讀的入口：一句話、簡介、`## 由來`（可省），最後一節是 `## 夾裡有什麼`。整份還小時四塊也在這裡。
 
-`## 夾裡有什麼`：這夾頂層除了 readme.md 每一樣一列，寫它是什麼。分組列：主線、支線、子領域，細項跟在它掛的那一樣後面；另列會跑的。`.exec`、`.iface` 用 `ls` 看不到，一定要列。
+`## 夾裡有什麼`：這夾頂層除了 readme.md 每一樣一列，寫它是什麼。分組列：主線、支線、子領域，細項跟在它掛的那一樣後面；會跑的與 `decl.json` 另列。`.exec` 用 `ls` 看不到，一定要列。
 
 搬到 index.md 後，readme.md 最後留一行「夾裡有什麼見 index.md」，上連結。
 

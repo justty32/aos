@@ -31,7 +31,9 @@ The difference: in Godot, adding a child node gives that ability and removing it
 
 ### Interface
 
-Use one object A to describe what another object B should look like. A and B can be anything.
+An interface is a declaration, its spec pages and its program, kept together in one folder of the spec tree. The declaration is the folder's `decl.json` (see [decl.md](decl.md)). Its name is its address, the path of that folder: `aos-spec/<path>`.
+
+An object claims an interface by including it in its `.decl` (see "Include" in [decl.md](decl.md)). Including is a claim and nothing enforces it: whoever relies on the claim bears the risk, as with any record (see "Objects have domains"). A new meaning is a new interface at a new address.
 
 ## .aosm and meta
 

@@ -19,7 +19,7 @@ aos req X <words>…
 
 - The words on both sides are the same and mean the same ("One way to call"). The order of words, shared action words, and common exit codes 0 to 3 are the same on both sides ("Order of words", "Shared action words", "Common exit codes").
 - Neither replaces the other ("One way to call"; "No falling back between run and request" in aos-spec/base/req). `aos call X <words>…` looks at X first, then chooses a side once ("aos call" in the branch cmd).
-- What is called by its own convention (a tool, an llm, a kernel exec target, a checker) has the same shape: the words are the arguments recorded for it, one `<target>`, or none; input is on stdin or in env ("What is not called with words").
+- What is called by its own convention (a tool, an llm, a kernel exec target) has the same shape: the words are the arguments recorded for it, or none; input is on stdin or in env ("What is not called with words").
 
 ## exec and req side by side
 

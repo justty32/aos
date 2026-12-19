@@ -62,7 +62,7 @@ Only the one taken is used. If it cannot be connected to, the call cannot connec
 ### Cleanup
 
 - Also remove anything opened using the alternative spelling: `N.sock`, `N.in`, `N.out`, `X/<domain>.sock` from the branch [top.md](top.md), and so on. When the endpoint itself is a sock file, remove that file.
-- If these are left behind, others will think the endpoint still accepts requests. Checks that only look and send nothing (for example the judgment in the branch [callable.md](callable.md)) count it as accepting requests; whoever connects reaches a sock no one answers, or gets stuck on an `.in` no one reads.
+- If these are left behind, others will think the endpoint still accepts requests. Checks that only look and send nothing (for example the look in "One way to call" in aos-spec/base) count it as accepting requests; whoever connects reaches a sock no one answers, or gets stuck on an `.in` no one reads.
 - A process killed forcibly (for example by SIGKILL) cannot clean up after itself: a proc is cleaned up by the kernel that manages it; without a managing kernel, it can only be left as it is.
 
 ### Cannot connect

@@ -92,9 +92,5 @@ aos exec <物件> <領域>… <動作> [參數]
 | 工具 | 帶著替它記下的參數跑（多半沒有）；參數的 JSON 走 stdin。拿來當工具的檔，在那些參數後面多收 `tooldef` 這一個字，印出它的描述 | aos規範/llm 的支線 tooldef |
 | llm | 帶著替它記下的參數跑；對話是 stdin 的 JSON | aos規範/llm |
 | kernel exec 的 target | 不帶字跑；env 告訴它本體在哪 | aos規範/proc/kernel |
-| 檢查器（介面的、規範夾的） | 帶一個 `<target>` 跑 | aos規範/base/iface |
 
-有兩種還是收 `help` 這一個字，而且只印：
-
-- 檢查器照 [call-help.md](call-help.md) 的「help」答，不做檢查。
-- 其他幾種裡，是被跑的夾的（工具除外），照那裡的「被跑的夾只收到 help 時只印」。
+有一種還是收 `help` 這一個字，而且只印：上表裡是被跑的夾的（工具除外），照 [call-help.md](call-help.md) 的「被跑的夾只收到 help 時只印」。

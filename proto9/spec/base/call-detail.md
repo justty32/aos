@@ -17,13 +17,6 @@ Determine request support by inspecting entries (a sock, or `.in` and `.out`; se
 - Run the attached program as `X/<domain>`'s exec metatable. Its `AOS_OBJ` is `X/<domain>`, where the metatable was found (see "Who runs the metatable program" in main), not X.
 - Each domain's spec defines which words need caller-side work and what its attached program does.
 
-## What is not called with words
-
-A checker's `help`:
-
-- Recognize it only as a single argument without `/`. To check a target named help, include `/`, for example `./help`.
-- List the checker's `<target>` and supported flags.
-
 ## help
 
 Example: a level with actions `ls` and `add <name>` and child domain `a` prints three lines.

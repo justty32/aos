@@ -92,9 +92,5 @@ Some programs follow their own calling contract. They take no `<domain> <action>
 | A tool | Run with its recorded arguments (usually none); the arguments JSON goes on stdin. A file used as a tool also takes the single word `tooldef` after those arguments and prints its description | aos-spec/llm, the branch tooldef |
 | An llm | Run with its recorded arguments; the conversation is JSON on stdin | aos-spec/llm |
 | A kernel exec target | Run without words; env gives its instance location | aos-spec/proc/kernel |
-| An interface or spec-folder checker | Run with one `<target>` | aos-spec/base/iface |
 
-Two cases still answer the single word `help` by printing only:
-
-- A checker answers per "help" in [call-help.md](call-help.md) without checking anything.
-- Any other program in the table above that is a folder run as a program, except a tool, follows "A folder run with help only prints" there.
+One case still answers the single word `help` by printing only: a program in the table above that is a folder run as a program, except a tool, follows "A folder run with help only prints" in [call-help.md](call-help.md).

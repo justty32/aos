@@ -41,8 +41,8 @@ Specs have an order, as do the four blocks of a spec: later ones may mention ear
 - A later spec may mention and use an earlier one. Try not to let two specs use each other, and try not to create a loop (A uses B, B uses C, C uses A).
 - When two specs need each other, first pull out the shared part and put it somewhere earlier than both. Both then mention only that shared part, as when extracting a shared interface in Java. They may mention each other only when the shared part cannot be pulled out.
 - base comes first. It tries not to mention any other spec, not even its own subdomains.
-- A subdomain comes after its parent: it may mention the parent, for example base/iface mentions base; the parent tries not to mention the subdomain.
-- To find the order, read spec's `## Contents` (or index.md if it has moved there) from top to bottom. When you reach a folder, finish everything under it before continuing. Example: base → base/iface → the next spec. spec/ does not count: it contains the rules for writing specs and is not part of this order.
+- A subdomain comes after its parent: it may mention the parent, for example base/req mentions base; the parent tries not to mention the subdomain.
+- To find the order, read spec's `## Contents` (or index.md if it has moved there) from top to bottom. When you reach a folder, finish everything under it before continuing. Example: base → base/req → base/ext. spec/ does not count: it contains the rules for writing specs and is not part of this order.
 
 #### Inside one spec
 
