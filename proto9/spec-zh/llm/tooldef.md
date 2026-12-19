@@ -1,16 +1,18 @@
-這份是 llm 介面的支線「tooldef」：一支可以拿來當工具的東西怎麼描述自己、怎麼被叫。stdin 的 tools 裡一項就是一份 tooldef。
+這份是 llm 介面的「tooldef」支線：工具怎麼描述自己，以及怎麼被呼叫。stdin 的 tools 裡每一項是一個 tooldef。
 
 # llm：tooldef
 
 ← [llm](readme.md)
 
-stdin、tools 見主線；exec、「檔名與找法」見 aos規範/base 的主線（metatable 與 exec）。下面的 X 是要拿來當工具的那個物件。
+stdin、tools 見主線。exec、「檔名與找法」見 aos規範/base 的主線（metatable 與 exec）。以下 X 是要拿來當工具用的物件。
 
 ## 描述
 
-X 是資料夾時，讀 `X/tooldef.json`：只認這個名字，不照「檔名與找法」找；而且 X 要找得到 exec 的 metatable。
+執行 `X tooldef`；它的 stdout 就是描述，stderr 不算。不管 X 是檔還是夾，都先做這一步。
 
-X 是檔案時，跑 `X tooldef`，stdout 就是那份描述，stderr 不算。不是可執行檔（見 aos規範/base 的「可執行檔是什麼」）的檔，例如純文字檔，不算工具。
+夾 X 也可以放 `X/tooldef.json`（只用這個檔名，不照「檔名與找法」去找）。只有在 `X tooldef` 返回碼非零或沒印出東西時才讀它。兩者都給出描述時，以 `X tooldef` 為準。實作若沒先執行 `X tooldef` 就去讀 `tooldef.json`，風險自負。
+
+夾 X 必須找得到 exec metatable。不是可執行檔的檔（見 aos規範/base 的「可執行檔是什麼」），例如純文字檔，不是工具。
 
 ## 描述的內容
 
@@ -18,13 +20,13 @@ X 是檔案時，跑 `X tooldef`，stdout 就是那份描述，stderr 不算。�
 {"name": "...", "description": "...", "inputSchema": {JSON Schema}}
 ```
 
-- name 只用英文字母、數字、`_`、`-`，1 到 64 個字；不必跟資料夾同名。
+- name 有 1 到 64 個字元，只用英文字母、數字、`_` 和 `-`；不必跟夾名一樣。
 - description 可以是空字串。
 
 ## 呼叫
 
-照 exec 跑 X，參數的 JSON 走 stdin。stdout 是結果，交給模型看。返回碼 0 是成功，非 0 是失敗；失敗時結果照樣交給模型，stdout 寫什麼不另外定。
+依 exec 執行 X，把參數以 JSON 經 stdin 傳入。stdout 是要送給模型的結果。返回碼 0 表示成功；非零表示失敗。失敗時，仍要把結果送給模型；stdout 的內容沒有其他規定。
 
 ## 結果只算 stdout
 
-stderr 不交給模型。工具要讓模型看到錯誤，就自己把錯誤印到 stdout。stderr 接到哪裡不在這裡定。
+不要把 stderr 送給模型。工具若想讓模型看到錯誤，必須印到 stdout。stderr 去哪裡這裡不規定。

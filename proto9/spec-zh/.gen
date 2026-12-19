@@ -1,0 +1,10 @@
+# Pages of this tree made by wf/tools/spec-zh from the English master: page, English blob, English commit, date. Written by the tool; do not edit.
+agent/attention/main-user.md	5369fcc25a205a1bd71d1f710e92e603096bf420	1f36051b2	2026-12-19
+agent/mail/main/event.md	c18ab57ddd866c99784d68abe767a78f49a8a1c1	1f36051b2	2026-12-19
+llm/kernel/queue.md	8aea66cee8e36f94308f0550c7927763a2f9eee4	1f36051b2	2026-12-19
+llm/tooldef.md	7a7d1fca7169356a04896c482732fe293e6490dd	1f36051b2	2026-12-19
+other/peer/readme.md	90523b06f38d05a692953bccb9d99e44cf9d00f8	1f36051b2	2026-12-19
+proc/hook/impl.md	5def675b2460f9a2b0d8915e166f4b0fb8a86d0c	1f36051b2	2026-12-19
+proc/kernel/exec.md	fc1236ca8383eb9ae7c6467d46ff2c80db599de8	1f36051b2	2026-12-19
+proc/log.md	efbc0bb659853119515cb079c7a65f71f6a4cfc1	1f36051b2	2026-12-19
+spec/structure-run.md	a93e613788c768e7d2c3ab5efebfec5cc5efdeab	1f36051b2+	2026-12-19

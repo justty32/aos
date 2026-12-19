@@ -4,7 +4,7 @@ This folder (spec) holds the new specs: spec/ covers how specs are split, laid o
 
 Version: 0.1.0. All of spec shares one version. Individual specs do not state their own version or which version of another spec they need.
 
-This English version is the master. The Chinese version is `proto9/spec-zh` and follows this one: it translates the `.md` files, in the same folders; programs and `decl.json` are in this tree only.
+This English version is the master; edit only this tree. The Chinese version is `proto9/spec-zh`: `wf/tools/spec-zh` makes its `.md` files from these with a model, in the same folders, and records in its `.gen` which file and version each page came from. Programs and `decl.json` are in this tree only.
 
 ## How to read
 

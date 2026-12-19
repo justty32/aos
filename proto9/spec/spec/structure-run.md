@@ -15,6 +15,7 @@ For other files, see [structure.md](structure.md).
 
 - A program in more than one file keeps its other files beside `.exec`. Name them as code is named (see aos-spec/impl), and list each with `.exec` under the runnable files in readme.md.
 - Programs, their other files and `decl.json` are in the master tree only. The other language's tree is a translation of the prose: it holds the same folders and `.md` files, each `.md` with the same order of heading levels. Its readme.md may name the master's program in backticks, without a link (see "Links" in [writing.md](writing.md)).
+- Only the master tree is edited. The other language's pages are made from it by `wf/tools/spec-zh`, which also records in the file `.gen` at the top of that tree which master file and version each page was made from. The top readme.md of that tree is the one page kept by hand: it lists `.gen`.
 
 ## Checking a spec folder
 
