@@ -36,8 +36,7 @@ tg = next((p for p in places if os.path.isfile(p)), None)
 if tg is None:
     toolio.die("ProgramMissing", "no tg program at %s or %s" % tuple(places))
 try:
-    p = subprocess.run([sys.executable, "-B", tg, "line", "connect", name, "--by", "butler",
-                        "--state", os.path.join(user, "tg"), "--user", user],
+    p = subprocess.run([sys.executable, "-B", tg, "line", "connect", name, "--by", "butler", "--user", user],   # tg knows where its state is
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
 except subprocess.TimeoutExpired:
     toolio.die("CallFailed", "timed out after 120 s")

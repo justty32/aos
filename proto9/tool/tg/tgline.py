@@ -1,9 +1,10 @@
-# tgline.py: the line: line.json, which agents can be put through and by what name, connect and over, skip.json, and `tg line`.
-import argparse
+# tgline.py: the line: line.json, which agents can be put through and by what name, connect and over, skip.json.
 import os
 import stat
 
+import tgaos as A
 import tgbot as T
+import tgstate as S
 
 SKIP = os.path.join('agent', 'mail_copy', 'skip.json')
 
@@ -15,7 +16,7 @@ def read_line(st):
     by = d.get('by') if d.get('by') in ('user', 'butler') else 'user'
     if not isinstance(d.get('to'), str) or not d['to'].startswith('/'):
         return {'to': None, 'name': None, 'since': since, 'by': by}
-    name = d.get('name') if isinstance(d.get('name'), str) and d['name'] else T.short_name(d['to'])
+    name = d.get('name') if isinstance(d.get('name'), str) and d['name'] else A.short_name(d['to'])
     return {'to': d['to'], 'name': name, 'since': since, 'by': by}
 
 
@@ -33,7 +34,7 @@ def _dir(p):
 def agents(user):
     """Every agent of user's tree (a folder under some kernel/procs/ with an agent/ folder) but user and what is under
     it -> [(short name, root, running)], sorted. Files only, no request; links are not followed."""
-    top = T.tree_root(user)
+    top = A.tree_root(user)
     if not top:
         return []
     found, todo = [], [top]
@@ -49,7 +50,7 @@ def agents(user):
             if not _dir(r) or r == user or r.startswith(user + '/'):
                 continue
             if _dir(os.path.join(r, 'agent')):
-                found.append((T.short_name(r), r, T.is_running(r)))
+                found.append((A.short_name(r), r, A.is_running(r)))
             todo.append(r)
     return sorted(found)
 
@@ -105,7 +106,7 @@ def skip_set(user, root):
     folder = os.path.join(user, 'agent', 'mail_copy')
     if not _dir(folder):
         return
-    st = T.State(folder)
+    st = S.State(folder)
     if root:
         st.put('skip.json', {'from': [root]})
     else:
@@ -113,62 +114,12 @@ def skip_set(user, root):
 
 
 def describe(d):
+    """`tg line`'s one line: butler, or short<TAB>root<TAB>since …<TAB>by …."""
     if d['to'] is None:
         return 'butler'
-    return '%s\t%s\tsince %s\tby %s' % (d.get('name') or T.short_name(d['to']), d['to'], d.get('since'), d.get('by'))
+    return '%s\t%s\tsince %s\tby %s' % (d.get('name') or A.short_name(d['to']), d['to'], d.get('since'), d.get('by'))
 
 
-def user_of(state_dir, given):
-    if given:
-        return os.path.abspath(given).rstrip('/')
-    sd = os.path.abspath(state_dir).rstrip('/')
-    return os.path.dirname(sd) if os.path.basename(sd) == 'tg' else None
-
-
-def state_of(given, env_path):
-    """--state, else <AOS_TG_FROM>/tg from the env file when there is one; the env file is not needed."""
-    if given:
-        return given
-    frm = T.read_env(os.path.expanduser(env_path), must=False).get('AOS_TG_FROM')
-    if not frm:
-        T.die('give --state DIR (no AOS_TG_FROM in %s)' % env_path, 2)
-    return os.path.join(frm, 'tg')
-
-
-def cmd_line(argv, env_path, state=None):
-    p = argparse.ArgumentParser(prog='tg line', description='See or set the Telegram line (no env file, token or network needed).')
-    p.add_argument('--state', help='the state folder (default <AOS_TG_FROM>/tg)')
-    p.add_argument('--user', help="the user's root (default: the parent of a state folder named tg)")
-    sub = p.add_subparsers(dest='op', metavar='[names | connect NAME | over]')
-    sub.add_parser('names', help='the agents that can be connected, one "short<TAB>root" a line')
-    c = sub.add_parser('connect', help='put the line through to NAME')
-    c.add_argument('name')
-    c.add_argument('--by', choices=('user', 'butler'), default='user')
-    sub.add_parser('over', help='back to the butler')
-    for s in sub.choices.values():          # the flags after the word too
-        s.add_argument('--state', dest='state2', help=argparse.SUPPRESS)
-        s.add_argument('--user', dest='user2', help=argparse.SUPPRESS)
-    a = p.parse_args(argv)
-    st_dir = state_of(getattr(a, 'state2', None) or a.state or state, env_path)
-    st = T.State(st_dir)
-    user = user_of(st_dir, getattr(a, 'user2', None) or a.user)
-    if a.op is None:
-        T.out(describe(read_line(st)))
-        return 0
-    if a.op == 'over':
-        rc, said = over(st, user)
-        T.out(said)
-        return rc
-    if not user or T.tree_root(user) is None:
-        T.die('give --user ROOT (the user\'s root, under some kernel/procs/)', 2)
-    if a.op == 'names':
-        for short, root, run in agents(user):
-            if run:
-                T.out('%s\t%s' % (short, root))
-        return 0
-    name = a.name
-    if not name.strip() or '\n' in name or len(name) > 80:
-        T.die('a name is one line, 1 to 80 characters', 2)
-    rc, said, _ = connect(st, user, name, a.by)
-    T.out(said)
-    return rc
+def names_text(user):
+    """`tg line names`: the running agents that can be connected, one "short<TAB>root" a line."""
+    return ''.join('%s\t%s\n' % (short, root) for short, root, run in agents(user) if run)

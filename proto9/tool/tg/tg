@@ -2,112 +2,43 @@
 # tg: the user's Telegram bot as a line between the user and aos: the butler by default, one agent when put through (tg line). Standard library only.
 """usage: tg [--env FILE] [--state DIR] COMMAND ...
 
-  serve [--every S] [--once]  one process: the user's mailbox -> Telegram every S seconds (default 5), and Telegram ->
-                              letters, bridge commands (/connect /over /who /list /help) in between (long poll)
+  serve [--every S] [--once]  the bridge in this process: the user's mailbox -> Telegram every S seconds (default 5),
+                              Telegram -> letters and the bridge commands in between (long poll)
   inbox [--every S] [--once]  only the mailbox -> Telegram half
   poll [--once]               only the Telegram -> letters half
-  send [--title T] [--long]   send the text on stdin (T as its first line) to the chat; over 1000 characters is
-                              refused unless --long (Telegram's own limit, 4096, stays)
-  setup [--wait S]            wait (default 300 s) for /start in the bot and write that chat's id into the env file as
-                              AOS_TG_CHAT; refused when it is already set
-  me                          ask the bot who it is (checks the token); the token is never printed
+  send [--title T] [--long]   send stdin (T as its first line) to the chat; over 1000 characters needs --long
+  setup [--wait S]            wait (default 300 s) for /start in the bot; write that chat into the env file
+  me                          ask the bot who it is (checks the token; never printed)
   line [names | connect NAME [--by user|butler] | over] [--state DIR] [--user ROOT]
-                              see or set the line; needs no env file, token or network (tg line --help)
+                              see or set the line; no env file, token or network needed (tg line --help)
 
-The env file (default ~/.config/aos/tg.env, mode 0600) holds AOS_TG_TOKEN, AOS_TG_CHAT, AOS_TG_FROM (the user's root),
-AOS_TG_TO (the butler's root), and may hold AOS_TG_MNT, AOS_TG_WAIT, AOS_TG_HELD, TG_API_BASE (tests only). The state
-folder (default <AOS_TG_FROM>/tg) holds line.json, offset, seen.json, held.json, sent.jsonl, announced.json, log,
-serve.pid. aos is $AOS_HOME/bin/aos when AOS_HOME is set, else aos on PATH."""
+With no words and AOS_PROC_SELF=X (kernel exec of a source folder whose .exec leads here), tg is the proc X: the same
+bridge, its state in X/tg. The env file (default ~/.config/aos/tg.env, 0600) holds AOS_TG_TOKEN, AOS_TG_CHAT,
+AOS_TG_FROM (the user's root), AOS_TG_TO (the butler's root), maybe AOS_TG_MNT, AOS_TG_WAIT, AOS_TG_HELD. The state
+folder defaults to <AOS_TG_FROM>/kernel/procs/tg/tg. aos is $AOS_HOME/bin/aos, else aos on PATH."""
 import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import tgbot as T           # noqa: E402
-import tginbox as TI        # noqa: E402
-import tgline as TL         # noqa: E402
-import tgpoll as TP         # noqa: E402
+import tgcli as TC          # noqa: E402
 
 
-def state_dir(a, env):
-    if a.state:
-        return a.state
-    if env.get('AOS_TG_FROM'):
-        return os.path.join(env['AOS_TG_FROM'], 'tg')
-    return None
-
-
-def cmd_me(a, env):
-    r = T.bot_from(env).call('getMe')
-    T.out('bot: %s (@%s)' % (r.get('first_name'), r.get('username')))
-    T.out('chat: %s' % ('set' if env.get('AOS_TG_CHAT') else 'not set yet (run: tg setup, then press Start in the bot)'))
-    return 0
-
-
-def cmd_setup(a, env):
-    if env.get('AOS_TG_CHAT'):
-        T.die('AOS_TG_CHAT is already in %s; take that line out first to set up again' % a.env, 2)
-    bot, sd = T.bot_from(env), state_dir(a, env)
-    st = T.State(sd) if sd else None
-    off = st.get('offset', 0) if st else 0
-    end = T.time.time() + a.wait
-    T.out('waiting up to %d s for /start in the bot ...' % a.wait)
-    while T.time.time() < end:
-        ups = bot.call('getUpdates', _http=TP.POLL_S + 15, offset=off or None,
-                       timeout=min(TP.POLL_S, max(1, int(end - T.time.time()))))
-        for u in ups:
-            off = u['update_id'] + 1
-            if st:
-                st.put('offset', off)
-            m = u.get('message') or {}
-            chat = m.get('chat') or {}
-            if chat.get('type') == 'private' and (m.get('text') or '').startswith('/start'):
-                with open(a.env, 'rb') as f:        # a file not ending in a newline: one first, the token line stays whole
-                    data = f.read()
-                nl = b'\n' if data and not data.endswith(b'\n') else b''
-                with open(a.env, 'ab') as f:
-                    f.write(nl + b'AOS_TG_CHAT=%d\n' % int(chat['id']))
-                T.out('chat set: %s' % ' '.join(x for x in (chat.get('first_name'), chat.get('last_name')) if x))
-                bot.say(chat['id'], T.w('setup_ok'))
-                if st:
-                    st.log('setup: chat set')
-                return 0
-    T.die('nobody sent /start in time')
-
-
-def cmd_send(a, env):
-    chat = env.get('AOS_TG_CHAT') or T.die('AOS_TG_CHAT not set (run: tg setup)', 2)
-    body = sys.stdin.read().strip()
-    text = (a.title.strip() + '\n\n' + body) if a.title else body
-    if not text:
-        T.die('nothing to send (the text comes on stdin)', 2)
-    if len(text) > T.LIMIT and not a.long:
-        T.die('the message is %d characters, over %d; make it shorter (or --long)' % (len(text), T.LIMIT), 2)
-    if len(text) > T.TG_HARD:
-        T.die("the message is %d characters, over Telegram's %d" % (len(text), T.TG_HARD), 2)
-    mid = T.bot_from(env).say(chat, text)
-    sd = state_dir(a, env)
-    if sd:
-        ctx = TI.Ctx(env, sd)
-        ctx.record({'message_id': mid, 'kind': 'send'})
-        ctx.st.log('send: %d chars' % len(text))
-    T.out('sent (%d characters)' % len(text))
-    return 0
-
-
-def cmd_run(a, env):
-    sd = state_dir(a, env) or T.die('no state folder (--state, or AOS_TG_FROM in the env file)', 2)
+def run(a, env):
+    """serve, inbox, poll: the loop in this process."""
+    import tgctx
+    import tgserve
+    sd = TC.state_dir(a, env) or T.die('no state folder (--state, or AOS_TG_FROM in the env file)', 2)
     if getattr(a, 'every', 1) <= 0:
         T.die('--every: more than 0 seconds', 2)
     if env.get('AOS_TG_HELD', 'notice') not in ('notice', 'quiet'):
         T.die('AOS_TG_HELD: notice or quiet', 2)
-    ctx = TI.Ctx(env, sd, T.bot_from(env))
-    return TP.run(ctx, a.cmd != 'inbox', a.cmd != 'poll', getattr(a, 'every', 5.0), a.once)
+    ctx = tgctx.Ctx(env, sd, T.bot_from(env))
+    return tgserve.run(ctx, a.cmd != 'inbox', a.cmd != 'poll', getattr(a, 'every', 5.0), a.once)
 
 
-def main():
-    for s in (sys.stdout, sys.stderr):
-        s.reconfigure(encoding='utf-8', errors='replace')
+def parser():
     p = argparse.ArgumentParser(prog='tg', description="The user's Telegram bot as a line between the user and aos.",
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split('\n\n', 1)[1])
     p.add_argument('--env', default=os.path.expanduser(T.ENV_DEFAULT))
@@ -125,19 +56,31 @@ def main():
     s.add_argument('--wait', type=int, default=300)
     sub.add_parser('me')
     sub.add_parser('line', help='see or set the line (tg line --help)')
-    g, i, argv = {'--env': os.path.expanduser(T.ENV_DEFAULT), '--state': None}, 0, sys.argv[1:]
+    return p
+
+
+def main(argv):
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding='utf-8', errors='replace')
+    if not argv and os.environ.get('AOS_PROC_SELF', '').startswith('/'):      # kernel exec: tg is the proc
+        import tgproc
+        return tgproc.main(os.path.normpath(os.environ['AOS_PROC_SELF']))
+    if argv == ['help'] and os.path.basename(sys.argv[0]) == '.exec':        # `S help` of its source folder
+        import tgproc
+        return tgproc.source_help()
+    g, i = {'--env': os.path.expanduser(T.ENV_DEFAULT), '--state': None}, 0
     while i + 1 < len(argv) and argv[i] in g:      # tg [--env F] [--state D] line ...: the rest is tg line's
         g[argv[i]], i = argv[i + 1], i + 2
     try:
         if i < len(argv) and argv[i] == 'line':
-            return TL.cmd_line(argv[i + 1:], g['--env'], g['--state'])
-        a = p.parse_args()
+            return TC.cmd_line(argv[i + 1:], g['--env'], g['--state'])
+        p = parser()
+        a = p.parse_args(argv)
         if not a.cmd:
             p.print_usage(sys.stderr)
             T.die('give a command', 2)
         env = T.read_env(a.env)
-        fn = {'me': cmd_me, 'setup': cmd_setup, 'send': cmd_send}.get(a.cmd, cmd_run)
-        return fn(a, env)
+        return {'me': TC.cmd_me, 'setup': TC.cmd_setup, 'send': TC.cmd_send}.get(a.cmd, run)(a, env)
     except T.Fail as e:
         print('tg: error: %s' % e, file=sys.stderr)
         return e.code
@@ -149,4 +92,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

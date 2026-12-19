@@ -4,7 +4,7 @@
 # A source folder is a definition: its .decl says what can be done to S itself ("Who writes declarations" in
 # aos-spec/base/decl), not what the body kernel exec starts from it takes (that one writes its own X/.decl/ when it runs).
 # Which rows: by the program S/.exec leads to -- agent-src: agentsrc.SRC_WORDS, the words `S help ...` prints, on the exec
-# side (S takes no requests); kernel, llm-kernel and eca-kernel take no words: the one row their `S help` prints (aoshelp.source_row),
+# side (S takes no requests); kernel, llm-kernel, eca-kernel and tg take no words: the one row their `S help` prints (aoshelp.source_row),
 # declared as the bare "exec" key. Not in the repo: made here, so it cannot go stale against the rows it comes from.
 # exit: 0 all written, 1 a folder not known or a write failed (one "error: " line each on stdout), 2 bad use.
 import os, sys
@@ -21,7 +21,7 @@ from agentsrc import SRC_WORDS  # noqa: E402
 NO_WORDS = source_row('')[0]      # the usage of the one row a source that takes no words prints: its key is "exec" alone
 # the program S/.exec leads to -> the rows `S help ...` prints, level by level (the domain is the one that program prints)
 LEVELS = {'agent-src': SRC_WORDS, 'kernel': {(): [source_row('kernel')]}, 'llm-kernel': {(): [source_row('llm')]},
-          'eca-kernel': {(): [source_row('eca-kernel')]}}
+          'eca-kernel': {(): [source_row('eca-kernel')]}, 'tg': {(): [source_row('tg')]}}
 
 
 def calls_of(S):

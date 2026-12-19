@@ -1,11 +1,14 @@
 # tgcmd.py: the bridge commands typed in Telegram (/connect /over /who /list /help): one table, a handler each; no letter, no model.
+import calendar
 import os
 import stat
 import threading
+import time
 
+import tgaos as A
 import tgbot as T
+import tghold as TH
 import tgline as TL
-import tginbox as TI
 
 LIST_MAX = 50           # entries shown by /list before "… N more"
 LIST_S = 5              # seconds /list waits for the mount (FUSE may hang)
@@ -27,7 +30,7 @@ def c_connect(ctx, arg):
     if rc == 0:
         if cur['to'] and TL.read_line(ctx.st)['to'] == cur['to']:
             return ctx.tell(T.w('connect_same', name=short))
-        return TI.check_line(ctx)       # announces it (once) and remembers that it did
+        return TH.check_line(ctx)       # announces it (once) and remembers that it did
     if said.startswith('not running'):
         return ctx.tell(T.w('connect_not_running', name=short))
     if said.startswith('several'):
@@ -41,13 +44,13 @@ def c_over(ctx, arg):
     ctx.st.log('command: /over: %s' % said)
     if said.startswith('already'):
         return ctx.tell(T.w('over_already'))
-    return TI.check_line(ctx)           # announces, then sends the held letters in order
+    return TH.check_line(ctx)           # announces, then sends the held letters in order
 
 
 def local(ts):
     """2026-12-19T04:19:39Z -> 12-19 12:19 (this machine's time zone); as it is when not that shape."""
     try:
-        return T.time.strftime('%m-%d %H:%M', T.time.localtime(T.calendar.timegm(T.time.strptime(ts, '%Y-%m-%dT%H:%M:%SZ'))))
+        return time.strftime('%m-%d %H:%M', time.localtime(calendar.timegm(time.strptime(ts, '%Y-%m-%dT%H:%M:%SZ'))))
     except (TypeError, ValueError):
         return str(ts)
 
@@ -65,7 +68,7 @@ def c_who(ctx, arg):
         if not ctx.line_up(cur):
             head += T.w('who_down')
     lines = [head, T.w('who_names', names=names_text(ctx))]
-    n = len(TI.held_items(ctx))
+    n = len(TH.held_items(ctx))
     if n:
         lines.append(T.w('who_held', n=n))
     return ctx.tell('\n'.join(lines))
@@ -121,7 +124,7 @@ def entry(folder, name):
             return name + ' -> ?'
     if stat.S_ISDIR(m) and name != '@real':
         for f in ('state', '@state'):
-            word = T.first_line(os.path.join(p, f))
+            word = A.first_line(os.path.join(p, f))
             if word is not None:
                 return '%s/  %s' % (name, word or '?')
         return name + '/'

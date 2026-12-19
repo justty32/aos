@@ -39,6 +39,7 @@ rm -rf "$D/lib/aostool/__pycache__"
 # eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
 # it points to $AOS_HOME/doc/), the two fsm ones' is system-noshell.md (no shell in it).
 cp -a "$SRC/." "$D/src/" || die "copy src failed"
+ln -sfn ../../lib/tg/tg "$D/src/tg/.exec" || die "link src/tg/.exec failed"     # the repo's leads to tool/tg/tg; installed, tg is lib/tg/tg
 { cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \
   && cp "$IN/system-noshell.md" "$D/src/fsm-text/agent/system.md" \
   && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"

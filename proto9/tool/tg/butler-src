@@ -6,46 +6,23 @@
        butler-src --print-system --user <user root>
 
 
-Makes <dest> (it must not exist, or be an empty folder) with:
-  .exec            -> <home>/lib/agent/agent-src (absolute link)
-  meta.json, agent/meta.json   copied from the template (--from; default <home>/src/fsm-text)
-  agent/llm        $AOS_HOME/bin/aos req <llm-proxy> llm call --model M --effort E --from <user>/kernel/procs/<name>
-                   (--llm replaces the whole line: tests give a fake model)
-  agent/system.md  butler-system.md (next to this program), its {user} filled with --user; --print-system prints just
-                   that text (tg-up check compares the running butler's system text with it)
-  agent/compact_at the number given
-  agent/hooks/llm/notify/compact_auto, agent/hooks/new_mail/notify/mail_notify  -> <home>/lib/agent/... (absolute)
-  agent/tools/<n>  every tool in <home>/tool/base, plus line_connect and shell; each -> <home>/tool/base/<n> when
-                   there, else <repo>/proto9/tool/base/<n> (one line printed for each tool not taken from home)
-  .decl            written by <repo>/proto9/install/decl-src, as install does for src/* (from = the folder's name)
-It is made in <parent>/.<name>.making/ and renamed into place, so a failed run leaves no half-made <dest>.
+Makes <dest> (not there, or an empty folder): .exec -> <home>/lib/agent/agent-src; meta.json and agent/meta.json from
+the template (--from, default <home>/src/fsm-text); agent/llm `$AOS_HOME/bin/aos req <llm-proxy> llm call --model M
+--effort E --from <user>/kernel/procs/<name>` (--llm: the whole line); agent/system.md: butler-system.md then
+butler-system-hands.md, {user} filled (--print-system prints only that); agent/compact_at; the hooks compact_auto and
+mail_notify; agent/tools: every tool of <home>/tool/base plus line_connect and shell (from the repo when not in home);
+.decl by proto9/install/decl-src. Made in <parent>/.<name>.making/ and renamed into place.
 exit: 0 made (what was made is printed), 1 a step failed ("error: " line), 2 bad use or <dest> not empty."""
 import argparse
 import os
 import re
 import shutil
-import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-EXTRA_TOOLS = ('line_connect', 'shell')
-HOOKS = (('llm', 'compact_auto', 'lib/agent/compact/compact_auto'),
-         ('new_mail', 'mail_notify', 'lib/agent/mail/mail_notify'))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import butlersrc as B  # noqa: E402
+
 WORD = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
-
-
-class Fail(Exception):
-    pass
-
-
-def repo_of():
-    """The repo holding this program (the folder with proto9/tool/base), or None when it runs from an install."""
-    d = HERE
-    while d != '/':
-        if os.path.isdir(os.path.join(d, 'proto9', 'tool', 'base')):
-            return d
-        d = os.path.dirname(d)
-    return None
 
 
 def args_of(argv):
@@ -98,112 +75,33 @@ def args_of(argv):
     return a
 
 
-def dest_free(dest):
-    """'' when dest can be made (not there, or an empty folder), else why not."""
-    if not os.path.lexists(dest):
-        return '' if os.path.isdir(os.path.dirname(dest)) else f'{os.path.dirname(dest)} is not a folder'
-    if os.path.islink(dest) or not os.path.isdir(dest):
-        return f'{dest} is there and is not a folder'
-    if os.listdir(dest):
-        return f'{dest} is not empty; give a new folder (or empty it yourself)'
-    return ''
-
-
-def tool_sources(home, repo):
-    """[(name, absolute target, from_home)] for the base tools of home plus EXTRA_TOOLS."""
-    base = os.path.join(home, 'tool', 'base')
-    names = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)))
-    for n in EXTRA_TOOLS:
-        if n not in names:
-            names.append(n)
-    out = []
-    for n in names:
-        h = os.path.join(base, n)
-        if os.path.isfile(os.path.join(h, 'tooldef.json')):
-            out.append((n, h, True))
-            continue
-        r = os.path.join(repo, 'proto9', 'tool', 'base', n) if repo else None
-        if r and os.path.isfile(os.path.join(r, 'tooldef.json')):
-            out.append((n, r, False))
-            continue
-        raise Fail(f'tool {n}: neither {h} nor ' + (r or '<repo>/proto9/tool/base/' + n) + ' has a tooldef.json')
-    return out
-
-
-def system_text(user):
-    """butler-system.md with {user} filled: the one way both butler-src and tg-up check make it."""
-    with open(os.path.join(HERE, 'butler-system.md'), encoding='utf-8') as f:
-        return f.read().replace('{user}', user)
-
-
-def write(path, text):
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(text)
-
-
-def make(a, tmp, tools):
-    """Fill tmp (a new folder whose name is the dest's name) with the butler source."""
-    tpl = a.template
-    if os.path.basename(os.path.realpath(os.path.join(tpl, '.exec'))) != 'agent-src':
-        raise Fail(f'--from {tpl}: its .exec does not lead to agent-src (not an agent source folder)')
-    os.symlink(os.path.join(a.home, 'lib', 'agent', 'agent-src'), os.path.join(tmp, '.exec'))
-    os.mkdir(os.path.join(tmp, 'agent'))
-    for rel in ('meta.json', 'agent/meta.json'):
-        shutil.copyfile(os.path.join(tpl, rel), os.path.join(tmp, rel))
-    me = os.path.join(a.user, 'kernel', 'procs', a.name)
-    llm = a.llm or (f'$AOS_HOME/bin/aos req {a.llm_proxy} llm call --model {a.model} --effort {a.effort} --from {me}')
-    write(os.path.join(tmp, 'agent', 'llm'), llm + '\n')
-    write(os.path.join(tmp, 'agent', 'system.md'), system_text(a.user))
-    write(os.path.join(tmp, 'agent', 'compact_at'), a.compact_at + '\n')
-    for event, name, rel in HOOKS:
-        target = os.path.join(a.home, rel)
-        if not os.path.isfile(target):
-            raise Fail(f'hook program {target} is not there')
-        d = os.path.join(tmp, 'agent', 'hooks', event, 'notify')
-        os.makedirs(d)
-        os.symlink(target, os.path.join(d, name))
-    os.mkdir(os.path.join(tmp, 'agent', 'tools'))
-    for n, target, _ in tools:
-        os.symlink(target, os.path.join(tmp, 'agent', 'tools', n))
-
-
-def decl(repo, home, folder):
-    ds = os.path.join(repo, 'proto9', 'install', 'decl-src') if repo else None
-    if not ds or not os.path.isfile(ds):
-        raise Fail('decl-src not found (run butler-src from the repo: <repo>/proto9/install/decl-src writes .decl)')
-    r = subprocess.run([sys.executable, '-B', ds, home, folder], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       text=True)
-    if r.returncode != 0:
-        raise Fail('decl-src failed: ' + r.stdout.strip())
-
-
 def main(argv):
     a = args_of(argv)
     if a.print_system:
-        sys.stdout.write(system_text(a.user))
+        sys.stdout.write(B.system_text(a.user))
         return 0
-    why = dest_free(a.dest)
+    why = B.dest_free(a.dest)
     if why:
         print('error: butler-src: ' + why)
         return 2
-    repo = repo_of()
+    repo = B.repo_of()
     parent, base = os.path.split(a.dest)
     box = os.path.join(parent, f'.{base}.making')
     tmp = os.path.join(box, base)
     try:
-        tools = tool_sources(a.home, repo)
+        tools = B.tool_sources(a.home, repo)
         if os.path.lexists(box):
-            raise Fail(f'{box} is there (a run that did not finish?); look at it and remove it yourself')
+            raise B.Fail(f'{box} is there (a run that did not finish?); look at it and remove it yourself')
         os.makedirs(tmp)
         try:
-            make(a, tmp, tools)
-            decl(repo, a.home, tmp)
+            B.make(a, tmp, tools)
+            B.decl(repo, a.home, tmp)
             if os.path.isdir(a.dest):
                 os.rmdir(a.dest)
             os.rename(tmp, a.dest)
         finally:
             shutil.rmtree(box, ignore_errors=True)
-    except (Fail, OSError) as e:
+    except (B.Fail, OSError) as e:
         print(f'error: butler-src: {e}')
         return 1
     print(f'made {a.dest}')

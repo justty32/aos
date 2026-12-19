@@ -45,16 +45,16 @@
       "since": "2026-12-19"
     },
     "tg-line": {
-      "title": "Telegram 專線：12-19 傍晚上了家機活樹，等他用手機試；換版後要換到安裝裡",
+      "title": "Telegram 專線：橋改成使用者節點底下的 proc tg（repo 做好），活樹換過去等窗口",
       "status": "open",
       "flow": "",
       "what": [
         "12-19 他出門前說要用 Telegram 跟樹裡通話：平常接管家，跟管家說「幫我接通 opus」就一對一，/over 回管家。線 tg-line-1219 做了 proto9/tool/tg（橋、/connect /over /who /list /help）、工具 shell 與 line_connect、mail_copy 的 skip 清單、管家（fsm，走 llm-proxy 的 anthropic-opus）的提示與做原始碼夾的 butler-src、上樹的 tg-up。",
-        "都在暫存樹驗過（假 Telegram API、假模型）；活樹沒動。權杖在 ~/.config/aos/tg.env（窗口放的）。",
-        "管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。",
-        "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、tg-up serve 起了、測試訊息已送。"
+        "權杖在 ~/.config/aos/tg.env（窗口放的）。管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。",
+        "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、樹外的 tg serve 起了（pid 318121，跑 repo 的 tg）、測試訊息已送。",
+        "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。"
       ],
-      "next": "他用手機試（/who、一句話、幫我接通 opus、/over）；他回來後問 tg-line 留的五題；換版後照 proto9/tool/tg/setup.md「換版之後」三步。",
+      "next": "活樹換過去由窗口做：下次換版（重裝 ~/aos/home，裝進 src/tg）後照 proto9/tool/tg/setup.md「從樹外的 serve 換成 proc」三行（tg-up stop、tg-up serve --root、tg-up check）；他用手機試（/who、一句話、幫我接通 opus、/over）；舊夾 user/tg 刪不刪問他；管家原始碼夾與 hook 照「換版之後」換；他回來後問 tg-line 留的其他題。",
       "see": [
         "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
         "[setup.md](../proto9/tool/tg/setup.md)"

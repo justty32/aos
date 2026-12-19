@@ -56,3 +56,12 @@
 ## 新名字（都是我取的，他沒看過）
 
 指令 `/connect`、`/over`（他定的）、`/who`、`/list`（他定的）、`/help`；工具 `line_connect`、`shell`（他定的）；腳本 `tg-up`、`butler-src`；檔 `butler-system.md`、`setup.md`、`tg-words.json`、`letter-head.txt`；狀態夾 `<使用者>/tg/`；env 的鍵 `AOS_TG_MNT`、`AOS_TG_WAIT`、`AOS_TG_HELD`（`AOS_TG_TOKEN`、`AOS_TG_CHAT`、`AOS_TG_FROM`、`AOS_TG_TO` 是舊版就有的）；信的 topic `tg`；Telegram 上的標記【管家】〔未經管家〕〔待看〕〔tg〕。
+
+## 12-19 傍晚：橋改成使用者節點底下的 proc（線 tg-proc-1219）
+
+他說「我希望他是掛載mnt/user底下的aos proc」，回答了上面「樹外常駐還是樹裡的節點」那題：樹裡的節點。
+
+- proc `tg` 在 `<使用者>/kernel/procs/tg`，由 `kernel exec --name tg --log log $AOS_HOME/src/tg` 起（`tg-up serve`）；`src/tg` 只有 `.exec` 連到 tg，照 llm kernel、kernel 的原始碼夾的樣子，裝的時候連到 `lib/tg/tg`。proc 的字用 `lib/proc/proclib.py`（同 llm kernel、webchat）。
+- 要重建什麼：state 夾從 `<使用者>/tg/` 搬到 `<使用者>/kernel/procs/tg/tg/`，檔與格式不變。proc 第一次起、自己的夾還空、舊夾有 `seen.json`，就把舊的抄一次（不能先手動搬：`kernel exec --name` 遇到夾已存在會拒絕）；舊夾留著，確認沒事再問他刪。舊的樹外 serve 還在跑，proc 不起。
+- 新名字：只有 proc 名 `tg`、原始碼夾 `src/tg`（同名）、proc 的字 `tg line`、`tg line names`（沿用指令的字）。拆檔多出的檔名（`tgstate.py`、`tgup-*.sh`、`butler-system-hands.md` 等）是 repo 裡的程式檔，見 `proto9/tool/tg/docs/03-files.md`。
+- 同時照新的大小規矩（程式檔 300 行、8 KB；README 4 KB）把 `proto9/tool/tg` 全夾拆過，行為不變（兩支假 API 的測試全綠、butler-src 產出逐檔相同）。

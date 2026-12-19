@@ -7,7 +7,7 @@
 ```
 bin/   aos aos-kernel aos-boot aos-shutdown aos-mount aos-unmount aos-mcp aos-eca-llm aos-eca-usage aos-llm-kernel aos-webchat aos-webchat-llm aos-layout-check aos-me aos-peer-setup aos-tg
 lib/   程式：base/、proc/、llm/、webchat/、agent/（照規範的領域，proto9/lib 原樣）、aostool/、p9ft/、peer/（港口的程式與 eca-peer 樣板，見 proto9/tool/peer/README.md）、tg/（Telegram 橋，見 proto9/tool/tg/README.md；上樹的 tg-up、butler-src 不裝，從 repo 跑）
-src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型，見 [02](02-model.md)「先接一個模型」）
+src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、human（你自己當一隻 agent）、kernel、llm（llm kernel，只有假模型，見 [02](02-model.md)「先接一個模型」）、tg（Telegram 橋當一隻 proc，`.exec` 連到 `lib/tg/tg`，見 proto9/tool/tg/setup.md）
 tool/  base/（十支基本工具）、demo/
 doc/   handbook/（給 agent 查的手冊，從 handbook/readme.md 讀起）、agent.md（連到 handbook/readme.md 的相對連結）、installed-from
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
