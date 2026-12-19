@@ -1,27 +1,6 @@
 {
   "_title": "進行中：規範",
   "open": {
-    "iface-rewrite": {
-      "title": "規範重寫：proto9/spec（英文正本）＋spec-zh 已定；舊夾與 spec-new 都沒了，剩 iface-check 重做與後續細項",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-16 晚（家機）：Argon 審查尾巴收完（a4dd66b6d，盤點在 thinking/2026-12/16/spec-argon-tail-1216）、七題照推薦（22f359ed0）、hook 搬到 proc/hook、新條 base/req/later.md（2d966d1c1，程式 12 處落差在 later-1216）。",
-        "之後：舊規範夾 proto9/iface 與 proto9/tool/speccheck 退場（7888996e9）、proto9/spec-new 已不在（改名 proto9/spec）、proto9/experiments 整夾刪了（c0df6195e）、檔案搬完（experiments 轉正十批）。搬、改 install、刪舊夾這串都已做完。",
-        "剩：iface-check 重做（Argon B 題的洞）——現在只有規範頁 proto9/spec/base/iface/check/readme.md，找不到 iface-check 程式（proto9/tool/speccheck 只剩 __pycache__）；later.md 的程式跟上、hook 細項第 9 行與 #14 #15 我沒逐項查，未驗證。"
-      ],
-      "next": [
-        "iface-check 要不要重做、怎麼做，他說了算；做的話照 spec/base/iface/check 那份規範寫程式。",
-        "later.md 的程式落差（thinking/2026-12/16/later-1216）與 hook 細項逐項對一次，做完的拿掉。",
-        "新名字待審：cmd-shell、proc／kernel 的支線檔名（是否已定我沒查）。"
-      ],
-      "see": [
-        "[spec-new-argon-1215](../thinking/2026-12/15/spec-new-argon-1215/01-前半.md)",
-        "[spec-new-base-1215](../thinking/2026-12/15/spec-new-base-1215/README.md)",
-        "[spec-new-proc-kernel-1215](../thinking/2026-12/15/spec-new-proc-kernel-1215/README.md)"
-      ],
-      "since": "2026-12-15"
-    },
     "call-abi-rest": {
       "title": "call-abi：只剩補型別",
       "status": "open",

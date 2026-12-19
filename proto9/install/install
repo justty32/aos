@@ -22,7 +22,7 @@
 #        What it was installed from goes into doc/installed-from, three lines: "commit <hash|unknown>",
 #        "dirty <no|yes|unknown>", "installed <date -Iseconds>" (to go back, install that commit again).
 # exit: 0 installed, 1 a step failed (the half-made tree is left for you to look at), 2 bad use, 3 installed, but a set
-#       under proto9/tool/ is neither installed nor declared not installed (TOOL_INSTALLED, TOOL_NOT_INSTALLED).
+#       under proto9/tool/ is neither installed nor declared not installed (tool_installed, tool_not_installed).
 set -u
 umask 022
 REPO=$(cd "$(dirname "$(realpath "$0")")/../.." && pwd) || exit 1
@@ -34,8 +34,8 @@ EX=$REPO/proto9/example                      # the examples: only their tools ar
 
 # Every folder under proto9/tool/ is either installed or declared not installed here; a new one that is neither is
 # reported at the end (exit 3, the tree itself is complete). Installed: <set>:<where it lands in $D>.
-TOOL_INSTALLED="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer"
-TOOL_NOT_INSTALLED="blueprint docs llm lualib quotes speccheck"   # run from the repo, or only docs (llm = llm-setup)
+tool_installed="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer"
+tool_not_installed="blueprint docs llm lualib quotes speccheck"   # run from the repo, or only docs (llm = llm-setup)
 
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message
 case "${1:-}" in -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
@@ -160,11 +160,11 @@ chmod -R go-w "$D" || die "chmod failed"
 UNSORTED=
 for t in "$TP"/*/; do
   n=$(basename "$t"); ok=
-  for e in $TOOL_INSTALLED; do
+  for e in $tool_installed; do
     [ "${e%%:*}" = "$n" ] || continue
     ok=1; [ -d "$D/${e#*:}" ] || UNSORTED="$UNSORTED $n(declared installed, but ${e#*:} is missing)"
   done
-  for e in $TOOL_NOT_INSTALLED; do [ "$e" = "$n" ] && ok=1; done
+  for e in $tool_not_installed; do [ "$e" = "$n" ] && ok=1; done
   [ -n "$ok" ] || UNSORTED="$UNSORTED $n"
 done
 echo "installed: $D"
@@ -178,6 +178,6 @@ echo "      one of: an OpenAI-compatible API endpoint you can reach (lib/llm/ope
 echo "      or a CLI the eca supports (Claude Code: src/eca-claude; codex, pi, agy: aos-eca-llm <cli>); see proto9/install/README.md"
 if [ -n "$UNSORTED" ]; then
   echo "warning: install: proto9/tool/ has sets neither installed nor declared not installed:$UNSORTED" >&2
-  echo "         declare each in TOOL_INSTALLED (and copy it) or TOOL_NOT_INSTALLED in proto9/install/install; the tree itself is complete." >&2
+  echo "         declare each in tool_installed (and copy it) or tool_not_installed in proto9/install/install; the tree itself is complete." >&2
   exit 3
 fi

@@ -8,7 +8,7 @@
 aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R
 ```
 
-一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。裝完看兩件事：安裝程式末尾若印 `warning: … neither installed nor declared`（結束碼 3），是 `proto9/tool/` 有一套沒歸類，照訊息補進 `install` 的 `TOOL_INSTALLED` 或 `TOOL_NOT_INSTALLED`；再跑 `wf/tools/waiting-reinstall` 列出標了「等換版：」的進度條（條目的 `next` 以「等換版：」起頭），逐條改。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
+一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。裝完看兩件事：安裝程式末尾若印 `warning: … neither installed nor declared`（結束碼 3），是 `proto9/tool/` 有一套沒歸類，照訊息補進 `install` 的 `tool_installed` 或 `tool_not_installed`；再跑 `wf/tools/waiting-reinstall` 列出標了「等換版：」的進度條（條目的 `next` 以「等換版：」起頭），逐條改。舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
 
 ## 常見問題
 
