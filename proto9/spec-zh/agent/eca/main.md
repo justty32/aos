@@ -4,7 +4,7 @@
 
 ← [eca](readme.md)
 
-llm 的「stdin」「stdout」「返回碼」見 aos規範/llm，`"media"` 與「不准偷偷丟掉圖」見 aos規範/llm 的支線 media；say、ask、history、status、沒問成、`AOS_AGENT_SELF`、`X agent tools`、`before_tool`、`tool` 見 aos規範/agent；llm-self 見 aos規範/agent/llm-self；`X agent tools call` 見 aos規範/agent/tools-call；aos-mcp 見 aos規範/agent/aos-mcp；信箱見 aos規範/agent/mail。畫面、open、close、「畫面不在了」見 [main-screen.md](main-screen.md)。下面的 X 是一隻 eca 的根基。
+llm 的「stdin」「stdout」「返回碼」見 aos規範/llm，`"media"` 與「不准偷偷丟掉圖」見 aos規範/llm 的支線 media；say、ask、history、status、`ctl cancel`、沒問成、`AOS_AGENT_SELF`、`X agent tools`、`before_tool`、`tool` 見 aos規範/agent；`X agent compact` 見 aos規範/agent/compact；llm-self 見 aos規範/agent/llm-self；`X agent tools call` 見 aos規範/agent/tools-call；aos-mcp 見 aos規範/agent/aos-mcp；信箱見 aos規範/agent/mail。畫面、open、close、「畫面不在了」見 [main-screen.md](main-screen.md)；哪一隻是 eca 見支線 [as-eca.md](as-eca.md)。下面的 X 是一隻 eca 的根基。
 
 ## CLI 轉接
 
@@ -40,9 +40,16 @@ eca 那隻 agent 帶了擴充 image（見 aos規範/agent/image）才收得到�
 
 下面三樣不管：
 
-- 人在畫面上自己打的：不算一輪，status、history、事件都不反映。
+- 人在畫面上自己打的：不算一輪，status、history、事件都不反映。例外：擴充把一輪的話接進了畫面（見「畫面開著時擋掉」）時，人在畫面上停下 CLI 正在答這一輪的那一輪，這一輪就結束，照 `ctl cancel` 丟掉。
 - CLI 自己的工具（例如 Bash、Write）：不經 agent，不驗參數，不發 `before_tool`、`tool`；要擋，用 CLI 自己的 hook；eca 自己的護欄擋 Bash 的三種失手（護欄）。
 - CLI 自己動了它的對話（例如自己壓、人打 `/clear`、`/compact`）：history 不跟著改。
+
+## history rm、set、summarize 拒絕
+
+eca 的對話在 CLI 那邊，aos 不改它。所以在 eca 上，`X agent history rm`、`set`、`summarize` 不管參數與 stdin 是什麼，都什麼也不改：返回碼 2，stdout 一行英文說為什麼、沒改任何東西、改用什麼。`ls`、`append` 照任何 agent。
+
+- 宣告了 eca 的 agent 都這樣，不管它的 llm 跑哪支 CLI，llm 暫時不是 CLI 轉接時也一樣。跑 CLI 轉接卻沒宣告 eca 的 agent 不是 eca，不拒。
+- `X agent compact` 與 `ctl cancel` 照任何 agent 改 history：compact 把較早的換成一則摘要，`ctl cancel` 丟掉不要的一輪。
 
 ## 轉接靠 AOS_AGENT_SELF
 

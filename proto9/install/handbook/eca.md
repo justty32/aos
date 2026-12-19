@@ -22,12 +22,20 @@ Spec: `iface/agent/eca/claude/main.md#/Which duty is done by whom`
 ## eca-a2a
 
 An eca extension that puts messages into the open screen instead of failing the round. Letters still go into the mailbox either way.
+A round put in and then cancelled or cut by the time limit gets one Escape in the screen while its turn runs. A person's Escape on the agent's turn drops that round, as `agent ctl cancel` does: its words leave the history and are not sent again.
 Spec: `iface/agent/eca/eca-a2a/readme.md`
+Spec: `iface/agent/eca/eca-a2a/interrupt.md#/A cancelled round stops its turn`
+Spec: `iface/agent/eca/eca-a2a/interrupt.md#/A person stops the turn`
 
 ## left alone
 
-What a person types in the screen, the CLI's own tools, and the CLI changing its own conversation are not seen by the agent.
+What a person types in the screen, the CLI's own tools, and the CLI changing its own conversation are not seen by the agent. One exception: a person who stops (Escape) the CLI's turn that is answering a round put into the screen ends that round, dropped as by `agent ctl cancel` (eca-a2a above).
 Spec: `iface/agent/eca/main.md#/Three things left alone`
+
+## history
+
+Its CLI keeps the conversation, so `agent history rm`, `set` and `summarize` are refused (exit 2, nothing changed). To replace older entries with a summary, `agent compact`; to drop a round not wanted, `agent ctl cancel`. `ls` and `append` work as on any agent.
+Spec: `iface/agent/eca/main.md#/history rm, set and summarize are refused`
 
 ## guard
 

@@ -19,7 +19,8 @@ eca-a2a 只當 eca 的擴充存在。帶了它的 eca，畫面開著時不直接
 | 組 | 名字 | 是什麼 |
 |---|---|---|
 | 主線 | [main.md](main.md) | 當擴充（誰能帶、帶上與拿掉、東西在哪、停與再起）、投進畫面、回答、投不進去、開關 |
-| 支線 | [events.md](events.md) | 事件檔：`X/eca/a2a/events.jsonl` 的三種行與上限 |
-| 實作 | [impl.md](impl.md) | 規範不要求：哪些 CLI 有收件口、投給 Claude Code 的話怎麼包、「投到了」的 T 預設多久、開關怎麼關 |
+| 支線 | [events.md](events.md) | 事件檔：`X/eca/a2a/events.jsonl` 的四種行與上限 |
+| 支線 | [interrupt.md](interrupt.md) | 停下那一輪：投進畫面的一輪被取消或逾時時送一個 Escape；人在它那一輪按的 Escape 像 `ctl cancel` 一樣丟掉這一輪 |
+| 實作 | [impl.md](impl.md) | 規範不要求：哪些 CLI 有收件口、投給 Claude Code 的話怎麼包、「投到了」的 T 預設多久、開關怎麼關、那一輪怎麼停 |
 
-會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca/eca-a2a` 的 `ecaa2a.py`、`eca-a2a-hook`。
+會跑的：沒有。實作在夾外，是 `proto9/lib/agent/eca/eca-a2a` 的 `ecaa2a.py`、`ecaa2arun.py`、`ecaa2aesc.py`、`eca-a2a-hook`。

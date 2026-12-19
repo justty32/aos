@@ -4,6 +4,7 @@
 # waiting is ecaa2arun.py. The screen's hooks (./eca-a2a-hook) write X/eca/a2a/events.jsonl: only lines someone reads,
 # and the file starts anew at its size limit, so it never only grows (put_event says which lines and when; Tail reads
 # across that).
+import contextlib
 import json
 import os
 import shlex
@@ -19,16 +20,19 @@ STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both s
 # that fails comes as PostToolUseFailure, not PostToolUse (Claude Code 2.1.346): without it a failed step looks unfinished
 EVENTS = 'events.jsonl'
 EVENTS_MAX = 1024 * 1024       # bytes of X/eca/a2a/events.jsonl: a line that would pass it starts the file anew (put_event)
-LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew; never written
+LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew, or puts
+# the busy mark or takes off one turn's (mark_busy); never written
 LOCK_S = 2.0                   # how long the hook waits for it; then it writes all the same
 WAITING = 'waiting'            # X/eca/a2a/waiting: an eca-llm round waits for the screen's answer (run); only then a stop line is kept
+STOPPED = 'stopped'            # X/eca/a2a/stopped: a person's Escape stopped the turn on a round's words ({"ids", "at"}; ecaa2aesc.stopped)
 SETTINGS = 'settings.json'
 SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen without eca-a2a (the session hook only)
 SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
 # StopFailure (a turn ended by an API error; Claude Code runs no Stop then): only the busy mark below is taken off for it
-HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure')
-BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>}; read by mail_gate)
-STOP_EVENT = 'eca_stop'       # emitted on the agent (agent emit) when the screen's CLI ends a turn (Stop, StopFailure)
+# Interrupt (one Escape ended a turn; no Stop then; Claude Code 2.1.352, 2.1.353): the busy mark of that turn goes, eca_stop too
+HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt')
+BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>, "prompt"?}; read by mail_gate)
+STOP_EVENT = 'eca_stop'       # emitted on the agent (agent emit) when the screen's CLI ends a turn (Stop, StopFailure, Interrupt)
 ENVELOPE_FROM = '<cross-session-message from="aos-'     # how our envelope starts (ecaa2arun.envelope, ack_id)
 HAS_INBOX = E.A2A_CLIS          # eca-a2a: which CLIs have an inbox is the implementation's (codex and pi: none here)
 
@@ -40,32 +44,50 @@ def a2a_dir(root):
 
 
 def reset(root):
-    """eca open: what an earlier screen left (its socket, its receipts, its busy mark) does not count."""
+    """eca open: what an earlier screen left (its socket, its receipts, its marks) does not count."""
     d = a2a_dir(root)
-    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(root, 'eca', BUSY)):
+    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(root, 'eca', BUSY)):
         try:
             os.remove(f)
         except OSError:
             pass
 
 
-def mark_busy(root, on):
+def mark_busy(root, on, prompt=None, only=None):
     """Task 004 (builtin/mail_gate): X/eca/busy while a turn of the screen's CLI runs -- put at its UserPromptSubmit
-    ({"at": now}), taken off at its Stop, StopFailure and SessionStart. A turn ended by an Esc runs no hook: the mark
-    stays until the next turn; mail_gate reads that from the conversation, and an older mark than 3 h counts for none."""
+    ({"at": now}), taken off at its Stop, StopFailure, Interrupt (a turn ended by an Esc) and SessionStart; an older
+    mark than 3 h counts for none (mail_gate). prompt: the turn's prompt_id, kept so that an Interrupt takes off only
+    its own turn's mark: only=that prompt_id (busy_prompt). The put and that check-and-take-off hold X/eca/a2a/.lock, so
+    a queued prompt's mark put in between is not taken off. -> whether the mark was taken off (on False)."""
     f = os.path.join(root, 'eca', BUSY)
-    if not on:
+    if not on and only is None:
         try:
             os.remove(f)
         except OSError:
             pass
-        return
-    os.makedirs(os.path.dirname(f), exist_ok=True)
-    tmp = f + '.tmp'
-    with open(tmp, 'w') as fh:
-        json.dump({'at': round(time.time(), 3)}, fh)
-        fh.write('\n')
-    os.replace(tmp, f)
+        return True
+    with locked(root):
+        if not on:
+            if busy_prompt(root) != only:
+                return False
+            mark_busy(root, False)
+            return True
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        tmp = f + '.tmp'
+        with open(tmp, 'w') as fh:
+            json.dump(dict({'at': round(time.time(), 3)}, **({'prompt': prompt} if prompt else {})), fh)
+            fh.write('\n')
+        os.replace(tmp, f)
+
+
+def busy_prompt(root):
+    """The prompt_id kept in the busy mark, or None."""
+    try:
+        with open(os.path.join(root, 'eca', BUSY)) as fh:
+            d = json.load(fh)
+        return d.get('prompt') if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
 
 
 def is_busy(root):
@@ -137,12 +159,12 @@ def write_session_settings(root, cl=False):
 
 def wanted(root, row):
     """Is this line of the hook read by anyone ("Hooks write only what is read" in aos-spec/agent/eca/events): a start always (the inbox), a
-    prompt when it is the receipt of one of our envelopes, a stop while an eca-llm round waits for it (WAITING). Whether
+    prompt when it is the receipt of one of our envelopes, a stop or an interrupt while an eca-llm round waits for it (WAITING). Whether
     a turn runs is not read from here (is_busy)."""
     ev = row.get('ev')
     if ev == 'prompt':
         return row.get('ack') is not None
-    if ev == 'stop':
+    if ev in ('stop', 'interrupt'):
         return os.path.lexists(os.path.join(root, 'eca', 'a2a', WAITING))
     return ev == 'start'
 
@@ -171,21 +193,9 @@ def put_event(root, row):
     starts it anew (nothing before the last start is read by anyone), and so does a line that would take it past
     EVENTS_MAX -- then the last start line goes first, marked carried: true (the inbox is still told; who follows the
     file skips it). Anew = written whole beside it and renamed in, so a reader has either file whole (Tail)."""
-    import fcntl
-    d = a2a_dir(root)
-    f = os.path.join(d, EVENTS)
+    f = os.path.join(a2a_dir(root), EVENTS)
     line = (json.dumps(row, ensure_ascii=False) + '\n').encode('utf-8')
-    lk = os.open(os.path.join(d, LOCK), os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        end = time.time() + LOCK_S
-        while True:
-            try:
-                fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.time() > end:
-                    break
-                time.sleep(0.002)
+    with locked(root):
         anew, head = row.get('ev') == 'start', b''
         if not anew:
             try:
@@ -205,6 +215,24 @@ def put_event(root, row):
             os.close(fd)
         if anew:
             os.replace(tmp, f)
+
+
+@contextlib.contextmanager
+def locked(root):
+    """X/eca/a2a/.lock held (flock) for the body; after LOCK_S without it the body runs all the same."""
+    import fcntl
+    lk = os.open(os.path.join(a2a_dir(root), LOCK), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        end = time.time() + LOCK_S
+        while True:
+            try:
+                fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() > end:
+                    break
+                time.sleep(0.002)
+        yield
     finally:
         os.close(lk)
 

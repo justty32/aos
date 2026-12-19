@@ -8,13 +8,14 @@
 
 ## a2a 的事件檔
 
-`X/eca/a2a/events.jsonl` 只有三種行，有人讀才寫（見 eca 的「hook 只寫有人讀的」）：
+`X/eca/a2a/events.jsonl` 只有四種行，有人讀才寫（見 eca 的「hook 只寫有人讀的」）：
 
 | 行 | 什麼時候寫 | 誰讀 |
 |---|---|---|
 | `start` | CLI 每開始一段對話（剛起來、`/clear`、compact 之後） | CLI 轉接找收件口 |
 | `prompt` | CLI 收進一則，而且那一則是 CLI 轉接投的 | 等收據的那一輪 |
 | `stop` | CLI 答完一輪，而且有一輪 CLI 轉接在等 | 等答案的那一輪 |
+| `interrupt` | CLI 那一輪被停下（一個 Escape：不會有結束），而且有一輪 CLI 轉接在等 | 等答案的那一輪：被停下的是收進這一輪的話的那一輪時，這一輪被丟掉（見支線 [interrupt.md](interrupt.md)） |
 
 - CLI 轉接把話投進收件口之前放 `X/eca/a2a/waiting`，等完拿掉。它在，才算有一輪在等。
 - CLI 有沒有在跑一輪，不從這個檔看，看 `X/eca/busy`。

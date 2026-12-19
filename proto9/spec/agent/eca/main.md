@@ -4,7 +4,7 @@ This file is the main block of the eca spec: eca's llm is a CLI adapter, and the
 
 ← [eca](readme.md)
 
-"stdin", "stdout", and "Exit code" of an llm: see aos-spec/llm. `"media"` and "Do not drop images silently": see the branch media of aos-spec/llm. say, ask, history, status, a failed llm call, `AOS_AGENT_SELF`, `X agent tools`, `before_tool`, `tool`: see aos-spec/agent. llm-self: see aos-spec/agent/llm-self. `X agent tools call`: see aos-spec/agent/tools-call. aos-mcp: see aos-spec/agent/aos-mcp. The mailbox: see aos-spec/agent/mail. The screen, open, close, and "When the screen is gone": see [main-screen.md](main-screen.md). Below, X is the endpoint of an eca.
+"stdin", "stdout", and "Exit code" of an llm: see aos-spec/llm. `"media"` and "Do not drop images silently": see the branch media of aos-spec/llm. say, ask, history, status, `ctl cancel`, a failed llm call, `AOS_AGENT_SELF`, `X agent tools`, `before_tool`, `tool`: see aos-spec/agent. `X agent compact`: see aos-spec/agent/compact. llm-self: see aos-spec/agent/llm-self. `X agent tools call`: see aos-spec/agent/tools-call. aos-mcp: see aos-spec/agent/aos-mcp. The mailbox: see aos-spec/agent/mail. The screen, open, close, and "When the screen is gone": see [main-screen.md](main-screen.md). Which agent is an eca: see the branch [as-eca.md](as-eca.md). Below, X is the endpoint of an eca.
 
 ## CLI adapter
 
@@ -40,9 +40,16 @@ While the screen is open, calls through the llm are blocked immediately without 
 
 These three are left alone:
 
-- What a person types on the screen: it is not a round, and status, history, and events do not reflect it.
+- What a person types on the screen: it is not a round, and status, history, and events do not reflect it. Except: when an extension has put a round's messages into the screen (see "Blocked while the screen is open"), a person stopping, in the screen, the CLI's turn that is answering that round ends the round, dropped as `ctl cancel` drops it.
 - The CLI's own tools (for example Bash, Write): they do not go through the agent, arguments are not checked, and `before_tool` and `tool` do not fire. To block them, use the CLI's own hooks; eca's own guard stops three slips of Bash (guard).
 - The CLI changing its own conversation (for example compacting itself, or a person typing `/clear` or `/compact`): history does not change with it.
+
+## history rm, set and summarize are refused
+
+The CLI keeps the eca's conversation, and aos does not change it. On an eca, `X agent history rm`, `set`, and `summarize` change nothing, whatever their arguments and stdin: return exit code 2, with one English line on stdout saying why, that nothing changed, and what to use instead. `ls` and `append` work as on any agent.
+
+- This holds for every agent declared eca, whichever CLI its llm runs, also while its llm is not a CLI adapter. An agent that runs a CLI adapter without declaring eca is not an eca and is not refused.
+- `X agent compact` and `ctl cancel` still change history as on any agent: compact replaces earlier entries with a summary, and `ctl cancel` drops a round not wanted.
 
 ## The adapter uses AOS_AGENT_SELF
 

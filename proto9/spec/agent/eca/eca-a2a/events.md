@@ -8,13 +8,14 @@ This file is the "event file" branch of the eca-a2a extension: the lines in `X/e
 
 ## The a2a event file
 
-`X/eca/a2a/events.jsonl` has only three kinds of lines. Write them only if someone reads them (see eca's "Hooks write only what is read"):
+`X/eca/a2a/events.jsonl` has only four kinds of lines. Write them only if someone reads them (see eca's "Hooks write only what is read"):
 
 | Line | When it is written | Who reads it |
 |---|---|---|
 | `start` | Whenever the CLI starts a conversation (at start, after `/clear`, after compact) | The CLI adapter, to find the inbox |
 | `prompt` | The CLI has taken in a message put in by the CLI adapter | The round waiting for the receipt |
 | `stop` | The CLI has finished a turn, and a CLI adapter round is waiting | The round waiting for the answer |
+| `interrupt` | The CLI's turn was stopped (one Escape: no turn end comes), and a CLI adapter round is waiting | The round waiting for the answer: when it is the turn that took the round's messages in, the round is dropped (see the branch [interrupt.md](interrupt.md)) |
 
 - The CLI adapter creates `X/eca/a2a/waiting` before putting messages into the inbox and removes it when done waiting. A round counts as waiting only while this file exists.
 - To tell whether the CLI is running a turn, read `X/eca/busy`, not this file.

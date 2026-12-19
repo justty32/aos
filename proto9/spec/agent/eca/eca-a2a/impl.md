@@ -1,4 +1,4 @@
-This file is the implementation file of the eca-a2a extension: which CLIs have an inbox here, how a message is wrapped for Claude Code's inbox, how long delivery may take, and how the switch is turned off.
+This file is the implementation file of the eca-a2a extension: which CLIs have an inbox here, how a message is wrapped for Claude Code's inbox, how long delivery may take, how the switch is turned off, and how a turn in the screen is stopped.
 
 # eca-a2a: implementation
 
@@ -9,7 +9,7 @@ Nothing in this file is required by the spec: another implementation may support
 ## Put into the screen first
 
 - Only Claude Code has an inbox here; codex and pi have none, so for them the switch is in effect off.
-- The inbox is the socket Claude Code names in `CLAUDE_CODE_MESSAGING_SOCKET` in the env of its `SessionStart` hook. The screen's hooks are given with `--settings X/eca/a2a/settings.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, and `StopFailure`, each running `eca-a2a-hook X`, with `"crossSessionInbound": "accept"`.
+- The inbox is the socket Claude Code names in `CLAUDE_CODE_MESSAGING_SOCKET` in the env of its `SessionStart` hook. The screen's hooks are given with `--settings X/eca/a2a/settings.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure`, and `Interrupt`, each running `eca-a2a-hook X`, with `"crossSessionInbound": "accept"`.
 
 ## Each message names its sender
 
@@ -28,3 +28,14 @@ T defaults to 30 seconds. `eca-llm --a2a-wait S` changes it.
 - When the CLI's own flags carry `--settings`, it is off: eca-llm neither merges nor replaces that file.
 - For an eca that does not carry eca-a2a, the agent puts `--a2a-unlisted` after the CLI's name when it calls eca-llm; `X agent llm` still prints the line as set.
 - `X eca peek status` says which, on its `a2a:` line.
+
+## A cancelled round stops its turn
+
+- The agent sends the key, after the cancelled or timed-out call is over: eca-llm is killed with its whole group and cannot. It uses `tmux send-keys … Escape` on the screen's own server (`ecaa2aesc.py`).
+- What it reads: `X/eca/a2a/waiting`, which eca-llm leaves behind when killed and which holds the receipt ids of its messages (`{"ids"}`), the event file, and `X/eca/busy`. It removes `waiting` in every case, also when the agent is stopping or the screen is gone.
+- Claude Code runs its `Interrupt` hook on that Escape, not `Stop`; the hook carries the turn's `prompt_id`, the same as at that turn's `UserPromptSubmit`. The `prompt` and `interrupt` lines and `X/eca/busy` keep it.
+
+## A person stops the turn
+
+- eca-llm ends its wait on an `interrupt` line whose `prompt_id` is one of the turns that took its messages in, before they were answered. It writes `X/eca/a2a/stopped` (`{"ids": the round's message ids, "at"}`) and exits 1.
+- After each model call of a round the agent reads and removes `X/eca/a2a/stopped`. If it names exactly that round's ids and was written after the call started, the agent drops the round as `ctl cancel` does and writes the log line. eca open removes the file too.

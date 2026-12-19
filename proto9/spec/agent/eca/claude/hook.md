@@ -36,7 +36,7 @@ With claude, the adapter's registered hooks emit three CLI events as agent event
 | Event | When | Extra keys in the event JSON |
 |---|---|---|
 | `eca_session` | The CLI starts, resumes, clears, or compacts a conversation | `"session"`: that conversation's id; `"source"`: one of `startup`, `resume`, `clear`, `compact` |
-| `eca_stop` | The CLI finishes a turn, including one ended by an error | `"hook"`: the source CLI hook event, `Stop` or `StopFailure`; `"error": true` if it ended by an error |
+| `eca_stop` | The CLI finishes a turn, including one ended by an error or stopped | `"hook"`: the source CLI hook event, `Stop`, `StopFailure`, or `Interrupt` (in a screen with eca-a2a, the turn was stopped by one Escape: see aos-spec/agent/eca/eca-a2a/interrupt); `"error": true` if it ended by an error |
 | `eca_compacted` | The CLI finishes compacting a conversation | `"trigger"`: `manual` or `auto` |
 
 - They only notify (see "Emitted events only notify" in aos-spec/agent), and their names are not reserved.

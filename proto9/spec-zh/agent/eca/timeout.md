@@ -12,5 +12,5 @@ eca 的 llm（CLI 轉接）問一次的上限有自己的預設，比 agent 的�
 
 - 是不是 eca 照支線 [as-eca.md](as-eca.md) 的「哪一隻是 eca」（照它自己的宣告，不看 llm 是不是 CLI 轉接）。
 - 要改照 aos規範/agent 的「llm timeout」（`X agent llm timeout`、`S/agent/llm-timeout`），設了的優先。
-- 逾時照 aos規範/agent 的「到了上限」：連 CLI 整組殺掉、算沒問成、寫 log；再送時前面加那行提醒（見 aos規範/agent 的「再送時的提醒」）。CLI 那邊的對話裡可能已經做了一半，提醒就是叫它先查。
+- 逾時照 aos規範/agent 的「到了上限」：連 CLI 整組殺掉、算沒問成、寫 log；再送時前面加那行提醒（見 aos規範/agent 的「再送時的提醒」）。CLI 那邊的對話裡可能已經做了一半，提醒就是叫它先查。投進開著的畫面的一輪，也停下它在畫面裡的那一輪：見 aos規範/agent/eca/eca-a2a/interrupt。
 - compact 寫摘要那一次也用這個上限，同 aos規範/agent 的「別人問模型也用這個上限」。

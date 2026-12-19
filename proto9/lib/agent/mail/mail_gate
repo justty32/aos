@@ -8,14 +8,15 @@
 #     The "unread" of the event at start goes to the summary (said at once when the agent is free, or when one of them
 #     is "now"; else at the next idle).
 #   status: when the agent turns idle ("to": "idle", and it is free now); eca_stop: emitted by eca-a2a-hook when the
-#     Claude Code in the eca screen ends a turn (Stop, StopFailure), whatever started it (a person typing in the screen,
-#     or a round of the agent put in by eca-a2a); when the agent is free then: mail ls --new -a -j; the letters not
-#     dropped and not told yet are said in one line: "[mail] N unread: #n ...; #m .... Read: mail show <n>"; nothing when
-#     there is none. A letter read meanwhile is not in --new, so it is never told.
+#     Claude Code in the eca screen ends a turn (Stop, StopFailure, an Interrupt of the marked turn), whatever started
+#     it (a person typing in the screen, or a round of the agent put in by eca-a2a); when the agent is free then: mail
+#     ls --new -a -j; the letters not dropped and not told yet are said in one line: "[mail] N unread: #n ...; #m ....
+#     Read: mail show <n>"; nothing when there is none. A letter read meanwhile is not in --new, so it is never told.
 # "Free" = line 1 of <agent>/agent/status is idle (busy, paused, stopping hold; an eca's round is busy) and no turn of the
 # CLI in the eca screen is running: <agent>/eca/busy (written by eca-a2a-hook at UserPromptSubmit, removed at Stop,
-# StopFailure and SessionStart) is there, not older than BUSY_MAX_S, the screen is still open (tmux), and the CLI's
-# conversation does not end with "[Request interrupted by user..." after it (an Esc in the screen: no Stop is run).
+# StopFailure, SessionStart and the Interrupt of that turn) is there, not older than BUSY_MAX_S, the screen is still
+# open (tmux), and the CLI's conversation does not end with "[Request interrupted by user..." after it (an Esc in the
+# screen runs no Stop).
 # "hold_when_context_over": N in the rules file: before hold letters are told (at once or in a
 # summary), the agent's context is looked at; over N tokens they are kept (now letters are told all the same), looked at
 # again at the next summary, and one English line "<time> mail_gate: context ... held ..." goes to <agent>'s log when it keeps one (once per

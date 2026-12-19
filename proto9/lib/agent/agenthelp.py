@@ -5,6 +5,7 @@
 # answers its own (kerncalls), each ext level its own (extdom.ExtList.call: it has a .sock of its own too).
 import aoslib as L
 from aosdeclw import typed
+from agenthist import ECA_REFUSED
 from mailspool import STATUSES
 
 EVENT = '<event>'
@@ -144,6 +145,7 @@ WORDS = {
     ('wca',): [('session [-j]', 'the web chat and the session this agent talks in'),
                ('new', 'from the next model call on, a new session'),
                ('ext ls | add <name> | rm <name>', 'what the wca level carries')]}
+HISTORY_ECA = 'the conversation: ls, append (its CLI keeps it: rm, set, summarize are refused on an eca)'     # row_here
 HIDDEN = {('ctl',): ('pause', 'resume'), ('agent',): ('state',)}     # taken, not listed (status; refused there)
 OPEN = {('agent', 'hook')}     # a level whose next word may be a name (an event), not only its own words
 ELSEWHERE = ('kernel', 'ext', 'attention', 'llm')  # levels answered by another part (kerncalls, extdom, attention_plug, the llm part): "help <word>" goes on to them
@@ -191,11 +193,15 @@ class HelpMixin:
             return self.timer is not None
         if lv == ('agent', 'tools') and w == 'call':
             return self.has_ext('tools-call')
+        if lv == ('agent', 'history') and w in ECA_REFUSED:      # refused on an eca (agenthist)
+            return not self.ext_here('eca')
         return True
 
     def row_here(self, r):
         """A row as this agent takes it: --image (say, ask, history append) only while it carries image
-        ("Without image" in aos-spec/agent/image)."""
+        ("Without image" in aos-spec/agent/image); history without rm, set, summarize on an eca."""
+        if r[0] == 'history' and self.ext_here('eca'):
+            return (r[0], HISTORY_ECA) + tuple(r[2:])
         if self.has_ext('image'):
             return r
         r = (r[0].replace(' [--image <abs>]...', ''),) + tuple(r[1:])

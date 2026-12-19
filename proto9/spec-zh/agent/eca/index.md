@@ -6,7 +6,7 @@
 
 | 組 | 名字 | 是什麼 |
 |---|---|---|
-| 主線 | [main.md](main.md) | CLI 轉接、收圖、同一個對話、畫面開著時擋掉、不管的三樣、`AOS_AGENT_SELF` |
+| 主線 | [main.md](main.md) | CLI 轉接、收圖、同一個對話、畫面開著時擋掉、不管的三樣、history rm、set、summarize 拒絕、`AOS_AGENT_SELF` |
 | 主線 | [main-screen.md](main-screen.md) | 畫面：`open`（`-a`、`--wait`）、`close`、`watch`、`peek` |
 | 支線 | [as-eca.md](as-eca.md) | as-eca：哪一隻是 eca、東西在哪、被停時、eca 這一級的擴充 |
 | 支線 | [timeout.md](timeout.md) | llm 的上限：CLI 轉接有自己比較長的預設 |

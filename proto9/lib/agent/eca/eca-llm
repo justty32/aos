@@ -65,7 +65,10 @@ def into_screen(cli, req, root, wait):
     if R.slashed(items):
         return fail(1, f'{head} and a sentence of this round starts with "/" (not put in, blocked: "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a): type '
                        f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
-    rc, text = R.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root))
+    # the round's ids: a person's Escape on the turn that took them in leaves them in X/eca/a2a/stopped, and the agent
+    # drops the round (aos-spec/agent/eca/eca-a2a/interrupt)
+    rc, text = R.run(root, M.a2a_items(items), wait, lambda: E.screen_open(root),
+                     [it.get('id') for it in req.get('round') or [] if isinstance(it, dict)])
     if rc == 0:
         sys.stdout.write(json.dumps({'text': text}, ensure_ascii=False) + '\n')
         return 0

@@ -6,7 +6,7 @@ This file lists the contents of the eca spec folder.
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | CLI adapter, images, the same conversation, blocked while the screen is open, three things left alone, `AOS_AGENT_SELF` |
+| Main | [main.md](main.md) | CLI adapter, images, the same conversation, blocked while the screen is open, three things left alone, history rm, set and summarize refused, `AOS_AGENT_SELF` |
 | Main | [main-screen.md](main-screen.md) | The screen: `open` (`-a`, `--wait`), `close`, `watch`, `peek` |
 | Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
 | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |

@@ -36,7 +36,7 @@ CLI 自己的工具（例如 Bash、Write）不經 agent，agent 的 `before_too
 | 事件 | 什麼時候 | 事件 JSON 多帶 |
 |---|---|---|
 | `eca_session` | CLI 開始一段對話：剛起來、接回一段、清掉重來、壓完 | `"session"`：那一段的識別；`"source"`：`startup`、`resume`、`clear`、`compact` 之一 |
-| `eca_stop` | CLI 答完一輪；出錯結束的也算 | `"hook"`：它來自 CLI 的哪個 hook 事件，`Stop` 或 `StopFailure`；出錯結束時 `"error": true` |
+| `eca_stop` | CLI 答完一輪；出錯結束的、被停下的也算 | `"hook"`：它來自 CLI 的哪個 hook 事件，`Stop`、`StopFailure` 或 `Interrupt`（帶 eca-a2a 的畫面裡，那一輪被一個 Escape 停下：見 aos規範/agent/eca/eca-a2a/interrupt）；出錯結束時 `"error": true` |
 | `eca_compacted` | CLI 壓完一次對話 | `"trigger"`：`manual` 或 `auto` |
 
 - 都只通知（見 aos規範/agent 的「emit 發的只通知」），名字不保留。

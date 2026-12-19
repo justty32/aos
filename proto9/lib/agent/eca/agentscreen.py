@@ -1,7 +1,9 @@
 # agentscreen.py: the life of an eca's screen after it is open: close it, close it when the agent stops, rerun what it stopped.
 # A mixin of agent.Agent beside agenteca.py. The screen has a tmux server of its own (ecalib.tmux_argv), so ending it
 # touches nothing of the user's. "close" and "When the screen is gone" are in aos-spec/agent/eca/main-screen, "When eca
-# is stopped" in aos-spec/agent/eca/as-eca; a round the screen stopped runs again once the screen is gone.
+# is stopped" in aos-spec/agent/eca/as-eca; a round the screen stopped runs again once the screen is gone. After a
+# round's model call, its turn in the screen gets one Escape (cancelled, timed out) or the round is dropped (a person's
+# Escape): aos-spec/agent/eca/eca-a2a/interrupt.
 import os
 import signal
 import stat
@@ -158,6 +160,28 @@ class ScreenMixin:
         rc, _ = self.ctl('retry', mid=ids[0])
         if rc == 0:
             log(f'eca: screen {why}: the round it stopped runs again ({len(ids)} sentences)')
+
+    def screen_after(self, r, since, timed_out):
+        """After a round's model call (agentround; "A cancelled round stops its turn" and "A person stops the turn" in
+        aos-spec/agent/eca/eca-a2a/interrupt). True when a person stopped, in the screen, the turn that took this
+        round's words in (eca-llm's mark X/eca/a2a/stopped names its ids; since: when the call started): the caller
+        drops the round as ctl cancel does, and no Escape goes out. Else, when the call was cancelled or timed out, one
+        Escape to the turn still running on its words, and a line in the agent's log (ecaa2aesc.interrupt); not when
+        stopping (the screen closes with the agent): only the waiting mark eca-llm left is taken away. Any agent calls
+        it; only a declared eca with a root does anything."""
+        if not self.proc or not self.ext_here('eca'):
+            return False
+        import ecaa2aesc
+        if ecaa2aesc.stopped(self.proc, r['ids'], since) and not self.stopping:      # stopping: kept, as at a ctl cancel
+            log(f'eca: round {" ".join(r["ids"])} dropped, as by agent ctl cancel: a person stopped its turn in the screen '
+                '(Escape)')
+            return True
+        why = 'cancelled' if r['cancel'].is_set() else 'timed out' if timed_out else None
+        if why or self.stopping:
+            said = ecaa2aesc.interrupt(self.proc, send=bool(why) and not self.stopping)
+            if said:
+                log(f'eca: round {" ".join(r["ids"])} {why} while {said}')
+        return False
 
     def screen_watch(self, reason):
         """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every

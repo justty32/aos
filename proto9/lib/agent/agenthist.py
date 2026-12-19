@@ -1,9 +1,19 @@
-# agenthist.py: agent history ls|append|rm|set|summarize ("history" in aos-spec/agent): a mixin of agent.Agent.
+# agenthist.py: agent history ls|append|rm|set|summarize ("history" in aos-spec/agent): a mixin of agent.Agent. On an eca,
+# rm, set and summarize are refused at the door ("history rm, set and summarize are refused" in aos-spec/agent/eca).
 import copy, json
 
 import aoslib as L
 from agentbase import parse_range, reply
 from agentmedia import media_mark, to_marks
+
+ECA_REFUSED = ('rm', 'set', 'summarize')      # refused on an eca: its CLI keeps the conversation (agenthelp does not list them there)
+
+
+def eca_refused(sub, X):
+    """The one line (exit 2) of history rm|set|summarize on an eca."""
+    return (f'agent history {sub}: this agent is an eca: its CLI keeps the conversation and aos does not change it, so '
+            f'history {sub} is refused (nothing changed); instead, "{X} agent compact" replaces older entries with a '
+            f'summary, and "{X} agent ctl cancel" drops a round not wanted')
 
 
 class HistMixin:
@@ -11,8 +21,11 @@ class HistMixin:
 
     def h_history(self, argv, stdin, out):
         if not argv:
-            raise L.UsageError('usage: agent history ls|append|rm|set|summarize ...')
+            subs = 'ls|append' if self.ext_here('eca') else 'ls|append|rm|set|summarize'      # as agenthelp lists them
+            raise L.UsageError(f'usage: agent history {subs} ...')
         sub, rest = argv[0], argv[1:]
+        if sub in ECA_REFUSED and self.ext_here('eca'):     # before its arguments and stdin: nothing is read, nothing changes
+            return reply(out, 2, eca_refused(sub, self.root()))
         if sub == 'ls':
             p = L.AP('agent history ls')
             p.add_argument('range', nargs='?')

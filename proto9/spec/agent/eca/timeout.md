@@ -12,5 +12,5 @@ One call to eca's llm (the CLI adapter) has a default limit of its own, much lon
 
 - Whether it is an eca follows "Which agent is an eca" in the branch [as-eca.md](as-eca.md) (its own declaration, not whether the llm is a CLI adapter).
 - To change the limit, follow "llm timeout" in aos-spec/agent (`X agent llm timeout`, `S/agent/llm-timeout`); an explicit setting takes priority.
-- On timeout, follow "When the limit is hit" in aos-spec/agent: kill the CLI's entire process group, count it as a failed llm call, and write the log line. When sending again, prepend the reminder line (see "Reminder when sent again" in aos-spec/agent). The CLI may already have done part of the work in its conversation; the reminder tells it to check first.
+- On timeout, follow "When the limit is hit" in aos-spec/agent: kill the CLI's entire process group, count it as a failed llm call, and write the log line. When sending again, prepend the reminder line (see "Reminder when sent again" in aos-spec/agent). The CLI may already have done part of the work in its conversation; the reminder tells it to check first. A round put into the open screen also stops its turn there: see aos-spec/agent/eca/eca-a2a/interrupt.
 - The compact call that writes a summary uses this limit too, per "Others asking the model use the same limit" in aos-spec/agent.

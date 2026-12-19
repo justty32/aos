@@ -19,7 +19,8 @@ While the screen is open, calls through the llm cannot start another CLI: two CL
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where its things are, stopping and starting again), putting into the screen, the answer, delivery failures, the switch |
-| Branch | [events.md](events.md) | Event file: the three kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
-| Implementation | [impl.md](impl.md) | Not required by the spec: which CLIs have an inbox, how a message is wrapped for Claude Code, the default for T in "Delivered", how the switch is turned off |
+| Branch | [events.md](events.md) | Event file: the four kinds of lines in `X/eca/a2a/events.jsonl` and its limit |
+| Branch | [interrupt.md](interrupt.md) | Stopping the turn: one Escape when a round put into the screen is cancelled or times out; a person's Escape on its turn drops the round as `ctl cancel` does |
+| Implementation | [impl.md](impl.md) | Not required by the spec: which CLIs have an inbox, how a message is wrapped for Claude Code, the default for T in "Delivered", how the switch is turned off, how a turn is stopped |
 
-Runnable files: none. The implementation is outside this folder: `ecaa2a.py` and `eca-a2a-hook` in `proto9/lib/agent/eca/eca-a2a`.
+Runnable files: none. The implementation is outside this folder: `ecaa2a.py`, `ecaa2arun.py`, `ecaa2aesc.py` and `eca-a2a-hook` in `proto9/lib/agent/eca/eca-a2a`.

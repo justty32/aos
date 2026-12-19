@@ -99,7 +99,7 @@ class TalkMixin:
                 note = self.stall_notes[mid]
                 if note.startswith('parked: '):
                     return TAKEN, ask_parked_text(note[len('parked: '):], mid, self.root())
-                return TAKEN, ask_stalled_text(note, mid, self.root(), self.media_left())
+                return TAKEN, ask_stalled_text(note, mid, self.root(), self.media_left(), self.ext_here('eca'))
             for i, m in enumerate(self.inbox):
                 if m['id'] == mid:
                     del self.inbox[i]

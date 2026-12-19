@@ -21,7 +21,7 @@
 - `agentextkern.py`：X 那一級帶 kernel 時的 kernel 部分：執行中帶上與拿掉、做一次、開 `X/kernel/*.sock`、給工具的 `AOS_KERNEL`、停時讓它起的 proc 睡、起時叫醒。
 - `agentextllm.py`：X 那一級帶 llm 時的那一塊（`lib/llm/kernel/llmkpart.py` 的 `LLMPart`）：`ext add llm` 當場開 `X/llm/.sock`、`ext rm llm` 像 llm kernel 停時、`X llm …` 不排 agent 的鎖、起時先能答再發 `started`、停時排在 timer 之後。
 - `agenthelp.py`：每一級的 `help`。
-- `agenthist.py`：`agent history ls|append|rm|set|summarize`。
+- `agenthist.py`：`agent history ls|append|rm|set|summarize`；宣告了 eca 的 agent 上，rm、set、summarize 一進門就拒（退 2，什麼都不改；`agenthelp.py` 在 eca 上也不列這三個）。
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。
 - `agentsave.py`：`PROC/agent/save.json` 的寫與讀。

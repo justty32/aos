@@ -1,6 +1,7 @@
 # agentround.py: the loop of a running agent and one round in it; a mixin of agent.Agent.
 # A round takes the messages in, asks the llm, runs the tool calls, and finishes: answered, stopped and waiting for the
-# next one, parked, cancelled, or the agent stopping. The llm's time limit is in agenttimeout.py.
+# next one, parked, cancelled, or the agent stopping. The llm's time limit is in agenttimeout.py. After the model call
+# an eca's screen has its say (agentscreen.screen_after).
 import copy, json, threading, time
 
 import aoslib as L
@@ -151,6 +152,9 @@ class RoundMixin:
             finally:
                 self.llm_end()
             sec = round(time.time() - t0, 3)
+            # an eca's screen (agentscreen.screen_after): its turn stopped when cancelled or timed out; a person's Escape on it drops the round
+            if self.screen_after(r, t0, self.timed_out(rc, sec, limit, ns)):
+                r['cancel'].set()
             if r['cancel'].is_set() or self.stopping:
                 return self.finish(r, 1, self.halted())
             if self.timed_out(rc, sec, limit, ns):

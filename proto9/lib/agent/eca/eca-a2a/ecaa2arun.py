@@ -1,7 +1,10 @@
 # ecaa2arun.py: eca-a2a's putting in and waiting: a round's words into the screen CLI's inbox, then its answer from the events.
 # Used by eca-llm while the screen is open and eca-a2a is carried ("Put in even while the CLI answers", "Delivered" and
 # "Getting the answer" in aos-spec/agent/eca/eca-a2a). What both sides share (the events file, the busy mark, the
-# receipt id) is in ecaa2a.py.
+# receipt id) is in ecaa2a.py. The waiting mark holds the receipt ids, for the agent's Escape when it cancels (ecaa2aesc.py);
+# a person's Escape on the turn that took our words in (an interrupt line) ends the wait without an answer and leaves
+# the mark X/eca/a2a/stopped with the round's ids: the agent then drops the round as ctl cancel does ("A person stops
+# the turn" in aos-spec/agent/eca/eca-a2a/interrupt).
 import json
 import os
 import socket
@@ -18,6 +21,7 @@ POLL_S = 0.1               # seconds between two reads of the events file
 SCREEN_EVERY_S = 1.0       # how often the wait asks tmux whether the screen is still there
 IDLE_S = 1.0               # after a turn ends, seconds without a new one before the CLI counts as idle (a queued word
                            # or a person's question starts the next turn within a moment of the Stop hook)
+STOPPED_RC = 4             # answer(): a person stopped our turn (run() returns 1 and leaves the stopped mark)
 # said inside every message: it is not a Claude session that wrote it, so no SendMessage back
 NOTE = ('(put into this screen by aos for its agent, not sent by a Claude session: answer in your normal reply; do not '
         'use SendMessage for it)')
@@ -91,10 +95,12 @@ def slashed(items):
     return [str(it.get('text', '')) for it in items if str(it.get('text', '')).lstrip().startswith('/')]
 
 
-def run(root, items, wait, screen_alive):
+def run(root, items, wait, screen_alive, rids=()):
     """Put the sentences items (each {"text", "from"?}) into the screen ("Putting into the screen" in eca-a2a) and wait
-    for the answer. -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went).
-    screen_alive() says whether the eca's screen is still there."""
+    for the answer. -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went,
+    or a person stopped the turn). screen_alive() says whether the eca's screen is still there; rids: the ids of the
+    round's sentences ("round"), written into the stopped mark when a person stops the turn (none: no mark). The waiting
+    mark holds the receipt ids ({"ids"}): an agent that cancels the round reads them (ecaa2aesc.py)."""
     tail = A.Tail(root)
     mark = os.path.join(A.a2a_dir(root), A.WAITING)
     try:
@@ -104,19 +110,35 @@ def run(root, items, wait, screen_alive):
                        'opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to '
                        'look)')
         ids, data = wire(items)
-        with open(mark, 'w'):      # before the words go in: from here on the hook keeps the stop lines (wanted)
-            pass
+        with open(mark, 'w') as fh:      # before the words go in: from here on the hook keeps the stop lines (wanted)
+            json.dump({'ids': ids}, fh)
         try:
             deliver(path, data)
         except OSError as e:
             return 1, f'blocked: cannot write to the CLI\'s inbox {path}: {e.strerror or e}'
-        return answer(root, tail, ids, wait, screen_alive)
+        rc, text = answer(root, tail, ids, wait, screen_alive)
+        if rc == STOPPED_RC:
+            rc = 1
+            if rids:
+                mark_stopped(root, rids)
+        return rc, text
     finally:
         tail.close()
         try:
             os.remove(mark)
         except OSError:
             pass
+
+
+def mark_stopped(root, rids):
+    """X/eca/a2a/stopped = {"ids": the round's ids, "at": now}, written whole (ecaa2aesc.stopped reads and removes it)."""
+    f = os.path.join(A.a2a_dir(root), A.STOPPED)
+    try:
+        with open(f + '.tmp', 'w') as fh:
+            json.dump({'ids': list(rids), 'at': round(time.time(), 3)}, fh)
+        os.replace(f + '.tmp', f)
+    except OSError:      # the agent then keeps the round as a failed call (its words go again)
+        pass
 
 
 def answer(root, tail, ids, wait, screen_alive):
@@ -126,6 +148,7 @@ def answer(root, tail, ids, wait, screen_alive):
     IDLE_S of the last end (a queued word, a person typing in the screen) is waited for and joined too ("Getting the
     answer"). Idle = no busy mark (X/eca/busy, taken off by the Stop hook before it writes the stop line)."""
     want, acked, turns, started, done = set(ids), set(), [], False, False
+    ours = set()                          # the prompt_ids of the turns that took our words in
     put_at = time.time()
     ended = None                          # when the last turn after all were taken in ended; None: none yet, or one runs
     next_screen = put_at + SCREEN_EVERY_S
@@ -141,6 +164,15 @@ def answer(root, tail, ids, wait, screen_alive):
                 if a in want:
                     acked.add(a)
                     started = True
+                    if e.get('prompt_id'):
+                        ours.add(e['prompt_id'])
+            elif ev == 'interrupt' and started:      # an Escape stopped a turn
+                if not done and e.get('prompt_id') in ours:      # one of ours, before it finished
+                    return STOPPED_RC, ('a person stopped the turn that took the words in (Escape in the screen) before '
+                                        'it finished: no answer')
+                if done:          # a later turn (a person's, joined within IDLE_S) was stopped: ours were answered
+                    ended = time.time()
+                # else another turn's (a person's, ours queued behind it) or one without a prompt_id: not ours
             elif ev == 'stop' and started:
                 turns.append(str(e.get('text') or ''))      # turns before the last receipt are joined as well
                 if acked == want:

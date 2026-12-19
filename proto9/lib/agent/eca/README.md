@@ -19,7 +19,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 - `ecallmusage.py`：`eca-llm` 記用量的那段（`X/eca/usage.jsonl`、Claude Code 回的 usage 換成我們的欄位）。
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
 - `agenteca.py`：`X eca open|close|watch|peek` 的 mixin（`agent.Agent` 用）。llm 是 agy 的沒有畫面（`ecalib.NO_SCREEN`），`open` 先拒絕、退 1，不查 PATH。
-- `agentscreen.py`：畫面開了以後：關（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid）、agent 停時關、畫面不在時把被它停下的那輪重跑。
+- `agentscreen.py`：畫面開了以後：關（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid）、agent 停時關、畫面不在時把被它停下的那輪重跑；一輪每次問完模型後（`screen_after`）：被取消或逾時時給畫面裡它那一輪送一個 Escape，人按 Escape 停下了它那一輪時像 `ctl cancel` 一樣丟掉這一輪（`eca-a2a/ecaa2aesc.py`）。
 - `ecamedia.py`：把這輪的圖交給 CLI（只有 claude）。
 - `ecaagy.py`：agy 那條路：經 `agy acp`（JSON-RPC）跑一輪。
 - `ecasleep.py`：`eca-sleep` 的共用部分。
@@ -29,4 +29,5 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 - **對話 id**：存在 `X/eca/session.json`，一行 `{"cli", "session"}`，先寫 `.session.json.tmp` 再改名；記的是別的 CLI 的就當沒有。claude、pi 的 id 由我們取（uuid），codex 的從它的 `thread.started` 事件讀回來。
 - **擋下的字**：畫面開著而 `eca-llm` 這條路不答、eca-a2a 投不進去、或畫面在 CLI 答完前關了，印的英文都含 `ecalib.SCREEN_MARK`（`the eca screen`）；agent 看停下那輪的原因有沒有這幾個字，來決定畫面不在時要不要重跑（`agentscreen.py`）。
 - **接 aos-mcp**：claude 寫 `X/eca/mcp.json`，加 `--mcp-config <它> --allowedTools mcp__aos`，不加 `--strict-mcp-config`，人自己的 MCP 伺服器照留；codex 用 `-c mcp_servers.aos.*`。
+- **不改歷史**：對話在 CLI 那邊，eca 上的 `agent history rm|set|summarize` 由 `../agenthist.py` 一進門就拒（退 2），四種 CLI 同一條；壓縮（`agent compact`）與 `agent ctl cancel` 照舊。
 - `eca-llm` 把每次 CLI 回的 usage 記在 `X/eca/usage.jsonl`（過 1 MiB 先挪成 `usage.jsonl.1`）。

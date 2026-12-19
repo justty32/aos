@@ -88,6 +88,7 @@ Spec: `iface/agent/main/ctl.md#/agent ctl`
   `aos req X agent history rm 3-5`
 
 Mind: pause X first when you change it while it runs. `iface/agent/main/ctl.md#/ctl pause`
+Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `agent compact` or `agent ctl cancel`. `iface/agent/eca/main.md#/history rm, set and summarize are refused`
 Spec: `iface/agent/main/ctl.md#/history`
 
 ## system
