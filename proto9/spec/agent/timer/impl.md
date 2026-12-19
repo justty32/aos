@@ -1,0 +1,51 @@
+This file is the implementation file of the timer spec: the timer proc, how it is started, stopped and restarted, its numbers, its log lines, and where it keeps its list.
+
+# timer: implementation
+
+← [timer](readme.md)
+
+Nothing in this file is required by the spec: another implementation may run timer differently and still answer every call the same way.
+
+## Where timer accepts requests
+
+The list is kept in `X/agent/timer/list.json`. Each timer there also records whether its last run could not be called; `ls -j` shows it as `"cannot_call"`.
+
+## The timer proc
+
+The agent starts its own proc, `$AOS_HOME/lib/agent/timer/timerproc X`, to run timer. It is a child of the agent in a session of its own. The agent talks to it on its stdin and stdout, one JSON object a line, and forwards each `X agent timer …` request to it, putting its own end frame on the answer.
+
+## timer when agent stops and starts
+
+- On start, the agent first becomes able to accept messages, then sends `started`, then starts the timer proc.
+- A timer request that arrives before the timer proc is up waits in the agent for at most 15 seconds.
+- On stop, the agent closes the timer proc's stdin; the proc kills the calls still running and exits.
+
+## When the timer proc crashes
+
+- If the timer proc ends, the agent starts it again.
+- A start fails when the proc ends before it says it is up, or ends within 5 seconds.
+- After three failed starts in a row, the agent stops trying and puts a warning in status.
+- The count of failed starts begins again when the agent stops and starts again.
+
+## When the agent is gone
+
+The timer proc reads its stdin from the agent. When the agent is gone, that stdin ends, and the proc ends by itself.
+
+## Due
+
+The timer proc looks at the clock at least once a second.
+
+## Missed
+
+- A run that comes more than 5 seconds late while the timer proc is running counts as missed.
+- While it keeps running, the timer proc cannot tell machine sleep from a clock set back; it only sees lateness.
+
+## Failure
+
+`"output"` of `timer_failed` holds the last 5 lines of the target's stdout.
+
+## timer's log
+
+- The timer proc's stderr is the agent's stderr, recorded in `X/log`.
+- Lines read `<time> timer: <one sentence>`.
+- Only failures, skips, missed runs (made up or not), and the timer proc's own start and stop are logged, not successes.

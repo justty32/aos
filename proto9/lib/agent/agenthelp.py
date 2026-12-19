@@ -6,7 +6,7 @@
 # The rows it answers from: agenthelpwords.WORDS (the agent domain's from agenthelpagent, the timer's from agenthelptimer).
 import aoslib as L
 from agenthelpagent import HISTORY_ECA
-from agenthelpwords import ELSEWHERE, HIDDEN, OPEN, WORDS, level_of
+from agenthelpwords import ELSEWHERE, HIDDEN, OPEN, UNKNOWN, WORDS, level_of
 from agenthist import ECA_REFUSED
 
 
@@ -81,6 +81,9 @@ class HelpMixin:
             rc = L.help_at(argv[k:], rows, out, name, lambda a, k=k: down(argv[:k] + a), is_level)
             if rc is not None:
                 return rc
+            if lv in UNKNOWN and argv[k + 1:k + 2] == [L.HELP]:      # words not known here: "<word> help" is the one line, never sent on as a call
+                out.write(L.help_text(rows[:1]))
+                return 0
             if lv not in OPEN and word not in [L.word_of(r) for r in WORDS[lv]] + list(HIDDEN.get(lv, ())):
                 raise L.unknown_word(word, rows, name)      # one not carried is taken: it goes on to its own explanation
         return None

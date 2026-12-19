@@ -2,6 +2,7 @@
 # X's own levels and the eca, wca levels are here; the agent domain's levels are agenthelpagent's, laid in at their
 # place. The mixin that answers help from this table and refuses a word it does not have is agenthelp.
 from agenthelpagent import AGENT_WORDS, EVENT
+from agenthelptimer import TIMER_WHY
 
 # level (the words from X down to it) -> [(usage, sentence[, details[, typed fields]])]; the order is the order help prints.
 WORDS = {
@@ -33,7 +34,10 @@ WORDS = {
                ('new', 'from the next model call on, a new session'),
                ('ext ls | add <name> | rm <name>', 'what the wca level carries')]}
 HIDDEN = {('ctl',): ('pause', 'resume'), ('agent',): ('state',)}     # taken, not listed (status; refused there)
-OPEN = {('agent', 'hook')}     # a level whose next word may be a name (an event), not only its own words
+# a level whose words are not known here (the timer's declaration could not be read): it refuses no word (timer answers
+# them) and answers "<word> help" with its one line
+UNKNOWN = {('agent', 'timer')} if TIMER_WHY else set()
+OPEN = {('agent', 'hook')} | UNKNOWN     # a level whose next word may be a name (an event), not only its own words
 ELSEWHERE = ('kernel', 'ext', 'attention', 'llm')  # levels answered by another part (kerncalls, extdom, attention_plug, the llm part): "help <word>" goes on to them
 
 

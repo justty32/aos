@@ -11,9 +11,13 @@ agent 的 timer：跟著 agent 起的 timer proc，與 agent 跟它講話的那�
 ## 模組
 
 - `agenttimer.py`：agent 這邊（`TimerLink`）：起 `timerproc`、轉交 `agent timer …`、它結束了再起。
-- `timercmds.py`：timer proc 裡 `add`、`rm`、`ls` 的做法與時間的讀法、印法。
+- `timercmds.py`：timer proc 裡 `add`、`rm`、`ls` 的做法、用錯時印的 usage（從宣告來）、時間的印法。
+- `timerwhen.py`：`add` 的 D（多久）與 T（時刻）怎麼讀。
+- `timerdecl.py`：讀 timer 的宣告 `aos-spec/agent/timer`（規範夾的 `decl.json`，照讀宣告的找法：`AOS_IFACE_DEFS`、再 `$AOS_HOME/iface`）；agent 的 help 列（`agenthelptimer.py`）與 timer proc 的 usage 都從它來，各在自己的行程起來時讀一次。
 
 ## 這夾自己的做法
+
+規範不要求的做法也寫在規範的 `impl.md`（`spec/agent/timer/impl.md`）。
 
 - 清單存在 `X/agent/timer/list.json`。
 - `ls` 的「上次返回碼」那一欄：還沒叫過印 `-`（規範定的）；上次到點叫不起來（沒有返回碼）印 `cannot-be-called`，這個字規範沒定。`ls -j` 兩種的 `"last"` 都是 null，靠多的一個 `"cannot_call"`（true／false）分；清單裡每筆也存這個欄。

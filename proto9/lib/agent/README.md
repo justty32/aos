@@ -24,7 +24,7 @@
 - `agenthelpwords.py`：各級收哪些字的表（`WORDS`），哪幾級由別的部分答。
 - `agenthelpagent.py`：agent 那一域各級的列。
 - `agenthelpflags.py`：say、ask、mail send、status 的旗標說明與型別欄位。
-- `agenthelptimer.py`：timer 的列（agent 那一級的 timer 一列、agent timer 那一級、add 的旗標）。
+- `agenthelptimer.py`：timer 的 help 列，起來時從 timer 的宣告（`timer/timerdecl.py`）做出來；讀不到就一行說讀不到。
 - `agenthist.py`：`agent history ls|append|rm|set|summarize`；宣告了 eca 的 agent 上，rm、set、summarize 一進門就拒（退 2，什麼都不改；`agenthelp.py` 在 eca 上也不列這三個）。
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。

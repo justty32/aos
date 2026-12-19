@@ -1,45 +1,27 @@
-# timercmds.py: the commands of the timer proc, "X agent timer add|rm|ls", and the times they read and print.
+# timercmds.py: the commands of the timer proc, "X agent timer add|rm|ls", their usage lines, and the times they print.
 # "timer add", "timer rm and ls" in aos-spec/agent/timer. TimerCmds is a mixin of timerproc's Timers (self.cv, self.timers,
-# self.n, self.save); the times: D (dur), T (when), local time with the zone (local), the next time on a grid.
-import base64, datetime, json, re, time
+# self.n, self.save); the times printed: local time with the zone (local), the next time on a grid; D and T are read by
+# timerwhen. The usage lines come from timer's declaration (timerdecl), read once when the timer proc starts.
+import base64, datetime, json, os, re, time
 
 import aoslib as L
 import aoslater
+from timerdecl import ADDRESS, load, words
+from timerwhen import dur, when
 
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # an event id ("Events" in aos-spec/proc/hook)
-DUR_RE = re.compile(r'^([1-9][0-9]*)([smhd]?)$')
-UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
 DEFAULT_T = 60          # "timer add" in aos-spec/agent/timer: -t S, 60 by default
 CANNOT_CALL = 'cannot-be-called'      # "timer rm and ls" in aos-spec/agent/timer: ls's exit code column when the last call never started ("Failure")
+ENTRIES = load(os.environ)[0]
+USAGE = {w: e.get('usage', w) for w, e in words(ENTRIES)} if ENTRIES else {}      # word -> its usage, in the order written
 
 
-def dur(s):
-    """D ("timer add" in aos-spec/agent/timer) = a positive whole number of seconds, or with s, m, h, d; at least 1 s. -> seconds or None."""
-    m = DUR_RE.match(s or '')
-    return int(m.group(1)) * UNIT[m.group(2)] if m else None
-
-
-def when(s, now):
-    """T ("timer add" in aos-spec/agent/timer) = 09:00 (the next 09:00) or ISO 8601 with no blanks (no zone = local time). -> epoch or None."""
-    if not s or any(c.isspace() for c in s):
-        return None
-    m = re.fullmatch(r'(\d{1,2}):(\d{2})(?::(\d{2}))?', s)
-    if m:
-        h, mi, se = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
-        if h > 23 or mi > 59 or se > 59:
-            return None
-        base = datetime.datetime.fromtimestamp(now).astimezone()
-        t = base.replace(hour=h, minute=mi, second=se, microsecond=0)
-        if t.timestamp() <= now:
-            t = (base + datetime.timedelta(days=1)).replace(hour=h, minute=mi, second=se, microsecond=0)
-        return t.timestamp()
-    try:
-        t = datetime.datetime.fromisoformat(s)
-    except ValueError:
-        return None
-    if t.tzinfo is None:
-        t = t.astimezone()      # no zone: local time
-    return t.timestamp()
+def usage(word=None):
+    """"usage: agent timer ...": word's usage, or the words of the level; the declaration not read: where it is (the
+    agent has logged why, agenthelptimer)."""
+    if not USAGE:
+        return f'usage: see {ADDRESS} (it could not be read when the timer proc started)'
+    return 'usage: agent timer ' + (USAGE.get(word, word) if word else '|'.join(USAGE) + ' ...')
 
 
 def local(t):
@@ -61,14 +43,14 @@ class TimerCmds:
     # ----- the commands -----
     def cmd(self, argv, stdin):
         if not argv:
-            return 2, L.err_text('usage: agent timer add|rm|ls ...')
+            return 2, L.err_text(usage())
         sub, rest = argv[0], argv[1:]
         try:
             if sub == 'add':
                 return self.add(rest, stdin)
             if sub == 'rm':
                 if len(rest) != 1:
-                    raise L.UsageError('usage: agent timer rm <name>')
+                    raise L.UsageError(usage('rm'))
                 with self.cv:
                     if rest[0] not in self.timers:
                         return 1, L.err_text(f'agent timer rm: no timer named "{rest[0]}" (agent timer ls lists them)')
@@ -83,12 +65,11 @@ class TimerCmds:
                 return 0, self.ls(a.json)
         except L.UsageError as e:
             return 2, L.err_text(str(e))
-        return 2, L.err_text(f'agent timer: unknown command "{sub}" (nothing done); usage: agent timer add|rm|ls ...')
+        return 2, L.err_text(f'agent timer: unknown command "{sub}" (nothing done); ' + usage())
 
     def add(self, argv, stdin):
         if '--' not in argv:
-            raise L.UsageError('usage: agent timer add [--name N] [-t S] [--missed once|skip] (--every D | --after D | '
-                               '--at T [--every D]) -- <target> [argv...]   ("--" before the target is a must here)')
+            raise L.UsageError(usage('add') + '   ("--" before the target is a must here)')
         i = argv.index('--')
         opts, tgt = argv[:i], argv[i + 1:]
         p = L.AP('agent timer add')

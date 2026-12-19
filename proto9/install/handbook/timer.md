@@ -57,3 +57,5 @@ How a timer runs, in the order it happens:
 4. Only the exit code counts; a failure fires `timer_failed` and waits for the next time. `iface/agent/timer/main.md#/Failure`
 5. It keeps running while X is busy or paused; a `say` it sends joins the round. `iface/agent/timer/main.md#/Calls go on when agent is busy`
 6. When X stops, its timers stop; when X starts, missed runs are made up per `--missed`. `iface/agent/timer/main.md#/timer when agent stops and starts`
+
+Ours, not the spec's (the timer proc, its numbers, its log lines, where the list is kept): `iface/agent/timer/impl.md`

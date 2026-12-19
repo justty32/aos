@@ -1,0 +1,44 @@
+{"decl": 1,
+ "include": ["aos-spec/base/req"],
+ "calls": {
+  "req": {"help": "calls run at set times: add, rm, ls"},
+  "req add": {
+   "help": "a new timer; prints its name",
+   "usage": "add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> [argv...]",
+   "args": [
+    {"name": "name", "flag": "--name", "usage": "--name N", "help": "its name (letters, digits, _ and -); else t1, t2, ..."},
+    {"name": "timeout", "flag": "-t", "type": "number", "usage": "-t S",
+     "help": "a run may take at most S seconds (60); then it is ended and counts as failed"},
+    {"name": "missed", "flag": "--missed", "enum": ["once", "skip"], "usage": "--missed once|skip",
+     "help": "runs missed while the agent was stopped: made up once (the default), or not"},
+    {"name": "every", "flag": "--every", "usage": "--every D", "help": "every D from now on: seconds, or with s, m, h, d (90, 10m, 1d)"},
+    {"name": "after", "flag": "--after", "usage": "--after D", "help": "once, D from now"},
+    {"name": "at", "flag": "--at", "usage": "--at T",
+     "help": "once at T (09:00, or ISO 8601 with no blanks); with --every D, every D from T on"},
+    {"name": "target", "required": true, "dashdash": true, "usage": "-- <target> [argv...]",
+     "help": "what is run: an absolute path or a $AOS_X word, then its arguments"},
+    {"name": "argv", "many": true}
+   ],
+   "stdin": {"type": "bytes", "help": "kept and given to each run"},
+   "stdout": {"type": "text", "last": "the name of the new timer"},
+   "changes": true
+  },
+  "req rm": {
+   "help": "take a timer out",
+   "usage": "rm <name>",
+   "args": [{"name": "name", "required": true}],
+   "stdin": null,
+   "stdout": {"type": "none"},
+   "changes": true
+  },
+  "req ls": {
+   "help": "the timers, one a line",
+   "usage": "ls [-j]",
+   "args": [{"name": "json", "flag": "-j", "type": "bool"}],
+   "stdin": null,
+   "stdout": {"type": "lines",
+              "help": "one timer a line: name, next, schedule, missed, last exit code, target, a TAB apart; with -j one JSON object a line"},
+   "changes": false
+  }
+ }
+}

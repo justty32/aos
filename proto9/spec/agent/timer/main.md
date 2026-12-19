@@ -1,10 +1,12 @@
-This file contains main of the timer spec: connecting the timer proc to agent; `add`, `rm`, `ls`; due, missed, and failed runs; log, busy agents, waking, and access.
+This file contains main of the timer spec: connecting timer to agent; `add`, `rm`, `ls`; due, missed, and failed runs; log, busy agents, waking, and access.
 
 # timer: main
 
 ← [timer](readme.md)
 
 Request, where requests are accepted, end frame, "Programs to run later": see aos-spec/base/req. exec, "File names and lookup": see aos-spec/base. proc, `ctl stop`, log: see aos-spec/proc. The kernel's `kill`, `sleep`, `wake`, `X/kernel/procs`, `ls`: see aos-spec/proc/kernel. Event ids: see aos-spec/proc/hook. say, `--queue`, status, cwd, `AOS_AGENT_SELF`, `before_tool`, `started`, emit, park, "Carry on from the instance": see aos-spec/agent. Below, X is an agent's endpoint.
+
+The shape of each call (its usage, flags, defaults, stdin, stdout, the columns of `ls`) is in [decl.json](decl.json). The rules below are what the calls mean.
 
 ## Where it runs
 
@@ -14,10 +16,10 @@ timer is called as `X agent timer <subcommand>` (see "Order of words" in aos-spe
 
 ### The timer proc
 
-The agent starts its own proc to run timer. This is part of the agent itself, not another endpoint, and has no `ctl`, `state`, or log of its own.
+timer is part of the agent itself, not another endpoint, and has no `ctl`, `state`, or log of its own. Whether it runs in a proc of its own is up to the implementation.
 
 - Do not record it in the kernel: it is not in `X/kernel/procs` or the kernel's `ls`, and the kernel's start, sleep, wake, and kill do not manage it.
-- Requests for timer, at X or at `X/agent`, first reach the agent, which forwards them and replaces the end frame with its own, without waiting for idle. The connection between timer and agent is up to the implementation; other paths are not guaranteed.
+- The agent answers requests for timer, at X or at `X/agent`, with its own end frame, without waiting for idle. How the agent reaches timer is up to the implementation; other paths are not guaranteed.
 
 ## Hooking up to agent
 
@@ -28,28 +30,25 @@ timer follows the agent's "Carry on from the instance": keep the list, numbering
 ### timer when agent stops and starts
 
 - When the agent stops (`ctl stop`, kernel kill, sleep), stop timer first: no further runs come due, and calls in progress are killed. The whole stop follows "Answer pending calls before stopping" in aos-spec/proc and the kernel's kill (at most 5 seconds).
-- On restart, first become able to accept messages, then send `started`, then start timer. On the first start too, start timer only after sending `started`.
-- Hold an `X agent timer …` request received before timer is ready (for example from a `started` hook) in the agent, then forward it once timer is ready.
+- On every start, the first start included, no run begins before `started` is sent.
+- Hold an `X agent timer …` request received before timer is ready (for example from a `started` hook), then answer it once timer is ready.
 
 ### When the timer proc crashes
 
-If the timer proc crashes, the agent restarts it. After three consecutive startup failures, stop trying and put a warning in status. Then `X agent timer …` returns non-zero with an English explanation on stdout.
-
-The implementation defines startup failure. Reset the consecutive failure count when the agent stops and starts again.
+When timer cannot run, `X agent timer …` returns non-zero with an English explanation on stdout, and the agent's status carries a warning. When it stops trying is up to the implementation.
 
 ### When the agent is gone
 
-If the agent is gone (for example after `kill -9`), the timer proc ends by itself instead of remaining and making calls.
+If the agent is gone (for example after `kill -9`), timer makes no more calls and nothing of it remains running.
 
 ## Subcommands
 
 ### timer add
 
-`add [--name N] [-t S] [--missed once|skip] (--every D | --after D | --at T [--every D]) -- <target> [argv...]`: run `<target> [argv...]` once when due (exec); this string is written per "Programs to run later" in aos-spec/base/req. Save add's stdin and pass it unchanged as stdin on each run. Exit code 0 means added; the last line of stdout is the name.
+`add` runs `<target> [argv...]` once each time it is due (exec); this string is written per "Programs to run later" in aos-spec/base/req. Save add's stdin and pass it unchanged as stdin on each run. Exit code 0 means added.
 
 - `--every D`: call every D, first after D. `--after D`: call once after D. `--at T`: call once at T; with `--every D`, call every D starting at T.
-- `--missed`: whether to make up missed runs (see "Missed"). `once` makes up one run; `skip` makes up none. Default `once`.
-- `-t S`: wait at most S seconds per run, default 60. On timeout, kill the run and count it as a failure.
+- A run that takes longer than `-t` allows is killed and counts as a failure.
 - Names follow event id rules. Without a name, assign `t1`, `t2`, …, continuing without reuse. A name clash causes failure.
 
 For D, T, and `<target>`, see details.
@@ -57,7 +56,7 @@ For D, T, and `<target>`, see details.
 ### timer rm and ls
 
 - `rm <name>`: remove the timer without killing a call in progress. If the name does not exist, return a non-zero exit code and explain in English on stdout.
-- `ls`: one timer per line; columns in details. `-j`: one JSON per line.
+- `ls`: what the columns hold is in details.
 
 ## Due, missed, failed
 
@@ -79,19 +78,17 @@ If timer is not running when a run is due (the agent is stopped or asleep, the m
 - `skip`: make up no runs; schedule the next on the original schedule grid.
 - One-time timers ignore `--missed`: however overdue, make up one run, then remove them.
 
-For a call on every agent start, use a hook on `started`, not timer. The implementation defines how late counts as missed. (While timer keeps running, it cannot distinguish machine sleep from a clock set back; it only sees lateness.)
+For a call on every agent start, use a hook on `started`, not timer. The implementation defines how late counts as missed.
 
 ### Failure
 
-On failure (non-zero exit code, cannot be called, timeout), do not retry; wait for the next scheduled run. For "cannot be called", see "Cannot be called, and ran and failed" in aos-spec/base/req. Use emit to send `timer_failed` with JSON content: `"agent"`, `"name"`, `"target"`, `"exit"`, and `"output"` (the last few lines of stdout). `"target"` prints the unreplaced form, like the target column of `ls`. When it cannot be called, `"exit"` is null and `"output"` explains why in English.
+On failure (non-zero exit code, cannot be called, timeout), do not retry; wait for the next scheduled run. For "cannot be called", see "Cannot be called, and ran and failed" in aos-spec/base/req. Use emit to send `timer_failed` with JSON content: `"agent"`, `"name"`, `"target"`, `"exit"`, and `"output"` (the last lines of stdout). `"target"` prints the unreplaced form, like the target column of `ls`. When it cannot be called, `"exit"` is null and `"output"` explains why in English.
 
 ## log, busy agent, waking, who can use it
 
 ### timer's log
 
-Keep no separate log. Connect the timer proc's stderr to the agent's stderr, recorded in the agent's `X/log`. Write lines as `<time> timer: <one sentence>` (per "Format" in the log of aos-spec/proc).
-
-Record only failures, skips, missed runs (made up or not), and timer's own start and stop, not successes. Keep target output and saved add stdin out of the log.
+timer keeps no log of its own: its lines go into the agent's `X/log`, per "Format" in the log of aos-spec/proc. Keep target output and saved add stdin out of the log.
 
 ### Calls go on when agent is busy
 

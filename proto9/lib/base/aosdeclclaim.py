@@ -35,6 +35,7 @@ def ending(word):
 KNOWN = (
     ('aos-spec/proc', fixed('')),
     ('aos-spec/base/ext', ending('ext')),
+    ('aos-spec/agent/timer', fixed('agent timer')),
 )
 
 
