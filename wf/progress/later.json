@@ -47,7 +47,7 @@
         "再加（12-17 公司）：使用者「我在windows開一個aos kernel，然後讓他幫忙操控chrome？我還有claude desktop可以用(他有接aos mcp，可以收信寄信)」→ 13 Windows 上開 aos kernel，掛一隻會操控 Chrome 的 agent（顧 webchat 分頁等網頁雜事；win-kernel 要先跟上版本、要新寫開 Chrome 的工具）；Claude Desktop 接了 aos MCP 能收寄信，但不會被信叫醒，適合他叫它時順便查信。",
         "使用者 12-17 定先後：「等experiment轉正後，再來把aos-comp-wsl內的東西弄好」→ comp-wsl 的整理（含第 13 條、webchat 分頁看門狗、.exec 改相對連結、fsm-sol 的 agent/llm 改 openai-text）排在 experiments 轉正之後。"
       ],
-      "next": "明天那四件（程式落差、experiments 轉正、wca、llm 三到五步）做完再拿出來跟他聊；先後他沒定。",
+      "next": "他 12-16 說的「明天那四件」（程式落差、experiments 轉正、wca、llm 三到五步）：experiments 12-17 已轉正並刪夾（c0df6195e）、程式落差與 llm 多半做了（見 iface-rewrite、llm-iface-3），wca 還在暫停（wca-agent-1214）。可以拿出來跟他聊了，先後他沒定；點子 1（樹自己跑日常雜事）main 最推。13 的 Windows 那條 12-18 已記：Windows kernel 還不能跑 agent，搬到下週。",
       "see": [
         "[HANDOFF](HANDOFF.md)"
       ],
