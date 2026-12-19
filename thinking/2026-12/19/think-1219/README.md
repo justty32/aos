@@ -14,3 +14,5 @@
 | [argon](argon.md) | argon（agy neon） | 兩輪都被 eca 拒掉 agy 自己的工具（run_command、write_file）而整輪取消、回空白；這份是從 agy 對話庫裡被拒的那次 write_file 救回來的全文。要點：基底是可替換的外殼；.decl 補 implements、consts、types；組合別名；兩套「介面」搶名字、七個原語對不上三個、活 proc 邊跑邊改自己讓他觀記錄說謊；六題 |
 | [fable-2](fable-2.md) | fable 第二輪 | 覆寫不用新語法，鍵的第一個字就是操作名（補 read、write、ls…）；plan9 沒有「宣告覆寫」，靠檔名慣例；portable＝Rust 的 Copy，做不到的自己給複製函數；連結器就是 `aos decl --check`；主版號進位址；指示詞讀的人跑有分帳號後的風險；六題 |
 | [astra-2](astra-2.md) | astra 第二輪 | 拿覆寫讀寫的計數器試：抄到的是「某種讀法交出來的東西」，不等於重做一個我（讀 7、寫 7＝加七）；9P 把 walk 與列目錄分開；介面是一個值，從哪取是另一件事；include 給格子、實作接格子；搬走比複製多一個撤掉舊的權利；三題 |
+
+他 12-19 下午裁：「$lua第一版先不做。」
