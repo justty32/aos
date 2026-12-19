@@ -43,6 +43,7 @@ While a round's call runs without the screen, a message said meanwhile may join 
 - Only a message said without `--queue`, without images, and not starting with `/` may join. In a round put back by `ctl retry`, none joins.
 - It counts as taken in when the CLI has taken it in, not when it was passed. From then on it belongs to the round as a message taken in between two model calls does: it shares the round's one answer, a cancel drops it with the round, and a failed llm call keeps it with the round.
 - A message the CLI did not take in waits and goes with the next round. No message is answered twice.
+- A message already passed to the CLI cannot be taken back, even before the CLI has taken it in. When the `-t` of `ask` runs out on it, it is not withdrawn: `ask` returns exit code 3, as for a message already taken in. `ctl cancel <id>` on it is refused as on any message not yet taken in (a non-zero exit code, nothing changes), so it does not stop the CLI from taking it in.
 - When the CLI answers a message in a turn of its own within the same call, the adapter still replies once: the answers in order, with their usage added up.
 - `before_received` runs for it as always. `before_llm` is not asked again: no new model call is made.
 - Which CLIs can do this, and how, is up to the implementation. With any other CLI, messages wait for the next round.

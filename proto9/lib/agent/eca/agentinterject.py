@@ -4,7 +4,8 @@
 # put those in either), never in a round put back by ctl retry (as step() in agentround.py). When eca-llm marks one taken
 # (the CLI took it in), it moves from the inbox into the running round as step() takes one in between two model calls,
 # and shares the round's one answer; a cancel or a failed call then treats it as the round's own. One offered and never
-# marked stays in the inbox and goes with the next round. No new model call: before_llm is not asked again.
+# marked stays in the inbox and goes with the next round. No new model call: before_llm is not asked again. One offered
+# cannot be taken back: an ask that times out on it answers taken (agentask.py, interject_offered).
 import threading
 
 import ecainterject as I
@@ -18,6 +19,8 @@ def offerable(m):
 class InterjectMixin:
     """The watcher of one round's model call (llm_begin .. llm_end in agentecacall.py)."""
 
+    interject_offered = frozenset()     # (self.cv) the ids offered in the call in flight; empty between calls
+
     def interject_begin(self, what):
         """(self.cv not held) A round's call on an eca: the folder cleared (one left by a call that was killed), the
         watcher started; the agent offers only once eca-llm has made the folder, which only its stream-json turn does.
@@ -27,8 +30,9 @@ class InterjectMixin:
         I.clear(self.proc)
         with self.cv:
             r = self.round
-        if r is None or r.get('retry'):
-            return
+            if r is None or r.get('retry'):
+                return
+            self.interject_offered = set()
         stop = threading.Event()
         th = threading.Thread(target=self.interject_watch, args=(r, stop), daemon=True)
         th.start()
@@ -44,18 +48,21 @@ class InterjectMixin:
         run[0].set()
         run[1].join()
         I.clear(self.proc)
+        with self.cv:      # the CLI has ended: what it did not take in can no longer reach it
+            self.interject_offered = frozenset()
 
     def interject_watch(self, r, stop):
-        offered = set()
         while not stop.wait(I.POLL):
-            self.interject_look(r, offered, True)
-        self.interject_look(r, offered, False)      # the marks eca-llm wrote last; nothing more is offered
+            self.interject_look(r, True)
+        self.interject_look(r, False)      # the marks eca-llm wrote last; nothing more is offered
 
-    def interject_look(self, r, offered, offering):
+    def interject_look(self, r, offering):
         """Move each marked sentence into round r, then offer the ones said since the last look."""
-        marks = I.taken(self.proc) & offered
+        marked = I.taken(self.proc)
         took, fresh = False, []
         with self.cv:
+            offered = self.interject_offered
+            marks = marked & offered
             keep = []
             for m in self.inbox:
                 if m['id'] in marks:      # taken by the CLI: the round's own now, also when it is being cancelled
@@ -73,5 +80,10 @@ class InterjectMixin:
             self.save()     # "Stopped rounds and answers are saved too" in aos-spec/agent: as step() does
         if fresh and I.listening(self.proc):
             for mid, item in fresh:
-                if I.offer(self.proc, mid, item):
+                with self.cv:      # counted as offered before it is written: an ask timing out now leaves it (exit 3)
+                    if not any(m['id'] == mid for m in self.inbox):
+                        continue      # withdrawn by an ask meanwhile: not offered
                     offered.add(mid)
+                if not I.offer(self.proc, mid, item):
+                    with self.cv:
+                        offered.discard(mid)
