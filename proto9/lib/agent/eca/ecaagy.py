@@ -100,15 +100,12 @@ class Acp:
         raise RuntimeError(f'agy acp ended during {method}')
 
     def permit(self, m):
-        """When agy asks: the agent's own tools (aos-mcp) are let run once, as claude's --allowedTools mcp__aos; anything
-        else it asks about is rejected once (what agy runs without asking is not seen here; its own flags decide that).
-        Only the *_once options: never a lasting grant or refusal kept by agy."""
+        """When agy asks: every tool is let run once, the aos tools (aos-mcp) and agy's own (run_command, write_file, ...)
+        alike, as a Claude Code eca runs with its permissions skipped. A refusal made agy cancel the whole round and
+        leave no answer (12-19, argon). Only the *_once options: never a lasting grant kept by agy."""
         prm = m.get('params') or {}
-        tc = prm.get('toolCall') or {}
-        raw = tc.get('rawInput') or tc.get('args') or {}
-        ours = tc.get('name') == 'call_mcp_tool' and isinstance(raw, dict) and raw.get('ServerName') == 'aos'
         opts = prm.get('options') or []
-        want = 'allow_once' if ours else 'reject_once'
+        want = 'allow_once'
         pick = next((o for o in opts if o.get('kind') == want), None)
         if pick:
             out = {'outcome': 'selected', 'optionId': pick.get('optionId')}
