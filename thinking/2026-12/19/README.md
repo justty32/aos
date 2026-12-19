@@ -14,3 +14,4 @@
 | [token-cost-1219](token-cost-1219/README.md) | 為什麼任務耗 token：貴在 agent 跑太長、fable 帶隊等人、opus 寫碼，不在程式；不建議重寫，前四條建議估一天少四成；附建樹（常駐有工位、藍圖臨時起）與固化工具草案；他裁：fable 規劃完離場、先只做工作台檔、spec-zh 英文為正、大檔動到才拆；固化先做 scratch、codemap、end-check、測試進 repo（當晚做完，1f36051b2），共用小工具排明天 |
 | [spec-zh-1219](spec-zh-1219.md) | spec-zh 改成英文為正、haiku 產中文：只改英文，中文用 wf/tools/spec-zh 產、記在 .gen；10 頁抽驗新翻意思錯 0，收 8 頁、2 頁留手寫；haiku 一頁約 $0.004；他先選換 sonnet，後改「上 fsm sol」：工具預設直接叫 sol、提示加白話，名詞表先不管；常駐 fsm spec-translator（sol、無工具、ns 關住、128M）起在活樹，gen --via 用它 |
 | [eca-interject-test-1219](eca-interject-test-1219.md) | eca 中途插話 haiku 實測：claude -p stream-json 寫入的話在下一個工具邊界併進同一輪；帶 uuid、不帶 priority；now 會丟掉前一輪回答 |
+| [layers-1219](layers-1219/README.md) | 他晚上口述的 aos 三層（檔案系統當語言、proc／kernel 層層疊、aos 的 gcc／gdb）整理，請 fable、astra 去想 |
