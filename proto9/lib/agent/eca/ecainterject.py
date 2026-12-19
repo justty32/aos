@@ -1,5 +1,5 @@
 # ecainterject.py: X/eca/interject/, the folder through which a running eca's agent offers eca-llm sentences said during a CLI turn off screen.
-# "Joining a running turn" in aos-spec/agent/eca and its impl.md. The files, each written whole (a temporary name, then renamed):
+# "Joining a running turn" in aos-spec/agent/eca and in aos-spec/agent/eca/impl. The files, each written whole (a temporary name, then renamed):
 #   the folder itself   made by eca-llm when its stream-json turn has started: it reads offers from now on
 #   <id>.json           an offered sentence {"text", "from"?} (the agent; <id> is the message's id, m42)
 #   <id>.taken          the CLI took that sentence in (eca-llm, at its replay or command_lifecycle "started")

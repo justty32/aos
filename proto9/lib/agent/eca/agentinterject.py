@@ -1,11 +1,12 @@
 # agentinterject.py: an eca's round takes in sentences said while its CLI turn runs off screen, through X/eca/interject/; a mixin of agent.Agent.
 # "Joining a running turn" in aos-spec/agent/eca: while a round's model call is in flight, the agent offers eca-llm
 # (ecainterject.py) each sentence said without --queue, with no pictures and not starting with "/" (eca-a2a does not
-# put those in either), never in a round put back by ctl retry (as step() in agentround.py). When eca-llm marks one taken
-# (the CLI took it in), it moves from the inbox into the running round as step() takes one in between two model calls,
-# and shares the round's one answer; a cancel or a failed call then treats it as the round's own. One offered and never
-# marked stays in the inbox and goes with the next round. No new model call: before_llm is not asked again. One offered
-# cannot be taken back: an ask that times out on it answers taken (agentask.py, interject_offered).
+# put those in either), never in a round put back by ctl retry, nor while a ctl pause is pending (step() takes none in
+# then either). When eca-llm marks one taken (the CLI took it in), it moves from the inbox into the running round as
+# step() takes one in between two model calls, and shares the round's one answer; a cancel or a failed call then
+# treats it as the round's own. One offered and never marked stays in the inbox and goes with the next round. No new
+# model call: before_llm is not asked again. One offered cannot be taken back: an ask that times out on it answers
+# taken (agentask.py, interject_offered).
 import threading
 
 import ecainterject as I
@@ -72,7 +73,7 @@ class InterjectMixin:
                 else:
                     keep.append(m)
             self.inbox[:] = keep
-            if offering and not r['cancel'].is_set() and not self.stopping:
+            if offering and not r['cancel'].is_set() and not self.stopping and not self.paused:
                 fresh = [(m['id'], {'text': m['text'], **({'from': m['from']} if m.get('from') else {})})
                          for m in self.inbox if m['id'] not in offered and offerable(m)]
         if took:

@@ -55,7 +55,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
         return 1, why
     # "Joining a running turn" in aos-spec/agent/eca: a round of claude with a root runs with stdin open; not compact's
     # /compact, nor a prompt that is a slash command (as before: one `--output-format json` run)
-    stream = cli == 'claude' and bool(root) and not comp and not text.lstrip().startswith('/')
+    stream = cli == 'claude' and bool(root) and 'round' in req and not comp and not text.lstrip().startswith('/')
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
     try:

@@ -41,7 +41,7 @@ While the screen is open, calls through the llm are blocked immediately without 
 
 While a round's call runs without the screen, a message said meanwhile may join that call: the adapter passes it to the CLI, which takes it into the same turn before its next model request. This is "How many messages a round takes" in aos-spec/agent: for a CLI adapter, the CLI's next model request is the next model call.
 
-- Only a message said without `--queue`, without images, and not starting with `/` may join. In a round put back by `ctl retry`, none joins.
+- Only a message said without `--queue`, without images, and not starting with `/` may join. In a round put back by `ctl retry`, none joins; nor does one said while a `ctl pause` is pending (one passed before it is still taken in as below).
 - It counts as taken in when the CLI has taken it in, not when it was passed. From then on it belongs to the round as a message taken in between two model calls does: it shares the round's one answer, a cancel drops it with the round, and a failed llm call keeps it with the round.
 - A message the CLI did not take in waits and goes with the next round. No message is answered twice.
 - A message already passed to the CLI cannot be taken back, even before the CLI has taken it in. When the `-t` of `ask` runs out on it, it is not withdrawn: `ask` returns exit code 3, as for a message already taken in. `ctl cancel <id>` on it is refused as on any message not yet taken in (a non-zero exit code, nothing changes), so it does not stop the CLI from taking it in.

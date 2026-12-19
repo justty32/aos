@@ -13,7 +13,7 @@ lib/agent/eca 這夾自己的做法：規範留給實作、我們選的那些。
   - `<id>.json`（agent 寫，`{"text", "from"}`）：要交給 CLI 的一句，id 是 agent 的訊息 id。
   - `<id>.taken`（eca-llm 寫，空的）：CLI 收進去了（它的 replay 或 `command_lifecycle` `started`）；agent 這時才把那句搬進這一輪、存檔。
   - `closed`（eca-llm 寫）：寫進去的都答了，要關 stdin 了；之後不再交。agent 看到夾不在或有 `closed` 就不再寫 `.json`。
-  - eca-llm 在一輪開始時建夾，每 0.2 秒看一次；agent 在問之前與之後各清一次。只交沒 `--queue`、沒圖、不是 `/` 開頭的；`ctl retry` 重跑的一輪不交。沒被標記的話留在收件匣，下一輪照常收。
+  - eca-llm 在一輪開始時建夾，每 0.2 秒看一次；agent 在問之前與之後各清一次。只交沒 `--queue`、沒圖、不是 `/` 開頭的；`ctl retry` 重跑的一輪不交；`ctl pause` 還掛著時新說的話不交（暫停前已交的照舊等 `.taken`）。沒被標記的話留在收件匣，下一輪照常收。
   - 每則寫進 CLI 的訊息帶自己的 uuid4、不帶 `priority`；一支 CLI 可能回好幾個 result，回覆是它們的本文用空行接起來。
   - 交出去的收不回來：agent 先在鎖下記成已交（`interject_offered`，一次 call 一份，call 結束清空）再寫 `.json`，寫失敗才拿掉；`ask -t` 時間到時那句還在收件匣但已交，就不撤回、答 3（`agentask.py` 的 `ask_offered_text`），話留在原地：CLI 收進去就併進這一輪，沒收就跟下一輪走。`ctl cancel <id>` 不改，照舊拒絕收件匣裡的話。
 - **eca kernel 的名額**（規範：spec/agent/eca 的 main「CLI adapter」、main-screen「The screen's slot」「peek」、as-eca，做法在 impl/main.md 同名節；K 那邊見 spec/agent/eca/kernel，程式在 [kernel/](../kernel/README.md)）：只在環境有 `AOS_ECA_KERNEL` 時才問，沒有就跟以前一模一樣（argv、行程樹、窗格的指令、`peek status` 都不變）。

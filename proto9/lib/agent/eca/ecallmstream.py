@@ -1,5 +1,5 @@
 # ecallmstream.py: one Claude Code turn off screen as `claude -p` in stream-json with stdin kept open, so sentences said meanwhile join it.
-# "Joining a running turn" in aos-spec/agent/eca and its impl.md: the prompt is the first user message on stdin; each
+# "Joining a running turn" in aos-spec/agent/eca and in aos-spec/agent/eca/impl: the prompt is the first user message on stdin; each
 # sentence the agent offers in X/eca/interject/ (ecainterject.py) is written as one more, each with a uuid of its own and
 # no "priority" ("now" would end the turn without its answer). Claude Code takes one in before its next model request
 # (at a tool boundary); one that comes after the last request gets a turn of its own after the result, in the same
