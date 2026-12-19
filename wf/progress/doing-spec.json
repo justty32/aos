@@ -31,6 +31,21 @@
         "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
       ],
       "since": "2026-12-18"
+    },
+    "decl-v1": {
+      "title": ".decl 第一版：前五步做完、交了，等換版",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "線 decl-v1-1219（fable 指揮、opus 動手）做完 fable-3 搬法的第 1～5 步：.iface 退場 `70b97f3f0`；讀的人學會 include、操作鍵、一樣的只算一次，加 `aos decl --claims` `66833f98e`；頭三份介面檔（base/req、base/ext、proc）與寫的人改成 include 加額外的條 `40fc886b6`；`aos decl --check` 當連結器 `fb72217cd`；timer 變成第一份完整介面、help 從 decl.json 印、頁逐條分過 `a3e862a2d`、`d77c0da0d`。",
+        "都在暫存樹驗：今天所有 .decl 新舊 `aos decl` 逐位元組 392 次 0 不同；kernel、fsm agent、eca agent、llm kernel、webchat 的 `--check` 都 0 漏；timer 的 help 逐位元組不變。活樹沒碰、還沒裝。",
+        "timer 精簡的數字：英文規範三頁 10412 → 9791 位元組（要守的只少 6%），impl.md 2342、decl.json 2107；70 條裡留 49、搬 8、拆兩半 5、形狀 8。"
+      ],
+      "next": "等換版：重裝後在活樹各種本體上各跑一次 `aos decl --check X`（要 0 mismatch、0 unresolved、0 clash）、`aos decl --claims X` 看得到 aos-spec/proc 等、`aos help X agent timer` 照常；`cat X/.decl/x.json` 只剩 include 與多的那幾條是正常的。第 6～8 步沒做，等他點頭（見 decl-as-header）。",
+      "see": [
+        "[decl-v1-1219](../thinking/2026-12/19/decl-v1-1219/README.md)"
+      ],
+      "since": "2026-12-19"
     }
   }
 }

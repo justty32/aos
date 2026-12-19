@@ -1,4 +1,4 @@
-This file is the implementation file of the base spec: what the shipped `aos` command chooses where the spec leaves it open.
+This file is the implementation file of the base spec: what the shipped `aos` command and the shipped procs choose where the spec leaves it open.
 
 # base: implementation
 
@@ -19,3 +19,11 @@ For "A .cost program" in [cost.md](cost.md):
 - When the program returns 1, its stdout is dropped.
 - A program that cannot be started gives exit code 126.
 - A table's numbers are not checked for NaN or infinity: they are not rejected.
+
+## How a running object writes
+
+The shipped procs write each file of `X/.decl` as includes plus extras (see [decl-include.md](decl-include.md)):
+
+- The writer knows a few interfaces of aos-spec (proc, ext, timer) and where each is mounted. It includes one when the file's entries cover every key that interface gives, `help` keys aside.
+- An entry whose fields the included entry already has, equal, is left out. The rest are written as the file's own entries.
+- An interface that cannot be read when writing is not included: the entries are written in full.

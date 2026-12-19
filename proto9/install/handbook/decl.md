@@ -7,6 +7,11 @@ Declaration: what an object X says it can be called with, read before calling it
 A file `X/.decl`, or a folder of `*.json` files, that lists X's calls. Each entry is a key and its fields: help, usage, args, stdin, stdout, needs, cost, example.
 Spec: `iface/base/decl.md#/.decl`
 
+## include
+
+A declaration may include interfaces (`"include"`): their entries come in as if written there, and including is X's claim to do what they say. `aos decl X` prints the entries with the includes expanded, while a raw `cat` of the files shows only X's own; `aos decl --claims X` lists what X includes.
+Spec: `iface/base/decl-include.md#/Include`
+
 ## key
 
 `exec` or `req`, then the words, e.g. `req agent mail send`. A word `<name>` takes any one word there. The longest key that fits answers.
@@ -70,6 +75,7 @@ Spec: `iface/base/decl-fields.md#/Composing a call from a declaration`
 ## who answers
 
 1. `aos decl` finds `X/.decl` as `.cost` is found, a file or a folder, and calls nothing. `iface/base/decl.md#/.decl`
-2. A broken file is left out, with one warning line; a key two files declare counts in neither. `iface/base/decl-detail.md#/One declaration`
-3. The longest key that fits the words answers; at the same length a written word beats `<name>`. `iface/base/decl-detail.md#/Which declaration entry answers`
-4. With no `.decl`, a tool folder with `tooldef.json` counts as one `exec` entry. `iface/base/decl.md#/Who writes declarations`
+2. A broken file is left out, with one warning line; an include not found declares nothing, with one line too. `iface/base/decl-include.md#/Not found`
+3. A key that two files or two includes give equal counts once; given unequal, it counts in neither. `iface/base/decl-include.md#/The same key twice`
+4. The longest key that fits the words answers; at the same length a written word beats `<name>`. `iface/base/decl-detail.md#/Which declaration entry answers`
+5. With no `.decl`, a tool folder with `tooldef.json` counts as one `exec` entry. `iface/base/decl.md#/Who writes declarations`

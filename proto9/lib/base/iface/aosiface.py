@@ -1,4 +1,5 @@
 # aosiface: finding a node interface definition by name for aos-mount --view: AOS_IFACE_DEFS, then $AOS_HOME/iface/, each a whole tree.
+# places() is also where an include's aos-spec/ address is looked up (aosdeclinc, aos-spec/base/decl-include).
 # "Finding node interface definitions by name" in aos-spec/base/home. A program importing it sets sys.dont_write_bytecode
 # (programs do not write into AOS_HOME: "Programs do not write into it" in aos-spec/base/home).
 import os

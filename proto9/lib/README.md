@@ -20,7 +20,7 @@
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help 與存進本體的那份），agent、eca、kernel 各級共用 |
-| `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用） |
+| `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用）；`places()` 也是 `.decl` 的 include 找 `aos-spec/…` 的地方 |
 | `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用；`own_list` 讓 proc 有自己的清單，llm kernel 用） |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
