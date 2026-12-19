@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # spec-zh: translates English spec pages into the Chinese tree (default: sol via llm-proxy; sonnet/haiku via the Claude CLI), checks them, writes them, records the source.
-"""spec-zh gen [--out DIR] [--model M] [--effort E] [--jobs N] [--since C] [FILE...] | adopt DIR FILE... | check DIR FILE... | status | prompt FILE | help
+"""spec-zh gen [--out DIR] [--model M] [--effort E] [--via ROOT] [--jobs N] [--since C] [FILE...] | adopt DIR FILE... | check DIR FILE... | status | prompt FILE | help
 
 FILE: an English page under proto9/spec/ (or the same path under proto9/spec-zh/); the top readme is kept by hand.
 gen --out DIR writes DIR/<rel>, no record, no pairing check. adopt copies DIR/<rel> into spec-zh if the checks pass;
 check only runs the checks (no model, no write).
 --model sol|sol-high (default sol: llm-proxy, effort low/high) | haiku|sonnet (claude -p); --effort E overrides the effort of sol.
+--via ROOT: send each page to the fsm agent spec-translator at ROOT instead (one at a time, its history cleared).
 Env: SPEC_ZH_PROXY (llm-proxy root), SPEC_ZH_FROM (the --from path of aos req). Exit: 0 all ok; 1 a page or pairing failed; 2 usage error."""
 import functools
 import os
@@ -84,9 +85,9 @@ def finish(rows, folders, out, failed, n, ok, total):
 
 
 def cmd_gen(argv):
-    opts, pos = parse(argv, {'--out': str, '--model': str, '--effort': str, '--jobs': int, '--since': str}, None)
+    opts, pos = parse(argv, {'--out': str, '--model': str, '--effort': str, '--via': str, '--jobs': int, '--since': str}, None)
     out, model, jobs = opts.get('--out'), opts.get('--model', 'sol'), max(1, opts.get('--jobs', 4))
-    zcall.EFFORT = opts.get('--effort')
+    zcall.EFFORT, zcall.VIA = opts.get('--effort'), opts.get('--via')
     out = os.path.abspath(os.path.expanduser(out)) if out else None
     rels = [rel_of(p) for p in pos]
     gone = []

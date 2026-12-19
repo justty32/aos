@@ -1,8 +1,10 @@
-# Calls a model to translate one page: sol/sol-high through the live llm-proxy (aos req), haiku/sonnet through the Claude Code CLI.
+# Calls a model to translate one page: sol/sol-high via the live llm-proxy, haiku/sonnet via the Claude Code CLI, or (--via) the fsm agent spec-translator.
 """The call runs outside the repo (so no CLAUDE.md is loaded), with AOS_* variables removed and a separate config dir."""
 import json
 import os
 import subprocess
+
+import spec_zh_agent as zagent
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SYSTEM = os.path.join(HERE, 'spec_zh_system.md')
@@ -11,6 +13,7 @@ PROXY_MODELS = {'sol': 'low', 'sol-high': 'high'}   # model name -> default effo
 PROXY_ROOT = '/home/lorkhan/aos/run/kernel/procs/llm-proxy'      # override: SPEC_ZH_PROXY
 PROXY_FROM = '/home/lorkhan/aos/run/kernel/procs/repo-aos/kernel/procs/main'   # override: SPEC_ZH_FROM
 EFFORT = None   # set by the --effort flag
+VIA = None      # set by the --via flag: the root of the fsm agent spec-translator, which then gets every page
 
 
 class CallFailed(Exception):
@@ -63,6 +66,9 @@ def call_proxy(model, message):
 
 def call(model, message):
     """-> {'text', 'cost', 'in', 'cache', 'out'} for one answer; raises CallFailed with the reason."""
+    if VIA:
+        with open(SYSTEM, encoding='utf-8') as f:
+            return zagent.call(VIA, f.read(), message, TIMEOUT, CallFailed)
     if model in PROXY_MODELS:
         return call_proxy(model, message)
     try:
