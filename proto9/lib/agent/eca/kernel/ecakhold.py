@@ -19,9 +19,8 @@ class Hold:
 
     def __init__(self, K, cli, how, frm, adopt, slotfile):
         self.K, self.cli, self.how, self.frm, self.adopt, self.slotfile = K, cli, how, frm, adopt, slotfile
-        self.done, self.lock = threading.Event(), threading.Lock()
-        self.number = self.key = self.fail = self.conn = None
-        self.scope, self.since = None, None
+        self.done = threading.Event()
+        self.number = self.key = self.fail = self.conn = self.since = None
 
     def words(self, again=False):
         if self.adopt and not again:
@@ -55,7 +54,6 @@ class Hold:
 
     def keep(self, scope):
         """The CLI runs: tell K its scope, hold the connection; when K drops it, take --again until it is given again."""
-        self.scope = scope
         c = self.conn
         while True:
             if c is not None:
@@ -74,6 +72,5 @@ class Hold:
                 c.close()
                 c = None
                 continue
-            with self.lock:
-                self.number, self.key = got[1], got[2]
+            self.number, self.key = got[1], got[2]
             self.slotfile.write('held', self.number, self.since)

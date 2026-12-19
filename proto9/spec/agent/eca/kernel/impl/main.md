@@ -90,6 +90,8 @@ No CPU or memory limit is set on `aos-eca.slice` or on a scope. No CLI is slowed
 | `"rc"` | null for a slot returned (K never learns how its CLI ended) or a caller that left the line; else K's exit code (1, 5) |
 | `"measured"` | `false`, only on a slot given and never measured |
 
+`"cpu_sec"` is the slot's: for a slot taken with `take --again` it counts from K's first reading of the scope (as do its cpu seconds in `eca-kernel queue`), so the lines of one CLI add up to at most what it used, and what it used while no K ran is in none. `"mem_peak"` is the scope's, over the CLI's whole life.
+
 ## What the standard eca kernel does not do
 
 - It tells nobody when a caller waits long; eca-run writes one line in the agent's log (see the branch run.md).

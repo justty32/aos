@@ -3,7 +3,8 @@
 # behind it that the same limit counts waiting too (first come, first given), while a caller no waiting limit counts
 # (another kind of CLI) goes by. A mixin of ecakpart.EcaPart (self.cv, self.q, self.limits, self.log, self.fail_text).
 # An entry: {n, state waiting|held|orphan, t (came), got (given; None), cli, how, frm, key, owner (the connection that
-# holds it: an object; None once it left), scope, measured, mem, peak, usage, cpu, prev, end, wait_on, warned}.
+# holds it: an object; None once it left), scope, measured, mem, peak, usage (the slot's cpu, microseconds), base (the
+# scope's cpu before the slot: 0; None for take --again until its first reading), cpu, prev, end, wait_on, warned}.
 import secrets, time
 
 from ecaklimit import Broken
@@ -13,7 +14,7 @@ from ecakbase import NOT_NOW, BLOCKED
 
 def entry(n, cli, how, frm, owner):
     return {'n': n, 'state': 'waiting', 't': time.time(), 'got': None, 'cli': cli, 'how': how, 'frm': frm, 'key': None,
-            'owner': owner, 'scope': None, 'measured': False, 'mem': None, 'peak': None, 'usage': None, 'cpu': None,
+            'owner': owner, 'scope': None, 'measured': False, 'mem': None, 'peak': None, 'usage': None, 'base': 0, 'cpu': None,
             'prev': None, 'end': None, 'wait_on': '', 'warned': set()}
 
 

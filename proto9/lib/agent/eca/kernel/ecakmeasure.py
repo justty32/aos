@@ -59,13 +59,17 @@ class MeasureMixin:
     last_read = 0.0
 
     def apply(self, e, r, now):
-        """(under self.cv) One reading r of e's scope: memory now, its peak, cpu seconds, and cores since the last one."""
+        """(under self.cv) One reading r of e's scope: memory now, its peak (the scope's, whole life), the slot's cpu
+        and cores since the last one. The scope's cpu is of its whole life; a slot of take --again (base None) counts
+        from its first reading, so that the ledger lines of one CLI add up to at most what it used."""
         e['mem'] = r['mem']
         e['peak'] = max(x for x in (e['peak'], r['peak'], r['mem']) if x is not None)
         if r['usage'] is not None:
+            if e['base'] is None:
+                e['base'] = r['usage']
             if e['prev'] is not None and now > e['prev'][1]:
                 e['cpu'] = max(0, r['usage'] - e['prev'][0]) / 1e6 / (now - e['prev'][1])
-            e['usage'], e['prev'] = r['usage'], (r['usage'], now)
+            e['usage'], e['prev'] = max(0, r['usage'] - e['base']), (r['usage'], now)
 
     def set_scope(self, e, owner, path):
         """A "scope <path>" line on the connection holding e: from now on e is measured there (a first reading now)."""

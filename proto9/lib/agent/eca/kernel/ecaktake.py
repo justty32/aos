@@ -4,7 +4,7 @@
 # its scope still holding processes makes it an orphan, counted until empty. adopt moves the slot to another
 # connection (the one before then ends, exit 0). At ctl stop the waiting and new ones answer stopping (1) and the
 # held connections are closed by K (1); the CLIs are never touched. A mixin of ecakpart.EcaPart.
-import threading
+import os, select, threading
 
 from aosargs import UsageError
 import proclib as P
@@ -32,7 +32,8 @@ class TakeMixin:
                 e['end'] = (NOT_NOW, self.fail_text('stopping'))
             else:
                 self.q.append(e)
-                if '--again' in o:       # its CLI runs already (K started again): given even over a limit
+                if '--again' in o:       # its CLI runs already (K started again): given even over a limit; its cpu
+                    e['base'] = None     # is counted from its first reading (ecakmeasure.apply)
                     self.give(e)
                 else:
                     self.dispatch()
@@ -92,23 +93,25 @@ class TakeMixin:
 
     def hold(self, e, me, stdin, out):
         """The connection me holds e until it is gone, e is adopted away (0) or K stops (1). Its stdin may bring one
-        line "scope <cgroup path>" (eca-run's), read on a thread of its own."""
+        line "scope <cgroup path>" (eca-run's), read on a thread of its own that wakes this one the moment the
+        connection is gone (watch); the look every 0.5 s is only a backstop."""
         try:
-            threading.Thread(target=self.read_scope, args=(e, me, stdin), daemon=True).start()
+            threading.Thread(target=self.watch, args=(e, me, stdin, os.dup(stdin.fileno())), daemon=True).start()
             while True:
                 with self.cv:
                     if e['owner'] is not me:
                         return OK
-                    if self.stopping:
+                    if self.stopping or P.hung_up(out):
                         break
                     self.cv.wait(0.5)
-                if P.hung_up(out):
-                    break
         finally:      # every way out returns the slot (or makes it an orphan), unless another connection holds it now
             self.release(e, me)
         return say(out, NOT_NOW, self.fail_text('stopping')) if self.stopping else OK
 
-    def read_scope(self, e, me, stdin):
+    def watch(self, e, me, stdin, fd):
+        """The holder's lines until its stdin ends; then, once the whole connection is gone (POLLHUP on fd, a dup of
+        the connection: a holder may shut its writing half first, as aos req does when its own stdin ends), hold is
+        woken at once, so the slot is free for the next caller as soon as its holder has exited. fd is closed here."""
         try:
             for line in stdin:
                 w = line.decode('utf-8', 'replace').split()
@@ -116,6 +119,16 @@ class TakeMixin:
                     self.set_scope(e, me, w[1])
         except (OSError, ValueError):
             pass
+        try:
+            po = select.poll()
+            po.register(fd, select.POLLHUP)
+            po.poll()      # no busy loop: hold ending shuts the connection down (aosserve), which wakes this too
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+        with self.cv:
+            self.cv.notify_all()
 
     def release(self, e, me):
         """The holder me is gone (or K stops): the slot is returned, unless its scope still holds processes (an
