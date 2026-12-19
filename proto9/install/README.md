@@ -25,6 +25,7 @@ export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安�
 | [docs/02-model](docs/02-model.md) | 先接一個模型（出廠的 llm 是假的） |
 | [docs/03-update-and-faq](docs/03-update-and-faq.md) | 換版、常見問題 |
 | [docs/04-files-and-texts](docs/04-files-and-texts.md) | 這夾的檔、改這幾份字的規矩 |
+| [docs/05-eca-kernel](docs/05-eca-kernel.md) | 起 eca kernel |
 
 <a id="先接一個模型出廠的-llm-是假的"></a>
 接模型的指令在 [docs/02-model](docs/02-model.md)；換版那一行在 [docs/03-update-and-faq](docs/03-update-and-faq.md)。

@@ -11,7 +11,7 @@ This English version is the master. The Chinese version is `proto9/spec-zh` and 
 - In each spec folder read `readme.md` first. It is at most 4 KB and ends with `## Contents` (one row per file, one sentence each) or with a line pointing to `index.md`. A small spec is all in `readme.md`. `main/` has no readme: its files are listed one level up.
 - Other files are at most 8 KB, so any file can be read whole.
 - A folder holds a few kinds of file. `main.md` or `main/` is main: read it first. `<word>.md` is a branch: read it when you need it. `<name>-detail.md` (split into `<name>-detail-<word>.md` when long), `main/detail.md`, or `## Details` at the end of a file fills in a rule: formats, flags, exit codes, failures. `impl.md` holds what our implementation chose; the spec does not require it.
-- A domain's name is its folder's name: `eca` is the folder `agent/eca/`. When two folders share a name, write the path from the top: `kernel` is `proc/kernel/` or `llm/kernel/`.
+- A domain's name is its folder's name: `eca` is the folder `agent/eca/`. When folders share a name, write the path from the top: `kernel` is `proc/kernel/`, `llm/kernel/`, or `agent/eca/kernel/`.
 - A heading is the name of a rule. Most action words are headings: `say`, `ask`, `timer add`, `exec`, `ctl stop`. In one spec no two rules share a heading.
 - One heading is in at most three files of a spec: the rule in main or a branch, its details under the same heading, and our choice in `impl.md`. Search the spec's folder for the heading once to find all three.
 - `"<heading>" in aos-spec/<path>` is that heading in the folder `<path>` of this tree. Links go only one level up or down, so walk down one level at a time.

@@ -2,7 +2,7 @@ eca-kernel 的程式：一台電腦同時開幾個寫程式的 CLI（claude、co
 
 # lib/agent/eca/kernel
 
-← [lib/agent/eca](../README.md)｜規範還沒寫（將是 `spec/agent/eca/kernel/`）；現在照 [規劃](../../../../../thinking/2026-12/19/eca-kernel-1219/plan.md) 與 [細節](../../../../../thinking/2026-12/19/eca-kernel-1219/detail.md)
+← [lib/agent/eca](../README.md)｜規範：[spec/agent/eca/kernel/](../../../../spec/agent/eca/kernel/readme.md)｜當初的 [規劃](../../../../../thinking/2026-12/19/eca-kernel-1219/plan.md) 與 [細節](../../../../../thinking/2026-12/19/eca-kernel-1219/detail.md)
 
 ## 入口
 

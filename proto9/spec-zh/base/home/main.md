@@ -49,7 +49,7 @@ kernel 是指令，放 `bin/`，叫 `aos-kernel`。`src/` 放能被 kernel exec 
 
 每一處都是整棵樹找，不只看第一層：名字是 `<名>` 的那個夾就是定義。例：`eca` 找到 `agent/eca/`。
 
-同一棵樹裡有好幾個夾叫這個名字時，不替人挑：找不成，叫的人改寫從樹最上面算起的路徑。例：`kernel` 有 `proc/kernel/` 與 `llm/kernel/` 兩個，要寫 `proc/kernel`。
+同一棵樹裡有好幾個夾叫這個名字時，不替人挑：找不成，叫的人改寫從樹最上面算起的路徑。例：`kernel` 有 `proc/kernel/`、`llm/kernel/`、`agent/eca/kernel/` 三個，要寫 `proc/kernel`。
 
 ### doc/
 

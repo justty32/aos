@@ -49,7 +49,7 @@ To find the definition of node interface `<name>` by name, first look in the fol
 
 In each of them, look through the whole tree, not only the first level: the definition is the folder named `<name>`. Example: `eca` gives `agent/eca/`.
 
-A name that several folders of one tree carry is not chosen among: the lookup fails, and the caller writes the path from the top of the tree instead. Example: `kernel` is both `proc/kernel/` and `llm/kernel/`; write `proc/kernel`.
+A name that several folders of one tree carry is not chosen among: the lookup fails, and the caller writes the path from the top of the tree instead. Example: `kernel` is `proc/kernel/`, `llm/kernel/`, and `agent/eca/kernel/`; write `proc/kernel`.
 
 ### doc/
 
