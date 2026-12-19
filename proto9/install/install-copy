@@ -1,0 +1,58 @@
+# install-copy: the installer's copy step -- lib/, the tool packs, src/ with their system texts and .decl, doc/ and iface/ into $D.
+# Sourced by install (not run alone): it uses D, REPO, TP, IN, LIBD, SRC, EX and die from there; on a failed copy die ends install with 1.
+# lib/: proto9/lib as it is (no __pycache__), when there.
+if [ -d "$LIBD" ]; then
+  cp -a "$LIBD/." "$D/lib/" && find "$D/lib" -name __pycache__ -prune -exec rm -rf {} + || die "copy proto9/lib failed"
+fi
+
+# lib/p9ft: aos-mount, aos-unmount and the p9ft they run (proto9/tool/p9ft: the programs and the modules; not p9ft.sh,
+# not README.md).
+cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "$D/lib/p9ft/" \
+  && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" "$D/lib/p9ft/aos-unmount" || die "copy p9ft failed"
+
+# lib/peer: the port program (proto9/tool/peer: peer, peer-setup, the modules, and eca-peer/, the files peer-setup puts a
+# port's agent together from; not README.md). A port's N/peer/.exec links to lib/peer/peer, so a port runs what is
+# installed, not the repo; peer-setup is bin/aos-peer-setup. eca-peer/ is a template (its llm line has no allow rules, its
+# system text has blanks to fill), not a source folder kernel can start, so it is not in src/.
+cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a "$TP/peer/eca-peer" "$D/lib/peer/eca-peer" \
+  && chmod 755 "$D/lib/peer/peer" "$D/lib/peer/peer-setup" || die "copy peer failed"
+
+# lib/tg: the Telegram bridge (proto9/tool/tg: tg, its modules, the words file and the letter head; not README.md, not
+# fake/, the test API). tg is bin/aos-tg; the butler's tool line_connect runs lib/tg/tg.
+mkdir -p "$D/lib/tg" && cp "$TP/tg/tg" "$TP"/tg/tg*.py "$TP/tg/tg-words.json" "$TP/tg/letter-head.txt" "$D/lib/tg/" \
+  && chmod 755 "$D/lib/tg/tg" || die "copy tg failed"
+
+# tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
+mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
+
+# tool/base + lib/aostool: the base tool pack (proto9/tool/README.md: each tool finds lib/aostool/ above it).
+mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
+  && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
+rm -rf "$D/lib/aostool/__pycache__"
+
+# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-claude, fsm-text, fsm-image, eca-butler,
+# eca-translator) as they are; their
+# links and relative llm paths lead to the same thing here as in the repo. src/llm lists one example model, the
+# prototype's fake one, and no key ("No keys or machine settings" in aos-spec/base/home): put your own models and key files in a copy of it outside
+# AOS_HOME. The fsm ones name a capability only, on an llm kernel given at start (--env AOS_LLM_KERNEL=<its root>);
+# the user registers the names in that llm kernel's llm/conf.json. Their system texts are made here from install/:
+# eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
+# it points to $AOS_HOME/doc/), the two fsm ones' is system-noshell.md (no shell in it).
+cp -a "$SRC/." "$D/src/" || die "copy src failed"
+{ cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \
+  && cp "$IN/system-noshell.md" "$D/src/fsm-text/agent/system.md" \
+  && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"
+# eca-butler and eca-translator (the user's butler and its translator: lib/agent/butler) get their own whole texts: neither
+# has a shell or file tools, so nothing of system.md goes in front.
+cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \
+  && cp "$IN/eca-translator-system.md" "$D/src/eca-translator/agent/system.md" || die "write the butler system texts failed"
+# src/<S>/.decl: each source folder's own declaration (what can be done to S itself: aos-spec/base/decl), one file
+# written by install/decl-src from the rows `S help` prints, read from lib/ just installed; not kept in the repo.
+python3 -B "$IN/decl-src" "$D" "$D"/src/*/ || die "write src/*/.decl failed"
+
+# doc/: handbook/ (what an agent reads to look things up; the system text points to handbook/readme.md) as it is, and
+# agent.md, a relative link to handbook/readme.md for agents still holding an older system text that names doc/agent.md.
+# iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it is: iface/readme.md
+# first), so an agent reads the version it runs.
+cp -a "$IN/handbook" "$D/doc/handbook" && ln -s handbook/readme.md "$D/doc/agent.md" \
+  && cp -a "$REPO/proto9/spec" "$D/iface" || die "copy doc and iface failed"

@@ -69,110 +69,16 @@ else COMMIT=unknown; DIRTY=unknown; fi
 
 mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/p9ft" "$D/lib/peer" || die "mkdir failed"
 
-# lib/: proto9/lib as it is (no __pycache__), when there.
-if [ -d "$LIBD" ]; then
-  cp -a "$LIBD/." "$D/lib/" && find "$D/lib" -name __pycache__ -prune -exec rm -rf {} + || die "copy proto9/lib failed"
-fi
-
-# lib/p9ft: aos-mount, aos-unmount and the p9ft they run (proto9/tool/p9ft: the programs and the modules; not p9ft.sh,
-# not README.md).
-cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "$D/lib/p9ft/" \
-  && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" "$D/lib/p9ft/aos-unmount" || die "copy p9ft failed"
-
-# lib/peer: the port program (proto9/tool/peer: peer, peer-setup, the modules, and eca-peer/, the files peer-setup puts a
-# port's agent together from; not README.md). A port's N/peer/.exec links to lib/peer/peer, so a port runs what is
-# installed, not the repo; peer-setup is bin/aos-peer-setup. eca-peer/ is a template (its llm line has no allow rules, its
-# system text has blanks to fill), not a source folder kernel can start, so it is not in src/.
-cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a "$TP/peer/eca-peer" "$D/lib/peer/eca-peer" \
-  && chmod 755 "$D/lib/peer/peer" "$D/lib/peer/peer-setup" || die "copy peer failed"
-
-# lib/tg: the Telegram bridge (proto9/tool/tg: tg, its modules, the words file and the letter head; not README.md, not
-# fake/, the test API). tg is bin/aos-tg; the butler's tool line_connect runs lib/tg/tg.
-mkdir -p "$D/lib/tg" && cp "$TP/tg/tg" "$TP"/tg/tg*.py "$TP/tg/tg-words.json" "$TP/tg/letter-head.txt" "$D/lib/tg/" \
-  && chmod 755 "$D/lib/tg/tg" || die "copy tg failed"
-
-# tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
-mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
-
-# tool/base + lib/aostool: the base tool pack (proto9/tool/README.md: each tool finds lib/aostool/ above it).
-mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
-  && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
-rm -rf "$D/lib/aostool/__pycache__"
-
-# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-claude, fsm-text, fsm-image, eca-butler,
-# eca-translator) as they are; their
-# links and relative llm paths lead to the same thing here as in the repo. src/llm lists one example model, the
-# prototype's fake one, and no key ("No keys or machine settings" in aos-spec/base/home): put your own models and key files in a copy of it outside
-# AOS_HOME. The fsm ones name a capability only, on an llm kernel given at start (--env AOS_LLM_KERNEL=<its root>);
-# the user registers the names in that llm kernel's llm/conf.json. Their system texts are made here from install/:
-# eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
-# it points to $AOS_HOME/doc/), the two fsm ones' is system-noshell.md (no shell in it).
-cp -a "$SRC/." "$D/src/" || die "copy src failed"
-{ cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \
-  && cp "$IN/system-noshell.md" "$D/src/fsm-text/agent/system.md" \
-  && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"
-# eca-butler and eca-translator (the user's butler and its translator: lib/agent/butler) get their own whole texts: neither
-# has a shell or file tools, so nothing of system.md goes in front.
-cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \
-  && cp "$IN/eca-translator-system.md" "$D/src/eca-translator/agent/system.md" || die "write the butler system texts failed"
-# src/<S>/.decl: each source folder's own declaration (what can be done to S itself: aos-spec/base/decl), one file
-# written by install/decl-src from the rows `S help` prints, read from lib/ just installed; not kept in the repo.
-python3 -B "$IN/decl-src" "$D" "$D"/src/*/ || die "write src/*/.decl failed"
-
-# bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
-# Every name in bin/ is aos or starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file
-# whose own name starts with aos- keeps it: bin/aos-boot to aos-boot).
-for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount me \
-         peer-setup tg; do
-  w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
-  case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac
-  case "$c" in aos|aos-*) b=$c;; *) b=aos-$c;; esac
-  ln -s "../lib/${w#./}" "$D/bin/$b" || die "link bin/$b failed"
-done
-# Transitional, to be removed once the running trees are moved to the new names: the old names without aos-, each a
-# relative link to its new name (running trees keep $AOS_HOME/bin/kernel, bin/eca-llm and the like in their instances).
-for c in kernel layout-check llm-kernel eca-llm webchat webchat-llm eca-usage me; do
-  ln -s "aos-$c" "$D/bin/$c" || die "link bin/$c failed"
-done
-
-# doc/: handbook/ (what an agent reads to look things up; the system text points to handbook/readme.md) as it is, and
-# agent.md, a relative link to handbook/readme.md for agents still holding an older system text that names doc/agent.md.
-# iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it is: iface/readme.md
-# first), so an agent reads the version it runs.
-cp -a "$IN/handbook" "$D/doc/handbook" && ln -s handbook/readme.md "$D/doc/agent.md" \
-  && cp -a "$REPO/proto9/spec" "$D/iface" || die "copy doc and iface failed"
+# the steps, each a file of its own in this folder, run in this shell (they use D, REPO, TP, IN, LIBD, SRC, EX and die)
+. "$IN/install-copy"      # lib/, the tool packs, src/ with their system texts and .decl, doc/, iface/
+. "$IN/install-bin"       # bin/: the links to the commands
 
 # doc/installed-from: what this tree was installed from (see the usage above)
 printf 'commit %s\ndirty %s\ninstalled %s\n' "$COMMIT" "$DIRTY" "$(date -Iseconds)" > "$D/doc/installed-from" \
   || die "write doc/installed-from failed"
 
-# compile the modules now: python would otherwise write lib/*/__pycache__ on the first run ("Programs do not write into it" in aos-spec/base/home). As
-# compileall does, but not the links (a link's file is compiled where it is) nor through a linked folder.
-python3 - "$D/lib" >/dev/null <<'EOF' || die "compileall failed"
-import compileall, os, sys
-ok = True
-for d, ds, fs in os.walk(sys.argv[1]):
-    ds[:] = sorted(x for x in ds if not os.path.islink(os.path.join(d, x)) and x != '__pycache__')
-    for f in sorted(fs):
-        p = os.path.join(d, f)
-        if f.endswith('.py') and not os.path.islink(p):
-            ok = compileall.compile_file(p, quiet=1) and ok
-sys.exit(0 if ok else 1)
-EOF
+. "$IN/install-end"       # compile the modules, no write permission for others, check proto9/tool/ (sets UNSORTED)
 
-# no write permission left for anyone but the owner; nothing under $D is written by aos itself ("Programs do not write into it" in aos-spec/base/home).
-chmod -R go-w "$D" || die "chmod failed"
-# check proto9/tool/: every set installed (and there) or declared not installed; anything else is reported
-UNSORTED=
-for t in "$TP"/*/; do
-  n=$(basename "$t"); ok=
-  for e in $tool_installed; do
-    [ "${e%%:*}" = "$n" ] || continue
-    ok=1; [ -d "$D/${e#*:}" ] || UNSORTED="$UNSORTED $n(declared installed, but ${e#*:} is missing)"
-  done
-  for e in $tool_not_installed; do [ "$e" = "$n" ] && ok=1; done
-  [ -n "$ok" ] || UNSORTED="$UNSORTED $n"
-done
 echo "installed: $D"
 echo "from: commit $COMMIT, dirty $DIRTY (written in doc/installed-from)"
 echo "next: in your shell's profile: export AOS_HOME=$D; export PATH=\$AOS_HOME/bin:\$PATH"

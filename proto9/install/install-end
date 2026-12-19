@@ -1,0 +1,30 @@
+# install-end: the installer's last step -- compile the modules, take write permission from others, check proto9/tool/.
+# Sourced by install (not run alone): it uses D, TP, tool_installed, tool_not_installed and die from there; it sets UNSORTED
+# (the sets under proto9/tool/ neither installed nor declared not installed), which install reports with exit 3.
+# compile the modules now: python would otherwise write lib/*/__pycache__ on the first run ("Programs do not write into it" in aos-spec/base/home). As
+# compileall does, but not the links (a link's file is compiled where it is) nor through a linked folder.
+python3 - "$D/lib" >/dev/null <<'EOF' || die "compileall failed"
+import compileall, os, sys
+ok = True
+for d, ds, fs in os.walk(sys.argv[1]):
+    ds[:] = sorted(x for x in ds if not os.path.islink(os.path.join(d, x)) and x != '__pycache__')
+    for f in sorted(fs):
+        p = os.path.join(d, f)
+        if f.endswith('.py') and not os.path.islink(p):
+            ok = compileall.compile_file(p, quiet=1) and ok
+sys.exit(0 if ok else 1)
+EOF
+
+# no write permission left for anyone but the owner; nothing under $D is written by aos itself ("Programs do not write into it" in aos-spec/base/home).
+chmod -R go-w "$D" || die "chmod failed"
+# check proto9/tool/: every set installed (and there) or declared not installed; anything else is reported
+UNSORTED=
+for t in "$TP"/*/; do
+  n=$(basename "$t"); ok=
+  for e in $tool_installed; do
+    [ "${e%%:*}" = "$n" ] || continue
+    ok=1; [ -d "$D/${e#*:}" ] || UNSORTED="$UNSORTED $n(declared installed, but ${e#*:} is missing)"
+  done
+  for e in $tool_not_installed; do [ "$e" = "$n" ] && ok=1; done
+  [ -n "$ok" ] || UNSORTED="$UNSORTED $n"
+done
