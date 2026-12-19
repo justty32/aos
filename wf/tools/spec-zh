@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# spec-zh: translates English spec pages into the Chinese tree with sol through the live llm-proxy by default (the user 12-19 night: 「乾脆上fsm sol好了」; sonnet/haiku via the Claude CLI still work), checks them, writes them and records their source.
+# spec-zh: translates English spec pages into the Chinese tree (default: sol via llm-proxy; sonnet/haiku via the Claude CLI), checks them, writes them, records the source.
 """spec-zh gen [--out DIR] [--model M] [--effort E] [--jobs N] [--since C] [FILE...] | adopt DIR FILE... | check DIR FILE... | status | prompt FILE | help
 
 FILE: an English page under proto9/spec/ (or the same path under proto9/spec-zh/); the top readme is kept by hand.
