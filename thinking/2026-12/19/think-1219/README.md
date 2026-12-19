@@ -14,6 +14,9 @@
 | [argon](argon.md) | argon（agy neon） | 兩輪都被 eca 拒掉 agy 自己的工具（run_command、write_file）而整輪取消、回空白；這份是從 agy 對話庫裡被拒的那次 write_file 救回來的全文。要點：基底是可替換的外殼；.decl 補 implements、consts、types；組合別名；兩套「介面」搶名字、七個原語對不上三個、活 proc 邊跑邊改自己讓他觀記錄說謊；六題 |
 | [fable-2](fable-2.md) | fable 第二輪 | 覆寫不用新語法，鍵的第一個字就是操作名（補 read、write、ls…）；plan9 沒有「宣告覆寫」，靠檔名慣例；portable＝Rust 的 Copy，做不到的自己給複製函數；連結器就是 `aos decl --check`；主版號進位址；指示詞讀的人跑有分帳號後的風險；六題 |
 | [astra-2](astra-2.md) | astra 第二輪 | 拿覆寫讀寫的計數器試：抄到的是「某種讀法交出來的東西」，不等於重做一個我（讀 7、寫 7＝加七）；9P 把 walk 與列目錄分開；介面是一個值，從哪取是另一件事；include 給格子、實作接格子；搬走比複製多一個撤掉舊的權利；三題 |
+| [brief-3](brief-3.md) | 第三輪簡報（opus 帶 sonnet 收） | 他的裁決、十月到 12-18 的舊想法、規範裡能收進 .decl 的頁、程式現況（沒有手寫的 .decl、parser 只認 exec 與 req）、第三輪的題目 |
+| [fable-3](fable-3.md) | fable 第三輪 | v1 只在今天的格式上加 include 與另外六個基礎操作當鍵；介面是規範樹裡一個夾（decl.json＋頁＋程式），新意思開新夾；include 可帶 at 掛在某些字底下（ext 要）；標記是沒有呼叫的介面（portable）；真相從規範樹手寫的 decl.json 往下到 help、到跑著的 .decl，`aos decl --check` 當連結器；.iface 先退、mail 最後搬；只留一題：精簡到哪（timer 裡形狀只佔約十分之一） |
+| [astra-3](astra-3.md) | astra 第三輪 | 展開一次、發佈結果：讀 X 不用建 X 的那套；介面 id 帶 @1，新意思 @2；req 不發一條空的 `req` 列（會吃掉所有字）；include ctl／ext 就算宣稱 req；json 一段當介面要明說 format；help 與發佈同一份表；試 timer；.iface 那套可以獨立退回；沒有要問他的題 |
 
 他 12-19 下午裁：「$lua第一版先不做。」
 
