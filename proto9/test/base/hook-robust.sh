@@ -100,4 +100,12 @@ aos req "$R" kernel kill "$K" >/dev/null 2>&1
 gone "$P1" && gone "$P2"; rc=$?
 chk kill-proc-hook-ended '^0$' "$rc"
 wait
+# (e) a preset named help: `llm call -- help` reaches it (aos-spec/base/call-help; "preset" in aos-spec/llm/kernel)
+cp -r "$H/src/llm" "$W/Lsrc"; chmod -R u+w "$W/Lsrc"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["presets"]=[{"name": "help", "model": "fake"}]; json.dump(d, open(p, "w"))' "$W/Lsrc/llm/conf.json"
+P=$(aos req "$R" kernel exec "$W/Lsrc") || die exec-lsrc "$P"; PX=$R/kernel/procs/$P
+up "$PX" llm || die lsrc-up "$(aos req "$PX" llm hook ls 2>&1)"
+out=$(printf '{"history": [{"role": "user", "text": "hello"}]}' | aos req "$PX" llm call -- help 2>&1); rc=$?
+chk preset-dashdash-help-rc '^0$' "$rc"
+chk preset-dashdash-help-reply 'echo: hello' "$out"
 finish

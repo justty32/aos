@@ -203,7 +203,9 @@ class ConfMixin:
         preset = mod = frm = None
         fl = {}
         i = 0
-        if argv and not argv[0].startswith('-'):
+        if argv[:1] == ['--'] and len(argv) > 1:      # "To pass help as an argument instead, put it on stdin or after --" in aos-spec/base/call-help
+            preset, i = argv[1], 2
+        elif argv and not argv[0].startswith('-'):
             preset, i = argv[0], 1
         while i < len(argv):
             a = argv[i]
