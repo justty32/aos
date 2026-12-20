@@ -1,8 +1,11 @@
-This is opus's review of fable's plan for res-kernel-1220: verdict, issues ranked, recommended fixes, and the questions to put to him.
+This is (superseded 12-20, history only) opus's review of fable's plan for res-kernel-1220: verdict, issues ranked, recommended fixes, and the questions to put to him.
 
 # res-kernel-1220 / review
 
 ← [README](README.md) | [fable](fable.md) | [brief](brief.md)
+
+> Superseded 12-20: he threw this plan out and gave his own design (eca-llm asks the eca kernel named in the eca agent's llm line; see [README](README.md) "他的設計"). Kept as history only.
+
 
 Refs checked by a sonnet against the working tree (HEAD baebd503f): all resolve; three line numbers are off by one or two (`eca/kernel/main.md:33,35` are at 32,33; the boot-shell advice is `main-detail.md:19`). Live tree only listed.
 

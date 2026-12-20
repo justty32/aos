@@ -21,9 +21,9 @@ def agent_free(argv):
         f = argv[i]
         if f == '--a2a-unlisted' or f in AGENT_FLAGS:
             i += 1
-        elif f in ('--a2a-wait', '--bin') and (f != '--bin' or argv[1] == 'agy'):     # as own_opts: a value follows
+        elif f in ('--a2a-wait', '--eca-kernel', '--bin') and (f != '--bin' or argv[1] == 'agy'):     # as own_opts: a value follows
             out, i = out + argv[i:i + 2], i + 2
-        elif f in ('--fresh', '--a2a', '--no-a2a') or f.startswith('--a2a-wait='):
+        elif f in ('--fresh', '--a2a', '--no-a2a') or f.startswith(('--a2a-wait=', '--eca-kernel=')):
             out, i = out + [f], i + 1
         else:
             break
@@ -33,10 +33,10 @@ def agent_free(argv):
 def own_opts(flags, cli=None):
     """eca-llm's own flags, before the CLI's: --no-a2a / --a2a (the last counts; eca-a2a is on where the CLI has an inbox,
     A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (T of "Delivered" in aos-spec/agent/eca/eca-a2a), --fresh (a new
-    conversation each round without a screen), --bin P (agy's program); and the agent's own, put in by it at each call
+    conversation each round without a screen), --eca-kernel K (the eca kernel's root, an absolute path: opts "kernel"), --bin P (agy's program); and the agent's own, put in by it at each call
     (agentclaude.llm_run_argv): --a2a-unlisted, --claude-carried (opts "claude": it carries the claude extension),
     --cli-compact (opts "compact": this call is the CLI's /compact). -> (opts, the CLI's flags); bad value: ValueError."""
-    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': '', 'claude': False,
+    opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': '', 'kernel': '', 'claude': False,
                              'compact': False}, 0, False, False
     while i < len(flags):
         f = flags[i]
@@ -48,6 +48,12 @@ def own_opts(flags, cli=None):
             opts['fresh'], i = True, i + 1
         elif f == '--bin' and i + 1 < len(flags) and cli in (None, 'agy'):     # the CLI's program, not on PATH
             opts['bin'], i = flags[i + 1], i + 2
+        elif f == '--eca-kernel' or f.startswith('--eca-kernel='):
+            v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
+            if not v.startswith('/'):
+                raise ValueError(f'--eca-kernel wants the eca kernel\'s root, an absolute path, not "{v}"')
+            opts['kernel'] = v
+            i += 1 if '=' in f else 2
         elif f in ('--a2a', '--no-a2a'):
             no = f == '--no-a2a'
             i += 1

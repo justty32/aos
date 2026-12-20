@@ -13,10 +13,10 @@ K has the list in the instance like any object (see "The list in the instance" i
 - What K's level carries is `eca-kernel`: registered in `K/meta.json` once `K/eca-kernel/.sock` is open. On the first start `"ext"` and `"ext-original"` are both `["eca-kernel"]`.
 - `K ext ls` prints `eca-kernel`, and `ext add eca-kernel` says it is carried already: exit code 0. `ext add` cannot take on anything else, and `ext rm eca-kernel` cannot take it off: exit code 1, nothing done.
 
-## AOS_ECA_KERNEL
+## Which eca kernel is asked
 
-- Set, but K cannot be reached there (no K at that path, K stopped, a path that is not K): see "When the eca kernel cannot be reached" in main.
-- For a whole tree, put it in the env of the shell that starts the root kernel: every proc started from then on carries it, level by level (see "exec --env" in aos-spec/proc/kernel).
+- Named, but K cannot be reached there (no K at that path, K stopped, a path that is not K): see "When the eca kernel cannot be reached" in main.
+- Changing it is `X agent llm set …` like any llm line.
 
 ## eca-kernel status
 

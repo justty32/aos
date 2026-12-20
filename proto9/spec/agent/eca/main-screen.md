@@ -38,7 +38,7 @@ If the screen is closed and a model call is running outside it, open refuses: re
 
 ### The screen's slot
 
-With `AOS_ECA_KERNEL` in X's env, the screen's CLI holds a slot of the eca kernel (see aos-spec/agent/eca/kernel). open takes it after its other refusals and before it opens anything. Without the variable, nothing is asked.
+When X's llm line names an eca kernel, the screen's CLI holds a slot of the eca kernel (see aos-spec/agent/eca/kernel). open takes it after its other refusals and before it opens anything. `open` reads it from that line. A line that names none asks nothing.
 
 - No slot given (none free, or the eca kernel refuses or is stopping): open refuses with a non-zero exit code and one English sentence on stdout with the eca kernel's reason (which limit) and who holds the slots. Do not open anything.
 - With `--wait [seconds]`, open waits in the eca kernel's line instead. One deadline covers this wait and the wait for a model call outside the screen; no slot by then, open refuses as above.
@@ -64,5 +64,5 @@ The screen is gone when "the screen is open" no longer holds, whether close clos
 `X eca peek <command>`: return that command's result immediately, without queueing or adding it to the conversation. A missing leading `/` is added: `peek status` is `peek /status`.
 
 - Available commands: status and usage. The first line of status matches the first line of `X agent status`; the rest is up to the implementation. usage matches `X agent tokens`.
-- With `AOS_ECA_KERNEL` in X's env, status has one more line, `slot: none`, `slot: waiting <seconds> s (<cli>, <how>)`, or `slot: held <number> <seconds> s (<cli>, <how>)`: whether a CLI of X waits for a slot of the eca kernel or holds one, for how long, its kind, and `turn` or `screen`.
+- When X's llm line names an eca kernel, status has one more line, `slot: none`, `slot: waiting <seconds> s (<cli>, <how>)`, or `slot: held <number> <seconds> s (<cli>, <how>)`: whether a CLI of X waits for a slot of the eca kernel or holds one, for how long, its kind, and `turn` or `screen`.
 - Other commands cannot be peeked (context needs the live screen; compact and clear change the conversation). Return a non-zero exit code, with stdout asking the caller to use `X agent say /xxx` instead and listing the commands available through peek. Do not turn the command into a queued message.

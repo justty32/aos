@@ -8,7 +8,7 @@ Nothing here is required by the spec: another eca may keep its screen another wa
 
 ## CLI adapter
 
-- With `AOS_ECA_KERNEL` in its env, eca-llm starts each CLI as `aos-eca-run <cli> -- <argv>`, agy's `agy acp` too (see "eca-run" in aos-spec/agent/eca/kernel/impl). Without it the argv is as it was, and no process more is started.
+- The standard adapter takes the eca kernel as its own flag `--eca-kernel <K>` (K's root, an absolute path), set in the llm line: `aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel <K> --model sonnet`. With it, eca-llm starts each CLI as `aos-eca-run --eca-kernel <K> <cli> -- <argv>`, agy's `agy acp` too (see "eca-run" in aos-spec/agent/eca/kernel/impl). Without the flag the argv is as it was, and no process more is started.
 - eca-run refused, and the CLI never started, when it exits 75 or 125 and its stderr is one non-empty line starting `eca-run: `. A CLI that exits 75 or 125 itself is never taken for it. eca-llm then exits 1 with `error: eca-llm: no eca slot: <that line without "eca-run: ">`, and tries nothing again.
 - A turn that takes messages in midway, or gives several results, is one process and holds one slot.
 
@@ -28,7 +28,7 @@ Nothing here is required by the spec: another eca may keep its screen another wa
 ## The screen's slot
 
 - open asks the eca kernel `take <cli> --how screen` itself, with `--from X` on the same terms as eca-run, and `--nowait` unless `--wait` is given; an unreachable eca kernel is not tried again. A refusal quotes the eca kernel's own line and names at most three holders, from `eca-kernel queue`.
-- The pane's command is then `aos-eca-run --adopt <number> <key> --how screen <cli> -- <the CLI>`, and `AOS_ECA_KERNEL` is handed to the pane. The agent keeps its own `take` open until the eca kernel ends it with 0 (adopted), at most 10 seconds; else it closes it, so the slot comes back, closes the screen, and returns 1.
+- The pane's command is then `aos-eca-run --eca-kernel <K> --adopt <number> <key> --how screen <cli> -- <the CLI>`, with K read from X's llm line (nothing is handed in the env). The agent keeps its own `take` open until the eca kernel ends it with 0 (adopted), at most 10 seconds; else it closes it, so the slot comes back, closes the screen, and returns 1.
 - A slot taken and not handed over (a refusal after the take, tmux not starting) is returned at once.
 
 ## close
@@ -44,7 +44,7 @@ Stopping also kills the server, then waits for the CLI: 1.5 seconds, then SIGTER
 The screen is also gone when something else closed its tmux server. While a round stopped by the screen waits, the agent looks once a second whether the screen is still there; with no such round it does not look.
 ## peek
 
-`peek status` prints, after the first line, `cli: <the CLI and its flags>`, `session: <the conversation id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `a2a: off (<why>)`, and last, with `AOS_ECA_KERNEL` in the agent's env, `slot: …`.
+`peek status` prints, after the first line, `cli: <the CLI and its flags>`, `session: <the conversation id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `a2a: off (<why>)`, and last, when the agent's llm line names an eca kernel, `slot: …`.
 
 The `slot:` line reads `X/eca/slot` (see "X/eca/slot" in aos-spec/agent/eca/kernel/impl); a file whose eca-run is gone counts as `none`. open's own wait for the screen's slot is not in it.
 

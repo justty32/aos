@@ -12,7 +12,7 @@ eca-llm 那邊（照它走的路）：
 - `ecallmstream.py`：stream-json 那一次：stdin 開著，邊跑邊看 `X/eca/interject/` 有沒有新的話、寫進 CLI，收進去了就標記；寫進去的都答了才說 `closed`、再看一次、關 stdin。
 - `ecainterject.py`：`X/eca/interject/` 這個夾的讀寫，兩邊共用。
 - `ecallmrun.py`：畫面外起 CLI 的唯一一處（`spawn`；agy 例外，在 `ecaagy.py`）、跑到結束、取輸出的尾巴。
-- `ecallmslot.py`：eca kernel 這邊：環境有 `AOS_ECA_KERNEL` 時 CLI 前面套 `aos-eca-run <cli> --`（`wrap`，`ecallmrun.spawn` 與 `ecaagy.py` 用），它自己拒絕（75、125 加一行 `eca-run: `）時說 `no eca slot: …`（`refused`）。
+- `ecallmslot.py`：eca kernel 這邊：eca 的 llm 行寫了 K（`eca-llm <cli> --eca-kernel <K> …`，`eca-llm` 存進模組值 `kernel`）時 CLI 前面套 `aos-eca-run --eca-kernel <K> <cli> --`（`wrap`，`ecallmrun.spawn` 與 `ecaagy.py` 用），它自己拒絕（75、125 加一行 `eca-run: `）時說 `no eca slot: …`（`refused`）。
 - `ecallmusage.py`：記用量的那段（`X/eca/usage.jsonl`、Claude Code 回的 usage 換成我們的欄位）。
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
 - `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、`X/eca`、給 CLI 的環境；`ecaopts`、`ecascreen` 的名字也從這裡轉出（`ecalib.split_llm` 等照舊）。
@@ -28,7 +28,7 @@ agent 那邊（`agent.Agent` 的 mixin，`agenteca.PLUG` 列出）：
 - `agentecaopen.py`：`eca open` 起什麼：照哪一行 llm 開、對話與它的記號、在畫面的 tmux 裡起 CLI。
 - `agentecacall.py`：畫面與畫面外的模型呼叫不同時跑：`llm_begin`／`llm_end` 記下呼叫在跑，`eca open` 只在沒有呼叫時開（`screen_claim`）。
 - `agentecapeek.py`：`eca watch` 與 `eca peek status|usage`。
-- `agentecaslot.py`：畫面的名額（只在 agent 的環境有 `AOS_ECA_KERNEL` 時）：`eca open` 開 tmux 前自己向 K `take … --how screen`、窗格的指令前面套 `aos-eca-run --adopt`、等 K 以 0 結束這條請求（交棒）、沒等到就還名額關畫面；`peek status` 的 `slot:` 那行（讀 `X/eca/slot`）。對 K 的連線用 `kernel/ecakconn.Conn`。
+- `agentecaslot.py`：畫面的名額（只在 eca 的 llm 行寫了 `--eca-kernel <K>` 時，K 取自 `open_line` 的 `a2a_of`）：`eca open` 開 tmux 前自己向 K `take … --how screen`、窗格的指令前面套 `aos-eca-run --eca-kernel <K> --adopt`、等 K 以 0 結束這條請求（交棒）、沒等到就還名額關畫面；`peek status` 的 `slot:` 那行（讀 `X/eca/slot`）。對 K 的連線用 `kernel/ecakconn.Conn`。
 - `agentinterject.py`：中途插話的 agent 那邊：一輪畫面外問模型時（`llm_begin('round')`）起一條執行緒，把這時說的、可以接的話交到 `X/eca/interject/`，看到 CLI 收進去的標記才把它從收件匣搬進這一輪；問完（`llm_end`）最後看一次再清掉這夾。
 - `agentscreen.py`：畫面開了以後：關（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid）、agent 停時關、畫面不在時把被它停下的那輪重跑；一輪每次問完模型後（`screen_after`）：被取消或逾時時給畫面裡它那一輪送一個 Escape，人按 Escape 停下了它那一輪時像 `ctl cancel` 一樣丟掉這一輪（`eca-a2a/ecaa2aesc.py`）。
 - `agentclaude.py`：agent 那邊（`agentext.ExtMixin` 的 mixin）：llm 照現在跑的樣子（`llm_seen`，`eca_cli`／`eca_a2a`／claude 的預設都看它）、帶不帶 claude 的唯一判斷 `claude_on`、叫 llm 的 argv（`llm_run_argv`：先拿掉行裡手寫的我們的旗標，再由 agent 自己加；整段在 agent 的鎖裡讀同一行）。

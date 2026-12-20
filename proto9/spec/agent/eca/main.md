@@ -12,7 +12,7 @@ eca's llm (the one `X agent llm` prints) is a CLI adapter: it is called per "std
 
 - The CLI calls tools itself, so the reply carries no calls; text is the CLI's final answer for this call.
 - To use a tool from stdin's tools, the CLI calls it through aos-mcp, which calls it through `X agent tools call`.
-- With `AOS_ECA_KERNEL` in its env, the adapter takes a slot of the eca kernel before each CLI it starts and holds it until that CLI ends: a round's turn, the compact call, a CLI started again within one call (see aos-spec/agent/eca/kernel). When no slot is given (refused, dropped, the eca kernel stopping or unreachable), no CLI starts: a failed llm call, with a non-zero exit code (not 3) and stdout saying `no eca slot:` and why. Without the variable, nothing is asked.
+- When the eca's llm line names an eca kernel, the adapter takes a slot of the eca kernel before each CLI it starts and holds it until that CLI ends: a round's turn, the compact call, a CLI started again within one call (see aos-spec/agent/eca/kernel). When no slot is given (refused, dropped, the eca kernel stopping or unreachable), no CLI starts: a failed llm call, with a non-zero exit code (not 3) and stdout saying `no eca slot:` and why. A line that names none asks nothing.
 
 ### Images to the CLI adapter
 

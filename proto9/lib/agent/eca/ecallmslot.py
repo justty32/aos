@@ -1,27 +1,28 @@
 # ecallmslot.py: eca-llm's side of the eca kernel -- aos-eca-run put in front of the CLI it starts, and that program's refusal told apart from the CLI's own exit.
 # "eca-run" in aos-spec/agent/eca/kernel/impl/run: with
-# AOS_ECA_KERNEL in the env, a CLI of a turn without the screen starts as `aos-eca-run <cli> -- <argv>`, which holds
+# an eca kernel in the llm line (eca-llm --eca-kernel K, put in `kernel` by eca-llm), a CLI of a turn without the screen starts as `aos-eca-run <cli> -- <argv>`, which holds
 # a slot of that kernel while the CLI runs (waiting in its line first, inside the llm time limit as it is: a cancel
 # or the limit ends the whole tree, and the slot comes back with eca-run's connection); without it the argv is as it
 # was and no process more is started. eca-run's own refusal before the CLI starts (75: the kernel said not now; 125:
 # unreachable for 30 s, blocked, dropped) is its exit code with one stderr line "eca-run: ..." and nothing else: a
 # CLI that ran and exited 75 or 125 by itself is never taken for it.
 import aospath
-from ecakbase import ENV, RUN_FAILED, RUN_NOT_NOW
+from ecakbase import RUN_FAILED, RUN_NOT_NOW
 
 RUN = aospath.prog('eca-run')      # lib/agent/eca/kernel/eca-run (bin/aos-eca-run)
 MARK = 'eca-run: '                 # how each line eca-run says itself begins
+kernel = ''                        # K, the eca kernel's root from eca-llm's own --eca-kernel; set once by eca-llm (one process per call)
 
 
-def wrap(cli, cmd, env):
-    """cmd, the CLI's argv, as it is started with env: behind aos-eca-run when env names an eca kernel."""
-    return [RUN, cli, '--'] + list(cmd) if env.get(ENV) else list(cmd)
+def wrap(cli, cmd):
+    """cmd, the CLI's argv, as it is started: behind aos-eca-run --eca-kernel K when the llm line names an eca kernel."""
+    return [RUN, '--eca-kernel', kernel, cli, '--'] + list(cmd) if kernel else list(cmd)
 
 
-def refused(rc, err, env):
-    """A run of wrap(.., env) that ended with rc and stderr err -> 'no eca slot: <eca-run's reason>' when eca-run itself
+def refused(rc, err):
+    """A run of wrap(..) that ended with rc and stderr err -> 'no eca slot: <eca-run's reason>' when eca-run itself
     refused (the CLI never started), else None."""
     lines = [x for x in (err or '').splitlines() if x.strip()]
-    if env.get(ENV) and rc in (RUN_NOT_NOW, RUN_FAILED) and len(lines) == 1 and lines[0].startswith(MARK):
+    if kernel and rc in (RUN_NOT_NOW, RUN_FAILED) and len(lines) == 1 and lines[0].startswith(MARK):
         return 'no eca slot: ' + lines[0][len(MARK):].strip()
     return None

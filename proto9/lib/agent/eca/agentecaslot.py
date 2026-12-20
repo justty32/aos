@@ -1,8 +1,9 @@
 # agentecaslot.py: an eca's slot at the eca kernel as the agent holds and sees it: eca open takes the screen's slot and hands it to the pane's aos-eca-run; peek's slot line.
-# "eca-run" and "X/eca/slot" in aos-spec/agent/eca/kernel/impl/run, "adopt" in aos-spec/agent/eca/kernel. Only when the agent's env has AOS_ECA_KERNEL (K):
+# "eca-run" and "X/eca/slot" in aos-spec/agent/eca/kernel/impl/run, "adopt" in aos-spec/agent/eca/kernel.
+# Only when the eca's llm line names an eca kernel K (eca-llm --eca-kernel K; none: not counted):
 # eca open, after its own refusals and before tmux starts, asks K "take <cli> --how screen --from X" itself (--nowait, or with --wait waiting in K's line until the one
 # deadline of that --wait); K unreachable is refused at once (no 30 s of retrying here). Given: the pane runs
-# `aos-eca-run --adopt <number> <key> --how screen <cli> -- <the CLI>` and the agent keeps its connection until K ends
+# `aos-eca-run --eca-kernel K --adopt <number> <key> --how screen <cli> -- <the CLI>` and the agent keeps its connection until K ends
 # it with 0 (adopted); not adopted within ADOPT_WAIT s, the connection is closed (the slot returned) and the screen
 # closed. From then the slot is the pane's eca-run's: whatever ends the CLI (eca close, the agent stopping, the CLI
 # quit, the tmux server ended) ends eca-run and returns it; nothing here tells K. A mixin of agent.Agent.
@@ -13,7 +14,7 @@ import time
 
 import aosreq
 from aoskill import proc_alive
-from ecakbase import DOMAIN, ENV, from_ok
+from ecakbase import DOMAIN, from_ok
 from ecakconn import Conn, Unreachable
 from ecallmslot import RUN
 
@@ -55,10 +56,10 @@ def holders(K, head):
     return (f'; {lines[0]}' if head else '') + ('; held by ' + ', '.join(hs[:HOLDERS]) + more if hs else '')
 
 
-def slot_line(root):
-    """peek status's line, only when this agent's env names an eca kernel: X/eca/slot as eca-run keeps it
+def slot_line(root, K):
+    """peek status's line, only when the llm line names an eca kernel K: X/eca/slot as eca-run keeps it
     (ecakslotfile); a file whose eca-run is gone counts as none."""
-    if not os.environ.get(ENV):
+    if not K:
         return ''
     try:
         with open(os.path.join(root, 'eca', 'slot')) as fh:
@@ -74,11 +75,10 @@ def slot_line(root):
 class SlotMixin:
     """The screen's slot while eca open opens it (self.screen_slot: (connection, number, key, K) or None)."""
 
-    def slot_take(self, cli, wait, end):
+    def slot_take(self, cli, wait, end, K):
         """Before tmux starts. wait None: refused at once when no slot is free; else waited for until end (time.time()).
-        -> None (given, or no eca kernel), or why not (English, one sentence)."""
+        -> None (given, or K '': no eca kernel), or why not (English, one sentence)."""
         self.screen_slot = None
-        K = os.environ.get(ENV, '')
         if not K:
             return None
         c = Timed(K, end, lambda: self.stopping)
@@ -102,12 +102,7 @@ class SlotMixin:
     def slot_argv(self, kind, argv):
         """The pane's command: the CLI's argv behind aos-eca-run --adopt when the screen holds a slot."""
         s = getattr(self, 'screen_slot', None)
-        return [RUN, '--adopt', str(s[1]), s[2], '--how', 'screen', kind, '--'] + argv if s else argv
-
-    def slot_env(self):
-        """The names handed to the pane for its aos-eca-run: AOS_ECA_KERNEL, only when the screen holds a slot."""
-        s = getattr(self, 'screen_slot', None)
-        return {ENV: s[3]} if s else {}
+        return [RUN, '--eca-kernel', s[3], '--adopt', str(s[1]), s[2], '--how', 'screen', kind, '--'] + argv if s else argv
 
     def slot_handed(self):
         """tmux has started the pane: wait (ADOPT_WAIT s at most) for K to end this connection with 0, the pane's

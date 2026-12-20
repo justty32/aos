@@ -4,17 +4,17 @@ This file is the "eca-run" branch of the standard eca kernel's implementation fi
 
 ← [implementation](readme.md)
 
-Nothing here is required by the spec: another starter may ask the eca kernel in its own way. `take`, `adopt`, the scope line, `AOS_ECA_KERNEL`, "When the eca kernel starts again", "When the eca kernel cannot be reached": see the spec's main. `aos-eca.slice`, "Measuring": see [main.md](main.md) in this folder. Below, K is the endpoint in `AOS_ECA_KERNEL`, and X the agent's endpoint in `AOS_AGENT_SELF`.
+Nothing here is required by the spec: another starter may ask the eca kernel in its own way. `take`, `adopt`, the scope line, "Which eca kernel is asked", "When the eca kernel starts again", "When the eca kernel cannot be reached": see the spec's main. `aos-eca.slice`, "Measuring": see [main.md](main.md) in this folder. Below, K is the endpoint given with `--eca-kernel`, and X the agent's endpoint in `AOS_AGENT_SELF`.
 
 ## eca-run
 
 ```
-aos-eca-run [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
+aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
 ```
 
 Run the command `<argv...>` as a CLI of kind `<cli>`, holding a slot of K while it runs. Its flags come before `<cli>`.
 
-- Without `AOS_ECA_KERNEL`, or with it empty, eca-run becomes the command itself, in the same process: nothing is asked or counted.
+- Without `--eca-kernel`, eca-run becomes the command itself, in the same process: nothing is asked or counted.
 - Else it first looks the command up on PATH; for one not found or not runnable it asks K nothing (127, 126).
 - It asks `take <cli> --how <how>`, with `--from X` when X is set, has no blanks, and is at most 256 characters (K refuses a longer name), and `--nowait` when given. With `--adopt` it asks `adopt <number> <key>` instead.
 - Once the slot is given, it starts the CLI as its child, sends K the scope line, and waits for the CLI to end. stdin, stdout, stderr, and the terminal are the CLI's as they are: eca-run never reads or writes them.

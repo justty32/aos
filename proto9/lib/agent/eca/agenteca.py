@@ -6,7 +6,7 @@
 # mixins of agent.Agent, by job: the words and eca open (here), what open starts (agentecaopen.py), no screen while a
 # model call runs without it (agentecacall.py), watch and peek (agentecapeek.py), sentences joining a running turn off
 # screen (agentinterject.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
-# (agentscreen.py); the screen's slot at the eca kernel, when AOS_ECA_KERNEL names one (agentecaslot.py).
+# (agentscreen.py); the screen's slot at the eca kernel, when the eca's llm line names an eca kernel (--eca-kernel, agentecaslot.py).
 import time
 
 import aoslib as L
@@ -116,7 +116,7 @@ class EcaMixin:
             line, refused = self.open_line()      # read again: agent llm set may have changed it while this waited
             if refused:
                 return reply(out, *refused)
-            refused = self.slot_take(line[0], wait, end)      # no eca kernel: None at once
+            refused = self.slot_take(line[0], wait, end, (line[2] or {}).get('kernel', ''))      # no K in the line: None at once
             if refused:
                 return reply(out, 1, refused)
             return self.screen_make(*line, name, attach, out)

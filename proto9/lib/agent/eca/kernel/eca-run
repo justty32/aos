@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # eca-run: aos-eca-run, put in front of every start of a coding CLI -- it holds a slot of the eca kernel while the CLI runs.
-# usage: aos-eca-run [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
-# "eca-run" in aos-spec/agent/eca/kernel/impl/run. No AOS_ECA_KERNEL: the command is exec'ed (the same process, nothing
-# asked or counted). Else: take (or adopt) at K = $AOS_ECA_KERNEL, --from $AOS_AGENT_SELF; once given, the CLI runs as
+# usage: aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
+# "eca-run" in aos-spec/agent/eca/kernel/impl/run. No --eca-kernel: the command is exec'ed (the same process, nothing
+# asked or counted). Else: take (or adopt) at K = --eca-kernel (the eca kernel's root, absolute; eca-llm and the screen
+# take it from the eca's llm line), --from $AOS_AGENT_SELF; once given, the CLI runs as
 # its child (in a scope of its own when it can be: ecakspawn) with stdin, stdout, stderr and the terminal untouched;
 # its exit code is passed on (128+N for a signal N). Own words on stderr, "eca-run: ..."; own exit codes: 75 K said
 # not now, 125 K unreachable for 30 s, blocked or dropped (K's 5), a bad call, or another failure of its own; 126, 127
@@ -15,12 +16,12 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
-from ecakbase import CANNOT_RUN, CLI_RE, ENV, HOWS, NOT_FOUND, RUN_FAILED, from_ok  # noqa: E402
+from ecakbase import CANNOT_RUN, CLI_RE, HOWS, NOT_FOUND, RUN_FAILED, from_ok  # noqa: E402
 from ecakhold import Hold  # noqa: E402
 from ecakslotfile import SlotFile  # noqa: E402
 import ecakspawn as S  # noqa: E402
 
-USAGE = 'usage: aos-eca-run [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>'
+USAGE = 'usage: aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>'
 ENDS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT}
 FROM_TTY = 0x80        # si_code SI_KERNEL: a signal the terminal sent to its whole foreground group, the CLI too
 
@@ -30,11 +31,13 @@ def say(msg):
 
 
 def args(argv):
-    """-> (nowait, how, adopt or None, cli, the command's argv); ValueError (English) for a bad call."""
-    nowait, how, adopt, i = False, 'turn', None, 0
+    """-> (K or '', nowait, how, adopt or None, cli, the command's argv); ValueError (English) for a bad call."""
+    K, nowait, how, adopt, i = '', False, 'turn', None, 0
     while i < len(argv) and argv[i].startswith('--') and argv[i] != '--':
         a = argv[i]
-        if a == '--nowait':
+        if a == '--eca-kernel' and i + 1 < len(argv) and argv[i + 1].startswith('/'):
+            K, i = argv[i + 1], i + 2
+        elif a == '--nowait':
             nowait, i = True, i + 1
         elif a == '--how' and i + 1 < len(argv) and argv[i + 1] in HOWS:
             how, i = argv[i + 1], i + 2
@@ -45,11 +48,11 @@ def args(argv):
     rest = argv[i:]
     if len(rest) < 3 or rest[1] != '--' or not CLI_RE.match(rest[0]):
         raise ValueError('give <cli> (one lowercase word: claude, codex, pi, agy), then --, then the command')
-    return nowait, how, adopt, rest[0], rest[2:]
+    return K, nowait, how, adopt, rest[0], rest[2:]
 
 
 def plain(cmd):
-    """No eca kernel: become the command (same pid), as if eca-run were not there."""
+    """No --eca-kernel: become the command (same pid), as if eca-run were not there."""
     for s in S.DEFAULT:
         signal.signal(s, signal.SIG_DFL)
     try:
@@ -80,11 +83,10 @@ def wait_child(pid):
 
 def main(argv):
     try:
-        nowait, how, adopt, cli, cmd = args(argv)
+        K, nowait, how, adopt, cli, cmd = args(argv)
     except ValueError as e:
         say(f'{e} (nothing started); {USAGE}')
         return RUN_FAILED
-    K = os.environ.get(ENV, '')
     if not K:
         return plain(cmd)
     path, bad = S.resolve(cmd[0])

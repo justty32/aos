@@ -58,7 +58,7 @@ Spec: `iface/agent/eca/claude/main.md#/Where claude's things are`
 
 ## slot
 
-With `AOS_ECA_KERNEL`, each CLI first takes an eca kernel slot; a round may wait and `eca open` be refused. See `doc/handbook/eca-kernel.md`.
+With `--eca-kernel K` in the llm line, each CLI first takes a K slot; a round may wait and `eca open` be refused. See `doc/handbook/eca-kernel.md`.
 Spec: `iface/agent/eca/main.md#/CLI adapter`
 
 # req

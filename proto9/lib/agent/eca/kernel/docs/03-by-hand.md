@@ -17,8 +17,8 @@ echo '[{"cost": "running", "who": "all", "per": "now", "max": 1, "then": "wait"}
 拿名額、看佇列：
 
 ```sh
-AOS_ECA_KERNEL=$K aos-eca-run claude -- sleep 20 &          # 拿到、起 sleep
-AOS_ECA_KERNEL=$K aos-eca-run --nowait claude -- true; echo $?   # 滿了：75
+aos-eca-run --eca-kernel $K claude -- sleep 20 &           # 拿到、起 sleep
+aos-eca-run --eca-kernel $K --nowait claude -- true; echo $?   # 滿了：75
 aos req $K eca-kernel queue                                  # running 1/1 waiting 0; mem …; cpu …
 aos req $K eca-kernel take claude                            # 排隊；輪到時印 slot <號碼> <key>，Ctrl-C 就還
 aos req $K eca-kernel limit set 1 2                          # 等的人馬上拿到

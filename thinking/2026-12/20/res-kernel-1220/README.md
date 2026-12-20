@@ -1,8 +1,19 @@
-這夾是正式規劃線 res-kernel-1220 的收料：proc 怎麼找到替它管某種資源的 kernel（kernel 一族），只收事實、講清楚題目，不提設計，交給 fable；12-20 他把整套計劃擱置，他晚點自己收拾。
+這夾是正式規劃線 res-kernel-1220 的收料：proc 怎麼找到替它管某種資源的 kernel（kernel 一族）；12-20 他丟掉整套計劃、自己給了 eca kernel 的設計（下面「他的設計」），收料、fable、審只留作紀錄。
 
 # res-kernel-1220：proc 怎麼找到管它資源的 kernel
 
-← [12-20](../README.md)｜簡報 [brief](brief.md)｜規劃 [fable](fable.md)｜審 [review](review.md)｜前情 [eca-kernel-1219](../../19/eca-kernel-1219/plan.md)、[layers-1219](../../19/layers-1219/README.md)｜進度條目 `eca-kernel`（`wf/progress/paused.json`）
+← [12-20](../README.md)｜簡報 [brief](brief.md)｜規劃 [fable](fable.md)（已作廢）｜審 [review](review.md)（已作廢）｜前情 [eca-kernel-1219](../../19/eca-kernel-1219/plan.md)、[layers-1219](../../19/layers-1219/README.md)｜施工 [eca-slot-1220](../eca-slot-1220/README.md)｜進度條目 `eca-kernel`
+
+## 他的設計（12-20，取代下面整套計劃）
+
+原話：
+
+- 「eca kernel這塊就很簡單，一個eca agent，他的llm那塊，就是跑eca-llm，呼叫方式跟普通的llm執行一樣，普通的llm執行，是往llm kernel那邊扔一個請求，而eca-llm則是往eca-kernel扔。」
+- 「eca-kernel 收到請求後想幹嘛就幹嘛，想怎麽做就怎麼做，一開始可以先做發名額。不用考慮那麼多，名額夠的話就返回退出碼0或OK，至於對方要不要遵守，是對方的事。」
+
+意思：agent 的 llm 那行（`agent/save.json` 的 `llm`，用 `agent llm set` 設）就是它的設定。普通 agent 那行寫著 llm kernel 的路徑（`aos req <llm-proxy> llm call …`）；eca agent 那行跑 eca-llm，eca kernel 的路徑也寫在那行裡，eca-llm 往那裡要名額。不讀環境變數、不沿樹往上找；那行沒寫 eca kernel 的 eca 就不算。eca kernel 有名額就回 0，沒有就非 0，對方守不守是對方的事。`AOS_ECA_KERNEL` 整個拿掉。施工見 [eca-slot-1220](../eca-slot-1220/README.md)。
+
+下面「擱置」那段之後的收料、fable 規劃、審查與留他的四題都已作廢，只留作紀錄。
 
 ## 他的裁決（12-20 約 13:45）：擱置
 

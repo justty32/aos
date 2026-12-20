@@ -1,8 +1,11 @@
-This is fable's plan for the resource-kernel family: what the spec fixes about "which kernel manages my X", a recommended way to find it without env vars, the six questions settled or put to him, edge cases, and sized steps starting with what unblocks eca-kernel step 8.
+This is (superseded 12-20, history only) fable's plan for the resource-kernel family: what the spec fixes about "which kernel manages my X", a recommended way to find it without env vars, the six questions settled or put to him, edge cases, and sized steps starting with what unblocks eca-kernel step 8.
 
 # res-kernel-1220 / fable
 
 ← [README](README.md) | [brief](brief.md)
+
+> Superseded 12-20: he threw this plan out and gave his own design (eca-llm asks the eca kernel named in the eca agent's llm line; see [README](README.md) "他的設計"). Kept as history only.
+
 
 Cited lines checked at HEAD e23a0d5ed; the live tree was only listed; nothing was run. Paths are under `proto9/`.
 

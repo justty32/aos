@@ -64,7 +64,7 @@ def turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream=False):
         (rc, res, out, err), new = first_run(go, cmd, root, req, sid, text, plain, cl, comp)
     except OSError as e:
         return 1, f'cannot run claude: {e}'
-    why = SL.refused(rc, err, env)      # no slot at the eca kernel: the CLI never started (a failed llm call, no retry)
+    why = SL.refused(rc, err)      # no slot at the eca kernel: the CLI never started (a failed llm call, no retry)
     if why:
         return 1, why
     ds = [d for _, d in res]

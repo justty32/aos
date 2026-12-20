@@ -8,7 +8,6 @@ from aosargs import UsageError
 from aostime import utc_iso
 
 DOMAIN = 'eca-kernel'          # the domain word: K/eca-kernel/, "K eca-kernel ..."
-ENV = 'AOS_ECA_KERNEL'         # K's root, for eca-run
 OK, NOT_NOW, BAD, BLOCKED = 0, 1, 2, 5      # K's words: done; not now; a bad call; blocked by a limit or dropped
 RUN_NOT_NOW, RUN_FAILED = 75, 125           # eca-run's own: K said not now; K unreachable, blocked, dropped, or itself
 CANNOT_RUN, NOT_FOUND = 126, 127            # eca-run: the command cannot be run / is not there (as a shell says)

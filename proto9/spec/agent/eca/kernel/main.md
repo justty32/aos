@@ -24,13 +24,14 @@ Call K with words starting with `eca-kernel`: `K eca-kernel <word>`. The words a
 
 Keep its files under `K/eca-kernel/`. `K/eca-kernel` accepts the same words without the leading `eca-kernel` (see "Two spellings of one call" in aos-spec/base/ext).
 
-### AOS_ECA_KERNEL
+### Which eca kernel is asked
 
-`AOS_ECA_KERNEL` is K's endpoint, an absolute path, in the env of whatever starts a CLI. Put it in the env of the kernel above (with `exec --env`, or in the env that kernel started with): everything that kernel starts carries it.
+The eca kernel to ask is named in the eca's llm line, as a normal agent's llm line names its llm kernel. It is K's endpoint, an absolute path. Nothing is read from the env or from the procs above.
 
-- Whatever starts a CLI with `AOS_ECA_KERNEL` in its env asks K for a slot first and holds it while the CLI runs. For an eca, that is every CLI its CLI adapter starts and the one in its screen.
-- With the variable absent or empty, a CLI starts as it would without K: nothing is asked or counted.
+- Whatever starts a CLI for an eca whose llm line names K asks K for a slot first and holds it while the CLI runs. For an eca, that is every CLI its CLI adapter starts and the one in its screen.
+- A line that names none: the CLI starts as it would without K, nothing is asked or counted.
 - K counts only those who ask. A CLI started any other way, such as a person's own Claude Code, is not counted.
+- K only answers. Whether a caller obeys a refusal is the caller's business; K never kills.
 
 ### eca-kernel status
 

@@ -1,4 +1,4 @@
-Eca kernel: one per computer, it gives each coding CLI of an eca a slot before the CLI starts, and measures their cpu and memory. K is its root, `$AOS_ECA_KERNEL`; X is an eca's root.
+Eca kernel: one per computer, it gives each coding CLI of an eca a slot before the CLI starts, and measures their cpu and memory. K is its root, the path in the eca's llm line; X is an eca's root.
 
 # what
 
@@ -9,10 +9,11 @@ Spec: `iface/agent/eca/kernel/main.md#/What the eca kernel is`
 Spec: `iface/agent/eca/kernel/main.md#/How long a slot is held`
 Spec: `iface/agent/eca/kernel/main.md#/When no slot is free`
 
-## AOS_ECA_KERNEL
+## which K
 
-The env name that says which K to ask. Only an eca that has it in its env asks; without it nothing is asked or counted.
-Spec: `iface/agent/eca/kernel/main.md#/AOS_ECA_KERNEL`
+The eca's llm line names the K to ask, as a normal agent's llm line names its llm kernel. Only an eca whose line names one asks; else nothing is asked or counted.
+  `aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel K --model sonnet`
+Spec: `iface/agent/eca/kernel/main.md#/Which eca kernel is asked`
 
 ## left alone
 
@@ -24,7 +25,7 @@ Spec: `iface/agent/eca/kernel/main.md#/What the eca kernel leaves alone`
 ## eca-kernel queue
 
 - See who holds the slots and who waits, with their memory and cpu:
-  `aos req "$AOS_ECA_KERNEL" eca-kernel queue`
+  `aos req K eca-kernel queue`
 
 Mind: an `orphan` line is a CLI still running after its starter went; it holds its slot until it ends. `iface/agent/eca/kernel/main.md#/orphan`
 Spec: `iface/agent/eca/kernel/queue.md#/eca-kernel queue lines`
@@ -32,14 +33,14 @@ Spec: `iface/agent/eca/kernel/queue.md#/eca-kernel queue lines`
 ## eca-kernel status
 
 - See whether K is idle, busy or stopping:
-  `aos req "$AOS_ECA_KERNEL" eca-kernel status`
+  `aos req K eca-kernel status`
 
 Spec: `iface/agent/eca/kernel/main.md#/eca-kernel status`
 
 ## drop, move_to
 
 - Take waiting caller 17 out of the line (its call fails with your reason), or move it first:
-  `aos req "$AOS_ECA_KERNEL" eca-kernel drop 17 the screens come first --from "$AOS_AGENT_SELF"`, `aos req "$AOS_ECA_KERNEL" eca-kernel move_to 17`
+  `aos req K eca-kernel drop 17 the screens come first --from "$AOS_AGENT_SELF"`, `aos req K eca-kernel move_to 17`
 
 Mind: only a waiting caller. A held slot ends at its agent: `aos req X agent ctl cancel`, or `aos req X eca close` for a screen. `iface/agent/eca/kernel/queue.md#/drop`
 Spec: `iface/agent/eca/kernel/queue.md#/move_to`
@@ -47,9 +48,9 @@ Spec: `iface/agent/eca/kernel/queue.md#/move_to`
 ## eca-kernel limit
 
 - See the limits, each with its number:
-  `aos req "$AOS_ECA_KERNEL" eca-kernel limit ls`
+  `aos req K eca-kernel limit ls`
 - Set limit 1's max to 3, and judge the waiting again at once:
-  `aos req "$AOS_ECA_KERNEL" eca-kernel limit set 1 3 --from "$AOS_AGENT_SELF"`
+  `aos req K eca-kernel limit set 1 3 --from "$AOS_AGENT_SELF"`
 
 Mind: limits on memory and cpu only make new CLIs wait or write a log line; nothing running is slowed or killed. `iface/agent/eca/kernel/impl/main.md#/No hard limit`
 Spec: `iface/agent/eca/kernel/impl/main.md#/eca-kernel limit`
