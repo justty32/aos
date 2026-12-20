@@ -1,5 +1,5 @@
 # declrun.py: finds the `use` program and runs one require through it with a time limit, for decl-check.
-import os, shutil, signal, subprocess, sys, time
+import os, selectors, shutil, signal, subprocess, sys, time
 sys.dont_write_bytecode = True
 
 
@@ -27,18 +27,48 @@ def run(argv, data, env, limit):
                              env=env, start_new_session=True)
     except (OSError, ValueError):
         return None, False, 0, ""
-    timed = False
-    try:
-        so, err = p.communicate(data, timeout=limit / 1000 if limit else None)
-    except subprocess.TimeoutExpired:
-        timed = True
+    bufs = {p.stdout: b"", p.stderr: b""}
+    sel = selectors.DefaultSelector()
+    for f in bufs:
+        os.set_blocking(f.fileno(), False)
+        sel.register(f, selectors.EVENT_READ)
+
+    def pump(wait):     # reads what is ready for up to `wait` s; never blocks on EOF, a background child may hold the pipes
+        for key, _ in sel.select(wait):
+            try:
+                chunk = key.fileobj.read(65536)
+            except OSError:
+                chunk = None
+            if chunk:
+                bufs[key.fileobj] += chunk
+            elif chunk is not None:
+                sel.unregister(key.fileobj)
+
+    if data is not None:
+        try:
+            p.stdin.write(data)
+            p.stdin.close()
+        except OSError:
+            pass
+    deadline = t0 + limit / 1000
+    while p.poll() is None and time.time() < deadline:
+        pump(0.05)
+    timed = p.poll() is None
+    if timed:
         killg(p, signal.SIGTERM)
         try:
-            so, err = p.communicate(timeout=0.5)
+            p.wait(0.5)
         except subprocess.TimeoutExpired:
             killg(p, signal.SIGKILL)
-            so, err = p.communicate()
+            p.wait()
+    ms = int((time.time() - t0) * 1000)
+    end = time.time() + 0.2     # what is left in the pipes
+    while sel.get_map() and time.time() < end:
+        pump(0.02)
+    for f in bufs:
+        f.close()
+    so, err = bufs[p.stdout], bufs[p.stderr]
     lines = [l.strip() for l in (err.strip() or so).decode("utf-8", "replace").splitlines() if l.strip()]  # no stderr: a sub-check summary
     reason = lines[-1].replace("\t", " ")[:200] if lines else ""
     code = p.returncode
-    return (128 - code if code < 0 else code), timed, int((time.time() - t0) * 1000), reason
+    return (128 - code if code < 0 else code), timed, ms, reason

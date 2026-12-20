@@ -93,8 +93,14 @@ def run():
         except OSError:
             pass
 
+    def forward(n, f):
+        killg(n)
+        if n == signal.SIGTERM:     # the caller's SIGKILL cannot be forwarded: finish the command's group off ourselves, inside its 0.5 s
+            signal.setitimer(signal.ITIMER_REAL, 0.3)
+
+    signal.signal(signal.SIGALRM, lambda n, f: killg(signal.SIGKILL))
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, lambda n, f: killg(n))
+        signal.signal(s, forward)
     try:
         p.wait(timeout=tmo / 1000 if tmo else None)
     except subprocess.TimeoutExpired:

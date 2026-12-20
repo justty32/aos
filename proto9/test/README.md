@@ -82,6 +82,12 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 |---|---|---|
 | updatable-follow | follow.sh, follow-more.sh | Boots `<work>/r`; agents from copies of `src/fsm-text` (fake llm): `src diff` / `src merge` for each row of the three-way rule (`keep` of the admin's llm, `take` of a changed system text, a new tool and an added ext name, `conflict` and the base moved after a merge, a removed tool staying removed, the same change on both sides = no line), an agent with no base (`conflict`, merge writes it), an unreadable `save.json` (the agent does not start, the log names the file, the file is byte-identical), flags are exit 2, a kernel and an llm kernel print nothing; then a tree is shut down, the home replaced by a fresh copy at the same path and booted again: same `kernel ls`, history length, `ask`, the slept agent wakes |
 
+## Harnesses in `misc/`
+
+| Name | Files | What |
+|---|---|---|
+| audit-misc | misc.sh, p-*.sh | Runs every part file `p-<area>.sh` (one per area fixed by line audit-fix-misc-1220; each file's first line says what it checks) with `<work>/<area>`; a part with no count line is one fail. Parts boot roots of their own under their work folder where they need one |
+
 ## Harnesses in `mail/`
 
 `mail` (mail.sh): letters need only id/from/to/title; extra and old keys (`status`) are kept; `send --status` exits 2. Boots `<work>/mail/r`.

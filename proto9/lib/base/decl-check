@@ -61,9 +61,10 @@ def load_decl(path):
             return None, "use is empty"
         if "use_way" in d and d["use_way"] != "shell":
             return None, 'use_way must be "shell" or absent'
+        reqs = [rres(r, path) for r in d["requires"]]     # every $ref is resolved before anything runs; one that fails makes the file bad
     except ValueError as e:
         return None, str(e)
-    return {"envs": envs, "use": use, "shell": "use_way" in d, "requires": d["requires"]}, None
+    return {"envs": envs, "use": use, "shell": "use_way" in d, "requires": reqs}, None
 
 
 def parse(args):
@@ -127,12 +128,6 @@ def main(argv):
         exe = declrun.find(use, os.path.dirname(path), env.get("PATH"))
         for i, req in enumerate(decl["requires"]):
             where = "%s#/requires/%d" % (rel, i)
-            try:
-                req = rres(req, path)
-            except ValueError as e:
-                out("fail", where, "not run", "0ms", str(e)[:200])
-                failed += 1
-                continue
             if shell:
                 try:
                     req = declref.text(req)
@@ -146,7 +141,7 @@ def main(argv):
             if verbose:
                 out("sent", where, line)
             tm = req.get("timeout_ms") if isinstance(req, dict) else None
-            limit = (tm + 1000 if tm else 0) if type(tm) is int and tm >= 0 else 2000
+            limit = tm + 1000 if type(tm) is int and tm >= 0 else 2000
             if exe is None:
                 code = None
             elif shell:
@@ -154,7 +149,7 @@ def main(argv):
             else:
                 code, timed, ms, reason = declrun.run([exe], (line + "\n").encode("utf-8", "replace"), env, limit)
             if code is None:
-                out("fail", where, "no use: " + use)
+                out("fail", where, "no use: " + use, "0ms")
                 failed += 1
             elif timed:
                 out("fail", where, "timeout %dms" % limit, "%dms" % ms, reason)

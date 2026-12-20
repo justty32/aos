@@ -9,7 +9,8 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('llm-edge', 'llm/edge.sh'), ('llm-from', 'llm/from.sh'),
              ('llm-help', 'llm/help.sh'), ('base-fixes', 'base/fixes.sh'), ('fit', 'fit/fit.sh'), ('fit-test', 'fit/fit-test.sh'), ('mail', 'mail/mail.sh'), ('portable-move', 'portable/move.sh'),
              ('updatable-follow', 'updatable/follow.sh'),
-             ('kernel-race', 'base/kernel-race.sh'), ('hook-robust', 'base/hook-robust.sh'), ('agent-cli', 'base/agent-cli.sh'), ('agent-save', 'base/agent-save.sh')]
+             ('kernel-race', 'base/kernel-race.sh'), ('hook-robust', 'base/hook-robust.sh'), ('agent-cli', 'base/agent-cli.sh'), ('agent-save', 'base/agent-save.sh'),
+             ('audit-misc', 'misc/misc.sh')]
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800
 

@@ -65,15 +65,15 @@ $(sum 'does not fit' nonexy '0 passed, 0 failed, 0 files, 1 bad')" '' C "$X" --s
 # use: ./relative to the decl file, a bare name in PATH, missing
 t use-lookup 1 "$(ok decl/bare.json#/requires/0)
 $(ok decl/bare.json#/requires/1)
-fail	decl/missing.json#/requires/0	no use: nosuchprog-zz
-fail	decl/missing.json#/requires/1	no use: nosuchprog-zz
+fail	decl/missing.json#/requires/0	no use: nosuchprog-zz	~
+fail	decl/missing.json#/requires/1	no use: nosuchprog-zz	~
 $(ok decl/rel.json#/requires/0)
 $(sum 'does not fit' y-use '3 passed, 2 failed, 3 files, 0 bad')" '' C "$X" --spec "$F/y-use"
 # $ref: a relative file; a missing pointer or file is not run
-t ref 1 "$(ok decl.json#/requires/0)
-fail	decl.json#/requires/1	not run	~	bad \$ref
-$(printf 'fail\tdecl.json#/requires/2\texit 4\t~\t')
-fail	decl.json#/requires/3	not run	~	bad \$ref
-$(sum 'does not fit' y-ref '1 passed, 3 failed, 1 files, 0 bad')" '' C "$X" --spec "$F/y-ref"
+t ref 1 "fail	decl.json	bad file: bad \$ref
+$(sum 'does not fit' y-ref '0 passed, 0 failed, 1 files, 1 bad')" '' C "$X" --spec "$F/y-ref"
+t ref-ok 1 "$(ok decl.json#/requires/0)
+$(printf 'fail\tdecl.json#/requires/1\texit 4\t~\t')
+$(sum 'does not fit' y-refok '1 passed, 1 failed, 1 files, 0 bad')" '' C "$X" --spec "$F/y-refok"
 . "$here/check-more.sh"
 finish

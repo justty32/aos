@@ -34,6 +34,8 @@ chmod +x y-use/decl/myuse y-use/decl/myuse2
 # $ref: a relative file, a missing pointer
 mk y-ref/parts.json '{"cmds": ["test -d \"$AOS_OBJ\"", "exit 4"]}'
 mk y-ref/decl.json "{$S, \"requires\": [{\"\$ref\": \"parts.json#/cmds/0\"}, {\"\$ref\": \"parts.json#/cmds/9\"}, {\"\$ref\": \"parts.json#/cmds/1\"}, {\"\$ref\": \"none.json#/a\"}]}"
+mk y-refok/parts.json '{"cmds": ["test -d \"$AOS_OBJ\"", "exit 4"]}'
+mk y-refok/decl.json "{$S, \"requires\": [{\"\$ref\": \"parts.json#/cmds/0\"}, {\"\$ref\": \"parts.json#/cmds/1\"}]}"
 # cycle: a needs b, b needs a (and says it saw the cycle)
 mk y-cyc/a/decl.json "{$S, \"requires\": [\"\\\"\$AOS_DECL_CHECKER\\\" \\\"\$AOS_OBJ\\\" --spec \\\"\$AOS_SPEC/../b\\\"\"]}"
 mk y-cyc/b/decl.json "{$S, \"requires\": [\"\\\"\$AOS_DECL_CHECKER\\\" \\\"\$AOS_OBJ\\\" --spec \\\"\$AOS_SPEC/../a\\\" | grep -q 'cycle: already'\"]}"
