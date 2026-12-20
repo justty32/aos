@@ -72,7 +72,7 @@ litellm（`localhost:4000`）歸 llm-proxy 管（它在 `~/repo/llm_proxy` 做�
 
 - 只有一個 `main`，不開分支。走 `wf/tools/commit-request`（`claim`、`submit --line … --files … --msg-file …`）：不自己 `git add`／`commit`，不 `git add -A`、`stash`、`reset --hard`、`checkout -- .`、`clean -fdx`；只交自己的檔，不 push。
 - 訊息繁中：改了什麼、怎麼驗，結尾「依據：他的原話；線 <線名>」。日索引與 `wf/progress.json` 用 `--op`。
-- 新檔第一行寫一句話說這檔是什麼；一個程式檔最多三百行、8 KB。值得留的寫進 `wf/`，不寫 Claude Code 自動記憶。
+- 新檔第一行寫一句話說這檔是什麼；程式檔 900 行、24 KB，人看的文件 8 KB。值得留的寫進 `wf/`，不寫自動記憶。
 
 ## compact 與收工
 

@@ -27,5 +27,5 @@ Workstation of main, the window: takes the user's words, splits them into tasks 
 | File | What |
 |---|---|
 | `README.md` | this |
-| `now.md` | what is in hand now; overwrite, never append (≤4 KB) |
-| `map.md` | `wf/tools/codemap --ws main` writes it: the repo's top level (≤8 KB) |
+| `now.md` | what is in hand now; overwrite, never append (≤12 KB) |
+| `map.md` | `wf/tools/codemap --ws main` writes it: the repo's top level (≤24 KB) |

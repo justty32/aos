@@ -14,7 +14,7 @@ Workstation of keep, everything but the code: specs, wf (workflows, progress, to
 
 - Specs: how to write them is the spec of specs, [proto9/spec/spec/](../../../proto9/spec/spec/readme.md) (`main.md`, `writing.md`). A changed spec file has its pair in the other tree.
 - Spec checker: `python3 proto9/spec/spec/.exec proto9/spec --same-as proto9/spec-zh` (`end-check` runs it for you).
-- `wf/` docs: Traditional Chinese for the user, English for agents; a doc over 8 KB is split by `##` ([STRUCTURE](../../STRUCTURE.md)). Each layer points only to the next one down.
+- `wf/` docs: Traditional Chinese for the user, English for agents; docs people read (Chinese, specs, `thinking/`) keep `README.md` ≤4 KB and others ≤8 KB with no exceptions, English docs for agents may be three times that ([STRUCTURE](../../STRUCTURE/02-結構整理原則.md)); split by `##`. Each layer points only to the next one down.
 - Progress entries change only via `commit-request --op progress_upsert|progress_delete`.
 
 ## Toolbox
@@ -33,5 +33,5 @@ Workstation of keep, everything but the code: specs, wf (workflows, progress, to
 | File | What |
 |---|---|
 | `README.md` | this |
-| `now.md` | the task in hand; overwrite, never append (≤4 KB) |
-| `map.md` | `wf/tools/codemap --ws keep` writes it; not edited by hand (≤8 KB) |
+| `now.md` | the task in hand; overwrite, never append (≤12 KB) |
+| `map.md` | `wf/tools/codemap --ws keep` writes it; not edited by hand (≤24 KB) |

@@ -36,7 +36,7 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 
 ### Sizes
 
-Suggested limits: `readme.md` 4 KB, every other file 8 KB.
+Firm limits: `readme.md` 4 KB, every other file 8 KB.
 
 - If the whole spec is still small (all four blocks fit in readme.md within 4 KB), keep all four blocks in readme.md.
 - If readme.md is over 4 KB, main moves to `main.md`, its details to `main-detail.md`, and each branch to its own file. readme.md keeps only the intro ("Why" counts as part of the intro block) and `## Contents`.

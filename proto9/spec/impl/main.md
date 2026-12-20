@@ -34,9 +34,9 @@ Before writing a program or splitting one, list each file, its job in one senten
 
 ## Sizes
 
-### Code files stay within 300 lines and 8 KB
+### Code files stay within 900 lines and 24 KB
 
-Code files over 300 lines or 8 KB should be split. Every file changed must end within 300 lines and 8 KB; split an already oversized file in the same change. Count all lines and bytes, including comments and blanks.
+Agents, not people, read code, so a code file may be three times the size of a document people read. Code files over 900 lines or 24 KB should be split. Every file changed must end within 900 lines and 24 KB; split an already oversized file in the same change. Count all lines and bytes, including comments and blanks.
 
 ### Lines stay within 200 characters
 
@@ -48,9 +48,9 @@ Split by job, not length. Move functions that change together into a module name
 
 Example: `aosargs.py` holds call words, `aoslog.py` a proc's log, `aosserve.py` the sock's serving side. None is another file's "part 2".
 
-### Documents stay within 4 KB and 8 KB
+### Documents people read stay within 4 KB and 8 KB
 
-For documents beside code (`README.md`, files under `docs/`), keep `README.md` within 4 KB and other files within 8 KB. An oversized file becomes a `README.md` plus a folder; keep the intro and a table of parts in `README.md`. Specs follow "Sizes" in aos-spec/spec.
+For documents beside code (`README.md`, files under `docs/`): a document people read (Chinese) keeps `README.md` within 4 KB and other files within 8 KB, with no exceptions. A document only agents read (English) may be three times that: `README.md` 12 KB, other files 24 KB. An oversized file becomes a `README.md` plus a folder; keep the intro and a table of parts in `README.md`. Specs follow "Sizes" in aos-spec/spec.
 
 ## Names
 

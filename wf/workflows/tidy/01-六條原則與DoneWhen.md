@@ -15,6 +15,6 @@
 - 目標資料夾根層只剩入口 README ＋ 語意子資料夾（或同類檔案集合），每個子資料夾有 `README.md`。
 - 每個被封存檔：`grep -rn --include='*.md' '<檔名>' <repo> | grep -v archive/` → 0 行；`archive/README.md` 有它那一列。
 - 精簡過的檔：[content-trim](content-trim.md) 的原文檢查 → 0 行 `LOST`；報告列每檔精簡前後 bytes。
-- `find <repo> -name '*.md' -not -path '*/archive/*' -size +8192c` 列出的檔逐個看過：該收斂或拆的處理掉，本質不可分的可以留著（8 KB 是觸發檢視的訊號、不是上限，導航表放寬到 16 KB，見 [STRUCTURE](../../STRUCTURE.md)）。
+- `wf/tools/end-check` 或 `find <repo> -name '*.md' -not -path '*/archive/*' -size +8192c` 列出的檔逐個處理：給人看的（中文文件、thinking、規範）超過上限一定拆或收斂，不留超標（他 12-20「檔案大小上限這塊不能退讓」）；給 agent 的英文文件與程式檔照三倍，見 [STRUCTURE 觸發 A](../../STRUCTURE/02-結構整理原則.md)。
 - 報告附 `moves.tsv`（`舊路徑<TAB>新路徑`）。
 - 推薦（不是硬條件，開發階段不設行數上限；這句原本在 `common/user/02`，12-17 併檔時沒留，看 git 歷史）：子資料夾 `README.md` 300 行內、入口 `README.md` 100 行內；名冊／登記表 8 KB 左右；`wf/progress.json` 只列 open。

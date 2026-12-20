@@ -18,7 +18,7 @@ With many contributors, files grow beyond easy reading, duplicated logic diverge
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Shared language rules: layout, sizes (300 lines and 8 KB, 200 characters; documents 4 KB and 8 KB), names, errors and output, written files, dependencies, checks, comments |
+| Main | [main.md](main.md) | Shared language rules: layout, sizes (code 900 lines and 24 KB, 200 characters; documents people read 4 KB and 8 KB, three times for agents), names, errors and output, written files, dependencies, checks, comments |
 | Subdomain | [py/](py/readme.md) | Python: entries, modules, imports, errors, processes, files, style, checks; a unix and Windows branch |
 | Subdomain | [cpp/](cpp/readme.md) | C++: projects, headers, sources, builds, errors, ownership, processes, style, checks |
 | Subdomain | [std/](std/readme.md) | Choices shared by domains in our standard implementation (cost and limits); domain-specific choices belong in each domain's `impl.md` |

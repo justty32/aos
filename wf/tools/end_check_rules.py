@@ -4,9 +4,15 @@ import os
 
 CODE_EXT = {'.py', '.sh', '.lua', '.c', '.cc', '.cpp', '.h', '.hpp'}
 SKIP_FIRST = {'.json', '.decl', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico', '.pdf'}
-MAX_LINES, MAX_BYTES, MAX_LINE, README_MAX, MD_MAX = 300, 8192, 200, 4096, 8192
+# 他 12-20：「檔案大小上限這塊不能退讓，要給人類看的東西必須嚴格遵守這樣，如果是人類不看的，那可以放寬到三倍。」
+# Code and English docs are read by agents (3x); what people read stays firm.
+CODE_LINES, CODE_BYTES = 900, 24576
+MAX_LINE = 200
+PEOPLE = (4096, 8192)        # (README, other .md) for documents people read
+AGENTS = (12288, 24576)      # same, English docs for agents
 SPEC, ZH = 'proto9/spec/', 'proto9/spec-zh/'
-WS_FILES = {'README.md': 4096, 'now.md': 4096, 'map.md': 8192}
+PEOPLE_PATHS = ('thinking/', SPEC, ZH, 'proto9/install/handbook/')
+WS_FILES = {'README.md': 12288, 'now.md': 12288, 'map.md': 24576}
 
 
 def in_spec(p):
@@ -38,9 +44,9 @@ def check_code(root, files):
         lines = data.decode('utf-8', 'replace').split('\n')
         if lines and lines[-1] == '':
             lines.pop()
-        if len(lines) > MAX_LINES or len(data) > MAX_BYTES:
+        if len(lines) > CODE_LINES or len(data) > CODE_BYTES:
             out.append((p, None, 'code file too big: %d lines (max %d), %d bytes (max %d)'
-                        % (len(lines), MAX_LINES, len(data), MAX_BYTES)))
+                        % (len(lines), CODE_LINES, len(data), CODE_BYTES)))
         long_ = [(i + 1, len(s)) for i, s in enumerate(lines) if len(s) > MAX_LINE]
         for n, c in long_[:3]:
             out.append((p, n, 'line is %d chars (max %d)' % (c, MAX_LINE)))
@@ -49,17 +55,33 @@ def check_code(root, files):
     return out
 
 
+def is_chinese(text):
+    cjk = sum(1 for c in text if '\u3400' <= c <= '\u9fff' or '\u3000' <= c <= '\u303f' or '\uff00' <= c <= '\uffef')
+    letters = sum(1 for c in text if 'A' <= c <= 'Z' or 'a' <= c <= 'z')
+    return cjk > 0 and cjk * 5 >= letters
+
+
+def md_cap(p, data):
+    """(cap, who) for a .md at repo-relative path p with bytes data."""
+    people = p.startswith(PEOPLE_PATHS) or '/thinking/' in p or is_chinese(data.decode('utf-8', 'replace'))
+    readme = os.path.basename(p).lower() == 'readme.md'
+    caps, who = (PEOPLE, 'read by people') if people else (AGENTS, 'English, for agents')
+    return caps[0 if readme else 1], who
+
+
 def check_md(root, files):
     out = []
     for p in files:
-        if not p.endswith('.md') or in_spec(p) or p.startswith('thinking/') or '/thinking/' in p:
+        if not p.endswith('.md'):
             continue
         if p.startswith('wf/ws/'):
             continue            # check 7 owns the workstation files
-        size = os.path.getsize(os.path.join(root, p)) if os.path.isfile(os.path.join(root, p)) else 0
-        cap = README_MAX if os.path.basename(p) == 'README.md' else MD_MAX
-        if size > cap:
-            out.append((p, None, 'markdown is %d bytes (max %d)' % (size, cap)))
+        data = read(root, p) if os.path.isfile(os.path.join(root, p)) else None
+        if data is None:
+            continue
+        cap, who = md_cap(p, data)
+        if len(data) > cap:
+            out.append((p, None, 'markdown is %d bytes (max %d, %s)' % (len(data), cap, who)))
     return out
 
 
