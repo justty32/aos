@@ -7,6 +7,7 @@
 import json
 import os
 
+from aoslimit import fmt  # a number as a refusal line shows it: aos-spec/impl/std/limit
 from attention_std import Broken, HERE, read_json
 
 NAME = 'limits.json'
@@ -87,5 +88,5 @@ def over_text(hit, resets=None):
     """The first line a blocked caller gets ("Blocked by a limit" in aos-spec/impl/std/limit)."""
     i, row, used, mx = hit
     who = row['who'] if row['who'] in ('all', 'each') else 'one'
-    s = f'over limit {i} ({row["cost"]} {who} {row["per"]}): used {used:g}, max {mx:g}'
+    s = f'over limit {i} ({row["cost"]} {who} {row["per"]}): used {fmt(used)}, max {fmt(mx)}'
     return s + (f', resets {resets}' if resets and row['per'] == 'day' else '')

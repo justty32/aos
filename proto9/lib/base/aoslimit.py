@@ -1,6 +1,6 @@
 # aoslimit.py: what the eca and llm kernels share of the limit table limits.json -- Broken, num, fmt, the key check of a row, the file read, checked, listed, changed.
 # "limits.json", "A broken table lets nothing through", "limit" in aos-spec/impl/std/limit. A kernel subclasses LimitTable and gives row_why (its own readings and keys) and its few wordings.
-import json, math, os, tempfile, threading
+import decimal, json, math, os, tempfile, threading
 
 NAME = 'limits.json'
 KEYS = ('cost', 'who', 'per', 'max', 'then')
@@ -29,8 +29,11 @@ def to_num(s):
 
 
 def fmt(v):
-    """A number as a refusal line shows it: 1000213, 0.5 (never 1e+06)."""
-    return str(int(v)) if float(v).is_integer() else repr(float(v))
+    """A number as a refusal line shows it: 1000213, 0.5 (never 1e+06), 0.00001 (never 1e-05)."""
+    if float(v).is_integer():
+        return str(int(v))
+    s = repr(float(v))
+    return format(decimal.Decimal(s), 'f') if 'e' in s else s
 
 
 def keys_why(row, more):
