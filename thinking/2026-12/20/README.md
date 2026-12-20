@@ -14,5 +14,5 @@
 | [res-kernel-1220](res-kernel-1220/README.md) | 他說 kernel 一族「不限制怎麼找，但建議少用環境變數」：收料後 fable 規劃、opus 審，留他四題；約 13:45 他「kernel一族這個，一整套計劃都太蠢了，先放着，我晚點來收拾。操。」整套擱置、他自己收拾，不派不追問；eca-kernel 進度移到暫停 |
 | [ideas-plan-1220](ideas-plan-1220/README.md) | 點子清單十三條派正規流程規劃：收料、fable 排成 A～E 五波與第 5 條（畫圖）的小計畫、opus 審：三處等錯、漏 decl-all、動活樹要他說；他約 13:45「點子清單能派就派，剩下都按推薦，portable就用檢查。」：雜事乙、attention 現在上、limits 再問上限、portable 用檢查、畫圖甲、先後 portable→updatable→藍圖→沙盒 kernel，四個新名字照批、mask 不要；拆成九條進度（ideas-book-1220 記） |
 | [llm-edge-1220](llm-edge-1220/README.md) | llm kernel 第七審剩的兩個邊緣洞補上：UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出（flat 後含反斜線又非 JSON 就整段不顯示）；hook 只查一次目標且在計數前，第二次卡住不再讓 hook_seal 無限等；新 harness llm-edge，等換版 |
-| [decl-all-1220](decl-all-1220/README.md) | 他要把目前的 spec 通通轉成新 decl 形式：收料交 fable。約 4460 條規則只有 17% 只讀能驗、39% 要放 test/、31% 從外面驗不了，散文拿不掉；約 13:45 他裁「說明文字和檢查可以共存。查不了的就看說明。」：decl 放散文旁、散文全留，webchat、wca 送出那側只留散文 |
+| [decl-all-1220](decl-all-1220/README.md) | 他要把目前的 spec 通通轉成新 decl 形式：收料交 fable。約 4460 條規則只有 17% 只讀能驗、39% 要放 test/、31% 從外面驗不了，散文留著（他裁：說明與檢查共存，查不了看說明；全 0 才過）；fable 規劃分 0～3 波七條線，opus 審（review.md）可行、修六處、AOS_DECL_AT 拿掉、沒有新名字要批；第 0 波（fixture＋harness）可派 |
 | [decl-v2-1220](decl-v2-1220/README.md) | 把 .decl v2（含 use_way）寫進 proto9：規範重寫、先停寫 X/.decl、v1 calls／include／at／--claims 與 aos_decl、aos_call 退場、timer 的 usage 另放一表、檢查器裝成 aos-decl-check 與 aos-inst、新測試 39 條；test/run 53 過，scratch 裡帶 timer 的 agent fits；等換版 |
