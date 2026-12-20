@@ -122,7 +122,8 @@
       "第一輪（c2710b86d、兩隻 sonnet）：都走到第 6 站；擋住 K1（信任框）、K7（不知道 ext add kernel）。修法見 newcomer-fix-1220。",
       "第二輪（50b167853、兩隻 haiku，newcomer-r2-1220）：K1 過，兩隻讀 01 就認出信任框，ask 退 3 的訊息是新的那句；K7 沒過：讀了 kernel-agent.md、知道 ext add kernel，卻說 ask 的話不算同意，人在畫面上同意才做（K11）。",
       "K3 回來了（「認識 aos」頁還寫 --status）；K4、K5、K6、K8、K10 沒回來；新的小刺 K12～K16、試法 K17，都沒修。",
-      "問他兩題：K11（照 ask 替自己加 kernel 領域算不算同意，推薦算）；第一輪的範例路徑換不換（推薦不換）。"
+      "問他兩題：K11（照 ask 替自己加 kernel 領域算不算同意，推薦算）；第一輪的範例路徑換不換（推薦不換）。",
+      "他 12-20 晚（選項框）裁 K11：照做——別人用 agent ask 請 eca 在自己底下加 kernel 域、起 agent，算正常工作；寫進 install/system.md 或手冊，改完重跑第 7 站與丙題驗（Claude Code 可能仍當成改設定擋下）。明天派。"
     ],
     "next": "等他裁 K11；裁了再修 K11、K12～K16（01 第 30 行、02 金鑰檔 600、eca-claude 用 agent ask、停再起畫面關著、install --help 的 aos-spec 路徑）與「認識 aos」頁的 --status，再跑一輪看 K7（第 7 站一起加）。K2 等他的大審大修。",
     "see": [
