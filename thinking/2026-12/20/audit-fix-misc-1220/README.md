@@ -18,3 +18,5 @@ audit-fix-misc-1220：修 alt-audit 的小項 8、9、13、30、17、31、32、1
 | 4 | mail 規範 | 投遞寫成程式做的：放進 door（.sock 或 spool） | decl/main.json 仍查 .exec（decl-agent 的檔，.exec 仍在所以照過） |
 | 12 | tooldef、json_get | 規範對齊程式（資料夾讀 tooldef.json、檔案問 tooldef）；json_get／index_view 只讀一般檔 | 讀檔大小上限沒有前例數字 |
 | 16 | eca | 停機中不發名額；cli 名字不收結尾換行；eca open 看得到回合與 compact 兩個呼叫 | compact 與回合同時叫兩個 CLI 本身沒擋（方向題） |
+
+Commit：7fd95c5b2（9）、38169a1d2（13）、2c83f3183（30、17）、b7730119b（31）、658bf9af6（32）、ab31066f4（28）、8cc7a0b1b（8）、e19504f13（4）、b5f0cf57d（12），eca（16）是最後一個。proto9/test/run 兩批各全跑一次：2170、2189 過，0 不過。

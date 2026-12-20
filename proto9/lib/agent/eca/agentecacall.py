@@ -2,7 +2,7 @@
 # llm_begin / llm_end mark a model call in flight (every agent's rounds and compact call them); eca open claims the
 # screen only while none is (screen_claim), and no call starts while the screen is opening. A round's call on an eca
 # also takes in sentences said meanwhile (agentinterject.py) from llm_begin to llm_end.
-import time
+import threading, time
 
 OPEN_WAIT = 600        # "No open while running outside the screen" in aos-spec/agent/eca: eca open --wait with no number waits at most 600 s for the model call to end
 
@@ -24,13 +24,21 @@ class CallMixin:
         with self.cv:
             while getattr(self, 'screen_opening', False) and not self.stopping:
                 self.cv.wait(0.5)
-            self.llm_call = {'what': what, 'since': time.time()}
+            calls = getattr(self, 'llm_calls', None)
+            if calls is None:
+                calls = self.llm_calls = []
+            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a round's call and compact's can overlap
+            self.llm_call = calls[0]
         self.interject_begin(what)      # "Joining a running turn" in aos-spec/agent/eca (agentinterject.py)
 
     def llm_end(self):
         self.interject_end()
         with self.cv:
-            self.llm_call = None
+            calls = getattr(self, 'llm_calls', [])
+            me = next((c for c in calls if c['tid'] == threading.get_ident()), calls[0] if calls else None)
+            if me is not None:
+                calls.remove(me)
+            self.llm_call = calls[0] if calls else None      # still set while another call runs
             self.cv.notify_all()
 
     def screen_claim(self, wait):

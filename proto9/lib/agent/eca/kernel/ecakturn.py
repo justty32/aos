@@ -42,6 +42,9 @@ class TurnMixin:
         rows = self.limits.snapshot()
         held, blocked = self.held(), []
         for e in self.waiting():
+            if self.stopping:      # "On ctl stop" in aos-spec/agent/eca/kernel: nobody is given a slot while K stops
+                e['end'] = (NOT_NOW, self.fail_text('stopping'))
+                continue
             if isinstance(rows, Broken):
                 e['end'] = (NOT_NOW, self.fail_text(f'limit table broken, nothing passes until it is fixed: {rows}'))
                 continue
