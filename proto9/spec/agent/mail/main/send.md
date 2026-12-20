@@ -4,7 +4,7 @@ This file contains main of the mail spec (numbers, sending, reading): letter num
 
 ← [mail](../readme.md)
 
-"How absolute paths are recognized": see aos-spec/proc. Splitting messages from flags: see say in aos-spec/agent. Letters, delivery program, `put`: see [main.md](main.md). Below, X is the mailbox owner's endpoint, and R is the recipient's endpoint.
+"How absolute paths are recognized": see aos-spec/proc. Splitting messages from flags: see say in aos-spec/agent. Letters, delivery, `put`: see [main.md](main.md). Below, X is the mailbox owner's endpoint, and R is the recipient's endpoint.
 
 ## Numbers
 
@@ -20,7 +20,7 @@ A sent letter's `"id"` is its number in the sender's mailbox. A received reply's
 - The title must follow "Letters" (one nonempty line without TAB or other control characters). Otherwise, return a non-zero exit code, explain in English on stdout, and send nothing.
 - `-j`: stdin is one JSON object containing `"title"`, `"text"`, and any other keys; every key goes into the letter unchanged. The keys send fills in itself cannot be given; see details.
 - At least one of `--to` (or `"to"` in `-j` JSON) and `--re` is required. `--to` must be an absolute path, recognized per "How absolute paths are recognized" in aos-spec/proc.
-- Send by running R's delivery program (`R/agent/mail/.exec`, argv `put`), passing the whole letter on stdin. Sending to yourself works the same way.
+- Send by putting the whole letter into R's mail door in your own process, as in "Delivery" (nothing of R's is run). Sending to yourself works the same way.
 - `--keep`: keep a sent copy in your mailbox. Otherwise, keep nothing, but still allocate a number for `"id"`.
 
 ## Replies and topic in send
@@ -31,8 +31,8 @@ A sent letter's `"id"` is its number in the sender's mailbox. A received reply's
 
 ## Exit code of send
 
-- Exit code 0 means the delivery program returned 0: the recipient accepted the letter, or the program stored it while the recipient was stopped. The last line of stdout is the letter's number. Pass on any English line printed by the delivery program before the number.
-- If delivery fails (the delivery program cannot run or returns non-zero), return a non-zero exit code and explain in English on stdout, also passing on the program's explanation. Nothing was sent or kept on your side; send again if needed.
+- Exit code 0 means the delivery succeeded: the recipient accepted the letter, or it was spooled while the recipient was stopped. The last line of stdout is the letter's number. Pass on any English line the delivery gave before the number.
+- If delivery fails (the letter could not be put into the door, or R answered non-zero), return a non-zero exit code and explain in English on stdout, also passing on the explanation. Nothing was sent or kept on your side; send again if needed.
 
 ## Gone after reading
 

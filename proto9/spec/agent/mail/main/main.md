@@ -13,7 +13,7 @@ Sender and recipient must both be agent instances that follow aos-spec/agent.
 - The sender is always the mailbox owner: a letter sent by `X agent mail send` has X's endpoint as `"from"`, regardless of who called send (its brain through a tool, a hook, timer, tools call). send does not accept `--from`.
 - A non-agent (a script, a kernel…) cannot be a sender itself. It must use an agent's send, making that agent the sender.
 - The recipient does not verify the sender: for a letter received by `put`, do not check whether `"from"` is an agent or actually called `put`.
-- A recipient may be a folder that stands for an agent elsewhere: it holds that agent's delivery program and takes letters for it, and something else carries them on. Sending to it is the same as sending to an agent; such a folder takes nothing but letters.
+- A recipient may be a folder that stands for an agent elsewhere: it has a mail door for that agent and takes letters for it, and something else carries them on. Sending to it is the same as sending to an agent; such a folder takes nothing but letters.
 
 ## Letters
 
@@ -28,34 +28,38 @@ A letter is JSON, so any other key may be added, with any JSON value. The mailbo
 
 ## Delivery
 
-To send a letter to R, the sending side runs R's delivery program and passes the whole letter (JSON, UTF-8) on stdin.
+To send a letter to R, the sending side puts it into R's mail door, `R/agent/mail/door/`, in its own process. It runs nothing of R's.
 
-- The delivery program is fixed at `R/agent/mail/.exec`, with argv `put`. It runs in the sending side's own process.
-- The fixed location does not follow `AOS_MTPP`. Its file name matches the exec metatable, so `aos exec R/agent/mail put` also runs it; the definition of sending does not rely on this.
-- Mailbox storage (folders, file names, format) is up to the recipient's implementation. Apart from running the delivery program, the sender touches nothing under `R/agent/mail/`.
-- If the delivery program is missing or cannot run, delivery fails with a non-zero exit code. Try no other route.
-- The delivery program writes no log; errors go to stdout as below.
+- R's root is an absolute path. R itself may be a link; below it no name is followed through a link (`agent`, `mail`, `door`, `door/spool`, `door/.sock`). Each of `agent`, `mail`, `door` and `door/spool` must be a real folder, and `door` and `door/spool` must be owned by the sender's user. If not, the letter is not sent.
+- First the sender checks the letter as in "put" (it is not sent unchecked), and that it is at most 1 MiB.
+- If `door/.sock` is a socket that answers, the sender hands it the call `put` with the letter on stdin. Its answer is the result; at most 64 KiB of it is read. It waits at most 5 s to connect and 20 s in all.
+- If there is no `door/.sock`, or it refuses, the sender writes the same bytes into `door/spool/`. The file is `<time in ns, 20 digits>-<sender pid>.json`: first written as `.<name>.tmp` (created new, no link followed, mode 0600), then renamed to `<name>`. Names sort in the order the letters came. The sender does not write if the spool already holds 2000 entries or 32 MiB with this letter.
+- The recipient reads `door/spool/` (and `R/agent/mail/spool/`) as input nobody vouches for: names starting with `.` are left (taken away when older than an hour), a link is not followed, only a plain file of at most 1 MiB is read. Each entry is taken away once looked at.
+- If `R/agent/mail/door` is not there (an agent from before mail 0.8.0), the letter is not sent. `R/agent/mail/.exec` (see event.md) puts into the door too; a sender does not run it.
+- Mailbox storage (folders, file names, format) is up to the recipient's implementation.
+
+Exit codes of the sender: 0 received (a running R numbered it; a stopped R has it in the spool, and stdout has one English line such as `R is not running; the letter will be read when it starts.`); non-zero not received, with an English explanation on stdout (1 not taken or refused, 2 R is not an absolute path, 127 no such folder, 126 R is busy or cannot be reached, the letter is not in; 124 and 125 R did not answer or broke off, so the letter may be in: ask R before sending again; or the exit code R itself gave). Try no other route.
 
 ## put
 
-`put`: receive one letter. The delivery program accepts only `put`; for anything else, return a non-zero exit code and explain in English on stdout. It is intended for send. Anyone running it directly to send a letter must still meet "Sender and recipient" (`put` does not check).
+`put`: receive one letter. The door's `.sock` accepts only `put`; for anything else it returns a non-zero exit code and explains in English on stdout. Anyone who puts a letter into a door by hand must still meet "Sender and recipient" (`put` does not check).
 
-- Check that the letter parses as a JSON object, has the required keys, and follows "Letters" for `"title"` and `"topic"`. Otherwise, reject it with a non-zero exit code and an English explanation on stdout. For finer points, see details.
+- Check that the letter parses as a JSON object, has the required keys, and follows "Letters" for `"title"` and `"topic"`. Otherwise, reject it with a non-zero exit code and an English explanation on stdout. For finer points, see details. The sender runs the same check first, so a bad letter is never put into a spool.
 - On acceptance, assign a number, put the letter in the mailbox, and send `new_mail`. Return exit code 0 with empty stdout.
 
 ## When R is running or stopped
 
-- While R runs, the delivery program passes the letter to R's process, which immediately numbers it, puts it in the mailbox, and sends `new_mail`.
-- While R is stopped or asleep, still receive letters: the delivery program checks them per "put" and stores valid letters. Numbering and `new_mail` wait until R starts. Return exit code 0 and print one English line on stdout, for example `R is not running; the letter will be read when it starts.`
-- When R starts and takes stored letters into the mailbox, do not recheck for TAB or other control characters. Replace control characters with spaces when printing (see details).
-- Passing letters to R's process and storing them while stopped are up to R's implementation.
+- While R runs, its `door/.sock` takes the letter, which immediately numbers it, puts it in the mailbox, and sends `new_mail`.
+- While R is stopped or asleep, nothing answers at `door/.sock`, so the sender spools the letter. Numbering and `new_mail` wait until R starts.
+- When R starts and takes spooled letters into the mailbox, do not recheck for TAB or other control characters. A spooled letter that cannot be read is deleted (see below). Replace control characters with spaces when printing (see details).
 
 ## Receiving
 
-Exit code 0 from `put` means the letter was received: a running recipient immediately takes it into the mailbox; a stopped or sleeping one waits until startup. The recipient need not check anything on a schedule.
+Exit code 0 from the sender means the letter was received: a running recipient immediately takes it into the mailbox; a stopped or sleeping one waits until startup. The recipient need not check anything on a schedule.
 
 - A letter does not wake the recipient. To wake it, call its managing kernel (wake, start).
-- `put` rejects bad letters immediately, so the sender knows at once; they never enter the mailbox.
+- A bad letter is rejected by the sender at once, so the sender knows; it never enters the mailbox.
+- If the mailbox is full, letters wait in the spool until some are read.
 
 ## Unreadable letters are deleted
 

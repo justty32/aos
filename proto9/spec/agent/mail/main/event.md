@@ -4,7 +4,7 @@ This file contains main of the mail spec (events and hooking up to agent): `new_
 
 ← [mail](../readme.md)
 
-Request, endpoint, `.sock`: see aos-spec/base/req. log, "Answer pending calls before stopping": see aos-spec/proc. The kernel's kill: see aos-spec/proc/kernel. emit, hook, `--from`, `started`, success and failure, "Carry on from the instance", `S/agent/hooks/` of the source: see aos-spec/agent. tools call: see aos-spec/agent/tools-call. timer: see aos-spec/agent/timer. Letters, delivery program, `put`: see [main.md](main.md). Numbers, send, ls: see [send.md](send.md). Below, X is the mailbox owner's endpoint.
+Request, endpoint, `.sock`: see aos-spec/base/req. log, "Answer pending calls before stopping": see aos-spec/proc. The kernel's kill: see aos-spec/proc/kernel. emit, hook, `--from`, `started`, success and failure, "Carry on from the instance", `S/agent/hooks/` of the source: see aos-spec/agent. tools call: see aos-spec/agent/tools-call. timer: see aos-spec/agent/timer. Letters, delivery, the mail door, `put`: see [main.md](main.md). Numbers, send, ls: see [send.md](send.md). Below, X is the mailbox owner's endpoint.
 
 ## Events, who can use it, log
 
@@ -44,19 +44,19 @@ The exit code indicates success or failure. On failure, explain the reason in En
 
 The mailbox owner's subcommands are requests to agent, called as `X agent mail <subcommand>` (see "Order of words" in aos-spec/base). `X/agent` takes the same words without the leading `agent` (`X/agent mail <subcommand>`): the same call, written by the path of X's agent aspect folder (see "Two spellings of one call" in aos-spec/base/ext). Specs and examples write `X agent mail …`.
 
-### The delivery program is always there
+### The mail door is always there
 
-Keep `X/agent/mail/.exec` available whether the agent is running, stopped, or asleep, so other agents can deliver letters. Its installation time, source, and method of passing letters to a running X or storing them are up to the implementation.
+Keep `X/agent/mail/door/` (with `spool/`) in place whether the agent is running, stopped, or asleep, so other agents can deliver letters. While X runs, `door/.sock` takes one letter a call (`put`); remove it with the other sockets when stopping. `X/agent/mail/.exec` stays too: a program that puts the letter on its stdin into this door, for whoever runs it by path (aos-spec/proc/portable).
 
-Mailbox storage follows agent's "Carry on from the instance" and is up to the implementation. Only the delivery program's location is fixed, by "Delivery".
+Mailbox storage follows agent's "Carry on from the instance" and is up to the implementation. Only the door's location is fixed, by "Delivery".
 
 ### The mailbox is carried on
 
-The mailbox (received letters, numbers, seen state) follows agent's "Carry on from the instance". Take in letters stored by the delivery program while stopped or asleep when the agent starts.
+The mailbox (received letters, numbers, seen state) follows agent's "Carry on from the instance". Take in letters spooled in the door while stopped or asleep when the agent starts.
 
 ### Taking in letters at start
 
-After the agent can accept messages, first take in and number letters stored by the delivery program. After sending `started`, send `new_mail` per "new_mail" (one combined event for received letters, plus previously unread letters).
+After the agent can accept messages, first take in and number letters spooled in the door. After sending `started`, send `new_mail` per "new_mail" (one combined event for received letters, plus previously unread letters).
 
 - Hold mail subcommands from startup until the combined `new_mail` is sent; run them afterward.
 - Afterward, also take in stored letters on every mail subcommand call: a letter sent before the agent could accept messages may finish being stored later.
@@ -67,4 +67,4 @@ The default notify hook is `S/agent/hooks/new_mail/notify/mail_notify`, per the 
 
 ### Remove socks first when stopping
 
-When stopping (per "Answer pending calls before stopping" in aos-spec/proc; kernel kill allows at most 5 seconds), immediately remove `X/.sock`, `X/agent/.sock`, and other entries covered by "Cleanup" in aos-spec/base/req. Do not wait for pending replies. The delivery program stores letters sent afterward. Finish answering send and put calls in progress before stopping.
+When stopping (per "Answer pending calls before stopping" in aos-spec/proc; kernel kill allows at most 5 seconds), immediately remove `X/.sock`, `X/agent/.sock`, and other entries covered by "Cleanup" in aos-spec/base/req. Do not wait for pending replies. Letters sent afterward wait in the door's spool. Finish answering send and put calls in progress before stopping.
