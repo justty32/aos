@@ -11,3 +11,4 @@
 | [stale-progress-1220](stale-progress-1220/README.md) | 換版後重查 27 條 open 進度：17 條有過時的字、10 條沒問題；他選照表全改，stale-fix-1220 改 16 條、刪 install-sync（659dc47bb） |
 | [notify-miss-1220](notify-miss-1220/README.md) | main 的信沒跳進畫面：agent llm 那行還指著已拿掉的 lib/agent-1207/eca-llm，從 12-17 起每輪叫不起來；peek status 的 a2a 行改成說實話並加測試（等換版）；窗口已 llm set 改回、清掉卡住的 18 則，自測信跳進畫面了 |
 | [doc-tails-1220](../../../proto9/spec/agent/ext.md) | 兩個文件小尾巴：規範 agent/ext.md 補「同名子夾就是 X 的面向夾」一句（llm/kernel/main.md:28 早已改好，中文 agent/ext.md 手寫、沒跟上）；testing/01、02 與 dev-env/01 刪「由窗口寄他的信箱」半句，同樣的半句還有十一份，記在 doc-drift-1212；面向只剩替身夾 |
+| [res-kernel-1220](res-kernel-1220/README.md) | 他說 kernel 一族「不限制怎麼找，但建議少用環境變數」：收料 proc 怎麼找到管它資源的 kernel（現在全靠 AOS_*_KERNEL、八個毛病、可承載的現有機制、前例、邊緣），只講題、不設計，交 fable；留他六題 |
