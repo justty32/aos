@@ -12,13 +12,19 @@ The list is kept in `X/agent/timer/list.json`. Each timer there also records whe
 
 ## The timer proc
 
-The agent starts its own proc, `$AOS_HOME/lib/agent/timer/timerproc X`, to run timer. It is a child of the agent in a session of its own. The agent talks to it on its stdin and stdout, one JSON object a line, and forwards each `X agent timer …` request to it, putting its own end frame on the answer.
+The agent starts its own proc, `$AOS_HOME/lib/agent/timer/timerproc X S` (S, its source folder), to run timer. It is a child of the agent in a session of its own. The agent talks to it on its stdin and stdout, one JSON object a line, and forwards each `X agent timer …` request to it, putting its own end frame on the answer.
 
 ## timer when agent stops and starts
 
 - On start, the agent first becomes able to accept messages, then sends `started`, then starts the timer proc.
 - A timer request that arrives before the timer proc is up waits in the agent for at most 15 seconds.
 - On stop, the agent closes the timer proc's stdin; the proc kills the calls still running and exits.
+
+## Timers from the source
+
+- The timer proc applies `S/agent/timer/timers.json` after it reads its list and before it says it is up, so also each time the agent starts it again after a crash.
+- In `list.json` a timer from the file keeps its definition, with defaults filled in, under `"source"`; a timer added with `add` has no `"source"`.
+- Its warnings go to `X/log` as well as to status.
 
 ## When the timer proc crashes
 

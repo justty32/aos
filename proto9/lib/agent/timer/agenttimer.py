@@ -44,7 +44,7 @@ class TimerLink:
         while True:
             t0 = time.time()
             try:
-                p = subprocess.Popen([sys.executable, TIMERPROC, self.a.proc], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                p = subprocess.Popen([sys.executable, TIMERPROC, self.a.proc, self.a.src or ''], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      start_new_session=True, cwd=self.a.proc)
             except OSError as e:
                 p = None
@@ -65,6 +65,8 @@ class TimerLink:
                         with self.cv:
                             self.ready = True
                             self.cv.notify_all()
+                    elif 'warn' in m:
+                        self.a.warn(str(m['warn']))
                     elif 'emit' in m:       # "Failure" in aos-spec/agent/timer: timer_failed goes out through emit
                         self.a.emit(str(m['emit']), json.dumps(m.get('data'), ensure_ascii=False).encode())
                     elif 'id' in m:

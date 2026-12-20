@@ -25,7 +25,16 @@ timer is part of the agent itself, not another endpoint, and has no `ctl`, `stat
 
 ### timer is carried on
 
-timer follows the agent's "Carry on from the instance": keep the list, numbering, each timer's schedule and schedule grid, missed-run policy (`--missed`), and last exit code. Also keep one-time timers not yet called. On restart, handle missed runs per "Missed".
+timer follows the agent's "Carry on from the instance": keep the list, numbering, each timer's schedule and schedule grid, missed-run policy (`--missed`), and last exit code. Also keep one-time timers not yet called. On restart, handle missed runs per "Missed". Timers from the source are the one exception (see below).
+
+### Timers from the source
+
+The agent's source folder S (see the branch source of aos-spec/agent) may list timers in `S/agent/timer/timers.json`. Each time timer starts, before it is ready, apply that file by name, so editing the file changes the timers from the next start:
+
+- A timer the file names is added as `add` would add it at that moment, unless the list already holds that name from the file with the same definition: that one is kept as it is (its schedule grid, missed runs per "Missed", last exit code).
+- A timer of that name added with `add` is replaced by the file's; other timers added with `add` are kept.
+- A timer from the file that the file no longer names is removed. `rm` of a timer from the file lasts until the next start.
+- No file means no timers from the source. The format, and what to do when it is wrong, are in details.
 
 ### timer when agent stops and starts
 

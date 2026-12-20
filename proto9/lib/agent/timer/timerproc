@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-# timerproc: the timer proc of a running agent ("The timer proc" in aos-spec/agent/timer): `timerproc X`, started by the agent X.
+# timerproc: the timer proc of a running agent ("The timer proc" in aos-spec/agent/timer): `timerproc X [S]`, started by
+# the agent X (S: its source folder).
 # Not started by a kernel: not in any kernel's procs, no ctl, state or log of its own. Talks with the agent on its stdin
 # and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc",
 # "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the
-# agent to emit. Keeps its list in X/agent/timer/list.json (kept across a restart, "timer is carried on"). At the time it
-# runs the target (in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>, "Due"); its stdin is the agent's pipe:
+# agent to emit, and {"warn": line} for its status. Keeps its list in X/agent/timer/list.json (kept across a restart,
+# "timer is carried on"); before ready it applies S/agent/timer/timers.json to it ("Timers from the source", timersrc.py).
+# At the time it runs the target (in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>, "Due"); its stdin is the agent's pipe:
 # when that ends (the agent stopped, or is gone: "timer when agent stops and starts", "When the agent is gone") it ends
 # the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only
 # failures, skips, missed ones and its own start and stop ("timer's log"). The commands (add, rm, ls) and the times they
@@ -20,6 +22,7 @@ import aosfile
 import aoslib as L
 from timerclock import TimerClock, log
 from timercmds import TimerCmds
+from timersrc import apply_source
 
 
 class Timers(TimerCmds, TimerClock):
@@ -71,8 +74,8 @@ class Timers(TimerCmds, TimerClock):
 
 
 def main():
-    if len(sys.argv) != 2 or not sys.argv[1].startswith('/'):
-        print('error: usage: timerproc <absolute root of the agent>   (the agent starts it; it talks on stdin and stdout)')
+    if len(sys.argv) not in (2, 3) or not sys.argv[1].startswith('/'):
+        print('error: usage: timerproc <absolute root of the agent> [<its source folder>]   (the agent starts it; it talks on stdin and stdout)')
         return 2
     T = Timers(sys.argv[1])
     try:
@@ -80,6 +83,13 @@ def main():
     except OSError as e:
         log(f'cannot start: {e}')
         return 1
+    try:
+        warns = apply_source(T, sys.argv[2] if len(sys.argv) == 3 else '')
+    except OSError as e:
+        warns = [f'the timers of the source were not applied: {e}']
+    for w in warns:
+        log(w)
+        T.send({'warn': 'timer: ' + w})      # a line of the agent's status
     log(f'started ({len(T.timers)} timer(s))')
     T.send({'ready': True})
     th = threading.Thread(target=T.clock, daemon=True)

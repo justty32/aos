@@ -2,7 +2,7 @@ This folder holds the harnesses `fit` and `fit-test`: they check every spec fold
 
 # proto9/test/fit
 
-Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (shared: boot, builders, tables, cells), `tree-core.sh` (core builder), `kinds-core.tsv` (core table).
+Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (shared: boot, builders, tables, cells), `tree-core.sh` (core builder), `kinds-core.tsv` (core table), `tree-agent-timer.sh` (needs only: the timers an agent source carries).
 
 ## Harnesses in `fit/`
 

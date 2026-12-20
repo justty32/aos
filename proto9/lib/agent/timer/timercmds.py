@@ -140,7 +140,8 @@ class TimerCmds:
             if as_json:
                 out += json.dumps({'name': t['name'], 'next': local(t['next']), 'schedule': t['sched'],
                                    'missed': t['missed'], 'last': t.get('last'), 'cannot_call': cannot,
-                                   'target': t['target'], 'argv': t['argv'], 'timeout': t['timeout']}, ensure_ascii=False) + '\n'
+                                   'target': t['target'], 'argv': t['argv'], 'timeout': t['timeout'],
+                                   'source': bool(t.get('source'))}, ensure_ascii=False) + '\n'
             else:
                 out += f'{t["name"]}\t{local(t["next"])}\t{t["sched"]}\t{t["missed"]}\t{last}\t{tg}\n'
         return out

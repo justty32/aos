@@ -15,6 +15,7 @@ When a kernel starts the agent again (start, wake), it carries on from the histo
 - The agent therefore stores these under `X/agent/` in its own instance. Storage methods and formats are up to the implementation.
 - A cwd changed by `cwd set` stays in use. This is the cwd of the proc.
 - Anything another rule calls "carried on" is also stored and carried on per this rule.
+- Timers in the source folder are the one exception: they are applied again at each start (see "Timers from the source" in aos-spec/agent/timer).
 
 ### Message ids keep counting
 
