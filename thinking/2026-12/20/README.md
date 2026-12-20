@@ -51,3 +51,4 @@
 | [small-fix-b-1220](small-fix-b-1220/README.md) | 一批小修：aos-shutdown／aos-boot 不再把 CLI 起的剪貼簿小程式（wl-copy）算進樹、停樹前樹裡有 webchat 在送話就在 stderr 警告一行照停、替身夾規範寫進 base/real.md、tool/ 與 lualib 的舊條號換成節名、新人第二輪 K12～K16 的字修掉；這條線沒有開著的。 |
 | [audit-tails-1220](audit-tails-1220/README.md) | audit-tails-1220：他 12-20 傍晚五個裁決都做了（json_get 等 1 MiB 上限、compact 與回合一次一個、llm kernel 壞 tools 退 2、example 守 portable、webchat 自產 W/webchat/token），llm kernel outbox.json 讀不懂不起；另把 usage ledger 每個被拒輸入限 4096 bytes；還開著：分頁腳本要帶 token、N4、abstract socket、setsid 子行程、aospath .pyc、timer 輸出上限、webchat 內部 3、mail decl .exec、preset 說明欄。 |
 | [mnt-eca-1220](mnt-eca-1220/README.md) | mnt-eca-1220：從 aos-mount 掛載的夾（只有 .exec 連到 stub、沒有 meta.json）打 aos call eca 會找錯 agent，已修（obj_of_self 認 stub）、補了測試；待窗口換版後在掛載裡再試一次。 |
+| [decl-trust-view-1220](decl-trust-view-1220/README.md) | 他 12-20 晚講清 decl 是降低適配成本、信任與視角（自訂 decl）是以後的 kernel 與標準、招牌改成「基於unix哲學的，AI agent時代的奇異作業系統框架」；招牌改進 AGENTS.md 與手冊、英文版措辭還沒做。 |

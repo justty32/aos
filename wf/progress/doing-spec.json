@@ -65,5 +65,16 @@
       "[decl-agentext-1220](../thinking/2026-12/20/decl-agentext-1220/README.md)"
     ],
     "since": "2026-12-20"
+  },
+  "slogan-1220": {
+    "title": "招牌改成「基於unix哲學的，AI agent時代的奇異作業系統框架」：改進 AGENTS.md 第一行與手冊開頭",
+    "what": [
+      "他 12-20 晚：「招牌這句話，基本上我覺得可以直接說了：基於unix哲學的，AI agent時代的奇異作業系統框架。」取代「資料夾＝程式」。"
+    ],
+    "next": "派一條線改 AGENTS.md 第一行、proto9 手冊與 install 文件的開頭；英文版措辭先給他點頭（窗口擬 A strange, Unix-minded OS framework for the age of AI agents.）。",
+    "see": [
+      "[decl-trust-view-1220](../thinking/2026-12/20/decl-trust-view-1220/README.md)"
+    ],
+    "since": "2026-12-20"
   }
 }
