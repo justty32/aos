@@ -16,6 +16,11 @@ SEALED = 'sealed'              # call_hook: the proc is ending (hook_seal) or th
 SEAL_WAIT = 5                  # seconds hook_seal waits before it logs that a hook is still being spawned
 
 
+class Unreadable(L.HomeUnset):
+    """The hooks file is there and cannot be read: no start, the file is left as it is ("Carrying on after a new install" in
+    aos-spec/proc/updatable). A HomeUnset on purpose: whoever stops on that one stops on this one, and never writes the file over."""
+
+
 class HookMixin:
     """The hooks of a proc's domain (a mixin; self.cv, self.end, self.log, self.fail_text and self.children are the proc's)."""
 
@@ -35,9 +40,11 @@ class HookMixin:
             with open(self.hpath, encoding='utf-8') as fh:
                 d = json.load(fh)
             hooks = {ev: dict(hs) for ev, hs in d.items() if ev in self.hevents and isinstance(hs, dict)}
-        except (OSError, ValueError, AttributeError):
+        except FileNotFoundError:       # not there: nothing kept
             self.hooks = {}
             return
+        except (OSError, ValueError, AttributeError, RecursionError) as e:      # there and unreadable (a top level that is not an object too): refuse
+            raise Unreadable(f'{self.hpath}: cannot be read ({getattr(e, "strerror", None) or e}); not started, the file is left as it is')
         self.hooks = self.hooks_paths(hooks, L.home_unfold)      # L.HomeUnset is not caught: no start, the file is left as it is
 
     @staticmethod
@@ -146,6 +153,8 @@ class HookMixin:
             self.hook_tell(self.hook_added, ev, name, rec)
             out.write(name + '\n')
             return 0
+        if sub == 'rm' and rest[:1] == ['--']:      # "To pass help as an argument instead, put it on stdin or after --" in aos-spec/base/call-help
+            rest = rest[1:]
         if sub == 'rm' and len(rest) == 1:
             with self.cv:
                 hs = self.hooks.get(ev, {})

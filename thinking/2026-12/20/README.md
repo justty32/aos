@@ -44,4 +44,4 @@
 | [portable-1220](portable-1220/README.md) | portable 規範（proto9/spec/proc/portable/，散文＋decl v2）寫好，程式跟上：存檔路徑寫成 $AOS_HOME/…、指進安裝的 .exec 改成 mapping＋小程式、出廠原始碼夾 cp -r 出去就能跑（新人擋路 3）；搬家測試 portable-move 過；updatable 還沒開始。 |
 | [portable-tails-1220](portable-tails-1220/README.md) | portable-1220 的尾巴：scratch `--overlay-changed` 碰到「連結改成檔」放錯地方已修；文件與 lualib、peer 改成可搬的寫法還在做。 |
 | [audit-fix-sec-1220](audit-fix-sec-1220/README.md) | audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫），其餘進行中，29 的預設模式與「unsure 照放」待他裁。 |
-| [audit-fix-core-1220](audit-fix-core-1220/README.md) | audit-fix-core-1220：kernel 的 kill‖start 競態、kill 途中停下、proc id 不叫 help 已修；hooks、ext add、ask／mail 碼與第 5 項待交（進行中）。 |
+| [audit-fix-core-1220](audit-fix-core-1220/README.md) | audit-fix-core-1220：kernel 的 kill‖start 競態、kill 途中停下、proc id 不叫 help、hooks 檔讀不了與被殺 agent 的 hook 已修；ext add、ask／mail 碼與第 5 項待交（進行中）。 |

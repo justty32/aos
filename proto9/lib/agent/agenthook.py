@@ -64,12 +64,26 @@ class HookMixin:
         except aoslater.CannotCall as e:
             ns['why'] = str(e)
         else:
-            rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children,
-                                     env=self.hook_env(event), cwd=self.cwd, nostart=ns)
+            cancel, done = threading.Event(), threading.Event()
+            if h['blockable']:      # a stop does not wait for a gate: its process group ends (SIGKILL, run_capture's cancel); a notify hook runs out (wait_hooks)
+                threading.Thread(target=self.hook_watch, args=(cancel, done), daemon=True).start()
+            try:
+                rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children, cancel=cancel,
+                                         env=self.hook_env(event), cwd=self.cwd, nostart=ns)
+            finally:
+                done.set()
         if 'why' in ns:
             log(f'{event} hook {n} could not be started ({ns["why"]}); let it through')
             return None
         return rc, out
+
+    def hook_watch(self, cancel, done):
+        """Sets cancel once the agent is stopping (ctl stop, SIGTERM), until done (the hook ended)."""
+        with self.cv:
+            while not (self.stopping or done.is_set()):
+                self.cv.wait(0.2)
+        if self.stopping:
+            cancel.set()
 
     def gate(self, event, data):
         """Queue the notify hooks, then run the blockable ones in order; the first non-0 (or crash, or timeout) blocks
@@ -182,6 +196,8 @@ class HookMixin:
             out.write(name + '\n')
             return 0
         if sub == 'rm':
+            if rest[:1] == ['--']:      # "To pass help as an argument instead, put it on stdin or after --" in aos-spec/base/call-help
+                rest = rest[1:]
             if len(rest) != 1:
                 raise L.UsageError(f'usage: agent hook {ev} rm <name>')
             with self.cv:
