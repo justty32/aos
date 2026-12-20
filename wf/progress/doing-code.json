@@ -79,7 +79,8 @@
       "llm-from-1220 換版後：（11）把這六隻 agent 的 llm 那行拿掉 --from <自己的根>（不改也照常，--from 照收）：butler（user/kernel/procs/butler）、fsm-claude、spec-translator（它走 llm-proxy/llm/.sock call）、astra、opus、fable，例如 opus 改成 '$AOS_HOME/bin/aos' req <llm-proxy> llm call --model anthropic-opus --effort high；改完看 llm-proxy 的帳本 from 仍是各自的根、llm queue 照列名字。",
       "portable-1220 換版後：（12）每隻 agent 起來後 X/agent/mail/.exec 變成小程式（不是連結）、meta.json 多 mapping；寄一封信給睡著的那隻照常進信箱；（13）樹外自己做的原始碼夾（如 spec-translator 那夾）的 .exec 連結照舊能用，要跟著 home 搬就改成 meta.json 寫 {\"mapping\": {\".exec\": \"$AOS_HOME/lib/agent/agent-src\"}}、刪掉連結，要他說；（14）活樹各檔的路徑要等那隻存一次檔（睡、停）才會變成 $AOS_HOME/…，不必手改。",
       "（他 12-20 授權）換版時把 aos-private 的 spec-translator、butler、opus 的 .exec 絕對連結刪掉，改成 meta.json 的 mapping（$AOS_HOME/…，見 proto9/spec/proc/portable/ 與 portable-1220 README），在活樹上確認起得來；取代先前「spec-translator .exec 改回連結」那件。",
-      "12-20 19:48 他換版（裝 592939edb，dirty no），全部 proc 起來；當晚窗口只做了 chores timer_failed hook 重掛（拿掉 --status，標題改 FAILED: 開頭，試寄過 rc 0）。其餘各項明天做。"
+      "12-20 19:48 他換版（裝 592939edb，dirty no），全部 proc 起來；當晚窗口只做了 chores timer_failed hook 重掛（拿掉 --status，標題改 FAILED: 開頭，試寄過 rc 0）。其餘各項明天做。",
+      "12-20 晚發現（portable 改壞的）：在掛載的 ~/aos/mnt/repo-aos/main 打 aos call eca open -a 會錯成「/home/lorkhan/aos/home/lib/agent takes no requests」。原因：掛載裡的 eca 夾只有 .exec（連到活樹的 stub），沒有 meta.json；stub 設了 AOS_OBJ，但 lib/base/aosmt.py obj_of_self 要求 find_mt(obj) 的 realpath 等於 argv0（eca-attach），碰到 stub 就不認，退回用 argv0 推出 lib/agent。在活樹本身的夾裡打是好的。明天修：obj_of_self 也要認「stub 指向 argv0」，並看掛載要不要帶 meta.json；修完補測試（從掛載與從連結呼叫 eca）。暫時的路：cd ~/aos/run/kernel/procs/repo-aos/kernel/procs/main 再打。"
     ],
     "see": [
       "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
