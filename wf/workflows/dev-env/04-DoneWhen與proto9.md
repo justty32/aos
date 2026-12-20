@@ -19,6 +19,10 @@ aos-shutdown ~/aos/run/root      # 停；agent 記成 sleeping
 ```
 
 - 換版：`aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R`（一定裝回同一個路徑；退回＝拿舊 commit 再裝一次）。
+- 換版前後的關卡（窗口做；12-20 晚 portable 弄壞「從掛載開 eca 畫面」、舊 aos-shutdown 又被 wl-copy 擋住，全套測試都綠，他自己撞到）：
+  1. 給他那一行之前，在 scratch 用要裝的 commit 起一棵樹，`aos-mount <根> <自己的掛載點>` 掛起來，**照他平常的用法從掛載裡實走**：`aos call eca peek status`（代替 `open -a`）、寄信、`agent ask`、`kernel ls`。改到路徑、連結、`.exec`、安裝佈局的，再跑 [testing/03 整套驗法](../testing/03-整套驗法.md) 與它「走一遍看不到的」那張表。全過才給。
+  2. 想清楚那一行每段跑的是哪一版：`aos-shutdown` 是**舊版**，新版的修正幫不到它。舊版已知的洞先講怎麼避（例：舊版會被從畫面複製留下的 wl-copy 擋住 → 叫他用殼歷史或手打）。
+  3. 換完當下就做 `progress-view next-reinstall` 的「換完看」，再告訴他換好了：驗換版是換版的一部分，不算正事，不留到明天。
 - 跑起來的東西（kernel 的根、對話、信、log）就是活樹，在 `~/aos/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，原本寫在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`（12-16 隨 persist 不在了）。
 - 家機：12-15 晚換成新佈局，在 `~/aos`（home、run、mnt、mnt.ctl，12-17 起多 peer；活樹是 `run`：root kernel 底下 repo-aos、它底下 main；沒有 persist、user 信箱；各是什麼見 [aos-teams/06「現況」](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則/01-現況.md#現況)）。殼設定（`~/.zshrc`）設 `AOS_HOME`，`aos`、`aos-boot`、`aos-shutdown`、`aos-mount` 是 alias（後三個帶好 `~/aos/run`），沒把 `$AOS_HOME/bin` 放進 PATH。
 - 公司那台：12-16 起也換成 `~/aos`（`AOS_HOME=~/aos/home`、根 `~/aos/run/root`；root 底下 repo-aos（底下 alt）、guanyu（底下 ops）；沒有 persist、user 信箱）；原本的 `~/aos9` 已不在，12-14 的舊樣子原本記在 `wf/ws/cmain/03-1214實況.md`（12-17 隨 `wf/ws` 刪了，看 git 歷史）。
