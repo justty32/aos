@@ -29,7 +29,7 @@ A bundle is one JSON object: the letters one `sync` loaded.
 ```
 {"aos_peer": 1, "from": "comp-wsl", "to": "manjaro", "packed_at": "2026-12-17T08:30:00Z",
  "items": [{"kind": "mail", "letter": {"id": 7, "from": "comp-wsl/root/repo-aos/alt",
-            "to": "manjaro/root/repo-aos/main", "at": "2026-12-17T08:12:41Z", "status": "REQUEST", "title": "..."}}]}
+            "to": "manjaro/root/repo-aos/main", "at": "2026-12-17T08:12:41Z", "title": "..."}}]}
 ```
 
 - `"from"` and `"to"` are machine names and match the folder the bundle is in.
@@ -54,7 +54,7 @@ A bundle is one JSON object: the letters one `sync` loaded.
 
 ## Delete only after unloading
 
-A port deletes a bundle from the hub only after every letter in it is settled: put into its mailbox, answered with a `FAILED` letter, or recorded as unsure. Until then the bundle stays, and the port remembers on its own machine which letters of it are settled.
+A port deletes a bundle from the hub only after every letter in it is settled: put into its mailbox, answered with a failure letter, or recorded as unsure. Until then the bundle stays, and the port remembers on its own machine which letters of it are settled.
 
 ## Details
 

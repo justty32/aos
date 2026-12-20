@@ -1,6 +1,6 @@
 # proto9/test
 
-Regression harnesses: `decl/` (`aos decl --check`, `aos-inst`), `ns/` (namespace start), `eca/`, `llm/` (llm client, hook seal), `fit/` (spec x object cross table). Not installed (install copies lib, src, tool only).
+Regression harnesses: `decl/` (`aos decl --check`, `aos-inst`), `ns/` (namespace start), `eca/`, `llm/` (llm client, hook seal), `fit/` (spec x object cross table), `mail/` (letters). Not installed (install copies lib, src, tool only).
 
 ## Run
 
@@ -56,3 +56,8 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 ## Harnesses in `fit/`
 
 `fit` and `fit-test` cross every spec folder with decl files against live objects; see [fit/README.md](fit/README.md) for builders, tables and how to add a row.
+
+
+## Harnesses in `mail/`
+
+`mail` (mail.sh): letters need only id/from/to/title; extra and old keys (`status`) are kept; `send --status` exits 2. Boots `<work>/mail/r`.

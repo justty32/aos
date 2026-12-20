@@ -30,7 +30,7 @@ class Host:
         took it, False when not now (tried again). A stand-alone L has nobody to tell: its log only."""
         return False
 
-    def mail(self, to, status, title, text):
+    def mail(self, to, title, text):
         """Send one letter as X, from X's mailbox (only when has_agent). -> True sent, False not now (kept, tried again),
         None refused for good (dropped). A stand-alone L has no mailbox: its log only."""
         return False

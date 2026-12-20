@@ -1,29 +1,29 @@
-這份是 mail 規範的實作檔：出廠的 `mail_notify` 放在哪，與可以頂替它的 `mail_gate`。
+這份是 mail 規範的實作檔：隨附的 `mail_notify` 和能代替它的 hook `mail_gate` 都在這裡。
 
 # mail：實作
 
 ← [mail](readme.md)
 
-這個檔裡的規範都不要求：別的實作可以用別的方式告訴 agent 有信。
+規範沒要求照這份檔做：其他實作可以用別的方式通知 agent 有信。
 
 ## mail_notify
 
-檔在 `$AOS_HOME/lib/agent/mail/mail_notify`。出廠的原始碼夾把它連成 `S/agent/hooks/new_mail/notify/mail_notify`。它那一行每一段最多列 5 封。
+檔在 `$AOS_HOME/lib/agent/mail/mail_notify`。隨附的原始碼把它連結到 `S/agent/hooks/new_mail/notify/mail_notify`。它輸出的那一行，每一段最多列 5 封信。
 
 ## mail_gate
 
-`$AOS_HOME/lib/agent/mail/mail_gate` 是一支可以頂替 `mail_notify` 的通知 hook，預設沒掛。同一個檔掛在一隻 agent 的三個事件：`new_mail`、`status`、`eca_stop`。掛它之前先把 `mail_notify` 從 `new_mail` 拿掉（`X agent hook new_mail rm mail_notify`），不然兩支都會說同一封信。
+`$AOS_HOME/lib/agent/mail/mail_gate` 是個能代替 `mail_notify` 的通知 hook。預設不會註冊它。把同一個檔註冊到同一個 agent 的三個事件：`new_mail`、`status` 和 `eca_stop`。註冊前，先從 `new_mail` 移除 `mail_notify`（`X agent hook new_mail rm mail_notify`）；不然兩個 hook 都會通知 agent 有同樣的信。
 
-- `new_mail` 時每封信照規則走，第一條對上的算數，都沒對上用 `"default"`。`drop`：不說，信留在信箱裡。`now`：馬上說，用 `mail_notify` 那句。`hold`：agent 閒著就馬上說，不然留到彙總。
-- 彙總：agent 轉成 idle（`status`）或 eca 畫面裡的 CLI 答完一輪（`eca_stop`），而 agent 閒著時，還沒說過的信用一行說：`[mail] N unread: ...`。
-- 閒著：`X/agent/status` 第一行是 `idle`，而且 eca 畫面裡的 CLI 沒有一輪在跑。
-- `"hold_when_context_over": N`：agent 的 context 超過 N 個 token 時，留著的信繼續留，到下次彙總再看。
-- 規則檔是 `$AOS_MAIL_GATE_RULES`，沒有就用 `<原始碼夾>/agent/mail-gate.json`。沒有規則檔，或讀不了：每封都是 `hold`。
+- `new_mail` 發生時，每封信都會比對規則；以第一條符合的規則為準，沒有符合的就用 `"default"`。`drop`：永遠不通知，信留在信箱。`now`：馬上用 `mail_notify` 的說法通知。`hold`：agent 有空就馬上通知，沒空就留到摘要再通知。
+- 摘要：agent 變成閒置（`status`），或它的 eca 畫面裡的 CLI 結束一輪（`eca_stop`）時，如果 agent 有空，就用一行通知還沒通知過的信：`[mail] N unread: ...`。
+- 有空：`X/agent/status` 的第 1 行是 `idle`，而且 eca 畫面裡的 CLI 沒有正在跑的輪次。
+- `"hold_when_context_over": N`：只要 agent 的上下文超過 N 個 token，擱著的信就繼續擱到下一次摘要。
+- 規則放在 `$AOS_MAIL_GATE_RULES` 指定的檔，沒指定就用 `<source>/agent/mail-gate.json`。沒有規則檔，或規則檔讀不到時，每封信都當作 `hold`。
 
 ```
-{"rules": [{"from": "*/recorder", "status": "DONE", "do": "drop"},
-           {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"}],
+{"rules": [{"from": "*/recorder", "topic": "quotes", "do": "drop"},
+           {"title": "NEEDS-USER*", "do": "now"}, {"title": "BLOCKED*", "do": "now"}],
  "default": "hold", "hold_when_context_over": 150000}
 ```
 
-`from`、`title` 是對整個值的 glob；`status`、`topic` 是一個字串或字串的清單。
+`from` 和 `title` 用 glob 比對整個值；`topic` 是一個字串或一串字串。

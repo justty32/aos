@@ -1,7 +1,7 @@
 # mailcopy.py: the work of the mail_copy hook: copy each letter that reaches the user to the butler once, and keep the record.
 # The record is <user>/agent/mail_copy/copies.jsonl, one JSON line for every received letter it has handled:
 #   {"at", "orig": <its number in the user's mailbox>, "copy": <the user's number of the copy sent, or null>,
-#    "from": <who sent the original>, "status": <its status>, "why": null | "preexisting" | "butler" | "own" | "skip" | "rate"}
+#    "from": <who sent the original>, "why": null | "preexisting" | "butler" | "own" | "skip" | "rate"}
 # why says a letter was not copied: it was in the mailbox before the hook's first run, the butler (or the user) wrote it,
 # its sender is in the skip list (<user>/agent/mail_copy/skip.json, {"from": [roots]}: written by whatever puts the user
 # straight through to that agent, while that line is up), or its sender had more than the limit copied within the last
@@ -20,8 +20,7 @@ STATE = os.path.join('agent', 'mail_copy')
 RECORD = 'copies.jsonl'
 SKIP = 'skip.json'
 PER_HOUR = 10          # copies of one sender within an hour before the brake holds the next ones back
-STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')
-ORIG_KEYS = ('id', 'from', 'at', 'topic', 'status', 're')
+ORIG_KEYS = ('id', 'from', 'at', 'topic', 're')
 
 
 def record_path(user):
@@ -55,12 +54,12 @@ def recent(rows, sender, at):
 
 
 def copy_letter(n, l, topic):
-    """The copy of letter n as `mail send -j` takes it: the title led by the original's number and status, its text as
+    """The copy of letter n as `mail send -j` takes it: the title led by the original's number, its text as
     it is, who sent it and when under "orig" (no reply_to: the butler's answer must come back to the user)."""
     orig = {'n': n}
     orig.update((k, l[k]) for k in ORIG_KEYS if k in l)
     title = ' '.join(str(l.get('title', '')).split())
-    d = {'title': f'#{n} {l.get("status")} {title}', 'topic': topic, 'orig': orig}
+    d = {'title': f'#{n} {title}', 'topic': topic, 'orig': orig}
     if isinstance(l.get('text'), str) and l['text']:
         d['text'] = l['text']
     return d
@@ -68,9 +67,8 @@ def copy_letter(n, l, topic):
 
 def send_copy(user, butler, n, l, topic):
     """Send the copy from the user's mailbox -> (the user's number of the copy, None) or (None, why)."""
-    status = l.get('status') if l.get('status') in STATUSES else 'PROGRESS'
     data = json.dumps(copy_letter(n, l, topic), ensure_ascii=False).encode()
-    rc, out = B.aos(user, ['agent', 'mail', 'send', '--to', butler, '--status', status, '-j'], data)
+    rc, out = B.aos(user, ['agent', 'mail', 'send', '--to', butler, '-j'], data)
     last = out.strip().splitlines()[-1].strip() if out.strip() else ''
     if rc != 0 or not last.isdigit():
         return None, f'copy of letter {n} not sent (exit {rc}): {out.strip()[:200]}'
@@ -108,7 +106,7 @@ def mark_seen(user):
 
 
 def row(n, l, copy, why):
-    return {'at': B.now(), 'orig': n, 'copy': copy, 'from': l.get('from'), 'status': l.get('status'), 'why': why}
+    return {'at': B.now(), 'orig': n, 'copy': copy, 'from': l.get('from'), 'why': why}
 
 
 def run(event, butler, topic, limit=PER_HOUR):

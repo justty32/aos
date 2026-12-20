@@ -4,13 +4,13 @@ This file contains main of the mail spec (events and hooking up to agent): `new_
 
 ← [mail](../readme.md)
 
-Request, endpoint, `.sock`: see aos-spec/base/req. log, "Answer pending calls before stopping": see aos-spec/proc. The kernel's kill: see aos-spec/proc/kernel. emit, hook, `--from`, `started`, status, success and failure, "Carry on from the instance", `S/agent/hooks/` of the source: see aos-spec/agent. tools call: see aos-spec/agent/tools-call. timer: see aos-spec/agent/timer. Letters, delivery program, `put`: see [main.md](main.md). Numbers, send, ls: see [send.md](send.md). Below, X is the mailbox owner's endpoint.
+Request, endpoint, `.sock`: see aos-spec/base/req. log, "Answer pending calls before stopping": see aos-spec/proc. The kernel's kill: see aos-spec/proc/kernel. emit, hook, `--from`, `started`, success and failure, "Carry on from the instance", `S/agent/hooks/` of the source: see aos-spec/agent. tools call: see aos-spec/agent/tools-call. timer: see aos-spec/agent/timer. Letters, delivery program, `put`: see [main.md](main.md). Numbers, send, ls: see [send.md](send.md). Below, X is the mailbox owner's endpoint.
 
 ## Events, who can use it, log
 
 ### new_mail
 
-When the mailbox takes in a new letter, use emit to send `new_mail` (not a built-in event). JSON content: `"agent"`, `"letters": [{"n": number, "from", "status", "title", "re", "topic"}, ...]` (include `"re"` and `"topic"` only if present in the letter).
+When the mailbox takes in a new letter, use emit to send `new_mail` (not a built-in event). JSON content: `"agent"`, `"letters": [{"n": number, "from", "title", "re", "topic"}, ...]` (include `"re"` and `"topic"` only if present in the letter).
 
 - While running, send one event per letter. Combine letters arriving while stopped or asleep into one event at startup. Exclude letters deleted as unreadable.
 - The startup event also includes `"unread"`, with the same fields as `"letters"`: unseen received letters already in the mailbox before the stop (listed by `ls --new`, not taken in this time). This announces previously unread letters again at startup.

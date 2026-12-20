@@ -1,6 +1,6 @@
 # mailspool.py: what the agent's mail and its delivery programs share: the letter check, the spools, the size limit, texts.
 # Shared by agentmail.py, mail-exec (X/agent/mail/.exec) and the door. The letter check of put ("Letters" and "put" in
-# aos-spec/agent/mail: a JSON object, the keys it must have, one of the six statuses, a "topic" when there is one); the
+# aos-spec/agent/mail: a JSON object, the keys it must have, a "topic" when there is one; any other key passes); the
 # topic and title checks send uses too (no control characters in them); the spools where a sender puts a letter while the
 # agent is stopped or asleep (X/agent/mail/door/spool/ and X/agent/mail/spool/; one file a letter, written through the
 # folder's fd with a cap on the whole spool: spool_put; the agent takes them in when it starts and on every mail command,
@@ -8,8 +8,7 @@
 # kept, with no lone surrogate); the English of "X is not running", shown (fit to print) and the help of put.
 import json, os, stat, time, unicodedata
 
-STATUSES = ('REQUEST', 'PROGRESS', 'DONE', 'BLOCKED', 'NEEDS-USER', 'FAILED')     # "status" in aos-spec/agent/mail
-MUST = ('id', 'from', 'to', 'at', 'status', 'title')                               # "Letters" in aos-spec/agent/mail
+MUST = ('id', 'from', 'to', 'title')                                  # "Letters" in aos-spec/agent/mail
 TOPIC_MAX = 80        # "Letters" in aos-spec/agent/mail: "topic" is one line, not empty, at most 80 characters
 PUT_ROW = ('put', 'deliver one letter, a JSON object on stdin, to this mailbox')     # "help" in aos-spec/base/call
 MAIL_MAX = 1 << 20    # ours: a letter through the door, or a file in the spool, is at most 1 MiB
@@ -93,7 +92,7 @@ def letter_bytes(d):
 
 
 def check_letter(raw, new=True):
-    """"put" in aos-spec/agent/mail: readable as a JSON object, has every key "Letters" says it must, status one of the six.
+    """"put" in aos-spec/agent/mail: readable as a JSON object, has every key "Letters" says it must (any other key passes).
     "to" is not compared. Ours on top (the "Letters" shape, so ls stays one line a letter): "title" a string, one line, not
     empty; no lone surrogate in any string, and at most MAIL_MAX bytes as the mailbox keeps it (its JSON written out
     again: "1e9" is kept as "1000000000.0"). new=False: a letter put before (the spool), its
@@ -116,9 +115,6 @@ def check_letter(raw, new=True):
     miss = [k for k in MUST if k not in d]
     if miss:
         return None, f'no {", ".join(json.dumps(k) for k in miss)} (a letter must have {", ".join(MUST)}: "Letters" in aos-spec/agent/mail)'
-    if d['status'] not in STATUSES:
-        return None, (f'status {json.dumps(d["status"], ensure_ascii=False)} is not one of the six: '
-                      f'{" ".join(STATUSES)} ("Letters" in aos-spec/agent/mail)')
     t = d['title']
     if not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t:
         return None, 'the title is not one line of text (it must be one line, not empty: "Letters" in aos-spec/agent/mail)'

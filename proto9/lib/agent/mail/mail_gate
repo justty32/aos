@@ -28,10 +28,10 @@
 # Rules file: $AOS_MAIL_GATE_RULES, else <agent source>/agent/mail-gate.json (the source from "<agent> src", "src" in aos-spec/proc).
 # No rules file = everything hold. A rules file that cannot be read or is not right = no rules file, and one English line
 # "<time> mail_gate: ..." in <agent>'s log when it keeps one (once per new problem). Format:
-#   {"rules": [{"from": "*/thinking-recorder", "status": "DONE", "topic": "quotes", "do": "drop"},
-#              {"status": ["BLOCKED", "NEEDS-USER", "FAILED"], "do": "now"}, {"title": "urgent*", "do": "now"}],
+#   {"rules": [{"from": "*/thinking-recorder", "title": "DONE*", "topic": "quotes", "do": "drop"},
+#              {"title": "NEEDS-USER*", "do": "now"}, {"title": "urgent*", "do": "now"}],
 #    "default": "hold", "hold_when_context_over": 150000}
-#   from, title: a glob (fnmatch, case kept) on the whole value; status, topic: a string or a list of strings, equal to one.
+#   from, title: a glob (fnmatch, case kept) on the whole value; topic: a string or a list of strings, equal to one.
 # Says to the agent with "aos req <agent> agent say --from ..." like mail_notify; exits 0 when there is nothing to say.
 # This entry reads the event and the state and hands it on: mailgatetell.py (what is said), mailgaterules.py (rules, state,
 # log), mailgatefree.py (free, context, the calls to the agent).

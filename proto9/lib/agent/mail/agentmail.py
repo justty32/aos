@@ -5,7 +5,7 @@ import json, re
 
 import aoslib as L
 from mailput import deliver, root_why
-from mailspool import (MAIL_MAX, STATUSES, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
+from mailspool import (MAIL_MAX, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
                        topic_why)
 
 
@@ -33,14 +33,14 @@ class MailMixin:
             return [r for r in self.mail['box'] if r['dir'] == 'in' and not r['seen']]
 
     def mail_event(self, rows, unread=None):
-        """"new_mail" in aos-spec/agent/mail: new_mail through emit (not a built-in event): {"agent", "letters": [{"n", "from", "status",
+        """"new_mail" in aos-spec/agent/mail: new_mail through emit (not a built-in event): {"agent", "letters": [{"n", "from",
         "title", "re", "topic"}]} -- one event for a batch; at start also "unread" (what was not seen before it
         stopped), sent then even with no new letter."""
         if not rows and not unread:
             return
         def item(r):
             l = r['letter']
-            d = {'n': r['n'], 'from': l.get('from'), 'status': l.get('status'), 'title': l.get('title')}
+            d = {'n': r['n'], 'from': l.get('from'), 'title': l.get('title')}
             d.update((k, l[k]) for k in ('re', 'topic') if k in l)
             return d
         e = {'agent': self.proc, 'letters': [item(r) for r in rows or []]}
@@ -53,7 +53,7 @@ class MailMixin:
             return next((r for r in self.mail['box'] if r['n'] == n), None)
 
     def h_mail(self, argv, stdin, out):
-        usage = ('usage: agent mail put | send [--to <root>] --status S [--re <n>] [--topic T] [--keep] [-j] [title...] | '
+        usage = ('usage: agent mail put | send [--to <root>] [--re <n>] [--topic T] [--keep] [-j] [title...] | '
                  'ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j] | show [--keep] [-j] <n> | rm <n>...')
         if not argv:
             raise L.UsageError(usage)
@@ -115,8 +115,8 @@ class MailMixin:
             if a.json:
                 out.write(json.dumps(l, ensure_ascii=False) + '\n')
                 return 0
-            keys = [k for k in ('id', 'from', 'to', 'at', 'status', 'title', 'topic', 're', 'reply_to') if k in l]
-            keys += sorted(k for k in l if k not in keys and k != 'text')
+            keys = [k for k in ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to') if k in l]
+            keys += sorted(k for k in l if k not in keys and k != 'text')      # any other key: a plain string as is, else compact JSON
             s = f'n: {row["n"]}\ndir: {row["dir"]}\n'
             for k in keys:
                 v = l[k]
@@ -186,7 +186,7 @@ class MailMixin:
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
             top = topic_shown(l.get('topic'))      # "ls" in aos-spec/agent/mail: a column more, when it has one (TAB -> blank)
             top = '' if top is None else f'\t{top}'
-            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{l.get("status")}\t{other}\t{l.get("at")}\t{plain(l.get("title"))}{top}\n'      # TAB -> blank
+            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{other}\t{plain(l.get("at", "-"))}\t{plain(l.get("title"))}{top}\n'      # TAB -> blank
         out.write(s)
         return 0
 
@@ -195,21 +195,12 @@ class MailMixin:
         put into R's mail door by this process ("Delivery": mailput.deliver, mailput.put_to); --keep keeps a copy (out)."""
         p = L.AP('agent mail send')
         p.add_argument('--to')
-        p.add_argument('--status', required=True)
         p.add_argument('--re')
         p.add_argument('--topic')
         p.add_argument('--keep', action='store_true')
         p.add_argument('-j', '--json', action='store_true')
         p.add_argument('title', nargs='*')
         a = L.parse_words(p, rest, 'title')     # flags among or after the words too, -- as say/ask
-        if a.status not in STATUSES:
-            raise L.UsageError(f'agent mail send: --status must be one of {" ".join(STATUSES)} ("Letters" in aos-spec/agent/mail)')
-        if a.to is None and a.re is None:
-            raise L.UsageError('agent mail send: give --to <root> or --re <n> (at least one)')
-        if a.to is not None:
-            bad = L.path_check('agent mail send --to', a.to, 'a letter goes to the root of an agent (give an absolute path)')
-            if bad:
-                return self.mail_reply(out, bad[0], bad[1])
         data = stdin.read().decode('utf-8', 'replace') if stdin is not None else ''
         extra = {}
         if a.json:
@@ -221,11 +212,10 @@ class MailMixin:
                 return self.mail_reply(out, 1, f'mail send -j: stdin is not JSON ({e}); nothing sent')
             if not isinstance(extra, dict):
                 return self.mail_reply(out, 1, 'mail send -j: stdin is not a JSON object; nothing sent')
-            own = [k for k in ('id', 'from', 'at', 'to', 'status') if k in extra]
-            if own:      # "send": id, from, at are the mailbox's; to and status come from --to/--re and --status (ours)
+            own = [k for k in ('id', 'from', 'at') if k in extra]
+            if own:      # "send": id, from, at are the mailbox's (any other key is carried through)
                 return self.mail_reply(out, 1, f'mail send -j: {", ".join(json.dumps(k) for k in own)} cannot be given in the JSON '
-                                               '(id, from, at are filled in by the mailbox; to and status come from --to / '
-                                               '--re and --status); nothing sent')
+                                               '(id, from, at are filled in by the mailbox); nothing sent')
             if a.re is not None and 're' in extra:
                 return self.mail_reply(out, 1, 'mail send -j: "re" twice (--re and in the JSON); nothing sent')
             title = extra.pop('title', None)
@@ -233,11 +223,23 @@ class MailMixin:
                 return self.mail_reply(out, 1, 'mail send -j: "topic" twice (--topic and in the JSON); nothing sent')
             if 'text' in extra and not isinstance(extra['text'], str):
                 return self.mail_reply(out, 1, 'mail send -j: "text" must be a string; nothing sent')
-        elif a.title:
+        if a.to is None and a.re is None and not (a.json and 'to' in extra):
+            raise L.UsageError('agent mail send: give --to <root>, "to" in the -j JSON, or --re <n> (at least one)')
+        if a.json and 'to' in extra:
+            if a.to is not None:
+                return self.mail_reply(out, 1, 'mail send -j: "to" twice (--to and in the JSON); nothing sent')
+            a.to = extra.pop('to')
+            if not isinstance(a.to, str):
+                return self.mail_reply(out, 1, 'mail send -j: "to" must be a string; nothing sent')
+        if a.to is not None:
+            bad = L.path_check('agent mail send --to', a.to, 'a letter goes to the root of an agent (give an absolute path)')
+            if bad:
+                return self.mail_reply(out, bad[0], bad[1])
+        if not a.json and a.title:
             title = ' '.join(a.title)
             if data.strip():
                 extra['text'] = data
-        else:
+        elif not a.json:
             title, _, text = data.partition('\n')
             if text.strip():
                 extra['text'] = text
@@ -269,7 +271,7 @@ class MailMixin:
                                                    'to; use --to; nothing sent')
         with self.cv:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it: "send")
-        letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'status': a.status, 'title': title.strip()}
+        letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'title': title.strip()}
         letter.update(extra)
         # put into the receiver's mail door by this process, nothing of the receiver's run (mailput.deliver, mailput.py);
         # what it says back is shown as its words, labeled; what this side found out is said as ours

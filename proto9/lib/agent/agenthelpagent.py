@@ -59,7 +59,7 @@ AGENT_WORDS = {
                         ('clear', 'drop the goal'),
                         ('remind [--tools K]', 'remind the model of the goal now')],
     ('agent', 'timer'): TIMER_ROWS,
-    ('agent', 'mail'): [('send --to <root> | --re <n> --status S [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
+    ('agent', 'mail'): [('send --to <root> | --re <n> [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
                         ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
                         ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
                         ('rm <n>...', 'delete letters'),

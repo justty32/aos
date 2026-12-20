@@ -42,7 +42,7 @@ def _bounce(trip, letter, sender, why):
         trip.log(f'dropped a letter that cannot be delivered or answered ({why}): {env}')
         trip.count('dropped')
         return
-    trip.mail(sender, 'FAILED', f'not delivered to {peernode.plain(letter.get("to"))}: {why}',
+    trip.mail(sender, f'FAILED: not delivered to {peernode.plain(letter.get("to"))}: {why}',
               f'The port could not deliver this letter:\n{env}\nwhy: {why}\n', re=letter.get('id'), note='bounce')
     trip.log(f'answered FAILED ({why}): {env}')
     trip.count('bounced')

@@ -19,25 +19,12 @@ Sender and recipient must both be agent instances that follow aos-spec/agent.
 
 A letter is a JSON object.
 
-- Required: `"id"`, `"from"`, `"to"` (endpoint, absolute path), `"at"` (UTC, written as `2026-12-07T14:46:38Z`), `"status"`, `"title"` (one nonempty line without TAB or other control characters [Unicode category Cc]).
-- Optional: `"text"` (body), `"re"` (id of the letter being answered), `"reply_to"` (endpoint for replies instead).
+- Required: `"id"`, `"from"`, `"to"` (endpoint, absolute path), `"title"` (one nonempty line without TAB or other control characters [Unicode category Cc]).
+- Everything else is optional. Common keys: `"at"` (UTC, written as `2026-12-07T14:46:38Z`; send fills it in), `"text"` (body), `"re"` (id of the letter being answered), `"reply_to"` (endpoint for replies instead).
 - Optional: `"topic"` (the matter: a nonempty, single-line tag of at most 80 characters, without TAB or other control characters [Unicode category Cc]). Letters about the same matter share a topic so they can be listed together (`ls --topic`); replies keep it. Receive and read letters without a topic as usual.
 - Suggested keys: `"outputs"` (where results are), `"not_done"` (what was not done), `"decide"` (what the other side must decide). Omit empty keys.
 
-Any other keys may be added; the mailbox keeps them without reading them. Never change a sent letter; send another to add information.
-
-## status
-
-status accepts only six values:
-
-- `REQUEST`: please do something.
-- `PROGRESS`: not done yet; a progress report.
-- `DONE`: done.
-- `BLOCKED`: stuck.
-- `NEEDS-USER`: only the user can decide; I stop here.
-- `FAILED`: gave up.
-
-The last four are final. Anyone accepting a `REQUEST` must eventually send a final reply (with re). Taking a long time is not `BLOCKED`. Nothing checks this.
+A letter is JSON, so any other key may be added, with any JSON value. The mailbox keeps every key unchanged without reading it: `put` and taking in letters at start never reject or drop a key they do not know, `send -j` passes keys through, and `ls -j` and `show -j` print them unchanged. No reader requires an optional key. Never change a sent letter; send another to add information.
 
 ## Delivery
 
@@ -53,7 +40,7 @@ To send a letter to R, the sending side runs R's delivery program and passes the
 
 `put`: receive one letter. The delivery program accepts only `put`; for anything else, return a non-zero exit code and explain in English on stdout. It is intended for send. Anyone running it directly to send a letter must still meet "Sender and recipient" (`put` does not check).
 
-- Check that the letter parses as a JSON object, has required keys, uses one of the six status values, and follows "Letters" for `"title"` and `"topic"`. Otherwise, reject it with a non-zero exit code and an English explanation on stdout. For finer points, see details.
+- Check that the letter parses as a JSON object, has the required keys, and follows "Letters" for `"title"` and `"topic"`. Otherwise, reject it with a non-zero exit code and an English explanation on stdout. For finer points, see details.
 - On acceptance, assign a number, put the letter in the mailbox, and send `new_mail`. Return exit code 0 with empty stdout.
 
 ## When R is running or stopped

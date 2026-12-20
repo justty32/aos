@@ -1,64 +1,66 @@
-這份是 attention 規範的支線「as-attention」：哪個節點帶 attention、它的東西在哪、信與當面問的話怎麼轉給它、別的 agent 怎麼找到 user 節點、兩支工具、停了再起。
+這份是 attention 規範的 as-attention 支線：哪個節點帶 attention、東西在哪、信和當面問的對話輪怎麼轉進來、其他 agent 怎麼找到使用者節點、兩個工具，以及停了再起。
 
 # attention：as-attention
 
 ← [attention](readme.md)
 
-`ext`、清單、「當場拿掉：rm」「清單是登記」見 aos規範/base/ext；「X 這一級能帶上、拿掉的」見 aos規範/agent；通知用的 hook、`new_mail`、`parked` 見 aos規範/agent（hook）與 aos規範/agent/mail；停著等見 aos規範/agent（park）；工具見 aos規範/agent；呼叫見 [main.md](main.md) 與 [main-user.md](main-user.md)。下面 X 是帶 attention 的那隻 agent 的端點。
+`ext`、清單、「當場拿掉：rm」、「清單是登記」：見 aos規範/base/ext。「X 這一級能帶上、拿掉的」：見 aos規範/agent。通知 hook、`new_mail`、`parked`：見 aos規範/agent 的「hook」和 aos規範/agent/mail。擱著：見 aos規範/agent 的「park」。工具：見 aos規範/agent。有哪些呼叫：見 [main.md](main.md) 和 [main-user.md](main-user.md)。下文的 X 是帶 attention 的 agent 的根基。
 
 ## 哪個節點帶
 
-attention 在 X 這一級帶：`X ext add attention`、`X ext rm attention`，或寫在原始碼夾最上面那一級的清單裡。它是給使用者坐在後面的那一個節點用的，那個節點的 llm 就是使用者（一隻 human agent）。沒有人檢查這一點：llm 是模型的 agent 也可以帶，那它排的就是給讀它那條隊的人的東西。
+attention 在 X 這一級帶上：用 `X ext add attention` 帶上、用 `X ext rm attention` 拿掉，也可以在原始碼夾最上層的清單裡列出。它是給使用者坐在後面的那一個節點用的，那個節點的 llm 就是使用者（人類 agent）。沒有人會檢查這點：用模型當 llm 的 agent 也可以帶，這樣它就會把東西排進佇列，給讀這個佇列的人看。
 
-一次性的 agent 不能帶（它沒有端點）。
+只跑一次的 agent 不能帶（它們沒有根基）。
 
 ## 東西在哪
 
-- 請求：在 X，字以 `attention` 開頭；另外在 `X/attention/.sock`，同樣的呼叫、少掉第一個字。兩個都只在帶著的時候有。`X/attention` 是 X 的 attention 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）；沒有 `X/attention/.exec`。
-- `X/attention/`：它自己的夾：各筆、帳，還有這個節點自己的標準與上限表（有的話，見支線 standard）。把 attention 拿掉時這個夾留著，帶回來時再讀。
+- 請求：在 X，第一個字是 `attention`；在 `X/attention/.sock`，同樣的呼叫不用帶第一個字。只有帶著 attention 時，這兩種叫法才有。`X/attention` 是 X 的 attention 面向夾（見 aos規範/base/ext 的「兩種寫法是同一個呼叫」）；沒有 `X/attention/.exec`。
+- `X/attention/`：attention 自己的夾，裡面有項目、帳本，以及節點自己的標準和上限表（如果有的話，見標準支線）。拿掉 attention 時，夾會留下；再帶上時會重新讀這個夾。
 - `X/user-state.json` 是節點的，不是 attention 的（見 main-user 的「user-state」）。
 
 ## 信會轉進來
 
-帶著 attention 的時候，`new_mail` 上掛著一支通知用的 hook `mail_to_user`。寄到 X 信箱的每一封信都變成一筆，所以寄信繞不過這條隊：
+帶著 attention 時，`new_mail` 上會掛一個通知 hook `mail_to_user`。每封進到 X 信箱的信都會變成一個項目，所以信不會繞過佇列：
 
-| 信的狀態 | 變成 |
+信的標題字是 `"title"` 的第一個字（用空白切開），如果字尾有 `:`，就去掉一個：`NEEDS-USER: merge?` 的標題字是 `NEEDS-USER`。信沒有狀態；寄信的人就照這個慣例用標題字來代替。
+
+| 信的標題字 | 會變成 |
 |---|---|
-| `NEEDS-USER`、`BLOCKED` | 要回的一題，種類 `open` |
-| `REQUEST` | 要回的一題，種類 `do` |
+| `NEEDS-USER`、`BLOCKED` | 一個請求，種類是 `open` |
+| `REQUEST` | 一個請求，種類是 `do` |
 | 其他 | 一則通知 |
 
-- 信本身不改、不搬、不標成讀過。那一筆寫著信的號碼，使用者可以到信箱讀原信。
-- 信不會被退：寄的人沒有叫 attention，沒辦法回它一個 2。不合標準的地方改成標在那一筆上。不是使用者那種語言的信只顯示一行（誰寄的、哪一封），不顯示內文。
-- 那一筆記在寄件人的帳上，跟用 `ask` 送的一樣。
-- 回那一筆，就是回那封信，並把它標成讀過（見 main-user 的「答案怎麼送回去」）。
-- 帶上 attention 時信箱裡已經有的信照舊：只有之後到的才轉。
+- 信本身不會被改動、移走或標成已讀。項目會寫出信的編號，讓使用者能到信箱讀原信。
+- 信一律不會被拒收：寄信的人沒有叫 attention，不能用返回碼 2 回覆。有不合標準的地方，就標在項目上。不是用使用者語言寫的信只會顯示一行（誰寄的、哪一封），絕不顯示內文。
+- 這個項目跟用 `ask` 送來的項目一樣，算在寄信的人帳上。
+- 回答項目就會回信，並把原信標成已讀（見 main-user 的「答案怎麼送回去」）。
+- 帶上 attention 時，已經在信箱裡的信保持原樣：只有之後到的信才會轉進來。
 
 ## 當面問的會轉進來
 
-帶著 attention 的時候，`parked` 上掛著一支通知用的 hook `talk_to_user`。有人直接對 user 節點說話（`X agent ask`）、那一輪停著等人回的時候，那一輪變成一題種類 `open` 的 ask，問的人是說話的那一隻。回那一題就是回那一輪並放行它；對那一題說不用問，就是取消那一輪。什麼都沒有被擋：說話的那個呼叫照舊過去。
+帶著 attention 時，`parked` 上會掛一個通知 hook `talk_to_user`。有人直接跟使用者節點說話（`X agent ask`），而這一輪擱著等人來回答時，這一輪就會變成發話者送來的一個 `open` 請求。回答項目就會回答這一輪，讓它不再擱著；丟掉項目就會取消這一輪。這不會擋住任何事：發話者的呼叫照常進行。
 
-照舊的方式回掉的一輪（直接寫在人的桌上），它那一筆以答過結束。
+如果照舊直接在人的桌上寫下答案，這一輪的項目也會以已回答結束。
 
 ## 拿掉的時候
 
-`X ext rm attention` 把兩支 hook 與 `X/attention/.sock` 拿掉，並結束每個等著的 `listen`。之後 `X attention ...` 退 2、回 `unknown call`；信照沒有 attention 以前那樣進信箱，當面問的照以前那樣停著等。`X/attention/` 裡什麼都不刪；`ext add` 之後隊伍照原樣回來。
+`X ext rm attention` 會拿掉兩個 hook 和 `X/attention/.sock`，並結束所有還在等的 `listen`。從那時起，`X attention ...` 會回傳 2 並顯示 `unknown call`，信會像還沒有 attention 時一樣進信箱，當面問的對話輪也會照舊擱著。`X/attention/` 裡的東西都不會刪掉；`ext add` 會讓佇列回到原來的樣子。
 
 ## 怎麼找到 user 節點
 
-別的 agent 靠環境變數 `AOS_USER_KERNEL` 找到 user 節點：它指到整個 user 節點的根，不是指到這個擴充。呼叫寫成 `aos req "$AOS_USER_KERNEL" attention ask --from "$AOS_AGENT_SELF" ...`，不寫死路徑。
+其他 agent 透過 env 名稱 `AOS_USER_KERNEL` 找到使用者節點：它指的是整個使用者節點的根，不是擴充的根。呼叫寫成 `aos req "$AOS_USER_KERNEL" attention ask --from "$AOS_AGENT_SELF" ...`，絕不用固定路徑。
 
-- 這個名字在起一隻 agent 時給（`kernel exec --env AOS_USER_KERNEL=...`），跟 `AOS_LLM_KERNEL` 一樣。
-- 起的時候沒給的，到它那棵樹的手冊寫的位置去找。
+- 跟 `AOS_LLM_KERNEL` 一樣，這個名稱在 agent 啟動時交給它（`kernel exec --env AOS_USER_KERNEL=...`）。
+- 如果 agent 啟動時沒拿到這個名稱，就照它所在那棵樹的手冊去找節點。
 
 ## 工具
 
-沒有殼的 agent 用兩支工具 `user_ask` 與 `user_notify`。參數是 `ask`、`notify` 的旗標（`kind`、`level`、`by`、`topic`、`replace`）、`item`（那一筆）與 `check`（只判）。工具先看 `AOS_USER_KERNEL`，沒有就往上找最近的 `kernel/procs/user`；`--from` 一律是這隻 agent 自己。
+沒有 shell 的 agent 用兩個工具：`user_ask` 和 `user_notify`。參數是 `ask` 和 `notify` 的旗標（`kind`、`level`、`by`、`topic`、`replace`），還有 `item`（項目）和 `check`（只判定）。工具用 `AOS_USER_KERNEL` 找使用者節點；沒有這個名稱時，就找 agent 上方最近的 `kernel/procs/user`。`--from` 一律是 agent 自己。
 
-工具印出那個呼叫印的東西。返回碼就是那個呼叫的，只改一處：`ask` 退 3（收下了）的時候工具退 0，因為 agent 把工具任何不是 0 的返回碼都當成失敗給模型看。所以 `user_ask` 退 0 是收下了、還沒答：答案之後用信送來。其餘的返回碼原樣，算工具失敗，印的還是那幾行。
+呼叫印出什麼，工具就印出什麼。返回碼也跟呼叫一樣，只有一個例外：`ask` 回傳 3（已收下）時，工具回傳 0，因為只要工具回傳的不是 0，agent 就會告訴模型工具失敗了。所以 `user_ask` 回傳 0 只表示已收下，不是已回答：答案之後會以信送來。其他返回碼都原樣傳回，表示工具失敗，印出的內容也不變。
 
 ## 停了再起
 
-attention 知道的全部都在 `X/attention/`，一有變動就寫下去。節點停了再起（自己停，或整棵一起停），隊伍、號碼、哪些看過、是哪條路拿的、帳都跟原來一樣；沒有哪一筆出現兩次。被停下來打斷的 `listen`，由呼叫的人再叫一次。
+attention 知道的事都放在 `X/attention/` 裡，有變動就寫進去。節點停了再起，不管是自己再起還是跟整棵樹一起再起，佇列、編號、顯示過哪些東西、是用哪種方式顯示的，以及帳本，都跟原來一樣；同一個項目不會出現兩次。如果停的時候中斷了 `listen`，就由原本叫的人再叫一次。
 
-節點停著的時候，`X attention ...` 照任何停著的 proc 那樣回（aos規範/base/req），信照常在收件口等；起來之後才轉進來。
+節點停著時，`X attention ...` 的回應跟其他停著的 proc 一樣（aos規範/base/req），信也照常在收信口等著；等節點再起時，信就會轉進來。

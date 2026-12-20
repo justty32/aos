@@ -8,7 +8,7 @@ This file contains the details of the mail spec; each section uses the correspon
 
 - `"title"` must be one nonempty line without TAB or other control characters.
 - If present, `"topic"` must be a string: one nonempty line of at most 80 characters, without TAB or other control characters.
-- Do not check other keys' formats or compare `"to"`.
+- Do not check other keys' formats or compare `"to"`. Keys not named in "Letters" are kept as they are.
 
 ## When R is running or stopped
 
@@ -18,9 +18,9 @@ Do not recheck stored letters for control characters when taking them into the m
 
 The `-j` JSON:
 
-- The mailbox fills in `"id"`, `"from"`, and `"at"`; they cannot be supplied.
-- `"to"` and `"status"` cannot be included either; supply them only through `--to` and `--status`.
-- Supply `"re"` only once, not through both `--re` and JSON `"re"`.
+- send fills in `"id"`, `"from"`, and `"at"` itself; a JSON object with any of them is refused (non-zero exit code, English explanation on stdout, nothing sent).
+- `"to"` in the JSON means the same as `--to`. Give `"to"` only once, not through both `--to` and JSON `"to"`; likewise `"re"` (not both `--re` and JSON `"re"`).
+- Every other key goes into the letter unchanged, whatever its value.
 
 ## Replies and topic in send
 
@@ -32,14 +32,14 @@ The `-j` JSON:
 One letter per line:
 
 ```
-number TAB in|out TAB new|seen|- TAB status TAB other side TAB at TAB title
+number TAB in|out TAB new|seen|- TAB other side TAB at TAB title
 ```
 
-For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in title and topic as spaces to preserve the column count.
+For a letter without `"at"`, print `-` in that column. For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in title and topic as spaces to preserve the column count.
 
 ## show and rm
 
-- `show`: one "key: value" per line, with the body last. `-j` prints the letter unchanged.
+- `show`: one "key: value" per line: first the keys of "Letters" that are present (`id`, `from`, `to`, `at`, `title`, `topic`, `re`, `reply_to`), then every other key, with a value that is not a string written as compact JSON; the body last. `-j` prints the letter unchanged.
 - If `"re"` identifies a letter still in the mailbox, print an extra line with its number and title.
 
 ## mail_notify
@@ -47,7 +47,7 @@ For a letter with `"topic"`, add one column after the title: TAB topic. Omit it 
 An example line:
 
 ```
-[mail] 2 new: #7 REQUEST from main/repo-aos/main (/…/run/main/kernel/procs/repo-aos/kernel/procs/main) [dept-1212]: <title>; #8 DONE from bob (/…/bob): <title>. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.
+[mail] 2 new: #7 from main/repo-aos/main (/…/run/main/kernel/procs/repo-aos/kernel/procs/main) [dept-1212]: <title>; #8 from bob (/…/bob): <title>. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.
 ```
 
 - Write the sender as a short name, followed by the full, unshortened endpoint in parentheses. The short name: the one path part just before the first `kernel/procs` in the endpoint (only that part, not the whole prefix), followed by the part after each `kernel/procs`, joined with `/` (`main/repo-aos/main` above). If there is no `kernel/procs`, use the last two parts.

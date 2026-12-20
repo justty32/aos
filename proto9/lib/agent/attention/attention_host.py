@@ -30,9 +30,9 @@ class Host:
     def req(self, root, argv):
         return L.req_capture(root, argv, timeout=5)
 
-    def mail_send(self, status, title, text, topic, extra=None, to=None, re=None):
+    def mail_send(self, title, text, topic, extra=None, to=None, re=None):
         """-> (the letter's number, None) or (None, why it was not sent)."""
-        argv = ['send', '--status', status, '--topic', topic, '-j'] + (['--re', str(re)] if re is not None else ['--to', to])
+        argv = ['send', '--topic', topic, '-j'] + (['--re', str(re)] if re is not None else ['--to', to])
         body = dict(extra or {}, title=L.one_line(title, 200) or '-', text=text or '')
         buf = Buf()
         rc = self.a.h_mail(argv, io.BytesIO(json.dumps(body, ensure_ascii=False).encode()), buf)

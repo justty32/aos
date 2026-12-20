@@ -1,6 +1,6 @@
 {
  "name": "mail_ls",
- "description": "List your letters: number, in/out, new/seen, status, other agent, time, title, and the topic if it has one.",
+ "description": "List your letters: number, in/out, new/seen, other agent, time, title, and the topic if it has one.",
  "inputSchema": {
   "type": "object",
   "properties": {

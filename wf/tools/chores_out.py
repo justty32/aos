@@ -44,7 +44,7 @@ def mail_findings(to, script, findings, page_path):
         body.append("- … and %d more" % (n - MAX_LISTED))
     body.append("full page: " + (page_path if page_path else "not written (run %s -o FILE)" % script))
     cmd = [os.path.join(env["AOS_HOME"], "bin", "aos"), "req", env["AOS_AGENT_SELF"], "agent", "mail", "send",
-           "--to", to, "--status", "DONE", "--topic", "chores", title]
+           "--to", to, "--topic", "chores", title]
     try:
         p = subprocess.run(cmd, env=env, input="\n".join(body) + "\n", capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:

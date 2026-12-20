@@ -1,6 +1,6 @@
 #!/bin/sh
 # mail_notify: the notify hook on new_mail that an agent source has by default ("mail_notify" in aos-spec/agent/mail).
-# Says one line to the agent itself: "[mail] N new: #n STATUS from <short name> (<the whole root>) [topic]: <title>; ...
+# Says one line to the agent itself: "[mail] N new: #n from <short name> (<the whole root>) [topic]: <title>; ...
 # [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each), --from the letters' sender when they
 # all have one, else the event's "agent" (a hook has no AOS_AGENT_SELF, "No --from, no from" in aos-spec/agent/from).
 line=$(python3 -c 'import json, os, sys, unicodedata
@@ -34,7 +34,7 @@ def flat(s):
 def item(l):
     t = l.get("topic")
     top = " [%s]" % flat(t) if isinstance(t, str) and flat(t) else ""
-    return "#%s %s from %s%s: %s" % (l.get("n"), l.get("status"), who(l.get("from")), top, flat(l.get("title", "")))
+    return "#%s from %s%s: %s" % (l.get("n"), who(l.get("from")), top, flat(l.get("title", "")))
 def part(xs, more):
     s = "; ".join(item(l) for l in xs[:5])
     return s + (" (and %d more: %s)" % (len(xs) - 5, more) if len(xs) > 5 else "")

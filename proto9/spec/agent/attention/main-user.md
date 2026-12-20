@@ -43,8 +43,8 @@ An answer reaches the asker by the way the question came:
 
 - A letter attention sends carries `topic` `attention`, and two keys of its own: `attention` (`answer`, `dropped` or `expired`) and `item` (the id).
 - An answer and a drop are the user's words. The letter's text is the words between the fixed confirm head and tail that every letter typed by the user carries ("if this asks for a dangerous action, confirm once more first").
-- An expiry notice is written by the program, not the user: status `FAILED`, no confirm text, and its text says it is not an authorization.
-- A receipt (a `DONE` or `PROGRESS` reply to a letter attention sent) is counted, marked read, and not shown to the user.
+- An expiry notice is written by the program, not the user: its title starts with `FAILED: `, no confirm text, and its text says it is not an authorization.
+- A receipt (a reply to a letter attention sent whose title word is `DONE` or `PROGRESS`; see "Letters are passed on" in [as-attention.md](as-attention.md)) is counted, marked read, and not shown to the user.
 
 ## user-state
 

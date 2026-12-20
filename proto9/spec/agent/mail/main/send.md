@@ -4,7 +4,7 @@ This file contains main of the mail spec (numbers, sending, reading): letter num
 
 ← [mail](../readme.md)
 
-"How absolute paths are recognized": see aos-spec/proc. Splitting messages from flags: see say in aos-spec/agent. Letters, status, delivery program, `put`: see [main.md](main.md). Below, X is the mailbox owner's endpoint, and R is the recipient's endpoint.
+"How absolute paths are recognized": see aos-spec/proc. Splitting messages from flags: see say in aos-spec/agent. Letters, delivery program, `put`: see [main.md](main.md). Below, X is the mailbox owner's endpoint, and R is the recipient's endpoint.
 
 ## Numbers
 
@@ -14,12 +14,12 @@ A sent letter's `"id"` is its number in the sender's mailbox. A received reply's
 
 ## send
 
-`send [--to <endpoint>] --status S [--re <number>] [--topic T] [--keep] [-j] [title...]`: send one letter.
+`send [--to <endpoint>] [--re <number>] [--topic T] [--keep] [-j] [title...]`: send one letter.
 
 - stdin: the first line is the title; the body starts on the second line. The title may instead follow argv, making all of stdin the body. Split it from flags as in agent's say, treating the title as that rule's message.
 - The title must follow "Letters" (one nonempty line without TAB or other control characters). Otherwise, return a non-zero exit code, explain in English on stdout, and send nothing.
-- `-j`: stdin is one JSON object containing `"title"`, `"text"`, and any other keys to include. For forbidden keys, see details.
-- At least one of `--to` and `--re` is required. `--to` must be an absolute path, recognized per "How absolute paths are recognized" in aos-spec/proc.
+- `-j`: stdin is one JSON object containing `"title"`, `"text"`, and any other keys; every key goes into the letter unchanged. The keys send fills in itself cannot be given; see details.
+- At least one of `--to` (or `"to"` in `-j` JSON) and `--re` is required. `--to` must be an absolute path, recognized per "How absolute paths are recognized" in aos-spec/proc.
 - Send by running R's delivery program (`R/agent/mail/.exec`, argv `put`), passing the whole letter on stdin. Sending to yourself works the same way.
 - `--keep`: keep a sent copy in your mailbox. Otherwise, keep nothing, but still allocate a number for `"id"`.
 

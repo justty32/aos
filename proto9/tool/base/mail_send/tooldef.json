@@ -16,17 +16,6 @@
     "type": "integer",
     "description": "for a letter you read and is gone: its id (the id: line mail_show printed); give to = its from: line"
    },
-   "status": {
-    "type": "string",
-    "enum": [
-     "REQUEST",
-     "PROGRESS",
-     "DONE",
-     "BLOCKED",
-     "NEEDS-USER",
-     "FAILED"
-    ]
-   },
    "title": {
     "type": "string",
     "minLength": 1,
@@ -46,10 +35,13 @@
    "keep": {
     "type": "boolean",
     "description": "true = keep a copy in your mailbox"
+   },
+   "extra": {
+    "type": "object",
+    "description": "any other keys of the letter (nested objects and arrays allowed), carried through unchanged; not id, from, at, to"
    }
   },
   "required": [
-   "status",
    "title"
   ],
   "additionalProperties": false

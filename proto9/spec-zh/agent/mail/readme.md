@@ -1,27 +1,27 @@
-這份是 agent 的子領域 mail 的規範：把一封信放進另一隻 agent 的信箱。
+這份是 mail 規範，mail 是 agent 的子領域：把一封信放進另一個 agent 的信箱。
 
 # mail：mail 規範
 
 ← [agent](../readme.md)
 
-一隻 agent 一個信箱，東西都放 `X/agent/mail/` 底下。信不進對話；對方自己決定什麼時候看、要不要做：信是情報與請求，不是命令。寄信就是跑收件人的投遞程式 `R/agent/mail/.exec`；對方停著、睡著也收得到。信箱主人用 `send`、`ls`、`show`、`rm`。
+每個 agent 都有一個信箱，信箱裡的東西全放在 `X/agent/mail/` 下。信不會進入對話。收信的人自己決定什麼時候讀、要不要照著做：信提供資訊或提出請求，不是命令。要寄信，就跑收信人的投遞程式 `R/agent/mail/.exec`；對方就算停了或睡著也收得到。信箱主人用 `send`、`ls`、`show`、`rm`。
 
-寄信是獨立的一類：不是請求，也不是 exec；怎麼寄由這份自己定。say、ask 是現在說、進對話，對方要在跑；mail 是放著，對方停著、睡著也收得到，有 status、有回信。兩種都能用。
+寄信是另一類操作：不是請求，也不是 exec；這份規範定義怎麼投遞。say 和 ask 會立刻進入對話，對方得跑著才行。mail 會在信箱裡等，就算對方停了或睡著也一樣，還能標明回的是哪封信。兩種方式都能用。
 
-要寄信、讀信的人，與做 agent 的人要讀。
+如果你會寄信、讀信，或打造 agent，就讀這份規範。
 
 ## 由來
 
-agent 之間只靠 say、ask，對方停著就說不上話，也沒有「這件事做完了沒」的回報。mail 讓信先放進對方的信箱，等它起來再看，回信對得上是回哪一封。
+如果只有 say 和 ask，對方停了，agent 就不能跟對方聯絡，也不能回報工作做完了沒。mail 把信放進收信人的信箱，讓對方啟動時能讀，也會標明回的是哪封信。
 
 ## 夾裡有什麼
 
-| 組 | 名字 | 是什麼 |
+| 分組 | 名稱 | 內容 |
 |---|---|---|
-| 主線 | [main/main.md](main/main.md) | 寄件人、收件人與信（鍵、status）；投遞與收（投遞程式、`put`、停著時、壞的信） |
-| 主線 | [main/send.md](main/send.md) | 號碼、寄（`send`）、讀（`ls`、`show`、`rm`） |
-| 主線 | [main/event.md](main/event.md) | 事件 `new_mail`、誰能用、log；接上 agent（請求、投遞程式、起來時收信、停的時候） |
-| 細項 | [main/detail.md](main/detail.md) | 主線幾條的邊角：`put` 的檢查、`send -j` 與 `--re`、`ls` 與 `show` 的格式、`mail_notify` 印的那句 |
-| 實作 | [impl.md](impl.md) | 規範不要求：出廠的 `mail_notify` 放在哪，與可以頂替它的 `mail_gate` |
+| 主線 | [main/main.md](main/main.md) | 寄信人、收信人和信（必填的鍵、任何其他鍵）；投遞和收信（投遞程式、`put`、停著時、錯誤的信） |
+| 主線 | [main/send.md](main/send.md) | 編號、寄信（`send`）、讀信（`ls`、`show`、`rm`） |
+| 主線 | [main/event.md](main/event.md) | `new_mail` 事件、誰能用、log；接上 agent（請求、投遞程式、啟動時收信、停） |
+| 細項 | [main/detail.md](main/detail.md) | 主線幾條規則的特殊情況：`put` 的檢查、`send -j` 和 `--re`、`ls` 和 `show` 的格式、`mail_notify` 印出的那一行 |
+| 實作 | [impl.md](impl.md) | 規範沒要求的部分：隨附的 `mail_notify` 放在哪裡，以及能代替它的 hook `mail_gate` |
 
-會跑的：沒有。
+可跑的檔：沒有。

@@ -40,8 +40,8 @@ A stub is the folder `N/root/<path>` for one agent of M. It holds that agent's d
 A letter put in a stub is carried to M by the next `sync` that sends. There the port for this machine puts it into the mailbox of the agent the stub stands for, with its addresses rewritten for M.
 
 - `"id"`, `"re"`, `"topic"`, the text, and every other key cross unchanged. A reply therefore names the letter it answers.
-- `"from"` and `"reply_to"` must be agents of this machine or stubs of one of its ports. A letter with any other is not carried; the port answers it here with a `FAILED` letter.
-- A letter that cannot be delivered on M is answered from there with a `FAILED` letter. See details.
+- `"from"` and `"reply_to"` must be agents of this machine or stubs of one of its ports. A letter with any other is not carried; the port answers it here with a failure letter (its title starts with `FAILED: `).
+- A letter that cannot be delivered on M is answered from there with a failure letter. See details.
 
 ## The attached program
 
@@ -69,7 +69,7 @@ Only one `sync` of a port runs at a time. A second one prints that one is runnin
 
 When a timer runs `sync` (`AOS_TIMER` is set) and letters wait to be sent, the program first says one message to the port's agent and waits a set time before loading. Run by anyone else, `sync` loads at once and says nothing.
 
-- The message lists envelopes only: sender, receiver, status, id, size. It never holds a title or a text. It also gives the `hold` and `go` lines.
+- The message lists envelopes only: sender, receiver, id, size. It never holds a title or a text. It also gives the `hold` and `go` lines.
 - The ship does not wait for an answer. When the time is over it loads, unless sending is held by then.
 - With no letter to send, nothing is said.
 
@@ -103,7 +103,7 @@ The port's own agent releases only a hold it placed itself. Any other caller rel
 
 ### What the program does as the port
 
-Letters the program writes (`FAILED` answers, reports to the window) are sent by a request to N, so their sender is the port whoever ran the program. A line for the port's agent is a say to N.
+Letters the program writes (failure letters, reports to the window) are sent by a request to N, so their sender is the port whoever ran the program. A line for the port's agent is a say to N.
 
 While N is stopped or asleep, loading and unloading go on. What could not be said or sent is kept and done at the start of a later `sync`.
 

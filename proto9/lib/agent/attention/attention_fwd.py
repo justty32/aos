@@ -12,9 +12,9 @@ import attention_item as item
 import attention_queue as queue
 from attention_store import now, parse_ts, read_json, ts
 
-BY_STATUS = {'NEEDS-USER': ('ask', 'open'), 'BLOCKED': ('ask', 'open'), 'REQUEST': ('ask', 'do')}      # the rest: a note
+BY_HABIT = {'NEEDS-USER': ('ask', 'open'), 'BLOCKED': ('ask', 'open'), 'REQUEST': ('ask', 'do')}      # the rest: a note
 NOTE_TOPIC, COPY_TOPIC = 'butler', 'attention-in'
-RECEIPT = ('DONE', 'PROGRESS')
+RECEIPT = ('DONE', 'PROGRESS')      # habit words of a title: a reply that starts so is "got it"
 
 
 def conf(A):
@@ -93,7 +93,7 @@ def make(A, typ, kind, frm, doc, src, level='normal', **more):
 
 
 def letter_item(A, n, l, unscreened):
-    typ, kind = BY_STATUS.get(l.get('status'), ('notify', None))
+    typ, kind = BY_HABIT.get(item.habit(l.get('title')), ('notify', None))
     doc = {'title': L.one_line(str(l.get('title') or ''), 200)}
     if isinstance(l.get('text'), str) and l['text'].strip():
         doc['text'] = l['text'].strip()
@@ -141,7 +141,7 @@ def note(A, n, l, c):
                 A.end(x, 'replaced')
     frm = (row.get('from') if row else None) or l.get('from') or 'unknown'
     typ, kind = ('ask', 'decide') if what == 'decide' else ('ask', 'open') if what == 'high' else ('notify', None) if what else \
-        BY_STATUS.get(l.get('status'), ('notify', None))
+        BY_HABIT.get(item.habit(title), ('notify', None))
     more = {'marks': [what]} if what in ('suspect', 'unsure') else {}
     tr = translated(A, c, orig, frm) if orig is not None else None
     it = make(A, typ, kind, frm, doc, {'kind': 'note', 'n': n, 'orig': orig}, 'high' if what == 'high' else 'normal', **more)
@@ -166,7 +166,7 @@ def mail(A, stdin, out):
         l = A.host.mail_letter(n)
         if l is None:
             continue
-        if str(l.get('re')) in A.store.state['sent'] and l.get('status') in RECEIPT:
+        if str(l.get('re')) in A.store.state['sent'] and item.habit(l.get('title')) in RECEIPT:
             done[str(n)] = 'receipt'      # "got it" to a letter of ours: counted, not shown
             A.host.mail_seen(n)
             A.store.ledger('receipt', n=n, **{'from': l.get('from')})
@@ -225,9 +225,9 @@ def copy_to_butler(A, it, hold=True):
     body = '\n'.join([d.get('text', '')] + [f'{o["key"]} {o["text"]} -> {o["then"]}' for o in d.get('options') or ()]
                      + ([f'recommend {d["recommend"]}: {d.get("why", "")}'] if d.get('recommend') else [])
                      + [f'step: {s}' for s in d.get('steps') or ()]).strip()
-    n, why = A.host.mail_send(to=c['butler'], status='NEEDS-USER', title=f'{it["id"]} {it.get("kind")} {d.get("title", "")}',
+    n, why = A.host.mail_send(to=c['butler'], title=f'{it["id"]} {it.get("kind")} {d.get("title", "")}',
                               text=body, topic=COPY_TOPIC,
-                              extra={'orig': {'n': it['id'], 'from': w, 'status': 'NEEDS-USER', 'kind': it.get('kind'),
+                              extra={'orig': {'n': it['id'], 'from': w, 'kind': it.get('kind'),
                                               'level': it.get('level'), 'way': (it.get('src') or {}).get('kind', 'ask')}})
     if n is None:
         A.log(f'{it["id"]}: not copied to the butler ({L.one_line(why or "", 200)})')

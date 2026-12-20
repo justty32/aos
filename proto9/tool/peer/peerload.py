@@ -15,7 +15,7 @@ def _unsendable(trip, rel, which, name, letter, size, why):
     env = peernode.envelope(letter, size)
     sender = letter.get('from')
     if isinstance(sender, str) and sender.startswith('/') and letter.get('peer_note') is None:
-        trip.mail(sender, 'FAILED', f'not carried to {trip.conf.peer}: {why}',
+        trip.mail(sender, f'FAILED: not carried to {trip.conf.peer}: {why}',
                   f'The port did not load this letter:\n{env}\nwhy: {why}\n', re=letter.get('id'), note='bounce')
     trip.log(f'not loaded ({why}): {env}')
     trip.count('refused')

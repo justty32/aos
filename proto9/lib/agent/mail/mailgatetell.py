@@ -39,7 +39,7 @@ def flat(s):
 def item(l):
     t = l.get('topic')
     top = ' [%s]' % flat(t) if isinstance(t, str) and flat(t) else ''
-    return '#%s %s from %s%s: %s' % (l.get('n'), l.get('status'), who(l.get('from')), top, flat(l.get('title', '')))
+    return '#%s from %s%s: %s' % (l.get('n'), who(l.get('from')), top, flat(l.get('title', '')))
 
 
 def part(xs, more):

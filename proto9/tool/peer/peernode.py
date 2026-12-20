@@ -18,8 +18,8 @@ def plain(s):
 
 
 def envelope(letter, size):
-    """One line of what is on a letter's envelope: who to whom, status, id, size. Never its title or its text."""
-    return (f'{plain(letter.get("from"))} -> {plain(letter.get("to"))}  {plain(letter.get("status"))}  '
+    """One line of what is on a letter's envelope: who to whom, id, size. Never its title or its text."""
+    return (f'{plain(letter.get("from"))} -> {plain(letter.get("to"))}  '
             f'id {plain(letter.get("id"))}  {size} bytes')
 
 
@@ -43,7 +43,7 @@ def _send(conf, item):
     body = {'title': item['title'], 'text': item['text'], 'peer_note': item['note']}
     if item.get('re') is not None:
         body['re'] = item['re']
-    return _aos(['req', conf.node, 'agent', 'mail', 'send', '--to', item['to'], '--status', item['status'], '-j'],
+    return _aos(['req', conf.node, 'agent', 'mail', 'send', '--to', item['to'], '-j'],
                 json.dumps(body, ensure_ascii=False).encode('utf-8'))
 
 
@@ -71,17 +71,17 @@ def say(conf, state, text, log):
     return _do(conf, state, {'kind': 'say', 'text': text}, log)
 
 
-def mail(conf, state, to, status, title, text, log, re=None, note='report'):
+def mail(conf, state, to, title, text, log, re=None, note='report'):
     """Send a letter as the port. note marks it as written by this program ("peer_note" in the letter): 'report' to
     the window, 'bounce' for a letter that could not be carried. -> True when it was sent."""
-    return _do(conf, state, {'kind': 'mail', 'to': to, 'status': status, 'title': plain(title), 'text': text,
+    return _do(conf, state, {'kind': 'mail', 'to': to, 'title': plain(title), 'text': text,
                              're': re, 'note': note}, log)
 
 
 def report(conf, state, title, text, log):
-    """A PROGRESS letter to the window, when conf names one."""
+    """A progress letter to the window, when conf names one."""
     if conf.window:
-        mail(conf, state, conf.window, 'PROGRESS', title, text, log)
+        mail(conf, state, conf.window, title, text, log)
 
 
 def flush(conf, state, log):

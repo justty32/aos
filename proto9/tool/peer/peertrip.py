@@ -60,8 +60,8 @@ class Trip:
         self.tells.append(line)
         self.log(f'for the port\'s agent: {line}')
 
-    def mail(self, to, status, title, text, re=None, note='report'):
-        return peernode.mail(self.conf, self.state, to, status, title, text, self.log, re=re, note=note)
+    def mail(self, to, title, text, re=None, note='report'):
+        return peernode.mail(self.conf, self.state, to, title, text, self.log, re=re, note=note)
 
     def say_tells(self):
         """Say the gathered lines to the port's agent as one message."""

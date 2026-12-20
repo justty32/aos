@@ -76,10 +76,11 @@ def send(A, it, title, text, what, wrap, re=None, to=None):
     letter). wrap: the user's own words get the fixed confirm text around them (butlerwrap). -> the letter's number or None."""
     if wrap:
         text = A.wrap(text)
-    n, why = A.host.mail_send(to=to, re=re, status='DONE' if wrap else 'FAILED', title=title, text=text, topic=TOPIC,
+    title = title if wrap else f'FAILED: {title}'
+    n, why = A.host.mail_send(to=to, re=re, title=title, text=text, topic=TOPIC,
                               extra={'attention': what, 'item': it['id']})
     if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender
-        n, why = A.host.mail_send(to=to, status='DONE' if wrap else 'FAILED', title=title, text=text, topic=TOPIC,
+        n, why = A.host.mail_send(to=to, title=title, text=text, topic=TOPIC,
                                   extra={'attention': what, 'item': it['id']})
     if n is None:
         A.store.ledger('undelivered', id=it['id'], what=what)

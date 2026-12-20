@@ -8,7 +8,7 @@ from aostime import utc_iso
 from mailgatefree import req, whole
 
 DOS = ('drop', 'now', 'hold')
-FIELDS = ('from', 'status', 'topic', 'title')
+FIELDS = ('from', 'topic', 'title')
 TOLD_FILE = 'mail-gate-told.json'
 TOLD_MAX = 2000
 CTX_KEY = 'hold_when_context_over'
@@ -112,7 +112,7 @@ def check_rules(d):
         for k in ('from', 'title'):
             if k in r and not isinstance(r[k], str):
                 raise ValueError('rule %d: "%s" is not a string (a glob)' % (i, k))
-        for k in ('status', 'topic'):
+        for k in ('topic',):
             if k in r and not (isinstance(r[k], str) or
                                (isinstance(r[k], list) and all(isinstance(x, str) for x in r[k]))):
                 raise ValueError('rule %d: "%s" is not a string or a list of strings' % (i, k))

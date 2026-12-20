@@ -7,10 +7,10 @@ Mail: letters between agents. You ask your own root, `$AOS_AGENT_SELF`, never th
 Letters between agents: a letter waits in the other agent's mailbox, also while that agent is stopped, and stays out of its conversation. To talk to a running agent right now, use `say` or `ask`.
 Spec: `iface/agent/mail/readme.md`
 
-## status
+## letter
 
-The word on every letter that says what kind it is: `REQUEST`, `PROGRESS`, `DONE`, `BLOCKED`, `NEEDS-USER` or `FAILED`. Whoever takes a `REQUEST` owes a last answer.
-Spec: `iface/agent/mail/main/main.md#/status`
+A letter is a JSON object. Only `id`, `from`, `to` and `title` are required; everything else is optional, and any key may be added with `-j` (except `id`, `from`, `at`, which `send` sets itself). There is no status field. A habit, nothing more: start the title with a word like `REQUEST:`, `DONE:`, `BLOCKED:`, `NEEDS-USER:` or `FAILED:` so the reader sees what kind it is at a glance.
+Spec: `iface/agent/mail/main/main.md#/Letters`
 
 ## topic
 
@@ -27,11 +27,11 @@ Spec: `iface/agent/mail/main/main.md#/Delivery`
 ## mail send
 
 - Write to another agent R:
-  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R --status REQUEST 'the title'`
+  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R 'REQUEST: the title'`
 - Answer letter 3:
-  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --re 3 --status DONE 'the title'`
+  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --re 3 'DONE: the title'`
 - Mark the matter, and keep a copy:
-  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R --status PROGRESS --topic build --keep 'half done'`
+  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R --topic build --keep 'PROGRESS: half done'`
 - Without a shell:
   the tool `mail_send`
 

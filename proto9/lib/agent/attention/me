@@ -99,7 +99,7 @@ def mail_send(root, rest):
     import butlerwrap
     data = sys.stdin.read()
     words = [w for w in rest[:rest.index('--')] if not w.startswith('-')] + rest[rest.index('--') + 1:] if '--' in rest else \
-        [w for i, w in enumerate(rest) if not w.startswith('-') and (i == 0 or rest[i - 1] not in ('--to', '--re', '--status', '--topic'))]
+        [w for i, w in enumerate(rest) if not w.startswith('-') and (i == 0 or rest[i - 1] not in ('--to', '--re', '--topic'))]
     if '-j' in rest or '--json' in rest:
         doc = json.loads(data)
         doc['text'] = butlerwrap.wrap(doc.get('text') or '')

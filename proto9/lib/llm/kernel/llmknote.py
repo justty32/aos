@@ -18,7 +18,7 @@ TICK = 1.0      # seconds between two ticks
 
 
 class Notifier:
-    """llm_dir: X/llm/. x: X's root. host: None or an llmkhost.Host: has_agent, say(text) -> bool, mail(to, status,
+    """llm_dir: X/llm/. x: X's root. host: None or an llmkhost.Host: has_agent, say(text) -> bool, mail(to,
     title, text) -> True | False | None, busy() -> bool (X's agent is not free to be told now). log(msg): one line in X's log. snapshot() -> {"waiting",
     "head" (s the first waiting call has waited), "running", "limit"} or None. clock: time.time (tests give a fake)."""
 

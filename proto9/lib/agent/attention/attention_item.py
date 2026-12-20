@@ -22,6 +22,12 @@ FIX = {'lang-zh': 'write title and text in Traditional Chinese, conclusion first
        'json': 'stdin is one JSON object: title, text, figures, options, recommend, why, steps, detail'}
 
 
+def habit(title):
+    """The habit word of a title: its first word with one trailing ':' removed ("NEEDS-USER: merge?" -> NEEDS-USER); '' for none."""
+    w = str(title or '').split(None, 1)
+    return w[0][:-1] if w and w[0].endswith(':') else (w[0] if w else '')
+
+
 def cols(s):
     """Columns of a line on a terminal: a wide character (Chinese, full width) is 2, a combining one 0."""
     return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in s)

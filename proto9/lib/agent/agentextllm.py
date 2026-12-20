@@ -44,7 +44,7 @@ class AgentHost(Host):
         """Not idle (a round runs, paused, stopping), or a turn runs in its eca screen (the mark mail_gate reads)."""
         return self.agent.state != 'idle' or screen_busy(self.root)
 
-    def mail(self, to, status, title, text):
+    def mail(self, to, title, text):
         """From X's mailbox, as mail send -j (attention_host.mail_send). -> True sent, False not now (stopping, or the
         receiver busy: exit 126; kept in outbox.json), None not taken (dropped; logged without the receiver's words).
         Saved after, as a mail send on X/.sock is (agentcalls.handle): the sent letter's record survives a restart. Called
@@ -54,7 +54,7 @@ class AgentHost(Host):
         body = {'title': L.one_line(title, 200) or '-', 'text': text or ''}
         buf = Buf()
         try:
-            rc = self.agent.h_mail(['send', '--to', to, '--status', status, '-j'],
+            rc = self.agent.h_mail(['send', '--to', to, '-j'],
                                    io.BytesIO(json.dumps(body, ensure_ascii=False).encode()), buf)
         finally:
             self.agent.save()

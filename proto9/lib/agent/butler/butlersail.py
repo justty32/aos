@@ -33,7 +33,7 @@ def tell(butler, user, level, title, text):
         return 'attention ' + out.strip().split('\n')[-1]
     mark = words('mark_high' if level == 'high' else 'mark_note')
     body = json.dumps({'title': f'{mark} {title}', 'text': text, 'topic': 'butler'}, ensure_ascii=False).encode()
-    rc2, out2 = io.aos(butler, ['agent', 'mail', 'send', '--to', user, '--status', 'PROGRESS', '-j'], body)
+    rc2, out2 = io.aos(butler, ['agent', 'mail', 'send', '--to', user, '-j'], body)
     return f'letter {out2.strip().split(chr(10))[-1]}' if rc2 == 0 else f'not told (attention: {out.strip()[:120]}; mail: {out2.strip()[:120]})'
 
 

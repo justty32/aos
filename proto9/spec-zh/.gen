@@ -1,5 +1,6 @@
 # Pages of this tree made by wf/tools/spec-zh from the English master: page, English blob, English commit, date. Written by the tool; do not edit.
-agent/attention/main-user.md	5369fcc25a205a1bd71d1f710e92e603096bf420	1f36051b2	2026-12-19
+agent/attention/as-attention.md	fdd0968f86208cec78b58a67bfd70a01c265127a	7fa690a7b+	2026-12-20
+agent/attention/main-user.md	8e3f1d859b5cb2bd0087df597c540a5f42f74bea	7fa690a7b+	2026-12-20
 agent/eca/as-eca.md	d6659ad5bd80b0290d2c2666d4ee7de854f671a5	ce9c7125c+	2026-12-20
 agent/eca/impl/main.md	b3f5bf3dadb5dff38f5452214971fbaf4d69e99f	01360727d	2026-12-20
 agent/eca/index.md	09474c5e78cf4cb78ecbdd2d739a8ac22f84ef01	ce9c7125c+	2026-12-20
@@ -10,7 +11,12 @@ agent/eca/kernel/main.md	90bb5a746e51ab4bc484e2a9d75f11ebd6d0e3f5	01360727d	2026
 agent/eca/kernel/readme.md	3a2b3c54c378e2254c57c4ac7f16c9f51b8d2c20	01360727d	2026-12-20
 agent/eca/main-screen.md	e733fd671fa99a6ebc7a55c3d8468b32381abc6d	01360727d	2026-12-20
 agent/eca/main.md	751efdcda8cd9022407cd7e4122548179efa1e19	01360727d	2026-12-20
-agent/mail/main/event.md	c18ab57ddd866c99784d68abe767a78f49a8a1c1	1f36051b2	2026-12-19
+agent/mail/impl.md	5a065aa5723197893bc3acfea4795a0f3814d919	7fa690a7b+	2026-12-20
+agent/mail/main/detail.md	a4a10ca67cf7ec35325f8ff49fb55db5b3167e2e	7fa690a7b+	2026-12-20
+agent/mail/main/event.md	7d67ad21ad24a5440b70f280aea63b418e43d892	7fa690a7b+	2026-12-20
+agent/mail/main/main.md	a6f249f7e9563df3e7c88577ba4c9438beada9f1	7fa690a7b+	2026-12-20
+agent/mail/main/send.md	24c468e0f326fbfc1a56792df66ea7fa0c9a903f	7fa690a7b+	2026-12-20
+agent/mail/readme.md	66f9494715968cff046acbfcfe1be7fc442c26e7	7fa690a7b+	2026-12-20
 agent/main/main.md	8a7c16abbe3560b5fdcb84e1e78cf1552fdc1304	baebd503f+	2026-12-20
 agent/timer/main.md	eceafcb1e427c3fd29e69a8351ed229e89b42e88	baebd503f+	2026-12-20
 agent/timer/readme.md	f7aa5cc0419d1352a694f6585301b48c54c37e96	baebd503f+	2026-12-20
@@ -33,9 +39,13 @@ base/req/readme.md	1b19c2ae145042f35617ce3104d01c72da361488	dae18d628+	2026-12-2
 base/req/top.md	6faec63715be455e6d100751ef8cd549bbe52118	ce9c7125c+	2026-12-20
 impl/std/limit/readme.md	2a62d6b2358bf7a3fe376ac9b34e78daec1cfe86	ce9c7125c+	2026-12-20
 impl/std/limit/ways.md	31890f023f3ee0c111ff119d78ea150348c56d4a	ce9c7125c+	2026-12-20
+llm/kernel/impl/notify.md	5e93ed283bf9134987e9125be330637892556909	7fa690a7b+	2026-12-20
 llm/kernel/queue.md	8aea66cee8e36f94308f0550c7927763a2f9eee4	1f36051b2	2026-12-19
 llm/tooldef.md	7a7d1fca7169356a04896c482732fe293e6490dd	1f36051b2	2026-12-19
+other/peer/main-detail.md	1fb6e18d381705815edb9217bccbec460c62319e	7fa690a7b+	2026-12-20
+other/peer/main.md	55897aa5f4bf4823b76ff99f89160d2b6b917505	7fa690a7b+	2026-12-20
 other/peer/readme.md	90523b06f38d05a692953bccb9d99e44cf9d00f8	1f36051b2	2026-12-19
+other/peer/wire.md	8a5e267bfd42a2ceac027d00b37745132904fbee	7fa690a7b+	2026-12-20
 proc/hook/impl.md	5def675b2460f9a2b0d8915e166f4b0fb8a86d0c	1f36051b2	2026-12-19
 proc/kernel/exec.md	fc1236ca8383eb9ae7c6467d46ff2c80db599de8	1f36051b2	2026-12-19
 proc/kernel/main.md	1880141b0da9d2ccaa69d53a086f1857bdc55d1d	dae18d628+	2026-12-20

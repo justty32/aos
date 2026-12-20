@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# mail.sh: harness mail-v2: a letter needs only id/from/to/title; any other key (status too) passes and round-trips; send has no --status.
+# Boots a root of its own at <work>/r with two plain agents, a and b (src/human, no model configured), and mails between them.
+HERE=$(dirname "$(realpath "$0")")
+. "$HERE/../decl/lib.sh"
+init mail "$1" "$2"
+rm -rf "$W"; mkdir -p "$W"
+R=$W/r
+trap 'aos-shutdown "$R" >/dev/null 2>&1' EXIT
+die() { echo "FAIL $1"; shift; printf '%s\n' "$*" | sed 's/^/  | /'; echo "$NAME: $pass pass, $((fail+1)) fail"; exit 1; }
+chk() {   # chk NAME WANT-REGEX GOT
+  if printf '%s' "$3" | grep -Eq "$2"; then pass=$((pass+1)); echo "PASS $1"
+  else fail=$((fail+1)); echo "FAIL $1"; printf '  want /%s/\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; fi
+}
+out=$(aos-boot "$R" 2>&1) || die boot "$out"
+R=$(realpath "$R")
+for x in a b; do
+  out=$(aos req "$R" kernel exec --name $x --log $x.log "$H/src/human" 2>&1) || die exec-$x "$out"
+  for i in $(seq 100); do aos req "$R/kernel/procs/$x" agent status >/dev/null 2>&1 && break; sleep 0.1; done
+done
+A=$R/kernel/procs/a; B=$R/kernel/procs/b
+mail() { local p=$1; shift; aos req "$p" agent mail "$@"; }
+count() { mail "$1" ls -a 2>&1 | grep -c .; }
+waitn() {   # waitn AGENT N: poll up to 15 s until the mailbox lists N letters
+  for i in $(seq 150); do [ "$(count "$1")" -ge "$2" ] && return 0; sleep 0.1; done; return 1; }
+put() { printf '%s' "$2" | mail "$1" put 2>&1; }
+
+# (a) put: id/from/to/title only
+put "$B" '{"id":1,"from":"/x/y","to":"'"$B"'","title":"plain"}' >/dev/null; rc=$?
+chk put-min-rc '^0$' "$rc"
+chk ls-no-at $'^1\tin\tnew\t/x/y\t-\tplain$' "$(mail "$B" ls)"
+chk show-no-at '^title: plain' "$(mail "$B" show --keep 1)"
+# (b) put: a letter carrying "status"
+put "$B" '{"id":2,"from":"/x/y","to":"'"$B"'","title":"st","status":"DONE"}' >/dev/null; rc=$?
+chk put-status-rc '^0$' "$rc"
+chk show-status-kept '"status": "DONE"' "$(mail "$B" show --keep -j 2)"
+# (g) put refuses a missing title or to
+out=$(put "$B" '{"id":3,"from":"/x/y","to":"'"$B"'"}'); rc=$?
+chk put-no-title '^[^0]' "$rc"
+out=$(put "$B" '{"id":3,"from":"/x/y","title":"t"}'); rc=$?
+chk put-no-to '^[^0]' "$rc"
+chk put-refused-count '^2$' "$(count "$B")"
+# (c) send without --status
+out=$(echo body | mail "$A" send --to "$B" hello 2>&1); rc=$?
+chk send-nostatus-rc '^0$' "$rc"
+waitn "$B" 3 || die send-arrived "$(mail "$B" ls -a)"
+chk send-title 'hello' "$(mail "$B" show --keep 3)"
+# (d) --status is an unknown flag
+out=$(mail "$A" send --status DONE --to "$B" x 2>&1 </dev/null); rc=$?
+chk send-status-rc '^2$' "$rc"
+# (e) arbitrary keys round-trip
+J='{"title":"rich","text":"t","obj":{"k":[1,{"z":null}],"s":"é"},"arr":[1,"two",[3]],"zz":"unk","status":"X"}'
+out=$(printf '%s' "$J" | mail "$A" send --to "$B" -j 2>&1); rc=$?
+chk send-j-rc '^0$' "$rc"
+waitn "$B" 4 || die rich-arrived "$(mail "$B" ls -a)"
+got=$(mail "$B" show --keep -j 4)
+ok=$(printf '%s' "$got" | python3 -c 'import json,sys; g=json.load(sys.stdin); w=json.loads(sys.argv[1]); print(all(g.get(k)==v for k,v in w.items()) and g["from"]==sys.argv[2])' "$J" "$A")
+chk roundtrip '^True$' "$ok"
+chk show-plain-keys 'zz: unk' "$(mail "$B" show --keep 4)"
+# (f) refused: id/from/at; to twice; to in JSON alone
+n=$(count "$B")
+for k in id from at; do
+  out=$(echo '{"title":"t","'$k'":"1"}' | mail "$A" send --to "$B" -j 2>&1); rc=$?
+  chk "send-j-$k-refused" '^1$' "$rc"
+done
+out=$(echo '{"title":"t","to":"'"$B"'"}' | mail "$A" send --to "$B" -j 2>&1); rc=$?
+chk send-to-twice '^1$' "$rc"
+sleep 1
+chk refused-nothing-sent "^$n\$" "$(count "$B")"
+out=$(echo '{"title":"viajson","to":"'"$B"'"}' | mail "$A" send -j 2>&1); rc=$?
+chk send-json-to-rc '^0$' "$rc"
+waitn "$B" $((n+1)) || die json-to-arrived "$(mail "$B" ls -a)"
+chk json-to-arrived 'viajson' "$(mail "$B" ls)"
+finish

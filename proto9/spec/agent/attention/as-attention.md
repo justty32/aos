@@ -22,7 +22,9 @@ One-shot agents cannot carry it (they have no endpoint).
 
 While attention is carried, a notify hook `mail_to_user` is on `new_mail`. Every letter that arrives in X's mailbox becomes one item, so a letter does not get around the queue:
 
-| The letter's status | Becomes |
+The title word of a letter is the first word of its `"title"` (split at blanks), without one `:` at its end: `NEEDS-USER: merge?` has the title word `NEEDS-USER`. Letters have no status; this word is the habit senders keep instead.
+
+| The letter's title word | Becomes |
 |---|---|
 | `NEEDS-USER`, `BLOCKED` | an ask, kind `open` |
 | `REQUEST` | an ask, kind `do` |

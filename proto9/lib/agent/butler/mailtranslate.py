@@ -45,11 +45,11 @@ def words():
 
 
 def source_of(l, limit):
-    """The text sent to the translator for letter l (a copy): its title without the "#n STATUS " mail_copy put first,
+    """The text sent to the translator for letter l (a copy): its title without the "#n " mail_copy put first,
     then the text; cut to the opening when longer than limit -> (source, cut?)."""
     o = l['orig']
     title = str(l.get('title', ''))
-    lead = f'#{o.get("n")} {o.get("status")} '
+    lead = f'#{o.get("n")} '
     title = title[len(lead):] if title.startswith(lead) else title
     text = l.get('text') if isinstance(l.get('text'), str) else ''
     cut = len(text) > limit

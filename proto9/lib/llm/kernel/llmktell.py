@@ -1,5 +1,5 @@
 # llmktell.py: the sender of the line's notices: says a notification to X's agent and mails letters to the window, in X's own name, keeping what was not taken.
-# The way of tool/peer/peernode.py, in-process: whoever carries L gives a host with say(text) and mail(to, status,
+# The way of tool/peer/peernode.py, in-process: whoever carries L gives a host with say(text) and mail(to,
 # title, text); a letter not sent is kept (at most KEEP, the oldest dropped) in X/llm/outbox.json, so a restart does not
 # lose it, and tried again every RETRY seconds. No say (a stand-alone L, no agent) or no window: the log only.
 import json
@@ -10,7 +10,6 @@ import aosfile
 
 KEEP = 50       # the most letters kept for later; the oldest go first
 RETRY = 60      # seconds between two tries of a kept letter
-STATUS = 'PROGRESS'
 
 
 def flat(text):
@@ -20,7 +19,7 @@ def flat(text):
 
 
 class Sender:
-    """host: None, or an llmkhost.Host; only one with has_agent says and mails: say(text) -> bool, mail(to, status,
+    """host: None, or an llmkhost.Host; only one with has_agent says and mails: say(text) -> bool, mail(to,
     title, text) -> True (sent) | False (try again later) | None (refused for good: dropped). path: the outbox file. log(msg): one line."""
 
     def __init__(self, host, path, log):
@@ -40,7 +39,7 @@ class Sender:
             with open(self.path, encoding='utf-8') as fh:
                 d = json.load(fh)
             kept = [x for x in d.get('letters', []) if isinstance(x, dict) and all(isinstance(x.get(k), str)
-                    for k in ('to', 'status', 'title', 'text'))]
+                    for k in ('to', 'title', 'text'))]
         except FileNotFoundError:
             return
         except (OSError, ValueError, AttributeError) as e:
@@ -75,13 +74,13 @@ class Sender:
             self.log('notice not taken by the agent now; tried again later')
         return bool(ok)
 
-    def letter(self, to, title, text, now, status=STATUS):
+    def letter(self, to, title, text, now):
         """A letter to the window: sent now or kept. With no window or no mailbox: the log only."""
         if not to or not self.can_mail():
             self.log(f'letter not sent ({"no window set" if not to else "no agent mailbox"}): ' + flat(text))
             return
         with self.lock:
-            self.kept.append({'to': to, 'status': status, 'title': title, 'text': text, 'tries': 0})
+            self.kept.append({'to': to, 'title': title, 'text': text, 'tries': 0})
             if len(self.kept) > KEEP:
                 gone = self.kept[:-KEEP]
                 self.kept = self.kept[-KEEP:]
@@ -99,7 +98,7 @@ class Sender:
         left = []
         for i, x in enumerate(self.kept):
             try:
-                got = self.host.mail(x['to'], x['status'], x['title'], x['text'])
+                got = self.host.mail(x['to'], x['title'], x['text'])
             except Exception as e:
                 got, why = False, type(e).__name__
             else:

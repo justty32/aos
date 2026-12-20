@@ -69,7 +69,7 @@ While quiet, notifications wait. When it ends, one notification is said if a con
 
 ## Letters to the window
 
-Each letter's first line starts with `[llm line]`; its status is `PROGRESS`. Quiet does not hold them back.
+Each letter's first line starts with `[llm line]`. Quiet does not hold them back.
 
 | When | What it says |
 |---|---|

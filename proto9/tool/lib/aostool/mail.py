@@ -27,9 +27,12 @@ def argv_of(op, a):
                        "mail_show printed)")
         if to is None and "re" not in a:
             toolio.die("ArgumentsBad", "give to (the root of an agent) or re (the number of a letter you got)")
-        argv = ["send", "--status", a["status"]] + (["--to", to] if to else []) + \
+        argv = ["send"] + (["--to", to] if to else []) + \
             (["--re", str(a["re"])] if "re" in a else []) + (["--keep"] if a.get("keep") else []) + ["-j"]
-        body = {"title": a["title"]}
+        body = dict(a.get("extra") or {})     # any other keys of the letter; send itself refuses id, from, at
+        if "re_id" in a and "re" in body:
+            toolio.die("ArgumentsBad", 'extra has "re" as well as re_id')
+        body["title"] = a["title"]
         if "re_id" in a:                  # mail 第7條的退路：那封讀完不在了，--to 寄、"re" 放進 -j 的 JSON
             body["re"] = a["re_id"]
         if a.get("text"):

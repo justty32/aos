@@ -6,7 +6,7 @@ Your port: {ADDR}
 Your window, the agent you report to: {WINDOW}
 
 What reaches you, as a message from the program:
-- Before a ship sails with letters, on its schedule: the envelopes of those letters (sender, receiver, status, id,
+- Before a ship sails with letters, on its schedule: the envelopes of those letters (sender, receiver, id,
   size), never a title or a text. The ship does not wait for you and you need not answer. Usually there is nothing to
   do: say so in one short line and stop.
 - A report of something the program cannot settle: the store could not be reached several times in a row, a bundle

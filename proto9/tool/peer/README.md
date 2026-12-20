@@ -70,7 +70,7 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 |---|---|
 | `peer` | 入口：sync、ls、status、hold、go、help |
 | `peersync.py` | 一趟出港從頭到尾 |
-| `peerunload.py`、`peerload.py` | 卸（貨櫃 → 信箱，回 FAILED）；裝（門牌 → 貨櫃）與出港前那一句 |
+| `peerunload.py`、`peerload.py` | 卸（貨櫃 → 信箱，回標題以 FAILED: 起頭的信）；裝（門牌 → 貨櫃）與出港前那一句 |
 | `peerhold.py` | 延後與暫停：`hold.json`、誰能下誰能放、上限 |
 | `peerstub.py` | 門牌：建、列、拿掉、讀裡面等著的信；這台自己的清單 |
 | `peeraddr.py` | 位址的三種寫法怎麼換（真路徑、hub 裡、別台上） |
