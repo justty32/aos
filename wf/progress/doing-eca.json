@@ -19,7 +19,7 @@
       "since": "2026-12-18"
     },
     "eca-kernel": {
-      "title": "eca-kernel：第 1～7 步做完交了，等換版（第 8 步上活樹要他說）",
+      "title": "eca-kernel：程式已換版進安裝；第 8 步暫停，等 kernel 一族定「proc 怎麼找到替它管資源的 kernel」",
       "status": "open",
       "flow": "",
       "what": [
@@ -31,13 +31,15 @@
         "12-19 晚線 eca-kernel-1219 做完第 1～7 步，都只在 repo：1d9bbf45e（install 照工作拆）、dceebbce3（kernel 本體與 aos-eca-run）、3e8f844f4（規範 spec/agent/eca/kernel 英中）、58aabb20f（eca 這邊：eca-llm 起 CLI 前套 aos-eca-run、eca open 拿畫面名額並交給畫面、peek status 的 slot 行、cost 欄）、a36dfae92（收尾）、e5a707b94（eca 各頁、手冊 eca-kernel、安裝說明）、ef192c6f6（審查找到的兩個毛病）。",
         "照他兩題裁決：cpu/mem 只量、只在門口擋（aos-eca.slice 留著，以後加硬上限是一行設定）；閒著的畫面不自動收。沒帶 AOS_ECA_KERNEL 的 eca 跟以前一模一樣。",
         "驗（暫存樹、假 CLI，HEAD ef192c6f6）：kernel 99 PASS、eca 接上 kernel 85 PASS、舊五套 505 PASS、插話 137 PASS，都 0 FAIL；真 haiku 一趟（上限 1、兩輪同時：第二輪排隊後跑完，帳本兩行）。沒參與的 opus 獨立審過，找到四個小毛病都修了。",
-        "還開著的：中文鏡像 proto9/spec-zh/agent/eca/kernel/impl/main.md 少英文版「The ledger」新加的兩句（新規矩不手改，要跑 wf/tools/spec-zh gen proto9/spec/agent/eca/kernel/impl/main.md）；沒測到的：codex／pi 帶 kernel、真終端機 Ctrl-C、systemd-run 卡住 10 秒那條、公司 WSL 有沒有 systemd 使用者層。已知限制：CLI 最後不到 10 秒的 cpu/mem 量不到；CLI 留下背景行程時名額變 orphan，要等那個行程結束。"
+        "還開著的：中文鏡像 proto9/spec-zh/agent/eca/kernel/impl/main.md 少英文版「The ledger」新加的兩句（新規矩不手改，要跑 wf/tools/spec-zh gen proto9/spec/agent/eca/kernel/impl/main.md）；沒測到的：codex／pi 帶 kernel、真終端機 Ctrl-C、systemd-run 卡住 10 秒那條、公司 WSL 有沒有 systemd 使用者層。已知限制：CLI 最後不到 10 秒的 cpu/mem 量不到；CLI 留下背景行程時名額變 orphan，要等那個行程結束。",
+        "12-20 早換版（c2710b86d）後窗口起了 proc eca-kernel（root 底下，limits.json 照說明頁：claude 最多 5、mem 40 GB 只記），並在 ~/.zshrc 加 AOS_ECA_KERNEL；他一問「爲啥root kernel要有aos eca kernel」：root 自己用不到，只是靠環境一層層傳。毛病：綁在起樹的殼（那次就漏了）、整棵樹一律算（llm-proxy 也排）、找法不經 kernel 樹（layers-1219 的缺口）。他選「先停，併進 kernel 一族」：.zshrc 那行拿掉了，eca-kernel 留著跑、沒有 eca 用它。"
       ],
-      "next": "等換版：重裝後程式才在安裝裡；第 8 步（起 eca-kernel、整棵樹帶 AOS_ECA_KERNEL、第一份 limits.json）由窗口做、要他說，步驟在 proto9/install/docs/05-eca-kernel.md（家機的根是 ~/aos/run，不是文件例子裡的 ~/aos/run/root）。起來後看三件：（1）aos req $K eca-kernel queue 第一行有 running／waiting；（2）一隻 eca 跑一輪時 peek status 有 slot: held；（3）上限設 1 時第二輪 slot: waiting、前一輪完就接著跑。另：補上面那頁中文鏡像。",
+      "next": "等 kernel 一族的設計定「proc 怎麼找到替它管資源的 kernel」（例如沿 kernel 樹往上找），定了再改 eca 的找法、再接上活樹；之前不給任何 eca 帶 AOS_ECA_KERNEL。另：補 spec-zh 那頁中文鏡像。",
       "see": [
         "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
         "[插話研究](../thinking/2026-12/18/eca-interject.md)",
-        "[eca-kernel 初版規劃 12-19](../thinking/2026-12/19/eca-kernel-1219/plan.md)"
+        "[eca-kernel 初版規劃 12-19](../thinking/2026-12/19/eca-kernel-1219/plan.md)",
+        "[layers-1219 三層討論](../thinking/2026-12/19/layers-1219/README.md)"
       ],
       "since": "2026-12-18"
     },

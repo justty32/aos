@@ -30,20 +30,6 @@
       ],
       "since": "2026-12-18"
     },
-    "agy-own-tools": {
-      "title": "agy eca 放行它自己的工具：程式已交，等換版才上線",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-19 argon 兩輪回空白：agy 想用自己的 run_command、write_file，被 ecaagy.py 的 permit() 拒掉，agy 就取消整輪（查的是 sonnet，證據在 ~/.gemini/antigravity-cli/log/acp-server-20261219_110329-*.log、…110410-*.log）。他選「放行 agy 自己的工具」：permit() 改成每樣工具都 allow_once，跟 Claude Code eca 跳過權限一樣。",
-        "沒做的：一輪沒有任何答案時存成空白、不報錯（sonnet 建議回 rc 1 並寫出被拒的工具）；他沒選，放行後應該少見。"
-      ],
-      "next": "等換版：重裝後叫 argon 做一件要寫檔的小事，確認寫得成、有答案。",
-      "see": [
-        "[think-1219](../thinking/2026-12/19/think-1219/README.md)"
-      ],
-      "since": "2026-12-19"
-    },
     "tg-line": {
       "title": "Telegram 專線：整套在 aos-private/tg，活樹的 proc tg 從那裡跑，他 12-19 晚手機試過 OK",
       "status": "open",
