@@ -1,4 +1,4 @@
-audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
+audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus）、18（blueprint 不經連結寫到 --src 外），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
 
 # audit-fix-sec-1220
 
@@ -13,6 +13,8 @@ audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $T
 - **2 ns 自己放寬**（`lib/proc/kernel/kernfd.py`、`lib/proc/ns/kernns.py`、`kernnsplace.py`、`spec/proc/ns/kernel.md`）：列的路徑或 cwd 經過它可寫處底下的連結、或 --ns 清單檔在它可寫處底下，就拒絕 start。測試 `proto9/test/ns/widen.sh`（修前 3 不過）。N4（hide 的上一層被改名）沒做：分「被搬走」與「本來就沒有」要存 dev/inode。
 
 - **3、1 ns 的 /proc、殺不乾淨、界線**（`lib/proc/ns/nsbwrap.py`、`ns-run`、`spec/proc/ns/main-detail.md`、`impl.md`）：hidden 一律 pid namespace；沒 pid namespace 時按箱子的 mount namespace 收掉 setsid 的子行程；規範直說只有 `rest:"hidden"`＋`net:"off"` 算關住；`ro` 蓋掉 session bus 與 systemd 的 sock。測試 `proto9/test/ns/proc.sh`（修前 7 全不過）。abstract socket 只在規範寫明。
+
+- **18 blueprint**（`tool/blueprint/aos_blueprint_src.py`）：底稿裡指到外面的資料夾連結複製成真夾，build 只改暫存複本。測試 `proto9/test/base/blueprint-link.sh`（修前 2 不過）。
 
 ## 沒做、要他裁
 

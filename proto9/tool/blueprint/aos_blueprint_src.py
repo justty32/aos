@@ -3,7 +3,8 @@
 The copy is written in a temporary folder beside the destination and renamed into place only when complete, so a
 failure leaves no half folder. Links are kept as links: a relative link pointing outside the base becomes absolute
 (an older source folder links into the install with '../../lib/...', which breaks once copied elsewhere); one
-pointing inside the base stays as it is. A shipped source folder holds stubs and a meta mapping, no links into the
+pointing inside the base stays as it is;
+a link to a folder outside the base is copied as a real folder, so the build writes only in its temporary folder. A shipped source folder holds stubs and a meta mapping, no links into the
 install: they are copied as the files they are. A tool or hook the blueprint adds from the install is such a stub too. A relative program in agent/llm becomes '$AOS_HOME/...' when it lies in the
 install, else absolute. A folder already there is never changed: make() only says whether it is the same.
 Failures raise OSError (the temporary folder is removed) or SrcError.
@@ -133,8 +134,11 @@ def _put_tool(link, target, home):
     os.chmod(link, 0o755)
 
 
-def _copy(base, new):
-    """Copy the folder base to new (not there yet), keeping links; relative links leaving base become absolute."""
+def _copy(base, new, seen=()):
+    """Copy the folder base to new (not there yet), keeping links; relative links leaving base become absolute.
+    A link to a folder outside base is copied as a real folder (seen: the real paths being copied, to stop a loop):
+    _write edits the copy, and an edit through such a link would change a folder the blueprint does not own."""
+    seen = seen + (os.path.realpath(base),)
     for dirpath, dirnames, filenames in os.walk(base):
         rel = os.path.relpath(dirpath, base)
         os.makedirs(os.path.normpath(os.path.join(new, rel)))
@@ -142,12 +146,22 @@ def _copy(base, new):
             src, dst = os.path.join(dirpath, name), os.path.normpath(os.path.join(new, rel, name))
             mode = os.lstat(src).st_mode
             if stat.S_ISLNK(mode):
-                os.symlink(_link_target(src, base), dst)
+                real = os.path.realpath(src)
+                if os.path.isdir(real) and not _inside(real, seen[0]):
+                    if real in seen:
+                        raise SrcError(f'{src}: a link to {real}, a folder that holds it; cannot copy it as a folder')
+                    _copy(real, dst, seen)
+                else:
+                    os.symlink(_link_target(src, base), dst)
             elif stat.S_ISREG(mode):
                 shutil.copyfile(src, dst)
                 shutil.copymode(src, dst)
             elif not stat.S_ISDIR(mode):
                 raise SrcError(f'{src}: neither a file, a folder nor a link; a source folder holds only those')
+
+
+def _inside(path, top):
+    return path == top or path.startswith(top + os.sep)
 
 
 def _link_target(link, base):
