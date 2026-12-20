@@ -66,7 +66,7 @@ class SaveMixin:
             if self.round is not None:      # the round running now too (kill -9 gives finish() no chance)
                 r = self.round
                 gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
-            d.update(groups=gs, known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
+            d.update(groups=gs, inbox=[dict(m) for m in self.inbox], known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
             d = kept_paths(d, L.home_fold)      # the paths kept as $AOS_HOME/<rest> when under it; memory keeps the real ones
             d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
         with self.save_lock:
@@ -105,4 +105,13 @@ class SaveMixin:
                     self.parked.append(g)
                 else:
                     self.merge_stalled(g)
+            # "Cut off" in aos-spec/agent/main/restart: the messages taken but not yet in a round when it was cut off go as a normal
+            # stop sends them (agentround: one round that did not go through, along with the next message)
+            ib = [m for m in d.get('inbox') or [] if isinstance(m, dict) and isinstance(m.get('id'), str) and isinstance(m.get('text'), str)]
+            if ib:
+                g = {'ids': [], 'added': [], 'entries': {}, 'reason': agentround.CUT_OFF}
+                for m in ib:
+                    self.take(g, m)
+                    g['ids'].append(m['id'])
+                self.merge_stalled(g)
         return True

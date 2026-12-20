@@ -87,7 +87,7 @@ top.register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)
 ext_srv = top.KEXT.serve(K, 'kernel')      # K/ext/.sock
 top_srv = L.serve(os.path.join(K, '.sock'), top.top, 'kernel')
 k.log(f'up: {K}')
-k.wake_all()
+k.wake_all(top.done)      # a stop asked while it wakes them: the rest stay sleeping ("Once it starts stopping" in aos-spec/proc/main)
 while not top.done.wait(0.2):
     pass
 top.set_state('stopping')
