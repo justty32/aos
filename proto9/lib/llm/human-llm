@@ -13,6 +13,7 @@ DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_S
 """
 import json, os, sys, time
 
+sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
 import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
 
 ACK = ('This is a human, not a model. Your message was received; '

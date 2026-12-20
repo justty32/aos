@@ -5,6 +5,9 @@
 # base/aospath.py, puts that base/ on sys.path and imports it. Moving a file is changing its row here.
 import os, sys
 
+# every entry imports this first: from here on nothing it imports is cached into the home ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True
+
 LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 # the folders of modules, bottom up; they go first on sys.path, in this order (a module is found where it is, not

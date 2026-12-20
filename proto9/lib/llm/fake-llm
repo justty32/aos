@@ -19,6 +19,7 @@
 # answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
 import json, os, re, sys, time
 
+sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
 import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
 
 args = sys.argv[1:]

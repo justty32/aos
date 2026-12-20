@@ -3,7 +3,7 @@
 # (the sets under proto9/tool/ neither installed nor declared not installed), which install reports with exit 3.
 # compile the modules now: python would otherwise write lib/*/__pycache__ on the first run ("Programs do not write into it" in aos-spec/base/home). As
 # compileall does, but not the links (a link's file is compiled where it is) nor through a linked folder.
-python3 - "$D/lib" >/dev/null <<'EOF' || die "compileall failed"
+python3 -I - "$D/lib" >/dev/null <<'EOF' || die "compileall failed"
 import compileall, os, sys
 ok = True
 for d, ds, fs in os.walk(sys.argv[1]):
