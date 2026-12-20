@@ -50,10 +50,10 @@
 
 - 我是誰：`<線名>`。
 - 回報方式（擇一）：
-  - **同一棵 aos 樹裡**：`mailbox_send` 寄給上游（`{"to": "<上游>", "status": "<STATUS>", "title": "<一句自足結論>", "what": "<正文>"}`）。
+  - **同一棵 aos 樹裡**：`mailbox_send` 寄給上游（`{"to": "<上游>", "title": "<DONE|BLOCKED|NEEDS-USER|FAILED>: <一句自足結論>", "what": "<正文>"}`）。
   - **同機子 agent**：agent 工具內建的回報／`SendMessage`。
   - **樹外**：手寫一封信放進上游的 inbox 夾（先寫 `.tmp` 再 `mv`），格式見 [inbox.json](inbox.json) 的 `letter_format`。
-- 結束時必發終局 STATUS 之一：`DONE` / `BLOCKED` / `NEEDS-USER` / `FAILED`（`BLOCKED` 與 `FAILED` 怎麼分，見上面「失敗怎麼收」）。
+- 結束時必發終局回報之一（標題開頭詞）：`DONE` / `BLOCKED` / `NEEDS-USER` / `FAILED`（`BLOCKED` 與 `FAILED` 怎麼分，見上面「失敗怎麼收」）。
 - **真的卡住（等不到別人、缺權限、要人決定）就先發 `BLOCKED`**（需使用者決定用 `NEEDS-USER`），不可無聲等待；做得久不算卡住，不設時限（11-15 使用者：「AI一輪跑個二三十分鐘都很正常……逾時這東西應該要默認爲0」）。
 - 標題要是自足的一句結論，不可只寫「完成」「報告」。正文照四段格式。把隊員的信往上轉時照[三條規矩](dispatch/aos-teams/07-預設流程與agent-fsm.md)：標題寫你的判斷、標明你要什麼、正文先列已排除的可能。
 - 完整契約：[inbox.json](inbox.json)（樹內的規則在 aos 知識庫 `aos/mailbox.md`）。

@@ -51,7 +51,7 @@ litellm（`localhost:4000`）歸 llm-proxy 管（它在 `~/repo/llm_proxy` 做�
 5. 改 `proto9/` 不會動到安裝；裝、重起由窗口做。
 6. 叫真模型只給真的小工作，不編理由、不繞限制。不把整份環境變數寫進檔、log、信。
 7. 找檔先看 `wf/ws/<impl|keep|main>/map.md`（舊了跑 `wf/tools/codemap --ws <名>`）；測試跑 `proto9/test/run <home>`；交件前跑 `wf/tools/end-check`，只印不過的。
-8. 回報給派你的窗口：標題寫你的判斷，標 `DONE`／`BLOCKED`／`NEEDS-USER`；卡住先寫排除了什麼；要他裁的題目交給窗口問。
+8. 回報給派你的窗口：標題寫判斷、結論詞開頭：`DONE: …`／`BLOCKED: …`／`NEEDS-USER: …`；卡住先寫排除項；要他裁的題目交給窗口問。
 
 細節在 [aos-teams/06](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md)。
 

@@ -25,7 +25,7 @@
 
    | 訊號 | 代表 |
    |------|------|
-   | inbox／子 agent 回報收到終局 STATUS | 正常結束 |
+   | inbox／子 agent 回報收到終局（標題開頭 DONE／BLOCKED／NEEDS-USER／FAILED） | 正常結束 |
    | 對方 session 消失 | 崩潰或被殺 |
    | 輸出停滯、或停在批准提示 | 活著但卡住 |
 
