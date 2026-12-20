@@ -69,6 +69,24 @@
         "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
       ],
       "since": "2026-12-20"
+    },
+    "decl-all": {
+      "title": "spec 通通轉成 decl（散文旁）：第 0 波 fixture 與 harness 做完，第 1 波七條線可派",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "他 12-20：「decl那塊可以直接開始走正規方法，去調查規劃目前的spec通通轉成這種decl形式，是否會有問題了。沒問題的話直接開始做吧」；裁決「說明文字和檢查可以共存。查不了的就看說明。」「就是要全0才通過」。計畫 decl-all-1220（fable 規劃、opus 審）。",
+        "第 0 波 decl-fit0-1220 做完：proto9/test/fit/ 的 fit、fit-test，核心 fixture（root、kernel、proc、agent、stopped、folder，假模型），spec/spec 加 decl/ 列與 writing-decl.md；test/run 101 過；交叉表 24 格 0.3 s，預設跑全表、不用退路。",
+        "第 1 波要的：照 decl-fit0-1220/wave1.md 派七條線（cmd、base、proc 一批；agent、llm 一批；agentext、eca 一批），每條只加自己子樹的 decl 檔、tree-<子樹>.sh、kinds-<子樹>.tsv；每批完窗口跑一次 spec-zh gen；eca 那條要等 eca-slot-1220 交件。",
+        "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。"
+      ],
+      "next": "派第 1 波第一批：decl-cmd-1220、decl-base-1220、decl-proc-1220（任務書 wave1.md）。之後第 2 波 test/，第 3 波另出計畫。",
+      "see": [
+        "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
+        "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",
+        "[wave1](../thinking/2026-12/20/decl-fit0-1220/wave1.md)"
+      ],
+      "since": "2026-12-20"
     }
   }
 }

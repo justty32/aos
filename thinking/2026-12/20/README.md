@@ -23,3 +23,4 @@
 | [newcomer-run-1220](newcomer-run-1220/README.md) | 新人從零裝起第一輪：兩隻 sonnet 都走到第 6 站，擋住兩個（信任框 K1、eca 不讀手冊不知 ext add kernel K7），站表正本搬進 testing/04 |
 | [eca-slot-1220](eca-slot-1220/README.md) | 他丟掉 kernel 一族計劃、自己給設計：eca kernel 寫在 eca 的 llm 那行，像普通 llm 往 llm kernel 扔請求；eca-llm 與 aos-eca-run 收 --eca-kernel <K>，AOS_ECA_KERNEL 整個拿掉，沒寫的不算（85de59327）；新測試 eca-kernel-line 14 過、test/run 101 過；等換版，活樹哪幾隻寫上 K 要他說 |
 | [chores-home-1220](chores-home-1220/README.md) | 他說 11-14 那句忽略：chores 三頁改寫進 chores 自己的根 logs/timer/（照 proc log 的 X/logs/<domain>/），窗口只讀；03-換機、AGENTS.md 開場、ws/main 改了，aos-teams 那則 wf/temp 當工作區的 11-14 原話刪了；活樹三個鐘等窗口 rm 再帶新 -o 重掛 |
+| [decl-fit0-1220](decl-fit0-1220/README.md) | decl-all 第 0 波：proto9/test/fit/ 的 fit（spec×物件交叉表，八格並跑）、fit-test（--test），builder 與表照檔名撿、後面的線不改 harness；核心 fixture 六個物件（假模型）；規範加 decl/ 列與 writing-decl.md；test/run 101 過；交叉表遠低於 2 分鐘，預設跑全表；第 1 波七條線任務書寫好（wave1.md） |

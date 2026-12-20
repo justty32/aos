@@ -8,8 +8,8 @@ This file explains how the specs in spec are laid out: where branches and detail
 
 While small, branches go in `## Branches`, with one heading per branch. When moved out, each branch gets its own file (see "File names and sizes"). In details, each key matches the heading of one branch.
 
-- Details stay with the file they belong to: the details of `<name>.md` go in `## Details` at the end of the file; when moved out, they go in `<name>-detail.md`.
-- Details of main and edge cases that span several rules (for example the full list of exit codes) go in `main-detail.md` when moved out.
+- Details stay with their file: the details of `<name>.md` go in `## Details` at its end; when moved out, in `<name>-detail.md`.
+- Details of main and edge cases that span several rules (e.g. the full list of exit codes) go in `main-detail.md` when moved out.
 - For a split-off `<name>-<word>.md`, the details also go in `<name>-detail.md`.
 - While the whole spec is one file, all details go in the last section, `## Details`.
 
@@ -27,8 +27,9 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 | `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-metatable.md` |
 | `<name>-detail.md` | Details of `<name>.md`, e.g. `main-detail.md`, `hook-detail.md` |
 | `impl.md` | Implementation file: what another implementation may do differently; outside the four blocks (see [structure-impl.md](structure-impl.md)) |
-| `decl.json` | A decl file of the folder's interface: the requires that tell whether an object fits it (see the branch decl in aos-spec/base), written by hand; in the master tree only (see [structure-run.md](structure-run.md)) |
-| `test/` | Decl files that change things or wait (`test/*.json`), with the scripts they run; read only by `aos decl --check --test`; in the master tree only |
+| `decl.json` | A decl file of the folder's interface: the requires that tell whether an object fits it; by hand; master tree only |
+| `decl/` | Decl files `decl/<page>.json`, one per page checked, when one `decl.json` would pass 8 KB; read before `decl.json` (see aos-spec/base decl); master tree only |
+| `test/` | Decl files that change things or wait (`test/*.json`), with their scripts; read only by `aos decl --check --test`; master tree only |
 
 - File names are lowercase English words, as short as possible. No Chinese, no numbering (no `NN-`).
 - `readme`, `index`, `usage`, `main` are not used as names of branches or subdomains; `detail` is only for details; `impl` is only for the implementation file.
@@ -46,7 +47,7 @@ Suggested limits: `readme.md` 4 KB, every other file 8 KB.
 
 ### When it becomes a folder
 
-Split-off `<name>-*` files can stay next to `<name>.md`. When there are many, move them into the folder `<name>/`: more than five is the suggested point; earlier is fine. Example: six `hook-*.md` files make `hook/`.
+Split-off `<name>-*` files can stay next to `<name>.md`. When there are many, move them into the folder `<name>/`: more than five is the suggested point. Example: six `hook-*.md` files make `hook/`.
 
 Names inside the folder:
 
@@ -64,7 +65,7 @@ When details need their own details (a name like `<name>-detail-<word>-detail` w
 
 - A spec that gains runnable files or has subdomains is a folder even with few files.
 - A folder has no `.md` of the same name next to it: once `hook.md` becomes a folder, its entry is `hook/readme.md`.
-- The smallest spec can be one small program (three-in-one): the four blocks go in the comment at the top of the program.
+- The smallest spec can be one small program (three-in-one): the four blocks go in the comment at its top.
 
 The largest form:
 
@@ -79,6 +80,7 @@ The largest form:
 ├── <word>/              a branch with many splits
 ├── impl.md              implementation file; impl/ when large
 ├── decl.json            the decl file, master tree only
+├── decl/                decl files, one per page, when decl.json is big
 ├── test/                decl files that change things or wait, and their scripts, master tree only
 ├── .exec .aosm          runnable files and pointers
 └── <subdomain>/         another spec, not a branch
@@ -86,9 +88,9 @@ The largest form:
 
 ## readme.md and index.md
 
-readme.md is the entry you read first: one sentence, the intro, `## Why` (optional), and finally `## Contents`. While the whole spec is small, the four blocks are here too.
+readme.md is the entry read first: one sentence, the intro, `## Why` (optional), and finally `## Contents`. While the whole spec is small, the four blocks are here too.
 
-`## Contents` has one row for each item at the top of the folder except readme.md, saying what it is. List in groups: main, branches, subdomains; details follow the item they belong to. List runnable files, `decl.json` and `test/` separately. `.exec` does not show in `ls`, so it must be listed.
+`## Contents` has one row for each item at the top of the folder except readme.md, saying what it is. List in groups: main, branches, subdomains; details follow their item. List runnable files, `decl.json`, `decl/` and `test/` separately. `.exec` does not show in `ls`, so it must be listed.
 
 After it moves to index.md, readme.md ends with one line, "For contents see index.md", with a link.
 
