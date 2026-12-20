@@ -17,13 +17,13 @@ local function prog(v, who)
   fail(who .. ": needs aos.exec, aos.cmd, aos.link, aos.copy or a #! script string, not a " .. (k or type(v)))
 end
 
--- aos.tool{ name, description, input, exec }: a tool folder (tooldef rule 1): .exec + tooldef.json
+-- aos.tool{ name, description, input, exec }: a tool folder ("What the description holds" in aos-spec/llm/tooldef): .exec + tooldef.json
 function M.tool(t)
   if type(t) ~= "table" or kind(t) then fail("aos.tool needs a table") end
   onekeys(t, set { "name", "description", "input", "exec" }, "aos.tool")
   local n = t.name
   if type(n) ~= "string" or not n:match("^[A-Za-z0-9_-]+$") or #n > 64 then
-    fail("aos.tool: name must be 1-64 English letters, digits, _ or - (tooldef rule 1), not " .. tostring(n))
+    fail("aos.tool: name must be 1-64 English letters, digits, _ or - (see aos-spec/llm/tooldef), not " .. tostring(n))
   end
   local who = "aos.tool " .. n
   if t.description ~= nil and type(t.description) ~= "string" then fail(who .. ": description must be a string") end
@@ -133,7 +133,7 @@ end
 local function basename(p) return (p:gsub("/+$", ""):match("([^/]+)$")) end
 
 -- aos.agent{ name, system, llm, tools, hooks, llm_timeout, domains, ext, runtime }: an agent source folder
--- (agent-src rules 4, 7). Returns a folder node; a:add(...) adds more.
+-- ("Folder layout" in aos-spec/agent). Returns a folder node; a:add(...) adds more.
 function M.agent(t)
   if type(t) ~= "table" or kind(t) then fail("aos.agent needs a table") end
   onekeys(t, set { "name", "system", "llm", "tools", "hooks", "llm_timeout", "domains", "ext", "runtime" }, "aos.agent")

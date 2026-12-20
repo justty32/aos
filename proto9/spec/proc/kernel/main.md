@@ -89,7 +89,7 @@ If the subcommand after `X kernel` is unknown or missing, return exit code 2 and
 
 `add <target>`: take an object that meets the proc interface under management. The last line of stdout is its proc id.
 
-`<target>` must accept requests: it has `.sock`, or `.in` and `.out` (see "Two ways to send a request" in aos-spec/base/req).
+`<target>` must accept requests: it has `.sock`, or `.in` and `.out` (see "Two ways to send a request" in aos-spec/base/req). A `<target>` through a stand-in folder is added by its real path ("Store real paths only" in aos-spec/base).
 
 `rm <proc id>`: take that proc out of management and do nothing else. To kill it as well, use `rm --kill <proc id>`.
 

@@ -17,7 +17,7 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   --cache S      keep each folder's list S seconds (default 1; 0 = read the disk every time): a change in the
                  tree shows at most S seconds later
   Fits interface N (any name: agent, kernel, eca, webchat, ..), nothing called: registered first -- N is in the
-  "ext" list of X/meta.json (the register, ext-common rule 6); else by the folder -- kernel: X/kernel/procs is a folder,
+  "ext" list of X/meta.json (the register, "The list in the instance" in aos-spec/base/ext); else by the folder -- kernel: X/kernel/procs is a folder,
   any other N: X/N is a folder. A name no proc fits is logged as a warning (probably a typo).
   A proc left out does not show; the procs under it are lifted up to its place (one whose name is taken there
   becomes NAME@P, P the proc it was lifted out of). A link back up to a folder on the way is not shown (no loops).
@@ -172,7 +172,9 @@ def main(argv):
         cs = None
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, on_signal)
-    log(f'mounted {mnt} (root {root}; views: {",".join(n + ("=" + i if i else "") for n, i in views)}{" (the mount point itself)" if flat else ""}; have: {",".join(have) or "-"}; nohave: {",".join(nohave) or "-"}; cache {ttl:g} s); pid {os.getpid()}')
+    vs = ",".join(n + ("=" + i if i else "") for n, i in views) + (" (the mount point itself)" if flat else "")
+    log(f'mounted {mnt} (root {root}; views: {vs}; have: {",".join(have) or "-"}; nohave: {",".join(nohave) or "-"}; '
+        f'cache {ttl:g} s); pid {os.getpid()}')
     try:
         fuselow.Server(fd, t).serve(log)       # ends when the mount is gone (ENODEV)
     finally:

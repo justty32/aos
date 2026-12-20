@@ -13,6 +13,7 @@
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
 # for now the old names without aos- are links to the new ones too (transitional, see proto9/install/docs/01).
 # Nothing of one machine is taken ("No keys or machine settings" in aos-spec/base/home): no notes path, no keys.
+# aos-spec/<path> here means the specs: proto9/spec/<path> in the repo, $AOS_HOME/iface/<path> once installed.
 # usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first ("Install" in aos-spec/base/home).
@@ -38,7 +39,7 @@ tool_installed="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer"
 tool_not_installed="blueprint docs llm lualib quotes speccheck"   # run from the repo, or only docs (llm = llm-setup)
 
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message
-case "${1:-}" in -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p}' "$0"; exit 0;; esac
 COMMIT=
 while [ $# -gt 1 ]; do
   case "$1" in

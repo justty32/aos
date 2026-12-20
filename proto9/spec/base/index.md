@@ -16,6 +16,7 @@ This file lists the contents of the base spec folder.
 | Branch | [decl.md](decl.md) | Declarations: a spec folder keeps decl files, each a list of requires; the four places, the two ways (shell, inst), finding `use`, environment, time limit, result by exit code, cycles, when a check runs |
 | Details | [decl-detail.md](decl-detail.md) | Edge cases of decl.md: a bad file, `$ref`, `aos-inst`, finding `use`, limits, cycles |
 | Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests for the user; `aos call`, which looks first, then sends or runs; `aos help`, what can be called; `aos decl --check`, whether an object fits a spec folder; the special mode of a bare `aos`; details in the folder too |
+| Branch | [real.md](real.md) | Stand-in folders: a folder with an `@real` link standing for a real folder; the real path of a path through one; a side that keeps a path keeps the real one |
 | Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
 | Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |
 | Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |

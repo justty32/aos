@@ -6,7 +6,7 @@
     "what": [
       "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
       "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。第 1 批已做（19807210a、0525cf9f0），剩後幾批。",
-      "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條 tool/ 註解與 lualib 的舊條號還在。"
+      "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條剩的 tool/ 註解與 lualib 舊條號 12-20 small-fix-b-1220 換成節名。"
     ],
     "next": "剩第 4 條（不急）、第 6 條（ext-register，剩後幾批）。",
     "see": [
@@ -123,9 +123,10 @@
       "第二輪（50b167853、兩隻 haiku，newcomer-r2-1220）：K1 過，兩隻讀 01 就認出信任框，ask 退 3 的訊息是新的那句；K7 沒過：讀了 kernel-agent.md、知道 ext add kernel，卻說 ask 的話不算同意，人在畫面上同意才做（K11）。",
       "K3 回來了（「認識 aos」頁還寫 --status）；K4、K5、K6、K8、K10 沒回來；新的小刺 K12～K16、試法 K17，都沒修。",
       "問他兩題：K11（照 ask 替自己加 kernel 領域算不算同意，推薦算）；第一輪的範例路徑換不換（推薦不換）。",
-      "他 12-20 晚（選項框）裁 K11：照做——別人用 agent ask 請 eca 在自己底下加 kernel 域、起 agent，算正常工作；寫進 install/system.md 或手冊，改完重跑第 7 站與丙題驗（Claude Code 可能仍當成改設定擋下）。明天派。"
+      "他 12-20 晚（選項框）裁 K11：照做——別人用 agent ask 請 eca 在自己底下加 kernel 域、起 agent，算正常工作；寫進 install/system.md 或手冊，改完重跑第 7 站與丙題驗（Claude Code 可能仍當成改設定擋下）。明天派。",
+      "12-20 small-fix-b-1220 修了 K12～K16：01 信任框那句寫準（沒開畫面 ask 照常、開著又沒答才退 3）、起停多一行用 agent ask 問 eca-claude、停了再起畫面是關的；02 金鑰檔只能自己讀（600）；install --help 說明 aos-spec/<路徑>（repo 是 proto9/spec、裝好是 $AOS_HOME/iface）。K11、K3 沒動。"
     ],
-    "next": "等他裁 K11；裁了再修 K11、K12～K16（01 第 30 行、02 金鑰檔 600、eca-claude 用 agent ask、停再起畫面關著、install --help 的 aos-spec 路徑）與「認識 aos」頁的 --status，再跑一輪看 K7（第 7 站一起加）。K2 等他的大審大修。",
+    "next": "等他裁 K11；裁了再修 K11 與「認識 aos」頁的 --status（K3），再跑一輪看 K7（第 7 站一起加）。K2 等他的大審大修。",
     "see": [
       "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
       "[testing/04](workflows/testing/04-新人從零走一遍.md)",

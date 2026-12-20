@@ -56,6 +56,10 @@ AGENT_ENV, TIMER_ENV = b'AOS_AGENT_SELF', b'AOS_TIMER'
 # tree. What the tree runs with AOS_AGENT_SELF has AOS_KERNEL beside it (an agent's tools, llm and screen, under a
 # kernel: the kernel over the agent, which may be above proc), or AOS_TIMER (a timer's target: the timer proc has no
 # AOS_KERNEL to give).
+NOT_OURS = ('wl-copy', 'xclip', 'xsel')
+# Clipboard helpers stay running to serve what was copied: a CLI in a screen starts one when the person copies text
+# there, and it keeps that CLI's env. The tree did not ask for it and does not stop it; counted, it would keep
+# aos-shutdown failing until the person happens to copy something else.
 
 
 def alive_under(proc, pid, env_name):
@@ -74,7 +78,8 @@ def alive_under(proc, pid, env_name):
 def procs_under(proc, skip=(), first=False):
     """-> [(pid, "NAME=value")], sorted by pid: the processes of ours (not zombies, not in skip) the tree runs at proc
     or below it: their env, as they were started, has AOS_PROC_SELF or AOS_KERNEL there, or AOS_AGENT_SELF there with
-    AOS_KERNEL (any) or AOS_TIMER beside it. AOS_AGENT_SELF alone is a person's shell (see ROOT_ENVS), not counted.
+    AOS_KERNEL (any) or AOS_TIMER beside it. AOS_AGENT_SELF alone is a person's shell (see ROOT_ENVS), not counted;
+    nor is a clipboard helper (NOT_OURS).
     alive_under's look; aos-boot and aos-shutdown list them, skipping themselves and the processes above them. first:
     stop at the first one found."""
     at, below = proc.encode(), proc.encode() + b'/'
@@ -89,6 +94,9 @@ def procs_under(proc, skip=(), first=False):
         try:
             with open(f'/proc/{n}/stat') as fh:
                 if fh.read().rsplit(')', 1)[1].split()[0] == 'Z':
+                    continue
+            with open(f'/proc/{n}/comm') as fh:
+                if fh.read().strip() in NOT_OURS:
                     continue
             with open(f'/proc/{n}/environ', 'rb') as fh:
                 env = fh.read().split(b'\0')

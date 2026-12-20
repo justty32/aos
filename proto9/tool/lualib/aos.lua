@@ -287,7 +287,7 @@ function DIR:get(path)
   return d
 end
 
--- aos.meta{ ext = { ... } }: meta.json with this JSON object (the level's meta by default, ext-common rule 5: no .aosm)
+-- aos.meta{ ext = { ... } }: meta.json with this JSON object (the level's meta by default, "What to write in the source folder" in aos-spec/base/ext: no .aosm)
 function M.meta(t)
   if type(t) ~= "table" or kind(t) then fail("aos.meta needs a table (the meta.json object)") end
   local text = encode(M.object(t), "aos.meta", {})

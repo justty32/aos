@@ -19,7 +19,7 @@ A sent letter's `"id"` is its number in the sender's mailbox. A received reply's
 - stdin: the first line is the title; the body starts on the second line. The title may instead follow argv, making all of stdin the body. Split it from flags as in agent's say, treating the title as that rule's message.
 - The title must follow "Letters" (one nonempty line without TAB or other control characters). Otherwise, return a non-zero exit code, explain in English on stdout, and send nothing.
 - `-j`: stdin is one JSON object containing `"title"`, `"text"`, and any other keys; every key goes into the letter unchanged. The keys send fills in itself cannot be given; see details.
-- At least one of `--to` (or `"to"` in `-j` JSON) and `--re` is required. `--to` must be an absolute path, recognized per "How absolute paths are recognized" in aos-spec/proc.
+- At least one of `--to` (or `"to"` in `-j` JSON) and `--re` is required. `--to` must be an absolute path, recognized per "How absolute paths are recognized" in aos-spec/proc. A `--to` through a stand-in folder is sent to, and kept as, its real path ("Store real paths only" in aos-spec/base).
 - Send by putting the whole letter into R's mail door in your own process, as in "Delivery" (nothing of R's is run). Sending to yourself works the same way.
 - `--keep`: keep a sent copy in your mailbox. Otherwise, keep nothing, but still allocate a number for `"id"`.
 

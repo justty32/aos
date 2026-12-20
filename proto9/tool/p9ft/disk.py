@@ -1,15 +1,17 @@
-# disk.py: how p9ft reads the real aos tree -- following links by hand so nothing ever leads back into its own mount, the procs under a kernel, a node's registration, whether it fits an interface and its aspect folders; reads only, calls nothing.
+# disk.py: how p9ft reads the real aos tree; reads only, calls nothing.
+# Links are followed by hand so nothing ever leads back into its own mount; also the procs under a kernel,
+# a node's registration, whether it fits an interface and its aspect folders.
 """Why by hand: p9ft answers its mount on one thread. Had it asked the OS to follow a link that leads into that mount
 (`kernel add $PWD` run inside it stores such a link), the OS would ask p9ft and p9ft would wait on itself forever. So
 real() follows every link step by step and looks at each step's text before touching it: a step that is the mount
 point or inside it ends the walk (None), nothing there is ever looked at. Every path read below goes through real().
 
 Fits (user paragraph 354: registration first, then the folder, nothing called):
-    registered: X/meta.json, the running thing's register (ext-common rules 6, 7: its place is fixed, no .aosm read),
+    registered: X/meta.json, the running thing's register ("The list in the instance" in aos-spec/base/ext: its place is fixed, no .aosm read),
         is a JSON object whose "ext" list holds the name. Read through real() like everything else.
     not registered (no X/meta.json, not readable, not a JSON object, not listed): by the folder --
-        kernel: X/kernel/procs is a folder (kernel rule 14: X/kernel/procs/<id> is each proc's runtime body)
-        any other name N: X/N is a folder (request spec rule 9: a domain's calls live in X/<domain>/).
+        kernel: X/kernel/procs is a folder ("Instances are in X/kernel/procs" in aos-spec/proc/kernel: X/kernel/procs/<id> is each proc's runtime body)
+        any other name N: X/N is a folder ("Each domain says where it accepts requests" in aos-spec/base/req: a domain's calls live in X/<domain>/).
 
 Aspect folders (aspects(); draft thinking/2026-12/18/ext-facet-1218, 06; "What an aspect folder is" in
 aos-spec/base/ext/aspect, as aos's aosaspect.py): the names N in the "ext" list of X/meta.json when that object has the
@@ -139,7 +141,7 @@ class Disk:
         return d if isinstance(d, dict) else None
 
     def ext_list(self, rx, own=False):
-        """The "ext" list of rx/meta.json (ext-common rule 6), read now; [] when it is not there or not read.
+        """The "ext" list of rx/meta.json ("The list in the instance" in aos-spec/base/ext), read now; [] when it is not there or not read.
         own: only a running thing's own list, with the key "ext-original" (aspects; a source folder's has none)."""
         d = self.read_json('meta.json', rx)
         lst = d.get('ext') if d and (not own or 'ext-original' in d) else None
