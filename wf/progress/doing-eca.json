@@ -32,7 +32,7 @@
       "flow": "",
       "what": [
         "12-16 晚（家機）：照 defs/agy 做原始碼夾，放在 ~/repo/aos-private/argon（本機 git repo，沒有遠端；他說家裡就放 aos-private），exec 在 repo-aos kernel 底下，cwd ~/repo/aos；",
-        "模型 gemini-pro-orchestrator-argon；",
+        "模型 neon；",
         "reply ok 有回。",
         "寄信、多輪還沒測；",
         "eca-a2a 照範例留著。",

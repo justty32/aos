@@ -7,28 +7,14 @@
       "flow": "",
       "what": [
         "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
-        "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。",
-        "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 2 條另有規範 timer/main-detail.md 要補一句、第 5 條 tool/ 註解與 lualib 的舊條號還在。"
+        "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。第 1 批已做（19807210a、0525cf9f0），剩後幾批。",
+        "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條 tool/ 註解與 lualib 的舊條號還在。"
       ],
-      "next": "剩第 4 條（不急）、第 6 條（ext-register）；24a8e48b2 另有 install、agentext.py、agenthelp.py 三檔等執事施工一起交。",
+      "next": "剩第 4 條（不急）、第 6 條（ext-register，剩後幾批）。",
       "see": [
         "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
       ],
       "since": "2026-12-17"
-    },
-    "install-sync": {
-      "title": "重裝後進度與安裝不同步：補流程與檢查",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-18 晚他問「怎麽會出現這種不同步的狀況？」。查到三個原因：一、公司 16:12 重裝後只寫了交接，沒人回頭改等換版的進度（llm-proxy-shape 還寫等換版）；二、新工具 proto9/tool/llm/llm-setup 沒進安裝（install 只抄 tool/base、demo），施工的 agent 在暫存樹用 repo 路徑跑所以沒發現；三、窗口報進度前沒對 git log，照抄了過時的說法。",
-        "12-19 做完甲乙丙（他「甲乙都可以。這樣就好」）：甲 next 以「等換版：」起頭＋wf/tools/waiting-reinstall；乙 install 的 TOOL_INSTALLED／TOOL_NOT_INSTALLED，漏歸類回 3、換版停在開機前；丙 寫進 user.md。剩：全部 open 進度對 git log 與安裝清過時的（sonnet 已找出 8 條，表在窗口，等他看）。"
-      ],
-      "next": "跟他看 8 條過時的，照他說的改。",
-      "see": [
-        "[llm-proxy-shape 在 user-do](progress/user-do.json)"
-      ],
-      "since": "2026-12-18"
     },
     "tg-line": {
       "title": "Telegram 專線：整套在 aos-private/tg，活樹的 proc tg 從那裡跑，他 12-19 晚手機試過 OK",
@@ -40,9 +26,10 @@
         "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、樹外的 tg serve 起了（pid 318121，跑 repo 的 tg）、測試訊息已送。",
         "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。",
         "12-19 晚他選「整套 tg 程式搬過去」：線 tg-private-1219 把橋、tg-up、butler-src、line_connect、測試、說明搬到 ~/repo/aos-private/tg（aos-private bf62120），aos 刪掉 proto9/tool/tg、src/tg、tool/base/line_connect，安裝不再帶 tg。proc 的原始碼夾 ~/repo/aos-private/tg/src/tg 直接從那裡跑，換過去不用等重裝。",
-        "12-19 晚窗口換活樹：停樹外 serve（318121）、kernel exec proc tg（aos-private/tg/src/tg，舊 state 抄過來一次）、管家 line_connect 改連 aos-private（aos-private 59d811b，管家沒重起）；他手機試過說「試過了，OK」；交 aos 刪除包、刪舊夾 user/tg。"
+        "12-19 晚窗口換活樹：停樹外 serve（318121）、kernel exec proc tg（aos-private/tg/src/tg，舊 state 抄過來一次）、管家 line_connect 改連 aos-private（aos-private 59d811b，管家沒重起）；他手機試過說「試過了，OK」；交 aos 刪除包、刪舊夾 user/tg。",
+        "12-20 換版後已換：管家 shell 連安裝（aos-private c307764），mail_copy 指 ~/aos/home/lib/agent/butler/mail_copy。"
       ],
-      "next": "管家的 shell 與 user 上的 hook mail_copy 還連 aos repo，下次換版照 aos-private/tg/setup.md「aos 換版之後」換；tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
+      "next": "tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
       "see": [
         "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
         "~/repo/aos-private/tg/setup.md"

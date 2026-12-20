@@ -5,8 +5,8 @@
       "title": "call-abi：只剩補型別",
       "status": "open",
       "flow": "",
-      "what": "統一的呼叫介面與宣告（`.decl`）12-18 做完（`8646cbd95`～`3e5825af4`），審後修 `6d614834c`、`bd366fb5b`，補型別第一批 `5b23b3eb9`（agent say、agent mail send、agent status）也交了。這些都已 push（`3e5825af4` 在 origin/main）、都在安裝裡（活樹 ce5538782，12-18 19:37 裝；`1350aff13` 記重裝完）。活樹 ~/aos/run/.decl 看得到 kernel.json、x.json，本體寫宣告那半已生效。重裝後 eca 上 `aos call X eca open` 要明寫 exec 或 req、新起的 eca-claude、fsm-text、fsm-image 多一支 `aos_decl`，都已隨安裝上線。",
-      "next": "裝完後有沒有跑過 `aos decl --check` 查不到紀錄（未驗證），窗口跑一次看活樹。之後一個領域一批補型別（`agent say` 等三個之外的領域），補了 `aos_call` 才能照名字組字、`mail_send` 等的 tooldef 才能從宣告產生。",
+      "what": "統一的呼叫介面與宣告（`.decl`）12-18 做完（`8646cbd95`～`3e5825af4`），審後修 `6d614834c`、`bd366fb5b`，補型別第一批 `5b23b3eb9`（agent say、agent mail send、agent status）也交了。這些都已 push（`3e5825af4` 在 origin/main）、都在安裝裡（活樹 c2710b86d，12-20 09:13 裝）。活樹 ~/aos/run/.decl 看得到 kernel.json、x.json，本體寫宣告那半已生效。重裝後 eca 上 `aos call X eca open` 要明寫 exec 或 req、新起的 eca-claude、fsm-text、fsm-image 多一支 `aos_decl`，都已隨安裝上線。12-20 verify-1220 在活樹 14 個本體跑 --check 全 0 不符（d5466c25f）。",
+      "next": "一個領域一批補型別（`agent say` 等三個之外的領域），補了 `aos_call` 才能照名字組字、`mail_send` 等的 tooldef 才能從宣告產生。",
       "see": [
         "[11-施工紀錄](../thinking/2026-12/18/call-abi-1218/11-施工紀錄.md)"
       ],
@@ -18,8 +18,8 @@
       "flow": "",
       "what": [
         "12-18 他裁「擴充協議草案那邊，都按照推薦。」，十題全照建議，記在 ext-facet-1218 的 08。",
-        "四份交件：aspect-mount `24533234c`（p9ft 掛載長面向小夾）、aspect-spec `41ee7ff41`（規範兩棵樹新檔 base/ext/aspect.md）、aspect-hint `217ce99e8`（aos 對面向夾多說一句怎麼打）、kernel 清單 `71743e883`（kernel 起來寫 K/meta.json）；aspect-decide 也交了。四筆都在安裝（ce5538782）裡。",
-        "活樹：kernel 與 p9ft 都是 12-19 10:48 才起，晚於 12-18 19:37 的重裝，所以已用新碼；~/aos/run/meta.json 在、掛載 ~/aos/mnt/repo-aos/meta.json 看得到。面向夾的提示字（aos req／exec 對面向夾那句）我沒實打，未驗證。",
+        "四份交件：aspect-mount `24533234c`（p9ft 掛載長面向小夾）、aspect-spec `41ee7ff41`（規範兩棵樹新檔 base/ext/aspect.md）、aspect-hint `217ce99e8`（aos 對面向夾多說一句怎麼打）、kernel 清單 `71743e883`（kernel 起來寫 K/meta.json）；aspect-decide 也交了。四筆都在安裝（c2710b86d）裡。",
+        "活樹：kernel 與 p9ft 都是 12-20 09:13～09:24 起，是換版後起的，所以已用新碼；~/aos/run/meta.json 在、掛載 ~/aos/mnt/repo-aos/meta.json 看得到。面向夾的提示字（aos req／exec 對面向夾那句）我沒實打，未驗證。",
         "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。"
       ],
       "next": [
@@ -50,14 +50,15 @@
       "since": "2026-12-19"
     },
     "spec-zh-gen": {
-      "title": "spec-zh 改成英文為正、haiku 產中文（wf/tools/spec-zh）",
+      "title": "spec-zh 改成英文為正、sol 產中文（wf/tools/spec-zh）",
       "status": "open",
       "flow": "",
       "what": [
         "他 12-19 晚「英文為正、haiku 產中文」。只改英文 proto9/spec/；中文頁用 wf/tools/spec-zh gen <英文頁>（或 --since）產，不手改；最上層 spec-zh/readme.md 手寫；來源記在 proto9/spec-zh/.gen。",
-        "12-19 晚做了：規矩、工具、10 頁抽驗（新翻意思錯 0，收 8 頁，home/main 與 webchat/main-send 留手寫）；現在 9 頁工具產、199 頁仍是手寫，英文動到才重產。"
+        "12-19 晚做了：規矩、工具、10 頁抽驗（新翻意思錯 0，收 8 頁，home/main 與 webchat/main-send 留手寫）；現在 11 頁工具產、199 頁仍是手寫，英文動到才重產。",
+        "之後已裁：預設改走 llm-proxy 的 sol（dc049a085 改 sonnet、2e6ad9005 改 sol），另有 `--via` 走 spec-translator（6422211aa）。"
       ],
-      "next": "等他裁：用詞要更像手寫的話改用 sonnet 翻（一頁仍是幾分錢）；不裁就照 haiku。",
+      "next": "",
       "see": [
         "[spec-zh-1219](../thinking/2026-12/19/spec-zh-1219.md)"
       ],

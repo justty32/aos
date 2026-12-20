@@ -5,8 +5,11 @@
       "title": "arknights-kb",
       "status": "凍結",
       "flow": "",
-      "what": "到至少 2026-12-14，`~/code/playground-ak5` 不刪",
-      "next": "",
+      "what": [
+        "原說到至少 2026-12-14 `~/code/playground-ak5` 不刪。",
+        "12-20 查：家機那個夾已不在，公司那台沒查。"
+      ],
+      "next": "公司那台若還在，問他要不要刪。",
       "see": [
         "[user](workflows/common/user.md)"
       ],
@@ -33,7 +36,7 @@
         "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；",
         "④ AGENTS.md、user/01 的斷連結 11-23 晚已拿掉（b51f8745c 等），aos-teams.md 與 07 檔頭的「本夾 archive/」11-24 派 sonnet 改中；",
         "① 打雜工 11-23 已在公司機跑通兩次（eca-aos-sol-1、-2，stack 11-24 已刪）。",
-        "還開著：③ 規矩卡 9206 bytes 超過 8 KB、⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。"
+        "還開著：⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。"
       ],
       "see": [
         "eca-aos 筆記：wf/ws/eca-aos/notes.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
