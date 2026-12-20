@@ -34,6 +34,8 @@ Each harness prints `PASS name` / `FAIL name` lines (failures followed by indent
 | Name | Files | What |
 |---|---|---|
 | ns-exec-link | exec-link.sh | `kernel exec --ns` of a source folder whose `.exec` is a link, a link to a link, or goes through a folder link: it must start, and the folder the link leads out of must not be given. Boots `<work>/ns-exec-link/r`, shut down by a trap |
+| ns-sock | sock.sh | A namespace list that names a socket inside another proc's instance under the same kernel gives that proc the socket (`sock-given`: it connects and gets the reply); the whole instance (`instance-refused`) and a FIFO in it (`fifo-refused`) are still refused. Boots `<work>/ns-sock/r`, shut down by a trap |
+| ns-nest-ro | nest-ro.sh | A kernel started under a kernel shut in with `{"fs":{"rest":"ro"}}` (`nest-ro`; `/proc` must stay writable for the uid map) can still `exec --ns` a program; control `nest-hidden`: the same under `"rest":"hidden"` given `/usr` and the work folder. Boots `<work>/ns-nest-ro/r`, shut down by a trap |
 
 ## Harnesses in `eca/`
 

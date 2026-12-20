@@ -109,13 +109,13 @@ def command(m, places, cwd, program, tmp_fd, env):
     a = [bwrap_path(), '--die-with-parent']
     a += ['--unshare-net'] if 'net' in m else []
     a += ['--unshare-pid'] if ps else []
-    if rest == 'ro':
-        a += ['--ro-bind', '/', '/', '--dev', '/dev']
+    if rest == 'ro':      # /proc "as outside", writable: a list inside needs it
+        a += ['--ro-bind', '/', '/', '--dev', '/dev'] + ([] if ps else ['--bind', '/proc', '/proc'])
     elif rest == 'open':
         a += ['--bind', '/', '/', '--dev-bind', '/dev', '/dev']
     else:      # hidden: bwrap's own empty root; "/dev is a copy made for it", "/proc is its own", no /sys
         a += ['--dev', '/dev', '--proc', '/proc']
-    if ps and rest != 'hidden':      # "/proc holds only its own"
+    if ps and rest != 'hidden':      # "only its own"
         a += ['--proc', '/proc']
     used, extra, covers = set(), [], []
     for n, (dst, kind, src) in sorted(enumerate(places), key=lambda e: (depth(e[1][0]), e[0])):

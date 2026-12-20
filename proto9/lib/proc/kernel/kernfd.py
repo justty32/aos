@@ -30,9 +30,9 @@ def real(fd):
     return os.readlink(f'/proc/self/fd/{fd}')
 
 
-def _step(fd, n, path, dirs, create, inside):
+def _step(fd, n, path, dirs, create, inside, sock=False):
     """Open the name n in the folder fd without following it. -> (new fd, or None plus the link's text when it is a
-    link and inside is False)."""
+    link and inside is False). sock: when not dirs, a socket is taken too (a listed sock, spec ns/kernel)."""
     try:
         nfd = os.open(n, PATH_FLAGS, dir_fd=fd)
     except FileNotFoundError:
@@ -50,12 +50,13 @@ def _step(fd, n, path, dirs, create, inside):
         if not inside:
             return None, to
         raise LinkError(refusal(path, st, 'a folder' if dirs else 'a folder or a plain file', to))
-    if stat.S_ISDIR(st.st_mode) or (not dirs and (stat.S_ISREG(st.st_mode) or not inside)):
+    m = st.st_mode
+    if stat.S_ISDIR(m) or (not dirs and (stat.S_ISREG(m) or (sock and stat.S_ISSOCK(m)) or not inside)):
         return nfd, None
     os.close(nfd)
     if not inside:      # outside the procs' roots the wrong kind is only a mistake in the path
         raise NotADirectoryError(errno.ENOTDIR, f'{path} is {what(st)}, not a folder')
-    raise LinkError(refusal(path, st, 'a folder' if dirs else 'a folder or a plain file'))
+    raise LinkError(refusal(path, st, 'a folder' if dirs else 'a folder, a plain file or a socket' if sock else 'a folder or a plain file'))
 
 
 def walk(root, parts, create=False, last_dir=True):
@@ -81,7 +82,8 @@ def walk(root, parts, create=False, last_dir=True):
 def open_path(p, procs, last_dir=True):
     """An O_PATH fd of the absolute path p, the way p is meant: a link on the way is followed (whoever wrote p may go
     through links) until the walk is inside the root of one of this kernel's procs (procs: the real K/kernel/procs; the
-    root of a proc is procs/<id>, an added one's link included); from there on nothing is followed. Kinds as walk()."""
+    root of a proc is procs/<id>, an added one's link included); from there on nothing is followed. Kinds as walk(), but
+    the last may also be a socket: giving another proc's sock lets the proc send it requests (spec ns/kernel)."""
     fd = os.open('/', os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
     todo, path, hops = [x for x in p.split('/') if x], '/', 0
     try:
@@ -98,7 +100,7 @@ def open_path(p, procs, last_dir=True):
                 path = os.path.dirname(path)
             else:
                 path = os.path.join(path, n)
-                nfd, to = _step(fd, n, path, last_dir or bool(todo), False, inside)
+                nfd, to = _step(fd, n, path, last_dir or bool(todo), False, inside, True)
                 if nfd is None:      # a link outside the procs' roots: follow it
                     hops += 1
                     if hops > 40:
