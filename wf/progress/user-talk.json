@@ -37,23 +37,6 @@
         "[old-ideas-1217](../thinking/2026-12/17/old-ideas-1217/README.md)"
       ],
       "since": "2026-12-17"
-    },
-    "decl-as-header": {
-      "title": ".decl 擴成整份 .h、規範精簡納進 .decl：前五步 12-19 晚做完（見 decl-v1），剩第 6～8 步等他點頭",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-18 晚從誠信談到宣告與實作對不上：C（.h／.a）、C++（virtual class、COM）、Go（interface、一致性測試）；他提 .decl 同時擔 exec／req／interface，像 .h 的函數、變數、型別、巨集；最底只有 read／write／exec，req 是第一個疊上去的慣例、慣例本身帶 .decl；「現有的spec其實要改掉很多，或者說精簡很多，很多都可以納進.decl」。",
-        "12-19 fable、astra、argon 想了兩輪（think-1219）。他下午裁：$lua 第一版不做；基礎操作仍是 plan9 那幾個、不加 walk；json 裡的一段當介面看宣稱支不支援；include 像 C、include 了就算宣稱；沒做到自己承擔風險；portable 只標記（另可標「用某支 exec 搬」）；改意思開新版號；.iface 全部退場，比佈局當一種實作留著借用。全文在 think-1219 README。",
-        "12-19 傍晚他點頭開工前兩步與試 timer，同晚再定版號寫法（要寫就 <名>-x.y.z）與 timer 規則自己分（實作選擇搬 impl.md）。線 decl-v1-1219 把 fable-3 搬法的第 1～5 步做完、交了，還沒裝；細節在進度 decl-v1 與 thinking decl-v1-1219。"
-      ],
-      "next": "第 6～8 步（portable 兩個標記；其他領域一個一個搬成介面，mail 最後；從宣告產生工具說明）等他點頭，不自己開工。timer 試出來的數字（要守的規範只少 6%，賺的是簽名只剩一份）拿給他看，他要不要照同樣做法搬下一個領域由他定。",
-      "see": [
-        "[decl-version-1218](../thinking/2026-12/18/decl-version-1218.md)",
-        "[think-1219](../thinking/2026-12/19/think-1219/README.md)",
-        "[decl-v1-1219](../thinking/2026-12/19/decl-v1-1219/README.md)"
-      ],
-      "since": "2026-12-18"
     }
   }
 }

@@ -53,6 +53,19 @@
         "[ws/impl now](ws/impl/now.md)"
       ],
       "since": "2026-12-19"
+    },
+    "next-reinstall": {
+      "title": "下次換版要帶進活樹的：共用小工具、ns 連結修正、peek 說實話、attention 數字",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "12-20 換版（c2710b86d）之後交的程式，都只在 repo：fc13e13fa、cebec6245、99b7a4300（aosfile、aostime、aoslimit，拆了 30 多個檔）；0ae1c48b3、e1c1e3ec0（kernns 拆檔、--ns 的 .exec 是連結也能起）；b62ea40d9（llm 那行叫不起來時 peek 印 a2a: off）；e0c12f81f（attention 拒絕行數字照規範）。"
+      ],
+      "next": "等換版：換完看三件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常。",
+      "see": [
+        "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)"
+      ],
+      "since": "2026-12-20"
     }
   }
 }

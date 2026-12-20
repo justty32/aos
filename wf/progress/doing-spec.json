@@ -32,23 +32,6 @@
       ],
       "since": "2026-12-18"
     },
-    "decl-v1": {
-      "title": ".decl 第一版：前五步已裝、活樹驗過",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "線 decl-v1-1219（fable 指揮、opus 動手）做完 fable-3 搬法的第 1～5 步：.iface 退場 `70b97f3f0`；讀的人學會 include、操作鍵、一樣的只算一次，加 `aos decl --claims` `66833f98e`；頭三份介面檔（base/req、base/ext、proc）與寫的人改成 include 加額外的條 `40fc886b6`；`aos decl --check` 當連結器 `fb72217cd`；timer 變成第一份完整介面、help 從 decl.json 印、頁逐條分過 `a3e862a2d`、`d77c0da0d`。",
-        "都在暫存樹驗：今天所有 .decl 新舊 `aos decl` 逐位元組 392 次 0 不同；kernel、fsm agent、eca agent、llm kernel、webchat 的 `--check` 都 0 漏；timer 的 help 逐位元組不變。活樹沒碰、還沒裝。",
-        "timer 精簡的數字：英文規範三頁 10412 → 9791 位元組（要守的只少 6%），impl.md 2342、decl.json 2107；70 條裡留 49、搬 8、拆兩半 5、形狀 8。",
-        "12-20 換版（c2710b86d）後線 verify-1220 在活樹 14 個本體唯讀驗過：--check 全是 0 mismatch／0 unresolved／0 clash，--claims 都有 aos-spec/proc，x.json 只剩 include 與額外條，help X agent timer 照常。"
-      ],
-      "next": "第 6～8 步沒做，等他點頭（見 decl-as-header）。",
-      "see": [
-        "[decl-v1-1219](../thinking/2026-12/19/decl-v1-1219/README.md)",
-        "[verify-1220](../thinking/2026-12/20/verify-1220/README.md)"
-      ],
-      "since": "2026-12-19"
-    },
     "spec-zh-gen": {
       "title": "spec-zh 改成英文為正、sol 產中文（wf/tools/spec-zh）",
       "status": "open",
@@ -63,6 +46,24 @@
         "[spec-zh-1219](../thinking/2026-12/19/spec-zh-1219.md)"
       ],
       "since": "2026-12-19"
+    },
+    "decl-require": {
+      "title": ".decl 改成像 C++ requires 的 {envs, requires, use}：調查與原型做完，等他玩原型",
+      "status": "等使用者",
+      "flow": "",
+      "what": [
+        "12-20 早他要重新想 decl（原話第 727、728 段）：spec 寫一串 shell 敘述式，物件全過就是；格式 {envs, requires, use}，use 預設 aos-inst，四個位置 decl/、decl.json、.decl/、.decl.json 照順序都比。",
+        "正規調查：opus 帶 sonnet 收料（brief、brief-2）→ fable、astra 各想 → opus 審成 review.md；九處分歧照前例定。",
+        "他的裁決（那夾 README）：v1 calls 整個退場；會動東西或要等時間的檢查放 spec 夾 test/、明下指令才跑；只看退出碼是硬條件，要別的題目自己包一層，管線也是；變數 AOS_DECL_CHECKER、AOS_DECL_BUSY。",
+        "原型（proto/，85d2de393、f46ff76f5、8827a575a）：帶 timer 的 agent 過，kernel、停掉的 agent、普通夾不過，約 0.3 秒；程式不到 400 行（v1 1313 行）。",
+        "取代了 decl-as-header（第 6～8 步不再做）與 decl-v1（v1 前五步已裝、活樹驗過，之後退場）。"
+      ],
+      "next": "等他玩原型（proto/README.md 有一行指令）；順了就派人寫進 proto9/spec、退 v1：先停三處清 .decl/ 的寫入端（procown、kerntop、agentdecl），calls、include、at、--claims 退場，timer 的 usage 另放一檔。",
+      "see": [
+        "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)",
+        "[decl-v1-1219](../thinking/2026-12/19/decl-v1-1219/README.md)"
+      ],
+      "since": "2026-12-20"
     }
   }
 }
