@@ -25,8 +25,17 @@ opus 帶隊，四隻 sonnet 寫碼，opus 審、測、交。
 
 ## 怎麼驗的
 
-見交件訊息（每個 commit 各寫）。
+- 只疊本線檔的暫存 home（HEAD＋`--overlay` 本線檔，從複本裡的 `proto9/test/run` 跑，不吃兩條平行線未交的 fit 檔）：929 過 0 不過；新案例在沒改的碼上會不過（base-fixes 9、llm-from 6、mail 1）。
+- scratch：舊碼重現兩種被拒（自己的殼帶 env 路徑、env 裡一閃即逝的行程），新碼都 ok；env 裡真的長跑的行程仍會擋下、不刪。
+- end-check：本線檔沒問題。proto9/tool 三份 README 因改了 tooldef 連結被量到原本就超過 4 KB，照規矩拆成 README＋docs/，逐行比對沒掉內容。
+
+## Commit
+
+c76441d33（base、proc、cmd）、0a625e064（mail、llm kernel）、a82e32913（scratch）、51378f7cf（llm help、tooldef 搬夾、harness 登記）、本 commit（fit/README 檔表、本頁、next-reinstall）。
 
 ## 留著的
 
-- 換版時：活樹沒有用舊 `bin/` 名字的實例（唯讀查過）；換完不必另看。
+- 換版時：活樹沒有用舊 `bin/` 名字的實例（唯讀查過，只有對話紀錄裡提過）；換完不必另看。
+- `llm/impl.md` 列了 `openai-image-gen`，但 `lib/llm/` 沒有這支（原本就這樣，沒動）。
+- `fit/README.md` 的檔表列到 12-20 這時存在的檔（含 decl-agentext-1220、decl-eca-1220 未交的）；之後的線加 builder 時要不要同時加一列，看窗口怎麼派。
+- 中文規範頁（llm/main、llm/readme、llm/impl、llm/tooldef）沒產，照規矩等要時 `spec-zh sync`。
