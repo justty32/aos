@@ -40,3 +40,4 @@
 | [decl-eca-1220](decl-eca-1220/README.md) | 線 decl-eca-1220（decl-all 第 1 波第三批）把 agent/eca、eca-a2a、claude、eca kernel 四夾的唯讀 decl 寫在散文旁（34 條 require），fixture 加四檔 tree-eca*（假 claude，不碰真 CLI）；實作不合 1 處（aos-eca-usage 錯誤訊息兩行）、散文沒說清的幾處留給窗口。 |
 | [decl-agentext-1220](decl-agentext-1220/README.md) | 線 decl-agentext-1220（decl-all 第 1 波第三批）把 attention、compact、tools-call、image、llm-self、aos-mcp、wca 七夾的唯讀 decl 寫在散文旁（50 條）、fixture 加五檔 tree-agentext*；實作不合 0 處；這些檔被 decl-eca 的 b4197fc54 誤交，eca 物件那幾列還沒交。 |
 | [newcomer-fix-1220](newcomer-fix-1220/README.md) | 修了新人第一輪的卡點 K1、K3～K8、K10（文件、安裝印的字、系統提示、錯誤訊息；K1 另讓 eca 認出信任框），還沒做的：第二輪（窗口定、用真模型）驗 K1、K7「一次就過」，K2 等他的大審大修。 |
+| [wave1-tails-1220](wave1-tails-1220/README.md) | 線 wave1-tails-1220 收 decl 第 1 波留下的五個尾巴：timer fixture 的競態、重複的 kinds 表、aos-eca-usage 的兩行錯誤、eca 散文兩處都修了；fit 全表的時間量過，沒有便宜的改法，設計提案留在本檔。 |

@@ -18,7 +18,7 @@ An agent carries eca at level X by declaration: it is an eca if its list names e
 
 ## Where eca's things are
 
-- Requests: only at X, with words starting with `eca`. There is no `X/eca/.sock`.
+- Requests: only at X, when the first word is `eca` (not `eca-kernel`, `eca-a2a`, or `eca-usage`, which are other words). There is no `X/eca/.sock`.
 - `X/eca/.exec`: the bundled program run by `aos exec X eca …`. It handles `open -a` on the caller's side. Other eca words become unchanged requests to X, except `help`, which it answers itself; see "open -a" in main.
 - `X/eca` is X's eca aspect folder, so `aos exec X/eca …` is the same call as `aos exec X eca …` (see "Two spellings of one call" in aos-spec/base/ext). After `X ext rm eca`, `X/eca/.exec` stays; it asks X first, and X refuses.
 - `X/eca/usage.jsonl`: see the branch [ledger.md](ledger.md).

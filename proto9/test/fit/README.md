@@ -51,7 +51,6 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | `tree-agentext.sh` | `kinds-agentext.tsv` | decl-agentext-1220 | agent-bare, the shared negative |
 | `tree-agentext-attention.sh` | `kinds-agentext-attention.tsv` | decl-agentext-1220 | agent-att, agent-att-q |
 | - | `kinds-agentext-compact.tsv` | decl-agentext-1220 | agent/compact and agent/tools-call rows on agents built elsewhere |
-| - | `kinds-agentext-eca.tsv` | decl-eca-1220 | agentext specs on the eca objects of `tree-eca*.sh` |
 | `tree-agentext-image.sh` | `kinds-agentext-image.tsv` | decl-agentext-1220 | agent-image |
 | `tree-agentext-mcp.sh` | `kinds-agentext-mcp.tsv` | decl-agentext-1220 | agent-mcp |
 | `tree-agentext-wca.sh` | `kinds-agentext-wca.tsv` | decl-agentext-1220 | agent-wca |

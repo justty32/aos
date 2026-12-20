@@ -59,7 +59,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 | Name | Files | What |
 |---|---|---|
-| base-fixes | fixes.sh | `bin/` holds only `aos` and `aos-*`; a bare proclib proc has `X/state` and `X state` prints it; a proc hook takes `-b` only on `before_` events (1 otherwise, nothing added); `aos stat` with no path is `aos stat .`. Boots `<work>/base-fixes/r` |
+| base-fixes | fixes.sh | `bin/` holds only `aos` and `aos-*`; a bare proclib proc has `X/state` and `X state` prints it; a proc hook takes `-b` only on `before_` events (1 otherwise, nothing added); `aos stat` with no path is `aos stat .`; `aos-eca-usage` usage errors (no X, `-t` not a number or not > 0, unknown flag, extra word) are one `error: ` line, exit 2, empty stdout. Boots `<work>/base-fixes/r` |
 
 ## Harnesses in `fit/`
 

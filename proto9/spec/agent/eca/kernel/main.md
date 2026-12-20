@@ -20,7 +20,7 @@ K is a proc under a kernel of a tree on that computer, normally its root kernel.
 
 ### Where K accepts requests
 
-Call K with words starting with `eca-kernel`: `K eca-kernel <word>`. The words are `take`, `adopt`, `queue`, `status`, `move_to`, `drop`, and `help`; an implementation may add its own.
+Call K as `K eca-kernel <word>`. The words are `take`, `adopt`, `queue`, `status`, `move_to`, `drop`, and `help`; an implementation may add its own.
 
 Keep its files under `K/eca-kernel/`. `K/eca-kernel` accepts the same words without the leading `eca-kernel` (see "Two spellings of one call" in aos-spec/base/ext).
 

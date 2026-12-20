@@ -5,9 +5,10 @@
 # JSON line {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model. Before
 # typing it asks the eca (aos req X eca peek status: the CLI is claude, the agent is idle, the screen is open), the
 # mark of a running turn when eca-a2a is on (X/eca/busy, put by the screen's hooks: none), and the screen (no "esc to
-# interrupt", an empty input box); any doubt: refused with nothing typed. Exit 0 read; 1 refused, nothing typed; 2 bad
-# usage; 4 typed /usage but no window could be read (Escape sent). Errors: one "error: " line on stderr.
-import argparse
+# interrupt", an empty input box); any doubt: refused with nothing typed. Exit 0 read (or -h/--help: the help on
+# stdout); 1 refused, nothing typed; 2 bad usage (-t not a number or not > 0, an unknown flag, no X or a second one);
+# 4 typed /usage but no window could be read (Escape sent). Errors: one "error: " line on stderr, stdout empty
+# (argparse is L.AP, which raises instead of printing its own usage and error).
 import json
 import os
 import sys
@@ -102,11 +103,17 @@ def measure(x, wait):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(prog='aos-eca-usage', description='Read the Claude account\'s used quota from /usage in an '
-                                 'idle eca screen; one JSON line on stdout.')
+    ap = L.AP('aos-eca-usage', description='Read the Claude account\'s used quota from /usage in an '
+              'idle eca screen; one JSON line on stdout.')
     ap.add_argument('-t', type=float, default=WAIT, metavar='S', help=f'wait for the panel this long (default {WAIT:g})')
     ap.add_argument('x', metavar='X', help='the root of a running eca whose screen is open on an idle Claude Code')
-    a = ap.parse_args(argv)
+    if '-h' in argv or '--help' in argv:
+        print(ap.format_help().rstrip())
+        return 0
+    try:
+        a = ap.parse_args(argv)
+    except L.UsageError as e:      # L.AP raises instead of printing argparse's usage and error: one "error: " line
+        return fail(2, str(e).split('\n')[0])
     if not a.t > 0:
         return fail(2, f'-t wants seconds > 0, not {a.t:g}')
     x = os.path.abspath(a.x)

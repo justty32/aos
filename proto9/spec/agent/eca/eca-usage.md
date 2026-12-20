@@ -23,7 +23,7 @@ Before typing any key, check all of these. If one fails or cannot be checked, re
 - The screen's CLI is Claude Code (`/usage` is its command).
 - The first line of `X agent status` is `idle`.
 - The screen is open.
-- If X carries eca-a2a, `X/eca/busy` does not exist.
+- If X carries eca-a2a, its busy mark `X/eca/busy` is absent (the CLI is not running a turn). Without eca-a2a there is no mark; the next check covers it.
 - The screen shows no turn running, and its input box is empty.
 
 How to learn these is up to the implementation.

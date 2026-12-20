@@ -22,6 +22,7 @@ PY
 at_json one 1
 AT_ID=$(aos req "$R" kernel exec "$AT_S"); AT_X=$R/kernel/procs/$AT_ID
 waitfor 10 aos req "$AT_X" agent status
+waitfor 20 aos req "$AT_X" agent timer ls
 at_ls() { aos req "$AT_X" agent timer ls -j; }
 at_row() {   # at_row NAME EXPR: the row of timer NAME in ls -j satisfies the python expression EXPR over r
   at_ls | python3 -c 'import json,sys
@@ -39,8 +40,9 @@ for l in sys.stdin:
 at_restart() {
   aos req "$AT_X" ctl stop >/dev/null 2>&1
   waitfor 10 test ! -S "$AT_X/.sock"
-  aos req "$R" kernel start "$AT_ID" >/dev/null
+  waitfor 10 aos req "$R" kernel start "$AT_ID" >/dev/null   # the sock goes before the proc ends: start is refused until the kernel has it stopped
   waitfor 10 aos req "$AT_X" agent status
+  waitfor 20 aos req "$AT_X" agent timer ls    # ready only once the timer proc said {"ready": true}; its warnings are in by then
 }
 at_warn() { aos req "$AT_X" agent status | grep -F "$1"; }
 need agent-timer at_row tick 'r["source"] is True'

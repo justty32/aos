@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fixes.sh: harness base-fixes: four spec points the code had missed: bin/ names, proclib X/state, prochook -b only on before_, stat with no path.
+# fixes.sh: harness base-fixes: five spec points the code had missed: bin/ names, proclib X/state, prochook -b only on before_, stat with no path, aos-eca-usage usage errors.
 # Boots a root of its own at <work>/r with one proclib proc "hp" (a holder with the hook mixin that never calls set_state itself).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -74,4 +74,15 @@ chk stat-nopath-same '.' "$a"
 if [ "$a" = "$b" ]; then pass=$((pass+1)); echo "PASS stat-nopath-equals-dot"
 else fail=$((fail+1)); echo "FAIL stat-nopath-equals-dot"; printf '  stat: %s\n  stat .: %s\n' "$a" "$b" | sed 's/^/  | /'; fi
 chk ls-nopath-same "^$(cd "$W/sd" && aos ls . 2>&1)\$" "$(cd "$W/sd" && aos ls 2>&1)"
+# (e) aos-eca-usage: every usage error is one "error: " line on stderr, empty stdout, exit 2 ("Exit codes of eca-usage"); needs no running eca
+for c in "no-X:" "t-abc:-t abc X" "t-zero:-t 0 X" "t-neg:-t -1 X" "unknown-flag:--nope X" "extra-arg:X Y"; do
+  n=${c%%:*}; args=${c#*:}
+  err=$(aos-eca-usage $args 2>&1 >"$W/usage.out"); rc=$?
+  chk "usage-$n-rc" '^2$' "$rc"
+  chk "usage-$n-error-line" '^error: .' "$err"
+  chk "usage-$n-one-line" '^1$' "$(printf '%s\n' "$err" | wc -l)"
+  chk "usage-$n-stdout-empty" '^$' "$(cat "$W/usage.out")"
+done
+chk usage-help-rc '^0$' "$(aos-eca-usage -h >/dev/null 2>&1; echo $?)"
+chk usage-help-stdout 'usage:' "$(aos-eca-usage --help 2>/dev/null)"
 finish
