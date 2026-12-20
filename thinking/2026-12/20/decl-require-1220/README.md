@@ -1,8 +1,8 @@
-這夾是他 12-20 早要重新想 .decl（像 C++ requires：一串 shell 指令，過了就是那個東西）的調查：原話、簡報，之後接 fable、astra 的想法與審查。
+這夾是他 12-20 早要重新想 .decl（像 C++ requires：一串 shell 指令，過了就是那個東西）的調查：原話、簡報、fable 與 astra 的想法、審查。
 
-# decl-require-1220：.decl 改成 `{envs, requires}`
+# decl-require-1220：.decl 改成 `{envs, requires, use}`
 
-← [12-20](../README.md)｜原話 [words](words.md)（原話檔[第 727 段](../../../quotes/aos-原話/第725段起.md)）｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜想的 fable.md、astra.md（還沒寫）｜審 review.md（還沒寫）
+← [12-20](../README.md)｜原話 [words](words.md)（原話檔[第 727、728 段](../../../quotes/aos-原話/第725段起.md)）｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜想的 [fable](fable.md)、[astra](astra.md)｜審 [review](review.md)
 
 這一步只收事實、講清楚題目，不提設計。
 
@@ -21,3 +21,10 @@
 ## 留給 fable、astra 的題（brief-2 §7）
 
 副作用與在哪跑；要活行程才驗得了的怎麼算；v1 的 `calls` 去哪；`X/.decl` 還要不要；「是 Z」怎麼寫進 Y；保留字被蓋的意義；directive 用哪一套。
+
+## 審完（review）
+
+- 兩份都照他的 `{envs, requires, use}` 補，沒換掉；分歧九處照前例定掉（directive 用 proto8 N-45、繞圈算過、全跑報全部、`--check X --spec Y`、runner 叫 `aos-inst`…）。
+- v1 的寫入端（proc、kernel、agent）每次啟動清掉 `X/.decl/` 的 `*.json`：`.decl/` 當題目位置前要先停或改名。
+- 第一步：scratch 裡兩支小腳本（`decl-check`、`aos-inst`）＋幾個題目夾，不動 v1。
+- 留給他兩題：v1 的 `calls` 退還是另存一張表；會動東西的檢查放 `S/test/` 還是 `proto9/test/`。
