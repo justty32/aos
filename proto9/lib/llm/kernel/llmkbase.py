@@ -1,9 +1,10 @@
 # llmkbase.py: what the parts of the llm kernel share (llmkpart and its mixins llmkconf, llmksend) -- the flags,
 # limits and timeouts, the usage line and the words of help, Bad (a bad call, exit 2), utc_day, num (a finite number:
 # limits.json, notify.json, window.json), and button_args (the words of hold, go, drop, move_to, limit set, quiet).
-import math, re, time
+import re, time
 
 from aosargs import UsageError
+from aoslimit import num, to_num      # a finite number (limits.json, notify.json, window.json), a word as one; here for the ones that import them from llmkbase
 from aoshelp import HELP_ROW
 
 FLAGS = {'--temperature': ('temperature', float), '--top-p': ('top_p', float), '--top-k': ('top_k', int),
@@ -58,24 +59,6 @@ class Bad(Exception):
 
 def utc_day(t=None):
     return time.strftime('%Y-%m-%d', time.gmtime(t))
-
-
-def num(v):
-    """A finite number: not a bool, NaN or inf (json reads Infinity and NaN too), nor an int too big for a float."""
-    try:
-        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-    except OverflowError:
-        return False
-
-
-def to_num(s):
-    """A word as a finite number (limit set's <max>): a whole number or a decimal one; else None."""
-    for f in (int, float):
-        try:
-            return f(s) if num(f(s)) else None
-        except ValueError:
-            pass
-    return None
 
 
 NEG_RE = re.compile(r'^-\d+$')      # a negative number is a word, not a flag (move_to 3 -1)

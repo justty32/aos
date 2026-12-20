@@ -43,9 +43,10 @@
       "what": [
         "12-19 晚做好 scratch up/down、codemap、end-check、proto9/test 與 wf/ws 三個工位，AGENTS.md 歷史搬出必讀鏈（線 toolbox-1219）。",
         "12-20 線 shared-util-1220 做完共用小工具的前兩項：lib/base/aosfile.py（寫整個檔、JSON 讀寫，18 檔 23 處）與 aostime.py（UTC 時間，12 處），碰到的超大檔照規矩拆開。",
-        "剩：限額模組（ecaklimit.py、llmklimit.py 合一份，attention_limit.py 是第三種）、印用法與解析參數改用 aosargs.py（8 檔）。"
+        "12-20 線 shared-limit-1220 做完第 3 項：eca、llm kernel 的上限表收進 lib/base/aoslimit.py，llmklimit 拆出 llmkused；attention_limit.py 不合（做法不同，見 ws/impl now）。",
+        "剩：印用法與解析參數改用 aosargs.py（8 檔）。"
       ],
-      "next": "開一條線做限額模組；之後再做 aosargs 那項。",
+      "next": "開一條線做 aosargs 那項。",
       "see": [
         "[harden](../thinking/2026-12/19/token-cost-1219/harden.md)",
         "[ws/keep](ws/keep/README.md)",

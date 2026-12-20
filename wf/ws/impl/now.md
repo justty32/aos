@@ -2,13 +2,13 @@ What ws/impl has in hand now; overwritten by whoever works here, never appended.
 
 # ws/impl: now
 
-Nothing in hand. Last: 12-20 line shared-util-1220 gathered copied helpers into `proto9/lib/base/`:
+Nothing in hand. Last: 12-20 line shared-limit-1220, item 3 of the shared helpers (after shared-util-1220 did `aosfile.py`, `aostime.py`):
 
-- `aosfile.py` (`write_file`, `write_json`, `read_json`): a file written whole (temp `.<name>.tmp` beside it, then rename). 18 files, 23 places switched; the oversized files touched were split by job (procown, extdomlist/reg/src, kerntop, agentbaseconst/check/text, attention_core/help, timerclock, butlerleavestate, butlersail, wcllmrecord, ecaopts, ecascreen, ecaa2aevents/set/wire, ecaclaudebase/list). Moved names are re-imported in the old module; callers unchanged.
-- `aostime.py` (`UTC`, `utc_iso`): the UTC time string; 12 copies switched. `aoslog.py` split (`aoslogfind.py`), `llmksend.py` split (`llmkledger.py`).
+- `proto9/lib/base/aoslimit.py`: `Broken`, `num`, `to_num`, `fmt`, `write_atomic`, `keys_why`, and `LimitTable` (raw, table, snapshot, ls_text, set_max). The eca and llm kernels' `Limits` subclass it and keep their own `row_why` and a few wordings (`NO_LIMIT`, `NOT_OBJ`, `RUN_ONE`). `llmkbase.num`/`to_num` are re-exported from it. `llmklimit.py` split: ledger readings moved to `llmkused.py` (`UsedMixin`).
+- One behavior change: the eca kernel now rejects an int too big for a float as a `max` (as the llm kernel already did).
 
 Open:
-- Item 3, the limit module (`ecaklimit.py` + `llmklimit.py`, 15.6 KB, plus `attention_limit.py`): not started.
 - Item 4, usage/argument parsing in 8 files onto `aosargs.py`: not started.
-- Left on purpose: `llm/userstate.py` and `llm/human-llm` (run without base/ on sys.path), special writes (kernreg 0600/O_EXCL, ecasteps, aosdeclfile, agentmedia, put_event append, rotations), `tool/` copies (peerfile, llm-setup, peerconf).
-- Oversized files seen but not touched: `ecaclaudellm.py` 10 KB, `wcllmtext.py` 12 KB, and the callers of the moved names.
+- `attention_limit.py` not merged: its table falls back to a shipped one, `who` is a root, no `limit set`, wait is refuse, `Broken` is shared with `standard.json`, and its messages use repr. Its `over_text` prints numbers with `:g` (1000213 -> `1.00021e+06`), unlike the spec example in `impl/std/limit` ("used 1000213"); left for the window to decide.
+- Left on purpose: `llm/userstate.py`, `llm/human-llm` (no base/ on sys.path), special writes (kernreg, ecasteps, aosdeclfile, agentmedia, put_event, rotations), `tool/` copies.
+- Oversized files seen but not touched: `ecaclaudellm.py` 10 KB, `wcllmtext.py` 12 KB.

@@ -7,10 +7,11 @@ llm kernel 各模組的完整說明（README 的模組列只留第一句）。
 - `llmkpart.py`：`LLMPart`，llm 那一塊本身。不碰本體的 `.sock`、`X/state`、訊號與行程；自己開 `X/llm/.sock`、寫 `X/llm/status`，答 `llm` 後面的字。開（讀名單、上限表、停線狀態）、起、停、收，與一顆 `llm call` 從頭到尾（`call`）都在這。
 - `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰（`wait_turn`、`my_turn`：停著不送、先到先送除非被挪過、同時送的少於上限、排頭再對一次上限表、模型再挑一次）、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`；hook 的環境（`hook_env`）；留給通知的那幾個點（見下）。
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`（經暫存檔寫，重起還在；佇列不留），有時間的到點自己放開（`tick` 裡），起來時讀回、關機期間到點的起來就放開。
-- `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆、`snapshot`（一次挑用的同一份表）、`ls`、`set`、`llm queue` 第一行的上限與表讀得好不好）；不認得 kernel，只拿夾、「正在送幾顆」的回呼、開始時間與名單上的名字。
+- `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆、`llm queue` 第一行的上限與表讀得好不好、這個 kernel 的列檢查；表的讀、`snapshot`（一次挑用的同一份表）、`ls`、`set` 是 `base/aoslimit.py` 的 `LimitTable`，與 eca kernel 共用）；不認得 kernel，只拿夾、「正在送幾顆」的回呼、開始時間與名單上的名字。
+- `llmkused.py`：`UsedMixin`，`Limits` 的「用了多少」：從帳本 `D/ledger/<UTC 日>` 一檔一檔往後讀、按（模型、from）加起來。
 - `llmkhost.py`：`Host`，那一塊對帶它的程式要的幾樣：根基、帶它的停了沒、log、`say`／`mail`。
 - `llmkdom.py`：`DomMixin`，`llm` 後面的字怎麼分派（`dom`、`dom1`），加一個字就是 `dom1` 一個分支加 `llmkbase.HELP` 一列；`LEVELS` 是 help 往下走的那幾級（`limit`、`hook`），宣告也照它。
-- `llmkbase.py`：幾個部分共用的：旗標、上限與逾時、用法與 help 的字、`Bad`（退 2 的錯）、`num`（有限的數：`limits.json`、`notify.json`、`window.json` 共用；NaN、inf、大到變不成 float 的整數都不算）與 `to_num`（字變成這種數）、按鈕的參數怎麼讀（`button_args`：`--from` 放哪都行，`-1` 這種是字不是旗標）。
+- `llmkbase.py`：幾個部分共用的：旗標、上限與逾時、用法與 help 的字、`Bad`（退 2 的錯）、`num`（有限的數：`limits.json`、`notify.json`、`window.json` 共用；NaN、inf、大到變不成 float 的整數都不算）與 `to_num`（字變成這種數），兩個都是 `base/aoslimit.py` 的、這裡轉出、按鈕的參數怎麼讀（`button_args`：`--from` 放哪都行，`-1` 這種是字不是旗標）。
 - `llmknmix.py`：`NoteMixin`，把通知接上那一塊：第一次用到時做一個 `Notifier`，填 `llmkline` 留的那幾個點、prochook 的 `hook_outcome`／`hook_removed`，答 `llm quiet`，給通知看佇列的 `queue_snapshot` 也在這。一顆呼叫怎麼結束對到通知的分類（ok、unreachable、timeout、failed 加 too fast／`HTTP <碼>`／other、cut）在 `outcome()`；分類是 `llmksend` 放在佇列那顆上的 `outcome`／`cls`，不留上游的字。
 - `llmknote.py`：`Notifier`，通知的總成：收事件、每秒一次 `tick`（讀設定、看佇列、輪到時說或寄）、`llm quiet`、`llm queue` 多的字。
 - `llmkwatch.py`：`Watcher`，純判斷，時間從外面給：每種狀況壞了沒、好了沒（有落差）、併成一則、寄窗口的信什麼時候到。

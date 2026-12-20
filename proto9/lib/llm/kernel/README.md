@@ -16,7 +16,8 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmkpart.py`：`LLMPart`，llm 那一塊本身。
 - `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`。
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`，重起還在。
-- `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆、`snapshot`、`ls`、`set`）。
+- `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆；表的讀、`snapshot`、`ls`、`set` 在 `aoslimit.LimitTable`）。
+- `llmkused.py`：`UsedMixin`，上限的「用了多少」（calls、in、out、sec）從帳本 `ledger/` 加起來。
 - `llmkhost.py`：`Host`，那一塊對帶它的程式要的幾樣：根基、帶它的停了沒、log、`say`／`mail`。
 - `llmkdom.py`：`DomMixin`，`llm` 後面的字怎麼分派（`dom`、`dom1`）。
 - `llmkbase.py`：幾個部分共用的：旗標、上限與逾時、用法與 help 的字、`Bad`、`num`、`to_num`、`button_args`。
