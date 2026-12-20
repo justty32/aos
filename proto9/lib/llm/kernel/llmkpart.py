@@ -185,7 +185,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             raw = stdin.read()
             try:
                 req = json.loads(raw)
-            except ValueError:
+            except (ValueError, RecursionError):      # RecursionError: nested too deep
                 raise Bad('stdin is not JSON (it is {"system", "history", "tools"})')
             if not isinstance(req, dict):
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')

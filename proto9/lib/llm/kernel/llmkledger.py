@@ -37,7 +37,7 @@ class LedgerMixin:
                 continue
             try:
                 d = json.loads(x)
-            except ValueError:
+            except (ValueError, RecursionError):
                 d = None
             if not (isinstance(d, dict) and isinstance(d.get('model'), str) and isinstance(d.get('from'), str)
                     and num(d.get('in')) and num(d.get('out'))):

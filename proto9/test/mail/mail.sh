@@ -30,6 +30,7 @@ put "$B" '{"id":1,"from":"/x/y","to":"'"$B"'","title":"plain"}' >/dev/null; rc=$
 chk put-min-rc '^0$' "$rc"
 chk ls-no-at $'^1\tin\tnew\t/x/y\t-\tplain$' "$(mail "$B" ls)"
 chk show-no-at '^title: plain' "$(mail "$B" show --keep 1)"
+chk show-letter-keys-first '^id: 1$' "$(mail "$B" show --keep 1 | head -1)"
 # (b) put: a letter carrying "status"
 put "$B" '{"id":2,"from":"/x/y","to":"'"$B"'","title":"st","status":"DONE"}' >/dev/null; rc=$?
 chk put-status-rc '^0$' "$rc"

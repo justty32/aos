@@ -79,4 +79,19 @@ chk compact-done '^0$' "$rc"
 [ "$rc" = 0 ] || { aos req "$A" agent status; tail -5 "$R/kernel/procs/a/a.log"; tail -5 "$L/L.log"; } 2>&1 | sed 's/^/  | /'
 chk compact-agent-key '"agent": ?"'"$A"'"' "$(cat "$W/rec-in" 2>/dev/null)"
 chk compact-ledger-from "$A\$" "$(froms)"
+# 7. --from with a blank is a wrong call (2, nothing booked, the hold buttons too); a button without --from records "-"; stdin nested too deep is 2
+n=$(wc -l < "$LEDGER")
+out=$(call "{$H1}" --model fake --from "a b"); chk from-blank-text 'no blanks' "$out"
+out=$(printf '%s' "{$H1}" | aos req "$L" llm call --model fake --from "a b" >/dev/null 2>&1; echo $?); chk from-blank-exit '^2$' "$out"
+chk from-blank-not-booked "^$n\$" "$(wc -l < "$LEDGER")"
+out=$(aos req "$L" llm hold --from "a b" 2>&1; echo "rc=$?"); chk hold-blank-from 'no blanks.*rc=2' "$(echo $out)"
+aos req "$L" llm hold nothing >/dev/null 2>&1
+chk hold-who-dash '"who": ?"-"' "$(cat "$L/llm/hold.json" 2>/dev/null)"
+out=$(aos req "$L" llm go 2>&1); chk go-who-dash 'by (-|unknown)' "$out"
+deep=$(python3 -c 'print("[" * 1000000 + "]" * 1000000)')
+out=$(printf '%s' "$deep" | aos req "$L" llm call --model fake 2>&1; echo "rc=${PIPESTATUS[1]}")
+chk deep-stdin-2 'rc=2' "$out"
+chk deep-stdin-text 'not JSON' "$out"
+chk deep-stdin-not-booked "^$n\$" "$(wc -l < "$LEDGER")"
+chk deep-stdin-still-up 'echo: hello' "$(call "{$H1}" --model fake)"
 finish

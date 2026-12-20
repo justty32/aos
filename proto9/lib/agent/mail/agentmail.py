@@ -117,12 +117,13 @@ class MailMixin:
                 return 0
             keys = [k for k in ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to') if k in l]
             keys += sorted(k for k in l if k not in keys and k != 'text')      # any other key: a plain string as is, else compact JSON
-            s = f'n: {row["n"]}\ndir: {row["dir"]}\n'
+            s = ''
             for k in keys:
                 v = l[k]
                 s += f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n'
                 if k == 're' and re_row is not None:      # "show and rm" in aos-spec/agent/mail (details): the letter it answers, still here
                     s += f're letter: #{re_row["n"]} {re_row["letter"].get("title", "")}\n'
+            s += f'n: {row["n"]}\ndir: {row["dir"]}\n'      # ours, after the letter's own keys; the body stays last
             if 'text' in l:
                 t = l['text'] if isinstance(l['text'], str) else json.dumps(l['text'], ensure_ascii=False)
                 s += f'text: {t}' + ('' if t.endswith('\n') else '\n')

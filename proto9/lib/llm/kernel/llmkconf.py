@@ -221,8 +221,8 @@ class ConfMixin:
             if name == '--model':
                 mod = val
             elif name == '--from':
-                if not val or len(val) > FROM_MAX:
-                    raise Bad(f'--from is a name of 1 to {FROM_MAX} characters')
+                if not val or len(val) > FROM_MAX or any(c.isspace() for c in val):
+                    raise Bad(f'--from is a name of 1 to {FROM_MAX} characters, no blanks')
                 frm = val
             else:
                 key, typ = FLAGS[name]

@@ -47,7 +47,7 @@ class UsedMixin:
     def add_line(self, c, x):
         try:
             d = json.loads(x)
-        except ValueError:
+        except (ValueError, RecursionError):
             return
         ok = lambda v: v is None or (isinstance(v, int) and not isinstance(v, bool) and v >= 0)
         if not (isinstance(d, dict) and isinstance(d.get('model'), str) and isinstance(d.get('from'), str)
