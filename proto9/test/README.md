@@ -60,6 +60,10 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 | Name | Files | What |
 |---|---|---|
 | base-fixes | fixes.sh | `bin/` holds only `aos` and `aos-*`; a bare proclib proc has `X/state` and `X state` prints it; a proc hook takes `-b` only on `before_` events (1 otherwise, nothing added); `aos stat` with no path is `aos stat .`; `aos-eca-usage` usage errors (no X, `-t` not a number or not > 0, unknown flag, extra word) are one `error: ` line, exit 2, empty stdout. Boots `<work>/base-fixes/r` |
+| kernel-race | kernel-race.sh, kernel-race.py | `kill` racing `start` on one proc (never `stopped` with a live process, never two); a `kill` in flight when the kernel stops is saved `stopped` and not woken; a proc id cannot be `help` (`--name help` refused, a target named `help` gets `help-2`); a stop asked while the kernel wakes its procs at start stops at once. Boots `<work>/r` |
+| hook-robust | hook-robust.sh | A proc's hooks file that is there and cannot be read: no start, the file unchanged; `hook <ev> rm -- help` on the llm kernel and an agent; a blocking hook's processes end when the agent is killed or stopped, and when the llm kernel is killed; `llm call -- help` reaches a preset named help. Boots `<work>/r` |
+| agent-cli | agent-cli.sh | A refused `ext add kernel` / `ext add attention` leaves nothing (no `kernel exec`, no hooks); `ask -t nan|inf` is exit 2 and takes nothing in; `mail send` to nothing is 1, never 124-127; `tools get|rm -- help`. Boots `<work>/r` |
+| agent-save | agent-save.sh | A message said with `--queue` while a round runs, not yet taken in, survives `kill -9`: in `save.json`, answered after `kernel start`, `listen` returns. Boots `<work>/r` |
 
 ## Harnesses in `fit/`
 
