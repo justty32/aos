@@ -1,0 +1,19 @@
+# kinds-agentext-attention.tsv: the attention spec fits the two nodes that carry attention; those nodes (fsm-text agents with goal, compact, tools-call, llm-self) fit what the core agent fits; every pair not listed must not fit.
+agent/attention	agent-att
+proc	agent-att
+base/req	agent-att
+base/ext	agent-att
+base	agent-att
+agent/timer	agent-att
+agent	agent-att
+agent/mail	agent-att
+agent/goal	agent-att
+agent/attention	agent-att-q
+proc	agent-att-q
+base/req	agent-att-q
+base/ext	agent-att-q
+base	agent-att-q
+agent/timer	agent-att-q
+agent	agent-att-q
+agent/mail	agent-att-q
+agent/goal	agent-att-q

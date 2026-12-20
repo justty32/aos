@@ -1,0 +1,10 @@
+# kinds-agentext-image.tsv: the image spec on agent-image (fsm-image carries image); agent-image carries the fsm-text extensions too, so it fits the older specs; every pair not listed must not fit.
+agent/image	agent-image
+proc	agent-image
+base/req	agent-image
+base/ext	agent-image
+base	agent-image
+agent	agent-image
+agent/timer	agent-image
+agent/mail	agent-image
+agent/goal	agent-image

@@ -1,0 +1,9 @@
+{
+  "_note": "Read-only checks of the tools-call extension (main.md), shell way. 0: probe: X carries tools-call (agent ext ls lists it) (main: As an extension, Adding and removing tools-call). 1: X/agent/meta.json lists tools-call in ext (main: Adding and removing tools-call). 2: guarded negative: a name that agent tools ls does not list is not run: exit code neither 0 nor 4, and a reason on stdout (main: tools call; Exit codes of tools call, Other non-zero). Not checked here, they run a real tool or change things: exit 0 and 4, stdin pass-through and empty stdin, same path as a model call (inputSchema, before_tool, tool event), env and cwd, separate from rounds, cancelling, stop, ids; arguments not a JSON object needs a real tool name so it runs it on a broken implementation; the prose pins no exit code for a missing name.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx tools-call",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx tools-call || exit 1; python3 -c 'import json,sys; sys.exit(0 if \"tools-call\" in json.load(open(sys.argv[1]))[\"ext\"] else 1)' \"$AOS_OBJ/agent/meta.json\"",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx tools-call || exit 1; ! aos req \"$AOS_OBJ\" agent tools ls | grep -q \"^zz_no_such_tool\" || exit 1; o=$(aos req \"$AOS_OBJ\" agent tools call zz_no_such_tool </dev/null 2>/dev/null); c=$?; [ \"$c\" -ne 0 ] && [ \"$c\" -ne 4 ] && [ -n \"$o\" ]"
+  ]
+}

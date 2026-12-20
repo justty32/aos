@@ -1,0 +1,10 @@
+# kinds-agentext-wca.tsv: the specs of the wca line on agent-wca (the fsm-text agent that carries wca, no page); every pair not listed must not fit.
+agent/wca	agent-wca
+proc	agent-wca
+base/req	agent-wca
+base/ext	agent-wca
+base	agent-wca
+agent/timer	agent-wca
+agent	agent-wca
+agent/mail	agent-wca
+agent/goal	agent-wca

@@ -64,7 +64,8 @@
       "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。",
       "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。",
       "第 1 波 decl-agent-1220 交了：agent（decl/ 十檔 40 條：主頁 main、ctl、llm、detail，分支 ext、hook、from、timeout、tokens，source 經 X 的 src 查 S）、agent/mail（decl/ 四檔 25 條）、agent/goal（5 條）唯讀 decl；fixture 四檔 tree-agent-*（agent-hist、source 路徑反例、agent-mail、agent-goal 與 agent-nogoal）；source.md 補 timers.json 一行；實作不合 1 處（mail show 先印 n、dir，mail/main/detail.md:42）；source 自己當 X 要不要另開一夾等，見 decl-agent-1220。",
-      "第 1 波 decl-llm-1220 交了：llm/kernel（decl/ 六檔 37 條：main、main-detail、queue、tokens、hook、as-llm）與 webchat（13 條，沒分頁的 W，不叫 send）唯讀 decl；fixture 三檔（llm-kernel、agent-llm、掛 hook 的 llm kernel、兩隻沒分頁的 webchat）；llm/ 介面頁與 tooldef 沒寫（沒有唯讀正探針、tooldef 是另一種物件同夾），要他裁；實作不合 2 條（--from 收空白名字、按鈕沒 --from 印 unknown），見 decl-llm-1220。"
+      "第 1 波 decl-llm-1220 交了：llm/kernel（decl/ 六檔 37 條：main、main-detail、queue、tokens、hook、as-llm）與 webchat（13 條，沒分頁的 W，不叫 send）唯讀 decl；fixture 三檔（llm-kernel、agent-llm、掛 hook 的 llm kernel、兩隻沒分頁的 webchat）；llm/ 介面頁與 tooldef 沒寫（沒有唯讀正探針、tooldef 是另一種物件同夾），要他裁；實作不合 2 條（--from 收空白名字、按鈕沒 --from 印 unknown），見 decl-llm-1220。",
+      "第 1 波 decl-eca-1220 交了：agent/eca（decl/ 三檔 12 條）、eca-a2a 5、claude 7、eca kernel 10，共 34 條唯讀 decl；fixture 四檔 tree-eca*（假 claude 包在 eca-llm 前，不碰真 CLI；eca-noa2a、eca-codex、eca-claude-mem、eca-kernel-held）；實作不合 1 處（aos-eca-usage 錯誤兩行，eca-usage.md:64）；`eca-kernel` 算不算 eca 的字、X/eca/busy 兩頁矛盾等見 decl-eca-1220。"
     ],
     "next": "第 1 波第二批 decl-agent-1220、decl-llm-1220 已派（12-20 下午）；之後第三批 decl-agentext、decl-eca，第 2 波 test/，第 3 波另出計畫。中文頁已出 repo，不再每批跑 spec-zh gen。",
     "see": [
@@ -75,7 +76,8 @@
       "[decl-proc-1220](../thinking/2026-12/20/decl-proc-1220/README.md)",
       "[decl-cmd-1220](../thinking/2026-12/20/decl-cmd-1220/README.md)",
       "[decl-agent-1220](../thinking/2026-12/20/decl-agent-1220/README.md)",
-      "[decl-llm-1220](../thinking/2026-12/20/decl-llm-1220/README.md)"
+      "[decl-llm-1220](../thinking/2026-12/20/decl-llm-1220/README.md)",
+      "[decl-eca-1220](../thinking/2026-12/20/decl-eca-1220/README.md)"
     ],
     "since": "2026-12-20"
   }

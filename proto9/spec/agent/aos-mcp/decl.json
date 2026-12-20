@@ -1,0 +1,18 @@
+{
+  "_note": "Read-only checks of aos-mcp (readme.md), shell way. 0: probe: X carries aos-mcp and agent tools ls -j answers (Main, Who can add aos-mcp). 1: an MCP stdio exchange (initialize, initialized, tools/list) with `aos-mcp X` returns exactly the tools of `X agent tools ls -j`, each with the same name, description and inputSchema (One server per agent, Listing tools). 2: the same with X omitted and AOS_AGENT_SELF set (One server per agent). 3: with neither X nor AOS_AGENT_SELF the server does not start and exits non-zero, guarded by the probe (One server per agent). 4: X/agent/meta.json lists aos-mcp in ext (Adding and removing aos-mcp). 5: X also carries tools-call (Who can add aos-mcp). Not checked here, they change things, stop X, call a tool or need a round: tools/call and isError (Calling tools), concurrent calls and cancelling (Several calls at once), list_changed after a call (Notify when the list changes), errors while X is stopped (aos-mcp when X stops and starts again), a failed tools ls -j giving an error, listing again without caching, ext add and rm (Adding and removing aos-mcp). Wave 2.",
+  "use_way": "shell",
+  "envs": {
+    "MS_INIT": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"decl\",\"version\":\"0\"}}}",
+    "MS_INITED": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+    "MS_LIST": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+    "MS_CMP": "import json,sys\nwant={}\nfor l in open(sys.argv[1]):\n if l.strip():\n  t=json.loads(l); want[t['name']]=(t.get('description'),t.get('inputSchema'))\ngot=None\nfor l in sys.stdin:\n m=json.loads(l)\n if m.get('id')==2: got=m['result']['tools']\nok=bool(want) and got is not None and len(got)==len(want) and all(want.get(t['name'])==(t.get('description'),t.get('inputSchema')) for t in got)\nsys.exit(0 if ok else 1)\n"
+  },
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx aos-mcp && aos req \"$AOS_OBJ\" agent tools ls -j >/dev/null",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx aos-mcp && aos req \"$AOS_OBJ\" agent tools ls -j >/dev/null || exit 1; t=$(mktemp) || exit 1; trap 'rm -f \"$t\"' EXIT; aos req \"$AOS_OBJ\" agent tools ls -j >\"$t\" || exit 1; printf '%s\\n%s\\n%s\\n' \"$MS_INIT\" \"$MS_INITED\" \"$MS_LIST\" | timeout 1.5 aos-mcp \"$AOS_OBJ\" | python3 -c \"$MS_CMP\" \"$t\"",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx aos-mcp && aos req \"$AOS_OBJ\" agent tools ls -j >/dev/null || exit 1; t=$(mktemp) || exit 1; trap 'rm -f \"$t\"' EXIT; aos req \"$AOS_OBJ\" agent tools ls -j >\"$t\" || exit 1; printf '%s\\n%s\\n%s\\n' \"$MS_INIT\" \"$MS_INITED\" \"$MS_LIST\" | AOS_AGENT_SELF=\"$AOS_OBJ\" timeout 1.5 aos-mcp | python3 -c \"$MS_CMP\" \"$t\"",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx aos-mcp && aos req \"$AOS_OBJ\" agent tools ls -j >/dev/null || exit 1; env -u AOS_AGENT_SELF aos-mcp </dev/null >/dev/null 2>&1; [ $? -ne 0 ]",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx aos-mcp && aos req \"$AOS_OBJ\" agent tools ls -j >/dev/null || exit 1; python3 -c 'import json,sys; sys.exit(0 if \"aos-mcp\" in json.load(open(sys.argv[1]))[\"ext\"] else 1)' \"$AOS_OBJ/agent/meta.json\"",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx aos-mcp && aos req \"$AOS_OBJ\" agent tools ls -j >/dev/null || exit 1; aos req \"$AOS_OBJ\" agent ext ls | grep -qx tools-call"
+  ]
+}

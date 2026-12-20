@@ -1,0 +1,34 @@
+{
+ "_note": "Read-only checks of the attention extension, page main, shell way. 0: probe: X carries attention (node ext ls lists it) and the read word status exits 0 (as-attention: Which node carries it; main: status) 1: main: check and record, ask and notify. check notify: exit 0, first line cost {five numbers}, a user-state line, nothing queued or counted (ls --state all -j and readings the same before and after) 2: main: check and record. check ask: exit 3, the same first lines, nothing queued or counted 3: main: ask and notify (kinds decide and do with well formed items are taken, exit 3) 4: main: ask and notify (kind open; --level, --by, --topic, --replace taken) 5: main: ask and notify, Exit codes 2: --kind only on ask, --replace only on notify, bad --level; nothing queued or counted 6: main: ask and notify, Exit codes 2: bad --kind, bad --by, an unknown check word, check with no word; nothing queued or counted 7: main: ask and notify: --from is required, check without it exits 2, nothing queued or counted 8: main: Exit codes (2 bad words; 1 no such item for get); rm, get, ls: nothing changes 9: main: status (how many asks and notes wait) and rm, get, ls (get answers every listed id; looking changes nothing); positive control agent-att-q holds one ask and one note 10: main: status (with --from, that asker's own numbers, one more line); limit ls and limit status (calls of impl/std/limit) answer, exit 0 Not checked here (wave 2, or prose only): ask, notify, record, listen, rm, next, answer, drop, later, expiry, dedup, replace, limits blocking (exit 5), a broken standard or limits file blocking calls, both files read at every call, the language rule, notes other than no-detail, the order and batches, how an answer travels, the hooks running, AOS_USER_KERNEL and the two tools (they live in the asker), ext rm and stop/start, the butler branch; impl.md is not required.",
+ "use_way": "shell",
+ "envs": {
+  "AT_FN": [
+   "at_snap(){ aos req \"$AOS_OBJ\" attention ls --state all -j; aos req \"$AOS_OBJ\" attention readings; }\n",
+   "at_run(){ at_i=$1; shift; at_o=$(printf '%s' \"$at_i\" | aos req \"$AOS_OBJ\" attention check \"$@\" --from \"$AOS_OBJ\" 2>&1); at_c=$?; }\n",
+   "at_nl(){ printf '%s\\n' \"$at_o\"; }\n",
+   "at_ok(){ at_k=$1; at_s=$(at_snap); shift; at_run \"$@\"; [ $at_c -eq $at_k ] || return 1; ",
+   "at_nl | sed -n 1p | sed -n 's/^cost //p' | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(isinstance(d.get(k),int) for k in (\"chars\",\"lines\",\"terms\",\"figures\",\"options\")) else 1)' || return 1; ",
+   "at_nl | grep -q \"^user-state \\(afk\\|back\\)\" || return 1; [ \"$(at_snap)\" = \"$at_s\" ]; }\n",
+   "at_bad(){ at_r=$1; shift; at_s=$(at_snap); at_run \"$@\"; [ $at_c -eq 2 ] || return 1; at_nl | grep -q \"^bad format $at_r: \" || return 1; ",
+   "at_nl | tail -n 1 | grep -q \"^fix: \" || return 1; [ \"$(at_nl | grep -c \"^fix: \")\" -eq 1 ] || return 1; ",
+   "[ -z \"$(at_nl | grep -v -e \"^bad format \" -e \"^fix: \")\" ] || return 1; [ \"$(at_snap)\" = \"$at_s\" ]; }\n",
+   "at_two(){ at_s=$(at_snap); at_run \"$@\"; at_e=$at_c; [ \"$(at_snap)\" = \"$at_s\" ] && [ $at_e -eq 2 ]; }\n"
+  ],
+  "AT_MIN": "{\"title\":\"decl check\"}",
+  "AT_DECIDE": "{\"title\":\"decl check\",\"options\":[{\"key\":\"a\",\"text\":\"t\",\"then\":\"x\"},{\"key\":\"b\",\"text\":\"t\",\"then\":\"y\"}],\"recommend\":\"a\"}",
+  "AT_DO": "{\"title\":\"decl check\",\"steps\":[\"one\"]}"
+ },
+ "requires": [
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_ok 0 \"$AT_MIN\" notify",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_ok 3 \"$AT_MIN\" ask",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_ok 3 \"$AT_DECIDE\" ask --kind decide && at_ok 3 \"$AT_DO\" ask --kind do",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_ok 3 \"$AT_MIN\" ask --kind open --level high --by 2030-01-01T00:00:00Z --topic decl-check && at_ok 0 \"$AT_MIN\" notify --level low --topic decl-check --replace k1",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_two \"$AT_MIN\" notify --kind open && at_two \"$AT_MIN\" ask --replace k1 && at_two \"$AT_MIN\" ask --level zz",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_two \"$AT_MIN\" ask --kind zz && at_two \"$AT_MIN\" ask --by notatime && at_two \"$AT_MIN\" bogus && at_two \"$AT_MIN\"",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; s=$(at_snap); aos req \"$AOS_OBJ\" attention check notify </dev/null >/dev/null 2>&1; c=$?; [ \"$c\" -eq 2 ] && [ \"$(at_snap)\" = \"$s\" ]",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; s=$(at_snap); aos req \"$AOS_OBJ\" attention bogus >/dev/null 2>&1; [ $? -eq 2 ] || exit 1; aos req \"$AOS_OBJ\" attention get u-none-0 >/dev/null 2>&1; [ $? -eq 1 ] || exit 1; [ \"$(at_snap)\" = \"$s\" ]",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; s=$(at_snap); ids=$(aos req \"$AOS_OBJ\" attention ls -j | python3 -c 'import json,sys; [print(d[\"type\"], d[\"id\"]) for d in map(json.loads, filter(None, sys.stdin.read().splitlines()))]') || exit 1; a=0; n=0; for w in $(printf '%s\\n' \"$ids\" | tr ' ' ':'); do t=${w%%:*}; i=${w#*:}; [ -n \"$i\" ] || continue; aos req \"$AOS_OBJ\" attention get \"$i\" >/dev/null || exit 1; if [ \"$t\" = ask ]; then a=$((a+1)); else n=$((n+1)); fi; done; c=$(aos req \"$AOS_OBJ\" attention status | sed -n 2p | grep -o '[0-9][0-9]*' | sed -n 1,2p | tr '\\n' ' '); [ \"$c\" = \"$a $n \" ] && [ \"$(at_snap)\" = \"$s\" ]",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; a=$(aos req \"$AOS_OBJ\" attention status | wc -l); b=$(aos req \"$AOS_OBJ\" attention status --from \"$AOS_OBJ\" | wc -l); [ \"$b\" -gt \"$a\" ] && aos req \"$AOS_OBJ\" attention limit ls >/dev/null && aos req \"$AOS_OBJ\" attention limit status >/dev/null"
+ ]
+}

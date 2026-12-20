@@ -25,6 +25,7 @@ Before attention, every agent wrote to the user in its own way and at its own ti
 | Branch | [as-attention.md](as-attention.md) | as-attention: which node carries it, where its things are, letters and spoken rounds are passed on, finding the user node, tools, stop and start |
 | Branch | [standard.md](standard.md) | The standard: what is rejected, what is noted as costly, the language rule, the order, a batch, the limits |
 | Branch | [butler.md](butler.md) | With a butler: letters wait for its note, asks are copied to it, an answer it gives for the user |
+| Declaration | [decl/](decl/main.json) | Read-only requires of a node that carries attention, one file a page (main, main-user, standard, as-attention): the extension is listed and `status` answers, the first line of `status` and the user-state file, what `check` answers (exit codes, first line, the `bad format` lines and one `fix:`) with nothing queued or counted, wrong calls exit 2, `ls`/`get`/`status` agree, the two sockets, the two hooks; `_note` names the heading of each |
 | Implementation | [impl.md](impl.md) | Not required by the spec: the files in `X/attention/`, the shipped standard and limits, what the user sees, the sweep, `me` |
 
 Runnable files: none. The implementation is outside this folder: `proto9/lib/agent/attention`.

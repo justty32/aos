@@ -1,0 +1,10 @@
+{
+ "_note": "Read-only checks of the attention extension, page as-attention, shell way. 0: probe: X carries attention (node ext ls lists it) and the read word status exits 0 (as-attention: Which node carries it; main: status) 1: as-attention: Where its things are: X/attention/.sock takes the same calls without the first word, there is no X/attention/.exec 2: as-attention: Letters are passed on, Spoken rounds are passed on: while carried, notify hook mail_to_user on new_mail and talk_to_user on parked (listed only; they are not run)",
+ "use_way": "shell",
+ "envs": {},
+ "requires": [
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; [ -S \"$AOS_OBJ/attention/.sock\" ] && [ ! -e \"$AOS_OBJ/attention/.exec\" ] && a=$(aos req \"$AOS_OBJ/attention/.sock\" readings) && b=$(aos req \"$AOS_OBJ\" attention readings) && [ -n \"$a\" ] && [ \"$a\" = \"$b\" ]",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; aos req \"$AOS_OBJ\" agent hook ls -a | grep -q \"^new_mail\tmail_to_user\tnotify\t\" && aos req \"$AOS_OBJ\" agent hook ls -a | grep -q \"^parked\ttalk_to_user\tnotify\t\""
+ ]
+}

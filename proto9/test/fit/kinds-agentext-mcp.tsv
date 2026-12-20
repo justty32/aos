@@ -1,0 +1,22 @@
+# kinds-agentext-mcp.tsv: llm-self and aos-mcp on the agents that carry them, and agent-mcp (fsm-text plus aos-mcp) on the older agent specs; every pair not listed must not fit.
+agent/aos-mcp	agent-mcp
+agent/llm-self	agent-mcp
+proc	agent-mcp
+base/req	agent-mcp
+base/ext	agent-mcp
+base	agent-mcp
+agent/timer	agent-mcp
+agent	agent-mcp
+agent/mail	agent-mcp
+agent/goal	agent-mcp
+agent/llm-self	agent
+agent/llm-self	agent-att
+agent/llm-self	agent-att-q
+agent/llm-self	agent-image
+agent/llm-self	agent-wca
+agent/llm-self	agent-goal
+agent/llm-self	agent-nogoal
+agent/llm-self	agent-mail
+agent/llm-self	agent-hist
+agent/llm-self	agent-llm
+agent/llm-self	agent-kernel

@@ -17,5 +17,6 @@ Normally only the model can call an agent's tools. An outside program wanting th
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where things are, stop and start again), `tools call`, exit codes, separate from rounds, cancelling, who can call it, events and ids |
+| Declaration | [decl.json](decl.json) | Read-only requires of an agent that carries tools-call: the extension is listed, `meta.json` ext, a name `tools ls` does not list is not run (exit neither 0 nor 4, reason on stdout); `_note` names the heading of each |
 
 Runnable files: none.

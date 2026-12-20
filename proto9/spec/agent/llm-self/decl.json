@@ -1,0 +1,8 @@
+{
+  "_note": "Read-only checks of llm-self (readme.md), shell way. 0: probe: X carries llm-self (agent ext ls lists it) (Main, Who can add llm-self). 1: X/agent/meta.json lists llm-self in ext (Adding and removing llm-self). Not checked here, they change things or need an llm round: ext add and rm taking effect from the next llm run, AOS_AGENT_SELF and AOS_KERNEL in the env of the llm (env when calling the llm), the llm writing --from itself. The page has no request of its own to read (Where llm-self's things are). Wave 2.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx llm-self",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx llm-self || exit 1; python3 -c 'import json,sys; sys.exit(0 if \"llm-self\" in json.load(open(sys.argv[1]))[\"ext\"] else 1)' \"$AOS_OBJ/agent/meta.json\""
+  ]
+}

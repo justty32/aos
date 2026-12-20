@@ -1,0 +1,9 @@
+# kinds-agentext.tsv: the specs agent-bare (fsm-text without compact, tools-call, llm-self) fits like the core agent; every pair not listed must not fit.
+proc	agent-bare
+base/req	agent-bare
+base/ext	agent-bare
+base	agent-bare
+agent/timer	agent-bare
+agent	agent-bare
+agent/mail	agent-bare
+agent/goal	agent-bare

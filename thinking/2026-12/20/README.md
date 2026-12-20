@@ -37,3 +37,4 @@
 | [decl-agent-1220](decl-agent-1220/README.md) | 線 decl-agent-1220（decl-all 第 1 波第二批）把 agent、agent/mail、agent/goal 三夾的唯讀 decl 寫在散文旁（70 條 require）、fixture 加四檔 tree-agent-*；實作不合 1 處（mail show 先印 n、dir）與散文沒說清的幾處留給窗口。 |
 | [decl-llm-1220](decl-llm-1220/README.md) | llm/kernel 與 webchat 交了唯讀 decl 與 fixture；llm/ 介面頁（含 tooldef）沒有能把關的唯讀探針，沒寫，留給窗口裁。 |
 | [fix-mismatch-1220](fix-mismatch-1220/README.md) | 線 fix-mismatch-1220 把 decl 各線查到的實作不合規範的地方改成合規範（bin 別名、X/state、-b、stat、mail show、--from 空白、深 stdin、scratch down），llm 介面加唯讀的 help、tooldef 搬進自己的夾；hold/go 的 `-` 與 eca kernel 兩個怪處照規範本來就對，沒改。 |
+| [decl-eca-1220](decl-eca-1220/README.md) | 線 decl-eca-1220（decl-all 第 1 波第三批）把 agent/eca、eca-a2a、claude、eca kernel 四夾的唯讀 decl 寫在散文旁（34 條 require），fixture 加四檔 tree-eca*（假 claude，不碰真 CLI）；實作不合 1 處（aos-eca-usage 錯誤訊息兩行）、散文沒說清的幾處留給窗口。 |

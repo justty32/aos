@@ -1,0 +1,8 @@
+{
+  "_note": "Read-only checks of the compact extension (main.md), shell way. 0: probe: X carries compact (agent ext ls lists it) (main: As an extension, Adding and removing compact). 1: X/agent/meta.json lists compact in ext (main: Adding and removing compact). Not checked here, they change things, pause, or ask the llm: compact itself, the five steps, nothing to compact, failures, compacted/compact_failed, the summary entry form, usage; the shipped hooks (impl.md) are not rules; `There is no before_compact` and the automatic-compacting hook are not visible from outside; a usage error of `agent compact` has no pinned exit code in the prose.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx compact",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx compact || exit 1; python3 -c 'import json,sys; sys.exit(0 if \"compact\" in json.load(open(sys.argv[1]))[\"ext\"] else 1)' \"$AOS_OBJ/agent/meta.json\""
+  ]
+}

@@ -1,0 +1,25 @@
+# kinds-agentext-compact.tsv: agent/compact and agent/tools-call on every agent object that carries them (fsm-text lists both); agent-bare and all non-agents must not fit.
+agent/compact	agent
+agent/compact	agent-goal
+agent/compact	agent-nogoal
+agent/compact	agent-mail
+agent/compact	agent-hist
+agent/compact	agent-llm
+agent/compact	agent-kernel
+agent/tools-call	agent
+agent/tools-call	agent-goal
+agent/tools-call	agent-nogoal
+agent/tools-call	agent-mail
+agent/tools-call	agent-hist
+agent/tools-call	agent-llm
+agent/tools-call	agent-kernel
+agent/compact	agent-att
+agent/tools-call	agent-att
+agent/compact	agent-att-q
+agent/tools-call	agent-att-q
+agent/compact	agent-image
+agent/tools-call	agent-image
+agent/compact	agent-mcp
+agent/tools-call	agent-mcp
+agent/compact	agent-wca
+agent/tools-call	agent-wca

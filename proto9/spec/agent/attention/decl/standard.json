@@ -1,0 +1,43 @@
+{
+ "_note": "Read-only checks of the attention extension, page standard, shell way. 0: probe: X carries attention (node ext ls lists it) and the read word status exits 0 (as-attention: Which node carries it; main: status) 1: standard: Rejected: bad format, rule json (unknown key; not JSON): exit 2, bad format lines then one fix: line, nothing counted; main: Exit codes 2 2: standard: Rejected: bad format, rule title (no title; two lines) 3: standard: Rejected: bad format, rule figure (unknown type; TAB) 4: standard: Rejected: bad format, rule detail (not an absolute path) 5: standard: Rejected: bad format, rule options (recommend not a key; no options); main: ask --kind decide 6: standard: Rejected: bad format, rule steps (6 steps; none); main: ask --kind do 7: standard: Rejected: bad format, all broken rules at once and one fix: line 8: standard: Costly: note no-detail, a review with no detail file is taken (exit 3) and noted 9: standard: Two files (format only): when X/attention/standard.json or limits.json exists it is one JSON file (object, and a list of rows or an object for limits); positive control agent-att-q (standard.json)",
+ "use_way": "shell",
+ "envs": {
+  "AT_FN": [
+   "at_snap(){ aos req \"$AOS_OBJ\" attention ls --state all -j; aos req \"$AOS_OBJ\" attention readings; }\n",
+   "at_run(){ at_i=$1; shift; at_o=$(printf '%s' \"$at_i\" | aos req \"$AOS_OBJ\" attention check \"$@\" --from \"$AOS_OBJ\" 2>&1); at_c=$?; }\n",
+   "at_nl(){ printf '%s\\n' \"$at_o\"; }\n",
+   "at_ok(){ at_k=$1; at_s=$(at_snap); shift; at_run \"$@\"; [ $at_c -eq $at_k ] || return 1; ",
+   "at_nl | sed -n 1p | sed -n 's/^cost //p' | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if all(isinstance(d.get(k),int) for k in (\"chars\",\"lines\",\"terms\",\"figures\",\"options\")) else 1)' || return 1; ",
+   "at_nl | grep -q \"^user-state \\(afk\\|back\\)\" || return 1; [ \"$(at_snap)\" = \"$at_s\" ]; }\n",
+   "at_bad(){ at_r=$1; shift; at_s=$(at_snap); at_run \"$@\"; [ $at_c -eq 2 ] || return 1; at_nl | grep -q \"^bad format $at_r: \" || return 1; ",
+   "at_nl | tail -n 1 | grep -q \"^fix: \" || return 1; [ \"$(at_nl | grep -c \"^fix: \")\" -eq 1 ] || return 1; ",
+   "[ -z \"$(at_nl | grep -v -e \"^bad format \" -e \"^fix: \")\" ] || return 1; [ \"$(at_snap)\" = \"$at_s\" ]; }\n",
+   "at_two(){ at_s=$(at_snap); at_run \"$@\"; at_e=$at_c; [ \"$(at_snap)\" = \"$at_s\" ] && [ $at_e -eq 2 ]; }\n"
+  ],
+  "AT_MIN": "{\"title\":\"decl check\"}",
+  "AT_UNKEY": "{\"title\":\"decl check\",\"x\":1}",
+  "AT_NOJSON": "not json",
+  "AT_NOTITLE": "{\"text\":\"body\"}",
+  "AT_TWOLINE": "{\"title\":\"one\\ntwo\"}",
+  "AT_BADFIG": "{\"title\":\"decl check\",\"figures\":[{\"type\":\"zz\",\"text\":\"a\"}]}",
+  "AT_TABFIG": "{\"title\":\"decl check\",\"figures\":[{\"type\":\"ascii\",\"text\":\"a\\tb\"}]}",
+  "AT_RELDETAIL": "{\"title\":\"decl check\",\"detail\":\"rel/path\"}",
+  "AT_MANY": "{\"figures\":[{\"type\":\"zz\",\"text\":\"a\"}],\"detail\":\"rel\"}",
+  "AT_DECIDE": "{\"title\":\"decl check\",\"options\":[{\"key\":\"a\",\"text\":\"t\",\"then\":\"x\"},{\"key\":\"b\",\"text\":\"t\",\"then\":\"y\"}],\"recommend\":\"a\"}",
+  "AT_DECIDE_BADREC": "{\"title\":\"decl check\",\"options\":[{\"key\":\"a\",\"text\":\"t\",\"then\":\"x\"},{\"key\":\"b\",\"text\":\"t\",\"then\":\"y\"}],\"recommend\":\"c\"}",
+  "AT_DO": "{\"title\":\"decl check\",\"steps\":[\"one\"]}",
+  "AT_DO6": "{\"title\":\"decl check\",\"steps\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\"]}"
+ },
+ "requires": [
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_bad json \"$AT_UNKEY\" ask && at_bad json \"$AT_NOJSON\" notify",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_bad title \"$AT_NOTITLE\" ask && at_bad title \"$AT_TWOLINE\" notify",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_bad figure \"$AT_BADFIG\" ask && at_bad figure \"$AT_TABFIG\" notify",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_bad detail \"$AT_RELDETAIL\" ask",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_bad options \"$AT_DECIDE_BADREC\" ask --kind decide && at_bad options \"$AT_MIN\" ask --kind decide",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_bad steps \"$AT_DO6\" ask --kind do && at_bad steps \"$AT_MIN\" ask --kind do",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_run \"$AT_MANY\" ask --kind do; [ $at_c -eq 2 ] || exit 1; for r in title figure steps detail; do at_nl | grep -q \"^bad format $r: \" || exit 1; done; [ \"$(at_nl | grep -c \"^fix: \")\" -eq 1 ]",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; eval \"$AT_FN\"; at_ok 3 \"$AT_MIN\" ask --kind review && at_nl | grep -q \"^note no-detail: \"",
+  "aos req \"$AOS_OBJ\" ext ls | grep -qx attention && aos req \"$AOS_OBJ\" attention status >/dev/null || exit 1; for f in standard limits; do p=\"$AOS_OBJ/attention/$f.json\"; [ -e \"$p\" ] || continue; python3 -c 'import json,sys; sys.exit(0 if isinstance(json.load(open(sys.argv[1])),(dict,list)) else 1)' \"$p\" || exit 1; done"
+ ]
+}
