@@ -31,7 +31,7 @@ HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB abou
         ('state', 'the same as status'),
         ('call [<preset>] [--model <name>] [flags...] [--from <name>]', 'send a conversation (JSON on stdin) to a model', [
             ('<preset>', 'a preset name: its model and flags'), ('--model <name>', 'the model, by its name in llm models'),
-            ('flags', ' '.join(FLAGS) + ': passed to the model'), ('--from <name>', 'who calls (kept in the ledger)'),
+            ('flags', ' '.join(FLAGS) + ': passed to the model'), ('--from <name>', 'who calls (kept in the ledger); without it, "agent" in stdin'),
             ('stdin', 'the conversation, JSON')]),
         ('queue', 'list the calls sending and waiting: number, state, seconds, model, name, bytes, messages; the first line says a hold'),
         ('hold [<duration>] [<reason>...] [--from <name>]', 'stop sending onward: calls in flight finish, waiting and new ones wait', [
@@ -55,6 +55,16 @@ HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB abou
 
 class Bad(Exception):
     """A bad call (exit 2, "llm call exit codes" in aos-spec/llm/kernel)."""
+
+
+def caller(req, frm):
+    """The caller's name ("llm call --from" in aos-spec/llm/kernel): --from when given, else "agent" in stdin, else '-'. Raises Bad."""
+    if frm != '-' or 'agent' not in req:
+        return frm
+    a = req['agent']
+    if not isinstance(a, str) or not a or len(a) > FROM_MAX or any(c.isspace() for c in a):
+        raise Bad(f'"agent" in stdin is a name of 1 to {FROM_MAX} characters, no blanks')
+    return a
 
 
 def utc_day(t=None):

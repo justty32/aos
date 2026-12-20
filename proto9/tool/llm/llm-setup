@@ -183,7 +183,7 @@ def next_lines(home, x, o, say):
     say(f'step 5, done. X is {x}: an agent and an llm kernel. What a person still does (nothing of it is done here):')
     print(f'''  1. for each fsm F that is to think through this line (F and X written as real paths, never mounted ones;
      switch them only after step 3 is done):
-       {aosb} req F agent llm set '$AOS_HOME/bin/aos' req {x} llm call <preset> --from F
+       {aosb} req F agent llm set '$AOS_HOME/bin/aos' req {x} llm call <preset>
        {aosb} req F agent llm timeout {TIMEOUT}
      the line's presets: {presets}
   2. X's own system prompt: the draft is {os.path.join(HERE, 'prompt.md')}; it goes into X's own place

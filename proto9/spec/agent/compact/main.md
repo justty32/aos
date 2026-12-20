@@ -56,7 +56,7 @@ Keep the last K entries (default 6); replace earlier entries with one summary en
 
 Ask the agent's own llm once (the one printed by `X agent llm`, with arguments recorded by `llm set`), as in a normal agent llm call. For stdin, see details.
 
-- Include no `"round"` (this is not a round) or extra marker: to the llm, this is an ordinary call. Do not put the final request entry in history.
+- Include no `"round"` (this is not a round) or extra marker: to the llm, this is an ordinary call (it carries `"agent"` like any agent llm call). Do not put the final request entry in history.
 - Send the replacement range unchanged, including `"media"` in entries with images. If the llm takes no images, treat it as a failed llm call under "compact fails" and leave history unchanged.
 - A reply carrying `"media"` (the model returned images while writing the summary) is like a reply containing calls: it counts as "compact fails", and the images are not taken in.
 - Use the normal model-call path: send `before_llm` (which a `-b` hook can block) and `llm_failed`, with the extra key `"compact": true` in event JSON.

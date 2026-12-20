@@ -13,8 +13,10 @@ If the cut falls between an assistant entry containing calls and its tool result
 stdin:
 
 ```
-{"system": <its system>, "history": [<the part to replace>..., <last user entry: English text asking for a summary + the instructions>], "tools": []}
+{"system": <its system>, "history": [<the part to replace>..., <last user entry: English text asking for a summary + the instructions>], "tools": [], "agent": <this agent's endpoint>}
 ```
+
+As in any agent llm call, `"agent"` is left out when the agent has no endpoint (see "Calling the llm" in aos-spec/agent).
 
 ## Replacing with the summary
 

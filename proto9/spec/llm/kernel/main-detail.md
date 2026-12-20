@@ -39,7 +39,7 @@ A stale `L/llm/status` left after a forced kill such as SIGKILL is not handled. 
 If the caller must record its llm as a program, record this request-sending program:
 
 ```
-$AOS_HOME/bin/aos req /abs/L llm call <preset> [--from <own name>]
+$AOS_HOME/bin/aos req /abs/L llm call <preset>
 ```
 
 Without a preset:
@@ -64,8 +64,8 @@ Check flag support after combining preset flags and call flags.
 
 ## llm call --from
 
-- The name has at most 256 characters and no spaces or TABs. It may be a word or the caller's endpoint.
-- Nobody adds `--from` for a caller using a recorded program; include it in the recorded line.
+- The name has at most 256 characters and no spaces or TABs. It may be a word or the caller's endpoint. This covers `"agent"` in stdin too.
+- An agent's line needs no `--from`: the agent puts its endpoint in stdin as `"agent"`. A line that still has `--from` works, and `--from` wins.
 
 ## Images in llm call
 
@@ -85,6 +85,7 @@ Reasons for 2:
 - Unknown or unsupported flag.
 - History has images, but the model is not recorded as accepting images.
 - stdin is not a JSON object.
+- `"agent"` in stdin is present but not a string of 1 to 256 characters with no blanks.
 - A called endpoint returned 2: it says the call is wrong, for example a flag passed to it that it does not know.
 
 ## stdout on non-zero

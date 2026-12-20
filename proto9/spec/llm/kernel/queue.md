@@ -80,7 +80,7 @@ L keeps the hold across its restarts; it does not keep the queue. Keep the hold 
 
 ## Who pressed
 
-Each button takes `--from <name>`, self-reported like `--from` of `llm call`; `-` when absent. A name equal to L's endpoint, or a path under it, is L itself: its own agent, a program it runs, or its own act (`<L>/llm`). Any other name is outside.
+Each button takes `--from <name>`, self-reported like the caller's name of `llm call` (`--from`); `-` when absent. A name equal to L's endpoint, or a path under it, is L itself: its own agent, a program it runs, or its own act (`<L>/llm`). Any other name is outside.
 
 - L writes one log line for each press, saying who pressed. A hold also records who held it.
 - A hold pressed by L itself is released by L itself; one pressed from outside, from outside. Nothing enforces this: `go` always works, and its log line says who held and who released.

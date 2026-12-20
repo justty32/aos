@@ -31,7 +31,7 @@ The only event is `before_call`, fired before an `llm call` enters the queue. Re
 ## before_call event JSON
 
 ```
-{"llm": L's endpoint, "from": given name (- if not given), "preset": preset name or null, "model": model name, "args": the combined flags}
+{"llm": L's endpoint, "from": the caller's name (`--from`, or `"agent"` in stdin; `-` if neither), "preset": preset name or null, "model": model name, "args": the combined flags}
 ```
 
 Include no conversation content (none of stdin's system, history, or tools) unless the hook was added with `--content`.
@@ -62,7 +62,7 @@ Return 5: blocked, so retrying will not help, unlike 1, which may succeed later.
 
 A quota hook reads `L llm tokens` and decides whether to block.
 
-Anyone who can call L can register or remove hooks. Names are self-reported (`--from`); changing names bypasses a name-based hook. This guards only against mistakes.
+Anyone who can call L can register or remove hooks. Names are self-reported (`--from`, or `"agent"` in stdin); changing names bypasses a name-based hook. This guards only against mistakes.
 
 ## When L's hook cannot be called
 
@@ -74,7 +74,7 @@ Queue and record the allowed call as usual.
 
 ### before_call event JSON
 
-For `"args"` keys, remove the flag's leading `--` and replace internal `-` with `_`, for example `{"temperature": 0.2, "top_p": 0.9, "effort": "high"}`. Omit `--model` and `--from`; each has its own key.
+For `"args"` keys, remove the flag's leading `--` and replace internal `-` with `_`, for example `{"temperature": 0.2, "top_p": 0.9, "effort": "high"}`. Omit `--model` and `--from`; each has its own key (`"from"` is also what `"agent"` in stdin gives).
 
 ### A hook that reads the content
 

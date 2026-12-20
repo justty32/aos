@@ -113,7 +113,7 @@ An unknown flag or one the model does not accept makes the call wrong. Do not si
 
 ### llm call --from
 
-`--from <name>`: a self-reported caller name. It is not verified; anyone can give another's name. If omitted, record `-`. Use it only for the queue, ledger, and their readers.
+`--from <name>`: a self-reported caller name, not verified. Use it only for the queue, ledger, and their readers. Without it, L takes `"agent"` in stdin (see details), else records `-`. A bad `"agent"` is a wrong call (2).
 
 ### Images in llm call
 

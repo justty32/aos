@@ -106,6 +106,7 @@ Spec: `iface/agent/main/ctl.md#/system`
   `aos req X agent llm`
 - Change it, from the next call on:
   `aos req X agent llm set $AOS_HOME/bin/aos req L llm call --model M`
+  (no `--from` is needed: the agent tells L who it is in stdin)
 - Let one model call take longer:
   `aos req X agent llm timeout 600`
 

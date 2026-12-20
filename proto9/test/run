@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
 # name, script (under decl/, or relative to this folder when it has a '/')
 HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-sock', 'ns/sock.sh'), ('ns-nest-ro', 'ns/nest-ro.sh'),
-             ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('llm-edge', 'llm/edge.sh'), ('fit', 'fit/fit.sh'),
+             ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('llm-edge', 'llm/edge.sh'), ('llm-from', 'llm/from.sh'), ('fit', 'fit/fit.sh'),
              ('fit-test', 'fit/fit-test.sh'), ('mail', 'mail/mail.sh')]
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800

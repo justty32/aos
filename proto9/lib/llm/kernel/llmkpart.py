@@ -12,7 +12,7 @@ import json, os, threading, time
 
 import aoslib as L
 import proclib as P
-from llmkbase import EVENTS, LIMIT, KILL_GRACE, Bad
+from llmkbase import EVENTS, LIMIT, KILL_GRACE, Bad, caller
 from llmkconf import ConfMixin
 from llmkdom import DomMixin
 from llmkhold import HoldMixin
@@ -189,6 +189,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                 raise Bad('stdin is not JSON (it is {"system", "history", "tools"})')
             if not isinstance(req, dict):
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
+            frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
             fit, why = self.fits(models, merged, req)       # L asks it itself: an image that cannot go is a bad call
             if not fit:          # none listed takes it: wrong (2) before anything is judged; else the one chosen must (admit)

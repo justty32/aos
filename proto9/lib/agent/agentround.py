@@ -139,6 +139,8 @@ class RoundMixin:
                     rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {}),
                                 **({'media': e['media']} if e.get('media') else {})})
                 req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
+                if self.proc:
+                    req['agent'] = self.proc      # "Calling the llm" in aos-spec/agent/main/llm: who calls (as "agent" in the event JSON)
                 if r.get('cut'):
                     self.cut_note(r, req)
             ns = {}

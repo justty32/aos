@@ -20,7 +20,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmkused.py`：`UsedMixin`，上限的「用了多少」（calls、in、out、sec）從帳本 `ledger/` 加起來。
 - `llmkhost.py`：`Host`，那一塊對帶它的程式要的幾樣：根基、帶它的停了沒、log、`say`／`mail`。
 - `llmkdom.py`：`DomMixin`，`llm` 後面的字怎麼分派（`dom`、`dom1`）。
-- `llmkbase.py`：幾個部分共用的：旗標、上限與逾時、用法與 help 的字、`Bad`、`num`、`to_num`、`button_args`。
+- `llmkbase.py`：幾個部分共用的：旗標、上限與逾時、用法與 help 的字、`Bad`、`num`、`to_num`、`button_args`、`caller`（呼叫者的名字：`--from`，否則 stdin 的 `"agent"`，否則 `-`）。
 - `llmknmix.py`：`NoteMixin`，把通知接上那一塊：第一次用到時做一個 `Notifier`、`queue_snapshot`。
 - `llmknote.py`：`Notifier`，通知的總成：收事件、每秒一次 `tick`、`llm quiet`。
 - `llmkwatch.py`：`Watcher`，純判斷，時間從外面給：每種狀況壞了沒、好了沒、併成一則。

@@ -60,7 +60,7 @@ One call returns one complete reply; there is no streaming.
 
 ## stdin may carry other keys
 
-stdin, including history messages, may carry other keys, for example `"round"`, `"ids"`, and `"from"` added by an agent. The llm ignores keys it does not use.
+stdin, including history messages, may carry other keys, for example `"round"`, `"ids"`, `"from"`, and `"agent"` (the calling agent's endpoint) added by an agent. The llm ignores keys it does not use.
 
 `"media"` cannot be ignored merely because it is unused. If an llm that takes no images finds a history message carrying it (with a non-empty list), it sends no part of the call: return a non-zero exit code (not 3), with stdout stating in English which message (counting from 1) and that this llm takes only text.
 

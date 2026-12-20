@@ -58,6 +58,7 @@ Spec: `iface/llm/kernel/main.md#/llm presets`
   `echo '{"system": "be short", "history": [{"role": "user", "text": "hello"}]}' | aos req L llm call --model smart-good --from me`
 - Ask through a preset:
   `echo '{"history": [{"role": "user", "text": "hello"}]}' | aos req L llm call P --from me`
+- An agent needs no `--from`: it says who it is in stdin, as `"agent"`. Its line is just `aos req L llm call --model M`.
 
 Mind: exit 1 may work later, 2 means change the call. `iface/llm/kernel/main.md#/llm call exit codes`
 Mind: exit 5 means blocked, so retrying will not help: by a hook, or by a limit of ours. `iface/llm/kernel/hook.md#/Blocked` `iface/llm/kernel/impl/main.md#/When the llm kernel judges`
@@ -78,7 +79,7 @@ Spec: `iface/llm/kernel/main-detail.md#/llm call asks the model once`
 - See another day's use:
   `aos req L llm tokens --day 2026-12-01`
 
-Mind: use is recorded, not stopped; a caller name is whatever `--from` said. `iface/llm/kernel/tokens.md#/Usage is recorded, not enforced`
+Mind: use is recorded, not stopped; a caller name is whatever `--from` or the calling agent said. `iface/llm/kernel/tokens.md#/Usage is recorded, not enforced`
 Spec: `iface/llm/kernel/tokens.md#/llm tokens`
 
 ## llm queue

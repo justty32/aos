@@ -131,6 +131,8 @@ class CompactMixin:
             return 1, why
         ask = COMPACT_ASK + ('\n' + note.strip() if note and note.strip() else '')
         req = {'system': system, 'history': seg + [{'role': 'user', 'text': ask}], 'tools': []}    # no "round" ("Writing the summary")
+        if self.proc:
+            req['agent'] = self.proc      # as a round's call ("Calling the llm" in aos-spec/agent/main/llm)
         blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True})
         if blocked is not None:
             return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'

@@ -25,6 +25,8 @@ llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see 
 
 stdin, stdout, and the exit code of an llm call follow "stdin", "stdout", and "Exit code" in aos-spec/llm.
 
+- stdin also carries `"agent"`: this agent's endpoint, as `"agent"` in the event JSON (see aos-spec/agent/hook). Omit it when the agent has no endpoint. A called llm such as the llm kernel then knows who calls without `--from` in the line (see "llm call --from" in aos-spec/llm/kernel).
+
 ### Failed llm call
 
 An llm call fails when it gets no usable reply. For example, the llm returns a non-zero exit code, the reply cannot be read, or the llm cannot be run.

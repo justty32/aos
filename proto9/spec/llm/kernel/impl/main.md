@@ -96,7 +96,7 @@ The log, `llm queue`, and the dropped line show who as `X itself (<the rest of t
 
 - A limit may also have `"model"`: count only that model's calls.
 - A `"model"` that is not in the model list makes the table broken.
-- `"who"` matches the name given with `--from`. It is self-reported, so this limit only guards against mistakes.
+- `"who"` matches the caller's name. It is self-reported, so this limit only guards against mistakes.
 - `"run"` counts from L's latest start; sum `"day"` and `"total"` from ledger files.
 - A call without usage adds 0 to `in` and `out`. For models that never report usage, limit `calls` instead.
 - Deleting a ledger file lowers the totals and restores the corresponding allowance.
