@@ -74,7 +74,7 @@
       "since": "2026-12-20"
     },
     "chores-live": {
-      "title": "樹自己跑雜事（點子 1）：家機還沒上；他 12-20 選乙＝有事才寄信、早上那頁寫成檔，線 chores-quiet-1220 在改腳本",
+      "title": "樹自己跑雜事（點子 1）：腳本已改成沒事不寄、那一頁寫進 wf/temp/chores/（chores-quiet-1220）；等窗口在家機活樹掛鐘",
       "status": "open",
       "flow": "",
       "what": [
@@ -83,13 +83,14 @@
         "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。"
       ],
       "next": [
-        "12-20 窗口已派線 chores-quiet-1220：腳本改成沒事不寄、早上那頁寫檔；新旗標名照規矩回報給窗口問他。",
-        "那條交了，再由窗口在家機活樹掛 chores 與鐘（動活樹，窗口做），跑一週照 chores-1217/08「跑一週看什麼」看。"
+        "12-20 chores-quiet-1220 交了：三支腳本加 -o FILE，--mail-to 只在有發現時寄一封短信；03-換機「這台該有的鐘」已改，窗口開場讀 wf/temp/chores/morning.txt（AGENTS.md 開場第 3 步）。新旗標 -o／--out 與放 wf/temp/chores/ 是照慣例選的，等他點頭。",
+        "窗口在家機活樹照 03-換機「這台該有的鐘」貼（家機：--with-tree ~/aos/run、不帶 --url、wrapup 22:30、窗口 main；morning 的 --at 照他坐下的時間），跑一週照 chores-1217/08「跑一週看什麼」看。"
       ],
       "see": [
         "[chores-1217](../thinking/2026-12/17/chores-1217/README.md)",
         "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
-        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
+        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)",
+        "[chores-quiet-1220](../thinking/2026-12/20/chores-quiet-1220/README.md)"
       ],
       "since": "2026-12-20"
     },

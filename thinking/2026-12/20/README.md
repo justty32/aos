@@ -18,3 +18,4 @@
 | [decl-v2-1220](decl-v2-1220/README.md) | 把 .decl v2（含 use_way）寫進 proto9：規範重寫、先停寫 X/.decl、v1 calls／include／at／--claims 與 aos_decl、aos_call 退場、timer 的 usage 另放一表、檢查器裝成 aos-decl-check 與 aos-inst、新測試 39 條；test/run 53 過，scratch 裡帶 timer 的 agent fits；等換版 |
 | [tree-draw-1220](tree-draw-1220/README.md) | 點子 #5 甲案兩步：wf/tools/tree-draw 只發讀的請求把樹畫成純 ASCII（種類、running/stopped、狀態、鐘），--html 另寫一頁 SVG；handbook 加給 agent 的畫圖規則 pictures.md，haiku、sonnet、opus 照它畫的三張框都對齊；pictures.md 等換版 |
 | [ns-blockers-1220](ns-blockers-1220/README.md) | 沙盒擋路 1、3 修好（ada71a8f8）：--ns 清單可列同一個 kernel 底下別隻的 sock（整個本體、FIFO 照舊拒）；外層 rest: ro 時 /proc 照外面可寫，裡面能再 --ns；新測試 ns-sock、ns-nest-ro，test/run 58 過；等換版 |
+| [chores-quiet-1220](chores-quiet-1220/README.md) | 他選乙：雜事三支腳本加 -o 把那一頁寫進 wf/temp/chores/，--mail-to 只在有發現（壞了、違規）時寄一封短信，乾淨的一天零回合；窗口開場讀 morning.txt；暫存樹乾淨／埋問題各跑一次與真鐘驗過；等窗口在家機掛鐘，-o 這個新旗標待他點頭 |
