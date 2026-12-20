@@ -11,7 +11,7 @@
 | [stale-progress-1220](stale-progress-1220/README.md) | 換版後重查 27 條 open 進度：17 條有過時的字、10 條沒問題；他選照表全改，stale-fix-1220 改 16 條、刪 install-sync（659dc47bb） |
 | [notify-miss-1220](notify-miss-1220/README.md) | main 的信沒跳進畫面：agent llm 那行還指著已拿掉的 lib/agent-1207/eca-llm，從 12-17 起每輪叫不起來；peek status 的 a2a 行改成說實話並加測試（等換版）；窗口已 llm set 改回、清掉卡住的 18 則，自測信跳進畫面了 |
 | [doc-tails-1220](../../../proto9/spec/agent/ext.md) | 兩個文件小尾巴：規範 agent/ext.md 補「同名子夾就是 X 的面向夾」一句（llm/kernel/main.md:28 早已改好，中文 agent/ext.md 手寫、沒跟上）；testing/01、02 與 dev-env/01 刪「由窗口寄他的信箱」半句，同樣的半句還有十一份，記在 doc-drift-1212；面向只剩替身夾 |
-| [res-kernel-1220](res-kernel-1220/README.md) | 他說 kernel 一族「不限制怎麼找，但建議少用環境變數」：收料後 fable 規劃、opus 審，留他四題；約 13:45 他「kernel一族這個，一整套計劃都太蠢了，先放着，我晚點來收拾。操。」整套擱置、他自己收拾，不派不追問；eca-kernel 進度移到暫停 |
+| [res-kernel-1220](res-kernel-1220/README.md) | 他說 kernel 一族「不限制怎麼找，但建議少用環境變數」：收料後 fable 規劃、opus 審；約 13:45 他「一整套計劃都太蠢了」整套作廢，隨後自己給 eca kernel 的設計（原話記在 README 最上面），由 eca-slot-1220 做 |
 | [ideas-plan-1220](ideas-plan-1220/README.md) | 點子清單十三條派正規流程規劃：收料、fable 排成 A～E 五波與第 5 條（畫圖）的小計畫、opus 審：三處等錯、漏 decl-all、動活樹要他說；他約 13:45「點子清單能派就派，剩下都按推薦，portable就用檢查。」：雜事乙、attention 現在上、limits 再問上限、portable 用檢查、畫圖甲、先後 portable→updatable→藍圖→沙盒 kernel，四個新名字照批、mask 不要；拆成九條進度（ideas-book-1220 記） |
 | [llm-edge-1220](llm-edge-1220/README.md) | llm kernel 第七審剩的兩個邊緣洞補上：UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出（flat 後含反斜線又非 JSON 就整段不顯示）；hook 只查一次目標且在計數前，第二次卡住不再讓 hook_seal 無限等；新 harness llm-edge，等換版 |
 | [decl-all-1220](decl-all-1220/README.md) | 他要把目前的 spec 通通轉成新 decl 形式：收料交 fable。約 4460 條規則只有 17% 只讀能驗、39% 要放 test/、31% 從外面驗不了，散文留著（他裁：說明與檢查共存，查不了看說明；全 0 才過）；fable 規劃分 0～3 波七條線，opus 審（review.md）可行、修六處、AOS_DECL_AT 拿掉、沒有新名字要批；第 0 波（fixture＋harness）可派 |
@@ -21,3 +21,4 @@
 | [chores-quiet-1220](chores-quiet-1220/README.md) | 他選乙：雜事三支腳本加 -o 把那一頁寫進 wf/temp/chores/，--mail-to 只在有發現（壞了、違規）時寄一封短信，乾淨的一天零回合；窗口開場讀 morning.txt；暫存樹乾淨／埋問題各跑一次與真鐘驗過；等窗口在家機掛鐘，-o 這個新旗標待他點頭 |
 | [cost-rm-1220](cost-rm-1220/README.md) | 他說「1.收掉。2.cost先不管，整個cost體系都刪掉。」：進度 call-abi-rest 刪；宣告成本整套退場（aos cost、X/.cost、base/cost 與 cmd/cost 兩頁、eca 宣告段、limit/ways 宣告段、handbook 三處），量測的成本（limits.json、llm 帳本、attention）照留；test/run 58 過；等換版（db355c0fa） |
 | [newcomer-run-1220](newcomer-run-1220/README.md) | 新人從零裝起第一輪：兩隻 sonnet 都走到第 6 站，擋住兩個（信任框 K1、eca 不讀手冊不知 ext add kernel K7），站表正本搬進 testing/04 |
+| [eca-slot-1220](eca-slot-1220/README.md) | 他丟掉 kernel 一族計劃、自己給設計：eca kernel 寫在 eca 的 llm 那行，像普通 llm 往 llm kernel 扔請求；eca-llm 與 aos-eca-run 收 --eca-kernel <K>，AOS_ECA_KERNEL 整個拿掉，沒寫的不算（85de59327）；新測試 eca-kernel-line 14 過、test/run 101 過；等換版，活樹哪幾隻寫上 K 要他說 |
