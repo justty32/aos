@@ -50,3 +50,4 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - decl: check that X fits a spec folder. `aos decl --check X --spec Y`. `doc/handbook/decl.md`
 - tool: a tool an agent may call. What it takes, where the shipped ones are, giving one to an agent. `doc/handbook/tool.md`
 - home: what is installed. The `aos` command, the folders, the three env names, which version. `doc/handbook/home.md`
+- pictures: how to draw a diagram or a status picture as text: ASCII, box lines, when to use SVG, one HTML page. `doc/handbook/pictures.md`

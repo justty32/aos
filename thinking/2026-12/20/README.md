@@ -16,3 +16,4 @@
 | [llm-edge-1220](llm-edge-1220/README.md) | llm kernel 第七審剩的兩個邊緣洞補上：UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出（flat 後含反斜線又非 JSON 就整段不顯示）；hook 只查一次目標且在計數前，第二次卡住不再讓 hook_seal 無限等；新 harness llm-edge，等換版 |
 | [decl-all-1220](decl-all-1220/README.md) | 他要把目前的 spec 通通轉成新 decl 形式：收料交 fable。約 4460 條規則只有 17% 只讀能驗、39% 要放 test/、31% 從外面驗不了，散文留著（他裁：說明與檢查共存，查不了看說明；全 0 才過）；fable 規劃分 0～3 波七條線，opus 審（review.md）可行、修六處、AOS_DECL_AT 拿掉、沒有新名字要批；第 0 波（fixture＋harness）可派 |
 | [decl-v2-1220](decl-v2-1220/README.md) | 把 .decl v2（含 use_way）寫進 proto9：規範重寫、先停寫 X/.decl、v1 calls／include／at／--claims 與 aos_decl、aos_call 退場、timer 的 usage 另放一表、檢查器裝成 aos-decl-check 與 aos-inst、新測試 39 條；test/run 53 過，scratch 裡帶 timer 的 agent fits；等換版 |
+| [tree-draw-1220](tree-draw-1220/README.md) | 點子 #5 甲案兩步：wf/tools/tree-draw 只發讀的請求把樹畫成純 ASCII（種類、running/stopped、狀態、鐘），--html 另寫一頁 SVG；handbook 加給 agent 的畫圖規則 pictures.md，haiku、sonnet、opus 照它畫的三張框都對齊；pictures.md 等換版 |
