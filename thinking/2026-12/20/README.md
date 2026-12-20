@@ -30,3 +30,4 @@
 | [decl-cmd-1220](decl-cmd-1220/README.md) | decl-all 第 1 波第一批之一：base/cmd（X＝aos 執行檔，decl/ 五檔 55 條唯讀）與 spec/spec（自己的 .exec 一條）的 decl，fixture 加 aos-cmd、樣本規範夾；fit 289 過；實作不合 aos stat 不給路徑、散文沒說清 7 處、要裁暫存 metatable 樣本 |
 | [timer-src-1220](timer-src-1220/README.md) | 他說 timer「直接在src那邊添加也挺好」：source folder 的 S/agent/timer/timers.json（鍵＝名，必要只有 run 與排程，其他隨便寫）每次起來照名字套，同定義不動、改了換、沒了移、手加的留；新測試 15 條、test/run 463 過；chores 改帶三個鐘的提案（chores.md，夾名與三個 AOS_CHORES_ 變數要他點頭）；等換版 |
 | [size-rule-1220](size-rule-1220/README.md) | 大小上限看誰讀：給人看的（中文、thinking、規範）README 4 KB、其他 8 KB 不退讓；人不看的三倍（程式檔 900 行、24 KB）；end-check、hand-in 照類查；要他裁 thinking README 算 4 還是 8 KB |
+| [book-simple-1220](book-simple-1220/README.md) | 進度條目想寫啥就寫啥（任何 JSON、日期可省），progress.json 分 categories 與 freeze，新工具 progress-view／progress-view freeze，commit-request 多了不互蓋的 progress_set／progress_append（可只動一欄），日索引與月份表那列改由線 README 第一行自動寫；舊格式交件時自動遷移，38 條一條不少。 |

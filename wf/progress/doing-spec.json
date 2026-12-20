@@ -1,99 +1,91 @@
 {
   "_title": "進行中：規範",
-  "open": {
-    "aspect-build": {
-      "title": "物件的面向（aspect）：12-18 裁完同一天施工完、已裝進活樹；規範小尾巴 12-20 補完，剩替身夾",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-18 他裁「擴充協議草案那邊，都按照推薦。」，十題全照建議，記在 ext-facet-1218 的 08。",
-        "四份交件：aspect-mount `24533234c`（p9ft 掛載長面向小夾）、aspect-spec `41ee7ff41`（規範兩棵樹新檔 base/ext/aspect.md）、aspect-hint `217ce99e8`（aos 對面向夾多說一句怎麼打）、kernel 清單 `71743e883`（kernel 起來寫 K/meta.json）；aspect-decide 也交了。四筆都在安裝（c2710b86d）裡。",
-        "活樹：kernel 與 p9ft 都是 12-20 09:13～09:24 起，是換版後起的，所以已用新碼；~/aos/run/meta.json 在、掛載 ~/aos/mnt/repo-aos/meta.json 看得到。面向夾的提示字（aos req／exec 對面向夾那句）我沒實打，未驗證。",
-        "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。",
-        "12-20 doc-tails-1220 補規範兩處：llm/kernel/main.md:28 在 llm-carry（aa4844be6）就已改成「它是 L 的 llm 面向夾」，不用動；agent/ext.md「X 這一級能帶上、拿掉的」補一句「同名子夾就是 X 的面向夾」。這兩頁的中文是手寫的（不在 spec-zh/.gen），中文 agent/ext.md 沒跟上這句。"
-      ],
-      "next": "替身夾的規範放 base/real.md（他 12-18「替身夾？隨意。」，照建議），收件那條線施工時寫。",
-      "see": [
-        "[ext-facet-1218](../thinking/2026-12/18/ext-facet-1218/README.md)",
-        "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
-      ],
-      "since": "2026-12-18"
-    },
-    "spec-zh-gen": {
-      "title": "spec-zh 改成英文為正、sol 產中文（wf/tools/spec-zh）",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "他 12-19 晚「英文為正、haiku 產中文」。只改英文 proto9/spec/；中文頁用 wf/tools/spec-zh gen <英文頁>（或 --since）產，不手改；最上層 spec-zh/readme.md 手寫；來源記在 proto9/spec-zh/.gen。",
-        "12-19 晚做了：規矩、工具、10 頁抽驗（新翻意思錯 0，收 8 頁，home/main 與 webchat/main-send 留手寫）；現在 11 頁工具產、199 頁仍是手寫，英文動到才重產。",
-        "之後已裁：預設改走 llm-proxy 的 sol（dc049a085 改 sonnet、2e6ad9005 改 sol），另有 `--via` 走 spec-translator（6422211aa）。"
-      ],
-      "next": "",
-      "see": [
-        "[spec-zh-1219](../thinking/2026-12/19/spec-zh-1219.md)"
-      ],
-      "since": "2026-12-19"
-    },
-    "decl-require": {
-      "title": ".decl v2（{envs, requires, use, use_way}）已寫進 proto9、v1 退場：在 repo，等換版",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-20 早他要重新想 decl（原話第 727、728 段）；調查、審查、原型在 decl-require-1220；他的裁決 1–8 記在那夾 README（v1 calls 整個退、test/ 明下才跑、只看退出碼、AOS_DECL_CHECKER／AOS_DECL_BUSY、盡量寫 [\"sh\",\"-c\",[…]]、加 use_way）。",
-        "12-20 午線 decl-v2-1220：原型加 use_way（shell 法：<use> -c \"…\"，預設 /bin/sh；use 照 execvp 找，./ 從 decl 檔所在夾）fde950508、4daf132e9；規範 4805c2b82；先停寫入端 27422bfc2；v1 程式退場、檢查器與 aos-inst 進 lib/base（bin/aos-decl-check、bin/aos-inst，aos decl --check X --spec Y）2fdfdeea2；工具 aos_decl、aos_call 退場、新測試 39 條 15657214b。",
-        "驗過：proto9/test/run 53 過 0 不過；scratch 裡 fsm-text 對 iface/agent/timer（含 --test）、base/req、proc、base/ext 都 fits，kernel 根對 timer 不 fits；help 輸出跟改前逐字相同。",
-        "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README）；他 12-20 說收掉，進度已刪（cost-rm-1220）。"
-      ],
-      "next": "等換版（next-reinstall 帶著）：換完在活樹唯讀跑 aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 看 fits。eca 的 cost 那題沒了：他 12-20「整個cost體系都刪掉」，aos cost 與 .cost 已退場（db355c0fa）。",
-      "see": [
-        "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
-        "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "portable-updatable": {
-      "title": "portable、updatable 兩份規範（點子 11、12）：還沒寫；他 12-20 定 portable 用檢查；等 decl-v2 落地後第一個做",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "他給的名字：proc/portable/、proc/updatable/；12-18 他認可 rpath 式的 $AOS_HOME 與 Debian conffile 三方比對（18/portable-updatable-1218.md:58）。",
-        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 portable＝物件過得了 proc/portable/ 的 requires，不另做標記（取代 12-19「portable就只標記一下就行」）；不加 mask（管理者刪掉的預設檔，升級不放回，conffile 規則已涵蓋）。",
-        "12-20 decl-all 他裁散文與檢查並存，所以兩份規範照 v2 寫 decl 在散文旁。",
-        "帶著新人擋路 3（.exec 指 $AOS_HOME 的連結：lib、install、mount 都要改）；先 portable 再 updatable（三方比對先規範後程式）。還開著：一個介面或多個、zlib 式版本握手、「原本那份」放哪。"
-      ],
-      "next": "等 decl-v2-1220 落地，派 portable 的規範線；之後 updatable。",
-      "see": [
-        "[portable-updatable-1218](../thinking/2026-12/18/portable-updatable-1218.md)",
-        "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
-        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "decl-all": {
-      "title": "spec 通通轉成 decl（散文旁）：第 0 波做完，第 1 波第一批（cmd、base、proc）交齊",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "他 12-20：「decl那塊可以直接開始走正規方法，去調查規劃目前的spec通通轉成這種decl形式，是否會有問題了。沒問題的話直接開始做吧」；裁決「說明文字和檢查可以共存。查不了的就看說明。」「就是要全0才通過」。計畫 decl-all-1220（fable 規劃、opus 審）。",
-        "第 0 波 decl-fit0-1220 做完：proto9/test/fit/ 的 fit、fit-test，核心 fixture（root、kernel、proc、agent、stopped、folder，假模型），spec/spec 加 decl/ 列與 writing-decl.md；test/run 101 過；交叉表 24 格 0.3 s，預設跑全表、不用退路。",
-        "第 1 波要的：照 decl-fit0-1220/wave1.md 派七條線（cmd、base、proc 一批；agent、llm 一批；agentext、eca 一批），每條只加自己子樹的 decl 檔、tree-<子樹>.sh、kinds-<子樹>.tsv；每批完窗口跑一次 spec-zh gen；eca 那條要等 eca-slot-1220 交件。",
-        "第 1 波 decl-base-1220 交了：新規範 base（頂層 help、未知字、meta、預設 read/exec）與 base/home（物件 home＝$AOS_HOME），base/req、base/ext 旁加 decl/；41 條 require，約 35 條規則有查、約 440 條留散文；實作不合 1 條（home bin/ 的別名）、散文沒說清楚 8 處、要不要出貨原始 sock 客戶端讓線路層可查，見 decl-base-1220。",
-        "第 1 波 decl-proc-1220 交了：proc（decl/ 旁加 main、log、cwd）、proc/kernel、proc/hook、proc/ns、other/peer 五夾唯讀 decl，52 條 require，約 89 條規則有查，其餘留散文；fixture 分四檔 tree-proc-*.sh（agent-kernel、帶 log 的 proc、hook 持有者、兩隻真 --ns 的 proc、沒 hub 的 peer）；實作不合 2 條（proclib 不寫 X/state、prochook 沒擋非 before_ 的 -b）、散文沒說清的（hook 的 X 讀成面向夾 R/D、ns 夾裡 kernel 那頁沒地方放等）見 decl-proc-1220。",
-        "第 1 波 decl-cmd-1220 交了：新規範 base/cmd（X＝aos 執行檔，decl/ 五檔 55 條，usage、碼 2、read/cat、exec、req/call 沒 sock、which）與 spec（spec/spec 一條：自己的 .exec 在 X 上得 0）；約 60 條規則有查、base/cmd 約 150 條與 spec/ 約 130 條留散文；實作不合 1 條（aos stat 不給路徑不指 cwd）、散文沒說清 7 處、要裁：唯讀 require 能否自建暫存夾當 metatable 樣本，見 decl-cmd-1220。",
-        "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。",
-        "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。"
-      ],
-      "next": "窗口對第一批的英文頁跑一次 spec-zh gen；派第 1 波第二批：decl-agent-1220、decl-llm-1220（任務書 wave1.md）。之後第三批、第 2 波 test/，第 3 波另出計畫。",
-      "see": [
-        "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
-        "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",
-        "[wave1](../thinking/2026-12/20/decl-fit0-1220/wave1.md)",
-        "[decl-base-1220](../thinking/2026-12/20/decl-base-1220/README.md)",
-        "[decl-proc-1220](../thinking/2026-12/20/decl-proc-1220/README.md)",
-        "[decl-cmd-1220](../thinking/2026-12/20/decl-cmd-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    }
+  "aspect-build": {
+    "title": "物件的面向（aspect）：12-18 裁完同一天施工完、已裝進活樹；規範小尾巴 12-20 補完，剩替身夾",
+    "status": "open",
+    "what": [
+      "12-18 他裁「擴充協議草案那邊，都按照推薦。」，十題全照建議，記在 ext-facet-1218 的 08。",
+      "四份交件：aspect-mount `24533234c`（p9ft 掛載長面向小夾）、aspect-spec `41ee7ff41`（規範兩棵樹新檔 base/ext/aspect.md）、aspect-hint `217ce99e8`（aos 對面向夾多說一句怎麼打）、kernel 清單 `71743e883`（kernel 起來寫 K/meta.json）；aspect-decide 也交了。四筆都在安裝（c2710b86d）裡。",
+      "活樹：kernel 與 p9ft 都是 12-20 09:13～09:24 起，是換版後起的，所以已用新碼；~/aos/run/meta.json 在、掛載 ~/aos/mnt/repo-aos/meta.json 看得到。面向夾的提示字（aos req／exec 對面向夾那句）我沒實打，未驗證。",
+      "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。",
+      "12-20 doc-tails-1220 補規範兩處：llm/kernel/main.md:28 在 llm-carry（aa4844be6）就已改成「它是 L 的 llm 面向夾」，不用動；agent/ext.md「X 這一級能帶上、拿掉的」補一句「同名子夾就是 X 的面向夾」。這兩頁的中文是手寫的（不在 spec-zh/.gen），中文 agent/ext.md 沒跟上這句。"
+    ],
+    "next": "替身夾的規範放 base/real.md（他 12-18「替身夾？隨意。」，照建議），收件那條線施工時寫。",
+    "see": [
+      "[ext-facet-1218](../thinking/2026-12/18/ext-facet-1218/README.md)",
+      "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
+    ],
+    "since": "2026-12-18"
+  },
+  "spec-zh-gen": {
+    "title": "spec-zh 改成英文為正、sol 產中文（wf/tools/spec-zh）",
+    "status": "open",
+    "what": [
+      "他 12-19 晚「英文為正、haiku 產中文」。只改英文 proto9/spec/；中文頁用 wf/tools/spec-zh gen <英文頁>（或 --since）產，不手改；最上層 spec-zh/readme.md 手寫；來源記在 proto9/spec-zh/.gen。",
+      "12-19 晚做了：規矩、工具、10 頁抽驗（新翻意思錯 0，收 8 頁，home/main 與 webchat/main-send 留手寫）；現在 11 頁工具產、199 頁仍是手寫，英文動到才重產。",
+      "之後已裁：預設改走 llm-proxy 的 sol（dc049a085 改 sonnet、2e6ad9005 改 sol），另有 `--via` 走 spec-translator（6422211aa）。"
+    ],
+    "see": [
+      "[spec-zh-1219](../thinking/2026-12/19/spec-zh-1219.md)"
+    ],
+    "since": "2026-12-19"
+  },
+  "decl-require": {
+    "title": ".decl v2（{envs, requires, use, use_way}）已寫進 proto9、v1 退場：在 repo，等換版",
+    "status": "open",
+    "what": [
+      "12-20 早他要重新想 decl（原話第 727、728 段）；調查、審查、原型在 decl-require-1220；他的裁決 1–8 記在那夾 README（v1 calls 整個退、test/ 明下才跑、只看退出碼、AOS_DECL_CHECKER／AOS_DECL_BUSY、盡量寫 [\"sh\",\"-c\",[…]]、加 use_way）。",
+      "12-20 午線 decl-v2-1220：原型加 use_way（shell 法：<use> -c \"…\"，預設 /bin/sh；use 照 execvp 找，./ 從 decl 檔所在夾）fde950508、4daf132e9；規範 4805c2b82；先停寫入端 27422bfc2；v1 程式退場、檢查器與 aos-inst 進 lib/base（bin/aos-decl-check、bin/aos-inst，aos decl --check X --spec Y）2fdfdeea2；工具 aos_decl、aos_call 退場、新測試 39 條 15657214b。",
+      "驗過：proto9/test/run 53 過 0 不過；scratch 裡 fsm-text 對 iface/agent/timer（含 --test）、base/req、proc、base/ext 都 fits，kernel 根對 timer 不 fits；help 輸出跟改前逐字相同。",
+      "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README）；他 12-20 說收掉，進度已刪（cost-rm-1220）。"
+    ],
+    "next": "等換版（next-reinstall 帶著）：換完在活樹唯讀跑 aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 看 fits。eca 的 cost 那題沒了：他 12-20「整個cost體系都刪掉」，aos cost 與 .cost 已退場（db355c0fa）。",
+    "see": [
+      "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
+      "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "portable-updatable": {
+    "title": "portable、updatable 兩份規範（點子 11、12）：還沒寫；他 12-20 定 portable 用檢查；等 decl-v2 落地後第一個做",
+    "status": "open",
+    "what": [
+      "他給的名字：proc/portable/、proc/updatable/；12-18 他認可 rpath 式的 $AOS_HOME 與 Debian conffile 三方比對（18/portable-updatable-1218.md:58）。",
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 portable＝物件過得了 proc/portable/ 的 requires，不另做標記（取代 12-19「portable就只標記一下就行」）；不加 mask（管理者刪掉的預設檔，升級不放回，conffile 規則已涵蓋）。",
+      "12-20 decl-all 他裁散文與檢查並存，所以兩份規範照 v2 寫 decl 在散文旁。",
+      "帶著新人擋路 3（.exec 指 $AOS_HOME 的連結：lib、install、mount 都要改）；先 portable 再 updatable（三方比對先規範後程式）。還開著：一個介面或多個、zlib 式版本握手、「原本那份」放哪。"
+    ],
+    "next": "等 decl-v2-1220 落地，派 portable 的規範線；之後 updatable。",
+    "see": [
+      "[portable-updatable-1218](../thinking/2026-12/18/portable-updatable-1218.md)",
+      "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+      "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "decl-all": {
+    "title": "spec 通通轉成 decl（散文旁）：第 0 波做完，第 1 波第一批（cmd、base、proc）交齊",
+    "status": "open",
+    "what": [
+      "他 12-20：「decl那塊可以直接開始走正規方法，去調查規劃目前的spec通通轉成這種decl形式，是否會有問題了。沒問題的話直接開始做吧」；裁決「說明文字和檢查可以共存。查不了的就看說明。」「就是要全0才通過」。計畫 decl-all-1220（fable 規劃、opus 審）。",
+      "第 0 波 decl-fit0-1220 做完：proto9/test/fit/ 的 fit、fit-test，核心 fixture（root、kernel、proc、agent、stopped、folder，假模型），spec/spec 加 decl/ 列與 writing-decl.md；test/run 101 過；交叉表 24 格 0.3 s，預設跑全表、不用退路。",
+      "第 1 波要的：照 decl-fit0-1220/wave1.md 派七條線（cmd、base、proc 一批；agent、llm 一批；agentext、eca 一批），每條只加自己子樹的 decl 檔、tree-<子樹>.sh、kinds-<子樹>.tsv；每批完窗口跑一次 spec-zh gen；eca 那條要等 eca-slot-1220 交件。",
+      "第 1 波 decl-base-1220 交了：新規範 base（頂層 help、未知字、meta、預設 read/exec）與 base/home（物件 home＝$AOS_HOME），base/req、base/ext 旁加 decl/；41 條 require，約 35 條規則有查、約 440 條留散文；實作不合 1 條（home bin/ 的別名）、散文沒說清楚 8 處、要不要出貨原始 sock 客戶端讓線路層可查，見 decl-base-1220。",
+      "第 1 波 decl-proc-1220 交了：proc（decl/ 旁加 main、log、cwd）、proc/kernel、proc/hook、proc/ns、other/peer 五夾唯讀 decl，52 條 require，約 89 條規則有查，其餘留散文；fixture 分四檔 tree-proc-*.sh（agent-kernel、帶 log 的 proc、hook 持有者、兩隻真 --ns 的 proc、沒 hub 的 peer）；實作不合 2 條（proclib 不寫 X/state、prochook 沒擋非 before_ 的 -b）、散文沒說清的（hook 的 X 讀成面向夾 R/D、ns 夾裡 kernel 那頁沒地方放等）見 decl-proc-1220。",
+      "第 1 波 decl-cmd-1220 交了：新規範 base/cmd（X＝aos 執行檔，decl/ 五檔 55 條，usage、碼 2、read/cat、exec、req/call 沒 sock、which）與 spec（spec/spec 一條：自己的 .exec 在 X 上得 0）；約 60 條規則有查、base/cmd 約 150 條與 spec/ 約 130 條留散文；實作不合 1 條（aos stat 不給路徑不指 cwd）、散文沒說清 7 處、要裁：唯讀 require 能否自建暫存夾當 metatable 樣本，見 decl-cmd-1220。",
+      "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。",
+      "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。"
+    ],
+    "next": "窗口對第一批的英文頁跑一次 spec-zh gen；派第 1 波第二批：decl-agent-1220、decl-llm-1220（任務書 wave1.md）。之後第三批、第 2 波 test/，第 3 波另出計畫。",
+    "see": [
+      "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
+      "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",
+      "[wave1](../thinking/2026-12/20/decl-fit0-1220/wave1.md)",
+      "[decl-base-1220](../thinking/2026-12/20/decl-base-1220/README.md)",
+      "[decl-proc-1220](../thinking/2026-12/20/decl-proc-1220/README.md)",
+      "[decl-cmd-1220](../thinking/2026-12/20/decl-cmd-1220/README.md)"
+    ],
+    "since": "2026-12-20"
   }
 }

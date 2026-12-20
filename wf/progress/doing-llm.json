@@ -1,37 +1,33 @@
 {
   "_title": "進行中：llm",
-  "open": {
-    "llm-kernel-tails": {
-      "title": "llm kernel 收尾：第七審剩一個邊緣；preset 說明欄程式還沒有",
-      "status": "open",
-      "flow": "",
-      "what": "preset 一串模型那條（`5e6a16dcb`…`25acec573`）審了七輪，都已在安裝（c2710b86d，12-20 09:13）裡、已上線；他同意第七審只剩邊緣就停。astra #250 的 (1) oaicli 跳脫金鑰、(2) hook 第二次查目標卡住，12-20 由 llm-edge-1220 修了（只在 repo，等換版）。剩：llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出（12-20 看過還沒修）。 另一個（12-20 ideas-plan-1220 記到這）：preset 的說明欄「規範有，程式還沒有」（llm-carry-1218/01-做了什麼.md:64），等 decl-v2 落地再做。",
-      "next": "有空再修 llmkpart.py:187 那個 RecursionError；preset 說明欄照規範補進程式（動 llm kernel，等 decl-v2 落地）；修了要等下次換版才上線。",
-      "see": [
-        "`git show 25acec573`",
-        "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)"
-      ],
-      "since": "2026-12-18"
-    },
-    "llm-iface-3": {
-      "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖都已做；生圖缺 openai-image-gen 與 fsm-image-gen",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。",
-        "現況（12-19 對 repo 看）：規範 proto9/spec/llm/ 有 media.md、image-gen.md、impl.md、tooldef.md；程式 proto9/lib/llm/ 有 openai-text、openai-image、oaimedia.py；範例 proto9/src/ 有 fsm-text、fsm-image；llm kernel 收尾審了七輪（5e6a16dcb…25acec573）；agent 帶 llm、一行架好的 llm-setup 是 aa4844be6，審後修 e4f38d587、7d29fa36e。這些都在安裝（c2710b86d）裡。",
-        "12-20 ideas-plan-1220 對過：施工五步只缺第四、五步（生圖的 llm 側與 agent 側）——規範 impl.md:19 有 openai-image-gen，proto9/lib/llm/ 沒有；src 沒有 fsm-image-gen。其餘已做，不是「未驗證」。"
-      ],
-      "next": [
-        "做 openai-image-gen 與 fsm-image-gen，照 thinking/2026-12/15/gpt-image-1215/06-重排-介面三版/06-清單施工驗法.md 驗；status-pictures 的第 3 步等這個。",
-        "舊的「收兩隻的結果交件」「搬 scratchpad 檔進 thinking」已過時，不用做。"
-      ],
-      "see": [
-        "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
-        "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
-      ],
-      "since": "2026-12-15"
-    }
+  "llm-kernel-tails": {
+    "title": "llm kernel 收尾：第七審剩一個邊緣；preset 說明欄程式還沒有",
+    "status": "open",
+    "what": "preset 一串模型那條（`5e6a16dcb`…`25acec573`）審了七輪，都已在安裝（c2710b86d，12-20 09:13）裡、已上線；他同意第七審只剩邊緣就停。astra #250 的 (1) oaicli 跳脫金鑰、(2) hook 第二次查目標卡住，12-20 由 llm-edge-1220 修了（只在 repo，等換版）。剩：llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出（12-20 看過還沒修）。 另一個（12-20 ideas-plan-1220 記到這）：preset 的說明欄「規範有，程式還沒有」（llm-carry-1218/01-做了什麼.md:64），等 decl-v2 落地再做。",
+    "next": "有空再修 llmkpart.py:187 那個 RecursionError；preset 說明欄照規範補進程式（動 llm kernel，等 decl-v2 落地）；修了要等下次換版才上線。",
+    "see": [
+      "`git show 25acec573`",
+      "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)"
+    ],
+    "since": "2026-12-18"
+  },
+  "llm-iface-3": {
+    "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖都已做；生圖缺 openai-image-gen 與 fsm-image-gen",
+    "status": "open",
+    "what": [
+      "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。",
+      "現況（12-19 對 repo 看）：規範 proto9/spec/llm/ 有 media.md、image-gen.md、impl.md、tooldef.md；程式 proto9/lib/llm/ 有 openai-text、openai-image、oaimedia.py；範例 proto9/src/ 有 fsm-text、fsm-image；llm kernel 收尾審了七輪（5e6a16dcb…25acec573）；agent 帶 llm、一行架好的 llm-setup 是 aa4844be6，審後修 e4f38d587、7d29fa36e。這些都在安裝（c2710b86d）裡。",
+      "12-20 ideas-plan-1220 對過：施工五步只缺第四、五步（生圖的 llm 側與 agent 側）——規範 impl.md:19 有 openai-image-gen，proto9/lib/llm/ 沒有；src 沒有 fsm-image-gen。其餘已做，不是「未驗證」。"
+    ],
+    "next": [
+      "做 openai-image-gen 與 fsm-image-gen，照 thinking/2026-12/15/gpt-image-1215/06-重排-介面三版/06-清單施工驗法.md 驗；status-pictures 的第 3 步等這個。",
+      "舊的「收兩隻的結果交件」「搬 scratchpad 檔進 thinking」已過時，不用做。"
+    ],
+    "see": [
+      "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
+      "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)",
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+    ],
+    "since": "2026-12-15"
   }
 }

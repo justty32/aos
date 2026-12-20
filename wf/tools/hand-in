@@ -203,7 +203,7 @@ def load_ops(path, ck):
 
 
 def day_ops(entries, ops, day, ck):
-    """新的 thinking/<月>/<日>/<名>/README.md 或 <名>.md → day_upsert；已在 ops.json 裡的不重組。"""
+    """新的 thinking/<月>/<日>/<名>/README.md 或 <名>.md 且給了 --day → day_upsert（蓋過 commit-request 照第一行自動寫的列）；已在 ops.json 裡的不重組。"""
     new = []
     for kind, rel in entries:
         m = DAY_RE.match(rel) if kind == "A" else None
@@ -222,9 +222,7 @@ def day_ops(entries, ops, day, ck):
         if day:
             ck.warn("--day given but no new thinking entry needs a day-index row; ignored")
         return []
-    if not day:
-        ck.err("new thinking entry %s needs a day-index row: give --day \"one sentence\""
-               % ", ".join("%s/%s" % (o["date"], o["link"]) for o in new))
+    if not day:          # commit-request writes the row from the entry's first line itself
         return []
     if len(new) > 1:
         ck.err("%d new thinking entries but one --day; put the rows in %s instead"
@@ -240,7 +238,7 @@ def main(argv):
     ap.add_argument("--line", help="queue line name (default: NAME)")
     ap.add_argument("--co", help='Co-Authored-By value to add when the msg has none, e.g. "Claude <noreply@...>"')
     ap.add_argument("--big-ok", action="store_true", help="allow a new English .md for agents over its cap (never a file people read)")
-    ap.add_argument("--day", help="one-sentence summary for the new day-index row")
+    ap.add_argument("--day", help="optional: day-index row text instead of the entry's first line")
     ap.add_argument("--dry-run", action="store_true", help="check only, do not submit")
     ap.add_argument("--repo", default=DEFAULT_REPO)
     ap.add_argument("--scratch", default=os.path.expanduser("~/aos/scratch"))

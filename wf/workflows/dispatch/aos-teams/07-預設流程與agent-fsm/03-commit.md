@@ -5,7 +5,8 @@
 **只有一條路：`~/repo/aos/wf/tools/commit-request`**（鐵律 3）。各線不自己 `git commit`、不 `git add`。兩行指令在[入口第 1 件](../../aos-teams.md)，這裡是它沒寫的：
 
 - **開工 `claim`、交件 `submit`**：`claim --line <線名> 檔…` 宣告在改哪些檔；`submit --line <線名> --files 檔… --msg-file 訊息檔` 交件。trailer 自己寫在訊息檔裡，排隊不改訊息。
-- **日索引、月索引、`wf/progress.json` 不手改，用 `--op`**：`day_upsert`、`month_bump`、`progress_upsert`（新鍵要給 `"category"`）、`progress_delete`（照 `wf/progress.json` 骨架的 `$ref` 找到那一鍵所在的 `wf/progress/*.json`）；`wf/progress.json` 頂層的 `_description` 要改時用 `progress_desc_set`（整段換掉）；月索引那天的份數要直接設成某個數時用 `month_set`（份數＝日索引的列數）。
+- **日索引、月索引自動**：`--files` 裡有 `thinking/<月>/<日>/<名>/README.md`（或 `<名>.md`），排隊就照它的第一行寫日索引那列、月索引那天的份數與摘要；要例外才給 `--op` 的 `day_upsert`／`month_bump`／`month_set`（後套、蓋過自動的）。
+- **進度 `wf/progress.json` 與 `wf/progress/*.json` 不手改，用 `--op`**：`progress_set`（整條，或給 `"field"` 只設一個欄位）、`progress_append`（往陣列加一筆，可給 `"field"`）、`progress_delete`（整條或一個欄位）；新鍵要給 `"category"`。條目想寫啥就寫啥（任何 JSON），沒有必填。共用的條目（如 `next-reinstall`）只動自己那個欄位，不整條重送。舊的 `progress_upsert`（整條）還收、會警告。看進度用 `wf/tools/progress-view`（正在進行的摘要）、`progress-view freeze`（凍結的）、`progress-view <類|鍵>`。
 - **只提交給的檔**：刪掉的檔放 `--rm`（自己先從工作樹刪掉），不放 `--files`；生成器 `index_gen` 與 `_index.json` 12-14 晚整套拿掉，排隊不再生任何檔。
 - **看結果**：stdout 最後一行是 JSON（雜湊或錯誤原文）。exit 0 是做完；exit 2 是被擋（例如別條線 claim 著那個檔），回應裡寫著是誰，去信協調。
 - **直接 `git commit` 會被 `.git/hooks/pre-commit` 擋下**（使用者 11-14「1.好。2.好」）；人要手動 commit 時加 `--no-verify`。

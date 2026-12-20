@@ -8,7 +8,8 @@ from commit_queue_base import (CONFIG, DAY_TEMPLATE, EXIT, MAX_FILE_BYTES, PROGR
                                now, say, test_hook, write_file, write_json)
 from commit_queue_gate import check_new_category, is_gated
 from commit_queue_ops import apply_ops, check_op, op_target
-from commit_queue_progress import route
+from commit_queue_dayrow import add_counts, put_first, synth_ops
+from commit_queue_progress import prepare
 
 
 class Submit:
@@ -46,6 +47,11 @@ class Submit:
         self.check_sizes(files)
         # 等鎖之前先拍一次快照：等鎖期間又被改，就擋下（交出的是半成品）
         pre ={p: g.blob_of_file(os.path.join(self.repo, p), p, True) for p in files}
+        synth, w = synth_ops(files, lambda p: g.cat(pre[p][1]).decode("utf-8", "replace"))
+        self.warnings += w
+        for op in synth:
+            check_op(op)
+            put_first(targets, op, op_target(op))
         with Lock(self.cache, a.line, a.wait):
             self.repair()
             for attempt in range(3):
@@ -103,14 +109,11 @@ class Submit:
 
     def build(self, a, files, rms, targets, old, msg_file, pre):
         g = self.git
-        if PROGRESS in targets:       # progress 的 op 先記在骨架名下；照 HEAD 骨架的 $ref 派到真正存那一鍵的分類檔
-            def read(path):
-                ent = g.tree_entries(old, [path]).get(path)
-                return g.cat(ent[1]).decode("utf-8") if ent else None
-            routed, warns = route(targets.pop(PROGRESS), read)
-            self.warnings += warns
-            for path, ops in routed.items():
-                targets.setdefault(path, []).extend(ops)
+        targets = {p: list(o) for p, o in targets.items()}      # RETRY 時不重複累加
+        def read(path):
+            ent = g.tree_entries(old, [path]).get(path)
+            return g.cat(ent[1]).decode("utf-8") if ent else None
+        self.warnings += prepare(targets, read) + add_counts(targets, read)     # progress 派檔／舊格式遷移；日列的月份數
         head = g.tree_entries(old, files + rms + list(targets))
         # 驗：改動、刪除、忽略、claim
         bad = []
@@ -134,10 +137,7 @@ class Submit:
                        files=moved, hint="finish editing, then submit again")
         gated = [p for p in files if is_gated(p)]
         if gated:       # 新分類的窄口：照這次真正用的 HEAD（old）查
-            def head_text(path):
-                ent = g.tree_entries(old, [path]).get(path)
-                return g.cat(ent[1]).decode("utf-8", "replace") if ent else None
-            check_new_category(gated, targets, head_text, lambda path: g.cat(snap[path][1]).decode("utf-8", "replace"))
+            check_new_category(gated, targets, read, lambda path: g.cat(snap[path][1]).decode("utf-8", "replace"))
         same = [p for p in files if head.get(p) == snap[p]]
         if same:
             if len(same) == len(files) and not rms and not targets and \

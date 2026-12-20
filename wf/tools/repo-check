@@ -6,6 +6,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import chores_out  # noqa: E402
+import progress_lib as L  # noqa: E402
 import repo_check_parts as P  # noqa: E402
 from repo_check_parts import git, last_line, left  # noqa: E402
 
@@ -14,6 +15,24 @@ DESC = ("Print one page about the repo, read-only except one 'git fetch origin' 
         "-o FILE also writes the page; --mail-to mails one short letter only when there are findings. "
         "Exit 0 when the page is made (findings or not), 1 when writing the page or sending the letter failed, "
         "2 on usage errors.")
+
+
+def progress_part(repo):
+    """Entry counts per category for both groups, and the summaries of the user-* categories (waiting for the user)."""
+    try:
+        data = L.load(repo)
+    except L.ProgressError as e:
+        return ["progress: unknown (%s)" % e]
+    out = []
+    for g, label in (("categories", "in progress"), ("freeze", "frozen")):
+        cats = data[g]
+        out.append("progress %s: %d entries (%s)" % (label, sum(len(b) for _t, b in cats.values()),
+                                                     ", ".join("%s %d" % (n, len(b)) for n, (_t, b) in cats.items()) or "none"))
+    for g in L.GROUPS:
+        for n, (_t, body) in data[g].items():
+            if n.startswith("user-"):
+                out += ["- waiting for user (%s) %s: %s" % (n, k, L.summary(v, repo)) for k, v in body.items()]
+    return out
 
 
 def misc_part(repo):
@@ -31,22 +50,7 @@ def misc_part(repo):
     names = sorted(os.listdir(locks)) if os.path.isdir(locks) else None
     out.append("shared locks: %s" % ("none (no folder)" if names is None else len(names)))
     out += ["- " + n for n in names or []]
-    try:
-        wf = os.path.join(repo, "wf")
-        with open(os.path.join(wf, "progress.json"), encoding="utf-8") as f:
-            skel = json.load(f)
-        items = dict(skel.get("open") or {})          # old single-file shape
-        for ref in (skel.get("categories") or {}).values():   # skeleton: {"$ref": "progress/x.json"}, path relative to wf/
-            with open(os.path.join(wf, ref["$ref"].split("#", 1)[0]), encoding="utf-8") as f:
-                items.update(json.load(f).get("open") or {})
-        items = list(items.values())
-        cnt = {}
-        for it in items:
-            cnt[it.get("status", "?")] = cnt.get(it.get("status", "?"), 0) + 1
-        out.append("progress: " + ", ".join("%s %d" % kv for kv in sorted(cnt.items())))
-        out += ["- waiting for user: %s" % it.get("title") for it in items if it.get("status") == "等使用者"]
-    except (OSError, ValueError, AttributeError, KeyError, TypeError) as e:
-        out.append("progress: unknown (%s)" % e)
+    out += progress_part(repo)
     inbox = os.path.join(repo, "wf", "inbox")
     n = len([x for x in os.listdir(inbox) if x.endswith(".md")]) if os.path.isdir(inbox) else 0
     out.append("wf/inbox/*.md: %d" % n)

@@ -10,7 +10,7 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 2. aos 體系：讀 `proto8/knowledge/aos/_description.md`（八個詞、五條規則；`$AOS_HOME/knowledge/` 在就讀那份）。aos9 的 agent 用 MCP 工具 `index_view`、`json_get`、`mail_ls`。
 3. 掃兩軸，都只列 open，空就跳過：
    - 信：樹內 `mail_ls`（殼裡 `aos req <自己的根> agent mail ls`），樹外 `ls wf/inbox/*.md`；有信先讀，見 [inbox](wf/workflows/inbox.json)。
-   - 進度：[wf/progress.json](wf/progress.json)（骨架，`$ref` 指到 [wf/progress/](wf/progress/) 的分類檔）。
+   - 進度：`wf/tools/progress-view`（進行中的摘要；`progress-view freeze` 看凍結的，`progress-view <類|鍵>` 看一類或一條全文），不整份讀 [wf/progress.json](wf/progress.json)。
    - 窗口另讀 `$AOS_KERNEL/kernel/procs/chores/logs/timer/morning.txt`（`chores` 自己的根，只讀）：`chores` 早上那頁（沒事不寄信，只寫這頁）；日期不是今天就是鐘沒走，沒這檔就跳過。
 4. 找路：先看工位 [`wf/ws/`](wf/ws/)：`main`（頂層）、`impl`（proto9 的 lib、tool、src）、`keep`（規範、wf、handbook）。每夾三檔：`README.md` 管什麼與守哪幾條、`now.md` 手上那件做到哪、`map.md` 那一塊的檔案地圖（檔、大小、檔頭一句、主要函式與行號）。大檔先 `grep -n` 再讀需要的段，不整檔 cat。
 
@@ -29,7 +29,7 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 - `codemap --ws impl|keep|main`：重產工位的 `map.md`；`codemap <夾>…` 看任一夾的地圖。
 - `end-check`：收工檢查，只印不過的（大小、行長、新檔第一行、spec 檢查器、spec 與 spec-zh 成對、README 檔表、工位大小）。
 - `proto9/test/run <home> [--base <舊 home>]`：跑全部測試，印過幾項與不過的。
-- `commit-request`：交件（`claim`、`submit`、`--op progress_upsert`）。`scratch-sweep`、`repo-check` 是窗口收工用的。
+- `commit-request`：交件（`claim`、`submit`、`--op progress_set`）；`progress-view`：看進度。`scratch-sweep`、`repo-check` 是窗口收工用的。
 
 ## 鐵律
 
@@ -54,8 +54,8 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 
 ## 活狀態
 
-- 進度：只列還沒完成的，完成即移除；條目只能用 commit-request 的 `--op progress_upsert`／`progress_delete` 改，新鍵給 `category`。要他親自做、驗、裁的也記在這，status 寫「等使用者」；他在畫面上就當場問。
+- 進度：只列還沒完成的，完成即移除；條目想寫啥就寫啥（任何 JSON，日期可省），只能用 commit-request 的 `--op progress_set`／`progress_append`／`progress_delete` 改（可給 `field` 只動一欄，共用的條目只動自己那欄），新鍵給 `category`。要他親自做、驗、裁的也記在這（`user-*` 類）；他在畫面上就當場問。
 - 信：agent 之間像 email，樹內走 aos 信箱、樹外放 [`wf/inbox/`](wf/inbox/)（用法 [inbox.json](wf/workflows/inbox.json)）。寄失敗、不回都無妨，接了事就得回終局狀態。他說「看看信箱」＝兩邊都看、把信辦掉（樹外辦完 `mv` 進 `wf/inbox/done/`）。
-- 哪天做了什麼：`thinking/<月>/<日>/README.md` 的日索引。
+- 哪天做了什麼：`thinking/<月>/<日>/README.md` 的日索引；那列由交件時線 README 的第一行自動寫，線的 README 是那條線唯一的紀錄。
 
 <!-- wf-kernel v0.5 (2026-08-30) -->

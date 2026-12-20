@@ -1,22 +1,19 @@
 {
   "_title": "等使用者：要他做（或他在座才能做）",
-  "open": {
-    "llm-proxy-shape": {
-      "title": "llm-proxy 帶上 llm：家機 12-19 換好、提示設好、haiku 真打通；剩公司那台",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "使用者 12-17 晚：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」12-18 四題照推薦；線 llm-carry-1218 做完程式。",
-        "12-19 上午家機（他選「現在就換」）：舊的單獨 llm kernel（源夾 ~/repo/aos-private/llm-proxy）kernel rm --kill；帳本、models、presets、meta 先抄到窗口 scratchpad（llm-proxy-old，沒放回活樹）；llm-setup --root ~/aos/run --repo ~/repo/llm_proxy --conf ~/repo/llm_proxy/aos/conf.json，五步都過（9 個模型），沒設窗口（他：「預設不設。但之後可能會給一個目標。」）；fsm-claude、astra 的 llm 行改成直接打 X 並帶 --from，timeout 600。",
-        "他也裁了：通知不加 --fresh（接著同一段對話）；llm-carry-1218 的 03 施工做法都可以（他要多講一些，窗口當場講了）。",
-        "12-19 他說舊的 src 可以刪：aos-private 刪掉舊源夾（dc67f61）；提示定稿放 ~/repo/aos-private/llm-proxy/prompt.md（0340e8f，aos 預設 + 草稿；改了兩處：litellm 歸 llm-proxy 管（他「以後litellm就給那個llm_proxy處理，我們這邊別動」）、沒設窗口時在答覆裡說一行），已 agent system set。"
-      ],
-      "next": "家機 12-19 haiku 經 llm-proxy 真打通（答 OK，21／4 token，帳本記到）。剩：公司那台照同一行跑 llm-setup，換三隻 fsm 的 llm 行、timeout 600，提示照 aos-private 那份。",
-      "see": [
-        "[llm-carry-1218](../thinking/2026-12/18/llm-carry-1218/README.md)",
-        "[llm-proxy-shape-1218](../thinking/2026-12/18/llm-proxy-shape-1218/README.md)"
-      ],
-      "since": "2026-12-17"
-    }
+  "llm-proxy-shape": {
+    "title": "llm-proxy 帶上 llm：家機 12-19 換好、提示設好、haiku 真打通；剩公司那台",
+    "status": "open",
+    "what": [
+      "使用者 12-17 晚：「以後要改成，~/aos/mnt/root/llm-proxy，這個物件既是llm kernel，也是agent。」12-18 四題照推薦；線 llm-carry-1218 做完程式。",
+      "12-19 上午家機（他選「現在就換」）：舊的單獨 llm kernel（源夾 ~/repo/aos-private/llm-proxy）kernel rm --kill；帳本、models、presets、meta 先抄到窗口 scratchpad（llm-proxy-old，沒放回活樹）；llm-setup --root ~/aos/run --repo ~/repo/llm_proxy --conf ~/repo/llm_proxy/aos/conf.json，五步都過（9 個模型），沒設窗口（他：「預設不設。但之後可能會給一個目標。」）；fsm-claude、astra 的 llm 行改成直接打 X 並帶 --from，timeout 600。",
+      "他也裁了：通知不加 --fresh（接著同一段對話）；llm-carry-1218 的 03 施工做法都可以（他要多講一些，窗口當場講了）。",
+      "12-19 他說舊的 src 可以刪：aos-private 刪掉舊源夾（dc67f61）；提示定稿放 ~/repo/aos-private/llm-proxy/prompt.md（0340e8f，aos 預設 + 草稿；改了兩處：litellm 歸 llm-proxy 管（他「以後litellm就給那個llm_proxy處理，我們這邊別動」）、沒設窗口時在答覆裡說一行），已 agent system set。"
+    ],
+    "next": "家機 12-19 haiku 經 llm-proxy 真打通（答 OK，21／4 token，帳本記到）。剩：公司那台照同一行跑 llm-setup，換三隻 fsm 的 llm 行、timeout 600，提示照 aos-private 那份。",
+    "see": [
+      "[llm-carry-1218](../thinking/2026-12/18/llm-carry-1218/README.md)",
+      "[llm-proxy-shape-1218](../thinking/2026-12/18/llm-proxy-shape-1218/README.md)"
+    ],
+    "since": "2026-12-17"
   }
 }

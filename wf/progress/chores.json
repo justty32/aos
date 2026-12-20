@@ -1,37 +1,32 @@
 {
   "_title": "小事雜物",
-  "open": {
-    "lib-aos-underscore": {
-      "title": "lib 的模組名 aosxxx 改成 aos_xxx（建議、不急，低優先）",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "使用者 12-18（公司）：「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？就好比java的object這個最基礎最根本的class。替身夾？隨意。lib內的檔名不用動...不過我是建議aosxxx換成aos_xxx啦，這個不急。」",
-        "lib 裡的檔名照舊不動（bin/ 已經是 aos- 開頭，38abfa712）；只有 Python 模組名 aosxxx（aoslib、aosmt、aosaspect…）他建議哪天改成 aos_xxx。",
-        "不急、沒排；要改時一次改完 import 與各處引用。"
-      ],
-      "next": "",
-      "see": [
-        "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
-      ],
-      "since": "2026-12-18"
-    },
-    "switch-holes": {
-      "title": "換版只給正規那一行；停樹時不提醒網頁聊天那隻在送話（小洞，待排）",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。",
-        "之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。",
-        "12-15 16:23 他用正規那一行換版成功（裝 b05884318）。",
-        "aos-shutdown 不提醒 W 正在送話。",
-        "12-20 早換版窗口又在正規那一行前後疊了卸掛載、掛回（違反 12-15「不需要讓掛載跟著樹起停」），他的殼 cd 在 ~/aos/mnt 裡卸不掉；同時 aos-shutdown 因兩支 wl-copy 退錯（他從 main 的畫面複製文字時 Claude Code 起的剪貼簿常駐行程，帶 main 的 AOS_AGENT_SELF），後面刪 home、重裝都沒跑，他再打 aos-boot 起回舊版。第二次他從殼歷史重打、沒從畫面複製，成功。"
-      ],
-      "next": "要他做的事只給正規的一行，不往上疊東西。兩個洞待排：W 送話中被停的提醒；CLI 留下的剪貼簿小程式（wl-copy）擋住 aos-shutdown（要不要把這類常駐小程式算成可略過，或叫他別從畫面複製）。",
-      "see": [
-        "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
-      ],
-      "since": "2026-12-15"
-    }
+  "lib-aos-underscore": {
+    "title": "lib 的模組名 aosxxx 改成 aos_xxx（建議、不急，低優先）",
+    "status": "open",
+    "what": [
+      "使用者 12-18（公司）：「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？就好比java的object這個最基礎最根本的class。替身夾？隨意。lib內的檔名不用動...不過我是建議aosxxx換成aos_xxx啦，這個不急。」",
+      "lib 裡的檔名照舊不動（bin/ 已經是 aos- 開頭，38abfa712）；只有 Python 模組名 aosxxx（aoslib、aosmt、aosaspect…）他建議哪天改成 aos_xxx。",
+      "不急、沒排；要改時一次改完 import 與各處引用。"
+    ],
+    "see": [
+      "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
+    ],
+    "since": "2026-12-18"
+  },
+  "switch-holes": {
+    "title": "換版只給正規那一行；停樹時不提醒網頁聊天那隻在送話（小洞，待排）",
+    "status": "open",
+    "what": [
+      "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。",
+      "之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。",
+      "12-15 16:23 他用正規那一行換版成功（裝 b05884318）。",
+      "aos-shutdown 不提醒 W 正在送話。",
+      "12-20 早換版窗口又在正規那一行前後疊了卸掛載、掛回（違反 12-15「不需要讓掛載跟著樹起停」），他的殼 cd 在 ~/aos/mnt 裡卸不掉；同時 aos-shutdown 因兩支 wl-copy 退錯（他從 main 的畫面複製文字時 Claude Code 起的剪貼簿常駐行程，帶 main 的 AOS_AGENT_SELF），後面刪 home、重裝都沒跑，他再打 aos-boot 起回舊版。第二次他從殼歷史重打、沒從畫面複製，成功。"
+    ],
+    "next": "要他做的事只給正規的一行，不往上疊東西。兩個洞待排：W 送話中被停的提醒；CLI 留下的剪貼簿小程式（wl-copy）擋住 aos-shutdown（要不要把這類常駐小程式算成可略過，或叫他別從畫面複製）。",
+    "see": [
+      "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
+    ],
+    "since": "2026-12-15"
   }
 }

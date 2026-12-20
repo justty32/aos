@@ -1,178 +1,167 @@
 {
   "_title": "進行中：程式尾巴與工具",
-  "open": {
-    "after-promote-fixes": {
-      "title": "轉正後要修的程式（轉正期間只搬不修，先記著）",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
-        "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。第 1 批已做（19807210a、0525cf9f0），剩後幾批。",
-        "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條 tool/ 註解與 lualib 的舊條號還在。"
-      ],
-      "next": "剩第 4 條（不急）、第 6 條（ext-register，剩後幾批）。",
-      "see": [
-        "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
-      ],
-      "since": "2026-12-17"
-    },
-    "tg-line": {
-      "title": "Telegram 專線：整套在 aos-private/tg，活樹的 proc tg 從那裡跑，他 12-19 晚手機試過 OK",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-19 他出門前說要用 Telegram 跟樹裡通話：平常接管家，跟管家說「幫我接通 opus」就一對一，/over 回管家。線 tg-line-1219 做了 proto9/tool/tg（橋、/connect /over /who /list /help）、工具 shell 與 line_connect、mail_copy 的 skip 清單、管家（fsm，走 llm-proxy 的 anthropic-opus）的提示與做原始碼夾的 butler-src、上樹的 tg-up。",
-        "權杖在 ~/.config/aos/tg.env（窗口放的）。管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。",
-        "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、樹外的 tg serve 起了（pid 318121，跑 repo 的 tg）、測試訊息已送。",
-        "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。",
-        "12-19 晚他選「整套 tg 程式搬過去」：線 tg-private-1219 把橋、tg-up、butler-src、line_connect、測試、說明搬到 ~/repo/aos-private/tg（aos-private bf62120），aos 刪掉 proto9/tool/tg、src/tg、tool/base/line_connect，安裝不再帶 tg。proc 的原始碼夾 ~/repo/aos-private/tg/src/tg 直接從那裡跑，換過去不用等重裝。",
-        "12-19 晚窗口換活樹：停樹外 serve（318121）、kernel exec proc tg（aos-private/tg/src/tg，舊 state 抄過來一次）、管家 line_connect 改連 aos-private（aos-private 59d811b，管家沒重起）；他手機試過說「試過了，OK」；交 aos 刪除包、刪舊夾 user/tg。",
-        "12-20 換版後已換：管家 shell 連安裝（aos-private c307764），mail_copy 指 ~/aos/home/lib/agent/butler/mail_copy。"
-      ],
-      "next": "tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
-      "see": [
-        "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
-        "~/repo/aos-private/tg/setup.md"
-      ],
-      "since": "2026-12-19"
-    },
-    "toolbox": {
-      "title": "工具箱：scratch、codemap、end-check、proto9/test、工位 wf/ws",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-19 晚做好 scratch up/down、codemap、end-check、proto9/test 與 wf/ws 三個工位，AGENTS.md 歷史搬出必讀鏈（線 toolbox-1219）。",
-        "12-20 線 shared-util-1220 做完共用小工具的前兩項：lib/base/aosfile.py（寫整個檔、JSON 讀寫，18 檔 23 處）與 aostime.py（UTC 時間，12 處），碰到的超大檔照規矩拆開。",
-        "12-20 線 shared-limit-1220 做完第 3 項：eca、llm kernel 的上限表收進 lib/base/aoslimit.py，llmklimit 拆出 llmkused；attention_limit.py 不合（做法不同，見 ws/impl now）。",
-        "剩：印用法與解析參數改用 aosargs.py（8 檔）。"
-      ],
-      "next": "開一條線做 aosargs 那項。",
-      "see": [
-        "[harden](../thinking/2026-12/19/token-cost-1219/harden.md)",
-        "[ws/keep](ws/keep/README.md)",
-        "[ws/impl now](ws/impl/now.md)"
-      ],
-      "since": "2026-12-19"
-    },
-    "next-reinstall": {
-      "title": "下次換版要帶進活樹的：共用小工具、ns 連結修正、peek 說實話、attention 數字、llm 兩個邊緣洞、.decl v2、cost 退場、沙盒擋路 1 與 3、eca kernel 寫在 llm 那行、信只剩四個必要鍵（status 拿掉）、source folder 帶 timer 檔；換完設 eca-kernel 上限、各 eca 寫上 --eca-kernel",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-20 換版（c2710b86d）之後交的程式，都只在 repo：fc13e13fa、cebec6245、99b7a4300（aosfile、aostime、aoslimit，拆了 30 多個檔）；0ae1c48b3、e1c1e3ec0（kernns 拆檔、--ns 的 .exec 是連結也能起）；b62ea40d9（llm 那行叫不起來時 peek 印 a2a: off）；e0c12f81f（attention 拒絕行數字照規範）。",
-        "18e9f293a（llm-edge-1220：上游 UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出；hook 只查一次目標、在計數前，第二次卡住不再讓 hook_seal 無限等）；只有測試驗過（proto9/test 的 llm-edge），換完不必另看。",
-        "decl-v2-1220：4805c2b82（規範）、27422bfc2（不再寫 X/.decl）、2fdfdeea2（v1 宣告程式退場；bin/aos-decl-check、bin/aos-inst；aos decl 只剩 --check X --spec Y）、15657214b（工具 aos_decl、aos_call 拿掉，eca-claude、fsm-text、fsm-image 少一支 aos_decl）。",
-        "ada71a8f8（ns-blockers-1220：--ns 清單可列同一個 kernel 底下別隻的 sock；外層 rest: ro 時裡面還能再 --ns）；只有測試驗過（proto9/test 的 ns-sock、ns-nest-ro），換完不必另看。",
-        "cost-rm-1220：db355c0fa（整個宣告成本退場：aos cost 子指令、X/.cost、base/cost 與 cmd/cost 兩頁；aos cost 現在是 unknown subcommand）；換完不必另看，活樹裡若有 .cost 檔只是沒人讀。",
-        "eca-slot-1220：85de59327（eca kernel 改寫在 eca 的 llm 那行：eca-llm、aos-eca-run 收 --eca-kernel <K>，AOS_ECA_KERNEL 整個拿掉；那行沒寫的 eca 不問不算）；活樹現在沒有 eca 用 eca-kernel，換完照舊不算；要哪幾隻寫上 K 見進度 eca-kernel，要他說。",
-        "mail-v2-1220：c4a0c5a1f（信只剩 id、from、to、title 必要，status 整個拿掉、send --status 退 2，其他鍵照帶；寄信各處不再帶 --status）、938fa9654（wf 回報規矩改成標題開頭寫 DONE: 等）；proto9/test 的 mail 21 項過。chores_out.py 跟 repo 走：交件後到換版前，chores 三個鐘的信會被舊安裝拒收（頁照寫）。",
-        "timer-src-1220：a923c606f（source folder 的 S/agent/timer/timers.json：timer 每次起來在 ready 前照檔按名字套；timerproc 收 X S、ls -j 多 \"source\"）；proto9/test 的 fit 裡 agent-timer 15 條過。活樹現在沒有 source folder 帶這個檔，換完照舊。"
-      ],
-      "next": "等換版：換完看四件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常；（4）aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 是 fits、aos req <agent> help agent timer 照舊。活樹裡 v1 留下的 X/.decl/*.json 不再有人寫、清或讀，留著無害；要清是刪檔，要他說。 mail-v2-1220 換版時要重做：（5）chores 的 timer_failed 掛鉤 argv 帶 --status FAILED，換版後退 2：先 hook timer_failed rm aos，再照 wf/workflows/dev-env/03-換機.md 新寫法加回（標題 FAILED: chores timer failed、不帶 --status）；（6）aos-private 的管家與 tg 改動同時套上（patch 在 mail-v2-1220 線 scratchpad 的 aos-private-mail-v2.patch，12 檔；清單見 thinking/2026-12/20/mail-v2-1220/README.md），換版前別套；（7）alt 信箱那封派工信叫它用 --status DONE 回報，換版後那條指令會退 2；mail_copy、mail_notify 掛鉤指向 $AOS_HOME，自動跟上。 timer-src-1220 換版後：（8）各 agent 的 timer 照常響、agent status 沒有新的 timer 警告（沒帶 timers.json 的 agent 不受影響）；chores 要不要改從自己的 source folder 起、帶三個鐘，見 thinking/2026-12/20/timer-src-1220/chores.md，夾名與變數名要他點頭。 （9）他 12-20（size-rule-1220 代記）：換完把活樹 eca-kernel 的上限設成 claude code 同時 10 個、agy 同時 3 個（「claude code允許同時十個，agy允許同時三個」）；（10）活樹每隻 eca 的 llm 那行加上 --eca-kernel <活樹 eca-kernel 的路徑>。",
-      "see": [
-        "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
-        "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)",
-        "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
-        "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)",
-        "[eca-slot-1220](../thinking/2026-12/20/eca-slot-1220/README.md)",
-        "[mail-v2-1220](../thinking/2026-12/20/mail-v2-1220/README.md)",
-        "[timer-src-1220](../thinking/2026-12/20/timer-src-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "chores-live": {
-      "title": "樹自己跑雜事（點子 1）：家機鐘 12-20 13:56 起在跑；頁改寫進 chores 自己的根 logs/timer/（chores-home-1220），等窗口重掛三個鐘",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "五支無模型腳本已做（8931cee6c，wf/tools/ 的 hand-in、tree-check、repo-check、push-main、scratch-sweep、aos-clean），鐘的指令在 wf/workflows/dev-env/03-換機.md「這台該有的鐘」。",
-        "家機活樹 12-20 13:56 起有 chores（repo-aos 底下，human）與三個鐘：morning 每天 08:00、wrapup 每天 22:30、scratch 每 7 天 08:05，加 timer_failed hook 寄窗口 main；三個都還沒跑過。公司那台港口的門牌清單有 chores，鐘不知道。",
-        "chores-quiet-1220（bcd5d7061）：三支腳本加 -o FILE，--mail-to 只在有發現時寄一封短信，乾淨的一天零回合。",
-        "頁的位置：他 12-20「11-14太久了，忽略他。」，選放 chores 自己的根（像它自己的 log，窗口只讀），又說「相關的筆記也刪掉」。現在是 $AOS_KERNEL/kernel/procs/chores/logs/timer/ 的 morning.txt、wrapup.txt、scratch.txt（照 aos-spec/proc log「Logs of subdomains」的 X/logs/<domain>/）；AGENTS.md 開場第 3 步、03-換機、wf/ws/main/README 已改，aos-teams/07 03-commit 那則 11-14 的 wf/temp 原話刪了（chores-home-1220）。",
-        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。"
-      ],
-      "next": [
-        "窗口照 chores-home-1220 README「For the window」在家機活樹把三個鐘 timer rm、帶新 -o 重掛（排程不變）；沒換之前，今晚 22:30 的 wrapup 還會寫進 wf/temp/chores/。換完 rmdir 空的 wf/temp/chores/。",
-        "跑一週照 chores-1217/08「跑一週看什麼」看；新旗標 -o／--out 是照 Unix 慣例取的，等他點頭。"
-      ],
-      "see": [
-        "[chores-1217](../thinking/2026-12/17/chores-1217/README.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
-        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)",
-        "[chores-quiet-1220](../thinking/2026-12/20/chores-quiet-1220/README.md)",
-        "[chores-home-1220](../thinking/2026-12/20/chores-home-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "newcomer-round1": {
-      "title": "新人從零裝起（點子 4）：第一輪 12-20 跑完，卡點等修，修完跑第二輪",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "第一輪（c2710b86d、乾淨的殼）：兩隻全新 sonnet 都走到第 6 站，第 1 站半過，4 丙靠顧的那隻答信任框；agent 五題丙沒過。",
-        "擋住兩個：K1 信任框只寫在 install/docs/03 常見問題；K7 eca-claude 沒讀手冊 kernel-agent.md，不知道 ext add kernel。另有六個小刺，四條標「v2 後可能會變」。",
-        "站表正本已在 wf/workflows/testing/04-新人從零走一遍.md；擋路 3（照抄出廠原始碼夾）仍歸 portable-updatable。",
-        "問他一題：文件範例路徑 ~/aos/home、~/aos/run/root 與活樹同名，換不換（推薦不換）。"
-      ],
-      "next": "照卡點.json 派人修 K1、K3～K6（文件、訊息），K7 交手冊那條線；修完換一隻全新的走同一張站表，第 7 站一起加；第二輪排在 decl v2 之後（ideas-plan C4）。",
-      "see": [
-        "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
-        "[testing/04](workflows/testing/04-新人從零走一遍.md)",
-        "[newcomer-user-1217](../thinking/2026-12/17/newcomer-user-1217/README.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "ns-blockers": {
-      "title": "沙盒三個擋路都修了（1、3 在 ada71a8f8，等換版）；剩 env 沒寫時整份環境帶進去，沙盒 kernel 排在 blueprint 之後",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。三個擋路都修了：2 是 e1c1e3ec0；1（清單可列別隻的 sock，kernfd.py）與 3（rest: ro 底下再套 --ns，nsbwrap.py）是 ada71a8f8，測試 ns-sock、ns-nest-ro；都在 next-reinstall 等換版。",
-        "邊緣：env 沒設時整份環境（含金鑰）都傳進去（04:72-81）；只有整個藏起來的 fs 才算硬邊界（05:20-29）。",
-        "活樹已有一隻在沙盒裡：fsm spec-translator（bwrap＋systemd-run，128M、斷網）。"
-      ],
-      "next": "之後的沙盒 kernel 排在 blueprint 之後（他 12-20 的先後），且等 kernel 一族（已擱置）。",
-      "see": [
-        "[link-sandbox-1217](../thinking/2026-12/17/link-sandbox-1217/README.md)",
-        "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "attention-live": {
-      "title": "attention 掛上活樹的 user 跑一週（點子 6）：他 12-20 說現在做，窗口做",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "程式已裝（proto9/lib/agent/attention/、butler/，65ca9fbef、e4efa81f2）；活樹的 user 是 kernel，有 butler、tg，還沒掛 attention。",
-        "不用等 kernel 一族：沒設 AOS_USER_KERNEL 時 attention 沿路往上找 user（proto9/tool/lib/aostool/userask.py:20-29、spec/agent/attention/as-attention.md:56）。",
-        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 2 題 attention 按推薦＝甲，現在。",
-        "還開著：執事的模型那半沒試、沒有鐘；丙（長留的地方）的清單在 newcomer-user-1217/10，他有空時窗口給他看。"
-      ],
-      "next": "窗口在活樹 user 上掛 attention（照 user-attention-1217/13-步驟與驗法.md:25-26），跑一週後看讀數。",
-      "see": [
-        "[user-attention-1217](../thinking/2026-12/17/user-attention-1217/README.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    },
-    "status-pictures": {
-      "title": "agent 畫架構圖、狀況頁（點子 5）：第 1、2 步做完（tree-draw、pictures.md，63b1739c9）；剩第 3 步生圖",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "規劃在 ideas-plan-1220 fable.md §2：圖是會渲染的文字，不用生圖、不花錢。",
-        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 4 題按推薦＝甲。",
-        "12-20 線 tree-draw-1220 交了：wf/tools/tree-draw（只發讀的請求，印純 ASCII 樹：種類、running/stopped、狀態、鐘、警告；--html FILE 寫一頁自含 SVG；不安裝）與 proto9/install/handbook/pictures.md（英文畫圖規則）。驗過：暫存樹的停著 agent 與壞鐘都列出；haiku、sonnet、opus 照那頁畫的三張框都對齊。",
-        "第 3 步（真的生圖、看圖修圖）等 llm-iface-3 的 openai-image-gen、fsm-image-gen。"
-      ],
-      "next": "pictures.md 等下次換版裝進 doc/handbook/；第 3 步等 openai-image-gen、fsm-image-gen 做好再派。",
-      "see": [
-        "[tree-draw-1220](../thinking/2026-12/20/tree-draw-1220/README.md)",
-        "[ideas-plan fable §2](../thinking/2026-12/20/ideas-plan-1220/fable.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
-      ],
-      "since": "2026-12-20"
-    }
+  "after-promote-fixes": {
+    "title": "轉正後要修的程式（轉正期間只搬不修，先記著）",
+    "status": "open",
+    "what": [
+      "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
+      "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。第 1 批已做（19807210a、0525cf9f0），剩後幾批。",
+      "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條 tool/ 註解與 lualib 的舊條號還在。"
+    ],
+    "next": "剩第 4 條（不急）、第 6 條（ext-register，剩後幾批）。",
+    "see": [
+      "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
+    ],
+    "since": "2026-12-17"
+  },
+  "tg-line": {
+    "title": "Telegram 專線：整套在 aos-private/tg，活樹的 proc tg 從那裡跑，他 12-19 晚手機試過 OK",
+    "status": "open",
+    "what": [
+      "12-19 他出門前說要用 Telegram 跟樹裡通話：平常接管家，跟管家說「幫我接通 opus」就一對一，/over 回管家。線 tg-line-1219 做了 proto9/tool/tg（橋、/connect /over /who /list /help）、工具 shell 與 line_connect、mail_copy 的 skip 清單、管家（fsm，走 llm-proxy 的 anthropic-opus）的提示與做原始碼夾的 butler-src、上樹的 tg-up。",
+      "權杖在 ~/.config/aos/tg.env（窗口放的）。管家的提示沒跟真模型對過；信不驗寄件人而管家有 shell，擋得住的只有提示。",
+      "12-19 傍晚窗口照 setup.md 上樹：aos-private d64ea54 butler、user 節點（帶 kernel）與 butler（cwd ~/aos/user）、user 上 new_mail hook mail_copy（repo 那支）、tg setup 收到他按的 Start、樹外的 tg serve 起了（pid 318121，跑 repo 的 tg）、測試訊息已送。",
+      "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。",
+      "12-19 晚他選「整套 tg 程式搬過去」：線 tg-private-1219 把橋、tg-up、butler-src、line_connect、測試、說明搬到 ~/repo/aos-private/tg（aos-private bf62120），aos 刪掉 proto9/tool/tg、src/tg、tool/base/line_connect，安裝不再帶 tg。proc 的原始碼夾 ~/repo/aos-private/tg/src/tg 直接從那裡跑，換過去不用等重裝。",
+      "12-19 晚窗口換活樹：停樹外 serve（318121）、kernel exec proc tg（aos-private/tg/src/tg，舊 state 抄過來一次）、管家 line_connect 改連 aos-private（aos-private 59d811b，管家沒重起）；他手機試過說「試過了，OK」；交 aos 刪除包、刪舊夾 user/tg。",
+      "12-20 換版後已換：管家 shell 連安裝（aos-private c307764），mail_copy 指 ~/aos/home/lib/agent/butler/mail_copy。"
+    ],
+    "next": "tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
+    "see": [
+      "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
+      "~/repo/aos-private/tg/setup.md"
+    ],
+    "since": "2026-12-19"
+  },
+  "toolbox": {
+    "title": "工具箱：scratch、codemap、end-check、proto9/test、工位 wf/ws",
+    "status": "open",
+    "what": [
+      "12-19 晚做好 scratch up/down、codemap、end-check、proto9/test 與 wf/ws 三個工位，AGENTS.md 歷史搬出必讀鏈（線 toolbox-1219）。",
+      "12-20 線 shared-util-1220 做完共用小工具的前兩項：lib/base/aosfile.py（寫整個檔、JSON 讀寫，18 檔 23 處）與 aostime.py（UTC 時間，12 處），碰到的超大檔照規矩拆開。",
+      "12-20 線 shared-limit-1220 做完第 3 項：eca、llm kernel 的上限表收進 lib/base/aoslimit.py，llmklimit 拆出 llmkused；attention_limit.py 不合（做法不同，見 ws/impl now）。",
+      "剩：印用法與解析參數改用 aosargs.py（8 檔）。"
+    ],
+    "next": "開一條線做 aosargs 那項。",
+    "see": [
+      "[harden](../thinking/2026-12/19/token-cost-1219/harden.md)",
+      "[ws/keep](ws/keep/README.md)",
+      "[ws/impl now](ws/impl/now.md)"
+    ],
+    "since": "2026-12-19"
+  },
+  "next-reinstall": {
+    "title": "下次換版要帶進活樹的：共用小工具、ns 連結修正、peek 說實話、attention 數字、llm 兩個邊緣洞、.decl v2、cost 退場、沙盒擋路 1 與 3、eca kernel 寫在 llm 那行、信只剩四個必要鍵（status 拿掉）、source folder 帶 timer 檔；換完設 eca-kernel 上限、各 eca 寫上 --eca-kernel",
+    "status": "open",
+    "what": [
+      "12-20 換版（c2710b86d）之後交的程式，都只在 repo：fc13e13fa、cebec6245、99b7a4300（aosfile、aostime、aoslimit，拆了 30 多個檔）；0ae1c48b3、e1c1e3ec0（kernns 拆檔、--ns 的 .exec 是連結也能起）；b62ea40d9（llm 那行叫不起來時 peek 印 a2a: off）；e0c12f81f（attention 拒絕行數字照規範）。",
+      "18e9f293a（llm-edge-1220：上游 UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出；hook 只查一次目標、在計數前，第二次卡住不再讓 hook_seal 無限等）；只有測試驗過（proto9/test 的 llm-edge），換完不必另看。",
+      "decl-v2-1220：4805c2b82（規範）、27422bfc2（不再寫 X/.decl）、2fdfdeea2（v1 宣告程式退場；bin/aos-decl-check、bin/aos-inst；aos decl 只剩 --check X --spec Y）、15657214b（工具 aos_decl、aos_call 拿掉，eca-claude、fsm-text、fsm-image 少一支 aos_decl）。",
+      "ada71a8f8（ns-blockers-1220：--ns 清單可列同一個 kernel 底下別隻的 sock；外層 rest: ro 時裡面還能再 --ns）；只有測試驗過（proto9/test 的 ns-sock、ns-nest-ro），換完不必另看。",
+      "cost-rm-1220：db355c0fa（整個宣告成本退場：aos cost 子指令、X/.cost、base/cost 與 cmd/cost 兩頁；aos cost 現在是 unknown subcommand）；換完不必另看，活樹裡若有 .cost 檔只是沒人讀。",
+      "eca-slot-1220：85de59327（eca kernel 改寫在 eca 的 llm 那行：eca-llm、aos-eca-run 收 --eca-kernel <K>，AOS_ECA_KERNEL 整個拿掉；那行沒寫的 eca 不問不算）；活樹現在沒有 eca 用 eca-kernel，換完照舊不算；要哪幾隻寫上 K 見進度 eca-kernel，要他說。",
+      "mail-v2-1220：c4a0c5a1f（信只剩 id、from、to、title 必要，status 整個拿掉、send --status 退 2，其他鍵照帶；寄信各處不再帶 --status）、938fa9654（wf 回報規矩改成標題開頭寫 DONE: 等）；proto9/test 的 mail 21 項過。chores_out.py 跟 repo 走：交件後到換版前，chores 三個鐘的信會被舊安裝拒收（頁照寫）。",
+      "timer-src-1220：a923c606f（source folder 的 S/agent/timer/timers.json：timer 每次起來在 ready 前照檔按名字套；timerproc 收 X S、ls -j 多 \"source\"）；proto9/test 的 fit 裡 agent-timer 15 條過。活樹現在沒有 source folder 帶這個檔，換完照舊。"
+    ],
+    "next": "等換版：換完看四件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常；（4）aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 是 fits、aos req <agent> help agent timer 照舊。活樹裡 v1 留下的 X/.decl/*.json 不再有人寫、清或讀，留著無害；要清是刪檔，要他說。 mail-v2-1220 換版時要重做：（5）chores 的 timer_failed 掛鉤 argv 帶 --status FAILED，換版後退 2：先 hook timer_failed rm aos，再照 wf/workflows/dev-env/03-換機.md 新寫法加回（標題 FAILED: chores timer failed、不帶 --status）；（6）aos-private 的管家與 tg 改動同時套上（patch 在 mail-v2-1220 線 scratchpad 的 aos-private-mail-v2.patch，12 檔；清單見 thinking/2026-12/20/mail-v2-1220/README.md），換版前別套；（7）alt 信箱那封派工信叫它用 --status DONE 回報，換版後那條指令會退 2；mail_copy、mail_notify 掛鉤指向 $AOS_HOME，自動跟上。 timer-src-1220 換版後：（8）各 agent 的 timer 照常響、agent status 沒有新的 timer 警告（沒帶 timers.json 的 agent 不受影響）；chores 要不要改從自己的 source folder 起、帶三個鐘，見 thinking/2026-12/20/timer-src-1220/chores.md，夾名與變數名要他點頭。 （9）他 12-20（size-rule-1220 代記）：換完把活樹 eca-kernel 的上限設成 claude code 同時 10 個、agy 同時 3 個（「claude code允許同時十個，agy允許同時三個」）；（10）活樹每隻 eca 的 llm 那行加上 --eca-kernel <活樹 eca-kernel 的路徑>。",
+    "see": [
+      "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
+      "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)",
+      "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
+      "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)",
+      "[eca-slot-1220](../thinking/2026-12/20/eca-slot-1220/README.md)",
+      "[mail-v2-1220](../thinking/2026-12/20/mail-v2-1220/README.md)",
+      "[timer-src-1220](../thinking/2026-12/20/timer-src-1220/README.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "chores-live": {
+    "title": "樹自己跑雜事（點子 1）：家機鐘 12-20 13:56 起在跑；頁改寫進 chores 自己的根 logs/timer/（chores-home-1220），等窗口重掛三個鐘",
+    "status": "open",
+    "what": [
+      "五支無模型腳本已做（8931cee6c，wf/tools/ 的 hand-in、tree-check、repo-check、push-main、scratch-sweep、aos-clean），鐘的指令在 wf/workflows/dev-env/03-換機.md「這台該有的鐘」。",
+      "家機活樹 12-20 13:56 起有 chores（repo-aos 底下，human）與三個鐘：morning 每天 08:00、wrapup 每天 22:30、scratch 每 7 天 08:05，加 timer_failed hook 寄窗口 main；三個都還沒跑過。公司那台港口的門牌清單有 chores，鐘不知道。",
+      "chores-quiet-1220（bcd5d7061）：三支腳本加 -o FILE，--mail-to 只在有發現時寄一封短信，乾淨的一天零回合。",
+      "頁的位置：他 12-20「11-14太久了，忽略他。」，選放 chores 自己的根（像它自己的 log，窗口只讀），又說「相關的筆記也刪掉」。現在是 $AOS_KERNEL/kernel/procs/chores/logs/timer/ 的 morning.txt、wrapup.txt、scratch.txt（照 aos-spec/proc log「Logs of subdomains」的 X/logs/<domain>/）；AGENTS.md 開場第 3 步、03-換機、wf/ws/main/README 已改，aos-teams/07 03-commit 那則 11-14 的 wf/temp 原話刪了（chores-home-1220）。",
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。"
+    ],
+    "next": [
+      "窗口照 chores-home-1220 README「For the window」在家機活樹把三個鐘 timer rm、帶新 -o 重掛（排程不變）；沒換之前，今晚 22:30 的 wrapup 還會寫進 wf/temp/chores/。換完 rmdir 空的 wf/temp/chores/。",
+      "跑一週照 chores-1217/08「跑一週看什麼」看；新旗標 -o／--out 是照 Unix 慣例取的，等他點頭。"
+    ],
+    "see": [
+      "[chores-1217](../thinking/2026-12/17/chores-1217/README.md)",
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+      "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)",
+      "[chores-quiet-1220](../thinking/2026-12/20/chores-quiet-1220/README.md)",
+      "[chores-home-1220](../thinking/2026-12/20/chores-home-1220/README.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "newcomer-round1": {
+    "title": "新人從零裝起（點子 4）：第一輪 12-20 跑完，卡點等修，修完跑第二輪",
+    "status": "open",
+    "what": [
+      "第一輪（c2710b86d、乾淨的殼）：兩隻全新 sonnet 都走到第 6 站，第 1 站半過，4 丙靠顧的那隻答信任框；agent 五題丙沒過。",
+      "擋住兩個：K1 信任框只寫在 install/docs/03 常見問題；K7 eca-claude 沒讀手冊 kernel-agent.md，不知道 ext add kernel。另有六個小刺，四條標「v2 後可能會變」。",
+      "站表正本已在 wf/workflows/testing/04-新人從零走一遍.md；擋路 3（照抄出廠原始碼夾）仍歸 portable-updatable。",
+      "問他一題：文件範例路徑 ~/aos/home、~/aos/run/root 與活樹同名，換不換（推薦不換）。"
+    ],
+    "next": "照卡點.json 派人修 K1、K3～K6（文件、訊息），K7 交手冊那條線；修完換一隻全新的走同一張站表，第 7 站一起加；第二輪排在 decl v2 之後（ideas-plan C4）。",
+    "see": [
+      "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
+      "[testing/04](workflows/testing/04-新人從零走一遍.md)",
+      "[newcomer-user-1217](../thinking/2026-12/17/newcomer-user-1217/README.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "ns-blockers": {
+    "title": "沙盒三個擋路都修了（1、3 在 ada71a8f8，等換版）；剩 env 沒寫時整份環境帶進去，沙盒 kernel 排在 blueprint 之後",
+    "status": "open",
+    "what": [
+      "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。三個擋路都修了：2 是 e1c1e3ec0；1（清單可列別隻的 sock，kernfd.py）與 3（rest: ro 底下再套 --ns，nsbwrap.py）是 ada71a8f8，測試 ns-sock、ns-nest-ro；都在 next-reinstall 等換版。",
+      "邊緣：env 沒設時整份環境（含金鑰）都傳進去（04:72-81）；只有整個藏起來的 fs 才算硬邊界（05:20-29）。",
+      "活樹已有一隻在沙盒裡：fsm spec-translator（bwrap＋systemd-run，128M、斷網）。"
+    ],
+    "next": "之後的沙盒 kernel 排在 blueprint 之後（他 12-20 的先後），且等 kernel 一族（已擱置）。",
+    "see": [
+      "[link-sandbox-1217](../thinking/2026-12/17/link-sandbox-1217/README.md)",
+      "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)",
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "attention-live": {
+    "title": "attention 掛上活樹的 user 跑一週（點子 6）：他 12-20 說現在做，窗口做",
+    "status": "open",
+    "what": [
+      "程式已裝（proto9/lib/agent/attention/、butler/，65ca9fbef、e4efa81f2）；活樹的 user 是 kernel，有 butler、tg，還沒掛 attention。",
+      "不用等 kernel 一族：沒設 AOS_USER_KERNEL 時 attention 沿路往上找 user（proto9/tool/lib/aostool/userask.py:20-29、spec/agent/attention/as-attention.md:56）。",
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 2 題 attention 按推薦＝甲，現在。",
+      "還開著：執事的模型那半沒試、沒有鐘；丙（長留的地方）的清單在 newcomer-user-1217/10，他有空時窗口給他看。"
+    ],
+    "next": "窗口在活樹 user 上掛 attention（照 user-attention-1217/13-步驟與驗法.md:25-26），跑一週後看讀數。",
+    "see": [
+      "[user-attention-1217](../thinking/2026-12/17/user-attention-1217/README.md)",
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+    ],
+    "since": "2026-12-20"
+  },
+  "status-pictures": {
+    "title": "agent 畫架構圖、狀況頁（點子 5）：第 1、2 步做完（tree-draw、pictures.md，63b1739c9）；剩第 3 步生圖",
+    "status": "open",
+    "what": [
+      "規劃在 ideas-plan-1220 fable.md §2：圖是會渲染的文字，不用生圖、不花錢。",
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 4 題按推薦＝甲。",
+      "12-20 線 tree-draw-1220 交了：wf/tools/tree-draw（只發讀的請求，印純 ASCII 樹：種類、running/stopped、狀態、鐘、警告；--html FILE 寫一頁自含 SVG；不安裝）與 proto9/install/handbook/pictures.md（英文畫圖規則）。驗過：暫存樹的停著 agent 與壞鐘都列出；haiku、sonnet、opus 照那頁畫的三張框都對齊。",
+      "第 3 步（真的生圖、看圖修圖）等 llm-iface-3 的 openai-image-gen、fsm-image-gen。"
+    ],
+    "next": "pictures.md 等下次換版裝進 doc/handbook/；第 3 步等 openai-image-gen、fsm-image-gen 做好再派。",
+    "see": [
+      "[tree-draw-1220](../thinking/2026-12/20/tree-draw-1220/README.md)",
+      "[ideas-plan fable §2](../thinking/2026-12/20/ideas-plan-1220/fable.md)",
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+    ],
+    "since": "2026-12-20"
   }
 }

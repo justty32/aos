@@ -12,17 +12,17 @@
   {"op": "day_upsert", "date": "2026-11-14", "name": "x", "link": "x.md", "summary": "…"}   日索引表，以連結 link 認列，有就換、沒有加表尾；那天還沒有日索引就用範本開一份
   {"op": "month_bump", "date": "2026-11-14", "segment": "…"}   月索引那天的列：摘要（以；切段）沒有完全相同的這段才「份數加一、尾加；segment」；沒有那天的列就照日期插入
   {"op": "month_set", "date": "2026-11-14", "count": 10}   月索引那天的列：份數直接設成 count（非負整數；份數＝那天日索引的列數），摘要不動；已經是這個數就什麼都不改；沒有那天的列＝套不上
-  {"op": "progress_upsert", "key": "short-name", "category": "doing-eca", "entry": {"title": "…", "status": "open", "what": "…", "see": ["[x](x.md)"]}}
-      wf/progress.json 是骨架：categories 每鍵用 {"$ref": "progress/<類>.json"} 指到分類檔（wf/progress/，檔內 _title 是中文類名、open 是條目）。
-      upsert 先照骨架的 $ref 找到存這一鍵的分類檔，把那一鍵整條換掉；鍵跨所有分類檔唯一。
-      新鍵一定要給 category（骨架 categories 的鍵，例如 doing-eca、user-decide、chores、paused、later、frozen）；少了或不認得就 FAILED，錯誤訊息列出全部類名。
-      舊鍵可省 category；給了且跟原來不同＝搬家（原檔刪、新檔加）。新增一個類：把新的分類檔（wf/progress/<類>.json，{_title, open}）與只多一筆 {"$ref": "progress/<類>.json"} 的骨架用 --files 整檔交（窄口，見 commit_queue_gate）；op 做不到。
-      key 小寫英數與 -；title、status、what 必填，status 是 open｜等使用者｜暫停｜凍結；flow、next、see、since 可省（since 省了就沿用舊的，新條用今天）
-      what、next 也可以寫成 {"$ref": "x.md"}：大段內文放 md，路徑照 $ref 慣例從「分類檔所在夾」（wf/progress/）算；只查形狀，不查檔在不在
-      what、next 也可以寫成字串陣列（大段用陣列，一句一個元素）：非空陣列，每個元素是非空、不含換行的字串
-  {"op": "progress_delete", "key": "short-name"}                 照骨架找到那一鍵所在的分類檔、刪掉（沒有這鍵只警告）
-  {"op": "progress_desc_set", "text": "…"}                       骨架 wf/progress.json 頂層的 _description 整段換成 text（非空字串，或同 what／next 的字串陣列；一樣就什麼都不改）
-  progress 的分類檔（wf/progress/*.json）與骨架一樣不收整檔，只收 op，唯一例外是上面新增分類的窄口（既有分類檔、骨架的其他改動一律拒；wf/progress/*.md 之類照常用 --files）。
+  progress：wf/progress.json 是骨架（categories 進行中、freeze 凍結，各鍵 {"$ref": "progress/<類>.json"}）；分類檔是物件，小寫英數與 - 的鍵是條目（值任意 JSON），_ 開頭是備註。
+  {"op": "progress_set", "key": "k", "value": V, "category": "doing-eca", "field": "next"}   無 field＝整條換成 V；有 field＝條目（物件，沒有就 {}）的那個欄位設成 V；value 可為 null
+  {"op": "progress_append", "key": "k", "value": V, "field"?: F}   往條目（或欄位）的陣列加 V；沒有→[V]；原本不是陣列→[原值, V]（重送會加兩次）
+  {"op": "progress_delete", "key": "k", "field"?: F}              刪整條或一個欄位（沒有只警告）
+  {"op": "progress_desc_set", "text": "…"}                        骨架頂層 _description 整段換掉（字串或字串陣列）
+  progress_upsert（舊，entry＝整條）＝progress_set 整條 value=entry，並警告；不再驗欄位。
+  新鍵一定要 category（兩組的類名都可，缺或不認得就 FAILED 並列出）；舊鍵給了不同 category＝搬家（只收整條 set）。鍵跨所有分類檔唯一。
+  新增分類：新的分類檔（物件，鍵為 _備註 或 slug）與只多一筆 {"$ref"} 的骨架（categories 或 freeze）用 --files 整檔交（窄口，見 commit_queue_gate）；其餘一律只收 op。
+  舊格式（骨架沒有 freeze、分類檔是 open 包一層）：第一個 submit 先自動遷移（commit_queue_pjson），再套 op。
+日索引、月索引的列也可由 README 自動來：--files 有 thinking/YYYY-MM/DD/<名>/README.md 或 <名>.md 時，用它第一行（去掉「這夾是…紀錄：」）合成 day_upsert、month_bump，月份數＝日索引列數；
+  第一行空或 # 開頭只警告；明講的 day_upsert／month_* 排在後面，所以贏。
 路徑：--files／--rm 的相對路徑從 repo 根算（不管 cwd）；--msg-file、--ops-file 從 cwd 算。
 單檔大小：--files 點名的每個檔在工作樹的大小（bytes；符號連結看連結本身）超過門檻，整個申請不收（FAILED RequestBad，exit 3），什麼都不 commit。
   太大＝本該放 temp/ 的東西被交進來（使用者 11-22 決定 C）。門檻預設 1 MB（MAX_FILE_BYTES）；wf/tools/commit_queue.json 的 max_file_bytes 改門檻、
@@ -30,7 +30,8 @@
 結果：stderr 給人看，stdout 最後一行 JSON {"status": DONE|BLOCKED|FAILED, "code", "commit", "files", "warnings", "hint"}。
 exit：0 DONE、1 內部錯誤、2 BLOCKED、3 申請不合格、5 忙碌（等鎖逾時）、6 repo 狀態異常（4 原是生成器失敗，已退場）。
 設計與測試：thinking/2026-11/14/commit-queue-1114.md。純標準庫；不改訊息、不開分支、不 push、不刪共用工作樹裡的檔。
-程式分檔：本檔＝指令列；commit_queue_core（Queue）、commit_queue_submit（交件）、commit_queue_ops（共用索引檔操作）、commit_queue_progress（progress 的 op 照 $ref 派到分類檔）、commit_queue_base（常數、git、鎖）。
+程式分檔：本檔＝指令列；commit_queue_core（Queue）、commit_queue_submit（交件）、commit_queue_ops（共用索引檔操作）、commit_queue_progress（progress 的 op 照 $ref 派到分類檔）、
+  commit_queue_pjson（progress JSON 操作與遷移）、commit_queue_dayrow（README 合成日列）、commit_queue_gate（新分類窄口）、commit_queue_base（常數、git、鎖）。
 """
 import argparse
 import json

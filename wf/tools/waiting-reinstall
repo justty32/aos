@@ -1,43 +1,40 @@
 #!/usr/bin/env python3
-# waiting-reinstall: read-only lister of the progress entries marked "waiting for the next reinstall" (their `next` starts with "等換版：").
-# usage: wf/tools/waiting-reinstall      (run it right after a reinstall; update each listed entry by hand through commit-request)
-# exit: 0 always when it could read the files (an empty list is fine), 1 if wf/progress.json cannot be read.
-import json, os, sys
+# waiting-reinstall: read-only lister of the progress entries waiting for the next reinstall (the `next-reinstall` entry, and every entry whose JSON text contains 等換版).
+# usage: wf/tools/waiting-reinstall [--repo R]      (run it right after a reinstall; then update each listed entry with commit-request progress_set / progress_delete)
+# exit: 0 when it could read the files (an empty list is fine), 1 if wf/progress.json or a category file cannot be read.
+import argparse, json, os, sys
 
-MARK = "等換版："                                  # the marker: the first words of an entry's `next`
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import progress_lib as L  # noqa: E402
 
-
-def text(v):
-    """A string, or a list of strings, as one string; a $ref (not followed) as its path."""
-    if isinstance(v, list):
-        return " ".join(str(x) for x in v)
-    if isinstance(v, dict):
-        return "(ref " + str(v.get("$ref", "?")) + ")"
-    return str(v or "")
+MARK = "等換版"                                    # the marker: any entry whose JSON text contains it is waiting
+SPECIAL = "next-reinstall"                         # the entry that lists what the next reinstall must carry
 
 
 def main():
+    ap = argparse.ArgumentParser(prog="waiting-reinstall", description="List progress entries waiting for the next reinstall.")
+    ap.add_argument("--repo", default=L.default_repo(HERE), help="the repo (default: the one this script is in)")
+    repo = os.path.abspath(os.path.expanduser(ap.parse_args().repo))
     try:
-        hub = json.load(open(os.path.join(ROOT, "wf/progress.json"), encoding="utf-8"))
-        cats = hub["categories"]
-    except (OSError, ValueError, KeyError) as e:
-        print(f"error: waiting-reinstall: cannot read wf/progress.json: {e}", file=sys.stderr)
+        data = L.load(repo)
+    except L.ProgressError as e:
+        print("error: waiting-reinstall: %s" % e, file=sys.stderr)
         return 1
     found = 0
-    for cat, ref in cats.items():
-        path = os.path.join(ROOT, "wf", ref["$ref"]) if isinstance(ref, dict) else None
-        try:
-            entries = json.load(open(path, encoding="utf-8")).get("open", {})
-        except (OSError, ValueError, TypeError) as e:
-            print(f"warning: waiting-reinstall: skipped category {cat}: {e}", file=sys.stderr)
-            continue
-        for key, e in entries.items():
-            nxt = text(e.get("next"))
-            if nxt.startswith(MARK):
-                found += 1
-                print(f"{key}  [{cat}]  {e.get('title', '')}\n    next: {nxt}")
-    print(f"{found} entr{'y' if found == 1 else 'ies'} waiting for a reinstall" + (" (marker: next starts with 等換版：)" if not found else ""))
+    for _g, cat, key, v in L.entries(data):
+        if key == SPECIAL:
+            print("%s (%s):" % (key, cat))
+            if isinstance(v, dict):
+                for f, x in v.items():
+                    print("  %s: %s" % (f, L.summary(x, repo)))
+            else:
+                print("  " + L.summary(v, repo))
+        elif MARK in json.dumps(v, ensure_ascii=False):
+            found += 1
+            print("%s (%s): %s" % (key, cat, L.summary(v, repo)))
+    print("%d other entr%s waiting for a reinstall (text contains %s)" % (found, "y" if found == 1 else "ies", MARK))
     return 0
 
 

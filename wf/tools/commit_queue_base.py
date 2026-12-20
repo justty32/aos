@@ -13,8 +13,6 @@ import time
 PROG = "commit-request"
 REF = "refs/heads/main"
 PROGRESS = "wf/progress.json"
-PROGRESS_FIELDS = ("title", "status", "flow", "what", "next", "see", "since")   # 條目欄位與寫回的順序
-PROGRESS_STATUS = ("open", "等使用者", "暫停", "凍結")
 PROGRESS_KEY_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 SHARED_RE = re.compile(r"thinking/\d{4}-\d\d/(\d\d/)?README\.md|wf/progress/[a-z0-9-]+\.json")
 STALE_MIN = 120          # claim 超過這麼多分鐘，擋下時標 stale
