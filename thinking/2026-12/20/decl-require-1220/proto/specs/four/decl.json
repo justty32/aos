@@ -1,5 +1,6 @@
 {
-  "_note": "The decl.json place, and the home of the common value that decl/a.json points at.",
-  "common": [["true"]],
-  "requires": [["true"]]
+  "_note": "The decl.json place (shell way), and the home of the common string that decl/a.json points at.",
+  "use_way": "shell",
+  "common": ["true"],
+  "requires": ["true"]
 }

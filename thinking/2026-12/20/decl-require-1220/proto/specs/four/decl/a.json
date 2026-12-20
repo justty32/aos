@@ -1,4 +1,5 @@
 {
-  "_note": "Shows a $ref that is relative to this file, reaching up into ../decl.json.",
+  "_note": "Shell way; a $ref relative to this file, reaching up into ../decl.json (the value must be a string).",
+  "use_way": "shell",
   "requires": [{"$ref": "../decl.json#/common/0"}]
 }

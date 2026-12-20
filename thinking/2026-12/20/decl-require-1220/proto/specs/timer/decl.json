@@ -1,48 +1,30 @@
 {
-  "_note": "Read-only timer checks; 0 runs the req spec, 1 covers shape rules 20 (usage line) and 61 (-- required), 2 covers rules 27 and 28, 3 covers rule 61, 4 covers rule 35 in part.",
+  "_note": "Read-only timer checks in shell way. 0: sub-check against the req spec (X takes requests). 1: rules 20 and 61, help add prints the exact usage line with the -- before the target. 2: rules 27 and 28, help add shows default 60 on the -t S line and (the default) on the once|skip line. 3: rule 61, add without -- exits exactly 2 and adds nothing (help add first: a kernel also exits 2 for a word it lacks). 4: rule 35 in part, ls exits 0 and every line of ls -j is a JSON object.",
+  "use_way": "shell",
   "requires": [
-    {
-      "_note": "Sub-check: X must also fit the req spec (takes requests).",
-      "argv": [
-        {"$env": "AOS_DECL_CHECKER"}, {"$env": "AOS_OBJ"},
-        "--spec", {"$env": "AOS_SPEC", "$path": "../req"}
-      ],
-      "timeout_ms": 8000
-    },
-    {
-      "_note": "Rules 20 and 61: help add prints the exact usage line, which shows the -- before the target.",
-      "argv": ["sh", "-c", [
-        "aos req \"$AOS_OBJ\" agent timer help add",
-        " | grep -qF -- 'add [--name N] [-t S] [--missed once|skip]",
-        " (--every D | --after D | --at T [--every D]) -- <target> [argv...]'"
-      ]]
-    },
-    {
-      "_note": "Rules 27 and 28: help add shows default 60 on the -t S line, and once|skip with (the default) on the --missed line.",
-      "argv": ["sh", "-c", [
-        "o=$(aos req \"$AOS_OBJ\" agent timer help add) || exit 1; ",
-        "printf '%s\\n' \"$o\" | grep -F -- '-t S' | grep -qF '(60)' || exit 1; ",
-        "printf '%s\\n' \"$o\" | grep -F 'once|skip' | grep -qF '(the default)'"
-      ]]
-    },
-    {
-      "_note": "Rule 61: add without -- exits exactly 2 and adds nothing (help add first: a kernel also exits 2, for a word it lacks).",
-      "argv": ["sh", "-c", [
-        "aos req \"$AOS_OBJ\" agent timer help add >/dev/null 2>&1 || exit 1; ",
-        "aos req \"$AOS_OBJ\" agent timer add --after 1h /bin/true >/dev/null 2>&1; ",
-        "[ $? -eq 2 ]"
-      ]]
-    },
-    {
-      "_note": "Rule 35 in part: ls exits 0 and every line of ls -j is a JSON object.",
-      "argv": ["sh", "-c", [
-        "aos req \"$AOS_OBJ\" agent timer ls >/dev/null || exit 1; ",
-        "aos req \"$AOS_OBJ\" agent timer ls -j | python3 -c '",
-        "import sys, json\n",
-        "for l in sys.stdin:\n",
-        "    if l.strip() and not isinstance(json.loads(l), dict): sys.exit(1)\n",
-        "'"
-      ]]
-    }
+    "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ\" --spec \"$AOS_SPEC/../req\"",
+    [
+      "aos req \"$AOS_OBJ\" agent timer help add",
+      " | grep -qF -- 'add [--name N] [-t S] [--missed once|skip]",
+      " (--every D | --after D | --at T [--every D]) -- <target> [argv...]'"
+    ],
+    [
+      "o=$(aos req \"$AOS_OBJ\" agent timer help add) || exit 1; ",
+      "printf '%s\\n' \"$o\" | grep -F -- '-t S' | grep -qF '(60)' || exit 1; ",
+      "printf '%s\\n' \"$o\" | grep -F 'once|skip' | grep -qF '(the default)'"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" agent timer help add >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent timer add --after 1h /bin/true >/dev/null 2>&1; ",
+      "[ $? -eq 2 ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" agent timer ls >/dev/null || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent timer ls -j | python3 -c '",
+      "import sys, json\n",
+      "for l in sys.stdin:\n",
+      "    if l.strip() and not isinstance(json.loads(l), dict): sys.exit(1)\n",
+      "'"
+    ]
   ]
 }

@@ -1,7 +1,8 @@
 {
   "_note": "X takes requests: it answers help and says it is running.",
+  "use_way": "shell",
   "requires": [
-    ["aos", "req", {"$env": "AOS_OBJ"}, "help"],
-    ["aos", "req", {"$env": "AOS_OBJ"}, "state"]
+    "aos req \"$AOS_OBJ\" help",
+    "aos req \"$AOS_OBJ\" state"
   ]
 }

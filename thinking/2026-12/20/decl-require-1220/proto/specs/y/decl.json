@@ -1,13 +1,8 @@
 {
   "_note": "Requires the z spec via a sub-check, so the pair forms a cycle that counts as passed.",
+  "use_way": "shell",
   "requires": [
-    {
-      "argv": [
-        {"$env": "AOS_DECL_CHECKER"}, {"$env": "AOS_OBJ"},
-        "--spec", {"$env": "AOS_SPEC", "$path": "../z"}
-      ],
-      "timeout_ms": 8000
-    },
-    ["test", "-e", {"$env": "AOS_OBJ"}]
+    "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ\" --spec \"$AOS_SPEC/../z\"",
+    "test -e \"$AOS_OBJ\""
   ]
 }

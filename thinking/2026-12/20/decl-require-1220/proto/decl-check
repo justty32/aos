@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # decl-check: decides whether object X fits spec folder Y by running every require of Y's decl files through a use program.
-import json, os, signal, subprocess, sys, time
+import json, os, sys, time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
-import declref
+import declref, declrun
 
 USAGE = "usage: decl-check X --spec Y [--test] [-v]"
 
@@ -59,42 +59,11 @@ def load_decl(path):
         use = declref.text(rres(d["use"], path)) if "use" in d else None
         if use == "":
             return None, "use is empty"
+        if "use_way" in d and d["use_way"] != "shell":
+            return None, 'use_way must be "shell" or absent'
     except ValueError as e:
         return None, str(e)
-    return {"envs": envs, "use": use, "requires": d["requires"]}, None
-
-
-def killg(p, sig):
-    try:
-        os.killpg(p.pid, sig)
-    except OSError:
-        pass
-
-
-def run(use, line, env, limit):
-    """Returns (code, timed_out, ms, reason); code None = could not start."""
-    # verdict = exit code only (+ timeout / could-not-start); reason is for humans, never decides ok/fail
-    t0 = time.time()
-    try:
-        p = subprocess.Popen([use], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             env=env, start_new_session=True)
-    except OSError:
-        return None, False, 0, ""
-    timed = False
-    try:
-        so, err = p.communicate(line.encode("utf-8", "replace"), timeout=limit / 1000 if limit else None)
-    except subprocess.TimeoutExpired:
-        timed = True
-        killg(p, signal.SIGTERM)
-        try:
-            so, err = p.communicate(timeout=0.5)
-        except subprocess.TimeoutExpired:
-            killg(p, signal.SIGKILL)
-            so, err = p.communicate()
-    lines = [l.strip() for l in (err.strip() or so).decode("utf-8", "replace").splitlines() if l.strip()]  # no stderr: a sub-check summary
-    reason = lines[-1].replace("\t", " ")[:200] if lines else ""
-    code = p.returncode
-    return (128 - code if code < 0 else code), timed, int((time.time() - t0) * 1000), reason
+    return {"envs": envs, "use": use, "shell": "use_way" in d, "requires": d["requires"]}, None
 
 
 def parse(args):
@@ -144,13 +113,13 @@ def main():
             out("fail", rel, "bad file: " + why)
             bad += 1
             continue
-        use = decl["use"] or os.path.join(HERE, "aos-inst")
-        if not os.path.isabs(use):
-            use = os.path.join(os.path.dirname(path), use)
+        shell = decl["shell"]
+        use = decl["use"] or ("/bin/sh" if shell else os.path.join(HERE, "aos-inst"))
         env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y)
         env.update(decl["envs"])
         env["AOS_DECL_CHECKER"] = os.path.abspath(__file__)
         env["AOS_DECL_BUSY"] = "\n".join(beens + [pair])
+        exe = declrun.find(use, os.path.dirname(path), env.get("PATH"))
         for i, req in enumerate(decl["requires"]):
             where = "%s#/requires/%d" % (rel, i)
             try:
@@ -159,15 +128,24 @@ def main():
                 out("fail", where, "not run", "0ms", str(e)[:200])
                 failed += 1
                 continue
+            if shell:
+                try:
+                    req = declref.text(req)
+                except ValueError:
+                    out("fail", where, "not run", "0ms", "shell way: a require must be a string or an array of strings")
+                    failed += 1
+                    continue
             line = json.dumps(req, ensure_ascii=False, separators=(",", ":"))
             if verbose:
                 out("sent", where, line)
             tm = req.get("timeout_ms") if isinstance(req, dict) else None
             limit = (tm + 1000 if tm else 0) if type(tm) is int and tm >= 0 else 2000
-            if os.access(use, os.X_OK) and os.path.isfile(use):
-                code, timed, ms, reason = run(use, line + "\n", env, limit)
-            else:
+            if exe is None:
                 code = None
+            elif shell:
+                code, timed, ms, reason = declrun.run([exe, "-c", req], None, env, limit)
+            else:
+                code, timed, ms, reason = declrun.run([exe], (line + "\n").encode("utf-8", "replace"), env, limit)
             if code is None:
                 out("fail", where, "no use: " + use)
                 failed += 1
