@@ -34,12 +34,21 @@ class HookMixin:
         try:
             with open(self.hpath, encoding='utf-8') as fh:
                 d = json.load(fh)
-            self.hooks = {ev: dict(hs) for ev, hs in d.items() if ev in self.hevents and isinstance(hs, dict)}
+            hooks = {ev: dict(hs) for ev, hs in d.items() if ev in self.hevents and isinstance(hs, dict)}
         except (OSError, ValueError, AttributeError):
             self.hooks = {}
+            return
+        self.hooks = self.hooks_paths(hooks, L.home_unfold)      # L.HomeUnset is not caught: no start, the file is left as it is
+
+    @staticmethod
+    def hooks_paths(hooks, f):
+        """A copy of hooks with each hook's target run through f (L.home_fold to write, L.home_unfold to read: "Kept paths"
+        in aos-spec/proc/portable); what is of another shape stays as it is."""
+        return {ev: {n: dict(h, target=f(h['target'])) if isinstance(h, dict) and isinstance(h.get('target'), str) else h
+                     for n, h in hs.items()} for ev, hs in hooks.items()}
 
     def hooks_save(self):
-        P.write_file(self.hpath, json.dumps(self.hooks, ensure_ascii=False))
+        P.write_file(self.hpath, json.dumps(self.hooks_paths(self.hooks, L.home_fold), ensure_ascii=False))
 
     # ----- for the domain to override (called outside the lock; what they raise is logged by its type only) -----
     def hook_added(self, event, name, record):

@@ -8,10 +8,11 @@ import shutil
 import uuid
 
 import aosfile
+import aosmt
 import aospath
 
 AOS_MCP = aospath.prog('aos-mcp')
-ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a symlink to this ("open -a" in aos-spec/agent/eca/main-screen)
+ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a stub of this ("open -a" in aos-spec/agent/eca/main-screen)
 # the words eca-attach does on the caller's side, its help rows ("help" in aos-spec/base/call)
 ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
 NO_SCREEN = ('agy',)      # CLIs with no screen: the interactive mode cannot take the agent's tools (eca open refuses them, agenteca.eca_open)
@@ -24,11 +25,7 @@ SCREEN_MARK = 'the eca screen'
 def eca_dir(root):
     d = os.path.join(root, 'eca')
     os.makedirs(d, exist_ok=True)
-    e = os.path.join(d, '.exec')
-    if not (os.path.islink(e) and os.readlink(e) == ECA_ATTACH):
-        if os.path.lexists(e):
-            os.unlink(e)
-        os.symlink(ECA_ATTACH, e)
+    aosmt.place_stub(d, ECA_ATTACH)
     return d
 
 

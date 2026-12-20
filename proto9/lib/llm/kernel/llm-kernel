@@ -65,7 +65,11 @@ def main(argv):
     os.environ.pop(P.PROC_ENV, None)      # not for the models and hooks it runs
     os.environ.pop('AOS_KERNEL', None)
     k = LLMKernel(root, S)
-    k.part.open()            # a list that cannot be used: one log line, no models (it starts all the same)
+    try:
+        k.part.open()            # a list that cannot be used: one log line, no models (it starts all the same)
+    except L.HomeUnset as e:     # hooks.json holds $AOS_HOME/... and AOS_HOME is not set: no start, the file is left as it is
+        sys.stdout.write(L.err_text(f'llm-kernel {root} not started: {root}/llm/hooks.json: {e}'))
+        return 1
     return k.run()
 
 

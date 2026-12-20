@@ -42,7 +42,7 @@
       "12-20 decl-all 他裁散文與檢查並存，所以兩份規範照 v2 寫 decl 在散文旁。",
       "帶著新人擋路 3（.exec 指 $AOS_HOME 的連結：lib、install、mount 都要改）；先 portable 再 updatable（三方比對先規範後程式）。還開著：一個介面或多個、zlib 式版本握手、「原本那份」放哪。"
     ],
-    "next": "等 decl-v2-1220 落地，派 portable 的規範線；之後 updatable。",
+    "next": "portable 做完（portable-1220：proc/portable 規範、decl、程式、portable-move 測試）。下一步：派 updatable 的規範線（三方比對的底照 $AOS_HOME/… 寫，見 thinking/2026-12/20/portable-1220/README.md「updatable 要從 portable 拿的」）；還開著一題要他定：「自己找得回」要不要做到不靠 kernel 名單（本體夾自己記怎麼起，像 systemd unit）。",
     "see": [
       "[portable-updatable-1218](../thinking/2026-12/18/portable-updatable-1218.md)",
       "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",

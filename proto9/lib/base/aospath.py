@@ -1,4 +1,5 @@
 # aospath.py: the one place that knows where aos's programs and modules are (DIRS, PROGS, prog()); puts the module folders on sys.path; imports nothing of ours.
+# Also home_fold / home_unfold: a path kept in a file as $AOS_HOME/<rest> and back ("Kept paths" in aos-spec/proc/portable).
 # It is LIB/base/aospath.py: LIB is proto9/lib in the repo, $AOS_HOME/lib installed, laid out the same in both, its
 # folders named as the spec's domains. An entry finds it by going up from its own real path to the folder holding
 # base/aospath.py, puts that base/ on sys.path and imports it. Moving a file is changing its row here.
@@ -55,3 +56,37 @@ sys.path[:] = _ds + [_p for _p in sys.path if _p not in _ds]
 
 AOS_DIR = where('base/cmd')
 AOS_BIN = prog('aos')
+
+
+HOME = '$AOS_HOME/'
+
+
+class HomeUnset(Exception):
+    """A kept $AOS_HOME/<rest> was read where AOS_HOME is not an absolute path. Not a ValueError or OSError on purpose:
+    the readers that take those for "nothing kept" must not take this for it (they would write the file over)."""
+
+
+def _home():
+    h = os.environ.get('AOS_HOME') or ''
+    return os.path.normpath(h) if h.startswith('/') else ''
+
+
+def home_fold(path):
+    """For writing a kept path into a file: one that is literally (normalised, no realpath) under AOS_HOME becomes
+    $AOS_HOME/<rest>; anything else (not a string, not under it, AOS_HOME unset) comes back as it was."""
+    h = _home()
+    if h and isinstance(path, str) and os.path.normpath(path) == path and path.startswith(h.rstrip('/') + '/'):
+        return HOME + path[len(h.rstrip('/')) + 1:]
+    return path
+
+
+def home_unfold(s):
+    """For reading a kept path from a file: $AOS_HOME/<rest> becomes AOS_HOME's value joined with <rest>; HomeUnset when
+    AOS_HOME is not an absolute path. Anything else comes back as it was."""
+    if not (isinstance(s, str) and s.startswith(HOME)):
+        return s
+    h = _home()
+    if not h:
+        raise HomeUnset(f'"{s}" is kept relative to $AOS_HOME, and AOS_HOME is not set to an absolute path in this env '
+                        f'(export AOS_HOME=<the aos install> and start again); nothing was changed')
+    return os.path.normpath(os.path.join(h, s[len(HOME):]))

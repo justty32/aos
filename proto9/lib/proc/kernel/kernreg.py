@@ -5,7 +5,10 @@
 # cannot read stops the kernel before it starts: Unreadable, the file left as it is.
 import json, os
 
+from aospath import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
+
 KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
+PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back
 NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
 CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off ("Switch for saving the registry list" in aos-spec/proc/kernel/registry)
@@ -97,6 +100,14 @@ def read(kdir):
         why = entry_why(i, e)
         if why:
             raise Unreadable(f'its registry {p}: {why}')
+    for i, e in d.items():
+        try:
+            for x in (x for x in PATHS if x in e):
+                e[x] = home_unfold(e.get(x))
+            for x in (x for x in NS_KEYS if isinstance(e.get(x), list)):      # list files are kept paths too
+                e[x] = [home_unfold(f) for f in e[x]]
+        except HomeUnset as u:
+            raise Unreadable(f'its registry {p}: proc {json.dumps(i)}: {u}')
     return d
 
 
@@ -127,9 +138,9 @@ def save(k):
     if not k.registry_on:      # the switch is off: nothing written
         return
     with k.lock:
-        d = {i: dict({x: e.get(x) for x in KEPT},
+        d = {i: dict({x: home_fold(e.get(x)) if x in PATHS else e.get(x) for x in KEPT},
                      pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
-                     **{x: e[x] for x in NS_KEYS if e.get(x)}, **({'env': e['env']} if e.get('env') else {}))
+                     **{x: [home_fold(f) for f in e[x]] if isinstance(e[x], list) else e[x] for x in NS_KEYS if e.get(x)}, **({'env': e['env']} if e.get('env') else {}))
              for i, e in k.procs.items()}
         write_private(k.reg, json.dumps(d, indent=1))
 

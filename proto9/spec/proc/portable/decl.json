@@ -1,0 +1,36 @@
+{
+  "_note": "Read-only checks of portable (main.md), shell way. 0: probe, X is a running proc (a plain folder and a stopped agent fail here, so every check below is guarded by it). 1 (Links into the install): no link in X's own part (the instance without kernel/procs) points by an absolute path to $AOS_HOME, literally or by its realpath. 2 (Links into the install): no relative link in X's own part resolves, textually (dirname + target, normal form), outside X's own part. 3 (Kept paths): the checker kept-paths reads the kept files that exist and exits 1 naming the first kept value that is an absolute path under $AOS_HOME; PORTABLE_KEPT is the list (file, then walks into it: a name is a key, a number an item, * every value or item). A file that is absent passes. Not checked here: reading $AOS_HOME/ back, a stub that runs, the move itself (test portable-move).",
+  "use_way": "shell",
+  "envs": {
+    "PORTABLE_KEPT": [
+      "kernel/registry.json */target */cwd */nsopt/* */ns/*\n",
+      "agent/save.json llm/0 tools/* tools/*/0 hooks/*/*/target cwd_set\n",
+      "agent/timer/list.json timers/*/target timers/*/source/run/0\n",
+      "llm/hooks.json */*/target\n",
+      "webchat/hooks.json */*/target\n"
+    ]
+  },
+  "requires": [
+    "aos req \"$AOS_OBJ\" state",
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "h=$(realpath -m \"$AOS_HOME\"); ",
+      "find -H \"$AOS_OBJ\" -path \"$AOS_OBJ/kernel/procs\" -prune -o -type l -print | while IFS= read -r l; do ",
+      "t=$(readlink \"$l\"); case \"$t\" in /*) ",
+      "r=$(realpath -m \"$t\"); case \"$t\" in \"$AOS_HOME\"/*|\"$h\"/*) exit 1;; esac; ",
+      "case \"$r\" in \"$h\"/*|\"$h\") exit 1;; esac;; esac; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "o=$(realpath -m -s \"$AOS_OBJ\"); ",
+      "find -H \"$AOS_OBJ\" -path \"$AOS_OBJ/kernel/procs\" -prune -o -type l -print | while IFS= read -r l; do ",
+      "t=$(readlink \"$l\"); case \"$t\" in /*) continue;; esac; ",
+      "r=$(realpath -m -s \"$(dirname \"$l\")/$t\"); ",
+      "case \"$r\" in \"$o\"|\"$o\"/*) ;; *) exit 1;; esac; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "\"$AOS_SPEC/kept-paths\" \"$AOS_OBJ\""
+    ]
+  ]
+}

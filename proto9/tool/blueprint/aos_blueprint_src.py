@@ -2,8 +2,9 @@
 
 The copy is written in a temporary folder beside the destination and renamed into place only when complete, so a
 failure leaves no half folder. Links are kept as links: a relative link pointing outside the base becomes absolute
-(a shipped source folder links into the install with '../../lib/...', which breaks once copied elsewhere); one
-pointing inside the base stays as it is. A relative program in agent/llm becomes '$AOS_HOME/...' when it lies in the
+(an older source folder links into the install with '../../lib/...', which breaks once copied elsewhere); one
+pointing inside the base stays as it is. A shipped source folder holds stubs and a meta mapping, no links into the
+install: they are copied as the files they are. A tool or hook the blueprint adds from the install is such a stub too. A relative program in agent/llm becomes '$AOS_HOME/...' when it lies in the
 install, else absolute. A folder already there is never changed: make() only says whether it is the same.
 Failures raise OSError (the temporary folder is removed) or SrcError.
 """
@@ -11,6 +12,7 @@ import json
 import os
 import shutil
 import stat
+import sys
 import tempfile
 
 from aos_blueprint import ROOT_LEVEL, expand, unexpand
@@ -105,9 +107,30 @@ def _write(s, home, new):
             link = os.path.join(agent, sub, n)
             _remove(link)
             os.makedirs(os.path.dirname(link), exist_ok=True)
-            os.symlink(expand(p, home), link)
+            _put_tool(link, expand(p, home), home)
     for level in list(s.ext_add) + [lv for lv in s.ext_rm if lv not in s.ext_add]:
         _edit_ext(new, level, s.ext_add.get(level, ()), s.ext_rm.get(level, ()))
+
+
+def _put_tool(link, target, home):
+    """A tool or hook of the blueprint at link: one inside the install is a stub that runs $AOS_HOME/<rest> when it is called
+    (what the shipped source folders hold, aosmt.file_stub_text; "Links into the install" in aos-spec/proc/portable), any other
+    one a link to it as before."""
+    h = os.path.normpath(home)
+    t = os.path.normpath(target)
+    if not t.startswith(h + os.sep):
+        os.symlink(target, link)
+        return
+    sys.path.insert(0, os.path.join(h, 'lib', 'base'))
+    try:
+        import aosmt
+    except ImportError as e:
+        raise SrcError(f'{h}/lib/base/aosmt.py: cannot read it ({e}); it writes the stub for {t}')
+    finally:
+        sys.path.pop(0)
+    with open(link, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(aosmt.file_stub_text(os.path.relpath(t, h), os.path.isdir(t)))
+    os.chmod(link, 0o755)
 
 
 def _copy(base, new):

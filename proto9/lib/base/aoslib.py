@@ -1,6 +1,6 @@
 # aoslib.py: the shared pieces of the agent programs under one name: it only passes on the names of the modules
 # below, so `import aoslib as L` and L.<name> work everywhere.
-from aospath import AOS_DIR, AOS_BIN
+from aospath import AOS_DIR, AOS_BIN, HomeUnset, home_fold, home_unfold
 from aosargs import *     # argparse that raises, words, the first line, error text (the last two from aoswire)
 from aoslog import *     # a proc's log
 from aoswire import *     # the first line, the closing frame, error text

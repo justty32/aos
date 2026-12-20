@@ -2,7 +2,7 @@
 # tree-eca-claude.sh: claude fixture (line decl-eca-1220): eca-codex (an eca on codex, so no claude) and eca-claude-mem (a copy of src/eca-claude
 # whose source lists memory and holds a skill and hooks.json); llm lines on a stub wrapper, never a real CLI.
 # Independent of tree-eca.sh (it sorts after this file): its own stub dir, nothing from ECA_*. Neither eca is started with an eca kernel: no round is made.
-# The copy of the source has its relative links made absolute (a copy elsewhere breaks them).
+# The copy of the source is a plain cp -r: the shipped source holds stubs and a meta mapping, no links, so a copy elsewhere runs.
 EC_STUB=$W/ec-stub
 mkdir -p "$EC_STUB/bin"
 for EC_C in claude codex; do printf '#!/bin/sh\necho called >> "%s/%s-called"\nexit 1\n' "$EC_STUB" "$EC_C" > "$EC_STUB/bin/$EC_C"; chmod +x "$EC_STUB/bin/$EC_C"; done
@@ -10,7 +10,6 @@ printf '#!/bin/sh\nPATH="%s/bin:$PATH" exec "%s/lib/agent/eca/eca-llm" "$@"\n' "
 chmod +x "$EC_STUB/eca-llm"
 EC_SRC=$W/ec-src/eca-claude-mem
 mkdir -p "$W/ec-src" && cp -r "$H/src/eca-claude" "$EC_SRC"
-while IFS= read -r -d "" EC_L; do ln -sfn "$(readlink -f "$EC_L")" "$EC_SRC${EC_L#"$H/src/eca-claude"}"; done < <(find "$H/src/eca-claude" -type l -print0)
 mkdir -p "$EC_SRC/eca/claude/skills/ec-skill"
 printf '{"ext": ["memory"]}\n' > "$EC_SRC/eca/claude/meta.json"
 printf -- '---\nname: ec-skill\ndescription: a skill for the fixture\n---\nSay nothing.\n' > "$EC_SRC/eca/claude/skills/ec-skill/SKILL.md"

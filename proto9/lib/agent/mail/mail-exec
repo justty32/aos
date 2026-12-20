@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # mail-exec: the X/agent/mail/.exec of a running agent, the delivery program: `put` (the letter on stdin) or `help`.
-# "The delivery program is always there" in aos-spec/agent/mail; X/agent/mail/.exec is a symlink to this file, put there
-# by the agent when it first starts. Run by whoever calls, never by X; it takes only `put` and `help` (anything else:
+# "The delivery program is always there" in aos-spec/agent/mail; X/agent/mail/.exec is a stub that runs this file (meta.json maps
+# .exec to it), put there by the agent when it first starts. Run by whoever calls, never by X; it takes only `put` and `help` (anything else:
 # usage, exit 2; other mail commands are requests: aos req X agent mail ...). When X's agent answers on X/agent/.sock, the
 # letter goes there as the request "mail put"; when it does not (X stopped or asleep), it checks the letter and puts it
 # in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). No log (the caller runs it); a
@@ -14,10 +14,18 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aoslib as L
+from aosmt import obj_of_self
 import mailspool as M
 
-HERE = os.path.abspath(sys.argv[0])      # X/agent/mail/.exec: do not follow the symlink
-X = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+MAIL = obj_of_self(sys.argv[0]) or (os.path.dirname(os.path.abspath(sys.argv[0])) if os.path.basename(sys.argv[0]) == '.exec'
+                                    else None)      # X/agent/mail: the folder the stub or `aos exec` ran this for
+if MAIL is None:      # run from the install by its own path: no mailbox to put into
+    sys.stdout.write(L.err_text('run me as <agent root>/agent/mail/.exec (or aos exec <agent root>/agent/mail), not from the '
+                                'install\n'))
+    sys.exit(2)
+X = os.path.dirname(os.path.dirname(MAIL))
+os.environ.pop('AOS_OBJ', None)
+os.environ.pop('AOS_OP', None)
 ASOCK = os.path.join(X, 'agent', '.sock')
 
 

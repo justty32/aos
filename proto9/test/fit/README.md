@@ -59,6 +59,7 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | `tree-eca-a2a.sh` | `kinds-eca-a2a.tsv` | decl-eca-1220 | eca without eca-a2a |
 | `tree-eca-claude.sh` | `kinds-eca-claude.tsv` | decl-eca-1220 | eca-codex, eca-claude-mem |
 | `tree-eca-kernel.sh` | `kinds-eca-kernel.tsv` | decl-eca-1220 | eca-kernel-held |
+| `tree-proc-portable.sh` | `kinds-proc-portable.tsv` | portable-1220 | agent-port, llm-port; the must-not-fit port-bad, port-bad-up, port-badkept; rows of proc/portable on every running proc |
 
 ## Add a fixture object or a spec row
 

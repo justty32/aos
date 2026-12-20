@@ -1,4 +1,4 @@
 {"models": [
-  {"name": "fake", "about": "FAKE, not a real model: no network, it only answers echo: <your words>; real ones go in an llm kernel of your own, outside AOS_HOME (iface/llm/kernel/impl/main.md, Model list)", "llm": ["../../../lib/llm/fake-llm"], "flags": [], "media": ["image"]}
+  {"name": "fake", "about": "FAKE, not a real model: no network, it only answers echo: <your words>; real ones go in an llm kernel of your own, outside AOS_HOME (iface/llm/kernel/impl/main.md, Model list)", "llm": ["$AOS_HOME/lib/llm/fake-llm"], "flags": [], "media": ["image"]}
  ],
  "presets": []}

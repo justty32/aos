@@ -25,6 +25,18 @@ from timercmds import TimerCmds
 from timersrc import apply_source
 
 
+def kept_paths(t, f):
+    """A copy of timer t with the paths it keeps run through f (home_fold to write, home_unfold to read): its target and
+    the first word of its source's "run". Odd shapes are left as they are; t itself is not changed."""
+    if not isinstance(t, dict):
+        return t
+    t = dict(t, **({'target': f(t['target'])} if isinstance(t.get('target'), str) else {}))
+    s = t.get('source')
+    if isinstance(s, dict) and isinstance(s.get('run'), list) and s['run'] and isinstance(s['run'][0], str):
+        t['source'] = dict(s, run=[f(s['run'][0])] + s['run'][1:])
+    return t
+
+
 class Timers(TimerCmds, TimerClock):
     def __init__(self, X):
         self.X = X
@@ -56,12 +68,12 @@ class Timers(TimerCmds, TimerClock):
         self.n = int(d.get('n') or 0)
         for t in d.get('timers') or []:
             if isinstance(t, dict) and t.get('name'):
-                self.timers[t['name']] = t
+                self.timers[t['name']] = kept_paths(t, L.home_unfold)      # HomeUnset goes out to main: nothing is read as "no timers"
 
     def save(self):
         with self.save_lock:     # two calls ending at once (both saving) once lost the temp file to each other's rename
             with self.cv:        # the list as it is now, taken inside the lock: an older one is never written over a newer
-                d = json.dumps({'n': self.n, 'timers': list(self.timers.values())}, ensure_ascii=False)
+                d = json.dumps({'n': self.n, 'timers': [kept_paths(t, L.home_fold) for t in self.timers.values()]}, ensure_ascii=False)
             aosfile.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
 
     def send(self, d):
@@ -80,7 +92,7 @@ def main():
     T = Timers(sys.argv[1])
     try:
         T.load()
-    except OSError as e:
+    except (OSError, L.HomeUnset) as e:      # HomeUnset: list.json holds $AOS_HOME/... and AOS_HOME is not set; the file is not touched
         log(f'cannot start: {e}')
         return 1
     try:

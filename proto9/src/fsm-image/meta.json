@@ -1,1 +1,1 @@
-{"ext": ["agent"]}
+{"ext": ["agent"], "mapping": {".exec": "$AOS_HOME/lib/agent/agent-src"}}

@@ -6,7 +6,28 @@ import os
 import re
 
 import agentround
+import aoslib as L
 from agentbase import log, no_lone_surrogate, write_file
+
+
+def kept_paths(d, f):
+    """A copy of the saved dict d with the paths it keeps run through f (L.home_fold to write, L.home_unfold to read;
+    "Kept paths" in aos-spec/proc/portable): the llm's program, each tool, each hook's target, cwd_set. Anything of an
+    odd shape is left as it is, and d and what it holds are not changed (the agent is using them)."""
+    if not isinstance(d, dict):
+        return d
+    d = dict(d)
+    if isinstance(d.get('llm'), list) and d['llm'] and isinstance(d['llm'][0], str):
+        d['llm'] = [f(d['llm'][0])] + d['llm'][1:]
+    if isinstance(d.get('tools'), dict):
+        d['tools'] = {k: f(v) if isinstance(v, str) else [f(v[0])] + v[1:] if isinstance(v, list) and v and isinstance(v[0], str) else v
+                      for k, v in d['tools'].items()}      # a tool is a path, or [path, argv...]
+    if isinstance(d.get('hooks'), dict):
+        d['hooks'] = {ev: {n: dict(h, target=f(h['target'])) if isinstance(h, dict) and isinstance(h.get('target'), str) else h
+                           for n, h in hs.items()} if isinstance(hs, dict) else hs for ev, hs in d['hooks'].items()}
+    if isinstance(d.get('cwd_set'), str):
+        d['cwd_set'] = f(d['cwd_set'])
+    return d
 
 
 class SaveMixin:
@@ -46,6 +67,7 @@ class SaveMixin:
                 r = self.round
                 gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
             d.update(groups=gs, known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
+            d = kept_paths(d, L.home_fold)      # the paths kept as $AOS_HOME/<rest> when under it; memory keeps the real ones
             d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
         with self.save_lock:
             write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
@@ -60,6 +82,7 @@ class SaveMixin:
                 return False
         except (OSError, ValueError):
             return False
+        d = kept_paths(d, L.home_unfold)      # L.HomeUnset is not caught above: the agent does not start and save.json is left as it is
         with self.cv:
             for k in self.SAVED:
                 if k in d:

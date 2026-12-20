@@ -94,6 +94,7 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     threading.Thread(target=feed, daemon=True).start()
     td = threading.Thread(target=drain, daemon=True)
     td.start()
+    nap = 0.001      # looks often at first (a short program is done in a few ms), then every 30 ms
     try:
         while True:
             if _exited(p):
@@ -106,7 +107,8 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
                     td.join(1)
                     return why()[0], b''.join(buf).decode('utf-8', 'replace')
                 return why()
-            time.sleep(0.03)
+            time.sleep(nap)
+            nap = min(nap * 2, 0.03)
         td.join(1)
         if over:
             return why()

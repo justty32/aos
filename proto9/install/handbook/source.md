@@ -79,8 +79,7 @@ Spec: `iface/base/cmd/help.md#/aos help`
 
 - Copy a shipped one outside `$AOS_HOME`:
   `mkdir S && cp -a $AOS_HOME/src/fsm-text/. S`
-- Point the copied links back into `$AOS_HOME` by full path:
-  `cd $AOS_HOME/src/fsm-text && for l in $(find . -type l); do ln -sfn "$(realpath $l)" "S/$l"; done`
+- Nothing else to do: a shipped one holds no link into the install (its `.exec` is a stub plus a `mapping` in `meta.json`, its tools and hooks are stubs), they reach the install through `$AOS_HOME`, which must be set when S runs.
 
 Mind: never change `$AOS_HOME/src`, and keep keys and machine settings out of it. `iface/base/home/main.md#/No keys or machine settings`
 Spec: `iface/base/home/main.md#/Paths pointing in are an interface`

@@ -1,1 +1,5 @@
-../../lib/proc/kernel/kernel
+#!/bin/sh
+# Runs $AOS_HOME/lib/proc/kernel/kernel of the aos install for this folder (aos-spec/proc/portable, "Links into the install").
+: "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"
+d=$(cd "$(dirname "$0")" && pwd) || exit 126
+AOS_OBJ=$d AOS_OP=exec exec "$AOS_HOME/lib/proc/kernel/kernel" "$@"

@@ -9,7 +9,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 ## 入口
 
 - `eca-llm`：eca 的 llm，一個 CLI 轉接。寫在 agent 的 `agent/llm` 那行：`eca-llm claude|codex|pi|agy [--bin P] [--no-a2a] [--a2a-wait S] [--fresh] [CLI 的旗標]`，照 llm 介面讀 stdin、印一個回覆；退 0 答了、1 CLI 失敗、2 叫錯。裝好在 `bin/aos-eca-llm`。agent 叫它時還會在 CLI 名字後面加自己的旗標（不寫在用法那行）：`--a2a-unlisted`、`--claude-carried`（帶著 claude，`agentclaude.claude_on` 算的）、`--cli-compact`（這一通跑 `/compact`，`agent compact` 開頭定的）；eca-llm 不再自己讀清單判斷；llm 那行手寫的這幾個會被拿掉；沒有 `AOS_AGENT_SELF` 時不理 `--claude-carried`，給了 `--cli-compact` 就退 1、不起 CLI。
-- `eca-attach`：每隻 eca 的 `X/eca/.exec`（`ecalib.eca_dir` 連的），在呼叫端跑 `aos exec X eca …`：`open -a` 開畫面再把這個終端機接上去，其他字原樣轉成請求 `eca <字>`。
+- `eca-attach`：每隻 eca 的 `X/eca/.exec`（`ecalib.eca_dir` 放 stub 加 meta 的 mapping），在呼叫端跑 `aos exec X eca …`：`open -a` 開畫面再把這個終端機接上去，其他字原樣轉成請求 `eca <字>`。
 - `eca-sleep`（還沒有規範）：給 eca 裡的 CLI 用的 `sleep`，要以 `X/eca/bin/sleep` 這個路徑被叫才生效：30 秒內照真的 sleep，30～600 秒在這裡睡、`X/agent/status` 有 `pending:` 行就提早退 75，超過 600 秒不睡、退 75；其他情況原樣交給 `/usr/bin/sleep`。這棵樹裡沒有誰幫 agent 做這個連結。
 
 - `ecaopts.py`：`eca-llm` 的旗標與 agent 的 llm 那行怎麼拆（`ecalib` 照舊轉出）。

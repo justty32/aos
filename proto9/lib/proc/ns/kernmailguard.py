@@ -3,14 +3,15 @@
 # them to run. So the kernel makes it fresh, outside, and kernns.py binds the folders over themselves inside: a
 # mountpoint cannot be renamed or deleted, and agent/mail is read only. Done for every proc shut in, agent or not (one
 # that is not could make an agent/mail/.exec of its own). Nothing in the instance is followed (kernfd.py).
-import os, stat
+import os
 
+import aosmt
 import aospath
 import kernfd
 from nslist import NsError
 
 # (parts, kind), a folder before what is in it; X/agent stays writable (its save.json, status ...) but cannot be renamed
-# away; agent/mail is read only (no .exec, no door of its own making there).
+# away; agent/mail is read only (the .exec and meta.json are the kernel's, no door of its own making there).
 MAIL_GUARD = ((('agent',), 'rw'), (('agent', 'mail'), 'ro'), (('agent', 'mail', 'spool'), 'rw'),
               (('agent', 'mail', 'door'), 'rw'), (('agent', 'mail', 'door', 'spool'), 'rw'))
 MAIL_EXEC = aospath.prog('mail-exec')
@@ -18,27 +19,17 @@ MAIL_EXEC = aospath.prog('mail-exec')
 
 def mail_guard(pfd, proc, below, keep):
     """Before a shut-in proc starts (any proc, an agent or not: one that is not could make an agent/mail/.exec of its own
-    for a sender to run): X/agent/mail/{spool, door/spool} made if missing, agent/mail/.exec made the link to this
-    kernel's mail-exec; nothing in X is followed through a link (below: kernfd). -> [(real path, kind, fd)] to bind over
+    for a sender to run): X/agent/mail/{spool, door/spool} made if missing, agent/mail/.exec made the stub of this
+    kernel's mail-exec, with meta.json mapping to it (aosmt.place_stub); nothing in X is followed through a link (below: kernfd). -> [(real path, kind, fd)] to bind over
     themselves (MAIL_GUARD)."""
     where = 'the mail door of the proc'
     mfd = below(pfd, ['agent', 'mail'], where, True)
     for parts in (['spool'], ['door', 'spool']):
         below(mfd, parts, where, True)
-    try:
-        try:
-            st = os.stat('.exec', dir_fd=mfd, follow_symlinks=False)
-        except FileNotFoundError:
-            st = None
-        if st is not None and not (stat.S_ISLNK(st.st_mode) and os.readlink('.exec', dir_fd=mfd) == MAIL_EXEC):
-            if stat.S_ISDIR(st.st_mode):
-                raise IsADirectoryError(f'{proc}/agent/mail/.exec is a folder')
-            os.unlink('.exec', dir_fd=mfd)
-            st = None
-        if st is None:
-            os.symlink(MAIL_EXEC, '.exec', dir_fd=mfd)
+    try:      # strict: the meta there is only the mapping, so a shut-in proc's own other keys (a ".ls" a sender would run) are gone
+        aosmt.place_stub(mfd, MAIL_EXEC, strict=True)
     except OSError as x:
-        raise NsError(f'{where}: cannot make {proc}/agent/mail/.exec ({x}); move what is there away and start it again')
+        raise NsError(f'{where}: cannot make {proc}/agent/mail/.exec and meta.json ({x}); move what is there away and start it again')
     out = []
     for parts, kind in MAIL_GUARD:
         try:

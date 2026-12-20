@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # agent-src: the `.exec` of an agent source folder S: with no argv it becomes a running agent; with words it shows S's defaults.
-# S/.exec is a symlink to this file. Run with no argv and AOS_PROC_SELF=PROC (what kernel exec does) it becomes a running
+# S/.exec is a stub that runs this file (S/meta.json maps .exec to it). Run with no argv and AOS_PROC_SELF=PROC (what kernel exec does) it becomes a running
 # agent there; `agent ask` is one-shot; `agent llm|system|tools ls [-j]|tools get|hook ls` show S's defaults, read-only
 # ("Read-only defaults" in aos-spec/agent/source); `help` at each level says what it takes ("help" in aos-spec/base/call);
 # anything else (tools call too) exits 2 and does nothing. A failure exits non-0 and says why in English on stdout
@@ -61,6 +61,10 @@ def main(argv):
             return 2
         try:
             return A.run(S, proc)
+        except L.HomeUnset as e:      # save.json holds $AOS_HOME/... and AOS_HOME is not an absolute path here: it does not start, the file is left as it is
+            sys.stdout.write(L.err_text(f'agent {proc} not started: {proc}/agent/save.json: {e}'))
+            sys.stdout.flush()
+            return 1
         except (kernreg.Unreadable, kernold.RootTaken) as e:     # its kernel part (as-kernel): it does not start
             sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
             sys.stdout.flush()

@@ -1,1 +1,1 @@
-../../../lib/agent/eca/eca-llm claude --fresh --tools "" --strict-mcp-config --model opus
+$AOS_HOME/lib/agent/eca/eca-llm claude --fresh --tools "" --strict-mcp-config --model opus

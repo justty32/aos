@@ -26,8 +26,8 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
 rm -rf "$D/lib/aostool/__pycache__"
 
 # src/: the shipped source folders (proto9/src: human, kernel, llm, eca-kernel, eca-claude, fsm-text, fsm-image, eca-butler,
-# eca-translator) as they are; their
-# links and relative llm paths lead to the same thing here as in the repo. src/llm lists one example model, the
+# eca-translator) as they are; they hold no link into the install (a stub and a meta mapping for .exec, stubs for tools and
+# hooks, $AOS_HOME/ in llm lines), so they work here as in the repo and a copy of one anywhere runs. src/llm lists one example model, the
 # prototype's fake one, and no key ("No keys or machine settings" in aos-spec/base/home): put your own models and key files in a copy of it outside
 # AOS_HOME. The fsm ones name a capability only, on an llm kernel given at start (--env AOS_LLM_KERNEL=<its root>);
 # the user registers the names in that llm kernel's llm/conf.json. Their system texts are made here from install/:

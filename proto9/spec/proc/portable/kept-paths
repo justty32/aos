@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""kept-paths: exits 1 naming the first kept path of proc X that is an absolute path under $AOS_HOME, 0 when there is none (decl.json of proc/portable runs it as `kept-paths X`)."""
+import json, os, sys
+
+# $PORTABLE_KEPT (the decl's envs) lists the kept files, one a line: a file relative to X, then the places of its kept
+# paths, each a "/"-joined walk: a name takes that key, a number that item, "*" every value or item. Only a string found
+# at the end of a walk is a kept path; a list or an object there is left out (a tool's argv is not a path).
+
+
+def walk(node, parts):
+    """-> every value the walk parts leads to from node, with the places that led there."""
+    if not parts:
+        yield '', node
+        return
+    p, rest = parts[0], parts[1:]
+    if p == '*':
+        items = list(node.items()) if isinstance(node, dict) else list(enumerate(node)) if isinstance(node, list) else []
+    elif isinstance(node, dict) and p in node:
+        items = [(p, node[p])]
+    elif isinstance(node, list) and p.isdigit() and int(p) < len(node):
+        items = [(int(p), node[int(p)])]
+    else:
+        items = []
+    for k, v in items:
+        for at, x in walk(v, rest):
+            yield f'{k}/{at}'.rstrip('/'), x
+
+
+def roots(home):
+    """The spellings of AOS_HOME a path may be under: its normal form and its realpath."""
+    return {os.path.normpath(home), os.path.realpath(home)}
+
+
+def under(path, homes):
+    """True when path is absolute and, normal or by realpath, is AOS_HOME or inside it."""
+    if not (isinstance(path, str) and path.startswith('/')):
+        return False
+    return any(c == h or c.startswith(h.rstrip('/') + '/') for c in {os.path.normpath(path), os.path.realpath(path)} for h in homes)
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: kept-paths X   (env AOS_HOME and PORTABLE_KEPT)', file=sys.stderr)
+        return 2
+    x, home, table = sys.argv[1], os.environ.get('AOS_HOME', ''), os.environ.get('PORTABLE_KEPT', '')
+    if not os.path.isabs(home):
+        print('AOS_HOME is not set to an absolute path', file=sys.stderr)
+        return 2
+    homes = roots(home)
+    for line in table.splitlines():
+        words = line.split()
+        if len(words) < 2:
+            continue
+        path = os.path.join(x, words[0])
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError) as e:
+            print(f'{path}: cannot be read as JSON ({e})', file=sys.stderr)
+            return 1
+        for w in words[1:]:
+            for at, v in walk(doc, w.split('/')):
+                if under(v, homes):
+                    print(f'{path}: {w} ({at}) is an absolute path under AOS_HOME: {v}', file=sys.stderr)
+                    return 1
+    return 0
+
+
+sys.exit(main())

@@ -8,7 +8,7 @@ Nothing in this file is required by the spec: another implementation may tell an
 
 ## mail_notify
 
-The file is `$AOS_HOME/lib/agent/mail/mail_notify`. The shipped sources link it as `S/agent/hooks/new_mail/notify/mail_notify`. Each part of its line lists at most 5 letters.
+The file is `$AOS_HOME/lib/agent/mail/mail_notify`. The shipped sources hold `S/agent/hooks/new_mail/notify/mail_notify`, a small program that runs it through `$AOS_HOME`. Each part of its line lists at most 5 letters.
 
 ## mail_gate
 

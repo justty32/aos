@@ -284,3 +284,123 @@ def obj_of_self(argv0):
     if f and os.path.realpath(f) == os.path.realpath(argv0):
         return obj
     return None
+
+
+def stub_target(prog):
+    """The text a stub and a meta "mapping" name a program of the install by: prog (an absolute path) as $AOS_HOME/<rest> when it
+    is under AOS_HOME ("Kept paths" in aos-spec/proc/portable), else as it is."""
+    import aospath
+    return aospath.home_fold(prog)
+
+
+def stub_text(target):
+    """The stub of a folder that runs target (stub_target's text) for it ("Links into the install" in aos-spec/proc/portable):
+    reads $AOS_HOME when it runs, tells the program the folder (AOS_OBJ, AOS_OP) as `aos exec` does."""
+    import re
+    import shlex
+    home = target.startswith(HOME)
+    if not home:
+        q = shlex.quote(target)
+    elif re.fullmatch(r'[A-Za-z0-9._/+@%-]+', target[len(HOME):]):
+        q = '"%s"' % target
+    else:
+        q = '"$AOS_HOME"/' + shlex.quote(target[len(HOME):])
+    guard = ': "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"\n' if home else ''
+    return ('#!/bin/sh\n# Runs %s of the aos install for this folder (aos-spec/proc/portable, "Links into the install").\n%s'
+            'd=$(cd "$(dirname "$0")" && pwd) || exit 126\nAOS_OBJ=$d AOS_OP=exec exec %s "$@"\n') % (target, guard, q)
+
+
+def _read_at(fd, name):
+    """-> the bytes of the regular file name in the folder fd (not through a link), or None when it is not there."""
+    try:
+        f = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(f, 'rb') as fh:
+        return fh.read(META_MAX + 1)
+
+
+def _put_at(fd, name, data, mode):
+    """name in the folder fd becomes data (mode), made beside and renamed over, so one that runs it never sees half."""
+    tmp = '%s.%d.new' % (name, os.getpid())
+    try:
+        f = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=fd)
+        with os.fdopen(f, 'wb') as fh:
+            fh.write(data)
+        os.chmod(tmp, mode, dir_fd=fd)
+        os.rename(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+    except BaseException:
+        try:
+            os.unlink(tmp, dir_fd=fd)
+        except OSError:
+            pass
+        raise
+
+
+def place_stub(where, prog, strict=False):
+    """In the folder where (a path, or an open folder fd: nothing in it is followed through a link) make its `.exec` the stub
+    of prog and its meta.json "mapping" {".exec": <target>} ("Links into the install" in aos-spec/proc/portable), the other
+    keys of the meta kept (strict: the meta is only that mapping, for a folder a shut-in proc might have written in). Done
+    only for what differs (nothing is written, so a read-only folder with them right is fine). -> True when it wrote.
+    OSError when it cannot; ValueError when meta.json is there and is not a JSON object (left as it is)."""
+    target = stub_target(prog)
+    fd = os.open(where, os.O_RDONLY | os.O_DIRECTORY) if isinstance(where, str) else where
+    try:
+        did = False
+        want = stub_text(target).encode()
+        st = None
+        try:
+            st = os.stat('.exec', dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        if not (st and _stat.S_ISREG(st.st_mode) and st.st_mode & 0o111 == 0o111 and _read_at(fd, '.exec') == want):
+            if st and _stat.S_ISDIR(st.st_mode):
+                raise IsADirectoryError(21, '.exec is a folder')
+            _put_at(fd, '.exec', want, 0o755)
+            did = True
+        if strict:      # a .aosm there could send the meta somewhere else
+            try:
+                os.unlink('.aosm', dir_fd=fd)
+                did = True
+            except FileNotFoundError:
+                pass
+        try:
+            raw = _read_at(fd, 'meta.json')
+        except OSError:      # not a regular file (a link, a folder, a pipe): strict puts its own over it
+            if not strict:
+                raise
+            raw = None
+        cur = None
+        if raw is not None:
+            try:
+                cur = json.loads(raw.decode('utf-8'))
+            except ValueError:
+                cur = None
+            if not isinstance(cur, dict):
+                if not strict:
+                    raise ValueError('meta.json is not a JSON object')
+                cur = None
+        new = {} if strict else dict(cur or {})
+        mp = new.get('mapping')
+        new['mapping'] = dict(mp if isinstance(mp, dict) and not strict else {}, **{'.exec': target})
+        if cur != new:
+            _put_at(fd, 'meta.json', (json.dumps(new) + '\n').encode(), 0o644)
+            did = True
+        return did
+    finally:
+        if fd is not where:
+            os.close(fd)
+
+
+def file_stub_text(rest, folder=False):
+    """The stub that stands in a source folder where a tool or a hook of the install was linked ("Links into the install" in
+    aos-spec/proc/portable): runs $AOS_HOME/<rest> with its words. folder: rest is a tool folder (tooldef.json and .exec): the
+    word `tooldef` prints that file, anything else runs its .exec (the file form of "Calling a tool" in aos-spec/llm/tooldef)."""
+    what = 'the tool folder' if folder else 'the program'
+    guard = ': "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"\n'
+    if not folder:
+        return ('#!/bin/sh\n# Runs %s $AOS_HOME/%s of the aos install (aos-spec/proc/portable, "Links into the install").\n%s'
+                'exec "$AOS_HOME/%s" "$@"\n') % (what, rest, guard, rest)
+    return ('#!/bin/sh\n# Runs %s $AOS_HOME/%s of the aos install (aos-spec/proc/portable, "Links into the install"); '
+            '`tooldef` prints its tooldef.json.\n%s[ "$1" = tooldef ] && exec cat "$AOS_HOME/%s/tooldef.json"\n'
+            'exec "$AOS_HOME/%s/.exec" "$@"\n') % (what, rest, guard, rest, rest)
