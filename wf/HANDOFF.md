@@ -29,4 +29,4 @@
 ### 狀況
 - alt（~/.claude-alt）本週額度用完，凌晨 4 點重置；任務信叫它用 --status 回，要改成新格式。
 - 保險 session 他在自己的 ghostty 裡 --resume 過，一次性的，他關掉即可。
-- 23:00 例行 push：今晚收工已 push。
+- 23:00 例行 push：今晚收工已 push。aos-private 他 12-20 晚叫開了私人遠端 github.com/justty32/aos-private 並 push（之後照常推）；家機 ~/repo/aos-comp-wsl 原本是空的，已 pull 到 85cf5db，有 maigpt-page，帶 token 那件可在家機改好推上去。
