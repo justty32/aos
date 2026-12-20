@@ -2,7 +2,7 @@
 
 # decl-all-1220：spec 通通轉成 decl，會不會有問題
 
-← [12-20](../README.md)｜簡報 [brief](brief.md)（英文，給 fable）｜盤點 [inventory/](inventory/README.md)｜格式與裁決 [decl-require-1220](../decl-require-1220/README.md)
+← [12-20](../README.md)｜簡報 [brief](brief.md)（英文，給 fable）｜盤點 [inventory/](inventory/README.md)｜規劃 [fable](fable.md)｜審 [review](review.md)｜格式與裁決 [decl-require-1220](../decl-require-1220/README.md)
 
 ## 他的原話（12-20）
 
@@ -37,3 +37,5 @@
 |---|---|
 | [brief.md](brief.md) | 給 fable 的簡報：盤點、各類物件能驗多少、P1–P11 問題、v1 與 decl-v2 的現況、題目 |
 | [inventory/](inventory/README.md) | 七份分樹盤點（每頁規則數與 R/T/N/F、例子、問題） |
+| [fable.md](fable.md) | fable 的規劃（英文）：decl 放散文旁、先探正與交叉表、層級把字寫進 argv、test/ 預設假模型、0～3 波七條線 |
+| [review.md](review.md) | opus 的審（英文）：可行、修六處、AOS_DECL_AT 拿掉、沒有新名字要批、第 0 波任務書 |
