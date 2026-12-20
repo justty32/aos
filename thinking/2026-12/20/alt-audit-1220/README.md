@@ -28,29 +28,35 @@ How each finding was checked is written on it ("verified by reading", "by runnin
 | [05-quality-dup.md](05-quality-dup.md), [-2](05-quality-dup-2.md) | 5 | Hand-rolled copies of lib/base helpers | 0 / 11 / 17 over the three |
 | [05-quality-dead.md](05-quality-dead.md) | 5 | Dead code, swallowed errors | |
 | [06-newcomer-docs.md](06-newcomer-docs.md), [-2](06-newcomer-docs-2.md) | 6 | What a stranger would misread in install docs and handbook | 1 / 4 / 7 |
-| 07-repro*.md | 7 | Top item-1 findings reproduced by running in a scratch tree | see file |
-| 07-ns-deep*.md | 7 | Second security pass: the ns sandbox, by running | see file |
+| [07-repro.md](07-repro.md), [-2](07-repro-2.md) | 7 | 20 item-1 findings run in a scratch tree: 18 reproduced, 1 partly (01-proc H1), 1 not testable; 5 new observations | — |
+| [07-ns-deep.md](07-ns-deep.md), [-2](07-ns-deep-2.md) | 7 | Second security pass: the ns sandbox, by running in a scratch tree | 2 / 5 / 2 |
 | 07-crash-concurrency*.md | 7 | Second pass on item 1: every state file, atomic writes, locks, races | see file |
 | 07-call-contract*.md | 7 | Second pass on item 1: every command word against the call contract (exit codes, flags, help, -j) | see file |
-| 07-security-deep*.md | 7 | Second security pass: webchat, peer, req protocol, MCP/tools, secrets, mail injection | see file |
+| [07-security-deep.md](07-security-deep.md), [-2](07-security-deep-2.md) | 7 | Second security pass: webchat, peer, req protocol, MCP/tools, secrets, mail injection | 0 / 3 / 8 |
 
 Files marked "see file" may still be in progress when you read this; the last commit of the line says what landed.
 
 ## What matters most
 
-Ranked by the coordinator across all files. S = spot-checked.
+Ranked by the coordinator across all files. R = reproduced by running in a scratch tree (07-repro, 07-ns-deep); S = the coordinator re-read code and spec and agrees; no mark = as the file says.
 
-1. **ns sandbox escape by a planted symlink** (04-security H1, S). A confined proc replaces a listed path or its cwd, lying inside a folder it may write, with a link; `lib/proc/kernel/kernfd.py:94-114` follows links outside the procs' roots, and the next start binds the target writable.
-2. **Two `kernel start`/`wake` at once run two processes on one proc** (01-proc H1, S). `kerncalls.py:165` checks the status outside the lock, `hold()` only counts, `kernlib.py:154-212` `launch()` does not re-check.
-3. **Mail delivery: spec and code describe different mechanisms** (01-agent-ext HIGH 1, S). `spec/agent/mail/main/main.md:44-49`: run `R/agent/mail/.exec put`, touch nothing else. `lib/agent/mail/mailput.py:118-137`: run nothing of the receiver's, write into `R/agent/mail/door/`. The spec never mentions a door. Looks like the spec left behind by mail 0.8.0; the owner decides which side moves.
-4. **The documented command that puts an eca under an eca kernel drops `--dangerously-skip-permissions`** (06 H1, S in part). `install/docs/05-eca-kernel.md:22`, `handbook/eca-kernel.md:15`, `spec/agent/eca/impl/main.md:11`; background rounds then allow only the aos MCP tools (`lib/agent/eca/ecaargv.py:23`).
-5. **decl-check does not stop at its time limit** (01-base F1, measured 6 s against 2 s) and reports a passing require as timeout when a background child holds stdout (F2): it waits for the pipes, not the process (`lib/base/declrun.py:32-40`).
-6. **Tools: `tooldef.json` vs `X tooldef`** — the spec contradicts itself (02 HIGH 1-2: `base/call-help.md:41`, `base/cmd/help.md:43` vs `llm/tooldef.md:11-13`) and the code follows the base side (01-llm MED-5, `lib/base/aosdata.py:119-126`).
-7. **A model reply's `"media"` is dropped by the agent** (01-agent-ext HIGH 2, 01-llm lead, 01-agent-core #2): nothing of `spec/agent/image/image-gen.md` exists in `lib/agent/agentround.py:170-202`; the llm kernel never reads `media_out`. Not biting yet: no shipped llm returns images.
-8. **webchat's HTTP port: no token by default, no Host check** (04 MED) and **the boot environment, keys included, reaches every proc, tool and box** (04 MED).
-9. **A message accepted but not yet taken in is lost on kill -9** and `listen` on it waits forever (01-agent-core #1, found again by 03-test-gaps with `lib/agent/agentsave.py:16,49`): the inbox is not in `save.json`, its id is.
-10. **Overlapping CLI calls**: compact skips the wait when a pause was requested but not reached (01-agent-core #3), and `eca open` can then open while a CLI still runs (01-eca MED-1). Found independently by two auditors.
-11. **webchat exit 3 redefines base's exit 3** (02 HIGH 3: `webchat/main-send.md:97` vs `base/call.md:79,83`).
-12. **77 of 363 program files are over the 8 KB limit** of `spec/impl` (05-quality-sizes); only `tool/lualib/aos.lua` is over 300 lines.
-13. **`aos-blueprint build` writes and deletes outside `--src`** through a folder symlink in the base folder (01-tool H1), against its README.
-14. **No test covers restart, kill -9, two requests at once, limits, or a failure partway through a call** (03-test-gaps): webchat, peer, attention, wca, aos-mcp have none at all.
+1. **The ns sandbox is a boundary only with `rest:"hidden"` plus `"ps":"own"`** (07-ns-deep, R). With `rest:"ro"`, `"open"` or no `fs` key, a box runs `systemd-run --user` over the session bus and gets a command run unconfined, which then reaches `K/.sock`; `net:"off"`, `ps:"own"` and a trimmed env do not stop it. The spec's mild wording (`proc/ns/main-detail.md:42`) hides that this breaks `kernel.md:30,85`.
+2. **A box widens itself at its next start** (04-security H1, 07-ns-deep, R, S): it renames a folder above a listed path or its cwd and leaves a link; `lib/proc/kernel/kernfd.py:94-114` follows it and binds the target writable. Same family, all R: a `--ns` list file under a writable path rewritten to `rest:"open"`; a `hide` entry defeated by renaming its parent.
+3. **`rest:"hidden"` without `"ps"` has the host's /proc**: reads other processes' command lines, can kill the kernel (R; spec `main-detail.md:56` says the box's own). A `setsid` child outlives `kernel kill` when `"ps"` is missing (R; `ns-run:106-108`).
+4. **Mail delivery: spec and code describe different mechanisms** (01-agent-ext HIGH 1, R, S). `spec/agent/mail/main/main.md:44-49`: run `R/agent/mail/.exec put`, touch nothing else. `lib/agent/mail/mailput.py:118-137`: run nothing of the receiver's, write into `R/agent/mail/door/`. The spec never mentions a door. Looks like the spec left behind by mail 0.8.0; the owner decides which side moves.
+5. **A message accepted but not yet taken in is lost on kill -9** and `listen` on it waits forever (01-agent-core #1, 03-test-gaps, R): `lib/agent/agentsave.py:16,49` saves the id, not the queued message.
+6. **kernel: a `kill` racing a `start` leaves untracked processes on one root** (07-repro, R): both return 0, the registry says `stopped` while the target runs, later starts piled up four processes `kernel kill` cannot reach. The first-pass claim that two concurrent `start` calls run two processes (01-proc H1) did NOT reproduce in 18 tries; the coordinator's earlier agreement with it from reading was wrong.
+7. **A kill in flight when the kernel stops is saved as `sleeping`** and woken at the next boot (01-proc M1, R). **A hooks file that cannot be parsed silently drops every hook**, a blocking guard included, and the next `add` overwrites it (01-proc, R).
+8. **The documented command that puts an eca under an eca kernel drops `--dangerously-skip-permissions`** (06 H1, S in part). `install/docs/05-eca-kernel.md:22`, `handbook/eca-kernel.md:15`, `spec/agent/eca/impl/main.md:11`; background rounds then allow only the aos MCP tools (`lib/agent/eca/ecaargv.py:23`).
+9. **decl-check does not stop at its time limit** (01-base F1, R: 6013 ms against 2000), reports a passing require as timeout when a background child holds stdout (F2, R), treats `timeout_ms: 0` as no limit (F3, R), runs the other requires after an unresolvable `$ref` (F4, R). One cause for F1-F2: it waits for the pipes, not the process (`lib/base/declrun.py:32-40`).
+10. **peer: a symlink pushed to the hub** makes this machine create or replace `<me>.json` in any folder the account can write, and read-then-delete bundle-named files in a chosen folder (07-security-deep D1, run on temp files; `tool/peer/peersync.py:77`, `peerfile.py:43`, `peerunload.py:107-137`).
+11. **webchat's HTTP port**: no token by default, no Host check even with a token (run: foreign Host got 200), no connection cap or timeout (04 MED, 07-security-deep). **The boot environment, keys included, reaches every proc, tool and box** (04 MED; R inside a box: 125 names); the `shell` tool's clean env is bypassed through `/proc/$PPID/environ`.
+12. **Tools: `tooldef.json` vs `X tooldef`** — the spec contradicts itself (02 HIGH 1-2: `base/call-help.md:41`, `base/cmd/help.md:43` vs `llm/tooldef.md:11-13`) and the code follows the base side (01-llm MED-5, 01-tool M3, `lib/base/aosdata.py:119-126`). `json_get` / `index_view` open any path with no type check or cap: `/dev/zero`, a FIFO (07-security-deep D3).
+13. **Broken 200 replies from an upstream crash the llm kernel and the direct llms** (01-llm MED-1/2, R): `internal error` without the required prefix and no ledger line; `openai-text` prints a traceback with empty stdout.
+14. **A model reply's `"media"` is dropped by the agent** (01-agent-ext HIGH 2, 01-llm, 01-agent-core #2): nothing of `spec/agent/image/image-gen.md` exists in `lib/agent/agentround.py:170-202`. Not biting yet: no shipped llm returns images.
+15. **Failed `ext add` leaves half a thing behind** (01-ext MED-1/2, R): after a refused `ext add kernel`, `X kernel exec` still starts a proc; after a refused `ext add attention` its two hooks stay and survive a restart.
+16. **eca**: a slot is handed out while the eca kernel is stopping (01-eca-kernel 1, R in 2 of 6); `<cli>` accepts `"claude\n"` and slips past a per-cli limit (R); compact and a round can run two CLI calls at once and `eca open` then opens over one (01-agent-core #3, 01-eca MED-1).
+17. **webchat exit 3 redefines base's exit 3** (02 HIGH 3: `webchat/main-send.md:97` vs `base/call.md:79,83`).
+18. **`aos-blueprint build` writes and deletes outside `--src`** through a folder symlink in the base folder (01-tool H1), against its README.
+19. **Tests**: about 110 of ~2,950 checkable rules have one; nothing covers restart, kill -9, two requests at once, limits, or a failure partway through a call (03-test-gaps, 105 proposed cases).
+20. **77 of 363 program files are over the 8 KB limit** of `spec/impl` (05-quality-sizes); only `tool/lualib/aos.lua` is over 300 lines.
