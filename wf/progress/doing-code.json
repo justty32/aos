@@ -180,5 +180,21 @@
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
     ],
     "since": "2026-12-20"
+  },
+  "audit-tails": {
+    "title": "alt 稽核修正後的尾巴：三條修正線（sec、core、misc）12-20 傍晚交齊，剩方向題與小尾巴",
+    "what": [
+      "他 12-20 裁：eca guard 擋模式下判斷不了的刪除維持放行。",
+      "窗口照前例定：guard 預設仍是手動開（57a443255），src 不帶 guard/mode。",
+      "還沒問：webchat 首次啟動產生 token 檔（要新檔名）；json_get 讀整檔的大小上限；eca 回合與 compact 要不要排隊；llm kernel 對壞 tools 要不要也退 2。",
+      "小尾巴見各線 README：ns hide 改名後失效（N4）、abstract unix socket、ns-run 被 SIGKILL 時 setsid 子行程、usage ledger 總量上限、aospath 自己的 .pyc、timer 目標輸出全放記憶體、webchat 內部仍記 3、mail decl 仍查 .exec、llmktell outbox.json 讀不了當空。"
+    ],
+    "see": [
+      "[top](../thinking/2026-12/20/alt-audit-1220/top.md)",
+      "[sec](../thinking/2026-12/20/audit-fix-sec-1220/README.md)",
+      "[core](../thinking/2026-12/20/audit-fix-core-1220/README.md)",
+      "[misc](../thinking/2026-12/20/audit-fix-misc-1220/README.md)",
+      "[updatable](../thinking/2026-12/20/updatable-1220/README.md)"
+    ]
   }
 }
