@@ -13,19 +13,17 @@
       "since": "2026-12-18"
     },
     "aspect-build": {
-      "title": "物件的面向（aspect）：12-18 裁完同一天施工完、已裝進活樹；剩兩個規範小尾巴與替身夾",
+      "title": "物件的面向（aspect）：12-18 裁完同一天施工完、已裝進活樹；規範小尾巴 12-20 補完，剩替身夾",
       "status": "open",
       "flow": "",
       "what": [
         "12-18 他裁「擴充協議草案那邊，都按照推薦。」，十題全照建議，記在 ext-facet-1218 的 08。",
         "四份交件：aspect-mount `24533234c`（p9ft 掛載長面向小夾）、aspect-spec `41ee7ff41`（規範兩棵樹新檔 base/ext/aspect.md）、aspect-hint `217ce99e8`（aos 對面向夾多說一句怎麼打）、kernel 清單 `71743e883`（kernel 起來寫 K/meta.json）；aspect-decide 也交了。四筆都在安裝（c2710b86d）裡。",
         "活樹：kernel 與 p9ft 都是 12-20 09:13～09:24 起，是換版後起的，所以已用新碼；~/aos/run/meta.json 在、掛載 ~/aos/mnt/repo-aos/meta.json 看得到。面向夾的提示字（aos req／exec 對面向夾那句）我沒實打，未驗證。",
-        "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。"
+        "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。",
+        "12-20 doc-tails-1220 補規範兩處：llm/kernel/main.md:28 在 llm-carry（aa4844be6）就已改成「它是 L 的 llm 面向夾」，不用動；agent/ext.md「X 這一級能帶上、拿掉的」補一句「同名子夾就是 X 的面向夾」。這兩頁的中文是手寫的（不在 spec-zh/.gen），中文 agent/ext.md 沒跟上這句。"
       ],
-      "next": [
-        "規範 agent/ext.md 指到 aspect.md 的那一句、llm/kernel/main.md:28 的「是擺法，不是另一種叫法」還沒改（原本等 llm-carry 交完；llm-carry 已交，aa4844be6、e4f38d587、7d29fa36e），可以補了，要加的字在 ext-facet-1218 的 10；我沒查這兩處今天是否已改，補前先看。",
-        "替身夾的規範放 base/real.md（他 12-18「替身夾？隨意。」，照建議），收件那條線施工時寫。"
-      ],
+      "next": "替身夾的規範放 base/real.md（他 12-18「替身夾？隨意。」，照建議），收件那條線施工時寫。",
       "see": [
         "[ext-facet-1218](../thinking/2026-12/18/ext-facet-1218/README.md)",
         "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
