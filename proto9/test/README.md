@@ -1,6 +1,6 @@
 # proto9/test
 
-Regression harnesses: `aos decl` (the `.decl` reader and the `--check` linker) in `decl/`, the namespace start in `ns/`, eca in `eca/`. Not installed (install copies lib, src, tool only).
+Regression harnesses: `aos decl` (the `.decl` reader and the `--check` linker) in `decl/`, the namespace start in `ns/`, eca in `eca/`, the llm client and the hook seal in `llm/`. Not installed (install copies lib, src, tool only).
 
 ## Run
 
@@ -52,3 +52,9 @@ plus those under `--corpus` (listed in `<work>/corpus.txt`). Needs `--base`.
   `A`/`B`/`D`/`N` call aos with a fake home and/or fake interface folder). STDOUT/STDERR are compared without the last newline.
 - A harness: a script that sources `lib.sh`, calls `init <name> <home> <work>`, ends with `finish`; list it in `HARNESSES` in `run`.
 - Keep each file within 300 lines, 8 KB, 200 chars a line; kill any helper process you start by its recorded pid.
+
+## Harnesses in `llm/`
+
+| Name | Files | What |
+|---|---|---|
+| llm-edge | edge.sh, edge.py | `oaicli.body_text`: a key escaped in a UTF-16 JSON body never shows; `hook_seal` returns when a hook's lookup stalls. No kernel |

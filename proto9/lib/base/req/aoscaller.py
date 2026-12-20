@@ -23,7 +23,7 @@ def req_stream(t, argv, in_file, write, write_err=None):
 
 
 def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None, nostart=None,
-                partial=False, stderr=subprocess.STDOUT, maxout=None):
+                partial=False, stderr=subprocess.STDOUT, maxout=None, before=None):
     """Run t (a file, or a folder with an exec metatable) with all of stdin given and all output collected: (exit code,
     text). 127 = t is not there, 126 = cannot be run. 124 = timed out, 130 = cancelled (both kill the process group and
     everything below it: killtree).
@@ -33,7 +33,9 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, "Only stdout is the result" in aos-spec/llm/tooldef).
     maxout: at most this many bytes of output are taken; more ends it as a timeout does (killtree): 1, an English line (ours).
     procs (a set): p is in it while it runs, for another thread's killtree/killpg (kill_children); p is reaped only under
-    p.aos_lock, so those never signal its pid once it was given out again."""
+    p.aos_lock, so those never signal its pid once it was given out again.
+    before: called once t is found, right before Popen (t is not looked up again); what it returns, unless None, is
+    returned as it is and nothing is started (a hook: the proc is ending, and its count of hooks being spawned)."""
     env = env or os.environ
     try:
         found = exec_target(t, env)
@@ -58,6 +60,10 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
         if cancel is not None and cancel.is_set():
             return 130, 'cancelled\n'
         return 124, f'timed out after {timeout:g} s\n'
+    if before is not None:
+        got = before()
+        if got is not None:
+            return got
     try:
         p = subprocess.Popen([f] + list(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
                              start_new_session=True, env=exec_env(env, obj), cwd=cwd)

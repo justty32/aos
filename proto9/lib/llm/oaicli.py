@@ -11,6 +11,8 @@ import oaimask
 
 CONNECT_TIMEOUT = 10      # s to connect (and for TLS), counted apart from --timeout (the wait for the answer)
 ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+FLAT_HIDDEN = ('(body not shown: read without its NULs to mask the key, it is not JSON but holds a \\, where an '
+               'escape could hide the key)')
 
 
 class Failed(Exception):
@@ -112,12 +114,14 @@ def body_text(raw, key):
     its first bytes), so a JSON body is judged JSON as it is. But where the key is in its bytes with the NULs taken out
     (as plain bytes in a body read as UTF-16, it would show as mojibake, got back by encoding it again; as UTF-16 or 32,
     either byte order, its letters with NULs between), and the body is not plain UTF-8 with no NUL, it is read as UTF-8
-    with every NUL dropped: the key then stands as it is, and is masked."""
+    with every NUL dropped: the key then stands as it is, and is masked. Read so, text that is not JSON but holds a \\
+    (UTF-16 JSON with non-ASCII in it) is not shown at all: an escape there (\\u0031) could hide the key from mask."""
     enc = json.detect_encoding(raw)
     flat = raw.replace(b'\0', b'')
     if key and key.encode() in flat and (enc not in ('utf-8', 'utf-8-sig') or flat != raw):
         flat = flat[2:] if flat[:2] in (b'\xff\xfe', b'\xfe\xff') else flat      # a UTF-16 or 32 BOM off too
-        return mask(flat.decode('utf-8-sig', 'replace'), key)
+        t = flat.decode('utf-8-sig', 'replace')
+        return FLAT_HIDDEN if '\\' in t and oaimask.is_json(t) is False else mask(t, key)
     return mask(raw.decode(enc, 'replace'), key)
 
 

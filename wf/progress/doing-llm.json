@@ -2,13 +2,14 @@
   "_title": "進行中：llm",
   "open": {
     "llm-kernel-tails": {
-      "title": "llm kernel 收尾：第七審剩兩個邊緣，記待辦",
+      "title": "llm kernel 收尾：第七審剩一個邊緣，記待辦",
       "status": "open",
       "flow": "",
-      "what": "preset 一串模型那條（`5e6a16dcb`…`25acec573`）審了七輪，都已在安裝（c2710b86d，12-20 09:13）裡、已上線；他同意第七審只剩邊緣就停。astra #250 剩：(1) oaicli.py:117 上游錯誤回 UTF-16LE JSON、內含非 ASCII 字又含明文金鑰時走 flat，只遮明文，JSON 跳脫寫的金鑰（\\u0031）留著；(2) prochook.py:169 與 aoscaller.py:42 run_capture 在 Popen 前再查一次 target，只有第二次查時掛載失聯，hook_seal 會無限等。另 llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出。這三處 12-19 還沒修（未見修它們的 commit）。",
-      "next": "有空再修 (1)（flat 命中又非普通 UTF-8 時整段換固定字）與 (2)（把計數與封印檢查移進 run_capture 的 Popen 前）；修了要等下次換版才上線。",
+      "what": "preset 一串模型那條（`5e6a16dcb`…`25acec573`）審了七輪，都已在安裝（c2710b86d，12-20 09:13）裡、已上線；他同意第七審只剩邊緣就停。astra #250 的 (1) oaicli 跳脫金鑰、(2) hook 第二次查目標卡住，12-20 由 llm-edge-1220 修了（只在 repo，等換版）。剩：llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出（12-20 看過還沒修）。",
+      "next": "有空再修 llmkpart.py:187 那個 RecursionError；修了要等下次換版才上線。",
       "see": [
-        "`git show 25acec573`"
+        "`git show 25acec573`",
+        "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)"
       ],
       "since": "2026-12-18"
     },

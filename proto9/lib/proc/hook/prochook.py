@@ -4,7 +4,7 @@
 # kernel's --content) gets the event with one more key the gate's caller passes; others get the event as it is.
 # Callbacks for the domain (no-ops here, called outside the lock): hook_added, hook_removed, hook_outcome; the hooks'
 # env: hook_env (ours plus AOS_HOOK_EVENT unless the domain overrides it).
-import contextlib, json, os, re, threading, time
+import json, os, re, threading, time
 
 import aoslib as L
 import aoslater
@@ -162,19 +162,20 @@ class HookMixin:
             ns['why'] = str(e)
         else:
             env = self.hook_env(event)
-            with contextlib.suppress(Exception):     # looked up first: a stuck file system stalls here, before the
-                L.exec_target(words[0], env)          # count, where hook_seal need not wait (run_capture says why not)
             st = Starting(self)
-            with self.cv:      # the seal looked at once more, then counted as being spawned until settled
-                if self.hsealed or (cancel is not None and cancel.is_set()):
-                    return SEALED
-                st.on, self.hspawning = True, self.hspawning + 1
+            def count():      # run_capture's last step before Popen, after its one lookup (a stuck file system stalls
+                with self.cv:  # there, uncounted): the seal looked at once more, then counted as being spawned until settled
+                    if self.hsealed or (cancel is not None and cancel.is_set()):
+                        return SEALED, ''
+                    st.on, self.hspawning = True, self.hspawning + 1
             try:
                 t0 = time.monotonic()
                 rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=st, cancel=cancel,
-                                         env=env, nostart=ns)
+                                         env=env, nostart=ns, before=count)
             finally:
                 st.settle()
+            if rc == SEALED:
+                return SEALED
         if 'why' in ns:     # "A hook cannot be called" in aos-spec/proc/hook: let it through; one English warning line in the log
             if self.hsealed or (cancel is not None and cancel.is_set()):     # but the proc ended or the caller left first
                 return SEALED
