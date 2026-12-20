@@ -45,9 +45,15 @@ class PeekMixin:
             sid = E.read_session(self.proc, kind)
             scr = (f'open ({E.attach_cmd(self.root())})' if self.screen_up() else 'closed')
             a2a = self.eca_a2a(self.llm_seen())
+            run, why = self.llm_run_argv()    # takes self.cv itself, so not under it; a line that cannot run now must not say "on"
+            if run and not L.runnable(run[0]):      # the target gone since llm set (as llm set tests it): llm_run_argv only replaces words
+                why = f'{run[0]} is not there or not runnable'
             more = ''
             if kind in A2A.HAS_INBOX:      # "The eca-a2a switch" in aos-spec/agent/eca/eca-a2a: on by default; a fifth line either way (codex, pi: none, as before)
-                more = (f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n')
+                if why:
+                    more = f'a2a: off (the llm line cannot be called now: {L.one_line(why, 200)})\n'
+                else:
+                    more = f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n'
             more += slot_line(self.proc)      # only with AOS_ECA_KERNEL: waiting, held or none (agentecaslot)
             out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0

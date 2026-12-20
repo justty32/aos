@@ -1,6 +1,6 @@
 # proto9/test
 
-Regression harnesses: `aos decl` (the `.decl` reader and the `--check` linker) in `decl/`, the namespace start in `ns/`. Not installed (install copies lib, src, tool only).
+Regression harnesses: `aos decl` (the `.decl` reader and the `--check` linker) in `decl/`, the namespace start in `ns/`, eca in `eca/`. Not installed (install copies lib, src, tool only).
 
 ## Run
 
@@ -39,6 +39,12 @@ plus those under `--corpus` (listed in `<work>/corpus.txt`). Needs `--base`.
 | Name | Files | What |
 |---|---|---|
 | ns-exec-link | exec-link.sh | `kernel exec --ns` of a source folder whose `.exec` is a link, a link to a link, or goes through a folder link: it must start, and the folder the link leads out of must not be given. Boots `<work>/ns-exec-link/r`, shut down by a trap |
+
+## Harnesses in `eca/`
+
+| Name | Files | What |
+|---|---|---|
+| eca-peek-llm | peek-llm.sh | `eca peek status` a2a line while the llm line points at a missing eca-llm: `a2a: off (…cannot be called…)`, a say ends in `waiting: … llm failed`, the stub `claude` (first on PATH, never a real CLI) is not run; with the line fixed: `a2a: on, wait 30 s`. Boots `<work>/eca-peek-llm/r`, shut down by a trap |
 
 ## Add a test
 
