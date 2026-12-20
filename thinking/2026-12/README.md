@@ -23,4 +23,4 @@
 | [2026-12-17](17/README.md) | 16 | 晚（家機）：翻舊點子 old-ideas-1217 |
 | [2026-12-18](18/README.md) | 4 | llm-proxy-shape-1218（llm-proxy 一個物件兩種身分，重對 cost-llm 13～19，四題待裁）；ext-facet-1218（物件的面向與協議、掛載的 .exec 連結，十題待裁）；call-abi-1218（統一的呼叫介面與宣告格式 .decl，十二題待裁）；llm-carry-1218（帶上 llm 的施工紀錄：按鈕、通知、llm-setup、規範；活樹等換版） |
 | [2026-12-19](19/README.md) | 3 | 早（家機）：B 段複審（拒改歷史套所有 eca、Esc 改成丟掉）；家機 llm-proxy 換成一個物件、提示放 aos-private、haiku 真打通；fable、astra 想 12-18 深聊（think-1219）；.decl 第一版前五步施工（decl-v1-1219）；spec-zh 改由 haiku 產（spec-zh-1219） |
-| [2026-12-20](20/README.md) | 32 | book-simple-1220；llm-from-1220；spec-zh-out-1220；alt-audit-1220；decl-agent-1220；decl-llm-1220；fix-mismatch-1220；decl-eca-1220 |
+| [2026-12-20](20/README.md) | 33 | book-simple-1220；llm-from-1220；spec-zh-out-1220；alt-audit-1220；decl-agent-1220；decl-llm-1220；fix-mismatch-1220；decl-eca-1220；decl-agentext-1220 |
