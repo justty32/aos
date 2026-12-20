@@ -2,7 +2,7 @@
 
 # res-kernel-1220：proc 怎麼找到管它資源的 kernel
 
-← [12-20](../README.md)｜簡報 [brief](brief.md)｜前情 [eca-kernel-1219](../../19/eca-kernel-1219/plan.md)、[layers-1219](../../19/layers-1219/README.md)｜進度條目 `eca-kernel`（`wf/progress/doing-eca.json`）
+← [12-20](../README.md)｜簡報 [brief](brief.md)｜規劃 [fable](fable.md)｜審 [review](review.md)｜前情 [eca-kernel-1219](../../19/eca-kernel-1219/plan.md)、[layers-1219](../../19/layers-1219/README.md)｜進度條目 `eca-kernel`（`wf/progress/doing-eca.json`）
 
 ## 他的話（12-20）
 
@@ -20,3 +20,8 @@
 ## 留給 fable 的題
 
 brief §7 六題；他說「不限制怎麼找」，規劃不能只定一種找法。
+
+## fable 的規劃與審（12-20）
+
+- [fable](fable.md)：規範只定「答案、三種結果、看得見」，不定找法；建議找法是沿路往上找最近的 `kernel/procs/<名>`（attention 已這樣找 user），自己的檔與環境變數當例外；root 什麼都不帶。
+- [review](review.md)：框架可用；但把 eca 從「誰問才算」翻成「底下全算」當成已定，連窗口 `main` 也算，eca-kernel 停或滿時窗口會卡；環境變數排在往上找前面會讓外層蓋掉較近的；`none` 撞 `slot: none`。留他四題：綁定放哪、預設誰被算、單一 proc 怎麼豁免、`aos-boot` 要不要丟掉三個變數。
