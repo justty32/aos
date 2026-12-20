@@ -60,7 +60,7 @@ When W stops (see "Answer pending calls before stopping" in aos-spec/proc):
 
 - Immediately reply `stopping` with exit code 1 to queued sends and new sends received while stopping.
 - For a send in progress but not yet submitted to the page (typed but not sent), do not submit it; return 1.
-- For an already submitted message, press stop on the page and return 3. Send the end frames, then stop.
+- For an already submitted message, press stop on the page and return 7. Send the end frames, then stop.
 
 ## Limit and status
 

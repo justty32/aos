@@ -113,9 +113,9 @@ class PageMixin:
                             j.resume = False
                             d = dict(j.for_tab(self.conf['limit']), resumed=True)
                         else:
+                            d = j.for_tab(self.conf['limit'])     # before the job is taken: a failure here must not leave it given
                             j.state, j.given_at = 'given', time.time()
                             self.last_give = j.given_at
-                            d = j.for_tab(self.conf['limit'])
                         j.last_beat = time.time()
                         self.cv.notify_all()
                         return 200, d

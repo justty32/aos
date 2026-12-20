@@ -1,7 +1,7 @@
 # wcllmcall.py: the calls webchat-llm makes on a webchat proc W, and W's exit codes mapped to the llm's.
 # "The adapter's exit codes" in aos-spec/agent/wca/exit. One total budget (-t) shared by every call, limit, send --new or --throwaway
 # (a new session, the paste once more on a 4; W takes the old or this one off the page, the transfer never calls rm), and
-# the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 3 1, 4 retry, 5 5, 6 6; 124, 125, 126, 127 and anything else 1).
+# the mapping of W's exit codes to the llm's (0 0, 1 1, 2 2, 7 1, 4 retry, 5 5, 6 6; 124, 125, 126, 127 and anything else 1).
 import json
 import time
 
@@ -47,10 +47,10 @@ def send_open(w, prompt, how, budget, frm=None, model=None, effort=None, keep=Fa
     """Open a session with the whole prompt: how is "--new" (a wca's; W takes its old one off once this one answered)
     or "--throwaway" (W takes this one off after its answer; keep: send --keep leaves it); "Old conversations are not
     kept" and "Model calls that are not a round" in aos-spec/agent/wca. frm: --from, who it is done for ("Give a name
-    when sending to W"). -> (rc, session id or None, text-or-reason, went): rc is the llm's code (W's 3 is 1, a 4 opens
-    once more, "The adapter's exit codes"); went: the prompt went into the page (W's 0 or 3)."""
+    when sending to W"). -> (rc, session id or None, text-or-reason, went): rc is the llm's code (W's 7 is 1, a 4 opens
+    once more, "The adapter's exit codes"); went: the prompt went into the page (W's 0 or 7)."""
     for _ in range(2):
-        argv = ['webchat', 'send', how, '-j', '-t', f'{max(budget.left() - 1, 1):.1f}']
+        argv = ['webchat', 'send', how, '-j', '-t', f'{min(max(budget.left() - 1, 1), 1e9):.1f}']
         argv += ['--from', frm] if frm else []
         argv += ['--keep'] if keep else []
         argv += ['--model', model] if model else []
@@ -64,7 +64,7 @@ def send_open(w, prompt, how, budget, frm=None, model=None, effort=None, keep=Fa
                 return 1, None, 'webchat send gave an answer that is not {"session", "text"}', True
         if rc == 4:
             continue
-        if rc == 3:
+        if rc == 7:
             return 1, None, text, True
         return {2: 2, 5: 5, 6: 6}.get(rc, 1), None, text, False
     return 1, None, text, False

@@ -43,4 +43,4 @@ W is responsible for deleting `removing` conversations.
 
 ## After W stops and starts again
 
-Sends in progress at stop return 3 per "When W stops". On restart, treat conversations undecided at stop as unanswered and clean up per "How a new conversation is tidied up".
+Sends in progress at stop return 7 per "When W stops". On restart, treat conversations undecided at stop as unanswered and clean up per "How a new conversation is tidied up".

@@ -6,7 +6,7 @@
 # answer, --keep leaves it) and reads the page's reply, always with --from ("--from" in spec webchat/main-queue: programs
 # always give a name): X, or "webchat-llm" with no agent. A wca's call goes on in its own conversation (wcllmsession).
 # Exit 0 answered, 1 not answered, try later (reason in English on stdout), 2 a bad call, 5 needs a person or cannot
-# fit, 6 over the page limit: compact first (a wca only). W's 3 is never passed on ("webchat's 3 is not an llm's 3").
+# fit, 6 over the page limit: compact first (a wca only). W's 7 (sent, no whole answer) is never passed on.
 import argparse
 import json
 import os

@@ -33,13 +33,13 @@ Reasons for 1:
 
 Reasons for 2:
 
-- Invalid argv.
+- Invalid argv (including a `-t` that is not a finite number above 0).
 - Empty message.
 - Message too long (see "Too long").
 - Unsupported optional item (see "Optional items").
 - Model or effort cannot be selected on the page.
 
-Reasons for 3:
+Reasons for 7:
 
 - `-t` expired, and W pressed stop on the page.
 - The page returned an error, including exhausted quota.
@@ -60,7 +60,7 @@ Reasons for 5:
 - A hook blocked the send (see "Blocked by a hook").
 - A limit was reached (see "Limit on conversations opened under a name" and "Limit on sends since W started").
 
-If detected only after sending the message, return 3, not 5.
+If detected only after sending the message, return 7, not 5.
 
 After 6, continue with `--new` to open another conversation. The page does not carry earlier text over.
 

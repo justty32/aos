@@ -6,7 +6,7 @@
 # script that does not say it can reload, 5 the page reloaded but no script came back within -t.
 import time
 
-from wcbase import parse_flags
+from wcbase import parse_flags, wire
 from wcpage import Job
 import proclib as P
 
@@ -62,9 +62,9 @@ class ReloadMixin:
                 self.cv.wait(0.2)
 
     def reloaded(self, out, t0, rc, text):
-        self.log(f'reload-page -> {rc} in {time.time() - t0:.1f} s' + (f': {text}' if rc == 0 else ''))
+        self.log(f'reload-page -> {wire(rc)} in {time.time() - t0:.1f} s' + (f': {text}' if rc == 0 else ''))
         if rc == 0:
             out.write(text + '\n')
             return 0
-        return P.reply(out, rc, self.fail_text(text))
+        return P.reply(out, wire(rc), self.fail_text(text))
 

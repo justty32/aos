@@ -46,9 +46,18 @@ FROM_MAX = 256           # "--from" in spec webchat/main-queue
 ONLINE_GRACE = 5         # ours: the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
 MAX_BODY = 8 << 20       # ours: 8 MiB a request
+MAX_TIMEOUT = 1e9        # ours: the biggest -t (about 30 years); "inf" and "nan" are not numbers of seconds
 MAX_QUIET = 600          # ours: a tab may say it goes quiet for at most this long
 CODES = {'notsent': 1, 'bad': 2, 'sent': 3, 'gone': 4, 'human': 5}   # the page's codes -> "send's exit codes";
 # bad: nothing sent, the page cannot do what the job asks (a model or effort it cannot pick, over the limit)
+NOANS = 7                # send's exit code for "sent, but no complete answer"; inside W a job still ends with 3 (base's 3 is not ours)
+
+
+def wire(rc):
+    """A job's internal result code -> the exit code the caller gets (3 -> NOANS)."""
+    return NOANS if rc == 3 else rc
+
+
 NOID = 'aos-no-id'       # what the tab says for a chat it sent to but whose id it has not seen: W takes it as no id
 OVER = 6                 # "Does not fit": what the conversation holds and this message are over the limit
 CONF_DEFAULT = {'port': 41319, 'limit': 300000, 'running': 1, 'gap': 0, 'timeout': 240, 'token_file': None,
@@ -117,8 +126,8 @@ def parse_flags(argv, allowed, words=True):
     if 'timeout' in got:
         try:
             got['timeout'] = float(got['timeout'])
-            if not got['timeout'] > 0:
+            if not 0 < got['timeout'] <= MAX_TIMEOUT:      # inf and nan would overflow the timer once the job is taken
                 raise ValueError
         except ValueError:
-            raise Bad(f'-t takes a number of seconds above 0, not "{got["timeout"]}"') from None
+            raise Bad(f'-t takes a number of seconds above 0 (and finite), not "{got["timeout"]}"') from None
     return got, rest

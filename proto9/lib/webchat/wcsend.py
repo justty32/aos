@@ -3,12 +3,12 @@
 # before_send hook, max_sends (W's own, 5), the queue and which conversation a send goes to when its turn comes ("Which
 # conversation send uses"; one message per conversation at a time; "Limit on conversations opened under a name" -> 5;
 # "Does not fit" -> 6), a current conversation the page lost (a new one at once), waiting for the tab ("send -t": a
-# timeout after the message went in presses stop, 3; "Cancelling"), the reply and its log line, queue and limit.
+# timeout after the message went in presses stop, 7; "Cancelling"), the reply and its log line, queue and limit.
 import json, time
 
 import aoslib as L
 import proclib as P
-from wcbase import Bad, OVER, REMOVING, chars, parse_flags
+from wcbase import Bad, NOANS, OVER, REMOVING, chars, parse_flags, wire
 from wcpage import Job
 
 FLAGS = ('--session', '--new', '--throwaway', '--keep', '-t', '--timeout', '--from', '-j', '--model', '--effort')
@@ -224,7 +224,7 @@ class SendMixin:
 
     def sent(self, out, t0, sid, frm, n, rc, text, got):
         """The reply of a send and its log line (no message, answer or page id in the log: "W's log")."""
-        self.log(f'send {sid or "-"} from {frm} {n} chars -> {rc} in {time.time() - t0:.1f} s')
+        self.log(f'send {sid or "-"} from {frm} {n} chars -> {wire(rc)} in {time.time() - t0:.1f} s')
         if rc == 0:
             if got.get('j'):
                 out.write(json.dumps({'session': sid, 'text': text}, ensure_ascii=False) + '\n')
@@ -233,7 +233,7 @@ class SendMixin:
             return 0
         if rc == 3:
             out.write(self.fail_text(f'sent, but no whole answer came: {text}') + '\n' + f'{sid or "-"}\n')
-            return 3
+            return NOANS
         return P.reply(out, rc, self.fail_text(text))
 
     # ----- queue, limit ("webchat queue", "limit" in spec webchat/main-queue) -----

@@ -66,7 +66,7 @@ def answer(req, args, budget, x):
             open(rec.newmark, 'w').close()
         rec.save()
         return 1 if rc == 4 else rc, got
-    if rc:                                    # it went in, no whole answer (W's 3): pending stays, so the next call
+    if rc:                                    # it went in, no whole answer (W's 7): pending stays, so the next call
         if sid is None:                       # opens a new one; W still has the one this wca had as its current one
             d['session'] = keep.get('session') if keep.get('webchat') == w else None    # (a new one that got no
         rec.save()                            # answer W takes off itself, "Old conversations are not kept")
@@ -113,18 +113,18 @@ def shape(req, hist, k, lim, ids, rec, warnings, note=''):
 
 def send(w, sid, text, args, budget, x):
     """-> (rc, answer text or reason, session id, went): rc is the llm's (0, 1, 2, 5, 6) or 4 (W does not know sid); went
-    = it went into the page (W's 3: no whole answer); the session it went into (a new one's id; None when W's 3 left
+    = it went into the page (W's 7: no whole answer); the session it went into (a new one's id; None when W's 7 left
     it unnamed). --from X always ("Give a name when sending to W" in aos-spec/agent/wca): W's current session of this wca is the one --new replaces."""
     if sid is None:
         rc, new, got, went = C.send_open(w, text, '--new', budget, x, args.model, args.effort)
         return rc, got, new, went
-    argv = ['webchat', 'send', '-j', '--session', sid, '--from', x, '-t', f'{max(budget.left() - 1, 1):.1f}']
+    argv = ['webchat', 'send', '-j', '--session', sid, '--from', x, '-t', f'{min(max(budget.left() - 1, 1), 1e9):.1f}']
     rc, got = C.call(w, argv, text.encode('utf-8'), budget)
     if rc == 0:
         try:
             return 0, str(json.loads(got.splitlines()[-1])['text']), sid, True
         except (ValueError, KeyError, IndexError, TypeError):
             return 1, 'webchat send gave an answer that is not {"session", "text"}', sid, True
-    if rc in (3, 4):
-        return (1 if rc == 3 else 4), got, sid, rc == 3
+    if rc in (7, 4):
+        return (1 if rc == 7 else 4), got, sid, rc == 7
     return {2: 2, 5: 5, 6: 6}.get(rc, 1), got, sid, False

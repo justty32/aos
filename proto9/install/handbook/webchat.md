@@ -40,7 +40,7 @@ Spec: `iface/webchat/main.md#/Where W accepts requests`
 - Go on in conversation s3, the id in JSON:
   `echo 'the message' | aos req W webchat send --session s3 -j --from me`
 
-Mind: exit 3 means sent but not fully answered, so do not send it again as it is; 6 means the conversation is full. `iface/webchat/main-send.md#/send's exit codes`
+Mind: exit 7 means sent but not fully answered, so do not send it again as it is; 6 means the conversation is full. `iface/webchat/main-send.md#/send's exit codes`
 Spec: `iface/webchat/main-send.md#/send sends one message`
 Spec: `iface/webchat/main-send.md#/Which conversation send uses`
 
@@ -123,4 +123,4 @@ How one `send` goes, in the order it happens:
 
 What happens when W stops and starts again:
 
-1. Sends that were running get 3, and conversations not yet answered are tidied up as unanswered. `iface/webchat/main-stage.md#/After W stops and starts again`
+1. Sends that were running get 7, and conversations not yet answered are tidied up as unanswered. `iface/webchat/main-stage.md#/After W stops and starts again`

@@ -17,7 +17,7 @@ def _num(d, k, lo, intonly=False, null=False):
     v = d[k]
     if v is None and null:
         return
-    if isinstance(v, bool) or not isinstance(v, int if intonly else (int, float)) or v < lo:
+    if isinstance(v, bool) or not isinstance(v, int if intonly else (int, float)) or not lo <= v < float('inf'):    # inf and nan are no numbers here
         raise ConfError(f'"{k}" is {"an integer" if intonly else "a number"} >= {lo}' + (' or null' if null else '')
                         + f', not {json.dumps(v)}')
 
