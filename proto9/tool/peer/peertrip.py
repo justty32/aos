@@ -1,7 +1,8 @@
 # peertrip.py: what one sync carries from step to step: the port's settings and state, the install's mail modules, its counts, and what to tell the port's agent.
 """Trip(conf) is made once a sync. The install's own modules are found through $AOS_HOME/lib/base/aospath.py (the one
 module that knows where each folder of the install is): mailput.put_to puts a letter into a mail door and says whether
-it surely went in, mailspool.check_letter checks one, and aospath.prog names the shipped delivery program. They are
+it surely went in, mailspool.check_letter checks one, aospath.prog names the shipped delivery program, and aosmt.place_stub (used by
+peerstub) puts a small program for it in a stub. They are
 the install's, not the spec's: a new version of aos may change them."""
 import importlib
 import os
@@ -25,6 +26,7 @@ def mail_modules():
         sys.path.insert(0, base)
     try:
         aospath = importlib.import_module('aospath')
+        importlib.import_module('aosmt')      # peerstub.make uses its place_stub
         return importlib.import_module('mailput'), importlib.import_module('mailspool'), aospath.prog('mail-exec')
     except (ImportError, KeyError) as e:
         raise NoInstall(f'the install at AOS_HOME does not have what a port needs ({e}): this program follows the '

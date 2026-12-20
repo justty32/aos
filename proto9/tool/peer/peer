@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# peer: the program of a port (N/peer/.exec links here): sync, ls, status, hold, go for the port it was run through.
+# peer: the program of a port (N/peer/.exec is a small program that runs it): sync, ls, status, hold, go for the port it was run through.
 """usage: aos exec <port>/peer sync | ls | status | hold [<time>] [why...] | go | help
   sync     one trip now: fetch the hub repo, unload what came for this machine into the mailboxes, match the stubs to
            the other machine's list, load the letters waiting in the stubs into one bundle, push. One result line.

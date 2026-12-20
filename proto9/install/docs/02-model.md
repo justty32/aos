@@ -15,11 +15,12 @@
 # 甲：起一隻 fsm-text（沒給 AOS_LLM_KERNEL 也起得來），換它的 llm；金鑰檔放 $AOS_HOME 外面
 aos req ~/aos/run/root kernel exec --name f1 --cwd <工作夾> $AOS_HOME/src/fsm-text
 aos req ~/aos/run/root/kernel/procs/f1 agent llm set $AOS_HOME/lib/llm/openai-text --url https://<主機>/v1/chat/completions --model <上游的真名> --key-file <金鑰檔>
-# 乙：$AOS_HOME 外面開夾 L，只放這個連結與 L/llm/conf.json，再 kernel exec L
-ln -s $AOS_HOME/lib/llm/kernel/llm-kernel L/.exec
+# 乙：$AOS_HOME 外面開夾 L：抄出廠的 llm 夾（.exec 小程式、meta.json 的 mapping、llm/conf.json），改 L/llm/conf.json，再 kernel exec L
+cp -r $AOS_HOME/src/llm L
+# L/llm/conf.json 改成（以下一行）：
 {"models": [{"name": "smart-good", "about": "…", "openai": {"url": "https://<主機>/v1/chat/completions", "model": "<上游的真名>"}, "key_file": "<金鑰檔>"}], "presets": []}
 ```
 
 `agent llm set` 成功時不印字（退 0）；用 `aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 60 "Say OK in one word."` 問一句，驗接上沒。
 
-乙別整個複製 `src/llm`（`.exec` 是相對連結，搬出去就斷）；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`（規範 `llm/kernel/impl/main.md`）。
+乙抄的 `L/.exec` 是讀 `AOS_HOME` 的小程式（不是連結），L 放哪都行、安裝搬了也照跑；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`（規範 `llm/kernel/impl/main.md`）。

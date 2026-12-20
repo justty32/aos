@@ -1,12 +1,16 @@
 # peerstub.py: the stubs under N/root (one folder an agent of the other machine, holding only a mail door) and this machine's own list of agents.
 """"Stubs" in aos-spec/other/peer. A stub for the agent at a/b is N/root/a/b with:
 
-  agent/mail/.exec         a link to the shipped delivery program (it finds nobody running and uses agent/mail/spool)
+  agent/mail/.exec         a small program that runs the install's delivery program for this folder (it finds nobody
+                           running and uses agent/mail/spool); agent/mail/meta.json maps ".exec" to that program
   agent/mail/spool/        where that program puts a letter
   agent/mail/door/spool/   where `mail send` puts a letter itself
 
-A stub is made with mkdir and one symlink, and taken away with rmdir only: anything else found in it stays.
+The two files are written by the install's aosmt.place_stub, the way an agent makes its own (no link into the install).
+A stub is made with mkdir and those two files, and taken away with rmdir and unlink only: anything else found in it stays.
 Letters are looked at without following a link, as input nobody vouches for."""
+import errno
+import json
 import os
 
 import peeraddr
@@ -25,16 +29,29 @@ def is_stub(stubs, rel):
 
 
 def make(stubs, rel, mail_exec):
-    """Make the stub of rel. One already there stays as it is, but for its link when that points somewhere else (an
-    install that has moved): it is pointed at mail_exec again, as peer-setup does with N/peer/.exec. Something there
-    that is no link stays. Raises OSError."""
+    """Make the stub of rel. One already there stays as it is, but for its delivery program: it is made as it should be
+    again (an old link to the install becomes the small program; one that points to an install that has moved is
+    right again), as peer-setup does with N/peer/.exec. Something there that is a folder stays. The install's
+    modules are on sys.path (peertrip.mail_modules). Raises OSError."""
+    import aosmt
     for w in WHICH.values():
         os.makedirs(_dir(stubs, rel, *w), mode=0o700, exist_ok=True)
-    link = _dir(stubs, rel, 'agent', 'mail', '.exec')
-    if os.path.islink(link) and os.readlink(link) != mail_exec:
-        os.unlink(link)
-    if not os.path.lexists(link):
-        os.symlink(mail_exec, link)
+    mail = _dir(stubs, rel, 'agent', 'mail')
+    try:
+        aosmt.place_stub(mail, mail_exec)
+    except ValueError as e:
+        raise OSError(errno.EINVAL, f'{e}', os.path.join(mail, 'meta.json'))
+
+
+def _only_mapping(path):
+    """True when the file is meta.json as place_stub writes it for a stub: nothing but the mapping of .exec."""
+    raw, _ = peerfile.read_plain(path, 4096)
+    try:
+        doc = json.loads(raw.decode('utf-8')) if raw is not None else None
+    except ValueError:
+        return False
+    return isinstance(doc, dict) and list(doc) == ['mapping'] and isinstance(doc['mapping'], dict) \
+        and list(doc['mapping']) == ['.exec']
 
 
 def stubs_there(stubs):
@@ -96,10 +113,14 @@ def drop(stubs, rel):
     upward until one is not empty or N/root is reached."""
     if waiting(stubs, rel):
         return False
-    try:
-        os.unlink(_dir(stubs, rel, 'agent', 'mail', '.exec'))
-    except OSError:
-        pass
+    mail = _dir(stubs, rel, 'agent', 'mail')
+    for name in ('.exec', 'meta.json'):
+        if name == 'meta.json' and not _only_mapping(os.path.join(mail, name)):
+            continue      # one with more in it is not ours alone: it stays (and so does the folder)
+        try:
+            os.unlink(os.path.join(mail, name))
+        except OSError:
+            pass
     for parts in (WHICH['door'], WHICH['door'][:-1], WHICH['spool'], ('agent', 'mail'), ('agent',)):
         try:
             os.rmdir(_dir(stubs, rel, *parts))

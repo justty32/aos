@@ -11,7 +11,7 @@ cp "$TP/p9ft/p9ft" "$TP/p9ft/aos-mount" "$TP/p9ft/aos-unmount" "$TP"/p9ft/*.py "
   && chmod 755 "$D/lib/p9ft/p9ft" "$D/lib/p9ft/aos-mount" "$D/lib/p9ft/aos-unmount" || die "copy p9ft failed"
 
 # lib/peer: the port program (proto9/tool/peer: peer, peer-setup, the modules, and eca-peer/, the files peer-setup puts a
-# port's agent together from; not README.md). A port's N/peer/.exec links to lib/peer/peer, so a port runs what is
+# port's agent together from; not README.md). A port's N/peer/.exec is a small program running lib/peer/peer, so a port runs what is
 # installed, not the repo; peer-setup is bin/aos-peer-setup. eca-peer/ is a template (its llm line has no allow rules, its
 # system text has blanks to fill), not a source folder kernel can start, so it is not in src/.
 cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a "$TP/peer/eca-peer" "$D/lib/peer/eca-peer" \

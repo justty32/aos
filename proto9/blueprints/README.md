@@ -2,7 +2,7 @@
 
 # proto9/blueprints：藍圖
 
-← [proto9](../README.md)｜工具：[proto9/tool/blueprint](../tool/blueprint/README.md)（`aos-blueprint`、藍圖裡 import 的 `aos_blueprint.py`、四個函式的說明）
+← [proto9](../README.md)｜工具：[proto9/tool/blueprint](../tool/blueprint/README.md)（`aos-blueprint`、藍圖裡 import 的 `aos_blueprint.py`；四個函式的說明在 [docs/01](../tool/blueprint/docs/01-functions-and-files.md)）
 
 使用者 12-17：「~/repo/aos/proto9/blueprints底下的實作，應該是放在tool/blueprint，而proto9/blueprints/example才是他應該有的內容。」
 

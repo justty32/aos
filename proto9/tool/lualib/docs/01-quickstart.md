@@ -81,8 +81,11 @@ local a = aos.agent {
   name = "desk-clerk",
   runtime = rt,
   system = "You are a desk clerk.\n",
-  tools = { aos.tool { name = "now", description = "UTC time.", exec = aos.cmd "date -u +%Y-%m-%dT%H:%M:%SZ" } },
-  llm = rt .. "/../llm/fake-llm --model fake",
+  tools = {
+    aos.tool { name = "clock", description = "UTC time.", exec = aos.cmd "date -u +%Y-%m-%dT%H:%M:%SZ" },
+    "$AOS_HOME/tool/base/now",                              -- a tool of the install: written as a small program, not a link
+  },
+  llm = arg[2] and (rt .. "/../llm/fake-llm --model fake") or "$AOS_HOME/lib/llm/fake-llm --model fake",
 }
 io.write(aos.show(a))
 aos.build(a, arg[1] or "agent-out")
@@ -92,13 +95,16 @@ aos.build(a, arg[1] or "agent-out")
 
 ```
 .aos-lua-built	file	70
-.exec	link	/opt/aos/lib/agent/agent-src
+.exec	exec	321
 agent	dir
-agent/llm	file	48
+agent/llm	file	40
 agent/system.md	file	22
 agent/tools	dir
-agent/tools/now	dir
-agent/tools/now/.exec	exec	48
-agent/tools/now/tooldef.json	file	97
-meta.json	file	19
+agent/tools/clock	dir
+agent/tools/clock/.exec	exec	48
+agent/tools/clock/tooldef.json	file	99
+agent/tools/now	exec	352
+meta.json	file	74
 ```
+
+`runtime` 在 `$AOS_HOME` 底下（預設），`.exec` 就是一支小 sh 程式（執行時讀 `AOS_HOME`），`meta.json` 帶 `"mapping": {".exec": "$AOS_HOME/lib/agent/agent-src"}`；`now` 也是小程式。這樣的夾可以 `cp -r` 到別處，安裝搬了也照跑。給 `runtime` 一個 `$AOS_HOME` 之外的絕對路徑，`.exec` 就是連到那裡的絕對連結（這種夾不可搬）。

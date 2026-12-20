@@ -54,7 +54,7 @@ def _match_stubs(trip):
         trip.tell(f'list {why}', f'the list of {conf.peer} in the repo cannot be read ({why}); the stubs stay as they are')
         return
     have = set(peerstub.stubs_there(conf.stubs))
-    for rel in agents:      # one there already too: make only looks at its link again (an install that has moved)
+    for rel in agents:      # one there already too: make only looks at its delivery program again (an install that has moved)
         try:
             peerstub.make(conf.stubs, rel, trip.mail_exec)
             if rel not in have:

@@ -1,4 +1,4 @@
-用 lua 表寫一個 aos 資料夾、再真的寫出來的小 lib：`aos.lua`（一個檔，純 lua，lua 5.1、5.4、5.5、luajit 都能跑）與命令列 `aos-lua`；能寫一般的夾、工具夾、agent 原始碼夾。
+用 lua 表寫一個 aos 資料夾、再真的寫出來的小 lib：`aos.lua`（加兩個放在它旁邊的零件檔，純 lua，lua 5.1、5.4、5.5、luajit 都能跑）與命令列 `aos-lua`；能寫一般的夾、工具夾、agent 原始碼夾。
 
 # proto9/tool/lualib：lua 表 → aos 資料夾
 
@@ -11,9 +11,13 @@
 ```
 proto9/tool/lualib/
 ├── aos.lua        the module: local aos = require "aos"
+├── aos_agent.lua  part of aos.lua: aos.tool, aos.agent, aos.runtime (aos.lua loads it from its own folder)
+├── aos_build.lua  part of aos.lua: aos.build (same)
 ├── aos-lua        command line: runs a .lua file with require "aos" found; --show = dry run
 └── examples/      1-minimal.lua, 2-tool.lua, 3-agent.lua
 ```
+
+`aos.lua` 要用的兩個零件檔 `aos_agent.lua`、`aos_build.lua` 一定要跟它放同一夾（搬就三個一起搬；`require "aos"` 與 `aos-lua` 都從 `aos.lua` 自己的夾找它們，不看 `package.path`）。
 
 產出的資料夾**執行時不需要 lua**：lua 只在寫夾的那一刻用。
 

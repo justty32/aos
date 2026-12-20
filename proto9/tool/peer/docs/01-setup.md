@@ -1,0 +1,23 @@
+`aos-peer-setup` 架一個港口：用法、五件事、重跑與退出碼。
+
+← [README](../README.md)
+
+## 架一個港口
+
+港口是一隻 eca（N 是它的根基，`<放港口的夾>/<對面機器名>` 是連到它的連結）。一行架好，做過的步驟會跳過，可以重跑：
+
+```sh
+AOS_HOME=~/aos/home aos-peer-setup manjaro --self comp-wsl --root ~/aos/run/root --ports ~/aos/peer \
+    --repo git@github.com:justty32/aos-hub.git --window <窗口的根基>          # 路徑都要寫成絕對路徑
+aos exec ~/aos/peer/manjaro/peer sync                                          # 第一班：公布這台的清單
+```
+
+它做五件事，都不寫進 `$AOS_HOME`；用到的檔都從 `$AOS_HOME/lib/peer/` 拿（跑 repo 裡那支 `peer-setup` 也一樣），不連進 repo，做出來的夾也不含連進安裝的連結：
+
+1. 在 `<放港口的夾>/.src/eca-peer-<機器名>` 組出那隻 eca 的原始碼夾：安裝裡 `lib/peer/eca-peer/` 的檔，加上跑安裝程式的小程式（`.exec` 一支小程式加 `meta.json` 的 mapping，四支信與時間的工具、`mail_notify` 各一支小程式；都經 `$AOS_HOME` 找到安裝裡的檔，不是連結）。
+2. 在根的 kernel 底下起 `peer-<機器名>`（工作夾 `<放港口的夾>/.work/<機器名>`）。`--env NAME=VALUE` 會交給 `kernel exec`，例如選 CLI 用哪個帳號。
+3. 建連結 `<放港口的夾>/<機器名>`。
+4. 建 `N/peer`（`.exec` 是跑 `$AOS_HOME/lib/peer/peer` 的小程式加 `meta.json` 的 mapping，沒有連結；原本是舊的連結就換成小程式、說出來；`.exec` 若是夾，原樣留著、說出來、退 1；`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
+5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。
+
+`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：舊的連結換成小程式（會說）；安裝裡要的檔不在了它也會說。`AOS_HOME` 沒設、不是絕對路徑（例如 `.`、`home`）或含空白，或安裝裡沒有 `lib/peer/`（舊版）、`lib/peer/peer` 不能執行，它什麼都不動、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec`（一支小程式加 `agent/mail/meta.json` 的 mapping，用安裝的 `aosmt.place_stub` 寫）每次 `sync` 都對一次：不一樣（舊的連結、安裝換了路徑）就重寫，是夾的不動、說出來。拿掉門牌時這兩個檔一起拿掉（`meta.json` 裡還有別的東西就留著）。
