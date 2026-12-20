@@ -1,0 +1,9 @@
+{
+  "_note": "Runs only with --test: adds a real timer, waits for it to fire, and removes it (late.sh).",
+  "requires": [
+    {
+      "argv": [{"$env": "AOS_SPEC", "$path": "test/late.sh"}],
+      "timeout_ms": 8000
+    }
+  ]
+}

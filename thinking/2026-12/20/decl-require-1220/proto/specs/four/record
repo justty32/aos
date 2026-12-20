@@ -1,0 +1,4 @@
+#!/bin/sh
+# Appends the require JSON it is sent on stdin to a log file and always succeeds.
+cat >> "${TMPDIR:-/tmp}/decl-proto-sent.jsonl"
+exit 0

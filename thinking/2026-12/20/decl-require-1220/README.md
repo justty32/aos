@@ -2,7 +2,7 @@
 
 # decl-require-1220：.decl 改成 `{envs, requires, use}`
 
-← [12-20](../README.md)｜原話 [words](words.md)（原話檔[第 727、728 段](../../../quotes/aos-原話/第725段起.md)）｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜想的 [fable](fable.md)、[astra](astra.md)｜審 [review](review.md)
+← [12-20](../README.md)｜原話 [words](words.md)（原話檔[第 727、728 段](../../../quotes/aos-原話/第725段起.md)）｜簡報 [brief](brief.md)、[brief-2](brief-2.md)｜想的 [fable](fable.md)、[astra](astra.md)｜審 [review](review.md)｜原型 [proto](proto/README.md)
 
 這一步只收事實、講清楚題目，不提設計。
 
@@ -28,3 +28,10 @@
 - v1 的寫入端（proc、kernel、agent）每次啟動清掉 `X/.decl/` 的 `*.json`：`.decl/` 當題目位置前要先停或改名。
 - 第一步：scratch 裡兩支小腳本（`decl-check`、`aos-inst`）＋幾個題目夾，不動 v1。
 - 留給他兩題：v1 的 `calls` 退還是另存一張表；會動東西的檢查放 `S/test/` 還是 `proto9/test/`。
+
+## 他的裁決（12-20）
+
+選項框裡選的，review §6 兩題與第一步：
+1. **v1 `calls`（usage、help、args、cost）整個退場**。`aos help` 不再替沒在跑的物件從宣告印說明；`aos call` 兩側都答就請人明選；timer 的 usage 另放一檔。
+2. **會動東西、要等時間的檢查**（timer「最多晚 1 秒」「名字不回收」）**放 spec 夾的 `test/`**，同格式，明下才跑。
+3. **第一步：現在就做原型**。線 decl-proto-1220，成品在 [proto/](proto/README.md)。

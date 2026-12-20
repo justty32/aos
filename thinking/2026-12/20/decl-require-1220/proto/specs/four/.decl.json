@@ -1,0 +1,5 @@
+{
+  "_note": "The .decl.json place, with a custom use (record, relative to this folder) that logs what it is sent.",
+  "use": "record",
+  "requires": [["true"]]
+}

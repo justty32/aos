@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# decl-check: decides whether object X fits spec folder Y by running every require of Y's decl files through a use program.
+import json, os, signal, subprocess, sys, time
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import declref
+
+USAGE = "usage: decl-check X --spec Y [--test] [-v]"
+
+
+def out(*f):
+    print("\t".join(f))
+
+
+def usage(msg):
+    sys.stderr.write("decl-check: %s\n%s\n" % (msg, USAGE))
+    sys.exit(2)
+
+
+def jfiles(folder):
+    try:
+        names = sorted(os.listdir(folder), key=os.fsencode)
+    except OSError:
+        return []
+    return [os.path.join(folder, n) for n in names
+            if n.endswith(".json") and not n.startswith(".") and os.path.isfile(os.path.join(folder, n))]
+
+
+def places(y, test):
+    if test:
+        return jfiles(os.path.join(y, "test"))
+    one = lambda n: [os.path.join(y, n)] if os.path.isfile(os.path.join(y, n)) else []
+    return jfiles(os.path.join(y, "decl")) + one("decl.json") + jfiles(os.path.join(y, ".decl")) + one(".decl.json")
+
+
+def rres(v, path):
+    try:
+        return declref.resolve(v, path)
+    except ValueError as e:
+        raise ValueError("bad $ref: %s" % e)
+
+
+def load_decl(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        return None, "not JSON: %s" % str(e)[:100]
+    if not isinstance(d, dict):
+        return None, "not an object"
+    if not isinstance(d.get("requires"), list):
+        return None, "requires missing or not an array"
+    try:
+        envs = rres(d.get("envs", {}), path)
+        if not isinstance(envs, dict):
+            return None, "envs is not an object"
+        envs = {k: declref.text(v) for k, v in envs.items()}
+        use = declref.text(rres(d["use"], path)) if "use" in d else None
+        if use == "":
+            return None, "use is empty"
+    except ValueError as e:
+        return None, str(e)
+    return {"envs": envs, "use": use, "requires": d["requires"]}, None
+
+
+def killg(p, sig):
+    try:
+        os.killpg(p.pid, sig)
+    except OSError:
+        pass
+
+
+def run(use, line, env, limit):
+    """Returns (code, timed_out, ms, reason); code None = could not start."""
+    t0 = time.time()
+    try:
+        p = subprocess.Popen([use], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             env=env, start_new_session=True)
+    except OSError:
+        return None, False, 0, ""
+    timed = False
+    try:
+        so, err = p.communicate(line.encode("utf-8", "replace"), timeout=limit / 1000 if limit else None)
+    except subprocess.TimeoutExpired:
+        timed = True
+        killg(p, signal.SIGTERM)
+        try:
+            so, err = p.communicate(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            killg(p, signal.SIGKILL)
+            so, err = p.communicate()
+    lines = [l.strip() for l in (err.strip() or so).decode("utf-8", "replace").splitlines() if l.strip()]  # no stderr: a sub-check summary
+    reason = lines[-1].replace("\t", " ")[:200] if lines else ""
+    code = p.returncode
+    return (128 - code if code < 0 else code), timed, int((time.time() - t0) * 1000), reason
+
+
+def parse(args):
+    pos, y, test, verbose, i = [], None, False, False, 0
+    while i < len(args):
+        a = args[i]
+        if a == "--spec":
+            if i + 1 >= len(args):
+                usage("--spec needs a value")
+            y = args[i + 1]
+            i += 1
+        elif a == "--test":
+            test = True
+        elif a == "-v":
+            verbose = True
+        elif a.startswith("-"):
+            usage("unknown option " + a)
+        else:
+            pos.append(a)
+        i += 1
+    if len(pos) != 1 or not pos[0]:
+        usage("need exactly one X")
+    if not y:
+        usage("--spec Y is required")
+    return os.path.abspath(pos[0]), os.path.abspath(y), test, verbose
+
+
+def main():
+    t0 = time.time()
+    x, y, test, verbose = parse(sys.argv[1:])
+    busy = [b for b in os.environ.get("AOS_DECL_BUSY", "").split("\n") if b]
+    pair = x + "\t" + y
+    passed = failed = nfiles = bad = 0
+    files = []
+    if pair in busy:
+        out("pass", "-", "cycle: already being checked")
+    else:
+        files = places(y, test)
+        if not files:
+            out("fail", "-", "bad file: no decl in " + y)
+            bad += 1
+    for path in files:
+        rel = os.path.relpath(path, y)
+        nfiles += 1
+        decl, why = load_decl(path)
+        if why:
+            out("fail", rel, "bad file: " + why)
+            bad += 1
+            continue
+        use = decl["use"] or os.path.join(HERE, "aos-inst")
+        if not os.path.isabs(use):
+            use = os.path.join(os.path.dirname(path), use)
+        env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y)
+        env.update(decl["envs"])
+        env["AOS_DECL_CHECK"] = os.path.abspath(__file__)
+        env["AOS_DECL_BUSY"] = "\n".join(busy + [pair])
+        for i, req in enumerate(decl["requires"]):
+            where = "%s#/requires/%d" % (rel, i)
+            try:
+                req = rres(req, path)
+            except ValueError as e:
+                out("fail", where, "not run", "0ms", str(e)[:200])
+                failed += 1
+                continue
+            line = json.dumps(req, ensure_ascii=False, separators=(",", ":"))
+            if verbose:
+                out("sent", where, line)
+            tm = req.get("timeout_ms") if isinstance(req, dict) else None
+            limit = (tm + 1000 if tm else 0) if type(tm) is int and tm >= 0 else 2000
+            if os.access(use, os.X_OK) and os.path.isfile(use):
+                code, timed, ms, reason = run(use, line + "\n", env, limit)
+            else:
+                code = None
+            if code is None:
+                out("fail", where, "no use: " + use)
+                failed += 1
+            elif timed:
+                out("fail", where, "timeout %dms" % limit, "%dms" % ms, reason)
+                failed += 1
+            elif code == 0:
+                out("ok", where, "exit 0", "%dms" % ms)
+                passed += 1
+            else:
+                if code in (126, 127) and not reason:
+                    reason = "(126/127: could not run or reach; is X running?)"
+                out("fail", where, "exit %d" % code, "%dms" % ms, reason)
+                failed += 1
+    fits = failed == 0 and bad == 0
+    out("summary", "fits" if fits else "does not fit", x, y, "%d passed, %d failed, %d files, %d bad" % (passed, failed, nfiles, bad),
+        "%dms" % int((time.time() - t0) * 1000))
+    sys.exit(0 if fits else 1)
+
+
+main()

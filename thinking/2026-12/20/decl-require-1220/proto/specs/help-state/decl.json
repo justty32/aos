@@ -1,0 +1,12 @@
+{
+  "_note": "Astra's example showing layering: a top-level env, then an inst object that overrides it for one require.",
+  "envs": {"WORD": "help"},
+  "requires": [
+    ["aos", "req", {"$env": "AOS_OBJ"}, {"$env": "WORD"}],
+    {
+      "envs": {"WORD": ["sta", "te"]},
+      "timeout_ms": 2000,
+      "argv": ["aos", "req", {"$env": "AOS_OBJ"}, {"$env": "WORD"}]
+    }
+  ]
+}

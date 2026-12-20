@@ -1,0 +1,13 @@
+{
+  "_note": "Requires the y spec via a sub-check, so the pair forms a cycle that counts as passed.",
+  "requires": [
+    {
+      "argv": [
+        {"$env": "AOS_DECL_CHECK"}, {"$env": "AOS_OBJ"},
+        "--spec", {"$env": "AOS_SPEC", "$path": "../y"}
+      ],
+      "timeout_ms": 8000
+    },
+    ["test", "-e", {"$env": "AOS_OBJ"}]
+  ]
+}

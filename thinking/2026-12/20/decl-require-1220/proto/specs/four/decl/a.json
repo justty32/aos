@@ -1,0 +1,4 @@
+{
+  "_note": "Shows a $ref that is relative to this file, reaching up into ../decl.json.",
+  "requires": [{"$ref": "../decl.json#/common/0"}]
+}

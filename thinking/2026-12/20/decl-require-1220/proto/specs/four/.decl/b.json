@@ -1,0 +1,4 @@
+{
+  "_note": "The .decl/ place: one require that runs sh and exits 0.",
+  "requires": [["sh", "-c", "exit 0"]]
+}
