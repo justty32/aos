@@ -2,8 +2,8 @@ What ws/main has in hand now; overwritten by whoever works here, never appended.
 
 # ws/main: now
 
-12-20 17:50 (home machine), window main. See wf/HANDOFF.md for the full list.
+12-20 20:30 (home machine), window main, day closed. See wf/HANDOFF.md.
 
-- 20:00 tonight: reinstall (user's word), then the next-reinstall checklist.
-- Running: alt (live eca, audit). No repo lines running.
-- After reinstall, two lines at a time: audit-tails rulings, chores into a src folder, newcomer round 2, decl wave 2, aosargs/ext-register.
+- Live tree on b29c41496 (reinstalled 20:07 by the outside guard session, restarted 20:16 with the user's normal env).
+- First tomorrow: user/tg does not start (aos-private/tg/tgproc.py:98 self.declare); then the rest of next-reinstall.
+- Company tomorrow: fix maigpt-page to send the webchat token before boot.

@@ -35,4 +35,6 @@
 
 12-19（家機）：.decl 定成「宣告＋規範＋程式」一份、include 即宣稱、版號要帶就 名字-x.y.z；tg 做成 proc 搬進 aos-private；查出耗 token 在做法不在程式，改成 fable 規劃完離場、opus 帶隊、sonnet 做事，做了 scratch、codemap、end-check；中文規範改由 sol 產，起了 spec-translator。
 
+12-20（家機）：decl v2 全轉、portable 與 updatable、信只留四個必要鍵、alt 稽核修一大批；portable 弄壞從掛載開 eca，測試全綠卻是他撞到——換版改成樹外一次性保險 session、照他的用法從 mnt 實走才換。
+
 12-06～12-08 的早期親筆草稿與第 1～215 段原話選錄在 [user-advice](../user-advice/README.md)；原 `proto9/user-advice/` 已於 12-16 併入 quotes。
