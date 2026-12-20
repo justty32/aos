@@ -219,6 +219,8 @@ class ToolsMixin:
                 tools, descs = dict(self.tools), dict(self.descs)
             out.write(tool_jsons(tools, descs, self.warn) if a.json else tool_lines(tools, descs))
             return 0
+        if sub in ('call', 'get', 'rm') and rest[:1] == ['--']:      # "To pass help as an argument instead, put it on stdin or after --" in aos-spec/base/call-help
+            rest = rest[1:]
         if sub == 'call':     # the extension tools-call (only when the source lists it)
             if not self.has_ext('tools-call'):
                 raise L.UsageError(self.ext_missing('tools call'))

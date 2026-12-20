@@ -75,6 +75,7 @@ class ExtMixin(ClaudeLineMixin):
             top.on_add[n] = lambda n=n: self.dom_take_on(n)
         for n in PLUGS:
             top.on_add[n], top.on_rm[n] = getattr(self, n + '_take_on'), getattr(self, n + '_take_off')
+        top.on_add['attention'] = self.attention_add         # a failed add leaves nothing (its two notify hooks)
         top.notes['eca'] = self.note_eca_off
         top.why_fixed['agent'] = 'it is this agent itself'
         self.extd = {'X': top}
@@ -105,6 +106,14 @@ class ExtMixin(ClaudeLineMixin):
             self.wca_warn_compact()     # the one-line warning a wca without compact gives ("Which wca extensions it carries")
         log(f'ext add: {name} (declared; nothing checks that its llm fits)')
         return ''
+
+    def attention_add(self):
+        """X ext add attention: a failed add leaves nothing ("Cannot be added" in aos-spec/base/ext/main-detail), so what it
+        put on before failing (its two notify hooks, its queue) is taken off again. -> '' or why not."""
+        why = self.attention_take_on()
+        if why and self.proc:
+            self.attention_take_off()
+        return why
 
     def image_take_on(self):
         """X agent ext add image: nothing to prepare; a start's warning about pictures kept without image goes. -> ''."""

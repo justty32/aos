@@ -1,4 +1,5 @@
 # agentask.py: asking a running agent and waiting for the answer ("Conversation" in aos-spec/agent): ask (-t, -k), chat; a mixin of agent.Agent.
+import math
 import threading, time
 
 import aoslib as L
@@ -24,6 +25,8 @@ class AskMixin:
         stops (llm failed / before_llm blocked) it ends at once with exit 3 ("llm failed|blocked: ...", the message stays);
         "ask when parked" in aos-spec/agent/park: so when the round is parked (the llm exited 3); keep (-k, --keep-waiting) waits on for the answer or the -t
         instead. "ask at stop": when the agent is stopped, exit 3 at once (kept; -k too)."""
+        if not (0 < timeout < math.inf):      # nan, inf, 0, negative: a usage error before the message is taken in (agentcalls: -t more than 0)
+            return 2, 'agent ask: -t must be a number of seconds, more than 0 and not infinite'
         end = time.time() + timeout
         box = {}
         th = threading.Thread(target=lambda: box.__setitem__('said', self.say(text, queue, box, frm, media)), daemon=True)

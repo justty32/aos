@@ -15,8 +15,10 @@ class KernelExtMixin:
         """X ext add kernel (ExtList on_add, before it is registered): make and serve the kernel part now -> '' or why not."""
         if not self.proc:
             return 'a one-shot agent cannot be a kernel'
+        made = False
         try:
-            if self.kernel_open():
+            made = self.kernel_open()
+            if made:
                 self.kernel_serve()
                 with self.cv:
                     k = self.kernel
@@ -25,11 +27,25 @@ class KernelExtMixin:
                 k.log(f'up: {self.proc} (the kernel of agent {self.proc}, taken on while running)')
                 k.wake_all()        # as-kernel: taken off and back, the ones it put to sleep wake
         except OSError as e:
-            return f'its kernel part could not be made ({e})'
+            return self.kernel_undo(made, f'its kernel part could not be made ({e})')
         except (kernreg.Unreadable, kernold.RootTaken) as e:      # its registry cannot be read; another kernel holds its root
-            return f'its kernel part could not be made: {e}'
+            return self.kernel_undo(made, f'its kernel part could not be made: {e}')
         log('ext add: kernel (a kernel from now on)')
         return ''
+
+    def kernel_undo(self, made, why):
+        """A failed add leaves nothing ("Cannot be added" in aos-spec/base/ext/main-detail: nothing is recorded; no "X kernel ..."
+        is answered from then on): the part this add made is taken off again and stopped. -> why."""
+        if made:
+            with self.cv:
+                k, self.kernel = self.kernel, None
+            if k is not None:
+                try:
+                    k.shutdown()
+                except OSError:
+                    pass
+                self.kernel_kept = k      # as an ext rm: its root lock stays held, a second add takes this one back
+        return why
 
     def kernel_take_off(self):
         """X ext rm kernel (ExtList on_rm, before it is unregistered; "Remove" in aos-spec/proc/kernel/as-kernel): taken off
