@@ -1,4 +1,5 @@
 """indexmd（12-10 從 index.py 拆出來，程式沒改）- index_view 讀 md 的那幾支：md_load／md_text 讀全文、md_table／md_index 把 md 的一格當 index 表、md_natural 找 .md 節點天然那份；讀不到的錯 Bad 也在這。"""
+from aostool import jsondoc
 from aostool import mdpath as aos_mdpath
 from aostool import toolio as tool_io
 
@@ -17,8 +18,10 @@ def is_md(f):
 def md_load(real, shown):
     """一份 md 的全文；不在＝Bad(FileMissing)，讀不了＝Bad(FileBad)。"""
     try:
-        with open(real, encoding="utf-8") as f:
+        with jsondoc.open_plain(real) as f:
             return f.read()
+    except jsondoc.Failed as e:
+        raise Bad(e.code, e.reason) from None
     except FileNotFoundError:
         raise Bad("FileMissing", "%s does not exist" % shown) from None
     except IsADirectoryError:

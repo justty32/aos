@@ -38,7 +38,7 @@ A folder run with the single word `help` prints what it accepts and does nothing
 - A runnable folder has an exec metatable. Its program receives only `help` as argv.
 - A folder taking words prints lines per "help". With words after `help`, answer per "help followed by words".
 - A folder called under its own contract (see "What is not called with words") prints its usage in the same line format.
-- A tool is the exception. It ignores argv, so do not ask it this way; its description states what it takes (see the branch tooldef in aos-spec/llm).
+- A tool is the exception. It ignores argv, so do not ask it this way; its description states what it takes (see the branch tooldef in aos-spec/llm). The one word a file tool takes is `tooldef` (see "What is not called with words" in call).
 - This rule does not bind executable files. Each file's contract defines `help`.
 
 ## help of an attached program

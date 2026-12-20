@@ -73,7 +73,7 @@ On stdout, write `llm failed` or `blocked`, followed by the reason unchanged, in
 `add [--] <target> [argv...]`:
 
 - `add` has flags of its own: to pass argv, write `--` before target; without argv it may be left out.
-- With argv: the description is read by running `<target> [argv...] tooldef`; the `tooldef` the agent adds goes after the registered argv. For a folder, `tooldef.json` is the fallback, as in the branch tooldef of aos-spec/llm.
+- With argv: the description is read by running `<target> [argv...] tooldef`; the `tooldef` the agent adds goes after the registered argv. For a folder, the description is its `tooldef.json`, and argv plays no part in it, as in the branch tooldef of aos-spec/llm.
 - The target must match the tooldef interface and be runnable (an executable file, or a folder with an exec metatable found per "File names and lookup" in aos-spec/base). Otherwise, it cannot be added.
 - `<target>` accepts only an absolute path, or a replaced word per "Words with $" in aos-spec/base/req. For a relative unix path, return a non-zero exit code, explain in English on stdout, and suggest using an absolute path instead (for example `$(realpath x)`).
 - By default, send the tooldef's description to the model unchanged. `--desc TEXT` uses text written by the person adding it instead; use this when you do not trust the tool's own description.

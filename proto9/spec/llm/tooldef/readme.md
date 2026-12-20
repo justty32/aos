@@ -8,9 +8,8 @@ stdin, tools: see [main](../main.md). exec, "File names and lookup": see main (m
 
 ## Description
 
-Run `X tooldef`; its stdout is the description, and stderr does not count. This comes first, whether X is a file or a folder.
-
-A folder X may also hold `X/tooldef.json` (use only that name, without lookup per "File names and lookup"). Read it only when `X tooldef` exits non-zero or prints nothing. When both give a description, `X tooldef` wins. An implementation that reads `tooldef.json` without running `X tooldef` first does so at its own risk.
+- A file X: run `X tooldef`; its stdout is the description, and stderr does not count. A non-zero exit or empty stdout means no description.
+- A folder X: read `X/tooldef.json` (use only that name, without lookup per "File names and lookup"); it is the description. The folder is not run for it, since a tool ignores argv (see "help" in aos-spec/base). A folder without `tooldef.json` is not a tool.
 
 A folder X must have an exec metatable that can be found. A file that is not an executable file (see "What an executable file is" in aos-spec/base), for example a plain text file, is not a tool.
 

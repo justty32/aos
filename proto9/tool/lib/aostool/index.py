@@ -100,11 +100,11 @@ def meta_file(where):
     """資料夾的 _metainfo.json 整份；不在＝None，讀不了＝NO（交給 soft 前先換成略過的句子）。不經 aos-json，讀壞了不報錯。"""
     it = aos_json.Target(where)
     try:
-        with open(it.real, encoding="utf-8") as f:
+        with aos_json.open_plain(it.real) as f:
             return json.load(f)
     except FileNotFoundError:
         return None
-    except (OSError, ValueError):
+    except (OSError, ValueError, aos_json.Failed):
         return NO
 
 

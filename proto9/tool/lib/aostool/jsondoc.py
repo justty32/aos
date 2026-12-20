@@ -6,8 +6,9 @@ proto8 的 json_get／json_ls 是殼，真正讀檔的是 C++ 的 aos-json（pro
 .md 經 mdpath 讀（標題當鍵，規則見 mdpath.py 開頭）。"""
 import json
 import os
+import stat
 
-from aostool import mdpath, toolio
+from aostool import fsguard, mdpath, toolio
 
 MAX_BYTES, MAX_ITEMS = 8000, 200
 
@@ -44,12 +45,30 @@ def esc(key):
     return key.replace("~", "~0").replace("/", "~1")
 
 
+def open_plain(file):
+    """開一般檔來讀（UTF-8 文字）。連結跟到底；不是一般檔（FIFO、/dev/zero、socket…）在開之前就擋：Failed FileBad，不去讀（讀了會卡住或吃光記憶體）。
+    開檔用 O_NONBLOCK，開完再 fstat 一次：stat 到 open 之間被換成 FIFO 也不會卡在 open。不在＝FileNotFoundError 照丟。"""
+    def refuse(mode):
+        if stat.S_ISDIR(mode):
+            return Failed("FileBad", "%s is a directory" % file)
+        return Failed("FileBad", "%s is a %s, not a plain file; only plain files are read" % (file, fsguard.kind(mode)))
+    st = os.stat(file)
+    if not stat.S_ISREG(st.st_mode):
+        raise refuse(st.st_mode)
+    fd = os.open(file, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise refuse(os.fstat(fd).st_mode)
+        return os.fdopen(fd, encoding="utf-8")
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def load(file):
     """("md", 全文) 或 ("json", 值)。第一行 #! 跳過（同 aos-json：設定檔可以當入口）。"""
     try:
-        if os.path.isdir(file):
-            raise Failed("FileBad", "%s is a directory" % file)
-        with open(file, encoding="utf-8") as f:
+        with open_plain(file) as f:
             text = f.read()
     except FileNotFoundError:
         raise Failed("FileMissing", "file not found: %s" % file) from None
