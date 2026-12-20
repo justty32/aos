@@ -1,0 +1,73 @@
+{
+  "_note": "0: probe (main.md line 40). 1: a known subcommand used wrongly (exec, write, wstat, req, help with no X): exit 2, exactly one aos: line on stderr (main-detail.md Its own output and exit code, line 9-10). 2: unknown subcommand: an aos: line, then the full usage on stderr (line 9-10). 3: refused AOS_MTPP part: exit 2, the exact line, nothing on stdout (line 12-16). 4: write to a folder: exit 2, exact line (Without a metatable table, line 42). 5: aos exec of a missing X: 127 and exact line (aos exec table, line 70). 6: aos exec of a folder with no exec metatable: 126 and exact line (line 71). 7: aos exec of a file that is not executable: 126 and exact line (line 72). 8: aos help of a missing X: one aos: line naming X, exit 2 (Exit codes of aos help, line 87). 9: aos help of a folder and of a file: one aos: line naming X and what to type (aos help of what cannot be called, line 83). Checks that need a sock, a folder with metatables, or other writes are in test/ (wave 2).",
+  "use_way": "shell",
+  "envs": {
+    "SUBCOMMANDS": {
+      "$ref": "main.json#/envs/SUBCOMMANDS"
+    },
+    "USAGE_AWK": {
+      "$ref": "main.json#/envs/USAGE_AWK"
+    },
+    "MSG_MTPP": "aos: AOS_MTPP: \"%s\" is refused (a prefix may not start with / or contain ..); nothing done",
+    "MSG_WRITE_FOLDER": "aos: %s is a folder: nothing written",
+    "MSG_EXEC_MISSING": "aos: %s: no such file or folder",
+    "MSG_EXEC_FOLDER": "aos: %s is a folder with no exec metatable: nothing to run (to look inside: aos ls %s)",
+    "MSG_EXEC_NOTEXEC": "aos: %s is not executable (to see what is in it: aos read %s)"
+  },
+  "requires": [
+    "\"$AOS_OBJ\" -h >/dev/null",
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "for c in \"exec\" \"write\" \"wstat /nonexistent-decl-$$/f\" \"req\" \"help /nonexistent-decl-$$\"; do ",
+      "o=$(\"$AOS_OBJ\" $c </dev/null 2>&1 >/dev/null); r=$?; ",
+      "[ $r -eq 2 ] || exit 1; [ \"$(printf '%s\\n' \"$o\" | wc -l)\" -eq 1 ] || exit 1; ",
+      "case \"$o\" in \"aos: \"*) ;; *) exit 1;; esac; done"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(\"$AOS_OBJ\" nosuch-decl-$$ 2>&1 >/dev/null); [ $? -eq 2 ] || exit 1; ",
+      "case \"$o\" in \"aos: \"*) ;; *) exit 1;; esac; ",
+      "[ \"$(printf '%s\\n' \"$o\" | wc -l)\" -gt 1 ] || exit 1; ",
+      "printf '%s\\n' \"$o\" | sed 1d | awk -v L=\"$SUBCOMMANDS\" \"$USAGE_AWK\""
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "for m in /x ../x a/../b; do ",
+      "o=$(AOS_MTPP=\"$m\" \"$AOS_OBJ\" ls \"$AOS_SPEC\" 2>&1 >/dev/null); r=$?; ",
+      "[ $r -eq 2 ] || exit 1; [ \"$o\" = \"$(printf \"$MSG_MTPP\" \"$m\")\" ] || exit 1; ",
+      "[ -z \"$(AOS_MTPP=\"$m\" \"$AOS_OBJ\" ls \"$AOS_SPEC\" 2>/dev/null)\" ] || exit 1; done"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(\"$AOS_OBJ\" write \"$AOS_SPEC\" </dev/null 2>&1 >/dev/null); [ $? -eq 2 ] || exit 1; ",
+      "[ \"$o\" = \"$(printf \"$MSG_WRITE_FOLDER\" \"$AOS_SPEC\")\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "x=\"/nonexistent-decl-$$\"; o=$(\"$AOS_OBJ\" exec \"$x\" 2>&1 >/dev/null); [ $? -eq 127 ] || exit 1; ",
+      "[ \"$o\" = \"$(printf \"$MSG_EXEC_MISSING\" \"$x\")\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "x=\"$AOS_SPEC\"; o=$(\"$AOS_OBJ\" exec \"$x\" 2>&1 >/dev/null); [ $? -eq 126 ] || exit 1; ",
+      "[ \"$o\" = \"$(printf \"$MSG_EXEC_FOLDER\" \"$x\" \"$x\")\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "x=\"$AOS_SPEC/readme.md\"; o=$(\"$AOS_OBJ\" exec \"$x\" 2>&1 >/dev/null); [ $? -eq 126 ] || exit 1; ",
+      "[ \"$o\" = \"$(printf \"$MSG_EXEC_NOTEXEC\" \"$x\" \"$x\")\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "x=\"/nonexistent-decl-$$\"; o=$(\"$AOS_OBJ\" help \"$x\" 2>&1 >/dev/null); [ $? -eq 2 ] || exit 1; ",
+      "[ \"$(printf '%s\\n' \"$o\" | wc -l)\" -eq 1 ] && case \"$o\" in \"aos: \"*\"$x\"*) ;; *) exit 1;; esac"
+    ],
+    [
+      "d=\"$AOS_SPEC\"; f=\"$AOS_SPEC/readme.md\"; ",
+      "o=$(\"$AOS_OBJ\" help \"$d\" 2>&1); [ \"$(printf '%s\\n' \"$o\" | wc -l)\" -eq 1 ] || exit 1; ",
+      "case \"$o\" in \"aos: \"*\"$d\"*\"aos ls $d\"*) ;; *) exit 1;; esac; ",
+      "o=$(\"$AOS_OBJ\" help \"$f\" 2>&1); [ \"$(printf '%s\\n' \"$o\" | wc -l)\" -eq 1 ] || exit 1; ",
+      "case \"$o\" in \"aos: \"*\"$f\"*\"aos read $f\"*|\"aos: \"*\"$f\"*\"aos exec $f\"*) ;; *) exit 1;; esac"
+    ]
+  ]
+}

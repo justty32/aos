@@ -1,0 +1,5 @@
+{
+  "_note": "X is a spec folder or a whole tree of them (a path). 0: the checker of this folder, .exec, run on X exits 0 (structure-run.md, Checking a spec folder): X is laid out as structure.md, structure-run.md and writing.md say, as far as can be measured without changing anything. The rest of these pages is read from the prose.",
+  "use_way": "shell",
+  "requires": ["\"$AOS_SPEC/.exec\" \"$AOS_OBJ\""]
+}

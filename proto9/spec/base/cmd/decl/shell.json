@@ -1,0 +1,22 @@
+{
+  "_note": "0: probe (main.md line 40). 1: aos with no arguments and stdin and stdout not terminals: usage error, usage on stderr, exit 2, nothing on stdout (shell.md Entering and leaving special mode, line 12; main-detail.md line 9-10). All other rules of shell.md need a pty or a running zsh and are in test/ (wave 2).",
+  "use_way": "shell",
+  "envs": {
+    "SUBCOMMANDS": {
+      "$ref": "main.json#/envs/SUBCOMMANDS"
+    },
+    "USAGE_AWK": {
+      "$ref": "main.json#/envs/USAGE_AWK"
+    }
+  },
+  "requires": [
+    "\"$AOS_OBJ\" -h >/dev/null",
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(\"$AOS_OBJ\" 2>&1 >/dev/null </dev/null); [ $? -eq 2 ] || exit 1; ",
+      "[ -z \"$(\"$AOS_OBJ\" </dev/null 2>/dev/null)\" ] || exit 1; ",
+      "case \"$o\" in \"aos: \"*) ;; *) exit 1;; esac; ",
+      "printf '%s\\n' \"$o\" | sed 1d | awk -v L=\"$SUBCOMMANDS\" \"$USAGE_AWK\""
+    ]
+  ]
+}

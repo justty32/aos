@@ -16,5 +16,6 @@ Read these files before writing or changing a spec in spec. These files are rule
 | [structure-impl.md](structure-impl.md) | Split off from structure.md, implementation files: what stays in the spec and what goes to `impl.md`, how `impl.md` is laid out, what is left behind when a heading moves, what `impl/std/` is |
 | [writing.md](writing.md) | How specs are written: wording, operating systems, what to leave out, layout (with why and terms used), links, word choice |
 | [writing-decl.md](writing-decl.md) | Split off from writing.md, decl files: beside the prose, where they go, all requires exit 0, probe first, guarded negatives, optional items, exact text, level words, tests, proof |
+| [decl.json](decl.json) | Declaration: one require, this folder's checker `.exec` run on X exits 0; X is a spec folder or a whole tree, given as a path. What the checker cannot measure is read from the pages above |
 
 Runnable files: `.exec`, the checker, with its other files `speccheck.py`, `specsame.py` and `specread.py`. `.exec <target> [--same-as <other>]` tells whether the folder `<target>` is laid out the way these files say; `<other>` is the same folder in the other language's tree. Its answers are in structure-run.md; usage and what it checks are in the comment at its top.

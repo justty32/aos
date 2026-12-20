@@ -27,3 +27,4 @@
 | [decl-base-1220](decl-base-1220/README.md) | decl-all 第 1 波 base：新規範 base 與 base/home、req 與 ext 旁加 decl/，41 條唯讀 require（約 35 條規則），fixture 加 home；home bin/ 別名不合規範、線路層要原始客戶端才查得了，交窗口 |
 | [decl-proc-1220](decl-proc-1220/README.md) | decl-all 第 1 波：proc、proc/kernel、proc/hook、proc/ns、other/peer 的唯讀 decl（散文旁），52 條 require、約 89 條規則；fixture 四檔 tree-proc-*（假模型、真 --ns）；實作不合 2 條（proclib 不寫 X/state、prochook 的 -b 沒擋）、hook 的 X 讀成面向夾 R/D 等散文沒說清的待窗口；test/run 除 mail-v2 未交的 mail 外全過 |
 | [mail-v2-1220](mail-v2-1220/README.md) | 他說信「只留下id,from,to,title作爲必要，剩下全部選填。status刪掉」、「想加啥就可以加啥」：規範與中文 12 頁、信箱、aos-mcp、寄信各處、管家 prompt、wf 回報規矩（標題開頭寫 DONE: 等）一起改（c4a0c5a1f、938fa9654）；新測試 mail 21 過、test/run 433 過；aos-private 改動做成 patch 等換版套；換版後 chores 的 timer_failed 掛鉤要重登記 |
+| [decl-cmd-1220](decl-cmd-1220/README.md) | decl-all 第 1 波第一批之一：base/cmd（X＝aos 執行檔，decl/ 五檔 55 條唯讀）與 spec/spec（自己的 .exec 一條）的 decl，fixture 加 aos-cmd、樣本規範夾；fit 289 過；實作不合 aos stat 不給路徑、散文沒說清 7 處、要裁暫存 metatable 樣本 |

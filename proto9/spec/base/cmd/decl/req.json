@@ -1,0 +1,66 @@
+{
+  "_note": "Read-only checks of aos req and aos call (req.md), shell way; X is the aos executable. 0: probe, aos -h. 1: req When aos req fails, no request entry found: 127 and the stderr note (Details) for a missing path, a folder and a file. 2: req No switching to run: a folder with an exec metatable and no sock gives 127, prints nothing, runs nothing. 3: call, X is required: omission is a usage error, 2. 4: call, neither side and X a folder: 126 and the line (Details: aos call). 5: call, only the exec side: same code and output as aos exec. 6: call, neither side and X not a folder: same code and output as aos exec (missing path, plain file, -x, --). 7: call, aos does not parse words after X: -h goes on as in aos exec. Not written (wave 2, test/): the six places of Find where requests are accepted, Send and receive, 126, 125, call both sides (2), call only the req side, call chooses once, aspect-folder hint.",
+  "use_way": "shell",
+  "envs": {
+    "REQ_NONE_TAIL": "takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests",
+    "CALL_NEITHER_TAIL": "takes no requests now and has no exec metatable: it is not running, and there is nothing to run"
+  },
+  "requires": [
+    "\"$AOS_OBJ\" -h >/dev/null",
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "for t in \"$P\" \"$AOS_SPEC\" \"$AOS_SPEC/readme.md\"; do ",
+      "e=$(",
+      "\"$AOS_OBJ\"",
+      " req \"$t\" x 2>&1 >/dev/null </dev/null); [ $? -eq 127 ] || exit 1; ",
+      "[ \"$e\" = \"aos: $t $REQ_NONE_TAIL\" ] || exit 1; done"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "D=\"$AOS_SPEC/../../spec\"; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " req \"$D\" help 2>/dev/null </dev/null); [ $? -eq 127 ] && [ -z \"$o\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "\"$AOS_OBJ\"",
+      " call >/dev/null 2>&1 </dev/null; [ $? -eq 2 ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " call \"$AOS_SPEC\" 2>&1 </dev/null); [ $? -eq 126 ] && [ \"$o\" = \"aos: $AOS_SPEC $CALL_NEITHER_TAIL\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "D=\"$AOS_SPEC/../../spec\"; ",
+      "a=$(",
+      "\"$AOS_OBJ\"",
+      " call \"$D\" help 2>&1); ra=$?; b=$(",
+      "\"$AOS_OBJ\"",
+      " exec \"$D\" help 2>&1); [ $ra -eq 0 ] && [ -n \"$a\" ] && [ \"$a\" = \"$b\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "for t in \"$P\" \"$AOS_SPEC/readme.md\" -x --; do a=$(",
+      "\"$AOS_OBJ\"",
+      " call \"$t\" 2>&1 </dev/null); ra=$?; ",
+      "b=$(",
+      "\"$AOS_OBJ\"",
+      " exec \"$t\" 2>&1 </dev/null); [ $ra -eq $? ] && [ \"$a\" = \"$b\" ] || exit 1; done"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "D=\"$AOS_SPEC/../../spec\"; ",
+      "a=$(",
+      "\"$AOS_OBJ\"",
+      " call \"$D\" -h 2>&1); ra=$?; b=$(",
+      "\"$AOS_OBJ\"",
+      " exec \"$D\" -h 2>&1); [ $ra -eq $? ] && [ \"$a\" = \"$b\" ]"
+    ]
+  ]
+}

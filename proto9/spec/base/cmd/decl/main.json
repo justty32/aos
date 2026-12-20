@@ -1,0 +1,94 @@
+{
+  "_note": "0: probe, usage on stdout for -h (main.md Its own output and exit code, line 40). 1: Subcommands/usage: every line of aos -h starts with a subcommand of the table, every one is there, stderr empty (main.md Subcommands, line 11-31 and line 40). 2: same for aos help, exit 0 (line 40). 3: unknown subcommand: exit 2, nothing on stdout, usage on stderr (line 33, 40, 44). 4: ls with no path targets cwd (How arguments are split, line 54). 5: read and cat print a file unchanged (Without a metatable, line 83). 6: read and cat of a folder are the same as ls (line 19, 83). 7: cat of several paths handles each in turn (line 94). 8: ls of several paths and options and -- pass unchanged (line 52, 94). 9: write to a folder: exit 2 (line 84). 10: write with no path or more than one path: exit 2 (line 55). 11: wstat takes P plus one name= or mode=; a new name with / is exit 2 (line 56, 87). 12: exec without X: exit 2 (Exec, line 108). 13: exit code of the program run is aos's, the words after X are not parsed (line 48, 108). 14: stdout and stderr stay apart (line 113). 15: stdin passes through (line 113). 16: exec of a file removes inherited AOS_OBJ and AOS_OP (line 112). 17: aos hands over, no wrapper layer: the program's parent is the caller (Find and run, line 66). 18: exec of a folder with an exec metatable runs it (line 110). 19: exec X word attaches to X/word; only the first word is looked at (line 111). Checks that need other metatables, a sock, writes or a pty are in test/ (wave 2).",
+  "use_way": "shell",
+  "envs": {
+    "SUBCOMMANDS": "stat ls read cat write create touch mkdir remove rm wstat mv exec req call help decl which",
+    "USAGE_AWK": "BEGIN{n=split(L,a,\" \"); for(i=1;i<=n;i++) ok[a[i]]=1} NF{ if(!($1 in ok)) bad=1; seen[$1]=1} END{for(i=1;i<=n;i++) if(!seen[a[i]]) bad=1; exit bad}"
+  },
+  "requires": [
+    "\"$AOS_OBJ\" -h >/dev/null",
+    [
+      "\"$AOS_OBJ\" -h 2>/dev/null | awk -v L=\"$SUBCOMMANDS\" \"$USAGE_AWK\" || exit 1; ",
+      "[ -z \"$(\"$AOS_OBJ\" -h 2>&1 >/dev/null)\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" help >/dev/null || exit 1; ",
+      "\"$AOS_OBJ\" help 2>/dev/null | awk -v L=\"$SUBCOMMANDS\" \"$USAGE_AWK\" || exit 1; ",
+      "[ -z \"$(\"$AOS_OBJ\" help 2>&1 >/dev/null)\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(\"$AOS_OBJ\" nosuch-decl-$$ 2>&1 >/dev/null); [ $? -eq 2 ] || exit 1; ",
+      "[ -z \"$(\"$AOS_OBJ\" nosuch-decl-$$ 2>/dev/null)\" ] || exit 1; ",
+      "printf '%s\\n' \"$o\" | sed 1d | awk -v L=\"$SUBCOMMANDS\" \"$USAGE_AWK\""
+    ],
+    [
+      "cd \"$AOS_SPEC\" || exit 1; \"$AOS_OBJ\" ls | grep -qx readme.md || exit 1; ",
+      "[ \"$(\"$AOS_OBJ\" ls)\" = \"$(\"$AOS_OBJ\" ls .)\" ]"
+    ],
+    [
+      "f=\"$AOS_SPEC/readme.md\"; \"$AOS_OBJ\" read \"$f\" >/dev/null || exit 1; ",
+      "\"$AOS_OBJ\" read \"$f\" | cmp -s - \"$f\" || exit 1; \"$AOS_OBJ\" cat \"$f\" | cmp -s - \"$f\""
+    ],
+    [
+      "o=$(\"$AOS_OBJ\" ls \"$AOS_SPEC\") || exit 1; printf '%s\\n' \"$o\" | grep -qx readme.md || exit 1; ",
+      "[ \"$(\"$AOS_OBJ\" read \"$AOS_SPEC\")\" = \"$o\" ] && [ \"$(\"$AOS_OBJ\" cat \"$AOS_SPEC\")\" = \"$o\" ]"
+    ],
+    [
+      "a=\"$AOS_SPEC/readme.md\"; b=\"$AOS_SPEC/shell.md\"; ",
+      "[ \"$(\"$AOS_OBJ\" cat \"$a\" \"$b\" | md5sum)\" = \"$(cat \"$a\" \"$b\" | md5sum)\" ]"
+    ],
+    [
+      "a=\"$AOS_SPEC/readme.md\"; b=\"$AOS_SPEC/shell.md\"; ",
+      "[ \"$(\"$AOS_OBJ\" ls \"$a\" \"$b\")\" = \"$(ls \"$a\" \"$b\")\" ] && ",
+      "[ \"$(\"$AOS_OBJ\" ls -a -- \"$AOS_SPEC\")\" = \"$(ls -a -- \"$AOS_SPEC\")\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "\"$AOS_OBJ\" write \"$AOS_SPEC\" </dev/null >/dev/null 2>&1; [ $? -eq 2 ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "\"$AOS_OBJ\" write </dev/null >/dev/null 2>&1; [ $? -eq 2 ] || exit 1; ",
+      "\"$AOS_OBJ\" write \"/nonexistent-decl-$$/a\" \"/nonexistent-decl-$$/b\" </dev/null >/dev/null 2>&1; [ $? -eq 2 ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "p=\"/nonexistent-decl-$$/f\"; ",
+      "\"$AOS_OBJ\" wstat \"$p\" >/dev/null 2>&1; [ $? -eq 2 ] || exit 1; ",
+      "\"$AOS_OBJ\" wstat \"$p\" name=a/b >/dev/null 2>&1; [ $? -eq 2 ] || exit 1; ",
+      "\"$AOS_OBJ\" wstat \"$p\" name=a mode=644 >/dev/null 2>&1; [ $? -eq 2 ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "\"$AOS_OBJ\" exec >/dev/null 2>&1; [ $? -eq 2 ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "\"$AOS_OBJ\" exec \"$(command -v sh)\" -c 'exit 7'; [ $? -eq 7 ] || exit 1; ",
+      "\"$AOS_OBJ\" exec \"$(command -v sh)\" -c 'exit 0'"
+    ],
+    [
+      "o=$(\"$AOS_OBJ\" exec \"$(command -v sh)\" -c 'echo out; echo err >&2' 2>/dev/null); [ \"$o\" = out ] || exit 1; ",
+      "o=$(\"$AOS_OBJ\" exec \"$(command -v sh)\" -c 'echo out; echo err >&2' 2>&1 >/dev/null); [ \"$o\" = err ]"
+    ],
+    "printf 'hi\\n' | \"$AOS_OBJ\" exec \"$(command -v cat)\" | grep -qx hi",
+    "e=\"$AOS_OBJ\"; AOS_OBJ=x AOS_OP=y \"$e\" exec \"$(command -v sh)\" -c 'echo \"${AOS_OBJ-u}${AOS_OP-u}\"' | grep -qx uu",
+    [
+      "o=$(sh -c 'echo $$; \"$AOS_OBJ\" exec /bin/sh -c \"echo \\$PPID\"; :'); ",
+      "[ \"$(printf '%s\\n' \"$o\" | sed -n 1p)\" = \"$(printf '%s\\n' \"$o\" | sed -n 2p)\" ] && ",
+      "[ -n \"$(printf '%s\\n' \"$o\" | sed -n 2p)\" ]"
+    ],
+    [
+      "d=\"$AOS_SPEC/../../spec\"; \"$AOS_OBJ\" exec \"$d\" help >/dev/null || exit 1; ",
+      "[ -n \"$(\"$AOS_OBJ\" exec \"$d\" help)\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "x=\"$AOS_SPEC/../..\"; ",
+      "\"$AOS_OBJ\" exec \"$x\" spec help >/dev/null || exit 1; ",
+      "[ \"$(\"$AOS_OBJ\" exec \"$x\" spec help)\" = \"$(\"$AOS_OBJ\" exec \"$x/spec\" help)\" ] || exit 1; ",
+      "\"$AOS_OBJ\" exec \"$x/..\" spec spec help >/dev/null 2>&1; [ $? -eq 126 ]"
+    ]
+  ]
+}

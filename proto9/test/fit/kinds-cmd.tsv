@@ -1,0 +1,4 @@
+# kinds-cmd.tsv: which objects of line decl-cmd fit which spec (spec relative to proto9/spec, TAB, object); every pair not listed must not fit.
+base/cmd	aos-cmd
+spec	spec-folder
+spec	spec-self

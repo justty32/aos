@@ -1,0 +1,105 @@
+{
+  "_note": "Read-only checks of aos which (which.md), shell way; X is the aos executable. 0: probe, aos -h. 1: Explain by operation word, line with a metatable (exec on the spec folder, metatable file, 0). 2: same, line without a metatable 'default (...)', 1. 3: same, the operation words stat ls read cat write create touch mkdir remove rm are accepted. 4: same, mv takes two paths. 5: same, one line per path. 6: -a: '<place> yes|no' lines, the first yes is the metatable that would run. 7: -a, a path with no metatable gives only no lines, 1. 8: --any, a folder with a metatable: 0, prints nothing. 9: --any, a folder without: 1, prints nothing. 10: call: one side chosen (exec, by metatable), 0. 11: call, neither side and X a folder: the line, 1. 12: call, neither side and X not a folder: the line, 1. 13: call, -a does not take call: 2. 14: call, X takes no flags: -x, -- and -a are X. Not written (wave 2, test/): 'mapping in' of a meta, 0-if-any with several paths, call both sides, call by the req side.",
+  "use_way": "shell",
+  "envs": {
+    "NEITHER_FOLDER": "nothing (it takes no requests now, and there is nothing to run)"
+  },
+  "requires": [
+    "\"$AOS_OBJ\" -h >/dev/null",
+    [
+      "D=$(cd \"$AOS_SPEC/../../spec\" && pwd -P); ",
+      "[ \"$(",
+      "\"$AOS_OBJ\"",
+      " which exec \"$D\")\" = \"exec $D: $D/.exec\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which stat \"$P\"); [ $? -eq 1 ] || exit 1; case \"$o\" in \"stat $P: default (\"*\")\") ;; *) exit 1;; esac"
+    ],
+    [
+      "P=/nonexistent-decl-$$; ",
+      "for w in stat ls read cat write create touch mkdir remove rm; do o=$(",
+      "\"$AOS_OBJ\"",
+      " which $w \"$P\"); [ $? -le 1 ] || exit 1; ",
+      "case \"$o\" in \"$w $P: default (\"*\")\") ;; *) exit 1;; esac; done"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which mv \"$P\" \"$P.b\"); [ $? -eq 1 ] && case \"$o\" in \"mv $P $P.b: default (\"*\")\") ;; *) exit 1;; esac"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which stat \"$P.a\" \"$P.b\"); [ $? -eq 1 ] || exit 1; ",
+      "[ \"$(printf \"%s\\n\" \"$o\" | grep -c \"^stat $P\\.[ab]: default (\")\" -eq 2 ] && [ $(printf \"%s\\n\" \"$o\" | wc -l) -eq 2 ]"
+    ],
+    [
+      "D=$(cd \"$AOS_SPEC/../../spec\" && pwd -P); ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which -a exec \"$D\") || exit 1; ",
+      "! printf \"%s\\n\" \"$o\" | grep -qv \" \\(yes\\|no\\)\\( (mapping in .*)\\)\\{0,1\\}$\" || exit 1; ",
+      "[ \"$(printf \"%s\\n\" \"$o\" | grep -m1 \" yes\" | sed \"s/ yes.*//\")\" = \"$D/.exec\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which -a stat \"$P\"); [ $? -eq 1 ] && [ -n \"$o\" ] && ! printf \"%s\\n\" \"$o\" | grep -qv \" no$\""
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "D=\"$AOS_SPEC/../../spec\"; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which --any \"$D\"); [ $? -eq 0 ] && [ -z \"$o\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which --any \"$AOS_SPEC\"); [ $? -eq 1 ] && [ -z \"$o\" ]"
+    ],
+    [
+      "D=$(cd \"$AOS_SPEC/../../spec\" && pwd -P); ",
+      "[ \"$(",
+      "\"$AOS_OBJ\"",
+      " which call \"$D\")\" = \"call $D: exec, by $D/.exec\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which call \"$AOS_SPEC\"); [ $? -eq 1 ] && [ \"$o\" = \"call $AOS_SPEC: $NEITHER_FOLDER\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "P=/nonexistent-decl-$$; ",
+      "o=$(",
+      "\"$AOS_OBJ\"",
+      " which call \"$P\"); [ $? -eq 1 ] && [ \"$o\" = \"call $P: exec, default ($P)\" ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "D=\"$AOS_SPEC/../../spec\"; ",
+      "\"$AOS_OBJ\"",
+      " which -a call \"$D\" >/dev/null 2>&1; [ $? -eq 2 ]"
+    ],
+    [
+      "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
+      "D=\"$AOS_SPEC/../../spec\"; ",
+      "for w in -x -- -a; do o=$(",
+      "\"$AOS_OBJ\"",
+      " which call $w \"$D\"); [ $? -eq 1 ] && [ \"$o\" = \"call $w: exec, default ($w)\" ] || exit 1; done"
+    ]
+  ]
+}
