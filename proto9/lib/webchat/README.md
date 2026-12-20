@@ -12,7 +12,7 @@ webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc；頁面
 
 - `wcbase.py`：各部分共用的：help 的字、常數、`Bad`（退 2）、`parse_flags`、字數（照 UTF-16 單位算）。agent 的 wca（`lib/agent/wca`）也用。
 - `wcconf.py`：`S/webchat/conf.json` 的設定（`port` 給 0 就挑空的、寫進 `W/webchat/port`，`limit`、`gap` 等）。
-- `wcpage.py`：頁面那邊：一件工作（`Job`）、給分頁腳本的 HTTP 服務（`/script/next` 長輪詢、`/script/beat` 等）。
+- `wcpage.py`：頁面那邊：一件工作（`Job`）、給分頁腳本的 HTTP 服務（`/script/next` 長輪詢、`/script/beat` 等）。`Host` 不是 `127.0.0.1:<port>`／`localhost:<port>` 一律 403（擋 DNS rebinding）；同時最多 32 條連線、一次讀寫卡 60 秒就斷，負的 `Content-Length` 是 400。
 - `wcsend.py`：`send` 與排隊。
 - `wcsession.py`：對話與留或刪（`W/webchat/sessions.json`）、`ls`、`rm`、`forget`。
 - `wcreload.py`：`webchat reload-page`，W 自己多的呼叫。

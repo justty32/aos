@@ -1,12 +1,16 @@
 # wcpage.py: the page side of a webchat proc W: Job, the HTTP server on 127.0.0.1 the tab's script polls, and PageMixin.
 # Job: one send, rm or reload (wcreload) on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's
-# own id of the conversation, and carries W's limit. Every request carries X-Aos-Bridge; no preflight is answered.
+# own id of the conversation, and carries W's limit. Every request carries X-Aos-Bridge and a Host of 127.0.0.1 or
+# localhost with W's port (a page whose name was rebound to 127.0.0.1 has its own); no preflight is answered.
 # PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat
 # (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code
 # notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
 import http.server, json, select, socket, threading, time, urllib.parse
 
 from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, NOID, ONLINE_GRACE
+
+CONN_MAX = 32       # connections served at once (ours; the tab uses a few)
+CONN_IDLE = 60      # seconds a connection may sit in one read or write (ours)
 
 
 class Job:
@@ -202,6 +206,7 @@ class PageMixin:
 def make_handler(w):
     class H(http.server.BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
+        timeout = CONN_IDLE      # a socket read or write stuck this long ends the connection (a long poll writes nothing until it answers)
 
         def log_message(self, fmt, *a):      # no access log
             pass
@@ -220,6 +225,10 @@ def make_handler(w):
                 pass
 
         def allowed(self):
+            port = self.server.server_address[1]
+            if (self.headers.get('Host') or '').lower() not in (f'127.0.0.1:{port}', f'localhost:{port}'):
+                self.send(403, {'error': 'Host must be 127.0.0.1 or localhost with this port'})     # a page whose name was rebound to us
+                return False
             got = self.headers.get('X-Aos-Bridge')
             if not got or (w.token is not None and got != w.token):
                 self.send(403, {'error': 'missing or wrong X-Aos-Bridge header'})
@@ -228,6 +237,8 @@ def make_handler(w):
 
         def body(self):
             n = int(self.headers.get('Content-Length') or 0)
+            if n < 0:
+                raise ValueError('negative Content-Length')
             if n > MAX_BODY:
                 raise ValueError(f'body over {MAX_BODY} bytes')
             obj = json.loads((self.rfile.read(n) if n else b'{}').decode('utf-8'))
@@ -287,3 +298,24 @@ def make_handler(w):
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def __init__(self, *a, **k):
+        self.slots = threading.BoundedSemaphore(CONN_MAX)
+        super().__init__(*a, **k)
+
+    def process_request(self, request, client_address):
+        """At most CONN_MAX connections at once (each holds a thread); one more is closed at once."""
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()

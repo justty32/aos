@@ -1,4 +1,4 @@
-audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus）、18（blueprint 不經連結寫到 --src 外）、10（peer 不跟 hub 來的連結）；11 被別線 claim 沒做，29 的預設模式與「unsure 照放」待他裁。
+audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus）、18（blueprint 不經連結寫到 --src 外）、10（peer 不跟 hub 來的連結）、11 的 HTTP 半（webchat 查 Host、連線上限與逾時）；29 的預設模式與「unsure 照放」待他裁。
 
 # audit-fix-sec-1220
 
@@ -18,6 +18,8 @@ audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $T
 
 - **10 peer**（`tool/peer/peergit.py`、`peerfile.py`、`peerunload.py`）：git 一律 `core.symlinks=false`、同步前刪掉副本裡的連結、暫存檔 `O_EXCL|O_NOFOLLOW`、mail 夾路上有連結就不讀。測試 `proto9/test/base/peer-link.sh`（修前 5 全不過）。
 
+- **11 webchat HTTP**（`lib/webchat/wcpage.py`）：Host 不是 `127.0.0.1:<port>`／`localhost:<port>` 就 403、同時 32 條、卡 60 秒斷、負長度 400。測試 `proto9/test/base/webchat-http.sh`（修前 5 不過）。
+
 ## 沒做、要他裁
 
 - **29 預設模式**：照前例（57a443255 做護欄時「預設關」，規範「壞了的護欄不擋工作」）該給 eca-claude 出廠就帶只記不擋的 `log`。但來源夾帶不了 `X/eca/guard/mode`（`spec/agent/source.md` 只列幾個來源帶的檔，eca/ 由 ext 自己建），規範加「來源帶 `S/eca/guard/mode`」或安裝時寫，都是新名字或新步驟，沒做；要開就手寫 `X/eca/guard/mode`。
@@ -25,6 +27,6 @@ audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $T
 
 ## 沒做、留給別線或之後
 
-- **11 webchat HTTP**：Host 檢查、連線上限與逾時、負的 Content-Length 都在 `lib/webchat/wcpage.py`，那檔被 audit-fix-misc-1220 claim 且有沒交的改動，沒碰。開機環境（金鑰）傳給每個 proc：沒有小而有規範依據的改法，列著。
+- **11 其餘**：token 預設沒有（產一個 0600 檔要新檔名，方向題）；開機環境（金鑰）傳給每個 proc，沒有小而有規範依據的改法。
 - **N4**（hide 的上一層被改名就失效）、abstract socket 只在規範寫明 `net:"off"`。
 - 新測試六支（eca-guard、eca-usage-mask、ns-widen、ns-proc、blueprint-link、peer-link）已登記進 `proto9/test/run`。
