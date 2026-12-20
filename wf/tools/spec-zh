@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # spec-zh: translates English spec pages into the Chinese tree (default: sol via llm-proxy; sonnet/haiku via the Claude CLI), checks them, writes them, records the source.
-"""spec-zh gen [--out DIR] [--model M] [--effort E] [--via ROOT] [--jobs N] [--since C] [FILE...] | adopt DIR FILE... | check DIR FILE... | status | prompt FILE | help
+"""spec-zh sync [--dry-run] [--model M] [--effort E] [--via ROOT] [--jobs N] | gen [--dry-run] [--out DIR] [--model M] [--effort E] [--via ROOT] [--jobs N] [--since C] [FILE...]
+ | adopt DIR FILE... | check DIR FILE... | status | prompt FILE | help
 
+The Chinese tree proto9/spec-zh/ is not in git (untracked, ignored); it stays on disk with its record .gen.
+`wf/tools/spec-zh sync` brings the whole tree in step: it makes the missing pages, the stale generated pages and the stale hand-written
+pages (the English page changed since the commit that last added/changed the Chinese one), and removes Chinese pages whose English page is gone.
+--dry-run (sync and gen) only lists what would be made (and why) and removed: no model call, no write, no pairing check.
+status lists missing, stale, hand-stale and orphan pages (offline).
 FILE: an English page under proto9/spec/ (or the same path under proto9/spec-zh/); the top readme is kept by hand.
 gen --out DIR writes DIR/<rel>, no record, no pairing check. adopt copies DIR/<rel> into spec-zh if the checks pass;
 check only runs the checks (no model, no write).
@@ -20,6 +26,7 @@ from spec_zh_cli import UsageError as Usage, parse, pairing, status   # noqa: E4
 import spec_zh_fix as zfix      # noqa: E402
 import spec_zh_page as zpage    # noqa: E402
 import spec_zh_rec as zrec      # noqa: E402
+import spec_zh_sync as zsync    # noqa: E402
 
 ROOT = zrec.repo_root(os.path.dirname(os.path.realpath(__file__)))
 SPEC, ZH = 'proto9/spec', 'proto9/spec-zh'
@@ -45,7 +52,9 @@ def rel_of(arg):
 
 @functools.lru_cache(maxsize=None)
 def hmap_now():
-    return zpage.heading_map(os.path.join(ROOT, SPEC), os.path.join(ROOT, ZH))
+    """The heading map; stale pages are paired with the English text they were made from, not the current one."""
+    old = zsync.old_texts(ROOT, zsync.classify(ROOT, SPEC, ZH, zrec.read_rec(REC)))
+    return zpage.heading_map(os.path.join(ROOT, SPEC), os.path.join(ROOT, ZH), old)
 
 
 def read_en(rel):
@@ -84,22 +93,8 @@ def finish(rows, folders, out, failed, n, ok, total):
     return 0 if good and not failed else 1
 
 
-def cmd_gen(argv):
-    opts, pos = parse(argv, {'--out': str, '--model': str, '--effort': str, '--via': str, '--jobs': int, '--since': str}, None)
-    out, model, jobs = opts.get('--out'), opts.get('--model', 'sol'), max(1, opts.get('--jobs', 4))
-    zcall.EFFORT, zcall.VIA = opts.get('--effort'), opts.get('--via')
-    out = os.path.abspath(os.path.expanduser(out)) if out else None
-    rels = [rel_of(p) for p in pos]
-    gone = []
-    if '--since' in opts:
-        for path in zrec.changed_since(ROOT, opts['--since'], SPEC):
-            rel = path[len(SPEC) + 1:]
-            if rel == 'readme.md':
-                continue
-            (rels if os.path.isfile(os.path.join(ROOT, path)) else gone).append(rel)
-    elif not rels:
-        raise Usage('gen needs FILE... or --since COMMIT')
-    rels = sorted(set(rels))
+def run_gen(rels, gone, out, model, jobs):
+    """Make the pages rels (and remove the Chinese pages gone); out set means a side folder: no record, no removal."""
     rows, files, ok, failed, total = zrec.read_rec(REC), set(), 0, 0, 0.0
     for rel in gone:
         if not out:
@@ -122,6 +117,46 @@ def cmd_gen(argv):
             store(rel, text, out, rows, files)
             print(f'{rel}: ok (try {tries}{fixnote(got)}, ${tot["cost"]:.4f}, in {got["in"]}+{got["cache"]}c out {got["out"]})')
     return finish(rows, {os.path.dirname(r) for r in files}, out, failed, len(rels), ok, total)
+
+
+def cmd_gen(argv):
+    dry = '--dry-run' in argv
+    opts, pos = parse([a for a in argv if a != '--dry-run'],
+                      {'--out': str, '--model': str, '--effort': str, '--via': str, '--jobs': int, '--since': str}, None)
+    out, model, jobs = opts.get('--out'), opts.get('--model', 'sol'), max(1, opts.get('--jobs', 4))
+    zcall.EFFORT, zcall.VIA = opts.get('--effort'), opts.get('--via')
+    out = os.path.abspath(os.path.expanduser(out)) if out else None
+    rels = [rel_of(p) for p in pos]
+    gone = []
+    if '--since' in opts:
+        for path in zrec.changed_since(ROOT, opts['--since'], SPEC):
+            rel = path[len(SPEC) + 1:]
+            if rel == 'readme.md':
+                continue
+            (rels if os.path.isfile(os.path.join(ROOT, path)) else gone).append(rel)
+    elif not rels:
+        raise Usage('gen needs FILE... or --since COMMIT')
+    rels = sorted(set(rels))
+    if dry:
+        zsync.show_plan([(r, 'asked') for r in rels], gone)
+        return 0
+    return run_gen(rels, gone, out, model, jobs)
+
+
+def cmd_sync(argv):
+    dry = '--dry-run' in argv
+    opts, pos = parse([a for a in argv if a != '--dry-run'], {'--model': str, '--effort': str, '--via': str, '--jobs': int}, None)
+    if pos:
+        raise Usage('sync takes no FILE; use gen for chosen pages')
+    zcall.EFFORT, zcall.VIA = opts.get('--effort'), opts.get('--via')
+    todo, gone = zsync.plan(zsync.classify(ROOT, SPEC, ZH, zrec.read_rec(REC)))
+    if not todo and not gone:
+        print('in step: nothing to make')
+        return 0
+    if dry:
+        zsync.show_plan(todo, gone)
+        return 0
+    return run_gen([r for r, _ in todo], gone, None, opts.get('--model', 'sol'), max(1, opts.get('--jobs', 4)))
 
 
 def cmd_adopt(argv):
@@ -178,7 +213,7 @@ def cmd_prompt(argv):
 
 
 def main(argv):
-    cmds = {'gen': cmd_gen, 'adopt': cmd_adopt, 'check': cmd_check, 'status': cmd_status, 'prompt': cmd_prompt}
+    cmds = {'gen': cmd_gen, 'sync': cmd_sync, 'adopt': cmd_adopt, 'check': cmd_check, 'status': cmd_status, 'prompt': cmd_prompt}
     if not argv or argv[0] in ('help', '-h', '--help'):
         print(__doc__)
         return 0 if argv else 2

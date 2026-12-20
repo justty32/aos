@@ -7,7 +7,7 @@ Files checked: --files F... (repo-relative) | else --since C (git diff --name-st
 (default: git toplevel of this script). Read-only. Output: lines `path[:line]: reason`, then
 `end-check: N problems in M files` or `end-check: ok (M files)`. Exit 0 ok, 1 problems, 2 bad usage.
 Checks: code size (900 lines / 24 KB) and line width, markdown size by who reads it (people: README 4 KB, other 8 KB, thinking/ READMEs 8 KB;
-English for agents: 3x), empty first line of added files, spec checker, spec/spec-zh pairs,
+English for agents: 3x), empty first line of added files, spec checker,
 README file tables, workstations."""
 import argparse
 import os
@@ -76,7 +76,7 @@ def run_spec(root, entries):
         return [], 0
     if not os.path.isfile(exe):
         return [('proto9/spec/spec/.exec', None, 'spec checker not found')], 0
-    runs = [(R.SPEC, ['proto9/spec', '--same-as', 'proto9/spec-zh']), (R.ZH, ['proto9/spec-zh'])]
+    runs = [(R.SPEC, ['proto9/spec'])]
     keep, other, seen = [], 0, set()
     for prefix, args in runs:
         r = subprocess.run([sys.executable, exe] + args, cwd=root, capture_output=True)
@@ -124,8 +124,7 @@ def main():
         added = [p for s, p in entries if s == 'A']
         probs += R.check_code(root, live) + R.check_md(root, live) + R.check_first_line(root, added)
         sp, other = run_spec(root, entries)
-        said = {p for p, _, why in sp if why.startswith(('not in ', 'missing'))}      # the spec checker already named the missing pair
-        probs += sp + [x for x in R.check_pairs(root, entries) if x[0] not in said] + R.check_readmes(root, entries)
+        probs += sp + R.check_readmes(root, entries)
     probs += R.check_ws(root)
     probs = sorted(set(probs), key=lambda t: (t[0], t[1] or 0, t[2]))
     for p, n, why in probs:

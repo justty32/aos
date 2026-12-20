@@ -2,7 +2,7 @@
 
 # proto9/tool/llm：llm-proxy 的架設程式
 
-← [proto9/tool](../README.md)｜規範：[spec/llm/kernel/as-llm](../../spec/llm/kernel/as-llm.md)（中文 [spec-zh](../../spec-zh/llm/kernel/as-llm.md)）
+← [proto9/tool](../README.md)｜規範：[spec/llm/kernel/as-llm](../../spec/llm/kernel/as-llm.md)
 ｜規劃：[llm-proxy-shape-1218](../../../thinking/2026-12/18/llm-proxy-shape-1218/README.md)（05 是這支程式）、[cost-llm-1217](../../../thinking/2026-12/17/cost-llm-1217/README.md)
 
 ## 這個物件

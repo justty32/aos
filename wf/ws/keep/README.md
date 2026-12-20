@@ -6,14 +6,14 @@ Workstation of keep, everything but the code: specs, wf (workflows, progress, to
 
 ## Owns
 
-- `proto9/spec` (English, the master) and `proto9/spec-zh` (Chinese, made from the English), `proto9/install/handbook`.
+- `proto9/spec` (English, the master), `proto9/install/handbook`. Chinese spec pages are outside git, made on demand by `wf/tools/spec-zh sync` if useful.
 - `wf/`: workflows, `progress/`, `inbox/`, and the toolbox `wf/tools/`.
 - Not here: `proto9/lib`, `proto9/tool`, `proto9/src`, `proto9/test` (ws/impl).
 
 ## Rules
 
 - Specs: how to write them is the spec of specs, [proto9/spec/spec/](../../../proto9/spec/spec/readme.md) (`main.md`, `writing.md`). A changed spec file has its pair in the other tree.
-- Spec checker: `python3 proto9/spec/spec/.exec proto9/spec --same-as proto9/spec-zh` (`end-check` runs it for you).
+- Spec checker: `python3 proto9/spec/spec/.exec proto9/spec` (`end-check` runs it for you).
 - `wf/` docs: Traditional Chinese for the user, English for agents; docs people read (Chinese, specs, `thinking/`) keep `README.md` ≤4 KB (8 KB under `thinking/`) and others ≤8 KB with no exceptions, English docs for agents may be three times that ([STRUCTURE](../../STRUCTURE/02-結構整理原則.md)); split by `##`. Each layer points only to the next one down.
 - Progress entries change only via `commit-request --op progress_set|progress_append|progress_delete` (optional `field`); read them with `wf/tools/progress-view`.
 

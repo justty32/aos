@@ -1,6 +1,6 @@
 # aos — AI agent 專案備忘
 
-aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`proto9/`](proto9/README.md)**：規範在 `proto9/spec/`（英文為正）與 `proto9/spec-zh/`，程式在 `proto9/lib/`、`proto9/tool/`、`proto9/src/`，安裝程式在 `proto9/install/`，測試在 [`proto9/test/`](proto9/test/README.md)。上一版 [`proto8/`](proto8/README.md) 12-04 後沒再改。repo 根只放入口、[`wf/`](wf/)（工作流、進度、工具）、[`thinking/`](thinking/README.md)（討論紀錄）、[`spec/`](spec/README.md)（不屬任何一版原型的規範）。
+aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`proto9/`](proto9/README.md)**：規範在 `proto9/spec/`（英文為正；中文版不在 repo），程式在 `proto9/lib/`、`proto9/tool/`、`proto9/src/`，安裝程式在 `proto9/install/`，測試在 [`proto9/test/`](proto9/test/README.md)。上一版 [`proto8/`](proto8/README.md) 12-04 後沒再改。repo 根只放入口、[`wf/`](wf/)（工作流、進度、工具）、[`thinking/`](thinking/README.md)（討論紀錄）、[`spec/`](spec/README.md)（不屬任何一版原型的規範）。
 
 本檔是最頂層路由器：只寫動手前必須知道的，細節往下指。各條是誰哪天定的、退場的東西去了哪，在 [wf/agents-history.md](wf/agents-history.md)，不必讀。
 
@@ -18,7 +18,7 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 
 - 他要你動手做某件事 → [wf/WORKFLOWS.md](wf/WORKFLOWS.md)，依意圖派到工作流入口。
 - 碰原始碼 → [conventions](wf/workflows/common/conventions.md) 與 [proto9/spec/impl/](proto9/spec/impl/readme.md)（程式檔 900 行、24 KB 內，一行 200 字內；文件大小看誰讀，見 [STRUCTURE 觸發 A](wf/STRUCTURE/02-結構整理原則.md)）；環境與指令 → [dev-env](wf/workflows/dev-env.md)。
-- 改規範 → 只改英文 `proto9/spec/`；中文 `proto9/spec-zh/` 用 `wf/tools/spec-zh gen <改到的英文頁>` 叫 sol（經 llm-proxy）產，不手改（最上層 readme.md 除外；他 12-19 晚「乾脆上fsm sol好了」；`--model sonnet|haiku` 走 Claude CLI）。
+- 改規範 → 只改英文 `proto9/spec/`；中文頁不進 repo，線不產（他 12-20「中文頁確實可以先不進repo沒問題，我大部份時候也是問agent，但當我需要時，必須做產生與同步。」）；他要時自己跑 `wf/tools/spec-zh sync`（整棵產生與同步，`--dry-run` 只列）或 `gen <英文頁>`，叫 sol 產（他 12-19 晚「乾脆上fsm sol好了」；`--model sonnet|haiku` 走 Claude CLI）。
 - 驗證 → [testing](wf/workflows/testing.md)。
 - 被派來當一條線、要派隊員、交 commit、回報 → [dispatch/aos-teams](wf/workflows/dispatch/aos-teams.md)；派哪級模型 → user.md「派工的模型」與 [team-model](wf/workflows/team-model.md)。
 - 要重構或整理結構 → [wf/STRUCTURE.md](wf/STRUCTURE.md)（被動參考，平時不讀）。
@@ -27,7 +27,7 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 
 - `scratch up --line <線> [--overlay-changed] [--base <commit>]`：起一套暫存 aos（`git archive` 複本、安裝、清掉 `AOS_*` 的環境、boot、記 pid）；`scratch run <env> -- <指令>` 在那套環境跑；`scratch down <env> [--rm]` 收掉並比對前後 pgrep。
 - `codemap --ws impl|keep|main`：重產工位的 `map.md`；`codemap <夾>…` 看任一夾的地圖。
-- `end-check`：收工檢查，只印不過的（大小、行長、新檔第一行、spec 檢查器、spec 與 spec-zh 成對、README 檔表、工位大小）。
+- `end-check`：收工檢查，只印不過的（大小、行長、新檔第一行、spec 檢查器、README 檔表、工位大小）。
 - `proto9/test/run <home> [--base <舊 home>]`：跑全部測試，印過幾項與不過的。
 - `commit-request`：交件（`claim`、`submit`、`--op progress_set`）；`progress-view`：看進度。`scratch-sweep`、`repo-check` 是窗口收工用的。
 

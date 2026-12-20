@@ -10,13 +10,13 @@ CODE_LINES, CODE_BYTES = 900, 24576
 MAX_LINE = 200
 PEOPLE = (4096, 8192)        # (README, other .md) for documents people read
 AGENTS = (12288, 24576)      # same, English docs for agents
-SPEC, ZH = 'proto9/spec/', 'proto9/spec-zh/'
-PEOPLE_PATHS = ('thinking/', SPEC, ZH, 'proto9/install/handbook/')
+SPEC = 'proto9/spec/'
+PEOPLE_PATHS = ('thinking/', SPEC, 'proto9/install/handbook/')
 WS_FILES = {'README.md': 12288, 'now.md': 12288, 'map.md': 24576}
 
 
 def in_spec(p):
-    return p.startswith((SPEC, ZH))
+    return p.startswith(SPEC)
 
 
 def read(root, p):
@@ -97,26 +97,6 @@ def check_first_line(root, added):
             lines = lines[1:]
         if not lines or not lines[0].strip():
             out.append((p, None, 'first line is empty (one sentence saying what the file is)'))
-    return out
-
-
-def pair_of(p):
-    if p.startswith(SPEC):
-        return ZH + p[len(SPEC):]
-    return SPEC + p[len(ZH):]
-
-
-def check_pairs(root, entries):
-    out = []
-    for st, p in entries:
-        if not p.endswith('.md') or not in_spec(p):
-            continue
-        q = pair_of(p)
-        there = os.path.exists(os.path.join(root, q))
-        if st == 'D' and there:
-            out.append((p, None, 'deleted but its pair %s is not' % q))
-        elif st != 'D' and not there:
-            out.append((p, None, 'no pair file %s' % q))
     return out
 
 

@@ -1,8 +1,7 @@
-# Small helpers of the spec-zh entry: option parsing, the pairing check run, and the walk over the English pages.
-import os
+# Small helpers of the spec-zh entry: option parsing, the pairing check run, and the status report.
 import subprocess
 
-import spec_zh_rec as zrec
+import spec_zh_sync as zsync
 
 
 class UsageError(Exception):
@@ -44,30 +43,14 @@ def pairing(root, folders):
     return good
 
 
-def walk_md(top):
-    for folder, dirs, names in os.walk(top):
-        dirs[:] = [d for d in dirs if not d.startswith('.')]
-        for n in names:
-            if n.endswith('.md'):
-                yield os.path.relpath(os.path.join(folder, n), top)
-
-
 def status(root, spec, zh, rows):
-    """Print the missing and stale pages and the summary line; -> 0."""
-    top = os.path.join(root, spec)
-    rels = sorted(p for p in walk_md(top) if p != 'readme.md')
-    blob = zrec.blobs(root, [os.path.join(spec, r) for r in rels])
-    cur = stale = hand = missing = 0
-    for rel in rels:
-        if not os.path.isfile(os.path.join(root, zh, rel)):
-            missing += 1
-            print(f'missing {rel}')
-        elif rel not in rows:
-            hand += 1
-        elif rows[rel][0] != blob[os.path.join(spec, rel)]:
-            stale += 1
-            print(f'stale {rel}')
-        else:
-            cur += 1
-    print(f'{len(rels)} pages: {cur} generated and current, {stale} stale, {hand} hand-written, {missing} missing')
+    """Print the pages that are not current and the summary line; -> 0."""
+    cls = zsync.classify(root, spec, zh, rows)
+    for key, word in (('missing', 'missing'), ('gen_stale', 'stale'), ('hand_stale', 'hand-stale'), ('orphan', 'orphan')):
+        for rel in cls[key]:
+            print(f'{word} {rel}')
+    n = {k: len(v) for k, v in cls.items() if k != 'old'}
+    total = sum(n.values()) - n['orphan']
+    print(f'{total} pages: {n["gen_cur"]} generated and current, {n["gen_stale"]} generated stale, {n["hand_cur"]} hand-written current, '
+          f'{n["hand_stale"]} hand-written stale, {n["missing"]} missing, {n["orphan"]} orphan (Chinese page without English)')
     return 0

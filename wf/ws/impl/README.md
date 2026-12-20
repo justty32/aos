@@ -7,7 +7,7 @@ Workstation of impl, the program side of proto9: what it owns, which rules hold,
 ## Owns
 
 - `proto9/lib` (code per spec: the code of `spec/<path>` is in `lib/<path>`), `proto9/tool`, `proto9/src` (shipped source folders), `proto9/test`.
-- Not here: `proto9/spec`, `proto9/spec-zh`, `wf/` (ws/keep); the install `~/aos/home` and the live tree `~/aos/run` (the window only).
+- Not here: `proto9/spec`, `wf/` (ws/keep); the install `~/aos/home` and the live tree `~/aos/run` (the window only).
 
 ## Rules
 

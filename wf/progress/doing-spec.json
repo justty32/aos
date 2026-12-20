@@ -17,19 +17,6 @@
     ],
     "since": "2026-12-18"
   },
-  "spec-zh-gen": {
-    "title": "spec-zh 改成英文為正、sol 產中文（wf/tools/spec-zh）",
-    "status": "open",
-    "what": [
-      "他 12-19 晚「英文為正、haiku 產中文」。只改英文 proto9/spec/；中文頁用 wf/tools/spec-zh gen <英文頁>（或 --since）產，不手改；最上層 spec-zh/readme.md 手寫；來源記在 proto9/spec-zh/.gen。",
-      "12-19 晚做了：規矩、工具、10 頁抽驗（新翻意思錯 0，收 8 頁，home/main 與 webchat/main-send 留手寫）；現在 11 頁工具產、199 頁仍是手寫，英文動到才重產。",
-      "之後已裁：預設改走 llm-proxy 的 sol（dc049a085 改 sonnet、2e6ad9005 改 sol），另有 `--via` 走 spec-translator（6422211aa）。"
-    ],
-    "see": [
-      "[spec-zh-1219](../thinking/2026-12/19/spec-zh-1219.md)"
-    ],
-    "since": "2026-12-19"
-  },
   "decl-require": {
     "title": ".decl v2（{envs, requires, use, use_way}）已寫進 proto9、v1 退場：在 repo，等換版",
     "status": "open",

@@ -12,7 +12,6 @@ Dispatch two or three at a time, in this order (cmd and base need the least fixt
 | 2 | decl-agent-1220, decl-llm-1220 |
 | 3 | decl-agentext-1220, decl-eca-1220 |
 
-After each batch the window runs `wf/tools/spec-zh gen` once on the English pages the batch changed (fix 3: the lines never run it, `proto9/spec-zh/.gen` is one shared file).
 
 ## Shared part (every line)
 
@@ -24,7 +23,7 @@ After each batch the window runs `wf/tools/spec-zh gen` once on the English page
 
 **Each line owns**: its subtree's `decl.json` (or `decl/<page>.json` past 8 KB), the subtree readme.md rows for `decl.json` / `decl/`, `proto9/test/fit/tree-<subtree>.sh`, `proto9/test/fit/kinds-<subtree>.tsv`. Wave 1 writes read-only requires (R and F) only; `test/` is wave 2.
 
-**Never edit**: `proto9/test/run`, `fit/fit.sh`, `fit/fit-test.sh`, `fit/fitlib.sh`, `fit/README.md`, another line's `tree-*`/`kinds-*`; `base/decl*.md`, `base/cmd/decl.md`, `lib/base/decl-check`, `declrun.py`, `declref.py`, `aos-inst`, `spec/spec/*.py`; the existing requires of `proc/decl.json`, `base/req/decl.json`, `base/ext/decl.json`, `agent/timer/decl.json` (add files beside them); `proto9/spec-zh/` (no `spec-zh gen`). Wishes for the checker or the harness go to the window.
+**Never edit**: `proto9/test/run`, `fit/fit.sh`, `fit/fit-test.sh`, `fit/fitlib.sh`, `fit/README.md`, another line's `tree-*`/`kinds-*`; `base/decl*.md`, `base/cmd/decl.md`, `lib/base/decl-check`, `declrun.py`, `declref.py`, `aos-inst`, `spec/spec/*.py`; the existing requires of `proc/decl.json`, `base/req/decl.json`, `base/ext/decl.json`, `agent/timer/decl.json` (add files beside them); `proto9/spec-zh/` (not in the repo). Wishes for the checker or the harness go to the window.
 
 **Fixture**: build every object in the line's `tree-<subtree>.sh` under the booted root `$R` (or as a path under `$W` for a format spec), register it with `obj`, and assert with `need` every optional word on the object built to carry it. Builders share one shell: prefix your own variables and functions; reuse core objects by name (`root`, `kernel`, `proc`, `agent`, `stopped`, `folder`), do not rebuild them. `fit` runs the full cross table (wave 0 timed it: far under 2 min), so every new spec is checked against every object of every line. Fakes only (`fake-llm`, the stub `claude` of `proto9/test/eca/peek-llm.sh`); never an agent round with a real model; a real-model fixture is `tree-real-*.sh`, opt-in, not in wave 1.
 

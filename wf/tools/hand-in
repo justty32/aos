@@ -27,7 +27,7 @@ import end_check_rules as R  # noqa: E402
 DEFAULT_REPO = os.path.dirname(os.path.dirname(HERE))
 BASIS = "依據："
 CO = "Co-Authored-By:"
-SPEC_TREES = ("proto9/spec/", "proto9/spec-zh/")
+SPEC_TREES = ("proto9/spec/",)
 DAY_RE = re.compile(r"^thinking/(\d{4}-\d{2})/(\d{2})/([^/]+)(?:/README\.md|\.md)$")
 
 
@@ -174,19 +174,17 @@ def check_spec(entries, repo, ck):
     if not any(rel.startswith(SPEC_TREES) for _, rel in entries):
         return
     p9 = os.path.join(repo, "proto9")
-    for a, b in (("spec", "spec-zh"), ("spec-zh", "spec")):
-        cmd = [sys.executable, "spec/spec/.exec", a, "--same-as", b]
-        try:
-            r = subprocess.run(cmd, cwd=p9, capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            ck.err("spec check %s --same-as %s could not run: %s" % (a, b, e))
-            continue
-        if r.returncode != 0:
-            tail = (r.stdout + r.stderr).strip().splitlines()[-15:]
-            ck.err("spec trees differ (%s --same-as %s, exit %d):\n  %s"
-                   % (a, b, r.returncode, "\n  ".join(tail)))
-        else:
-            say("spec check %s --same-as %s: ok" % (a, b))
+    cmd = [sys.executable, "spec/spec/.exec", "spec"]
+    try:
+        r = subprocess.run(cmd, cwd=p9, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        ck.err("spec check could not run: %s" % e)
+        return
+    if r.returncode != 0:
+        tail = (r.stdout + r.stderr).strip().splitlines()[-15:]
+        ck.err("spec check failed (exit %d):\n  %s" % (r.returncode, "\n  ".join(tail)))
+    else:
+        say("spec check: ok")
 
 
 def load_ops(path, ck):

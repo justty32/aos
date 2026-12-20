@@ -43,3 +43,5 @@ temp/
 # proto8 的安裝產物（install.py 產生，不進版控；proto8/bin/ 已被上面的 bin/ 擋掉；lib/ 是 py/ 的抄本加 C++ 函式庫，11-18 S3 起）
 /proto8/include/
 /proto8/lib/
+# 規範中文版：不進版控，要時 wf/tools/spec-zh sync 產生與同步（他 12-20）
+/proto9/spec-zh/

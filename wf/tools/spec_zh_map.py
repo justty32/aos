@@ -13,8 +13,11 @@ class HMap(dict):
     kept = frozenset()
 
 
-def heading_map(spec_root, zh_root):
-    """-> HMap from every pair of pages whose heading levels agree; the first one seen wins."""
+def heading_map(spec_root, zh_root, old_en=None):
+    """-> HMap from every pair of pages whose heading levels agree; the first one seen wins.
+    old_en {rel: English text or None}: for these (stale) pages the Chinese headings are paired with that old text, not the
+    current English; None means the old text is unknown and the page is skipped."""
+    old_en = old_en or {}
     hmap, kept = HMap(), set()
     for folder, _, names in specread.walk(spec_root):
         for name in names:
@@ -22,8 +25,12 @@ def heading_map(spec_root, zh_root):
             zh_path = os.path.join(zh_root, os.path.relpath(en_path, spec_root))
             if not (name.endswith('.md') and os.path.isfile(en_path) and os.path.isfile(zh_path)):
                 continue
+            rel = os.path.relpath(en_path, spec_root)
+            if rel in old_en and old_en[rel] is None:
+                continue
             try:
-                en, zh = specread.headings(specread.read_lines(en_path)), specread.headings(specread.read_lines(zh_path))
+                en_lines = old_en[rel].split('\n') if rel in old_en else specread.read_lines(en_path)
+                en, zh = specread.headings(en_lines), specread.headings(specread.read_lines(zh_path))
             except (specread.CannotTell, TypeError):
                 continue
             if [h[1] for h in en] == [h[1] for h in zh]:

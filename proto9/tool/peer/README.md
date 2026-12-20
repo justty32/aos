@@ -2,7 +2,7 @@
 
 # proto9/tool/peer：港口的程式
 
-← [proto9/tool](../README.md)｜規範：[spec/other/peer](../../spec/other/peer/readme.md)（中文 [spec-zh](../../spec-zh/other/peer/readme.md)）
+← [proto9/tool](../README.md)｜規範：[spec/other/peer](../../spec/other/peer/readme.md)
 ｜規劃：[link-sandbox-1217](../../../thinking/2026-12/17/link-sandbox-1217/README.md)
 
 兩台機器的樹之間只過信。這台代表另一台的夾叫港口；它底下 `root/` 裡一隻一個門牌（只有信門的小夾）；一次出港的那一包叫貨櫃；兩邊共用的 git repo 叫 hub（用的是私人的 `aos-hub`）。
