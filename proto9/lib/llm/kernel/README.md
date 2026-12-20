@@ -6,7 +6,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 
 ## 入口
 
-- `llm-kernel`：原始碼夾 S 的 `.exec`（出廠的 `src/llm` 連到它），由 `kernel exec` 不帶參數、`AOS_PROC_SELF=L` 起。它就是「一隻 proc＋一塊 `LLMPart`」：proc 那半（`L/.sock`、`state`、`ctl stop`、訊號、`L/state`）是 `proclib.Proc`，`llm …` 全交給那一塊。它跟任何物件一樣有自己的清單（`proclib` 的 `own_list`）：`L/llm/.sock` 開好之後在 `L/meta.json` 登記 `llm`，`L ext ls|add|rm|help` 在 `L/.sock` 與 `L/ext/.sock` 答；帶在 agent 身上時由 agent 的清單登記，那一塊不碰 `X/meta.json`。起來後在 `L/.decl/` 宣告它收的字（`x.json`、`llm.json`，`proclib` 的 `declare`）；帶在 agent 身上時由 agent 寫 `X/.decl/llm.json`。裝好在 `bin/aos-llm-kernel`。
+- `llm-kernel`：原始碼夾 S 的 `.exec`（出廠的 `src/llm` 連到它），由 `kernel exec` 不帶參數、`AOS_PROC_SELF=L` 起。它就是「一隻 proc＋一塊 `LLMPart`」：proc 那半（`L/.sock`、`state`、`ctl stop`、訊號、`L/state`）是 `proclib.Proc`，`llm …` 全交給那一塊。它跟任何物件一樣有自己的清單（`proclib` 的 `own_list`）：`L/llm/.sock` 開好之後在 `L/meta.json` 登記 `llm`，`L ext ls|add|rm|help` 在 `L/.sock` 與 `L/ext/.sock` 答；帶在 agent 身上時由 agent 的清單登記，那一塊不碰 `X/meta.json`。裝好在 `bin/aos-llm-kernel`。
 - 帶在 agent 身上的那一份在 `lib/agent/agentextllm.py`（`X ext add llm`、原始碼夾最上層列了 `llm`）。
 
 ## 模組

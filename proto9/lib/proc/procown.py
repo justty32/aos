@@ -1,7 +1,6 @@
-# procown: what a proc adds to carry its own list (X/meta.json, "X ext ...") and to declare its words (X/.decl/).
+# procown: what a proc adds to carry its own list (X/meta.json, "X ext ...").
 # Proc (proclib) takes OwnPart as a base; nothing here imports proclib.
 import aoslib as L
-import aosdeclw
 import extdom
 
 
@@ -68,20 +67,8 @@ class OwnPart:
             self.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
 
     def top_rows(self):
-        """X's own top-level words ("help" in aos-spec/base/call): handle's help prints them, declare declares them."""
+        """X's own top-level words ("help" in aos-spec/base/call): handle's help prints them."""
         rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
                 ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain')]
         rows += [('ext ls', f'what this proc carries (only {self.DOMAIN})')] if self.ext else []
         return rows + [L.HELP_ROW]
-
-    def declare(self, levels):
-        """X/.decl/ written anew (aos-spec/base/decl); call it from up(), once X's .socks are open: x.json (top_rows; ext
-        from extdom) and <domain>.json. levels: {words: rows} of the domain's levels, (domain,) first ([] for one whose
-        rows are not known here: only its entry). Left when it stops; failing to write: one log line, X goes on."""
-        lv = dict(levels)
-        if self.ext:
-            lv[('ext',)] = extdom.HELP
-        files = aosdeclw.by_aspect(aosdeclw.rows_to_calls('req', (), self.top_rows(), lv.get), [self.DOMAIN])
-        why = aosdeclw.write_all(self.root, {n: aosdeclw.envelope(n, c) for n, c in files.items()})[1]
-        if why:
-            self.log('warning: ' + why)

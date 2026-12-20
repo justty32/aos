@@ -10,7 +10,6 @@
 # program (proto9/tool/peer, in lib/peer/: peer, its modules, the template eca-peer/ and aos-peer-setup, which sets a port up),
 # and the eca kernel (src/eca-kernel; bin/aos-eca-kernel) and aos-eca-run.
 # proto9/example/ (example source folders) is not installed, but for its tools: example/tool/ goes to tool/demo/.
-# Each src/<S> gets its own declaration src/<S>/.decl, written here (install/decl-src; not kept in the repo).
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
 # for now the old names without aos- are links to the new ones too (transitional, see proto9/install/docs/01).
 # Nothing of one machine is taken ("No keys or machine settings" in aos-spec/base/home): no notes path, no keys.
@@ -70,7 +69,7 @@ else COMMIT=unknown; DIRTY=unknown; fi
 mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/p9ft" "$D/lib/peer" || die "mkdir failed"
 
 # the steps, each a file of its own in this folder, run in this shell (they use D, REPO, TP, IN, LIBD, SRC, EX and die)
-. "$IN/install-copy"      # lib/, the tool packs, src/ with their system texts and .decl, doc/, iface/
+. "$IN/install-copy"      # lib/, the tool packs, src/ with their system texts, doc/, iface/
 . "$IN/install-bin"       # bin/: the links to the commands
 
 # doc/installed-from: what this tree was installed from (see the usage above)

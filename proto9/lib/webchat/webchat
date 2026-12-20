@@ -7,8 +7,7 @@
 # Files: W/webchat/status ("webchat status"), limit, port, sessions.json. Log lines "<time> webchat: ..." go to stderr
 # (W/log), never a message, an answer or a page's id ("W's log"). The parts: wcbase (constants, the words of help),
 # wcconf (settings), wcsession (conversations and keep-or-delete), wcsend (send and the queue), wcpage (the tab),
-# wcreload (reload-page, W's own), prochook (hooks, shared with the llm kernel). Once up, W/.decl/ declares its words
-# (x.json, webchat.json; proclib.declare).
+# wcreload (reload-page, W's own), prochook (hooks, shared with the llm kernel).
 import os, sys, threading, time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
@@ -133,8 +132,6 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
         self.log(f'up: {self.root} (src {self.src}; 127.0.0.1:{port}; limit {self.limit_text().strip()}, '
                  f'{self.conf["running"]} at once, gap {self.conf["gap"]:g} s, '
                  f'{len(self.sess["sessions"])} sessions known)')
-        # X/.decl/ (aos-spec/base/decl): x.json and webchat.json, from the rows help prints (hook's are prochook's: only its entry)
-        self.declare({('webchat',): help_rows(self.conf['features']), ('webchat', 'hook'): []})
 
     def stopping_now(self):
         """"When W stops": the waiting ones answer stopping (1); a send on the page gets stop pressed: 3 once its text

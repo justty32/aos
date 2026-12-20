@@ -207,7 +207,6 @@ class CallsMixin:
                 with self.cv:
                     self.llm = words
                 self.llm_unwarn()       # agent/source.md: fixed with llm set, the start's warning goes
-                self.decl_sync()        # X eca claude follows the llm (claude's default: agentclaude.claude_on)
                 return 0
             raise L.UsageError('usage: agent llm [set <path> [args...] | timeout [<seconds> | default]]')
         if sub == 'tools':

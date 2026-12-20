@@ -1,11 +1,9 @@
-# kerntop: what the top kernel answers on K/.sock, and what it writes at K (state, meta.json, .decl/); the entry `kernel` starts it.
+# kerntop: what the top kernel answers on K/.sock, and what it writes at K (state, meta.json); the entry `kernel` starts it.
 import os, threading
 
 import aoslib as L
 import aosfile
 import extdom
-import aosdeclw
-import kerncalls
 
 TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext ls', 'what this kernel carries (only kernel)'),
             ('state', 'this proc\'s state'), ('status', 'the same as state'), ('log', 'the last lines of its log'),
@@ -67,16 +65,6 @@ class Top:
             extdom.write_meta(p, doc, os.path.join(self.K, 'kernel'))      # the temp file in K/kernel/, not at the top of K
         except OSError as e:
             self.k.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
-
-    def declare(self):
-        """"Its own list" in aos-spec/proc/kernel; aos-spec/base/decl: K/.decl/ written anew once K/.sock is open, from the
-        tables its help prints: x.json (TOP_HELP: K's own top-level words; ext from extdom) and kernel.json (kerncalls.HELP).
-        Left when it stops. K/.decl a file or a link, or not writable: one log line, this run goes on."""
-        below = {('kernel',): kerncalls.HELP, ('ext',): extdom.HELP}
-        files = aosdeclw.by_aspect(aosdeclw.rows_to_calls('req', (), TOP_HELP, below.get), self.KEXT.names())
-        why = aosdeclw.write_all(self.K, {n: aosdeclw.envelope(n, c) for n, c in files.items()})[1]
-        if why:
-            self.k.log('warning: ' + why)
 
     def top(self, argv, stdin, out):
         """K/.sock: "kernel ..." goes to the kernel; the top kernel is a proc nobody started, so it also answers the proc calls

@@ -13,7 +13,7 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 ## 模組
 
 - `kernlib.py`：一個根上的 kernel（`Kernel`）：服務 `K/kernel/.sock`、起一個 proc、收掉它。`kernel` 與 agent（帶 kernel 領域的，規範 proc/kernel 的 as-kernel）共用。
-- `kerntop.py`：最上層 kernel 在 `K/.sock` 答的（state、log、ctl stop、ext）與寫在 K 的（`K/state`、`K/meta.json`、`K/.decl/`）；`kernel` 用。
+- `kerntop.py`：最上層 kernel 在 `K/.sock` 答的（state、log、ctl stop、ext）與寫在 K 的（`K/state`、`K/meta.json`）；`kernel` 用。
 - `kerncalls.py`：kernel 答的呼叫（exec、kill、add、rm、ls、start、sleep、wake、procs、rename、help），`Kernel` 的 mixin。
 - `kernexec.py`：`exec` 的旗標檢查與起動；被拒時什麼都不起、不留。
 - `kernenv.py`：`exec --env` 的檢查；訊息裡只說名字，不說值。

@@ -15,7 +15,6 @@ import aospath  # noqa: E402,F401
 import aoslib as L
 import proclib as P
 from ecakbase import DOMAIN
-from ecakhelp import LEVELS
 from ecakpart import EcaPart
 
 
@@ -34,7 +33,6 @@ class EcaKernel(P.Proc):
     def up(self):
         self.set_state('running')    # "state" in aos-spec/proc
         self.part.up()
-        self.declare(LEVELS)         # K/.decl/ (aos-spec/base/decl): x.json, eca-kernel.json, from the rows help prints
 
     def stopping_now(self):
         self.part.stop()

@@ -13,7 +13,6 @@ import aospath  # noqa: F401  (the folders of the modules: an entry imported it 
 import aoslib as L
 import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
 import agentext, agentextkern, agenthelp, agentsave, agenttimeout
-import agentdecl
 import agent_state
 import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
 import agentextllm, attention_plug
@@ -28,9 +27,6 @@ CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentr
         agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcalls.CallsMixin, agenthist.HistMixin,
         agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin)
 PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug, agentextllm)      # the plug modules, in this order
-
-
-CORE += (agentdecl.DeclMixin,)      # X/.decl/: the words it takes, written once its .sock is open (agentdecl)
 
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
@@ -87,7 +83,6 @@ def run(S, proc):
     srvs = a.srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
     a.door_serve()               # X/agent/mail/door/.sock: one letter a call, nothing else (maildoor)
     a.ext_serve()                # X/ext/.sock (extdom), and X/kernel/... when a kernel
-    a.decl_write_all()           # X/.decl/ (agentdecl): its .socks are open; later ext calls write what changed
     log(f'up: {proc} (src {S}, cwd {a.cwd})')
     a.kernel_wake()
     # "Taking in letters at start" in aos-spec/agent/mail: it can take calls; the letters the .exec put while it was stopped are taken in (numbered) now ...

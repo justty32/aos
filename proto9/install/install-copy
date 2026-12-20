@@ -1,4 +1,4 @@
-# install-copy: the installer's copy step -- lib/, the tool packs, src/ with their system texts and .decl, doc/ and iface/ into $D.
+# install-copy: the installer's copy step -- lib/, the tool packs, src/ with their system texts, doc/ and iface/ into $D.
 # Sourced by install (not run alone): it uses D, REPO, TP, IN, LIBD, SRC, EX and die from there; on a failed copy die ends install with 1.
 # lib/: proto9/lib as it is (no __pycache__), when there.
 if [ -d "$LIBD" ]; then
@@ -41,9 +41,6 @@ cp -a "$SRC/." "$D/src/" || die "copy src failed"
 # has a shell or file tools, so nothing of system.md goes in front.
 cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \
   && cp "$IN/eca-translator-system.md" "$D/src/eca-translator/agent/system.md" || die "write the butler system texts failed"
-# src/<S>/.decl: each source folder's own declaration (what can be done to S itself: aos-spec/base/decl), one file
-# written by install/decl-src from the rows `S help` prints, read from lib/ just installed; not kept in the repo.
-python3 -B "$IN/decl-src" "$D" "$D"/src/*/ || die "write src/*/.decl failed"
 
 # doc/: handbook/ (what an agent reads to look things up; the system text points to handbook/readme.md) as it is, and
 # agent.md, a relative link to handbook/readme.md for agents still holding an older system text that names doc/agent.md.

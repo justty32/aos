@@ -4,8 +4,7 @@
 # the proc's own calls (ctl stop, state, status, log, help; anything else: exit 2, "Unknown calls" in aos-spec/proc),
 # SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr. A proc
 # that calls own_list() (the llm kernel; webchat does not) also has its own list: X/meta.json and "X ext ..." (OwnList).
-# declare(levels), from up(): X/.decl/x.json (top_rows, the same rows help prints) and X/.decl/<domain>.json (aosdeclw).
-# The own list (OwnList) and declare() live in procown.py; Proc takes them from OwnPart.
+# The own list (OwnList) lives in procown.py; Proc takes it from OwnPart.
 import os, select, signal, threading
 
 import aoslib as L
