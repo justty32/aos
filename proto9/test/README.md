@@ -36,6 +36,8 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 | ns-exec-link | exec-link.sh | `kernel exec --ns` of a source folder whose `.exec` is a link, a link to a link, or goes through a folder link: it must start, and the folder the link leads out of must not be given. Boots `<work>/ns-exec-link/r` |
 | ns-sock | sock.sh | A namespace list that names a socket inside another proc's instance under the same kernel gives that proc the socket (`sock-given`: it connects and gets the reply); the whole instance (`instance-refused`) and a FIFO in it (`fifo-refused`) are still refused. Boots `<work>/ns-sock/r` |
 | ns-nest-ro | nest-ro.sh | A kernel started under a kernel shut in with `{"fs":{"rest":"ro"}}` (`nest-ro`; `/proc` must stay writable for the uid map) can still `exec --ns` a program; control `nest-hidden`: the same under `"rest":"hidden"` given `/usr` and the work folder. Boots `<work>/ns-nest-ro/r` |
+| ns-widen | widen.sh | A proc shut in cannot widen its own namespace: its `--ns` list file under an `rw` path or under its cwd is refused at `exec`; a folder on the way to its cwd, under its `rw` path, swapped for a link is refused at the next `start`; controls: a plain `rw` list, and a link above the cwd outside every writable path, start. Boots `<work>/r` |
+| ns-proc | proc.sh | `rest` `"hidden"` without `"ps"` has its own `/proc` (few pids, cannot signal outside); a `setsid` child dies with `kernel kill` (lists `{"fs":{…}}`, `rest` `"open"`, `"ro"`, `{}`); `rest` `"ro"` cannot reach the session bus (`systemd-run --user` writes no marker; skipped without `/run/user/<uid>/bus`). Boots `<work>/r` |
 
 ## Harnesses in `eca/`
 
@@ -64,6 +66,8 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 | hook-robust | hook-robust.sh | A proc's hooks file that is there and cannot be read: no start, the file unchanged; `hook <ev> rm -- help` on the llm kernel and an agent; a blocking hook's processes end when the agent is killed or stopped, and when the llm kernel is killed; `llm call -- help` reaches a preset named help. Boots `<work>/r` |
 | agent-cli | agent-cli.sh | A refused `ext add kernel` / `ext add attention` leaves nothing (no `kernel exec`, no hooks); `ask -t nan|inf` is exit 2 and takes nothing in; `mail send` to nothing is 1, never 124-127; `tools get|rm -- help`. Boots `<work>/r` |
 | agent-save | agent-save.sh | A message said with `--queue` while a round runs, not yet taken in, survives `kill -9`: in `save.json`, answered after `kernel start`, `listen` returns. Boots `<work>/r` |
+| blueprint-link | blueprint-link.sh | `aos-blueprint` make() on a base whose `agent/` is a link to an outside folder: the outside folder is unchanged, the copy is a real folder with the edits, a second build only compares. No kernel |
+| peer-link | peer-link.sh | A hub commit holding `tree -> <victim>` and `mail/me/peer -> <outside>` (a bare repo in the work folder, no network): after `peergit.ready`, the list write and `unload`, victim and outside are untouched, for a new clone and one made before the fix; no link left in the clone. No kernel |
 
 ## Harnesses in `fit/`
 
