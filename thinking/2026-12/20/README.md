@@ -33,3 +33,4 @@
 | [book-simple-1220](book-simple-1220/README.md) | 進度條目想寫啥就寫啥（任何 JSON、日期可省），progress.json 分 categories 與 freeze，新工具 progress-view／progress-view freeze，commit-request 多了不互蓋的 progress_set／progress_append（可只動一欄），日索引與月份表那列改由線 README 第一行自動寫；舊格式交件時自動遷移，38 條一條不少。 |
 | [llm-from-1220](llm-from-1220/README.md) | llm-from-1220 線的紀錄：agent 的 llm 那行不必再寫 `--from <自己>`，agent 把自己的根放進 stdin 的 `"agent"`，llm kernel 拿它當呼叫者。 |
 | [spec-zh-out-1220](spec-zh-out-1220/README.md) | spec-zh-out-1220：thinking/ 底下的 README（線、日索引、月索引）改算一般頁 8 KB；中文規範頁 proto9/spec-zh/ 出 repo（不追蹤、忽略，硬碟上的留著），要時 `wf/tools/spec-zh sync` 產生與同步；剩幾份超大小的舊檔沒拆。 |
+| [alt-audit-1220](alt-audit-1220/README.md) | Index of the alt-audit-1220 audit of proto9 (code vs spec, spec consistency, test gaps, security, quality, newcomer docs): one row per findings file, then the findings that matter most. |
