@@ -14,7 +14,7 @@ proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、
 |---|---|
 | [docs/01-tools](docs/01-tools.md) | 有哪幾支（一支一列）、參數與錯誤的共同規矩 |
 | [docs/02-fs-tools](docs/02-fs-tools.md) | 讀檔、列夾、寫檔三支：寫的範圍、防卡住、錯誤代號 |
-| [docs/03-add-to-agent](docs/03-add-to-agent.md) | 怎麼加進一隻 agent；`aos_call` 為什麼不預設給；裝進 `$AOS_HOME` 在哪 |
+| [docs/03-add-to-agent](docs/03-add-to-agent.md) | 怎麼加進一隻 agent；怎麼加；裝進 `$AOS_HOME` 在哪 |
 | [docs/04-aos-shell](docs/04-aos-shell.md) | 給人用的：`aos` 特殊模式 |
 | [docs/05-p9ft-and-1209](docs/05-p9ft-and-1209.md) | 給人用的：`p9ft/` 掛樹；12-09 第十五輪改的 |
 
@@ -32,8 +32,6 @@ proto9/tool/
 │   ├── fsguard.py   read_file、list_dir、write_file 共用：限時 15 秒、錯誤、種類名、找不到時指最近一個在的夾
 │   ├── readfile.py、listdir.py、writefile.py   那三支的本體
 │   ├── mail.py      三支 mail 的參數 → `agent mail …` 的 argv
-│   ├── decl.py      aos_decl 的本體，與讀宣告的共用部分：跑 `aos decl`、拆「鍵 TAB JSON」（不 import lib/base/aosdecl：repo 裡工具包的 lib 是 proto9/tool/lib，碰不到 proto9/lib）
-│   ├── declcall.py  aos_call 的本體：找那一條、照宣告組字、`aos exec|req`
 │   ├── shelltool.py  `shell` 的本體：在 cwd 跑一行 bash、乾淨的環境、限時連整組收、輸出留頭尾（12-19）
 │   └── userask.py   `user_ask`、`user_notify` 的參數 → `<user 節點> attention ask|notify --from $AOS_AGENT_SELF …`（12-17；沒有殼的 agent 找使用者用；另兩支 `mail_translate`、`leave_set` 是執事專用，本體在 `lib/agent/butler/`）
 ├── quotes/          原話工具（取段、找詞、檢查、接一段；見 [quotes/README.md](quotes/README.md)；不裝）

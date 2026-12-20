@@ -47,6 +47,6 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - llm: an llm kernel. Its models, one call, use, the queue. `doc/handbook/llm.md`
 - webchat: a web chat page as a running thing. Send, conversations, limits. `doc/handbook/webchat.md`
 - source: a folder a kernel starts from. See its defaults, make your own. `doc/handbook/source.md`
-- decl: what X says it can be called with. Read it first, then call; the two tools. `doc/handbook/decl.md`
+- decl: check that X fits a spec folder. `aos decl --check X --spec Y`. `doc/handbook/decl.md`
 - tool: a tool an agent may call. What it takes, where the shipped ones are, giving one to an agent. `doc/handbook/tool.md`
 - home: what is installed. The `aos` command, the folders, the three env names, which version. `doc/handbook/home.md`

@@ -46,7 +46,7 @@ cd ~/aos/scratch/p9ft/mnt/'have=agent;nohave=kernel' # 同上；; 要加引號�
   - `meta.json`：真的 `X/meta.json` 的副本；是普通檔、不超過 64 KB 才有（不給切半的 JSON）。
   - **面向夾** `N/`：本體清單 `X/meta.json` 有 `"ext-original"` 這個鍵（跑著的東西自己的清單才有；原始碼夾的清單沒有，不算），它的 `"ext"` 列了 N（面向），真的 `X/N` 又是資料夾，就有。裡面只有 `.exec`、`.sock` 兩條連結，連到真的 `X/N/.exec`、`X/N/.sock`，真的有才有。例如 eca 的節點夾裡有 `eca/.exec`、`agent/.sock`。名字只認單純的（不帶 `/`、不以 `.`、`@` 開頭、不叫 `meta.json`），別的不理。
   - `.exec`：真的 `X/.exec` 在時連到它；今天的 agent 本體都沒有。
-  - `.decl`：X 的宣告（規範 base/decl）。真的 `X/.decl` 是檔或資料夾（連結跟到底）時連到它，`cat .decl/agent.json` 讀到的就是真的；不在、或是指到空的連結就沒有。面向夾裡沒有 `.decl`。
+  - `.decl`：真的 `X/.decl`（舊式宣告檔；現在沒有東西寫它，有就照連）。真的 `X/.decl` 是檔或資料夾（連結跟到底）時連到它，`cat .decl/agent.json` 讀到的就是真的；不在、或是指到空的連結就沒有。面向夾裡沒有 `.decl`。
 - **撞名時子節點先**：節點帶著 kernel、底下剛好有一隻 proc 叫 `eca`（或 `agent`）時，這個名字給那隻 proc、沒有面向夾；要面向就打 `@real/eca`（例如 `aos exec @real/eca open`）。
 - **`@real` 是讓你過去真的位置的：`cd @real` 之後就是真的本體，在那裡寫就是真的寫。** 掛載本身是唯讀的（`mkdir`、`touch`、`echo x > @state` 都被拒）。
 - **繞圈**：連結指回路上已經走過的節點（例如 `lp/kernel/procs/back → lp`）不列，`find` 停得下來。同一個真位置在同一個夾裡只出現一次。

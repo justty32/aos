@@ -46,7 +46,7 @@ Spec: `iface/spec/main.md`
 - See the subcommands of `aos` itself:
   `aos help`
 
-Mind: help only says; it starts and changes nothing. `iface/base/cmd/help.md#/aos help starts nothing` When X is not running, its request side comes from its declaration, and the header says so.
+Mind: help only says; it starts and changes nothing. `iface/base/cmd/help.md#/aos help starts nothing`
 Spec: `iface/base/cmd/help.md#/aos help`
 
 ## req
@@ -69,7 +69,7 @@ Spec: `iface/base/cmd/main.md#/aos exec`
 - Let `aos` look once and then ask or run:
   `aos call X <words...>`
 
-Mind: X's declaration comes first; when it (or, with none, the files) shows both sides, e.g. a running X with an attached program `X/eca/.exec`, it does neither and exits 2; type `aos exec` or `aos req` yourself. `aos which call X <words...>` says beforehand which side it would take.
+Mind: it looks at the files only; when they show both sides, e.g. a running X with an attached program `X/eca/.exec`, it does neither and exits 2; type `aos exec` or `aos req` yourself. `aos which call X <words...>` says beforehand which side it would take.
 Spec: `iface/base/cmd/req.md#/aos call`
 
 ## cost
@@ -77,19 +77,17 @@ Spec: `iface/base/cmd/req.md#/aos call`
 - See what X says a request costs, calling nothing:
   `aos cost X req agent say hello`
 
-Mind: it is X's own claim, and X may declare nothing. `iface/base/cmd/cost.md#/aos cost calls nothing` With no `.cost`, the `"cost"` in X's declaration answers.
+Mind: it is X's own claim, and X may declare nothing. `iface/base/cmd/cost.md#/aos cost calls nothing` Only `.cost` answers.
 Spec: `iface/base/cmd/cost.md#/aos cost`
 
 ## decl
 
-- See how X declares it can be called, calling nothing:
-  `aos decl X agent mail`
-- See which interfaces X includes, one a line, calling nothing:
-  `aos decl --claims X`
-- Check a declaration against X: its help, its metatable files, its includes (the request side needs X running):
-  `aos decl --check X`
+- Check whether X fits a spec folder Y (runs the requires of Y's decl files on X, changes nothing in X unless a require does):
+  `aos decl --check X --spec Y`
+- Also the requires in `Y/test/`, which may change things or wait:
+  `aos decl --check X --spec Y --test`
 
-Mind: it is X's own claim, and X may declare nothing; nothing declared does not mean X takes nothing. `iface/base/cmd/decl.md#/aos decl calls nothing`
+Mind: exit 0 fits, 1 does not fit, 2 wrong use. Any other `aos decl` use is a usage error. `iface/base/cmd/decl.md#/aos decl`
 Spec: `iface/base/cmd/decl.md#/aos decl`
 
 ## which

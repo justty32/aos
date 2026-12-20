@@ -4,12 +4,8 @@ import argparse, os, re, signal, subprocess, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
-# name, script (under decl/, or relative to this folder when it has a '/'), needs --base (the script's extra args come after <home> <work>)
-HARNESSES = [('reader-include', 'reader-include.sh', False), ('reader-ops', 'reader-ops.sh', False),
-             ('link', 'link-fixtures.sh', False), ('same-decl', 'same.sh', True), ('same-cmds', 'same.sh', True),
-             ('same-check', 'same.sh', True),
-             ('ns-exec-link', 'ns/exec-link.sh', False), ('eca-peek-llm', 'eca/peek-llm.sh', False),
-             ('llm-edge', 'llm/edge.sh', False)]
+# name, script (under decl/, or relative to this folder when it has a '/')
+HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('eca-peek-llm', 'eca/peek-llm.sh'), ('llm-edge', 'llm/edge.sh')]
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800
 
@@ -32,17 +28,6 @@ def clean_env(home):
     return env
 
 
-def find_corpus(roots):
-    """Every folder that holds a .decl (file or folder) under the roots, sorted, without repeats."""
-    found = set()
-    for root in roots:
-        for dp, dns, fns in os.walk(root):
-            if '.decl' in dns or '.decl' in fns:
-                found.add(dp)
-            dns[:] = [d for d in dns if d != '.decl']
-    return sorted(found)
-
-
 def run_one(cmd, env, log):
     with open(log, 'w') as f:
         p = subprocess.Popen(cmd, env=env, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
@@ -60,10 +45,8 @@ def main():
                                  'Prints FAIL lines and one count line per harness, then "test: P pass, F fail, S skipped". '
                                  'Exit 0 all pass, 1 any fail, 2 usage.')
     ap.add_argument('home', help='installed home to test (must be under ~/aos/scratch/)')
-    ap.add_argument('--base', help='older installed home: also run the old-vs-new same-checks (skipped without it)')
     ap.add_argument('--work', help='work folder (default <home>/../test-work, must be under ~/aos/scratch/)')
     ap.add_argument('--only', nargs='+', metavar='NAME', help='run only these harnesses: ' + ', '.join(h[0] for h in HARNESSES))
-    ap.add_argument('--corpus', nargs='+', default=[], metavar='DIR', help='also collect .decl folders under these for the same-checks')
     ap.add_argument('--verbose', action='store_true', help='print every harness line (PASS lines and failure details too)')
     try:
         a = ap.parse_args()
@@ -73,28 +56,21 @@ def main():
     bad = [n for n in (a.only or []) if n not in names]
     home = os.path.realpath(a.home)
     work = os.path.realpath(a.work or home + '/../test-work')
-    for p in [home, work] + ([os.path.realpath(a.base)] if a.base else []):
+    for p in [home, work]:
         if not under_scratch(p):
             die('%s is not under ~/aos/scratch/' % p)
-    if bad or not os.access(home + '/bin/aos', os.X_OK) or (a.base and not os.access(a.base + '/bin/aos', os.X_OK)):
-        die('%s' % ('unknown harness ' + ' '.join(bad) if bad else 'home and --base need an installed bin/aos'))
+    if bad or not os.access(home + '/bin/aos', os.X_OK):
+        die('%s' % ('unknown harness ' + ' '.join(bad) if bad else 'home needs an installed bin/aos'))
     os.makedirs(work, exist_ok=True)
     env = clean_env(home)
-    corpus = os.path.join(work, 'corpus.txt')
-    with open(corpus, 'w') as f:
-        f.write(''.join(d + '\n' for d in find_corpus([home] + [os.path.realpath(c) for c in a.corpus])))
     tp = tf = ts = 0
-    for name, script, needs_base in HARNESSES:
+    for name, script in HARNESSES:
         if a.only and name not in a.only:
-            continue
-        if needs_base and not a.base:
-            ts += 1
-            print('SKIP %s (no --base)' % name)
             continue
         w = os.path.join(work, name)
         subprocess.run(['rm', '-rf', w], check=True)
         cmd = [os.path.join(HERE, '' if '/' in script else 'decl', script)]
-        cmd += [name.split('-')[1], home, w, os.path.realpath(a.base), corpus] if needs_base else [home, w]
+        cmd += [home, w]
         rc, lines = run_one(cmd, env, w + '.log')
         m = next((COUNT.match(l) for l in reversed(lines) if COUNT.match(l)), None)
         for l in lines:
