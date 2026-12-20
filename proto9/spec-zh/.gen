@@ -1,9 +1,15 @@
 # Pages of this tree made by wf/tools/spec-zh from the English master: page, English blob, English commit, date. Written by the tool; do not edit.
 agent/attention/main-user.md	5369fcc25a205a1bd71d1f710e92e603096bf420	1f36051b2	2026-12-19
 agent/eca/as-eca.md	d6659ad5bd80b0290d2c2666d4ee7de854f671a5	ce9c7125c+	2026-12-20
+agent/eca/impl/main.md	b3f5bf3dadb5dff38f5452214971fbaf4d69e99f	01360727d	2026-12-20
 agent/eca/index.md	09474c5e78cf4cb78ecbdd2d739a8ac22f84ef01	ce9c7125c+	2026-12-20
 agent/eca/kernel/impl/main.md	32855fa1c0a2d942510b5fdb359cd055792dc508	baebd503f+	2026-12-20
-agent/eca/main.md	e1a624d9d33372fa1711337453af36c02474e682	a86cb6d71	2026-12-19
+agent/eca/kernel/impl/run.md	2b68ec6a02993f58cd4478e48ddddd91bac5ba5a	01360727d	2026-12-20
+agent/eca/kernel/main-detail.md	368246069201d255b04111423c45bafd16d38065	01360727d	2026-12-20
+agent/eca/kernel/main.md	90bb5a746e51ab4bc484e2a9d75f11ebd6d0e3f5	01360727d	2026-12-20
+agent/eca/kernel/readme.md	3a2b3c54c378e2254c57c4ac7f16c9f51b8d2c20	01360727d	2026-12-20
+agent/eca/main-screen.md	e733fd671fa99a6ebc7a55c3d8468b32381abc6d	01360727d	2026-12-20
+agent/eca/main.md	751efdcda8cd9022407cd7e4122548179efa1e19	01360727d	2026-12-20
 agent/mail/main/event.md	c18ab57ddd866c99784d68abe767a78f49a8a1c1	1f36051b2	2026-12-19
 agent/main/main.md	8a7c16abbe3560b5fdcb84e1e78cf1552fdc1304	baebd503f+	2026-12-20
 agent/timer/main.md	eceafcb1e427c3fd29e69a8351ed229e89b42e88	baebd503f+	2026-12-20

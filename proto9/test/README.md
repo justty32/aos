@@ -39,9 +39,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 ## Harnesses in `eca/`
 
-| Name | Files | What |
-|---|---|---|
-| eca-peek-llm | peek-llm.sh | `eca peek status` a2a line while the llm line points at a missing eca-llm: `a2a: off (…cannot be called…)`, a say ends in `waiting: … llm failed`, the stub `claude` (first on PATH, never a real CLI) is not run; with the line fixed: `a2a: on, wait 30 s`. Boots `<work>/eca-peek-llm/r` |
+`eca-peek-llm`, `eca-kernel-line`: see [eca/README.md](eca/README.md).
 
 ## Add a test
 

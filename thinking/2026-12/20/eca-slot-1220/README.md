@@ -22,10 +22,10 @@
 - 新測試 `proto9/test/eca/kernel-line.sh`（harness `eca-kernel-line`，14 項）：自己 boot 一棵樹、起 eca-kernel（pi 最多 1）、假 `pi`；那行寫 K 的一輪被算（queue 顯示佔 1、帳本一行）、佔滿時 `aos-eca-run --eca-kernel K --nowait` 退 75、那行沒寫 K 的一輪照跑不算、相對路徑退 2。暫存樹 14 過。
 - `proto9/test/run`（暫存 home，疊上工作樹的改動）101 過 0 不過。
 - 手動（暫存樹、假 claude、tmux）：那行寫 K 時 `peek status` 有 `slot: none`，拿掉就沒有；K 的上限表壞時 `eca open` 被拒；上限 1 時 `eca open` 成功、K 的 queue 顯示 screen 佔著、`peek` 說 `slot: held`、`eca close` 後歸 0。
-- 測試沒登記進 `proto9/test/run` 的清單：那檔在別的線（decl-fit0-1220）手上，等它放了再加一行 `('eca-kernel-line', 'eca/kernel-line.sh')`。
+- 第三個 commit：測試登記進 `proto9/test/run`；test/README 超過 4 KB，eca 那張表搬到新的 `proto9/test/eca/README.md`。重跑 test/run：疊上工作樹時 130 過、fit 與 fit-test 各 1 不過（`spec: no object listed to fit`，是別的線還沒交的 `proto9/spec/spec/decl.json` 引起）；不疊、照 HEAD 跑 fit 與 fit-test 43 過 0 不過。
 
 ## 還剩
 
 - 活樹那步（要他說）：換版後，哪幾隻 eca 的 llm 那行要寫上活樹的 eca-kernel（`~/aos/run/root/kernel/procs/eca-kernel`）由他定，窗口用 `agent llm set` 加。
-- 規範中文（agent/eca 的 main、main-screen、impl/main，kernel 的 main、main-detail、readme、impl/run）已用 `wf/tools/spec-zh gen --model sonnet` 產好在暫存，`proto9/spec-zh/.gen` 在別的線手上，放了再 adopt 交第二個 commit。
+- （已做，第三個 commit）規範中文七頁用 `wf/tools/spec-zh gen --model sonnet` 產、`adopt` 進 spec-zh。工具的毛病：標題對照表照「同位置」把舊中文標題當新英文標題的翻譯，改名的標題會留著舊字（`AOS_ECA_KERNEL`）；這次先把兩頁舊中文標題換成「問哪一隻 eca kernel」再重產那三頁。工具沒改，回報給窗口。
 - 看到但沒動的（eca kernel 原有的行為）：`--nowait` 被拒那次也在帳本留一行（`sec` 是 null）；拒絕訊息寫 `used 2, max 1`，把被拒的那個也算進去了。

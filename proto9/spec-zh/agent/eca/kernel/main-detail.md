@@ -1,4 +1,4 @@
-這份是 eca kernel 的細項：主線幾條的邊角；每一節的標題就是主線那一條的標題。
+這份是 eca kernel 主線規則的細項；每一節用對應那條的標題。
 
 # kernel：細項
 
@@ -8,29 +8,29 @@ K 是 eca kernel 的根基。
 
 ## K 是一隻 proc
 
-K 跟任何物件一樣有本體裡的清單（見 aos規範/base/ext 的「本體裡的清單」），跟 llm kernel 一樣。
+K 跟任何物件一樣，本體裡有清單（見 aos規範/base/ext 的「本體裡的清單」），llm kernel 也是這樣。
 
-- K 這一級帶的是 `eca-kernel`：`K/eca-kernel/.sock` 開好後登記進 `K/meta.json`。第一次起來時 `"ext"` 與 `"ext-original"` 都是 `["eca-kernel"]`。
-- `K ext ls` 印 `eca-kernel`；`ext add eca-kernel` 說已經帶著，返回碼 0。`ext add` 帶不上別的，`ext rm eca-kernel` 也拿不掉：返回碼 1，什麼都不動。
+- K 這一級帶的是 `eca-kernel`：`K/eca-kernel/.sock` 開了之後，登記在 `K/meta.json`。第一次起的時候，`"ext"` 和 `"ext-original"` 都是 `["eca-kernel"]`。
+- `K ext ls` 會印出 `eca-kernel`，`ext add eca-kernel` 會說已經帶著了：返回碼 0。`ext add` 不能加別的，`ext rm eca-kernel` 也不能拿掉它：返回碼 1，什麼都不做。
 
-## AOS_ECA_KERNEL
+## 問哪一隻 eca kernel
 
-- 有設，但那裡連不上 K（那個路徑沒有 K、K 停了、那個路徑不是 K）：見主線的「eca kernel 連不上時」。
-- 要整棵樹都帶：放進起 root kernel 的那個殼的環境。之後起的 proc 一層一層都帶著（見 aos規範/proc/kernel 的「exec --env」）。
+- 有指名，但連不到那裡的 K（那個路徑沒有 K、K 停了、路徑不是 K）：見主線的「eca kernel 連不上時」。
+- 要改就用 `X agent llm set …`，跟任何 llm 那行一樣。
 
 ## eca-kernel status
 
-被強制收掉（例如 SIGKILL）後留下的舊 `K/eca-kernel/status` 不處理。`K/state` 不在時，不要信 `K/eca-kernel/status`。
+用 SIGKILL 這類強制殺掉之後，留下來的舊 `K/eca-kernel/status` 不處理。如果沒有 `K/state`，就不要信 `K/eca-kernel/status`。
 
 ## take
 
-- `<cli>`：1 到 64 個字元，小寫字母、數字與 `-`，不以 `-` 開頭。
-- `--from <名>`：1 到 256 個字元，不含空白與 TAB。
-- 旗標可以放在字之間任何地方，寫成 `--how screen` 或 `--how=screen`；`--` 之後全部當字。
-- key 是一個不含空白的字，每給一個名額就換新的；只有名額那一行看得到。
-- 叫法不對（2）：`<cli>` 不是剛好一個、`<cli>` 不合上面的樣子、`--how` 不是 `turn` 或 `screen`、不認得的旗標、旗標少了值、`--from` 不合上面的樣子。不進隊伍。
+- `<cli>`：1 到 64 個字元，小寫字母、數字和 `-`，不能以 `-` 開頭。
+- `--from <name>`：1 到 256 個字元，不能有空格或 TAB。
+- 旗標可以放在字中間任何位置，像 `--how screen` 或 `--how=screen`；`--` 之後每個參數都是字。
+- 鍵是一個沒有空白的字，每給一個位子就新產生一個；只有位子那一行會顯示它。
+- 叫法不對（2）：不是剛好一個 `<cli>`、`<cli>` 不是那個格式、`--how` 不是 `turn` 或 `screen`、不認得的旗標、旗標沒有值、`--from` 不是那個格式。什麼都不排進去。
 
-例如要等的人在輪到之前 stdout 什麼都沒有，輪到時：
+例如，叫的人要等的話，輪到之前 stdout 什麼都沒有，輪到時才有：
 
 ```
 slot 12 3f9a0c1d2e4b5a69
@@ -38,12 +38,12 @@ slot 12 3f9a0c1d2e4b5a69
 
 ## adopt
 
-- 回 1 的原因：那個號碼不在隊伍裡（結束了，或從沒給過）；它在等、是 orphan、或正在還；key 不是那個名額的；K 正在停。
-- 叫法不對（2）：不是剛好兩個字，或 `<號碼>` 不是從 1 起的整數。
+- 返回 1 的原因：這個號碼不在那一行裡（已經結束，或從沒給過）；它在等、是孤兒、或正在被還回去；鍵不是那個位子的；K 正在停。
+- 叫法不對（2）：不是剛好兩個字，或 `<number>` 不是從 1 起的整數。
 
 ## 非 0 時的 stdout
 
-K 自己的原因的例子：`take --nowait` 而要等時：
+K 自己給原因的例子，是 `take --nowait` 時本來得等：
 
 ```
 eca kernel /home/u/aos/run/root/kernel/procs/eca-kernel: no slot now (--nowait): limit 1 (running all now cli claude): used 6, max 5
