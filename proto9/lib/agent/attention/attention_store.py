@@ -8,6 +8,7 @@ import json
 import os
 import time
 
+from aostime import utc_iso
 from aosfile import read_json, write_json  # other modules call S.read_json / S.write_json
 
 OPEN = ('queued', 'shown')      # an item still waiting for the user
@@ -20,7 +21,7 @@ def now():
 
 
 def ts(t=None):
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now() if t is None else t))
+    return utc_iso(now() if t is None else t)
 
 
 def parse_ts(s):

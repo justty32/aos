@@ -1,9 +1,10 @@
 # mailgaterules.py: mail_gate's rules file, which letters were told, and its log line; how each letter is decided.
 # Rules file: $AOS_MAIL_GATE_RULES, else <agent source>/agent/mail-gate.json; none, unreadable or wrong = every letter "hold",
 # the problem logged once. What was told: <agent>/agent/mail-gate-told.json. The format is at the head of mail_gate.
-import fnmatch, json, os, sys, time
+import fnmatch, json, os, sys
 
 import aosfile
+from aostime import utc_iso
 from mailgatefree import req, whole
 
 DOS = ('drop', 'now', 'hold')
@@ -15,7 +16,7 @@ CTX_KEY = 'hold_when_context_over'
 
 # ---------- the log ----------
 def log(agent, msg):
-    line = '%s mail_gate: %s\n' % (time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), msg)
+    line = '%s mail_gate: %s\n' % (utc_iso(), msg)
     try:
         sys.stderr.write(line)
     except OSError:

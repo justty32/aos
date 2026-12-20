@@ -1,17 +1,21 @@
-# aoslog.py: a proc's log -- the log line, trimming the log, opening it for a proc or a daemon, finding X's log, its tail.
+# aoslog.py: a proc's log -- the log line, trimming the log, opening it for a proc or a daemon (finding X's log and its tail: aoslogfind).
 # In aos-spec/proc/log: the line "<time> <domain>: ..." ("Format"), trimming ("Limits"), opening ("Who opens the file";
 # never through a link), finding ("Finding the file": log, then log.*), X log's tail ("How to read it"). Nobody keeps a
 # log unless asked ("exec --log" in aos-spec/proc/kernel/log: one file name in X's top level): log_name_why checks that
 # name, append_log adds a line only to a log that is there.
-import fcntl, os, sys, time
+import fcntl, os, sys
+
+from aostime import utc_iso
+# moved to aoslogfind; callers still reach them as aoslog.<name> (and aoslib's L.<name>)
+from aoslogfind import LOG_FIRST, LOG_SHOW_LINES, LOG_SHOW_BYTES, find_log, append_log, log_tail
 
 
-LOG_MAX, LOG_KEEP, LOG_SHOW_LINES, LOG_SHOW_BYTES = 1 << 20, 64 << 10, 20, 1024     # "Limits", "How to read it" in aos-spec/proc/log
+LOG_MAX, LOG_KEEP = 1 << 20, 64 << 10     # "Limits" in aos-spec/proc/log
 
 
 def now_ts():
     """UTC, written 2026-12-07T14:46:38Z ("Format" in aos-spec/proc/log)."""
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    return utc_iso()
 
 
 def logline(domain, msg):
@@ -114,55 +118,6 @@ def log_name_why(name):
     return ''
 
 
-LOG_FIRST = ('log', 'log.json', 'log.md', 'log.txt')       # "Finding the file" in aos-spec/proc/log: the order, then the other log.* sorted
-
-
-def find_log(root):
-    """X's log ("Finding the file" in aos-spec/proc/log) is X/log or X/log.<anything> (a plain file, not followed through a link); several there:
-    log > log.json > log.md > log.txt > the other log.* (sorted). A log under another name (--log out.txt) is not found.
-    -> its path, or None."""
-    import stat
-    try:
-        names = os.listdir(root)
-    except (OSError, TypeError):
-        return None
-    got = []
-    for n in names:
-        if n != 'log' and not n.startswith('log.'):
-            continue
-        try:
-            if stat.S_ISREG(os.lstat(os.path.join(root, n)).st_mode):
-                got.append(n)
-        except OSError:
-            pass
-    if not got:
-        return None
-    got.sort(key=lambda n: (LOG_FIRST.index(n) if n in LOG_FIRST else len(LOG_FIRST), n))
-    return os.path.join(root, got[0])
-
-
-def append_log(root, line):
-    """One line added to X's log ("Finding the file" in aos-spec/proc/log) only when there is one: never made, never through a link, never a FIFO
-    (nothing waits). For the few programs that write X's log themselves. -> True when written."""
-    import stat
-    p = find_log(root)
-    if p is None:
-        return False
-    try:
-        fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
-    except OSError:
-        return False
-    try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return False
-        os.write(fd, line.encode('utf-8', 'replace'))
-        return True
-    except OSError:
-        return False
-    finally:
-        os.close(fd)
-
-
 def devnull_out():
     """Nobody asked for a log ("No log by default", "The kernel's own log" in aos-spec/proc/kernel/log): stdout and stderr go to /dev/null. -> a file to give Popen."""
     return open(os.devnull, 'ab')
@@ -176,26 +131,3 @@ def quiet():
     os.close(fd)
     sys.stderr = open(2, 'w', buffering=1, closefd=False)
     sys.stdout = open(1, 'w', buffering=1, closefd=False)
-
-
-def log_tail(path):
-    """X log prints the last 20 lines ("How to read it" in aos-spec/proc/log); when those are over 1 KB (1024 bytes), only the last 1 KB starting at
-    a whole line (when the last line alone is over 1 KB, that line's last 1 KB). -> bytes, or None when there is no file
-    (path None: no log found)."""
-    if path is None:
-        return None
-    try:
-        with open(path, 'rb') as fh:
-            b = fh.read()
-    except OSError:
-        return None
-    lines = b.splitlines(keepends=True)[-LOG_SHOW_LINES:]
-    out, n = [], 0
-    for x in reversed(lines):
-        if n + len(x) > LOG_SHOW_BYTES:
-            break
-        out.append(x)
-        n += len(x)
-    if not out and lines:
-        return lines[-1][-LOG_SHOW_BYTES:]
-    return b''.join(reversed(out))

@@ -5,15 +5,15 @@ import fcntl
 import json
 import os
 import subprocess
-import time
 
 import aospath
+from aostime import utc_iso
 
 PROCS = '/kernel/procs/'
 
 
 def now():
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    return utc_iso()
 
 
 def aos(root, words, stdin=b'', timeout=60):

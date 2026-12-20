@@ -8,9 +8,9 @@
 # nothing at all. Imports nothing heavy: ecaa2a (imported by the screen's hooks) takes the group from here.
 import os
 import shlex
-import time
 
 import aospath
+from aostime import utc_iso
 
 GUARD_HOOK = aospath.prog('eca-guard-hook')
 MODES = ('off', 'log', 'block')
@@ -66,7 +66,7 @@ def unattached(root, who, why=OWN):
     if m == 'block':
         return f'{head}; the CLI is not started: {why[1]}, or set the mode to log or off'
     import aoslog
-    aoslog.append_log(root, f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())} {who}: warning: {head}; it runs '
+    aoslog.append_log(root, f'{utc_iso()} {who}: warning: {head}; it runs '
                             'without the guard\n')
     return None
 

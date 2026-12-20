@@ -2,11 +2,11 @@
 import json
 import os
 import subprocess
-import time
 
 import aospath
 import aosfile
 from aosargs import UsageError
+from aostime import utc_iso
 from aosfile import read_json      # others call C.read_json (through ecaclaude)
 
 HOOK = aospath.prog('ecaclaudehook.py')
@@ -38,7 +38,7 @@ def path(root, name):
 
 
 def now():
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    return utc_iso()
 
 
 def warn(root, who, msg):

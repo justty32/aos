@@ -6,22 +6,22 @@
 import calendar, json, os, time
 
 import aoslib as L
+from aostime import UTC, utc_iso
 import proclib as P
 from llmkbase import button_args
 from llmkquiet import BAD, parse_duration
 import llmkwords as W
 
 HOLD_FILE = 'hold.json'
-ISO = '%Y-%m-%dT%H:%M:%SZ'
 
 
 def iso(t):
-    return time.strftime(ISO, time.gmtime(t))
+    return utc_iso(t)
 
 
 def from_iso(s):
     """'2026-12-18T05:00:00Z' -> epoch seconds; ValueError when it is not one."""
-    return float(calendar.timegm(time.strptime(s, ISO)))
+    return float(calendar.timegm(time.strptime(s, UTC)))
 
 
 class HoldMixin:

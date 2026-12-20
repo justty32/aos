@@ -3,8 +3,8 @@
 # rm-by-hand), Bad (a wrong call, exit 2), parse_flags ("The message" in spec webchat/main-detail: flags first, then the
 # words), chars() ("Character total": UTF-16 units, as a page's input box counts), the page's codes and NOID (the
 # script's word for a sent chat with no id yet), the time format.
-import time
 
+from aostime import utc_iso
 from aoshelp import HELP_ROW, word_of
 
 # "webchat send help": send's flags, one a line ("help" in aos-spec/base/call); --model, --effort only when had.
@@ -77,7 +77,7 @@ def chars(s):
 
 def ts(t):
     """The time of a log line ("Format" in aos-spec/proc/log): UTC, written 2026-12-07T14:46:38Z."""
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
+    return utc_iso(t)
 
 
 BOOL = {'-j': 'j', '--new': 'new', '--throwaway': 'throwaway', '--keep': 'keep'}

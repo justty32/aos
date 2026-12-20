@@ -5,6 +5,7 @@
 import re, time
 
 from aosargs import UsageError
+from aostime import utc_iso
 
 DOMAIN = 'eca-kernel'          # the domain word: K/eca-kernel/, "K eca-kernel ..."
 ENV = 'AOS_ECA_KERNEL'         # K's root, for eca-run
@@ -30,7 +31,7 @@ def say(out, rc, text):
 
 
 def iso(t):
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
+    return utc_iso(t)
 
 
 def utc_day(t):

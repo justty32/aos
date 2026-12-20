@@ -4,7 +4,8 @@
 # is one warning line in X's log when it keeps one, never made here; the round goes on).
 import json
 import os
-import time
+
+from aostime import utc_iso
 
 USAGE_FILE = 'usage.jsonl'      # X/eca/usage.jsonl: every JSON of the CLI with a usage, without "result" (aos-spec/agent/eca/ledger)
 USAGE_MAX = 1 << 20             # over 1 MiB: moved to usage.jsonl.1 (only one kept) before the next line
@@ -51,7 +52,7 @@ def keep_usage(root, d, sec, kind):
     out). A write that fails does not fail the call: one warning line in X's log instead, when there is one."""
     if not root or not isinstance(d, dict) or not isinstance(d.get('usage'), dict):
         return
-    line = json.dumps({'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'sec': sec, 'kind': kind,
+    line = json.dumps({'at': utc_iso(), 'sec': sec, 'kind': kind,
                        'cli': {k: v for k, v in d.items() if k != 'result'}}, ensure_ascii=False) + '\n'
     f = os.path.join(root, 'eca', USAGE_FILE)
     try:
@@ -64,5 +65,5 @@ def keep_usage(root, d, sec, kind):
         # not on stderr: the agent reads this program's stdout and stderr joined as the reply. Only into a log that is
         # there ("Finding the file" in aos-spec/proc/log: X/log, X/log.*; none unless asked with --log): never made here
         import aoslog
-        aoslog.append_log(root, f'{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())} eca-llm: warning: the usage of '
+        aoslog.append_log(root, f'{utc_iso()} eca-llm: warning: the usage of '
                                 f'this call was not kept in {f} ({e.strerror or e})\n')

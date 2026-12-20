@@ -1,8 +1,8 @@
-# llmksend.py: the llm kernel sending a call to its model and keeping the ledger 
+# llmksend.py: the llm kernel sending a call to its model (the ledger: llmkledger)
 # -- another llm (a root and its argv, the key in its env; its 2, 3 and 5 passed back) or an OpenAI-format URL asked by
 # L itself through oaicli ("Model list" in aos-spec/llm/kernel, "Masking keys" and
-# "Keys for another llm" in aos-spec/llm/kernel/key), the ledger and llm tokens (aos-spec/llm/kernel/tokens).
-import json, os, re, time
+# "Keys for another llm" in aos-spec/llm/kernel/key).
+import json, re
 
 import aoslib as L
 import aoslater
@@ -10,7 +10,8 @@ import oaicli as C
 import oailib as O
 import oaimedia as M
 from oaimask import mask      # "Masking keys" in aos-spec/llm/kernel/key (the name kept here for those who import it)
-from llmkbase import TAIL, Bad, utc_day
+from llmkbase import TAIL, Bad
+from llmkledger import LedgerMixin     # ledger and tokens moved there; LLMPart still gets them through SendMixin
 
 # What an llm behind a name (openai-text and its kin, through oaicli) printed first, after "<program>: ", told apart for
 # the notices by these fixed words of oaicli's only; nothing of the text is kept (outcome, class).
@@ -32,7 +33,7 @@ def behind_class(text):
     return 'failed', 'other'
 
 
-class SendMixin:
+class SendMixin(LedgerMixin):
     """Sending to the model, the ledger (a mixin of llmkpart.LLMPart)."""
 
     # ----- sending it to the model -----
@@ -116,49 +117,3 @@ class SendMixin:
             note = M.media_note(req.get('history') or [], 0) if e.heard else ''
             return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, name)}{note}')
         return 0, json.dumps(O.from_reply(full, msg), ensure_ascii=False)
-
-    # ----- the ledger (aos-spec/llm/kernel/tokens) -----
-    def ledger(self, row, t0, usage, rc):
-        ok = isinstance(usage, dict) and all(isinstance(usage.get(k), int) and not isinstance(usage.get(k), bool)
-                                             and usage[k] >= 0 for k in ('in', 'out'))
-        now = time.time()
-        d = {'t': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now)), 'from': row['from'], 'preset': row['preset'],
-             'model': row['model'], 'in': usage['in'] if ok else None, 'out': usage['out'] if ok else None,
-             'sec': round(now - t0, 3), 'rc': rc}
-        ld = os.path.join(self.dir, 'ledger')
-        with self.ledger_lock:
-            os.makedirs(ld, exist_ok=True)
-            fd = os.open(os.path.join(ld, utc_day(now)), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-            try:
-                os.write(fd, (json.dumps(d, ensure_ascii=False) + '\n').encode())
-            finally:
-                os.close(fd)
-
-    def tokens(self, day):
-        rows, bad = {}, 0
-        try:
-            with open(os.path.join(self.dir, 'ledger', day), encoding='utf-8', errors='replace') as fh:
-                lines = fh.read().splitlines()
-        except OSError:
-            lines = []
-        num = lambda v: v is None or (isinstance(v, int) and not isinstance(v, bool) and v >= 0)
-        for x in lines:
-            if not x.strip():
-                continue
-            try:
-                d = json.loads(x)
-            except ValueError:
-                d = None
-            if not (isinstance(d, dict) and isinstance(d.get('model'), str) and isinstance(d.get('from'), str)
-                    and num(d.get('in')) and num(d.get('out'))):
-                bad += 1
-                continue
-            r = rows.setdefault((d['model'], d['from']), [0, 0, 0])
-            r[0] += 1
-            r[1] += d['in'] or 0
-            r[2] += d['out'] or 0
-        s = ''.join(f'{m}\t{f}\t{n}\t{i}\t{o}\n' for (m, f), (n, i, o) in sorted(rows.items()))
-        if bad:
-            s += f'({bad} bad lines skipped)\n'      # "llm tokens" in aos-spec/llm/kernel/tokens, word for word (1 too)
-        tot = [sum(r[k] for r in rows.values()) for k in range(3)]
-        return s + f'total\t-\t{tot[0]}\t{tot[1]}\t{tot[2]}\n'
