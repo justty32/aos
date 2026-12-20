@@ -11,10 +11,10 @@ agent 的 timer：跟著 agent 起的 timer proc，與 agent 跟它講話的那�
 ## 模組
 
 - `agenttimer.py`：agent 這邊（`TimerLink`）：起 `timerproc`、轉交 `agent timer …`、它結束了再起。
-- `timercmds.py`：timer proc 裡 `add`、`rm`、`ls` 的做法、用錯時印的 usage（從宣告來）、時間的印法。
+- `timercmds.py`：timer proc 裡 `add`、`rm`、`ls` 的做法、用錯時印的 usage（`timerusage.py` 的表）、時間的印法。
 - `timerclock.py`：timer proc 的鐘：哪些 timer 到點、叫它們（`due`、`call`）、log 行與失敗時的 `timer_failed`。
 - `timerwhen.py`：`add` 的 D（多久）與 T（時刻）怎麼讀。
-- `timerdecl.py`：讀 timer 的宣告 `aos-spec/agent/timer`（規範夾的 `decl.json`，照讀宣告的找法：`AOS_IFACE_DEFS`、再 `$AOS_HOME/iface`）；agent 的 help 列（`agenthelptimer.py`）與 timer proc 的 usage 都從它來，各在自己的行程起來時讀一次。
+- `timerusage.py`：timer 的字寫成純表：每個字的 usage、一句話、各參數的說明；agent 的 help 列（`agenthelpagent.py`）與 timer proc 用錯時印的 usage 都從它來。
 
 ## 這夾自己的做法
 

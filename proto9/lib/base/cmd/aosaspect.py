@@ -7,12 +7,11 @@ import stat
 
 import aosmt
 
-LINES = {     # the extra line after aos's own refusal (req, exec, call), after what aos help answered, or after aos decl found no .decl
+LINES = {     # the extra line after aos's own refusal (req, exec, call), after what aos help answered
     'req': '%s is the %s aspect of %s and takes no requests itself: aos req %s',
     'exec': '%s is the %s aspect of %s and has no program attached: aos req %s',
     'call': '%s is the %s aspect of %s: aos call %s',
     'help': '%s is the %s aspect of %s; all its words: aos help %s',
-    'decl': '%s is the %s aspect of %s; its calls are declared there: aos decl %s',
 }
 
 
@@ -64,7 +63,7 @@ def aspect_of(p):
 
 
 def hint(kind, p, words):
-    """The hint sentence (no 'aos: ' prefix) for kind ('req', 'exec', 'call', 'help', 'decl') when p is an aspect folder, else
+    """The hint sentence (no 'aos: ' prefix) for kind ('req', 'exec', 'call', 'help') when p is an aspect folder, else
     None. The command in it is shell-quoted (shlex.join), so it can be typed as it is."""
     a = aspect_of(p)
     if a is None:

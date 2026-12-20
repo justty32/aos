@@ -23,4 +23,3 @@ lib/agent/eca 這夾自己的做法：規範留給實作、我們選的那些。
   - 交棒以後名額跟著窗格裡的 eca-run：`eca close`、agent 停、人退出 CLI、tmux 被關都會讓它結束，不用告訴 K。agent 被 `kill -9` 而畫面還在：名額佔到那個 tmux 伺服器結束。
   - 等 K 的時候畫面正在開（`screen_opening`），這隻 agent 新的一輪會在 `llm_begin` 等到開完或放棄（最多 `--wait` 那麼久）。
   - `peek status` 多一行：`slot: none`、`slot: waiting <秒> s (<cli>, <how>)`、`slot: held <號碼> <秒> s (<cli>, <how>)`；讀 `X/eca/slot`，寫它的 eca-run 不在了算 none。eca-run 一拿到名額就寫 held（在起 scope 之前）。
-  - 宣告：`agenthelp.row_here` 在 eca 上給 `eca open`、`agent say`、`ask` 那幾列加 cost（`agentecacost.py`）；`sec` 的上限是寫宣告那時的 llm 時限（`agent llm timeout` 改了，等下一次寫宣告才跟上）。

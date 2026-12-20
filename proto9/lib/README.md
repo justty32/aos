@@ -16,12 +16,12 @@
 
 | 夾 | 放什麼 |
 |---|---|
-| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、讀宣告的九支（不叫 X）：`aosdecl`（鍵、哪一條來答、help 會印的行）、`aosdeclfields`（一個呼叫的欄位、一條成本）、`aosdeclread`（一份宣告的 JSON）、`aosdeclinc`（include 的位址）、`aosdeclflat`（連同 include 攤平）、`aosdeclload`（載入 X 的宣告 `Decl`）、`aosdeclw`（寫的那邊：help 列變成宣告的條、照面向分檔）、`aosdeclfile`（`X/.decl/` 的檔：寫、拿掉、清掉）、`aosdeclclaim`（寫的人宣稱哪些介面）、`aoslog`（proc 的 log：一行的格式、修剪、開檔）、`aoslogfind`（找 X 的 log、加一行、看尾巴）、`aostime`（aos 寫的 UTC 時間：2026-12-07T14:46:38Z）、`aosfile`（寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫）、`aoslimit`（eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num`） |
+| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、宣告檢查器（v2，跑 `decl/*.json` 等四處的 require，結果只看退出碼）：`decl-check`（入口，裝成 `bin/aos-decl-check`）、`declref`（解 `$ref`）、`declrun`（找 `use`、限時跑一條）、`aos-inst`（inst 法的 `use`，裝成 `bin/aos-inst`）、`aoslog`（proc 的 log：一行的格式、修剪、開檔）、`aoslogfind`（找 X 的 log、加一行、看尾巴）、`aostime`（aos 寫的 UTC 時間：2026-12-07T14:46:38Z）、`aosfile`（寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫）、`aoslimit`（eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num`） |
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help），agent、eca、kernel 各級共用；`extdomlist.py`：`ExtBase`，清單的狀態與 add、rm；`extdomreg.py`：存進本體的那份（meta.json）；`extdomsrc.py`：從原始碼夾讀一級的清單 |
-| `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用）；`places()` 也是 `.decl` 的 include 找 `aos-spec/…` 的地方 |
-| `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用）；`procown.py`：proc 自己的清單（`OwnList`，llm kernel 用）與宣告（`declare`），`proclib.Proc` 的基底 |
+| `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用） |
+| `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用）；`procown.py`：proc 自己的清單（`OwnList`，llm kernel 用），`proclib.Proc` 的基底 |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
 | [proc/ns/](proc/ns/README.md) | 關起來跑（`--ns`） |

@@ -14,12 +14,11 @@
 ## 模組
 
 - `aosops.py`：七個操作的 plan（只找，什麼都不跑，`which` 用）與 main（找了再跑）。
-- `aoscall.py`：`aos call`：看 X 一次，先看宣告（`base/aosdeclload.py`），只有一邊有答的那一條就照那邊；宣告沒答的或沒有宣告，再看檔案：exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做。兩邊都在退 2、說兩邊各憑什麼，什麼都不送不跑。`choose()` 也給 `aos which call` 用。
-- `aosdeclcmd.py`：`aos decl`：讀 X 的宣告（`base/aosdeclload.py`），照字挑出條目，一條一行印「鍵 TAB 一行 JSON」；不叫 X；`.json` 檔當一份宣告讀。`--claims` 一個 include 一行。
-- `aosdeclcheck.py`：`aos decl --check`（宣告的連結器）的順序、summary、返回碼；只叫 `help`。`aosdeclask.py` 問 `help`（每級一次）；`aosdeclcmp.py` 一條對 `help`；`aosdecllink.py` 操作的鍵的 metatable 檔、解不開的 include、衝突的鍵。
+- `aoscall.py`：`aos call`：看 X 一次，只看檔案：exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做。兩邊都在退 2、說兩邊各憑什麼（請改用 `aos exec` 或 `aos req`），什麼都不送不跑；都不在照 `aos exec`（夾退 126）。`choose()` 也給 `aos which call` 用。
+- `aoschecker.py`：`aos decl --check X --spec Y [--test] [-v]`：把這些引數交給 `base/decl-check`（檢查器，exec，退出碼就是它的：0 符合、1 不符合、2 用法錯）；其他用法一行用法說明、退 2。
 - `aoswhich.py`：`aos which`：一個操作會跑哪個 metatable（`-a`、`--any`），與 `aos which call`（`aos call` 會選哪一邊、憑什麼）；什麼都不跑。
-- `aoscost.py`：`aos cost`：照 metatable 的找法找 `.cost`，是表就印條目，可執行就帶著字跑；完全沒有 `.cost` 才讀宣告那一條的 `"cost"`；不叫 X。
-- `aoshelpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印；X 不收請求又有宣告時，請求那組從宣告印。
+- `aoscost.py`：`aos cost`：照 metatable 的找法找 `.cost`，是表就印條目，可執行就帶著字跑；沒有 `.cost` 就說沒宣告成本（退 1）；不叫 X。
+- `aoshelpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印；X 不收請求時沒有請求那組（照 exec 那邊與說明句）。
 - `aoshelpatt.py`：`aos help` 對工具與 X 底下附的程式說的那幾行，只讀不跑。
 - `aossubcmd.py`：`aos` 的子指令表：`aos help` 的清單，也是用法。
 - `aosaspect.py`：一個夾是不是它上一層的面向（上一層的 `meta.json` 是 JSON 物件、有 `"ext-original"` 這個鍵、`"ext"` 列了它的名字；原始碼夾的清單沒有 `"ext-original"`，不算）；是的話，`req`、`exec`、`call` 走不通時與 `aos help` 答完後，多說一句該怎麼打（`aos req X N …` 那種字的寫法）；`aos help X` 列附的程式時，也看清單裡列了、`ls` 沒列出的名字（掛載裡的面向夾）。清單只拿來說話，不拿來決定跑什麼、送去哪。

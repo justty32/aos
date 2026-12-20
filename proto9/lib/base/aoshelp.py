@@ -4,9 +4,9 @@
 # (its line, then a line for each flag or argument it has). "<action> help" alone explains the action too; to give the
 # word "help" itself to an action, put it on stdin or after -- (as "webchat send help"). A level writes its words once,
 # as rows [(usage, sentence[, details[, fields]])], details being rows of the same kind, and uses these functions with
-# them, so its help and its refusal never disagree. fields: an optional dict of more declaration fields for that call
-# (aos-spec/base/decl-fields, e.g. {'needs': ['tty']}); help never prints it, aosdeclw.entry merges it into the entry,
-# so the one table also carries what help cannot say (give details as () when there are none). Exit codes: "Common
+# them, so its help and its refusal never disagree. fields: an optional dict of more fields for that call
+# (e.g. {'needs': ['tty']}); help never prints it and nothing in base reads it (kept for the tables that carry it), so the
+# 4th element may stay out of new tables (give details as () when there are none). Exit codes: "Common
 # exit codes" there.
 from aosargs import UsageError
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # aos: the entry of the aos command -- the seven operations, req, call, cost, decl, which, help; a bare `aos` on a terminal is the interactive mode (aosshell).
-# The operations: aosops; req: aosreq; call: aoscall; cost: aoscost; decl: aosdeclcmd; which: aoswhich; help: aoshelpobj;
+# The operations: aosops; req: aosreq; call: aoscall; cost: aoscost; decl: aoschecker; which: aoswhich; help: aoshelpobj;
 # the subcommand list: aossubcmd.
 import os
 import sys
@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aosaspect
 import aoscall
+import aoschecker
 import aoscost
-import aosdeclcmd
 import aoshelpobj
 import aosmt
 import aosops
@@ -74,7 +74,7 @@ def do_help(args, env):
         return 0
     if check_mtpp(env):
         return 2
-    rc = aoshelpobj.main(args[0], args[1:], env, say, warn)
+    rc = aoshelpobj.main(args[0], args[1:], env, say)
     h = aosaspect.hint('help', args[0], args[1:])      # an aspect folder: one last line, the call with its name
     if h:
         say(h)
@@ -103,8 +103,8 @@ def check_mtpp(env):
     return 0
 
 
-def do_req(args, after=None):
-    """aos req X [WORDS...]; after(): said once more when aos itself could not send it (aos call chose req by a declaration)."""
+def do_req(args):
+    """aos req X [WORDS...]."""
     if not args:
         return misuse('req needs X')
     for i, a in enumerate(args[1:], 1):     # bytes that are not UTF-8 arrive as lone surrogates; the request line is UTF-8
@@ -137,8 +137,6 @@ def do_req(args, after=None):
     sys.stdout.flush()
     rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=note, write_err=write_err)
     h = aosaspect.hint('req', args[0], args[1:]) if rc == 127 and noted else None
-    if after and noted:
-        after()
     if h:
         say(h)
     os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
@@ -148,7 +146,7 @@ def do_call(args, env):
     """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd/req): aoscall -- only one side answers, that side; both, exit 2."""
     if not args:
         return misuse('call needs X')
-    return check_mtpp(env) or aoscall.main(args, env, say, warn, do_req)
+    return check_mtpp(env) or aoscall.main(args, env, say, do_req)
 
 
 def main(argv):
@@ -171,11 +169,11 @@ def main(argv):
     if w == 'cost':      # "aos cost" in aos-spec/base/cmd/cost
         if not args:
             return misuse('cost needs X')
-        return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say, warn)
+        return check_mtpp(env) or aoscost.main(args[0], args[1:], env, say)
     if w == 'decl':      # "aos decl" in aos-spec/base/cmd/decl
-        return check_mtpp(env) or aosdeclcmd.main(args, env, say, warn)
+        return check_mtpp(env) or aoschecker.main(args, env, say)
     if w == 'which':
-        return aoswhich.main(args, env, say, warn, check_mtpp)
+        return aoswhich.main(args, env, say, check_mtpp)
     if w in OPWORDS:
         rc = check_mtpp(env)
         return rc or aosops.main(w, args, env)

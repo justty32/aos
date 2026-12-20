@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+# aos-inst: reads one JSON inst (argv array or object) on stdin, resolves $env directives, runs the command, exits with its code.
+import json, os, signal, subprocess, sys
+
+
+class Die(Exception):
+    """Carries the message and the exit code of a refusal; main says it and returns the code."""
+
+    def __init__(self, msg, code):
+        Exception.__init__(self, msg)
+        self.code = code
+
+
+def die(msg, code=1):
+    raise Die(msg, code)
+
+
+def flat(v):
+    if isinstance(v, list):
+        parts = [flat(x) for x in v]
+        return "".join(parts) if all(isinstance(p, str) for p in parts) else parts
+    return v
+
+
+def res(v, env):
+    if isinstance(v, list):
+        return [res(x, env) for x in v]
+    if not isinstance(v, dict):
+        return v
+    if "$ref" in v:
+        die("directive: $ref must be resolved by the caller")
+    if "$env" not in v:
+        return v
+    parts = {}
+    for k in ("$env", "$path", "$prefix"):
+        if k in v:
+            parts[k] = flat(res(v[k], env))
+            if not isinstance(parts[k], str):
+                die("directive: %s is not a string" % k)
+    name = parts["$env"]
+    if name not in env:
+        die("directive: $env %s is not set" % name)
+    out = env[name]
+    if "$path" in parts:
+        p = parts["$path"]
+        out = out + p if p.startswith("#") else out.rstrip("/") + "/" + p.lstrip("/")
+    return parts.get("$prefix", "") + out
+
+
+def run():
+    try:
+        inst = json.loads(sys.stdin.read())
+    except ValueError as e:
+        die("bad JSON: %s" % e)
+    if isinstance(inst, list):
+        inst = {"argv": inst}
+    if not isinstance(inst, dict):
+        die("inst must be an array or an object")
+    argv = inst.get("argv")
+    if not isinstance(argv, list) or not argv:
+        die("inst: argv must be a non-empty array")
+    envs = inst.get("envs", {})
+    if not isinstance(envs, dict):
+        die("inst: envs must be an object")
+    env = dict(os.environ)
+    for k, v in envs.items():
+        s = flat(res(v, os.environ))
+        if not isinstance(s, str):
+            die("inst: envs.%s is not a string" % k)
+        env[k] = s
+    argv = [flat(res(a, env)) for a in argv]
+    for i, a in enumerate(argv):
+        if not isinstance(a, str):
+            die("inst: argv[%d] is not a string" % i)
+    cwd = flat(res(inst.get("cwd"), env))
+    if cwd is not None and not isinstance(cwd, str):
+        die("inst: cwd is not a string")
+    tmo = inst.get("timeout_ms", 0)
+    if type(tmo) is not int or tmo < 0:
+        die("inst: timeout_ms must be a non-negative integer")
+    if cwd is not None and not os.path.isdir(cwd):
+        die("cwd missing: %s" % cwd, 126)
+    try:
+        p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
+    except FileNotFoundError:
+        die("command not found: %s" % argv[0], 127)
+    except (OSError, ValueError) as e:
+        die("cannot start %s: %s" % (argv[0], e), 126)
+
+    def killg(sig):
+        try:
+            os.killpg(p.pid, sig)
+        except OSError:
+            pass
+
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda n, f: killg(n))
+    try:
+        p.wait(timeout=tmo / 1000 if tmo else None)
+    except subprocess.TimeoutExpired:
+        killg(signal.SIGTERM)
+        try:
+            p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            killg(signal.SIGKILL)
+            p.wait()
+    rc = p.returncode
+    return 128 - rc if rc < 0 else rc
+
+
+def main(argv):
+    """-> the exit code: the command's, or a refusal's (1 bad inst, 126 cannot start, 127 not found)."""
+    try:
+        return run()
+    except Die as e:
+        sys.stderr.write("aos-inst: %s\n" % e)
+        return e.code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

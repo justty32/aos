@@ -8,7 +8,7 @@ import os
 import aoslib as L
 import aospath
 from attention_core import NAME, Attention
-from attention_help import HELP      # moved to attention_help; agentdecl reaches it as attention_plug.HELP
+from attention_help import HELP      # moved to attention_help; the agent's help reaches it as attention_plug.HELP
 from attention_host import Host
 import attention_std as stdlib
 from agentbase import HOOK_TIMEOUT, log

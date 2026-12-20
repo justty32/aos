@@ -1,18 +1,34 @@
-# aoscost.py: `aos cost X [WORDS...]` -- find X's .cost, answer from the table or run the program with the words; no .cost at all, the "cost" of X's declaration; never calls X.
+# aoscost.py: `aos cost X [WORDS...]` -- find X's .cost, answer from the table or run the program with the words; never calls X.
 # base/cost.md (".cost", "The cost table", "One cost", "Which entry answers", "The cost lines", "A .cost program") and
 # base/cmd/cost.md ("aos cost", "aos cost calls nothing", "Exit codes of aos cost"). A table is only read; a program
 # is run as the asker, stdin empty, AOS_OBJ=X, AOS_OP=cost, no recursion guard, given up after aosquick.WAIT seconds.
-# Without a .cost, X's .decl (aosdeclload, aosdecl) answers: the entry "Which entry answers" in base/decl.md picks, its "cost" field.
 import json
+import math
+import numbers
 import os
 
-import aosdecl
-import aosdeclload
 import aosmt
-from aosdeclfields import is_cost      # "One cost": the same check where a declaration's "cost" is read
 from aosquick import TIMED_OUT, WAIT, run_quick
 
 OK, NONE, WRONG = 0, 1, 2      # answered; X declares nothing for these words; no X, or X is not there
+
+
+def finite(n):      # JSON has no NaN or Infinity, though Python's reader takes them; an integer is finite however long
+    return isinstance(n, numbers.Integral) or math.isfinite(n)
+
+
+def is_cost(v):
+    """One cost ("One cost" in aos-spec/base/cost): a number, [low, high] with low not above high, null, a string, or an object of costs."""
+    if isinstance(v, bool):
+        return False
+    if v is None or isinstance(v, str):
+        return True
+    if isinstance(v, numbers.Real):
+        return finite(v)
+    if isinstance(v, list):
+        return (len(v) == 2 and all(isinstance(n, numbers.Real) and not isinstance(n, bool) and finite(n) for n in v)
+                and v[0] <= v[1])
+    return isinstance(v, dict) and all(is_cost(c) for c in v.values())
 
 
 def read_table(f):
@@ -47,32 +63,8 @@ def lines(t, keys):
     return ''.join('%s\t%s\n' % (k, json.dumps(t[k], ensure_ascii=False)) for k in keys)
 
 
-def from_decl(x, words, env, none, warn):
-    """X has no .cost but a .decl: the entry that answers the words, its "cost"; no words, every entry that has one.
-    What is written wrong in the declaration: a warning each."""
-    d = aosdeclload.load(x, env)
-    for p in d.problems:
-        warn(p)
-    if not words:
-        keys = [k for k in aosdecl.starting(d, []) if 'cost' in d.entries[k][0]]
-        if not keys:
-            return none('%s has no .cost, and no entry of its declaration %s has a "cost"' % (x, d.where))
-    else:
-        k = '.' if words == ['.'] and '.' in d.entries else None
-        if k is None and words[0] in aosdecl.SIDES:
-            k = aosdecl.answer(d, words[0], words[1:])
-        if k is None:
-            return none('%s has no .cost, and no entry of its declaration %s answers for them' % (x, d.where))
-        if 'cost' not in d.entries[k][0]:
-            return none('%s has no .cost, and the entry "%s" of its declaration %s has no "cost"' % (x, k, d.entries[k][1]))
-        keys = [k]
-    print(''.join('%s\t%s\n' % (k, json.dumps(d.entries[k][0]['cost'], ensure_ascii=False)) for k in keys), end='')
-    return OK
-
-
-def main(x, words, env, say, warn=None):
-    """aos cost X [WORDS...] -> exit code; the answer on stdout, aos's own sentence through say (stderr), what a
-    declaration has written wrong through warn."""
+def main(x, words, env, say):
+    """aos cost X [WORDS...] -> exit code; the answer on stdout, aos's own sentence through say (stderr)."""
     if not os.path.lexists(x):
         say('%s: no such file or folder' % x)
         return WRONG
@@ -85,8 +77,6 @@ def main(x, words, env, say, warn=None):
         return none('%s is a file, and only a folder has a .cost' % x)
     f = aosmt.find_cost(x, env)
     if f is None:
-        if aosdeclload.find(x, env) is not None:      # side by side: the declaration only when there is no .cost at all
-            return from_decl(x, words, env, none, warn or (lambda s: say('warning: ' + s)))
         return none('%s has no .cost' % x)
     if aosmt.usable(f):      # "A .cost program": run with the words, as the asker
         e = dict(env, AOS_OBJ=os.path.abspath(x), AOS_OP='cost')

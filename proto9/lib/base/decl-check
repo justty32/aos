@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# decl-check (installed as aos-decl-check): decides whether object X fits spec folder Y by running every require of Y's decl files through a use program.
+import json, os, sys, time
+sys.dont_write_bytecode = True
+SELF = os.path.realpath(__file__)       # the real path: the modules, aos-inst and AOS_DECL_CHECKER are found from it
+HERE = os.path.dirname(SELF)
+sys.path.insert(0, HERE)
+import declref, declrun
+
+USAGE = "usage: aos-decl-check X --spec Y [--test] [-v]"
+
+
+class UsageError(Exception):
+    pass
+
+
+def out(*f):
+    print("\t".join(f))
+
+
+def jfiles(folder):
+    try:
+        names = sorted(os.listdir(folder), key=os.fsencode)
+    except OSError:
+        return []
+    return [os.path.join(folder, n) for n in names
+            if n.endswith(".json") and not n.startswith(".") and os.path.isfile(os.path.join(folder, n))]
+
+
+def places(y, test):
+    if test:
+        return jfiles(os.path.join(y, "test"))
+    one = lambda n: [os.path.join(y, n)] if os.path.isfile(os.path.join(y, n)) else []
+    return jfiles(os.path.join(y, "decl")) + one("decl.json") + jfiles(os.path.join(y, ".decl")) + one(".decl.json")
+
+
+def rres(v, path):
+    try:
+        return declref.resolve(v, path)
+    except ValueError as e:
+        raise ValueError("bad $ref: %s" % e)
+
+
+def load_decl(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        return None, "not JSON: %s" % str(e)[:100]
+    if not isinstance(d, dict):
+        return None, "not an object"
+    if not isinstance(d.get("requires"), list):
+        return None, "requires missing or not an array"
+    try:
+        envs = rres(d.get("envs", {}), path)
+        if not isinstance(envs, dict):
+            return None, "envs is not an object"
+        envs = {k: declref.text(v) for k, v in envs.items()}
+        use = declref.text(rres(d["use"], path)) if "use" in d else None
+        if use == "":
+            return None, "use is empty"
+        if "use_way" in d and d["use_way"] != "shell":
+            return None, 'use_way must be "shell" or absent'
+    except ValueError as e:
+        return None, str(e)
+    return {"envs": envs, "use": use, "shell": "use_way" in d, "requires": d["requires"]}, None
+
+
+def parse(args):
+    pos, y, test, verbose, i = [], None, False, False, 0
+    while i < len(args):
+        a = args[i]
+        if a == "--spec":
+            if i + 1 >= len(args):
+                raise UsageError("--spec needs a value")
+            y = args[i + 1]
+            i += 1
+        elif a == "--test":
+            test = True
+        elif a == "-v":
+            verbose = True
+        elif a.startswith("-"):
+            raise UsageError("unknown option " + a)
+        else:
+            pos.append(a)
+        i += 1
+    if len(pos) != 1 or not pos[0]:
+        raise UsageError("need exactly one X")
+    if not y:
+        raise UsageError("--spec Y is required")
+    return os.path.abspath(pos[0]), os.path.abspath(y), test, verbose
+
+
+def main(argv):
+    """The checker: prints one line per require and the summary; -> the exit code (0 fits, 1 does not fit, 2 usage)."""
+    t0 = time.time()
+    try:
+        x, y, test, verbose = parse(argv)
+    except UsageError as e:
+        sys.stderr.write("aos-decl-check: %s\n%s\n" % (e, USAGE))
+        return 2
+    beens = [b for b in os.environ.get("AOS_DECL_BUSY", "").split("\n") if b]
+    pair = x + "\t" + y
+    passed = failed = nfiles = bad = 0
+    files = []
+    if pair in beens:
+        out("pass", "-", "cycle: already being checked")
+    else:
+        files = places(y, test)
+        if not files:
+            out("fail", "-", "bad file: no decl in " + y)
+            bad += 1
+    for path in files:
+        rel = os.path.relpath(path, y)
+        nfiles += 1
+        decl, why = load_decl(path)
+        if why:
+            out("fail", rel, "bad file: " + why)
+            bad += 1
+            continue
+        shell = decl["shell"]
+        use = decl["use"] or ("/bin/sh" if shell else os.path.join(HERE, "aos-inst"))
+        env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y)
+        env.update(decl["envs"])
+        env["AOS_DECL_CHECKER"] = SELF
+        env["AOS_DECL_BUSY"] = "\n".join(beens + [pair])
+        exe = declrun.find(use, os.path.dirname(path), env.get("PATH"))
+        for i, req in enumerate(decl["requires"]):
+            where = "%s#/requires/%d" % (rel, i)
+            try:
+                req = rres(req, path)
+            except ValueError as e:
+                out("fail", where, "not run", "0ms", str(e)[:200])
+                failed += 1
+                continue
+            if shell:
+                try:
+                    req = declref.text(req)
+                except ValueError:
+                    out("fail", where, "not run", "0ms", "shell way: a require must be a string or an array of strings")
+                    failed += 1
+                    continue
+            if isinstance(req, dict) and isinstance(req.get("envs"), dict):     # an inst's own envs cannot change the two reserved names either
+                req = dict(req, envs={k: v for k, v in req["envs"].items() if k not in ("AOS_DECL_CHECKER", "AOS_DECL_BUSY")})
+            line = json.dumps(req, ensure_ascii=False, separators=(",", ":"))
+            if verbose:
+                out("sent", where, line)
+            tm = req.get("timeout_ms") if isinstance(req, dict) else None
+            limit = (tm + 1000 if tm else 0) if type(tm) is int and tm >= 0 else 2000
+            if exe is None:
+                code = None
+            elif shell:
+                code, timed, ms, reason = declrun.run([exe, "-c", req], None, env, limit)
+            else:
+                code, timed, ms, reason = declrun.run([exe], (line + "\n").encode("utf-8", "replace"), env, limit)
+            if code is None:
+                out("fail", where, "no use: " + use)
+                failed += 1
+            elif timed:
+                out("fail", where, "timeout %dms" % limit, "%dms" % ms, reason)
+                failed += 1
+            elif code == 0:
+                out("ok", where, "exit 0", "%dms" % ms)
+                passed += 1
+            else:
+                if code in (126, 127) and not reason:
+                    reason = "(126/127: could not run or reach; is X running?)"
+                out("fail", where, "exit %d" % code, "%dms" % ms, reason)
+                failed += 1
+    fits = failed == 0 and bad == 0
+    out("summary", "fits" if fits else "does not fit", x, y, "%d passed, %d failed, %d files, %d bad" % (passed, failed, nfiles, bad),
+        "%dms" % int((time.time() - t0) * 1000))
+    return 0 if fits else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

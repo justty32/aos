@@ -1,26 +1,21 @@
 # timercmds.py: the commands of the timer proc, "X agent timer add|rm|ls", their usage lines, and the times they print.
 # "timer add", "timer rm and ls" in aos-spec/agent/timer. TimerCmds is a mixin of timerproc's Timers (self.cv, self.timers,
 # self.n, self.save); the times printed: local time with the zone (local), the next time on a grid; D and T are read by
-# timerwhen. The usage lines come from timer's declaration (timerdecl), read once when the timer proc starts.
-import base64, datetime, json, os, re, time
+# timerwhen. The usage lines are timerusage's.
+import base64, datetime, json, re, time
 
 import aoslib as L
 import aoslater
-from timerdecl import ADDRESS, load, words
+from timerusage import USAGE
 from timerwhen import dur, when
 
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')       # an event id ("Events" in aos-spec/proc/hook)
 DEFAULT_T = 60          # "timer add" in aos-spec/agent/timer: -t S, 60 by default
 CANNOT_CALL = 'cannot-be-called'      # "timer rm and ls" in aos-spec/agent/timer: ls's exit code column when the last call never started ("Failure")
-ENTRIES = load(os.environ)[0]
-USAGE = {w: e.get('usage', w) for w, e in words(ENTRIES)} if ENTRIES else {}      # word -> its usage, in the order written
 
 
 def usage(word=None):
-    """"usage: agent timer ...": word's usage, or the words of the level; the declaration not read: where it is (the
-    agent has logged why, agenthelptimer)."""
-    if not USAGE:
-        return f'usage: see {ADDRESS} (it could not be read when the timer proc started)'
+    """"usage: agent timer ...": word's usage, or the words of the level."""
     return 'usage: agent timer ' + (USAGE.get(word, word) if word else '|'.join(USAGE) + ' ...')
 
 

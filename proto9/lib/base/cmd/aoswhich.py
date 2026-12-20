@@ -53,28 +53,28 @@ def which_one(op, label, args, flag_a, env, say):
     return 0 if k == 'mt' or (k == 'refuse' and _has_mt(p, env)) else 1
 
 
-def which_call(args, env, say, warn):
-    """aos which call X [WORDS...]: the side aos call would choose and what it rests on (aoscall.choose), or that it
-    would refuse, or nothing. 0: it would send or run; 1: it would not (both sides, neither, or exec by default)."""
+def which_call(args, env, say):
+    """aos which call X [WORDS...]: the side aos call would choose from the files and what it rests on (aoscall.choose),
+    or that it would refuse (both sides answer: the caller names the side), or nothing. 0: it would send or run; 1: it would not (both sides, neither, or exec by default)."""
     if not args:
         say('which call needs X')
         return 2
     x = args[0]
-    c = aoscall.choose(x, args[1:], env, warn)
+    c = aoscall.choose(x, args[1:], env)
     s = c['side']
     if s == 'both':
         print('call %s: refused, both ways (exec: %s; req: %s)' % (x, c['exec'], c['req']))
     elif s != 'none':
-        print('call %s: %s, by %s%s' % (x, s, 'the declaration ' if c['by'] == 'decl' else '', c[s]))
+        print('call %s: %s, by %s' % (x, s, c[s]))
     elif os.path.isdir(x):
-        print('call %s: nothing (no declaration answers, it takes no requests now, and there is nothing to run)' % x)
+        print('call %s: nothing (it takes no requests now, and there is nothing to run)' % x)
     else:
         print('call %s: exec, default (%s)' % (x, x))
     sys.stdout.flush()
     return 0 if s in ('exec', 'req') else 1
 
 
-def main(args, env, say, warn, check_mtpp):
+def main(args, env, say, check_mtpp):
     """aos which ...: misuse is one line and exit 2."""
     def misuse(why):
         say(why)
@@ -94,7 +94,7 @@ def main(args, env, say, warn, check_mtpp):
     if rc:
         return rc
     if args[0] == 'call':
-        return which_call(args[1:], env, say, warn)
+        return which_call(args[1:], env, say)
     op, rest = args[0], args[1:]
     out = 1
     for label, a in _labels(op, rest):

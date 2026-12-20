@@ -28,7 +28,7 @@ class ClaudeLineMixin:
         return ['claude'] if e and e[0] == 'claude' else []
 
     def claude_on(self):
-        """Does it carry claude: the one test, everywhere (help, .decl, the screen, compact, what eca-llm is told). A
+        """Does it carry claude: the one test, everywhere (help, the screen, compact, what eca-llm is told). A
         declared eca whose eca level lists claude, or carries it by default and has not taken it off ("X eca ext ls")."""
         with self.cv:
             d = getattr(self, 'extd', None) or self.ext_plug()

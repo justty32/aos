@@ -19,15 +19,13 @@
 - `agentbasetext.py`：ask 逾時、停下、parked、agent 停時的英文字樣。
 - `agentcalls.py`：`PROC/.sock` 與 `PROC/agent/.sock` 收的呼叫，分給各部分。
 - `agentctl.py`：停，`agent ctl pause|resume|cancel|retry`。
-- `agentdecl.py`：`X/.decl/` 的宣告（一個面向一個檔）；詳見 [docs/modules.md](docs/modules.md)。
 - `agentext.py`：各級的 ext 清單（X、X agent、X eca、X wca），帶上與拿掉各名字的效果。
 - `agentextkern.py`：X 那一級帶 kernel 時的 kernel 部分；詳見 [docs/modules.md](docs/modules.md)。
 - `agentextllm.py`：X 那一級帶 llm 時的那一塊（`LLMPart`）；詳見 [docs/modules.md](docs/modules.md)。
 - `agenthelp.py`：每一級的 `help`。
 - `agenthelpwords.py`：各級收哪些字的表（`WORDS`），哪幾級由別的部分答。
 - `agenthelpagent.py`：agent 那一域各級的列。
-- `agenthelpflags.py`：say、ask、mail send、status 的旗標說明與型別欄位。
-- `agenthelptimer.py`：timer 的 help 列（見 [docs/modules.md](docs/modules.md)）。
+- `agenthelpflags.py`：say、ask、mail send、status 的旗標說明。
 - `agenthist.py`：`agent history ls|append|rm|set|summarize`；eca 上 rm、set、summarize 一進門就拒（見 [docs/modules.md](docs/modules.md)）。
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。

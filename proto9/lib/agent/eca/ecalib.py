@@ -12,10 +12,8 @@ import aospath
 
 AOS_MCP = aospath.prog('aos-mcp')
 ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a symlink to this ("open -a" in aos-spec/agent/eca/main-screen)
-# the words eca-attach does on the caller's side, its help rows ("help" in aos-spec/base/call); the agent declares them
-# as "exec eca ..." in X/.decl/eca.json from this same table (agentdecl)
-ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)',
-                (), {'needs': ['tty']})]      # fields help does not print (aoshelp): its declaration says it needs a terminal
+# the words eca-attach does on the caller's side, its help rows ("help" in aos-spec/base/call)
+ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
 NO_SCREEN = ('agy',)      # CLIs with no screen: the interactive mode cannot take the agent's tools (eca open refuses them, agenteca.eca_open)
 SELF_ENV = 'AOS_AGENT_SELF'
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried

@@ -1,6 +1,6 @@
 # agentsrc.py: an agent source folder S (aos-spec/agent/source): load_source reads its defaults, and the shared listings.
 # The defaults: S/agent/llm, system, tools/, hooks/. The listings are shared by `S agent ...` (agent-src) and the running
-# agent (hook ls, tools ls [-j], tools get). SRC_WORDS: the words S itself takes (its help, its S/.decl).
+# agent (hook ls, tools ls [-j], tools get). SRC_WORDS: the words S itself takes (its help).
 import json, os
 
 import aoslib as L
@@ -11,8 +11,7 @@ from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 
 # ---------- the words of S ----------
 
-# What S takes, level by level: `S help ...` prints these rows (agent-src) and the installer declares them in S/.decl
-# (proto9/install/decl-src; aos-spec/base/decl "Who writes declarations").
+# What S takes, level by level: `S help ...` prints these rows (agent-src).
 SRC_WORDS = {(): [('agent', 'the defaults of this agent source, read-only; agent ask runs it once')],
              ('agent',): [('ask [--queue] [--from <abs>] [--image <abs>]... [-t S] [-k] [text...]',
                            'start it once, give it the message (the words, or stdin), print the answer, end it'),

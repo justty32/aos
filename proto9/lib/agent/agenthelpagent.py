@@ -1,13 +1,12 @@
 # agenthelpagent.py: the rows of the agent domain's levels (X agent ...), in the order help prints them, and the history row's text on an eca.
-# Each level: [(usage, sentence[, details[, typed fields]])] (aoshelp). The timer's rows are agenthelptimer's; the flag
-# lines and typed declarations of say, ask, mail send, status are agenthelpflags'.
-from agenthelpflags import SAY_FLAGS, SAY_STDIN, SAY_TYPES, SEND_FLAGS, SEND_TYPES, STATUS_TYPES
-from agenthelptimer import TIMER_ROW, TIMER_ROWS
+# Each level: [(usage, sentence[, details])] (aoshelp). The timer's rows are timerusage's; the flag lines of say, ask,
+# mail send are agenthelpflags'.
+from agenthelpflags import SAY_FLAGS, SAY_STDIN, SEND_FLAGS
+from timerusage import TIMER_ROW, TIMER_ROWS
 
 EVENT = '<event>'
 AGENT_WORDS = {
-    ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS + [SAY_STDIN],
-                  SAY_TYPES),
+    ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS + [SAY_STDIN]),
                  ('ask [flags] [-t S] [-k] <words>', 'give it a message and wait for the answer', SAY_FLAGS + [
                      ('-t S', 'wait at most S seconds'), ('-k', 'keep waiting when the round stops on a failed model call')]),
                  ('listen <id>', 'wait for the answer to that message'),
@@ -15,7 +14,7 @@ AGENT_WORDS = {
                      ('-k', 'keep waiting when a round stops on a failed model call'),
                      ('--from <root>', 'who says every line: an absolute root, kept with each message')]),
                  ('ctl', 'steer the rounds: pause, resume, cancel, retry'),
-                 ('status', "the agent's state, one line first, then details", (), STATUS_TYPES),
+                 ('status', "the agent's state, one line first, then details"),
                  ('history', 'the conversation: ls, append, rm, set, summarize'),
                  ('system [set]', 'print the system text; system set takes a new one on stdin'),
                  ('llm [set | timeout]', 'print the model command; llm set, llm timeout change it'),
@@ -60,8 +59,7 @@ AGENT_WORDS = {
                         ('clear', 'drop the goal'),
                         ('remind [--tools K]', 'remind the model of the goal now')],
     ('agent', 'timer'): TIMER_ROWS,
-    ('agent', 'mail'): [('send --to <root> | --re <n> --status S [title...]', 'send a letter, the text on stdin', SEND_FLAGS,
-                         SEND_TYPES),
+    ('agent', 'mail'): [('send --to <root> | --re <n> --status S [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
                         ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
                         ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
                         ('rm <n>...', 'delete letters'),

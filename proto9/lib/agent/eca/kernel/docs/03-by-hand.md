@@ -23,7 +23,6 @@ aos req $K eca-kernel queue                                  # running 1/1 waiti
 aos req $K eca-kernel take claude                            # 排隊；輪到時印 slot <號碼> <key>，Ctrl-C 就還
 aos req $K eca-kernel limit set 1 2                          # 等的人馬上拿到
 cat $K/eca-kernel/ledger/*                                   # 帳本
-aos decl $K                                                  # 宣告
 aos-shutdown /tmp/r
 ```
 

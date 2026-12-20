@@ -1,5 +1,5 @@
 # attention_help: the help rows of the attention calls ("X attention help").
-# One list, read by Attention.call and by agentdecl (through attention_plug.HELP).
+# One list, read by Attention.call and by the agent's help (through attention_plug.HELP).
 HELP = [('ask --from <root> [--kind K] [--level L] [--by T] [--topic W] [-t S]', 'ask the user one thing (the item, JSON, on stdin); 3 = taken'),
         ('notify --from <root> [--level L] [--by T] [--topic W] [--replace KEY]', 'tell the user one thing, no answer wanted'),
         ('check ask|notify ...', 'the same words and stdin, judged only: nothing queued or counted'),

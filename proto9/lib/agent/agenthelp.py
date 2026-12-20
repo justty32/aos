@@ -3,11 +3,10 @@
 # word), "help <word>..." goes down to that level or explains that action, "<action> help" explains it too, and a word
 # the level does not know is exit 2 with what the level takes (the texts: aoshelp, through aoslib). The kernel domain
 # answers its own (kerncalls), each ext level its own (extdom.ExtList.call: it has a .sock of its own too).
-# The rows it answers from: agenthelpwords.WORDS (the agent domain's from agenthelpagent, the timer's from agenthelptimer).
+# The rows it answers from: agenthelpwords.WORDS (the agent domain's from agenthelpagent, the timer's from timerusage).
 import aoslib as L
 from agenthelpagent import HISTORY_ECA
-from agentecacost import with_cost
-from agenthelpwords import ELSEWHERE, HIDDEN, OPEN, UNKNOWN, WORDS, level_of
+from agenthelpwords import ELSEWHERE, HIDDEN, OPEN, WORDS, level_of
 from agenthist import ECA_REFUSED
 
 
@@ -51,10 +50,7 @@ class HelpMixin:
 
     def row_here(self, r):
         """A row as this agent takes it: --image (say, ask, history append) only while it carries image
-        ("Without image" in aos-spec/agent/image); history without rm, set, summarize on an eca; on an eca, the cost of
-        eca open, say and ask (agentecacost: declared, help does not print it)."""
-        if self.ext_here('eca'):
-            r = with_cost(r, self.llm_limit())
+        ("Without image" in aos-spec/agent/image); history without rm, set, summarize on an eca."""
         if r[0] == 'history' and self.ext_here('eca'):
             return (r[0], HISTORY_ECA) + tuple(r[2:])
         if self.has_ext('image'):
@@ -62,8 +58,6 @@ class HelpMixin:
         r = (r[0].replace(' [--image <abs>]...', ''),) + tuple(r[1:])
         if len(r) > 2 and isinstance(r[2], list):
             r = r[:2] + ([f for f in r[2] if not f[0].startswith('--image')],) + r[3:]
-        if len(r) > 3 and isinstance(r[3], dict) and 'args' in r[3]:      # its typed declaration, the same
-            r = r[:3] + ({**r[3], 'args': [a for a in r[3]['args'] if a.get('flag') != '--image']},) + r[4:]
         return r
 
     def is_level(self, lv, w):
@@ -85,9 +79,6 @@ class HelpMixin:
             rc = L.help_at(argv[k:], rows, out, name, lambda a, k=k: down(argv[:k] + a), is_level)
             if rc is not None:
                 return rc
-            if lv in UNKNOWN and argv[k + 1:k + 2] == [L.HELP]:      # words not known here: "<word> help" is the one line, never sent on as a call
-                out.write(L.help_text(rows[:1]))
-                return 0
             if lv not in OPEN and word not in [L.word_of(r) for r in WORDS[lv]] + list(HIDDEN.get(lv, ())):
                 raise L.unknown_word(word, rows, name)      # one not carried is taken: it goes on to its own explanation
         return None

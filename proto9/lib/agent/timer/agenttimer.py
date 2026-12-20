@@ -3,7 +3,6 @@ import base64, json, subprocess, sys, threading, time
 
 import aoslib as L
 from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, log
-from agenthelptimer import TIMER_WHY
 
 
 class TimerLink:
@@ -25,8 +24,6 @@ class TimerLink:
         self.thread = None
 
     def start(self):
-        if TIMER_WHY:      # its help could not be read at start (agenthelptimer): one warning a run, the timer works all the same
-            log('warning: ' + TIMER_WHY)
         self.thread = threading.Thread(target=self.supervise, daemon=True)
         self.thread.start()
 

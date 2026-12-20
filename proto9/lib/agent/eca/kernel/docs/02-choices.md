@@ -9,7 +9,7 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 - `K/eca-kernel/limits.json`：上限表，照 `impl/std/limit`；讀數 `running`、`mem`、`cpu`（都是 held、`per` 只收 `now`），列上可多 `"cli"`、`"how"`。`running` 收 wait、refuse、warn，`max` 至少 1；`mem`、`cpu` 只收 wait、warn，`"who"` 只收 `"all"`。
 - `K/eca-kernel/status`：`idle`、`busy`、`stopping`。
 - `K/eca-kernel/ledger/<UTC 日期>`：一個名額還回來一行，沒拿到就走的也一行（`sec` null）。還回來的 `rc` 是 null（K 不知道 CLI 怎麼結束）；被拒的是 K 的碼（1、5）；排隊中走掉的是 null。拿到了卻沒收到 `scope` 那行的多一個 `"measured": false`。
-- `K/.decl/x.json`、`K/.decl/eca-kernel.json`（起來時由 `proclib.declare` 照 help 的列寫）、`K/meta.json`（自己的清單，同 llm kernel）。
+- `K/meta.json`（自己的清單，同 llm kernel）。
 
 ## `X/eca/slot`
 

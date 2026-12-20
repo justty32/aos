@@ -1,4 +1,4 @@
-# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target, X's .cost (X's .decl: aosdecl).
+# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target, X's .cost.
 import json
 import os
 import stat as _stat

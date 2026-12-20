@@ -1,7 +1,8 @@
 # llmkdom.py: the words after "llm" -- which word goes where (models, presets, status, call, queue, hold, go, drop, move_to, limit, quiet, tokens, hook, help).
 # "llm models", "llm presets", "llm status", "llm call", "llm queue" in aos-spec/llm/kernel; hold, go, drop, move_to in
-# its queue branch; "llm limit" in its impl; "llm quiet" in its impl/notify; "llm tokens" in its tokens branch; "llm hook" in its hook branch. A mixin of llmkpart.LLMPart: a new word of the llm domain is one more branch in
-# dom1 (and a row in llmkbase.HELP); what it does lives in the part or a module of its own.
+# its queue branch; "llm limit" in its impl; "llm quiet" in its impl/notify; "llm tokens" in its tokens branch;
+# "llm hook" in its hook branch. A mixin of llmkpart.LLMPart: a new word of the llm domain is one more branch in dom1
+# (and a row in llmkbase.HELP); what it does lives in the part or a module of its own.
 import os
 
 import aoslib as L
@@ -12,8 +13,7 @@ from llmkline import LIMIT_HELP
 
 BUTTONS = {'hold': 'h_hold', 'go': 'h_go', 'drop': 'h_drop', 'move_to': 'h_move_to', 'limit': 'h_limit',
            'quiet': 'h_quiet'}
-# the levels help walks down from "llm", their rows: help and the declaration (aos-spec/base/decl) read this one table;
-# hook's rows are prochook's own (only its entry is declared)
+# the levels help walks down from "llm", their rows; hook's rows are prochook's own
 LEVELS = {('llm',): HELP, ('llm', 'limit'): LIMIT_HELP, ('llm', 'hook'): []}
 
 
