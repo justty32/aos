@@ -1,4 +1,4 @@
-audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
+audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
 
 # audit-fix-sec-1220
 
@@ -7,6 +7,8 @@ audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $T
 ## 做了
 
 - **24 eca 護欄**（`lib/agent/eca/guard/ecaguard.py`）：`$TMPDIR` 沒設時照 bash 當空字串，其餘當一般路徑判（`rm -rf $TMPDIR/*` 就是 `rm -rf /*`，擋）；`..` 一律折；文字上在暫存夾底下、實際經連結落到暫存夾外的目標照實際位置判。測試 `proto9/test/eca/guard.sh`。
+
+- **25 eca 帳本**（`lib/agent/eca/ecallmusage.py`、`spec/agent/eca/ledger.md:17`）：被拒呼叫的 `tool_input` 走 steps 記錄同一套 `ecastepsmask.bound`＋`mask`，檔新建 0600；規範「原樣」是漏的來源，規範跟著改。測試 `proto9/test/eca/usage-mask.sh`。整份 4096 的上限（在 hook 程式裡）沒搬。
 
 ## 沒做、要他裁
 

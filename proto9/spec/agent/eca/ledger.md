@@ -14,7 +14,7 @@ Whenever the CLI adapter receives a response containing usage from the CLI, appe
 {"at": when this call ended, "sec": how many seconds it took, "kind": "round" or "compact", "cli": the CLI response}
 ```
 
-- `at` is UTC, written as `2026-12-12T07:30:00Z`; `sec` may have decimals. `cli` is the CLI response unchanged except for removing the answer text.
+- `at` is UTC, written as `2026-12-12T07:30:00Z`; `sec` may have decimals. `cli` is the CLI response unchanged except for removing the answer text and masking the inputs of denied tool calls: each string in `permission_denials[].tool_input` is cut to a bounded size and has anything that looks like a key or password replaced by `***`, the same masking and bounds the tool input of the steps record gets (the hook that writes it); `tool_name` and the shape of each entry stay. The file is created readable by its owner only.
 - One call may receive several such responses (see "Joining a running turn" in main): one line each, in order. `at` is the same for all of them; `sec` counts up to that response.
 - `kind`: `round` for a round; `compact` for the compact call that writes a summary (stdin has no `"round"`). Record usage even if the CLI reports that the call failed.
 - If the CLI returns no such response, or the response has no usage, record nothing.

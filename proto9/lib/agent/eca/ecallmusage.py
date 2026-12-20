@@ -1,6 +1,6 @@
 # ecallmusage.py: what eca-llm keeps and reports of a CLI's usage: the reply's "usage" from Claude Code's, and X/eca/usage.jsonl.
 # "usage.jsonl" in aos-spec/agent/eca/ledger: every JSON the CLI gives back with a usage is kept, without its "result",
-# as one line {"at", "sec", "kind": round|compact, "cli"} (over 1 MiB: moved to usage.jsonl.1 first; a write that fails
+# as one line {"at", "sec", "kind": round|compact, "cli"}, the inputs of denied tool calls masked and bounded like eca-steps-hook's (over 1 MiB: moved to usage.jsonl.1 first; a write that fails
 # is one warning line in X's log when it keeps one, never made here; the round goes on).
 import json
 import os
@@ -47,19 +47,32 @@ def added(us):
     return r
 
 
+def clean(d):
+    """The CLI's JSON without its "result", and with every permission_denials[].tool_input bounded and masked as eca-steps-hook does
+    (ecastepsmask.bound then .mask; tool_name and the entries' shape kept)."""
+    r = {k: v for k, v in d.items() if k != 'result'}
+    pd = r.get('permission_denials')
+    if isinstance(pd, list):
+        import ecastepsmask as M
+        r['permission_denials'] = [dict(e, tool_input=M.mask(M.bound(e['tool_input'])[0]))
+                                   if isinstance(e, dict) and 'tool_input' in e else e for e in pd]
+    return r
+
+
 def keep_usage(root, d, sec, kind):
     """"usage.jsonl" in aos-spec/agent/eca/ledger: one line in X/eca/usage.jsonl for a JSON of the CLI that has a usage (its "result", the answer, left
     out). A write that fails does not fail the call: one warning line in X's log instead, when there is one."""
     if not root or not isinstance(d, dict) or not isinstance(d.get('usage'), dict):
         return
     line = json.dumps({'at': utc_iso(), 'sec': sec, 'kind': kind,
-                       'cli': {k: v for k, v in d.items() if k != 'result'}}, ensure_ascii=False) + '\n'
+                       'cli': clean(d)}, ensure_ascii=False) + '\n'
     f = os.path.join(root, 'eca', USAGE_FILE)
     try:
         os.makedirs(os.path.dirname(f), exist_ok=True)
         if os.path.isfile(f) and os.path.getsize(f) > USAGE_MAX:
             os.replace(f, f + '.1')
-        with open(f, 'a', encoding='utf-8') as fh:
+        fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)      # 0600 as eca-steps-hook's files
+        with os.fdopen(fd, 'a', encoding='utf-8') as fh:
             fh.write(line)
     except OSError as e:
         # not on stderr: the agent reads this program's stdout and stderr joined as the reply. Only into a log that is
