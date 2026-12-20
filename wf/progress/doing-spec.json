@@ -64,7 +64,7 @@
       "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。",
       "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。"
     ],
-    "next": "窗口對第一批的英文頁跑一次 spec-zh gen；派第 1 波第二批：decl-agent-1220、decl-llm-1220（任務書 wave1.md）。之後第三批、第 2 波 test/，第 3 波另出計畫。",
+    "next": "第 1 波第二批 decl-agent-1220、decl-llm-1220 已派（12-20 下午）；之後第三批 decl-agentext、decl-eca，第 2 波 test/，第 3 波另出計畫。中文頁已出 repo，不再每批跑 spec-zh gen。",
     "see": [
       "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
       "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",
