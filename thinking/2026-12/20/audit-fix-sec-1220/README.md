@@ -1,4 +1,4 @@
-audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
+audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
 
 # audit-fix-sec-1220
 
@@ -11,6 +11,8 @@ audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $T
 - **25 eca 帳本**（`lib/agent/eca/ecallmusage.py`、`spec/agent/eca/ledger.md:17`）：被拒呼叫的 `tool_input` 走 steps 記錄同一套 `ecastepsmask.bound`＋`mask`，檔新建 0600；規範「原樣」是漏的來源，規範跟著改。測試 `proto9/test/eca/usage-mask.sh`。整份 4096 的上限（在 hook 程式裡）沒搬。
 
 - **2 ns 自己放寬**（`lib/proc/kernel/kernfd.py`、`lib/proc/ns/kernns.py`、`kernnsplace.py`、`spec/proc/ns/kernel.md`）：列的路徑或 cwd 經過它可寫處底下的連結、或 --ns 清單檔在它可寫處底下，就拒絕 start。測試 `proto9/test/ns/widen.sh`（修前 3 不過）。N4（hide 的上一層被改名）沒做：分「被搬走」與「本來就沒有」要存 dev/inode。
+
+- **3、1 ns 的 /proc、殺不乾淨、界線**（`lib/proc/ns/nsbwrap.py`、`ns-run`、`spec/proc/ns/main-detail.md`、`impl.md`）：hidden 一律 pid namespace；沒 pid namespace 時按箱子的 mount namespace 收掉 setsid 的子行程；規範直說只有 `rest:"hidden"`＋`net:"off"` 算關住；`ro` 蓋掉 session bus 與 systemd 的 sock。測試 `proto9/test/ns/proc.sh`（修前 7 全不過）。abstract socket 只在規範寫明。
 
 ## 沒做、要他裁
 

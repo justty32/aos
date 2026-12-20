@@ -85,12 +85,31 @@ def what_cannot(m, origin):
             why = _cgroup_why(m)
             if why:
                 return f'{origin.get(k, "?")}: "{k}": this machine cannot do it: {why}'
-    why = _bwrap_why('net' in m, 'ps' in m)
+    why = _bwrap_why('net' in m, own_pids(m))
     if why:
         k = next((k for k in ('fs', 'net', 'ps') if k in m), '')
         return (f'{origin.get(k, "?")}: "{k}": ' if k else 'a proc shut in (its kernel is kept away from it): ') + \
             f'this machine cannot do it: {why}'
     return ''
+
+
+def own_pids(m):
+    """True when the box gets a pid namespace: "ps" is written, or rest is "hidden" (whose /proc "is its own")."""
+    return 'ps' in m or m.get('fs', {}).get('rest', 'open') == 'hidden'
+
+
+def session_ways(places, env):
+    """The session's way to ask systemd to run something outside (the user bus, the manager's private socket, a unix:path=
+    in DBUS_SESSION_BUS_ADDRESS) as [(path, is a folder)]: the ones that exist and that no place of the list names."""
+    run = f'/run/user/{os.getuid()}'
+    ways = [(run + '/bus', False), (run + '/systemd', True)]
+    for part in env.get('DBUS_SESSION_BUS_ADDRESS', '').split(';'):
+        if part.startswith('unix:'):
+            for kv in part[5:].split(','):
+                if kv.startswith('path=') and kv[5:].startswith('/'):
+                    ways.append((kv[5:], False))
+    named = [d.rstrip('/') for d, _k, _s in places]
+    return [(w, d) for w, d in dict(ways).items() if os.path.lexists(w) and not any(w == n or w.startswith(n + '/') or n.startswith(w + '/') for n in named)]
 
 
 def depth(p):
@@ -105,7 +124,7 @@ def command(m, places, cwd, program, tmp_fd, env):
     bound at /tmp (None: rest "open", no temp folder of its own). Places go deepest last, so what is deeper wins; covers
     are made read only after everything inside them is placed."""
     rest = m.get('fs', {}).get('rest', 'open')
-    ps = 'ps' in m
+    ps = own_pids(m)
     a = [bwrap_path(), '--die-with-parent']
     a += ['--unshare-net'] if 'net' in m else []
     a += ['--unshare-pid'] if ps else []
@@ -115,8 +134,11 @@ def command(m, places, cwd, program, tmp_fd, env):
         a += ['--bind', '/', '/', '--dev-bind', '/dev', '/dev']
     else:      # hidden: bwrap's own empty root; "/dev is a copy made for it", "/proc is its own", no /sys
         a += ['--dev', '/dev', '--proc', '/proc']
-    if ps and rest != 'hidden':      # "only its own"
+    if ps and rest != 'hidden':      # "only its own"; hidden has it above
         a += ['--proc', '/proc']
+    if rest == 'ro':      # a visible session bus runs commands outside (impl.md); an empty file or folder there, unless the list names it
+        for w, isdir in session_ways(places, env):
+            a += ['--tmpfs', w] if isdir else ['--ro-bind', '/dev/null', w]
     used, extra, covers = set(), [], []
     for n, (dst, kind, src) in sorted(enumerate(places), key=lambda e: (depth(e[1][0]), e[0])):
         if kind == 'cover' and not os.path.isdir(dst):      # a file: an empty one nobody can read

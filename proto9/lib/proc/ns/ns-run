@@ -5,7 +5,7 @@
 # fds the kernel opened for it; SIGTERM and SIGINT go on to the program itself, not to the layer around it (with a pid
 # namespace bwrap's pid 1 passes nothing on; the program is its child); it ends with the program's exit code, or by the
 # same signal. When the program ends, what is left inside is killed: with a pid namespace bwrap does it, without one
-# this kills bwrap's process group. Killed itself (SIGKILL): bwrap --die-with-parent takes the program with it. The
+# this kills bwrap's process group and then everything of this account in the box's mount namespace. Killed itself (SIGKILL): bwrap --die-with-parent takes the program with it. The
 # kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
 import json, os, signal, subprocess, sys, threading, time
 
@@ -34,6 +34,30 @@ def children(pid):
     return out
 
 
+def box_mount_ns(init):
+    """The mount namespace of bwrap's child (the box's own), or '' when it cannot be read or is the one this runs in."""
+    try:
+        ns = os.readlink(f'/proc/{init}/ns/mnt')
+        return '' if ns == os.readlink('/proc/self/ns/mnt') else ns
+    except OSError:
+        return ''
+
+
+def sweep(ns):
+    """SIGKILL every process of this account in the mount namespace ns (a child that ran setsid has left bwrap's group;
+    with no pid namespace nothing else holds it); never this one. Twice: a fork between the two scans is caught."""
+    if not ns:
+        return
+    for _ in range(2):
+        for d in os.listdir('/proc'):
+            if d.isdigit() and int(d) != os.getpid():
+                try:
+                    if os.stat(f'/proc/{d}').st_uid == os.getuid() and os.readlink(f'/proc/{d}/ns/mnt') == ns:
+                        os.kill(int(d), signal.SIGKILL)
+                except OSError:
+                    pass
+
+
 def main(argv):
     b = next((i for i, x in enumerate(argv) if os.path.basename(x) == 'bwrap'), None)
     if b is None or '--' not in argv[b:] or len(argv) < b + 3:
@@ -60,6 +84,7 @@ def main(argv):
     except (ValueError, AttributeError):
         init = 0
 
+    box_ns = '' if pidns else box_mount_ns(init)      # with a pid namespace bwrap's pid 1 takes all of it
     found = []
 
     def program():
@@ -99,6 +124,7 @@ def main(argv):
                         os.kill(q, signal.SIGKILL)
                     except OSError:
                         pass
+                sweep(box_ns)
                 return
             time.sleep(0.2)
     threading.Thread(target=orphan_watch, daemon=True).start()
@@ -107,6 +133,7 @@ def main(argv):
         os.killpg(p.pid, signal.SIGKILL)
     except OSError:
         pass
+    sweep(box_ns)      # what ran setsid is not in that group
     if rc < 0:
         rc = 128 - rc
     if 128 < rc < 128 + 65 and rc - 128 not in (signal.SIGSTOP, signal.SIGTSTP):     # the program died of a signal

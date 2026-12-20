@@ -20,6 +20,8 @@ On Linux: a network namespace. On Windows: the system sandbox, for example AppCo
 
 On Linux: a pid namespace; `/proc` shows only its own processes.
 
+With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own). Without one, what the proc left running after `setsid` is found by the box's mount namespace and killed when the proc is killed or ends.
+
 ## mem and cpu: usage limits
 
 On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. On Windows: a job object.

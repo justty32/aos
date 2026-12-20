@@ -40,6 +40,7 @@ Names of places:
 - `"ro"`: unlisted paths are read only, including other people's files and the home folder. Use `hide` for paths it must not read.
 - `"open"`: unlisted paths are as outside, retaining write access. Use this to hide only a few places, for example `{"fs": {"rest": "open", "hide": ["home"]}}`.
 - `"ro"` and `"open"` do not block requests to visible socks. Use `"hidden"` to keep other procs inaccessible.
+- Only `rest` `"hidden"` with `"net": "off"` shuts a proc in. `"ro"`, `"open"`, and a list without `fs` do not: a visible sock, such as the user's session bus (`systemd-run --user`), runs commands outside every limit. `"ro"` therefore covers the session bus and manager socks (on Linux `/run/user/<uid>/bus` and `/run/user/<uid>/systemd`, and a `unix:path=` in `DBUS_SESSION_BUS_ADDRESS`) unless the list names them; that does not make it containment.
 
 The system and implementation determine what "not seen" looks like. All these count:
 
@@ -53,13 +54,13 @@ The system and implementation determine what "not seen" looks like. All these co
 - With `rest` `"open"`, give no separate temp folder; use the outside one.
 - Use the cwd given by what starts it for this run. If that is the home folder, the home folder is writable and cannot be hidden by `hide`.
 - If the target (for example a source folder's `.exec`) is a link, resolve it as running it would, following every link on the way, including links among the folders. Each of those links exists inside as the same link, and the file it ends at is read only. The rest of the folders those links and that file are in is not given.
-- On unix with `rest` `"hidden"`, `/dev` is a private copy with only such entries as `null`, `zero`, `random`, and `tty`; `/proc` is its own; `/sys` is absent. These three cannot be named in the list.
+- On unix with `rest` `"hidden"`, `/dev` is a private copy with only such entries as `null`, `zero`, `random`, and `tty`; `/proc` is its own, showing only the proc's own processes (as with `"ps": "own"`); `/sys` is absent. These three cannot be named in the list.
 - On unix with `rest` `"ro"` or `"open"`, `/proc` and `/sys` are as outside. `/dev` is a private copy for `"ro"` and the outside one for `"open"`. `/proc` becomes its own only with `"ps": "own"`.
 
 ## net: network
 
 - The only value is `"off"`. Nothing outside this machine is reachable. On unix, ports opened by others on this machine are also unreachable.
-- A unix socket is a file controlled by `fs`; `net` does not affect it.
+- A unix socket is a file controlled by `fs`; `net` does not affect it. An abstract unix socket is no file: only `"off"` blocks it.
 - On Windows, local connections remain available. Socks are pointer files, so requests and stop notifications use local TCP. Other local services therefore remain reachable too; `"off"` blocks only connections outside this machine. It also blocks only the program's own connections: the program can still ask Windows to open a URL in the user's browser and send data out in that URL; Windows has no setting to turn this off.
 
 ## ps: processes
