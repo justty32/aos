@@ -54,5 +54,17 @@
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
     ],
     "since": "2026-12-20"
+  },
+  "resource-framework": {
+    "title": "kernel 管資源的通用框架：cost 介面、stat 介面、介面的介面（stat 怎麼 add／sub），取代粗糙的舊 cost",
+    "what": [
+      "他 12-20 深夜：「kernel管資源這塊的好用lib，也就是一個通用的資源管理框架，由多個界面組成…讓kernel可以測量某個proc在兩個時間點之間的diff。」「cost太粗糙了，之後得重新設計。」",
+      "窗口整理的細節（counter／gauge、重起歸零、預估與實際）與 cgroups 類比見 see。"
+    ],
+    "next": "他說要做時請 fable 出架構規劃（llm kernel、eca-kernel、attention、將來的信任 kernel 共用一個 lib）。",
+    "see": [
+      "[資源框架](../thinking/2026-12/20/decl-trust-view-1220/資源框架.md)"
+    ],
+    "since": "2026-12-20"
   }
 }

@@ -26,6 +26,9 @@
 4. 接著派（兩條兩條）：K11 改提示並重跑第 7 站；audit-tails 剩的小尾巴（ns hide 改名、abstract socket、setsid、aospath .pyc、timer 輸出上限）；chores 搬進 aos-private/chores-home；decl 第 2、3 波等他說；aosargs、ext-register；compact 偶爾卡住查原因。
 5. 掛著不急：switch-holes 已收；替身夾的程式；生圖兩隻；#13 Windows（下週）。
 
+### 收工後他聊的（都記在 thinking/2026-12/20/decl-trust-view-1220/）
+decl＝降低適配成本；信任、視角是以後的 kernel 與標準；招牌改成「基於unix哲學的，AI agent時代的奇異作業系統框架」（進度 slogan-1220，英文措辭要他點頭）；想 2027/01/01 發佈（窗口建議 v0.1 預覽、12-27 凍結、末幾天跑新人全站；卡公司政策）；看了 orca（收編 CLI 那點撞了，aos 站「agent 住的作業系統」）；他提 kernel 管資源的通用框架（進度 resource-framework，要做時請 fable）。原話要搬進 thinking/quotes（他說明天讓 agent 搬）。
+
 ### 狀況
 - alt（~/.claude-alt）本週額度用完，凌晨 4 點重置；任務信叫它用 --status 回，要改成新格式。
 - 保險 session 他在自己的 ghostty 裡 --resume 過，一次性的，他關掉即可。
