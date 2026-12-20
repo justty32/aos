@@ -1,0 +1,9 @@
+# kinds-webchat.tsv: which objects fit webchat (no page, no browser); every pair not listed must not fit.
+webchat	webchat
+webchat	webchat-feat
+proc	webchat
+base	webchat
+base/req	webchat
+proc	webchat-feat
+base	webchat-feat
+base/req	webchat-feat

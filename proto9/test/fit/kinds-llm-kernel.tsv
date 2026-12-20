@@ -1,0 +1,15 @@
+# kinds-llm-kernel.tsv: which objects fit llm/kernel (and the other specs the agent-llm is as a proc and an agent); every pair not listed must not fit.
+llm/kernel	llm-kernel
+llm/kernel	agent-llm
+proc	llm-kernel
+proc	agent-llm
+base/req	llm-kernel
+base/req	agent-llm
+base/ext	llm-kernel
+base/ext	agent-llm
+agent/timer	agent-llm
+base	agent-llm
+base	llm-kernel
+agent	agent-llm
+agent/goal	agent-llm
+agent/mail	agent-llm

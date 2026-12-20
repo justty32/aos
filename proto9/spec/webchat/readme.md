@@ -23,5 +23,6 @@ Chat pages handle few messages at once, store conversations themselves, and diff
 | Details | [main-detail.md](main-detail.md) | Message argv, exit-code reasons, stdout example, stale status |
 | Branch | [optional.md](optional.md) | Required and optional features, `features`, `models`, `reload-page`, custom subcommands |
 | Branch | [hook.md](hook.md) | `before_send`, blocking with exit code 5, unavailable hooks |
+| Declaration | [decl.json](decl.json) | Read-only requires of a webchat proc with no page: `webchat status`/`state`, `limit`, `queue`, `ls`, `features`, `help`, `forget`, the optional words, `hook`; `send` is prose only; `_note` names the heading of each |
 
 Runnable files: none. The implementation is outside this folder: the webchat proc in `proto9/lib/webchat` (`webchat`).

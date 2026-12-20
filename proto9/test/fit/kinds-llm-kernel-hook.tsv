@@ -1,0 +1,9 @@
+# kinds-llm-kernel-hook.tsv: which objects of tree-llm-kernel-hook.sh fit which specs (spec relative to proto9/spec, TAB, object); every pair not listed must not fit.
+llm/kernel	llm-kernel-hook
+proc	llm-kernel-hook
+base/req	llm-kernel-hook
+base/ext	llm-kernel-hook
+proc/hook	llm-kernel-hook-dom
+base	llm-kernel-hook
+base	llm-kernel-hook-dom
+base/req	llm-kernel-hook-dom
