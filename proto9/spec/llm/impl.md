@@ -6,7 +6,7 @@ This file is the implementation file of the llm interface: the llms the standard
 
 Nothing in this file is required by the spec: another implementation may ship other llms, choose other names, or accept other flags.
 
-"argv: which model", "stdin may carry other keys": see main. "Returned images are files written by the llm", "When drawing fails": see the branch image-gen. The programs are all in `$AOS_HOME/lib/llm/`.
+"argv: which model", "help", "stdin may carry other keys": see main. "Returned images are files written by the llm", "When drawing fails": see the branch image-gen. The programs are all in `$AOS_HOME/lib/llm/`.
 
 ## The three that call an upstream directly
 
@@ -37,6 +37,10 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 - In everything printed, replace strings equal to the key with `***`.
 - Connecting may take at most 10 seconds, counted separately from `--timeout` (waiting for the answer).
 - When the upstream reports "too fast": print its wait time if it gives one; otherwise, do not guess.
+
+## help
+
+Every program here answers `help` per "help" in main, before it checks any flag or reads stdin: the direct programs without `--url` or `--model`, `fake-llm`, `human-llm`, `eca-llm` (`eca-llm claude help`) and `webchat-llm` (`webchat-llm <W> help`). The list is that program's flags; the shared code is `llm/llmhelp.py`.
 
 ## argv: which model
 

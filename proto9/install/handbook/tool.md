@@ -5,7 +5,7 @@ Tool: a program an agent's model may call, with arguments as JSON on stdin and i
 ## tool
 
 A file or folder that describes itself as a tooldef: a name, a description and a JSON Schema of its arguments. Registering a tool registers a function for the model.
-Spec: `iface/llm/tooldef.md#/What the description holds`
+Spec: `iface/llm/tooldef/readme.md#/What the description holds`
 
 ## shipped
 
@@ -15,7 +15,7 @@ Spec: `iface/base/home/main.md#/The toolkit is called tool`
 ## tooldef
 
 A folder tool keeps it in `T/tooldef.json` and must be runnable; a file tool prints it when run with the word `tooldef`.
-Spec: `iface/llm/tooldef.md#/Description`
+Spec: `iface/llm/tooldef/readme.md#/Description`
 
 ## AOS_AGENT_SELF
 
@@ -84,7 +84,7 @@ Spec: `iface/agent/hook-tool.md#/A before_tool -b hook can change arguments`
 - Without a shell:
   call it, if it is one of your tools
 
-Spec: `iface/llm/tooldef.md#/Calling`
+Spec: `iface/llm/tooldef/readme.md#/Calling`
 
 # works
 
@@ -96,5 +96,5 @@ How one tool call goes, from the model or from `tools call`:
 2. The arguments are checked against its inputSchema; a failed check goes back as the result. `iface/agent/main/llm.md#/Calling a tool`
 3. `before_tool` hooks run, and a `-b` one may block it or change the arguments. `iface/agent/hook-tool.md#/A before_tool -b hook can change arguments`
 4. The tool runs once in X's cwd, with `AOS_AGENT_SELF` set and the arguments on stdin. `iface/agent/main/llm.md#/Calling a tool`
-5. Its stdout is the result, also on failure; stderr never reaches the model. `iface/llm/tooldef.md#/Only stdout is the result`
+5. Its stdout is the result, also on failure; stderr never reaches the model. `iface/llm/tooldef/readme.md#/Only stdout is the result`
 6. The `tool` event fires. `iface/agent/tools-call/main.md#/Events and ids of outside calls`

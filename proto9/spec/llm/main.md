@@ -1,10 +1,10 @@
-This file is the main block of the llm interface: the llm, the caller, `--model` in argv, stdin, stdout, exit codes, and extra input and reply keys.
+This file is the main block of the llm interface: the llm, the caller, `--model` in argv, `help`, stdin, stdout, exit codes, and extra input and reply keys.
 
 # llm: main
 
 ← [llm](readme.md)
 
-Run (exec): see aos-spec/base. Request and exit code: see aos-spec/base/req. Each item in tools is a tooldef; see the branch [tooldef.md](tooldef.md). Below, the side that calls an llm is "the caller".
+Run (exec): see aos-spec/base. Request and exit code: see aos-spec/base/req. Each item in tools is a tooldef; see the branch [tooldef/](tooldef/readme.md). Below, the side that calls an llm is "the caller".
 
 ## What an llm is
 
@@ -33,6 +33,14 @@ A wrong name must never go unnoticed:
 - An llm with a single model need not require a name. If one is given, it must be that model's own name; the llm cannot ignore it.
 
 This is the only argv this spec defines. Each llm defines its other argv (for example a URL, a key, or sampling); they are not part of this spec. When the llm is recorded as a program, `--model <name>` is written in the recorded string of words.
+
+## help
+
+An llm run with the word `help` prints what it accepts and does nothing else. `help` is a word on its own in argv, not the value of a flag, alone or after the llm's own recorded words (for example `<llm> --model smart-good help`).
+
+- stdout: one line per word or flag, the usage, a TAB, one sentence in English, as "help" in aos-spec/base/call-help. `--model` is listed when the llm takes it. Exit code 0.
+- No model call, no stdin read (it need not be closed or valid), nothing changed.
+- This is the contract for an executable file named in "A folder run with help only prints" in aos-spec/base/call-help. An llm called by request already answers `help` per that page.
 
 ## stdin
 

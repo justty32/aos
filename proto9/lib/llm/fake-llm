@@ -19,7 +19,12 @@
 # answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
 import json, os, re, sys, time
 
+import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
+
 args = sys.argv[1:]
+if llmhelp.answer(args, [llmhelp.MODEL_ROW[:1] + ('the model to use: only "fake" is known (or give none)',),
+                         ('--fail', 'fail every call (exit 1)'), ('--no-media', 'refuse a history that carries images (exit 2)')]):
+    sys.exit(0)      # "help" in aos-spec/llm/main: nothing read, nothing run
 # "argv: which model" in aos-spec/llm: it knows only "fake" (--model fake or --model=fake); the name may be left out
 for got in ([args[i + 1] if i + 1 < len(args) else '' for i, x in enumerate(args) if x == '--model']
             + [x[len('--model='):] for x in args if x.startswith('--model=')]):

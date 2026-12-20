@@ -2,9 +2,9 @@ This file covers the branch "tooldef" of the llm interface: how a tool describes
 
 # llm: tooldef
 
-← [llm](readme.md)
+← [llm](../readme.md)
 
-stdin, tools: see main. exec, "File names and lookup": see main (metatable and exec) in aos-spec/base. Below, X is the object to be used as a tool.
+stdin, tools: see [main](../main.md). exec, "File names and lookup": see main (metatable and exec) in aos-spec/base. Below, X is the object to be used as a tool.
 
 ## Description
 

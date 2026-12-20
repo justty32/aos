@@ -1,6 +1,6 @@
 # proto9/test
 
-Regression harnesses: `decl/` (`aos decl --check`, `aos-inst`), `ns/` (namespace start), `eca/`, `llm/` (llm client, hook seal), `fit/` (spec x object cross table), `mail/` (letters). Not installed (install copies lib, src, tool only).
+Regression harnesses: `decl/` (`aos decl --check`, `aos-inst`), `ns/` (namespace start), `eca/`, `llm/` (llm client, hook seal, `help`), `base/` (spec points the code had missed), `fit/` (spec x object cross table), `mail/` (letters). Not installed (install copies lib, src, tool only).
 
 ## Run
 
@@ -52,7 +52,14 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 | Name | Files | What |
 |---|---|---|
 | llm-edge | edge.sh, edge.py | `oaicli.body_text`: a key escaped in a UTF-16 JSON body never shows; `hook_seal` returns when a hook's lookup stalls. No kernel |
-| llm-from | from.sh | An agent's llm line without `--from`: the ledger "from" is its endpoint (round and compact); `--from` wins; a bad `"agent"` in stdin is 2; a `"who"` limit matches it; the model behind is handed `"agent"` |
+| llm-from | from.sh | An agent's llm line without `--from`: the ledger "from" is its endpoint (round and compact); `--from` wins; a bad `"agent"` in stdin is 2; a `"who"` limit matches it; the model behind is handed `"agent"`; `--from` with a blank is 2 and not booked; a button without `--from` records `-`; stdin nested too deep is 2 |
+| llm-help | help.sh | Every llm we ship (`fake-llm`, `openai-text`, `openai-image`, `human-llm`, `eca-llm`, `webchat-llm`) answers `help`: exit 0, lines with a TAB, nothing on stderr, stdin not read (`/dev/null`, closed, endless); `--model help` is a model name. No kernel |
+
+## Harnesses in `base/`
+
+| Name | Files | What |
+|---|---|---|
+| base-fixes | fixes.sh | `bin/` holds only `aos` and `aos-*`; a bare proclib proc has `X/state` and `X state` prints it; a proc hook takes `-b` only on `before_` events (1 otherwise, nothing added); `aos stat` with no path is `aos stat .`. Boots `<work>/base-fixes/r` |
 
 ## Harnesses in `fit/`
 

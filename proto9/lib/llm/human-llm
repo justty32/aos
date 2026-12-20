@@ -13,6 +13,8 @@ DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_S
 """
 import json, os, sys, time
 
+import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
+
 ACK = ('This is a human, not a model. Your message was received; '
        'the reply will come back by mail (agent mail), not here.')
 
@@ -29,6 +31,11 @@ def value(args, flag):
 
 def main():
     args = sys.argv[1:]
+    if llmhelp.answer(args, [('--mode ack|park', 'ack answers every round at once with a fixed line; park waits on the desk and returns 3 (default ack)'),
+                             ('--desk <folder>', 'the desk for park (default $AOS_AGENT_SELF/human-desk)'),
+                             ('--model human', 'the only model name it knows; it may be left out')],
+                      ('--model', '--mode', '--desk')):      # "help" in aos-spec/llm/main: nothing read, nothing run
+        return 0
     if '--help' in args or '-h' in args:      # asked how it is called: says so and reads nothing
         print(__doc__.rstrip('\n'))
         return 0

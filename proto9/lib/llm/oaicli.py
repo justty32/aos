@@ -6,6 +6,7 @@
 # answer for a model with "openai" in its record: the same error handling.
 import argparse, http.client, json, os, re, socket, stat, sys, threading, urllib.parse
 
+import llmhelp
 import oailib as O
 import oaimask
 
@@ -13,6 +14,20 @@ CONNECT_TIMEOUT = 10      # s to connect (and for TLS), counted apart from --tim
 ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 FLAT_HIDDEN = ('(body not shown: read without its NULs to mask the key, it is not JSON but holds a \\, where an '
                'escape could hide the key)')
+
+
+OAI_VALUE_FLAGS = ('--url', '--model', '--key-file', '--key-env', '--effort', '--temperature', '--max-tokens', '--timeout')
+OAI_ROWS = (
+    ('--url <endpoint>', 'required: the whole endpoint URL, nothing is appended'),
+    ('--model <name>', 'required: the upstream\'s real model name'),
+    ('--key-file <file>', 'the key is in this file, readable only by its owner'),
+    ('--key-env <variable>', 'the key is in this environment variable'),
+    ('--fresh', 'send only this round\'s messages: every round is a new conversation'),
+    ('--effort <level>', 'the thinking level'),
+    ('--temperature <number>', 'sampling temperature'),
+    ('--max-tokens <number>', 'maximum output tokens'),
+    ('--timeout <seconds>', 'maximum seconds to wait for the answer (default 120)'),
+)
 
 
 class Failed(Exception):
@@ -235,6 +250,8 @@ def main(prog, images=None):
     """A direct llm: argv, stdin per aos-spec/llm, one POST, the reply on stdout. images: None (openai-text: a call
     carrying images is refused, 2) or the oaimedia module (openai-image)."""
     key = None
+    if llmhelp.answer(sys.argv[1:], OAI_ROWS, OAI_VALUE_FLAGS):      # "help" in aos-spec/llm/main: before any flag is checked or stdin read
+        return
 
     def die(msg, rc=1):
         print(mask(f'{prog}: {msg}', key))     # the reason on stdout ("Exit code" in aos-spec/llm); never the key
