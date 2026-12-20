@@ -70,6 +70,93 @@
         "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)"
       ],
       "since": "2026-12-20"
+    },
+    "chores-live": {
+      "title": "樹自己跑雜事（點子 1）：家機還沒上；他 12-20 選乙＝有事才寄信、早上那頁寫成檔，線 chores-quiet-1220 在改腳本",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "五支無模型腳本已做（8931cee6c，wf/tools/ 的 hand-in、tree-check、repo-check、push-main、scratch-sweep、aos-clean），鐘的指令在 wf/workflows/dev-env/03-換機.md「這台該有的鐘」。",
+        "家機活樹沒有 chores、除港口的 peer-clock 外沒有鐘；公司那台港口的門牌清單有 chores，鐘不知道，上線沒記錄。",
+        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。"
+      ],
+      "next": [
+        "12-20 窗口已派線 chores-quiet-1220：腳本改成沒事不寄、早上那頁寫檔；新旗標名照規矩回報給窗口問他。",
+        "那條交了，再由窗口在家機活樹掛 chores 與鐘（動活樹，窗口做），跑一週照 chores-1217/08「跑一週看什麼」看。"
+      ],
+      "see": [
+        "[chores-1217](../thinking/2026-12/17/chores-1217/README.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
+      ],
+      "since": "2026-12-20"
+    },
+    "newcomer-round1": {
+      "title": "新人從零裝起第一輪（點子 4）：條件都齊了、還沒跑；可以派",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "newcomer-user-1217/08 他裁的 11 題：轉正與換版後跑第一輪，一隻 opus 帶兩隻全新 sonnet，卡點記在 newcomer-run-<月日>/卡點.json。",
+        "沒有任何 newcomer-run-*，也沒有 wf/workflows/testing/04-新人從零走一遍.md；前提（c0df6195e 轉正、c2710b86d 換版）都齊。",
+        "擋路 3（照抄出廠原始碼夾留下懸空的 .exec）就是 portable 那題（見 portable-updatable）。"
+      ],
+      "next": "派一條線：`wf/tools/scratch up --line <線> --commit c2710b86d`（釘住安裝的那一版；不是 --base，那會多裝一套比對用的）；碰到 decl 或安裝文件的卡點標「v2 後可能會變」；站點頁寫成 testing/04。",
+      "see": [
+        "[newcomer-user-1217](../thinking/2026-12/17/newcomer-user-1217/README.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
+      ],
+      "since": "2026-12-20"
+    },
+    "ns-blockers": {
+      "title": "沙盒擋路 1（別的 proc 的 sock 被擋）與 3（rest: ro 底下再套 --ns）：線 ns-blockers-1220 在修",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。擋路 2 已修（e1c1e3ec0，在 next-reinstall）。",
+        "擋路 1：清單裡別的 proc 的 .sock 被拒（proto9/lib/proc/kernel/kernfd.py 的 _step）；擋路 3：rest: ro 底下巢狀 --ns（proto9/lib/proc/ns/nsbwrap.py 的 command）；見 link-sandbox-1217/04-沙盒-現況.md:48-70。",
+        "邊緣：env 沒設時整份環境（含金鑰）都傳進去（04:72-81）；只有整個藏起來的 fs 才算硬邊界（05:20-29）。",
+        "活樹已有一隻在沙盒裡：fsm spec-translator（bwrap＋systemd-run，128M、斷網）。"
+      ],
+      "next": "12-20 窗口已派線 ns-blockers-1220 修 1、3。之後的沙盒 kernel 排在 blueprint 之後（他 12-20 的先後），且等 kernel 一族（已擱置）。",
+      "see": [
+        "[link-sandbox-1217](../thinking/2026-12/17/link-sandbox-1217/README.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+      ],
+      "since": "2026-12-20"
+    },
+    "attention-live": {
+      "title": "attention 掛上活樹的 user 跑一週（點子 6）：他 12-20 說現在做，窗口做",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "程式已裝（proto9/lib/agent/attention/、butler/，65ca9fbef、e4efa81f2）；活樹的 user 是 kernel，有 butler、tg，還沒掛 attention。",
+        "不用等 kernel 一族：沒設 AOS_USER_KERNEL 時 attention 沿路往上找 user（proto9/tool/lib/aostool/userask.py:20-29、spec/agent/attention/as-attention.md:56）。",
+        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 2 題 attention 按推薦＝甲，現在。",
+        "還開著：執事的模型那半沒試、沒有鐘；丙（長留的地方）的清單在 newcomer-user-1217/10，他有空時窗口給他看。"
+      ],
+      "next": "窗口在活樹 user 上掛 attention（照 user-attention-1217/13-步驟與驗法.md:25-26），跑一週後看讀數。",
+      "see": [
+        "[user-attention-1217](../thinking/2026-12/17/user-attention-1217/README.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+      ],
+      "since": "2026-12-20"
+    },
+    "status-pictures": {
+      "title": "agent 畫架構圖、狀況頁（點子 5）：他 12-20 選甲＝tree-draw 加畫圖規則頁；線 tree-draw-1220 在做",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "規劃在 ideas-plan-1220 fable.md §2：圖是會渲染的文字，不用生圖、不花錢。",
+        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 4 題按推薦＝甲；名字按推薦：wf/tools/tree-draw（只用讀的請求走樹，印 ASCII 樹：kernel、agent、狀態、鐘、警告；--html FILE 另寫一個自含 inline SVG 的 HTML 檔，不安裝）；手冊頁 proto9/install/handbook/pictures.md（框線寬度與巢狀、框裡標籤只用 ASCII、何時換 inline SVG、HTML 骨架）。",
+        "第 3 步（真的生圖、看圖修圖）等 llm-iface-3 的 openai-image-gen、fsm-image-gen。"
+      ],
+      "next": "12-20 窗口已派線 tree-draw-1220 做 tree-draw 與 pictures.md；驗：暫存樹有一隻停著的 agent、一個壞的鐘，兩種輸出都看得到；三種模型照那頁畫同一棵小樹都對齊。",
+      "see": [
+        "[ideas-plan fable §2](../thinking/2026-12/20/ideas-plan-1220/fable.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+      ],
+      "since": "2026-12-20"
     }
   }
 }

@@ -4,7 +4,7 @@
 
 - proto9：`install` 退 0（12-14 起沒有測試，使用者第 679 段），`aos-boot <根>` 印 `up:`（根見下）。
 - proto8：照「流程」走完，[testing「proto8」](../testing/01-驗證表與proto9及proto8.md#proto8)的建置指令（`python3 install.py`）回傳 0，`proto8/bin/` 底下有 9 支 C++ 執行檔。
-- 要使用者親自做的（帳號、授權、金鑰）各當場問，或由窗口 main/main、alt/main 寄一封到他的信箱（只有這兩個窗口可以寄，第 440 段；**12-16 起沒有信箱**，使用者「以後再說」，他不在就只記進度；見 [common/user.md](../common/user.md)；進度記在 [progress.json](../../progress.json)、標「等使用者」）。
+- 要使用者親自做的（帳號、授權、金鑰）各當場問，他不在就只記進度（見 [common/user.md](../common/user.md)；進度記在 [progress.json](../../progress.json)、標「等使用者」）。
 
 ## proto9：裝、起停、換版（現在跑的）
 

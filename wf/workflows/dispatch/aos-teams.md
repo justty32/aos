@@ -21,7 +21,7 @@
 <a id="誰做什麼"></a>
 <a id="五件常做的事"></a>
 <a id="1-commit一律-commit-request不自己-git-addgit-commit跑-index_gen"></a>
-<a id="2-問使用者窗口問他或寄他的信箱"></a>
+<a id="2-問使用者窗口當場問他"></a>
 <a id="3-掛-sol-隊員"></a>
 <a id="4-等隊員不要卡在同一回合"></a>
 <a id="5-活樹旁邊使用者正在用的樹"></a>

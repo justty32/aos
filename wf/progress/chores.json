@@ -32,20 +32,6 @@
         "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
       ],
       "since": "2026-12-15"
-    },
-    "doc-drift-1212": {
-      "title": "12-12 對齊後的文件漂移：只剩「由窗口寄他的信箱」那半句，散在十一份 wf 文件",
-      "status": "open",
-      "flow": "",
-      "what": [
-        "12-18 重核：規矩卡兩項（併進 user.md）、progress 的 _description、HANDOFF、月索引 12-06 列、根 README 的 archive/ 與 wf/INDEX.md、AGENTS 開場的工具名都已對上或加了註；手冊 wf/company/ 已不在，那幾節不用再對。",
-        "12-20 doc-tails-1220 刪了 testing/01、02 與 dev-env/01 的那半句；再 grep 發現還有十一份留著（12-16 起沒有信箱）：wf/WORKFLOWS.md、wf/STRUCTURE/01、workflows 下的 planning、resources、TEMPLATE.workflow、feature-dev/README、dev-env/02、dev-env/04、tidy/02、dispatch/aos-teams.md（第 2 件的錨點）與 dispatch/aos-teams/09（第 2 件的標題）。"
-      ],
-      "next": "刪那十一份的半句；aos-teams 第 2 件的標題與錨點一起改（12-20 grep 只有 aos-teams.md 自己用到那個錨點）。都刪完再整條刪。",
-      "see": [
-        "[user.md](workflows/common/user.md)（規矩卡 12-17 併進這份，舊檔看 git 歷史 ff9d77f70）"
-      ],
-      "since": "2026-12-12"
     }
   }
 }

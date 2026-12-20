@@ -116,6 +116,33 @@
         "[idle-agent-1218](../thinking/2026-12/18/idle-agent-1218/README.md)"
       ],
       "since": "2026-12-18"
+    },
+    "eca-kernel": {
+      "title": "eca-kernel：程式已換版進安裝；第 8 步暫停；kernel 一族整套計劃他 12-20 擱置，他晚點自己收拾",
+      "status": "暫停",
+      "flow": "",
+      "what": [
+        "12-18 晚（家機）定大架構：eca 不脫離 agent 規範、eca-llm 留著；eca-kernel 管一台電腦同時開的 CLI 數（例如 claude code 最多 5 個）與 cpu/mem 總和，eca-llm 起 CLI 前向它拿名額。",
+        "細節他說都是工程抉擇：先讓 fable 規劃初版，他看過調整，之後用久了有問題再改。",
+        "窗口挖過的邊緣（給 fable 參考，不是定案）：名額佔多久（串流插話整輪、畫面開著閒著也算、跨輪常駐要能收回再 --resume）；滿了排隊或擱著（返回碼 3、ctl retry），eca open 滿了拒絕或等；cpu/mem 要含子程序（cgroup／systemd-run --user scope 能限，輪詢 RSS 只能量），硬限時 OOM 會殺掉 CLI；名額按種類或共用、優先序；Windows agy 從 WSL 起算哪台。窗口初步傾向：按種類分、畫面開著也算、滿了擱著重試、cpu/mem 先量不限。",
+        "12-19 傍晚他裁 plan.md 兩題：①cpu/mem「以後會需要，目前先只量」——初版只量、只在門口擋，硬上限以後再加（slice 已在，加是一行設定）；②閒著的畫面佔滿名額「以後可能會需要自動收，現在先如你所說」——初版不自動收，由人或窗口 eca close。",
+        "12-19 傍晚他點頭開工、新名字照 plan.md 那張表：fable 指揮 opus 照施工順序做第 1～7 步（線 eca-kernel-1219）；第 8 步上活樹由窗口做、要他說。同日新規矩：程式檔 300 行且 8 KB 以內，動到超過的檔要順手照工作拆。",
+        "12-19 晚線 eca-kernel-1219 做完第 1～7 步，都只在 repo：1d9bbf45e（install 照工作拆）、dceebbce3（kernel 本體與 aos-eca-run）、3e8f844f4（規範 spec/agent/eca/kernel 英中）、58aabb20f（eca 這邊：eca-llm 起 CLI 前套 aos-eca-run、eca open 拿畫面名額並交給畫面、peek status 的 slot 行、cost 欄）、a36dfae92（收尾）、e5a707b94（eca 各頁、手冊 eca-kernel、安裝說明）、ef192c6f6（審查找到的兩個毛病）。",
+        "照他兩題裁決：cpu/mem 只量、只在門口擋（aos-eca.slice 留著，以後加硬上限是一行設定）；閒著的畫面不自動收。沒帶 AOS_ECA_KERNEL 的 eca 跟以前一模一樣。",
+        "驗（暫存樹、假 CLI，HEAD ef192c6f6）：kernel 99 PASS、eca 接上 kernel 85 PASS、舊五套 505 PASS、插話 137 PASS，都 0 FAIL；真 haiku 一趟（上限 1、兩輪同時：第二輪排隊後跑完，帳本兩行）。沒參與的 opus 獨立審過，找到四個小毛病都修了。",
+        "沒測到的：codex／pi 帶 kernel、真終端機 Ctrl-C、systemd-run 卡住 10 秒那條、公司 WSL 有沒有 systemd 使用者層。已知限制：CLI 最後不到 10 秒的 cpu/mem 量不到；CLI 留下背景行程時名額變 orphan，要等那個行程結束。",
+        "12-20 早換版（c2710b86d）後窗口起了 proc eca-kernel（root 底下，limits.json 照說明頁：claude 最多 5、mem 40 GB 只記），並在 ~/.zshrc 加 AOS_ECA_KERNEL；他一問「爲啥root kernel要有aos eca kernel」：root 自己用不到，只是靠環境一層層傳。毛病：綁在起樹的殼（那次就漏了）、整棵樹一律算（llm-proxy 也排）、找法不經 kernel 樹（layers-1219 的缺口）。他選「先停，併進 kernel 一族」：.zshrc 那行拿掉了，eca-kernel 留著跑、沒有 eca 用它。",
+        "12-20 正規規劃線 res-kernel-1220（收料、fable、審）留了四題；12-20 約 13:45 他：「kernel一族這個，一整套計劃都太蠢了，先放着，我晚點來收拾。操。」整套擱置，四題不問；eca-kernel proc 照舊留著跑、沒有 eca 用它。"
+      ],
+      "next": "他 12-20：一整套計劃都太蠢了，先放着，他晚點來收拾；不派、不追問",
+      "see": [
+        "[eca 不要 llm 層 12-09 討論](../thinking/2026-12/09/eca不要llm-討論-1209.md)",
+        "[插話研究](../thinking/2026-12/18/eca-interject.md)",
+        "[eca-kernel 初版規劃 12-19](../thinking/2026-12/19/eca-kernel-1219/plan.md)",
+        "[layers-1219 三層討論](../thinking/2026-12/19/layers-1219/README.md)",
+        "[res-kernel-1220](../thinking/2026-12/20/res-kernel-1220/README.md)"
+      ],
+      "since": "2026-12-18"
     }
   }
 }

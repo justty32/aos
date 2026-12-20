@@ -12,7 +12,7 @@
         "ext rm 12-12 交完（fa38ff163 等）；",
         "搬 thinking 12-09 已做（38840c400）。",
         "還開著：規範的洞（洞那一頁 wf/ws/eca-aos/p9-holes-1210/題目.md（12-17 隨 wf/ws 刪了，看 git 歷史）35 題，他只答了 1、2、3、5、17；另有新洞 253、255～260 與舊的 185／186／188／199～201）；",
-        "namespace kernel：ns 規範 12-16 已有（9df912477 等），七件事剩哪些未核；",
+        "namespace kernel：ns 規範 12-16 已有（9df912477 等）；擋路 1、3 見 ns-blockers，沙盒 kernel 排在 blueprint 之後（他 12-20 按推薦）；",
         "「可以帶哪些擴充」的指令與洞 232（等他談）；",
         "eca 當 kernel 見 eca-kernel；",
         "整理 proto9 留下的過時字樣。",
@@ -28,30 +28,36 @@
       "since": "2026-12-09"
     },
     "ideas-after-1216": {
-      "title": "做完明天那四件之後的點子（使用者 12-16 晚「都挺好的，記下來吧」）",
+      "title": "點子清單十三條（12-16 起記）：12-20 規劃完、他裁過，剩的步驟拆到各條目",
       "status": "open",
       "flow": "",
       "what": [
-        "只是點子、還不是計畫（他 11-14：需求不清時先發想）：1 讓樹自己跑日常雜事（23:00 push、收工總結、早上整理信與進度，用 timer 交給樹裡的 agent）——main 最推這條，拿 aos 管 aos 自己；",
-        "2 家機與公司兩棵樹互相掛載、互寄信，換機器直接問對面的 main；",
-        "3 沙盒（他 11-07「未來還是要找時間做」）；",
-        "4 給沒碰過 aos 的人用：讓新人或全新 agent 從零裝起、看卡在哪（12-16 晚已先做一頁給新手的 artifact）；",
-        "5 生圖做好後讓 agent 畫架構圖、狀況頁。 ",
-        "使用者接著加（12-16 晚原話）：「添加關於使用者相關的東西。然後是一些特殊成本，包括token額度，人類可理解性/專注力，確定性等，然後去做一些特殊的kernel。然後還有使用不同的llm。還有弄一些llm preset。」→ 6 使用者相關的東西（樹裡怎麼放、放什麼他還沒說）；",
-        "7 特殊成本：token 額度、人看得懂／要花多少專注力、確定性等，拿它們做判斷的特殊 kernel（接 cost-kernel-1216、cost-decl-1216）；",
-        "8 用不同的 llm（llm_proxy 的 gpt-6.3-astra、sol 6.2 等）；",
-        "9 llm preset（std-impl 已有「preset 模型依序用」可接）；preset 已做並裝（5e6a16dcb…25acec573）。 ",
-        "再加（原話）：「弄一些能快速建樹的範本，並且是用腳本配lib的方式。添加portable這個規範。」→ 10 快速建樹的範本：腳本配 lib；",
-        "11 新規範 portable（名字是他給的；內容他還沒說）。",
-        "再加（12-17 公司原話）：「要做updatable規範，跟portable類似。」→ 12 新規範 updatable（名字是他給的；跟 portable 類似，內容他還沒說）。",
-        "再加（12-17 公司）：使用者「我在windows開一個aos kernel，然後讓他幫忙操控chrome？我還有claude desktop可以用(他有接aos mcp，可以收信寄信)」→ 13 Windows 上開 aos kernel，掛一隻會操控 Chrome 的 agent（顧 webchat 分頁等網頁雜事；win-kernel 要先跟上版本、要新寫開 Chrome 的工具）；Claude Desktop 接了 aos MCP 能收寄信，但不會被信叫醒，適合他叫它時順便查信。",
-        "使用者 12-17 定先後：「等experiment轉正後，再來把aos-comp-wsl內的東西弄好」→ comp-wsl 的整理（含第 13 條、webchat 分頁看門狗、.exec 改相對連結、fsm-sol 的 agent/llm 改 openai-text）排在 experiments 轉正之後。"
+        "12-16 晚他「都挺好的，記下來吧」的十三條點子；12-20 ideas-plan-1220 排完（收料、fable、opus 審），他 12-20「點子清單能派就派，剩下都按推薦，portable就用檢查。」",
+        "拆到：1 chores-live；2 peer-port；3 ns-blockers（之後沙盒 kernel）；4 newcomer-round1；5 status-pictures；6 attention-live（搬 Windows 見 user-to-win）；7 limits-live（確定性他說先放著，見 old-ideas-1217）；8、9 llm-kernel-tails（preset 說明欄）、llm-proxy-shape（公司那台）；10 blueprint-gaps；11、12 portable-updatable；13 還沒有條目。",
+        "先後（他按推薦）：decl-v2 落地後 portable、updatable、藍圖、沙盒 kernel。"
       ],
-      "next": "他 12-16 說的「明天那四件」（程式落差、experiments 轉正、wca、llm 三到五步）：experiments 12-17 已轉正並刪夾（c0df6195e）、程式落差與 llm 多半做了（見 llm-iface-3），wca 還在暫停（wca-agent-1214）。可以拿出來跟他聊了，先後他沒定；點子 1（樹自己跑日常雜事）main 最推。13 的 Windows 那條 12-18 已記：Windows kernel 還不能跑 agent，搬到下週。",
+      "next": "13（Windows kernel 掛會操控 Chrome 的 agent）下週 Windows 能跑 agent 時問他；其餘看各條目。13 也有了條目後整條刪。",
       "see": [
-        "[HANDOFF](HANDOFF.md)"
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
       ],
       "since": "2026-12-16"
+    },
+    "blueprint-gaps": {
+      "title": "藍圖（點子 10）：沒有拆除、任務參數、接線、測試；沒在全新電腦走過；排在 portable、updatable 之後",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "已做：proto9/tool/blueprint/、proto9/blueprints/example/（6543ca9b4、314a5e4e9、ca92d7341）。",
+        "缺：拆除、任務參數（token-cost-1219 tree.md:60-65）、接線（信、鐘、目標）、測試；讀回看不出綁到哪個 kernel（等 kernel 一族，已擱置）；沒在全新電腦走過。",
+        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 名字按推薦：拆除 `aos-blueprint destroy`、任務參數 `--var name=value`。先後：decl-v2 落地後 portable、updatable、再藍圖、再沙盒 kernel。"
+      ],
+      "next": "輪到時派：destroy、--var、接線與測試只要名字（已批）；讀回綁定等 kernel 一族他收拾完。",
+      "see": [
+        "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+      ],
+      "since": "2026-12-20"
     }
   }
 }

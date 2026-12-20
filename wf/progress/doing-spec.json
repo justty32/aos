@@ -61,6 +61,25 @@
         "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
       ],
       "since": "2026-12-20"
+    },
+    "portable-updatable": {
+      "title": "portable、updatable 兩份規範（點子 11、12）：還沒寫；他 12-20 定 portable 用檢查；等 decl-v2 落地後第一個做",
+      "status": "open",
+      "flow": "",
+      "what": [
+        "他給的名字：proc/portable/、proc/updatable/；12-18 他認可 rpath 式的 $AOS_HOME 與 Debian conffile 三方比對（18/portable-updatable-1218.md:58）。",
+        "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 portable＝物件過得了 proc/portable/ 的 requires，不另做標記（取代 12-19「portable就只標記一下就行」）；不加 mask（管理者刪掉的預設檔，升級不放回，conffile 規則已涵蓋）。",
+        "12-20 decl-all 他裁散文與檢查並存，所以兩份規範照 v2 寫 decl 在散文旁。",
+        "帶著新人擋路 3（.exec 指 $AOS_HOME 的連結：lib、install、mount 都要改）；先 portable 再 updatable（三方比對先規範後程式）。還開著：一個介面或多個、zlib 式版本握手、「原本那份」放哪。"
+      ],
+      "next": "等 decl-v2-1220 落地，派 portable 的規範線；之後 updatable。",
+      "see": [
+        "[portable-updatable-1218](../thinking/2026-12/18/portable-updatable-1218.md)",
+        "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
+        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
+      ],
+      "since": "2026-12-20"
     }
   }
 }

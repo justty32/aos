@@ -1,8 +1,14 @@
-這夾是正式規劃線 res-kernel-1220 的收料：proc 怎麼找到替它管某種資源的 kernel（kernel 一族），只收事實、講清楚題目，不提設計，交給 fable。
+這夾是正式規劃線 res-kernel-1220 的收料：proc 怎麼找到替它管某種資源的 kernel（kernel 一族），只收事實、講清楚題目，不提設計，交給 fable；12-20 他把整套計劃擱置，他晚點自己收拾。
 
 # res-kernel-1220：proc 怎麼找到管它資源的 kernel
 
-← [12-20](../README.md)｜簡報 [brief](brief.md)｜規劃 [fable](fable.md)｜審 [review](review.md)｜前情 [eca-kernel-1219](../../19/eca-kernel-1219/plan.md)、[layers-1219](../../19/layers-1219/README.md)｜進度條目 `eca-kernel`（`wf/progress/doing-eca.json`）
+← [12-20](../README.md)｜簡報 [brief](brief.md)｜規劃 [fable](fable.md)｜審 [review](review.md)｜前情 [eca-kernel-1219](../../19/eca-kernel-1219/plan.md)、[layers-1219](../../19/layers-1219/README.md)｜進度條目 `eca-kernel`（`wf/progress/paused.json`）
+
+## 他的裁決（12-20 約 13:45）：擱置
+
+「kernel一族這個，一整套計劃都太蠢了，先放着，我晚點來收拾。操。」
+
+這套計劃擱置，他晚點自己來收拾：不派、不追問；下面的收料、fable 規劃、審查與留他的四題只留作紀錄。進度條目 `eca-kernel` 移到暫停（`wf/progress/paused.json`），eca 照舊不帶 `AOS_ECA_KERNEL`。
 
 ## 他的話（12-20）
 
