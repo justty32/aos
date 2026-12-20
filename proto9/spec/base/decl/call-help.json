@@ -1,0 +1,13 @@
+{
+  "_note": "Read-only checks of call-help.md 'help' on X's top level, shell way. 0: probe: X answers help with 0. 1: every line of help is a word, a TAB, a sentence (at least one line). 2: an unknown word exits exactly 2 and prints English on stdout. 3: the same with arguments after the unknown word. Prose only: 'help followed by words' (should), 'A folder run with help only prints' (X is a running object), 'help of an attached program', the aos command is the caller's side (cmd/), a user-chosen level is not named help.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help",
+    "aos req \"$AOS_OBJ\" help | awk -F'\\t' 'NF != 2 || $1 == \"\" || $2 == \"\" { b = 1 } END { exit b || NR == 0 }'",
+    "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" zz-$$ 2>/dev/null); [ $? -eq 2 ] && printf '%s' \"$o\" | grep -q '[A-Za-z]'",
+    [
+      "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" zz-$$ a --b 2>/dev/null); ",
+      "[ $? -eq 2 ] && printf '%s' \"$o\" | grep -q '[A-Za-z]'"
+    ]
+  ]
+}

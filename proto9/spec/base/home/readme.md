@@ -18,5 +18,6 @@ aos's commands, libraries, sources, toolkits, and interface definitions are inst
 |---|---|---|
 | Main | [main.md](main.md) | What each folder holds, what stays out of `$AOS_HOME`, installation, paths pointing in are an interface, finding node interface definitions by name |
 | Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: `lib/<name>/`, where programs store things they must remember, switching versions, how `AOS_IFACE_DEFS` is written |
+| Declaration | [decl.json](decl.json) | The decl file of the install layout: X is a home folder (a path); its six folders, commands in `bin/`, `bin/aos-kernel`, folders in `src/` and `tool/`, `iface/` a spec tree, no socket in it |
 
 Branches: none. Runnable files: none; the installer is outside the folder, at `proto9/install`.

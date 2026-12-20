@@ -1,0 +1,8 @@
+{
+  "_note": "Read-only checks of call.md 'Shared action words' on X's top level, shell way. 0: probe. 1: when help lists status, status exits 0 (a level need not have it). Unknown word exits 2 ('Common exit codes'): see call-help.json. Prose only: ls (no top level of the fixture has it, so there is no positive control), 'One way to call', 'Order of words' (deeper levels: their own specs), 'Words that need the caller's side' (no such word at a top in the fixture), 'What is not called with words', the other exit codes (domain-defined or the caller's side).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help",
+    "h=$(aos req \"$AOS_OBJ\" help) || exit 1; printf '%s\\n' \"$h\" | grep -q '^status' || exit 0; aos req \"$AOS_OBJ\" status >/dev/null"
+  ]
+}

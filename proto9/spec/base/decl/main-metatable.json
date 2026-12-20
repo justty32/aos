@@ -1,0 +1,15 @@
+{
+  "_note": "Read-only checks of main-metatable.md 'Default behavior' on X as a folder, shell way. 0: probe. 1: read: with no .aosm, .ls or .read, read of X lists the names in it, as ls does. 2: exec: with no .aosm or .exec, exec of X fails (no metatable, nothing runs). Prose only: AOS_MTPP and 'File names and lookup' (how the caller looks up, the same for any folder: cmd/), write, create, remove, wstat (side effects), who runs the program, the recursion guard, 'A metatable is not a lock', 'Looking operations stay light' (suggestion), AOS_HOME, Windows.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help",
+    [
+      "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; for f in .aosm .ls .read; do [ -e \"$AOS_OBJ/$f\" ] && exit 0; done; ",
+      "[ \"$(aos read \"$AOS_OBJ\" | sort)\" = \"$(ls \"$AOS_OBJ\" | sort)\" ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; [ -e \"$AOS_OBJ/.aosm\" ] || [ -e \"$AOS_OBJ/.exec\" ] && exit 0; ",
+      "aos exec \"$AOS_OBJ\" >/dev/null 2>&1; [ $? -ne 0 ]"
+    ]
+  ]
+}

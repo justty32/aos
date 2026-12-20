@@ -1,0 +1,9 @@
+{
+  "_note": "Read-only checks of call-detail.md 'help' on X's top level, shell way. 0: probe. 1: a word is listed once: no two help lines have the same usage. 2: each sentence is English text (it has a letter). Prose only: line order (up to the level), parenthesized usage, placeholders for user-named levels, 'help followed by words' (should), 'A folder run with help only prints' and 'help of an attached program' (X is a running object without them).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help",
+    "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; [ -z \"$(aos req \"$AOS_OBJ\" help | cut -f1 | sort | uniq -d)\" ]",
+    "aos req \"$AOS_OBJ\" help | awk -F'\\t' '$2 !~ /[A-Za-z]/ { b = 1 } END { exit b }'"
+  ]
+}

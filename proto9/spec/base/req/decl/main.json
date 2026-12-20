@@ -1,0 +1,12 @@
+{
+  "_note": "Read-only checks of main.md, shell way. 0: probe (X answers help, as decl.json). 1: 'Two ways to send a request': X is a unix socket itself, or X/.sock is one, or X/.in and X/.out are both FIFOs. 2: 'Exit codes and frames' / 'Incomplete reply': the reply to an unknown word is complete, its end frame carries the code (aos req does not give 125). Frame headers and the first line are not checked: aos req hides them, and a raw wire client is not short shell (prose only).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help",
+    [
+      "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; [ -S \"$AOS_OBJ\" ] || [ -S \"$AOS_OBJ/.sock\" ] || ",
+      "{ [ -p \"$AOS_OBJ/.in\" ] && [ -p \"$AOS_OBJ/.out\" ]; }"
+    ],
+    "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; aos req \"$AOS_OBJ\" zz-$$ >/dev/null 2>&1; [ $? -ne 125 ]"
+  ]
+}

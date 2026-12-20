@@ -1,0 +1,42 @@
+{
+  "_note": "0: probe (aspect 'What an aspect folder is'). 1: help on an aspect folder P ends with the hint line, for P typed with and without a trailing slash and as ./N from inside X (aspect 'Hints about aspect folders', details table). 2: aos req P with no .sock exits 127 and the last line is the req hint; vacuous when P has a .sock (same table). 3: aos exec P with no .exec exits 126 and the last line is the exec hint; vacuous when P has one (same table). 4: a folder X/ext, not named in the list, gets no hint (aspect 'What an aspect folder is'). 5: aos req X N help and aos req X/N help give the same exit and output, when X/N has a .sock (aspect 'Two spellings of one call'). 6: aos exec X N and aos exec X/N give the same exit and stdout, when X/N has no .exec and X none either, so nothing runs (same). Not checked: the hint on aos call (needs an aspect with neither), which of .exec/.sock an aspect opens (as-<name>), links, names not equal to folders (need changes).",
+  "use_way": "shell",
+  "envs": {
+    "HINT_HELP": "aos: %s is the %s aspect of %s; all its words: aos help %s %s",
+    "HINT_REQ": "aos: %s is the %s aspect of %s and takes no requests itself: aos req %s %s help",
+    "HINT_EXEC": "aos: %s is the %s aspect of %s and has no program attached: aos req %s %s"
+  },
+  "requires": [
+    "aos req \"$AOS_OBJ\" ext ls >/dev/null",
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; for n in $(aos req \"$AOS_OBJ\" ext ls); do p=\"$AOS_OBJ/$n\"; [ -d \"$p\" ] || continue; ",
+      "l=$(aos help \"$p\" 2>&1 | tail -n 1); [ \"$l\" = \"$(printf \"$HINT_HELP\" \"$p\" \"$n\" \"$AOS_OBJ\" \"$AOS_OBJ\" \"$n\")\" ] || exit 1; ",
+      "l=$(aos help \"$p/\" 2>&1 | tail -n 1); [ \"$l\" = \"$(printf \"$HINT_HELP\" \"$p/\" \"$n\" \"$AOS_OBJ\" \"$AOS_OBJ\" \"$n\")\" ] || exit 1; ",
+      "l=$(cd \"$AOS_OBJ\" && aos help \"./$n\" 2>&1 | tail -n 1); [ \"$l\" = \"$(printf \"$HINT_HELP\" \"./$n\" \"$n\" . . \"$n\")\" ] || exit 1; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; for n in $(aos req \"$AOS_OBJ\" ext ls); do p=\"$AOS_OBJ/$n\"; [ -d \"$p\" ] || continue; ",
+      "[ -S \"$p/.sock\" ] && continue; o=$(aos req \"$p\" help 2>&1); [ $? -eq 127 ] || exit 1; l=$(printf '%s\\n' \"$o\" | tail -n 1); ",
+      "[ \"$l\" = \"$(printf \"$HINT_REQ\" \"$p\" \"$n\" \"$AOS_OBJ\" \"$AOS_OBJ\" \"$n\")\" ] || exit 1; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; for n in $(aos req \"$AOS_OBJ\" ext ls); do p=\"$AOS_OBJ/$n\"; [ -d \"$p\" ] || continue; ",
+      "[ -e \"$p/.exec\" ] && continue; o=$(aos exec \"$p\" 2>&1); [ $? -eq 126 ] || exit 1; l=$(printf '%s\\n' \"$o\" | tail -n 1); ",
+      "[ \"$l\" = \"$(printf \"$HINT_EXEC\" \"$p\" \"$n\" \"$AOS_OBJ\" \"$AOS_OBJ\" \"$n\")\" ] || exit 1; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; [ -d \"$AOS_OBJ/ext\" ] || exit 0; aos help \"$AOS_OBJ/ext\" 2>&1 | grep -q \"aspect of\" && exit 1; ",
+      "exit 0"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; for n in $(aos req \"$AOS_OBJ\" ext ls); do p=\"$AOS_OBJ/$n\"; [ -d \"$p\" ] || continue; ",
+      "[ -S \"$p/.sock\" ] || continue; a=$(aos req \"$AOS_OBJ\" \"$n\" help 2>&1); x=$?; b=$(aos req \"$p\" help 2>&1); y=$?; ",
+      "[ $x -eq $y ] && [ \"$a\" = \"$b\" ] || exit 1; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; [ -e \"$AOS_OBJ/.exec\" ] && exit 0; for n in $(aos req \"$AOS_OBJ\" ext ls); do p=\"$AOS_OBJ/$n\"; ",
+      "[ -d \"$p\" ] || continue; [ -e \"$p/.exec\" ] && continue; a=$(aos exec \"$AOS_OBJ\" \"$n\" 2>/dev/null); x=$?; b=$(aos exec \"$p\" 2>/dev/null); y=$?; ",
+      "[ $x -eq $y ] && [ \"$a\" = \"$b\" ] || exit 1; done"
+    ]
+  ]
+}

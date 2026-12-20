@@ -1,0 +1,33 @@
+{
+  "_note": "Read-only checks of main.md and main-detail.md on X's top level, shell way. 0: probe: ext ls exits 0. 1: ext help exits 0 and lists ls, add, rm ('List: ls'). 2: ls prints one bare name per line, no name twice (main-detail 'List: ls'). 3: X/meta.json is a JSON object; ext and ext-original are lists of names, ext-added and ext-deleted too when present ('The list in the instance'). 4: ext = ext-original + ext-added - ext-deleted, and no name of ext-added is in ext-original (main-detail 'The list in the instance'). 5: ext ls and the ext of meta.json hold the same names (main-detail: what the level has anyway is recorded in ext too). Prose only: the order of ls (which names a level has anyway is not visible), add and rm (side effects: wave 2), the source folder, a broken meta.json, hand edits, where other levels keep theirs.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" ext ls >/dev/null",
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" ext help) || exit 1; for w in ls add rm; ",
+      "do printf '%s\\n' \"$o\" | grep -q \"^$w[[:space:]]\" || exit 1; done"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" ext ls); [ -z \"$o\" ] && exit 0; ",
+      "printf '%s\\n' \"$o\" | awk 'NF!=1 || $0!=$1 || seen[$0]++ {exit 1}'"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; ",
+      "python3 -c 'import json, sys\n",
+      "m = json.load(open(sys.argv[1])); ok = lambda v: isinstance(v, list) and all(isinstance(s, str) and s for s in v)\n",
+      "g = lambda k: m.get(k, []); o, a, x = g(\"ext-original\"), g(\"ext-added\"), g(\"ext-deleted\")\n",
+      "sys.exit(not (\"ext\" in m and \"ext-original\" in m and all(map(ok, (m[\"ext\"], o, a, x)))))' \"$AOS_OBJ/meta.json\""
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; ",
+      "python3 -c 'import json, sys\n",
+      "m = json.load(open(sys.argv[1])); g = lambda k: set(m.get(k, [])); o, a = g(\"ext-original\"), g(\"ext-added\")\n",
+      "sys.exit(not (g(\"ext\") == (o | a) - g(\"ext-deleted\") and not a & o))' \"$AOS_OBJ/meta.json\""
+    ],
+    [
+      "aos req \"$AOS_OBJ\" ext ls >/dev/null 2>&1 || exit 1; ",
+      "a=$(aos req \"$AOS_OBJ\" ext ls | sort) || exit 1; ",
+      "b=$(python3 -c 'import json, sys; print(*json.load(open(sys.argv[1]))[\"ext\"], sep=\"\\n\")' \"$AOS_OBJ/meta.json\" | sort); [ \"$a\" = \"$b\" ]"
+    ]
+  ]
+}

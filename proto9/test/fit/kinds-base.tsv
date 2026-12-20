@@ -1,0 +1,6 @@
+# kinds-base.tsv: which objects fit the specs of base (top), base/req, base/ext and base/home (spec relative to proto9/spec, TAB, object); every pair not listed must not fit.
+base	root
+base	kernel
+base	proc
+base	agent
+base/home	home

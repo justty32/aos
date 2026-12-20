@@ -20,5 +20,6 @@ This file lists the contents of the base spec folder.
 | Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |
 | Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |
 | Implementation | [impl.md](impl.md) | Not required by the spec: how long the shipped `aos help` waits for an answer; the shipped checker |
+| Declaration | [decl/](decl/) | Decl files of the base spec, one per page checked (`call-help`, `call-detail`, `call`, `main`, `main-metatable`): X is a running object taking requests at its top; help lines, unknown word 2, `status`, its meta, default read and exec. The pages say what the words mean |
 
 Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.

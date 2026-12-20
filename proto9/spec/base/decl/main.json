@@ -1,0 +1,11 @@
+{
+  "_note": "Read-only check of main.md 'A domain's meta' / 'The meta key in .aosm', shell way. 0: probe. 1: when X has no .aosm and X/meta.json is a file, it is a JSON object (X's meta by default). Prose only: objects, domains, interfaces (records), .aosm (no object of the fixture has one; walkers that skip it are the commands of cmd/), 'Running a folder', aoslua and the seven operations, the Windows rows.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help",
+    [
+      "aos req \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; [ ! -e \"$AOS_OBJ/.aosm\" ] && [ -f \"$AOS_OBJ/meta.json\" ] || exit 0; ",
+      "python3 -c 'import json, sys; sys.exit(not isinstance(json.load(open(sys.argv[1])), dict))' \"$AOS_OBJ/meta.json\""
+    ]
+  ]
+}

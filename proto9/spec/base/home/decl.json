@@ -1,0 +1,15 @@
+{
+  "_note": "0: probe (main 'bin/': a home has an executable bin/aos). 1: the folders bin lib src tool iface doc exist (main 'What each folder holds'). 2: bin/ holds only commands: every entry resolves to an executable file (main 'bin/ holds only commands'). 3: bin/aos-kernel exists (main 'kernel is a command'). 4: src/ holds source folders (main 'src/' and 'kernel is a command'). 5: every entry of tool/ is a kit folder (main 'tool/'). 6: no tools, toolkit or toolkits folder: the toolkit is called tool (main 'The toolkit is called tool'). 7: iface/ is a spec tree: its entry readme.md, base/ and spec/ are there (main 'iface/'; whether it is the whole tree of the same version cannot be told from the home alone). 8: no socket anywhere in the tree: no running things (main 'No running things'). Not checked: every name in bin/ starts with aos (our bin/ has aliases such as kernel, me; reported failing), tool/<kit>/<tool>/ being a folder (demo/echo is a file), install and switching (T), programs not writing into it (side effects), no keys (not checkable), lookup by name (AOS_IFACE_DEFS, done by the searching program), lib/<name>/ (impl).",
+  "use_way": "shell",
+  "requires": [
+    "[ -x \"$AOS_OBJ/bin/aos\" ]",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; for d in bin lib src tool iface doc; do [ -d \"$AOS_OBJ/$d\" ] || exit 1; done",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; for f in \"$AOS_OBJ\"/bin/*; do [ -f \"$f\" ] && [ -x \"$f\" ] || exit 1; done",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; [ -f \"$AOS_OBJ/bin/aos-kernel\" ] && [ -x \"$AOS_OBJ/bin/aos-kernel\" ]",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; for d in \"$AOS_OBJ\"/src/*; do [ -d \"$d\" ] || exit 1; done",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; for k in \"$AOS_OBJ\"/tool/*; do [ -d \"$k\" ] || exit 1; done",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; [ ! -e \"$AOS_OBJ/tools\" ] && [ ! -e \"$AOS_OBJ/toolkit\" ] && [ ! -e \"$AOS_OBJ/toolkits\" ]",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; [ -f \"$AOS_OBJ/iface/readme.md\" ] && [ -d \"$AOS_OBJ/iface/base\" ] && [ -d \"$AOS_OBJ/iface/spec\" ]",
+    "[ -x \"$AOS_OBJ/bin/aos\" ] || exit 1; [ -z \"$(find \"$AOS_OBJ\" -type s 2>/dev/null | head -n 1)\" ]"
+  ]
+}

@@ -20,5 +20,6 @@ This spec is for programs that send, accept, or forward requests.
 | Branch | [top.md](top.md) | Which names the endpoint's top level should hold; the checker layout-check |
 | Implementation | [impl.md](impl.md) | Not required by the spec: reaching a unix socket with a long path, non-ASCII characters in a JSON-string argument |
 | Declaration | [decl.json](decl.json) | The decl file of this interface, `aos-spec/base/req`: X answers `help` to a request. The pages above say what it means |
+| Declaration | [decl/](decl/) | More decl files of this interface, one per page checked (`main`): X is a socket, has `.sock`, or `.in` and `.out` FIFOs; the reply to an unknown word is complete |
 
 Runnable files: none. The implementation that sends requests is outside the folder, in the aos command in `proto9/lib/base/cmd/`; layout-check is in `proto9/lib/base/req/layout-check`.
