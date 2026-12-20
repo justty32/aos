@@ -1,7 +1,8 @@
-# scratch_env.py: helpers of wf/tools/scratch (clean env, pid checks, repo copy, state file).
+# scratch_env.py: helpers of wf/tools/scratch (clean env, pid checks, repo copy and overlay of the working tree, state file).
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -137,16 +138,38 @@ def changed_files():
         if len(it) < 4:
             continue
         if it[0] in "RC":
-            i += 1  # skip the rename source
+            files.append(items[i])  # the rename source is gone from the working tree
+            i += 1
         files.append(it[3:])
     return [f for f in files if f.startswith(("proto9/", "wf/"))]
 
 
+def unlink_any(p):
+    """Remove p itself: a link or file is unlinked (never followed), a real directory is removed with its content."""
+    if os.path.isdir(p) and not os.path.islink(p):
+        shutil.rmtree(p)
+    elif os.path.lexists(p):
+        os.unlink(p)
+
+
 def overlay(dst, files):
+    """Make each path of dst equal to the working tree: type (file, link, dir), link target, content, mode."""
     for f in files:
-        src, tgt = os.path.join(REPO, f), os.path.join(dst, f)
-        if os.path.isfile(src) or os.path.islink(src):
-            os.makedirs(os.path.dirname(tgt), exist_ok=True)
-            subprocess.run(["cp", "-a", "--remove-destination", src, tgt], check=True)
-        elif os.path.lexists(tgt):
-            subprocess.run(["rm", "-rf", tgt], check=True)
+        src, tgt, parts = os.path.join(REPO, f), os.path.join(dst, f), f.split("/")
+        real_dir = os.path.isdir(src) and not os.path.islink(src)
+        for n in range(1, len(parts) + (1 if real_dir else 0)):  # a parent (or the path itself) that is a real dir here
+            d, w = os.path.join(dst, *parts[:n]), os.path.join(REPO, *parts[:n])
+            if not os.path.islink(w) and not (os.path.isdir(d) and not os.path.islink(d)):
+                unlink_any(d)  # but a link or file in the archive: never write through it
+                os.mkdir(d)
+        if real_dir:
+            continue
+        unlink_any(tgt)
+        if os.path.lexists(src):
+            subprocess.run(["cp", "-a", "-T", src, tgt], check=True)
+            continue
+        for n in range(len(parts) - 1, 0, -1):  # a deleted path leaves no empty directory the working tree lacks
+            d = os.path.join(dst, *parts[:n])
+            if os.path.lexists(os.path.join(REPO, *parts[:n])) or os.path.islink(d) or os.listdir(d):
+                break
+            os.rmdir(d)

@@ -42,3 +42,4 @@
 | [newcomer-fix-1220](newcomer-fix-1220/README.md) | 修了新人第一輪的卡點 K1、K3～K8、K10（文件、安裝印的字、系統提示、錯誤訊息；K1 另讓 eca 認出信任框），還沒做的：第二輪（窗口定、用真模型）驗 K1、K7「一次就過」，K2 等他的大審大修。 |
 | [wave1-tails-1220](wave1-tails-1220/README.md) | 線 wave1-tails-1220 收 decl 第 1 波留下的五個尾巴：timer fixture 的競態、重複的 kinds 表、aos-eca-usage 的兩行錯誤、eca 散文兩處都修了；fit 全表的時間量過，沒有便宜的改法，設計提案留在本檔。 |
 | [portable-1220](portable-1220/README.md) | portable 規範（proto9/spec/proc/portable/，散文＋decl v2）寫好，程式跟上：存檔路徑寫成 $AOS_HOME/…、指進安裝的 .exec 改成 mapping＋小程式、出廠原始碼夾 cp -r 出去就能跑（新人擋路 3）；搬家測試 portable-move 過；updatable 還沒開始。 |
+| [portable-tails-1220](portable-tails-1220/README.md) | portable-1220 的尾巴：scratch `--overlay-changed` 碰到「連結改成檔」放錯地方已修；文件與 lualib、peer 改成可搬的寫法還在做。 |
