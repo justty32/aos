@@ -64,7 +64,8 @@ def is_chinese(text):
 def md_cap(p, data):
     """(cap, who) for a .md at repo-relative path p with bytes data."""
     people = p.startswith(PEOPLE_PATHS) or '/thinking/' in p or is_chinese(data.decode('utf-8', 'replace'))
-    readme = os.path.basename(p).lower() == 'readme.md'
+    # thinking/ READMEs (line, day index, month index) are ordinary pages, 8 KB (user 12-20)
+    readme = os.path.basename(p).lower() == 'readme.md' and not (p.startswith('thinking/') or '/thinking/' in p)
     caps, who = (PEOPLE, 'read by people') if people else (AGENTS, 'English, for agents')
     return caps[0 if readme else 1], who
 

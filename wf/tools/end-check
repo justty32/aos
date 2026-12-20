@@ -6,7 +6,7 @@ Files checked: --files F... (repo-relative) | else --since C (git diff --name-st
 --all-ws only runs the workstation check (wf/ws/<name>/ holds exactly README.md, now.md, map.md). --repo DIR: repo root
 (default: git toplevel of this script). Read-only. Output: lines `path[:line]: reason`, then
 `end-check: N problems in M files` or `end-check: ok (M files)`. Exit 0 ok, 1 problems, 2 bad usage.
-Checks: code size (900 lines / 24 KB) and line width, markdown size by who reads it (people: README 4 KB, other 8 KB;
+Checks: code size (900 lines / 24 KB) and line width, markdown size by who reads it (people: README 4 KB, other 8 KB, thinking/ READMEs 8 KB;
 English for agents: 3x), empty first line of added files, spec checker, spec/spec-zh pairs,
 README file tables, workstations."""
 import argparse

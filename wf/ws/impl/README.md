@@ -11,7 +11,7 @@ Workstation of impl, the program side of proto9: what it owns, which rules hold,
 
 ## Rules
 
-- [proto9/spec/impl/main.md](../../../proto9/spec/impl/main.md) and `impl/py/`: a code file ≤900 lines and ≤24 KB, lines ≤200 chars, first line one sentence; split an oversized file you touch. Docs people read (Chinese, specs, `thinking/`): `README.md` ≤4 KB, others ≤8 KB, firm; English docs for agents three times that.
+- [proto9/spec/impl/main.md](../../../proto9/spec/impl/main.md) and `impl/py/`: a code file ≤900 lines and ≤24 KB, lines ≤200 chars, first line one sentence; split an oversized file you touch. Docs people read (Chinese, specs, `thinking/`): `README.md` ≤4 KB (8 KB under `thinking/`), others ≤8 KB, firm; English docs for agents three times that.
 - The spec wins: read `proto9/spec/<same path>` before changing `proto9/lib/<path>`.
 - [user.md](../../workflows/common/user.md) 「被派出去的 agent」「交件」: live tree untouched, aos runs only in scratch, hand in via commit-request.
 - Program output (messages, logs) in English; new interfaces designed for AI callers.
