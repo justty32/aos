@@ -9,6 +9,7 @@
 # active"); $HOME is written out before the command is read, $PWD is the folder of its command, `env -C DIR` moves its
 # program, git's --work-tree / --git-dir are targets, and a bare ls in a ( ) / { } group piped or in a $(...) is seen
 # (ecaguardscan.py).
+import os
 import re
 
 import ecaguardscan as X
@@ -47,7 +48,7 @@ R.folder_at = _recording_folder_at
 
 class Places:
     """Where a path is: under a scratch folder, in a repo, elsewhere, or not known (as an earlier prototype's lib/view.lua
-    place and under_any). home: for ~ (None: ~ stays as it is); tmpdir: $TMPDIR (None: a path saying $TMPDIR counts as scratch)."""
+    place and under_any). home: for ~ (None: ~ stays as it is); tmpdir: $TMPDIR (None: unset, so $TMPDIR is '' as in bash and the rest is a plain path)."""
 
     def __init__(self, home=None, tmpdir=None, scratch=None, repos=None):
         self.home, self.tmpdir = home, tmpdir
@@ -61,15 +62,13 @@ class Places:
         return p
 
     def place(self, p, here=None):
-        """-> ('path', folded path, inner) | ('tmpdir', p, False) | ('unknown', why, False). inner: the path had a glob
+        """-> ('path', folded path, inner) | ('unknown', why, False). inner: the path had a glob
         or $X after this folder (what goes is inside it). $HOME / $PWD at the start: the home / here."""
         p = p.replace('"', '').replace("'", '')
         p = X.var_path(p, self.home_var, here) or p
         m = TMPRE.match(p)
         if m:
-            if not self.tmpdir:
-                return 'tmpdir', p, False
-            p = self.tmpdir + m.group(1)
+            p = (self.tmpdir or '') + m.group(1)
         inner = False
         w = WILD.search(p)
         if w:
@@ -88,9 +87,7 @@ class Places:
         for r in roots:
             root, m = r, TMPRE.match(r)
             if m:
-                if kind == 'tmpdir':
-                    return r
-                root = self.tmpdir + m.group(1) if self.tmpdir else None
+                root = self.tmpdir + m.group(1) if self.tmpdir and self.tmpdir != '/' else None
             if root and kind == 'path':
                 root = B.norm(self.tilde(root))
                 root = '/' if root == '/' else root + '/'
@@ -99,14 +96,33 @@ class Places:
                     return r
         return None
 
-    def where(self, p, here=None):
-        """-> ('scratch' | 'repo' | 'else' | 'unknown', text)."""
+    def real_roots(self, roots):
+        """The folders of roots as they really are (links resolved), next to the written ones: /tmp may itself be a link."""
+        out = []
+        for r in roots:
+            m = TMPRE.match(r)
+            if m:
+                r = self.tmpdir + m.group(1) if self.tmpdir and self.tmpdir != '/' else None
+            if r:
+                r = B.norm(self.tilde(r))
+                out += [r, os.path.realpath(r)]
+        return out
+
+    def where(self, p, here=None, leaf=False):
+        """-> ('scratch' | 'repo' | 'else' | 'unknown', text). A path that is scratch by its text is judged by where it
+        really leads when a link on the way points out of the scratch folders (leaf: the last name itself is what goes,
+        as for rm of a link, so a link there is not followed unless the path ends in /)."""
         kind, q, inner = self.place(p, here)
         if kind == 'unknown':
             return 'unknown', '%s (%s)' % (p, q)
         txt = q + ('/...' if inner else '')
         if self.under(kind, q, inner, self.scratch):
-            return 'scratch', txt
+            d, b = os.path.split(q)
+            rq = os.path.join(os.path.realpath(d), b) if leaf and not inner and not p.rstrip('"\'').endswith('/') and b else os.path.realpath(q)
+            if rq == q or self.under(kind, rq, inner, self.real_roots(self.scratch)):
+                return 'scratch', txt
+            txt = '%s (really %s)' % (txt, rq + ('/...' if inner else ''))
+            return ('repo' if self.under(kind, rq, inner, self.real_roots(self.repos)) else 'else'), txt
         if self.under(kind, q, inner, self.repos):
             return 'repo', txt
         return 'else', txt
@@ -155,9 +171,10 @@ def destroy(c, here, p, pl, out, pwd):
         return
     if not targets:
         out.append(('unsure', what + ': no path can be told for it'))
+    slashed = {os.path.basename(a['text'].replace('"', '').replace("'", '').rstrip('/')) for a in p['args'] if a['text'].rstrip('"\'').endswith('/')}
     outs = []
     for t in targets:
-        w, txt = pl.where(t, pwd)
+        w, txt = pl.where(t, pwd, n in ('rm', 'find') and os.path.basename(t) not in slashed)
         if w == 'unknown':
             out.append(('unsure', '%s: %s' % (what, txt)))
         elif w != 'scratch' and txt not in outs:
