@@ -23,6 +23,12 @@ aos-shutdown ~/aos/run/root      # 停；agent 記成 sleeping
   0. 窗口先另開一個**不在 aos 體系內**的 Claude Code session 在旁邊當保險（他 12-20 晚「以後換版，就是你另外開一個不在aos體系內的claude session」「讓他在旁邊作爲保險」）：tmux 起在 `~/aos` 外、`env -i` 只留 HOME、PATH、TERM（不帶任何 `AOS_*`，它起的 wl-copy 也就擋不住停樹），cwd `~/repo/aos`。它照下面 1～3 做驗、看換版、換完驗；樹或窗口起不來時由它救（照 next-reinstall 與本節），救不了就停下告訴他。**一次性**：換版前才開，換完驗好就收（tmux kill-session 它自己那個），不長期掛（他 12-20 晚「只在換版的時候臨時開。不要長期掛，他就是一次性的東西」）。他要從畫面複製那一行，就從它的畫面複製。
   1. 給他那一行之前，在 scratch 用要裝的 commit 起一棵樹，`aos-mount <根> <自己的掛載點>` 掛起來，**照他平常的用法從掛載裡實走**：`aos call eca peek status`（代替 `open -a`）、寄信、`agent ask`、`kernel ls`。改到路徑、連結、`.exec`、安裝佈局的，再跑 [testing/03 整套驗法](../testing/03-整套驗法.md) 與它「走一遍看不到的」那張表。全過才給。
   2. 想清楚那一行每段跑的是哪一版：`aos-shutdown` 是**舊版**，新版的修正幫不到它。舊版已知的洞先講怎麼避（例：舊版會被從畫面複製留下的 wl-copy 擋住 → 叫他用殼歷史或手打）。
+  - 12-20 晚第一次照這樣換（保險 session 做，紀錄在 `~/aos/scratch/reinstall-guard-1220/`）學到的：
+    - `env -i` 只用來驗（scratch）。**起活樹**（換版那行、救樹的 `aos-boot`）**用他平常的殼環境**，只拿掉 `AOS_*`（`AOS_HOME` 留）與 `CLAUDE*` 這類：每支 proc 都繼承 `aos-boot` 那刻的環境。那次用 `env -i` 起，PATH 沒有 `~/.local/bin`，`eca open` 報 claude is not on PATH，重起一次才好。
+    - 不在他殼裡跑時，`aos-shutdown`、`aos-boot` 要寫明 `~/aos/run`：不帶根是 `~/aos/run/root`（家機沒有），他殼裡的 alias 才補上 `~/aos/run`。
+    - 刪 `$AOS_HOME` 是刪檔：轉述的「叫保險換」不算授權，要他本人在保險的畫面上說。
+    - 驗 `open` 不能只看 `peek status`：還要 agent 行程找得到 claude 與 tmux（看那支 agent-src 行程 `/proc/<pid>/environ` 的 PATH）。
+    - 掛載裡 `ls` 用 `/bin/ls`：他殼的 `ls` 是 `eza --git`，讀到 `.sock` 會卡住。
   3. 換完當下就做 `progress-view next-reinstall` 的「換完看」，再告訴他換好了：驗換版是換版的一部分，不算正事，不留到明天。
 - 跑起來的東西（kernel 的根、對話、信、log）就是活樹，在 `~/aos/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，原本寫在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`（12-16 隨 persist 不在了）。
 - 家機：12-15 晚換成新佈局，在 `~/aos`（home、run、mnt、mnt.ctl，12-17 起多 peer；活樹是 `run`：root kernel 底下 repo-aos、它底下 main；沒有 persist、user 信箱；各是什麼見 [aos-teams/06「現況」](../dispatch/aos-teams/06-公司WSL活樹與任務書硬規則/01-現況.md#現況)）。殼設定（`~/.zshrc`）設 `AOS_HOME`，`aos`、`aos-boot`、`aos-shutdown`、`aos-mount` 是 alias（後三個帶好 `~/aos/run`），沒把 `$AOS_HOME/bin` 放進 PATH。

@@ -24,9 +24,10 @@
       "第 2 題（tg serve 是樹外常駐還是樹裡的節點）他 12-19 傍晚答：「我希望他是掛載mnt/user底下的aos proc」。線 tg-proc-1219 在 repo 做好：proc tg 在 <使用者>/kernel/procs/tg，原始碼夾 src/tg，tg-up serve 起；state 搬到 <使用者>/kernel/procs/tg/tg（第一次起抄舊夾一次）；proto9/tool/tg 全夾照新大小規矩拆檔。暫存樹驗過，活樹沒動。",
       "12-19 晚他選「整套 tg 程式搬過去」：線 tg-private-1219 把橋、tg-up、butler-src、line_connect、測試、說明搬到 ~/repo/aos-private/tg（aos-private bf62120），aos 刪掉 proto9/tool/tg、src/tg、tool/base/line_connect，安裝不再帶 tg。proc 的原始碼夾 ~/repo/aos-private/tg/src/tg 直接從那裡跑，換過去不用等重裝。",
       "12-19 晚窗口換活樹：停樹外 serve（318121）、kernel exec proc tg（aos-private/tg/src/tg，舊 state 抄過來一次）、管家 line_connect 改連 aos-private（aos-private 59d811b，管家沒重起）；他手機試過說「試過了，OK」；交 aos 刪除包、刪舊夾 user/tg。",
-      "12-20 換版後已換：管家 shell 連安裝（aos-private c307764），mail_copy 指 ~/aos/home/lib/agent/butler/mail_copy。"
+      "12-20 換版後已換：管家 shell 連安裝（aos-private c307764），mail_copy 指 ~/aos/home/lib/agent/butler/mail_copy。",
+      "12-20 晚發現：user/tg 從 19:48 換版起就起不來（stopped）——aos-private/tg/tgproc.py:98 還叫 self.declare，decl-v2 拿掉了。手機那條線現在不通，明天第一件修（aos-private，改完重起 tg）。"
     ],
-    "next": "tg-line 其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
+    "next": "明天第一件：修 aos-private/tg/tgproc.py:98 的 self.declare（decl-v2 已拿掉），重起 user/tg、手機試一次。其餘題（〔待看〕或不出聲、舊按鈕、attention 與翻譯員、提示兩格）他回來再問。",
     "see": [
       "[tg-line-1219](../thinking/2026-12/19/tg-line-1219.md)",
       "~/repo/aos-private/tg/setup.md"
@@ -82,7 +83,8 @@
       "12-20 19:48 他換版（裝 592939edb，dirty no），全部 proc 起來；當晚窗口只做了 chores timer_failed hook 重掛（拿掉 --status，標題改 FAILED: 開頭，試寄過 rc 0）。其餘各項明天做。",
       "12-20 晚發現（portable 改壞的）：在掛載的 ~/aos/mnt/repo-aos/main 打 aos call eca open -a 會錯成「/home/lorkhan/aos/home/lib/agent takes no requests」。原因：掛載裡的 eca 夾只有 .exec（連到活樹的 stub），沒有 meta.json；stub 設了 AOS_OBJ，但 lib/base/aosmt.py obj_of_self 要求 find_mt(obj) 的 realpath 等於 argv0（eca-attach），碰到 stub 就不認，退回用 argv0 推出 lib/agent。在活樹本身的夾裡打是好的。明天修：obj_of_self 也要認「stub 指向 argv0」，並看掛載要不要帶 meta.json；修完補測試（從掛載與從連結呼叫 eca）。暫時的路：cd ~/aos/run/kernel/procs/repo-aos/kernel/procs/main 再打。",
       "他 12-20 晚裁（選項框）：兩台信等公司換版——公司還是舊版，收信要 status，家機新版寄過去的會被拒；下次到公司先換版，同時 maigpt-page 分頁腳本要先改成帶 W/webchat/token（X-Aos-Bridge），不然分頁全 403。以後換版窗口另開不在 aos 體系內的 Claude session 當保險（dev-env/04 第 0 步）。",
-      "mnt-eca-1220 已修（上一條「從掛載的夾打 aos call eca open -a 找錯 agent」）：lib/base/aosmt.py obj_of_self 也認「這夾的 .exec 是為這支程式寫的 stub」，不必有 meta.json；aos-mount 不改。換完在 ~/aos/mnt/repo-aos/main 打 aos call eca peek status 看是 main 的，再試 open -a。mail-exec 等經 stub 跑的一併好。"
+      "mnt-eca-1220 已修（上一條「從掛載的夾打 aos call eca open -a 找錯 agent」）：lib/base/aosmt.py obj_of_self 也認「這夾的 .exec 是為這支程式寫的 stub」，不必有 meta.json；aos-mount 不改。換完在 ~/aos/mnt/repo-aos/main 打 aos call eca peek status 看是 main 的，再試 open -a。mail-exec 等經 stub 跑的一併好。",
+      "12-20 20:07 保險 session（樹外）照新關卡換版：關卡全過（掛載實走、整套驗法 65 呼叫舊新一行不差、test 2278 過），裝 b29c41496；20:16 因 env -i 起樹 PATH 沒 claude，改用他平常環境重起，27 支都回來，從 ~/aos/mnt/repo-aos/main 打 aos call eca peek status 對（mnt-eca-1220 修好）。其餘「換完看」（eca-kernel 上限、--eca-kernel、拿掉 --from、aos-private .exec 改 mapping、刪舊 .decl）明天做。"
     ],
     "see": [
       "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
