@@ -23,20 +23,5 @@
       "[user-butler-1217](../thinking/2026-12/17/user-butler-1217/README.md)"
     ],
     "since": "2026-12-18"
-  },
-  "limits-live": {
-    "title": "活樹 llm kernel 的 limits.json（點子 7）：要先問他上限多少、誰寫",
-    "status": "等使用者",
-    "what": [
-      "已裝的 llm kernel 已會讀 limits.json（~/aos/home/lib/llm/kernel/llmklimit.py），不用等換版；活樹 llm-proxy/llm/ 底下沒有這個檔。",
-      "他 12-20「剩下都按推薦」：推薦是先問他要什麼上限。",
-      "沒做：訂閱額度的探測；確定性他說先放著（old-ideas-1217，不催）。"
-    ],
-    "next": "問他：上限要多少（哪些模型、多少）；誰寫，窗口還是 llm-proxy 那隻 agent。他答了由窗口放上活樹。",
-    "see": [
-      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
-      "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
-    ],
-    "since": "2026-12-20"
   }
 }
