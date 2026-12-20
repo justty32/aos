@@ -11,7 +11,7 @@ import time
 from aostime import utc_iso
 from aosfile import read_json, write_json  # other modules call S.read_json / S.write_json
 
-OPEN = ('queued', 'shown')      # an item still waiting for the user
+OPEN = ('queued', 'shown', 'proxied')      # an item still open: waiting for the user (a proxied ask: the user may still answer)
 TOTALS = ('asks', 'notes', 'high', 'do', 'chars', 'chars_used', 'lines', 'terms', 'figures', 'options', 'answer_sec',
           'bad', 'tr_chars')
 

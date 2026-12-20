@@ -187,7 +187,7 @@ def later(A, argv, stdin, out):
     if a.until is not None and parse_ts(a.until) is None:
         raise L.UsageError('attention later: --until takes a UTC time like 2026-12-17T04:10:00Z')
     it = A.store.get(a.id)
-    if it is None or it['state'] not in OPEN:
+    if it is None or it['state'] not in ('queued', 'shown'):
         out.write(L.err_text(f'attention later: {a.id} is not waiting; nothing done'))
         return 1
     it.update(state='queued', shown=None, later=a.until)
@@ -207,9 +207,10 @@ def expire(A):
         by = parse_ts(it.get('by') or '')
         if by is None or by > t or (it['type'] == 'notify' and it['state'] != 'queued'):
             continue
+        was = it['state']
         A.end(it, 'expired')
         n += 1
-        if it['type'] == 'ask':
+        if it['type'] == 'ask' and was != 'proxied':      # the asker was told 'proxied' already: no FAILED letter on top
             if (it.get('src') or {}).get('kind') is None:
                 send(A, it, f'{it["id"]}: expired', f'Your ask {it["id"]} passed its --by ({it["by"]}) with no answer. '
                      + NOT_AUTH, 'expired', False, to=it['from'])

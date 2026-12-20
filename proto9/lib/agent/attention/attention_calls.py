@@ -101,7 +101,7 @@ def take(A, typ, argv, stdin, out, mode='real'):
         A.count_in(it)
         out.write(head + '(recorded: counted, not queued)\n')
         return 0
-    same = next((x for x in A.store.open_items() if x['from'] == frm and x['type'] == typ and x['doc'].get('title') ==
+    same = next((x for x in A.store.open_items() if x['state'] != 'proxied' and x['from'] == frm and x['type'] == typ and x['doc'].get('title') ==
                  doc.get('title') and x['doc'].get('text') == doc.get('text')), None)
     if same:        # sent twice: the one queued answers for both
         out.write(head + same['id'] + '\n')

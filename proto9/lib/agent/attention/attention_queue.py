@@ -66,7 +66,7 @@ def batch(store, std, more=False):
     b = std['batch']
     k = b.get('more', 3) if more else 1
     todo = order(pending(store))
-    low = [it for it in todo if not is_ask(it) and it.get('level') == 'low']
+    low = [it for it in todo if not is_ask(it) and it.get('level') == 'low' and it['state'] != 'proxied']
     got, asks, notes, chars = [], 0, 0, 0
     for it in todo:
         if it in low:
@@ -91,7 +91,7 @@ def counts(store):
     """What waits for the user now: asks not answered (queued or shown), notes not seen, urgent ones among them."""
     op = store.open_items()
     asks = [it for it in op if it['type'] == 'ask']
-    notes = [it for it in pending(store) if not is_ask(it)]
+    notes = [it for it in pending(store) if it['type'] != 'ask']      # a proxied ask is counted once, with the asks
     high = [it for it in op if it.get('level') == 'high' and (it['type'] == 'ask' or it['state'] == 'queued')]
     oldest = min((parse_ts(it['at']) or now() for it in asks), default=None)
     return {'asks': len(asks), 'notes': len(notes), 'high': len(high),

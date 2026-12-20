@@ -10,6 +10,7 @@ import os
 import aoslib as L
 import attention_item as item
 import attention_queue as queue
+import attention_std as stdlib
 from attention_store import now, parse_ts, read_json, ts
 
 BY_HABIT = {'NEEDS-USER': ('ask', 'open'), 'BLOCKED': ('ask', 'open'), 'REQUEST': ('ask', 'do')}      # the rest: a note
@@ -76,7 +77,7 @@ def tr_used(A, w, per):
 def make(A, typ, kind, frm, doc, src, level='normal', **more):
     """Queue an item that came by an old way: never refused; what breaks the standard is marked (fit false, untranslated
     when it is the language), and it counts on its sender's account."""
-    std = A.std()
+    std = A.std_or(None) or stdlib.shipped()      # a broken own standard.json must not lose an arrival: queue it by the shipped one
     bad = sorted({r for r, _ in item.check(doc, typ, 'open' if typ == 'ask' else None, std)})
     cost = item.cost(doc)
     it = {'id': A.store.new_id(), 'type': typ, 'kind': kind, 'level': level, 'from': frm, 'origin': None, 'topic': None,
@@ -111,7 +112,7 @@ def mark_of(title, std):
 def note(A, n, l, c):
     """A note of the butler's (a letter from it, topic butler). Its "re" is the number of the copy it answers: a copy of
     an ask (the verdict on that ask) or a copy of a letter (the note stands for that letter); neither: a plain note."""
-    std = A.std()
+    std = A.std_or(None) or stdlib.shipped()      # a broken own standard.json must not lose the butler's note
     what, title = mark_of(str(l.get('title') or ''), std)
     doc = {'title': title or '-', **({'text': l['text'].strip()} if isinstance(l.get('text'), str) and l['text'].strip() else {})}
     re_ = l.get('re')
