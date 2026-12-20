@@ -27,7 +27,8 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 | `<name>-<word>.md` | Split off from `<name>.md` by concept, e.g. `main-metatable.md` |
 | `<name>-detail.md` | Details of `<name>.md`, e.g. `main-detail.md`, `hook-detail.md` |
 | `impl.md` | Implementation file: what another implementation may do differently; outside the four blocks (see [structure-impl.md](structure-impl.md)) |
-| `decl.json` | The declaration of the folder's interface (see the branch decl in aos-spec/base), written by hand; in the master tree only (see [structure-run.md](structure-run.md)) |
+| `decl.json` | A decl file of the folder's interface: the requires that tell whether an object fits it (see the branch decl in aos-spec/base), written by hand; in the master tree only (see [structure-run.md](structure-run.md)) |
+| `test/` | Decl files that change things or wait (`test/*.json`), with the scripts they run; read only by `aos decl --check --test`; in the master tree only |
 
 - File names are lowercase English words, as short as possible. No Chinese, no numbering (no `NN-`).
 - `readme`, `index`, `usage`, `main` are not used as names of branches or subdomains; `detail` is only for details; `impl` is only for the implementation file.
@@ -77,7 +78,8 @@ The largest form:
 ├── <word>.md, <word>-<word>.md, <word>-detail.md   one branch
 ├── <word>/              a branch with many splits
 ├── impl.md              implementation file; impl/ when large
-├── decl.json            the declaration, master tree only
+├── decl.json            the decl file, master tree only
+├── test/                decl files that change things or wait, and their scripts, master tree only
 ├── .exec .aosm          runnable files and pointers
 └── <subdomain>/         another spec, not a branch
 ```
@@ -86,7 +88,7 @@ The largest form:
 
 readme.md is the entry you read first: one sentence, the intro, `## Why` (optional), and finally `## Contents`. While the whole spec is small, the four blocks are here too.
 
-`## Contents` has one row for each item at the top of the folder except readme.md, saying what it is. List in groups: main, branches, subdomains; details follow the item they belong to. List runnable files and `decl.json` separately. `.exec` does not show in `ls`, so it must be listed.
+`## Contents` has one row for each item at the top of the folder except readme.md, saying what it is. List in groups: main, branches, subdomains; details follow the item they belong to. List runnable files, `decl.json` and `test/` separately. `.exec` does not show in `ls`, so it must be listed.
 
 After it moves to index.md, readme.md ends with one line, "For contents see index.md", with a link.
 

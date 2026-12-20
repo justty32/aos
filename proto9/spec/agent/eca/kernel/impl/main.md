@@ -12,8 +12,6 @@ Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit
 
 K is started once with `kernel exec --name eca-kernel $AOS_HOME/src/eca-kernel`, normally under the root kernel. `src/eca-kernel/.exec` is the program `eca-kernel`, also installed as `bin/aos-eca-kernel`; it is a proc in the way the llm kernel is.
 
-When it starts, it writes `K/.decl/x.json` and `K/.decl/eca-kernel.json` (see aos-spec/base/decl) from the rows its help prints. `take` declares `"cost": {"sec": null}`.
-
 ## Files under K
 
 | File | What it is |
@@ -22,7 +20,6 @@ When it starts, it writes `K/.decl/x.json` and `K/.decl/eca-kernel.json` (see ao
 | `K/eca-kernel/status` | `idle`, `busy`, or `stopping` (see "eca-kernel status" in main) |
 | `K/eca-kernel/ledger/<UTC date>` | The ledger (see "The ledger") |
 | `K/meta.json` | K's own list, as the llm kernel's |
-| `K/.decl/x.json`, `K/.decl/eca-kernel.json` | The declaration |
 
 ## take
 

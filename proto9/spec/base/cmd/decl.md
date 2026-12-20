@@ -1,92 +1,63 @@
-This file covers "say what is declared", split from the branch "the aos command" of the base spec: `aos decl X [words…]` reads what X declares in its `.decl` and prints it one entry a line, without calling X; `--claims` prints what X includes; `--check` is in decl-check.md. Details are at the end of the file.
+This file covers "check an object against a spec folder", split from the branch "the aos command" of the base spec: `aos decl --check X --spec Y [--test] [-v]` runs the requires of Y's decl files on X and reports each; details are at the end.
 
-# base: the aos command saying what is declared
+# base: the aos command checking an object
 
 ← [cmd](readme.md)
 
-`.decl`, "One declaration", "Declaration keys", "Which declaration entry answers", "Asking without a side", "A declaration is only a statement", "Who writes declarations": see [decl.md](../decl.md). "Include", "Address": see [decl-include.md](../decl-include.md). What happens when it is written wrong: see [decl-detail.md](../decl-detail.md). "help", "help followed by words": see [call-help.md](../call-help.md). "What aos help asks": see [help.md](help.md). "Its own output and exit code": see [main.md](main.md). How `aos call` uses a declaration: see "aos call looks at the declaration first" in [req.md](req.md). Below, X is the object asked about.
+Decl files, the four places, `test/`, "Result of a require", "Cycles", "When a check runs": see [decl.md](../decl.md). What happens when a file is written wrong: see [decl-detail.md](../decl-detail.md). "Its own output and exit code": see [main.md](main.md). Below, X is the object checked and Y the spec folder.
 
 ## aos decl
 
-`aos decl X [words…]` prints how X declares it can be called.
+`aos decl --check X --spec Y [--test] [-v]` checks whether X fits Y. It is the one use of `aos decl`; any other word after `aos decl` is a usage error.
 
 ```
-$ aos decl X
-.	{"help": "a mail box"}
-req a ls	{"help": "list the letters", "changes": false}
-req a send	{"help": "send a letter, the text on stdin"}
-
-$ aos decl X a
-req a ls	{"help": "list the letters", "changes": false}
-req a send	{"help": "send a letter, the text on stdin"}
-
-$ aos decl X req a send --to /abs/root hello
-req a send	{"help": "send a letter, the text on stdin"}
+$ aos decl --check /r/agents/a --spec /r/spec/agent/timer
+ok	decl.json#/requires/0	exit 0	52ms
+ok	decl.json#/requires/1	exit 0	31ms
+fail	decl.json#/requires/2	exit 1	29ms	(the last line of its stderr)
+summary	does not fit	/r/agents/a	/r/spec/agent/timer	2 passed, 1 failed, 1 files, 0 bad	118ms
 ```
 
-- It finds X's declaration per ".decl" and answers from it, includes expanded. A tool folder counts as one `exec` entry per "Who writes declarations". The answer is what X says, not what `aos` knows.
-- X a regular file whose name ends in `.json` (an interface file) is read as one declaration.
-- One entry a line: the key, a TAB, the entry's value as one line of JSON.
-- No words: print all of them, `.` first, the rest sorted by key.
-- Words: print every entry whose key starts with these words. If the first word is `exec` or `req`, only that side is looked at; otherwise both sides are, comparing the words after `exec` or `req` in the key; and when the first word is one of the six other base operations, that operation's keys too, compared from their first word. A `<name>` in a key fits any one word. Only `.`: print the `.` entry alone.
-- No key starts with these words: print the entry found per "Which declaration entry answers". When the first word is not `exec` or `req`, look on each side per "Asking without a side" and print what is found.
-- What is written wrong (a file that cannot be read, a key two declarations clash on, an entry that does not fit, an include written wrong or not found): one warning line each, on stderr. The exit code does not change because of them.
-- X is required. Omission is a usage error.
+- It reads the decl files of Y per "Places of decl files" and runs every require of every file. X is not asked anything else: what X is asked is in the requires.
+- `--test` reads `Y/test/*.json` instead of the four places.
+- `-v` adds a line for each require before its result: the line it sends to `use`.
+- Options may stand in any place; `--spec` takes the next word. X is the one word that is not an option.
+- `bin/aos-decl-check` is the same program: `aos-decl-check X --spec Y [--test] [-v]` run directly gives the same lines and exit codes. Requires call it for sub-checks through `AOS_DECL_CHECKER`.
 
-### aos decl calls nothing
+## The report
 
-Except with `--check` on an object, which asks its `help`; see "aos decl --check" in [decl-check.md](decl-check.md).
+One line a require, fields separated by TAB, in the order the requires run.
 
-- It sends no request, does not run X, and runs no other program. It only reads files.
-- An X that is not running is asked the same way.
-- It does not check whether X accepts requests or can run, and does not judge whether the words are right.
-- While the declaration does not change, asking again prints the same.
+| Line | Fields |
+|---|---|
+| A require that ran | `ok` or `fail`; `<file>#/requires/<i>`; `exit N`, `timeout Nms`, `not run` or `no use: <use>`; the time, `Nms`; the reason (only on `fail`, when there is one) |
+| A pair already being checked | `pass`, `-`, `cycle: already being checked` |
+| A bad file | `fail`, `<file>`, `bad file: <reason>` |
+| Y with no decl file | `fail`, `-`, `bad file: no decl in <Y>` |
+| `-v` before a require | `sent`, `<file>#/requires/<i>`, the line sent |
+| The last line | `summary`, `fits` or `does not fit`, X, Y, `P passed, F failed, N files, B bad`, the total time |
 
-### Exit codes of aos decl
+- `<file>` is the path of the decl file from Y.
+- The reason is for people: the last line of stderr of the require, else the last line of its stdout. It never decides.
+- X and Y in the summary are absolute paths.
+
+## Exit codes of aos decl
 
 | Exit code | When |
 |---|---|
-| 0 | At least one entry was printed |
-| 1 | X exists and declares nothing for these words. Stdout is empty; stderr says one sentence |
-| 2 | Wrong use: no X, X does not exist, a flag before X other than `--check` or `--claims`, or both |
-
-X declares nothing when: there is no `.decl` and it is not a tool folder, X is a file not named `*.json`, or no entry answers (an empty `.decl` folder too).
-
-## aos decl --claims
-
-`aos decl --claims X` prints what X claims: every include X's declaration makes, and the includes of those.
-
-```
-$ aos decl --claims X
-aos-spec/proc
-aos-spec/agent	agent
-/abs/path/to/common.json/a
-```
-
-- One include a line, in the order met, each address with the same `at` once: the address, then a TAB and the `at` words when mounted (nested ones joined, outer first).
-- An address starting with `/`, `$AOS_HOME/` or `aos-spec/` is printed as written; a relative one as the absolute path it counts to.
-- An include not found is printed too, with its warning on stderr. An item written wrong is not.
-- A mark (an interface with no calls) adds no entry, so this is where it shows.
-
-### Exit codes of aos decl --claims
-
-| Exit code | When |
-|---|---|
-| 0 | At least one line was printed |
-| 1 | X includes nothing; stdout is empty, stderr says one sentence |
-| 2 | Wrong use, as without `--claims`; or words after X |
+| 0 | X fits Y: every require passed, no bad file, at least one file |
+| 1 | X does not fit Y: a require failed, a file is bad, or Y has no decl file |
+| 2 | Wrong use: no `--check`, no X or more than one, no `--spec`, an option not known. One line on stderr says so, then the usage |
 
 ## Details
 
 ### aos decl
 
-- `aos decl .` asks about the current folder. `aos decl X .` asks only for the `.` entry.
-- X is written as `aos exec` takes it, a path. Words after X are not joined into a path, and `X/<word>/.decl` is not looked at.
-- Words starting with `-` before X are flags; only `--check` or `--claims` is taken, any other is exit code 2. An X that starts with `-` is written after `--`.
-- Keys are sorted by character order.
-- A warning line is `aos: warning: ` and one sentence saying which file, which key, and why it does not count.
+- The usage line is `aos decl --check X --spec Y [--test] [-v]`. `--spec` without a value, an empty X or an empty Y is a usage error. A word starting with `-` that is not an option is a usage error too.
+- Y is read at the time of the call; a require may change what X does but not Y.
+- A summary line is always printed when the check ran (exit code 0 or 1); on a usage error nothing goes to stdout.
 
 ### Exit codes of aos decl
 
-- The sentence is one `aos: ` line naming X and the words and saying that nothing is declared and why, for example `aos: X a ls: nothing declared (X has no .decl)`.
-- X is an aspect folder with no `.decl`: one more line; see "Hints about aspect folders" in aos-spec/base/ext.
+- The checker's own failure to start or a signal gives that code or 128+n, as for any program.
+- `aos decl --check` run by a require is a sub-check: its exit code is that require's result like any other.

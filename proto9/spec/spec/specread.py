@@ -56,12 +56,26 @@ def join(rel, name):
     return os.path.normpath(os.path.join(rel, name))
 
 
+FILE_FOLDERS = ('decl', 'test')     # folders of decl files and the scripts they run: not specs ("Runnable files" in aos-spec/spec)
+
+
+def is_file_folder(path):
+    """-> whether path is a decl/ or test/ folder holding no .md file: such a folder is master-tree files, not a spec."""
+    if os.path.basename(path) not in FILE_FOLDERS or not os.path.isdir(path):
+        return False
+    try:
+        return not any(n.endswith('.md') for n in os.listdir(path))
+    except OSError:
+        return False
+
+
 def walk(root):
-    """-> [(folder path, path from root, sorted names)] for root and every folder under it; hidden folders are not entered."""
+    """-> [(folder path, path from root, sorted names)] for root and every folder under it; hidden folders and decl/ and test/
+    folders of files are not entered."""
     out = []
     try:
         for folder, dirs, files in os.walk(root):
-            dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+            dirs[:] = sorted(d for d in dirs if not d.startswith('.') and not is_file_folder(os.path.join(folder, d)))
             out.append((folder, os.path.relpath(folder, root), sorted(dirs + files)))
     except OSError as e:
         raise CannotTell(f'cannot list {root}: {e.strerror}') from e

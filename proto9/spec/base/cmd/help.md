@@ -61,19 +61,6 @@ Apply every matching row in order; skip the others.
 - Print this on stdout. `aos`'s own messages go to stderr per "Its own output and exit code".
 - Repeated queries to unchanged X print the same answer.
 
-### When X takes no requests, the declaration
-
-When X takes no requests now (no place accepting them, or it cannot be reached) and has a `.decl`, the request group is printed from the declaration instead. When X takes requests it is asked as before and the declaration is not read; without a declaration nothing changes either. `.decl` and "Which declaration entry answers": see [decl.md](../decl.md).
-
-- The header is `# aos req X [words…] (from the declaration <path of .decl>, not from X: it takes no requests now)`. To call, drop the part in parentheses as well.
-- Words reaching a level: one line for each word right after `req` and these words, by key. A word with its own entry prints that entry's `"usage"` (the word when there is none) and `"help"`; a word only deeper entries pass through gets the sentence `(a level; what is under it is declared)`.
-- Words reaching an action (an entry with exactly these words and none deeper): print as in "help followed by words": that entry's line, then one line for each `"args"` item with a `"usage"`; one more line `stdin` when `"stdin"` is an object, and `example` when there is an `"example"`.
-- An entry without `"help"` gets the sentence `(declared without a sentence)`.
-- No `req` entry for these words: no request group; the rest as before.
-- When X cannot be reached, stderr says so as before. What the declaration has written wrong: one warning line each on stderr, as for `aos decl`.
-- A tool folder with only `tooldef.json` does not count as having a declaration.
-- A group printed from the declaration means this is not "aos help of what cannot be called": exit code 0.
-
 ### aos help starts nothing
 
 - Send at most one request and run at most one program. For `X/<word>` listings, only inspect entries and read `tooldef.json`.

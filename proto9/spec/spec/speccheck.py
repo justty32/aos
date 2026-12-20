@@ -3,7 +3,7 @@
 import os
 import re
 
-from specread import CODE_RE, LINK_RE, headings, join, links, prose, read_lines, walk
+from specread import CODE_RE, LINK_RE, headings, is_file_folder, join, links, prose, read_lines, walk
 
 README_MAX = 4 * 1024          # bytes, "Sizes" in aos-spec/spec
 OTHER_MAX = 8 * 1024           # bytes, same rule
@@ -31,6 +31,8 @@ def check_names(folder, rel, names, rep):
         if name.startswith('.'):
             continue
         is_dir = os.path.isdir(path)
+        if is_dir and is_file_folder(path):
+            continue                                     # a decl/ or test/ folder of files: only has to be listed
         stem = name if is_dir else name[:-3] if name.endswith('.md') else None
         if stem is None:
             continue                                     # a program or decl.json in the folder: only has to be listed

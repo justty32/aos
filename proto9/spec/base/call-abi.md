@@ -6,7 +6,7 @@ This file is split off from call.md, the calling convention: what one call passe
 
 "One way to call", "Order of words", "Shared action words", "Common exit codes", "Words that need the caller's side", "What is not called with words": see [call.md](call.md). "Default behavior", "File names and lookup", "Who runs the metatable program", "exec": see main [main-metatable.md](main-metatable.md). Request, endpoint, frame: see aos-spec/base/req. `aos exec`, `aos req`, `aos call`: see the branch [cmd/](cmd/readme.md). Below, X is the object being called.
 
-This file collects what several rules say in one place. The rule in parentheses is the one that defines it; where the two disagree, that rule wins. The fields of a declaration ([decl.md](decl.md)) describe the cells here.
+This file collects what several rules say in one place. The rule in parentheses is the one that defines it; where the two disagree, that rule wins.
 
 ## One call
 

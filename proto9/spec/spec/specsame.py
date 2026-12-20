@@ -1,9 +1,9 @@
 # The spec checker's --same-as: two language trees hold the same folders and .md files, each .md with the same heading levels.
-"""Programs, their other files and decl.json are in the master tree only, so files that are not .md are not compared
+"""Programs, their other files, decl.json and the decl/ and test/ folders of files are in the master tree only, so files that are not .md are not compared
 ("Runnable files" in aos-spec/spec)."""
 import os
 
-from specread import headings, join, read_lines, walk
+from specread import headings, is_file_folder, join, read_lines, walk
 
 
 def shape(root):
@@ -12,7 +12,7 @@ def shape(root):
     for folder, rel, names in walk(root):
         for name in names:
             path = os.path.join(folder, name)
-            if name.startswith('.') or not (name.endswith('.md') or os.path.isdir(path)):
+            if name.startswith('.') or not (name.endswith('.md') or os.path.isdir(path)) or is_file_folder(path):
                 continue
             lines = read_lines(path) if name.endswith('.md') and os.path.isfile(path) else None
             out[join(rel, name)] = lines and [(level, n) for n, level, _ in headings(lines)]

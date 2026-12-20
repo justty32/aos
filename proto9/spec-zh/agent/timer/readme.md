@@ -1,25 +1,25 @@
-這份是 agent 的子領域 timer 的規範：時間到了，替 agent 去跑一支程式。
+這份是 agent 的子領域「timer」的規範：agent 排定的時間一到，就替它跑一支程式。
 
 # timer：timer 規範
 
 ← [agent](../readme.md)
 
-hook 是事件到了，timer 是時間到了。`X agent timer add` 排一個（每隔多久、多久之後、某個時刻），到點就跑一次目標；`rm`、`ls` 拿掉與列出。timer 是 agent 的一部分，到點替它跑目標；agent 停著、睡著時它也停著，錯過的照排法補或不補。
+hook 在事件發生時觸發；timer 在排定的時間觸發。`X agent timer add` 排定一個目標，可以每隔一段時間跑、延遲後跑，或在指定的時間跑；`rm` 和 `ls` 是刪除和列出排程。timer 是 agent 的一部分，時間到了就跑每個目標。agent 停了或睡著時，timer 也停；錯過的那幾次，照排程補跑或略過。
 
-要讓 agent 定時做事的人，與做 agent 的人要讀。
+要替 agent 排工作，或要做一個 agent，就讀這份。
 
 ## 由來
 
-agent 只在有人說話、有事件時才動。要它每天、每隔一陣子做一件事，就要有個東西照時鐘去叫它；timer 是 agent 自己帶的那一個。
+agent 只有在有人跟它說話或有事件發生時才會動。要它每天做事或隔一段時間做事，就得有東西照時鐘去叫它。timer 在 agent 裡做這件事。
 
 ## 夾裡有什麼
 
-| 組 | 名字 | 是什麼 |
+| Group | Name | What it is |
 |---|---|---|
-| 主線 | [main.md](main.md) | 跑在哪、接上 agent（設定、起停、timer 跑不了、agent 沒了）、`add`、`rm`、`ls` 的意思、到點、錯過、失敗、log、agent 忙時、叫醒、誰能用 |
-| 細項 | [main-detail.md](main-detail.md) | 主線幾條的邊角：`add` 的時間寫法與目標、`ls` 各欄裝什麼 |
-| 實作 | [impl.md](impl.md) | 規範不要求的：timer proc、它的起停與再起、它的數字、log 的行、名單放哪 |
+| 主線 | [main.md](main.md) | 在哪裡跑、怎麼接上 agent（設定、停和起、timer 不能跑的時候、agent 不見了）、`add`、`rm`、`ls` 的意思、到期、錯過、失敗、log、agent 忙著、叫醒、誰能用 |
+| 細項 | [main-detail.md](main-detail.md) | 主線某些條的邊角情形：時間格式和 `add` 的目標、`ls` 各欄放什麼 |
+| 實作 | [impl.md](impl.md) | 規範不要求的部分：timer proc、它的起、停和再起、它的數字、它的 log 行、清單放在哪 |
 
-宣告：`decl.json`（只在英文那棵樹），`add`、`rm`、`ls` 的形狀（用法、旗標、預設、stdin、stdout）；agent 把它掛在 `agent timer` 底下。
+宣告：`decl.json`，唯讀的檢查，看 agent 合不合這份規範（`add` 的 `help`、沒有 `--` 的 `add` 返回碼 2、`ls` 的各行）；`test/`，加一個 timer 再等它的檢查（`late.json`、`late.sh`），只在 `--test` 時跑。
 
-會跑的：沒有。
+可跑的檔：無。

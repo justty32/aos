@@ -4,7 +4,7 @@ This file covers the branch "aspect" of the extension spec: which subfolders of 
 
 ← [ext](readme.md)
 
-Domain, "Objects have domains", exec metatable, `AOS_OBJ`: see aos-spec/base. Request, endpoint: see aos-spec/base/req. `aos exec`, `aos req`, `aos call`, `aos help`, `aos decl`: see the branch cmd of aos-spec/base. Carry, the list in the instance, `add`, `rm`: see main. Below, X is the running instance (the endpoint), N is a name in the `"ext"` list of one of its levels, and S is its source folder.
+Domain, "Objects have domains", exec metatable, `AOS_OBJ`: see aos-spec/base. Request, endpoint: see aos-spec/base/req. `aos exec`, `aos req`, `aos call`, `aos help`: see the branch cmd of aos-spec/base. Carry, the list in the instance, `add`, `rm`: see main. Below, X is the running instance (the endpoint), N is a name in the `"ext"` list of one of its levels, and S is its source folder.
 
 ## What an aspect folder is
 
@@ -73,7 +73,7 @@ N's program finds X as the folder above the path it was called by. When the aspe
 
 ## Hints about aspect folders
 
-When a call names an aspect folder P that cannot take it (for `aos decl`: P has no declaration), `aos` says how to write it on X: one more English line on stderr after the line it prints now (see the details).
+When a call names an aspect folder P that cannot take it, `aos` says how to write it on X: one more English line on stderr after the line it prints now (see the details).
 
 - The exit code and every line printed now stay the same.
 - The list is used only to say this, never to choose what to run or where to send.
@@ -95,6 +95,5 @@ Make P absolute without following links. P is an aspect folder when the folder a
 | `aos exec P …`; P has nothing to run (126) | `aos: <P> is the <N> aspect of <X> and has no program attached: aos req <X> <N> <words…>` |
 | `aos call P …`; P has neither (126) | `aos: <P> is the <N> aspect of <X>: aos call <X> <N> <words…>` |
 | `aos help P …`, whatever answered; the last line | `aos: <P> is the <N> aspect of <X>; all its words: aos help <X> <N> <words…>` |
-| `aos decl P …`; P has no `.decl` (1) | `aos: <P> is the <N> aspect of <X>; its calls are declared there: aos decl <X> <N> <words…>` |
 
 `aos which` prints what it prints now, with no hint.

@@ -24,6 +24,6 @@ Running things belong to many domains. Whoever stops one or reads its state shou
 | Subdomain | [hook/](hook/readme.md) | The hook interface: run a program when something happens; how to register, call, and block; a separate spec |
 | Subdomain | [kernel/](kernel/readme.md) | kernel spec: starts procs, kills procs, and manages the procs under it; a separate spec |
 | Subdomain | [ns/](ns/readme.md) | namespace spec: runs a proc shut in, with only the paths, network, processes, memory, CPU and environment variables a list gives it; a separate spec |
-| Declaration | [decl.json](decl.json) | The declaration of this interface, `aos-spec/proc`: the words main requires of a proc with a sock (`ctl`, `state`, `status`, `log`), including `aos-spec/base/req`. Optional words (`src`, `cwd`, `ctl pause`) are not in it. The pages above say what the words mean |
+| Declaration | [decl.json](decl.json) | The decl file of this interface, `aos-spec/proc`: the sub-check of `aos-spec/base/req`, then `state` and `status` exit 0. `ctl stop` is not asked, and neither are `log` (a proc may keep none) and the optional words (`src`, `cwd`, `ctl pause`). The pages above say what the words mean |
 
 Runnable files: none.

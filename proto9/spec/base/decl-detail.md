@@ -1,90 +1,97 @@
-This file holds the details of the branch "declarations" of the base spec: edge cases of rules in decl.md and decl-fields.md, mostly what happens when something is written wrong or does not match reality; each heading is the heading of that rule.
+This file holds the details of the branch "declarations" of the base spec: edge cases of the rules in decl.md, mostly what happens when a file or a require is written wrong; each heading is the heading of that rule.
 
 # base: declaration details
 
 ← [base](readme.md)
 
-## .decl
+## A spec folder
 
-With `AOS_MTPP=.aos`, try these locations in order. A `".decl"` key in X's meta `"mapping"` adds a location tried first.
+- Y is made absolute from the current folder of the checker. Links are not resolved.
+- X is made absolute the same way. X need not exist: a require decides.
+- An empty `Y/decl/` folder holds no decl file.
 
-```
-X/.aosdecl  X/.aos/decl  X/.decl
-```
+## Places of decl files
 
-- The first location that is a file or a folder is X's `.decl`, following links to the end. A link to nothing counts as absent; go on to the next.
-- An empty `.decl` folder counts as found: X declares, with no entry. Every call is undeclared; the next location is not tried.
-- File objects have no `.decl`.
+- Links to regular files in a folder count as those files. Links to nothing and links to a folder are skipped.
+- `Y/decl.json` and `Y/.decl.json` count only when they are regular files (or links to one).
+- A folder that cannot be listed holds no decl files. That is not an error by itself: if no place yields a file, X does not fit.
+- `--test` with no `Y/test/*.json`: X does not fit, as for any spec with no decl file.
 
-## File or folder
+## One decl file
 
-- Links in the folder are followed to the end too. Links to nothing, and links to a folder, are ignored.
-- If two declarations declare the same key with entries that are not equal, that entry counts in neither and the key is undeclared. The reader prints one English line on stderr naming the key and the two files. Other entries of both files are used.
-- Equal entries count once; the one kept is from the first file by name.
-- If `.decl` is a folder that cannot be listed, none of it is declared. The reader prints one English line on stderr naming the folder and the reason.
+A file is bad, and reported as `bad file: <reason>`, when:
 
-## One declaration
+- It cannot be read, or is not JSON, or is not an object.
+- `requires` is missing or not an array.
+- `envs` is not an object, or a value is not a string or an array of strings.
+- `use` is not a string or an array of strings, or is empty.
+- `use_way` is present and is not the string `"shell"`.
+- A `$ref` cannot be resolved (see below).
 
-In these cases the whole declaration counts as undeclared. The reader prints one English line on stderr naming the file and the reason; other files in the folder are used.
+A bad file adds one failure and runs nothing; the other files of Y still run.
 
-- It cannot be read, or cannot be read as a JSON object.
-- `"decl"` is missing, or is not a version the reader knows. A version newer than the reader knows is treated the same; the reader does not guess.
-- `"calls"` is missing, or is not a JSON object.
+An empty `requires` passes with nothing to run: the file counts in the totals and adds no passed or failed require.
 
-Versions:
+References:
 
-- Adding fields or keys does not change the version: readers ignore what they do not know.
-- Only changing the meaning of an existing field, key, or value changes the version.
+- `file#/pointer`: the file is a `.json` file given relative to the decl file (or empty, for the same file); the pointer is JSON Pointer (`~1` for `/`, `~0` for `~`). An array index is a decimal number.
+- An array of refs merges: all results are objects (later keys win), or all are arrays (joined).
+- A ref that points to itself, directly or through others, is bad.
+- A ref object may also carry `$path` and `$prefix` (as in `aos-inst`) when it resolves to a string.
+- In the shell way a resolved require must be a string or an array of strings, or it is reported `not run`.
 
-## Declaration keys
+## The two ways
 
-A key whose first word (cut at the first blank, TAB, or newline) is `exec`, `req`, or one of the other six base operations, or that is `.` once blanks at its ends are dropped, must be written exactly: one blank between words, no blank at either end, no TAB, newline, or other control character in a word. Otherwise that entry counts as undeclared, and the reader prints one English line on stderr naming the file and the key.
+### Shell way
 
-Some calls cannot be written as one key:
+- The strings of an array are joined with no separator, so a newline is written inside a string (`\n`). A space at the end of one string and the start of the next is the writer's.
+- A require has no `timeout_ms`: a long one is written in the inst way.
+- `use` is the program given `-c <string>`; a `use` that is not a shell fails when it does not take `-c`.
 
-- A flag decides the side (for example, only with `-a` must it be done on the caller's side): flags do not go in keys, so write one entry per side, `exec a open` and `req a open`. Asked without a side, both answer, and the caller must name the side.
-- A program attached one level deeper (the exec metatable of `X/a/b`): running X with words routes only to `X/<first word>` (see "Words that need the caller's side" in [call.md](call.md)), so X's `exec` keys cannot reach it. It may be declared in the `.decl` of `X/a/b` itself; to mention it on X, say in that entry's `"help"` to run that path directly.
-- A word that is a level and can also be called alone (for example printing a value, and `set` replacing it): write two entries, `req v` and `req v set`.
+### Inst way
 
-## Which declaration entry answers
+- An inst that is not an array or an object does not run: the program gets it and says `bad inst`.
+- An inst object holds `argv` (a non-empty array), and optionally `envs` (object), `cwd` (string) and `timeout_ms` (a non-negative integer). Other fields are ignored by `aos-inst`.
+- `envs` of the inst are laid over the environment the program was given; a `$env` in them reads that environment, and one in `argv` or `cwd` reads the result.
+- A `$env` naming a variable that is not set is a bad inst. So is a directive that is not a string once resolved.
+- A custom `use` receives the same JSON line and may read it as it likes; the time limit, and the result by exit code, are the same.
 
-Example: with entries `exec`, `req a say`, and `req a <name> rm`, `req a say hi` matches `req a say`, `req a b rm x` matches `req a <name> rm`, `exec a open` matches `exec`, and `req a ls` matches nothing.
+### aos-inst
 
-- One `<name>` matches exactly one word, never none.
-- When two entries of the same length both match, compare word by word from the left: at the first position where they differ, the entry with the literal word answers. Example: `req a <name> rm` and `req a b <name>` both match `req a b rm`; the third word `b` is literal, so `req a b <name>` answers.
+- An `argv` entry that is not a string once resolved is a bad inst.
+- `cwd` not a folder: 126.
+- The command's exit code is passed on; a command that runs past `timeout_ms` receives SIGTERM, then, after 2 s, SIGKILL.
 
-## A declaration is only a statement
+## Finding use
 
-- Declared but not accepted in fact: the call made by the declaration gets the exit code X returns, usually 2.
-- Accepted but not declared: it can still be called. A caller choosing a side uses its own means.
-- Declarations left by an object that was forcibly stopped are from the last time. On restart the whole folder is rewritten, so, if the writing succeeds, they are at most one round old.
-- X is stopped: its declarations stay, and its `req` entries cannot be called. A reader who needs to know whether it runs checks for itself.
-- Who can write in `.decl` follows the system's permissions. Files others put there do not make X accept more, but can mislead readers, only about which side to choose and how to compose the words. A declaration does not point to anything: what runs is still X's exec metatable, and requests still go to where X accepts them. When X restarts and rewrites the folder, declaration files others put there are cleared too; for files that cannot be cleared, and a `.decl` that is not X's own folder, see "How a running object writes".
+- Not found or not executable also covers a path that is a folder and a file without the execute bit.
+- A name without `/` is looked up with the `PATH` the require would get, not the checker's own, so an `envs` `PATH` changes which program is found.
+- A `use` made from an array is joined first.
 
-## Who writes declarations
+## Environment
 
-When a tool folder is read as a declaration with a single `exec` entry, `tooldef.json` is carried over by this table:
+- A variable in `envs` is a string. The value is not expanded by the checker: `"$AOS_OBJ"` in a shell-way require is expanded by the shell, which has the variable already.
+- `envs` of the file see no other variable of the file; the `$env` directive of an inst reads the environment of that layer.
+- A set `AOS_DECL_CHECKER` or `AOS_DECL_BUSY` in the caller's environment or `envs` is replaced.
+- `AOS_DECL_BUSY` of the caller is read at the start and extended with the pair of this check. A line that is not `X<TAB>Y` never matches.
 
-| tooldef | That `exec` entry |
-|---|---|
-| `name` | `"name"` |
-| `description` | `"help"` |
-| `inputSchema` | `"stdin": {"type": "json", "schema": <inputSchema>}` |
+## Time limit
 
-- When the tool folder has a `.decl`, only `.decl` is read.
-- A tool that is a file (run with `tooldef` to print its description) is outside this rule.
+- The limit counts from the start of the require.
+- Children of the require are in its process group and get the same signals; a child that left the group is not stopped.
+- The report prints `timeout <limit>ms` and the time spent.
 
-## How a running object writes
+## Result of a require
 
-- The file written beside has a name starting with `.`, so readers ignore it (see "File or folder").
-- While the whole folder is rewritten, between clearing the old files and finishing the new ones, readers see the missing ones as absent: those domains are undeclared at that moment.
-- Rewriting the whole folder clears only the declaration files (names ending in `.json`, not starting with `.`) and files left beside by a write cut short; a file that cannot be cleared does not stop the others. Files starting with `.`, subfolders, and other files stay; readers do not look at them anyway.
-- A `.decl` that is a file or a link is not X's own. X leaves it alone, writes nothing, and says one line; readers still read what is there as X's declaration.
-- A `.decl` folder X cannot write to or clear: a domain whose file cannot be written gets no new file, old files that cannot be cleared stay, and readers still read the old ones. A stale declaration is X's own risk (see "A declaration is only a statement").
+- The exit code is the code the shell or the program returns. A shell-way require ends with the exit code of its last command.
+- A require whose use could not start at all is `no use`; a use that starts and returns 126 or 127 is an exit code like any other, with a hint where there is no reason line.
+- A reason line has no TAB; a TAB in it is written as a blank. It is cut at 200 characters.
 
-## The fields of one call
+## Cycles
 
-- An entry whose value is not a JSON object, or with a field whose value does not fit decl-fields.md (for example `"args"` not an array, `"changes"` neither `true` nor `false`, `"type"` not one of the listed ones): that entry counts as undeclared. The reader prints one English line on stderr naming the file and the key; other entries of the same declaration are used.
-- The same holds when a value in an argument item, `"stdin"`, or `"stdout"` does not fit.
-- Unknown fields are ignored.
-- A `"cost"` that does not fit "One cost" in cost.md: that entry counts as undeclared.
+- The pair is compared as the two absolute paths, byte for byte. The same X written two ways is two pairs.
+- A cycle is reported as passed and does not count as a require in the totals.
+
+## When a check runs
+
+- Two checks of one X at the same time are the writer's matter: nothing locks X.

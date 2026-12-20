@@ -1,114 +1,98 @@
-這份是基礎通用規範的支線「aos 指令」切出來的「代發請求」：`aos req` 找 X 收請求的地方、送出請求、印出回覆；簡化用的 `aos call` 先看 X，再照 `aos req` 或 `aos exec` 做；細項在檔尾。
+這份講「替使用者發請求」，是從基礎規範的「aos 指令」支線分出來的：`aos req` 發請求並印回覆；`aos call` 先看 X，再選 `aos req` 或 `aos exec`；細項在檔尾。
 
-# base：aos 指令的代發請求
+# base：替使用者發請求的 aos 指令
 
 ← [cmd](readme.md)
 
-請求、根基、框見 aos規範/base/req；「自己印的字與返回碼」「aos exec」見 [main.md](main.md)；「叫法」見 [call.md](../call.md)。下面的 X 是被操作的物件。
+請求、根基、框見 aos規範/base/req。「自己印的字與返回碼」和「aos exec」見 [main.md](main.md)。「叫法」見 [call.md](../call.md)。下面的 X 是目標物件。
 
 ## aos req
 
-`aos req X [argv…]`：照 aos規範/base/req 對 X 發請求。
+`aos req X [argv…]`：照 aos規範/base/req 向 X 發請求。
 
 ### 找收請求的地方
 
 照這個順序找：
 
 - X 本身是 sock。
-- X 的 meta 指的 `.sock`（aos規範/base/req 的「發請求的兩種方式」）。
+- X 的 meta 指到的 `.sock`（見 aos規範/base/req 的「發請求的兩種方式」）。
 - `X/.sock`。
 - `X.sock`。
 - `X/.in` 加 `X/.out`。
 - `X.in` 加 `X.out`。
 
-### 送與收
+### 收發
 
-- 第一行照 aos規範/base/req 的「發請求的兩種方式」寫，stdin 接著送。
-- 回覆一邊收一邊拆框（aos規範/base/req 的「返回碼與框」）：`o` 框印到 stdout，`e` 框印到 stderr，資料一到就印。收尾的 N 當返回碼。
+- 第一行照 aos規範/base/req 的「發請求的兩種方式」寫，再送 stdin。
+- 把來的回覆切成框（見 aos規範/base/req 的「返回碼與框」）。`o` 的資料馬上印到 stdout，`e` 的資料馬上印到 stderr。用結束框裡的 N 當返回碼。
 
 ### aos req 失敗時
 
-說明照「自己印的字與返回碼」印在 stderr。
+照「自己印的字與返回碼」在 stderr 印一則說明。
 
 | 情況 | 返回碼 |
 |---|---|
-| 收請求的地方都沒有 | 127 |
-| 連不上（見 aos規範/base/req 的「連不上」）：sock 拒絕連線或時限內沒回應、`.in`／`.out` 打不開 | 126 |
-| 回覆不完整：沒收尾、框頭讀不懂、收尾之後還有東西 | 125 |
+| 找不到請求入口 | 127 |
+| 連不上（見 aos規範/base/req 的「連不上」）：sock 拒絕或逾時，或 `.in` / `.out` 打不開 | 126 |
+| 回覆不完整：缺結束框、讀不了框頭，或結束框後面還有資料 | 125 |
 
 ### 不改成跑
 
-不看 X 底下有沒有 `.exec`：不收請求、連不上，都不會改成跑（aos規範/base/req 的「不替人挑邊」）。
+X 不能收請求或連不上時，不要去看 X 有沒有 `.exec`，也不要改成跑（見 aos規範/base/req 的「不替人挑邊」）。
 
 ## aos call
 
-`aos call X [argv…]` 是在「叫法」那個樣子上面的簡化：它看 X 一次，只有一邊叫得到時，替叫的人選 `aos req` 或 `aos exec`。
+`aos call X [argv…]` 簡化「叫法」：只看 X 一次，只有一邊能叫時，替叫的人選 `aos req` 或 `aos exec`。
 
-先看 X 的宣告（見「aos call 先看宣告」）。宣告沒有替這些字答的、或 X 沒有宣告，才照下面看檔案：
+看檔：
 
-- exec 那邊：`aos exec X [argv…]` 有東西可跑（見 main.md 的「aos exec」）。也就是有附的程式（X 是夾、自己沒有 exec 的 metatable，而第一個字指到的 `X/<字>` 是夾、有 exec 的 metatable），或 X 自己跑得動（X 是夾、有 exec 的 metatable，或 X 是可執行檔）。
-- req 那邊：照「找收請求的地方」找得到收請求的地方。
-- 只有 exec 那邊：之後就是 `aos exec X [argv…]`。
-- 只有 req 那邊：之後就是 `aos req X [argv…]`，「aos req 失敗時」也照樣。
-- 兩邊都有：不選，返回碼 2，什麼都不送、不跑；stderr 一行說兩邊各憑哪個檔，要人打 `aos exec X [argv…]` 或 `aos req X [argv…]`（見下面細項的「aos call」）。
-- 兩邊都沒有：X 是夾，返回碼 126（見下面細項的「aos call」）；X 不是夾，之後就是 `aos exec X [argv…]`。
-- X 一定要給，沒給是用法錯（返回碼 2）。X 後面的字 `aos` 不解析。
-
-### aos call 先看宣告
-
-X 有宣告時（見 base 的 [decl.md](../decl.md)），`aos call` 先拿 X 後面的字照那裡的「不指定哪一邊時」兩邊各找一次。宣告只是讀檔，不叫 X。
-
-- 只有一邊有答的那一條：就是那一邊。檔案看起來兩邊都有也一樣。
-- 兩邊都有：跟檔案兩邊都有時一樣不選：返回碼 2，什麼都不送、不跑。那一行裡兩邊各寫成 `"<鍵>" in <宣告檔的絕對路徑>`，例 `exec: "exec a open" in /r/X/.decl/a.json`。
-- 兩邊都沒有：照上面看檔案。
-- 宣告寫錯的，跟 `aos decl` 一樣一件一行提醒（見 [decl.md](decl.md) 的「aos decl」）。
-
-照宣告選了一邊，`aos` 自己送不出、跑不起來（`aos req` 或 `aos exec` 自己印了失敗的那一行）：再多印一行，說照哪一條選的。X 回的返回碼不算，不多印。
-
-```
-aos: aos call chose aos <exec|req> by the declaration "<鍵>" in <宣告檔的絕對路徑>
-```
+- exec 這邊：`aos exec X [argv…]` 有東西可跑（見 main.md 的「aos exec」）。那是附掛的程式（X 是沒有自己 exec metatable 的夾，且第一個字指到一個有的 `X/<word>` 夾），或是 X 自己跑（X 是有 exec metatable 的夾，或 X 是可執行的檔）。
+- req 這邊：照「找收請求的地方」找到請求入口。
+- 只有 exec 這邊：用 `aos exec X [argv…]`。
+- 只有 req 這邊：用 `aos req X [argv…]`，含「aos req 失敗時」。
+- 兩邊都有：兩邊都不選。返回碼 2，不送也不跑；在 stderr 印一行，說出兩邊各靠哪個檔，並請人用 `aos exec X [argv…]` 或 `aos req X [argv…]`（見下面細項的「aos call 的訊息」）。
+- 兩邊都沒有：X 是夾就返回碼 126（見下面細項的「aos call 的訊息」）；不然用 `aos exec X [argv…]`。
+- X 一定要給；沒給是用法錯誤（返回碼 2）。`aos` 不解析 X 後面的字。
 
 ### aos call 只選一次
 
-送出或跑之前就選好，之後不再選。
+送或跑任何東西之前先選。選了就不再選。
 
-- 選了請求之後：sock 連不上是 126，回覆不完整是 125。`aos` 不會接著去跑 X。
-- 選了跑之後：X 跑不了時，結果照 `aos exec` 的。`aos` 不會接著去發請求。
-- 照宣告選的也一樣：宣告過期、那一邊失敗，就是失敗，不換邊。
-- 附的程式把字轉成請求，是那支程式自己做的，不是 `aos` 再選一次。X 跑著時附的程式與收請求的地方都在，`aos call X <領域> …` 是兩邊都有：要在叫的人這邊做的字打 `aos exec`，別的字打 `aos exec` 或 `aos req` 都行。
-- 要自己指定是哪一種，打 `aos req` 或 `aos exec`。
+- 選了請求後，連不上返回 126，回覆不完整返回 125。之後不要再跑 X。
+- 選了跑之後，X 跑不起來就用 `aos exec` 定的結果。之後不要再發請求。
+- 附掛的程式會自己把字當請求轉出去，這不算 `aos` 再選一次。X 跑著時，它的附掛程式和請求入口都在，所以 `aos call X <domain> …` 會兩邊都找到：叫的人這邊的字請打 `aos exec`，領域的其他字請打 `aos exec` 或 `aos req`。
+- 想自己指定，就用 `aos req` 或 `aos exec`。
 
 ## 細項
 
-### 送與收
+### 收發
 
-- stdin 是終端機時不特別處理，照樣直接讀。
-- 對方先關了連線時，還沒送完的 stdin 安靜丟掉，不算錯。
-- sock 的路徑長過系統對 sock 位址的限制，也照樣連得上。
+- stdin 是終端機時，不做特別處理，照常直接讀。
+- 對方先關連線時，還沒送出的 stdin 默默丟掉；這不算錯。
+- sock 路徑比系統對 sock 位址的上限還長，仍然可以連上。
 
 ### aos req 失敗時
 
-- 收請求的地方都沒有：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
-- 連不上：`aos: <X> is not running (cannot connect: <原因>)`
-- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，請人去看對方的 log，例 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這行排在回覆內容全部印完之後，印在 stderr。
+- 沒有收請求的地方：`aos: <X> takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests`
+- 連不上：`aos: <X> is not running (cannot connect: <reason>)`
+- 回覆不完整：照 aos規範/base/req 的「回覆不完整」說明，並請讀的人去看另一邊的 log，例如 `aos: the reply from <X> ended without its closing frame "x N" …`、`aos: the reply from <X> is not in frames …`。這一行要等所有回覆內容都印完，再印在 stderr。
 
-### aos call
+### aos call 的訊息
 
-X 是夾，收請求的地方都沒有，`aos exec` 也沒有東西可跑：返回碼 126，那一行把兩樣都說出來。
+X 是夾，沒有收請求的地方，`aos exec` 也沒東西可跑：返回碼 126，那一行要說出兩邊都沒有。
 
 ```
 aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
 ```
 
-兩邊都有（見本檔的規則「aos call」）：返回碼 2，什麼都不送、不跑，那一行說兩邊各憑什麼。
+兩邊都有（見本檔 aos call 那一條）：返回碼 2，不送也不跑；那一行要說出兩邊各靠什麼。
 
 ```
-aos: <X> answers both ways (exec: <檔>; req: <地方>); nothing done, aos call does not choose: type aos exec <X> <字…> or aos req <X> <字…>
+aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call does not choose: type aos exec <X> <words…> or aos req <X> <words…>
 ```
 
-`<檔>` 是 `aos exec` 會跑的那支的絕對路徑；`<地方>` 是 sock，或 `.in` 與 `.out`；`<字…>` 是 X 後面的字，照殼的引號規矩寫。
+`<file>` 是 `aos exec` 會跑的絕對路徑；`<place>` 是 sock，或 `.in` 和 `.out`；`<words…>` 是 X 後面的字，加上 shell 引號。
 
-其他的失敗，印的跟 `aos req` 或 `aos exec` 一樣。
+其他失敗都印 `aos req` 或 `aos exec` 印的東西。
 
-X 是面向夾時，上面幾種失敗與 `aos help` 會多印一行：見 aos規範/base/ext 的「面向夾的提示」。
+X 是面向夾時，上面有些失敗和 `aos help` 會多印一行：見 aos規範/base/ext 的「面向夾的提示」。

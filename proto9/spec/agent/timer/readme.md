@@ -20,6 +20,6 @@ An agent acts only when someone speaks to it or an event occurs. To make it do s
 | Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main: time formats and the target of `add`, what the columns of `ls` hold |
 | Implementation | [impl.md](impl.md) | Not required by the spec: the timer proc, its start, stop and restart, its numbers, its log lines, where the list is kept |
 
-Declaration: [decl.json](decl.json), the shape of `add`, `rm`, `ls` (usage, flags, defaults, stdin, stdout); mounted by the agent at `agent timer`.
+Declaration: [decl.json](decl.json), the read-only checks that an agent fits this spec (the `help` of `add`, the exit code 2 of an `add` without `--`, the lines of `ls`); `test/`, the checks that add a timer and wait for it (`late.json`, `late.sh`), run only with `--test`.
 
 Runnable files: none.

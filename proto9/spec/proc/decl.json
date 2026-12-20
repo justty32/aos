@@ -1,11 +1,9 @@
-{"decl": 1,
- "include": ["aos-spec/base/req"],
- "calls": {
-  "req ctl": {"help": "stop this proc", "usage": "ctl stop", "changes": true},
-  "req state": {"help": "this proc's state", "usage": "state",
-                "stdout": {"type": "text", "help": "the content of X/state"}, "changes": false},
-  "req status": {"help": "the same as state", "usage": "status",
-                 "stdout": {"type": "text", "help": "the content of X/state"}, "changes": false},
-  "req log": {"help": "the last lines of its log", "usage": "log",
-              "stdout": {"type": "text"}, "changes": false}
- }}
+{
+  "_note": "A proc with a sock: it takes requests (sub-check of base/req) and answers state and status. log is not asked: a proc may have no log, and then X log exits non-zero (see log.md). ctl stop is never asked.",
+  "use_way": "shell",
+  "requires": [
+    "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ\" --spec \"$AOS_SPEC/../base/req\"",
+    "aos req \"$AOS_OBJ\" state",
+    "aos req \"$AOS_OBJ\" status"
+  ]
+}

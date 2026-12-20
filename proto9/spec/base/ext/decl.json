@@ -1,11 +1,8 @@
-{"decl": 1,
- "include": ["aos-spec/base/req"],
- "calls": {
-  "req": {"help": "what this level carries"},
-  "req ls": {"help": "what this level carries, one a line", "usage": "ls",
-             "stdout": {"type": "lines"}, "changes": false},
-  "req add": {"help": "take one on now and register it", "usage": "add <name>",
-              "args": [{"name": "name", "required": true}], "changes": true},
-  "req rm": {"help": "take one off now and register that", "usage": "rm <name>",
-             "args": [{"name": "name", "required": true}], "changes": true}
- }}
+{
+  "_note": "X takes requests (sub-check of base/req) and its ext level lists what it carries: ext ls exits 0.",
+  "use_way": "shell",
+  "requires": [
+    "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ\" --spec \"$AOS_SPEC/../req\"",
+    "aos req \"$AOS_OBJ\" ext ls"
+  ]
+}

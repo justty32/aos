@@ -1,8 +1,7 @@
-{"decl": 1,
- "calls": {
-  "req help": {"help": "what this level takes; words after help go down to that level, or explain that action",
-               "usage": "help [WORD...]",
-               "args": [{"name": "words", "many": true}],
-               "stdout": {"type": "lines"},
-               "changes": false}
- }}
+{
+  "_note": "X answers help to a request (every level takes help).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" help"
+  ]
+}

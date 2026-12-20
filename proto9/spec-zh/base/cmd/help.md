@@ -1,16 +1,16 @@
-這份是基礎通用規範的支線「aos 指令」切出來的「說出能叫什麼」：`aos help X [字…]` 看 X 一次，收請求的那邊與被跑的那邊都問，把答的分組印出來。
+這份是基礎規範的「aos 指令」支線裡拆出來的「說出什麼能叫」：`aos help X [words…]` 查 X，問它的請求面與執行面，再把兩邊的答案合起來。
 
-# base：aos 指令的說出能叫什麼
+# base：說出什麼能叫的 aos 指令
 
 ← [cmd](readme.md)
 
-`help`、「help 後面接字」「被跑的夾只收到 help 時只印」「附的程式的 help」見 [call-help.md](../call-help.md)；「要在叫的人這邊做的字」見 [call.md](../call.md)；「找收請求的地方」「aos call」見 [req.md](req.md)；「aos exec」「自己印的字與返回碼」見 [main.md](main.md)；工具、`tooldef.json` 見 aos規範/llm 的支線 tooldef。下面的 X 是被問的物件。
+`help`、「help 後面接字」、「被跑的夾只收到 help 時只印」、「附的程式的 help」：見 [call-help.md](../call-help.md)。「要在叫的人這邊做的字」：見 [call.md](../call.md)。「找出哪裡收請求」、「aos call 怎麼叫」：見 [req.md](req.md)。「aos exec」、「自己印的字與返回碼」：見 [main.md](main.md)。工具、`tooldef.json`：見 aos規範/llm 的 tooldef 支線。下面的 X 是被問的物件。
 
 ## aos help
 
-`aos help X [字…]` 印出 X 能叫什麼。不知道能對 X 做什麼，就把 `req`／`exec` 換成 `help`。要深看，把字接在 X 後面。
+`aos help X [words…]` 印出 X 上能叫的東西。要找出來，打 `help`，不用打 `req` 或 `exec`。在 X 後面加字，可以往深處看。
 
-這份寫的是出廠的 `aos help` 做什麼。這是建議的做法，不是一定要的：別的 `aos` 指令建議照做，也可以問得、印得不一樣。
+這份是建議出貨的 `aos help` 怎麼做，不是硬性要求。其他 `aos` 實作也該這樣做，但查法和印法可以不同。
 
 ```
 $ aos help X
@@ -28,76 +28,63 @@ close	close it
 open -a	open it and put this terminal on it
 ```
 
-- 它看 X 一次（跟 `aos call` 一樣只看），不試。然後有的那幾邊都問，合起來印。
-- `help` 還是誰被問誰答。`aos help` 只選邊、把答的合起來、替不會答的說一句。
-- 不帶 X 的 `aos help` 印 `aos` 自己的用法（見「自己印的字與返回碼」）。
-- `aos help <字>`：字裡沒有 `/`，又是 `aos` 的子指令，就講那個子指令。物件剛好叫那個名字，寫成帶 `/` 的，例如 `./ls`。
+- 像 `aos call` 一樣只看 X 一次，不試著叫。然後問每一個能用的面，再把答案合起來。
+- 被問的每一面仍自己回答 `help`。`aos help` 只挑面、合答案，並用一句話說明哪些答案拿不到。
+- 沒給 X 時，印 `aos` 的用法（見「自己印的字與返回碼」）。
+- 字裡沒有 `/` 時，`aos help <word>` 解釋 `aos` 的子指令。要查同名的物件，字裡要有 `/`，例如 `./ls`。
 
 ### aos help 問誰
 
-成立的每一列都問，照這個順序；不成立的跳過。
+依序套用每一個符合的列；不符合的跳過。
 
 | X | `aos help` 做什麼 | 標頭行 |
 |---|---|---|
-| 收請求（照「找收請求的地方」） | 對 X 發請求 `help [字…]` | `# aos req X [字…]` |
-| 夾，有 exec 的 metatable，沒有 `tooldef.json` | 帶著 argv `help [字…]` 跑它 | `# aos exec X [字…]` |
-| 夾，有 exec 的 metatable，也有 `tooldef.json`：工具 | 不跑。讀 `tooldef.json`，印一行 | `# aos exec X` |
-| 夾，沒有 exec 的 metatable；沒帶字 | 不跑。有 exec 的 metatable 的每個夾 `X/<字>` 印一行 | `# aos exec X` |
-| 夾，沒有 exec 的 metatable；第一個字指到的夾 `X/<字>` 有 | 對 `X/<字>` 照上面「夾，有 exec 的 metatable」那兩列做，帶 `<字>` 後面的字 | `# aos exec X <字> […]` |
-| 不收請求的檔 | 不跑；見「aos help 遇到不能叫的」 | 無 |
+| 收請求（依「找出哪裡收請求」） | 對 X 送 `help [words…]` | `# aos req X [words…]` |
+| 有 exec metatable 的夾，沒有 `tooldef.json` | 用 argv `help [words…]` 跑 | `# aos exec X [words…]` |
+| 有 exec metatable 又有 `tooldef.json` 的夾：一個工具 | 什麼都不跑；讀 `tooldef.json`，印一行 | `# aos exec X` |
+| 沒有 exec metatable 的夾；沒給字 | 什麼都不跑；列出有 exec metatable 的夾 `X/<word>` | `# aos exec X` |
+| 沒有 exec metatable 的夾；第一個字指到有 exec metatable 的 `X/<word>` | 對 `X/<word>` 套用上面兩個可執行夾的列，字用 `<word>` 後面的 | `# aos exec X <word> […]` |
+| 不收請求的檔 | 什麼都不跑；見「aos help 遇到不能叫的」 | 無 |
 
-- 第一列與後面其中一列可以同時成立，例如跑著的東西又有附的程式。兩組都印，請求那組在前。
-- `X/<字>` 那兩列照「aos exec」的轉法：只看第一個字。
-- 工具不收字。它那一行寫明這件事、寫明參數是 stdin 的 JSON，再給它描述的第一句。
-- 列 `X/<字>` 時，用法是 `<字>`。工具的那一句話是它描述的第一句；別的寫這裡附著一支程式。各行照名字排。
-- `X/<字>` 那份清單看 X 的夾列出的名字，也看 X 的面向清單裡的名字，讀法照 aos規範/base/ext 的「面向夾是什麼」：掛載可以不列面向夾，但照名字找得到。名字照樣要指到有 exec 的 metatable 的夾才列。
-- 不列 X 底下跑著的東西：那是另一個物件。別的基礎操作的 metatable 也不列：那是 `aos which` 講的。
+- 第一列和別的列可以同時符合，例如跑著的東西附了程式。兩組都印，請求的先印。
+- `X/<word>` 的列照「aos exec」的路由走：只看第一個字。
+- 工具不收字。它那一行要說明這點，說明參數是 stdin 上的 JSON，再給描述的第一句。
+- 在 `X/<word>` 的清單裡，用法就是 `<word>`。工具用描述的第一句；不是工具就寫這裡附了一個程式。各行照名字排序。
+- `X/<word>` 的清單看 X 的夾列出的名字，也看 X 的面向清單裡的名字，讀法照 aos規範/base/ext 的「面向夾是什麼」：掛載點可能沒列出面向夾，但用名字還是找得到。名字還是要有一個帶 exec metatable 的夾才會列出來。
+- 不要列 X 底下跑著的東西：每一個都是另一個物件。不要列其他基礎操作的 metatable；那些由 `aos which` 說明。
 
 ### aos help 印什麼
 
-- 每一組開頭一行標頭：`# aos req …` 或 `# aos exec …`。它就是叫的人打的那行把 `help` 換掉。X 照他打的寫。
-- 底下是被問的那一邊印的行，原樣：照「help」的「用法 TAB 一句話」。
-- 要叫：標頭行去掉 `# `，後面接某一行的用法。字走到一個動作時，標頭行本身就是那個呼叫。
-- 這些都在 stdout。`aos` 自己的話照「自己印的字與返回碼」在 stderr。
-- 再問一次沒變的 X，印出來一樣。
-
-### X 不收請求時讀宣告
-
-X 現在不收請求（沒有收請求的地方，或連不上），又有 `.decl` 時，請求那一組改從宣告印。X 收請求時照舊問它，不看宣告；沒有宣告也照舊。`.decl` 與「哪一條宣告來答」見 [decl.md](../decl.md)。
-
-- 標頭行是 `# aos req X [字…] (from the declaration <.decl 的路徑>, not from X: it takes no requests now)`。要叫時去掉括號那一段。
-- 字走到一級：`req` 加這些字後面緊接的每個字一行，照鍵排。那個字自己有一條的，印那一條的 `"usage"`（沒寫就是那個字）與 `"help"`；只是更深的條經過的，那句話寫 `(a level; what is under it is declared)`。
-- 字走到一個動作（有一條剛好是這些字，底下沒有更深的條）：照「help 後面接字」印。先是那一條的那一行，再來 `"args"` 裡有 `"usage"` 的每一項一行；`"stdin"` 是物件的多一行 `stdin`，有 `"example"` 的多一行 `example`。
-- 沒寫 `"help"` 的，那句話寫 `(declared without a sentence)`。
-- 宣告對這些字沒有 `req` 的條：請求那一組不印，其餘照舊。
-- 連不上時，stderr 照舊說一句。宣告寫錯的，跟 `aos decl` 一樣一件一行提醒在 stderr。
-- 只有 `tooldef.json` 的工具夾不算有宣告。
-- 從宣告印出了一組，就不是「aos help 遇到不能叫的」：返回碼 0。
+- 每一組都以 `# aos req …` 或 `# aos exec …` 開頭：就是打的指令，把 `help` 換掉。X 照打的樣子保留。
+- 後面接被問那一面原封不動的「用法 TAB 一句話」行，依 `help` 的規定。
+- 要叫的話，把標頭的 `# ` 去掉，再接上某一行的用法。如果字已經停在一個動作上，標頭本身就是那個叫法。
+- 這些印在 stdout。`aos` 自己的訊息依「自己印的字與返回碼」走 stderr。
+- 對沒變的 X 重複查，印出同樣的答案。
 
 ### aos help 不起任何東西
 
-- 它最多發一個請求、跑一支程式。列 `X/<字>` 時只看那裡有什麼、讀 `tooldef.json`。
-- 它不起、不叫醒任何東西：X 現在是什麼樣就問什麼樣。
-- 它跑的程式拿到空的 stdin。兩邊 `aos` 都不會一直等：等不到就放棄，在 stderr 說一句。等多久是實作的事。
-- 檔一律不跑，能不能執行都一樣。
+- 最多送一個請求、最多跑一個程式。`X/<word>` 的清單只看項目、讀 `tooldef.json`。
+- 不起、不叫醒任何東西；只查 X 現在的狀態。
+- 給程式空的 stdin。兩邊都不要無限等；放棄並在 stderr 說明。逾時多久由實作決定。
+- 絕不跑檔，就算它能執行也一樣。
 
 ### aos help 遇到不能叫的
 
-X 在，但 X 自己兩種都不能叫：不收請求，自己也沒有 exec 的 metatable。第一個字指到的夾 `X/<字>` 有 exec 的 metatable 時不算這一條；那時照「aos help 問誰」問那支程式。
+X 存在，但既不收請求，自己也沒有 exec metatable。除非第一個字指到有 exec metatable 的 `X/<word>`（依「aos help 問誰」查），否則套用這條。
 
-- stderr 一句，說 X 是什麼、接著打什麼。例：沒跑著的東西；一般的夾，用 `aos ls X` 看裡面。
-- X 是夾、又沒帶字時，`X/<字>` 那份清單照樣印在 stdout，上面有它的標頭行：工具箱會列出每個工具。底下沒附東西，stdout 就是空的。
-- X 是檔時，那一句對可執行檔說用 `aos exec X` 跑、收什麼照它自己的約定，對其他的檔說用 `aos read X` 讀。
+- 在 stderr 印一句話，說 X 是什麼、接著該打什麼。例如：一個停掉的東西；一個普通的夾，用 `aos ls X` 查看。
+- 夾沒給字時，還是要在 stdout 的標頭下印 `X/<word>` 清單：工具箱列出它的工具。如果什麼都沒附，stdout 就是空的。
+- 可執行檔，依檔自己的約定建議 `aos exec X`；不然建議 `aos read X`。
 - 返回碼 1。
 
 ### aos help 的返回碼
 
 | 返回碼 | 什麼時候 |
 |---|---|
-| 0 | 印出了一組，而且不是「aos help 遇到不能叫的」 |
-| 1 | X 自己不能叫；見「aos help 遇到不能叫的」 |
-| 2 | 叫法不對：X 不存在，或被問的每一邊都不認得那些字 |
+| 0 | 印出了一組，而且「aos help 遇到不能叫的」不適用 |
+| 1 | X 本身不能叫；見「aos help 遇到不能叫的」 |
+| 2 | 叫錯了：X 不存在，或被問的面都不認得這些字 |
 
-- 一邊答了、另一邊不認得那些字：只印答了的那組，返回碼 0。
-- 一邊答了、另一邊因為別的原因失敗：印答了的那組，另一邊在 stderr 說一句，返回碼 0。
-- 每一邊都不認得那些字：被問的那一級在 stdout 印的說明原樣交出來，不加標頭行。
+- 一面有答案、另一面不認得這些字時，只印有答案的那組，返回 0。
+- 一面有答案、另一面是別的失敗時，印有答案的那組，在 stderr 用一句話說明另一面的失敗，返回 0。
+- 沒有任何一面認得這些字時，把被問各級的 stdout 原封不動送出，不加標頭。

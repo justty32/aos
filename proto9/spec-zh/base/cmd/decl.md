@@ -1,92 +1,63 @@
-這份是基礎通用規範的支線「aos 指令」切出來的「說出宣告」：`aos decl X [字…]` 去讀 X 在 `.decl` 裡宣告的，一條一行印出來，不叫 X；`--claims` 印 X include 了什麼；`--check` 在 decl-check.md；細項在檔尾。
+這份是基礎規範「aos 指令」支線的子支線，管「拿規範夾檢查一個物件」：`aos decl --check X --spec Y [--test] [-v]` 對 X 跑 Y 的 decl 檔裡的 requires，並逐條回報；細項在最後。
 
-# base：aos 指令的說出宣告
+# base：用 aos 指令檢查物件
 
 ← [cmd](readme.md)
 
-`.decl`、「一份宣告」「宣告的鍵」「哪一條宣告來答」「不指定哪一邊時」「宣告只是一句話」「誰寫宣告」見 [decl.md](../decl.md)；「include」「位址」見 [decl-include.md](../decl-include.md)；寫錯時怎樣見 [decl-detail.md](../decl-detail.md)；「help」「help 後面接字」見 [call-help.md](../call-help.md)；「aos help 問誰」見 [help.md](help.md)；「自己印的字與返回碼」見 [main.md](main.md)；`aos call` 怎麼用宣告見 [req.md](req.md) 的「aos call 先看宣告」。下面的 X 是被問的物件。
+decl 檔、四個位置、`test/`、「require 的結果」、「環」、「何時檢查」：見 [decl.md](../decl.md)。檔寫錯時會怎樣：見 [decl-detail.md](../decl-detail.md)。「自己印的字與返回碼」：見 [main.md](main.md)。下面 X 是被檢查的物件，Y 是規範夾。
 
 ## aos decl
 
-`aos decl X [字…]` 印出 X 宣告它能被怎麼叫。
+`aos decl --check X --spec Y [--test] [-v]` 檢查 X 合不合 Y。這是 `aos decl` 唯一的用法；`aos decl` 後面接別的字，都是用法錯誤。
 
 ```
-$ aos decl X
-.	{"help": "a mail box"}
-req a ls	{"help": "list the letters", "changes": false}
-req a send	{"help": "send a letter, the text on stdin"}
-
-$ aos decl X a
-req a ls	{"help": "list the letters", "changes": false}
-req a send	{"help": "send a letter, the text on stdin"}
-
-$ aos decl X req a send --to /abs/root hello
-req a send	{"help": "send a letter, the text on stdin"}
+$ aos decl --check /r/agents/a --spec /r/spec/agent/timer
+ok	decl.json#/requires/0	exit 0	52ms
+ok	decl.json#/requires/1	exit 0	31ms
+fail	decl.json#/requires/2	exit 1	29ms	(the last line of its stderr)
+summary	does not fit	/r/agents/a	/r/spec/agent/timer	2 passed, 1 failed, 1 files, 0 bad	118ms
 ```
 
-- 它照「.decl」找到 X 的宣告，展開 include，從那裡答。工具的夾照「誰寫宣告」當成一條 `exec`。答的是 X 說的，不是 `aos` 知道的。
-- X 是名字以 `.json` 結尾的一般檔（介面檔）：當成一份宣告讀。
-- 一條一行：鍵、一個 TAB、那一條的值寫成一行 JSON。
-- 不帶字：全部印出來，`.` 在最前面，其他照鍵排。
-- 帶字：鍵是這些字開頭的全部印出來。第一個字是 `exec` 或 `req`，只看那一邊；不是，兩邊都看，拿鍵裡 `exec`、`req` 後面的字來比；第一個字是另外六個基礎操作之一時，那個操作的鍵也看，從鍵的第一個字比起。鍵裡的 `<名字>` 對得上任何一個字。只帶一個 `.`：只印 `.` 那一條。
-- 沒有這些字開頭的鍵：印「哪一條宣告來答」找到的那一條。第一個字不是 `exec` 或 `req` 時，照「不指定哪一邊時」兩邊各找，找到的都印。
-- 寫錯的（讀不成的檔、兩份撞了的鍵、不合的條、寫錯或找不到的 include）：一件一行提醒，印在 stderr。返回碼不因為這些變。
-- X 一定要給。沒給是用法錯。
+- 它照 decl 檔的位置，讀 Y 的 decl 檔，每個檔的每條 require 都跑。X 不會被問別的事：問 X 什麼，都寫在 requires 裡。
+- `--test` 讀 `Y/test/*.json`，不讀那四個位置。
+- `-v` 在每條 require 的結果前多印一行：送給 `use` 的那一行。
+- 選項可以放在任何位置；`--spec` 取下一個字。X 是唯一不是選項的字。
+- `bin/aos-decl-check` 是同一支程式：直接跑 `aos-decl-check X --spec Y [--test] [-v]`，印出的行和返回碼都一樣。requires 做子檢查時，透過 `AOS_DECL_CHECKER` 叫它。
 
-### aos decl 不叫任何東西
+## 報告
 
-對物件帶 `--check` 除外，那會問它的 `help`，見 [decl-check.md](decl-check.md) 的「aos decl --check」。
+一條 require 一行，欄位用 TAB 隔開，順序照 requires 跑的順序。
 
-- 它不發請求，也不跑 X，也不跑別的程式。只讀檔。
-- 沒跑著的 X 一樣問。
-- 它不看 X 收不收請求、能不能跑，也不判那些字對不對。
-- 宣告沒變，再問一次印的一樣。
-
-### aos decl 的返回碼
-
-| 返回碼 | 什麼時候 |
+| 行 | 欄位 |
 |---|---|
-| 0 | 印出了至少一條 |
-| 1 | X 在，對這些字沒有宣告。stdout 是空的，stderr 說一句 |
-| 2 | 叫法不對：沒給 X、X 不存在、X 前面有 `--check`、`--claims` 以外的旗標，或兩個都有 |
+| 跑了的 require | `ok` 或 `fail`；`<file>#/requires/<i>`；`exit N`、`timeout Nms`、`not run` 或 `no use: <use>`；時間 `Nms`；原因（只在 `fail` 且有原因時才有） |
+| 已在檢查中的一對 | `pass`、`-`、`cycle: already being checked` |
+| 壞檔 | `fail`、`<file>`、`bad file: <reason>` |
+| Y 沒有 decl 檔 | `fail`、`-`、`bad file: no decl in <Y>` |
+| `-v` 在 require 前 | `sent`、`<file>#/requires/<i>`、送出的那一行 |
+| 最後一行 | `summary`、`fits` 或 `does not fit`、X、Y、`P passed, F failed, N files, B bad`、總時間 |
 
-X 沒有宣告的情況：沒有 `.decl` 又不是工具的夾、X 是名字不以 `.json` 結尾的檔、沒有一條來答（`.decl` 是空的夾也是）。
+- `<file>` 是 decl 檔從 Y 算起的路徑。
+- 原因是給人看的：取該 require 的 stderr 最後一行，沒有就取它的 stdout 最後一行。它從來不拿來判定。
+- summary 裡的 X 和 Y 是絕對路徑。
 
-## aos decl --claims
+## aos decl 的返回碼
 
-`aos decl --claims X` 印 X 宣稱了什麼：X 的宣告做的每一個 include，與那些 include 進來的又 include 的。
-
-```
-$ aos decl --claims X
-aos-spec/proc
-aos-spec/agent	agent
-/abs/path/to/common.json/a
-```
-
-- 一個 include 一行，照碰到的順序，同一個位址帶同樣的 `at` 只印一次：位址；掛在字底下的，後面一個 TAB 與 `at` 的字（一層層的接起來，外層在前）。
-- `/`、`$AOS_HOME/`、`aos-spec/` 開頭的位址照寫的印；相對的印成它算到的絕對路徑。
-- 找不到的 include 也印，提醒印在 stderr。寫錯的一項不印。
-- 標記（沒有呼叫的介面）不加任何一條，要在這裡才看得到。
-
-### aos decl --claims 的返回碼
-
-| 返回碼 | 什麼時候 |
+| 返回碼 | 何時 |
 |---|---|
-| 0 | 印出了至少一行 |
-| 1 | X 沒有 include 任何東西；stdout 是空的，stderr 說一句 |
-| 2 | 叫法不對，跟不帶 `--claims` 一樣；或 X 後面有字 |
+| 0 | X 合 Y：每條 require 都過、沒有壞檔、至少有一個檔 |
+| 1 | X 不合 Y：有 require 失敗、有壞檔，或 Y 沒有 decl 檔 |
+| 2 | 用法錯：沒有 `--check`、沒有 X 或不只一個、沒有 `--spec`、有不認得的選項。stderr 印一行說明，再印用法 |
 
 ## 細項
 
 ### aos decl
 
-- `aos decl .` 問的是現在的資料夾。`aos decl X .` 只問 `.` 那一條。
-- X 的寫法跟 `aos exec` 收的一樣，是路徑。X 後面的字不會被接成路徑，也不看 `X/<字>/.decl`。
-- X 前面 `-` 開頭的字是旗標，只收 `--check` 或 `--claims`，別的返回碼 2。X 本身是 `-` 開頭的，前面放 `--`。
-- 鍵照字元的順序排。
-- 提醒行是 `aos: warning: ` 加一句，說是哪個檔、哪個鍵、為什麼不算。
+- 用法行是 `aos decl --check X --spec Y [--test] [-v]`。`--spec` 沒給值、X 是空的或 Y 是空的，都是用法錯誤。以 `-` 開頭但不是選項的字，也是用法錯誤。
+- Y 在叫的時候讀；require 可以改變 X 的行為，但改不了 Y。
+- 檢查有跑時（返回碼 0 或 1），一定會印 summary 行；用法錯誤時，stdout 什麼都不印。
 
 ### aos decl 的返回碼
 
-- 那一句是一行 `aos: `：寫出 X 與那些字，說沒有宣告與為什麼，例 `aos: X a ls: nothing declared (X has no .decl)`。
-- X 是面向夾、沒有 `.decl`：再多一行，見 aos規範/base/ext 的「面向夾的提示」。
+- 檢查程式自己起不來或被 signal 打斷，返回碼就是那個碼或 128+n，和任何程式一樣。
+- require 叫的 `aos decl --check` 是子檢查：它的返回碼就是那條 require 的結果，和別的一樣。

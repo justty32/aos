@@ -19,8 +19,8 @@ What is checked:
   links                 the file is there; same folder, one level up or one level down only
   skeleton              a first-line sentence, one "#" below it, a "←" line (the readme.md of <target> itself may go
                         without: the top of the whole tree has none), no "#####", no "1." lists, contents last
-  --same-as             the same folders and .md files, and in each .md the same order of heading levels; programs and
-                        decl.json are in the master tree only, so other files are not compared
+  --same-as             the same folders and .md files, and in each .md the same order of heading levels; programs,
+                        decl.json and decl/ and test/ folders of files are in the master tree only, so other files are not compared
 
 Files, all beside this one: this entry reads the arguments and prints the answer; speccheck.py checks one tree; specsame.py
 does --same-as; specread.py reads folders, lines, headings and links for both.

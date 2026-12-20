@@ -27,7 +27,7 @@ An agent carries eca at level X by declaration: it is an eca if its list names e
 
 ## What eca declares a call costs
 
-X's declaration (`X/.decl/`, see "How a running object writes" in aos-spec/base/decl) gives a `"cost"` (see "One cost" in aos-spec/base/cost) to the calls that may start a CLI. The kind `slot` is how many slots of the eca kernel the call holds (see aos-spec/agent/eca/kernel). It is declared with or without `AOS_ECA_KERNEL`.
+X's `.cost` (see "The cost table" and "One cost" in aos-spec/base/cost) gives a cost to the calls that may start a CLI. The kind `slot` is how many slots of the eca kernel the call holds (see aos-spec/agent/eca/kernel). It is declared with or without `AOS_ECA_KERNEL`.
 
 - `req eca open`: `{"slot": 1, "mem": null}`: the screen's CLI holds one slot while it runs; its memory is not said. Its `"exit"` gives 1 as `not opened: no screen for this llm, a model call running without it, or no slot free`.
 - On an eca, `req agent say` and `req agent ask`: `{"slot": [0, 1], "sec": [0, <the llm time limit>]}`: a round may start the CLI, which then holds one slot, or be answered without it, within the llm time limit in seconds (see the branch [timeout.md](timeout.md)).

@@ -6,7 +6,7 @@ This file contains main of the timer spec: connecting timer to agent; `add`, `rm
 
 Request, where requests are accepted, end frame, "Programs to run later": see aos-spec/base/req. exec, "File names and lookup": see aos-spec/base. proc, `ctl stop`, log: see aos-spec/proc. The kernel's `kill`, `sleep`, `wake`, `X/kernel/procs`, `ls`: see aos-spec/proc/kernel. Event ids: see aos-spec/proc/hook. say, `--queue`, status, cwd, `AOS_AGENT_SELF`, `before_tool`, `started`, emit, park, "Carry on from the instance": see aos-spec/agent. Below, X is an agent's endpoint.
 
-The shape of each call (its usage, flags, defaults, stdin, stdout, the columns of `ls`) is in [decl.json](decl.json). The rules below are what the calls mean.
+The shape of each call (its usage, flags and defaults) is what `X agent timer help` prints. [decl.json](decl.json) holds the read-only checks that X fits this spec, and `test/` the one that adds a real timer and waits for it (see aos-spec/base/decl). The rules below are what the calls mean.
 
 ## Where it runs
 
