@@ -47,3 +47,4 @@
 | [audit-fix-core-1220](audit-fix-core-1220/README.md) | audit-fix-core-1220：top.md 第 6、27、7、26、5、15、23 項已修並交；21 除 timer 名與來源端 tools get 外已交；22 由 updatable-1220 做；本線四個 harness 已登記進 test/run。 |
 | [updatable-1220](updatable-1220/README.md) | updatable 規範（proto9/spec/proc/updatable/，散文＋decl v2）寫好，程式跟上：agent 留一份「當初從原始碼夾拿的」當底、`src diff`／`src merge` 照 Debian conffile 三方比對、存檔讀不懂就不起且不覆寫；kernel、llm kernel、eca kernel、webchat 也合；兩個字名（`src diff`、`src merge`）等他點頭，llm kernel 幾個存檔讀不懂時還會蓋掉沒修。 |
 | [audit-fix-misc-1220](audit-fix-misc-1220/README.md) | audit-fix-misc-1220：修 alt-audit 的小項 8、9、13、30、17、31、32、16、28、4、12；還開著的：pycache 剩 aospath 自己那個 .pyc、timer 輸出不設上限、json_get 讀檔不設大小上限（要數字）、compact 與回合同時叫兩個 CLI（要方向）。 |
+| [newcomer-r2-1220](newcomer-r2-1220/README.md) | 新人從零裝 aos 第二輪（釘 50b167853、兩隻全新 haiku）跑完：K1 一次就過，K7 沒過（知道怎麼做，卻不肯在 ask 的話下替自己加 kernel 領域，新的 K11 要他裁），另有七個小刺、一個試法，都沒修。 |
