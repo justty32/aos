@@ -1,0 +1,16 @@
+{
+  "_note": "Read-only checks of timeout.md, shell way. 0: 'llm timeout' the read form prints seconds and set or the default. 1: 'llm timeout' invalid input (abc, 0, -5, two words) exits non-zero, prints usage on stdout and the limit is unchanged (guarded).",
+  "use_way": "shell",
+  "requires": [
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent llm timeout </dev/null | grep -Eq '^[0-9]+(\\.[0-9]+)? s \\((the default|set)'"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "b=$(aos req \"$AOS_OBJ\" agent llm timeout </dev/null) || exit 1; ",
+      "for a in abc 0 -5 '1 2'; do o=$(aos req \"$AOS_OBJ\" agent llm timeout $a </dev/null 2>/dev/null); [ $? -ne 0 ] || exit 1; printf '%s' \"$o\" | grep -qi usage || exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" agent llm timeout </dev/null)\" = \"$b\" ] || exit 1; done"
+    ]
+  ]
+}

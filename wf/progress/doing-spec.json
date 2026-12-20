@@ -62,7 +62,8 @@
       "第 1 波 decl-proc-1220 交了：proc（decl/ 旁加 main、log、cwd）、proc/kernel、proc/hook、proc/ns、other/peer 五夾唯讀 decl，52 條 require，約 89 條規則有查，其餘留散文；fixture 分四檔 tree-proc-*.sh（agent-kernel、帶 log 的 proc、hook 持有者、兩隻真 --ns 的 proc、沒 hub 的 peer）；實作不合 2 條（proclib 不寫 X/state、prochook 沒擋非 before_ 的 -b）、散文沒說清的（hook 的 X 讀成面向夾 R/D、ns 夾裡 kernel 那頁沒地方放等）見 decl-proc-1220。",
       "第 1 波 decl-cmd-1220 交了：新規範 base/cmd（X＝aos 執行檔，decl/ 五檔 55 條，usage、碼 2、read/cat、exec、req/call 沒 sock、which）與 spec（spec/spec 一條：自己的 .exec 在 X 上得 0）；約 60 條規則有查、base/cmd 約 150 條與 spec/ 約 130 條留散文；實作不合 1 條（aos stat 不給路徑不指 cwd）、散文沒說清 7 處、要裁：唯讀 require 能否自建暫存夾當 metatable 樣本，見 decl-cmd-1220。",
       "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。",
-      "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。"
+      "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。",
+      "第 1 波 decl-agent-1220 交了：agent（decl/ 十檔 40 條：主頁 main、ctl、llm、detail，分支 ext、hook、from、timeout、tokens，source 經 X 的 src 查 S）、agent/mail（decl/ 四檔 25 條）、agent/goal（5 條）唯讀 decl；fixture 四檔 tree-agent-*（agent-hist、source 路徑反例、agent-mail、agent-goal 與 agent-nogoal）；source.md 補 timers.json 一行；實作不合 1 處（mail show 先印 n、dir，mail/main/detail.md:42）；source 自己當 X 要不要另開一夾等，見 decl-agent-1220。"
     ],
     "next": "第 1 波第二批 decl-agent-1220、decl-llm-1220 已派（12-20 下午）；之後第三批 decl-agentext、decl-eca，第 2 波 test/，第 3 波另出計畫。中文頁已出 repo，不再每批跑 spec-zh gen。",
     "see": [
@@ -71,7 +72,8 @@
       "[wave1](../thinking/2026-12/20/decl-fit0-1220/wave1.md)",
       "[decl-base-1220](../thinking/2026-12/20/decl-base-1220/README.md)",
       "[decl-proc-1220](../thinking/2026-12/20/decl-proc-1220/README.md)",
-      "[decl-cmd-1220](../thinking/2026-12/20/decl-cmd-1220/README.md)"
+      "[decl-cmd-1220](../thinking/2026-12/20/decl-cmd-1220/README.md)",
+      "[decl-agent-1220](../thinking/2026-12/20/decl-agent-1220/README.md)"
     ],
     "since": "2026-12-20"
   }

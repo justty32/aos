@@ -1,0 +1,33 @@
+{
+  "_note": "Read-only checks of main/send.md (numbers, sending, reading), in shell way, each starting with the mail probe. Every refused call is checked to exit non-zero (not 3 or 4), print English on stdout and leave the mailbox as it was (ls -a -j the same before and after); the recipient of every refused send is X itself, so a wrongly accepted letter would show in the mailbox. 0: ls exits 0 on any mailbox. 1: show and rm: a number that is not in the mailbox (999999999) is refused. 2: rm of a missing number deletes nothing (rest of the mailbox unchanged). 3: send: no title. 4: send: --to must be absolute (a relative path is refused). 5: send: neither --to nor --re. 6: send: a recipient that is not an agent root. 7: send: --topic with a TAB, and a topic over 80 characters. 8: send: a title with a TAB. 9: send --re of a number not in the mailbox. 10: send -j: stdin that is not a JSON object. 11: ls: filters (--in, --out, --new, -n K and the default 20 limit) pick the right rows; --topic T returns exactly the letters of that topic (checked for every topic present); a topic nobody has returns nothing and exits 0. Not asked: show and send that succeed (they change X: show removes the letter or marks it seen, send delivers), --keep, \"Gone after reading\".",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent mail ls",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail show 999999999 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ] && b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail rm 999999999 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); aos req \"$AOS_OBJ\" agent mail rm 999999999 >/dev/null 2>&1; [ $? -ne 0 ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --to \"$AOS_OBJ\" </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --to agent/x t </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send t </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --to /zz-no-such-agent-zz t </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --to \"$AOS_OBJ\" --topic \"$(printf 'a\\tb')\" t </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ] && b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --to \"$AOS_OBJ\" --topic \"$(printf 'x%.0s' $(seq 81))\" t </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --to \"$AOS_OBJ\" \"$(printf 'a\\tb')\" </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(aos req \"$AOS_OBJ\" agent mail send --re 999999999 t </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); o=$(printf '%s' nonsense | aos req \"$AOS_OBJ\" agent mail send --to \"$AOS_OBJ\" -j 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    [
+      "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; ",
+      "a=$(aos req \"$AOS_OBJ\" agent mail ls -a) || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent mail ls --in -a | awk -F\"\\t\" '$2!=\"in\"{exit 1}' || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent mail ls --out -a | awk -F\"\\t\" '$2!=\"out\"{exit 1}' || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent mail ls --new -a | awk -F\"\\t\" '$2!=\"in\" || $3!=\"new\"{exit 1}' || exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" agent mail ls -n 1 | wc -l)\" -le 1 ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls | wc -l)\" -le 20 ] || exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" agent mail ls -a | tail -n 20)\" = \"$(aos req \"$AOS_OBJ\" agent mail ls)\" ] || exit 1; ",
+      "o=$(aos req \"$AOS_OBJ\" agent mail ls --topic zz-no-such-topic-zz); [ $? -eq 0 ] && [ -z \"$o\" ] || exit 1; ",
+      "for t in $(",
+      "aos req \"$AOS_OBJ\" agent mail ls -a -j",
+      " | python3 -c 'import sys, json\n",
+      "for l in sys.stdin:\n    t = json.loads(l).get(\"topic\")\n    if t and t.isalnum(): print(t)' | sort -u); do ",
+      "n=$(aos req \"$AOS_OBJ\" agent mail ls -a | awk -F\"\\t\" -v t=\"$t\" 'NF==7 && $7==t' | wc -l); ",
+      "[ \"$n\" -ge 1 ] && [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a --topic \"$t\" | wc -l)\" -eq \"$n\" ] || exit 1; done"
+    ]
+  ]
+}

@@ -1,0 +1,11 @@
+# kinds-agent-main.tsv: which objects fit the agent spec (fsm-text agents, one carrying kernel too) and the specs agent-hist fits like the core agent; every pair not listed must not fit.
+agent	agent
+agent	agent-kernel
+agent	agent-hist
+proc	agent-hist
+base/req	agent-hist
+base/ext	agent-hist
+base	agent-hist
+agent/timer	agent-hist
+agent/mail	agent-hist
+agent/goal	agent-hist

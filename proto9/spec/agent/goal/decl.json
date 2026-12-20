@@ -1,0 +1,11 @@
+{
+  "_note": "Read-only checks of the goal extension (main.md), shell way. 0: probe: X carries goal (agent ext ls lists it) and the read word `agent goal` exits 0 (main: As an extension, goal commands/goal). 1: the read prints nothing exactly when no goal is set; the tool goal_done that goal set registers is in agent tools ls exactly when a goal is printed (main: goal, goal set, Where goal's things are). 2: optional, only when a goal is set: a notify hook on the done event is in agent hook ls and hook ls -a (main: goal set; positive control: agent-goal). 3: when none is set, goal_done is not in tools ls (main: goal clear, adding back leaves no goal). 4: X/agent/meta.json lists goal in ext (main: Adding and removing goal). Not checked here, they change things or start a round: goal set, done, clear, remind, the three events; the content and the counts are checked in the builder tree-agent-goal.sh.",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx goal && aos req \"$AOS_OBJ\" agent goal >/dev/null",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx goal && aos req \"$AOS_OBJ\" agent goal >/dev/null || exit 1; o=$(aos req \"$AOS_OBJ\" agent goal) || exit 1; n=$(aos req \"$AOS_OBJ\" agent tools ls | grep -c \"^goal_done\t\"); if [ -z \"$o\" ]; then [ \"$n\" -eq 0 ]; else [ \"$n\" -eq 1 ]; fi",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx goal && aos req \"$AOS_OBJ\" agent goal >/dev/null || exit 1; [ -n \"$(aos req \"$AOS_OBJ\" agent goal)\" ] || exit 0; aos req \"$AOS_OBJ\" agent hook ls | grep -q \"^done\t[1-9]\" || exit 1; aos req \"$AOS_OBJ\" agent hook ls -a | grep -q \"^done\t.*\tnotify\t\"",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx goal && aos req \"$AOS_OBJ\" agent goal >/dev/null || exit 1; [ -z \"$(aos req \"$AOS_OBJ\" agent goal)\" ] || exit 0; ! aos req \"$AOS_OBJ\" agent tools ls | grep -q \"^goal_done\t\"",
+    "aos req \"$AOS_OBJ\" agent ext ls | grep -qx goal && aos req \"$AOS_OBJ\" agent goal >/dev/null || exit 1; python3 -c 'import json,sys; sys.exit(0 if \"goal\" in json.load(open(sys.argv[1]))[\"ext\"] else 1)' \"$AOS_OBJ/agent/meta.json\""
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "_note": "Read-only checks of ext.md (page ext.md), shell way. 0: 'Two levels of ext' agent ext ls prints one name per line. 1: 'Two levels of ext' X ext ls lists agent. 2: 'What X's level can add and remove' ext rm agent exits non-zero and agent stays in the list (guarded). 3: 'Two levels of ext' / base/ext the lists equal the record in X/meta.json and X/agent/meta.json.",
+  "use_way": "shell",
+  "requires": [
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" agent ext ls </dev/null | awk '$0 !~ /^[A-Za-z0-9_-]+$/ {b=1} END {exit b}'"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" ext ls </dev/null | grep -qx agent"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" ext rm agent </dev/null >/dev/null 2>&1 && exit 1; aos req \"$AOS_OBJ\" ext ls </dev/null | grep -qx agent"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "for l in '' agent; do if [ -n \"$l\" ]; then f=\"$AOS_OBJ/agent/meta.json\"; o=$(aos req \"$AOS_OBJ\" agent ext ls </dev/null); else f=\"$AOS_OBJ/meta.json\"; o=$(aos req \"$AOS_OBJ\" ext ls </dev/null); fi; ",
+      "python3 -c 'import json,sys; a=sorted(json.load(open(sys.argv[1]))[\"ext\"]); b=sorted(sys.argv[2].split()); sys.exit(a != b)' \"$f\" \"$o\" || exit 1; done"
+    ]
+  ]
+}

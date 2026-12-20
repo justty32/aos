@@ -17,6 +17,7 @@ An agent stops after answering a round and waits for the next message. To keep i
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | As an extension (who can add it, adding and removing, where things are, stop and start again), `goal`, `set`, `done`, `clear`, `remind`, the three events |
+| Declaration | [decl.json](decl.json) | Read-only requires of an agent that carries goal: the extension is listed and the read word works, the read prints nothing exactly when the tool `goal_done` is not registered, the hook on `done` when a goal is set, `meta.json` ext; `_note` names the heading of each |
 | Implementation | [impl.md](impl.md) | Not required by the spec: where the hook and the tool that `goal set` registers are |
 
 Runnable files: none.

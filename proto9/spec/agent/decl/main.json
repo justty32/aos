@@ -1,0 +1,10 @@
+{
+  "_note": "Read-only checks of agent/main/main.md, in shell way. 0: the agent probe `agent status` (the probe of the whole agent folder). 1: sub-check against base/req (X takes requests). 2 main.md Where agent accepts requests: X/agent is a folder with a socket and no .exec, and X/agent/.sock answers the same calls without the leading agent (llm, history ls, status). 3 main.md say, and details say: an unknown word starting with - (alone, after, before the message, with --queue, and on ask) exits exactly 2 with English on stdout and queues nothing (history unchanged; the parser refuses before anything is queued; the probe first, since a kernel also exits 2). Not written: the rest of main.md (say, ask, listen, chat, exit code 3) changes the agent or waits for a round; restart.md has nothing read-only (see restart.json: none).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent status",
+    "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ\" --spec \"$AOS_SPEC/../base/req\"",
+    "a() { aos req \"$AOS_OBJ\" agent \"$@\"; }\na status >/dev/null 2>&1 || exit 1\n[ -d \"$AOS_OBJ/agent\" ] && [ -S \"$AOS_OBJ/agent/.sock\" ] && [ ! -e \"$AOS_OBJ/agent/.exec\" ] || exit 1\n[ \"$(a llm)\" = \"$(aos req \"$AOS_OBJ/agent\" llm)\" ] || exit 1\n[ \"$(a history ls -a)\" = \"$(aos req \"$AOS_OBJ/agent\" history ls -a)\" ] || exit 1\naos req \"$AOS_OBJ/agent\" status >/dev/null",
+    "a() { aos req \"$AOS_OBJ\" agent \"$@\"; }\na status >/dev/null 2>&1 || exit 1\nh=$(a history ls -a)\nfor w in \"-x\" \"hi -x\" \"-x hi\" \"--queue -x\"; do\n  o=$(a say $w 2>/dev/null); [ $? -eq 2 ] && printf '%s\\n' \"$o\" | grep -q '[A-Za-z]' || exit 1\ndone\no=$(a ask -t 1 -x 2>/dev/null); [ $? -eq 2 ] && [ -n \"$o\" ] || exit 1\n[ \"$h\" = \"$(a history ls -a)\" ]"
+  ]
+}

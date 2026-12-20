@@ -1,0 +1,15 @@
+{
+  "_note": "Read-only checks of main/event.md (events, hooking up to agent), in shell way, each starting with the mail probe. 0: the probe. 1: mail_notify: the event new_mail is in agent hook ls, and its hook named mail_notify (when listed) points at S/agent/hooks/new_mail/notify/mail_notify of the source (X src); the builder gives agent-mail the default hook as a positive control. 2: mail's success and failure: mail commands never print to stderr (a refused show, rm, send and put, an unknown word and help, stderr empty, and the exit code is not 3 or 4). 3: Hooking up to agent: help of mail names send, ls, show, rm and put, each at the start of a line. Not asked: events emitted (need a letter taken in: test), the startup event, taking in at start, removing socks when stopping, log lines on error (all change X or need a stop).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent mail ls",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; aos req \"$AOS_OBJ\" agent hook ls | cut -f1 | grep -qx new_mail || exit 1; h=$(aos req \"$AOS_OBJ\" agent hook new_mail ls | awk -F\"\\t\" '$1==\"mail_notify\"{print $3}'); [ -z \"$h\" ] && exit 0; s=$(aos req \"$AOS_OBJ\" src) || exit 0; [ \"$h\" = \"$s/agent/hooks/new_mail/notify/mail_notify\" ] && [ -x \"$h\" ]",
+    [
+      "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; ",
+      "for c in 'show 999999999' 'rm 999999999' 'send --to \"$AOS_OBJ\"' 'send --to rel t' 'zz-no-such-word' 'help zz-no-such-word'; do ",
+      "e=$(eval \"aos req \\\"\\$AOS_OBJ\\\" agent mail $c\" 2>&1 >/dev/null </dev/null); rc=$?; [ -z \"$e\" ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] || exit 1; done; ",
+      "e=$(printf nonsense | \"$AOS_OBJ/agent/mail/.exec\" put 2>&1 >/dev/null); [ -z \"$e\" ]"
+    ],
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" agent mail help) || exit 1; for w in send ls show rm put; do printf '%s\\n' \"$o\" | awk -v w=$w '$1==w{f=1} END{exit !f}' || exit 1; done"
+  ]
+}

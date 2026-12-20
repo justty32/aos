@@ -1,0 +1,11 @@
+{
+  "_note": "Read-only checks of main/main.md (mail: main), in shell way. Every one starts with the mail probe (agent mail ls) so nothing passes on an object that has no mailbox. 0: the probe, ls exits 0 (an empty mailbox is not an error). 1: Delivery: X/agent/mail/.exec exists and is executable. 2: put: text that is not JSON, a JSON that is not an object, and an empty stdin are each refused (non-zero, not 3 or 4, English on stdout) and the mailbox is the same before and after. 3: put: a letter missing id, from, to or title is refused the same way. 4: put: the delivery program takes only put; another word or no word is refused (non-zero, English on stdout). A good put changes X, so it is not asked here (test, and the builder tree-agent-mail.sh delivers real letters to agent-mail and checks they are listed). Not asked: the stopped-R line, numbering and new_mail on put (they change X), unreadable letters deleted (needs a stop), log text (needs an error).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" agent mail ls",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; [ -x \"$AOS_OBJ/agent/mail/.exec\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); for j in 'nonsense' '[1]' '\"str\"' ''; do o=$(printf '%s' \"$j\" | \"$AOS_OBJ/agent/mail/.exec\" put 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] || exit 1; done; [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" agent mail ls -a -j); for j in '{\"from\":\"/a\",\"to\":\"/b\",\"title\":\"t\"}' '{\"id\":1,\"to\":\"/b\",\"title\":\"t\"}' '{\"id\":1,\"from\":\"/a\",\"title\":\"t\"}' '{\"id\":1,\"from\":\"/a\",\"to\":\"/b\"}'; do o=$(printf '%s' \"$j\" | \"$AOS_OBJ/agent/mail/.exec\" put 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ $rc -ne 3 ] && [ $rc -ne 4 ] && [ -n \"$o\" ] || exit 1; done; [ \"$(aos req \"$AOS_OBJ\" agent mail ls -a -j)\" = \"$b\" ]",
+    "aos req \"$AOS_OBJ\" agent mail ls >/dev/null 2>&1 || exit 1; for a in \"\" ls zz-no-such-word; do o=$(\"$AOS_OBJ/agent/mail/.exec\" $a </dev/null 2>/dev/null); rc=$?; [ $rc -ne 0 ] && [ -n \"$o\" ] || exit 1; done"
+  ]
+}

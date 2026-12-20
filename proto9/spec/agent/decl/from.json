@@ -1,0 +1,12 @@
+{
+  "_note": "Read-only checks of from.md, shell way. 0: '--from' a relative --from is refused by say, ask and chat (non-zero) and history is unchanged (guarded).",
+  "use_way": "shell",
+  "requires": [
+    [
+      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
+      "b=$(aos req \"$AOS_OBJ\" agent history ls -j </dev/null) || exit 1; ",
+      "for c in say ask chat; do aos req \"$AOS_OBJ\" agent $c --from rel hi </dev/null >/dev/null 2>&1 && exit 1; done; ",
+      "[ \"$(aos req \"$AOS_OBJ\" agent history ls -j </dev/null)\" = \"$b\" ]"
+    ]
+  ]
+}

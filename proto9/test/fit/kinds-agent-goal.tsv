@@ -1,0 +1,18 @@
+# kinds-agent-goal.tsv: the agent/goal spec on the objects that carry goal; the core agent carries it too (fsm-text lists it); every pair not listed must not fit.
+agent/goal	agent-goal
+agent/goal	agent
+agent/goal	agent-kernel
+proc	agent-goal
+base/req	agent-goal
+base/ext	agent-goal
+base	agent-goal
+agent/timer	agent-goal
+agent	agent-goal
+agent/mail	agent-goal
+proc	agent-nogoal
+base/req	agent-nogoal
+base/ext	agent-nogoal
+base	agent-nogoal
+agent/timer	agent-nogoal
+agent	agent-nogoal
+agent/mail	agent-nogoal

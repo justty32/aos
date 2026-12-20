@@ -1,0 +1,11 @@
+# kinds-agent-mail.tsv: which objects fit agent/mail (an agent with a mailbox) and the other specs the agent-mail agent fits like the core agent; every pair not listed must not fit.
+agent/mail	agent
+agent/mail	agent-kernel
+agent/mail	agent-mail
+proc	agent-mail
+base/req	agent-mail
+base/ext	agent-mail
+base	agent-mail
+agent/timer	agent-mail
+agent	agent-mail
+agent/goal	agent-mail

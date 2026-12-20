@@ -34,3 +34,4 @@
 | [llm-from-1220](llm-from-1220/README.md) | llm-from-1220 線的紀錄：agent 的 llm 那行不必再寫 `--from <自己>`，agent 把自己的根放進 stdin 的 `"agent"`，llm kernel 拿它當呼叫者。 |
 | [spec-zh-out-1220](spec-zh-out-1220/README.md) | spec-zh-out-1220：thinking/ 底下的 README（線、日索引、月索引）改算一般頁 8 KB；中文規範頁 proto9/spec-zh/ 出 repo（不追蹤、忽略，硬碟上的留著），要時 `wf/tools/spec-zh sync` 產生與同步；剩幾份超大小的舊檔沒拆。 |
 | [alt-audit-1220](alt-audit-1220/README.md) | Index of the alt-audit-1220 audit of proto9 (code vs spec, spec consistency, test gaps, security, quality, newcomer docs): one row per findings file, then the findings that matter most. |
+| [decl-agent-1220](decl-agent-1220/README.md) | 線 decl-agent-1220（decl-all 第 1 波第二批）把 agent、agent/mail、agent/goal 三夾的唯讀 decl 寫在散文旁（70 條 require）、fixture 加四檔 tree-agent-*；實作不合 1 處（mail show 先印 n、dir）與散文沒說清的幾處留給窗口。 |
