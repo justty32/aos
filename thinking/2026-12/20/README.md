@@ -50,3 +50,4 @@
 | [newcomer-r2-1220](newcomer-r2-1220/README.md) | 新人從零裝 aos 第二輪（釘 50b167853、兩隻全新 haiku）跑完：K1 一次就過，K7 沒過（知道怎麼做，卻不肯在 ask 的話下替自己加 kernel 領域，新的 K11 要他裁），另有七個小刺、一個試法，都沒修。 |
 | [small-fix-b-1220](small-fix-b-1220/README.md) | 一批小修：aos-shutdown／aos-boot 不再把 CLI 起的剪貼簿小程式（wl-copy）算進樹、停樹前樹裡有 webchat 在送話就在 stderr 警告一行照停、替身夾規範寫進 base/real.md、tool/ 與 lualib 的舊條號換成節名、新人第二輪 K12～K16 的字修掉；這條線沒有開著的。 |
 | [audit-tails-1220](audit-tails-1220/README.md) | audit-tails-1220：他 12-20 傍晚五個裁決都做了（json_get 等 1 MiB 上限、compact 與回合一次一個、llm kernel 壞 tools 退 2、example 守 portable、webchat 自產 W/webchat/token），llm kernel outbox.json 讀不懂不起；另把 usage ledger 每個被拒輸入限 4096 bytes；還開著：分頁腳本要帶 token、N4、abstract socket、setsid 子行程、aospath .pyc、timer 輸出上限、webchat 內部 3、mail decl .exec、preset 說明欄。 |
+| [mnt-eca-1220](mnt-eca-1220/README.md) | mnt-eca-1220：從 aos-mount 掛載的夾（只有 .exec 連到 stub、沒有 meta.json）打 aos call eca 會找錯 agent，已修（obj_of_self 認 stub）、補了測試；待窗口換版後在掛載裡再試一次。 |

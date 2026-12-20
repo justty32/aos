@@ -69,6 +69,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 | blueprint-link | blueprint-link.sh | `aos-blueprint` make() on a base whose `agent/` is a link to an outside folder: the outside folder is unchanged, the copy is a real folder with the edits, a second build only compares. No kernel |
 | peer-link | peer-link.sh | A hub commit holding `tree -> <victim>` and `mail/me/peer -> <outside>` (a bare repo in the work folder, no network): after `peergit.ready`, the list write and `unload`, victim and outside are untouched, for a new clone and one made before the fix; no link left in the clone. No kernel |
 | webchat-http | webchat-http.sh | webchat's HTTP port (wcpage's Server with a stub W, no token): a `Host` other than `127.0.0.1:<port>` / `localhost:<port>` is 403; a negative `Content-Length` is 400; one connection over the cap is closed at once; an idle connection ends (idle limit set to 1 s). No kernel |
+| stub-view | stub-view.sh | A folder's `.exec` stub (aosmt.place_stub) gives its install program the folder: `aos exec F eca help x` with meta.json, and with none: through a view of links (`aos exec V eca`, `aos call eca` with cwd V, as aos-mount shows it), the stub run alone in a copy without meta.json; `obj_of_self` of mail-exec the same; another program's stub and `AOS_OP` not exec give none. No kernel |
 
 ## Harnesses in `fit/`
 

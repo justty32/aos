@@ -8,6 +8,7 @@ NAMES = {'read': ('ls', 'read')}
 MAPPED = {'exec': '.exec', 'read': '.ls', 'decl': '.decl'}     # operation (or decl: aos-spec/base/decl) -> its key in "mapping"
 KEYS = ('.exec', '.ls', '.sock', '.decl')             # the keys this version reads; others are left for later
 META_MAX = 1 << 20
+STUB_MAX = 4096      # bytes: a stub is far smaller; a bigger .exec is not read whole
 
 warn = None     # the aos command sets this to say one line; unset (kernel, agent), warnings are dropped
 
@@ -273,6 +274,10 @@ def runnable(t):
 
 
 def obj_of_self(argv0):
+    """AOS_OBJ when AOS_OP is exec and this program (argv0) is that folder's exec metatable: the file itself (a link to it,
+    a meta "mapping" naming it), or the folder's stub of it ("Links into the install" in aos-spec/proc/portable: the stub
+    tells the program its folder, and a view of the folder, as aos-mount makes, may show the stub with no meta.json).
+    -> the folder, or None."""
     env = os.environ
     obj = env.get('AOS_OBJ')
     if env.get('AOS_OP') != 'exec' or not obj or not os.path.isdir(obj):
@@ -281,9 +286,22 @@ def obj_of_self(argv0):
         f = find_mt(obj, 'exec', env)
     except MtppError:
         return None
-    if f and os.path.realpath(f) == os.path.realpath(argv0):
+    if f and (os.path.realpath(f) == os.path.realpath(argv0) or _is_stub_of(f, argv0)):
         return obj
     return None
+
+
+def _is_stub_of(f, argv0):
+    """f (followed through links) is the stub stub_text writes for the program argv0."""
+    try:
+        with open(f, 'rb') as fh:
+            have = fh.read(STUB_MAX + 1)
+    except OSError:
+        return False
+    if not have.startswith(b'#!/bin/sh\n') or len(have) > STUB_MAX:
+        return False
+    progs = {os.path.abspath(argv0), os.path.realpath(argv0)}
+    return any(have == stub_text(stub_target(p)).encode() for p in progs)
 
 
 def stub_target(prog):

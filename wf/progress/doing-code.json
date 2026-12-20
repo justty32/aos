@@ -81,7 +81,8 @@
       "（他 12-20 授權）換版時把 aos-private 的 spec-translator、butler、opus 的 .exec 絕對連結刪掉，改成 meta.json 的 mapping（$AOS_HOME/…，見 proto9/spec/proc/portable/ 與 portable-1220 README），在活樹上確認起得來；取代先前「spec-translator .exec 改回連結」那件。",
       "12-20 19:48 他換版（裝 592939edb，dirty no），全部 proc 起來；當晚窗口只做了 chores timer_failed hook 重掛（拿掉 --status，標題改 FAILED: 開頭，試寄過 rc 0）。其餘各項明天做。",
       "12-20 晚發現（portable 改壞的）：在掛載的 ~/aos/mnt/repo-aos/main 打 aos call eca open -a 會錯成「/home/lorkhan/aos/home/lib/agent takes no requests」。原因：掛載裡的 eca 夾只有 .exec（連到活樹的 stub），沒有 meta.json；stub 設了 AOS_OBJ，但 lib/base/aosmt.py obj_of_self 要求 find_mt(obj) 的 realpath 等於 argv0（eca-attach），碰到 stub 就不認，退回用 argv0 推出 lib/agent。在活樹本身的夾裡打是好的。明天修：obj_of_self 也要認「stub 指向 argv0」，並看掛載要不要帶 meta.json；修完補測試（從掛載與從連結呼叫 eca）。暫時的路：cd ~/aos/run/kernel/procs/repo-aos/kernel/procs/main 再打。",
-      "他 12-20 晚裁（選項框）：兩台信等公司換版——公司還是舊版，收信要 status，家機新版寄過去的會被拒；下次到公司先換版，同時 maigpt-page 分頁腳本要先改成帶 W/webchat/token（X-Aos-Bridge），不然分頁全 403。以後換版窗口另開不在 aos 體系內的 Claude session 當保險（dev-env/04 第 0 步）。"
+      "他 12-20 晚裁（選項框）：兩台信等公司換版——公司還是舊版，收信要 status，家機新版寄過去的會被拒；下次到公司先換版，同時 maigpt-page 分頁腳本要先改成帶 W/webchat/token（X-Aos-Bridge），不然分頁全 403。以後換版窗口另開不在 aos 體系內的 Claude session 當保險（dev-env/04 第 0 步）。",
+      "mnt-eca-1220 已修（上一條「從掛載的夾打 aos call eca open -a 找錯 agent」）：lib/base/aosmt.py obj_of_self 也認「這夾的 .exec 是為這支程式寫的 stub」，不必有 meta.json；aos-mount 不改。換完在 ~/aos/mnt/repo-aos/main 打 aos call eca peek status 看是 main 的，再試 open -a。mail-exec 等經 stub 跑的一併好。"
     ],
     "see": [
       "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
@@ -91,7 +92,8 @@
       "[eca-slot-1220](../thinking/2026-12/20/eca-slot-1220/README.md)",
       "[mail-v2-1220](../thinking/2026-12/20/mail-v2-1220/README.md)",
       "[timer-src-1220](../thinking/2026-12/20/timer-src-1220/README.md)",
-      "[llm-from-1220](../thinking/2026-12/20/llm-from-1220/README.md)"
+      "[llm-from-1220](../thinking/2026-12/20/llm-from-1220/README.md)",
+      "[mnt-eca-1220](../thinking/2026-12/20/mnt-eca-1220/README.md)"
     ],
     "since": "2026-12-20"
   },
