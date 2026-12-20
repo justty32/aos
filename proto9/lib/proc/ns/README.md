@@ -13,4 +13,7 @@ kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、�
 - `nslist.py`：命名空間的清單：讀一個清單檔並檢查、把幾份合成一份、寫紀錄。出錯時說清單檔與鍵，不說 env 的值。
 - `nsbwrap.py`：合好的清單在 Linux 上怎麼做：fs、net、ps 用 bwrap，mem、cpu 用 systemd 的使用者 scope（cgroup v2）；起之前先說這台做不到什麼。
 - `kernns.py`：kernel 怎麼關它起的 proc：讀哪幾份清單（共用的 `X/kernel/ns.json` 在前，再來是 `exec --ns` 的檔，每次起之前重讀）、一定給的、把 kernel 自己藏起來、紀錄寫在 `P/ns/list.json`。kernel 的 `kernexec`、`kernlib` 用它。
+- `kernnsplace.py`：一次起動的各個「放哪裡」與為它們開的 fd（`Plan`），以及 kernel 自己的端點底下哪些可以給（`kept_away`）。
+- `kernnsneed.py`：關起來的 proc 要跑起來需要什麼，唯讀給（`needed`）。
+- `kernnsrec.py`：紀錄 `P/ns/list.json` 與暫存夾 `P/ns/tmp`，寫入與清空都不跟著連結走（`write_record`、`drop_record`、`fresh_tmp`）。
 - `kernmailguard.py`：關起來的 proc 的本體裡，寄信的人會跑或會寫的那幾處（`agent/mail/.exec` 等），kernel 每次起之前在外面重做一份，`kernns` 再把那幾個夾綁回原處、`agent/mail` 唯讀。不管是不是 agent 都做。
