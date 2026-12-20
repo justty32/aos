@@ -189,9 +189,9 @@
     "what": [
       "他 12-20 裁：eca guard 擋模式下判斷不了的刪除維持放行。",
       "窗口照前例定：guard 預設仍是手動開（57a443255），src 不帶 guard/mode。",
-      "他 12-20 傍晚五個裁決已做（audit-tails-1220）：json_get／json_ls／index_view 檔超過 1 MiB 就拒、叫人用 read_file；compact 等真的停下才叫模型（回合與 compact 一次一個）；llm kernel 壞 tools 退 2；proto9/example/ 守 portable；webchat 沒給 token_file 時第一次起在 W/webchat/token 做 0600 token。",
+      "他 12-20 傍晚五個裁決已做（audit-tails-1220）：json_get／json_ls／index_view 檔超過 1 MiB 就拒、叫人用 read_file；compact 等真的停下才叫模型（回合與 compact 一次一個）；llm kernel 壞 tools 退 2；proto9/example/ 守 portable；webchat 沒給 token_file 時第一次起在 W/webchat/token 做 0600 token。usage ledger 每個被拒輸入也限 4096 bytes。",
       "要接著做：aos-comp-wsl 的 maigpt-page 分頁腳本要讀 W/webchat/token 帶進 X-Aos-Bridge，否則換版後一律 403。",
-      "還開著的小尾巴：ns hide 改名後失效（N4）、abstract unix socket、ns-run 被 SIGKILL 時 setsid 子行程、usage ledger 整份 4096 上限、aospath 自己的 .pyc、timer 目標輸出全放記憶體（要改共用 run_capture）、mail decl 仍查 .exec（decl-agent-1220 認領中）。webchat 內部仍記 3：出口已是 7，內部的 3 存在 sessions.json，不改。"
+      "還開著的小尾巴：ns hide 改名後失效（N4）、abstract unix socket、ns-run 被 SIGKILL 時 setsid 子行程、aospath 自己的 .pyc、timer 目標輸出全放記憶體（要改共用 run_capture）、mail decl 仍查 .exec（decl-agent-1220 認領中）。webchat 內部仍記 3：出口已是 7，內部的 3 存在 sessions.json，不改。"
     ],
     "see": [
       "[top](../thinking/2026-12/20/alt-audit-1220/top.md)",

@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import ecastepsmask as M  # noqa: E402
 
-INPUT_MAX = 4096                  # bytes of tool_input (as JSON) kept
+INPUT_MAX = M.INPUT_MAX           # bytes of tool_input (as JSON) kept
 LINE_MAX = 8192                   # bytes of one line, at most
 STDIN_MAX = 32 * 1024 * 1024      # bytes of stdin read as JSON; past it the rest is read and thrown away (not_read)
 EVENTS_MAX = 4 * 1024 * 1024      # bytes of events.jsonl before it is renamed events.1.jsonl (so at most twice this)
@@ -46,21 +46,7 @@ SALVAGE = re.compile(r'(?<!\\)"(hook_event_name|session_id|transcript_path|cwd|p
                      r'agent_id|agent_type)"[ \t\r\n]{0,16}:[ \t\r\n]{0,16}"((?:[^"\\\n]|\\.){0,1024})"')
 
 
-def dumps(v):
-    try:
-        return json.dumps(v, ensure_ascii=False).encode('utf-8')
-    except UnicodeEncodeError:       # a lone surrogate (\ud800 in the input): as \u escapes
-        return json.dumps(v).encode('ascii')
-
-
-def shorten(v, cap):
-    if isinstance(v, str):
-        return v if len(v) <= cap else v[:cap] + M.CUT
-    if isinstance(v, dict):
-        return {k: shorten(x, cap) for k, x in v.items()}
-    if isinstance(v, list):
-        return [shorten(x, cap) for x in v[:64]]
-    return v
+dumps = M.dumps
 
 
 def cut(row, raw):
@@ -79,14 +65,7 @@ def cut(row, raw):
     row.update(cut=True, input_len=n, input_sha256=hashlib.sha256(whole).hexdigest())
     if bounded:
         row['bounded'] = True
-    cap = INPUT_MAX
-    while cap >= 16:
-        cap //= 2
-        short = shorten(v, cap)
-        if len(dumps(short)) <= INPUT_MAX:
-            row['tool_input'] = short
-            return
-    row['tool_input'] = {'_cut': whole[:INPUT_MAX // 2].decode('utf-8', 'ignore')}
+    row['tool_input'] = M.fit(v, whole, always=True)
 
 
 def last_seq(d):

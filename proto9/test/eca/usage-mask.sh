@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage-mask.sh: harness eca-usage-mask: the ledger X/eca/usage.jsonl masks the inputs of denied tool calls and is mode 0600 (no kernel).
+# usage-mask.sh: harness eca-usage-mask: the ledger X/eca/usage.jsonl masks the inputs of denied tool calls, each at most 4096 bytes of JSON, and is mode 0600 (no kernel).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init eca-usage-mask "$1" "$2"
@@ -22,6 +22,7 @@ print('key-gone', 'sk-abcdefghijklmnopqrstuvwxyz0123' not in raw)
 print('masked', '***' in pd[0]['tool_input']['command'])
 print('names', [e['tool_name'] for e in pd], 'result' not in cli, cli['num_turns'])
 print('bounded', len(raw) < 100000)
+print('fits', all(len(json.dumps(e['tool_input'], ensure_ascii=False).encode()) <= 4096 for e in pd))
 print('mode', oct(os.stat(f).st_mode & 0o777))
 PY
 )
@@ -30,5 +31,6 @@ chk key-gone True
 chk masked True
 chk names "['Bash', 'Write'] True 1"
 chk bounded True
+chk fits True
 chk mode 0o600
 finish

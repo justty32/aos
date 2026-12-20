@@ -49,12 +49,12 @@ def added(us):
 
 def clean(d):
     """The CLI's JSON without its "result", and with every permission_denials[].tool_input bounded and masked as eca-steps-hook does
-    (ecastepsmask.bound then .mask; tool_name and the entries' shape kept)."""
+    (ecastepsmask.bound, .mask, then .fit to 4096 bytes of JSON; tool_name and the entries' shape kept)."""
     r = {k: v for k, v in d.items() if k != 'result'}
     pd = r.get('permission_denials')
     if isinstance(pd, list):
         import ecastepsmask as M
-        r['permission_denials'] = [dict(e, tool_input=M.mask(M.bound(e['tool_input'])[0]))
+        r['permission_denials'] = [dict(e, tool_input=M.fit(M.mask(M.bound(e['tool_input'])[0])))
                                    if isinstance(e, dict) and 'tool_input' in e else e for e in pd]
     return r
 

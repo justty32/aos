@@ -5,15 +5,17 @@
 # only where a word starts (a look-behind) and every repeat has an upper bound, so the time grows with the length of
 # the string, not its square; the rules written as functions (NAME=value read as a shell word by word_end, curl -d
 # fields) only go forward. The value's own quotes and the = are kept (*** in place of what was between them), so the
-# view reads the command as it was. A white list: a key in free text (a letter's body) is not seen. Standard library
-# only.
-import re
+# view reads the command as it was. A white list: a key in free text (a letter's body) is not seen. fit(v) then cuts a
+# masked value to INPUT_MAX bytes of JSON (eca-steps-hook's steps record and X/eca/usage.jsonl keep the same). Standard
+# library only.
+import json, re
 
 MASK_MAX = 16384          # characters of one string looked at; the rest is cut before masking (the hook keeps 4 KiB)
 MASK_BUDGET = 262144      # characters of all strings together; strings past it are cut to nothing
 ITEMS_MAX = 256           # items of a list, keys of an object
 DEPTH_MAX = 32            # nesting; deeper becomes "...[deep]"
 CUT = '...[cut]'
+INPUT_MAX = 4096          # bytes of a tool_input (as JSON) kept
 
 _N = r'[A-Za-z0-9_]{0,64}'
 _WORDS = r'(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|_KEY|_PASS|_PWD)'
@@ -250,3 +252,36 @@ def bound(v):
             return [walk(y, depth + 1) for y in x[:ITEMS_MAX]]
         return x
     return walk(v, 0), st['cut']
+
+
+def dumps(v):
+    try:
+        return json.dumps(v, ensure_ascii=False).encode('utf-8')
+    except UnicodeEncodeError:       # a lone surrogate (\ud800 in the input): as \u escapes
+        return json.dumps(v).encode('ascii')
+
+
+def shorten(v, cap):
+    if isinstance(v, str):
+        return v if len(v) <= cap else v[:cap] + CUT
+    if isinstance(v, dict):
+        return {k: shorten(x, cap) for k, x in v.items()}
+    if isinstance(v, list):
+        return [shorten(x, cap) for x in v[:64]]
+    return v
+
+
+def fit(v, whole=None, always=False):
+    """A masked value cut to INPUT_MAX bytes of JSON: every string cut (half as long each try) until it fits; at last
+    {"_cut": the first half of its JSON}. whole: dumps(v) when known. A value that fits already comes back as it is,
+    unless always (eca-steps-hook, for a value bound cut: its strings are cut all the same)."""
+    whole = dumps(v) if whole is None else whole
+    if len(whole) <= INPUT_MAX and not always:
+        return v
+    cap = INPUT_MAX
+    while cap >= 16:
+        cap //= 2
+        short = shorten(v, cap)
+        if len(dumps(short)) <= INPUT_MAX:
+            return short
+    return {'_cut': whole[:INPUT_MAX // 2].decode('utf-8', 'ignore')}
