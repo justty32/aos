@@ -4,7 +4,7 @@
     "title": "llm kernel 收尾：第七審剩一個邊緣；preset 說明欄程式還沒有",
     "status": "open",
     "what": "preset 一串模型那條（`5e6a16dcb`…`25acec573`）審了七輪，都已在安裝（c2710b86d，12-20 09:13）裡、已上線；他同意第七審只剩邊緣就停。astra #250 的 (1) oaicli 跳脫金鑰、(2) hook 第二次查目標卡住，12-20 由 llm-edge-1220 修了（只在 repo，等換版）。剩：llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出（12-20 看過還沒修）。 另一個（12-20 ideas-plan-1220 記到這）：preset 的說明欄「規範有，程式還沒有」（llm-carry-1218/01-做了什麼.md:64），等 decl-v2 落地再做。",
-    "next": "有空再修 llmkpart.py:187 那個 RecursionError；preset 說明欄照規範補進程式（動 llm kernel，等 decl-v2 落地）；修了要等下次換版才上線。",
+    "next": "有空再修 llmkpart.py:187 那個 RecursionError；preset 說明欄照規範補進程式；llm kernel 的 outbox.json 讀不懂會被蓋掉（updatable-1220 README「還開著」，從已收的 portable-updatable 搬來）。修了要等下次換版才上線。",
     "see": [
       "`git show 25acec573`",
       "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)"

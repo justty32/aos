@@ -33,26 +33,8 @@
     ],
     "since": "2026-12-20"
   },
-  "portable-updatable": {
-    "title": "portable、updatable 兩份規範（點子 11、12）：還沒寫；他 12-20 定 portable 用檢查；等 decl-v2 落地後第一個做",
-    "status": "open",
-    "what": [
-      "他給的名字：proc/portable/、proc/updatable/；12-18 他認可 rpath 式的 $AOS_HOME 與 Debian conffile 三方比對（18/portable-updatable-1218.md:58）。",
-      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 portable＝物件過得了 proc/portable/ 的 requires，不另做標記（取代 12-19「portable就只標記一下就行」）；不加 mask（管理者刪掉的預設檔，升級不放回，conffile 規則已涵蓋）。",
-      "12-20 decl-all 他裁散文與檢查並存，所以兩份規範照 v2 寫 decl 在散文旁。",
-      "帶著新人擋路 3（.exec 指 $AOS_HOME 的連結：lib、install、mount 都要改）；先 portable 再 updatable（三方比對先規範後程式）。還開著：一個介面或多個、zlib 式版本握手、「原本那份」放哪。"
-    ],
-    "next": "updatable 做完（updatable-1220：proc/updatable 規範、decl、agent 的底與 src diff／src merge、讀不懂就不起、harness updatable-follow）。還要他定兩件：（1）兩個字名 src diff、src merge 可不可以（照 git；另一選法 update）；（2）「自己找得回」要不要做到不靠 kernel 名單（portable 留的）。下一步照 ideas-plan 排：藍圖。llm kernel 的 outbox.json 讀不懂會被蓋掉，見 updatable-1220 README「還開著」。",
-    "see": [
-      "[portable-updatable-1218](../thinking/2026-12/18/portable-updatable-1218.md)",
-      "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
-      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
-      "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
-    ],
-    "since": "2026-12-20"
-  },
   "decl-all": {
-    "title": "spec 通通轉成 decl（散文旁）：第 0 波做完，第 1 波第一批（cmd、base、proc）交齊",
+    "title": "spec 通通轉成 decl（散文旁）：第 0、1 波全交（七條線），spec 都已有 decl；第 2 波（會改動物件的檢查放 test/）與第 3 波要不要做，等他說",
     "status": "open",
     "what": [
       "他 12-20：「decl那塊可以直接開始走正規方法，去調查規劃目前的spec通通轉成這種decl形式，是否會有問題了。沒問題的話直接開始做吧」；裁決「說明文字和檢查可以共存。查不了的就看說明。」「就是要全0才通過」。計畫 decl-all-1220（fable 規劃、opus 審）。",
@@ -68,7 +50,7 @@
       "第 1 波 decl-eca-1220 交了：agent/eca（decl/ 三檔 12 條）、eca-a2a 5、claude 7、eca kernel 10，共 34 條唯讀 decl；fixture 四檔 tree-eca*（假 claude 包在 eca-llm 前，不碰真 CLI；eca-noa2a、eca-codex、eca-claude-mem、eca-kernel-held）；實作不合 1 處（aos-eca-usage 錯誤兩行，eca-usage.md:64）；`eca-kernel` 算不算 eca 的字、X/eca/busy 兩頁矛盾等見 decl-eca-1220。",
       "第 1 波 decl-agentext-1220 交了：attention（decl/ 四檔 27 條）、compact 2、tools-call 3、image 4、llm-self 2、aos-mcp 6、wca 6 共 50 條唯讀 decl；fixture 五檔 tree-agentext*（agent-bare、agent-att、agent-att-q、agent-image、agent-mcp、agent-wca）；實作不合 0；這些檔被 decl-eca 的 b4197fc54 誤交、eca 自己的檔與 kinds-agentext-eca.tsv 還在工作樹，見 decl-agentext-1220。"
     ],
-    "next": "第 1 波第二批 decl-agent-1220、decl-llm-1220 已派（12-20 下午）；之後第三批 decl-agentext、decl-eca，第 2 波 test/，第 3 波另出計畫。中文頁已出 repo，不再每批跑 spec-zh gen。",
+    "next": "第 1 波七條（cmd、base、proc、agent、llm、agentext、eca）都交了。第 2 波 test/、第 3 波另出計畫：他說要做才派，不做就收掉這條。中文頁已出 repo，要看時 wf/tools/spec-zh sync。",
     "see": [
       "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
       "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",
