@@ -1,0 +1,20 @@
+# kinds-eca-claude.tsv: which objects fit the claude spec (ecas on Claude Code carrying claude), and which fit the core specs the variants still are (an eca on codex, an eca with a source listing memory).
+agent/eca/claude	eca
+agent/eca/claude	eca-claude-mem
+proc	eca-codex
+base	eca-codex
+base/req	eca-codex
+base/ext	eca-codex
+agent	eca-codex
+agent/goal	eca-codex
+agent/mail	eca-codex
+agent/timer	eca-codex
+proc	eca-claude-mem
+base	eca-claude-mem
+base/req	eca-claude-mem
+base/ext	eca-claude-mem
+agent	eca-claude-mem
+agent/goal	eca-claude-mem
+agent/mail	eca-claude-mem
+agent/timer	eca-claude-mem
+agent/eca/claude	eca-noa2a

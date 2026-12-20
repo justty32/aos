@@ -1,0 +1,34 @@
+# kinds-eca.tsv: which objects of tree-eca.sh fit which spec (the eca and the eca kernel as procs and agents; their own specs are in kinds-eca-*.tsv); every pair not listed must not fit.
+proc	eca-kernel
+base	eca-kernel
+base/req	eca-kernel
+base/ext	eca-kernel
+proc	eca
+base	eca
+base/req	eca
+base/ext	eca
+agent	eca
+agent/goal	eca
+agent/mail	eca
+agent/timer	eca
+# agent extensions src/eca-claude carries: every eca fits their specs (kinds-agentext-eca.tsv may list the same pairs; twice is one pair)
+agent/compact	eca
+agent/compact	eca-noa2a
+agent/compact	eca-codex
+agent/compact	eca-claude-mem
+agent/tools-call	eca
+agent/tools-call	eca-noa2a
+agent/tools-call	eca-codex
+agent/tools-call	eca-claude-mem
+agent/llm-self	eca
+agent/llm-self	eca-noa2a
+agent/llm-self	eca-codex
+agent/llm-self	eca-claude-mem
+agent/aos-mcp	eca
+agent/aos-mcp	eca-noa2a
+agent/aos-mcp	eca-codex
+agent/aos-mcp	eca-claude-mem
+agent/image	eca
+agent/image	eca-noa2a
+agent/image	eca-codex
+agent/image	eca-claude-mem

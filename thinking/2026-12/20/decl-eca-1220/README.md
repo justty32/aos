@@ -15,13 +15,13 @@
 | agent/eca/claude | `decl.json` | 7 | `eca ext ls` 有 claude 且 `eca claude ext ls` 得 0 | eca、eca-noa2a、eca-claude-mem |
 | agent/eca/kernel | `decl.json` | 10 | `K eca-kernel status` | eca-kernel、eca-kernel-held |
 
-fixture：`tree-eca.sh`（eca 的 llm 那行指向兩行的 eca-llm 包裝，假 `claude` 在 PATH 最前，帶 `--eca-kernel K`）、`tree-eca-a2a.sh`（eca-noa2a，那行沒 K）、`tree-eca-claude.sh`（eca-codex；eca-claude-mem 的 source 帶 memory、skill、hooks.json，當正對照）、`tree-eca-kernel.sh`（eca-kernel-held，背景 `take` 佔一格）。eca 們也合 proc、base、base/req、base/ext、agent、goal、mail、timer，列在 kinds 表。
+fixture：`tree-eca.sh`（eca 的 llm 那行指向兩行的 eca-llm 包裝，假 `claude` 在 PATH 最前，帶 `--eca-kernel K`）、`tree-eca-a2a.sh`（eca-noa2a，那行沒 K）、`tree-eca-claude.sh`（eca-codex；eca-claude-mem 的 source 帶 memory、skill、hooks.json，當正對照）、`tree-eca-kernel.sh`（eca-kernel-held 佔一格）。eca 們也合 proc、base、base/req、base/ext、agent、goal、mail、timer，列在 kinds 表。
 
-opus 審時改的：kernel 的 `take` 全包 `timeout 1`，補 eca-kernel-held 當隊列行格式的正對照；拿掉 eca-a2a「預設開」那條（`a2a:` 行只在 impl/main.md 定，CLI 沒 inbox 時本來就算關）；llm 那行 eca-llm 自己的旗標要放 CLI 旗標前（照 ecaopts.py）。
+opus 審時改的：kernel 的 `take` 全包 `timeout 1`，補 eca-kernel-held 當隊列行格式的正對照；拿掉 eca-a2a「預設開」那條（`a2a:` 行只在 impl 定）；llm 那行 eca-llm 自己的旗標要放 CLI 旗標前（照 ecaopts.py）。
 
 ## 驗了什麼
 
-- 暫存複本（HEAD＋本線檔）`proto9/test/run`：1306 過 0 不過（fit 1027、fit-test 152；HEAD a82e32913）。fit 全表 21 spec × 37 物件 44 s（之前 28 s，多的大半是四隻 eca 各過 agent 40 條）。
+- 暫存複本（HEAD＋本線檔）`proto9/test/run`：1706 過 0 不過（fit 1363、fit-test 176；HEAD b5ba2c2f7）。fit 全表約 44 s（之前 28 s，多的大半是四隻 eca 各過 agent 40 條）。
 - 交叉表：root、kernel、proc、agent、stopped、folder 都不合四夾；eca-kernel 不合 eca 三夾，eca 們不合 kernel。拿掉探針重跑過，反向的幾條靠探針擋住。
 - 沒叫真模型、沒開畫面、沒 `agent say`。
 
@@ -38,9 +38,8 @@ opus 審時改的：kernel 的 `take` 全包 `timeout 1`，補 eca-kernel-held �
 
 ## 留給窗口
 
-- decl-agentext-1220 的 `kinds-agentext-eca.tsv` 已列本線四隻 eca（compact、tools-call、llm-self、aos-mcp、image 都合，交叉表實測相符）；它若先交，HEAD 會缺物件，要本線先交或一起。
-- `tree-eca-*.sh` 排在 `tree-eca.sh` 前，變體各自起。
-- fit/README.md 檔表沒列各線的 tree-*、kinds-*（同前幾條線）。
+- **交錯了**：第一個 commit b4197fc54 的檔單被同一個 scratchpad 的別線蓋掉，交進去的是 decl-agentext-1220 工作樹裡的 26 檔（訊息、README、進度是本線的）；本線的 eca 檔在第二個 commit。revert 與否由窗口定。
+- 四隻 eca 也合 compact、tools-call、llm-self、aos-mcp、image：這 20 列寫進 kinds-eca.tsv（agentext 的 kinds-agentext-eca.tsv 列同樣的，重複無害）。
 
 ## 檔
 

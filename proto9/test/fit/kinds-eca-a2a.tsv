@@ -1,0 +1,12 @@
+# kinds-eca-a2a.tsv: which objects fit the eca-a2a spec (ecas carrying eca-a2a, on claude or codex), and the core specs the variant eca-noa2a (no eca-a2a) still fits; every pair not listed must not fit.
+agent/eca/eca-a2a	eca
+proc	eca-noa2a
+base	eca-noa2a
+base/req	eca-noa2a
+base/ext	eca-noa2a
+agent	eca-noa2a
+agent/goal	eca-noa2a
+agent/mail	eca-noa2a
+agent/timer	eca-noa2a
+agent/eca/eca-a2a	eca-codex
+agent/eca/eca-a2a	eca-claude-mem

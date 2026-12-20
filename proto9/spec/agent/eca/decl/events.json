@@ -1,0 +1,7 @@
+{
+ "_note": "Read-only check of events.md, in shell way (optional files: no positive control, hooks write X/eca/steps/events.jsonl; tried by hand on a hand-made file in the scratch tree, then removed). 0 events.md The steps event file and its limit: guarded by the eca probe; exit 0 when absent; else events.jsonl and events.1.jsonl are each at most 4 MiB and every line is JSON with an integer seq one greater than the line before. Not written: steps/off, the lock, before and after line contents, unknown marking (need hook traffic). guard.md has nothing read-only (the mode file and guard log lines are impl or need a CLI).",
+ "use_way": "shell",
+ "requires": [
+  "aos req \"$AOS_OBJ\" eca help >/dev/null 2>&1 || exit 1\nfor f in \"$AOS_OBJ/eca/steps/events.jsonl\" \"$AOS_OBJ/eca/steps/events.1.jsonl\"; do\n  [ -f \"$f\" ] || continue\n  [ \"$(wc -c < \"$f\")\" -le 4194304 ] || exit 1\n  python3 -I - \"$f\" <<'EOF' || exit 1\nimport json,sys\np=None\nfor l in open(sys.argv[1]):\n    d=json.loads(l); s=d[\"seq\"]\n    assert isinstance(s,int) and (p is None or s==p+1)\n    p=s\nEOF\ndone"
+ ]
+}

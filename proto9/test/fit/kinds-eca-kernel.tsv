@@ -1,0 +1,7 @@
+# kinds-eca-kernel.tsv: which objects fit the eca kernel spec (agent/eca/kernel); every pair not listed must not fit.
+agent/eca/kernel	eca-kernel
+agent/eca/kernel	eca-kernel-held
+proc	eca-kernel-held
+base	eca-kernel-held
+base/req	eca-kernel-held
+base/ext	eca-kernel-held

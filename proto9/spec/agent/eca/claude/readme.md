@@ -26,5 +26,6 @@ eca uses the CLI as its model while retaining agent rules. Claude Code also take
 | Branch | [session.md](session.md) | CLI-side storage, lost conversations, a person's screen switch; details at the end |
 | Branch | [keep.md](keep.md) | What stays with aos: letters, inbox, subagents and teams, goal, timing |
 | Implementation | [impl.md](impl.md) | Not required by the spec: standard adapter flags, settings, env, and CLI hooks |
+| Declaration | [decl.json](decl.json) | Read-only requires of an eca carrying claude: the claude word and its two lists, the source's list, skills are not tools |
 
 Runnable files: none. The implementation is outside this folder: eca-llm (its `claude` part) and its registered hooks in `proto9/lib/agent/eca`.

@@ -1,0 +1,5 @@
+# kinds-eca-main.tsv: which objects fit the top pages of agent/eca (every eca of tree-eca*.sh; eca-noa2a and eca-codex name no eca kernel); every pair not listed must not fit.
+agent/eca	eca
+agent/eca	eca-noa2a
+agent/eca	eca-codex
+agent/eca	eca-claude-mem
