@@ -73,6 +73,7 @@ def killg(p, sig):
 
 def run(use, line, env, limit):
     """Returns (code, timed_out, ms, reason); code None = could not start."""
+    # verdict = exit code only (+ timeout / could-not-start); reason is for humans, never decides ok/fail
     t0 = time.time()
     try:
         p = subprocess.Popen([use], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -124,11 +125,11 @@ def parse(args):
 def main():
     t0 = time.time()
     x, y, test, verbose = parse(sys.argv[1:])
-    busy = [b for b in os.environ.get("AOS_DECL_BUSY", "").split("\n") if b]
+    beens = [b for b in os.environ.get("AOS_DECL_BEENS", "").split("\n") if b]
     pair = x + "\t" + y
     passed = failed = nfiles = bad = 0
     files = []
-    if pair in busy:
+    if pair in beens:
         out("pass", "-", "cycle: already being checked")
     else:
         files = places(y, test)
@@ -148,8 +149,8 @@ def main():
             use = os.path.join(os.path.dirname(path), use)
         env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y)
         env.update(decl["envs"])
-        env["AOS_DECL_CHECK"] = os.path.abspath(__file__)
-        env["AOS_DECL_BUSY"] = "\n".join(busy + [pair])
+        env["AOS_DECL_CHECKER"] = os.path.abspath(__file__)
+        env["AOS_DECL_BEENS"] = "\n".join(beens + [pair])
         for i, req in enumerate(decl["requires"]):
             where = "%s#/requires/%d" % (rel, i)
             try:

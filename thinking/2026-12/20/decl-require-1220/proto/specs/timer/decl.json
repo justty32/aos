@@ -4,7 +4,7 @@
     {
       "_note": "Sub-check: X must also fit the req spec (takes requests).",
       "argv": [
-        {"$env": "AOS_DECL_CHECK"}, {"$env": "AOS_OBJ"},
+        {"$env": "AOS_DECL_CHECKER"}, {"$env": "AOS_OBJ"},
         "--spec", {"$env": "AOS_SPEC", "$path": "../req"}
       ],
       "timeout_ms": 8000

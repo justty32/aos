@@ -19,7 +19,9 @@ p=~/repo/aos/thinking/2026-12/20/decl-require-1220/proto; $p/decl-check <agent �
 題目就是 `specs/<名>/decl.json`：`{"envs":{}, "requires":[], "use":"…"}`，其他 key（`_note`）不管。
 - 一條 require 是 argv 陣列，或 inst 物件（`argv`、`envs`、`cwd`、`timeout_ms`）。字串可寫成陣列、直接接。
 - `{"$env":"AOS_OBJ"}`、`{"$env":"AOS_SPEC","$path":"x"}`、`{"$ref":"檔#/指標"}` 都能用；`$ref` 檢查器解，其餘 `aos-inst` 解。
-- 子檢查：argv 開頭寫 `{"$env":"AOS_DECL_CHECK"}`（像 make 的 `$(MAKE)`），`timeout_ms` 給大一點。
+- 子檢查：argv 開頭寫 `{"$env":"AOS_DECL_CHECKER"}`（子檢查靠它找檢查器，像 make 的 `$(MAKE)`），`timeout_ms` 給大一點。
+- 檢查器記已在查的（X、Y）對在 `AOS_DECL_BEENS`，同一對再遇到就算過。
+- 一條 require 的結果只看退出碼（硬條件）；要看輸出或是誰答的，題目自己包一層（如 `sh -c`）；管線吞掉退出碼是題目的事。
 - 讀的四處：`decl/*.json`、`decl.json`、`.decl/*.json`、`.decl.json`，都跑；夾裡點開頭的不算，壞檔＝不符合。
 - 每條預設限 2 秒。
 
@@ -27,14 +29,14 @@ p=~/repo/aos/thinking/2026-12/20/decl-require-1220/proto; $p/decl-check <agent �
 
 | 夾 | 示範 | byte |
 |---|---|---|
-| `timer/` | 5 條只讀：子檢查 `req`、usage 列、預設值、少 `--` 退 2、`ls -j` 每行 JSON | 2059 |
+| `timer/` | 5 條只讀：子檢查 `req`、usage 列、預設值、少 `--` 退 2、`ls -j` 每行 JSON | 2061 |
 | `timer/test/` | 他裁決 2：加 timer、驗名字、`ls` 欄、最多晚 1 秒，`--test` 才跑 | 228＋1941 |
 | `req/` | `help`、`state` 都退 0 | 194 |
 | `help-state/` | astra 的例子：檔的 `envs` 與那條的 `envs` 疊 | 376 |
-| `y/`、`z/` | 互相要求，繞圈算過 | 340×2 |
+| `y/`、`z/` | 互相要求，繞圈算過 | 342×2 |
 | `four/` | 四處各一份、`decl/.draft.json` 壞但不算、`.decl/c.json` 壞要算；`.decl.json` 用自訂 `use`（`record`） | 800 |
 
-程式：`decl-check` 190 行 6645 B、`aos-inst` 104 行 3337 B、`declref.py` 85 行 3004 B。
+程式：`decl-check` 191 行 6758 B、`aos-inst` 104 行 3337 B、`declref.py` 85 行 3004 B。
 
 timer 形狀 8 條（12-19 表）：`decl.json` 只讀蓋到 20、27、28、61，35 一半；`test/` 補 24、35、64、65。合起來 8 條全蓋，另加散文的「最多晚 1 秒」。v1 的 decl.json 2107 B。
 
@@ -54,6 +56,6 @@ timer 形狀 8 條（12-19 表）：`decl.json` 只讀蓋到 20、27、28、61�
 ## 碰到的
 
 - 「少了 `--` 要退 2」對 kernel 也成立：kernel 對不認得的字也退 2。只看退出碼的題，要先確認問到的是對的東西（現在那條先跑一次 `help add`）。
-- 停掉的 agent 與普通夾分不出來；`aos req` 本來退 127，包在 `sh -c …|grep` 裡就成了 1。要保留原碼，題目得少用管線。
+- 停掉的 agent 與普通夾分不出來；`aos req` 本來退 127，包在 `sh -c …|grep` 裡就成了 1。管線吞掉退出碼是題目的事（見上，結果只看退出碼）；要保留原碼就別用管線。
 - 子檢查不過時 stderr 是空的，理由行改用最後一行 stdout（子檢查的 summary）。
 - `aos-inst` 收到 SIGTERM 要轉給它的行程群，不然檢查器逾時殺掉它，真正的指令還在跑。

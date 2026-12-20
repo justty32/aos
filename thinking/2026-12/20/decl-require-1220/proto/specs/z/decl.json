@@ -3,7 +3,7 @@
   "requires": [
     {
       "argv": [
-        {"$env": "AOS_DECL_CHECK"}, {"$env": "AOS_OBJ"},
+        {"$env": "AOS_DECL_CHECKER"}, {"$env": "AOS_OBJ"},
         "--spec", {"$env": "AOS_SPEC", "$path": "../y"}
       ],
       "timeout_ms": 8000
