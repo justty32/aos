@@ -1,0 +1,15 @@
+{
+  "_note": "Read-only checks of log.md of proc, in shell way. The log is optional, so 1 to 5 hold on an object with no log (they exit 0 when X/log and X/log.* are absent) and the fixture proc started with a log carries them for real (positive control, outside this file). 0: the probe. 1: log is optional / How to read it: X log exits 0 when a log file exists; when none exists it exits non-zero and says why on stdout. 2: How to read it: X log prints at most 20 lines and at most 1024 bytes. 3: How to read it: the last line X log prints is the last line of the file (or of its last 1 KiB). 4: Who opens the file: the log file is owner-only, mode 0600. 5: Limits / Format: a non-empty log holds a separator line of the form UTC-time domain: starting target (AOS_LOG_SEP). The log file is the first existing of log, log.json, log.md, log.txt, others; the shell glob sorts by bytes like the page does. Not asked: what stays out of the log, who writes it, the 1 MiB cut at start (they need a start: test).",
+  "use_way": "shell",
+  "envs": {
+    "AOS_LOG_SEP": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z [^ :]+: starting "
+  },
+  "requires": [
+    "aos req \"$AOS_OBJ\" state",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; f=; for c in \"$AOS_OBJ/log\" \"$AOS_OBJ\"/log.*; do [ -f \"$c\" ] && { f=$c; break; }; done; if [ -z \"$f\" ]; then o=$(aos req \"$AOS_OBJ\" log); [ $? -ne 0 ] && [ -n \"$o\" ]; else aos req \"$AOS_OBJ\" log >/dev/null; fi",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; f=; for c in \"$AOS_OBJ/log\" \"$AOS_OBJ\"/log.*; do [ -f \"$c\" ] && { f=$c; break; }; done; [ -n \"$f\" ] || exit 0; o=$(aos req \"$AOS_OBJ\" log) || exit 1; [ \"$(printf '%s\\n' \"$o\" | wc -l)\" -le 20 ] && [ \"$(aos req \"$AOS_OBJ\" log | wc -c)\" -le 1024 ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; f=; for c in \"$AOS_OBJ/log\" \"$AOS_OBJ\"/log.*; do [ -f \"$c\" ] && { f=$c; break; }; done; [ -n \"$f\" ] && [ -s \"$f\" ] || exit 0; ol=$(aos req \"$AOS_OBJ\" log | tail -n 1); case \"$(tail -n 1 \"$f\")\" in *\"$ol\") ;; *) exit 1;; esac",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; f=; for c in \"$AOS_OBJ/log\" \"$AOS_OBJ\"/log.*; do [ -f \"$c\" ] && { f=$c; break; }; done; [ -n \"$f\" ] || exit 0; [ \"$(stat -c %a \"$f\")\" = 600 ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; f=; for c in \"$AOS_OBJ/log\" \"$AOS_OBJ\"/log.*; do [ -f \"$c\" ] && { f=$c; break; }; done; [ -n \"$f\" ] && [ -s \"$f\" ] || exit 0; grep -Eq \"$AOS_LOG_SEP\" \"$f\""
+  ]
+}

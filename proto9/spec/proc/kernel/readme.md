@@ -28,6 +28,7 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 | Branch | [registry.md](registry.md) | Switch for saving the registry list: `X/kernel/conf.json` |
 | Branch | [ls.md](ls.md) | `ls` paging (`-c`, `-p`) and `-j` |
 | Branch | [as-kernel.md](as-kernel.md) | as-kernel: level X carries one more domain, kernel; an agent that carries it is also a kernel |
+| Declaration | [decl.json](decl.json) | Read-only requires of a kernel (root, nested, or an agent that carries it): `kernel ls` (plain, `-l`, `-j`, paging and its refusals), unknown words and stderr, `procs` and its 127, refused `exec`/`add` forms that start nothing, the `X/kernel/` layout, `meta.json` ext; `_note` names the heading of each |
 | Implementation | [impl.md](impl.md) | Not required by the spec: how long exec waits, the proc id it picks, how the standard kernel kills a proc, how it tells an old process is alive, one kernel per endpoint, a registry list it cannot read, inherited env dropped |
 
 The details of all six branches are at the end of their own files.

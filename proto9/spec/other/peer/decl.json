@@ -1,0 +1,47 @@
+{
+  "_note": "Wave 1, no hub, read-only, shell way. X is the folder N/peer (the folder 'aos exec' runs), not N. 0: probe, help exits 0 and lists the five actions (main.md 'The attached program'). 1: an unknown word exits 2 with English on stdout and nothing on stderr (main.md 'The attached program'). 2: ls prints one line a stub, address TAB number (main.md 'ls and status'). 3: status prints only key: value lines (main.md 'ls and status'; the prose names no keys, so none is pinned). 4: ls and status change nothing in N/peer or N/root (main.md 'ls and status'). 5: hold with a first word that starts with a digit and is no time exits 2 and changes nothing (main-detail.md 'hold'). 6: go with nothing held exits 0 and says nothing is held; only run when status shows no hold (main-detail.md 'go'). Hub formats (wire.md), sync, stubs, hold.json: wave 3 / impl.md, not here.",
+  "use_way": "shell",
+  "envs": {
+    "PEER_ACTIONS": "sync ls status hold go"
+  },
+  "requires": [
+    [
+      "o=$(aos exec \"$AOS_OBJ\" help) || exit 1; ",
+      "for a in $PEER_ACTIONS; do printf '%s\\n' \"$o\" | grep -q \"^$a\" || exit 1; done"
+    ],
+    [
+      "aos exec \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; ",
+      "o=$(aos exec \"$AOS_OBJ\" frobnicate 2>/dev/null); c=$?; ",
+      "[ $c -eq 2 ] && [ -n \"$o\" ] && ",
+      "[ -z \"$(aos exec \"$AOS_OBJ\" frobnicate 2>&1 >/dev/null)\" ]"
+    ],
+    [
+      "aos exec \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; ",
+      "o=$(aos exec \"$AOS_OBJ\" ls) || exit 1; ",
+      "[ -z \"$o\" ] || ! printf '%s\\n' \"$o\" | grep -qv '^/.*\t[0-9][0-9]*$'"
+    ],
+    [
+      "aos exec \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; ",
+      "o=$(aos exec \"$AOS_OBJ\" status) || exit 1; [ -n \"$o\" ] || exit 1; ",
+      "! printf '%s\\n' \"$o\" | grep -qv '^[^:][^:]*: '"
+    ],
+    [
+      "aos exec \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; ",
+      "snap() { find \"$AOS_OBJ\" \"$AOS_OBJ/../root\" -printf '%p %y %s %T@\\n' 2>/dev/null | sort; }; ",
+      "a=$(snap); aos exec \"$AOS_OBJ\" ls >/dev/null; aos exec \"$AOS_OBJ\" status >/dev/null; ",
+      "[ \"$a\" = \"$(snap)\" ]"
+    ],
+    [
+      "aos exec \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; ",
+      "snap() { find \"$AOS_OBJ\" -printf '%p %y %s %T@\\n' 2>/dev/null | sort; }; ",
+      "a=$(snap); aos exec \"$AOS_OBJ\" hold 3x why >/dev/null 2>&1; c=$?; ",
+      "[ $c -eq 2 ] && [ \"$a\" = \"$(snap)\" ]"
+    ],
+    [
+      "aos exec \"$AOS_OBJ\" help >/dev/null 2>&1 || exit 1; ",
+      "aos exec \"$AOS_OBJ\" status | grep -qi 'held' && exit 0; ",
+      "o=$(aos exec \"$AOS_OBJ\" go); c=$?; ",
+      "[ $c -eq 0 ] && printf '%s\\n' \"$o\" | grep -qi 'not held\\|nothing'"
+    ]
+  ]
+}

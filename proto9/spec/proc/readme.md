@@ -25,5 +25,6 @@ Running things belong to many domains. Whoever stops one or reads its state shou
 | Subdomain | [kernel/](kernel/readme.md) | kernel spec: starts procs, kills procs, and manages the procs under it; a separate spec |
 | Subdomain | [ns/](ns/readme.md) | namespace spec: runs a proc shut in, with only the paths, network, processes, memory, CPU and environment variables a list gives it; a separate spec |
 | Declaration | [decl.json](decl.json) | The decl file of this interface, `aos-spec/proc`: the sub-check of `aos-spec/base/req`, then `state` and `status` exit 0. `ctl stop` is not asked, and neither are `log` (a proc may keep none) and the optional words (`src`, `cwd`, `ctl pause`). The pages above say what the words mean |
+| Declaration | [decl/](decl/main.json) | More read-only checks of `aos-spec/proc`, one file per page: [main.json](decl/main.json) (first line of `state`, `help` words, unknown calls exit 2), [log.json](decl/log.json) (`X log` limits, mode 0600, UTC separator; optional), [cwd.json](decl/cwd.json) (`cwd` and refused `cwd set`; optional). The optional words exit 0 on an object that lacks them. `ctl pause` is not asked (it changes X) |
 
 Runnable files: none.

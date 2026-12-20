@@ -19,5 +19,6 @@ When something happens, other programs often need to know or to block it. This s
 | Main | [main.md](main.md) | What a hook is and how it is called, which domain uses it and the word `hook`, events; register, remove, list; notify-only and blocking hooks; when a hook cannot be called |
 | Details | [main-detail.md](main-detail.md) | Edge cases of several rules in main: `help` for a folder hook, a hook keeps no log, what `<target>` accepts, the order of notify-only hooks, what counts as cannot be called, the warning line |
 | Implementation | [impl.md](impl.md) | Not required by the spec: the standard implementation's default timeout of a hook |
+| Declaration | [decl.json](decl.json) | Read-only checks of the hook interface on X, the endpoint that holds the hooks of one domain (X/D, the other spelling of `R D hook`, so the requires write `hook ls` with no domain word): the lines of `hook ls`, `hook <event> ls` and `hook ls -a`, `hook help`, and refused calls that add nothing (a bad event id exit 2, `add` without an event, a name clash, a relative target, `-b` on an event not starting with `before_`). Adding, removing, notify and blocking calls are not asked |
 
 Branches: none. Runnable files: none.

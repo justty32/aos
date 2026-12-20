@@ -79,14 +79,17 @@
         "第 0 波 decl-fit0-1220 做完：proto9/test/fit/ 的 fit、fit-test，核心 fixture（root、kernel、proc、agent、stopped、folder，假模型），spec/spec 加 decl/ 列與 writing-decl.md；test/run 101 過；交叉表 24 格 0.3 s，預設跑全表、不用退路。",
         "第 1 波要的：照 decl-fit0-1220/wave1.md 派七條線（cmd、base、proc 一批；agent、llm 一批；agentext、eca 一批），每條只加自己子樹的 decl 檔、tree-<子樹>.sh、kinds-<子樹>.tsv；每批完窗口跑一次 spec-zh gen；eca 那條要等 eca-slot-1220 交件。",
         "第 1 波 decl-base-1220 交了：新規範 base（頂層 help、未知字、meta、預設 read/exec）與 base/home（物件 home＝$AOS_HOME），base/req、base/ext 旁加 decl/；41 條 require，約 35 條規則有查、約 440 條留散文；實作不合 1 條（home bin/ 的別名）、散文沒說清楚 8 處、要不要出貨原始 sock 客戶端讓線路層可查，見 decl-base-1220。",
-        "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。"
+        "第 1 波 decl-proc-1220 交了：proc（decl/ 旁加 main、log、cwd）、proc/kernel、proc/hook、proc/ns、other/peer 五夾唯讀 decl，52 條 require，約 89 條規則有查，其餘留散文；fixture 分四檔 tree-proc-*.sh（agent-kernel、帶 log 的 proc、hook 持有者、兩隻真 --ns 的 proc、沒 hub 的 peer）；實作不合 2 條（proclib 不寫 X/state、prochook 沒擋非 before_ 的 -b）、散文沒說清的（hook 的 X 讀成面向夾 R/D、ns 夾裡 kernel 那頁沒地方放等）見 decl-proc-1220。",
+        "小尾巴：spec-zh gen 重譯 structure.md 時把 usage.md 譯成「用量摘要」（原為「用法總表」），等下次重產。",
+        "留給窗口：fit/README.md 檔表沒列各線的 tree-*、kinds-*，end-check 報錯但各線不准改那份 README。"
       ],
       "next": "派第 1 波第一批：decl-cmd-1220、decl-base-1220、decl-proc-1220（任務書 wave1.md）。之後第 2 波 test/，第 3 波另出計畫。",
       "see": [
         "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
         "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",
         "[wave1](../thinking/2026-12/20/decl-fit0-1220/wave1.md)",
-        "[decl-base-1220](../thinking/2026-12/20/decl-base-1220/README.md)"
+        "[decl-base-1220](../thinking/2026-12/20/decl-base-1220/README.md)",
+        "[decl-proc-1220](../thinking/2026-12/20/decl-proc-1220/README.md)"
       ],
       "since": "2026-12-20"
     }

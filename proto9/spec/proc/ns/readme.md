@@ -24,5 +24,6 @@ Procs sharing a machine and account can access each other's files, the home fold
 | Details | [main-detail.md](main-detail.md) | List and path formats, system differences, merging example, failure explanations |
 | Branch | [kernel.md](kernel.md) | `exec --ns`, shared `X/kernel/ns.json`, keeping the kernel inaccessible, programs run from outside, restarting, and `ls -j`; details at the end |
 | Implementation | [impl.md](impl.md) | Not required by the spec: system mechanisms (bwrap, namespaces, delegated cgroup v2, AppContainer, job object), nested Linux `mem` and `cpu` limits, and where the Windows implementation differs |
+| Declaration | [decl.json](decl.json) | Read-only checks of a proc started shut in: `X/ns/list.json` exists and holds keys and values in the formats of the list, `X/ns/` holds only `list.json` and `tmp/`, ns takes no requests. What the proc sees or cannot do inside, and the kernel side (kernel.md), are not asked |
 
 Runnable files: none.

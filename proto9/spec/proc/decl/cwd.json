@@ -1,0 +1,11 @@
+{
+  "_note": "Read-only checks of cwd.md of proc, in shell way. cwd and cwd set are optional: an unimplemented optional item exits 2 (main.md Unknown calls), so every require after the probe exits 0 when X cwd exits 2, and the agent in the fixture carries cwd for real (positive control, outside this file). 0: the probe. 1: cwd: X cwd exits 0 and prints an absolute path (starts with /), or exits 2 when absent. 2-4: cwd set takes only absolute folders: a relative path, a missing path and a file (X/state) each exit non-zero with an English reason on stdout; nothing is changed by a refused call. A successful cwd set is not asked (it changes X): test. Not asked: pause.md (ctl pause changes X; absent cannot be told from present without calling it).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" state",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" cwd); rc=$?; [ $rc -eq 2 ] && exit 0; [ $rc -eq 0 ] || exit 1; case \"$o\" in /*) ;; *) exit 1;; esac",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; aos req \"$AOS_OBJ\" cwd >/dev/null 2>&1 || exit 0; o=$(aos req \"$AOS_OBJ\" cwd set ./no-such-rel-dir-zz); [ $? -ne 0 ] && [ -n \"$o\" ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; aos req \"$AOS_OBJ\" cwd >/dev/null 2>&1 || exit 0; o=$(aos req \"$AOS_OBJ\" cwd set /no-such-dir-zz/x); [ $? -ne 0 ] && [ -n \"$o\" ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; aos req \"$AOS_OBJ\" cwd >/dev/null 2>&1 || exit 0; o=$(aos req \"$AOS_OBJ\" cwd set \"$AOS_OBJ/state\"); [ $? -ne 0 ] && [ -n \"$o\" ]"
+  ]
+}

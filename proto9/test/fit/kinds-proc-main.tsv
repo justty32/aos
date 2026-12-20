@@ -1,0 +1,4 @@
+# kinds-proc-main.tsv: the objects line decl-proc-1220 adds (procl is a proc with a log, so it fits proc and base/req like the core proc).
+proc	procl
+base/req	procl
+base	procl

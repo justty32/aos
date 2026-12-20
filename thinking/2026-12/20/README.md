@@ -25,3 +25,4 @@
 | [chores-home-1220](chores-home-1220/README.md) | 他說 11-14 那句忽略：chores 三頁改寫進 chores 自己的根 logs/timer/（照 proc log 的 X/logs/<domain>/），窗口只讀；03-換機、AGENTS.md 開場、ws/main 改了，aos-teams 那則 wf/temp 當工作區的 11-14 原話刪了；活樹三個鐘等窗口 rm 再帶新 -o 重掛 |
 | [decl-fit0-1220](decl-fit0-1220/README.md) | decl-all 第 0 波：proto9/test/fit/ 的 fit（spec×物件交叉表，八格並跑）、fit-test（--test），builder 與表照檔名撿、後面的線不改 harness；核心 fixture 六個物件（假模型）；規範加 decl/ 列與 writing-decl.md；test/run 101 過；交叉表遠低於 2 分鐘，預設跑全表；第 1 波七條線任務書寫好（wave1.md） |
 | [decl-base-1220](decl-base-1220/README.md) | decl-all 第 1 波 base：新規範 base 與 base/home、req 與 ext 旁加 decl/，41 條唯讀 require（約 35 條規則），fixture 加 home；home bin/ 別名不合規範、線路層要原始客戶端才查得了，交窗口 |
+| [decl-proc-1220](decl-proc-1220/README.md) | decl-all 第 1 波：proc、proc/kernel、proc/hook、proc/ns、other/peer 的唯讀 decl（散文旁），52 條 require、約 89 條規則；fixture 四檔 tree-proc-*（假模型、真 --ns）；實作不合 2 條（proclib 不寫 X/state、prochook 的 -b 沒擋）、hook 的 X 讀成面向夾 R/D 等散文沒說清的待窗口；test/run 除 mail-v2 未交的 mail 外全過 |

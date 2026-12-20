@@ -1,0 +1,9 @@
+# kinds-proc-kernel.tsv: which objects fit proc/kernel (and the other specs the agent-kernel is as a proc and an agent); every pair not listed must not fit.
+proc/kernel	root
+proc/kernel	kernel
+proc/kernel	agent-kernel
+proc	agent-kernel
+base/req	agent-kernel
+base/ext	agent-kernel
+agent/timer	agent-kernel
+base	agent-kernel

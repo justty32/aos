@@ -1,0 +1,17 @@
+# kinds-proc-hookns.tsv: which objects of tree-proc-hookns.sh fit proc/hook and proc/ns (spec relative to proto9/spec, TAB, object); every pair not listed must not fit.
+proc	hook-proc
+base/req	hook-proc
+proc	ns-proc
+base/req	ns-proc
+proc	ns-open
+base/req	ns-open
+proc/hook	hook-dom
+proc/hook	agent-hook
+proc/ns	ns-proc
+proc/ns	ns-open
+base	hook-proc
+base	agent-hook
+base	ns-proc
+base	ns-open
+base/ext	agent-hook
+base/req	agent-hook

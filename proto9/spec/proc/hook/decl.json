@@ -1,0 +1,56 @@
+{
+  "_note": "Read-only checks of the hook interface, in shell way. X is the endpoint that holds the hooks of ONE domain: the aspect folder X/D, the other spelling of 'R D hook' (R D hook ... == R/D hook ...; 'Two spellings of one call' in base/ext), so the requires write `hook ...` and no domain word and no environment variable names the level. A level spec (agent, llm, webchat) can sub-check its X/D against this spec. 0: probe, hook ls exits 0. 1: main 'List the events' (event TAB count, no event ls or help). 2: main 'List the hooks of one event' (columns name TAB blockable|notify TAB target; count equals the count of hook ls). 3: 'List the events' ls -a (event TAB name TAB blockable|notify TAB target; as many lines as the counts add up to). 4: hook help exits 0 and prints (base help). 5: 'Events' a bad event id is refused with exit 2 and nothing is added (guarded). 6: 'Events' no default event: add without an event is refused, nothing added (guarded). 7: 'Register: add' a name clash within one event fails, nothing added (guarded; passes when no hook exists). 8: main-detail 'Register: add' a relative target is refused, nothing added (guarded; passes when no hook exists). 9: 'Blocking hooks' -b on an event that does not start with before_ is refused, nothing added (guarded; passes when no such event has a hook). Not here: add, rm, notify and blocking calls, timeouts, cannot-be-called warnings (wave 2, test/).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" hook ls",
+    [
+      "o=$(aos req \"$AOS_OBJ\" hook ls) || exit 1; ",
+      "printf '%s' \"$o\" | awk -F'\\t' 'NF != 2 || $2 !~ /^[0-9]+$/ || $1 !~ /^[A-Za-z0-9_-]+$/ || $1 == \"ls\" || $1 == \"help\" {b=1} END {exit b}'"
+    ],
+    [
+      "o=$(aos req \"$AOS_OBJ\" hook ls) || exit 1; ",
+      "for e in $(printf '%s\\n' \"$o\" | cut -f1); do ",
+      "l=$(aos req \"$AOS_OBJ\" hook \"$e\" ls) || exit 1; ",
+      "n=$(printf '%s\\n' \"$o\" | awk -F'\\t' -v e=\"$e\" '$1 == e {print $2}'); ",
+      "[ \"$(printf '%s\\n' \"$l\" | grep -c .)\" = \"$n\" ] || exit 1; ",
+      "printf '%s' \"$l\" | awk -F'\\t' 'NF < 3 || ($2 != \"blockable\" && $2 != \"notify\") {b=1} END {exit b}' || exit 1; done"
+    ],
+    [
+      "o=$(aos req \"$AOS_OBJ\" hook ls) || exit 1; a=$(aos req \"$AOS_OBJ\" hook ls -a) || exit 1; ",
+      "printf '%s' \"$a\" | awk -F'\\t' 'NF < 4 || ($3 != \"blockable\" && $3 != \"notify\") {b=1} END {exit b}' || exit 1; ",
+      "[ \"$(printf '%s\\n' \"$a\" | grep -c .)\" = \"$(printf '%s\\n' \"$o\" | awk -F'\\t' '{s += $2} END {print s + 0}')\" ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" hook help | grep -q ."
+    ],
+    [
+      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "aos req \"$AOS_OBJ\" hook bad.id add -- /bin/true >/dev/null 2>&1; [ $? -eq 2 ] || exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "aos req \"$AOS_OBJ\" hook add -- /bin/true >/dev/null 2>&1 && exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "set -- $(printf '%s\\n' \"$b\" | head -n 1 | cut -f1,2 | tr '\\t' ' '); [ $# -eq 2 ] || exit 0; ",
+      "aos req \"$AOS_OBJ\" hook \"$1\" add --name \"$2\" -- /bin/true >/dev/null 2>&1 && exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "e=$(printf '%s\\n' \"$b\" | head -n 1 | cut -f1); [ -n \"$e\" ] || exit 0; ",
+      "aos req \"$AOS_OBJ\" hook \"$e\" add --name decl-rel -- no-such-dir/x >/dev/null 2>&1 && exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "e=$(printf '%s\\n' \"$b\" | cut -f1 | grep -v '^before_' | head -n 1); [ -n \"$e\" ] || exit 0; ",
+      "aos req \"$AOS_OBJ\" hook \"$e\" add -b --name decl-blk -- /bin/true >/dev/null 2>&1 && exit 1; ",
+      "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
+    ]
+  ]
+}

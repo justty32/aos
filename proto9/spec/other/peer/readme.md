@@ -24,5 +24,6 @@ Trees on different machines cannot reach each other: a request needs the other s
 | Details | [main-detail.md](main-detail.md) | Edge cases of rules in main: addresses that cannot be rewritten, what `sync` does on each failure, the notice, the limit of a hold, exit codes |
 | Branch | [wire.md](wire.md) | The hub: its layout, a bundle, a machine's list, the version, who writes and deletes what |
 | Implementation | [impl.md](impl.md) | Not required by the spec: git as the hub, the schedule, where the program and its files are, the settings and their numbers |
+| Declaration | [decl.json](decl.json) | Read-only requires for the attached program `N/peer` with no hub: `help`, unknown word, `ls`, `status`, `hold` with a bad time, `go` with nothing held |
 
 Runnable files: none. The program that follows this spec is `proto9/tool/peer`.

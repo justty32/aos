@@ -1,0 +1,14 @@
+{
+  "_note": "Read-only checks of main.md and main-detail.md of proc, in shell way, each starting with the probe (state) so nothing passes on an object that takes no requests. 0: the probe. 1: State: the first line of X state is exactly running or stopping. NOT asked: X state equals X/state (main.md State): the core proc is a proclib subclass that never calls set_state, so it has no X/state file (reported in thinking/2026-12/20/decl-proc-1220). 2: State: X status is the same as X state. 3: A proc with a sock also accepts help: exit 0, ctl, state, status and log each on one line of their own. 4: help lists src when src answers (src is optional: exit 0 when it does not). 5: Unknown calls: an unknown word exits 2 and says something on stdout. 6: Unknown calls: a read-only call of another domain that X does not carry exits 2. 7: Unknown calls: no argv exits 2 and says something on stdout. Not asked: ctl stop, ctl pause/resume (they change X; pause is optional and cannot be told absent without calling it), the rest of pending-call answers (test), and 'help word...' (should).",
+  "use_way": "shell",
+  "requires": [
+    "aos req \"$AOS_OBJ\" state",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; l=$(aos req \"$AOS_OBJ\" state | head -n 1); [ \"$l\" = running ] || [ \"$l\" = stopping ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; [ \"$(aos req \"$AOS_OBJ\" status)\" = \"$(aos req \"$AOS_OBJ\" state)\" ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" help) || exit 1; for w in ctl state status log; do [ \"$(printf '%s\\n' \"$o\" | awk -v w=$w '$1==w' | wc -l)\" -eq 1 ] || exit 1; done",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; aos req \"$AOS_OBJ\" src >/dev/null 2>&1 || exit 0; aos req \"$AOS_OBJ\" help | awk '$1==\"src\"{f=1} END{exit !f}'",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" zz-no-such-word); [ $? -eq 2 ] || exit 1; [ -n \"$o\" ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\" zz-no-such-domain status); [ $? -eq 2 ] || exit 1; [ -n \"$o\" ]",
+    "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; o=$(aos req \"$AOS_OBJ\"); [ $? -eq 2 ] || exit 1; [ -n \"$o\" ]"
+  ]
+}
