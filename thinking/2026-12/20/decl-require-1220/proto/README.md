@@ -20,7 +20,7 @@ p=~/repo/aos/thinking/2026-12/20/decl-require-1220/proto; $p/decl-check <agent �
 - 一條 require 是 argv 陣列，或 inst 物件（`argv`、`envs`、`cwd`、`timeout_ms`）。字串可寫成陣列、直接接。
 - `{"$env":"AOS_OBJ"}`、`{"$env":"AOS_SPEC","$path":"x"}`、`{"$ref":"檔#/指標"}` 都能用；`$ref` 檢查器解，其餘 `aos-inst` 解。
 - 子檢查：argv 開頭寫 `{"$env":"AOS_DECL_CHECKER"}`（子檢查靠它找檢查器，像 make 的 `$(MAKE)`），`timeout_ms` 給大一點。
-- 檢查器記已在查的（X、Y）對在 `AOS_DECL_BEENS`，同一對再遇到就算過。
+- 檢查器記已在查的（X、Y）對在 `AOS_DECL_BUSY`，同一對再遇到就算過。
 - 一條 require 的結果只看退出碼（硬條件）；要看輸出或是誰答的，題目自己包一層（如 `sh -c`）；管線吞掉退出碼是題目的事。
 - 讀的四處：`decl/*.json`、`decl.json`、`.decl/*.json`、`.decl.json`，都跑；夾裡點開頭的不算，壞檔＝不符合。
 - 每條預設限 2 秒。
@@ -36,7 +36,7 @@ p=~/repo/aos/thinking/2026-12/20/decl-require-1220/proto; $p/decl-check <agent �
 | `y/`、`z/` | 互相要求，繞圈算過 | 342×2 |
 | `four/` | 四處各一份、`decl/.draft.json` 壞但不算、`.decl/c.json` 壞要算；`.decl.json` 用自訂 `use`（`record`） | 800 |
 
-程式：`decl-check` 191 行 6758 B、`aos-inst` 104 行 3337 B、`declref.py` 85 行 3004 B。
+程式：`decl-check` 191 行 6756 B、`aos-inst` 104 行 3337 B、`declref.py` 85 行 3004 B。
 
 timer 形狀 8 條（12-19 表）：`decl.json` 只讀蓋到 20、27、28、61，35 一半；`test/` 補 24、35、64、65。合起來 8 條全蓋，另加散文的「最多晚 1 秒」。v1 的 decl.json 2107 B。
 

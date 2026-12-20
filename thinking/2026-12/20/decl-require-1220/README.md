@@ -36,5 +36,5 @@
 2. **會動東西、要等時間的檢查**（timer「最多晚 1 秒」「名字不回收」）**放 spec 夾的 `test/`**，同格式，明下才跑。
 3. **第一步：現在就做原型**。線 decl-proto-1220，成品在 [proto/](proto/README.md)。
 4. 環境變數 `AOS_DECL_CHECK` 改名 **`AOS_DECL_CHECKER`**：子檢查靠它找檢查器，像 make 的 `$(MAKE)`。
-5. `AOS_DECL_BUSY` 改名 **`AOS_DECL_BEENS`**：鏈上已在查的（X、Y）對，再遇到算過。
+5. 環境變數維持 **`AOS_DECL_BUSY`**（同 `AOS_MT_BUSY`）：鏈上已在查的（X、Y）對，再遇到算過。他先選改名 `AOS_DECL_BEENS`，同日又改回 BUSY（線 decl-proto-busy-1220）。
 6. **硬條件：require 的結果只看退出碼**。要看別的（輸出、哪支指令答的），題目自己包一層（如自己的 `sh -c`）；管線吞掉退出碼也是題目的事。檢查器從不看輸出判定。

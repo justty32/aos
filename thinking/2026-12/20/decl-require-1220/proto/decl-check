@@ -125,7 +125,7 @@ def parse(args):
 def main():
     t0 = time.time()
     x, y, test, verbose = parse(sys.argv[1:])
-    beens = [b for b in os.environ.get("AOS_DECL_BEENS", "").split("\n") if b]
+    beens = [b for b in os.environ.get("AOS_DECL_BUSY", "").split("\n") if b]
     pair = x + "\t" + y
     passed = failed = nfiles = bad = 0
     files = []
@@ -150,7 +150,7 @@ def main():
         env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y)
         env.update(decl["envs"])
         env["AOS_DECL_CHECKER"] = os.path.abspath(__file__)
-        env["AOS_DECL_BEENS"] = "\n".join(beens + [pair])
+        env["AOS_DECL_BUSY"] = "\n".join(beens + [pair])
         for i, req in enumerate(decl["requires"]):
             where = "%s#/requires/%d" % (rel, i)
             try:
