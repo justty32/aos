@@ -2,17 +2,19 @@
   "_title": "進行中：eca",
   "open": {
     "eca-override": {
-      "title": "eca 預設覆寫：必改與縮小版 B 段都已 commit，等重裝",
+      "title": "eca 預設覆寫：已裝、驗過，剩 STATUS 小點等他定",
       "status": "open",
       "flow": "",
       "what": [
         "12-19 線 eca-override-1219 做完兩段：c2d845b4f 修 astra #251、#252 的五項必改與 agy 一項小的；579be6514 做 B 段縮小版（eca 上 history rm／set／summarize 退 2 一行 error，四種 CLI 都拒；ctl cancel 與時限往畫面送一個 Escape；人按 Esc 停掉我們那輪跟 ctl cancel 一樣丟掉；Interrupt 發 eca_stop；match 整套沒做）。",
         "兩段各由沒參與的 opus 獨立審過（必改 PASS；B 段一輪修正後 PASS）；合起來的樹五套假 CLI 檢查 505 PASS、0 FAIL；真 Claude Code haiku 三趟（system 改了有生效、畫面外拒改歷史與 CLI 壓縮、真畫面的取消與 Esc）都過。",
-        "都只在 repo，活樹與安裝沒動。還開著的小點與暫存夾以外寫到的東西列在接手夾 STATUS 最後一節。"
+        "都只在 repo，活樹與安裝沒動。還開著的小點與暫存夾以外寫到的東西列在接手夾 STATUS 最後一節。",
+        "12-20 換版（c2710b86d）後線 verify-1220 在暫存樹用真 haiku 驗三件都過：eca 上 history rm 1 退 2 一行 error；沒有 system.json 的 eca 畫面外起 CLI 帶 --system-prompt-snapshot off（刪檔模擬，不是在真 main 上）；開畫面投一輪後 ctl cancel，pane 出現 Interrupted、那輪不進歷史。"
       ],
-      "next": "等換版：重裝後這兩個 commit 才在活樹生效。裝完看三件：（1）在一隻 eca 上打 agent history rm 1，要退 2、印一行 error；（2）main 這類沒有 eca/claude/system.json 的 eca，畫面外起 CLI 會帶 --system-prompt-snapshot off（預期的，到下次壓縮為止）；（3）開著畫面的 eca 投一輪後 ctl cancel，pane 要出現 Interrupted。之後這條可以收；STATUS 列的小點要不要做由他定。",
+      "next": "STATUS 列的小點要不要做由他定；他說不做這條就收。",
       "see": [
-        "[接手夾 STATUS](../thinking/2026-12/18/eca-override-1218/STATUS.md)"
+        "[接手夾 STATUS](../thinking/2026-12/18/eca-override-1218/STATUS.md)",
+        "[verify-1220](../thinking/2026-12/20/verify-1220/README.md)"
       ],
       "since": "2026-12-18"
     },
@@ -60,7 +62,7 @@
       "since": "2026-12-15"
     },
     "eca-interject": {
-      "title": "eca 畫面關著時中途插話（做法 A）：做完交了，等換版",
+      "title": "eca 畫面關著時中途插話（做法 A）：已裝、驗過，新名字等他點頭",
       "status": "open",
       "flow": "",
       "what": [
@@ -68,12 +70,14 @@
         "線 eca-interject-1219 做完，都只在 repo：e14feb1b6（eca-llm、agenteca.py 照工作拆，行為不變）、02dfed861（插話本體、規範英中、手冊）、c58e7e2f1（已交給 CLI 的話收不回來，ask -t 時間到答 3）、6cb93f03f（審查找到的兩個：pause 掛著不再交話、沒有 round 的 call 不走 stream）。",
         "做法：畫面關著的 Claude Code 那一輪用 stream-json 輸入、stdin 不關；輪中進收件匣的話經 X/eca/interject/（<id>.json 交、<id>.taken 收下、closed 不再收）交給正在跑的 CLI，在下一個工具邊界併進同一輪；回答接成一份。codex、pi、agy、開著畫面的、斜線指令那種輪都照舊。",
         "驗（暫存樹、假 CLI，HEAD ef192c6f6）：插話 137 PASS、舊五套 505 PASS，0 FAIL；真 haiku 三次小呼叫：輪中插一句，同一個行程、一份回答（done 與 BANANA）、歷史是 user｜user｜assistant。沒用真 CLI 測到的：第二個 result 之後才到的話、stream 那輪中途取消與逾時。",
-        "等他點頭的新名字（計畫裡沒有、他會看到）：X/eca/interject/ 與裡面的 <id>.json、<id>.taken、closed；規範標題「Joining a running turn／中途接進正在跑的一輪」。"
+        "等他點頭的新名字（計畫裡沒有、他會看到）：X/eca/interject/ 與裡面的 <id>.json、<id>.taken、closed；規範標題「Joining a running turn／中途接進正在跑的一輪」。",
+        "12-20 換版（c2710b86d）後線 verify-1220 在暫存樹用真 haiku 驗過：畫面關著跑 sleep 20 時再 say 一句，歷史是 user｜user｜assistant、一份回答、一個 CLI 行程。"
       ],
-      "next": "等換版：重裝後才在活樹生效。裝完看一件：對一隻畫面關著、正在跑工具的 eca 再 say 一句，這句要併進同一輪（歷史裡兩個 user 接一個 assistant），不是等下一輪。新名字等他點頭。",
+      "next": "新名字等他點頭：X/eca/interject/ 與裡面的 <id>.json、<id>.taken、closed；規範標題「Joining a running turn／中途接進正在跑的一輪」。",
       "see": [
         "[插話研究](../thinking/2026-12/18/eca-interject.md)",
-        "[haiku 實測](../thinking/2026-12/19/eca-interject-test-1219.md)"
+        "[haiku 實測](../thinking/2026-12/19/eca-interject-test-1219.md)",
+        "[verify-1220](../thinking/2026-12/20/verify-1220/README.md)"
       ],
       "since": "2026-12-19"
     }
