@@ -182,12 +182,13 @@
     "since": "2026-12-20"
   },
   "audit-tails": {
-    "title": "alt 稽核修正後的尾巴：三條修正線（sec、core、misc）12-20 傍晚交齊，剩方向題與小尾巴",
+    "title": "alt 稽核修正後的尾巴：三條修正線 12-20 傍晚交齊；他已裁五題，換版後派一條線做，加小尾巴",
     "what": [
       "他 12-20 裁：eca guard 擋模式下判斷不了的刪除維持放行。",
       "窗口照前例定：guard 預設仍是手動開（57a443255），src 不帶 guard/mode。",
       "還沒問：webchat 首次啟動產生 token 檔（要新檔名）；json_get 讀整檔的大小上限；eca 回合與 compact 要不要排隊；llm kernel 對壞 tools 要不要也退 2。",
-      "小尾巴見各線 README：ns hide 改名後失效（N4）、abstract unix socket、ns-run 被 SIGKILL 時 setsid 子行程、usage ledger 總量上限、aospath 自己的 .pyc、timer 目標輸出全放記憶體、webchat 內部仍記 3、mail decl 仍查 .exec、llmktell outbox.json 讀不了當空。"
+      "小尾巴見各線 README：ns hide 改名後失效（N4）、abstract unix socket、ns-run 被 SIGKILL 時 setsid 子行程、usage ledger 總量上限、aospath 自己的 .pyc、timer 目標輸出全放記憶體、webchat 內部仍記 3、mail decl 仍查 .exec、llmktell outbox.json 讀不了當空。",
+      "他 12-20 傍晚（選項框，全選推薦）：webchat 第一次起來自動產生 0600 的 token 檔（檔名照前例）；json_get、index_view 設大小上限，超過就拒、叫人改用分頁的 read_file（數字照前例）；eca 的一般回合與 compact 排隊，一次一個；llm kernel 碰到壞 tools 跟直接的 llm 一樣退 2；proto9/example/ 也守 portable（cp -r 到哪都能起）。換版後派一條線做。"
     ],
     "see": [
       "[top](../thinking/2026-12/20/alt-audit-1220/top.md)",
