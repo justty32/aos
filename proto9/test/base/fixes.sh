@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fixes.sh: harness base-fixes: five spec points the code had missed: bin/ names, proclib X/state, prochook -b only on before_, stat with no path, aos-eca-usage usage errors.
+# fixes.sh: harness base-fixes: six missed points: bin/ names, proclib X/state, prochook -b only on before_, stat with no path, aos-eca-usage usage errors, aos-shutdown warning of a busy webchat.
 # Boots a root of its own at <work>/r with one proclib proc "hp" (a holder with the hook mixin that never calls set_state itself).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -85,4 +85,16 @@ for c in "no-X:" "t-abc:-t abc X" "t-zero:-t 0 X" "t-neg:-t -1 X" "unknown-flag:
 done
 chk usage-help-rc '^0$' "$(aos-eca-usage -h >/dev/null 2>&1; echo $?)"
 chk usage-help-stdout 'usage:' "$(aos-eca-usage --help 2>/dev/null)"
+# (f) aos-shutdown warns on stderr about a webchat that is busy (W/webchat/status), stops anyway, exit as before
+for n in wb wi; do      # wb is made busy below, wi stays offline (no page)
+  mkdir -p "$W/$n/webchat"; ln -s "$H/bin/aos-webchat" "$W/$n/.exec"; echo '{"port": 0}' > "$W/$n/webchat/conf.json"
+  out=$(aos req "$R" kernel exec --name "$n" --log "$n.log" "$W/$n" 2>&1) || die "exec-$n" "$out"
+done
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -f "$R/kernel/procs/wb/webchat/status" ] && [ -f "$R/kernel/procs/wi/webchat/status" ] && break; sleep 1; done
+printf 'busy\n' > "$R/kernel/procs/wb/webchat/status"      # no page or browser here: stand in for a send in flight
+err=$(aos-shutdown "$R" 2>&1 >"$W/sd.out"); rc=$?
+chk shutdown-webchat-rc '^0$' "$rc"
+chk shutdown-webchat-down '^aos-shutdown: down: ' "$(cat "$W/sd.out")"
+chk shutdown-webchat-warning "^warning: aos-shutdown: $R/kernel/procs/wb is a webchat sending or being answered; stopping it anyway\$" "$err"
+chk shutdown-webchat-one-line '^1$' "$(printf '%s\n' "$err" | grep -c .)"
 finish

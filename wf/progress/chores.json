@@ -12,22 +12,5 @@
       "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
     ],
     "since": "2026-12-18"
-  },
-  "switch-holes": {
-    "title": "換版只給正規那一行；剪貼簿小程式擋停樹已修，停樹時不提醒網頁聊天那隻在送話（待他裁）",
-    "status": "open",
-    "what": [
-      "他 12-15：「難道不是走正規更新流程嗎？aos-shutdown之後我把home刪掉，重跑install。你搞這麼一坨，路人根本不會想用我們的」。",
-      "之後窗口又在那一行前後補了卸掛載、掛回兩行，他貼回來問「啥情況」，再說：「不需要讓掛載跟著樹起停...」——掛載那條不做。",
-      "12-15 16:23 他用正規那一行換版成功（裝 b05884318）。",
-      "aos-shutdown 不提醒 W 正在送話。",
-      "12-20 早換版窗口又在正規那一行前後疊了卸掛載、掛回（違反 12-15「不需要讓掛載跟著樹起停」），他的殼 cd 在 ~/aos/mnt 裡卸不掉；同時 aos-shutdown 因兩支 wl-copy 退錯（他從 main 的畫面複製文字時 Claude Code 起的剪貼簿常駐行程，帶 main 的 AOS_AGENT_SELF），後面刪 home、重裝都沒跑，他再打 aos-boot 起回舊版。第二次他從殼歷史重打、沒從畫面複製，成功。",
-      "12-20 small-fix-b-1220：aos-shutdown／aos-boot 不再把 wl-copy、xclip、xsel 算進樹（kernold.procs_under 照 /proc/N/comm 跳過；前例 f737ab072 換樹時「tmux、claude、wl-copy … 都不算」，他當時「好，就這樣改。」）。"
-    ],
-    "next": "要他做的事只給正規的一行，不往上疊東西。剩一題要他裁：停樹時 webchat W 正在送話怎麼辦——甲 aos-shutdown 停之前問樹裡每隻 webchat status，busy 就印一行 warning、照停（推薦）；乙 有 busy 就不停、退 1，加 --force 才停；丙 等它送完再停（算在 30 秒內）。裁了再做（webchat 那側不用改，status 已答 busy）。",
-    "see": [
-      "[reswitch-1215](../thinking/2026-12/15/reswitch-1215/README.md)"
-    ],
-    "since": "2026-12-15"
   }
 }

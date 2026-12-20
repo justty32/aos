@@ -11,6 +11,8 @@
   Under <root>: its env has AOS_PROC_SELF or AOS_KERNEL at <root> or below, or AOS_AGENT_SELF there with AOS_KERNEL or
   AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me, hu) is not counted, nor is a
   clipboard helper a CLI started when you copied text from its screen (wl-copy, xclip, xsel).
+  A webchat under <root> that is sending or being answered (its webchat/status says busy) is stopped too, after a
+  "warning:" line on stderr naming it.
   <root>  a kernel root (a folder with kernel/ in it) that aos-boot started. Not given: $HOME/aos/run/root
           (~/aos/run/root), which must be there.
   env     AOS_HOME (required): the install this aos-shutdown is part of. HOME: where the default root is.
@@ -103,6 +105,36 @@ def is_top_kernel(pid, root):
     return False
 
 
+def webchats_busy(root):
+    """-> the procs under root (nested kernels too) whose W/webchat/status says busy: a webchat sending or being
+    answered. Read from that file, which has what "webchat status" answers ("W/webchat/status" in spec webchat,
+    trusted only while W/state is there), so a stuck W cannot hold the stop up."""
+    busy, seen, todo = [], set(), [(root, 0)]
+    while todo:
+        x, depth = todo.pop()
+        procs = os.path.join(x, 'kernel', 'procs')
+        try:
+            names = sorted(os.listdir(procs))
+        except OSError:
+            continue
+        for n in names:
+            p = os.path.join(procs, n)
+            r = os.path.realpath(p)
+            if r in seen or not os.path.isdir(r):
+                continue
+            seen.add(r)
+            try:
+                with open(os.path.join(p, 'webchat', 'status')) as fh:
+                    first = fh.readline().strip()
+                if first == 'busy' and os.path.exists(os.path.join(p, 'state')):
+                    busy.append(p)
+            except OSError:
+                pass
+            if depth < 8:
+                todo.append((p, depth + 1))
+    return sorted(busy)
+
+
 def main(argv):
     if argv[:1] in (['-h'], ['--help']):
         print(__doc__)
@@ -129,6 +161,8 @@ def main(argv):
                 'stop it through that one (aos req <that kernel> kernel sleep <its proc id>)', 2)
         die(f'{kdir}/pid is locked, but pid {pid or "unknown"} is not a top kernel of {root}: nothing signalled', 1)
     if held:
+        for w in webchats_busy(root):      # stopped anyway; the person may want to know what was cut off
+            print(f'warning: {PROG}: {w} is a webchat sending or being answered; stopping it anyway', file=sys.stderr, flush=True)
         rc, out = aosreq.capture(root, ['ctl', 'stop'], timeout=5)
         if rc != 0:      # cannot be called (its .sock taken over, or gone): SIGTERM does the same as ctl stop
             try:
