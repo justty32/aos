@@ -14,6 +14,7 @@ kernel, `exec`, `start`, `wake`, `add`, `ls -j`, proc id, instance, `AOS_KERNEL`
 - Combine it with `--cwd`, `--name`, `--env`, and `--log` in any order.
 - `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. Which files are given cannot change after start.
 - The kernel records the paths and rereads the files before each start. Changes to a list file take effect at the next start.
+- A list file under a path this proc is given writable, or under its cwd, is refused at `exec` and at each start: the proc could rewrite its own list. Keep list files elsewhere.
 
 Without `--ns` or a shared list, the proc is not shut in.
 
@@ -85,6 +86,7 @@ For each proc it shuts in, the kernel installs these programs itself before ever
 - Anyone reaching X's sock can request a proc that is not shut in; anyone reaching `X/kernel/ns.json` can change the list. Give access to neither.
 - Giving another proc's sock allows requests to it. The list's author decides whether to give it.
 - Refuse a path inside a proc instance under this kernel if it passes through a link: the proc itself can change its instance's contents.
+- Refuse the same for a listed path or the cwd that passes through a link lying under any path this proc may write (its `rw` paths, its cwd, its instance). Other links keep being followed ("For a link, give access to its target" in main-detail).
 - Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away.
 - Only this kernel is kept inaccessible. Visibility of another kernel's sock follows the list.
 

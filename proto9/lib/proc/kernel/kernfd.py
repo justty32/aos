@@ -79,11 +79,12 @@ def walk(root, parts, create=False, last_dir=True):
         raise
 
 
-def open_path(p, procs, last_dir=True):
+def open_path(p, procs, last_dir=True, links=None):
     """An O_PATH fd of the absolute path p, the way p is meant: a link on the way is followed (whoever wrote p may go
     through links) until the walk is inside the root of one of this kernel's procs (procs: the real K/kernel/procs; the
     root of a proc is procs/<id>, an added one's link included); from there on nothing is followed. Kinds as walk(), but
-    the last may also be a socket: giving another proc's sock lets the proc send it requests (spec ns/kernel)."""
+    the last may also be a socket: giving another proc's sock lets the proc send it requests (spec ns/kernel).
+    links: a list the real place of every link followed is appended to (the caller judges whether the proc could have made it)."""
     fd = os.open('/', os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
     todo, path, hops = [x for x in p.split('/') if x], '/', 0
     try:
@@ -102,6 +103,8 @@ def open_path(p, procs, last_dir=True):
                 path = os.path.join(path, n)
                 nfd, to = _step(fd, n, path, last_dir or bool(todo), False, inside, True)
                 if nfd is None:      # a link outside the procs' roots: follow it
+                    if links is not None:
+                        links.append(os.path.join(here, n))
                     hops += 1
                     if hops > 40:
                         raise OSError(errno.ELOOP, f'{p}: too many links on the way')

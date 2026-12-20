@@ -64,14 +64,18 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
     K = os.path.realpath(k.K)
     pl = kernnsplace.Plan(K, os.path.join(K, 'kernel', 'procs'))
     try:
-        argv, env = _build(pl, m, origin, k, P, cwd, m_target, make_env(target_env(m, os.environ)))
+        argv, env = _build(pl, m, origin, k, P, cwd, m_target, make_env(target_env(m, os.environ)), files)
         return argv, env, pl.fds, files
     except BaseException:
         pl.close()
         raise
 
 
-def _build(pl, m, origin, k, P, cwd, m_target, env):
+def shared_of(k):
+    return os.path.join(k.dir, SHARED)
+
+
+def _build(pl, m, origin, k, P, cwd, m_target, env, files):
     K = pl.K
     fs = m.get('fs')
     rest = fs.get('rest', 'hidden') if fs is not None else 'open'
@@ -97,6 +101,11 @@ def _build(pl, m, origin, k, P, cwd, m_target, env):
     cfd = pl.open(cwd, f'the cwd {cwd}', True)
     if kernnsplace.kept_away(kernfd.real(cfd), K, rP):
         raise NsError(f'the cwd {cwd} is in the endpoint of the kernel that starts it ({K}), outside the proc\'s instance')
+    if rest != 'open' and fs is not None:      # "A proc shut in cannot change its own namespace"
+        wr = [rq for k_, _, rq, _ in listed if k_ == 'rw'] + [kernfd.real(cfd), rP]
+        why = kernnsplace.widen_why(pl.links, wr, [os.path.realpath(f) for f in files if f != shared_of(k)])
+        if why:
+            raise NsError(why)
     given_ro, links = kernnsneed.needed(m_target)
     shown = [rq for _, _, rq, _ in listed] + ([cwd, rP] + given_ro if fs is not None else [])
     covers = [h for h in hidden if os.path.lexists(h) and (rest != 'hidden' or any(under(h, s) for s in shown))]
