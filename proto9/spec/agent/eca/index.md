@@ -8,7 +8,7 @@ This file lists the contents of the eca spec folder.
 |---|---|---|
 | Main | [main.md](main.md) | CLI adapter, images, the same conversation, blocked while the screen is open, joining a running turn, three things left alone, history rm, set and summarize refused, `AOS_AGENT_SELF` |
 | Main | [main-screen.md](main-screen.md) | The screen: `open` (`-a`, `--wait`), `close`, `watch`, `peek` |
-| Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, what it declares a call costs, when it is stopped, extensions at the eca level |
+| Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
 | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
 | Branch | [restart.md](restart.md) | A new conversation every round |

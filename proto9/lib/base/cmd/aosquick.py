@@ -1,5 +1,5 @@
-# aosquick.py: run a program that only answers (aos help's exec side, a .cost program): stdin empty, stdout collected, given up after WAIT seconds.
-# "aos help starts nothing" in base/cmd/help and "aos cost calls nothing" in base/cmd/cost: aos does not wait for it
+# aosquick.py: run a program that only answers (aos help's exec side): stdin empty, stdout collected, given up after WAIT seconds.
+# "aos help starts nothing" in base/cmd/help: aos does not wait for it
 # without end; how long is the implementation's (WAIT). Its stderr goes where ours goes. On giving up its whole process
 # group is ended, so nothing it started is left behind.
 import os

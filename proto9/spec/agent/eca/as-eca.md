@@ -1,4 +1,4 @@
-This file is the "as-eca" branch of the eca spec: declaring eca at level X, its files, what it declares a call costs, stopping, and eca-level extensions.
+This file is the "as-eca" branch of the eca spec: declaring eca at level X, its files, stopping, and eca-level extensions.
 
 # eca: as-eca
 
@@ -24,13 +24,6 @@ An agent carries eca at level X by declaration: it is an eca if its list names e
 - `X/eca/usage.jsonl`: see the branch [ledger.md](ledger.md).
 - `X/eca/steps/`: see the branch [events.md](events.md).
 - `X/eca/guard/`: see the branch [guard.md](guard.md).
-
-## What eca declares a call costs
-
-X's `.cost` (see "The cost table" and "One cost" in aos-spec/base/cost) gives a cost to the calls that may start a CLI. The kind `slot` is how many slots of the eca kernel the call holds (see aos-spec/agent/eca/kernel). It is declared with or without `AOS_ECA_KERNEL`.
-
-- `req eca open`: `{"slot": 1, "mem": null}`: the screen's CLI holds one slot while it runs; its memory is not said. Its `"exit"` gives 1 as `not opened: no screen for this llm, a model call running without it, or no slot free`.
-- On an eca, `req agent say` and `req agent ask`: `{"slot": [0, 1], "sec": [0, <the llm time limit>]}`: a round may start the CLI, which then holds one slot, or be answered without it, within the llm time limit in seconds (see the branch [timeout.md](timeout.md)).
 
 ## When eca is stopped
 

@@ -1,12 +1,12 @@
-# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target, X's .cost.
+# Metatable lookup for the aos command: what X's meta "mapping" points at, prefixes, candidates, owner, recursion guard, exec target.
 import json
 import os
 import stat as _stat
 
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
-MAPPED = {'exec': '.exec', 'read': '.ls', 'cost': '.cost', 'decl': '.decl'}     # operation (or cost, decl: aos-spec/base/cost, decl) -> its key in "mapping"
-KEYS = ('.exec', '.ls', '.sock', '.cost', '.decl')             # the keys this version reads; others are left for later
+MAPPED = {'exec': '.exec', 'read': '.ls', 'decl': '.decl'}     # operation (or decl: aos-spec/base/decl) -> its key in "mapping"
+KEYS = ('.exec', '.ls', '.sock', '.decl')             # the keys this version reads; others are left for later
 META_MAX = 1 << 20
 
 warn = None     # the aos command sets this to say one line; unset (kernel, agent), warnings are dropped
@@ -192,14 +192,6 @@ def find_mt(d, op, env):
         if usable(f):
             return f
     return None
-
-
-def find_cost(d, env):
-    """X's .cost (".cost" in aos-spec/base/cost, its details): looked up as a metatable named cost, but the first place that holds a file
-    wins, executable or not (links followed; a folder there is absent). Only a folder has one. -> the path, or None."""
-    if not os.path.isdir(d):
-        return None
-    return next((f for f in candidates(d, 'cost', env) if os.path.isfile(f)), None)
 
 
 def owner(p, op):

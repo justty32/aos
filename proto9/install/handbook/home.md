@@ -72,14 +72,6 @@ Spec: `iface/base/cmd/main.md#/aos exec`
 Mind: it looks at the files only; when they show both sides, e.g. a running X with an attached program `X/eca/.exec`, it does neither and exits 2; type `aos exec` or `aos req` yourself. `aos which call X <words...>` says beforehand which side it would take.
 Spec: `iface/base/cmd/req.md#/aos call`
 
-## cost
-
-- See what X says a request costs, calling nothing:
-  `aos cost X req agent say hello`
-
-Mind: it is X's own claim, and X may declare nothing. `iface/base/cmd/cost.md#/aos cost calls nothing` Only `.cost` answers.
-Spec: `iface/base/cmd/cost.md#/aos cost`
-
 ## decl
 
 - Check whether X fits a spec folder Y (runs the requires of Y's decl files on X, changes nothing in X unless a require does):

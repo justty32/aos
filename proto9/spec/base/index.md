@@ -13,13 +13,12 @@ This file lists the contents of the base spec folder.
 | Branch | [call-help.md](call-help.md) | Split off from call.md, `help`: every level answers `help`, `help` followed by words looks deeper, a folder run with `help` only prints, what an attached program answers |
 | Details | [call-detail.md](call-detail.md) | Edge cases of rules in call.md and call-help.md: what counts as accepting requests, only the first word is routed, the `help` lines, the lines that explain an action |
 | Branch | [call-abi.md](call-abi.md) | Split off from call.md, the calling convention: what each side of a call passes and returns, in one table; no new rule |
-| Branch | [cost.md](cost.md) | Declared cost: an object may say in `.cost` what calling it costs; a table or a program, how one cost is written, which entry answers, the lines of an answer, a declared cost is only a claim; details at the end of the file |
 | Branch | [decl.md](decl.md) | Declarations: a spec folder keeps decl files, each a list of requires; the four places, the two ways (shell, inst), finding `use`, environment, time limit, result by exit code, cycles, when a check runs |
 | Details | [decl-detail.md](decl-detail.md) | Edge cases of decl.md: a bad file, `$ref`, `aos-inst`, finding `use`, limits, cycles |
-| Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests for the user; `aos call`, which looks first, then sends or runs; `aos help`, what can be called; `aos cost`, what a call costs; `aos decl --check`, whether an object fits a spec folder; the special mode of a bare `aos`; details in the folder too |
+| Branch | [cmd/](cmd/readme.md) | The aos command: how the shipped `aos` dispatches by the seven operations and explains without executing; `aos req`, sending requests for the user; `aos call`, which looks first, then sends or runs; `aos help`, what can be called; `aos decl --check`, whether an object fits a spec folder; the special mode of a bare `aos`; details in the folder too |
 | Subdomain | [req/](req/readme.md) | The request spec, a separate spec |
 | Subdomain | [ext/](ext/readme.md) | The extension spec: which domains or extensions each level of a running thing carries, and how to see, add, and remove them |
 | Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |
-| Implementation | [impl.md](impl.md) | Not required by the spec: how long the shipped `aos help` waits for an answer; how the shipped `aos cost` runs a `.cost` program; the shipped checker |
+| Implementation | [impl.md](impl.md) | Not required by the spec: how long the shipped `aos help` waits for an answer; the shipped checker |
 
 Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.

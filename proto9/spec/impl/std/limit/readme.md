@@ -21,6 +21,6 @@ aos costs include tokens, calls, storage, and human attention, not only memory a
 | Group | Name | What it is |
 |---|---|---|
 | Main | [main.md](main.md) | Cost as differences between readings, three reading kinds, `limit`, `limits.json`, decisions, blocked calls, broken tables; details at the end |
-| Branch | [ways.md](ways.md) | Advice: tables, hooks, cost interfaces, declarations, measurement, running things, predictable decisions, stacked levels |
+| Branch | [ways.md](ways.md) | Advice: tables, hooks, cost interfaces, measurement, running things, predictable decisions, stacked levels |
 
 Runnable files: none.

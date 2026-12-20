@@ -33,11 +33,6 @@ What a proc may see and use: paths, network, processes, memory, CPU and env name
 Spec: `iface/proc/ns/main.md#/The list`
 Spec, how a kernel gives it: `iface/proc/ns/kernel.md#/exec --ns`
 
-## cost
-
-What X says a call costs, read from its `.cost` before you call. It is X's claim, and asking calls nothing.
-Spec: `iface/base/cost.md#/.cost`
-
 # req
 
 ## ctl stop
@@ -101,18 +96,6 @@ Spec: `iface/base/ext/main.md#/Add now: add`
 Spec: `iface/base/ext/main.md#/Remove now: rm`
 
 # exec
-
-## cost
-
-- See what a request would cost, without sending it:
-  `aos cost X req agent ask hello`
-- See what running X costs:
-  `aos cost X exec`
-- See all X declares:
-  `aos cost X`
-
-Mind: exit 1 means X declares nothing for those words.
-Spec: `iface/base/cmd/cost.md#/aos cost`
 
 # works
 
