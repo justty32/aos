@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 
 HOME = os.path.expanduser("~")
@@ -20,6 +21,8 @@ def die(msg, code=2):
 
 
 def under(path, env):
+    if not os.path.isabs(path):
+        return False
     try:
         p = os.path.realpath(path)
     except OSError:
@@ -50,21 +53,50 @@ def sh(cmd, env, **kw):
 
 
 def pid_under(pid, env):
+    """True if the process runs in env: cwd or exe under env, argv[0] or its first non-option arg (the script)
+    under env, any arg of a wrapper (bwrap/tmux), or AOS_HOME of its environ under env. A mere later argument
+    that names env (scratch down <env>, tail <env>/x.log) does not count."""
     try:
-        cmd = open("/proc/%d/cmdline" % pid, "rb").read().replace(b"\0", b" ").decode(errors="replace")
-        if any(w == env or w.startswith(env + "/") for w in cmd.split()):
+        argv = open("/proc/%d/cmdline" % pid, "rb").read().decode(errors="replace").split("\0")
+        argv = [a for a in argv if a]
+        if argv:
+            if under(argv[0], env):
+                return True
+            rest = [a for a in argv[1:] if not a.startswith("-")]
+            if rest and under(rest[0], env):
+                return True
+            if os.path.basename(argv[0]) in ("bwrap", "tmux") and any(under(a, env) for a in argv[1:]):
+                return True
+        if under(os.readlink("/proc/%d/cwd" % pid), env) or under(os.readlink("/proc/%d/exe" % pid), env):
             return True
-        return under(os.readlink("/proc/%d/cwd" % pid), env)
+        for kv in open("/proc/%d/environ" % pid, "rb").read().split(b"\0"):
+            if kv.startswith(b"AOS_HOME="):
+                return under(kv[9:].decode(errors="replace"), env)
+        return False
     except OSError:
         return False
 
 
-def procs_under(env):
-    out = []
-    for d in os.listdir("/proc"):
-        if d.isdigit() and int(d) != os.getpid() and pid_under(int(d), env):
-            out.append(int(d))
+def ancestors():
+    out, pid = set(), os.getpid()
+    while pid > 1 and pid not in out:
+        out.add(pid)
+        try:
+            pid = int(open("/proc/%d/stat" % pid).read().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
     return out
+
+
+def procs_under(env, wait=1.5):
+    """Pids under env, excluding this process and its ancestors; candidates must still be under env after a short poll."""
+    skip = ancestors()
+    cand = [int(d) for d in os.listdir("/proc") if d.isdigit() and int(d) not in skip and pid_under(int(d), env)]
+    end = time.time() + wait
+    while cand and time.time() < end:
+        time.sleep(0.2)
+        cand = [p for p in cand if pid_under(p, env)]
+    return cand
 
 
 def pgrep():
