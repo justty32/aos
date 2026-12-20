@@ -87,6 +87,7 @@ def _plan(op, args, env):
     mop = BASE[op]
     if not paths and op in ('stat', 'ls'):
         paths = ['.']
+        args = args + paths      # the program that runs (stat has no default) gets cwd too
     if not paths:
         return _refuse(2, '%s needs a path' % op)
     if op == 'write' and len(paths) > 1:

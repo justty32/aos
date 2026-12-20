@@ -13,7 +13,7 @@ doc/   handbook/（給 agent 查的手冊，從 handbook/readme.md 讀起）、a
 iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
 ```
 
-`bin/` 裡的名字是 `aos`，或以 `aos-` 開頭。**過渡用、活樹換成新名字後就拿掉**：舊名字 `kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me` 也裝在 `bin/`，各是連到新名字的相對連結（活樹的實例裡記著 `$AOS_HOME/bin/kernel`、`bin/eca-llm` 這類絕對路徑）。
+`bin/` 裡的名字是 `aos`，或以 `aos-` 開頭。過渡用的舊名字（`kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me`）已經拿掉，`bin/` 裡不再有。
 
 `src/eca-claude/agent/system.md` 是這夾的 `system.md` 接 `eca-claude-system.md`。`$AOS_HOME` 裡只放裝進去的：跑起來的東西、金鑰、自己的設定都放外面，重裝會整棵蓋掉。
 

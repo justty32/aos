@@ -138,6 +138,8 @@ class Proc(OwnPart):
         signal.signal(signal.SIGTERM, lambda *_: self.stop(kill=True))
         signal.signal(signal.SIGINT, lambda *_: self.stop(kill=True))
         self.up()
+        if self.state_text is None:      # up() did not set one: X/state is a file ("state" in aos-spec/proc), word 1 running
+            self.set_state('running')
         while not self.end.wait(0.2):
             pass
         L.stop_serving_all(self.srvs, 2)

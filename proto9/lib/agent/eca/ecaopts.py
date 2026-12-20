@@ -3,7 +3,7 @@ import os
 
 CLIS = ('claude', 'codex', 'pi', 'agy')     # agy: the Antigravity CLI, through its ACP server (ecaagy.py)
 A2A_WAIT = 30.0       # T of "Delivered" in aos-spec/agent/eca/eca-a2a: 30 s unless --a2a-wait says otherwise
-LLM_NAMES = ('eca-llm', 'aos-eca-llm')     # eca-llm in lib/, aos-eca-llm its command in bin/ (and bin/eca-llm, for now)
+LLM_NAMES = ('eca-llm', 'aos-eca-llm')     # eca-llm in lib/, aos-eca-llm its command in bin/
 
 A2A_CLIS = ('claude',)     # eca-a2a: the CLIs with an inbox here (codex and pi: none), the implementation's to say
 

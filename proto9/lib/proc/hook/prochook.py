@@ -106,6 +106,8 @@ class HookMixin:
             for f, k in self.hflags.items():
                 p.add_argument(f, dest='hflag_' + k, action='store_true')
             a, words = L.parse_later(p, rest)      # "Registered by a request" in aos-spec/base/req
+            if a.blockable and not ev.startswith('before_'):      # "Blocking hooks" in aos-spec/proc/hook (the agent's: exit 1)
+                return P.reply(out, 1, self.fail_text(f'only before_ events can take a blockable hook, not "{ev}"'))
             words, bad = L.later_words(f'{self.hdomain} hook {ev} add', words,
                                        'a hook is a root, a unix path (give an absolute one)')
             if bad:

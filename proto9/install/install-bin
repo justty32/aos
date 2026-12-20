@@ -10,8 +10,3 @@ for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-
   case "$c" in aos|aos-*) b=$c;; *) b=aos-$c;; esac
   ln -s "../lib/${w#./}" "$D/bin/$b" || die "link bin/$b failed"
 done
-# Transitional, to be removed once the running trees are moved to the new names: the old names without aos-, each a
-# relative link to its new name (running trees keep $AOS_HOME/bin/kernel, bin/eca-llm and the like in their instances).
-for c in kernel layout-check llm-kernel eca-llm webchat webchat-llm eca-usage me; do
-  ln -s "aos-$c" "$D/bin/$c" || die "link bin/$c failed"
-done
