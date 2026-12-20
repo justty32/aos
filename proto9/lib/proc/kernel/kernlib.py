@@ -102,17 +102,20 @@ class Kernel(KernelCalls):
         sp = os.path.join(self.dir, '.sock')
         self.servers.append(L.serve(sp, self.cmd, 'kernel'))
 
-    def wake_all(self):
+    def wake_all(self, stop=None):
         """The procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
-        it was running when it was cut off ("When the kernel stops and starts again" in aos-spec/proc/kernel; load() marked them sleeping)."""
+        it was running when it was cut off ("When the kernel stops and starts again" in aos-spec/proc/kernel; load() marked them sleeping).
+        stop: an Event set when a stop is asked; the rest are then left sleeping."""
         with self.lock:
             ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
         for i in ids:
+            if self.closed or (stop is not None and stop.is_set()):      # "Once it starts stopping, it accepts no new calls" in aos-spec/proc/main: the rest stay sleeping
+                break
             e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel rename may have come first)
             if not e:
                 continue
             try:
-                rc, msg = self.launch(i)
+                rc, msg = self.launch(i, ('sleeping',))
             finally:
                 self.release(e)
             self.log(f'{i} woken' if rc == 0 else f'{i} did not wake: {L.one_line(msg)}')
@@ -124,20 +127,25 @@ class Kernel(KernelCalls):
         sleep."""
         with self.lock:
             self.closed = True
-        L.stop_serving_all(list(self.servers) + list(extra_servers), 1)
+        srvs = list(self.servers) + list(extra_servers)
+        L.stop_serving_all(srvs, 1)
         self.servers = []
         with self.lock:
             run = [(i, e) for i, e in self.procs.items() if e['kind'] == 'exec' and e['status'] == 'running']
+            killing = [e.get('ending') == 'stopped' for _, e in run]
             for _, e in run:
-                e['ending'] = 'sleeping'
-        ths = [threading.Thread(target=self.terminate, args=(e,)) for _, e in run]
+                e.setdefault('ending', 'sleeping')      # a kill in flight ('stopped') stays what it is ("After kill, it records stopped")
+        # one a kill is ending already (ending 'stopped') is not sent SIGTERM again: wait for that kill to finish it
+        ths = [threading.Thread(target=self.wait_ended if k else self.terminate, args=(e,)) for (_, e), k in zip(run, killing)]
         for th in ths:
             th.start()
         for th in ths:
             th.join()
+        L.stop_serving_all(srvs, 3)      # "Answer pending calls before stopping" in aos-spec/proc: the kill that was in flight answers (at most 3 s more)
         with self.lock:
             for _, e in run:
-                e['status'] = 'sleeping'
+                if e['status'] == 'running':      # watch() has not marked it: as its ending says
+                    e['status'] = e.get('ending') or 'sleeping'
         self.save()
         self.log('stopped' + (f' ({len(run)} put to sleep)' if run else ''))
         return len(run)
@@ -146,18 +154,21 @@ class Kernel(KernelCalls):
     def new_id(self, base):
         base = ''.join(c if c.isalnum() or c in '_-.' else '_' for c in base) or 'proc'
         i, n = 1, base
-        while n in self.procs or os.path.lexists(os.path.join(self.pdir, n)):
+        while n == 'help' or n in self.procs or os.path.lexists(os.path.join(self.pdir, n)):
             i += 1
             n = f'{base}-{i}'
         return n
 
-    def launch(self, pid_):
+    def launch(self, pid_, allowed=None):
         """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): no argv; env
         AOS_PROC_SELF=PROC, AOS_KERNEL=K; cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
         ("exec --log" in aos-spec/proc/kernel/log), or to /dev/null when it has none.
-        The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. -> (exit code, English)."""
+        The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. allowed: the statuses a start may begin from, checked
+        here under the lock so two starts, or a start racing a kill, cannot both pass. -> (exit code, English)."""
         with self.lock:
             e = self.procs[pid_]
+            if allowed and e['status'] not in allowed:
+                return 1, f'{pid_} is {e["status"]}, not {" or ".join(allowed)}'
             if self.closed:
                 return 1, f'{pid_} not started: this kernel is stopping (stopped, or taken off with ext rm kernel)'
             proc = os.path.join(self.pdir, pid_)
@@ -272,6 +283,11 @@ class Kernel(KernelCalls):
                 p.wait()
         if done is not None:
             done.wait(5)
+
+    def wait_ended(self, e):
+        """A kill is ending this proc already: wait (bounded, as kill is) until it is gone and cleaned up."""
+        if e.get('done') is not None:
+            e['done'].wait(KERNEL_WAIT + KILL_WAIT + 5)
 
     def stop_added(self, e):
         """An added proc is not ours (no PID): ask it to ctl stop. -> (0 or 1, English)."""

@@ -48,6 +48,7 @@ Rules for `<name>`:
 - The first character cannot be `-` or `.`.
 - At most 64 characters, and not empty.
 - It therefore never contains `/` or spaces and is never `.` or `..`.
+- It is not `help`: the id is a level under `kernel procs` ("A user-chosen name used as a level cannot be `help`" in aos-spec/base/call-help).
 - A name the machine's file system cannot hold as a folder name is refused too. On Windows: a name ending in `.`, and the reserved device names in any letter case, with or without an extension (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`; also `nul.txt`).
 
 For a name that does not fit, return a non-zero exit code, explain in English on stdout, and start nothing. Do not create `X/kernel/procs/<name>` or list it in `ls`.

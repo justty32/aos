@@ -12,7 +12,7 @@ The kernel waits at most 0.8 seconds for `P/.sock` to appear before it answers, 
 
 ## exec --name
 
-Without `--name`, the proc id is the target's file name, with characters other than letters, digits, `_`, `-`, and `.` turned into `_`. When it is taken, `-2`, `-3`, … is added.
+Without `--name`, the proc id is the target's file name, with characters other than letters, digits, `_`, `-`, and `.` turned into `_`. When it is taken, or is `help`, `-2`, `-3`, … is added.
 
 ## kill lets it stop itself first
 

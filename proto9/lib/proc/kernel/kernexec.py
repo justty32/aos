@@ -25,6 +25,8 @@ def name_why(name):
     as a folder are refused only on Windows: on unix they are ordinary names."""
     if not NAME_RE.fullmatch(name):
         return ('ASCII letters, digits, "_", "-" and "." only, not starting with "-" or ".", 1 to 64 of them')
+    if name == 'help':      # "A user-chosen name used as a level cannot be help" in aos-spec/base/call-help: `kernel procs <id> ...` uses it as a level
+        return 'help is the word every level answers, so it cannot be a proc id'
     if os.name == 'nt' and (name.endswith('.') or WIN_RESERVED.fullmatch(name)):
         return 'this file system cannot hold it as a folder name (a reserved device name, or ending in ".")'
     return ''

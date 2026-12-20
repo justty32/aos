@@ -164,14 +164,14 @@ class KernelCalls:
             return self.fail(out, f'{i} was added, not started by this kernel: there is nothing here to run')
         if e['status'] not in ('stopped', 'sleeping'):     # "start" in aos-spec/proc/kernel: stopped or sleeping, both
             return self.fail(out, f'{i} is {e["status"]}, not stopped or sleeping')
-        rc, msg = self.launch(i)
+        rc, msg = self.launch(i, ('stopped', 'sleeping'))
         return self.fail(out, msg + f' It is kept, {e["status"]}: "kernel start {i}" runs it again, "kernel rm --kill {i}" '
                                     'deletes it.') if rc else 0
 
     def c_wake(self, i, e, out):
         if e['status'] != 'sleeping':
             return self.fail(out, f'{i} is {e["status"]}, not sleeping')
-        rc, msg = self.launch(i)
+        rc, msg = self.launch(i, ('sleeping',))
         return self.fail(out, msg) if rc else 0
 
     def c_sleep(self, i, e, out):
@@ -181,9 +181,11 @@ class KernelCalls:
             return self.fail(out, f'{i} is {e["status"]}, not running')
         with self.lock:
             e['ending'] = 'sleeping'
+            p = e.get('popen')
         self.terminate(e)
         with self.lock:
-            e['status'] = 'sleeping'
+            if e.get('popen') is p:      # a newer start owns the entry otherwise
+                e['status'] = 'sleeping'
         self.save()
         return 0
 
@@ -197,9 +199,11 @@ class KernelCalls:
             return self.fail(out, f'{i} is stopped already')
         with self.lock:
             e['ending'] = 'stopped'
+            p = e.get('popen')
         self.terminate(e)      # "kill lets it stop itself first", "Cleanup when a proc ends" in aos-spec/proc/kernel: it ended and what it left is taken away before we answer
         with self.lock:
-            e['status'] = 'stopped'
+            if e.get('popen') is p:      # a newer start owns the entry otherwise
+                e['status'] = 'stopped'
         self.save()
         return 0
 
