@@ -12,7 +12,8 @@ Spec: `iface/agent/eca/kernel/main.md#/When no slot is free`
 ## which K
 
 The eca's llm line names the K to ask, as a normal agent's llm line names its llm kernel. Only an eca whose line names one asks; else nothing is asked or counted.
-  `aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel K --model sonnet`
+  `aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel K --model sonnet --dangerously-skip-permissions`
+  The line replaces the whole llm line, so keep the flags the eca had (the shipped one has `--dangerously-skip-permissions`); eca-llm's own flags such as `--eca-kernel` come before the CLI's.
 Spec: `iface/agent/eca/kernel/main.md#/Which eca kernel is asked`
 
 ## left alone

@@ -19,8 +19,10 @@ aos req $K eca-kernel queue      # 第一行例如 running 0 waiting 0; claude 0
 要被算的 eca，把 K 寫進它的 llm 行（不用環境變數，也不用重起 root kernel）：
 
 ```sh
-aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel $K --model sonnet
+aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel $K --model sonnet --dangerously-skip-permissions
 ```
+
+這行會整行取代原本的 llm 行，所以 eca 原來帶的旗標要留著（出廠那行帶 `--dangerously-skip-permissions`）；eca-llm 自己的旗標（例如 `--eca-kernel`）要寫在 CLI 的旗標前面。
 
 - 上面那份表：claude 同時最多 5 個，超過的排隊；所有名額合起來記憶體超過 40 GB 只記一行 log。沒有 `limits.json`＝不限，只量、只記帳。
 - 改數字：`aos req $K eca-kernel limit ls` 看第幾條，`aos req $K eca-kernel limit set <第幾條> <最多>` 改，排隊的馬上重判。
