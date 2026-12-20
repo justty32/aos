@@ -41,7 +41,12 @@ def read_json(path, default):
 def replace(path, data):
     """Write data (bytes) as path: a temp file in the same folder, then os.replace. Raises OSError."""
     tmp = f'{path}.{os.getpid()}.tmp'
-    with open(tmp, 'wb') as f:
+    try:
+        os.unlink(tmp)                # one left by a dead process with this pid; a link is removed, not followed
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666)
+    with os.fdopen(fd, 'wb') as f:
         f.write(data)
     os.replace(tmp, path)
 

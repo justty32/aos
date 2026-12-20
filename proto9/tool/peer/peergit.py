@@ -19,7 +19,8 @@ def _git(conf, words, wait=LOCAL_WAIT, ok=(0,)):
     """Run git in the working copy. -> (exit code, output). Raises GitError on an exit code not in ok."""
     env = dict(os.environ, GIT_TERMINAL_PROMPT='0', LC_ALL='C')
     argv = ['git', '-C', conf.clone, '-c', f'user.name=aos peer {conf.me}', '-c', f'user.email=peer@{conf.me}.invalid',
-            '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'] + list(words)
+            '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null',
+            '-c', 'core.symlinks=false'] + list(words)      # core.symlinks: a link in the hub arrives as a plain file (not vouched for)
     try:
         r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                            timeout=wait)
@@ -60,6 +61,7 @@ def ready(conf):
     if _git(conf, ['remote', 'get-url', 'origin'], ok=(0, 1, 2))[1] != conf.repo:
         _git(conf, ['remote', 'remove', 'origin'], ok=(0, 1, 2))
         _git(conf, ['remote', 'add', 'origin', conf.repo])
+    _unlink_links(conf.clone)
     _git(conf, ['rebase', '--abort'], ok=(0, 1, 128))
     _git(conf, ['fetch', '-q', '--prune', 'origin'], wait=NET_WAIT)
     if has_remote_branch(conf):
@@ -69,6 +71,21 @@ def ready(conf):
         _git(conf, ['update-ref', '-d', f'refs/heads/{conf.branch}'], ok=(0, 1))
         _git(conf, ['read-tree', '--empty'])
     _git(conf, ['clean', '-q', '-f', '-d', '-x'])
+
+
+def _unlink_links(top):
+    """Delete every link in the working copy (not in .git): one made by a git of before core.symlinks=false must not
+    be followed by the checkout below or by what the port writes after it. A link itself is removed, never its target."""
+    for dirpath, dirnames, filenames in os.walk(top):
+        if dirpath == top and '.git' in dirnames:
+            dirnames.remove('.git')
+        for name in dirnames + filenames:
+            p = os.path.join(dirpath, name)
+            if os.path.islink(p):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
 
 
 def in_history(conf, path):

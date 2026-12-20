@@ -104,7 +104,14 @@ def _one(trip, key, letter):
 def unload(trip):
     """Unload every bundle waiting in the working copy for this machine from the port's machine."""
     conf = trip.conf
-    folder = os.path.join(conf.clone, peerwire.mail_dir(conf.me, conf.peer))
+    rel = peerwire.mail_dir(conf.me, conf.peer)
+    folder = os.path.join(conf.clone, rel)
+    here = conf.clone
+    for part in rel.split(os.sep):      # the hub is not vouched for: a link on the way leads out of the working copy
+        here = os.path.join(here, part)
+        if os.path.islink(here):
+            trip.log(f'{here} is a link; the bundles for this machine are not read')
+            return
     try:
         names = sorted(os.listdir(folder))
     except OSError:

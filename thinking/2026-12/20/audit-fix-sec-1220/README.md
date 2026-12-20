@@ -1,4 +1,4 @@
-audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus）、18（blueprint 不經連結寫到 --src 外），其餘進行中，29 的預設模式與「unsure 照放」待他裁。
+audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $TMPDIR 沒設、連結）、25（usage.jsonl 遮被拒呼叫）、2（ns 箱子不能靠連結或改清單放寬自己）、3 與 1（hidden 自帶 pid namespace、setsid 殺得掉、規範直說只有 hidden＋net off 才算關住、ro 蓋 session bus）、18（blueprint 不經連結寫到 --src 外）、10（peer 不跟 hub 來的連結）；11 被別線 claim 沒做，29 的預設模式與「unsure 照放」待他裁。
 
 # audit-fix-sec-1220
 
@@ -16,7 +16,15 @@ audit-fix-sec-1220：修 alt-audit-1220 的安全項；已做 24（eca 護欄 $T
 
 - **18 blueprint**（`tool/blueprint/aos_blueprint_src.py`）：底稿裡指到外面的資料夾連結複製成真夾，build 只改暫存複本。測試 `proto9/test/base/blueprint-link.sh`（修前 2 不過）。
 
+- **10 peer**（`tool/peer/peergit.py`、`peerfile.py`、`peerunload.py`）：git 一律 `core.symlinks=false`、同步前刪掉副本裡的連結、暫存檔 `O_EXCL|O_NOFOLLOW`、mail 夾路上有連結就不讀。測試 `proto9/test/base/peer-link.sh`（修前 5 全不過）。
+
 ## 沒做、要他裁
 
-- **29 預設模式**：照前例（57a443255 做護欄時「預設關」，規範「壞了的護欄不擋工作」）該給 eca-claude 出廠就帶只記不擋的 `log`。但來源夾帶不了 `X/eca/guard/mode`（`spec/agent/source.md` 只列幾個來源帶的檔，eca/ 由 ext 自己建），要嘛規範加一條「來源帶 `S/eca/guard/mode`」，要嘛安裝時寫：都是新名字或新步驟，沒做。
+- **29 預設模式**：照前例（57a443255 做護欄時「預設關」，規範「壞了的護欄不擋工作」）該給 eca-claude 出廠就帶只記不擋的 `log`。但來源夾帶不了 `X/eca/guard/mode`（`spec/agent/source.md` 只列幾個來源帶的檔，eca/ 由 ext 自己建），要嘛規範加一條「來源帶 `S/eca/guard/mode`」，要嘛安裝時寫：都是新名字或新步驟，沒做。現在要開就手寫 `X/eca/guard/mode`。
 - **unsure 照放**：`guard.md`「Unsure passes」是 57a443255 時「暫定，等董事長定」的那條；audit 建議 block 時改回 `ask`，是方向題，沒動。
+
+## 沒做、留給別線或之後
+
+- **11 webchat HTTP**：Host 檢查、連線上限與逾時、負的 Content-Length 都在 `lib/webchat/wcpage.py`，那檔被 audit-fix-misc-1220 claim 且有沒交的改動，沒碰。開機環境（金鑰）傳給每個 proc：沒有小而有規範依據的改法，列著。
+- **N4**（hide 的上一層被改名就失效）、abstract socket 只在規範寫明 `net:"off"`。
+- 新測試六支（eca/guard、eca/usage-mask、ns/widen、ns/proc、base/blueprint-link、base/peer-link）各自單獨跑過；還沒登記進 `proto9/test/run` 的 HARNESSES（那檔有 updatable-1220 沒交的改動）。
