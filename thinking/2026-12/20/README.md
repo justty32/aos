@@ -20,3 +20,4 @@
 | [ns-blockers-1220](ns-blockers-1220/README.md) | 沙盒擋路 1、3 修好（ada71a8f8）：--ns 清單可列同一個 kernel 底下別隻的 sock（整個本體、FIFO 照舊拒）；外層 rest: ro 時 /proc 照外面可寫，裡面能再 --ns；新測試 ns-sock、ns-nest-ro，test/run 58 過；等換版 |
 | [chores-quiet-1220](chores-quiet-1220/README.md) | 他選乙：雜事三支腳本加 -o 把那一頁寫進 wf/temp/chores/，--mail-to 只在有發現（壞了、違規）時寄一封短信，乾淨的一天零回合；窗口開場讀 morning.txt；暫存樹乾淨／埋問題各跑一次與真鐘驗過；等窗口在家機掛鐘，-o 這個新旗標待他點頭 |
 | [cost-rm-1220](cost-rm-1220/README.md) | 他說「1.收掉。2.cost先不管，整個cost體系都刪掉。」：進度 call-abi-rest 刪；宣告成本整套退場（aos cost、X/.cost、base/cost 與 cmd/cost 兩頁、eca 宣告段、limit/ways 宣告段、handbook 三處），量測的成本（limits.json、llm 帳本、attention）照留；test/run 58 過；等換版（db355c0fa） |
+| [newcomer-run-1220](newcomer-run-1220/README.md) | 新人從零裝起第一輪：兩隻 sonnet 都走到第 6 站，擋住兩個（信任框 K1、eca 不讀手冊不知 ext add kernel K7），站表正本搬進 testing/04 |

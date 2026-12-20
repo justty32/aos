@@ -96,19 +96,20 @@
       "since": "2026-12-20"
     },
     "newcomer-round1": {
-      "title": "新人從零裝起第一輪（點子 4）：條件都齊了、還沒跑；可以派",
+      "title": "新人從零裝起（點子 4）：第一輪 12-20 跑完，卡點等修，修完跑第二輪",
       "status": "open",
       "flow": "",
       "what": [
-        "newcomer-user-1217/08 他裁的 11 題：轉正與換版後跑第一輪，一隻 opus 帶兩隻全新 sonnet，卡點記在 newcomer-run-<月日>/卡點.json。",
-        "沒有任何 newcomer-run-*，也沒有 wf/workflows/testing/04-新人從零走一遍.md；前提（c0df6195e 轉正、c2710b86d 換版）都齊。",
-        "擋路 3（照抄出廠原始碼夾留下懸空的 .exec）就是 portable 那題（見 portable-updatable）。"
+        "第一輪（c2710b86d、乾淨的殼）：兩隻全新 sonnet 都走到第 6 站，第 1 站半過，4 丙靠顧的那隻答信任框；agent 五題丙沒過。",
+        "擋住兩個：K1 信任框只寫在 install/docs/03 常見問題；K7 eca-claude 沒讀手冊 kernel-agent.md，不知道 ext add kernel。另有六個小刺，四條標「v2 後可能會變」。",
+        "站表正本已在 wf/workflows/testing/04-新人從零走一遍.md；擋路 3（照抄出廠原始碼夾）仍歸 portable-updatable。",
+        "問他一題：文件範例路徑 ~/aos/home、~/aos/run/root 與活樹同名，換不換（推薦不換）。"
       ],
-      "next": "派一條線：`wf/tools/scratch up --line <線> --commit c2710b86d`（釘住安裝的那一版；不是 --base，那會多裝一套比對用的）；碰到 decl 或安裝文件的卡點標「v2 後可能會變」；站點頁寫成 testing/04。",
+      "next": "照卡點.json 派人修 K1、K3～K6（文件、訊息），K7 交手冊那條線；修完換一隻全新的走同一張站表，第 7 站一起加；第二輪排在 decl v2 之後（ideas-plan C4）。",
       "see": [
-        "[newcomer-user-1217](../thinking/2026-12/17/newcomer-user-1217/README.md)",
-        "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
-        "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)"
+        "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
+        "[testing/04](workflows/testing/04-新人從零走一遍.md)",
+        "[newcomer-user-1217](../thinking/2026-12/17/newcomer-user-1217/README.md)"
       ],
       "since": "2026-12-20"
     },
