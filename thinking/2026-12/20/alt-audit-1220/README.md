@@ -19,10 +19,10 @@ How each finding was checked is written on it ("verified by reading", "by runnin
 | [01-eca.md](01-eca.md) | 1 | eca adapter (screen, slots, guard, ledger, usage) | 0 / 3 / 6 |
 | [01-eca-kernel.md](01-eca-kernel.md), [-2](01-eca-kernel-2.md) | 1 | eca kernel and eca-a2a, after the 85de59327 redesign | 0 / 1 / 8 |
 | [01-llm.md](01-llm.md), [-2](01-llm-2.md) | 1 | llm and llm kernel | 0 / 6 / 7 |
-| [01-tool.md](01-tool.md) | 1 | tools (base tools, aostool, p9ft, MCP tool calling) | see file |
+| [01-tool.md](01-tool.md), [-2](01-tool-2.md) | 1 | tools (base tools, aostool, p9ft, blueprint, MCP tool calling) | 1 / 12 / 8 |
 | [02-spec-consistency.md](02-spec-consistency.md) | 2 | Mechanical checks: sizes, links, citations, headings, Contents tables, `.gen` | — |
 | [02-spec-contradictions.md](02-spec-contradictions.md), [-2](02-spec-contradictions-2.md), [-3](02-spec-contradictions-3.md) | 2 | Contradictions between spec pages | 4 / 20 / 20 |
-| [03-test-gaps.md](03-test-gaps.md), -2, -3 | 3 | Spec rules with no test, proposed test cases | see file |
+| [03-test-gaps.md](03-test-gaps.md), [-2](03-test-gaps-2.md), [-3](03-test-gaps-3.md), [-4](03-test-gaps-4.md) | 3 | What is tested today (about 110 of ~2,950 checkable rules), 105 proposed test cases, none needing a real model | 1 / 1 / 2 found on the way |
 | [04-security.md](04-security.md), [-2](04-security-2.md) | 4 | Security review, first pass | 1 / 4 / 8 |
 | [05-quality-sizes.md](05-quality-sizes.md) | 5 | Files over 300 lines / 8 KB / 200 chars | — |
 | [05-quality-dup.md](05-quality-dup.md), [-2](05-quality-dup-2.md) | 5 | Hand-rolled copies of lib/base helpers | 0 / 11 / 17 over the three |
@@ -30,6 +30,8 @@ How each finding was checked is written on it ("verified by reading", "by runnin
 | [06-newcomer-docs.md](06-newcomer-docs.md), [-2](06-newcomer-docs-2.md) | 6 | What a stranger would misread in install docs and handbook | 1 / 4 / 7 |
 | 07-repro*.md | 7 | Top item-1 findings reproduced by running in a scratch tree | see file |
 | 07-ns-deep*.md | 7 | Second security pass: the ns sandbox, by running | see file |
+| 07-crash-concurrency*.md | 7 | Second pass on item 1: every state file, atomic writes, locks, races | see file |
+| 07-call-contract*.md | 7 | Second pass on item 1: every command word against the call contract (exit codes, flags, help, -j) | see file |
 | 07-security-deep*.md | 7 | Second security pass: webchat, peer, req protocol, MCP/tools, secrets, mail injection | see file |
 
 Files marked "see file" may still be in progress when you read this; the last commit of the line says what landed.
@@ -46,7 +48,9 @@ Ranked by the coordinator across all files. S = spot-checked.
 6. **Tools: `tooldef.json` vs `X tooldef`** — the spec contradicts itself (02 HIGH 1-2: `base/call-help.md:41`, `base/cmd/help.md:43` vs `llm/tooldef.md:11-13`) and the code follows the base side (01-llm MED-5, `lib/base/aosdata.py:119-126`).
 7. **A model reply's `"media"` is dropped by the agent** (01-agent-ext HIGH 2, 01-llm lead, 01-agent-core #2): nothing of `spec/agent/image/image-gen.md` exists in `lib/agent/agentround.py:170-202`; the llm kernel never reads `media_out`. Not biting yet: no shipped llm returns images.
 8. **webchat's HTTP port: no token by default, no Host check** (04 MED) and **the boot environment, keys included, reaches every proc, tool and box** (04 MED).
-9. **A message accepted but not yet taken in is lost on kill -9** and `listen` on it waits forever (01-agent-core #1): the inbox is not in `save.json`, its id is.
+9. **A message accepted but not yet taken in is lost on kill -9** and `listen` on it waits forever (01-agent-core #1, found again by 03-test-gaps with `lib/agent/agentsave.py:16,49`): the inbox is not in `save.json`, its id is.
 10. **Overlapping CLI calls**: compact skips the wait when a pause was requested but not reached (01-agent-core #3), and `eca open` can then open while a CLI still runs (01-eca MED-1). Found independently by two auditors.
 11. **webchat exit 3 redefines base's exit 3** (02 HIGH 3: `webchat/main-send.md:97` vs `base/call.md:79,83`).
 12. **77 of 363 program files are over the 8 KB limit** of `spec/impl` (05-quality-sizes); only `tool/lualib/aos.lua` is over 300 lines.
+13. **`aos-blueprint build` writes and deletes outside `--src`** through a folder symlink in the base folder (01-tool H1), against its README.
+14. **No test covers restart, kill -9, two requests at once, limits, or a failure partway through a call** (03-test-gaps): webchat, peer, attention, wca, aos-mcp have none at all.
