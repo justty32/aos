@@ -1,0 +1,3 @@
+#!/bin/sh
+# A spec's own shell: runs the real /bin/sh with the same arguments.
+exec /bin/sh "$@"

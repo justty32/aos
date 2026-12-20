@@ -1,9 +1,9 @@
 {
-  "_note": "A spec that carries its own shell: use is ./bin/sh, found relative to this folder.",
+  "_note": "A spec that carries its own shell: use is ./sh, found relative to this folder.",
   "use_way": "shell",
-  "use": "./bin/sh",
+  "use": "./sh",
   "requires": [
     "test -d \"$AOS_OBJ\"",
-    ["test -e \"$AOS_OBJ\"", " && test -d \"$AOS_SPEC/bin\""]
+    ["test -e \"$AOS_OBJ\"", " && test -x \"$AOS_SPEC/sh\""]
   ]
 }
