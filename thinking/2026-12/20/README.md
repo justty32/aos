@@ -22,3 +22,4 @@
 | [cost-rm-1220](cost-rm-1220/README.md) | 他說「1.收掉。2.cost先不管，整個cost體系都刪掉。」：進度 call-abi-rest 刪；宣告成本整套退場（aos cost、X/.cost、base/cost 與 cmd/cost 兩頁、eca 宣告段、limit/ways 宣告段、handbook 三處），量測的成本（limits.json、llm 帳本、attention）照留；test/run 58 過；等換版（db355c0fa） |
 | [newcomer-run-1220](newcomer-run-1220/README.md) | 新人從零裝起第一輪：兩隻 sonnet 都走到第 6 站，擋住兩個（信任框 K1、eca 不讀手冊不知 ext add kernel K7），站表正本搬進 testing/04 |
 | [eca-slot-1220](eca-slot-1220/README.md) | 他丟掉 kernel 一族計劃、自己給設計：eca kernel 寫在 eca 的 llm 那行，像普通 llm 往 llm kernel 扔請求；eca-llm 與 aos-eca-run 收 --eca-kernel <K>，AOS_ECA_KERNEL 整個拿掉，沒寫的不算（85de59327）；新測試 eca-kernel-line 14 過、test/run 101 過；等換版，活樹哪幾隻寫上 K 要他說 |
+| [chores-home-1220](chores-home-1220/README.md) | 他說 11-14 那句忽略：chores 三頁改寫進 chores 自己的根 logs/timer/（照 proc log 的 X/logs/<domain>/），窗口只讀；03-換機、AGENTS.md 開場、ws/main 改了，aos-teams 那則 wf/temp 當工作區的 11-14 原話刪了；活樹三個鐘等窗口 rm 再帶新 -o 重掛 |

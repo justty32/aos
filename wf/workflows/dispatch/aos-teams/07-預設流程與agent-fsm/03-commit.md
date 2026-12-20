@@ -28,7 +28,7 @@
 
 ## 頂層也當 kernel
 
-使用者 11-14：「善用aos體系，掛opus eca，讓他們成爲kernel，然後讓他們自己底下掛各種」「你自己也成爲kernel好了」「讓他們都掛在你底下」「他們的工作區...你可以在wf弄temp/xxx分給他們」。
+使用者 11-14：「善用aos體系，掛opus eca，讓他們成爲kernel，然後讓他們自己底下掛各種」「你自己也成爲kernel好了」「讓他們都掛在你底下」。
 
 - 頂層開 `kernel_gate`，各線是掛在它底下的 eca，啟動請求經過頂層的 gate。
 - 這些 eca 自己也可以開 gate，在底下掛 sol 的 agent-fsm。

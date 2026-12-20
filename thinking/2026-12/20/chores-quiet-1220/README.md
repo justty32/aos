@@ -27,6 +27,8 @@ What counts as a finding (something wrong, not just news):
 
 ## Where the pages go
 
+> **Moved 12-20 (line [chores-home-1220](../chores-home-1220/README.md)).** The pages now go into `chores`' own root, `<chores>/logs/timer/` (`morning.txt`, `wrapup.txt`, `scratch.txt`), like its own log; the window reads them read-only. He said 「11-14太久了，忽略他。」 and chose chores' own folder, so the 11-14 reason below no longer holds; he also said 「相關的筆記也刪掉」 (the 11-14 quote in aos-teams/07 03-commit.md is gone). The rest of this section is the old record.
+
 `wf/temp/chores/` in the repo: `morning.txt`, `wrapup.txt`, `scratch.txt`. `temp/` at any depth is git-ignored, and `wf/temp/<name>` is where the user said kernels under `repo-aos` get a work area (11-14 「你可以在wf弄temp/xxx分給他們」); `chores` is one. Not under `wf/ws/main/`: a workstation may hold only README.md, now.md, map.md (end-check).
 
 The window reads `wf/temp/chores/morning.txt` at session start (AGENTS.md 開場 step 3). A page not dated today means the clock did not run: the silence that used to show as "no letter" now shows as an old date.

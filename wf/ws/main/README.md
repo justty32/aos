@@ -20,7 +20,7 @@ Workstation of main, the window: takes the user's words, splits them into tasks 
 ## Tools
 
 - `wf/tools/commit-request` (hand-ins, `--op progress_upsert`), `wf/tools/end-check`, `wf/tools/codemap --ws main|impl|keep`, `wf/tools/scratch-sweep`, `wf/tools/repo-check`.
-- Session start: read `wf/temp/chores/morning.txt`, the chores morning page (chores mails only on findings); not dated today means the clock did not run.
+- Session start: read `$AOS_KERNEL/kernel/procs/chores/logs/timer/morning.txt` (read-only, in chores' own root), the chores morning page (chores mails only on findings); not dated today means the clock did not run.
 
 ## Files
 

@@ -11,7 +11,7 @@ aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`p
 3. 掃兩軸，都只列 open，空就跳過：
    - 信：樹內 `mail_ls`（殼裡 `aos req <自己的根> agent mail ls`），樹外 `ls wf/inbox/*.md`；有信先讀，見 [inbox](wf/workflows/inbox.json)。
    - 進度：[wf/progress.json](wf/progress.json)（骨架，`$ref` 指到 [wf/progress/](wf/progress/) 的分類檔）。
-   - 窗口另讀 `wf/temp/chores/morning.txt`：`chores` 早上那頁（沒事不寄信，只寫這頁）；日期不是今天就是鐘沒走，沒這檔就跳過。
+   - 窗口另讀 `$AOS_KERNEL/kernel/procs/chores/logs/timer/morning.txt`（`chores` 自己的根，只讀）：`chores` 早上那頁（沒事不寄信，只寫這頁）；日期不是今天就是鐘沒走，沒這檔就跳過。
 4. 找路：先看工位 [`wf/ws/`](wf/ws/)：`main`（頂層）、`impl`（proto9 的 lib、tool、src）、`keep`（規範、wf、handbook）。每夾三檔：`README.md` 管什麼與守哪幾條、`now.md` 手上那件做到哪、`map.md` 那一塊的檔案地圖（檔、大小、檔頭一句、主要函式與行號）。大檔先 `grep -n` 再讀需要的段，不整檔 cat。
 
 ## 依意圖往下走

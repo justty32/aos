@@ -77,23 +77,26 @@
       "since": "2026-12-20"
     },
     "chores-live": {
-      "title": "樹自己跑雜事（點子 1）：腳本已改成沒事不寄、那一頁寫進 wf/temp/chores/（chores-quiet-1220）；等窗口在家機活樹掛鐘",
+      "title": "樹自己跑雜事（點子 1）：家機鐘 12-20 13:56 起在跑；頁改寫進 chores 自己的根 logs/timer/（chores-home-1220），等窗口重掛三個鐘",
       "status": "open",
       "flow": "",
       "what": [
         "五支無模型腳本已做（8931cee6c，wf/tools/ 的 hand-in、tree-check、repo-check、push-main、scratch-sweep、aos-clean），鐘的指令在 wf/workflows/dev-env/03-換機.md「這台該有的鐘」。",
-        "家機活樹沒有 chores、除港口的 peer-clock 外沒有鐘；公司那台港口的門牌清單有 chores，鐘不知道，上線沒記錄。",
+        "家機活樹 12-20 13:56 起有 chores（repo-aos 底下，human）與三個鐘：morning 每天 08:00、wrapup 每天 22:30、scratch 每 7 天 08:05，加 timer_failed hook 寄窗口 main；三個都還沒跑過。公司那台港口的門牌清單有 chores，鐘不知道。",
+        "chores-quiet-1220（bcd5d7061）：三支腳本加 -o FILE，--mail-to 只在有發現時寄一封短信，乾淨的一天零回合。",
+        "頁的位置：他 12-20「11-14太久了，忽略他。」，選放 chores 自己的根（像它自己的 log，窗口只讀），又說「相關的筆記也刪掉」。現在是 $AOS_KERNEL/kernel/procs/chores/logs/timer/ 的 morning.txt、wrapup.txt、scratch.txt（照 aos-spec/proc log「Logs of subdomains」的 X/logs/<domain>/）；AGENTS.md 開場第 3 步、03-換機、wf/ws/main/README 已改，aos-teams/07 03-commit 那則 11-14 的 wf/temp 原話刪了（chores-home-1220）。",
         "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。"
       ],
       "next": [
-        "12-20 chores-quiet-1220 交了：三支腳本加 -o FILE，--mail-to 只在有發現時寄一封短信；03-換機「這台該有的鐘」已改，窗口開場讀 wf/temp/chores/morning.txt（AGENTS.md 開場第 3 步）。新旗標 -o／--out 與放 wf/temp/chores/ 是照慣例選的，等他點頭。",
-        "窗口在家機活樹照 03-換機「這台該有的鐘」貼（家機：--with-tree ~/aos/run、不帶 --url、wrapup 22:30、窗口 main；morning 的 --at 照他坐下的時間），跑一週照 chores-1217/08「跑一週看什麼」看。"
+        "窗口照 chores-home-1220 README「For the window」在家機活樹把三個鐘 timer rm、帶新 -o 重掛（排程不變）；沒換之前，今晚 22:30 的 wrapup 還會寫進 wf/temp/chores/。換完 rmdir 空的 wf/temp/chores/。",
+        "跑一週照 chores-1217/08「跑一週看什麼」看；新旗標 -o／--out 是照 Unix 慣例取的，等他點頭。"
       ],
       "see": [
         "[chores-1217](../thinking/2026-12/17/chores-1217/README.md)",
         "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
         "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)",
-        "[chores-quiet-1220](../thinking/2026-12/20/chores-quiet-1220/README.md)"
+        "[chores-quiet-1220](../thinking/2026-12/20/chores-quiet-1220/README.md)",
+        "[chores-home-1220](../thinking/2026-12/20/chores-home-1220/README.md)"
       ],
       "since": "2026-12-20"
     },
