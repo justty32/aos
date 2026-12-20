@@ -46,20 +46,19 @@
       "since": "2026-12-19"
     },
     "decl-require": {
-      "title": ".decl 改成像 C++ requires 的 {envs, requires, use}：調查與原型做完，等他玩原型",
-      "status": "等使用者",
+      "title": ".decl v2（{envs, requires, use, use_way}）已寫進 proto9、v1 退場：在 repo，等換版",
+      "status": "open",
       "flow": "",
       "what": [
-        "12-20 早他要重新想 decl（原話第 727、728 段）：spec 寫一串 shell 敘述式，物件全過就是；格式 {envs, requires, use}，use 預設 aos-inst，四個位置 decl/、decl.json、.decl/、.decl.json 照順序都比。",
-        "正規調查：opus 帶 sonnet 收料（brief、brief-2）→ fable、astra 各想 → opus 審成 review.md；九處分歧照前例定。",
-        "他的裁決（那夾 README）：v1 calls 整個退場；會動東西或要等時間的檢查放 spec 夾 test/、明下指令才跑；只看退出碼是硬條件，要別的題目自己包一層，管線也是；變數 AOS_DECL_CHECKER、AOS_DECL_BUSY。",
-        "原型（proto/，85d2de393、f46ff76f5、8827a575a）：帶 timer 的 agent 過，kernel、停掉的 agent、普通夾不過，約 0.3 秒；程式不到 400 行（v1 1313 行）。",
-        "取代了 decl-as-header（第 6～8 步不再做）與 decl-v1（v1 前五步已裝、活樹驗過，之後退場）。"
+        "12-20 早他要重新想 decl（原話第 727、728 段）；調查、審查、原型在 decl-require-1220；他的裁決 1–8 記在那夾 README（v1 calls 整個退、test/ 明下才跑、只看退出碼、AOS_DECL_CHECKER／AOS_DECL_BUSY、盡量寫 [\"sh\",\"-c\",[…]]、加 use_way）。",
+        "12-20 午線 decl-v2-1220：原型加 use_way（shell 法：<use> -c \"…\"，預設 /bin/sh；use 照 execvp 找，./ 從 decl 檔所在夾）fde950508、4daf132e9；規範 4805c2b82；先停寫入端 27422bfc2；v1 程式退場、檢查器與 aos-inst 進 lib/base（bin/aos-decl-check、bin/aos-inst，aos decl --check X --spec Y）2fdfdeea2；工具 aos_decl、aos_call 退場、新測試 39 條 15657214b。",
+        "驗過：proto9/test/run 53 過 0 不過；scratch 裡 fsm-text 對 iface/agent/timer（含 --test）、base/req、proc、base/ext 都 fits，kernel 根對 timer 不 fits；help 輸出跟改前逐字相同。",
+        "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README），要不要關等他說。"
       ],
-      "next": "等他玩原型（proto/README.md 有一行指令）；順了就派人寫進 proto9/spec、退 v1：先停三處清 .decl/ 的寫入端（procown、kerntop、agentdecl），calls、include、at、--claims 退場，timer 的 usage 另放一檔。",
+      "next": "等換版（next-reinstall 帶著）：換完在活樹唯讀跑 aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 看 fits。另兩題等使用者：call-abi-rest 要不要關；eca 的 cost 原本只在宣告裡，現在 aos cost 對 eca 說沒宣告，要不要替 eca 寫 .cost。",
       "see": [
-        "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)",
-        "[decl-v1-1219](../thinking/2026-12/19/decl-v1-1219/README.md)"
+        "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
+        "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
       ],
       "since": "2026-12-20"
     }

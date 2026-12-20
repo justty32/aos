@@ -7,7 +7,7 @@
 | 份 | 一句話 |
 |---|---|
 | [verify-1220](verify-1220/README.md) | 換版後驗 decl-v1（活樹唯讀）、eca-override、eca-interject（暫存樹真 haiku），三條都過，拿掉等換版 |
-| [decl-require-1220](decl-require-1220/README.md) | 他要把 .decl 改成像 C++ requires 的 {envs, requires, use}（原話第 727、728 段）：收料、fable 與 astra 各想、opus 審成 review.md；他裁了 v1 calls 整個退、會動東西的檢查放 spec 夾 test/、只看退出碼是硬條件、變數 AOS_DECL_CHECKER 與 AOS_DECL_BUSY。原型在 proto/（decl-check、aos-inst、題目夾），帶 timer 的 agent 過，kernel、停掉的 agent、普通夾不過，每次約 0.3 秒；等他玩 |
+| [decl-require-1220](decl-require-1220/README.md) | 他要把 .decl 改成像 C++ requires 的 {envs, requires, use}（原話第 727、728 段）：收料、fable 與 astra 各想、opus 審成 review.md；他裁了 v1 calls 整個退、會動東西的檢查放 spec 夾 test/、只看退出碼是硬條件、變數 AOS_DECL_CHECKER 與 AOS_DECL_BUSY；中午玩過原型再裁：盡量寫 ["sh","-c",[…]]、加 use_way（shell 法）。原型在 proto/；之後線 decl-v2-1220 寫進 proto9 |
 | [stale-progress-1220](stale-progress-1220/README.md) | 換版後重查 27 條 open 進度：17 條有過時的字、10 條沒問題；他選照表全改，stale-fix-1220 改 16 條、刪 install-sync（659dc47bb） |
 | [notify-miss-1220](notify-miss-1220/README.md) | main 的信沒跳進畫面：agent llm 那行還指著已拿掉的 lib/agent-1207/eca-llm，從 12-17 起每輪叫不起來；peek status 的 a2a 行改成說實話並加測試（等換版）；窗口已 llm set 改回、清掉卡住的 18 則，自測信跳進畫面了 |
 | [doc-tails-1220](../../../proto9/spec/agent/ext.md) | 兩個文件小尾巴：規範 agent/ext.md 補「同名子夾就是 X 的面向夾」一句（llm/kernel/main.md:28 早已改好，中文 agent/ext.md 手寫、沒跟上）；testing/01、02 與 dev-env/01 刪「由窗口寄他的信箱」半句，同樣的半句還有十一份，記在 doc-drift-1212；面向只剩替身夾 |
@@ -15,3 +15,4 @@
 | [ideas-plan-1220](ideas-plan-1220/README.md) | 點子清單十三條派正規流程規劃：收料、fable 排成 A～E 五波與第 5 條（畫圖）的小計畫、opus 審：三處等錯、漏 decl-all、chores／attention／limits 動活樹要他說、portable 標記與他原話衝突；現在可派新人第一輪與沙盒擋路 1、3，六題待問、五個新名字待批 |
 | [llm-edge-1220](llm-edge-1220/README.md) | llm kernel 第七審剩的兩個邊緣洞補上：UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出（flat 後含反斜線又非 JSON 就整段不顯示）；hook 只查一次目標且在計數前，第二次卡住不再讓 hook_seal 無限等；新 harness llm-edge，等換版 |
 | [decl-all-1220](decl-all-1220/README.md) | 他要把目前的 spec 通通轉成新 decl 形式：收料交 fable。約 4460 條規則只有 17% 只讀能驗、39% 要放 test/、31% 從外面驗不了，散文拿不掉；擋路的有同字多物件、at 退場、真模型與瀏覽器與第二台機器等；留他四題（轉成的意思、test/ 做多少與真模型、誰跑、跑不起來的要不要寫） |
+| [decl-v2-1220](decl-v2-1220/README.md) | 把 .decl v2（含 use_way）寫進 proto9：規範重寫、先停寫 X/.decl、v1 calls／include／at／--claims 與 aos_decl、aos_call 退場、timer 的 usage 另放一表、檢查器裝成 aos-decl-check 與 aos-inst、新測試 39 條；test/run 53 過，scratch 裡帶 timer 的 agent fits；等換版 |
