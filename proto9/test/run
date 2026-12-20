@@ -4,10 +4,11 @@ import argparse, os, re, signal, subprocess, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
-# name, script under decl/, needs --base (the script's extra args come after <home> <work>)
+# name, script (under decl/, or relative to this folder when it has a '/'), needs --base (the script's extra args come after <home> <work>)
 HARNESSES = [('reader-include', 'reader-include.sh', False), ('reader-ops', 'reader-ops.sh', False),
              ('link', 'link-fixtures.sh', False), ('same-decl', 'same.sh', True), ('same-cmds', 'same.sh', True),
-             ('same-check', 'same.sh', True)]
+             ('same-check', 'same.sh', True),
+             ('ns-exec-link', 'ns/exec-link.sh', False)]
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800
 
@@ -91,7 +92,7 @@ def main():
             continue
         w = os.path.join(work, name)
         subprocess.run(['rm', '-rf', w], check=True)
-        cmd = [HERE + '/decl/' + script]
+        cmd = [os.path.join(HERE, '' if '/' in script else 'decl', script)]
         cmd += [name.split('-')[1], home, w, os.path.realpath(a.base), corpus] if needs_base else [home, w]
         rc, lines = run_one(cmd, env, w + '.log')
         m = next((COUNT.match(l) for l in reversed(lines) if COUNT.match(l)), None)

@@ -97,7 +97,7 @@ def _build(pl, m, origin, k, P, cwd, m_target, env):
     cfd = pl.open(cwd, f'the cwd {cwd}', True)
     if kernnsplace.kept_away(kernfd.real(cfd), K, rP):
         raise NsError(f'the cwd {cwd} is in the endpoint of the kernel that starts it ({K}), outside the proc\'s instance')
-    given_ro = kernnsneed.needed(m_target)
+    given_ro, links = kernnsneed.needed(m_target)
     shown = [rq for _, _, rq, _ in listed] + ([cwd, rP] + given_ro if fs is not None else [])
     covers = [h for h in hidden if os.path.lexists(h) and (rest != 'hidden' or any(under(h, s) for s in shown))]
     if rest != 'hidden' or any(under(K, s) for s in shown):
@@ -114,6 +114,9 @@ def _build(pl, m, origin, k, P, cwd, m_target, env):
         for p in given_ro:      # not over what the list gives already (it may give it writable)
             if covered(p) or (rest == 'hidden' and not seen(p)):
                 pl.put('ro', None, p)
+        for lp, content in links:      # the links on the way to the program, as the same links inside
+            if not any(under(lp, s) for s in shown) and (rest == 'hidden' or covered(lp)):
+                pl.put('link', content, lp)
     alias = lambda q: (q, P + q[len(rP):])      # what is in P, at its real path and at the path the kernel knows
     pl.put('rw', pfd, *alias(rP))      # its own instance, writable, whatever covers it
     nfd = pl.walk(pfd, [NS_DIR], 'the record of the proc', True)

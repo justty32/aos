@@ -1,6 +1,6 @@
 # proto9/test
 
-Regression harnesses for `aos decl` (the `.decl` reader and the `--check` linker). Not installed (install copies lib, src, tool only).
+Regression harnesses: `aos decl` (the `.decl` reader and the `--check` linker) in `decl/`, the namespace start in `ns/`. Not installed (install copies lib, src, tool only).
 
 ## Run
 
@@ -14,7 +14,7 @@ proto9/test/run <home> [--base <old home>] [--work <dir>] [--only NAME...] [--co
 - `--only`: harness names from the table below. `--corpus`: more folders searched for `.decl` by the same-checks.
 - `--verbose`: print every harness line (PASS lines, failure details), not only FAIL lines.
 - Environment: every `AOS_*` is removed and `~/aos/home/bin` is taken off PATH; then `<home>/bin` goes first and `AOS_HOME=<home>`.
-  The harnesses never touch the live tree. No aos-boot is needed.
+  The harnesses never touch the live tree. Those in `decl/` need no aos-boot; those in `ns/` boot a kernel of their own under `--work`.
 
 ## Output contract
 
@@ -22,7 +22,7 @@ Each harness prints `PASS name` / `FAIL name` lines (failures followed by indent
 `<harness>: P pass, F fail`. The runner prints only the FAIL lines and that count line per harness, then
 `test: P pass, F fail, S skipped` (S = skipped harnesses). Exit 0 all pass, 1 any fail, 2 usage. A harness with no count line counts as one fail.
 
-## Harnesses (all in `decl/`)
+## Harnesses in `decl/`
 
 | Name | Files | What |
 |---|---|---|
@@ -33,6 +33,12 @@ Each harness prints `PASS name` / `FAIL name` lines (failures followed by indent
 
 `lib.sh` holds the shared helpers. Corpus of the same-checks: collected at run time, every folder holding a `.decl` under `<home>`
 plus those under `--corpus` (listed in `<work>/corpus.txt`). Needs `--base`.
+
+## Harnesses in `ns/`
+
+| Name | Files | What |
+|---|---|---|
+| ns-exec-link | exec-link.sh | `kernel exec --ns` of a source folder whose `.exec` is a link, a link to a link, or goes through a folder link: it must start, and the folder the link leads out of must not be given. Boots `<work>/ns-exec-link/r`, shut down by a trap |
 
 ## Add a test
 

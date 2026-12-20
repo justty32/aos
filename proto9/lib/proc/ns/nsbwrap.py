@@ -101,7 +101,7 @@ def command(m, places, cwd, program, tmp_fd, env):
     """-> (the argv that runs program shut in by the merged list m, the fds it opened for it, the env to start it with);
     env: the target's env; the caller passes and closes the fds of places and tmp_fd, and the ones returned here.
     places: [(where inside, kind, src)] -- kind 'ro' or 'rw' (src: an O_PATH fd, bound at that place, or a path), or
-    'cover' (src None: the place is not seen; what is placed deeper is still there). tmp_fd: the proc's own temp folder,
+    'link' (src: its content), or 'cover' (src None: the place is not seen; what is placed deeper is still there). tmp_fd: the proc's own temp folder,
     bound at /tmp (None: rest "open", no temp folder of its own). Places go deepest last, so what is deeper wins; covers
     are made read only after everything inside them is placed."""
     rest = m.get('fs', {}).get('rest', 'open')
@@ -128,6 +128,8 @@ def command(m, places, cwd, program, tmp_fd, env):
             below = any(d != dst and d.startswith(dst.rstrip('/') + '/') for d, k, _ in places if k != 'cover')
             a += ['--perms', '0111' if below else '0000', '--tmpfs', dst]      # nothing to list; only the way through
             covers.append(dst)
+        elif kind == 'link':      # src: what the link says
+            a += ['--symlink', src, dst]
         elif isinstance(src, int):      # bwrap closes an fd it bound: a copy of its own for each place
             fd = os.dup(src) if src in used else src
             if src in used:

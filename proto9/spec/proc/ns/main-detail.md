@@ -52,6 +52,7 @@ The system and implementation determine what "not seen" looks like. All these co
 - The temp folder is `X/ns/tmp`, emptied before each start. On unix, `/tmp` inside points to it. On Windows, `TEMP` and `TMP` point to it.
 - With `rest` `"open"`, give no separate temp folder; use the outside one.
 - Use the cwd given by what starts it for this run. If that is the home folder, the home folder is writable and cannot be hidden by `hide`.
+- If the target (for example a source folder's `.exec`) is a link, resolve it as running it would, following every link on the way, including links among the folders. Each of those links exists inside as the same link, and the file it ends at is read only. The rest of the folders those links and that file are in is not given.
 - On unix with `rest` `"hidden"`, `/dev` is a private copy with only such entries as `null`, `zero`, `random`, and `tty`; `/proc` is its own; `/sys` is absent. These three cannot be named in the list.
 - On unix with `rest` `"ro"` or `"open"`, `/proc` and `/sys` are as outside. `/dev` is a private copy for `"ro"` and the outside one for `"open"`. `/proc` becomes its own only with `"ps": "own"`.
 

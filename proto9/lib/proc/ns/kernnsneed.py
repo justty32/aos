@@ -3,20 +3,42 @@ import os
 
 import aospath
 import nslist
+from nslist import NsError
+
+
+def link_chain(path, limit=40):
+    """-> ([(link path, its content)], the real path): path walked as running it would, every link on the way (also
+    among the folders) followed. Each link path has a real parent. More than limit links: NsError (like ELOOP)."""
+    todo, cur, links = [c for c in path.split('/') if c not in ('', '.')][::-1], '/', []
+    if not path.startswith('/'):
+        cur = os.getcwd()
+    while todo:
+        c = todo.pop()
+        if c == '..':
+            cur = os.path.dirname(cur)
+        elif os.path.islink(os.path.join(cur, c)):
+            lp = os.path.join(cur, c)
+            to = os.readlink(lp)
+            links.append((lp, to))
+            if len(links) > limit:
+                raise NsError(f'{path}: too many levels of symbolic links')
+            cur = '/' if to.startswith('/') else cur
+            todo += [x for x in to.split('/') if x not in ('', '.')][::-1]
+        else:
+            cur = os.path.join(cur, c)
+    return links, cur
 
 
 def needed(m_target):
-    """What it needs to run, read only: the target, its source folder, the program and every link on the way to it, the
-    folders of aos's programs and modules (aospath.roots(): all of lib/, a source folder's .exec leads there), $AOS_HOME,
-    sys. Not the folder a plain program sits in: only the target itself."""
+    """-> (paths, links). paths, to give read only: the program's real file, the folders of aos's programs and modules
+    (aospath.roots(): all of lib/, a source folder's .exec leads there), the source folder, $AOS_HOME, sys. Not the
+    folder a plain program sits in: only the file itself. links: [(path, content)] of every link on the way to the
+    program (as link_chain walks it), which the kernel makes inside as the same links."""
     prog, src = m_target
-    out = [os.path.realpath(prog)] + aospath.roots()
+    links, real = link_chain(prog)
+    out = [real] + aospath.roots()
     out += [src] if src else []
-    hop, n = prog, 0
-    while os.path.islink(hop) and n < 40:
-        out.append(os.path.normpath(hop))
-        hop, n = os.path.normpath(os.path.join(os.path.dirname(hop), os.readlink(hop))), n + 1
     home = os.environ.get('AOS_HOME', '')
     out += [home] if home.startswith('/') and os.path.isdir(home) else []
     out += nslist.place_paths('sys')
-    return list(dict.fromkeys(os.path.normpath(p) for p in out))
+    return list(dict.fromkeys(os.path.normpath(p) for p in out)), links
