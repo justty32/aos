@@ -14,3 +14,4 @@
 | [res-kernel-1220](res-kernel-1220/README.md) | 他說 kernel 一族「不限制怎麼找，但建議少用環境變數」：收料 proc 怎麼找到管它資源的 kernel（現在全靠 AOS_*_KERNEL、八個毛病、可承載的現有機制、前例、邊緣），只講題、不設計，交 fable；留他六題 |
 | [ideas-plan-1220](ideas-plan-1220/README.md) | 點子清單十三條派正規流程規劃的收料：十二條 12-17/18 已規劃、多半已裁，只剩第 5 條（agent 畫圖）沒規劃、第 13 條（Windows 操控 Chrome）沒設計；brief 列每條的原話、現況、缺口、依賴與只有他能裁的十題，交 fable |
 | [llm-edge-1220](llm-edge-1220/README.md) | llm kernel 第七審剩的兩個邊緣洞補上：UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出（flat 後含反斜線又非 JSON 就整段不顯示）；hook 只查一次目標且在計數前，第二次卡住不再讓 hook_seal 無限等；新 harness llm-edge，等換版 |
+| [decl-all-1220](decl-all-1220/README.md) | 他要把目前的 spec 通通轉成新 decl 形式：收料交 fable。約 4460 條規則只有 17% 只讀能驗、39% 要放 test/、31% 從外面驗不了，散文拿不掉；擋路的有同字多物件、at 退場、真模型與瀏覽器與第二台機器等；留他四題（轉成的意思、test/ 做多少與真模型、誰跑、跑不起來的要不要寫） |
