@@ -6,6 +6,7 @@
 import json, os, time
 
 import proclib as P
+from prochook import Unreadable
 from wcbase import Bad, BYHAND, CURRENT, KEPT, REMOVING, RM_TRIES, RM_WAIT, RM_WAIT_MAX, chars, parse_flags, ts
 from wcpage import Job
 
@@ -20,10 +21,13 @@ class SessionMixin:
             with open(os.path.join(self.dir, 'sessions.json'), encoding='utf-8') as fh:
                 d = json.load(fh)
             if not isinstance(d.get('sessions'), dict) or not isinstance(d.get('next'), int):
-                raise ValueError
+                raise ValueError('not the shape W keeps')
             self.sess = d
-        except (OSError, ValueError, AttributeError):
+        except FileNotFoundError:       # not there: nothing kept
             self.sess = {'next': 1, 'sessions': {}}
+        except (OSError, ValueError, AttributeError, RecursionError) as e:      # there and unreadable: refuse, never write it over ("Carrying on after a new install" in aos-spec/proc/updatable)
+            raise Unreadable(f'{os.path.join(self.dir, "sessions.json")}: cannot be read ({getattr(e, "strerror", None) or e}); '
+                             'not started, the file is left as it is')
         for sid, s in list(self.sess['sessions'].items()):
             if s.get('stage') is None:       # W stopped before its first answer: as not answered (main-stage)
                 self.settle_new(sid, s, False)

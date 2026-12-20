@@ -60,6 +60,7 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | `tree-eca-claude.sh` | `kinds-eca-claude.tsv` | decl-eca-1220 | eca-codex, eca-claude-mem |
 | `tree-eca-kernel.sh` | `kinds-eca-kernel.tsv` | decl-eca-1220 | eca-kernel-held |
 | `tree-proc-portable.sh` | `kinds-proc-portable.tsv` | portable-1220 | agent-port, llm-port; the must-not-fit port-bad, port-bad-up, port-badkept; rows of proc/portable on every running proc |
+| - | `kinds-proc-updatable.tsv` | updatable-1220 | rows of proc/updatable on every running proc top that answers `src diff`, `src merge` (agents, kernels, llm kernels, eca kernels, webchat); harness `updatable-follow` changes them |
 
 ## Add a fixture object or a spec row
 

@@ -57,6 +57,8 @@ Every warning in this spec is one English line.
 
 `"ext-original"`: on the first start, it is copied from the list in the source folder. The key there is still called `"ext"`. If the instance has no `meta.json` yet, it is the first start.
 
+It is the base of each name for `src merge` (aos-spec/proc/updatable): a merge sets it to the source's list as it is then, and brings `"ext-added"` and `"ext-deleted"` into line (`"ext"` minus it, and it minus `"ext"`).
+
 An empty list is no different: the first start still writes this `meta.json`. What that level has anyway (see "List: ls") is recorded in `"ext"` too.
 
 Other keys in the file (for example `"mapping"` from "File names and lookup" in aos-spec/base) are outside this spec's scope; they are kept when the file is written.

@@ -4,7 +4,7 @@
   "envs": {
     "PORTABLE_KEPT": [
       "kernel/registry.json */target */cwd */nsopt/* */ns/*\n",
-      "agent/save.json llm/0 tools/* tools/*/0 hooks/*/*/target cwd_set\n",
+      "agent/save.json llm/0 tools/* tools/*/0 hooks/*/*/target cwd_set original/llm/0 original/tools/* original/tools/*/0 original/hooks/*/*/target\n",
       "agent/timer/list.json timers/*/target timers/*/source/run/0\n",
       "llm/hooks.json */*/target\n",
       "webchat/hooks.json */*/target\n"

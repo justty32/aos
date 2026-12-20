@@ -184,12 +184,12 @@ def main(argv):
     try:
         conf, warns = wcconf.load(S)
         w = WebchatProc(root, S, conf)
+        for x in warns:
+            w.log(x)
+        w.sessions_load()
     except (wcconf.ConfError, OSError, L.HomeUnset) as e:      # HomeUnset: hooks.json holds $AOS_HOME/... and AOS_HOME is not set; the file is left as it is
         L.logline('webchat', f'not started: {e}')
         return 2
-    for x in warns:
-        w.log(x)
-    w.sessions_load()
     try:
         w.port = w.page_init()
     except OSError as e:

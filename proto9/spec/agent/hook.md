@@ -107,7 +107,7 @@ Send this built-in event once on every start: the first start and every restart 
 
 Event JSON: `{"agent", "init": true or false}`.
 
-- true: the first start, from the source. A restart that cannot read saved data and must start over from the source also counts as true.
+- true: the first start, from the source, or a start with nothing kept. Saved data that is there but cannot be read is not "nothing kept": the agent does not start ("Carrying on after a new install" in aos-spec/proc/updatable).
 - false: starting again after a stop or sleep, per "Carry on from the instance" in main.
 - The event does not distinguish start from wake or say how the agent last stopped.
 

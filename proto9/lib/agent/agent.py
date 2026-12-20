@@ -12,7 +12,7 @@ import os, signal, threading
 import aospath  # noqa: F401  (the folders of the modules: an entry imported it first)
 import aoslib as L
 import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
-import agentext, agentextkern, agenthelp, agentsave, agenttimeout
+import agentext, agentextkern, agentfollow, agenthelp, agentsave, agenttimeout
 import agent_state
 import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
 import agentextllm, attention_plug
@@ -25,7 +25,8 @@ from agenttimer import TimerLink
 
 CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentround.RoundMixin, agenttimeout.TimeoutMixin,
         agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcalls.CallsMixin, agenthist.HistMixin,
-        agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin)
+        agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin,
+        agentfollow.FollowMixin)
 PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug, agentextllm)      # the plug modules, in this order
 
 
@@ -54,11 +55,18 @@ def run(S, proc):
     if not os.path.lexists(os.path.join(ad, 'state')):      # agent: state = status
         os.symlink('status', os.path.join(ad, 'state'))
     a = Agent(proc, S)
-    a.apply_source(load_source(S))
+    d = load_source(S)
+    a.apply_source(d)
     for w in a.warnings:         # a broken link in the source shows in X/log too, not only in status
         log('warning: ' + w)
     a.cwd = os.getcwd()          # the proc's cwd: kernel exec --cwd, else PROC ("exec --cwd" in aos-spec/proc/kernel/exec); no source default ("The source has no cwd" in aos-spec/agent/source)
-    restored = a.restore()
+    try:
+        restored = a.restore()      # Unreadable / HomeUnset: no start, the file is left as it is ("Carrying on after a new install" in aos-spec/proc/updatable)
+    except BaseException:
+        drop_files(os.path.join(proc, 'state'), os.path.join(ad, 'status'))
+        raise
+    if not restored:      # "Items and the base": nothing kept = the base is what the source gave
+        a.original = agentfollow.base_of(d)
     if restored:
         a.cwd = a.cwd_set or a.cwd
         a.llm_restored()

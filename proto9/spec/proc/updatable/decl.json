@@ -1,0 +1,29 @@
+{
+  "_note": "Read-only checks of updatable (main.md), shell way. 0: probe, X is a running proc. 1 ('src diff' and 'src merge' need a source): src exits 0. 2 ('src diff', 'src merge'): src help exits 0 and has a line starting with diff and one starting with merge. 3 ('src diff'): src diff exits 0 and every line it prints matches UPD_LINE (a decision, one space, the item's words); no line is fine. 4 ('src merge', no flags): src merge with an unknown flag exits 2, guarded by the probe and by 2. Not checked here: merging, the three-way rule on changed items, reading kept files with a new install, refusing an unreadable one (they change X: harness updatable-follow).",
+  "use_way": "shell",
+  "envs": {
+    "UPD_LINE": "^(take|keep|conflict) [^ ]"
+  },
+  "requires": [
+    "aos req \"$AOS_OBJ\" state",
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" src >/dev/null"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "h=$(aos req \"$AOS_OBJ\" src help) || exit 1; ",
+      "printf '%s\\n' \"$h\" | grep -q '^diff' && printf '%s\\n' \"$h\" | grep -q '^merge'"
+    ],
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "d=$(aos req \"$AOS_OBJ\" src diff) || exit 1; ",
+      "[ -z \"$d\" ] && exit 0; ! printf '%s\\n' \"$d\" | grep -Evq \"$UPD_LINE\""
+    ],
+    [
+      "aos req \"$AOS_OBJ\" state >/dev/null 2>&1 || exit 1; ",
+      "aos req \"$AOS_OBJ\" src help 2>/dev/null | grep -q '^merge' || exit 1; ",
+      "aos req \"$AOS_OBJ\" src merge --no-such-flag >/dev/null 2>&1; [ $? -eq 2 ]"
+    ]
+  ]
+}

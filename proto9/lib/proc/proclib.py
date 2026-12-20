@@ -52,6 +52,7 @@ class Proc(OwnPart):
         self.end = threading.Event()
         self.state_text = None
         self.srvs = []
+        self.src = None              # the source folder S it was started from; a subclass that knows it sets it ("src" in aos-spec/proc)
         self.ext = None              # OwnList once own_list() is called; None: no list, no "ext" word (webchat)
 
     def log(self, msg):
@@ -73,6 +74,13 @@ class Proc(OwnPart):
             return rc
         if argv[0] == 'ext' and self.ext:    # "Each level manages its own" in aos-spec/base/ext
             return self.ext.call(argv[1:], out)
+        if argv[0] == 'src' and self.src is not None:      # "src" in aos-spec/proc; "src diff", "src merge" in aos-spec/proc/updatable
+            if argv == ['src']:
+                out.write(self.src + '\n')
+                return 0
+            if argv in (['src', 'diff'], ['src', 'merge']):      # copies nothing from S: nothing to compare, nothing to take
+                return 0
+            raise L.UsageError(f'src {" ".join(argv[1:])}: not a call here (nothing done); "src help" says what it takes')
         if argv == ['ctl', 'stop']:          # "ctl stop" in aos-spec/proc
             self.stop()
             return 0

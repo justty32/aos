@@ -13,6 +13,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aoslib as L
+from aosmt import obj_of_self
 import proclib as P
 from ecakbase import DOMAIN
 from ecakpart import EcaPart
@@ -22,8 +23,9 @@ class EcaKernel(P.Proc):
     """A stand-alone K: a proc (proclib: K/.sock, K/state, the signals, the process) carrying the eca-kernel part."""
     DOMAIN = DOMAIN
 
-    def __init__(self, root):
+    def __init__(self, root, src):
         super().__init__(root)
+        self.src = src
         self.own_list('an eca kernel')      # its own list, as any object (as the llm kernel's)
         self.part = EcaPart(self.root, lambda: self.stopping)
 
@@ -45,6 +47,7 @@ class EcaKernel(P.Proc):
 
 
 def main(argv):
+    S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))      # S/.exec: do not follow the link
     root = os.environ.get(P.PROC_ENV, '')
     if argv == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
         sys.stdout.write(L.help_text([L.source_row(DOMAIN)]))
@@ -55,7 +58,7 @@ def main(argv):
         return 2
     for k in (P.PROC_ENV, 'AOS_KERNEL', 'AOS_OBJ', 'AOS_OP'):      # K runs nothing; none of them is for later
         os.environ.pop(k, None)
-    return EcaKernel(root).run()
+    return EcaKernel(root, S).run()
 
 
 if __name__ == '__main__':

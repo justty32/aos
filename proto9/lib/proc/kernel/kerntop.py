@@ -6,6 +6,9 @@ import aosfile
 import extdom
 
 TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext ls', 'what this kernel carries (only kernel)'),
+            ('src', 'the source folder this kernel was started from (empty: started by hand or by aos-boot)',
+             [('diff', 'what src merge would do (this kernel copied nothing from its source: prints nothing)'),
+              ('merge', 'take what the source changed (nothing to take here)')]),
             ('state', 'this proc\'s state'), ('status', 'the same as state'), ('log', 'the last lines of its log'),
             ('ctl stop', 'stop this kernel; the procs it runs are put to sleep'), L.HELP_ROW]
 
@@ -13,8 +16,8 @@ TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext l
 class Top:
     """The top-level side of one kernel: K is its root, k the kernlib.Kernel; `done` is set by "ctl stop" or a signal."""
 
-    def __init__(self, K, k):
-        self.K, self.k = K, k
+    def __init__(self, K, k, src=''):
+        self.K, self.k, self.src = K, k, src      # src: S when run as S/.exec, else '' ("src" in aos-spec/proc)
         self.STATE = os.path.join(K, 'state')
         self.done = threading.Event()
         # K ext: the domains on K ("Each level manages its own" in aos-spec/base/ext)
@@ -76,6 +79,13 @@ class Top:
             return self.k.cmd(argv[1:], stdin, out)
         if argv[:1] == ['ext']:
             return self.KEXT.call(argv[1:], out)
+        if argv[:1] == ['src']:      # "src" in aos-spec/proc; "src diff" and "src merge" in aos-spec/proc/updatable
+            if argv == ['src']:
+                out.write(self.src + '\n')
+                return 0
+            if argv in (['src', 'diff'], ['src', 'merge']):      # copies nothing from S
+                return 0
+            raise L.UsageError(f'src {" ".join(argv[1:])}: not a call here (nothing done); "src help" says what it takes')
         if argv in (['state'], ['status']):
             with open(self.STATE, 'rb') as fh:
                 out.write(fh.read())

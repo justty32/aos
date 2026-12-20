@@ -68,7 +68,7 @@ Each level's list is also stored in `meta.json` in the running instance: one fil
 | Key | What it records |
 |---|---|
 | `"ext"` | Everything there now |
-| `"ext-original"` | What was there at the start |
+| `"ext-original"` | What was taken from the source: at the first start, and at each `src merge` (aos-spec/proc/updatable) |
 | `"ext-added"` | What `add` added later; what was already in `"ext-original"` does not count |
 | `"ext-deleted"` | What `rm` removed |
 

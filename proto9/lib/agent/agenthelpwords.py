@@ -18,6 +18,8 @@ WORDS = {
          ('wca', 'the web chat session of this wca: session, new'),
          ('attention', 'the queue for the user behind this node: ask, notify, listen, status'),
          ('llm', 'the llm kernel this object is too: models, call, queue, hold, drop, limit, tokens, hook')],
+    ('src',): [('diff', 'what src merge would do now, one line each: take, keep or conflict, then the item (changes nothing)'),
+               ('merge', 'take what the source changed since this agent took it, keep what was changed here; the lines diff gave')],
     ('ctl',): [('stop', 'stop this agent; the calls in hand are still answered')],
     ('cwd',): [('set <absolute folder>', 'the folder the agent and what it runs work in from now on')],
     **AGENT_WORDS,

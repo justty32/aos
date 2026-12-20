@@ -56,6 +56,8 @@ class StateMixin:
         self.hook_quit = False
         self.hook_worker = None
         self.save_lock = threading.Lock()
+        self.follow_lock = threading.Lock()   # one src merge at a time (agentfollow)
+        self.original = None      # the base of the items (agentfollow): what the source gave, None = no base kept
         self.usage = {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0}     # "agent keeps last and total" in aos-spec/agent/tokens (kept: "Carry on from the instance")
         self.mail = self.mail_new()      # "The mailbox is carried on" in aos-spec/agent/mail
         self.compacting = False   # "compact pauses first" in aos-spec/agent/compact: one at a time; status line 2 says "compacting"

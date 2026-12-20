@@ -76,6 +76,12 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 |---|---|---|
 | portable-move | move.sh | Copies the home to `<work>/h1`, boots `<work>/t1/r` (agents with a timer and a hook, a kernel with a proc, an llm kernel, human; one agent slept, one stopped), shuts it down, `mv`s h1 to h2 and t1 to t2, boots with `AOS_HOME` = h2: `ls -l` as it was with targets in h2; the woken agent's tools, timer, hook, llm and `ask`; a letter put by path into the stopped agent; no old path in kept files or links; a `cp -r` of `src/human` and `src/fsm-text` outside the home runs; with `AOS_HOME` unset a kernel refuses and the registry is byte-identical |
 
+## Harnesses in `updatable/`
+
+| Name | Files | What |
+|---|---|---|
+| updatable-follow | follow.sh, follow-more.sh | Boots `<work>/r`; agents from copies of `src/fsm-text` (fake llm): `src diff` / `src merge` for each row of the three-way rule (`keep` of the admin's llm, `take` of a changed system text, a new tool and an added ext name, `conflict` and the base moved after a merge, a removed tool staying removed, the same change on both sides = no line), an agent with no base (`conflict`, merge writes it), an unreadable `save.json` (the agent does not start, the log names the file, the file is byte-identical), flags are exit 2, a kernel and an llm kernel print nothing; then a tree is shut down, the home replaced by a fresh copy at the same path and booted again: same `kernel ls`, history length, `ask`, the slept agent wakes |
+
 ## Harnesses in `mail/`
 
 `mail` (mail.sh): letters need only id/from/to/title; extra and old keys (`status`) are kept; `send --status` exits 2. Boots `<work>/mail/r`.

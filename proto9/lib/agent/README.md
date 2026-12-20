@@ -30,6 +30,7 @@
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。
 - `agentsave.py`：`PROC/agent/save.json` 的寫與讀。
+- `agentfollow.py`：`X src diff`、`X src merge`：照 proc/updatable 的三方比對，把原始碼夾改了的拿進來、留這隻自己改的（底在 `save.json` 的 `original` 與各層 `ext-original`）。
 - `agentsrc.py`：讀原始碼夾 S 的預設，與 S 和跑著的那隻共用的列表。
 - `agenttalk.py`：say、listen；`TalkMixin` 繼承 `agentask.py` 的 ask、chat。
 - `agentask.py`：ask（-t、-k；已交給 eca 正在跑的 CLI 那一輪的話逾時答 3）、chat。

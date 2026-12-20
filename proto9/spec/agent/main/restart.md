@@ -1,4 +1,4 @@
-This file contains main of the agent spec (starting again): carrying on from the instance, messages unanswered at stop, being cut off, and replies to listen, ask, and chat calls still waiting at stop.
+This file contains main of the agent spec (starting again): carrying on from the instance, following the source, messages unanswered at stop, being cut off, and replies to listen, ask, and chat calls still waiting at stop.
 
 # agent: main (starting again)
 
@@ -15,7 +15,24 @@ When a kernel starts the agent again (start, wake), it carries on from the histo
 - The agent therefore stores these under `X/agent/` in its own instance. Storage methods and formats are up to the implementation.
 - A cwd changed by `cwd set` stays in use. This is the cwd of the proc.
 - Anything another rule calls "carried on" is also stored and carried on per this rule.
+- Stored data that is there but cannot be read: the agent does not start, names the file, and leaves it as it was ("Carrying on after a new install" in aos-spec/proc/updatable).
 - Timers in the source folder are the one exception: they are applied again at each start (see "Timers from the source" in aos-spec/agent/timer).
+
+### Following the source
+
+The agent is updatable (aos-spec/proc/updatable): `X src diff` and `X src merge` compare and take its items. Its items, named by the words that read them:
+
+| Item | What it is |
+|---|---|
+| `agent llm` | The llm line |
+| `agent llm-timeout` | The limit for one model call |
+| `agent system` | The system text (the starting messages of a role JSON are not an item) |
+| `agent tools <name>` | One tool, by its registered name |
+| `agent hook <event> <name>` | One hook |
+| `ext <name>`, `<domain> ext <name>` | One name of a level's list; its base is `"ext-original"` (aos-spec/base/ext) |
+
+- The base of each item is stored in the instance with the rest. A take of an ext name is done as `ext add` or `ext rm` does it.
+- Timers from the source are not items: they are applied at each start.
 
 ### Message ids keep counting
 

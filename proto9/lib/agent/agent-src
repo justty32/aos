@@ -65,6 +65,10 @@ def main(argv):
             sys.stdout.write(L.err_text(f'agent {proc} not started: {proc}/agent/save.json: {e}'))
             sys.stdout.flush()
             return 1
+        except A.agentsave.Unreadable as e:      # save.json is there and cannot be read: it does not start, the file is left as it is
+            sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
+            sys.stdout.flush()
+            return 1
         except (kernreg.Unreadable, kernold.RootTaken) as e:     # its kernel part (as-kernel): it does not start
             sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
             sys.stdout.flush()

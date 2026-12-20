@@ -19,6 +19,7 @@ from aosmt import obj_of_self
 import proclib as P
 from llmkhost import Host
 from llmkpart import LLMPart
+from prochook import Unreadable
 
 
 class LLMKernel(P.Proc):
@@ -29,6 +30,7 @@ class LLMKernel(P.Proc):
     def __init__(self, root, src):
         super().__init__(root)
         self.own_list('an llm kernel')      # its own list, as any object (the details of "L is a proc" in aos-spec/llm/kernel)
+        self.src = src
         self.part = LLMPart(Host(self.root), src)
 
     def dom(self, argv, stdin, out):
@@ -68,7 +70,7 @@ def main(argv):
     try:
         k.part.open()            # a list that cannot be used: one log line, no models (it starts all the same)
     except L.HomeUnset as e:     # hooks.json holds $AOS_HOME/... and AOS_HOME is not set: no start, the file is left as it is
-        sys.stdout.write(L.err_text(f'llm-kernel {root} not started: {root}/llm/hooks.json: {e}'))
+        sys.stdout.write(L.err_text(f'llm-kernel {root} not started: ' + (str(e) if isinstance(e, Unreadable) else f'{root}/llm/hooks.json: {e}')))
         return 1
     return k.run()
 

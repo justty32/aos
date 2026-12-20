@@ -71,9 +71,8 @@ class CallsMixin:
         if head in ('state', 'status'):    # the proc's state (= the file PROC/state); the agent's is "agent status"
             out.write(read_file(os.path.join(self.proc, 'state')) if self.proc else 'running\n')
             return 0
-        if head == 'src':
-            out.write(self.src + '\n')
-            return 0
+        if head == 'src':      # `src`, `src diff`, `src merge` (agentfollow; "Following the source" in aos-spec/agent)
+            return self.h_src(rest, out)
         if head == 'log' and not rest:     # "How to read it" in aos-spec/proc/log: the last 20 lines (at most 1 KB, from a whole line)
             b = L.log_tail(L.find_log(self.proc)) if self.proc else None     # "Finding the file" in aos-spec/proc/log: X/log, then X/log.*
             if b is None:

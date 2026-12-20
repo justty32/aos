@@ -25,16 +25,22 @@ def kept_paths(d, f):
     if isinstance(d.get('hooks'), dict):
         d['hooks'] = {ev: {n: dict(h, target=f(h['target'])) if isinstance(h, dict) and isinstance(h.get('target'), str) else h
                            for n, h in hs.items()} if isinstance(hs, dict) else hs for ev, hs in d['hooks'].items()}
+    if isinstance(d.get('original'), dict):      # the base of the items: the same paths ("Items and the base" in aos-spec/proc/updatable)
+        d['original'] = kept_paths(d['original'], f)
     if isinstance(d.get('cwd_set'), str):
         d['cwd_set'] = f(d['cwd_set'])
     return d
+
+
+class Unreadable(Exception):
+    """save.json is there and cannot be read: the agent does not start, the file is left as it is."""
 
 
 class SaveMixin:
     """save, restore, and how a stopped round is written into save.json and read back."""
 
     # ----- kept across a restart (kernel start / wake, "Carry on from the instance" in aos-spec/agent): PROC/agent/save.json -----
-    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail')
+    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail', 'original')
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -74,14 +80,17 @@ class SaveMixin:
 
     def restore(self):
         """After apply_source: what the agent had when it stopped wins over the source's defaults. False = nothing
-        readable kept (then it starts from its source: started's "init" is true, "started" in aos-spec/agent/hook)."""
+        kept (no file) (then it starts from its source: started's "init" is true, "started" in aos-spec/agent/hook)."""
+        p = os.path.join(self.proc, 'agent', 'save.json')
         try:
-            with open(os.path.join(self.proc, 'agent', 'save.json'), encoding='utf-8') as fh:
+            with open(p, encoding='utf-8') as fh:
                 d = no_lone_surrogate(json.load(fh), fh.name)      # one kept from before: U+FFFD, so the agent starts
-            if not isinstance(d, dict):
-                return False
-        except (OSError, ValueError):
-            return False
+        except FileNotFoundError:
+            return False      # nothing kept
+        except (OSError, ValueError) as e:      # "Carrying on after a new install" in aos-spec/proc/updatable: not "nothing kept", never written over
+            raise Unreadable(f'{p}: cannot be read ({e}); fix or remove it and start again') from None
+        if not isinstance(d, dict):
+            raise Unreadable(f'{p}: not a JSON object; fix or remove it and start again')
         d = kept_paths(d, L.home_unfold)      # L.HomeUnset is not caught above: the agent does not start and save.json is left as it is
         with self.cv:
             for k in self.SAVED:

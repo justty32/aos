@@ -70,5 +70,9 @@ class OwnPart:
         """X's own top-level words ("help" in aos-spec/base/call): handle's help prints them."""
         rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
                 ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain')]
+        if getattr(self, 'src', None) is not None:      # "src" in aos-spec/proc/main; the two rows under it: aos-spec/proc/updatable
+            rows.append(('src', 'the source folder this proc was started from',
+                         [('diff', 'what src merge would do (this proc copied nothing from its source: prints nothing)'),
+                          ('merge', 'take what the source changed (nothing to take here)')]))
         rows += [('ext ls', f'what this proc carries (only {self.DOMAIN})')] if self.ext else []
         return rows + [L.HELP_ROW]
