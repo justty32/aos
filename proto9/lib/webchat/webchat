@@ -33,7 +33,8 @@ class WebchatProc(SessionMixin, SendMixin, PageMixin, ReloadMixin, HookMixin, P.
     def __init__(self, root, src, conf):
         super().__init__(root)
         self.src, self.conf = src, conf
-        self.token = wcconf.read_token(conf)
+        t = wcconf.read_token(conf)       # X-Aos-Bridge must be this: token_file's, else W/webchat/token (made at the first start)
+        self.token = wcconf.own_token(self.dir) if t is None else t
         self.nsends = 0           # sends taken into the queue since W started (max_sends)
         self.children = set()     # what a hook call started (killed when W ends)
         self.hook_setup('webchat', ['before_send'], os.path.join(self.dir, 'hooks.json'), 'webchat proc')   # W/webchat/hooks.json

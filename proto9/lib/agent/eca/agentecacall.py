@@ -27,7 +27,7 @@ class CallMixin:
             calls = getattr(self, 'llm_calls', None)
             if calls is None:
                 calls = self.llm_calls = []
-            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a round's call and compact's can overlap
+            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a list in case two ever overlap (compact waits for the pause, so they should not)
             self.llm_call = calls[0]
         self.interject_begin(what)      # "Joining a running turn" in aos-spec/agent/eca (agentinterject.py)
 

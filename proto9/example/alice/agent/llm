@@ -1,1 +1,1 @@
-../../../lib/llm/fake-llm --model fake
+$AOS_HOME/lib/llm/fake-llm --model fake

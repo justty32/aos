@@ -1,10 +1,11 @@
 # wcconf.py: the settings of a webchat proc W, read from S/webchat/conf.json of its source folder S.
 # port (0 = any free one, written to W/webchat/port), limit (characters a message, null = none), running (sent at once),
-# gap (seconds between two sends), timeout (send's default -t), token_file (X-Aos-Bridge must equal its content),
+# gap (seconds between two sends), timeout (send's default -t), token_file (X-Aos-Bridge must equal its content; null:
+# W/webchat/token, made 0600 at W's first start),
 # max_sends (sends this W takes after it starts, null = no cap), max_sessions (how many sessions opened by a named sender,
 # --from, W knows at once; "Limit on conversations opened under a name" in aos-spec/webchat), features (rm, model,
 # effort, hook) and gone (ours: seconds without a heartbeat before a tab that took a job counts as gone).
-import json, os
+import json, os, secrets
 
 from wcbase import CONF_DEFAULT, FEATURES
 
@@ -66,8 +67,29 @@ def load(S):
 
 
 def read_token(conf):
-    """The token in token_file (stripped), or None: then any X-Aos-Bridge value is taken."""
+    """The token in token_file (stripped), or None (no token_file: W/webchat/token, own_token)."""
     if not conf['token_file']:
         return None
     with open(conf['token_file'], encoding='utf-8') as fh:
         return fh.read().strip()
+
+
+def own_token(wdir):
+    """No token_file: the token in W/webchat/token (beside W/webchat/port), made at W's first start: 32 hex digits (as the
+    pointer file's token in aos-spec/base/req), mode 0600, kept across restarts. Empty or unreadable: ConfError, left as it is."""
+    p = os.path.join(wdir, 'token')
+    try:
+        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except FileExistsError:
+        try:
+            with open(p, encoding='utf-8') as fh:
+                t = fh.read().strip()
+        except (OSError, ValueError) as e:
+            raise ConfError(f'{p} cannot be read ({getattr(e, "strerror", None) or e}); left as it is')
+        if not t:
+            raise ConfError(f'{p} is empty; put a token in it or take it away (a new one is made then)')
+        return t
+    t = secrets.token_hex(16)
+    with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+        fh.write(t + '\n')
+    return t

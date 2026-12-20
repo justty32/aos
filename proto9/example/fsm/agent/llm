@@ -1,1 +1,1 @@
-../../../lib/llm/openai-text --url https://set-the-endpoint-here/v1/chat/completions --model set-a-model-here
+$AOS_HOME/lib/llm/openai-text --url https://set-the-endpoint-here/v1/chat/completions --model set-a-model-here

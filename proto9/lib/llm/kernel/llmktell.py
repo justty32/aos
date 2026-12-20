@@ -7,6 +7,7 @@ import os
 import threading
 
 import aosfile
+from prochook import Unreadable
 
 KEEP = 50       # the most letters kept for later; the oldest go first
 RETRY = 60      # seconds between two tries of a kept letter
@@ -16,6 +17,22 @@ def flat(text):
     """A notice or a letter as one log line, without its buttons (from '"llm queue" shows the line now' on)."""
     text = text.split('\n"llm queue" shows the line now.')[0]
     return ' | '.join(x for x in text.strip().split('\n') if x.strip())
+
+
+def read(path):
+    """The letters kept in outbox.json ([] when there is none). There and not readable: prochook.Unreadable, the file left
+    as it is ("Carrying on after a new install" in aos-spec/proc/updatable: no start, never taken as empty and written over)."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            d = json.load(fh)
+        if not isinstance(d, dict) or not isinstance(d.get('letters', []), list):
+            raise ValueError('not {"letters": [...]}')
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, RecursionError) as e:
+        raise Unreadable(f'{path} cannot be read ({getattr(e, "strerror", None) or e}); left as it is') from None
+    return [x for x in d.get('letters', []) if isinstance(x, dict) and all(isinstance(x.get(k), str)
+            for k in ('to', 'title', 'text'))]
 
 
 class Sender:
@@ -35,16 +52,7 @@ class Sender:
         return bool(getattr(self.host, 'has_agent', False)) and callable(getattr(self.host, 'mail', None))
 
     def load(self):
-        try:
-            with open(self.path, encoding='utf-8') as fh:
-                d = json.load(fh)
-            kept = [x for x in d.get('letters', []) if isinstance(x, dict) and all(isinstance(x.get(k), str)
-                    for k in ('to', 'title', 'text'))]
-        except FileNotFoundError:
-            return
-        except (OSError, ValueError, AttributeError) as e:
-            self.log(f'outbox.json cannot be read ({getattr(e, "strerror", None) or e}); its letters are lost')
-            return
+        kept = read(self.path)
         self.kept = kept[-KEEP:]
         if self.kept:
             self.log(f'{len(self.kept)} letters kept from before are sent again')

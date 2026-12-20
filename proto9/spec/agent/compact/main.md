@@ -40,6 +40,7 @@ Nothing is saved in the instance. After a stop and a start, an unfinished compac
 First `ctl pause`, halting between steps: if idle, halt immediately; if a round is in progress, wait until the next point between steps. Keep accepting new messages while paused, but take them into a round only after compact finishes (the behavior of pause).
 
 - If already paused when called (by someone else), do not pause again or resume when done; leave the agent paused.
+- A pause asked for before but not reached yet (for example `ctl pause -t` that returned 3) is waited for the same: compact's model call never runs beside a round's, so the two are taken one at a time.
 - During compact, the first line of `X agent status` is paused, with an extra `compacting` line after the second line.
 - Run only one compact at a time. If one is already running, return a non-zero exit code and explain in English on stdout.
 

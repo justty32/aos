@@ -1,6 +1,6 @@
 {
  "name": "index_view",
- "description": "Show a folder, FILE or FILE#/POINTER through its index (_index.json): KEY TAB description per entry.",
+ "description": "Show a folder, FILE or FILE#/POINTER through its index (_index.json): KEY TAB description per entry. A file over 1 MiB is refused: use read_file.",
  "inputSchema": {
   "type": "object",
   "properties": {

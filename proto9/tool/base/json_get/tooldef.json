@@ -1,6 +1,6 @@
 {
  "name": "json_get",
- "description": "The value at FILE#/POINTER as one line of JSON (FILE alone = the whole file). Also reads .md: headings are keys.",
+ "description": "The value at FILE#/POINTER as one line of JSON (FILE alone = the whole file). Also reads .md: headings are keys. A file over 1 MiB is refused: use read_file.",
  "inputSchema": {
   "type": "object",
   "properties": {

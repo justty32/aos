@@ -25,7 +25,7 @@ class InterjectMixin:
     def interject_begin(self, what):
         """(self.cv not held) A round's call on an eca: the folder cleared (one left by a call that was killed), the
         watcher started; the agent offers only once eca-llm has made the folder, which only its stream-json turn does.
-        Compact's call (it may run beside a round's) changes nothing here."""
+        Compact's call (never beside a round's: compact waits for the pause) changes nothing here."""
         if not self.proc or what != 'round' or not self.ext_here('eca'):
             return
         I.clear(self.proc)

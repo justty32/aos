@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # webchat-http.sh: harness webchat-http: webchat's HTTP port refuses a foreign Host and a negative Content-Length, caps connections, ends idle ones.
-# No kernel, no browser: python3 runs wcpage's Server and handler on 127.0.0.1 with a stub W (no token) and talks to it over sockets.
+# No kernel, no browser: python3 runs wcpage's Server and handler on 127.0.0.1 with a stub W (token "x") and talks to it over sockets.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init webchat-http "$1" "$2"
@@ -12,7 +12,7 @@ import aospath  # noqa: F401
 import wcpage
 wcpage.CONN_IDLE = 1          # read when the handler class is made
 class W:
-    token = None
+    token = 'x'
     def t_status(self): return 200, {'ok': True}
     def log(self, s): pass
 srv = wcpage.Server(('127.0.0.1', 0), wcpage.make_handler(W()))

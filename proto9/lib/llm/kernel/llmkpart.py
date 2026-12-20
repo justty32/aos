@@ -11,6 +11,7 @@
 import json, os, threading, time
 
 import aoslib as L
+import llmktell
 import proclib as P
 from llmkbase import EVENTS, LIMIT, KILL_GRACE, Bad, caller
 from llmkconf import ConfMixin
@@ -65,9 +66,10 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
     # ----- start and stop ("When the llm kernel stops" in aos-spec/llm/kernel; "as-llm" there) -----
     def open(self, strict=False):
         """Each start of the part (the proc's start, or each ext add llm): the hooks, the model list (llmkconf.load), the
-        limit table, the hold (X/llm/hold.json, kept across starts). -> '' or why the list cannot be used (strict:
+        limit table, the hold (X/llm/hold.json, kept across starts); outbox.json there and not readable: prochook.Unreadable. -> '' or why the list cannot be used (strict:
         nothing is read in then; else it starts with no models)."""
         self.hooks_load()
+        llmktell.read(os.path.join(self.dir, 'outbox.json'))      # there and not readable: Unreadable, no start (the file left as it is)
         why = self.load(strict)
         if why:
             return why
@@ -189,6 +191,8 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                 raise Bad('stdin is not JSON (it is {"system", "history", "tools"})')
             if not isinstance(req, dict):
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
+            if not isinstance(req.get('tools') or [], list) or not all(isinstance(t, dict) for t in req.get('tools') or []):
+                raise Bad('stdin "tools" must be a list of tool definitions (objects)')      # as a direct llm (oaicli)
             frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
             fit, why = self.fits(models, merged, req)       # L asks it itself: an image that cannot go is a bad call

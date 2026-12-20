@@ -1,1 +1,4 @@
-../../../tool/echo
+#!/bin/sh
+# Runs the tool file $AOS_HOME/tool/demo/echo of the aos install (aos-spec/proc/portable, "Links into the install"); it answers `tooldef` itself.
+: "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"
+exec "$AOS_HOME/tool/demo/echo" "$@"

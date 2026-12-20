@@ -1,11 +1,11 @@
 # wcpage.py: the page side of a webchat proc W: Job, the HTTP server on 127.0.0.1 the tab's script polls, and PageMixin.
 # Job: one send, rm or reload (wcreload) on its way to the tab; the JSON the tab gets keeps the key "conv" for the page's
-# own id of the conversation, and carries W's limit. Every request carries X-Aos-Bridge and a Host of 127.0.0.1 or
+# own id of the conversation, and carries W's limit. Every request carries X-Aos-Bridge (W.token: token_file's, else W/webchat/token) and a Host of 127.0.0.1 or
 # localhost with W's port (a page whose name was rebound to 127.0.0.1 has its own); no preflight is answered.
 # PageMixin: /script/next (long poll; a job the tab is reopening a page for is handed back, "resumed"), /script/beat
 # (heartbeats, phase opening|typing|sent, quiet; answers cancel), /script/answer (text, ok or an error with code
 # notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
-import http.server, json, select, socket, threading, time, urllib.parse
+import http.server, json, secrets, select, socket, threading, time, urllib.parse
 
 from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, NOID, ONLINE_GRACE
 
@@ -230,7 +230,7 @@ def make_handler(w):
                 self.send(403, {'error': 'Host must be 127.0.0.1 or localhost with this port'})     # a page whose name was rebound to us
                 return False
             got = self.headers.get('X-Aos-Bridge')
-            if not got or (w.token is not None and got != w.token):
+            if not got or not w.token or not secrets.compare_digest(got.encode(), w.token.encode()):
                 self.send(403, {'error': 'missing or wrong X-Aos-Bridge header'})
                 return False
             return True

@@ -54,11 +54,12 @@ class CompactMixin:
             was_paused = self.paused
         self.update_state()
         try:
-            if not was_paused:      # "compact pauses first" in aos-spec/agent/compact: (it stops between two steps)
-                rc, msg = self.ctl('pause')
-                if rc:
-                    return 1, ('agent stopped' if self.stopping else
-                               f'compact: the agent did not stop between two steps ({msg}); nothing changed')
+            # "compact pauses first" in aos-spec/agent/compact: it waits until the agent stops between two steps, also when a
+            # pause was asked for before (ctl pause -t that gave 3): a round's model call and compact's never run at once
+            rc, msg = self.ctl('pause')
+            if rc:
+                return 1, ('agent stopped' if self.stopping else
+                           f'compact: the agent did not stop between two steps ({msg}); nothing changed')
             rc, text = self.compact1(keep, note, run, why, cli)
             if rc and text != 'agent stopped':
                 self.emit('compact_failed', json.dumps({'agent': self.proc, 'reason': text}, ensure_ascii=False).encode())

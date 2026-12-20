@@ -9,7 +9,7 @@
 | 工具 | 做什麼 | 從哪來 |
 |---|---|---|
 | `now` | 現在的 UTC 時間；`{"local": true}` 印本機時間帶時區與星期 | proto8 `peek_now_time` 改名 |
-| `json_get` | `檔#/指標` 那一格的值，一行 JSON；太大印 `[too big]`；也讀 .md（標題當鍵） | proto8 `json_get` |
+| `json_get` | `檔#/指標` 那一格的值，一行 JSON；太大印 `[too big]`；也讀 .md（標題當鍵）；檔超過 1 MiB 不讀、退 1 叫人改用 `read_file`（json_ls、index_view 同） | proto8 `json_get` |
 | `json_ls` | 列 `檔#/指標` 底下的鍵或索引，一行一個；`long` 加型別大小、`depth` 往下幾層 | proto8 `json_ls` |
 | `index_view` | 透過 index（`_index.json` 等）看一個夾或一格：一行「鍵 TAB 說明」 | proto8 `index_view` |
 | `mail_send` | 寄信：`to`（對方 agent 的根，絕對路徑，可以帶空白）或 `re`（回信箱裡還在的哪一封）；那封讀完不在了用 `to`＋`re_id`（那封的 id，mail 第7條的退路："re" 放進 -j 的 JSON；12-10 第 360 段）；`title`（一行，不含 TAB 與其他控制字元，mail 0.7.0）、`text`、`keep`；`extra`（信的其他任何鍵，物件、可巢狀，照帶；不能有 id、from、at、to）；`topic`（哪一件事，短標記；用 `re` 回信不給就沿用那封的，mail 0.5.0；不含 TAB 與其他控制字元，0.6.0） | 新寫，接 `$AOS_AGENT_SELF agent mail send … -j` |

@@ -11,6 +11,7 @@ from agentbase import log
 from llmkhost import Host
 from llmkpart import LLMPart
 from mailgatefree import screen_busy
+from prochook import Unreadable
 
 NAME = 'llm'
 SWITCH = threading.Lock()     # one ext add / ext rm llm at a time (one agent a process)
@@ -93,7 +94,7 @@ class LLMExtMixin:
         try:
             why = p.open(strict=True)       # "Model list" in aos-spec/llm/kernel/impl: X/llm/conf.json, then S/llm/conf.json
         except L.HomeUnset as e:      # X/llm/hooks.json holds $AOS_HOME/... and AOS_HOME is not set: the part does not start, the file is left as it is
-            why = f'X/llm/hooks.json: {e}'
+            why = str(e) if isinstance(e, Unreadable) else f'X/llm/hooks.json: {e}'
         if why:
             return f'its llm part cannot start: {why}'
         self.llmk = p

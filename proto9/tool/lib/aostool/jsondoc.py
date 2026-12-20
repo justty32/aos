@@ -11,6 +11,7 @@ import stat
 from aostool import fsguard, mdpath, toolio
 
 MAX_BYTES, MAX_ITEMS = 8000, 200
+FILE_MAX = 1 << 20      # 一份檔最多讀 1 MiB（前例：mail 只讀 1 MiB 內的一般檔）；更大的拒，叫人改用分頁的 read_file
 
 
 class Failed(Exception):
@@ -46,7 +47,7 @@ def esc(key):
 
 
 def open_plain(file):
-    """開一般檔來讀（UTF-8 文字）。連結跟到底；不是一般檔（FIFO、/dev/zero、socket…）在開之前就擋：Failed FileBad，不去讀（讀了會卡住或吃光記憶體）。
+    """開一般檔來讀（UTF-8 文字）。連結跟到底；不是一般檔（FIFO、/dev/zero、socket…）在開之前就擋、超過 FILE_MAX 也擋：Failed FileBad，不去讀（讀了會卡住或吃光記憶體）。
     開檔用 O_NONBLOCK，開完再 fstat 一次：stat 到 open 之間被換成 FIFO 也不會卡在 open。不在＝FileNotFoundError 照丟。"""
     def refuse(mode):
         if stat.S_ISDIR(mode):
@@ -57,8 +58,12 @@ def open_plain(file):
         raise refuse(st.st_mode)
     fd = os.open(file, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise refuse(os.fstat(fd).st_mode)
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise refuse(st.st_mode)
+        if st.st_size > FILE_MAX:
+            raise Failed("FileBad", "%s is %d bytes, more than %d (1 MiB) read whole; read it a part at a time with read_file"
+                         % (file, st.st_size, FILE_MAX))
         return os.fdopen(fd, encoding="utf-8")
     except BaseException:
         os.close(fd)

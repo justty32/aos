@@ -81,7 +81,7 @@ Each letter's first line starts with `[llm line]`. Quiet does not hold them back
 
 Releasing a hold (`go`, or its time running out) sends no letter: one log line.
 
-A letter that cannot be sent is kept in `L/llm/outbox.json`, at most 50 (the oldest dropped), and tried again every 60 s, also after a restart. A letter the receiver refuses is dropped with a log line.
+A letter that cannot be sent is kept in `L/llm/outbox.json`, at most 50 (the oldest dropped), and tried again every 60 s, also after a restart. A letter the receiver refuses is dropped with a log line. An `outbox.json` that is there and cannot be read stops the start, naming the file and leaving it as it is ("Carrying on after a new install" in aos-spec/proc/updatable).
 
 ## notify.json
 
