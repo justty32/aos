@@ -6,7 +6,7 @@ lib/agent/eca 的每支模組做哪件事，分 eca-llm 那邊與 agent 那邊�
 
 eca-llm 那邊（照它走的路）：
 
-- `ecallmscreen.py`：畫面開著、帶 eca-a2a 時：把這輪的話放進畫面裡的 CLI，放不進就擋。
+- `ecallmscreen.py`：畫面開著、帶 eca-a2a 時：把這輪的話放進畫面裡的 CLI，放不進就擋；CLI 還沒報收件口時看一眼畫面，停在 Claude Code 的信任資料夾問題上就把原因說明白。
 - `ecallmturn.py`：畫面外的一輪：讀對話 id、掛 guard、帶 claude 時的 settings 與回顧，起一次 CLI，讀 codex、pi 的回覆；agy 走 `ecaagy.py`。
 - `ecallmclaude.py`：Claude Code 那一次：跑（一輪走 stream-json、compact 與沒有 `AOS_AGENT_SELF` 的照舊一次 json）、`--resume` 找不到對話時換成新的（`ecaclaudellm.lost`）、每個 result 記一行用量、回覆（好幾個 result 用空行接起來、用量加總；compact 時是摘要）。
 - `ecallmstream.py`：stream-json 那一次：stdin 開著，邊跑邊看 `X/eca/interject/` 有沒有新的話、寫進 CLI，收進去了就標記；寫進去的都答了才說 `closed`、再看一次、關 stdin。

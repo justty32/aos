@@ -86,7 +86,9 @@ echo "      aos-shutdown <root> stops it (aos-boot --help)"
 echo "to update: aos-shutdown <root>, rm -rf $D, install to $D again, aos-boot <root>"
 echo "note: the shipped llm (src/llm) is FAKE: it only answers echo: <your words>. For real answers you need at least"
 echo "      one of: an OpenAI-compatible API endpoint you can reach (lib/llm/openai-text --url --model --key-file),"
-echo "      or a CLI the eca supports (Claude Code: src/eca-claude; codex, pi, agy: aos-eca-llm <cli>); see proto9/install/README.md"
+echo "      or a CLI the eca supports (Claude Code: src/eca-claude; codex, pi, agy: aos-eca-llm <cli>); see proto9/install/docs/02-model.md"
+echo "      The first time its screen is opened (eca open), Claude Code asks whether to trust the folder: attach and"
+echo "      answer once; until then agent ask exits 3."
 if [ -n "$UNSORTED" ]; then
   echo "warning: install: proto9/tool/ has sets neither installed nor declared not installed:$UNSORTED" >&2
   echo "         declare each in tool_installed (and copy it) or tool_not_installed in proto9/install/install; the tree itself is complete." >&2

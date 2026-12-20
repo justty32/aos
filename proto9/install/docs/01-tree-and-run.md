@@ -27,4 +27,6 @@ aos-mount ~/aos/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-no
 aos-shutdown ~/aos/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒
 ```
 
+`eca open` 不帶 `-a` 只開不接（印出 `attach:` 那行）。第一次開畫面，Claude Code 會問信不信任這個夾（Trust this folder?），要接上畫面答一次；答之前畫面開著時 `agent ask` 投不進去、退 3，見 [03 常見問題](03-update-and-faq.md)。
+
 四支都可以不給路徑：`aos-boot`、`aos-shutdown`、`aos-mount` 的根預設 `~/aos/run/root`，`aos-mount`、`aos-unmount` 的掛載點預設 `~/aos/mnt`（只給根時 `aos-mount` 照舊掛到 `$XDG_RUNTIME_DIR` 底下；不給路徑而 `~/aos/mnt` 已經掛著時 `aos-mount` 報錯退 1，要另一種檢視就自己給掛載點，例如 `aos-mount --view agent ~/aos/run/root ~/aos/mnt-agent`）；預設的根不在就報錯、不建（要建就把路徑寫出來）。`aos-boot --log log.txt <root>` 才寫 log。kernel 拿到的是下指令那個殼的環境。兩支都有 `--help`；起不來時轉述 kernel 那一行 `error:`，停完還有活著的會列 pid、不殺。

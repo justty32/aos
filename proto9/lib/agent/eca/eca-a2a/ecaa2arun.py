@@ -38,6 +38,9 @@ def inbox_of(evs):
         return ''
 
 
+NO_INBOX = 'blocked: the CLI in the screen has told no inbox yet'     # the start of that reason (eca-llm looks at the screen for it)
+
+
 def run(root, items, wait, screen_alive, rids=()):
     """Put the sentences items (each {"text", "from"?}) into the screen ("Putting into the screen" in eca-a2a) and wait
     for the answer. -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went,
@@ -49,7 +52,7 @@ def run(root, items, wait, screen_alive, rids=()):
     try:
         path = inbox_of(tail.read())
         if not path:
-            return 1, ('blocked: the CLI in the screen has told no inbox yet (no SessionStart seen: the screen was '
+            return 1, (NO_INBOX + ' (no SessionStart seen: the screen was '
                        'opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to '
                        'look)')
         ids, data = wire(items)

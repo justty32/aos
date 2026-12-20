@@ -11,6 +11,10 @@ proto9/install/install ~/aos/home                  # 目的夾要不存在或是
 export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安裝程式不碰
 ```
 
+安裝程式用路徑呼叫就行，不必在 repo 根目錄。
+
+下一步：起停看 [docs/01](docs/01-tree-and-run.md)；出廠的 llm 是假的，接真模型看 [docs/02](docs/02-model.md)（手上有 OpenAI 相容端點：起 fsm-text 再 `agent llm set`）。
+
 例子的 `~/aos`、根 `~/aos/run/root` 換成哪裡都可以。
 
 全部用複製的，裝完 repo 拿掉也能跑。`--commit 雜湊` 只是記下來源；來源寫在 `doc/installed-from`。
@@ -28,4 +32,4 @@ export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安�
 | [docs/05-eca-kernel](docs/05-eca-kernel.md) | 起 eca kernel |
 
 <a id="先接一個模型出廠的-llm-是假的"></a>
-接模型的指令在 [docs/02-model](docs/02-model.md)；換版那一行在 [docs/03-update-and-faq](docs/03-update-and-faq.md)。
+換版那一行在 [docs/03-update-and-faq](docs/03-update-and-faq.md)。

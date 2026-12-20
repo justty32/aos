@@ -63,7 +63,8 @@
       "mail-v2-1220：c4a0c5a1f（信只剩 id、from、to、title 必要，status 整個拿掉、send --status 退 2，其他鍵照帶；寄信各處不再帶 --status）、938fa9654（wf 回報規矩改成標題開頭寫 DONE: 等）；proto9/test 的 mail 21 項過。chores_out.py 跟 repo 走：交件後到換版前，chores 三個鐘的信會被舊安裝拒收（頁照寫）。",
       "timer-src-1220：a923c606f（source folder 的 S/agent/timer/timers.json：timer 每次起來在 ready 前照檔按名字套；timerproc 收 X S、ls -j 多 \"source\"）；proto9/test 的 fit 裡 agent-timer 15 條過。活樹現在沒有 source folder 帶這個檔，換完照舊。",
       "llm-from-1220：8e2da059b（agent 叫 llm 時 stdin 帶 \"agent\"＝自己的根，llm kernel 沒 --from 就拿它當呼叫者；--from 照收且優先；壞 \"agent\" 退 2）；proto9/test 的 llm-from 23 項過、test/run 486 過。兩邊要一起換：只換 kernel 不換 agent，沒 --from 的行記成 -。",
-      "fix-mismatch-1220：c76441d33（bin/ 不再裝八個沒 aos- 的舊名字；proclib 寫 X/state；proc hook 的 -b 只准 before_；aos stat 不給路徑＝cwd）、0a625e064（mail show 先印信的鍵；llm call --from 有空白退 2；呼叫者 stdin 太深退 2 不再漏 RecursionError）、51378f7cf（llm 程式答 help；規範 tooldef 搬成 llm/tooldef/readme.md，handbook 的 iface 引用跟上）；proto9/test/run 929 過。換完不必另看：活樹唯讀查過沒有實例用舊 bin/ 名字（eca-llm、kernel、webchat…），若有人手寫過 $AOS_HOME/bin/<舊名> 會找不到，改成 aos-<名>。"
+      "fix-mismatch-1220：c76441d33（bin/ 不再裝八個沒 aos- 的舊名字；proclib 寫 X/state；proc hook 的 -b 只准 before_；aos stat 不給路徑＝cwd）、0a625e064（mail show 先印信的鍵；llm call --from 有空白退 2；呼叫者 stdin 太深退 2 不再漏 RecursionError）、51378f7cf（llm 程式答 help；規範 tooldef 搬成 llm/tooldef/readme.md，handbook 的 iface 引用跟上）；proto9/test/run 929 過。換完不必另看：活樹唯讀查過沒有實例用舊 bin/ 名字（eca-llm、kernel、webchat…），若有人手寫過 $AOS_HOME/bin/<舊名> 會找不到，改成 aos-<名>。",
+      "newcomer-fix-1220 那個 commit（新人卡點：eca 畫面停在 Claude Code 信任框時 agent ask 的錯誤直接說「在等信任這個夾、接上答一次」並給 attach 那行；系統提示 system.md 多一條「在你底下起一隻看 handbook/kernel-agent.md」，手冊目錄多 kernel-agent；mail help send 多 stdout 一行；安裝末尾 note 多信任框兩行）；proto9/test/run 全過、scratch 裡真的開畫面驗過信任框那句。換完不必另看；舊的 agent 留著舊系統提示，要新的就重起。"
     ],
     "next": [
       "等換版：換完看四件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常；（4）aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 是 fits、aos req <agent> help agent timer 照舊。活樹裡 v1 留下的 X/.decl/*.json 不再有人寫、清或讀，留著無害；要清是刪檔，要他說。 mail-v2-1220 換版時要重做：（5）chores 的 timer_failed 掛鉤 argv 帶 --status FAILED，換版後退 2：先 hook timer_failed rm aos，再照 wf/workflows/dev-env/03-換機.md 新寫法加回（標題 FAILED: chores timer failed、不帶 --status）；（6）aos-private 的管家與 tg 改動同時套上（patch 在 mail-v2-1220 線 scratchpad 的 aos-private-mail-v2.patch，12 檔；清單見 thinking/2026-12/20/mail-v2-1220/README.md），換版前別套；（7）alt 信箱那封派工信叫它用 --status DONE 回報，換版後那條指令會退 2；mail_copy、mail_notify 掛鉤指向 $AOS_HOME，自動跟上。 timer-src-1220 換版後：（8）各 agent 的 timer 照常響、agent status 沒有新的 timer 警告（沒帶 timers.json 的 agent 不受影響）；chores 要不要改從自己的 source folder 起、帶三個鐘，見 thinking/2026-12/20/timer-src-1220/chores.md，夾名與變數名要他點頭。 （9）他 12-20（size-rule-1220 代記）：換完把活樹 eca-kernel 的上限設成 claude code 同時 10 個、agy 同時 3 個（「claude code允許同時十個，agy允許同時三個」）；（10）活樹每隻 eca 的 llm 那行加上 --eca-kernel <活樹 eca-kernel 的路徑>。",
@@ -113,7 +114,7 @@
       "站表正本已在 wf/workflows/testing/04-新人從零走一遍.md；擋路 3（照抄出廠原始碼夾）仍歸 portable-updatable。",
       "問他一題：文件範例路徑 ~/aos/home、~/aos/run/root 與活樹同名，換不換（推薦不換）。"
     ],
-    "next": "照卡點.json 派人修 K1、K3～K6（文件、訊息），K7 交手冊那條線；修完換一隻全新的走同一張站表，第 7 站一起加；第二輪排在 decl v2 之後（ideas-plan C4）。",
+    "next": "K1、K3～K8、K10 已修（newcomer-fix-1220：文件、安裝 note、系統提示、錯誤訊息；K1 的 eca 會認出信任框，K3 查過已不用改）；K2 等他的大審大修。下一步：換一隻全新的走同一張站表（第 7 站一起加），K1、K7 要一次就過、不靠提示；什麼時候跑由窗口定（真模型），排在 decl v2 之後（ideas-plan C4）。",
     "see": [
       "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
       "[testing/04](workflows/testing/04-新人從零走一遍.md)",

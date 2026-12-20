@@ -15,7 +15,7 @@ eca 的 claude 擴充（只對 Claude Code）與量帳號已用額度的 `eca-us
 - `ecaclaudebase.py`：claude 擴充各檔共用的名字、`X/eca/claude/` 的路徑、檔案與子行程的小幫手（`write_json` 用 `aosfile`，縮排 1）。
 - `ecaclaudelist.py`：claude 這一級的清單（`X eca claude ext ls|add|rm`）。跑 Claude Code 的 eca（llm 照現在跑的樣子是 `eca-llm claude`）預設帶 claude，帶不帶由 `agentclaude.claude_on` 一處判斷，`eca ext rm claude` 記進 `X/eca/meta.json` 的 `"ext-deleted"`。`compact` 項目在帶 claude 的 eca 上預設帶著（`extdom.ExtList` 的 `defaults`）；沒帶 claude 時 `X eca claude ext …` 退 2（help 照答）。CLI 不是 Claude Code、或 llm 那行自己帶 `--settings` 時，compact 不算數（`compact_why`），`ext ls` 多印一行警告。
 - `ecaclaudellm.py`：`eca-llm` 那邊（畫面外的一輪）：settings 檔、接不上的對話換新的並補一段回顧、compact 項目用 CLI 自己的 `/compact`（agent 給 `--cli-compact` 才做，指示從最後一則 history 拿）。
-- `ecausage.py`：`eca-usage` 的純函式（從面板的字讀出各個額度窗、輸入框是不是空的）。
+- `ecausage.py`：`eca-usage` 的純函式（從面板的字讀出各個額度窗、輸入框是不是空的）；也答畫面是不是停在「信任這個資料夾嗎」的問題上（`eca-llm` 在 CLI 還沒報收件口時問）。
 
 ## 這夾自己的做法
 

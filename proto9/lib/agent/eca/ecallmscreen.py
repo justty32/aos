@@ -2,8 +2,18 @@
 # "Blocked while the screen is open" in aos-spec/agent/eca: the words go into the screen's CLI by the extension eca-a2a
 # (ecaa2a.py, ecaa2arun.py; on by default where the CLI has an inbox: claude); what cannot go in is blocked. With
 # eca-a2a off (codex, pi, --no-a2a, --a2a-unlisted, the CLI's own --settings) eca-llm blocks before it comes here.
+# When the CLI has told no inbox yet, the screen is looked at once: Claude Code's trust-this-folder question (ecausage.py) gets its own reason.
 import ecalib as E
 import ecamedia as M
+
+
+def waits_on_trust(root):
+    """Claude Code's trust-this-folder question is on the screen (ecausage.py, claude extension); False on any failure."""
+    try:
+        import ecausage as U
+        return U.waits_on_trust(root)
+    except Exception:
+        return False
 
 
 def into_screen(cli, req, root, wait):
@@ -27,6 +37,9 @@ def into_screen(cli, req, root, wait):
                      [it.get('id') for it in req.get('round') or [] if isinstance(it, dict)])
     if rc == 0:
         return 0, {'text': text}
+    if text.startswith(R.NO_INBOX) and waits_on_trust(root):
+        text = (f'blocked: the CLI in the screen waits on its question whether to trust this folder (Claude Code asks once per folder): '
+                f'attach ({E.attach_cmd(root)}) and answer it; nothing can be put in until then')
     if text.startswith('blocked: '):
         return 1, f'{head} and the words could not be put into it ("Blocked when it cannot put in" in aos-spec/agent/eca/eca-a2a): {text[9:]}; {then}'
     return 1, text

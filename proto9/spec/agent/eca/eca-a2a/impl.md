@@ -10,6 +10,7 @@ Nothing in this file is required by the spec: another implementation may support
 
 - Only Claude Code has an inbox here; codex and pi have none, so for them the switch is in effect off.
 - The inbox is the socket Claude Code names in `CLAUDE_CODE_MESSAGING_SOCKET` in the env of its `SessionStart` hook. The screen's hooks are given with `--settings X/eca/a2a/settings.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure`, and `Interrupt`, each running `eca-a2a-hook X`, with `"crossSessionInbound": "accept"`.
+- When the CLI has told no inbox yet (no `SessionStart` seen), eca-llm looks once at the screen's visible text (`tmux capture-pane`, a few seconds at most). If Claude Code's "trust this folder" question is on it ("Trust this folder?", older: "Do you trust the files in this folder?"; matched case-insensitively), the blocked reason says the CLI waits on that question and gives the attach command; a failed capture keeps the general reason. Only the reason text changes, not the exit code.
 
 ## Each message names its sender
 
