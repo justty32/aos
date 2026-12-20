@@ -30,8 +30,9 @@ How each finding was checked is written on it ("verified by reading", "by runnin
 | [06-newcomer-docs.md](06-newcomer-docs.md), [-2](06-newcomer-docs-2.md) | 6 | What a stranger would misread in install docs and handbook | 1 / 4 / 7 |
 | [07-repro.md](07-repro.md), [-2](07-repro-2.md) | 7 | 20 item-1 findings run in a scratch tree: 18 reproduced, 1 partly (01-proc H1), 1 not testable; 5 new observations | — |
 | [07-ns-deep.md](07-ns-deep.md), [-2](07-ns-deep-2.md) | 7 | Second security pass: the ns sandbox, by running in a scratch tree | 2 / 5 / 2 |
-| 07-crash-concurrency*.md | 7 | Second pass on item 1: every state file, atomic writes, locks, races | see file |
-| 07-call-contract*.md | 7 | Second pass on item 1: every command word against the call contract (exit codes, flags, help, -j) | see file |
+| [07-crash-concurrency.md](07-crash-concurrency.md), [-2](07-crash-concurrency-2.md), [-3](07-crash-concurrency-3.md) | 7 | Second pass on item 1: table of ~45 state files (writer, atomic, lock, what a damaged file does), races | 0 / 1 / 6 |
+| [07-call-contract.md](07-call-contract.md), [-2](07-call-contract-2.md), [-3](07-call-contract-3.md) | 7 | Second pass on item 1: ~120 command words against the call contract (exit codes, flags, help, streams) | 1 / 7 / 11 |
+| 08-repro*.md, 08-eca-deep*.md, 08-install-boot*.md, 08-tools-misc*.md | 7 | Third round: second repro batch, eca second pass, installer/boot/p9ft/misc tools | see file |
 | [07-security-deep.md](07-security-deep.md), [-2](07-security-deep-2.md) | 7 | Second security pass: webchat, peer, req protocol, MCP/tools, secrets, mail injection | 0 / 3 / 8 |
 
 Files marked "see file" may still be in progress when you read this; the last commit of the line says what landed.
@@ -60,3 +61,6 @@ Ranked by the coordinator across all files. R = reproduced by running in a scrat
 18. **`aos-blueprint build` writes and deletes outside `--src`** through a folder symlink in the base folder (01-tool H1), against its README.
 19. **Tests**: about 110 of ~2,950 checkable rules have one; nothing covers restart, kill -9, two requests at once, limits, or a failure partway through a call (03-test-gaps, 105 proposed cases).
 20. **77 of 363 program files are over the 8 KB limit** of `spec/impl` (05-quality-sizes); only `tool/lualib/aos.lua` is over 300 lines.
+21. **Anything the user names `help` can never be acted on** (07-call-contract HIGH): the `<action> help` check runs before every dispatch, so `kernel exec --name help` then `kernel kill help` prints help, exits 0, and the proc keeps running; same for hook, tool, timer names and llm presets.
+22. **A damaged carried file silently starts the thing over and is then overwritten** (07-crash-concurrency F1): `save.json` (conversation, mailbox, mail counter, goal, hooks gone, copied pictures deleted; `lib/agent/agentsave.py:53-62`, `agent.py:61-66`), the timer list, webchat `sessions.json`, attention `state.json`. Only the kernel registry refuses to start. All state writes are temp + rename, but almost none fsync.
+23. **`agent ask -t nan|inf` takes the message in, then answers exit 1** (07-call-contract MED, `lib/agent/agentask.py:29-31`): by the spec a caller may send again, which duplicates it. **`agent mail send` passes 124–127 through** (`agentmail.py:282`), codes base keeps for the caller's side.
