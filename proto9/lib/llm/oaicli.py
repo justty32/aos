@@ -140,6 +140,23 @@ def body_text(raw, key):
     return mask(raw.decode(enc, 'replace'), key)
 
 
+def well_formed(msg):
+    """A reply's message as from_reply reads it: an object, content a string or null, tool_calls null or a list of objects
+    whose function is an object with arguments a string, an object or null."""
+    if not isinstance(msg, dict) or not isinstance(msg.get('content'), (str, type(None))):
+        return False
+    calls = msg.get('tool_calls')
+    if calls is None:
+        return True
+    if not isinstance(calls, list):
+        return False
+    for c in calls:
+        f = (c.get('function') or {}) if isinstance(c, dict) else None
+        if not isinstance(f, dict) or not isinstance(f.get('arguments'), (str, dict, type(None))):
+            return False
+    return True
+
+
 def answer(got, key, where):
     """The upstream's answer (post's result) -> (the whole JSON, choices[0].message). Raises Failed (1) for an HTTP error
     (429: "too fast", with its wait when it gives one), an error object sent with HTTP 200, or anything that is not a chat
@@ -165,9 +182,12 @@ def answer(got, key, where):
         raise Failed(f'{where} answered with an error (HTTP 200){f" ({code})" if code else ""}: '
                      f'{mask(" ".join(str(m).split()), key)[:500]}', heard=True)
     try:
-        return full, full['choices'][0]['message']
+        msg = full['choices'][0]['message']
     except (KeyError, IndexError, TypeError):
         raise Failed(f'not a chat completions reply from {where}: {detail(300)}')
+    if not well_formed(msg):
+        raise Failed(f'not a chat completions reply from {where} (its message is malformed): {detail(300)}')
+    return full, msg
 
 
 def read_key(key_file, key_env):
@@ -281,6 +301,8 @@ def main(prog, images=None):
     if not isinstance(req, dict) or not isinstance(req.get('history') or [], list) \
             or not all(isinstance(e, dict) for e in req.get('history') or []):
         die('stdin must be {"system", "history": [message, ...], "tools"}', 2)
+    if not isinstance(req.get('tools') or [], list) or not all(isinstance(t, dict) for t in req.get('tools') or []):
+        die('stdin "tools" must be a list of tool definitions (objects)', 2)
     if images is None:       # the whole history as received, before --fresh trims it (aos-spec/llm main)
         got = with_media(req)
         if got:

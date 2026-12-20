@@ -73,9 +73,9 @@ def to_messages(req, media=None):
 
 def to_tools(tooldefs):
     out = []
-    for td in tooldefs or []:
-        name = td.get('name', '')
-        if not NAME_RE.match(name):
+    for td in tooldefs if isinstance(tooldefs, list) else []:
+        name = td.get('name', '') if isinstance(td, dict) else None
+        if not isinstance(name, str) or not NAME_RE.match(name):
             continue           # OpenAI would refuse the whole request
         out.append({'type': 'function', 'function': {'name': name, 'description': td.get('description', ''),
                                                      'parameters': td.get('inputSchema') or {'type': 'object'}}})
@@ -91,7 +91,7 @@ def from_reply(full, msg):
     for i, tc in enumerate(msg.get('tool_calls') or []):
         f = tc.get('function') or {}
         try:
-            args = json.loads(f.get('arguments') or '{}')
+            args = f.get('arguments') if isinstance(f.get('arguments'), dict) else json.loads(f.get('arguments') or '{}')
         except (ValueError, RecursionError):      # too deep to read too
             args = {'_unparsed_arguments': f.get('arguments')}   # the agent's schema check sends the error back
         calls.append({'id': tc.get('id') or f'call_{i}', 'name': f.get('name', ''), 'args': args})
