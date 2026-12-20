@@ -55,19 +55,21 @@
       "since": "2026-12-19"
     },
     "next-reinstall": {
-      "title": "下次換版要帶進活樹的：共用小工具、ns 連結修正、peek 說實話、attention 數字、llm 兩個邊緣洞、.decl v2",
+      "title": "下次換版要帶進活樹的：共用小工具、ns 連結修正、peek 說實話、attention 數字、llm 兩個邊緣洞、.decl v2、沙盒擋路 1 與 3",
       "status": "open",
       "flow": "",
       "what": [
         "12-20 換版（c2710b86d）之後交的程式，都只在 repo：fc13e13fa、cebec6245、99b7a4300（aosfile、aostime、aoslimit，拆了 30 多個檔）；0ae1c48b3、e1c1e3ec0（kernns 拆檔、--ns 的 .exec 是連結也能起）；b62ea40d9（llm 那行叫不起來時 peek 印 a2a: off）；e0c12f81f（attention 拒絕行數字照規範）。",
         "18e9f293a（llm-edge-1220：上游 UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出；hook 只查一次目標、在計數前，第二次卡住不再讓 hook_seal 無限等）；只有測試驗過（proto9/test 的 llm-edge），換完不必另看。",
-        "decl-v2-1220：4805c2b82（規範）、27422bfc2（不再寫 X/.decl）、2fdfdeea2（v1 宣告程式退場；bin/aos-decl-check、bin/aos-inst；aos decl 只剩 --check X --spec Y）、15657214b（工具 aos_decl、aos_call 拿掉，eca-claude、fsm-text、fsm-image 少一支 aos_decl）。"
+        "decl-v2-1220：4805c2b82（規範）、27422bfc2（不再寫 X/.decl）、2fdfdeea2（v1 宣告程式退場；bin/aos-decl-check、bin/aos-inst；aos decl 只剩 --check X --spec Y）、15657214b（工具 aos_decl、aos_call 拿掉，eca-claude、fsm-text、fsm-image 少一支 aos_decl）。",
+        "ada71a8f8（ns-blockers-1220：--ns 清單可列同一個 kernel 底下別隻的 sock；外層 rest: ro 時裡面還能再 --ns）；只有測試驗過（proto9/test 的 ns-sock、ns-nest-ro），換完不必另看。"
       ],
       "next": "等換版：換完看四件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常；（4）aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 是 fits、aos req <agent> help agent timer 照舊。活樹裡 v1 留下的 X/.decl/*.json 不再有人寫、清或讀，留著無害；要清是刪檔，要他說。",
       "see": [
         "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
         "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)",
-        "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)"
+        "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
+        "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)"
       ],
       "since": "2026-12-20"
     },
@@ -109,18 +111,18 @@
       "since": "2026-12-20"
     },
     "ns-blockers": {
-      "title": "沙盒擋路 1（別的 proc 的 sock 被擋）與 3（rest: ro 底下再套 --ns）：線 ns-blockers-1220 在修",
+      "title": "沙盒三個擋路都修了（1、3 在 ada71a8f8，等換版）；剩 env 沒寫時整份環境帶進去，沙盒 kernel 排在 blueprint 之後",
       "status": "open",
       "flow": "",
       "what": [
-        "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。擋路 2 已修（e1c1e3ec0，在 next-reinstall）。",
-        "擋路 1：清單裡別的 proc 的 .sock 被拒（proto9/lib/proc/kernel/kernfd.py 的 _step）；擋路 3：rest: ro 底下巢狀 --ns（proto9/lib/proc/ns/nsbwrap.py 的 command）；見 link-sandbox-1217/04-沙盒-現況.md:48-70。",
+        "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。三個擋路都修了：2 是 e1c1e3ec0；1（清單可列別隻的 sock，kernfd.py）與 3（rest: ro 底下再套 --ns，nsbwrap.py）是 ada71a8f8，測試 ns-sock、ns-nest-ro；都在 next-reinstall 等換版。",
         "邊緣：env 沒設時整份環境（含金鑰）都傳進去（04:72-81）；只有整個藏起來的 fs 才算硬邊界（05:20-29）。",
         "活樹已有一隻在沙盒裡：fsm spec-translator（bwrap＋systemd-run，128M、斷網）。"
       ],
-      "next": "12-20 窗口已派線 ns-blockers-1220 修 1、3。之後的沙盒 kernel 排在 blueprint 之後（他 12-20 的先後），且等 kernel 一族（已擱置）。",
+      "next": "之後的沙盒 kernel 排在 blueprint 之後（他 12-20 的先後），且等 kernel 一族（已擱置）。",
       "see": [
         "[link-sandbox-1217](../thinking/2026-12/17/link-sandbox-1217/README.md)",
+        "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)",
         "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
       ],
       "since": "2026-12-20"
