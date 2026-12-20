@@ -1,17 +1,6 @@
 {
   "_title": "進行中：規範",
   "open": {
-    "call-abi-rest": {
-      "title": "call-abi：只剩補型別",
-      "status": "open",
-      "flow": "",
-      "what": "統一的呼叫介面與宣告（`.decl`）12-18 做完（`8646cbd95`～`3e5825af4`），審後修 `6d614834c`、`bd366fb5b`，補型別第一批 `5b23b3eb9`（agent say、agent mail send、agent status）也交了。這些都已 push（`3e5825af4` 在 origin/main）、都在安裝裡（活樹 c2710b86d，12-20 09:13 裝）。活樹 ~/aos/run/.decl 看得到 kernel.json、x.json，本體寫宣告那半已生效。重裝後 eca 上 `aos call X eca open` 要明寫 exec 或 req、新起的 eca-claude、fsm-text、fsm-image 多一支 `aos_decl`，都已隨安裝上線。12-20 verify-1220 在活樹 14 個本體跑 --check 全 0 不符（d5466c25f）。",
-      "next": "一個領域一批補型別（`agent say` 等三個之外的領域），補了 `aos_call` 才能照名字組字、`mail_send` 等的 tooldef 才能從宣告產生。",
-      "see": [
-        "[11-施工紀錄](../thinking/2026-12/18/call-abi-1218/11-施工紀錄.md)"
-      ],
-      "since": "2026-12-18"
-    },
     "aspect-build": {
       "title": "物件的面向（aspect）：12-18 裁完同一天施工完、已裝進活樹；規範小尾巴 12-20 補完，剩替身夾",
       "status": "open",
@@ -53,9 +42,9 @@
         "12-20 早他要重新想 decl（原話第 727、728 段）；調查、審查、原型在 decl-require-1220；他的裁決 1–8 記在那夾 README（v1 calls 整個退、test/ 明下才跑、只看退出碼、AOS_DECL_CHECKER／AOS_DECL_BUSY、盡量寫 [\"sh\",\"-c\",[…]]、加 use_way）。",
         "12-20 午線 decl-v2-1220：原型加 use_way（shell 法：<use> -c \"…\"，預設 /bin/sh；use 照 execvp 找，./ 從 decl 檔所在夾）fde950508、4daf132e9；規範 4805c2b82；先停寫入端 27422bfc2；v1 程式退場、檢查器與 aos-inst 進 lib/base（bin/aos-decl-check、bin/aos-inst，aos decl --check X --spec Y）2fdfdeea2；工具 aos_decl、aos_call 退場、新測試 39 條 15657214b。",
         "驗過：proto9/test/run 53 過 0 不過；scratch 裡 fsm-text 對 iface/agent/timer（含 --test）、base/req、proc、base/ext 都 fits，kernel 根對 timer 不 fits；help 輸出跟改前逐字相同。",
-        "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README），要不要關等他說。"
+        "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README）；他 12-20 說收掉，進度已刪（cost-rm-1220）。"
       ],
-      "next": "等換版（next-reinstall 帶著）：換完在活樹唯讀跑 aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 看 fits。另兩題等使用者：call-abi-rest 要不要關；eca 的 cost 原本只在宣告裡，現在 aos cost 對 eca 說沒宣告，要不要替 eca 寫 .cost。",
+      "next": "等換版（next-reinstall 帶著）：換完在活樹唯讀跑 aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 看 fits。eca 的 cost 那題沒了：他 12-20「整個cost體系都刪掉」，aos cost 與 .cost 已退場（db355c0fa）。",
       "see": [
         "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
         "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
