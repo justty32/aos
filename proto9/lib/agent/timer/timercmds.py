@@ -25,11 +25,21 @@ def local(t):
 
 
 def next_on_grid(anchor, period, after):
-    """The first anchor + k*period that is later than after (k >= 0)."""
+    """The first anchor + k*period that is later than after (k >= 0). A whole number of days keeps the local wall-clock time of anchor (DST)."""
     if anchor > after:
         return anchor
     k = int((after - anchor) // period) + 1
-    return anchor + k * period
+    if period % 86400:
+        return anchor + k * period
+    a, n = datetime.datetime.fromtimestamp(anchor), period // 86400
+
+    def at(i):
+        return (a.replace(hour=12) + datetime.timedelta(days=n * i)).replace(hour=a.hour, minute=a.minute, second=a.second).timestamp()
+    while at(k) <= after:
+        k += 1
+    while k > 1 and at(k - 1) > after:
+        k -= 1
+    return at(k)
 
 
 class TimerCmds:
@@ -44,6 +54,7 @@ class TimerCmds:
             if sub == 'add':
                 return self.add(rest, stdin)
             if sub == 'rm':
+                rest = rest[1:] if rest[:1] == ['--'] else rest      # "put it ... after --" in aos-spec/base/call-help: a timer named help
                 if len(rest) != 1:
                     raise L.UsageError(usage('rm'))
                 with self.cv:

@@ -55,12 +55,19 @@ class TimerClock:
             for t in fire:
                 self.running.add(t['name'])
         if fire or startup:
-            self.save()
+            self.save_log()
         self.calls = [c for c in self.calls if c.is_alive()]
         for t in fire:
             th = threading.Thread(target=self.call, args=(t,), daemon=True)
             self.calls.append(th)
             th.start()
+
+    def save_log(self):
+        """Save the list; a failure (disk full, folder not writable) is one log line, and the timers go on."""
+        try:
+            self.save()
+        except Exception as e:
+            log(f'cannot save the timer list: {type(e).__name__}: {L.one_line(str(e), 200)}')
 
     def call(self, t):
         name = t['name']
@@ -86,7 +93,7 @@ class TimerClock:
                 self.timers[name].update(last=rc, cannot_call=bool(ns.get('why')))
         if self.quit.is_set() and rc == 130:      # the timer proc is stopping: the call was ended ("timer when agent stops and starts")
             return
-        self.save()
+        self.save_log()
         if rc != 0:      # "Failure" in aos-spec/agent/timer: not tried again; the event timer_failed through emit, a line in the log
             why = (f'timed out after {t["timeout"]:g} s' if rc == 124 else
                    f'could not be called: {L.one_line(ns["why"], 300)}' if ns.get('why') else f'exit {rc}')
@@ -103,7 +110,10 @@ class TimerClock:
             self.quit.set()
 
     def clock1(self):
-        self.due(startup=True)
+        try:
+            self.due(startup=True)
+        except Exception as e:
+            log(f'BUG in the clock at start: {type(e).__name__}: {L.one_line(str(e), 200)}')
         while not self.quit.is_set():
             with self.cv:
                 nxt = min((t['next'] for t in self.timers.values()), default=None)
@@ -112,4 +122,8 @@ class TimerClock:
                     self.cv.wait(left)
             if self.quit.is_set():
                 break
-            self.due()
+            try:
+                self.due()
+            except Exception as e:      # one bad timer or one failed step must not stop the clock: log, wait a tick, go on
+                log(f'BUG in the clock: {type(e).__name__}: {L.one_line(str(e), 200)}')
+                self.quit.wait(TICK)

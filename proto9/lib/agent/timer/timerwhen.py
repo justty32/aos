@@ -21,10 +21,10 @@ def when(s, now):
         h, mi, se = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
         if h > 23 or mi > 59 or se > 59:
             return None
-        base = datetime.datetime.fromtimestamp(now).astimezone()
-        t = base.replace(hour=h, minute=mi, second=se, microsecond=0)
+        d = datetime.datetime.fromtimestamp(now)      # naive local wall clock: the offset of the day of T is used, not now's
+        t = d.replace(hour=h, minute=mi, second=se, microsecond=0)
         if t.timestamp() <= now:
-            t = (base + datetime.timedelta(days=1)).replace(hour=h, minute=mi, second=se, microsecond=0)
+            t = (d.replace(hour=12) + datetime.timedelta(days=1)).replace(hour=h, minute=mi, second=se, microsecond=0)
         return t.timestamp()
     try:
         t = datetime.datetime.fromisoformat(s)
