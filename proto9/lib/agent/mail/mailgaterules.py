@@ -3,6 +3,7 @@
 # the problem logged once. What was told: <agent>/agent/mail-gate-told.json. The format is at the head of mail_gate.
 import fnmatch, json, os, sys, time
 
+import aosfile
 from mailgatefree import req, whole
 
 DOS = ('drop', 'now', 'hold')
@@ -65,10 +66,7 @@ def save_state(agent, st):
     p = os.path.join(agent, 'agent', TOLD_FILE)
     told = sorted(st['told'])[-TOLD_MAX:]
     try:
-        tmp = p + '.tmp'
-        with open(tmp, 'w') as fh:
-            json.dump({'told': told, 'complaint': st['complaint'], 'ctxheld': st['ctxheld']}, fh)
-        os.replace(tmp, p)
+        aosfile.write_json(p, {'told': told, 'complaint': st['complaint'], 'ctxheld': st['ctxheld']}, ensure_ascii=True)
     except OSError:
         pass
 

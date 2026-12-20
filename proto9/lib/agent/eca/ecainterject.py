@@ -11,6 +11,8 @@ import os
 import re
 import shutil
 
+import aosfile
+
 DIR = 'interject'
 CLOSED = 'closed'
 OFFER, TAKEN = '.json', '.taken'
@@ -43,11 +45,8 @@ def listening(root):
 def put(root, name, data):
     """Write the file name in the folder whole; False when it is not there (the turn is over)."""
     d = folder(root)
-    tmp = os.path.join(d, '.' + name + '.tmp')
     try:
-        with open(tmp, 'w', encoding='utf-8') as fh:
-            fh.write(data)
-        os.replace(tmp, os.path.join(d, name))
+        aosfile.write_file(os.path.join(d, name), data)
     except OSError:
         return False
     return True

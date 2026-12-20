@@ -15,7 +15,9 @@ eca-llm 那邊（照它走的路）：
 - `ecallmslot.py`：eca kernel 這邊：環境有 `AOS_ECA_KERNEL` 時 CLI 前面套 `aos-eca-run <cli> --`（`wrap`，`ecallmrun.spawn` 與 `ecaagy.py` 用），它自己拒絕（75、125 加一行 `eca-run: `）時說 `no eca slot: …`（`refused`）。
 - `ecallmusage.py`：記用量的那段（`X/eca/usage.jsonl`、Claude Code 回的 usage 換成我們的欄位）。
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
-- `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、畫面名、`eca-llm` 的旗標。
+- `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、`X/eca`、給 CLI 的環境；`ecaopts`、`ecascreen` 的名字也從這裡轉出（`ecalib.split_llm` 等照舊）。
+- `ecaopts.py`：`eca-llm` 的旗標（`own_opts`）、agent 自己放的旗標、把 agent 的 llm 那行拆開（`split_llm`、`a2a_of`）。
+- `ecascreen.py`：畫面的名字、它自己的 tmux 伺服器、畫面上設的鍵、把終端機接上去（`attach`）。
 - `ecamedia.py`：把這輪的圖交給 CLI（只有 claude）。
 - `ecaagy.py`：agy 那條路：經 `agy acp`（JSON-RPC）跑一輪。
 - `ecasleep.py`：`eca-sleep` 的共用部分。

@@ -6,6 +6,8 @@ import json
 import os
 import threading
 
+import aosfile
+
 KEEP = 50       # the most letters kept for later; the oldest go first
 RETRY = 60      # seconds between two tries of a kept letter
 STATUS = 'PROGRESS'
@@ -55,10 +57,7 @@ class Sender:
             if not self.kept:
                 os.unlink(self.path)
                 return
-            tmp = self.path + '.tmp'
-            with open(tmp, 'w', encoding='utf-8') as fh:
-                json.dump({'letters': self.kept}, fh, ensure_ascii=False)
-            os.replace(tmp, self.path)
+            aosfile.write_json(self.path, {'letters': self.kept}, ensure_ascii=False)
         except OSError as e:
             self.log(f'outbox.json cannot be written ({e.strerror}); kept letters are lost at a restart')
 

@@ -5,6 +5,7 @@
 # Written through a temp file and a rename; removed when eca-run ends (only while it is still its own). No X: no file.
 import json, os, time
 
+import aosfile
 from aoskill import proc_id
 from aoslog import append_log
 from ecakbase import iso
@@ -24,12 +25,9 @@ class SlotFile:
         if self.path is None:
             return
         d = dict({'state': state, 'number': number, 'since': round(since or time.time(), 3)}, **self.base)
-        tmp = f'{self.path}.{os.getpid()}.tmp'
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            with open(tmp, 'w') as fh:
-                fh.write(json.dumps(d) + '\n')
-            os.replace(tmp, self.path)
+            aosfile.write_json(self.path, d, ensure_ascii=True, unique=True)
         except OSError:
             pass      # the slot is K's business; the file only tells the agent
 

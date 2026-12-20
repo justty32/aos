@@ -1,4 +1,4 @@
-# ecaclaude.py: the claude extension of an eca (aos-spec/agent/eca/claude): its level's list, the settings of each CLI start.
+# ecaclaude.py: the claude extension of an eca (aos-spec/agent/eca/claude): the settings of each CLI start; its level's list is ecaclaudelist.py.
 # Whether an eca carries claude is the agent's one test (agentclaude.claude_on: listed at the eca level, or by default on
 # Claude Code and not taken off, main "Claude Code ecas carry claude by default"), handed here as an argument (the
 # screen) or to eca-llm as its own flag --claude-carried (a round off screen); nothing here reads it from the registers.
@@ -16,174 +16,12 @@ import json
 import os
 import shlex
 import shutil
-import subprocess
-import time
 
-import aoslib as L
-import extdom as D
-import aospath
-from aosargs import UsageError
-
-HOOK = aospath.prog('ecaclaudehook.py')
-AOS = aospath.prog('aos')
-NAME = 'claude'
-KNOWN = ('memory', 'compact')      # "Items at the claude level" in main
-COMPACT = 'compact'                # on unless taken off (compact.md "compact is on by default")
-LEVEL = 'eca claude'
-HOOK_EVENTS = ('SessionStart', 'Stop', 'StopFailure', 'PostCompact')    # hook.md details: the three events
-PLUGIN = 'plugin'                  # X/eca/claude/plugin/: the skills handed over (skills.md details: --plugin-dir's shape)
-PLUGIN_NAME = 'aos'                # a skill <name> is "aos:<name>" in the CLI (seen with 2.1.348)
-PLUGIN_ENV = 'CLAUDE_CODE_PLUGIN_DIRS'     # the settings' env takes it like --plugin-dir (seen with 2.1.348)
-EMIT_S = 10
-_src = {}
-
-
-class Blocked(UsageError):
-    """The CLI must not be started (hook.md "The CLI's own tools are blocked with the CLI's hooks": hooks.json unreadable)."""
-
-
-def cdir(root):
-    d = os.path.join(root, 'eca', NAME)
-    os.makedirs(d, exist_ok=True)
-    return d
-
-
-def path(root, name):
-    return os.path.join(cdir(root), name)
-
-
-def now():
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-
-
-def warn(root, who, msg):
-    """One English warning line in X/log ("Say so when it cannot be done" in main); only into a log that is there."""
-    import aoslog
-    aoslog.append_log(root, f'{now()} {who}: warning: {msg}\n')
-
-
-def read_json(p, default=None):
-    try:
-        with open(p, encoding='utf-8') as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return default
-
-
-def write_json(p, doc):
-    tmp = os.path.join(os.path.dirname(p), '.' + os.path.basename(p) + '.tmp')
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        json.dump(doc, fh, ensure_ascii=False, indent=1)
-        fh.write('\n')
-    os.replace(tmp, p)
-
-
-def drop(p):
-    try:
-        os.remove(p)
-    except OSError:
-        pass
-
-
-def emit(root, name, data):
-    """aos req X agent emit <name> with the event JSON (hook.md: only notify; one that cannot be emitted is dropped)."""
-    try:
-        subprocess.run([AOS, 'req', root, 'agent', 'emit', name], input=json.dumps(data, ensure_ascii=False).encode(),
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=EMIT_S)
-    except (OSError, subprocess.SubprocessError):
-        pass
-
-
-def source_of(root):
-    """S, the agent's source folder (X src), asked once a process."""
-    if root not in _src:
-        try:
-            p = subprocess.run([AOS, 'req', root, 'src'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, timeout=EMIT_S)
-            s = p.stdout.decode('utf-8', 'replace').strip() if p.returncode == 0 else ''
-        except (OSError, subprocess.SubprocessError):
-            s = ''
-        _src[root] = s if s.startswith('/') and os.path.isdir(s) else ''
-    return _src[root]
-
-
-def register(root):
-    """X/eca/claude/meta.json, read only (no folder made) -> the doc or None (not there, or written wrong)."""
-    return D.read_meta(os.path.join(root, 'eca', NAME, 'meta.json'))[0] if root else None
-
-
-def compact_off(doc):
-    """compact.md "compact is on by default": off only when the register has it taken off ("ext-deleted"; an "ext" that
-    lists it, a hand edit, counts as on)."""
-    if not isinstance(doc, dict) or COMPACT not in D.names_of(doc.get('ext-deleted')):
-        return False
-    return not (isinstance(doc.get('ext'), list) and COMPACT in D.names_of(doc['ext']))
-
-
-def compact_on(root):
-    return bool(root) and not compact_off(register(root))
-
-
-def compact_why(cli, flags):
-    """compact.md "compact is on by default": why the compact item cannot be the CLI's own /compact on an eca carrying
-    claude whose llm runs `cli` with `flags` (ecalib.split_llm of the line as run now) -> '' when it can."""
-    if not cli:
-        return 'its llm is not eca-llm claude (or cannot be run now)'
-    if cli != 'claude':
-        return f'its CLI is {cli}, not Claude Code'
-    if own_settings(flags):
-        return 'the llm line has its own --settings (the PostCompact hook that brings the summary back cannot be attached)'
-    return ''
-
-
-def level(root, S=None):
-    """The claude level's own list -> (names, register doc or None when it cannot be written, its path, warnings). The
-    register X/eca/claude/meta.json when it has one; else (its first start) S/eca/claude/meta.json's less what was taken
-    off before ("ext-deleted" kept), registered now. compact, carried by default, is not in names unless listed."""
-    p = path(root, 'meta.json')
-    doc, bad = D.read_meta(p)
-    if doc is not None and any(k in doc for k in ('ext', 'ext-original', 'ext-added')):
-        raw, ws = D.carried(doc), []
-        names = raw
-    else:
-        S = S or source_of(root)
-        raw, ws = D.read_ext(os.path.join(S, 'eca', NAME), NAME) if S else ([], [])
-        names = [n for n in raw if n not in D.names_of((doc or {}).get('ext-deleted'))]
-        if not bad:          # not there, or another writer's keys only (or something taken off alone): registered now
-            doc = dict(doc or {}, **D.first_doc([n for n in names if n in KNOWN]))
-            if S:
-                D.write_meta(p, doc)
-    return [n for n in names if n in KNOWN], (None if bad else doc), p, bad + ws + D.unknown(KNOWN, NAME, raw)
-
-
-def items(root, S=None):
-    """What the claude level carries now: its list, and compact unless taken off."""
-    if not root:
-        return []
-    names, doc = level(root, S)[:2]
-    return names + ([COMPACT] if COMPACT not in names and not compact_off(doc) else [])
-
-
-def ext_call(root, S, argv, out, carried, why=''):
-    """X eca claude ext ls | add <name> | rm <name> ("Items at the claude level" in main): counts from the next start of
-    the CLI, so taking one on or off is only registering it. help is answered first, carried or not. carried: the
-    agent's claude_on; not carried: exit 2, nothing done. why: compact_why, said after ls when compact is listed."""
-    rc = L.help_at(argv, D.HELP, out, 'eca claude ext')      # "help" in aos-spec/base/call
-    if rc is not None:
-        return rc
-    if not carried:
-        out.write('error: eca claude: this eca does not carry claude ("X eca ext ls" has no claude; "X eca ext add '
-                  'claude" takes it on); nothing done\n')
-        return 2
-    names, doc, p, ws = level(root, S)
-    for w in ws:
-        warn(root, 'eca claude', w)
-    lst = D.ExtList(LEVEL, KNOWN, lambda: names, meta=(p, doc) if doc is not None else None,
-                    defaults=lambda: [COMPACT], reg=p)      # compact.md "compact is on by default"
-    rc = lst.call(argv, out)
-    if rc == 0 and argv == ['ls'] and why and COMPACT in lst.names():
-        out.write(f'warning: compact does not apply here: {why}; agent compact writes the summary itself\n')
-    return rc
+from ecaclaudebase import (AOS, COMPACT, EMIT_S, HOOK, HOOK_EVENTS, KNOWN, LEVEL, NAME, PLUGIN, PLUGIN_ENV,    # noqa: F401
+                           PLUGIN_NAME, Blocked, cdir, drop, emit, now, path, read_json, source_of, warn, write_json)
+# moved to ecaclaudebase; callers still reach them as ecaclaude.<name>
+from ecaclaudelist import compact_off, compact_on, compact_why, ext_call, items, level, own_settings, register  # noqa: F401
+# moved to ecaclaudelist; callers still reach compact_why, ext_call as ecaclaude.<name>
 
 
 def source_hooks(S):
@@ -219,11 +57,6 @@ def plugin(root, S, who):
         shutil.rmtree(dst, ignore_errors=True)
         return ''
     return dst
-
-
-def own_settings(flags):
-    """main details: the llm line carries its own settings file (--settings)."""
-    return any(f == '--settings' or f.startswith('--settings=') for f in flags)
 
 
 def merge(root, doc, a2a, offscreen, who):

@@ -5,20 +5,14 @@
 # SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr. A proc
 # that calls own_list() (the llm kernel; webchat does not) also has its own list: X/meta.json and "X ext ..." (OwnList).
 # declare(levels), from up(): X/.decl/x.json (top_rows, the same rows help prints) and X/.decl/<domain>.json (aosdeclw).
+# The own list (OwnList) and declare() live in procown.py; Proc takes them from OwnPart.
 import os, select, signal, threading
 
 import aoslib as L
-import aosdeclw
-import extdom
+from aosfile import write_file     # others call P.write_file
+from procown import OwnList, OwnPart     # moved to procown; callers still reach OwnList as proclib.OwnList
 
 PROC_ENV = 'AOS_PROC_SELF'
-
-
-def write_file(path, text, tmpdir=None):
-    tmp = os.path.join(tmpdir or os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
-    with open(tmp, 'w') as fh:
-        fh.write(text)
-    os.replace(tmp, path)
 
 
 def reply(out, rc, text):
@@ -44,30 +38,7 @@ def hung_up(out):
         return True
 
 
-class OwnList(extdom.ExtList):
-    """X ext on a proc that carries its own domain and nothing else (as a kernel's "Its own list" in
-    aos-spec/proc/kernel; the llm kernel's: the details of "L is a proc" in aos-spec/llm/kernel): ls prints the domain;
-    add of it: 0, carried already; rm of it: 1, it is that domain itself; any other name: 1; nothing done."""
-
-    def __init__(self, domain, what):
-        super().__init__('X', (), list, base=lambda: [domain])
-        self.domain, self.what = domain, what
-        self.why_fixed[domain] = f'this is {what}: it is that domain itself'
-
-    def add(self, name):
-        if name == self.domain:
-            return super().add(name)
-        return 1, (f'ext add: {name} cannot be taken on ({self.what} carries {self.domain} and nothing else); '
-                   'nothing done')
-
-    def rm(self, name):
-        if name == self.domain:
-            return super().rm(name)
-        return 1, (f'ext rm: "{name}" is not known at this level ({self.what} carries {self.domain} and nothing '
-                   'else); nothing done')
-
-
-class Proc:
+class Proc(OwnPart):
     """The proc part. A subclass sets DOMAIN and answers dom(argv, stdin, out) (the argv after the domain name); it may
     override stopping_now() (called once, when ctl stop or SIGTERM comes) and wait_done(kill) (blocks until it can end)."""
     DOMAIN = ''
@@ -84,42 +55,6 @@ class Proc:
         self.srvs = []
         self.ext = None              # OwnList once own_list() is called; None: no list, no "ext" word (webchat)
 
-    def own_list(self, what):
-        """This proc has its own list, as any object ("The list in the instance" in aos-spec/base/ext): X/meta.json
-        registers its domain once X/<domain>/.sock is open (register), and X/.sock and X/ext/.sock answer "ext ...".
-        what: how it names itself ("an llm kernel"). Call it before run()."""
-        self.ext = OwnList(self.DOMAIN, what)
-
-    def register(self):
-        """X/meta.json, as a kernel's K/meta.json ("Its own list" in aos-spec/proc/kernel): first start (no such file,
-        or none of the four keys): "ext" and "ext-original" are [domain]; registered the same already: left as it is
-        (content and mtime); anything else in "ext" (a hand edit): warned, taken out; "ext" or "ext-original" missing
-        or not a list while other keys are there: warned, written again; a file that is not a JSON object: not
-        overwritten, one log line. Another writer's keys stay; the temp file goes in X/<domain>/."""
-        p = extdom.meta_path(self.root, 'X')
-        doc, bad = extdom.read_meta(p)
-        if bad:
-            self.log(f'warning: {p}: cannot read it as a JSON object; not written (fix it and start again)')
-            return
-        has = self.ext.names()
-        torn = doc is not None and [x for x in ('ext', 'ext-original') if not isinstance(doc.get(x), list)]
-        if doc is None or not any(x in doc for x in extdom.KEYS):
-            doc = extdom.first_doc(has)
-        elif torn or set(extdom.carried(doc)) != set(has):
-            if torn:
-                self.log(f'warning: {p}: {" and ".join(torn)} missing or not a list; written again')
-            for w in extdom.unknown(has, 'top-level', extdom.carried(doc)):
-                self.log('warning: ' + w)
-            if 'ext-original' in (torn or ()):
-                doc['ext-original'] = list(has)
-            extdom.enlist(doc, has)
-        else:
-            return
-        try:
-            extdom.write_meta(p, doc, self.dir)
-        except OSError as e:
-            self.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
-
     def log(self, msg):
         L.logline(self.DOMAIN, msg)
 
@@ -127,25 +62,6 @@ class Proc:
         if s != self.state_text:
             self.state_text = s
             write_file(os.path.join(self.root, 'state'), s + '\n', self.dir)
-
-    def top_rows(self):
-        """X's own top-level words ("help" in aos-spec/base/call): handle's help prints them, declare declares them."""
-        rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
-                ('log', 'the last lines of its log'), (self.DOMAIN, f'the {self.DOMAIN} domain')]
-        rows += [('ext ls', f'what this proc carries (only {self.DOMAIN})')] if self.ext else []
-        return rows + [L.HELP_ROW]
-
-    def declare(self, levels):
-        """X/.decl/ written anew (aos-spec/base/decl); call it from up(), once X's .socks are open: x.json (top_rows; ext
-        from extdom) and <domain>.json. levels: {words: rows} of the domain's levels, (domain,) first ([] for one whose
-        rows are not known here: only its entry). Left when it stops; failing to write: one log line, X goes on."""
-        lv = dict(levels)
-        if self.ext:
-            lv[('ext',)] = extdom.HELP
-        files = aosdeclw.by_aspect(aosdeclw.rows_to_calls('req', (), self.top_rows(), lv.get), [self.DOMAIN])
-        why = aosdeclw.write_all(self.root, {n: aosdeclw.envelope(n, c) for n, c in files.items()})[1]
-        if why:
-            self.log('warning: ' + why)
 
     def handle(self, argv, stdin, out):
         """X/.sock: the proc's own calls, or "<domain> ..."."""

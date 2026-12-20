@@ -18,7 +18,9 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 
 ## 模組
 
-- `attention_plug.py`：插件。`Attention`（一條隊：鎖、分派各呼叫、每 15 秒掃一次的執行緒）與 `AttentionMixin`（`ext add`／`rm` 的效果、`X/attention/.sock`、`h_attention`）。
+- `attention_plug.py`：插件。`AttentionMixin`（`ext add`／`rm` 的效果、`X/attention/.sock`、`h_attention`）與 `PLUG`。
+- `attention_core.py`：`Attention`（一條隊：鎖、分派各呼叫、每 15 秒掃一次的執行緒）。
+- `attention_help.py`：各呼叫的說明列（`HELP`）。
 - `attention_host.py`：`Host`，attention 要用到 agent 的那幾樣（從信箱寄信、看一封信不算讀、標成讀過、停著等的一輪、回那一輪）。隊伍本身不認得 `agent.Agent`。
 - `attention_calls.py`：問的一方的呼叫：`ask`、`notify`、`check`、`record`、`listen`、`rm`、`get`、`ls`、`status`、`limit`、`readings`。
 - `attention_user.py`：使用者這一側：`next`、`answer`、`drop`、`later`、過期，與把答案送回去的那封信。
@@ -32,20 +34,6 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 - `attention_show.py`：把一批排成給使用者讀的樣子，字全部取自標準。
 - `lib/llm/userstate.py`（不在這夾）：`X/user-state.json` 的讀寫；`hu afk|back|bak` 與 `me` 都叫它。
 
-## 設定檔
+## 設定檔、做法、怎麼試
 
-- `standard.json`：出廠的標準，不分語言、字樣英文。`standard.zh-hant.json`：給讀繁體中文的人的一份，抄到 `X/attention/standard.json` 用。**給使用者看的中文字樣都在這個檔，程式裡沒有。**
-- `limits.json`：出廠的上限表，每列都只記不擋。
-- `hans-only.txt`：只有簡體才用的字。現在是手打的一小份，之後該換成從字元資料庫產生的（連同授權檔）。
-
-## 這夾自己的做法
-
-- 兩支 hook 不自己讀信箱：它們把事件交回 agent，由行程裡的 `Host` 讀，所以原信不會被標成讀過，也不必另外鎖。
-- 每個呼叫都在同一把鎖裡做；`listen` 等的時候放開鎖。
-- 一有變動就寫檔（`items/`、`state.json`），所以停了再起隊伍照舊。
-- 執事在哪：`X/attention/conf.json` 的 `butler`；沒寫就看 `X/kernel/procs/butler` 在不在；寫 `null` 是沒有。
-- 改到 agent 本體的只有幾行：`agent.py`（`PLUGGED`）、`agentext.py`（`PLUGS` 這個名單與它的四個掛點）、`agentcalls.py`（分派一行、`agent status` 多印 user-state）、`agenthelp.py`（一列與兩處名單）。
-
-## 怎麼試
-
-暫存樹（不碰活樹、不叫模型），12-17 試過的腳本在 `~/aos/scratch/butler-attn-1217/attn/`：`up.sh` 起樹，`t7.sh`～`t21e.sh` 照計畫 16 的二十一件逐件跑，`walk.sh` 是「沒帶這個擴充的 agent 一行不差」的 65 個呼叫。
+見 [docs/notes.md](docs/notes.md)：`standard.json`、`standard.zh-hant.json`、`limits.json`、`hans-only.txt` 各是什麼；這夾自己的做法（hook 不讀信箱、一把鎖、一變動就寫檔、執事在哪、改到 agent 本體的幾行）；暫存樹怎麼試。

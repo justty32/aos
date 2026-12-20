@@ -12,6 +12,9 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 - `eca-attach`：每隻 eca 的 `X/eca/.exec`（`ecalib.eca_dir` 連的），在呼叫端跑 `aos exec X eca …`：`open -a` 開畫面再把這個終端機接上去，其他字原樣轉成請求 `eca <字>`。
 - `eca-sleep`（還沒有規範）：給 eca 裡的 CLI 用的 `sleep`，要以 `X/eca/bin/sleep` 這個路徑被叫才生效：30 秒內照真的 sleep，30～600 秒在這裡睡、`X/agent/status` 有 `pending:` 行就提早退 75，超過 600 秒不睡、退 75；其他情況原樣交給 `/usr/bin/sleep`。這棵樹裡沒有誰幫 agent 做這個連結。
 
+- `ecaopts.py`：`eca-llm` 的旗標與 agent 的 llm 那行怎麼拆（`ecalib` 照舊轉出）。
+- `ecascreen.py`：畫面的名字、它自己的 tmux 伺服器、把終端機接上去（`ecalib` 照舊轉出）。
+
 ## 其餘各段
 
 > 超過 4 KB，按 `##` 標題拆開；本檔留前言與「入口」，其餘各段在 `docs/` 的分檔。

@@ -8,6 +8,8 @@ import json
 import os
 import time
 
+from aosfile import read_json, write_json  # other modules call S.read_json / S.write_json
+
 OPEN = ('queued', 'shown')      # an item still waiting for the user
 TOTALS = ('asks', 'notes', 'high', 'do', 'chars', 'chars_used', 'lines', 'terms', 'figures', 'options', 'answer_sec',
           'bad', 'tr_chars')
@@ -30,21 +32,6 @@ def parse_ts(s):
         except (ValueError, TypeError):
             pass
     return None
-
-
-def write_json(path, doc):
-    tmp = os.path.join(os.path.dirname(path), '.' + os.path.basename(path) + '.tmp')
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        fh.write(json.dumps(doc, ensure_ascii=False) + '\n')
-    os.replace(tmp, path)
-
-
-def read_json(path, default=None):
-    try:
-        with open(path, encoding='utf-8') as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return default
 
 
 class Store:

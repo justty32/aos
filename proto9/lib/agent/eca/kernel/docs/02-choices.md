@@ -13,7 +13,7 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 
 ## `X/eca/slot`
 
-`AOS_AGENT_SELF` 是個夾時 eca-run 寫（經暫存檔 `slot.<pid>.tmp` 再改名），結束時刪（只刪 pid 與 start 是自己的）。一行 JSON：
+`AOS_AGENT_SELF` 是個夾時 eca-run 寫（經暫存檔 `.slot.<pid>.tmp` 再改名），結束時刪（只刪 pid 與 start 是自己的）。一行 JSON：
 
 ```
 {"state": "waiting"|"held", "number": <號碼或 null>, "since": <這個狀態開始的 unix 秒>, "cli": "claude", "how": "turn"|"screen",
