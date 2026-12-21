@@ -144,5 +144,18 @@
     "see": [
       "[aos-outcomes](progress/later.json)"
     ]
+  },
+  "tree-snapshot": {
+    "title": "樹的快照與回滾：危險動作前自動拍、出事一行退回；v0.2 再做",
+    "status": "open",
+    "since": "2026-12-21",
+    "what": [
+      "他 12-21 晚：「這還好，v0.2再做。」",
+      "緣起：12-21 刪 .decl 前手動打 tgz、改 limits.json 前手動備份、換版靠保險 session。跟交易、可更新（aos-outcomes）同一塊。"
+    ],
+    "next": "v0.2 再做。",
+    "see": [
+      "[aos-outcomes](progress/later.json)"
+    ]
   }
 }

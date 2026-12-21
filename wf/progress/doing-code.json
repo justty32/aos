@@ -267,5 +267,18 @@
     "see": [
       "[aos-outcomes](progress/later.json)"
     ]
+  },
+  "agent-top": {
+    "title": "待辦（未開工）：agent 的 top／ps——一個畫面看所有 agent 誰在跑、在等誰、做到哪、花了多少；很重要、CP 值高",
+    "status": "todo",
+    "since": "2026-12-21",
+    "what": [
+      "他 12-21 晚：「喔這太重要了，記下來，真的很值得做，CP值很高，納入待辦。」",
+      "緣起：他要知道狀況得問窗口，窗口再翻 kernel ls、信箱、進度檔；資料大多已有，差湊到一處。算使用者那個主打（aos-outcomes）底下。"
+    ],
+    "next": "還沒開工；要開線先問他。先列現有的來源：kernel ls、各 agent 的 status、mail、eca-kernel limit 與 llm 用量。",
+    "see": [
+      "[aos-outcomes](progress/later.json)"
+    ]
   }
 }
