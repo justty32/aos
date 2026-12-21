@@ -14,7 +14,7 @@ import aoslater
 import ecalib
 from agentclaude import ClaudeLineMixin
 from agentbase import log
-from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_ext, read_meta, unknown, write_meta
+from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_meta, unknown, write_meta
 
 # The subdomains with an ext list of their own, in the order "X ext ls" lists them; registered here and nowhere else.
 # name -> the extensions that level knows.
@@ -23,17 +23,6 @@ DECLARED = ('eca', 'wca')        # subdomains that are there only while X's list
 PLUGS = ('attention', 'llm')     # X-level domains a plug brings whole: its <name>_take_on, _take_off, _open, _serve
 TOP = ('kernel',) + DECLARED + PLUGS     # what X ext can add and remove; agent is there anyway and cannot be removed
 CALLS = {'goal': 'goal', 'compact': 'compact', 'tools call': 'tools-call'}
-
-
-def read_levels(S):
-    """load_source: every level's list from the source folder S, each from its own meta ("What to write in the source
-    folder" in aos-spec/base/ext): S/meta.json for X's own, S/<subdomain>/meta.json for each one in DOMS, unless that
-    level's .aosm "meta" points elsewhere -> ({level: names}, warnings)."""
-    out, ws = {}, []
-    for lv, d in [('X', S)] + [(n, os.path.join(S, n)) for n in DOMS]:
-        out[lv], w = read_ext(d, 'top-level' if lv == 'X' else lv)
-        ws += w
-    return out, ws
 
 
 class ExtMixin(ClaudeLineMixin):

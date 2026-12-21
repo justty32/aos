@@ -5,8 +5,8 @@ import json, os
 
 import aoslib as L
 import aoslater
-from agentext import read_levels
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
+from extdom import read_ext
 
 
 # ---------- the words of S ----------
@@ -27,14 +27,26 @@ for _rows in SRC_WORDS.values():      # help is a word every level takes: listed
 
 # ---------- the source folder ----------
 
-def load_source(S):
+def read_levels(S, doms):
+    """load_source: every level's list from the source folder S, each from its own meta ("What to write in the source
+    folder" in aos-spec/base/ext): S/meta.json for X's own, S/<subdomain>/meta.json for each one in doms (the
+    subdomains with an ext list of their own, in order: agentext.DOMS), unless that level's .aosm "meta" points
+    elsewhere -> ({level: names}, warnings)."""
+    out, ws = {}, []
+    for lv, d in [('X', S)] + [(n, os.path.join(S, n)) for n in doms]:
+        out[lv], w = read_ext(d, 'top-level' if lv == 'X' else lv)
+        ws += w
+    return out, ws
+
+
+def load_source(S, doms):
     """Defaults of a source folder S: S/agent/{llm,system,tools/,hooks/<event>/{notify,blockable}/}, and the extensions
-    it carries (d['ext']: {level: names}, agentext.read_levels). Warnings go to
+    it carries (d['ext']: {level: names}, read_levels over doms). Warnings go to
     d['warnings'] (never stderr here): the running one shows them in its status and logs them when it starts; the links
     to nothing among them are in d['broken'] too, which agent-src prints on stderr for the one-shot S commands."""
     ad = os.path.join(S, 'agent')
     d = {'llm_line': '', 'llm': [], 'system': '', 'history': [], 'tools': {}, 'hooks': {}, 'warnings': [], 'broken': []}
-    d['ext'], ws = read_levels(S)     # "Which extensions the source carries" in aos-spec/agent/source: each level's meta (default its meta.json) -> "ext"
+    d['ext'], ws = read_levels(S, doms)     # "Which extensions the source carries" in aos-spec/agent/source: each level's meta (default its meta.json) -> "ext"
     d['warnings'] += ws
     log = d['warnings'].append       # no S/agent/cwd ("agent has no cwd of its own" in aos-spec/agent): the cwd is the proc's, not the agent's
     p, raw, _ = L.read_named(ad, 'llm')

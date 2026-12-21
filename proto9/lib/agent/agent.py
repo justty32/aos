@@ -18,7 +18,7 @@ import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
 import agentextllm, attention_plug
 from agent_plug import mixins
 from agentbase import ASK_TIMEOUT, LOG, TAKEN, TIMED_OUT, drop_files, log, place_mail_exec, write_file
-from agentsrc import load_source
+import agentsrc
 from agenttimer import TimerLink
 
 # ---------- the running agent ----------
@@ -32,6 +32,11 @@ PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, at
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
     PLUGS = tuple(m.PLUG for m in PLUGGED)
+
+
+def load_source(S):
+    """agentsrc.load_source with the subdomains this Agent has (agentext.DOMS): what run, ask_once and agent-src read."""
+    return agentsrc.load_source(S, agentext.DOMS)
 
 
 def run(S, proc):

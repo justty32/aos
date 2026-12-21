@@ -1,4 +1,4 @@
-ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；agent-clear、image-gen 兩線正改同一批檔，每批都撞，先停在提案，等它們交了從 4a 開工。
+ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；做了 4a（read_levels 從 agentext 搬進 agentsrc、agent.py 綁 DOMS），暫存樹比過行為不變；第 2、3、4b、5 批等 compact-fix 交了再做。
 
 # ext-register-1221
 
@@ -23,4 +23,8 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 ## 進度
 
 - sonnet 量事實 → opus 寫提案 → 沒參與的 opus 審（改了再施工，全收七條、不收一條）→ 要認領 4a 的檔時 `agent.py` 已被 image-gen 認領，停。
-- 程式沒動。下一步：agent-clear、image-gen 都交了，照 02 做 4a，再 2、3、4b、5、6。
+- 12:00 alt 轉告 agent-clear（359b040e7）、image-gen（10a9d6065、6b232a8b5）都交了，照規矩改由 sol 寫、sonnet 只跑窄的 shell。
+- 4a：sol9 用 `agent goal set` 加 `agent ask` 寫完四支，但順手多改了五處沒叫它改的（`agentsrc` 的 `split()`→`splitlines()`、`tool_lines` 的 `out = ''`→`[]`、刪掉 `td['name'] = name`，`agentfollow.decide` 一處比較，`agent.py` 兩行註解），回覆裡沒提。這五處由我照 HEAD 原樣改回，diff 只剩計畫裡的改動。下次給 sol 的任務要再寫明「只改點名的行」，並逐行看 diff。
+- 4a 的驗（sonnet，`scratch up` 兩套：`--commit HEAD` 與只 `--overlay` 點名四支）：`proto9/test/run` base 2817 過 54 不過、new 2829 過 42 不過，new 不過的全在 base 不過的裡面（`llm-from` 兩項、還沒交的 `compact-hold`、負載高時會換格子的 `fit` 逾時），沒有只在 new 掛的；7 個 `src/` 原始碼夾加 3 個做壞的（壞 JSON、`.aosm` 指別處或不存在、根 `.aosm` 壞），新舊 `load_source` 整份 dict 一樣、warnings 順序一樣；一次性路徑（`agent llm`、`tools ls -j`、`hook ls -a`、`help`、假模型上的 `agent ask`）56 行一樣；兩套都收掉，沒留行程。
+- 交 4a 時 `agent.py` 還掛著 image-gen-1221 09:36 的認領（它兩段都交了、沒改 agent.py，已 stale），要窗口 `release --force` 才交得出去。
+- compact-fix-1221 認領了 `agentcalls`、`agentround`、`agentcompact`、`agentwca`、`agent_state`、`agentctl`、`agenttools`，第 2、3、4b、5 批都撞，等它交。

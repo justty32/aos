@@ -5,7 +5,7 @@ import copy
 
 import aoslib as L
 from agentbase import log
-from agentext import DOMS, TOP, read_levels
+from agentext import DOMS, TOP
 from agentsrc import load_source, tool_words
 from extdom import names_of, write_meta
 
@@ -115,7 +115,7 @@ class FollowMixin:
             return 0
         if argv not in (['diff'], ['merge']):
             raise L.UsageError(f'src {" ".join(argv)}: unknown; nothing done; {UNREAD}')
-        d = load_source(self.src)
+        d = load_source(self.src, DOMS)
         if argv == ['diff']:
             out.write(self.src_lines(self.follow_items(d)))
             return 0
