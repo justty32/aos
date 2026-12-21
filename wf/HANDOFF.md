@@ -16,7 +16,7 @@
 
 ### 明天早上第一件：換版（他裁「明天早上換」）
 - 跟 ops 約（它說 17:00 關機，要留餘裕），照 wf/workflows/dev-env/04 用保險 session（tmux -L aos-guard、env -i）裝 git archive、停起、驗。
-- 同時 comp-wsl 裝 Windows 那邊（他裁「明天早上裝」）：git pull C:\code\repo\aos、win-fsm\install.py 進 C:\code\aos\home、他的 Windows kernel 重起、kernel exec fsm-win-sol；之後在 comp-wsl 身上掛轉信鐘 win-fsm-relay（他裁）。
+- 同時 comp-wsl 裝 Windows 那邊（他裁「明天早上裝」）：git pull C:\code\repo\aos、win-fsm\install.py 進 C:\code\aos\home、他的 Windows kernel 重起、kernel exec fsm-win-sol；之後在 comp-wsl 身上掛轉信鐘 win-fsm-relay（他裁）。步驟在 ~/repo/aos-comp-wsl/plan/win-fsm-live-1222.md；Windows 沒有在跑的 root，不用先停；要他定：來源夾複本位置（提案 C:\code\aos\src-mine\fsm-win-sol）、agent 名字與工作夾、他自己跑 aos-boot。
 - 換版前先把沒交的線收完（下面），換版前可再跑一次 fit。
 
 ### 沒交、留在工作樹的（各線 README 有交接）
@@ -28,7 +28,7 @@
 small-fix 7891e6443、small-fix-2 44040124d＋7dc941398（K18～K21、llm 擋沒 text 的訊息、spec-zh 路徑；K22 放不下沒改）、ext-register 3 eb3177256＋5 3851a53b2、status-pictures 5437cb8d4、newcomer-r4 ad91034ba、根 README c6b97aedc＋82aeb5ed0（plan9 口吻）＋中文版 fdabd14ab。
 
 ### 明天要開的
-- aos 寄信認得 Windows 的指標檔 .sock（他裁「要改」）：等 comp-wsl 寄需求檔路徑，開一條小線，跟換版一起上。
+- aos 寄信認得 Windows 的指標檔 .sock（他裁「要改」）：需求在 ~/repo/aos-comp-wsl/plan/aos-pointer-sock-mailput.md（mailput._hand_sock、mail-exec running()，用 aossock.POINTER），開一條小線，跟換版一起上。
 - 新人第 1 站照 readme-zh-check-1221 README 的作法跑（新 README）。
 - spec-zh 還缺 13 頁（3 頁被「程序」擋、2 頁程式碼標記、2 頁過時）。
 
