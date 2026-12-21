@@ -6,7 +6,6 @@ import statistics
 from attention_store import OPEN, now, parse_ts
 
 RANK = {'high': 0, 'normal': 1, 'low': 2}
-DEAR = ('translated',)      # notes that put an item behind the others of its level
 
 
 def who(it):
@@ -41,7 +40,7 @@ def is_ask(it):
 
 def key(it):
     by = parse_ts(it.get('by') or '') if it.get('due') else None      # the three days a note lives is not a deadline its sender gave
-    behind = 1 if it.get('fit') is False or it.get('unscreened') or any(n in DEAR for n in it.get('notes', ())) else 0
+    behind = 1 if it.get('fit') is False or it.get('unscreened') or it.get('notes') else 0
     return (RANK.get(it.get('level'), 1), behind, 0 if by else 1, by or 0, it.get('cost', {}).get('chars', 0),
             0 if it.get('cost', {}).get('figures') else 1, num(it))
 

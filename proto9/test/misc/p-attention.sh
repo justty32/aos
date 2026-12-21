@@ -63,6 +63,16 @@ r(rc == 0 and '7' in A.store.state['mail'], 'forward mail with a broken standard
 A.host.parked = {'m1'}
 rc, o = call('forward', 'talk', stdin=json.dumps({'ids': ['m1']}).encode())
 r(rc == 0 and any((x.get('src') or {}).get('kind') == 'talk' for x in A.store.all()), 'forward talk with a broken standard queues the round')
+
+import attention_lang
+import attention_queue
+
+for run, units in (('/p', 0), ('.env', 0), ('$HOME', 0), ('hello', 1), ('hello,', 1)):
+    r(attention_lang.other_units(run) == units, f'other_units({run!r}) counts {units}')
+
+noted = {'id': 'a1', 'level': 'normal', 'cost': {'chars': 1}, 'notes': ['words']}
+plain = {'id': 'a2', 'level': 'normal', 'cost': {'chars': 2}, 'notes': []}
+r(attention_queue.order([noted, plain]) == [plain, noted], 'a shorter noted item goes behind an unnoted item of the same level')
 A.close()
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)

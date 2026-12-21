@@ -63,7 +63,7 @@ Example: `S/meta.json` is `{"ext": ["a", "b"]}`, `S/a/meta.json` is `{"ext": ["c
 
 ## The list in the instance
 
-Each level's list is also stored in `meta.json` in the running instance: one file, four keys:
+Each level's list is also stored in `meta.json` in the running instance: one file, up to four keys:
 
 | Key | What it records |
 |---|---|
@@ -72,6 +72,7 @@ Each level's list is also stored in `meta.json` in the running instance: one fil
 | `"ext-added"` | What `add` added later; what was already in `"ext-original"` does not count |
 | `"ext-deleted"` | What `rm` removed |
 
+- A key not written yet counts as empty: the first start writes only `"ext"` and `"ext-original"`; `"ext-added"` and `"ext-deleted"` appear when `add` or `rm` first has something to record in them.
 - All four keys are in this one file, not stored in another file.
 - Once started (including after a stop and start), only the instance's copy counts; nothing is written back to the source folder.
 - On start, `"ext"` decides; the other three are records.

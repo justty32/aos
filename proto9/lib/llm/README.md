@@ -10,6 +10,7 @@
 
 - `openai-text`：純文字，對 chat completions 端點。`--url`、`--model` 必給；歷史裡有圖就退 2、什麼都不送。
 - `openai-image`：同上，另把使用者訊息的圖讀出來、當 data URL 送。
+- `openai-image-gen`：對 OpenAI 格式的 Responses 端點，每次都帶生圖工具；把畫出的圖寫成檔，在 `media` 裡回檔案路徑。
 - `fake-llm`：不連網的假模型，只認 `fake`；看最後幾句使用者的話決定怎麼答（`echo:`、`use NAME {json}` 叫工具、`park` 退 3、`slow S` 等），給測試與例子用。出廠的 `src/llm` 名單裡的 `fake` 就是它。
 - `human-llm`：人來當的 agent 的 llm，`--mode ack|park`；出廠的 `src/human` 用 `--mode ack`。`--help`（`-h`）印用法、不讀 stdin；旗標少了值、stdin 不是 JSON 物件都說一行、退 2。
 - `hu`：給人打的小幫手，`X=<agent 的根> hu <指令>`（或 `hu -x <根> …`）：`wait`、`answer`、丟掉一輪、換模式、`afk`／`back`（`bak`）設 user-state。
@@ -17,8 +18,8 @@
 
 ## 模組
 
-- `oaicli.py`：直接對端點的幾支共用的：旗標、金鑰（輸出裡一律 `***`）、一次 POST、上游的錯誤。`openai-text`、`openai-image` 與 llm kernel 用。
+- `oaicli.py`：直接對端點的幾支共用的：旗標、金鑰（輸出裡一律 `***`）、一次 POST、上游的錯誤。`openai-text`、`openai-image`、`openai-image-gen` 與 llm kernel 用。
 - `llmhelp.py`：`help` 這個字（規範 llm/main「help」）：各支 llm 程式共用；`help` 單獨出現在 argv（不是旗標的值）就印旗標清單、不讀 stdin、不呼叫模型、退 0。`fake-llm`、`human-llm`、`openai-*`、`eca-llm`、`webchat-llm` 用。
 - `oaimask.py`：金鑰遮成 `***`：是不是 JSON 看原文（先判再遮）；是的話每個字串照原字與解開跳脫後各看一次，字串外的數字中了就改成遮過的字串，其他地方中了整段不給（太深讀不了的也照樣看，看不清就整段不給）；不是 JSON 原字照換。`oaicli`（上游的錯誤內容，只在出錯時才遮，照 `json.loads` 的解法去 BOM，先遮再截）與 llm kernel 用。
 - `oailib.py`：llm 介面的 JSON 與 chat completions 互換（文字的部分）。
-- `oaimedia.py`：圖：從檔讀出來包成 data URL，送不了時說哪一則、哪一張、為什麼。`openai-image` 與 llm kernel 用。
+- `oaimedia.py`：圖：從檔讀出來包成 data URL，送不了時說哪一則、哪一張、為什麼。`openai-image`、`openai-image-gen` 與 llm kernel 用。

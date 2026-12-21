@@ -23,3 +23,4 @@
 | [compact-fix-1221](compact-fix-1221/README.md) | compact-fix-1221：他 12-21 說「派，照正規流程修 compact」；修 compact 的六件（總時限、自己叫自己卡死、compact 中 ctl resume 破獨佔、呼叫端逾時不是取消、wca 強制 compact 警告分三種、status 說到哪一段）＋ cut 改線性。 |
 | [decl-loosen-1221](decl-loosen-1221/README.md) | 線 decl-loosen-1221：放寬 decl——刪 `aos decl --check`（指令、規範頁、手冊、help 列，不再裝 bin/aos-decl-check、bin/aos-inst），檢查器搬進 proto9/test/decl/checker/ 當內部工具；require 可帶 `"optional": true`，必要的全過就算符合，選用的不過只列出。 |
 | [quotes-catchup-1221](quotes-catchup-1221/README.md) | 原話補錄：12-17～12-21 散在 thinking 裡、還沒進原話檔的深聊搬進 aos-原話，第 729～750 段（港口、流水線上的員工、12-18 晚 .decl 與 C .h、終極用途、為何 unix＋plan9、12-19 對 fable／astra 的回應、12-20 decl／信任／視角／招牌與框架、資源框架、12-21 decl 重點是說明）；決策與指令沒搬。 |
+| [small-fix-1221](small-fix-1221/README.md) | 五件小修：工具輸出不再吃掉檔尾換行、image-gen 留下的文件、attention 兩處跟規範不合、ext 清單四鍵的散文、進度 toolbox 收掉。 |

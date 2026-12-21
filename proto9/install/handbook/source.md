@@ -9,7 +9,7 @@ Spec: `iface/agent/source.md#/Starting as an agent`
 
 ## shipped
 
-`$AOS_HOME/src/` holds `eca-claude`, `fsm-text`, `fsm-image`, `human`, `kernel` and `llm`; `$AOS_HOME/src/llm` has only a fake model. They are replaced at each install, so never change them there.
+`$AOS_HOME/src/` holds `eca-claude`, `fsm-text`, `fsm-image`, `fsm-image-gen`, `human`, `kernel` and `llm`; `$AOS_HOME/src/llm` has only a fake model. They are replaced at each install, so never change them there.
 Spec: `iface/base/home/main.md#/What each folder holds`
 
 ## human
