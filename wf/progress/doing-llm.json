@@ -29,5 +29,16 @@
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
     ],
     "since": "2026-12-15"
+  },
+  "llm-local": {
+    "title": "llm-local：公司區網 GB10 上的模型做成一個 llm kernel（活樹 root 底下，~/aos/mnt/llm-local）",
+    "status": "open",
+    "since": "2026-12-21",
+    "what": [
+      "他 12-21：「幫我在~/aos/mnt掛一個llm-local…同事有架了不少qwen3.8 27B，在幾台本地的GB10上」。ops 查：目前只知道一台 192.168.1.189（同事的），12-16 起跑 Qwen4-35B-A3B（llama.cpp，OpenAI 相容，名字 site-assistant，能看圖，ctx 32K，1 個 slot、和同事的 Open WebUI 共用）；他跟 ops 談過後 ops 把 8080 開到區網，不用 key。",
+      "12-21 alt 起好：kernel exec --name llm-local $AOS_HOME/src/llm，X/llm/conf.json 記 smart-good、smart-and-can-see-image 兩個名字都指 site-assistant，limit 1，presets work／see，window 指 alt；試 llm call work 一次 rc 0。"
+    ],
+    "next": "別台 GB10、Qwen3.8 27B 在哪要他問同事；那台機器上的事一律請 ops 經他同意做，aos 這邊不碰。reasoning 在伺服器上固定 xhigh，輸出被 ctx 卡時再看要不要在 conf 加上限。",
+    "see": []
   }
 }
