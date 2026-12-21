@@ -44,6 +44,30 @@ class Plan:
         self.fds = []
 
 
+def pin_ways(pl, hide_covers, rest):
+    """Make each folder on the way to a covered hidden path a mount point inside (bound onto itself, writable) when the proc
+    could otherwise rename or remove it: it could move the cover along with the folder, and the next start would not find
+    the hidden path by its name. Call it after every other place is put."""
+    for h in hide_covers:
+        parts = os.path.realpath(h).split('/')[1:-1]
+        for i in range(1, len(parts) + 1):
+            a = '/' + '/'.join(parts[:i])
+            if any(d == a for d, _k, _s in pl.places) or not os.path.isdir(a) or os.path.islink(a):
+                continue
+            if _writable_inside(pl.places, os.path.dirname(a), rest):
+                pl.put('rw', pl.open(a, 'a folder on the way to a hidden path', True), a)
+
+
+def _writable_inside(places, d, rest):
+    """True when the proc may write in folder d: the deepest place that holds it is rw (none: only with rest "open")."""
+    best = None
+    for n, (dst, kind, _s) in enumerate(places):
+        key = (dst.count('/') if dst != '/' else 0, n)
+        if kind != 'link' and under(d, dst) and (best is None or key >= best[0]):
+            best = (key, kind)
+    return rest == 'open' if best is None else best[1] == 'rw'
+
+
 def kept_away(rp, K, P):
     """'' when the real path rp may be given to the proc on instance P, else why: under X outside P only what is inside
     another proc's instance may be listed ("The kernel itself is never given away")."""

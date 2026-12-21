@@ -108,7 +108,8 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
             raise NsError(why)
     given_ro, links = kernnsneed.needed(m_target)
     shown = [rq for _, _, rq, _ in listed] + ([cwd, rP] + given_ro if fs is not None else [])
-    covers = [h for h in hidden if os.path.lexists(h) and (rest != 'hidden' or any(under(h, s) for s in shown))]
+    hide_covers = [h for h in hidden if os.path.lexists(h) and (rest != 'hidden' or any(under(h, s) for s in shown))]
+    covers = list(hide_covers)
     if rest != 'hidden' or any(under(K, s) for s in shown):
         covers.append(K)
     for h in covers:
@@ -136,6 +137,7 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
     if fs is not None and rest != 'open':
         tfd = pl.keep(kernnsrec.fresh_tmp(nfd, os.path.join(P, NS_DIR)))
         pl.put('rw', tfd, *alias(os.path.join(rP, NS_DIR, TMP)))
+    kernnsplace.pin_ways(pl, hide_covers, rest)      # "hide" cannot be moved out from under its name
     kernnsrec.write_record(nfd, P, m)
     argv, extra, env = nsbwrap.command(m, pl.places, cwd, m_target[0], tfd, env)
     pl.fds += extra

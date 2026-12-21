@@ -27,6 +27,7 @@ Path format:
 - A path may be a folder or a single file.
 - A path in `ro` or `rw` must exist; one in `hide` need not.
 - A path in both `ro` and `rw` is writable. If also in `hide`, it is hidden.
+- The proc cannot rename or remove a folder on the way to a hidden path, so a hidden path cannot be moved out from under its name.
 - For a link, give access to its target. Both the written path and real path exist inside.
 - Giving `/a/b/c` makes `/a` and `/a/b` visible inside, containing only the path to `c`.
 

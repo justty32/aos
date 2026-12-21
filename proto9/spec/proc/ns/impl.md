@@ -8,7 +8,7 @@ Nothing here is required by the spec. Another implementation may use different m
 
 ## fs: which paths can be seen
 
-- On Linux: user and mount namespaces, for example bwrap. This requires unprivileged user namespaces. A hidden path under a visible path appears as an empty folder or file that cannot be opened or listed; other hidden paths do not exist.
+- On Linux: user and mount namespaces, for example bwrap. This requires unprivileged user namespaces. A hidden path under a visible path appears as an empty folder or file that cannot be opened or listed; other hidden paths do not exist. Each writable folder on the way to a hidden path is bound onto itself, so it is a mount point inside and cannot be renamed or removed.
 - On Windows: permissions, for example AppContainer. Access to hidden paths is denied.
 - On other unix systems (for example macOS): the system sandbox blocks reads and writes. Access to hidden paths is denied.
 
