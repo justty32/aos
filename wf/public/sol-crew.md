@@ -1,5 +1,7 @@
 # wf/public/sol-crew — 帶 sol（agent-fsm、gpt）隊員：任務書、guard、資源、排隊與額度
 
+> **現況（12-21）**：sol（含 sol2～sol9）已整個移除（他「收工吧，把那些sol摘掉」），本檔是歷史；現在 opus 帶 sonnet，見 [user.md「派工的模型」](../workflows/common/user.md#其他偏好)。
+
 ← [wf/public](README.md)｜掛隊員的步驟、等隊員、收隊見 [recipes](recipes.md)；隊形規矩見 [07](../workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)
 
 ## 任務書怎麼寫、怎麼分工

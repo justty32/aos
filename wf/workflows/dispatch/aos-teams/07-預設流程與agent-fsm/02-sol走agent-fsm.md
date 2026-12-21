@@ -2,6 +2,8 @@
 
 ## sol 走 agent-fsm
 
+> **現況（12-21）**：sol 已移除（他「收工吧，把那些sol摘掉」），本檔是歷史；現在 opus 帶 sonnet，見 [user.md「派工的模型」](../../../common/user.md#其他偏好)。
+
 使用者 11-13 晚：「codex這塊幫我改一下，改成走aos體系，也不用eca，就直接loop fsm」。11-14：「不要terra，盡量用sol，把sol作爲sonnet來用」「不要走codex」。
 
 - **是什麼**：在 aos 體系裡開一隻 agent-fsm 身的 agent（aos 自己的四格迴圈 idle、think、wait、act），腦是寄信給 llm kernel。不叫 codex CLI，也不用 eca 身。

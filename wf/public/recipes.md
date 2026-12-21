@@ -7,6 +7,8 @@
 ## 隊員
 
 <!-- wf-nav -->
+> **現況（12-21）**：下表講 sol 的列是歷史，sol 已移除；現在 opus 帶 sonnet。
+
 | 要做的事 | 做法（一行）與細節 |
 |---|---|
 | 掛一隻 gpt 的 agent-fsm 隊員 | `agent_def new` 範本 agent-fsm（`llm.json` 是 `{"model":"sol","reasoning_effort":"high"}`；`AOS_LLM_KERNEL` 由上層 daemon 那一列傳下來，沒傳下來時掛的人用 `envs` 帶或自己在定義夾放 `.env`）→ `subagent add` 帶 `limits`。[aos-teams 第 3 件](../workflows/dispatch/aos-teams.md)、[skyrim-agentctl 03](../../thinking/2026-11/14/skyrim-agentctl/03-隊形心得.md) |
