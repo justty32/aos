@@ -90,7 +90,7 @@
       "[limit main](../proto9/spec/impl/std/limit/main.md)",
       "[limit ways](../proto9/spec/impl/std/limit/ways.md)",
       "[resource-framework 線](../thinking/2026-12/21/resource-framework-1221/README.md)",
-      "[aos-C（可量化的東西是它的基本結構之一）](later.json)"
+      "[aos-C（可量化的東西是它的基本結構之一）](progress/later.json)"
     ]
   },
   "aos-c": {
@@ -108,7 +108,7 @@
     ],
     "next": "排很後面（他「之後有空再來把這個規範上層的稍微弄嚴謹一點...這會排在很後面」）。定義那句等他定稿；spec 引用與繼承（版本、變體）之後找時間處理。",
     "see": [
-      "[cost-types](later.json)",
+      "[cost-types](progress/later.json)",
       "[藍圖工具](../proto9/tool/blueprint/README.md)",
       "[writing-decl](../proto9/spec/spec/writing-decl.md)"
     ]
@@ -126,8 +126,8 @@
     ],
     "next": "還沒排；排優先順序時從這條看起。窗口問過先端哪個主打（窗口直覺是 token 那塊：底子最厚、最好用數字給人看），他沒選。",
     "see": [
-      "[cost-types](later.json)",
-      "[aos-c](later.json)",
+      "[cost-types](progress/later.json)",
+      "[aos-c](progress/later.json)",
       "[attention](../proto9/spec/agent/attention/readme.md)",
       "[limit](../proto9/spec/impl/std/limit/readme.md)"
     ]
@@ -142,7 +142,7 @@
     ],
     "next": "優先級不高，有需要時 kernel 有 pid 可用；等排。",
     "see": [
-      "[aos-outcomes](later.json)"
+      "[aos-outcomes](progress/later.json)"
     ]
   }
 }
