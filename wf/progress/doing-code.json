@@ -124,22 +124,20 @@
     "since": "2026-12-20"
   },
   "newcomer-round1": {
-    "title": "新人從零裝起（點子 4）：第二輪 12-20 跑完，K1 過、K7 卡在同意（K11 等他裁）",
+    "title": "新人從零裝起（點子 4）：第三輪 12-21 跑完，K11、K7 過，剩 human 固定句",
     "status": "open",
     "what": [
       "第一輪（c2710b86d、兩隻 sonnet）：都走到第 6 站；擋住 K1（信任框）、K7（不知道 ext add kernel）。修法見 newcomer-fix-1220。",
-      "第二輪（50b167853、兩隻 haiku，newcomer-r2-1220）：K1 過，兩隻讀 01 就認出信任框，ask 退 3 的訊息是新的那句；K7 沒過：讀了 kernel-agent.md、知道 ext add kernel，卻說 ask 的話不算同意，人在畫面上同意才做（K11）。",
-      "K3 回來了（「認識 aos」頁還寫 --status）；K4、K5、K6、K8、K10 沒回來；新的小刺 K12～K16、試法 K17，都沒修。",
-      "問他兩題：K11（照 ask 替自己加 kernel 領域算不算同意，推薦算）；第一輪的範例路徑換不換（推薦不換）。",
-      "他 12-20 晚（選項框）裁 K11：照做——別人用 agent ask 請 eca 在自己底下加 kernel 域、起 agent，算正常工作；寫進 install/system.md 或手冊，改完重跑第 7 站與丙題驗（Claude Code 可能仍當成改設定擋下）。明天派。",
-      "12-20 small-fix-b-1220 修了 K12～K16：01 信任框那句寫準（沒開畫面 ask 照常、開著又沒答才退 3）、起停多一行用 agent ask 問 eca-claude、停了再起畫面是關的；02 金鑰檔只能自己讀（600）；install --help 說明 aos-spec/<路徑>（repo 是 proto9/spec、裝好是 $AOS_HOME/iface）。K11、K3 沒動。"
+      "第二輪（50b167853、兩隻 haiku，newcomer-r2-1220）：K1 過；K7 卡在同意（K11）。K3 回來了（「認識 aos」頁還寫 --status）。12-20 small-fix-b-1220 修了 K12～K16。",
+      "他 12-20 晚裁 K11：別人用 agent ask 請 eca 在自己底下加 kernel 域、起 agent，算正常工作。",
+      "第三輪（newcomer-r3-1221）：1ff934c05 系統提示寫明這是平常工作、不用誰同意；「認識 aos」頁（artifact）寄信段拿掉 --status。釘 1ff934c05、全程 haiku 重跑第 7 站與題丙兩次：K11、K7 過，兩隻全新 eca 都自己 ext add kernel、human 落在自己底下。剩 human 回的固定句仍被當成還沒回答（題丙答案半過）。系統提示字數超過上限（239／200、106／100）。"
     ],
-    "next": "等他裁 K11；裁了再修 K11 與「認識 aos」頁的 --status（K3），再跑一輪看 K7（第 7 站一起加）。K2 等他的大審大修。",
+    "next": "human 固定句那件要不要修（手冊或 human 回的字）；系統提示字數要不要精簡；K2 等他的大審大修；K4～K6、K8、K10 下一輪整趟再驗。",
     "see": [
       "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
-      "[testing/04](workflows/testing/04-新人從零走一遍.md)",
-      "[newcomer-user-1217](../thinking/2026-12/17/newcomer-user-1217/README.md)",
-      "[newcomer-r2-1220](../thinking/2026-12/20/newcomer-r2-1220/README.md)"
+      "[newcomer-r2-1220](../thinking/2026-12/20/newcomer-r2-1220/README.md)",
+      "[newcomer-r3-1221](../thinking/2026-12/21/newcomer-r3-1221/README.md)",
+      "[testing/04](workflows/testing/04-新人從零走一遍.md)"
     ],
     "since": "2026-12-20"
   },
