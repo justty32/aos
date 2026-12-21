@@ -14,6 +14,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 
 - `ecaopts.py`：`eca-llm` 的旗標與 agent 的 llm 那行怎麼拆（`ecalib` 照舊轉出）。
 - `ecascreen.py`：畫面的名字、它自己的 tmux 伺服器、把終端機接上去（`ecalib` 照舊轉出）。
+- `eca_ext.py`：帶 eca 對 agent 的 ext 清單、llm argv 與呼叫的影響（eca 的 `PLUG` 列出的 mixin，見 [docs/01-modules](docs/01-modules.md)）。
 
 ## 其餘各段
 

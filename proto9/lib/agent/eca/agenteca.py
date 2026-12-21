@@ -13,6 +13,7 @@ import time
 import aoslib as L
 import ecalib as E
 from agentbase import reply
+from agentclaude import ClaudeLineMixin
 from agentecacall import OPEN_WAIT, CallMixin
 from agentecaopen import OpenMixin, no_cli
 from agentecapeek import PEEKABLE, PeekMixin
@@ -20,6 +21,7 @@ from agentecaslot import SlotMixin
 from agentinterject import InterjectMixin
 from agentscreen import ScreenMixin, tmux
 from eca_claude_compact import ClaudeCompactMixin
+from eca_ext import EcaExtMixin
 
 USAGE = 'usage: eca open [-a] [--wait [S]] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
 
@@ -160,10 +162,15 @@ HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (
 HELP_CLAUDE_ROWS = [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
                     'unless taken off')]
 PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
-                                    ScreenMixin, SlotMixin, ClaudeCompactMixin),     # this extension's plug (agent_plug.py)
+                                    ScreenMixin, SlotMixin, ClaudeCompactMixin, ClaudeLineMixin, EcaExtMixin),     # this extension's plug (agent_plug.py)
         'calls': {('eca',): 'h_eca'},
         'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
                  'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
         'at': {'llm_begin': 'llm_begin', 'llm_end': 'llm_end', 'llm_after': 'screen_after', 'round_end': 'screen_watch',
                'stopping': 'screen_stop_start', 'clear': 'eca_clear', 'screen_open': 'screen_open_at',
-               'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end'}}
+               'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end',
+               'llm_argv': 'eca_flags', 'llm_selfless': 'eca_selfless', 'ext_loaded': 'eca_loaded'},
+        'ext': {'names': {'X': ('kernel', ('eca',)), 'eca': (None, ('eca-a2a', 'claude'))},
+                'switch': {('X', 'eca'): {'add': 'eca_take_on', 'note': 'note_eca_off'},
+                           ('agent', 'llm-self'): {'note': 'eca_note_llm_self'}},
+                'defaults': {'eca': 'claude_default'}}}

@@ -69,6 +69,16 @@ class WcaMixin:
             self.warn(NO_COMPACT)
             log('warning: ' + NO_COMPACT)
 
+    def wca_note_llm_self(self):
+        """What X agent ext rm llm-self says on a wca (PLUG 'ext'; eca-llm's is eca_ext.eca_note_llm_self)."""
+        if self.ext_here('wca'):
+            return 'a wca\'s webchat adapter needs llm-self: it may stop working from its next call (it is still a wca)'
+        return ''
+
+    def note_compact(self):
+        return ('a wca needs compact for an over-long turn: from now on such a turn is retried without compacting, then cut'
+                if self.ext_here('wca') else '')
+
     def wca_warnings(self, rep):
         """webchat-llm's reply may carry "warnings" (cut; "Tell people about compacting and cutting" in aos-spec/agent/wca/long): into status and
         X/log (only counts and ids there, never text: the transfer writes them so)."""
@@ -128,4 +138,7 @@ PLUG = {'name': 'wca', 'mixins': (WcaMixin,),     # this extension's plug (agent
         'calls': {('wca',): 'h_wca'},
         'help': {'rows': {(): ('eca', [HELP_ROW]), ('wca',): (None, HELP_ROWS)},
                  'here': {('wca',): ('ext_here', 'wca')}},
+        'ext': {'names': {'X': ('eca', ('wca',)), 'wca': (None, ())},
+                'switch': {('X', 'wca'): {'add': 'wca_warn_compact'}, ('agent', 'llm-self'): {'note': 'wca_note_llm_self'},
+                           ('agent', 'compact'): {'note': 'note_compact'}}},
         'at': {'reply': 'wca_warnings', 'reply_failed': 'wca_over', 'clear': 'wca_clear'}}

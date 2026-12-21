@@ -1,6 +1,6 @@
 # agentextllm.py: the llm part on an agent -- X carries llm at its own level, beside agent: X llm ... and X/llm/.sock answered as a stand-alone llm kernel answers them.
 # "as-llm" in aos-spec/llm/kernel. The part itself is lib/llm/kernel/llmkpart.LLMPart (the same one llm-kernel carries);
-# what it needs of the agent is AgentHost. LLMExtMixin is the plug's switch (agentext.PLUGS: llm_take_on, _take_off,
+# what it needs of the agent is AgentHost. LLMExtMixin is the plug's switch (its PLUG 'ext': llm_take_on, _take_off,
 # _open, _serve), the calls (h_llm, answered without the agent's lock or a save, so they are answered while a round
 # runs, a call from X's own round too), and the stop (llm_kill on SIGTERM, llm_down in agent.run: after the timer,
 # before the agent's own wrap-up).
@@ -179,8 +179,10 @@ class LLMExtMixin:
         return p.dom(argv, stdin, out)
 
 
-PLUG = {'name': NAME, 'mixins': (LLMExtMixin,),     # this plug (agent_plug.py; agentext.PLUGS names it)
+PLUG = {'name': NAME, 'mixins': (LLMExtMixin,),     # this plug (agent_plug.py)
         'calls': {('llm',): 'h_llm'},
         'calls_unlocked': {('llm',): 'h_llm'},
+        'ext': {'names': {'X': ('attention', ('llm',))},
+                'switch': {('X', 'llm'): {'add': 'llm_take_on', 'rm': 'llm_take_off', 'load': 'llm_open', 'serve': 'llm_serve'}}},
         'help': {'rows': {(): ('attention', [('llm', 'the llm kernel this object is too: models, call, queue, hold, drop, limit, tokens, hook')])},
                  'here': {('llm',): ('llm_on',)}, 'elsewhere': ('llm',)}}

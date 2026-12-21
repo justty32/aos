@@ -21,6 +21,8 @@ import agent as A
 import kernold
 import kernreg
 from agentbase import ASK_TIMEOUT, PROC_ENV, from_check, read_text
+from agent_plug import PlugError
+from agentsave import Unreadable
 from agentsrc import SRC_WORDS, hook_lines, tool_get, tool_jsons, tool_lines
 
 from aosmt import obj_of_self
@@ -66,11 +68,11 @@ def main(argv):
             sys.stdout.write(L.err_text(f'agent {proc} not started: {proc}/agent/save.json: {e}'))
             sys.stdout.flush()
             return 1
-        except A.agentsave.Unreadable as e:      # save.json is there and cannot be read: it does not start, the file is left as it is
+        except Unreadable as e:      # save.json is there and cannot be read: it does not start, the file is left as it is
             sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
             sys.stdout.flush()
             return 1
-        except A.agent_plug.PlugError as e:
+        except PlugError as e:
             sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
             sys.stdout.flush()
             return 1
@@ -149,6 +151,6 @@ if __name__ == '__main__':
     except L.UsageError as e:
         sys.stdout.write(L.err_text(str(e)))
         sys.exit(2)
-    except A.agent_plug.PlugError as e:
+    except PlugError as e:
         sys.stdout.write(L.err_text(str(e)))
         sys.exit(1)

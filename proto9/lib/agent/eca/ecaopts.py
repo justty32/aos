@@ -15,7 +15,7 @@ UNLISTED_WHY = 'its eca ext list has no eca-a2a ("X eca ext add eca-a2a" takes i
 
 def agent_free(argv):
     """argv (eca-llm <cli> ...) with the agent's own flags (--a2a-unlisted, AGENT_FLAGS) taken out of eca-llm's own-flag
-    prefix: only the agent says them (agentclaude.llm_run_argv), one written into the line by hand counts for nothing."""
+    prefix: only the agent says them (agentclaude.eca_flags), one written into the line by hand counts for nothing."""
     out, i = list(argv[:2]), 2
     while i < len(argv):
         f = argv[i]
@@ -34,7 +34,7 @@ def own_opts(flags, cli=None):
     """eca-llm's own flags, before the CLI's: --no-a2a / --a2a (the last counts; eca-a2a is on where the CLI has an inbox,
     A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (T of "Delivered" in aos-spec/agent/eca/eca-a2a), --fresh (a new
     conversation each round without a screen), --eca-kernel K (the eca kernel's root, an absolute path: opts "kernel"), --bin P (agy's program); and the agent's own, put in by it at each call
-    (agentclaude.llm_run_argv): --a2a-unlisted, --claude-carried (opts "claude": it carries the claude extension),
+    (agentclaude.eca_flags): --a2a-unlisted, --claude-carried (opts "claude": it carries the claude extension),
     --cli-compact (opts "compact": this call is the CLI's /compact). -> (opts, the CLI's flags); bad value: ValueError."""
     opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': '', 'kernel': '', 'claude': False,
                              'compact': False}, 0, False, False

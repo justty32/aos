@@ -5,7 +5,6 @@ import copy
 
 import aoslib as L
 from agentbase import log
-from agentext import DOMS, TOP
 from agentsrc import load_source, tool_words
 from extdom import names_of, write_meta
 
@@ -58,7 +57,7 @@ class FollowMixin:
     """src diff and src merge: a mixin of agent.Agent."""
 
     def follow_levels(self):
-        return ['X', 'agent'] + [n for n in ('eca', 'wca') if self.ext_here(n)]
+        return ['X', 'agent'] + [n for n in self.DOMS if n != 'agent' and self.ext_here(n)]
 
     def follow_ext(self, d):
         """The ext levels as items: [(level, doc, source names, current names, base names or NOBASE)]; 'agent' at X is not an item."""
@@ -66,7 +65,7 @@ class FollowMixin:
         out = []
         for lv in self.follow_levels():
             doc = (getattr(self, 'extdocs', {}).get(lv) or (None, None, None))[1]
-            known = TOP if lv == 'X' else DOMS[lv]
+            known = self.TOP if lv == 'X' else self.DOMS[lv]
             s = [n for n in names_of(d['ext'].get(lv)) if n in known]
             x = [n for n in ext[lv].kept() if n != 'agent']
             b = NOBASE
@@ -115,7 +114,7 @@ class FollowMixin:
             return 0
         if argv not in (['diff'], ['merge']):
             raise L.UsageError(f'src {" ".join(argv)}: unknown; nothing done; {UNREAD}')
-        d = load_source(self.src, DOMS)
+        d = load_source(self.src, self.DOMS)
         if argv == ['diff']:
             out.write(self.src_lines(self.follow_items(d)))
             return 0
@@ -174,7 +173,7 @@ class FollowMixin:
     def take_ext(self, lv, name, d):
         """An ext name is taken on or off by the level's own add / rm ("Following the source" in aos-spec/agent)."""
         ext = getattr(self, 'extd', None) or self.ext_plug()
-        want = name in [n for n in names_of(d['ext'].get(lv)) if n in (TOP if lv == 'X' else DOMS[lv])]
+        want = name in [n for n in names_of(d['ext'].get(lv)) if n in (self.TOP if lv == 'X' else self.DOMS[lv])]
         rc, text = ext[lv].add(name) if want else ext[lv].rm(name)
         return L.one_line(text, 200) if rc else ''
 

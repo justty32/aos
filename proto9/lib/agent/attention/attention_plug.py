@@ -51,6 +51,14 @@ class AttentionMixin:
         log('ext add: attention (letters and spoken rounds are passed on to it from now on)')
         return ''
 
+    def attention_add(self):
+        """X ext add attention: a failed add leaves nothing ("Cannot be added" in aos-spec/base/ext/main-detail), so what it
+        put on before failing (its two notify hooks, its queue) is taken off again. -> '' or why not."""
+        why = self.attention_take_on()
+        if why and self.proc:
+            self.attention_take_off()
+        return why
+
     def attention_take_off(self):
         """X ext rm attention (on_rm): its two hooks go, its .sock goes, the waiting listens end; X/attention/ stays."""
         with self.cv:
@@ -93,5 +101,8 @@ class AttentionMixin:
 
 PLUG = {'name': NAME, 'mixins': (AttentionMixin,),     # this extension's plug (agent_plug.py)
         'calls': {('attention',): 'h_attention'},
+        'ext': {'names': {'X': ('wca', ('attention',))},
+                'switch': {('X', 'attention'): {'add': 'attention_add', 'rm': 'attention_take_off', 'open': 'attention_open',
+                                                'serve': 'attention_serve'}}},
         'help': {'rows': {(): ('wca', [('attention', 'the queue for the user behind this node: ask, notify, listen, status')])},
                  'here': {('attention',): ('attention_on',)}, 'elsewhere': ('attention',)}}

@@ -30,7 +30,7 @@ for _rows in SRC_WORDS.values():      # help is a word every level takes: listed
 def read_levels(S, doms):
     """load_source: every level's list from the source folder S, each from its own meta ("What to write in the source
     folder" in aos-spec/base/ext): S/meta.json for X's own, S/<subdomain>/meta.json for each one in doms (the
-    subdomains with an ext list of their own, in order: agentext.DOMS), unless that level's .aosm "meta" points
+    subdomains with an ext list of their own, in order: Agent.DOMS), unless that level's .aosm "meta" points
     elsewhere -> ({level: names}, warnings)."""
     out, ws = {}, []
     for lv, d in [('X', S)] + [(n, os.path.join(S, n)) for n in doms]:

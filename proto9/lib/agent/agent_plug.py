@@ -4,8 +4,9 @@
 # body's mixins and the plugs' together into Agent; the body names no plug.
 # The other keys are 'calls' {path: method}, 'calls_unlocked' {path: method}, and 'help' {'rows': {level: (after, rows)}, 'here': {path: (method, *args)}, 'elsewhere': (word, ...)}.
 # 'at' {point: method}: called at the body's points (call); 'saved' {key: after}: kept in save.json (saved). Points: init, status_lines, cwd_set,
-# llm_begin, llm_end, llm_after, reply, reply_failed, round_end, stopping_locked, stopping, clear, screen_open, compact_by_cli, compact_cli_start,
-# compact_cli_end; at a point the plugs go in their order.
+# llm_begin, llm_end, llm_after, reply, reply_failed, round_end, stopping_locked, stopping, clear, llm_argv, llm_selfless, ext_loaded, screen_open,
+# compact_by_cli, compact_cli_start, compact_cli_end; at a point the plugs go in their order.
+# 'ext' {'names': {level: (after, names)}, 'switch': {(level, name): {kind: method}}, 'defaults': {level: method}}: the ext levels (ext_names, switch, defaults).
 
 
 class PlugError(Exception):
@@ -52,6 +53,47 @@ def words(body, plugs):
     return table
 
 
+def ext_names(body, plugs):
+    """The names each ext level knows: body {level: names} with each plug's PLUG ext 'names' {level: (after, names)} laid in
+    -> {level: tuple}, body's levels first, then the plugs' new levels in their order. after: right after that name, None
+    first; a level not there yet takes the names as they are. PlugError if after is never there."""
+    table = {level: list(names) for level, names in body.items()}
+    pending = [(level, after, names) for p in plugs for level, (after, names) in p.get('ext', {}).get('names', {}).items()]
+    while pending:
+        later = []
+        for level, after, names in pending:
+            if level not in table:
+                table[level] = list(names)
+            elif after is None:
+                table[level][0:0] = names
+            elif after in table[level]:
+                i = table[level].index(after) + 1
+                table[level][i:i] = names
+            else:
+                later.append((level, after, names))
+        if len(later) == len(pending):
+            level, after, _ = later[0]
+            raise PlugError(f'plug ext names after {after!r} at {level}: no such name')
+        pending = later
+    return {level: tuple(names) for level, names in table.items()}
+
+
+def switch(plugs, level, name, kind):
+    """The methods the plugs' PLUG ext 'switch' {(level, name): {kind: method}} name for kind, plug by plug -> a list.
+    kind: add, rm, rm_locked (the ExtList's on_add, on_rm, on_rm_locked), note (notes), load (a start whose list has it,
+    before registering: '' or why it was not taken on), open (a start whose list has it, after registering), serve (ext_serve)."""
+    return [p['ext']['switch'][(level, name)][kind] for p in plugs
+            if kind in p.get('ext', {}).get('switch', {}).get((level, name), {})]
+
+
+def defaults(plugs, level):
+    """The method the first plug's PLUG ext 'defaults' {level: method} names for level (the ExtList's defaults) -> str or None."""
+    for p in plugs:
+        if level in p.get('ext', {}).get('defaults', {}):
+            return p['ext']['defaults'][level]
+    return None
+
+
 def here(agent, plugs, path):
     """Whether path is there now: the first plug whose PLUG help 'here' has it says (method, *args); none -> True."""
     for p in plugs:
@@ -80,10 +122,12 @@ def saved(body, plugs):
 
 
 def check(agent, plugs):
-    """Every method a PLUG names (calls, calls_unlocked, at, help here) is the agent's, else PlugError (one English line)."""
+    """Every method a PLUG names (calls, calls_unlocked, at, help here, ext switch and defaults) is the agent's, else PlugError (one English line)."""
     for p in plugs:
         names = (*p.get('calls', {}).values(), *p.get('calls_unlocked', {}).values(), *p.get('at', {}).values(),
-                 *(v[0] for v in p.get('help', {}).get('here', {}).values()))
+                 *(v[0] for v in p.get('help', {}).get('here', {}).values()),
+                 *(m for sw in p.get('ext', {}).get('switch', {}).values() for m in sw.values()),
+                 *p.get('ext', {}).get('defaults', {}).values())
         for name in names:
             if not hasattr(agent, name):
                 raise PlugError(f"plug {p['name']} names {name}, which the agent does not have")

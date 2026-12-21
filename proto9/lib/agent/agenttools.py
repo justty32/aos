@@ -1,10 +1,11 @@
 # agenttools.py: the tools of a running agent and the extension tools-call; a mixin of agent.Agent.
 # The tooldefs sent to the model, running a tool call, "agent tools call" from outside, the "agent tools" calls, and
-# the env of an llm call (llm_env; refused when eca-llm would go without AOS_AGENT_SELF, llm_selfless).
+# the env of an llm call (llm_env; refused when a plug says so, llm_selfless: eca-llm without AOS_AGENT_SELF).
 import json, os, tempfile, threading, time
 
 import aoslib as L
 import aoslater
+import agent_plug
 from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, reply
 from agent_state import RoundProcs
 from agentsrc import tool_def, tool_get, tool_jsons, tool_lines, tool_run_words, tool_value
@@ -83,19 +84,14 @@ class ToolsMixin:
 
     def llm_selfless(self, run, env, compact=False):
         """The llm call about to go out with env (llm_env, built for this call: a hook may have taken llm-self off since
-        the line was read) when its llm is eca-llm and env does not name this agent -> why it is refused, or None.
-        eca-llm then has no root: compact's call is refused (the CLI would write the summary without the entries it
-        replaces: "No compacting without AOS_AGENT_SELF" in aos-spec/agent/eca/restart); a round on Claude Code, as
-        the eca guard's mode says (ecaguardstart.selfless)."""
-        import ecalib as E
-        if not self.proc or env.get(SELF_ENV) == self.proc or E.split_llm(run or []) is None:
+        the line was read) when env does not name this agent -> why it is refused, or None: the first plug at llm_selfless
+        that says why (eca: eca-llm with no root, eca_ext.eca_selfless); none -> None."""
+        if not self.proc or env.get(SELF_ENV) == self.proc:
             return None
-        if compact:
-            return ('its llm is eca-llm and the call would go without AOS_AGENT_SELF (the extension llm-self is not '
-                    'carried), so the CLI would not have the history to summarize; X agent ext add llm-self, then '
-                    'compact again')
-        import ecaguardstart as G
-        return G.selfless(self.proc, run, env)
+        for why in agent_plug.call(self, self.PLUGS, 'llm_selfless', run, env, compact):
+            if why:
+                return why
+        return None
 
     def run_tool(self, r, c):
         """A tool call of the model: find, check the inputSchema ("Calling a tool" in aos-spec/agent), before_tool (-b may block or

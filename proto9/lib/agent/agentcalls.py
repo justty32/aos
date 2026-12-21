@@ -62,7 +62,7 @@ class CallsMixin:
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
         if head == 'ext':        # X ext: the domains on X ("Each level manages its own" in aos-spec/base/ext; extdom.py, agentext.ext_plug)
             return self.ext_call('X', rest, out)
-        if rest[:1] == ['ext'] and self.ext_here(head):     # X <subdomain> ext (registered in agentext.DOMS)
+        if rest[:1] == ['ext'] and self.ext_here(head):     # X <subdomain> ext (registered in Agent.DOMS)
             return self.ext_call(head, rest[1:], out)
         if head == 'kernel':     # X ext has kernel: X kernel exec ... (three cuts); else no kernel here ("How to carry it" in aos-spec/proc/kernel/as-kernel)
             if self.kernel is None:

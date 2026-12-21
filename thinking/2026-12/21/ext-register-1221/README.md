@@ -1,4 +1,4 @@
-ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear）、第 5 批（mail_gate 與 compact 照 PLUG）交了；4b、6 換人接。
+ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear）、第 5 批（mail_gate 與 compact 照 PLUG）交了；4b 交了（ext 開關照 PLUG）；第 6 批換人接。
 
 # ext-register-1221
 
@@ -25,13 +25,13 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 - sonnet 量事實 → opus 寫提案 → 沒參與的 opus 審（改了再施工，全收七條、不收一條）→ 要認領 4a 的檔時 `agent.py` 已被 image-gen 認領，停。
 - 12:00 alt 轉告 agent-clear（359b040e7）、image-gen（10a9d6065、6b232a8b5）都交了，照規矩改由 sol 寫、sonnet 只跑窄的 shell。
 - 4a：sol9 用 `agent goal set` 加 `agent ask` 寫完四支，但順手多改了五處沒叫它改的（`agentsrc` 的 `split()`→`splitlines()`、`tool_lines` 的 `out = ''`→`[]`、刪掉 `td['name'] = name`，`agentfollow.decide` 一處比較，`agent.py` 兩行註解），回覆裡沒提。這五處由我照 HEAD 原樣改回，diff 只剩計畫裡的改動。下次給 sol 的任務要再寫明「只改點名的行」，並逐行看 diff。
-- 4a 的驗（sonnet，`scratch up` 兩套：`--commit HEAD` 與只 `--overlay` 點名四支）：`proto9/test/run` base 2817 過 54 不過、new 2829 過 42 不過，new 不過的全在 base 不過的裡面（`llm-from` 兩項、還沒交的 `compact-hold`、負載高時會換格子的 `fit` 逾時），沒有只在 new 掛的；7 個 `src/` 原始碼夾加 3 個做壞的（壞 JSON、`.aosm` 指別處或不存在、根 `.aosm` 壞），新舊 `load_source` 整份 dict 一樣、warnings 順序一樣；一次性路徑（`agent llm`、`tools ls -j`、`hook ls -a`、`help`、假模型上的 `agent ask`）56 行一樣；兩套都收掉，沒留行程。
+- 4a 的驗見交件訊息（ae91ff102）：兩套暫存樹全測、`load_source` 整份 dict 比、一次性路徑 56 行一樣。
 - 交 4a 時 `agent.py` 還掛著 image-gen-1221 的 stale 認領，窗口 release 後交成 ae91ff102（交前核過 40a239700 等新 commit 沒碰這四支、也沒新的 `load_source` 呼叫者）。
 - 原本 compact-fix-1221 認領了 `agentcalls`、`agentround`、`agentcompact`、`agentwca`、`agent_state`、`agentctl`、`agenttools`，第 2、3、4b、5 批都撞；它 12:27 交成 40a239700、放掉認領，這幾批可以開工。
 
 - 第 2 批（第二任帶隊）：重量後照 02 做。`PLUG` 多三個鍵：`calls`（X 級 eca、wca、attention、llm；agent 級 goal、compact、timer、mail）、`calls_unlocked`（llm 免鎖的捷徑）、`help`（`rows` 寫「排在誰後面」、`here` 寫「這級／這字在不在」、`elsewhere`）；`agent_plug.py` 加 `method`、`words`、`here`、`check` 與 `PlugError`；`Agent.WORDS`、`Agent.ELSEWHERE` 在 `agent.py` 拼，`Agent.__init__` 對名字，`agent-src` 接 `PlugError`（起不來 1）。`X eca claude` 那段搬進 `h_eca` 開頭；compact 的旗標解析搬成 `h_compact`；timer 多一個 `TimerMixin`（`h_timer`、`timer_on`），`agenthelpagent` 不再 import `timerusage`；goal、compact 的 `has_ext` 檢查進各自的 handler。kernel 照舊寫在本體（03 說「順手」，沒做）；`handle1`、`h_agent` 的 usage 字串照舊列擴充的字（輸出不變）。
-- sol9 這批又多改三處沒叫它改的：`agentcompact` 一處 `'reason': reason` 改成未定義的 `why`（會壞）、`agent-src` 檔頭一行、`agenthelpwords` 檔尾空行，已照 HEAD 改回；四個新函式沒寫 docstring，帶隊補上。
-- 第 2 批的驗：程序裡 HEAD 與改後的 help 整張表（JSON）一樣、`ELSEWHERE` 一樣，`Agent` 方法表只多 `WORDS`、`ELSEWHERE`、`h_compact`、`h_timer`、`timer_on`；暫存樹兩套比（見交件訊息）。
+- sol9 這批又多改三處沒叫它改的（一處會壞），已照 HEAD 改回；四個新函式的 docstring 帶隊補上。
+- 第 2 批的驗見交件訊息（1531960ab）。
 
 ## 第 3 批
 
@@ -39,15 +39,18 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 
 ## 第 5 批（第四任）
 
-- 前半：`mail_gate` 不再經 `mailgatefree` import `ecalib`。`screen_open` 原樣搬進 `mail_gate`，經 `on_new_mail`／`on_idle`→`free`→`screen_busy` 往下傳；`agentextllm` 給掛點 `screen_open`（eca 在 `agentscreen` 登記 `screen_open_at`，沒人登記＝還在）。
-- 後半：`agentcompact` 不再 import 或叫 eca、claude 的東西。掛點三個（PLUG 內部的鍵，不是使用者看得到的名字）：`compact_by_cli`（入口：eca-llm `--fresh` 的理由、CLI 壓不壓）、`compact_cli_start`（拿到 hold 之後：檢查，過了才把 `--cli-compact` 插進那行）、`compact_cli_end`（呼叫完清記號）；方法搬進新檔 `eca/claude/eca_claude_compact.py`（`ClaudeCompactMixin`，列進 eca 的 `PLUG` mixins）。直接 llm 的 `--fresh` 留在 `fresh_of`。`compact1` 的 `llm_begin`／`llm_end` 改照掛點叫（`all(...)`，沒人登記＝可以叫）。
-- sol8 寫前半與 `agenteca`、`agent_plug`，多改五處沒叫它改的（`agenteca` 的 `open_args` 拿掉 `-a` 判斷與 `i += 1`、`open -a` 的訊息、兩處 `reply(out, *refused)`——`screen_claim` 回的是字串，會壞；`mailgatetell.item` 的 `flat(t)`），照 HEAD 改回。sol6 寫後半，沒有多改。
-- 驗：程序裡 HEAD 與改後比（`b5/compact_cmp.py`：六種 llm 行 × compact 項目開關 × 有無根 × 畫面開關 × 有無對話，`--who`、`-k`、真跑到 `run_capture` 的那行與清記號次數；`b5/gate_cmp.py`：記號沒有、新、過期 × `ecalib.screen_open` 是、否、出錯，`mail_gate` 那支與 llm 那支），全一樣；方法表只多四個掛點方法、MRO 多 `ClaudeCompactMixin`（在 `SlotMixin` 後）。暫存樹兩套見交件訊息。
+- 前半：`mail_gate` 不再經 `mailgatefree` import `ecalib`（`screen_open` 由入口傳下去，掛點 `screen_open`）；後半：`agentcompact` 不再叫 eca、claude 的東西（掛點 `compact_by_cli`、`compact_cli_start`、`compact_cli_end`，新檔 `eca_claude_compact.py`）。細節見交件訊息。
+- sol8 寫前半，多改五處沒叫它改的（兩處會壞），照 HEAD 改回；sol6 寫後半，沒有多改。
+- 驗見交件訊息（3851a53b2）。
 
-## 交接（4b、6 起）
+## 4b（第五任）
 
-第四任 context 近十萬，交第 5 批後換人。
-- 4b 還沒寫任務書。要讀 `agentext.py`（`DOMS`、`PLUGS`、`ExtMixin(ClaudeLineMixin)`、`ext_plug`、`dom_take_on`、`ext_load`）、`eca/agentclaude.py`（`llm_run_argv`）、`agenttools.llm_selfless`、`attention/attention_plug.py`、`agentextllm` 的 `PLUG`，照 02 那張表定掛點（`ext`、`llm_argv`、`ext_loaded`、`llm_selfless`）、`eca_ext.py` 放什麼，再派 sol。注意 03 的 B4：`ClaudeLineMixin` 搬位置 MRO 會變。
-- 第 6 批（文件）：`lib/agent/README.md`、`docs/`（第 5 批搬走的 `cli_compacts`、`cli_compact_check` 與新的掛點方法）、`spec/impl/main.md` 一句。
-- 帶 sol：`agent goal set` 加 `agent say`（任務全文放 say），一隻一組檔；sol8 這批又多改，逐行看 diff 照舊。
-- 驗：`b3/tables.py`、`b5/*_cmp.py`（`python3 <腳本> <lib>`，HEAD 的 lib 用 `git archive` 放 `b5/head/`）＋暫存樹兩套。
+- `PLUG` 多 `'ext'`：`names`（`{級: (排在誰後面, 名字)}`，None＝排第一）、`switch`（`{(級, 名字): {add, rm, rm_locked, note, load, open, serve}}`）、`defaults`；`agent_plug` 加 `ext_names`、`switch`、`defaults`。`Agent.TOP`、`DOMS` 由 `agentext.EXT` 加各 `PLUG` 拼，跟原本一樣。`agentext` 不再 import `ecalib`、`agentclaude`、不寫擴充的名字；掛點 `llm_argv`、`llm_selfless`、`ext_loaded`。新檔 `eca/eca_ext.py`；`ClaudeLineMixin` 改列進 eca 的 mixins。
+- 跟計畫不同兩處：同一名字有幾個提示時取最後一個不空的（llm-self 原本 wca 先講；比表抓到，sol6 也問了）；`X/eca/` 改在寫登記後放（只在寫檔出錯時有差）。`ext_missing` 的 `CALLS` 沒動。
+- sol6 寫主體八支，沒多改；sol8 寫小的九支，多改 `agentsrc.tool_words` 一處（tuple 會變），照 HEAD 改回。帶隊改 `agent_plug` 檔頭行序（任務書寫錯）、提示取最後一個，補 eca 的 README 與 docs 一行。
+- 驗：`b4b/ext_cmp.py`（有無根 × 各級清單 × 6 種 llm 行：known、開關、提示、預設、`llm_run_argv`、`llm_selfless`；三種起來的 `ext_load` 加 11 個 add／rm），10176 行只差 lib 路徑；`b3/tables.py` 方法表只多新方法與 `EXT`、`TOP`、`DOMS`，少 `note_llm_self`。暫存樹兩套（`--commit HEAD`、只 `--overlay` b4b/files.txt 那 19 支）起了，第一次 16:13 登入逾時中斷；16:20 重起只跑改後那套：2888 過 13 不過，全是第 5 批 base 也掛的 fit 逾時，hw.sh 只差 pid，交了。
+
+## 交接（6 起）
+
+- 第 6 批（文件）：`lib/agent/README.md`、`lib/agent/docs/`（第 5 批搬走的 `cli_compacts`、`cli_compact_check`，4b 的 `ext` 鍵、`ext_names`、`switch`、`eca_ext.py`，`agentext.DOMS` 改 `Agent.DOMS`）、`spec/impl/main.md` 一句（12-17 的 04「子領域在一處列」）。先 grep `agentext.DOMS`、`cli_compacts`、`ClaudeLineMixin` 找舊說法。交完刪 after-promote-fixes 第 6 條。
+- 帶 sol：`agent goal set` 加 `agent say`，做完 `agent goal clear`；sol8 每批都多改，逐行看 diff。

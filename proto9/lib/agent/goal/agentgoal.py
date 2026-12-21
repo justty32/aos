@@ -152,4 +152,6 @@ PLUG = {'name': 'goal', 'mixins': (GoalMixin,),     # this extension's plug (age
                                                     ('remind [--tools K]', 'remind the model of the goal now')])},
                  'here': {('agent', 'goal'): ('has_ext', 'goal')}},
         'saved': {'goal': 'hooks'},
+        'ext': {'names': {'agent': (None, ('goal',))},
+                'switch': {('agent', 'goal'): {'rm_locked': 'goal_take_off'}}},     # under the lock: no goal set between clearing it and the rm
         'at': {'init': 'goal_init'}}

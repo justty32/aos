@@ -1,4 +1,4 @@
-# agentclaude.py: which llm an agent runs now, whether its eca carries claude (claude_on, the one test) and the llm argv with the agent's own eca-llm flags; a mixin of agentext.ExtMixin.
+# agentclaude.py: which llm an agent runs now, whether its eca carries claude (claude_on, the one test) and the llm argv with the agent's own eca-llm flags; a mixin of agent.Agent (eca's PLUG).
 # "Claude Code ecas carry claude by default" in aos-spec/agent/eca/claude/main: a declared eca whose llm, as run now (its
 # $AOS_... words replaced; as set when they cannot be now), is eca-llm claude carries claude unless its eca level has
 # it in "ext-deleted"; listed, it is carried whatever the llm. eca-llm is told what the agent decided by flags of its
@@ -12,7 +12,7 @@ CARRIED, CLI_COMPACT = '--claude-carried', '--cli-compact'      # it carries cla
 
 
 class ClaudeLineMixin:
-    """The llm line as the agent looks at it, and claude's default: a mixin of agentext.ExtMixin."""
+    """The llm line as the agent looks at it, and claude's default: a mixin of agent.Agent (eca's PLUG)."""
 
     def llm_seen(self):
         """The llm line as run now (llm_run: $AOS_... words replaced), or as set when it cannot be replaced now; [] when
@@ -34,15 +34,13 @@ class ClaudeLineMixin:
             d = getattr(self, 'extd', None) or self.ext_plug()
             return self.ext_here('eca') and 'claude' in d['eca'].names()
 
-    def llm_run_argv(self):
-        """The llm argv as called now -> (argv, None) or (None, why) as llm_run. eca-llm gets its own flags after the
-        CLI's name, the agent's alone (any in the line are dropped): --a2a-unlisted when eca-a2a is not carried,
-        --claude-carried when claude_on (an agent with a root); compact's call adds --cli-compact itself. Decided from
-        one reading of the line (agent llm set waits); agent llm still prints the line as set."""
-        with self.cv:
-            run, why = self.llm_run(list(self.llm))
-            if run is None or ecalib.split_llm(run) is None:
-                return run, why
-            run = ecalib.agent_free(run)
-            run[2:2] = ([UNLISTED] if not self.a2a_on() else []) + ([CARRIED] if self.proc and self.claude_on() else [])
-            return run, why
+    def eca_flags(self, run):
+        """(PLUG 'at' llm_argv) run: the llm argv as called now (agentext.llm_run_argv, under the agent's lock) -> run with
+        eca-llm's own flags after the CLI's name, the agent's alone (any in the line are dropped): --a2a-unlisted when
+        eca-a2a is not carried, --claude-carried when claude_on (an agent with a root); compact's call adds --cli-compact
+        itself. Not eca-llm: run as it is."""
+        if ecalib.split_llm(run) is None:
+            return run
+        run = ecalib.agent_free(run)
+        run[2:2] = ([UNLISTED] if not self.a2a_on() else []) + ([CARRIED] if self.proc and self.claude_on() else [])
+        return run

@@ -34,6 +34,9 @@ PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, at
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
     PLUGS = tuple(m.PLUG for m in PLUGGED)
+    EXT = agent_plug.ext_names(agentext.EXT, PLUGS)      # the names each ext level knows: the body's with the plugs' laid in (agentext)
+    TOP = EXT['X']      # what X ext can add and remove; agent is there anyway and cannot be removed
+    DOMS = {lv: names for lv, names in EXT.items() if lv != 'X'}      # the subdomains with an ext list of their own, in the order "X ext ls" lists them
     WORDS = agent_plug.words(agenthelpwords.WORDS, PLUGS)     # help rows: the body's with the plugs' laid in (agenthelp)
     ELSEWHERE = agenthelpwords.ELSEWHERE + tuple(w for p in PLUGS for w in p.get('help', {}).get('elsewhere', ()))
     SAVED = agent_plug.saved(agentsave.SaveMixin.SAVED, PLUGS)      # save.json's keys: the body's with the plugs' put in (agentsave)
@@ -44,8 +47,8 @@ class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
 
 
 def load_source(S):
-    """agentsrc.load_source with the subdomains this Agent has (agentext.DOMS): what run, ask_once and agent-src read."""
-    return agentsrc.load_source(S, agentext.DOMS)
+    """agentsrc.load_source with the subdomains this Agent has (Agent.DOMS): what run, ask_once and agent-src read."""
+    return agentsrc.load_source(S, Agent.DOMS)
 
 
 def run(S, proc):
