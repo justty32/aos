@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proc.sh: harness ns-proc: a proc shut in with rest hidden has its own /proc, `kernel kill` takes a setsid child too, rest ro hides the session bus.
+# proc.sh: harness ns-proc: rest hidden has its own /proc; `kernel kill` takes a setsid child too (also after a SIGKILL escalation); rest ro hides the session bus.
 # Boots a kernel of its own at <work>/r. Sleepers carry a name made for this run and are only ever stopped by the pid they wrote.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -47,6 +47,25 @@ echo up > \"$O/$nm.up\"; exec sleep 300"
     ok "setsid-gone-after-kill $list" $([ "$still" = 0 ] && echo 1 || echo 0)
   else ok "setsid-$list-ran" 0 "$(cat "$R/kernel/procs/$nm/$nm.log" 2>/dev/null)"; fi
 done
+
+# 2b. the program ignores SIGTERM, so `kernel kill` escalates to SIGKILL on ns-run's group (ns-run dies at once): the setsid child is still taken, and no watcher is left
+nm=ssk
+mk $nm "trap '' TERM
+setsid bash -c 'echo \$\$ > \"$O/$nm.pid\"; exec -a $TAG-$nm sleep 300' </dev/null >/dev/null 2>&1 &
+echo up > \"$O/$nm.up\"; while :; do sleep 1; done"
+run $nm "{\"fs\":{\"rest\":\"ro\",\"rw\":[\"$O\"]}}" >/dev/null      # no pid namespace (rest not hidden, no ps)
+if waitfor "$O/$nm.up" && waitfor "$O/$nm.pid"; then
+  sleep 0.3; pid=$(pgrep -f "$TAG-$nm 300" | head -1); echo "$pid" > "$O/$nm.pid"
+  alive=$(cat /proc/${pid:-0}/cmdline 2>/dev/null | tr '\0' ' ' | grep -c "$TAG-$nm")
+  [ "$alive" = 1 ] || ok "setsid-sigkill-started" 0
+  t0=$(date +%s.%N); aos req "$R" kernel kill $nm >/dev/null 2>&1; t1=$(date +%s.%N)
+  took=$(awk "BEGIN{printf \"%.1f\", $t1-$t0}")
+  ok "setsid-sigkill-kill-waited-for-term (took ${took}s)" $(awk "BEGIN{print ($t1-$t0 >= 4) ? 1 : 0}")
+  for _ in $(seq 30); do still=$(cat /proc/${pid:-0}/cmdline 2>/dev/null | tr '\0' ' ' | grep -c "$TAG-$nm"); [ "$still" = 0 ] && break; sleep 0.1; done
+  ok "setsid-gone-after-sigkill-escalation" $([ "$still" = 0 ] && echo 1 || echo 0)
+  for _ in $(seq 30); do left=$(pgrep -f "ns-run.*$W/$nm" | wc -l); [ "$left" = 0 ] && break; sleep 0.1; done
+  ok "no-watcher-left-after-sigkill-escalation ($left left)" $([ "$left" = 0 ] && echo 1 || echo 0)
+else ok "setsid-sigkill-ran" 0 "$(cat "$R/kernel/procs/$nm/$nm.log" 2>/dev/null)"; fi
 
 # 3. rest ro: the session bus is not a way out
 if [ ! -S "/run/user/$(id -u)/bus" ]; then echo "NOTE bus case skipped: no /run/user/$(id -u)/bus on this machine (no PASS counted)"

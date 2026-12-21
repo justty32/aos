@@ -5,7 +5,9 @@
 # fds the kernel opened for it; SIGTERM and SIGINT go on to the program itself, not to the layer around it (with a pid
 # namespace bwrap's pid 1 passes nothing on; the program is its child); it ends with the program's exit code, or by the
 # same signal. When the program ends, what is left inside is killed: with a pid namespace bwrap does it, without one
-# this kills bwrap's process group and then everything of this account in the box's mount namespace. Killed itself (SIGKILL): bwrap --die-with-parent takes the program with it. The
+# this kills bwrap's process group and then everything of this account in the box's mount namespace. Killed itself (SIGKILL):
+# bwrap --die-with-parent takes the program with it, and a reaper in a session of its own (started when there is no pid
+# namespace; it sees this one's end as EOF on a pipe) sweeps the box's mount namespace. The
 # kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
 import json, os, signal, subprocess, sys, threading, time
 
@@ -58,6 +60,35 @@ def sweep(ns):
                     pass
 
 
+def start_reaper(ns, group):
+    """Fork a watcher that outlives this one however this one ends (SIGKILL included): in a session of its own, so the
+    kernel's killpg of this group misses it, with only the read end of a pipe whose write end stays open here.
+    On EOF it kills bwrap's group and sweeps ns, then exits. (No threads exist yet, so fork is safe.)"""
+    rd, wr = os.pipe()
+    if os.fork():
+        os.close(rd)
+        return wr      # kept open until this process ends
+    try:
+        os.setsid()
+        os.chdir('/')
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGPIPE):
+            signal.signal(sig, signal.SIG_IGN)
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(null, fd)
+        os.closerange(3, rd)      # every fd but the pipe's read end
+        os.closerange(rd + 1, 1 << 16)
+        while os.read(rd, 1):
+            pass
+        try:
+            os.killpg(group, signal.SIGKILL)
+        except OSError:
+            pass
+        sweep(ns)
+    finally:
+        os._exit(0)
+
+
 def main(argv):
     b = next((i for i, x in enumerate(argv) if os.path.basename(x) == 'bwrap'), None)
     if b is None or '--' not in argv[b:] or len(argv) < b + 3:
@@ -86,6 +117,8 @@ def main(argv):
 
     box_ns = '' if pidns else box_mount_ns(init)      # with a pid namespace bwrap's pid 1 takes all of it
     found = []
+    if box_ns:
+        start_reaper(box_ns, p.pid)
 
     def program():
         """The program's pid out here: the first child of bwrap's pid 1 inside (init), or init itself when there is no
