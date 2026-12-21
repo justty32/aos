@@ -37,4 +37,6 @@
 
 12-20（家機）：decl v2 全轉、portable 與 updatable、信只留四個必要鍵、alt 稽核修一大批；portable 弄壞從掛載開 eca，測試全綠卻是他撞到——換版改成樹外一次性保險 session、照他的用法從 mnt 實走才換。
 
+12-21（公司）：兩次停樹換版改由 aos 體系外的保險 session 做；decl 放寬（刪 --check、必要與選用）、改成預設 bash、字串／陣列／物件皆可；設計改由 fable、astra、argon 三方互評；資源框架收斂成「自己宣稱＋別人評估、靠介面名對上」，四題待裁；Windows 第一隻 fsm agent 做好；收工時把 sol 全部摘掉。
+
 12-06～12-08 的早期親筆草稿與第 1～215 段原話選錄在 [user-advice](../user-advice/README.md)；原 `proto9/user-advice/` 已於 12-16 併入 quotes。

@@ -10,6 +10,14 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
+## 2026-12-21 16:35（公司收工）——alt
+
+- 他「收工吧，把那些sol摘掉」、選「整個移除」：repo-aos 底下 sol、sol2～sol9 九隻已 kernel rm --kill（來源夾 aos-comp-wsl/fsm-sol 還在，fable、qwen4 也用它）。之後要 sol 得重新 exec；派工的規矩（user.md 說 sol3～sol9）明天要改或問他。
+- 16:30 前又交了 decl-shell 9b26582b0、ext-register 4b 1680c0772，都推了；ext-register 只剩第 6 批文件。
+- 給他三頁 artifact（只有他看得到）：資源框架報告 JmXgyE5vuvsJc6zv3k3wEB、aos 全貌 2zjsNNLx6nRkN7DFsvpCTv、舊的窄版現況 E1PZBxEDtWWk4uiTFFRZm8。資源框架 A～D 仍等他裁，報告檔不 commit。
+- chores 報 user.md 超過 8 KB（今天加了設計三人），明天精簡。
+- 下面 16:20 那條的「明天早上」照舊（換版＋Windows 裝機＋指標 .sock 小線＋新人第 1 站）。
+
 ## 2026-12-21 16:20（公司，17:00 關機前）——alt（窗口）
 
 寫的人：alt。回覆繁中，白話、短，先講結論。opus 只指揮，事情給 sol（goal set＋say；逐行看 diff；sol9 不用、sol8 常多改）。設計題 fable／astra／argon 三方。wca 不碰 aos；qwen4 等同事。llm-proxy 同時上限他 12-21 調到 10。
