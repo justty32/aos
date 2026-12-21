@@ -18,6 +18,8 @@ Not written as requires: `impl.md`, rules that say "should", "suggested" or "up 
 
 An executable file in `decl/` (or `decl` itself) is a check of its own, run with no arguments (see aos-spec/base decl), and is always required. So a helper script that a require calls does not go in `decl/` with the execute bit: it goes in `test/` or outside the four places.
 
+A new spec folder writes its checks as executables in `decl/` from the start. When you change a spec page, also rewrite the checks of that page that way if they are still requires in json: a Python program when a check needs any logic, one program per interface that runs several checks and prints one line per check (the heading it checks, pass or fail) before its exit code; a small bash file for a check of one or two lines. Convert existing pages as they change, not all at once. Escaped Bash inside json is easy to get wrong and hard to change (quotes, no comments, several forms).
+
 `_note` says, per require index, which heading of which page the require checks. Example: `agent/timer/decl.json`.
 
 ## Required and optional

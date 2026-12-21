@@ -68,7 +68,7 @@
       "代價：Python 每支啟動幾十 ms，所以一個界面一支、裡面跑多條，不要一條一支；一支只回一個退出碼，fit 表看不到哪條掛，程式要自己逐條印；一兩行的簡單檢查寫 bash 小檔就好。",
       "依據：decl-exec-1221（cf583838b）已讓 Y/decl 可以是可執行檔或資料夾。"
     ],
-    "next": "規範哪頁改動時，順手把它的 decl 改成 decl/ 裡的可執行檔（有邏輯用 Python，一兩行用 bash 檔）。共用的小工具（例如 aos req 再判結果）是新東西，要做先問他。",
+    "next": "新增 spec 夾一開始就把檢查寫成 decl/ 的可執行檔；改動既有規範頁時順手把那頁的 json requires 改寫（有邏輯用 Python，一兩行用 bash 檔）。規矩寫在 proto9/spec/spec/writing-decl.md「Where」與 wf/ws/keep/README（他 12-21「我希望以後要改spec的時候，AI們能注意到這事」「改spec或新增spec都是」）。共用小工具是新東西，要做先問他。",
     "see": [
       "[decl-exec-1221](../thinking/2026-12/21/decl-exec-1221/README.md)"
     ]

@@ -10,36 +10,25 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-21 16:35（公司收工）——alt
 
-- 他「收工吧，把那些sol摘掉」、選「整個移除」：repo-aos 底下 sol、sol2～sol9 九隻已 kernel rm --kill（來源夾 aos-comp-wsl/fsm-sol 還在，fable、qwen4 也用它）。之後要 sol 得重新 exec；派工的規矩（user.md 說 sol3～sol9）明天要改或問他。
-- 16:30 前又交了 decl-shell 9b26582b0、ext-register 4b 1680c0772，都推了；ext-register 只剩第 6 批文件。
-- 給他三頁 artifact（只有他看得到）：資源框架報告 JmXgyE5vuvsJc6zv3k3wEB、aos 全貌 2zjsNNLx6nRkN7DFsvpCTv、舊的窄版現況 E1PZBxEDtWWk4uiTFFRZm8。資源框架 A～D 仍等他裁，報告檔不 commit。
-- chores 報 user.md 超過 8 KB（今天加了設計三人），明天精簡。
-- 下面 16:20 那條的「明天早上」照舊（換版＋Windows 裝機＋指標 .sock 小線＋新人第 1 站）。
+## 2026-12-21 20:10（家機收工）——main（窗口）
 
-## 2026-12-21 16:20（公司，17:00 關機前）——alt（窗口）
+寫的人：家機的 main。回覆繁中，白話、短，先講結論。opus 只指揮審 diff，改檔給 sol（家機 sol、sol2、sol3，aos-private/sol；他「讓sol做吧」「就跟公司那邊一樣」）；要 shell 的給一隻 sonnet。同時最多兩條線。
 
-寫的人：alt。回覆繁中，白話、短，先講結論。opus 只指揮，事情給 sol（goal set＋say；逐行看 diff；sol9 不用、sol8 常多改）。設計題 fable／astra／argon 三方。wca 不碰 aos；qwen4 等同事。llm-proxy 同時上限他 12-21 調到 10。
+### 今晚家機做的（都已 push）
+- 換版：樹外保險 session 關卡 PASS（test 2904 過），他在保險畫面打「換」，19:11 裝 57bd13459。保險不收窗口轉述的刪檔授權（他說「點名是下屬」也不收，04 已記；下次讓他在保險畫面打一個字）。紀錄 ~/aos/scratch/reinstall-guard-1221/。
+- 換完做了：tg 修好重起（aos-private tg-fix-1221）；七隻拿掉 aos_decl、butler 換新提示；eca-kernel claude 10、agy 3；argon、alt、main、llm-proxy 加 --eca-kernel；六隻拿掉 --from；活樹 17 份舊 .decl 刪（備份 ~/aos/scratch/main/old-decl-1221-home.tgz）；chores 改從 aos-private/chores-home 起（三鐘＋timer_failed hook 帶在夾裡）。
+- 交的線：user-md-trim（933a93c2a）、sol-stale（410ffd357）、decl-exec（cf583838b：Y/decl 可為可執行檔或資料夾、遞迴，等換版）、ext-register 第 6 批（cbe932887，整條收完）、chores-move（0cd336bb4）。新增 spec 或改 spec 時 decl 改寫成可執行檔（Python 為主）：寫進 writing-decl「Where」與 ws/keep（進度 later/decl-exec-python）。
 
-### 明天早上第一件：換版（他裁「明天早上換」）
-- 跟 ops 約（它說 17:00 關機，要留餘裕），照 wf/workflows/dev-env/04 用保險 session（tmux -L aos-guard、env -i）裝 git archive、停起、驗。
-- 同時 comp-wsl 裝 Windows 那邊（他裁「明天早上裝」）：git pull C:\code\repo\aos、win-fsm\install.py 進 C:\code\aos\home、他的 Windows kernel 重起、kernel exec fsm-win-sol；之後在 comp-wsl 身上掛轉信鐘 win-fsm-relay（他裁）。步驟在 ~/repo/aos-comp-wsl/plan/win-fsm-live-1222.md；Windows 沒有在跑的 root，不用先停；要他定：來源夾複本位置（提案 C:\code\aos\src-mine\fsm-win-sol）、agent 名字與工作夾、他自己跑 aos-boot。
-- 換版前先把沒交的線收完（下面），換版前可再跑一次 fit。
+### 公司明天（從 16:20 那條搬來，沒變）
+- 早上換版（照 dev-env/04，保險 session；跟 guanyu/ops 約）；同時 comp-wsl 裝 Windows（~/repo/aos-comp-wsl/plan/win-fsm-live-1222.md，位置、名字、aos-boot 要他定）。
+- chores 換成 aos-private/chores-wsl：照 thinking/2026-12/21/chores-move-1221/README.md「公司」那段（先 pull 兩個 repo）。
+- 開小線：aos 寄信認得 Windows 指標檔 .sock（~/repo/aos-comp-wsl/plan/aos-pointer-sock-mailput.md），跟換版一起上。
+- 公司的 sol 是下午 rm 掉的，要用得重 exec（家機的 aos-private/sol 可當範本，llm 那行改公司的）。
 
-### 沒交、留在工作樹的（各線 README 有交接）
-- ext-register-1221 4b：19 支檔寫好審好，全套測試沒跑完（登入逾時斷）；清單 ~/aos/scratch/ext-register-1221/b4b/files.txt、ops.json。剩：兩套全測＋hw.sh → 交 4b → 第 6 批文件 → 關 after-promote-fixes。
-- decl-shell-1221（他三句：預設 bash、decl 可字串／陣列／物件、use／use-way／envs 都可不寫，預設 bash、shell、不加）：規範已審；檢查器與測試（sol4 寫）未審未跑；41 份 test json 加了 use_way。交接 thinking/2026-12/21/decl-shell-1221/README.md。
-- resource-framework-1221：報告做好，他說「報告弄好後先不要交出去」——不 commit、不做網頁。等他裁 adoption.md 的 A～D（A cost.json／exec.json／profile.json；B .add/.sub 放格式夾或值身上；C readings／stat；D 宣稱與讀數可放物件值）。他還沒選。
-
-### 今天下午交了、等換版的
-small-fix 7891e6443、small-fix-2 44040124d＋7dc941398（K18～K21、llm 擋沒 text 的訊息、spec-zh 路徑；K22 放不下沒改）、ext-register 3 eb3177256＋5 3851a53b2、status-pictures 5437cb8d4、newcomer-r4 ad91034ba、根 README c6b97aedc＋82aeb5ed0（plan9 口吻）＋中文版 fdabd14ab。
-
-### 明天要開的
-- aos 寄信認得 Windows 的指標檔 .sock（他裁「要改」）：需求在 ~/repo/aos-comp-wsl/plan/aos-pointer-sock-mailput.md（mailput._hand_sock、mail-exec running()，用 aossock.POINTER），開一條小線，跟換版一起上。
-- 新人第 1 站照 readme-zh-check-1221 README 的作法跑（新 README）。
-- spec-zh 還缺 13 頁（3 頁被「程序」擋、2 頁程式碼標記、2 頁過時）。
-
-### 其他
-- Windows 第一隻 fsm agent 在 comp-wsl 做完（313d883、cc68b9c、b058f88；80/80、真跑一輪 luna、與 WSL 互寄）。名字他定：win-fsm、fsm-win-sol、測試用 luna low。wca 沙箱等 Windows 好了再推（他）。
-- 登入逾時時活樹幾支會自己重起的行程（comp-wsl 的 eca、fable listen、control_sender 底下 fsm-text）有線回報不見；16:18 查 kernel ls 都 running。
+### 剩的（家機或公司都可）
+- tg：他手機試一次（/who、跟管家一句），他說之後有空。
+- 新人第 1 站照新 README 跑；下一輪加一題「你寫的 src 合不合 agent 界面」（進度 newcomer-round1）。
+- spec-zh 缺 13 頁（可交 sol）。
+- 等他裁：resource-framework A～D（他也說成本想好後可執行 decl 可設成本）、decl 第 3 波、abstract socket 要不要擋、招牌英文。
+- user.md 8181 bytes、AGENTS.md 8190：再加規矩前先精簡。

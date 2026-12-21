@@ -40,3 +40,5 @@
 12-21（公司）：兩次停樹換版改由 aos 體系外的保險 session 做；decl 放寬（刪 --check、必要與選用）、改成預設 bash、字串／陣列／物件皆可；設計改由 fable、astra、argon 三方互評；資源框架收斂成「自己宣稱＋別人評估、靠介面名對上」，四題待裁；Windows 第一隻 fsm agent 做好；收工時把 sol 全部摘掉。
 
 12-06～12-08 的早期親筆草稿與第 1～215 段原話選錄在 [user-advice](../user-advice/README.md)；原 `proto9/user-advice/` 已於 12-16 併入 quotes。
+
+12-21（家機）：保險 session 換版、tg 修好、chores 改從自己的夾起；家機照公司重起 sol，opus 指揮、sol 寫；decl 可以是可執行檔或資料夾（遞迴），他想讓之後新增或改 spec 時改寫成 Python 的 decl。
