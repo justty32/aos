@@ -2,10 +2,12 @@
 # call an upstream directly", "Flags of the direct programs"): the flags (--url and --model required, --key-file or
 # --key-env, --fresh, --effort, --temperature, --max-tokens, --timeout), the key (never printed: *** in all output), one
 # POST (10 s to connect, apart from --timeout), the upstream's errors ("too fast" with its wait only when it gives one) and
-# main() for llm/openai-text (images: None, text only) and llm/openai-image (images: oaimedia). llm-kernel uses post and
-# answer for a model with "openai" in its record: the same error handling.
-import argparse, http.client, json, os, re, socket, stat, sys, threading, urllib.parse
+# main() for llm/openai-text (images: None, text only) and llm/openai-image (images: oaimedia). start (the argv, key and stdin
+# part), post and http_check are shared with llm/openai-image-gen too. llm-kernel uses post and answer for a model with
+# "openai" in its record: the same error handling.
+import http.client, json, os, re, socket, stat, sys, threading, urllib.parse
 
+import aosargs
 import llmhelp
 import oailib as O
 import oaimask
@@ -157,36 +159,49 @@ def well_formed(msg):
     return True
 
 
-def answer(got, key, where):
-    """The upstream's answer (post's result) -> (the whole JSON, choices[0].message). Raises Failed (1) for an HTTP error
-    (429: "too fast", with its wait when it gives one), an error object sent with HTTP 200, or anything that is not a chat
-    completions reply."""
-    status, headers, raw = got
+def detail(raw, key, n):
+    """An upstream's body as one line, its key masked (body_text), cut to n characters: for a failure's English."""
+    return ' '.join(body_text(raw, key).split())[:n]
 
-    def detail(n):      # only on a failure: the body masked whole (body_text), then cut
-        return ' '.join(body_text(raw, key).split())[:n]
+
+def http_check(got, key, where, what='a chat completions reply'):
+    """The upstream's answer (post's result) -> its body as JSON (whatever JSON it is). Raises Failed (1) for an HTTP error
+    (429: "too fast", with its wait when it gives one) or a body that is not JSON; what: how the reply is named then."""
+    status, headers, raw = got
     if status == 429:
         w = wait_of(headers)
         raise Failed(f'{where} says too fast (HTTP 429){f"; it asks to wait {w} before the next try" if w else ""}: '
-                     f'{detail(500)}', heard=True, kind='too fast')
+                     f'{detail(raw, key, 500)}', heard=True, kind='too fast')
     if status != 200:
-        raise Failed(f'HTTP {status} from {where}: {detail(500)}', heard=True, kind=f'HTTP {int(status)}')
+        raise Failed(f'HTTP {status} from {where}: {detail(raw, key, 500)}', heard=True, kind=f'HTTP {int(status)}')
     try:
-        full = json.loads(raw)
+        return json.loads(raw)
     except (ValueError, RecursionError):      # too deeply nested to read is no reply either
-        raise Failed(f'not a chat completions reply from {where}: {detail(300)}')
+        raise Failed(f'not {what} from {where}: {detail(raw, key, 300)}')
+
+
+def api_error(full, key, where):
+    """An error object sent with HTTP 200 is not a reply: raises Failed (1) when full holds one."""
     err = full.get('error') if isinstance(full, dict) else None
-    if err and not full.get('choices'):        # an error object with HTTP 200, not a reply
+    if err:
         m = err.get('message') if isinstance(err, dict) else err
         code = ', '.join(f'{k} {err[k]}' for k in ('type', 'code') if isinstance(err, dict) and err.get(k) not in (None, ''))
         raise Failed(f'{where} answered with an error (HTTP 200){f" ({code})" if code else ""}: '
                      f'{mask(" ".join(str(m).split()), key)[:500]}', heard=True)
+
+
+def answer(got, key, where):
+    """The upstream's answer (post's result) -> (the whole JSON, choices[0].message). Raises Failed (1) as http_check and
+    api_error do, or for anything that is not a chat completions reply."""
+    full = http_check(got, key, where)
+    if isinstance(full, dict) and not full.get('choices'):
+        api_error(full, key, where)
     try:
         msg = full['choices'][0]['message']
     except (KeyError, IndexError, TypeError):
-        raise Failed(f'not a chat completions reply from {where}: {detail(300)}')
+        raise Failed(f'not a chat completions reply from {where}: {detail(got[2], key, 300)}')
     if not well_formed(msg):
-        raise Failed(f'not a chat completions reply from {where} (its message is malformed): {detail(300)}')
+        raise Failed(f'not a chat completions reply from {where} (its message is malformed): {detail(got[2], key, 300)}')
     return full, msg
 
 
@@ -252,11 +267,8 @@ def with_media(req):
     return out
 
 
-def parser(prog, usage, die):
-    class AP(argparse.ArgumentParser):
-        def error(self, message):
-            die(f'{message}; {usage}', 2)
-    p = AP(prog=prog, add_help=False, allow_abbrev=False)
+def parser(prog):
+    p = aosargs.AP(prog, allow_abbrev=False)
     for f in ('--url', '--model', '--key-file', '--key-env', '--effort'):
         p.add_argument(f)
     p.add_argument('--fresh', action='store_true')
@@ -266,19 +278,24 @@ def parser(prog, usage, die):
     return p
 
 
-def main(prog, images=None):
-    """A direct llm: argv, stdin per aos-spec/llm, one POST, the reply on stdout. images: None (openai-text: a call
-    carrying images is refused, 2) or the oaimedia module (openai-image)."""
+def start(prog, images=None):
+    """What every direct llm does first: "help", the flags, the key, stdin read and checked, --fresh. -> (flags, key, the
+    request, off, die): off = the messages --fresh left out before the request's history (the numbers in the English
+    count the whole history); die(msg, rc) prints the reason on stdout (never the key) and exits. images: None (the llm takes
+    only text: a call carrying images is refused, 2) or the oaimedia module."""
     key = None
     if llmhelp.answer(sys.argv[1:], OAI_ROWS, OAI_VALUE_FLAGS):      # "help" in aos-spec/llm/main: before any flag is checked or stdin read
-        return
+        sys.exit(0)
 
     def die(msg, rc=1):
         print(mask(f'{prog}: {msg}', key))     # the reason on stdout ("Exit code" in aos-spec/llm); never the key
         sys.exit(rc)
     usage = (f'usage: {prog} --url <endpoint> --model <name> [--key-file <file> | --key-env <variable>] [--fresh] '
              '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]')
-    a = parser(prog, usage, die).parse_args()
+    try:
+        a = parser(prog).parse_args()
+    except aosargs.UsageError as e:
+        die(f'{e.why}; {usage}', 2)
     if not a.url:
         die('no --url given: give the whole endpoint URL, for example --url http://localhost:4000/v1/chat/completions '
             f'(there is no default; nothing is added to it); {usage}', 2)
@@ -313,6 +330,13 @@ def main(prog, images=None):
         h = this_round(req.get('history') or [])
         off = len(req.get('history') or []) - len(h)
         req = dict(req, history=h)     # a call with no "round" (a summary) goes whole
+    return a, key, req, off, die
+
+
+def main(prog, images=None):
+    """A direct llm on chat completions: start, one POST, the reply on stdout. images: None (openai-text) or the oaimedia
+    module (openai-image)."""
+    a, key, req, off, die = start(prog, images)
     try:
         msgs = O.to_messages(req, images.user_content if images else None)
     except O.MediaError as e:

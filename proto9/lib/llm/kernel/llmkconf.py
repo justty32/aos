@@ -117,6 +117,11 @@ class ConfMixin:
         media = m.get('media', [])
         if not isinstance(media, list) or any(x != 'image' for x in media):
             return '"media" is a list; the only kind is "image" (["image"] = the model takes pictures)'
+        media_out = m.get('media_out', [])
+        if not isinstance(media_out, list) or any(x != 'image' for x in media_out):
+            return '"media_out" is a list; the only kind is "image" (["image"] = the model gives pictures back)'
+        if media_out and kind == ['openai']:
+            return '"media_out" needs "llm": [openai-image-gen, ...]: a model L asks itself ("openai") gives no pictures back'
         key = None
         if m.get('key_file') is not None:      # "Keys stay on L's side" in aos-spec/llm/kernel/key: a file outside any root, 0600
             kf = m['key_file']
@@ -143,6 +148,7 @@ class ConfMixin:
                 return f'the key in ${m["key_env"]} cannot be sent: {key_bad(key)}'
         self.models[name] = {'name': name, 'about': str(m.get('about', '')).replace('\t', ' ').replace('\n', ' '),
                              'llm': m.get('llm'), 'openai': m.get('openai'), 'flags': flags, 'media': media,
+                             'media_out': media_out,
                              'efforts': m.get('efforts'), 'key_to_env': str(m.get('key_to_env') or KEY_TO_ENV),
                              'timeout': m.get('timeout') if isinstance(m.get('timeout'), (int, float)) else MODEL_TIMEOUT}
         if key:
@@ -185,12 +191,12 @@ class ConfMixin:
 
     def models_text(self):
         """llm models: one model a line, name TAB the kinds it takes TAB the kinds it gives back TAB about ("-" for none;
-        text is always taken and given, not listed). It gives no pictures back yet: the third column is "-"."""
-        return ''.join(f'{n}\t{",".join(m["media"]) or "-"}\t-\t{m["about"]}\n' for n, m in self.models.items())
+        text is always taken and given, not listed)."""
+        return ''.join(f'{n}\t{",".join(m["media"]) or "-"}\t{",".join(m["media_out"]) or "-"}\t{m["about"]}\n' for n, m in self.models.items())
 
     def models_json(self):
         """llm models -j: one JSON a line, {"name", "media", "media_out", "about"} (the keys as in conf.json)."""
-        return ''.join(json.dumps({'name': n, 'media': m['media'], 'media_out': [], 'about': m['about']},
+        return ''.join(json.dumps({'name': n, 'media': m['media'], 'media_out': m['media_out'], 'about': m['about']},
                                   ensure_ascii=False) + '\n' for n, m in self.models.items())
 
     def presets_text(self):

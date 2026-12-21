@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+# openai-image-gen: the images-out llm on an OpenAI-format Responses endpoint (aos-spec/llm/impl.md "The three that call an
+# upstream directly", aos-spec/llm/image-gen.md): stdin {"system", "history", "tools"} -> one POST to --url (the whole endpoint)
+# with --model, always with the image generation tool -> stdout {"text", "calls", "media", "usage"}: a returned picture is a
+# finished file under aos-openai-media-<uid>/ (oaimedia.save_image), never on stdout. A reply that drew nothing but has words or
+# calls says so in a last line; one with nothing at all, or a picture that cannot be kept, is a failure (1). The flags, key,
+# 429 and the errors are oaicli's, the images oaimedia's, the neutral messages oailib's (walk).
+import base64, binascii, json, os, sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(_L)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aospath  # noqa: E402,F401
+import oaicli      # noqa: E402
+import oailib as O  # noqa: E402
+import oaimedia as M  # noqa: E402
+
+PROG, PREFIX = 'openai-image-gen', 'aos-openai-media'
+
+
+def to_input(req):
+    """Our format -> (the Responses "input" list, the instructions or None). An assistant's words are a string (none when
+    empty), its calls function_call items, a tool entry a function_call_output (both with the call's id as call_id); a user's
+    images, and an assistant's in the user message after it (oailib.walk), are input_image items (the data URL a string).
+    Raises MediaError (every message whose images cannot go)."""
+    items, bad = O.walk(req, True)
+    out, inst = [], None
+    for it in items:
+        r = it['role']
+        if r == 'system':
+            inst = it['text']
+        elif r == 'assistant':
+            if it['text']:
+                out.append({'role': 'assistant', 'content': it['text']})
+            out += [{'type': 'function_call', 'call_id': c['id'], 'name': c['name'],
+                     'arguments': json.dumps(c['args'], ensure_ascii=False)} for c in it['calls']]
+        elif r == 'tool':
+            out.append({'type': 'function_call_output', 'call_id': it['id'], 'output': it['text']})
+        else:
+            text = O.PICS_NOTE if r == 'pics' else it['text']
+            try:
+                urls = M.data_urls(it['n'], it['e']) if it['e'] else []
+            except O.MediaError as ex:
+                bad.append((ex.n, ex.why))
+                continue
+            out.append({'role': 'user', 'content': ([{'type': 'input_text', 'text': text}] if text or not urls else [])
+                        + [{'type': 'input_image', 'image_url': u} for u in urls]})
+    O.raise_bad(bad)
+    return out, inst
+
+
+def to_tools(req):
+    """The function tools in the Responses shape (strict off: else the upstream rewrites the schema), then the image
+    generation tool, every time: the model decides whether to draw."""
+    out = [{'type': 'function', 'name': f['name'], 'description': f['description'], 'parameters': f['parameters'], 'strict': False}
+           for f in (t['function'] for t in O.to_tools(req.get('tools')))]
+    return out + [{'type': 'image_generation', 'output_format': 'png'}]
+
+
+def words_of(item, key, n=200):
+    """An upstream's item as one line of its own words (the picture's data left out), the key masked, cut to n."""
+    return ' '.join(oaicli.mask(json.dumps({k: v for k, v in item.items() if k != 'result'}, ensure_ascii=False), key).split())[:n]
+
+
+def usage_of(full):
+    """The reply's usage: in and out from input_tokens and output_tokens (the model's own, not the drawing's), cached and
+    cache_read as chat's; the drawing's own count (tool_usage) goes unchanged under its own key, never added to in and out."""
+    u = full.get('usage')
+    if not (isinstance(u, dict) and isinstance(u.get('input_tokens'), int) and isinstance(u.get('output_tokens'), int)):
+        return {}
+    us = {'in': u['input_tokens'], 'out': u['output_tokens']}
+    c = (u.get('input_tokens_details') or {}).get('cached_tokens') if isinstance(u.get('input_tokens_details'), dict) else None
+    if isinstance(c, int):
+        us['cached'] = us['cache_read'] = c
+    if full.get('tool_usage') is not None:
+        us['tool_usage'] = full['tool_usage']
+    return {'usage': us}
+
+
+def read_reply(full, key, raw):
+    """The Responses reply (JSON) -> the llm's reply. Raises Failed (1) when nothing can be told from it: not a reply,
+    status failed, no words, calls or picture, a picture that is none of the four kinds or cannot be written."""
+    if not isinstance(full, dict) or not isinstance(full.get('output'), list):
+        raise oaicli.Failed(f'not a Responses reply: {oaicli.detail(raw, key, 300)}', heard=True)
+    st = full.get('status')
+    if st == 'failed':
+        raise oaicli.Failed(f'the model did not finish (status failed): {oaicli.detail(raw, key, 500)}', heard=True)
+    text, calls, blobs, why, refused = [], [], [], [], False
+    for it in full['output']:
+        t = it.get('type') if isinstance(it, dict) else None
+        if t == 'message':
+            for p in it.get('content') if isinstance(it.get('content'), list) else []:
+                if isinstance(p, dict) and p.get('type') == 'output_text' and isinstance(p.get('text'), str):
+                    text.append(p['text'])
+                elif isinstance(p, dict) and p.get('type') == 'refusal' and isinstance(p.get('refusal'), str):
+                    text.append(p['refusal'])
+                    refused = True
+        elif t == 'refusal' and isinstance(it.get('refusal'), str):
+            text.append(it['refusal'])
+            refused = True
+        elif t == 'function_call':
+            name = it.get('name')
+            if not isinstance(name, str) or not name:
+                raise oaicli.Failed('a function_call from the model has no name')
+            calls.append({'id': it.get('call_id') or it.get('id') or f'call_{len(calls)}', 'name': name,
+                          'args': O.args_of(it.get('arguments'))})
+        elif t == 'image_generation_call':
+            res = it.get('result')
+            if isinstance(res, str) and res.startswith(('http://', 'https://')):
+                why.append('the upstream gave a URL, not the picture (it is not fetched)')
+            elif it.get('status', 'completed') == 'completed' and isinstance(res, str) and res:
+                try:
+                    blobs.append(base64.b64decode(''.join(res.split()), validate=True))
+                except (binascii.Error, ValueError) as ex:
+                    raise oaicli.Failed(f'picture {len(blobs) + 1} from the model is not base64 ({ex})')
+            else:
+                why.append(f'image_generation_call status {it.get("status")}: {words_of(it, key)}')
+    if refused and not blobs and not why:
+        why.append('the model refused')
+    media = []
+    for k, b in enumerate(blobs, 1):
+        try:
+            media.append(M.save_image(b, PREFIX))
+        except M.PicError as ex:
+            raise oaicli.Failed(f'picture {k} from the model: {ex}')
+    lines = [f'[the picture was not made: {w}]' for w in why]
+    if st == 'incomplete':
+        r = full.get('incomplete_details')
+        lines.append(f'[the reply is incomplete: {words_of(r, key) if isinstance(r, dict) else "no reason given"}]')
+    words = "".join(text)
+    if not (words or calls or media):
+        raise oaicli.Failed('the model returned no words, no calls and no picture' + (f' ({"; ".join(why)})' if why else
+                            f' (status {st})' if st and st != 'completed' else ''), heard=True)
+    out = {'text': '\n'.join(filter(None, [words] + lines))}
+    if calls:
+        out['calls'] = calls
+    if media:
+        out['media'] = media
+    return {**out, **usage_of(full)}
+
+
+def main():
+    a, key, req, off, die = oaicli.start(PROG, M)
+    try:
+        inp, inst = to_input(req)
+        M.media_dir(PREFIX)     # looked at (and the old files deleted) at each call, drawing or not
+    except O.MediaError as e:
+        die(M.refused(e, off), 2)
+    except M.PicError as e:
+        die(str(e))
+    body = {'model': a.model, 'input': inp, 'tools': to_tools(req)}
+    if inst:
+        body['instructions'] = inst
+    if a.effort:
+        body['reasoning'] = {'effort': a.effort}
+    if a.temperature is not None:
+        body['temperature'] = a.temperature
+    if a.max_tokens is not None:
+        body['max_output_tokens'] = a.max_tokens
+    note = M.media_note(req.get('history') or [], off)
+    try:
+        got = oaicli.post(a.url, body, key, a.timeout, a.url)
+        full = oaicli.http_check(got, key, a.url, 'a Responses reply')
+        oaicli.api_error(full, key, a.url)
+        reply = read_reply(full, key, got[2])
+    except oaicli.Failed as e:
+        die(e.text + (note if e.heard else ''), e.rc)
+    print(oaicli.mask(json.dumps(reply, ensure_ascii=False), key))
+
+
+main()

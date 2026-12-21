@@ -16,11 +16,15 @@
 # number N, e.g. cache_read=9 ctx=5); "nousage" leaves it out; "badusage" sends one that is not readable. A request
 # whose last user line starts with compact's "Write a summary of the conversation above" ("Writing the summary" in aos-spec/agent/compact) is
 # answered with "summary of N entries: role:text / ..."; in that line "sumfail" exits 1, "sumpark" exits 3, "sumcalls"
-# answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first.
-import json, os, re, sys, time
+# answers with a call, "sumempty" with an empty text, "sumslow S" sleeps S s first. Pictures out ("Images in the reply" in
+# aos-spec/llm/image-gen): "drawpic [N]" in the user lines adds N (default 1) 1x1 png files to the reply as its "media" (the
+# text as ever), "badpic" one file that is no picture; "sumpic" in the summary line makes the summary's reply carry a picture.
+# The files are under aos-fake-media-<uid> in the temporary folder (oaimedia.save_image: finished files, an hour's keeping).
+import json, os, re, struct, sys, time, zlib
 
 sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
 import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
+import oaimedia  # noqa: E402
 
 args = sys.argv[1:]
 if llmhelp.answer(args, [llmhelp.MODEL_ROW[:1] + ('the model to use: only "fake" is known (or give none)',),
@@ -61,6 +65,32 @@ if '--no-media' in args:      # an llm that takes no pictures ("stdin may carry 
             sys.exit(2)
 
 
+def tiny_png(k):
+    """A valid 1x1 png of the colour k (so the pictures of one reply differ)."""
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b'\x00' + bytes([k % 256, k // 256 % 256, 0]))) + chunk(b'IEND', b''))
+
+
+def pictures(line):
+    """The reply's "media" for the words drawpic [N] and badpic in line -> {"media": [...]} or {}."""
+    m, items = re.search(r'\bdrawpic(?: (\d+))?', line), []
+    try:
+        for k in range(int(m.group(1) or 1) if m else 0):
+            items.append(oaimedia.save_image(tiny_png(k), 'aos-fake-media'))
+        if re.search(r'\bbadpic\b', line):      # a finished file that is no picture
+            path = os.path.join(oaimedia.media_dir('aos-fake-media'), 'notpic.png')
+            with open(path + '.tmp', 'w') as fh:
+                fh.write('this is not a picture\n')
+            os.replace(path + '.tmp', path)
+            items.append({'type': 'image', 'mime': 'image/png', 'path': path, 'bytes': 22})
+    except (oaimedia.PicError, OSError) as err:
+        print(f'fake-llm: cannot write the pictures: {err}')
+        sys.exit(1)
+    return {'media': items} if items else {}
+
+
 def usage_for(text, joined):
     m = re.search(r'\busage (\d+) (\d+)((?: [a-z_]+=\d+)*)', joined)
     if 'nousage' in joined:
@@ -89,7 +119,7 @@ if last.startswith('Write a summary of the conversation above'):      # "Writing
         sys.exit(0)
     text = '' if 'sumempty' in last else ('summary of %d entries: ' % (len(hist) - 1)) + ' / '.join(
         f'{e.get("role")}:{e.get("text", "")}' for e in hist[:-1])[:400] + marks(hist[:-1])
-    print(json.dumps({'text': text, **usage_for(text, '')}, ensure_ascii=False))
+    print(json.dumps({'text': text, **(pictures('drawpic') if 'sumpic' in last else {}), **usage_for(text, '')}, ensure_ascii=False))
     sys.exit(0)
 tail = []
 for e in reversed(hist):
@@ -158,7 +188,7 @@ elif 'show args' in joined:
 else:
     text = 'echo: ' + joined
 text += marks(hist)      # every picture in the history, read from its file ("Copied images live in the instance" in aos-spec/agent/image)
-out = {'text': text, **usage_for(text, joined)}
+out = {'text': text, **pictures(joined), **usage_for(text, joined)}
 if 'extrakeys' in joined:        # "The reply may carry other keys" in aos-spec/llm, "Extra keys in the llm reply" in aos-spec/agent: keys the agent does not know are left alone
     out.update(usage={'in': 1, 'out': 2, 'cached': 1}, mood='fine', calls=[])
 print(json.dumps(out, ensure_ascii=False))

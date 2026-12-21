@@ -1,7 +1,8 @@
 # oailib.py: the llm interface (aos-spec/llm: stdin {"system", "history", "tools"}, stdout {"text", "calls"}, extra "usage")
-# <-> OpenAI chat completions, the text part: to_messages (a message with images goes only through the media function
-# given, oaimedia.user_content; without one it raises MediaError), to_tools, from_reply. Used by llm/openai-text,
-# llm/openai-image (both through oaicli) and llm-kernel (a model with "openai" in its record).
+# <-> OpenAI chat completions, the text part: walk (the items every vendor format is made from), to_messages (a message with
+# images goes only through the media function given, oaimedia.user_content; without one it raises MediaError), to_tools,
+# from_reply. Used by llm/openai-text, llm/openai-image (both through oaicli), llm/openai-image-gen (walk) and llm-kernel (a
+# model with "openai" in its record).
 import json, re
 
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')       # what OpenAI takes as a function name
@@ -16,58 +17,93 @@ class MediaError(Exception):
         self.every = every or [(n, why)]     # every message whose images cannot go, [(n, why), ...]: all told at once
 
 
-def to_messages(req, media=None):
-    """Our minimal format -> OpenAI chat messages. A tool entry with no matching call before it becomes a user line;
-    a call with no result after it gets a "(no result)" tool message (OpenAI refuses either one as is). A user entry with
-    "media" (a non-empty list) gets media(n, entry, text) as its content (oaimedia.user_content: words, then pictures); with
-    no media function, or media on another role, it raises MediaError after looking at every entry (e.every: all at once)."""
-    msgs, bad = [], []
+PICS_NOTE = 'These are the images of your previous reply.'     # the words of the user message that follows an assistant message's images
+
+
+def walk(req, takes_media):
+    """Our minimal format -> the items every vendor format is made from, one item for each chat message (so a call's made-up
+    id counts the same everywhere): {"role": "system"|"user"|"assistant"|"tool"|"pics", ...}. A tool entry with no matching call
+    before it becomes a user line; a call with no result after it gets a "(no result)" tool item (the vendors refuse either as
+    is). An assistant entry with "media" gets a "pics" item (n, e) once its calls are answered: the vendor formats have no "the
+    model's own image", so these go in a user message right after (aos-spec/llm/image-gen.md). -> (items, bad): bad lists
+    [(n, why)] for the entries whose images cannot go (n counts from 1) before any file is read."""
+    items, bad = [], []
     if req.get('system'):
-        msgs.append({'role': 'system', 'content': req['system']})
-    hist = req.get('history') or []
-    open_calls = []            # ids of the last assistant's calls still waiting for a tool message
+        items.append({'role': 'system', 'text': req['system']})
+    open_calls = []            # ids of the last assistant's calls still waiting for a tool item
+    pend = []                  # [(n, entry)]: the assistant entry whose images wait for its calls' results
 
     def close_calls():
         for cid in open_calls:
-            msgs.append({'role': 'tool', 'tool_call_id': cid, 'content': '(no result)'})
+            items.append({'role': 'tool', 'id': cid, 'text': '(no result)'})
         open_calls.clear()
-    for n, e in enumerate(hist, 1):
+        items.extend({'role': 'pics', 'n': n, 'e': e} for n, e in pend)
+        pend.clear()
+    for n, e in enumerate(req.get('history') or [], 1):
         role, text = e.get('role'), e.get('text') or ''
-        if e.get('media') and media is None:
+        if e.get('media') and not takes_media:
             bad.append((n, 'it carries images ("media") and this llm takes only text'))
             continue
-        if e.get('media') and role != 'user':
-            bad.append((n, f'{"an" if role == "assistant" else "a"} {role or "?"} message carries images (only a user message '
-                           'can)'))
+        if e.get('media') and role not in ('user', 'assistant'):
+            bad.append((n, f'a {role or "?"} message carries images (only a user or an assistant message can)'))
             continue
         if role == 'tool' and e.get('id') in open_calls:
             open_calls.remove(e['id'])
-            msgs.append({'role': 'tool', 'tool_call_id': e['id'], 'content': text})
+            items.append({'role': 'tool', 'id': e['id'], 'text': text})
             continue
         close_calls()
         if role == 'assistant':
-            m = {'role': 'assistant', 'content': text or None}
-            calls = [c for c in e.get('calls') or [] if isinstance(c, dict)]
-            if calls:
-                m['tool_calls'] = []
-                for i, c in enumerate(calls):
-                    cid = str(c.get('id') or f'call_{len(msgs)}_{i}')
-                    m['tool_calls'].append({'id': cid, 'type': 'function', 'function': {
-                        'name': str(c.get('name') or '?'), 'arguments': json.dumps(c.get('args', {}), ensure_ascii=False)}})
-                    open_calls.append(cid)
+            calls = []
+            for i, c in enumerate(c for c in e.get('calls') or [] if isinstance(c, dict)):
+                cid = str(c.get('id') or f'call_{len(items)}_{i}')
+                calls.append({'id': cid, 'name': str(c.get('name') or '?'), 'args': c.get('args', {})})
+                open_calls.append(cid)
+            items.append({'role': 'assistant', 'text': text, 'calls': calls})
+            if e.get('media'):
+                pend.append((n, e))
+        elif role == 'tool':
+            items.append({'role': 'user', 'text': f'[tool result {e.get("name") or e.get("id") or ""}]: {text}', 'n': n, 'e': None})
+        else:
+            items.append({'role': 'user', 'text': text, 'n': n, 'e': e if e.get('media') else None})
+    close_calls()
+    return items, bad
+
+
+def raise_bad(bad):
+    """MediaError for [(n, why)] when there is any (the first one is the exception's, all of them in e.every)."""
+    if bad:
+        bad = sorted(bad, key=lambda x: x[0])
+        raise MediaError(bad[0][0], bad[0][1], bad)
+
+
+def to_messages(req, media=None):
+    """Our minimal format -> OpenAI chat messages (walk's items). A user entry with "media" (a non-empty list) gets
+    media(n, e, text) as its content (oaimedia.user_content: words, then pictures), and an assistant entry's images come in a
+    user message right after it (and after its tool results): media(n, e, PICS_NOTE). With no media function, or media on
+    another role, it raises MediaError after looking at every entry (e.every: all at once)."""
+    items, bad = walk(req, media is not None)
+    msgs = []
+    for it in items:
+        r = it['role']
+        if r == 'system':
+            msgs.append({'role': 'system', 'content': it['text']})
+        elif r == 'assistant':
+            m = {'role': 'assistant', 'content': it['text'] or None}
+            if it['calls']:
+                m['tool_calls'] = [{'id': c['id'], 'type': 'function', 'function': {
+                    'name': c['name'], 'arguments': json.dumps(c['args'], ensure_ascii=False)}} for c in it['calls']]
             elif m['content'] is None:
                 m['content'] = ''
             msgs.append(m)
-        elif role == 'tool':
-            msgs.append({'role': 'user', 'content': f'[tool result {e.get("name") or e.get("id") or ""}]: {text}'})
+        elif r == 'tool':
+            msgs.append({'role': 'tool', 'tool_call_id': it['id'], 'content': it['text']})
         else:
             try:
-                msgs.append({'role': 'user', 'content': media(n, e, text) if e.get('media') else text})
+                msgs.append({'role': 'user', 'content': it['text'] if r == 'user' and not it['e'] else
+                             media(it['n'], it['e'], PICS_NOTE if r == 'pics' else it['text'])})
             except MediaError as ex:
                 bad.append((ex.n, ex.why))
-    close_calls()
-    if bad:
-        raise MediaError(bad[0][0], bad[0][1], bad)
+    raise_bad(bad)
     return msgs
 
 
@@ -82,6 +118,21 @@ def to_tools(tooldefs):
     return out
 
 
+def args_of(raw):
+    """Return a dict from raw arguments or JSON object text; preserve any other value as {"_unparsed_arguments": raw}."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) or raw is None:
+        try:
+            parsed = json.loads(raw or "{}")      # none or empty: no arguments
+        except (TypeError, ValueError, RecursionError):
+            pass
+        else:
+            if isinstance(parsed, dict):
+                return parsed
+    return {'_unparsed_arguments': raw}
+
+
 def from_reply(full, msg):
     """An OpenAI reply (the whole JSON and its choices[0].message) -> one llm reply {"text", "calls"?, "usage"?}: usage
     from prompt_tokens and completion_tokens, plus "cached" when the upstream says how many prompt tokens came from its cache
@@ -90,11 +141,7 @@ def from_reply(full, msg):
     calls = []
     for i, tc in enumerate(msg.get('tool_calls') or []):
         f = tc.get('function') or {}
-        try:
-            args = f.get('arguments') if isinstance(f.get('arguments'), dict) else json.loads(f.get('arguments') or '{}')
-        except (ValueError, RecursionError):      # too deep to read too
-            args = {'_unparsed_arguments': f.get('arguments')}   # the agent's schema check sends the error back
-        calls.append({'id': tc.get('id') or f'call_{i}', 'name': f.get('name', ''), 'args': args})
+        calls.append({'id': tc.get('id') or f'call_{i}', 'name': f.get('name', ''), 'args': args_of(f.get('arguments'))})
     out = {'text': msg.get('content') or ''}
     if calls:
         out['calls'] = calls
