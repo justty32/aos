@@ -19,18 +19,22 @@ This file holds the details of the branch "declarations" of the base spec: edge 
 
 ## One decl file
 
-A file is bad when:
+A file is bad when it cannot be read or is not JSON. Nothing in a bad file runs; other files can still run.
 
-- It cannot be read, or is not JSON, or is not an object.
+An entry is bad when it is not a string, array or object, or when it is an object whose keys do not fit:
+
 - `requires` is missing or not an array.
 - `envs` is not an object, or a value is not a string or an array of strings.
 - `use` is not a string or an array of strings, or is empty.
-- `use_way` is present and is not the string `"shell"`.
+- `use-way` or `use_way` is present with a value other than `"shell"` or `"stdin"`.
+- Both `use-way` and `use_way` are present with different values.
 - A `$ref` cannot be resolved (see below).
 
-A bad file counts against X even when all its requires are optional. Nothing in a bad file runs; other files can still run.
+A bad entry counts against X even when all its requires are optional. Nothing in a bad entry runs; other entries and files still run.
 
 An empty `requires` passes with nothing to run.
+
+A require's place in a file is a JSON Pointer from the file root: `file#/requires/1`, `file#/2/requires/0`, or `file#/1` for a string element.
 
 References:
 
@@ -45,10 +49,10 @@ References:
 ### Shell way
 
 - The strings of an array are joined with no separator, so a newline is written inside a string (`\n`). A space at the end of one string and the start of the next is the writer's.
-- A require has no `timeout_ms`: a long one is written in the inst way.
+- A require has no `timeout_ms`: a long one is written in the stdin way.
 - `use` is the program given `-c <string>`; a `use` that is not a shell fails when it does not take `-c`.
 
-### Inst way
+### Stdin way
 
 - An inst that is not an array or an object does not run: the program gets it and says `bad inst`.
 - An inst object holds `argv` (a non-empty array), and optionally `envs` (object), `cwd` (string) and `timeout_ms` (a non-negative integer). Other fields, including `optional`, are ignored by `aos-inst`.
@@ -71,7 +75,7 @@ References:
 ## Environment
 
 - A variable in `envs` is a string. The value is not expanded by the runner: `"$AOS_OBJ"` in a shell-way require is expanded by the shell, which has the variable already.
-- `envs` of the file see no other variable of the file; the `$env` directive of an inst reads the environment of that layer.
+- `envs` of the entry see no other variable of the entry; the `$env` directive of an inst reads the environment of that layer.
 - A set `AOS_DECL_CHECKER` or `AOS_DECL_BUSY` in the caller's environment or `envs` is replaced.
 - `AOS_DECL_BUSY` of the caller is read at the start and extended with the pair of this check. A line that is not `X<TAB>Y` never matches.
 

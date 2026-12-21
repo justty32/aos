@@ -1,4 +1,4 @@
-{"_note": "0: kernel probe. 1: rename.md: refusals leave the proc intact; stopped, sleeping and added procs keep their instance and settings when renamed.",
+{"use_way": "stdin", "_note": "0: kernel probe. 1: rename.md: refusals leave the proc intact; stopped, sleeping and added procs keep their instance and settings when renamed.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},
     {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/rename.sh"}], "timeout_ms": 12000}

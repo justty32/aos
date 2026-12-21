@@ -36,6 +36,20 @@ t x-missing 1 "$(printf 'fail\tdecl.json#/requires/0\texit 1\t~\t')
 $(ok decl.json#/requires/1)
 $(ok decl.json#/requires/2)
 summary	does not fit	$F/nonex	$F/y-pass	2 passed, 1 failed, 0 optional failed, 1 files, 0 bad	~" '' K "$F/nonex" --spec "$F/y-pass"
+# recursive entries and defaults
+t string-entry 0 "$(ok decl.json)
+$(sum fits y-string '1 passed, 0 failed, 0 optional failed, 1 files, 0 bad')" '' K "$X" --spec "$F/y-string"
+t array-entry 1 "$(ok decl.json#/0)
+$(printf 'fail\tdecl.json#/1/0\texit 7\t~\t')
+$(ok decl.json#/1/1)
+$(ok decl.json#/2/requires/0)
+$(sum 'does not fit' y-array '3 passed, 1 failed, 0 optional failed, 1 files, 0 bad')" '' K "$X" --spec "$F/y-array"
+t default-bash 0 "$(ok decl.json#/requires/0)
+$(sum fits y-default '1 passed, 0 failed, 0 optional failed, 1 files, 0 bad')" '' K "$X" --spec "$F/y-default"
+t use-way-stdin 0 "$(ok decl.json#/requires/0)
+$(sum fits y-use-way '1 passed, 0 failed, 0 optional failed, 1 files, 0 bad')" '' K "$X" --spec "$F/y-use-way"
+t use-way-conflict 1 "fail	decl.json	bad file: use-way and use_way disagree
+$(sum 'does not fit' y-conflict '0 passed, 0 failed, 0 optional failed, 1 files, 1 bad')" '' K "$X" --spec "$F/y-conflict"
 # inst way: $env, envs of the file under envs of the require, $path
 t inst-way 0 "$(ok decl.json#/requires/0)
 $(ok decl.json#/requires/1)
@@ -62,9 +76,9 @@ $(ok .decl.json#/requires/0)
 $(sum fits y-order '5 passed, 0 failed, 0 optional failed, 5 files, 0 bad')" '' K "$X" --spec "$F/y-order"
 # bad files, the others still run; no decl file at all
 t bad-files 1 "fail	decl/a-notjson.json	bad file: not JSON
-fail	decl/b-bash.json	bad file: use_way must be \"shell\" or absent
+fail	decl/b-bash.json	bad file: use-way must be \"shell\" or \"stdin\"
 fail	decl/c-noreq.json	bad file: requires missing or not an array
-fail	decl/d-array.json	bad file: not an object
+fail	decl/d-array.json#/0	bad file: not a string, array or object
 $(ok decl/e-good.json#/requires/0)
 $(sum 'does not fit' y-bad '1 passed, 0 failed, 0 optional failed, 5 files, 4 bad')" '' K "$X" --spec "$F/y-bad"
 t no-decl-file 1 "fail	-	bad file: no decl in $F/y-none

@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: main.sh, the rules of main.md that change things (exec, quick exit, kill, add, rm, procs), on children it starts and removes. 0: the probe.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},

@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: main-detail.sh, the table of main-detail.md (what each command does to each kind of proc), on children it starts and removes. 0: the probe.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},

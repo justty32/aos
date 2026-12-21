@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: exec.sh, the exec flags --cwd, --name, --env of exec.md, on children it starts and removes under X. 0: the probe, kernel ls exits 0.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},

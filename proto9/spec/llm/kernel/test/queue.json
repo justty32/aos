@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: llm status probes the kind; 1 (optional: calls the model): call numbers, queue envelope and order, hold and go, drop, move_to, and timed release.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},

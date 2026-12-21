@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: agent status probe. 1 (optional: calls the model): park.md: ask and chat on a parked round, separate round IDs, listen and retry, and cancel by ID or all.",
   "requires": [
     ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],

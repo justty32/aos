@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: llm status probes the kind; 1 (optional: calls the model): generic before_call registration and llm-specific envelope, content and blocking checks.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},

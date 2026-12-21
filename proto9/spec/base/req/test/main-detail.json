@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: main-detail of base/req against a fake endpoint (req-detail.sh): the first line's quoting, the pointer file (token, ok, 125 when not ok within 1 s), a plain file is no sock, the order N, mapping .sock, N/.sock, N.sock and no fallback to the next.",
   "requires": [
     {

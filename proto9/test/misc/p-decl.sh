@@ -17,7 +17,7 @@ chk() {
 ck() { if eval "$3"; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; printf '  | %s (%s ms)\n' "$2" "$MS"; printf '%s\n' "$OUT" | sed 's/^/  | /'; fi; }
 
 # F1: an inst command that ignores SIGTERM is stopped at the limit (2000 ms), not when it ends (6 s)
-mk f1 '{"requires": [["sh","-c","trap \"\" TERM; sleep 6; exit 0"]]}'
+mk f1 '{"use_way":"stdin","requires": [["sh","-c","trap \"\" TERM; sleep 6; exit 0"]]}'
 chk f1
 ck f1-inst-ignores-term "timeout 2000ms, back within 4500 ms" '[ "$MS" -lt 4500 ] && printf "%s" "$OUT" | grep -q "timeout 2000ms"'
 
@@ -32,7 +32,7 @@ chk f2
 ck f2-exit0-with-bg-child "ok, back within 3500 ms" '[ "$MS" -lt 3500 ] && printf "%s" "$OUT" | grep -q "^ok.*exit 0"'
 
 # F3: timeout_ms 0 is a limit of 1000 ms
-mk f3 '{"requires": [{"argv":["sh","-c","sleep 4; exit 0"],"timeout_ms":0}]}'
+mk f3 '{"use_way":"stdin","requires": [{"argv":["sh","-c","sleep 4; exit 0"],"timeout_ms":0}]}'
 chk f3
 ck f3-timeout-zero "timeout 1000ms, back within 3000 ms" '[ "$MS" -lt 3000 ] && printf "%s" "$OUT" | grep -q "timeout 1000ms"'
 

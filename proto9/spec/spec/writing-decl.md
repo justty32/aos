@@ -22,7 +22,7 @@ Not written as requires: `impl.md`, rules that say "should", "suggested" or "up 
 
 X fits when every required require exits 0 and no file is bad. There is no expected exit code. A rule that expects a non-zero code checks it inside the require's own shell, `<call>; [ $? -eq 2 ]`, with no pipe hiding the code, and is guarded (see "Guard every negative").
 
-A costly require or one not for every reader is optional, especially one that makes X call its model. Write it as an inst object with `"optional": true`. The probe stays required.
+A costly require or one not for every reader is optional, especially one that makes X call its model. Write it as an inst object with `"optional": true` in a stdin-way entry. The probe stays required.
 
 ## Probe first
 

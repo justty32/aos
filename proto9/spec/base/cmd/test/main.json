@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: base/cmd main on the aos executable in a temp folder (cmd-main.sh): write, create, remove, wstat defaults, several paths, aos mv, exec words.",
   "requires": [
     {

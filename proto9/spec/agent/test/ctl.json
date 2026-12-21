@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: agent status probe. 1 (optional: calls the model): ctl.md: pause, resume, cancel, history and system edits, and clear with an unfinished round or queued input.",
   "requires": [
     ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],

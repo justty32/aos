@@ -10,13 +10,18 @@ S='"use_way": "shell"'
 mk y-pass/decl.json "{$S, \"requires\": [\"test -d \\\"\$AOS_OBJ\\\"\", [\"echo a;\", \" echo b\"], \"test \\\"\$AOS_SPEC\\\" = $F/y-pass\"]}"
 mk y-fail/decl.json "{$S, \"requires\": [\"echo before; exit 3\", \"true\", \"echo reason line >&2; exit 1\"]}"
 mk y-exit0/decl.json "{$S, \"requires\": [\"echo oops >&2\", \"echo error; echo FAIL\"]}"
-mk y-inst/decl.json '{"envs": {"K": "file", "K2": ["a", "b"]}, "requires": [["test", "-d", {"$env": "AOS_OBJ"}],
+mk y-string/decl.json '"[[ -d \"$AOS_OBJ\" && /dev/stdin -ef /dev/null ]]"'
+mk y-array/decl.json '["true", ["exit 7", {"$ref": "#/0"}], {"requires": ["true"]}]'
+mk y-default/decl.json '{"requires": ["[[ -d \"$AOS_OBJ\" ]]"]}'
+mk y-use-way/decl.json '{"use-way": "stdin", "requires": [["true"]]}'
+mk y-conflict/decl.json '{"use-way": "stdin", "use_way": "shell", "requires": ["true"]}'
+mk y-inst/decl.json '{"use_way": "stdin", "envs": {"K": "file", "K2": ["a", "b"]}, "requires": [["test", "-d", {"$env": "AOS_OBJ"}],
   {"argv": ["sh", "-c", "test \"$K\" = inst"], "envs": {"K": "inst"}}, ["sh", "-c", "test \"$K\" = file -a \"$K2\" = ab"],
   {"argv": ["sh", "-c", "test \"$P\" = \"$AOS_OBJ/sub/f\""], "envs": {"P": {"$env": "AOS_OBJ", "$path": "sub/f"}}}]}'
-mk y-optional/decl.json '{"example": {"argv": ["false"], "optional": true},
+mk y-optional/decl.json '{"use_way": "stdin", "example": {"argv": ["false"], "optional": true},
   "requires": [{"$ref": "#/example"}, {"argv": ["true"], "optional": true}]}'
-mk y-optional-false/decl.json '{"requires": [{"argv": ["false"], "optional": false}]}'
-mk y-optional-mixed/decl.json '{"requires": [{"argv": ["false"], "optional": 1}, {"argv": ["false"], "optional": true}]}'
+mk y-optional-false/decl.json '{"use_way": "stdin", "requires": [{"argv": ["false"], "optional": false}]}'
+mk y-optional-mixed/decl.json '{"use_way": "stdin", "requires": [{"argv": ["false"], "optional": 1}, {"argv": ["false"], "optional": true}]}'
 # the four places, in order; dot-files, other names and folders skipped
 for p in decl/b.json decl/a.json decl.json .decl/z.json .decl.json; do mk "y-order/$p" "{$S, \"requires\": [\"true\"]}"; done
 mk y-order/decl/.hid.json "{$S, \"requires\": [\"false\"]}"; mk y-order/decl/note.txt 'x'; mk y-order/decl/dir.json/in.json "{$S, \"requires\": [\"false\"]}"
@@ -25,7 +30,7 @@ mk y-bad/decl/a-notjson.json '{nope'
 mk y-bad/decl/b-bash.json '{"use_way": "bash", "requires": ["true"]}'
 mk y-bad/decl/c-noreq.json '{"use_way": "shell"}'
 mk y-bad/decl/d-array.json '[1]'
-mk y-bad/decl/e-good.json '{"requires": [["true"]]}'
+mk y-bad/decl/e-good.json '{"use_way": "stdin", "requires": [["true"]]}'
 mkdir -p y-none
 # use: ./relative to the decl file, a bare name in PATH, missing
 mk y-use/decl/rel.json "{$S, \"use\": \"./myuse\", \"requires\": [\"ok1\"]}"
@@ -51,9 +56,9 @@ mk y-test/decl.json "{$S, \"requires\": [\"false\"]}"
 mk y-test/test/t.json "{$S, \"requires\": [\"true\", \"true\"]}"
 mk y-test/test/.hid.json "{$S, \"requires\": [\"false\"]}"
 mk y-v/decl.json "{$S, \"requires\": [\"true\", [\"echo \\\"q\\\"\", \";\"]], \"_note\": \"x\"}"
-mk y-vinst/decl.json '{"requires": [["true", {"$env": "AOS_OBJ"}], {"argv": ["true"], "timeout_ms": 10}]}'
+mk y-vinst/decl.json '{"use_way": "stdin", "requires": [["true", {"$env": "AOS_OBJ"}], {"argv": ["true"], "timeout_ms": 10}]}'
 # AOS_DECL_CHECKER and AOS_DECL_BUSY are not changed by envs
 mk y-res/decl.json "{$S, \"envs\": {\"AOS_DECL_CHECKER\": \"/bad\", \"AOS_DECL_BUSY\": \"junk\"}, \"requires\": [\"test \\\"\$AOS_DECL_CHECKER\\\" != /bad -a -x \\\"\$AOS_DECL_CHECKER\\\"\",
   \"printf '%s' \\\"\$AOS_DECL_BUSY\\\" | grep -q 'junk' && exit 1; printf '%s' \\\"\$AOS_DECL_BUSY\\\" | grep -qF \\\"\$AOS_OBJ\\\"\"]}"
-mk y-res/decl/inst.json '{"envs": {"AOS_DECL_CHECKER": "/bad"}, "requires": [{"argv": ["sh", "-c", "test \"$AOS_DECL_CHECKER\" != /bad -a \"$AOS_DECL_BUSY\" != junk"],
+mk y-res/decl/inst.json '{"use_way": "stdin", "envs": {"AOS_DECL_CHECKER": "/bad"}, "requires": [{"argv": ["sh", "-c", "test \"$AOS_DECL_CHECKER\" != /bad -a \"$AOS_DECL_BUSY\" != junk"],
   "envs": {"AOS_DECL_CHECKER": "/bad", "AOS_DECL_BUSY": "junk"}}]}'

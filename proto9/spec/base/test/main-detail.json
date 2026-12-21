@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: base main-detail on real metatable programs in a temp folder: md-lookup.sh (File names and lookup: AOS_MTPP order, empty and refused parts, what counts, mapping, the meta key of .aosm) and md-run.sh (Who runs the program: argv, AOS_OBJ, AOS_OP, cwd, exit code; the recursion guard; exec).",
   "requires": [
     {

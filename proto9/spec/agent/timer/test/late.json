@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: adds a real timer, checks its name and its line in ls, waits for it to fire at most 2 s after add, and removes it (late.sh).",
   "requires": [
     {

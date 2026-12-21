@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: llm status probes the kind; 1 (optional: calls the model): remove and add a live carrier's llm domain, verify retained state and exercise the generic ext checks.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},

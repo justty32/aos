@@ -1,4 +1,4 @@
-{"_note": "0: attention status probes the kind; 1: ask, notify, check/record, listen, rm, get and ls on the private fixture.",
+{"use_way": "stdin", "_note": "0: attention status probes the kind; 1: ask, notify, check/record, listen, rm, get and ls on the private fixture.",
  "envs": {"AT2_WITHDRAWN": "withdrawn"},
  "requires": [
    ["aos", "req", {"$env": "AOS_OBJ"}, "attention", "status"],

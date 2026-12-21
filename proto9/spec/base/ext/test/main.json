@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test: the generic round trip of base/ext on X's top (ext-main.sh): ls, add, rm, add again, rm of a name not carried, refusals of an unknown or a bad name, one English line each. Add/rm is on a name X's top can take on: 'kernel' (an agent).",
   "requires": [
     {

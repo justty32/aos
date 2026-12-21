@@ -25,7 +25,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 | Name | Files | What |
 |---|---|---|
-| check | check.sh, check-more.sh, check-build.sh | `checker/decl-check`, offline (X a plain folder or missing, no aos running): shell way and inst way, exit code only, the four places, bad files, `use` lookup, `$ref`, cycle, the 2000 ms limit (one case, about 2 s), signal death, `--test`, `-v`, optional, exit codes 0/1/2, the reserved names; `aos-inst` itself. Time columns are blanked, the rest is compared. Fixtures are built by check-build.sh under `<work>/check/f` |
+| check | check.sh, check-more.sh, check-build.sh | `checker/decl-check`, offline (X a plain folder or missing, no aos running): shell and stdin ways, exit code only, the four places, bad files, `use` lookup, `$ref`, cycle, the 2000 ms limit (one case, about 2 s), signal death, `--test`, `-v`, optional, exit codes 0/1/2, the reserved names; `aos-inst` itself. Time columns are blanked, the rest is compared. Fixtures are built by check-build.sh under `<work>/check/f` |
 
 `lib.sh` holds the shared helpers (`init`, `t`, `finish`), sourced by every harness.
 

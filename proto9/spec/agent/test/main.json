@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: agent status probe. 1 (optional: calls the model): main.md: say, ask timeouts, listen, shared and queued rounds, and chat through EOF.",
   "requires": [
     ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],

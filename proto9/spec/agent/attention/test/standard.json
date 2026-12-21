@@ -1,4 +1,4 @@
-{"_note": "0: attention status probes the kind; 1: live standard and limits files, form, language, cost, ordering and batching.",
+{"use_way": "stdin", "_note": "0: attention status probes the kind; 1: live standard and limits files, form, language, cost, ordering and batching.",
  "envs": {"AT2_OVER": "over limit 1 (waiting each now): used 2, max 1"},
  "requires": [
    ["aos", "req", {"$env": "AOS_OBJ"}, "attention", "status"],

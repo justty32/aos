@@ -1,4 +1,4 @@
-{"_note": "0: kernel probe. 1: log.md: default silence, pathname rules, append on start and wake, and the failing start's log tail.",
+{"use_way": "stdin", "_note": "0: kernel probe. 1: log.md: default silence, pathname rules, append on start and wake, and the failing start's log tail.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},
     {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/log.sh"}], "timeout_ms": 12000}

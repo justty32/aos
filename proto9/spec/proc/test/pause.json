@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "Runs only with --test (changes X, puts it back). 0: the probe, state exits 0. 1: pause.sh, the rules of pause.md that change things; optional, so X without it passes.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "state"]},

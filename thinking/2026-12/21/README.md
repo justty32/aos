@@ -30,3 +30,4 @@
 | [root-readme-1221](root-readme-1221/README.md) | 根 README 改寫成門面（新人卡點 K2）：照他 12-14 的話改用英文，先說 aos 是什麼，再列三樣組成（概念、界面與規範、一套基礎實作），接著是安裝與起動、repo 地圖、授權；開發史搬到 wf/readme-history.md。 |
 | [readme-zh-check-1221](readme-zh-check-1221/README.md) | 根 README 加繁中版 README.zh-TW.md，兩檔頂端加語言連結；新人第 1 站今天沒跑，留到明天。 |
 | [small-fix-2-1221](small-fix-2-1221/README.md) | 新人第四輪卡點 K18～K21 修掉（K22 系統提示沒空間、留在手冊），llm 呼叫拒收沒有 "text" 的 history 訊息，spec-zh 的預設路徑兩台都能用。 |
+| [decl-shell-1221](decl-shell-1221/README.md) | 線 decl-shell-1221：decl 改成預設 bash——一份 decl 可以是字串、陣列或物件；物件的 use／use-way／envs 都可不寫（預設 /usr/bin/bash、shell、不加），use-way 另收 stdin（原 inst 法）。 |

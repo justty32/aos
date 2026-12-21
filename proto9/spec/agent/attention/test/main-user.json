@@ -1,4 +1,4 @@
-{"_note": "0: attention status probes the kind; 1: next, later, answer, drop and user-state with a private delivery peer.",
+{"use_way": "stdin", "_note": "0: attention status probes the kind; 1: next, later, answer, drop and user-state with a private delivery peer.",
  "envs": {
    "AT2_DROPPED": "dropped",
    "AT2_NEVER": "user-state afk (never set)",

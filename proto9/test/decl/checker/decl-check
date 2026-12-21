@@ -41,14 +41,11 @@ def rres(v, path):
         raise ValueError("bad $ref: %s" % e)
 
 
-def load_decl(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError) as e:
-        return None, "not JSON: %s" % str(e)[:100]
+def read_entry(d, path, ptr):
+    if isinstance(d, str):
+        return {"envs": {}, "use": None, "shell": True, "requires": [(ptr, d)]}, None
     if not isinstance(d, dict):
-        return None, "not an object"
+        return None, "not a string, array or object"
     if not isinstance(d.get("requires"), list):
         return None, "requires missing or not an array"
     try:
@@ -59,12 +56,46 @@ def load_decl(path):
         use = declref.text(rres(d["use"], path)) if "use" in d else None
         if use == "":
             return None, "use is empty"
-        if "use_way" in d and d["use_way"] != "shell":
-            return None, 'use_way must be "shell" or absent'
-        reqs = [rres(r, path) for r in d["requires"]]     # every $ref is resolved before anything runs; one that fails makes the file bad
+        if "use-way" in d and "use_way" in d and d["use-way"] != d["use_way"]:
+            return None, "use-way and use_way disagree"
+        way = d.get("use-way", d.get("use_way", "shell"))
+        if way not in ("shell", "stdin"):
+            return None, 'use-way must be "shell" or "stdin"'
+        # Resolve every require before running any: a bad ref makes this entry bad.
+        reqs = [("%s/requires/%d" % (ptr, i), rres(r, path)) for i, r in enumerate(d["requires"])]
     except ValueError as e:
         return None, str(e)
-    return {"envs": envs, "use": use, "shell": "use_way" in d, "requires": reqs}, None
+    return {"envs": envs, "use": use, "shell": way == "shell", "requires": reqs}, None
+
+
+def entries(d, path, ptr):
+    if isinstance(d, dict) and "$ref" in d:
+        try:
+            d = rres(d, path)
+        except ValueError as e:
+            yield path, ptr, None, str(e)
+            return
+    if isinstance(d, list):
+        for i, entry in enumerate(d):
+            yield from entries(entry, path, "%s/%d" % (ptr, i))
+    else:
+        decl, why = read_entry(d, path, ptr)
+        yield path, ptr, decl, why
+
+
+def declarations(files):
+    for path in files:
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError) as e:
+            yield path, "", None, "not JSON: %s" % str(e)[:100]
+            continue
+        yield from entries(d, path, "")
+
+
+def location(rel, ptr):
+    return rel + "#" + ptr if ptr else rel
 
 
 def parse(args):
@@ -93,7 +124,7 @@ def parse(args):
 
 
 def main(argv):
-    """The checker: prints one line per require and the summary; -> the exit code (0 fits, 1 does not fit, 2 usage)."""
+    """The checker: prints one line per require or bad entry, then the summary; -> the exit code (0 fits, 1 does not fit, 2 usage)."""
     t0 = time.time()
     try:
         x, y, test, verbose = parse(argv)
@@ -102,7 +133,7 @@ def main(argv):
         return 2
     beens = [b for b in os.environ.get("AOS_DECL_BUSY", "").split("\n") if b]
     pair = x + "\t" + y
-    passed = failed = optional_failed = nfiles = bad = 0
+    passed = failed = optional_failed = bad = 0
     files = []
     if pair in beens:
         out("pass", "-", "cycle: already being checked")
@@ -111,23 +142,21 @@ def main(argv):
         if not files:
             out("fail", "-", "bad file: no decl in " + y)
             bad += 1
-    for path in files:
+    for path, ptr, decl, why in declarations(files):
         rel = os.path.relpath(path, y)
-        nfiles += 1
-        decl, why = load_decl(path)
         if why:
-            out("fail", rel, "bad file: " + why)
+            out("fail", location(rel, ptr), "bad file: " + why)
             bad += 1
             continue
         shell = decl["shell"]
-        use = decl["use"] or ("/bin/sh" if shell else os.path.join(HERE, "aos-inst"))
+        use = decl["use"] or ("/usr/bin/bash" if shell else os.path.join(HERE, "aos-inst"))
         env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y)
         env.update(decl["envs"])
         env["AOS_DECL_CHECKER"] = SELF
         env["AOS_DECL_BUSY"] = "\n".join(beens + [pair])
         exe = declrun.find(use, os.path.dirname(path), env.get("PATH"))
-        for i, req in enumerate(decl["requires"]):
-            where = "%s#/requires/%d" % (rel, i)
+        for req_ptr, req in decl["requires"]:
+            where = location(rel, req_ptr)
             optional = not shell and isinstance(req, dict) and req.get("optional") is True
             verdict = "optional" if optional else "fail"
             if shell:
@@ -166,7 +195,7 @@ def main(argv):
             optional_failed += optional
             failed += not optional
     fits = failed == 0 and bad == 0
-    counts = "%d passed, %d failed, %d optional failed, %d files, %d bad" % (passed, failed, optional_failed, nfiles, bad)
+    counts = "%d passed, %d failed, %d optional failed, %d files, %d bad" % (passed, failed, optional_failed, len(files), bad)
     out("summary", "fits" if fits else "does not fit", x, y, counts, "%dms" % int((time.time() - t0) * 1000))
     return 0 if fits else 1
 

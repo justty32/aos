@@ -1,4 +1,5 @@
 {
+  "use_way": "stdin",
   "_note": "0: agent status probe. 1 (optional: calls the model): detail.md: argument splitting, history ranges, numbering, and long entries.",
   "envs": {
     "AM_RANGE_OUTSIDE": "range \"8-3\" is outside 1-7",

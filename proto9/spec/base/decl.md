@@ -12,7 +12,7 @@ Object, exec, `AOS_OBJ`: see main ([main.md](main.md)). Request: see aos-spec/ba
 
 Y is a spec folder when it holds decl files. No other mark is needed, and no object writes a declaration about itself: nothing writes `X/.decl`.
 
-- X fits Y when every required require of every decl file of Y passes on X and no file is bad. A failing optional require is listed but does not stop X from fitting.
+- X fits Y when every required require of every decl file of Y passes on X and no file or entry is bad. A failing optional require is listed but does not stop X from fitting.
 - A folder with no decl file is not a spec: nothing fits it.
 - A decl file belongs to Y, not to X. The same X may be checked against any number of folders.
 
@@ -30,37 +30,61 @@ Y/decl/*.json   Y/decl.json   Y/.decl/*.json   Y/.decl.json
 
 ## One decl file
 
-A decl file is one JSON object.
+A decl file holds one decl entry. An entry is a string, an array or an object.
+
+- A string is one required Bash command, run as `/usr/bin/bash -c <string>`.
+- An array holds entries (strings, arrays or objects). All run in order. A failing element fails only itself: the others still run, as with separate decl files.
+- An object has the keys in the table.
 
 | Key | Meaning |
 |---|---|
 | `requires` | Array, required, may be empty: the commands that show how to check the rules (see "The two ways") |
-| `use` | String, or array of strings joined with no separator: the program that runs each require (see "Finding use") |
-| `use_way` | Absent, or the string `"shell"`: how a require is handed to `use` |
-| `envs` | Object: each value a string, or an array of strings joined with no separator; added to the environment (see "Environment") |
+| `use` | String, or array of strings joined with no separator: the program that runs each require (see "Finding use"); defaults to `/usr/bin/bash` in the shell way and `aos-inst` in the stdin way |
+| `use-way` | `"shell"` or `"stdin"`; defaults to `"shell"`. Both this spelling and the older `use_way` are read. If both are present with different values, the entry is bad |
+| `envs` | Object: each value a string, or an array of strings joined with no separator; added to the environment (see "Environment"); defaults to adding nothing |
+
+`use`, `use-way` and `envs` may all be left out. The defaults are `/usr/bin/bash`, `"shell"` and nothing added.
+
+The recommended object form:
+
+```json
+{"use": "/usr/bin/bash", "use-way": "shell", "envs": {"WORD": "help"}, "requires": ["aos req \"$AOS_OBJ\" \"$WORD\""]}
+```
+
+A string file:
+
+```json
+"aos req \"$AOS_OBJ\" help"
+```
+
+An array file:
+
+```json
+["aos req \"$AOS_OBJ\" help", {"requires": ["aos req \"$AOS_OBJ\" state"]}]
+```
 
 - Other keys, such as `_note`, are ignored.
-- `{"$ref": "file#/pointer"}` may stand for any value in `envs`, `use` or `requires`. The file is relative to the decl file; an array of refs merges. The runner resolves it before anything runs.
-- A file that is not a JSON object, or has a key that does not fit, is a bad file: that file fails and the others can still run (see details).
+- `{"$ref": "file#/pointer"}` may stand for any value in `envs`, `use` or `requires`, or for a whole entry. The file is relative to the decl file; an array of refs merges. The runner resolves it before anything in the entry runs.
+- A bad entry fails without running; other entries and files still run (see details).
 
 ## The two ways
 
 ### Shell way
 
-`"use_way": "shell"`. Each require is a string, or an array of strings joined with no separator. The runner runs `<use> -c <string>`; `use` is `/bin/sh` when absent. stdin is `/dev/null`. This is the preferred way.
+`"use-way": "shell"`, or `use-way` absent. Each require is a string, or an array of strings joined with no separator. The runner runs `<use> -c <string>`; `use` is `/usr/bin/bash` when absent. stdin is `/dev/null`. This is the preferred way.
 
 ```
-{"use_way": "shell", "requires": ["aos req \"$AOS_OBJ\" help", "aos req \"$AOS_OBJ\" state"]}
+{"use-way": "shell", "requires": ["aos req \"$AOS_OBJ\" help", "aos req \"$AOS_OBJ\" state"]}
 ```
 
 - A require of any other type fails without running.
 
-### Inst way
+### Stdin way
 
-`use_way` absent. Each require is an argv array, or an inst object with `argv` and optional fields `envs`, `cwd`, `timeout_ms` and `optional`. The runner sends it as one JSON line on stdin to `use`, which is `aos-inst` when absent.
+`"use-way": "stdin"`. Each require is an inst: an argv array, or an inst object with `argv` and optional fields `envs`, `cwd`, `timeout_ms` and `optional`. The runner sends it as one JSON line on stdin to `use`, which is `aos-inst` when absent.
 
 ```
-{"requires": [["aos", "req", {"$env": "AOS_OBJ"}, "help"]]}
+{"use-way": "stdin", "requires": [["aos", "req", {"$env": "AOS_OBJ"}, "help"]]}
 ```
 
 - The runner provides a program that does what "aos-inst" says.
@@ -76,10 +100,10 @@ A decl file is one JSON object.
 
 ## Required and optional
 
-An inst object in an inst-way file may carry `"optional": true`. Every other require is required. A string or array is always required. To make a shell command optional, write it as an inst object in an inst-way file:
+An inst object in a stdin-way entry may carry `"optional": true`. Every other require is required. A string entry, string require or array require is always required. To make a shell command optional, write it as an inst object in a stdin-way entry:
 
 ```
-{"argv": ["sh", "-c", "..."], "optional": true}
+{"use-way": "stdin", "requires": [{"argv": ["sh", "-c", "..."], "optional": true}]}
 ```
 
 ## Finding use
@@ -89,7 +113,7 @@ An inst object in an inst-way file may carry `"optional": true`. Every other req
 - An absolute path is used as it is.
 - A name with a `/` that is not absolute (`./sh`) counts from the folder of the decl file it is written in.
 - A bare name is looked up in the `PATH` of the environment the require runs in (see "Environment").
-- If `use` is not found or not executable, each require of that file fails.
+- If `use` is not found or not executable, each require of that entry fails.
 
 ## Environment
 
@@ -97,8 +121,8 @@ A require runs with these layers, a later one over an earlier:
 
 - The caller's environment.
 - `AOS_OBJ`, the absolute path of X, and `AOS_SPEC`, the absolute path of Y.
-- The file's `envs`.
-- In the inst way, the `envs` of the inst.
+- The entry's `envs`.
+- In the stdin way, the `envs` of the inst.
 
 The runner then sets two reserved names. Neither can be changed by `envs`.
 
@@ -109,7 +133,7 @@ The runner then sets two reserved names. Neither can be changed by `envs`.
 
 ## Time limit
 
-Each require has 2000 ms. In the inst way with `timeout_ms` N, N + 1000 ms. On the limit the runner sends SIGTERM to the require's process group, waits 0.5 s, then SIGKILL; the require fails.
+Each require has 2000 ms. In the stdin way with `timeout_ms` N, N + 1000 ms. On the limit the runner sends SIGTERM to the require's process group, waits 0.5 s, then SIGKILL; the require fails.
 
 ## Result of a require
 
