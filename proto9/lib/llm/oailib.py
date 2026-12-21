@@ -20,6 +20,19 @@ class MediaError(Exception):
 PICS_NOTE = 'These are the images of your previous reply.'     # the words of the user message that follows an assistant message's images
 
 
+def textless(history):
+    """-> the numbers (counting from 1) of history objects without a string 'text' or non-empty 'media' or 'calls' lists."""
+    return [n for n, e in enumerate(history, 1) if isinstance(e, dict) and not isinstance(e.get('text'), str)
+            and not any(isinstance(e.get(k), list) and e[k] for k in ('media', 'calls'))]
+
+
+def textless_why(ns):
+    """-> the English reason for refusing the call, given a non-empty list of message numbers from textless."""
+    what, verb = ('message', 'has') if len(ns) == 1 else ('messages', 'have')
+    return (f'history {what} {", ".join(map(str, ns))} {verb} no "text" '
+            '(a message is {"role", "text"}; "content" is not read): nothing was sent')
+
+
 def walk(req, takes_media):
     """Our minimal format -> the items every vendor format is made from, one item for each chat message (so a call's made-up
     id counts the same everywhere): {"role": "system"|"user"|"assistant"|"tool"|"pics", ...}. A tool entry with no matching call

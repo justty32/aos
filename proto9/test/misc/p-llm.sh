@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-llm.sh: a broken HTTP 200 reply or malformed `tools` gives the documented error from openai-text and the llm kernel (ledger line, no traceback).
+# p-llm.sh: a broken HTTP 200 reply, malformed `tools`, or missing `text` gives the documented error from openai-text and the llm kernel (ledger line, no traceback).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init llm "$1" "$2"
@@ -29,6 +29,7 @@ python3 "$W/srv.py" "$W/port" & SPID=$!
 for i in $(seq 50); do [ -s "$W/port" ] && break; sleep 0.1; done
 URL=http://127.0.0.1:$(cat "$W/port")
 REQ='{"history":[{"role":"user","text":"hi"}]}'
+TEXTLESS='{"history":[{"role":"user","content":"hi"}]}'
 direct() {   # direct NAME WANT-RC WANT-OUT-REGEX [stdin]: stdout must be a one-line error, stderr empty
   local o e rc; o=$(printf '%s' "${4:-$REQ}" | "$H/lib/llm/openai-text" --url "$URL/$1" --model m 2>"$W/err"); rc=$?; e=$(cat "$W/err")
   if [ "$rc" = "$2" ] && printf '%s' "$o" | grep -Eq "$3" && [ -z "$e" ]; then pass=$((pass+1)); echo "PASS direct-$1"
@@ -38,6 +39,7 @@ for b in notjson array nomsg nullmsg strmsg content argsnum callstr; do direct $
 direct good 0 '"text": "ok"'
 direct good 2 '^openai-text: .*tools' '{"history":[],"tools":["x"]}'
 direct good 2 '^openai-text: .*tools' '{"history":[],"tools":"abc"}'
+direct good 2 'has no "text"' "$TEXTLESS"
 
 # the kernel: a model on the fake upstream; the call fails with exit 1, a ledger line is written, no internal error
 if ! out=$(aos-boot "$W/r" 2>&1); then fail=$((fail+1)); echo "FAIL boot"; echo "$out" | sed 's/^/  | /'; finish; exit; fi
@@ -57,4 +59,7 @@ for b in nullmsg strmsg argsnum notjson; do
      && ! printf '%s' "$o" | grep -q 'internal error' && [ "$n" -ge 1 ]; then pass=$((pass+1)); echo "PASS kernel-$b"
   else fail=$((fail+1)); echo "FAIL kernel-$b"; printf '  rc=%s ledger=%s out=%s\n' "$rc" "$n" "$o"; fi
 done
+o=$(printf '%s' "$TEXTLESS" | aos req "$P" llm call --model good --from p-llm); rc=$?
+if [ "$rc" = 2 ] && printf '%s' "$o" | grep -Fq 'has no "text"'; then pass=$((pass+1)); echo "PASS kernel-textless"
+else fail=$((fail+1)); echo "FAIL kernel-textless"; printf '  rc=%s out=%s\n' "$rc" "$o"; fi
 finish

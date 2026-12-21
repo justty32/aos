@@ -13,7 +13,7 @@ gen --out DIR writes DIR/<rel>, no record, no pairing check. adopt copies DIR/<r
 check only runs the checks (no model, no write).
 --model sol|sol-high (default sol: llm-proxy, effort low/high) | haiku|sonnet (claude -p); --effort E overrides the effort of sol.
 --via ROOT: send each page to the fsm agent spec-translator at ROOT instead (one at a time, its history cleared).
-Env: SPEC_ZH_PROXY (llm-proxy root), SPEC_ZH_FROM (the --from path of aos req). Exit: 0 all ok; 1 a page or pairing failed; 2 usage error."""
+Env: SPEC_ZH_PROXY (defaults to the live llm-proxy), SPEC_ZH_FROM (--from; defaults to AOS_AGENT_SELF or the live repo-aos main). Exit: 0 all ok; 1 a page or pairing failed; 2 usage error."""
 import functools
 import os
 import sys

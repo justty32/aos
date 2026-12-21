@@ -29,3 +29,4 @@
 | [status-pictures-1221](status-pictures-1221/README.md) | status-pictures-1221：點子 5 第 3 步——agent 真的生圖、看圖、修圖，量出生圖能做到哪，寫進手冊 pictures.md 一段；結論是文字仍為預設，生圖只當給人看的那一張。 |
 | [root-readme-1221](root-readme-1221/README.md) | 根 README 改寫成門面（新人卡點 K2）：照他 12-14 的話改用英文，先說 aos 是什麼，再列三樣組成（概念、界面與規範、一套基礎實作），接著是安裝與起動、repo 地圖、授權；開發史搬到 wf/readme-history.md。 |
 | [readme-zh-check-1221](readme-zh-check-1221/README.md) | 根 README 加繁中版 README.zh-TW.md，兩檔頂端加語言連結；新人第 1 站今天沒跑，留到明天。 |
+| [small-fix-2-1221](small-fix-2-1221/README.md) | 新人第四輪卡點 K18～K21 修掉（K22 系統提示沒空間、留在手冊），llm 呼叫拒收沒有 "text" 的 history 訊息，spec-zh 的預設路徑兩台都能用。 |

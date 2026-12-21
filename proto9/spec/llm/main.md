@@ -50,6 +50,7 @@ An llm run with the word `help` prints what it accepts and does nothing else. `h
 
 A message is `{"role": "user|assistant|tool", "text": "..."}`:
 
+- A message without a string `"text"` and without a non-empty `"media"` or `"calls"` list is a wrong call: the llm sends no part of the call, returns a non-zero exit code (not 3), and names the message on stdout (counting from 1). An empty `"text"` is allowed.
 - An assistant message may also carry `"calls": [{"id", "name", "args"}]`.
 - A tool message must carry `"id"`: the call it answers.
 - A message may also carry `"media"`, its attached images: for a user message see the branch [media.md](media.md), for an assistant message see the branch [image-gen.md](image-gen.md).

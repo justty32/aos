@@ -318,6 +318,9 @@ def start(prog, images=None):
     if not isinstance(req, dict) or not isinstance(req.get('history') or [], list) \
             or not all(isinstance(e, dict) for e in req.get('history') or []):
         die('stdin must be {"system", "history": [message, ...], "tools"}', 2)
+    ns = O.textless(req.get('history') or [])
+    if ns:
+        die(O.textless_why(ns), 2)
     if not isinstance(req.get('tools') or [], list) or not all(isinstance(t, dict) for t in req.get('tools') or []):
         die('stdin "tools" must be a list of tool definitions (objects)', 2)
     if images is None:       # the whole history as received, before --fresh trims it (aos-spec/llm main)

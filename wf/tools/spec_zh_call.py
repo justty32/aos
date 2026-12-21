@@ -10,8 +10,6 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 SYSTEM = os.path.join(HERE, 'spec_zh_system.md')
 TIMEOUT = 300
 PROXY_MODELS = {'sol': 'low', 'sol-high': 'high'}   # model name -> default effort; the others go to the claude CLI
-PROXY_ROOT = '/home/lorkhan/aos/run/kernel/procs/llm-proxy'      # override: SPEC_ZH_PROXY
-PROXY_FROM = '/home/lorkhan/aos/run/kernel/procs/repo-aos/kernel/procs/main'   # override: SPEC_ZH_FROM
 EFFORT = None   # set by the --effort flag
 VIA = None      # set by the --via flag: the root of the fsm agent spec-translator, which then gets every page
 
@@ -40,11 +38,24 @@ def make_argv(model):
             '--no-session-persistence', '--system-prompt-file', SYSTEM, '--output-format', 'json']
 
 
+def run_root():
+    """-> the live tree root on either machine."""
+    run = os.path.expanduser('~/aos/run')
+    root = os.path.join(run, 'root')
+    return root if os.path.isdir(os.path.join(root, 'kernel')) else run
+
+
 def call_proxy(model, message):
     """-> the answer dict of one `llm call` on llm-proxy (cost 0: a subscription); raises CallFailed."""
     aos = os.path.join(os.environ.get('AOS_HOME') or os.path.expanduser('~/aos/home'), 'bin', 'aos')
-    argv = [aos, 'req', os.environ.get('SPEC_ZH_PROXY') or PROXY_ROOT, 'llm', 'call', '--model', model.split('-')[0],
-            '--effort', EFFORT or PROXY_MODELS[model], '--from', os.environ.get('SPEC_ZH_FROM') or PROXY_FROM]
+    proxy = os.environ.get('SPEC_ZH_PROXY')      # otherwise llm-proxy under the live tree
+    frm = os.environ.get('SPEC_ZH_FROM') or os.environ.get('AOS_AGENT_SELF')      # otherwise repo-aos's main under the live tree
+    if not proxy or not frm:
+        procs = os.path.join(run_root(), 'kernel', 'procs')
+        proxy = proxy or os.path.join(procs, 'llm-proxy')
+        frm = frm or os.path.join(procs, 'repo-aos', 'kernel', 'procs', 'main')
+    argv = [aos, 'req', proxy, 'llm', 'call', '--model', model.split('-')[0],
+            '--effort', EFFORT or PROXY_MODELS[model], '--from', frm]
     with open(SYSTEM, encoding='utf-8') as f:
         body = json.dumps({'system': f.read(), 'history': [{'role': 'user', 'text': message}]})
     try:

@@ -12,6 +12,7 @@ import json, os, threading, time
 
 import aoslib as L
 import llmktell
+import oailib as O
 import proclib as P
 from llmkbase import EVENTS, LIMIT, KILL_GRACE, Bad, caller
 from llmkconf import ConfMixin
@@ -193,6 +194,11 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
             if not isinstance(req.get('tools') or [], list) or not all(isinstance(t, dict) for t in req.get('tools') or []):
                 raise Bad('stdin "tools" must be a list of tool definitions (objects)')      # as a direct llm (oaicli)
+            history = req.get('history')
+            if isinstance(history, list):
+                ns = O.textless(history)
+                if ns:
+                    raise Bad(O.textless_why(ns))
             frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
             fit, why = self.fits(models, merged, req)       # L asks it itself: an image that cannot go is a bad call
