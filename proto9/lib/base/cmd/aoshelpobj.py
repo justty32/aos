@@ -59,7 +59,11 @@ def why_line(side, x, rc, text):      # rc TIMED_OUT: no answer in time (a code 
 def main(x, words, env, say):
     """aos help X [WORDS...] -> exit code. Groups on stdout; aos's own sentences through say (stderr)."""
     if not os.path.lexists(x):
-        say('%s: no such file or folder' % x)
+        msg = '%s: no such file or folder' % x
+        if '/' not in x:
+            msg += ('; a word such as agent, kernel or mail goes after the root of what takes it: aos help <root> %s'
+                    % shlex.join([x] + list(words)))
+        say(msg)
         return WRONG
     groups, wrong, notes = [], [], []
     asked = aosreq.find(x) is not None

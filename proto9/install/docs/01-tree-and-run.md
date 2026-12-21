@@ -24,6 +24,7 @@ aos-boot ~/aos/run/root        # 起最上層 kernel；根要在 $AOS_HOME 外�
 aos req ~/aos/run/root kernel exec --name eca-claude --cwd ~/repo/aos $AOS_HOME/src/eca-claude   # 第一次：起 eca
 aos exec ~/aos/run/root/kernel/procs/eca-claude/eca open -a   # 接畫面；離開 Ctrl-] d
 aos req ~/aos/run/root/kernel/procs/eca-claude agent ask -t 120 "Say OK in one word."   # 問它一句；eca 跟別的 agent 一樣用 agent ask
+aos req ~/aos/run/root kernel ls -l   # 列出跑著的東西、狀態和從哪起的
 aos-mount ~/aos/run/root       # 攤平掛到 $XDG_RUNTIME_DIR/aos-mount/root-normal，印出路徑；卸：aos-unmount <路徑>
 aos-shutdown ~/aos/run/root    # 停；在跑的記成 sleeping，下次 aos-boot 叫醒（叫醒後畫面是關的，要再 eca open）
 ```

@@ -34,4 +34,7 @@ t mail-view 0 "$W/V/agent/mail" "" obj exec "$W/V/agent/mail" mail/mail-exec
 t mail-stub-alone 0 "$W/G/agent/mail" "" obj exec "$W/G/agent/mail" mail/mail-exec
 t other-prog 0 "None" "" obj exec "$W/V/agent/mail" eca/eca-attach
 t not-exec 0 "None" "" obj read "$W/V/eca" eca/eca-attach
+t help-missing-root 2 "" \
+  'aos: agent: no such file or folder; a word such as agent, kernel or mail goes after the root of what takes it: aos help <root> agent mail' \
+  sh -c 'cd "$1" && aos help agent mail' x "$W"
 finish
