@@ -88,25 +88,28 @@
     "wca-sandbox-1221": "06ae3fa7d（hook 的 python3 -c 改 -I：工作夾裡的 json.py 不再被載入）、f518db5a7（被關起來的 agent，shell 在箱內再關一層；mem 超過只殺吃記憶體的那支）。換完照 thinking/2026-12/21/wca-sandbox-1221/07-live.md 第三段給 test-2 shell。"
   },
   "chores-live": {
-    "title": "樹自己跑雜事（點子 1）：家機鐘 12-20 13:56 起在跑；頁改寫進 chores 自己的根 logs/timer/（chores-home-1220），等窗口重掛三個鐘",
+    "title": "樹自己跑雜事（點子 1）：chores 改從自己的 source folder 起（aos-private 的 chores-home、chores-wsl，帶三個鐘與 timer_failed hook，chores-move-1221），等窗口在活樹換",
     "status": "open",
     "what": [
       "五支無模型腳本已做（8931cee6c，wf/tools/ 的 hand-in、tree-check、repo-check、push-main、scratch-sweep、aos-clean），鐘的指令在 wf/workflows/dev-env/03-換機.md「這台該有的鐘」。",
       "家機活樹 12-20 13:56 起有 chores（repo-aos 底下，human）與三個鐘：morning 每天 08:00、wrapup 每天 22:30、scratch 每 7 天 08:05，加 timer_failed hook 寄窗口 main；三個都還沒跑過。公司那台港口的門牌清單有 chores，鐘不知道。",
       "chores-quiet-1220（bcd5d7061）：三支腳本加 -o FILE，--mail-to 只在有發現時寄一封短信，乾淨的一天零回合。",
       "頁的位置：他 12-20「11-14太久了，忽略他。」，選放 chores 自己的根（像它自己的 log，窗口只讀），又說「相關的筆記也刪掉」。現在是 $AOS_KERNEL/kernel/procs/chores/logs/timer/ 的 morning.txt、wrapup.txt、scratch.txt（照 aos-spec/proc log「Logs of subdomains」的 X/logs/<domain>/）；AGENTS.md 開場第 3 步、03-換機、wf/ws/main/README 已改，aos-teams/07 03-commit 那則 11-14 的 wf/temp 原話刪了（chores-home-1220）。",
-      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。"
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 1 題按推薦＝乙：腳本只在找到東西時寄信（像 end-check 只印不過的），早上那頁寫進一個檔、他開 session 時窗口讀；乾淨的一天零回合。不自動 push（照 chores-1217/06）；模型那一段要他另說。",
+      "chores-move-1221（12-21 晚他選「照提案」）：~/repo/aos-private/chores-home/（家機）、chores-wsl/（公司）是 human 範本的複本，加 agent/timer/timers.json（三個鐘，目標 ../../../../aos/wf/tools/…）與 agent/hooks/timer_failed/notify/mail-window；每台的路徑用 kernel exec --env AOS_CHORES_WINDOW、AOS_CHORES_TREE、AOS_CHORES_OUT 給。暫存樹驗過：起得來、三個鐘與 hook 在、到點三頁寫進 AOS_CHORES_OUT、失敗的鐘寄 FAILED 給窗口。03-換機「這台該有的鐘」改成一行 exec。"
     ],
     "next": [
-      "窗口照 chores-home-1220 README「For the window」在家機活樹把三個鐘 timer rm、帶新 -o 重掛（排程不變）；沒換之前，今晚 22:30 的 wrapup 還會寫進 wf/temp/chores/。換完 rmdir 空的 wf/temp/chores/。",
-      "跑一週照 chores-1217/08「跑一週看什麼」看；新旗標 -o／--out 是照 Unix 慣例取的，等他點頭。"
+      "家機窗口照 chores-move-1221 README「給窗口」換活樹的 chores（存三頁、rm --kill、exec chores-home、放回三頁），最好在 22:30 前。",
+      "公司窗口拉到含 chores-move-1221 的 aos 與 aos-private 後照 README「公司」換（chores-wsl；安裝要含 timer-src-1220）。",
+      "跑一週照 chores-1217/08「跑一週看什麼」看。"
     ],
     "see": [
       "[chores-1217](../thinking/2026-12/17/chores-1217/README.md)",
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
       "[ideas-plan review](../thinking/2026-12/20/ideas-plan-1220/review.md)",
       "[chores-quiet-1220](../thinking/2026-12/20/chores-quiet-1220/README.md)",
-      "[chores-home-1220](../thinking/2026-12/20/chores-home-1220/README.md)"
+      "[chores-home-1220](../thinking/2026-12/20/chores-home-1220/README.md)",
+      "[chores-move-1221](../thinking/2026-12/21/chores-move-1221/README.md)"
     ],
     "since": "2026-12-20"
   },

@@ -34,3 +34,4 @@
 | [user-md-trim-1221](user-md-trim-1221/README.md) | 線 user-md-trim-1221：user.md 從 10272 精簡到 8055 位元組，sol 那條改成已移除；細節搬到 aos-teams/08。 |
 | [sol-stale-1221](sol-stale-1221/README.md) | 線 sol-stale-1221：把 wf 與 AGENTS.md 裡還當成「現在要用 sol」的句子標成歷史或改成 opus 帶 sonnet，並修 AGENTS.md 的 spec-zh 說明與 HANDOFF 第 3 行的失效連結。 |
 | [decl-exec-1221](decl-exec-1221/README.md) | 線 decl-exec-1221：decl 的位置可以放可執行檔——`Y/decl`（或 `Y/.decl`）是可執行檔就是一條必要的檢查；是資料夾就整棵往下走，`*.json` 照舊是 decl 檔、其他可執行檔各是一條檢查；`test/` 不變；要重裝才進活樹。 |
+| [chores-move-1221](chores-move-1221/README.md) | chores-move-1221：chores 從 aos-private 的 chores-home、chores-wsl 起，帶三個鐘與 timer_failed hook，換版不用再貼；活樹由窗口換。 |
