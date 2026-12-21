@@ -1,17 +1,17 @@
-This folder holds the harnesses `fit` and `fit-test`: they check every spec folder that has decl files against a fixture of live objects (a cross table).
+This folder holds the harnesses `fit` (every spec folder with decl files against a fixture of live objects, a cross table) and `fit-test` (the `test/` checks listed in `tests-*.tsv` on that fixture).
 
 # proto9/test/fit
 
-Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (shared: boot, builders, tables, cells); the builders `tree-*.sh` and tables `kinds-*.tsv` are listed in "Builders and tables by line" below.
+Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (shared: boot, builders, tables, cells); the builders `tree-*.sh`, `tree-test-*.sh` and tables `kinds-*.tsv`, `tests-*.tsv` are listed in "Builders and tables by line" below.
 
 ## Harnesses in `fit/`
 
 | Name | Files | What |
 |---|---|---|
 | fit | fit.sh, fitlib.sh | Every spec x every object: `aos-decl-check <object> --spec <proto9/spec/Y>`, 8 cells at a time. A pair listed in a table must fit, every other pair must not. `TIME fit: ...` is not a PASS/FAIL line |
-| fit-test | fit-test.sh, fitlib.sh | Each listed pair whose spec has `test/*.json`: the same with `--test`, one at a time (they change things), must fit |
+| fit-test | fit-test.sh, fitlib.sh | Exactly the pairs listed in `tests-*.tsv` (deduplicated): `aos-decl-check <object> --spec <proto9/spec/Y> --test`, one at a time (they change things), each must fit. `kinds-*.tsv` does not decide its cells. `TIME cell <spec> <object> <s>` after each cell and `TIME fit-test: ...` (boot+build included) are not PASS/FAIL lines |
 
-Both boot one root at `<work>/<name>/r`, source the builders, and shut the root (and any pid given to `rec_pid`) down in a trap. A third argument `--real` also sources `tree-real-*.sh` (fixtures on the cheapest real model; `test/run` never passes it).
+Both boot one root at `<work>/<name>/r`, source the builders, and shut the root (and any pid given to `rec_pid`) down in a trap. `--real` also sources `tree-real-*.sh` (fixtures on the cheapest real model; `test/run` never passes it). `fit` takes `fit.sh <home> <work> [--real]`; `fit-test` takes `fit-test.sh <home> <work> [--real] [--spec Y]...` (see "Tests: `tests-*.tsv`").
 Specs crossed: every folder under `proto9/spec` with a decl file in one of the four places. A spec with no object listed to fit is a FAIL.
 
 ## Builders: `tree-*.sh`
@@ -23,9 +23,19 @@ Sourced in sorted order, `tree-core.sh` first, after the boot. They see `R` (roo
 - Builders run in one shell: prefix a builder's own variables and functions (`LLM_`, `llm_`); `tree-core.sh` uses `FAKE`, `K`, `N`, `A`, `S`, `req`, `stopped`.
 - `waitfor SECS CMD...`: poll CMD until it exits 0; wait for procs to be ready before asserting. `rec_pid PID`: a pid the trap kills.
 
+`tree-test-*.sh` are builders for the objects that `test/*.json` changes. Only `fit-test` sources them, after every other `tree-*.sh` (sorted); `fit` skips them as it skips `tree-real-*`, so a `kinds-*.tsv` never names their objects. None present is fine. Same rules as above (prefix your variables).
+
 ## Tables: `kinds-*.tsv`
 
 First line a `#` sentence. Lines `spec<TAB>object` (spec relative to `proto9/spec`, e.g. `agent/timer`); `#` and blank lines are skipped. A listed pair must fit; every unlisted pair must not. An unknown object or a spec without decl files is a FAIL.
+
+## Tests: `tests-*.tsv`
+
+First line a `#` sentence. Lines `spec<TAB>object`; `#` and blank lines are skipped; the same pair twice runs once. Specs are found by `proto9/spec/Y/test/*.json`. `fit-test` runs exactly these rows, each with `--test`, and each must fit. FAILs: a spec with `test/*.json` and no row (`fit-test <spec>: no object listed to test`); a row whose spec has no `test/*.json`, or whose object is unknown (the message names the table file and line).
+
+`fit-test.sh <home> <work> [--real] [--spec Y]...`: with one or more `--spec Y`, only the rows of those specs run and only those specs get the missing-row check (a line at work checks its own specs; `test/run` never passes it). `--spec` works with or without `--real`.
+
+Budget: a cell (every test file of a spec on one object) takes at most 10 s; one object per spec unless a second kind must be covered; `fit-test` as a whole at most 5 min on a quiet machine (the `TIME fit-test` line shows it).
 
 ## Builders and tables by line
 
@@ -34,6 +44,9 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | Builder | Table | Line | Objects or rows |
 |---|---|---|---|
 | `tree-core.sh` | `kinds-core.tsv` | decl-fit0-1220 | core: root, kernel, proc, agent, stopped, folder |
+| - | `tests-core.tsv` | decl-wave2-1221 | fit-test cell of agent/timer on the core agent |
+| `tree-test-base.sh` | `tests-base.tsv` | decl-wave2-1221 | base-ext (an agent ext add/rm changes); cells of base, base/req on the core proc |
+| `tree-test-proc.sh` | `tests-proc.tsv` | decl-wave2-1221 | holders that fire hooks: tp-main, tp-log, tp-hook, tp-hookd |
 | `tree-agent-timer.sh` | - | timer-src-1220 | needs only: the timers an agent source carries |
 | `tree-base.sh` | `kinds-base.tsv` | decl-base-1220 | home; positive controls on core objects |
 | `tree-cmd.sh` | `kinds-cmd.tsv` | decl-cmd-1220 | the aos executable, a near miss, sample spec folders |
@@ -64,4 +77,4 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 
 ## Add a fixture object or a spec row
 
-A later line adds only its own `tree-<subtree>.sh` and `kinds-<subtree>.tsv`; it never edits `run` or the harness. New object: `obj` plus `need` lines in the builder. New spec: its row for each object that must fit in the table.
+A later line adds only its own `tree-<subtree>.sh` and `kinds-<subtree>.tsv` (and, for `test/` checks, `tree-test-<subtree>.sh` and `tests-<subtree>.tsv`); it never edits `run` or the harness. New object: `obj` plus `need` lines in the builder. New spec: its row for each object that must fit in the table.

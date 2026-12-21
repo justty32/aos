@@ -14,6 +14,7 @@ pt_agent() {   # pt_agent NAME: an fsm-text agent with the fake llm, a timer and
   waitfor 10 test ! -S "$PT_X/.sock"
   aos req "$R" kernel wake "$id" >/dev/null 2>&1
   waitfor 10 aos req "$PT_X" agent status
+  waitfor 10 aos req "$PT_X" agent timer ls   # the timer proc rewrites list.json when it loads: wait for it
   obj "$1" "$PT_X"
 }
 pt_agent agent-port

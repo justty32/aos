@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # fitlib.sh: the part shared by the harnesses fit and fit-test: boot one root, run the tree-*.sh builders, read the kinds-*.tsv tables, list the specs and the cells.
-# Source it after lib.sh, then call `fit_setup NAME HOME WORK [--real]`. Builders get R W H SPEC and use `obj NAME PATH`, `need NAME CMD...`, `waitfor SECS CMD...`, `rec_pid PID`.
+# Source it after lib.sh, then call `fit_setup NAME HOME WORK [--real]` (fit-test then `fit_tree_test`).
+# Builders get R W H SPEC and use `obj NAME PATH`, `need NAME CMD...`, `waitfor SECS CMD...`, `rec_pid PID`.
 FITDIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 SPEC=$(realpath "$FITDIR/../../spec")
 declare -A OBJ WANT SPECS
@@ -34,9 +35,13 @@ fit_setup() {   # fit_setup NAME HOME WORK [--real]: boot, build; sets R T0 TB; 
   if ! out=$(aos-boot "$R" 2>&1); then echo "FAIL boot"; echo "$out" | sed 's/^/  | /'; echo "$NAME: 0 pass, 1 fail"; exit 1; fi
   R=$(realpath "$R")
   local f; for f in "$FITDIR/tree-core.sh" $(ls "$FITDIR"/tree-*.sh | grep -v '/tree-core.sh$'); do
-    case $f in */tree-real-*) [ "$REAL" = --real ] || continue;; esac
+    case $f in */tree-test-*) continue;; */tree-real-*) [ "$REAL" = --real ] || continue;; esac
     . "$f"
   done
+  TB=$(now)
+}
+fit_tree_test() {   # fit_tree_test: only fit-test: source tree-test-*.sh (sorted, after every other builder; none is fine); resets TB
+  local f; for f in "$FITDIR"/tree-test-*.sh; do [ -e "$f" ] && . "$f"; done
   TB=$(now)
 }
 fit_tables() {   # read every kinds-*.tsv into WANT[spec|obj], list the specs into SPECS; the table's own faults are FAILs
