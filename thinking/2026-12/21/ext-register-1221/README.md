@@ -1,4 +1,4 @@
-ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear）、第 5 批（mail_gate 與 compact 照 PLUG）交了；4b 交了（ext 開關照 PLUG）；第 6 批換人接。
+ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear）、第 5 批（mail_gate 與 compact 照 PLUG）交了；4b 交了（ext 開關照 PLUG）；第 6 批（文件跟上 PLUG、Agent.DOMS，impl/main.md 補 plug 一句）也交了，sol2、sol3 寫，整條線做完。
 
 # ext-register-1221
 
@@ -50,7 +50,11 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 - sol6 寫主體八支，沒多改；sol8 寫小的九支，多改 `agentsrc.tool_words` 一處（tuple 會變），照 HEAD 改回。帶隊改 `agent_plug` 檔頭行序（任務書寫錯）、提示取最後一個，補 eca 的 README 與 docs 一行。
 - 驗：`b4b/ext_cmp.py`（有無根 × 各級清單 × 6 種 llm 行：known、開關、提示、預設、`llm_run_argv`、`llm_selfless`；三種起來的 `ext_load` 加 11 個 add／rm），10176 行只差 lib 路徑；`b3/tables.py` 方法表只多新方法與 `EXT`、`TOP`、`DOMS`，少 `note_llm_self`。暫存樹兩套（`--commit HEAD`、只 `--overlay` b4b/files.txt 那 19 支）起了，第一次 16:13 登入逾時中斷；16:20 重起只跑改後那套：2888 過 13 不過，全是第 5 批 base 也掛的 fit 逾時，hw.sh 只差 pid，交了。
 
-## 交接（6 起）
+## 第 6 批（第六任）
 
-- 第 6 批（文件）：`lib/agent/README.md`、`lib/agent/docs/`（第 5 批搬走的 `cli_compacts`、`cli_compact_check`，4b 的 `ext` 鍵、`ext_names`、`switch`、`eca_ext.py`，`agentext.DOMS` 改 `Agent.DOMS`）、`spec/impl/main.md` 一句（12-17 的 04「子領域在一處列」）。先 grep `agentext.DOMS`、`cli_compacts`、`ClaudeLineMixin` 找舊說法。交完刪 after-promote-fixes 第 6 條。
-- 帶 sol：`agent goal set` 加 `agent say`，做完 `agent goal clear`；sol8 每批都多改，逐行看 diff。
+- `lib/agent/README.md`：`agent.py` 改寫成頂層（列擴充、拼 Agent），補 `agent_plug.py`、`agent_state.py`，`agentext.py` 寫明名字在 `EXT` 與各 `PLUG` 的 `ext`，四支 agenthelp 併一列，`agentfollow` 的細節搬進 docs，`agentext.DOMS`→`Agent.DOMS`。檔貼著 4 KB（4092）。
+- `docs/design.md`：「子領域在一處列」照 HEAD 改寫（`Agent.DOMS` 由 `agentext.EXT` 加各 `PLUG` 拼，`read_levels` 由 `load_source` 帶進去），加「擴充自己登記」（`PLUG` 的鍵、19 個掛點、照 `PLUGGED` 的順序、`PlugError` 起不來）。`docs/modules.md` 加 `agent_plug`、`agentfollow`，`agenttools` 的 `llm_selfless` 改成問擴充。
+- `spec/impl/main.md`「Dependencies point one way」補 12-17 04 定的那句 plug。中文頁不在 repo，不產。
+- `cli_compacts`、`cli_compact_check`、`eca_ext.py`、`ClaudeLineMixin` 的說法已在 eca 那邊的 README、docs（第 5 批、4b 交時補的），agent 這夾不重寫。
+- sol2 寫 agent 的三份（用 `agent goal set` 加 `agent ask`，沒多改，但 README 壓字時把末行的連結與字樣也壓掉）；sol3 寫 main.md 一句，沒多改。帶隊照 HEAD 核過每句說法，補回末行連結與 `agentext.py` 的職責，再壓字到 4 KB 內。
+- 驗：`end-check` 這幾檔 ok；逐句對 HEAD 的 `agent.py`、`agent_plug.py`、`agentext.py`、`agentsrc.py`、`agent-src`（`PlugError` 退 1）與各 `PLUG` 的 `at`（`grep` 掛點）；`grep` proto9 的 md 已無 `agentext.DOMS`。

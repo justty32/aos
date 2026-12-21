@@ -22,7 +22,7 @@ A module does one job, stated in its first line. If that sentence needs "and" to
 
 ### Dependencies point one way
 
-Layer modules: entries on top, domain modules below, shared modules at the bottom. A module uses only lower layers. Nothing imports an entry; no two modules import each other.
+Layer modules: entries on top, domain modules below, shared modules at the bottom. A module uses only lower layers. Nothing imports an entry; no two modules import each other. A plug is above its host: the host names no plug, each plug declares itself in a constant, and the module on top puts the host and its plugs together.
 
 ### Shared logic lives in one place
 

@@ -5,13 +5,11 @@
     "status": "open",
     "what": [
       "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
-      "6 往上指的 import 改成擴充自己登記（PLUG 加掛點，12-17 已裁）。第 1 批已做（19807210a、0525cf9f0）。12-21 線 ext-register-1221 照 HEAD 重排剩下幾批並審過（e6ba254dc），4a 交成 ae91ff102；第 2 批（呼叫與 help）、第 3 批（一輪、停、存、clear）、第 5 批（mail_gate 與 compact）、4b（ext 開關）交了；剩 6（文件），不用新名字。",
       "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條剩的 tool/ 註解與 lualib 舊條號 12-20 small-fix-b-1220 換成節名。"
     ],
-    "next": "剩第 4 條（不急）；第 6 條換一隻新的 opus 接 ext-register，照 thinking/2026-12/21/ext-register-1221/README.md「交接（6 起）」做第 6 批（文件），交完刪第 6 條。",
+    "next": "剩第 4 條（不急）。",
     "see": [
-      "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)",
-      "[ext-register-1221](../thinking/2026-12/21/ext-register-1221/README.md)"
+      "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
     ],
     "since": "2026-12-17"
   },

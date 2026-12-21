@@ -1,7 +1,8 @@
-# agent 夾自己的做法：save.json 存什麼、被切斷的那一輪、子領域表與 meta.json 暫存檔。
+# agent 夾自己的做法：save.json 存什麼、被切斷的那一輪、子領域表、擴充自己登記與 meta.json 暫存檔。
 
 - **save.json 存什麼**：`agentsave.SAVED` 那幾樣（id 計數、llm、llm 時限、system、history、tools、`--desc`、hooks、goal、`cwd set`、用量、信箱），加上停下的輪（`groups`）。ext 清單不放這裡，放在各級的 `meta.json`。
 - **被切斷時正在跑的那一輪**：存在 `groups` 裡，`"where": "running"`，另帶 `"kind": "stalled"|"parked"`；起來讀到它就照正常停下的那條路收。一輪正常結束後這一筆就不在了。
 - **history 裡工具那則**：除了 id 與結果，多存 `name`、`ok` 兩欄。
-- **子領域在一處列**：`agentext.DOMS` 一張表寫有哪些子領域（agent、eca、wca）與各自認得的擴充；`X ext ls`、`X <領域> ext …` 的分派、原始碼夾各級的讀法、本體各級 `meta.json` 都照這張表走，加子領域改這張表。各擴充自己的開關（eca-a2a 看 eca 那一級、goal 等看 agent 那一級）寫在各自的程式裡，不在表裡。
+- **子領域在一處列**：`agent.py` 裡的 `Agent.DOMS` 列子領域（agent、eca、wca）與各自認得的擴充；`agent_plug.ext_names` 把 `agentext.EXT` 與各 `PLUG` 的 `ext.names` 拼成 `Agent.EXT`，其中 X 那一級是 `Agent.TOP`，其餘是 `Agent.DOMS`。`X ext ls`、`X <領域> ext …` 的分派、原始碼夾各級的讀法（`agentsrc.read_levels`，由 `agent.load_source` 傳入 `Agent.DOMS`）和各級的 `meta.json` 都照這些級別走。新子領域在該擴充的 `PLUG` 登記，不改本體。各擴充自己的開關（eca-a2a 看 eca 那一級、goal 等看 agent 那一級）寫在各自的程式裡，不在表裡。
+- **擴充自己登記**：本體不匯入任何擴充，只透過 `agent_plug` 接上。各擴充在自己的模組裡放常數 `PLUG`（純資料，匯入不做事）；`agent.py` 的 `PLUGGED` 列模組與順序。鍵：`name` 是擴充名；`mixins` 是拼進 `Agent` 的 mixin；`calls` 是呼叫路徑對應的方法；`calls_unlocked` 是 llm 不經 agent 鎖的呼叫；`help` 裡的 `rows` 是說明列、`here` 判斷此處是否可用、`elsewhere` 列別處答的字；`at` 是掛點對應的方法；`saved` 指定 `save.json` 的鍵插在哪個鍵之後；`ext` 裡的 `names` 列各級擴充名、`switch` 對應加／移除／備註／啟動的效果、`defaults` 指定各級預設的方法。掛點：`init`、`status_lines`、`cwd_set`、`llm_begin`、`llm_end`、`llm_after`、`reply`、`reply_failed`、`round_end`、`stopping_locked`、`stopping`、`clear`、`llm_argv`、`llm_selfless`、`ext_loaded`、`screen_open`、`compact_by_cli`、`compact_cli_start`、`compact_cli_end`。到了掛點，照 `PLUGGED` 的順序叫各擴充（eca 在 timer 前）。若 `PLUG` 指到 `Agent` 沒有的方法，`Agent.__init__` 裡的 `agent_plug.check` 就拋出 `PlugError`，agent 不會啟動（不發 `started`）。
 - **`X/meta.json` 的暫存檔**：寫 X 那一級的清單時，暫存檔放在 `X/agent/`，頂層不多出東西；寫時先讀檔、只換 ext 那四個鍵，別的鍵照留。

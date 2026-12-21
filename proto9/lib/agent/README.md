@@ -10,27 +10,26 @@
 
 ## 模組
 
-`agent.py` 的 `Agent` 類別由下面這些 mixin 拼成，各管一塊：
+`Agent` 由本體 mixin（見下）和各擴充 `PLUG` 的 mixin 拼成：
 
-- `agent.py`：Agent（state、status、警告）、`run`（跑著的那隻）與 `ask_once`（一次性）。
-- `agentbase.py`：大家共用的 log（`log`）、回覆（`reply`）、讀字與檔的小工具；再匯入下面三個的名字，呼叫照舊用 `agentbase.X`，`write_file` 來自 `base/aosfile.py`。
+- `agent.py`：頂層：列擴充（`PLUGGED`）、拼 `Agent`、`run`（跑著的那隻）與 `ask_once`（一次性）。
+- `agent_plug.py`：讀各擴充的 `PLUG` 表，鍵與掛點見 [docs/design.md](docs/design.md)。
+- `agent_state.py`：Agent 的欄位、status、警告。
+- `agentbase.py`：共用的 `log`、`reply`、讀字與檔的小工具；也匯出下面三個的名字與 `base/aosfile.py` 的 `write_file`，呼叫照舊用 `agentbase.X`。
 - `agentbaseconst.py`：共用的常數（事件、env 名、返回碼、逾時、timer、mail、media、compact 的設定）。
 - `agentbasecheck.py`：檢查：事件名、emit、絕對路徑、`--from`、範圍。
 - `agentbasetext.py`：ask 逾時、停下、parked、agent 停時的英文字樣。
 - `agentcalls.py`：`PROC/.sock` 與 `PROC/agent/.sock` 收的呼叫，分給各部分。
 - `agentctl.py`：停，`agent ctl pause|resume|cancel|retry`。
-- `agentext.py`：各級的 ext 清單（X、X agent、X eca、X wca），帶上與拿掉各名字的效果。
+- `agentext.py`：各級 ext 清單與帶上、拿掉的效果；本體的名字在 `EXT`，擴充的名字與開關在其 `PLUG` 的 `ext`。
 - `agentextkern.py`：X 那一級帶 kernel 時的 kernel 部分；詳見 [docs/modules.md](docs/modules.md)。
 - `agentextllm.py`：X 那一級帶 llm 時的那一塊（`LLMPart`）；詳見 [docs/modules.md](docs/modules.md)。
-- `agenthelp.py`：每一級的 `help`。
-- `agenthelpwords.py`：各級收哪些字的表（`WORDS`），哪幾級由別的部分答。
-- `agenthelpagent.py`：agent 那一域各級的列。
-- `agenthelpflags.py`：say、ask、mail send、status 的旗標說明。
+- `agenthelp.py`、`agenthelpwords.py`、`agenthelpagent.py`、`agenthelpflags.py`：各級 help：本體的列（`WORDS`，含 agent 域）、say 等的旗標說明；擴充的列由 `agent_plug` 併入 `Agent.WORDS`。
 - `agenthist.py`：`agent history ls|append|rm|set|summarize`、`agent clear`；eca 上 rm、set、summarize 就拒（見 [docs/modules.md](docs/modules.md)）。
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。
 - `agentsave.py`：`PROC/agent/save.json` 的寫與讀。
-- `agentfollow.py`：`X src diff`、`X src merge`：照 proc/updatable 的三方比對，把原始碼夾改了的拿進來、留這隻自己改的（底在 `save.json` 的 `original` 與各層 `ext-original`）。
+- `agentfollow.py`：`X src diff`、`X src merge`（詳見 docs/modules.md）。
 - `agentsrc.py`：讀原始碼夾 S 的預設，與 S 和跑著的那隻共用的列表。
 - `agenttalk.py`：say、listen；`TalkMixin` 繼承 `agentask.py` 的 ask、chat。
 - `agentask.py`：ask（-t、-k；已交給 eca 正在跑的 CLI 那一輪的話逾時答 3）、chat。
@@ -45,4 +44,4 @@
 
 ## 這夾自己的做法
 
-見 [docs/design.md](docs/design.md)：save.json 存什麼、被切斷時正在跑的那一輪、history 裡工具那則、子領域表（`agentext.DOMS`）、`X/meta.json` 的暫存檔。
+見 [docs/design.md](docs/design.md)：save.json 存什麼、被切斷的那一輪、history 裡工具那則、子領域表（`Agent.DOMS`）、擴充自己登記（`PLUG`）、`X/meta.json` 暫存檔。
