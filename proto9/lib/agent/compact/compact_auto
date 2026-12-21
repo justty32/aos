@@ -41,6 +41,7 @@ case $("$AOS" req "$1" agent compact --who </dev/null 2>/dev/null) in cli|none) 
 # A history it cannot read, or COMPACT_KEEP not found: compact as before.
 [ "$2" = big ] && exec "$AOS" req "$1" agent compact </dev/null
 "$AOS" req "$1" agent history ls -j </dev/null 2>/dev/null | python3 -c 'import json, sys
+sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, sys.argv[1])
 import aospath
 from agentbase import COMPACT_KEEP
