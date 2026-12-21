@@ -12,6 +12,8 @@ Nothing here is required by the spec. Another implementation may use different m
 - On Windows: permissions, for example AppContainer. Access to hidden paths is denied.
 - On other unix systems (for example macOS): the system sandbox blocks reads and writes. Access to hidden paths is denied.
 
+On Linux, a tool that runs code a model writes (the shell tool, in an agent that is itself shut in) does it in a box one level further in, made by `lib/proc/ns/nsinner.py` as an extra bwrap inside the first: the current folder writable, a fresh empty folder as `/tmp`, `$AOS_HOME` and the system folders read only, nothing else (not the agent's own instance or source folder, no socket), no network, its own pid, ipc, uts and cgroup namespaces, no further user namespaces, `/proc` only if a fresh one can be mounted there (never the outer one), and before it runs `oom_score_adj` 1000, at most 256 processes and files of at most 1 GiB. When this box cannot be made, the tool runs nothing and says why.
+
 ## net: network
 
 On Linux: a network namespace. On Windows: the system sandbox, for example AppContainer, blocks connections outside this machine.
@@ -24,7 +26,7 @@ With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own)
 
 ## mem and cpu: usage limits
 
-On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. On Windows: a job object.
+On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. Past `mem` the system kills the biggest process of the unit; the unit's others go on (the scope is made with `OOMPolicy=continue`: by default systemd stops the whole unit). On Windows: a job object.
 
 ## Only narrower
 

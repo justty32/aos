@@ -10,12 +10,16 @@ are stopped and killed. When the command has ended but something it left in the 
 open, that is ended too after GRACE seconds (the result says so). The tool exits 0 when the command exited 0, else 1:
 the command's own code is in the last line (a tool exit 124 or 130 would read as "the agent stopped the tool").
 
-Giving an agent this tool gives it everything this account can do (see tool/docs/03-add-to-agent.md)."""
+An agent that is itself shut in (its instance holds ns/list.json: "A proc shut in" in aos-spec/proc/ns) gets the command run one box
+further in (lib/proc/ns/nsinner.py): only the cwd writable, a fresh /tmp (HOME and TMPDIR), $AOS_HOME and sys read only,
+no network, nothing else -- not the agent's instance, not a socket. When that box cannot be made, nothing is run.
+Giving an agent that is not shut in this tool gives it everything this account can do (see tool/docs/03-add-to-agent.md)."""
 import os
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -112,14 +116,54 @@ def end_all(pid):
         _signal(seen, pid, signal.SIGKILL)
 
 
-def run(command, timeout, env):
-    """-> (the text for the model, the command's exit code or None on a timeout)."""
-    bash = shutil.which("bash", path=env.get("PATH")) or "/bin/bash"
+def shut_in():
+    """True when the agent running this tool is itself shut in: its instance holds ns/list.json."""
+    me = os.environ.get("AOS_AGENT_SELF", "")
+    return me.startswith("/") and os.path.isfile(os.path.join(me, "ns", "list.json"))
+
+
+def nsinner():
+    """The module that makes the inner box (lib/proc/ns/nsinner.py, next to this lib/aostool/); loaded only when needed."""
+    lib = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    sys.path.insert(0, os.path.join(lib, "base"))
     try:
-        p = subprocess.Popen([bash, "-c", command], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, env=env, start_new_session=True)
-    except OSError as e:
-        toolio.die("CallFailed", "cannot run %s: %s" % (bash, getattr(e, "strerror", None) or e))
+        import aospath  # noqa: F401  (puts every module folder of lib/ on sys.path)
+        import nsinner as mod
+    except ImportError as e:
+        toolio.die("BoxFailed", "this agent is shut in, but the module that makes the box is missing (%s); nothing was run" % e)
+    return mod
+
+
+def run(command, timeout, env, boxed=False):
+    """-> (the text for the model, the command's exit code or None on a timeout). boxed: inside the inner box, or nothing runs."""
+    tmp = box = None
+    if boxed:
+        box, cwd = nsinner(), os.getcwd()
+        me = os.environ.get("AOS_AGENT_SELF", "")
+        if box.encloses(cwd, os.path.realpath(me)):
+            toolio.die("BoxFailed", "the cwd %s holds this agent's own instance: nothing was run" % cwd)
+        tmp = tempfile.mkdtemp(prefix="aos-shell-")
+        env = dict(env, HOME="/tmp", TMPDIR="/tmp")
+    try:
+        return _run(command, timeout, env, box, tmp)
+    finally:
+        if tmp:
+            box.drop(tmp)
+
+
+def _run(command, timeout, env, box, tmp):
+    bash = shutil.which("bash", path=env.get("PATH")) or "/bin/bash"
+    argv, pre = [bash, "-c", command], None
+    if tmp:
+        argv, why = box.make(os.getcwd(), tmp, os.environ.get("AOS_HOME", ""), env, argv)
+        if not argv:
+            toolio.die("BoxFailed", "the box for the command cannot be made: %s; nothing was run" % why)
+        pre = box.limit_self
+    try:
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             env=env, start_new_session=True, preexec_fn=pre)
+    except (OSError, subprocess.SubprocessError) as e:
+        toolio.die("CallFailed", "cannot run %s: %s" % (argv[0], getattr(e, "strerror", None) or e))
     out = Output(p.stdout)
     end = time.time() + timeout
     notes = []
@@ -150,7 +194,7 @@ def main(here):
         toolio.die("ArgumentsBad", "command holds a NUL character, which bash cannot take")
     if timeout > MAX:
         toolio.die("ArgumentsBad", "timeout must be at most %d (seconds); nothing was run" % MAX)
-    text, rc = run(command, timeout, clean_env(os.environ))
+    text, rc = run(command, timeout, clean_env(os.environ), shut_in())
     if text and not text.endswith("\n"):
         text += "\n"
     if rc is None:

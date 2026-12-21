@@ -1,6 +1,6 @@
 {
  "name": "shell",
- "description": "Run a bash command line in the cwd (bash -c, stdin closed, a small clean environment: no tokens or keys). Prints stdout and stderr together, then a last line \"exit: <code>\", or \"timeout after N s\" (then it and all it started were ended). Long output: the first 8 KB and the last 8 KB, with a line saying how many bytes were left out.",
+ "description": "Run a bash command line in the cwd (bash -c, stdin closed, a small clean environment: no tokens or keys). Prints stdout and stderr together, then a last line \"exit: <code>\", or \"timeout after N s\" (then it and all it started were ended). Long output: the first 8 KB and the last 8 KB, with a line saying how many bytes were left out. When the agent is shut in, the command runs in a box: only the cwd is writable (and /tmp, fresh each call), no network, no aos requests.",
  "inputSchema": {
   "type": "object",
   "properties": {

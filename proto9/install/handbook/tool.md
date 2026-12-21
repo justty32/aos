@@ -9,7 +9,7 @@ Spec: `iface/llm/tooldef/readme.md#/What the description holds`
 
 ## shipped
 
-`$AOS_HOME/tool/base/` holds, among others: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`, and `shell` (one bash command line in X's cwd), which no source gives: it reaches everything this account can run, so give it only to an agent you trust or behind a `before_tool -b` whitelist (`doc/handbook/hook.md`). `$AOS_HOME/tool/demo/` holds examples.
+`$AOS_HOME/tool/base/` holds, among others: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`, and `shell` (one bash command line in X's cwd), which no source gives: it reaches everything this account can run, so give it only to an agent you trust or behind a `before_tool -b` whitelist (`doc/handbook/hook.md`); an X that is itself shut in (`exec --ns`) runs it in a box of its own: only the cwd writable, a fresh `/tmp`, no network, no aos requests. `$AOS_HOME/tool/demo/` holds examples.
 Spec: `iface/base/home/main.md#/The toolkit is called tool`
 
 ## tooldef

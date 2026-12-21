@@ -10,7 +10,7 @@ CPU_PERIOD_PCT = 100     # systemd CPUQuota: 100% is one CPU
 _probed = {}             # probe key -> '' (works here) or why not; a kernel asks each once
 
 
-def _run(argv, env=None):
+def run_probe(argv, env=None):
     """-> '' when argv exits 0, else the first line it printed (or why it could not be run)."""
     try:
         r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -39,8 +39,8 @@ def scope_prefix(m):
         return []
     import nslist
     a = [shutil.which('systemd-run') or 'systemd-run', '--user', '--scope', '--quiet', '--collect']
-    if 'mem' in m:      # no swap either: past mem the system kills it ("mem and cpu: usage limits")
-        a += ['-p', f'MemoryMax={nslist.mem_bytes(m["mem"])}', '-p', 'MemorySwapMax=0']
+    if 'mem' in m:      # no swap either: past mem the system kills the biggest process; OOMPolicy=continue: the unit's others live on
+        a += ['-p', f'MemoryMax={nslist.mem_bytes(m["mem"])}', '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=continue']
     if 'cpu' in m:
         a += ['-p', f'CPUQuota={max(1, round(float(m["cpu"]) * CPU_PERIOD_PCT))}%']
     return a + ['--']
@@ -56,7 +56,7 @@ def _cgroup_why(m):
             files = [f for k, f in (('mem', 'memory.max'), ('cpu', 'cpu.max')) if k in m]
             code = ('import os,sys;c=open("/proc/self/cgroup").read().split("::",1)[1].strip();'
                     f'sys.exit(0 if all(os.path.exists("/sys/fs/cgroup"+c+"/"+f) for f in {files!r}) else 3)')
-            why = _run(scope_prefix(m) + [sys.executable, '-c', code], runtime_env())
+            why = run_probe(scope_prefix(m) + [sys.executable, '-c', code], runtime_env())
             _probed[key] = (f'a systemd user scope cannot be made with these limits ({why})' if why and 'exited 3' not in why
                             else 'the cgroup given to this account does not have the memory or cpu controller' if why else '')
     return _probed[key]
@@ -72,7 +72,7 @@ def _bwrap_why(net, ps):
             a = [bw, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc']
             a += ['--unshare-net'] if net else []
             a += ['--unshare-pid'] if ps else []
-            why = _run(a + [sys.executable, '-c', ''])
+            why = run_probe(a + [sys.executable, '-c', ''])
             _probed[key] = f'bwrap cannot make the namespaces here ({why}; unprivileged user namespaces off?)' if why else ''
     return _probed[key]
 
