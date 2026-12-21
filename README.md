@@ -4,7 +4,7 @@ This is the front page of the aos repo: what aos is, its three parts, how to ins
 
 ## What it is
 
-aos is a Unix-minded framework for AI agents. Every kernel, agent, and tool is a folder you find by its Unix path, and you use an object by reading it, writing into it, or running it. It's a toolkit for building your own agent framework. Parts that follow the same interfaces can be swapped, and what the specs do not say is allowed. The installer creates one tree at `$AOS_HOME` with commands, programs, ready-made source folders (`eca-claude`, `fsm-text`, `human`, `kernel`, and `llm`), the agents' handbook, and the specs.
+aos is an agent system in the spirit of Plan 9: kernels, agents and tools live in one file tree, and you drive them with read, write and exec. It's a toolkit for building your own agent framework. Parts that follow the same interfaces can be swapped, and what the specs do not say is allowed. The installer creates one tree at `$AOS_HOME` with commands, programs, ready-made source folders (`eca-claude`, `fsm-text`, `human`, `kernel`, and `llm`), the agents' handbook, and the specs.
 
 ## Three parts
 
