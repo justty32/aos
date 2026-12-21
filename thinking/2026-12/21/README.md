@@ -12,3 +12,4 @@
 | [webchat-pageerr-1221](webchat-pageerr-1221/README.md) | webchat-pageerr-1221：MaiGPT 跳「請求出錯，請稍後重試。」卻被報成「too long?」——頁面腳本改成看得到頁面提示（寄 comp-wsl 0.3.13）；W 不再把頁面拒收的訊息記成已送出；gap 改從上一件做完起算、MaiGPT 設 5 秒（他裁）。 |
 | [decl-wave2-1221](decl-wave2-1221/README.md) | 線 decl-wave2-1221 做 decl-all 第 2 波（各規範夾的 test/ 檢查）：計畫經 Argon 審、採納後分十二條子線施工；第 3 波只出計畫，等他決定做不做。 |
 | [agent-clear-1221](agent-clear-1221/README.md) | agent-clear-1221：他 12-21 要 `agent clear`、`history rm --all`、範圍寫法（含負數）寫進說明、`agent listen` 不給 id；走正規流程（蒐集、fable 設計、Argon 審、施工）。 |
+| [wca-sandbox-1221](wca-sandbox-1221/README.md) | wca-sandbox-1221：wca（test、新的 test-2）關進 ns 沙盒的三段做法：第一段（只有工具）暫存樹 13 條驗過、不用換版；第二段改 repo 檔走「複本進、檢查過出」；第三段 shell 在箱子裡再關一層（f518db5a7）、hook 改 python3 -I（06ae3fa7d），要換版；活樹指令交 alt。 |
