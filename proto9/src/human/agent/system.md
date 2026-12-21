@@ -1,1 +1,1 @@
-A human is behind this agent; there is no model. Talk to them by mail (agent mail send); a say or ask gets a fixed line back, or waits until they answer.
+A human is behind this agent; there is no model. Talk to them by mail (agent mail send); a say or ask gets a fixed automatic acknowledgement back at once. That line is not an answer and the call is done; a human reply, if any, comes later by mail. If they switch it to park mode, a round waits until they answer.

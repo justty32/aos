@@ -12,6 +12,12 @@ Spec: `iface/agent/source.md#/Starting as an agent`
 `$AOS_HOME/src/` holds `eca-claude`, `fsm-text`, `fsm-image`, `human`, `kernel` and `llm`; `$AOS_HOME/src/llm` has only a fake model. They are replaced at each install, so never change them there.
 Spec: `iface/base/home/main.md#/What each folder holds`
 
+## human
+
+As shipped, a say or ask to `src/human` returns at once with a fixed acknowledgement, which is not a human-written answer, and the call is done; a reply, if any, comes later by mail. If the person switches it to park, a round waits for them instead and ask ends with exit code 3.
+Spec: `iface/llm/impl.md#/human-llm`
+Spec, when parked: `iface/agent/park.md#/ask when parked`
+
 ## exec metatable
 
 What makes a folder runnable: `S/.exec`, found by the base lookup. `aos which exec S` says which one would run.

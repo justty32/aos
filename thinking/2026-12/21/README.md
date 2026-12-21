@@ -16,3 +16,4 @@
 | [audit-tails2-1221](audit-tails2-1221/README.md) | audit-tails2-1221：收 audit-tails 的小尾巴——timer 輸出上限、aospath 自己的 .pyc、ns-run 被 SIGKILL 時的 setsid 子行程、hide 改名失效（N4）、mail decl 不再把 .exec 當投遞都做了（等換版）；abstract socket 照規範不動，要不要再擋待他裁。 |
 | [aosargs-1221](aosargs-1221/README.md) | 工具箱第 4 項收尾：真的在重寫 aosargs 的只有 oaicli 與 decl-check；aosargs.UsageError 加 why，oaicli 改用 aosargs.AP（輸出逐字不變，這段跟 image-gen-1221 的 oaicli 一起交）；decl-check 改了每次多 40～80 ms 載入，放回；其餘照留，理由逐檔記下。 |
 | [blueprint-gaps-1221](blueprint-gaps-1221/README.md) | blueprint-gaps-1221：藍圖補上拆除（`aos-blueprint destroy`）、任務參數（`--var name=value`）、接線（信、目標、鐘）與測試；走正統規劃流程（sonnet 收、opus 匯總、fable 設計與審兩輪、Argon 審、opus 採納表）；sonnet 與 sol4 施工。 |
+| [human-ack-1221](human-ack-1221/README.md) | human 的固定句改成明說「已收到，不是回答，這次呼叫已結束」；用新人第三輪的原問法重跑，eca 沒再等信，也沒自行切模式。 |

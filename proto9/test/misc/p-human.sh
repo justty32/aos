@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# p-human.sh: src/human in ack mode answers with the fixed acknowledgement (not an answer, no mail, nothing on the desk); in park mode ask ends with 3 and a human answer comes back.
+HERE=$(dirname "$(realpath "$0")")
+. "$HERE/../decl/lib.sh"
+init human "$1" "$2"
+rm -rf "$W"; mkdir -p "$W"
+R=$W/r
+trap 'aos-shutdown "$R" >/dev/null 2>&1' EXIT
+die() { echo "FAIL $1"; shift; printf '%s\n' "$*" | sed 's/^/  | /'; echo "$NAME: $pass pass, $((fail+1)) fail"; exit 1; }
+chk() {   # chk NAME WANT-REGEX GOT
+  if printf '%s' "$3" | grep -Eq "$2"; then pass=$((pass+1)); echo "PASS $1"
+  else fail=$((fail+1)); echo "FAIL $1"; printf '  want /%s/\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; fi
+}
+nchk() {   # nchk NAME UNWANTED-REGEX GOT
+  if printf '%s' "$3" | grep -Eq "$2"; then fail=$((fail+1)); echo "FAIL $1"; printf '  unwanted /%s/\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'
+  else pass=$((pass+1)); echo "PASS $1"; fi
+}
+out=$(aos-boot "$R" 2>&1) || die boot "$out"
+R=$(realpath "$R")
+for x in h b; do
+  out=$(aos req "$R" kernel exec --name $x --log $x.log "$H/src/human" 2>&1) || die exec-$x "$out"
+  for i in $(seq 100); do aos req "$R/kernel/procs/$x" agent status >/dev/null 2>&1 && break; sleep 0.1; done
+done
+HP=$R/kernel/procs/h; BP=$R/kernel/procs/b
+mail() { local p=$1; shift; aos req "$p" agent mail "$@" </dev/null; }
+hu() { "$H/lib/llm/hu" -x "$HP" "$@"; }
+
+# ack (the shipped default): one fixed line that is not an answer; no mail comes back; nothing waits on the desk
+out=$(aos req "$HP" agent ask -t 10 --from "$BP" hi 2>&1); rc=$?
+chk ack-rc '^0$' "$rc"
+chk ack-not-an-answer 'not an answer' "$out"
+chk ack-call-complete 'call is complete' "$out"
+sleep 1
+nchk ack-no-mail-b '.' "$(mail "$BP" ls -a 2>&1)"
+nchk ack-no-mail-h '.' "$(mail "$HP" ls -a 2>&1)"
+chk ack-no-pending '^0$' "$(ls "$HP/human-desk/pending" 2>/dev/null | wc -l)"
+
+# park: ask ends with 3 and says it waits; one round on the desk; the person's answer comes back, not the fixed line
+hu mode park >/dev/null 2>&1 || die mode-park "hu mode park failed"
+out=$(aos req "$HP" agent ask -t 10 --from "$BP" question 2>&1); rc=$?
+chk park-rc '^3$' "$rc"
+chk park-waiting 'waiting' "$out"
+nchk park-not-ack 'not an answer' "$out"
+chk park-one-pending '^1$' "$(ls "$HP/human-desk/pending" 2>/dev/null | wc -l)"
+id=$(printf '%s\n' "$out" | tail -1)
+chk park-id '^[a-z]*[0-9]+$' "$id"
+hu answer "$id" 42 >/dev/null 2>&1; rc=$?
+chk answer-rc '^0$' "$rc"
+got=$(timeout 15 aos req "$HP" agent listen "$id" 2>&1)
+chk answer-comes-back '^42$' "$got"
+nchk answer-not-ack 'not an answer' "$got"
+
+# back to ack: the fixed line again
+hu mode ack >/dev/null 2>&1 || die mode-ack "hu mode ack failed"
+out=$(aos req "$HP" agent ask -t 10 --from "$BP" again 2>&1); rc=$?
+chk ack-again-rc '^0$' "$rc"
+chk ack-again 'not an answer' "$out"
+finish

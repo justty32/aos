@@ -4,7 +4,7 @@
 """Usage: human-llm --mode ack|park [--desk DIR] [--model human]
 
 Called by the agent ("stdin", "stdout", "Exit code" in aos-spec/llm): stdin {"system", "history", "tools", "round": [{"id", "text", "from"?}, ...]}.
-ack : prints {"text": "This is a human. ..."} and exits 0.
+ack : prints {"text": "Automatic acknowledgement from a human agent, not an answer. ..."} (the call is complete; a reply, if any, comes by mail) and exits 0.
 park: the round's key is its ids joined with "+". If DESK/answer/<key> is there, prints it as the reply (and moves
       it to DESK/done/); otherwise writes DESK/pending/<key>.json (the round, with each "from") and exits 3
       (taken, no answer yet: the agent parks the round, "Park when the llm returns 3" in aos-spec/agent/park). The human answers with hu, which writes
@@ -16,8 +16,8 @@ import json, os, sys, time
 sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
 import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
 
-ACK = ('This is a human, not a model. Your message was received; '
-       'the reply will come back by mail (agent mail), not here.')
+ACK = ('Automatic acknowledgement from a human agent, not an answer. This call is complete; nothing more will come back here. '
+       'A human reply, if any, comes separately by agent mail. Report this and go on; wait for that reply only if told to.')
 
 
 def value(args, flag):
