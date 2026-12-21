@@ -1,0 +1,3 @@
+# The llm/kernel cells on a dedicated fake-only stand-alone kernel and a live carrier.
+llm/kernel	tl-kernel
+llm/kernel	tl-carrier

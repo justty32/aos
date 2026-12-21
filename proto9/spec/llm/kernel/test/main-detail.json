@@ -1,0 +1,7 @@
+{
+  "_note": "0: llm status probes the kind; 1: L is a proc (a stand-alone L cannot remove llm or add another domain).",
+  "requires": [
+    {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/main-detail.sh"}], "timeout_ms": 5000}
+  ]
+}

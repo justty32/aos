@@ -1,0 +1,7 @@
+{
+  "_note": "0: llm status probes the kind; 1: asks the model once, combines a preset and overrides, and handles upstream 1 and 3 without retrying.",
+  "requires": [
+    {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/main.sh"}], "timeout_ms": 8000}
+  ]
+}

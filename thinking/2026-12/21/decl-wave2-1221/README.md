@@ -26,6 +26,7 @@
 | [proc.md](proc.md) | 子線 proc：proc 頂層與 proc/hook 的 test/ |
 | [cmd.md](cmd.md) | 子線 cmd：base/cmd 的 test/ |
 | [kernel-a.md](kernel-a.md) | 子線 kernel-a：proc/kernel 的 main、main-detail、exec 的 test/ |
+| [llm-kernel.md](llm-kernel.md) | 子線 llm-kernel：llm/kernel 的 test/（sol7 起稿、sonnet 跑通） |
 | [w3-collect-a.md](w3-collect-a.md) | 第 3 波收料：停、重起、睡，長等待，大檔上限（英文） |
 | [w3-collect-a-2.md](w3-collect-a-2.md) | 第 3 波收料：停、重起、睡，長等待，大檔上限，第 2 部分（英文） |
 | [w3-collect-b.md](w3-collect-b.md) | 第 3 波收料：一台機器的 peer、真模型與真 CLI、留散文的（英文） |

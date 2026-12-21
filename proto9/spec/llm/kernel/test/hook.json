@@ -1,0 +1,8 @@
+{
+  "_note": "0: llm status probes the kind; 1: generic before_call registration and llm-specific envelope, content and blocking checks.",
+  "requires": [
+    {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/hook.sh"},
+      {"$env": "AOS_SPEC", "$path": "../../proc/hook/test/hook.sh"}], "timeout_ms": 10000}
+  ]
+}

@@ -25,5 +25,6 @@ Direct calls put all load on the final model endpoint. The llm kernel schedules 
 | Branch | [as-llm.md](as-llm.md) | Carrying llm at an object's own level: an agent X is an llm kernel too; what belongs to X, stop and start, remove, X without llm; details at the end |
 | Implementation | [impl/](impl/readme.md) | Not required by the spec: the list file and its keys, the three agreed model names, standard limits and `limit set`, readings, checks, model-list presets, forwarding 5, the hold file, how who is shown; the notices (who is told, `llm quiet`, letters to the window) |
 | Declaration | [decl/](decl/main.json) | Read-only requires of an llm kernel (a proc, or an object that carries llm), one file per page: [main.json](decl/main.json), [main-detail.json](decl/main-detail.json), [queue.json](decl/queue.json), [tokens.json](decl/tokens.json), [hook.json](decl/hook.json), [as-llm.json](decl/as-llm.json). The probe is `llm status`; each file's `_note` names the heading each require checks. Calls that reach a model, change the queue, or need a stopped X are not asked |
+| Test | [test/](test/main.json) | Checks run with `--test` on a kernel of fake models (the fixture's tl-kernel, tl-carrier), one file per page plus the shared `check.sh`: main, main-detail, queue, tokens, hook, as-llm. On other objects they stop after the probe |
 
 Runnable files: none.
