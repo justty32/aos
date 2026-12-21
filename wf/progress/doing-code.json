@@ -111,22 +111,24 @@
     "since": "2026-12-20"
   },
   "newcomer-round1": {
-    "title": "新人從零裝起（點子 4）：第三輪 12-21 跑完，K11、K7 過；human 固定句那件 human-ack-1221 做完",
+    "title": "新人從零裝起（點子 4）：第四輪 12-21 跑完（釘 0085c16a2），1～9 站與題甲～戊都過（第 1 站半過）；新卡點 K18～K22 交 alt 派修",
     "status": "open",
     "what": [
       "第一輪（c2710b86d、兩隻 sonnet）：都走到第 6 站；擋住 K1（信任框）、K7（不知道 ext add kernel）。修法見 newcomer-fix-1220。",
       "第二輪（50b167853、兩隻 haiku，newcomer-r2-1220）：K1 過；K7 卡在同意（K11）。K3 回來了（「認識 aos」頁還寫 --status）。12-20 small-fix-b-1220 修了 K12～K16。",
       "他 12-20 晚裁 K11：別人用 agent ask 請 eca 在自己底下加 kernel 域、起 agent，算正常工作。",
       "第三輪（newcomer-r3-1221）：1ff934c05 系統提示寫明這是平常工作、不用誰同意；「認識 aos」頁（artifact）寄信段拿掉 --status。釘 1ff934c05、全程 haiku 重跑第 7 站與題丙兩次：K11、K7 過，兩隻全新 eca 都自己 ext add kernel、human 落在自己底下。剩 human 回的固定句仍被當成還沒回答（題丙答案半過）。系統提示字數超過上限（239／200、106／100）。",
-      "human-ack-1221：human 的固定句改成明說「自動確認、不是回答、這次呼叫已結束、回信若有另走信、沒叫你等就回報後繼續」；規範 llm/impl、手冊 source（## human）、src/human 系統字、testing/04 題丙分開「回傳的字」與「人寫的回答」並加丙二；新測試 misc/p-human.sh。haiku 用第三輪原問法重跑 24 秒、不等信；叫它等的那題沒把固定句當人的回答。等換版。"
+      "human-ack-1221：human 的固定句改成明說「自動確認、不是回答、這次呼叫已結束、回信若有另走信、沒叫你等就回報後繼續」；規範 llm/impl、手冊 source（## human）、src/human 系統字、testing/04 題丙分開「回傳的字」與「人寫的回答」並加丙二；新測試 misc/p-human.sh。haiku 用第三輪原問法重跑 24 秒、不等信；叫它等的那題沒把固定句當人的回答。等換版。",
+      "第四輪（newcomer-r4-1221）：釘 0085c16a2、全程 haiku、兩隻新人。2～9 站都過（8 換版、9 自己的頭一次走就過，卡點 3 沒了），第 1 站半過（K2）；4 丙要先過 Claude Code 的配色、安全說明兩頁才到信任框。K4～K6、K8、K10 複查都過。題丙（不提示問法）17 秒說成自動確認、不等信；丙二等滿 2 分鐘、沒把固定句當人的回答。新卡點 K18 03 換版段混了開發者步驟、K19 aos help agent mail 找不到、K20 01 沒寫 kernel ls -l、K21 testing/04 第 5 步沒提前兩頁、K22 信標題沒用 DONE:。"
     ],
-    "next": "系統提示字數要不要精簡（sys-trim）；K2 等他的大審大修；K4～K6、K8、K10 下一輪整趟再驗（換版後題丙照新站表）。",
+    "next": "K18～K22 由 alt 派修（這條線不修）；K2 等他的大審大修。",
     "see": [
       "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
       "[newcomer-r2-1220](../thinking/2026-12/20/newcomer-r2-1220/README.md)",
       "[newcomer-r3-1221](../thinking/2026-12/21/newcomer-r3-1221/README.md)",
       "[testing/04](workflows/testing/04-新人從零走一遍.md)",
-      "[human-ack-1221](../thinking/2026-12/21/human-ack-1221/README.md)"
+      "[human-ack-1221](../thinking/2026-12/21/human-ack-1221/README.md)",
+      "[newcomer-r4-1221](../thinking/2026-12/21/newcomer-r4-1221/README.md)"
     ],
     "since": "2026-12-20"
   },

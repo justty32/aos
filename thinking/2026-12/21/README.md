@@ -25,3 +25,4 @@
 | [quotes-catchup-1221](quotes-catchup-1221/README.md) | 原話補錄：12-17～12-21 散在 thinking 裡、還沒進原話檔的深聊搬進 aos-原話，第 729～750 段（港口、流水線上的員工、12-18 晚 .decl 與 C .h、終極用途、為何 unix＋plan9、12-19 對 fable／astra 的回應、12-20 decl／信任／視角／招牌與框架、資源框架、12-21 decl 重點是說明）；決策與指令沒搬。 |
 | [small-fix-1221](small-fix-1221/README.md) | 五件小修：工具輸出不再吃掉檔尾換行、image-gen 留下的文件、attention 兩處跟規範不合、ext 清單四鍵的散文、進度 toolbox 收掉。 |
 | [resource-framework-1221](resource-framework-1221/README.md) | resource-framework-1221：kernel 管資源的通用框架（cost 介面、stat 介面、stat 怎麼 add／sub），sol 收料、fable／astra／argon 一起設計、審過，停在給他裁。 |
+| [newcomer-r4-1221](newcomer-r4-1221/README.md) | 新人測試第四輪（釘 `0085c16a2`、全程 haiku）：第 1 站半過，其餘站都過，題丙認出 human 的固定句是自動確認；新卡點 5 條（K18～K22）。 |
