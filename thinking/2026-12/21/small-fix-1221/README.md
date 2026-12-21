@@ -23,12 +23,13 @@
 - **第 1 件沒交**：fit-test 的 `ab-agent` 掛一格選用的 `spec/agent/test/hook-tool.sh`：它第 42 行要 tool 事件的 result 等於 `{"number":7}`，夾具工具印了換行，現在 result 是 `{"number":7}\n`。規範本來就說 stdout 原樣是結果，是測試靠著舊的裁法；要改那支（decl-loosen-1221 佔著 hook-tool.json，.sh 要先確認）。同檔第 19、61 行比 ask 的答案，假模型自己拼的，可能也受影響。
 - end-check：`lib/agent/README.md` 加字後 4255 B 超過 4096，縮成一句後 4081 B。
 
-## 交接
+## 換版後續做（12-21 下午）
 
-- 已交：第 2、3、4 件與進度 toolbox（見本線 commit）。
-- 沒交、留在工作樹（認領照舊）：第 1 件 `proto9/lib/agent/agenttools.py`、`proto9/tool/lib/aostool/fsguard.py`、`proto9/tool/lib/aostool/readfile.py`、`proto9/test/misc/p-toolnl.sh`（已 chmod +x）。
-- 接著：改 `spec/agent/test/hook-tool.sh` 讓 result 比對容許工具自己的換行（或夾具工具改成不印換行），重跑 `test/run --only fit-test audit-misc` 與整套比 base，再交第 1 件。sol5、sol6、sol8 的 goal 已清。
-- 要他裁：attention 名稱規則要不要改成「頭尾標點不算」（上面第 3 件的副作用）。
+他裁兩題（alt 轉）：換行「改測試、交修正」；attention「改成頭尾標點不算」。
+
+- 第 1 件：`spec/agent/test/hook-tool.sh` 第 42、61 行的比對容許結果帶一個尾端換行（sol5 寫，乾淨）。連同工作樹裡的四支一起交。
+- 第 3 件續：`attention_lang.other_units` 先看 `-` 開頭；剝掉尾端標點、剝掉開頭不是名稱字元的標點，再判名稱：`done.`、`Note:`、`(see` 算一個詞，`/p`、`.env`、`$HOME`、`e.g.` 不算。`src/` 尾端的 `/` 也剝掉、算一個詞。規範 `standard.md` 那條補一句；`p-attention.sh` 多 4 例。sol6 寫，又偷改了 standard.md 表格一格的反引號，已改回。
+- 怎麼驗：暫存兩套（`0085c16a2` 原樣、只疊本次 8 支），`proto9/test/run` 整套同時跑：base 2841 過 48 不過、new 2847 過 51 不過；只在 new 不過的 5 格（base/ext 三格、base/cmd、agent/mail 的 agent-wca）全是負載下 2000 ms 逾時。fit-test 294 過 0 不過（hook-tool 那格好了），audit-misc 260 過 0 不過（toolnl 5、attention 10）。end-check 本線的檔沒問題。
 
 ## 流程
 

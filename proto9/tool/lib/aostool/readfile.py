@@ -75,7 +75,7 @@ def work(a):
             n += 1
         if n < start - 1 or (start > 1 and not f.read(1)):
             if n == 0:
-                return "[empty] %s has 0 bytes" % path
+                return "[empty] %s has 0 bytes\n" % path
             raise Fail("StartPastEnd", '%s has only %d lines; give a "start" from 1 to %d' % (path, n, n))
         if start > 1:
             f.seek(-1, os.SEEK_CUR)
@@ -104,7 +104,7 @@ def work(a):
             if f.read(1):
                 nxt = n + 1
         if not shown and start == 1:
-            return "[empty] %s has 0 bytes" % path
+            return "[empty] %s has 0 bytes\n" % path
     if nxt is not None:
         size = " of %d" % st.st_size if st.st_size else ""
         notes.append('[more] lines %d to %d shown (%d%s bytes); next: "start": %d' % (start, n, used, size, nxt))
@@ -115,9 +115,9 @@ def work(a):
         text = raw.decode("utf-8", "replace")
         notes.insert(0, "[note] not valid UTF-8: the bad bytes are shown as U+FFFD")
     if notes:
-        text = (text if text.endswith("\n") or not text else text + "\n") + "\n".join(notes)
+        text = (text if text.endswith("\n") or not text else text + "\n") + "\n".join(notes) + "\n"
     return text
 
 
 def main(here):
-    fsguard.run("read_file", here, work)
+    fsguard.run("read_file", here, work, exact=True)

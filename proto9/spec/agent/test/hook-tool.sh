@@ -39,7 +39,7 @@ for item in (a, b, c):
 for item in (noisy, d):
     assert item['args'] == first and item['orig_args'] == original
 assert e['args'] == final and e['orig_args'] == original and e['ok'] is True and e['exit'] == 0
-assert e['result'] == '{"number":7}' and record('tool-input') == final
+assert e['result'] in ('{"number":7}', '{"number":7}\n') and record('tool-input') == final
 history = [json.loads(line) for line in (folder / 'history').read_text().splitlines()]
 call, = [c for h in history for c in h.get('calls', []) if c['id'] == e['id']]
 assert call['name'] == tool and call['args'] == original
@@ -58,6 +58,6 @@ late=("$tmp/after".*)
 python3 - "$tmp" <<'PY' || fail 'done events did not count the valid tool call'
 import json, pathlib, sys
 rows = [json.loads(p.read_bytes()) for p in pathlib.Path(sys.argv[1]).glob('answer.*')]
-row, = [r for r in rows if r['answer'] == 'tool results: {"number":7}']
+row, = [r for r in rows if r['answer'] in ('tool results: {"number":7}', 'tool results: {"number":7}\n')]
 assert row['tools'] == 1
 PY

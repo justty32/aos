@@ -50,7 +50,7 @@ An item that is well formed but dear to read is taken, and the caller is told wi
 
 When the standard asks for Chinese (`"lang": {"need": "zh", "share": 0.6}`), each of title, text, why, and every option's text and then is judged by itself:
 
-- Count Chinese characters as one each. Count each run of another language's letters as one word. Do not count: anything inside backticks; a run that holds a digit or one of `_ / . : = $` (a name, a path, a number); punctuation and blanks.
+- Count Chinese characters as one each. Count each run of another language's letters as one word. Do not count: anything inside backticks; a run that holds a digit or one of `_ / . : = $` (a name, a path, a number); punctuation and blanks. Punctuation at either end of a run is not part of it, except one of those characters at its start: `done.` and `Note:` are words, `/p`, `.env` and `$HOME` are names.
 - The field passes when Chinese is at least the share of what was counted. A field with nothing counted passes, but the title must hold at least one Chinese character.
 
 The share is per field so that one Chinese title cannot carry an English body. A shipped standard asks for no language.

@@ -67,7 +67,7 @@ r(rc == 0 and any((x.get('src') or {}).get('kind') == 'talk' for x in A.store.al
 import attention_lang
 import attention_queue
 
-for run, units in (('/p', 0), ('.env', 0), ('$HOME', 0), ('hello', 1), ('hello,', 1)):
+for run, units in (('/p', 0), ('.env', 0), ('$HOME', 0), ('hello', 1), ('hello,', 1), ('done.', 1), ('Note:', 1), ('(see', 1), ('e.g.', 0)):
     r(attention_lang.other_units(run) == units, f'other_units({run!r}) counts {units}')
 
 noted = {'id': 'a1', 'level': 'normal', 'cost': {'chars': 1}, 'notes': ['words']}

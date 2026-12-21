@@ -135,7 +135,7 @@ class ToolsMixin:
             text = f'error: the tool could not be called ({ns["why"]}); it did not run'
         else:
             ok = rc == 0
-            text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
+            text = out if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
                            'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # "sec": as in "The llm event" in aos-spec/agent/tokens
         return text, ok
@@ -196,7 +196,7 @@ class ToolsMixin:
         if 'why' in ns:      # "Cannot be called, and ran and failed" in aos-spec/base/req
             return 1, f'tools call: the tool could not be called ({ns["why"]}); it did not run', False
         ok = rc == 0
-        text = out.rstrip('\n') if ok else f'error (exit {rc}): {out.rstrip()}'
+        text = out if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
                            'ok': ok, 'exit': rc, 'result': text, 'sec': sec})
         if ok:

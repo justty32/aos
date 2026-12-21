@@ -20,8 +20,8 @@ class Fail(Exception):
         self.code, self.reason = code, reason
 
 
-def run(name, here, work):
-    """工具的 .exec 叫這裡：讀參數（照 here/tooldef.json 驗），在限時裡跑 work(args) 拿到要印的字，印出來。"""
+def run(name, here, work, *, exact=False):
+    """工具的 .exec 叫這裡：讀參數（照 here/tooldef.json 驗），在限時裡跑 work(args) 拿到要印的字，印出來（exact 時原樣印，不補換行）。"""
     toolio.start(name)
     args = toolio.arguments(here)
     box = {}
@@ -51,7 +51,7 @@ def run(name, here, work):
         sys.excepthook(type(e), e, e.__traceback__)
         sys.exit(1)
     out = box.get("out", "")
-    sys.stdout.write(out if out.endswith("\n") or not out else out + "\n")
+    sys.stdout.write(out if exact or out.endswith("\n") or not out else out + "\n")
     sys.stdout.flush()
 
 

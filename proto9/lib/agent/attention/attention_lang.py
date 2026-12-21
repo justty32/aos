@@ -26,11 +26,16 @@ def is_syllable(c):
 
 def other_units(run):
     """One run with no Chinese character and no blank in it -> its units of another language: 0 for a name, a number or
-    punctuation only; else each kana or hangul character 1, and 1 more when it has any other letter (one word)."""
-    if run.startswith('-') or any(c in NAME_CHARS or c.isdigit() for c in run):
+    punctuation only; else each kana or hangul character 1, and 1 more when it has any other letter (one word).
+    Punctuation at either end is ignored except for a leading name character."""
+    if run.startswith('-'):
         return 0
-    run = run.strip(''.join(c for c in set(run) if unicodedata.category(c)[0] in 'PSZC'))
+    punct = ''.join(c for c in set(run) if unicodedata.category(c)[0] in 'PSZC')
+    run = run.rstrip(punct)
+    run = run.lstrip(''.join(c for c in punct if c not in NAME_CHARS))
     if not run:
+        return 0
+    if any(c in NAME_CHARS or c.isdigit() for c in run):
         return 0
     syl = sum(1 for c in run if is_syllable(c))
     word = any(unicodedata.category(c)[0] == 'L' and not is_syllable(c) for c in run)
