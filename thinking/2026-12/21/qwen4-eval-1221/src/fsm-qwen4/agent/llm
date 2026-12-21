@@ -1,0 +1,1 @@
+$AOS_HOME/bin/aos req /home/guanyu/aos/run/root/kernel/procs/llm-local llm call --model qwen4-35B-A3B

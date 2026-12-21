@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the tool folder $AOS_HOME/tool/base/mail_show of the aos install (aos-spec/proc/portable, "Links into the install"); `tooldef` prints its tooldef.json.
+: "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"
+[ "$1" = tooldef ] && exec cat "$AOS_HOME/tool/base/mail_show/tooldef.json"
+exec "$AOS_HOME/tool/base/mail_show/.exec" "$@"

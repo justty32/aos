@@ -1,0 +1,27 @@
+{
+ "wall": 1.0,
+ "finish": "stop",
+ "usage": {
+  "completion_tokens": 44,
+  "prompt_tokens": 68,
+  "total_tokens": 112,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 68,
+  "prompt_ms": 193.344,
+  "prompt_per_token_ms": 2.8432941176470585,
+  "prompt_per_second": 351.7047335319431,
+  "predicted_n": 44,
+  "predicted_ms": 804.447,
+  "predicted_per_token_ms": 18.70806976744186,
+  "predicted_per_second": 53.45286886519559
+ },
+ "reasoning_chars": 88,
+ "content": "22",
+ "reasoning": "All but 9 remain = 9. Buys twice as many as he has left: 2×9=18, total 27, sells 5 → 22.",
+ "tool_calls": null
+}

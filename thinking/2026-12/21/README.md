@@ -18,3 +18,4 @@
 | [blueprint-gaps-1221](blueprint-gaps-1221/README.md) | blueprint-gaps-1221：藍圖補上拆除（`aos-blueprint destroy`）、任務參數（`--var name=value`）、接線（信、目標、鐘）與測試；走正統規劃流程（sonnet 收、opus 匯總、fable 設計與審兩輪、Argon 審、opus 採納表）；sonnet 與 sol4 施工。 |
 | [human-ack-1221](human-ack-1221/README.md) | human 的固定句改成明說「已收到，不是回答，這次呼叫已結束」；用新人第三輪的原問法重跑，eca 沒再等信，也沒自行切模式。 |
 | [image-gen-1221](image-gen-1221/README.md) | image-gen-1221：補 llm-iface-3 缺的生圖兩步——llm 那側 `openai-image-gen`（Responses＋生圖工具）、agent 那側收圖與 `src/fsm-image-gen`；規範不動，假端點測大部分，真端點只畫幾張。 |
+| [qwen4-eval-1221](qwen4-eval-1221/README.md) | qwen4-eval-1221：測公司區網 qwen4（llm-local）能做到哪、先調它當 fsm agent 的 system／tools／compact；做到一半他叫停（「那就先停下來，以同事的為主」），已測的寫在這，能力測與 sol 比較沒做。 |

@@ -1,0 +1,27 @@
+{
+ "wall": 2.8,
+ "finish": "stop",
+ "usage": {
+  "completion_tokens": 130,
+  "prompt_tokens": 69,
+  "total_tokens": 199,
+  "prompt_tokens_details": {
+   "cached_tokens": 14
+  }
+ },
+ "timings": {
+  "cache_n": 14,
+  "prompt_n": 55,
+  "prompt_ms": 198.594,
+  "prompt_per_token_ms": 3.6108,
+  "prompt_per_second": 276.94693696687716,
+  "predicted_n": 130,
+  "predicted_ms": 2484.404,
+  "predicted_per_token_ms": 19.258945736434107,
+  "predicted_per_second": 51.92392219622896
+ },
+ "reasoning_chars": 389,
+ "content": "22",
+ "reasoning": "Classic riddle: 17 sheep, all but 9 run away → 9 left. Buys twice as many as he has left: 2×9 = 18 more → 9+18 = 27. Sells 5 → 22.\n\nAnswer: 22.\n\nThey asked for number only, but let me show reasoning briefly... The instruction: \"Show the answer as a number only.\" So just output 22. But maybe brief reasoning is fine? The user asked to show the answer as a number only. I'll output just 22.",
+ "tool_calls": null
+}

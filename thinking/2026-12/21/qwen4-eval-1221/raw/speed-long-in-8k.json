@@ -1,0 +1,27 @@
+{
+ "wall": 14.4,
+ "finish": "stop",
+ "usage": {
+  "completion_tokens": 557,
+  "prompt_tokens": 4298,
+  "total_tokens": 4855,
+  "prompt_tokens_details": {
+   "cached_tokens": 14
+  }
+ },
+ "timings": {
+  "cache_n": 14,
+  "prompt_n": 4284,
+  "prompt_ms": 2950.004,
+  "prompt_per_token_ms": 0.688609710550887,
+  "prompt_per_second": 1452.2014207438363,
+  "predicted_n": 557,
+  "predicted_ms": 10767.7,
+  "predicted_per_token_ms": 19.36636690647482,
+  "predicted_per_second": 51.635911104506995
+ },
+ "reasoning_chars": 1146,
+ "content": "**agentround.py** defines `RoundMixin`, the piece of `agent.Agent` that carries both the agent's main loop and the logic of a single round: the loop waits on a condition variable for messages in the inbox or a retry group (from `ctl retry`), builds a round record (message ids, a cancel event, added entries, tool count, plus any \"stalled\"/cut-off sentences carried along), saves it, and calls `run_round`, turning leftover unanswered messages into history entries when the agent stops.\n\n`run_round` is the round itself: between steps it waits while paused and absorbs new non-queued messages, runs the `before_llm` gate, invokes the LLM as a subprocess with a time limit and cancellation (with the eca open/screen rules around it), and then interprets the outcome — a timeout kills it and stalls the round with a \"cut\" mark, exit 3 parks it for a later `ctl retry`, a bad or failed reply stalls it and fires `llm_failed` — while a good reply is recorded as an assistant entry, followed by each tool call's result entry.\n\n`finish` resolves the round's ending: answered (firing `done` with the answer, tool count, pending and any returned images), cancelled (rolling its history back out), stalled (merged so its words ride with the next message), parked, or dropped because the agent stopped — updating answers, stall notes and status, and saving state throughout.",
+ "reasoning": "The user wants a three-sentence summary of what this file is about.\n\nLet me characterize: agentround.py implements RoundMixin, a mixin of agent.Agent that provides the agent's main event loop and the logic of a single round.\n\nThe loop: waits on condition variable for inbox messages or retry queue, builds a round dict (ids, cancel event, tools_used, added, entries), attaches stalled/cut-off context, then runs run_round; on failure finishes with error; on stopping, moves unanswered messages into history as non-rounds.\n\nrun_round: loop of steps — wait while paused, absorb new non-queued messages, gate before_llm hook, call the LLM subprocess with timeout/cancel, handle eca screen_after, timeouts (kill, llm_failed + stall with cut note), park exit code 3, parse reply, validate, record assistant entry with media, then run tool calls and add tool results, finishing with finish().\n\nfinish: resolves the round outcome — answered (done event), cancelled (history rolled back), stalled (merge into stalled, ride with next message), parked (kept for ctl retry), agent stopping — sets answers, stall_notes, fires events, saves.\n\nThree sentences.",
+ "tool_calls": null
+}

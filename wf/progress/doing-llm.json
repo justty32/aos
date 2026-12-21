@@ -39,6 +39,7 @@
       "12-21 alt 起好：kernel exec --name llm-local $AOS_HOME/src/llm，X/llm/conf.json 記 smart-good、smart-and-can-see-image 兩個名字都指 site-assistant，limit 1，presets work／see，window 指 alt；試 llm call work 一次 rc 0。"
     ],
     "next": "別台 GB10、Qwen3.8 27B 在哪要他問同事；那台機器上的事一律請 ops 經他同意做，aos 這邊不碰。reasoning 在伺服器上固定 xhigh，輸出被 ctx 卡時再看要不要在 conf 加上限。",
-    "see": []
+    "see": [],
+    "eval": "qwen4-eval-1221（12-21，他 11:55 叫停「那就先停下來，以同事的為主」）：當 fsm agent 做檔案小工作可以（16 次對 15），產生 52 token/s、讀入 1450/s；風險在 32K context（愛整檔讀、compact_at 沒設＝不壓、超過就 HTTP 400），任務不清楚時會一直探索。建議設定在 thinking/2026-12/21/qwen4-eval-1221/src/fsm-qwen4（短 system、5 工具、read_file 夾 12000 bytes、compact_at 16000、不掛 compact_idle）。還沒做：能力測（題目在 raw/prompts.json）、sol 比較、compact 實測；等他說同事那台可以再用。"
   }
 }

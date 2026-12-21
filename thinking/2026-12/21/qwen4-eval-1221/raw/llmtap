@@ -1,0 +1,24 @@
+#!/bin/sh
+# llmtap: logs each agent llm call (request, reply, seconds) to $S/taps/<tag>.jsonl and forwards it to the live llm-local.
+S=/tmp/claude-1000/s/950370115448/scratchpad
+tag=${1:-x}; shift
+mkdir -p $S/taps
+in=$(mktemp $S/taps/in.XXXX); out=$(mktemp $S/taps/out.XXXX)
+cat > $in
+t0=$(date +%s.%N)
+$AOS_HOME/bin/aos req /home/guanyu/aos/run/root/kernel/procs/llm-local llm call --model qwen4-35B-A3B --from qwen4-eval "$@" < $in > $out
+rc=$?
+t1=$(date +%s.%N)
+python3 - "$in" "$out" "$rc" "$t0" "$t1" >> $S/taps/$tag.jsonl <<'PY'
+import json, sys
+i, o, rc, t0, t1 = sys.argv[1:]
+try: req = json.load(open(i))
+except Exception as e: req = {'bad': str(e)}
+raw = open(o).read()
+try: rep = json.loads(raw)
+except Exception: rep = {'raw': raw}
+print(json.dumps({'rc': int(rc), 'sec': round(float(t1) - float(t0), 1), 'system_chars': len(req.get('system') or ''),
+  'n_hist': len(req.get('history') or []), 'tools': [t.get('name') for t in req.get('tools') or []], 'req': req, 'rep': rep}, ensure_ascii=False))
+PY
+cat $out; rm -f $in $out
+exit $rc

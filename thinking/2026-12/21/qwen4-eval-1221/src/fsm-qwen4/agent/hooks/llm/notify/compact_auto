@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs the program $AOS_HOME/lib/agent/compact/compact_auto of the aos install (aos-spec/proc/portable, "Links into the install").
+: "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"
+exec "$AOS_HOME/lib/agent/compact/compact_auto" "$@"

@@ -1,0 +1,18 @@
+#!/bin/sh
+# read_file: the install's tool $AOS_HOME/tool/base/read_file, but max_bytes defaults to 8000 and is capped at 12000, to fit a 32K window.
+: "${AOS_HOME:?is not set}"
+[ "$1" = tooldef ] && { cat <<'DEF'
+{"name": "read_file",
+ "description": "Print a text file. Big files come in parts of 8000 bytes; the last line [more] gives the next start.",
+ "inputSchema": {"type": "object", "properties": {
+  "path": {"type": "string", "description": "file path, relative to the cwd"},
+  "start": {"type": "integer", "minimum": 1, "description": "first line, default 1"},
+  "lines": {"type": "integer", "minimum": 1, "description": "most lines"},
+  "max_bytes": {"type": "integer", "minimum": 1, "maximum": 12000, "description": "most bytes, default 8000, at most 12000"}},
+  "required": ["path"], "additionalProperties": false}}
+DEF
+exit 0; }
+python3 -c 'import json, sys
+a = json.loads(sys.stdin.read() or "{}")
+a["max_bytes"] = min(int(a.get("max_bytes") or 8000), 12000)
+print(json.dumps(a))' | exec "$AOS_HOME/tool/base/read_file/.exec" "$@"
