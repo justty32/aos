@@ -164,23 +164,6 @@
     ],
     "since": "2026-12-20"
   },
-  "status-pictures": {
-    "title": "agent 畫架構圖、狀況頁（點子 5）：第 1、2 步做完（tree-draw、pictures.md，63b1739c9）；剩第 3 步生圖",
-    "status": "open",
-    "what": [
-      "規劃在 ideas-plan-1220 fable.md §2：圖是會渲染的文字，不用生圖、不花錢。",
-      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 4 題按推薦＝甲。",
-      "12-20 線 tree-draw-1220 交了：wf/tools/tree-draw（只發讀的請求，印純 ASCII 樹：種類、running/stopped、狀態、鐘、警告；--html FILE 寫一頁自含 SVG；不安裝）與 proto9/install/handbook/pictures.md（英文畫圖規則）。驗過：暫存樹的停著 agent 與壞鐘都列出；haiku、sonnet、opus 照那頁畫的三張框都對齊。",
-      "第 3 步（真的生圖、看圖修圖）等 llm-iface-3 的 openai-image-gen、fsm-image-gen。"
-    ],
-    "next": "pictures.md 等下次換版裝進 doc/handbook/；第 3 步等 openai-image-gen、fsm-image-gen 做好再派。",
-    "see": [
-      "[tree-draw-1220](../thinking/2026-12/20/tree-draw-1220/README.md)",
-      "[ideas-plan fable §2](../thinking/2026-12/20/ideas-plan-1220/fable.md)",
-      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
-    ],
-    "since": "2026-12-20"
-  },
   "audit-tails": {
     "title": "alt 稽核修正後的尾巴：小尾巴已由 audit-tails2-1221 做完（等換版）；剩 abstract socket 要不要擋待他裁",
     "what": [

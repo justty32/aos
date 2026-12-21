@@ -1,4 +1,6 @@
-Pictures: how an agent draws an architecture or status picture as text that renders. Never generate an image for a diagram; its text is unreliable, it costs tokens, and nobody can diff or check it.
+Pictures: how an agent draws an architecture or status picture as text that renders, and when and how to ask for a generated image instead.
+
+Text is the default. A generated image cannot be diffed or checked by a script, costs a model call each time, and often gets the structure wrong. Ask for one only for a picture a person will look at once; see "generated images" at the end.
 
 # what
 
@@ -120,3 +122,28 @@ svg text { font-family: monospace; font-size: 13px; }
 </body>
 </html>
 ```
+
+# generated images
+
+## when
+
+- A picture for a person to look at once: a slide, an explainer page, a snapshot of status. Make the text version first; the image is extra.
+- Not for anything that must be diffed, checked by a script, or kept up to date.
+
+## ask
+
+- Use an agent from src/fsm-image-gen (model smart-and-can-draw-image). One picture per call. Send the request with `agent say`; the answer has a line `[image png NB PATH]` and the file is kept in the agent's agent/media/.
+- Put the source in the request as text (the tree or table), and say: use exactly these names; do not add, drop or rename anything.
+- Spell out the layout: what is on each row, left to right, which lines join what, how many arrows. The model gets text right more often than structure.
+- About 10 boxes or more: expect a structural mistake. Split the picture, or give the layout in more detail.
+
+## check
+
+- Check it yourself with image input (read the PNG), not by asking the agent that drew it. Its self-check is not reliable: it may answer "no mistakes" when there are some.
+- Go through the source line by line: each name, its parent line, its state or colour, then count the lines and arrows.
+
+## fix
+
+- Name each mistake and give the corrected layout. "Fix it" alone tends to give a different mistake.
+- One fix per call, then check again.
+- The agent's history carries every picture, so each call costs more. For an unrelated picture, use a fresh agent.
