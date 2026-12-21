@@ -1,6 +1,6 @@
 # aos — AI agent 專案備忘
 
-aos ＝「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[`proto9/`](proto9/README.md)**：規範在 `proto9/spec/`（英文為正；中文版不在 repo），程式在 `proto9/lib/`、`proto9/tool/`、`proto9/src/`，安裝程式在 `proto9/install/`，測試在 [`proto9/test/`](proto9/test/README.md)。上一版 [`proto8/`](proto8/README.md) 12-04 後沒再改。repo 根只放入口、[`wf/`](wf/)（工作流、進度、工具）、[`thinking/`](thinking/README.md)（討論紀錄）、[`spec/`](spec/README.md)（不屬任何一版原型的規範）。
+aos 是基於unix哲學的，AI agent時代的奇異作業系統框架。現在的開發都在 **[`proto9/`](proto9/README.md)**：規範在 `proto9/spec/`（英文為正；中文版不在 repo），程式在 `proto9/lib/`、`proto9/tool/`、`proto9/src/`，安裝程式在 `proto9/install/`，測試在 [`proto9/test/`](proto9/test/README.md)。上一版 [`proto8/`](proto8/README.md) 12-04 後沒再改。repo 根只放入口、[`wf/`](wf/)（工作流、進度、工具）、[`thinking/`](thinking/README.md)（討論紀錄）、[`spec/`](spec/README.md)（不屬任何一版原型的規範）。
 
 本檔是最頂層路由器：只寫動手前必須知道的，細節往下指。各條是誰哪天定的、退場的東西去了哪，在 [wf/agents-history.md](wf/agents-history.md)，不必讀。
 
