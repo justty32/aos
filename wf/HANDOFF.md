@@ -11,7 +11,7 @@
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
 
-## 2026-12-21 20:10（家機收工）——main（窗口）
+## 2026-12-21 22:59（家機收工）——main（窗口）
 
 寫的人：家機的 main。回覆繁中，白話、短，先講結論。opus 只指揮審 diff，改檔給 sol（家機 sol、sol2、sol3，aos-private/sol；他「讓sol做吧」「就跟公司那邊一樣」）；要 shell 的給一隻 sonnet。同時最多兩條線。
 
@@ -19,6 +19,10 @@
 - 換版：樹外保險 session 關卡 PASS（test 2904 過），他在保險畫面打「換」，19:11 裝 57bd13459。保險不收窗口轉述的刪檔授權（他說「點名是下屬」也不收，04 已記；下次讓他在保險畫面打一個字）。紀錄 ~/aos/scratch/reinstall-guard-1221/。
 - 換完做了：tg 修好重起（aos-private tg-fix-1221）；七隻拿掉 aos_decl、butler 換新提示；eca-kernel claude 10、agy 3；argon、alt、main、llm-proxy 加 --eca-kernel；六隻拿掉 --from；活樹 17 份舊 .decl 刪（備份 ~/aos/scratch/main/old-decl-1221-home.tgz）；chores 改從 aos-private/chores-home 起（三鐘＋timer_failed hook 帶在夾裡）。
 - 交的線：user-md-trim（933a93c2a）、sol-stale（410ffd357）、decl-exec（cf583838b：Y/decl 可為可執行檔或資料夾、遞迴，等換版）、ext-register 第 6 批（cbe932887，整條收完）、chores-move（0cd336bb4）。新增 spec 或改 spec 時 decl 改寫成可執行檔（Python 為主）：寫進 writing-decl「Where」與 ws/keep（進度 later/decl-exec-python）。
+
+### 20:10 之後：compact 完閒聊設計（都記進進度，原話第 751～767 段）
+- later 新增：cost-types（成本寫成 spec 型別，收斂到錢、時間，函數要純、匯率也是讀數）、aos-c（定義句等他定稿；第一個 release 的樣子）、aos-outcomes（三個主打與各想法的分量）、agent-signals（低）、tree-snapshot（v0.2）。
+- doing-code 新增待辦、未開工：agent-top（他「這太重要了」）、watchdog、agent-fork。開線前先問他。
 
 ### 公司明天（從 16:20 那條搬來，沒變）
 - 早上換版（照 dev-env/04，保險 session；跟 guanyu/ops 約）；同時 comp-wsl 裝 Windows（~/repo/aos-comp-wsl/plan/win-fsm-live-1222.md，位置、名字、aos-boot 要他定）。
