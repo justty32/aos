@@ -27,3 +27,4 @@
 | [resource-framework-1221](resource-framework-1221/README.md) | resource-framework-1221：kernel 管資源的通用框架（cost 介面、stat 介面、stat 怎麼 add／sub），sol 收料、fable／astra／argon 一起設計、審過，停在給他裁。 |
 | [newcomer-r4-1221](newcomer-r4-1221/README.md) | 新人測試第四輪（釘 `0085c16a2`、全程 haiku）：第 1 站半過，其餘站都過，題丙認出 human 的固定句是自動確認；新卡點 5 條（K18～K22）。 |
 | [status-pictures-1221](status-pictures-1221/README.md) | status-pictures-1221：點子 5 第 3 步——agent 真的生圖、看圖、修圖，量出生圖能做到哪，寫進手冊 pictures.md 一段；結論是文字仍為預設，生圖只當給人看的那一張。 |
+| [root-readme-1221](root-readme-1221/README.md) | 根 README 改寫成門面（新人卡點 K2）：照他 12-14 的話改用英文，先說 aos 是什麼，再列三樣組成（概念、界面與規範、一套基礎實作），接著是安裝與起動、repo 地圖、授權；開發史搬到 wf/readme-history.md。 |

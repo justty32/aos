@@ -1,42 +1,51 @@
+This is the front page of the aos repo: what aos is, its three parts, how to install and start it, and where to find things.
+
 # aos
 
-「資料夾＝程式」的 AI agent 體系。現在的開發都在 **[proto9/](proto9/README.md)**（第九版：規範、原型、安裝程式；兩台實際跑的是它裝出來的 `~/aos`（公司那台 12-16 起也是）；12-12 對齊現況，第 438 段）。
-上一版本體是 **[proto8/](proto8/README.md)**（第八版原型，程式 12-04 後沒再改）：
-C／C++ 的基礎層與標準庫（aos-exec、aos-loop、aos-fsm、aos-daemon、aos-llm 等）在 `proto8/cpp/`，
-給人打的指令、腦叫的工具、agent 範本是 Python／sh，概念／規範／慣例條文在 `proto8/docs/`。
+## What it is
 
-## 建置與安裝
+aos is a Unix-minded framework for AI agents. Every kernel, agent, and tool is a folder you find by its Unix path, and you use an object by reading it, writing into it, or running it. It's a toolkit for building your own agent framework. Parts that follow the same interfaces can be swapped, and what the specs do not say is allowed. The installer creates one tree at `$AOS_HOME` with commands, programs, ready-made source folders (`eca-claude`, `fsm-text`, `human`, `kernel`, and `llm`), the agents' handbook, and the specs.
 
-proto9：`proto9/install/install ~/aos/home` 裝成一棵 `$AOS_HOME`（全用複製、裝完不靠 repo），殼設定 `export AOS_HOME=~/aos/home`、`PATH=$AOS_HOME/bin:$PATH`，`aos-boot`／`aos-shutdown ~/aos/run/root` 起停（路徑照公司那台 12-16 的現況）；全文見 [proto9/install/README.md](proto9/install/README.md)。
+## Three parts
 
-proto8（上一版）：
-需要 Python 3.11 以上、支援 C++20 的 g++（10 以上）與 make；不用 CMake、不用 vcpkg（nlohmann json 已收進 `proto8/cpp/third_party/`）。
-在 `proto8/` 跑 `python3 install.py`：查相依、編 `proto8/cpp/`、把指令放進 `proto8/bin/`、標頭放進 `proto8/include/`（兩夾不進 git）；重跑＝重新安裝。
-裝好後先 `export AOS_HOME=<repo>/proto8`（每台一次，例如寫進 `~/.bashrc`），每個視窗再 `source "$AOS_HOME/env.sh"`（清掉 `AOS_HOME` 以外的 `AOS_*`、把 `$AOS_HOME/bin` 放到 PATH 最前；`AOS_HOME` 沒設就報 `EnvBad`、什麼都不改）。
+- **Concepts:** Start with the [short overview in Chinese](spec/concept.md), then read about [objects, domains, and interfaces](proto9/spec/base/main.md).
+- **Interfaces and specs:** The [English master specs](proto9/spec/readme.md) have a "How to read" section to get you started, and the [handbook](proto9/install/handbook/readme.md) gives one short page per thing (written for agents, readable by people).
+- **A base implementation:** Use the [programs](proto9/lib/README.md), [base tool pack](proto9/tool/README.md), [ready-made source folders](proto9/src/), and [installer](proto9/install/README.md) as a starting point.
 
-repo 根沒有 CMake：08～09 月那一代單一執行檔 `aos`（根目錄 CMake、`core/`、`modules/`、`docs/`…）
-11-05 整組封存在 `archive/`（11-17 已刪，見 git 歷史 c97d6ade8）的 `aos-v1/`，不再建。
+## Install and start
 
-## repo 佈局
+In a clone of this repo, with `~/aos/home` empty or not yet created:
 
-```
-spec/       aos 的概念（不屬於任何一版原型；現行規範在 proto9/spec/）
-proto9/     現在的開發：規範、原型、安裝程式、工具包（一覽在 proto9/README）
-proto8/     上一版本體（程式、條文、知識庫；一覽在 proto8/README）
-thinking/   討論與調查紀錄（12-09 從 proto8/ 搬到頂層）
-wf/         分層工作流文件（開發流程用，給 agent 看）
-AGENTS.md   agent 的最頂層入口（CLAUDE.md 指向它）
+```sh
+proto9/install/install ~/aos/home
+export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH
+aos-boot ~/aos/run/root
+mkdir -p ~/aos/work
+aos req ~/aos/run/root kernel exec --name eca-claude --cwd ~/aos/work "$AOS_HOME/src/eca-claude"
+aos req ~/aos/run/root/kernel/procs/eca-claude agent ask -t 120 "Say OK in one word."
+aos-shutdown ~/aos/run/root
 ```
 
-## 文件
+The shipped `llm` is a stub that only echoes your input. To use `eca-claude`, install Claude Code and log in first. If you have an OpenAI-compatible endpoint, [start `fsm-text` and connect it to that endpoint](proto9/install/docs/02-model.md) instead.
 
-| | |
-|---|---|
-| [proto9/README.md](proto9/README.md) | 第九版各夾一覽；規範在 `proto9/spec/` |
-| [proto8/README.md](proto8/README.md) | 各夾一覽、入口（CONCEPTS／NORMS／CONVENTION）、現況 |
-| [proto8/cpp/README.md](proto8/cpp/README.md) | C／C++ 各專案與建置 |
-| [AGENTS.md](AGENTS.md) → [wf/](wf/WORKFLOWS.md) | 開發流程（不是給使用者看的；`wf/INDEX.md` 11-17 退場）|
+[Full installation steps (in Chinese)](proto9/install/README.md)
 
-## 授權
+## Repo map
 
-程式與 repo 裡其他內容用 MIT（[LICENSE](LICENSE)）；`docs/` 的網站（GitHub Pages）另用 CC BY 4.0（[LICENSE-docs](LICENSE-docs)）；`docs/` 已刪，git 歷史裡的版本仍適用。
+| Path | What's there |
+| --- | --- |
+| `proto9/` | Current work: `spec/`, `lib/`, `src/`, `tool/`, `install/`, `test/`, `example/`, and `blueprints/`. |
+| `spec/` | Concepts that don't belong to any one prototype. |
+| `proto8/` | The previous prototype, frozen. |
+| `thinking/` | Discussion notes in Chinese. |
+| `AGENTS.md`, `CLAUDE.md`, `wf/` | Workflow for the AI agents that develop aos; not needed to use aos. |
+
+## License
+
+The code and everything else in this repo are under the MIT license ([LICENSE](LICENSE)). The old GitHub Pages site in `docs/` was licensed under CC BY 4.0 ([LICENSE-docs](LICENSE-docs)); the site was deleted, but that license still applies to its versions in Git history.
+
+## History
+
+`proto9` is the ninth prototype. The previous prototype, with its C/C++ base layer and Python tools, is in `proto8/`; its code has not changed since December 4. The single-binary `aos-v1` from August and September is gone from the current tree but remains in Git history.
+
+[Full notes (Chinese): wf/readme-history.md](wf/readme-history.md)
