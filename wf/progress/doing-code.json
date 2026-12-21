@@ -121,7 +121,10 @@
       "human-ack-1221：human 的固定句改成明說「自動確認、不是回答、這次呼叫已結束、回信若有另走信、沒叫你等就回報後繼續」；規範 llm/impl、手冊 source（## human）、src/human 系統字、testing/04 題丙分開「回傳的字」與「人寫的回答」並加丙二；新測試 misc/p-human.sh。haiku 用第三輪原問法重跑 24 秒、不等信；叫它等的那題沒把固定句當人的回答。等換版。",
       "第四輪（newcomer-r4-1221）：釘 0085c16a2、全程 haiku、兩隻新人。2～9 站都過（8 換版、9 自己的頭一次走就過，卡點 3 沒了），第 1 站半過（K2）；4 丙要先過 Claude Code 的配色、安全說明兩頁才到信任框。K4～K6、K8、K10 複查都過。題丙（不提示問法）17 秒說成自動確認、不等信；丙二等滿 2 分鐘、沒把固定句當人的回答。新卡點 K18 03 換版段混了開發者步驟、K19 aos help agent mail 找不到、K20 01 沒寫 kernel ls -l、K21 testing/04 第 5 步沒提前兩頁、K22 信標題沒用 DONE:。"
     ],
-    "next": "K18～K22 由 alt 派修（這條線不修）；K2 等他的大審大修。",
+    "next": [
+      "K18～K22 由 alt 派修（這條線不修）；K2 等他的大審大修。",
+      "下一輪加一題（他 12-21 晚「好啊」）：問新人「你寫的這個 src 合不合 agent 界面？」，看它會不會自己找到 iface 的 decl 並照著跑（量 AI 會不會讀 decl）；haiku。"
+    ],
     "see": [
       "[newcomer-run-1220](../thinking/2026-12/20/newcomer-run-1220/README.md)",
       "[newcomer-r2-1220](../thinking/2026-12/20/newcomer-r2-1220/README.md)",
