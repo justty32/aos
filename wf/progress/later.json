@@ -112,5 +112,23 @@
       "[藍圖工具](../proto9/tool/blueprint/README.md)",
       "[writing-decl](../proto9/spec/spec/writing-decl.md)"
     ]
+  },
+  "aos-outcomes": {
+    "title": "aos 要端出的成果與基礎：三個主打（使用者注意力、token 等資源、自我成長的 agent 框架），加可搬／可更新／可睡、context 分頁、垃圾回收、鎖",
+    "status": "open",
+    "since": "2026-12-21",
+    "what": [
+      "他 12-21 晚：「我預期，aos要端出有分量的成果，並且是OS方面的，那就是幾個：1.幫忙管理使用者可理解性，或者說使用者相關的東西。2.幫忙管理整個agent網路的token消耗，還有各種常見的那些。3.自我成長的agent框架」",
+      "他對窗口提的幾個想法的分法：主打（重）＝使用者注意力、token 等資源管理、自我成長的 agent 框架（事後重播歸這裡：「事後重播這塊就是自我改進的那個」）。有分量＝可搬、可更新、可睡（「portable/updatable/sleepable，的確是有點分量的東西」），交易跟這塊擺一起（「交易...可能跟portable/updatable那邊擺在一起」）。中＝context 分頁，算 agent 管理底下（「context這塊是agent管理的子項，但確實值得一做，偏向於中等分量」）。基礎＝垃圾回收（「這可能會是aos的一個必要的基礎之一，但可選」）、鎖（「鎖也是必要的基礎，算在kernel那塊」）。",
+      "不做或很後面：安全「整個安全體系就直接依賴linux權限，或是有需要的人自己套沙盒」，授權裡模型代他判斷的部分「確實是值得注意的...但可能會很後面吧，就有點邊角料的感覺」；模型就是驅動程式「這沒啥」。",
+      "窗口補的接點：三個主打對應 OS 管的三種東西（人的注意力、token、程式本身）；2 用 1 的成本當共同貨幣、3 長出的東西受 2 的預算管，成本型別（cost-types）與 aos-C（aos-c）是共用的底座。更新本身就是一次交易（12-21 chores 先 rm 再 exec 中間有空窗、換版要保險 session 把關）：新的起來且檢查過才換掉舊的，失敗整個退回。context 分頁＝把 context 當 RAM、檔案當硬碟、compact 當換出，現在 user.md 卡 8 KB、交接只留一條、任務書寫明看哪幾段都是手動分頁。垃圾回收像 decl：spec 定怎麼回收，開不開由實作決定。"
+    ],
+    "next": "還沒排；排優先順序時從這條看起。窗口問過先端哪個主打（窗口直覺是 token 那塊：底子最厚、最好用數字給人看），他沒選。",
+    "see": [
+      "[cost-types](later.json)",
+      "[aos-c](later.json)",
+      "[attention](../proto9/spec/agent/attention/readme.md)",
+      "[limit](../proto9/spec/impl/std/limit/readme.md)"
+    ]
   }
 }
