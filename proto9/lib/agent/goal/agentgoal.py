@@ -98,6 +98,7 @@ class GoalMixin:
         return self.say(msg)
 
     def h_goal(self, argv, stdin, out):
+        if not self.has_ext('goal'): raise L.UsageError(self.ext_missing('goal'))      # not in the ext list ("Extensions at the agent level" in aos-spec/agent/ext)
         if not argv:
             with self.cv:
                 out.write(self.goal_text())
@@ -138,4 +139,11 @@ class GoalMixin:
         raise L.UsageError(f'agent goal: unknown command "{sub}"')
 
 
-PLUG = {'name': 'goal', 'mixins': (GoalMixin,)}     # this extension's plug (agent_plug.py)
+PLUG = {'name': 'goal', 'mixins': (GoalMixin,),     # this extension's plug (agent_plug.py)
+        'calls': {('agent', 'goal'): 'h_goal'},
+        'help': {'rows': {('agent',): ('tokens', [('goal', 'a goal it is reminded of until done: set, done, clear, remind')]),
+                          ('agent', 'goal'): (None, [('set [-n N] [-m M] <words>', 'the goal; -n reminders a round, -m in all'),
+                                                    ('done', 'mark the goal done'),
+                                                    ('clear', 'drop the goal'),
+                                                    ('remind [--tools K]', 'remind the model of the goal now')])},
+                 'here': {('agent', 'goal'): ('has_ext', 'goal')}}}

@@ -2,8 +2,68 @@
 # A plug is an extension's constant PLUG in its own module, plain data (importing the module does nothing): 'name' (the
 # extension's name), 'mixins' (its mixins of agent.Agent, a tuple). agent.py, on top, lists the plug modules and puts the
 # body's mixins and the plugs' together into Agent; the body names no plug.
+# The other keys are 'calls' {path: method}, 'calls_unlocked' {path: method}, and 'help' {'rows': {level: (after, rows)}, 'here': {path: (method, *args)}, 'elsewhere': (word, ...)}.
+
+
+class PlugError(Exception):
+    """A PLUG names a method the Agent does not have (Agent.__init__ checks)."""
 
 
 def mixins(plugs):
     """The mixins of plugs (PLUG tables), plug by plug in their order -> a tuple."""
     return tuple(m for p in plugs for m in p['mixins'])
+
+
+def method(plugs, key, path):
+    """The method the first plug whose PLUG[key] has path (a tuple of words) names there -> str, or None."""
+    for p in plugs:
+        methods = p.get(key, {})
+        if path in methods:
+            return methods[path]
+    return None
+
+
+def words(body, plugs):
+    """The help table: body {level: rows} with each plug's PLUG help rows laid in -> a new dict. (after, rows): right
+    after the row whose first word is after, None at the end; a new level is added. PlugError if after is never there."""
+    table = {level: list(rows) for level, rows in body.items()}
+    pending = [(level, after, rows) for p in plugs for level, (after, rows) in p.get('help', {}).get('rows', {}).items()]
+    while pending:
+        later = []
+        for level, after, rows in pending:
+            if level not in table:
+                table[level] = list(rows)
+            elif after is None:
+                table[level].extend(rows)
+            else:
+                for i, r in enumerate(table[level]):
+                    if r[0].split()[0] == after:
+                        table[level][i + 1:i + 1] = rows
+                        break
+                else:
+                    later.append((level, after, rows))
+        if len(later) == len(pending):
+            level, after, _ = later[0]
+            raise PlugError(f'plug help rows after {after!r} at {level}: no such row')
+        pending = later
+    return table
+
+
+def here(agent, plugs, path):
+    """Whether path is there now: the first plug whose PLUG help 'here' has it says (method, *args); none -> True."""
+    for p in plugs:
+        paths = p.get('help', {}).get('here', {})
+        if path in paths:
+            name, *args = paths[path]
+            return bool(getattr(agent, name)(*args))
+    return True
+
+
+def check(agent, plugs):
+    """Every method a PLUG names (calls, calls_unlocked, help here) is the agent's, else PlugError (one English line)."""
+    for p in plugs:
+        names = (*p.get('calls', {}).values(), *p.get('calls_unlocked', {}).values(),
+                 *(v[0] for v in p.get('help', {}).get('here', {}).values()))
+        for name in names:
+            if not hasattr(agent, name):
+                raise PlugError(f"plug {p['name']} names {name}, which the agent does not have")

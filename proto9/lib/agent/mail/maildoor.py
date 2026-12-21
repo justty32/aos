@@ -9,6 +9,7 @@ import io, json, os, struct, socket, threading, time
 
 import aoslib as L
 import mailspool as M
+from agenthelpflags import SEND_FLAGS
 from agentmail import MailMixin
 from mailspool import PUT_ROW
 
@@ -189,4 +190,11 @@ def caller_of(stdin):
     return f'pid {pid}', None
 
 
-PLUG = {'name': 'mail', 'mixins': (MailMixin, DoorMixin)}     # this extension's plug (agent_plug.py)
+PLUG = {'name': 'mail', 'mixins': (MailMixin, DoorMixin),     # this extension's plug (agent_plug.py)
+        'calls': {('agent', 'mail'): 'h_mail'},
+        'help': {'rows': {('agent',): ('timer', [('mail', 'the mailbox: send, ls, show, rm, put')]),
+                          ('agent', 'mail'): (None, [('send --to <root> | --re <n> [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
+                                                    ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
+                                                    ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
+                                                    ('rm <n>...', 'delete letters'),
+                                                    ('put', 'put a letter (JSON on stdin) into this mailbox; what a sender does')])}}}

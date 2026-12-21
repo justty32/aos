@@ -70,6 +70,10 @@ def main(argv):
             sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
             sys.stdout.flush()
             return 1
+        except A.agent_plug.PlugError as e:
+            sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
+            sys.stdout.flush()
+            return 1
         except (kernreg.Unreadable, kernold.RootTaken) as e:     # its kernel part (as-kernel): it does not start
             sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
             sys.stdout.flush()
@@ -145,3 +149,6 @@ if __name__ == '__main__':
     except L.UsageError as e:
         sys.stdout.write(L.err_text(str(e)))
         sys.exit(2)
+    except A.agent_plug.PlugError as e:
+        sys.stdout.write(L.err_text(str(e)))
+        sys.exit(1)

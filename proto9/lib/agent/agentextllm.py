@@ -177,4 +177,8 @@ class LLMExtMixin:
         return p.dom(argv, stdin, out)
 
 
-PLUG = {'name': NAME, 'mixins': (LLMExtMixin,)}     # this plug (agent_plug.py; agentext.PLUGS names it)
+PLUG = {'name': NAME, 'mixins': (LLMExtMixin,),     # this plug (agent_plug.py; agentext.PLUGS names it)
+        'calls': {('llm',): 'h_llm'},
+        'calls_unlocked': {('llm',): 'h_llm'},
+        'help': {'rows': {(): ('attention', [('llm', 'the llm kernel this object is too: models, call, queue, hold, drop, limit, tokens, hook')])},
+                 'here': {('llm',): ('llm_on',)}, 'elsewhere': ('llm',)}}

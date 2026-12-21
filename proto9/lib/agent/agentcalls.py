@@ -1,11 +1,12 @@
 # agentcalls.py: the calls a running agent answers on PROC/.sock and PROC/agent/.sock, dispatched to its parts; a mixin of agent.Agent.
-# The proc's own calls (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, "ext", "eca", "wca",
-# "attention", "llm" (the llm part, agentextllm) and "agent ..." to the parts.
+# The proc's own calls (ctl stop, state, src, log, cwd), the kernel domain handed to kernlib, "ext" and "agent ..." to the parts.
+# The plugs' words (eca, wca, attention, llm; agent goal, compact, timer, mail) go to the plug that lists them in PLUG 'calls'.
 import os
 
 import aoslib as L
 import aoslater
 import userstate
+from agent_plug import method
 from agentbase import ASK_TIMEOUT, from_check, not_absolute, read_file, read_text, reply
 
 
@@ -16,10 +17,10 @@ class CallsMixin:
     def handle(self, argv, stdin, out):
         """PROC/.sock: the proc's own (ctl stop|pause|resume, state, status, src, log, cwd), the kernel domain (aos-spec/proc/kernel/as-kernel:
         it is a kernel for its subagents) and the agent domain. Whatever changed is saved (kept across a restart). "llm ..."
-        (as-llm in aos-spec/llm/kernel) goes to the llm part at once: no lock of the agent's, nothing to save, so it is
-        answered while a round runs, a call from that round too."""
-        if argv[:1] == ['llm']:
-            return self.h_llm(argv[1:], stdin, out)
+        (as-llm in aos-spec/llm/kernel) and any word a plug lists in 'calls_unlocked' go to it at once: no lock of the
+        agent's, nothing to save, so it is answered while a round runs, a call from that round too."""
+        m = method(self.PLUGS, 'calls_unlocked', tuple(argv[:1]))
+        if m: return getattr(self, m)(argv[1:], stdin, out)
         try:
             return self.handle1(argv, stdin, out)
         finally:
@@ -82,17 +83,8 @@ class CallsMixin:
             return 0
         if head == 'agent':
             return self.h_agent(rest, stdin, out)
-        if head == 'eca' and rest[:1] == ['claude'] and self.ext_here('eca'):      # X eca claude ext (aos-spec/agent/eca/claude)
-            import ecaclaude, ecalib      # help first; not carried (claude_on): its own "does not carry claude", 2
-            on, ext = self.claude_on(), rest[1:2] == ['ext']
-            if ext or not on:
-                why = ecaclaude.compact_why(*(ecalib.split_llm(self.llm_seen()) or (None, []))) if on else ''
-                return ecaclaude.ext_call(self.proc, self.src, rest[2:] if ext else [], out, on, why)
-        if head == 'eca':          # the screen, for an agent that declared eca (agenteca.py; non-zero when it did not)
-            return self.h_eca(rest, stdin, out)
-        if head == 'wca': return self.h_wca(rest, stdin, out)      # "wca session", "wca new" in aos-spec/agent/wca (agentwca.py)
-        if head == 'attention': return self.h_attention(rest, stdin, out)      # aos-spec/agent/attention (attention_plug.py)
-        if head == 'llm': return self.h_llm(rest, stdin, out)      # "help llm" comes here (as-llm in aos-spec/llm/kernel; agentextllm.py)
+        m = method(self.PLUGS, 'calls', (head,))      # a plug's word at X: eca, wca, attention, llm (PLUG 'calls')
+        if m: return getattr(self, m)(rest, stdin, out)
         raise L.UsageError(f'unknown call "{" ".join(argv)}" (nothing done); {usage}')     # "Unknown calls" in aos-spec/proc
 
     def h_agent(self, argv, stdin, out):
@@ -216,37 +208,16 @@ class CallsMixin:
             return self.h_tools(rest, stdin, out, getattr(out, 'c', None))
         if sub == 'hook':
             return self.h_hook(rest, out)
-        if sub in ('goal', 'compact') and not self.has_ext(sub):     # not in the ext list ("Extensions at the agent level" in aos-spec/agent/ext)
-            raise L.UsageError(self.ext_missing(sub))
-        if sub == 'goal':
-            return self.h_goal(rest, stdin, out)
+        m = method(self.PLUGS, 'calls', ('agent', sub))      # a plug's word at agent: goal, compact, timer, mail (PLUG 'calls')
+        if m: return getattr(self, m)(rest, stdin, out)
         if sub == 'tokens':      # "tokens" in aos-spec/agent/tokens
             p = L.AP('agent tokens')
             p.add_argument('-j', '--json', action='store_true')
             a = p.parse_args(rest)
             out.write(self.tokens(a.json))
             return 0
-        if sub == 'compact':     # extension compact
-            if rest == ['--who']:      # compact_auto's question, not in help: only as the one word (never a flag, nor a note)
-                return reply(out, *self.compact(None, '', True))
-            p = L.AP('agent compact')
-            p.add_argument('-k', '--keep', type=int)      # none: COMPACT_KEEP (agentcompact; claude's compact item takes no -k)
-            p.add_argument('note', nargs='*')
-            a = L.parse_words(p, rest, 'note')     # "say" in aos-spec/agent: flags among or after the words too, -- as say/ask
-            if a.keep is not None and a.keep < 0:
-                raise L.UsageError('agent compact: -k must be 0 or more')
-            return reply(out, *self.compact(a.keep, read_text(a.note, stdin), caller=L.peer_pid()))      # the caller's pid: a request from inside the round is refused
-        if sub == 'timer':       # "Where timer accepts requests" in aos-spec/agent/timer: handed to the timer proc, its trailer is ours
-            if self.timer is None:
-                return reply(out, 1, 'agent timer: this agent has no timer proc (a one-shot agent has none)')
-            data = stdin.read() if stdin is not None and rest[:1] == ['add'] else b''     # only add keeps a stdin ("timer add" in aos-spec/agent/timer)
-            rc, text = self.timer.call(rest, data)
-            out.write(text)
-            return rc
         if sub == 'ext':         # X agent ext: goal, compact, tools-call, llm-self, aos-mcp
             return self.ext_call('agent', rest, out)
-        if sub == 'mail':        # "Requests of the mailbox owner" in aos-spec/agent/mail
-            return self.h_mail(rest, stdin, out)
         if sub == 'emit':
             if len(rest) != 1:
                 raise L.UsageError('usage: agent emit <event>   (the content on stdin)')

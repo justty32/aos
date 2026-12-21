@@ -1,8 +1,6 @@
 # agenthelpagent.py: the rows of the agent domain's levels (X agent ...), in the order help prints them, and the history row's text on an eca.
-# Each level: [(usage, sentence[, details])] (aoshelp). The timer's rows are timerusage's; the flag lines of say, ask,
-# mail send are agenthelpflags'.
-from agenthelpflags import SAY_FLAGS, SAY_STDIN, SEND_FLAGS
-from timerusage import TIMER_ROW, TIMER_ROWS
+# The rows extensions bring (goal, compact, timer, mail) are their PLUG's 'help' (agent_plug.words).
+from agenthelpflags import SAY_FLAGS, SAY_STDIN
 
 EVENT = '<event>'
 TERMINAL = '(in a terminal it waits until Ctrl-D)'
@@ -27,12 +25,6 @@ AGENT_WORDS = {
                  ('hook', 'the programs run when an event happens: hook ls, hook <event> add|rm|ls'),
                  ('emit <event>', 'fire an event of your own, its content on stdin'),
                  ('tokens [-j]', 'what the model calls used; -j for JSON'),
-                 ('goal', 'a goal it is reminded of until done: set, done, clear, remind'),
-                 ('compact [-k N] [words]', 'replace older history with a summary; -k keeps the last lines', [
-                     ('-k N', 'keep the last N entries as they are (refused where Claude Code compacts the eca itself)'),
-                     ('[words]', 'what the summary should mind, given to the model with the request; or on stdin')]),
-                 TIMER_ROW,
-                 ('mail', 'the mailbox: send, ls, show, rm, put'),
                  ('ext ls | add <name> | rm <name>', 'what the agent level carries')],
     ('agent', 'ctl'): [('pause [-t S]', 'stop at the next point between two steps; -t S waits at most S seconds'),
                        ('resume', 'go on after pause'),
@@ -60,15 +52,5 @@ AGENT_WORDS = {
     ('agent', 'hook', EVENT): [('add [-b] [-t S] [--name N] [--] <target> [argv...]', 'add a hook to this event; argv '
                                 'needs "--" before the target; a word $AOS_X or $AOS_X/... is replaced at each run'),
                                ('rm <name>', 'take a hook off this event'),
-                               ('ls', 'the hooks of this event')],
-    ('agent', 'goal'): [('set [-n N] [-m M] <words>', 'the goal; -n reminders a round, -m in all'),
-                        ('done', 'mark the goal done'),
-                        ('clear', 'drop the goal'),
-                        ('remind [--tools K]', 'remind the model of the goal now')],
-    ('agent', 'timer'): TIMER_ROWS,
-    ('agent', 'mail'): [('send --to <root> | --re <n> [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
-                        ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
-                        ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
-                        ('rm <n>...', 'delete letters'),
-                        ('put', 'put a letter (JSON on stdin) into this mailbox; what a sender does')]}
+                               ('ls', 'the hooks of this event')]}
 HISTORY_ECA = 'the conversation: ls, append (its CLI keeps it: rm, set, summarize are refused on an eca; clear starts a new one)'     # row_here

@@ -73,6 +73,12 @@ class EcaMixin:
         return tmux(self.root(), 'has-session', '-t', '=' + self.screen_name())[0] == 0
 
     def h_eca(self, argv, stdin, out):
+        if argv[:1] == ['claude'] and self.ext_here('eca'):      # X eca claude ext (aos-spec/agent/eca/claude)
+            import ecaclaude      # help first; not carried (claude_on): its own "does not carry claude", 2
+            on, ext = self.claude_on(), argv[1:2] == ['ext']
+            if ext or not on:
+                why = ecaclaude.compact_why(*(E.split_llm(self.llm_seen()) or (None, []))) if on else ''
+                return ecaclaude.ext_call(self.proc, self.src, argv[2:] if ext else [], out, on, why)
         if not self.ext_here('eca'):      # not declared: non-zero even when its llm is eca-llm
             return reply(out, 2, 'eca: this agent has not declared eca ("X ext ls" has no eca; "X ext add eca" declares it); '
                                  'nothing done')
@@ -138,5 +144,17 @@ class EcaMixin:
                 self.cv.notify_all()
 
 
+HELP_ROW = ('eca', 'the CLI screen of this eca: open, close, watch, peek')
+HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (aos exec X eca open -a also attaches)'),
+             ('close', 'close the screen, keeping the conversation'),
+             ('watch', 'follow what it does until this round is answered'),
+             ('peek status|usage', 'the answer at once, not queued'),
+             ('ext ls | add <name> | rm <name>', 'what the eca level carries'),
+             ('claude', 'what Claude Code as this eca is handed: claude ext ls | add <name> | rm <name>')]
+HELP_CLAUDE_ROWS = [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
+                    'unless taken off')]
 PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
-                                    ScreenMixin, SlotMixin)}     # this extension's plug (agent_plug.py)
+                                    ScreenMixin, SlotMixin),     # this extension's plug (agent_plug.py)
+        'calls': {('eca',): 'h_eca'},
+        'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
+                 'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}}}

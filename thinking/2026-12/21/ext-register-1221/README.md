@@ -1,4 +1,4 @@
-ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a（read_levels 從 agentext 搬進 agentsrc、agent.py 綁 DOMS）交成 ae91ff102，暫存樹比過行為不變；第 2 批起換人接。
+ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）sol9 寫、暫存樹比過；第 3 批起換人接。
 
 # ext-register-1221
 
@@ -28,6 +28,17 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 - 4a 的驗（sonnet，`scratch up` 兩套：`--commit HEAD` 與只 `--overlay` 點名四支）：`proto9/test/run` base 2817 過 54 不過、new 2829 過 42 不過，new 不過的全在 base 不過的裡面（`llm-from` 兩項、還沒交的 `compact-hold`、負載高時會換格子的 `fit` 逾時），沒有只在 new 掛的；7 個 `src/` 原始碼夾加 3 個做壞的（壞 JSON、`.aosm` 指別處或不存在、根 `.aosm` 壞），新舊 `load_source` 整份 dict 一樣、warnings 順序一樣；一次性路徑（`agent llm`、`tools ls -j`、`hook ls -a`、`help`、假模型上的 `agent ask`）56 行一樣；兩套都收掉，沒留行程。
 - 交 4a 時 `agent.py` 還掛著 image-gen-1221 的 stale 認領，窗口 release 後交成 ae91ff102（交前核過 40a239700 等新 commit 沒碰這四支、也沒新的 `load_source` 呼叫者）。
 - 原本 compact-fix-1221 認領了 `agentcalls`、`agentround`、`agentcompact`、`agentwca`、`agent_state`、`agentctl`、`agenttools`，第 2、3、4b、5 批都撞；它 12:27 交成 40a239700、放掉認領，這幾批可以開工。
+
+- 第 2 批（第二任帶隊）：重量後照 02 做。`PLUG` 多三個鍵：`calls`（X 級 eca、wca、attention、llm；agent 級 goal、compact、timer、mail）、`calls_unlocked`（llm 免鎖的捷徑）、`help`（`rows` 寫「排在誰後面」、`here` 寫「這級／這字在不在」、`elsewhere`）；`agent_plug.py` 加 `method`、`words`、`here`、`check` 與 `PlugError`；`Agent.WORDS`、`Agent.ELSEWHERE` 在 `agent.py` 拼，`Agent.__init__` 對名字，`agent-src` 接 `PlugError`（起不來 1）。`X eca claude` 那段搬進 `h_eca` 開頭；compact 的旗標解析搬成 `h_compact`；timer 多一個 `TimerMixin`（`h_timer`、`timer_on`），`agenthelpagent` 不再 import `timerusage`；goal、compact 的 `has_ext` 檢查進各自的 handler。kernel 照舊寫在本體（03 說「順手」，沒做）；`handle1`、`h_agent` 的 usage 字串照舊列擴充的字（輸出不變）。
+- sol9 這批又多改三處沒叫它改的：`agentcompact` 一處 `'reason': reason` 改成未定義的 `why`（會壞）、`agent-src` 檔頭一行、`agenthelpwords` 檔尾空行，已照 HEAD 改回；四個新函式沒寫 docstring，帶隊補上。
+- 第 2 批的驗：程序裡 HEAD 與改後的 help 整張表（JSON）一樣、`ELSEWHERE` 一樣，`Agent` 方法表只多 `WORDS`、`ELSEWHERE`、`h_compact`、`h_timer`、`timer_on`；暫存樹兩套比（見交件訊息）。
+
+## 交接（第 3 批起）
+
+第二任帶隊 context 近十萬，交第 2 批後換人。接手的照 [02](02-plan.md) 與 12-17 的 [03](../../17/ext-register-1217/03-推薦的做法.md) 掛點表做 3、4b、5、6：
+- 第 3 批：掛點 `init`、`saved`、`status_lines`、`cwd_set`、`llm_begin／llm_end`、`reply`、`round_end`、`stopping_locked`、`stopping`、`clear`；`agentask` 的 `interject_offered` 照 02 那列。照第 2 批的寫法：`PLUG` 加鍵、`agent_plug` 加照掛點叫的函式、`check` 把新鍵的方法名也對上。
+- sol 的任務寫到逐行（第 2 批的任務書在 `~/aos/scratch/ext-register-1221/b2-task.txt`，格式可照抄：每支檔列要改的行、搬的字逐字、最後寫「只改點名的行」）；收前逐行看 diff，它每批都會多改幾處。
+- 驗：程序裡比表（help 表、方法表、`SAVED`）＋暫存樹兩套（`--commit HEAD` 與只 `--overlay` 點名的檔）跑 `proto9/test/run`、`~/aos/scratch/ext-register-b1/walk.sh`、`~/aos/scratch/ext-register-1221/hw.sh`（每個擴充那級的 help 與不認得的字，帶與不帶各走一次），diff 只准差時間、pid、暫存名。
 
 ## 交接（第 2 批起）
 

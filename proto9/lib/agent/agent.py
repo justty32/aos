@@ -12,10 +12,11 @@ import os, signal, threading
 import aospath  # noqa: F401  (the folders of the modules: an entry imported it first)
 import aoslib as L
 import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
-import agentext, agentextkern, agentfollow, agenthelp, agentsave, agenttimeout
+import agentext, agentextkern, agentfollow, agenthelp, agentsave, agenttimeout, agenthelpwords
 import agent_state
 import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
 import agentextllm, attention_plug
+import agent_plug
 from agent_plug import mixins
 from agentbase import ASK_TIMEOUT, LOG, TAKEN, TIMED_OUT, drop_files, log, place_mail_exec, write_file
 import agentsrc
@@ -32,6 +33,12 @@ PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, at
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
     PLUGS = tuple(m.PLUG for m in PLUGGED)
+    WORDS = agent_plug.words(agenthelpwords.WORDS, PLUGS)     # help rows: the body's with the plugs' laid in (agenthelp)
+    ELSEWHERE = agenthelpwords.ELSEWHERE + tuple(w for p in PLUGS for w in p.get('help', {}).get('elsewhere', ()))
+
+    def __init__(self, *a, **k):
+        agent_plug.check(self, self.PLUGS)      # a PLUG naming a method the Agent lacks: not started (agent-src)
+        super().__init__(*a, **k)
 
 
 def load_source(S):

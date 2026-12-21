@@ -91,4 +91,7 @@ class AttentionMixin:
         return a.call(argv, stdin, out)
 
 
-PLUG = {'name': NAME, 'mixins': (AttentionMixin,)}     # this extension's plug (agent_plug.py)
+PLUG = {'name': NAME, 'mixins': (AttentionMixin,),     # this extension's plug (agent_plug.py)
+        'calls': {('attention',): 'h_attention'},
+        'help': {'rows': {(): ('wca', [('attention', 'the queue for the user behind this node: ask, notify, listen, status')])},
+                 'here': {('attention',): ('attention_on',)}, 'elsewhere': ('attention',)}}

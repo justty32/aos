@@ -115,4 +115,11 @@ class WcaMixin:
             log(f'wca: retry after the forced compact: {L.one_line(text, 200)}')
 
 
-PLUG = {'name': 'wca', 'mixins': (WcaMixin,)}     # this extension's plug (agent_plug.py)
+HELP_ROW = ('wca', 'the web chat session of this wca: session, new')
+HELP_ROWS = [('session [-j]', 'the web chat and the session this agent talks in'),
+             ('new', 'from the next model call on, a new session'),
+             ('ext ls | add <name> | rm <name>', 'what the wca level carries')]
+PLUG = {'name': 'wca', 'mixins': (WcaMixin,),     # this extension's plug (agent_plug.py)
+        'calls': {('wca',): 'h_wca'},
+        'help': {'rows': {(): ('eca', [HELP_ROW]), ('wca',): (None, HELP_ROWS)},
+                 'here': {('wca',): ('ext_here', 'wca')}}}

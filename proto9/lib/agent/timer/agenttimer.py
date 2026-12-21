@@ -2,7 +2,8 @@
 import base64, json, subprocess, sys, threading, time
 
 import aoslib as L
-from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, log
+from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, log, reply
+from timerusage import TIMER_ROW, TIMER_ROWS
 
 
 class TimerLink:
@@ -142,4 +143,22 @@ class TimerLink:
             self.thread.join(t)
 
 
-PLUG = {'name': 'timer', 'mixins': ()}     # this extension's plug (agent_plug.py); run() starts and stops its TimerLink
+class TimerMixin:
+    """agent timer, handed to the timer proc: a mixin of agent.Agent"""
+
+    def timer_on(self):
+        return self.timer is not None
+
+    def h_timer(self, argv, stdin, out):       # "Where timer accepts requests" in aos-spec/agent/timer: handed to the timer proc, its trailer is ours
+        if self.timer is None:
+            return reply(out, 1, 'agent timer: this agent has no timer proc (a one-shot agent has none)')
+        data = stdin.read() if stdin is not None and argv[:1] == ['add'] else b''     # only add keeps a stdin ("timer add" in aos-spec/agent/timer)
+        rc, text = self.timer.call(argv, data)
+        out.write(text)
+        return rc
+
+
+PLUG = {'name': 'timer', 'mixins': (TimerMixin,),     # this extension's plug (agent_plug.py); run() starts and stops its TimerLink
+        'calls': {('agent', 'timer'): 'h_timer'},
+        'help': {'rows': {('agent',): ('compact', [TIMER_ROW]), ('agent', 'timer'): (None, TIMER_ROWS)},
+                 'here': {('agent', 'timer'): ('timer_on',)}}}

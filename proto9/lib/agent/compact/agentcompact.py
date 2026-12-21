@@ -13,7 +13,7 @@ import copy, json, os, threading, time
 
 import aoslib as L
 from agent_state import COMPACT_PHASES
-from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log
+from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log, read_text, reply
 from agentbaseconst import COMPACT_WAIT
 from agentclaude import CLI_COMPACT
 from agenthook import LATE
@@ -60,6 +60,18 @@ class CompactMixin:
     """the extension compact: a mixin of agent.Agent."""
 
     # ----- compact -----
+    def h_compact(self, argv, stdin, out):
+        if not self.has_ext('compact'): raise L.UsageError(self.ext_missing('compact'))      # not in the ext list ("Extensions at the agent level" in aos-spec/agent/ext)
+        if argv == ['--who']:      # compact_auto's question, not in help: only as the one word (never a flag, nor a note)
+            return reply(out, *self.compact(None, '', True))
+        p = L.AP('agent compact')
+        p.add_argument('-k', '--keep', type=int)      # none: COMPACT_KEEP (agentcompact; claude's compact item takes no -k)
+        p.add_argument('note', nargs='*')
+        a = L.parse_words(p, argv, 'note')     # "say" in aos-spec/agent: flags among or after the words too, -- as say/ask
+        if a.keep is not None and a.keep < 0:
+            raise L.UsageError('agent compact: -k must be 0 or more')
+        return reply(out, *self.compact(a.keep, read_text(a.note, stdin), caller=L.peer_pid()))      # the caller's pid: a request from inside the round is refused
+
     def compact(self, keep, note, who=False, caller=None):
         """X agent compact [-k K] [instructions] (compact_run; what the request answers) -> (exit code, text). caller: the pid on the other end of the
         request (aosserve.peer_pid), or None."""
@@ -308,4 +320,9 @@ class CompactMixin:
         return 0, f'compacted {end} entries into 1, kept {kept}'
 
 
-PLUG = {'name': 'compact', 'mixins': (CompactMixin,)}     # this extension's plug (agent_plug.py)
+PLUG = {'name': 'compact', 'mixins': (CompactMixin,),     # this extension's plug (agent_plug.py)
+        'calls': {('agent', 'compact'): 'h_compact'},
+        'help': {'rows': {('agent',): ('goal', [('compact [-k N] [words]', 'replace older history with a summary; -k keeps the last lines', [
+                          ('-k N', 'keep the last N entries as they are (refused where Claude Code compacts the eca itself)'),
+                          ('[words]', 'what the summary should mind, given to the model with the request; or on stdin')])])},
+                 'here': {('agent', 'compact'): ('has_ext', 'compact')}}}
