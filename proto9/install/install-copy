@@ -25,18 +25,19 @@ mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
   && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
 rm -rf "$D/lib/aostool/__pycache__"
 
-# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-kernel, eca-claude, fsm-text, fsm-image, eca-butler,
+# src/: the shipped source folders (proto9/src: human, kernel, llm, eca-kernel, eca-claude, fsm-text, fsm-image, fsm-image-gen, eca-butler,
 # eca-translator) as they are; they hold no link into the install (a stub and a meta mapping for .exec, stubs for tools and
 # hooks, $AOS_HOME/ in llm lines), so they work here as in the repo and a copy of one anywhere runs. src/llm lists one example model, the
 # prototype's fake one, and no key ("No keys or machine settings" in aos-spec/base/home): put your own models and key files in a copy of it outside
 # AOS_HOME. The fsm ones name a capability only, on an llm kernel given at start (--env AOS_LLM_KERNEL=<its root>);
 # the user registers the names in that llm kernel's llm/conf.json. Their system texts are made here from install/:
 # eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
-# it points to $AOS_HOME/doc/), the two fsm ones' is system-noshell.md (no shell in it).
+# it points to $AOS_HOME/doc/), the three fsm ones' is system-noshell.md (no shell in it).
 cp -a "$SRC/." "$D/src/" || die "copy src failed"
 { cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \
   && cp "$IN/system-noshell.md" "$D/src/fsm-text/agent/system.md" \
-  && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" || die "write the system texts failed"
+  && cp "$IN/system-noshell.md" "$D/src/fsm-image/agent/system.md" \
+  && cp "$IN/system-noshell.md" "$D/src/fsm-image-gen/agent/system.md" || die "write the system texts failed"
 # eca-butler and eca-translator (the user's butler and its translator: lib/agent/butler) get their own whole texts: neither
 # has a shell or file tools, so nothing of system.md goes in front.
 cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \

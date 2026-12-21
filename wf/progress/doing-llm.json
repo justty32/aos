@@ -12,16 +12,18 @@
     "since": "2026-12-18"
   },
   "llm-iface-3": {
-    "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖都已做；生圖缺 openai-image-gen 與 fsm-image-gen",
+    "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖、生圖（openai-image-gen、fsm-image-gen）都已做；等換版",
     "status": "open",
     "what": [
       "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。",
       "現況（12-19 對 repo 看）：規範 proto9/spec/llm/ 有 media.md、image-gen.md、impl.md、tooldef.md；程式 proto9/lib/llm/ 有 openai-text、openai-image、oaimedia.py；範例 proto9/src/ 有 fsm-text、fsm-image；llm kernel 收尾審了七輪（5e6a16dcb…25acec573）；agent 帶 llm、一行架好的 llm-setup 是 aa4844be6，審後修 e4f38d587、7d29fa36e。這些都在安裝（c2710b86d）裡。",
-      "12-20 ideas-plan-1220 對過：施工五步只缺第四、五步（生圖的 llm 側與 agent 側）——規範 impl.md:19 有 openai-image-gen，proto9/lib/llm/ 沒有；src 沒有 fsm-image-gen。其餘已做，不是「未驗證」。"
+      "12-20 ideas-plan-1220 對過：施工五步只缺第四、五步（生圖的 llm 側與 agent 側）——規範 impl.md:19 有 openai-image-gen，proto9/lib/llm/ 沒有；src 沒有 fsm-image-gen。其餘已做，不是「未驗證」。",
+      "12-21 image-gen-1221 做完第四、五步：10a9d6065（llm 側：openai-image-gen、assistant 的圖交回模型、llmkconf 認 media_out、fake-llm drawpic）與第二次交（agent 收下回覆的圖、not kept、src/fsm-image-gen）。真端點 4 張（proxy 的 Responses、最小模型 low、訂閱那條）：直連畫與改、暫存樹 fsm-image-gen 經 llm kernel 畫與改，都過。"
     ],
     "next": [
-      "做 openai-image-gen 與 fsm-image-gen，照 thinking/2026-12/15/gpt-image-1215/06-重排-介面三版/06-清單施工驗法.md 驗；status-pictures 的第 3 步等這個。",
-      "舊的「收兩隻的結果交件」「搬 scratchpad 檔進 thinking」已過時，不用做。"
+      "換版（窗口）：之後活樹才有 openai-image-gen 與 src/fsm-image-gen；要用的 llm kernel conf 登記 smart-and-can-draw-image，media 與 media_out 都登、llm 指 openai-image-gen（範例見 thinking/2026-12/21/image-gen-1221/README.md 真端點 3）。",
+      "別線佔著的檔，空了補一句：lib/llm/README.md 列 openai-image-gen、install/handbook/source.md 的 src 清單加 fsm-image-gen（human-ack-1221）；proto9/README.md 的 src 清單（已超過 4 KB，先整理）；lib/agent/README.md、docs/modules.md 補 agentmedia 的 media_reply 等（agent-clear-1221）。",
+      "status-pictures 第 3 步等的就是這個，現在可以接著做（不在 image-gen-1221）。"
     ],
     "see": [
       "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",

@@ -192,14 +192,23 @@ class RoundMixin:
                 return done
             self.llm_done(reply, sec)
             self.wca_warnings(reply)      # "Tell people about compacting and cutting" in aos-spec/agent/wca/long: webchat-llm's warnings into status and X/log (agentwca)
+            items, notes, why = self.media_reply(reply)      # "Taking in images returned by the model" in aos-spec/agent/image: checked, copied, held (agentmedia)
+            if why:      # one image does not pass: the whole reply does not count (its usage is recorded above); "exit" is 0 as for a reply not readable
+                self.fire('llm_failed', {'exit': 0, 'reason': why, 'sec': sec})
+                return self.finish(r, 1, f'llm failed: {why}', stall=True)
             calls = reply.get('calls') or []
             entry = {'role': 'assistant', 'text': reply.get('text', '')}
             if calls:
                 entry['calls'] = calls
             else:      # "ids when answered" in aos-spec/agent/park: the round's last assistant entry carries the ids it answers
                 entry['ids'] = list(r['ids'])
+            if items:
+                entry['media'] = items
             with self.cv:
                 self.add(r, entry)
+            self.media_release(items)      # the entry is in the history: the hold on its copies is let go
+            if notes:
+                self.media_note(entry, notes)
             if not calls:
                 return self.finish(r, 0, entry['text'])
             self.save()     # "Stopped rounds and answers are saved too" in aos-spec/agent: on disk after each step of the round (the reply with its calls, each result)
@@ -222,6 +231,10 @@ class RoundMixin:
         kept as one that did not go through (it goes with the next message after a restart). cut ("When the limit is hit" in aos-spec/agent/timeout): the
         llm was killed at that many seconds; a round kept keeps the mark (also one carried from before) until answered."""
         cancelled = None
+        media = []
+        if rc == 0:      # "Images printed after the answer" in aos-spec/agent/image: a line a picture after the answer (what listen gives too), "media" in done
+            media, lines = self.media_round(r)
+            text = '\n'.join(([text] if text else []) + lines)
         with self.cv:
             g = {'ids': list(r['ids']), 'added': list(r['added']), 'entries': dict(r['entries'])}
             if cut or r.get('cut'):
@@ -261,7 +274,7 @@ class RoundMixin:
         if cancelled:
             self.fire('cancelled', {'ids': cancelled})
         if rc == 0:     # "tools" = how many tool calls ran in this round
-            self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending})
+            self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending, **({'media': media} if media else {})})
         self.save()
         if stall and not self.oneshot and not self.stopping:
             self.screen_watch(text)     # "When the screen is gone" in aos-spec/agent/eca (agenteca.py): a round an eca's open screen stopped runs when it goes

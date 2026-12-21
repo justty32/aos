@@ -180,6 +180,8 @@ class CompactMixin:
         self.llm_done(reply_, sec, compact=True)
         if reply_.get('calls'):
             return 1, 'the reply for the summary has calls (it is asked with no tools)'
+        if reply_.get('media'):      # "compact fails" in aos-spec/agent/compact: the model drew while writing the summary; the pictures are not taken in
+            return 1, 'the reply for the summary has images (it is asked with no tools, and pictures are not taken in)'
         summary = reply_.get('text', '').strip()
         if not summary:
             return 1, 'the summary is empty'

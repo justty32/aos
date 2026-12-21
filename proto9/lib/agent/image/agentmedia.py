@@ -123,6 +123,20 @@ def check_one(p):
     return 0, mime, b
 
 
+def media_line(m, note=''):
+    """The line after an answer for one picture the model returned: [image png 998404B /abs/path.png], or with a note
+    ([image png 998404B /tmp/a.png not kept: ...]). The size is the item's, else the file's; none when neither is known."""
+    m = m if isinstance(m, dict) else {}
+    p, n = m.get('path'), m.get('bytes')
+    if not isinstance(n, int):
+        try:
+            n = os.path.getsize(p) if isinstance(p, str) else None
+        except (OSError, TypeError, ValueError, OverflowError):
+            n = None
+    bits = ['image', str(m.get('mime') or m.get('type') or '?').split('/')[-1]] + ([f'{n}B'] if n is not None else []) + [str(p or '?')]
+    return '[' + ' '.join(bits) + (' ' + note if note else '') + ']'
+
+
 def to_marks(e):
     """One entry or message without its pictures: "media" goes, one mark a picture before its words (the kind history ls
     prints; "Removing image clears the images" in aos-spec/agent/image). Changed in place -> how many pictures it had."""
@@ -161,24 +175,30 @@ class MediaMixin:
             if r[0]:
                 return r
             got.append((p, r[1], r[2]))
+        rc, items = self.media_copy([(mime, b, os.path.basename(p)) for p, mime, b in got])
+        return (rc, items) if not rc else (1, f'--image: cannot keep a copy of the picture: {items}')
+
+    def media_copy(self, got):
+        """Copy pictures into X/agent/media/. got = [(mime, bytes, name or None), ...] -> (0, items), each copy held (it is not
+        cleaned until media_release), or (1, why). The copies and the hold go in under the lock the clean-up runs under."""
         items = []
-        with self.cv:      # the copies and the hold on them go in under the lock the clean-up runs under
-            d = self.media_dir()
+        with self.cv:
             try:
-                for p, mime, b in got:
-                    name = hashlib.sha256(b).hexdigest()[:16] + '.' + EXT[mime]
-                    f = os.path.join(d, name)
+                d = self.media_dir()
+                for mime, b, name in got:
+                    fn = hashlib.sha256(b).hexdigest()[:16] + '.' + EXT[mime]
+                    f = os.path.join(d, fn)
                     if not os.path.exists(f):
-                        tmp = os.path.join(d, '.' + name + '.tmp')      # a name and half a picture never stay together
+                        tmp = os.path.join(d, '.' + fn + '.tmp')      # a name and half a picture never stay together
                         with open(tmp, 'wb') as fh:
                             fh.write(b)
                         os.chmod(tmp, 0o444)
                         os.replace(tmp, f)
-                    self.media_pending[name] = self.media_pending.get(name, 0) + 1
-                    items.append({'type': 'image', 'mime': mime, 'path': f, 'name': os.path.basename(p), 'bytes': len(b)})
+                    self.media_pending[fn] = self.media_pending.get(fn, 0) + 1
+                    items.append({'type': 'image', 'mime': mime, 'path': f, **({'name': name} if name else {}), 'bytes': len(b)})
             except OSError as e:
                 self.media_release(items)
-                return 1, f'--image: cannot keep a copy of the picture: {e.strerror or e}'
+                return 1, e.strerror or str(e)
         return 0, items
 
     def image_missing(self):
@@ -269,3 +289,58 @@ class MediaMixin:
         if self.media_tmp:
             shutil.rmtree(self.media_tmp, ignore_errors=True)
             self.media_tmp = None
+
+    # ----- the pictures the model returns ("Taking in images returned by the model" in aos-spec/agent/image/image-gen) -----
+    media_notes = None      # {id(entry): (entry, [line, ...])}: the "not kept" lines of the reply an entry holds, until the round is answered
+
+    def media_reply(self, reply):
+        """The reply's "media" -> (items for the assistant entry, lines to print after the answer, why the reply is turned away).
+        Every picture is checked as --image is; only when all pass are they copied (held: media_release once the entry is in the
+        history); a one-shot has no instance, so it only checks and records the llm's own paths. Without image nothing is
+        copied or recorded, and each picture gets a "not kept" line (X/log too)."""
+        if "media" not in reply or reply.get("media") == []:
+            return [], [], None
+        ms = reply.get('media')
+        if not isinstance(ms, list):
+            return None, [], 'the llm reply has "media" that is not a list'
+        if not self.has_ext('image'):
+            where = ('add "image" to "ext" in the source\'s agent/meta.json' if self.oneshot else f'"{self.root()} agent ext add image"')
+            lines = [media_line(m, 'not kept: this agent does not carry the extension image (' + where + ' takes it on); '
+                                   'the file stays there at least one hour') for m in ms]
+            for ln in lines:
+                log(ln)
+            return [], lines, None
+        if len(ms) > MEDIA_MAX_COUNT:
+            return None, [], f'the llm\'s reply has too many images: {len(ms)}, limit {MEDIA_MAX_COUNT} (its files are left where they are)'
+        got = []
+        for n, m in enumerate(ms, 1):
+            p = m.get('path') if isinstance(m, dict) else None
+            r = check_one(p) if isinstance(p, str) and p.startswith('/') else (2, f'--image: the path {p!r} is not the absolute path of a file')
+            if r[0]:
+                return None, [], f'the llm\'s reply image {n}: {r[1].replace("--image: ", "", 1)} (the llm\'s files are left where they are)'
+            got.append((p, r[1], r[2]))
+        if self.oneshot or not self.proc:
+            return [{'type': 'image', 'mime': mime, 'path': p, 'bytes': len(b)} for p, mime, b in got], [], None
+        rc, items = self.media_copy([(mime, b, None) for p, mime, b in got])
+        return (items, [], None) if not rc else (None, [], f'the llm\'s reply images could not be kept: {items}')
+
+    def media_note(self, entry, lines):
+        """Remember the "not kept" lines of the reply this assistant entry holds; the ones of entries no longer in the history go."""
+        with self.cv:
+            live = {id(e) for e in self.history}
+            self.media_notes = {k: v for k, v in (self.media_notes or {}).items() if k in live}
+            self.media_notes[id(entry)] = (entry, lines)
+
+    def media_round(self, r):
+        """What a round that is answered returns: (the pictures taken in this round, the lines after its answer). They are read from
+        the assistant entries the round added, so a round that stopped and went on (also merged with the next one) keeps them."""
+        items, lines = [], []
+        with self.cv:
+            live = {id(x) for x in self.history}
+            for e in r['added']:
+                notes = (self.media_notes or {}).pop(id(e), (None, []))[1]
+                if id(e) in live and e.get('role') == 'assistant':
+                    ms = [m for m in e.get('media') or [] if isinstance(m, dict)]
+                    items += ms
+                    lines += [media_line(m) for m in ms] + notes
+        return items, lines
