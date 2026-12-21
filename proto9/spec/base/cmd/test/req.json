@@ -1,0 +1,9 @@
+{
+  "_note": "Runs only with --test: base/cmd req with fake endpoints (cmd-req.sh): the six places, frames at once, 127 126 125 and their lines, aos call with both sides, one side, chosen once.",
+  "requires": [
+    {
+      "argv": [{"$env": "AOS_SPEC", "$path": "test/cmd-req.sh"}],
+      "timeout_ms": 9000
+    }
+  ]
+}

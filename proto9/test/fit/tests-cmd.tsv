@@ -1,0 +1,2 @@
+# The cells of fit-test for base/cmd (main, req) on the aos executable; the tests make their own temp folders and fake endpoints.
+base/cmd	aos-cmd

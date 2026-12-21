@@ -47,6 +47,8 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | - | `tests-core.tsv` | decl-wave2-1221 | fit-test cell of agent/timer on the core agent |
 | `tree-test-base.sh` | `tests-base.tsv` | decl-wave2-1221 | base-ext (an agent ext add/rm changes); cells of base, base/req on the core proc |
 | `tree-test-proc.sh` | `tests-proc.tsv` | decl-wave2-1221 | holders that fire hooks: tp-main, tp-log, tp-hook, tp-hookd |
+| (none) | `tests-cmd.tsv` | decl-wave2-1221 | base/cmd on the aos executable (aos-cmd); the tests make their own temp folders and ptys |
+| `tree-test-kernel-a.sh` | `tests-kernel-a.tsv` | decl-wave2-1221 | ka-kern, a kernel under root whose children the proc/kernel tests start and remove |
 | `tree-agent-timer.sh` | - | timer-src-1220 | needs only: the timers an agent source carries |
 | `tree-base.sh` | `kinds-base.tsv` | decl-base-1220 | home; positive controls on core objects |
 | `tree-cmd.sh` | `kinds-cmd.tsv` | decl-cmd-1220 | the aos executable, a near miss, sample spec folders |

@@ -1,0 +1,9 @@
+{
+  "_note": "Runs only with --test: base/cmd shell on a pty, typing into the sub-zsh (cmd-shell.sh runs cmd-shell-enter.py and cmd-shell-words.py at once): modes, prompt, words.",
+  "requires": [
+    {
+      "argv": [{"$env": "AOS_SPEC", "$path": "test/cmd-shell.sh"}],
+      "timeout_ms": 9500
+    }
+  ]
+}
