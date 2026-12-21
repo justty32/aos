@@ -20,7 +20,7 @@ aos-shutdown ~/aos/run/root      # 停；agent 記成 sleeping
 
 - 換版：`aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R`（一定裝回同一個路徑；退回＝拿舊 commit 再裝一次）。
 - 換版前後的關卡（窗口做；12-20 晚 portable 弄壞「從掛載開 eca 畫面」、舊 aos-shutdown 又被 wl-copy 擋住，全套測試都綠，他自己撞到）：
-  0. 窗口先另開一個**不在 aos 體系內**的 Claude Code session 在旁邊當保險（他 12-20 晚「以後換版，就是你另外開一個不在aos體系內的claude session」「讓他在旁邊作爲保險」）：tmux 起在 `~/aos` 外、`env -i` 只留 HOME、PATH、TERM（不帶任何 `AOS_*`，它起的 wl-copy 也就擋不住停樹），cwd `~/repo/aos`。它照下面 1～3 做驗、看換版、換完驗；樹或窗口起不來時由它救（照 next-reinstall 與本節），救不了就停下告訴他。**一次性**：換版前才開，換完驗好就收（tmux kill-session 它自己那個），不長期掛（他 12-20 晚「只在換版的時候臨時開。不要長期掛，他就是一次性的東西」）。他要從畫面複製那一行，就從它的畫面複製。
+  0. 窗口先另開一個**不在 aos 體系內**的 Claude Code session 在旁邊當保險（他 12-20 晚「以後換版，就是你另外開一個不在aos體系內的claude session」「讓他在旁邊作爲保險」）：tmux 起在 `~/aos` 外、`env -i` 只留 HOME、PATH、TERM（不帶任何 `AOS_*`，它起的 wl-copy 也就擋不住停樹），cwd `~/repo/aos`。它照下面 1～3 做驗、看換版、換完驗；樹或窗口起不來時由它救（照 next-reinstall 與本節），救不了就停下告訴他。**一次性**：換版前才開，換完驗好就收（tmux kill-session 它自己那個），不長期掛（他 12-20 晚「只在換版的時候臨時開。不要長期掛，他就是一次性的東西」）。他要從畫面複製那一行，就從它的畫面複製。窗口跟它用 Claude Code 的 session 間訊息（SendMessage 給它的 session）交流，他不必在場；換版時間由窗口抓空檔、先跟公司的 ops（guanyu/ops）約好（他 12-21「換版這塊，就直接開一個aos體系外的claude session，用claude message交流。這樣就不需要我在場了。抓個空閒，跟guanyu/ops約個時間，就直接換吧」）。
   1. 給他那一行之前，在 scratch 用要裝的 commit 起一棵樹，`aos-mount <根> <自己的掛載點>` 掛起來，**照他平常的用法從掛載裡實走**：`aos call eca peek status`（代替 `open -a`）、寄信、`agent ask`、`kernel ls`。改到路徑、連結、`.exec`、安裝佈局的，再跑 [testing/03 整套驗法](../testing/03-整套驗法.md) 與它「走一遍看不到的」那張表。全過才給。
   2. 想清楚那一行每段跑的是哪一版：`aos-shutdown` 是**舊版**，新版的修正幫不到它。舊版已知的洞先講怎麼避（例：舊版會被從畫面複製留下的 wl-copy 擋住 → 叫他用殼歷史或手打）。
   - 12-20 晚第一次照這樣換（保險 session 做，紀錄在 `~/aos/scratch/reinstall-guard-1220/`）學到的：
