@@ -1,0 +1,4 @@
+# The test/ cells of proc and proc/hook: the holders of tree-test-proc.sh.
+proc/hook	tp-hookd
+proc	tp-main
+proc	tp-log

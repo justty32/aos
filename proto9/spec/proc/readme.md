@@ -28,5 +28,6 @@ Running things belong to many domains. Whoever stops one or reads its state shou
 | Subdomain | [updatable/](updatable/readme.md) | updatable spec: what a proc must satisfy so it carries on after a new install (read or refuse) and takes its source's new defaults with `src merge`, by a three-way compare; a separate spec |
 | Declaration | [decl.json](decl.json) | The decl file of this interface, `aos-spec/proc`: the sub-check of `aos-spec/base/req`, then `state` and `status` exit 0. `ctl stop` is not asked, and neither are `log` (a proc may keep none) and the optional words (`src`, `cwd`, `ctl pause`). The pages above say what the words mean |
 | Declaration | [decl/](decl/main.json) | More read-only checks of `aos-spec/proc`, one file per page: [main.json](decl/main.json) (first line of `state`, `help` words, unknown calls exit 2), [log.json](decl/log.json) (`X log` limits, mode 0600, UTC separator; optional), [cwd.json](decl/cwd.json) (`cwd` and refused `cwd set`; optional). The optional words exit 0 on an object that lacks them. `ctl pause` is not asked (it changes X) |
+| Declaration | [test/](test/cwd.json) | Checks that change things, run only with `--test`: [cwd.json](test/cwd.json), [pause.json](test/pause.json), [log.json](test/log.json) (which log file `X log` reads, its cuts) |
 
 Runnable files: none.
