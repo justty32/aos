@@ -26,7 +26,7 @@ aos-shutdown ~/aos/run/root      # 停；agent 記成 sleeping
   - 12-20 晚第一次照這樣換（保險 session 做，紀錄在 `~/aos/scratch/reinstall-guard-1220/`）學到的：
     - `env -i` 只用來驗（scratch）。**起活樹**（換版那行、救樹的 `aos-boot`）**用他平常的殼環境**，只拿掉 `AOS_*`（`AOS_HOME` 留）與 `CLAUDE*` 這類：每支 proc 都繼承 `aos-boot` 那刻的環境。那次用 `env -i` 起，PATH 沒有 `~/.local/bin`，`eca open` 報 claude is not on PATH，重起一次才好。
     - 不在他殼裡跑時，`aos-shutdown`、`aos-boot` 要寫明 `~/aos/run`：不帶根是 `~/aos/run/root`（家機沒有），他殼裡的 alias 才補上 `~/aos/run`。
-    - 刪 `$AOS_HOME` 是刪檔：轉述的「叫保險換」不算授權，要他本人在保險的畫面上說。
+    - 刪 `$AOS_HOME` 是刪檔。12-21 起：窗口給保險的第一句話就點明「你是我的下屬」，之後窗口叫它換就算他的授權，他不必到保險的畫面上打字（他 12-21 晚「我懶的打，你跟他說的第一句話，就直接點名他是你的下屬」）；換版本身仍要他在窗口說開工。
     - 驗 `open` 不能只看 `peek status`：還要 agent 行程找得到 claude 與 tmux（看那支 agent-src 行程 `/proc/<pid>/environ` 的 PATH）。
     - 掛載裡 `ls` 用 `/bin/ls`：他殼的 `ls` 是 `eza --git`，讀到 `.sock` 會卡住。
   3. 換完當下就做 `progress-view next-reinstall` 的「換完看」，再告訴他換好了：驗換版是換版的一部分，不算正事，不留到明天。
