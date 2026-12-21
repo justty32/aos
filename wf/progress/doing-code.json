@@ -42,13 +42,14 @@
       "12-19 晚做好 scratch up/down、codemap、end-check、proto9/test 與 wf/ws 三個工位，AGENTS.md 歷史搬出必讀鏈（線 toolbox-1219）。",
       "12-20 線 shared-util-1220 做完共用小工具的前兩項：lib/base/aosfile.py（寫整個檔、JSON 讀寫，18 檔 23 處）與 aostime.py（UTC 時間，12 處），碰到的超大檔照規矩拆開。",
       "12-20 線 shared-limit-1220 做完第 3 項：eca、llm kernel 的上限表收進 lib/base/aoslimit.py，llmklimit 拆出 llmkused；attention_limit.py 不合（做法不同，見 ws/impl now）。",
-      "剩：印用法與解析參數改用 aosargs.py（8 檔）。"
+      "12-21 線 aosargs-1221 做第 4 項：重數後真的在重寫 aosargs 的只有 oaicli（自己的 AP）與 decl-check（自己的 UsageError）。aosargs.UsageError 加 why 已交；oaicli 改用 aosargs.AP 那段留在工作樹，跟 image-gen-1221 的 oaicli 一起交；decl-check 改了每次多 40～80 ms 載入，放回。手寫旗標迴圈換 argparse 會改行為，照留，逐檔理由在線 README。"
     ],
-    "next": "開一條線做 aosargs 那項。",
+    "next": "確認 image-gen-1221 交 oaicli.py 時帶著 aosargs-1221 那段（parser() 用 aosargs.AP、parse_args 外接 UsageError 用 e.why）；帶到了，這條工具箱就可以收。手寫旗標迴圈要不要改成 argparse 拼法（call-abi）是另一件，要他說。",
     "see": [
       "[harden](../thinking/2026-12/19/token-cost-1219/harden.md)",
       "[ws/keep](ws/keep/README.md)",
-      "[ws/impl now](ws/impl/now.md)"
+      "[ws/impl now](ws/impl/now.md)",
+      "[aosargs-1221](../thinking/2026-12/21/aosargs-1221/README.md)"
     ],
     "since": "2026-12-19"
   },

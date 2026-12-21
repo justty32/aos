@@ -10,7 +10,10 @@ from aoswire import ERR, LineError, BAD_LINE_RC, argv_line, read_argv_line, bad_
 
 
 class UsageError(Exception):
-    pass
+    """why: argparse's own message alone (set by AP.error, '' elsewhere), for a caller that words the whole line itself (oaicli)."""
+    def __init__(self, *args, why=''):
+        super().__init__(*args)
+        self.why = why
 
 
 class AP(argparse.ArgumentParser):
@@ -19,7 +22,7 @@ class AP(argparse.ArgumentParser):
         super().__init__(prog=prog, add_help=False, **kw)
 
     def error(self, message):
-        raise UsageError(f'{self.prog}: {message}\n{self.format_usage().strip()}')
+        raise UsageError(f'{self.prog}: {message}\n{self.format_usage().strip()}', why=message)
 
     def exit(self, status=0, message=None):
         raise UsageError(message or self.format_usage().strip())
