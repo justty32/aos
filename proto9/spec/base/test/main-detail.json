@@ -1,0 +1,13 @@
+{
+  "_note": "Runs only with --test: base main-detail on real metatable programs in a temp folder: md-lookup.sh (File names and lookup: AOS_MTPP order, empty and refused parts, what counts, mapping, the meta key of .aosm) and md-run.sh (Who runs the program: argv, AOS_OBJ, AOS_OP, cwd, exit code; the recursion guard; exec).",
+  "requires": [
+    {
+      "argv": [{"$env": "AOS_SPEC", "$path": "test/md-lookup.sh"}],
+      "timeout_ms": 9000
+    },
+    {
+      "argv": [{"$env": "AOS_SPEC", "$path": "test/md-run.sh"}],
+      "timeout_ms": 8000
+    }
+  ]
+}

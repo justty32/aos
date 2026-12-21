@@ -22,5 +22,6 @@ Which domains or extensions a running thing carries must be visible, must be pos
 | Branch | [aspect.md](aspect.md) | aspect: a listed name's folder of the same name is an aspect folder of X; the agreement from registration to `rm`, what each side promises, two spellings of one call, the hints `aos` gives; details at the end |
 | Declaration | [decl.json](decl.json) | The decl file of this interface, `aos-spec/base/ext`: X takes requests (the sub-check of `aos-spec/base/req`) and `ext ls` exits 0. The pages above say what the words mean |
 | Declaration | [decl/](decl/) | More decl files of this interface, one per page checked (`main`, `aspect`): `ext help` and `ls` lines, the four keys of `X/meta.json` and the names `ls` gives, the hints and the two spellings of an aspect folder |
+| Test | [test/](test/) | Checks run with `--test`: the generic `ext-main.sh` and `ext-record.sh` take `<ext-name> <level words…>` and check ls, add, rm, refusals and the four keys of `meta.json` |
 
-Runnable files: none.
+Runnable files: the scripts of `test/` (run only with `--test`).

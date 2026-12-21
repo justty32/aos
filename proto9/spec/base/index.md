@@ -22,5 +22,6 @@ This file lists the contents of the base spec folder.
 | Subdomain | [home/](home/readme.md) | The install layout: what each folder in `$AOS_HOME` holds, how to install and switch versions |
 | Implementation | [impl.md](impl.md) | Not required by the spec: how long the shipped `aos help` waits for an answer; the shipped checker |
 | Declaration | [decl/](decl/) | Decl files of the base spec, one per page checked (`call-help`, `call-detail`, `call`, `main`, `main-metatable`): X is a running object taking requests at its top; help lines, unknown word 2, `status`, its meta, default read and exec. The pages say what the words mean |
+| Test | [test/](test/) | Checks run with `--test`, on programs and a fake endpoint in a temp folder: `call.json` (exec routing, codes, `aos call`), `main-detail.json` (lookup, argv, env, guard) |
 
-Runnable files: none; the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.
+Runnable files: the scripts of `test/` (run only with `--test`); the implementation is outside the folder, in the aos command in `proto9/lib/base/cmd/`.

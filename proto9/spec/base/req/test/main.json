@@ -1,0 +1,9 @@
+{
+  "_note": "Runs only with --test: a fake endpoint (req/test/fakeep.py) answers X's caller side: frames and codes (main: Exit codes and frames), N itself as a sock, .sock before .in/.out, the incomplete reply (125), no falling back between run and request (req-main.sh).",
+  "requires": [
+    {
+      "argv": [{"$env": "AOS_SPEC", "$path": "test/req-main.sh"}],
+      "timeout_ms": 8000
+    }
+  ]
+}

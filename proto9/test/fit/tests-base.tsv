@@ -1,0 +1,4 @@
+# The cells of fit-test for base (call, main-detail), base/req (main, main-detail) and base/ext (main, main-detail); only base/ext changes its object (base-ext).
+base	proc
+base/req	proc
+base/ext	base-ext
