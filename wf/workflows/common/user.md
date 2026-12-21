@@ -58,7 +58,7 @@ litellm（`localhost:4000`）歸 llm-proxy 管（`~/repo/llm_proxy`）：我們�
 - **新的函數介面先為 AI 設計**：參數明確、名字一致、小而正交、少暗中魔法。人要用再另做上層。他說「基本上人不太會再去碰code了」。
 - **一堆待裁做成桌面網頁**：每份計畫一個自含 HTML（圖多、只講結論、白話、細節摺疊、題號標好），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`。
 - **派工的模型**：fable 負責架構規劃與複雜設計（小東西不給）；opus 是主力，帶隊指揮；sonnet 是碼農與雜工（haiku 可收資料）。實作與小任務都是 opus 帶隊、sonnet 做事，窗口不單派 sonnet、opus 不自己做完（他 12-19 晚）；fable 規劃完就離場，漏洞底下的人補，架構缺失才再請 fable。調查與大題照 [08](../dispatch/aos-teams/08-誰做什麼.md) 的正規流程。
-  - **公司（12-21 起）**：sol（sol、sol2～sol9）已整個移除（他「收工吧，把那些sol摘掉」），要用得重新 exec、先問他。GPT 系（如 astra）用 `agent goal set` 使喚，不然容易做到一半自己停；任務裡寫明只做必要的測試（他 12-21）。要 shell 的（跑測試、git、scratch）派 sonnet，範圍要窄。**wca（MaiGPT 網頁那隻）不碰 aos 的任何東西**（不讀檔、不派工、不寄內容），只做公司的事：他 12-21「別讓wca碰aos的事。這樣公司政策不好交代」。
+  - **sol**：公司 12-21 下午整個移除；家機 12-21 晚重起 sol、sol2、sol3（`aos-private/sol`，他「讓sol做吧」「就跟公司那邊一樣」）：opus 只指揮審 diff，改檔給 sol（`wf/tools/aos-clean req <sol 的根> agent ask --queue -t 1800 …`）。GPT 系（如 astra）用 `agent goal set` 使喚，不然容易做到一半自己停；任務裡寫明只做必要的測試（他 12-21）。要 shell 的（跑測試、git、scratch）派 sonnet，範圍要窄。**wca（MaiGPT 網頁那隻）不碰 aos 的任何東西**（不讀檔、不派工、不寄內容），只做公司的事：他 12-21「別讓wca碰aos的事。這樣公司政策不好交代」。
   - **公司（12-21 起）設計題由 fable、astra、argon 三方一起做、互相討論，opus 只主持**（他「最重要的策畫設計階段，改成fable/astra/argon一起，他們之間可以互相討論」）。
   - **qwen4（llm-local）隨便用，可做 aos 的工作**（他 12-21「這個qwen4我們就可以隨便用了」「可以做aos的工作」）；同事要用或變慢、斷線就先停（他「那就先停下來，以同事的為主」）。三方的做法、qwen4 的指令見 [08](../dispatch/aos-teams/08-誰做什麼.md)。
   - 任務書寫明要看的檔與段落；大檔先 `grep -n` 再讀需要的段；一個 agent 做一件事，約 60 輪或 context 約 10 萬就交接換人。所有 agent 都守 `wf/`、spec 與程式規矩（`proto9/spec/impl/`）。
