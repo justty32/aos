@@ -1,0 +1,6 @@
+{
+  "_note": "0: timeout.md: source value, set and default, deadline kill and event, retry-only reminder in model input, and an ordinary exit 124.",
+  "requires": [
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/timeout.sh"}], "timeout_ms": 8000}
+  ]
+}

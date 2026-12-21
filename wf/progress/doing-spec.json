@@ -35,7 +35,7 @@
     "since": "2026-12-20"
   },
   "decl-all": {
-    "title": "spec 通通轉成 decl（散文旁）：第 0、1 波全交（七條線），spec 都已有 decl；第 2 波（會改動物件的檢查放 test/）與第 3 波要不要做，等他說",
+    "title": "spec 通通轉成 decl（散文旁）：第 0、1 波全交；第 2 波（test/）收在十一條子線；第 3 波他 12-21 裁定不做，decl 重點是說明；放寬（必要與選用、刪 aos decl --check）另起 decl-loosen-1221",
     "status": "open",
     "what": [
       "他 12-20：「decl那塊可以直接開始走正規方法，去調查規劃目前的spec通通轉成這種decl形式，是否會有問題了。沒問題的話直接開始做吧」；裁決「說明文字和檢查可以共存。查不了的就看說明。」「就是要全0才通過」。計畫 decl-all-1220（fable 規劃、opus 審）。",
@@ -50,7 +50,9 @@
       "第 1 波 decl-llm-1220 交了：llm/kernel（decl/ 六檔 37 條：main、main-detail、queue、tokens、hook、as-llm）與 webchat（13 條，沒分頁的 W，不叫 send）唯讀 decl；fixture 三檔（llm-kernel、agent-llm、掛 hook 的 llm kernel、兩隻沒分頁的 webchat）；llm/ 介面頁與 tooldef 沒寫（沒有唯讀正探針、tooldef 是另一種物件同夾），要他裁；實作不合 2 條（--from 收空白名字、按鈕沒 --from 印 unknown），見 decl-llm-1220。",
       "第 1 波 decl-eca-1220 交了：agent/eca（decl/ 三檔 12 條）、eca-a2a 5、claude 7、eca kernel 10，共 34 條唯讀 decl；fixture 四檔 tree-eca*（假 claude 包在 eca-llm 前，不碰真 CLI；eca-noa2a、eca-codex、eca-claude-mem、eca-kernel-held）；實作不合 1 處（aos-eca-usage 錯誤兩行，eca-usage.md:64）；`eca-kernel` 算不算 eca 的字、X/eca/busy 兩頁矛盾等見 decl-eca-1220。",
       "第 1 波 decl-agentext-1220 交了：attention（decl/ 四檔 27 條）、compact 2、tools-call 3、image 4、llm-self 2、aos-mcp 6、wca 6 共 50 條唯讀 decl；fixture 五檔 tree-agentext*（agent-bare、agent-att、agent-att-q、agent-image、agent-mcp、agent-wca）；實作不合 0；這些檔被 decl-eca 的 b4197fc54 誤交、eca 自己的檔與 kinds-agentext-eca.tsv 還在工作樹，見 decl-agentext-1220。",
-      "第 2 波 decl-wave2-1221（12-21）：計畫經 Argon 審（22 條全採納）分十二條子線；第 0 步 fit-test 改成只跑 tests-*.tsv 列的格；base、proc 兩條交了。第 3 波計畫（w3-plan）走完整條鏈，等他裁五題。"
+      "第 2 波 decl-wave2-1221（12-21）：計畫經 Argon 審（22 條全採納）分十二條子線；第 0 步 fit-test 改成只跑 tests-*.tsv 列的格；base、proc 兩條交了。第 3 波計畫（w3-plan）走完整條鏈，等他裁五題。",
+      "他 12-21 中午裁第 3 波：「…所以decl這塊就是隨便寫，重點是說明。」不做閘、--slow、真 CLI、帳號夾；第 2 波收在已開工的子線（agent-sub、agentext、eca-lite 沒開）。又裁放寬：「我們有說：你一定要全部0，才算是完全符合規範…好像太嚴格了。我覺得就放寬吧」「把aos decl --check這個功能刪掉。」require 可帶 \"optional\": true（他核可），沒帶的算必要；由 decl-loosen-1221 做。原話全文見 thinking/2026-12/21/decl-wave2-1221/README.md、plan.md §7。",
+      "第 2 波 decl-wave2-1221 交的：第 0 步 fit-test 只跑 tests-*.tsv；base、proc、cmd（shell 那檔太慢移到線筆記）、kernel-a、kernel-b、llm-kernel、agent-main、attention、agent-branch 的 test/。實作不合：kernel add 經替身夾不記真路徑；attention 加註排序與含 / 字串計數兩處；ext 紀錄鍵數一處散文。中午起 sol7 起稿、sonnet 只跑通。"
     ],
     "next": "第 2 波照 decl-wave2-1221/plan.md 往下做（cmd、kernel-a 施工中，之後 kernel-b … eca-lite）；第 3 波只出了計畫，五題等他裁才做。",
     "see": [

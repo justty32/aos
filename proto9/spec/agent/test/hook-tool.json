@@ -1,0 +1,6 @@
+{
+  "_note": "0: hook-tool.md: inputSchema first, ordered rewrites, notify and history copies, malformed stdout, blocking, and tool result events.",
+  "requires": [
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/hook-tool.sh"}], "timeout_ms": 8000}
+  ]
+}

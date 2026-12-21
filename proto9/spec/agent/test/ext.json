@@ -1,0 +1,6 @@
+{
+  "_note": "0: ext.md: generic add/rm at both levels, declaration versus capability, fixed agent domain, and removal affecting only new calls.",
+  "requires": [
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/ext.sh"}], "timeout_ms": 8000}
+  ]
+}

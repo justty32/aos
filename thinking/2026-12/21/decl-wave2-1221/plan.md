@@ -61,3 +61,13 @@ A generic script is called as `{"$env": "AOS_SPEC", "$path": "<../ to spec root>
 ## 6. New names
 
 None for his word: `tests-<sub>.tsv`, `tree-test-<sub>.sh`, `--spec` (internal to proto9/test, like `kinds-`, `tree-`); `test/<page>.json` (D2); script names in `test/` are free like timer's `late.sh`.
+
+## 7. His decisions, 12-21 noon (end of this line)
+
+Wave 3 is not built. On the wave 3 questions he chose "all" for the first box, but his note overrides it, and he answered no to the gate, the run length and the account. His words are in [README](README.md) (他的原話). In short: decl may be written freely; what to run is the user's choice; the point is the explanation.
+
+So: no gate variable, no `--slow`, no real-CLI fixtures, no account folder. Wave 2 stops with the sub-lines already in flight; agent-sub, agentext and eca-lite were never started.
+
+Then a further decision (words in README): all-0 is too strict, loosen it. He chose "split into required and optional", and to delete the `aos decl --check` feature. A require may carry `"optional": true` (name approved); one without it counts as required. Another line (decl-loosen-1221) builds this.
+
+What that means for wave 2's work: the `test/` files stay valid as declarations (all their requires are required ones). If `aos decl --check` (aos-decl-check) is deleted, `fit` and `fit-test` lose their runner; that line decides what runs them, if anything. The fixture guards (TL_*, KB_*, AM_*, AT2_*, AB_*) and the cmd shell test kept aside in cmd-shell/ were stop-gaps for a wave 3 that will not come.

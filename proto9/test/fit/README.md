@@ -51,6 +51,7 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | `tree-test-kernel-a.sh` | `tests-kernel-a.tsv` | decl-wave2-1221 | ka-kern, a kernel under root whose children the proc/kernel tests start and remove |
 | `tree-test-kernel-b.sh` | `tests-kernel-b.tsv` | decl-wave2-1221 | kb-carrier, an agent carrying kernel (as-kernel, log); the other proc/kernel tests skip on it after the probe |
 | `tree-test-agent-main.sh` | `tests-agent-main.tsv` | decl-wave2-1221 | am-main, am-branch, am-llm: fake-model agents for the agent test/ files (each file works on one, skips on the others) |
+| `tree-test-agent-branch.sh` | `tests-agent-branch.tsv` | decl-wave2-1221 | ab-agent (hook, hook-tool, park) and ab-agent2 (timeout, ext): fake-model agents; the other agent test/ files skip on them |
 | `tree-test-attention.sh` | `tests-attention.tsv` | decl-wave2-1221 | a fake-model node carrying attention with its own stand-in mailbox; the tests run only on it |
 | `tree-test-llm-kernel.sh` | `tests-llm-kernel.tsv` | decl-wave2-1221 | tl-kernel (an llm kernel of fake models) and tl-carrier (an agent carrying llm); the tests run only on these |
 | `tree-agent-timer.sh` | - | timer-src-1220 | needs only: the timers an agent source carries |

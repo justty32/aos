@@ -1,0 +1,6 @@
+{
+  "_note": "0: park.md: ask and chat on a parked round, separate round IDs, listen and retry, and cancel by ID or all.",
+  "requires": [
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/park.sh"}], "timeout_ms": 8000}
+  ]
+}

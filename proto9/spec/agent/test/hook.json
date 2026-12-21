@@ -1,0 +1,6 @@
+{
+  "_note": "0: hook.md: registration under agent, emitted bytes and non-waiting notify, initial started, acceptance and model gates, and built-in event payloads.",
+  "requires": [
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/hook.sh"}], "timeout_ms": 8000}
+  ]
+}

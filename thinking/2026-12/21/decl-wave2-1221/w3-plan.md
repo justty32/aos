@@ -1,4 +1,4 @@
-This file is opus's implementation plan for decl-all wave 3, refined from fable's design (w3-fable.md) and revised after Argon's review (w3-review.md); nothing is built until he answers §6 (w3-plan-2.md).
+This file is opus's implementation plan for decl-all wave 3, refined from fable's design (w3-fable.md) and revised after Argon's review (w3-review.md); he decided on 12-21 not to build it (plan.md §7).
 
 # decl-wave2-1221 / w3-plan
 
