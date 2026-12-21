@@ -27,4 +27,6 @@ wca `test` 經 webchat W 與 MaiGPT 頁面腳本（0.3.12）連續幾輪後（�
 
 - 兩隻 sonnet 收料（頁面側；W 側與活的狀態，唯讀）；opus 匯總、寫計畫與信；不請 fable（偵測是機械修補，節奏是方向題、交他裁）；沒參與的 opus 審計畫與信，九條全採納（表在 01）。
 - 兩隻 sonnet 施工：W 的帳（`wcsession.py`）、spec 碼 1／7 的原因、gap 從做完起算（`wcpage.py`、`wcsend.py`、`wcconf.py` 檔頭、`main-queue.md`），`p-webchat.sh` 加 6 項。
+- comp-wsl 已交：`d090642`（maigpt.user.js 0.3.13，假頁 11 情境全過，真頁面沒跑）、`c9c5bd7`（conf gap 2→5）；另見它的 `445bdee`（wca-maigpt system.md 補了頁面沙盒與掛載入口兩句，涵蓋「之後再排」的 2、4 一部分，不是本線派的）。
+- aos 交件 `345ddf95c`。
 - 驗：暫存安裝 `~/aos/scratch/webchat-pageerr-1221/home4` 上 `p-webchat.sh` 21 過 0 不過（修前新項不過）；`test/run --only audit-misc webchat-http check` 過。

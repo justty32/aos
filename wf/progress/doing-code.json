@@ -211,11 +211,11 @@
     ]
   },
   "webchat-pageerr-1221": {
-    "title": "MaiGPT 跳「請求出錯」：腳本 0.3.13 與 conf gap 5 等 comp-wsl 交；之後換版帶進活樹",
+    "title": "MaiGPT 跳「請求出錯」：aos 345ddf95c、comp-wsl d090642／c9c5bd7 都交了；等他載入 0.3.13 與下次換版重起 W",
     "status": "open",
     "waiting": [
-      "comp-wsl 回 n=283（maigpt.user.js 0.3.13，看得到頁面提示）與 n=284（webchat-maigpt conf gap 2→5）的雜湊；寄回 alt",
-      "他在瀏覽器載入 0.3.13"
+      "他在瀏覽器載入 maigpt.user.js 0.3.13（comp-wsl d090642）",
+      "換版後照 live_steps_for_alt 重起 W（conf gap 5 已在 comp-wsl c9c5bd7）"
     ],
     "live_steps_for_alt": [
       "換版（裝進本線的 W 修正）後重起 webchats-maigpt 底下的 W，讓 gap 5 與新程式生效（conf 只在起時讀）",
