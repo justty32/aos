@@ -22,3 +22,4 @@
 | [preset-about-1221](preset-about-1221/README.md) | llm kernel 的 preset 多一句說明：conf.json 的 preset 可寫 "about"，llm presets 與 L/llm/presets 印成第四欄（沒寫就空著）；規範、decl、手冊、help 一起跟上。 |
 | [compact-fix-1221](compact-fix-1221/README.md) | compact-fix-1221：他 12-21 說「派，照正規流程修 compact」；修 compact 的六件（總時限、自己叫自己卡死、compact 中 ctl resume 破獨佔、呼叫端逾時不是取消、wca 強制 compact 警告分三種、status 說到哪一段）＋ cut 改線性。 |
 | [decl-loosen-1221](decl-loosen-1221/README.md) | 線 decl-loosen-1221：放寬 decl——刪 `aos decl --check`（指令、規範頁、手冊、help 列，不再裝 bin/aos-decl-check、bin/aos-inst），檢查器搬進 proto9/test/decl/checker/ 當內部工具；require 可帶 `"optional": true`，必要的全過就算符合，選用的不過只列出。 |
+| [quotes-catchup-1221](quotes-catchup-1221/README.md) | 原話補錄：12-17～12-21 散在 thinking 裡、還沒進原話檔的深聊搬進 aos-原話，第 729～750 段（港口、流水線上的員工、12-18 晚 .decl 與 C .h、終極用途、為何 unix＋plan9、12-19 對 fable／astra 的回應、12-20 decl／信任／視角／招牌與框架、資源框架、12-21 decl 重點是說明）；決策與指令沒搬。 |
