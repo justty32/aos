@@ -1,4 +1,4 @@
-The aos handbook: one short page per thing, in the manner of tldr. What it is, lines that do things with it, how it works; every answer ends in the spec rule behind it.
+aos: a strange, Unix-minded OS framework for the age of AI agents. This is its handbook: one short page per thing, in the manner of tldr. What it is, lines that do things with it, how it works; every answer ends in the spec rule behind it.
 
 # how
 

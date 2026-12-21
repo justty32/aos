@@ -73,10 +73,11 @@
       "他 12-20 晚：「招牌這句話，基本上我覺得可以直接說了：基於unix哲學的，AI agent時代的奇異作業系統框架。」取代「資料夾＝程式」。",
       "12-21 他說「直接上」：AGENTS.md、proto9/README.md 已換（wca 寫初稿，alt 審）。"
     ],
-    "next": "手冊入口 proto9/install/handbook/readme.md 第一句加英文招牌「aos: a strange, Unix-minded OS framework for the age of AI agents. This is its handbook: …」，等 agent-clear-1221 交了那檔再補（窗口做）。",
+    "next": "已完成（12-21）：AGENTS.md、proto9/README.md、手冊入口都換了。",
     "see": [
       "[decl-trust-view-1220](../thinking/2026-12/20/decl-trust-view-1220/README.md)"
     ],
-    "since": "2026-12-20"
+    "since": "2026-12-20",
+    "status": "done"
   }
 }
