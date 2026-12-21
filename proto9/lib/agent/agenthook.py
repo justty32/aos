@@ -1,12 +1,16 @@
 # agenthook.py: the hooks of a running agent (aos-spec/agent/hook, aos-spec/agent/hook-tool); a mixin of agent.Agent.
-# Notify hooks in one line, blockable gates, before_tool changing the args, emit, the "agent hook" calls, and letting
-# the notify line run out at the end.
+# Notify hooks in one line, blockable gates (with a time limit when compact asks: gate until=), before_tool changing the args, emit, the
+# "agent hook" calls, and letting the notify line run out at the end.
 import json, os, threading, time
 
 import aoslib as L
 import aoslater
 from agentbase import HOOK_ENV, HOOK_TIMEOUT, check_emit, check_event, check_hook_event, log, reply
+from agent_state import RoundProcs
 from agentsrc import hook_lines, hook_words
+
+
+LATE = object()      # gate(until=): "out of time" -- not a hook's verdict ("Time limit before the model call" in aos-spec/agent/compact)
 
 
 class HookMixin:
@@ -54,10 +58,11 @@ class HookMixin:
                 self.hook_busy = True
             self.call_hook(event, n, h, ev)
 
-    def call_hook(self, event, n, h, ev):
+    def call_hook(self, event, n, h, ev, rnd=False):
         """Run one hook -> (exit code, stdout), or None when it could not be started at all ("A hook cannot be called" in aos-spec/proc/hook: the target is
         not there, cannot be executed, or nobody answers its socket): then the agent logs one English warning line and
-        lets it through, blockable or not."""
+        lets it through, blockable or not. rnd: called by the round thread (a blocking hook of its round): the process is told as "hook N"
+        (RoundProcs)."""
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
             words = aoslater.replace(hook_words(h))
@@ -68,8 +73,8 @@ class HookMixin:
             if h['blockable']:      # a stop does not wait for a gate: its process group ends (SIGKILL, run_capture's cancel); a notify hook runs out (wait_hooks)
                 threading.Thread(target=self.hook_watch, args=(cancel, done), daemon=True).start()
             try:
-                rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], procs=self.children, cancel=cancel,
-                                         env=self.hook_env(event), cwd=self.cwd, nostart=ns)
+                rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], cancel=cancel, env=self.hook_env(event),
+                                         procs=RoundProcs(self, 'hook ' + n) if rnd else self.children, cwd=self.cwd, nostart=ns)
             finally:
                 done.set()
         if 'why' in ns:
@@ -85,29 +90,41 @@ class HookMixin:
         if self.stopping:
             cancel.set()
 
-    def gate(self, event, data):
+    def gate(self, event, data, until=None, rnd=False):
         """Queue the notify hooks, then run the blockable ones in order; the first non-0 (or crash, or timeout) blocks
         ("Blocking hooks", "Several blocking hooks on one event" in aos-spec/proc/hook); one that could not be started lets
-        it through and the next one runs ("A hook cannot be called").
-        Returns (hook name, reason) or None."""
+        it through and the next one runs ("A hook cannot be called"). rnd: the round thread's own gate (RoundProcs).
+        until (time.monotonic(); compact's: "Time limit before the model call" in aos-spec/agent/compact): no hook is started once it is
+        reached, and each one's limit is cut to what is left; a hook that ran into that cut is not a verdict (not blocked, no word of it as the
+        hook's own): gate returns LATE then too.
+        Returns (hook name, reason) or None, or LATE."""
         self.fire(event, data)
         ev = json.dumps({'event': event, 'agent': self.proc, **data}, ensure_ascii=False).encode()
         for n, h in self._hooks(event, True):
-            res = self.call_hook(event, n, h, ev)
+            cut = False
+            if until is not None:
+                rem = until - time.monotonic()
+                if rem <= 0:
+                    return LATE
+                if rem < h['timeout']:
+                    h, cut = dict(h, timeout=rem), True
+            res = self.call_hook(event, n, h, ev, rnd)
             if res is None:
                 continue
             rc, out = res
+            if cut and rc == 124 and time.monotonic() >= until - 0.1:      # run_capture killed it at the cut limit
+                return LATE
             if rc != 0:
                 return n, out.strip() or f'blocked by hook {n} (exit {rc})'
         return None
 
-    def gate_tool(self, name, cid, args):
+    def gate_tool(self, name, cid, args, rnd=False):
         """before_tool ("A before_tool -b hook can change arguments" in aos-spec/agent/hook-tool). The notify hooks get the event as it is now (the args before any change); then the
         blockable ones in order, each with the args as the ones before it left them ("orig_args" = the first ones, once
         changed). A blockable hook: non-0 / crash / timeout blocks; 0 with an empty stdout lets it through unchanged; 0 with
         {"args": {...}} lets it through with those args; 0 with anything else lets it through unchanged and logs a warning
         (never told to the model). One that could not be started counts as no change ("When before_tool cannot be called").
-        -> (blocked (name, reason) or None, args, orig_args or None)."""
+        rnd: the round thread's own gate (its hook processes are the round's: RoundProcs). -> (blocked (name, reason) or None, args, orig_args or None)."""
         base = {'name': name, 'id': cid, 'args': args}
         self.fire('before_tool', base)
         orig, cur = args, args
@@ -116,7 +133,7 @@ class HookMixin:
             if cur is not orig:
                 d['orig_args'] = orig
             ev = json.dumps({'event': 'before_tool', 'agent': self.proc, **d}, ensure_ascii=False).encode()
-            res = self.call_hook('before_tool', n, h, ev)
+            res = self.call_hook('before_tool', n, h, ev, rnd)
             if res is None:
                 continue
             rc, out = res

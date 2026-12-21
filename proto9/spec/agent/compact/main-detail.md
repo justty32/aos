@@ -34,4 +34,5 @@ The fixed English first line identifies it as a summary. Add no keys. Write the 
 - When the llm returns 3, do not send `llm_failed` either; send only `compact_failed`.
 - Do not retry automatically; call compact again to try again. A hook on `llm_failed` that calls `ctl retry` should not do so when it sees `"compact": true`: there is no stopped round, so `ctl retry` would return non-zero.
 - On `ctl stop` midway, abandon this compact and leave history unchanged. The caller gets `agent stopped` per "listen at stop" in agent. Do not send `compact_failed` for a compact abandoned this way.
-- If the caller disconnects midway, finish anyway; do not abandon the compact.
+- If the caller gives up or disconnects midway, finish anyway; do not abandon the compact. The result goes to the `compacted` or `compact_failed` event and one line in `X/log`.
+- `ctl stop` abandons the compact in any phase, also before the model call, with no `compact_failed` (as above).

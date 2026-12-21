@@ -20,3 +20,4 @@
 | [image-gen-1221](image-gen-1221/README.md) | image-gen-1221：補 llm-iface-3 缺的生圖兩步——llm 那側 `openai-image-gen`（Responses＋生圖工具）、agent 那側收圖與 `src/fsm-image-gen`；規範不動，假端點測大部分，真端點只畫幾張。 |
 | [qwen4-eval-1221](qwen4-eval-1221/README.md) | qwen4-eval-1221：測公司區網 qwen4（llm-local）能做到哪、先調它當 fsm agent 的 system／tools／compact；做到一半他叫停（「那就先停下來，以同事的為主」），已測的寫在這，能力測與 sol 比較沒做。 |
 | [preset-about-1221](preset-about-1221/README.md) | llm kernel 的 preset 多一句說明：conf.json 的 preset 可寫 "about"，llm presets 與 L/llm/presets 印成第四欄（沒寫就空著）；規範、decl、手冊、help 一起跟上。 |
+| [compact-fix-1221](compact-fix-1221/README.md) | compact-fix-1221：他 12-21 說「派，照正規流程修 compact」；修 compact 的六件（總時限、自己叫自己卡死、compact 中 ctl resume 破獨佔、呼叫端逾時不是取消、wca 強制 compact 警告分三種、status 說到哪一段）＋ cut 改線性。 |

@@ -31,7 +31,7 @@ This does not shorten the CLI's conversation: the summary request enters that co
 
 With `compact`, `X agent compact [instructions]` instead asks the CLI to compact its own conversation. Make no separate model call for a summary.
 
-- Pause first per "compact pauses first"; run only one compact at a time.
+- Hold the agent first per "compact pauses first"; run only one compact at a time.
 - Ask the CLI to compact, passing the instructions unchanged.
 - On success, replace the relevant part of the agent's history with one entry per "Replacing with the summary". Follow "Which part is replaced", but keep only unanswered messages, not an additional last K entries. Use the summary the CLI just wrote as the entry's text. If it is unavailable, write one sentence saying that the CLI compacted everything before this.
 - Resume per "compact resumes" and emit `compacted`. Count `"replaced"` and `"kept"` from the agent's history. `eca_compacted` fires on the CLI's side as usual.

@@ -73,7 +73,7 @@ class InterjectMixin:
                 else:
                     keep.append(m)
             self.inbox[:] = keep
-            if offering and not r['cancel'].is_set() and not self.stopping and not self.paused:
+            if offering and not r['cancel'].is_set() and not self.stopping and not (self.paused or self.compacting):      # held (ctl pause, compact): no more joins
                 fresh = [(m['id'], {'text': m['text'], **({'from': m['from']} if m.get('from') else {})})
                          for m in self.inbox if m['id'] not in offered and offerable(m)]
         if took:

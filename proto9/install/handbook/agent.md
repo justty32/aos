@@ -142,7 +142,7 @@ Spec: `iface/agent/tools-call/main.md#/tools call`
 - Shorten your own, a minute from now:
   `aos req "$AOS_AGENT_SELF" agent timer add --after 1m -t 600 -- $AOS_HOME/bin/aos req "$AOS_AGENT_SELF" agent compact`
 
-Mind: it pauses X first, so never call it on yourself inside your own round. `iface/agent/compact/main.md#/compact pauses first`
+Mind: holds X first; from inside X's own round (tool, hook) it is refused. `iface/agent/compact/main.md#/compact pauses first`
 Mind: an eca carrying claude (on Claude Code by default) asks the CLI (no -k), and fails while its screen is open. `iface/agent/eca/claude/compact.md#/compact is on by default`
 Spec, its screen open: `iface/agent/eca/claude/compact.md#/No compacting for them while the screen is open`
 Spec: `iface/agent/compact/main.md#/compact`

@@ -31,6 +31,7 @@ TIMER_TRIES = 3        # "When the timer proc crashes" in aos-spec/agent/timer: 
 TIMER_FAILED_START = 5     # ours: a timer proc that ends before it says it is up, or within 5 s, did not come up
 MEDIA_MAX_BYTES = 5 << 20     # "Attaching images" in aos-spec/agent/image (the limits are ours): one picture at most 5 MiB ...
 MEDIA_MAX_COUNT = 8           # ... and at most 8 pictures in one message
+COMPACT_WAIT = 300     # "Time limit before the model call" in aos-spec/agent/compact: compact waits for its turn at most min(the llm limit, 300) s before the model call
 COMPACT_KEEP = 6       # "Which part is replaced" in aos-spec/agent/compact: the last K entries stay (6 by default)
 COMPACT_ASK = ('Write a summary of the conversation above. It will replace those entries in the history, so keep what is '
                'needed to go on: facts, decisions, names, file paths, numbers, and what is still to be done. Reply with the '

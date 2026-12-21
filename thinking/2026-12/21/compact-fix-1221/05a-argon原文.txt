@@ -1,0 +1,35 @@
+Argon（agent ask，12-21）對 04 計畫 v2 的審查與提案原文。
+
+### (A) Review
+
+1. **Stale `self.state` race in compact's stop-wait (D2)** ([agentround.py:40-41,256-260](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/agentround.py#L40-L41)): `loop()` sets `self.round = r` under `self.cv`, then calls `update_state()` *outside* `self.cv` (and `finish()` clears `self.round = None` before calling `update_state()` outside `self.cv`). Waiting on cached `self.state == 'paused'` instead of `(self.round is None or self.gate_waiting)` directly under `self.cv` can observe stale `self.state` right as a round starts.
+
+2. **`ctl stop` during `before_llm` hooks wrongly emits `compact_failed` (C5/C6, Test 9)** ([agentcompact.py:64-66](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/compact/agentcompact.py#L64-L66), [agenthook.py:80-101](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/agenthook.py#L80-L101)): When `ctl stop` fires during `gate('before_llm')`, `hook_watch` cancels the hook, `gate()` returns `(name, 'blocked by hook ...')`, and `compact()` only suppresses `compact_failed` when `text == 'agent stopped'`. Checking `self.stopping` after `gate()` and `llm_begin()`, and gating `compact_failed` on `not self.stopping`, closes this across all phases.
+
+3. **Distinguishing hook's own timeout from compact's deadline cap (C6/R3)** ([agenthook.py:71,88-102](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/agenthook.py#L71)): Capping `timeout=min(h['timeout'], rem)` returns the same `rc=124` whether the hook hit its own `-t` (a normal hook block) or compact's `until` deadline (a compact timeout). Also, `gate()` calls `self.fire(event, data)` at `:93` before checking if `until` already passed, and passing `rem <= 0` to `run_capture` risks a non-positive timeout. Check `rem <= 0` before firing/running each hook, and treat it as compact's timeout only when `rem < h['timeout']` and `time.monotonic() >= until`.
+
+4. **`cli_compact_check` runs before `self.compacting` and self-compact checks** ([agentcompact.py:40-52](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/compact/agentcompact.py#L40-L52)): On a Claude Code eca, `cli_compact_check` calls `screen_up()` (a 20 s `tmux` subprocess) and checks `claude_saved()` *before* checking `self.compacting` or self-compact. That lets a concurrent or self-compact call block on `tmux` or return `nothing to compact` instead of refusing.
+
+5. **`llm_begin('compact', until=...)` exit paths** ([agentecacall.py:21-32](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/eca/agentecacall.py#L21-L32), [agentcompact.py:147-156](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/compact/agentcompact.py#L147-L156)): In `llm_begin`, exiting the `while` loop on `self.stopping` still appends to `self.llm_calls` today; with `until`, return `False` on both `self.stopping` and `time.monotonic() >= until` *before* appending (so `llm_end()` is not called), and wait `min(0.5, rem)` so it does not overshoot `until`.
+
+6. **Self-compact `/proc` parsing, `tools_call` thread isolation, and eca screen caveat (C3/C5)** ([agenttools.py:141,171,185](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/agenttools.py#L141)):
+   - Parsing `/proc/<pid>/stat` by whitespace breaks if `<comm>` contains spaces or parentheses; parse after `rsplit(')', 1)[1]` or read `PPid:` from `/proc/<pid>/status`. Also check `caller_pid in round_pids` directly (not only strict ancestors) and bound walk depth.
+   - External `agent tools call` runs `gate_tool()` and `run_capture()` on a request thread, possibly while a round runs. Record `round_wait`/`round_pids` *only* on the round thread (pass a round-scoped `procs` wrapper from `run_round`/`run_tool`), never globally inside `gate_tool`/`call_hook`.
+   - On an open eca screen (`eca-a2a`), the CLI runs under `tmux`, not as a child of `eca-llm`, so pid ancestry won't recognize tools invoked from an open screen (they fall back to the D1 deadline; note this in `compact/impl.md`).
+
+7. **Minor bugs in wca warnings and formatting** ([agentwca.py:86-99](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/wca/agentwca.py#L86-L99), [agent_state.py:152](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/agent_state.py#L152)):
+   - `wca_compact_retry` calls `self.warn(...)` before `if self.stopping: return`, so `ctl stop` during forced compact logs a spurious failure warning.
+   - `03 design §6` claims failure warnings are constant for dedup, but `<reason>` now contains live/phase seconds (`for 42 s`, `stop 2 s`).
+   - `llm_limit()` returns a `float`; format `{budget:g}` so `agent llm timeout 2` prints `2 s`, not `2.0 s`.
+   - `compact/main.md` is already 7,104 B (8,192 B cap); watch `end-check` after edits.
+
+---
+
+### (B) Proposals
+
+1. **Wait on `(self.round is None or self.gate_waiting)` under `self.cv`** in compact's stop-wait (then call `update_state()`), and use `time.monotonic()` for all deadline math (`until`, elapsed seconds) while keeping wall UTC timestamps only for display (`asked`, `since`, `gives up at`).
+2. **Check `self.compacting` and self-compact before `cli_compact_check`** (keeping only cheap `who` / `fresh` / `-k` usage checks before the lock, or checking `-k` inside `compact_run` before acquiring `compacting`).
+3. **Clear `aosserve` thread-local peer pid in `one()`'s `finally:`** ([aosserve.py:201](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/base/req/aosserve.py#L201)), and reuse the existing `SO_PEERCRED` unpack pattern from [maildoor.py:176](file:////wsl.localhost/Ubuntu/home/guanyu/repo/aos/proto9/lib/agent/mail/maildoor.py#L176).
+4. **In `wca_compact_retry`, return early on `self.stopping` before `self.warn()`**, and handle `kind == 'nothing'` for all three no-op paths (`fresh`, `cli` no-session, and `end < 2`).
+5. **Expand Test 9** to cover `ctl stop` during a `before_llm` hook barrier as well as the stop-wait barrier, asserting no `compact_failed` event fires.
+rc=0

@@ -12,7 +12,7 @@ Force compacting if the content to send exceeds the limit or no longer fits in t
 
 - The limit is W's limit (webchat's limit) when sending only new messages or using a throwaway send. When pasting everything after a switch, it is half of W's limit, leaving at least half for the conversation to follow.
 - The adapter does not send (or W does not accept) the content: return exit code 6 and stop the round as a failed llm call.
-- wca then acts automatically. With the compact extension, first run `X agent compact -k 0` with an English instruction requesting a full summary (keep facts, the exact words of short answers, and the last few messages; wording is up to the implementation). Keep only unanswered messages: pasting everything after a switch has only half the limit, so keeping less helps it fit. After compacting, whether it succeeds or not, use `ctl retry` on that round. Without compact, use `ctl retry` directly.
+- wca then acts automatically. With the compact extension, first run `X agent compact -k 0` with an English instruction requesting a full summary (keep facts, the exact words of short answers, and the last few messages; wording is up to the implementation). Keep only unanswered messages: pasting everything after a switch has only half the limit, so keeping less helps it fit. After compacting, whether it succeeds or not, use `ctl retry` on that round, unless the agent is stopping (then do nothing more, and leave no warning). Without compact, use `ctl retry` directly.
 - This is an exception to "No automatic retry" in aos-spec/agent, only for exit code 6. Other exit codes follow "No automatic retry".
 - An ask caller therefore first gets exit code 3 (see "ask on a failed llm call" in aos-spec/agent: accepted; do not resend), then gets the answer later with `listen`. With `-k`, it continues waiting until answered.
 - Compact only once per round. If a rerun of the same round (including messages merged in later) still exceeds the limit, cut per "Forced cutting from the front"; do not return 6 again.
@@ -37,3 +37,5 @@ Use this in three cases:
 ### Tell people about compacting and cutting
 
 Report both forced compacting and cutting: each prints one English line to the agent's stderr (into `X/log`; character and message counts only, no content) and leaves a one-line warning after status's second line (see "agent status" in aos-spec/agent).
+
+The warning for forced compacting says which of the three happened: it was compacted, forced compacting failed (with the reason compact gave, on one line), or there was nothing to compact. A compact refused because one was already running, or one that timed out, is a failure. Nothing to compact includes a fresh conversation, a CLI with no conversation yet, and fewer than 2 entries to replace. The texts are in the implementation file ("Forced compacting"). When the agent is stopping, leave no warning.

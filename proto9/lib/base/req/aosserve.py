@@ -2,7 +2,7 @@
 # The first line ("The first line" in aos-spec/base/req; at most so long, within so long: SockLimits); o and e frames and
 # the closing frame x ("Exit codes and frames" in aos-spec/base/req); accept goes on when fds or memory run out; stop
 # listening, end the calls in flight and wait for them.
-import errno, io, os, socket, threading, time
+import errno, io, os, socket, struct, threading, time
 
 import aospath
 from aosargs import UsageError
@@ -12,6 +12,15 @@ from aoslog import logline
 
 
 # ---------- server side of .sock ----------
+
+_peer = threading.local()      # the pid on the other end of the call this thread answers (one thread per call)
+
+
+def peer_pid():
+    """Called from a handler: the pid of the process on the other end of the connection it answers (SO_PEERCRED, as read when the call came in),
+    or None (not known: not on a unix socket, or no such thing). The pid may be gone by now, or be a relay's: only a hint."""
+    return getattr(_peer, 'pid', None)
+
 
 class Out:
     """What a handler writes to: str or bytes, sent as o frames ("Exit codes and frames" in aos-spec/base/req); out.err takes what goes as e
@@ -164,6 +173,10 @@ def serve(path, handler, name='', limits=None):
 
     def one(c):
         try:
+            try:      # as lib/agent/mail/maildoor.py caller_of: the pid of the caller, for a handler that asks peer_pid()
+                _peer.pid = struct.unpack('3i', c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))[0] or None
+            except (OSError, struct.error):
+                _peer.pid = None
             raw = _Raw(c)
             f = io.BufferedReader(raw, 65536)
             out = Out(c)
@@ -199,6 +212,7 @@ def serve(path, handler, name='', limits=None):
                 rc = 1
             out.finish(rc)
         finally:
+            _peer.pid = None
             try:
                 c.shutdown(socket.SHUT_RDWR)
             except OSError:

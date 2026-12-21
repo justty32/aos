@@ -1,10 +1,10 @@
-This file contains main of the compact extension: the four parts of being an extension, five compacting steps (pause, select, summarize, replace, resume), failure, events, automatic compacting, and usage.
+This file contains main of the compact extension: the four parts of being an extension, five compacting steps (hold, select, summarize, replace, resume), failure, events, automatic compacting, and usage.
 
 # compact: main
 
 ← [compact](readme.md)
 
-`ext` and the meta of the source folder: see aos-spec/base/ext. How times are written: see "Format" in the log of aos-spec/proc. timer: see aos-spec/agent/timer. ctl pause, ctl resume, the reply on ctl stop, history summarize, llm, a failed llm call, parking, `"round"`, `before_llm`, `llm_failed`, `parked`, the `llm` event, emit, usage, "Carry on from the instance", and the llm time limit: see aos-spec/agent. `"media"`: see aos-spec/agent/image. Below, X is the endpoint of an agent.
+`ext` and the meta of the source folder: see aos-spec/base/ext. How times are written: see "Format" in the log of aos-spec/proc. timer: see aos-spec/agent/timer. ctl pause, ctl resume, the reply on ctl stop, "agent status" and its implementation file, history summarize, llm, a failed llm call, parking, `"round"`, `before_llm`, `llm_failed`, `parked`, the `llm` event, emit, usage, "Carry on from the instance", and the llm time limit: see aos-spec/agent. `"media"`: see aos-spec/agent/image. Below, X is the endpoint of an agent.
 
 ## As an extension
 
@@ -37,12 +37,14 @@ Nothing is saved in the instance. After a stop and a start, an unfinished compac
 
 ### compact pauses first
 
-First `ctl pause`, halting between steps: if idle, halt immediately; if a round is in progress, wait until the next point between steps. Keep accepting new messages while paused, but take them into a round only after compact finishes (the behavior of pause).
+compact holds the agent by itself and halts it at the same two points as `ctl pause`: if idle, at once; if a round is in progress, at the next point between steps. Keep accepting new messages while held, but take them into a round only after compact finishes.
 
-- If already paused when called (by someone else), do not pause again or resume when done; leave the agent paused.
-- A pause asked for before but not reached yet (for example `ctl pause -t` that returned 3) is waited for the same: compact's model call never runs beside a round's, so the two are taken one at a time.
-- During compact, the first line of `X agent status` is paused, with an extra `compacting` line after the second line.
-- Run only one compact at a time. If one is already running, return a non-zero exit code and explain in English on stdout.
+- During compact, the first line of `X agent status` is `paused`, with an extra `compacting…` line (see "agent status" in the implementation file of aos-spec/agent).
+- compact does not change whether the agent is paused by `ctl pause`.
+- A pause asked for before but not reached yet (for example `ctl pause -t` that returned 3) is no matter: compact waits for the stop itself, so a round's model call and compact's never run at once.
+- Run only one compact at a time. If one is already running, return a non-zero exit code, explain in English on stdout, change nothing, and send no event.
+- A request from inside this agent's own running round (a tool, a blocking hook, or the model call of that round) is refused at once the same way, when the implementation can tell (see its implementation file): compact can start only when that step is over.
+- Before the model call, compact waits at most the implementation's limit. Not reaching the model call in time is "compact fails".
 
 ### Which part is replaced
 
@@ -74,13 +76,11 @@ Replace the range with one entry per `history summarize` (for its form, see deta
 
 ### compact resumes
 
-Use `ctl resume` to continue from the pause point, unless the agent was already paused when called.
-
-A `ctl pause` from someone else during compact cannot be distinguished (pause does not record who called it), so still resume. Anyone wanting the agent to stay paused must pause it after compact replies.
+compact holds the agent by itself, apart from `ctl pause`. A `ctl pause` during compact is kept: the agent stays paused when compact is done. A `ctl resume` during compact takes back only a `ctl pause`: the agent goes on when compact is done.
 
 ### compact fails
 
-If no llm is set, the llm call fails (any non-zero code, including 3), `before_llm` blocks it, the summary is empty, the reply contains calls or images, or history changed, leave history entirely unchanged. Return exit code 1 with the reason in English on stdout. Continue the earlier work per "compact resumes". For edge cases, see details.
+If no llm is set, the llm call fails (any non-zero code, including 3), `before_llm` blocks it, the summary is empty, the reply contains calls or images, history changed, or the model call is not reached within the implementation's limit (waiting for a stop between steps, `before_llm` hooks, or the screen), leave history entirely unchanged. Return exit code 1 with the reason in English on stdout. Continue the earlier work per "compact resumes". For edge cases, see details.
 
 ## Events and usage
 

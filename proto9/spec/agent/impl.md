@@ -18,7 +18,14 @@ Without `-t`, `ask` waits at most 600 seconds.
 
 After the first line come, in this order:
 
-- `compacting`, while the compact extension writes its summary.
+- `compacting: …`, while the compact extension runs, one line rewritten at each phase change. Times are written as in the log (see "Format" in the log of aos-spec/proc), for example `2026-12-21T15:02:11Z`; `<t>` is when the phase began and `<t0>` when compact was accepted:
+  - `compacting: waiting for a stop between steps since <t>, asked <t0>, gives up at <t0+300s>`
+  - `compacting: before_llm hooks since <t>, asked <t0>, gives up at <t0+300s>`
+  - `compacting: waiting for the screen since <t>, asked <t0>, gives up at <t0+300s>`
+  - `compacting: model call since <t>, asked <t0>, gives up at <t+llm limit>`
+  - `compacting: replacing history since <t>, asked <t0>`
+
+  `gives up at` in the first three is `<t0>` plus the budget fixed when compact was accepted (see "Time limit before the model call" in aos-spec/agent/compact; 300 s as printed here, or the llm limit when that is shorter); in the model phase it is `<t>` plus the llm limit. The file is written on change, so it shows times, not a count of seconds.
 - `waiting: <ids> (…)`, for a stopped round whose messages go to the model with the next message.
 - `parked: <ids> (…)`, one line per parked round.
 - `warning: …` lines.

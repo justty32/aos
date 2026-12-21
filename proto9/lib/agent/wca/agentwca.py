@@ -88,14 +88,23 @@ class WcaMixin:
         threading.Thread(target=self.wca_compact_retry, args=(list(ids),), daemon=True).start()
 
     def wca_compact_retry(self, ids):
+        """"Forced compacting" in aos-spec/agent/wca/long: compact -k 0 (when carried), then ctl retry; the warning says which of three happened
+        (compacted, nothing to compact, compact failed with its reason): the same words each time, so one is not added twice."""
         if self.has_ext('compact'):
-            rc, text = self.compact(0, FORCED_NOTE)      # "Forced compacting": -k 0, only what is not answered yet stays
-            msg = f'wca: the turn was over the page limit: forced compact (exit {rc})'
-            if rc == 0 and text.startswith('compacted'):      # not 'nothing to compact'
+            rc, text, kind = self.compact_run(0, FORCED_NOTE)      # -k 0: only what is not answered yet stays
+            if self.stopping:
+                return
+            if kind == 'compacted':
+                self.warn('wca: a turn was over the page limit and was compacted (forced)')
+            elif kind == 'nothing':
+                self.warn('wca: a turn was over the page limit and there was nothing to compact')
+            else:      # failed, or refused (one is running already)
+                self.warn('wca: a turn was over the page limit and forced compacting failed: ' + L.one_line(text, 300))
+            msg = f'wca: the turn was over the page limit: forced compact ({kind}, exit {rc})'
+            if kind == 'compacted':
                 with self.cv:
                     first = self.history[0].get('text', '') if self.history else ''
                 msg += f' (summary {len(first)} chars)'
-            self.warn('wca: a turn was over the page limit and was compacted (forced)')
         else:
             msg = 'wca: the turn was over the page limit; no compact carried, retried as it is (it will be cut)'
         log(msg)

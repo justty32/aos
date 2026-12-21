@@ -167,10 +167,13 @@ def cut(req, limit, s):
     """fit with the first s messages kept (s: 0, or 1 for a summary) -> (prompt, how many cut, the last one cut too)."""
     hist = req['history']
     base = chars(paste(req, hist[:s], 0)) + 2    # head, the kept summary, the closing note, the blank line before the last
-    rest = [chars(render(m)) + 2 for m in hist]
+    tail = [0]                                   # tail[i] = the sizes of the messages from i on (suffix sums: one pass, not one sum per k)
+    for m in reversed(hist):
+        tail.append(tail[-1] + chars(render(m)) + 2)
+    tail.reverse()
     for k in range(1, len(hist) - s):            # k oldest messages after the kept ones dropped; the last is always kept
         marker = chars(f'[aos: {k} earlier messages cut to fit the page limit]') + 2
-        if base + marker + sum(rest[s + k:]) <= limit:
+        if base + marker + tail[s + k] <= limit:
             return paste(req, hist[:s] + hist[s + k:], k, s), k, False
     k = len(hist) - 1 - s
     last = hist[-1]

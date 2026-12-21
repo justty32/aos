@@ -15,5 +15,5 @@
 - `aosreq.py`：發一個請求：找 X 收請求的地方（sock，或 `.in`／`.out`），再一路寫出或一次收齊（逾時、取消）。aos 指令、`aoscaller`、`aosserve`、kernel 與 `aos-boot`、`aos-shutdown` 用。
 - `aoscaller.py`：呼叫端的一次呼叫：`run_capture` 跑一支程式或 exec 的 metatable、收齊輸出（逾時、取消、「起不來」）；逾時、取消時用 `killtree` 收掉它那一組行程，連它起的、搬到別的 session 的也一起（`killpg` 只收那一組）；它自己收回（reap）行程只在 `p.aos_lock` 底下，別條執行緒的 `killtree`、`killpg`（agent 的 `kill_children`）碰不到已經收回、pid 可能給了別人的；`req_capture`、`req_stream` 經過 `aosreq` 發請求。多數程式經 `base/aoslib.py` 用它。
 - `aoskill.py`：收掉呼叫端起的行程：`killpg`、`killtree`（先 SIGSTOP 凍住、看到沒有新的再一起 SIGKILL，中途出錯也不留凍住的）、`stop_kill`、`kill_procs`；知道是誰的行程用 (pid, 開始時間) 記、經 pidfd 送訊號，不會打到換了人的 pid。`aoscaller` 把它的名字一起給出去；eca 的畫面（`agentscreen.py`）也用。
-- `aosserve.py`：`.sock` 的接收端：讀第一行（多長、多久有上限）、跑處理的函式、把輸出包成 `o`、`e` 框與收尾 `x`。每個收請求的 proc 經 `base/aoslib.py` 用它。
+- `aosserve.py`：`.sock` 的接收端：讀第一行（多長、多久有上限）、跑處理的函式、把輸出包成 `o`、`e` 框與收尾 `x`。處理函式可問 `peer_pid()`：這通請求對面行程的 pid（SO_PEERCRED），沒有就 None。每個收請求的 proc 經 `base/aoslib.py` 用它。
 - `aoslater.py`：「之後才跑的程式」（規範 base/req 的 later）：存沒換的字，跑的時候才把 `$AOS_…` 照跑的那方的 env 換掉。agent 的 llm 那行、工具、hook、timer 與 llm kernel 的模型名單都用它。

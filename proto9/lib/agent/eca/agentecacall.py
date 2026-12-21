@@ -1,5 +1,5 @@
 # agentecacall.py: "No open while running outside the screen" in aos-spec/agent/eca: a screen and a model call without it never run together; a mixin of agent.Agent.
-# llm_begin / llm_end mark a model call in flight (every agent's rounds and compact call them); eca open claims the
+# llm_begin / llm_end mark a model call in flight (every agent's rounds and compact call them; compact's llm_begin has a time limit); eca open claims the
 # screen only while none is (screen_claim), and no call starts while the screen is opening. A round's call on an eca
 # also takes in sentences said meanwhile (agentinterject.py) from llm_begin to llm_end.
 import threading, time
@@ -18,18 +18,26 @@ class CallMixin:
     # eca-llm looks at the screen when it starts, so a call started after the screen opened goes into the screen
     # (eca-a2a) or is blocked ("Blocked while the screen is open"), never a second CLI. A call that started while the screen was open (into the
     # screen) and is still waiting when the screen went ("close") counts too: refused the same (ours, rare).
-    def llm_begin(self, what):
+    def llm_begin(self, what, until=None):
         """Before the llm is run (what: 'round' | 'compact'): wait while eca open is opening the screen (seconds at most),
-        then mark the call in flight. Every agent does this; only an eca's open looks at it."""
+        then mark the call in flight. Every agent does this; only an eca's open looks at it. -> True.
+        until (time.monotonic(); compact's "Time limit before the model call" in aos-spec/agent/compact): when the agent is stopping or
+        the time is up (also while waiting for the screen: in steps of 0.5 s or what is left) -> False, the call is not marked
+        and the caller does not call llm_end."""
         with self.cv:
             while getattr(self, 'screen_opening', False) and not self.stopping:
-                self.cv.wait(0.5)
+                if until is not None and until - time.monotonic() <= 0:
+                    return False
+                self.cv.wait(0.5 if until is None else max(min(0.5, until - time.monotonic()), 0.01))
+            if until is not None and (self.stopping or time.monotonic() >= until):
+                return False
             calls = getattr(self, 'llm_calls', None)
             if calls is None:
                 calls = self.llm_calls = []
-            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a list in case two ever overlap (compact waits for the pause, so they should not)
+            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a list in case two ever overlap (compact waits for the stop, so they should not)
             self.llm_call = calls[0]
         self.interject_begin(what)      # "Joining a running turn" in aos-spec/agent/eca (agentinterject.py)
+        return True
 
     def llm_end(self):
         self.interject_end()

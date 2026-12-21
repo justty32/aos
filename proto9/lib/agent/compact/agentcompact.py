@@ -1,16 +1,50 @@
 # agentcompact.py: compact on a running agent (aos-spec/agent/compact): "agent compact [-k K] [instructions]"; a mixin.
-# Pause, ask its llm for a summary, history summarize, resume; an eca on eca-llm --fresh or an agent on a direct llm
-# (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0, nothing to compact (before all else). An eca
-# carrying claude (agentclaude.claude_on) on Claude Code whose compact item is not taken off: the CLI compacts its own (no
-# -k). Which way is fixed once, at the call's entry, from the llm line as run then: eca-llm is told by --cli-compact.
+# Hold the agent (its own hold, apart from ctl pause: the round waits at the same two points), ask its llm for a summary,
+# history summarize, let go. Before the model call it waits at most min(the llm limit, COMPACT_WAIT) s ("Time limit before the model
+# call"); a request from inside the agent's own running round (the peer's pid, aosserve.peer_pid) is refused at once; status says the phase.
+# An eca on eca-llm --fresh or an agent on a direct llm (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0,
+# nothing to compact (before all else). An eca carrying claude (agentclaude.claude_on) on Claude Code whose compact item is not
+# taken off: the CLI compacts its own (no -k). Which way is fixed once, at the call's entry, from the llm line as run then:
+# eca-llm is told by --cli-compact.
 # Either way, an eca-llm whose call would go without AOS_AGENT_SELF (looked at as the call goes out) is not called:
 # compact fails, the history stays (agenttools.llm_selfless).
 # --who (not in help; compact_auto asks it): prints who would compact now (cli, agent, none), does nothing.
 import copy, json, os, threading, time
 
 import aoslib as L
+from agent_state import COMPACT_PHASES
 from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log
+from agentbaseconst import COMPACT_WAIT
 from agentclaude import CLI_COMPACT
+from agenthook import LATE
+
+
+CLI_NO_K = ('agent compact -k: Claude Code compacts this eca\'s own conversation (claude\'s compact item, on by default) and decides '
+            'how much to keep; call it without -k, or take the item off first (X eca claude ext rm compact) (nothing done)')
+WHILE = {'stop': 'waiting for a stop between steps', 'hooks': 'running before_llm hooks', 'screen': 'waiting for the screen'}     # "while ..." of a timeout
+OWN_ROUND = ("compact refused: this request comes from inside this agent's running round ({}), and compact can start only when that step is "
+             'over. Ask from a notify hook, a timer, or after the round.')
+OWN_ROUND_TAIL = ". A request from a tool or hook of this agent's own round cannot work; ask from a notify hook, a timer, or after the round."
+
+
+class Late(Exception):
+    """Compact ran out of its time before the model call (str: the reason; "compact failed: " goes in front)."""
+
+
+def secs(x):
+    return f'{round(x, 1):g}'
+
+
+def parent_pid(pid):
+    """PPid of pid (/proc/<pid>/status: the name in /proc/<pid>/stat may hold spaces and brackets) -> int, or None (gone, unreadable)."""
+    try:
+        with open(f'/proc/{pid}/status', 'rb') as fh:
+            for line in fh:
+                if line.startswith(b'PPid:'):
+                    return int(line[5:])
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 DIRECT = ('openai-text', 'openai-image', 'openai-image-gen')     # the direct llms (aos-spec/llm/impl.md), by file name
@@ -26,54 +60,122 @@ class CompactMixin:
     """the extension compact: a mixin of agent.Agent."""
 
     # ----- compact -----
-    def compact(self, keep, note, who=False):
-        """X agent compact [-k K] [instructions]: ctl pause (unless paused already), ask its own llm once for a summary of
-        the entries before the last K (and before the first sentence not answered yet), history summarize them into one,
-        ctl resume (unless it was paused already); waits until done. keep None: COMPACT_KEEP. -> (exit code, text)."""
+    def compact(self, keep, note, who=False, caller=None):
+        """X agent compact [-k K] [instructions] (compact_run; what the request answers) -> (exit code, text). caller: the pid on the other end of the
+        request (aosserve.peer_pid), or None."""
+        rc, text, _ = self.compact_run(keep, note, caller, who)
+        return rc, text
+
+    def compact_run(self, keep, note, caller=None, who=False):
+        """Hold the agent (not ctl pause: self.compacting, the same two stops), wait for it to stop between steps, ask its own llm once for a summary of
+        the entries before the last K (and before the first sentence not answered yet), history summarize them into one, let go; waits until done.
+        keep None: COMPACT_KEEP. Before the model call it gives up after min(the llm limit, COMPACT_WAIT) s ("Time limit before the model call"
+        in aos-spec/agent/compact). -> (exit code, text, kind): kind compacted | nothing | failed | refused (not started: one is running already, or
+        the caller is inside the round)."""
         run, why = self.llm_run_argv()      # the line as called now, with --claude-carried when it carries claude
         fresh = self.fresh_of(run)
         cli = not fresh and self.cli_compacts(run)
         if who:
-            return 0, 'none' if fresh else 'cli' if cli else 'agent'
+            return 0, 'none' if fresh else 'cli' if cli else 'agent', 'nothing'
         if fresh:      # "No compacting with a new conversation every round" in aos-spec/agent/eca: before -k is looked at
-            return 0, fresh
-        if cli:      # "The compact item" in aos-spec/agent/eca/claude/compact: the CLI compacts its own
-            rc, why = self.cli_compact_check(keep)
-            if why:
-                return rc, why
-            keep = 0      # no last K kept besides: what is not answered yet stays (compact1)
-            run.insert(2, CLI_COMPACT)      # eca-llm runs /compact: decided here, not again on its side
+            return 0, fresh, 'nothing'
+        if cli and keep is not None:      # "The compact item" in aos-spec/agent/eca/claude/compact: the CLI compacts its own, no -k
+            return 2, CLI_NO_K, 'failed'
         keep = COMPACT_KEEP if keep is None else keep
         with self.cv:
-            if self.compacting:
-                return 1, 'compact: one is running already (one at a time); call it again when that one is done'
             if self.stopping:
-                return 1, 'agent stopped'
+                return 1, 'agent stopped', 'failed'
+            what = self.inside_round(caller)      # "compact pauses first": a request from the round itself would wait for a stop that cannot come
+            if what:
+                return 1, OWN_ROUND.format(what), 'refused'
+            if self.compacting:      # one at a time; the live seconds are told here, the status file holds time stamps
+                i, now = self.compact_info, time.time()
+                return 1, (f'compact refused: one is running already ({COMPACT_PHASES[i["phase"]]} for {secs(now - i["since"])} s, asked '
+                           f'{secs(now - i["asked"])} s ago); it finishes by itself, and its result goes to the compacted or compact_failed event '
+                           'and X/log'), 'refused'
+            now, mono = time.time(), time.monotonic()
+            budget = min(self.llm_limit(), COMPACT_WAIT)      # fixed now: a later "agent llm timeout" does not move it
             self.compacting = True
             self.compact_ev = threading.Event()
-            was_paused = self.paused
+            self.compact_info = {'asked': now, 'budget': budget, 'until': mono + budget, 'phase': 'stop', 'since': now, 'since_m': mono,
+                                 'limit': None, 'spent': {}}
         self.update_state()
+        t0, ev, tail = time.monotonic(), True, ' (the history is as it was)'
         try:
-            # "compact pauses first" in aos-spec/agent/compact: it waits until the agent stops between two steps, also when a
-            # pause was asked for before (ctl pause -t that gave 3): a round's model call and compact's never run at once
-            rc, msg = self.ctl('pause')
-            if rc:
-                return 1, ('agent stopped' if self.stopping else
-                           f'compact: the agent did not stop between two steps ({msg}); nothing changed')
-            rc, text = self.compact1(keep, note, run, why, cli)
-            if rc and text != 'agent stopped':
+            try:
+                rc, text, ev = self.compact_go(keep, note, run, why, cli)
+            except Late as e:      # the reason says it all
+                rc, text, tail = 1, str(e), ''
+            out = text
+            if rc and ev and not self.stopping:
                 self.emit('compact_failed', json.dumps({'agent': self.proc, 'reason': text}, ensure_ascii=False).encode())
-                text = 'compact failed: ' + text + ' (the history is as it was)'
-            return rc, text
+                out = 'compact failed: ' + text + tail
+            kind = 'compacted' if rc == 0 and text.startswith('compacted') else 'nothing' if rc == 0 else 'failed'
+            log(f'compact ({kind}, {secs(time.monotonic() - t0)} s): {L.one_line(out, 300)}')
+            return rc, out, kind
         finally:
             with self.cv:
                 self.compacting = False
-                self.compact_ev = None
-                if not was_paused and not self.stopping:     # "compact resumes" in aos-spec/agent/compact: go on (one paused before stays paused)
-                    self.paused = False
+                self.compact_ev = self.compact_info = None
                 self.cv.notify_all()
             self.update_state()
             self.save()
+
+    def compact_go(self, keep, note, run, why, cli):
+        """compact_run after it took the hold -> (exit code, text, whether a failure goes out as compact_failed); raises Late when its time is up."""
+        if cli:
+            rc, why_ = self.cli_compact_check()
+            if why_:
+                return rc, why_, False
+            keep = 0      # no last K kept besides: what is not answered yet stays (compact1)
+            run.insert(2, CLI_COMPACT)      # eca-llm runs /compact: decided here, not again on its side
+        # "compact pauses first" in aos-spec/agent/compact: wait under cv until the round (if any) is between two steps; step() leaves its wait and clears
+        # gate_waiting in one cv hold, and loop() claims a round under cv too, so compact's model call and a round's never run at once
+        with self.cv:
+            while not self.stopping and self.round is not None and not self.gate_waiting:
+                rem = self.compact_info['until'] - time.monotonic()
+                if rem <= 0:
+                    raise Late(self.compact_late())
+                self.cv.wait(min(rem, 0.2))
+            if self.stopping:
+                return 1, 'agent stopped', False
+        self.update_state()
+        rc, text = self.compact1(keep, note, run, why, cli)
+        return rc, text, text != 'agent stopped'
+
+    def inside_round(self, pid):
+        """What the process pid is, or has among its parents (up to 64 up), of the round's own children (RoundProcs): "tool X", "hook X", "the model
+        call"; None = nothing (also pid 0 or None, and one that is gone: "not self")."""
+        if not isinstance(pid, int) or pid <= 0:
+            return None
+        mine = {p.pid: what for p, what in self.round_procs.copy().items()}
+        for _ in range(64):
+            if pid in mine:
+                return mine[pid]
+            pid = parent_pid(pid)
+            if not pid or pid <= 1:
+                return None
+        return None
+
+    def compact_phase(self, name, limit=None):
+        """Into the phase name (COMPACT_PHASES): the one before it is counted (for the timeout text), status says so."""
+        now, mono = time.time(), time.monotonic()
+        with self.cv:
+            i = self.compact_info
+            i['spent'][i['phase']] = i['spent'].get(i['phase'], 0) + mono - i['since_m']
+            i.update(phase=name, since=now, since_m=mono, limit=limit)
+        self.update_state()
+
+    def compact_late(self):
+        """The reason of a timeout before the model call: where it was, and the seconds in each phase so far ("Time limit before the model call")."""
+        with self.cv:
+            i = self.compact_info
+            spent = dict(i['spent'])
+            spent[i['phase']] = spent.get(i['phase'], 0) + time.monotonic() - i['since_m']
+            ph = i['phase']
+        got = ', '.join(f'{k} {secs(spent[k])} s' for k in WHILE if k in spent)
+        return (f'timed out after {i["budget"]:g} s before the model call, while {WHILE[ph]} ({got}); history is unchanged'
+                + (OWN_ROUND_TAIL if ph == 'stop' else ''))
 
     def cli_compacts(self, run):
         """run (llm_run_argv) is eca-llm claude told --claude-carried, the compact item is on (by default: "compact is on
@@ -94,15 +196,11 @@ class CompactMixin:
         return (f'nothing to compact: its llm is {fd} --fresh (the model sees each round alone; notes.md is its memory), '
                 'so the history is left as it is') if fd else ''
 
-    def cli_compact_check(self, keep):
-        """aos-spec/agent/eca/claude/compact, before anything is done -> (exit code, why) or (0, ''): -k refused (2); the
-        screen open (1); no conversation yet (0, "nothing to compact", no event)."""
+    def cli_compact_check(self):
+        """aos-spec/agent/eca/claude/compact, before anything is done (-k was refused already) -> (exit code, why) or (0, ''): the screen open (1);
+        no conversation yet (0, "nothing to compact", no event)."""
         import ecalib as E
         from ecaclaudellm import SCREEN_COMPACT
-        if keep is not None:
-            return 2, ('agent compact -k: Claude Code compacts this eca\'s own conversation (claude\'s compact item, on by '
-                       'default) and decides how much to keep; call it without -k, or take the item off first (X eca '
-                       'claude ext rm compact) (nothing done)')
         if self.screen_up():
             return 1, SCREEN_COMPACT
         sid = E.read_session(self.proc, 'claude')
@@ -134,7 +232,13 @@ class CompactMixin:
         req = {'system': system, 'history': seg + [{'role': 'user', 'text': ask}], 'tools': []}    # no "round" ("Writing the summary")
         if self.proc:
             req['agent'] = self.proc      # as a round's call ("Calling the llm" in aos-spec/agent/main/llm)
-        blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True})
+        self.compact_phase('hooks')
+        until = self.compact_info['until']
+        blocked = self.gate('before_llm', {'history_len': len(req['history']), 'compact': True}, until)
+        if self.stopping:      # first: a ctl stop that ended a hook is not a hook blocking, and not a timeout
+            return 1, 'agent stopped'
+        if blocked is LATE:
+            raise Late(self.compact_late())
         if blocked is not None:
             return 1, f'a before_llm hook "{blocked[0]}" blocked the call for the summary: {blocked[1]}'
         env = self.llm_env()      # as the call goes out, after before_llm (a hook may have taken llm-self off)
@@ -144,7 +248,14 @@ class CompactMixin:
             return 1, why
         ns = {}
         limit = self.llm_limit()      # the llm time limit (aos-spec/agent/timeout): the same limit as a round's call
-        self.llm_begin('compact')     # "No open while running outside the screen" in aos-spec/agent/eca: eca-llm runs the CLI for the summary too; no screen opened meanwhile
+        self.compact_phase('screen')
+        # "No open while running outside the screen" in aos-spec/agent/eca: eca-llm runs the CLI for the summary too; no screen opened meanwhile.
+        # False: stopping, or its time before the model call is up (not marked: no llm_end)
+        if not self.llm_begin('compact', until):
+            if self.stopping:
+                return 1, 'agent stopped'
+            raise Late(self.compact_late())
+        self.compact_phase('model', limit)
         t0 = time.time()
         try:
             rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
@@ -185,6 +296,7 @@ class CompactMixin:
         summary = reply_.get('text', '').strip()
         if not summary:
             return 1, 'the summary is empty'
+        self.compact_phase('replace')
         with self.cv:      # "Replacing with the summary" in aos-spec/agent/compact: compare, then change (same objects and the same content as when asked)
             h = self.history
             if len(h) < end or any(a is not b for a, b in zip(h[:end], snap)) or h[:end] != seg:

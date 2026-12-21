@@ -72,6 +72,16 @@ The instruction given to `compact -k 0`:
 This summary is all a new conversation will see of the entries above, so write it in full, even though the system text asks for short replies: keep every fact, the exact words of short replies, and the latest messages in most detail, since the next message may refer to them.
 ```
 
+The warning after status's second line says which of the three happened (see "agent status" in aos-spec/agent):
+
+```
+wca: a turn was over the page limit and was compacted (forced)
+wca: a turn was over the page limit and forced compacting failed: <reason>
+wca: a turn was over the page limit and there was nothing to compact
+```
+
+`<reason>` is the reply of `X agent compact` on one line, cut at 300 characters like any reason in the status lines. A compact refused because one was running already, and a compact that timed out before the model call, fall under the second text. `ctl retry` follows in all three. When the agent is stopping, no warning is written.
+
 ## Forced cutting from the front
 
 The lines inserted at a cut:

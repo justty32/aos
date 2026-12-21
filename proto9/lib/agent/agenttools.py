@@ -6,6 +6,7 @@ import json, os, tempfile, threading, time
 import aoslib as L
 import aoslater
 from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, reply
+from agent_state import RoundProcs
 from agentsrc import tool_def, tool_get, tool_jsons, tool_lines, tool_run_words, tool_value
 
 
@@ -98,7 +99,8 @@ class ToolsMixin:
 
     def run_tool(self, r, c):
         """A tool call of the model: find, check the inputSchema ("Calling a tool" in aos-spec/agent), before_tool (-b may block or
-        change the args), run, the event tool ("Event JSON of before_tool and tool" in aos-spec/agent/hook-tool). The history keeps the model's own args."""
+        change the args), run, the event tool ("Event JSON of before_tool and tool" in aos-spec/agent/hook-tool). The history keeps the model's own args.
+        Only the round thread calls it: the tool's process (and its blocking hooks) are the round's own children (RoundProcs)."""
         name, args, cid = c.get('name'), c.get('args', {}), c.get('id', '')
         with self.cv:
             path = self.tools.get(name)
@@ -111,7 +113,7 @@ class ToolsMixin:
         errs = L.validate(args, td.get('inputSchema'))
         if errs:   # "Calling a tool" in aos-spec/agent: not run; the error goes back to the model as the result
             return 'invalid arguments: ' + '; '.join(errs), False
-        blocked, args2, orig = self.gate_tool(name, cid, args)
+        blocked, args2, orig = self.gate_tool(name, cid, args, True)
         if blocked is not None:
             return f'blocked: {blocked[1]}', False
         t0 = time.time()
@@ -123,7 +125,7 @@ class ToolsMixin:
         if 'why' not in ns:
             err = tempfile.TemporaryFile()
             rc, out = L.run_capture(words[0], words[1:], json.dumps(args2, ensure_ascii=False).encode(), timeout=TOOL_TIMEOUT,
-                                     cancel=r['cancel'], env=self.tool_env(), procs=self.children, cwd=self.cwd, stderr=err,
+                                     cancel=r['cancel'], env=self.tool_env(), procs=RoundProcs(self, 'tool ' + str(name)), cwd=self.cwd, stderr=err,
                                      nostart=ns)
             stderr_away(name, err)
         sec = round(time.time() - t0, 3)

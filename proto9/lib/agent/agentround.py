@@ -1,11 +1,12 @@
 # agentround.py: the loop of a running agent and one round in it; a mixin of agent.Agent.
 # A round takes the messages in, asks the llm, runs the tool calls, and finishes: answered, stopped and waiting for the
-# next one, parked, cancelled, or the agent stopping. The llm's time limit is in agenttimeout.py. After the model call
-# an eca's screen has its say (agentscreen.screen_after).
+# next one, parked, cancelled, or the agent stopping. ctl pause and compact's hold (self.compacting) stop the loop and each step alike.
+# The llm's time limit is in agenttimeout.py. After the model call an eca's screen has its say (agentscreen.screen_after).
 import copy, json, threading, time
 
 import aoslib as L
 from agentbase import LLM_PARKED, log
+from agent_state import RoundProcs
 
 # "Cut off" in aos-spec/agent: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
 CUT_OFF = 'the agent was cut off'
@@ -18,7 +19,9 @@ class RoundMixin:
     def loop(self):
         while True:
             with self.cv:
-                while not self.stopping and (self.paused or (not self.inbox and not self.retryq)):
+                # "compact pauses first" in aos-spec/agent/compact: compact holds the agent like ctl pause (self.compacting). This check and the claim
+                # of the round (self.round = r, below) are one cv hold, and compact reads "round is None" under cv too: a round is never claimed after compact took the hold
+                while not self.stopping and (self.paused or self.compacting or (not self.inbox and not self.retryq)):
                     self.cv.wait()
                 if self.stopping:
                     break
@@ -94,7 +97,9 @@ class RoundMixin:
         """Between two steps: wait while paused; before asking the model, take in the new non-queued messages (not in a
         round put back by ctl retry). False = drop this round."""
         with self.cv:
-            while self.paused and not r['cancel'].is_set() and not self.stopping:
+            # ctl pause and compact's hold (self.compacting) stop it here; leaving this wait and gate_waiting = False are one cv hold, which
+            # compact reads (round is None or gate_waiting) to know the round stopped between two steps ("compact pauses first" in aos-spec/agent/compact)
+            while (self.paused or self.compacting) and not r['cancel'].is_set() and not self.stopping:
                 self.gate_waiting = True
                 self.update_state()
                 self.cv.wait()
@@ -121,7 +126,7 @@ class RoundMixin:
                 return self.finish(r, 1, self.halted())
             with self.cv:
                 n = len(self.history)
-            blocked = self.gate('before_llm', {'history_len': n})
+            blocked = self.gate('before_llm', {'history_len': n}, rnd=True)
             if blocked is not None:
                 return self.finish(r, 1, f'llm blocked: the before_llm hook "{blocked[0]}" blocked it: {blocked[1]}', stall=True)
             llm, why = self.llm_run_argv()     # eca-llm gets its own flags: --a2a-unlisted, --claude-carried (agentext)
@@ -149,7 +154,7 @@ class RoundMixin:
             t0 = time.time()
             try:
                 rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
-                                         cancel=r['cancel'], procs=self.children, cwd=self.cwd, nostart=ns,
+                                         cancel=r['cancel'], procs=RoundProcs(self, 'the model call'), cwd=self.cwd, nostart=ns,
                                          env=env)
             finally:
                 self.llm_end()

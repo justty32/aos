@@ -235,7 +235,7 @@ class CallsMixin:
             a = L.parse_words(p, rest, 'note')     # "say" in aos-spec/agent: flags among or after the words too, -- as say/ask
             if a.keep is not None and a.keep < 0:
                 raise L.UsageError('agent compact: -k must be 0 or more')
-            return reply(out, *self.compact(a.keep, read_text(a.note, stdin)))
+            return reply(out, *self.compact(a.keep, read_text(a.note, stdin), caller=L.peer_pid()))      # the caller's pid: a request from inside the round is refused
         if sub == 'timer':       # "Where timer accepts requests" in aos-spec/agent/timer: handed to the timer proc, its trailer is ours
             if self.timer is None:
                 return reply(out, 1, 'agent timer: this agent has no timer proc (a one-shot agent has none)')

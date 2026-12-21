@@ -258,5 +258,13 @@
       "[wca-sandbox-1221](../thinking/2026-12/21/wca-sandbox-1221/README.md)"
     ],
     "since": "2026-12-21"
+  },
+  "compact-fix": {
+    "title": "compact 修好六件（總時限、自呼叫拒絕、resume 不破獨佔、逾時不是取消、wca 三種警告、status 段落）＋ cut 線性；等換版",
+    "status": "open",
+    "next": "換版後在活樹看 agent status 的 compacting 行與 wca 警告；中文規範用 spec-zh 補",
+    "see": [
+      "[compact-fix-1221](../thinking/2026-12/21/compact-fix-1221/README.md)"
+    ]
   }
 }
