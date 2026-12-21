@@ -31,3 +31,4 @@
 | [readme-zh-check-1221](readme-zh-check-1221/README.md) | 根 README 加繁中版 README.zh-TW.md，兩檔頂端加語言連結；新人第 1 站今天沒跑，留到明天。 |
 | [small-fix-2-1221](small-fix-2-1221/README.md) | 新人第四輪卡點 K18～K21 修掉（K22 系統提示沒空間、留在手冊），llm 呼叫拒收沒有 "text" 的 history 訊息，spec-zh 的預設路徑兩台都能用。 |
 | [decl-shell-1221](decl-shell-1221/README.md) | 線 decl-shell-1221：decl 改成預設 bash——一份 decl 可以是字串、陣列或物件；物件的 use／use-way／envs 都可不寫（預設 /usr/bin/bash、shell、不加），use-way 另收 stdin（原 inst 法）。 |
+| [user-md-trim-1221](user-md-trim-1221/README.md) | 線 user-md-trim-1221：user.md 從 10272 精簡到 8055 位元組，sol 那條改成已移除；細節搬到 aos-teams/08。 |
