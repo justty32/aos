@@ -57,5 +57,20 @@
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
     ],
     "since": "2026-12-20"
+  },
+  "decl-exec-python": {
+    "title": "decl 改寫成可執行檔（Python 為主）：規範有改動時順手轉，不一次全轉；不急",
+    "status": "open",
+    "since": "2026-12-21",
+    "what": [
+      "他 12-21 晚問：AI 會需要改 decl 嗎？spec 變動時改它會不會棘手？換成 decl exec、背後是 python，會不會比較舒服（「bash雖然方便，但容易寫錯」）。他聽完說「好，把這個記下。這個不急」。",
+      "窗口的看法：json 裡塞 bash 難改——引號跳脫、不能註解（只有 _note）、寫法多（字串／陣列／物件、shell／stdin、$ref、aos-inst）、bash 本身易錯（管線吃退出碼、沒加引號）。可執行的 Python：一條檢查一個函式，名字與 docstring 寫對應的規範標題，規範改時 grep 得到；失敗印原因；可共用小工具；不用跳脫。",
+      "代價：Python 每支啟動幾十 ms，所以一個界面一支、裡面跑多條，不要一條一支；一支只回一個退出碼，fit 表看不到哪條掛，程式要自己逐條印；一兩行的簡單檢查寫 bash 小檔就好。",
+      "依據：decl-exec-1221（cf583838b）已讓 Y/decl 可以是可執行檔或資料夾。"
+    ],
+    "next": "規範哪頁改動時，順手把它的 decl 改成 decl/ 裡的可執行檔（有邏輯用 Python，一兩行用 bash 檔）。共用的小工具（例如 aos req 再判結果）是新東西，要做先問他。",
+    "see": [
+      "[decl-exec-1221](../thinking/2026-12/21/decl-exec-1221/README.md)"
+    ]
   }
 }
