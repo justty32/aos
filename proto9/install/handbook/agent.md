@@ -1,4 +1,4 @@
-Agent: a running agent, you or another. You talk to it and steer it with requests to its root X; yourself is `$AOS_AGENT_SELF`. Its mail, timers and hooks have pages of their own.
+Agent: a running agent, you or another. You talk to it and steer it with requests to its root X; yourself is `$AOS_AGENT_SELF`. Mail, timers, hooks: own pages.
 
 # what
 
@@ -19,7 +19,7 @@ Spec: `iface/agent/from.md#/No --from, no from`
 
 ## extensions
 
-What the agent level carries beyond plain talk, such as goal, compact, image. `X agent ext ls` lists them; `X ext ls` lists the domains of the root.
+What the agent level adds to plain talk: goal, compact, image. `X agent ext ls` lists them; `X ext ls` lists the domains of the root.
 Spec: `iface/agent/ext.md#/Two levels of ext`
 
 ## files
@@ -35,8 +35,9 @@ Spec: `iface/agent/main/restart.md#/Carry on from the instance`
   `aos req X agent say --from "$AOS_AGENT_SELF" 'look at the build'`
 - Have it answered on its own, after the round running:
   `aos req X agent say --queue 'and then the tests'`
-- Get the answer to message m3 later:
+- The answer to m3 later; without an id, the earliest reply not heard yet (else it waits):
   `aos req X agent listen m3`
+  `aos req X agent listen`
 
 Mind: without `--from` X does not know who spoke. `iface/agent/from.md#/--from`
 Spec: `iface/agent/main/main.md#/say`
@@ -141,7 +142,7 @@ Spec: `iface/agent/tools-call/main.md#/tools call`
 - Shorten your own, a minute from now:
   `aos req "$AOS_AGENT_SELF" agent timer add --after 1m -t 600 -- $AOS_HOME/bin/aos req "$AOS_AGENT_SELF" agent compact`
 
-Mind: it pauses X first, so never call it on yourself inside your own round; each waits for the other. `iface/agent/compact/main.md#/compact pauses first`
+Mind: it pauses X first, so never call it on yourself inside your own round. `iface/agent/compact/main.md#/compact pauses first`
 Mind: an eca carrying claude (on Claude Code by default) asks the CLI (no -k), and fails while its screen is open. `iface/agent/eca/claude/compact.md#/compact is on by default`
 Spec, its screen open: `iface/agent/eca/claude/compact.md#/No compacting for them while the screen is open`
 Spec: `iface/agent/compact/main.md#/compact`
@@ -204,6 +205,6 @@ What a stop and a start keep, in the order it happens:
 1. At a stop, an `ask` still waiting gets exit 3 and its message is kept. `iface/agent/main/restart.md#/ask at stop`
 2. A kernel start or wake carries on from the instance: history, system, llm, tools, hooks, cwd. `iface/agent/main/restart.md#/Carry on from the instance`
 3. Unanswered messages go along with the next round, and X comes back idle, not paused. `iface/agent/main/restart.md#/Messages unanswered at stop`
-4. Stopped rounds and answers not fetched are kept, so `listen` still works. `iface/agent/main/restart.md#/Stopped rounds and answers are saved too`
+4. Stopped rounds and answers are kept, so `listen` still works. `iface/agent/main/restart.md#/Stopped rounds and answers are saved too`
 5. `started` fires, then the timers start again. `iface/agent/timer/main.md#/timer when agent stops and starts`
 6. A letter or a timer cannot wake a stopped agent; its kernel can. `iface/agent/timer/main.md#/It cannot wake itself`

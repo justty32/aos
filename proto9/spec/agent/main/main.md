@@ -40,6 +40,14 @@ Both cases explain in English on stdout; for examples, see details.
 
 `X agent listen <id>`: get the answer to a message sent with say; if there is no answer yet, wait. Optional.
 
+`X agent listen` with no id:
+
+- Give the earliest reply not yet heard, one per call. If none, wait for the earliest message still waiting and give its answer.
+- If neither exists, exit 2 with a line on stdout saying there is nothing to listen for. For a selected message, the output and exit code are the same as for `listen <id>`.
+- A reply is heard when `listen` (with or without an id) or `ask` returns it, or `chat` prints it. An `ask` that exits 3 has not heard it. Cancelled and withdrawn answers are replies too.
+- Earliest means by message number (`m2` before `m10`).
+- A waiting message has an id and no answer yet. It may be in the inbox, in a round, stopped, parked or queued for retry.
+
 ### How many messages a round takes
 
 If someone speaks while the agent is working on a message, the new message is added before the next model call by default. Messages taken into the same round share one answer.

@@ -50,6 +50,8 @@ Save stopped rounds in the instance together with the message ids. After startin
 
 Also save answers that were ready before the stop but not yet fetched. After starting again, `listen <id>` still gets them.
 
+Save which replies were heard too. If the instance was saved before heard marks existed, count every reply in it as heard.
+
 ### Cut off
 
 Being cut off (for example by `kill -9`, with no chance to clean up) follows the same rules. Treat it as stopping at the moment of the last save to the instance.

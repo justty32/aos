@@ -72,7 +72,7 @@ class SaveMixin:
             if self.round is not None:      # the round running now too (kill -9 gives finish() no chance)
                 r = self.round
                 gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
-            d.update(groups=gs, inbox=[dict(m) for m in self.inbox], known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()})
+            d.update(groups=gs, inbox=[dict(m) for m in self.inbox], known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()}, heard=sorted(self.heard))
             d = kept_paths(d, L.home_fold)      # the paths kept as $AOS_HOME/<rest> when under it; memory keeps the real ones
             d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
         with self.save_lock:
@@ -98,6 +98,8 @@ class SaveMixin:
                     setattr(self, k, d[k])
             self.known = set(d.get('known') or [])
             self.answers = {k: tuple(v) for k, v in (d.get('answers') or {}).items()}
+            # A save from before heard marks counts every reply as heard.
+            self.heard = set(d['heard']) if 'heard' in d else set(self.answers)
             for gd in d.get('groups') or []:
                 g = self.group_in(gd)
                 if not g['ids']:

@@ -13,7 +13,7 @@ AGENT_WORDS = {
     ('agent',): [('say [flags] <words>', 'give it a message, answered later; prints the message id', SAY_FLAGS + [SAY_STDIN]),
                  ('ask [flags] [-t S] [-k] <words>', 'give it a message and wait for the answer', SAY_FLAGS + [
                      ('-t S', 'wait at most S seconds'), ('-k', 'keep waiting when the round stops on a failed model call')]),
-                 ('listen <id>', 'wait for the answer to that message'),
+                 ('listen [<id>]', 'the answer to that message; without an id, the earliest reply not yet heard, or else the answer to the earliest message still waiting'),
                  ('chat [-k] [--from <root>]', 'one message a line on stdin, the answers on stdout', [
                      ('-k', 'keep waiting when a round stops on a failed model call'),
                      ('--from <root>', 'who says every line: an absolute root, kept with each message')]),

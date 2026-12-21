@@ -132,8 +132,10 @@ class CallsMixin:
                 return reply(out, rc, ans)
             return reply(out, *self.say(text, a.queue, frm=frm, media=media))
         if sub == 'listen':
-            if len(rest) != 1:
-                raise L.UsageError('usage: agent listen <id>')
+            if not rest:
+                return reply(out, *self.listen_next())
+            if len(rest) > 1:
+                raise L.UsageError('usage: agent listen [<id>]')
             return reply(out, *self.listen(rest[0]))
         if sub == 'chat':
             p = L.AP('agent chat')

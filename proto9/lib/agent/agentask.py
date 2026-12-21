@@ -47,6 +47,7 @@ class AskMixin:
                     break
                 self.cv.wait(left)
             if mid in self.answers:
+                self.heard = self.heard | {mid}
                 return self.answers[mid]
             if self.down and not self.oneshot:
                 return TAKEN, stopped_text(mid, self.root())
@@ -91,6 +92,8 @@ class AskMixin:
                 bad = True
             else:
                 out.write(ans + '\n')
+            with self.cv:
+                self.heard = self.heard | {mid}
             return True
         for line in stdin:
             text = line.decode('utf-8', 'replace').strip()

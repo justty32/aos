@@ -231,18 +231,17 @@
     "notes": "thinking/2026-12/21/webchat-pageerr-1221/"
   },
   "agent-clear": {
-    "title": "agent clear、history rm --all、範圍可用負數、history 說明補一句話：在 repo（agent-clear-1221），等換版；listen 不給 id 等他選",
+    "title": "agent clear、history rm --all、範圍可用負數、history 說明補一句話、listen 不給 id（A+B）：在 repo（agent-clear-1221），等換版",
     "status": "open",
     "since": "2026-12-21",
     "what": [
       "他 12-21 要 agent clear 與 history rm --all，又要 rm 說明寫出 x-y 與負數、summarize 說清楚（不叫模型、讀 stdin）、各子指令一句話、沒給 stdin 會不會卡住。走正規流程：sonnet 蒐集、fable 設計、fable 審計畫兩輪、Argon（agent ask）審、全採納、sonnet 施工。",
       "clear：清空 history、tokens 的 last 變未知；goal、總數、訊息 id 與回覆、工具、信、inbox 都留；有沒答完的回合、compact 在跑、eca 畫面開著、停止中就拒（退 1）；eca 另忘掉 CLI 的 session（下回合開新對話、不帶 recap），wca 開新網頁對話；沒有事件。rm --all 不檢查任何東西、空的也退 0；eca 上照舊拒。",
-      "範圍：N、A-B、A-，負數從尾巴數（-1 最後一則、-3- 最後三則、2--2）；嚴格不裁切；以 - 加數字開頭的字一律是範圍。"
+      "範圍：N、A-B、A-，負數從尾巴數（-1 最後一則、-3- 最後三則、2--2）；嚴格不裁切；以 - 加數字開頭的字一律是範圍。",
+      "listen 不給 id 照他裁的 A+B：先給最早一則還沒聽過的回覆，沒有就等最早一則還在等的訊息；兩樣都沒有退 2。聽過的記號存進 save.json，舊存檔全當聽過。"
     ],
     "next": [
-      "等換版。",
-      "listen 不給 id 的意思等他選：thinking/2026-12/21/agent-clear-1221/07-listen-待裁.md（推薦 A：還沒聽過的回覆裡最早的一個）。",
-      "proto9/test/README.md「Harnesses in base/」補 history-clear 那列（交件時那檔被 audit-tails2-1221 claim 著）。"
+      "等換版。"
     ]
   },
   "wca-sandbox": {

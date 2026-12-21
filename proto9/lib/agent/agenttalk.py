@@ -8,6 +8,8 @@ from agentmedia import to_marks
 class TalkMixin(AskMixin):
     """say, listen (and ask, chat from AskMixin): a mixin of agent.Agent."""
 
+    heard = frozenset()
+
     # ----- talking ("Conversation" in aos-spec/agent) -----
     def say(self, text, queue=False, box=None, frm=None, media=None):
         """media: the pictures given with it ("Giving images" in aos-spec/agent/image), already copied and held (agentmedia): the hold is let go when
@@ -63,7 +65,21 @@ class TalkMixin(AskMixin):
                 if left <= 0:
                     return None
                 self.cv.wait(left)
+            self.heard = self.heard | {mid}
             return self.answers[mid]
+
+    def listen_next(self):
+        """"listen" in aos-spec/agent: give the earliest unheard answer or wait for the earliest unanswered message."""
+        with self.cv:
+            unheard = sorted((mid for mid in self.answers if mid not in self.heard), key=lambda mid: int(mid[1:]))
+            if unheard:
+                mid = unheard[0]
+                self.heard = self.heard | {mid}
+                return self.answers[mid]
+            waiting = sorted((mid for mid in self.known if mid not in self.answers), key=lambda mid: int(mid[1:]))
+        if waiting:
+            return self.listen(waiting[0])
+        return 2, 'usage: agent listen [<id>]: nothing to listen for (no reply unheard, no message waiting)'
 
     def root(self):
         return self.proc or 'X'
