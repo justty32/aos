@@ -41,15 +41,17 @@
     "since": "2026-12-16"
   },
   "blueprint-gaps": {
-    "title": "藍圖（點子 10）：沒有拆除、任務參數、接線、測試；沒在全新電腦走過；排在 portable、updatable 之後",
+    "title": "藍圖（點子 10）：拆除、任務參數、接線、測試已做（blueprint-gaps-1221）；剩兩個字待他點頭、讀回綁定、沒在全新電腦走過",
     "status": "open",
     "what": [
-      "已做：proto9/tool/blueprint/、proto9/blueprints/example/（6543ca9b4、314a5e4e9、ca92d7341）。",
-      "缺：拆除、任務參數（token-cost-1219 tree.md:60-65）、接線（信、鐘、目標）、測試；讀回看不出綁到哪個 kernel（等 kernel 一族，已擱置）；沒在全新電腦走過。",
-      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 名字按推薦：拆除 `aos-blueprint destroy`、任務參數 `--var name=value`。先後：decl-v2 落地後 portable、updatable、再藍圖、再沙盒 kernel。"
+      "已做（blueprint-gaps-1221）：`aos-blueprint destroy`、`--var name=value`＋藍圖裡的 `var()`、`proc(mail=, goal=)`、`src(timers=)`、新起 proc 等它答了才送；harness blueprint-cli、blueprint-tree。",
+      "待他點頭（照做了、沒當已核准）：`var()`（替代：--var 注入成全域變數）、destroy 的輸出字 `not there`（替代：gone 或不印）。",
+      "沒做：讀回看不出綁到哪個 kernel（等 kernel 一族，已擱置）；沒在全新電腦走過；team.py 的 eca 那段沒實跑；拆時不撤回留下那隻的 ext_add；build 不留紀錄。",
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」"
     ],
-    "next": "輪到時派：destroy、--var、接線與測試只要名字（已批）；讀回綁定等 kernel 一族他收拾完。",
+    "next": "test/run 空出來（agent-clear-1221 交了）後登記 blueprint-cli、blueprint-tree（兩行在線 README 第 6 點）；窗口問他兩個字（var()、not there）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
     "see": [
+      "[blueprint-gaps-1221](../thinking/2026-12/21/blueprint-gaps-1221/README.md)",
       "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
     ],

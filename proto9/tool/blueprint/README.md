@@ -11,12 +11,15 @@
 ## 用法
 
 ```sh
-proto9/tool/blueprint/aos-blueprint show  work.py ~/aos/run/root --src /data/src   # 只印會做什麼，磁碟與樹都不看、不動
-proto9/tool/blueprint/aos-blueprint build work.py ~/aos/run/root --src /data/src   # 先整份檢查，再只補缺的
-proto9/tool/blueprint/aos-blueprint read  ~/aos/run/root > tree.py                 # 從跑著的樹寫出藍圖
+proto9/tool/blueprint/aos-blueprint show    work.py ~/aos/run/root --src /data/src --var work=/abs/dir   # 只印會做什麼，磁碟與樹都不看、不動
+proto9/tool/blueprint/aos-blueprint build   work.py ~/aos/run/root --src /data/src --var work=/abs/dir   # 先整份檢查，再只補缺的
+proto9/tool/blueprint/aos-blueprint destroy work.py ~/aos/run/root --src /data/src --var work=/abs/dir   # 拿掉藍圖的 proc 與 src() 夾（只拿空的、是藍圖的）
+proto9/tool/blueprint/aos-blueprint read    ~/aos/run/root > tree.py                                      # 從跑著的樹寫出藍圖
 ```
 
-要 `AOS_HOME`；呼叫一律走 `$AOS_HOME/bin/aos`。退出碼與細節看 `aos-blueprint --help`。藍圖檔放哪都可以：`from aos_blueprint import …` 那個模組由 `aos-blueprint` 自己從它所在的夾找，藍圖裡不用寫路徑。
+`--var 名字=值` 可重複（`show`、`build`、`destroy` 用，`read` 不收）：藍圖裡 `var('名字')` 就是那個值；藍圖讀了沒給、或給了沒讀，都是藍圖的錯（退 2）。`--src` 只有藍圖用到 `src()` 才要。
+
+要 `AOS_HOME`；呼叫一律走 `$AOS_HOME/bin/aos`。退出碼（0 完成｜1 做到一半或有東西留下｜2 用法或藍圖不對）與細節看 `aos-blueprint --help`。藍圖檔放哪都可以：`from aos_blueprint import …` 那個模組由 `aos-blueprint` 自己從它所在的夾找，藍圖裡不用寫路徑。
 
 ## 其餘各段
 
@@ -24,5 +27,5 @@ proto9/tool/blueprint/aos-blueprint read  ~/aos/run/root > tree.py              
 
 | 分檔 | 涵蓋的段 |
 |---|---|
-| [docs/01-functions-and-files](docs/01-functions-and-files.md) | 藍圖裡的四個函式；檔 |
+| [docs/01-functions-and-files](docs/01-functions-and-files.md) | 藍圖裡的五個函式；檔 |
 | [docs/02-how-it-works](docs/02-how-it-works.md) | 怎麼做的：載入、建、原始碼夾、讀回 |

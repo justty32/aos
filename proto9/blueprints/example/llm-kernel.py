@@ -1,7 +1,7 @@
 """llm-kernel: an llm kernel first, then fsm-text and fsm-image that call it (AOS_LLM_KERNEL points at its root)."""
-from aos_blueprint import blueprint, proc, ref
+from aos_blueprint import blueprint, proc, ref, var
 
-WORK = '/home/you/repo/x'           # what differs on each machine: up here
+WORK = var('work')                  # the work folder (must be there): aos-blueprint … --var work=<folder>
 H = '$AOS_HOME'
 
 blueprint({

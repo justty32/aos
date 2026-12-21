@@ -6,7 +6,8 @@ failure leaves no half folder. Links are kept as links: a relative link pointing
 pointing inside the base stays as it is;
 a link to a folder outside the base is copied as a real folder, so the build writes only in its temporary folder. A shipped source folder holds stubs and a meta mapping, no links into the
 install: they are copied as the files they are. A tool or hook the blueprint adds from the install is such a stub too. A relative program in agent/llm becomes '$AOS_HOME/...' when it lies in the
-install, else absolute. A folder already there is never changed: make() only says whether it is the same.
+install, else absolute. A folder already there is never changed: make() only says whether it is the same; compare() says it
+without writing anything in the --src folder (its copy for the comparison is made in the system's temporary folder).
 Failures raise OSError (the temporary folder is removed) or SrcError.
 """
 import json
@@ -18,7 +19,7 @@ import tempfile
 
 from aos_blueprint import ROOT_LEVEL, expand, unexpand
 
-MADE, SAME, DIFFERS = 'made', 'same', 'differs'
+MADE, MISSING, SAME, DIFFERS = 'made', 'missing', 'same', 'differs'
 
 
 class SrcError(Exception):
@@ -43,6 +44,8 @@ def describe(s, src_dir):
     for level in list(s.ext_add) + [lv for lv in s.ext_rm if lv not in s.ext_add]:
         words = ['+' + n for n in s.ext_add.get(level, ())] + ['-' + n for n in s.ext_rm.get(level, ())]
         parts.append(f"{'' if level == ROOT_LEVEL else level + ' '}ext {' '.join(words)}")
+    if s.timers is not None:
+        parts.append('timers ' + (','.join(s.timers) or 'none'))
     return f"write {dest_of(s, src_dir)} from {s.base}: {', '.join(parts) or 'a copy'}"
 
 
@@ -60,6 +63,8 @@ def check(s, home):
         if os.path.lexists(aosm):
             out.append(f'{call}: ext level {level!r}: the base has {aosm}, which may point its meta elsewhere; '
                        'the lib edits only meta.json: make that source folder yourself')
+    if s.timers is not None and not os.path.isdir(os.path.join(base, 'agent')):
+        out.append(f'{call}: timers: the base has no folder agent/ (agent/timer/timers.json goes there)')
     for t in s.tools_rm:
         if not os.path.lexists(os.path.join(base, 'agent', 'tools', t)):
             out.append(f'{call}: tools_rm {t!r}: the base has no agent/tools/{t}')
@@ -73,17 +78,32 @@ def check(s, home):
     return out
 
 
-def make(s, home, src_dir):
-    """Write <src_dir>/<name> if it is not there; else compare. -> (MADE | SAME | DIFFERS, list of differing paths)."""
+def compare(s, home, src_dir):
+    """Look at <src_dir>/<name>; writes nothing there. -> (MISSING | SAME | DIFFERS, list of differing paths): what the
+    blueprint would write is made in a temporary folder of the system, and removed."""
     dest = dest_of(s, src_dir)
-    tmp = tempfile.mkdtemp(prefix=f'.{s.name}.', dir=src_dir)
+    if not os.path.lexists(dest):
+        return MISSING, []
+    tmp = tempfile.mkdtemp(prefix=f'.{s.name}.')
     try:
         new = os.path.join(tmp, s.name)
         _write(s, home, new)
-        if os.path.lexists(dest):
-            diff = _diff(_tree(dest), _tree(new))
-            return (DIFFERS, diff) if diff else (SAME, [])
-        os.rename(new, dest)
+        diff = _diff(_tree(dest), _tree(new))
+        return (DIFFERS, diff) if diff else (SAME, [])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def make(s, home, src_dir):
+    """Write <src_dir>/<name> if it is not there; else compare. -> (MADE | SAME | DIFFERS, list of differing paths)."""
+    status, diff = compare(s, home, src_dir)
+    if status != MISSING:
+        return status, diff
+    tmp = tempfile.mkdtemp(prefix=f'.{s.name}.', dir=src_dir)      # beside the destination: the rename below stays on one disk
+    try:
+        new = os.path.join(tmp, s.name)
+        _write(s, home, new)
+        os.rename(new, dest_of(s, src_dir))
         return MADE, []
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -111,6 +131,17 @@ def _write(s, home, new):
             _put_tool(link, expand(p, home), home)
     for level in list(s.ext_add) + [lv for lv in s.ext_rm if lv not in s.ext_add]:
         _edit_ext(new, level, s.ext_add.get(level, ()), s.ext_rm.get(level, ()))
+    if s.timers is not None:
+        _put_timers(agent, s.timers)
+
+
+def _put_timers(agent, timers):
+    """agent/timer/timers.json is the timers given (the base's file is replaced, a link to it too)."""
+    path = os.path.join(agent, 'timer', 'timers.json')
+    _remove(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(timers, ensure_ascii=False, indent=2) + '\n')
 
 
 def _put_tool(link, target, home):

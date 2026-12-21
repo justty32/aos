@@ -2,18 +2,23 @@
 
 A blueprint is a Python file that imports this module and calls blueprint() exactly once:
 
-    from aos_blueprint import blueprint, proc, src, ref
-    blueprint({'work': proc('$AOS_HOME/src/kernel', procs={'main': proc('$AOS_HOME/src/eca-claude', cwd='/abs/dir')})})
+    from aos_blueprint import blueprint, proc, src, ref, var
+    blueprint({'work': proc('$AOS_HOME/src/kernel', procs={'main': proc('$AOS_HOME/src/eca-claude', cwd=var('work'))})})
+
+var('work') is the value of --var work=<value> given to aos-blueprint (a str, used as it is); a var read but not given, or
+given but never read, is a problem of the blueprint.
 
 Paths are absolute, or start with '$AOS_HOME/' (replaced with the value of AOS_HOME when the lib uses them); no other
 '$' word is replaced. Declaration errors raise BlueprintError at the call that is wrong; what only the whole tree
 shows (a ref() to a proc not started before, one src() name with two contents) is found by load(). Importing this module does
 nothing; calling blueprint() records the tree so that load() can return it.
 """
+import json
 import os
 import re
 import runpy
 import traceback
+import unicodedata
 from dataclasses import dataclass, field
 
 HOME_WORD = '$AOS_HOME'
@@ -24,6 +29,11 @@ ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')        # "exec --env": the name
 EXT_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.-]*$')   # an extension or domain name in a meta.json "ext" list
 LEVEL_RE = re.compile(r'^[a-z][a-z0-9_-]*(/[a-z][a-z0-9_-]*)*$')
 HOOK_RE = re.compile(r'^[A-Za-z0-9_.-]+/(notify|blockable)/[A-Za-z0-9_][A-Za-z0-9_.-]*$')   # <event>/<kind>/<name>
+TOPIC_MAX = 80      # "Letters" in aos-spec/agent/mail: a topic is one line of at most 80 characters
+LETTER_KEYS = ('from', 'title', 'text', 'topic')
+TIMER_NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')          # an event id ("Events" in aos-spec/proc/hook)
+DUR_RE = re.compile(r'^[1-9][0-9]*[smhd]?$')             # D of "timer add" in aos-spec/agent/timer
+TIMER_KEYS = ('run', 'every', 'after', 'at', 'missed', 'timeout', 'stdin')    # "Timers from the source" in the same spec
 RESERVED_ENV = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_MT_BUSY', 'AOS_OBJ', 'AOS_OP')   # the kernel refuses these
 
 
@@ -50,6 +60,16 @@ class Src:
     hooks_rm: tuple = ()                           # '<event>/<kind>/<name>' taken out of agent/hooks/
     ext_add: dict = field(default_factory=dict)    # level -> names added to that level's meta.json "ext"
     ext_rm: dict = field(default_factory=dict)     # level -> names taken out of it
+    timers: object = None          # dict name -> timer (a copy): the whole agent/timer/timers.json; None: keep the base's
+
+
+@dataclass(frozen=True)
+class Letter:
+    """One letter sent to a proc once it is started: from sender (an absolute path, or a Ref), to the proc."""
+    sender: object
+    title: str
+    text: str = ''
+    topic: object = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +82,8 @@ class Proc:
     ext_add: dict = field(default_factory=dict)    # level -> names: 'X ext add n' ('.'), 'X <level> ext add n'
     ext_rm: dict = field(default_factory=dict)     # level -> names: 'X ext rm n', 'X <level> ext rm n'
     procs: dict = field(default_factory=dict)      # proc id -> Proc, started under this one (it must carry kernel)
+    mail: tuple = ()               # Letter: sent to this proc right after it is started (not when it was there)
+    goal: object = None            # str: 'agent goal set' on this proc right after it is started; None: no goal
 
 
 @dataclass(frozen=True)
@@ -71,6 +93,8 @@ class Blueprint:
 
 
 _recorded = []      # what blueprint() was called with while load() runs a file
+_vars = None        # the --var values while load() runs a file (None: no file is loading)
+_read = set()       # the var names the file has read
 
 
 def _fail(call, why):
@@ -117,6 +141,85 @@ def _overlap(call, add, rm):
             _fail(call, f'level {level!r}: {sorted(both)} is in both ext_add and ext_rm')
 
 
+def var(name):
+    """-> the value (a str, as given) of --var name=<value>. Only while the blueprint file is loading; a var not given is an error."""
+    if _vars is None:
+        _fail('var', 'can only be called while a blueprint file is loading (aos-blueprint reads the file)')
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        _fail('var', f'{name!r} is not a var name (letters, digits, _ - . ; not starting with - or .)')
+    if name not in _vars:
+        _fail(f'var({name!r})', f'not given; add --var {name}=<value>')
+    _read.add(name)
+    return _vars[name]
+
+
+def _line(call, what, value, limit=None):
+    """value must be one non-empty line of plain text (no TAB or other control character), at most limit characters."""
+    if not isinstance(value, str) or not value.strip() or any(unicodedata.category(c) == 'Cc' for c in value):
+        _fail(call, f'{what} must be one non-empty line without TAB or other control characters, got {value!r}')
+    if limit and len(value) > limit:
+        _fail(call, f'{what} is longer than {limit} characters')
+    return value
+
+
+def _mail(call, mail):
+    """-> tuple of Letter. Same rules as "Letters" in aos-spec/agent/mail; the title goes after '--', so '-' may start it."""
+    if isinstance(mail, (str, dict)) or not isinstance(mail, (list, tuple)):
+        _fail(call, f'mail must be a list of dicts {{from, title, text, topic}}, got {mail!r}')
+    out = []
+    for i, m in enumerate(mail):
+        what = f'mail[{i}]'
+        if not isinstance(m, dict) or set(m) - set(LETTER_KEYS) or 'from' not in m or 'title' not in m:
+            _fail(call, f'{what} must be a dict with the keys from and title, and text, topic if wanted; got {m!r}')
+        sender = m['from']
+        if not isinstance(sender, Ref):
+            if not isinstance(sender, str) or not sender.startswith('/') or any(unicodedata.category(c) == 'Cc' for c in sender):
+                _fail(call, f'{what} from must be an absolute path or a ref(), got {sender!r}')
+        title = _line(call, f'{what} title', m['title'])
+        text = m.get('text', '')
+        if not isinstance(text, str):
+            _fail(call, f'{what} text must be a string, got {text!r}')
+        topic = m.get('topic')
+        if 'topic' in m:
+            _line(call, f'{what} topic', topic, TOPIC_MAX)
+        out.append(Letter(sender, title, text, topic))
+    return tuple(out)
+
+
+def _timers(call, timers):
+    """-> a copy of timers (a dict name -> timer) as 'Timers from the source' in aos-spec/agent/timer takes it, or fails."""
+    if not isinstance(timers, dict):
+        _fail(call, f'timers must be a dict timer name -> dict, got {timers!r}')
+    for name, t in timers.items():
+        what = f'timers[{name!r}]'
+        if not isinstance(name, str) or not TIMER_NAME_RE.match(name):
+            _fail(call, f'{what}: the name may have only letters, digits, _ and -')
+        if not isinstance(t, dict) or set(t) - set(TIMER_KEYS):
+            _fail(call, f'{what} must be a dict with the keys {", ".join(TIMER_KEYS)}; got {t!r}')
+        run = t.get('run')
+        if not (isinstance(run, str) and run.strip()) and not (isinstance(run, (list, tuple)) and run
+                                                                and all(isinstance(w, str) and w for w in run)):
+            _fail(call, f'{what} run must be a non-empty string or a non-empty list of non-empty strings, got {run!r}')
+        when = [k for k in ('every', 'after', 'at') if k in t]
+        if when not in (['every'], ['after'], ['at'], ['every', 'at']):
+            _fail(call, f"{what}: give one of every, after, at (at may come with every), got {when or 'none'}")
+        for k in when:
+            v = t[k]
+            kind = 'T: 09:00 or ISO 8601, no blanks' if k == 'at' else 'D: a whole number of seconds, or with s, m, h, d (90, 10m)'
+            if not isinstance(v, str) or not v or any(c.isspace() for c in v) or (k != 'at' and not DUR_RE.match(v)):
+                _fail(call, f'{what} {k} must be {kind}, got {v!r}')
+        if t.get('missed', 'once') not in ('once', 'skip'):
+            _fail(call, f'{what} missed must be "once" or "skip", got {t["missed"]!r}')
+        if 'timeout' in t and (isinstance(t['timeout'], bool) or not isinstance(t['timeout'], (int, float)) or not t['timeout'] > 0):
+            _fail(call, f'{what} timeout must be a number of seconds above 0, got {t["timeout"]!r}')
+        if not isinstance(t.get('stdin', ''), str):
+            _fail(call, f'{what} stdin must be a string, got {t["stdin"]!r}')
+    try:
+        return json.loads(json.dumps(timers, ensure_ascii=False))     # a copy: the caller's later changes do not reach it
+    except (TypeError, ValueError) as e:
+        _fail(call, f'timers cannot be written as JSON: {e}')
+
+
 def ref(path):
     """-> Ref to the proc at 'id/id/...' (proc ids from the top of the blueprint). The lib replaces it with that proc's root."""
     if not isinstance(path, str) or not all(NAME_RE.match(p) for p in path.split('/')):
@@ -125,8 +228,9 @@ def ref(path):
 
 
 def src(name, base, *, system=None, llm=None, tools_add=None, tools_rm=(), hooks_add=None, hooks_rm=(), ext_add=None,
-        ext_rm=None):
-    """-> Src: the folder <--src>/<name>, a copy of base with system, llm, tools, hooks and ext changed as given.
+        ext_rm=None, timers=None):
+    """-> Src: the folder <--src>/<name>, a copy of base with system, llm, tools, hooks, ext and timers changed as given.
+    timers (a dict name -> {run, every|after|at, missed, timeout, stdin}) is the whole agent/timer/timers.json; {} writes none.
     Links pointing into the install become absolute; see README.md. Raises BlueprintError."""
     call = f'src({name!r})'
     if not isinstance(name, str) or not NAME_RE.match(name):
@@ -151,11 +255,13 @@ def src(name, base, *, system=None, llm=None, tools_add=None, tools_rm=(), hooks
         _fail(call, 'a tool or hook is both added and taken out')
     add, rm = _levels(call, 'ext_add', ext_add or {}), _levels(call, 'ext_rm', ext_rm or {})
     _overlap(call, add, rm)
-    return Src(name, base, system, llm, tools, tools_rm, hooks, hooks_rm, add, rm)
+    return Src(name, base, system, llm, tools, tools_rm, hooks, hooks_rm, add, rm, None if timers is None else _timers(call, timers))
 
 
-def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, procs=None):
-    """-> Proc started with 'kernel exec target' (target: a path, or a Src). Raises BlueprintError."""
+def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, procs=None, mail=(), goal=None):
+    """-> Proc started with 'kernel exec target' (target: a path, or a Src). Raises BlueprintError.
+    mail: letters [{'from': absolute path or ref(), 'title', 'text', 'topic'}] sent to it once it is started;
+    goal: the text of 'agent goal set' on it once it is started (the agent must carry goal)."""
     call = f'proc({target.name if isinstance(target, Src) else target!r})'
     if not isinstance(target, Src):
         _path(call, 'target', target)
@@ -178,7 +284,12 @@ def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, p
             _fail(call, f'{k} is set by the kernel itself; leave it out')
     add, rm = _levels(call, 'ext_add', ext_add or {}), _levels(call, 'ext_rm', ext_rm or {})
     _overlap(call, add, rm)
-    return Proc(target, cwd, env, env_set, add, rm, _procs(call, procs or {}))
+    if goal is not None:
+        if not isinstance(goal, str) or not goal.strip():
+            _fail(call, f'goal must be a non-empty string, got {goal!r}')
+        if 'goal' in rm.get('agent', ()):
+            _fail(call, "goal is set but ext_rm takes goal out of 'agent'")
+    return Proc(target, cwd, env, env_set, add, rm, _procs(call, procs or {}), _mail(call, mail), goal)
 
 
 def _procs(call, procs):
@@ -209,11 +320,23 @@ def walk(procs, proc_ids=()):
         yield from walk(p.procs, proc_ids + (proc_id,))
 
 
-def load(path):
-    """Run the blueprint file at path. -> (Blueprint, '') or (None, why in English; one line a problem): never raises
-    for a mistake in the file (BlueprintError, a wrong keyword or name, unreadable, blueprint() not called exactly once,
-    a ref() that names no proc started before, one src() name written with two contents)."""
+def load(path, vars=None):
+    """Run the blueprint file at path; vars: the --var values, name -> str. -> (Blueprint, '') or (None, why in English;
+    one line a problem): never raises for a mistake in the file (BlueprintError, a wrong keyword or name, unreadable,
+    blueprint() not called exactly once, a var read and not given or given and not read, a ref() that names no proc
+    started before, one src() name written with two contents)."""
+    global _vars
     del _recorded[:]
+    _read.clear()
+    _vars = dict(vars or {})
+    try:
+        return _load(path)
+    finally:
+        _vars = None
+        _read.clear()
+
+
+def _load(path):
     try:
         runpy.run_path(os.path.abspath(path), run_name='__blueprint__')
     except BlueprintError as e:
@@ -229,10 +352,17 @@ def load(path):
         return None, f'{path}: {where}{type(e).__name__}: {e}'
     if len(_recorded) != 1:
         return None, f'{path}: calls blueprint() {len(_recorded)} times; call it exactly once'
-    problems = check_refs(_recorded[0]) + check_srcs(_recorded[0])
+    problems = [f'--var {n} is given, and the blueprint never reads it with var({n!r})' for n in _vars if n not in _read]
+    problems += check_refs(_recorded[0]) + check_srcs(_recorded[0])
     if problems:
         return None, '\n'.join(f'{path}: {why}' for why in problems)
     return _recorded[0], ''
+
+
+def refs_of(p):
+    """-> [(what it is called, Ref)] for the refs a proc holds: env_set values and the senders of its letters."""
+    out = [(f'env_set[{k!r}]', v) for k, v in p.env_set.items() if isinstance(v, Ref)]
+    return out + [(f'mail[{i}] from', m.sender) for i, m in enumerate(p.mail) if isinstance(m.sender, Ref)]
 
 
 def check_refs(bp):
@@ -240,14 +370,13 @@ def check_refs(bp):
     order = [proc_ids for proc_ids, _ in walk(bp.procs)]
     seen, out = set(), []
     for proc_ids in order:
-        p = _at(bp, proc_ids)
-        for k, v in p.env_set.items():
-            if isinstance(v, Ref) and v.proc_ids not in seen:
-                where = '/'.join(proc_ids)
+        for what, v in refs_of(_at(bp, proc_ids)):
+            if v.proc_ids not in seen:
+                where, name = '/'.join(proc_ids), '/'.join(v.proc_ids)
                 if v.proc_ids in order:
-                    out.append(f"{where}: env_set[{k!r}] = ref({'/'.join(v.proc_ids)!r}) is started later; move it before")
+                    out.append(f"{where}: {what} = ref({name!r}) is started later; move it before")
                 else:
-                    out.append(f"{where}: env_set[{k!r}] = ref({'/'.join(v.proc_ids)!r}) names no proc of this blueprint")
+                    out.append(f"{where}: {what} = ref({name!r}) names no proc of this blueprint")
         seen.add(proc_ids)
     return out
 

@@ -1,7 +1,7 @@
 """minimal: one kernel and one eca-claude (Claude Code) working in one folder."""
-from aos_blueprint import blueprint, proc
+from aos_blueprint import blueprint, proc, var
 
-WORK = '/home/you/repo/x'           # what differs on each machine: the work folder (must be there)
+WORK = var('work')                  # the work folder (must be there): aos-blueprint … --var work=<folder>
 
 blueprint({
     'work': proc('$AOS_HOME/src/kernel', procs={

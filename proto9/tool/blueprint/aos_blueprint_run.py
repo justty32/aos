@@ -1,6 +1,6 @@
 """aos_blueprint_run: show and build a blueprint on a running root: check it all first, then add only what is missing.
 
-Every call goes through $AOS_HOME/bin/aos. show prints the whole plan and looks at nothing; build prints the same
+Every call goes through $AOS_HOME/bin/aos (stdin is the text given, never the caller's). show prints the whole plan and looks at nothing; build prints the same
 lines, each after a word saying what happened ('done', 'there' when nothing was needed, 'differs' when what is there
 is not what the blueprint says: reported, never changed). build never changes or removes a proc or a folder already
 there. Failures: check() returns why; build() raises Stop when it has to stop part way (what was done stays).
@@ -8,11 +8,14 @@ there. Failures: check() returns why; build() raises Stop when it has to stop pa
 import json
 import os
 import subprocess
+import time
 
 import aos_blueprint_src as bsrc
-from aos_blueprint import ROOT_LEVEL, Ref, Src, expand, root_of, walk
+from aos_blueprint import ROOT_LEVEL, Ref, Src, expand, refs_of, root_of, walk
 
 CALL_TIMEOUT = 60      # s: one 'aos req' call; 'kernel exec' answers once the proc has started
+READY_WAIT = 30        # s: how long build waits for a proc just started to answer its first request
+READY_STEP = 0.1       # s: between two such questions
 NO_ANSWER = 124        # exit code given back when aos did not answer within CALL_TIMEOUT (as timeout(1) does)
 HIDDEN = '...'         # printed instead of an env value that may be a secret
 
@@ -21,11 +24,11 @@ class Stop(Exception):
     """build stopped part way; the message says where and what to do. What was done before stays."""
 
 
-def aos(home, words):
-    """Run $AOS_HOME/bin/aos with words. -> (exit code, stdout and stderr joined, stripped)."""
+def aos(home, words, stdin=''):
+    """Run $AOS_HOME/bin/aos with words, stdin as given (never the caller's). -> (exit code, stdout and stderr joined, stripped)."""
     try:
         r = subprocess.run([os.path.join(home, 'bin', 'aos')] + list(words), capture_output=True, text=True,
-                           timeout=CALL_TIMEOUT)
+                           timeout=CALL_TIMEOUT, input=stdin)
     except subprocess.TimeoutExpired:
         return NO_ANSWER, f'no answer in {CALL_TIMEOUT} s'
     return r.returncode, (r.stdout + r.stderr).strip()
@@ -107,8 +110,27 @@ def srcs_of(bp):
     return list(out.values())
 
 
+def sender_of(letter, root):
+    """-> the root the letter is sent from: the path as written, or the root of the proc a ref() names."""
+    return root_of(root, letter.sender.proc_ids) if isinstance(letter.sender, Ref) else letter.sender
+
+
+def sends(p, x, root):
+    """-> [(words after 'aos', stdin)] sent to the proc started at x after its ext calls: its goal, then its letters."""
+    out = [(['req', x, 'agent', 'goal', 'set'], p.goal)] if p.goal is not None else []
+    for m in p.mail:
+        words = ['req', sender_of(m, root), 'agent', 'mail', 'send', '--to', x] + ([f'--topic={m.topic}'] if m.topic is not None else [])
+        out.append((words + ['--', m.title], m.text))
+    return out
+
+
+def send_line(words, stdin):
+    """-> the line of one such call: 'aos ...', and ' <<< "text"' when it has a stdin."""
+    return line(words) + (f' <<< {json.dumps(stdin, ensure_ascii=False)}' if stdin else '')
+
+
 def show(bp, root, home, src_dir):
-    """-> the lines of the whole plan: source folders first, then each proc and its ext calls, parents first."""
+    """-> the lines of the whole plan: source folders first, then each proc, its ext calls, its goal and letters, parents first."""
     out = [bsrc.describe(s, src_dir) for s in srcs_of(bp)]
     for proc_ids, p in walk(bp.procs):
         x = root_of(root, proc_ids)
@@ -116,12 +138,13 @@ def show(bp, root, home, src_dir):
         for op, table in (('add', p.ext_add), ('rm', p.ext_rm)):
             for level, names in table.items():
                 out += [line(ext_words(x, level, op, n)) for n in names]
+        out += [send_line(*c) for c in sends(p, x, root)]
     return out
 
 
 def check(bp, root, home, src_dir):
-    """-> list of why (English) the blueprint cannot be built here now; empty when it can. Calls only 'kernel ls'.
-    What needs no look at the disk (refs, one src() name with two contents) is checked by aos_blueprint.load()."""
+    """-> list of why (English) the blueprint cannot be built here now; empty when it can. Calls only 'kernel ls' and,
+    for a sender of a letter given as a path, 'agent status'. What needs no look at the disk (refs, one src() name with two contents) is checked by aos_blueprint.load()."""
     if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
         return [f'AOS_HOME ({home}) has no bin/aos: not an install']
     out = []
@@ -149,6 +172,41 @@ def check(bp, root, home, src_dir):
                 out.append(f'{where}: env {k} is not set in this shell; export it first')
             elif '\n' in v or v == '~' or v.startswith('~/'):
                 out.append(f'{where}: env {k}: its value has a newline or starts with ~; the kernel refuses it')
+    return out + _check_wiring(bp, home)
+
+
+def folder_of(p, home):
+    """-> the folder p starts from: its target, or the base of its src()."""
+    return expand(p.target.base if isinstance(p.target, Src) else p.target, home)
+
+
+def agent_ext(p, home):
+    """-> the names in the agent level's "ext" of p once started and given its ext calls: the source folder's meta.json, the
+    src() changes, then the proc's ext_add and ext_rm."""
+    ext = list(read_ext(folder_of(p, home), 'agent') or [])
+    for add, rm in ([(p.target.ext_add, p.target.ext_rm)] if isinstance(p.target, Src) else []) + [(p.ext_add, p.ext_rm)]:
+        ext = [n for n in ext if n not in rm.get('agent', ())]
+        ext += [n for n in add.get('agent', ()) if n not in ext]
+    return ext
+
+
+def _check_wiring(bp, home):
+    """-> why for each goal and letter that cannot be sent: no agent/ in the target, goal not carried, a sender that is not an agent."""
+    out, procs, asked = [], dict(walk(bp.procs)), {}
+    for proc_ids, p in procs.items():
+        where = '/'.join(proc_ids)
+        if (p.mail or p.goal is not None) and not os.path.isdir(os.path.join(folder_of(p, home), 'agent')):
+            out.append(f'{where}: it has mail or a goal, and {folder_of(p, home)} has no agent/')
+        if p.goal is not None and 'goal' not in agent_ext(p, home):
+            out.append(f"{where}: goal needs the extension goal at the agent level: add ext_add={{'agent': ['goal']}} (or a source that has it)")
+        for i, m in enumerate(p.mail):
+            q = procs.get(m.sender.proc_ids) if isinstance(m.sender, Ref) else None
+            if q is not None and not os.path.isdir(os.path.join(folder_of(q, home), 'agent')):
+                out.append(f"{where}: mail[{i}] from ref({'/'.join(m.sender.proc_ids)!r}): {folder_of(q, home)} has no agent/")
+            elif isinstance(m.sender, str):
+                rc, text = asked.setdefault(m.sender, aos(home, ['req', m.sender, 'agent', 'status']))
+                if rc != 0:
+                    out.append(f'{where}: mail[{i}] from {m.sender}: it does not answer agent status (exit {rc}): {text}')
     return out
 
 
@@ -228,19 +286,59 @@ def _level(procs, proc_ids, root, home, src_dir, say, started, left):
             if p.procs:
                 say(f'differs {x}: it is not the proc the blueprint describes; the {len(list(walk(p.procs)))} proc(s) '
                     'the blueprint puts under it are not built')
-                left.append(proc_ids + (proc_id,))
+            left.append(proc_ids + (proc_id,))
             continue
-        _ext(p, x, new, home, say)
+        if new:
+            _calls(p, x, root, home, say)
+        else:
+            _ext(p, x, False, home, say)
         if p.procs:
             _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started, left)
 
 
 def _refs_built(p, x, left):
-    """Raises Stop when a proc about to be started refs a proc that was not built (it is under one in left)."""
-    for k, v in p.env_set.items():
-        if isinstance(v, Ref) and any(v.proc_ids[:len(ids)] == ids and len(v.proc_ids) > len(ids) for ids in left):
-            raise Stop(f"stopped at {x}: env_set[{k!r}] = ref({'/'.join(v.proc_ids)!r}) is under a proc that is not the "
-                       f"blueprint's, so it was not built; {x} was not started")
+    """Raises Stop when a proc about to be started refs a proc that was not built. A letter's sender is a proc that must
+    answer, so the proc in left itself counts; an env value is only a root: it counts when the ref is under one in left."""
+    for what, v in refs_of(p):
+        itself = what.startswith('mail')
+        if any(v.proc_ids[:len(ids)] == ids and (itself or len(v.proc_ids) > len(ids)) for ids in left):
+            raise Stop(f"stopped at {x}: {what} = ref({'/'.join(v.proc_ids)!r}) is a proc that is not the blueprint's, or "
+                       f"under one, so it was not built; {x} was not started")
+
+
+def _calls(p, x, root, home, say):
+    """Wait for 'agent status' or 'ext ls' as needed, send ext calls, goal and letters, then wait for 'kernel ls -j'
+    if the proc has children. A failure raises Stop; the goal and letters not sent are in it, one 'not sent: <line>'
+    each."""
+    calls, sent = sends(p, x, root), 0
+    try:
+        if os.path.isdir(os.path.join(folder_of(p, home), 'agent')) and (calls or p.ext_add or p.ext_rm or p.procs):
+            _wait_ready(x, home, ['req', x, 'agent', 'status'], 'agent status')
+        elif p.ext_add or p.ext_rm or p.procs:
+            _wait_ready(x, home, ['req', x, 'ext', 'ls'], 'ext ls')
+        _ext(p, x, True, home, say)
+        for words, stdin in calls:
+            rc, out = aos(home, words, stdin)
+            if rc != 0:
+                raise Stop(f'stopped at {x}: {line(words)} failed (exit {rc}): {out}')
+            say(f'done {send_line(words, stdin)}')
+            sent += 1
+        if p.procs:
+            _wait_ready(x, home, ['req', x, 'kernel', 'ls', '-j'], 'kernel ls -j')
+    except Stop as e:
+        raise Stop('\n'.join([str(e)] + [f'not sent: {send_line(*c)}' for c in calls[sent:]])) from None
+
+
+def _wait_ready(x, home, words, what):
+    """Wait until the proc x just started answers the given request."""
+    end = time.monotonic() + READY_WAIT
+    while True:
+        rc, out = aos(home, words)
+        if rc == 0:
+            return
+        if time.monotonic() >= end:
+            raise Stop(f'stopped at {x}: {what} did not answer in {READY_WAIT} s (last: exit {rc}: {out})')
+        time.sleep(READY_STEP)
 
 
 def _differs(entry, p, home, src_dir):
@@ -283,7 +381,7 @@ def _ext(p, x, new, home, say):
                     say(f'differs {x}: it may carry {n} at level {level!r}; the blueprint removes it only when it starts it')
                     continue
                 if not new and n in (meta.get('ext-deleted') or []):
-                    say(f'differs {x}: {n} at level {level!r} was taken away (ext-deleted); not added back')
+                    say(f'differs {x}: ext {n} at level {level!r} was taken away (ext-deleted); not added back')
                     continue
                 rc, out = aos(home, words)
                 if rc != 0:
