@@ -10,26 +10,29 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-20 晚 20:30（家機）——main（窗口），收工
+## 2026-12-21 14:45（公司）——alt（窗口），compact 前
 
-寫的人：家機的 main。回覆繁中，白話、短，先講結論。他要「事情盡量交給 agent 做，你就負責跟我交流」：opus 帶隊、sonnet 做事；fable 只給架構。照慣例能定的別問；要他裁的用選項框。派工量：同時最多兩條線、一條一次一個 sonnet（16:30 記憶體爆過）。
+寫的人：alt。回覆繁中，白話、短，先講結論。opus 只指揮，事情給 sol（goal set＋say；sol 常偷改沒點名的行，一定逐行看 diff；sol9 最常犯，ext-register 已改用 sol8、sol6）。設計題由 fable／astra／argon 三方一起做、互相討論（user.md 已記）。wca 不碰 aos；qwen4 那台變慢就停、以同事為主（現在停著）。
 
-### 今晚發生的
-- 傍晚到晚上交的：新人第二輪（9b34b2f6a：K1 過；K7 卡在 eca 不肯，他裁 K11「照做」，明天改 install/system.md 或手冊並重跑第 7 站）；small-fix-b（c03fbf029、2a4b9b621：wl-copy 等不擋停樹、停樹時 webchat 送話中印警告、替身夾規範 base/real.md、舊條號、新人 K12–K16 文件）；audit-tails（d35774325、592939edb：他傍晚五裁決＋outbox.json 讀不懂就不起＋ledger 4096）；mnt-eca（0a18dd961：portable 的 stub 讓從 ~/aos/mnt 打 aos call eca 找錯 agent，修在 aosmt.obj_of_self，加 stub-view 測試）。
-- 換了兩次版：19:48 他打（592939edb；舊 aos-shutdown 又被 wl-copy 擋，他再打一次）；20:07 樹外保險 session 換（b29c41496），20:16 用他平常環境重起（env -i 起的樹 PATH 沒 claude）。現在從 mnt 開 eca 好了。
-- 他罵「低級錯誤」：測試全綠卻是他撞到。已改規矩：**他平常從 ~/aos/mnt 進活樹**（user.md）；換版關卡在 [dev-env/04](workflows/dev-env/04-DoneWhen與proto9.md) 換版那節第 0～3 步（樹外一次性保險 session、在 scratch 掛載照他的用法實走、碰路徑跑 testing/03 整套驗法、想清楚每段跑哪一版、換完當場驗）與當晚學到的五條。**下次換版照那節做。**
+### 他 compact 後要接的：資源框架（resource-framework-1221，opus 帶隊、背景跑）
+- 題目：他 12-20 第 749 段的「kernel 管資源的通用框架」：cost 介面、stat 介面、介面的介面（stat 怎麼 add／sub、兩個時間點的 diff），llm kernel、eca-kernel、attention、將來信任 kernel 共用一個 lib。
+- 進度：sol 收料完（thinking/2026-12/21/resource-framework-1221/survey/ 五份）；初稿 fable.md、argon.md 已在 drafts/，astra 的還在寫。
+- 兩份初稿的共識：stat 是一個時間點的扁平 JSON 讀數；「格式」給每欄一個 kind（counter、gauge、peak…），kind 決定怎麼 sub／add；cost 也是一個 stat（宣稱一次呼叫會造成的差值）；一個小 lib 只做 sub/add/merge，不管政策；不用的 kernel 照樣合法。
+- 兩份目前的分岔：stat 叫 `stat` 還是 `readings`（fable 推 readings、argon 推 stat）；cost 檔放 `X/.cost` 還是 `X/cost.json` 或不放檔；cost 一個數還是區間；kind 只用宣告式還是可掛程式；limits 要不要加 min（信任用）。
+- **他說「我要補幾句」**：已叫帶隊的三份初稿寫完先停，討論輪等他的話轉過去才開。**他的話一到，SendMessage 給那條線（agent id acdee9f8293a32215）**。
+- **他說「報告弄好後先不要交出去」**：不 commit、不做桌面網頁、只回報 alt 等著。
 
-### 明天（家機剩的，或公司）
-1. **tg 起不來**（從 19:48 起）：aos-private/tg/tgproc.py:98 還叫 self.declare（decl-v2 拿掉了），手機那條不通。第一件修。
-2. next-reinstall 剩的「換完看」：eca-kernel 上限（claude code 10、agy 3）與各 eca llm 行加 --eca-kernel；六隻拿掉 --from；aos-private 的 spec-translator、butler、opus .exec 改 meta.json mapping（他授權過）；套 ~/aos/scratch/main/aos-private-mail-v2.patch；刪舊 X/.decl；peek a2a、timer、peer。
-3. **公司**：他說明天去公司先 git pull、自己 rm -rf home 重裝再 boot。boot 前公司窗口要先把 aos-comp-wsl 的 maigpt-page 分頁腳本改成讀 W/webchat/token 放 X-Aos-Bridge，不然分頁全 403。公司是舊版時家機寄過去的信沒 status 會被拒，他裁「等公司換版」。公司的活樹也要照 next-reinstall 那類項目查（hook 的 --status 等）。
-4. 接著派（兩條兩條）：K11 改提示並重跑第 7 站；audit-tails 剩的小尾巴（ns hide 改名、abstract socket、setsid、aospath .pyc、timer 輸出上限）；chores 搬進 aos-private/chores-home；decl 第 2、3 波等他說；aosargs、ext-register；compact 偶爾卡住查原因。
-5. 掛著不急：switch-holes 已收；替身夾的程式；生圖兩隻；#13 Windows（下週）。
+### 其他在跑的（背景 agent）
+- ext-register-1221 第四棒（a82c2b899f0fafb5d）：第 5、4b、6 批，sol8、sol6。已交 4a ae91ff102、2 1531960ab、3 eb3177256。
+- fit 重跑（a3dc361f2034910eb，sonnet）：負載低時確認 fit 不過都是逾時。
+- spec-zh sync（背景殼，log ~/aos/scratch/spec-zh-sync-1221.log；要帶 SPEC_ZH_PROXY=/home/guanyu/aos/run/root/kernel/procs/llm-proxy，工具預設是家機路徑——該修）。
 
-### 收工後他聊的（都記在 thinking/2026-12/20/decl-trust-view-1220/）
-decl＝降低適配成本；信任、視角是以後的 kernel 與標準；招牌改成「基於unix哲學的，AI agent時代的奇異作業系統框架」（進度 slogan-1220，英文措辭要他點頭）；想 2027/01/01 發佈（窗口建議 v0.1 預覽、12-27 凍結、末幾天跑新人全站；卡公司政策）；看了 orca（收編 CLI 那點撞了，aos 站「agent 住的作業系統」）；他提 kernel 管資源的通用框架（進度 resource-framework，要做時請 fable）。原話要搬進 thinking/quotes（他說明天讓 agent 搬）。
+### 今天下午做完的
+- 14:00 換版：保險 session 從 git archive 裝 ec67b029b、13:58 停起，全過；舊 home 已刪；ops 確認沒掉信。之後的 commit（small-fix 7891e6443、ext-register 2/3、status-pictures 5437cb8d4、newcomer-r4 ad91034ba 等）等下次換版。
+- 新 fsm agent `fable`（repo-aos 底下，llm-proxy anthropic-fable --effort high，按 token 計費）。llm-proxy 登記 `smart-and-can-draw-image`（openai-image-gen、luna low）；llm-local 開 --effort、qwen4 預設 low。peer-manjaro 加 --eca-kernel（其餘早就有）。
+- 他今天裁的：decl 放寬（刪 aos decl --check、"optional": true）、第 3 波不做；檔尾換行改測試交修正；attention 頭尾標點不算；~/.claude 痕跡不用清；~/aos/mnt 舊掛載他自己處理。
 
-### 狀況
-- alt（~/.claude-alt）本週額度用完，凌晨 4 點重置；任務信叫它用 --status 回，要改成新格式。
-- 保險 session 他在自己的 ghostty 裡 --resume 過，一次性的，他關掉即可。
-- 23:00 例行 push：今晚收工已 push。aos-private 他 12-20 晚叫開了私人遠端 github.com/justty32/aos-private 並 push（之後照常推）；家機 ~/repo/aos-comp-wsl 原本是空的，已 pull 到 85cf5db，有 maigpt-page，帶 token 那件可在家機改好推上去。
+### 下一步
+- 新人第四輪 K18～K22（文件與提示一兩句）派一條小修；llm 訊息用錯鍵（content）時默默送空題目——應報錯，併進去；spec-zh 預設路徑寫死家機也併進去。
+- W 與 test 加 --log 要刪掉重建，等 wca 沙箱重建 test 時一起做。
+- 17:00 照例推 aos 與 aos-comp-wsl（只 main、有衝突停）。
