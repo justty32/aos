@@ -1,4 +1,4 @@
-This file is the main part of the standard llm kernel's implementation file: how the model list is recorded, the three agreed model names, limits, readings, when limits are checked, presets with model lists, forwarding exit code 5, the hold file, and how who pressed is shown; details are at the end.
+This file is the main part of the standard llm kernel's implementation: the model list, the three agreed model names, limits and readings, model-list presets, forwarding 5, hold file, who pressed; details at the end.
 
 # kernel: implementation (model list, limits, hold)
 
@@ -22,6 +22,8 @@ The standard llm kernel's list is one file, `conf.json`, in a place the node cho
 | `"flags"`, `"efforts"` | The flags and thinking levels this model accepts |
 | `"key_file"`, `"key_env"`, `"key_to_env"` | The file or environment variable the key is read from; the environment variable that passes it to another llm |
 | `"timeout"` | Maximum seconds to wait for what is behind |
+
+Presets: `"presets": [{"name", "model", "args", "about"}]`; `"model"` a name or an ordered list, `"args"` flags as argv, `"about"` the sentence `llm presets` prints.
 
 ## Model names
 
@@ -80,7 +82,7 @@ A preset may list several models in order. Use the first model not blocked by a 
 
 If what is behind a model name returns 5 (for example another llm kernel blocking the call), pass back 5 and its stdout unchanged. Add no line from L.
 
-"llm call exit codes" in main passes through only 3 and 2 and maps other non-zero codes to 1. The standard llm kernel also preserves 5, so a call blocked by an upper kernel is not mistaken for a retryable failure.
+"llm call exit codes" in main maps codes other than 2 and 3 to 1; keeping 5 tells a call blocked by an upper kernel from a retryable failure.
 
 ## The hold across a restart
 

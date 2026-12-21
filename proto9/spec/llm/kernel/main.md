@@ -76,7 +76,7 @@ A preset name cannot start with `-` or contain spaces or TABs.
 
 ### llm presets
 
-`llm presets`: one preset per line: preset name TAB model name TAB flags as argv (for example `--temperature 0.2 --effort high`).
+`llm presets`: one line per preset: name TAB model TAB flags as argv (for example `--effort high`) TAB what it is for.
 
 The readable file `L/llm/presets` has the same content.
 

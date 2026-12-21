@@ -1,13 +1,13 @@
 {
   "_title": "進行中：llm",
   "llm-kernel-tails": {
-    "title": "llm kernel 收尾：只剩 preset 說明欄（規範有、程式還沒有，等 decl-v2）",
+    "title": "llm kernel 收尾：都做完了，等換版",
     "status": "open",
-    "what": "preset 一串模型那條（`5e6a16dcb`…`25acec573`）審了七輪，都已在安裝（c2710b86d，12-20 09:13）裡、已上線；他同意第七審只剩邊緣就停。astra #250 的 (1) oaicli 跳脫金鑰、(2) hook 第二次查目標卡住，12-20 由 llm-edge-1220 修了（只在 repo，等換版）。剩：llmkpart.py:187 呼叫者 stdin 太深時 RecursionError 漏出（12-20 看過還沒修）。 另一個（12-20 ideas-plan-1220 記到這）：preset 的說明欄「規範有，程式還沒有」（llm-carry-1218/01-做了什麼.md:64），等 decl-v2 落地再做。",
-    "next": "preset 說明欄照規範補進程式（等 decl-v2 落地）。llmkpart 的 RecursionError 查過已接住（退 2）；outbox.json 讀不懂改成不起、點名、不動檔（audit-tails-1220，等換版）。",
+    "what": "preset 一串模型那條已上線（c2710b86d）。preset 說明欄 12-21 由 preset-about-1221 補上（規範、decl、程式、手冊、測試；原先說「規範有」不對，規範也是那次才補）。llmkpart 的 RecursionError 已接住（退 2）；outbox.json 讀不懂不起（audit-tails-1220）。這些都只在 repo。",
+    "next": "換版後在活樹看 aos req <L> llm presets 有第四欄（名單沒寫 about 就空著）；看過即可刪本條。",
     "see": [
-      "`git show 25acec573`",
-      "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)"
+      "[preset-about-1221](../thinking/2026-12/21/preset-about-1221/README.md)",
+      "`git show 25acec573`"
     ],
     "since": "2026-12-18"
   },

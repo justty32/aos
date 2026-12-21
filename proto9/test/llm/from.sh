@@ -15,7 +15,11 @@ chk() {   # chk NAME WANT-REGEX GOT
 printf '#!/bin/sh\ntee "%s/rec-in" | exec "%s/lib/llm/fake-llm" "$@"\n' "$W" "$H" > "$W/rec-llm"; chmod +x "$W/rec-llm"
 cp -a "$H/src/llm/." "$W/src/"; ln -sf "$H/lib/llm/kernel/llm-kernel" "$W/src/.exec"
 cat > "$W/src/llm/conf.json" <<EOS
-{"models": [{"name": "fake", "about": "fake", "llm": ["$H/lib/llm/fake-llm"]}, {"name": "rec", "about": "fake, keeps stdin", "llm": ["$W/rec-llm"]}], "presets": []}
+{"models": [{"name": "fake", "about": "fake", "llm": ["$H/lib/llm/fake-llm"]}, {"name": "rec", "about": "fake, keeps stdin", "llm": ["$W/rec-llm"]}], "presets": [
+  {"name": "chore", "model": "fake", "args": [], "about": "for small chores"},
+  {"name": "two", "model": ["fake", "rec"], "args": [], "about": "a\tb\nc"},
+  {"name": "bare", "model": "rec", "args": []}
+]}
 EOS
 out=$(aos-boot "$R" 2>&1) || die boot "$out"
 R=$(realpath "$R")
@@ -94,4 +98,11 @@ chk deep-stdin-2 'rc=2' "$out"
 chk deep-stdin-text 'not JSON' "$out"
 chk deep-stdin-not-booked "^$n\$" "$(wc -l < "$LEDGER")"
 chk deep-stdin-still-up 'echo: hello' "$(call "{$H1}" --model fake)"
+
+# 3. llm presets: a fourth column, the preset's about (TAB and newline become a space; none = empty)
+want=$(printf 'chore\tfake\t\tfor small chores\ntwo\tfake,rec\t\ta b c\nbare\trec\t\t')
+out=$(aos req "$L" llm presets)
+chk presets-about '^ok$' "$( [ "$out" = "$want" ] && echo ok || printf '%s' "$out" )"
+out=$(cat "$L/llm/presets")
+chk presets-file-about '^ok$' "$( [ "$out" = "$want" ] && echo ok || printf '%s' "$out" )"
 finish

@@ -47,7 +47,7 @@ Spec: `iface/llm/kernel/main.md#/llm models`
 
 ## llm presets
 
-- See the presets:
+- See the presets: name, model, flags, and what each is for:
   `aos req L llm presets`
 
 Spec: `iface/llm/kernel/main.md#/llm presets`

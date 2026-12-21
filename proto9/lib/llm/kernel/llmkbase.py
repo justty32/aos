@@ -27,7 +27,7 @@ FROM_ROW = ('--from <name>', 'who presses it (kept in the log; X\'s root or a pa
 
 HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB about (- for none; text is not listed)', [
             ('-j', 'one JSON a line: {"name", "media", "media_out", "about"}')]),
-        ('presets', 'list the presets'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
+        ('presets', 'list the presets: name TAB model TAB flags TAB about'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
         ('state', 'the same as status'),
         ('call [<preset>] [--model <name>] [flags...] [--from <name>]', 'send a conversation (JSON on stdin) to a model', [
             ('<preset>', 'a preset name: its model and flags'), ('--model <name>', 'the model, by its name in llm models'),

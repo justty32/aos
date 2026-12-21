@@ -186,7 +186,8 @@ class ConfMixin:
                 self.check_flags(m, fl)      # every model listed takes the preset's flags
             except Bad as e:
                 return str(e)
-        self.presets[name] = {'model': list(names) if many else model, 'args': list(args), 'flags': fl}
+        self.presets[name] = {'model': list(names) if many else model, 'args': list(args), 'flags': fl,
+                              'about': str(p.get('about', '')).replace('\t', ' ').replace('\n', ' ')}
         return None
 
     def models_text(self):
@@ -200,8 +201,9 @@ class ConfMixin:
                                   ensure_ascii=False) + '\n' for n, m in self.models.items())
 
     def presets_text(self):
-        """llm presets: name TAB model TAB its flags as argv; a list of models joined with "," in order."""
-        return ''.join(f'{n}\t{",".join(cands(p))}\t{" ".join(p["args"])}\n' for n, p in self.presets.items())
+        """llm presets: one preset a line, name TAB model TAB flags as argv TAB about (empty if absent).
+        A list of models is joined with "," in order."""
+        return ''.join(f'{n}\t{",".join(cands(p))}\t{" ".join(p["args"])}\t{p["about"]}\n' for n, p in self.presets.items())
 
     # ----- llm call: the argv ("llm call flags", "llm call --from" in aos-spec/llm/kernel) -----
     def parse(self, argv):
