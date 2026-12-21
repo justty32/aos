@@ -1,6 +1,6 @@
 # wcconf.py: the settings of a webchat proc W, read from S/webchat/conf.json of its source folder S.
 # port (0 = any free one, written to W/webchat/port), limit (characters a message, null = none), running (sent at once),
-# gap (seconds between two sends), timeout (send's default -t), token_file (X-Aos-Bridge must equal its content; null:
+# gap (seconds from the end of one send or rm to the next), timeout (send's default -t), token_file (X-Aos-Bridge must equal its content; null:
 # W/webchat/token, made 0600 at W's first start),
 # max_sends (sends this W takes after it starts, null = no cap), max_sessions (how many sessions opened by a named sender,
 # --from, W knows at once; "Limit on conversations opened under a name" in aos-spec/webchat), features (rm, model,

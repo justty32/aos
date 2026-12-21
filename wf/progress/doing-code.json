@@ -75,7 +75,8 @@
       "audit-fix-misc-1220（7fd95c5b2、38169a1d2、2c83f3183、b7730119b、658bf9af6、ab31066f4 與後面四個）：decl-check 守時限、只看結束碼；上游回壞的 200 時 llm kernel 照失敗報、記帳；webchat send 的「送了沒等到完整答案」從 3 改成 7（wca 已跟上），-t inf/nan 退 2；timer 跨夏令時間守鐘點、鐘的執行緒出錯不停、timer rm -- <名>；attention 管家答過的 ask 仍算開著（可撤回、會到期）；裝好的程式不再寫 __pycache__ 進 home；json_get／index_view 只讀一般檔；eca kernel 停機時不發名額。只改文件與規範的：eca kernel 那行補 --dangerously-skip-permissions、mail 投遞寫成 door、tooldef 以程式為準。換完看一件：自己寫的腳本或 agent 若照 webchat 的 exit 3 判斷「送了沒答完」，改看 7。",
       "portable-tails-1220 那個 commit（peer 改可搬：stub 的 agent/mail/.exec、N/peer/.exec、.src/eca-peer-<M> 的 .exec 從連進安裝的連結改成小程式加 meta.json 的 mapping，來源夾的工具與 hook 也是小程式）；proto9/test/run 全過。活樹若有港口：換完第一次 sync 會把每個 stub 的舊連結換成小程式，重跑 aos-peer-setup 會把 N/peer/.exec 與來源夾的連結換掉並說出來；不必手改。lualib、blueprint、文件不裝。",
       "audit-fix-sec-1220 第 11 項 HTTP 半（webchat 的 HTTP 埠只收 Host 是 127.0.0.1:<port> 或 localhost:<port> 的請求，同時 32 條、卡 60 秒斷）：換完看分頁腳本照常輪詢、webchat send 照常回；腳本若用別的名字連（例如機器名），會收到 403，改成 127.0.0.1 或 localhost。",
-      "12-21 公司換版（41270db2e，他 08:04 自己裝）後 alt 做：chores timer_failed hook 去 --status、三個鐘帶 -o 重掛；sol/sol2/astra 去 --from；刪 28 個舊 X/.decl（備份 ~/aos/scratch/old-decl-1221.tgz）；test 的 llm 改 aos-webchat-llm；maigpt 分頁 0.3.11 帶 token，wca 跑通一輪；win-mail 收無 status 的信（aos-comp-wsl e5a113f，未推）。astra 原始碼還在 scratch，comp-wsl 在搬。"
+      "12-21 公司換版（41270db2e，他 08:04 自己裝）後 alt 做：chores timer_failed hook 去 --status、三個鐘帶 -o 重掛；sol/sol2/astra 去 --from；刪 28 個舊 X/.decl（備份 ~/aos/scratch/old-decl-1221.tgz）；test 的 llm 改 aos-webchat-llm；maigpt 分頁 0.3.11 帶 token，wca 跑通一輪；win-mail 收無 status 的信（aos-comp-wsl e5a113f，未推）。astra 原始碼還在 scratch，comp-wsl 在搬。",
+      "webchat-pageerr-1221：W 不把頁面拒收記成已送出、gap 從上一件做完起算；換完重起 webchats-maigpt 的 W（MaiGPT conf gap 5 等 comp-wsl 交），W 與 test 帶 --log。"
     ],
     "next": [
       "等換版：換完看四件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常；（4）aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 是 fits、aos req <agent> help agent timer 照舊。活樹裡 v1 留下的 X/.decl/*.json 不再有人寫、清或讀，留著無害；要清是刪檔，要他說。 mail-v2-1220 換版時要重做：（5）chores 的 timer_failed 掛鉤 argv 帶 --status FAILED，換版後退 2：先 hook timer_failed rm aos，再照 wf/workflows/dev-env/03-換機.md 新寫法加回（標題 FAILED: chores timer failed、不帶 --status）；（6）aos-private 的管家與 tg 改動同時套上（patch 在 mail-v2-1220 線 scratchpad 的 aos-private-mail-v2.patch，12 檔；清單見 thinking/2026-12/20/mail-v2-1220/README.md），換版前別套；（7）alt 信箱那封派工信叫它用 --status DONE 回報，換版後那條指令會退 2；mail_copy、mail_notify 掛鉤指向 $AOS_HOME，自動跟上。 timer-src-1220 換版後：（8）各 agent 的 timer 照常響、agent status 沒有新的 timer 警告（沒帶 timers.json 的 agent 不受影響）；chores 要不要改從自己的 source folder 起、帶三個鐘，見 thinking/2026-12/20/timer-src-1220/chores.md，夾名與變數名要他點頭。 （9）他 12-20（size-rule-1220 代記）：換完把活樹 eca-kernel 的上限設成 claude code 同時 10 個、agy 同時 3 個（「claude code允許同時十個，agy允許同時三個」）；（10）活樹每隻 eca 的 llm 那行加上 --eca-kernel <活樹 eca-kernel 的路徑>。",
@@ -208,5 +209,23 @@
       "[updatable](../thinking/2026-12/20/updatable-1220/README.md)",
       "[audit-tails-1220](../thinking/2026-12/20/audit-tails-1220/README.md)"
     ]
+  },
+  "webchat-pageerr-1221": {
+    "title": "MaiGPT 跳「請求出錯」：腳本 0.3.13 與 conf gap 5 等 comp-wsl 交；之後換版帶進活樹",
+    "status": "open",
+    "waiting": [
+      "comp-wsl 回 n=283（maigpt.user.js 0.3.13，看得到頁面提示）與 n=284（webchat-maigpt conf gap 2→5）的雜湊；寄回 alt",
+      "他在瀏覽器載入 0.3.13"
+    ],
+    "live_steps_for_alt": [
+      "換版（裝進本線的 W 修正）後重起 webchats-maigpt 底下的 W，讓 gap 5 與新程式生效（conf 只在起時讀）",
+      "W 與 test 重起時帶 --log，下次出錯才查得到時間與間隔"
+    ],
+    "later_not_this_line": [
+      "有界的唯讀搜尋工具（文字與檔名，限根目錄、筆數、大小），不給 shell",
+      "mail_send 寄到掛載路徑（~/aos/mnt/…）報 no mail door：錯誤加「可能是掛載入口，看 @real」或工具自己解開",
+      "wca 提示寫清楚：MaiGPT 頁面自己的工具只碰網頁沙箱，aos-calls 才碰主機"
+    ],
+    "notes": "thinking/2026-12/21/webchat-pageerr-1221/"
   }
 }

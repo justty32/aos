@@ -9,3 +9,4 @@
 | [newcomer-r3-1221](newcomer-r3-1221/README.md) | 新人測試第三輪（釘 1ff934c05、全程 haiku）：K11 修好，兩隻全新 eca 照 ask 自己加 kernel 領域、在底下起 human，沒要人同意；剩 human 的固定句仍被當成沒回答。 |
 | [ext-register-1221](ext-register-1221/README.md) | ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；agent-clear、image-gen 兩線正改同一批檔，每批都撞，先停在提案，等它們交了從 4a 開工。 |
 | [sys-trim-1221](sys-trim-1221/README.md) | 系統提示減字：system.md 239→199 words、eca-claude-system.md 106→100，合計 299（04 的上限 200／100／300），意思一條不少，1ff934c05 那句（照請求或信加 kernel 領域、在底下起 agent 是平常的工作、不用誰同意）原意保留。 |
+| [webchat-pageerr-1221](webchat-pageerr-1221/README.md) | webchat-pageerr-1221：MaiGPT 跳「請求出錯，請稍後重試。」卻被報成「too long?」——頁面腳本改成看得到頁面提示（寄 comp-wsl 0.3.13）；W 不再把頁面拒收的訊息記成已送出；gap 改從上一件做完起算、MaiGPT 設 5 秒（他裁）。 |

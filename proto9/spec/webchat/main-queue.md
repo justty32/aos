@@ -12,7 +12,7 @@ W, the page, the caller, conversation, `ls`: see [main.md](main.md). `send`, its
 
 Limit the number of messages sent to the page concurrently. The implementation chooses a configurable limit. Queue messages beyond it, first come, first sent.
 
-- The implementation may also provide a configurable gap between messages to avoid sending faster than a person types.
+- The implementation may also provide a configurable gap between messages, counted from when the previous message's send ended (answer in, or failed) and not from when it started, to avoid sending faster than a person types.
 - While disconnected from the page (`offline` in "webchat status"), do not queue `send`: return 1 immediately, or 5 if W knows a person must intervene (for example expired login).
 - Sends already queued when the page disconnects keep waiting. Send them when it reconnects, or return 1 when `-t` expires (see "send -t").
 

@@ -30,6 +30,7 @@ Reasons for 1:
 - Timeout while queued.
 - W is stopping.
 - The effort button did not appear in time.
+- The page did not take the message: after the send click no new question appeared in the conversation (the page may show its own notice, such as an error toast). The conversation is unchanged.
 
 Reasons for 2:
 
@@ -42,7 +43,7 @@ Reasons for 2:
 Reasons for 7:
 
 - `-t` expired, and W pressed stop on the page.
-- The page returned an error, including exhausted quota.
+- The page returned an error after the message showed in the conversation, including exhausted quota.
 - The answer was stopped midway.
 - The page disappeared midway.
 

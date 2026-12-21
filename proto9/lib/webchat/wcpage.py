@@ -51,7 +51,7 @@ class PageMixin:
 
     def page_init(self):
         self.jobs, self.q, self.jn = {}, [], 0
-        self.polling, self.last_seen, self.last_give = 0, 0.0, 0.0
+        self.polling, self.last_seen, self.last_give, self.last_end = 0, 0.0, 0.0, 0.0
         self.human = None        # the tab said a person is needed (code human): offline with this reason until it polls again
         srv = Server(('127.0.0.1', self.conf['port']), make_handler(self))
         self.http = srv
@@ -89,6 +89,8 @@ class PageMixin:
             return
         if job.state == 'given' and rc not in (0, 4, 5) and not job.cancel:
             job.cancel = 'ended'
+        if job.given_at is not None and job.op != 'reload':
+            self.last_end = time.time()      # "gap" counts from here (wcsend pick); a reload is exempt
         job.state = 'done'
         job.result = {'rc': rc, 'text': text, 'page': page if page is not None else job.seen}
         if job in self.q:

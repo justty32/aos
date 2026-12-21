@@ -92,10 +92,16 @@ class SessionMixin:
             return
         r, now = job.result, time.time()
         if job.opens:
-            if job.phase == 'sent' or job.seen or r['rc'] in (0, 3):
+            # phase sent with rc 1 is the tab's notsent (W's own timeouts give 3 then): the page took nothing
+            if job.seen or r['rc'] in (0, 3) or (job.phase == 'sent' and r['rc'] != 1):
                 self.job_opened(job)
             s = self.ses(job.sid)
             if s is None:                    # it never got onto the page: nothing to keep
+                return
+            if r['rc'] == 1 and job.phase == 'sent' and not job.seen and not r['page']:
+                del self.sess['sessions'][job.sid]      # the "sent" heartbeat recorded it early; the page refused: forget it
+                self.log(f'{job.sid}: the page took no message: forgotten')
+                self.sessions_save()
                 return
             if r['page'] and not s['page']:
                 s['page'] = r['page']
@@ -118,9 +124,10 @@ class SessionMixin:
         self.sessions_save()
 
     def count_used(self, s, job):
-        """"Character total": what W sent into the session and the answer it got back (0 and 3: the message went in)."""
+        """"Character total": what W sent into the session and the answer it got back (0 and 3: the message went in;
+        rc 1 after phase sent is the page refusing it)."""
         r = job.result
-        if r['rc'] in (0, 3) or job.phase == 'sent':
+        if r['rc'] in (0, 3) or (job.phase == 'sent' and r['rc'] != 1):
             s['used'] = s.get('used', 0) + chars(job.text) + (chars(r['text']) if r['rc'] == 0 else 0)
 
     def settle_new(self, sid, s, answered):

@@ -110,7 +110,7 @@ class SendMixin:
         for j in self.q:                     # wcreload: a reload puts nothing on the page, so no gap for it
             if j.state == 'waiting' and j.op == 'reload':
                 return j
-        if time.time() - self.last_give < self.conf['gap']:
+        if time.time() - max(self.last_give, self.last_end) < self.conf['gap']:   # gap: from the end of the last send or rm
             return None
         busy = self.busy_sessions()
         for j in list(self.q):
