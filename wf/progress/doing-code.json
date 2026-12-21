@@ -220,7 +220,7 @@
       "第二段：改 repo 檔走 handin.sh／takeback.py（複本進、檢查過出、wca 不 commit）。",
       "第三段：06ae3fa7d（hook 改 python3 -I）、f518db5a7（shell 在箱內再關一層、OOMPolicy=continue）；ns-shell 還沒登記進 test/run（agent-clear-1221 認領中）。"
     ],
-    "next": "他點頭：test-2 工作夾與備份夾兩個名字、kernel rm --kill test；之後 alt 照 07-live 做第一段；換版後做第三段。",
+    "next": "他 12-21 下午：「我會想要等windows那個好了之後才來繼續推進wca」——等 Windows 第一隻 agent（user-to-win）跑起來再推；之後照 07-live 第一、三段，test-2 名字與 kernel rm --kill test 仍要他點頭。",
     "see": [
       "[wca-sandbox-1221](../thinking/2026-12/21/wca-sandbox-1221/README.md)"
     ],
