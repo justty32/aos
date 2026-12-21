@@ -1,6 +1,7 @@
 {
-  "_note": "0: hook-tool.md: inputSchema first, ordered rewrites, notify and history copies, malformed stdout, blocking, and tool result events.",
+  "_note": "0: agent status probe. 1 (optional: calls the model): hook-tool.md: inputSchema first, ordered rewrites, notify and history copies, malformed stdout, blocking, and tool result events.",
   "requires": [
-    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/hook-tool.sh"}], "timeout_ms": 8000}
+    ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/hook-tool.sh"}], "timeout_ms": 8000, "optional": true}
   ]
 }

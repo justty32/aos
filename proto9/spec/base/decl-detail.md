@@ -6,7 +6,7 @@ This file holds the details of the branch "declarations" of the base spec: edge 
 
 ## A spec folder
 
-- Y is made absolute from the current folder of the checker. Links are not resolved.
+- Y is made absolute from the current folder of the runner. Links are not resolved.
 - X is made absolute the same way. X need not exist: a require decides.
 - An empty `Y/decl/` folder holds no decl file.
 
@@ -15,11 +15,11 @@ This file holds the details of the branch "declarations" of the base spec: edge 
 - Links to regular files in a folder count as those files. Links to nothing and links to a folder are skipped.
 - `Y/decl.json` and `Y/.decl.json` count only when they are regular files (or links to one).
 - A folder that cannot be listed holds no decl files. That is not an error by itself: if no place yields a file, X does not fit.
-- `--test` with no `Y/test/*.json`: X does not fit, as for any spec with no decl file.
+- A test run with no `Y/test/*.json`: X does not fit, as for any spec with no decl file.
 
 ## One decl file
 
-A file is bad, and reported as `bad file: <reason>`, when:
+A file is bad when:
 
 - It cannot be read, or is not JSON, or is not an object.
 - `requires` is missing or not an array.
@@ -28,9 +28,9 @@ A file is bad, and reported as `bad file: <reason>`, when:
 - `use_way` is present and is not the string `"shell"`.
 - A `$ref` cannot be resolved (see below).
 
-A bad file adds one failure and runs nothing; the other files of Y still run.
+A bad file counts against X even when all its requires are optional. Nothing in a bad file runs; other files can still run.
 
-An empty `requires` passes with nothing to run: the file counts in the totals and adds no passed or failed require.
+An empty `requires` passes with nothing to run.
 
 References:
 
@@ -38,7 +38,7 @@ References:
 - An array of refs merges: all results are objects (later keys win), or all are arrays (joined).
 - A ref that points to itself, directly or through others, is bad.
 - A ref object may also carry `$path` and `$prefix` (as in `aos-inst`) when it resolves to a string.
-- In the shell way a resolved require must be a string or an array of strings, or it is reported `not run`.
+- In the shell way a resolved require must be a string or an array of strings, or it fails without running.
 
 ## The two ways
 
@@ -51,7 +51,7 @@ References:
 ### Inst way
 
 - An inst that is not an array or an object does not run: the program gets it and says `bad inst`.
-- An inst object holds `argv` (a non-empty array), and optionally `envs` (object), `cwd` (string) and `timeout_ms` (a non-negative integer). Other fields are ignored by `aos-inst`.
+- An inst object holds `argv` (a non-empty array), and optionally `envs` (object), `cwd` (string) and `timeout_ms` (a non-negative integer). Other fields, including `optional`, are ignored by `aos-inst`.
 - `envs` of the inst are laid over the environment the program was given; a `$env` in them reads that environment, and one in `argv` or `cwd` reads the result.
 - A `$env` naming a variable that is not set is a bad inst. So is a directive that is not a string once resolved.
 - A custom `use` receives the same JSON line and may read it as it likes; the time limit, and the result by exit code, are the same.
@@ -65,12 +65,12 @@ References:
 ## Finding use
 
 - Not found or not executable also covers a path that is a folder and a file without the execute bit.
-- A name without `/` is looked up with the `PATH` the require would get, not the checker's own, so an `envs` `PATH` changes which program is found.
+- A name without `/` is looked up with the `PATH` the require would get, not the runner's own, so an `envs` `PATH` changes which program is found.
 - A `use` made from an array is joined first.
 
 ## Environment
 
-- A variable in `envs` is a string. The value is not expanded by the checker: `"$AOS_OBJ"` in a shell-way require is expanded by the shell, which has the variable already.
+- A variable in `envs` is a string. The value is not expanded by the runner: `"$AOS_OBJ"` in a shell-way require is expanded by the shell, which has the variable already.
 - `envs` of the file see no other variable of the file; the `$env` directive of an inst reads the environment of that layer.
 - A set `AOS_DECL_CHECKER` or `AOS_DECL_BUSY` in the caller's environment or `envs` is replaced.
 - `AOS_DECL_BUSY` of the caller is read at the start and extended with the pair of this check. A line that is not `X<TAB>Y` never matches.
@@ -79,18 +79,18 @@ References:
 
 - The limit counts from the start of the require.
 - Children of the require are in its process group and get the same signals; a child that left the group is not stopped.
-- The report prints `timeout <limit>ms` and the time spent.
 
 ## Result of a require
 
 - The exit code is the code the shell or the program returns. A shell-way require ends with the exit code of its last command.
-- A require whose use could not start at all is `no use`; a use that starts and returns 126 or 127 is an exit code like any other, with a hint where there is no reason line.
-- A reason line has no TAB; a TAB in it is written as a blank. It is cut at 200 characters.
+- A require whose `use` cannot start fails without an exit code. A `use` that starts and returns 126 or 127 fails by exit code, like any other nonzero exit.
+- After `$ref` resolution, `optional` with any value other than `true` leaves the require required.
+- The report is the runner's own matter. No format is required.
 
 ## Cycles
 
 - The pair is compared as the two absolute paths, byte for byte. The same X written two ways is two pairs.
-- A cycle is reported as passed and does not count as a require in the totals.
+- A cycle passes without running any requires.
 
 ## When a check runs
 

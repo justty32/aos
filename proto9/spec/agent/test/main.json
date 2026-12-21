@@ -1,7 +1,7 @@
 {
-  "_note": "0: agent status probe. 1: main.md: say, ask timeouts, listen, shared and queued rounds, and chat through EOF.",
+  "_note": "0: agent status probe. 1 (optional: calls the model): main.md: say, ask timeouts, listen, shared and queued rounds, and chat through EOF.",
   "requires": [
     ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],
-    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/main.sh"}], "timeout_ms": 12000}
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/main.sh"}], "timeout_ms": 12000, "optional": true}
   ]
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fit-test.sh: harness fit-test: every pair listed in tests-*.tsv is checked with --test, one cell at a time (they change things); each must fit.
+# fit-test.sh checks the pairs listed in tests-*.tsv with --test, one cell at a time; every require in a cell must pass.
 # Boots a kernel of its own at <work>/r, builds the objects (tree-*.sh, then tree-test-*.sh). Usage: fit-test.sh HOME WORK [--real] [--spec Y]...
 # --real also builds tree-real-*.sh; each --spec Y limits the rows run and the missing-row check to that spec (test/run passes neither).
 HERE=$(dirname "$(realpath "$0")")
@@ -36,12 +36,16 @@ fit_tests() {   # fit_tests: specs with test/*.json into TSPEC; the rows of test
     [ "$l" = 1 ] || bad "fit-test $s: no object listed to test"
   done
 }
-fit_run() {   # fit_run: each pair in turn, aos-decl-check --test; PASS/FAIL, then TIME cell
+fit_run() {   # fit_run: each pair in turn, decl-check --test; PASS/FAIL, then TIME cell
   local p s o t0 r rc
   for p in "${PAIRS[@]}"; do
     s=${p%%|*}; o=${p#*|}; t0=$(now)
-    r=$(aos-decl-check "${OBJ[$o]}" --spec "$SPEC/$s" --test 2>&1 </dev/null); rc=$?
-    if [ "$rc" = 0 ]; then ok "fit-test $s $o"; else bad "fit-test $s $o"; echo "  want fits"; printf '%s\n' "$r" | sed 's/^/  | /'; fi
+    r=$("$DECL_CHECK" "${OBJ[$o]}" --spec "$SPEC/$s" --test 2>&1 </dev/null); rc=$?
+    if [ "$rc" = 0 ] && awk -F '\t' '$1 == "summary" { ok = ($5 ~ /, 0 optional failed, /) } END { exit !ok }' <<< "$r"; then
+      ok "fit-test $s $o"
+    else
+      bad "fit-test $s $o"; echo "  want fits"; printf '%s\n' "$r" | sed 's/^/  | /'
+    fi
     echo "TIME cell $s $o $(secs "$t0" "$(now)")"
   done
 }

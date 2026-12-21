@@ -72,16 +72,6 @@ Spec: `iface/base/cmd/main.md#/aos exec`
 Mind: it looks at the files only; when they show both sides, e.g. a running X with an attached program `X/eca/.exec`, it does neither and exits 2; type `aos exec` or `aos req` yourself. `aos which call X <words...>` says beforehand which side it would take.
 Spec: `iface/base/cmd/req.md#/aos call`
 
-## decl
-
-- Check whether X fits a spec folder Y (runs the requires of Y's decl files on X, changes nothing in X unless a require does):
-  `aos decl --check X --spec Y`
-- Also the requires in `Y/test/`, which may change things or wait:
-  `aos decl --check X --spec Y --test`
-
-Mind: exit 0 fits, 1 does not fit, 2 wrong use. Any other `aos decl` use is a usage error. `iface/base/cmd/decl.md#/aos decl`
-Spec: `iface/base/cmd/decl.md#/aos decl`
-
 ## which
 
 - See which program would run, running nothing:

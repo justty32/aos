@@ -21,3 +21,4 @@
 | [qwen4-eval-1221](qwen4-eval-1221/README.md) | qwen4-eval-1221：測公司區網 qwen4（llm-local）能做到哪、先調它當 fsm agent 的 system／tools／compact；做到一半他叫停（「那就先停下來，以同事的為主」），已測的寫在這，能力測與 sol 比較沒做。 |
 | [preset-about-1221](preset-about-1221/README.md) | llm kernel 的 preset 多一句說明：conf.json 的 preset 可寫 "about"，llm presets 與 L/llm/presets 印成第四欄（沒寫就空著）；規範、decl、手冊、help 一起跟上。 |
 | [compact-fix-1221](compact-fix-1221/README.md) | compact-fix-1221：他 12-21 說「派，照正規流程修 compact」；修 compact 的六件（總時限、自己叫自己卡死、compact 中 ctl resume 破獨佔、呼叫端逾時不是取消、wca 強制 compact 警告分三種、status 說到哪一段）＋ cut 改線性。 |
+| [decl-loosen-1221](decl-loosen-1221/README.md) | 線 decl-loosen-1221：放寬 decl——刪 `aos decl --check`（指令、規範頁、手冊、help 列，不再裝 bin/aos-decl-check、bin/aos-inst），檢查器搬進 proto9/test/decl/checker/ 當內部工具；require 可帶 `"optional": true`，必要的全過就算符合，選用的不過只列出。 |

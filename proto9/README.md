@@ -14,7 +14,7 @@ aos 是基於unix哲學的，AI agent時代的奇異作業系統框架；proto9�
 | [example/](example/) | 不出廠的範例原始碼夾（alice、wca、agy、fsm）與範例工具（`tool/`，安裝成 `tool/demo`） |
 | webchat 的頁面那半（不在這個 repo） | MaiGPT 分頁上的 Tampermonkey 腳本（`maigpt.user.js`）12-17 搬到 aos-comp-wsl 那個 repo 的 `maigpt-page/`（原本在這裡的 `experiments/maigpt-1209`，`experiments/` 整夾已刪）；這裡留的是腳本跟 webchat proc 之間的協定，在 [lib/webchat/wcpage.py](lib/webchat/wcpage.py)（webchat proc 本身在 [lib/webchat](lib/webchat/README.md)，wca 在 `lib/agent/wca`） |
 | [install/](install/README.md) | 安裝程式：把 `lib/`、`src/`、工具包照 `spec/base/home/` 抄成一棵 `$AOS_HOME` |
-| [test/](test/README.md) | `aos decl` 的回歸測試，不裝；`proto9/test/run <home>` 跑 |
+| [test/](test/README.md) | 回歸測試與內部 decl 檢查器，不裝；`test/run <home>` 跑 |
 | [blueprints/](blueprints/README.md) | 藍圖：把一棵樹寫成一支 Python 短腳本；這一夾只放藍圖，出廠三份在 `example/`；看（show）、建（build，只補缺的）、拿掉（destroy，只拿空的、是藍圖的）、讀回（read）的工具 `aos-blueprint` 在 [tool/blueprint/](tool/blueprint/README.md)（12-17 從這一夾搬過去）；不裝 |
 | [tool/](tool/README.md) | 最小工具包：十支工具（12-10 加讀文字檔、列夾、寫檔），照 tooldef 包好；另有給人與腳本用的 quotes、p9ft、lualib、藍圖工具 blueprint |
 | [早期原稿與原話](../thinking/quotes/user-advice/README.md) | 原 `proto9/user-advice/`，12-16 併入 quotes；保留親筆草稿與口述選錄，完整原檔在 git 歷史 |

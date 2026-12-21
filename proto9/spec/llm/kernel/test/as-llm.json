@@ -1,9 +1,9 @@
 {
-  "_note": "0: llm status probes the kind; 1: remove and add a live carrier's llm domain, verify retained state and exercise the generic ext checks.",
+  "_note": "0: llm status probes the kind; 1 (optional: calls the model): remove and add a live carrier's llm domain, verify retained state and exercise the generic ext checks.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},
     {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/as-llm.sh"},
       {"$env": "AOS_SPEC", "$path": "../../base/ext/test/ext-main.sh"},
-      {"$env": "AOS_SPEC", "$path": "../../base/ext/test/ext-record.sh"}], "timeout_ms": 16000}
+      {"$env": "AOS_SPEC", "$path": "../../base/ext/test/ext-record.sh"}], "timeout_ms": 16000, "optional": true}
   ]
 }

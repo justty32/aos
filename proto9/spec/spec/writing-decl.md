@@ -4,11 +4,11 @@ This file explains how the decl files of a spec folder are written: where they g
 
 ← [entry](readme.md)
 
-For the rest of writing, see [writing.md](writing.md). The decl format and the checker are in aos-spec/base decl.
+For the rest of writing, see [writing.md](writing.md). The format and how requires are run are in aos-spec/base decl.
 
 ## Beside the prose
 
-Decl files are added next to the pages; the prose stays whole. A rule that cannot be checked from outside by exit code stays prose only and is read there.
+Decl files are mainly explanation: they give commands that show how to check the rules. A reader picks which requires to run. Decl files are added next to the pages; the prose stays whole. A rule that cannot be checked from outside by exit code stays prose only and is read there.
 
 Not written as requires: `impl.md`, rules that say "should", "suggested" or "up to the implementation", and the impl/ code rules.
 
@@ -18,9 +18,11 @@ Not written as requires: `impl.md`, rules that say "should", "suggested" or "up 
 
 `_note` says, per require index, which heading of which page the require checks. Example: `agent/timer/decl.json`.
 
-## All requires exit 0
+## Required and optional
 
-X fits only when every require exits 0; there is no expected exit code. A rule that expects a non-zero code checks it inside the require's own shell, `<call>; [ $? -eq 2 ]`, with no pipe hiding the code, and is guarded (see "Guard every negative").
+X fits when every required require exits 0 and no file is bad. There is no expected exit code. A rule that expects a non-zero code checks it inside the require's own shell, `<call>; [ $? -eq 2 ]`, with no pipe hiding the code, and is guarded (see "Guard every negative").
+
+A costly require or one not for every reader is optional, especially one that makes X call its model. Write it as an inst object with `"optional": true`. The probe stays required.
 
 ## Probe first
 
@@ -54,7 +56,7 @@ A longer generic test is one script in the generic folder's `test/`, taking the 
 
 ## Tests in test
 
-A test cleans up after itself (a trap), uses names like `decl-test-$$`, leaves X as it found it, and finishes within 10 s. It never names a model: the object decides what it runs on. Example: `agent/timer/test/late.json` and `late.sh`.
+A test cleans up after itself (a trap), uses names like `decl-test-$$`, leaves X as it found it, and finishes within 10 s. It never names a model: the object decides what it runs on. A test that makes X call its model is optional. Example: `agent/timer/test/late.json` and `late.sh`.
 
 ## Proof
 

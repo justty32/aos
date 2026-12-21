@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# decl-check (installed as aos-decl-check): decides whether object X fits spec folder Y by running every require of Y's decl files through a use program.
+# decl-check is an internal test tool of proto9/test, not installed; run as test/decl/checker/decl-check X --spec Y [--test] [-v].
 import json, os, sys, time
 sys.dont_write_bytecode = True
 SELF = os.path.realpath(__file__)       # the real path: the modules, aos-inst and AOS_DECL_CHECKER are found from it
@@ -7,7 +7,7 @@ HERE = os.path.dirname(SELF)
 sys.path.insert(0, HERE)
 import declref, declrun
 
-USAGE = "usage: aos-decl-check X --spec Y [--test] [-v]"
+USAGE = "usage: decl-check X --spec Y [--test] [-v]"
 
 
 class UsageError(Exception):
@@ -98,11 +98,11 @@ def main(argv):
     try:
         x, y, test, verbose = parse(argv)
     except UsageError as e:
-        sys.stderr.write("aos-decl-check: %s\n%s\n" % (e, USAGE))
+        sys.stderr.write("decl-check: %s\n%s\n" % (e, USAGE))
         return 2
     beens = [b for b in os.environ.get("AOS_DECL_BUSY", "").split("\n") if b]
     pair = x + "\t" + y
-    passed = failed = nfiles = bad = 0
+    passed = failed = optional_failed = nfiles = bad = 0
     files = []
     if pair in beens:
         out("pass", "-", "cycle: already being checked")
@@ -128,12 +128,15 @@ def main(argv):
         exe = declrun.find(use, os.path.dirname(path), env.get("PATH"))
         for i, req in enumerate(decl["requires"]):
             where = "%s#/requires/%d" % (rel, i)
+            optional = not shell and isinstance(req, dict) and req.get("optional") is True
+            verdict = "optional" if optional else "fail"
             if shell:
                 try:
                     req = declref.text(req)
                 except ValueError:
-                    out("fail", where, "not run", "0ms", "shell way: a require must be a string or an array of strings")
-                    failed += 1
+                    out(verdict, where, "not run", "0ms", "shell way: a require must be a string or an array of strings")
+                    optional_failed += optional
+                    failed += not optional
                     continue
             if isinstance(req, dict) and isinstance(req.get("envs"), dict):     # an inst's own envs cannot change the two reserved names either
                 req = dict(req, envs={k: v for k, v in req["envs"].items() if k not in ("AOS_DECL_CHECKER", "AOS_DECL_BUSY")})
@@ -149,22 +152,22 @@ def main(argv):
             else:
                 code, timed, ms, reason = declrun.run([exe], (line + "\n").encode("utf-8", "replace"), env, limit)
             if code is None:
-                out("fail", where, "no use: " + use, "0ms")
-                failed += 1
+                out(verdict, where, "no use: " + use, "0ms")
             elif timed:
-                out("fail", where, "timeout %dms" % limit, "%dms" % ms, reason)
-                failed += 1
+                out(verdict, where, "timeout %dms" % limit, "%dms" % ms, reason)
             elif code == 0:
                 out("ok", where, "exit 0", "%dms" % ms)
                 passed += 1
+                continue
             else:
                 if code in (126, 127) and not reason:
                     reason = "(126/127: could not run or reach; is X running?)"
-                out("fail", where, "exit %d" % code, "%dms" % ms, reason)
-                failed += 1
+                out(verdict, where, "exit %d" % code, "%dms" % ms, reason)
+            optional_failed += optional
+            failed += not optional
     fits = failed == 0 and bad == 0
-    out("summary", "fits" if fits else "does not fit", x, y, "%d passed, %d failed, %d files, %d bad" % (passed, failed, nfiles, bad),
-        "%dms" % int((time.time() - t0) * 1000))
+    counts = "%d passed, %d failed, %d optional failed, %d files, %d bad" % (passed, failed, optional_failed, nfiles, bad)
+    out("summary", "fits" if fits else "does not fit", x, y, counts, "%dms" % int((time.time() - t0) * 1000))
     return 0 if fits else 1
 
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# check-build.sh: build the spec folders (y-*) and the object folder (x) that check.sh and check-more.sh check against, under <work>/f (wiped first). usage: check-build.sh <work folder>
+# check-build.sh builds the internal checker's spec and object fixtures under <work>/f (wiped first).
+# usage: check-build.sh <work folder>
 set -eu
 W=$1
 case "$W" in "$HOME/aos/scratch/"*) ;; *) echo "check-build: $W is not under ~/aos/scratch/" >&2; exit 2;; esac
@@ -12,6 +13,10 @@ mk y-exit0/decl.json "{$S, \"requires\": [\"echo oops >&2\", \"echo error; echo 
 mk y-inst/decl.json '{"envs": {"K": "file", "K2": ["a", "b"]}, "requires": [["test", "-d", {"$env": "AOS_OBJ"}],
   {"argv": ["sh", "-c", "test \"$K\" = inst"], "envs": {"K": "inst"}}, ["sh", "-c", "test \"$K\" = file -a \"$K2\" = ab"],
   {"argv": ["sh", "-c", "test \"$P\" = \"$AOS_OBJ/sub/f\""], "envs": {"P": {"$env": "AOS_OBJ", "$path": "sub/f"}}}]}'
+mk y-optional/decl.json '{"example": {"argv": ["false"], "optional": true},
+  "requires": [{"$ref": "#/example"}, {"argv": ["true"], "optional": true}]}'
+mk y-optional-false/decl.json '{"requires": [{"argv": ["false"], "optional": false}]}'
+mk y-optional-mixed/decl.json '{"requires": [{"argv": ["false"], "optional": 1}, {"argv": ["false"], "optional": true}]}'
 # the four places, in order; dot-files, other names and folders skipped
 for p in decl/b.json decl/a.json decl.json .decl/z.json .decl.json; do mk "y-order/$p" "{$S, \"requires\": [\"true\"]}"; done
 mk y-order/decl/.hid.json "{$S, \"requires\": [\"false\"]}"; mk y-order/decl/note.txt 'x'; mk y-order/decl/dir.json/in.json "{$S, \"requires\": [\"false\"]}"

@@ -33,7 +33,7 @@ The difference: in Godot, adding a child node gives that ability and removing it
 
 An interface is the decl files, the spec pages and the program of one spec folder, kept together in the spec tree (see [decl.md](decl.md)). Its name is its address, the path of that folder: `aos-spec/<path>`.
 
-An object fits an interface when the check of its decl files passes on it (see "A spec folder" in [decl.md](decl.md)). The check runs only when someone asks; whoever relies on a fit bears the risk, as with any record (see "Objects have domains"). A new meaning is a new interface at a new address; an address that carries a version writes it `<name>-x.y.z` on the folder's name, for example `aos-spec/agent/timer-1.0.0`.
+An object fits an interface when every required require of its decl files passes on it and no decl file is bad (see "A spec folder" in [decl.md](decl.md)). The check runs only when someone asks; whoever relies on a fit bears the risk, as with any record (see "Objects have domains"). A new meaning is a new interface at a new address; an address that carries a version writes it `<name>-x.y.z` on the folder's name, for example `aos-spec/agent/timer-1.0.0`.
 
 ## .aosm and meta
 

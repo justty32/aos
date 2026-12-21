@@ -1,10 +1,10 @@
-Decl: how a spec folder Y says what an object X must do to be one of its kind, as commands that must exit 0; `aos decl --check X --spec Y` runs them on X. Check first if unsure, then call.
+Decl: a spec folder Y explains what an object X must do, with decl files whose requires show how to check it; a reader runs the ones they pick.
 
 # what
 
 ## decl files
 
-A spec folder Y holds decl files, in `Y/decl/*.json`, `Y/decl.json`, `Y/.decl/*.json` or `Y/.decl.json`; all are read. Each is one JSON object: `requires` (an array of commands, may be empty), and optionally `use`, `use_way`, `envs`. Nothing is written into X and X is not asked for a declaration.
+A spec folder Y holds decl files in `Y/decl/*.json`, `Y/decl.json`, `Y/.decl/*.json` or `Y/.decl.json`. A full check reads all four places. Each file is one JSON object: `requires` (an array of commands, may be empty), and optionally `use`, `use_way`, `envs`. Nothing is written into X and X is not asked for a declaration.
 Spec: `iface/base/decl.md#/Places of decl files`
 
 ## shell way
@@ -15,25 +15,17 @@ Spec: `iface/base/decl.md#/Shell way`
 
 ## inst way
 
-No `use_way`: each require is an argv array (or an object with `argv`, `envs`, `cwd`, `timeout_ms`), run by `aos-inst`, which resolves `{"$env": "AOS_OBJ"}`:
+No `use_way`: each require is an argv array (or an object with `argv` and optional fields), run by a program the runner provides as `aos-inst`. It resolves `{"$env": "AOS_OBJ"}`:
 `{"requires": [["aos", "req", {"$env": "AOS_OBJ"}, "help"]]}`
 Spec: `iface/base/decl.md#/Inst way`
 
 ## result
 
-A require passes when it exits 0; output never decides (the report shows the last line of its stderr for people). Each has 2 s, then it is killed and fails. Every require runs, even after one fails.
+A require passes when it exits 0; output never decides. X fits Y when every required require passes and no decl file is bad. A require has 2 s by default; it fails if it runs out of time.
 Spec: `iface/base/decl.md#/Result of a require`
+Spec: `iface/base/decl.md#/A spec folder`
 
-# aos
+## optional
 
-## aos decl
-
-- Check whether X fits Y, one line a require and a last `summary` line:
-  `aos decl --check X --spec Y`
-- Also run Y's `test/*.json` instead (checks that change things or wait):
-  `aos decl --check X --spec Y --test`
-- Show the line sent to each require:
-  `aos decl --check X --spec Y -v`
-
-Mind: exit 0 fits, 1 does not fit (a require failed, a file is bad, or Y has no decl file), 2 wrong use (`aos decl X` alone is one). A stopped X or a plain folder is checked the same way; requires that need X running fail. `aos-decl-check X --spec Y` is the same program.
-Spec: `iface/base/cmd/decl.md#/aos decl`
+An inst object may carry `"optional": true`. A failing optional require is only listed; it does not stop X from fitting. A string or array is always required.
+Spec: `iface/base/decl.md#/Required and optional`

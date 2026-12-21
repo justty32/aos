@@ -10,7 +10,7 @@ mk() { mkdir -p "$W/$1"; printf '%s\n' "$2" > "$W/$1/decl.json"; }
 # chk NAME: runs the checker on Y=NAME, sets OUT (stdout) and MS (wall ms)
 chk() {
   local a b; a=$(date +%s%N)
-  OUT=$(aos-decl-check "$W" --spec "$W/$1" 2>&1)
+  OUT=$("$DECL_CHECK" "$W" --spec "$W/$1" 2>&1)
   b=$(date +%s%N); MS=$(( (b - a) / 1000000 ))
 }
 # ck NAME COND-DESC TEST: pass when TEST (a shell condition string, evaluated here) is true
@@ -42,7 +42,8 @@ mk f4 '{"use_way":"shell","requires":["touch '"$W"'/ran", {"$ref":"nope.json#/a"
 chk f4
 ck f4-bad-ref-runs-nothing "one 'bad file: bad \$ref' line, 1 bad, no require ran" \
   '[ ! -e "$W/ran" ] && [ "$(printf "%s\n" "$OUT" | grep -c "^fail")" = 1 ] \
-   && printf "%s" "$OUT" | grep -q "^fail.decl.json.bad file: bad .ref" && printf "%s" "$OUT" | grep -q "0 passed, 0 failed, 1 files, 1 bad"'
+   && printf "%s" "$OUT" | grep -q "^fail.decl.json.bad file: bad .ref" \
+   && printf "%s" "$OUT" | grep -q "0 passed, 0 failed, 0 optional failed, 1 files, 1 bad"'
 
 # F12: the `no use` line has a time field
 mk f12 '{"use":"/nonexistent/aos-use","requires":[["x"]]}'

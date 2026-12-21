@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# aos: the entry of the aos command -- the seven operations, req, call, decl, which, help; a bare `aos` on a terminal is the interactive mode (aosshell).
-# The operations: aosops; req: aosreq; call: aoscall; decl: aoschecker; which: aoswhich; help: aoshelpobj;
+# aos dispatches the seven operations, req, call, which, and help, or enters interactive mode when run bare on a terminal.
+# The operations: aosops; req: aosreq; call: aoscall; which: aoswhich; help: aoshelpobj;
 # the subcommand list: aossubcmd.
 import os
 import sys
@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aosaspect
 import aoscall
-import aoschecker
 import aoshelpobj
 import aosmt
 import aosops
@@ -165,8 +164,6 @@ def main(argv):
         return do_req(args)
     if w == 'call':
         return do_call(args, env)
-    if w == 'decl':      # "aos decl" in aos-spec/base/cmd/decl
-        return check_mtpp(env) or aoschecker.main(args, env, say)
     if w == 'which':
         return aoswhich.main(args, env, say, check_mtpp)
     if w in OPWORDS:

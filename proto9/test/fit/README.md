@@ -8,8 +8,10 @@ Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (sh
 
 | Name | Files | What |
 |---|---|---|
-| fit | fit.sh, fitlib.sh | Every spec x every object: `aos-decl-check <object> --spec <proto9/spec/Y>`, 8 cells at a time. A pair listed in a table must fit, every other pair must not. `TIME fit: ...` is not a PASS/FAIL line |
-| fit-test | fit-test.sh, fitlib.sh | Exactly the pairs listed in `tests-*.tsv` (deduplicated): `aos-decl-check <object> --spec <proto9/spec/Y> --test`, one at a time (they change things), each must fit. `kinds-*.tsv` does not decide its cells. `TIME cell <spec> <object> <s>` after each cell and `TIME fit-test: ...` (boot+build included) are not PASS/FAIL lines |
+| fit | fit.sh, fitlib.sh | `test/decl/checker/decl-check <object> --spec <proto9/spec/Y>`: 8 cells at a time; listed pairs must fit, all others must not. |
+| fit-test | fit-test.sh, fitlib.sh | `test/decl/checker/decl-check <object> --spec <proto9/spec/Y> --test`: one cell per unique `tests-*.tsv` pair, run in turn; even optional failures fail the cell. |
+
+`TIME` lines are not PASS/FAIL lines. `fit-test` prints `TIME cell <spec> <object> <s>` after each cell and includes boot+build timing in its final `TIME` line.
 
 Both boot one root at `<work>/<name>/r`, source the builders, and shut the root (and any pid given to `rec_pid`) down in a trap. `--real` also sources `tree-real-*.sh` (fixtures on the cheapest real model; `test/run` never passes it). `fit` takes `fit.sh <home> <work> [--real]`; `fit-test` takes `fit-test.sh <home> <work> [--real] [--spec Y]...` (see "Tests: `tests-*.tsv`").
 Specs crossed: every folder under `proto9/spec` with a decl file in one of the four places. A spec with no object listed to fit is a FAIL.
@@ -31,7 +33,7 @@ First line a `#` sentence. Lines `spec<TAB>object` (spec relative to `proto9/spe
 
 ## Tests: `tests-*.tsv`
 
-First line a `#` sentence. Lines `spec<TAB>object`; `#` and blank lines are skipped; the same pair twice runs once. Specs are found by `proto9/spec/Y/test/*.json`. `fit-test` runs exactly these rows, each with `--test`, and each must fit. FAILs: a spec with `test/*.json` and no row (`fit-test <spec>: no object listed to test`); a row whose spec has no `test/*.json`, or whose object is unknown (the message names the table file and line).
+First line a `#` sentence. Lines `spec<TAB>object`; `#` and blank lines are skipped; the same pair twice runs once. Specs are found by `proto9/spec/Y/test/*.json`. `fit-test` runs exactly these rows with `--test`; every require must pass. FAILs: a spec with `test/*.json` and no row (`fit-test <spec>: no object listed to test`); a row whose spec has no `test/*.json`, or whose object is unknown (the message names the table file and line).
 
 `fit-test.sh <home> <work> [--real] [--spec Y]...`: with one or more `--spec Y`, only the rows of those specs run and only those specs get the missing-row check (a line at work checks its own specs; `test/run` never passes it). `--spec` works with or without `--real`.
 

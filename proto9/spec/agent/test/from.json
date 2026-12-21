@@ -1,7 +1,7 @@
 {
-  "_note": "0: agent status probe. 1: from.md: say, ask and chat attribution, including omissions in history, the hooks and the model input.",
+  "_note": "0: agent status probe. 1 (optional: calls the model): from.md: say, ask and chat attribution, including omissions in history, the hooks and the model input.",
   "requires": [
     ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],
-    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/from.sh"}], "timeout_ms": 10000}
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/from.sh"}], "timeout_ms": 10000, "optional": true}
   ]
 }

@@ -25,9 +25,10 @@
       "12-20 早他要重新想 decl（原話第 727、728 段）；調查、審查、原型在 decl-require-1220；他的裁決 1–8 記在那夾 README（v1 calls 整個退、test/ 明下才跑、只看退出碼、AOS_DECL_CHECKER／AOS_DECL_BUSY、盡量寫 [\"sh\",\"-c\",[…]]、加 use_way）。",
       "12-20 午線 decl-v2-1220：原型加 use_way（shell 法：<use> -c \"…\"，預設 /bin/sh；use 照 execvp 找，./ 從 decl 檔所在夾）fde950508、4daf132e9；規範 4805c2b82；先停寫入端 27422bfc2；v1 程式退場、檢查器與 aos-inst 進 lib/base（bin/aos-decl-check、bin/aos-inst，aos decl --check X --spec Y）2fdfdeea2；工具 aos_decl、aos_call 退場、新測試 39 條 15657214b。",
       "驗過：proto9/test/run 53 過 0 不過；scratch 裡 fsm-text 對 iface/agent/timer（含 --test）、base/req、proc、base/ext 都 fits，kernel 根對 timer 不 fits；help 輸出跟改前逐字相同。",
-      "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README）；他 12-20 說收掉，進度已刪（cost-rm-1220）。"
+      "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README）；他 12-20 說收掉，進度已刪（cost-rm-1220）。",
+      "12-21 decl-loosen-1221：他裁刪 aos decl --check、放寬成必要與選用（\"optional\": true）。bin/aos-decl-check、bin/aos-inst 不再裝，檢查器在 proto9/test/decl/checker/（內部工具）。"
     ],
-    "next": "等換版（next-reinstall 帶著）：換完在活樹唯讀跑 aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 看 fits。eca 的 cost 那題沒了：他 12-20「整個cost體系都刪掉」，aos cost 與 .cost 已退場（db355c0fa）。",
+    "next": "等換版（next-reinstall 帶著）：換完 aos decl 應退 2、bin/ 沒有 aos-decl-check 與 aos-inst。原本「換完跑 aos decl --check」那步作廢；要驗就在 repo 用 proto9/test/decl/checker/decl-check。",
     "see": [
       "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
       "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
@@ -52,9 +53,10 @@
       "第 1 波 decl-agentext-1220 交了：attention（decl/ 四檔 27 條）、compact 2、tools-call 3、image 4、llm-self 2、aos-mcp 6、wca 6 共 50 條唯讀 decl；fixture 五檔 tree-agentext*（agent-bare、agent-att、agent-att-q、agent-image、agent-mcp、agent-wca）；實作不合 0；這些檔被 decl-eca 的 b4197fc54 誤交、eca 自己的檔與 kinds-agentext-eca.tsv 還在工作樹，見 decl-agentext-1220。",
       "第 2 波 decl-wave2-1221（12-21）：計畫經 Argon 審（22 條全採納）分十二條子線；第 0 步 fit-test 改成只跑 tests-*.tsv 列的格；base、proc 兩條交了。第 3 波計畫（w3-plan）走完整條鏈，等他裁五題。",
       "他 12-21 中午裁第 3 波：「…所以decl這塊就是隨便寫，重點是說明。」不做閘、--slow、真 CLI、帳號夾；第 2 波收在已開工的子線（agent-sub、agentext、eca-lite 沒開）。又裁放寬：「我們有說：你一定要全部0，才算是完全符合規範…好像太嚴格了。我覺得就放寬吧」「把aos decl --check這個功能刪掉。」require 可帶 \"optional\": true（他核可），沒帶的算必要；由 decl-loosen-1221 做。原話全文見 thinking/2026-12/21/decl-wave2-1221/README.md、plan.md §7。",
-      "第 2 波 decl-wave2-1221 交的：第 0 步 fit-test 只跑 tests-*.tsv；base、proc、cmd（shell 那檔太慢移到線筆記）、kernel-a、kernel-b、llm-kernel、agent-main、attention、agent-branch 的 test/。實作不合：kernel add 經替身夾不記真路徑；attention 加註排序與含 / 字串計數兩處；ext 紀錄鍵數一處散文。中午起 sol7 起稿、sonnet 只跑通。"
+      "第 2 波 decl-wave2-1221 交的：第 0 步 fit-test 只跑 tests-*.tsv；base、proc、cmd（shell 那檔太慢移到線筆記）、kernel-a、kernel-b、llm-kernel、agent-main、attention、agent-branch 的 test/。實作不合：kernel add 經替身夾不記真路徑；attention 加註排序與含 / 字串計數兩處；ext 紀錄鍵數一處散文。中午起 sol7 起稿、sonnet 只跑通。",
+      "decl-loosen-1221 交了（等換版）：刪 aos decl --check（指令、base/cmd/decl.md、手冊、help 列，不再裝 bin/aos-decl-check、bin/aos-inst）；檢查器搬到 proto9/test/decl/checker/ 只給 fit、fit-test 用；inst 法的 require 可帶 \"optional\": true，必要的全過、沒壞檔就算符合，選用的不過只列出（fit-test 仍要全過）；writing-decl「All requires exit 0」改「Required and optional」，decl 主要是說明、讀的人挑要跑哪些；agent、llm/kernel 的 test/ 裡叫模型的腳本標選用。夾具變數 TL_ 等留著（兼分格）；cmd-shell 不搬回。見 decl-loosen-1221。"
     ],
-    "next": "第 2 波照 decl-wave2-1221/plan.md 往下做（cmd、kernel-a 施工中，之後 kernel-b … eca-lite）；第 3 波只出了計畫，五題等他裁才做。",
+    "next": "第 2 波收在已開工的子線，第 3 波不做，放寬已交（decl-loosen-1221）；剩換版後窗口看一眼。沒有待施工的波次。",
     "see": [
       "[decl-all-1220](../thinking/2026-12/20/decl-all-1220/README.md)",
       "[decl-fit0-1220](../thinking/2026-12/20/decl-fit0-1220/README.md)",

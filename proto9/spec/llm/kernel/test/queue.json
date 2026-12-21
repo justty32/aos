@@ -1,7 +1,7 @@
 {
-  "_note": "0: llm status probes the kind; 1: call numbers, queue envelope and order, hold and go, drop, move_to, and timed release.",
+  "_note": "0: llm status probes the kind; 1 (optional: calls the model): call numbers, queue envelope and order, hold and go, drop, move_to, and timed release.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "llm", "status"]},
-    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/queue.sh"}], "timeout_ms": 10000}
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/queue.sh"}], "timeout_ms": 10000, "optional": true}
   ]
 }

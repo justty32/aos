@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # tree-cmd.sh: the fixture builder of line decl-cmd: the aos executable and a near-miss one, a sample spec folder, a broken one, and spec/spec itself (paths; sourced by fit and fit-test).
-# aos-cmd: X is the shipped aos executable (base/cmd); inst-cmd: another executable of the home, which must fit nothing of base/cmd
+# aos-cmd is the shipped aos executable; inst-cmd is the internal checker's aos-inst, which must fit nothing of base/cmd.
 obj aos-cmd "$H/bin/aos"
 need aos-cmd "$H/bin/aos" -h
-obj inst-cmd "$H/bin/aos-inst"
-need inst-cmd test -x "$H/bin/aos-inst"
+obj inst-cmd "$FITDIR/../decl/checker/aos-inst"
+need inst-cmd test -x "$FITDIR/../decl/checker/aos-inst"
 
 # spec-folder: a small spec folder laid out as spec/spec says (its ← line needs a readme.md one level up)
 CMD_SP=$W/cmd-specs

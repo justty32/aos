@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lib.sh: the helpers every harness sources (init, t = one exact-output check, finish; counters).
 # Source it, then call `init <harness name> <home> <work>`. The runner has already cleared AOS_* and put the home's bin first on PATH.
+export DECL_CHECK="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/checker/decl-check"
 pass=0; fail=0
 init() {   # init NAME HOME WORK: sets NAME H W (the work folder)
   NAME=$1; H=$2; W=$3

@@ -64,7 +64,7 @@ fit_tables() {   # read every kinds-*.tsv into WANT[spec|obj], list the specs in
 }
 cell() {   # cell WORK TEST IDX SPEC PATH: one check; the exit code, then the report, go to <work>/cells/IDX
   local w=$1 t=$2 i=$3 s=$4 p=$5 r
-  r=$(aos-decl-check "$p" --spec "$SPEC/$s" $t 2>&1 </dev/null); echo "$?" > "$w/cells/$i"; printf '%s\n' "$r" >> "$w/cells/$i"
+  r=$("$DECL_CHECK" "$p" --spec "$SPEC/$s" $t 2>&1 </dev/null); echo "$?" > "$w/cells/$i"; printf '%s\n' "$r" >> "$w/cells/$i"
 }
 fit_cells() {   # fit_cells TEST PAR LISTED-ONLY: run the cells PAR at a time; print PASS/FAIL per cell; sets NCELLS
   local test=$1 par=$2 only=$3 s o i=0 rc want

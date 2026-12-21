@@ -29,7 +29,7 @@ While small, branches go in `## Branches`, with one heading per branch. When mov
 | `impl.md` | Implementation file: what another implementation may do differently; outside the four blocks (see [structure-impl.md](structure-impl.md)) |
 | `decl.json` | A decl file of the folder's interface: the requires that tell whether an object fits it; by hand; master tree only |
 | `decl/` | Decl files `decl/<page>.json`, one per page checked, when one `decl.json` would pass 8 KB; read before `decl.json` (see aos-spec/base decl); master tree only |
-| `test/` | Decl files that change things or wait (`test/*.json`), with their scripts; read only by `aos decl --check --test`; master tree only |
+| `test/` | Decl files that change things or wait (`test/*.json`), with their scripts; run only when a reader asks for them; master tree only |
 
 - File names are lowercase English words, as short as possible. No Chinese, no numbering (no `NN-`).
 - `readme`, `index`, `usage`, `main` are not used as names of branches or subdomains; `detail` is only for details; `impl` is only for the implementation file.
