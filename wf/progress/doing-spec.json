@@ -88,7 +88,8 @@
     "title": "kernel 管資源的通用框架：cost 介面、stat 介面、介面的介面（stat 怎麼 add／sub），取代粗糙的舊 cost",
     "what": [
       "他 12-20 深夜：「kernel管資源這塊的好用lib，也就是一個通用的資源管理框架，由多個界面組成…讓kernel可以測量某個proc在兩個時間點之間的diff。」「cost太粗糙了，之後得重新設計。」",
-      "他 12-21：「走正規流程，opus帶隊，但這次sonnet的地位被sol替代掉，然後最重要的策畫設計階段，改成fable/astra/argon一起，他們之間可以互相討論。」"
+      "他 12-21：「走正規流程，opus帶隊，但這次sonnet的地位被sol替代掉，然後最重要的策畫設計階段，改成fable/astra/argon一起，他們之間可以互相討論。」",
+      "他 12-21 晚（decl 可執行檔那段之後）：「這種情況下，proto9/spec/底下的各部分，他們的decl至少比較好懂。等我把成本這塊想好後，decl作爲可以exec的目標，也可以設定這個。」——成本想好後，可執行的 decl 也當 exec 目標，可設成本；先記著，等他。"
     ],
     "now": "線 resource-framework-1221 在跑（alt 派、opus 帶隊）：sol 收料 → fable／astra／argon 設計與互評 → 審 → 停在給他裁；裁前不實作。",
     "see": [
