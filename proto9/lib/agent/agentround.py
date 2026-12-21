@@ -1,10 +1,11 @@
 # agentround.py: the loop of a running agent and one round in it; a mixin of agent.Agent.
 # A round takes the messages in, asks the llm, runs the tool calls, and finishes: answered, stopped and waiting for the
 # next one, parked, cancelled, or the agent stopping. ctl pause and compact's hold (self.compacting) stop the loop and each step alike.
-# The llm's time limit is in agenttimeout.py. After the model call an eca's screen has its say (agentscreen.screen_after).
+# The llm's time limit is in agenttimeout.py. Around the model call the plugs have their say (PLUG 'at': llm_begin, llm_end, llm_after, reply, reply_failed, round_end).
 import copy, json, threading, time
 
 import aoslib as L
+import agent_plug
 from agentbase import LLM_PARKED, log
 from agent_state import RoundProcs
 
@@ -150,17 +151,17 @@ class RoundMixin:
                     self.cut_note(r, req)
             ns = {}
             limit = self.llm_limit()
-            self.llm_begin('round')      # "No open while running outside the screen" in aos-spec/agent/eca: eca open is refused (or waits) while this runs without the screen
+            agent_plug.call(self, self.PLUGS, 'llm_begin', 'round')      # "No open while running outside the screen" in aos-spec/agent/eca: eca open is refused (or waits) during an off-screen call
             t0 = time.time()
             try:
                 rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
                                          cancel=r['cancel'], procs=RoundProcs(self, 'the model call'), cwd=self.cwd, nostart=ns,
                                          env=env)
             finally:
-                self.llm_end()
+                agent_plug.call(self, self.PLUGS, 'llm_end')
             sec = round(time.time() - t0, 3)
-            # an eca's screen (agentscreen.screen_after): its turn stopped when cancelled or timed out; a person's Escape on it drops the round
-            if self.screen_after(r, t0, self.timed_out(rc, sec, limit, ns)):
+            # the plugs at llm_after (an eca's screen, agentscreen.screen_after): its turn stopped when cancelled or timed out; a person's Escape on it drops the round
+            if any(agent_plug.call(self, self.PLUGS, 'llm_after', r, t0, self.timed_out(rc, sec, limit, ns))):
                 r['cancel'].set()
             if r['cancel'].is_set() or self.stopping:
                 return self.finish(r, 1, self.halted())
@@ -193,10 +194,10 @@ class RoundMixin:
                           {'exit': rc, 'reason': reason, 'sec': sec})
                 done = self.finish(r, 1, f'llm failed: {reason}', stall=True)
                 if 'why' not in ns:
-                    self.wca_over(rc, r['ids'])     # "Forced compacting" in aos-spec/agent/wca/long: webchat-llm's 6 -> compact, then ctl retry (agentwca)
+                    agent_plug.call(self, self.PLUGS, 'reply_failed', rc, r['ids'])     # "Forced compacting" in aos-spec/agent/wca/long: webchat-llm's 6 -> compact, then ctl retry (agentwca)
                 return done
             self.llm_done(reply, sec)
-            self.wca_warnings(reply)      # "Tell people about compacting and cutting" in aos-spec/agent/wca/long: webchat-llm's warnings into status and X/log (agentwca)
+            agent_plug.call(self, self.PLUGS, 'reply', reply)      # "Tell people about compacting and cutting" in aos-spec/agent/wca/long: webchat-llm's warnings into status and X/log (agentwca)
             items, notes, why = self.media_reply(reply)      # "Taking in images returned by the model" in aos-spec/agent/image: checked, copied, held (agentmedia)
             if why:      # one image does not pass: the whole reply does not count (its usage is recorded above); "exit" is 0 as for a reply not readable
                 self.fire('llm_failed', {'exit': 0, 'reason': why, 'sec': sec})
@@ -282,4 +283,4 @@ class RoundMixin:
             self.fire('done', {'ids': r['ids'], 'answer': text, 'tools': r['tools_used'], 'pending': pending, **({'media': media} if media else {})})
         self.save()
         if stall and not self.oneshot and not self.stopping:
-            self.screen_watch(text)     # "When the screen is gone" in aos-spec/agent/eca (agenteca.py): a round an eca's open screen stopped runs when it goes
+            agent_plug.call(self, self.PLUGS, 'round_end', text)     # "When the screen is gone" in aos-spec/agent/eca (agenteca.py): a round an eca's open screen stopped runs when it goes

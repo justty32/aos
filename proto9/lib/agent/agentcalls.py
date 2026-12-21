@@ -6,7 +6,7 @@ import os
 import aoslib as L
 import aoslater
 import userstate
-from agent_plug import method
+from agent_plug import call, method
 from agentbase import ASK_TIMEOUT, from_check, not_absolute, read_file, read_text, reply
 
 
@@ -57,8 +57,7 @@ class CallsMixin:
                     return reply(out, 1, f'cwd set: {c} is not a folder')
                 with self.cv:
                     self.cwd = self.cwd_set = c
-                if self.timer is not None:      # "Due" in aos-spec/agent/timer: a target it runs itself runs in the agent's cwd now
-                    self.timer.set_cwd(c)
+                call(self, self.PLUGS, 'cwd_set', c)      # the plugs at cwd_set (timer: a target it runs itself runs in the agent's cwd now)
                 return 0
             raise L.UsageError('usage: cwd | cwd set <absolute folder>')
         if head == 'ext':        # X ext: the domains on X ("Each level manages its own" in aos-spec/base/ext; extdom.py, agentext.ext_plug)

@@ -146,6 +146,20 @@ class TimerLink:
 class TimerMixin:
     """agent timer, handed to the timer proc: a mixin of agent.Agent"""
 
+    def timer_init(self):
+        """Agent.__init__ (PLUG 'at' init): "Hooking up to agent" in aos-spec/agent/timer: the TimerLink of a running agent (run() sets it)."""
+        self.timer = None
+
+    def timer_cwd(self, c):
+        """cwd set (PLUG 'at' cwd_set): "Due" in aos-spec/agent/timer: a target it runs itself runs in the agent's cwd now."""
+        if self.timer is not None:
+            self.timer.set_cwd(c)
+
+    def timer_stop(self):
+        """ctl stop (PLUG 'at' stopping): "timer when agent stops and starts" in aos-spec/agent/timer: no more times; the calls it runs are ended."""
+        if self.timer is not None:
+            self.timer.stop()
+
     def timer_on(self):
         return self.timer is not None
 
@@ -161,4 +175,5 @@ class TimerMixin:
 PLUG = {'name': 'timer', 'mixins': (TimerMixin,),     # this extension's plug (agent_plug.py); run() starts and stops its TimerLink
         'calls': {('agent', 'timer'): 'h_timer'},
         'help': {'rows': {('agent',): ('compact', [TIMER_ROW]), ('agent', 'timer'): (None, TIMER_ROWS)},
-                 'here': {('agent', 'timer'): ('timer_on',)}}}
+                 'here': {('agent', 'timer'): ('timer_on',)}},
+        'at': {'init': 'timer_init', 'cwd_set': 'timer_cwd', 'stopping': 'timer_stop'}}

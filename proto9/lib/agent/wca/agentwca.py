@@ -47,6 +47,11 @@ class WcaMixin:
             return 0
         raise L.UsageError(USAGE)
 
+    def wca_clear(self):
+        """agent clear (PLUG 'at' clear): a wca starts a new session (wca_forget)."""
+        if self.ext_here('wca') and self.proc:
+            self.wca_forget()
+
     def wca_forget(self, why='clear'):
         """The mark X/wca/new: from the next model call on, a new session ("wca new", and clear: "Four reasons to switch" in aos-spec/agent/wca)."""
         os.makedirs(self.wca_dir(), exist_ok=True)
@@ -122,4 +127,5 @@ HELP_ROWS = [('session [-j]', 'the web chat and the session this agent talks in'
 PLUG = {'name': 'wca', 'mixins': (WcaMixin,),     # this extension's plug (agent_plug.py)
         'calls': {('wca',): 'h_wca'},
         'help': {'rows': {(): ('eca', [HELP_ROW]), ('wca',): (None, HELP_ROWS)},
-                 'here': {('wca',): ('ext_here', 'wca')}}}
+                 'here': {('wca',): ('ext_here', 'wca')}},
+        'at': {'reply': 'wca_warnings', 'reply_failed': 'wca_over', 'clear': 'wca_clear'}}

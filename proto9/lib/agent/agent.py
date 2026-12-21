@@ -28,6 +28,7 @@ CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentr
         agenttools.ToolsMixin, agentusage.UsageMixin, agentctl.CtlMixin, agentcalls.CallsMixin, agenthist.HistMixin,
         agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin,
         agentfollow.FollowMixin)
+# at a point (PLUG 'at', agent_plug.call) the plugs go in this order: ctl stop closes eca's screen before it stops the timer
 PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug, agentextllm)      # the plug modules, in this order
 
 
@@ -35,6 +36,7 @@ class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
     PLUGS = tuple(m.PLUG for m in PLUGGED)
     WORDS = agent_plug.words(agenthelpwords.WORDS, PLUGS)     # help rows: the body's with the plugs' laid in (agenthelp)
     ELSEWHERE = agenthelpwords.ELSEWHERE + tuple(w for p in PLUGS for w in p.get('help', {}).get('elsewhere', ()))
+    SAVED = agent_plug.saved(agentsave.SaveMixin.SAVED, PLUGS)      # save.json's keys: the body's with the plugs' put in (agentsave)
 
     def __init__(self, *a, **k):
         agent_plug.check(self, self.PLUGS)      # a PLUG naming a method the Agent lacks: not started (agent-src)

@@ -3,6 +3,7 @@
 import time
 
 import aoslib as L
+import agent_plug
 from agentbase import TAKEN
 
 
@@ -19,15 +20,12 @@ class CtlMixin:
                 self.round['cancel'].set()
             for ev in self.ext.values():      # "Separate from rounds" in aos-spec/agent/tools-call: the calls from outside still running are ended (exit 4)
                 ev.set()
-            if self.compact_ev is not None:     # "compact fails" in aos-spec/agent/compact: a compact half done gives up, the history stays
-                self.compact_ev.set()
+            agent_plug.call(self, self.PLUGS, 'stopping_locked')      # the plugs at stopping_locked (compact: one half done gives up)
             self.cv.notify_all()
         # "Remove socks first when stopping" in aos-spec/agent/mail: X/.sock and X/agent/.sock go the moment it starts to stop (the calls in hand are still answered);
         # a put after this finds X/agent/mail/.exec ("Delivery" in aos-spec/agent/mail)
         L.stop_listening(self.srvs)
-        self.screen_stop_start()        # eca ("When eca is stopped" in aos-spec/agent/eca/as-eca): its screen closes with it, a round in hand or not
-        if self.timer is not None:      # "timer when agent stops and starts" in aos-spec/agent/timer: the timer first (no more times; the calls it runs are ended)
-            self.timer.stop()
+        agent_plug.call(self, self.PLUGS, 'stopping')      # the plugs at stopping, in their order: eca's screen closes, then the timer stops
         self.update_state()
 
     def stopped_groups(self):

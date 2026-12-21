@@ -1,4 +1,4 @@
-ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）sol9 寫、暫存樹比過；第 3 批起換人接。
+ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear 照 PLUG）交了；第 5 批起換人接。
 
 # ext-register-1221
 
@@ -33,16 +33,22 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 - sol9 這批又多改三處沒叫它改的：`agentcompact` 一處 `'reason': reason` 改成未定義的 `why`（會壞）、`agent-src` 檔頭一行、`agenthelpwords` 檔尾空行，已照 HEAD 改回；四個新函式沒寫 docstring，帶隊補上。
 - 第 2 批的驗：程序裡 HEAD 與改後的 help 整張表（JSON）一樣、`ELSEWHERE` 一樣，`Agent` 方法表只多 `WORDS`、`ELSEWHERE`、`h_compact`、`h_timer`、`timer_on`；暫存樹兩套比（見交件訊息）。
 
-## 交接（第 3 批起）
+## 第 3 批（換版前中途停，換版後交）
 
-第二任帶隊 context 近十萬，交第 2 批後換人。接手的照 [02](02-plan.md) 與 12-17 的 [03](../../17/ext-register-1217/03-推薦的做法.md) 掛點表做 3、4b、5、6：
-- 第 3 批：掛點 `init`、`saved`、`status_lines`、`cwd_set`、`llm_begin／llm_end`、`reply`、`round_end`、`stopping_locked`、`stopping`、`clear`；`agentask` 的 `interject_offered` 照 02 那列。照第 2 批的寫法：`PLUG` 加鍵、`agent_plug` 加照掛點叫的函式、`check` 把新鍵的方法名也對上。
-- sol 的任務寫到逐行（第 2 批的任務書在 `~/aos/scratch/ext-register-1221/b2-task.txt`，格式可照抄：每支檔列要改的行、搬的字逐字、最後寫「只改點名的行」）；收前逐行看 diff，它每批都會多改幾處。
-- 驗：程序裡比表（help 表、方法表、`SAVED`）＋暫存樹兩套（`--commit HEAD` 與只 `--overlay` 點名的檔）跑 `proto9/test/run`、`~/aos/scratch/ext-register-b1/walk.sh`、`~/aos/scratch/ext-register-1221/hw.sh`（每個擴充那級的 help 與不認得的字，帶與不帶各走一次），diff 只准差時間、pid、暫存名。
+換版後套回 patch、逐行審（sol9 又多改四處：`agentsave` 兩處含會壞的 `gd`→`g`、`agentgoal` 事件鍵 `goal`→`text`、`maildoor` 的 `now`→`0`，照 HEAD 改回），暫存樹比過後交。驗法見交件訊息。下面是換版前寫的：
 
-## 交接（第 2 批起）
+### 換版前的交接
 
-帶隊的 context 已過十萬，照規矩換人。接手的照 [02](02-plan.md) 做 2、3、4b、5、6，一批一個 commit：
-- 開工先重量：40a239700（compact-fix）動了 `agentcalls`、`agentround`、`agentcompact`、`agentwca`、`agent_state`、`agentctl`、`agenttools`，01 的行號與 self 呼叫表要在新 HEAD 重掃一次。
-- 第 2 批的起點：`agentcalls.handle1` 的 X 級（`eca`＋`eca claude`、`wca`、`attention`、`llm`；`handle` 開頭 `llm` 那條免鎖的捷徑也要照表）與 `h_agent` 的 agent 級（`goal`、`compact` 的旗標解析、`timer`、`mail`，`goal`／`compact` 的 `has_ext` 檢查）改成照 `PLUG['calls']`；`agenthelp*` 的列照 `PLUG['help']`（timer 的 `TIMER_ROW(S)` 由 timer 登記）；`agent_plug.py` 加照掛點叫的函式與 `Agent.__init__` 的名字檢查。
-- sol 寫時任務要寫到逐行，並寫明「只改點名的行」；收之前逐行看 diff（4a 它多改了五處）。驗法照 02：只 `--overlay` 點名、`proto9/test/run` 兩邊比、加走到的路徑（第 2 批是每級 help 與不認得的字）。
+13:30 第三任接手；alt 14 點多要換活樹，叫停收手。
+- 做完：第 3 批任務書 `~/aos/scratch/ext-register-1221/b3-task.txt`（逐行；掛點 init、status_lines、cwd_set、llm_begin／llm_end、llm_after（`screen_after`，02 沒列、照「agentround 不再叫擴充方法」補）、reply（`wca_warnings`）、reply_failed（`wca_over`）、round_end、stopping_locked、stopping、clear；`saved` 拼 `Agent.SAVED`）。sol9 寫完 14 支，diff 存成 `~/aos/scratch/ext-register-1221/b3/b3-sol9.patch`，**工作樹已照 HEAD 改回**（免得換版裝到沒審的碼），14 支的認領還在。
+- 只驗了程序裡比表（`b3/tables.py`，HEAD 與套 patch 後）：`SAVED`、help 表、`ELSEWHERE`、欄位、status 的 compacting 行、ctl stop 的先後（畫面→timer、compact_ev）一樣，方法表只多十個掛點方法。**還沒逐行看 diff、沒跑暫存樹**。
+- 定了沒寫進 02 的：`self.compacting` 是本體等待都看的 hold，留在本體（只搬 `compact_info`、`compact_ev`）；`agentask` 讀的 `interject_offered` 本來就是 `InterjectMixin` 的類別屬性，不動；`h_clear` 裡 eca 開畫面的那段（`screen_opening`、`screen_up`）留著。
+- 下一步：`git apply` 那份 patch → 對 HEAD 逐行看 → 暫存樹兩套跑 `proto9/test/run`、walk.sh、hw.sh → 交。之後 4b 要等 small-fix 放 `agenttools`；第 5 批的 `mail_gate` 那半可先做（掛點 `screen_open` 由 eca 在 `agentscreen` 登記，沒人登記＝還在），compact 那半要讀 `agentcompact` 的 `fresh_of`、`cli_compacts`、`cli_compact_check`、`llm_begin` 的回傳值。
+
+## 交接（第 5 批起）
+
+第三任帶隊 context 近十萬，交第 3 批後換人。
+- 第 5 批前半（`mail_gate` 不再 import `ecalib`）任務書已寫好：`~/aos/scratch/ext-register-1221/b5a-task.txt`（掛點 `screen_open`，eca 在 `agentscreen` 登記 `screen_open_at`；沒人登記＝還在，同原函式「問不到當還在」）。照它派 sol9、逐行看 diff（它每批都多改，連會壞的都有）、暫存樹比（`mail_gate` 沒專測，要自己做一次 `screen_busy` 帶兩種 `screen_open` 的比對）。
+- 第 5 批後半（compact 與 claude）要先讀 `agentcompact` 的 `fresh_of`、`cli_compacts`、`cli_compact_check`、`compact_go` 的 `CLI_COMPACT`、`compact1` 裡 `llm_begin` 的回傳值與 `ecaclaudellm.compact_clear`，再定掛點 `compact_by_cli` 怎麼切、搬進 `eca/claude/eca_claude_compact.py`。
+- 4b：small-fix-1221 已交 `agenttools`（7891e6443），動手前再看 claims；第 6 批等 4b、5 之後。
+- 驗法照第 2、3 批：程序裡比表＋暫存樹兩套（`--commit HEAD` 與只 `--overlay` 點名的檔）跑 `proto9/test/run`、`~/aos/scratch/ext-register-b1/walk.sh`、`~/aos/scratch/ext-register-1221/hw.sh`。比表的腳本：`~/aos/scratch/ext-register-1221/b3/tables.py <lib>`（方法表、SAVED、WORDS、欄位、status、stop 的先後）。

@@ -12,7 +12,7 @@
 import copy, json, os, threading, time
 
 import aoslib as L
-from agent_state import COMPACT_PHASES
+import aostime
 from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log, read_text, reply
 from agentbaseconst import COMPACT_WAIT
 from agentclaude import CLI_COMPACT
@@ -56,10 +56,38 @@ def fresh_direct(argv):
     return name if name in DIRECT and '--fresh' in argv[1:] else None
 
 
+# "agent status" in aos-spec/agent: the words of compact's phase in the "compacting:" line (agentcompact keeps compact_info["phase"] one of these keys)
+COMPACT_PHASES = {'stop': 'waiting for a stop between steps', 'hooks': 'before_llm hooks', 'screen': 'waiting for the screen',
+                  'model': 'model call', 'replace': 'replacing history'}
+
+
 class CompactMixin:
     """the extension compact: a mixin of agent.Agent."""
 
     # ----- compact -----
+    def compact_init(self):
+        """Agent.__init__ (PLUG 'at' init): compact's fields (the hold, self.compacting, is the body's)."""
+        self.compact_info = None  # while compacting: {"asked", "budget", "until", "phase", "since", "since_m", "limit", "spent"} (agentcompact; wall times for status, monotonic ones for the limits)
+        self.compact_ev = None    # set on ctl stop: the compact running gives up ("compact fails" in aos-spec/agent/compact)
+
+    def compact_lines(self):
+        """(with self.cv held; PLUG 'at' status_lines) "compact pauses first" in aos-spec/agent/compact: line 1 is paused once it holds, then this line."""
+        return [self.compact_line()] if self.compacting and self.compact_info else []
+
+    def compact_stop(self):
+        """(with self.cv held; PLUG 'at' stopping_locked) "compact fails" in aos-spec/agent/compact: a compact half done gives up, the history stays."""
+        if self.compact_ev is not None:
+            self.compact_ev.set()
+
+    def compact_line(self):
+        """(with self.cv held) "compacting: <phase> since <t>, asked <t0>, gives up at <t>" (times as in the log; none in the last phase): the
+        time stamps are for a status file that is read later ("agent status" in aos-spec/agent)."""
+        i, ts = self.compact_info, aostime.utc_iso
+        line = f'compacting: {COMPACT_PHASES[i["phase"]]} since {ts(i["since"])}, asked {ts(i["asked"])}'
+        if i['phase'] == 'model':
+            return line + f', gives up at {ts(i["since"] + i["limit"])}'
+        return line if i['phase'] == 'replace' else line + f', gives up at {ts(i["asked"] + i["budget"])}'
+
     def h_compact(self, argv, stdin, out):
         if not self.has_ext('compact'): raise L.UsageError(self.ext_missing('compact'))      # not in the ext list ("Extensions at the agent level" in aos-spec/agent/ext)
         if argv == ['--who']:      # compact_auto's question, not in help: only as the one word (never a flag, nor a note)
@@ -325,4 +353,5 @@ PLUG = {'name': 'compact', 'mixins': (CompactMixin,),     # this extension's plu
         'help': {'rows': {('agent',): ('goal', [('compact [-k N] [words]', 'replace older history with a summary; -k keeps the last lines', [
                           ('-k N', 'keep the last N entries as they are (refused where Claude Code compacts the eca itself)'),
                           ('[words]', 'what the summary should mind, given to the model with the request; or on stdin')])])},
-                 'here': {('agent', 'compact'): ('has_ext', 'compact')}}}
+                 'here': {('agent', 'compact'): ('has_ext', 'compact')}},
+        'at': {'init': 'compact_init', 'status_lines': 'compact_lines', 'stopping_locked': 'compact_stop'}}

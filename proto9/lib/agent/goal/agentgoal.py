@@ -16,6 +16,10 @@ class GoalMixin:
     """goal (extension goal) and "agent goal ...": a mixin of agent.Agent."""
 
     # ----- goal -----
+    def goal_init(self):
+        """Agent.__init__ (PLUG 'at' init): no goal yet."""
+        self.goal = None
+
     def goal_text(self):
         g = self.goal
         return '' if not g else (f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\n'
@@ -146,4 +150,6 @@ PLUG = {'name': 'goal', 'mixins': (GoalMixin,),     # this extension's plug (age
                                                     ('done', 'mark the goal done'),
                                                     ('clear', 'drop the goal'),
                                                     ('remind [--tools K]', 'remind the model of the goal now')])},
-                 'here': {('agent', 'goal'): ('has_ext', 'goal')}}}
+                 'here': {('agent', 'goal'): ('has_ext', 'goal')}},
+        'saved': {'goal': 'hooks'},
+        'at': {'init': 'goal_init'}}

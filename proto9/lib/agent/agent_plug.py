@@ -3,6 +3,8 @@
 # extension's name), 'mixins' (its mixins of agent.Agent, a tuple). agent.py, on top, lists the plug modules and puts the
 # body's mixins and the plugs' together into Agent; the body names no plug.
 # The other keys are 'calls' {path: method}, 'calls_unlocked' {path: method}, and 'help' {'rows': {level: (after, rows)}, 'here': {path: (method, *args)}, 'elsewhere': (word, ...)}.
+# 'at' {point: method}: called at the body's points (call); 'saved' {key: after}: kept in save.json (saved). Points: init, status_lines, cwd_set,
+# llm_begin, llm_end, llm_after, reply, reply_failed, round_end, stopping_locked, stopping, clear; at a point the plugs go in their order.
 
 
 class PlugError(Exception):
@@ -59,10 +61,27 @@ def here(agent, plugs, path):
     return True
 
 
-def check(agent, plugs):
-    """Every method a PLUG names (calls, calls_unlocked, help here) is the agent's, else PlugError (one English line)."""
+def call(agent, plugs, point, *args):
+    """Call the method each plug's PLUG 'at' names at point, plug by plug in their order -> their results, a list."""
+    return [getattr(agent, p['at'][point])(*args) for p in plugs if point in p.get('at', {})]
+
+
+def saved(body, plugs):
+    """The keys kept in save.json: body's with each plug's PLUG 'saved' {key: after} put right after after -> a tuple.
+    PlugError if after is not there."""
+    keys = list(body)
     for p in plugs:
-        names = (*p.get('calls', {}).values(), *p.get('calls_unlocked', {}).values(),
+        for key, after in p.get('saved', {}).items():
+            if after not in keys:
+                raise PlugError(f"plug {p['name']} saves {key} after {after}: no such key")
+            keys.insert(keys.index(after) + 1, key)
+    return tuple(keys)
+
+
+def check(agent, plugs):
+    """Every method a PLUG names (calls, calls_unlocked, at, help here) is the agent's, else PlugError (one English line)."""
+    for p in plugs:
+        names = (*p.get('calls', {}).values(), *p.get('calls_unlocked', {}).values(), *p.get('at', {}).values(),
                  *(v[0] for v in p.get('help', {}).get('here', {}).values()))
         for name in names:
             if not hasattr(agent, name):

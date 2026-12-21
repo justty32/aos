@@ -40,7 +40,8 @@ class SaveMixin:
     """save, restore, and how a stopped round is written into save.json and read back."""
 
     # ----- kept across a restart (kernel start / wake, "Carry on from the instance" in aos-spec/agent): PROC/agent/save.json -----
-    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'goal', 'cwd_set', 'usage', 'mail', 'original')
+    # the body's; Agent.SAVED puts the plugs' in (PLUG 'saved': goal after hooks, mail after usage), the same order as before
+    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'cwd_set', 'usage', 'original')
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""

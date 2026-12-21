@@ -66,6 +66,11 @@ class EcaMixin:
             except OSError:
                 pass
 
+    def eca_clear(self):
+        """agent clear (PLUG 'at' clear): an eca forgets its CLI conversation (eca_forget)."""
+        if self.ext_here('eca') and self.proc:
+            self.eca_forget()
+
     def screen_name(self):
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF ("Blocked while the screen is open" in aos-spec/agent/eca)
 
@@ -157,4 +162,6 @@ PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, Int
                                     ScreenMixin, SlotMixin),     # this extension's plug (agent_plug.py)
         'calls': {('eca',): 'h_eca'},
         'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
-                 'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}}}
+                 'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
+        'at': {'llm_begin': 'llm_begin', 'llm_end': 'llm_end', 'llm_after': 'screen_after', 'round_end': 'screen_watch',
+               'stopping': 'screen_stop_start', 'clear': 'eca_clear'}}

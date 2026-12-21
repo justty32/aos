@@ -5,10 +5,10 @@
     "status": "open",
     "what": [
       "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
-      "6 往上指的 import 改成擴充自己登記（PLUG 加掛點，12-17 已裁）。第 1 批已做（19807210a、0525cf9f0）。12-21 線 ext-register-1221 照 HEAD 重排剩下幾批並審過（e6ba254dc），4a（agentsrc 不再 import agentext）交成 ae91ff102；第 2 批（呼叫與 help）交了；剩 3、4b、5、6，不用新名字（eca_ext.py、eca_claude_compact.py 12-17 已裁）。",
+      "6 往上指的 import 改成擴充自己登記（PLUG 加掛點，12-17 已裁）。第 1 批已做（19807210a、0525cf9f0）。12-21 線 ext-register-1221 照 HEAD 重排剩下幾批並審過（e6ba254dc），4a 交成 ae91ff102；第 2 批（呼叫與 help）、第 3 批（一輪、停、存、clear）交了；剩 4b、5、6，不用新名字（eca_ext.py、eca_claude_compact.py 12-17 已裁）。",
       "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條剩的 tool/ 註解與 lualib 舊條號 12-20 small-fix-b-1220 換成節名。"
     ],
-    "next": "剩第 4 條（不急）；第 6 條換一隻新的 opus 接 ext-register，照 thinking/2026-12/21/ext-register-1221/README.md「交接（第 3 批起）」做 3、4b、5、6。第 6 批的 lib/agent/README.md、docs/modules.md 與 4b 的 agenttools 12-21 13:27 被 small-fix-1221 認領，等它交。",
+    "next": "剩第 4 條（不急）；第 6 條換一隻新的 opus 接 ext-register，照 thinking/2026-12/21/ext-register-1221/README.md「交接（第 5 批起）」做 5（前半任務書已寫好）、4b、6。small-fix-1221 已交 agenttools（7891e6443），4b 動手前再看 claims。",
     "see": [
       "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)",
       "[ext-register-1221](../thinking/2026-12/21/ext-register-1221/README.md)"

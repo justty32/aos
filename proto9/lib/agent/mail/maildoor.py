@@ -41,6 +41,10 @@ def place_door(proc):
 class DoorMixin:
     """The door's .sock and taking in the spool (a mixin of agent.Agent)."""
 
+    def mail_init(self):
+        """Agent.__init__ (PLUG 'at' init): "The mailbox is carried on" in aos-spec/agent/mail."""
+        self.mail = self.mail_new()
+
     def mail_box_use(self):
         """(with self.cv held) [the unread letters received, the bytes of their JSON] (a size is worked out once)."""
         sizes = self.__dict__.setdefault('mail_sizes', {})      # n -> the bytes of its JSON
@@ -197,4 +201,6 @@ PLUG = {'name': 'mail', 'mixins': (MailMixin, DoorMixin),     # this extension's
                                                     ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
                                                     ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
                                                     ('rm <n>...', 'delete letters'),
-                                                    ('put', 'put a letter (JSON on stdin) into this mailbox; what a sender does')])}}}
+                                                    ('put', 'put a letter (JSON on stdin) into this mailbox; what a sender does')])}},
+        'saved': {'mail': 'usage'},
+        'at': {'init': 'mail_init'}}

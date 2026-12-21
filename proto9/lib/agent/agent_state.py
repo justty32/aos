@@ -1,18 +1,13 @@
 # agent_state.py: the running agent's own state: its fields, status lines and warnings; a mixin of agent.Agent.
 # StateMixin: __init__ (the fields), apply_source (a source's defaults), update_state (PROC/agent/status and PROC/state),
-# merge_stalled (a stopped round waiting for the next message), the llm line's warning, warn; compact_line (the "compacting:" status line).
+# merge_stalled (a stopped round waiting for the next message), the llm line's warning, warn.
 # RoundProcs: the round thread's own children, so compact knows a request from inside the round.
 import collections, copy, os, threading
 
 import aoslib as L
-import aostime
 import kernlib
+import agent_plug
 from agentbase import HOOK_ENV, MAX_WARNINGS, PROC_ENV, SELF_ENV, log, write_file
-
-
-# "agent status" in aos-spec/agent: the words of compact's phase in the "compacting:" line (agentcompact keeps compact_info["phase"] one of these keys)
-COMPACT_PHASES = {'stop': 'waiting for a stop between steps', 'hooks': 'before_llm hooks', 'screen': 'waiting for the screen',
-                  'model': 'model call', 'replace': 'replacing history'}
 
 
 class RoundProcs:
@@ -51,7 +46,6 @@ class StateMixin:
         self.llm_timeout = None   # "llm timeout" in aos-spec/agent/timeout: seconds one llm call may take (None = the default: 300, an eca's 10800)
         self.tools, self.hooks = {}, {}
         self.descs = {}           # tools add --desc: name -> the description sent to the model
-        self.goal = None
         self.cwd = None           # the proc's cwd (aos-spec/proc/cwd; the agent has none of its own): where its tools,
                                   # hooks and llm run (None = the caller's, a one-shot)
         self.cwd_set = None       # one given by "cwd set" (kept across a restart, so it wins then)
@@ -83,11 +77,8 @@ class StateMixin:
         self.follow_lock = threading.Lock()   # one src merge at a time (agentfollow)
         self.original = None      # the base of the items (agentfollow): what the source gave, None = no base kept
         self.usage = {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0}     # "agent keeps last and total" in aos-spec/agent/tokens (kept: "Carry on from the instance")
-        self.mail = self.mail_new()      # "The mailbox is carried on" in aos-spec/agent/mail
         self.compacting = False   # "compact pauses first" in aos-spec/agent/compact: the hold (the round waits like under ctl pause), one at a time
-        self.compact_info = None  # while compacting: {"asked", "budget", "until", "phase", "since", "since_m", "limit", "spent"} (agentcompact; wall times for status, monotonic ones for the limits)
-        self.compact_ev = None    # set on ctl stop: the compact running gives up ("compact fails" in aos-spec/agent/compact)
-        self.timer = None         # "Hooking up to agent" in aos-spec/agent/timer: the TimerLink of a running agent
+        agent_plug.call(self, self.PLUGS, 'init')      # the plugs' own fields (PLUG 'at' init): mail, goal, compact, timer
         self.srvs = []            # PROC/.sock and PROC/agent/.sock (taken away the moment it starts to stop: "Remove socks first when stopping" in aos-spec/agent/mail)
         self.up = threading.Event()   # set after started (and the new_mail of what came while it was stopped): "Taking in
                                       # letters at start" in aos-spec/agent/mail -- a mail command before that waits, so it does not take the spool first
@@ -117,8 +108,8 @@ class StateMixin:
             else:
                 s = 'idle'
             lines = [s]
-            if self.compacting and self.compact_info:      # "compact pauses first" in aos-spec/agent/compact: line 1 is paused once it holds, then this line
-                lines.append(self.compact_line())
+            for got in agent_plug.call(self, self.PLUGS, 'status_lines'):      # the plugs' lines after line 1 (compact: "compacting:")
+                lines += got
             if self.stalled:
                 lines.append(f'waiting: {" ".join(self.stalled["ids"])} (their round stopped: {self.stalled["reason"]}; '
                              'they go to the model with the next message, or agent ctl retry; agent ctl cancel drops them)')
@@ -137,15 +128,6 @@ class StateMixin:
             self.cv.notify_all()
         if old is not None and old != s:
             self.fire('status', {'from': old, 'to': s})
-
-    def compact_line(self):
-        """(with self.cv held) "compacting: <phase> since <t>, asked <t0>, gives up at <t>" (times as in the log; none in the last phase): the
-        time stamps are for a status file that is read later ("agent status" in aos-spec/agent)."""
-        i, ts = self.compact_info, aostime.utc_iso
-        line = f'compacting: {COMPACT_PHASES[i["phase"]]} since {ts(i["since"])}, asked {ts(i["asked"])}'
-        if i['phase'] == 'model':
-            return line + f', gives up at {ts(i["since"] + i["limit"])}'
-        return line if i['phase'] == 'replace' else line + f', gives up at {ts(i["asked"] + i["budget"])}'
 
     def merge_stalled(self, g):
         """(with self.cv held) a stopped round that waits to go along with the next message ("Failed llm call" in aos-spec/agent); when one

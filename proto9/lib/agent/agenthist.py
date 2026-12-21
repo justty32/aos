@@ -3,6 +3,7 @@
 import copy, json
 
 import aoslib as L
+import agent_plug
 from agentbase import count_error, parse_range, pull_range, reply
 from agentmedia import media_mark, to_marks
 
@@ -170,10 +171,7 @@ class HistMixin:
                 if ids:
                     return reply(out, 1, f'cannot clear: {", ".join(ids)} {"is" if len(ids) == 1 else "are"} not answered yet; '
                                          f'wait for {"it" if len(ids) == 1 else "them"}, or run "agent ctl cancel" first')
-                if eca and self.proc:      # first: a session id left behind would bring the old conversation back
-                    self.eca_forget()
-                if self.ext_here('wca') and self.proc:
-                    self.wca_forget()
+                agent_plug.call(self, self.PLUGS, 'clear')      # the plugs at clear: eca first (a session id left behind would bring the old conversation back), wca
                 del self.history[:]      # in place: others hold the list
                 self.usage['last'] = None      # "tokens" in aos-spec/agent/tokens: not known again until the next model call
             return 0
