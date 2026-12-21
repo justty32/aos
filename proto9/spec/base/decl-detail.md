@@ -12,10 +12,17 @@ This file holds the details of the branch "declarations" of the base spec: edge 
 
 ## Places of decl files
 
-- Links to regular files in a folder count as those files. Links to nothing and links to a folder are skipped.
+- Links at `Y/decl` and `Y/.decl` are followed to the end. A link to a folder is a folder place; a link to an executable file is a check. A regular file without the execute bit is ignored.
 - `Y/decl.json` and `Y/.decl.json` count only when they are regular files (or links to one).
-- A folder that cannot be listed holds no decl files. That is not an error by itself: if no place yields a file, X does not fit.
-- A test run with no `Y/test/*.json`: X does not fit, as for any spec with no decl file.
+- Inside a folder place, a link to a regular file counts as that file, using the link's name. Links to folders and links to nothing are skipped. Only real subfolders are entered, so the walk cannot loop.
+- A `.json` file is a decl file whatever its mode and is never run.
+- A folder that cannot be listed adds nothing. That is not an error by itself.
+- All files of the subtree are sorted by the bytes of their paths relative to the folder place. Example: `a.json`, `b`, `sub/c.json`, `sub/d`, `z`.
+- A test run with no `Y/test/*.json`: X does not fit, as for any spec with no decl file or executable check.
+
+## Executable checks
+
+An executable check runs in the runner's current folder, as a require does. One that cannot be started (for example, when its interpreter is missing) fails without an exit code.
 
 ## One decl file
 

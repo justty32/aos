@@ -10,23 +10,29 @@ Object, exec, `AOS_OBJ`: see main ([main.md](main.md)). Request: see aos-spec/ba
 
 ## A spec folder
 
-Y is a spec folder when it holds decl files. No other mark is needed, and no object writes a declaration about itself: nothing writes `X/.decl`.
+Y is a spec folder when it holds a decl file or an executable check. No other mark is needed, and no object writes a declaration about itself: nothing writes `X/.decl`.
 
-- X fits Y when every required require of every decl file of Y passes on X and no file or entry is bad. A failing optional require is listed but does not stop X from fitting.
-- A folder with no decl file is not a spec: nothing fits it.
+- X fits Y when every required require and every executable check of every place passes on X and no file or entry is bad. A failing optional require is listed but does not stop X from fitting.
+- A folder with no decl file and no executable check is not a spec: nothing fits it.
 - A decl file belongs to Y, not to X. The same X may be checked against any number of folders.
 
 ## Places of decl files
 
-Y keeps decl files in four places, read in this order for a full check:
+The four places for decl files and executable checks, in order:
 
 ```
-Y/decl/*.json   Y/decl.json   Y/.decl/*.json   Y/.decl.json
+Y/decl   Y/decl.json   Y/.decl   Y/.decl.json
 ```
 
-- In a folder, only its own regular files whose names end in `.json` count, sorted by bytes. Names starting with `.` and subfolders are skipped.
-- A test run reads only `Y/test/*.json`, in the same way, instead of the four places. Checks that change things or wait go there (see "When a check runs").
+- `Y/decl` and `Y/.decl` are each an executable file, one executable check (see [main-detail.md](main-detail.md)), or a folder.
+- In either folder, at any depth, `.json` files are decl files and other executable files are checks. Other files and names starting with `.` are skipped.
+- Files are taken in the byte order of their paths relative to the folder. Order affects only output; every place is read and all must pass.
+- A test run reads only top-level `Y/test/*.json` instead. It skips subfolders and other files, even executable scripts for requires.
 - None found: X does not fit.
+
+## Executable checks
+
+An executable check runs with no arguments, stdin from `/dev/null` and its own process group. It gets the caller's environment, then `AOS_OBJ` and `AOS_SPEC`, then the two reserved names (see "Environment"). No `envs` layer. See "Time limit". It passes on exit 0; nothing else is read. It may sub-check with `$AOS_DECL_CHECKER` like a require.
 
 ## One decl file
 
@@ -81,24 +87,13 @@ An array file:
 
 ### Stdin way
 
-`"use-way": "stdin"`. Each require is an inst: an argv array, or an inst object with `argv` and optional fields `envs`, `cwd`, `timeout_ms` and `optional`. The runner sends it as one JSON line on stdin to `use`, which is `aos-inst` when absent.
+With `"use-way": "stdin"`, the runner sends each require as one JSON line on stdin to `use`, which is `aos-inst` when absent.
 
-```
-{"use-way": "stdin", "requires": [["aos", "req", {"$env": "AOS_OBJ"}, "help"]]}
-```
-
-- The runner provides a program that does what "aos-inst" says.
-- Only this way lets one require carry its own `envs`, `cwd` and a longer time limit.
-
-### aos-inst
-
-`aos-inst` reads one inst from stdin: an array is an `argv`, an object has the fields above.
-
-- A string in `argv`, `envs` or `cwd` may be an array of strings (joined) or `{"$env": NAME}`, which becomes the value of that variable. `"$path": P` after it appends P as a path (one `/` between); a `$path` starting with `#` is appended as it is; `"$prefix": S` puts S in front.
-- It runs `argv` with stdin from `/dev/null` in its own process group, and forwards SIGTERM, SIGINT and SIGHUP to that group.
-- It exits with the code of the command. A command it cannot find: 127; one it cannot start: 126; a bad inst: 1, with one line on stderr. A command killed by signal n gives 128+n.
+The format of an inst and the program aos-inst: [decl-stdin.md](decl-stdin.md).
 
 ## Required and optional
+
+An executable check is always required.
 
 An inst object in a stdin-way entry may carry `"optional": true`. Every other require is required. A string entry, string require or array require is always required. To make a shell command optional, write it as an inst object in a stdin-way entry:
 
@@ -133,7 +128,7 @@ The runner then sets two reserved names. Neither can be changed by `envs`.
 
 ## Time limit
 
-Each require has 2000 ms. In the stdin way with `timeout_ms` N, N + 1000 ms. On the limit the runner sends SIGTERM to the require's process group, waits 0.5 s, then SIGKILL; the require fails.
+Each require and each executable check has 2000 ms. A stdin-way require with `timeout_ms` N has N + 1000 ms. On the limit the runner sends SIGTERM to the process group, waits 0.5 s, then sends SIGKILL; the require or executable check fails.
 
 ## Result of a require
 

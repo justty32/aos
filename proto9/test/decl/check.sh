@@ -67,13 +67,14 @@ $(sum 'does not fit' y-optional-false '0 passed, 1 failed, 0 optional failed, 1 
 t optional-mixed 1 "$(printf 'fail\tdecl.json#/requires/0\texit 1\t~\t')
 $(printf 'optional\tdecl.json#/requires/1\texit 1\t~\t')
 $(sum 'does not fit' y-optional-mixed '0 passed, 1 failed, 1 optional failed, 1 files, 0 bad')" '' K "$X" --spec "$F/y-optional-mixed"
-# the four places in order; dot-files, other names and folders skipped
+# the four places in order; dot-files and dot-folders, other names skipped; real folders entered
 t four-places 0 "$(ok decl/a.json#/requires/0)
 $(ok decl/b.json#/requires/0)
+$(ok decl/dir.json/in.json#/requires/0)
 $(ok decl.json#/requires/0)
 $(ok .decl/z.json#/requires/0)
 $(ok .decl.json#/requires/0)
-$(sum fits y-order '5 passed, 0 failed, 0 optional failed, 5 files, 0 bad')" '' K "$X" --spec "$F/y-order"
+$(sum fits y-order '6 passed, 0 failed, 0 optional failed, 6 files, 0 bad')" '' K "$X" --spec "$F/y-order"
 # bad files, the others still run; no decl file at all
 t bad-files 1 "fail	decl/a-notjson.json	bad file: not JSON
 fail	decl/b-bash.json	bad file: use-way must be \"shell\" or \"stdin\"
@@ -99,4 +100,5 @@ t ref-ok 1 "$(ok decl.json#/requires/0)
 $(printf 'fail\tdecl.json#/requires/1\texit 4\t~\t')
 $(sum 'does not fit' y-refok '1 passed, 1 failed, 0 optional failed, 1 files, 0 bad')" '' K "$X" --spec "$F/y-refok"
 . "$here/check-more.sh"
+. "$here/check-exec.sh"
 finish

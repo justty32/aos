@@ -16,6 +16,8 @@ Not written as requires: `impl.md`, rules that say "should", "suggested" or "up 
 
 `decl.json` by default. `decl/<page>.json`, named after the page it checks, only when one file would pass 8 KB. Requires that change things or wait go in `test/` (`test/<page>.json` plus the scripts they run).
 
+An executable file in `decl/` (or `decl` itself) is a check of its own, run with no arguments (see aos-spec/base decl), and is always required. So a helper script that a require calls does not go in `decl/` with the execute bit: it goes in `test/` or outside the four places.
+
 `_note` says, per require index, which heading of which page the require checks. Example: `agent/timer/decl.json`.
 
 ## Required and optional

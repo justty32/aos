@@ -18,20 +18,48 @@ def out(*f):
     print("\t".join(f))
 
 
-def jfiles(folder):
+def jfiles(folder):     # --test: the .json files at the top of folder, as (path, "json")
     try:
         names = sorted(os.listdir(folder), key=os.fsencode)
     except OSError:
         return []
-    return [os.path.join(folder, n) for n in names
+    return [(os.path.join(folder, n), "json") for n in names
             if n.endswith(".json") and not n.startswith(".") and os.path.isfile(os.path.join(folder, n))]
 
 
-def places(y, test):
+def tree(folder, rel=""):
+    """Every decl file under a folder place as (rel, path, kind): .json = "json", other executable = "exec"; no dot-names, no links to folders."""
+    try:
+        names = os.listdir(os.path.join(folder, rel))
+    except OSError:
+        return []
+    found = []
+    for n in names:
+        r, p = os.path.join(rel, n), os.path.join(folder, rel, n)
+        if n.startswith("."):
+            continue
+        if os.path.isdir(p) and not os.path.islink(p):
+            found += tree(folder, r)
+        elif os.path.isfile(p):
+            if n.endswith(".json"):
+                found.append((r, p, "json"))
+            elif os.access(p, os.X_OK):
+                found.append((r, p, "exec"))
+    return found
+
+
+def place(y, name):     # Y/decl or Y/.decl: a folder (links followed) or one executable file
+    p = os.path.join(y, name)
+    if os.path.isdir(p):
+        return [(p2, kind) for _, p2, kind in sorted(tree(p), key=lambda f: os.fsencode(f[0]))]
+    return [(p, "exec")] if os.path.isfile(p) and os.access(p, os.X_OK) else []
+
+
+def places(y, test):    # the decl files to read, as (path, kind), in order
     if test:
         return jfiles(os.path.join(y, "test"))
-    one = lambda n: [os.path.join(y, n)] if os.path.isfile(os.path.join(y, n)) else []
-    return jfiles(os.path.join(y, "decl")) + one("decl.json") + jfiles(os.path.join(y, ".decl")) + one(".decl.json")
+    one = lambda n: [(os.path.join(y, n), "json")] if os.path.isfile(os.path.join(y, n)) else []
+    return place(y, "decl") + one("decl.json") + place(y, ".decl") + one(".decl.json")
 
 
 def rres(v, path):
@@ -84,7 +112,10 @@ def entries(d, path, ptr):
 
 
 def declarations(files):
-    for path in files:
+    for path, kind in files:
+        if kind == "exec":
+            yield path, "", EXEC, None
+            continue
         try:
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
@@ -92,6 +123,9 @@ def declarations(files):
             yield path, "", None, "not JSON: %s" % str(e)[:100]
             continue
         yield from entries(d, path, "")
+
+
+EXEC = {}     # marks an executable check in declarations()
 
 
 def location(rel, ptr):
@@ -147,6 +181,21 @@ def main(argv):
         if why:
             out("fail", location(rel, ptr), "bad file: " + why)
             bad += 1
+            continue
+        if decl is EXEC:
+            env = dict(os.environ, AOS_OBJ=x, AOS_SPEC=y, AOS_DECL_CHECKER=SELF, AOS_DECL_BUSY="\n".join(beens + [pair]))
+            code, timed, ms, reason = declrun.run([path], None, env, 2000)
+            if code is None:
+                out("fail", rel, "not run", "0ms", "could not start")
+            elif timed:
+                out("fail", rel, "timeout 2000ms", "%dms" % ms, reason)
+            elif code == 0:
+                out("ok", rel, "exit 0", "%dms" % ms)
+                passed += 1
+                continue
+            else:
+                out("fail", rel, "exit %d" % code, "%dms" % ms, reason or ("(126/127: could not run or reach; is X running?)" if code in (126, 127) else ""))
+            failed += 1
             continue
         shell = decl["shell"]
         use = decl["use"] or ("/usr/bin/bash" if shell else os.path.join(HERE, "aos-inst"))

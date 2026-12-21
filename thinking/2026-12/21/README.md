@@ -33,3 +33,4 @@
 | [decl-shell-1221](decl-shell-1221/README.md) | 線 decl-shell-1221：decl 改成預設 bash——一份 decl 可以是字串、陣列或物件；物件的 use／use-way／envs 都可不寫（預設 /usr/bin/bash、shell、不加），use-way 另收 stdin（原 inst 法）。 |
 | [user-md-trim-1221](user-md-trim-1221/README.md) | 線 user-md-trim-1221：user.md 從 10272 精簡到 8055 位元組，sol 那條改成已移除；細節搬到 aos-teams/08。 |
 | [sol-stale-1221](sol-stale-1221/README.md) | 線 sol-stale-1221：把 wf 與 AGENTS.md 裡還當成「現在要用 sol」的句子標成歷史或改成 opus 帶 sonnet，並修 AGENTS.md 的 spec-zh 說明與 HANDOFF 第 3 行的失效連結。 |
+| [decl-exec-1221](decl-exec-1221/README.md) | 線 decl-exec-1221：decl 的位置可以放可執行檔——`Y/decl`（或 `Y/.decl`）是可執行檔就是一條必要的檢查；是資料夾就整棵往下走，`*.json` 照舊是 decl 檔、其他可執行檔各是一條檢查；`test/` 不變；要重裝才進活樹。 |

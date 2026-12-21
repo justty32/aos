@@ -22,9 +22,10 @@ mk y-optional/decl.json '{"use_way": "stdin", "example": {"argv": ["false"], "op
   "requires": [{"$ref": "#/example"}, {"argv": ["true"], "optional": true}]}'
 mk y-optional-false/decl.json '{"use_way": "stdin", "requires": [{"argv": ["false"], "optional": false}]}'
 mk y-optional-mixed/decl.json '{"use_way": "stdin", "requires": [{"argv": ["false"], "optional": 1}, {"argv": ["false"], "optional": true}]}'
-# the four places, in order; dot-files, other names and folders skipped
+# the four places, in order; dot-files and dot-folders, other names skipped, real folders entered (even one named dir.json)
 for p in decl/b.json decl/a.json decl.json .decl/z.json .decl.json; do mk "y-order/$p" "{$S, \"requires\": [\"true\"]}"; done
-mk y-order/decl/.hid.json "{$S, \"requires\": [\"false\"]}"; mk y-order/decl/note.txt 'x'; mk y-order/decl/dir.json/in.json "{$S, \"requires\": [\"false\"]}"
+mk y-order/decl/.hid.json "{$S, \"requires\": [\"false\"]}"; mk y-order/decl/note.txt 'x'; mk y-order/decl/dir.json/in.json "{$S, \"requires\": [\"true\"]}"
+mk y-order/decl/.hdir/in.json "{$S, \"requires\": [\"false\"]}"
 # a bad file does not stop the others
 mk y-bad/decl/a-notjson.json '{nope'
 mk y-bad/decl/b-bash.json '{"use_way": "bash", "requires": ["true"]}'
@@ -32,15 +33,15 @@ mk y-bad/decl/c-noreq.json '{"use_way": "shell"}'
 mk y-bad/decl/d-array.json '[1]'
 mk y-bad/decl/e-good.json '{"use_way": "stdin", "requires": [["true"]]}'
 mkdir -p y-none
-# use: ./relative to the decl file, a bare name in PATH, missing
-mk y-use/decl/rel.json "{$S, \"use\": \"./myuse\", \"requires\": [\"ok1\"]}"
-mk y-use/decl/bare.json "{$S, \"use\": \"myuse2\", \"envs\": {\"PATH\": \"$F/y-use/decl:/usr/bin:/bin\"}, \"requires\": [\"ok2\", \"ok2\"]}"
+# use: relative to the decl file, a bare name in PATH, missing
+mk y-use/decl/rel.json "{$S, \"use\": \"../bin/myuse\", \"requires\": [\"ok1\"]}"
+mk y-use/decl/bare.json "{$S, \"use\": \"myuse2\", \"envs\": {\"PATH\": \"$F/y-use/bin:/usr/bin:/bin\"}, \"requires\": [\"ok2\", \"ok2\"]}"
 mk y-use/decl/missing.json "{$S, \"use\": \"nosuchprog-zz\", \"requires\": [\"true\", \"true\"]}"
-mk y-use/decl/myuse '#!/bin/sh
+mk y-use/bin/myuse '#!/bin/sh
 test "$1 $2" = "-c ok1"'
-mk y-use/decl/myuse2 '#!/bin/sh
+mk y-use/bin/myuse2 '#!/bin/sh
 test "$1 $2" = "-c ok2"'
-chmod +x y-use/decl/myuse y-use/decl/myuse2
+chmod +x y-use/bin/myuse y-use/bin/myuse2
 # $ref: a relative file, a missing pointer
 mk y-ref/parts.json '{"cmds": ["test -d \"$AOS_OBJ\"", "exit 4"]}'
 mk y-ref/decl.json "{$S, \"requires\": [{\"\$ref\": \"parts.json#/cmds/0\"}, {\"\$ref\": \"parts.json#/cmds/9\"}, {\"\$ref\": \"parts.json#/cmds/1\"}, {\"\$ref\": \"none.json#/a\"}]}"
@@ -62,3 +63,38 @@ mk y-res/decl.json "{$S, \"envs\": {\"AOS_DECL_CHECKER\": \"/bad\", \"AOS_DECL_B
   \"printf '%s' \\\"\$AOS_DECL_BUSY\\\" | grep -q 'junk' && exit 1; printf '%s' \\\"\$AOS_DECL_BUSY\\\" | grep -qF \\\"\$AOS_OBJ\\\"\"]}"
 mk y-res/decl/inst.json '{"use_way": "stdin", "envs": {"AOS_DECL_CHECKER": "/bad"}, "requires": [{"argv": ["sh", "-c", "test \"$AOS_DECL_CHECKER\" != /bad -a \"$AOS_DECL_BUSY\" != junk"],
   "envs": {"AOS_DECL_CHECKER": "/bad", "AOS_DECL_BUSY": "junk"}}]}'
+# executable checks (check-exec.sh): mx <path> <body> = an executable sh script
+mx() { mk "$1" "#!/bin/sh
+$2"; chmod +x "$1"; }
+mx y-xfile/decl '[ $# -eq 0 ] && [ "$AOS_OBJ" = '"$F/x"' ] && [ "$AOS_SPEC" = '"$F/y-xfile"' ] && [ /dev/stdin -ef /dev/null ] &&
+[ -x "$AOS_DECL_CHECKER" ] && printf "%s" "$AOS_DECL_BUSY" | grep -qF "$AOS_OBJ	$AOS_SPEC"'
+mx y-xfail/decl 'echo why >&2; exit 5'
+mx y-xtime/decl 'sleep 5'
+mx y-xstart/decl 'true'; printf '#!/nonexistent-zz/interp\n' > y-xstart/decl
+mk y-xnon/decl 'exit 0'     # a regular file that is not executable: ignored
+mk y-xdir/decl/a.json "{$S, \"requires\": [\"true\"]}"
+mx y-xdir/decl/b 'exit 0'
+mx y-xdir/decl/bad 'echo bad >&2; exit 3'
+mk y-xdir/decl/c.txt 'exit 1'; chmod -x y-xdir/decl/c.txt
+mk y-xdir/decl/d.json '{"requires": ["true"]}'; chmod +x y-xdir/decl/d.json
+mk y-xdir/decl/sub/e.json "{$S, \"requires\": [\"true\"]}"
+mx y-xdir/decl/sub/f 'exit 0'
+mx y-xdir/decl/sub/deeper/g 'exit 0'
+mx y-xdir/decl/.hid 'exit 1'
+mx y-xdir/decl/.hdir/h 'exit 1'
+mk y-xdir/decl.json "{$S, \"requires\": [\"true\"]}"
+mx y-xall/decl 'exit 0'
+mk y-xall/decl.json "{$S, \"requires\": [\"true\"]}"
+mx y-xall/.decl/x 'exit 0'
+mk y-xall/.decl/sub/y.json "{$S, \"requires\": [\"true\"]}"
+mk y-xall/.decl.json "{$S, \"requires\": [\"true\"]}"
+mx y-xhid/.decl 'exit 0'
+mx y-xlink/out/run 'exit 0'
+mx y-xlink/out2/inner 'exit 1'
+mkdir -p y-xlink/decl; ln -s ../out/run y-xlink/decl/lnk; ln -s ../out2 y-xlink/decl/lnkdir; ln -s ../nothing y-xlink/decl/dangling
+mx y-xlink2/real/run 'exit 0'
+ln -s real y-xlink2/decl
+mk y-xtest/test/t.json "{$S, \"requires\": [\"true\"]}"
+mx y-xtest/test/run.sh 'exit 1'
+mk y-xtest/test/sub/u.json "{$S, \"requires\": [\"false\"]}"
+mk y-xtest/decl.json "{$S, \"requires\": [\"true\"]}"
