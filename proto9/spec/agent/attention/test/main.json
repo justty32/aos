@@ -1,0 +1,7 @@
+{"_note": "0: attention status probes the kind; 1: ask, notify, check/record, listen, rm, get and ls on the private fixture.",
+ "envs": {"AT2_WITHDRAWN": "withdrawn"},
+ "requires": [
+   ["aos", "req", {"$env": "AOS_OBJ"}, "attention", "status"],
+   {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/main.sh"}], "timeout_ms": 10000}
+ ]
+}

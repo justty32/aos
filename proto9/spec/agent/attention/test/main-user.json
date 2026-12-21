@@ -1,0 +1,11 @@
+{"_note": "0: attention status probes the kind; 1: next, later, answer, drop and user-state with a private delivery peer.",
+ "envs": {
+   "AT2_DROPPED": "dropped",
+   "AT2_NEVER": "user-state afk (never set)",
+   "AT2_AFK": "user-state afk since 2020-01-01T00:00:00Z (set by user: back in 5 min)"
+ },
+ "requires": [
+   ["aos", "req", {"$env": "AOS_OBJ"}, "attention", "status"],
+   {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/main-user.sh"}], "timeout_ms": 10000}
+ ]
+}

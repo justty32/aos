@@ -1,0 +1,7 @@
+{"_note": "0: attention status probes the kind; 1: take off and put back, forwarding of fixture letters, and asker tools.",
+ "envs": {"AT2_UNKNOWN": "error: unknown call \"attention status\""},
+ "requires": [
+   ["aos", "req", {"$env": "AOS_OBJ"}, "attention", "status"],
+   {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/as-attention.sh"}], "timeout_ms": 10000}
+ ]
+}

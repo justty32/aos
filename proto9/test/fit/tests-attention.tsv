@@ -1,0 +1,2 @@
+# Runs the attention checks on one private attention node with a separate fixture correspondent.
+agent/attention	at2-attention
