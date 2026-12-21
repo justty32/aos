@@ -19,6 +19,7 @@ from agentecapeek import PEEKABLE, PeekMixin
 from agentecaslot import SlotMixin
 from agentinterject import InterjectMixin
 from agentscreen import ScreenMixin, tmux
+from eca_claude_compact import ClaudeCompactMixin
 
 USAGE = 'usage: eca open [-a] [--wait [S]] | close | watch | peek <command>   (peek: ' + ', '.join(PEEKABLE) + ')'
 
@@ -159,9 +160,10 @@ HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (
 HELP_CLAUDE_ROWS = [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
                     'unless taken off')]
 PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
-                                    ScreenMixin, SlotMixin),     # this extension's plug (agent_plug.py)
+                                    ScreenMixin, SlotMixin, ClaudeCompactMixin),     # this extension's plug (agent_plug.py)
         'calls': {('eca',): 'h_eca'},
         'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
                  'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
         'at': {'llm_begin': 'llm_begin', 'llm_end': 'llm_end', 'llm_after': 'screen_after', 'round_end': 'screen_watch',
-               'stopping': 'screen_stop_start', 'clear': 'eca_clear'}}
+               'stopping': 'screen_stop_start', 'clear': 'eca_clear', 'screen_open': 'screen_open_at',
+               'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end'}}

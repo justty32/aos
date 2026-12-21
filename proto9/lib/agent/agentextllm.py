@@ -7,6 +7,7 @@
 import io, json, threading
 
 import aoslib as L
+import agent_plug
 from agentbase import log
 from llmkhost import Host
 from llmkpart import LLMPart
@@ -43,7 +44,8 @@ class AgentHost(Host):
 
     def busy(self):
         """Not idle (a round runs, paused, stopping), or a turn runs in its eca screen (the mark mail_gate reads)."""
-        return self.agent.state != 'idle' or screen_busy(self.root)
+        a = self.agent      # the plugs at screen_open (eca); none says no -> still there, as when it cannot be asked
+        return a.state != 'idle' or screen_busy(self.root, lambda r: all(agent_plug.call(a, a.PLUGS, 'screen_open', r)))
 
     def mail(self, to, title, text):
         """From X's mailbox, as mail send -j (attention_host.mail_send). -> True sent, False not now (stopping, or the

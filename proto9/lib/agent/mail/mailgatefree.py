@@ -44,16 +44,6 @@ def whole(v):
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
-def screen_open(agent):
-    """The eca screen of this agent is still there (ecalib.screen_open: its own tmux server); True when that cannot be
-    asked (the mark then counts until BUSY_MAX_S)."""
-    try:
-        import ecalib
-        return ecalib.screen_open(agent)
-    except Exception:      # noqa: BLE001 -- a check that cannot run must not stop the hook
-        return True
-
-
 def iso_s(t):
     """Claude Code's "2026-12-12T07:23:05.026Z" -> seconds since the epoch, or None."""
     try:
@@ -148,8 +138,9 @@ def interrupted_after(agent, at):
     return scan(path, look) is True
 
 
-def screen_busy(agent):
-    """A turn of the CLI in the eca screen is running (see the head of this file)."""
+def screen_busy(agent, screen_open):
+    """A turn of the CLI in the eca screen is running (see the head of this file). screen_open(agent): its eca screen is still there
+    (mail_gate passes its own; the llm part asks the plugs)."""
     p = os.path.join(agent, 'eca', BUSY_FILE)
     try:
         at = os.stat(p).st_mtime
@@ -169,9 +160,9 @@ def screen_busy(agent):
     return not interrupted_after(agent, at)
 
 
-def free(agent):
+def free(agent, screen_open):
     """Told at once: the agent is idle and no turn runs in its eca screen."""
-    return idle(agent) and not screen_busy(agent)
+    return idle(agent) and not screen_busy(agent, screen_open)
 
 
 # ---------- the context ----------

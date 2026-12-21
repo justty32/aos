@@ -208,3 +208,12 @@ class ScreenMixin:
                 with self.cv:
                     self.screen_watching = False
         threading.Thread(target=watch, daemon=True).start()
+
+    def screen_open_at(self, root):
+        """(PLUG 'at' screen_open) the eca screen of the agent at root is still there (ecalib.screen_open: its own tmux server); True when
+        that cannot be asked (the busy mark then counts until mailgatefree.BUSY_MAX_S)."""
+        try:
+            import ecalib
+            return ecalib.screen_open(root)
+        except Exception:      # noqa: BLE001 -- a check that cannot run must not stop the llm part
+            return True

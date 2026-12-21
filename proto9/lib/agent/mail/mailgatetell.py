@@ -101,13 +101,13 @@ def summary(agent, cfg, st, ctx=None):
         st['told'] |= {l['n'] for l in xs}
 
 
-def on_new_mail(agent, e, st):
+def on_new_mail(agent, e, st, screen_open):
     cfg = load_rules(agent, st)
     rules, default, limit = cfg
     ls = [l for l in e.get('letters') or [] if isinstance(l, dict)]
     un = [l for l in e.get('unread') or [] if isinstance(l, dict)]
     st['told'] -= {l.get('n') for l in un}       # at start: what was not read before is told again
-    now = free(agent)
+    now = free(agent, screen_open)
     tell = []
     for l in ls:
         if l.get('n') in st['told']:
@@ -129,10 +129,10 @@ def on_new_mail(agent, e, st):
         summary(agent, cfg, st, ctx)
 
 
-def on_idle(agent, e, st):
+def on_idle(agent, e, st, screen_open):
     """status ("to": "idle") and eca_stop: the summary when the agent is free now."""
     if (os.environ.get('AOS_HOOK_EVENT') or e.get('event')) == 'status' and e.get('to') != 'idle':
         return
-    if not free(agent):
+    if not free(agent, screen_open):
         return
     summary(agent, load_rules(agent, st), st)

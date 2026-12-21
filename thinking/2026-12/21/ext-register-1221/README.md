@@ -1,4 +1,4 @@
-ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear 照 PLUG）交了；第 5 批起換人接。
+ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；4a 交成 ae91ff102；第 2 批（呼叫與 help 照 PLUG）、第 3 批（一輪、停、存、clear）、第 5 批（mail_gate 與 compact 照 PLUG）交了；4b、6 換人接。
 
 # ext-register-1221
 
@@ -33,22 +33,21 @@ ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成�
 - sol9 這批又多改三處沒叫它改的：`agentcompact` 一處 `'reason': reason` 改成未定義的 `why`（會壞）、`agent-src` 檔頭一行、`agenthelpwords` 檔尾空行，已照 HEAD 改回；四個新函式沒寫 docstring，帶隊補上。
 - 第 2 批的驗：程序裡 HEAD 與改後的 help 整張表（JSON）一樣、`ELSEWHERE` 一樣，`Agent` 方法表只多 `WORDS`、`ELSEWHERE`、`h_compact`、`h_timer`、`timer_on`；暫存樹兩套比（見交件訊息）。
 
-## 第 3 批（換版前中途停，換版後交）
+## 第 3 批
 
-換版後套回 patch、逐行審（sol9 又多改四處：`agentsave` 兩處含會壞的 `gd`→`g`、`agentgoal` 事件鍵 `goal`→`text`、`maildoor` 的 `now`→`0`，照 HEAD 改回），暫存樹比過後交。驗法見交件訊息。下面是換版前寫的：
+換版前中途停（第三任把 sol9 的 patch 存起、工作樹改回），換版後套回、逐行審（sol9 多改四處，照 HEAD 改回）、暫存樹比過後交。驗法見交件訊息。
 
-### 換版前的交接
+## 第 5 批（第四任）
 
-13:30 第三任接手；alt 14 點多要換活樹，叫停收手。
-- 做完：第 3 批任務書 `~/aos/scratch/ext-register-1221/b3-task.txt`（逐行；掛點 init、status_lines、cwd_set、llm_begin／llm_end、llm_after（`screen_after`，02 沒列、照「agentround 不再叫擴充方法」補）、reply（`wca_warnings`）、reply_failed（`wca_over`）、round_end、stopping_locked、stopping、clear；`saved` 拼 `Agent.SAVED`）。sol9 寫完 14 支，diff 存成 `~/aos/scratch/ext-register-1221/b3/b3-sol9.patch`，**工作樹已照 HEAD 改回**（免得換版裝到沒審的碼），14 支的認領還在。
-- 只驗了程序裡比表（`b3/tables.py`，HEAD 與套 patch 後）：`SAVED`、help 表、`ELSEWHERE`、欄位、status 的 compacting 行、ctl stop 的先後（畫面→timer、compact_ev）一樣，方法表只多十個掛點方法。**還沒逐行看 diff、沒跑暫存樹**。
-- 定了沒寫進 02 的：`self.compacting` 是本體等待都看的 hold，留在本體（只搬 `compact_info`、`compact_ev`）；`agentask` 讀的 `interject_offered` 本來就是 `InterjectMixin` 的類別屬性，不動；`h_clear` 裡 eca 開畫面的那段（`screen_opening`、`screen_up`）留著。
-- 下一步：`git apply` 那份 patch → 對 HEAD 逐行看 → 暫存樹兩套跑 `proto9/test/run`、walk.sh、hw.sh → 交。之後 4b 要等 small-fix 放 `agenttools`；第 5 批的 `mail_gate` 那半可先做（掛點 `screen_open` 由 eca 在 `agentscreen` 登記，沒人登記＝還在），compact 那半要讀 `agentcompact` 的 `fresh_of`、`cli_compacts`、`cli_compact_check`、`llm_begin` 的回傳值。
+- 前半：`mail_gate` 不再經 `mailgatefree` import `ecalib`。`screen_open` 原樣搬進 `mail_gate`，經 `on_new_mail`／`on_idle`→`free`→`screen_busy` 往下傳；`agentextllm` 給掛點 `screen_open`（eca 在 `agentscreen` 登記 `screen_open_at`，沒人登記＝還在）。
+- 後半：`agentcompact` 不再 import 或叫 eca、claude 的東西。掛點三個（PLUG 內部的鍵，不是使用者看得到的名字）：`compact_by_cli`（入口：eca-llm `--fresh` 的理由、CLI 壓不壓）、`compact_cli_start`（拿到 hold 之後：檢查，過了才把 `--cli-compact` 插進那行）、`compact_cli_end`（呼叫完清記號）；方法搬進新檔 `eca/claude/eca_claude_compact.py`（`ClaudeCompactMixin`，列進 eca 的 `PLUG` mixins）。直接 llm 的 `--fresh` 留在 `fresh_of`。`compact1` 的 `llm_begin`／`llm_end` 改照掛點叫（`all(...)`，沒人登記＝可以叫）。
+- sol8 寫前半與 `agenteca`、`agent_plug`，多改五處沒叫它改的（`agenteca` 的 `open_args` 拿掉 `-a` 判斷與 `i += 1`、`open -a` 的訊息、兩處 `reply(out, *refused)`——`screen_claim` 回的是字串，會壞；`mailgatetell.item` 的 `flat(t)`），照 HEAD 改回。sol6 寫後半，沒有多改。
+- 驗：程序裡 HEAD 與改後比（`b5/compact_cmp.py`：六種 llm 行 × compact 項目開關 × 有無根 × 畫面開關 × 有無對話，`--who`、`-k`、真跑到 `run_capture` 的那行與清記號次數；`b5/gate_cmp.py`：記號沒有、新、過期 × `ecalib.screen_open` 是、否、出錯，`mail_gate` 那支與 llm 那支），全一樣；方法表只多四個掛點方法、MRO 多 `ClaudeCompactMixin`（在 `SlotMixin` 後）。暫存樹兩套見交件訊息。
 
-## 交接（第 5 批起）
+## 交接（4b、6 起）
 
-第三任帶隊 context 近十萬，交第 3 批後換人。
-- 第 5 批前半（`mail_gate` 不再 import `ecalib`）任務書已寫好：`~/aos/scratch/ext-register-1221/b5a-task.txt`（掛點 `screen_open`，eca 在 `agentscreen` 登記 `screen_open_at`；沒人登記＝還在，同原函式「問不到當還在」）。照它派 sol9、逐行看 diff（它每批都多改，連會壞的都有）、暫存樹比（`mail_gate` 沒專測，要自己做一次 `screen_busy` 帶兩種 `screen_open` 的比對）。
-- 第 5 批後半（compact 與 claude）要先讀 `agentcompact` 的 `fresh_of`、`cli_compacts`、`cli_compact_check`、`compact_go` 的 `CLI_COMPACT`、`compact1` 裡 `llm_begin` 的回傳值與 `ecaclaudellm.compact_clear`，再定掛點 `compact_by_cli` 怎麼切、搬進 `eca/claude/eca_claude_compact.py`。
-- 4b：small-fix-1221 已交 `agenttools`（7891e6443），動手前再看 claims；第 6 批等 4b、5 之後。
-- 驗法照第 2、3 批：程序裡比表＋暫存樹兩套（`--commit HEAD` 與只 `--overlay` 點名的檔）跑 `proto9/test/run`、`~/aos/scratch/ext-register-b1/walk.sh`、`~/aos/scratch/ext-register-1221/hw.sh`。比表的腳本：`~/aos/scratch/ext-register-1221/b3/tables.py <lib>`（方法表、SAVED、WORDS、欄位、status、stop 的先後）。
+第四任 context 近十萬，交第 5 批後換人。
+- 4b 還沒寫任務書。要讀 `agentext.py`（`DOMS`、`PLUGS`、`ExtMixin(ClaudeLineMixin)`、`ext_plug`、`dom_take_on`、`ext_load`）、`eca/agentclaude.py`（`llm_run_argv`）、`agenttools.llm_selfless`、`attention/attention_plug.py`、`agentextllm` 的 `PLUG`，照 02 那張表定掛點（`ext`、`llm_argv`、`ext_loaded`、`llm_selfless`）、`eca_ext.py` 放什麼，再派 sol。注意 03 的 B4：`ClaudeLineMixin` 搬位置 MRO 會變。
+- 第 6 批（文件）：`lib/agent/README.md`、`docs/`（第 5 批搬走的 `cli_compacts`、`cli_compact_check` 與新的掛點方法）、`spec/impl/main.md` 一句。
+- 帶 sol：`agent goal set` 加 `agent say`（任務全文放 say），一隻一組檔；sol8 這批又多改，逐行看 diff 照舊。
+- 驗：`b3/tables.py`、`b5/*_cmp.py`（`python3 <腳本> <lib>`，HEAD 的 lib 用 `git archive` 放 `b5/head/`）＋暫存樹兩套。

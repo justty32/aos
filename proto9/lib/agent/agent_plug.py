@@ -4,7 +4,8 @@
 # body's mixins and the plugs' together into Agent; the body names no plug.
 # The other keys are 'calls' {path: method}, 'calls_unlocked' {path: method}, and 'help' {'rows': {level: (after, rows)}, 'here': {path: (method, *args)}, 'elsewhere': (word, ...)}.
 # 'at' {point: method}: called at the body's points (call); 'saved' {key: after}: kept in save.json (saved). Points: init, status_lines, cwd_set,
-# llm_begin, llm_end, llm_after, reply, reply_failed, round_end, stopping_locked, stopping, clear; at a point the plugs go in their order.
+# llm_begin, llm_end, llm_after, reply, reply_failed, round_end, stopping_locked, stopping, clear, screen_open, compact_by_cli, compact_cli_start,
+# compact_cli_end; at a point the plugs go in their order.
 
 
 class PlugError(Exception):

@@ -47,6 +47,16 @@ from mailgaterules import load_state, save_state  # noqa: E402
 from mailgatetell import on_idle, on_new_mail  # noqa: E402
 
 
+def screen_open(agent):
+    """The eca screen of this agent is still there (ecalib.screen_open: its own tmux server); True when that cannot be
+    asked (the mark then counts until BUSY_MAX_S)."""
+    try:
+        import ecalib
+        return ecalib.screen_open(agent)
+    except Exception:      # noqa: BLE001 -- a check that cannot run must not stop the hook
+        return True
+
+
 def main():
     try:
         e = json.load(sys.stdin)
@@ -60,9 +70,9 @@ def main():
     ev = os.environ.get('AOS_HOOK_EVENT') or e.get('event') or ''
     st = load_state(agent)
     if ev == 'new_mail':
-        on_new_mail(agent, e, st)
+        on_new_mail(agent, e, st, screen_open)
     elif ev in ('status', 'eca_stop'):
-        on_idle(agent, e, st)
+        on_idle(agent, e, st, screen_open)
     else:
         return 0
     save_state(agent, st)
