@@ -47,7 +47,8 @@
       "已做（blueprint-gaps-1221）：`aos-blueprint destroy`、`--var name=value`＋藍圖裡的 `var()`、`proc(mail=, goal=)`、`src(timers=)`、新起 proc 等它答了才送；harness blueprint-cli、blueprint-tree。",
       "待他點頭（照做了、沒當已核准）：`var()`（替代：--var 注入成全域變數）、destroy 的輸出字 `not there`（替代：gone 或不印）。",
       "沒做：讀回看不出綁到哪個 kernel（等 kernel 一族，已擱置）；沒在全新電腦走過；team.py 的 eca 那段沒實跑；拆時不撤回留下那隻的 ext_add；build 不留紀錄。",
-      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」"
+      "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」",
+      "他 12-21 選項框核准兩個名字：讀參數用 var('name')、destroy 對不在的印 not there（照 4bfb9fc81 已做的）。"
     ],
     "next": "test/run 空出來（agent-clear-1221 交了）後登記 blueprint-cli、blueprint-tree（兩行在線 README 第 6 點）；窗口問他兩個字（var()、not there）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
     "see": [
