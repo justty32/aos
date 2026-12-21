@@ -131,5 +131,18 @@
       "[attention](../proto9/spec/agent/attention/readme.md)",
       "[limit](../proto9/spec/impl/std/limit/readme.md)"
     ]
+  },
+  "agent-signals": {
+    "title": "agent 的強制指令（停、暫停、繼續、改方向），像 SIGINT／SIGSTOP；優先級不高",
+    "status": "open",
+    "since": "2026-12-21",
+    "what": [
+      "他 12-21 晚：「的確要有強制性的一些指令，放入待辦吧，但優先級不高，畢竟真的有需要的話，kernel那邊有pid。」",
+      "緣起：GPT 系做到一半自己停所以用 goal set；sol 的工作排隊進去後難中途改。每個 agent 收到後的反應要一致。算 kernel 那塊。"
+    ],
+    "next": "優先級不高，有需要時 kernel 有 pid 可用；等排。",
+    "see": [
+      "[aos-outcomes](later.json)"
+    ]
   }
 }
