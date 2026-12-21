@@ -48,7 +48,7 @@ The timer proc looks at the clock at least once a second.
 
 ## Failure
 
-`"output"` of `timer_failed` holds the last 5 lines of the target's stdout.
+`"output"` of `timer_failed` holds the last 5 lines of the target's stdout. Only the last 64 KiB of the target's output is kept while it runs.
 
 ## timer's log
 

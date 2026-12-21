@@ -40,3 +40,9 @@ When agent runs the llm, also include these in env:
 ### The llm adds from itself
 
 The llm program therefore has `AOS_AGENT_SELF`. To include from in its say, ask, and chat calls, it writes `--from` itself. Without it, there is no from; nobody adds it for the llm.
+
+## Contents
+
+| Group | Name | What it is |
+|---|---|---|
+| Declaration | [decl.json](decl.json) | Read-only requires of an agent that carries llm-self: the extension is listed and `X/agent/meta.json` names it in `"ext"`; `_note` names the heading of each |

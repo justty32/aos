@@ -48,3 +48,9 @@ Allow concurrent calls without waiting for one another. When MCP cancels a call,
 ### Notify when the list changes
 
 A tool may add or remove tools, so list them again after every call. If the list differs from the last one returned, send MCP's `notifications/tools/list_changed`.
+
+## Contents
+
+| Group | Name | What it is |
+|---|---|---|
+| Declaration | [decl.json](decl.json) | Read-only requires of an agent that carries aos-mcp: it carries the extension and `tools ls -j` answers; an MCP stdio exchange with `aos-mcp X` (and with X omitted) lists the same tools as `X agent tools ls -j`; `_note` names the heading of each |

@@ -1,7 +1,7 @@
 # aoscaller.py: one call from the caller's side -- run_capture runs a file or an exec metatable with all output collected
 # (timeout, cancel, "could not be started"); req_capture and req_stream send a request to a .sock or .in/.out through aosreq.
 # Ending what it ran: aoskill (killpg, killtree, ...), its names given on from here (aoslib takes them with the rest).
-import os, subprocess, threading, time
+import collections, os, subprocess, threading, time
 
 import aospath
 from aoswire import err_text
@@ -23,7 +23,7 @@ def req_stream(t, argv, in_file, write, write_err=None):
 
 
 def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=None, cwd=None, nostart=None,
-                partial=False, stderr=subprocess.STDOUT, maxout=None, before=None):
+                partial=False, stderr=subprocess.STDOUT, maxout=None, before=None, keep=None):
     """Run t (a file, or a folder with an exec metatable) with all of stdin given and all output collected: (exit code,
     text). 127 = t is not there, 126 = cannot be run. 124 = timed out, 130 = cancelled (both kill the process group and
     everything below it: killtree).
@@ -32,6 +32,7 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     partial: on a timeout or a cancel, give what the callee had printed so far instead of "timed out" / "cancelled".
     stderr: where the callee's stderr goes (joined to stdout unless told; X tooldef: away, "Only stdout is the result" in aos-spec/llm/tooldef).
     maxout: at most this many bytes of output are taken; more ends it as a timeout does (killtree): 1, an English line (ours).
+    keep (bytes): only the last this many bytes of output are held (older ones dropped, the callee keeps running; maxout stops it).
     procs (a set): p is in it while it runs, for another thread's killtree/killpg (kill_children); p is reaped only under
     p.aos_lock, so those never signal its pid once it was given out again.
     before: called once t is found, right before Popen (t is not looked up again); what it returns, unless None, is
@@ -74,7 +75,7 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     p.aos_lock = threading.Lock()
     if procs is not None:
         procs.add(p)
-    buf = []
+    buf = collections.deque()
 
     def feed():
         try:
@@ -84,13 +85,22 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
             pass
 
     def drain():
-        n = 0
+        n = held = 0
         for b in iter(lambda: p.stdout.read1(65536), b''):
             n += len(b)
             if maxout is not None and n > maxout:
                 over.append(1)
                 break
             buf.append(b)
+            if keep is not None:      # drop from the front: held stays <= keep (the first kept chunk is cut)
+                held += len(b)
+                while held > keep:
+                    cut = held - keep
+                    if cut >= len(buf[0]):
+                        held -= len(buf.popleft())
+                    else:
+                        buf[0] = buf[0][cut:]
+                        held = keep
     threading.Thread(target=feed, daemon=True).start()
     td = threading.Thread(target=drain, daemon=True)
     td.start()
@@ -105,7 +115,7 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
                 _reap(p)
                 if partial:
                     td.join(1)
-                    return why()[0], b''.join(buf).decode('utf-8', 'replace')
+                    return why()[0], b''.join(list(buf)).decode('utf-8', 'replace')
                 return why()
             time.sleep(nap)
             nap = min(nap * 2, 0.03)
@@ -115,4 +125,4 @@ def run_capture(t, argv, data=b'', timeout=None, cancel=None, env=None, procs=No
     finally:
         if procs is not None:
             procs.discard(p)
-    return p.returncode, b''.join(buf).decode('utf-8', 'replace')
+    return p.returncode, b''.join(list(buf)).decode('utf-8', 'replace')

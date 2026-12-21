@@ -10,6 +10,7 @@ from timercmds import local, next_on_grid
 LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed ("Missed" in aos-spec/agent/timer)
 TICK = 1.0              # it looks at the clock at least once a second ("Due" in aos-spec/agent/timer: at most 1 s late; and a clock set forward is seen)
 TAIL = 5                # timer_failed "output": the last 5 lines
+KEEP = 65536            # 64 KiB of a target's output held while it runs: as much as a sender reads of a mail door's answer (aos-spec/agent/mail)
 
 
 def log(msg):
@@ -84,7 +85,7 @@ class TimerClock:
             ns['why'] = str(e)
         else:
             rc, out = L.run_capture(words[0], words[1:], base64.b64decode(t['stdin']), timeout=t['timeout'], cancel=self.quit,
-                                    env=env, cwd=cwd if os.path.isdir(cwd) else None, nostart=ns)
+                                    env=env, cwd=cwd if os.path.isdir(cwd) else None, nostart=ns, keep=KEEP)
         if ns.get('why'):      # "Failed" in aos-spec/agent/timer: cannot be called -> "exit" null, the English in "output"
             rc, out = None, L.err_text(f'cannot be called: {ns["why"]}')
         with self.cv:
