@@ -1,0 +1,4 @@
+# Exercise agent conversation and branches only on private fake-llm fixtures.
+agent	am-main
+agent	am-branch
+agent	am-llm

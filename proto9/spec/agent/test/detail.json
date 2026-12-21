@@ -1,0 +1,14 @@
+{
+  "_note": "0: agent status probe. 1: detail.md: argument splitting, history ranges, numbering, and long entries.",
+  "envs": {
+    "AM_RANGE_OUTSIDE": "range \"8-3\" is outside 1-7",
+    "AM_RANGE_OUTSIDE_ZERO": "range \"0\" is outside 1-7",
+    "AM_RANGE_REVERSED": "range \"-1--3\" ends before it starts (7-5)",
+    "AM_RANGE_BAD_ALL": "bad range \"--all\": use N, A-B or A-; a negative number counts from the end (-1 is the last entry)",
+    "AM_RANGE_EMPTY": "range \"-1\": the history is empty"
+  },
+  "requires": [
+    ["aos", "req", {"$env": "AOS_OBJ"}, "agent", "status"],
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/detail.sh"}], "timeout_ms": 10000}
+  ]
+}
