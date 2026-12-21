@@ -7,3 +7,4 @@
 | 份 | 一句話 |
 |---|---|
 | [newcomer-r3-1221](newcomer-r3-1221/README.md) | 新人測試第三輪（釘 1ff934c05、全程 haiku）：K11 修好，兩隻全新 eca 照 ask 自己加 kernel 領域、在底下起 human，沒要人同意；剩 human 的固定句仍被當成沒回答。 |
+| [ext-register-1221](ext-register-1221/README.md) | ext-register-1221：擴充自己登記的後幾批照 12-21 的 HEAD 重排成提案、審過；agent-clear、image-gen 兩線正改同一批檔，每批都撞，先停在提案，等它們交了從 4a 開工。 |

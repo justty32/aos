@@ -5,12 +5,13 @@
     "status": "open",
     "what": [
       "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
-      "6 往上指的 import（agent.py 拼 9 個擴充、agentcalls→ecaclaude、agentext→ecalib、agenthelp→mailspool、agenthist／agenttalk→agentmedia、agentcompact→eca*、mailgatefree→ecalib）要改成擴充自己登記之類的做法，是真的改程式；先寫提案，新模組名由使用者定。第 1 批已做（19807210a、0525cf9f0），剩後幾批。",
+      "6 往上指的 import 改成擴充自己登記（PLUG 加掛點，12-17 已裁）。第 1 批已做（19807210a、0525cf9f0）。12-21 線 ext-register-1221 照 HEAD 重量、重排剩下幾批（4a、2、3、4b、5、6），新出現的 agentext→agentclaude、agenthelpagent→timerusage、agentextllm→mailgatefree、agenttools→eca 都放進同一套，不用新名字（eca_ext.py、eca_claude_compact.py 12-17 已裁）；提案審過。程式沒動：agent-clear-1221 沒交的檔與 image-gen-1221 認領的 agent.py、agentround、agentcompact、agentmedia 每批都撞。",
       "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條剩的 tool/ 註解與 lualib 舊條號 12-20 small-fix-b-1220 換成節名。"
     ],
-    "next": "剩第 4 條（不急）、第 6 條（ext-register，剩後幾批）。",
+    "next": "剩第 4 條（不急）；第 6 條等 agent-clear-1221、image-gen-1221 交了，照 thinking/2026-12/21/ext-register-1221/02-plan.md 先做 4a（read_levels 搬進 agentsrc），再 2、3、4b、5、6。",
     "see": [
-      "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
+      "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)",
+      "[ext-register-1221](../thinking/2026-12/21/ext-register-1221/README.md)"
     ],
     "since": "2026-12-17"
   },
