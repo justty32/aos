@@ -1,0 +1,6 @@
+{"_note": "0: kernel probe. 1: registry.md: default and malformed conf save, startup latches the switch, and saving off preserves and avoids old instances.",
+  "requires": [
+    {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/registry.sh"}], "timeout_ms": 12000}
+  ]
+}

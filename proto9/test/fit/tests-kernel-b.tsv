@@ -1,0 +1,2 @@
+# Adds the private carrier cell of proc/kernel: as-kernel.sh (domain removal and re-add) and log.sh run on it; registry.sh and rename.sh run on ka-kern.
+proc/kernel	kb-carrier

@@ -49,6 +49,7 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | `tree-test-proc.sh` | `tests-proc.tsv` | decl-wave2-1221 | holders that fire hooks: tp-main, tp-log, tp-hook, tp-hookd |
 | (none) | `tests-cmd.tsv` | decl-wave2-1221 | base/cmd on the aos executable (aos-cmd); the tests make their own temp folders and ptys |
 | `tree-test-kernel-a.sh` | `tests-kernel-a.tsv` | decl-wave2-1221 | ka-kern, a kernel under root whose children the proc/kernel tests start and remove |
+| `tree-test-kernel-b.sh` | `tests-kernel-b.tsv` | decl-wave2-1221 | kb-carrier, an agent carrying kernel (as-kernel, log); the other proc/kernel tests skip on it after the probe |
 | `tree-test-llm-kernel.sh` | `tests-llm-kernel.tsv` | decl-wave2-1221 | tl-kernel (an llm kernel of fake models) and tl-carrier (an agent carrying llm); the tests run only on these |
 | `tree-agent-timer.sh` | - | timer-src-1220 | needs only: the timers an agent source carries |
 | `tree-base.sh` | `kinds-base.tsv` | decl-base-1220 | home; positive controls on core objects |

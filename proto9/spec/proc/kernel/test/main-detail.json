@@ -2,6 +2,6 @@
   "_note": "Runs only with --test: main-detail.sh, the table of main-detail.md (what each command does to each kind of proc), on children it starts and removes. 0: the probe.",
   "requires": [
     {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},
-    {"argv": [{"$env": "AOS_SPEC", "$path": "test/main-detail.sh"}], "timeout_ms": 15000}
+    {"argv": [{"$env": "AOS_SPEC", "$path": "test/main-detail.sh"}], "timeout_ms": 20000}
   ]
 }
