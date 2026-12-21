@@ -3,7 +3,7 @@
 # Each done (re)sets one timer on X, named compact-idle, that calls "X agent compact" after IDLE (X/agent/compact_idle, one
 # line, a timer duration like 3600 or 1h; 1h when there is none): an agent idle that long compacts, so the next call does not
 # pay for a long conversation whose prompt cache has expired. A new round before then ends in done again and moves the timer.
-X=$(python3 -c 'import json, sys
+X=$(python3 -I -c 'import json, sys
 try:
     print(json.load(sys.stdin).get("agent") or "")
 except Exception:

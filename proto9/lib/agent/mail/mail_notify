@@ -3,7 +3,7 @@
 # Says one line to the agent itself: "[mail] N new: #n from <short name> (<the whole root>) [topic]: <title>; ...
 # [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each), --from the letters' sender when they
 # all have one, else the event's "agent" (a hook has no AOS_AGENT_SELF, "No --from, no from" in aos-spec/agent/from).
-line=$(python3 -c 'import json, os, sys, unicodedata
+line=$(python3 -I -c 'import json, os, sys, unicodedata
 try:
     e = json.load(sys.stdin)
 except Exception:

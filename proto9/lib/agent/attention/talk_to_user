@@ -3,7 +3,7 @@
 # "Spoken rounds are passed on" in aos-spec/agent/attention: put on by "X ext add attention", taken off by "ext rm"; the work
 # (the parked round becomes one ask) is done by the agent itself, where the round is. The round itself stays parked.
 ev=$(cat)
-agent=$(printf '%s' "$ev" | python3 -c 'import json, sys
+agent=$(printf '%s' "$ev" | python3 -I -c 'import json, sys
 try:
     print(json.load(sys.stdin).get("agent") or "")
 except Exception:
