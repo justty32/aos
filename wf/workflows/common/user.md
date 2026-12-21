@@ -62,7 +62,7 @@ litellm（`localhost:4000`）歸 llm-proxy 管（它在 `~/repo/llm_proxy` 做�
 - **一堆待裁做成桌面網頁**：每份計畫一個自含的 HTML（圖多、只講結論、白話、細節摺疊、題號標好），放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`（他 12-18 的話）。
 - **派工的模型**（12-19 傍晚改）：fable 負責架構規劃與複雜設計；opus 是主力，帶隊指揮；sonnet 是碼農與雜工（haiku 也可收資料）。小東西不用交給 fable。
   - **公司（12-21 起）：opus 只指揮協調，事情盡量給 sol 做**（他：「跟opus們說，請他們盡量只作為指揮協調，事情盡量讓sol去做」）。sol 是 repo-aos 底下照 fsm-sol 起的 fsm agent（sol3～sol9，ChatGPT 經 llm-proxy、公司的 token），cwd 是 repo，能讀寫 repo 檔、沒有 shell；呼叫 `wf/tools/aos-clean req <K>/kernel/procs/solN agent ask --queue -t 1800 '<任務>' </dev/null`，帶隊的看 git diff 再收。GPT 系（sol、astra）用 `agent goal set` 使喚，不然容易做到一半自己停；它們愛做測試，任務裡寫明只做必要的（他 12-21）。要 shell 的（跑測試、git、scratch）才派 sonnet，範圍要窄。**wca（MaiGPT 網頁那隻）不碰 aos 的任何東西**：不讀 aos 的檔、不派 aos 的工作、不把 aos 的內容寄給它（MaiGPT 是公司的服務，aos 是他私人的專案，公司政策不好交代；他 12-21「別讓wca碰aos的事。這樣公司政策不好交代」）。wca 只做公司的事。
-  - **公司區網的 qwen4（llm-local）隨便用，也可以做 aos 的工作**（他 12-21「這個qwen4我們就可以隨便用了」「可以做aos的工作」）：`aos req ~/aos/run/root/kernel/procs/llm-local llm call --model qwen4-35B-A3B`，不用錢，跟 haiku、luna 一樣當便宜模型測；那台是同事的、只有一個 slot 和他的 Open WebUI 共用，llm-local 已限一次一個；同事要用時他會說，沒說就盡管用（他 12-21）。
+  - **公司區網的 qwen4（llm-local）隨便用，也可以做 aos 的工作**（他 12-21「這個qwen4我們就可以隨便用了」「可以做aos的工作」）：`aos req ~/aos/run/root/kernel/procs/llm-local llm call --model qwen4-35B-A3B`，不用錢，跟 haiku、luna 一樣當便宜模型測；那台是同事的、只有一個 slot 和他的 Open WebUI 共用，llm-local 已限一次一個；同事要用時他會說，沒說就盡管用（他 12-21）。那台變慢或斷線時，先停下來、以同事的為主（他 12-21「那就先停下來，以同事的為主」）。
   - 實作：opus 帶隊，sonnet 寫；要架構或難的設計才請 fable 出規劃，fable 規劃完就離場，不留著帶隊等人。實作的漏洞底下的人補，架構缺失才再請 fable。普通小任務也一樣：opus 帶隊、sonnet 做事，窗口不單派一隻 sonnet 或 opus 自己做完（他 12-19 晚）。
   - 任務書寫明要看的檔與段落；大檔先 `grep -n` 再讀需要的段，不整檔 cat。一個 agent 做一件事，約 60 輪或 context 約 10 萬就交接換人（token-cost-1219）。
   - 調查：opus-A 指揮；opus-B 帶 sonnet／haiku 收資料、匯總交 fable；fable 出結論，要補料由 opus-B 帶人再收，審過、細化。
