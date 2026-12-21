@@ -22,7 +22,7 @@ With only say and ask, agents cannot communicate while the other side is stopped
 | Main | [main/send.md](main/send.md) | Numbers, sending (`send`), reading (`ls`, `show`, `rm`) |
 | Main | [main/event.md](main/event.md) | The event `new_mail`, who can use it, log; hooking up to agent (requests, mail door, taking in letters at start, stopping) |
 | Details | [main/detail.md](main/detail.md) | Edge cases of some rules in main: `put` checks, `send -j` and `--re`, `ls` and `show` formats, the line `mail_notify` prints |
-| Declaration | [decl/](decl/main.json) | Read-only requires of an agent with a mailbox, one file per page (`main.json`, `send.json`, `event.json`, `detail.json`): the delivery program is there and refuses bad letters and other words, `show`/`rm` of a missing number and refused `send` forms change nothing, `ls` columns and filters, `hook ls` has `new_mail`, no stderr; each `_note` names the heading of every require |
+| Declaration | [decl/](decl/main.json) | Read-only requires of an agent with a mailbox, one file per page (`main.json`, `send.json`, `event.json`, `detail.json`): the mail door is there and refuses bad letters and other words, `show`/`rm` of a missing number and refused `send` forms change nothing, `ls` columns and filters, `hook ls` has `new_mail`, no stderr; each `_note` names the heading of every require |
 | Implementation | [impl.md](impl.md) | Not required by the spec: where the shipped `mail_notify` is, and `mail_gate`, a hook that can stand in for it |
 
 Runnable files: none.
