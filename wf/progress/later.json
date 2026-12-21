@@ -89,7 +89,27 @@
     "see": [
       "[limit main](../proto9/spec/impl/std/limit/main.md)",
       "[limit ways](../proto9/spec/impl/std/limit/ways.md)",
-      "[resource-framework 線](../thinking/2026-12/21/resource-framework-1221/README.md)"
+      "[resource-framework 線](../thinking/2026-12/21/resource-framework-1221/README.md)",
+      "[aos-C（可量化的東西是它的基本結構之一）](later.json)"
+    ]
+  },
+  "aos-c": {
+    "title": "aos-C：一或多個 UTF-8 文字檔，經一或多個（可串聯的）轉換器，成為某一版 aos 標準 spec 能 exec 的東西；排很後面",
+    "status": "open",
+    "since": "2026-12-21",
+    "what": [
+      "定義（他口述、窗口潤色，等他定稿）：「aos-C：一或多個 UTF-8 文字檔，經過一或多個轉換器（可以串聯）之後，成為某一版 aos 標準 spec 能 exec 的東西。」以 aos-2026 版 spec 為目標的就叫 aos-C26。英文：aos-C: one or more UTF-8 text files that one or more translators, possibly chained, turn into something a given aos standard spec set can exec.",
+      "他 12-21 晚：「最終要能夠轉換成指定的aos界面集合，(不管中間需要跨多少轉換器都可以，所以gcc也有很多種，並且可以串聯)，比如aos-2026版的spec，于是這就是aos-C26標準。若無法最終變成aos標準spec可以exec的，那就不是C。」「總之，C語言就是把一個東西，轉換成另一個東西」",
+      "緣起（他）：aos 底下沒有固定的基礎（不像 C 底下是馮紐曼機的組合語言），所以沒有唯一的 C，「而是大家各自基於需求，去拼裝出自己的C語言」；學 C 的精神弄統一的抽象模型。以 unix 路徑樹為共識，可用 .lua、.py、.cpp 甚至隨口說（讓 agent 弄）描述一棵樹，「就好比C ABI各家程式語言都支援一樣」；藍圖（proto9/tool/blueprint）是第一個綁定，aos-blueprint read 是反方向。",
+      "五個基本結構（他）：可量化的東西（才有 if/else；接 cost-types）、引用別的定義（include）、檔內產生新定義、結構體、函數。他：「其實就是說說，不會有一個lint檢查器來嚴格檢查，就是想遵守就遵守，不遵守也沒差的可選項...只是說若遵守了這些，會更好用。」",
+      "他想要的樣子：看過 spec 只有模糊理解就寫 pseudo code，如 if agent-bob-def.instance() == NULL then if agent-alice-def.cost<be_money>() > 100 USD then kernel-local-llm.req.exec(agent-cathy-def, system=\"quickly do something\")；AI 修語法、發現 alice 的成本沒定義換成錢就報錯，修好後編譯成可 exec 成 proc 的原始碼（資料夾或普通 .py）。窗口補：錯最好由 spec 機械判出、不靠 AI 猜，所以上層要嚴格的 spec 格式；instance() 等於反過來用 decl（找出合的）；條件讀的是活樹某一刻的讀數，不像 C 的記憶體不會自己變，這點要寫進規範。",
+      "插話（他）：「spec的互相引用和繼承，是界面的v1.1,v1.2-yy這種升級或變體的基礎，之後得找時間處理。」"
+    ],
+    "next": "排很後面（他「之後有空再來把這個規範上層的稍微弄嚴謹一點...這會排在很後面」）。定義那句等他定稿；spec 引用與繼承（版本、變體）之後找時間處理。",
+    "see": [
+      "[cost-types](later.json)",
+      "[藍圖工具](../proto9/tool/blueprint/README.md)",
+      "[writing-decl](../proto9/spec/spec/writing-decl.md)"
     ]
   }
 }
