@@ -10,29 +10,28 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-21 14:45（公司）——alt（窗口），compact 前
+## 2026-12-21 16:20（公司，17:00 關機前）——alt（窗口）
 
-寫的人：alt。回覆繁中，白話、短，先講結論。opus 只指揮，事情給 sol（goal set＋say；sol 常偷改沒點名的行，一定逐行看 diff；sol9 最常犯，ext-register 已改用 sol8、sol6）。設計題由 fable／astra／argon 三方一起做、互相討論（user.md 已記）。wca 不碰 aos；qwen4 那台變慢就停、以同事為主（現在停著）。
+寫的人：alt。回覆繁中，白話、短，先講結論。opus 只指揮，事情給 sol（goal set＋say；逐行看 diff；sol9 不用、sol8 常多改）。設計題 fable／astra／argon 三方。wca 不碰 aos；qwen4 等同事。llm-proxy 同時上限他 12-21 調到 10。
 
-### 他 compact 後要接的：資源框架（resource-framework-1221，opus 帶隊、背景跑）
-- 題目：他 12-20 第 749 段的「kernel 管資源的通用框架」：cost 介面、stat 介面、介面的介面（stat 怎麼 add／sub、兩個時間點的 diff），llm kernel、eca-kernel、attention、將來信任 kernel 共用一個 lib。
-- 進度：sol 收料完（thinking/2026-12/21/resource-framework-1221/survey/ 五份）；初稿 fable.md、argon.md 已在 drafts/，astra 的還在寫。
-- 兩份初稿的共識：stat 是一個時間點的扁平 JSON 讀數；「格式」給每欄一個 kind（counter、gauge、peak…），kind 決定怎麼 sub／add；cost 也是一個 stat（宣稱一次呼叫會造成的差值）；一個小 lib 只做 sub/add/merge，不管政策；不用的 kernel 照樣合法。
-- 兩份目前的分岔：stat 叫 `stat` 還是 `readings`（fable 推 readings、argon 推 stat）；cost 檔放 `X/.cost` 還是 `X/cost.json` 或不放檔；cost 一個數還是區間；kind 只用宣告式還是可掛程式；limits 要不要加 min（信任用）。
-- **他說「我要補幾句」**：已叫帶隊的三份初稿寫完先停，討論輪等他的話轉過去才開。**他的話一到，SendMessage 給那條線（agent id acdee9f8293a32215）**。
-- **他說「報告弄好後先不要交出去」**：不 commit、不做桌面網頁、只回報 alt 等著。
+### 明天早上第一件：換版（他裁「明天早上換」）
+- 跟 ops 約（它說 17:00 關機，要留餘裕），照 wf/workflows/dev-env/04 用保險 session（tmux -L aos-guard、env -i）裝 git archive、停起、驗。
+- 同時 comp-wsl 裝 Windows 那邊（他裁「明天早上裝」）：git pull C:\code\repo\aos、win-fsm\install.py 進 C:\code\aos\home、他的 Windows kernel 重起、kernel exec fsm-win-sol；之後在 comp-wsl 身上掛轉信鐘 win-fsm-relay（他裁）。
+- 換版前先把沒交的線收完（下面），換版前可再跑一次 fit。
 
-### 其他在跑的（背景 agent）
-- ext-register-1221 第四棒（a82c2b899f0fafb5d）：第 5、4b、6 批，sol8、sol6。已交 4a ae91ff102、2 1531960ab、3 eb3177256。
-- fit 重跑（a3dc361f2034910eb，sonnet）：負載低時確認 fit 不過都是逾時。
-- spec-zh sync（背景殼，log ~/aos/scratch/spec-zh-sync-1221.log；要帶 SPEC_ZH_PROXY=/home/guanyu/aos/run/root/kernel/procs/llm-proxy，工具預設是家機路徑——該修）。
+### 沒交、留在工作樹的（各線 README 有交接）
+- ext-register-1221 4b：19 支檔寫好審好，全套測試沒跑完（登入逾時斷）；清單 ~/aos/scratch/ext-register-1221/b4b/files.txt、ops.json。剩：兩套全測＋hw.sh → 交 4b → 第 6 批文件 → 關 after-promote-fixes。
+- decl-shell-1221（他三句：預設 bash、decl 可字串／陣列／物件、use／use-way／envs 都可不寫，預設 bash、shell、不加）：規範已審；檢查器與測試（sol4 寫）未審未跑；41 份 test json 加了 use_way。交接 thinking/2026-12/21/decl-shell-1221/README.md。
+- resource-framework-1221：報告做好，他說「報告弄好後先不要交出去」——不 commit、不做網頁。等他裁 adoption.md 的 A～D（A cost.json／exec.json／profile.json；B .add/.sub 放格式夾或值身上；C readings／stat；D 宣稱與讀數可放物件值）。他還沒選。
 
-### 今天下午做完的
-- 14:00 換版：保險 session 從 git archive 裝 ec67b029b、13:58 停起，全過；舊 home 已刪；ops 確認沒掉信。之後的 commit（small-fix 7891e6443、ext-register 2/3、status-pictures 5437cb8d4、newcomer-r4 ad91034ba 等）等下次換版。
-- 新 fsm agent `fable`（repo-aos 底下，llm-proxy anthropic-fable --effort high，按 token 計費）。llm-proxy 登記 `smart-and-can-draw-image`（openai-image-gen、luna low）；llm-local 開 --effort、qwen4 預設 low。peer-manjaro 加 --eca-kernel（其餘早就有）。
-- 他今天裁的：decl 放寬（刪 aos decl --check、"optional": true）、第 3 波不做；檔尾換行改測試交修正；attention 頭尾標點不算；~/.claude 痕跡不用清；~/aos/mnt 舊掛載他自己處理。
+### 今天下午交了、等換版的
+small-fix 7891e6443、small-fix-2 44040124d＋7dc941398（K18～K21、llm 擋沒 text 的訊息、spec-zh 路徑；K22 放不下沒改）、ext-register 3 eb3177256＋5 3851a53b2、status-pictures 5437cb8d4、newcomer-r4 ad91034ba、根 README c6b97aedc＋82aeb5ed0（plan9 口吻）＋中文版 fdabd14ab。
 
-### 下一步
-- 新人第四輪 K18～K22（文件與提示一兩句）派一條小修；llm 訊息用錯鍵（content）時默默送空題目——應報錯，併進去；spec-zh 預設路徑寫死家機也併進去。
-- W 與 test 加 --log 要刪掉重建，等 wca 沙箱重建 test 時一起做。
-- 17:00 照例推 aos 與 aos-comp-wsl（只 main、有衝突停）。
+### 明天要開的
+- aos 寄信認得 Windows 的指標檔 .sock（他裁「要改」）：等 comp-wsl 寄需求檔路徑，開一條小線，跟換版一起上。
+- 新人第 1 站照 readme-zh-check-1221 README 的作法跑（新 README）。
+- spec-zh 還缺 13 頁（3 頁被「程序」擋、2 頁程式碼標記、2 頁過時）。
+
+### 其他
+- Windows 第一隻 fsm agent 在 comp-wsl 做完（313d883、cc68b9c、b058f88；80/80、真跑一輪 luna、與 WSL 互寄）。名字他定：win-fsm、fsm-win-sol、測試用 luna low。wca 沙箱等 Windows 好了再推（他）。
+- 登入逾時時活樹幾支會自己重起的行程（comp-wsl 的 eca、fable listen、control_sender 底下 fsm-text）有線回報不見；16:18 查 kernel ls 都 running。
