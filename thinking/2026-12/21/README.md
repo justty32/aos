@@ -11,3 +11,4 @@
 | [sys-trim-1221](sys-trim-1221/README.md) | 系統提示減字：system.md 239→199 words、eca-claude-system.md 106→100，合計 299（04 的上限 200／100／300），意思一條不少，1ff934c05 那句（照請求或信加 kernel 領域、在底下起 agent 是平常的工作、不用誰同意）原意保留。 |
 | [webchat-pageerr-1221](webchat-pageerr-1221/README.md) | webchat-pageerr-1221：MaiGPT 跳「請求出錯，請稍後重試。」卻被報成「too long?」——頁面腳本改成看得到頁面提示（寄 comp-wsl 0.3.13）；W 不再把頁面拒收的訊息記成已送出；gap 改從上一件做完起算、MaiGPT 設 5 秒（他裁）。 |
 | [decl-wave2-1221](decl-wave2-1221/README.md) | 線 decl-wave2-1221 做 decl-all 第 2 波（各規範夾的 test/ 檢查）：計畫經 Argon 審、採納後分十二條子線施工；第 3 波只出計畫，等他決定做不做。 |
+| [agent-clear-1221](agent-clear-1221/README.md) | agent-clear-1221：他 12-21 要 `agent clear`、`history rm --all`、範圍寫法（含負數）寫進說明、`agent listen` 不給 id；走正規流程（蒐集、fable 設計、Argon 審、施工）。 |

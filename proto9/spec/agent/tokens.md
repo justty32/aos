@@ -31,7 +31,7 @@ The agent keeps two records:
 - last: the latest model call's usage, unchanged; if that call had none, it is unknown.
 - total: since this agent first started, the number of successful calls (exit code 0, readable reply), how many had usage, and the sums of `in` and `out`. Also sum `cache_read`, `cache_write`, and `fresh` where present; a call without a key adds nothing, and a key never present is not listed. Do not sum other keys.
 
-Both follow "Carry on from the instance" in main: they keep counting after a restart. There is no reset command.
+Both follow "Carry on from the instance" in main: they keep counting after a restart. There is no command that resets `total`. `last` becomes unknown after `compact` and after `clear`, until the next model call.
 
 ## tokens
 

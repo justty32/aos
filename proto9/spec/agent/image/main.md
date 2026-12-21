@@ -76,7 +76,7 @@ Keep the copy under `X/agent/` in the instance; its location and file name are u
 
 ### No entry, no image
 
-When an entry is gone, do not keep its images: this includes `history rm`, `set`, `summarize`, `ctl cancel`, an ask withdrawn automatically on timeout, a block by `before_received`, and replacement by someone else (for example with one summary).
+When an entry is gone, do not keep its images: this includes `history rm`, `set`, `summarize`, `clear`, `ctl cancel`, an ask withdrawn automatically on timeout, a block by `before_received`, and replacement by someone else (for example with one summary).
 
 Keep a copy if another entry still points to it.
 

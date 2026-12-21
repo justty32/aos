@@ -1,4 +1,4 @@
-This file contains main of the agent spec (ctl, status, history): the agent's own control and state, conversation record, and system prompt.
+This file contains main of the agent spec (ctl, status, history): the agent's own control and state, conversation record, clear, and system prompt.
 
 # agent: main (ctl, status, history)
 
@@ -75,17 +75,41 @@ agent commands never print to stderr: by default, stderr is mixed with stdout an
 
 `X agent history`: its conversation.
 
-- `ls`: one entry per line (line number, role, content); line numbers start at 1.
-- `append`: add one entry at the end; content comes through stdin; `--role` sets the role (default user).
-- `rm <range>`: delete a range.
-- `set <line>`: replace that entry; new content comes through stdin. The new entry is plain text.
-- `summarize <range>`: replace a range with one entry; content comes through stdin.
+- `ls`: print entries with their numbers, one per line (line number, role, content); line numbers start at 1.
+- `append`: add one entry at the end; the text comes through stdin; `--role` sets the role (default user).
+- `rm <range> | --all`: take out a range of entries, or all of them with `--all`.
+- `set <line>`: replace that entry with the text on stdin. The new entry is plain text.
+- `summarize <range>`: replace a range with one entry holding the text read from stdin. It calls no model; for a model-written summary, use `agent compact` if the agent has compact.
 
-For the range, truncation, `-j`, and how tool calls appear in `ls`, see details.
+`append`, `set`, and `summarize` read stdin to its end; from a terminal they wait until Ctrl-D.
+
+For ranges (`N`, `A-B`, `A-`, and negative numbers that count from the end), truncation, `-j`, and how tool calls appear in `ls`, see details.
 
 ### When history is changed
 
-Content replaced by `rm`, `set`, or `summarize` is not kept. If the conversation is changed while the agent runs, the change takes effect at its next model call. If a partial change leaves inconsistent content, whoever changed it handles that.
+Content replaced by `rm`, `set`, or `summarize` is not kept. `rm --all` edits the record and checks nothing; `clear` starts a new conversation: see "clear". If the conversation is changed while the agent runs, the change takes effect at its next model call. If a partial change leaves inconsistent content, whoever changed it handles that.
+
+### clear
+
+`X agent clear`: start a new conversation. The agent stays what it is and forgets what was said. It is to `history rm --all` what `compact` is to `history summarize`. It takes no arguments and prints nothing; exit code 0 means it is done.
+
+- It empties history, and `last` in tokens becomes unknown (as after compact). On an eca or a wca, the conversation the CLI or the page keeps is forgotten too: the next round opens a new one (see "clear on an eca" in aos-spec/agent/eca, and "Four reasons to switch" in aos-spec/agent/wca).
+- It keeps the goal, the token totals, the message ids and the answers already given (ids are never reused; `listen` on an old id still works), tools, hooks, mail, timers, and the system prompt. Images of the emptied entries are dropped per "No entry, no image" in aos-spec/agent/image.
+- Messages in the inbox that the agent has not yet taken in stay there and go into the new conversation.
+- No event fires.
+- Empty history is not an error: exit code 0.
+
+It refuses, with a non-zero exit code and an English line on stdout, changing nothing. The checks run in this order, and the first that fails decides:
+
+- Any argument: exit code 2, `usage: agent clear`.
+- The agent is stopping: exit code 1.
+- On an eca, the screen is open or being opened: exit code 1; close the screen and run `clear` again.
+- A compact is running: exit code 1; call it again when it is done.
+- A round is unfinished (running, stopped by a failed llm call, parked, or queued for a rerun by `ctl retry`): exit code 1, and the line lists the ids of those rounds' messages.
+
+The check and the clearing happen as one step: no round and no compact can start between them.
+
+To clear a busy agent, run `ctl cancel` and then `clear`; if a new round started in between, `clear` refuses again, so repeat. An agent cannot clear itself from inside its own round, because that round is unfinished.
 
 ### system
 

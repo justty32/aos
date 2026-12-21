@@ -97,7 +97,7 @@ class CallsMixin:
 
     def h_agent(self, argv, stdin, out):
         if not argv:
-            raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|system|llm|tools|hook|emit|goal|tokens|'
+            raise L.UsageError('usage: agent say|ask|listen|chat|ctl|status|history|clear|system|llm|tools|hook|emit|goal|tokens|'
                                'compact|timer|mail|ext ...')
         sub, rest = argv[0], argv[1:]
         if sub in ('say', 'ask'):
@@ -166,6 +166,8 @@ class CallsMixin:
             return 0
         if sub == 'history':
             return self.h_history(rest, stdin, out)
+        if sub == 'clear':      # "clear" in aos-spec/agent: a new conversation (agenthist.py); not an extension
+            return self.h_clear(rest, out)
         if sub == 'system':
             if not rest:
                 with self.cv:

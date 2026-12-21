@@ -33,7 +33,7 @@ On each call, the adapter compares system and history with the record of what wa
 There are only four reasons to switch. This rule upholds "takes effect from its next model call" in "llm" and history in aos-spec/agent, and "as if this round never happened" in "ctl cancel".
 
 - Something the page will not change: `X agent llm set` changed W, the model, or the effort. A page conversation keeps its model once opened.
-- Something the page remembers but aos no longer has: history `rm`, `set`, `summarize` (including the compact extension replacing the conversation), or an appended assistant message; `system set`; `ctl cancel` dropping a round; or a message sent without an answer received (webchat's exit code 7, the adapter killed, or the agent stopped).
+- Something the page remembers but aos no longer has: history `rm`, `set`, `summarize` (including the compact extension replacing the conversation), `agent clear` (the next round opens a new conversation, and pastes the new history), or an appended assistant message; `system set`; `ctl cancel` dropping a round; or a message sent without an answer received (webchat's exit code 7, the adapter killed, or the agent stopped).
 - The conversation is no longer usable: if it is gone from the page (webchat's exit code 4), switch and paste everything immediately without failing this model call. Pasting everything still has only half the limit; if it exceeds that, return 6 per "Forced compacting" in the branch [long.md](long.md). If the conversation is full (webchat's exit code 6), compact first, then switch per "Forced compacting".
 - A person requests it: `X wca new`.
 

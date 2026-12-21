@@ -10,7 +10,7 @@ from agentbaseconst import (ASK_TIMEOUT, BEFORE_EVENTS, COMPACT_ASK, COMPACT_KEE
                             MEDIA_MAX_COUNT, PROC_ENV, SELF_ENV, TIMED_OUT, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, TIMERPROC,
                             TOOL_FAILED, TOOL_TIMEOUT)     # moved to agentbaseconst; callers still reach them as agentbase.X
 from agentbaseconst import LOG, MAIL_EXEC, TAKEN
-from agentbasecheck import not_absolute, check_event, check_hook_event, check_emit, from_check, parse_range   # noqa: F401  moved to agentbasecheck
+from agentbasecheck import not_absolute, check_event, check_hook_event, check_emit, from_check, parse_range, pull_range, count_error   # noqa: F401  moved to agentbasecheck
 from agentbasetext import ask_timeout_text, ask_stalled_text, image_way_out, ask_parked_text, stopped_text   # noqa: F401  moved to agentbasetext
 
 

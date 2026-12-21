@@ -12,6 +12,7 @@ This file lists the contents of the eca spec folder.
 | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
 | Branch | [restart.md](restart.md) | A new conversation every round |
+| Branch | [clear.md](clear.md) | `clear` on an eca: the CLI's conversation is forgotten and the next round starts a new one; refused while the screen is open |
 | Branch | [events.md](events.md) | Event files written by hooks: write only what is read, the steps event file and its limit |
 | Branch | [guard.md](guard.md) | The guard: a hook that stops three slips before a Bash step of the CLI, its mode, every start of the CLI, when it cannot be attached |
 | Branch | [eca-usage.md](eca-usage.md) | The command `eca-usage`: read the Claude account's used quota from `/usage` in an idle screen; output and exit codes |

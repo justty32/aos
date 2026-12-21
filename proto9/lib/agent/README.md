@@ -26,7 +26,7 @@
 - `agenthelpwords.py`：各級收哪些字的表（`WORDS`），哪幾級由別的部分答。
 - `agenthelpagent.py`：agent 那一域各級的列。
 - `agenthelpflags.py`：say、ask、mail send、status 的旗標說明。
-- `agenthist.py`：`agent history ls|append|rm|set|summarize`；eca 上 rm、set、summarize 一進門就拒（見 [docs/modules.md](docs/modules.md)）。
+- `agenthist.py`：`agent history ls|append|rm|set|summarize`、`agent clear`；eca 上 rm、set、summarize 就拒（見 [docs/modules.md](docs/modules.md)）。
 - `agenthook.py`：hook（notify 一列、blockable、before_tool 改參數、emit、`agent hook`）。
 - `agentround.py`：主迴圈與一輪（收話、問 llm、跑工具、收尾）。
 - `agentsave.py`：`PROC/agent/save.json` 的寫與讀。

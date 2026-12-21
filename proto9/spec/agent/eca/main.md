@@ -59,7 +59,7 @@ These three are left alone:
 
 ## history rm, set and summarize are refused
 
-The CLI keeps the eca's conversation, and aos does not change it. On an eca, `X agent history rm`, `set`, and `summarize` change nothing, whatever their arguments and stdin: return exit code 2, with one English line on stdout saying why, that nothing changed, and what to use instead. `ls` and `append` work as on any agent.
+The CLI keeps the eca's conversation, and aos does not change it. On an eca, `X agent history rm` (also `rm --all`), `set`, and `summarize` change nothing, whatever their arguments and stdin: return exit code 2, with one English line on stdout saying why, that nothing changed, and what to use instead (for emptying, `agent clear`). `ls` and `append` work as on any agent.
 
 - This holds for every agent declared eca, whichever CLI its llm runs, also while its llm is not a CLI adapter. An agent that runs a CLI adapter without declaring eca is not an eca and is not refused.
 - `X agent compact` and `ctl cancel` still change history as on any agent: compact replaces earlier entries with a summary, and `ctl cancel` drops a round not wanted.

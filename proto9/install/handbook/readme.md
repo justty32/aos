@@ -35,6 +35,7 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 # things
 
 - agent: a running agent, you or another. Talk to it, pause and cancel, compacting, goals, its model and tools. `doc/handbook/agent.md`
+- agent-history: the conversation: list, change, clear. `doc/handbook/agent-history.md`
 - mail: letters between agents. Send, read, answer; the title habit words. `doc/handbook/mail.md`
 - timer: run a program for an agent later or again and again. `doc/handbook/timer.md`
 - hook: run a program when something happens; the events. `doc/handbook/hook.md`
@@ -49,6 +50,6 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - webchat: a web chat page as a running thing. Send, conversations, limits. `doc/handbook/webchat.md`
 - source: a folder a kernel starts from. See its defaults, make your own. `doc/handbook/source.md`
 - decl: check that X fits a spec folder. `aos decl --check X --spec Y`. `doc/handbook/decl.md`
-- tool: a tool an agent may call. What it takes, where the shipped ones are, giving one to an agent. `doc/handbook/tool.md`
+- tool: a tool an agent may call. What it takes, the shipped ones, giving one to an agent. `doc/handbook/tool.md`
 - home: what is installed. The `aos` command, the folders, the three env names, which version. `doc/handbook/home.md`
-- pictures: how to draw a diagram or a status picture as text: ASCII, box lines, when to use SVG, one HTML page. `doc/handbook/pictures.md`
+- pictures: drawing a diagram or status picture as text: ASCII, box lines, SVG, one HTML page. `doc/handbook/pictures.md`

@@ -7,6 +7,7 @@
 # model call runs without it (agentecacall.py), watch and peek (agentecapeek.py), sentences joining a running turn off
 # screen (agentinterject.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
 # (agentscreen.py); the screen's slot at the eca kernel, when the eca's llm line names an eca kernel (--eca-kernel, agentecaslot.py).
+import os
 import time
 
 import aoslib as L
@@ -54,6 +55,16 @@ class EcaMixin:
         """eca-llm's own options ({'a2a', 'wait'}) on that llm line (llm_seen), {} when none."""
         # eca-a2a off when the source does not list it; a hand-written --a2a-unlisted counts for nothing, as for eca-llm
         return self.ext_a2a(E.a2a_of(E.agent_free(llm))) or {}
+
+    def eca_forget(self):
+        """"clear on an eca" in aos-spec/agent/eca: forget the CLI conversation, so the next round starts a new one: X/eca/session.json
+        and, for claude, X/eca/claude/recap.json (else the new one gets a recap of entries that are gone). A file that is not
+        there is fine. Not X/eca/claude/said.json and lost.json: they are keyed by the old session id, which is never used again."""
+        for name in (('eca', 'session.json'), ('eca', 'claude', 'recap.json')):
+            try:
+                os.remove(os.path.join(self.proc, *name))
+            except OSError:
+                pass
 
     def screen_name(self):
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF ("Blocked while the screen is open" in aos-spec/agent/eca)

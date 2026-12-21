@@ -43,11 +43,15 @@ class WcaMixin:
                           f"{c['webchat']}\t{c['session']}\n")
             return 0
         if sub == 'new' and not rest:       # "wca new" in aos-spec/agent/wca: from the next model call on, a new session (the transfer reads it)
-            os.makedirs(self.wca_dir(), exist_ok=True)
-            open(os.path.join(self.wca_dir(), 'new'), 'w').close()
-            log('wca new: the next model call opens a new session')
+            self.wca_forget('wca new')
             return 0
         raise L.UsageError(USAGE)
+
+    def wca_forget(self, why='clear'):
+        """The mark X/wca/new: from the next model call on, a new session ("wca new", and clear: "Four reasons to switch" in aos-spec/agent/wca)."""
+        os.makedirs(self.wca_dir(), exist_ok=True)
+        open(os.path.join(self.wca_dir(), 'new'), 'w').close()
+        log(f'{why}: the next model call opens a new session')
 
     def wca_after_start(self):
         """A wca without compact says so once at start (an over-long turn is then only cut: "Forced cutting from the

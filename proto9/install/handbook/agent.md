@@ -86,9 +86,12 @@ Spec: `iface/agent/main/ctl.md#/agent ctl`
   `echo 'the build is green' | aos req X agent history append`
 - Take entries 3 to 5 out:
   `aos req X agent history rm 3-5`
+- Start a new conversation:
+  `aos req X agent clear`
 
+All the words, the range forms (`rm -1`, `rm -3-`, `rm --all`) and `clear`: the page `doc/handbook/agent-history.md`.
 Mind: pause X first when you change it while it runs. `iface/agent/main/ctl.md#/ctl pause`
-Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `agent compact` or `agent ctl cancel`. `iface/agent/eca/main.md#/history rm, set and summarize are refused`
+Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `compact`, `clear` or `ctl cancel`. `iface/agent/eca/main.md#/history rm, set and summarize are refused`
 Spec: `iface/agent/main/ctl.md#/history`
 
 ## system
