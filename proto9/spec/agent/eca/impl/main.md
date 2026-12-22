@@ -20,6 +20,7 @@ Nothing here is required by the spec: another eca may keep its screen another wa
 - The name is `aos-eca-` and the first 10 hex digits of the sha1 of X's endpoint.
 - On that server the prefix key is Ctrl-] instead of Ctrl-b, and the status line says `detach: Ctrl-] d`.
 - tmux gives the screen its server's env, not the agent's. So open passes the agent's own `AOS_HOME`, `PATH`, `CLAUDE_CONFIG_DIR`, and `CODEX_HOME` (unsetting those the agent lacks), `AOS_AGENT_SELF`, and the `AOS_KERNEL` its tools get. Screens opened by kernels of two accounts each reach their own account's conversations.
+- Every call the standard eca makes on its screen (start it, set its keys, ask whether it is still there, read its text, send keys, close it, attach) is in one module, `lib/agent/eca/ecascreen.py`; nothing else runs tmux. A port to a system without tmux replaces that module alone (see "One module holds what differs" in aos-spec/impl/py/os).
 
 ## No open while running outside the screen
 

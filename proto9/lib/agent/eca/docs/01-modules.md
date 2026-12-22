@@ -17,7 +17,8 @@ eca-llm 那邊（照它走的路）：
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
 - `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、`X/eca`、給 CLI 的環境；`ecaopts`、`ecascreen` 的名字也從這裡轉出（`ecalib.split_llm` 等照舊）。
 - `ecaopts.py`：`eca-llm` 的旗標（`own_opts`）、agent 自己放的旗標、把 agent 的 llm 那行拆開（`split_llm`、`a2a_of`）。
-- `ecascreen.py`：畫面的名字、它自己的 tmux 伺服器、畫面上設的鍵、把終端機接上去（`attach`）。
+- `ecascreen.py`：畫面的所有 tmux 動作：命名、接上、開啟、設鍵、查還在不在、讀字、送鍵、關閉。
+  關閉＝停它自己的 tmux 伺服器，等 CLI 結束（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid），再移除留下的 socket。別處不直接叫 tmux，Windows 只換這一檔。
 - `ecamedia.py`：把這輪的圖交給 CLI（只有 claude）。
 - `ecaagy.py`：agy 那條路：經 `agy acp`（JSON-RPC）跑一輪。
 - `ecasleep.py`：`eca-sleep` 的共用部分。
@@ -30,6 +31,6 @@ agent 那邊（`agent.Agent` 的 mixin，`agenteca.PLUG` 列出）：
 - `agentecapeek.py`：`eca watch` 與 `eca peek status|usage`。
 - `agentecaslot.py`：畫面的名額（只在 eca 的 llm 行寫了 `--eca-kernel <K>` 時，K 取自 `open_line` 的 `a2a_of`）：`eca open` 開 tmux 前自己向 K `take … --how screen`、窗格的指令前面套 `aos-eca-run --eca-kernel <K> --adopt`、等 K 以 0 結束這條請求（交棒）、沒等到就還名額關畫面；`peek status` 的 `slot:` 那行（讀 `X/eca/slot`）。對 K 的連線用 `kernel/ecakconn.Conn`。
 - `agentinterject.py`：中途插話的 agent 那邊：一輪畫面外問模型時（`llm_begin('round')`）起一條執行緒，把這時說的、可以接的話交到 `X/eca/interject/`，看到 CLI 收進去的標記才把它從收件匣搬進這一輪；問完（`llm_end`）最後看一次再清掉這夾。
-- `agentscreen.py`：畫面開了以後：關（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid）、agent 停時關、畫面不在時把被它停下的那輪重跑；一輪每次問完模型後（`screen_after`）：被取消或逾時時給畫面裡它那一輪送一個 Escape，人按 Escape 停下了它那一輪時像 `ctl cancel` 一樣丟掉這一輪（`eca-a2a/ecaa2aesc.py`）。
+- `agentscreen.py`：關畫面交給 `ecascreen.close`；agent 停時也關，畫面不在時重跑被它停下的那輪；一輪取消或逾時就送 Escape，人按 Escape 停了那輪就丟掉（`eca-a2a/ecaa2aesc.py`）。
 - `agentclaude.py`：agent 那邊（eca 的 `PLUG` 列出的 mixin）：llm 照現在跑的樣子（`llm_seen`，`eca_cli`／`eca_a2a`／claude 的預設都看它）、帶不帶 claude 的唯一判斷 `claude_on`、叫 llm 的 argv 裡 eca-llm 的旗標（`eca_flags`，掛點 `llm_argv`：先拿掉行裡手寫的我們的旗標，再由 agent 自己加；本體的 `agentext.llm_run_argv` 在 agent 的鎖裡讀同一行再交給它）。
 - `eca_ext.py`：agent 那邊（eca 的 `PLUG` 列出的 mixin）：帶 eca 對 ext 清單、llm argv 與呼叫的影響：`X ext add eca` 放 `X/eca/`（`eca_take_on`）、起來時放 `X/eca/.exec`（掛點 `ext_loaded`）、`ext rm eca` 與 `agent ext rm llm-self` 的提示、eca-llm 沒有 `AOS_AGENT_SELF` 時拒絕（掛點 `llm_selfless`）、eca-a2a 帶不帶（`a2a_on`、`ext_a2a`）。

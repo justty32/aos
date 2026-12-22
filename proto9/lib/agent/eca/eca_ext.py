@@ -3,6 +3,7 @@
 # X ext rm eca says (note_eca_off), what X agent ext rm llm-self says on eca-llm (eca_note_llm_self); its 'at': X/eca/.exec at the start
 # (eca_loaded), eca-llm without AOS_AGENT_SELF (eca_selfless). eca-a2a, an extension of the eca level: a2a_on, ext_a2a.
 import ecalib
+import ecascreen
 
 
 class EcaExtMixin:
@@ -24,7 +25,7 @@ class EcaExtMixin:
         if not self.proc or not self.screen_up():
             return ''
         return ('its eca screen is still open and "X eca close" no longer answers; it closes when the agent stops, or '
-                f'"X ext add eca" then "X eca close", or: {" ".join(ecalib.tmux_argv(self.root()))} kill-server')
+                f'"X ext add eca" then "X eca close", or: {ecascreen.end_cmd(self.root())}')
 
     def eca_note_llm_self(self):
         """What X agent ext rm llm-self says when the llm is eca-llm (a wca's: agentwca.wca_note_llm_self)."""

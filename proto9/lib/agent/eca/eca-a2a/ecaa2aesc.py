@@ -15,6 +15,7 @@ import subprocess
 
 import ecaa2a as A
 import ecalib as E
+import ecascreen as S
 
 
 def our_turn(root, ids):
@@ -68,10 +69,9 @@ def interrupt(root, send=True):
                     'CLI may still answer them')
         if state == 'ended' or not A.is_busy(root):
             return ''
-        p = subprocess.run(E.tmux_argv(root) + ['send-keys', '-t', E.screen_name(root), 'Escape'], env=E.cli_env(),
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
-        return ('its turn in the screen was interrupted (one Escape)' if p.returncode == 0 else
-                f'its turn in the screen could not be interrupted (tmux send-keys exited {p.returncode})')
+        rc = S.escape(root)
+        return ('its turn in the screen was interrupted (one Escape)' if rc == 0 else
+                f'its turn in the screen could not be interrupted (tmux send-keys exited {rc})')
     except (OSError, subprocess.TimeoutExpired) as e:
         return f'its turn in the screen could not be interrupted ({e})'
     finally:

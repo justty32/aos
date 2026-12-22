@@ -1,8 +1,11 @@
-# ecascreen: the eca screen's name, its own tmux server, the keys set on it, and attaching a terminal to it.
+# ecascreen.py: every call the eca makes on its screen (tmux on unix) is here so another system replaces only this module ("One module holds what differs" in aos-spec/impl/py/os).
 import hashlib
 import os
 import shutil
+import signal
+import stat
 import subprocess
+import time
 
 
 def screen_name(root):
@@ -21,6 +24,11 @@ def attach_cmd(root):
     """What a person types to see the screen (printed by eca open, peek status, eca-llm's messages)."""
     n = screen_name(root)
     return f'tmux -L {n} attach -t {n}'
+
+
+def end_cmd(root):
+    """What a person types to end the screen by hand."""
+    return ' '.join(tmux_argv(root)) + ' kill-server'
 
 
 # set on the screen's own server when it opens: prefix Ctrl-] (Ctrl-] Ctrl-] sends one to
@@ -46,6 +54,51 @@ def attach(name):
         os._exit(127)
 
 
+def _cli_env():
+    import ecalib
+    return ecalib.cli_env()
+
+
+def tmux(root, *argv):
+    """tmux on the screen's own server (tmux_argv: tmux -L <screen name>, never the user's default server); the
+    server it starts keeps no Claude Code session's names in its env (ecalib.FOREIGN_ENV)."""
+    try:
+        p = subprocess.run(tmux_argv(root) + list(argv), env=_cli_env(), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+    return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def _quiet(root, *argv, timeout=20):
+    """-> (exit code, stdout); 127 when tmux cannot be run or hangs."""
+    try:
+        p = subprocess.run(tmux_argv(root) + list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return 127, ''
+    return p.returncode, p.stdout.decode('utf-8', 'replace')
+
+
+def _pane(root):
+    return '=' + screen_name(root) + ':'
+
+
+def missing():
+    """Return why the screen cannot be started when tmux is missing, else an empty string."""
+    return 'tmux is not on PATH' if shutil.which('tmux') is None else ''
+
+
+def start(root, name, cwd, env, cmd):
+    """Start session name on the screen's own server, with cmd (one shell string) in its pane and the env pairs set on it; return (rc, tmux's output)."""
+    return tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for k, v in env for a in ('-e', f'{k}={v}')], cmd)
+
+
+def set_keys(root):
+    """Set the Ctrl-] prefix and the detach hint on the status line; return (rc, output)."""
+    return tmux(root, *SCREEN_KEYS)
+
+
 def screen_open(root):
     """The screen is still there (tmux has that session), whether anyone is attached or not."""
     if not root or shutil.which('tmux') is None:
@@ -56,3 +109,87 @@ def screen_open(root):
     except (OSError, subprocess.TimeoutExpired):
         return False
     return p.returncode == 0
+
+
+def up(root):
+    """Check whether the agent's screen session is still there, using the CLI environment."""
+    return tmux(root, 'has-session', '-t', '=' + screen_name(root))[0] == 0
+
+
+def text(root, escapes, timeout=20):
+    """The screen's visible text: with escapes (for the input box), or with wrapped lines joined (for the panel)."""
+    return _quiet(root, 'capture-pane', '-p', '-e' if escapes else '-J', '-t', _pane(root), timeout=timeout)
+
+
+def keys(root, *k, literal=False):
+    """Send keys to the screen; return the exit code, or 127 when tmux cannot be run."""
+    return _quiet(root, 'send-keys', '-t', _pane(root), *(['-l', '--'] if literal else []), *k)[0]
+
+
+def escape(root):
+    """Send one Escape to the screen and return the exit code; launch and timeout exceptions propagate."""
+    p = subprocess.run(tmux_argv(root) + ['send-keys', '-t', screen_name(root), 'Escape'], env=_cli_env(),
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    return p.returncode
+
+
+def drop_socket(root):
+    """After the screen's tmux server was ended: its socket file ($TMUX_TMPDIR or /tmp, tmux-<uid>/<screen name>) when
+    tmux left it there -- only a socket, ours, with no server answering on it. Nothing else is touched; an error is
+    left as it is (the next eca open makes a new server all the same)."""
+    p = os.path.join(os.environ.get('TMUX_TMPDIR') or '/tmp', f'tmux-{os.getuid()}', screen_name(root))
+    try:
+        st = os.lstat(p)
+        if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
+            return
+        if tmux(root, 'list-sessions')[0] == 0:      # a server answers there again: not ours to take away
+            return
+        os.remove(p)
+    except OSError:
+        pass
+
+
+def end_cli(panes, below, waits=(5.0, 3.0, 2.0)):
+    """panes: [(pid, start time)] of the CLIs in the panes, taken when the server was listed, so a pid that ended and
+    was given out again is never signalled. The CLI gets SIGHUP from tmux but may take seconds to end (Claude Code
+    does): wait up to waits[0] s, then SIGTERM (waits[1] s), then SIGKILL with what is below it then (waits[2] s), so
+    close returns with the CLI (and the aos-mcp it started) gone (ours). below ({pid: start time}) gets what was below
+    the CLIs all along (looked at every 0.1 s while waiting): once a CLI ends, what it left running (a shell command in
+    a session of its own) goes to init and can no longer be found below it."""
+    import aos_lib as L  # here, not at the top: ecalib (eca-llm, the hook) imports this module
+    def look():
+        below.update(L.procs_below(*[x[0] for x in panes if L.proc_alive(x)]))
+    for sig, wait in zip((None, signal.SIGTERM, signal.SIGKILL), waits):
+        left = [x for x in panes if L.proc_alive(x)]
+        if not left:
+            return
+        look()
+        if sig == signal.SIGKILL:
+            L.stop_kill(left)
+        elif sig is not None:
+            L.kill_procs(left, sig)
+        end = time.time() + wait
+        while time.time() < end and any(L.proc_alive(x) for x in left):
+            time.sleep(0.1)
+            look()
+
+
+def close(root, waits=(5.0, 3.0, 2.0)):
+    """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
+    server is the screen's own), then the CLI in it waited for (end_cli), then the socket file tmux left taken away
+    (drop_socket). What the CLI had started and left running (a shell command in a session of its own) goes with
+    it: what was below it while it ran down, stopped and looked at again (stop_kill: what those started meanwhile
+    too). The server already gone (the CLI quit by itself just now): the same, without the error. (0, '') or (rc,
+    what went wrong: the server is still there, or tmux could not be run to tell)."""
+    import aos_lib as L  # here, not at the top: ecalib (eca-llm, the hook) imports this module
+    rc, out = tmux(root, 'list-panes', '-a', '-F', '#{pane_pid}')
+    panes = [x for x in (L.proc_id(int(w)) for w in out.split() if w.isdigit()) if x] if rc == 0 else []
+    below = dict(L.procs_below(*[x[0] for x in panes]))     # looked up while the CLI is still their parent
+    rc, msg = tmux(root, 'kill-server')
+    # gone only when tmux itself says no server (list-sessions fails); 127 = tmux not run or no answer: not known
+    if rc != 0 and tmux(root, 'list-sessions')[0] in (0, 127):
+        return rc, f'tmux kill-server exited {rc}: {msg.strip()[:300]}'
+    end_cli(panes, below, waits)
+    L.stop_kill(below.items())
+    drop_socket(root)
+    return 0, ''

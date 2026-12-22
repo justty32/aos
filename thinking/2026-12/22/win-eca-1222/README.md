@@ -8,6 +8,10 @@ win-eca-1222：調查怎麼在 Windows 的 aos 上原生做出 eca，結論是�
 - **CLI 先做 Claude Code**（hook、收訊息都靠它，也是你主力），再做 agy（原生跑 `agy acp`，但 `ecaagy.py` 有三個洞要補，argon 指出），codex、pi 後面。
 - WSL 的 eca 透過互通去開 `claude.exe`（像現在的 argon 開 `agy.exe`），或 Windows 樹寄信給 WSL 的 eca，只當備案：都不是「Windows 自己的 agent」，WSL 關了就沒有。
 
+## 他裁的（12-22，在 alt 畫面）
+
+四題都選推薦：1. 先出無畫面版，再加畫面（推翻 12-21「不做無螢幕版」）；2. 畫面自己寫 holder，用 pywinpty；3. Windows 的 Claude Code 跟 WSL 同一個訂閱；4. 現在就讓 comp-wsl 排第 0 步實驗。第 1 步的縫（1a）由線 [eca-seam-1222](../eca-seam-1222/README.md) 做。
+
 ## 要你裁的（給 alt 擺選項框，一框一題）
 
 1. **12-21 你裁過「eca 在 Windows 維持現狀、不做無螢幕版」（`aos-comp-wsl/plan/win-agent-1221.md:94`），今天要原生做，先出無畫面版可以嗎？**

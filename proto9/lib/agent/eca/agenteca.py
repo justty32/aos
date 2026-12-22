@@ -12,6 +12,7 @@ import time
 
 import aos_lib as L
 import ecalib as E
+import ecascreen as S
 from agentbase import reply
 from agentclaude import ClaudeLineMixin
 from agentecacall import OPEN_WAIT, CallMixin
@@ -19,7 +20,7 @@ from agentecaopen import OpenMixin, no_cli
 from agentecapeek import PEEKABLE, PeekMixin
 from agentecaslot import SlotMixin
 from agentinterject import InterjectMixin
-from agentscreen import ScreenMixin, tmux
+from agentscreen import ScreenMixin
 from eca_claude_compact import ClaudeCompactMixin
 from eca_ext import EcaExtMixin
 
@@ -78,7 +79,7 @@ class EcaMixin:
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF ("Blocked while the screen is open" in aos-spec/agent/eca)
 
     def screen_up(self):
-        return tmux(self.root(), 'has-session', '-t', '=' + self.screen_name())[0] == 0
+        return S.up(self.root())
 
     def h_eca(self, argv, stdin, out):
         if argv[:1] == ['claude'] and self.ext_here('eca'):      # X eca claude ext (aos-spec/agent/eca/claude)

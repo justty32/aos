@@ -1,13 +1,12 @@
-# ecausage.py: what ./eca-usage needs (aos-spec/agent/eca/eca-usage): the panel's reading and the tmux calls on the screen.
+# ecausage.py: what ./eca-usage needs (aos-spec/agent/eca/eca-usage): the panel's reading and the screen calls it needs (ecascreen).
 # Measure the account's used quota by typing /usage into an idle eca screen and reading its panel: the pure pieces
 # (read the usage windows out of the panel's text; is Claude Code's input box empty; did "/usage" show in it as typed;
-# is a turn running) and the tmux calls on the screen's own server. The input-box reading is a copy of proto8's
+# is a turn running) and the screen calls it needs (ecascreen). The input-box reading is a copy of proto8's
 # screen_slash.py (Claude Code 2.1.325), so this stands on its own. Also: does the screen wait on Claude Code's "trust this
 # folder" question (waits_on_trust; eca-llm asks it when the CLI has told no inbox yet).
 import re
-import subprocess
 
-import ecalib as E
+import ecascreen as S
 
 COMMAND = '/usage'
 BUSY_MARK = 'esc to interrupt'      # Claude Code's spinner line while a turn runs ("... · esc to interrupt)")
@@ -109,28 +108,14 @@ def typed_shown(screen, command=COMMAND):
     return False
 
 
-# ----- the screen's own tmux server (ecalib.tmux_argv: tmux -L <screen name>) -----
-def tmux(root, *argv, timeout=20):
-    """-> (exit code, stdout); 127 when tmux cannot be run or hangs."""
-    try:
-        p = subprocess.run(E.tmux_argv(root) + list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired):
-        return 127, ''
-    return p.returncode, p.stdout.decode('utf-8', 'replace')
-
-
-def pane(root):
-    return '=' + E.screen_name(root) + ':'
-
-
+# ----- the screen (ecascreen.py: tmux -L <screen name>) -----
 def capture(root, escapes):
     """The screen's visible text: with escapes (for the input box), or with wrapped lines joined (for the panel)."""
-    return tmux(root, 'capture-pane', '-p', '-e' if escapes else '-J', '-t', pane(root))
+    return S.text(root, escapes)
 
 
 def keys(root, *k, literal=False):
-    return tmux(root, 'send-keys', '-t', pane(root), *(['-l', '--'] if literal else []), *k)[0]
+    return S.keys(root, *k, literal=literal)
 
 
 TRUST_PHRASES = ('trust this folder', 'trust the files in this folder')   # 2.1.353 / older Claude Code dialog titles
@@ -146,7 +131,7 @@ def trust_question_shown(text):
 def waits_on_trust(root):
     """The screen's CLI waits on the once-per-folder trust question. Never raises: a capture that fails is False."""
     try:
-        rc, text = tmux(root, 'capture-pane', '-p', '-J', '-t', pane(root), timeout=TRUST_CAPTURE_S)
+        rc, text = S.text(root, False, timeout=TRUST_CAPTURE_S)
         return rc == 0 and trust_question_shown(text)
     except Exception:
         return False
