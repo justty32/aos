@@ -1,4 +1,4 @@
-# agentfork.py: prepares a stopped FSM agent's saved state from one read of its parent.
+# agentfork.py: prepares a stopped agent's saved state from one read of its parent.
 import json
 import math
 import os
@@ -9,12 +9,14 @@ import time
 from aos_file import write_json
 from aos_path import home_unfold
 from aos_time import utc_iso
+from ecalib import FORK_RECAP
 from extdom import read_ext
 from timerclock import next_on_grid
 
 SAVE = os.path.join('agent', 'save.json')
 MEDIA = os.path.join('agent', 'media')
 TIMERS = os.path.join('agent', 'timer', 'list.json')
+CLAUDE_MEMORY = os.path.join('eca', 'claude', 'memory')
 RESET = {'usage': {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0},
          'groups': [], 'inbox': [], 'known': [], 'answers': {}, 'heard': []}
 OMIT = ('goal', 'mail', 'forked', 'log')
@@ -127,15 +129,14 @@ def prepare(parent, row, final, cwd=None, recap=None):
     if row.get('kind') != 'exec' or not isinstance(source, str) or not os.path.isabs(source):
         raise ValueError(f'{proc_id} is not an exec agent proc')
     exts, warnings = read_ext(source, 'top-level')
-    if 'eca' in exts:
-        raise ValueError('eca agents need --recap; not in this version')
     if warnings:
         raise ValueError(warnings[0])
     if not os.path.isdir(source) or 'agent' not in exts:
         raise ValueError(f'{proc_id} does not declare an FSM agent source')
     own_meta = _object(os.path.join(parent, 'meta.json'), optional=True)
-    if own_meta and 'eca' in (own_meta.get('ext') or ()):
-        raise ValueError('eca agents need --recap; not in this version')
+    eca = 'eca' in exts or 'eca' in ((own_meta or {}).get('ext') or ())
+    if eca and recap is None:
+        raise ValueError('eca agents need --recap FILE: a CLI conversation cannot be copied')
     doc = _object(os.path.join(parent, SAVE))
     if any(doc.get(k, []) != [] for k in ('groups', 'inbox')):
         raise ValueError(f'{proc_id} has open rounds or queued messages: wait, or sleep it, then fork')
@@ -147,10 +148,14 @@ def prepare(parent, row, final, cwd=None, recap=None):
         raise ValueError(f'{proc_id}: history is not an array of entries')
     now = time.time()
     at = utc_iso(now)
+    eca_recap = None
     if recap is not None:
-        with open(recap, encoding='utf-8', opener=_regular) as f:
+        with open(recap, encoding='utf-8', newline='', opener=_regular) as f:
             text = f.read()
-        history = [{'role': 'user', 'text': f'(summary of {len(history)} earlier entries, compacted {at})\n{text}'}]
+        if eca:
+            eca_recap, history = text, []
+        else:
+            history = [{'role': 'user', 'text': f'(summary of {len(history)} earlier entries, compacted {at})\n{text}'}]
     child['history'] = history
     child.update(RESET, forked={'from': proc_id, 'at': at})
     timers = _timers(parent, now)
@@ -162,17 +167,24 @@ def prepare(parent, row, final, cwd=None, recap=None):
     preview = [
         'copy: ' + ', '.join(k for k in child if k not in RESET and k != 'forked'),
         'reset: usage, groups, inbox, known, answers, heard, goal, mail, log',
-        f'history entries: {len(history)}',
+        'history: replaced by the recap for a fresh CLI conversation' if eca else f'history entries: {len(history)}',
         f'media files: {len(media)}',
         'timers kept: ' + (', '.join(t['name'] for t in (timers or {}).get('timers', ())) or 'none'),
         'tools differing from original: ' + (', '.join(tools) or 'none'),
         'hooks differing from original: ' + (', '.join(hooks) or 'none'),
         'paths into parent: ' + (', '.join(paths) or 'none'),
     ]
-    return child, media, timers, preview
+    if eca:
+        preview.append('eca: claude memory copied, session not copied')
+    return child, media, timers, eca_recap, preview
 
 
-def write_child(stage, child, media, timers):
+def _skip_memory_files(path, names):
+    return [name for name in names if (name.startswith('settings') and name.endswith('.json'))
+            or os.path.islink(os.path.join(path, name))]
+
+
+def write_child(stage, child, media, timers, parent, eca_recap):
     """Write prepared files in the kernel's staging directory; raise OSError without publishing it on failure."""
     if not os.path.isdir(stage) or os.path.islink(stage):
         raise OSError(f'{stage}: staging instance is not a directory')
@@ -186,4 +198,13 @@ def write_child(stage, child, media, timers):
         path = os.path.join(stage, TIMERS)
         os.mkdir(os.path.dirname(path))
         write_json(path, timers, ensure_ascii=True)
+    if eca_recap is not None:
+        os.mkdir(os.path.join(stage, 'eca'), 0o700)
+        with open(os.path.join(stage, FORK_RECAP), 'x', encoding='utf-8', newline='') as f:
+            f.write(eca_recap)
+        source = os.path.join(parent, CLAUDE_MEMORY)
+        if os.path.lexists(source):
+            if os.path.realpath(source) != os.path.join(os.path.realpath(parent), CLAUDE_MEMORY):
+                raise OSError(f'{source}: Claude memory folder is reached through a link')
+            shutil.copytree(source, os.path.join(stage, CLAUDE_MEMORY), ignore=_skip_memory_files)
     write_json(os.path.join(stage, SAVE), child, ensure_ascii=True)

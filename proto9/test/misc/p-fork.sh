@@ -200,12 +200,12 @@ assert new['system'] == old['system'], 'saved system text was changed'
 
 old_list, new_list = (read(root / 'timer/list.json') for root in (parent, child))
 assert old_list['n'] == new_list['n'] == 2, 'the timer number must not be reused'
-assert [row['name'] for row in old_list['timers']] == ['t1', 't2'], 'wrong parent timers'
 assert [row['name'] for row in new_list['timers']] == ['t1'], 'only the periodic timer should remain'
+assert [row['name'] for row in old_list['timers']] == ['t1', 't2'], 'wrong parent timers'
 old_timer, new_timer = old_list['timers'][0], new_list['timers'][0]
 for key in ('anchor', 'period', 'target', 'argv', 'stdin', 'missed', 'timeout'):
     assert new_timer[key] == old_timer[key], f'timer definition changed: {key}'
-assert new_timer['last'] is None and new_timer['cannot_call'] is False, 'timer kept its last failure'
+assert new_timer['last'] is None and new_timer['cannot_call'] is False, 'timer kept its last failure or last run'
 assert new_timer['next'] > time.time(), 'timer is overdue'
 assert new_timer['next'] == old_timer['anchor'] + old_timer['period'], 'timer did not advance to the next grid time'
 PY
@@ -303,4 +303,79 @@ PY
 }
 t recap-is-one-summary-no-media 0 '' '' recap_history
 t parent-still-unchanged 0 "$sha" '' parent_sha
+
+setup eca-stub-folder mkdir -p "$W/stub"
+cat >"$W/stub/claude" <<'PY' || bad_setup write-eca-stub
+#!/usr/bin/env python3
+# Record each stream-json prompt and acknowledge its UUID so the turn can close stdin.
+import json
+import os
+import sys
+
+with open(os.environ['FORK_CLAUDE_LOG'], 'a', encoding='utf-8') as log:
+    for line in sys.stdin:
+        msg = json.loads(line)
+        print(json.dumps({'argv': sys.argv[1:], 'prompt': msg['message']['content']}), file=log, flush=True)
+        print(json.dumps({'type': 'result', 'subtype': 'success', 'result': 'stub ok',
+                          'user_message_uuids': [msg['uuid']]}), flush=True)
+PY
+setup chmod-eca-stub chmod +x "$W/stub/claude"
+setup exec-eca-parent k exec --name eca-parent --cwd "$W/work" \
+  --env "PATH=$W/stub:$PATH" --env "FORK_CLAUDE_LOG=$W/claude.jsonl" "$H/src/eca-claude"
+eca_ask() { timeout 25 aos req "$P/$1" agent ask -t 15 "$2"; }
+setup eca-parent-ready ready "$P/eca-parent"
+t eca-parent-answer 0 'stub ok' '' eca_ask eca-parent 'This turn stays with the parent.'
+setup eca-parent-idle ready "$P/eca-parent"
+setup stop-eca-parent k kill eca-parent
+setup eca-parent-session test -s "$P/eca-parent/eca/session.json"
+
+before=$(proc_snapshot 2>"$W/setup") || bad_setup list-before-eca-refusal
+t eca-recap-required 0 '' '' refuses '--recap' fork eca-parent eca-child --apply
+t eca-refusal-created-nothing 0 '' '' same_procs
+printf '%s\n%s' 'Forkrecaponly: the child starts here.' 'This is the second recap line.' >"$W/eca-recap"
+t eca-apply-recap 0 eca-child '' fork eca-parent eca-child --apply --recap "$W/eca-recap"
+t eca-child-stopped 0 '' '' proc_row eca-child stopped
+t eca-child-recap-bytes 0 '' '' cmp "$W/eca-recap" "$P/eca-child/eca/fork-recap.txt"
+t eca-child-no-parent-session 0 '' '' test ! -e "$P/eca-child/eca/session.json"
+t eca-child-empty-history 0 '' '' python3 -I -c '
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    assert json.load(stream)["history"] == [], "eca fork kept the parent history"
+' "$P/eca-child/agent/save.json"
+
+setup start-eca-child k start eca-child
+setup eca-child-ready ready "$P/eca-child"
+first_question='What should the child do first?'
+second_question='What should the child do next?'
+t eca-child-first-answer 0 'stub ok' '' eca_ask eca-child "$first_question"
+t eca-child-recap-removed 0 '' '' test ! -e "$P/eca-child/eca/fork-recap.txt"
+
+eca_prompt() {
+  python3 -I - "$W" "$P" "$@" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+work, procs = map(Path, sys.argv[1:3])
+turn, question = sys.argv[3:]
+rows = [json.loads(line) for line in (work / 'claude.jsonl').read_text(encoding='utf-8').splitlines()]
+assert len(rows) == int(turn) + 1, 'expected one parent prompt and one per child turn'
+argv, prompt = rows[-1]['argv'], rows[-1]['prompt']
+session = 'eca/session.json'
+old, new = (json.loads((procs / proc / session).read_text(encoding='utf-8')) for proc in ('eca-parent', 'eca-child'))
+assert new['cli'] == 'claude' and new['session'] and new['session'] != old['session'], 'expected a fresh child session'
+if turn == '1':
+    recap = (work / 'eca-recap').read_text(encoding='utf-8')
+    assert prompt == recap + '\n\n' + question, f'wrong first prompt: {prompt!r}'
+    assert '--resume' not in argv and argv[argv.index('--session-id') + 1] == new['session'], 'first turn did not open the saved child session'
+else:
+    assert prompt == question, f'wrong second prompt: {prompt!r}'
+    assert argv[argv.index('--resume') + 1] == new['session'], 'second turn did not resume the child session'
+PY
+}
+t eca-first-prompt-and-session 0 '' '' eca_prompt 1 "$first_question"
+t eca-child-second-answer 0 'stub ok' '' eca_ask eca-child "$second_question"
+t eca-second-prompt-no-recap 0 '' '' eca_prompt 2 "$second_question"
 finish

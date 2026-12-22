@@ -24,3 +24,9 @@ An eca set to a new conversation every round does not compact: `X agent compact`
 Without `AOS_AGENT_SELF` the CLI adapter does not know the agent ("The adapter uses AOS_AGENT_SELF" in main), so it has no conversation of the agent: each call is a new conversation of its own. The CLI would answer the summary request without the entries it replaces.
 
 So when the call for the summary of `X agent compact` would go out without `AOS_AGENT_SELF` (the agent does not carry llm-self), the agent does not call the llm. This is "compact fails": history unchanged, exit code 1, stdout says why in English, `compact_failed` fires. It is looked at when the call goes out, after `before_llm`, so a hook that takes llm-self off meanwhile counts. "No compacting with a new conversation every round" is looked at first.
+
+## A fork's recap
+
+For a round with an agent endpoint and no session id to resume, including with `--fresh`, read `X/eca/fork-recap.txt` if it exists. Put its text before the round's prompt, separated by a blank line. Do not use it for compact.
+
+If the turn that used the recap succeeds (exit code 0), remove the file. A failed turn leaves it in place for the next try.

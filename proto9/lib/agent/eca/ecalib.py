@@ -13,6 +13,7 @@ import aos_path
 
 AOS_MCP = aos_path.prog('aos-mcp')
 ECA_ATTACH = aos_path.prog('eca-attach')      # X/eca/.exec is a stub of this ("open -a" in aos-spec/agent/eca/main-screen)
+FORK_RECAP = os.path.join('eca', 'fork-recap.txt')
 # the words eca-attach does on the caller's side, its help rows ("help" in aos-spec/base/call)
 ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
 NO_SCREEN = ('agy',)      # CLIs with no screen: the interactive mode cannot take the agent's tools (eca open refuses them, agenteca.eca_open)
@@ -57,6 +58,23 @@ def read_session(root, cli):
 
 def write_session(root, cli, sid):
     aos_file.write_json(os.path.join(eca_dir(root), 'session.json'), {'cli': cli, 'session': sid}, ensure_ascii=True)
+
+
+def fork_recap(root):
+    """Read this root's UTF-8 fork recap as given, or return '' if absent; unreadable files raise."""
+    try:
+        with open(os.path.join(root, FORK_RECAP), encoding='utf-8', newline='') as fh:
+            return fh.read()
+    except FileNotFoundError:
+        return ''
+
+
+def fork_recap_done(root):
+    """After a successful turn, remove this root's fork recap if present; other unlink failures raise OSError."""
+    try:
+        os.unlink(os.path.join(root, FORK_RECAP))
+    except FileNotFoundError:
+        pass
 
 
 def new_id():

@@ -1,4 +1,4 @@
-This file specifies how `aos-fork` makes a new fsm agent from another agent's saved state.
+This file specifies how `aos-fork` makes a new agent from another agent's saved state.
 
 # agent: fork
 
@@ -12,7 +12,7 @@ This file specifies how `aos-fork` makes a new fsm agent from another agent's sa
 aos-fork K ID NEW [--cwd DIR] [--recap FILE] [--apply] [--start]
 ```
 
-K is a kernel endpoint as accepted by `aos req`. ID must name an fsm agent that K started with `exec`. NEW follows the kernel's proc id rules and is at most 56 characters. `--start` requires `--apply`.
+K is a kernel endpoint as accepted by `aos req`. ID must name an FSM or eca agent that K started with `exec`. NEW follows the kernel's proc id rules and is at most 56 characters. `--start` requires `--apply`.
 
 Find ID's instance in K's proc listing and read its `agent/save.json` once. Use that saved state for the copy. Do not write to or pause the parent.
 
@@ -20,11 +20,18 @@ Find ID's instance in K's proc listing and read its `agent/save.json` once. Use 
 
 Both `groups` and `inbox` must be empty or absent. Otherwise return exit code 1 and print `<ID> has open rounds or queued messages: wait, or sleep it, then fork`, with the parent's id in place of `<ID>`.
 
-Check the parent's source declaration for `eca`. Refuse an eca parent even if `--recap` is given: return exit code 1 and print `eca agents need --recap; not in this version`.
+Treat the parent as eca if its source declares `eca` or its instance's `meta.json` lists `eca` in `ext`. Without `--recap FILE`, refuse an eca parent with exit code 1 and print `eca agents need --recap FILE: a CLI conversation cannot be copied`.
 
 ## Preview
 
 Without `--apply`, write nothing and return exit code 0. Print one line per fact: what would be copied, what would be reset, the history entry and media file counts, the timers kept, the tools and hooks that differ from `original`, and paths that point into the parent's instance.
+
+For an eca parent, also print these lines:
+
+```
+history: replaced by the recap for a fresh CLI conversation
+eca: claude memory copied, session not copied
+```
 
 ## Apply and start
 
@@ -58,7 +65,11 @@ Keep only periodic timers in the child's `agent/timer/list.json`, with the same 
 
 ## `--recap`
 
-With `--recap FILE`, replace the child's history with one summary entry whose summary text is the file's text. Use the `user` entry form in "Replacing with the summary" in aos-spec/agent/compact. Copy no media.
+For an FSM child, `--recap FILE` replaces the history with one summary entry whose summary text is the file's text. Use the `user` entry form in "Replacing with the summary" in aos-spec/agent/compact. Copy no media.
+
+For an eca child, use the same copy and reset rules for `agent/save.json`, including `forked`, but set `history` to `[]` and copy no media. Write the recap's UTF-8 text unchanged to `eca/fork-recap.txt`. See "A fork's recap" in aos-spec/agent/eca.
+
+If the parent's `eca/claude/memory/` exists, copy its tree to the child, excluding any `settings*.json` files. Copy nothing else under `eca/`, including `eca/session.json`.
 
 ## Fork notice
 

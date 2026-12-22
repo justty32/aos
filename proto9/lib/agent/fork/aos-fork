@@ -79,7 +79,7 @@ def main(argv):
         parent = row.get('path') or os.path.join(endpoint, 'kernel', 'procs', a.parent)
         procs = os.path.dirname(parent)
         final = os.path.join(procs, a.new)
-        child, media, timers, preview = agentfork.prepare(parent, row, final, a.cwd, a.recap)
+        child, media, timers, eca_recap, preview = agentfork.prepare(parent, row, final, a.cwd, a.recap)
         if not a.apply:
             print('\n'.join(preview))
             return OK
@@ -91,7 +91,7 @@ def main(argv):
         if created != name:
             raise ValueError(f'kernel exec did not confirm the staging id {name}')
         stage = name
-        agentfork.write_child(os.path.join(procs, stage), child, media, timers)
+        agentfork.write_child(os.path.join(procs, stage), child, media, timers, parent, eca_recap)
         request(a.kernel, 'rename', stage, a.new)
         stage = None
         if a.start:

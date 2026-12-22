@@ -22,18 +22,27 @@ import ecaguardstart as G
 from ecallmusage import keep_usage, num
 
 
+def _fork_prompt(root, sid, req, text):
+    if root and not sid and 'round' in req and os.path.isfile(os.path.join(root, E.FORK_RECAP)):
+        return E.fork_recap(root) + '\n\n' + text, True
+    return text, False
+
+
 def agy(exe, flags, root, opts, req, text):
     """agy, through its ACP server (ecaagy.py): the tools and the system text go with the session."""
     import ecaagy
     sid = E.read_session(root, 'agy') if root and not opts['fresh'] else ''
+    text, recapped = _fork_prompt(root, sid, req, text)
     t0 = time.time()
     rc, msg, keep, u = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, E.cli_env())
-    if root and keep and keep != sid:
+    if root and keep and keep != sid and (not recapped or rc == 0):
         E.write_session(root, 'agy', keep)
     if isinstance(u, dict):
         keep_usage(root, {'usage': u}, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
     if rc:
         return 1, msg
+    if recapped:
+        E.fork_recap_done(root)
     reply = {'text': msg}
     if isinstance(u, dict) and isinstance(u.get('inputTokens'), int):
         reply['usage'] = {'in': num(u['inputTokens']), 'out': num(u.get('outputTokens')),
@@ -47,6 +56,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
     if comp and not sid:       # compact.md "When there is no conversation to compact"
         return 1, 'nothing to compact: the CLI has no conversation for this agent yet'
     plain, text = text, CL.compact_prompt(req) if comp else CL.owed(root, req, text) if cl else text
+    text, recapped = _fork_prompt(root, sid, req, text) if not comp else (text, False)
     # the eca guard (aos-spec/agent/eca/guard): its hook in this start's settings when the mode says log or block;
     # the flags' own --settings: mode block, the CLI is not started (before a session id is kept); mode log, a warning
     # line (ecaguardstart.py)
@@ -60,7 +70,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
     last = os.path.join(tmpd, 'last.txt')
     try:
         cmd, on_stdin, keep = EA.turn_argv(cli, flags, root, sid, req.get('system') or '', last, M.dirs_of(req), stream)
-        if keep and root:
+        if keep and root and not recapped:
             E.write_session(root, cli, keep)      # before the turn: a first turn that fails leaves no orphan
         if not on_stdin:
             cmd = cmd + ['--', text]
@@ -78,19 +88,27 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
                 json.dump({'hooks': guard}, fh)
             cmd[1:1] = ['--settings', gs]
         if cli == 'claude':
-            return LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream)
-        try:
-            rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env, cli)
-        except OSError as e:
-            return 1, f'cannot run {cli}: {e}'
-        why = SL.refused(rc, err)      # no slot at the eca kernel: the CLI never started
-        if why:
-            return 1, why
-        if cli == 'codex':
-            return codex_reply(root, sid, rc, out, err, last)
-        if rc != 0:
-            return 1, f'pi exited {rc}: {R.tail(err or out)}'
-        return 0, {'text': out.strip()}
+            result = LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream)
+        else:
+            try:
+                rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env, cli)
+            except OSError as e:
+                return 1, f'cannot run {cli}: {e}'
+            why = SL.refused(rc, err)      # no slot at the eca kernel: the CLI never started
+            if why:
+                return 1, why
+            if cli == 'codex':
+                result = codex_reply(root, sid, rc, out, err, last, save_failed=not recapped)
+            elif rc != 0:
+                return 1, f'pi exited {rc}: {R.tail(err or out)}'
+            else:
+                result = 0, {'text': out.strip()}
+        if recapped and result[0] == 0:
+            # Keep a failed recap's next attempt fresh by recording its session only after success.
+            if keep:
+                E.write_session(root, cli, keep)
+            E.fork_recap_done(root)
+        return result
     finally:
         if comp:      # however the call ended (an OSError, a CLI that failed): no compact-wait mark is left behind
             CL.compact_clear(root)
@@ -99,7 +117,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
         os.rmdir(tmpd)
 
 
-def codex_reply(root, sid, rc, out, err, last):
+def codex_reply(root, sid, rc, out, err, last, save_failed=True):
     """codex names its own thread (its thread.started event, kept when new); its answer is the file -o wrote."""
     thread = ''
     for line in out.splitlines():
@@ -109,9 +127,10 @@ def codex_reply(root, sid, rc, out, err, last):
             continue
         if isinstance(ev, dict) and ev.get('type') == 'thread.started':
             thread = ev.get('thread_id') or thread
-    if root and not sid and thread:
+    failed = rc != 0 or not os.path.exists(last)
+    if root and not sid and thread and (save_failed or not failed):
         E.write_session(root, 'codex', thread)
-    if rc != 0 or not os.path.exists(last):
+    if failed:
         return 1, f'codex exited {rc}: {R.tail(err)}'
     with open(last, encoding='utf-8', errors='replace') as fh:
         return 0, {'text': fh.read().strip()}
