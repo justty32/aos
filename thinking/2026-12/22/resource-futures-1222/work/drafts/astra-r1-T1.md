@@ -1,0 +1,49 @@
+This is a vision of how aos might spend a person's attention wisely and help them understand something new, rather than merely count the words sent to them.
+
+# T1. The user's attention and understanding
+
+## 1. Five scenes
+
+**Monday, 09:12, at work.** On the desktop, the user is reading a design. Three agents want decisions. The attention queue says 3 waiting, 284 chars; the user's butler estimates 35 seconds to read them but 11 minutes to understand all three. Two depend on the same unfamiliar concept: an accounting epoch. The third is a naming choice. The user has declared a meeting at 09:20 and estimates five good minutes left. The butler offers the naming choice and one explanation of epochs, leaving both dependent decisions together for later. Three separate agents would each have paid to introduce the concept.
+
+**09:35, in the meeting.** A worker asks whether to discard an old measurement after a counter reset. The laptop has a calendar reading of 25 minutes remaining; the phone has an explicit meeting mode. The user might have plenty of mental energy, but has offered no interruption window. The worker reports that waiting costs an estimated 18 minutes of blocked work; another worker can continue independently. The butler holds the question and tells the lead which work can proceed. A high priority assigned by the worker does not buy the right to interrupt.
+
+**10:08, in the toilet.** The user opens the phone and chooses "something I can finish in a minute." The butler knows only that a short, user-initiated window is open; it need not know the location. It offers a diagram: a meter reads 960 yesterday and 12 today. Was 948 returned, or was the meter replaced? The user replies, "I know about resets. What if the replacement already reads 980?" That one sentence changes the assessment. The missing concept is not reset but *identity of the counting history*. A decreasing number can reveal a break; an increasing number cannot establish continuity. The butler saves that distinction for the desktop instead of sending a longer introduction.
+
+**18:42, tired on the train.** There are 32 minutes to the user's stop. The user says "tired, audio only." Recent comparable journeys suggest a continuous focus window of 60–150 seconds, with little evidence. An agent offers a 75-second explanation using the meter example, or a four-minute account of snapshots, series and epochs. The user chooses the short one. Asked what to do with 960 and 980 from different meters, the user says "don't subtract." The agent records successful application to this example, not mastery of accounting. It leaves the actual design decision open.
+
+**Sunday, 15:20, out having fun.** The watch is in holiday mode. A desktop agent has accumulated six questions since lunch. No meeting, no impending deadline, and several hours free on the calendar: still no invitation to work. At 20:10 the user opens the tablet and asks to resume. A fresh example concerns deletion of old ledger rows, not meters. The user spots the break in counting history unaided. The butler skips the introduction, shows the two dependent decisions, and explains only why moving an intact ledger is different. Sunday's useful reading is shorter because Monday's understanding survived.
+
+## 2. What the framework sees
+
+The following are shared types, not a new type for every person. Each private assessment identifies its subject, source and time. The butler makes the choices; the resource operations supply answers, not policy.
+
+**`user.attention/v1` — material presented.** `chars`, `lines`, `terms`, `figures`, `options` are counters in today's attention units, per item or accumulated over distinct presentations; `items` counts presentations. Labels identify counting convention and accounting scope. The attention node measures them; an author can claim a prospective item's size. `.compare` orders componentwise, returning `incomparable` for mixed directions or different conventions/scopes. Conversion to `cost.time/v1` needs a supplied reading-rate assessment for this person, language, medium and material, including separate allowances for figures and choices. A code-heavy item outside that assessment's coverage has no usable estimate. This buys reading time, not understanding.
+
+**`user.window/v1` — attention offered now.** `available_sec` is a last reading of offered wall seconds; `focus_lo_sec` and `focus_hi_sec` are last estimates of uninterrupted usable seconds at a stated coverage, e.g. 80%. `coverage` is a last fraction; `until` is a last UTC timestamp in seconds. Labels: person, activity class, medium, interruption permission. The human declares availability; calendar and device probes supply evidence; a personal assessor estimates focus. Compare like conditions and coverage only: equal bounds and availability give `equal`; disjoint focus ranges with agreeing availability give `less` or `greater`; overlap or conflicting dimensions give `incomparable`. Offered seconds convert directly to time. They are capacity, not a charge. Permission has no price.
+
+**`user.grasp/v1` — one person's command of one concept.** Labels identify person, concept revision, task criterion and evidence context. `p`, `lo`, `hi` are last probability estimates and bounds in [0,1] for succeeding unaided on a fresh instance; `observations` counts distinct scored occasions. A human can state familiarity; a tutor assesses application from actual answers. For identical labels and interval convention, compare disjoint ranges, equal estimates and bounds, otherwise `incomparable`. Recognising a word and applying it are different criteria. No hub: knowledge is neither elapsed time nor something consumed by use.
+
+**`user.bridge/v1` — effort to get from here to there.** Labels identify person, starting knowledge assessment, goal criterion, medium and focus conditions. `focus_sec` and `upper_sec` are last estimates of median and 90th-percentile active seconds to reach the criterion; `success` is a last probability of reaching it within a named window. A teacher or agent assesses a particular explanation. Compare alternatives for the same starting point, goal and window: fewer seconds and no lower success is cheaper; a faster but less reliable route is `incomparable`. Convert to time with an explicit choice of median or upper estimate. This estimate includes reading; don't add the attention conversion again.
+
+For any type, a required unknown is `missing`, not an adverse score. Time can separately become money at a supplied hourly value. No exchange rate turns a refusal to be disturbed into consent.
+
+## 3. Finding the gap and learning from outcomes
+
+An explanation has prerequisites. For the epoch decision these might be cumulative counters, subtraction, reset, identity across samples, and the distinction between moving and deleting history. The user's background includes experience with Unix counters and an earlier statement about resets. The tutor treats those as hypotheses with sources, not a certificate. It walks back from the desired action until it finds concepts the user can already apply. An alternative route through household meters may need fewer unfamiliar ideas than the route through process accounting.
+
+What is directly observable: item contents, display and answer times, explicit modes, the user's words, and whether a particular answer meets a stated criterion. Shown-to-answer time includes every interruption in between. Even an opt-in active reading timer measures activity, not thought.
+
+What is inferred: fatigue, remaining focus, prerequisites held, explanation difficulty and retention. Suppose the tutor predicted 90 active seconds and 0.8 success. The user reports needing three minutes and gets the first new example wrong. Keep the forecast, its inputs, the reported duration and the scored outcome separately. Across comparable cases, if only six of ten nominal 0.8 predictions succeed, the tutor has reason to lower its confidence. Sunday's unaided transfer is stronger evidence of durable understanding than Monday's immediate repetition. Silence supplies neither failure nor success.
+
+## 4. Where today's design strains
+
+- **Shared prerequisites.** Two explanations can overlap. Adding their individual costs overstates the joint cost; taking the larger can miss independent gaps. Flat stats need a companion description of dependencies and alternative teaching routes.
+- **Time and uncertainty.** A window can expire while an agent prepares its answer. Estimates need horizons, evidence quality and a meaning for their bounds. Two agents relying on the same observation do not supply two independent confirmations.
+- **Private, revisable background.** A replayable decision may involve intimate inputs. The worker needs "hold until invited," not the calendar, location or a permanent account of the user's mistakes. The distinction between a private assessment and an answer safe to share matters as much as arithmetic.
+- **Learning changes the resource.** Spending five minutes can make the next hundred questions cheaper. Today's per-run cost and current reading do not express that future benefit, or the loss when an unused concept fades.
+
+## 5. Two choices for the user
+
+1. **How much may aos remember about what you know?** My pick: a private, editable concept history with evidence you can inspect and forget. Alternatives: remember only what you explicitly declare, or start each conversation fresh. The first saves repeated teaching without making an agent's guess your permanent biography.
+2. **May the butler spend attention today to save attention tomorrow?** My pick: offer a short optional explanation when several pending decisions share a gap, showing the estimated saving. Alternatives: explain only on request, or give it a standing daily teaching allowance. The difference is whether learning itself is part of the butler's job.

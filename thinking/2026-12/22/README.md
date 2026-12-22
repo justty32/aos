@@ -23,3 +23,4 @@
 | [user-to-win-1222](user-to-win-1222/README.md) | user-to-win-1222：調查 user 這條線（user、執事、翻譯員、注意力、aos-me）搬到 Windows 要多少事。結論：同一台電腦上搬過去不會更穩，反而多一層依賴；建議只把「他看的那一面」做成 Windows 瀏覽器開的網頁，user 線留在 WSL。留三題給他裁，沒有實作，兩邊活樹都沒動。 |
 | [ns-env-1222](ns-env-1222/README.md) | 沙盒清單沒寫 `env` 時，不再把 kernel 整份環境（含金鑰）帶進箱子，只給一小份預設：登入常見的幾個加 aos 自己的 `AOS_*`。 |
 | [cost-step1-1222](cost-step1-1222/README.md) | cost-step1-1222：資源框架第 1 步做完：新規範 proto9/spec/cost/（成本型別約定、評估與宣稱、錢、時間、每小時費率）、小 lib proto9/lib/base/aos_stat.py、測試 test/misc/p-cost.sh；現有行為一行沒動。 |
+| [resource-futures-1222](resource-futures-1222/README.md) | resource-futures-1222：資源框架暢想未來，四題各一輪（你的注意力與理解、agent 會不會失敗與評分、多帳號多供應商本地模型的成本、agent 寫 C 的影響），fable、astra 各寫各回、argon 短審，留八題給你裁，不做計畫。 |

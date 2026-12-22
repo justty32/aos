@@ -1,0 +1,49 @@
+This is a vision of how aos might assess what an agent's C code costs the module it changes, the project that depends on it, and the people who will change it next.
+
+# T4. The cost of living with a change
+
+## 1. Four scenes
+
+**Monday, 09:20, a small C change.** On the office desktop, an agent proposes a faster way to read records from a buffer. Its version removes two allocations and introduces seven pointer variables. The reviewer is less interested in seven than in one: a pointer into the buffer now survives a call that can replace the buffer. Previously all borrowed pointers expired before that call. The author's assessment says the change saves 18 microseconds per record. The independent reviewer reports one unresolved lifetime obligation on a path used by four commands. The lead declines this version. The saving is real; it does not establish that the new ownership arrangement is acceptable.
+
+**Tuesday, 13:40, a module gets tidier.** On a workstation, a cleanup agent removes twelve unused variables, eighteen unreachable statements and three apparently unused functions from the record reader. The project assessor notices that two functions are entries in a table assembled only for a different build configuration. A third is genuinely unused. Meanwhile, splitting a 260-line function into nine helpers has reduced the longest function to 54 lines, but six helpers pass around the same mutable state and must run in a particular order. The lead accepts the genuinely dead-code removal and asks for a different explanation of the split. The module has become shorter; whether it became easier to understand is still open.
+
+**Thursday, 16:10, a six-line change reaches the project.** On the laptop, the user asks why a seemingly trivial field addition is taking so long. The agent shows two views. Inside the module, six lines change and no new dependency appears. Across the project, the public structure is embedded in 14 other structures, copied by value in eight modules and written directly to disk by two utilities. The estimated work is 25 minutes for the module but four hours for the compatible project change. A second proposal keeps the new state private and costs 50 minutes locally, 75 minutes overall. The user chooses the second. The reader's importance to the project has become visible separately from the quality of the reader itself.
+
+**Six weeks later, 10:00, a new requirement arrives.** On the desktop, a different agent is asked to support records arriving in fragments instead of complete buffers. The earlier design review predicted that the private-state version would take two to four hours to extend, mostly inside the reader. The agent finishes in three hours and touches two modules. But cancellation midway through a record requires an unexpected change to the caller's ownership rules. The reviewer records where the prediction held and where it failed. The original author gains evidence for isolating representation changes, not a blanket reputation for producing extensible code.
+
+## 2. What the framework sees
+
+A reading identifies its scope: function, module or whole project. An assessment identifies the subject revision, the assessor and the conditions examined. A proposed change has a baseline and a candidate. The following types describe different properties of each; they need not agree on which candidate is better.
+
+**`code.lifetime/v1` — ownership and pointer exposure.** Gauges in sites: `pointer_decls`, `escaping_borrows`, `ownership_transfers`, `unresolved_lifetimes`, `confirmed_faults`. Labels identify language dialect, build coverage and analysis convention. A source probe counts declarations and observed relationships; an analyser or reviewer assesses unresolved obligations and confirms faults. Compare like coverage by unresolved obligations and confirmed faults, componentwise; opposing movements give `incomparable`. Pointer count is descriptive, not an ordering rule. No direct hub conversion: one confirmed fault cannot be priced by counting declarations.
+
+**`code.residue/v1` — material without a known purpose.** Gauges in occurrences: `unused_vars`, `dead_stores`, `unreachable_stmts`, `unreferenced_functions`. Labels distinguish suspected from confirmed findings and identify the configurations and external entry points considered. Compiler diagnostics, source analysis and human review are separate sources. Compare matching scopes and evidence standards componentwise; unlike coverage is `incomparable`. A declared time conversion can estimate cleanup effort with supplied seconds per independently reviewed finding class. Overlapping findings need a joint assessment rather than double charging.
+
+**`code.coupling/v1` — dependence in both directions.** Gauges: `uses` and `used_by` in distinct modules, `public_symbols` in symbols, `layout_clients` in modules, `cycle_members` in modules sharing a dependency cycle. Labels identify the boundary and kinds of relationship counted. A dependency probe measures visible edges; a reviewer assesses implicit conventions such as shared ownership or file layout. Compare exposure under the same boundary and relation definition; a smaller outgoing footprint but larger incoming exposure is `incomparable`. No universal hub: being widely used is often the purpose of a good module.
+
+**`code.structure/v1` — how work is divided.** Gauges: `mixed_roles` in functions judged to have multiple independent responsibilities, `shared_mutators` in functions writing shared state, `order_constraints` in required ordering relationships. `max_branch_depth` is a peak in nesting levels. A probe measures control flow and writes; a human or agent assesses responsibilities and necessary ordering. Compare like rubrics componentwise; different responsibilities or conflicting indicators can be `incomparable`. No direct conversion. These readings explain a maintenance forecast rather than substitute for one.
+
+**`code.change/v1` — the cost of a particular future requirement.** Labels identify the requirement, compatibility promise, scope and maintainer profile. `modules_touched` and `interfaces_changed` are last estimates in counts; `work_sec` and `upper_sec` are last estimates of median and 90th-percentile active work seconds; `p_break` is a last probability of violating an existing obligation. A maintainer, agent or historical assessor supplies a view. Compare the same requirement and conditions: less work with no greater break risk is preferable; contrary movements give `incomparable`. Convert a named effort estimate to `cost.time/v1`, then optionally to money at a supplied rate. Expected recovery time needs a separate estimate conditional on breakage.
+
+## 3. Three different questions
+
+**What did the agent change?** Compare the module before and after. Current counts are gauges: removing ten dead statements gives a negative difference, not ten units of newly consumed resource. A function that moved is not necessarily one function destroyed and another created.
+
+**What changed for the project?** Compare whole-project readings on those same revisions. The project includes the module; adding the two totals would count it twice. A local improvement can export difficulty to callers. A change entirely within a private function may leave all project interfaces untouched.
+
+**What does this module contribute to future project costs?** Consider several plausible requirements, such as fragmented input, a different storage layout and cancellation. For each, compare the project effort under alternative module designs. The difference estimates the leverage of this design choice. It is not the cost of deleting the module or the sum of every job that happens to touch it.
+
+Names, syntax, visible references and recorded change durations are observable. Accidental complexity, safety across unseen paths and the effort of an unrequested feature are assessments. When real requirements arrive, compare the forecast with actual scope, active effort, later repairs and the maintainer's explanation. Preserve the original assumptions. The alternative design that was never adopted still has no observed outcome.
+
+## 4. Where today's design strains
+
+- **Relationships are part of the measurement.** Flat counts cannot show that six writes reach the same object or that three callers share one dependency. The underlying evidence needs identities and relationships that survive moves and renames.
+- **A revision changes the thing being measured.** Splitting one module into three changes the counting boundary. A smaller maximum function size can coexist with greater coordination cost. Comparisons need a stable meaning across restructurings.
+- **Future demand is uncertain.** Supporting ten imaginable extensions can make today's program worse. An expected maintenance bill needs an explicit horizon and a view of which requirements are likely, not an assumption that all flexibility pays.
+- **The assessor can be wrong or gamed.** An agent rewarded for fewer pointers can hide state in globals; one rewarded for short functions can scatter a single obligation across helpers. Structural readings need independent interpretation and later outcomes.
+
+## 5. Two choices for the user
+
+1. **Which future should an agent design for?** My pick: the current requirement plus a small named set of credible next requirements, with the extra cost visible. Alternatives: optimise only for today's request, or give agents a standing allowance to accommodate speculative extensions.
+2. **Should maintenance outcomes affect an author's future assignments?** My pick: yes, by task class and with evidence of what the author controlled. Alternatives: rate only immediate delivery, or hold the original author responsible for all later work attributable to the module. The middle ground rewards durable decisions without penalising an agent simply for working on the project's busiest code.
