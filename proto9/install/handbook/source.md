@@ -21,7 +21,9 @@ Spec, when parked: `spec/agent/park.md#/ask when parked`
 ## exec metatable
 
 What makes a folder runnable: `S/.exec`, found by the base lookup. `aos which exec S` says which one would run.
+`S/meta.json` may hold a `mapping` that points a name under S (such as `.exec`) to another place; a value starting with `$AOS_HOME/` is read against the install.
 Spec: `spec/base/main-metatable.md#/exec`
+Spec, for mapping: `spec/base/main-metatable.md#/File names and lookup`
 
 ## files
 
@@ -83,9 +85,9 @@ Spec: `spec/base/cmd/help.md#/aos help`
 
 ## your own
 
-- Copy a shipped one outside `$AOS_HOME`:
+- Start from a shipped one, copied outside `$AOS_HOME` to read or change, or write S from scratch; both are fine:
   `mkdir S && cp -a $AOS_HOME/src/fsm-text/. S`
-- Nothing else to do: a shipped one holds no link into the install (its `.exec` is a stub plus a `mapping` in `meta.json`, its tools and hooks are stubs), they reach the install through `$AOS_HOME`, which must be set when S runs.
+- Nothing else to do: a shipped one holds no link into the install (its `.exec` is a stub plus a `mapping` in `meta.json`, its tools and hooks are stubs; see "exec metatable"), they reach the install through `$AOS_HOME`, which must be set when S runs.
 - What S must hold, as a checklist: `$AOS_HOME/spec/agent/decl/source.json`. Each require is a shell line, checked through a running agent `$AOS_OBJ` started from S; its `_note` says what each one checks. Run the ones you pick by hand (page decl).
 
 Mind: never change `$AOS_HOME/src`, and keep keys and machine settings out of it. `spec/base/home/main.md#/No keys or machine settings`
