@@ -25,29 +25,29 @@
       "aos req \"$AOS_OBJ\" hook help | grep -q ."
     ],
     [
-      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "b=$(aos req \"$AOS_OBJ\" hook ls -a) || exit 1; ",
       "aos req \"$AOS_OBJ\" hook bad.id add -- /bin/true >/dev/null 2>&1; [ $? -eq 2 ] || exit 1; ",
       "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
     ],
     [
-      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "b=$(aos req \"$AOS_OBJ\" hook ls -a) || exit 1; ",
       "aos req \"$AOS_OBJ\" hook add -- /bin/true >/dev/null 2>&1 && exit 1; ",
       "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
     ],
     [
-      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "b=$(aos req \"$AOS_OBJ\" hook ls -a) || exit 1; ",
       "set -- $(printf '%s\\n' \"$b\" | head -n 1 | cut -f1,2 | tr '\\t' ' '); [ $# -eq 2 ] || exit 0; ",
       "aos req \"$AOS_OBJ\" hook \"$1\" add --name \"$2\" -- /bin/true >/dev/null 2>&1 && exit 1; ",
       "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
     ],
     [
-      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "b=$(aos req \"$AOS_OBJ\" hook ls -a) || exit 1; ",
       "e=$(printf '%s\\n' \"$b\" | head -n 1 | cut -f1); [ -n \"$e\" ] || exit 0; ",
       "aos req \"$AOS_OBJ\" hook \"$e\" add --name decl-rel -- no-such-dir/x >/dev/null 2>&1 && exit 1; ",
       "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"
     ],
     [
-      "aos req \"$AOS_OBJ\" hook ls >/dev/null 2>&1 || exit 1; b=$(aos req \"$AOS_OBJ\" hook ls -a); ",
+      "b=$(aos req \"$AOS_OBJ\" hook ls -a) || exit 1; ",
       "e=$(printf '%s\\n' \"$b\" | cut -f1 | grep -v '^before_' | head -n 1); [ -n \"$e\" ] || exit 0; ",
       "aos req \"$AOS_OBJ\" hook \"$e\" add -b --name decl-blk -- /bin/true >/dev/null 2>&1 && exit 1; ",
       "[ \"$(aos req \"$AOS_OBJ\" hook ls -a)\" = \"$b\" ]"

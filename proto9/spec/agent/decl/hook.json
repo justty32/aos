@@ -2,10 +2,7 @@
   "_note": "Read-only checks of hook.md, shell way. 0: 'Hooks are registered under agent' X/agent is a hook endpoint: sub-check against proc/hook. 1: the built-in before_ events answer ls. 2: 'before_ is reserved for built-ins' a nonexistent before_ event is refused with and without -b, stdout names the existing before_ events, nothing is registered (guarded). 3: 'emit' built-in names and before_ names cannot be emitted: non-zero with the reason on stdout, nothing is emitted (guarded).",
   "use_way": "shell",
   "requires": [
-    [
-      "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
-      "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ/agent\" --spec \"$AOS_SPEC/../proc/hook\""
-    ],
+    "\"$AOS_DECL_CHECKER\" \"$AOS_OBJ/agent\" --spec \"$AOS_SPEC/../proc/hook\"",
     [
       "aos req \"$AOS_OBJ\" agent status >/dev/null 2>&1 || exit 1; ",
       "for e in before_received before_tool before_llm; do aos req \"$AOS_OBJ\" agent hook \"$e\" ls </dev/null >/dev/null || exit 1; done"
