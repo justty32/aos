@@ -95,6 +95,26 @@ def projection():
     check('adding an earlier ledger day keeps the epoch', after, lambda: K.snapshots(str(root), 1767312002.5)[0]['epoch'])
 
 
+def day_made_again():
+    """Today's ledger file deleted and begun anew by the next call: the counters went down, so the epoch must change."""
+    import threading
+    import llmkledger
+    root = W / 'again'
+    root.mkdir()
+    led = llmkledger.LedgerMixin()
+    led.dir, led.ledger_lock = str(root), threading.Lock()
+    call = lambda: led.ledger({'from': 'probe', 'preset': None, 'model': 'fake'}, 0, {'in': 1, 'out': 2}, 0)
+    epoch = lambda: K.snapshots(str(root), 1767312000.5)[0]['epoch']
+    call()
+    before = epoch()
+    call()
+    check('a second call the same day keeps the epoch', before, epoch)
+    for day in (root / 'ledger').iterdir():
+        day.unlink()
+    call()
+    check("today's ledger file made again changes the epoch", True, lambda: epoch() != before)
+
+
 def load_one(name):
     rows = [json.loads(line) for line in (W / name).read_text(encoding='utf-8').splitlines()]
     if len(rows) != 1 or rows[0]['series'] != SERIES or rows[0]['format'] != TOKENS:
@@ -153,7 +173,8 @@ def live():
 
 
 def main(argv):
-    {'fixture': projection, 'live': live}[argv[0]]()
+    for step in {'fixture': (projection, day_made_again), 'live': (live,)}[argv[0]]:
+        step()
     return OK
 
 

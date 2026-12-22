@@ -48,6 +48,19 @@ def renew(llm_dir, oldest):
     return token
 
 
+def day_begins(llm_dir, day):
+    """Under the ledger lock, before the first line of a day file: a file of that day recorded as the oldest was there once, so its calls
+    are gone: take the epoch away (the next reading makes a new one)."""
+    path = os.path.join(llm_dir, EPOCH_FILE)
+    try:
+        with open(path, encoding='utf-8') as fh:
+            fh.readline()
+            if fh.readline().strip() == day:
+                os.unlink(path)
+    except (OSError, UnicodeError):
+        pass
+
+
 def epoch(llm_dir, oldest):
     """Under the ledger lock, return the epoch for oldest day ('' for none) or raise OSError on I/O failure."""
     try:

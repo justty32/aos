@@ -29,6 +29,8 @@ class LedgerMixin:
                     llmkstat.renew(self.dir, '')
                 except OSError:
                     pass  # readings makes the token when it next reads (aos-spec/llm/kernel/tokens "llm readings")
+            elif not os.path.exists(os.path.join(ld, utc_day(now))):
+                llmkstat.day_begins(self.dir, utc_day(now))
             fd = os.open(os.path.join(ld, utc_day(now)), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
             try:
                 os.write(fd, (json.dumps(d, ensure_ascii=False) + '\n').encode())
