@@ -20,3 +20,4 @@
 | [resource-framework-1222](resource-framework-1222/README.md) | resource-framework-1222：把 12-21 的資源框架接上他 12-21 晚的話，三方收斂成一份設計（成本型別寫成 spec、帶六種運算、錢和時間當匯合點）與五步實作計畫，留三題給他裁，裁前不實作。 |
 | [install-en2-1222](install-en2-1222/README.md) | 安裝說明剩的兩頁（proto9/install/docs/04、05）改成英文首頁、中文移到 `*.zh-TW.md`，入口與 01 拿掉「(in Chinese)」。 |
 | [fulltest-1222](fulltest-1222/README.md) | 換版前全套測試（B＝5770aa8e0、H＝2c9303dfd）：H 沒有 B 沒有的失敗，剩下的全是 fit 的 2000 ms 逾時雜訊，可以換版。 |
+| [user-to-win-1222](user-to-win-1222/README.md) | user-to-win-1222：調查 user 這條線（user、執事、翻譯員、注意力、aos-me）搬到 Windows 要多少事。結論：同一台電腦上搬過去不會更穩，反而多一層依賴；建議只把「他看的那一面」做成 Windows 瀏覽器開的網頁，user 線留在 WSL。留三題給他裁，沒有實作，兩邊活樹都沒動。 |
