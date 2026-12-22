@@ -89,7 +89,7 @@ def main():
         rc, lines = run_one(cmd, env, w + '.log')
         m = next((COUNT.match(l) for l in reversed(lines) if COUNT.match(l)), None)
         for l in lines:
-            if a.verbose or l.startswith('FAIL '):
+            if a.verbose or l.startswith(('FAIL ', 'SLOW ')):
                 print(l)
         if m:
             tp += int(m.group(2)); tf += int(m.group(3))

@@ -18,7 +18,7 @@ proto9/test/run <home> [--work <dir>] [--only NAME...] [--verbose]
 ## Output contract
 
 Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented `want`/`got` or `diff` lines) and a last line
-`<harness>: P pass, F fail`. The runner prints only FAIL lines and each count line, then
+`<harness>: P pass, F fail`. The runner prints only FAIL and `SLOW` lines and each count line, then
 `test: P pass, F fail, S skipped` (S = skipped). Exit 0 all pass, 1 any fail, 2 usage. No count line = one fail.
 
 ## Harnesses in `decl/`

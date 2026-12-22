@@ -103,8 +103,17 @@ cell() {   # cell WORK TEST IDX SPEC PATH: one check; the exit code, then the re
   local w=$1 t=$2 i=$3 s=$4 p=$5 r
   r=$("$DECL_CHECK" "$p" --spec "$SPEC/$s" $t 2>&1 </dev/null); echo "$?" > "$w/cells/$i"; printf '%s\n' "$r" >> "$w/cells/$i"
 }
+fc_timed() {   # fc_timed WANT FILE: retry a nonzero result with timeout evidence (WANT: 0 fits, 1 does not fit)
+  awk -F '\t' -v want="$1" '
+    NR == 1 { failed = ($0 != "" && $0 != "0"); if (!failed) exit; next }
+    $3 ~ /^timeout / && ($1 == "fail" || (want == 0 && $1 == "optional")) { timed = 1 }
+    $1 == "fail" && $3 !~ /^timeout / { other = 1 }
+    END { exit !(failed && timed && (want == 0 || !other)) }
+  ' "$2" 2>/dev/null
+}
 fit_cells() {   # fit_cells TEST PAR LISTED-ONLY: run the cells PAR at a time; print PASS/FAIL per cell; sets NCELLS
-  local test=$1 par=$2 only=$3 s o i=0 rc want
+  local test=$1 par=$2 only=$3 s o i=0 rc want fc_load= fc_slow=0 fc_report
+  local -a fc_retried=()
   mkdir -p "$W/cells"; : > "$W/cells.lst"; : > "$W/cells.map"
   for s in $(printf '%s\n' "${!SPECS[@]}" | sort); do
     [ -n "$test" ] && ! ls "$SPEC/$s"/test/*.json >/dev/null 2>&1 && continue
@@ -115,11 +124,43 @@ fit_cells() {   # fit_cells TEST PAR LISTED-ONLY: run the cells PAR at a time; p
   done
   NCELLS=$i; export -f cell; export SPEC
   xargs -P "$par" -L1 bash -c 'cell "$0" "$1" "$2" "$3" "$4"' "$W" "$test" < "$W/cells.lst" 2>/dev/null
+  if [ "$par" -gt 1 ]; then
+    while read -r i s o; do
+      want=1; [ -n "${WANT[$s|$o]+x}" ] && want=0
+      fc_timed "$want" "$W/cells/$i" || continue
+      if [ -z "$fc_load" ]; then
+        fc_load=$(cut -d' ' -f1 /proc/loadavg)
+        fc_load=${fc_load:-unknown}
+      fi
+      cell "$W" "$test" "$i.alone" "$s" "${OBJ[$o]}"
+      fc_retried[i]=1
+    done < "$W/cells.map"
+  fi
   while read -r i s o; do
-    rc=$(head -1 "$W/cells/$i" 2>/dev/null); want=1; [ -n "${WANT[$s|$o]+x}" ] && want=0
-    if { [ "$want" = 0 ] && [ "$rc" = 0 ]; } || { [ "$want" = 1 ] && [ -n "$rc" ] && [ "$rc" != 0 ]; }; then ok "fit $s $o"
-    else bad "fit $s $o"; echo "  want $([ "$want" = 0 ] && echo fits || echo 'does not fit')"; tail -n +2 "$W/cells/$i" | sed 's/^/  | /'; fi
+    want=1; [ -n "${WANT[$s|$o]+x}" ] && want=0
+    fc_report=$W/cells/$i
+    if [ -n "${fc_retried[i]:-}" ]; then fc_report+=.alone; fi
+    rc=$(head -1 "$fc_report" 2>/dev/null)
+    if { [ "$want" = 0 ] && [ "$rc" = 0 ]; } || { [ "$want" = 1 ] && [ -n "$rc" ] && [ "$rc" != 0 ]; }; then
+      ok "fit $s $o"
+      if [ -n "${fc_retried[i]:-}" ]; then
+        echo "  slow: timeout at -P $par, judged alone"
+        fc_slow=$((fc_slow+1))
+      fi
+    else
+      bad "fit $s $o"
+      echo "  want $([ "$want" = 0 ] && echo fits || echo 'does not fit')"
+      if [ -n "${fc_retried[i]:-}" ]; then
+        echo "  first at -P $par:"
+        tail -n +2 "$W/cells/$i" | sed 's/^/  | /'
+        echo "  alone (load $fc_load):"
+      fi
+      tail -n +2 "$fc_report" | sed 's/^/  | /'
+    fi
   done < "$W/cells.map"
+  if [ "$fc_slow" -gt 0 ]; then
+    echo "SLOW fit: $fc_slow of $NCELLS cells timed out at -P $par and were judged by a run alone (load $fc_load)"
+  fi
 }
 fit_time() {   # fit_time NAME PAR: the TIME line
   local t1; t1=$(now)

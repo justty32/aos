@@ -11,7 +11,11 @@ Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (sh
 | fit | fit.sh, fitlib.sh | `test/decl/checker/decl-check <object> --spec <proto9/spec/Y>`: 8 cells at a time; listed pairs must fit, all others must not. |
 | fit-test | fit-test.sh, fitlib.sh | `test/decl/checker/decl-check <object> --spec <proto9/spec/Y> --test`: one cell per unique `tests-*.tsv` pair, run in turn; even optional failures fail the cell. |
 
-`TIME` lines are not PASS/FAIL lines. `fit-test` prints `TIME cell <spec> <object> <s>` after each cell and includes boot+build timing in its final `TIME` line.
+After the batch, `fit` reruns a failed cell alone if it should fit and reports a `timeout`, or if it should not fit and has at least one `fail` line and every `fail` line reports a timeout.
+The rerun decides the verdict: PASS with an indented `slow:` line and inclusion in the `SLOW fit:` count, or FAIL with both reports.
+The load shown is the 1-minute load average when the reruns start.
+
+`TIME` and `SLOW` lines are not PASS/FAIL lines. `fit-test` prints `TIME cell <spec> <object> <s>` after each cell and includes boot+build timing in its final `TIME` line.
 
 Both boot one root at `<work>/<name>/r`, source the builders, and shut the root (and any pid given to `rec_pid`) down in a trap. `--real` also sources `tree-real-*.sh` (fixtures on the cheapest real model; `test/run` never passes it). `fit` takes `fit.sh <home> <work> [--real]`; `fit-test` takes `fit-test.sh <home> <work> [--real] [--spec Y]...` (see "Tests: `tests-*.tsv`").
 Specs crossed: every folder under `proto9/spec` with a decl file or an executable check in one of the four places (aos-spec/base decl, "Places of decl files"). A spec with no object listed to fit is a FAIL.
