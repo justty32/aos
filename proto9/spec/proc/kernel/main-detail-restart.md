@@ -16,14 +16,18 @@ When saving the registry list is switched off (see the branch [registry.md](regi
 
 ## When the kernel stops and starts again
 
-Procs still recorded as `running` on the registry list (not cleaned up in time on the previous run) are also started as usual when the kernel restarts, together with those recorded as `sleeping`.
+When the kernel restarts, it takes back a proc still recorded as `running` if it can identify the live process from the earlier run. The proc stays `running` with the same `since`; the kernel neither starts it again nor kills it at startup. The kernel manages it like any other running proc for `kill`, `sleep`, `kill --if-since`, and kernel shutdown.
 
-Before starting them as usual, first make sure the old process is gone:
+When a proc taken back ends on its own, the kernel cleans up as usual and records `stopped` with `by` set to `self`. It leaves out `exit` because it cannot read the exit code of a process it did not start. If other processes are still alive on the instance after it ends, the kernel lists them in its log, and `start` and `wake` fail while they live.
+
+A proc still recorded as `running` whose old process is gone starts as usual with the `sleeping` ones. Before starting a proc, first make sure the old process is gone. If the kernel finds an old process alive but cannot take it back (for example, it knows it only by `P/.sock`), these rules apply:
 
 - If the old process at the same endpoint is still alive, do not start a second one or kill the old one. That start counts as failed: record `sleeping` and write one English sentence in the kernel's log.
 - Later `start` or `wake` calls fail the same way while the old process is alive: return a non-zero exit code and explain in English on stdout.
 - `kill` and `rm --kill` on that proc fail the same way while the old process is alive: return a non-zero exit code, change nothing (the proc keeps its state, its instance is not deleted), and say on stdout which old process is alive. `kill` on it would not stop it, and `rm --kill` would delete the instance of a live process.
 - How to check whether the old process is there is up to the implementation.
+
+On Windows, a proc ends with its kernel (a job object), so nothing is left to take back: a platform difference.
 
 When saving the registry list is switched off (see the branch [registry.md](registry.md)):
 
@@ -49,7 +53,7 @@ P/<name>/.sock   P/<name>/.in   P/<name>/.out
 
 ## The kernel dies before cleaning up
 
-Starting procs still recorded as `running` as usual, as specified in the details of "When the kernel stops and starts again", is starting, not cleanup.
+Starting procs still recorded as `running` as usual, as specified in the details of "When the kernel stops and starts again", is starting, not cleanup. Taking back a live proc is not cleanup either.
 
 ## A kernel under a kernel
 

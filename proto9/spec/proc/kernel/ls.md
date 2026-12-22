@@ -49,7 +49,7 @@ Keys of `-j`:
 
 `pid` is the process id while the entry is `running`. Omit it in every other state.
 
-`exit` is the integer exit code or, if a signal ended the run, its name, such as `SIGTERM` or `SIGKILL`.
+`exit` is the integer exit code or, if a signal ended the run, its name, such as `SIGTERM` or `SIGKILL`. Omit it for a run taken back after a restart (see "When the kernel stops and starts again" in [main-detail-restart.md](main-detail-restart.md)): the kernel cannot read that run's exit code.
 
 `ran` is the `since` of the run that ended, not the time it ended.
 

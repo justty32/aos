@@ -1,4 +1,4 @@
-# kernold.py: is a proc of an earlier kernel run still alive on its root, is anything alive under a root, and the root's lock.
+# kernold.py: takes back live procs from an earlier kernel run, checks what is still alive, and locks the root.
 # A kernel started again starts the procs it lost when it was cut off, but never a second one on the same root ("When the
 # kernel stops and starts again" in aos-spec/proc/kernel/impl): used by kernlib.Kernel.launch. Anything alive under a root
 # ("rename" in aos-spec/proc/kernel/rename: kernel rename leaves such a root as it is; aos-boot, aos-shutdown list what is
@@ -7,8 +7,12 @@
 import errno
 import fcntl
 import os
+import select
+import signal
 import socket
 import stat
+import subprocess
+import threading
 import time
 
 
@@ -34,6 +38,66 @@ def pid_on(pid, proc, env_name, start=None):
             return f'{env_name}={proc}'.encode() in fh.read().split(b'\0')
     except (OSError, ValueError, IndexError):
         return False
+
+
+class Adopted:
+    """The Popen-like handle for a proc of an earlier run; its actual exit code is unknown."""
+
+    adopted = True
+    returncode = None
+
+    def __init__(self, pid, fd):
+        self.pid, self.fd = pid, fd
+        self._lock = threading.Lock()
+
+    @classmethod
+    def take(cls, pid, start, proc, env_name):
+        """Open a pidfd before checking the recorded identity. Return a live handle or None."""
+        try:
+            fd = os.pidfd_open(pid)
+        except (OSError, AttributeError, OverflowError):
+            return None
+        keep = False
+        try:
+            keep = pid_on(pid, proc, env_name, start) and not select.select([fd], [], [], 0)[0]
+            return cls(pid, fd) if keep else None
+        finally:
+            if not keep:
+                os.close(fd)
+
+    def poll(self):
+        """Return None while alive or 0 once ended; 0 is not the exit code."""
+        with self._lock:
+            if self.fd is None or select.select([self.fd], [], [], 0)[0]:
+                return 0
+        return None
+
+    def wait(self, timeout=None):
+        """Wait for the proc to end and close its pidfd; return 0 or raise TimeoutExpired."""
+        with self._lock:
+            if self.fd is None:
+                return 0
+            # The watcher and terminate may wait together, so each select owns its fd.
+            fd = os.dup(self.fd)
+        try:
+            if not select.select([fd], [], [], timeout)[0]:
+                raise subprocess.TimeoutExpired('taken back', timeout)
+        finally:
+            os.close(fd)
+        with self._lock:
+            if self.fd is not None:
+                os.close(self.fd)
+                self.fd = None
+        return 0
+
+    def send_signal(self, sig):
+        """Send sig through the open pidfd; ignore an OS error, including a proc that just ended."""
+        with self._lock:
+            if self.fd is not None:
+                try:
+                    signal.pidfd_send_signal(self.fd, sig)
+                except OSError:
+                    pass
 
 
 def sock_answers(path, timeout=1.0):

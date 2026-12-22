@@ -103,6 +103,10 @@ class Kernel(KernelCalls):
 
     def load(self):
         kernreg.load(self)
+        for pid_, e in self.procs.items():
+            p = e.get('popen')
+            if isinstance(p, kernold.Adopted):
+                threading.Thread(target=self.watch, args=(pid_, e, p, e['done']), daemon=True).start()
 
     # ----- serving -----
     def serve(self):
@@ -113,7 +117,7 @@ class Kernel(KernelCalls):
 
     def wake_all(self, stop=None):
         """The procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
-        it was running when it was cut off ("When the kernel stops and starts again" in aos-spec/proc/kernel; load() marked them sleeping).
+        it was running when it was cut off that load() did not take back ("When the kernel stops and starts again" in aos-spec/proc/kernel).
         stop: an Event set when a stop is asked; the rest are then left sleeping."""
         with self.lock:
             ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
@@ -198,6 +202,12 @@ class Kernel(KernelCalls):
             if old:     # never two on one root; the old one is not ours to kill ("The kernel dies before cleaning up" in aos-spec/proc/kernel)
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
                            f'on {proc}; it stays {e["status"]} here (stop the old one, then "kernel start {pid_}")')
+            if e.get('left'):
+                found = kernold.procs_under(proc, first=True)
+                if found:
+                    return 1, (f'{pid_} is not started a second time on {proc}: pid {found[0][0]} ({found[0][1]}) '
+                               f'of its earlier run is still alive there; it stays {e["status"]}')
+                e.pop('left')
             # "exec --env": its --env over the kernel's own env (never put in a log line)
             make_env = lambda base: L.exec_env({**base, **e.get('env', {}), PROC_ENV: proc, KERNEL_ENV: self.K}, m[1])
             try:      # "Shutting in again on a start after a stop": the lists as they are now, or not started
@@ -241,7 +251,7 @@ class Kernel(KernelCalls):
             kernreg.stamp(e)
             e.pop('ending', None)
             e.pop('ns', None)
-            for key in ('ended', 'exit', 'ran', 'by', 'why'):
+            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left'):
                 e.pop(key, None)
             if ns:      # "ns in ls -j": the list files used, the shared one first
                 e['ns'] = ns[3]
@@ -269,7 +279,7 @@ class Kernel(KernelCalls):
     def mark_ended(self, e, p, status):
         if e.get('popen') is not p:
             return
-        rc = p.poll() if p is not None else None
+        rc = p.poll() if p is not None and not getattr(p, 'adopted', False) else None
         if 'ended' in e and e['ended'] is p:
             if e.get('exit') is None and rc is not None:
                 e['exit'] = exit_fact(rc)
@@ -286,15 +296,25 @@ class Kernel(KernelCalls):
         """The proc ended (on its own, kill, sleep, the kernel stopping, a crash, someone's SIGKILL): first take away the
         call entries it left ("Cleanup when a proc ends" in aos-spec/proc/kernel), then mark it (stopped, or sleeping when that is why it was ended)."""
         p.wait()
-        gone = cleanup_entries(os.path.join(self.pdir, pid_))
+        root = os.path.join(self.pdir, pid_)
+        gone = cleanup_entries(root)
         try:      # one cut off (kill -9) leaves its PROC/state saying running; it ended, so it goes
-            os.unlink(os.path.join(self.pdir, pid_, 'state'))
+            os.unlink(os.path.join(root, 'state'))
         except OSError:
             pass
         with self.lock:
             if e.get('popen') is p:
-                self.mark_ended(e, p, e.pop('ending', None) or 'stopped')
-                self.log(f'{pid_} ended (exit {p.returncode}), now {e["status"]}' +
+                ending = e.pop('ending', None)
+                adopted = getattr(p, 'adopted', False)
+                if adopted and ending is None:
+                    found = kernold.procs_under(root)
+                    if found:
+                        e['left'] = True
+                        live = ', '.join(f'pid {pid} ({env})' for pid, env in found)
+                        self.log(f'{pid_} ended, but these are still alive on its root: {live}: it is not started again while they live')
+                self.mark_ended(e, p, ending or 'stopped')
+                how = 'exit unknown (taken back from an earlier run)' if adopted else f'exit {p.returncode}'
+                self.log(f'{pid_} ended ({how}), now {e["status"]}' +
                          (f'; took away {len(gone)} call entr{"y" if len(gone) == 1 else "ies"} it left' if gone else ''))
         self.save()
         done.set()
@@ -308,14 +328,19 @@ class Kernel(KernelCalls):
         if p is None:
             return
         if p.poll() is None:
-            try:
-                os.killpg(p.pid, signal.SIGTERM)
-            except OSError:
-                pass
+            adopted = getattr(p, 'adopted', False)
+            if adopted:
+                p.send_signal(signal.SIGTERM)
+            if not adopted or p.poll() is None:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                except OSError:
+                    pass
             try:
                 p.wait(KERNEL_WAIT if is_kernel(e.get('root')) else KILL_WAIT)
             except subprocess.TimeoutExpired:
-                L.killpg(p)
+                if not adopted or p.poll() is None:
+                    L.killpg(p)
                 p.wait()
         if done is not None:
             done.wait(5)

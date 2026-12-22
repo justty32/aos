@@ -3,7 +3,7 @@
 # kernel starts; a kernel rename cut off half-way (K/kernel/rename.json) finished or undone then. Off when
 # K/kernel/conf.json says {"registry": "off"} (the branch registry): nothing read or written. A registry this kernel
 # cannot read stops the kernel before it starts: Unreadable, the file left as it is.
-import json, os
+import json, os, threading
 from datetime import datetime, timedelta, timezone
 
 from aos_path import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
@@ -166,7 +166,7 @@ def save(k):
 
 
 def load(k):
-    """Read the registry back into k.procs (a new kernel, nothing running yet); a rename cut off half-way is finished or
+    """Read the registry back into k.procs, taking back identifiable live procs. A rename cut off half-way is finished or
     undone first (finish_rename), and the registry written again if that changed it. One it cannot read: Unreadable. Off: nothing read,
     the registry and a journal left there are neither read nor deleted."""
     if not k.registry_on:
@@ -180,8 +180,17 @@ def load(k):
         if boot is not None and isinstance(e.get('boot_id'), str) and e['boot_id'] != boot:
             e['pid'] = e['pid_start'] = e['boot_id'] = None
         if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
-            e['status'] = 'sleeping'       # "When the kernel stops and starts again" in aos-spec/proc/kernel: it starts again, with the sleeping ones
-            k.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
+            pid, start = e.get('pid'), e.get('pid_start')
+            proc = os.path.join(k.pdir, i)
+            adopted = None
+            if pid and isinstance(start, str) and boot is not None and e.get('boot_id') == boot:
+                adopted = kernold.Adopted.take(pid, start, proc, 'AOS_PROC_SELF')
+            if adopted is not None:
+                e.update(popen=adopted, done=threading.Event(), root=proc)
+                k.log(f'{i} was running when this kernel was cut off and is still alive (pid {pid}): taken back as running')
+            else:
+                e['status'] = 'sleeping'       # "When the kernel stops and starts again" in aos-spec/proc/kernel: it starts again, with the sleeping ones
+                k.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
         k.procs[i] = e
     if finish_rename(k):
         save(k)
