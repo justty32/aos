@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<!-- 給使用者在桌面開的資源框架與未來想像總覽頁（2026-12-22，線 rf-page-1222）；由 parts 接成，自含、無 JS。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>資源框架與未來想像（2026-12-22）</title>
+<style>
+:root{--ink:#1f2933;--mute:#616e7c;--line:#d9e2ec;--bg:#f7f9fb;--card:#fff;--main:#2f6fb0;--done:#2e8b57;--run:#2f6fb0;--todo:#9aa5b1;--warn:#b7791f;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;font-size:17px;line-height:1.7}
+main{max-width:980px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:30px;margin:8px 0 4px}
+h2{font-size:23px;margin:0 0 8px;color:var(--main)}
+h2 .n{display:inline-block;min-width:1.6em;color:#fff;background:var(--main);border-radius:6px;text-align:center;margin-right:8px;padding:0 6px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:20px 0}
+.lead{font-size:18px;margin:4px 0 12px}
+.sub{color:var(--mute);font-size:14px}
+.glance{background:#eef4fb;border:1px solid #c6d9ee;border-radius:12px;padding:16px 22px;margin:16px 0}
+.glance ol{margin:0;padding-left:1.3em}
+.noq{display:inline-block;margin-top:10px;background:#e6f4ea;color:#1e6b3c;border:1px solid #b7dfc3;border-radius:8px;padding:4px 12px;font-weight:bold}
+svg{display:block;width:100%;height:auto;margin:10px 0}
+svg text{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:10px 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fcfdfe}
+.card b{display:block;margin-bottom:4px}
+.ok::before{content:"✔ ";color:var(--done);font-weight:bold}
+.tag{display:inline-block;font-size:13px;border-radius:6px;padding:0 8px;margin-right:6px;color:#fff}
+.tag.done{background:var(--done)}.tag.run{background:var(--run)}.tag.todo{background:var(--todo)}
+ul.checks{list-style:none;padding-left:0}
+ul.checks li{padding:4px 0 4px 1.6em;text-indent:-1.6em}
+ul.checks li::before{content:"✔ ";color:var(--done);font-weight:bold}
+details{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+summary{cursor:pointer;color:var(--main);font-weight:bold}
+details > *:not(summary){font-size:15px}
+code{font-family:Consolas,"Courier New",monospace;font-size:13px;background:#eef2f6;border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f0f4f8}
+footer{color:var(--mute);font-size:13px;margin-top:30px}
+</style>
+</head>
+<body>
+<main>
+<h1>資源框架與未來想像</h1>
+<p class="sub">2026-12-22 · 給你看的總覽</p>
+<div class="glance">
+  <ol aria-label="一眼看完">
+    <li style="margin-bottom:12px">
+      <strong>框架是什麼：</strong>每種成本有一份規範，說清楚怎麼記、怎麼比、能不能換。原始單位留在帳上；要比較時，再用明講的價目或費率換成時間或錢。
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 54" width="100%" role="img" aria-label="先記原始讀數，需要時才照規則換算比較" style="max-width:560px;margin:4px 0 0">
+        <title>帳和比較分開</title>
+        <desc>例如模型用量先照原單位記下；有指定的價目，才在比較時換成錢。</desc>
+        <rect x="2" y="6" width="162" height="40" rx="8" fill="#ffffff" stroke="#d9e2ec"/>
+        <rect x="199" y="6" width="162" height="40" rx="8" fill="#ffffff" stroke="#d9e2ec"/>
+        <rect x="396" y="6" width="162" height="40" rx="8" fill="#ffffff" stroke="#2f6fb0"/>
+        <path d="M169 26h24m-7-5 7 5-7 5m180-5h24m-7-5 7 5-7 5" fill="none" stroke="#2f6fb0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <g text-anchor="middle" fill="#1f2933" font-size="17">
+          <text x="83" y="32">留原始讀數</text>
+          <text x="280" y="32">帶入價目或費率</text>
+          <text x="477" y="32">需要時才比較</text>
+        </g>
+      </svg>
+    </li>
+    <li style="margin-bottom:12px">
+      <strong>做到哪：</strong><span class="tag done">第 1 步做完</span>規範、錢、時間和共用小工具已交。<span class="tag run">第 2 步進行中</span>把模型的用量帳接上框架。後三步未開始。
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 54" width="100%" role="img" aria-label="第一步做完，第二步進行中，後三步未開始" style="max-width:560px;margin:4px 0 0">
+        <title>五步進度</title>
+        <path d="M38 18h448" stroke="#d9e2ec" stroke-width="3"/>
+        <g stroke-width="2">
+          <circle cx="38" cy="18" r="12" fill="#ffffff" stroke="#2e8b57"/>
+          <circle cx="150" cy="18" r="12" fill="#ffffff" stroke="#2f6fb0"/>
+          <circle cx="262" cy="18" r="12" fill="#ffffff" stroke="#9aa5b1"/>
+          <circle cx="374" cy="18" r="12" fill="#ffffff" stroke="#9aa5b1"/>
+          <circle cx="486" cy="18" r="12" fill="#ffffff" stroke="#9aa5b1"/>
+        </g>
+        <g fill="#1f2933" text-anchor="middle" font-size="14">
+          <text x="38" y="23">1</text><text x="150" y="23">2</text><text x="262" y="23">3</text><text x="374" y="23">4</text><text x="486" y="23">5</text>
+          <text x="38" y="48">做完</text><text x="150" y="48">進行中</text><text x="262" y="48">未開始</text><text x="374" y="48">未開始</text><text x="486" y="48">未開始</text>
+        </g>
+      </svg>
+    </li>
+    <li>
+      <strong>未來要長哪四樣：</strong>估計帶範圍、預測和結果分開記再對帳、同名換人要分版、規則先於價錢。這是想像的方向，不是已做完的功能。
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 54" width="100%" role="img" aria-label="未來四樣：範圍、對帳、分版、規則優先" style="max-width:560px;margin:4px 0 0">
+        <title>四個未來方向</title>
+        <desc>把不確定性和實際結果記清楚；舊證據不混給新版本，不能做的事也不拿來比價。</desc>
+        <g fill="#ffffff" stroke="#d9e2ec">
+          <rect x="2" y="7" width="130" height="38" rx="8"/><rect x="144" y="7" width="130" height="38" rx="8"/>
+          <rect x="286" y="7" width="130" height="38" rx="8"/><rect x="428" y="7" width="130" height="38" rx="8"/>
+        </g>
+        <g fill="#1f2933" font-size="16" text-anchor="middle">
+          <text x="67" y="32">帶範圍</text><text x="209" y="32">再對帳</text><text x="351" y="32">要分版</text><text x="493" y="32">規則優先</text>
+        </g>
+      </svg>
+    </li>
+  </ol>
+  <span class="noq">目前沒有要你裁的題：U1～U3、Q1～Q8 你今天都裁了</span>
+</div>
+<section>
+  <h2><span class="n">1</span>成本型別就是一份 spec</h2>
+  <p class="lead">一種成本，一個夾子。<code>spec</code> 就是大家照著做的規範：它說清楚量什麼、怎麼算、怎麼驗。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 364" width="100%" role="img" aria-labelledby="s1-title s1-desc">
+    <title id="s1-title">一個成本型別夾，展開成四樣</title>
+    <desc id="s1-desc">夾子內放給人看的說明、給程式看的 type.json、六支選用運算程式，以及宣告檢查。沒有程式時只用已定義的規則。</desc>
+    <path d="M24 47V32q0-8 8-8h101l22 20h105q8 0 8 8v53q0 8-8 8H32q-8 0-8-8Z" fill="#eef4fb" stroke="#2f6fb0" stroke-width="2"/>
+    <path d="M25 55h242" stroke="#2f6fb0" stroke-width="2"/>
+    <text x="146" y="89" text-anchor="middle" font-size="21" font-weight="bold" fill="#1f2933">一個型別夾</text>
+    <path d="M146 114v22h594m-634 0h40m-40 0v27m191-27v27m244-27v27m199-27v27" stroke="#2f6fb0" stroke-width="2" fill="none"/>
+    <g fill="#2f6fb0">
+      <path d="M101 159h10l-5 8Z"/><path d="M292 159h10l-5 8Z"/><path d="M536 159h10l-5 8Z"/><path d="M735 159h10l-5 8Z"/>
+    </g>
+    <g fill="#ffffff" stroke="#d9e2ec" stroke-width="2">
+      <rect x="16" y="168" width="180" height="154" rx="12"/>
+      <rect x="207" y="168" width="180" height="154" rx="12"/>
+      <rect x="398" y="168" width="287" height="154" rx="12"/>
+      <rect x="696" y="168" width="88" height="154" rx="12"/>
+    </g>
+    <g stroke="#2f6fb0" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M94 186h18l6 6v23H94Zm17 0v7h7m-18 7h12m-12 6h12"/>
+      <path d="M286 188l-7 11 7 11m22-22 7 11-7 11m-7-24-7 26"/>
+      <path d="M522 188h38v24h-38Zm5 7 5 4-5 4m9 2h7"/>
+      <path d="M730 189h20v22h-20Zm4 10 4 4 7-8"/>
+    </g>
+    <g fill="#1f2933" text-anchor="middle">
+      <g font-size="20" font-weight="bold">
+        <text x="106" y="244">說明</text><text x="297" y="244">欄位與規則</text>
+        <text x="541" y="244">六支選用程式</text><text x="740" y="244">檢查</text>
+      </g>
+      <g font-size="16">
+        <text x="106" y="277">給人看</text><text x="106" y="301">一單位是什麼</text>
+        <text x="297" y="277" style="font-family:monospace">type.json</text><text x="297" y="301">給程式讀</text>
+        <text x="541" y="277">加、減、合併</text><text x="541" y="301">比較、取單值、換算</text>
+        <text x="740" y="277" style="font-family:monospace">decl/</text><text x="740" y="301">跑樣本</text>
+      </g>
+    </g>
+    <text x="16" y="351" font-size="16" fill="#2f6fb0">型別不是一筆花費，而是很多筆花費共用的記法。</text>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <table>
+      <thead><tr><th scope="col">夾裡放什麼</th><th scope="col">用來做什麼</th></tr></thead>
+      <tbody>
+        <tr><td>說明</td><td>給人看：一單位是什麼、怎麼量。例如時間用秒，錢要說是哪種幣。</td></tr>
+        <tr><td><code>type.json</code></td><td>給程式看：有哪些欄位、用什麼單位、能換到哪個型別、需要哪些輸入。</td></tr>
+        <tr><td>選用程式</td><td><code>.add</code>、<code>.sub</code>、<code>.merge</code>、<code>.compare</code>、<code>.scalar</code>、<code>.convert</code>。取單值是用一個帶單位的數摘要，不是拿它取代比較。</td></tr>
+        <tr><td><code>decl/</code></td><td>可執行的檢查，拿 <code>samples.json</code> 的例子驗證實際回答是否符合規範。例如，時間換錢的樣本就會檢查給了費率時有沒有算對。</td></tr>
+      </tbody>
+    </table>
+    <p>沒寫程式，不等於不能算。加、減、合併可以照欄位種類算，例如累計與峰值各用自己的規則；但「多少才算大」不是欄位種類說了算。要比較或取單值，型別得自己寫明規則，或提供程式。</p>
+    <p class="sub">目前共用規範、錢與時間先做好；其他成本型別按計畫各自接進來。</p>
+  </details>
+</section>
+<section>
+  <h2><span class="n">2</span>錢和時間是匯合點</h2>
+  <p class="lead">匯合點，就是大家有需要時換到同一個單位來比。能換的才換；有些東西不是花費，有些規則根本不進比價。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 480" width="100%" role="img" aria-labelledby="s2-title s2-desc">
+    <title id="s2-title">哪些換成時間或錢，哪些刻意不換</title>
+    <desc id="s2-desc">閱讀秒數、重工秒數和等待歸到時間；注意力要有讀速才能估時間。時間乘你的時薪、模型用量乘價目，電費則照電價換成錢。理解、評分、耦合度和結構不換算。規則優先。</desc>
+    <defs>
+      <marker id="s2-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#2f6fb0"/></marker>
+    </defs>
+    <rect x="8" y="8" width="550" height="464" rx="16" fill="#f5f9fd" stroke="#d9e2ec"/>
+    <rect x="578" y="8" width="274" height="274" rx="16" fill="#f7f9fb" stroke="#d9e2ec"/>
+    <rect x="578" y="296" width="274" height="176" rx="16" fill="#fff9ee" stroke="#b7791f"/>
+    <g fill="#1f2933" font-size="20" font-weight="bold">
+      <text x="28" y="41">有換算法，才接箭頭</text>
+      <text x="598" y="43">刻意不換</text>
+      <text x="598" y="333">規則先於價錢</text>
+    </g>
+    <g fill="none" stroke="#2f6fb0" stroke-width="2" marker-end="url(#s2-arrow)">
+      <path d="M146 93L228 179"/><path d="M146 155L211 202"/>
+      <path d="M146 217H207"/><path d="M146 279L217 244"/>
+      <path d="M270 269V369"/>
+      <path d="M401 344L324 389"/><path d="M401 437H327"/>
+    </g>
+    <g fill="#ffffff" stroke="#d9e2ec">
+      <rect x="26" y="70" width="120" height="46" rx="9"/><rect x="26" y="132" width="120" height="46" rx="9"/>
+      <rect x="26" y="194" width="120" height="46" rx="9"/><rect x="26" y="256" width="120" height="46" rx="9"/>
+      <rect x="401" y="321" width="136" height="46" rx="9"/><rect x="401" y="414" width="136" height="46" rx="9"/>
+      <rect x="598" y="60" width="230" height="36" rx="7"/><rect x="598" y="104" width="230" height="36" rx="7"/>
+      <rect x="598" y="148" width="230" height="36" rx="7"/><rect x="598" y="192" width="230" height="36" rx="7"/>
+    </g>
+    <g fill="#eef4fb" stroke="#2f6fb0" stroke-width="3">
+      <circle cx="270" cy="217" r="51"/><circle cx="270" cy="424" r="51"/>
+    </g>
+    <g text-anchor="middle" fill="#1f2933" font-size="17">
+      <text x="86" y="100">閱讀秒數</text><text x="86" y="162">重工秒數</text><text x="86" y="224">等待</text><text x="86" y="286">注意力</text>
+      <text x="469" y="350">模型用量</text><text x="469" y="443">GPU 電費</text>
+      <text x="270" y="225" font-size="24" font-weight="bold">時間</text><text x="270" y="432" font-size="24" font-weight="bold">錢</text>
+    </g>
+    <g fill="#2f6fb0" font-size="16">
+      <text x="147" y="308">按讀速估</text><text x="281" y="298">乘你的時薪</text>
+      <text x="330" y="350">乘價目</text><text x="332" y="420">按電價</text>
+    </g>
+    <g fill="#1f2933" font-size="17">
+      <text x="610" y="84">你懂多少</text><text x="610" y="128">代理人評分</text>
+      <text x="610" y="172">耦合度：彼此牽連多少</text><text x="610" y="216">程式結構</text>
+      <text x="598" y="255" font-size="15">可拿來做估計，不是花費。</text>
+      <text x="598" y="372">現在不要</text><text x="598" y="408">這帳號只給 eca</text><text x="598" y="444">資料不出本機</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <ul>
+      <li><strong>一次一跳。</strong>由呼叫者指定換到哪，不自動找路。注意力要先估成閱讀時間，再換成錢，就明做兩次。</li>
+      <li><strong>價從外面給。</strong>匯率、價目和時薪都是輸入。你今天很趕，可以給不同的時薪；算式不自己猜。</li>
+      <li><strong>缺資料就明說。</strong>沒定換法或缺了價目，都不是零。原帳保留原單位；要重看一次判斷，得知道當時用了哪個價目。</li>
+      <li><strong>先過規則，再比價。</strong>例如只給 <code>eca</code> 使用的帳號，即使便宜也不列入一般工作的選項。圖中的模型用量以 <code>token</code> 記；它是模型切分文字的計數單位。</li>
+    </ul>
+  </details>
+</section>
+<section>
+  <h2><span class="n">3</span>比大小有四種答案</h2>
+  <p class="lead">拿兩筆值問 <code>.compare</code>，答案是小、等、大，或比不了。「比不了」也是答案，不是輸入壞了，更不是兩筆一樣。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 414" width="100%" role="img" aria-labelledby="s3-title s3-desc">
+    <title id="s3-title">兩筆值進去，四種可能的答案</title>
+    <desc id="s3-desc">A 和 B 依型別的規則比較。估計範圍互相重疊，或模型用量和閱讀秒數沒有宣告換算時，不能硬排先後。</desc>
+    <g fill="#eef4fb" stroke="#2f6fb0" stroke-width="2">
+      <rect x="178" y="14" width="170" height="43" rx="10"/>
+      <rect x="472" y="14" width="170" height="43" rx="10"/>
+      <rect x="294" y="87" width="232" height="54" rx="10"/>
+    </g>
+    <g fill="none" stroke="#2f6fb0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M263 58v14h96v14m-5-5 5 5 5-5M557 58v14h-96v14m-5-5 5 5 5-5"/>
+      <path d="M410 142v18M105 183v-23h610v23M309 160v23M513 160v23"/>
+      <path d="M100 179l5 5 5-5m194 0 5 5 5-5m194 0 5 5 5-5m192 0 5 5 5-5"/>
+    </g>
+    <g fill="#ffffff" stroke="#d9e2ec" stroke-width="2">
+      <rect x="12" y="187" width="186" height="61" rx="10"/>
+      <rect x="216" y="187" width="186" height="61" rx="10"/>
+      <rect x="420" y="187" width="186" height="61" rx="10"/>
+    </g>
+    <rect x="624" y="187" width="184" height="61" rx="10" fill="#fff9ee" stroke="#b7791f" stroke-width="2"/>
+    <g fill="#1f2933" text-anchor="middle" font-size="19">
+      <text x="263" y="42">第一筆值</text><text x="557" y="42">第二筆值</text>
+      <text x="410" y="120" font-weight="bold">照型別的規則比較</text>
+      <text x="105" y="225">小</text><text x="309" y="225">等</text>
+      <text x="513" y="225">大</text><text x="716" y="225" font-weight="bold">比不了</text>
+    </g>
+    <rect x="12" y="272" width="497" height="128" rx="12" fill="#f7f9fb" stroke="#d9e2ec"/>
+    <rect x="522" y="272" width="286" height="128" rx="12" fill="#f7f9fb" stroke="#d9e2ec"/>
+    <g fill="#1f2933" font-size="17">
+      <text x="30" y="299">估計範圍重疊，比不了</text>
+      <text x="31" y="334">0.47～0.91</text><text x="31" y="371">0.6～0.8</text>
+      <text x="540" y="299">兩種單位，比不了</text>
+      <text x="540" y="334">模型用量 ↔ 閱讀秒數</text>
+      <text x="540" y="371">沒有宣告換算方法</text>
+    </g>
+    <rect x="272" y="317" width="132" height="62" rx="5" fill="#fff3db"/>
+    <path d="M186 329H477M186 323v12m291-12v12" fill="none" stroke="#2f6fb0" stroke-width="3"/>
+    <path d="M272 366H404M272 360v12m132-12v12" fill="none" stroke="#b7791f" stroke-width="3"/>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>六支運算程式共用一個呼叫法：不帶參數，從標準輸入（<code>stdin</code>）讀一個 <code>JSON</code> 物件，也就是一包有欄位的資料；從標準輸出（<code>stdout</code>）回一個物件。</p>
+    <table>
+      <thead><tr><th scope="col">程式</th><th scope="col">在做什麼</th></tr></thead>
+      <tbody>
+        <tr><td><code>.add</code>、<code>.sub</code></td><td>相加，或算兩次讀數的差。</td></tr>
+        <tr><td><code>.merge</code></td><td>把並列的幾筆合成一筆。</td></tr>
+        <tr><td><code>.compare</code>、<code>.scalar</code></td><td>比較兩筆，或把一筆摘要成一個有單位的數。</td></tr>
+        <tr><td><code>.convert</code></td><td>依明寫的方法換成另一種型別。</td></tr>
+      </tbody>
+    </table>
+    <p>退出碼是程式做完時給呼叫者的信號。<code>0</code> 有答案（含「比不了」）；<code>1</code> 答不了（例如缺價目）；<code>2</code> 輸入壞了。兩個範圍的例子是未來的用法，不是第 1 步已交的範圍功能。</p>
+    <p>模型用量用 <code>token</code> 記。若它和閱讀秒數沒有通往共同單位的換算方法，呼叫端就直說這兩筆比不了，不把它們直接塞進同一次比較。</p>
+  </details>
+</section>
+<section>
+  <h2><span class="n">4</span>你裁的 U1～U3（已定）</h2>
+  <p class="lead">三件事都已定：共用規範放哪、型別怎麼命名、自己宣稱成本的檔案叫什麼。宣稱，就是物件自己說它會用掉什麼資源。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 247" width="100%" role="img" aria-labelledby="s4-title s4-desc">
+    <title id="s4-title">你已裁定的三張打勾卡</title>
+    <desc id="s4-desc">U1 共用規範放 spec/cost/。U2 型別名用點號加版號，例如 llm.tokens/v1。U3 資料夾用 cost.json，單一檔用旁邊的隱藏檔 .F.cost.json。</desc>
+    <g fill="#fcfdfe" stroke="#d9e2ec" stroke-width="2">
+      <rect x="10" y="12" width="260" height="217" rx="14"/>
+      <rect x="290" y="12" width="260" height="217" rx="14"/>
+      <rect x="570" y="12" width="260" height="217" rx="14"/>
+    </g>
+    <g fill="#e6f4ea" stroke="#2e8b57" stroke-width="2">
+      <circle cx="43" cy="46" r="15"/>
+      <circle cx="323" cy="46" r="15"/>
+      <circle cx="603" cy="46" r="15"/>
+    </g>
+    <g fill="none" stroke="#2e8b57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M36 46l5 5 9-11"/>
+      <path d="M316 46l5 5 9-11"/>
+      <path d="M596 46l5 5 9-11"/>
+    </g>
+    <g fill="#2e8b57" font-size="17" font-weight="bold">
+      <text x="68" y="52">U1 · 已定</text>
+      <text x="348" y="52">U2 · 已定</text>
+      <text x="628" y="52">U3 · 已定</text>
+    </g>
+    <path d="M26 72h228m52 0h228m52 0h228" fill="none" stroke="#d9e2ec" stroke-width="2"/>
+    <g fill="#1f2933" font-size="20" font-weight="bold">
+      <text x="27" y="105">共用規範放哪</text>
+      <text x="307" y="105">型別怎麼命名</text>
+      <text x="587" y="105">宣稱檔叫什麼</text>
+    </g>
+    <g fill="#eef4fb">
+      <rect x="27" y="120" width="136" height="34" rx="6"/>
+      <rect x="307" y="120" width="196" height="34" rx="6"/>
+      <rect x="587" y="120" width="125" height="34" rx="6"/>
+      <rect x="587" y="164" width="168" height="34" rx="6"/>
+    </g>
+    <g fill="#2f6fb0" font-size="17">
+      <text x="37" y="142" style="font-family:monospace">spec/cost/</text>
+      <text x="317" y="142" style="font-family:monospace">llm.tokens/v1</text>
+      <text x="597" y="142" style="font-family:monospace">cost.json</text>
+      <text x="597" y="186" style="font-family:monospace">.F.cost.json</text>
+    </g>
+    <g fill="#1f2933" font-size="16">
+      <text x="27" y="181">獨立頂層夾，大家都找得到</text>
+      <text x="27" y="207">各型別仍可跟著自己的主人</text>
+      <text x="307" y="181">點號分開名字，加上版號</text>
+      <text x="307" y="207">搬資料夾，不必改帳上的名</text>
+      <text x="764" y="143">資料夾</text>
+      <text x="764" y="187">單一檔</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <ul class="checks">
+      <li><strong>U1｜放 <code>spec/cost/</code>。</strong>型別約定、宣稱、錢、時間集中在這裡，並各有自己的子夾：<code>type/</code>、<code>claim/</code>、<code>money/</code>、<code>time/</code>。模型用量這類專用型別仍放在自己的規範旁。</li>
+      <li><strong>U2｜用 <code>llm.tokens/v1</code> 這種名字。</strong>點號前後說明用途，斜線後是版號。名字不綁路徑，因此搬夾不改舊帳。讀帳的程式要拿到「型別名對哪個夾」的對照，不能只靠名字猜。</li>
+      <li><strong>U3｜資料夾用 <code>cost.json</code>；單一檔用 <code>.F.cost.json</code>。</strong>這裡的 <code>F</code> 是原檔名。旁檔跟原檔放一起；開頭的點表示它是隱藏檔。比如單一檔 <code>check</code> 的宣稱寫在旁邊的 <code>.check.cost.json</code>，不用執行 <code>check</code> 就能讀。檢查器原本就會略過點開頭的旁檔，不會把它當另一個檢查來跑。</li>
+    </ul>
+    <p class="sub">三題都在 2026-12-22 裁定。這裡說的是記法，不是授權：有宣稱不等於測過，也不等於准許執行。</p>
+  </details>
+</section>
+<section>
+  <h2><span class="n">5</span>五步計畫做到哪</h2>
+  <p class="lead">第 1 步做完，第 2 步進行中。後三步未開始；第 5 步是選用，不是前四步的前提。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 215" width="100%" role="img" aria-labelledby="s5-title s5-desc">
+    <title id="s5-title">五步計畫的橫向進度</title>
+    <desc id="s5-desc">第一格規範與小工具已做完。第二格模型用量帳進行中。第三格運算和記憶體、第四格注意力、第五格宣稱和量測者都未開始。第五格選用。</desc>
+    <path d="M86 41h708" stroke="#d9e2ec" stroke-width="4" stroke-linecap="round"/>
+    <path d="M86 41h177" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/>
+    <g stroke-width="2">
+      <circle cx="86" cy="41" r="20" fill="#e6f4ea" stroke="#2e8b57"/>
+      <circle cx="263" cy="41" r="20" fill="#eef4fb" stroke="#2f6fb0"/>
+      <circle cx="440" cy="41" r="20" fill="#f7f9fb" stroke="#9aa5b1"/>
+      <circle cx="617" cy="41" r="20" fill="#f7f9fb" stroke="#9aa5b1"/>
+      <circle cx="794" cy="41" r="20" fill="#f7f9fb" stroke="#9aa5b1"/>
+    </g>
+    <g fill="#1f2933" font-size="18" font-weight="bold" text-anchor="middle">
+      <text x="86" y="47">1</text>
+      <text x="263" y="47">2</text>
+      <text x="440" y="47">3</text>
+      <text x="617" y="47">4</text>
+      <text x="794" y="47">5</text>
+    </g>
+    <g stroke-width="2">
+      <rect x="5" y="77" width="162" height="118" rx="11" fill="#f3faf6" stroke="#2e8b57"/>
+      <rect x="182" y="77" width="162" height="118" rx="11" fill="#f5f9fd" stroke="#2f6fb0"/>
+      <rect x="359" y="77" width="162" height="118" rx="11" fill="#f7f9fb" stroke="#9aa5b1"/>
+      <rect x="536" y="77" width="162" height="118" rx="11" fill="#f7f9fb" stroke="#9aa5b1"/>
+      <rect x="713" y="77" width="162" height="118" rx="11" fill="#f7f9fb" stroke="#9aa5b1"/>
+    </g>
+    <g fill="#1f2933" text-anchor="middle" font-size="17">
+      <g font-weight="bold">
+        <text x="86" y="107" fill="#2e8b57">做完</text>
+        <text x="263" y="107" fill="#2f6fb0">進行中</text>
+        <text x="440" y="107">未開始</text>
+        <text x="617" y="107">未開始</text>
+        <text x="794" y="107">未開始</text>
+      </g>
+      <g font-size="16">
+        <text x="86" y="147">規範與小工具</text>
+        <text x="263" y="147">模型用量帳</text>
+        <text x="440" y="147">CPU 與記憶體</text>
+        <text x="617" y="147">注意力</text>
+        <text x="794" y="147">宣稱與量測者</text>
+        <text x="86" y="177" font-size="14" style="font-family:monospace">94d4c171b</text>
+        <text x="440" y="177" font-size="14" style="font-family:monospace">eca</text>
+        <text x="794" y="177" font-size="14">選用</text>
+      </g>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <ul>
+      <li><strong>第 1 步｜做完。</strong>提交版本 <code>94d4c171b</code>。交了成本型別與宣稱的規範、錢、時間、每小時費率，以及共用工具 <code>aos_stat.py</code> 和 <code>aos_stat_claim.py</code>。量測者，就是量完再交回結果的人或程式；這一步先定它怎麼交，並沒有部署。</li>
+      <li><strong>怎麼驗。</strong>規範檢查通過，錢和時間的樣本也通過；本次新增的 <code>p-cost.sh</code> 有 105 項測試，全過。舊程式沒有接上新工具，現有行為一行沒動。</li>
+      <li><strong>第 2 步｜進行中。</strong>把模型用量帳整理成 <code>llm.tokens/v1</code> 讀數；讓 <code>readings &lt;format&gt;</code> 讀出指定格式。兩次讀數要能辨認是不是同一段連續的帳，才不會把重開後的讀數誤當成負用量。要換成錢時，才另帶價目。</li>
+      <li><strong>第 3～5 步｜未開始。</strong>先接 <code>eca</code> 的處理器用量和記憶體，再接注意力讀數；最後才選做宣稱與量測者的實際用例。不改現有的上限規則。</li>
+    </ul>
+    <p class="sub">第 1 步交的是共用做法；從第 2 步起，才逐步接上各自的帳和讀數。</p>
+  </details>
+</section>
+<section>
+  <h2><span class="n">6</span>未來：框架裝得下，要長出四樣</h2>
+  <p class="lead">今天的框架能容納這些想法，但還沒把它們做成工具。先記清楚不確定、誰做的、結果如何；規則說不行的，不拿來比價。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 415" width="100%" role="img" aria-labelledby="s6-title s6-desc">
+    <title id="s6-title">未來要長出的四樣東西</title>
+    <desc id="s6-desc">一，估計要帶範圍。二，預測和結果分開記，再對帳。三，名字沒變但背後換了，就分版。四，規則先於價錢。</desc>
+    <g stroke-width="2">
+      <rect x="10" y="10" width="380" height="183" rx="13" fill="#f5f9fd" stroke="#d9e2ec"/>
+      <rect x="410" y="10" width="380" height="183" rx="13" fill="#f5f9fd" stroke="#d9e2ec"/>
+      <rect x="10" y="213" width="380" height="192" rx="13" fill="#f5f9fd" stroke="#d9e2ec"/>
+      <rect x="410" y="213" width="380" height="192" rx="13" fill="#fff9ee" stroke="#b7791f"/>
+    </g>
+    <g fill="#1f2933" font-size="23" font-weight="bold">
+      <text x="30" y="47">估計帶範圍</text><text x="430" y="47">預測和結果分開記</text>
+      <text x="30" y="250">同名換人要分版</text><text x="430" y="250">規則先於價錢</text>
+    </g>
+    <g fill="none" stroke="#2f6fb0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M52 85h280m-280-7v14m280-14v14M129 119h147m-147-7v14m147-14v14"/>
+      <path d="M530 99h130m-8-6 8 6-8 6M463 325h63m-8-6 8 6-8 6m67 0h64m-8-6 8 6-8 6"/>
+    </g>
+    <g fill="#ffffff" stroke="#d9e2ec">
+      <rect x="430" y="78" width="98" height="42" rx="8"/><rect x="665" y="78" width="98" height="42" rx="8"/>
+      <rect x="30" y="285" width="134" height="50" rx="8"/><rect x="220" y="285" width="141" height="50" rx="8"/>
+      <rect x="650" y="304" width="113" height="40" rx="8"/>
+    </g>
+    <path d="M168 310h46m-8-6 8 6-8 6" fill="none" stroke="#2f6fb0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M556 296l28 28-28 28-28-28Z" fill="#fff3db" stroke="#b7791f" stroke-width="2"/>
+    <g fill="#1f2933" font-size="17" text-anchor="middle">
+      <text x="479" y="105">先猜</text><text x="714" y="105">再驗</text>
+      <text x="97" y="316">舊版證據</text><text x="290" y="316">新版另記</text>
+      <text x="446" y="331">先</text><text x="556" y="330">規則</text><text x="706" y="330">可做才比價</text>
+    </g>
+    <g fill="#1f2933" font-size="17">
+      <text x="30" y="163">只考了幾題，不硬給一個準數。</text>
+      <text x="430" y="163">交件後回頭看，猜的人也要評。</text>
+      <text x="30" y="378">換了模型或工具，不沿用舊分。</text>
+      <text x="430" y="378">說好不打擾，就不是貴一點。</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>拿新模型試用來看：先考 12 題，過了 9 題，估計通過率仍只能寫成 0.47～0.91。之後用新交件的結果對帳，不把考題成績當成日常工作的成績。</p>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 101" width="100%" role="img" aria-labelledby="s6-mini" style="max-width:630px">
+      <title id="s6-mini">新模型試用的假想例子：估計，試用，拿結果對帳</title>
+      <g fill="#fcfdfe" stroke="#d9e2ec">
+        <rect x="4" y="8" width="184" height="78" rx="9"/>
+        <rect x="223" y="8" width="184" height="78" rx="9"/>
+        <rect x="442" y="8" width="184" height="78" rx="9"/>
+      </g>
+      <path d="M193 47h24m-7-5 7 5-7 5m202-5h24m-7-5 7 5-7 5" fill="none" stroke="#2f6fb0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g text-anchor="middle" fill="#1f2933" font-size="17">
+        <text x="96" y="37">先寫估計</text><text x="315" y="37">給小份試用</text><text x="534" y="37">拿結果對帳</text>
+        <text x="96" y="66">0.47～0.91</text><text x="315" y="66">可驗、可撤回</text><text x="534" y="66">測試與事後紀錄</text>
+      </g>
+    </svg>
+    <ul>
+      <li><strong>範圍不是裝飾。</strong>範圍重疊就說比不了，不靠中間值硬選。</li>
+      <li><strong>結果可以晚到。</strong>週三測試過，週六才撤回，就把兩筆都記在同一件工作下，連同判斷的人一起留。量尺也要看它能不能預測後來的結果。</li>
+      <li><strong>舊證據不丟，也不混用。</strong>同名的模型、代理人網路或分析工具換掉，就從新的一段開始記。</li>
+      <li><strong>硬規則不標價。</strong>現在不要、帳號只給 <code>eca</code>、資料不出本機，都先判定；不是算出便宜就能放行。</li>
+    </ul>
+  </details>
+</section>
+<section>
+<h2><span class="n">7</span>你的一天：注意力與打斷</h2>
+<p class="lead">有空才送適合當下的題；你說「現在不要」，再急也先等。只有你事先點名的情況能打斷。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 304" width="100%" role="img" aria-labelledby="s7-title s7-desc">
+  <title id="s7-title">從早上九點到晚上七點</title>
+  <desc id="s7-desc">九點十二分辦公桌前，三題等你，可用五分鐘。十點四十分開會，先壓住，只提醒事先點名的磁碟告警。廁所用手機只送四分鐘內能點完的題。十八點四十二分坐車，只聽七十五秒講解。</desc>
+  <rect x="1" y="1" width="858" height="302" rx="14" fill="#f7f9fb" stroke="#d9e2ec" />
+  <text x="27" y="33" font-size="15" fill="#1f2933">同一天，不同時段，送不同的東西</text>
+  <path d="M30 79 H830 M30 72 V86 M830 72 V86" fill="none" stroke="#9aa5b1" stroke-width="2" />
+  <path d="M46 79 H151 M402 79 H463" fill="none" stroke="#2f6fb0" stroke-width="6" stroke-linecap="round" />
+  <path d="M163 79 H255" stroke="#b7791f" stroke-width="6" stroke-linecap="round" />
+  <path d="M768 79 H810" stroke="#9aa5b1" stroke-width="6" stroke-linecap="round" />
+  <g fill="#1f2933" font-size="14">
+    <text x="27" y="64">09:00</text>
+    <text x="833" y="64" text-anchor="end">19:00</text>
+  </g>
+  <g fill="none" stroke="#9aa5b1" stroke-width="1.5">
+    <path d="M46 86 V104 H114 V126" />
+    <path d="M163 86 V97 H324 V126" />
+    <path d="M432 86 V105 H535 V126" stroke-dasharray="4 4" />
+    <path d="M806 86 V104 H745 V126" />
+  </g>
+  <g fill="#fff" stroke="#d9e2ec">
+    <rect x="15" y="126" width="198" height="143" rx="9" />
+    <rect x="225" y="126" width="198" height="143" rx="9" />
+    <rect x="436" y="126" width="198" height="143" rx="9" />
+    <rect x="646" y="126" width="198" height="143" rx="9" />
+  </g>
+  <g font-size="16" font-weight="bold" fill="#1f2933">
+    <text x="28" y="152">09:12　辦公桌</text>
+    <text x="238" y="152">10:40　會議中</text>
+    <text x="449" y="152">廁所・手機</text>
+    <text x="659" y="152">18:42　坐車</text>
+  </g>
+  <rect x="27" y="164" width="84" height="25" rx="5" fill="#e8f1fb" />
+  <rect x="237" y="164" width="84" height="25" rx="5" fill="#faefdd" />
+  <rect x="448" y="164" width="133" height="25" rx="5" fill="#e8f1fb" />
+  <rect x="658" y="164" width="133" height="25" rx="5" fill="#edf1f5" />
+  <g font-size="14" font-weight="bold">
+    <text x="37" y="181" fill="#2f6fb0">可打斷</text>
+    <text x="247" y="181" fill="#1f2933">不打斷</text>
+    <text x="458" y="181" fill="#2f6fb0">可打斷：只點選</text>
+    <text x="668" y="181" fill="#1f2933">不打斷：只聽</text>
+  </g>
+  <g fill="#1f2933" font-size="15">
+    <text x="28" y="215">三題等你，剩 5 分鐘</text>
+    <text x="28" y="240">先看命名，兩題留後</text>
+    <text x="238" y="215">工作卡住也先等</text>
+    <text x="238" y="240">磁碟快滿：只提醒一行</text>
+    <text x="449" y="215">240 秒內點完</text>
+    <text x="449" y="240">要打字的留到桌前</text>
+    <text x="659" y="215">聽 75 秒講解</text>
+    <text x="659" y="240">不擺要你裁的題</text>
+  </g>
+  <text x="27" y="291" font-size="13" fill="#1f2933">情境示意；手機那段沒有指定時間。磁碟快滿須是你事先點名的例外。</text>
+</svg>
+<details><summary>細節</summary>
+<p>三題讀完只要 35 秒，看懂卻估要 11 分鐘。兩題都卡在「這份帳從哪一次開始算」，管家就把解釋併成一段，可略過，不讓兩個人各講一次。</p>
+<ul>
+<li><code>user.attention</code>：要你看多少。<code>user.pace</code>：照這種場合，估你讀多快。</li>
+<li><code>user.window</code>：你現在給多少時間。那是上限，不是扣帳，也不是空著就能占用。</li>
+<li><code>user.concept</code>：你看過、試過或自己用過的紀錄。你看得到、可以刪。</li>
+<li><code>user.grasp</code>：估你懂到哪。一題答對，只算那個例子會用；不當成全懂。</li>
+<li><code>user.bridge</code>：某種講法要你專心多久、估有多大機會講懂。小測可跳過；講不通先檢討講法。</li>
+</ul>
+</details>
+</section>
+<section>
+<h2><span class="n">8</span>agent 評分迴圈</h2>
+<p class="lead">評分不是給模型貼標籤，是讓下次派工少踩雷。測試、判官和事後翻案都記下來；判官也要受評分。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 350" width="100%" role="img" aria-labelledby="s8-title s8-desc">
+  <title id="s8-title">派工、交件、判定，再回到下次派工</title>
+  <desc id="s8-desc">從派工到交件、判定、記結果、更新評分，再選下次派誰。旁邊說明判官也受評分，新模型須先考、少量試用並有老手接手。</desc>
+  <defs>
+    <marker id="s8-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#2f6fb0" />
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="858" height="348" rx="14" fill="#f7f9fb" stroke="#d9e2ec" />
+  <ellipse cx="295" cy="171" rx="205" ry="125" fill="#e8f1fb" opacity="0.55" />
+  <g fill="none" stroke="#2f6fb0" stroke-width="2.5" marker-end="url(#s8-arrow)">
+    <path d="M366 48 Q426 54 458 96" />
+    <path d="M484 161 V203" />
+    <path d="M449 266 Q423 291 369 298" />
+    <path d="M219 298 Q163 291 137 266" />
+    <path d="M106 206 V163" />
+    <path d="M131 97 Q167 56 220 48" />
+  </g>
+  <g fill="#fff" stroke="#d9e2ec">
+    <rect x="222" y="19" width="144" height="58" rx="9" />
+    <rect x="394" y="101" width="180" height="58" rx="9" />
+    <rect x="394" y="207" width="180" height="58" rx="9" />
+    <rect x="222" y="271" width="144" height="58" rx="9" />
+    <rect x="16" y="207" width="180" height="58" rx="9" />
+    <rect x="16" y="101" width="180" height="58" rx="9" />
+    <rect x="598" y="37" width="246" height="276" rx="10" />
+  </g>
+  <g text-anchor="middle" fill="#1f2933" font-size="16" font-weight="bold">
+    <text x="294" y="45">① 派工</text>
+    <text x="484" y="127">② 交件</text>
+    <text x="484" y="233">③ 測試或判官判定</text>
+    <text x="294" y="295">④ 記結果</text>
+    <text x="106" y="233">⑤ 更新評分</text>
+    <text x="106" y="127">⑥ 選下次派誰</text>
+  </g>
+  <g text-anchor="middle" fill="#1f2933" font-size="13">
+    <text x="294" y="64">先看任務能不能驗</text>
+    <text x="484" y="146">記同一個任務編號</text>
+    <text x="484" y="252">判官＝代你看交件的一方</text>
+    <text x="294" y="315" style="font-family:Consolas,monospace">agent.outcome</text>
+    <text x="106" y="252" style="font-family:Consolas,monospace">agent.rating</text>
+    <text x="106" y="146">也看排隊與做壞的代價</text>
+    <text x="294" y="166" font-size="18" font-weight="bold" fill="#2f6fb0">先記事實</text>
+    <text x="294" y="193" font-size="18" font-weight="bold" fill="#2f6fb0">再改判斷</text>
+  </g>
+  <path d="M616 130 H826" stroke="#d9e2ec" />
+  <g fill="#1f2933" font-size="15">
+    <text x="616" y="72" font-weight="bold">判官也受評</text>
+    <text x="616" y="101">抽幾件跟你的判定對照</text>
+    <text x="616" y="160" font-weight="bold">新模型先別接大件</text>
+    <text x="616" y="190">先考一輪</text>
+    <text x="616" y="218">再給小份、可撤回的試用</text>
+    <text x="616" y="246">旁邊留老手接手</text>
+    <text x="616" y="287" fill="#2f6fb0">只有能驗又能撤才自動派</text>
+  </g>
+</svg>
+<details><summary>細節</summary>
+<p>新模型 12 題答對 9 題，估計通過率是 0.47～0.91，還太寬，先試用。正式工作只把有測試、可撤回的自動派出去；評分再高，排隊太長也可能錯過期限。</p>
+<p><code>agent.outcome</code> 記一次過、修過才過、被退或事後漏網。週三測試過關、週六你撤回，兩筆記在一起，不覆蓋。模型自稱「確定」也留著，事後檢查它說得準不準。<code>agent.rating</code> 才是後來估的分數，放在模型分級表旁。</p>
+<p>同名模型換了，另開一段評分，舊證據留著不混算。三人組也量整組的交件，不從三個人的分數乘出來。可重做的小修補和做壞要你花二十分鐘的設計，不必派同一種人。</p>
+</details>
+</section>
+<section>
+<h2><span class="n">9</span>成本三條路：訂閱、API、本機 GPU</h2>
+<p class="lead">訂閱看剩餘額度，按量付費的 <code>API</code> 看用量與帳單，本機 <code>GPU</code>（跑模型的顯示卡）看忙了多久、用了多少電。可以為省錢跑慢，但每件都要標「最晚何時要」。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 324" width="100%" role="img" aria-labelledby="s9-title s9-desc">
+  <title id="s9-title">三條路，三種帳</title>
+  <desc id="s9-desc">訂閱看額度，走按量服務的估價不列實付。按量服務以文字用量乘帶日期的價目。本機顯示卡看忙碌時間和用電，互動優先。三條路都先守規則，再看期限與價錢。</desc>
+  <rect x="1" y="1" width="858" height="322" rx="14" fill="#f7f9fb" stroke="#d9e2ec" />
+  <g stroke="#d9e2ec" fill="#fff">
+    <rect x="18" y="47" width="260" height="213" rx="10" />
+    <rect x="300" y="47" width="260" height="213" rx="10" />
+    <rect x="582" y="47" width="260" height="213" rx="10" />
+  </g>
+  <g stroke="#2f6fb0" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="35" y="65" width="32" height="22" rx="4" />
+    <path d="M41 76 H59 M45 71 V81 M65 69 H71 V83 H65" />
+    <path d="M319 64 H341 L348 71 V88 H319 Z M341 65 V72 H348 M325 77 H341 M325 82 H341" />
+    <rect x="603" y="66" width="25" height="23" rx="3" />
+    <path d="M608 61 V66 M615 61 V66 M622 61 V66 M608 89 V94 M615 89 V94 M622 89 V94 M608 77 H623 M615 71 V83" />
+  </g>
+  <g font-size="17" fill="#2f6fb0" font-weight="bold">
+    <text x="79" y="82">訂閱</text>
+    <text x="364" y="82" style="font-family:Consolas,monospace">API</text>
+    <text x="646" y="82">本機顯示卡</text>
+  </g>
+  <g stroke="#d9e2ec">
+    <path d="M35 98 H261 M317 98 H543 M599 98 H825 M35 189 H261 M317 189 H543 M599 189 H825" />
+  </g>
+  <g font-size="15" fill="#1f2933">
+    <text x="35" y="125">看共用額度還剩多少</text>
+    <text x="35" y="151">訂閱費才列實付</text>
+    <text x="35" y="175">另列「走按量服務的估價」</text>
+    <text x="317" y="125">記文字用量</text>
+    <text x="317" y="151"><tspan style="font-family:Consolas,monospace">token</tspan> × 帶日期的價目</text>
+    <text x="317" y="175">算出錢，再與帳單核對</text>
+    <text x="599" y="125">記顯示卡忙了多久</text>
+    <text x="599" y="151">耗電 × 電價算電費</text>
+    <text x="599" y="175">人等著用先跑，背景用剩的</text>
+  </g>
+  <g font-size="14" fill="#1f2933">
+    <text x="35" y="218" font-weight="bold">額度快滿，提早說</text>
+    <text x="35" y="241">估價不再加進現金支出</text>
+    <text x="317" y="218" font-weight="bold">同一筆原始用量保留</text>
+    <text x="317" y="241">價目換了，舊帳仍能重算</text>
+    <text x="599" y="218" font-weight="bold">別讓省電費變成人在等</text>
+    <text x="599" y="241">也考慮等候和重建暫存</text>
+  </g>
+  <rect x="18" y="275" width="824" height="32" rx="6" fill="#e8f1fb" />
+  <text x="32" y="296" font-size="15" fill="#1f2933">先守規則 → 看最晚何時要 → 在趕得上的做法中選便宜的</text>
+  <text x="22" y="29" font-size="15" fill="#1f2933">三條路的帳，放在一起看，不混成一個數</text>
+</svg>
+<details><summary>細節</summary>
+<p><code>token</code> 是模型計量文字的小單位。不同模型、輸入、輸出或暫存讀寫可有不同單價；暫存就是先前算過、還能重用的內容。訂閱按共用額度池計，不按帳號各算一份。額度快見底就先說，不自己換帳號。</p>
+<p>例子：翻譯 400 檔，雲端立刻跑要 40 分鐘、14 美元；排到明晚要 7 美元；本機跑 6 小時，電費約 0.25 美元。明早九點才看，挑本機；有人等著接下一步，就不能只挑電費最低的。</p>
+<p>本機若把別人的暫存擠掉，也要考慮對方重建所花的時間。原始用量、估價、實付分開留；不把同一筆消耗算兩次。資料能不能出本機，也不由價錢決定。</p>
+</details>
+</section>
+<section>
+<h2><span class="n">10</span>agent 寫 C 程式的影響</h2>
+<p class="lead">程式短了，不一定好改。結構強不強，要看下一個說得出名字的需求要花多少。只有現有規則和確認過的安全錯會擋，其他變差交給審查。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 403" width="100%" role="img" aria-labelledby="s10-title s10-desc">
+  <title id="s10-title">六條軸分開看</title>
+  <desc id="s10-desc">大小、安全、整潔、耦合、結構、下一個需求的花費各回答一個問題。只有現有規則與確認過的安全錯會擋，其餘交給審查。結構用具體需求在複本試做。</desc>
+  <rect x="1" y="1" width="858" height="401" rx="14" fill="#f7f9fb" stroke="#d9e2ec" />
+  <text x="24" y="34" fill="#1f2933" font-size="15">六條軸各問一件事，不合成總分</text>
+  <g stroke="#d9e2ec">
+    <rect x="22" y="52" width="506" height="48" rx="6" fill="#fff" />
+    <rect x="22" y="107" width="506" height="48" rx="6" fill="#fff" />
+    <rect x="22" y="162" width="506" height="48" rx="6" fill="#fff" />
+    <rect x="22" y="217" width="506" height="48" rx="6" fill="#fff" />
+    <rect x="22" y="272" width="506" height="48" rx="6" fill="#fff" />
+    <rect x="22" y="327" width="506" height="48" rx="6" fill="#e8f1fb" />
+    <rect x="568" y="52" width="270" height="140" rx="10" fill="#fff" />
+    <rect x="568" y="210" width="270" height="165" rx="10" fill="#fff" />
+    <path d="M230 53 V99 M230 108 V154 M230 163 V209 M230 218 V264 M230 273 V319 M230 328 V374 M548 52 V375" />
+  </g>
+  <path d="M38 76 h18 M38 131 h18 M38 186 h18 M38 241 h18 M38 296 h18 M38 351 h18" fill="none" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round" />
+  <g fill="#2f6fb0" font-size="15" font-weight="bold">
+    <text x="70" y="81">大小</text>
+    <text x="70" y="136">安全</text>
+    <text x="70" y="191">整潔</text>
+    <text x="70" y="246">耦合</text>
+    <text x="70" y="301">結構</text>
+    <text x="70" y="356">下一個需求要花多少</text>
+  </g>
+  <g fill="#1f2933" font-size="15">
+    <text x="245" y="81">改了幾行、幾個檔？</text>
+    <text x="245" y="136">會不會再用已經失效的指標？</text>
+    <text x="245" y="191">疑似沒用，還是確定沒用？</text>
+    <text x="245" y="246">改一處，有多少別處跟著改？</text>
+    <text x="245" y="301">分工清楚嗎？有沒有共寫資料？</text>
+    <text x="245" y="356">例如換儲存方式，要改哪裡？</text>
+    <text x="586" y="83" font-weight="bold" fill="#b7791f">會擋</text>
+    <text x="586" y="112">違反現有規則</text>
+    <text x="586" y="139">確認過的安全錯</text>
+    <text x="586" y="167" font-size="14">看到警告先查，不當成已確認</text>
+    <text x="586" y="243" font-weight="bold" fill="#2f6fb0">交給審查</text>
+    <text x="586" y="274">其他軸變差，說清楚代價</text>
+    <text x="586" y="303">重點模組拿具名需求試做</text>
+    <text x="586" y="332">只在暫存複本，不動正式檔</text>
+    <text x="586" y="353" font-size="13">按試做結果更新，不靠印象打分</text>
+  </g>
+</svg>
+<details><summary>細節</summary>
+<p>指標是程式記住一塊資料位置的方式。新增七個指標不代表危險；如果程式換掉資料，還拿舊位置來用，才是要確認的錯。看起來沒用的函式，可能在另一種編譯設定才會用到。</p>
+<p>耦合就是「這裡動一下，別處要跟著動」。一處只改六行，但很多地方把同一種資料結構整份嵌進去、複製，甚至直接寫到磁碟。兩個方案，一個全案估四小時，另一個把新狀態藏在模組內，約 75 分鐘。只看六行看不出差別。</p>
+<p>九個短函式若共用一份會變的資料，又得照順序叫，未必比一個長函式好懂。用「加一個欄位」「換第二種儲存方式」這種可信的需求試做，記工時與弄壞別處的風險；同一個需求變難做，才有具體理由說結構在變弱。</p>
+<p class="sub">圖上是六種問題，不是六個分數。行數、牽動檔數和試做分鐘各留原單位。</p>
+</details>
+</section>
+<section>
+<h2><span class="n">11</span>量得到、只能估、永遠量不到</h2>
+<p class="lead">發生過的事留讀數；看不到的事給估計範圍。沒選的路在當時沒有結果，不能把猜的當成量過。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 362" width="100%" role="img" aria-labelledby="s11-title s11-desc">
+  <title id="s11-title">拿到一個數，先問它是哪一種</title>
+  <desc id="s11-desc">量得到的是發生過的讀數和判定；只能估的是專注、通過率和未來工時；沒有選的路和沒講的講法，無法補回它們在當時的結果。</desc>
+  <rect x="1" y="1" width="858" height="360" rx="14" fill="#f7f9fb" stroke="#d9e2ec" />
+  <text x="22" y="32" font-size="15" fill="#1f2933">拿到一個數，先問它是哪一種</text>
+  <g fill="#fff" stroke="#d9e2ec">
+    <rect x="18" y="48" width="260" height="251" rx="10" />
+    <rect x="300" y="48" width="260" height="251" rx="10" />
+    <rect x="582" y="48" width="260" height="251" rx="10" />
+  </g>
+  <rect x="33" y="65" width="231" height="37" rx="6" fill="#e8f1fb" />
+  <rect x="315" y="65" width="231" height="37" rx="6" fill="#faefdd" />
+  <rect x="597" y="65" width="231" height="37" rx="6" fill="#edf1f5" />
+  <g font-size="17" font-weight="bold" fill="#1f2933">
+    <text x="45" y="90">量得到｜有讀數或紀錄</text>
+    <text x="327" y="90">只能估｜給範圍</text>
+    <text x="609" y="90">永遠量不到｜沒發生</text>
+  </g>
+  <g fill="#1f2933" font-size="15">
+    <text x="35" y="133">給你看多少、多久才回</text>
+    <text x="35" y="161">交件、測試、判定、重工</text>
+    <text x="35" y="189">文字用量、延遲、電、帳單</text>
+    <text x="35" y="217">程式行數、編譯與試做結果</text>
+    <text x="317" y="133">你有多專心、懂了多少</text>
+    <text x="317" y="161">下次派工的失敗率</text>
+    <text x="317" y="189">整件會用多少、能否重用</text>
+    <text x="317" y="217">下個需求要做多久</text>
+    <text x="599" y="133">當時沒選的設計會怎樣</text>
+    <text x="599" y="161">當時沒講的講法你會不會懂</text>
+    <text x="599" y="189">可以另做一次試驗</text>
+    <text x="599" y="217">不是補回那次沒發生的結果</text>
+  </g>
+  <path d="M34 240 H262 M316 240 H544 M598 240 H826" stroke="#d9e2ec" />
+  <g font-size="14" font-weight="bold" fill="#1f2933">
+    <text x="35" y="273">做法：留原值、單位與來源</text>
+    <text x="317" y="273">做法：寫假設，事後對帳</text>
+    <text x="599" y="273">做法：標明沒有，不填零</text>
+  </g>
+  <path d="M20 320 H840" stroke="#d9e2ec" />
+  <text x="22" y="344" font-size="15" fill="#2f6fb0">量到回覆間隔，不等於量到理解；量到測試通過，不等於沒有漏網。</text>
+</svg>
+<details><summary>細節</summary>
+<table>
+<thead><tr><th scope="col">手上的資料</th><th scope="col">能說到哪裡</th></tr></thead>
+<tbody>
+<tr><td>送了多少字、幾秒後收到回覆</td><td>可以寫進原始紀錄。不知道你在那幾秒有沒有讀，讀懂多少也要另估。</td></tr>
+<tr><td>測試、判官的判定、重工時間</td><td>記誰判的、何時判的。判定是量到的紀錄；下次接這類工作會不會過，仍是估計。</td></tr>
+<tr><td>一家模型的用量和某日價目</td><td>已用的量可記，依價目換算另列；整份還沒做完的用量、暫存會不會派上用場、你的一小時值多少，都不是讀數。</td></tr>
+<tr><td>程式行數、誰引用誰、檢查工具看到的問題</td><td>記工具與查過的範圍。試做一次只量到那次；不能說每次加同類功能都花一樣久。</td></tr>
+</tbody>
+</table>
+<p>如果事後有結果，拿結果回頭校正估計，不改寫原先的預測。如果根本沒做，只能說沒有資料，不拿另一條路的結果冒充。</p>
+<p class="sub">預估的範圍如果重疊，就說「比不了」。別只挑中間那個數字，當成一定比較便宜或一定比較快。</p>
+</details>
+</section>
+<section>
+<h2><span class="n">12</span>你裁的八題 Q1～Q8（已定）</h2>
+<p class="lead">12 月 22 日，你八題都選了推薦方案。這些是已定的方向，不是已上線的功能。目前沒有要你裁的題。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 264" width="100%" role="img" aria-label="八題均已定：打斷、私人理解紀錄、判官校對、模型派工、訂閱估價、交件期限、C 改動門檻、具名需求試做。">
+  <rect x="1" y="1" width="858" height="262" rx="14" fill="#f7f9fb" stroke="#d9e2ec" />
+  <rect x="22" y="20" width="96" height="30" rx="6" fill="#2e8b57" />
+  <text x="70" y="40" text-anchor="middle" fill="#fff" font-size="15" font-weight="bold">8 題已定</text>
+  <text x="133" y="40" fill="#1f2933" font-size="15">方向已定，下面是拍板的內容</text>
+  <g fill="#fff" stroke="#d9e2ec">
+    <rect x="22" y="65" width="399" height="36" rx="6" />
+    <rect x="439" y="65" width="399" height="36" rx="6" />
+    <rect x="22" y="113" width="399" height="36" rx="6" />
+    <rect x="439" y="113" width="399" height="36" rx="6" />
+    <rect x="22" y="161" width="399" height="36" rx="6" />
+    <rect x="439" y="161" width="399" height="36" rx="6" />
+    <rect x="22" y="209" width="399" height="36" rx="6" />
+    <rect x="439" y="209" width="399" height="36" rx="6" />
+  </g>
+  <g fill="none" stroke="#2e8b57" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36 82 l4 4 7 -8 M453 82 l4 4 7 -8 M36 130 l4 4 7 -8 M453 130 l4 4 7 -8 M36 178 l4 4 7 -8 M453 178 l4 4 7 -8 M36 226 l4 4 7 -8 M453 226 l4 4 7 -8" />
+  </g>
+  <g fill="#1f2933" font-size="15">
+    <text x="60" y="89">Q1　只讓點名的事打斷</text>
+    <text x="477" y="89">Q2　理解紀錄私有、可刪</text>
+    <text x="60" y="137">Q3　判官也要抽樣檢查</text>
+    <text x="477" y="137">Q4　可驗又可撤才自動派</text>
+    <text x="60" y="185">Q5　訂閱另列按量估價</text>
+    <text x="477" y="185">Q6　每件先寫最晚時間</text>
+    <text x="60" y="233">Q7　現有規則或確認的安全錯才擋</text>
+    <text x="477" y="233">Q8　用具名需求在複本試做</text>
+  </g>
+</svg>
+<details><summary>細節</summary>
+<ul class="checks">
+<li><b>Q1</b>　只有你事先點名的事能打斷「現在不要」，例如資料快丟，或花費超過你定的數。</li>
+<li><b>Q2</b>　你懂什麼記成你看得到、可刪的私人紀錄，只依你的話和可略過的小測。</li>
+<li><b>Q3</b>　沒有測試能驗的交件讓 <code>agent</code> 當判官，抽幾件跟你的判定對照，判官也受評分。</li>
+<li><b>Q4</b>　模型分級表旁加一欄量測值；只自動派有測試能驗、又能撤回的工作。</li>
+<li><b>Q5</b>　訂閱除了現金與剩餘額度，再列「走 <code>API</code> 會花多少」，不加進現金。</li>
+<li><b>Q6</b>　可以為省錢跑慢，但每件都要寫「最晚何時要」。</li>
+<li><b>Q7</b>　只有現有規則和確認過的安全錯會擋 C 改動，其他變差交給審查。</li>
+<li><b>Q8</b>　關鍵模組列幾個說得出名字、真可能要做的需求，閒時在暫存複本試做，記要花多少。</li>
+</ul>
+</details>
+</section>
+<section>
+<h2><span class="n">13</span>照前例、不問你的</h2>
+<p class="lead">這幾件照以前的做法或三方同意定了，不用你裁：能撤回才小試，不能挽回的先擋，不拿錢來比。</p>
+<details><summary>細節</summary>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 105" width="100%" role="img" aria-label="沿用前例、可撤回小試、不可逆先擋。">
+  <rect x="1" y="1" width="858" height="103" rx="12" fill="#f7f9fb" stroke="#d9e2ec" />
+  <g fill="#fff" stroke="#d9e2ec">
+    <rect x="18" y="22" width="256" height="60" rx="8" />
+    <rect x="302" y="22" width="256" height="60" rx="8" />
+    <rect x="586" y="22" width="256" height="60" rx="8" />
+  </g>
+  <g text-anchor="middle" font-size="16" font-weight="bold">
+    <text x="146" y="58" fill="#2f6fb0">有前例，照原來的做法</text>
+    <text x="430" y="58" fill="#2f6fb0">能撤回，才給小份試用</text>
+    <text x="714" y="58" fill="#81530e">不能挽回，先過硬關卡</text>
+  </g>
+</svg>
+<ul>
+<li>幾題卡在同一個概念，才主動附一段可略過的解釋。</li>
+<li>新模型先考一輪，小份試用可撤回，旁邊要有老手能接手。</li>
+<li>共用顯示卡讓人在等的工作先跑，背景用剩下的；額度快用完提早說，不自己換帳號。</li>
+<li>不自行清理程式。只有估計能在已排的工作裡回本才提；事後扣分只算作者當時管得到的部分。</li>
+<li>推錯版本、丟資料、洩密都不能換成重工時數。資料能不能出本機也是規則，不是錢的問題。</li>
+<li>框架沿用 <code>.compare</code> 的四種答案、<code>readings</code> 這個讀數用詞，運算傳普通 <code>JSON</code>，也就是文字寫成的資料。</li>
+</ul>
+</details>
+</section>
+<footer>
+來源：<code>thinking/2026-12/22/resource-framework-1222/</code>、<code>thinking/2026-12/22/cost-step1-1222/</code>、<code>thinking/2026-12/22/resource-futures-1222/</code><br>
+第 1 步提交：<code>94d4c171b</code>｜2026-12-22
+</footer>
+</main>
+</body>
+</html>
