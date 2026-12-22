@@ -61,10 +61,10 @@ class EcaMixin:
         return self.ext_a2a(E.a2a_of(E.agent_free(llm))) or {}
 
     def eca_forget(self):
-        """"clear on an eca" in aos-spec/agent/eca: forget the CLI conversation, so the next round starts a new one: X/eca/session.json
-        and, for claude, X/eca/claude/recap.json (else the new one gets a recap of entries that are gone). A file that is not
+        """"clear on an eca" in aos-spec/agent/eca: forget the CLI conversation, so the next round starts a new one: X/eca/session.json,
+        a fork's recap not given yet, and, for claude, X/eca/claude/recap.json (else the new one gets a recap of entries that are gone). A file that is not
         there is fine. Not X/eca/claude/said.json and lost.json: they are keyed by the old session id, which is never used again."""
-        for name in (('eca', 'session.json'), ('eca', 'claude', 'recap.json')):
+        for name in (('eca', 'session.json'), (E.FORK_RECAP,), ('eca', 'claude', 'recap.json')):
             try:
                 os.remove(os.path.join(self.proc, *name))
             except OSError:

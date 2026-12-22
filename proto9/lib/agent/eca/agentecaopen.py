@@ -61,6 +61,9 @@ class OpenMixin:
             elif cl:      # hooks.json unreadable: Blocked now, before anything is written
                 C.source_hooks(C.source_of(self.proc))
             sid = E.read_session(self.proc, kind)
+            if not sid and E.fork_recap(self.proc):      # a screen has no prompt of ours to put it before: it would never be given
+                return reply(out, 1, 'eca open: this agent was forked and its recap has not been given to its CLI yet; that happens with its '
+                                     f'first round: aos req {self.root()} agent ask "...", then open; nothing opened')
             if cl:
                 sid, more = CL.screen_session(self.proc, sid, system)
                 flags = flags + more

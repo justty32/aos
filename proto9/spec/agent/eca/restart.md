@@ -29,4 +29,4 @@ So when the call for the summary of `X agent compact` would go out without `AOS_
 
 For a round with an agent endpoint and no session id to resume, including with `--fresh`, read `X/eca/fork-recap.txt` if it exists. Put its text before the round's prompt, separated by a blank line. Do not use it for compact.
 
-If the turn that used the recap succeeds (exit code 0), remove the file. A failed turn leaves it in place for the next try.
+If the turn that used the recap succeeds (exit code 0), remove the file. A failed turn leaves it in place for the next try. While the file is there and there is no session id to resume, `eca open` is refused: a new conversation started by the screen would never get the recap. `agent clear` removes the file.

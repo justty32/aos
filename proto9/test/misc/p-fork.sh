@@ -378,4 +378,19 @@ PY
 t eca-first-prompt-and-session 0 '' '' eca_prompt 1 "$first_question"
 t eca-child-second-answer 0 'stub ok' '' eca_ask eca-child "$second_question"
 t eca-second-prompt-no-recap 0 '' '' eca_prompt 2 "$second_question"
+
+# A screen opened before the first round would start a conversation without the recap; clear drops a recap not given yet.
+setup fork-eca-open fork eca-parent eca-open --apply --recap "$W/eca-recap"
+setup start-eca-open k start eca-open
+setup eca-open-ready ready "$P/eca-open"
+open_refused() {
+  local out rc
+  out=$(timeout 20 aos req "$P/eca-open" eca open 2>&1); rc=$?
+  [[ $rc = 1 && $out = *'its recap has not been given'* ]] || { printf 'exit %s: %s\n' "$rc" "$out"; return 1; }
+  test ! -e "$P/eca-open/eca/session.json" && cmp "$W/eca-recap" "$P/eca-open/eca/fork-recap.txt"
+}
+t eca-open-keeps-recap 0 '' '' open_refused
+aos req "$P/eca-open" eca close >/dev/null 2>&1
+setup clear-eca-open aos req "$P/eca-open" agent clear
+t eca-clear-drops-recap 0 '' '' test ! -e "$P/eca-open/eca/fork-recap.txt"
 finish
