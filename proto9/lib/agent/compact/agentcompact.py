@@ -14,7 +14,7 @@ import copy, json, os, threading, time
 import aos_lib as L
 import agent_plug
 import aos_time
-from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log, read_text, reply
+from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, effective_system, log, read_text, reply
 from agentbaseconst import COMPACT_WAIT
 from agenthook import LATE
 
@@ -238,7 +238,7 @@ class CompactMixin:
                 return 0, 'nothing to compact'      # no event; it goes on ("compact resumes")
             snap = list(h[:end])
             seg = copy.deepcopy(snap)
-            system = self.system
+            system = effective_system(self)
             ev = self.compact_ev
         if why:      # no llm set, or it cannot be called
             self.fire('llm_failed', {'exit': None, 'reason': why, 'compact': True})

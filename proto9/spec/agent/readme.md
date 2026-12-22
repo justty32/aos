@@ -8,6 +8,8 @@ The agent domain name is `agent`. A running agent is a proc and accepts `X agent
 
 The branches cover hooks and events, parking, the speaker, usage, the llm time limit, ext, and source. An agent by itself is text only: taking images is the image extension, and only an agent carrying it takes images. The agent's own extensions, timer, and mail are subdomains; each is a separate spec. So are eca (a CLI screen as the llm), wca (a web chat as the llm), and attention (a queue in front of the user).
 
+See [fork.md](fork.md) for `aos-fork`, which copies an fsm agent's saved state to a new proc.
+
 Read this if you build an agent, talk to one, or change its settings.
 
 ## Why

@@ -182,7 +182,7 @@
       "緣起：12-21 sol 是從 astra 複製來源夾改幾行做的，sol2、sol3 是同一夾 exec 三次；只複製了設定，記憶與學到的沒帶。對自我成長：一隻學會了就能分出去。",
       "歸類：aos-outcomes（later）裡的一項，接自我成長的 agent 框架。"
     ],
-    "next": "名字定 aos-fork（他 12-22）。照 plan-fork.md 第 7a（fsm）、7b（eca）步，在看門狗之後；今天可能做不到，線留到明天。",
+    "next": "aos-fork 7a 已交（fsm agent：預覽、--apply、--start、--recap；kernel exec --stopped --like --staging 也已交）。剩 7b：eca agent 用 --recap 開新對話。上線：換版後即可用，步驟在線的 work/live-steps.md。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
@@ -196,7 +196,7 @@
       "他 12-21 晚：「喔這太重要了，記下來，真的很值得做，CP值很高，納入待辦。」",
       "緣起：他要知道狀況得問窗口，窗口再翻 kernel ls、信箱、進度檔；資料大多已有，差湊到一處。算使用者那個主打（aos-outcomes）底下。"
     ],
-    "next": "他 12-22 裁了（U1 先寄窗口、U2 只顧共用服務、U3 名字照推薦）。第 1 步唯讀 aos-top（414ce0c6f）、第 2 步 kernel ls -j 結束事實與 --if-since 已交；接著第 3 步（agent status 的 round: 行，任務書 work/step3-sheet.md 已寫）。第 2 步下次換版才上活樹。",
+    "next": "aos-top 已在活樹安裝；第 2、3 步（停止事實、round 行）已交，下次換版後 top 才看得到。剩：top 的 --watch 欄、lib/README 兩列（等 iface-spec 交了再加）。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"

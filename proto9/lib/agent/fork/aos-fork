@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+# aos-fork: previews or creates a stopped FSM agent from its parent's saved state.
+# Usage: aos-fork K ID NEW [--cwd DIR] [--recap FILE] [--apply] [--start]
+import os
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+_L = HERE
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+sys.path.insert(0, HERE)      # agentfork.py lives beside this file
+import aos_path  # noqa: E402,F401
+import aos_req
+import agentfork
+import procview
+from aos_args import AP, UsageError
+from kernexec import name_why
+
+OK, FAILED, BAD_ARGS = 0, 1, 2
+WAIT = 10  # seconds per kernel request
+MAX_NAME = 56
+USAGE = 'aos-fork K ID NEW [--cwd DIR] [--recap FILE] [--apply] [--start]'
+
+
+def args(argv):
+    p = AP('aos-fork', usage=USAGE, allow_abbrev=False)
+    p.add_argument('-h', '--help', action='help')
+    p.add_argument('kernel', metavar='K')
+    p.add_argument('parent', metavar='ID')
+    p.add_argument('new', metavar='NEW')
+    p.add_argument('--cwd', metavar='DIR')
+    p.add_argument('--recap', metavar='FILE')
+    p.add_argument('--apply', action='store_true')
+    p.add_argument('--start', action='store_true')
+    a = p.parse_args(argv)
+    if a.start and not a.apply:
+        raise UsageError('--start requires --apply')
+    if len(a.new) > MAX_NAME:
+        raise UsageError(f'NEW must be at most {MAX_NAME} characters')
+    why = name_why(a.new)
+    if why:
+        raise UsageError(f'NEW: {why}')
+    if a.cwd is not None and not os.path.isabs(a.cwd):
+        raise UsageError('--cwd requires an absolute directory path')
+    return a
+
+
+def request(kernel, *words):
+    rc, text = aos_req.capture(kernel, ['kernel', *words], timeout=WAIT)
+    if rc:
+        raise ValueError(text.strip() or f'kernel {words[0]} exited {rc}')
+    return text.strip()
+
+
+def main(argv):
+    if argv in (['-h'], ['--help']):
+        print('usage: ' + USAGE)
+        return OK
+    try:
+        a = args(argv)
+    except UsageError as e:
+        print(f'error: {e}', file=sys.stderr)
+        return BAD_ARGS
+    stage = None
+    try:
+        rows, err = procview.ls(a.kernel)
+        if err is not None:
+            raise ValueError(err)
+        row = next((row for row in rows if row['id'] == a.parent), None)
+        if row is None:
+            raise ValueError(f'no proc {a.parent!r}')
+        endpoint = os.path.abspath(a.kernel)
+        if os.path.basename(endpoint) == '.sock':
+            endpoint = os.path.dirname(endpoint)
+        elif not os.path.isdir(endpoint) and endpoint.endswith('.sock'):
+            endpoint = endpoint[:-len('.sock')]
+        parent = row.get('path') or os.path.join(endpoint, 'kernel', 'procs', a.parent)
+        procs = os.path.dirname(parent)
+        final = os.path.join(procs, a.new)
+        child, media, timers, preview = agentfork.prepare(parent, row, final, a.cwd, a.recap)
+        if not a.apply:
+            print('\n'.join(preview))
+            return OK
+        name = a.new + '.forking'
+        words = ['exec', '--stopped', '--like', a.parent, '--staging', '--name', name]
+        if a.cwd is not None:
+            words += ['--cwd', a.cwd]
+        created = request(a.kernel, *words)
+        if created != name:
+            raise ValueError(f'kernel exec did not confirm the staging id {name}')
+        stage = name
+        agentfork.write_child(os.path.join(procs, stage), child, media, timers)
+        request(a.kernel, 'rename', stage, a.new)
+        stage = None
+        if a.start:
+            request(a.kernel, 'start', a.new)
+        print(a.new)
+        return OK
+    except (OSError, ValueError, OverflowError, RecursionError, aos_path.HomeUnset) as e:
+        print(f'aos-fork: {e}', file=sys.stderr)
+        if stage is not None:
+            print(f'aos-fork: staging instance {stage} was not cleaned up', file=sys.stderr)
+        return FAILED
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

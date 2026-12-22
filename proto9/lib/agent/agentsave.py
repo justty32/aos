@@ -41,7 +41,8 @@ class SaveMixin:
 
     # ----- kept across a restart (kernel start / wake, "Carry on from the instance" in aos-spec/agent): PROC/agent/save.json -----
     # the body's; Agent.SAVED puts the plugs' in (PLUG 'saved': goal after hooks, mail after usage), the same order as before
-    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'cwd_set', 'usage', 'original')
+    SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'cwd_set', 'usage', 'original', 'forked')
+    forked = None
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -65,6 +66,8 @@ class SaveMixin:
         with self.cv:
             self.media_gc()      # "Copied images live in the instance" in aos-spec/agent/image: a picture no message points to goes (under the lock the snapshot is taken in)
             d = {k: getattr(self, k) for k in self.SAVED}
+            if self.forked is None:
+                d.pop('forked', None)
             # "Stopped rounds and answers are saved too" in aos-spec/agent: the stopped rounds go with the ids; ones put back by ctl retry but not run yet go back
             # where they came from; who was answered what (so listen <id> still works after a restart)
             gs = ([self.group_out(self.stalled, 'stalled')] if self.stalled else []) + \

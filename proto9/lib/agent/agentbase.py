@@ -14,6 +14,20 @@ from agentbasecheck import not_absolute, check_event, check_hook_event, check_em
 from agentbasetext import ask_timeout_text, ask_stalled_text, image_way_out, ask_parked_text, stopped_text   # noqa: F401  moved to agentbasetext
 
 
+def effective_system(agent):
+    """Return the stored system text with a fork notice for the current proc, if any."""
+    forked = getattr(agent, 'forked', None)
+    if not agent.proc or not isinstance(forked, dict):
+        return agent.system
+    parent, at = forked.get('from'), forked.get('at')
+    if not isinstance(parent, str) or not isinstance(at, str):
+        return agent.system
+    name = os.path.basename(agent.proc)
+    notice = f'You are {name}, forked from {parent} at {at}; its mail and open messages are not yours.'
+    sep = '\n' if agent.system and not agent.system.endswith('\n') else ''
+    return agent.system + sep + notice
+
+
 def log(msg):
     """The process log: a running agent writes its own, PROC/log (the kernel keeps none of a target's output: "No log by
     default" in aos-spec/proc/kernel/log); a one-shot has no PROC, so nothing. Never the output of a call: warnings go into status."""

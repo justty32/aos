@@ -13,7 +13,7 @@ import ecaclaudellm as CL
 import ecalib as E
 import ecaguardstart as G
 import kernlib
-from agentbase import log, reply
+from agentbase import effective_system, log, reply
 from agentscreen import tmux
 
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours)
@@ -51,7 +51,7 @@ class OpenMixin:
         """"open" in aos-spec/agent/eca: start the CLI in a new screen (the conversation kept in X/eca/session.json).
         Every refusal comes before anything is changed (the conversation, its marks, the settings files)."""
         with self.cv:
-            system = self.system
+            system = effective_system(self)
         try:
             if kind == 'claude' and G.own_settings(flags):      # theirs only: the guard cannot go in ("When the guard cannot be attached")
                 why = G.unattached(self.proc, 'eca open')

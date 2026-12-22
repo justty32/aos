@@ -1,0 +1,189 @@
+# agentfork.py: prepares a stopped FSM agent's saved state from one read of its parent.
+import json
+import math
+import os
+import shutil
+import stat
+import time
+
+from aos_file import write_json
+from aos_path import home_unfold
+from aos_time import utc_iso
+from extdom import read_ext
+from timerclock import next_on_grid
+
+SAVE = os.path.join('agent', 'save.json')
+MEDIA = os.path.join('agent', 'media')
+TIMERS = os.path.join('agent', 'timer', 'list.json')
+RESET = {'usage': {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0},
+         'groups': [], 'inbox': [], 'known': [], 'answers': {}, 'heard': []}
+OMIT = ('goal', 'mail', 'forked', 'log')
+
+
+def _regular(path, flags):
+    fd = os.open(path, flags | os.O_NONBLOCK)
+    try:
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            return fd
+        raise OSError(f'{path}: not a regular file')
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def _object(path, optional=False):
+    try:
+        with open(path, encoding='utf-8', opener=_regular) as f:
+            doc = json.load(f)
+    except FileNotFoundError:
+        if optional:
+            return None
+        raise
+    if not isinstance(doc, dict):
+        raise ValueError(f'{path}: expected a JSON object')
+    return doc
+
+
+def _relative(path, root):
+    rel = os.path.relpath(path, root)
+    return rel if rel not in ('.', '..') and not rel.startswith('..' + os.sep) else None
+
+
+def _media(history, parent, final):
+    source, dest = os.path.join(parent, MEDIA), os.path.join(final, MEDIA)
+    real_source = os.path.realpath(source)
+    files = {}
+    for entry in history:
+        for item in entry.get('media') or ():
+            if not isinstance(item, dict) or not isinstance(item.get('path'), str):
+                raise ValueError('history contains an invalid media path')
+            path = home_unfold(item['path'])
+            if not os.path.isabs(path):
+                continue
+            rel = _relative(path, source)
+            if rel is None:
+                continue
+            real = os.path.realpath(path)
+            if _relative(real, real_source) is None or _relative(real_source, os.path.realpath(parent)) is None:
+                raise ValueError(f'media path leaves the parent media folder: {path}')
+            files[rel] = real
+            item['path'] = os.path.join(dest, rel)
+    return files
+
+
+def _timers(parent, now):
+    path = os.path.join(parent, TIMERS)
+    doc = _object(path, optional=True)
+    if doc is None:
+        return None
+    timers = doc.get('timers', [])
+    if not isinstance(timers, list) or not all(isinstance(t, dict) for t in timers):
+        raise ValueError(f'{path}: expected an array of timer objects')
+    kept = []
+    for timer in timers:
+        period = timer.get('period')
+        if period is None:
+            continue
+        anchor = timer.get('anchor')
+        if not all(type(v) in (int, float) and math.isfinite(v) for v in (anchor, period)) or period <= 0:
+            raise ValueError(f'{path}: invalid periodic timer grid')
+        kept.append(dict(timer, last=None, cannot_call=False, next=next_on_grid(anchor, period, now)))
+    return {'n': doc.get('n', 0), 'timers': kept}
+
+
+def _changes(current, original):
+    return sorted(k for k in current.keys() | original.keys() if current.get(k) != original.get(k))
+
+
+def _hooks(doc):
+    return {f'{event}/{name}': hook for event, hooks in doc.get('hooks', {}).items() for name, hook in hooks.items()}
+
+
+def _paths(value):
+    if isinstance(value, str):
+        if value.startswith(('/', '$AOS_HOME/')):
+            yield home_unfold(value)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _paths(item)
+
+
+def _parent_paths(doc, timers, parent, cwd):
+    root = os.path.realpath(parent)
+    words = [doc.get('llm'), cwd, doc.get('cwd_set'), *doc.get('tools', {}).values()]
+    for hook in _hooks(doc).values():
+        words.extend((hook.get('target'), hook.get('argv')))
+    for timer in (timers or {}).get('timers', ()):
+        words.extend((timer.get('target'), timer.get('argv')))
+    return sorted({p for p in _paths(words) if os.path.commonpath((root, os.path.realpath(p))) == root})
+
+
+def prepare(parent, row, final, cwd=None, recap=None):
+    """Read one listed parent's save and prepare child files and preview lines; raise ValueError or OSError on refusal."""
+    from agent import Agent
+
+    proc_id = row['id']
+    source = row.get('target')
+    if row.get('kind') != 'exec' or not isinstance(source, str) or not os.path.isabs(source):
+        raise ValueError(f'{proc_id} is not an exec agent proc')
+    exts, warnings = read_ext(source, 'top-level')
+    if 'eca' in exts:
+        raise ValueError('eca agents need --recap; not in this version')
+    if warnings:
+        raise ValueError(warnings[0])
+    if not os.path.isdir(source) or 'agent' not in exts:
+        raise ValueError(f'{proc_id} does not declare an FSM agent source')
+    own_meta = _object(os.path.join(parent, 'meta.json'), optional=True)
+    if own_meta and 'eca' in (own_meta.get('ext') or ()):
+        raise ValueError('eca agents need --recap; not in this version')
+    doc = _object(os.path.join(parent, SAVE))
+    if any(doc.get(k, []) != [] for k in ('groups', 'inbox')):
+        raise ValueError(f'{proc_id} has open rounds or queued messages: wait, or sleep it, then fork')
+    child = {k: doc[k] for k in Agent.SAVED if k in doc and k not in OMIT and k not in RESET}
+    if cwd is not None:
+        child.pop('cwd_set', None)
+    history = child.get('history', [])
+    if not isinstance(history, list) or not all(isinstance(entry, dict) for entry in history):
+        raise ValueError(f'{proc_id}: history is not an array of entries')
+    now = time.time()
+    at = utc_iso(now)
+    if recap is not None:
+        with open(recap, encoding='utf-8', opener=_regular) as f:
+            text = f.read()
+        history = [{'role': 'user', 'text': f'(summary of {len(history)} earlier entries, compacted {at})\n{text}'}]
+    child['history'] = history
+    child.update(RESET, forked={'from': proc_id, 'at': at})
+    timers = _timers(parent, now)
+    media = _media(history, parent, final)
+    original = doc.get('original') or {}
+    tools = _changes(doc.get('tools', {}), original.get('tools', {}))
+    hooks = _changes(_hooks(doc), _hooks(original))
+    paths = _parent_paths(child, timers, parent, cwd if cwd is not None else row.get('cwd'))
+    preview = [
+        'copy: ' + ', '.join(k for k in child if k not in RESET and k != 'forked'),
+        'reset: usage, groups, inbox, known, answers, heard, goal, mail, log',
+        f'history entries: {len(history)}',
+        f'media files: {len(media)}',
+        'timers kept: ' + (', '.join(t['name'] for t in (timers or {}).get('timers', ())) or 'none'),
+        'tools differing from original: ' + (', '.join(tools) or 'none'),
+        'hooks differing from original: ' + (', '.join(hooks) or 'none'),
+        'paths into parent: ' + (', '.join(paths) or 'none'),
+    ]
+    return child, media, timers, preview
+
+
+def write_child(stage, child, media, timers):
+    """Write prepared files in the kernel's staging directory; raise OSError without publishing it on failure."""
+    if not os.path.isdir(stage) or os.path.islink(stage):
+        raise OSError(f'{stage}: staging instance is not a directory')
+    os.mkdir(os.path.join(stage, 'agent'), 0o700)
+    for rel, source in media.items():
+        dest = os.path.join(stage, MEDIA, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(source, 'rb', opener=_regular) as f, open(dest, 'xb') as g:
+            shutil.copyfileobj(f, g)
+    if timers is not None:
+        path = os.path.join(stage, TIMERS)
+        os.mkdir(os.path.dirname(path))
+        write_json(path, timers, ensure_ascii=True)
+    write_json(os.path.join(stage, SAVE), child, ensure_ascii=True)

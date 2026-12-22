@@ -1,4 +1,4 @@
-agent-ops-1222：agent 總覽（top）、看門狗、agent 複製（fork）三件一起調查，三方收斂成一份設計（三個各自獨立的一次性指令，kernel 只多幾個事實與旗標）與八步實作計畫，他 12-22 裁了三題（先寄窗口、只顧服務、名字照推薦），開始照計畫實作。
+agent-ops-1222：agent 總覽（top）、看門狗、agent 複製（fork）三件一起調查，三方收斂成一份設計（三個各自獨立的一次性指令，kernel 只多幾個事實與旗標）與八步實作計畫，他 12-22 裁了三題（先寄窗口、只顧服務、名字照推薦）；當天交了 top、看門狗全部與 fork 的 kernel 部分，上線步驟在 work/live-steps.md。
 
 # agent-ops-1222
 
@@ -32,6 +32,11 @@ agent-ops-1222：agent 總覽（top）、看門狗、agent 複製（fork）三�
 **U3. 三個指令的名字**（你會看到的新名字）
 - **`aos-top`、`aos-watch`、`aos-fork`（推薦）**：跟 `aos-boot`、`aos-shutdown` 同一排，一看就知道是 aos 的。
 - `aos-ps`、`aos-watchdog`、`aos-clone`：意思一樣，字不同。
+
+## 實作進度（12-22）
+
+- 第 1 步 aos-top 414ce0c6f（已在活樹安裝）；第 2 步 kernel 停止事實與 `--if-since` f74c4b420；第 3 步 `round:` 行 474e60c45；第 4、5 步 aos-watch 9669505b5；第 6 步不回應重起 8a640ddda；第 7a 步 kernel `exec --stopped --like --staging` 724f14464。
+- 還沒做：7a 的 agent 部分（aos-fork）、7b（eca 用摘要分）、top 的 `--watch` 欄、lib/README 的兩列。各步的任務書在 `work/step*-sheet.md`；上線步驟 [work/live-steps.md](work/live-steps.md)。
 
 ## 他的話
 

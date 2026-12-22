@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# Checks fsm agent forks on a scratch kernel with a local model fixture.
+. "$(dirname "$(realpath "$0")")/../decl/lib.sh"
+init fork "$1" "$2"
+set -o pipefail
+REFUSED=1
+mkdir -p "$W/work" || exit "$REFUSED"
+W=$(realpath "$W") || exit "$REFUSED"
+R=$W/r
+P=$R/kernel/procs
+A=$P/parent
+FORK=$H/bin/aos-fork
+trap 'aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
+
+bad_setup() {
+  fail=$((fail+1)); echo "FAIL $1"
+  sed 's/^/  | /' "$W/setup"
+  finish
+  exit "$REFUSED"
+}
+
+setup() {
+  local name=$1; shift
+  "$@" >"$W/setup" 2>&1 || bad_setup "$name"
+}
+
+k() { timeout 30 aos req "$R" kernel "$@"; }
+a() { timeout 25 aos req "$A" agent "$@"; }
+fork() { timeout 45 "$FORK" "$R" "$@"; }
+
+ready() {
+  local until=$((SECONDS + 10)) state
+  while (( SECONDS < until )); do
+    if state=$(timeout 1 aos req "$1" agent status) && [[ ${state%%$'\n'*} = idle ]]; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  printf 'agent did not become idle: %s\n%s\n' "$1" "$state"
+  return "$REFUSED"
+}
+
+proc_snapshot() {
+  k ls -j && find "$P" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort
+}
+
+same_procs() {
+  local now
+  now=$(proc_snapshot) || return "$REFUSED"
+  if [[ $now != "$before" ]]; then
+    printf 'proc list or folders changed:\nbefore:\n%s\nafter:\n%s\n' "$before" "$now"
+    return "$REFUSED"
+  fi
+}
+
+proc_row() {
+  k ls -j | python3 -I -c '
+import json
+import sys
+
+proc_id, expected = sys.argv[1:]
+rows = {row["id"]: row for row in map(json.loads, sys.stdin)}
+row = rows.get(proc_id, {})
+if row.get("status") != expected or row.get("staging", False) is not proc_id.endswith(".forking"):
+    sys.exit(f"expected {proc_id} {expected} with the matching staging flag, got {row!r}")
+if not proc_id.endswith(".forking") and proc_id + ".forking" in rows:
+    sys.exit(f"{proc_id}.forking is still listed after publish")
+' "$@"
+}
+
+parent_sha() (
+  cd "$A/agent" && sha256sum save.json timer/list.json &&
+    find media -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+)
+
+cat >"$W/model" <<'PY' || bad_setup write-model
+#!/usr/bin/env python3
+# Answers the fixture's rounds and saves the child probe's input for inspection.
+import json
+from pathlib import Path
+import sys
+
+PROBE = 'what did the parent learn?'
+
+
+def main(argv):
+    """Read the agent request, capture the probe, and print a fixture reply."""
+    req = json.load(sys.stdin)
+    if not req.get('round'):
+        text = 'Remember the first turn.'
+    else:
+        if req['round'][0]['text'] == PROBE:
+            path = Path(argv[0])
+            tmp = path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(req), encoding='utf-8')
+            tmp.replace(path)
+        text = 'fixture answer'
+    print(json.dumps({'text': text, 'usage': {'in': 7, 'out': 3}}))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
+PY
+setup chmod-model chmod +x "$W/model"
+python3 -I - "$W/pixel.png" >"$W/setup" 2>&1 <<'PY' || bad_setup write-image
+import base64
+from pathlib import Path
+import sys
+
+Path(sys.argv[1]).write_bytes(base64.b64decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJxoAAAAASUVORK5CYII='))
+PY
+setup boot aos-boot "$R"
+setup exec-parent k exec --name parent --cwd "$W/work" "$H/src/fsm-image"
+setup parent-idle ready "$A"
+setup llm-set a llm set "$W/model" "$W/request.json"
+setup system-set a system set <<<'Fork fixture system.'
+setup first-ask a ask -t 15 'remember this'
+setup compact a compact -k 0
+setup image-ask a ask -t 15 --image "$W/pixel.png" 'remember this image'
+setup last-ask a ask -t 15 'one more turn'
+setup periodic a timer add --every 1h -- /bin/true
+setup one-shot a timer add --after 1h -- /bin/true
+setup parent-idle ready "$A"
+setup stop-parent k kill parent
+
+# Give the exported periodic timer a missed tick and a previous failure to clear.
+python3 -I - "$A/agent/timer/list.json" >"$W/setup" 2>&1 <<'PY' || bad_setup timer-fixture
+import json
+from pathlib import Path
+import sys
+import time
+
+path = Path(sys.argv[1])
+with path.open(encoding='utf-8') as stream:
+    doc = json.load(stream)
+periodic, = [timer for timer in doc['timers'] if timer['period']]
+past = time.time() - 60
+periodic.update(anchor=past, next=past, last=1, cannot_call=True)
+tmp = path.with_suffix('.tmp')
+tmp.write_text(json.dumps(doc), encoding='utf-8')
+tmp.replace(path)
+PY
+before=$(proc_snapshot 2>"$W/setup") || bad_setup list-before-preview
+sha=$(parent_sha 2>"$W/setup") || bad_setup hash-parent
+
+preview() {
+  local out rc
+  out=$(fork parent child 2>&1); rc=$?
+  if [[ $rc != 0 || -z $out ]]; then
+    printf 'expected a preview and exit 0; got exit %s: %s\n' "$rc" "$out"
+    return "$REFUSED"
+  fi
+  same_procs
+}
+t preview-does-not-create 0 '' '' preview
+
+t apply 0 child '' fork parent child --apply
+t child-published-stopped 0 '' '' proc_row child stopped
+t staging-folder-removed 0 '' '' test ! -e "$P/child.forking"
+
+copied_files() {
+  python3 -I - "$A/agent" "$P/child/agent" <<'PY'
+import copy
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
+import sys
+import time
+
+
+def read(path):
+    with path.open(encoding='utf-8') as stream:
+        return json.load(stream)
+
+
+parent, child = map(Path, sys.argv[1:])
+old, new = (read(root / 'save.json') for root in (parent, child))
+assert len(old['history']) >= 3, 'the parent fixture has too little history'
+assert any(row['text'].startswith('(summary of ') for row in old['history']), 'no compacted summary in the fixture'
+expected = copy.deepcopy(old['history'])
+files = 0
+for row in expected:
+    for image in row.get('media', []):
+        source = Path(image['path'])
+        relative = source.relative_to(parent / 'media')
+        target = child / 'media' / relative
+        assert target.read_bytes() == source.read_bytes(), f'image bytes differ: {relative}'
+        image['path'] = str(target)
+        files += 1
+assert files == 1, f'expected one image in the fixture, got {files}'
+assert new['history'] == expected, 'history changed besides the copied image path'
+assert new['forked']['from'] == 'parent', 'wrong parent in forked'
+assert datetime.fromisoformat(new['forked']['at']).utcoffset() == timedelta(0), 'fork time is not UTC'
+assert old['usage']['calls'] > 0, 'fixture has no usage to reset'
+assert new['usage'] == dict(last=None, calls=0, known=0, **{'in': 0, 'out': 0}), 'usage was not reset'
+assert all(not new.get(key) for key in ('inbox', 'groups', 'known', 'answers', 'heard')), 'child kept pending messages or reply state'
+assert new['system'] == old['system'], 'saved system text was changed'
+
+old_list, new_list = (read(root / 'timer/list.json') for root in (parent, child))
+assert old_list['n'] == new_list['n'] == 2, 'the timer number must not be reused'
+assert [row['name'] for row in old_list['timers']] == ['t1', 't2'], 'wrong parent timers'
+assert [row['name'] for row in new_list['timers']] == ['t1'], 'only the periodic timer should remain'
+old_timer, new_timer = old_list['timers'][0], new_list['timers'][0]
+for key in ('anchor', 'period', 'target', 'argv', 'stdin', 'missed', 'timeout'):
+    assert new_timer[key] == old_timer[key], f'timer definition changed: {key}'
+assert new_timer['last'] is None and new_timer['cannot_call'] is False, 'timer kept its last failure'
+assert new_timer['next'] > time.time(), 'timer is overdue'
+assert new_timer['next'] == old_timer['anchor'] + old_timer['period'], 'timer did not advance to the next grid time'
+PY
+}
+t copied-history-media-timers-and-reset 0 '' '' copied_files
+t parent-save-media-and-timers-unchanged 0 "$sha" '' parent_sha
+
+t apply-start 0 started '' fork parent started --apply --start
+t started-running 0 '' '' proc_row started running
+t started-ready 0 '' '' ready "$P/started"
+t started-answer 0 'fixture answer' '' timeout 25 aos req "$P/started" agent ask -t 15 'what did the parent learn?'
+
+probe_request() {
+  python3 -I - "$W/request.json" "$P/child" "$P/started" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+
+def read(path):
+    with path.open(encoding='utf-8') as stream:
+        return json.load(stream)
+
+
+capture, stopped, started = map(Path, sys.argv[1:])
+request = read(capture)
+assert request['agent'] == str(started), 'probe was not sent by the started child'
+assert request['round'][0]['text'] == 'what did the parent learn?', 'wrong round in the captured request'
+expected = read(stopped / 'agent/save.json')['history']
+for row in expected:
+    for image in row.get('media', []):
+        image['path'] = str(started / Path(image['path']).relative_to(stopped))
+assert request['history'][:-1] == expected, 'the model did not get the copied history'
+assert request['history'][-1]['text'] == request['round'][0]['text'], 'the new question was not last'
+save = read(started / 'agent/save.json')
+notice = f'You are started, forked from parent at {save["forked"]["at"]}; its mail and open messages are not yours.'
+assert request['system'].splitlines() == ['Fork fixture system.', notice], 'wrong system text or fork notice'
+PY
+}
+t model-sees-copied-history-and-notice 0 '' '' probe_request
+t shown-system-stays-plain 0 'Fork fixture system.' '' timeout 5 aos req "$P/started" agent system
+
+setup stopped-busy k exec --stopped --like parent --name busy
+mkdir -p "$P/busy/agent" >"$W/setup" 2>&1 || bad_setup busy-folder
+python3 -I - "$A/agent/save.json" "$P/busy/agent/save.json" >"$W/setup" 2>&1 <<'PY' || bad_setup busy-fixture
+import json
+import sys
+
+with open(sys.argv[1], encoding='utf-8') as stream:
+    save = json.load(stream)
+save.update(history=[], groups=[], inbox=[{'id': 'm99', 'text': 'still waiting', 'queue': True}])
+with open(sys.argv[2], 'w', encoding='utf-8') as stream:
+    json.dump(save, stream)
+PY
+
+refuses() {
+  local pattern=$1 out rc; shift
+  out=$("$@" 2>&1); rc=$?
+  if [[ $rc != "$REFUSED" ]] || ! grep -Eq -- "$pattern" <<<"$out"; then
+    printf 'expected exit %s and /%s/; got exit %s:\n%s\n' "$REFUSED" "$pattern" "$rc" "$out"
+    return "$REFUSED"
+  fi
+}
+before=$(proc_snapshot 2>"$W/setup") || bad_setup list-before-busy
+expected_busy='busy has open rounds or queued messages: wait, or sleep it, then fork'
+t busy-refused 0 '' '' refuses "$expected_busy" fork busy rejected --apply
+t busy-created-nothing 0 '' '' same_procs
+
+setup staging-fixture k exec --stopped --like parent --staging --name blocked.forking
+before=$(proc_snapshot 2>"$W/setup") || bad_setup list-before-collision
+t staging-name-taken 0 '' '' refuses 'blocked\.forking' fork parent blocked --apply
+t staging-start-refused 0 '' '' refuses 'staging' k start blocked.forking
+t staging-still-stopped 0 '' '' proc_row blocked.forking stopped
+t staging-collision-unchanged 0 '' '' same_procs
+t staging-collision-wrote-no-save 0 '' '' test ! -e "$P/blocked.forking/agent/save.json"
+
+printf '%s' 'Recap: start from this, not the old image.' >"$W/recap"
+t apply-recap 0 recapped '' fork parent recapped --apply --recap "$W/recap"
+recap_history() {
+  python3 -I - "$P/recapped/agent" "$W/recap" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+child, recap = map(Path, sys.argv[1:])
+with (child / 'save.json').open(encoding='utf-8') as stream:
+    entry, = json.load(stream)['history']
+assert entry['role'] == 'user' and not entry.get('media'), 'expected a text-only user summary'
+header, sep, text = entry['text'].partition('\n')
+assert re.fullmatch(r'\(summary of \d+ earlier entries, compacted [^\n]+\)', header), 'expected the compact summary header'
+assert sep and text == recap.read_text(encoding='utf-8'), 'summary did not contain the recap text'
+assert not any(path.is_file() for path in (child / 'media').rglob('*')), 'recap carried old images'
+PY
+}
+t recap-is-one-summary-no-media 0 '' '' recap_history
+t parent-still-unchanged 0 "$sha" '' parent_sha
+finish

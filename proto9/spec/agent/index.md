@@ -19,6 +19,7 @@ This file lists the contents of the agent spec folder.
 | Branch | [timeout.md](timeout.md) | The llm time limit: maximum model call duration, killing on timeout, reminders when sent again; details at the end |
 | Branch | [ext.md](ext.md) | Hooking up ext: two levels of `ext`, which domains can be removed |
 | Branch | [source.md](source.md) | Source: starting as an agent, read-only defaults, `S/agent/` layout, one-shot `agent ask`; details at the end |
+| Branch | [fork.md](fork.md) | `aos-fork`: preview or copy an fsm agent's saved state to a new proc |
 | Subdomain | [image/](image/readme.md) | The image extension: take images only when carried; `--image`, `"media"`, storage and deletion, llms that take no images, images returned by the model |
 | Subdomain | [goal/](goal/readme.md) | The goal extension: give the agent a goal and remind it when it stops |
 | Subdomain | [compact/](compact/readme.md) | The compact extension: replace a large earlier part of a long conversation with one summary |

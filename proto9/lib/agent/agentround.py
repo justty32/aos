@@ -6,7 +6,7 @@ import copy, json, threading, time
 
 import aos_lib as L
 import agent_plug
-from agentbase import LLM_PARKED, TOOL_TIMEOUT, log
+from agentbase import LLM_PARKED, TOOL_TIMEOUT, effective_system, log
 from agent_state import RoundProcs
 
 # "Cut off" in aos-spec/agent: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
@@ -144,7 +144,7 @@ class RoundMixin:
                     e = r['entries'].get(i) or {}
                     rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {}),
                                 **({'media': e['media']} if e.get('media') else {})})
-                req = {'system': self.system, 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
+                req = {'system': effective_system(self), 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
                 if self.proc:
                     req['agent'] = self.proc      # "Calling the llm" in aos-spec/agent/main/llm: who calls (as "agent" in the event JSON)
                 if r.get('cut'):

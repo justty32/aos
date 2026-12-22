@@ -1,0 +1,71 @@
+This file specifies how `aos-fork` makes a new fsm agent from another agent's saved state.
+
+# agent: fork
+
+← [agent](readme.md)
+
+`exec --stopped`, `--like`, `--staging`, `rename`, and `start`: see aos-spec/proc/kernel. K is the managing kernel, ID is the parent proc id, and NEW is the child proc id.
+
+## `aos-fork`
+
+```
+aos-fork K ID NEW [--cwd DIR] [--recap FILE] [--apply] [--start]
+```
+
+K is a kernel endpoint as accepted by `aos req`. ID must name an fsm agent that K started with `exec`. NEW follows the kernel's proc id rules and is at most 56 characters. `--start` requires `--apply`.
+
+Find ID's instance in K's proc listing and read its `agent/save.json` once. Use that saved state for the copy. Do not write to or pause the parent.
+
+## Refusals
+
+Both `groups` and `inbox` must be empty or absent. Otherwise return exit code 1 and print `<ID> has open rounds or queued messages: wait, or sleep it, then fork`, with the parent's id in place of `<ID>`.
+
+Check the parent's source declaration for `eca`. Refuse an eca parent even if `--recap` is given: return exit code 1 and print `eca agents need --recap; not in this version`.
+
+## Preview
+
+Without `--apply`, write nothing and return exit code 0. Print one line per fact: what would be copied, what would be reset, the history entry and media file counts, the timers kept, the tools and hooks that differ from `original`, and paths that point into the parent's instance.
+
+## Apply and start
+
+With `--apply`, ask K for `kernel exec --stopped --like ID --staging --name NEW.forking`, adding `--cwd DIR` if given. This registers a stopped instance with the parent's exec setup, subject to the kernel's `--like` rules. Write the child's files in that instance. Then ask K for `kernel rename NEW.forking NEW`. The rename clears staging. Print NEW on success.
+
+If staging creation is refused, report the error and return exit code 1. If writing or renaming fails after creation, report the error, return exit code 1, and leave `NEW.forking` unstartable.
+
+With `--start`, ask K for `kernel start NEW` after the rename. A failed start is reported with exit code 1; the child has already been published as NEW.
+
+## What the child keeps
+
+| Part | Child state |
+|---|---|
+| System and history | Copy `system` and `history`, including summaries, unless `--recap` replaces the history. |
+| Model and settings | Copy `llm`, `llm_timeout`, `tools`, `descs`, `hooks`, `original`, and saved extension keys except those reset below. |
+| Cwd | Copy `cwd_set` unless `--cwd DIR` is given. With that flag, drop `cwd_set` so the kernel's cwd takes effect. |
+| Message numbering | Copy `n` so new message ids continue from the saved counter. |
+| Usage and messages | Reset `usage` as for a fresh agent. Set `groups`, `inbox`, `known`, `answers`, and `heard` to empty. |
+| Goal, mail, and log | Do not copy the goal, mailbox, or log. |
+| Other files | Under `agent/`, write only `save.json` and the media and timer files described here. |
+
+Reset `usage` to `{"last": null, "calls": 0, "known": 0, "in": 0, "out": 0}`. In `agent/save.json`, record `"forked": {"from": "<ID>", "at": "<UTC time>"}`. The `at` value is the fork time in ISO format. Keep this record across saves and restarts.
+
+## Media
+
+For each `media` path in copied history that points inside the parent's `agent/media/`, copy the file under the child's `agent/media/` at the same relative path. Write the path at the child's final endpoint, not its staging endpoint, in the copied history. Do not copy unreferenced media.
+
+## Timers
+
+Keep only periodic timers in the child's `agent/timer/list.json`, with the same `n`. For each kept timer, set `last` to `null`, `cannot_call` to `false`, and `next` to the first time on its existing schedule grid strictly after the fork time. Do not copy one-shot timers.
+
+## `--recap`
+
+With `--recap FILE`, replace the child's history with one summary entry whose summary text is the file's text. Use the `user` entry form in "Replacing with the summary" in aos-spec/agent/compact. Copy no media.
+
+## Fork notice
+
+For an agent with `forked`, add this line after the stored system text when calling the model for a round or for compact, and when opening an eca screen:
+
+```
+You are <NEW>, forked from <ID> at <t>; its mail and open messages are not yours.
+```
+
+Use the agent's current proc id (the last component of `AOS_PROC_SELF`) for `<NEW>`. Use `forked.from` and `forked.at` for `<ID>` and `<t>`. Do not store the notice in system text or history. `agent system` and `agent system set` still read and write only the plain system text.
