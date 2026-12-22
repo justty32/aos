@@ -5,8 +5,9 @@
 # max_sends (sends this W takes after it starts, null = no cap), max_sessions (how many sessions opened by a named sender,
 # --from, W knows at once; "Limit on conversations opened under a name" in aos-spec/webchat), features (rm, model,
 # effort, hook) and gone (ours: seconds without a heartbeat before a tab that took a job counts as gone).
-import json, os, secrets
+import json, os
 
+from aos_file import own_token as own_token_at
 from wcbase import CONF_DEFAULT, FEATURES
 
 
@@ -77,19 +78,7 @@ def read_token(conf):
 def own_token(wdir):
     """No token_file: the token in W/webchat/token (beside W/webchat/port), made at W's first start: 32 hex digits (as the
     pointer file's token in aos-spec/base/req), mode 0600, kept across restarts. Empty or unreadable: ConfError, left as it is."""
-    p = os.path.join(wdir, 'token')
     try:
-        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    except FileExistsError:
-        try:
-            with open(p, encoding='utf-8') as fh:
-                t = fh.read().strip()
-        except (OSError, ValueError) as e:
-            raise ConfError(f'{p} cannot be read ({getattr(e, "strerror", None) or e}); left as it is')
-        if not t:
-            raise ConfError(f'{p} is empty; put a token in it or take it away (a new one is made then)')
-        return t
-    t = secrets.token_hex(16)
-    with os.fdopen(fd, 'w', encoding='utf-8') as fh:
-        fh.write(t + '\n')
-    return t
+        return own_token_at(os.path.join(wdir, 'token'))
+    except ValueError as e:
+        raise ConfError(str(e))

@@ -31,7 +31,7 @@ code() {
 }
 
 post() {
-  code -H 'X-Aos-Me: 1' -H 'Content-Type: application/json' --data "$2" "$URL$1"
+  code -H "X-Aos-Me: $KEY" -H 'Content-Type: application/json' --data "$2" "$URL$1"
 }
 
 aos-boot "$R" >"$W/boot.log" 2>&1 || bail boot "$(cat "$W/boot.log")"
@@ -74,16 +74,22 @@ PORT=$(cat "$M/meweb/port" 2>/dev/null)
 HOST=127.0.0.1:$PORT
 URL=http://$HOST
 
+view_page() { http -H "X-Aos-Me: $KEY" "$URL/api/view"; }
+KEY=$(aos req "$M" meweb status | sed -n 's/^url .*#key=//p')
+chk key-in-status '^[0-9a-f]{32}$' "$KEY"
+chk key-file '^600$' "$(stat -c %a "$M/meweb/token")"
 chk wrong-host '^403$' "$(curl -s --noproxy '*' --max-time 12 -H "Host: wrong.invalid:$PORT" -o /dev/null -w '%{http_code}' "$URL/")"
-chk missing-header '^403$' "$(code -H 'Content-Type: application/json' --data '{"more":false}' "$URL/api/next")"
+chk missing-key '^403$' "$(code -H 'Content-Type: application/json' --data '{"more":false}' "$URL/api/next")"
+chk wrong-key '^403$' "$(code -H 'X-Aos-Me: 1' -H 'Content-Type: application/json' --data '{"more":false}' "$URL/api/next")"
+chk view-without-key '^\{"error": "key required"' "$(http "$URL/api/view")"
 chk get-page '^200$' "$(code "$URL/")"
-view=$(http "$URL/api/view")
+view=$(view_page)
 queued=$(printf '%s' "$view" | python3 -c 'import json, sys; print(json.load(sys.stdin)["queued"]["asks"])' 2>&1)
 chk view-queued-asks '^1$' "$queued"
 
 chk next '^200$' "$(post /api/next '{"more":false}')"
 # Read the saved batch so checking the id does not take a second batch.
-view=$(http "$URL/api/view")
+view=$(view_page)
 shown=$(printf '%s' "$view" | python3 -c '
 import json, sys
 items = json.load(sys.stdin)["batch"]["items"]

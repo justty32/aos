@@ -20,6 +20,7 @@ PAGE_HTML = '''<!doctype html>
   </header>
   <main>
     <p class="banner offline" id="offline" role="alert" hidden>meweb is not running (the aos tree may be down)</p>
+    <p class="banner upstream" id="no-key" role="alert" hidden>This browser has no key yet: open the address that "meweb status" shows.</p>
     <p class="banner upstream" id="upstream" role="alert" hidden>the node is not answering</p>
     <p class="banner" id="read-only" role="status" hidden>Read-only: actions are off.</p>
     <p class="banner notice" id="notice" role="status" hidden></p>
@@ -93,6 +94,17 @@ let activeView = 0;
 let openStamp;
 let batchStamp;
 let bulkIds = [];
+const key = pageKey();
+
+// The key comes once, in the address "meweb status" shows (after "#": never sent to a server), and stays in this browser.
+function pageKey() {
+  const given = new URLSearchParams(window.location.hash.slice(1)).get("key");
+  if (given) {
+    window.localStorage.setItem("meweb-key", given);
+    window.history.replaceState(null, "", "/");
+  }
+  return given || window.localStorage.getItem("meweb-key") || "";
+}
 
 function element(tag, content, className) {
   const node = document.createElement(tag);
@@ -122,6 +134,7 @@ function syncControls() {
 function connection(problem) {
   connected = !problem;
   byId("offline").hidden = problem !== "offline";
+  byId("no-key").hidden = problem !== "no-key";
   byId("upstream").hidden = problem !== "upstream";
   syncControls();
 }
@@ -296,10 +309,14 @@ async function refresh() {
   const ticket = ++viewSerial;
   activeView = ticket;
   try {
-    const response = await fetch("/api/view", {cache: "no-store"});
+    const response = await fetch("/api/view", {cache: "no-store", headers: {"X-Aos-Me": key}});
     if (ticket !== activeView) return;
     if (response.status === 502) {
       connection("upstream");
+      return;
+    }
+    if (response.status === 403) {
+      connection("no-key");
       return;
     }
     if (!response.ok) throw new Error("View unavailable");
@@ -319,7 +336,7 @@ async function post(route, data) {
   try {
     response = await fetch(`/api/${route}`, {
       method: "POST",
-      headers: {"Content-Type": "application/json", "X-Aos-Me": "1"},
+      headers: {"Content-Type": "application/json", "X-Aos-Me": key},
       body: JSON.stringify(data),
     });
   } catch {

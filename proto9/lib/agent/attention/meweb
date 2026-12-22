@@ -6,6 +6,7 @@ from http import HTTPStatus as H
 import json
 import os
 import re
+import secrets
 import sys
 import threading
 
@@ -19,6 +20,7 @@ import aos_lib as L  # noqa: E402
 import proclib as P  # noqa: E402
 import userstate  # noqa: E402
 import meweb_page  # noqa: E402
+from aos_file import own_token  # noqa: E402
 from attention_store import read_json  # noqa: E402
 
 OK, NOT_DONE, BAD_CALL = 0, 1, 2
@@ -32,7 +34,7 @@ CALL_TIMEOUT = 10  # seconds
 LEAVE_TIME = re.compile(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]')
 ASSETS = {'/': ('text/html', meweb_page.PAGE_HTML), '/app.js': ('text/javascript', meweb_page.APP_JS),
           '/app.css': ('text/css', meweb_page.APP_CSS)}
-HELP = [('status', 'show the page URL, the node and whether actions are on'),
+HELP = [('status', 'show the page URL (its key lets a browser in: do not pass it on), the node and whether actions are on'),
         ('actions on|off', 'allow or refuse changes from the browser')]
 
 
@@ -136,13 +138,14 @@ class Meweb(P.Proc):
         self.node, self.src = node, src
         self.port_file = os.path.join(self.dir, 'port')
         self.actions_file = os.path.join(self.dir, 'actions')
+        self.token = own_token(os.path.join(self.dir, 'token'))
         self.batch = None
         self.next_lock = threading.Lock()
 
     def up(self):
         P.write_file(self.port_file, f'{self.port}\n')
         threading.Thread(target=self.http.serve_forever, kwargs={'poll_interval': 0.2}, daemon=True).start()
-        self.log(f'up: http://127.0.0.1:{self.port}/ (node {self.node})')
+        self.log(f'up: http://127.0.0.1:{self.port}/ (node {self.node}); "meweb status" shows the address with its key')
 
     def down(self):
         self.http.shutdown()
@@ -165,7 +168,7 @@ class Meweb(P.Proc):
         try:
             if argv == ['status']:
                 actions = 'on' if self.actions() else 'off'
-                out.write(f'url http://127.0.0.1:{self.port}/\nnode {self.node}\nactions {actions}\n')
+                out.write(f'url http://127.0.0.1:{self.port}/#key={self.token}\nnode {self.node}\nactions {actions}\n')
                 return OK
             if len(argv) == 2 and argv[0] == 'actions' and argv[1] in ('on', 'off'):
                 with self.cv:
@@ -340,6 +343,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.host = hosts[0]
         return True
 
+    def require_key(self):
+        """The port is open to every program and account on the machine; the key shows that the caller could read W/meweb/token
+        (as the token of a pointer file does: "sock" in aos-spec/base/req)."""
+        got = self.headers.get_all('X-Aos-Me', [])
+        if len(got) != 1 or not secrets.compare_digest(got[0].encode(), self.server.proc.token.encode()):
+            raise ApiError(H.FORBIDDEN, 'key required', ok=False, out='X-Aos-Me must be the key in the address "meweb status" shows')
+
     def body(self):
         lengths = self.headers.get_all('Content-Length', [])
         if self.headers.get('Transfer-Encoding') is not None or len(lengths) != 1:
@@ -374,6 +384,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_data(H.OK, mime, text.encode('utf-8'))
         elif path == '/api/view':
             try:
+                self.require_key()
                 self.send_json(H.OK, self.server.proc.view())
             except ApiError as e:
                 self.send_json(e.status, e.body)
@@ -384,8 +395,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if self.headers.get_all('X-Aos-Me') != ['1']:
-                raise ApiError(H.FORBIDDEN, 'X-Aos-Me: 1 required', ok=False, out='')
+            self.require_key()
             if self.headers.get_all('Origin') not in (None, [f'http://{self.host}']):
                 raise ApiError(H.FORBIDDEN, 'Origin must match Host', ok=False, out='')
             proc = self.server.proc

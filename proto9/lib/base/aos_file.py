@@ -1,8 +1,9 @@
-# aos_file.py: a file written whole (a temp file in the same folder, then a rename) and JSON read and written that way; "Replace, do not overwrite in place" in aos-spec/impl.
+# aos_file.py: a file written whole (a temp file in the same folder, then a rename), JSON read and written that way, and a token kept in a file; "Replace, do not overwrite in place" in aos-spec/impl.
 # Error style: write_file and write_json raise OSError (the caller decides); read_json never raises on a missing or bad file.
 import errno
 import json
 import os
+import secrets
 
 
 def write_file(path, text, tmpdir=None, unique=False):
@@ -42,3 +43,23 @@ def read_json(path, default=None, kind=None):
     if kind is not None and not isinstance(value, kind):
         return default
     return value
+
+
+def own_token(path):
+    """The token kept in the file path: made there the first time (32 hex digits, mode 0600), then the same one. ValueError
+    (English) when a file is there but empty or not readable; it is left as it is."""
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except FileExistsError:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                t = fh.read().strip()
+        except (OSError, ValueError) as e:
+            raise ValueError(f'{path} cannot be read ({getattr(e, "strerror", None) or e}); left as it is') from None
+        if not t:
+            raise ValueError(f'{path} is empty; put a token in it or take it away (a new one is made then)')
+        return t
+    t = secrets.token_hex(16)
+    with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+        fh.write(t + '\n')
+    return t
