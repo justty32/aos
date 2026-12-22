@@ -151,14 +151,14 @@
     "notes": "thinking/2026-12/21/webchat-pageerr-1221/"
   },
   "wca-sandbox": {
-    "title": "wca 關進沙盒：第一段（test-2 新起、test 搬進箱子）指令已備、等他點頭由 alt 做；第三段 shell 要換版",
+    "title": "wca 關進沙盒：第一、三段 12-22 上活樹（test、test-2 都在箱子裡、帶 --log、有箱內 shell）；第二段（改 repo 檔走 handin／takeback）還沒上",
     "status": "open",
     "what": [
       "第一段：S/ns.json（rest hidden、只給 W/.sock 與 alt 的信門、net off、512M、1 CPU），exec 帶 --env PYTHONSAFEPATH=1；暫存樹 13 條驗過，現行安裝就能用。",
       "第二段：改 repo 檔走 handin.sh／takeback.py（複本進、檢查過出、wca 不 commit）。",
       "第三段：06ae3fa7d（hook 改 python3 -I）、f518db5a7（shell 在箱內再關一層、OOMPolicy=continue）；ns-shell 還沒登記進 test/run（agent-clear-1221 認領中）。"
     ],
-    "next": "他 12-21 下午：「我會想要等windows那個好了之後才來繼續推進wca」——等 Windows 第一隻 agent（user-to-win）跑起來再推；之後照 07-live 第一、三段，test-2 名字與 kernel rm --kill test 仍要他點頭。",
+    "next": "第二段照 06-stage2 與 07-live；舊 test 備份 ~/aos/scratch/wca-test-bak-1222 留著，刪要他說。",
     "see": [
       "[wca-sandbox-1221](../thinking/2026-12/21/wca-sandbox-1221/README.md)"
     ],
