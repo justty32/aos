@@ -61,7 +61,7 @@
       "他 12-21：「走正規流程，opus帶隊，但這次sonnet的地位被sol替代掉，然後最重要的策畫設計階段，改成fable/astra/argon一起，他們之間可以互相討論。」",
       "他 12-21 晚（decl 可執行檔那段之後）：「這種情況下，proto9/spec/底下的各部分，他們的decl至少比較好懂。等我把成本這塊想好後，decl作爲可以exec的目標，也可以設定這個。」——成本想好後，可執行的 decl 也當 exec 目標，可設成本；先記著，等他。"
     ],
-    "now": "第 1 步已交（cost-step1-1222）；第 2 步已交（cost-step2-1222）；第 3 步已交（cost-step3-1222）：eca.scope/v1、eca.load/v1、eca-kernel readings，並把時間型別的 sec 定為用掉的工時（牆上時間是兩個時刻）。活的 llm kernel、eca-kernel 要窗口重裝後重起才有新字。",
+    "now": "第 1～3 步已交（cost-step1/2/3-1222）。rf-plan-1222 的 S1～S3 已交（rf-s123-1222）：base/form.md、base/ref.md、cost/concept/ 六個小概念與 cost/type/value/。",
     "see": [
       "[資源框架](../thinking/2026-12/20/decl-trust-view-1220/資源框架.md)",
       "[線](../thinking/2026-12/21/resource-framework-1221/README.md)",
@@ -69,6 +69,6 @@
       "[概念、可附帶、判定、風險的十步計畫](../thinking/2026-12/22/rf-plan-1222/README.md)"
     ],
     "since": "2026-12-20",
-    "next": "上活樹照 thinking/2026-12/22/cost-step2-1222/README.md 與 cost-step3-1222/README.md「上活樹的步驟」。第 4 步（注意力）開工要他說。12-21 的夾仍不交。"
+    "next": "上活樹照 cost-step2-1222、cost-step3-1222 的 README「上活樹的步驟」。rf-plan-1222 的 S4（spec/claim/ 搬家與三頁）可以接著做，開工要他說；第 4 步（注意力）開工要他說。12-21 的夾仍不交。"
   }
 }

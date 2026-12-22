@@ -21,6 +21,7 @@ Costs have different units, and comparing them can require a rate. Declared conv
 | File | What it is |
 |---|---|
 | [type/](type/readme.md) | Defines cost types and their operations, and gives the formats for stats and snapshots. |
+| [concept/](concept/readme.md) | Defines the promises that cost types can fit. |
 | [claim/](claim/readme.md) | Defines assessments, self-claim files, measurer calls, and interface matching. |
 | [money/](money/readme.md) | Defines money amounts and currency exchange. |
 | [hourly.md](hourly.md) | Defines the money-per-hour input format. |

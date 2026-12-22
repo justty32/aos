@@ -15,4 +15,5 @@ Runnable files: `decl/check-type` takes a type folder as `X` (`AOS_OBJ`); our im
 | [main.md](main.md) | The type descriptor and operation rules. |
 | [main-detail.md](main-detail.md) | Failure replies, failure order, and sample checks. |
 | [stat.md](stat.md) | The stat branch: snapshots, diffs, readings, and merging by labels. |
+| [value/](value/readme.md) | The check that a stat file fits a type folder handed in env. |
 | `decl/` | The check that a cost type fits this contract. |

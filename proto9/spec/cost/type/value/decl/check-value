@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+# Check whether a stat file fits the cost type folder handed in env AOS_COST_TYPE.
+import os
+import sys
+from pathlib import Path
+
+OK, FAIL = 0, 1
+
+
+def _problem(argv):
+    if argv:
+        return 'this check takes no arguments'
+    obj = os.environ.get('AOS_OBJ')
+    type_dir = os.environ.get('AOS_COST_TYPE')
+    if not obj or not os.path.isfile(obj):
+        return 'AOS_OBJ must name a stat file'
+    if not type_dir or not os.path.isdir(type_dir):
+        return 'AOS_COST_TYPE must name a type folder'
+    for parent in Path(os.path.realpath(__file__)).parents:
+        base = parent / 'lib' / 'base'
+        if (base / 'aos_stat_fit.py').is_file():
+            break
+    else:
+        return 'lib/base/aos_stat_fit.py not found above this check'
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(base))
+    try:
+        import aos_stat_fit
+    except (ImportError, OSError, SyntaxError) as exc:
+        return f'cannot import the cost check modules: {exc}'
+    return aos_stat_fit.value_fits(type_dir, obj)
+
+
+def main(argv):
+    problem = _problem(argv)
+    if problem:
+        print(f'Value: fail {" ".join(problem.splitlines())}')
+        return FAIL
+    print('Value: pass')
+    return OK
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

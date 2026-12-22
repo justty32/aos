@@ -1,0 +1,5 @@
+{
+  "_note": "The comparable concept requires the cost type contract.",
+  "use-way": "shell",
+  "requires": ["\"$AOS_DECL_CHECKER\" \"$AOS_OBJ\" --spec \"$AOS_SPEC/../../type\""]
+}
