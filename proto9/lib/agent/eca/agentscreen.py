@@ -10,7 +10,6 @@ import time
 import ecalib as E
 import ecascreen as S
 from agentbase import log, reply
-from ecascreen import tmux  # noqa: F401 -- agentecaopen.py still imports tmux from here
 
 SCREEN_POLL = 1.0      # seconds: how often a round the screen stopped looks whether the screen is still there
 

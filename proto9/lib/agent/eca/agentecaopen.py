@@ -1,5 +1,5 @@
 # agentecaopen.py: what eca open starts: the llm line it opens on, the conversation and its marks, the CLI in the screen's tmux session; a mixin of agent.Agent.
-# "open" in aos-spec/agent/eca/main-screen: the CLI in a tmux session of its own server (ecalib.screen_name), on the same
+# "open" in aos-spec/agent/eca/main-screen: the CLI in a tmux session of its own server (ecascreen.py), on the same
 # conversation as the llm path ("Same conversation" in aos-spec/agent/eca, X/eca/session.json); with eca-a2a its
 # settings let eca-llm put a round's words into it. Every refusal comes before anything is changed. eca open itself
 # (already open, the wait for a model call) is agenteca.eca_open.
@@ -12,9 +12,9 @@ import ecaclaude as C
 import ecaclaudellm as CL
 import ecalib as E
 import ecaguardstart as G
+import ecascreen as S
 import kernlib
 from agentbase import effective_system, log, reply
-from agentscreen import tmux
 
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours)
 SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
@@ -41,8 +41,9 @@ class OpenMixin:
         if kind in E.NO_SCREEN:      # "open" in aos-spec/agent/eca: a CLI with no screen (agy, eca impl) is refused, before PATH is looked at
             return None, (1, f"eca open: this agent's llm ({kind}) has no screen (its interactive mode cannot take the "
                              f'aos tools); talk to it by mail or "aos req {self.root()} agent say"; nothing opened')
-        if not E.found('tmux'):
-            return None, (1, 'eca open: tmux is not on PATH')
+        why = S.missing()
+        if why:
+            return None, (1, f'eca open: {why}')
         if not E.found(kind):
             return None, (1, f'eca open: {kind} is not on PATH')
         return (kind, cli[1], a2a, cl), None
@@ -88,14 +89,13 @@ class OpenMixin:
         # tools get it ("env when calling the llm" in aos-spec/agent/llm-self), not ours
         env = {v: os.environ.get(v) for v in SCREEN_ENV}
         env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
-        envs = [a for v, val in env.items() if val is not None for a in ('-e', f'{v}={val}')]
         # and never a Claude Code session's own names (E.FOREIGN_ENV): taken away on the CLI's own command line, the
         # layer that holds whoever started the tmux server
         unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \
                 [a for v in E.FOREIGN_ENV for a in ('-u', v)]
         cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + self.slot_argv(kind, argv))      # behind aos-eca-run --eca-kernel K --adopt
-        rc, msg = tmux(self.root(), 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', self.cwd or self.proc,
-                       '-e', f'{E.SELF_ENV}={self.proc}', *envs, cmd)
+        rc, msg = S.start(self.root(), name, self.cwd or self.proc,
+                          [(E.SELF_ENV, self.proc)] + [(v, val) for v, val in env.items() if val is not None], cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
         why = self.slot_handed()      # the pane's aos-eca-run took the slot over, else the screen is closed again
@@ -103,7 +103,7 @@ class OpenMixin:
             return reply(out, 1, why)
         # the server is this screen's own: its prefix is Ctrl-], not the Ctrl-b of the user's own tmux, so a nested attach
         # does not clash; the status line says how to detach, also when attached by hand
-        rc2, msg2 = tmux(self.root(), *E.SCREEN_KEYS)
+        rc2, msg2 = S.set_keys(self.root())
         if rc2 != 0:
             log(f'eca: warning: could not set the screen\'s keys (tmux exited {rc2}: {msg2.strip()[:200]})')
         log(f'eca: screen open: {name} ({kind}; attach: {E.attach_cmd(self.root())})')

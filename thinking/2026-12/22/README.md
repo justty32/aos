@@ -37,4 +37,4 @@
 | [spec-words-1222](spec-words-1222/README.md) | spec-words-1222：decl-base-1220 留下的「散文沒說清楚」五處對過程式與安裝，四處改字（home 的 tool 可以是檔、ext ls 的「本來就有」rm 會被拒、instance 的 .aosm 只是不拿來找 meta、aspect 提示是 stderr 的最後一行、未知字可另寫 stderr 但說明在 stdout），req/main.md:29 本來就對不改；aos-private 的 tg fake 測試拿掉沒用的開頭詞參數。 |
 | [cost-step3-1222](cost-step3-1222/README.md) | cost-step3-1222：資源框架第 3 步：eca-kernel 的兩個成本型別 `eca.scope/v1`、`eca.load/v1` 與新字 `eca-kernel readings <format>`；順手補時間型別的洞（`sec` 是用掉的工時，不是牆上時間）；現有回覆、帳、退出碼不變。 |
 | [test-reg-1222](test-reg-1222/README.md) | test-reg-1222：fit 認得 decl/ 裡的可執行檢查：fitlib.sh 照 base/decl 的四個位置找規範夾（多了 cost/money、cost/time、cost/type、llm/costs/tokens），新 tree-cost.sh 把裝好的三個型別夾登記成物件、kinds-cost.tsv 列誰該合；藍圖兩支測試 blueprint-cli、blueprint-tree 登記進 test/run。 |
-| [eca-seam-1222](eca-seam-1222/README.md) | eca-seam-1222：win-eca 第 1 步的縫（1a）：eca 畫面上的 tmux 動作收進 `ecascreen.py` 一檔，Linux 行為不變；只剩 `agentecaopen.py` 開畫面那三處還沒改叫它（那檔被 agent-ops-1222 佔著），並記下他裁的 win-eca 四題 |
+| [eca-seam-1222](eca-seam-1222/README.md) | eca-seam-1222：win-eca 第 1 步的縫（1a）：eca 畫面上的 tmux 動作全收進 `ecascreen.py` 一檔，別處不再叫 tmux，Linux 行為不變（分兩個 commit：先五個呼叫端，agent-ops 放掉 `agentecaopen.py` 後補上開畫面那三處），並記下他裁的 win-eca 四題 |
