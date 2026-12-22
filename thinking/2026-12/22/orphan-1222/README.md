@@ -12,6 +12,15 @@ orphan-1222：kernel 被 kill -9 後還活著的 proc 正式調查與規劃；sc
 - **建議：** 留著不殺；同一個根上重起的 kernel 用 pid、開始時間、開機 id、env 認回，記成一般的 `running`；上一層只報告，也不准刪；cgroup 以後選用；Windows 先照現在跟著 kernel 死。理由是對照他定的三條收拾規則：活著的孤兒自己是持有者，主人沒了就往上交，殺掉等於自動重做做到一半的事。
 - 第 1 步（修三個錯）單獨就該做，跟方向無關。
 
+## 他裁的（12-22 在 alt 畫面，都選推薦）
+
+1. **kernel 被硬殺後還活著的 proc：留著。** 同一個根上重起的 kernel 用 pid、開始時間、開機 id、`AOS_PROC_SELF` 認出來，收回當 `running`；不殺、不重起。
+2. **停著的 kernel proc 底下還有活的時，`rm --kill` 拒絕**：退 1、列出還活著的、什麼都不刪；要收就先 `start` 它再 `kill`。
+3. **Windows 先照舊**：跟著 kernel 一起死（job object），在規範寫成平台差異。
+4. 沒問的（registry 關著）照 plan.md 的建議、同一個精神：不認回、不殺，只在 log 列出還活著的，有活行程的夾不刪。
+
+實作是線 orphan-impl-1222：照 plan.md 第 1～4 步，一步一個 commit；第 5 步（cgroup）以後再做。argon 的兩處照留：對停著的 proc `kill` 意思不變；不記「要起了」。
+
 ## 檔
 
 | 檔 | 內容 |
