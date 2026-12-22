@@ -188,4 +188,13 @@ no_text() {
   [[ $rc != 0 && $out = *'llm reply is not'* ]] || { printf 'exit %s: %s\n' "$rc" "$out"; return 1; }
 }
 t reply-without-text-fails 0 '' '' no_text
+cut_shorter() {   # history ls: a line over 200 characters is cut to 200 and "...", unless that is no shorter: then it is whole
+  local n
+  for n in 200 202 203 204; do
+    printf "%0${n}d" 0 | aos req "$A" agent history append >/dev/null || { echo "append: exit $?"; return 1; }
+  done
+  [[ $(aos req "$A" agent history ls -n 4 | awk -F'\t' '{print length($3), ($3 ~ /\.\.\.$/)}' | xargs) = '200 0 202 0 203 0 203 1' ]] ||
+    { aos req "$A" agent history ls -n 4; return 1; }
+}
+t history-cut-is-shorter 0 '' '' cut_shorter
 finish

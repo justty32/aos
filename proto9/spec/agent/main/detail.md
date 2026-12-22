@@ -52,7 +52,7 @@ ctl pause is not supported by this agent; "agent ctl pause" is a different thing
 `ls`:
 
 - By default, print the last 20 entries. `-a` prints all entries, `-n K` prints the last K, or give a range `N`, `A-B`, `A-`.
-- Truncate entries longer than 200 characters; `-l` disables truncation.
+- Truncate entries longer than 200 characters to their first 200 and `...`; one that this would not make shorter is printed whole. `-l` disables truncation.
 - `-j` prints JSON; each entry follows "stdin" in aos-spec/llm.
 - Tool calls have three display modes: skip, brief (one line saying only which tool was used and whether it succeeded), and full. The default is brief; set it with `--tools skip|brief|full`.
 

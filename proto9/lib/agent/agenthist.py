@@ -67,7 +67,7 @@ class HistMixin:
                 elif calls and a.tools == 'full':
                     t = (t + ' ' if t else '') + 'calls=' + json.dumps(calls, ensure_ascii=False)
                 t = t.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
-                if not a.long and len(t) > 200:
+                if not a.long and len(t) > 203:       # 201 to 203: cut to 200 and '...' it would not be shorter
                     t = t[:200] + '...'
                 t = ''.join(media_mark(m) + ' ' for m in e.get('media') or []) + t      # "history with images" in aos-spec/agent/image
                 role = e['role'] + (f' (from {e["from"]})' if e.get('from') else '')     # "Where from is recorded" in aos-spec/agent/from (the form is ours)
