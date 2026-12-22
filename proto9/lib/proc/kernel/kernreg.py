@@ -4,14 +4,29 @@
 # K/kernel/conf.json says {"registry": "off"} (the branch registry): nothing read or written. A registry this kernel
 # cannot read stops the kernel before it starts: Unreadable, the file left as it is.
 import json, os
+from datetime import datetime, timedelta, timezone
 
 from aos_path import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
 
-KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
+KEPT = ('kind', 'target', 'cwd', 'status', 'log', 'since', 'exit', 'ran', 'by')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
 PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back
 NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
 CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off ("Switch for saving the registry list" in aos-spec/proc/kernel/registry)
+
+
+def stamp(e):
+    now = datetime.now(timezone.utc)
+    now = now.replace(microsecond=now.microsecond // 1000 * 1000)
+    last = e.get('since')
+    if isinstance(last, str):
+        try:
+            last = datetime.strptime(last, '%Y-%m-%dT%H:%M:%S.%fZ').replace(tzinfo=timezone.utc)
+        except ValueError:
+            last = None
+        if last is not None and now <= last:
+            now = last + timedelta(milliseconds=1)
+    e['since'] = now.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
 def registry_on(kdir):

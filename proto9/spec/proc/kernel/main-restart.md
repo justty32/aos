@@ -26,6 +26,8 @@ The kernel records a state for each proc started by exec:
 
 After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`.
 
+When the run ends, the kernel records `exit`, `ran`, and `by`. See [ls.md](ls.md) for these facts in `ls -j`.
+
 ### Where the list and state are stored
 
 Where they are stored is up to the implementation; they are kept under `X/kernel/` (per "Wrap the endpoint's top level" in aos-spec/base/req).
@@ -55,6 +57,12 @@ For an added proc, the second column of `ls -l` is `added`. The second column is
 `start <proc id>`: start the proc again using its existing instance. The proc id and instance stay the same; the target and startup method follow the original exec. This works for `stopped` and `sleeping`.
 
 The exit code and one-second reply limit follow "exec"; on success, stdout is empty.
+
+### start --if-since
+
+`start --if-since <since> <proc id>` starts a stopped or sleeping exec proc only if its recorded `since` equals the given value. Check and start under the same hold so no other call can change the entry between them.
+
+If either condition fails, change nothing and return exit code 1 under "Success and failure". Explain the refusal on stdout; if `since` is absent or different, say that it differs.
 
 ### sleep and wake
 

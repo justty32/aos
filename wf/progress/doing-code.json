@@ -194,7 +194,7 @@
       "他 12-21 晚：「喔這太重要了，記下來，真的很值得做，CP值很高，納入待辦。」",
       "緣起：他要知道狀況得問窗口，窗口再翻 kernel ls、信箱、進度檔；資料大多已有，差湊到一處。算使用者那個主打（aos-outcomes）底下。"
     ],
-    "next": "他 12-22 裁了（U1 先寄窗口、U2 只顧共用服務、U3 名字照推薦）。第 1 步唯讀 aos-top 已寫好在測；接著第 2 步（ls -j 的結束事實與 --if-since）、第 3 步（round: 行）。上線由窗口換版。",
+    "next": "他 12-22 裁了（U1 先寄窗口、U2 只顧共用服務、U3 名字照推薦）。第 1 步唯讀 aos-top（414ce0c6f）、第 2 步 kernel ls -j 結束事實與 --if-since 已交；接著第 3 步（agent status 的 round: 行，任務書 work/step3-sheet.md 已寫）。第 2 步下次換版才上活樹。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"

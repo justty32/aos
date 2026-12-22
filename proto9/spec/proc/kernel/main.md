@@ -65,6 +65,14 @@ When the `<target>` of `exec` or `add` is a unix path, only absolute paths are a
 
 `kill <proc id>`: kill a proc under this kernel. Exit code 0 means success; on success, stdout is empty; failure follows "Success and failure".
 
+### kill --if-since
+
+`kill --if-since <since> <proc id>` kills a running exec proc only if its recorded `since` equals the given value. Check and act under the same hold so no other call can change the entry between them.
+
+If either condition fails, change nothing and return exit code 1 under "Success and failure". Explain the refusal on stdout; if `since` is absent or different, say that it differs.
+
+The condition uses `since` rather than `pid` because the operating system reuses process ids.
+
 ### kill lets it stop itself first
 
 `kill <proc id>` first lets the proc stop itself, giving it at most 5 seconds to answer its pending calls (see "Answer pending calls before stopping" in aos-spec/proc). Kill it by force only if it has not ended after 5 seconds.

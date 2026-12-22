@@ -7,10 +7,11 @@ import json, os, shutil
 import aos_lib as L
 from aos_req import find
 import kernexec
+import kernreg
 import kernrename
 
-USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target> | kill <id> | '
-         'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start <id> | sleep <id> | wake <id> | '
+USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target> | kill [--if-since <since>] <id> | '
+         'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
 HELP = [('exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target>',
@@ -20,11 +21,11 @@ HELP = [('exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] 
              ('--log <name>', 'one file name in its instance: its stdout and stderr go there'),
              ('--ns <list file>', 'what it may see and use (aos-spec/proc/ns); can be given again'),
              ('<target>', 'an absolute path: a program, or a folder with an exec metatable (an agent source)')]),
-        ('kill <id>', 'stop a proc; it is kept, stopped (an added one is asked to ctl stop)'),
+        ('kill [--if-since <since>] <id>', 'stop a proc; it is kept, stopped (an added one is asked to ctl stop)'),
         ('add <target>', 'take in a running thing that accepts requests as a proc'),
         ('rm [--kill] <id>', 'take a proc out of the list (--kill: stop it and delete its instance)'),
         ('ls [-l|-j] [-c <count> [-p <page>]]', 'list the procs, one per line (-l: id, state, target; -j: one JSON object each)'),
-        ('start <id>', 'start a stopped or sleeping proc again on its instance'),
+        ('start [--if-since <since>] <id>', 'start a stopped or sleeping proc again on its instance'),
         ('sleep <id>', 'stop a proc and record it sleeping, to be woken when the kernel starts again'),
         ('wake <id>', 'start a sleeping proc again'),
         ('procs <id> <argv...>', 'send the words after <proc id> to that proc as a request'),
@@ -50,6 +51,16 @@ def ls_json(i, e):
             d[x] = e[x] if x != 'ns' or isinstance(e[x], list) else [e[x]]
     if e.get('env'):
         d['env'] = sorted(e['env'])
+    if e['kind'] == 'exec':
+        if e.get('since') is not None:
+            d['since'] = e['since']
+        if e['status'] == 'running':
+            if e.get('popen') is not None:
+                d['pid'] = e['popen'].pid
+        else:
+            for x in ('exit', 'ran', 'by'):
+                if e.get(x) is not None:
+                    d[x] = e[x]
     return json.dumps(d, ensure_ascii=False)
 
 
@@ -85,13 +96,21 @@ class KernelCalls:
         if sub == 'exec':
             return kernexec.c_exec(self, rest, out)
         if sub in ('start', 'wake', 'sleep', 'kill'):
-            if len(rest) != 1:
-                raise L.UsageError(f'usage: kernel {sub} <id>')
-            i = rest[0]
+            conditional = sub in ('start', 'kill')
+            expected = None
+            if conditional and rest[:1] == ['--if-since'] and len(rest) == 3:
+                expected, i = rest[1:]
+            elif len(rest) == 1 and not (conditional and rest[0] == '--if-since'):
+                i = rest[0]
+            else:
+                flag = ' [--if-since <since>]' if conditional else ''
+                raise L.UsageError(f'usage: kernel {sub}{flag} <id>')
             e = self.hold(i)      # looked up and marked busy at once: a kernel rename cannot rename it in between
             if not e:
                 return self.fail(out, f'no proc "{i}"')
             try:
+                if conditional:
+                    return getattr(self, 'c_' + sub)(i, e, out, expected=expected)
                 return getattr(self, 'c_' + sub)(i, e, out)
             finally:
                 self.release(e)
@@ -159,12 +178,12 @@ class KernelCalls:
             return kernrename.rename(self, rest, out)
         raise L.unknown_word(sub, HELP, 'kernel')
 
-    def c_start(self, i, e, out):
+    def c_start(self, i, e, out, expected=None):
         if e['kind'] != 'exec':
             return self.fail(out, f'{i} was added, not started by this kernel: there is nothing here to run')
         if e['status'] not in ('stopped', 'sleeping'):     # "start" in aos-spec/proc/kernel: stopped or sleeping, both
             return self.fail(out, f'{i} is {e["status"]}, not stopped or sleeping')
-        rc, msg = self.launch(i, ('stopped', 'sleeping'))
+        rc, msg = self.launch(i, ('stopped', 'sleeping'), expected=expected)
         return self.fail(out, msg + f' It is kept, {e["status"]}: "kernel start {i}" runs it again, "kernel rm --kill {i}" '
                                     'deletes it.') if rc else 0
 
@@ -181,29 +200,48 @@ class KernelCalls:
             return self.fail(out, f'{i} is {e["status"]}, not running')
         with self.lock:
             e['ending'] = 'sleeping'
+            e['why'] = 'sleep'
             p = e.get('popen')
         self.terminate(e)
         with self.lock:
             if e.get('popen') is p:      # a newer start owns the entry otherwise
-                e['status'] = 'sleeping'
+                self.mark_ended(e, p, 'sleeping')
         self.save()
         return 0
 
-    def c_kill(self, i, e, out):
+    def c_kill(self, i, e, out, expected=None):
         """kill ("kill" in aos-spec/proc/kernel): nothing printed on success; afterwards the proc is kept, stopped ("Kept after stopping"). An added one is
         asked to ctl stop; its state is not recorded (someone else starts it, the kernel would not hear of it)."""
-        if e['kind'] == 'add':
+        if e['kind'] == 'add' and expected is None:
             rc, msg = self.stop_added(e)
             return self.fail(out, f'{i} did not stop: {msg.strip()}') if rc else 0
-        if e['status'] == 'stopped':
-            return self.fail(out, f'{i} is stopped already')
+        why = None
         with self.lock:
-            e['ending'] = 'stopped'
-            p = e.get('popen')
+            if expected is not None and e.get('since') != expected:
+                why = f'{i}: since differs (expected {expected}, found {e.get("since")}); nothing changed.'
+            elif expected is not None and e['kind'] != 'exec':
+                why = f'{i} was added, not started by this kernel: --if-since requires an exec proc'
+            elif e['status'] == 'stopped':
+                why = f'{i} is stopped already'
+            elif expected is not None and e['status'] != 'running':
+                why = f'{i} is {e["status"]}, not running'
+            elif e['status'] == 'sleeping':      # no run to end: it is kept, stopped; the facts of its last run stay
+                e['status'] = 'stopped'
+                kernreg.stamp(e)
+                why = ''
+            else:
+                e['ending'] = 'stopped'
+                e['why'] = 'kill'
+                p = e.get('popen')
+        if why == '':
+            self.save()
+            return 0
+        if why is not None:
+            return self.fail(out, why)
         self.terminate(e)      # "kill lets it stop itself first", "Cleanup when a proc ends" in aos-spec/proc/kernel: it ended and what it left is taken away before we answer
         with self.lock:
             if e.get('popen') is p:      # a newer start owns the entry otherwise
-                e['status'] = 'stopped'
+                self.mark_ended(e, p, 'stopped')
         self.save()
         return 0
 
@@ -229,7 +267,9 @@ class KernelCalls:
             if kill:
                 rc, msg = self.stop_added(e)
         else:
-            e['ending'] = 'stopped'
+            with self.lock:
+                e['ending'] = 'stopped'
+                e['why'] = 'kill'
             self.terminate(e)
             shutil.rmtree(path, ignore_errors=True)
         self.save()

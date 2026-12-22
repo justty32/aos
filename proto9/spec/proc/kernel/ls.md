@@ -38,7 +38,25 @@ Keys of `-j`:
 | `"cwd"` | Given by `--cwd` | Only if present |
 | `"log"` | The name given by `--log` | Only if present |
 | `"env"` | The variable names given by `--env`, as an array of strings sorted by name; no values | Only if present |
+| `"since"` | UTC time when the current status began | Exec procs, when recorded |
+| `"pid"` | Process id (integer) | Running exec procs, when recorded |
+| `"exit"` | Exit code or signal name | Stopped or sleeping exec procs, when recorded |
+| `"ran"` | `since` of the run that ended | Stopped or sleeping exec procs, when recorded |
+| `"by"` | Why the run ended | Stopped or sleeping exec procs, when recorded |
+
+`since` is UTC in the form `YYYY-MM-DDTHH:MM:SS.mmmZ`. Record it on exec, start, wake, and when the run ends. Each new value for a proc id is later than its last one: if the clock would give the same or an earlier time, use the last value plus 1 ms. So a value never repeats.
+
+`pid` is the process id while the entry is `running`. Omit it in every other state.
+
+`exit` is the integer exit code or, if a signal ended the run, its name, such as `SIGTERM` or `SIGKILL`.
+
+`ran` is the `since` of the run that ended, not the time it ended.
+
+`by` is `kill` for `kill` or `rm --kill`, `sleep` for `sleep`, and `shutdown` when the kernel stops and puts the proc to sleep. It is `self` when the proc ends on its own, including on `ctl stop`, a crash, or an exit.
+
+Keep these facts with the other registry fields. A registry without these keys still loads; omit unrecorded facts. Remove `exit`, `ran`, and `by` when the proc starts again. Added procs have none of these five keys.
 
 - An implementation may add fields of its own.
 - The columns of `-l` follow "ls -l" and "Added procs in ls -l" in main, unchanged.
+- Tools read `ls -j`, not `registry.json`.
 - To save the output, the caller redirects it to a file (for example `> procs.jsonl`); the kernel does not save it.

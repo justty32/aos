@@ -42,6 +42,15 @@ def ended(rc):
     return f'exit {rc}'
 
 
+def exit_fact(rc):
+    if rc is None or rc >= 0:
+        return rc
+    try:
+        return signal.Signals(-rc).name
+    except ValueError:
+        return f'SIG{-rc}'
+
+
 def tail_lines(fd, start, n=TAIL):
     """The last n lines of the log open as fd (this start's: from the offset start) -- from the file the kernel opened,
     not by its name again (the proc may have put something else there since)."""
@@ -135,6 +144,7 @@ class Kernel(KernelCalls):
             killing = [e.get('ending') == 'stopped' for _, e in run]
             for _, e in run:
                 e.setdefault('ending', 'sleeping')      # a kill in flight ('stopped') stays what it is ("After kill, it records stopped")
+                e.setdefault('why', 'shutdown')
         # one a kill is ending already (ending 'stopped') is not sent SIGTERM again: wait for that kill to finish it
         ths = [threading.Thread(target=self.wait_ended if k else self.terminate, args=(e,)) for (_, e), k in zip(run, killing)]
         for th in ths:
@@ -145,7 +155,7 @@ class Kernel(KernelCalls):
         with self.lock:
             for _, e in run:
                 if e['status'] == 'running':      # watch() has not marked it: as its ending says
-                    e['status'] = e.get('ending') or 'sleeping'
+                    self.mark_ended(e, e['popen'], e.get('ending') or 'sleeping')
         self.save()
         self.log('stopped' + (f' ({len(run)} put to sleep)' if run else ''))
         return len(run)
@@ -159,7 +169,7 @@ class Kernel(KernelCalls):
             n = f'{base}-{i}'
         return n
 
-    def launch(self, pid_, allowed=None):
+    def launch(self, pid_, allowed=None, expected=None):
         """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): no argv; env
         AOS_PROC_SELF=PROC, AOS_KERNEL=K; cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
         ("exec --log" in aos-spec/proc/kernel/log), or to /dev/null when it has none.
@@ -169,12 +179,15 @@ class Kernel(KernelCalls):
             e = self.procs[pid_]
             if allowed and e['status'] not in allowed:
                 return 1, f'{pid_} is {e["status"]}, not {" or ".join(allowed)}'
+            if expected is not None and e.get('since') != expected:
+                return 1, f'{pid_}: since differs (expected {expected}, found {e.get("since")}); nothing changed.'
             if self.closed:
                 return 1, f'{pid_} not started: this kernel is stopping (stopped, or taken off with ext rm kernel)'
             proc = os.path.join(self.pdir, pid_)
             m, why = exec_of(e['target'])
             if not m:
                 e['status'] = 'stopped'
+                kernreg.stamp(e)
                 return 1, NOT_RUN.format(t=e['target']) + why
             if os.path.islink(proc) or not os.path.isdir(proc):      # K/kernel/procs: only the kernel writes there
                 return 1, f'{pid_} not started: its root {proc} is not a folder (a link, or missing)'
@@ -216,13 +229,17 @@ class Kernel(KernelCalls):
                         if tfd >= 0:
                             os.close(tfd)
                         e['status'] = 'stopped'
+                        kernreg.stamp(e)
                         return 1, f'cannot start {e["target"]}: {x}'
             finally:
                 for fd in fds:
                     os.close(fd)
             e['popen'], e['status'], e['done'], e['root'] = p, 'running', threading.Event(), proc
+            kernreg.stamp(e)
             e.pop('ending', None)
             e.pop('ns', None)
+            for key in ('ended', 'exit', 'ran', 'by', 'why'):
+                e.pop(key, None)
             if ns:      # "ns in ls -j": the list files used, the shared one first
                 e['ns'] = ns[3]
         self.save()
@@ -246,6 +263,21 @@ class Kernel(KernelCalls):
             if tfd >= 0:
                 os.close(tfd)
 
+    def mark_ended(self, e, p, status):
+        if e.get('popen') is not p:
+            return
+        rc = p.poll() if p is not None else None
+        if 'ended' in e and e['ended'] is p:
+            if e.get('exit') is None and rc is not None:
+                e['exit'] = exit_fact(rc)
+            return
+        e['ended'] = p
+        e['status'] = status
+        e['ran'] = e.get('since')
+        e['by'] = e.pop('why', None) or 'self'
+        e['exit'] = exit_fact(rc)
+        kernreg.stamp(e)
+
     def watch(self, pid_, e, p, done):
         """The proc ended (on its own, kill, sleep, the kernel stopping, a crash, someone's SIGKILL): first take away the
         call entries it left ("Cleanup when a proc ends" in aos-spec/proc/kernel), then mark it (stopped, or sleeping when that is why it was ended)."""
@@ -257,7 +289,7 @@ class Kernel(KernelCalls):
             pass
         with self.lock:
             if e.get('popen') is p:
-                e['status'] = e.pop('ending', None) or 'stopped'
+                self.mark_ended(e, p, e.pop('ending', None) or 'stopped')
                 self.log(f'{pid_} ended (exit {p.returncode}), now {e["status"]}' +
                          (f'; took away {len(gone)} call entr{"y" if len(gone) == 1 else "ies"} it left' if gone else ''))
         self.save()
