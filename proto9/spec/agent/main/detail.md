@@ -27,7 +27,7 @@ ask timed out after 600s. The message (id 42) had not been taken in yet, so it w
 If it was already taken into this round and cannot be withdrawn, stdout is, for example:
 
 ```
-ask timed out after 600s. The message (id 42) was already taken into the current round, so it could not be withdrawn: the agent may still answer it. Use "X agent listen 42" to get the answer later.
+ask timed out after 600s. The message (id 42) was already taken into the current round, so it could not be withdrawn: the agent may still answer it. Use "aos req X agent listen 42" to get the answer later.
 42
 ```
 
@@ -118,6 +118,6 @@ On stdout, write `llm failed` or `blocked`, followed by the reason unchanged, in
 stdout is, for example:
 
 ```
-agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "X agent listen 42" to get the answer then.
+agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "aos req X agent listen 42" to get the answer then.
 42
 ```

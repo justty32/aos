@@ -12,7 +12,7 @@ def ask_offered_text(t, mid, root):
     return (f'ask timed out after {t:g}s. The message (id {mid}) had already been handed to the CLI turn that is running now, '
             'so it could not be withdrawn: the CLI may still take it into that turn, and then it shares that turn\'s answer; '
             'if the turn ends without taking it in, it goes with the next round. Either way it will still be answered: do '
-            f'not send it again. Use "{root} agent listen {mid}" to get the answer later.\n{mid}')
+            f'not send it again. Use "aos req {root} agent listen {mid}" to get the answer later.\n{mid}')
 
 
 class AskMixin:
