@@ -2,7 +2,11 @@ This folder defines assessments of execs, self-claims, measurers, and matches be
 
 # claim: assessments and cost interfaces
 
-← [cost](../readme.md)
+← [spec](../readme.md)
+
+## Why
+
+Predictions and measurements of the same exec often disagree. Keeping each source's view as a separate assessment keeps predictions apart from measurements.
 
 ## Main
 

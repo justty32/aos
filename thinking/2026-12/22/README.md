@@ -39,3 +39,4 @@
 | [test-reg-1222](test-reg-1222/README.md) | test-reg-1222：fit 認得 decl/ 裡的可執行檢查：fitlib.sh 照 base/decl 的四個位置找規範夾（多了 cost 三個、llm/costs/tokens、eca 的 scope、load），新 tree-cost.sh 把裝好的五個型別夾登記成物件、kinds-cost.tsv 列誰該合；藍圖兩支測試 blueprint-cli、blueprint-tree 登記進 test/run。 |
 | [eca-seam-1222](eca-seam-1222/README.md) | eca-seam-1222：win-eca 第 1 步的縫（1a）：eca 畫面上的 tmux 動作全收進 `ecascreen.py` 一檔，別處不再叫 tmux，Linux 行為不變（分兩個 commit：先五個呼叫端，agent-ops 放掉 `agentecaopen.py` 後補上開畫面那三處），並記下他裁的 win-eca 四題 |
 | [rf-s123-1222](rf-s123-1222/README.md) | rf-s123-1222：rf-plan-1222 的前三步：base 加 form.md（可附帶、短寫長寫、嚴格的表）與 ref.md（變數、路徑、引用），cost 加六個小概念 `cost/concept/` 與「值合不合型別」的 `cost/type/value/`；只加新頁、新檢查、新模組，現有行為不動。 |
+| [rf-s4-1222](rf-s4-1222/README.md) | rf-s4-1222：資源框架 rf-plan-1222 第 4 步。先把宣稱的規範從 cost/claim/ 整夾搬成頂層 spec/claim/（排在 cost 後），再加函數、關係、風險三頁與變數怎麼寫的一頁；只加新頁，現有行為不動。 |
