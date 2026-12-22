@@ -1,26 +1,5 @@
 {
   "_title": "進行中：llm",
-  "llm-iface-3": {
-    "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖、生圖都做了、兩台都裝了；剩 proto9/README.md 的 src 清單一句",
-    "status": "open",
-    "what": [
-      "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。",
-      "現況（12-19 對 repo 看）：規範 proto9/spec/llm/ 有 media.md、image-gen.md、impl.md、tooldef.md；程式 proto9/lib/llm/ 有 openai-text、openai-image、oaimedia.py；範例 proto9/src/ 有 fsm-text、fsm-image；llm kernel 收尾審了七輪（5e6a16dcb…25acec573）；agent 帶 llm、一行架好的 llm-setup 是 aa4844be6，審後修 e4f38d587、7d29fa36e。這些都在安裝（c2710b86d）裡。",
-      "12-20 ideas-plan-1220 對過：施工五步只缺第四、五步（生圖的 llm 側與 agent 側）——規範 impl.md:19 有 openai-image-gen，proto9/lib/llm/ 沒有；src 沒有 fsm-image-gen。其餘已做，不是「未驗證」。",
-      "12-21 image-gen-1221 做完第四、五步：10a9d6065（llm 側：openai-image-gen、assistant 的圖交回模型、llmkconf 認 media_out、fake-llm drawpic）與第二次交（agent 收下回覆的圖、not kept、src/fsm-image-gen）。真端點 4 張（proxy 的 Responses、最小模型 low、訂閱那條）：直連畫與改、暫存樹 fsm-image-gen 經 llm kernel 畫與改，都過。"
-    ],
-    "next": [
-      "兩台安裝都有 openai-image-gen 與 src/fsm-image-gen（reinstall-tidy-1222 看過）；要用的 llm kernel conf 登記 smart-and-can-draw-image，media 與 media_out 都登、llm 指 openai-image-gen（範例見 thinking/2026-12/21/image-gen-1221/README.md 真端點 3）。",
-      "lib/llm/README.md、handbook/source.md、docs/modules.md 已補；剩 proto9/README.md 的 src 清單加 fsm-image-gen（已超過 4 KB，先整理）。",
-      "status-pictures 第 3 步等的就是這個，現在可以接著做（不在 image-gen-1221）。"
-    ],
-    "see": [
-      "[gpt-image-1215](../thinking/2026-12/15/gpt-image-1215/README.md)",
-      "[06 設計](../thinking/2026-12/15/gpt-image-1215/06-重排-介面三版.md)",
-      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
-    ],
-    "since": "2026-12-15"
-  },
   "llm-local": {
     "title": "llm-local：公司區網 GB10 上的模型做成一個 llm kernel（活樹 root 底下，~/aos/mnt/llm-local）",
     "status": "open",
