@@ -3,7 +3,7 @@
 # bin/: what a person types, as relative links into lib/ (the programs find their neighbours through the real path).
 # Every name in bin/ is aos or starts with aos-: bin/aos-<c> links to the one file named <c> under lib/, wherever it is (a file
 # whose own name starts with aos- keeps it: bin/aos-boot to aos-boot).
-for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-mount aos-unmount me \
+for c in kernel layout-check llm-kernel aos-mcp eca-llm webchat webchat-llm eca-usage aos aos-boot aos-shutdown aos-top aos-mount aos-unmount me \
          peer-setup eca-kernel eca-run; do
   w=$(cd "$D/lib" && find . -name "$c" -type f) || die "look for $c failed"
   case "$w" in ''|*$'\n'*) die "bin/$c: not one file named $c under lib/ (${w:-none})";; esac

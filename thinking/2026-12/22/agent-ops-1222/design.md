@@ -54,7 +54,7 @@ Verdicts:
 
 State (D5), default `<POLICY>.state.json`: `{"format":"watch.state/1","procs":{"<id>":{"since","fails","fail_at","starts":[≤8],"pending","gave_up","incident":{"what","at","told","item","acknowledged"}}}}`, replaced atomically under `flock`; a pass that finds the lock held exits 0.
 
-Notify (D6), once per incident, on `gave_up` and tell-only verdicts. A `notify` ends when shown, so watch sends an `ask`, which stays open: `U attention ask --from R --kind review --level high --topic watch:<id>` (exit 3: taken). `item` keeps its id; the same title and text get that id back. Recovery: `U attention rm <item>`. Once he answers or drops it (`get -j <item>`) the incident is `acknowledged`: nothing more is sent. By mail: one letter, one more on recovery. `told` is set after delivery, so a failed send is retried. No destination or not delivered: print the incident, exit 1.
+Notify (D6), once per incident, on `gave_up` and tell-only verdicts. **His answer (U1, 12-22): mail the window first**; the window tries to fix it and asks him only if that fails. So his trees use `{"mail":<window>}`; the attention form below stays for anyone who wants it. A `notify` ends when shown, so watch sends an `ask`, which stays open: `U attention ask --from R --kind review --level high --topic watch:<id>` (exit 3: taken). `item` keeps its id; the same title and text get that id back. Recovery: `U attention rm <item>`. Once he answers or drops it (`get -j <item>`) the incident is `acknowledged`: nothing more is sent. By mail: one letter, one more on recovery. `told` is set after delivery, so a failed send is retried. No destination or not delivered: print the incident, exit 1.
 
 ## 5. `aos-fork`
 
@@ -74,8 +74,8 @@ By the 12-20 lesson (small optional parts, no central daemon, no hidden magic):
 - No second ledger; no forced signals (he ranked them low).
 - No fork of a busy parent, `--to-source` or CLI transcript copy.
 
-## 8. Open for the user
+## 8. His answers (12-22)
 
-- U1: whom watch tells first: him (attention item) or the window (mail).
-- U2: which procs go on the list first.
-- U3: the three command names.
+- U1: the window first, by mail («先寄給窗口»); it tries, then asks him.
+- U2: the list starts with shared services only: llm-proxy, llm-local, eca-kernel, peer, chores, user.
+- U3: `aos-top`, `aos-watch`, `aos-fork`.

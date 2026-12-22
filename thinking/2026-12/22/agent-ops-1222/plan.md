@@ -1,10 +1,10 @@
-Implementation plan for design.md (line agent-ops-1222): eight steps, each useful alone, read-only first; nothing is built until the user answers U1–U3 and says go.
+Implementation plan for design.md (line agent-ops-1222): eight steps, each useful alone, read-only first; answered 12-22 (U1 mail the window first, U2 shared services, U3 names as written); building from step 1.
 
 # Plan: agent top, watchdog, fork
 
 ← [README](README.md)｜design [design.md](design.md), [design-fork.md](design-fork.md)｜review [adoption.md](adoption.md)
 
-Paths are under `proto9/`. Command names are written `aos-top`, `aos-watch`, `aos-fork` (U3 may change only the names). Version 2, after Argon's review (8 points and 4 proposals, all taken; [adoption.md](adoption.md)).
+Paths are under `proto9/`. Command names are written `aos-top`, `aos-watch`, `aos-fork` (U3 answered: kept). Version 2, after Argon's review (8 points and 4 proposals, all taken; [adoption.md](adoption.md)).
 
 ## Ground rules
 
@@ -12,7 +12,7 @@ Paths are under `proto9/`. Command names are written `aos-top`, `aos-watch`, `ao
 - Spec first, English only, then code, then tests. Code limits: 900 lines, 24 KB a file, 200 chars a line (`spec/impl/`). New file: first line one sentence.
 - Commands live beside `aos-boot` (`lib/proc/kernel/aos-boot`): `lib/proc/top/aos-top`, `lib/proc/watch/aos-watch`, `lib/agent/fork/aos-fork`; each is added to the list in `install/install-bin` (and `install/install-copy` if the folder is new to it) so `$AOS_HOME/bin/` has it and `install` does not stop on an unsorted file. Each step also updates `lib/README.md` or the spec `readme.md`/`index.md` it touches, so `end-check` and the spec checker pass in the same commit.
 - Tests: kernel ones in `spec/proc/kernel/test/` (`<name>.sh` + `.json`); tool ones as `test/misc/p-<area>.sh` (picked up by `misc.sh`); only the needed cases; run `proto9/test/run <home>` once at the end of the step, and `wf/tools/end-check`. Watch tests use short `timing` values in their policy, so no case waits more than a few seconds.
-- Never touch the live tree. Everything runs on a scratch tree (`wf/tools/scratch up --line agent-ops-1222`). The window installs; the policy file and host scheduler entry for the company tree are set by the window with his answers (U1, U2).
+- Never touch the live tree. Everything runs on a scratch tree (`wf/tools/scratch up --line agent-ops-1222`). The window installs; the policy file and host scheduler entry for the company tree are set by the window with his answers: notify `{"mail": <window>}`, the six shared services (U1, U2).
 - Additive only: every new `ls -j` key and status line is ignored by old readers.
 
 ## Step 1. `aos-top` over today's facts (read-only)
@@ -51,7 +51,7 @@ Useful alone: one command tells which listed procs are down or left, and which r
 Useful alone: crashed listed procs come back by themselves; he or the window is told once when they keep crashing; unanswered probes are counted.
 
 - `--state FILE` (`watch.state/1`, atomic replace under `flock`, a held lock exits 0) and `--act`: `start --if-since` for `down` under `on-failure`/`always`, `wait_sec`, `gave_up` after `tries` in `window_sec`, latched until anyone starts the proc. Probes `state` each pass and records failures; `unresponsive` is reported (tell only until step 6).
-- Notify per U1: `U attention ask --from R --kind review --level high --topic watch:<id>`, `item` kept, `attention rm` on recovery, `get -j` answered or dropped → `acknowledged`; or one letter plus one on recovery; `told` after delivery; no destination → print, exit 1. `aos-top --watch FILE` shows the entry.
+- Notify (U1 answered: on his trees, one letter to the window, which tries and asks him only if it cannot fix it; the attention form stays for other trees): `U attention ask --from R --kind review --level high --topic watch:<id>`, `item` kept, `attention rm` on recovery, `get -j` answered or dropped → `acknowledged`; or one letter plus one on recovery; `told` after delivery; no destination → print, exit 1. `aos-top --watch FILE` shows the entry.
 - Tests (same file): crash loop reaches `gave_up` after 3 starts and asks once; a manual start clears it; a proc put to sleep between pass and start is not started; two passes at once → second exits 0; a failed delivery is retried next pass.
 - Then the window, with his answers, writes the company policy file and the host scheduler entry (`aos-boot` at logon, `aos-watch … --act` every minute); not in this commit.
 
