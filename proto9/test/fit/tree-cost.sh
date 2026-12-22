@@ -10,3 +10,8 @@ obj cost-eca-scope "$H/spec/agent/eca/kernel/costs/scope"
 need cost-eca-scope test -f "$H/spec/agent/eca/kernel/costs/scope/type.json"
 obj cost-eca-load "$H/spec/agent/eca/kernel/costs/load"
 need cost-eca-load test -f "$H/spec/agent/eca/kernel/costs/load/type.json"
+# cost/type/value takes the type folder from the caller: every cell gets AOS_COST_TYPE = the money folder; only that spec reads it.
+export AOS_COST_TYPE="$H/spec/cost/money"
+printf '%s\n' '{"format": "cost.money/v1", "value": {"amount": 0.3, "currency": "USD"}}' > "$W/cost-money-stat.json"
+obj cost-money-stat "$W/cost-money-stat.json"
+need cost-money-stat test -f "$W/cost-money-stat.json"

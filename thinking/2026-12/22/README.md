@@ -46,3 +46,4 @@
 | [tails3-1222](tails3-1222/README.md) | tails3-1222：三件收尾：中文規範樹跟上（sync 12 頁、刪 1 孤兒頁）、引用頁加「新定義」前兩條、孤兒 proc 的邊緣測試。 |
 | [test-flake-1222](test-flake-1222/README.md) | test-flake-1222：fit 在機器忙時誤報 2000 ms 逾時，改成逾時的格在整批跑完後單獨重跑一次，單跑合了就算過、另列 SLOW，單跑還是不合才報 FAIL；規範的 2000 ms 不動 |
 | [rf-page-1222](rf-page-1222/README.md) | rf-page-1222：資源框架與未來想像做成一份給他看的桌面網頁（resource-framework.html，圖多、只講結論、細節摺疊）；這個 README 是補日索引的首行。 |
+| [fit-cost-1222](fit-cost-1222/README.md) | fit-cost-1222：fit 裡 cost 規範的 29 個不過，是表沒寫 cost/concept/* 與 cost/type/value 該合的物件，補表（kinds-cost.tsv）與一個 money 的 stat 檔物件（tree-cost.sh），規範的檢查沒動 |

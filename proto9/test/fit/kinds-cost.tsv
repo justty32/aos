@@ -15,3 +15,28 @@ spec	cost-time
 spec	cost-tokens
 spec	cost-eca-scope
 spec	cost-eca-load
+# concepts (cost/concept): what fits is found by the checks, not declared; these rows record today's fits
+cost/concept/comparable	cost-money
+cost/concept/comparable	cost-time
+cost/concept/comparable	cost-tokens
+cost/concept/comparable	cost-eca-scope
+cost/concept/comparable	cost-eca-load
+cost/concept/addable	cost-money
+cost/concept/addable	cost-time
+cost/concept/addable	cost-tokens
+cost/concept/addable	cost-eca-scope
+cost/concept/addable	cost-eca-load
+cost/concept/subtractable	cost-money
+cost/concept/subtractable	cost-time
+cost/concept/subtractable	cost-tokens
+cost/concept/subtractable	cost-eca-scope
+cost/concept/subtractable	cost-eca-load
+cost/concept/scalar	cost-money
+cost/concept/scalar	cost-time
+cost/concept/scalar	cost-tokens
+cost/concept/be-money	cost-money
+cost/concept/be-money	cost-time
+cost/concept/be-money	cost-tokens
+cost/concept/be-time	cost-time
+# a money stat file, checked against the type folder that tree-cost.sh hands over in AOS_COST_TYPE
+cost/type/value	cost-money-stat
