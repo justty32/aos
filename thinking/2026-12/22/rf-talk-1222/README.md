@@ -1,4 +1,4 @@
-rf-talk-1222：和他聊資源框架往上的一層：概念與型別、比不了往上交、風險、函數、變數、引用，下午談完同時、收拾、出錯、流程；只記裁定與提案，沒有改程式或規範。
+rf-talk-1222：和他聊資源框架往上的一層：概念與型別、比不了往上交、風險、函數、變數、引用，下午談完同時、收拾、出錯、流程、新定義；只記裁定與提案，沒有改程式或規範。
 
 # rf-talk-1222
 
@@ -27,8 +27,9 @@ rf-talk-1222：和他聊資源框架往上的一層：概念與型別、比不�
 - 收拾：佔著的（鎖、名額、入口）人一死就自動放；留著的（夾、log、結果）不自動刪，講明暫存的才自動刪；沒人管的往上一層交。（第 31 句）
 - 出錯：做了一半或不知道做了沒，都不自動重試，先查清楚；物件講明可以重跑的才直接再叫。（第 32 句）
 - 流程：就是「關係」加函數的「吃什麼、吐什麼」，不另做語言；做到哪一律寫下來。（第 33 句）
+- 新定義：定義就是在樹上放一個東西，名字就是路徑；先放自己夾裡，第二個人要用才搬到公用；繼承是先符合舊的再加，只能加、不能減。（第 35 句）
 
-上面四條是我提的，他說可以；各篇裡其餘的細節還是提案。
+上面五條是我提的，他說可以；各篇裡其餘的細節還是提案。
 
 ## 談出來的方向（他同意，還沒定細節）
 
@@ -40,8 +41,8 @@ rf-talk-1222：和他聊資源框架往上的一層：概念與型別、比不�
 
 ## 我提的、他還沒回的
 
-見 [proposals.md](proposals.md)；他吃飯時我自己想的在 [think.md](think.md)；風險在 [risk.md](risk.md)；函數在 [function.md](function.md)；變數在 [variable.md](variable.md)；引用在 [reference.md](reference.md)；同時在 [concurrency.md](concurrency.md)；收拾在 [cleanup.md](cleanup.md)；出錯在 [errors.md](errors.md)；流程在 [flow.md](flow.md)。[next.md](next.md) 是原本列的題。
+見 [proposals.md](proposals.md)；他吃飯時我自己想的在 [think.md](think.md)；風險在 [risk.md](risk.md)；函數在 [function.md](function.md)；變數在 [variable.md](variable.md)；引用在 [reference.md](reference.md)；同時在 [concurrency.md](concurrency.md)；收拾在 [cleanup.md](cleanup.md)；出錯在 [errors.md](errors.md)；流程在 [flow.md](flow.md)；新定義在 [definition.md](definition.md)。[next.md](next.md) 是原本列的題。
 
 ## 他的話（逐字）
 
-第 1～27 句在 [words.md](words.md)，第 28 句起在同時、收拾、出錯、流程四篇末尾。
+第 1～27 句在 [words.md](words.md)，第 28 句起在同時、收拾、出錯、流程、新定義五篇末尾。

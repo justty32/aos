@@ -2,7 +2,7 @@ rf-talk-1222 他的話逐字：第 1～27 句在這，第 28 句起在各篇末�
 
 # 他的話
 
-← [README](README.md)｜28～30 [concurrency.md](concurrency.md)｜31 [cleanup.md](cleanup.md)｜32 [errors.md](errors.md)｜33 [flow.md](flow.md)
+← [README](README.md)｜28～30 [concurrency.md](concurrency.md)｜31 [cleanup.md](cleanup.md)｜32 [errors.md](errors.md)｜33 [flow.md](flow.md)｜34～35 [definition.md](definition.md)
 
 1. 「先聊kernel怎麼用這些數字。反正就是就是簡單的比大小，大的往前這樣。排程管理就是排序嗎，啊頂多就分組後再去對小組排序。然後資源分配就是丟token啥的。」
 2. （我講了一種「比誰餘額多」的排法和四個邊緣狀況之後）「我以為會有更多算法。你說的這些都是細節」
