@@ -30,7 +30,7 @@ Spec: `iface/agent/source.md#/Folder layout`
 
 ## extensions
 
-`S/meta.json` lists the domains to carry at start, and `S/agent/meta.json` the agent's extensions. Only what is listed is carried.
+`S/meta.json` lists the domains to carry at start (it must list `agent`), and `S/agent/meta.json` the agent's extensions. Only what is listed is carried. S needs both files; with no extensions, `S/agent/meta.json` is `{"ext": []}`.
 Spec: `iface/agent/source.md#/Which extensions the source carries`
 
 # exec
@@ -86,6 +86,7 @@ Spec: `iface/base/cmd/help.md#/aos help`
 - Copy a shipped one outside `$AOS_HOME`:
   `mkdir S && cp -a $AOS_HOME/src/fsm-text/. S`
 - Nothing else to do: a shipped one holds no link into the install (its `.exec` is a stub plus a `mapping` in `meta.json`, its tools and hooks are stubs), they reach the install through `$AOS_HOME`, which must be set when S runs.
+- What S must hold, as a checklist: `$AOS_HOME/iface/agent/decl/source.json`. Each require is a shell line, checked through a running agent `$AOS_OBJ` started from S; its `_note` says what each one checks. Run the ones you pick by hand (page decl).
 
 Mind: never change `$AOS_HOME/src`, and keep keys and machine settings out of it. `iface/base/home/main.md#/No keys or machine settings`
 Spec: `iface/base/home/main.md#/Paths pointing in are an interface`
