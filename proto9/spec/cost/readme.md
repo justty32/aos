@@ -24,4 +24,4 @@ Costs have different units, and comparing them can require a rate. Declared conv
 | [claim/](claim/readme.md) | Defines assessments, self-claim files, measurer calls, and interface matching. |
 | [money/](money/readme.md) | Defines money amounts and currency exchange. |
 | [hourly.md](hourly.md) | Defines the money-per-hour input format. |
-| [time/](time/readme.md) | Defines elapsed seconds and conversion to money with an hourly rate. |
+| [time/](time/readme.md) | Defines seconds of work and conversion to money with an hourly rate. |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# This program converts elapsed seconds to money at a supplied hourly rate.
+# This program converts seconds of work to money at a supplied hourly rate.
 import json
 import sys
 from decimal import Decimal, DecimalException, localcontext

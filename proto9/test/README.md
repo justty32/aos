@@ -43,7 +43,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 ## Harnesses in `eca/`
 
-`eca-peek-llm`, `eca-kernel-line`: see [eca/README.md](eca/README.md).
+`eca-*`: see [eca/README.md](eca/README.md).
 
 ## Add a test
 

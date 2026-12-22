@@ -16,6 +16,7 @@ eca-kernel 與 eca-run 的模組：每支一句話，與它們怎麼疊。
 - `ecakjudge.py`：一個來拿的人在表上怎麼判：讀數 `running`、`mem`、`cpu`，refuse 先、wait 次、warn 只記。
 - `ecaklimit.py`：這個 kernel 的列檢查（`cost` 的 running、mem、cpu，`cli`、`how`）與 `Limits`；表的讀、`ls`、`set` 是 `base/aos_limit.py` 的 `LimitTable`，與 llm kernel 共用（照 `impl/std/limit`）。`num` 同 llm：大到變不成 float 的整數不算數。
 - `ecakmeasure.py`：讀每個名額的 cgroup（`memory.current`、`memory.peak`、`cpu.stat`、`cgroup.procs`），看 orphan 空了沒。
+- `ecakstat.py`: reads fresh scope and load snapshots for `readings` and projects booked ledger rows.
 - `ecakledger.py`：帳本 `K/eca-kernel/ledger/<UTC 日期>` 的一行。
 - `ecakhelp.py`：help 的列。
 

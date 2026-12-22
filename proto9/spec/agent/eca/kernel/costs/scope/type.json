@@ -1,0 +1,9 @@
+{
+  "format": "eca.scope/v1",
+  "fields": {
+    "cpu_usec": {"kind": "counter", "unit": "usec"},
+    "mem": {"kind": "gauge", "unit": "byte"},
+    "mem_peak": {"kind": "peak", "unit": "byte"}
+  },
+  "compare": {"fields": ["cpu_usec"]}
+}

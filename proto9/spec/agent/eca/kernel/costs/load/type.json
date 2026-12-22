@@ -1,0 +1,8 @@
+{
+  "format": "eca.load/v1",
+  "fields": {
+    "running": {"kind": "gauge", "unit": "slot"},
+    "mem": {"kind": "gauge", "unit": "byte"}
+  },
+  "compare": {"fields": ["running", "mem"]}
+}

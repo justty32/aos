@@ -1,16 +1,22 @@
-This spec defines elapsed-time costs and conversion to money at an hourly rate.
+This spec defines costs in seconds of work and conversion to money at an hourly rate.
 
 # time: time costs
 
 ← [cost](../readme.md)
 
-`cost.time/v1` is a cost type under aos-spec/cost/type. One unit is one second of elapsed time.
+`cost.time/v1` is a cost type under aos-spec/cost/type. One unit is one second of time used for work, not one second of elapsed wall time.
 
 ## Main
 
 ### Fields
 
 `sec` is a counter in seconds. It is a JSON number, which can include a fraction of a second.
+
+### Time used and wall time
+
+Time used adds up both in sequence and side by side, like person-hours. Two jobs that each use 10 seconds in parallel use 20 seconds in total.
+
+A wall-clock span is not a `sec` value. It is measured between two instants: the `from` and `to` of a diff, or the start and end of a whole run. This is the distinction between `real` and `user`/`sys` in Unix `time`.
 
 ### Compare and scalar
 

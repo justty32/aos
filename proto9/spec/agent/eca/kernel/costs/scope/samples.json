@@ -1,0 +1,57 @@
+[
+  {
+    "op": "add",
+    "request": {
+      "a": {"format": "eca.scope/v1", "value": {"cpu_usec": 120, "mem_peak": 4096}},
+      "b": {"format": "eca.scope/v1", "value": {"cpu_usec": 80, "mem_peak": 8192}}
+    },
+    "exit": 0,
+    "reply": {"format": "eca.scope/v1", "value": {"cpu_usec": 200, "mem_peak": 8192}}
+  },
+  {
+    "op": "sub",
+    "note": "The peak and undeclared string fields do not appear in the diff.",
+    "request": {
+      "earlier": {
+        "format": "eca.scope/v1",
+        "value": {"cpu_usec": 200, "mem": 8192, "mem_peak": 12288, "cli": "claude", "how": "turn", "from": "a"}
+      },
+      "later": {
+        "format": "eca.scope/v1",
+        "value": {"cpu_usec": 260, "mem": 4096, "mem_peak": 16384, "cli": "claude", "how": "turn", "from": "b"}
+      }
+    },
+    "exit": 0,
+    "reply": {"format": "eca.scope/v1", "value": {"cpu_usec": 60, "mem": -4096}}
+  },
+  {
+    "op": "merge",
+    "request": {
+      "items": [
+        {"format": "eca.scope/v1", "value": {"cpu_usec": 120, "mem": 4096, "mem_peak": 8192}},
+        {"format": "eca.scope/v1", "value": {"cpu_usec": 80, "mem": 8192, "mem_peak": 12288}}
+      ]
+    },
+    "exit": 0,
+    "reply": {"format": "eca.scope/v1", "value": {"cpu_usec": 200, "mem": 12288, "mem_peak": 12288}}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "eca.scope/v1", "value": {"cpu_usec": 260, "mem": 4096, "mem_peak": 8192}},
+      "b": {"format": "eca.scope/v1", "value": {"cpu_usec": 200, "mem": 8192, "mem_peak": 12288}}
+    },
+    "exit": 0,
+    "reply": {"order": "bigger"}
+  },
+  {
+    "op": "compare",
+    "note": "Diffs can be compared without mem_peak.",
+    "request": {
+      "a": {"format": "eca.scope/v1", "value": {"cpu_usec": 60, "mem": -4096}},
+      "b": {"format": "eca.scope/v1", "value": {"cpu_usec": 80, "mem": null}}
+    },
+    "exit": 0,
+    "reply": {"order": "smaller"}
+  }
+]

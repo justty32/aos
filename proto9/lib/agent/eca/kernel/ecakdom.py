@@ -1,12 +1,13 @@
-# ecakdom.py: the words after "eca-kernel" -- which word goes where (take, adopt, queue, status, limit, move_to, drop, help).
+# ecakdom.py: the words after "eca-kernel" -- which word goes where (take, adopt, queue, status, readings, limit, move_to, drop, help).
 # "Where K accepts requests" in aos-spec/agent/eca/kernel; a new word is one branch here and a row in ecakhelp.HELP. A mixin of
-# ecakpart.EcaPart: take and adopt are ecaktake's, the rest ecakline's.
+# ecakpart.EcaPart: take and adopt are ecaktake's, readings is ecakstat's, the rest ecakline's.
 import os
 
 from aos_args import UsageError
 import aos_lib as L
 from ecakbase import BAD, OK, say
 from ecakhelp import HELP, LEVELS, USAGE
+import ecakstat
 
 BUTTONS = {'drop': 'h_drop', 'move_to': 'h_move_to', 'limit': 'h_limit'}
 
@@ -41,6 +42,8 @@ class DomMixin:
             except OSError:
                 out.write(self.status_now() + '\n')
             return OK
+        if sub == 'readings':
+            return ecakstat.readings(self, rest, out)
         if sub in BUTTONS:
             return getattr(self, BUTTONS[sub])(rest, out)
         if sub in ('queue', 'status'):

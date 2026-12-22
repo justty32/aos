@@ -18,6 +18,17 @@
     "reply": {"format": "cost.time/v1", "value": {"sec": 2.5}}
   },
   {
+    "op": "merge",
+    "request": {
+      "items": [
+        {"format": "cost.time/v1", "value": {"sec": 10}},
+        {"format": "cost.time/v1", "value": {"sec": 10}}
+      ]
+    },
+    "exit": 0,
+    "reply": {"format": "cost.time/v1", "value": {"sec": 20}}
+  },
+  {
     "op": "compare",
     "request": {
       "a": {"format": "cost.time/v1", "value": {"sec": 60}},
