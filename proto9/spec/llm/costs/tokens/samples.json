@@ -1,0 +1,178 @@
+[
+  {
+    "op": "add",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": null, "out": 3}},
+      "b": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 2, "in": 4, "out": 5}}
+    },
+    "exit": 0,
+    "reply": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 3, "in": null, "out": 8}}
+  },
+  {
+    "op": "add",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 4, "out": 3}},
+      "b": {"format": "llm.tokens/v1", "value": {"model": "n", "calls": 1, "in": 4, "out": 3}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  },
+  {
+    "op": "sub",
+    "request": {
+      "earlier": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 4, "out": 3}},
+      "later": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 3, "in": 10, "out": 8}}
+    },
+    "exit": 0,
+    "reply": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 2, "in": 6, "out": 5}}
+  },
+  {
+    "op": "merge",
+    "request": {
+      "items": [
+        {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 4, "out": 3}},
+        {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 2, "in": 6, "out": 5}},
+        {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 2, "out": 1}}
+      ]
+    },
+    "exit": 0,
+    "reply": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 4, "in": 12, "out": 9}}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 2, "in": 4, "out": 3}},
+      "b": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 6, "out": 3}}
+    },
+    "exit": 0,
+    "reply": {"order": "smaller"}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 6, "out": 5}},
+      "b": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 2, "in": 6, "out": 3}}
+    },
+    "exit": 0,
+    "reply": {"order": "bigger"}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "in": null, "out": 3}},
+      "b": {"format": "llm.tokens/v1", "value": {"model": "m", "in": 6, "out": 5}}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["a.value.in"]}
+  },
+  {
+    "op": "scalar",
+    "request": {"a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 6, "out": 5}}},
+    "exit": 0,
+    "reply": {"number": 11, "unit": "token"}
+  },
+  {
+    "op": "scalar",
+    "request": {"a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "in": 6, "out": null}}},
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["a.value.out"]}
+  },
+  {
+    "op": "convert",
+    "note": "Exactly 0.0000035 USD before rounding; the even result is 0.000004 USD.",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "cash", "models": {"m": {"in": 2, "out": 0.5}}}}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 0.000004, "currency": "USD"}}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "api", "models": {"m": {"in": 2, "out": 0.5}}}}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 0.000004, "currency": "USD", "basis": "api"}}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1, "out": 3}},
+      "to": "cost.money/v1"
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["inputs.price"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "cash", "models": {"n": {"in": 2, "out": 0.5}}}}}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["inputs.price.value.models.m"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": null, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "cash", "models": {"m": {"in": 2, "out": 0.5}}}}}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["a.value.in"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1, "out": 3}},
+      "to": "cost.time/v1"
+    },
+    "exit": 1,
+    "reply": {"reason": "no_conversion", "from": "llm.tokens/v1", "to": "cost.time/v1"}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "cash", "models": {"m": {"in": -1, "out": 0.5}}}}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 2, "unknown": 1, "in": 1, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "cash", "models": {"m": {"in": 2, "out": 0.5}}}}}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["a.value.unknown"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": 1e40, "out": 3}},
+      "to": "cost.time/v1"
+    },
+    "exit": 1,
+    "reply": {"reason": "no_conversion", "from": "llm.tokens/v1", "to": "cost.time/v1"}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "llm.tokens/v1", "value": {"model": "m", "calls": 1, "unknown": 0, "in": -1, "out": 3}},
+      "to": "cost.money/v1",
+      "inputs": {"price": {"format": "llm.price/v1", "value": {"currency": "USD", "basis": "cash", "models": {"m": {"in": 2, "out": 0.5}}}}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  }
+]

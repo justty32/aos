@@ -7,6 +7,7 @@ SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
 # name, script (under decl/, or relative to this folder when it has a '/')
 HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-sock', 'ns/sock.sh'), ('ns-nest-ro', 'ns/nest-ro.sh'),
              ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('llm-edge', 'llm/edge.sh'), ('llm-from', 'llm/from.sh'),
+             ('llm-stat', 'llm/stat.sh'),
              ('llm-help', 'llm/help.sh'), ('base-fixes', 'base/fixes.sh'), ('fit', 'fit/fit.sh'), ('fit-test', 'fit/fit-test.sh'), ('mail', 'mail/mail.sh'),
              ('mail-pointer', 'mail/pointer.sh'), ('portable-move', 'portable/move.sh'), ('updatable-follow', 'updatable/follow.sh'),
              ('kernel-race', 'base/kernel-race.sh'), ('hook-robust', 'base/hook-robust.sh'), ('agent-cli', 'base/agent-cli.sh'), ('agent-save', 'base/agent-save.sh'),

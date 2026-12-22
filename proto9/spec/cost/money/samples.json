@@ -18,6 +18,15 @@
     "reply": {"reason": "invalid"}
   },
   {
+    "op": "add",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD", "basis": "api"}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  },
+  {
     "op": "sub",
     "request": {
       "earlier": {"format": "cost.money/v1", "value": {"amount": 0.1, "currency": "USD"}},
@@ -50,6 +59,24 @@
   {
     "op": "compare",
     "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 2, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}}
+    },
+    "exit": 0,
+    "reply": {"order": "bigger"}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD", "basis": "api"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["b.value.basis"]}
+  },
+  {
+    "op": "compare",
+    "request": {
       "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}},
       "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "EUR"}}
     },
@@ -72,6 +99,12 @@
     "reply": {"number": 12.345678, "unit": "USD"}
   },
   {
+    "op": "scalar",
+    "request": {"a": {"format": "cost.money/v1", "value": {"amount": 12.345678, "currency": "USD", "basis": "api"}}},
+    "exit": 0,
+    "reply": {"number": 12.345678, "unit": "USD api"}
+  },
+  {
     "op": "convert",
     "request": {
       "a": {"format": "cost.money/v1", "value": {"amount": 10, "currency": "USD"}},
@@ -80,6 +113,16 @@
     },
     "exit": 0,
     "reply": {"format": "cost.money/v1", "value": {"amount": 9, "currency": "EUR"}}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 10, "currency": "USD", "basis": "api"}},
+      "to": "cost.money/v1",
+      "inputs": {"currency": "EUR", "rate": 0.9}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 9, "currency": "EUR", "basis": "api"}}
   },
   {
     "op": "convert",

@@ -21,7 +21,7 @@ USAGE = ('usage: llm models [-j] | presets | status (= state) | call [<preset>] 
          'hold [<duration>] [reason...] [--from <name>] | go [--from <name>] | drop <number> [reason...] [--from <name>] | '
          'move_to <number> [<position>] [--from <name>] | quiet [<duration>] [reason...] [--from <name>] | '
          'quiet off [--from <name>] | limit ls | limit set <number> <max> [--from <name>] | '
-         'tokens [--day YYYY-MM-DD] | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] [--content] <target> | '
+         'tokens [--day YYYY-MM-DD] | readings <format> | hook ls [-a] | hook <event> add [-b] [-t S] [--name N] [--content] <target> | '
          'hook <event> rm <name> | hook <event> ls')
 FROM_ROW = ('--from <name>', 'who presses it (kept in the log; X\'s root or a path under it is X itself)')
 
@@ -50,6 +50,7 @@ HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB abou
             ('<reason>', 'one short sentence, kept in the log'), FROM_ROW]),
         ('limit', 'the limit table (limits.json): ls, set'),
         ('tokens [--day YYYY-MM-DD]', 'add up a day\'s tokens (UTC)'),
+        ('readings <format>', 'typed readings, one JSON line per caller and model: llm.tokens/v1'),
         ('hook', 'the programs run before a call'), HELP_ROW]      # "help" in aos-spec/base/call
 
 

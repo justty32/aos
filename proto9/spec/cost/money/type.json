@@ -2,7 +2,8 @@
   "format": "cost.money/v1",
   "fields": {
     "amount": {"kind": "counter", "decimal": 6},
-    "currency": {"kind": "label", "keep": true}
+    "currency": {"kind": "label", "keep": true},
+    "basis": {"kind": "label", "keep": true}
   },
   "compare": {"fields": ["amount"]},
   "to": {

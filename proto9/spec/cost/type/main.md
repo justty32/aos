@@ -75,7 +75,7 @@ Reading a JSON number as a double keeps about 15 significant digits.
 
 ### Declared compare
 
-Kinds alone give no ordering. A declared `compare` checks every listed field and every label in the descriptor on both operands. If any is `null` or absent, the result is `missing` with all such paths. Otherwise, any unequal label gives `incomparable`.
+Kinds alone give no ordering. A declared `compare` checks every listed field and every label in the descriptor on both operands. If any is `null` or absent, the result is `missing` with all such paths. A label absent from both operands is skipped. Otherwise, any unequal label gives `incomparable`.
 
 Compare the listed fields one by one. If all agree, the order is `equal`. If some are smaller and none is bigger, it is `smaller`; if some are bigger and none is smaller, it is `bigger`. If both occur, it is `incomparable`.
 

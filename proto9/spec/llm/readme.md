@@ -26,7 +26,8 @@ Many callers use models from different vendors. This spec provides one interface
 | Branch | [media.md](media.md) | Images in: message images, no silent dropping, rejecting calls when images cannot be passed on; details at the end |
 | Branch | [image-gen.md](image-gen.md) | Images out: reply images, who writes and deletes the files, images in assistant messages, failed drawing; details at the end |
 | Branch | [tooldef/](tooldef/readme.md) | Tool descriptions, calls, and stdout-only results |
+| Subdomain | [costs/](costs/readme.md) | Token costs and per-model prices for conversion to money |
 | Subdomain | [kernel/](kernel/readme.md) | llm kernel: schedules calls before model endpoints; a separate spec |
 | Implementation | [impl.md](impl.md) | Not required by the spec: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and `human-llm` with its helper `hu` |
 
-Runnable files: none.
+Runnable files: `costs/tokens/.convert` and `costs/tokens/decl/check-tokens`.

@@ -74,7 +74,7 @@ def main(argv):
         _report('Fields', exc.detail or exc.reason)
         return FAIL
     fields = bound.t['fields']
-    amount, currency = fields.get('amount', {}), fields.get('currency', {})
+    amount, currency, basis = (fields.get(name, {}) for name in ('amount', 'currency', 'basis'))
     if bound.t['format'] != FORMAT:
         _report('Fields', f'format must be {FORMAT}')
         return FAIL
@@ -83,6 +83,9 @@ def main(argv):
         return FAIL
     if currency.get('kind') != 'label' or currency.get('keep') is not True:
         _report('Fields', 'currency must be a label with keep true')
+        return FAIL
+    if basis.get('kind') != 'label' or basis.get('keep') is not True:
+        _report('Fields', 'basis must be a label with keep true')
         return FAIL
     _report('Fields')
     samples_pass = _report('Operation samples', _samples_problem(aos_stat, bound, spec))

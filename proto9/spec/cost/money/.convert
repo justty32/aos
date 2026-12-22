@@ -8,6 +8,7 @@ OK = 0
 CANNOT_ANSWER = 1
 INVALID = 2
 FORMAT = 'cost.money/v1'
+API_BASIS = 'api'
 PLACES = 6
 QUANTUM = Decimal('0.000001')
 MAX_ADJUSTED = 30
@@ -54,6 +55,9 @@ def main(argv):
         return _invalid(f'a.value.amount must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
     if source_currency is not None and not isinstance(source_currency, str):
         return _invalid('a.value.currency must be a string or null.')
+    basis = value.get('basis')
+    if 'basis' in value and basis != API_BASIS:
+        return _invalid(f'a.value.basis must be absent or "{API_BASIS}".')
     target = req.get('to')
     if not isinstance(target, str):
         return _invalid('to must name a target format.')
@@ -79,7 +83,8 @@ def main(argv):
         result = _exchange(Decimal(amount), Decimal(rate))
     except DecimalException:
         return _invalid('The exchange amount is outside the supported decimal range.')
-    print(f'{{"format": "{FORMAT}", "value": {{"amount": {result}, "currency": {json.dumps(currency)}}}}}')
+    basis_json = f', "basis": {json.dumps(basis)}' if basis == API_BASIS else ''
+    print(f'{{"format": "{FORMAT}", "value": {{"amount": {result}, "currency": {json.dumps(currency)}{basis_json}}}}}')
     return OK
 
 

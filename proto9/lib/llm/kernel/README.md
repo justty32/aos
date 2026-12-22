@@ -31,6 +31,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀。
 - `llmkpick.py`：`PickMixin`，一通去哪個模型、准不准進來：`fits`、`choose`、`admit`、`warn_new`、`hook_again`、`answer_text`。
 - `llmkledger.py`：`LedgerMixin`，帳本（一通一行寫進 `D/ledger/<UTC 日期>`）與 `llm tokens`（把一天加起來）。
+- `llmkstat.py`：`llm readings` 的投影：帳列換成 `llm.tokens/v1` 的快照（一對呼叫者與模型一行）、`L/llm/ledger.epoch` 的 epoch 記號（`epoch`、`renew`）。
 - `llmksend.py`：把一次呼叫交給模型：另一支 llm（它的 2、3、5 照傳回），或自己經 `lib/llm/oaicli.py` 問 OpenAI 格式的網址。
 
 ## 接縫

@@ -1,0 +1,12 @@
+Round 2 decisions for cost-step2-1222, after argon's brief review (ans in ~/aos/scratch/cost-step2-1222/ans-argon.txt), written by the lead.
+
+# Round 2
+
+- **unknown** (argon 1): new counter field `unknown` (unit call) in llm.tokens/v1 = calls whose usage was not reported (ledger `in`/`out` null: blocked, refused, no usage). `in`/`out` sum reported calls only, so one such call no longer nulls a pair for the epoch (precedent: `llm tokens` counts them as 0). `.convert`: `unknown` null or > 0 is `missing` at `a.value.unknown` (the money would be a lower bound; a caller accepting that sets `unknown` to 0 itself and records it). Absent `unknown` counts as 0.
+- **series** (argon 7): `json.dumps([caller, model], ensure_ascii=False)`, e.g. `["alice","fake"]`: no two pairs share a series. Readers treat it as opaque; a measurer may parse it.
+- **epoch** (argon 3, 4): token file `L/llm/ledger.epoch` holds the token and the oldest day file name seen (two lines; empty second line before any day). Renew when: the file is missing or empty; the ledger folder is made again (unlink the old file first, so a failed write cannot keep a stale token); the oldest day now present is later than the recorded one, or no day file is left (history deleted at the start: retention). An earlier day appearing (files moved in) keeps the token and records it. Deleting a middle or the newest day, or editing lines, is not detected.
+- **lock and I/O** (argon 5, 6): read day files without the ledger lock; take it only to read or renew the epoch. Bad arguments answer before any I/O. A day file vanishing between listing and reading is skipped; any other read error is exit 1 with `fail_text` ("readings: cannot read the ledger: ...").
+- **cold start** (argon 8): spec says a pair with no line in an earlier reading of the same epoch had no calls then (zero). Measurers (step 5) build on it; diff itself is unchanged.
+- **.convert** (argon 9): magnitude checks move after the `to` check; negative `calls`, `in`, `out`, `unknown` are invalid.
+- **basis** (argon 2), after the 12:10-12:45 freeze: optional label `basis` with `keep` on cost.money/v1, written only for `api` ("basis":"api"); cash money stays as it is. Unequal labels refuse add, sub, merge; merge_by needs it in `by`. Money's `.convert` carries it through; tokens' `.convert` sets it for an `api` price.
+- **decl** (argon 10), after the freeze: a require in spec/llm/kernel/decl/tokens.json for `llm readings`.

@@ -37,6 +37,28 @@ model name TAB given name TAB count TAB in TAB out
 
 The last line is `total TAB - TAB count TAB in TAB out`. Recalculate totals from the ledger each time; do not store them.
 
+## llm readings
+
+```
+llm readings <format>
+```
+
+The kernel offers this interface list: `[{"format":"llm.tokens/v1","via":"readings"}]`. Bare `llm readings` and an unknown format exit 2 and name the offered format without reading the ledger. If the format is supported but the ledger folder does not exist, print nothing and exit 0.
+
+For `llm.tokens/v1`, read all daily ledger files and skip unreadable lines. Skip a day file that vanishes between listing and reading it. Any other read error exits 1 with a reason starting `readings: cannot read the ledger:`.
+
+Print one JSON snapshot per caller and model pair, one per line, sorted by `series` (see aos-spec/cost/type stat.md).
+
+- `format` is `llm.tokens/v1`.
+- `series` is a string containing the JSON array of the caller name from `from` and the model name, in that order, such as `["alice", "fake"]`. Keep non-ASCII characters as characters in this array text. No two pairs share a series. Readers treat it as opaque; a measurer may parse it.
+- `at` is the time of the reading, in UTC with milliseconds (`YYYY-MM-DDTHH:MM:SS.fffZ`).
+- `epoch` is the token on the first line of `L/llm/ledger.epoch`. The second line holds the oldest day file name seen and is empty before any day file is seen.
+- `value` contains the `model` label and the counters `calls`, `unknown`, `in`, and `out`. Count every valid ledger line for the pair in `calls`. Count lines with `null` usage in `unknown`, including blocked or refused calls without usage. Sum `in` and `out` only from calls that reported usage. Drop `t`, `preset`, `rc`, and `sec`.
+
+Renew the epoch if its file is missing or empty, if the ledger folder is made again, or if the oldest day file now present is later than the recorded one or no day file is left after one was recorded. When remaking the ledger folder, unlink the old epoch file before writing the new one so a failed write cannot leave a stale token. If an earlier day appears, record it and keep the token. A restart alone keeps the token. Deleting a middle or newest day without changing the oldest day, or editing lines by hand, is not detected.
+
+If a pair has no line in an earlier reading of the same epoch, it had no calls then: its counters were zero. This does not change how diff works.
+
 ## Usage is recorded, not enforced
 
 This spec does not require L to refuse calls because of usage: send calls regardless of prior usage. An implementation may enforce usage limits; it decides how.

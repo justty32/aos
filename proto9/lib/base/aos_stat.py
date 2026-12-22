@@ -294,7 +294,7 @@ def _holes(operands):
 
 def _compare(t, a, b):
     fields = t['compare']['fields']
-    labels = [name for name, field in t['fields'].items() if field['kind'] == 'label']
+    labels = [name for name, field in t['fields'].items() if field['kind'] == 'label' and (name in a['value'] or name in b['value'])]
     _holes((('a', a, fields + labels), ('b', b, fields + labels)))
     av, bv = a['value'], b['value']
     if any(av[name] != bv[name] for name in labels):

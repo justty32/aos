@@ -20,7 +20,7 @@ Direct calls put all load on the final model endpoint. The llm kernel schedules 
 | Details | [main-detail.md](main-detail.md) | L's own list (`L/meta.json`, `L ext`), stale status, list files, `llm models -j`, request-sending programs and `$AOS_LLM_KERNEL`, caller names, images and namespaces, exit-code reasons, stdout example |
 | Branch | [queue.md](queue.md) | Call numbers, the lines of `llm queue`, `hold`, `go`, `drop`, `move_to`, the hold across a restart, who pressed; details at the end |
 | Branch | [key.md](key.md) | Key storage, prohibited locations, masking, passing keys; details at the end |
-| Branch | [tokens.md](tokens.md) | Reply usage, ledger, `llm tokens`, recorded but not enforced; details at the end |
+| Branch | [tokens.md](tokens.md) | Reply usage, ledger, `llm tokens`, and typed snapshots with `llm readings`; usage is recorded but not enforced; details at the end |
 | Branch | [hook.md](hook.md) | `before_call`, blocking with 5, unavailable hooks; details at the end |
 | Branch | [as-llm.md](as-llm.md) | Carrying llm at an object's own level: an agent X is an llm kernel too; what belongs to X, stop and start, remove, X without llm; details at the end |
 | Implementation | [impl/](impl/readme.md) | Not required by the spec: the list file and its keys, the three agreed model names, standard limits and `limit set`, readings, checks, model-list presets, forwarding 5, the hold file, how who is shown; the notices (who is told, `llm quiet`, letters to the window) |

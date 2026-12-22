@@ -2,6 +2,7 @@
 # "tokens" in aos-spec/llm/kernel/tokens. A mixin of llmksend.SendMixin (self.dir, self.ledger_lock).
 import json, os, time
 
+import llmkstat
 from aos_time import utc_iso
 from llmkbase import utc_day
 
@@ -17,7 +18,17 @@ class LedgerMixin:
              'sec': round(now - t0, 3), 'rc': rc}
         ld = os.path.join(self.dir, 'ledger')
         with self.ledger_lock:
+            fresh = not os.path.isdir(ld)
             os.makedirs(ld, exist_ok=True)
+            if fresh:
+                try:
+                    os.unlink(os.path.join(self.dir, llmkstat.EPOCH_FILE))
+                except OSError:
+                    pass
+                try:
+                    llmkstat.renew(self.dir, '')
+                except OSError:
+                    pass  # readings makes the token when it next reads (aos-spec/llm/kernel/tokens "llm readings")
             fd = os.open(os.path.join(ld, utc_day(now)), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
             try:
                 os.write(fd, (json.dumps(d, ensure_ascii=False) + '\n').encode())

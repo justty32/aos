@@ -1,0 +1,19 @@
+{
+  "format": "llm.tokens/v1",
+  "fields": {
+    "model": {"kind": "label"},
+    "calls": {"kind": "counter", "unit": "call"},
+    "unknown": {"kind": "counter", "unit": "call"},
+    "in": {"kind": "counter", "unit": "token"},
+    "out": {"kind": "counter", "unit": "token"}
+  },
+  "compare": {"fields": ["in", "out"]},
+  "scalar": {"unit": "token", "sum": ["in", "out"]},
+  "to": {
+    "cost.money/v1": {
+      "inputs": {
+        "price": {"format": "llm.price/v1", "required": true}
+      }
+    }
+  }
+}

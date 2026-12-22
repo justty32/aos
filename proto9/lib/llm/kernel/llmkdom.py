@@ -1,12 +1,14 @@
-# llmkdom.py: the words after "llm" -- which word goes where (models, presets, status, call, queue, hold, go, drop, move_to, limit, quiet, tokens, hook, help).
+# llmkdom.py: the words after "llm" -- which word goes where (models, presets, status, call, queue, hold, go, drop, move_to, limit, quiet, tokens, readings, hook, help).
 # "llm models", "llm presets", "llm status", "llm call", "llm queue" in aos-spec/llm/kernel; hold, go, drop, move_to in
-# its queue branch; "llm limit" in its impl; "llm quiet" in its impl/notify; "llm tokens" in its tokens branch;
+# its queue branch; "llm limit" in its impl; "llm quiet" in its impl/notify; "llm tokens" and "llm readings" in its tokens branch;
 # "llm hook" in its hook branch. A mixin of llmkpart.LLMPart: a new word of the llm domain is one more branch in dom1
 # (and a row in llmkbase.HELP); what it does lives in the part or a module of its own.
 import os
+import time
 
 import aos_lib as L
 import proclib as P
+import llmkstat
 from llmkbase import DAY_RE, USAGE, HELP, utc_day
 from llmkline import LIMIT_HELP
 
@@ -59,6 +61,15 @@ class DomMixin:
                 return P.reply(out, 2, self.fail_text(f'--day is YYYY-MM-DD (UTC), not "{a.day}"'))
             out.write(self.tokens(a.day or utc_day()))
             return 0
+        if sub == 'readings':
+            try:
+                rc, text = llmkstat.readings(self.dir, rest, time.time(), self.ledger_lock)
+            except OSError as e:
+                return P.reply(out, 1, self.fail_text(f'readings: cannot read the ledger: {e}'))
+            if rc == 2:
+                return P.reply(out, 2, self.fail_text(text))
+            out.write(text)
+            return rc
         if sub == 'hook':
             return self.h_hook(rest, out)
         if sub in BUTTONS:          # the buttons (llmkhold, llmkline, llmknmix): words of their own, --from anywhere

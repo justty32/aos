@@ -57,6 +57,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 |---|---|---|
 | llm-edge | edge.sh, edge.py | `oaicli.body_text`: a key escaped in a UTF-16 JSON body never shows; `hook_seal` returns when a hook's lookup stalls. No kernel |
 | llm-from | from.sh | An agent's llm line without `--from`: the ledger "from" is its endpoint (round and compact); `--from` wins; a bad `"agent"` in stdin is 2; a `"who"` limit matches it; the model behind is handed `"agent"`; `--from` with a blank is 2 and not booked; a button without `--from` records `-`; stdin nested too deep is 2 |
+| llm-stat | stat.sh | `llm readings`: projection, one call's diff, epoch kept and renewed |
 | llm-help | help.sh | Every llm we ship (`fake-llm`, `openai-text`, `openai-image`, `human-llm`, `eca-llm`, `webchat-llm`) answers `help`: exit 0, lines with a TAB, nothing on stderr, stdin not read (`/dev/null`, closed, endless); `--model help` is a model name. No kernel |
 
 ## Harnesses in `base/`

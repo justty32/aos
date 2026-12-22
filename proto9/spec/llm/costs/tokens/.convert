@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# This program converts token counts to money at supplied per-model prices.
+import json
+import sys
+from decimal import Decimal, DecimalException, ROUND_HALF_EVEN, localcontext
+
+OK = 0
+CANNOT_ANSWER = 1
+INVALID = 2
+FORMAT = 'llm.tokens/v1'
+TARGET = 'cost.money/v1'
+PRICE_FORMAT = 'llm.price/v1'
+API_BASIS = 'api'
+BASES = ('cash', API_BASIS)
+CHANNELS = ('in', 'out')
+COUNTERS = ('calls', 'unknown', *CHANNELS)
+PLACES = 6  # Both the divisor (10**6) and the money precision.
+QUANTUM = Decimal('0.000001')
+MAX_ADJUSTED = 30
+
+
+def _reply(code, body):
+    print(json.dumps(body))
+    return code
+
+
+def _invalid(detail):
+    return _reply(INVALID, {'reason': 'invalid', 'detail': detail})
+
+
+def _missing(paths):
+    return _reply(CANNOT_ANSWER, {'reason': 'missing', 'missing': paths})
+
+
+def _reject_constant(name):
+    raise ValueError(f'{name} is not a JSON number')
+
+
+def _read_prices(price):
+    if not isinstance(price, dict) or price.get('format') != PRICE_FORMAT or not isinstance(price.get('value'), dict):
+        raise ValueError(f'inputs.price must be a {PRICE_FORMAT} reading.')
+    value = price['value']
+    currency, basis, models = value.get('currency'), value.get('basis'), value.get('models')
+    if not isinstance(currency, str) or not currency:
+        raise ValueError('inputs.price.value.currency must be a non-empty string.')
+    if basis not in BASES:
+        raise ValueError('inputs.price.value.basis must be cash or api.')
+    if not isinstance(models, dict):
+        raise ValueError('inputs.price.value.models must be an object.')
+    for model, prices in models.items():
+        path = f'inputs.price.value.models.{model}'
+        if not isinstance(prices, dict):
+            raise ValueError(f'{path} must be an object.')
+        for side in CHANNELS:
+            rate = prices.get(side)
+            if type(rate) not in (int, Decimal) or rate < 0:
+                raise ValueError(f'{path}.{side} must be a non-negative number.')
+            if abs(Decimal(rate).adjusted()) > MAX_ADJUSTED:
+                raise ValueError(f'{path}.{side} must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
+    return currency, basis, models
+
+
+def _amount(counts, prices):
+    pairs = [(Decimal(counts[side]), Decimal(prices[side])) for side in CHANNELS]
+    low = None
+    high = None
+    for count, rate in pairs:
+        a, b = count.as_tuple(), rate.as_tuple()
+        bottom = a.exponent + b.exponent
+        top = bottom + len(a.digits) + len(b.digits)
+        low = bottom if low is None else min(low, bottom)
+        high = top if high is None else max(high, top)
+    with localcontext() as ctx:
+        # Cover both aligned products, the sum's carry, and any zeros added by quantize.
+        ctx.prec = max(high - low, high) + 1
+        left, right = (count * rate for count, rate in pairs)
+        return (left + right).scaleb(-PLACES).quantize(QUANTUM, rounding=ROUND_HALF_EVEN)
+
+
+def main(argv):
+    if argv:
+        return _invalid('This program takes no arguments.')
+    try:
+        req = json.load(sys.stdin.buffer, parse_float=Decimal, parse_constant=_reject_constant)
+    except (OSError, ValueError, RecursionError, ArithmeticError):
+        return _invalid('Read one JSON request object on stdin.')
+    if not isinstance(req, dict):
+        return _invalid('The request must be an object.')
+    a = req.get('a')
+    if not isinstance(a, dict) or a.get('format') != FORMAT or not isinstance(a.get('value'), dict):
+        return _invalid(f'a must be a {FORMAT} stat.')
+    value = a['value']
+    for field in COUNTERS:
+        count = value.get(field)
+        if count is not None and type(count) not in (int, Decimal):
+            return _invalid(f'a.value.{field} must be a number or null.')
+    model = value.get('model')
+    if model is not None and not isinstance(model, str):
+        return _invalid('a.value.model must be a string or null.')
+    target = req.get('to')
+    if not isinstance(target, str):
+        return _invalid('to must name a target format.')
+    if target != TARGET:
+        return _reply(CANNOT_ANSWER, {'reason': 'no_conversion', 'from': FORMAT, 'to': target})
+    for field in COUNTERS:
+        count = value.get(field)
+        if count is None:
+            continue
+        if count < 0:
+            return _invalid(f'a.value.{field} must be non-negative.')
+        if field in CHANNELS and abs(Decimal(count).adjusted()) > MAX_ADJUSTED:
+            return _invalid(f'a.value.{field} must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
+    inputs = req.get('inputs')
+    if not isinstance(inputs, dict):
+        return _invalid('inputs must be an object.')
+    if 'price' not in inputs:
+        return _missing(['inputs.price'])
+    try:
+        currency, basis, models = _read_prices(inputs['price'])
+    except ValueError as exc:
+        return _invalid(str(exc))
+    missing = [f'a.value.{field}' for field in ('model', *CHANNELS) if value.get(field) is None]
+    unknown = value.get('unknown', 0)
+    if unknown is None or unknown > 0:
+        missing.append('a.value.unknown')
+    if missing:
+        return _missing(missing)
+    if model not in models:
+        return _missing([f'inputs.price.value.models.{model}'])
+    try:
+        amount = _amount(value, models[model])
+    except (DecimalException, ValueError):
+        return _invalid('The converted amount is outside the supported decimal range.')
+    basis_json = f', "basis": {json.dumps(basis)}' if basis == API_BASIS else ''
+    print(f'{{"format": "{TARGET}", "value": {{"amount": {amount}, "currency": {json.dumps(currency)}{basis_json}}}}}')
+    return OK
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
