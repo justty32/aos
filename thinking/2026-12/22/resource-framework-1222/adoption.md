@@ -58,7 +58,7 @@ resource-framework-1222 的採納表：合稿檢查（astra、argon）、fable �
 | 2-4 | 第 3 步讓一筆快照有兩個 epoch | eca 只報 cgroup 的計數器；記帳那條不即時提供 |
 | 2-5 | llm kernel 怎麼知道帳被刪了 | 帳本旁放一個 epoch 記號檔，刪帳的人換掉它；手改偵測不到，規範寫明 |
 | 2-6 | 價格把美元寫死 | 價格讀數帶 `currency`，換算照抄（修正 8） |
-| 2-小 | `attention.used/1` 沒寫種類與比大小 | 補上 |
+| 2-小 | `attention.used/v1` 沒寫種類與比大小 | 補上 |
 | 3-a～c | 價格帶幣別沒寫進設計；注意力累計的 epoch 規則；程式數 3 應為 4 | 補上 |
 
 ## Argon 審計畫（A 審查 7 點、B 提案 5 點）
@@ -66,13 +66,13 @@ resource-framework-1222 的採納表：合稿檢查（astra、argon）、fable �
 | # | 內容 | 收不收 | 理由／改法 |
 |---|---|---|---|
 | A1 | llm kernel、eca-kernel 今天根本沒有 `readings`，「原樣不變」不成立 | 收 | opus 查過 lib 屬實。沒有的地方，不帶參數的 `readings` 退 2 並列出提供哪些格式；attention 的原樣不變另測（設計修正 6） |
-| A2 | attention 的「一則花多少」和「累計用了多少」混成一個型別 | 收 | 拆成 `attention.read/1` 與 `attention.used/1` |
+| A2 | attention 的「一則花多少」和「累計用了多少」混成一個型別 | 收 | 拆成 `attention.read/v1` 與 `attention.used/v1` |
 | A3 | 錢的加減用浮點會錯；`currency` 不能丟沒有鍵 | 收 | 同 fable 6、7 |
 | A4 | 沒顧到 speccheck、上層 readme 目錄、安裝會不會帶上程式 | 收 | 寫進「基本規矩」 |
-| A5 | `eca.scope/1` 的 CPU 單位沒定；tokens 多了 `from` | 收 | 定 `cpu_usec`，帳本的 `cpu_sec` 乘一百萬投影；`from` 拿掉 |
+| A5 | `eca.scope/v1` 的 CPU 單位沒定；tokens 多了 `from` | 收 | 定 `cpu_usec`，帳本的 `cpu_sec` 乘一百萬投影；`from` 拿掉 |
 | A6 | 程式壞掉與協定內的失敗沒分開；測試漏 `part`、`match` 等 | 收 | `OpError` 與 `Broken` 分開；測試補齊 |
 | A7 | 新測試沒登記進 `test/run` 與 README；第 2～4 步沒寫測試檔名 | 收 | 每步寫明測試檔並登記 |
-| B1 | 時間換錢用通用的「每小時多少錢」，不綁使用者時薪 | 收 | `cost.hourly/1`；使用者的時薪只是它的一個來源（設計修正 4） |
+| B1 | 時間換錢用通用的「每小時多少錢」，不綁使用者時薪 | 收 | `cost.hourly/v1`；使用者的時薪只是它的一個來源（設計修正 4） |
 | B2 | 第 2 步就做 aos-C 那句的端到端測試 | 收 | 三種情況：有價、沒價、換不了 |
 | B3 | lib 給一個純函式算宣稱檔的位置 | 收 | `claim_path` |
 | B4 | 新型別的 decl 也跑 `test/fit` | 收 | 第 1 步起 |

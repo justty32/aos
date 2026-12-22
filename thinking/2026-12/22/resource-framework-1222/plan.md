@@ -11,11 +11,11 @@ Paths are under `proto9/`. `<home>` is the folder the user picks in U1 (recommen
 1. A label field may carry `"keep": true`: `merge_by` refuses with `invalid` unless that label is in `by` (money's `currency`).
 2. A number field may carry `"decimal": N`: the lib and programs read it through its shortest decimal text (`parse_float=Decimal` or `Decimal(repr(x))`), never as a binary float, round results to N places half to even and write a JSON number; a program rounds the decimal fields it produces (`check-type` samples test it); compare uses unrounded values. Money's `amount` is a JSON number with `"decimal": 6`.
 3. A program that breaks (stdout not one JSON object, exit other than 0/1/2, over the timeout) raises a separate lib error `broken` with `detail`; it is never `unsupported` or `missing`, and the lib never falls back to the declared rule. Default timeout 5 s.
-4. Time converts to money with `inputs.rate` of format `cost.hourly/1` (money per hour, with currency). What the user's hour is worth is one producer of such a rate, not part of the time type.
-5. Input formats (`llm.price/1`, `cost.hourly/1`) are a spec page each, no `type.json`, never run.
+4. Time converts to money with `inputs.rate` of format `cost.hourly/v1` (money per hour, with currency). What the user's hour is worth is one producer of such a rate, not part of the time type.
+5. Input formats (`llm.price/v1`, `cost.hourly/v1`) are a spec page each, no `type.json`, never run.
 6. On a kernel that has no `readings` today (the llm kernel, the eca-kernel), bare `readings` exits 2 and names the formats it offers; where `readings` exists (attention) the bare reply stays byte-identical.
 7. Money has no declared scalar (its unit is the currency); it ships a `.scalar` program returning `unit` = `currency`.
-8. A snapshot has one `epoch`. `llm.price/1` carries `currency`; tokens' `.convert` copies it to the result.
+8. A snapshot has one `epoch`. `llm.price/v1` carries `currency`; tokens' `.convert` copies it to the result.
 
 ## Ground rules
 
@@ -34,8 +34,8 @@ Spec `<home>/type/`:
 
 Spec `<home>/claim/` (its own folder, in U1 and design §12): assessment, timing keys (`event` one level deeper), `X/cost.json` and hidden `.F.cost.json` (U3 may rename), measurers (`measure`, subject on stdin, assessment on stdout, exit 3 per base `call.md`), the match lists.
 
-Spec `<home>/money/`: `cost.money/1` (`amount` with `decimal: 6`, `currency` label with `keep`), declared compare on `amount`; `.scalar` (amendment 7); `.convert` (currency exchange, `inputs.currency` and `inputs.rate` required); `samples.json`; `decl/`.
-Spec `<home>/time/`: `cost.time/1` (`sec`), compare and scalar on `sec`, `to` money with `inputs.rate` (`cost.hourly/1`); `.convert`; `samples.json`; `decl/`. Spec page `<home>/hourly.md` (amendment 5).
+Spec `<home>/money/`: `cost.money/v1` (`amount` with `decimal: 6`, `currency` label with `keep`), declared compare on `amount`; `.scalar` (amendment 7); `.convert` (currency exchange, `inputs.currency` and `inputs.rate` required); `samples.json`; `decl/`.
+Spec `<home>/time/`: `cost.time/v1` (`sec`), compare and scalar on `sec`, `to` money with `inputs.rate` (`cost.hourly/v1`); `.convert`; `samples.json`; `decl/`. Spec page `<home>/hourly.md` (amendment 5).
 
 Lib `lib/base/aosstat.py`: pure `check`, `add`, `sub`, `merge`, `merge_by`, `diff`, `compare`, `scalar`; `ops(type_dir, timeout=5)` with the six operations plus `diff`; `part`, `match`, `limit_reading`; `claim_path(path, is_dir)` → `X/cost.json` or `dir/.F.cost.json`, no I/O. Errors: `OpError` (reason, missing, from, to, detail) and `Broken` (detail).
 
@@ -47,24 +47,24 @@ Verify: `proto9/test/run` base vs new (only the new harness differs); speccheck;
 
 ## Step 2: LLM tokens
 
-- `spec/llm/costs/tokens/`: `llm.tokens/1` with `model` (label), `calls`, `in`, `out` (counters), as in the design. The caller is the snapshot's `series`; no `from` field, no `sec` (time is its own type). Compare on `in`,`out`; scalar `in+out` tokens; `to` money needing `inputs.price`; `.convert`; `samples.json`; `decl/`.
-- `spec/llm/costs/price.md`: `llm.price/1`, price per input and output token per model, with `currency` (an input format).
-- `lib/llm/kernel/llmkstat.py`: ledger row → `llm.tokens/1` value (one row = one call; unknown tokens `null`; `t`, `preset`, `rc`, `sec` dropped), and snapshots per series from the ledger.
-- The llm kernel answers `readings llm.tokens/1` (one line per caller and model) and bare `readings` per amendment 6. Epoch: a token in a file beside the ledger, made with it; a missing token or ledger makes a new one; whatever deletes ledger rows renews it. So a restart keeps the epoch. Hand edits are not detected, and the spec says so.
+- `spec/llm/costs/tokens/`: `llm.tokens/v1` with `model` (label), `calls`, `in`, `out` (counters), as in the design. The caller is the snapshot's `series`; no `from` field, no `sec` (time is its own type). Compare on `in`,`out`; scalar `in+out` tokens; `to` money needing `inputs.price`; `.convert`; `samples.json`; `decl/`.
+- `spec/llm/costs/price.md`: `llm.price/v1`, price per input and output token per model, with `currency` (an input format).
+- `lib/llm/kernel/llmkstat.py`: ledger row → `llm.tokens/v1` value (one row = one call; unknown tokens `null`; `t`, `preset`, `rc`, `sec` dropped), and snapshots per series from the ledger.
+- The llm kernel answers `readings llm.tokens/v1` (one line per caller and model) and bare `readings` per amendment 6. Epoch: a token in a file beside the ledger, made with it; a missing token or ledger makes a new one; whatever deletes ledger rows renews it. So a restart keeps the epoch. Hand edits are not detected, and the spec says so.
 - Tests `test/llm/stat.sh`: projection of real-shaped rows; convert with and without the model's price; two readings around a fake-model call diff to that call; restart keeps epoch, deleting the ledger (renewing the token) changes it. One end-to-end fixture of the design §11 walkthrough: priced, unpriced (`missing inputs.price`), unconvertible type (`no_conversion`).
 - Not here: who produces a price reading (proto9 has none; llm_proxy's table is outside aos).
 
 ## Step 3: eca
 
-- `spec/agent/eca/kernel/costs/`: `eca.scope/1` (`cpu_usec` counter, `mem` gauge, `mem_peak` peak; the ledger's `cpu_sec` is projected ×1e6), `eca.load/1` (`running`, `mem` gauges).
+- `spec/agent/eca/kernel/costs/`: `eca.scope/v1` (`cpu_usec` counter, `mem` gauge, `mem_peak` peak; the ledger's `cpu_sec` is projected ×1e6), `eca.load/v1` (`running`, `mem` gauges).
 - The eca-kernel answers `readings <format>` and bare `readings` per amendment 6. `cpu_usec` reads the cgroup counter only; epoch = the cgroup's life. Booked CPU (rebased by `--again`) is not offered live; it stays in the ledger.
 - Tests `test/eca/stat.sh`: two readings around a fake slot diff to its use; across `--again` the epoch and the counter go on; a recreated scope changes epoch.
 
 ## Step 4: attention
 
-- `spec/user/attention/` (his example folder): `attention.read/1`, what one item costs to read (`chars`, `lines`, `terms`, `figures`, `options`): declared compare only, no scalar (no single unit); `to` time needing `inputs.speed` (seconds per unit of each field, format on a page beside it). `attention.used/1`: the persisted totals (`asks`, `notes`, `high`, `do`, `chars_used`, `tr_chars`) as counters plus `waiting` as a gauge, compare declared on all counters, no scalar, with the projection from today's flat `readings` line.
-- Epoch for `attention.used/1`: the attention spec states when its persisted totals reset (rows dropped, file recreated) and that the epoch changes then.
-- `attention readings attention.used/1`; bare `attention readings` byte-identical (tested).
+- `spec/user/attention/` (his example folder): `attention.read/v1`, what one item costs to read (`chars`, `lines`, `terms`, `figures`, `options`): declared compare only, no scalar (no single unit); `to` time needing `inputs.speed` (seconds per unit of each field, format on a page beside it). `attention.used/v1`: the persisted totals (`asks`, `notes`, `high`, `do`, `chars_used`, `tr_chars`) as counters plus `waiting` as a gauge, compare declared on all counters, no scalar, with the projection from today's flat `readings` line.
+- Epoch for `attention.used/v1`: the attention spec states when its persisted totals reset (rows dropped, file recreated) and that the epoch changes then.
+- `attention readings attention.used/v1`; bare `attention readings` byte-identical (tested).
 - Tests in `test/misc/p-attention.sh`. Producing a speed or an hour-value reading is a new feature: ask him first, not in this step.
 
 ## Step 5: claims and measurers in use (optional)

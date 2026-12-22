@@ -18,12 +18,12 @@ A spec folder, e.g. `spec/llm/costs/tokens/`:
 - `decl/`: checks against the cost contract (§12), run on sample operands.
 
 ```json
-{"format":"llm.tokens/1",
+{"format":"llm.tokens/v1",
  "fields":{"model":{"kind":"label"},"calls":{"kind":"counter","unit":"call"},
   "in":{"kind":"counter","unit":"token"},"out":{"kind":"counter","unit":"token"}},
  "compare":{"fields":["in","out"]},
  "scalar":{"unit":"token","sum":["in","out"]},
- "to":{"cost.money/1":{"inputs":{"price":{"format":"llm.price/1","required":true}}}}}
+ "to":{"cost.money/v1":{"inputs":{"price":{"format":"llm.price/v1","required":true}}}}}
 ```
 
 **Kinds** give add, sub and merge with no program:
@@ -88,8 +88,8 @@ A proc may answer `readings`. The bare word keeps today's flat line where one ex
 
 ## 5. Hubs and conversion
 
-- **Hubs.** `cost.money/1` (`amount` with `decimal: 6`, label `currency` with `keep`; a `.scalar` program whose unit is the currency) and `cost.time/1` (`sec`; to money with `inputs.rate` of `cost.hourly/1`, money per hour; what the user's hour is worth is one producer of it). A hub is an ordinary type others choose to convert to. The money spec states decimal precision and rounding; compare comes before display rounding.
-- **Currency exchange.** `cost.money/1` lists itself in `to`. Its convert takes `inputs.currency` (the target) and `inputs.rate`, both required.
+- **Hubs.** `cost.money/v1` (`amount` with `decimal: 6`, label `currency` with `keep`; a `.scalar` program whose unit is the currency) and `cost.time/v1` (`sec`; to money with `inputs.rate` of `cost.hourly/v1`, money per hour; what the user's hour is worth is one producer of it). A hub is an ordinary type others choose to convert to. The money spec states decimal precision and rounding; compare comes before display rounding.
+- **Currency exchange.** `cost.money/v1` lists itself in `to`. Its convert takes `inputs.currency` (the target) and `inputs.rate`, both required.
 - **One hop, declared under `to`, named by the caller.** No search, no preferred hub. Attention → time → money is two calls; the caller sees both rates.
 - **Cost in X against a limit in Y.** The caller picks the common type (often Y), converts what is not in it, then runs that type's compare.
 - **Order of failure.** First the target: no `to` entry is `no_conversion` with `from` and `to`, even if a `.convert` program exists. A declared target with no program and no rule is `unsupported`. Then inputs and operand holes: `missing`. Never zero. What follows (refuse, allow, ask) is the caller's rule.
@@ -113,11 +113,11 @@ One JSON object is one source's view of one subject. Several views are several o
  "source":{"by":"/tools/chat","method":"self","at":"2026-12-22T08:00:00Z"},
  "needs":{"commands":["claude"],"network":true},
  "traits":{"effects":["network"],"idempotent":false},
- "cost":{"start":{"eca.load/1":{"running":1,"mem":400000000}},
-  "rate":{"eca.scope/1":{"cpu_usec":300000}},
-  "run":{"llm.tokens/1":{"model":"m","calls":1,"out":null}},
-  "event":{"compact":{"llm.tokens/1":{"model":"m","out":600}}},
-  "overall":{"llm.tokens/1":{"model":"m","in":20000,"out":4000}}}}
+ "cost":{"start":{"eca.load/v1":{"running":1,"mem":400000000}},
+  "rate":{"eca.scope/v1":{"cpu_usec":300000}},
+  "run":{"llm.tokens/v1":{"model":"m","calls":1,"out":null}},
+  "event":{"compact":{"llm.tokens/v1":{"model":"m","out":600}}},
+  "overall":{"llm.tokens/v1":{"model":"m","in":20000,"out":4000}}}}
 ```
 
 - `source.method`: `self`, `source` (read the code), `run` (measured), `human`; an open word. A statement, not proof.
@@ -143,7 +143,7 @@ Any callable that takes a subject and returns an assessment: a program reading s
 Not inheritance. The object says what it has, the kernel says what it can manage, and they match where both name the same **interface**: a type plus how it is offered, by claim or by live `readings`.
 
 - Object's side: the types in its claim, and those its spec lists as live.
-- Kernel's side: a list in its spec, e.g. `[{"format":"eca.load/1","via":"claim"},{"format":"eca.scope/1","via":"readings"}]`.
+- Kernel's side: a list in its spec, e.g. `[{"format":"eca.load/v1","via":"claim"},{"format":"eca.scope/v1","via":"readings"}]`.
 - The caller is handed both sides; nothing is discovered. Empty is a valid result.
 
 A kernel can manage an object that never heard of it, using a measured assessment in place of a claim. Stacked kernels seeing the same work must not add their readings.
@@ -154,7 +154,7 @@ A kernel can manage an object that never heard of it, using a measured assessmen
 
 - On a `type.json` dict, never running a program: `check`, `add`, `sub`, `merge`, `diff` (continuity, then sub), and `compare` and `scalar` where a rule is declared.
 - `merge_by(items, by)` gives a list of stats: it groups by the `by` labels and drops the other labels before merging each group. Dropping is the caller's explicit choice. A label marked `keep` (money's `currency`) is never dropped; `merge_by` then refuses with `invalid` unless it is in `by`.
-- `ops(type_dir, timeout=)` binds one type folder the caller chose and returns the six operations, each taking `inputs={}`, plus `diff`, which checks continuity and then calls the bound sub. A program in the folder wins, else the declared rule, else `unsupported`. Merge returns one stat. Failure is one exception with `reason` and `missing`; a broken program is a separate `broken` error. `claim_path(path, is_dir)` gives `X/cost.json` or `.F.cost.json`, no I/O. Input formats (`llm.price/1`, `cost.hourly/1`) are a page each, no `type.json`.
+- `ops(type_dir, timeout=)` binds one type folder the caller chose and returns the six operations, each taking `inputs={}`, plus `diff`, which checks continuity and then calls the bound sub. A program in the folder wins, else the declared rule, else `unsupported`. Merge returns one stat. Failure is one exception with `reason` and `missing`; a broken program is a separate `broken` error. `claim_path(path, is_dir)` gives `X/cost.json` or `.F.cost.json`, no I/O. Input formats (`llm.price/v1`, `cost.hourly/v1`) are a page each, no `type.json`.
 - `part(assessment, when, format, event=None)`, `match(offered, managed)`, `limit_reading(row, used, cand=None)` as on 12-21.
 - Reading a claim never binds or runs anything. No native hook: a kernel wanting speed writes the same contract itself.
 
@@ -162,8 +162,8 @@ Out: judging, waiting, windows, `per` rules, ledgers, sampling, picking a rate, 
 
 ## 11. Walkthrough: `if agent-alice-def.cost<be_money>() > 100 USD`
 
-1. Read alice's claim; select one `cost.overall` entry, say `llm.tokens/1`.
-2. Get that type's folder (U2), read `to`. No `cost.money/1`: report "alice's cost has no conversion to money".
+1. Read alice's claim; select one `cost.overall` entry, say `llm.tokens/v1`.
+2. Get that type's folder (U2), read `to`. No `cost.money/v1`: report "alice's cost has no conversion to money".
 3. No price reading: `missing`, `inputs.price`. Else `convert`, then money's `compare` with `{"amount":100,"currency":"USD"}`; `incomparable` is reported, not guessed.
 
 ## 12. The contract and spec homes
@@ -187,7 +187,7 @@ Steps, each useful alone (details in plan.md): (1) contract, claim, money, time,
 - `spec/kernel/`: his other suggestion; reads as kernel-only.
 
 **U2. Type names.**
-- Dotted, `llm.tokens/1` (astra, argon): the name says what is meant; moving a folder renames no stored record. The caller's own name → folder list (like the kernel's list in §9) gives the folder; a reader with only a name from a claim needs that list first.
+- Dotted, `llm.tokens/v1` (astra, argon): the name says what is meant; moving a folder renames no stored record. The caller's own name → folder list (like the kernel's list in §9) gives the folder; a reader with only a name from a claim needs that list first.
 - Spec path, `llm/costs/tokens/1` (fable): the name is the folder under `spec/`; no list is needed. Moving a spec renames the type; old records keep the old name.
 
 **U3. Claim file name.**
