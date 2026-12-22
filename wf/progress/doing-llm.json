@@ -1,18 +1,7 @@
 {
   "_title": "進行中：llm",
-  "llm-kernel-tails": {
-    "title": "llm kernel 收尾：都做完了，等換版",
-    "status": "open",
-    "what": "preset 一串模型那條已上線（c2710b86d）。preset 說明欄 12-21 由 preset-about-1221 補上（規範、decl、程式、手冊、測試；原先說「規範有」不對，規範也是那次才補）。llmkpart 的 RecursionError 已接住（退 2）；outbox.json 讀不懂不起（audit-tails-1220）。這些都只在 repo。",
-    "next": "換版後在活樹看 aos req <L> llm presets 有第四欄（名單沒寫 about 就空著）；看過即可刪本條。",
-    "see": [
-      "[preset-about-1221](../thinking/2026-12/21/preset-about-1221/README.md)",
-      "`git show 25acec573`"
-    ],
-    "since": "2026-12-18"
-  },
   "llm-iface-3": {
-    "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖、生圖（openai-image-gen、fsm-image-gen）都已做；等換版",
+    "title": "llm 介面分三節＋兩條路：規範、直連、llm kernel 掛 agent、看圖、生圖都做了、兩台都裝了；剩 proto9/README.md 的 src 清單一句",
     "status": "open",
     "what": [
       "12-16 晚（家機）他裁：$AOS_HOME 清單照裝；看圖做成擴充 image（甲）；生圖支線 image-gen.md；litellm 留在範例 defs/fsm、直連程式改名 openai-text 等；通用格式名（OpenAI API 格式）可以寫；$AOS_LLM_KERNEL 相對路徑算叫不起來。",
@@ -21,8 +10,8 @@
       "12-21 image-gen-1221 做完第四、五步：10a9d6065（llm 側：openai-image-gen、assistant 的圖交回模型、llmkconf 認 media_out、fake-llm drawpic）與第二次交（agent 收下回覆的圖、not kept、src/fsm-image-gen）。真端點 4 張（proxy 的 Responses、最小模型 low、訂閱那條）：直連畫與改、暫存樹 fsm-image-gen 經 llm kernel 畫與改，都過。"
     ],
     "next": [
-      "換版（窗口）：之後活樹才有 openai-image-gen 與 src/fsm-image-gen；要用的 llm kernel conf 登記 smart-and-can-draw-image，media 與 media_out 都登、llm 指 openai-image-gen（範例見 thinking/2026-12/21/image-gen-1221/README.md 真端點 3）。",
-      "別線佔著的檔，空了補一句：lib/llm/README.md 列 openai-image-gen、install/handbook/source.md 的 src 清單加 fsm-image-gen（human-ack-1221）；proto9/README.md 的 src 清單（已超過 4 KB，先整理）；lib/agent/README.md、docs/modules.md 補 agentmedia 的 media_reply 等（agent-clear-1221）。",
+      "兩台安裝都有 openai-image-gen 與 src/fsm-image-gen（reinstall-tidy-1222 看過）；要用的 llm kernel conf 登記 smart-and-can-draw-image，media 與 media_out 都登、llm 指 openai-image-gen（範例見 thinking/2026-12/21/image-gen-1221/README.md 真端點 3）。",
+      "lib/llm/README.md、handbook/source.md、docs/modules.md 已補；剩 proto9/README.md 的 src 清單加 fsm-image-gen（已超過 4 KB，先整理）。",
       "status-pictures 第 3 步等的就是這個，現在可以接著做（不在 image-gen-1221）。"
     ],
     "see": [

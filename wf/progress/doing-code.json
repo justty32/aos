@@ -34,61 +34,25 @@
     "since": "2026-12-19"
   },
   "next-reinstall": {
-    "title": "下次換版要帶進活樹的：共用小工具、ns 連結修正、peek 說實話、attention 數字、llm 兩個邊緣洞、.decl v2、cost 退場、沙盒擋路 1 與 3、eca kernel 寫在 llm 那行、信只剩四個必要鍵（status 拿掉）、source folder 帶 timer 檔；換完設 eca-kernel 上限、各 eca 寫上 --eca-kernel",
+    "title": "換版後剩的活樹動作：12-20～12-21 交的程式兩台都裝了（公司 12-22 08:08 裝 5770aa8e0、家機 12-21 19:11 裝 57bd13459），換完看都對過；剩下面三件",
     "status": "open",
     "what": [
-      "12-20 換版（c2710b86d）之後交的程式，都只在 repo：fc13e13fa、cebec6245、99b7a4300（aosfile、aostime、aoslimit，拆了 30 多個檔）；0ae1c48b3、e1c1e3ec0（kernns 拆檔、--ns 的 .exec 是連結也能起）；b62ea40d9（llm 那行叫不起來時 peek 印 a2a: off）；e0c12f81f（attention 拒絕行數字照規範）。",
-      "18e9f293a（llm-edge-1220：上游 UTF-16 錯誤內容裡跳脫寫的金鑰不再漏出；hook 只查一次目標、在計數前，第二次卡住不再讓 hook_seal 無限等）；只有測試驗過（proto9/test 的 llm-edge），換完不必另看。",
-      "decl-v2-1220：4805c2b82（規範）、27422bfc2（不再寫 X/.decl）、2fdfdeea2（v1 宣告程式退場；bin/aos-decl-check、bin/aos-inst；aos decl 只剩 --check X --spec Y）、15657214b（工具 aos_decl、aos_call 拿掉，eca-claude、fsm-text、fsm-image 少一支 aos_decl）。",
-      "ada71a8f8（ns-blockers-1220：--ns 清單可列同一個 kernel 底下別隻的 sock；外層 rest: ro 時裡面還能再 --ns）；只有測試驗過（proto9/test 的 ns-sock、ns-nest-ro），換完不必另看。",
-      "cost-rm-1220：db355c0fa（整個宣告成本退場：aos cost 子指令、X/.cost、base/cost 與 cmd/cost 兩頁；aos cost 現在是 unknown subcommand）；換完不必另看，活樹裡若有 .cost 檔只是沒人讀。",
-      "eca-slot-1220：85de59327（eca kernel 改寫在 eca 的 llm 那行：eca-llm、aos-eca-run 收 --eca-kernel <K>，AOS_ECA_KERNEL 整個拿掉；那行沒寫的 eca 不問不算）；活樹現在沒有 eca 用 eca-kernel，換完照舊不算；要哪幾隻寫上 K 見進度 eca-kernel，要他說。",
-      "mail-v2-1220：c4a0c5a1f（信只剩 id、from、to、title 必要，status 整個拿掉、send --status 退 2，其他鍵照帶；寄信各處不再帶 --status）、938fa9654（wf 回報規矩改成標題開頭寫 DONE: 等）；proto9/test 的 mail 21 項過。chores_out.py 跟 repo 走：交件後到換版前，chores 三個鐘的信會被舊安裝拒收（頁照寫）。",
-      "timer-src-1220：a923c606f（source folder 的 S/agent/timer/timers.json：timer 每次起來在 ready 前照檔按名字套；timerproc 收 X S、ls -j 多 \"source\"）；proto9/test 的 fit 裡 agent-timer 15 條過。活樹現在沒有 source folder 帶這個檔，換完照舊。",
-      "llm-from-1220：8e2da059b（agent 叫 llm 時 stdin 帶 \"agent\"＝自己的根，llm kernel 沒 --from 就拿它當呼叫者；--from 照收且優先；壞 \"agent\" 退 2）；proto9/test 的 llm-from 23 項過、test/run 486 過。兩邊要一起換：只換 kernel 不換 agent，沒 --from 的行記成 -。",
-      "fix-mismatch-1220：c76441d33（bin/ 不再裝八個沒 aos- 的舊名字；proclib 寫 X/state；proc hook 的 -b 只准 before_；aos stat 不給路徑＝cwd）、0a625e064（mail show 先印信的鍵；llm call --from 有空白退 2；呼叫者 stdin 太深退 2 不再漏 RecursionError）、51378f7cf（llm 程式答 help；規範 tooldef 搬成 llm/tooldef/readme.md，handbook 的 iface 引用跟上）；proto9/test/run 929 過。換完不必另看：活樹唯讀查過沒有實例用舊 bin/ 名字（eca-llm、kernel、webchat…），若有人手寫過 $AOS_HOME/bin/<舊名> 會找不到，改成 aos-<名>。",
-      "newcomer-fix-1220 那個 commit（新人卡點：eca 畫面停在 Claude Code 信任框時 agent ask 的錯誤直接說「在等信任這個夾、接上答一次」並給 attach 那行；系統提示 system.md 多一條「在你底下起一隻看 handbook/kernel-agent.md」，手冊目錄多 kernel-agent；mail help send 多 stdout 一行；安裝末尾 note 多信任框兩行）；proto9/test/run 全過、scratch 裡真的開畫面驗過信任框那句。換完不必另看；舊的 agent 留著舊系統提示，要新的就重起。",
-      "wave1-tails-1220 那個 commit（aos-eca-usage 用法錯一律一行 error:、碼 2，不再印 argparse 的兩行 usage；-h 照印）；proto9/test 的 base-fixes 驗過。換完不必另看。",
-      "portable-1220 那個 commit（存檔路徑在 $AOS_HOME 底下改寫成 $AOS_HOME/…：kernel 名單的 target、cwd、--ns 清單，agent 的 save.json、timer 的 list.json、llm 與 webchat 的 hooks.json；X/agent/mail/.exec 與 X/eca/.exec 從絕對連結改成一支讀 AOS_HOME 的小程式加 meta.json 的 mapping；出廠 src 的 .exec、工具、hook 全改小程式，cp -r 出去就能跑）；proto9/test/run 1974 過（含新 portable-move）。舊檔照讀（絕對路徑照用），下次存檔自己變新寫法；反過來，退回這個 commit 以前的程式讀不懂 $AOS_HOME/…（kernel 會把那幾隻記成起不來），要退版先把那幾個鍵改回絕對路徑。",
-      "audit-fix-sec-1220（631308196 eca 護欄 $TMPDIR 沒設與連結；546133da6 usage.jsonl 遮被拒呼叫、新建 0600；5db480ac2 ns 箱子經可寫處的連結或清單檔放在可寫處就拒絕 start；8531cd479 rest:hidden 一律 pid namespace、setsid 子行程跟著收、rest:ro 蓋 session bus；76005e9c1 blueprint；a9ee66f60 peer 不跟 hub 來的連結）；proto9/test/run 全過＋六支新測試各自跑過。換完看：spec-translator（唯一用 --ns 的，清單在 aos-private、cwd 是 instance，唯讀查過不受影響）照常起、照常回；peer 下次同步會刪掉副本裡的連結（只刪連結本身），照常收發。",
-      "audit-fix-core-1220（ece5e11d7、892f534d5、fb7b29b1a、a2f3e380f、5fd1c6fb1、a2bfc8e20）：kernel 的 kill 與 start 撞在一起不再留下沒人管的程序、kill 途中 kernel 停下記 stopped 不再被叫醒、起來喚醒途中被叫停就不再喚；proc id 不能叫 help（exec --name help 拒，目標檔名叫 help 的取 help-2）；proc 的 hooks 檔（如 llm/hooks.json）在但讀不了時那隻不啟動、log 點名那檔；agent 停下時收掉正在跑的擋路 hook；ext add kernel／attention 失敗不留半套；agent ask -t nan|inf 退 2；mail send 不回 124–127；hook／tools rm|get、llm call 收 -- <名>；save.json 多存還沒進回合的訊息（kill -9 後照樣跟下一句送）。proto9/test/run 2026 過。換完看一件：活樹若有哪隻 proc 起不來，看它的 log 是否點名一個讀不了的 hooks.json（之前是悄悄當沒有 hook），修好或刪掉那檔再 start。舊 save.json 沒有 inbox 照讀。",
-      "updatable-1220 那個 commit：agent 在 save.json 多存一份「當初從原始碼夾拿的」（original）；新字 src diff、src merge（agent 照三方比對，kernel、llm kernel、eca kernel、webchat 印空）；save.json、webchat 的 sessions.json 在但讀不懂時不起、log 點名、檔不動（之前是當沒存、從原始碼夾重來再蓋掉）。換完看：（1）活樹若有哪隻起不來，看 log 是否點名讀不了的 save.json 或 sessions.json；（2）舊 agent 沒有底，aos req <X> src diff 會把跟原始碼夾不同的每一項列成 conflict，這是對的；別急著 merge（merge 留 X 的並寫好底，之後才分得出誰改的）。",
-      "audit-fix-misc-1220（7fd95c5b2、38169a1d2、2c83f3183、b7730119b、658bf9af6、ab31066f4 與後面四個）：decl-check 守時限、只看結束碼；上游回壞的 200 時 llm kernel 照失敗報、記帳；webchat send 的「送了沒等到完整答案」從 3 改成 7（wca 已跟上），-t inf/nan 退 2；timer 跨夏令時間守鐘點、鐘的執行緒出錯不停、timer rm -- <名>；attention 管家答過的 ask 仍算開著（可撤回、會到期）；裝好的程式不再寫 __pycache__ 進 home；json_get／index_view 只讀一般檔；eca kernel 停機時不發名額。只改文件與規範的：eca kernel 那行補 --dangerously-skip-permissions、mail 投遞寫成 door、tooldef 以程式為準。換完看一件：自己寫的腳本或 agent 若照 webchat 的 exit 3 判斷「送了沒答完」，改看 7。",
-      "portable-tails-1220 那個 commit（peer 改可搬：stub 的 agent/mail/.exec、N/peer/.exec、.src/eca-peer-<M> 的 .exec 從連進安裝的連結改成小程式加 meta.json 的 mapping，來源夾的工具與 hook 也是小程式）；proto9/test/run 全過。活樹若有港口：換完第一次 sync 會把每個 stub 的舊連結換成小程式，重跑 aos-peer-setup 會把 N/peer/.exec 與來源夾的連結換掉並說出來；不必手改。lualib、blueprint、文件不裝。",
-      "audit-fix-sec-1220 第 11 項 HTTP 半（webchat 的 HTTP 埠只收 Host 是 127.0.0.1:<port> 或 localhost:<port> 的請求，同時 32 條、卡 60 秒斷）：換完看分頁腳本照常輪詢、webchat send 照常回；腳本若用別的名字連（例如機器名），會收到 403，改成 127.0.0.1 或 localhost。",
-      "12-21 公司換版（41270db2e，他 08:04 自己裝）後 alt 做：chores timer_failed hook 去 --status、三個鐘帶 -o 重掛；sol/sol2/astra 去 --from；刪 28 個舊 X/.decl（備份 ~/aos/scratch/old-decl-1221.tgz）；test 的 llm 改 aos-webchat-llm；maigpt 分頁 0.3.11 帶 token，wca 跑通一輪；win-mail 收無 status 的信（aos-comp-wsl e5a113f，未推）。astra 原始碼還在 scratch，comp-wsl 在搬。",
-      "webchat-pageerr-1221：W 不把頁面拒收記成已送出、gap 從上一件做完起算；換完重起 webchats-maigpt 的 W（MaiGPT conf gap 5 等 comp-wsl 交），W 與 test 帶 --log。",
-      "preset-about-1221 那個 commit（llm presets 多第四欄：preset 的 \"about\"；decl/main.json 第 6 條改四欄）；proto9/test 的 llm-from 35 項過。換完 llm presets 每行多一個 TAB，沒寫 about 的 preset 第四欄空著；有人照三欄切的話看一下。",
-      "decl-exec-1221 那個 commit（decl 的位置可放可執行檔：Y/decl 或 Y/.decl 是可執行檔＝一條必要檢查，是夾就整棵走、*.json 照舊、其他可執行檔各一條；test/ 不變）：規範在 iface/base/decl.md 與新頁 decl-stdin.md，要重裝 iface 才進活樹；檢查器是 proto9/test 內部工具、不裝。proto9/test/run 2916 過。換完不必另看：現有規範夾的 decl/ 裡沒有可執行檔與子夾，意思不變。"
+      "reinstall-tidy-1222（12-22）逐一對過：本條原列的 commit 全是 5770aa8e0 的祖先；57bd13459 只缺 cf583838b（decl-exec-1221，規範）與 0cd336bb4（chores-move-1221，文件），都不必另看。公司活樹唯讀看過：eca-kernel limits claude 10、agy 3；每隻 eca 的 llm 行有 --eca-kernel；沒有一隻帶 --from；每隻 agent/mail/.exec 是小程式；沒有舊 X/.decl；alt、butler 的 peek status 有 a2a 行，從 ~/aos/mnt/repo-aos/alt 打也對；全部 running、沒有 timer 警告；presets 四欄；aos decl、aos cost 退 2。家機 12-21 晚窗口做完（見 HANDOFF 與 thinking/2026-12/22/reinstall-tidy-1222/README.md）。",
+      "他 12-20 定的上限照做了兩台：「claude code允許同時十個，agy允許同時三個」。以後換版開保險 session 的原話已在 wf/workflows/dev-env/04。"
     ],
     "next": [
-      "等換版：換完看四件：（1）spec-translator 的 5 行 python .exec 改回連到 $AOS_HOME/lib/agent/agent-src 的連結，用 --ns 起得來；（2）aos req <main> eca peek status 的 a2a 行；（3）各 agent 照常收信、timer 照常響。eca 那幾條路共用小工具只驗到 import，換完要看 main 與 llm-proxy 照常；（4）aos decl --check <帶 timer 的 agent> --spec $AOS_HOME/iface/agent/timer 是 fits、aos req <agent> help agent timer 照舊。活樹裡 v1 留下的 X/.decl/*.json 不再有人寫、清或讀，留著無害；要清是刪檔，要他說。 mail-v2-1220 換版時要重做：（5）chores 的 timer_failed 掛鉤 argv 帶 --status FAILED，換版後退 2：先 hook timer_failed rm aos，再照 wf/workflows/dev-env/03-換機.md 新寫法加回（標題 FAILED: chores timer failed、不帶 --status）；（6）aos-private 的管家與 tg 改動同時套上（patch 在 mail-v2-1220 線 scratchpad 的 aos-private-mail-v2.patch，12 檔；清單見 thinking/2026-12/20/mail-v2-1220/README.md），換版前別套；（7）alt 信箱那封派工信叫它用 --status DONE 回報，換版後那條指令會退 2；mail_copy、mail_notify 掛鉤指向 $AOS_HOME，自動跟上。 timer-src-1220 換版後：（8）各 agent 的 timer 照常響、agent status 沒有新的 timer 警告（沒帶 timers.json 的 agent 不受影響）；chores 要不要改從自己的 source folder 起、帶三個鐘，見 thinking/2026-12/20/timer-src-1220/chores.md，夾名與變數名要他點頭。 （9）他 12-20（size-rule-1220 代記）：換完把活樹 eca-kernel 的上限設成 claude code 同時 10 個、agy 同時 3 個（「claude code允許同時十個，agy允許同時三個」）；（10）活樹每隻 eca 的 llm 那行加上 --eca-kernel <活樹 eca-kernel 的路徑>。",
-      "llm-from-1220 換版後：（11）把這六隻 agent 的 llm 那行拿掉 --from <自己的根>（不改也照常，--from 照收）：butler（user/kernel/procs/butler）、fsm-claude、spec-translator（它走 llm-proxy/llm/.sock call）、astra、opus、fable，例如 opus 改成 '$AOS_HOME/bin/aos' req <llm-proxy> llm call --model anthropic-opus --effort high；改完看 llm-proxy 的帳本 from 仍是各自的根、llm queue 照列名字。",
-      "portable-1220 換版後：（12）每隻 agent 起來後 X/agent/mail/.exec 變成小程式（不是連結）、meta.json 多 mapping；寄一封信給睡著的那隻照常進信箱；（13）樹外自己做的原始碼夾（如 spec-translator 那夾）的 .exec 連結照舊能用，要跟著 home 搬就改成 meta.json 寫 {\"mapping\": {\".exec\": \"$AOS_HOME/lib/agent/agent-src\"}}、刪掉連結，要他說；（14）活樹各檔的路徑要等那隻存一次檔（睡、停）才會變成 $AOS_HOME/…，不必手改。",
-      "（他 12-20 授權）換版時把 aos-private 的 spec-translator、butler、opus 的 .exec 絕對連結刪掉，改成 meta.json 的 mapping（$AOS_HOME/…，見 proto9/spec/proc/portable/ 與 portable-1220 README），在活樹上確認起得來；取代先前「spec-translator .exec 改回連結」那件。",
-      "12-20 19:48 他換版（裝 592939edb，dirty no），全部 proc 起來；當晚窗口只做了 chores timer_failed hook 重掛（拿掉 --status，標題改 FAILED: 開頭，試寄過 rc 0）。其餘各項明天做。",
-      "12-20 晚發現（portable 改壞的）：在掛載的 ~/aos/mnt/repo-aos/main 打 aos call eca open -a 會錯成「/home/lorkhan/aos/home/lib/agent takes no requests」。原因：掛載裡的 eca 夾只有 .exec（連到活樹的 stub），沒有 meta.json；stub 設了 AOS_OBJ，但 lib/base/aosmt.py obj_of_self 要求 find_mt(obj) 的 realpath 等於 argv0（eca-attach），碰到 stub 就不認，退回用 argv0 推出 lib/agent。在活樹本身的夾裡打是好的。明天修：obj_of_self 也要認「stub 指向 argv0」，並看掛載要不要帶 meta.json；修完補測試（從掛載與從連結呼叫 eca）。暫時的路：cd ~/aos/run/kernel/procs/repo-aos/kernel/procs/main 再打。",
-      "他 12-20 晚裁（選項框）：兩台信等公司換版——公司還是舊版，收信要 status，家機新版寄過去的會被拒；下次到公司先換版，同時 maigpt-page 分頁腳本要先改成帶 W/webchat/token（X-Aos-Bridge），不然分頁全 403。以後換版窗口另開不在 aos 體系內的 Claude session 當保險（dev-env/04 第 0 步）。",
-      "mnt-eca-1220 已修（上一條「從掛載的夾打 aos call eca open -a 找錯 agent」）：lib/base/aosmt.py obj_of_self 也認「這夾的 .exec 是為這支程式寫的 stub」，不必有 meta.json；aos-mount 不改。換完在 ~/aos/mnt/repo-aos/main 打 aos call eca peek status 看是 main 的，再試 open -a。mail-exec 等經 stub 跑的一併好。",
-      "12-20 20:07 保險 session（樹外）照新關卡換版：關卡全過（掛載實走、整套驗法 65 呼叫舊新一行不差、test 2278 過），裝 b29c41496；20:16 因 env -i 起樹 PATH 沒 claude，改用他平常環境重起，27 支都回來，從 ~/aos/mnt/repo-aos/main 打 aos call eca peek status 對（mnt-eca-1220 修好）。其餘「換完看」（eca-kernel 上限、--eca-kernel、拿掉 --from、aos-private .exec 改 mapping、刪舊 .decl）明天做。",
-      "12-21 晚家機換版（保險 session 樹外，關卡 PASS：掛載實走、testing/03 65 呼叫差異都對得上今天的線、test 2904 過；他在保險畫面打「換」，19:11 裝 57bd13459，紀錄 ~/aos/scratch/reinstall-guard-1221/）。窗口換完做了：tg 重起（aos-private tg-fix-1221）；七隻（argon、astra、fable、fsm-claude、opus、butler、llm-proxy）agent tools rm aos_decl、butler 再 rm aos_call 並換成新系統提示（mail-v2 版）；eca-kernel limit claude 10、加一條 agy 3（limits.json，備份在窗口 scratchpad）；argon、alt、main、llm-proxy 的 llm 行加 --eca-kernel；butler、fsm-claude、spec-translator、astra、opus、fable 拿掉 --from；全部 proc running、從 mnt 打 eca peek status 對。還沒做：活樹 17 份舊 X/.decl（刪檔，要他說）；peer-comp-wsl 的 a2a、timer 抽看。"
+      "公司（窗口 alt）：webchats-maigpt 的 W 與 test 帶 --log 重起（webchat-pageerr-1221）；W 現在 offline、換版後沒分頁輪詢過，要他開著 MaiGPT 分頁。",
+      "家機（窗口 main）：peer-comp-wsl 的 a2a、timer 抽看（12-21 晚留下的）。",
+      "公司（可不做）：重跑 aos-peer-setup 才會把 ~/aos/peer/.src/eca-peer-manjaro 與 peer-manjaro/peer/.exec 的絕對連結換成小程式；現在照常能用。"
     ],
     "see": [
-      "[notify-miss-1220](../thinking/2026-12/20/notify-miss-1220/README.md)",
-      "[llm-edge-1220](../thinking/2026-12/20/llm-edge-1220/README.md)",
-      "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
-      "[ns-blockers-1220](../thinking/2026-12/20/ns-blockers-1220/README.md)",
-      "[eca-slot-1220](../thinking/2026-12/20/eca-slot-1220/README.md)",
-      "[mail-v2-1220](../thinking/2026-12/20/mail-v2-1220/README.md)",
-      "[timer-src-1220](../thinking/2026-12/20/timer-src-1220/README.md)",
-      "[llm-from-1220](../thinking/2026-12/20/llm-from-1220/README.md)",
-      "[mnt-eca-1220](../thinking/2026-12/20/mnt-eca-1220/README.md)"
+      "[reinstall-tidy-1222](../thinking/2026-12/22/reinstall-tidy-1222/README.md)"
     ],
     "since": "2026-12-20",
     "wca-sandbox-1221": "06ae3fa7d（hook 的 python3 -c 改 -I：工作夾裡的 json.py 不再被載入）、f518db5a7（被關起來的 agent，shell 在箱內再關一層；mem 超過只殺吃記憶體的那支）。換完照 thinking/2026-12/21/wca-sandbox-1221/07-live.md 第三段給 test-2 shell。"
   },
   "chores-live": {
-    "title": "樹自己跑雜事（點子 1）：chores 改從自己的 source folder 起（aos-private 的 chores-home、chores-wsl，帶三個鐘與 timer_failed hook，chores-move-1221），等窗口在活樹換",
+    "title": "樹自己跑雜事（點子 1）：兩台的 chores 都從自己的 source folder 起了（家機 chores-home 12-21 晚、公司 chores-wsl 12-22），剩跑一週看",
     "status": "open",
     "what": [
       "五支無模型腳本已做（8931cee6c，wf/tools/ 的 hand-in、tree-check、repo-check、push-main、scratch-sweep、aos-clean），鐘的指令在 wf/workflows/dev-env/03-換機.md「這台該有的鐘」。",
@@ -99,8 +63,7 @@
       "chores-move-1221（12-21 晚他選「照提案」）：~/repo/aos-private/chores-home/（家機）、chores-wsl/（公司）是 human 範本的複本，加 agent/timer/timers.json（三個鐘，目標 ../../../../aos/wf/tools/…）與 agent/hooks/timer_failed/notify/mail-window；每台的路徑用 kernel exec --env AOS_CHORES_WINDOW、AOS_CHORES_TREE、AOS_CHORES_OUT 給。暫存樹驗過：起得來、三個鐘與 hook 在、到點三頁寫進 AOS_CHORES_OUT、失敗的鐘寄 FAILED 給窗口。03-換機「這台該有的鐘」改成一行 exec。"
     ],
     "next": [
-      "家機窗口照 chores-move-1221 README「給窗口」換活樹的 chores（存三頁、rm --kill、exec chores-home、放回三頁），最好在 22:30 前。",
-      "公司窗口拉到含 chores-move-1221 的 aos 與 aos-private 後照 README「公司」換（chores-wsl；安裝要含 timer-src-1220）。",
+      "公司 12-22 看過：chores 的 target 是 aos-private/chores-wsl，三個鐘（morning 08:00、wrapup 16:30、scratch 每 7 天 08:05）與 timer_failed hook mail-window 都在（reinstall-tidy-1222）。",
       "跑一週照 chores-1217/08「跑一週看什麼」看。"
     ],
     "see": [
@@ -139,7 +102,7 @@
     "since": "2026-12-20"
   },
   "ns-blockers": {
-    "title": "沙盒三個擋路都修了（1、3 在 ada71a8f8，等換版）；剩 env 沒寫時整份環境帶進去，沙盒 kernel 排在 blueprint 之後",
+    "title": "沙盒三個擋路都修了、兩台都裝了（2 是 e1c1e3ec0，1、3 是 ada71a8f8）；剩 env 沒寫時整份環境帶進去，沙盒 kernel 排在 blueprint 之後",
     "status": "open",
     "what": [
       "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。三個擋路都修了：2 是 e1c1e3ec0；1（清單可列別隻的 sock，kernfd.py）與 3（rest: ro 底下再套 --ns，nsbwrap.py）是 ada71a8f8，測試 ns-sock、ns-nest-ro；都在 next-reinstall 等換版。",
@@ -171,7 +134,7 @@
     "since": "2026-12-20"
   },
   "audit-tails": {
-    "title": "alt 稽核修正後的尾巴：小尾巴已由 audit-tails2-1221 做完（等換版）；剩 abstract socket 要不要擋待他裁",
+    "title": "alt 稽核修正後的尾巴：小尾巴 audit-tails2-1221 做完、兩台都裝了；剩 abstract socket 要不要擋待他裁",
     "what": [
       "他 12-20 裁：eca guard 擋模式下判斷不了的刪除維持放行。窗口照前例定：guard 預設仍是手動開（57a443255），src 不帶 guard/mode。",
       "他 12-20 傍晚五個裁決已做（audit-tails-1220，等換版）。maigpt 分頁腳本帶 token 已在 aos-comp-wsl 做完。",
@@ -187,15 +150,14 @@
     ]
   },
   "webchat-pageerr-1221": {
-    "title": "MaiGPT 跳「請求出錯」：aos 345ddf95c、comp-wsl d090642／c9c5bd7 都交了；等他載入 0.3.13 與下次換版重起 W",
+    "title": "MaiGPT 跳「請求出錯」：修正已裝、W 12-22 08:08 隨換版重起（gap 5 生效）；剩 W 與 test 帶 --log 重起、他載入 0.3.13",
     "status": "open",
     "waiting": [
-      "他在瀏覽器載入 maigpt.user.js 0.3.13（comp-wsl d090642）",
-      "換版後照 live_steps_for_alt 重起 W（conf gap 5 已在 comp-wsl c9c5bd7）"
+      "他在瀏覽器載入 maigpt.user.js 0.3.13（comp-wsl d090642）並開著 MaiGPT 分頁：12-22 08:50 W 還是 offline、換版後沒分頁輪詢過",
+      "窗口 alt：W 與 test 帶 --log 重起，下次出錯才查得到時間與間隔（12-22 kernel ls 兩隻都沒有 log）"
     ],
     "live_steps_for_alt": [
-      "換版（裝進本線的 W 修正）後重起 webchats-maigpt 底下的 W，讓 gap 5 與新程式生效（conf 只在起時讀）",
-      "W 與 test 重起時帶 --log，下次出錯才查得到時間與間隔"
+      "W 與 test 重起時帶 --log（新程式與 conf gap 5 已隨 12-22 換版生效，不必為此再重起）"
     ],
     "later_not_this_line": [
       "有界的唯讀搜尋工具（文字與檔名，限根目錄、筆數、大小），不給 shell",
@@ -203,20 +165,6 @@
       "wca 提示寫清楚：MaiGPT 頁面自己的工具只碰網頁沙箱，aos-calls 才碰主機"
     ],
     "notes": "thinking/2026-12/21/webchat-pageerr-1221/"
-  },
-  "agent-clear": {
-    "title": "agent clear、history rm --all、範圍可用負數、history 說明補一句話、listen 不給 id（A+B）：在 repo（agent-clear-1221），等換版",
-    "status": "open",
-    "since": "2026-12-21",
-    "what": [
-      "他 12-21 要 agent clear 與 history rm --all，又要 rm 說明寫出 x-y 與負數、summarize 說清楚（不叫模型、讀 stdin）、各子指令一句話、沒給 stdin 會不會卡住。走正規流程：sonnet 蒐集、fable 設計、fable 審計畫兩輪、Argon（agent ask）審、全採納、sonnet 施工。",
-      "clear：清空 history、tokens 的 last 變未知；goal、總數、訊息 id 與回覆、工具、信、inbox 都留；有沒答完的回合、compact 在跑、eca 畫面開著、停止中就拒（退 1）；eca 另忘掉 CLI 的 session（下回合開新對話、不帶 recap），wca 開新網頁對話；沒有事件。rm --all 不檢查任何東西、空的也退 0；eca 上照舊拒。",
-      "範圍：N、A-B、A-，負數從尾巴數（-1 最後一則、-3- 最後三則、2--2）；嚴格不裁切；以 - 加數字開頭的字一律是範圍。",
-      "listen 不給 id 照他裁的 A+B：先給最早一則還沒聽過的回覆，沒有就等最早一則還在等的訊息；兩樣都沒有退 2。聽過的記號存進 save.json，舊存檔全當聽過。"
-    ],
-    "next": [
-      "等換版。"
-    ]
   },
   "wca-sandbox": {
     "title": "wca 關進沙盒：第一段（test-2 新起、test 搬進箱子）指令已備、等他點頭由 alt 做；第三段 shell 要換版",
@@ -231,14 +179,6 @@
       "[wca-sandbox-1221](../thinking/2026-12/21/wca-sandbox-1221/README.md)"
     ],
     "since": "2026-12-21"
-  },
-  "compact-fix": {
-    "title": "compact 修好六件（總時限、自呼叫拒絕、resume 不破獨佔、逾時不是取消、wca 三種警告、status 段落）＋ cut 線性；等換版",
-    "status": "open",
-    "next": "換版後在活樹看 agent status 的 compacting 行與 wca 警告；中文規範用 spec-zh 補",
-    "see": [
-      "[compact-fix-1221](../thinking/2026-12/21/compact-fix-1221/README.md)"
-    ]
   },
   "watchdog": {
     "title": "待辦（未開工）：看門狗與開機——開機後把該起的起來，卡住或掛掉的自動偵測、重起，修不好才通知人；CP 值高",

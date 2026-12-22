@@ -6,7 +6,7 @@
     "what": [
       "12-18 他裁「擴充協議草案那邊，都按照推薦。」，十題全照建議，記在 ext-facet-1218 的 08。",
       "四份交件：aspect-mount `24533234c`（p9ft 掛載長面向小夾）、aspect-spec `41ee7ff41`（規範兩棵樹新檔 base/ext/aspect.md）、aspect-hint `217ce99e8`（aos 對面向夾多說一句怎麼打）、kernel 清單 `71743e883`（kernel 起來寫 K/meta.json）；aspect-decide 也交了。四筆都在安裝（c2710b86d）裡。",
-      "活樹：kernel 與 p9ft 都是 12-20 09:13～09:24 起，是換版後起的，所以已用新碼；~/aos/run/meta.json 在、掛載 ~/aos/mnt/repo-aos/meta.json 看得到。面向夾的提示字（aos req／exec 對面向夾那句）我沒實打，未驗證。",
+      "活樹：kernel 與 p9ft 是換版後起的，用新碼；~/aos/run/meta.json 在。面向夾的提示字 12-22 在公司活樹看過（reinstall-tidy-1222）：aos req …/llm-proxy/eca 照舊退回並多一行「is the eca aspect of … aos req … eca」。",
       "exec-real-1217 的「aos 指令那一半」先放著；「收件那一側」照舊跟 short-addr 做。",
       "12-20 doc-tails-1220 補規範兩處：llm/kernel/main.md:28 在 llm-carry（aa4844be6）就已改成「它是 L 的 llm 面向夾」，不用動；agent/ext.md「X 這一級能帶上、拿掉的」補一句「同名子夾就是 X 的面向夾」。這兩頁的中文是手寫的（不在 spec-zh/.gen），中文 agent/ext.md 沒跟上這句。",
       "12-20 small-fix-b-1220：替身夾規範寫進 proto9/spec/base/real.md（什麼是替身夾、經過它的路徑怎麼換成真路徑、會存路徑的一方只存真路徑），agent/mail/main/send.md 的 --to 與 proc/kernel/main.md 的 add 各一句指過去；程式那側（real_of、收件存真路徑）還沒做。"
@@ -17,23 +17,6 @@
       "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
     ],
     "since": "2026-12-18"
-  },
-  "decl-require": {
-    "title": ".decl v2（{envs, requires, use, use_way}）已寫進 proto9、v1 退場：在 repo，等換版",
-    "status": "open",
-    "what": [
-      "12-20 早他要重新想 decl（原話第 727、728 段）；調查、審查、原型在 decl-require-1220；他的裁決 1–8 記在那夾 README（v1 calls 整個退、test/ 明下才跑、只看退出碼、AOS_DECL_CHECKER／AOS_DECL_BUSY、盡量寫 [\"sh\",\"-c\",[…]]、加 use_way）。",
-      "12-20 午線 decl-v2-1220：原型加 use_way（shell 法：<use> -c \"…\"，預設 /bin/sh；use 照 execvp 找，./ 從 decl 檔所在夾）fde950508、4daf132e9；規範 4805c2b82；先停寫入端 27422bfc2；v1 程式退場、檢查器與 aos-inst 進 lib/base（bin/aos-decl-check、bin/aos-inst，aos decl --check X --spec Y）2fdfdeea2；工具 aos_decl、aos_call 退場、新測試 39 條 15657214b。",
-      "驗過：proto9/test/run 53 過 0 不過；scratch 裡 fsm-text 對 iface/agent/timer（含 --test）、base/req、proc、base/ext 都 fits，kernel 根對 timer 不 fits；help 輸出跟改前逐字相同。",
-      "取代了 decl-as-header 與 decl-v1。call-abi-rest 的補型別、aos_call、從宣告產 tooldef 跟著失去依據（細節在 decl-v2-1220 README）；他 12-20 說收掉，進度已刪（cost-rm-1220）。",
-      "12-21 decl-loosen-1221：他裁刪 aos decl --check、放寬成必要與選用（\"optional\": true）。bin/aos-decl-check、bin/aos-inst 不再裝，檢查器在 proto9/test/decl/checker/（內部工具）。"
-    ],
-    "next": "等換版（next-reinstall 帶著）：換完 aos decl 應退 2、bin/ 沒有 aos-decl-check 與 aos-inst。原本「換完跑 aos decl --check」那步作廢；要驗就在 repo 用 proto9/test/decl/checker/decl-check。",
-    "see": [
-      "[decl-v2-1220](../thinking/2026-12/20/decl-v2-1220/README.md)",
-      "[decl-require-1220](../thinking/2026-12/20/decl-require-1220/README.md)"
-    ],
-    "since": "2026-12-20"
   },
   "decl-all": {
     "title": "spec 通通轉成 decl（散文旁）：第 0、1 波全交；第 2 波（test/）收在十一條子線；第 3 波他 12-21 裁定不做，decl 重點是說明；放寬（必要與選用、刪 aos decl --check）另起 decl-loosen-1221",
