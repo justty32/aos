@@ -16,7 +16,7 @@ A definition stays in the definer's own folder for the definer alone, like `stat
 
 ## Paths into files
 
-In a path with `#`, the part to its left names a file in the file system. The part to its right addresses a value inside that JSON document. With no file name before `#`, use the current document. The `$ref` rule in [decl.md](decl.md) uses this form.
+In a path with `#`, the part to its left names a file in the file system. The part to its right addresses a value inside that JSON document. With no file name before `#`, use the current document. The `$ref` rule in [decl.md](decl.md) also writes `<file>#<place>`, but its place is a JSON Pointer (see [decl-detail.md](decl-detail.md)): `file#/a/b` means the same in both, while `#/`, `#./b`, and `#../c` below are not for `$ref`.
 
 | Path | What it names |
 |---|---|
