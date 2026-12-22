@@ -219,6 +219,7 @@ def finish_rename(k):
     if a in k.procs and b not in k.procs:
         if pb and not pa:
             k.procs[b] = k.procs.pop(a)
+            k.procs[b].pop('staging', None)      # a rename publishes it, finished here or not
             changed = True
             k.log(f'rename {a} {b} was cut off after its root was moved: finished (the registry now says {b})')
         elif pa and not pb:
