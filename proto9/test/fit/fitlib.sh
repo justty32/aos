@@ -145,6 +145,9 @@ fit_cells() {   # fit_cells TEST PAR LISTED-ONLY: run the cells PAR at a time; p
       ok "fit $s $o"
       if [ -n "${fc_retried[i]:-}" ]; then
         echo "  slow: timeout at -P $par, judged alone"
+        if [ "$want" = 0 ]; then      # what the first run found besides timeouts may be a race: a pass alone does not clear it
+          tail -n +2 "$W/cells/$i" | awk -F '\t' -v c="$s $o" '$1 == "fail" && $3 !~ /^timeout / { print "SLOW fit " c ": the first run also failed, not by timeout: " $0 }'
+        fi
         fc_slow=$((fc_slow+1))
       fi
     else
