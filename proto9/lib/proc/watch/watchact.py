@@ -256,9 +256,10 @@ class WatchPass:
         since = row.get('since')
         if not isinstance(since, str) or not since:
             return 'down', 'no since value; no start requested'
+        # Every request counts: a proc that ends at once makes a start fail, and must still use up the budget.
+        entry['starts'] = (entry.get('starts', []) + [self.at])[-MAX_STARTS:]
         code, _ = _capture(self.kernel, ['kernel', 'start', '--if-since', since, proc_id])
         if code == OK:
-            entry['starts'] = (entry.get('starts', []) + [self.at])[-MAX_STARTS:]
             return 'started', 'requested a guarded start; the kernel accepted it'
         return 'down', 'the guarded start did not succeed'
 
