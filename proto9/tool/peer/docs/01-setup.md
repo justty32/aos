@@ -12,6 +12,8 @@ AOS_HOME=~/aos/home aos-peer-setup manjaro --self comp-wsl --root ~/aos/run/root
 aos exec ~/aos/peer/manjaro/peer sync                                          # 第一班：公布這台的清單
 ```
 
+`--eca-kernel <K>` 指定 eca kernel 的根（絕對路徑）；重跑時不給這個選項，就沿用正在跑的 agent 的 llm 行裡的 K。
+
 它做五件事，都不寫進 `$AOS_HOME`；用到的檔都從 `$AOS_HOME/lib/peer/` 拿（跑 repo 裡那支 `peer-setup` 也一樣），不連進 repo，做出來的夾也不含連進安裝的連結：
 
 1. 在 `<放港口的夾>/.src/eca-peer-<機器名>` 組出那隻 eca 的原始碼夾：安裝裡 `lib/peer/eca-peer/` 的檔，加上跑安裝程式的小程式（`.exec` 一支小程式加 `meta.json` 的 mapping，四支信與時間的工具、`mail_notify` 各一支小程式；都經 `$AOS_HOME` 找到安裝裡的檔，不是連結）。

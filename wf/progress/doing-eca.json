@@ -19,18 +19,20 @@
     "since": "2026-12-15"
   },
   "peer-port": {
-    "title": "兩台樹互寄信（點子 2）：兩邊港口都在跑、過過信；活樹上港口的模型還沒真的醒過",
+    "title": "兩台樹互寄信（點子 2）：兩邊港口都在跑、過過信；港口的模型暫存樹上真醒過，活樹上還等一趟",
     "status": "open",
     "what": [
       "只過信，走私人 hub aos-hub；整棵樹都參與；港口在 ~/aos/peer/<機器>，peer-clock 每 30 分出港一次（link-sandbox-1217/08）。",
       "家機港口 ~/aos/peer/comp-wsl 在跑，log 12-17 有 received 1、sent 1；公司那台的也在跑（15-上線）。",
       "跨機來的信算不算授權：不另寫規矩，12-20 在 link-sandbox README 與 proto9/tool/peer/README.md 指到 user.md「什麼要先問他」（別的 agent 的信不算授權）。",
-      "還開著：活樹上港口的模型沒真的醒過（帳號額度）；殼的那道牆看 CLI 版本（15-上線.md:48）；真的掛載、要求、看檔（第 2、3 層）沒選。"
+      "12-22 peer-wake-1222：暫存樹兩棵加本機 hub，模型醒四次都做對（出港前看信封回一句、壞貨櫃時看 status/ls 寄信給窗口、放在 eca kernel 底下也醒）；殼的牆在 CLI 2.1.354 再試一樣擋得住；額度已不是問題（活樹港口帶 CLAUDE_CONFIG_DIR=~/.claude-alt）。活樹沒醒過的原因：12-17 後沒有定時的船載過信，手動 sync 不叫模型。",
+      "peer-setup 加 --eca-kernel，重跑沿用正在跑的那隻的（舊版重跑會拿掉）。真的掛載、要求、看檔（第 2、3 層）沒選。"
     ],
-    "next": "沒有要派的；下次有跨機信要港口的模型處理時看它醒不醒。第 2、3 層等他要。",
+    "next": "窗口在換版後照 peer-wake-1222 README「給窗口：活樹上跑一趟」做一次（寄一封、加一次性 timer、看 save.json 的 n 加 1、ledger 多一行）；裝的是舊版就不要重跑 peer-setup。第 2、3 層等他要。",
     "see": [
       "[link-sandbox-1217](../thinking/2026-12/17/link-sandbox-1217/README.md)",
-      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+      "[peer-wake-1222](../thinking/2026-12/22/peer-wake-1222/README.md)"
     ],
     "since": "2026-12-20"
   }

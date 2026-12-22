@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # peer-setup: set up one port on this machine: its agent (an eca from eca-peer/), the link in the folder of ports, N/peer, the timer peer-clock.
 """usage: peer-setup <machine> --self <name> --root <root> --ports <folder> --repo <hub> [--window <endpoint>]
-                  [--every <time>] [--no-timer] [--env NAME=VALUE]...
+                  [--every <time>] [--no-timer] [--env NAME=VALUE]... [--eca-kernel <K>]
   Sets up the port that stands for <machine> on this machine, under the top kernel of <root>. Every step is skipped
   when it is done already, so it can be run again (then it also gives the running agent the source's llm line and
   system text again). It starts one agent and makes no sync: the first trip is  aos exec <ports>/<machine>/peer sync.
@@ -11,6 +11,7 @@
              is <ports>/<machine>; the agent's source is put together in <ports>/.src/eca-peer-<machine>
   --repo     the hub: a git URL or path          --window  the endpoint the port reports to (none: nothing is mailed)
   --every    how often peer-clock runs sync (default 30m)          --no-timer  add no timer
+  --eca-kernel <K>  the eca kernel's root (absolute path); on a rerun without this option, keep the running agent's K
   --env      one more environment variable for the agent, as `kernel exec --env` takes it (say, the CLI's own
              CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when the agent is started
   env        AOS_HOME (required, an absolute path without blanks): the install the port runs from; nothing is written
@@ -72,11 +73,13 @@ def template(home):
     return os.path.join(home, PEER, 'eca-peer')
 
 
-def llm_words(home, addr):
-    """The agent's llm command, a word each: the template's line (words without blanks), plus one allow rule for each
-    line the model's shell may run."""
+def llm_words(home, addr, kernel=''):
+    """The template's line, the optional eca kernel flag, and one rule for each shell line the model may run."""
     with open(os.path.join(template(home), 'agent', 'llm'), encoding='utf-8') as f:
         head = f.read().split()
+    if kernel:
+        head[2:2] = ['--eca-kernel', kernel]
+    # Never add --dangerously-skip-permissions: the CLI's permission check is the port's shell wall.
     peer = f'{os.path.join(home, "bin", "aos")} exec {addr}/peer'
     return head + ['--allowedTools'] + [f'Bash({peer} {a})' for a in ACTIONS]
 
@@ -84,7 +87,50 @@ def llm_words(home, addr):
 def llm_line(words):
     """The words as one line of a file ("Written in a file" in aos-spec/base/req: a word with a blank in it is written
     as a JSON string; only double quotes count)."""
-    return ' '.join(json.dumps(w, ensure_ascii=False) if not w or any(c in w for c in ' \t"\\') else w for w in words)
+    return ' '.join(json.dumps(w, ensure_ascii=False) if not w or any(c.isspace() or c in '"\\' for c in w) else w for w in words)
+
+
+def line_words(line):
+    """Read a line in the file form: only words starting with a double quote are JSON strings."""
+    words, decoder = [], json.JSONDecoder()
+    while line := line.lstrip():
+        if line.startswith('"'):
+            word, end = decoder.raw_decode(line)
+            if end < len(line) and not line[end].isspace():
+                raise ValueError('no blank after a quoted word')
+            line = line[end:]
+        else:
+            word, *rest = line.split(None, 1)
+            line = rest[0] if rest else ''
+        words.append(word)
+    return words
+
+
+def kernel_in(words):
+    """The eca kernel in the llm words, or '' when not set."""
+    kernel = ''
+    for i, word in enumerate(words[2:], 2):
+        if word == '--':
+            break
+        if word == '--eca-kernel' and i + 1 < len(words):
+            kernel = words[i + 1]
+        elif word.startswith('--eca-kernel='):
+            kernel = word.split('=', 1)[1]
+    return kernel if kernel.startswith('/') else ''
+
+
+def pick_kernel(home, node, given, say):
+    """Keep the running agent's kernel unless a new one was given. A failed read has nothing to keep."""
+    try:
+        rc, line = aos(home, ['req', node, 'agent', 'llm'])
+        old = kernel_in(line_words(line)) if rc == 0 else ''
+    except (OSError, ValueError):
+        old = ''
+    if old and not given:
+        say(f"keeping --eca-kernel {llm_line([old])} from the running agent's llm line")
+    elif old and old != given:
+        say(f"using --eca-kernel {llm_line([given])} instead of --eca-kernel {llm_line([old])} from the running agent's llm line")
+    return given or old
 
 
 def system_text(home, o):
@@ -139,7 +185,7 @@ def build_source(home, o, say=print):
         os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
         with open(os.path.join(template(home), rel), 'rb') as f:
             peerfile.replace(os.path.join(src, rel), f.read())
-    peerfile.replace(os.path.join(src, 'agent', 'llm'), (llm_line(llm_words(home, o['addr'])) + '\n').encode('utf-8'))
+    peerfile.replace(os.path.join(src, 'agent', 'llm'), (llm_line(llm_words(home, o['addr'], o['eca-kernel'])) + '\n').encode('utf-8'))
     peerfile.replace(os.path.join(src, 'agent', 'system.md'), system_text(home, o).encode('utf-8'))
     for rel, target in STUBS.items():
         path, to = os.path.join(src, rel), os.path.join(home, target)
@@ -207,7 +253,7 @@ def peer_folder(home, o, node, say):
 
 def instance_like_source(home, o, node, src, say):
     """Give a running agent the source's llm line and system text again (an agent keeps its own from its first start)."""
-    must(home, ['req', node, 'agent', 'llm', 'set'] + llm_words(home, o['addr']))
+    must(home, ['req', node, 'agent', 'llm', 'set'] + llm_words(home, o['addr'], o['eca-kernel']))
     with open(os.path.join(src, 'agent', 'system.md'), 'rb') as f:
         must(home, ['req', node, 'agent', 'system', 'set'], f.read())
     say('agent: llm line and system text set again from the source')
@@ -224,13 +270,13 @@ def timer(home, o, node, say):
 def options(argv):
     """-> the options, or raises ValueError(why)."""
     o = {'machine': '', 'self': '', 'root': '', 'ports': '', 'repo': '', 'window': '', 'every': '30m', 'timer': True,
-         'env': []}
+         'env': [], 'eca-kernel': None}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == '--no-timer':
             o['timer'] = False
-        elif a in ('--self', '--root', '--ports', '--repo', '--window', '--every', '--env'):
+        elif a in ('--self', '--root', '--ports', '--repo', '--window', '--every', '--env', '--eca-kernel'):
             if i + 1 >= len(argv):
                 raise ValueError(f'{a} needs a value')
             i += 1
@@ -248,7 +294,12 @@ def options(argv):
             raise ValueError('it needs <machine>, --self, --root, --ports and --repo')
     if not peeraddr.name_ok(o['machine']) or not peeraddr.name_ok(o['self']) or o['machine'] == o['self']:
         raise ValueError('<machine> and --self are two different machine names: letters, digits, "_", ".", "-"')
-    for k in ('root', 'ports') + (('window',) if o['window'] else ()):
+    paths = ['root', 'ports']
+    if o['window']:
+        paths.append('window')
+    if o['eca-kernel'] is not None:
+        paths.append('eca-kernel')
+    for k in paths:
         if not o[k].startswith('/') or o[k] != os.path.normpath(o[k]):
             raise ValueError(f'--{k} must be an absolute path without "..", "." or a trailing "/"')
     o['addr'] = os.path.join(o['ports'], o['machine'])
@@ -287,10 +338,12 @@ def main(argv):
         rc, out = aos(home, ['req', o['root'], 'state'])
         if rc != 0 or out != 'running':
             raise Stop(f'{o["root"]} does not answer "state" with running ({out or rc}): start it with aos-boot first')
+        node = os.path.join(o['root'], *peeraddr.BETWEEN, f'peer-{o["machine"]}')
+        if os.path.isdir(node):
+            o['eca-kernel'] = pick_kernel(home, node, o['eca-kernel'], say)
         os.makedirs(o['ports'], exist_ok=True)
         src = build_source(home, o, say)
         say(f'source {src}: put together')
-        node = os.path.join(o['root'], *peeraddr.BETWEEN, f'peer-{o["machine"]}')
         if not start_agent(home, o, src, say):
             instance_like_source(home, o, node, src, say)
         link_port(o, node, say)

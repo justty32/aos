@@ -9,6 +9,8 @@
   `status`、`ls`、`sync`、`go`、`hold`、`hold <字…>`。別的指令、接在一起的、轉向、`$( )`、前面加變數，CLI 都會擋。
   12-17 用 Claude Code 2.1.351 試過四十種寫法（紀錄在 `~/aos/scratch/peer-live-1217/t/`）：該擋的都擋了。擋的是 CLI 的權限檢查，
   CLI 換版後要再試一次。
+  12-22 用 Claude Code 2.1.354 在暫存樹照 12-17 那份再試 18 行（紀錄在 `~/aos/scratch/peer-wake-1222/t/`），擋下 12 行、跑了 6 行（都是准的那幾種），跟 12-17 一樣。
+- 港口的 llm 行不可加 `--dangerously-skip-permissions`（殼那道牆就是 CLI 的權限檢查）；放到 eca kernel 底下用 `peer-setup` 的 `--eca-kernel`。
 - `eca-peer/agent/llm` 只有前半（沒有准的指令）；`peer-setup` 照港口的位址補上六條。所以只有 `peer-setup` 架出來的港口，殼才打得出指令。
 - 提示在 `eca-peer/agent/system.md`，`{MACHINE}`、`{ADDR}`、`{AOS}`、`{WINDOW}` 由 `peer-setup` 填。
 - 模型叫不動（額度用完、CLI 壞了）不影響裝卸：通知留在那隻 agent 身上，船到點照開。
