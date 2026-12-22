@@ -19,3 +19,4 @@
 | [newcomer-r5-1222](newcomer-r5-1222/README.md) | 新人測試第五輪（釘 `7fb851902`、全程 haiku）：1～9 站與題甲～戊全過，第 1 站頭一次過；新加的第 10 站「自己寫 src」兩隻都說合，實際一隻不合，兩隻都沒找到 `iface` 的 decl（K23、K24）。 |
 | [resource-framework-1222](resource-framework-1222/README.md) | resource-framework-1222：把 12-21 的資源框架接上他 12-21 晚的話，三方收斂成一份設計（成本型別寫成 spec、帶六種運算、錢和時間當匯合點）與五步實作計畫，留三題給他裁，裁前不實作。 |
 | [install-en2-1222](install-en2-1222/README.md) | 安裝說明剩的兩頁（proto9/install/docs/04、05）改成英文首頁、中文移到 `*.zh-TW.md`，入口與 01 拿掉「(in Chinese)」。 |
+| [fulltest-1222](fulltest-1222/README.md) | 換版前全套測試（B＝5770aa8e0、H＝2c9303dfd）：H 沒有 B 沒有的失敗，剩下的全是 fit 的 2000 ms 逾時雜訊，可以換版。 |
