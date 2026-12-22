@@ -24,7 +24,7 @@
 - cost-step2-1222：資源框架第 2 步（llm.tokens/v1、價格、llm kernel readings、llmkstat），帶他 Q1–Q8 裁定（a76ad27b0）。
 - agent-ops-1222 實作：他答 U1「先寄給窗口」、U2 只管共用服務、U3 aos-top/aos-watch/aos-fork；設計 75c5fa157。
 - iface-spec-1222：$AOS_HOME/iface→spec、AOS_IFACE_DEFS→AOS_SPEC_DEFS、aos_iface→aos_spec，留轉接；不在今天換版。
-- user-web-1222：user 底下加網頁（他 W1 選 Windows 好用的介面；線留 WSL）。astra 信 #397/#398 已轉給 lead。
+- user-web-1222 交了 9e40633dc：meweb（user 底下網頁，127.0.0.1:7311）。他裁 M1 先唯讀、M2 名字埠號照舊。換版後照 thinking/2026-12/22/user-web-1222/README.md 起：kernel exec --name meweb --log log $AOS_HOME/src/meweb，接著 meweb actions off，請他用 Windows 瀏覽器開一次。handbook/attention.md 的 --once 一行等 iface-spec 交完再補。
 - peer-wake-1222：scratch 驗港口模型被信叫醒；真跨機來回步驟交給 alt 晚點做。
 - rf-page-1222：資源框架＋未來想像桌面網頁 → Desktop/aos-待裁/資源框架與未來想像-1222.html。
 - comp-wsl：Windows wca 提醒工具已裝（最少 5 分鐘，2e05fff）；自動起樹計畫 d701740／23beae3 試跑 OK，等換版完才註冊。comp-wsl 的 2（WSL 寄件人）、4（轉信退信）還沒裁。
