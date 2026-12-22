@@ -2,8 +2,10 @@
 """word_reasons(first line, prose lines) -> reasons; the prose lines are the ones outside code blocks."""
 import re
 
+from spec_zh_map import specread
+
 CJK_START = re.compile('[\u4e00-\u9fff]')
-SPAN = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
+SPAN = specread.CODE_RE
 TARGET = re.compile(r'\]\([^)]*\)')
 ENGLISH = re.compile(r"[A-Za-z][A-Za-z'-]*(?:[ ,][A-Za-z][A-Za-z'-]*){3,}")
 BANNED = {'計時器': 'timer stays English', '日誌': 'log stays English', '程序': 'write 程式 or 行程'}

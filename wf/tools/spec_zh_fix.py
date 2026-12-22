@@ -5,8 +5,10 @@ import re
 
 import spec_zh_call as zcall
 import spec_zh_page as page
+from spec_zh_words import TARGET
 
 MIN_RATIO = 0.5
+NAME_SKIP = re.compile(page.SPAN_RE.pattern + '|' + TARGET.pattern)
 
 
 def block_ranges(lines):
@@ -59,7 +61,11 @@ def fix_name(en, zl):
     """-> (lines, repairs): `aos-spec/` outside backticks and link targets in prose becomes `aos規範/`."""
     n = 0
     for i, line in page.specread.prose(zl):
-        parts = re.split(r'(`[^`]*`|\]\([^)]*\))', line)
+        parts, pos = [], 0
+        for match in NAME_SKIP.finditer(line):
+            parts.extend((line[pos:match.start()], match.group(0)))
+            pos = match.end()
+        parts.append(line[pos:])
         n += sum(p.count('aos-spec/') for p in parts[::2])
         zl[i - 1] = ''.join(p.replace('aos-spec/', 'aos規範/') if k % 2 == 0 else p for k, p in enumerate(parts))
     return zl, n
@@ -83,7 +89,7 @@ def translate(english, model, hmap):
             reasons = [f'call failed: {e}']
             continue
         for k in tot:
-            tot[k] += got[k]
+            tot[k] = zcall.add_usage(tot[k], got[k])
         last, got['fix'] = repair(english, page.clean(got['text'], english))
         reasons = page.check(english, last, hmap)
         if not reasons:

@@ -65,7 +65,7 @@ def check_contents(folder, rel, names, texts, rep):
         rep.bad(here, f'no "## {CONTENTS[0]}" section (and no index.md) to list what the folder holds', 'readme.md and index.md')
         return
     linked = {t.rstrip('/') for _, t in links(listing)}
-    named = {t.split('/')[0] for t in linked} | {c.strip('`').rstrip('/') for line in listing for c in CODE_RE.findall(line)}
+    named = {t.split('/')[0] for t in linked} | {m.group(0).strip('`').rstrip('/') for line in listing for m in CODE_RE.finditer(line)}
     for name in items:
         if name not in named:
             rep.bad(here, f'the contents do not list {name}', 'readme.md and index.md')

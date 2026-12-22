@@ -5,7 +5,8 @@ import re
 
 HEAD_RE = re.compile(r'(#{1,6}) +(.*\S)')
 LINK_RE = re.compile(r'\[[^\]]*\]\(([^)\s]+)\)')
-CODE_RE = re.compile(r'`[^`]*`')
+# Inline code (CommonMark): a run of N backticks closes at the next run of exactly N.
+CODE_RE = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
 
 
 class CannotTell(Exception):

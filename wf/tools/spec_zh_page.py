@@ -13,8 +13,7 @@ BEGIN, END = '<<<PAGE-BEGIN>>>', '<<<PAGE-END>>>'
 CAP = 80
 LIST_RE = re.compile(r'\s*[-*] ')
 QUOTED = re.compile(r'"([^"\n]+)"')
-# Inline code span (CommonMark): a run of N backticks up to the next run of exactly N.
-SPAN_RE = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
+SPAN_RE = specread.CODE_RE
 SIMPLIFIED = set('这们个说时发对设为进过还应该样无务档执补顺览录线页图头运给读写转换错误队终调术网词让现见边启动关闭开间题点处话标签记语认证级别确')
 
 
@@ -140,7 +139,9 @@ def heading_reason(en, zl):
 
 
 def check(english, zh, hmap=None):
-    """-> the list of reasons why zh is not a faithful translation of english (empty = pass)."""
+    """-> reasons the Chinese page fails (empty = pass).
+    Listed heading translations guide the prompt, not the check: the map can change after a page is made.
+    """
     en, zl = english.split('\n'), zh.split('\n')
     bad = []
     if levels(en) != levels(zl):
@@ -163,9 +164,6 @@ def check(english, zh, hmap=None):
         bad.append(why)
     prose = [line for _, line in specread.prose(zl)]
     bad += word_reasons(zl[0], prose, getattr(hmap, 'kept', ()))
-    for q in dict.fromkeys(k for _, line in specread.prose(en) for k in QUOTED.findall(CODE_STRIP(line))):
-        if hmap and q in hmap and f'「{hmap[q]}」' not in '\n'.join(prose):
-            bad.append(f'the quoted heading "{q}" must be written 「{hmap[q]}」 (the listed translation)')
     arrows = [ln for ln in en if ln.startswith('←')]
     if arrows and arrows[0] not in zl:
         bad.append(f'the line "{arrows[0]}" must be copied as it is')

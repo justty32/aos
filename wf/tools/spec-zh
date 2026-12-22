@@ -88,7 +88,7 @@ def store(rel, text, out, rows, files):
 def finish(rows, folders, out, failed, n, ok, total):
     if not out and folders:
         zrec.write_rec(REC, rows)
-    print(f'{n} pages, {ok} ok, {failed} failed, ${total:.4f}')
+    print(f'{n} pages, {ok} ok, {failed} failed, {zcall.format_cost(total)}')
     good = True if out else pairing(ROOT, folders)
     return 0 if good and not failed else 1
 
@@ -106,7 +106,7 @@ def run_gen(rels, gone, out, model, jobs):
     hmap = hmap_now()
     with ThreadPoolExecutor(jobs) as pool:
         for rel, text, reasons, tries, last, tot, got in pool.map(lambda r: translate(r, model, hmap, None), rels):
-            total += tot['cost']
+            total = zcall.add_usage(total, tot['cost'])
             if text is None:
                 failed += 1
                 bad = os.path.join(zcall.scratch_dir(), 'rejected', rel)
@@ -115,7 +115,7 @@ def run_gen(rels, gone, out, model, jobs):
                 continue
             ok += 1
             store(rel, text, out, rows, files)
-            print(f'{rel}: ok (try {tries}{fixnote(got)}, ${tot["cost"]:.4f}, in {got["in"]}+{got["cache"]}c out {got["out"]})')
+            print(f'{rel}: ok (try {tries}{fixnote(got)}, {zcall.format_cost(tot["cost"])}, {zcall.format_tokens(got)})')
     return finish(rows, {os.path.dirname(r) for r in files}, out, failed, len(rels), ok, total)
 
 

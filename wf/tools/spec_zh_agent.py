@@ -30,7 +30,7 @@ def why(p):
 
 
 def call(root, system, message, timeout, failed):
-    """-> {'text', 'cost', 'in', 'cache', 'out'} for one page (cost 0, a subscription; tokens not known here)."""
+    """-> {'text', 'cost', 'in', 'cache', 'out'} for one page; cost and token counts are unknown."""
     with LOCK:
         if root not in SET:
             p = req(root, ['system', 'set'], system, 60, failed)
@@ -45,4 +45,4 @@ def call(root, system, message, timeout, failed):
             req(root, ['ctl', 'cancel'], '', 60, failed)
         if p.returncode:
             raise failed(f'agent ask exit {p.returncode}: {why(p)}')
-        return {'text': p.stdout, 'cost': 0.0, 'in': 0, 'cache': 0, 'out': 0}
+        return {'text': p.stdout, 'cost': None, 'in': None, 'cache': None, 'out': None}

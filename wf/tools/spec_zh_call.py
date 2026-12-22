@@ -18,6 +18,25 @@ class CallFailed(Exception):
     """One try failed; the message is the reason."""
 
 
+def add_usage(a, b):
+    """-> the sum, or None if either value is unknown."""
+    return None if a is None or b is None else a + b
+
+
+def format_cost(cost):
+    return 'cost unknown' if cost is None else f'${cost:.4f}'
+
+
+def format_tokens(got):
+    def count(n):
+        return 'unknown' if n is None else str(n)
+
+    inp = count(got['in'])
+    if got['in'] is not None or got['cache'] is not None:
+        inp += f'+{count(got["cache"])}c'
+    return f'in {inp} out {count(got["out"])}'
+
+
 def scratch_dir():
     """-> the scratch folder, created."""
     path = os.environ.get('SPEC_ZH_SCRATCH') or os.path.expanduser('~/aos/scratch/spec-zh-tool/')
@@ -46,7 +65,7 @@ def run_root():
 
 
 def call_proxy(model, message):
-    """-> the answer dict of one `llm call` on llm-proxy (cost 0: a subscription); raises CallFailed."""
+    """-> the answer dict of one `llm call` on llm-proxy (cost unknown); raises CallFailed."""
     aos = os.path.join(os.environ.get('AOS_HOME') or os.path.expanduser('~/aos/home'), 'bin', 'aos')
     proxy = os.environ.get('SPEC_ZH_PROXY')      # otherwise llm-proxy under the live tree
     frm = os.environ.get('SPEC_ZH_FROM') or os.environ.get('AOS_AGENT_SELF')      # otherwise repo-aos's main under the live tree
@@ -69,14 +88,14 @@ def call_proxy(model, message):
     try:
         data = json.loads(p.stdout)
         usage = data.get('usage') or {}
-        return {'text': data['text'], 'cost': 0.0, 'in': usage.get('input_tokens', 0),
-                'cache': usage.get('cache_read_input_tokens', 0), 'out': usage.get('output_tokens', 0)}
+        return {'text': data['text'], 'cost': None, 'in': usage.get('in'),
+                'cache': usage.get('cache_read', usage.get('cached')), 'out': usage.get('out')}
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise CallFailed(f'cannot read the JSON answer: {e}') from e
 
 
 def call(model, message):
-    """-> {'text', 'cost', 'in', 'cache', 'out'} for one answer; raises CallFailed with the reason."""
+    """-> {'text', 'cost', 'in', 'cache', 'out'} for one answer; None means unknown usage. Raises CallFailed."""
     if VIA:
         with open(SYSTEM, encoding='utf-8') as f:
             return zagent.call(VIA, f.read(), message, TIMEOUT, CallFailed)
