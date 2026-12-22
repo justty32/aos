@@ -32,3 +32,4 @@
 | [rf-talk-1222](rf-talk-1222/README.md) | rf-talk-1222：和他聊資源框架往上的一層：型別是概念的顯現、概念和型別都用 spec 與 decl 做、不能量化的交給 agent 或人比、風險怎麼看；只記裁定與提案，沒有改程式或規範。 |
 | [rf-plan-1222](rf-plan-1222/README.md) | rf-plan-1222：把他 12-22 跟 rf-talk 談的（概念與型別、可附帶與可展開、比不了往上交、ask_agent、風險、函數、變數、引用）對照 proto9 現況，三方收斂成十步計畫；只調查與規劃，沒改程式與規範，他當天裁了三題。 |
 | [readme-k2-1222](readme-k2-1222/README.md) | 新人 K2：寫了公開 repo 用的英文 README 草稿與中文摘要，根 README 沒換，何時採用等他定。 |
+| [win-eca-1222](win-eca-1222/README.md) | win-eca-1222：調查怎麼在 Windows 的 aos 上原生做出 eca，結論是做得到，先做沒有畫面的版本，再用我們自己的 ConPTY 小程式代替 tmux 做畫面；只調查與規劃，沒改程式、沒裝東西。 |
