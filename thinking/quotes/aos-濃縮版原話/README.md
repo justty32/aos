@@ -44,3 +44,5 @@
 12-21（家機）：保險 session 換版、tg 修好、chores 改從自己的夾起；家機照公司重起 sol，opus 指揮、sol 寫；decl 可以是可執行檔或資料夾（遞迴），他想讓之後新增或改 spec 時改寫成 Python 的 decl。
 
 12-21 晚（家機，閒聊，第 751～767 段）：成本寫成 spec 型別（比大小、壓成數字、換算，收斂到錢與時間）；aos-C＝UTF-8 文字檔經可串聯的轉換器變成某版 aos spec 能 exec 的東西（aos-C26）；三個主打：使用者、token 等資源、自我成長；agent 的 top、看門狗、fork 進待辦，其餘分量排進 later。
+
+12-22（公司）：sol 代替 sonnet、opus 指揮；資源框架做到 spec/claim/，跟 rf-talk 談完同時、收拾、出錯、流程、新定義；Windows 樹長出沙盒 helpers 與 winhand，原生 eca 無畫面版做好；孤兒 proc、agy 插話、看門狗準備都交，明早換版。

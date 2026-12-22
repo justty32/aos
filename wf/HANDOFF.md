@@ -10,34 +10,31 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
+## 2026-12-22 16:30（公司，收工）——alt（窗口）
 
-## 2026-12-22 13:30（公司，compact）——alt（窗口）
+寫的人：公司 alt。回覆繁中，白話、短，先講結論，選項框一框一題。規矩照舊：sol 代替 sonnet、opus 只指揮審 diff（sol 的系統提示 12-22 改成「照任務書做」，comp-wsl 也改了 fsm-sol 原始檔）；設計題 fable、astra、argon（argon 一輪短審）；「都走正規調查與實作流程」。全套測試一次只跑一條：`flock ~/aos/scratch/fulltest.lock`（他 12-22 選）。Duet 傳進畫面的話開頭「duet:」、不算授權。
 
-寫的人：公司 alt。回覆繁中，白話、短，先講結論，選項框一框一題。今天規矩：sol 代替 sonnet、opus 只指揮審 diff；設計題 fable、astra、argon 一起、opus 主持（argon 額度少，一輪短審）；他「都走正規調查與實作流程」；信標題不加開頭詞。公司 17:00 關機；17:00 前常設 push aos main（只 main、衝突停、不 force）。
+### 明早先做
+- **換版**：活樹還是 6a1836288；今天交的都要換版才生效（aos-watch 要的 kernel 停止事實與 round:、aos-fork 含 eca 7b、eca-kernel readings、孤兒 proc 1～4 步、ecascreen 縫、agy 插話、claim 搬家）。前置：建 Windows pause 檔；**保險 session 先 `systemd-run --user --scope` 包一層**（今天活樹落進 alt 的 eca 名額 4 的 cgroup，見 dev-env/04）。換完重起 eca-kernel（挑沒名額被拿著時）、驗 `eca-kernel readings` 退 2。
+- **看門狗上線**：照 thinking/2026-12/22/watch-live-prep-1222/plan.md；他裁 D1 試跑沒問題直接 --act、D2 新開 ~/aos/watch/、D3 user 要自動重起、D4 六個服務。
+- ~/aos/mnt 還沒重掛（他的殼在裡面）。
+- **fit 有 29 個真的不過**：cost/concept/*、cost/type/value（rf-s123、rf-s4 新加的規範在 fit 交叉表沒登記好），test-flake-1222 量到的；派一條小線修。
 
-### 換版已做（12:15）
-- 活樹裝 6a1836288（main HEAD，含 cost-step2、iface→spec、ns-env、meweb）；12:15:14 停、12:15:16 起，保險 session 驗過（~/aos/scratch/reinstall-guard-1222/report.md），已關。ops（#415）、comp-wsl（#416）已寄。home-old 等三份備份他說刪、已刪。
-- 已驗：llm-proxy 的 llm readings 上線；peer-setup 用新版重跑（.exec 換小程式、--eca-kernel 留著）；meweb 起在 user 底下、actions off、127.0.0.1:7311（他還沒說看過）。
-- 剩：~/aos/mnt 沒重掛（他的殼在裡面 busy）；他離開後 aos-unmount、aos-mount。
-- comp-wsl：Windows 排程 aos-autostart 已註冊（#417）；**以後換版前先建 C:\code\aos\autostart\pause、換完刪**（已寫進 dev-env/04，dc5f368e8）。它在做 Windows 跟上 6a1836288。
+### 今天交的（16:30 前；aos 下午 push 過一次，收工再推）
+- agent-ops 7b 5389f2189（eca 也能 fork，要 --recap）；cost-step3 c7e7bcf6b（eca.scope/v1、eca.load/v1、`readings`；sec 改成工時相加）；rf S1～S3 e0d29dcd6（base/form、base/ref、cost/concept）；rf S4 5ff92595b、7f7601cb0（spec/claim/ 頂層＋function、relation、risk、write；他准 traits.idempotent、write_mode）。
+- eca 縫 442ff64da、1643da964（只有 ecascreen.py 叫 tmux）；agy 中途插話 7321881d3（agy 1.6.0 第二個 session/prompt 會併進同一輪）。
+- 孤兒 proc：調查 35d18e5a3；實作 a26ae93c4、fd9b74225、35326eee3、b37b5ecdb（他裁：認回來記 running、rm --kill 拒絕並列出、Windows 照舊寫平台差異）；剩邊緣測試、看門狗對「認回後自己結束」不重起、第 5 步 cgroup。
+- test-flake 0ae585a8c（fit 逾時格單獨重跑一次、印 SLOW）；它留三點給他（要不要第二次重跑、不放寬時限、兩支重的 agent 檢查要變便宜），還沒問。
+- 小尾巴 e73cc3b6b、59ad45c5a、dc11ab222；規範字句 034c45fb7（aos-private tg c443b05 沒 push）；測試登記 4564d2829、92ac74d41；K2 README 草稿 f13de0a75（他裁等公開 repo 開了再用）；看門狗準備 ed4c1c25f。
+- tails3-1222（中文規範 sync、ref.md 加「新定義」兩條、孤兒邊緣測試）16:45 交，沒做完的看它 README。
 
-### 在跑的線（背景 Agent，交件會通知）
-- cost-step3-1222：資源框架第 3 步（eca 用量當成本＋修 sec 並排相加的洞）。已轉給它 rf-talk 的裁定當前提，並告知 spec/claim 裁定：cost/claim/ 底下先別加東西、搬家不歸它。
-- agent-ops-1222：做到第 7 步（aos-watch、aos-fork 已交 0a636c1cd 等），整套測試跑完就交。
-- test-reg-1222：登記 blueprint-cli、blueprint-tree 進 test/run；fit 也跑 decl/ 底下的可執行檢查（cost 規範）。
-- spec-words-1222：decl-base-1220:35 列的規範字句逐條查修；aos-private tg 假測試去掉 DONE/NEEDS-USER 開頭詞（私庫 commit 不 push）。
-- win-eca-1222：他 13:2x「派一個正規調查流程(不用sol，直接sonnet)，去幫我想想windows上如何用eca」＋「如何讓eca在windows實現」：重點是 Windows 原生做 eca（ConPTY 代 tmux 等），只調查規劃，fable、astra 各一輪、argon 短審。
-- rf-talk（alt 底下的 eca，claude opus high；他把它換成 fable 過）：13:10 他叫 clear 過；他現在去跟它談，已寄 #424 讓它讀 rf-talk-1222 與 rf-plan-1222 接上。
+### Windows（comp-wsl，aos-comp-wsl 的 commit 沒 push）
+- Windows 活樹已換 6a1836288；helpers 沙盒子 kernel 上線；llm-fwd 是 Windows root 的 proc（4001→4000）；winhand（PowerShell＋Playwright 1.66.1 用現成 Chrome、sonnet）上線，給 ops 跑 vflow D9。他准：密碼不搬，winhand 提示禁碰；pip 裝 playwright。
+- win-eca：無畫面版做好（全開權限，他裁）、Store pwsh 取消時殘留當已知；**等畫面那步（pywinpty holder）做完才上活樹**；Windows Claude Code 已准升級。第二次換版 35d18e5a3 在測。
+- aos-autostart 10 分鐘那個觸發等下次登入（他裁）。
 
-### 今天下午定的
-- rf-plan-1222（edc81f430、433f90ac5）：rf-talk 談話的十步計畫。他裁：第 3 步交了先做 S1～S3（交了就派，照 thinking/2026-12/22/rf-plan-1222/plan.md）；宣稱、關係、風險、判定開新頂層 spec/claim/（fable 的，不是推薦；S4 第一件把 cost/claim/ 搬過去、不留舊路徑）；新名字照清單。
-- wca 沙盒第二段：ops 回（b）現在不用，有公司工作才用。
-- aos-private fe1fa90 已 push（他說）。
-
-### 今天交的（aos 未 push）
-6a1836288 cost-step2、dc5f368e8 換版筆記、cd8f59d2b handbook --once、452852787 新人第 10 站複查（K23、K24 消）、af9b298c6 手冊新人兩困惑、rf-talk 四筆、rf-plan 兩筆、agent-ops 第 2～7a 步多筆；上午的見 git log（iface→spec cf850ca3a、aos-top 414ce0c6f、ns-env、cost-step1、meweb 9e40633dc 等）。spec-zh 已 sync（剩 proc/kernel exec、readme、rename 三頁等 agent-ops 交了再 sync 一次）。
-
-### 收工前（17:00 前）
-- 各線收件；wf/tools/repo-check；寫 HANDOFF；thinking/quotes/aos-濃縮版原話/README.md 接百字總結；push aos main。
-- 家機今晚：重起 chores-home、重做 butler 提示、重起 sol～sol3；家機換版之後再說。
-
+### 其他
+- Duet：港口 ~/aos/peer/duet 已架（peer-duet，每 30 分）；一天 75 美元，不當主力；ops 用的是 ~/.claude 那個 Duet，港口接的是 ~/.claude-alt 的。
+- rf-talk：同時、收拾、出錯、流程、新定義都談完（筆記 17449180b、0b3a98f4d）；「繼承只能加、收緊」還沒地方放（跟介面版號一起規劃）。
+- 東元合約先放著（要 Gmail 登入）。
+- 家機今晚：重起 chores-home、重做 butler 提示、重起 sol～sol3。
