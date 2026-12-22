@@ -40,3 +40,4 @@
 | [eca-seam-1222](eca-seam-1222/README.md) | eca-seam-1222：win-eca 第 1 步的縫（1a）：eca 畫面上的 tmux 動作全收進 `ecascreen.py` 一檔，別處不再叫 tmux，Linux 行為不變（分兩個 commit：先五個呼叫端，agent-ops 放掉 `agentecaopen.py` 後補上開畫面那三處），並記下他裁的 win-eca 四題 |
 | [rf-s123-1222](rf-s123-1222/README.md) | rf-s123-1222：rf-plan-1222 的前三步：base 加 form.md（可附帶、短寫長寫、嚴格的表）與 ref.md（變數、路徑、引用），cost 加六個小概念 `cost/concept/` 與「值合不合型別」的 `cost/type/value/`；只加新頁、新檢查、新模組，現有行為不動。 |
 | [rf-s4-1222](rf-s4-1222/README.md) | rf-s4-1222：資源框架 rf-plan-1222 第 4 步。先把宣稱的規範從 cost/claim/ 整夾搬成頂層 spec/claim/（排在 cost 後），再加函數、關係、風險三頁與變數怎麼寫的一頁；只加新頁，現有行為不動。 |
+| [tails2-1222](tails2-1222/README.md) | tails2-1222：四個小尾巴一起收：中文規範樹同步（含等 agent-ops 的三頁 proc/kernel）、登記「eca 夾裡只有 ecascreen 叫 tmux」的測試、compact-hold 的 c4a-status 照 round: 行改期待、base/main-detail 寫明 AOS_MTPP 被拒退 2 寫 stderr |
