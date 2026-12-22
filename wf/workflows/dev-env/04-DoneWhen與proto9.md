@@ -31,6 +31,7 @@ aos-shutdown ~/aos/run/root      # 停；agent 記成 sleeping
     - 掛載裡 `ls` 用 `/bin/ls`：他殼的 `ls` 是 `eza --git`，讀到 `.sock` 會卡住。
     - 12-22 公司換版（`~/aos/scratch/reinstall-guard-1222/`）學到的：保險 session 要跟窗口用**同一個** `CLAUDE_CONFIG_DIR`（公司窗口是 `~/.claude-alt`），不然兩邊列不到對方、SendMessage 不通；那次改成窗口用 `tmux -L <它的> send-keys` 打字進它畫面、它打字進窗口畫面。go 時 main 又多一筆，就叫它在 scratch 再快驗那筆、不過就退回已驗的那筆。
     - 公司 Windows 有排程 `aos-autostart`（comp-wsl 12-22 裝；登入、解鎖、醒來時把兩邊沒在跑的樹起來）：換版前先建 `C:\code\aos\autostart\pause`（WSL：`/mnt/c/code/aos/autostart/pause`），換完刪掉，免得停樹時被它起回舊版。
+    - 保險 session 別從窗口的 shell 直接起：窗口是 eca，它的 shell 在 eca 名額的 cgroup 裡（`cat /proc/$$/cgroup` 看得到 `aos-eca-N-PID.scope`），從那起的樹整棵落進那個名額；窗口換過後那名額成了孤兒、要等空才還，活樹在就一直佔一個名額、帳也記在它頭上（12-22 換版就這樣，orphan-1222 發現）。起保險 session 前先 `systemd-run --user --scope --unit=aos-guard-<日期>` 包一層，換完看 kernel 的 `/proc/<pid>/cgroup` 不在 `aos-eca` 底下。
     - `~/aos/mnt` 換完重掛常因他的殼還在裡面而 busy：不強卸，等他離開再 `aos-unmount` 與 `aos-mount`。
   3. 換完當下就做 `progress-view next-reinstall` 的「換完看」，再告訴他換好了：驗換版是換版的一部分，不算正事，不留到明天。
 - 跑起來的東西（kernel 的根、對話、信、log）就是活樹，在 `~/aos/run`，不在 `$AOS_HOME`；公司掛在哪、範本換版要重抄，原本寫在手冊第 0 節 `~/aos9/persist/company/handbook/README.md`（12-16 隨 persist 不在了）。
