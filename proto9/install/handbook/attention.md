@@ -20,7 +20,9 @@ Spec: `spec/agent/attention/main.md#/ask and notify`
 ## answer
 
 It comes as a letter from U with topic `attention`, and through `listen`. Only that letter, with the confirm text around the words, is the user's answer.
+Answering again is a correction; a page that may be stale sends `answer --once` to refuse an already answered or proxied ask (exit 1, nothing answered).
 Spec: `spec/agent/attention/main-user.md#/How an answer travels`
+Spec: `spec/agent/attention/main-user.md#/answer`
 
 ## old ways
 
