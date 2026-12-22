@@ -48,6 +48,10 @@ Both cases explain in English on stdout; for examples, see details.
 - Earliest means by message number (`m2` before `m10`).
 - A waiting message has an id and no answer yet. It may be in the inbox, in a round, stopped, parked or queued for retry.
 
+### Message acceptance time
+
+Each accepted message carries `at`, the time the agent accepted it, in UTC as `YYYY-MM-DDTHH:MM:SSZ`. Keep it on the inbox entry while the message waits there, and in the save. The history entry does not carry it. If the entry already has an acceptance time, use that value under `at` rather than storing it twice.
+
 ### How many messages a round takes
 
 If someone speaks while the agent is working on a message, the new message is added before the next model call by default. Messages taken into the same round share one answer.

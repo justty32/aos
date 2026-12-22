@@ -6,7 +6,7 @@ import copy, json, threading, time
 
 import aos_lib as L
 import agent_plug
-from agentbase import LLM_PARKED, log
+from agentbase import LLM_PARKED, TOOL_TIMEOUT, log
 from agent_state import RoundProcs
 
 # "Cut off" in aos-spec/agent: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
@@ -151,6 +151,7 @@ class RoundMixin:
                     self.cut_note(r, req)
             ns = {}
             limit = self.llm_limit()
+            self.set_phase('llm', limit)
             agent_plug.call(self, self.PLUGS, 'llm_begin', 'round')      # "No open while running outside the screen" in aos-spec/agent/eca: eca open is refused (or waits) during an off-screen call
             t0 = time.time()
             try:
@@ -222,6 +223,7 @@ class RoundMixin:
                 if not self.step(r, False):
                     return self.finish(r, 1, self.halted())
                 name = c.get('name') if isinstance(c, dict) else None
+                self.set_phase(f'tool {name or "?"}', TOOL_TIMEOUT)
                 text, ok = self.run_tool(r, c if isinstance(c, dict) else {})
                 if r['cancel'].is_set() or self.stopping:
                     return self.finish(r, 1, self.halted())
@@ -274,6 +276,7 @@ class RoundMixin:
                     self.stall_notes.pop(i, None)
             if self.round is r:
                 self.round = None
+                self.phase = None
             pending = len(self.inbox)
             self.cv.notify_all()
         self.update_state()

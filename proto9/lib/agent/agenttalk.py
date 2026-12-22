@@ -3,6 +3,7 @@ import time
 
 from agentask import AskMixin
 from agentmedia import to_marks
+from aos_time import utc_iso
 
 
 class TalkMixin(AskMixin):
@@ -41,6 +42,7 @@ class TalkMixin(AskMixin):
             if m.get('media') and not self.has_ext('image'):     # "ext rm image" came while this one was being taken in:
                 to_marks(m)                                      # its marks only
             ev = dict(m)        # received tells what was taken in (marks, not pictures, after an ext rm image)
+            m['at'] = utc_iso()
             self.inbox.append(m)
             self.known.add(mid)
             if box is not None:

@@ -73,6 +73,8 @@ class HookMixin:
             if h['blockable']:      # a stop does not wait for a gate: its process group ends (SIGKILL, run_capture's cancel); a notify hook runs out (wait_hooks)
                 threading.Thread(target=self.hook_watch, args=(cancel, done), daemon=True).start()
             try:
+                if rnd:
+                    self.set_phase(f'hook {event}', h['timeout'])
                 rc, out = L.run_capture(words[0], words[1:], ev, timeout=h['timeout'], cancel=cancel, env=self.hook_env(event),
                                          procs=RoundProcs(self, 'hook ' + n) if rnd else self.children, cwd=self.cwd, nostart=ns)
             finally:

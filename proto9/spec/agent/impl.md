@@ -18,6 +18,11 @@ Without `-t`, `ask` waits at most 600 seconds.
 
 After the first line come, in this order:
 
+- `round: <ids> <phase> since <UTC> step <n> [deadline <UTC>]`, while a round runs. Rewrite the line at each phase change and remove it when the round ends.
+  - `<ids>` is the round's message ids joined by commas without spaces.
+  - `<phase>` is `llm` for a model call, `tool <name>` for a tool call, or `hook <name>` for a blockable hook run inside the round. Use the tool name as the model gave it, or `?` if it gave none.
+  - `since` is when the phase began, in UTC as `YYYY-MM-DDTHH:MM:SSZ`. `step` starts at 1 for the first phase and increases by 1 at each new phase.
+  - `deadline` is `since` plus the phase's own time limit, in the same UTC form. Omit it when the phase has no limit.
 - `compacting: …`, while the compact extension runs, one line rewritten at each phase change. Times are written as in the log (see "Format" in the log of aos-spec/proc), for example `2026-12-21T15:02:11Z`; `<t>` is when the phase began and `<t0>` when compact was accepted:
   - `compacting: waiting for a stop between steps since <t>, asked <t0>, gives up at <t0+300s>`
   - `compacting: before_llm hooks since <t>, asked <t0>, gives up at <t0+300s>`

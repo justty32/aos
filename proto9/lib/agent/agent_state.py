@@ -2,12 +2,13 @@
 # StateMixin: __init__ (the fields), apply_source (a source's defaults), update_state (PROC/agent/status and PROC/state),
 # merge_stalled (a stopped round waiting for the next message), the llm line's warning, warn.
 # RoundProcs: the round thread's own children, so compact knows a request from inside the round.
-import collections, copy, os, threading
+import collections, copy, os, threading, time
 
 import aos_lib as L
 import kernlib
 import agent_plug
 from agentbase import HOOK_ENV, MAX_WARNINGS, PROC_ENV, SELF_ENV, log, write_file
+from aos_time import utc_iso
 
 
 class RoundProcs:
@@ -54,6 +55,7 @@ class StateMixin:
         self.inbox, self.answers, self.known = [], {}, set()
         self.media_pending, self.media_tmp = {}, None     # agentmedia: pictures being taken in (name -> how many messages), a one-shot's folder
         self.round = None
+        self.phase = None
         self.stalled = None       # "Failed llm call" in aos-spec/agent: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
         self.stall_notes = {}     # id -> the reason (as it is) its round last stopped or was parked (an ask without -k ends on it, 3)
         self.parked = []          # "Park when the llm returns 3" in aos-spec/agent/park: the parked rounds (llm exit 3), each {"ids", "added", "reason", "entries", "seq"}
@@ -95,6 +97,13 @@ class StateMixin:
         self.update_state()
 
     # ----- state ("state" in aos-spec/proc, "agent status" in aos-spec/agent) -----
+    def set_phase(self, phase, limit=None):
+        """Publish the round's next phase and its optional time limit in seconds."""
+        with self.cv:
+            step = self.phase['step'] + 1 if self.phase is not None else 1
+            self.phase = {'phase': phase, 'since': time.time(), 'step': step, 'limit': limit}
+            self.update_state()
+
     def update_state(self):
         """First line idle|busy|paused|stopping; then (ours) a "waiting:" line for a stopped round, then "warning:" lines.
         The status event fires only when the first line changes."""
@@ -108,6 +117,15 @@ class StateMixin:
             else:
                 s = 'idle'
             lines = [s]
+            if self.round is not None and self.phase:
+                p = self.phase
+                line = f'round: {",".join(self.round["ids"])} {p["phase"]} since {utc_iso(p["since"])} step {p["step"]}'
+                if p['limit'] is not None and p['limit'] > 0:
+                    try:
+                        line += f' deadline {utc_iso(p["since"] + p["limit"])}'
+                    except (OverflowError, OSError, ValueError):
+                        pass  # An unrepresentable deadline must not stop the round.
+                lines.append(line)
             for got in agent_plug.call(self, self.PLUGS, 'status_lines'):      # the plugs' lines after line 1 (compact: "compacting:")
                 lines += got
             if self.stalled:
