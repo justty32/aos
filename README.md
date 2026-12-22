@@ -30,7 +30,7 @@ aos-shutdown ~/aos/run/root
 
 The shipped `llm` is a stub that only echoes your input. To use `eca-claude`, install Claude Code and log in first. If you have an OpenAI-compatible endpoint, [start `fsm-text` and connect it to that endpoint](proto9/install/docs/02-model.md) instead.
 
-[Full installation steps (in Chinese)](proto9/install/README.md)
+[Full installation steps](proto9/install/README.md)
 
 ## Repo map
 

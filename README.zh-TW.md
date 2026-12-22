@@ -30,7 +30,7 @@ aos-shutdown ~/aos/run/root
 
 附的 `llm` 是假的，只會把輸入原樣回傳。要用 `eca-claude`，請先安裝 Claude Code 並登入。如果你有相容於 OpenAI 的端點，可以改為[啟動 `fsm-text` 並接上該端點](proto9/install/docs/02-model.md)。
 
-[完整安裝步驟](proto9/install/README.md)
+[完整安裝步驟](proto9/install/README.zh-TW.md)
 
 ## 儲存庫一覽
 

@@ -1,24 +1,26 @@
-裝好的樹怎麼換版，以及裝好以後常見的幾個問題。
+This page explains how to update the installed tree and answers common questions after installation.
 
-← [入口](../README.md)｜涵蓋：換版、常見問題｜上一份 [02-model](02-model.md)｜下一份 [04-files-and-texts](04-files-and-texts.md)
+English | [繁體中文](03-update-and-faq.zh-TW.md)
 
-## 換版
+← [Index](../README.md) | Covers: Updating, FAQ | Previous [02-model](02-model.md) | Next [04-files-and-texts](04-files-and-texts.md)
+
+## Updating
 
 ```sh
 aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && aos-boot R
 ```
 
-一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。
-舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
+Always reinstall at the same path (the tree records absolute paths into `$AOS_HOME`). Stop before reinstalling; if you do not, running processes use the old programs until the next restart. To roll back, check out the old commit and repeat.
+Old agents keep their old system prompts and tools. To get the new ones, start a new agent. To install only committed files: `git archive HEAD proto9 | tar -x -C <tmpdir>`, then run that copy's `install --commit <hash> "$AOS_HOME"`.
 
-開發者附註（在 repo 裡換版的人）：安裝程式末尾若印 `warning: … neither installed nor declared`（結束碼 3），是 `proto9/tool/` 有一套沒歸類，照訊息補進 `install` 的 `tool_installed` 或 `tool_not_installed`。
-再跑 `wf/tools/waiting-reinstall` 列出標了「等換版：」的進度條（條目的 `next` 以「等換版：」起頭），逐條改。
+Developer note (for those updating from inside the repo): If the installer ends with `warning: … neither installed nor declared` (exit code 3), a tool set in `proto9/tool/` has not been classified. Follow the message and add it to `tool_installed` or `tool_not_installed` in `install`.
+Then run `wf/tools/waiting-reinstall` to list progress entries marked `等換版：` ("waiting for reinstall:"); the entry's `next` starts with `等換版：`. Update them one by one.
 
-## 常見問題
+## FAQ
 
-- **eca 做事會問人嗎？** 不會：`agent/llm` 帶 `--dangerously-skip-permissions`。不要就 `aos req X agent llm set …` 換旗標。
-- **第一次開畫面卡住？** Claude Code 在問信不信任這個夾：接畫面答一次，之前外面的話投不進去。
-- **log 在哪？** 預設不寫；`kernel exec --log log.txt …`（最上層 `aos-boot --log log.txt R`）才寫進本體的 `log.txt`。
-- **重起後 agent 沒回來？** 名單 `K/kernel/registry.json` 預設開；`K/kernel/conf.json` 寫 `{"registry": "off"}` 才關，關了就不叫醒。
-- **另一個 Claude 帳號？** `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`，再往 alt 底下起 eca。
-- **改了 `src/` 裡的東西？** 重裝會蓋回去：複製到外面再改，從那裡 `kernel exec`。
+- **Does eca ask for permission?** No: `agent/llm` has `--dangerously-skip-permissions`. If you do not want that, use `aos req X agent llm set …` to change the flags.
+- **Stuck the first time you open the screen?** Claude Code is asking whether you trust the folder. Attach and answer once; until then, messages from outside cannot get through.
+- **Where is the log?** Logging is off by default. Use `kernel exec --log log.txt …` (or `aos-boot --log log.txt R` at the top level) to write to its own `log.txt`.
+- **Agents did not come back after a restart?** The registry `K/kernel/registry.json` is on by default. To turn it off, put `{"registry": "off"}` in `K/kernel/conf.json`. When it is off, agents are not woken.
+- **Use another Claude account?** Run `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`, then start eca under alt.
+- **Changed something in `src/`?** Reinstalling overwrites your changes. Copy it outside the tree, edit it there, and run `kernel exec` from there.
