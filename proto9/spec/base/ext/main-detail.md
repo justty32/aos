@@ -6,7 +6,7 @@ This file contains the details of the extension spec: edge cases of several rule
 
 ## List: ls
 
-stdout has one name per line. What that level has anyway, which `add` and `rm` do not manage, comes first (for example agent at X's level); the rest follow the order of the list.
+stdout has one name per line. What that level has anyway, which `add` and `rm` do not manage (`rm` of such a name exits non-zero), comes first (for example agent at X's level); the rest follow the order of the list.
 
 ## Add now: add
 
@@ -78,4 +78,4 @@ When writing the file, keep the four keys consistent: `"ext"` = `"ext-original"`
 Locations in the instance:
 
 - A level's file exists only if that level exists: if the instance does not have that domain, `X/<domain>/meta.json` is not written.
-- Each level's meta in the instance is in exactly this location; no `.aosm` is written for it, and `.aosm` is not read. The default and the option to point elsewhere with `.aosm` apply only to the source folder.
+- Each level's meta in the instance is in exactly this location; no `.aosm` is written to point to it, and an `.aosm`'s `"meta"` is not followed to find it. The default and the option to point elsewhere with `.aosm` apply only to the source folder.

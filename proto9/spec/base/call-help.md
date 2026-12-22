@@ -16,7 +16,7 @@ Every level answers `help`: print what it accepts on stdout and change nothing.
 
 - Exit code 0. One line per word: the word, a TAB, one sentence in English. The first field should show usage: the word, then its arguments. Example: `open [--wait [S]]`.
 - Cover this level's action words and the levels directly under it. To look inside a child level, call its `help` or put its word after `help` (see "help followed by words").
-- An unknown word returns exit code 2 and does nothing. Explain in English on stdout what this level accepts, or suggest `help`. The called level prints this, whether called by request or run as a program.
+- An unknown word returns exit code 2 and does nothing. Explain in English on stdout what this level accepts, or suggest `help`; it may also write to stderr, but the explanation goes on stdout. The called level prints this, whether called by request or run as a program.
 - The `aos` command is the caller's side, not a called level. Its own usage errors (unknown subcommand, missing object) go to stderr; its `help` goes to stdout (see "Its own output and exit code" in the branch cmd).
 - Every level of an object accepting requests answers `help`. A program run with words also answers when it can.
 - A user-chosen name used as a level cannot be `help`.

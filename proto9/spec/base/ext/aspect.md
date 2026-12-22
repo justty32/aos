@@ -94,6 +94,6 @@ Make P absolute without following links. P is an aspect folder when the folder a
 | `aos req P …`; P has no place that takes requests (127) | `aos: <P> is the <N> aspect of <X> and takes no requests itself: aos req <X> <N> <words…>` |
 | `aos exec P …`; P has nothing to run (126) | `aos: <P> is the <N> aspect of <X> and has no program attached: aos req <X> <N> <words…>` |
 | `aos call P …`; P has neither (126) | `aos: <P> is the <N> aspect of <X>: aos call <X> <N> <words…>` |
-| `aos help P …`, whatever answered; the last line | `aos: <P> is the <N> aspect of <X>; all its words: aos help <X> <N> <words…>` |
+| `aos help P …`, whatever answered; the last line on stderr | `aos: <P> is the <N> aspect of <X>; all its words: aos help <X> <N> <words…>` |
 
 `aos which` prints what it prints now, with no hint.

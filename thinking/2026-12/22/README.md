@@ -34,3 +34,4 @@
 | [readme-k2-1222](readme-k2-1222/README.md) | 新人 K2：寫了公開 repo 用的英文 README 草稿與中文摘要，根 README 沒換，何時採用等他定。 |
 | [win-eca-1222](win-eca-1222/README.md) | win-eca-1222：調查怎麼在 Windows 的 aos 上原生做出 eca，結論是做得到，先做沒有畫面的版本，再用我們自己的 ConPTY 小程式代替 tmux 做畫面；只調查與規劃，沒改程式、沒裝東西。 |
 | [watch-live-prep-1222](watch-live-prep-1222/README.md) | watch-live-prep-1222：準備把看門狗 aos-watch 放上公司活樹：現在裝的 6a1836288 還沒有它，要下次換版；寫好窗口照做的步驟（主機 crontab 每分鐘跑兩輪、政策檔、先試跑報告模式、怎麼停）、要顧的六個服務與不能自動重起的、風險與五題待他裁；沒裝、沒動活樹。 |
+| [spec-words-1222](spec-words-1222/README.md) | spec-words-1222：decl-base-1220 留下的「散文沒說清楚」五處對過程式與安裝，四處改字（home 的 tool 可以是檔、ext ls 的「本來就有」rm 會被拒、instance 的 .aosm 只是不拿來找 meta、aspect 提示是 stderr 的最後一行、未知字可另寫 stderr 但說明在 stdout），req/main.md:29 本來就對不改；aos-private 的 tg fake 測試拿掉沒用的開頭詞參數。 |

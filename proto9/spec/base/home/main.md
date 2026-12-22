@@ -30,7 +30,7 @@ kernel is a command and goes in `bin/`, as `aos-kernel`. `src/` holds the source
 
 ### tool/
 
-`$AOS_HOME/tool/`: shipped toolkits, one folder per kit: `tool/<kit>/<tool>/`. Each tool matches the tooldef interface.
+`$AOS_HOME/tool/`: shipped toolkits, one folder per kit: `tool/<kit>/<tool>`, where each tool is a file or a folder. Each tool matches the tooldef interface.
 
 ### The toolkit is called tool
 
