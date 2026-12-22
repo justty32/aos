@@ -11,28 +11,24 @@
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
 
-## 2026-12-21 22:59（家機收工）——main（窗口）
+## 2026-12-22 10:00（公司，compact）——alt（窗口）
 
-寫的人：家機的 main。回覆繁中，白話、短，先講結論。opus 只指揮審 diff，改檔給 sol（家機 sol、sol2、sol3，aos-private/sol；他「讓sol做吧」「就跟公司那邊一樣」）；要 shell 的給一隻 sonnet。同時最多兩條線。
+寫的人：公司 alt。回覆繁中，白話、短，先講結論。今天規矩：sol 代替 sonnet，opus 只指揮審 diff（公司 sol、sol2～sol9，aos-comp-wsl/fsm-sol，llm 走 llm-proxy work）；設計題 fable、astra、argon 一起、opus 主持；他 12-22「都走正規調查與實作流程」。信標題不加開頭詞（「拿掉吧」）。公司 17:00 關機；17:00 前常設 push aos main。
 
-### 今晚家機做的（都已 push）
-- 換版：樹外保險 session 關卡 PASS（test 2904 過），他在保險畫面打「換」，19:11 裝 57bd13459。保險不收窗口轉述的刪檔授權（他說「點名是下屬」也不收，04 已記；下次讓他在保險畫面打一個字）。紀錄 ~/aos/scratch/reinstall-guard-1221/。
-- 換完做了：tg 修好重起（aos-private tg-fix-1221）；七隻拿掉 aos_decl、butler 換新提示；eca-kernel claude 10、agy 3；argon、alt、main、llm-proxy 加 --eca-kernel；六隻拿掉 --from；活樹 17 份舊 .decl 刪（備份 ~/aos/scratch/main/old-decl-1221-home.tgz）；chores 改從 aos-private/chores-home 起（三鐘＋timer_failed hook 帶在夾裡）。
-- 交的線：user-md-trim（933a93c2a）、sol-stale（410ffd357）、decl-exec（cf583838b：Y/decl 可為可執行檔或資料夾、遞迴，等換版）、ext-register 第 6 批（cbe932887，整條收完）、chores-move（0cd336bb4）。新增 spec 或改 spec 時 decl 改寫成可執行檔（Python 為主）：寫進 writing-decl「Where」與 ws/keep（進度 later/decl-exec-python）。
+### 在跑的線（背景 Agent，交件會通知；compact 後通知照樣進來）
+- fulltest-1222：換版前全套測試，釘 H（lib 改名前）對 B=5770aa8e0；等結果判斷能不能換版。
+- cost-step1-1222：資源框架第 1 步（spec/cost/、錢與時間型別、小 lib，不改現有行為），正規實作流程。
+- agent-ops-1222：top、看門狗、fork 一條正規調查＋設計（fable/astra/argon，opus 主持），出 thinking/2026-12/22/agent-ops-1222/ 與選項框；他答後同線走實作。
+- comp-wsl（信）：Windows wca 繼續推進（他「能加上的功能就繼續加」）：真頁補測、補工具（只限工作夾）；PowerShell 或更寬的檔案存取要先問他。
 
-### 20:10 之後：compact 完閒聊設計（都記進進度，原話第 751～767 段）
-- later 新增：cost-types（成本寫成 spec 型別，收斂到錢、時間，函數要純、匯率也是讀數）、aos-c（定義句等他定稿；第一個 release 的樣子）、aos-outcomes（三個主打與各想法的分量）、agent-signals（低）、tree-snapshot（v0.2）。
-- doing-code 新增待辦、未開工：agent-top（他「這太重要了」）、watchdog、agent-fork。開線前先問他。
+### 今天定的（都已 commit，未 push）
+- 交件：pointer-sock f53b1f51a（commit 訊息被別線蓋過、已 amend 改正）、title-word-rm 7fb851902、aos-private b67efc3（家機要重起 chores-home、重做 butler 提示、重起 sol～sol3）、spec-zh-tool b75a80bae、spec-zh titles aa48b16be（444 處機械替換，spec-zh 不在 git）、newcomer-r5 4b038ddcf（1～9 全過、第 10 站卡 K23/K24 → d66cd3f67 修文件，不裝檢查器：他 12-21 刪 aos decl --check）、install docs 04/05 英文 d5c8df153、lib 改名 4cc4f5ec8（留 aospath/aoslib/aostool 轉接；已告 comp-wsl 跟版時要改的）、資源框架設計 2070dcf24＋裁定 U1 spec/cost/、U2 llm.tokens/v1、U3 cost.json（8ffad7395）。
+- wca：WSL 的 W、test、test-2 停了（他：MaiGPT 給 Windows 用，WSL 要用改 Edge）；箱子設定留著。Windows wca-maigpt 真頁通過（問答、收發信）。規矩改成「wca 可用 aos 功能，不參與 aos 開發」（user.md f9679ff51）；第二段 handin/takeback 歸 guanyu/ops、給公司專案。
+- ops 接上 Gmail（~/.claude 帳號，Duet 同帳號），讀回信都通；定時看信他自己跟 ops 說。
+- TECO 公開法規報告 ~/aos/scratch/teco-ip-1222/report.md（不交）；下一步要他拿合約。
 
-### 公司明天（從 16:20 那條搬來，沒變）
-- 早上換版（照 dev-env/04，保險 session；跟 guanyu/ops 約）；同時 comp-wsl 裝 Windows（~/repo/aos-comp-wsl/plan/win-fsm-live-1222.md，位置、名字、aos-boot 要他定）。
-- chores 換成 aos-private/chores-wsl：照 thinking/2026-12/21/chores-move-1221/README.md「公司」那段（先 pull 兩個 repo）。
-- 開小線：aos 寄信認得 Windows 指標檔 .sock（~/repo/aos-comp-wsl/plan/aos-pointer-sock-mailput.md），跟換版一起上。
-- 公司的 sol 是下午 rm 掉的，要用得重 exec（家機的 aos-private/sol 可當範本，llm 那行改公司的）。
+### 收工前（17:00 前）
+- wf/tools/repo-check；HANDOFF；thinking/quotes/aos-濃縮版原話/README.md 接百字總結；push aos main（只 main、衝突停、不 force）。
+- 換版：fulltest 若沒新壞，可跟他提換版（裝上 pointer-sock、title-word、lib 改名等）；照 dev-env/04 保險 session。
+- 待辦：remount ~/aos/mnt（他不在裡面時）；舊 test 備份 ~/aos/scratch/wca-test-bak-1222、rf 備份 ~/aos/scratch/alt-1222/rf-bak-1222 留著。每條線的暫存檔要分開放（今天共用 scratchpad 被蓋過兩次）。
 
-### 剩的（家機或公司都可）
-- tg：他手機試一次（/who、跟管家一句），他說之後有空。
-- 新人第 1 站照新 README 跑；下一輪加一題「你寫的 src 合不合 agent 界面」（進度 newcomer-round1）。
-- spec-zh 缺 13 頁（可交 sol）。
-- 等他裁：resource-framework A～D（他也說成本想好後可執行 decl 可設成本）、decl 第 3 波、abstract socket 要不要擋、招牌英文。
-- user.md 8181 bytes、AGENTS.md 8190：再加規矩前先精簡。
