@@ -103,4 +103,4 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 ## Harnesses in `mail/`
 
-`mail` (mail.sh): letters need only id/from/to/title; extra and old keys (`status`) are kept; `send --status` exits 2. Boots `<work>/mail/r`.
+`mail`, `mail-pointer`: see [mail/README.md](mail/README.md).

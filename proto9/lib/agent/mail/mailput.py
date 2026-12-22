@@ -1,11 +1,11 @@
 # mailput.py: a sender puts a letter into a receiver's mail door itself, in its own process, running nothing of the receiver's.
 # "put" in aos-spec/agent/mail. put_to(R, raw): the letter checked first (1 MiB), then a walk from R (R itself may be a
 # link; below it nothing is followed: O_NOFOLLOW at each name), R/agent/mail/door and door/spool must be real folders of
-# this user, the letter handed to door/.sock (5 s to connect, 20 s for the answer, at most 64 KiB of it) or, when nobody
+# this user, the letter handed to door/.sock (a unix socket or a pointer file, "sock" in aos-spec/base/req; 5 s to connect, 20 s for the answer, at most 64 KiB of it) or, when nobody
 # answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
 # spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
 # exception; R and paths in what it says are made fit to print (mailspool.shown). deliver(to, data): mail send's way in
-# (put_to). Standard library, mailspool, kernfd and aoswire only.
+# (put_to). Standard library, mailspool, kernfd, aoswire and aossock only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 
@@ -16,6 +16,11 @@ try:
 except ImportError:      # aoswire is in base/req, not on the path yet: aospath puts it there
     import aospath      # noqa: F401
     from aoswire import argv_line, unframe
+try:
+    import aossock
+except ImportError:      # same: base/req
+    import aospath      # noqa: F401
+    import aossock
 
 CONNECT_WAIT = 5      # ours: 5 s to connect to the receiver's .sock ...
 REPLY_WAIT = 20       # ... and 20 s from then to hand the letter over and have the whole answer (at most M.REPLY_MAX bytes)
@@ -148,8 +153,9 @@ def deliver(to, data):
 
 
 def _hand_sock(fd, path, argv, raw, R):
-    """Hand the letter to the socket .sock in the folder fd (not followed). -> Put, or None: nobody there (no socket,
-    or it refuses: "Two ways to send a request" in aos-spec/base/req), so the caller puts it in the spool."""
+    """Hand the letter to the sock .sock in the folder fd (not followed): a unix socket or a pointer file ("sock" in
+    aos-spec/base/req). -> Put, or None: nobody there (no sock, it refuses or does not answer, or a plain file that is no
+    pointer), so the caller puts it in the spool."""
     try:
         kfd = os.open('.sock', kernfd.PATH_FLAGS, dir_fd=fd)
     except FileNotFoundError:
@@ -161,7 +167,12 @@ def _hand_sock(fd, path, argv, raw, R):
         if stat.S_ISLNK(m):
             raise _No(1, f'{_s(path)} is a symbolic link (to {_s(os.readlink(".sock", dir_fd=fd))}): below a receiver\'s '
                          'root nothing is followed through a link; not sent')
-        return hand(kfd, argv, raw, R) if stat.S_ISSOCK(m) else None
+        if stat.S_ISSOCK(m):
+            return hand(kfd, argv, raw, R)
+        if stat.S_ISREG(m):
+            ptr = aossock.pointer(f'/proc/self/fd/{kfd}')
+            return hand_tcp(ptr, argv, raw, R) if ptr is not None else None
+        return None
     finally:
         os.close(kfd)
 
@@ -182,32 +193,56 @@ def hand(kfd, argv, raw, R):
             if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):      # its queue of callers waiting to be let in is full
                 return Put(126, busy(R, 'it lets no more callers wait now'), 'not')
             return Put(126, f'cannot reach {_s(R)} ({e.strerror or e}): the letter is not in', 'not')
-        end, got, sent = time.monotonic() + REPLY_WAIT, b'', False
-        try:
-            c.settimeout(REPLY_WAIT)
-            c.sendall(argv_line(argv) + raw)
-            c.shutdown(socket.SHUT_WR)
-            sent = True
-            while len(got) <= M.REPLY_MAX + 4096:      # + its frame heads (ours: 4 KiB for them)
-                c.settimeout(max(end - time.monotonic(), 0.01))
-                b = c.recv(65536)
-                if not b:
-                    break
-                got += b
-            else:
-                return Put(1, f'{_s(R)} answered more than {M.REPLY_MAX} bytes (not read on). ' + unsure(R), 'unsure')
-        except socket.timeout:
-            if not sent:      # not all of it went: R takes no letter cut short
-                return Put(124, f'{_s(R)} did not read the letter within {REPLY_WAIT} s (frozen or busy?): the letter is '
-                                'not in; send it again later', 'not')
-            return Put(124, f'{_s(R)} did not answer within {REPLY_WAIT} s. ' + unsure(R), 'unsure')
-        except OSError as e:
-            if not got and (not sent or e.errno in (errno.ECONNRESET, errno.EPIPE)):      # closed unread: too many at once
-                return Put(126, busy(R, 'it closed the connection without reading the letter'), 'not')
-            if not got:
-                return Put(125, f'{_s(R)} broke off the connection ({e.strerror or e}). ' + unsure(R), 'unsure')
+        return _talk(c, argv, raw, R)
     finally:
         c.close()
+
+
+def hand_tcp(ptr, argv, raw, R):
+    """As hand, over a pointer file's (port, token): TCP to 127.0.0.1, the token, "ok" within aossock.TCP_WAIT s. -> Put, or None
+    when it cannot connect or does not say "ok" (nothing of the letter was sent: the caller spools it)."""
+    c = socket.socket(socket.AF_INET, socket.SOCK_STREAM | socket.SOCK_CLOEXEC)
+    try:
+        c.settimeout(aossock.TCP_WAIT)
+        try:
+            c.connect(('127.0.0.1', ptr[0]))
+        except (socket.timeout, OSError):
+            return None
+        try:
+            aossock._hello(c, ptr[1])
+        except aossock.NotOk:
+            return None
+        return _talk(c, argv, raw, R)
+    finally:
+        c.close()
+
+
+def _talk(c, argv, raw, R):
+    """On the connected socket c: argv and the letter, then R's whole answer (REPLY_WAIT s, at most M.REPLY_MAX bytes). -> Put."""
+    end, got, sent = time.monotonic() + REPLY_WAIT, b'', False
+    try:
+        c.settimeout(REPLY_WAIT)
+        c.sendall(argv_line(argv) + raw)
+        c.shutdown(socket.SHUT_WR)
+        sent = True
+        while len(got) <= M.REPLY_MAX + 4096:      # + its frame heads (ours: 4 KiB for them)
+            c.settimeout(max(end - time.monotonic(), 0.01))
+            b = c.recv(65536)
+            if not b:
+                break
+            got += b
+        else:
+            return Put(1, f'{_s(R)} answered more than {M.REPLY_MAX} bytes (not read on). ' + unsure(R), 'unsure')
+    except socket.timeout:
+        if not sent:      # not all of it went: R takes no letter cut short
+            return Put(124, f'{_s(R)} did not read the letter within {REPLY_WAIT} s (frozen or busy?): the letter is '
+                            'not in; send it again later', 'not')
+        return Put(124, f'{_s(R)} did not answer within {REPLY_WAIT} s. ' + unsure(R), 'unsure')
+    except OSError as e:
+        if not got and (not sent or e.errno in (errno.ECONNRESET, errno.EPIPE)):      # closed unread: too many at once
+            return Put(126, busy(R, 'it closed the connection without reading the letter'), 'not')
+        if not got:
+            return Put(125, f'{_s(R)} broke off the connection ({e.strerror or e}). ' + unsure(R), 'unsure')
     n, why, _, _, body = unframe(got)      # o and e in the order they came
     if len(body) > M.REPLY_MAX:
         return Put(1, f'{_s(R)} answered more than {M.REPLY_MAX} bytes (not read on). ' + unsure(R), 'unsure')

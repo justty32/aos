@@ -14,3 +14,4 @@
 | [reinstall-tidy-1222](reinstall-tidy-1222/README.md) | 線 reinstall-tidy-1222：對過兩台安裝與公司活樹（唯讀），「等換版」的程式兩台都裝了、公司該看的都過；進度刪五條（含 audit-tails：他 12-22 裁 abstract socket 選 A）、縮六條，剩的只有窗口的幾個活樹動作。 |
 | [install-en-1222](install-en-1222/README.md) | 安裝說明（proto9/install 的入口與 docs/01～03）改成英文首頁、中文移到 `*.zh-TW.md`，英文新人照著 README 點得到完整安裝步驟。 |
 | [spec-zh-tool-1222](spec-zh-tool-1222/README.md) | 線 spec-zh-tool-1222 的入口：修了 spec-zh 與規範檢查器的三個工具問題，check 與 gen 一致、sol 的用量照實記、行內程式碼的判斷只剩一份。 |
+| [pointer-sock-1222](pointer-sock-1222/README.md) | pointer-sock-1222：mail 認得 pointer file 的 `.sock`（Windows agent 用的）——mailput 與 mail-exec 直接經 TCP 把信交給對方，不再當「沒在跑」放進 spool；新測試 mail-pointer。 |

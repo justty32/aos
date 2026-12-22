@@ -6,7 +6,7 @@
 # letter goes there as the request "mail put"; when it does not (X stopped or asleep), it checks the letter and puts it
 # in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). No log (the caller runs it); a
 # failure says why in English on stdout ("error: " in front); nothing on stderr.
-import os, socket, sys
+import os, sys
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py in
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aospath  # noqa: E402,F401
 import aoslib as L
+import aossock
 from aosmt import obj_of_self
 import mailspool as M
 
@@ -31,18 +32,12 @@ ASOCK = os.path.join(X, 'agent', '.sock')
 
 
 def running():
-    """X's agent answers on X/agent/.sock (a socket that refuses = nobody there: "Cannot connect" in aos-spec/base/req)."""
-    if not L.is_sock(ASOCK):
-        return False
-    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    """X's agent answers on X/agent/.sock (a unix socket or a pointer file; one that refuses = nobody there: "Cannot connect" in aos-spec/base/req)."""
     try:
-        c.settimeout(2)
-        L.unix_addr(ASOCK, c.connect)
+        aossock.connect(ASOCK).close()
         return True
-    except OSError:
+    except (OSError, aossock.NotOk):
         return False
-    finally:
-        c.close()
 
 
 def main(argv):
