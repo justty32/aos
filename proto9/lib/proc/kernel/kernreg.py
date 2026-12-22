@@ -172,6 +172,10 @@ def load(k):
     if not k.registry_on:
         k.log(f'the registry is off ({os.path.join(k.dir, CONF)}): nothing read or written; the procs of a run before '
               f'are not known (their roots in {k.pdir} are left as they are)')
+        found = kernold.procs_under(k.pdir, (os.getpid(),))
+        if found:
+            k.log(f'the registry is off: processes of procs of an earlier run are still alive under {k.pdir}: '
+                  f'{kernold.left_text(found)}; they are neither taken back nor killed (their roots are left as they are)')
         return
     d = read(k.dir)      # Unreadable: the kernel does not start, the file is left as it is
     boot = kernold.boot_id()

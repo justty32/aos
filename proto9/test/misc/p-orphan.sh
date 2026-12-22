@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-orphan.sh checks orphan recovery and that a kernel root cannot be deleted while descendants remain alive.
+# p-orphan.sh checks orphan recovery, descendant cleanup, and restart warnings with the registry off.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init orphan "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
@@ -14,6 +14,10 @@ K3=$R/kernel/procs/k3
 K4=$K3/kernel/procs/k4
 LR4=$K4/kernel/procs/lr4
 K4PID= LR4PID= LR4KID=
+STP=$R/kernel/procs/st
+K5=$R/kernel/procs/k5
+LR5P=$K5/kernel/procs/lr5
+STPID= GKID= LR5PID= LR5KID=
 
 on_root() {   # on_root PID DIR
   [[ $1 =~ ^[1-9][0-9]*$ ]] &&
@@ -48,6 +52,8 @@ cleanup() {
   cleanup_root "$SH1" "$SHPID" "$SHKID"
   cleanup_root "$LR4" "$LR4PID" "$LR4KID"
   cleanup_root "$K4" "$K4PID"
+  cleanup_root "$STP" "$STPID" "$GKID"
+  cleanup_root "$LR5P" "$LR5PID" "$LR5KID"
   aos-shutdown "$R" >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -303,6 +309,80 @@ out=$(timeout 35 aos req "$R" kernel rm --kill k3); rc=$?
 exists=no; if [[ -e $K3 || -L $K3 ]]; then exists=yes; fi
 [[ $rc = 0 && $exists = no ]]
 chk rm-after-clean "$?" "rc=$rc; k3 root exists=$exists; stdout=$out"
+
+cat >"$W/stubborn" <<'SH'
+#!/bin/bash
+trap '' TERM
+setsid sleep 905 &
+echo $! > "$AOS_PROC_SELF/gkid"
+while :; do sleep 1; done
+SH
+chmod +x "$W/stubborn" >"$W/setup" 2>&1 || bad_setup stubborn-target
+aos req "$R" kernel exec --name st --log log.txt "$W/stubborn" >"$W/setup" 2>&1 || bad_setup exec-st
+STPID=$(row_field "$R" st pid 2>"$W/setup") && on_root "$STPID" "$STP" || bad_setup st-pid
+wait_for test -s "$STP/gkid" || bad_setup gkid-file
+GKID=$(cat "$STP/gkid" 2>"$W/setup") && on_root "$GKID" "$STP" || bad_setup gkid-pid
+
+gkid_own_session() {
+  local line state ppid pgid
+  line=$(cat "/proc/$GKID/stat" 2>/dev/null) || return 1
+  read -r state ppid pgid sid _ <<<"${line##*) }"
+  [[ $state != Z && $sid =~ ^[1-9][0-9]*$ && $sid != "$STPID" ]]
+}
+sid=
+wait_for gkid_own_session
+chk gkid-own-session "$?" "st pid=$STPID; grandchild pid=$GKID; grandchild session=$sid"
+
+timeout 20 aos req "$R" kernel kill st >"$W/setup" 2>&1 || bad_setup kill-st
+grandchild_gone() {
+  local line
+  if ! kill -0 "$GKID" 2>/dev/null; then
+    gstate=gone
+  elif line=$(cat "/proc/$GKID/stat" 2>/dev/null); then
+    gstate=${line##*) }
+    gstate=${gstate%% *}
+  else
+    gstate=unknown
+  fi
+  count=$(count_on "$STP")
+  [[ ( $gstate = gone || $gstate = Z ) && $count = 0 ]]
+}
+end=$((SECONDS + 3))
+until grandchild_gone; do
+  (( SECONDS < end )) || break
+  sleep 0.1
+done
+[[ ( $gstate = gone || $gstate = Z ) && $count = 0 ]]
+chk grandchild-killed "$?" "grandchild state=$gstate; live count at st=$count"
+
+aos req "$R" kernel exec --stopped --name k5 --log log.txt "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-k5
+{ mkdir -p "$K5/kernel" && printf '{"registry": "off"}\n' >"$K5/kernel/conf.json"; } >"$W/setup" 2>&1 || bad_setup registry-off
+start_k5() {
+  timeout 15 aos req "$R" kernel start k5 >"$W/setup" 2>&1 || bad_setup start-k5
+  wait_for test -S "$K5/kernel/.sock" || bad_setup k5-socket
+}
+start_k5
+aos req "$K5" kernel exec --name lr5 --log log.txt "$W/longrun" >"$W/setup" 2>&1 || bad_setup exec-lr5
+LR5PID=$(row_field "$K5" lr5 pid 2>"$W/setup") && on_root "$LR5PID" "$LR5P" || bad_setup lr5-pid
+wait_for test -s "$LR5P/kid" || bad_setup lr5-kid-file
+LR5KID=$(cat "$LR5P/kid" 2>"$W/setup") && on_root "$LR5KID" "$LR5P" || bad_setup lr5-kid-pid
+
+K5PID=$(cat "$K5/kernel/pid" 2>"$W/setup") && on_root "$K5PID" "$K5" || bad_setup k5-pid
+kill -9 "$K5PID" >"$W/setup" 2>&1 || bad_setup cut-k5
+wait_for stopped "$R" k5 || bad_setup k5-stopped
+start_k5
+off_warning() {
+  grep -F 'the registry is off: processes of procs of an earlier run are still alive under' "$K5/log.txt" |
+    grep -Eq "(^|[^0-9])$LR5PID([^0-9]|$)"
+}
+wait_for off_warning
+chk off-logged "$?" "expected lr5 pid $LR5PID in warning; log=$(tail -n 12 "$K5/log.txt")"
+
+listing=$(timeout 5 aos req "$K5" kernel ls); ls_rc=$?
+on_root "$LR5PID" "$LR5P"; lr5_alive=$?
+[[ $ls_rc = 0 && $lr5_alive = 0 ]] && ! grep -Fxq lr5 <<<"$listing"
+chk off-not-killed "$?" "lr5 identity rc=$lr5_alive; ls rc=$ls_rc; ls=$listing"
+cleanup_root "$LR5P" "$LR5PID" "$LR5KID"
 
 cleanup
 trap - EXIT

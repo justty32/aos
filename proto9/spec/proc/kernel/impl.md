@@ -16,7 +16,7 @@ Without `--name`, the proc id is the target's file name, with characters other t
 
 ## kill lets it stop itself first
 
-- The kernel sends SIGTERM to the proc's process group, waits up to 5 seconds, then sends SIGKILL.
+- The kernel sends SIGTERM to the proc's process group, waits up to 5 seconds, then sends SIGKILL to the group and to every process below the proc's process, in any session. It stops them first so they cannot start another process between the scan and the kill. The scan does not reach a process already handed over to init because its parent ended.
 - A proc whose instance has a `kernel/` folder (not a link) counts as a kernel itself and gets 20 seconds.
 
 ## When the kernel stops and starts again

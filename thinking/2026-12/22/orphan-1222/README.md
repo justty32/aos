@@ -21,6 +21,25 @@ orphan-1222：kernel 被 kill -9 後還活著的 proc 正式調查與規劃；sc
 
 實作是線 orphan-impl-1222：照 plan.md 第 1～4 步，一步一個 commit；第 5 步（cgroup）以後再做。argon 的兩處照留：對停著的 proc `kill` 意思不變；不記「要起了」。
 
+## 實作（線 orphan-impl-1222，12-22 下午）
+
+| 步 | commit | 狀態 |
+|---|---|---|
+| 1 修三個錯 | a26ae93c4 | 做完：pid、開始時間、開機 id 跨存檔留著；舊行程活著時 kill、rm --kill 拒絕 |
+| 2 重起時認回 | fd9b74225 | 做完：對上的收回當 running（pidfd），自己結束記 by self、不寫 exit |
+| 3 上一層 | 35326eee3 | 做完：下一層 kernel 結束時 log 列出底下活的；rm --kill 底下有活的就拒絕 |
+| 4 小洞 | 本步 | 做完：registry 關著時 log 列出；kill 的 SIGKILL 用 killtree |
+| 5 cgroup | — | 沒做（他說以後） |
+
+測試 `proto9/test/misc/p-orphan.sh`（audit-misc 自動跑，23 項）。每步驗過 kernel 宣告測試、kernel-race、p-watch、p-top、p-fork；第 4 步另跑 audit-misc、ns-exec-link、ns-sock、ns-proc、base-fixes 共 677 過 0 不過。沒跑 fit 與整套（fulltest 鎖那時被 test-flake-1222 佔著）。
+
+還沒做、留給下一個 session：
+- 活樹還沒換版（窗口換版後新行為才上線）。
+- 沒有自動測試的：假的開機 id、pid 被重用、`--if-since` 對認回的 proc、只靠 `.sock` 認得出的舊行程（拒絕那條路）。
+- 認回的那支結束後根上還有活的（`left`）只記在記憶體：kernel 再重起一次就忘了，`start` 可能起第二支。要不要記進名冊，等看到再說。
+- 看門狗：認回的那支自己結束時沒有 `exit`，它判成 left（不重起）。沒改。
+- plan.md「延後的」：Popen 後、存檔前被殺的那一瞬間，照 argon 不做。
+
 ## 檔
 
 | 檔 | 內容 |

@@ -2,9 +2,10 @@
 # Shared by `kernel` and agent.py (an agent that carries the kernel domain, the branch as-kernel). A proc's instance
 # P = K/kernel/procs/<proc id>; its stdout and stderr go to P/<--log name> (opened by the kernel, never through a link:
 # kernfd.py) or /dev/null; env AOS_PROC_SELF=P, AOS_KERNEL=K; shut in when its lists say so (kernns.py). kill: SIGTERM,
-# 5 s, SIGKILL (20 s for a proc that is a kernel too). When a proc ends, its entries go (kernclean.py) before it is
-# marked stopped or sleeping. The calls are the mixin kerncalls.KernelCalls, the registry kernreg.py, a proc of an
-# earlier run and the lock K/kernel/pid kernold.py. The kernel's own log lines go to its stderr.
+# 5 s (20 s for a proc that is a kernel too), then SIGKILL to the group and everything below the proc's process.
+# When a proc ends, its entries go (kernclean.py) before it is marked stopped or sleeping. The calls are the mixin
+# kerncalls.KernelCalls, the registry kernreg.py, a proc of an earlier run and the lock K/kernel/pid kernold.py.
+# The kernel's own log lines go to its stderr.
 import os, signal, subprocess, threading, time
 
 import aos_lib as L
@@ -326,7 +327,8 @@ class Kernel(KernelCalls):
 
     def terminate(self, e):
         """SIGTERM to its process group ("kill lets it stop itself first" in aos-spec/proc/kernel) (it stops by itself and answers its calls in flight), at most
-        KILL_WAIT s, then SIGKILL; then wait for watch() to take away what it left ("Cleanup when a proc ends"). A proc that is a kernel
+        KILL_WAIT s, then SIGKILL to the group and everything below the proc's process; then wait for watch() to take
+        away what it left ("Cleanup when a proc ends"). A proc that is a kernel
         too (a kernel, an agent that took on kernel: PROC/kernel/ is a folder) gets KERNEL_WAIT s, so it can put the procs
         under it to sleep first (5 s each) instead of being cut off with them left running (aos-spec/proc/kernel/impl)."""
         p, done = e.get('popen'), e.get('done')
@@ -345,7 +347,8 @@ class Kernel(KernelCalls):
                 p.wait(KERNEL_WAIT if is_kernel(e.get('root')) else KILL_WAIT)
             except subprocess.TimeoutExpired:
                 if not adopted or p.poll() is None:
-                    L.killpg(p)
+                    # A grandchild in its own session is found while its parent lives, not once handed over to init.
+                    L.killtree(p)
                 p.wait()
         if done is not None:
             done.wait(5)

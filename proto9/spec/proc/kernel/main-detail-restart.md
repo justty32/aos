@@ -32,7 +32,7 @@ On Windows, a proc ends with its kernel (a job object), so nothing is left to ta
 When saving the registry list is switched off (see the branch [registry.md](registry.md)):
 
 - After restarting, the kernel does not know earlier procs and wakes none of them, whether they were recorded as `sleeping` or still recorded as `running`. Their instance folders stay; the kernel does not touch them.
-- When the kernel dies before cleaning up, for example from `kill -9`, any procs it started that are still alive are unknown to it after restart and out of its reach. It does not clean them up or kill them, and `ls` does not list them. People must stop them themselves.
+- When the kernel dies before cleaning up, for example from `kill -9`, any procs it started that are still alive are unknown to it after restart and out of its reach. It writes in its log the processes still alive under `X/kernel/procs/`, but does not take them back, clean them up, or kill them, and `ls` does not list them. People must stop them themselves.
 
 ## Cleanup when a proc ends
 
