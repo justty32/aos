@@ -153,4 +153,15 @@ chk add-destroy-rc '^1$' "$RC"
 chk add-destroy-differs "^differs $KX/kernel/procs/tgt: it was added with kernel add" "$OUT"
 chk add-destroy-kernel "^differs $KX: holds tgt\$" "$OUT"
 chk add-target-alive '^0$' "$(aos req "$R/kernel/procs/tgt" agent status >/dev/null 2>&1; echo $?)"
+
+# read: an agent whose llm line was changed after start gets a comment, without the line; one left alone gets none
+for p in kept changed; do
+  aos req "$R" kernel exec --name $p "$H/src/fsm-text" >/dev/null 2>&1 || die exec-$p "kernel exec $p failed"
+  ready "$R/kernel/procs/$p" || die $p-ready "$p does not answer agent status"
+done
+aos req "$R/kernel/procs/changed" agent llm set /bin/false key-file-name >/dev/null 2>&1
+rd=$(python3 -B "$BP" read "$R" 2>&1 </dev/null)
+chk read-llm-changed "^ *# changed: its llm line was changed after start; a blueprint does not write it" "$rd"
+chk read-llm-not-printed '^0$' "$(printf '%s\n' "$rd" | grep -c key-file-name)"
+chk read-llm-kept '^0$' "$(printf '%s\n' "$rd" | grep -c '# kept:')"
 finish

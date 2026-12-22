@@ -4,7 +4,7 @@ What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names) and t
 (ext-added, ext-deleted) that the proc rebuilt from its source will have, down to X/eca/claude: a level its parent lists
 now, or claude carried by default when the source's llm line is eca-llm claude (llm_cli; build does not carry the llm
 line) and not taken off. Targets inside the install are written as '$AOS_HOME/...'. It does not write what changed
-after start (llm line, tools, goals, timers), env values (only names: the shell gives them at build), or procs added
+after start (llm line, tools, goals, timers; a changed llm line gets a comment that says so), env values (only names: the shell gives them at build), or procs added
 with 'kernel add'. A level it cannot read (a stopped kernel) becomes a comment in the text. Reads only; sends only
 'kernel ls -j'.
 """
@@ -47,6 +47,9 @@ def _level(k, home, depth, missing):
             continue
         args = [repr(unexpand(entry.get('target', ''), home))] + _kwargs(entry, x, home)
         top = read_meta(x, ROOT_LEVEL)          # an agent that carries kernel says so; a plain kernel has no meta.json
+        if _llm_changed(x):
+            out.append(f"{pad}# {proc_id}: its llm line was changed after start; a blueprint does not write it "
+                       f"('aos req {x} agent llm' prints it)")
         kernel = os.path.isdir(os.path.join(x, 'kernel')) and (top is None or 'kernel' in (top.get('ext') or []))
         if entry.get('status') != 'running' and kernel:
             out.append(f"{pad}# {proc_id} is {entry.get('status')}: what is under it is not read")
@@ -61,6 +64,17 @@ def _level(k, home, depth, missing):
         else:
             out.append(f"{pad}{proc_id!r}: proc({', '.join(args)}),")
     return out
+
+
+def _llm_changed(x):
+    """-> whether the agent's llm line now is another than the one it was started with (both in X/agent/save.json).
+    The line itself is not printed: it may name a key file."""
+    try:
+        with open(os.path.join(x, 'agent', 'save.json'), encoding='utf-8') as f:
+            saved = json.load(f)
+        return 'llm' in saved['original'] and saved.get('llm') != saved['original']['llm']
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def _kwargs(entry, x, home):
