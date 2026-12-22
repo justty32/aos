@@ -7,3 +7,4 @@
 | 份 | 一句話 |
 |---|---|
 | [newcomer-s1-1222](newcomer-s1-1222/README.md) | 新人第 1 站重跑新根 README（釘 `5770aa8e0`、一隻 haiku）：半過——講出規範與一套基礎實作，沒把「概念」當一樣組成講出來；看到中文連結但沒點。 |
+| [user-md-trim-1222](user-md-trim-1222/README.md) | user-md-trim-1222：把 wf/workflows/common/user.md 從 8181 位元組精簡到 7757（人看的文件上限 8192），規矩與帶規矩的原話一條不少，並照他 12-22「拿掉吧」改寫回報標題那條。 |
