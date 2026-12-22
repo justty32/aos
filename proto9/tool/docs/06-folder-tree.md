@@ -1,4 +1,4 @@
-proto9/tool 夾裡有什麼：各子夾與 `lib/aostool/` 各檔的清單，以及跟 proto8 不一樣的地方。
+proto9/tool 夾裡有什麼：各子夾與 `lib/aos_tool/` 各檔的清單，以及跟 proto8 不一樣的地方。
 
 ← [README](../README.md)
 
@@ -7,7 +7,7 @@ proto9/tool 夾裡有什麼：各子夾與 `lib/aostool/` 各檔的清單，以�
 ```
 proto9/tool/
 ├── base/<工具>/     一支一夾：.exec（入口）＋ tooldef.json
-├── lib/aostool/     共用的 Python 模組（.exec 往上找第一個有 lib/aostool/ 的夾）
+├── lib/aos_tool/     共用的 Python 模組（.exec 往上找第一個有 lib/aos_tool/ 的夾）
 │   ├── toolio.py    讀參數、照 tooldef.json 驗、印錯誤行（從 proto8 tool_io.py 刪減）
 │   ├── jsondoc.py   讀 JSON／md 的一格、get、ls（proto8 是叫 C++ 的 aos-json，這裡照它的輸出改寫成 Python）
 │   ├── index.py     index_view（從 proto8 index.py 抄，只改讀檔那幾處）；12-10 照 300 行上限拆出兩個：

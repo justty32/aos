@@ -1,7 +1,7 @@
 # kernnsneed: what a proc shut in needs to run, given read only.
 import os
 
-import aospath
+import aos_path
 import nslist
 from nslist import NsError
 
@@ -31,12 +31,12 @@ def link_chain(path, limit=40):
 
 def needed(m_target):
     """-> (paths, links). paths, to give read only: the program's real file, the folders of aos's programs and modules
-    (aospath.roots(): all of lib/, a source folder's .exec leads there), the source folder, $AOS_HOME, sys. Not the
+    (aos_path.roots(): all of lib/, a source folder's .exec leads there), the source folder, $AOS_HOME, sys. Not the
     folder a plain program sits in: only the file itself. links: [(path, content)] of every link on the way to the
     program (as link_chain walks it), which the kernel makes inside as the same links."""
     prog, src = m_target
     links, real = link_chain(prog)
-    out = [real] + aospath.roots()
+    out = [real] + aos_path.roots()
     out += [src] if src else []
     home = os.environ.get('AOS_HOME', '')
     out += [home] if home.startswith('/') and os.path.isdir(home) else []

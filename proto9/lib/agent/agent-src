@@ -10,13 +10,13 @@
 # (in its --log if it was exec'd with one; the kernel over it says it in its own log when it does not wake).
 import os, sys
 
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
-sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-import aoslib as L
+import aos_path  # noqa: E402,F401
+import aos_lib as L
 import agent as A
 import kernold
 import kernreg
@@ -25,7 +25,7 @@ from agent_plug import PlugError
 from agentsave import Unreadable
 from agentsrc import SRC_WORDS, hook_lines, tool_get, tool_jsons, tool_lines
 
-from aosmt import obj_of_self
+from aos_mt import obj_of_self
 S = obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))   # else argv[0] is S/.exec: do not follow the symlink
 os.environ.pop('AOS_OBJ', None)
 os.environ.pop('AOS_OP', None)

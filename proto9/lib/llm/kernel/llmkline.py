@@ -11,7 +11,7 @@
 # is called once, in one place, outside self.cv, through hook_tell (what it raises is logged).
 import re, threading, time
 
-import aoslib as L
+import aos_lib as L
 import proclib as P
 from llmkbase import FROM_ROW, button_args
 from llmklimit import HELP_ROWS as LIMIT_ROWS

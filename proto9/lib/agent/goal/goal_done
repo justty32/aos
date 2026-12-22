@@ -10,13 +10,13 @@ me = os.environ.get('AOS_AGENT_SELF')
 if not me:
     print('goal_done: no AOS_AGENT_SELF (only an agent calling its tool sets it; who called me?)')
     sys.exit(1)
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
-sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-aos = aospath.prog('aos')
+import aos_path  # noqa: E402,F401
+aos = aos_path.prog('aos')
 r = subprocess.run([aos, 'req', me, 'agent', 'goal', 'done'], stdin=subprocess.DEVNULL,
                    capture_output=True, timeout=30)
 out = r.stdout.decode()

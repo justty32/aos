@@ -4,7 +4,7 @@
 # every picture into its mark, and a copy no message points to any more goes at the next save.
 import hashlib, os, shutil, struct, tempfile
 
-import aoslib as L
+import aos_lib as L
 from agentbase import MEDIA_MAX_BYTES, MEDIA_MAX_COUNT, log
 
 EXT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}

@@ -20,7 +20,7 @@ A command in `$AOS_HOME/bin/` may link to a program in `lib/` (see "bin/ holds o
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 ```
 
-When the modules are spread over several folders of `lib/`, the entry walks up from its real folder to the folder that holds `base/aospath.py`, puts that `base/` on the search path, and imports `aospath`: the one module that knows where each folder is, which puts the others on the path.
+When the modules are spread over several folders of `lib/`, the entry walks up from its real folder to the folder that holds `base/aos_path.py`, puts that `base/` on the search path, and imports `aos_path`: the one module that knows where each folder is, which puts the others on the path.
 
 ### The shape of an entry
 
@@ -52,7 +52,7 @@ Use the machine's `python3`, without virtual environments or `pip install`. Thir
 
 ### Say where a name comes from
 
-Use `import kernreg` or `from aoswire import argv_line`, not `from m import *`: wildcard imports hide name origins and can silently replace names when `m` changes. The exception is a module whose sole job is re-exporting names under one name, such as `aoslib.py`.
+Use `import kernreg` or `from aos_wire import argv_line`, not `from m import *`: wildcard imports hide name origins and can silently replace names when `m` changes. The exception is a module whose sole job is re-exporting names under one name, such as `aos_lib.py`.
 
 ## Errors
 
@@ -71,7 +71,7 @@ Catch `OSError`, `json.JSONDecodeError`, or your own class. Do not use bare `exc
 
 ### Code that serves requests does not exit
 
-Request handlers never call `sys.exit` or allow libraries to do so. Example: `argparse` exits on invalid arguments; class `AP` in `aosargs.py` raises `UsageError` instead, which the caller converts into a reply.
+Request handlers never call `sys.exit` or allow libraries to do so. Example: `argparse` exits on invalid arguments; class `AP` in `aos_args.py` raises `UsageError` instead, which the caller converts into a reply.
 
 ## Processes and files
 

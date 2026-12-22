@@ -28,7 +28,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
-from aosquotes import store, check, append  # noqa: E402
+from aos_quotes import store, check, append  # noqa: E402
 
 
 def die(code, reason):

@@ -4,8 +4,8 @@
 # slot is returned when its CLI ends, and K never stops a CLI. A mixin of ecakpart.EcaPart.
 import time
 
-from aosargs import UsageError
-import aoslib as L
+from aos_args import UsageError
+import aos_lib as L
 from ecakbase import BLOCKED, INT_RE, NOT_NOW, OK, clean, number, parse, say
 from ecakhelp import LIMIT_HELP
 from ecakjudge import counted

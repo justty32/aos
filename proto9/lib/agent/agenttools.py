@@ -3,8 +3,8 @@
 # the env of an llm call (llm_env; refused when a plug says so, llm_selfless: eca-llm without AOS_AGENT_SELF).
 import json, os, tempfile, threading, time
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 import agent_plug
 from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, reply
 from agent_state import RoundProcs
@@ -116,7 +116,7 @@ class ToolsMixin:
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now, from our own env (not the tool's extra variables)
             words = tool_run_words(path)
-        except aoslater.CannotCall as e:
+        except aos_later.CannotCall as e:
             ns['why'] = str(e)
         if 'why' not in ns:
             err = tempfile.TemporaryFile()
@@ -176,7 +176,7 @@ class ToolsMixin:
             t0 = time.time()
             try:      # "Words with $" in aos-spec/base/req
                 words = tool_run_words(path)
-            except aoslater.CannotCall as e:
+            except aos_later.CannotCall as e:
                 ns['why'] = str(e)
             if 'why' not in ns:
                 err = tempfile.TemporaryFile()

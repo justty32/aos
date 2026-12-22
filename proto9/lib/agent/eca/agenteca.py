@@ -10,7 +10,7 @@
 import os
 import time
 
-import aoslib as L
+import aos_lib as L
 import ecalib as E
 from agentbase import reply
 from agentclaude import ClaudeLineMixin

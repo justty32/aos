@@ -25,12 +25,12 @@ import time
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-import aosreq
+import aos_path  # noqa: E402,F401
+import aos_req
 
 PROG = 'aos-boot'
 WAIT = 15        # s: the kernel answers "state" by then, or it did not come up
@@ -79,7 +79,7 @@ def default_root():
 def wait_state(root, end):
     """Until end: does root answer "state" with running? -> True / False."""
     while True:
-        rc, out = aosreq.capture(root, ['state'], timeout=2)
+        rc, out = aos_req.capture(root, ['state'], timeout=2)
         if rc == 0 and out.strip() == 'running':
             return True
         if time.time() >= end:
@@ -116,9 +116,9 @@ def main(argv):
         die('usage: aos-boot [--log <name>] [<root>]   (aos-boot --help)', 2)
     home, rhome = home_check()
     import kernold
-    import aoslog
+    import aos_log
     if log is not None:
-        why = aoslog.log_name_why(log)
+        why = aos_log.log_name_why(log)
         if why:
             die(why, 2)
     root = os.path.abspath(argv[0]) if argv else default_root()
@@ -144,7 +144,7 @@ def main(argv):
         held, _ = kernold.holder(kdir)
         if held:
             up_already(root, kdir, kernold, log, end)
-        rc, out = aosreq.capture(root, ['state'], timeout=2)
+        rc, out = aos_req.capture(root, ['state'], timeout=2)
         if rc == 0:
             die(f'something answers "state" on {root} but holds no {kdir}/pid (a kernel of an older install?): '
                 'not started a second time; stop it first', 1)
@@ -178,7 +178,7 @@ def main(argv):
     p.stdout.close()
     lines = buf.decode('utf-8', 'replace').splitlines()
     while time.time() < end and p.poll() is None:
-        rc, out = aosreq.capture(root, ['state'], timeout=2)
+        rc, out = aos_req.capture(root, ['state'], timeout=2)
         if rc == 0 and out.strip() == 'running':
             break
         time.sleep(0.1)
@@ -193,7 +193,7 @@ def main(argv):
                 f'see {os.path.join(root, log)}', 1)
         die(f'{root} did not come up: the kernel ended (exit {p.returncode}) after its output went to /dev/null: '
             f'start it with --log <name> to see why', 1)
-    if not (aosreq.capture(root, ['state'], timeout=2)[1].strip() == 'running'):
+    if not (aos_req.capture(root, ['state'], timeout=2)[1].strip() == 'running'):
         die(f'{root} did not come up in {WAIT} s (pid {p.pid}, not killed)', 1)
     say(f'up: {root} (pid {p.pid})')
     if left:

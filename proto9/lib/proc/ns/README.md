@@ -6,7 +6,7 @@ kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、�
 
 ## 入口
 
-- `ns-run`：kernel 起一個要關起來的 proc 時跑的是它，不是人打的。`ns-run [systemd-run ... --] BWRAP [bwrap 的選項...] -- PROGRAM`：讓 bwrap 自成一個行程組，SIGTERM、SIGINT 轉給裡面的程式本身，退出碼照程式的回，不留東西。`kernns` 經 `aospath.prog('ns-run')` 找到它。
+- `ns-run`：kernel 起一個要關起來的 proc 時跑的是它，不是人打的。`ns-run [systemd-run ... --] BWRAP [bwrap 的選項...] -- PROGRAM`：讓 bwrap 自成一個行程組，SIGTERM、SIGINT 轉給裡面的程式本身，退出碼照程式的回，不留東西。`kernns` 經 `aos_path.prog('ns-run')` 找到它。
 
 ## 模組
 

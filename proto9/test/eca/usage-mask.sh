@@ -7,7 +7,7 @@ rm -rf "$W"; mkdir -p "$W/x"
 export PYTHONPATH="$H/lib/base:$H/lib/agent/eca"
 out=$(python3 - "$W/x" <<'PY' 2>&1
 import json, os, sys
-import aospath  # noqa: F401
+import aos_path  # noqa: F401
 import ecallmusage as U
 root = sys.argv[1]
 d = {'usage': {'input_tokens': 1}, 'result': 'the answer', 'num_turns': 1, 'permission_denials': [

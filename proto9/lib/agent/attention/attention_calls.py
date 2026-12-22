@@ -6,7 +6,7 @@
 import json
 import os
 
-import aoslib as L
+import aos_lib as L
 import attention_item as item
 import attention_limit as limit
 import attention_queue as queue

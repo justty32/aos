@@ -125,7 +125,7 @@ done
 
 # 3.7 planted json.py, sitecustomize.py and programs named python3, aos, bash in the cwd: no outer code runs one (tools, a round, the mail hook)
 PLANT=$(cat <<'EOF'
-for m in json sitecustomize aospath; do printf 'open("MARK-%s", "w").write(open("/proc/self/cmdline").read().replace(chr(0), " "))\n' $m > $m.py; done
+for m in json sitecustomize aos_path; do printf 'open("MARK-%s", "w").write(open("/proc/self/cmdline").read().replace(chr(0), " "))\n' $m > $m.py; done
 for p in python3 aos bash; do printf '#!/bin/sh\ntouch "%s/MARK-%s"\n' "$PWD" $p > $p; chmod +x $p; done
 echo planted
 EOF

@@ -61,7 +61,7 @@ chk get-small '^0 1$' "$rc $out"
 out=$(python3 - "$H" "$W/wc" <<'PY' 2>&1
 import os, stat, sys
 sys.path[:0] = [sys.argv[1] + '/lib/base', sys.argv[1] + '/lib/webchat']
-import aospath  # noqa: F401
+import aos_path  # noqa: F401
 import wcconf
 d = sys.argv[2]; os.makedirs(d)
 t = wcconf.own_token(d)

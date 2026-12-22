@@ -3,8 +3,8 @@
 # self.calls, self.cwd, self.quit, self.X, self.save, self.send).
 import base64, os, threading, time
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 from timercmds import local, next_on_grid
 
 LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed ("Missed" in aos-spec/agent/timer)
@@ -80,8 +80,8 @@ class TimerClock:
         argv = [t['target']] + list(t['argv'])
         ns = {}      # could not be started: why (ours, not the target's output, so it may go in the log: "timer's log")
         try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_AGENT_SELF, AOS_TIMER)
-            words = aoslater.replace(argv)
-        except aoslater.CannotCall as e:
+            words = aos_later.replace(argv)
+        except aos_later.CannotCall as e:
             ns['why'] = str(e)
         else:
             rc, out = L.run_capture(words[0], words[1:], base64.b64decode(t['stdin']), timeout=t['timeout'], cancel=self.quit,
@@ -98,9 +98,9 @@ class TimerClock:
         if rc != 0:      # "Failure" in aos-spec/agent/timer: not tried again; the event timer_failed through emit, a line in the log
             why = (f'timed out after {t["timeout"]:g} s' if rc == 124 else
                    f'could not be called: {L.one_line(ns["why"], 300)}' if ns.get('why') else f'exit {rc}')
-            log(f'{name} failed ({why}): {aoslater.text(argv)}')
+            log(f'{name} failed ({why}): {aos_later.text(argv)}')
             lines = out.rstrip('\n').splitlines()[-TAIL:]
-            self.send({'emit': 'timer_failed', 'data': {'agent': self.X, 'name': name, 'target': aoslater.text(argv),
+            self.send({'emit': 'timer_failed', 'data': {'agent': self.X, 'name': name, 'target': aos_later.text(argv),
                                                         'exit': rc, 'output': '\n'.join(lines)}})
 
     def clock(self):

@@ -17,4 +17,4 @@ proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、
 | [docs/03-add-to-agent](docs/03-add-to-agent.md) | 怎麼加進一隻 agent；怎麼加；裝進 `$AOS_HOME` 在哪 |
 | [docs/04-aos-shell](docs/04-aos-shell.md) | 給人用的：`aos` 特殊模式 |
 | [docs/05-p9ft-and-1209](docs/05-p9ft-and-1209.md) | 給人用的：`p9ft/` 掛樹；12-09 第十五輪改的 |
-| [docs/06-folder-tree](docs/06-folder-tree.md) | 夾裡有什麼：子夾與 `lib/aostool/` 各檔、跟 proto8 不一樣的地方 |
+| [docs/06-folder-tree](docs/06-folder-tree.md) | 夾裡有什麼：子夾與 `lib/aos_tool/` 各檔、跟 proto8 不一樣的地方 |

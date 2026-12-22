@@ -3,8 +3,8 @@
 # The plugs' words (eca, wca, attention, llm; agent goal, compact, timer, mail) go to the plug that lists them in PLUG 'calls'.
 import os
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 import userstate
 from agent_plug import call, method
 from agentbase import ASK_TIMEOUT, from_check, not_absolute, read_file, read_text, reply
@@ -176,7 +176,7 @@ class CallsMixin:
         if sub == 'llm':
             if not rest:
                 with self.cv:
-                    out.write(aoslater.text(self.llm) + '\n' if self.llm else '\n')     # unreplaced ("Words with $")
+                    out.write(aos_later.text(self.llm) + '\n' if self.llm else '\n')     # unreplaced ("Words with $")
                 return 0
             if rest[0] == 'timeout':        # "llm timeout" in aos-spec/agent/timeout: how long one llm call may take
                 return self.h_llm_timeout(rest[1:], out)
@@ -185,16 +185,16 @@ class CallsMixin:
             if rest[0] == 'set' and len(rest) >= 2:   # everything after the path is kept as the llm's own argv (not parsed here)
                 # "Registered by a request" in aos-spec/base/req: an absolute path or a replaced word ($AOS_...), kept as
                 # written; target checked with it replaced now (later-detail.md), all replaced again at each call
-                why = aoslater.refused(rest[1:])
+                why = aos_later.refused(rest[1:])
                 if why:
                     return reply(out, 2, f'agent llm set: {why}; nothing set')
-                bad = None if aoslater.is_replaced(rest[1]) else not_absolute('agent llm set', rest[1])
+                bad = None if aos_later.is_replaced(rest[1]) else not_absolute('agent llm set', rest[1])
                 if bad:
                     return reply(out, *bad)
-                words = [rest[1] if aoslater.is_replaced(rest[1]) else os.path.normpath(rest[1])] + rest[2:]
+                words = [rest[1] if aos_later.is_replaced(rest[1]) else os.path.normpath(rest[1])] + rest[2:]
                 try:
-                    path = aoslater.replace(words[:1])[0]       # only target is checked now ("Registered by a request")
-                except aoslater.CannotCall as e:
+                    path = aos_later.replace(words[:1])[0]       # only target is checked now ("Registered by a request")
+                except aos_later.CannotCall as e:
                     return reply(out, 1, f'cannot call {words[0]}: {e}')
                 if not L.runnable(path):
                     return reply(out, 1, f'cannot call {path}')

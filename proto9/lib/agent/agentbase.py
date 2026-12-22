@@ -2,9 +2,9 @@
 # The constants are in agentbaseconst, the checks in agentbasecheck, the English texts in agentbasetext; they are re-imported so `from agentbase import X` still works.
 import json, os, re
 
-import aoslib as L
-from aosfile import write_file     # others call agentbase.write_file / import it from here
-from aosmt import place_stub
+import aos_lib as L
+from aos_file import write_file     # others call agentbase.write_file / import it from here
+from aos_mt import place_stub
 from agentbaseconst import (ASK_TIMEOUT, BEFORE_EVENTS, COMPACT_ASK, COMPACT_KEEP, ECA_LLM_TIMEOUT, EVENT_RE, EVENTS, GOAL_HOOKS,   # noqa: F401
                             GOAL_NUDGES, GOAL_TOOL, HOOK_ENV, HOOK_TIMEOUT, LLM_PARKED, LLM_TIMEOUT, MAX_WARNINGS, MEDIA_MAX_BYTES,
                             MEDIA_MAX_COUNT, PROC_ENV, SELF_ENV, TIMED_OUT, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, TIMERPROC,
@@ -72,7 +72,7 @@ def drop_files(*paths):
 
 def place_mail_exec(proc):
     """"The delivery program is always there" in aos-spec/agent/mail: X/agent/mail/.exec (a stub of ./mail-exec, with the meta
-    mapping to it: aosmt.place_stub), so a letter goes in while it is stopped ("Delivery" there)."""
+    mapping to it: aos_mt.place_stub), so a letter goes in while it is stopped ("Delivery" there)."""
     d = os.path.join(proc, 'agent', 'mail')
     os.makedirs(d, exist_ok=True)
     try:

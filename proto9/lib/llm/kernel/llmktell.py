@@ -6,7 +6,7 @@ import json
 import os
 import threading
 
-import aosfile
+import aos_file
 from prochook import Unreadable
 
 KEEP = 50       # the most letters kept for later; the oldest go first
@@ -64,7 +64,7 @@ class Sender:
             if not self.kept:
                 os.unlink(self.path)
                 return
-            aosfile.write_json(self.path, {'letters': self.kept}, ensure_ascii=False)
+            aos_file.write_json(self.path, {'letters': self.kept}, ensure_ascii=False)
         except OSError as e:
             self.log(f'outbox.json cannot be written ({e.strerror}); kept letters are lost at a restart')
 

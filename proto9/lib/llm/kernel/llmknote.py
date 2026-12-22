@@ -85,7 +85,7 @@ class Notifier:
 
     # ----- llm quiet and llm queue -----
     def quiet_call(self, words, frm, out):
-        """"llm quiet ..." with --from taken off (raises aoslib.UsageError on bad words: the caller answers 2)."""
+        """"llm quiet ..." with --from taken off (raises aos_lib.UsageError on bad words: the caller answers 2)."""
         with self.lock:
             return self.quiet.call(words, frm, out, self.clock())
 

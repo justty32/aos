@@ -18,7 +18,7 @@ proto9/tool/quotes/
 ├── quotes_get/            工具夾：.exec＋tooldef.json
 ├── quotes_find/
 ├── quotes_append/
-└── lib/aosquotes/         共用邏輯：store.py（找檔、讀段）、check.py、append.py、tool.py（三個工具夾的本體）
+└── lib/aos_quotes/         共用邏輯：store.py（找檔、讀段）、check.py、append.py、tool.py（三個工具夾的本體）
 ```
 
 原話放在哪：`--root <夾>`，不給就看環境變數 `QUOTES_ROOT`，再不給就是這支程式所在 repo 的 `thinking/quotes/`（夾裡要有 `aos-原話/`，入口是裡面的 `README.md`）。工具夾沒有 `--root`，只認 `QUOTES_ROOT` 與 repo 預設。

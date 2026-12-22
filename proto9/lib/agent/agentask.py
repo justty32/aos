@@ -2,7 +2,7 @@
 import math
 import threading, time
 
-import aoslib as L
+import aos_lib as L
 from agentbase import ASK_TIMEOUT, TAKEN, TIMED_OUT, ask_parked_text, ask_stalled_text, ask_timeout_text, stopped_text
 
 

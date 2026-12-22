@@ -3,8 +3,8 @@
 # "agent hook" calls, and letting the notify line run out at the end.
 import json, os, threading, time
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 from agentbase import HOOK_ENV, HOOK_TIMEOUT, check_emit, check_event, check_hook_event, log, reply
 from agent_state import RoundProcs
 from agentsrc import hook_lines, hook_words
@@ -65,8 +65,8 @@ class HookMixin:
         (RoundProcs)."""
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
-            words = aoslater.replace(hook_words(h))
-        except aoslater.CannotCall as e:
+            words = aos_later.replace(hook_words(h))
+        except aos_later.CannotCall as e:
             ns['why'] = str(e)
         else:
             cancel, done = threading.Event(), threading.Event()
@@ -198,8 +198,8 @@ class HookMixin:
             if bad:
                 return reply(out, *bad)
             try:      # checked with it replaced now; kept unreplaced (later-detail.md)
-                path = aoslater.replace(words[:1])[0]
-            except aoslater.CannotCall as e:
+                path = aos_later.replace(words[:1])[0]
+            except aos_later.CannotCall as e:
                 return reply(out, 1, f'cannot call {words[0]}: {e}')
             if not L.runnable(path):
                 return reply(out, 1, f'cannot call {path}')

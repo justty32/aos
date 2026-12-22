@@ -4,7 +4,7 @@
 # subclass. The part touches nothing of its carrier except through this object.
 import os
 
-import aoslib as L
+import aos_lib as L
 
 
 class Host:

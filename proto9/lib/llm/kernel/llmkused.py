@@ -2,7 +2,7 @@
 # "Judging" in aos-spec/impl/std/limit; "Readings of the llm kernel" in aos-spec/llm/kernel/impl. Each file is read on from where it was read last.
 import json, os, time
 
-from aoslimit import num
+from aos_limit import num
 from llmkbase import DAY_RE
 
 

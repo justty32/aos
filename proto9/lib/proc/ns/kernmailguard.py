@@ -5,8 +5,8 @@
 # that is not could make an agent/mail/.exec of its own). Nothing in the instance is followed (kernfd.py).
 import os
 
-import aosmt
-import aospath
+import aos_mt
+import aos_path
 import kernfd
 from nslist import NsError
 
@@ -14,20 +14,20 @@ from nslist import NsError
 # away; agent/mail is read only (the .exec and meta.json are the kernel's, no door of its own making there).
 MAIL_GUARD = ((('agent',), 'rw'), (('agent', 'mail'), 'ro'), (('agent', 'mail', 'spool'), 'rw'),
               (('agent', 'mail', 'door'), 'rw'), (('agent', 'mail', 'door', 'spool'), 'rw'))
-MAIL_EXEC = aospath.prog('mail-exec')
+MAIL_EXEC = aos_path.prog('mail-exec')
 
 
 def mail_guard(pfd, proc, below, keep):
     """Before a shut-in proc starts (any proc, an agent or not: one that is not could make an agent/mail/.exec of its own
     for a sender to run): X/agent/mail/{spool, door/spool} made if missing, agent/mail/.exec made the stub of this
-    kernel's mail-exec, with meta.json mapping to it (aosmt.place_stub); nothing in X is followed through a link (below: kernfd). -> [(real path, kind, fd)] to bind over
+    kernel's mail-exec, with meta.json mapping to it (aos_mt.place_stub); nothing in X is followed through a link (below: kernfd). -> [(real path, kind, fd)] to bind over
     themselves (MAIL_GUARD)."""
     where = 'the mail door of the proc'
     mfd = below(pfd, ['agent', 'mail'], where, True)
     for parts in (['spool'], ['door', 'spool']):
         below(mfd, parts, where, True)
     try:      # strict: the meta there is only the mapping, so a shut-in proc's own other keys (a ".ls" a sender would run) are gone
-        aosmt.place_stub(mfd, MAIL_EXEC, strict=True)
+        aos_mt.place_stub(mfd, MAIL_EXEC, strict=True)
     except OSError as x:
         raise NsError(f'{where}: cannot make {proc}/agent/mail/.exec and meta.json ({x}); move what is there away and start it again')
     out = []

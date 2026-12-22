@@ -10,7 +10,7 @@
 # side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
 import json, os, threading, time
 
-import aoslib as L
+import aos_lib as L
 import llmktell
 import oailib as O
 import proclib as P

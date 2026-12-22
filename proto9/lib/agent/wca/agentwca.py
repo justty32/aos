@@ -9,7 +9,7 @@ import os
 import threading
 
 from agentbase import log, reply
-import aoslib as L
+import aos_lib as L
 
 OVER = 6                     # "The adapter's exit codes" in aos-spec/agent/wca/exit: over W's limit; compact first ("Forced compacting")
 USAGE = 'usage: wca session [-j] | new | ext ls|add ...'

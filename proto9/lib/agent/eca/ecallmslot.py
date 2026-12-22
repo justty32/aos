@@ -6,10 +6,10 @@
 # was and no process more is started. eca-run's own refusal before the CLI starts (75: the kernel said not now; 125:
 # unreachable for 30 s, blocked, dropped) is its exit code with one stderr line "eca-run: ..." and nothing else: a
 # CLI that ran and exited 75 or 125 by itself is never taken for it.
-import aospath
+import aos_path
 from ecakbase import RUN_FAILED, RUN_NOT_NOW
 
-RUN = aospath.prog('eca-run')      # lib/agent/eca/kernel/eca-run (bin/aos-eca-run)
+RUN = aos_path.prog('eca-run')      # lib/agent/eca/kernel/eca-run (bin/aos-eca-run)
 MARK = 'eca-run: '                 # how each line eca-run says itself begins
 kernel = ''                        # K, the eca kernel's root from eca-llm's own --eca-kernel; set once by eca-llm (one process per call)
 

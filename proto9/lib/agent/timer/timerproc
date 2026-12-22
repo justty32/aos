@@ -13,14 +13,14 @@
 # read are in timercmds.py; the clock (due, calls, failures) is in timerclock.py.
 import base64, json, os, sys, threading
 
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
-sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-import aosfile
-import aoslib as L
+import aos_path  # noqa: E402,F401
+import aos_file
+import aos_lib as L
 from timerclock import TimerClock, log
 from timercmds import TimerCmds
 from timersrc import apply_source
@@ -75,7 +75,7 @@ class Timers(TimerCmds, TimerClock):
         with self.save_lock:     # two calls ending at once (both saving) once lost the temp file to each other's rename
             with self.cv:        # the list as it is now, taken inside the lock: an older one is never written over a newer
                 d = json.dumps({'n': self.n, 'timers': [kept_paths(t, L.home_fold) for t in self.timers.values()]}, ensure_ascii=False)
-            aosfile.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
+            aos_file.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
 
     def send(self, d):
         with self.out_lock:

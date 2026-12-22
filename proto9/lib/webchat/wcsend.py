@@ -6,7 +6,7 @@
 # timeout after the message went in presses stop, 7; "Cancelling"), the reply and its log line, queue and limit.
 import json, time
 
-import aoslib as L
+import aos_lib as L
 import proclib as P
 from wcbase import Bad, NOANS, OVER, REMOVING, chars, parse_flags, wire
 from wcpage import Job

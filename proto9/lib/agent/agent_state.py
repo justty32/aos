@@ -4,7 +4,7 @@
 # RoundProcs: the round thread's own children, so compact knows a request from inside the round.
 import collections, copy, os, threading
 
-import aoslib as L
+import aos_lib as L
 import kernlib
 import agent_plug
 from agentbase import HOOK_ENV, MAX_WARNINGS, PROC_ENV, SELF_ENV, log, write_file

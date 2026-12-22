@@ -6,8 +6,8 @@ cat > "$W/phsrc/hook/.exec" <<PY
 #!/usr/bin/env python3
 import os, sys
 sys.path.insert(0, "$H/lib/base"); sys.path.insert(0, "$H/lib/proc/hook"); sys.path.insert(0, "$H/lib/proc")
-import aospath  # noqa: F401
-import aoslib as L
+import aos_path  # noqa: F401
+import aos_lib as L
 import proclib as P
 from prochook import HookMixin
 class Holder(HookMixin, P.Proc):
@@ -44,8 +44,8 @@ cat > "$W/phsrc/ns/.exec" <<PY
 #!/usr/bin/env python3
 import os, sys
 sys.path.insert(0, "$H/lib/base")
-import aospath  # noqa: F401
-import aoslib as L
+import aos_path  # noqa: F401
+import aos_lib as L
 import proclib as P
 class Bare(P.Proc):
     DOMAIN = 'bare'

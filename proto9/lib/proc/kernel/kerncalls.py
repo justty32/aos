@@ -4,8 +4,8 @@
 # level does not know). USAGE is the kernel's usage line.
 import json, os, shutil
 
-import aoslib as L
-from aosreq import find
+import aos_lib as L
+from aos_req import find
 import kernexec
 import kernrename
 

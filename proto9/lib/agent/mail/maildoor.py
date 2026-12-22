@@ -7,7 +7,7 @@
 # PLUG: mail's plug (agentmail's MailMixin and DoorMixin).
 import io, json, os, struct, socket, threading, time
 
-import aoslib as L
+import aos_lib as L
 import mailspool as M
 from agenthelpflags import SEND_FLAGS
 from agentmail import MailMixin

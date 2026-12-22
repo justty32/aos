@@ -8,8 +8,8 @@ import json
 import os
 import time
 
-from aostime import utc_iso
-from aosfile import read_json, write_json  # other modules call S.read_json / S.write_json
+from aos_time import utc_iso
+from aos_file import read_json, write_json  # other modules call S.read_json / S.write_json
 
 OPEN = ('queued', 'shown', 'proxied')      # an item still open: waiting for the user (a proxied ask: the user may still answer)
 TOTALS = ('asks', 'notes', 'high', 'do', 'chars', 'chars_used', 'lines', 'terms', 'figures', 'options', 'answer_sec',

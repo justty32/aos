@@ -17,7 +17,7 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 
 ```
 {"state": "waiting"|"held", "number": <號碼或 null>, "since": <這個狀態開始的 unix 秒>, "cli": "claude", "how": "turn"|"screen",
- "kernel": "<K>", "pid": <eca-run 的 pid>, "start": "<eca-run 的開始時間，aoskill.proc_id 那個字串>"}
+ "kernel": "<K>", "pid": <eca-run 的 pid>, "start": "<eca-run 的開始時間，aos_kill.proc_id 那個字串>"}
 ```
 
 等的時候 `number` 是 null（K 給了才說號碼）。K 重起後 `take --again` 換了號碼：`number` 改新的，`since` 不變。

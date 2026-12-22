@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 # aos dispatches the seven operations, req, call, which, and help, or enters interactive mode when run bare on a terminal.
-# The operations: aosops; req: aosreq; call: aoscall; which: aoswhich; help: aoshelpobj;
-# the subcommand list: aossubcmd.
+# The operations: aos_ops; req: aos_req; call: aos_call; which: aos_which; help: aos_helpobj;
+# the subcommand list: aos_subcmd.
 import os
 import sys
 
 sys.dont_write_bytecode = True
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-import aosaspect
-import aoscall
-import aoshelpobj
-import aosmt
-import aosops
-import aosreq
-import aoswhich
-from aossubcmd import HELP
-from aoswire import one_line
+import aos_path  # noqa: E402,F401
+import aos_aspect
+import aos_call
+import aos_helpobj
+import aos_mt
+import aos_ops
+import aos_req
+import aos_which
+from aos_subcmd import HELP
+from aos_wire import one_line
 
-OPWORDS = aoswhich.OPWORDS
+OPWORDS = aos_which.OPWORDS
 
 
 def say(s, first=''):
@@ -34,7 +34,7 @@ _said = set()
 
 
 def warn(s):
-    """A meta written wrong (aosmt.warn): one line on stderr, each line once a run; the return code does not change."""
+    """A meta written wrong (aos_mt.warn): one line on stderr, each line once a run; the return code does not change."""
     if s not in _said:
         _said.add(s)
         say('warning: ' + one_line(s))
@@ -60,7 +60,7 @@ def misuse(why):
 
 def do_help(args, env):
     """aos help [SUBCOMMAND | X [WORDS...]]: alone, this list; a word without / that is a subcommand, its line (an object
-    of that name is written ./name); else what X takes, asked of both sides (aoshelpobj; plan help-plan-1216)."""
+    of that name is written ./name); else what X takes, asked of both sides (aos_helpobj; plan help-plan-1216)."""
     if not args:
         return usage(rc=0)
     row = [h for h in HELP if h[0] == args[0]] if '/' not in args[0] else []
@@ -72,8 +72,8 @@ def do_help(args, env):
         return 0
     if check_mtpp(env):
         return 2
-    rc = aoshelpobj.main(args[0], args[1:], env, say)
-    h = aosaspect.hint('help', args[0], args[1:])      # an aspect folder: one last line, the call with its name
+    rc = aos_helpobj.main(args[0], args[1:], env, say)
+    h = aos_aspect.hint('help', args[0], args[1:])      # an aspect folder: one last line, the call with its name
     if h:
         say(h)
     return rc
@@ -94,9 +94,9 @@ sys.excepthook = excepthook
 def check_mtpp(env):
     """The one place a refused AOS_MTPP segment is said (rc 2), for every operation and for which."""
     try:
-        aosmt.prefixes(env)
-    except aosmt.MtppError as e:
-        say('%s; nothing done' % aosmt.mtpp_msg(e.segment))
+        aos_mt.prefixes(env)
+    except aos_mt.MtppError as e:
+        say('%s; nothing done' % aos_mt.mtpp_msg(e.segment))
         return 2
     return 0
 
@@ -133,27 +133,27 @@ def do_req(args):
         noted.append(s)
         say(s, first)
     sys.stdout.flush()
-    rc = aosreq.stream(args[0], args[1:], sys.stdin.buffer, write, note=note, write_err=write_err)
-    h = aosaspect.hint('req', args[0], args[1:]) if rc == 127 and noted else None
+    rc = aos_req.stream(args[0], args[1:], sys.stdin.buffer, write, note=note, write_err=write_err)
+    h = aos_aspect.hint('req', args[0], args[1:]) if rc == 127 and noted else None
     if h:
         say(h)
     os._exit(rc)     # do not wait for the stdin pump (it may sit on a terminal)
 
 
 def do_call(args, env):
-    """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd/req): aoscall -- only one side answers, that side; both, exit 2."""
+    """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd/req): aos_call -- only one side answers, that side; both, exit 2."""
     if not args:
         return misuse('call needs X')
-    return check_mtpp(env) or aoscall.main(args, env, say, do_req)
+    return check_mtpp(env) or aos_call.main(args, env, say, do_req)
 
 
 def main(argv):
     env = dict(os.environ)
-    aosmt.warn = warn
+    aos_mt.warn = warn
     if not argv:
         if sys.stdin.isatty() and sys.stdout.isatty():
-            import aosshell
-            aosshell.enter()
+            import aos_shell
+            aos_shell.enter()
         return usage('no subcommand')
     w, args = argv[0], argv[1:]
     if w in ('-h', '--help'):
@@ -165,10 +165,10 @@ def main(argv):
     if w == 'call':
         return do_call(args, env)
     if w == 'which':
-        return aoswhich.main(args, env, say, check_mtpp)
+        return aos_which.main(args, env, say, check_mtpp)
     if w in OPWORDS:
         rc = check_mtpp(env)
-        return rc or aosops.main(w, args, env)
+        return rc or aos_ops.main(w, args, env)
     return usage('unknown subcommand: ' + w)
 
 

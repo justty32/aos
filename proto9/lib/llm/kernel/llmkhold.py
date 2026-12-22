@@ -5,8 +5,8 @@
 # (X itself or outside) is llmkwords.who. The notices hear of it through on_hold / on_release (llmkline).
 import calendar, json, os, time
 
-import aoslib as L
-from aostime import UTC, utc_iso
+import aos_lib as L
+from aos_time import UTC, utc_iso
 import proclib as P
 from llmkbase import button_args
 from llmkquiet import BAD, parse_duration

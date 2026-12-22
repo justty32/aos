@@ -1,13 +1,13 @@
 # edge.py: the checks of harness llm-edge (oaicli.body_text and the hook seal against a lookup that stalls), run by edge.sh.
-# usage: edge.py HOME [WORK]; HOME is an installed home or any folder holding lib/base/aospath.py (the repo's proto9).
+# usage: edge.py HOME [WORK]; HOME is an installed home or any folder holding lib/base/aos_path.py (the repo's proto9).
 import os, sys, tempfile, threading, time
 
 H = os.path.realpath(sys.argv[1])
 W = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix='llm-edge-')
 os.makedirs(W, exist_ok=True)
 sys.path.insert(0, H + '/lib/base')
-import aospath  # noqa: E402,F401
-import oaicli, aoscaller, aoslib, prochook  # noqa: E402
+import aos_path  # noqa: E402,F401
+import oaicli, aos_caller, aos_lib, prochook  # noqa: E402
 
 KEY = 'sk-test4242abcd'
 ESC = ''.join('\\u%04x' % ord(c) for c in KEY)
@@ -74,9 +74,9 @@ def scenario(name, block_from, want_calls):
         f.write(f'#!/bin/sh\necho ran > "{marker}"\nexit 0\n')
     os.chmod(script, 0o755)
     host = Host(d)
-    stub = Stub(aoscaller.exec_target, block_from)
-    saved = (aoscaller.exec_target, aoslib.exec_target, prochook.SEAL_WAIT)
-    aoscaller.exec_target = aoslib.exec_target = stub
+    stub = Stub(aos_caller.exec_target, block_from)
+    saved = (aos_caller.exec_target, aos_lib.exec_target, prochook.SEAL_WAIT)
+    aos_caller.exec_target = aos_lib.exec_target = stub
     prochook.SEAL_WAIT = 0.2
     res = {}
     try:
@@ -107,7 +107,7 @@ def scenario(name, block_from, want_calls):
         return sealed, res.get('r', 'no result'), os.path.exists(marker), calls_at_seal
     finally:
         stub.ev.set()
-        aoscaller.exec_target, aoslib.exec_target, prochook.SEAL_WAIT = saved
+        aos_caller.exec_target, aos_lib.exec_target, prochook.SEAL_WAIT = saved
 
 
 def check_second():

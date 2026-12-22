@@ -3,8 +3,8 @@
 # agent (hook ls, tools ls [-j], tools get). SRC_WORDS: the words S itself takes (its help).
 import json, os
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 from extdom import read_ext
 
@@ -54,10 +54,10 @@ def load_source(S, doms):
         lines = raw.strip().splitlines()
         d['llm_line'] = lines[0].strip() if lines else ''
         try:      # "Written in a file" in aos-spec/base/req: a relative target is from S/agent/, $AOS_... words stay as written
-            d['llm'] = aoslater.from_file(d['llm_line'], ad)
+            d['llm'] = aos_later.from_file(d['llm_line'], ad)
             if d['llm']:
-                aoslater.replace(d['llm'])      # replaced again at each call: this only warns early (status)
-        except aoslater.CannotCall as e:    # agent/source.md: it starts anyway; this one line in status, and each call
+                aos_later.replace(d['llm'])      # replaced again at each call: this only warns early (status)
+        except aos_later.CannotCall as e:    # agent/source.md: it starts anyway; this one line in status, and each call
             d['llm_warn'] = f'source llm {p}: it cannot be called as things are: {e}'    # fails with it (not "no llm set")
             log(d['llm_warn'])
     p, raw, _ = L.read_named(ad, 'llm-timeout')      # "Where the limit comes from" in aos-spec/agent/timeout: one line, the seconds one llm call may take
@@ -124,7 +124,7 @@ def hook_words(h):
 
 def hook_target_text(h):
     """The target column of hook ls: the whole string of words, unreplaced ("Words with $" in the details of aos-spec/base/req)."""
-    return aoslater.text(hook_words(h))
+    return aos_later.text(hook_words(h))
 
 
 def tool_words(v):
@@ -139,8 +139,8 @@ def tool_value(words):
 
 def tool_run_words(v):
     """The tool's words as run now, its $AOS_... words replaced from our env ("Words with $" in aos-spec/base/req).
-    Raises aoslater.CannotCall."""
-    return aoslater.replace(tool_words(v))
+    Raises aos_later.CannotCall."""
+    return aos_later.replace(tool_words(v))
 
 
 def tool_def(v):
@@ -148,8 +148,8 @@ def tool_def(v):
     "tools" in aos-spec/agent/main/detail.md). Raises ValueError (one that cannot be called too)."""
     try:
         w = tool_run_words(v)
-    except aoslater.CannotCall as e:
-        raise ValueError(f'{aoslater.text(tool_words(v))}: cannot be called: {e}')
+    except aos_later.CannotCall as e:
+        raise ValueError(f'{aos_later.text(tool_words(v))}: cannot be called: {e}')
     return L.read_tooldef(w[0], argv=w[1:])
 
 

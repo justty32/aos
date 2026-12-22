@@ -29,7 +29,7 @@ if n > line:
 [ -n "$1" ] || exit 0
 E=$(dirname "$(dirname "$(realpath "$0")")")
 AOS=$E/../base/cmd/aos
-B=$E/../base     # the modules: base/aospath.py puts them on sys.path
+B=$E/../base     # the modules: base/aos_path.py puts them on sys.path
 # cli: the CLI decides when to compact (claude compact.md "Automatic compacting is the CLI's"); none: every round a new
 # conversation, or the model sees each round alone (--fresh), nothing to compact. Anything else (agent, or no answer):
 # go on as before
@@ -41,9 +41,9 @@ case $("$AOS" req "$1" agent compact --who </dev/null 2>/dev/null) in cli|none) 
 # A history it cannot read, or COMPACT_KEEP not found: compact as before.
 [ "$2" = big ] && exec "$AOS" req "$1" agent compact </dev/null
 "$AOS" req "$1" agent history ls -j </dev/null 2>/dev/null | python3 -I -c 'import json, sys
-sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, sys.argv[1])
-import aospath
+import aos_path
 from agentbase import COMPACT_KEEP
 h = [json.loads(l) for l in sys.stdin if l.strip()]
 s = bool(h) and h[0].get("role") == "user" and str(h[0].get("text") or "").startswith("(summary of ")

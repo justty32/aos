@@ -1,7 +1,7 @@
 # agentbasecheck.py: the checks of what a caller gives the agent: event ids, emit, absolute paths, --from, a range.
 import re
 
-import aoslib as L
+import aos_lib as L
 from agentbaseconst import BEFORE_EVENTS, EVENTS, EVENT_RE
 
 

@@ -6,7 +6,7 @@ import os
 import re
 
 import butlerio as io
-from aosfile import read_json as _read_json, write_json      # write_json: others call butlerleavestate.write_json
+from aos_file import read_json as _read_json, write_json      # write_json: others call butlerleavestate.write_json
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 TIME_RE = re.compile(r'([01]?\d|2[0-3]):([0-5]\d)')

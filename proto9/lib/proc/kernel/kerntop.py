@@ -1,8 +1,8 @@
 # kerntop: what the top kernel answers on K/.sock, and what it writes at K (state, meta.json); the entry `kernel` starts it.
 import os, threading
 
-import aoslib as L
-import aosfile
+import aos_lib as L
+import aos_file
 import extdom
 
 TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext ls', 'what this kernel carries (only kernel)'),
@@ -26,7 +26,7 @@ class Top:
 
     def set_state(self, s):
         # the temp file is not at the top level ("Wrap the endpoint's top level" in aos-spec/base/req/top)
-        aosfile.write_file(self.STATE, s + '\n', tmpdir=os.path.join(self.K, 'kernel'))
+        aos_file.write_file(self.STATE, s + '\n', tmpdir=os.path.join(self.K, 'kernel'))
 
     def drop_state(self):
         try:      # "Cleanup when a proc ends" in aos-spec/proc/kernel: ended, K/state goes too, so "K state" is not answered (127) instead of an old "stopping"

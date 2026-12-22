@@ -1,5 +1,5 @@
 # ecakhelp.py: the words of the eca kernel's help -- its rows ("help" in aos-spec/base/call).
-from aoshelp import HELP_ROW
+from aos_help import HELP_ROW
 from ecaklimit import HELP_ROWS
 
 FROM_ROW = ('--from <name>', 'who asks: X\'s root (kept in queue, the log and the ledger; a limit\'s "who" matches it)')

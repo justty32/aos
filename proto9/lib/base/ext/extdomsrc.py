@@ -2,7 +2,7 @@
 # "What to write in the source folder" in aos-spec/base/ext.
 import json, os
 
-from aosmt import aosm_meta
+from aos_mt import aosm_meta
 from extdomreg import names_of
 
 DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aosm: this file in the level's folder ("What to write in the source folder" in aos-spec/base/ext)
@@ -11,7 +11,7 @@ DEFAULT = 'meta.json'       # a source folder's level with no "meta" in its .aos
 def read_ext(d, level):
     """One level's list from a source folder (d: the folder of that level, e.g. S or S/agent; "What to write in the source folder" in aos-spec/base/ext): (the
     names as written, dropping repeats; warnings). Its meta is d/meta.json unless d/.aosm's "meta" points elsewhere: a
-    string, or an object's "." entry (aosmt.aosm_meta: from d, absolute as it is, $AOS_HOME/ replaced). No .aosm, no
+    string, or an object's "." entry (aos_mt.aosm_meta: from d, absolute as it is, $AOS_HOME/ replaced). No .aosm, no
     "meta" in it, or an object with no "." is not written: d/meta.json. A .aosm not read as a JSON object: one warning,
     then d/meta.json. A "meta" written wrong (empty, a number, null, $AOS_HOME/ with AOS_HOME unset, ...): one warning,
     none. The meta not there, or no "ext" in it, is none and says nothing (a "meta" pointing at a file not there does

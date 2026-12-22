@@ -146,7 +146,7 @@ def _put_timers(agent, timers):
 
 def _put_tool(link, target, home):
     """A tool or hook of the blueprint at link: one inside the install is a stub that runs $AOS_HOME/<rest> when it is called
-    (what the shipped source folders hold, aosmt.file_stub_text; "Links into the install" in aos-spec/proc/portable), any other
+    (what the shipped source folders hold, aos_mt.file_stub_text; "Links into the install" in aos-spec/proc/portable), any other
     one a link to it as before."""
     h = os.path.normpath(home)
     t = os.path.normpath(target)
@@ -155,13 +155,13 @@ def _put_tool(link, target, home):
         return
     sys.path.insert(0, os.path.join(h, 'lib', 'base'))
     try:
-        import aosmt
+        import aos_mt
     except ImportError as e:
-        raise SrcError(f'{h}/lib/base/aosmt.py: cannot read it ({e}); it writes the stub for {t}')
+        raise SrcError(f'{h}/lib/base/aos_mt.py: cannot read it ({e}); it writes the stub for {t}')
     finally:
         sys.path.pop(0)
     with open(link, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(aosmt.file_stub_text(os.path.relpath(t, h), os.path.isdir(t)))
+        f.write(aos_mt.file_stub_text(os.path.relpath(t, h), os.path.isdir(t)))
     os.chmod(link, 0o755)
 
 

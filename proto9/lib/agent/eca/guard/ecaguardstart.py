@@ -9,10 +9,10 @@
 import os
 import shlex
 
-import aospath
-from aostime import utc_iso
+import aos_path
+from aos_time import utc_iso
 
-GUARD_HOOK = aospath.prog('eca-guard-hook')
+GUARD_HOOK = aos_path.prog('eca-guard-hook')
 MODES = ('off', 'log', 'block')
 
 
@@ -65,8 +65,8 @@ def unattached(root, who, why=OWN):
             'attached ("When the guard cannot be attached" in aos-spec/agent/eca/guard)')
     if m == 'block':
         return f'{head}; the CLI is not started: {why[1]}, or set the mode to log or off'
-    import aoslog
-    aoslog.append_log(root, f'{utc_iso()} {who}: warning: {head}; it runs '
+    import aos_log
+    aos_log.append_log(root, f'{utc_iso()} {who}: warning: {head}; it runs '
                             'without the guard\n')
     return None
 

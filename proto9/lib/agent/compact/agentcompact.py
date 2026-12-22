@@ -1,7 +1,7 @@
 # agentcompact.py: compact on a running agent (aos-spec/agent/compact): "agent compact [-k K] [instructions]"; a mixin.
 # Hold the agent (its own hold, apart from ctl pause: the round waits at the same two points), ask its llm for a summary,
 # history summarize, let go. Before the model call it waits at most min(the llm limit, COMPACT_WAIT) s ("Time limit before the model
-# call"); a request from inside the agent's own running round (the peer's pid, aosserve.peer_pid) is refused at once; status says the phase.
+# call"); a request from inside the agent's own running round (the peer's pid, aos_serve.peer_pid) is refused at once; status says the phase.
 # An eca on eca-llm --fresh or an agent on a direct llm (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0,
 # nothing to compact (before all else). An eca carrying claude (agentclaude.claude_on) on Claude Code whose compact item is not
 # taken off: the CLI compacts its own (no -k). Which way is fixed once, at the call's entry, from the llm line as run then:
@@ -11,9 +11,9 @@
 # --who (not in help; compact_auto asks it): prints who would compact now (cli, agent, none), does nothing.
 import copy, json, os, threading, time
 
-import aoslib as L
+import aos_lib as L
 import agent_plug
-import aostime
+import aos_time
 from agentbase import COMPACT_ASK, COMPACT_KEEP, LLM_PARKED, log, read_text, reply
 from agentbaseconst import COMPACT_WAIT
 from agenthook import LATE
@@ -82,7 +82,7 @@ class CompactMixin:
     def compact_line(self):
         """(with self.cv held) "compacting: <phase> since <t>, asked <t0>, gives up at <t>" (times as in the log; none in the last phase): the
         time stamps are for a status file that is read later ("agent status" in aos-spec/agent)."""
-        i, ts = self.compact_info, aostime.utc_iso
+        i, ts = self.compact_info, aos_time.utc_iso
         line = f'compacting: {COMPACT_PHASES[i["phase"]]} since {ts(i["since"])}, asked {ts(i["asked"])}'
         if i['phase'] == 'model':
             return line + f', gives up at {ts(i["since"] + i["limit"])}'
@@ -102,7 +102,7 @@ class CompactMixin:
 
     def compact(self, keep, note, who=False, caller=None):
         """X agent compact [-k K] [instructions] (compact_run; what the request answers) -> (exit code, text). caller: the pid on the other end of the
-        request (aosserve.peer_pid), or None."""
+        request (aos_serve.peer_pid), or None."""
         rc, text, _ = self.compact_run(keep, note, caller, who)
         return rc, text
 

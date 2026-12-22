@@ -30,8 +30,8 @@ SCREEN_COMPACT = ('compact: the eca screen is open and Claude Code compacts this
 
 
 def log(root, msg):
-    import aoslog
-    aoslog.append_log(root, f'{C.now()} eca-llm: {msg}\n')
+    import aos_log
+    aos_log.append_log(root, f'{C.now()} eca-llm: {msg}\n')
 
 
 def mark(root, name):

@@ -2,7 +2,7 @@
 # mixin of agent.Agent. On an eca, rm, set and summarize are refused at the door ("history rm, set and summarize are refused" in aos-spec/agent/eca).
 import copy, json
 
-import aoslib as L
+import aos_lib as L
 import agent_plug
 from agentbase import count_error, parse_range, pull_range, reply
 from agentmedia import media_mark, to_marks

@@ -2,7 +2,7 @@
 # install: copies the programs (proto9/lib) and the shipped source folders (proto9/src) into a new $AOS_HOME laid out
 # as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
 # into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
-# Also the base tool pack (proto9/tool: tool/base/, lib/aostool/), the eca source folder src/eca-claude, the fsm
+# Also the base tool pack (proto9/tool: tool/base/, lib/aos_tool/), the eca source folder src/eca-claude, the fsm
 # source folders src/fsm-text, src/fsm-image (carries image) and src/fsm-image-gen (image too, a model that draws; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), the agent's handbook doc/handbook/ (doc/agent.md is a link to its readme.md),
 # the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
@@ -35,7 +35,7 @@ EX=$REPO/proto9/example                      # the examples: only their tools ar
 
 # Every folder under proto9/tool/ is either installed or declared not installed here; a new one that is neither is
 # reported at the end (exit 3, the tree itself is complete). Installed: <set>:<where it lands in $D>.
-tool_installed="base:tool/base lib:lib/aostool p9ft:lib/p9ft peer:lib/peer"
+tool_installed="base:tool/base lib:lib/aos_tool p9ft:lib/p9ft peer:lib/peer"
 tool_not_installed="blueprint docs llm lualib quotes speccheck"   # run from the repo, or only docs (llm = llm-setup)
 
 die() { echo "error: install: $1"; exit "${2:-1}"; }      # die <message> [exit code]: the code is not part of the message

@@ -22,8 +22,8 @@ cat > "$W/hp/.exec" <<PY
 #!/usr/bin/env python3
 import os, sys
 sys.path.insert(0, "$H/lib/base"); sys.path.insert(0, "$H/lib/proc/hook"); sys.path.insert(0, "$H/lib/proc")
-import aospath  # noqa: F401
-import aoslib as L
+import aos_path  # noqa: F401
+import aos_lib as L
 import proclib as P
 from prochook import HookMixin
 class Holder(HookMixin, P.Proc):

@@ -7,7 +7,7 @@
 # earlier run and the lock K/kernel/pid kernold.py. The kernel's own log lines go to its stderr.
 import os, signal, subprocess, threading, time
 
-import aoslib as L
+import aos_lib as L
 import kernold
 import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) and a kernel rename cut off half-way
 import kernns      # a proc shut in: X/kernel/ns.json and exec --ns (aos-spec/proc/ns, the branch kernel)

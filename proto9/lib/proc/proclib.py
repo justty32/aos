@@ -7,8 +7,8 @@
 # The own list (OwnList) lives in procown.py; Proc takes it from OwnPart.
 import os, select, signal, threading
 
-import aoslib as L
-from aosfile import write_file     # others call P.write_file
+import aos_lib as L
+from aos_file import write_file     # others call P.write_file
 from procown import OwnList, OwnPart     # moved to procown; callers still reach OwnList as proclib.OwnList
 
 PROC_ENV = 'AOS_PROC_SELF'
@@ -28,7 +28,7 @@ def reply(out, rc, text):
 
 def hung_up(out):
     """Has the caller closed the whole connection (not just its writing half, which is how its stdin ends)? A unix socket
-    shows POLLHUP only when both halves are shut. out: the aoslib.Out of the call (its socket is out.c)."""
+    shows POLLHUP only when both halves are shut. out: the aos_lib.Out of the call (its socket is out.c)."""
     try:
         po = select.poll()
         po.register(out.c.fileno(), select.POLLHUP | select.POLLERR)

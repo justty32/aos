@@ -6,7 +6,7 @@
   agent/mail/spool/        where that program puts a letter
   agent/mail/door/spool/   where `mail send` puts a letter itself
 
-The two files are written by the install's aosmt.place_stub, the way an agent makes its own (no link into the install).
+The two files are written by the install's aos_mt.place_stub, the way an agent makes its own (no link into the install).
 A stub is made with mkdir and those two files, and taken away with rmdir and unlink only: anything else found in it stays.
 Letters are looked at without following a link, as input nobody vouches for."""
 import errno
@@ -33,12 +33,12 @@ def make(stubs, rel, mail_exec):
     again (an old link to the install becomes the small program; one that points to an install that has moved is
     right again), as peer-setup does with N/peer/.exec. Something there that is a folder stays. The install's
     modules are on sys.path (peertrip.mail_modules). Raises OSError."""
-    import aosmt
+    import aos_mt
     for w in WHICH.values():
         os.makedirs(_dir(stubs, rel, *w), mode=0o700, exist_ok=True)
     mail = _dir(stubs, rel, 'agent', 'mail')
     try:
-        aosmt.place_stub(mail, mail_exec)
+        aos_mt.place_stub(mail, mail_exec)
     except ValueError as e:
         raise OSError(errno.EINVAL, f'{e}', os.path.join(mail, 'meta.json'))
 

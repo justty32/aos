@@ -145,12 +145,12 @@ def run(root, mode, data, n):
         return 0, '', '', {'verdict': 'error', 'error': 'stdin is not a JSON object'}
     if p.get('hook_event_name') != 'PreToolUse' or p.get('tool_name') != 'Bash':
         return 0, '', '', None
-    _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-    while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+    _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+    while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
         _L = os.path.dirname(_L)
-    sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+    sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
     sys.path.insert(0, os.path.join(_L, 'base'))
-    import aospath  # noqa: E402,F401
+    import aos_path  # noqa: E402,F401
     import ecaguard as G
     pl, bad = places(root, p, G)
     ti = p.get('tool_input')

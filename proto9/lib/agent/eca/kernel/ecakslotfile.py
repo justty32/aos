@@ -1,13 +1,13 @@
 # ecakslotfile.py: eca-run's slot file X/eca/slot (X = AOS_AGENT_SELF) -- one JSON line saying whether it waits or holds.
 # "X/eca/slot" in aos-spec/agent/eca/kernel/impl/run; the agent side reads it ("peek status"). Format, fixed:
 # {"state": "waiting"|"held", "number": <n or null>, "since": <unix seconds this state began>, "cli", "how", "kernel": K,
-#  "pid": eca-run's pid, "start": its start time as aoskill records one (so a file left by a dead eca-run is told)}.
+#  "pid": eca-run's pid, "start": its start time as aos_kill records one (so a file left by a dead eca-run is told)}.
 # Written through a temp file and a rename; removed when eca-run ends (only while it is still its own). No X: no file.
 import json, os, time
 
-import aosfile
-from aoskill import proc_id
-from aoslog import append_log
+import aos_file
+from aos_kill import proc_id
+from aos_log import append_log
 from ecakbase import iso
 
 WAIT_NOTE = 10         # ours: waiting longer than this many seconds is said once in X's log
@@ -27,7 +27,7 @@ class SlotFile:
         d = dict({'state': state, 'number': number, 'since': round(since or time.time(), 3)}, **self.base)
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            aosfile.write_json(self.path, d, ensure_ascii=True, unique=True)
+            aos_file.write_json(self.path, d, ensure_ascii=True, unique=True)
         except OSError:
             pass      # the slot is K's business; the file only tells the agent
 

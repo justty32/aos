@@ -8,7 +8,7 @@ rm -rf "$W"; mkdir -p "$W"
 cat > "$W/t.py" <<'EOS'
 import socket, sys, threading, time
 sys.path[:0] = [sys.argv[1] + '/lib/base', sys.argv[1] + '/lib/webchat']
-import aospath  # noqa: F401
+import aos_path  # noqa: F401
 import wcpage
 wcpage.CONN_IDLE = 1          # read when the handler class is made
 class W:

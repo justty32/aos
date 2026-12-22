@@ -15,8 +15,8 @@ cat > "$W/procsrc/.exec" <<PY
 #!/usr/bin/env python3
 import os, sys
 sys.path.insert(0, "$H/lib/base")
-import aospath  # noqa: F401
-import aoslib as L
+import aos_path  # noqa: F401
+import aos_lib as L
 import proclib as P
 class Bare(P.Proc):
     DOMAIN = 'bare'

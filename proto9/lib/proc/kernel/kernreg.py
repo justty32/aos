@@ -5,7 +5,7 @@
 # cannot read stops the kernel before it starts: Unreadable, the file left as it is.
 import json, os
 
-from aospath import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
+from aos_path import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
 
 KEPT = ('kind', 'target', 'cwd', 'status', 'log')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
 PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back

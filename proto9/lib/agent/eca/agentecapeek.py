@@ -1,7 +1,7 @@
 # agentecapeek.py: "X eca watch" and "X eca peek status|usage" ("watch", "peek" in aos-spec/agent/eca/main-screen); a mixin of agent.Agent.
 import time
 
-import aoslib as L
+import aos_lib as L
 import ecaa2a as A2A
 import ecalib as E
 from agentbase import reply

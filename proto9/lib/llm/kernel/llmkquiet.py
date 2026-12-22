@@ -5,7 +5,7 @@
 import re
 import time
 
-import aoslib as L
+import aos_lib as L
 import llmkwords as W
 
 DUR_RE = re.compile(r'^(\d+(?:\.\d+)?)([smhd]?)$')

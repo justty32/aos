@@ -1,7 +1,7 @@
 # agentgoal.py: the goal of a running agent (aos-spec/agent/goal): goal set/clear/done/remind and the "agent goal" calls; a mixin of agent.Agent.
 import json, os
 
-import aoslib as L
+import aos_lib as L
 from agentbase import GOAL_HOOKS, GOAL_NUDGES, GOAL_TOOL, HOOK_TIMEOUT, read_text, reply
 
 

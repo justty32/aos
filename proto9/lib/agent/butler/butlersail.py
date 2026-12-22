@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 
-import aospath
+import aos_path
 import butlerio as io
 from butlerleavestate import PORT_LIMIT, HELD, BUSY, conf, keep, now, stamp, today, words
 
@@ -14,7 +14,7 @@ def sail_port(port, env):
     told to sail: `aos exec <port>/peer sync` ("sync" in aos-spec/other/peer). Run by the butler's timer, AOS_TIMER is
     in env, so the port tells its own agent first and waits its set time: that agent may still hold the ship."""
     try:
-        p = subprocess.run([aospath.AOS_BIN, 'exec', os.path.join(port, 'peer'), 'sync'], stdin=subprocess.DEVNULL,
+        p = subprocess.run([aos_path.AOS_BIN, 'exec', os.path.join(port, 'peer'), 'sync'], stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=PORT_LIMIT, env=env)
     except subprocess.TimeoutExpired:
         return 'failed', f'no result in {PORT_LIMIT} s'
@@ -43,7 +43,7 @@ def sail(butler, env=None):
     if not d.get('time'):
         return 0, 'no leave time is set for today: nothing sails (a timer left from another day)'
     env = dict(env if env is not None else os.environ)
-    env.setdefault('AOS_HOME', os.path.dirname(os.path.dirname(aospath.AOS_BIN)))
+    env.setdefault('AOS_HOME', os.path.dirname(os.path.dirname(aos_path.AOS_BIN)))
     got = [(p, *sail_port(p, env)) for p in c['ports']]
     rows = '\n'.join(words('sail_row', port=os.path.basename(p.rstrip('/')), line=line) for p, _, line in got)
     kinds = {k for _, k, _ in got}

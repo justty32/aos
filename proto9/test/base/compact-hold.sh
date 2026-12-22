@@ -302,7 +302,7 @@ cat > "$W/py-check.py" <<'PY'
 import os, random, sys, threading, time
 H = sys.argv[1]
 sys.path.insert(0, os.path.join(H, 'lib', 'base'))
-import aospath      # puts the module folders on sys.path
+import aos_path      # puts the module folders on sys.path
 import agentwca
 import agentcompact
 import agentecacall

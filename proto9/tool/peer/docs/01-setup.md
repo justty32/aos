@@ -20,4 +20,4 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 4. 建 `N/peer`（`.exec` 是跑 `$AOS_HOME/lib/peer/peer` 的小程式加 `meta.json` 的 mapping，沒有連結；原本是舊的連結就換成小程式、說出來；`.exec` 若是夾，原樣留著、說出來、退 1；`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
 5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。
 
-`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：舊的連結換成小程式（會說）；安裝裡要的檔不在了它也會說。`AOS_HOME` 沒設、不是絕對路徑（例如 `.`、`home`）或含空白，或安裝裡沒有 `lib/peer/`（舊版）、`lib/peer/peer` 不能執行，它什麼都不動、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec`（一支小程式加 `agent/mail/meta.json` 的 mapping，用安裝的 `aosmt.place_stub` 寫）每次 `sync` 都對一次：不一樣（舊的連結、安裝換了路徑）就重寫，是夾的不動、說出來。拿掉門牌時這兩個檔一起拿掉（`meta.json` 裡還有別的東西就留著）。
+`conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：舊的連結換成小程式（會說）；安裝裡要的檔不在了它也會說。`AOS_HOME` 沒設、不是絕對路徑（例如 `.`、`home`）或含空白，或安裝裡沒有 `lib/peer/`（舊版）、`lib/peer/peer` 不能執行，它什麼都不動、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec`（一支小程式加 `agent/mail/meta.json` 的 mapping，用安裝的 `aos_mt.place_stub` 寫）每次 `sync` 都對一次：不一樣（舊的連結、安裝換了路徑）就重寫，是夾的不動、說出來。拿掉門牌時這兩個檔一起拿掉（`meta.json` 裡還有別的東西就留著）。

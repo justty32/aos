@@ -1,11 +1,11 @@
-# llmklimit.py: the llm kernel's limit table (D/limits.json, D = L/llm): its rows' check, judging one call, the queue's limit; the rest is aoslimit.LimitTable.
+# llmklimit.py: the llm kernel's limit table (D/limits.json, D = L/llm): its rows' check, judging one call, the queue's limit; the rest is aos_limit.LimitTable.
 # "limits.json", "Judging", "Blocked by a limit", "A broken table lets nothing through" in aos-spec/impl/std/limit;
 # "llm limit", "Readings of the llm kernel", "When the llm kernel judges" in aos-spec/llm/kernel/impl. No kernel class
 # here: Limits takes the folder, a callback for the calls being sent now, the call's words and the time. Used readings
 # are llmkused.UsedMixin (the ledger files D/ledger/<UTC date>).
 import json, os, time
 
-from aoslimit import Broken, LimitTable, fmt, keys_why, num      # the table itself: aos-spec/impl/std/limit
+from aos_limit import Broken, LimitTable, fmt, keys_why, num      # the table itself: aos-spec/impl/std/limit
 from llmkused import UsedMixin
 
 KIND = {'running': 'held', 'calls': 'used', 'in': 'used', 'out': 'used', 'sec': 'used', 'stdin': 'call'}

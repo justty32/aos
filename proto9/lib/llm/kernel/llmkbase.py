@@ -3,9 +3,9 @@
 # limits.json, notify.json, window.json), and button_args (the words of hold, go, drop, move_to, limit set, quiet).
 import re, time
 
-from aosargs import UsageError
-from aoslimit import num, to_num      # a finite number (limits.json, notify.json, window.json), a word as one; here for the ones that import them from llmkbase
-from aoshelp import HELP_ROW
+from aos_args import UsageError
+from aos_limit import num, to_num      # a finite number (limits.json, notify.json, window.json), a word as one; here for the ones that import them from llmkbase
+from aos_help import HELP_ROW
 
 FLAGS = {'--temperature': ('temperature', float), '--top-p': ('top_p', float), '--top-k': ('top_k', int),
          '--max-tokens': ('max_tokens', int), '--effort': ('effort', str)}      # "llm call flags" in aos-spec/llm/kernel: the flags the spec names

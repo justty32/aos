@@ -3,7 +3,7 @@ import hashlib
 import json
 import os
 
-from aosfile import read_json, write_json
+from aos_file import read_json, write_json
 
 
 def fp(obj):
@@ -28,7 +28,7 @@ def tools_fp(tools):
 
 
 class Record:
-    """X/wca/session.json (written whole by aosfile) and X/wca/new (X wca new; taken away here)."""
+    """X/wca/session.json (written whole by aos_file) and X/wca/new (X wca new; taken away here)."""
 
     def __init__(self, x):
         self.dir = os.path.join(x, 'wca')

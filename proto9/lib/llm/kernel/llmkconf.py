@@ -5,7 +5,7 @@
 # goes to is llmkpick's ("A preset with a list of models" in the impl).
 import json, os
 
-import aoslater
+import aos_later
 import proclib as P
 from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
 from oaicli import key_bad
@@ -103,8 +103,8 @@ class ConfMixin:
                     and m['llm'][0]):
                 return '"llm" is [a root, its argv...] (a relative root is from the folder of conf.json)'
             t = m['llm'][0]     # "Written in a file" in aos-spec/base/req: a word with $ ($AOS_..., or $HOME/x, which then
-            # cannot be called when run) is not joined to the folder (as aoslater.from_file)
-            m = dict(m, llm=[t if aoslater.word_kind(t) is not None else self.from_conf(t)] + list(m['llm'][1:]))
+            # cannot be called when run) is not joined to the folder (as aos_later.from_file)
+            m = dict(m, llm=[t if aos_later.word_kind(t) is not None else self.from_conf(t)] + list(m['llm'][1:]))
         elif not (isinstance(m['openai'], dict) and isinstance(m['openai'].get('url'), str)
                   and isinstance(m['openai'].get('model'), str)):
             return '"openai" is {"url", "model"}'

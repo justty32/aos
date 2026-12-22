@@ -8,7 +8,7 @@ D=$H/lib/agent/timer
 py() { TZ=America/New_York PYTHONPATH= python3 -c "
 import sys, os, time, datetime, importlib.machinery, importlib.util
 sys.path.insert(0, '$H/lib/base'); sys.path.insert(0, '$D')
-import aospath
+import aos_path
 $1" 2>&1 | grep -v '^20[0-9-]*T[0-9:]*Z timer: ' || true; }
 LOC="f=lambda s: datetime.datetime.strptime(s, '%Y-%m-%d %H:%M').timestamp()
 g=lambda x: datetime.datetime.fromtimestamp(x).strftime('%Y-%m-%d %H:%M')"
@@ -69,15 +69,15 @@ T.timers['help']=dict(name='help', next=time.time()+999)
 rc, txt = T.cmd(['rm', '--', 'help'], b'')
 print(rc, 'help' in T.timers)"
 # run_capture keep=: only the last keep bytes are held while the target keeps running (not stopped as maxout does); keep=None as before
-t "run-capture-keep-big" 0 "0 True True True" "" py "import resource, aoslib as L
+t "run-capture-keep-big" 0 "0 True True True" "" py "import resource, aos_lib as L
 r0=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 rc, out = L.run_capture('/bin/sh', ['-c', 'yes | head -c 50000000; echo; echo last-line'], keep=65536, timeout=60)
 r1=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 print(rc, out.endswith('last-line\\n'), len(out) <= 65536, (r1-r0) < 100000)"
-t "run-capture-keep-partial" 0 "124 True True" "" py "import aoslib as L
+t "run-capture-keep-partial" 0 "124 True True" "" py "import aos_lib as L
 rc, out = L.run_capture('/usr/bin/yes', [], keep=1000, timeout=0.5, partial=True)
 print(rc, 0 < len(out) <= 1000, out.endswith('y\\n'))"
-t "run-capture-keep-none" 0 "0 a b c" "" py "import aoslib as L
+t "run-capture-keep-none" 0 "0 a b c" "" py "import aos_lib as L
 rc, out = L.run_capture('/bin/sh', ['-c', 'echo a; echo b; echo c'])
 print(rc, out.replace(chr(10), ' ').strip())"
 finish

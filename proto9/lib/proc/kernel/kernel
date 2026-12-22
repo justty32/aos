@@ -9,14 +9,14 @@
 # the procs it runs to sleep (they wake when it starts again) and takes its entries away.
 import os, signal, sys
 
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
-sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-import aoslib as L
-import aosmt
+import aos_path  # noqa: E402,F401
+import aos_lib as L
+import aos_mt
 import kernlib
 import kernold
 import kernreg
@@ -27,7 +27,7 @@ import kerntop
 # /dev/null)
 SELF = os.environ.get('AOS_PROC_SELF', '')
 # run as S/.exec, or as the file S's meta maps .exec to (a source folder): only what kernel exec does
-as_source = os.path.basename(sys.argv[0]) == '.exec' or aosmt.obj_of_self(sys.argv[0]) is not None
+as_source = os.path.basename(sys.argv[0]) == '.exec' or aos_mt.obj_of_self(sys.argv[0]) is not None
 LOGNAME = None      # "exec --log" in aos-spec/proc/kernel/log: the top kernel's --log <name> (before K, so "<home>/bin/aos-kernel ... K" ends with K)
 if sys.argv[1:] == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
     sys.stdout.write(L.help_text([L.source_row('kernel')] if as_source else [
@@ -79,7 +79,7 @@ try:
 except kernreg.Unreadable as e:      # changed since check() a moment ago: said in its log (if any), not started
     L.logline('kernel', f'error: {e}: not started, the file is left as it is')
     sys.exit(1)
-S = (aosmt.obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))) if as_source else ''
+S = (aos_mt.obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))) if as_source else ''
 top = kerntop.Top(K, k, S)
 top.set_state('running')
 signal.signal(signal.SIGTERM, lambda *_: top.done.set())

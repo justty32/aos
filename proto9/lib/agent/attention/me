@@ -18,18 +18,18 @@ import os
 import subprocess
 import sys
 
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
-sys.dont_write_bytecode = True  # nothing is cached into the home, aospath.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402
+import aos_path  # noqa: E402
 import attention_show as show  # noqa: E402
 import attention_std as stdlib  # noqa: E402
 from attention_store import read_json  # noqa: E402
 import userstate  # noqa: E402
 
-AOS = aospath.AOS_BIN
+AOS = aos_path.AOS_BIN
 
 
 def req(root, argv, data=None):
@@ -140,7 +140,7 @@ def main(argv):
             print(f'me leave: this node has no butler ({os.path.join(root, "attention", "conf.json")} "butler" is null, '
                   'or no proc butler under it); nothing set')
             return 1
-        return subprocess.run([os.path.join(aospath.where('agent/butler'), 'leave_set')] + rest,
+        return subprocess.run([os.path.join(aos_path.where('agent/butler'), 'leave_set')] + rest,
                               env=dict(os.environ, AOS_AGENT_SELF=b)).returncode
     os.execv(AOS, [AOS, 'req', root, 'agent'] + argv)
 

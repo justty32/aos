@@ -2,7 +2,7 @@
 # "ctl stop" in aos-spec/proc, "agent ctl" in aos-spec/agent.
 import time
 
-import aoslib as L
+import aos_lib as L
 import agent_plug
 from agentbase import TAKEN
 

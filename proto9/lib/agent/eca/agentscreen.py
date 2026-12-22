@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 
-import aoslib as L
+import aos_lib as L
 import ecalib as E
 from agentbase import log, reply
 

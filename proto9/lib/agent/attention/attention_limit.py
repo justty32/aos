@@ -7,7 +7,7 @@
 import json
 import os
 
-from aoslimit import fmt  # a number as a refusal line shows it: aos-spec/impl/std/limit
+from aos_limit import fmt  # a number as a refusal line shows it: aos-spec/impl/std/limit
 from attention_std import Broken, HERE, read_json
 
 NAME = 'limits.json'

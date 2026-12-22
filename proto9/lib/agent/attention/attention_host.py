@@ -6,7 +6,7 @@ import io
 import json
 import os
 
-import aoslib as L
+import aos_lib as L
 
 
 class Buf:

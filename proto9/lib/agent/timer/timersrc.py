@@ -4,8 +4,8 @@
 # normalised definition as "source" in list.json: the same definition again leaves the timer alone (grid, next, last).
 import json, os
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 from timerclock import log
 from timercmds import NAME_RE, DEFAULT_T
 
@@ -27,12 +27,12 @@ def normalise(e, folder):
     run = e.get('run')
     if isinstance(run, str):
         try:
-            words = aoslater.from_file(run, folder)
-        except aoslater.CannotCall as x:
+            words = aos_later.from_file(run, folder)
+        except aos_later.CannotCall as x:
             raise ValueError(f'bad "run": {x}') from None
     elif isinstance(run, list) and run and all(isinstance(w, str) for w in run) and run[0]:
         words = list(run)
-        if aoslater.word_kind(words[0]) is None and not words[0].startswith('/'):
+        if aos_later.word_kind(words[0]) is None and not words[0].startswith('/'):
             words[0] = os.path.normpath(os.path.join(folder, words[0]))
     else:
         raise ValueError('"run" is missing or is not a string or a non-empty array of strings')

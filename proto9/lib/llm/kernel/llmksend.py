@@ -4,8 +4,8 @@
 # "Keys for another llm" in aos-spec/llm/kernel/key).
 import json, re
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 import oaicli as C
 import oailib as O
 import oaimedia as M
@@ -73,8 +73,8 @@ class SendMixin(LedgerMixin):
             env[m['key_to_env']] = self.keys[name]      # "Keys for another llm" in aos-spec/llm/kernel/key: a self-executed model gets the key in its env
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now from L's own env (not the key added for it)
-            words = aoslater.replace(list(m['llm'])) + argv[len(m['llm']) - 1:]     # the flags L adds go after, as given
-        except aoslater.CannotCall as e:
+            words = aos_later.replace(list(m['llm'])) + argv[len(m['llm']) - 1:]     # the flags L adds go after, as given
+        except aos_later.CannotCall as e:
             ns['why'] = str(e)
         else:
             rc, text = L.run_capture(words[0], words[1:], raw, timeout=m['timeout'], cancel=cancel, env=env,

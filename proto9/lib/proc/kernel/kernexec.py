@@ -3,7 +3,7 @@
 # aos-spec/proc/ns. A refused call starts nothing and leaves nothing (no proc id, nothing in ls, no instance).
 import json, os, re, shutil
 
-import aoslib as L
+import aos_lib as L
 import kernenv
 import kernns
 

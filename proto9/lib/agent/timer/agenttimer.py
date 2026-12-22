@@ -1,7 +1,7 @@
 # agenttimer.py: the agent's side of its timer proc (aos-spec/agent/timer): TimerLink starts ./timerproc, talks to it in JSON lines, starts it again when it ends, hands "agent timer ..." to it.
 import base64, json, subprocess, sys, threading, time
 
-import aoslib as L
+import aos_lib as L
 from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, log, reply
 from timerusage import TIMER_ROW, TIMER_ROWS
 

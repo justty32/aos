@@ -5,7 +5,7 @@
 # scopes), ecakledger (the ledger); the table is ecaklimit. Nothing is kept across a restart: numbers start at 1.
 import os, threading, time
 
-import aoslib as L
+import aos_lib as L
 import proclib as P
 from ecakbase import DOMAIN, STOP_WAIT, TICK
 from ecakdom import DomMixin

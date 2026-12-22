@@ -4,8 +4,8 @@
 # words), chars() ("Character total": UTF-16 units, as a page's input box counts), the page's codes and NOID (the
 # script's word for a sent chat with no id yet), the time format.
 
-from aostime import utc_iso
-from aoshelp import HELP_ROW, word_of
+from aos_time import utc_iso
+from aos_help import HELP_ROW, word_of
 
 # "webchat send help": send's flags, one a line ("help" in aos-spec/base/call); --model, --effort only when had.
 SEND_HELP = [('--session ID', 'send after that conversation'),

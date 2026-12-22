@@ -14,7 +14,7 @@ Fits (user paragraph 354: registration first, then the folder, nothing called):
         any other name N: X/N is a folder ("Each domain says where it accepts requests" in aos-spec/base/req: a domain's calls live in X/<domain>/).
 
 Aspect folders (aspects(); draft thinking/2026-12/18/ext-facet-1218, 06; "What an aspect folder is" in
-aos-spec/base/ext/aspect, as aos's aosaspect.py): the names N in the "ext" list of X/meta.json when that object has the
+aos-spec/base/ext/aspect, as aos's aos_aspect.py): the names N in the "ext" list of X/meta.json when that object has the
 key "ext-original" (only a running thing's own list has it; a source folder's does not), that are plain names (plain())
 and for which X/N is a folder (links followed through real()); for each, which of X/N/.exec and X/N/.sock are there
 (anything named so, a link too, as for X/.sock). Nothing else of X/N is looked at. Fits above reads the list without

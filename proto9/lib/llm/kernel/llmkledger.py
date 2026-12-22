@@ -2,7 +2,7 @@
 # "tokens" in aos-spec/llm/kernel/tokens. A mixin of llmksend.SendMixin (self.dir, self.ledger_lock).
 import json, os, time
 
-from aostime import utc_iso
+from aos_time import utc_iso
 from llmkbase import utc_day
 
 

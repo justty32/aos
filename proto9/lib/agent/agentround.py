@@ -4,7 +4,7 @@
 # The llm's time limit is in agenttimeout.py. Around the model call the plugs have their say (PLUG 'at': llm_begin, llm_end, llm_after, reply, reply_failed, round_end).
 import copy, json, threading, time
 
-import aoslib as L
+import aos_lib as L
 import agent_plug
 from agentbase import LLM_PARKED, log
 from agent_state import RoundProcs

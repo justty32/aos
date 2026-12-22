@@ -96,18 +96,18 @@ def system_text(home, o):
     return text
 
 
-def aosmt_of(home):
-    """The install's aosmt module (it writes the small programs)."""
+def aos_mt_of(home):
+    """The install's aos_mt module (it writes the small programs)."""
     base = os.path.join(home, 'lib', 'base')
-    if not os.path.isfile(os.path.join(base, 'aosmt.py')):
-        raise Stop('the install has no lib/base/aosmt.py: this program follows the install and may need changing with it')
+    if not os.path.isfile(os.path.join(base, 'aos_mt.py')):
+        raise Stop('the install has no lib/base/aos_mt.py: this program follows the install and may need changing with it')
     if base not in sys.path:
         sys.path.insert(0, base)
     try:
-        import aosmt
+        import aos_mt
     except ImportError as e:
-        raise Stop(f'{base}/aosmt.py cannot be used ({e}): this program follows the install and may need changing with it')
-    return aosmt
+        raise Stop(f'{base}/aos_mt.py cannot be used ({e}): this program follows the install and may need changing with it')
+    return aos_mt
 
 
 def old_link(path, say, keep=False):
@@ -121,11 +121,11 @@ def old_link(path, say, keep=False):
         raise Stop(f'{path} is there and is a folder: left as it is; move it away, then run this again')
 
 
-def place_stub(aosmt, folder, prog, say):
-    """folder's .exec runs prog of the install (a small program and the meta.json mapping: aosmt.place_stub)."""
+def place_stub(aos_mt, folder, prog, say):
+    """folder's .exec runs prog of the install (a small program and the meta.json mapping: aos_mt.place_stub)."""
     old_link(os.path.join(folder, '.exec'), say, keep=True)
     try:
-        aosmt.place_stub(folder, prog)
+        aos_mt.place_stub(folder, prog)
     except ValueError as e:
         raise Stop(f'{os.path.join(folder, "meta.json")}: {e}; left as it is')
 
@@ -133,7 +133,7 @@ def place_stub(aosmt, folder, prog, say):
 def build_source(home, o, say=print):
     """Put the agent's source together in <ports>/.src/eca-peer-<machine>: the template's plain files, the llm line
     and the system text for this port, and small programs that run the install's (no link into it). -> its path."""
-    aosmt = aosmt_of(home)
+    aos_mt = aos_mt_of(home)
     src = os.path.join(o['ports'], '.src', f'eca-peer-{o["machine"]}')
     for rel in PLAIN:
         os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
@@ -147,10 +147,10 @@ def build_source(home, o, say=print):
             raise Stop(f'the install has no {target}: this program follows the install and may need changing with it')
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if rel == '.exec':
-            place_stub(aosmt, src, to, say)
+            place_stub(aos_mt, src, to, say)
             continue
         old_link(path, say, keep=True)
-        peerfile.replace(path, aosmt.file_stub_text(target, os.path.isdir(to)).encode('utf-8'))
+        peerfile.replace(path, aos_mt.file_stub_text(target, os.path.isdir(to)).encode('utf-8'))
         os.chmod(path, 0o755)
     return src
 
@@ -191,7 +191,7 @@ def peer_folder(home, o, node, say):
     d = os.path.join(node, 'peer')
     for p in (d, os.path.join(node, peeraddr.ROOT_WORD)):
         os.makedirs(p, mode=0o700, exist_ok=True)
-    place_stub(aosmt_of(home), d, os.path.join(home, PEER, 'peer'), say)
+    place_stub(aos_mt_of(home), d, os.path.join(home, PEER, 'peer'), say)
     conf = {'self': o['self'], 'addr': o['addr'], 'root': o['root'], 'repo': o['repo']}
     if o['window']:
         conf['window'] = o['window']

@@ -20,10 +20,12 @@ cp "$TP/peer/peer" "$TP/peer/peer-setup" "$TP"/peer/*.py "$D/lib/peer/" && cp -a
 # tool/demo: the example tools (proto9/example/tool, one pack); file tools stay files, folder tools stay folders.
 mkdir -p "$D/tool/demo" && cp -a "$EX/tool/." "$D/tool/demo/" || die "copy tools failed"
 
-# tool/base + lib/aostool: the base tool pack (proto9/tool/README.md: each tool finds lib/aostool/ above it).
-mkdir -p "$D/tool/base" "$D/lib/aostool" && cp -a "$TP/base/." "$D/tool/base/" \
-  && cp -a "$TP/lib/aostool/." "$D/lib/aostool/" || die "copy the base tool pack failed"
-rm -rf "$D/lib/aostool/__pycache__"
+# tool/base + lib/aos_tool: the base tool pack (proto9/tool/README.md: each tool finds lib/aos_tool/ above it).
+mkdir -p "$D/tool/base" "$D/lib/aos_tool" && cp -a "$TP/base/." "$D/tool/base/" \
+  && cp -a "$TP/lib/aos_tool/." "$D/lib/aos_tool/" || die "copy the base tool pack failed"
+rm -rf "$D/lib/aos_tool/__pycache__"
+# lib/aostool: the old name of lib/aos_tool, one __init__.py for programs outside aos that still import aostool.
+mkdir -p "$D/lib/aostool" && cp -a "$TP/lib/aostool/__init__.py" "$D/lib/aostool/" || die "copy lib/aostool failed"
 
 # src/: the shipped source folders (proto9/src: human, kernel, llm, eca-kernel, eca-claude, fsm-text, fsm-image, fsm-image-gen, eca-butler,
 # eca-translator) as they are; they hold no link into the install (a stub and a meta mapping for .exec, stubs for tools and

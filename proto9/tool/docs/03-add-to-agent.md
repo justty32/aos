@@ -22,4 +22,4 @@ cp $AOS_HOME/src/eca-claude/agent/tools/now S/agent/tools/       # 寫進原始�
 exec "$AOS_HOME/tool/base/now/.exec" "$@"
 ```
 
-裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aostool/` → `$AOS_HOME/lib/aostool/`。工具會往上找到 `$AOS_HOME/lib/aostool/`，搬到哪都不用改程式。
+裝進 `$AOS_HOME` 時（安裝佈局第3、5條）：`base/` → `$AOS_HOME/tool/base/`、`lib/aos_tool/` → `$AOS_HOME/lib/aos_tool/`。工具會往上找到 `$AOS_HOME/lib/aos_tool/`，搬到哪都不用改程式。

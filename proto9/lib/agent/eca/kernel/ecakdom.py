@@ -3,8 +3,8 @@
 # ecakpart.EcaPart: take and adopt are ecaktake's, the rest ecakline's.
 import os
 
-from aosargs import UsageError
-import aoslib as L
+from aos_args import UsageError
+import aos_lib as L
 from ecakbase import BAD, OK, say
 from ecakhelp import HELP, LEVELS, USAGE
 

@@ -1,6 +1,6 @@
 # procown: what a proc adds to carry its own list (X/meta.json, "X ext ...").
 # Proc (proclib) takes OwnPart as a base; nothing here imports proclib.
-import aoslib as L
+import aos_lib as L
 import extdom
 
 

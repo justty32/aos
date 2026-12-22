@@ -3,16 +3,16 @@
 import os, subprocess, sys
 sys.dont_write_bytecode = True                  # nothing is written into the tool folder or lib/ ("Programs do not write into it" in aos-spec/base/home)
 HERE = os.path.dirname(os.path.realpath(__file__))
-LIB = HERE                                      # up to the first folder holding lib/aostool/: proto9/tool in the repo, $AOS_HOME installed
-while LIB != os.path.dirname(LIB) and not os.path.isfile(os.path.join(LIB, "lib", "aostool", "__init__.py")):
+LIB = HERE                                      # up to the first folder holding lib/aos_tool/: proto9/tool in the repo, $AOS_HOME installed
+while LIB != os.path.dirname(LIB) and not os.path.isfile(os.path.join(LIB, "lib", "aos_tool", "__init__.py")):
     LIB = os.path.dirname(LIB)
 sys.path.insert(0, os.path.join(LIB, "lib"))
 try:
-    from aostool import toolio  # noqa: E402
+    from aos_tool import toolio  # noqa: E402
 except ModuleNotFoundError as e:
-    if e.name != "aostool":
+    if e.name != "aos_tool":
         raise
-    print("leave_set: error: ModuleMissing no lib/aostool/ in any folder above this tool (%s)" % HERE)
+    print("leave_set: error: ModuleMissing no lib/aos_tool/ in any folder above this tool (%s)" % HERE)
     sys.exit(1)
 toolio.start("leave_set")
 a = toolio.arguments(HERE)

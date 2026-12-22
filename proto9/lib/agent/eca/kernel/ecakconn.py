@@ -1,12 +1,12 @@
 # ecakconn.py: eca-run's one connection to the eca kernel K -- send take or adopt, read until the slot line or the end, keep it open.
 # The request's wire ("Exit codes and frames" in aos-spec/base/req: o, e frames, the closing frame x N) read as it
-# comes; the request never ends while the slot is held, so this is not aosreq.capture. K at K/.sock, the domain's words
+# comes; the request never ends while the slot is held, so this is not aos_req.capture. K at K/.sock, the domain's words
 # after "eca-kernel" (as "aos req K eca-kernel take ...").
 import socket
 
-import aosreq
-from aossock import NotOk, connect
-from aoswire import Unframe, argv_line
+import aos_req
+from aos_sock import NotOk, connect
+from aos_wire import Unframe, argv_line
 from ecakbase import DOMAIN, SLOT_RE
 
 
@@ -26,7 +26,7 @@ class Conn:
         self.out += b
 
     def ask(self, argv):
-        t = aosreq.find(self.K)
+        t = aos_req.find(self.K)
         if t is None or t[0] != 'sock':
             raise Unreachable(f'{self.K} takes no requests now (no .sock there)')
         try:

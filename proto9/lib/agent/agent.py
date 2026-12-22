@@ -9,8 +9,8 @@
 # reply's trailer; 3 = taken, do not send again (ask, ctl pause -t).
 import os, signal, threading
 
-import aospath  # noqa: F401  (the folders of the modules: an entry imported it first)
-import aoslib as L
+import aos_path  # noqa: F401  (the folders of the modules: an entry imported it first)
+import aos_lib as L
 import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
 import agentext, agentextkern, agentfollow, agenthelp, agentsave, agenttimeout, agenthelpwords
 import agent_state

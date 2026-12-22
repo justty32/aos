@@ -7,12 +7,12 @@ import os
 import shutil
 import uuid
 
-import aosfile
-import aosmt
-import aospath
+import aos_file
+import aos_mt
+import aos_path
 
-AOS_MCP = aospath.prog('aos-mcp')
-ECA_ATTACH = aospath.prog('eca-attach')      # X/eca/.exec is a stub of this ("open -a" in aos-spec/agent/eca/main-screen)
+AOS_MCP = aos_path.prog('aos-mcp')
+ECA_ATTACH = aos_path.prog('eca-attach')      # X/eca/.exec is a stub of this ("open -a" in aos-spec/agent/eca/main-screen)
 # the words eca-attach does on the caller's side, its help rows ("help" in aos-spec/base/call)
 ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
 NO_SCREEN = ('agy',)      # CLIs with no screen: the interactive mode cannot take the agent's tools (eca open refuses them, agenteca.eca_open)
@@ -25,7 +25,7 @@ SCREEN_MARK = 'the eca screen'
 def eca_dir(root):
     d = os.path.join(root, 'eca')
     os.makedirs(d, exist_ok=True)
-    aosmt.place_stub(d, ECA_ATTACH)
+    aos_mt.place_stub(d, ECA_ATTACH)
     return d
 
 
@@ -56,7 +56,7 @@ def read_session(root, cli):
 
 
 def write_session(root, cli, sid):
-    aosfile.write_json(os.path.join(eca_dir(root), 'session.json'), {'cli': cli, 'session': sid}, ensure_ascii=True)
+    aos_file.write_json(os.path.join(eca_dir(root), 'session.json'), {'cli': cli, 'session': sid}, ensure_ascii=True)
 
 
 def new_id():

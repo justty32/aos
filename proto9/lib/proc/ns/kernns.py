@@ -5,7 +5,7 @@
 # Paths in an instance are opened without following a link (kernfd.py) and bound by that fd. The record is written last.
 import os
 
-import aospath
+import aos_path
 import kernfd
 import kernmailguard
 import kernnsneed
@@ -15,7 +15,7 @@ import nsbwrap
 import nslist
 from nslist import NsError
 
-SHIM = aospath.prog('ns-run')       # between the kernel and bwrap: SIGTERM in, the exit code out
+SHIM = aos_path.prog('ns-run')       # between the kernel and bwrap: SIGTERM in, the exit code out
 SHARED = 'ns.json'                         # X/kernel/ns.json
 under = nslist.under
 NS_DIR, TMP = kernnsrec.NS_DIR, kernnsrec.TMP

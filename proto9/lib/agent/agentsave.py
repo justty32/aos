@@ -6,7 +6,7 @@ import os
 import re
 
 import agentround
-import aoslib as L
+import aos_lib as L
 from agentbase import log, no_lone_surrogate, write_file
 
 

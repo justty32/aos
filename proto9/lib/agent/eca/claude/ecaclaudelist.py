@@ -1,7 +1,7 @@
 # ecaclaudelist: the claude level's own list (X eca claude ext ls|add|rm), its register, and when compact applies.
 import os
 
-import aoslib as L
+import aos_lib as L
 import extdom as D
 from ecaclaudebase import COMPACT, KNOWN, LEVEL, NAME, path, source_of, warn
 

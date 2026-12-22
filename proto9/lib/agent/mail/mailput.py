@@ -5,22 +5,22 @@
 # answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
 # spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
 # exception; R and paths in what it says are made fit to print (mailspool.shown). deliver(to, data): mail send's way in
-# (put_to). Standard library, mailspool, kernfd, aoswire and aossock only.
+# (put_to). Standard library, mailspool, kernfd, aos_wire and aos_sock only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 
 import kernfd
 import mailspool as M
 try:
-    from aoswire import argv_line, unframe
-except ImportError:      # aoswire is in base/req, not on the path yet: aospath puts it there
-    import aospath      # noqa: F401
-    from aoswire import argv_line, unframe
+    from aos_wire import argv_line, unframe
+except ImportError:      # aos_wire is in base/req, not on the path yet: aos_path puts it there
+    import aos_path      # noqa: F401
+    from aos_wire import argv_line, unframe
 try:
-    import aossock
+    import aos_sock
 except ImportError:      # same: base/req
-    import aospath      # noqa: F401
-    import aossock
+    import aos_path      # noqa: F401
+    import aos_sock
 
 CONNECT_WAIT = 5      # ours: 5 s to connect to the receiver's .sock ...
 REPLY_WAIT = 20       # ... and 20 s from then to hand the letter over and have the whole answer (at most M.REPLY_MAX bytes)
@@ -170,7 +170,7 @@ def _hand_sock(fd, path, argv, raw, R):
         if stat.S_ISSOCK(m):
             return hand(kfd, argv, raw, R)
         if stat.S_ISREG(m):
-            ptr = aossock.pointer(f'/proc/self/fd/{kfd}')
+            ptr = aos_sock.pointer(f'/proc/self/fd/{kfd}')
             return hand_tcp(ptr, argv, raw, R) if ptr is not None else None
         return None
     finally:
@@ -199,18 +199,18 @@ def hand(kfd, argv, raw, R):
 
 
 def hand_tcp(ptr, argv, raw, R):
-    """As hand, over a pointer file's (port, token): TCP to 127.0.0.1, the token, "ok" within aossock.TCP_WAIT s. -> Put, or None
+    """As hand, over a pointer file's (port, token): TCP to 127.0.0.1, the token, "ok" within aos_sock.TCP_WAIT s. -> Put, or None
     when it cannot connect or does not say "ok" (nothing of the letter was sent: the caller spools it)."""
     c = socket.socket(socket.AF_INET, socket.SOCK_STREAM | socket.SOCK_CLOEXEC)
     try:
-        c.settimeout(aossock.TCP_WAIT)
+        c.settimeout(aos_sock.TCP_WAIT)
         try:
             c.connect(('127.0.0.1', ptr[0]))
         except (socket.timeout, OSError):
             return None
         try:
-            aossock._hello(c, ptr[1])
-        except aossock.NotOk:
+            aos_sock._hello(c, ptr[1])
+        except aos_sock.NotOk:
             return None
         return _talk(c, argv, raw, R)
     finally:

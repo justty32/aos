@@ -46,7 +46,7 @@ files: README.md 4.7K
 - proto9/tool/base/write_file/ — 2 files, 1.7K
 - proto9/tool/blueprint/ — 6 files, 56.6K — 藍圖工具：把一棵樹（哪些 proc、在哪一層、用哪個原始碼夾）寫成一支 Python 短腳本（藍圖），再用 `aos-blueprint`…
 - proto9/tool/docs/ — 5 files, 11.2K
-- proto9/tool/lib/aostool/ — 16 files, 93.0K
+- proto9/tool/lib/aos_tool/ — 16 files, 93.0K
 - proto9/tool/llm/ — 4 files, 26.1K — `llm-setup` 一行架好 `llm-proxy` 這個物件（一隻 agent，同時是 llm kernel）；這夾另有它系統提示的草稿；不裝，從 repo 直接跑。
 - proto9/tool/lualib/ — 3 files, 47.5K — 用 lua 表寫一個 aos 資料夾、再真的寫出來的小 lib：`aos.lua`（一個檔，純 lua，lua 5.1、5.4、5.5、luajit 都能跑）與命令列…
 - proto9/tool/lualib/examples/ — 3 files, 2.1K
@@ -56,7 +56,7 @@ files: README.md 4.7K
 - proto9/tool/peer/eca-peer/agent/ — 3 files, 2.4K
 - proto9/tool/peer/eca-peer/eca/ — 1 files, 21B
 - proto9/tool/quotes/ — 5 files, 22.1K — 原話的查詢與記錄工具：一支命令列程式 `quotes`（取段、找詞、列分件、檢查、接一段），同一份邏輯另包成 `quotes_get`、`quotes_find`、`quo…
-- proto9/tool/quotes/lib/aosquotes/ — 5 files, 30.9K
+- proto9/tool/quotes/lib/aos_quotes/ — 5 files, 30.9K
 - proto9/tool/quotes/quotes_append/ — 2 files, 2.6K
 - proto9/tool/quotes/quotes_find/ — 2 files, 1.6K
 - proto9/tool/quotes/quotes_get/ — 2 files, 1.4K

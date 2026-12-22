@@ -3,14 +3,14 @@ import json
 import os
 import subprocess
 
-import aospath
-import aosfile
-from aosargs import UsageError
-from aostime import utc_iso
-from aosfile import read_json      # others call C.read_json (through ecaclaude)
+import aos_path
+import aos_file
+from aos_args import UsageError
+from aos_time import utc_iso
+from aos_file import read_json      # others call C.read_json (through ecaclaude)
 
-HOOK = aospath.prog('ecaclaudehook.py')
-AOS = aospath.prog('aos')
+HOOK = aos_path.prog('ecaclaudehook.py')
+AOS = aos_path.prog('aos')
 NAME = 'claude'
 KNOWN = ('memory', 'compact')      # "Items at the claude level" in main
 COMPACT = 'compact'                # on unless taken off (compact.md "compact is on by default")
@@ -43,12 +43,12 @@ def now():
 
 def warn(root, who, msg):
     """One English warning line in X/log ("Say so when it cannot be done" in main); only into a log that is there."""
-    import aoslog
-    aoslog.append_log(root, f'{now()} {who}: warning: {msg}\n')
+    import aos_log
+    aos_log.append_log(root, f'{now()} {who}: warning: {msg}\n')
 
 
 def write_json(p, doc):
-    aosfile.write_json(p, doc, indent=1)
+    aos_file.write_json(p, doc, indent=1)
 
 
 def drop(p):

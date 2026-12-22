@@ -25,13 +25,13 @@ import time
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
-_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aospath.py (lib/)
-while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
 sys.path.insert(0, os.path.join(_L, 'base'))
-import aospath  # noqa: E402,F401
-import aosreq
-from aoswire import one_line
+import aos_path  # noqa: E402,F401
+import aos_req
+from aos_wire import one_line
 
 PROG = 'aos-shutdown'
 WAIT = 30        # s, from the start: the kernel has ended and nothing is left under the root by then
@@ -163,7 +163,7 @@ def main(argv):
     if held:
         for w in webchats_busy(root):      # stopped anyway; the person may want to know what was cut off
             print(f'warning: {PROG}: {w} is a webchat sending or being answered; stopping it anyway', file=sys.stderr, flush=True)
-        rc, out = aosreq.capture(root, ['ctl', 'stop'], timeout=5)
+        rc, out = aos_req.capture(root, ['ctl', 'stop'], timeout=5)
         if rc != 0:      # cannot be called (its .sock taken over, or gone): SIGTERM does the same as ctl stop
             try:
                 os.kill(pid, signal.SIGTERM)
@@ -177,7 +177,7 @@ def main(argv):
             time.sleep(0.1)
         say(f'down: {root}')
     else:
-        rc, _ = aosreq.capture(root, ['state'], timeout=2)
+        rc, _ = aos_req.capture(root, ['state'], timeout=2)
         if rc == 0:
             die(f'something answers "state" on {root} but holds no {kdir}/pid (a kernel of an older install?): '
                 'not stopped by this', 1)

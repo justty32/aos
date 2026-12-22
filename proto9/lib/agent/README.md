@@ -15,7 +15,7 @@
 - `agent.py`：頂層：列擴充（`PLUGGED`）、拼 `Agent`、`run`（跑著的那隻）與 `ask_once`（一次性）。
 - `agent_plug.py`：讀各擴充的 `PLUG` 表，鍵與掛點見 [docs/design.md](docs/design.md)。
 - `agent_state.py`：Agent 的欄位、status、警告。
-- `agentbase.py`：共用的 `log`、`reply`、讀字與檔的小工具；也匯出下面三個的名字與 `base/aosfile.py` 的 `write_file`，呼叫照舊用 `agentbase.X`。
+- `agentbase.py`：共用的 `log`、`reply`、讀字與檔的小工具；也匯出下面三個的名字與 `base/aos_file.py` 的 `write_file`，呼叫照舊用 `agentbase.X`。
 - `agentbaseconst.py`：共用的常數（事件、env 名、返回碼、逾時、timer、mail、media、compact 的設定）。
 - `agentbasecheck.py`：檢查：事件名、emit、絕對路徑、`--from`、範圍。
 - `agentbasetext.py`：ask 逾時、停下、parked、agent 停時的英文字樣。
@@ -40,7 +40,7 @@
 
 - [attention/](attention/README.md)：擴充 attention（使用者前面的那條隊，規範 [spec/agent/attention](../../spec/agent/attention/readme.md)）；[butler/](butler/README.md)：執事那一側不叫模型的程式（抄信的 hook、確認文字、叫翻譯員）。各有自己的 README。
 
-話與旗標怎麼切（第一個 `--` 之後全算話）用 `base/aosargs.py` 的 `parse_words`，say、ask、goal set、mail send、compact 共用。
+話與旗標怎麼切（第一個 `--` 之後全算話）用 `base/aos_args.py` 的 `parse_words`，say、ask、goal set、mail send、compact 共用。
 
 ## 這夾自己的做法
 

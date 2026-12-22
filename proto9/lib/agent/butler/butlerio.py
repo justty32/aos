@@ -6,8 +6,8 @@ import json
 import os
 import subprocess
 
-import aospath
-from aostime import utc_iso
+import aos_path
+from aos_time import utc_iso
 
 PROCS = '/kernel/procs/'
 
@@ -20,12 +20,12 @@ def aos(root, words, stdin=b'', timeout=60):
     """One request `aos req <root> <words...>` -> (exit code, stdout as text); 124 when it took longer than timeout,
     127 when aos itself could not be run. stderr (aos's own line on 125, 126, 127) is joined after stdout."""
     try:
-        p = subprocess.run([aospath.AOS_BIN, 'req', root] + list(words), input=stdin, stdout=subprocess.PIPE,
+        p = subprocess.run([aos_path.AOS_BIN, 'req', root] + list(words), input=stdin, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=timeout)
     except subprocess.TimeoutExpired:
         return 124, f'no answer from {root} in {timeout:g} s'
     except OSError as e:
-        return 127, f'cannot run {aospath.AOS_BIN}: {e.strerror or e}'
+        return 127, f'cannot run {aos_path.AOS_BIN}: {e.strerror or e}'
     return p.returncode, p.stdout.decode('utf-8', 'replace')
 
 

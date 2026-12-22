@@ -9,8 +9,8 @@ import time
 
 import ecalib as E
 
-import aospath  # noqa: F401
-from aosfile import write_json
+import aos_path  # noqa: F401
+from aos_file import write_json
 # moved to ecaa2aevents / ecaa2aset; callers still reach them as ecaa2a.<name>
 from ecaa2aevents import (EVENTS, EVENTS_MAX, LOCK, LOCK_S, WAITING, Tail, a2a_dir, last_start, locked,  # noqa: F401
                           put_event, wanted)

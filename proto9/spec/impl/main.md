@@ -46,7 +46,7 @@ Keep every line within 200 characters. Do not evade the line limit by joining st
 
 Split by job, not length. Move functions that change together into a module named for their job, leaving what must be read first in the old file. Update callers and leave no copy behind.
 
-Example: `aosargs.py` holds call words, `aoslog.py` a proc's log, `aosserve.py` the sock's serving side. None is another file's "part 2".
+Example: `aos_args.py` holds call words, `aos_log.py` a proc's log, `aos_serve.py` the sock's serving side. None is another file's "part 2".
 
 ### Documents people read stay within 4 KB and 8 KB
 

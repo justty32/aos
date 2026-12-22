@@ -5,7 +5,7 @@
 # moved there are re-imported so callers still reach them as extdom.<name>. It knows nothing of agents; the plain kernel uses it too.
 import os
 
-import aoslib as L
+import aos_lib as L
 from extdomlist import ExtBase
 from extdomreg import KEYS, carried, enlist, first_doc, meta_path, names_of, read_meta, unknown, write_json, write_meta   # moved to extdomreg
 from extdomsrc import DEFAULT, read_ext      # moved to extdomsrc

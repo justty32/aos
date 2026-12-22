@@ -2,7 +2,7 @@
 # "The list in the instance", "The list is a record" in aos-spec/base/ext. Knows nothing of ExtList or of source folders.
 import json, os
 
-from aosfile import write_json      # others call extdom.write_json (re-exported there)
+from aos_file import write_json      # others call extdom.write_json (re-exported there)
 
 
 # ----- the running thing's own copy, the register ("The list in the instance", "The list is a record" in aos-spec/base/ext): one

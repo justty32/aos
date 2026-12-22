@@ -21,7 +21,7 @@ INDENT = '    '
 # by default on the rebuilt proc; read when their meta.json is there and the parent has not taken them off
 BY_DEFAULT = {'eca': {'claude': 'claude'}}
 LLM_NAMES = ('eca-llm', 'aos-eca-llm')     # the names eca-llm goes by (ecalib.LLM_NAMES)
-DOLLAR_RE = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?', re.S)      # a word replaced at run time (aoslater._WORD)
+DOLLAR_RE = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?', re.S)      # a word replaced at run time (aos_later._WORD)
 
 
 def read(root, home):
@@ -114,8 +114,8 @@ def llm_cli(target, home):
     """-> the CLI that the source's llm line runs when it is eca-llm <cli> (ecalib.split_llm), else None. The source's
     line, not the instance's: build starts each proc from its source and does not carry the llm line, so a level carried
     by default is there on the rebuilt proc only when the source's line runs that CLI. The line is read as agentsrc
-    reads it: the file named llm in the source's agent/ (aosdata.find_named: llm > llm.json > llm.md > llm.txt > other
-    llm.*), its first line of text; a relative program is counted from that folder (aoslater.from_file). Of its $AOS_...
+    reads it: the file named llm in the source's agent/ (aos_data.find_named: llm > llm.json > llm.md > llm.txt > other
+    llm.*), its first line of text; a relative program is counted from that folder (aos_later.from_file). Of its $AOS_...
     words only $AOS_HOME is replaced (with this install); the others are taken as written: only the program's name
     counts."""
     ad = os.path.join(target, 'agent')

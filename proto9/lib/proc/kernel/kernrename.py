@@ -4,7 +4,7 @@
 # the registry off, no journal). Its --log is a name in its instance, so it moves along.
 import json, os
 
-import aoslib as L
+import aos_lib as L
 import kernexec
 import kernold
 import kernreg

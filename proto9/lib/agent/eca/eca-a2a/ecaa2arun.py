@@ -11,7 +11,7 @@ import stat
 import time
 
 import ecaa2a as A
-from aosfile import write_json
+from aos_file import write_json
 from ecaa2awire import deliver, slashed, wire      # sender, envelope, NOTIFY... are in ecaa2awire; agentinterject imports slashed from here
 
 POLL_S = 0.1               # seconds between two reads of the events file

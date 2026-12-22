@@ -3,7 +3,7 @@
 # keys more ("cli", "how") in "eca-kernel limit" and "Readings of the eca kernel" in aos-spec/agent/eca/kernel/impl. Judging one caller on it is ecakjudge.
 import json
 
-from aoslimit import NAME, Broken, LimitTable, fmt, keys_why, num      # the table itself: aos-spec/impl/std/limit
+from aos_limit import NAME, Broken, LimitTable, fmt, keys_why, num      # the table itself: aos-spec/impl/std/limit
 from ecakbase import CLI_RE, HOWS
 
 THEN = {'running': ('wait', 'refuse', 'warn'), 'mem': ('wait', 'warn'), 'cpu': ('wait', 'warn')}   # all held readings

@@ -6,7 +6,7 @@
 # before the agent's own wrap-up).
 import io, json, threading
 
-import aoslib as L
+import aos_lib as L
 import agent_plug
 from agentbase import log
 from llmkhost import Host

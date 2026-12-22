@@ -4,8 +4,8 @@
 # aos-spec/agent/eca/kernel; those of eca-run: 75 and 125 in "eca-run exit codes" in aos-spec/agent/eca/kernel/impl/run.
 import re, time
 
-from aosargs import UsageError
-from aostime import utc_iso
+from aos_args import UsageError
+from aos_time import utc_iso
 
 DOMAIN = 'eca-kernel'          # the domain word: K/eca-kernel/, "K eca-kernel ..."
 OK, NOT_NOW, BAD, BLOCKED = 0, 1, 2, 5      # K's words: done; not now; a bad call; blocked by a limit or dropped

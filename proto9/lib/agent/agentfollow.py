@@ -3,7 +3,7 @@
 # (save.json "original", and each ext level's "ext-original"), the three-way rule, the lines `take|keep|conflict <words>`.
 import copy
 
-import aoslib as L
+import aos_lib as L
 from agentbase import log
 from agentsrc import load_source, tool_words
 from extdom import names_of, write_meta

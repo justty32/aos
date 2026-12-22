@@ -111,7 +111,7 @@ local function install_dir(rest)
 end
 
 -- a tool or hook given as a string is a path: literally under $AOS_HOME it becomes a small program (the text of
--- aosmt.file_stub_text; a tool that is a folder gets the folder form), any other path a link to it; named by its last part
+-- aos_mt.file_stub_text; a tool that is a folder gets the folder form), any other path a link to it; named by its last part
 local function linkish(v, who, istool)
   if type(v) == "string" then
     local rest = home_rest(v)

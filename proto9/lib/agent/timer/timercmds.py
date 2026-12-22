@@ -4,8 +4,8 @@
 # timerwhen. The usage lines are timerusage's.
 import base64, datetime, json, re, time
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 from timerusage import USAGE
 from timerwhen import dur, when
 
@@ -145,7 +145,7 @@ class TimerCmds:
             ts = [dict(t) for t in self.timers.values()]
         out = ''
         for t in ts:
-            tg = aoslater.text([t['target']] + list(t['argv']))     # unreplaced ("Words with $" in later-detail.md)
+            tg = aos_later.text([t['target']] + list(t['argv']))     # unreplaced ("Words with $" in later-detail.md)
             cannot = bool(t.get('cannot_call'))      # its last time it could not be called: no exit code, yet not "-"
             last = CANNOT_CALL if cannot else '-' if t.get('last') is None else str(t['last'])
             if as_json:

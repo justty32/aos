@@ -5,7 +5,7 @@
 # of the user's mailbox with the fixed confirm text around it; what the program itself tells (expired) has none.
 import json
 
-import aoslib as L
+import aos_lib as L
 import attention_queue as queue
 from attention_store import OPEN, now, parse_ts, ts
 

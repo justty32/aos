@@ -25,10 +25,10 @@
 - **`aos.tool{ name, description, input, exec }`**：tooldef 第 1 條的工具夾：`.exec` ＋ `tooldef.json`（`{"name","description","inputSchema"}`）。name 只收英文字母、數字、`_`、`-`，1～64 字；description 省略＝空字串；input 省略＝`{"type": "object", "properties": {}}`；exec 見「.exec 的幾種寫法」。
 - **`aos.meta(t)`**：見上表。t 是 meta.json 的物件（例如 `{ ext = { "agent" } }`）。
 - **`aos.agent{ name, system, llm, tools, hooks, llm_timeout, domains, ext, runtime }`**：agent・原始碼規範第 4、7 條的原始碼夾：
-  - `.exec`：runtime 字面上在 `$AOS_HOME` 底下（預設 `$AOS_HOME/lib/agent`）→ 一支小 sh 程式（內容跟 python `aosmt.stub_text` 一樣），`meta.json` 是 `{"ext": domains, "mapping": {".exec": "$AOS_HOME/lib/agent/agent-src"}}`；runtime 給 `$AOS_HOME` 之外的絕對路徑 → 連到 `<runtime>/agent-src` 的絕對連結、沒有 mapping（這種夾搬不動）。domains 預設 `{"agent"}`，要 kernel 就寫 `{"agent","kernel"}`。
+  - `.exec`：runtime 字面上在 `$AOS_HOME` 底下（預設 `$AOS_HOME/lib/agent`）→ 一支小 sh 程式（內容跟 python `aos_mt.stub_text` 一樣），`meta.json` 是 `{"ext": domains, "mapping": {".exec": "$AOS_HOME/lib/agent/agent-src"}}`；runtime 給 `$AOS_HOME` 之外的絕對路徑 → 連到 `<runtime>/agent-src` 的絕對連結、沒有 mapping（這種夾搬不動）。domains 預設 `{"agent"}`，要 kernel 就寫 `{"agent","kernel"}`。
   - `ext` 給了才寫 `agent/meta.json` `{"ext": ext}`（沒寫＝不帶任何 agent 擴充，規範「列了的才帶」）。
   - `system` → `agent/system.md`（照給的位元組）；`llm` → `agent/llm` 一行；`llm_timeout`（正數）→ `agent/llm-timeout` 一行。
-  - `tools`：陣列項是 `aos.tool{…}`（夾名＝工具名）或一個路徑字串（名字取最後一段）；鍵值項 `名 = aos.tool/路徑/aos.link/aos.copy…`。這裡的字串是路徑，不是檔案內容。路徑字面上在 `$AOS_HOME` 底下（絕對路徑，或寫成 `$AOS_HOME/…`；不含 `.`、`..`、`//`，只用英數與 `._/+@%-`）→ 寫成一支小 sh 程式（內容跟 `aosmt.file_stub_text` 一樣）；是夾（`AOS_HOME` 有設時看磁碟；看不到就當 `tool/` 開頭的是夾）用夾的寫法（`tooldef` 印它的 tooldef.json）。其他路徑照舊是連結。要連結就用 `aos.link`。
+  - `tools`：陣列項是 `aos.tool{…}`（夾名＝工具名）或一個路徑字串（名字取最後一段）；鍵值項 `名 = aos.tool/路徑/aos.link/aos.copy…`。這裡的字串是路徑，不是檔案內容。路徑字面上在 `$AOS_HOME` 底下（絕對路徑，或寫成 `$AOS_HOME/…`；不含 `.`、`..`、`//`，只用英數與 `._/+@%-`）→ 寫成一支小 sh 程式（內容跟 `aos_mt.file_stub_text` 一樣）；是夾（`AOS_HOME` 有設時看磁碟；看不到就當 `tool/` 開頭的是夾）用夾的寫法（`tooldef` 印它的 tooldef.json）。其他路徑照舊是連結。要連結就用 `aos.link`。
   - `hooks = { 事件 = { notify = { 名 = 程式 }, blockable = { … } } }` → `agent/hooks/<事件>/<notify|blockable>/<名>`；程式是 `aos.exec`/`aos.cmd`/`aos.copy`/`aos.link`；值是字串＝路徑（現成的 hook，例如 `$AOS_HOME/lib/agent/mail/mail_notify`），規則同 tools：在 `$AOS_HOME` 底下寫成小程式（一律程式的寫法），其他路徑是連結；陣列項只收字串，名字取最後一段。
   - `runtime`：見「規則」。回傳的仍是一個夾，可以再 `a:add("agent/x", …)`。
 - **`aos.runtime{ runtime = … }`**：照 agent 的規則算出 runtime 的路徑（絕對路徑；給例子用來拼 `../llm/fake-llm` 之類的路徑）。

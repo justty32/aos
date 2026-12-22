@@ -6,7 +6,7 @@
 # held connections are closed by K (1); the CLIs are never touched. A mixin of ecakpart.EcaPart.
 import os, select, threading
 
-from aosargs import UsageError
+from aos_args import UsageError
 import proclib as P
 from ecakbase import CLI_RE, HOWS, OK, NOT_NOW, number, parse, say
 from ecakmeasure import populated
@@ -122,7 +122,7 @@ class TakeMixin:
         try:
             po = select.poll()
             po.register(fd, select.POLLHUP)
-            po.poll()      # no busy loop: hold ending shuts the connection down (aosserve), which wakes this too
+            po.poll()      # no busy loop: hold ending shuts the connection down (aos_serve), which wakes this too
         except OSError:
             pass
         finally:

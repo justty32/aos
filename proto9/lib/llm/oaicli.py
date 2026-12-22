@@ -7,7 +7,7 @@
 # "openai" in its record: the same error handling.
 import http.client, json, os, re, socket, stat, sys, threading, urllib.parse
 
-import aosargs
+import aos_args
 import llmhelp
 import oailib as O
 import oaimask
@@ -268,7 +268,7 @@ def with_media(req):
 
 
 def parser(prog):
-    p = aosargs.AP(prog, allow_abbrev=False)
+    p = aos_args.AP(prog, allow_abbrev=False)
     for f in ('--url', '--model', '--key-file', '--key-env', '--effort'):
         p.add_argument(f)
     p.add_argument('--fresh', action='store_true')
@@ -294,7 +294,7 @@ def start(prog, images=None):
              '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]')
     try:
         a = parser(prog).parse_args()
-    except aosargs.UsageError as e:
+    except aos_args.UsageError as e:
         die(f'{e.why}; {usage}', 2)
     if not a.url:
         die('no --url given: give the whole endpoint URL, for example --url http://localhost:4000/v1/chat/completions '

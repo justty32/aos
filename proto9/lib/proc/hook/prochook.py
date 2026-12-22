@@ -6,8 +6,8 @@
 # env: hook_env (ours plus AOS_HOOK_EVENT unless the domain overrides it).
 import json, os, re, threading, time
 
-import aoslib as L
-import aoslater
+import aos_lib as L
+import aos_later
 import proclib as P
 
 EVENT_RE = re.compile(r'^[A-Za-z0-9_-]+$')
@@ -131,8 +131,8 @@ class HookMixin:
             if a.timeout <= 0:
                 return P.reply(out, 2, self.fail_text('-t is more than 0 seconds'))
             try:      # checked with it replaced now; kept unreplaced (later-detail.md)
-                path = aoslater.replace(words[:1])[0]
-            except aoslater.CannotCall as e:
+                path = aos_later.replace(words[:1])[0]
+            except aos_later.CannotCall as e:
                 return P.reply(out, 1, self.fail_text(f'cannot call {words[0]}: {e}'))
             if not L.runnable(path):
                 return P.reply(out, 1, self.fail_text(f'cannot call {path}'))
@@ -177,8 +177,8 @@ class HookMixin:
         Being spawned (hspawning: from the last look at the seal until its process is in self.children) is waited for."""
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now from our own env (not AOS_HOOK_EVENT, added for it)
-            words = aoslater.replace([h['target']] + list(h.get('argv') or []))
-        except aoslater.CannotCall as e:
+            words = aos_later.replace([h['target']] + list(h.get('argv') or []))
+        except aos_later.CannotCall as e:
             ns['why'] = str(e)
         else:
             env = self.hook_env(event)
@@ -314,7 +314,7 @@ def hook_lines(hooks, all_=False, event=None, flags=()):
             continue
         for n, h in hs.items():
             kind = 'blockable' if h['blockable'] else 'notify'
-            tg = aoslater.text([h['target']] + list(h.get('argv') or []))     # unreplaced, the whole string of words
+            tg = aos_later.text([h['target']] + list(h.get('argv') or []))     # unreplaced, the whole string of words
             tg += ''.join(f'\t{k}' for k in flags if h.get(k) is True)
             out.append(f'{n}\t{kind}\t{tg}' if event is not None else f'{ev}\t{n}\t{kind}\t{tg}')
     return ''.join(x + '\n' for x in out)

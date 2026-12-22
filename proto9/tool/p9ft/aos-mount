@@ -249,12 +249,12 @@ def main(argv):
     import ctl
     import rules
     _L = os.path.dirname(os.path.realpath(__file__))      # up to lib/ (installed lib/p9ft/; in the repo tool/p9ft/, beside proto9/lib)
-    while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aospath.py')):
-        _L = os.path.join(_L, 'lib') if os.path.isfile(os.path.join(_L, 'lib', 'base', 'aospath.py')) else os.path.dirname(_L)
+    while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+        _L = os.path.join(_L, 'lib') if os.path.isfile(os.path.join(_L, 'lib', 'base', 'aos_path.py')) else os.path.dirname(_L)
     sys.path.insert(0, os.path.join(_L, 'base'))
-    import aospath  # noqa: F401
-    import aosiface
-    spec = view_spec(view, rules, aosiface)
+    import aos_path  # noqa: F401
+    import aos_iface
+    spec = view_spec(view, rules, aos_iface)
     rroot = root_check(rest[0])
     given = os.path.abspath(rest[1]) if len(rest) == 2 else default_mnt(rroot, spec.split('=')[0])
     # the folder above, as a real path: the mount table and p9ft's command line show it that way

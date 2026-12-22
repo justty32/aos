@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 
-import aosfile
+import aos_file
 
 DIR = 'interject'
 CLOSED = 'closed'
@@ -46,7 +46,7 @@ def put(root, name, data):
     """Write the file name in the folder whole; False when it is not there (the turn is over)."""
     d = folder(root)
     try:
-        aosfile.write_file(os.path.join(d, name), data)
+        aos_file.write_file(os.path.join(d, name), data)
     except OSError:
         return False
     return True

@@ -8,19 +8,20 @@
 
 ## 入口怎麼找模組
 
-- 入口從自己的真實路徑往上找到有 `base/aospath.py` 的夾（就是 `lib/`），把那個 `base/` 放進 `sys.path`、`import aospath`。
-- `aospath` 把 `DIRS` 列的模組夾依序放到 `sys.path` 最前面，所以模組彼此都用光名字 import。它是唯一知道東西在哪的地方：`prog(<名>)` 給一支程式的絕對路徑（不在 `PROGS` 裡就報錯，不猜），`roots()` 給要綁進籠子的夾（`lib/` 本身）。搬一個檔就是改它在 `DIRS` 或 `PROGS` 的那一列。
-- sh 寫的 hook 不走 aospath：從自己的真實路徑算相對位置（`../base/cmd/aos`）。
+- 入口從自己的真實路徑往上找到有 `base/aos_path.py` 的夾（就是 `lib/`），把那個 `base/` 放進 `sys.path`、`import aos_path`。
+- `aos_path` 把 `DIRS` 列的模組夾依序放到 `sys.path` 最前面，所以模組彼此都用光名字 import。它是唯一知道東西在哪的地方：`prog(<名>)` 給一支程式的絕對路徑（不在 `PROGS` 裡就報錯，不猜），`roots()` 給要綁進籠子的夾（`lib/` 本身）。搬一個檔就是改它在 `DIRS` 或 `PROGS` 的那一列。
+- 舊名 `base/aospath.py`、`base/aoslib.py`、`$AOS_HOME/lib/aostool/` 只是轉接（12-22 aosxxx 改 aos_xxx），留給 aos 外的程式（aos-private 的 tg）；aos 自己的程式一律用新名。
+- sh 寫的 hook 不走 aos_path：從自己的真實路徑算相對位置（`../base/cmd/aos`）。
 
 ## 夾
 
 | 夾 | 放什麼 |
 |---|---|
-| `base/` | 共用模組：`aospath`、`aoslib`（把下面各模組的名字集中轉出，`import aoslib as L`）、`aosargs`（一次呼叫的字）、`aoshelp`（`help` 的回答）、`aosdata`（讀原始碼夾與 tooldef）、`aosmt`（metatable 的找法）、`aoslog`（proc 的 log：一行的格式、修剪、開檔）、`aoslogfind`（找 X 的 log、加一行、看尾巴）、`aostime`（aos 寫的 UTC 時間：2026-12-07T14:46:38Z）、`aosfile`（寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫）、`aoslimit`（eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num`） |
+| `base/` | 共用模組：`aos_path`、`aos_lib`（把下面各模組的名字集中轉出，`import aos_lib as L`）、`aos_args`（一次呼叫的字）、`aos_help`（`help` 的回答）、`aos_data`（讀原始碼夾與 tooldef）、`aos_mt`（metatable 的找法）、`aos_log`（proc 的 log：一行的格式、修剪、開檔）、`aos_logfind`（找 X 的 log、加一行、看尾巴）、`aos_time`（aos 寫的 UTC 時間：2026-12-07T14:46:38Z）、`aos_file`（寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫）、`aos_limit`（eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num`） |
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help），agent、eca、kernel 各級共用；`extdomlist.py`：`ExtBase`，清單的狀態與 add、rm；`extdomreg.py`：存進本體的那份（meta.json）；`extdomsrc.py`：從原始碼夾讀一級的清單 |
-| `base/iface/` | `aosiface.py`：照名字找節點介面的定義（`aos-mount --view` 用） |
+| `base/iface/` | `aos_iface.py`：照名字找節點介面的定義（`aos-mount --view` 用） |
 | `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用）；`procown.py`：proc 自己的清單（`OwnList`，llm kernel 用），`proclib.Proc` 的基底 |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |

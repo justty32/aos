@@ -5,12 +5,12 @@ import shlex
 
 import ecalib as E
 
-import aospath
-from aosfile import write_json
+import aos_path
+from aos_file import write_json
 from ecaa2aevents import a2a_dir
 
-HOOK = aospath.prog('eca-a2a-hook')
-STEPS_HOOK = aospath.prog('eca-steps-hook')     # one line a step into X/eca/steps/ (agent/eca/steps)
+HOOK = aos_path.prog('eca-a2a-hook')
+STEPS_HOOK = aos_path.prog('eca-steps-hook')     # one line a step into X/eca/steps/ (agent/eca/steps)
 STEPS_EVENTS = ('PreToolUse', 'PostToolUse', 'PostToolUseFailure')   # in both settings files, with eca-a2a or without; a tool
 # that fails comes as PostToolUseFailure, not PostToolUse (Claude Code 2.1.346): without it a failed step looks unfinished
 SETTINGS = 'settings.json'

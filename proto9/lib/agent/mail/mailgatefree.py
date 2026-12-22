@@ -5,9 +5,9 @@
 # -j": last.ctx, or (not an eca) last.in. Not known = not over. req and say are the calls to the agent, shared by mail_gate.
 import calendar, glob, json, os, subprocess, time
 
-import aospath
+import aos_path
 
-AOS = aospath.prog('aos')
+AOS = aos_path.prog('aos')
 BUSY_FILE = 'busy'            # <agent>/eca/busy: eca-a2a-hook's mark of a turn running in the screen (ecaa2a.BUSY)
 BUSY_MAX_S = 3 * 3600         # an older mark is a CLI that died or hung in a turn: not busy
 TAIL_BYTES = (256 << 10, 4 << 20)     # how much of the conversation file's end is read (the second when the first is not enough)

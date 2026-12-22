@@ -6,8 +6,8 @@ import os, sys, threading, time
 
 home, root, pid_, tries, delay = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), float(sys.argv[5])
 sys.path.insert(0, os.path.join(home, 'lib', 'base'))
-import aospath  # noqa: E402,F401
-from aosreq import capture  # noqa: E402
+import aos_path  # noqa: E402,F401
+from aos_req import capture  # noqa: E402
 
 PIDS = os.path.join(root, 'kernel', 'procs', pid_, 'pids')
 

@@ -12,8 +12,8 @@ import os
 import select
 import time
 
-import aosreq
-from aoskill import proc_alive
+import aos_req
+from aos_kill import proc_alive
 from ecakbase import DOMAIN, from_ok
 from ecakconn import Conn, Unreachable
 from ecallmslot import RUN
@@ -46,7 +46,7 @@ class Timed(Conn):
 def holders(K, head):
     """'; <queue's first line>' (head) and '; held by <who> (<cli>, <how>, <s> s), ...' from K's queue, kept short; ''
     when the queue cannot be read."""
-    rc, text = aosreq.capture(K, [DOMAIN, 'queue'], timeout=QUEUE_WAIT)
+    rc, text = aos_req.capture(K, [DOMAIN, 'queue'], timeout=QUEUE_WAIT)
     lines = text.splitlines() if rc == 0 else []
     if not lines:
         return ''

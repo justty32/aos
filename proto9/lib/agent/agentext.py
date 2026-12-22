@@ -10,7 +10,7 @@
 # notes, what a start does) are its PLUG 'ext' 'switch' (agent_plug.switch); the kernel part is agentextkern.py's.
 import os
 
-import aoslater
+import aos_later
 import agent_plug
 from agentbase import log
 from extdom import KEYS, ExtList, carried, enlist, first_doc, meta_path, read_meta, unknown, write_meta
@@ -222,8 +222,8 @@ class ExtMixin:
         if not llm:
             return None, self.llm_warn or 'no llm set'
         try:
-            return aoslater.replace(llm), None
-        except aoslater.CannotCall as e:
+            return aos_later.replace(llm), None
+        except aos_later.CannotCall as e:
             return None, f'the llm cannot be called: {e}; or give it another line: agent llm set ...'
 
     def llm_run_argv(self):

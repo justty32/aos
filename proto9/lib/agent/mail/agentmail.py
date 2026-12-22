@@ -3,7 +3,7 @@
 # letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py.
 import json, re
 
-import aoslib as L
+import aos_lib as L
 from mailput import deliver, root_why
 from mailspool import (MAIL_MAX, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
                        topic_why)

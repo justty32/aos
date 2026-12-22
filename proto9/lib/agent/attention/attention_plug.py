@@ -5,8 +5,8 @@
 # queue itself (what it needs of the agent is attention_host.Host); AttentionMixin switches it on and off.
 import os
 
-import aoslib as L
-import aospath
+import aos_lib as L
+import aos_path
 from attention_core import NAME, Attention
 from attention_help import HELP      # moved to attention_help; the agent's help reaches it as attention_plug.HELP
 from attention_host import Host
@@ -31,7 +31,7 @@ class AttentionMixin:
             self.attn = Attention(Host(self))
         with self.cv:
             for ev, name in HOOKS:
-                self.hooks.setdefault(ev, {})[name] = {'target': aospath.prog(name), 'blockable': False, 'timeout': HOOK_TIMEOUT}
+                self.hooks.setdefault(ev, {})[name] = {'target': aos_path.prog(name), 'blockable': False, 'timeout': HOOK_TIMEOUT}
         if first:
             with self.attn.cv:
                 for n in self.attn.host.mail_unread():

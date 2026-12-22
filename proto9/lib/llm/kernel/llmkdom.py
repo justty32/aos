@@ -5,7 +5,7 @@
 # (and a row in llmkbase.HELP); what it does lives in the part or a module of its own.
 import os
 
-import aoslib as L
+import aos_lib as L
 import proclib as P
 from llmkbase import DAY_RE, USAGE, HELP, utc_day
 from llmkline import LIMIT_HELP

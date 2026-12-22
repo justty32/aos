@@ -5,7 +5,7 @@
 import json
 import time
 
-from aoscaller import req_capture
+from aos_caller import req_capture
 
 
 class Budget:

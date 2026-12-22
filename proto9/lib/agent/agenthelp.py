@@ -1,10 +1,10 @@
 # agenthelp.py: help at every level of a running agent -- its "help" lines (usage TAB sentence), a walk down "help <word>...", and the refusal of a word it does not know; a mixin of agent.Agent.
 # "help" and "Common exit codes" in aos-spec/base/call: every level answers help (exit 0, one "usage TAB sentence" line a
 # word), "help <word>..." goes down to that level or explains that action, "<action> help" explains it too, and a word
-# the level does not know is exit 2 with what the level takes (the texts: aoshelp, through aoslib). The kernel domain
+# the level does not know is exit 2 with what the level takes (the texts: aos_help, through aos_lib). The kernel domain
 # answers its own (kerncalls), each ext level its own (extdom.ExtList.call: it has a .sock of its own too).
 # The rows it answers from: Agent.WORDS (agenthelpwords' with the plugs' laid in).
-import aoslib as L
+import aos_lib as L
 from agent_plug import here
 from agenthelpagent import HISTORY_ECA
 from agenthelpwords import HIDDEN, OPEN, level_of

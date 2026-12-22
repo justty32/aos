@@ -3,8 +3,8 @@
 import os
 import threading
 
-import aosfile
-import aoslib as L
+import aos_file
+import aos_lib as L
 import attention_calls as calls
 import attention_fwd as fwd
 from attention_help import HELP
@@ -76,7 +76,7 @@ class Attention:
         """After the queue changed: the one line for a prompt (FOLDER/line), and whoever listens looks again."""
         c, std = queue.counts(self.store), self.std_or(None)
         if std is not None:
-            aosfile.write_file(os.path.join(self.folder, 'line'),
+            aos_file.write_file(os.path.join(self.folder, 'line'),
                                stdlib.word(std, 'line', asks=c['asks'], notes=c['notes'], high=c['high']) + '\n')
         with self.cv:
             self.cv.notify_all()
