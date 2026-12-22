@@ -158,6 +158,8 @@ def test_continuity(t, bound):
     check('bound diff of a continuous pair', expected, bound.diff, a, b)
     half = '2026-01-01T00:00:00.500Z'
     check('diff accepts a fractional timestamp after a whole second', dict(expected, to=half), S.diff, t, a, dict(b, at=half))
+    for x, y in ((a, dict(b, format='other.stat/v1')), (dict(a, format='other.stat/v1'), b)):
+        check('diff of two formats has no result, whichever comes first', None, S.diff, t, x, y)
     check('diff rejects a whole second after its fractional timestamp', None, S.diff, t, dict(a, at=half), dict(b, at=t0))
     for name, other in (
         ('epoch change', dict(b, epoch='second')), ('series change', dict(b, series='two')),
@@ -263,6 +265,7 @@ def test_hubs():
           money.convert, dollars, MONEY, {'currency': 'EUR', 'rate': 0.9})
     expect_error('money exchange needs its rate', MISSING, 'missing', money.convert, dollars, MONEY, {'currency': 'EUR'}, missing=['inputs.rate'])
     expect_error('undeclared target is refused even when a program exists', MISSING, 'no_conversion', money.convert, dollars, TIME, route=(MONEY, TIME))
+    check('time subtracts what was added', stat(TIME, sec=0.2), time.sub, stat(TIME, sec=0.1), time.add(stat(TIME, sec=0.1), stat(TIME, sec=0.2)))
     check('time converts through installed program', stat(MONEY, amount=45, currency='USD'), time.convert, seconds, MONEY, {'rate': rate})
     expect_error('time conversion needs its rate', MISSING, 'missing', time.convert, seconds, MONEY, missing=['inputs.rate'])
     expect_error('time conversion rejects the wrong rate format', INVALID, 'invalid', time.convert, seconds, MONEY, {'rate': dollars})

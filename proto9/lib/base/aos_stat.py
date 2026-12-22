@@ -345,7 +345,6 @@ def _at_key(at):
 
 def diff(t, earlier, later, sub_fn=None):
     """Return a diff via sub or sub_fn, None on a continuity break, or raise an operand or sub failure."""
-    check(t, earlier)
     for snap in (earlier, later):
         if not (isinstance(snap, dict) and _format(snap.get('format')) and isinstance(snap.get('value'), dict)):
             _invalid('snapshots need a format and an object value')
@@ -353,7 +352,8 @@ def diff(t, earlier, later, sub_fn=None):
             _invalid('snapshots need string series and epoch and a UTC at time')
     if earlier['format'] != later['format']:
         return None
-    check(t, later)
+    for snap in (earlier, later):
+        check(t, snap)
     if any(earlier[k] != later[k] for k in ('series', 'epoch')) or _at_key(earlier['at']) > _at_key(later['at']):
         return None
     holes, absent = {}, set()

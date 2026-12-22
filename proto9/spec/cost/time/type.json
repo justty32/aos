@@ -1,7 +1,7 @@
 {
   "format": "cost.time/v1",
   "fields": {
-    "sec": {"kind": "counter", "unit": "s"}
+    "sec": {"kind": "counter", "unit": "s", "decimal": 6}
   },
   "compare": {"fields": ["sec"]},
   "scalar": {"unit": "s", "sum": ["sec"]},
