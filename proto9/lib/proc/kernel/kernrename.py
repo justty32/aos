@@ -57,9 +57,12 @@ def rename(k, argv, out):
             kernreg.journal_done(k)
             return k.fail(out, f'kernel rename: cannot rename {old} to {to} ({x}); nothing was changed')
         k.procs[new] = k.procs.pop(i)
+        staging = e.pop('staging', None)
         try:
             k.save()
         except OSError as x:      # the registry is not written: put the root back, so it is as before
+            if staging is not None:
+                e['staging'] = staging
             k.procs[i] = k.procs.pop(new)
             try:
                 os.rename(to, old)

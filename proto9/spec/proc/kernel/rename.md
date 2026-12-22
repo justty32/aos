@@ -13,6 +13,7 @@ proc id, instance, state (`running`, `stopped`, `sleeping`), added procs: see ma
 Afterward, `X/kernel/procs/<new name>` is its instance, and the old path is gone.
 
 - The instance is the same one; its contents stay unchanged. The target, `--cwd`, `--env`, `--log`, and state recorded on the registry list stay the same.
+- A successful rename clears `staging` from the registry entry.
 - For a proc started by exec, only `stopped` and `sleeping` procs can be renamed. A `running` proc must be stopped first.
 - For an added proc, only the name of the link under `X/kernel/procs/` changes; the instance is not touched.
 - Either the rename completes or nothing changes.

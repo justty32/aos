@@ -43,6 +43,7 @@ Keys of `-j`:
 | `"exit"` | Exit code or signal name | Stopped or sleeping exec procs, when recorded |
 | `"ran"` | `since` of the run that ended | Stopped or sleeping exec procs, when recorded |
 | `"by"` | Why the run ended | Stopped or sleeping exec procs, when recorded |
+| `"staging"` | `true` | Only for a staging proc (see "exec --staging" in [exec.md](exec.md)) |
 
 `since` is UTC in the form `YYYY-MM-DDTHH:MM:SS.mmmZ`. Record it on exec, start, wake, and when the run ends. Each new value for a proc id is later than its last one: if the clock would give the same or an earlier time, use the last value plus 1 ms. So a value never repeats.
 

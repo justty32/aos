@@ -6,6 +6,7 @@ import json, os, re, shutil
 import aos_lib as L
 import kernenv
 import kernns
+import kernreg
 
 NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # "exec --name": no "/", never "." or ".."
 WIN_RESERVED = re.compile(r'(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?', re.I)      # device names, any case, any extension
@@ -40,15 +41,25 @@ def parse(rest):
         p.add_argument(f)
     p.add_argument('--env', action='append')
     p.add_argument('--ns', action='append')
-    p.add_argument('target')
+    p.add_argument('--stopped', action='store_true')
+    p.add_argument('--like')
+    p.add_argument('--staging', action='store_true')
+    p.add_argument('target', nargs='?')
     a = p.parse_args(rest)
+    if not a.stopped and (a.like is not None or a.staging):
+        p.error('--like and --staging require --stopped')
+    if a.like is not None and a.target is not None:
+        p.error('--like does not take a target')
+    if a.like is None and a.target is None:
+        p.error('the following arguments are required: target')
     if a.log is not None:      # one file name in its instance's top level, kept with the proc
         why = L.log_name_why(a.log)
         if why:
             return None, (2, f'kernel exec {why}; nothing was started')
-    bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
-    if bad:
-        return None, bad
+    if a.target is not None:
+        bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
+        if bad:
+            return None, bad
     cwd = None
     if a.cwd is not None:
         bad = L.path_check('kernel exec --cwd', a.cwd, 'a cwd is a unix folder')
@@ -68,8 +79,11 @@ def parse(rest):
         if why:
             return None, (1, why)
     nsopt = list(dict.fromkeys(os.path.normpath(f) for f in a.ns or ()))      # "The same file given twice counts once"
-    d = {'target': os.path.normpath(a.target), 'cwd': cwd, 'name': a.name}
+    d = {'target': os.path.normpath(a.target) if a.target is not None else None, 'name': a.name,
+         'stopped': a.stopped, 'like': a.like, 'staging': a.staging}
     d.update({'env': env} if env else {}, **({'log': a.log} if a.log is not None else {}), **({'nsopt': nsopt} if nsopt else {}))
+    if a.like is None or cwd is not None:
+        d['cwd'] = cwd
     return d, ''
 
 
@@ -95,18 +109,50 @@ def c_exec(k, rest, out):
     if d is None:
         return k.fail(out, bad[1], bad[0])
     target = d.pop('target')
-    m, why = exec_of(target)
-    if not m:
-        return k.fail(out, NOT_RUN.format(t=target) + why)
+    stopped, like, staging = d.pop('stopped'), d.pop('like'), d.pop('staging')
+    if like is None:
+        m, why = exec_of(target)
+        if not m:
+            return k.fail(out, NOT_RUN.format(t=target) + why)
     with k.lock:
+        if like is not None:
+            parent = k.procs.get(like)
+            if parent is None or parent['kind'] != 'exec':
+                return k.fail(out, f'kernel exec --like: {json.dumps(like)} is not an exec proc; nothing was created')
+            target = parent['target']
+            d.setdefault('cwd', parent['cwd'])
+            for key in ('env', 'nsopt', 'log'):
+                if key not in d and parent.get(key) is not None:
+                    value = parent[key]
+                    d[key] = value.copy() if isinstance(value, (dict, list)) else value
+            if d['cwd'] is not None:
+                root = os.path.realpath(os.path.join(k.pdir, like))
+                cwd = os.path.realpath(d['cwd'])
+                if os.path.commonpath((root, cwd)) == root:
+                    return k.fail(out, f'kernel exec --like: cwd {d["cwd"]} is inside {root}; nothing was created')
         pid_, taken = pick_id(k, d.pop('name'), target)
         if not taken:
             os.makedirs(os.path.join(k.pdir, pid_))
             # busy: no kernel rename until this call has answered
             e = k.procs[pid_] = {'kind': 'exec', 'target': target, 'status': 'stopped', 'popen': None, 'done': None,
                                  'busy': 1, **d}
+            if stopped:
+                kernreg.stamp(e)
+                if staging:
+                    e['staging'] = True
+                try:
+                    k.save()
+                except OSError:
+                    k.procs.pop(pid_)
+                    shutil.rmtree(os.path.join(k.pdir, pid_), ignore_errors=True)
+                    raise
+                finally:
+                    k.release(e)
     if taken:
         return k.fail(out, taken)
+    if stopped:
+        out.write(pid_ + '\n')
+        return 0
     try:
         rc, msg = k.launch(pid_)
     except BaseException:

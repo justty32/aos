@@ -31,6 +31,30 @@ Without `--name`, the kernel picks the proc id itself.
 
 Without `--env`, nothing is added.
 
+## Stopped instances
+
+### exec --stopped
+
+```
+exec --stopped [--like <id>] [--staging] [--cwd D] [--name N] [--env …] [--log …] [--ns …] [<target>]
+```
+
+Make the instance folder and register the proc as `stopped`. Set `since`, but do not set `exit`, `ran`, or `by`. Save the registry, print the proc id, and return exit code 0. Run nothing.
+
+Without `--stopped`, `exec` starts the proc as usual. If `--like` or `--staging` is given without `--stopped`, print usage and return exit code 2.
+
+### exec --like
+
+With `--stopped`, `--like <id>` copies the target, cwd, env, `nsopt` (the `--ns` list), and log from that proc's registry entry. The entry must exist and have kind `exec`; otherwise return exit code 1 and change nothing. With `--like`, do not give a target; giving both returns exit code 2. Without `--like`, give a target.
+
+A given `--cwd` or `--log` replaces the copied value. Given `--env` flags replace the whole copied env, and given `--ns` flags replace the whole copied list. A copied null cwd stays null unless overridden.
+
+If the resulting cwd points to the `--like` proc's folder `X/kernel/procs/<id>` or a folder below it, even through links, return exit code 1 and change nothing.
+
+### exec --staging
+
+With `--stopped`, `--staging` records `"staging": true` in the registry and shows it in `ls -j`. `start` and `wake` refuse a staging entry until `rename` succeeds and clears the flag. `--staging` and `--like` may be given independently.
+
 ## Details
 
 ### exec --cwd

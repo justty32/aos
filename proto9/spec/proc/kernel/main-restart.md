@@ -58,6 +58,8 @@ For an added proc, the second column of `ls -l` is `added`. The second column is
 
 The exit code and one-second reply limit follow "exec"; on success, stdout is empty.
 
+Both `start` and `wake` refuse a staging entry. Return exit code 1 and print `<id> is being written (staging): kernel rename publishes it` on stdout.
+
 ### start --if-since
 
 `start --if-since <since> <proc id>` starts a stopped or sleeping exec proc only if its recorded `since` equals the given value. Check and start under the same hold so no other call can change the entry between them.

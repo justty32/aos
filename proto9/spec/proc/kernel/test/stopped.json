@@ -1,0 +1,6 @@
+{"use_way": "stdin", "_note": "0: kernel probe. 1: exec.md stopped exec, copied setup, and staging; ls.md staging key; main-restart.md start refusal; rename.md publication.",
+  "requires": [
+    {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},
+    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/stopped.sh"}], "timeout_ms": 12000}
+  ]
+}

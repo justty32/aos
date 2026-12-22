@@ -10,12 +10,16 @@ import kernexec
 import kernreg
 import kernrename
 
-USAGE = ('usage: kernel exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target> | kill [--if-since <since>] <id> | '
+USAGE = ('usage: kernel exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [<target>] | '
+         'kill [--if-since <since>] <id> | '
          'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
-HELP = [('exec [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... <target>',
+HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [<target>]',
          'start a target as a new proc and print its proc id', [
+             ('--stopped', 'register the instance without running it'),
+             ('--like <id>', 'with --stopped, copy an exec proc\'s setup instead of giving a target'),
+             ('--staging', 'with --stopped, prevent start and wake until rename publishes the instance'),
              ('--cwd <abs>', 'the folder it works in'), ('--name <id>', 'its proc id (else one is made from the target)'),
              ('--env NAME=VALUE', 'one more environment variable; can be given again'),
              ('--log <name>', 'one file name in its instance: its stdout and stderr go there'),
@@ -52,6 +56,8 @@ def ls_json(i, e):
     if e.get('env'):
         d['env'] = sorted(e['env'])
     if e['kind'] == 'exec':
+        if e.get('staging'):
+            d['staging'] = True
         if e.get('since') is not None:
             d['since'] = e['since']
         if e['status'] == 'running':
@@ -181,6 +187,8 @@ class KernelCalls:
     def c_start(self, i, e, out, expected=None):
         if e['kind'] != 'exec':
             return self.fail(out, f'{i} was added, not started by this kernel: there is nothing here to run')
+        if e.get('staging'):
+            return self.fail(out, f'{i} is being written (staging): kernel rename publishes it')
         if e['status'] not in ('stopped', 'sleeping'):     # "start" in aos-spec/proc/kernel: stopped or sleeping, both
             return self.fail(out, f'{i} is {e["status"]}, not stopped or sleeping')
         rc, msg = self.launch(i, ('stopped', 'sleeping'), expected=expected)
@@ -188,6 +196,8 @@ class KernelCalls:
                                     'deletes it.') if rc else 0
 
     def c_wake(self, i, e, out):
+        if e.get('staging'):
+            return self.fail(out, f'{i} is being written (staging): kernel rename publishes it')
         if e['status'] != 'sleeping':
             return self.fail(out, f'{i} is {e["status"]}, not sleeping')
         rc, msg = self.launch(i, ('sleeping',))
