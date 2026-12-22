@@ -10,6 +10,7 @@ K1=$R/kernel/procs/k1
 LRP=$K1/kernel/procs/lr
 SH1=$K1/kernel/procs/sh1
 LRPID= KID= LRPID2= KID2= SHPID= SHKID=
+identity_roots=()
 K3=$R/kernel/procs/k3
 K4=$K3/kernel/procs/k4
 LR4=$K4/kernel/procs/lr4
@@ -48,6 +49,8 @@ cleanup_root() {
 }
 
 cleanup() {
+  local root
+  for root in "${identity_roots[@]}"; do cleanup_root "$root"; done
   cleanup_root "$LRP" "$LRPID" "$KID" "$LRPID2" "$KID2"
   cleanup_root "$SH1" "$SHPID" "$SHKID"
   cleanup_root "$LR4" "$LR4PID" "$LR4KID"
@@ -211,6 +214,133 @@ status=$(row_field "$K1" lr status)
 by=$(row_field "$K1" lr by)
 [[ $rc = 0 && -n $LRPID2 && $lr_alive != 0 && $status = stopped && $by = kill ]]
 chk kill-works "$?" "rc=$rc; lr kill -0=$lr_alive; status=$status; by=$by; stdout=$out"
+
+# Keep the old process detectable independently of any registry identity.
+cat >"$W/socket-proc" <<'PY'
+#!/usr/bin/env python3
+# Accept connections on the proc root and record each launch.
+import os
+import socket
+
+os.chdir(os.environ['AOS_PROC_SELF'])
+with open('launches', 'a', encoding='utf-8') as log:
+    print(os.getpid(), file=log)
+with socket.socket(socket.AF_UNIX) as s:
+    s.bind('.sock')
+    s.listen()
+    while True:
+        conn, _ = s.accept()
+        conn.close()
+PY
+chmod +x "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup socket-target
+
+start_identity_proc() {
+  trial=$1
+  P=$K1/kernel/procs/$trial
+  identity_roots+=("$P")
+  aos req "$K1" kernel exec --name "$trial" "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup "exec-$trial"
+  wait_for test -S "$P/.sock" || bad_setup "$trial-socket"
+  old_pid=$(row_field "$K1" "$trial" pid 2>"$W/setup") && on_root "$old_pid" "$P" || bad_setup "$trial-pid"
+}
+
+remove_identity_proc() {
+  cleanup_root "$P" "$old_pid"
+  wait_for no_identity_proc || bad_setup "$trial-cleanup"
+  timeout 10 aos req "$K1" kernel rm --kill "$trial" >"$W/setup" 2>&1 || bad_setup "rm-$trial"
+}
+
+no_identity_proc() { [[ $(count_on "$P") = 0 ]]; }
+
+change_identity() {
+  python3 -I - "$K1/kernel/registry.json" "$trial" "$old_pid" >"$W/setup" 2>&1 <<'PY'
+import json
+import sys
+
+path, case, pid = sys.argv[1:]
+with open(path, 'r+', encoding='utf-8') as file:
+    registry = json.load(file)
+    row = registry[case]
+    assert row['status'] == 'running' and row['pid'] == int(pid), row
+    assert isinstance(row['pid_start'], str) and isinstance(row['boot_id'], str), row
+    if case == 'fake-boot-id':
+        row['boot_id'] += '-other-boot'
+    elif case == 'reused-pid':
+        row['pid_start'] = str(int(row['pid_start']) + 1)
+    else:
+        # Without a saved PID, the socket is the only identity hint.
+        for key in ('pid', 'pid_start', 'boot_id'):
+            del row[key]
+    file.seek(0)
+    json.dump(registry, file)
+    file.truncate()
+PY
+}
+
+can_see_failed_wake() {
+  grep -F "$trial did not wake:" "$K1/log.txt" | grep -Fq -- "$P/.sock"
+}
+
+registry_pid_dropped() {
+  python3 -I -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as file:
+    row = json.load(file)[sys.argv[2]]
+sys.exit(row.get("pid") is not None)
+' "$K1/kernel/registry.json" "$trial"
+}
+
+for case_name in fake-boot-id reused-pid sock-only; do
+  start_identity_proc "$case_name"
+  cut_k1
+  change_identity || bad_setup "$trial-registry"
+  start_k1
+  wait_for can_see_failed_wake; wake_rc=$?
+  before=$(row_field "$K1" "$trial")
+  status=$(row_field "$K1" "$trial" status)
+  row_field "$K1" "$trial" pid >/dev/null; listed_pid_rc=$?
+  out=$(timeout 10 aos req "$K1" kernel start "$trial"); rc=$?
+  detail="wake log rc=$wake_rc; row=$before; start rc=$rc: $out"
+  match=0
+  [[ $wake_rc = 0 && $status = sleeping && $listed_pid_rc = 1 && $rc = 1 && $out = *"$P/.sock"* ]] || match=1
+  if [[ $trial = fake-boot-id ]]; then
+    # Force a registry save to distinguish dropping the PID from just hiding it in ls.
+    aos req "$K1" kernel exec --stopped --name boot-save "$W/quick" >"$W/setup" 2>&1 || bad_setup boot-save
+    registry_pid_dropped || { match=1; detail="$detail; saved PID was retained"; }
+    aos req "$K1" kernel rm --kill boot-save >"$W/setup" 2>&1 || bad_setup rm-boot-save
+  elif [[ $trial = sock-only ]]; then
+    for verb in kill 'rm --kill'; do
+      read -r -a args <<<"$verb"
+      out=$(timeout 10 aos req "$K1" kernel "${args[@]}" "$trial"); rc=$?
+      detail="$detail; $verb rc=$rc: $out"
+      [[ $rc = 1 && $out = *"$P/.sock"* ]] || match=1
+    done
+  fi
+  after=$(row_field "$K1" "$trial")
+  [[ -n $before && $after = "$before" && -S $P/.sock ]] && on_root "$old_pid" "$P" || match=1
+  [[ $(cat "$P/launches" 2>/dev/null) = "$old_pid" ]] || match=1
+  chk "$trial" "$match" "$detail; row after=$after; log=$(tail -n 6 "$K1/log.txt")"
+  remove_identity_proc
+done
+
+start_identity_proc if-since-taken-back
+run_since=$(row_field "$K1" "$trial" since 2>"$W/setup") && [[ -n $run_since ]] || bad_setup "$trial-since"
+cut_k1
+start_k1
+before=$(row_field "$K1" "$trial")
+status=$(row_field "$K1" "$trial" status)
+pid=$(row_field "$K1" "$trial" pid)
+got_since=$(row_field "$K1" "$trial" since)
+refusal=$(timeout 10 aos req "$K1" kernel kill --if-since 2000-01-01T00:00:00.000Z "$trial"); refused=$?
+after=$(row_field "$K1" "$trial")
+match=0
+[[ $status = running && $pid = "$old_pid" && $got_since = "$run_since" && $before = "$after" ]] && on_root "$old_pid" "$P" || match=1
+[[ $refused = 1 && $refusal = *'since differs'* ]] || match=1
+out=$(timeout 10 aos req "$K1" kernel kill --if-since "$run_since" "$trial"); rc=$?
+status=$(row_field "$K1" "$trial" status)
+by=$(row_field "$K1" "$trial" by)
+[[ $rc = 0 && -z $out && $status = stopped && $by = kill ]] && no_identity_proc || match=1
+chk if-since-taken-back "$match" "wrong since: rc=$refused $refusal; correct since: rc=$rc $out; status=$status; by=$by; before=$before; after refusal=$after"
+remove_identity_proc
 
 aos req "$K1" kernel exec --name sh1 --log log.txt "$W/short" >"$W/setup" 2>&1 || bad_setup exec-sh1
 SHPID=$(row_field "$K1" sh1 pid 2>"$W/setup") && [[ $SHPID =~ ^[1-9][0-9]*$ ]] || bad_setup sh1-pid
