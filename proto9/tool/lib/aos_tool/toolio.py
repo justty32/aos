@@ -7,7 +7,7 @@
 - 相對路徑照 cwd 算（agent 叫工具時 cwd 是 agent 的，agent・執行中的本體第28條），不再有 $AOS_WS。
 - A path argument (path, index) that starts with `$AOS_HOME`, `$AOS_AGENT_SELF` or `$AOS_KERNEL` (or the `${...}` form) gets
   that prefix replaced by the variable's value from the env, so an agent with no shell can be told paths like
-  `$AOS_HOME/iface/...`. Only that leading prefix; any other `$` stays literal (no general env expansion).
+  `$AOS_HOME/spec/...`. Only that leading prefix; any other `$` stays literal (no general env expansion).
 """
 import json
 import os

@@ -5,19 +5,19 @@ Hook: an agent X runs a program when an event happens, with the event as JSON on
 ## hook
 
 A program X runs when an event happens. A notify hook only hears of it; a blocking hook, `-b`, runs first and can stop the action.
-Spec: `iface/proc/hook/main.md#/What a hook is`
+Spec: `spec/proc/hook/main.md#/What a hook is`
 
 ## events
 
 Built in: `received`, `done`, `tool`, `llm`, `llm_failed`, `parked`, `status`, `cancelled`, `started`, three `before_`.
-Spec: `iface/agent/hook.md#/Built-in events`
-Spec: `iface/agent/tokens.md#/The llm event`
-Spec: `iface/agent/park.md#/Park when the llm returns 3`
+Spec: `spec/agent/hook.md#/Built-in events`
+Spec: `spec/agent/tokens.md#/The llm event`
+Spec: `spec/agent/park.md#/Park when the llm returns 3`
 
 ## emit
 
 Firing an event of your own name, its content on stdin. It only notifies; `before_` names and built-in names cannot be emitted.
-Spec: `iface/agent/hook.md#/emit`
+Spec: `spec/agent/hook.md#/emit`
 
 # req
 
@@ -30,7 +30,7 @@ Spec: `iface/agent/hook.md#/emit`
 - See the hooks of one event:
   `aos req X agent hook done ls`
 
-Spec: `iface/proc/hook/main.md#/List the events`
+Spec: `spec/proc/hook/main.md#/List the events`
 
 ## hook add
 
@@ -43,10 +43,10 @@ Spec: `iface/proc/hook/main.md#/List the events`
 - Retry when a model call fails:
   `aos req X agent hook llm_failed add <program>`
 
-Mind: `-b` only goes on events starting `before_`. `iface/proc/hook/main.md#/Blocking hooks`
-Mind: a hook has no `AOS_AGENT_SELF`; take `"agent"` from the event JSON. `iface/agent/from.md#/No --from, no from`
-Spec: `iface/proc/hook/main.md#/Register: add`
-Spec: `iface/agent/hook.md#/llm_failed`
+Mind: `-b` only goes on events starting `before_`. `spec/proc/hook/main.md#/Blocking hooks`
+Mind: a hook has no `AOS_AGENT_SELF`; take `"agent"` from the event JSON. `spec/agent/from.md#/No --from, no from`
+Spec: `spec/proc/hook/main.md#/Register: add`
+Spec: `spec/agent/hook.md#/llm_failed`
 
 ## hook rm
 
@@ -55,25 +55,25 @@ Spec: `iface/agent/hook.md#/llm_failed`
 - Stop the `[mail]` lines:
   `aos req X agent hook new_mail rm mail_notify`
 
-Spec: `iface/proc/hook/main.md#/Remove: rm`
+Spec: `spec/proc/hook/main.md#/Remove: rm`
 
 ## emit
 
 - Fire an event of your own:
   `echo '{"build": "green"}' | aos req X agent emit build_done`
 
-Spec: `iface/agent/hook.md#/emit`
+Spec: `spec/agent/hook.md#/emit`
 
 ## more
 
 - Change a tool call's arguments in a before_tool hook:
-  the part `iface/agent/hook-tool.md#/A before_tool -b hook can change arguments`
+  the part `spec/agent/hook-tool.md#/A before_tool -b hook can change arguments`
 - Run something on every start:
-  the part `iface/agent/hook.md#/started`
+  the part `spec/agent/hook.md#/started`
 - Hooks a new agent gets from its source:
   the page `doc/handbook/source.md`
 
-Spec: `iface/agent/hook.md`
+Spec: `spec/agent/hook.md`
 
 # works
 
@@ -81,10 +81,10 @@ Spec: `iface/agent/hook.md`
 
 What happens when an event fires, in the order it happens:
 
-1. X builds the event JSON, always with `"agent"`, X's root. `iface/agent/hook.md#/Hooks are registered under agent`
-2. Blocking hooks run one after another; the first non-zero exit, crash or timeout stops the action, and its stdout is the reason. `iface/proc/hook/main.md#/Several blocking hooks on one event`
-3. A hook that cannot be run at all lets the action pass. `iface/proc/hook/main.md#/A hook cannot be called`
-4. A blocked tool call returns the reason to the model; a blocked model call stops the round. `iface/agent/hook.md#/When blocked`
-5. Notify hooks are queued in event order and run one at a time; X does not wait for them. `iface/proc/hook/main-detail.md#/Notify-only hooks`
+1. X builds the event JSON, always with `"agent"`, X's root. `spec/agent/hook.md#/Hooks are registered under agent`
+2. Blocking hooks run one after another; the first non-zero exit, crash or timeout stops the action, and its stdout is the reason. `spec/proc/hook/main.md#/Several blocking hooks on one event`
+3. A hook that cannot be run at all lets the action pass. `spec/proc/hook/main.md#/A hook cannot be called`
+4. A blocked tool call returns the reason to the model; a blocked model call stops the round. `spec/agent/hook.md#/When blocked`
+5. Notify hooks are queued in event order and run one at a time; X does not wait for them. `spec/proc/hook/main-detail.md#/Notify-only hooks`
 
-Ours, not the spec's: `iface/proc/hook/impl.md`
+Ours, not the spec's: `spec/proc/hook/impl.md`

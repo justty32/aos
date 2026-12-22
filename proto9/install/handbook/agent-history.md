@@ -5,12 +5,12 @@ Agent history: the conversation of an agent, a list of numbered entries (1 is th
 ## history
 
 The entries a model is shown each round: what was said, what it answered, what its tools returned. `agent history` reads and edits them; `agent clear` empties them and starts over.
-Spec: `iface/agent/main/ctl.md#/history`
+Spec: `spec/agent/main/ctl.md#/history`
 
 ## range
 
 A range is `N`, `A-B` or `A-`, and a negative number counts from the end: `-1` the last entry, `-3` the third from the end, `-3-` the last three, `2--2` from 2 to the one before the last. It is strict: a number outside the history is an error, not cut to fit (`ls -n 5` cuts, `ls -5-` does not).
-Spec: `iface/agent/main/detail.md#/Ranges`
+Spec: `spec/agent/main/detail.md#/Ranges`
 
 # req
 
@@ -22,7 +22,7 @@ Spec: `iface/agent/main/detail.md#/Ranges`
 - `append`: add one entry at the end, the text read from stdin (in a terminal it waits until Ctrl-D):
   `echo 'the build is green' | aos req X agent history append`
 
-Spec: `iface/agent/main/ctl.md#/history`
+Spec: `spec/agent/main/ctl.md#/history`
 
 ## history rm
 
@@ -33,9 +33,9 @@ Spec: `iface/agent/main/ctl.md#/history`
 - `rm --all`: take out all of them, checking nothing:
   `aos req X agent history rm --all`
 
-Mind: pause X first when you change it while it runs. `iface/agent/main/ctl.md#/ctl pause`
-Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation). `iface/agent/eca/main.md#/history rm, set and summarize are refused`
-Spec: `iface/agent/main/ctl.md#/When history is changed`
+Mind: pause X first when you change it while it runs. `spec/agent/main/ctl.md#/ctl pause`
+Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation). `spec/agent/eca/main.md#/history rm, set and summarize are refused`
+Spec: `spec/agent/main/ctl.md#/When history is changed`
 
 ## history set, summarize
 
@@ -44,8 +44,8 @@ Spec: `iface/agent/main/ctl.md#/When history is changed`
 - `summarize <range>`: replace a range with one entry holding the text read from stdin; no model is called, and `--role assistant` makes it an assistant entry:
   `echo 'we fixed the build' | aos req X agent history summarize 1-10`
 
-Mind: for a summary written by the model, use `agent compact`. `iface/agent/compact/main.md#/compact`
-Spec: `iface/agent/main/ctl.md#/history`
+Mind: for a summary written by the model, use `agent compact`. `spec/agent/compact/main.md#/compact`
+Spec: `spec/agent/main/ctl.md#/history`
 
 ## clear
 
@@ -55,7 +55,7 @@ Spec: `iface/agent/main/ctl.md#/history`
   `aos req X agent ctl cancel && aos req X agent clear`
 
 It keeps X's goal, tools, hooks, timers, mail, token totals and the messages not taken in yet (they go into the new conversation); the last model call's token count becomes unknown. It prints nothing. On an eca the next round also starts a new CLI conversation (`eca close` first if its screen is open); on a wca, a new web chat session.
-Mind: it refuses (exit 1, nothing changed) while a round is not answered yet (it names the message ids), while a compact runs, and while X is stopping; so an agent cannot clear itself inside its own round. `iface/agent/main/ctl.md#/clear`
-Mind: `history rm --all` also empties the history, but checks nothing and changes nothing else. `iface/agent/main/ctl.md#/When history is changed`
-Spec: `iface/agent/main/ctl.md#/clear`
-Spec, an eca: `iface/agent/eca/clear.md#/clear on an eca`
+Mind: it refuses (exit 1, nothing changed) while a round is not answered yet (it names the message ids), while a compact runs, and while X is stopping; so an agent cannot clear itself inside its own round. `spec/agent/main/ctl.md#/clear`
+Mind: `history rm --all` also empties the history, but checks nothing and changes nothing else. `spec/agent/main/ctl.md#/When history is changed`
+Spec: `spec/agent/main/ctl.md#/clear`
+Spec, an eca: `spec/agent/eca/clear.md#/clear on an eca`

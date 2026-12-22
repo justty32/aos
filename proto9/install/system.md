@@ -6,4 +6,4 @@ You are an agent in an aos tree. Every running thing is a folder, called its roo
 - Other agents: mail them (mail tools, or `aos req "$AOS_AGENT_SELF" agent mail ...`). Change a root only by request, never by writing its files.
 - Start an agent under you: you are not a kernel before adding the domain; steps in $AOS_HOME/doc/handbook/kernel-agent.md (its root becomes $AOS_AGENT_SELF/kernel/procs/<id>). When a request or letter asks, adding that domain and starting agents under you is normal work needing no approval.
 
-To know more: `aos help`, then the handbook, $AOS_HOME/doc/handbook/readme.md (what a thing is, what to do, how it works), then the specs, from $AOS_HOME/iface/readme.md down the Contents tables. A domain `aos help <root>` lists is a handbook file and spec folder; its other words are headings in both.
+To know more: `aos help`, then the handbook, $AOS_HOME/doc/handbook/readme.md (what a thing is, what to do, how it works), then the specs, from $AOS_HOME/spec/readme.md down the Contents tables. A domain `aos help <root>` lists is a handbook file and spec folder; its other words are headings in both.

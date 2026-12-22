@@ -2,12 +2,12 @@ How to start an agent under you, give it work, and stop it: the steps in order, 
 
 # steps
 
-1. Pick the kernel K. If you carry the kernel domain, K is you and the new agent sits under you; else K is `$AOS_KERNEL` and it sits next to you. `iface/agent/main/restart.md#/Starting other procs`
-2. To be a kernel yourself, add the domain; `ext rm kernel` takes it off again and puts yours to sleep. `iface/proc/kernel/as-kernel.md#/How to carry it`
-3. Start it from a source folder with `kernel exec`; the last line printed is its proc id. `iface/proc/kernel/main.md#/exec`
-4. Its root is `K/kernel/procs/<id>`. `iface/proc/kernel/main.md#/Where instances live`
-5. Give it work with `say` and `--from`, so it knows who to answer. `iface/agent/from.md#/--from`
-6. Watch with `kernel ls -l`; stop it with `kernel kill`, and start it again on its instance with `kernel start`. `iface/proc/kernel/main-restart.md#/start`
+1. Pick the kernel K. If you carry the kernel domain, K is you and the new agent sits under you; else K is `$AOS_KERNEL` and it sits next to you. `spec/agent/main/restart.md#/Starting other procs`
+2. To be a kernel yourself, add the domain; `ext rm kernel` takes it off again and puts yours to sleep. `spec/proc/kernel/as-kernel.md#/How to carry it`
+3. Start it from a source folder with `kernel exec`; the last line printed is its proc id. `spec/proc/kernel/main.md#/exec`
+4. Its root is `K/kernel/procs/<id>`. `spec/proc/kernel/main.md#/Where instances live`
+5. Give it work with `say` and `--from`, so it knows who to answer. `spec/agent/from.md#/--from`
+6. Watch with `kernel ls -l`; stop it with `kernel kill`, and start it again on its instance with `kernel start`. `spec/proc/kernel/main-restart.md#/start`
 
 # lines
 
@@ -30,6 +30,6 @@ aos req "$K" kernel kill "$id"                  # stop; kernel start "$id" start
 - Stop being a kernel, and put the ones under you to sleep:
   `aos req "$AOS_AGENT_SELF" ext rm kernel`
 
-Mind: when you stop, the agents under you stop too, and wake when you start again. `iface/proc/kernel/as-kernel.md#/How to carry it`
-Spec: `iface/proc/kernel/as-kernel.md`
+Mind: when you stop, the agents under you stop too, and wake when you start again. `spec/proc/kernel/as-kernel.md#/How to carry it`
+Spec: `spec/proc/kernel/as-kernel.md`
 Spec, which source to start from: `doc/handbook/source.md`

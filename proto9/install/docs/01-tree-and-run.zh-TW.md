@@ -12,7 +12,7 @@ lib/   程式：base/、proc/、llm/、webchat/、agent/（照規範的領域，
 src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、fsm-image-gen（同 fsm-image，模型名 `smart-and-can-draw-image`，會畫圖的）、human（你自己當一隻 agent）、kernel、eca-kernel（eca kernel，一台電腦一隻，見 [05](05-eca-kernel.zh-TW.md)）、llm（llm kernel，只有假模型，見 [02](02-model.zh-TW.md)「先接一個模型」）
 tool/  base/（十支基本工具）、demo/
 doc/   handbook/（給 agent 查的手冊，從 handbook/readme.md 讀起）、agent.md（連到 handbook/readme.md 的相對連結）、installed-from
-iface/ 規範全文（proto9/spec 原樣，從 iface/readme.md 讀起）
+spec/ 規範全文（proto9/spec 原樣，從 spec/readme.md 讀起）
 ```
 
 `bin/` 裡的名字是 `aos`，或以 `aos-` 開頭。過渡用的舊名字（`kernel`、`eca-llm`、`eca-usage`、`llm-kernel`、`webchat`、`webchat-llm`、`layout-check`、`me`）已經拿掉，`bin/` 裡不再有。

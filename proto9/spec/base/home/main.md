@@ -36,16 +36,17 @@ kernel is a command and goes in `bin/`, as `aos-kernel`. `src/` holds the source
 
 The shipped toolkit is called tool, with no other name.
 
-### iface/
+### spec/
 
-`$AOS_HOME/iface/`: the aos specs, installed as they are: the whole tree of the English master, with the same folders and file names.
+`$AOS_HOME/spec/`: the aos specs, installed as they are: the whole tree of the English master, with the same folders and file names.
 
-- The definition of a node interface is the folder of its spec, wherever that sits in the tree. Example: eca is `iface/agent/eca/`, and kernel is `iface/proc/kernel/`.
+- The definition of a node interface is the folder of its spec, wherever that sits in the tree. Example: eca is `spec/agent/eca/`, and kernel is `spec/proc/kernel/`.
 - Nothing is moved or renamed when installing.
+- `$AOS_HOME/iface` is a symbolic link to `spec/`: the folder's name before 12-22, kept so paths written then still work (see "Paths pointing in are an interface"). New text names `spec/`, not the link.
 
 ### Finding node interface definitions by name
 
-To find the definition of node interface `<name>` by name, first look in the folders listed in `AOS_IFACE_DEFS`, in order, then in `$AOS_HOME/iface/` (see "iface/"). The first one found counts.
+To find the definition of node interface `<name>` by name, first look in the folders listed in `AOS_SPEC_DEFS`, in order, then in `$AOS_HOME/spec/` (see "spec/"). The first one found counts.
 
 In each of them, look through the whole tree, not only the first level: the definition is the folder named `<name>`. Example: `eca` gives `agent/eca/`.
 

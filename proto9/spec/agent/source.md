@@ -59,7 +59,7 @@ Write what the agent started from this definition carries in S's meta, one per l
 - The top-level meta (`S/meta.json` by default) lists this level's domains, such as agent and kernel: what to carry at start.
 - The agent-level meta (`S/agent/meta.json` by default) lists the agent's extensions.
 
-S has both metas. The top-level one lists agent; an agent-level one with no extensions is `{"ext": []}`. The checklist of what S must hold is [decl/source.json](decl/source.json) (installed as `$AOS_HOME/iface/agent/decl/source.json`).
+S has both metas. The top-level one lists agent; an agent-level one with no extensions is `{"ext": []}`. The checklist of what S must hold is [decl/source.json](decl/source.json) (installed as `$AOS_HOME/spec/agent/decl/source.json`).
 
 Only what is listed is carried. S's list is "what to carry at start"; the running instance's list is a record. The list decides whether a domain's words (for example `X eca …`) are accepted. Whether the agent really has the domain still depends on its actual behavior (see "Objects have domains" in aos-spec/base).
 

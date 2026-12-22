@@ -13,14 +13,15 @@
   <mount point>  an empty folder, or not there yet (made; the folder above it must be there). Without it
                  (a <root> given): $XDG_RUNTIME_DIR/aos-mount/<the root's name>-<view>, e.g. .../aos-mount/root-normal
   --view <view>  normal (the default): the whole tree. Else a node interface: a folder <name>/ with a readme.md anywhere
-                 in AOS_IFACE_DEFS or $AOS_HOME/iface/ (agent, eca; a name found twice fails: write its path, proc/kernel).
+                 in AOS_SPEC_DEFS or $AOS_HOME/spec/ (agent, eca; a name found twice fails: write its path, proc/kernel).
                  Only the procs fitting it (their meta.json "ext", their folders) are kept, the ones under a proc left
                  out lifted up to its place; the mount point and p9ft use the last name. (No interface can be normal.)
   Mounted already on a given or $XDG_RUNTIME_DIR mount point for the same root and view: prints it again, exit 0.
   A p9ft-run control socket <mount point>.ctl sits next to the mount point while it is mounted.
   env     HOME: where the two defaults are.
-          AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its iface/.
-          AOS_IFACE_DEFS (optional): folders (absolute, split by commas) --view looks in before $AOS_HOME/iface/.
+          AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its spec/.
+          AOS_SPEC_DEFS (optional): folders (absolute, split by commas) --view looks in before $AOS_HOME/spec/;
+          AOS_IFACE_DEFS, its old name, is read when it is unset or empty.
           The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
   exit    0 mounted, or mounted already | 1 not mounted (or ~/aos/mnt busy) | 2 bad use, no such interface, no <root>
           given and ~/aos/run/root not there (nothing made or started)
@@ -47,15 +48,15 @@ def inside(a, b):
     return a == b or a.startswith(b.rstrip('/') + '/')
 
 
-def view_spec(v, rules, iface):
+def view_spec(v, rules, specs):
     """--view word -> the p9ft --view value: normal -> normal (keeps all), NAME or a/b/NAME -> NAME=NAME (defined only)."""
     if v == 'normal':
         return 'normal'
-    if not all(rules.iface_ok(w) for w in v.split('/')):
+    if not all(rules.spec_ok(w) for w in v.split('/')):
         die(f'--view {v}: want normal, an interface name (letters, digits, "_", "-") or its path in the specs, '
             f'e.g. --view agent, --view proc/kernel', 2)
     try:
-        iface.need(v, os.environ, note)
+        specs.need(v, os.environ, note)
     except ValueError as e:
         die(str(e), 2)
     n = v.rsplit('/', 1)[-1]
@@ -253,8 +254,8 @@ def main(argv):
         _L = os.path.join(_L, 'lib') if os.path.isfile(os.path.join(_L, 'lib', 'base', 'aos_path.py')) else os.path.dirname(_L)
     sys.path.insert(0, os.path.join(_L, 'base'))
     import aos_path  # noqa: F401
-    import aos_iface
-    spec = view_spec(view, rules, aos_iface)
+    import aos_spec
+    spec = view_spec(view, rules, aos_spec)
     rroot = root_check(rest[0])
     given = os.path.abspath(rest[1]) if len(rest) == 2 else default_mnt(rroot, spec.split('=')[0])
     # the folder above, as a real path: the mount table and p9ft's command line show it that way

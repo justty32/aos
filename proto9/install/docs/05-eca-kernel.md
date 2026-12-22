@@ -6,7 +6,7 @@ English | [繁體中文](05-eca-kernel.zh-TW.md)
 
 ## Starting the eca kernel
 
-The spec is at [spec/agent/eca/kernel/](../../spec/agent/eca/kernel/readme.md) (installed at `iface/agent/eca/kernel/`). Start it once. After that, it starts and stops with the root kernel:
+The spec is at [spec/agent/eca/kernel/](../../spec/agent/eca/kernel/readme.md) (installed at `spec/agent/eca/kernel/`). Start it once. After that, it starts and stops with the root kernel:
 
 ```sh
 aos req ~/aos/run/root kernel exec --name eca-kernel "$AOS_HOME/src/eca-kernel"

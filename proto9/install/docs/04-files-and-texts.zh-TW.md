@@ -9,7 +9,7 @@
 | 檔 | 做什麼 |
 |---|---|
 | `install` | 安裝程式的入口：查參數與目的夾、建 `bin/ lib/ src/ tool/ doc/`，依序在同一個殼裡跑下面三步（三支都不單獨跑），寫 `doc/installed-from` |
-| `install-copy` | 第一步：抄 `lib/`、工具包、`src/`（連同系統提示）、`doc/`、`iface/` |
+| `install-copy` | 第一步：抄 `lib/`、工具包、`src/`（連同系統提示）、`doc/`、`spec/` |
 | `install-bin` | 第二步：做 `bin/`，每個指令一個相對連結，連到 `lib/` 底下那一支同名檔；名字是 `aos` 或 `aos-` 開頭：`aos`、`aos-kernel`、`aos-boot`、`aos-shutdown`、`aos-mount`、`aos-unmount`、`aos-mcp`、`aos-eca-llm`、`aos-eca-usage`、`aos-llm-kernel`、`aos-webchat`、`aos-webchat-llm`、`aos-layout-check`、`aos-me`、`aos-peer-setup`、`aos-eca-kernel`、`aos-eca-run`；過渡用的舊名字連結已拿掉 |
 | `install-end` | 最後一步：先編好模組、拿掉別人的寫權、查 `proto9/tool/` 每一套是不是都歸了類（沒歸類的由 `install` 報、退 3） |
 | `system.md`、`eca-claude-system.md` | 系統提示：通用那份（有殼的）、eca-claude 多的那段 |
@@ -25,8 +25,8 @@
 手冊跟規範怎麼保持一致（只靠這六條，不寫檢查腳本）：
 
 1. **手冊不立規則。** 跟規範不一樣時規範對（入口寫明）；發現不一樣就改手冊。`what` 的幾句、`works` 的每一步只說規範說過的。
-2. **每條答案最後一行寫 `Spec:`，`works` 的每一步後面跟一個指標**：寫全成 `iface/<檔>.md#/<標題>`（從 `$AOS_HOME` 起算，`json_get` 直接收），一個標題一個，不縮寫、不用 md 的相對連結。改那一條的人 `grep -rn '<檔名>.md#/<標題>' proto9/install/handbook` 就找得到。
+2. **每條答案最後一行寫 `Spec:`，`works` 的每一步後面跟一個指標**：寫全成 `spec/<檔>.md#/<標題>`（從 `$AOS_HOME` 起算，`json_get` 直接收），一個標題一個，不縮寫、不用 md 的相對連結。改那一條的人 `grep -rn '<檔名>.md#/<標題>' proto9/install/handbook` 就找得到。
 3. **例子行只用那一條規範裡寫著的字與旗標。** 規範沒寫的不進例子。「做某事」那一句裡不放冒號加空白與 `/`（讀檔工具拿它當名字）；寫完用 `json_ls 頁#/req` 給 depth 2 列一遍，看名字有沒有被切短。
 4. **不抄數字與預設值。** 門檻、秒數、上限在 `impl.md`，手冊指過去。
-5. **不寫 `lib/` 的路徑與原型的名字。** 只寫指令名、`iface/…`、`$AOS_HOME/bin/<指令>`、`src/<名>`、`tool/<套>/<工具>`（規範 `base/home`「Paths pointing in are an interface」）。
+5. **不寫 `lib/` 的路徑與原型的名字。** 只寫指令名、`spec/…`、`$AOS_HOME/bin/<指令>`、`src/<名>`、`tool/<套>/<工具>`（規範 `base/home`「Paths pointing in are an interface」）。
 6. **改規範時順手改手冊**：改檔名或標題 → 改指到它的指標；多一個動作字 → 對象頁加一條；拿掉 → 刪那一條（規範 `spec/structure.md` 的「Headings」：提到它的地方一起改）。

@@ -1,6 +1,6 @@
-# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=IFACE ask for; read from the disk through disk.py, each folder's list kept for a short time (--cache).
+# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=SPEC ask for; read from the disk through disk.py, each folder's list kept for a short time (--cache).
 """A view is (name, rule), rule = (have, nohave): a proc is kept when it fits every interface in have and none in nohave
-(both empty = every proc). The mount-wide --have / --nohave go into every view; NAME=IFACE adds IFACE to that view's have.
+(both empty = every proc). The mount-wide --have / --nohave go into every view; NAME=SPEC adds SPEC to that view's have.
 With flat (mounted with just one view P) the mount point itself is P's root node, and the other views and the rule
 folders are @-NAME at the top of it (@-NAME is there for any view or rule NAME; only the views other than P are listed).
 A proc that is not kept is left out and the procs under it (it may be a kernel) are lifted up to its place ("hoist").
@@ -37,7 +37,7 @@ HIDDEN = ('.exec', 'meta.json', '.decl')  # found by name only
 
 class Tree:
     def __init__(self, root, views, mnt=None, have=(), nohave=(), ttl=1.0, log=None, flat=None):
-        """views: [(name, iface or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder;
+        """views: [(name, spec_name or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder;
         flat: the name of the one view when mounted with one (no top folders). Made before mounting: it takes the real
         paths of root and mnt then."""
         self.disk = D.Disk(mnt, log)
@@ -48,7 +48,7 @@ class Tree:
         self.have, self.nohave = tuple(have), tuple(nohave)
         self.ttl = ttl
         self.flat = flat
-        self.views = {}               # name -> (iface or None, rule); order kept; changed by ctl while mounted
+        self.views = {}               # name -> (spec_name or None, rule); order kept; changed by ctl while mounted
         self.lock = threading.Lock()
         self.cache = {}               # (rule, node path) -> (until, info); used by the serving thread only
         for n, i in views:
@@ -57,9 +57,9 @@ class Tree:
     def rule(self, have=(), nohave=()):
         return tuple(dict.fromkeys(self.have + tuple(have))), tuple(dict.fromkeys(self.nohave + tuple(nohave)))
 
-    def set_view(self, name, iface):
+    def set_view(self, name, spec_name):
         with self.lock:
-            self.views[name] = (iface, self.rule([iface] if iface else []))
+            self.views[name] = (spec_name, self.rule([spec_name] if spec_name else []))
 
     def drop_view(self, name):
         with self.lock:

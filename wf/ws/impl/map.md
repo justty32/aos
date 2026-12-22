@@ -18,7 +18,7 @@ files: README.md 3.5K
 - proto9/lib/base/ — 15 files, 61.7K
 - proto9/lib/base/cmd/ — 14 files, 51.7K — `aos` 指令：路徑上的七個基礎操作、發請求、`call`、`cost`、`decl`、`which`、`help`，與不帶參數時的互動模式。
 - proto9/lib/base/ext/ — 4 files, 16.6K
-- proto9/lib/base/iface/ — 1 files, 3.6K
+- proto9/lib/base/spec/ — 1 files, 3.6K
 - proto9/lib/base/req/ — 9 files, 58.4K — 發請求與接請求兩邊共用的程式：線上的格式、連 sock、起程式收輸出、「之後才跑的程式」，還有 `layout-check`。
 - proto9/lib/llm/ — 11 files, 51.4K — 出廠的幾支 llm：直接對 OpenAI 格式端點的兩支、測試用的假模型、人來當的 llm 與它的小幫手。
 - proto9/lib/llm/kernel/ — 23 files, 162.2K — llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真的模型；可以自己是一隻 proc，也可以讓別的程式（agent）帶在自己這一級。

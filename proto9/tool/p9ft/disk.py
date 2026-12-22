@@ -163,10 +163,10 @@ class Disk:
             out[n] = tuple(m for m in ASPECT_LINKS if os.path.lexists(os.path.join(r, m)))
         return out
 
-    def fits(self, rx, iface):
-        if self.registered(rx, iface):
+    def fits(self, rx, spec_name):
+        if self.registered(rx, spec_name):
             return True
-        return self.isdir(rx, 'kernel/procs' if iface == 'kernel' else iface)
+        return self.isdir(rx, 'kernel/procs' if spec_name == 'kernel' else spec_name)
 
     def keep(self, rx, rule):
         """rule = (have, nohave): fits every one in have and none in nohave."""

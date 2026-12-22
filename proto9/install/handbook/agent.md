@@ -5,27 +5,27 @@ Agent: a running agent, you or another. You talk to it and steer it with request
 ## agent
 
 A running proc that keeps a model, a conversation, tools and hooks together. People and programs talk to it and steer it with `X agent ...` requests.
-Spec: `iface/agent/readme.md`
+Spec: `spec/agent/readme.md`
 
 ## round
 
 A round starts when the agent takes in messages and goes on through model and tool calls until they are answered. Messages said during a round join it unless sent with `--queue`.
-Spec: `iface/agent/main/main.md#/How many messages a round takes`
+Spec: `spec/agent/main/main.md#/How many messages a round takes`
 
 ## from
 
 Who said a message, given by the speaker with `--from` and never checked. Nobody fills it in for you.
-Spec: `iface/agent/from.md#/No --from, no from`
+Spec: `spec/agent/from.md#/No --from, no from`
 
 ## extensions
 
 What the agent level adds to plain talk: goal, compact, image. `X agent ext ls` lists them; `X ext ls` lists the domains of the root.
-Spec: `iface/agent/ext.md#/Two levels of ext`
+Spec: `spec/agent/ext.md#/Two levels of ext`
 
 ## files
 
 An agent keeps its state under `X/agent/`; how it stores it is up to the agent.
-Spec: `iface/agent/main/restart.md#/Carry on from the instance`
+Spec: `spec/agent/main/restart.md#/Carry on from the instance`
 
 # req
 
@@ -39,9 +39,9 @@ Spec: `iface/agent/main/restart.md#/Carry on from the instance`
   `aos req X agent listen m3`
   `aos req X agent listen`
 
-Mind: without `--from` X does not know who spoke. `iface/agent/from.md#/--from`
-Spec: `iface/agent/main/main.md#/say`
-Spec: `iface/agent/main/main.md#/listen`
+Mind: without `--from` X does not know who spoke. `spec/agent/from.md#/--from`
+Spec: `spec/agent/main/main.md#/say`
+Spec: `spec/agent/main/main.md#/listen`
 
 ## ask
 
@@ -52,8 +52,8 @@ Spec: `iface/agent/main/main.md#/listen`
 - Several messages, one a line:
   `printf 'hi\nhow are you\n' | aos req X agent chat`
 
-Mind: exit 3 means taken in but not answered yet; do not send it again, `listen` to the id on the last line. `iface/agent/main/main.md#/Exit code tells success`
-Spec: `iface/agent/main/main.md#/ask`
+Mind: exit 3 means taken in but not answered yet; do not send it again, `listen` to the id on the last line. `spec/agent/main/main.md#/Exit code tells success`
+Spec: `spec/agent/main/main.md#/ask`
 
 ## status
 
@@ -62,8 +62,8 @@ Spec: `iface/agent/main/main.md#/ask`
 - See what its model calls used:
   `aos req X agent tokens`
 
-Spec: `iface/agent/main/ctl.md#/agent status`
-Spec: `iface/agent/tokens.md#/tokens`
+Spec: `spec/agent/main/ctl.md#/agent status`
+Spec: `spec/agent/tokens.md#/tokens`
 
 ## ctl
 
@@ -76,8 +76,8 @@ Spec: `iface/agent/tokens.md#/tokens`
 - Run the rounds whose model call failed again:
   `aos req X agent ctl retry`
 
-Mind: `agent ctl` has no stop; stopping X is `aos req X ctl stop`. `iface/agent/main/ctl.md#/agent ctl and proc's ctl are separate`
-Spec: `iface/agent/main/ctl.md#/agent ctl`
+Mind: `agent ctl` has no stop; stopping X is `aos req X ctl stop`. `spec/agent/main/ctl.md#/agent ctl and proc's ctl are separate`
+Spec: `spec/agent/main/ctl.md#/agent ctl`
 
 ## history
 
@@ -91,9 +91,9 @@ Spec: `iface/agent/main/ctl.md#/agent ctl`
   `aos req X agent clear`
 
 All the words, the range forms (`rm -1`, `rm -3-`, `rm --all`) and `clear`: the page `doc/handbook/agent-history.md`.
-Mind: pause X first when you change it while it runs. `iface/agent/main/ctl.md#/ctl pause`
-Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `compact`, `clear` or `ctl cancel`. `iface/agent/eca/main.md#/history rm, set and summarize are refused`
-Spec: `iface/agent/main/ctl.md#/history`
+Mind: pause X first when you change it while it runs. `spec/agent/main/ctl.md#/ctl pause`
+Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `compact`, `clear` or `ctl cancel`. `spec/agent/eca/main.md#/history rm, set and summarize are refused`
+Spec: `spec/agent/main/ctl.md#/history`
 
 ## system
 
@@ -102,7 +102,7 @@ Spec: `iface/agent/main/ctl.md#/history`
 - Replace it:
   `aos req X agent system set < new-system.md`
 
-Spec: `iface/agent/main/ctl.md#/system`
+Spec: `spec/agent/main/ctl.md#/system`
 
 ## llm
 
@@ -114,9 +114,9 @@ Spec: `iface/agent/main/ctl.md#/system`
 - Let one model call take longer:
   `aos req X agent llm timeout 600`
 
-Mind: a failed call stops the round, and it is not tried again by itself. `iface/agent/main/llm.md#/Failed llm call`
-Spec: `iface/agent/main/llm.md#/llm`
-Spec: `iface/agent/timeout.md#/llm timeout`
+Mind: a failed call stops the round, and it is not tried again by itself. `spec/agent/main/llm.md#/Failed llm call`
+Spec: `spec/agent/main/llm.md#/llm`
+Spec: `spec/agent/timeout.md#/llm timeout`
 
 ## tools
 
@@ -130,8 +130,8 @@ Spec: `iface/agent/timeout.md#/llm timeout`
   `aos req X agent tools rm now`
 
 More on tools: `doc/handbook/tool.md`
-Spec: `iface/agent/main/llm.md#/tools`
-Spec: `iface/agent/tools-call/main.md#/tools call`
+Spec: `spec/agent/main/llm.md#/tools`
+Spec: `spec/agent/tools-call/main.md#/tools call`
 
 ## compact
 
@@ -142,12 +142,12 @@ Spec: `iface/agent/tools-call/main.md#/tools call`
 - Shorten your own, a minute from now:
   `aos req "$AOS_AGENT_SELF" agent timer add --after 1m -t 600 -- $AOS_HOME/bin/aos req "$AOS_AGENT_SELF" agent compact`
 
-Mind: holds X first; from inside X's own round (tool, hook) it is refused. `iface/agent/compact/main.md#/compact pauses first`
-Mind: an eca carrying claude (on Claude Code by default) asks the CLI (no -k), and fails while its screen is open. `iface/agent/eca/claude/compact.md#/compact is on by default`
-Spec, its screen open: `iface/agent/eca/claude/compact.md#/No compacting for them while the screen is open`
-Spec: `iface/agent/compact/main.md#/compact`
-Spec, no compacting by itself: `iface/agent/compact/main.md#/No automatic compacting`
-Spec, a hook you can register: `iface/agent/compact/impl.md#/compact_auto`
+Mind: holds X first; from inside X's own round (tool, hook) it is refused. `spec/agent/compact/main.md#/compact pauses first`
+Mind: an eca carrying claude (on Claude Code by default) asks the CLI (no -k), and fails while its screen is open. `spec/agent/eca/claude/compact.md#/compact is on by default`
+Spec, its screen open: `spec/agent/eca/claude/compact.md#/No compacting for them while the screen is open`
+Spec: `spec/agent/compact/main.md#/compact`
+Spec, no compacting by itself: `spec/agent/compact/main.md#/No automatic compacting`
+Spec, a hook you can register: `spec/agent/compact/impl.md#/compact_auto`
 
 ## goal
 
@@ -160,8 +160,8 @@ Spec, a hook you can register: `iface/agent/compact/impl.md#/compact_auto`
 - Drop it:
   `aos req X agent goal clear`
 
-Mind: X must carry goal; if `agent ext ls` lacks it, `aos req X agent ext add goal` first. `iface/agent/goal/main.md#/Adding and removing goal`
-Spec: `iface/agent/goal/main.md#/goal set`
+Mind: X must carry goal; if `agent ext ls` lacks it, `aos req X agent ext add goal` first. `spec/agent/goal/main.md#/Adding and removing goal`
+Spec: `spec/agent/goal/main.md#/goal set`
 
 ## ext
 
@@ -170,7 +170,7 @@ Spec: `iface/agent/goal/main.md#/goal set`
 - Add one now:
   `aos req X agent ext add compact`
 
-Spec: `iface/agent/ext.md#/Two levels of ext`
+Spec: `spec/agent/ext.md#/Two levels of ext`
 
 ## timer, hook, mail
 
@@ -183,7 +183,7 @@ Spec: `iface/agent/ext.md#/Two levels of ext`
 - Start an agent under you:
   the page `doc/handbook/kernel-agent.md`
 
-Spec: `iface/agent/index.md`
+Spec: `spec/agent/index.md`
 
 # works
 
@@ -191,20 +191,20 @@ Spec: `iface/agent/index.md`
 
 How a message is answered, in the order it happens:
 
-1. A message said to X joins the round running, or waits for its own round with `--queue`. `iface/agent/main/main.md#/How many messages a round takes`
-2. Before each model call, `before_llm` hooks may block it. `iface/agent/hook.md#/Built-in events`
-3. X runs its llm program once with the conversation and the tools. `iface/agent/main/llm.md#/Calling the llm`
-4. A tool the model calls runs as a program, with `AOS_AGENT_SELF` in its env. `iface/agent/main/llm.md#/Calling a tool`
-5. Model and tool calls go on until the messages are answered, and `done` fires. `iface/agent/hook.md#/done`
-6. A failed model call stops the round; its messages stay and go along with the next one, or with `ctl retry`. `iface/agent/main/llm.md#/Failed llm call`
+1. A message said to X joins the round running, or waits for its own round with `--queue`. `spec/agent/main/main.md#/How many messages a round takes`
+2. Before each model call, `before_llm` hooks may block it. `spec/agent/hook.md#/Built-in events`
+3. X runs its llm program once with the conversation and the tools. `spec/agent/main/llm.md#/Calling the llm`
+4. A tool the model calls runs as a program, with `AOS_AGENT_SELF` in its env. `spec/agent/main/llm.md#/Calling a tool`
+5. Model and tool calls go on until the messages are answered, and `done` fires. `spec/agent/hook.md#/done`
+6. A failed model call stops the round; its messages stay and go along with the next one, or with `ctl retry`. `spec/agent/main/llm.md#/Failed llm call`
 
 ## restart
 
 What a stop and a start keep, in the order it happens:
 
-1. At a stop, an `ask` still waiting gets exit 3 and its message is kept. `iface/agent/main/restart.md#/ask at stop`
-2. A kernel start or wake carries on from the instance: history, system, llm, tools, hooks, cwd. `iface/agent/main/restart.md#/Carry on from the instance`
-3. Unanswered messages go along with the next round, and X comes back idle, not paused. `iface/agent/main/restart.md#/Messages unanswered at stop`
-4. Stopped rounds and answers are kept, so `listen` still works. `iface/agent/main/restart.md#/Stopped rounds and answers are saved too`
-5. `started` fires, then the timers start again. `iface/agent/timer/main.md#/timer when agent stops and starts`
-6. A letter or a timer cannot wake a stopped agent; its kernel can. `iface/agent/timer/main.md#/It cannot wake itself`
+1. At a stop, an `ask` still waiting gets exit 3 and its message is kept. `spec/agent/main/restart.md#/ask at stop`
+2. A kernel start or wake carries on from the instance: history, system, llm, tools, hooks, cwd. `spec/agent/main/restart.md#/Carry on from the instance`
+3. Unanswered messages go along with the next round, and X comes back idle, not paused. `spec/agent/main/restart.md#/Messages unanswered at stop`
+4. Stopped rounds and answers are kept, so `listen` still works. `spec/agent/main/restart.md#/Stopped rounds and answers are saved too`
+5. `started` fires, then the timers start again. `spec/agent/timer/main.md#/timer when agent stops and starts`
+6. A letter or a timer cannot wake a stopped agent; its kernel can. `spec/agent/timer/main.md#/It cannot wake itself`

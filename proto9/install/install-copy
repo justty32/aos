@@ -1,4 +1,4 @@
-# install-copy: the installer's copy step -- lib/, the tool packs, src/ with their system texts, doc/ and iface/ into $D.
+# install-copy: the installer's copy step -- lib/, the tool packs, src/ with their system texts, doc/ and spec/ into $D.
 # Sourced by install (not run alone): it uses D, REPO, TP, IN, LIBD, SRC, EX and die from there; on a failed copy die ends install with 1.
 # lib/: proto9/lib as it is (no __pycache__), when there.
 if [ -d "$LIBD" ]; then
@@ -47,7 +47,10 @@ cp "$IN/eca-butler-system.md" "$D/src/eca-butler/agent/system.md" \
 
 # doc/: handbook/ (what an agent reads to look things up; the system text points to handbook/readme.md) as it is, and
 # agent.md, a relative link to handbook/readme.md for agents still holding an older system text that names doc/agent.md.
-# iface/: the specs as they are in the repo's proto9/spec (the English master, laid out as it is: iface/readme.md
+# spec/: the specs as they are in the repo's proto9/spec (the English master, laid out as it is: spec/readme.md
 # first), so an agent reads the version it runs.
 cp -a "$IN/handbook" "$D/doc/handbook" && ln -s handbook/readme.md "$D/doc/agent.md" \
-  && cp -a "$REPO/proto9/spec" "$D/iface" || die "copy doc and iface failed"
+  && cp -a "$REPO/proto9/spec" "$D/spec" || die "copy doc and spec failed"
+# iface -> spec: the folder's name before 12-22, kept so paths written then ($AOS_HOME/iface/...) still work
+# ("Paths pointing in are an interface" in aos-spec/base/home).
+ln -s spec "$D/iface" || die "link iface failed"

@@ -25,7 +25,7 @@ def handle(argv, t):
     if argv == ['view']:
         return 0, describe(t)
     if len(argv) != 2 or argv[0] not in ('view', 'unview'):
-        return 2, 'error: usage: view | view NAME[=IFACE][,...] | unview NAME[,...]\n'
+        return 2, 'error: usage: view | view NAME[=SPEC][,...] | unview NAME[,...]\n'
     if argv[0] == 'view':
         try:
             items = R.parse_views(argv[1])
@@ -43,7 +43,7 @@ def handle(argv, t):
     if t.flat is not None:              # mounted with one --view: that one stays, the others are @-NAME
         if t.flat in names:
             return 1, (f'error: unview: {t.flat} is the mount point itself (mounted with one --view) and stays while '
-                       f'mounted; to change what it keeps: view {t.flat}=IFACE\n')
+                       f'mounted; to change what it keeps: view {t.flat}=SPEC\n')
         others = [n for n in have_now if n != t.flat]
         missing = [n for n in names if n not in others]
         if missing:

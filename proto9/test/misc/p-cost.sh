@@ -254,8 +254,8 @@ def program_reply(path, request):
 
 
 def test_hubs():
-    money = S.ops(H / 'iface' / 'cost' / 'money')
-    time = S.ops(H / 'iface' / 'cost' / 'time')
+    money = S.ops(H / 'spec' / 'cost' / 'money')
+    time = S.ops(H / 'spec' / 'cost' / 'time')
     dollars = stat(MONEY, amount=10, currency='USD')
     seconds = stat(TIME, sec=5400)
     rate = stat(HOURLY, amount=30, currency='USD')
@@ -268,7 +268,7 @@ def test_hubs():
     expect_error('time conversion rejects the wrong rate format', INVALID, 'invalid', time.convert, seconds, MONEY, {'rate': dollars})
 
     # Send the number as literal JSON so Python does not turn it into infinity first.
-    cost = H / 'iface' / 'cost'
+    cost = H / 'spec' / 'cost'
     money_request = ('{"a":{"format":"cost.money/v1","value":{"amount":1e900000,"currency":"USD"}},'
                      '"to":"cost.money/v1","inputs":{"currency":"EUR","rate":1}}')
     time_request = ('{"a":{"format":"cost.time/v1","value":{"sec":1e900000}},"to":"cost.money/v1",'
@@ -338,7 +338,7 @@ fit() {
     printf '%s\n' "$out" | sed 's/^/  | /'
   fi
 }
-C=$H/iface/cost
+C=$H/spec/cost
 for kind in money time; do
   fit "$kind fits cost/type" 0 "$C/$kind" "$C/type" decl/check-type
   fit "$kind fits its own spec" 0 "$C/$kind" "$C/$kind" "decl/check-$kind"

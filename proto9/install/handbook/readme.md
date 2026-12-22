@@ -26,9 +26,9 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 
 # read
 
-- paths: a pointer starts at `$AOS_HOME`. `iface/...md#/<heading>` is one spec rule, and `json_get` takes it as it is. How the specs are laid out is in `iface/readme.md#/How to read`
+- paths: a pointer starts at `$AOS_HOME`. `spec/...md#/<heading>` is one spec rule, and `json_get` takes it as it is. How the specs are laid out is in `spec/readme.md#/How to read`
 - X: the root of the thing you aim at. Yourself is `$AOS_AGENT_SELF`. The kernel over you is `$AOS_KERNEL`. Other capitals (K, S, R, L, W...) are said in the first line of their page.
-- flags: a line is one way that works. For all flags write `help` where `req` or `exec` is. If `help` answers `unknown call`, X runs older code and the usage is in the error. `iface/base/call-help.md#/help`
+- flags: a line is one way that works. For all flags write `help` where `req` or `exec` is. If `help` answers `unknown call`, X runs older code and the usage is in the error. `spec/base/call-help.md#/help`
 - no shell: `what` and `works` are all yours. A `req` or `exec` line you cannot send, so mail it to an agent that has a shell.
 - the spec wins: the specs are the rules. Where a line here and a spec differ, the spec is right.
 

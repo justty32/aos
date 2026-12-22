@@ -31,9 +31,9 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
     have=A,B   nohave=Q   have=A,B,nohave=Q   or the same as 'have=A,B;nohave=Q' (quote it: ; ends a shell command)
   A bad one (or one naming an interface in both have and nohave) is simply not there.
   With one --view they go at the top of the mount point with @- in front: @-have=A,B (not listed either).
-  While mounted: p9ft --ctl MOUNTPOINT view [NAME[=IFACE],..] | unview NAME,..   (lists / sets / removes top
+  While mounted: p9ft --ctl MOUNTPOINT view [NAME[=SPEC],..] | unview NAME,..   (lists / sets / removes top
   folders; talks to MOUNTPOINT.ctl, the control socket next to the mount point)
-  With one --view: view NAME[=IFACE] adds @-NAME at the top of the mount point (the name without @-), unview NAME
+  With one --view: view NAME[=SPEC] adds @-NAME at the top of the mount point (the name without @-), unview NAME
   takes it away; view P=X changes what the mount point itself keeps; P itself cannot be taken away.
   To call a proc from inside its node folder: aos req . agent say "hi"; a shell function for that:
     say(){ aos req . agent say "$*"; }
@@ -51,7 +51,7 @@ def log(msg):
 def control(argv):
     """p9ft --ctl MOUNTPOINT view|unview ...: ask the p9ft running there."""
     if len(argv) < 2 or argv[1] not in ('view', 'unview'):
-        print(f'error: usage: p9ft --ctl MOUNTPOINT view [NAME[=IFACE],..] | unview NAME,..')
+        print(f'error: usage: p9ft --ctl MOUNTPOINT view [NAME[=SPEC],..] | unview NAME,..')
         return 2
     path = ctl.path_for(argv[0])
     try:
@@ -92,7 +92,7 @@ def main(argv):
                     if a == '--view':
                         views += rules.parse_views(v)
                     else:
-                        (have if a == '--have' else nohave).extend(rules.parse_ifaces(a, v))
+                        (have if a == '--have' else nohave).extend(rules.parse_specs(a, v))
                 except ValueError as e:
                     print(f'error: {e}')
                     return 2

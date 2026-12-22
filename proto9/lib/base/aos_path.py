@@ -12,7 +12,7 @@ LIB = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 # the folders of modules, bottom up; they go first on sys.path, in this order (a module is found where it is, not
 # through a link)
-DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/iface', 'proc', 'proc/hook', 'proc/kernel', 'proc/ns', 'llm',
+DIRS = ('base', 'base/req', 'base/ext', 'base/cmd', 'base/spec', 'proc', 'proc/hook', 'proc/kernel', 'proc/ns', 'llm',
         'llm/kernel', 'webchat', 'agent', 'agent/image', 'agent/mail', 'agent/timer', 'agent/goal', 'agent/compact',
         'agent/eca', 'agent/eca/kernel', 'agent/eca/eca-a2a', 'agent/eca/claude', 'agent/eca/steps', 'agent/eca/guard',
         'agent/wca', 'agent/attention', 'agent/butler')

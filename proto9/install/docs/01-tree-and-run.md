@@ -12,7 +12,7 @@ lib/   Programs: base/, proc/, llm/, webchat/, agent/ (domains as specified, pro
 src/   eca-claude (eca for Claude Code), fsm-text (fsm without a shell, uses the llm kernel), fsm-image (like fsm-text, with the image extension and model name `smart-and-can-see-image`), fsm-image-gen (like fsm-image, with model name `smart-and-can-draw-image`, can draw images), human (you act as an agent), kernel, eca-kernel (eca kernel, one per computer, see [05](05-eca-kernel.md)), llm (llm kernel, fake model only, see "Connect a model first" in [02](02-model.md))
 tool/  base/ (ten base tools), demo/
 doc/   handbook/ (reference for agents, start at handbook/readme.md), agent.md (relative link to handbook/readme.md), installed-from
-iface/ Full specs (proto9/spec unchanged, start at iface/readme.md)
+spec/ Full specs (proto9/spec unchanged, start at spec/readme.md)
 ```
 
 The names in `bin/` are `aos` or start with `aos-`. The old transitional names (`kernel`, `eca-llm`, `eca-usage`, `llm-kernel`, `webchat`, `webchat-llm`, `layout-check`, `me`) are no longer in `bin/`.

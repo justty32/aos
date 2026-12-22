@@ -2,7 +2,7 @@
 import re
 
 
-def iface_ok(x):
+def spec_ok(x):
     """An interface name is a domain name (or kernel): letters, digits, "_", "-" (no "+": one interface per --view item)."""
     return bool(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_-]*', x))
 
@@ -12,11 +12,11 @@ def plain(x):
     return bool(x) and '/' not in x and '=' not in x and ',' not in x and x not in ('.', '..') and not x.startswith(('@', '.'))
 
 
-def parse_ifaces(opt, s):
+def parse_specs(opt, s):
     """--have / --nohave value: "a,b,c" -> ['a', 'b', 'c'] (plain names). Raises ValueError."""
     out = s.split(',')
     for x in out:
-        if not iface_ok(x):
+        if not spec_ok(x):
             raise ValueError(f'{opt}: bad interface name "{x}" in "{s}": want plain names split by commas, e.g. {opt} agent,kernel')
     return out
 
@@ -25,11 +25,11 @@ def parse_views(s):
     """--view value: "p1,p2,p3=x" -> [('p1', None), ('p2', None), ('p3', 'x')]. Raises ValueError."""
     out = []
     for item in s.split(','):
-        name, eq, iface = item.partition('=')
-        if not plain(name) or (eq and not iface_ok(iface)):
-            raise ValueError(f'--view: bad item "{item}" in "{s}": want NAME or NAME=IFACE split by commas '
+        name, eq, spec_name = item.partition('=')
+        if not plain(name) or (eq and not spec_ok(spec_name)):
+            raise ValueError(f'--view: bad item "{item}" in "{s}": want NAME or NAME=SPEC split by commas '
                              f'(plain names, one interface each), e.g. --view normals,agents=agent')
-        out.append((name, iface or None))
+        out.append((name, spec_name or None))
     return out
 
 
@@ -51,7 +51,7 @@ def parse_rule_name(name):
             return None
         else:
             v = word
-        if not iface_ok(v):
+        if not spec_ok(v):
             return None
         groups[key].append(v)
     if not groups:

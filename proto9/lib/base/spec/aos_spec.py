@@ -1,4 +1,5 @@
-# aos_iface: finding a node interface definition by name for aos-mount --view: AOS_IFACE_DEFS, then $AOS_HOME/iface/, each a whole tree.
+# aos_spec: finding a node interface definition by name for aos-mount --view: AOS_SPEC_DEFS, then $AOS_HOME/spec/, each a whole tree.
+# AOS_IFACE_DEFS (old name, before 12-22) is read when AOS_SPEC_DEFS is unset or empty.
 # "Finding node interface definitions by name" in aos-spec/base/home. A program importing it sets sys.dont_write_bytecode
 # (programs do not write into AOS_HOME: "Programs do not write into it" in aos-spec/base/home).
 import os
@@ -6,22 +7,28 @@ import os
 README = 'readme.md'      # only a folder with one is a definition (a main/ split folder has none)
 
 
+def _defs_name(env):
+    return 'AOS_SPEC_DEFS' if env.get('AOS_SPEC_DEFS') else ('AOS_IFACE_DEFS' if env.get('AOS_IFACE_DEFS') else 'AOS_SPEC_DEFS')
+
+
 def places(env):
-    """-> [folder, ..] to look in, in order: each item of AOS_IFACE_DEFS (split by commas, empty items skipped), then
-    $AOS_HOME/iface/ when AOS_HOME is set. Every item is checked before any is looked in. Raises ValueError."""
+    """-> [folder, ..] to look in, in order: each item of AOS_SPEC_DEFS (or AOS_IFACE_DEFS when unset or empty),
+    split by commas with empty items skipped, then $AOS_HOME/spec/ when AOS_HOME is set. Every item is checked
+    before any is looked in. Raises ValueError."""
+    name = _defs_name(env)
     out = []
-    for d in env.get('AOS_IFACE_DEFS', '').split(','):
+    for d in env.get(name, '').split(','):
         if not d:
             continue
         if not d.startswith('/'):
-            raise ValueError(f'AOS_IFACE_DEFS: "{d}" is not an absolute path (folders split by commas, each an '
+            raise ValueError(f'{name}: "{d}" is not an absolute path (folders split by commas, each an '
                              f'absolute path; a ~ after a comma is not expanded by the shell: write $HOME/...)')
         out.append(d)
     home = env.get('AOS_HOME', '')
     if home:
         if not home.startswith('/'):
             raise ValueError(f'AOS_HOME is not an absolute path: {home}')
-        out.append(os.path.join(home, 'iface'))
+        out.append(os.path.join(home, 'spec'))
     return out
 
 
@@ -48,16 +55,16 @@ def need(name, env, warn):
     (skipped). Raises ValueError (the message says why) when there is none."""
     where = places(env)
     if not where:
-        raise ValueError(f'--view {name}: nowhere to look for interface definitions: set AOS_HOME (its iface/ folder) '
-                         f'or AOS_IFACE_DEFS (absolute folders split by commas)')
-    home_i = len(where) - 1 if env.get('AOS_HOME') else -1     # the last one is $AOS_HOME/iface when it is set
+        raise ValueError(f'--view {name}: nowhere to look for interface definitions: set AOS_HOME (its spec/ folder) '
+                         f'or AOS_SPEC_DEFS (absolute folders split by commas)')
+    home_i = len(where) - 1 if env.get('AOS_HOME') else -1     # the last one is $AOS_HOME/spec when it is set
     seen = []
     for i, d in enumerate(where):
         if not os.path.isdir(d):
             if i == home_i:
-                warn(f'warning: {d} is not a folder; skipped (an install made before it had iface/?)')
+                warn(f'warning: {d} is not a folder; skipped (an install made before it had spec/?)')
             else:
-                warn(f'warning: AOS_IFACE_DEFS: {d} is not a folder; skipped')
+                warn(f'warning: {_defs_name(env)}: {d} is not a folder; skipped')
             continue
         seen.append(d)
         found = search(d, name)

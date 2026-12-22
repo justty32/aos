@@ -1,11 +1,12 @@
 #!/bin/bash
 # install: copies the programs (proto9/lib) and the shipped source folders (proto9/src) into a new $AOS_HOME laid out
-# as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ iface/. Everything is copied (no link back
-# into the repo); links made here are relative and stay inside the tree, so the tree can be moved or the repo removed.
+# as proto9/spec/base/home says: bin/ lib/ src/ tool/ doc/ spec/ (and iface, a link to spec/ for old paths).
+# Everything is copied (no link back into the repo); links made here are relative and stay inside the tree, so the
+# tree can be moved or the repo removed.
 # Also the base tool pack (proto9/tool: tool/base/, lib/aos_tool/), the eca source folder src/eca-claude, the fsm
 # source folders src/fsm-text, src/fsm-image (carries image) and src/fsm-image-gen (image too, a model that draws; on an llm kernel given at start:
 # --env AOS_LLM_KERNEL=<its root>), the agent's handbook doc/handbook/ (doc/agent.md is a link to its readme.md),
-# the specs in iface/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
+# the specs in spec/ (a copy of proto9/spec as it is) and the start/stop commands aos-boot, aos-shutdown
 # (in lib/proc/kernel/), aos-mount, aos-unmount with the p9ft they run (proto9/tool/p9ft, in lib/p9ft/), and the port
 # program (proto9/tool/peer, in lib/peer/: peer, its modules, the template eca-peer/ and aos-peer-setup, which sets a port up),
 # and the eca kernel (src/eca-kernel; bin/aos-eca-kernel) and aos-eca-run.
@@ -13,7 +14,7 @@
 # bin/ links to each command, every name there aos or starting with aos- (aos-kernel to the one file kernel under lib/);
 # for now the old names without aos- are links to the new ones too (transitional, see proto9/install/docs/01).
 # Nothing of one machine is taken ("No keys or machine settings" in aos-spec/base/home): no notes path, no keys.
-# aos-spec/<path> here means the specs: proto9/spec/<path> in the repo, $AOS_HOME/iface/<path> once installed.
+# aos-spec/<path> here means the specs: proto9/spec/<path> in the repo, $AOS_HOME/spec/<path> once installed.
 # usage: install [--commit HASH] <dest>
 #        dest: an absolute or relative path that does not exist yet or is an empty folder; anything else is refused
 #              (exit 2) -- remove the old tree yourself first ("Install" in aos-spec/base/home).
@@ -70,7 +71,7 @@ else COMMIT=unknown; DIRTY=unknown; fi
 mkdir -p "$D/bin" "$D/lib" "$D/src" "$D/tool" "$D/doc" "$D/lib/p9ft" "$D/lib/peer" || die "mkdir failed"
 
 # the steps, each a file of its own in this folder, run in this shell (they use D, REPO, TP, IN, LIBD, SRC, EX and die)
-. "$IN/install-copy"      # lib/, the tool packs, src/ with their system texts, doc/, iface/
+. "$IN/install-copy"      # lib/, the tool packs, src/ with their system texts, doc/, spec/
 . "$IN/install-bin"       # bin/: the links to the commands
 
 # doc/installed-from: what this tree was installed from (see the usage above)

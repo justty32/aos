@@ -10,13 +10,15 @@ Libraries used by tools and interface files go in `$AOS_HOME/lib/<name>/`. How t
 
 ## Finding node interface definitions by name
 
-`AOS_IFACE_DEFS` may be left unset. Its value is a comma-separated list of folders, each an absolute path; paths cannot contain commas.
+`AOS_SPEC_DEFS` may be left unset. Its value is a comma-separated list of folders, each an absolute path; paths cannot contain commas.
+
+When `AOS_SPEC_DEFS` is unset or empty, read `AOS_IFACE_DEFS` (its name before 12-22) the same way.
 
 - An unset variable, an empty string, and empty items do not count.
 - A nonabsolute item is an error (on unix, it does not start with `/`; for other systems, see "The file system and objects" in the details of aos-spec/base).
-- Skip missing folders, including a missing `$AOS_HOME/iface/`.
+- Skip missing folders, including a missing `$AOS_HOME/spec/`.
 
-Each folder has the tree layout of "iface/" in main. Search the whole tree:
+Each folder has the tree layout of "spec/" in main. Search the whole tree:
 
 - A folder named `<name>` with readme.md, at any depth, defines node interface `<name>`. A folder without readme.md (for example `main/` holding split files) does not.
 - Files never count: `<name>.md` is not a definition at any depth.

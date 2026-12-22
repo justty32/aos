@@ -6,7 +6,7 @@
 
 ## 起 eca kernel
 
-規範在 [spec/agent/eca/kernel/](../../spec/agent/eca/kernel/readme.md)（裝好在 `iface/agent/eca/kernel/`）。起一次就好，之後跟著 root kernel 起停：
+規範在 [spec/agent/eca/kernel/](../../spec/agent/eca/kernel/readme.md)（裝好在 `spec/agent/eca/kernel/`）。起一次就好，之後跟著 root kernel 起停：
 
 ```sh
 aos req ~/aos/run/root kernel exec --name eca-kernel "$AOS_HOME/src/eca-kernel"
