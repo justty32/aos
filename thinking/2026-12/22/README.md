@@ -41,3 +41,4 @@
 | [rf-s123-1222](rf-s123-1222/README.md) | rf-s123-1222：rf-plan-1222 的前三步：base 加 form.md（可附帶、短寫長寫、嚴格的表）與 ref.md（變數、路徑、引用），cost 加六個小概念 `cost/concept/` 與「值合不合型別」的 `cost/type/value/`；只加新頁、新檢查、新模組，現有行為不動。 |
 | [rf-s4-1222](rf-s4-1222/README.md) | rf-s4-1222：資源框架 rf-plan-1222 第 4 步。先把宣稱的規範從 cost/claim/ 整夾搬成頂層 spec/claim/（排在 cost 後），再加函數、關係、風險三頁與變數怎麼寫的一頁；只加新頁，現有行為不動。 |
 | [tails2-1222](tails2-1222/README.md) | tails2-1222：四個小尾巴一起收：中文規範樹同步（含等 agent-ops 的三頁 proc/kernel）、登記「eca 夾裡只有 ecascreen 叫 tmux」的測試、compact-hold 的 c4a-status 照 round: 行改期待、base/main-detail 寫明 AOS_MTPP 被拒退 2 寫 stderr |
+| [orphan-1222](orphan-1222/README.md) | orphan-1222：kernel 被 kill -9 後還活著的 proc 正式調查與規劃；scratch 證實缺口比規範寫的大（名冊開著也收不到，還會在同一個根上起第二支），三方收斂成「留著、由重起的 kernel 認回當 running」與五步計畫，四題待他裁；沒有改程式或規範。 |
