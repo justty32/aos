@@ -8,6 +8,12 @@ Variables live at paths, and references store paths for later use.
 
 A variable is an object at a path. Where C adds offsets to an address (`base + N + M`), aos walks a path (`pos/N/M`). A local variable of a run belongs to that run and lives under it, for example `kernel/procs/<id>/var1`.
 
+## Definitions
+
+A definition is something placed on the tree, and its name is its path. A definition written in a text file becomes a thing on the tree once converted.
+
+A definition stays in the definer's own folder for the definer alone, like `static` in C. When a second user needs it, move it to the shared spec tree at `aos-spec/<path>`, like a C header (see "Interface" in [main.md](main.md)). Moving it breaks references to its old path, so move it before others refer to it if possible.
+
 ## Paths into files
 
 In a path with `#`, the part to its left names a file in the file system. The part to its right addresses a value inside that JSON document. With no file name before `#`, use the current document. The `$ref` rule in [decl.md](decl.md) uses this form.
