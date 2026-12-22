@@ -34,7 +34,7 @@ rf-talk-1222：和他聊資源框架往上的一層：型別是概念的顯現�
 
 ## 我提的、他還沒回的
 
-見 [proposals.md](proposals.md)；他吃飯時我自己想的在 [think.md](think.md)；風險在 [risk.md](risk.md)；函數在 [function.md](function.md)；變數在 [variable.md](variable.md)；引用在 [reference.md](reference.md)。
+見 [proposals.md](proposals.md)；他吃飯時我自己想的在 [think.md](think.md)；風險在 [risk.md](risk.md)；函數在 [function.md](function.md)；變數在 [variable.md](variable.md)；引用在 [reference.md](reference.md)；還沒談的在 [next.md](next.md)。
 
 ## 他的話（逐字）
 
@@ -64,3 +64,4 @@ rf-talk-1222：和他聊資源框架往上的一層：型別是概念的顯現�
 24. 「變數，就是一個物件，C語言中一個函數中的局部變數，那就是proc/func/var1。C語言訪問這個變數，那就是先跳這個函數的stack，然後再跳去那個變數的位置，也就是先mem pos + N，然後再去+M，他是數字上的變換，而我們是路徑上的變換，要把C語言這套搬過來，那就是類似pos/N/M，也就是跳去記憶體位置N的那個地方，然後再從那個地方跳M」
 25. 「然後引用」
 26. （我問變數收在 JSON 裡或展開成檔，要不要走同一條路徑）「這是細節。沒差，自己處理」
+27. 「齁齁，都挺重要。但我累了，先這樣」
