@@ -223,7 +223,8 @@ h0=$(hist)
 bgc c4a
 waitst "$X" '^compacting: waiting for a stop between steps since ' || echo "(no stop-wait status)"
 snap=$(cat "$X/agent/status")
-chk c4a-status "^compacting: waiting for a stop between steps since $TS, asked $TS, gives up at $TS\$" "$(printf '%s\n' "$snap" | sed -n 2p)"
+chk c4a-round '^round: [^ ]+ tool [^ ]+ since '"$TS"' step [0-9]+' "$(printf '%s\n' "$snap" | sed -n 2p)"
+chk c4a-status "^compacting: waiting for a stop between steps since $TS, asked $TS, gives up at $TS\$" "$(printf '%s\n' "$snap" | sed -n 3p)"
 chk c4a-line1-busy '^busy$' "$(printf '%s\n' "$snap" | head -1)"
 chk c4a-rc '^1$' "$(rc_of c4a)"
 chk c4a-text '^error: compact failed: timed out after 3 s before the model call, while waiting for a stop between steps \(stop [0-9.]+ s\); history is unchanged\.' "$(cat "$W/c4a.out")"
